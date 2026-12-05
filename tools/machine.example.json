@@ -1,0 +1,10 @@
+{
+	"xpctl": "<pfad>/xpctl/client/xpctl.py",
+	"xp_host": "<adresse des xp-rechners>",
+	"xp_lock": "re-sacredgold",
+	"xp_game_dir": "C:/Games/Sacred Gold",
+	"screenshots": "<ordner für bilder>",
+	"public_remote": "github",
+	"public_name": "<name>",
+	"public_email": "<id>+<login>@users.noreply.github.com"
+}
