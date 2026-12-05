@@ -37,7 +37,7 @@ const char* const kStates[] = {"logos", "menu", "loading", "movie", "game", "gam
 const char* const kTargets[] = {"campaign", "underworld", "options", "extras",  "exit",   "start",  "back",
                                 "resume",   "menu",       "quit",    "multiplayer", "refresh", "join", "create",
                                 "direct",   "ok",         "cancel"};
-const char* const kKeys[] = {"esc", "enter", "space", "up", "down", "left", "right"};
+const char* const kKeys[] = {"esc", "enter", "space", "up", "down", "left", "right", "i", "c"};
 
 template <size_t N>
 bool one_of(const std::string& s, const char* const (&list)[N]) {
@@ -98,7 +98,8 @@ std::vector<ScriptStep> parse_script(const std::string& text) {
         } else if (name == "click") {
             need(1, 2);
             if (args.size() == 1) {
-                if (!one_of(args[0], kTargets)) throw std::runtime_error(where + ": unbekanntes Ziel \"" + args[0] + "\"");
+                // "hud:NAME" sind Ziele der Spieloberfläche (engine/hud, Hud::target), geprüft beim Klick.
+                if (!one_of(args[0], kTargets) && args[0].compare(0, 4, "hud:") != 0) throw std::runtime_error(where + ": unbekanntes Ziel \"" + args[0] + "\"");
                 step.kind = ScriptStep::Kind::Target;
                 step.text = args[0];
             } else {
@@ -265,6 +266,8 @@ ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const 
             else if (m.key == "down") f.down = true;
             else if (m.key == "left") f.left_key = true;
             else if (m.key == "right") f.right_key = true;
+            else if (m.key == "i") f.key_i = true;
+            else if (m.key == "c") f.key_c = true;
         } else if (m.op == Micro::Op::Game) {
             f.game.push_back(m.step);
             continue;  // Spielbefehle brauchen kein eigenes Bild

@@ -1,0 +1,684 @@
+#include "hud/hud.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+#include "game/hero_character.h"
+#include "gamedata/gamedata.h"
+#include "gfx/renderer.h"
+#include "hud/hud_images.h"
+#include "hud/hud_layout.h"
+#include "hud/hud_text.h"
+#include "hud/item_pictures.h"
+#include "rules/balance.h"
+#include "rules/item_rules.h"
+#include "ui/ui.h"
+#include "ui/widgets.h"
+
+namespace sacred::hud {
+namespace {
+
+const Anchor kBarA = Anchor::Bottom;
+const Anchor kColA = Anchor::TopRight;
+const Anchor kBagA = Anchor::BottomLeft;
+const Anchor kEqA = Anchor::BottomRight;
+const Anchor kStA = Anchor::TopRight;
+
+// Rechteck des Rasters (20 x 8 Zellen ab 0, 392).
+const RectF kGridRect{kGridX, kGridY, kCell * 20, kCell * 8};
+// Kopfleiste des Statistikfensters (9, 49) 203 x 21 im Fenster (character.md).
+const RectF kStatsHeader{kStatsWindow.x + 9, 49, 203, 21};
+
+// Tönungen der Zellen (inventory.md "Drawing it"), Alpha 0x40.
+constexpr uint32_t kTintItem = 0x403d59abu, kTintFree = 0x403d9140u, kTintSwap = 0x4091219eu, kTintBad = 0x40ff0000u;
+// Rahmen der Ausrüstung (inventory.md §4): weiß, grün (passt), rot (passt nicht), Alpha 0xAF.
+constexpr uint32_t kSlotWhite = 0xafffffffu, kSlotGreen = 0xaf00ff00u, kSlotRed = 0xafff0000u;
+constexpr uint32_t kYellowish = 0xffffff80u, kStatsGreen = 0xff00ef00u, kBlue = 0xff41a4ffu, kSepColor = 0xffac8a67u;
+
+TextStyle font1(uint32_t color = 0xffffffffu) {
+    TextStyle s = style_font1();
+    s.color = color;
+    return s;
+}
+
+std::string two(int a, int b) { return std::to_string(a) + "/" + std::to_string(b); }
+
+// Erste Kunst der Vorlage für den gewählten Kunstplatz: Waffenkunst vor Zauber (vermutet; das Original liest
+// die Plätze aus 0xCA hinter dem Raster, docs/02 §9, hier nicht gelesen).
+const HeroArt* first_art(const game::HeroCharacter& hero) {
+    const HeroArt* best = nullptr;
+    for (const HeroArt& a : hero.arts())
+        if (!best || (a.kind == 2 && best->kind != 2)) best = &a;
+    return best;
+}
+
+// Erster Trank der Gürtelart (1..5) im Raster, Zeile für Zeile (0x5DA8C0), 0 wenn keiner.
+uint32_t potion_of_kind(const game::HeroInventory& inv, int kind) {
+    const rules::InventoryGrid& g = inv.backpack();
+    for (int y = 0; y < g.height(); ++y)
+        for (int x = 0; x < g.width(); ++x) {
+            const uint32_t id = g.at(x, y);
+            if (!id) continue;
+            const game::InventoryItem* it = inv.item(id);
+            if (it && it->category == rules::cat::Potion && rules::belt_kind(it->type) == kind) return id;
+        }
+    return 0;
+}
+
+}  // namespace
+
+void Hud::set_inventory_open(bool on, game::HeroCharacter* hero) {
+    inventory_ = on;
+    stats_ = on;
+    // Beim Schließen bleibt ein Gegenstand am Zeiger im Original (inventory.md §1); hier zurück in den Rucksack,
+    // solange es keine Gegenstände in der Welt gibt (eigene Festlegung).
+    if (!on && hero) hero->inventory().stow_held();
+}
+
+void Hud::drink(game::HeroCharacter& hero, int kind, HudFrame& out) {
+    game::HeroInventory& inv = hero.inventory();
+    const uint32_t id = potion_of_kind(inv, kind + 1);
+    if (!id) {
+        out.message = "kein Trank dieser Art";
+        return;
+    }
+    const game::InventoryItem* it = inv.item(id);
+    const int size = rules::healing_potion_size(it->type);
+    if (size < 0) {
+        out.message = "Wirkung dieses Tranks fehlt noch";
+        return;
+    }
+    const rules::Balance b(hero.data().balance);
+    bool used = false;
+    const int h = rules::drink_healing(b, static_cast<rules::PotionSize>(size), rules::Difficulty::Bronze, hero.health(),
+                                       hero.max_health(), &used);
+    if (!used) {
+        out.message = "Leben schon voll";
+        return;
+    }
+    hero.set_health(h);
+    inv.remove(id);
+    out.message = "Heiltrank getrunken: Leben " + std::to_string(h);
+}
+
+HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, double day_minutes) {
+    HudFrame out;
+    hero.refresh();
+    mouse_x_ = in.mouse_x;
+    mouse_y_ = in.mouse_y;
+    const UiScale& us = ui.scale();
+    const bool mouse = in.mouse_x >= 0 && in.mouse_y >= 0;
+    auto over = [&](Panel p, const RectF& r) { return mouse && panel_contains(us, p, r, in.mouse_x, in.mouse_y); };
+    game::HeroInventory& inv = hero.inventory();
+    const rules::RequirementInput who = hero.requirements();
+    const int cls = hero.hero_class();
+    const int n = bar_slots(hero.level());
+
+    // Tasten
+    if (in.key_inventory) set_inventory_open(!inventory_, &hero);
+    if (in.key_character) stats_ = !stats_;
+    if (in.key_escape && any_window_open()) {
+        set_inventory_open(false, &hero);
+        stats_ = false;
+        out.escape_used = true;
+    }
+    if (in.key_potion) drink(hero, 0, out);
+
+    // Wo die Maus die Welt nicht erreicht.
+    bool over_ui = over(Panel::Bar, bar_mouse_area(n)) || over(Panel::Column, kRing);
+    for (int k = 0; k < 5; ++k) over_ui = over_ui || over(Panel::Bar, potion_slot(k));
+    if (inventory_) over_ui = over_ui || over(Panel::Backpack, kBackpackWindow) || over(Panel::Equipment, kEquipmentWindow);
+    if (stats_) over_ui = over_ui || over(Panel::Stats, kStatsWindow);
+    out.over_ui = over_ui;
+
+    tip_item_ = 0;
+    tip_text_.clear();
+    const bool press = in.left_pressed || in.right_pressed;
+    bool used = false;
+    auto result = [&](const char* what, game::InventoryResult r) {
+        out.message = std::string(what) + ": " + game::inventory_result_name(r);
+    };
+
+    // Statistikfenster
+    if (stats_ && over(Panel::Stats, kStatsWindow)) {
+        if (in.left_pressed) {
+            if (over(Panel::Stats, kStatsClose)) {
+                set_inventory_open(false, &hero);
+                stats_ = false;
+            } else if (over(Panel::Stats, kStatsHeader)) show_attributes_ = !show_attributes_;
+        }
+        used = press;
+    }
+    // Ausrüstung
+    if (!used && inventory_ && over(Panel::Equipment, kEquipmentWindow)) {
+        for (int s = 0; s < 18; ++s) {
+            const RectF r = equip_slot(cls, s);
+            if (r.w <= 0 || !over(Panel::Equipment, r)) continue;
+            const uint32_t id = inv.equipped(s);
+            if (id && !inv.held()) {
+                tip_item_ = id;
+                tip_x_ = r.x + r.w + 8;
+                tip_y_ = r.y;
+                tip_anchor_ = kEqA;
+            } else if (!id && !inv.held()) {
+                tip_text_ = hero.data().texts.text_by_name(equip_slot_text(s));
+                tip_x_ = r.x;
+                tip_y_ = r.y;
+                tip_anchor_ = kEqA;
+            }
+            if (in.left_pressed) {
+                if (inv.held()) result("anlegen", inv.equip_held(s, who));
+                else if (id) result("abnehmen", inv.pick_up(id));
+            } else if (in.right_pressed && id && !inv.held()) {
+                result("in den Rucksack", inv.unequip_to_backpack(s));
+            }
+            break;
+        }
+        used = press;
+    }
+    // Rucksack
+    if (!used && inventory_ && over(Panel::Backpack, kBackpackWindow)) {
+        if (over(Panel::Backpack, kGridRect)) {
+            float vx = 0, vy = 0;
+            to_panel(us, Panel::Backpack, in.mouse_x, in.mouse_y, vx, vy);
+            const game::InventoryItem* h = inv.held_item();
+            int cx = -1, cy = -1;
+            if (h) {
+                // Zelle unter dem Zeiger weniger dem Versatz des gehaltenen Gegenstands (0x655810).
+                const float ox = vx - held_offset(h->size.width), oy = vy - held_offset(h->size.height);
+                cx = int(std::floor((ox - kGridX) / kCell));
+                cy = int(std::floor((oy - kGridY) / kCell));
+                if (in.left_pressed) result("ablegen", inv.drop_at(cx, cy));
+            } else if (grid_cell_at(vx, vy, cx, cy)) {
+                const uint32_t id = inv.at_cell(cx, cy);
+                if (id) {
+                    const rules::GridItem* g = inv.backpack().find(id);
+                    tip_item_ = id;
+                    tip_x_ = kGridX + kCell * float(g->x + g->size.width) + 16;
+                    tip_y_ = kGridY + kCell * float(g->y) + 16;
+                    tip_anchor_ = kBagA;
+                    if (in.left_pressed) result("aufnehmen", inv.pick_up(id));
+                    else if (in.right_pressed) result("anlegen", inv.equip_from_backpack(id, who));
+                }
+            }
+        }
+        used = press;
+    }
+    // Leiste
+    if (!used) {
+        for (int b = 0; b < int(BarButton::Count); ++b) {
+            const RectF r = bar_button(BarButton(b));
+            if (!over(Panel::Bar, r)) continue;
+            tip_text_ = res_text(hero.data(), bar_button_text(BarButton(b)));
+            tip_x_ = r.x + r.w * 0.5f;
+            tip_y_ = r.y - 20;
+            tip_anchor_ = kBarA;
+            if (in.left_pressed) {
+                used = true;
+                switch (BarButton(b)) {
+                case BarButton::Inventory: set_inventory_open(!inventory_, &hero); break;
+                case BarButton::Options: out.open_options = true; break;
+                default: out.message = "Fenster fehlt noch (Karte, Questbuch, Einsammeln)"; break;
+                }
+            }
+        }
+        // Waffensatz 1 (gewählt): hält die Hände 13 und 12.
+        const RectF ws = weapon_slot(0, n);
+        if (over(Panel::Bar, ws)) {
+            const uint32_t right = inv.equipped(rules::kRightHand), left = inv.equipped(rules::kLeftHand);
+            if (!inv.held() && (right || left)) {
+                tip_item_ = right ? right : left;
+                tip_x_ = ws.x + ws.w * 0.5f - 64;
+                tip_y_ = ws.y - 128;
+                tip_anchor_ = kBarA;
+            }
+            if (in.left_pressed) {
+                used = true;
+                if (const game::InventoryItem* h = inv.held_item()) {
+                    const int slot = inv.slot_takes(rules::kRightHand, *h) ? rules::kRightHand : rules::kLeftHand;
+                    result("in den Waffensatz", inv.equip_held(slot, who));
+                } else if (inventory_ && (right || left)) {
+                    result("aus dem Waffensatz", inv.pick_up(right ? right : left));
+                }
+            }
+        }
+        for (int k = 0; k < 5; ++k) {
+            const RectF r = potion_slot(k);
+            if (!over(Panel::Bar, r)) continue;
+            const uint32_t id = potion_of_kind(inv, k + 1);
+            if (id && !inv.held()) {
+                tip_item_ = id;
+                tip_x_ = r.x + r.w + 4;
+                tip_y_ = r.y - 120;
+                tip_anchor_ = kBarA;
+            }
+            if (in.left_pressed) {
+                used = true;
+                drink(hero, k, out);
+            }
+        }
+    }
+    // Bildnisspalte: Leben und Erfahrung (Texte 9960, 9961 mit den Zahlen, interface.md).
+    if (!used && over(Panel::Column, kExpFrame)) {
+        tip_text_ = res_text(hero.data(), 9961) + ": " +
+                    std::to_string(hero.experience()) + "/" + std::to_string(rules::experience_for_level(hero.level()));
+        tip_x_ = kExpFrame.x - 24;
+        tip_y_ = kExpFrame.y;
+        tip_anchor_ = kColA;
+    } else if (!used && over(Panel::Column, kRing)) {
+        tip_text_ = res_text(hero.data(), 9960) + ": " + two(hero.health(), hero.max_health());
+        tip_x_ = kRing.x - 64;
+        tip_y_ = kRing.y + 40;
+        tip_anchor_ = kColA;
+    }
+    // Klick in die Welt mit gehaltenem Gegenstand: das Original wirft ihn neben den Helden (0x611620); bis es
+    // Gegenstände in der Welt gibt, geht er zurück in den Rucksack.
+    if (!over_ui && in.left_pressed && inv.held()) {
+        result("zurück in den Rucksack", inv.stow_held());
+        out.drop_held = true;
+        used = true;
+    }
+    out.click_used = used || (over_ui && press);
+    hero.refresh();
+    if (ui.renderer()) draw(ui, hero, day_minutes);
+    return out;
+}
+
+void Hud::draw(Ui& ui, game::HeroCharacter& hero, double day_minutes) {
+    if (!ui.renderer() || !images_) return;
+    picture_budget_ = 8;
+    draw_bar(ui, hero, day_minutes);
+    draw_column(ui, hero);
+    if (inventory_) {
+        draw_backpack(ui, hero);
+        draw_equipment(ui, hero);
+    }
+    if (stats_) draw_stats(ui, hero);
+    draw_tooltip(ui, hero);
+}
+
+void Hud::draw_item(Ui& ui, uint32_t type, int cw, int ch, const RectF& dst, Anchor a, uint32_t tint) {
+    if (!pictures_ || !ui.renderer()) return;
+    const float s = ui.scale().scale;
+    const TextureId tex = pictures_->get(*ui.renderer(), type, cw, ch, kCell * s, &picture_budget_);
+    if (!tex) return;
+    // In dst einpassen, Seitenverhältnis der Zellen gehalten, mittig.
+    const float k = std::min(dst.w / (kCell * float(cw)), dst.h / (kCell * float(ch)));
+    const float w = kCell * float(cw) * k, h = kCell * float(ch) * k;
+    const RectF r{dst.x + (dst.w - w) * 0.5f, dst.y + (dst.h - h) * 0.5f, w, h};
+    int tw = 0, th = 0;
+    ui.renderer()->texture_size(tex, tw, th);
+    ui.renderer()->draw_sprite(tex, RectI{0, 0, tw, th}, ui.scale().place(r, a), tint, BlendMode::Alpha);
+}
+
+void Hud::draw_bar(Ui& ui, game::HeroCharacter& hero, double day_minutes) {
+    const HudImages& img = *images_;
+    const int n = bar_slots(hero.level());
+    const game::HeroInventory& inv = hero.inventory();
+    ui.renderer()->set_filter(TextureFilter::Linear);
+    // 1. Tag-und-Nacht-Scheibe (0x6E3E00): Viereck (±27,5) gedreht um theta = Minuten 0,004363323, als Ellipse
+    // 110 x 55 um (513, 710,5); darüber der Runenring ungedreht.
+    {
+        const float th = float(day_minutes) * 0.004363323f;
+        const float c = std::cos(th), s = std::sin(th);
+        const float lx[4] = {-27.5f, 27.5f, 27.5f, -27.5f}, ly[4] = {-27.5f, -27.5f, 27.5f, 27.5f};
+        float x[4], y[4], x0[4], y0[4];
+        for (int i = 0; i < 4; ++i) {
+            x[i] = kDiscX + 2.0f * (lx[i] * c - ly[i] * s);
+            y[i] = kDiscY + (ly[i] * c + lx[i] * s);
+            x0[i] = kDiscX + 2.0f * lx[i];
+            y0[i] = kDiscY + ly[i];
+        }
+        draw_texture_quad(ui, img.atlas(HudImages::kDayNightDisc), x, y, kBarA);
+        draw_texture_quad(ui, img.atlas(HudImages::kDayNightAlpha), x0, y0, kBarA);
+    }
+    // 2. Schiene
+    RailPiece rail[16];
+    const int count = std::min(16, rail_pieces(n, rail_seed_, rail, 16));
+    for (int i = 0; i < count; ++i) draw_piece(ui, img, rail[i].image, RectF{rail[i].x, rail[i].y, 0, 0}, kBarA);
+    // 3. Kunstplätze rechts: Platz 0 mit der ersten Kunst (bereit und gewählt: kräftiges Bild), sonst leer.
+    const HeroArt* art = first_art(hero);
+    for (int i = 0; i < n; ++i) {
+        const RectF r = art_slot(i);
+        const ArtImages ai = art ? art_images(art->kind, art->id) : ArtImages{};
+        if (i == 0 && ai.vivid) draw_piece(ui, img, ai.vivid, r, kBarA);
+        else draw_piece(ui, img, i == 0 ? 479 : 635, r, kBarA);
+        draw_piece(ui, img, i == 0 ? 103 : 102, r, kBarA);
+    }
+    // 4. Waffenplätze links: Satz 1 gewählt (Hände 12 und 13), Bild der Gegenstände statt der 3D-Modelle im Orb.
+    for (int i = 0; i < n; ++i) {
+        const RectF r = weapon_slot(i, n);
+        draw_piece(ui, img, i == 0 ? 515 : 635, r, kBarA);
+        draw_piece(ui, img, i == 0 ? 103 : 102, r, kBarA);
+        if (i != 0) continue;
+        for (int hand : {rules::kLeftHand, rules::kRightHand}) {
+            const game::InventoryItem* it = inv.item(inv.equipped(hand));
+            if (!it) continue;
+            // Hochkant über den Orb (das Schwert der Seraphim reicht im Original von 690 bis 755).
+            const float h = 66, w = h * float(it->size.width) / float(it->size.height);
+            const float dx = hand == rules::kLeftHand ? 8.0f : -8.0f;
+            draw_item(ui, it->type, it->size.width, it->size.height,
+                      RectF{r.x + (r.w - w) * 0.5f + (inv.equipped(rules::kLeftHand) ? dx : 0), r.y - 1, w, h}, kBarA);
+        }
+        // Schadensarten des Satzes (Bilder 205 bis 208) ab (x + 4, y + 57), je um Breite - 4 weiter.
+        if (const game::InventoryItem* it = inv.item(inv.equipped(rules::kRightHand))) {
+            float x = r.x + 4;
+            for (int k = 0; k < 4; ++k) {
+                if (!it->values.damage_max[k]) continue;
+                draw_piece(ui, img, 205 + k, RectF{x, r.y + 57, 0, 0}, kBarA);
+                x += 16 - 4;
+            }
+        }
+    }
+    // 6. Gehäuse und Knöpfe
+    draw_piece(ui, img, 11, kHousing, kBarA);
+    for (int b = 0; b < int(BarButton::Count); ++b) {
+        const bool down = BarButton(b) == BarButton::Inventory && inventory_;
+        draw_piece(ui, img, bar_button_image(BarButton(b), down), bar_button(BarButton(b)), kBarA);
+    }
+    // 7. Kompassnadel: ohne Questziel nach oben (die Marken fehlen noch).
+    draw_piece_rotated(ui, img, 101, kCompassX, kCompassY, 0.0f, kBarA);
+    // 8. Gürtel: Flasche k zeigt ihre Farbe, solange ein Trank der Art im Rucksack liegt.
+    for (int k = 0; k < 5; ++k)
+        draw_piece(ui, img, potion_image(k, potion_of_kind(inv, k + 1) != 0), potion_slot(k), kBarA);
+}
+
+void Hud::draw_column(Ui& ui, game::HeroCharacter& hero) {
+    const HudImages& img = *images_;
+    // Ring: grau über die oberen g Zeilen, darunter rot (0x6D73D0).
+    const float f = hero.max_health() > 0 ? float(hero.health()) / float(hero.max_health()) : 0.0f;
+    const int g = ring_grey_rows(f);
+    draw_piece_part(ui, img, 42, 0, 0, 96, float(g), RectF{kRing.x, kRing.y, 96, float(g)}, kColA);
+    draw_piece_part(ui, img, 41, 0, float(g), 96, float(108 - g), RectF{kRing.x, kRing.y + float(g), 96, float(108 - g)},
+                    kColA);
+    // Unter einem Viertel pulsiert der rote Teil (Schein 0x732220, hier vereinfacht als hellere Kopie).
+    if (f < 0.25f && f > 0) {
+        draw_piece_part(ui, img, 41, 0, float(g), 96, float(108 - g),
+                        RectF{kRing.x, kRing.y + float(g), 96, float(108 - g)}, kColA, 0x60ffffffu);
+    }
+    draw_piece(ui, img, portrait_image(hero.hero_class()), kPortrait, kColA);
+    // Erfahrung: Rahmen 66, Füllung 67 auf floor(73 e) beschnitten.
+    const StatsView sv = stats_view(hero);
+    draw_piece(ui, img, 66, kExpFrame, kColA);
+    const int w = exp_fill_width(sv.level_share);
+    if (w > 0) draw_piece_part(ui, img, 67, 0, 0, float(w), 6, RectF{kExpFill.x, kExpFill.y, float(w), 6}, kColA);
+    if (hero.attribute_points() > 0 || hero.skill_points() > 0) draw_piece(ui, img, 81, kPointsPlus, kColA);
+}
+
+void Hud::draw_backpack(Ui& ui, game::HeroCharacter& hero) {
+    const HudImages& img = *images_;
+    const game::HeroInventory& inv = hero.inventory();
+    const rules::RequirementInput who = hero.requirements();
+    // Reiter über dem Fenster (Bild 108, Texte 1155 bis 1157); nur der Rucksack ist umgesetzt.
+    // Breite je Reiter wie das Original: Text plus 24, mindestens 128 (inventory.md §2).
+    float tx = 0;
+    for (int t = 0; t < 3; ++t) {
+        const float tw = std::max(128.0f, ui.text_width(res_text(hero.data(), uint32_t(1155 + t)), font1()) + 24);
+        const RectF r{tx, kBackpackWindow.y - 36, tw, 43};
+        tx += tw;
+        draw_piece(ui, img, 108, r, kBagA, t == 0 ? 0xffffffffu : 0xb0909090u);
+        ui.text(res_text(hero.data(), uint32_t(1155 + t)), font1(t == 0 ? kYellowish : 0xffb0b0b0u),
+                r.x + r.w * 0.5f, r.y + 27, TextAlign::Center, 1.0f, kBagA);
+    }
+    // Zellen: Grund 165 je Zelle, dann die Tönung.
+    const game::InventoryItem* held = inv.held_item();
+    int hx = -100, hy = -100;
+    uint32_t swap = 0;
+    game::InventoryResult fit = game::InventoryResult::Blocked;
+    if (held && mouse_x_ >= 0 && panel_contains(ui.scale(), Panel::Backpack, kGridRect, mouse_x_, mouse_y_)) {
+        float vx = 0, vy = 0;
+        to_panel(ui.scale(), Panel::Backpack, mouse_x_, mouse_y_, vx, vy);
+        hx = int(std::floor((vx - held_offset(held->size.width) - kGridX) / kCell));
+        hy = int(std::floor((vy - held_offset(held->size.height) - kGridY) / kCell));
+        fit = inv.test_drop(hx, hy, &swap);
+    }
+    for (int y = 0; y < 8; ++y)
+        for (int x = 0; x < 20; ++x) {
+            const RectF c = grid_cell(x, y);
+            draw_piece(ui, img, 165, c, kBagA);
+            const uint32_t id = inv.at_cell(x, y);
+            uint32_t tint = 0;
+            if (id) {
+                const game::InventoryItem* it = inv.item(id);
+                tint = it && game::HeroInventory::may_use(*it, who) != game::InventoryResult::Ok ? kTintBad : kTintItem;
+            }
+            const bool under = held && x >= hx && x < hx + held->size.width && y >= hy && y < hy + held->size.height;
+            if (under) tint = fit != game::InventoryResult::Ok ? kTintBad : (id && id == swap ? kTintSwap : kTintFree);
+            if (tint) fill_rect(ui, c, kBagA, tint);
+        }
+    // Gegenstände über ihren Zellen.
+    for (const rules::GridItem& g : inv.backpack().items()) {
+        const game::InventoryItem* it = inv.item(g.object_id);
+        if (!it) continue;
+        const RectF r{kGridX + kCell * float(g.x), kGridY + kCell * float(g.y), kCell * float(g.size.width),
+                      kCell * float(g.size.height)};
+        draw_item(ui, it->type, g.size.width, g.size.height, r, kBagA);
+    }
+    // Rahmen (inventory.md §2, Lage der Stücke vereinfacht): Kanten oben und unten, rechte Seite.
+    static const int top[10] = {22, 23, 24, 25, 26, 22, 24, 23, 25, 27};
+    static const int bottom[10] = {3, 15, 16, 17, 18, 19, 16, 18, 15, 13};
+    for (int i = 0; i < 10; ++i) {
+        const HudPiece* t = hud_piece(top[i]);
+        const HudPiece* b = hud_piece(bottom[i]);
+        if (t) draw_piece(ui, img, top[i], RectF{64.0f * float(i), kBackpackWindow.y + 6 - t->height(), 64, 0}, kBagA);
+        if (b) draw_piece(ui, img, bottom[i], RectF{64.0f * float(i), kBackpackWindow.y + kBackpackWindow.h - 6, 64, 0}, kBagA);
+    }
+    float ry = kBackpackWindow.y + 4;
+    static const int side[9] = {32, 28, 29, 30, 31, 28, 30, 29, 33};
+    for (int i = 0; i < 9 && ry < kBackpackWindow.y + kBackpackWindow.h; ++i) {
+        const HudPiece* p = hud_piece(side[i]);
+        if (!p) continue;
+        draw_piece(ui, img, side[i], RectF{641 - p->width() * 0.5f, ry, 0, 0}, kBagA);
+        ry += p->height();
+    }
+    draw_piece(ui, img, 71, kSortButton, kBagA);
+}
+
+void Hud::draw_equipment(Ui& ui, game::HeroCharacter& hero) {
+    const HudImages& img = *images_;
+    const game::HeroInventory& inv = hero.inventory();
+    const rules::RequirementInput who = hero.requirements();
+    draw_piece(ui, img, 376, kEquipmentWindow, kEqA, 0x9fffffffu);
+    const game::InventoryItem* held = inv.held_item();
+    const bool usable = held && game::HeroInventory::may_use(*held, who) == game::InventoryResult::Ok;
+    for (int s = 0; s < 18; ++s) {
+        const RectF r = equip_slot(hero.hero_class(), s);
+        if (r.w <= 0) continue;
+        uint32_t tint = kSlotWhite;
+        if (held) tint = usable && inv.slot_takes(s, *held) ? kSlotGreen : kSlotRed;
+        draw_piece(ui, img, equip_slot_image(hero.hero_class(), s), r, kEqA, tint);
+        if (const game::InventoryItem* it = inv.item(inv.equipped(s)))
+            draw_item(ui, it->type, it->size.width, it->size.height, RectF{r.x + 2, r.y + 2, r.w - 4, r.h - 4}, kEqA);
+    }
+}
+
+void Hud::draw_stats(Ui& ui, game::HeroCharacter& hero) {
+    const HudImages& img = *images_;
+    const GameData& gd = hero.data();
+    const StatsView v = stats_view(hero);
+    const float x0 = kStatsWindow.x;
+    // Grund: 376 auf 256 x 286 ab y 20, 380 ab y 306 (auf das Fenster beschnitten), getönt 0x9FFFFFFF.
+    draw_piece(ui, img, 376, RectF{x0, 20, 256, 286}, kStA, 0x9fffffffu);
+    draw_piece_part(ui, img, 380, 0, 0, 256, 82, RectF{x0, 306, 256, 82}, kStA, 0x9fffffffu);
+    // Rahmen oben (54, 21, 55) und an den Seiten (34).
+    draw_piece(ui, img, 54, RectF{x0 - 4, 11, 0, 0}, kStA);
+    for (int i = 1; i < 7; ++i) draw_piece(ui, img, 21, RectF{x0 - 4 + 32.0f * float(i), 17, 32, 0}, kStA);
+    draw_piece(ui, img, 55, RectF{x0 - 4 + 32.0f * 7, 10, 0, 0}, kStA);
+    for (int i = 0; i < 10; ++i) {
+        draw_piece(ui, img, 34, RectF{x0 - 4, 28 + 32.0f * float(i), 0, 0}, kStA);
+        draw_piece(ui, img, 34, RectF{x0 + 255, 28 + 32.0f * float(i), 0, 0}, kStA);
+    }
+    draw_piece(ui, img, 132, kStatsClose, kStA);
+    auto row = [&](float y) { return y + 15; };  // Grundlinie einer Zeile, deren Oberkante y ist (geschätzt)
+    auto sep = [&](float y) { fill_rect(ui, RectF{x0 + 4, y, 248, 1}, kStA, kSepColor); };
+    auto text = [&](const std::string& s, float x, float y, TextAlign al, uint32_t c) {
+        ui.text(s, font1(c), x0 + x, row(y), al, 1.0f, kStA);
+    };
+    // Name und Stufe
+    text(v.name.empty() ? gd.creature_name(uint32_t(hero.hero_class())) : v.name, 8, kStatsRowName, TextAlign::Left,
+         kStatsGreen);
+    text(res_text(gd, 1070), 196, kStatsRowName, TextAlign::Right, 0xffffffffu);
+    text(std::to_string(v.level), 228, kStatsRowName, TextAlign::Right, 0xffffffffu);
+    for (float y : {48.0f, 222.0f, 263.0f, 305.0f, 365.0f}) sep(y);
+    // Kopfleiste: Fertigkeiten (1605, Text 1096) oder Attribute (1604, Text 1145).
+    draw_piece(ui, img, show_attributes_ ? 1604 : 1605, kStatsHeader, kStA);
+    ui.text(res_text(gd, show_attributes_ ? 1145 : 1096), font1(kYellowish), x0 + 26 + 90, 64, TextAlign::Center, 1.0f,
+            kStA);
+    const int points = show_attributes_ ? v.attribute_points : v.skill_points;
+    if (points > 0) text(std::to_string(points), 244, 48, TextAlign::Right, kYellowish);
+    if (show_attributes_) {
+        for (int k = 0; k < 6; ++k) {
+            const float y = kStatsRowList + kStatsStep * float(k);
+            text(res_text(gd, uint32_t(1090 + k)), 8, y, TextAlign::Left, 0xffffffffu);
+            text(std::to_string(v.attributes[size_t(k)]), 228, y, TextAlign::Right,
+                 v.raised[size_t(k)] ? kBlue : 0xffffffffu);
+        }
+        text(res_text(gd, 1071), 8, kStatsRowXp, TextAlign::Left, 0xffffffffu);
+        text(std::to_string(v.experience), 228, kStatsRowXp, TextAlign::Right, 0xffffffffu);
+        text(res_text(gd, 1072), 8, kStatsRowNext, TextAlign::Left, 0xffffffffu);
+        text(std::to_string(v.next_level), 228, kStatsRowNext, TextAlign::Right, 0xffffffffu);
+    } else {
+        for (size_t i = 0; i < v.skills.size() && i < 8; ++i) {
+            const float y = 69 + kStatsStep * float(i);
+            text(res_text(gd, uint32_t(9399 + v.skills[i].id)), 8, y, TextAlign::Left, 0xffffffffu);
+            text(std::to_string(v.skills[i].level), 228, y, TextAlign::Right, 0xffffffffu);
+        }
+    }
+    // Unterer Teil
+    text(res_text(gd, 1073), 8, kStatsRowHealth, TextAlign::Left, 0xffffffffu);
+    text(two(v.health, v.max_health), 248, kStatsRowHealth, TextAlign::Right, 0xffffffffu);
+    text(res_text(gd, 1119), 8, kStatsRowToNext, TextAlign::Left, 0xffffffffu);
+    text(std::to_string(v.to_next), 248, kStatsRowToNext, TextAlign::Right, 0xffffffffu);
+    text(res_text(gd, 1074), 8, kStatsRowA, TextAlign::Left, 0xffffffffu);
+    text(std::to_string(v.attack), 143, kStatsRowA, TextAlign::Right, 0xffffffffu);
+    text(res_text(gd, 1075), 8, kStatsRowD, TextAlign::Left, 0xffffffffu);
+    text(std::to_string(v.defense), 143, kStatsRowD, TextAlign::Right, 0xffffffffu);
+    text(res_text(gd, 1087), 8, kStatsRowWeapon, TextAlign::Left, 0xffffffffu);
+    text(std::to_string(v.damage_min) + "-" + std::to_string(v.damage_max), 248, kStatsRowWeapon, TextAlign::Right,
+         0xffffffffu);
+    // Symbole der Schadensarten von (154, 308) nach links, Alpha nach dem Anteil am größten.
+    float ix = 154;
+    for (int k = 3; k >= 0; --k) {
+        const int a = v.damage_share[size_t(k)];
+        if (a <= 0) continue;
+        draw_piece(ui, img, 205 + k, RectF{x0 + ix, 308, 0, 0}, kStA, uint32_t(a) << 24 | 0xffffffu);
+        ix -= 12;
+    }
+    text(res_text(gd, 1089), 8, kStatsRowArts, TextAlign::Left, 0xffffffffu);
+    text(res_text(gd, 1077), 8, kStatsRowResist, TextAlign::Left, 0xffffffffu);
+    text(std::to_string(v.resist_sum), 248, kStatsRowResist, TextAlign::Right, 0xffffffffu);
+    int most = 1;
+    for (int r : v.resist) most = std::max(most, r);
+    ix = 154;
+    for (int k = 3; k >= 0; --k) {
+        if (v.resist[size_t(k)] <= 0) continue;
+        const uint32_t a = uint32_t(255 * v.resist[size_t(k)] / most);
+        draw_piece(ui, img, 209 + k, RectF{x0 + ix, 347, 0, 0}, kStA, a << 24 | 0xffffffu);
+        ix -= 12;
+    }
+    char gold[64];
+    std::snprintf(gold, sizeof(gold), "%s %8u", res_text(gd, 1082).c_str(), v.gold);
+    text(gold, 128, kStatsRowGold, TextAlign::Center, 0xffffffffu);
+}
+
+void Hud::draw_tooltip(Ui& ui, game::HeroCharacter& hero) {
+    std::vector<TipLine> lines;
+    bool centered = false;
+    if (tip_item_) {
+        if (const game::InventoryItem* it = hero.inventory().item(tip_item_)) lines = item_tooltip(hero.data(), *it, hero);
+    } else if (!tip_text_.empty()) {
+        lines.push_back({tip_text_, 0xffffffffu});
+        centered = true;  // Stil 0x209: Punkt ist die Mitte
+    }
+    if (lines.empty()) return;
+    const UiScale& us = ui.scale();
+    const TextStyle st = font1();
+    float w = 0;
+    for (const TipLine& l : lines) w = std::max(w, ui.text_width(l.text, st));
+    w += 8;
+    const float h = 20.0f * float(lines.size()) + 4;
+    // Lage auf dem Schirm, 16 virtuelle Pixel innerhalb des Schirms (Stilbit 8).
+    const RectF anchor = us.place(RectF{tip_x_, tip_y_, 0, 0}, tip_anchor_);
+    float sx = anchor.x / us.scale, sy = anchor.y / us.scale;
+    if (centered) {
+        sx -= w * 0.5f;
+        sy -= h * 0.5f;
+    }
+    const float sw = float(us.screen_w) / us.scale, sh = float(us.screen_h) / us.scale;
+    sx = std::clamp(sx, 16.0f, std::max(16.0f, sw - 16 - w));
+    sy = std::clamp(sy, 16.0f, std::max(16.0f, sh - 16 - h));
+    const Anchor tl = Anchor::TopLeft;
+    fill_rect(ui, RectF{sx, sy, w, h}, tl, 0x80000000u);
+    // Rand: 21 oben und unten, 34 an den Seiten, 55 an den Ecken (interface.md "The tooltip").
+    const HudImages& img = *images_;
+    draw_piece(ui, img, 21, RectF{sx + 4, sy - 4, w - 4, 0}, tl);
+    draw_piece(ui, img, 21, RectF{sx + 4, sy + h - 3, w - 4, 0}, tl);
+    draw_piece(ui, img, 34, RectF{sx - 4, sy, 0, h}, tl);
+    draw_piece(ui, img, 34, RectF{sx + w, sy, 0, h}, tl);
+    draw_piece(ui, img, 55, RectF{sx + w - 24, sy - 11, 0, 0}, tl);
+    draw_piece(ui, img, 55, RectF{sx - 13, sy - 11, 0, 0}, tl, 0xffffffffu, BlendMode::Alpha, kFlipX);
+    draw_piece(ui, img, 55, RectF{sx + w - 24, sy + h - 8, 0, 0}, tl, 0xffffffffu, BlendMode::Alpha, kFlipY);
+    draw_piece(ui, img, 55, RectF{sx - 13, sy + h - 8, 0, 0}, tl, 0xffffffffu, BlendMode::Alpha, kFlipX | kFlipY);
+    for (size_t i = 0; i < lines.size(); ++i)
+        ui.text(lines[i].text, font1(lines[i].color), sx + 4, sy + 17 + 20.0f * float(i), TextAlign::Left, 1.0f, tl);
+}
+
+void Hud::draw_cursor(Ui& ui, const game::HeroCharacter* hero, float mx, float my) {
+    if (!ui.renderer() || !images_ || mx < 0 || my < 0) return;
+    const float s = ui.scale().scale;
+    const float vx = mx / s, vy = my / s;
+    const game::InventoryItem* held = hero ? hero->inventory().held_item() : nullptr;
+    if (held) {
+        // Gehaltener Gegenstand mittig am Zeiger, der Pfeil wird nicht gezeichnet (inventory.md §6).
+        const float w = kCell * float(held->size.width), h = kCell * float(held->size.height);
+        draw_item(ui, held->type, held->size.width, held->size.height, RectF{vx - w * 0.5f, vy - h * 0.5f, w, h},
+                  Anchor::TopLeft);
+        return;
+    }
+    const float x[4] = {vx, vx + 64, vx + 64, vx}, y[4] = {vy, vy, vy + 64, vy + 64};
+    draw_texture_quad(ui, images_->atlas(HudImages::kMouseMain), x, y, Anchor::TopLeft);
+}
+
+bool Hud::target(const std::string& name, const UiScale& us, int hero_class, int level, float& sx, float& sy) {
+    const int n = bar_slots(level);
+    auto bar = [&](const RectF& r) {
+        panel_center(us, Panel::Bar, r, sx, sy);
+        return true;
+    };
+    if (name == "inventory") return bar(bar_button(BarButton::Inventory));
+    if (name == "options") return bar(bar_button(BarButton::Options));
+    if (name == "map") return bar(bar_button(BarButton::Map));
+    if (name == "book") return bar(bar_button(BarButton::Book));
+    if (name == "collect") return bar(bar_button(BarButton::Collect));
+    if (name == "weapon") return bar(weapon_slot(0, n));
+    if (name == "art") return bar(art_slot(0));
+    if (name == "close") {
+        panel_center(us, Panel::Stats, kStatsClose, sx, sy);
+        return true;
+    }
+    if (name == "header") {
+        panel_center(us, Panel::Stats, kStatsHeader, sx, sy);
+        return true;
+    }
+    if (name == "portrait") {
+        panel_center(us, Panel::Column, kPortrait, sx, sy);
+        return true;
+    }
+    int a = 0, b = 0;
+    if (std::sscanf(name.c_str(), "potion:%d", &a) == 1) return a >= 0 && a < 5 && bar(potion_slot(a));
+    if (std::sscanf(name.c_str(), "cell:%d:%d", &a, &b) == 2) {
+        if (a < 0 || a >= 20 || b < 0 || b >= 8) return false;
+        panel_center(us, Panel::Backpack, grid_cell(a, b), sx, sy);
+        return true;
+    }
+    if (std::sscanf(name.c_str(), "slot:%d", &a) == 1) {
+        const RectF r = equip_slot(hero_class, a);
+        if (r.w <= 0) return false;
+        panel_center(us, Panel::Equipment, r, sx, sy);
+        return true;
+    }
+    return false;
+}
+
+}  // namespace sacred::hud

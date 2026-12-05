@@ -154,6 +154,8 @@ public:
 
     void set_sink(ItemSink* sink) { sink_ = sink ? sink : &bag_; }
     ItemBag& bag() { return bag_; }
+    // true, wenn eine eigene Ablage gesetzt ist (Inventar des Helden, engine/hud/hero_item_sink.h).
+    bool external_sink() const { return sink_ != &bag_; }
     // Ausgeführte Funktionen der Auslöseflächen (Namen) seit dem Start, für Tests und Log.
     const std::vector<std::string>& fired() const { return fired_; }
     // Ziel der Umlenkung aus treppe.bin für eine Zelle; false ohne Eintrag.

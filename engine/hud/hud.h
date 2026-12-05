@@ -1,0 +1,105 @@
+#pragma once
+// Spieloberfläche über der Welt (Paket hud, Meilenstein 10 zweiter Teil, docs/module-hud.md): Leiste unten mit
+// Tag-und-Nacht-Scheibe, Kompass, Waffen- und Kunstplätzen, Knöpfen und Trankgürtel; Bildnisspalte mit Lebensring
+// und Erfahrungsbalken; Inventar (Rucksack 20 x 8), Ausrüstung und Statistikfenster; Tooltips; Mauszeiger des
+// Spiels mit dem gehaltenen Gegenstand.
+//
+// Sofortmodus wie engine/ui: frame() wertet je Bild die Eingabe aus und zeichnet (ohne Renderer nur die Logik,
+// so prüft tests/test_hud.cpp den Ablauf ohne Fenster). Den Zustand des Helden (Inventar, Werte) hält
+// game::HeroCharacter; die Oberfläche merkt sich nur, welche Fenster offen sind.
+//
+// Tasten (OpenSacred docs/re/interface.md, inventory.md): I öffnet und schließt Inventar, Ausrüstung und
+// Statistik zusammen (wie das Original); C nur das Statistikfenster (eigene Ergänzung, das Original hat keine
+// eigene Taste dafür); Esc schließt zuerst offene Fenster, erst dann das Esc-Menü; Leertaste trinkt einen Heiltrank
+// (Gürtelart 1).
+#include <cstdint>
+#include <string>
+
+#include "gfx/types.h"
+#include "gfx/viewport.h"
+
+namespace sacred {
+class Ui;
+namespace game {
+class HeroCharacter;
+}
+}  // namespace sacred
+
+namespace sacred::hud {
+
+class HudImages;
+class ItemPictures;
+
+struct HudInput {
+    float mouse_x = -1, mouse_y = -1;  // Bildschirmpixel, < 0 unbekannt
+    bool left_pressed = false;         // Flanken
+    bool right_pressed = false;
+    bool key_inventory = false;        // I
+    bool key_character = false;        // C
+    bool key_escape = false;
+    bool key_potion = false;           // Leertaste
+    double dt = 0;
+};
+
+struct HudFrame {
+    bool over_ui = false;       // Maus über Leiste, Bildnis oder offenem Fenster: kein Laufen
+    bool click_used = false;    // ein Klick wurde von der Oberfläche genommen
+    bool escape_used = false;   // Esc hat ein Fenster geschlossen (kein Esc-Menü)
+    bool open_options = false;  // Knopf Optionen: Esc-Menü öffnen
+    bool drop_held = false;     // Klick in die Welt mit gehaltenem Gegenstand
+    std::string message;        // was geschah (Log)
+};
+
+class Hud {
+public:
+    Hud() = default;
+    void set_images(const HudImages* img) { images_ = img; }
+    void set_pictures(ItemPictures* p) { pictures_ = p; }
+
+    bool inventory_open() const { return inventory_; }
+    bool character_open() const { return stats_; }
+    bool any_window_open() const { return inventory_ || stats_; }
+    // Öffnen zeigt wie das Original Inventar, Ausrüstung und Statistik zusammen.
+    void set_inventory_open(bool on, game::HeroCharacter* hero = nullptr);
+    void set_character_open(bool on) { stats_ = on; }
+    // Fertigkeiten (Vorgabe) oder Attribute im oberen Teil des Statistikfensters.
+    bool showing_attributes() const { return show_attributes_; }
+
+    // Ein Bild: Eingabe auswerten und zeichnen. day_minutes: Uhrzeit für die Scheibe (0..1440).
+    // Ohne Renderer in ui nur die Logik; dann später draw() mit Renderer (gleicher Zustand, gleiche Tooltips).
+    HudFrame frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, double day_minutes);
+    void draw(Ui& ui, game::HeroCharacter& hero, double day_minutes);
+    // Mauszeiger des Spiels (MOUSE_MAIN, 64 x 64 bei Maßstab 1, Spitze am Punkt; cursor.md) oder der gehaltene
+    // Gegenstand mittig am Zeiger. Zuletzt aufrufen (auch über dem Esc-Menü).
+    void draw_cursor(Ui& ui, const game::HeroCharacter* hero, float mouse_x, float mouse_y);
+
+    // Bildpunkt eines benannten Ziels (Testskript "click hud:NAME"): inventory, options, map, book, collect,
+    // weapon, art, close, potion:K, cell:X:Y, slot:N (rules::EquipSlot). false, wenn es das Ziel nicht gibt.
+    static bool target(const std::string& name, const UiScale& us, int hero_class, int level, float& sx, float& sy);
+
+private:
+    void draw_bar(Ui& ui, game::HeroCharacter& hero, double day_minutes);
+    void draw_column(Ui& ui, game::HeroCharacter& hero);
+    void draw_backpack(Ui& ui, game::HeroCharacter& hero);
+    void draw_equipment(Ui& ui, game::HeroCharacter& hero);
+    void draw_stats(Ui& ui, game::HeroCharacter& hero);
+    void draw_tooltip(Ui& ui, game::HeroCharacter& hero);
+    void draw_item(Ui& ui, uint32_t type, int cw, int ch, const RectF& dst, Anchor a, uint32_t tint = 0xffffffffu);
+    void drink(game::HeroCharacter& hero, int kind, HudFrame& out);
+
+    const HudImages* images_ = nullptr;
+    ItemPictures* pictures_ = nullptr;
+    bool inventory_ = false;
+    bool stats_ = false;
+    bool show_attributes_ = false;
+    int picture_budget_ = 0;
+    uint32_t rail_seed_ = 0x5ac7ed;
+    // Tooltip dieses Bilds: Gegenstand (Kennung) oder Text, Lage in virtuellen Pixeln der Gruppe.
+    uint32_t tip_item_ = 0;
+    std::string tip_text_;
+    float tip_x_ = 0, tip_y_ = 0;
+    Anchor tip_anchor_ = Anchor::Center;
+    float mouse_x_ = -1, mouse_y_ = -1;
+};
+
+}  // namespace sacred::hud

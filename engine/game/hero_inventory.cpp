@@ -1,0 +1,304 @@
+#include "game/hero_inventory.h"
+
+#include <algorithm>
+
+namespace sacred::game {
+
+namespace {
+constexpr uint32_t kOutside = 0xFFFFFFFFu;
+
+InventoryResult from_requirement(rules::RequirementResult r) {
+    switch (r) {
+    case rules::RequirementResult::Ok: return InventoryResult::Ok;
+    case rules::RequirementResult::WrongClass: return InventoryResult::WrongClass;
+    case rules::RequirementResult::Level: return InventoryResult::Level;
+    case rules::RequirementResult::Attribute: return InventoryResult::Attribute;
+    case rules::RequirementResult::Skill: return InventoryResult::Skill;
+    }
+    return InventoryResult::WrongClass;
+}
+}  // namespace
+
+const char* inventory_result_name(InventoryResult r) {
+    switch (r) {
+    case InventoryResult::Ok: return "ok";
+    case InventoryResult::NotFound: return "nicht gefunden";
+    case InventoryResult::HandFull: return "Zeiger belegt";
+    case InventoryResult::HandEmpty: return "Zeiger leer";
+    case InventoryResult::NoRoom: return "kein Platz";
+    case InventoryResult::Blocked: return "Fläche belegt";
+    case InventoryResult::WrongSlot: return "falscher Platz";
+    case InventoryResult::WrongClass: return "falsche Klasse";
+    case InventoryResult::Level: return "Stufe zu niedrig";
+    case InventoryResult::Attribute: return "Attribut zu niedrig";
+    case InventoryResult::Skill: return "Fertigkeit fehlt";
+    }
+    return "?";
+}
+
+HeroInventory::HeroInventory(int hero_class) : hero_class_(hero_class) {}
+
+void HeroInventory::set_gold(uint32_t g) {
+    gold_ = g;
+    touch();
+}
+
+void HeroInventory::add_gold(uint32_t g) {
+    const uint64_t s = uint64_t(gold_) + g;
+    gold_ = s > 0xFFFFFFFFull ? 0xFFFFFFFFu : uint32_t(s);
+    touch();
+}
+
+bool HeroInventory::spend_gold(uint32_t g) {
+    if (g > gold_) return false;
+    gold_ -= g;
+    touch();
+    return true;
+}
+
+const InventoryItem* HeroInventory::item(uint32_t id) const {
+    auto it = items_.find(id);
+    return it == items_.end() ? nullptr : &it->second;
+}
+
+int HeroInventory::slot_of(uint32_t id) const {
+    if (id == 0) return -1;
+    for (int s = 0; s < rules::kEquipSlots; ++s)
+        if (worn_[size_t(s)] == id) return s;
+    return -1;
+}
+
+ItemPlace HeroInventory::place_of(uint32_t id) const {
+    if (!item(id)) return ItemPlace::None;
+    if (id == held_) return ItemPlace::Held;
+    if (slot_of(id) >= 0) return ItemPlace::Equipped;
+    if (grid_.find(id)) return ItemPlace::Backpack;
+    return ItemPlace::None;
+}
+
+uint32_t HeroInventory::equipped(int slot) const {
+    return slot >= 0 && slot < rules::kEquipSlots ? worn_[size_t(slot)] : 0;
+}
+
+std::array<uint32_t, rules::kEquipSlots> HeroInventory::worn_types() const {
+    std::array<uint32_t, rules::kEquipSlots> t{};
+    for (int s = 0; s < rules::kEquipSlots; ++s)
+        if (const InventoryItem* it = item(worn_[size_t(s)])) t[size_t(s)] = it->type;
+    return t;
+}
+
+std::vector<ItemValues> HeroInventory::worn_values() const {
+    std::vector<ItemValues> v;
+    for (int s = 0; s < rules::kEquipSlots; ++s)
+        if (const InventoryItem* it = item(worn_[size_t(s)])) v.push_back(it->values);
+    return v;
+}
+
+uint32_t HeroInventory::new_id() {
+    while (items_.count(next_id_)) ++next_id_;
+    return next_id_++;
+}
+
+uint32_t HeroInventory::add_item(InventoryItem it) {
+    int x = 0, y = 0;
+    if (!grid_.find_free(it.size, x, y)) return 0;
+    return add_item_at(std::move(it), x, y);
+}
+
+uint32_t HeroInventory::add_item_at(InventoryItem it, int x, int y) {
+    if (it.id == 0 || items_.count(it.id)) it.id = new_id();
+    if (!grid_.place(it.id, x, y, it.size)) return 0;
+    const uint32_t id = it.id;
+    items_[id] = std::move(it);
+    touch();
+    return id;
+}
+
+uint32_t HeroInventory::add_equipped(InventoryItem it, int slot) {
+    if (slot < 0 || slot >= rules::kEquipSlots || worn_[size_t(slot)] != 0) return 0;
+    if (it.id == 0 || items_.count(it.id)) it.id = new_id();
+    const uint32_t id = it.id;
+    worn_[size_t(slot)] = id;
+    items_[id] = std::move(it);
+    touch();
+    return id;
+}
+
+bool HeroInventory::remove(uint32_t id, InventoryItem* out) {
+    auto it = items_.find(id);
+    if (it == items_.end()) return false;
+    grid_.remove(id);
+    const int s = slot_of(id);
+    if (s >= 0) worn_[size_t(s)] = 0;
+    if (held_ == id) held_ = 0;
+    if (out) *out = std::move(it->second);
+    items_.erase(it);
+    touch();
+    return true;
+}
+
+InventoryResult HeroInventory::pick_up(uint32_t id) {
+    if (held_) return InventoryResult::HandFull;
+    if (!item(id)) return InventoryResult::NotFound;
+    if (grid_.remove(id)) {
+        held_ = id;
+        touch();
+        return InventoryResult::Ok;
+    }
+    const int s = slot_of(id);
+    if (s < 0) return InventoryResult::NotFound;
+    worn_[size_t(s)] = 0;
+    held_ = id;
+    touch();
+    return InventoryResult::Ok;
+}
+
+std::vector<uint32_t> HeroInventory::covered(int x, int y, rules::ItemFootprint s, uint32_t ignore) const {
+    std::vector<uint32_t> ids;
+    if (x < 0 || y < 0 || x + s.width > grid_.width() || y + s.height > grid_.height()) return {kOutside};
+    for (int dy = 0; dy < s.height; ++dy)
+        for (int dx = 0; dx < s.width; ++dx) {
+            const uint32_t c = grid_.at(x + dx, y + dy);
+            if (c && c != ignore && std::find(ids.begin(), ids.end(), c) == ids.end()) ids.push_back(c);
+        }
+    return ids;
+}
+
+InventoryResult HeroInventory::test_drop(int x, int y, uint32_t* swap) const {
+    if (swap) *swap = 0;
+    const InventoryItem* h = held_item();
+    if (!h) return InventoryResult::HandEmpty;
+    const std::vector<uint32_t> c = covered(x, y, h->size, held_);
+    if (c.empty()) return InventoryResult::Ok;
+    if (c.size() == 1 && c[0] != kOutside) {
+        if (swap) *swap = c[0];
+        return InventoryResult::Ok;
+    }
+    return InventoryResult::Blocked;
+}
+
+InventoryResult HeroInventory::drop_at(int x, int y) {
+    uint32_t swap = 0;
+    const InventoryResult r = test_drop(x, y, &swap);
+    if (r != InventoryResult::Ok) return r;
+    const InventoryItem& h = items_[held_];
+    // Nach der Prüfung passt der Gegenstand, sobald der getauschte heraus ist.
+    if (swap) grid_.remove(swap);
+    grid_.place(held_, x, y, h.size);
+    held_ = swap;
+    touch();
+    return InventoryResult::Ok;
+}
+
+InventoryResult HeroInventory::stow_held() {
+    if (!held_) return InventoryResult::HandEmpty;
+    const InventoryItem& h = items_[held_];
+    int x = 0, y = 0;
+    if (!grid_.find_free(h.size, x, y)) return InventoryResult::NoRoom;
+    grid_.place(held_, x, y, h.size);
+    held_ = 0;
+    touch();
+    return InventoryResult::Ok;
+}
+
+InventoryResult HeroInventory::may_use(const InventoryItem& it, const rules::RequirementInput& who) {
+    if (it.category == rules::cat::Weapon && !rules::class_may_wield(who.hero_class, it.weapon_kind, it.type))
+        return InventoryResult::WrongClass;
+    return from_requirement(rules::check_requirements(it.values, who));
+}
+
+bool HeroInventory::slot_takes(int slot, const InventoryItem& it) const {
+    if (slot < 0 || slot >= rules::kEquipSlots || slot == rules::kHorse) return false;
+    return rules::class_has_slot(hero_class_, slot) && rules::slot_accepts(slot, it.category, it.type, it.weapon_kind);
+}
+
+int HeroInventory::slot_for(const InventoryItem& it) const {
+    int first = -1;
+    for (int s = 0; s < rules::kEquipSlots; ++s) {
+        if (!slot_takes(s, it)) continue;
+        if (worn_[size_t(s)] == 0) return s;
+        if (first < 0) first = s;
+    }
+    return first;
+}
+
+bool HeroInventory::clear_other_hand(int slot, const InventoryItem& it) {
+    int other = -1;
+    if (slot == rules::kRightHand && rules::two_handed(it.weapon_kind, it.type)) other = rules::kLeftHand;
+    if (slot == rules::kLeftHand) {
+        const InventoryItem* right = item(worn_[rules::kRightHand]);
+        if (right && rules::two_handed(right->weapon_kind, right->type)) other = rules::kRightHand;
+    }
+    if (other < 0 || worn_[size_t(other)] == 0) return true;
+    const uint32_t id = worn_[size_t(other)];
+    const InventoryItem& o = items_[id];
+    int x = 0, y = 0;
+    if (!grid_.find_free(o.size, x, y)) return false;
+    worn_[size_t(other)] = 0;
+    grid_.place(id, x, y, o.size);
+    return true;
+}
+
+InventoryResult HeroInventory::equip_held(int slot, const rules::RequirementInput& who) {
+    const InventoryItem* h = held_item();
+    if (!h) return InventoryResult::HandEmpty;
+    const InventoryResult use = may_use(*h, who);
+    if (use != InventoryResult::Ok) return use;
+    if (!slot_takes(slot, *h)) return InventoryResult::WrongSlot;
+    if (!clear_other_hand(slot, *h)) return InventoryResult::NoRoom;
+    const uint32_t old = worn_[size_t(slot)];
+    worn_[size_t(slot)] = held_;
+    held_ = old;
+    touch();
+    return InventoryResult::Ok;
+}
+
+InventoryResult HeroInventory::equip_from_backpack(uint32_t id, const rules::RequirementInput& who) {
+    const InventoryItem* it = item(id);
+    const rules::GridItem* g = grid_.find(id);
+    if (!it || !g) return InventoryResult::NotFound;
+    const InventoryResult use = may_use(*it, who);
+    if (use != InventoryResult::Ok) return use;
+    const int slot = slot_for(*it);
+    if (slot < 0) return InventoryResult::WrongSlot;
+    const int cx = g->x, cy = g->y;
+    const uint32_t old = worn_[size_t(slot)];
+    grid_.remove(id);
+    if (old) {
+        // Der alte Gegenstand geht in die Zelle, die der neue frei machte (Ereignis 0x2C Art 3), sonst an die
+        // erste freie Stelle; passt er nirgends, bleibt alles, wie es war.
+        const rules::ItemFootprint os = items_[old].size;
+        int x = cx, y = cy;
+        if (!grid_.fits(x, y, os) && !grid_.find_free(os, x, y)) {
+            grid_.place(id, cx, cy, it->size);
+            return InventoryResult::NoRoom;
+        }
+        grid_.place(old, x, y, os);
+    }
+    worn_[size_t(slot)] = 0;
+    if (!clear_other_hand(slot, *it)) {
+        if (old) {
+            grid_.remove(old);
+            worn_[size_t(slot)] = old;
+        }
+        grid_.place(id, cx, cy, it->size);
+        return InventoryResult::NoRoom;
+    }
+    worn_[size_t(slot)] = id;
+    touch();
+    return InventoryResult::Ok;
+}
+
+InventoryResult HeroInventory::unequip_to_backpack(int slot) {
+    const uint32_t id = equipped(slot);
+    if (!id) return InventoryResult::NotFound;
+    const InventoryItem& it = items_[id];
+    int x = 0, y = 0;
+    if (!grid_.find_free(it.size, x, y)) return InventoryResult::NoRoom;
+    worn_[size_t(slot)] = 0;
+    grid_.place(id, x, y, it.size);
+    touch();
+    return InventoryResult::Ok;
+}
+
+}  // namespace sacred::game

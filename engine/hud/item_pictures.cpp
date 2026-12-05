@@ -1,0 +1,132 @@
+#include "hud/item_pictures.h"
+
+#include <algorithm>
+#include <cmath>
+#include <exception>
+
+#include "core/log.h"
+#include "gamedata/gamedata.h"
+#include "gfx/renderer.h"
+#include "model/grn.h"
+#include "model/mdl.h"
+#include "model/render.h"
+
+namespace sacred::hud {
+namespace {
+
+// Spaltenvektoren wie model/math3d.h: R = Rz(-c) Ry(b) Rx(a), zuerst um X (D3DXMatrixRotationX, dann Y, dann Z
+// wie 0x434270 in OpenSacred docs/re/inventory.md "Drawing it").
+struct Rot {
+    float m[9];
+    Vec3 apply(Vec3 p) const {
+        return {m[0] * p.x + m[1] * p.y + m[2] * p.z, m[3] * p.x + m[4] * p.y + m[5] * p.z,
+                m[6] * p.x + m[7] * p.y + m[8] * p.z};
+    }
+    Vec3 apply_t(Vec3 p) const {  // transponiert = invers
+        return {m[0] * p.x + m[3] * p.y + m[6] * p.z, m[1] * p.x + m[4] * p.y + m[7] * p.z,
+                m[2] * p.x + m[5] * p.y + m[8] * p.z};
+    }
+};
+
+Rot mul(const Rot& a, const Rot& b) {
+    Rot r{};
+    for (int i = 0; i < 3; ++i)
+        for (int j = 0; j < 3; ++j)
+            r.m[i * 3 + j] = a.m[i * 3] * b.m[j] + a.m[i * 3 + 1] * b.m[3 + j] + a.m[i * 3 + 2] * b.m[6 + j];
+    return r;
+}
+
+Rot preview_rotation(float a, float b, float c) {
+    const float ca = std::cos(a), sa = std::sin(a), cb = std::cos(b), sb = std::sin(b);
+    const float cc = std::cos(-c), sc = std::sin(-c);
+    const Rot rx{{1, 0, 0, 0, ca, -sa, 0, sa, ca}};
+    const Rot ry{{cb, 0, sb, 0, 1, 0, -sb, 0, cb}};
+    const Rot rz{{cc, -sc, 0, sc, cc, 0, 0, 0, 1}};
+    return mul(rz, mul(ry, rx));
+}
+
+}  // namespace
+
+ItemPictures::ItemPictures(const ModelPak& models, TextureLookup& textures, const GameData& gd)
+    : models_(models), textures_(textures), gd_(gd) {}
+
+ItemPictures::~ItemPictures() = default;
+
+bool ItemPictures::render(uint32_t type, int width, int height, Image& out) const {
+    if (type >= gd_.items.size() || width <= 0 || height <= 0) return false;
+    const std::string name = gd_.items[type].name();
+    const int entry = name.empty() ? -1 : models_.find(name);
+    if (entry < 0) return false;
+    try {
+        const MdlEntry& e = models_.entry(uint32_t(entry));
+        const std::vector<uint8_t> data = models_.read_grn(uint32_t(entry));
+        if (data.empty()) return false;
+        ModelInstance inst(parse_grn(ByteView(data.data(), data.size())), e.scale[0]);
+        inst.update(0);
+        Vec3 mn, mx;
+        if (!inst.posed_bounds(&mn, &mx)) {
+            mn = inst.bounds_min();
+            mx = inst.bounds_max();
+        }
+        const WeaponRecord* w = gd_.weapons.find(type);
+        const Rot rot = w ? preview_rotation(w->preview_rotation[0], w->preview_rotation[1], w->preview_rotation[2])
+                          : preview_rotation(0, 0, 0);
+        // Hülle des gedrehten Modells: Bildschirm waagerecht = X, senkrecht = Z, Blick entlang -Y.
+        Vec3 rmn{1e30f, 1e30f, 1e30f}, rmx{-1e30f, -1e30f, -1e30f};
+        for (int k = 0; k < 8; ++k) {
+            const Vec3 p{(k & 1) ? mx.x : mn.x, (k & 2) ? mx.y : mn.y, (k & 4) ? mx.z : mn.z};
+            const Vec3 q = rot.apply(p);
+            rmn = Vec3{std::min(rmn.x, q.x), std::min(rmn.y, q.y), std::min(rmn.z, q.z)};
+            rmx = Vec3{std::max(rmx.x, q.x), std::max(rmx.y, q.y), std::max(rmx.z, q.z)};
+        }
+        const Vec3 ext = rmx - rmn;
+        const float size = std::max({ext.x, ext.y, ext.z, 1e-3f});
+        const Vec3 center = (rmn + rmx) * 0.5f;
+        const float dist = size * 60.0f;
+        const float aspect = float(width) / float(height);
+        // Rand von gut 8 % je Seite, damit das Modell nicht an die Zellkante stößt.
+        const float half = std::max(ext.z * 0.5f, ext.x * 0.5f / aspect) * 1.18f;
+        Camera cam;
+        cam.eye = rot.apply_t(center + Vec3{0, dist, 0});
+        cam.target = rot.apply_t(center);
+        cam.up = rot.apply_t(Vec3{0, 0, 1});
+        cam.fov_y = 2.0f * std::atan(half / dist);
+        cam.near_z = std::max(0.01f, dist - size * 2.0f);
+        RenderTarget rt(width, height);
+        rt.clear(0x00000000u);
+        DrawOptions opt;
+        const DrawStats st = inst.draw(rt, cam, textures_, opt);
+        if (st.pixels == 0) return false;
+        // Rechtshändiger Rasterer, Blick von +Y: X zeigt nach links. Spiegeln gibt die Ansicht des Originals
+        // (linkshändig, X nach rechts).
+        out = Image(width, height);
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < width; ++x) out.at(x, y) = rt.color.at(width - 1 - x, y);
+        return true;
+    } catch (const std::exception& ex) {
+        log_line("Oberfläche: Bild für Typ %u (%s): %s", type, name.c_str(), ex.what());
+        return false;
+    }
+}
+
+TextureId ItemPictures::get(Renderer& r, uint32_t type, int cells_w, int cells_h, float cell_px, int* budget) {
+    const int px = std::clamp(int(cell_px + 0.5f), 8, 96);
+    const auto key = std::make_pair(type, px);
+    auto it = cache_.find(key);
+    if (it != cache_.end()) return it->second;
+    if (budget && *budget <= 0) return 0;
+    if (budget) --*budget;
+    Image img;
+    TextureId tex = 0;
+    if (render(type, std::max(1, cells_w) * px, std::max(1, cells_h) * px, img)) tex = r.create_texture(img);
+    cache_[key] = tex;
+    return tex;
+}
+
+void ItemPictures::clear(Renderer& r) {
+    for (auto& kv : cache_)
+        if (kv.second) r.destroy_texture(kv.second);
+    cache_.clear();
+}
+
+}  // namespace sacred::hud
