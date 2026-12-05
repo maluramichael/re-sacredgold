@@ -4,7 +4,7 @@ Stand 05.12.2026. "Belegt" heißt: selbst an der Datei geprüft. "Laut Quelle" h
 
 ## Referenz: GOG 2.28 (belegt)
 
-Installer `setup_sacred_gold_2.28_(17769).exe` plus `-1.bin` (Inno Setup, Setup-Daten 5.5.7, Sprachen Englisch und Deutsch), auf vault unter `/tank/games/gog/sacred_gold/`. Am 05.12.2026 nur `app/Sacred.exe` per `innoextract -I` in ein Wegwerfverzeichnis entpackt und den PE-Kopf gelesen:
+Installer `setup_sacred_gold_2.28_(17769).exe` plus `-1.bin` (Inno Setup, Setup-Daten 5.5.7, Sprachen Englisch und Deutsch), aus dem eigenen GOG-Konto. Am 05.12.2026 nur `app/Sacred.exe` per `innoextract -I` in ein Wegwerfverzeichnis entpackt und den PE-Kopf gelesen:
 
 | Feld | Wert |
 |---|---|
@@ -36,7 +36,7 @@ Die Adressen in kirides/sacred-bild (`docs/RE_NOTES.md`) und zarcsis/OpenSacred 
 
 - **Deutsche `sacred.exe` 2.0** (Retail-Patch 2.28): PE-Timestamp `0x451BBE74`. Gleicher Code an anderen Adressen, im Renderer-Bereich DE = ENG + `0x130` (kirides/sacred-bild, `docs/RE_NOTES.md`).
 - **Steam**: dieselbe Exe mit SteamStub (Sektion `.bind`, `.text` verschlüsselt). `.rdata`, `.data` und `.rsrc` sind byte-identisch zu GOG. Von 319 Dateien weichen nur `Sacred.exe`, `PAK/loading0.bmp`, `PAK/loading1.bmp` und `movie/oem.wmv` ab (zarcsis/OpenSacred Issue 1484).
-- **Retail-Schutz** laut GameCopyWorld: ProtectCD (DE, IT), VOB plus eigener Check (EN), StarForce 3 (FR). Michaels deutsches Image (`/tank/games/pc/Sacred Gold (2005)/Image/`) hat laut `cd-kopierschutz` ProtectDISC 6.2.5.50712 (Redump 15896).
+- **Retail-Schutz** laut GameCopyWorld: ProtectCD (DE, IT), VOB plus eigener Check (EN), StarForce 3 (FR). Ein deutsches Retail-Image hat laut `cd-kopierschutz` ProtectDISC 6.2.5.50712 (Redump 15896).
 - **Abgeleitete Builds der Community**: `pureHD.exe` 2.0.2.118 (Vitaly Tokarev, mit `pHD.dll`), `SacredReborn.exe`, `sacred_229.exe` (inoffizieller Patch 2.29/2.30). Für Funktionsbedeutungen interessant, als Referenz ungeeignet.
 
 ## Offen

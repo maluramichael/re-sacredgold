@@ -33,4 +33,4 @@ Vollständige Werte in `setup/game_check.cpp`, gemessen am 05.12.2026 mit `sha25
 - `sacred_test` Fall `setup_game_check`: SHA256 von "abc" gegen FIPS 180-2, leerer Ordner (fehlt `PAK\texture.pak`), Ordner mit fremden Dateien (unbekannt), echtes Spielverzeichnis (GOG 2.28). Bestanden.
 - Still installiert mit `/S /game .local/game` (Exit 0): Ordner mit `re-sacredgold.exe` und Setup-Kopie, Apps-Eintrag mit `SacredDir`, Startmenü-Verknüpfung mit `-data "<ordner>"` und Icon aus `Sacred.exe`. Die installierte Engine startet über diese Argumente, lädt `texture.pak` und speichert ein Bild. Danach `/S /uninstall` (Exit 0): Ordner, Apps-Eintrag und Startmenü-Ordner weg.
 - `dumpbin /imports`: `sacred.exe` nur GDI32, USER32, KERNEL32; Setup SHELL32, ole32, USER32, ADVAPI32, KERNEL32. Beide mit Betriebssystem- und Subsystem-Version 5.01.
-- Nicht geprüft: Fenster des Setups von Hand, Start auf dem XP-Rechner (usagi in der Werkstatt), echte GOG-Installation über die Registry.
+- Nicht geprüft: Fenster des Setups von Hand, Start auf dem XP-Rechner (derzeit nicht verfügbar), echte GOG-Installation über die Registry.

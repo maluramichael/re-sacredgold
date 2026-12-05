@@ -19,7 +19,7 @@ Regel wie in re-gruntz: Formatwissen wird übernommen, Code nicht. Jede Formatan
 
 ## Spieldaten
 
-GOG-Installer `setup_sacred_gold_2.28_(17769).exe` plus `-1.bin` auf vault, am 05.12.2026 mit `innoextract --language english` nach `.local/game` entpackt (2,6 GB, `serials.txt` ausgelassen). Die Dateilisten für Englisch und Deutsch sind gleich (390 Einträge), es gibt nur `scripts/us/global.res`. `Sacred.exe` md5 `b35c68aa71b2df1f99ba7e8232fb1013` (wie `docs/exe.md`).
+GOG-Installer `setup_sacred_gold_2.28_(17769).exe` plus `-1.bin` aus dem eigenen GOG-Konto, am 05.12.2026 mit `innoextract --language english` nach `.local/game` entpackt (2,6 GB, `serials.txt` ausgelassen). Die Dateilisten für Englisch und Deutsch sind gleich (390 Einträge), es gibt nur `scripts/us/global.res`. `Sacred.exe` md5 `b35c68aa71b2df1f99ba7e8232fb1013` (wie `docs/exe.md`).
 
 | Ort | Inhalt |
 |---|---|
@@ -65,7 +65,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `game`, `ui`, `audio`, `world
 
 ## Meilensteine
 
-Jeder Meilenstein endet mit Bildern unter `~/.claude/screenshots/re-sacredgold/3304/` und, sobald usagi aus der Werkstatt zurück ist, einem Lauf auf dem XP-Rechner (mit xpctl-Lock).
+Jeder Meilenstein endet mit Bildern unter dem Bilderordner und, sobald der XP-Testrechner verfügbar ist, einem Lauf dort.
 
 | Nr | Inhalt | Fertig, wenn |
 |---|---|---|
@@ -100,8 +100,8 @@ Jeder Meilenstein endet mit Bildern unter `~/.claude/screenshots/re-sacredgold/3
 | 9 | Grundlage steht (05.12.2026): 2.203.278 Datensätze in 113 Typen ohne Rest gelesen, Zählungen wie OpenSacred, Vectoren konsistent, Interpreter führt alle Funktionsblöcke dreier Bäume ohne unbekannten Typ aus (Startskript des Seraphim setzt 464 Kreaturen, 2.005 Objekte, Startzelle 3236,2511). Offen: Host füllen (rund 90 Welt-Typen), Zeitgeber, Speichern des Zustands |
 | 10 | erster Teil (05.12.2026): Hauptmenü Sacred und Underworld, Heldenwahl mit acht animierten Klassen, Ladebildschirm, Optionen (Auflösung, Fenstermodus, VSync, UI-Maßstab, Musik) ohne Neustart, Abspann; Klickpunkte treffen in 1024x768, 1080p, 4K und 21:9 dieselben Knöpfe (`-preview menu`, Bilder `m10-ui-*.png`). Offen: Namenseingabe, Laden, Spiel-Oberfläche (Leiste, Inventar, Questbuch, Karten), Mauszeiger |
 | 11 | technisch erledigt (05.12.2026): alle 6.598 Einträge erkannt, 3.194 WAV dekodiert, MP3 über ACM (Stichproben), Musik gestreamt in Schleife, 175 Tonprofile, DirectSound ohne Aussetzer, `-preview audio`. Offen: Hörprobe, Musiklogik des Spiels, `SoundProfile` (audio) und `SoundProfileRecord` (gamedata) lesen dieselbe Datei doppelt |
-| 12 | erledigt bis auf XP-Abnahme (05.12.2026): alle 10 Filme mit Ton, Spulen bildgenau gegen ffmpeg, überspringbar, `-preview movie`. Startfolge wie im Original an der Exe belegt: beim Programmstart nur ASCARON und OEM, das Intro erst beim neuen Spiel (so entschieden von Michael, 05.12.2026). Offen: Balken bei Breitbild ausschneiden, usagi mit WMP 9/10/11 |
-| 16 | erledigt bis auf XP-Abnahme (05.12.2026): `re-sacredgold-setup.exe` aus re-silver übernommen und angepasst, erkennt GOG 2.28 per SHA256, still installiert, gestartet und deinstalliert auf dem Entwicklungsrechner (`docs/installer.md`). Offen: Lauf auf usagi, Fenster von Hand |
+| 12 | erledigt bis auf XP-Abnahme (05.12.2026): alle 10 Filme mit Ton, Spulen bildgenau gegen ffmpeg, überspringbar, `-preview movie`. Startfolge wie im Original an der Exe belegt: beim Programmstart nur ASCARON und OEM, das Intro erst beim neuen Spiel (entschieden am 05.12.2026). Offen: Balken bei Breitbild ausschneiden, XP-Testrechner mit WMP 9/10/11 |
+| 16 | erledigt bis auf XP-Abnahme (05.12.2026): `re-sacredgold-setup.exe` aus re-silver übernommen und angepasst, erkennt GOG 2.28 per SHA256, still installiert, gestartet und deinstalliert auf dem Entwicklungsrechner (`docs/installer.md`). Offen: Lauf auf dem XP-Testrechner, Fenster von Hand |
 
 ## Parallele Arbeit
 

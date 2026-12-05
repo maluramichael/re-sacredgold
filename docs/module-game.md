@@ -92,7 +92,7 @@ Die Welt wird in voller Ausgabeauflösung gerastert; ein größeres Bild zeigt m
 
 ## Leistung
 
-beast, NVIDIA GeForce RTX 3090, Windows 11, `-vsync 0 -realtime`, Held läuft 25 s nach Osten durch drei Sektoren (Sektoren und Texturen werden laufend nachgeladen), Werte je 2-s-Fenster aus dem Log, ohne die ersten 10 Bilder:
+Entwicklungsrechner, NVIDIA GeForce RTX 3090, Windows 11, `-vsync 0 -realtime`, Held läuft 25 s nach Osten durch drei Sektoren (Sektoren und Texturen werden laufend nachgeladen), Werte je 2-s-Fenster aus dem Log, ohne die ersten 10 Bilder:
 
 | Auflösung, Zoom | Bilder/s | mittlere Bildzeit | längste Bildzeit |
 |---|---|---|---|
@@ -120,7 +120,7 @@ Ohne Angabe steht die Seraphim an der Startzelle des Startskripts in der Kapelle
 
 Testskript (`engine/game/test_script.h`, Vorbild re-gruntz `engine/flow/script.h`): `t=<ms>:` oder `+<ms>:` vor `click X Y`, `cell CX CY`, `walk CX CY [E]`, `hero CX CY [E]`, `cam CX CY`, `follow`, `zoom Z`, `shot DATEI`, `quit`. Mit Skript läuft das Spiel in festen Schritten von 1/60 s und nimmt keine Eingabe von Hand an (`-realtime` misst mit echter Zeit, `-script-input` lässt Eingaben zu).
 
-Bilder unter `C:/Users/Michael/.claude/screenshots/re-sacredgold/3304/`, alle über Direct3D 9 aus dem Bildspeicher (`shot` im Testskript, BMP mit ffmpeg nach PNG):
+Bilder unter dem Bilderordner, alle über Direct3D 9 aus dem Bildspeicher (`shot` im Testskript, BMP mit ffmpeg nach PNG):
 
 | Bild | Aufruf (`sacred.exe -preview game -vsync 0 ...`) | Zu sehen |
 |---|---|---|

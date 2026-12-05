@@ -125,7 +125,7 @@ Leistung (world_start_sector, 1280 × 720 vor der Kapelle, Zoom 1, Texturen im S
 
 `sacred.exe -preview world [-sector X,Y] [-cell x,y] [-zoom z]`. Ohne Angabe steht die Kamera bei Zelle 3237,2520 vor der Kapelle des Klosters im Startsektor 50,39, dem Start des Seraphim (docs/re/drawing.md "An object's layer": die Stufen der Kapelle bei 3237,2522, der Novize der ersten Quest dort). Pfeiltasten oder WASD scrollen (Umschalt schneller), Bild auf/ab zoomt (0,1 bis 2), F1 bis F4 schalten Bodenauflagen, Statics, Schatten und Flüssigkeiten. Der Fenstertitel zeigt Sektor, Zelle, Zoom und Zähler.
 
-Bilder unter `C:/Users/Michael/.claude/screenshots/re-sacredgold/3304/`, aufgenommen mit `-shot <datei.bmp> -shot-at 3`, mit ffmpeg nach PNG:
+Bilder unter dem Bilderordner, aufgenommen mit `-shot <datei.bmp> -shot-at 3`, mit ffmpeg nach PNG:
 
 | Bild | Aufruf | Zu sehen |
 |---|---|---|
