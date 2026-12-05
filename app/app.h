@@ -42,8 +42,9 @@ private:
     LARGE_INTEGER freq_, start_;
 };
 
-// Schleife für Prüfansichten, die in ein Image zeichnen und per GDI ausgeben: ruft frame(screen, window, dt)
-// je Bild auf, beachtet -quit und -shot (nach -shot-at Sekunden speichern, ohne -quit danach beenden).
+// Schleife für Prüfansichten, die in ein Image zeichnen: ruft frame(screen, window, dt) je Bild auf und gibt
+// das Bild über den Renderer aus (Direct3D 9 oder GDI, display.h: -renderer, -fullscreen, -vsync, Alt+Enter),
+// beachtet -quit und -shot (nach -shot-at Sekunden speichern, ohne -quit danach beenden).
 // frame gibt false zurück, um zu beenden.
 int run_image_view(const Options& opt, const char* title, const std::function<bool(Image&, Window&, double)>& frame);
 
