@@ -1,0 +1,23 @@
+# re-sacredgold
+
+Reverse Engineering von Sacred Gold (Ascaron, PC, Patchstand 2.28). Referenz: GOG-`Sacred.exe` 2.28, md5 `b35c68aa71b2df1f99ba7e8232fb1013`, PE-Timestamp `0x452F85C7`, ohne Kopierschutz (`docs/exe.md`). Tickets: Kanboard-Board "RE Sacred Gold". Das Ziel (nur Benennen und Doku, eigene XP-Engine oder Aufsetzen auf bestehenden Projekten) entscheidet Michael, siehe Startkarte.
+
+## Regeln
+
+- Privates Repo auf vault (`git@vault:maluramichael/re-sacredgold.git`), Basisbranch `master`, direkt darauf arbeiten, nur eigene Dateien per Pfad committen (`git add <pfade>`), pushen nach vault ist Auslieferung.
+- Nie einchecken: Spieldateien, Exes, DLLs, Speicherabbilder, Ghidra-Projektordner (`*.gpr`, `*.rep`), Zugangsdaten, Seriennummern (`serials.txt` im GOG-Ordner). `.gitignore` deckt das ab, vor jedem Commit `git status` prüfen.
+- Fremden Code nur lesen, nichts kopieren. Belegt und vermutet immer trennen; nur Belegtes kommt in `symbols.txt`. Namen aus sacred-bild, sacred-sdk und OpenSacred (`docs/quellen.md`) nur lokal einspielen, nicht ins Repo, Lizenzen beachten (GPL-3.0, MIT, Apache-2.0).
+- Andere Repos nur lesen (re-nfsu, re-bfme, re-gruntz, re-silver, xp-gamefixes, Klone unter `_extern`). Dort arbeiten andere Sessions.
+- `symbols.txt`: eine Zeile pro Symbol, `Name 0xADRESSE f|l` (f = Funktion, l = Stelle/Variable), Format wie re-nfsu.
+- Ergebnisse je Subsystem als Markdown in `docs/` (Deutsch, echte Umlaute, keine Em-Dashes), jede Aussage mit Adresse und Beleg.
+- Python nur über `uv run --no-project python -I`.
+- Fallen auf beast: Bash läuft über einen rtk-Hook, der Backslashes in Heredocs auswertet (`\b` wird Steuerzeichen). Windows-Pfade mit Vorwärtsschrägstrichen schreiben oder Dateien mit dem Write-Werkzeug anlegen.
+
+## Pfade
+
+| | |
+|---|---|
+| Spieldaten (Eingabe) | vault `/tank/games/gog/sacred_gold/setup_sacred_gold_2.28_(17769).exe` plus `-1.bin`, per `innoextract` nach `.local/game` (gitignored) |
+| Vergleich | Retail-Image DE `/tank/games/pc/Sacred Gold (2005)/Image/` (ProtectDISC, nicht als Referenz) |
+| Ghidra | 12.1.4, Projekt unter `.local/ghidra/` über eine Junction ohne führenden Punkt (Ghidra 12 lehnt Pfade mit `.local` ab, Vorlage `ghidra/build.ps1` in re-nfsu) |
+| Notizen | `docs/` |

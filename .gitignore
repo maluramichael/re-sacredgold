@@ -1,0 +1,17 @@
+*.exe
+*.dat
+*.bin
+*.big
+*.dmp
+.local/
+ghidra/*.rep/
+ghidra/*.gpr
+ghidra-db
+__pycache__/
+*.pak
+*.pax
+*.mdf
+*.mds
+*.dll
+*.grn
+serials.txt
