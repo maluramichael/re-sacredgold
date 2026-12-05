@@ -1,0 +1,176 @@
+#pragma once
+// Skript-Host des Spiels: verbindet den NetScript-Interpreter (engine/script) mit der Welt. Kreaturen und Objekte
+// der Skripte entstehen als Spielobjekte (actors.h), Zufallsfüllungen der Sektoren (FillSector) mit den Werten
+// von SpawnValues, Laufbefehle und Teleport gehen an die Kreaturen, Startposition, Musik, Filme, Töne und
+// Questlog werden als Aufträge oder Zustand gesammelt. Ohne Windows-Header.
+//
+// Dazu SectorRunner: führt die Sektorfunktionen Sector<x><yyy>Init (einmal) und ...Enter (bei jedem Betreten)
+// für die 3 x 3 Sektoren um den Sektor des Helden aus und entfernt beim Verlassen die Objekte der Enter-
+// Funktionen und Füllungen (OpenSacred docs/re/spawning.md "The sectors' functions", dort am Code gelesen).
+// Abweichungen (eigene Festlegung): die Funktionen laufen erst, wenn der Sektor geladen ist (kein Laden im
+// Vordergrund); behaltene Füllkreaturen ("kept creatures", Respawn-Sperre) gibt es nicht, jedes Betreten
+// füllt neu; die Init-Funktionen der Regionen (Region<n>Init) fehlen, weil die Tabelle Gebiet -> Region
+// (0x95CBFC) nicht gelesen ist.
+#include <cstdint>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "game/actor_ai.h"
+#include "game/actors.h"
+#include "script/interpreter.h"
+
+namespace sacred::game {
+
+class Terrain;
+class SectorStore;
+
+// Werte von SpawnValues (Typ 100) je Sektor: Dichte in Prozent, niedrigste und höchste Stufe
+// (docs/re/spawning.md "The sector's level").
+struct SpawnValues {
+    int density = 50;
+    int lowest = 0, highest = 0;
+    bool set = false;
+};
+
+// MakeGroup (Typ 115): Ausrüstungsregel für die Kreaturen der Füllungen eines Enter (docs/re/spawning.md
+// "MakeGroup"). Hier nur gesammelt; Gegenstände vergibt später das Paket rules.
+struct GroupRule {
+    std::vector<int32_t> types;
+    int32_t pool[3] = {-1, 0, -1}, chance[3] = {0, 0, 0};
+    std::string name;
+    std::vector<std::string> spells;
+};
+
+struct MusicRequest {
+    std::string name;   // Datei unter mp3/ ohne Endung, leer: Kennung
+    uint32_t id = 0;    // Musik-Kennung (6500 bis 6717), 0 unbekannt
+    bool jingle = false;
+};
+
+struct HostStats {
+    std::map<uint16_t, uint64_t> world_ops;     // an world_record übergebene Typen
+    std::map<uint16_t, uint64_t> handled_ops;   // davon mit Wirkung umgesetzt
+    uint64_t npcs = 0, npcs_unresolved = 0;
+    uint64_t objects = 0, objects_unresolved = 0, objects_to_hero = 0;
+    uint64_t fills = 0, fill_creatures = 0;
+    uint64_t gotos = 0, teleports = 0, removed = 0;
+    uint64_t sounds = 0, dialogs = 0;
+};
+
+class GameScriptHost final : public script::ScriptHost {
+public:
+    GameScriptHost(Population& pop, ActorTypes& types, CreatureBrain& brain, Terrain& terrain);
+
+    // Zusammenhang der folgenden Datensätze: wer erzeugt (Startskript, Sektorfunktion, Quest) und für welchen
+    // Sektor (SpawnValues, FillSector).
+    void begin(Origin origin, int sx = -1, int sy = -1);
+    Origin origin() const { return origin_; }
+    // Lage des Helden für "CPOS:hero" und die Füllungen (Stufe 1 bis zum Kampfpaket).
+    void set_hero(const Hero* hero) { hero_ = hero; }
+
+    // ScriptHost
+    void create_npc(const script::NpcSpawn& spawn, const script::CallContext& ctx) override;
+    void create_object(const script::ObjectSpawn& spawn, const script::CallContext& ctx) override;
+    void remove_object(const std::string& name, const script::CallContext& ctx) override;
+    void teleport(const std::string& who, const script::ScriptPosition& to, const script::CallContext& ctx) override;
+    void npc_goto(const std::string& who, const script::ScriptPosition& to, const script::CallContext& ctx) override;
+    void give_experience(int32_t amount, const script::CallContext& ctx) override;
+    void give_gold(int32_t amount, const script::CallContext& ctx) override;
+    void play_sound(const std::string& name, const script::CallContext& ctx) override;
+    void set_start_position(int32_t x, int32_t y, int32_t layer) override;
+    void quest_log(int32_t quest, int32_t kind, const std::string& text_key) override;
+    void quest_event(int32_t quest, script::QuestEvent ev) override;
+    void dialog_text(const std::string& text_key, const script::CallContext& ctx) override;
+    void dialog_button(const std::string& text_key, const std::string& function,
+                       const script::CallContext& ctx) override;
+    void open_dialog(const std::string& name, const script::CallContext& ctx) override;
+    void remove_dialog(const script::CallContext& ctx) override;
+    bool group_is_dead(int32_t group) override;
+    bool block_selected(int selector, const script::CallContext& ctx) override;
+    bool test_condition(const script::Operand& op, const script::CallContext& ctx) override;
+    bool network_game() override { return false; }
+    bool creature_position(const std::string& cpos, script::ScriptPosition& out) override;
+    int32_t random() override;
+    void world_record(const script::Record& rec, const script::CallContext& ctx) override;
+
+    // Ergebnisse
+    bool has_start() const { return start_found_; }
+    CellPos start() const { return start_; }
+    std::vector<MusicRequest> take_music();
+    std::vector<int> take_movies();            // Nummern wie MovieCue (engine/video/movie_table.h)
+    std::vector<std::string> take_sounds();
+    bool take_hero_teleport(CellPos& out);
+    const std::map<int32_t, std::vector<std::pair<int32_t, std::string>>>& quest_log() const { return log_; }
+    const std::map<int32_t, script::QuestEvent>& quest_states() const { return quest_states_; }
+    int64_t gold() const { return gold_; }
+    int64_t experience() const { return experience_; }
+    const std::map<int, SpawnValues>& spawn_values() const { return spawn_values_; }
+    const std::vector<GroupRule>& group_rules() const { return rules_; }
+    void clear_group_rules() { rules_.clear(); }
+    const HostStats& stats() const { return stats_; }
+
+private:
+    void fill_sector(const script::Record& r);
+    void set_npc_state(const script::Record& r);
+    void make_group(const script::Record& r);
+    bool fill_cell(int sx, int sy, int& cx, int& cy);
+
+    Population& pop_;
+    ActorTypes& types_;
+    CreatureBrain& brain_;
+    Terrain& terrain_;
+    const Hero* hero_ = nullptr;
+    Origin origin_ = Origin::Start;
+    int sx_ = -1, sy_ = -1;
+    uint32_t seed_ = 1;
+    bool start_found_ = false;
+    CellPos start_;
+    bool hero_teleport_ = false;
+    CellPos hero_target_;
+    std::vector<MusicRequest> music_;
+    std::vector<int> movies_;
+    std::vector<std::string> sounds_;
+    std::map<int32_t, std::vector<std::pair<int32_t, std::string>>> log_;
+    std::map<int32_t, script::QuestEvent> quest_states_;
+    std::map<int, SpawnValues> spawn_values_;  // y * 100 + x
+    std::vector<GroupRule> rules_;
+    int64_t gold_ = 0, experience_ = 0;
+    HostStats stats_;
+};
+
+struct RunnerStats {
+    uint64_t inits = 0, enters = 0, exits = 0, missing = 0;
+    uint64_t removed = 0;
+};
+
+class SectorRunner {
+public:
+    SectorRunner(script::Interpreter& it, const script::ScriptTree& tree, GameScriptHost& host, Population& pop,
+                 SectorStore& store);
+
+    // Sektor des Helden: die 3 x 3 darum gelten als betreten, Sektoren, die herausfallen, als verlassen.
+    void set_center(int sx, int sy);
+    // Führt anstehende Funktionen für geladene Sektoren aus (höchstens max je Aufruf, < 0 alle).
+    // force: auch ungeladene (lädt sie über den SectorStore). Zahl der ausgeführten Sektoren.
+    int pump(int max = -1, bool force = false);
+    bool idle() const { return pending_.empty(); }
+    size_t pending() const { return pending_.size(); }
+    const RunnerStats& stats() const { return stats_; }
+    static std::string function_name(int sx, int sy, const char* what);
+
+private:
+    script::Interpreter& it_;
+    const script::ScriptTree& tree_;
+    GameScriptHost& host_;
+    Population& pop_;
+    SectorStore& store_;
+    int cx_ = -1000, cy_ = -1000;
+    std::set<int> active_;      // y * 100 + x
+    std::vector<int> pending_;  // betreten, Funktionen stehen aus
+    std::set<int> init_done_;
+    RunnerStats stats_;
+};
+
+}  // namespace sacred::game

@@ -7,6 +7,7 @@
 
 namespace sacred {
 class Vfs;
+struct GameData;
 }
 
 namespace sacred::game {
@@ -35,5 +36,18 @@ struct HeroSetup {
     std::string script_tree = "bin/TYPE_NPC_SERAPHIM";
 };
 HeroSetup load_hero_setup(const Vfs& vfs, int template_index);
+
+// Skriptbaum einer Heldenklasse (Paket flow): bin/TYPE_NPC_<NAME> für den Ancaria-Feldzug, bin/Addon/TYPE_NPC_<NAME>
+// für den Unterwelt-Feldzug (das Original lädt "Bin\NetScript%s" bzw. "bin\Addon\%s", OpenSacred docs/02 §7.2).
+// Namen der Verzeichnisse belegt an der GOG-Fassung: 1 SERAPHIM, 2 GLADIATOR, 3 MAGICIAN, 4 DARKELVE, 5 ELVE,
+// 6 VAMPIRELADY, 8 ZWERG, 9 DAEMONIN (alle acht in beiden Feldzügen vorhanden). Leer für unbekannte Klassen.
+std::string hero_script_tree(uint32_t hero_class, bool underworld);
+const char* hero_tree_name(uint32_t hero_class);
+
+// Held einer Klasse aus den geladenen Spieldaten: Vorlage mit dieser Klasse (Templates/Hero0*.ptx), Laufen aus
+// Creature.pak, Modell aus Items.pak Satz = Klasse (+0x37, belegt für alle acht in docs/module-ui.md), Skriptbaum
+// nach hero_script_tree. Takt 132 wie bei der Seraphim (Startklinge mit Itemwirkung 812); für die anderen
+// Klassen vermutet.
+HeroSetup make_hero_setup(const sacred::GameData& gd, uint32_t hero_class, bool underworld);
 
 }  // namespace sacred::game

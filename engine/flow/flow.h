@@ -1,0 +1,79 @@
+#pragma once
+// Ablauf der Sitzung als Zustandsautomat ohne Fenster (Paket flow): Logo-Filme, Hauptmenü mit Heldenwahl,
+// Ladebildschirm, Intro beim neuen Spiel, Spiel, Esc-Menü im Spiel. Die Anwendung (app/game_shell.cpp) meldet
+// Ereignisse (Film zu Ende, Spiel starten, Laden fertig, Esc ...) und führt die Aufträge aus (Filme spielen,
+// Laden beginnen, Spiel verlassen, beenden). So prüft tests/test_flow.cpp alle Übergänge ohne Fenster.
+// Bauweise nach re-silver engine/game/shell_flow (eigenes Projekt).
+//
+// Abfolge im Original (docs/module-video.md, an der Exe belegt): beim Programmstart nur die Logos (MovieCue 13:
+// ASCARON, Verleger, OEM), das Intro (MovieCue 1) erst beim neuen Spiel, laut OpenSacred aus dem Startskript
+// (InfoPlayer Modus 23); der Unterwelt-Feldzug hat sein eigenes Intro (MovieCue 12, Modus 24).
+#include <string>
+#include <vector>
+
+#include "game/session.h"
+
+namespace sacred::flow {
+
+enum class State {
+    Logos,      // Firmenlogos laufen
+    Menu,       // Hauptmenü, Untermenüs, Heldenwahl, Optionen (engine/ui Frontend)
+    Loading,    // Ladebildschirm, GameSession lädt in Schritten
+    Movie,      // Film im Spiel (Intro beim neuen Spiel, Kapitelfilme aus Skripten)
+    Playing,    // Spiel läuft
+    GameMenu,   // Esc im Spiel: Spiel angehalten, Menü darüber
+    Quit,
+};
+const char* state_name(State s);
+// "logos", "menu", "loading", "movie", "game", "gamemenu", "quit"; false, wenn unbekannt.
+bool parse_state(const std::string& s, State* out);
+
+struct FlowRequest {
+    enum class Kind {
+        PlayMovies,    // cues: Nummern wie MovieCue, nacheinander
+        StartLoading,  // hero: neue Sitzung anlegen und laden
+        EnterGame,     // Spiel zeigen (nach dem Laden bzw. Film)
+        LeaveGame,     // Sitzung verwerfen, Hauptmenü
+        Quit,
+    };
+    Kind kind = Kind::Quit;
+    std::vector<int> cues;
+    game::HeroChoice hero;
+};
+
+class SessionFlow {
+public:
+    State state() const { return state_; }
+    bool in_game() const { return state_ == State::Playing || state_ == State::GameMenu ||
+                                  (state_ == State::Movie && have_game_); }
+    // Spielzeit läuft nur in Playing.
+    bool game_running() const { return state_ == State::Playing; }
+    std::vector<FlowRequest> take_requests();
+
+    // Ereignisse
+    void start(bool logos);                     // Programmstart: Logos oder gleich das Menü
+    void movies_finished();                     // Film(e) zu Ende oder übersprungen
+    void start_game(const game::HeroChoice& h); // Heldenwahl: Spiel starten
+    // Laden fertig. cues: Filme, die das Startskript verlangt hat (InfoPlayer); leer: das Intro des Feldzugs.
+    void loading_done(const std::vector<int>& cues, bool play_intro = true);
+    void loading_failed();                      // zurück ins Hauptmenü
+    void escape();                              // Esc: Spiel <-> Esc-Menü
+    void resume();                              // Esc-Menü: weiter
+    void main_menu();                           // Esc-Menü: zurück zum Hauptmenü
+    void quit();                                // beenden
+    void game_movies(const std::vector<int>& cues);  // Playing: Filme aus Skripten
+
+    const game::HeroChoice& hero() const { return hero_; }
+
+private:
+    void request(FlowRequest r) { requests_.push_back(std::move(r)); }
+    State state_ = State::Menu;
+    bool have_game_ = false;
+    game::HeroChoice hero_;
+    std::vector<FlowRequest> requests_;
+};
+
+// Intro des Feldzugs beim neuen Spiel: 1 (Ancaria), 12 (Unterwelt).
+int intro_cue(bool underworld);
+
+}  // namespace sacred::flow
