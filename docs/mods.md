@@ -11,6 +11,8 @@ Das Original kennt keine Mods: Mods wie Raven Rock schreiben dort die Pfade in d
 3. In `mods/load_order.txt` den Ordnernamen eintragen.
 4. Starten. `sacred.log` neben der Exe nennt die aktiven Mods, was sie ersetzen und jeden Konflikt.
 
+Für Spieler geht das bequemer mit dem Launcher (`re-sacredgold-launcher.exe`, `docs/launcher.md`): Mods aus einer .zip installieren, ein- und ausschalten, ordnen und die Konflikte sehen, bevor das Spiel startet. Er schreibt dieselbe `load_order.txt`; ausgeschaltete Mods stehen darin als Kommentar `# <ordner>`.
+
 Ausprobieren mit dem Beispiel-Mod aus dem Repository (Abendhimmel im Hauptmenü, neuer Menütext, stärkere Startwaffe der Seraphim):
 
 ```
@@ -164,5 +166,5 @@ Der Test `mods_example` in `tests/test_mods.cpp` prüft, dass der Mod so lädt.
 
 - Neue Einträge in Archiven (eine Textur unter neuem Namen, ein neues Modell): nur Ersetzen. Neue Texte und neue Skriptfunktionen gehen.
 - Tabellenzeilen für `MOTIONS.PAK`, `sndProfiles.pak`, `Triggers.PAK` und die `bin/*.bin`-Tabellen: nur als ganze Datei.
-- Die aktiven Mods im Optionsmenü anzeigen: offen (braucht eine Änderung im Paket ui); bis dahin steht alles in `sacred.log` und in `sacred.exe -preview mods`.
+- Die aktiven Mods im Optionsmenü anzeigen: offen (braucht eine Änderung im Paket ui); bis dahin zeigt sie der Launcher, und alles steht in `sacred.log` und in `sacred.exe -preview mods`.
 - Eine Skriptsprache für Logik, die NetScript nicht ausdrücken kann: entschieden wird, wenn der Host gefüllt ist (siehe oben).

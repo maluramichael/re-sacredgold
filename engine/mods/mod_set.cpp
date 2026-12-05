@@ -267,6 +267,39 @@ bool parse_mod_int(const std::string& s0, int64_t* out) {
 void ModSet::add_conflict(const std::string& what, int winner, int loser) {
     const std::string line = what + ": \"" + mods_[size_t(winner)].name + "\" gewinnt vor \"" + mods_[size_t(loser)].name + "\"";
     conflicts_.push_back(line);
+    conflict_list_.push_back({what, winner, loser});
+}
+
+std::string mod_folder_path(const std::string& mods_dir, const std::string& line) {
+    return is_absolute(line) ? native(line) : path_join(mods_dir, native(line));
+}
+
+ModInfo read_mod_info(const std::string& folder, const std::string& dir) {
+    ModInfo info;
+    info.folder = folder;
+    info.dir = dir;
+    const size_t cut = slashes(folder).find_last_of('/');
+    info.name = cut == std::string::npos ? folder : folder.substr(cut + 1);
+    const std::string ini = path_join(dir, "mod.ini");
+    if (!file_exists(ini)) return info;
+    try {
+        const std::map<std::string, std::string> kv = parse_mod_ini(read_text(ini));
+        info.has_ini = true;
+        auto get = [&kv](const char* a, const char* b) {
+            auto it = kv.find(a);
+            if (it == kv.end()) it = kv.find(b);
+            return it == kv.end() ? std::string() : it->second;
+        };
+        const std::string name = get("name", "name");
+        if (!name.empty()) info.name = name;
+        info.version = get("version", "version");
+        info.author = get("author", "autor");
+        info.description = get("description", "beschreibung");
+        info.min_engine = get("min_engine", "mindestversion");
+    } catch (const std::exception& e) {
+        log_line("Mods: %s", e.what());
+    }
+    return info;
 }
 
 void ModSet::scan_mod(int index) {
@@ -402,22 +435,28 @@ void ModSet::scan_mod(int index) {
 }
 
 std::shared_ptr<const ModSet> ModSet::load(const std::string& game_dir, const std::string& mods_dir) {
-    auto set = std::make_shared<ModSet>();
-    set->game_dir_ = game_dir;
-    if (mods_dir.empty()) return set;
+    if (mods_dir.empty()) return load_lines(game_dir, mods_dir, {}, "");
     const std::string order = path_join(mods_dir, "load_order.txt");
-    if (!file_exists(order)) return set;
+    if (!file_exists(order)) return load_lines(game_dir, mods_dir, {}, "");
     std::vector<std::string> lines;
     try {
         lines = split_lines(read_text(order));
     } catch (const std::exception& e) {
         log_line("Mods: %s", e.what());
-        return set;
+        return load_lines(game_dir, mods_dir, {}, "");
     }
+    return load_lines(game_dir, mods_dir, lines, order);
+}
+
+std::shared_ptr<const ModSet> ModSet::load_lines(const std::string& game_dir, const std::string& mods_dir,
+                                                 const std::vector<std::string>& lines, const std::string& order) {
+    auto set = std::make_shared<ModSet>();
+    set->game_dir_ = game_dir;
+    if (lines.empty()) return set;
     for (const std::string& raw : lines) {
         const std::string line = trim(raw);
         if (line.empty() || line[0] == '#') continue;
-        const std::string dir = is_absolute(line) ? native(line) : path_join(mods_dir, native(line));
+        const std::string dir = mod_folder_path(mods_dir, line);
         bool dup = false;
         for (const ModInfo& m : set->mods_)
             if (lower(m.dir) == lower(dir)) dup = true;
@@ -429,31 +468,7 @@ std::shared_ptr<const ModSet> ModSet::load(const std::string& game_dir, const st
             set->skipped_.push_back(line + ": Ordner fehlt");
             continue;
         }
-        ModInfo info;
-        info.folder = line;
-        info.dir = dir;
-        const size_t cut = slashes(line).find_last_of('/');
-        info.name = cut == std::string::npos ? line : line.substr(cut + 1);
-        const std::string ini = path_join(dir, "mod.ini");
-        if (file_exists(ini)) {
-            try {
-                const std::map<std::string, std::string> kv = parse_mod_ini(read_text(ini));
-                info.has_ini = true;
-                auto get = [&kv](const char* a, const char* b) {
-                    auto it = kv.find(a);
-                    if (it == kv.end()) it = kv.find(b);
-                    return it == kv.end() ? std::string() : it->second;
-                };
-                const std::string name = get("name", "name");
-                if (!name.empty()) info.name = name;
-                info.version = get("version", "version");
-                info.author = get("author", "autor");
-                info.description = get("description", "beschreibung");
-                info.min_engine = get("min_engine", "mindestversion");
-            } catch (const std::exception& e) {
-                log_line("Mods: %s", e.what());
-            }
-        }
+        const ModInfo info = read_mod_info(line, dir);
         if (!info.min_engine.empty() && compare_versions(info.min_engine, kEngineVersion) > 0) {
             set->skipped_.push_back(info.name + ": braucht Engine " + info.min_engine + ", diese ist " + kEngineVersion);
             continue;
@@ -546,6 +561,12 @@ std::vector<ModFile> ModSet::script_files(const std::string& dir) const {
     auto it = scripts_.find(d);
     if (it == scripts_.end()) return {};
     std::vector<ModFile> out(it->second.rbegin(), it->second.rend());
+    return out;
+}
+
+std::vector<std::string> ModSet::script_dirs() const {
+    std::vector<std::string> out;
+    for (const auto& kv : scripts_) out.push_back(kv.first);
     return out;
 }
 
