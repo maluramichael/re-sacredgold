@@ -39,6 +39,9 @@ std::vector<std::string> background_tiles(int which);
 Image assemble_background(const TextureArchive& tex, int which, int* missing = nullptr);
 // Verkleinertes, unscharfes Bild für die Ränder (über dunklem Grund gemischt).
 Image make_backdrop(const Image& src, int w = 32, int h = 24);
+// Wohin das unscharfe Abbild gezeichnet wird: 4:3, mittig, deckt den ganzen Schirm (die 1024x768-Fläche liegt
+// darüber, us.place(0, 0, 1024, 768)).
+RectF backdrop_rect(const UiScale& us);
 
 class FrontendAssets {
 public:

@@ -37,19 +37,6 @@
 namespace sacred {
 namespace {
 
-// Mausrad: die Fensterklasse (engine/platform/window) meldet es nicht; hier per Unterklasse der Fensterprozedur
-// abgefangen, damit window.cpp unverändert bleibt (docs/module-game.md "Integration").
-WNDPROC g_old_proc = nullptr;
-int g_wheel = 0;
-
-LRESULT CALLBACK wheel_proc(HWND h, UINT m, WPARAM w, LPARAM l) {
-    if (m == WM_MOUSEWHEEL) {
-        g_wheel += GET_WHEEL_DELTA_WPARAM(w);
-        return 0;
-    }
-    return CallWindowProcA(g_old_proc, h, m, w, l);
-}
-
 bool parse_pair(const char* s, int& a, int& b) { return s && std::sscanf(s, "%d,%d", &a, &b) == 2; }
 
 std::shared_ptr<const GrnFile> load_motion(const ModelPak& pak, const MdlEntry& model, int slot) {
@@ -101,8 +88,6 @@ int preview_game(const Options& opt, const Vfs& vfs) {
     const bool show_hero = !arg_flag("-no-hero");
 
     Window window("Sacred Gold (re-sacredgold): Spiel", opt.width, opt.height);
-    g_old_proc = reinterpret_cast<WNDPROC>(
-        SetWindowLongA(window.handle(), GWL_WNDPROC, static_cast<LONG>(reinterpret_cast<LONG_PTR>(&wheel_proc))));
     DisplayControl display(opt);
     std::unique_ptr<Renderer> renderer = display.open(window);
     const char* slots_arg = arg_value("-slots");
@@ -242,11 +227,8 @@ int preview_game(const Options& opt, const Vfs& vfs) {
         prev_zin = zin;
         prev_zout = zout;
         if (key('0')) view.zoom = zoom_base;
-        if (!manual) g_wheel = 0;
-        if (g_wheel != 0) {
-            view.zoom = (std::max)(0.25, (std::min)(4.0, view.zoom * std::pow(1.1, g_wheel / 120.0)));
-            g_wheel = 0;
-        }
+        const int wheel = window.take_wheel();  // Mausrad (Window, WM_MOUSEWHEEL)
+        if (manual && wheel != 0) view.zoom = (std::max)(0.25, (std::min)(4.0, view.zoom * std::pow(1.1, wheel / 120.0)));
         bool* toggles[4] = {&scene.draw_floors, &scene.draw_statics, &scene.draw_shadows, &scene.draw_liquids};
         for (int i = 0; i < 4; ++i) {
             const bool k = key(VK_F1 + i);

@@ -290,9 +290,7 @@ void Frontend::draw_background(Ui& ui, int which) {
     const UiScale& us = ui.scale();
     // Ränder breiter (oder hoher) Bildschirme: unscharfes, abgedunkeltes Abbild des Bildes über den ganzen
     // Schirm, dazu ein Schatten am 4:3-Rand (eigene Festlegung, docs/module-ui.md).
-    const float cover = (std::max)(float(us.screen_w) / 1024.0f, float(us.screen_h) / 768.0f);
-    const RectF full{(float(us.screen_w) - 1024 * cover) / 2, (float(us.screen_h) - 768 * cover) / 2, 1024 * cover,
-                     768 * cover};
+    const RectF full = backdrop_rect(us);
     if (p.backdrop) r->draw_sprite(p.backdrop, RectI{0, 0, 32, 24}, full, 0xff6a6a6au, BlendMode::Opaque);
     const RectF area = us.place(RectF{0, 0, 1024, 768});
     const float sw = 64 * us.scale;

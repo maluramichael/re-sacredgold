@@ -1,5 +1,6 @@
 #include "ui/frontend_assets.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <exception>
@@ -80,6 +81,12 @@ Image make_backdrop(const Image& src, int w, int h) {
             out.at(x, y) = 0xff000000u | uint32_t(r / n) << 16 | uint32_t(g / n) << 8 | uint32_t(b / n);
         }
     return out;
+}
+
+RectF backdrop_rect(const UiScale& us) {
+    const float cover = (std::max)(float(us.screen_w) / 1024.0f, float(us.screen_h) / 768.0f);
+    return RectF{(float(us.screen_w) - 1024 * cover) / 2, (float(us.screen_h) - 768 * cover) / 2, 1024 * cover,
+                 768 * cover};
 }
 
 FrontendAssets::FrontendAssets(const Vfs& vfs, Renderer& r, const TextureArchive& tex)

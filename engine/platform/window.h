@@ -11,6 +11,11 @@ struct Image;
 // (StretchDIBits, auf jedem XP vorhanden), skaliert auf die Fenstergröße. Der Renderer (engine/gfx)
 // stellt über set_windowed/set_borderless/set_popup den Fenstermodus um. Fenster dürfen größer als der
 // Bildschirm sein (4K-Aufnahmen auf einem kleineren Monitor).
+// Entscheidung des Mausfangs als reine Funktion (re-playbook Handbuch Abschnitte 8 und 22): eingefangen wird nur,
+// wenn das Spiel es erlaubt, ein Klick ihn scharf geschaltet hat, das Fenster vorne und nicht minimiert ist und kein
+// Hintergrundmodus läuft.
+bool mouse_capture_wanted(bool allowed, bool armed, bool foreground, bool minimized, bool background);
+
 class Window {
 public:
     // visible = false: unsichtbares Fenster (Tests, die ein D3D9-Gerät brauchen).
@@ -46,10 +51,16 @@ public:
     // Größe des Monitors, auf dem das Fenster liegt (ganzer Monitor, nicht nur die Arbeitsfläche).
     void monitor_size(int& w, int& h) const;
     bool minimized() const;
-    // Maus einfangen (ClipCursor auf die Zeichenfläche): erlaubt nur im laufenden Spiel, nicht in Menüs. Eingefangen
-    // wird erst mit einem Klick ins Fenster, freigegeben bei Fokusverlust (Alt+Tab), Verbot oder Zerstören. Im
-    // Hintergrundmodus nie.
+    // Maus einfangen (ClipCursor auf die Zeichenfläche): erlaubt nur im laufenden Spiel, nicht in Menüs. Scharf
+    // erst mit einem Klick ins Fenster, wieder frei bei Fokusverlust (Alt+Tab), Ziehen oder Größe ändern, Verbot oder
+    // Zerstören. Entschieden von mouse_capture_wanted (unten); ClipCursor nur, wenn das Fenster vorne ist.
     void set_mouse_capture(bool allowed);
+    bool capture_armed() const { return capture_armed_; }
+    bool mouse_clipped() const { return mouse_clipped_; }
+    // Zeichenfläche in Bildschirmkoordinaten (das Rechteck für ClipCursor).
+    RECT client_screen_rect() const;
+    // Mausrad seit dem letzten Abholen, in WHEEL_DELTA-Einheiten (120 je Raste; kleine Schritte gehen nicht verloren).
+    int take_wheel();
     // Einmalige Meldungen seit dem letzten Abholen: Alt+Enter gedrückt, Zeichenfläche hat neue Größe.
     bool take_fullscreen_toggle();
     bool take_resized();
@@ -61,7 +72,8 @@ private:
     static LRESULT CALLBACK window_proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle_message(UINT, WPARAM, LPARAM);
     void place(DWORD style, int x, int y, int w, int h);
-    void clip_mouse(bool on);
+    void update_clip();
+    void disarm_capture();
 
     HWND hwnd_ = nullptr;
     int width_ = 0;
@@ -78,7 +90,9 @@ private:
     bool resized_ = false;
     std::string typed_;
     bool capture_allowed_ = false;
+    bool capture_armed_ = false;
     bool mouse_clipped_ = false;
+    int wheel_ = 0;
 };
 
 }  // namespace sacred
