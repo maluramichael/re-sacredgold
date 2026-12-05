@@ -84,7 +84,7 @@ SACRED_TEST(gamedata_hash) {
 
 // ----- global.res ---------------------------------------------------------------------------------------
 
-SACRED_TEST(gamedata_texts) {
+SACRED_TEST_DATA(gamedata_texts) {
     const TextTable& t = data(game_dir).texts;
     check(t.size() == 23123, "global.res: " + num(t.size()) + " Texte (OpenSacred §8: 23.123)");
     const TextEntry& first = t.entries().front();
@@ -130,7 +130,7 @@ SACRED_TEST(gamedata_texts) {
 
 // ----- Items.pak ----------------------------------------------------------------------------------------
 
-SACRED_TEST(gamedata_items) {
+SACRED_TEST_DATA(gamedata_items) {
     const std::string pak = path_join(game_dir, "PAK\\Items.pak");
     ItemTable base = ItemTable::load(pak);
     check(base.size() == 32768 && base.used_count() == 17408,
@@ -175,7 +175,7 @@ SACRED_TEST(gamedata_items) {
 
 // ----- Creature.pak -------------------------------------------------------------------------------------
 
-SACRED_TEST(gamedata_creatures) {
+SACRED_TEST_DATA(gamedata_creatures) {
     const GameData& g = data(game_dir);
     const CreatureTable& c = g.creatures;
     check(c.size() == 474, "Creature.pak: " + num(c.size()) + " Sätze zu 86 Byte");
@@ -209,7 +209,7 @@ SACRED_TEST(gamedata_creatures) {
 
 // ----- Weapon.pak ---------------------------------------------------------------------------------------
 
-SACRED_TEST(gamedata_weapons) {
+SACRED_TEST_DATA(gamedata_weapons) {
     const GameData& g = data(game_dir);
     const WeaponTable& w = g.weapons;
     check(w.size() == 4883, "Weapon.pak: " + num(w.size()) + " Sätze zu 258 + 64 Byte");
@@ -243,7 +243,7 @@ SACRED_TEST(gamedata_weapons) {
 
 // ----- MOTIONS.PAK --------------------------------------------------------------------------------------
 
-SACRED_TEST(gamedata_motions) {
+SACRED_TEST_DATA(gamedata_motions) {
     const MotionTable& m = data(game_dir).motions;
     check(m.size() == 3423, "MOTIONS.PAK: " + num(m.size()) + " Sätze zu 198 Byte");
     size_t index_ok = 0, v06 = 0, wbe = 0, speed = 0, outside = 0;
@@ -271,7 +271,7 @@ SACRED_TEST(gamedata_motions) {
 
 // ----- sndProfiles.pak ----------------------------------------------------------------------------------
 
-SACRED_TEST(gamedata_sound_profiles) {
+SACRED_TEST_DATA(gamedata_sound_profiles) {
     const SoundProfileTable& s = data(game_dir).sound_profiles;
     check(s.size() == 8192 && s.used_count() == 175, "sndProfiles.pak: " + num(s.size()) + " Plätze, " +
                                                           num(s.used_count()) + " benannt (OpenSacred §10.1: 175)");
@@ -298,7 +298,7 @@ SACRED_TEST(gamedata_sound_profiles) {
 
 // ----- Triggers.PAK -------------------------------------------------------------------------------------
 
-SACRED_TEST(gamedata_triggers) {
+SACRED_TEST_DATA(gamedata_triggers) {
     const TriggerTable& t = data(game_dir).triggers;
     check(t.size() == 2268 && t.used_count() == 1246,
           "Triggers.PAK: " + num(t.size()) + " Plätze, " + num(t.used_count()) + " belegt (OpenSacred §5.5)");
@@ -318,7 +318,7 @@ SACRED_TEST(gamedata_triggers) {
 
 // ----- bin/*.bin ----------------------------------------------------------------------------------------
 
-SACRED_TEST(gamedata_bin_tables) {
+SACRED_TEST_DATA(gamedata_bin_tables) {
     const GameData& g = data(game_dir);
     const BalanceTable& b = g.balance;
     check(b.image.size() == BalanceTable::kImageSize, "Balance.bin: Abbild 4.896 Byte");
@@ -410,7 +410,7 @@ SACRED_TEST(gamedata_bin_tables) {
 
 // ----- Templates/Hero0*.ptx -----------------------------------------------------------------------------
 
-SACRED_TEST(gamedata_heroes) {
+SACRED_TEST_DATA(gamedata_heroes) {
     const GameData& g = data(game_dir);
     check(g.heroes.size() == 8, "8 Heldenvorlagen");
     std::set<uint32_t> classes;
@@ -477,7 +477,7 @@ SACRED_TEST(gamedata_heroes) {
 
 // ----- Übersicht ----------------------------------------------------------------------------------------
 
-SACRED_TEST(gamedata_overview) {
+SACRED_TEST_DATA(gamedata_overview) {
     const GameData& g = data(game_dir);
     std::printf("     global.res      %zu Texte\n", g.texts.size());
     std::printf("     Items.pak       %zu Plätze, %zu belegt nach Überlagerung und Vererbung\n", g.items.size(),

@@ -88,7 +88,7 @@ struct Play {
 
 // Truhe am Start der Waldelfe (fillchest_helf: zwei FillChest mit Typ 02) und ein Fass mit Wert am Start der
 // Seraphim (chestR1_30, im Original ein Gegenstand, docs/re/containers.md "Seen in the running original").
-SACRED_TEST(interact_chest) {
+SACRED_TEST_DATA(interact_chest) {
     {
         Play p(game_dir, 5);
         game::WorldObject* chest = p.object_at(5201, 3434, 2695);
@@ -154,7 +154,7 @@ SACRED_TEST(interact_chest) {
 
 // Begrüßung (Popup Pre_Tutorial des Startskripts), Hilfetext und der Dunkelelf am Start der Waldelfe
 // (QIS_OnEnter1: res:17442 mit Dialog auftrag1). Testantwort: immer der erste Knopf.
-SACRED_TEST(interact_dialog) {
+SACRED_TEST_DATA(interact_dialog) {
     Play p(game_dir, 5);
     p.step(0.1);
     check(p.in->window_open() && p.in->window().speaker == 0 && p.in->window().buttons.size() == 2,
@@ -221,7 +221,7 @@ SACRED_TEST(interact_dialog) {
 
 // Höhleneingang bei den Elfen (3431, 2697): Klick auf die Zelle daneben lenkt treppe.bin auf die Auslöserzelle, der
 // Schritt darauf löst tprein2HQ_HE_3_3_1 aus, dessen Funktion den Helden in die Höhle teleportiert.
-SACRED_TEST(interact_cave) {
+SACRED_TEST_DATA(interact_cave) {
     Play p(game_dir, 5);
     p.close_windows(8);
     game::CellPos to;
@@ -257,7 +257,7 @@ SACRED_TEST(interact_cave) {
 
 // Haustür in 50,40 (Seraphim-Start): Sector50040Init legt den Auslöser 740 geschlossen an und patcht (3256, 2578),
 // Sector50040Enter setzt die Tür 5672 mit diesem Auslöser.
-SACRED_TEST(interact_door) {
+SACRED_TEST_DATA(interact_door) {
     Play p(game_dir, 1);
     p.close_windows(8);
     const interact::ScriptTrigger* t = p.in->triggers().find("740");

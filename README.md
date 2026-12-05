@@ -101,6 +101,8 @@ pwsh -File tools/build.ps1
 
 This builds `sacred.exe`, `sacred_test.exe`, `re-sacredgold-launcher.exe` and `re-sacredgold-setup.exe` into `.local/bin` and runs the tests against the game data in `.local/game`. You need your own copy of Sacred Gold (the GOG release 2.28 is the tested one); no game files are part of this repository.
 
+`pwsh -File tools/build-setup.ps1 [-Version 0.2.0]` builds the same way as the GitHub workflow (`.github/workflows/build.yml`): engine, launcher and setup, then the tests against an empty folder. Test cases that need the game data are skipped there; everything else has to pass. A tag `v*` (set with `tools/release.ps1`) makes the workflow attach `re-sacredgold-setup.exe` to a GitHub release.
+
 `sacred.exe` starts the game: logos, main menu, hero choice, loading, intro and the game (left click walks, Esc opens the in-game menu):
 
 ```
