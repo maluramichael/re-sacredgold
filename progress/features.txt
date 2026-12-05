@@ -44,12 +44,13 @@ Game | Script interpreter runs all function blocks | script_flow_synthetic,scrip
 Game | Script host places creatures and objects | flow_session_seraphim,flow_classes_start
 Game | Creatures walk and idle | flow_scene_actors
 Game | Creature AI and attacks | -
-Game | NPC dialogs | -
+Game | NPC dialogs | interact_dialog
 Game | Traders | -
 Game | Blacksmith | -
-Game | Quests and quest book | -
-Game | Doors, chests and triggers | -
-Game | Teleporters | -
+Game | Quest state (accepted quests, log, compass goal) | interact_dialog
+Game | Doors, chests and triggers | interact_chest,interact_door
+Game | Teleports into caves and dungeons | interact_cave
+Game | Teleporter stones (travel between them) | -
 Game | Horses | -
 Game | Save and load | -
 

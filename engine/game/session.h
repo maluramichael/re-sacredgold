@@ -69,6 +69,10 @@ public:
     void update(double dt);
     // Sektorfunktionen sofort für alle anstehenden Sektoren (lädt sie, für Tests).
     void run_pending_sectors();
+    // Erweiterung Paket interact: Empfänger für Dialog-, Auslöser- und Behälterbefehle des Skript-Hosts. Vor dem
+    // ersten load_step anhängen, damit er schon das Startskript sieht; später angehängt gilt er ab dann.
+    void set_hooks(ScriptHooks* hooks);
+    ScriptHooks* hooks() const { return hooks_; }
 
     const SessionConfig& config() const { return cfg_; }
     const HeroSetup& hero_setup() const { return setup_; }
@@ -116,6 +120,7 @@ private:
     size_t start_creatures_ = 0, start_objects_ = 0;
     size_t sectors_total_ = 0;
     double time_ = 0;
+    ScriptHooks* hooks_ = nullptr;
 };
 
 }  // namespace sacred::game
