@@ -119,7 +119,7 @@ Neue Testfälle, die etwas aus `.local/game` lesen, mit `SACRED_TEST_DATA` anleg
 
 ## Fortschritt
 
-`tools/progress.py` misst nach jedem vollen Testlauf, welche der Spielfunktionen aus `progress/features.txt` einen bestandenen Test haben, und den Anteil der Skript-Datensätze mit Wirkung (Testfall `progress_script_host`). Verlauf in `progress/verlauf.csv`, Kurve `docs/progress.svg`, Übersicht `docs/progress.md`, Statusblock im README. `tools/publish-public.ps1` ruft die Messung vor jedem Spiegeln auf.
+`tools/progress.py` misst nach jedem vollen Testlauf, welche der Spielfunktionen aus `progress/features.txt` einen bestandenen Test haben, und den Anteil der Skript-Datensätze mit Wirkung (Testfall `progress_script_host`). Verlauf in `progress/verlauf.csv`, Kurve `docs/progress.svg`, Übersicht `docs/progress.md`, Statusblock im README. Nach einem vollen Testlauf `uv run --no-project python -I tools/progress.py`, dann committen.
 
 ## Parallele Arbeit
 
