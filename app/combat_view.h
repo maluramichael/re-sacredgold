@@ -1,0 +1,40 @@
+#pragma once
+// Kampf in sacred.exe (Paket combat, docs/module-combat.md): Linksklick auf eine angreifbare Kreatur, Töne der
+// Kampfereignisse über die Tonprofile, Schadenszahlen über den Köpfen. Die Logik liegt in engine/game/combat;
+// hier nur Eingabe, Ton und Zeichnen.
+#include <cstdint>
+#include <vector>
+
+#include "game/combat.h"
+#include "scene/actor_scene.h"
+
+namespace sacred {
+
+class AudioDevice;
+class SoundBank;
+class Ui;
+
+namespace game {
+class GameSession;
+struct View;
+}  // namespace game
+
+class CombatView {
+public:
+    // Kreatur unter dem Mauszeiger, die der Held angreifen darf: zuerst die gezeichneten Rahmen der Modelle
+    // (vorderster Fußpunkt), sonst Combat::enemy_at. 0, wenn keine.
+    uint32_t pick(game::GameSession& s, const std::vector<scene::ActorHit>& hits, const game::View& v, float mx,
+                  float my) const;
+    // Spielt die Ereignisse des Bildes: Tonprofil und Gruppe, Platz rand() & 7 wie das Original (0x4261D0),
+    // Lautstärke nach Abstand zum Helden, Seite nach der Lage im Bild. Ohne Gerät werden sie nur verworfen.
+    void play(game::GameSession& s, const std::vector<game::CombatEvent>& events, const game::View& v, AudioDevice* dev,
+              SoundBank* bank);
+    // Schadenszahlen über den Köpfen (gelb: Schaden des Helden, rot: Schaden am Helden).
+    void draw(Ui& ui, const game::GameSession& s, const game::View& v) const;
+
+private:
+    uint32_t rand_state_ = 1;
+    int rand();
+};
+
+}  // namespace sacred

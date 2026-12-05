@@ -43,7 +43,7 @@ Game | Click to walk with path finding | game_path,game_walk
 Game | Script interpreter runs all function blocks | script_flow_synthetic,script_calls_quests_synthetic,script_interpreter
 Game | Script host places creatures and objects | flow_session_seraphim,flow_classes_start
 Game | Creatures walk and idle | flow_scene_actors
-Game | Creature AI and attacks | -
+Game | Creature AI and attacks | combat_creature_attacks,combat_hero_death
 Game | NPC dialogs | interact_dialog
 Game | Traders | -
 Game | Blacksmith | -
@@ -62,7 +62,7 @@ Rules | Items, inheritance and equipment | rules_inheritance_fix,rules_items,rul
 Rules | Loot | rules_loot
 Rules | Combat arts (data and formulas) | rules_arts
 Rules | Random numbers like the original | rules_random
-Rules | Combat in the game | -
+Rules | Combat in the game | combat_motions,combat_hero_kills,combat_experience_loot,combat_regeneration
 Rules | Combat arts in the game | -
 Rules | Unique items, sets and runes | -
 
@@ -83,7 +83,7 @@ Interface | Game mouse cursor | hud_images_table,hud_frame_flow
 Sound | Mixer and DirectSound output | audio_mixer
 Sound | Sound profiles | audio_profiles
 Sound | Music in the game | -
-Sound | Sounds in the game (steps, combat) | -
+Sound | Sounds in the game (steps, combat) | combat_sound_events
 
 Movies | Play movies with sound | video_frames,video_realtime
 Movies | Movies at the right moments (intro on new game) | flow_session_seraphim

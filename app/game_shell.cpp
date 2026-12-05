@@ -40,6 +40,7 @@
 #include "hud/hud_images.h"
 #include "hud/item_pictures.h"
 #include "interact/interaction.h"
+#include "combat_view.h"
 #include "interact_view.h"
 #include "model/mdl.h"
 #include "model/render.h"
@@ -170,6 +171,8 @@ private:
     std::unique_ptr<interact::Interaction> interact_;
     std::unique_ptr<hud::HeroItemSink> item_sink_;  // Ablage der Interaktion im Inventar des Helden
     InteractView interact_view_;
+    CombatView combat_view_;     // Kampf: Klick auf Gegner, Töne, Schadenszahlen (docs/module-combat.md)
+    bool attack_press_ = false;  // der laufende Druck hat einen Angriff begonnen (gehalten: weiter zuschlagen)
     InteractHover hover_;
     int load_phase_ = 0;
     game::View view_;
@@ -454,6 +457,8 @@ bool GameShell::loading_step() {
             scene_ = std::make_unique<scene::WorldScene>(*r_, *world_, session_->store(), *pages_, streamer_.get());
             game::GameSession* s = session_.get();
             scene_->building_state = [s](uint32_t bi) { return s->game().building_state(bi); };
+            actor_models_->set_motion_table(&session_->data().motions);
+            session_->combat().set_motion_lookup(scene::fight_motion_lookup(*actor_models_, session_->types()));
             actors_ = std::make_unique<scene::ActorScene>(*session_, *actor_models_, *lookup_, *pages_);
             const game::CellPos st = session_->start_cell();
             const int n = actors_->preload_around(st.x, st.y, 96, 0);
@@ -531,6 +536,22 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     const bool running = flow_.game_running();
     bool esc_used = false;
 
+    // Kampf (docs/module-combat.md): angreifbare Kreatur unter dem Zeiger, sonst gibt der Klick den Angriff auf.
+    // true: der Klick ist verbraucht (Angriff, oder der Held liegt tot bzw. schlägt gerade zu).
+    auto combat_click = [&](double mx, double my) {
+        if (!s.has_combat()) return false;
+        game::Combat& cb = s.combat();
+        if (cb.hero_dead()) return true;
+        const uint32_t enemy = combat_view_.pick(s, actors_->hits(), view_, float(mx), float(my));
+        if (enemy && cb.attack(enemy)) {
+            attack_press_ = true;
+            log_line("Klick %.0f,%.0f -> Angriff auf Kreatur %u", mx, my, enemy);
+            return true;
+        }
+        cb.cancel();
+        // Ein Klick während eines Schlags wartet ihn ab (fight.md "The hero's attack").
+        return cb.hero().phase == game::HeroFight::Phase::Strike;
+    };
     auto click_at = [&](double mx, double my) {
         game::CellPos c;
         const bool have_cell = game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c);
@@ -544,11 +565,13 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                          h.id);
                 return true;
             }
+            if (combat_click(mx, my)) return true;
             if (!have_cell) return false;
             const bool ok = interact_->click_cell(c);
             log_line("Klick %.0f,%.0f -> Zelle %d,%d Ebene %d: %s", mx, my, c.x, c.y, c.floor, ok ? "Weg" : "kein Weg");
             return ok;
         }
+        if (combat_click(mx, my)) return true;
         if (!have_cell) return false;
         const bool ok = g.walk_to_cell(c);
         log_line("Klick %.0f,%.0f -> Zelle %d,%d Ebene %d: %s", mx, my, c.x, c.y, c.floor, ok ? "Weg" : "kein Weg");
@@ -573,6 +596,36 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             net_->say(st.text);
             log_line("say %s", st.text.c_str());
             break;
+        case flow::ScriptStep::Kind::Attack: {
+            // Testskript: nächste angreifbare Kreatur angreifen, bis sie tot ist.
+            if (!s.has_combat()) break;
+            const uint32_t id = s.combat().nearest_enemy(st.count > 0 ? st.v[0] : 1500.0);
+            const bool ok = id && s.combat().attack_until_dead(id);
+            log_line("attack: Kreatur %u %s", id, ok ? "angegriffen" : "keine");
+            break;
+        }
+        case flow::ScriptStep::Kind::Spawn: {
+            // Testskript: feindliche Kreaturen um eine Zelle (für Bilder; Stufe nach den Spawnwerten des Sektors).
+            const int n = (std::max)(1, std::atoi(st.text.c_str()));
+            int made = 0;
+            for (int i = 0; i < n * 8 && made < n; ++i) {
+                const int cx = int(st.v[1]) + (i % 5) - 2, cy = int(st.v[2]) + (i / 5) % 5 - 2;
+                if (!s.terrain().walkable(cx, cy, g.hero().floor)) continue;
+                game::Creature c;
+                c.type = int32_t(st.v[0]);
+                c.hostile = true;
+                c.flags = 1;
+                c.flags_set = true;
+                c.origin = game::Origin::Script;
+                c.x = c.home_x = game::cell_center_units(cx) + made * 7.0;
+                c.y = c.home_y = game::cell_center_units(cy);
+                c.floor = c.home_floor = g.hero().floor;
+                s.population().add_creature(c);
+                ++made;
+            }
+            log_line("spawn %d x Typ %d um %d,%d", made, int(st.v[0]), int(st.v[1]), int(st.v[2]));
+            break;
+        }
         default: break;
         }
     }
@@ -613,6 +666,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (left && !prev_left_) {
             press_time_ = game_time_;
             reorder_ = 0;
+            attack_press_ = false;
             press_on_ui_ = hf.over_ui || hf.click_used;
             if (!press_on_ui_) click_at(in.mouse_x, in.mouse_y);
         } else if (left && !press_on_ui_ && game_time_ - press_time_ > 0.4 &&
@@ -624,6 +678,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             }
         }
         prev_left_ = left;
+        if (s.has_combat()) s.combat().set_held(left && attack_press_ && !press_on_ui_);
         const bool manual = !script_ || script_input_;
         if (manual && !chat_used && !net_->chat_open()) {
             if (keys_.edge(*window_, VK_PRIOR)) view_.zoom = (std::min)(4.0, view_.zoom * 1.25);
@@ -643,6 +698,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (!interact_ || !interact_->paused()) s.update(dt);
         if (interact_) interact_->update(dt);
         t_update_ += tu.seconds() * 1000.0;
+        if (s.has_combat()) combat_view_.play(s, s.combat().take_events(), view_, dev_.get(), bank_.get());
         for (const game::MusicRequest& m : s.host().take_music()) play_music(m);
         for (const std::string& snd : s.host().take_sounds()) (void)snd;  // Töne nach Namen: Tabelle offen
         const std::vector<int> films = s.host().take_movies();
@@ -669,6 +725,11 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         t_render_ += tr.seconds() * 1000.0;
         r_->set_filter(TextureFilter::Linear);
         net_->draw_overlay(*r_, *game_ui_, fe_->ui_scale(r_->width(), r_->height()), s, view_, now_);
+        if (s.has_combat()) {  // Schadenszahlen über den Köpfen, unter der Oberfläche
+            game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+            r_->set_filter(TextureFilter::Linear);
+            combat_view_.draw(*game_ui_, s, view_);
+        }
         // Spieloberfläche über der Welt, unter den Dialogfenstern der Interaktion.
         if (s.has_character()) {
             game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);

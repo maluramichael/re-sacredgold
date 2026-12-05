@@ -176,6 +176,8 @@ public:
     // ---- Schnittstelle zum Linksklick (geteilt mit dem Paket interact, docs/module-combat.md) -----------------
     // Kreatur unter dem Bildpunkt, die der Held angreifen darf (feindlich oder Wildtier, lebend), 0 wenn keine.
     uint32_t enemy_at(const View& v, double sx, double sy);
+    // Darf der Held die Kreatur angreifen (feindlich oder Wildtier mit Creature.pak-Satz, lebend)?
+    bool attackable(uint32_t creature_id);
     // Angriff: der Held läuft hin und schlägt einmal zu; solange set_held(true), schlägt er weiter.
     bool attack(uint32_t creature_id);
     void set_held(bool held) { hero_.held = held; }
