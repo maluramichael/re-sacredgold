@@ -51,10 +51,11 @@ Abhängigkeiten nur von oben nach unten: `app` → `game`, `ui`, `audio`, `world
 | `engine/model/` | MDL-Container, Granny 1.2b (Skelett, Netze, Materialien, Spuren), Animation, CPU-Skinning, eigener Rasterizer für die Prüfansicht (`docs/module-model.md`) |
 | `engine/gamedata/` | `global.res` mit Hash, `Items.pak` mit Vererbung aus `Weapon.pak`, `Creature.pak`, `MOTIONS.PAK`, `sndProfiles.pak`, `Triggers.PAK`, `bin/*.bin`, Heldenvorlagen (`docs/module-gamedata.md`) |
 | `engine/audio/` | `sound.pak`, WAV (PCM, IMA-ADPCM), MP3 über ACM, Software-Mischer, DirectSound 8, Musikstrom, Tonprofile (`docs/module-audio.md`) |
-| `engine/platform/` | `window` (Win32-Fenster, Tasten, Maus, Ausgabe per GDI) |
+| `engine/gfx/` | Renderer-Schnittstelle mit Direct3D 9 (dynamisch geladen) und GDI/Software-Rückfall, Fenster/randlos/exklusiv zur Laufzeit, Oberflächenskalierung von 1024x768 (`docs/module-gfx.md`) |
+| `engine/platform/` | `window` (Win32-Fenster, Tasten, Maus, Fenstermodi, Alt+Enter) |
 | `app/` | `sacred.exe`: Optionen `-data`, `-mods`, `-res`, `-quit`, `-shot`, `-shot-at`, `-preview <name>`. Prüfansichten der Pakete als `app/preview_<modul>.cpp`, registriert mit `SACRED_PREVIEW` (`app/preview.h`), z. B. `-preview textures -gallery 8000` |
 | `setup/` | `re-sacredgold-setup.exe` (Meilenstein 16, `docs/installer.md`): findet die Installation, prüft Hashes, installiert pro Benutzer |
-| `tests/` | `sacred_test.exe <spielverzeichnis> [filter]`: `test_core` (ohne Spieldaten), `test_assets` (alle Leser gegen alle Dateien), `test_model`, `test_gamedata`, `test_audio`, `test_setup` |
+| `tests/` | `sacred_test.exe <spielverzeichnis> [filter]`: `test_core` (ohne Spieldaten), `test_assets` (alle Leser gegen alle Dateien), `test_model`, `test_gamedata`, `test_audio`, `test_gfx`, `test_setup` |
 
 ## Meilensteine
 
@@ -85,6 +86,7 @@ Jeder Meilenstein endet mit Bildern unter `~/.claude/screenshots/re-sacredgold/3
 | Nr | Stand |
 |---|---|
 | 1 | Texturen erledigt (05.12.2026): `sacred_test.exe` liest alle 15 PAK-Köpfe mit erwarteter Kennung, Version und Anzahl, entpackt alle 25.538 Texturen aus `texture.pak` und `texture03.pak` (25.309 Format 4, 227 Format 6, 2 leer) in 15 s. Prüfansicht `sacred.exe -preview textures -gallery <n>`, Bilder `m1-texturen-galerie.png`, `m1-texturen-kreaturen.png`, `m1-texturen-mix-atlanten.png`. Offen: `tiles.pak`, `mixed.pak` (gehören zu Meilenstein 2) |
+| 3 | Renderer steht (05.12.2026): D3D9 und Software pixelgleich, 3.750 bis 4.870 Bilder/s ohne VSync bis 3840x2160, Alt+Enter, F2 Auflösungen, F3 VSync, alle Prüfansichten laufen über den Renderer (`-renderer d3d9|gdi`, `-fullscreen`, `-vsync`). Offen: Welt und Modelle auf den Renderer setzen, Sektoren nachladen, echter Geräteverlust getestet |
 | 4 | Modelle lesbar und in der Prüfansicht animiert (05.12.2026): alle 4.993 Granny-Dateien in 1,5 s, Zählungen wie OpenSacred, `-preview model`, Bilder `m4-modell-*.png`. Offen: Einbau in die Welt, Animationsmischer, eingebettete Bink-Texturen (26 Modelle) |
 | 5 | erledigt (05.12.2026): alle Tabellen und 23.123 Texte lesbar in 0,1 s, Hashformel am Datensatz belegt, Vererbung der Waffentypen (19.783 belegte Typen), 8 Heldenvorlagen; Übersicht `sacred_test.exe <spiel> gamedata_overview`. Offen: Kennungskorrektur beim Vererben in Ghidra prüfen, Handkorrekturen des Clients an Item-Sätzen |
 | 11 | technisch erledigt (05.12.2026): alle 6.598 Einträge erkannt, 3.194 WAV dekodiert, MP3 über ACM (Stichproben), Musik gestreamt in Schleife, 175 Tonprofile, DirectSound ohne Aussetzer, `-preview audio`. Offen: Hörprobe, Musiklogik des Spiels, `SoundProfile` (audio) und `SoundProfileRecord` (gamedata) lesen dieselbe Datei doppelt |
