@@ -181,7 +181,7 @@ private:
     int difficulty_ = 0;
     // Laden
     float progress_ = 0;
-    int loading_image_ = 0;
+    int loading_image_ = 2;  // 2 loadgame.bmp (neues Spiel), 0 und 1 loading0/1 bzw. LoadingUW00/01
     // Optionen
     int combo_res_ = 0, combo_mode_ = 0, combo_scale_ = 0;
     // Abspann

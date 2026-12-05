@@ -37,7 +37,7 @@ All images are rendered by this engine from the original game files.
 | ![Hero in the start area](docs/images/game-start-area.png) | ![Hero running](docs/images/game-hero-running.png) |
 | The Seraphim in front of the monastery chapel, world and hero over Direct3D 9 at 1920x1080 | Click to walk: path finding over the cell grid, the camera follows |
 | ![Main menu](docs/images/ui-main-menu-1080p.png) | ![Hero choice](docs/images/ui-hero-choice-underworld.png) |
-| Main menu at 1920x1080 with the original fonts, animated water and menu music; the side margins are filled with a blurred copy | Hero choice in the Underworld look: all eight classes as animated models, stats from the hero templates |
+| Main menu at 1920x1080 with the original fonts, animated water and menu music; the side margins are filled with a blurred copy | Hero choice in the Underworld look: all eight classes as animated models, dark until chosen as in the original, stats from the hero templates |
 | ![Underworld menu at 21:9](docs/images/ui-main-menu-underworld-21x9.png) | ![Options](docs/images/ui-options.png) |
 | The Underworld main menu at 2560x1080 | Options: resolution, window mode, VSync, UI scale and music volume, applied without restart |
 | ![Inside the chapel](docs/images/game-chapel.png) | ![Occlusion](docs/images/game-occlusion-tree.png) |

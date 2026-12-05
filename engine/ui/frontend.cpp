@@ -33,6 +33,10 @@ enum WidgetId : int {
     kIdQuitCancel,
 };
 
+// Farben der Figuren der Heldenwahl über dem Bild des Software-Rasterers (siehe frame_hero).
+constexpr uint32_t kFigureLitTint = 0xff87abcfu;   // (135, 171, 207)
+constexpr uint32_t kFigureDarkTint = 0xff101519u;  // (16, 21, 25)
+
 bool is_number(const std::string& s) {
     if (s.empty()) return false;
     for (char c : s)
@@ -549,9 +553,11 @@ void Frontend::frame_hero(Ui& ui) {
         int tw = 0, th = 0;
         const int target_h = (std::min)(1080, int(std::lround(768.0f * ui.scale().scale)));
         assets_->render_figures(hero_uw_, clock_, lit, target_h, &lit_tex, &dark_tex, &tw, &th);
-        // Die Figuren stehen dunkel, nur die unter der Maus und die gewählte leuchten (menus.md).
-        if (dark_tex) ui.image(dark_tex, RectI{0, 0, tw, th}, RectF{0, 0, 1024, 768}, 0xff343434u);
-        if (lit_tex) ui.image(lit_tex, RectI{0, 0, tw, th}, RectF{0, 0, 1024, 768});
+        // Die Figuren stehen dunkel, nur die unter der Maus und die gewählte leuchten (menus.md). Farben am
+        // Bild des Originals 2.28 gemessen (docs/module-ui.md, Abgleich mit Bildern): beleuchtet kühler und
+        // dunkler als das Licht von engine/model, je Kanal etwa (0,53, 0,67, 0,81); dunkel etwa 0,12 davon.
+        if (dark_tex) ui.image(dark_tex, RectI{0, 0, tw, th}, RectF{0, 0, 1024, 768}, kFigureDarkTint);
+        if (lit_tex) ui.image(lit_tex, RectI{0, 0, tw, th}, RectF{0, 0, 1024, 768}, kFigureLitTint);
     }
     const int info = hovered >= 0 ? hovered : chosen_;
     if (info >= 0) draw_hero_info(ui, info);
@@ -624,18 +630,30 @@ void Frontend::frame_loading(Ui& ui) {
         if (p.tex) ui.image(p.tex, RectI{0, 0, p.w, p.h}, RectF{0, 0, 1024, 768}, 0xffffffffu, Anchor::Center,
                             BlendMode::Opaque);
     }
-    // Fortschrittsbalken: eigene Gestaltung (das Original schreibt auf dem Ladebild Zeilen je Teil, OpenSacred
-    // saves.md; ein Balken ist dort nicht beschrieben).
+    // Fortschrittsbalken wie im Original 2.28 (Videos VRN2OlSrp4s und OyTUQk1ebq0, neues Spiel, docs/module-ui.md):
+    // roter Balken, der von Spalte 136 bis 878 auf den Zeilen 709 bis 725 von links voll läuft, graue Schienen
+    // darüber und darunter, Zierstücke an beiden Enden (Spalten 105 bis 916, Zeilen 704 bis 732). Lage und
+    // Farbe am Bild gemessen; die Stücke des Originals sind nicht bekannt, hier stehen der Knauf des Reglers
+    // (Bildtabelle 262) für die Zierstücke und Flächen für Schienen und Füllung. Die Zeile je Ladeschritt in
+    // der Mitte des Balkens (dort "Scripts") fehlt, die Engine kennt keine Schritte.
     const float p = progress_ < 0 ? 0 : (progress_ > 1 ? 1 : progress_);
-    const RectF bar{312, 724, 400, 14};
-    ui.fill(RectF{bar.x - 2, bar.y - 2, bar.w + 4, bar.h + 4}, 0xc0000000u);
-    ui.fill(RectF{bar.x - 2, bar.y - 2, bar.w + 4, 1}, 0xffb08a40u);
-    ui.fill(RectF{bar.x - 2, bar.y + bar.h + 1, bar.w + 4, 1}, 0xff6a5020u);
-    ui.fill(RectF{bar.x - 2, bar.y - 2, 1, bar.h + 4}, 0xffb08a40u);
-    ui.fill(RectF{bar.x + bar.w + 1, bar.y - 2, 1, bar.h + 4}, 0xff6a5020u);
-    ui.fill(RectF{bar.x, bar.y, bar.w * p, bar.h / 2}, 0xfff5c047u);
-    ui.fill(RectF{bar.x, bar.y + bar.h / 2, bar.w * p, bar.h / 2}, 0xffb07a22u);
-    // Kein eigener Schriftzug: die Ladebilder tragen ihn selbst (belegt an loading0/1.bmp, LoadingUW00/01.bmp).
+    const RectF bar{136, 709, 742, 17};
+    ui.fill(RectF{bar.x - 6, bar.y - 4, bar.w + 12, bar.h + 8}, 0xff000000u);
+    ui.fill(bar, 0xff2a2828u);  // leere Bahn dunkelgrau wie im Bild
+    ui.fill(RectF{bar.x - 6, bar.y - 4, bar.w + 12, 1}, 0xff8c8c8cu);
+    ui.fill(RectF{bar.x - 6, bar.y - 3, bar.w + 12, 1}, 0xff5a5a5au);
+    ui.fill(RectF{bar.x - 6, bar.y + bar.h + 2, bar.w + 12, 1}, 0xff6e6e6eu);
+    ui.fill(RectF{bar.x - 6, bar.y + bar.h + 3, bar.w + 12, 1}, 0xff464646u);
+    const float fw = std::floor(bar.w * p + 0.5f);
+    if (fw > 0) {
+        ui.fill(RectF{bar.x, bar.y, fw, 4}, 0xff8c1410u);
+        ui.fill(RectF{bar.x, bar.y + 4, fw, 7}, 0xffe0281eu);
+        ui.fill(RectF{bar.x, bar.y + 11, fw, 6}, 0xff961008u);
+    }
+    ui.piece(262, 105, 700);
+    ui.piece(262, 881, 700);
+    // Kein eigener Schriftzug: die Ladebilder tragen ihn selbst (loading0/1.bmp, LoadingUW00/01.bmp) oder
+    // brauchen keinen (loadgame.bmp, das Bild des neuen Spiels).
     if (p >= 1 && (ui.input().key_escape || ui.input().mouse_released)) open(Screen::Main);
 }
 
@@ -686,7 +704,9 @@ void Frontend::frame_options(Ui& ui) {
     info.color = 0xffd8d0b8u;
     ui.text(display_info_, info, 64, 700, TextAlign::Left);
 
-    const WidgetResult cancel = button(ui, kIdOptCancel, options_cancel_rect(), text("UI_CANCEL"), true, -3);
+    // Linker Knopf: das Original 2.28 (deutsch) schreibt dort "Zurück" wie in der Heldenwahl, nicht "Abbrechen"
+    // (Video VRN2OlSrp4s, docs/module-ui.md); Kennung UI_NET_BACK wie dort vermutet. Wirkung: verwerfen.
+    const WidgetResult cancel = button(ui, kIdOptCancel, options_cancel_rect(), text("UI_NET_BACK"), true, -3);
     const WidgetResult ok = button(ui, kIdOptOk, options_ok_rect(), text("UI_OK"), true, -3);
     // Klapplisten zuletzt (über allem).
     if (combo_popup(ui, kIdOptRes, options_resolution_bar(), res_items, &combo_res_)) {
