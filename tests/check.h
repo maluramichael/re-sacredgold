@@ -25,6 +25,11 @@ struct Registrar {
 
 void check(bool ok, const std::string& what);
 
+// Fortschrittszahl für tools/progress.py: done von total unter einem festen Schlüssel (z. B. "textures").
+// Nur aufrufen, wenn der Fall die Zahl selbst nachgewiesen hat. Wird mit den Ergebnissen aller Fälle nach
+// test-results.json neben sacred_test.exe geschrieben (nur bei einem Lauf ohne Filter).
+void progress(const std::string& key, long long done, long long total);
+
 }  // namespace sacred::test
 
 #define SACRED_TEST(name)                                                         \
