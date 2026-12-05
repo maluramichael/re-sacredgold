@@ -4,7 +4,8 @@
 # Vorlage: re-playbook/templates/tools/build-setup.ps1 (HANDBUCH.md Abschnitt 13). Im Projekt nur den Block
 # "Projekt" anpassen.
 #
-# Ohne -Version: "dev-<commit>". -Full lässt die Tests zusätzlich gegen die Spieldaten in .local/game laufen
+# Ohne -Version bleibt die zuletzt gesetzte Versionsnummer im CMake-Cache stehen (lokal praktisch); der Workflow
+# gibt immer eine mit (Tag oder "dev-<commit>"). -Full lässt die Tests zusätzlich gegen die Spieldaten in .local/game laufen
 # (nur lokal, auf GitHub gibt es keine).
 # Tests ohne Spieldaten: das Testprogramm bekommt einen leeren Ordner. Fälle, die Spieldaten brauchen, melden
 # sich als übersprungen (HANDBUCH.md Abschnitt 13, need_game_data), alle anderen müssen bestehen.
@@ -15,14 +16,13 @@ $ErrorActionPreference = "Stop"
 
 # Projekt
 $Project = "re-sacredgold"               # Setup: .local/bin/re-sacredgold-setup.exe
-$TestExe = "sacred_test.exe"              # Testprogramm in .local/bin
-$BackgroundEnv = "SACRED_BACKGROUND"      # Hintergrundmodus (HANDBUCH.md Abschnitt 18)
+$TestExe = "sacred_test.exe"             # Testprogramm in .local/bin
+$BackgroundEnv = "SACRED_BACKGROUND"     # Hintergrundmodus (HANDBUCH.md Abschnitt 18)
 
 $repo = Split-Path -Parent $PSScriptRoot
 $bin = Join-Path $repo ".local/bin"
-if (-not $Version) { $Version = "dev-$((git -C $repo rev-parse --short=7 HEAD).Trim())" }
-
-& (Join-Path $PSScriptRoot "build.ps1") -NoTest -Version $Version
+if ($Version) { & (Join-Path $PSScriptRoot "build.ps1") -NoTest -Version $Version }
+else { & (Join-Path $PSScriptRoot "build.ps1") -NoTest; $Version = "(Version aus dem CMake-Cache)" }
 if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { throw "tools/build.ps1 fehlgeschlagen" }
 
 $setup = Join-Path $bin "$Project-setup.exe"
