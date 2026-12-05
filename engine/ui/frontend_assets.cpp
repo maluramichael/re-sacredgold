@@ -117,11 +117,14 @@ const FrontendAssets::Picture& FrontendAssets::background(int which) {
 }
 
 const FrontendAssets::Picture& FrontendAssets::loading(bool underworld, int index) {
-    const int key = (underworld ? 2 : 0) + (index & 1);
+    // Bild 2: PAK/loadgame.bmp (Medaillon auf Schwarz), das Bild des Originals 2.28 beim neuen Spiel in beiden
+    // Feldzügen (Videos VRN2OlSrp4s und OyTUQk1ebq0, docs/module-ui.md); 0 und 1 die übrigen Ladebilder.
+    const int key = index == 2 ? 4 : (underworld ? 2 : 0) + (index & 1);
     auto it = loading_.find(key);
     if (it != loading_.end()) return it->second;
     char name[64];
-    if (underworld) std::snprintf(name, sizeof(name), "PAK/LoadingUW%02d.bmp", index & 1);
+    if (index == 2) std::snprintf(name, sizeof(name), "PAK/loadgame.bmp");
+    else if (underworld) std::snprintf(name, sizeof(name), "PAK/LoadingUW%02d.bmp", index & 1);
     else std::snprintf(name, sizeof(name), "PAK/loading%d.bmp", index & 1);
     Picture p;
     try {
