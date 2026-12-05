@@ -30,6 +30,13 @@ struct D3DVertex {
     float u, v;
 };
 constexpr DWORD kFvf = D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1;
+// Zwei Texturkoordinatenpaare für draw_triangles_masked (zweite Stufe liest die Maske).
+struct D3DVertex2 {
+    float x, y, z, rhw;
+    DWORD color;
+    float u, v, u2, v2;
+};
+constexpr DWORD kFvf2 = D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX2;
 // Dreiecke je DrawPrimitiveUP; MaxPrimitiveCount ist auf DirectX-9-Karten mindestens 65535.
 constexpr size_t kBatchVertices = 3 * 20000;
 
@@ -118,6 +125,11 @@ public:
     void draw_triangles(TextureId tex, const Vertex* v, int count, BlendMode blend = BlendMode::Opaque,
                         DepthMode depth = DepthMode::TestWrite) override;
     void present_image(const Image& img) override;
+    void set_alpha_test(bool on, uint8_t ref = 0x40) override;
+    bool update_texture_region(TextureId id, int x, int y, const Image& img) override;
+    void draw_triangles_masked(TextureId tex, TextureId mask, const Vertex2* v, int count,
+                               BlendMode blend = BlendMode::Alpha, DepthMode depth = DepthMode::Off) override;
+    int max_texture_size() const override { return max_tex_; }
 
 private:
     struct Tex {
@@ -131,6 +143,7 @@ private:
     const Tex* tex(TextureId id) const;
     TextureId create_blank(int w, int h, TexelFormat fmt);
     bool upload(Tex& t, const Image& src, int sx, int sy);
+    void apply_alpha_test();
     void fill_params(const DisplaySettings& s, D3DPRESENT_PARAMETERS& pp, D3DDISPLAYMODE* mode);
     bool choose_mode(int w, int h, D3DDISPLAYMODE& out) const;
     bool reset(D3DPRESENT_PARAMETERS pp);
@@ -156,9 +169,15 @@ private:
     bool square_only_ = false;
     bool has_4444_ = false;
     bool has_scissor_ = false;
+    bool has_two_stages_ = false;
     int max_tex_ = 2048;
 
     std::vector<D3DVertex> batch_;
+    std::vector<D3DVertex2> batch2_;  // draw_triangles_masked, belegt statt batch_, wenn batch_masked_
+    bool batch_masked_ = false;
+    TextureId batch_mask_ = 0;
+    bool alpha_on_ = false;
+    uint8_t alpha_ref_ = 0x40;
     TextureId batch_tex_ = 0;
     BlendMode batch_blend_ = BlendMode::Alpha;
     DepthMode batch_depth_ = DepthMode::Off;
@@ -206,6 +225,9 @@ bool D3D9Renderer::init(const DisplaySettings& s, std::string* error) {
     has_4444_ = SUCCEEDED(d3d_->CheckDeviceFormat(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, desktop_format_, 0,
                                                   D3DRTYPE_TEXTURE, D3DFMT_A4R4G4B4));
     has_scissor_ = (caps_.RasterCaps & D3DPRASTERCAPS_SCISSORTEST) != 0;
+    // Zwei Texturen in einem Durchgang (Bodenauflage mit Maske): DirectX-9-Karten können das praktisch alle.
+    has_two_stages_ = caps_.MaxSimultaneousTextures >= 2 && caps_.MaxTextureBlendStages >= 2;
+    if (!has_two_stages_) log_line("Direct3D 9: nur eine Texturstufe, Masken werden ohne Maske gezeichnet");
 
     DisplaySettings d = s;
     if (d.mode == WindowMode::Windowed) window_.set_windowed(d.width, d.height);
@@ -344,7 +366,30 @@ void D3D9Renderer::apply_states() {
     const DWORD f = filter_ == TextureFilter::Point ? D3DTEXF_POINT : D3DTEXF_LINEAR;
     dev_->SetSamplerState(0, D3DSAMP_MINFILTER, f);
     dev_->SetSamplerState(0, D3DSAMP_MAGFILTER, f);
+    if (has_two_stages_) {
+        dev_->SetSamplerState(1, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+        dev_->SetSamplerState(1, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+        dev_->SetSamplerState(1, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+        dev_->SetSamplerState(1, D3DSAMP_MINFILTER, f);
+        dev_->SetSamplerState(1, D3DSAMP_MAGFILTER, f);
+        dev_->SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
+    }
+    dev_->SetRenderState(D3DRS_ALPHAFUNC, D3DCMP_GREATER);
+    apply_alpha_test();
     apply_clip();
+}
+
+void D3D9Renderer::apply_alpha_test() {
+    dev_->SetRenderState(D3DRS_ALPHATESTENABLE, alpha_on_ ? TRUE : FALSE);
+    dev_->SetRenderState(D3DRS_ALPHAREF, DWORD(alpha_ref_));
+}
+
+void D3D9Renderer::set_alpha_test(bool on, uint8_t ref) {
+    if (on == alpha_on_ && ref == alpha_ref_) return;
+    flush();
+    alpha_on_ = on;
+    alpha_ref_ = ref;
+    if (dev_) apply_alpha_test();
 }
 
 void D3D9Renderer::apply_clip() {
@@ -483,14 +528,14 @@ TextureId D3D9Renderer::create_texture(const Image& img, TexelFormat fmt) {
 bool D3D9Renderer::update_texture(TextureId id, const Image& img) {
     Tex* t = tex(id);
     if (!t || t->w != img.width || t->h != img.height) return false;
-    if (batch_tex_ == id) flush();
+    if (batch_tex_ == id || batch_mask_ == id) flush();
     return upload(*t, img, 0, 0);
 }
 
 void D3D9Renderer::destroy_texture(TextureId id) {
     Tex* t = tex(id);
     if (!t) return;
-    if (batch_tex_ == id) flush();
+    if (batch_tex_ == id || batch_mask_ == id) flush();
     release(t->tex);
     *t = Tex{};
 }
@@ -536,7 +581,10 @@ bool D3D9Renderer::begin_frame(uint32_t clear_color) {
     in_frame_ = true;
     clip_on_ = false;
     filter_ = TextureFilter::Linear;
+    alpha_on_ = false;
     batch_.clear();
+    batch2_.clear();
+    batch_masked_ = false;
     apply_states();
     dev_->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, clear_color | 0xff000000u, 1.0f, 0);
     return true;
@@ -606,22 +654,72 @@ void D3D9Renderer::set_filter(TextureFilter f) {
     const DWORD v = f == TextureFilter::Point ? D3DTEXF_POINT : D3DTEXF_LINEAR;
     dev_->SetSamplerState(0, D3DSAMP_MINFILTER, v);
     dev_->SetSamplerState(0, D3DSAMP_MAGFILTER, v);
+    if (has_two_stages_) {
+        dev_->SetSamplerState(1, D3DSAMP_MINFILTER, v);
+        dev_->SetSamplerState(1, D3DSAMP_MAGFILTER, v);
+    }
 }
 
 void D3D9Renderer::batch_state(TextureId t, BlendMode blend, DepthMode depth) {
-    if (!batch_.empty() && (t != batch_tex_ || blend != batch_blend_ || depth != batch_depth_ ||
-                            batch_.size() >= kBatchVertices))
+    if ((batch_masked_ && !batch2_.empty()) ||
+        (!batch_.empty() && (t != batch_tex_ || blend != batch_blend_ || depth != batch_depth_ ||
+                             batch_.size() >= kBatchVertices)))
         flush();
+    batch_masked_ = false;
     batch_tex_ = t;
     batch_blend_ = blend;
     batch_depth_ = depth;
 }
 
 void D3D9Renderer::flush() {
-    if (batch_.empty() || !in_frame_) {
+    if (!in_frame_) {
         batch_.clear();
+        batch2_.clear();
         return;
     }
+    if (batch_masked_) {
+        if (batch2_.empty()) return;
+        const Tex* t = tex(batch_tex_);
+        const Tex* m = tex(batch_mask_);
+        dev_->SetFVF(kFvf2);
+        dev_->SetTexture(0, t ? t->tex : nullptr);
+        dev_->SetTexture(1, m ? m->tex : nullptr);
+        // Stufe 0: Farbe Texel * Ecke, Alpha der Ecke. Stufe 1: Farbe weiter, Alpha Maske * Ecke.
+        dev_->SetTextureStageState(0, D3DTSS_COLOROP, t ? D3DTOP_MODULATE : D3DTOP_SELECTARG2);
+        dev_->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
+        dev_->SetTextureStageState(1, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+        dev_->SetTextureStageState(1, D3DTSS_COLORARG2, D3DTA_CURRENT);
+        dev_->SetTextureStageState(1, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+        dev_->SetTextureStageState(1, D3DTSS_ALPHAARG2, D3DTA_CURRENT);
+        dev_->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_SELECTARG2);
+        dev_->SetTextureStageState(1, D3DTSS_ALPHAOP, m ? D3DTOP_MODULATE : D3DTOP_SELECTARG2);
+        switch (batch_blend_) {
+        case BlendMode::Opaque:
+            dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+            break;
+        case BlendMode::Alpha:
+            dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+            dev_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+            dev_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+            break;
+        case BlendMode::Additive:
+            dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+            dev_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+            dev_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+            break;
+        }
+        dev_->SetRenderState(D3DRS_ZENABLE, batch_depth_ == DepthMode::Off ? D3DZB_FALSE : D3DZB_TRUE);
+        dev_->SetRenderState(D3DRS_ZWRITEENABLE, batch_depth_ == DepthMode::TestWrite ? TRUE : FALSE);
+        dev_->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(batch2_.size() / 3), batch2_.data(), sizeof(D3DVertex2));
+        batch2_.clear();
+        dev_->SetTexture(1, nullptr);
+        dev_->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+        dev_->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+        dev_->SetFVF(kFvf);
+        batch_masked_ = false;
+        return;
+    }
+    if (batch_.empty()) return;
     const Tex* t = tex(batch_tex_);
     dev_->SetTexture(0, t ? t->tex : nullptr);
     if (t) {
@@ -688,6 +786,67 @@ void D3D9Renderer::draw_triangles(TextureId id, const Vertex* v, int count, Blen
             batch_.push_back(D3DVertex{p.x - 0.5f, p.y - 0.5f, p.z, 1.0f, p.color, p.u * su, p.v * sv});
         }
     }
+}
+
+void D3D9Renderer::draw_triangles_masked(TextureId id, TextureId mask_id, const Vertex2* v, int count, BlendMode blend,
+                                         DepthMode depth) {
+    if (!in_frame_ || count < 3) return;
+    if (!has_two_stages_) {
+        Renderer::draw_triangles_masked(id, mask_id, v, count, blend, depth);
+        return;
+    }
+    const Tex* t = tex(id);
+    const Tex* m = tex(mask_id);
+    if ((id && !t) || (mask_id && !m)) return;
+    if (!batch_.empty() || (batch_masked_ && !batch2_.empty() &&
+                            (id != batch_tex_ || mask_id != batch_mask_ || blend != batch_blend_ ||
+                             depth != batch_depth_ || batch2_.size() >= kBatchVertices)))
+        flush();
+    batch_masked_ = true;
+    batch_tex_ = id;
+    batch_mask_ = mask_id;
+    batch_blend_ = blend;
+    batch_depth_ = depth;
+    const float su = t ? float(t->w) / float(t->aw) : 1.0f, sv = t ? float(t->h) / float(t->ah) : 1.0f;
+    const float su2 = m ? float(m->w) / float(m->aw) : 1.0f, sv2 = m ? float(m->h) / float(m->ah) : 1.0f;
+    for (int i = 0; i + 2 < count; i += 3) {
+        if (batch2_.size() + 3 > kBatchVertices) {
+            flush();
+            batch_masked_ = true;
+        }
+        for (int k = 0; k < 3; ++k) {
+            const Vertex2& p = v[i + k];
+            batch2_.push_back(
+                D3DVertex2{p.x - 0.5f, p.y - 0.5f, p.z, 1.0f, p.color, p.u * su, p.v * sv, p.u2 * su2, p.v2 * sv2});
+        }
+    }
+}
+
+bool D3D9Renderer::update_texture_region(TextureId id, int x, int y, const Image& img) {
+    Tex* t = tex(id);
+    if (!t || img.empty() || x < 0 || y < 0 || x + img.width > t->w || y + img.height > t->h) return false;
+    if (batch_tex_ == id || batch_mask_ == id) flush();
+    RECT r = {x, y, x + img.width, y + img.height};
+    D3DLOCKED_RECT lr;
+    if (FAILED(t->tex->LockRect(0, &lr, &r, 0))) return false;
+    auto* base = static_cast<uint8_t*>(lr.pBits);
+    for (int row = 0; row < img.height; ++row) {
+        const uint32_t* s = &img.pixels[size_t(row) * size_t(img.width)];
+        uint8_t* d8 = base + size_t(row) * size_t(lr.Pitch);
+        if (t->format == D3DFMT_A8R8G8B8) {
+            std::memcpy(d8, s, size_t(img.width) * 4);
+        } else {
+            auto* d = reinterpret_cast<uint16_t*>(d8);
+            for (int c = 0; c < img.width; ++c) {
+                const uint32_t p = s[c];
+                uint32_t q = 0;
+                for (int k = 0; k < 4; ++k) q |= ((((p >> (8 * k)) & 255u) * 15u + 127u) / 255u) << (4 * k);
+                d[c] = uint16_t(q);
+            }
+        }
+    }
+    t->tex->UnlockRect(0);
+    return true;
 }
 
 void D3D9Renderer::present_image(const Image& img) {

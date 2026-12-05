@@ -39,6 +39,16 @@ struct Vertex {
     uint32_t color = 0xffffffffu;
 };
 
+// Ecke mit zweitem Texturkoordinatenpaar für Renderer::draw_triangles_masked: (u, v) in der Farbtextur,
+// (u2, v2) in der Maske, deren Alpha das Alpha der Ecke ersetzt (Bodenauflagen der Welt: Farbe aus der
+// Bildkachel, Deckung aus der Maskenkachel, docs/module-world.md). Sonst wie Vertex.
+struct Vertex2 {
+    float x = 0, y = 0, z = 0;
+    float u = 0, v = 0;
+    float u2 = 0, v2 = 0;
+    uint32_t color = 0xffffffffu;
+};
+
 // Mischung mit dem Ziel. Opaque: Quelle ersetzt. Alpha: q * a + z * (1 - a). Additive: z + q * a.
 enum class BlendMode : uint8_t { Opaque, Alpha, Additive };
 

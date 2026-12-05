@@ -16,6 +16,21 @@ void Renderer::draw_texture(TextureId tex, float x, float y, uint32_t color, Ble
     draw_sprite(tex, RectI{0, 0, w, h}, RectF{x, y, float(w), float(h)}, color, blend);
 }
 
+void Renderer::draw_triangles_masked(TextureId tex, TextureId mask, const Vertex2* v, int count, BlendMode blend,
+                                     DepthMode depth) {
+    (void)mask;
+    Vertex buf[96];
+    for (int i = 0; i + 2 < count;) {
+        int n = 0;
+        for (; n < 96 && i + 2 < count; i += 3, n += 3)
+            for (int k = 0; k < 3; ++k) {
+                const Vertex2& s = v[i + k];
+                buf[n + k] = Vertex{s.x, s.y, s.z, s.u, s.v, s.color};
+            }
+        draw_triangles(tex, buf, n, blend, depth);
+    }
+}
+
 RendererKind parse_renderer_kind(const char* s) {
     if (!s) return RendererKind::Auto;
     if (_stricmp(s, "d3d9") == 0 || _stricmp(s, "d3d") == 0) return RendererKind::D3D9;

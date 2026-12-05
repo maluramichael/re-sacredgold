@@ -202,6 +202,19 @@ bool SoftRenderer::begin_frame(uint32_t clear_color) {
     std::fill(depth_.begin(), depth_.end(), 1.0f);
     clip_ = RectI{0, 0, target_.width, target_.height};
     filter_ = TextureFilter::Linear;
+    alpha_test_ = false;
+    return true;
+}
+
+bool SoftRenderer::update_texture_region(TextureId id, int x, int y, const Image& img) {
+    if (!tex(id) || img.empty()) return false;
+    Tex& t = textures_[id - 1];
+    if (x < 0 || y < 0 || x + img.width > t.img.width || y + img.height > t.img.height) return false;
+    Image part = img;
+    if (t.fmt == TexelFormat::Argb4444) quantize_4444(part);
+    for (int r = 0; r < img.height; ++r)
+        std::memcpy(&t.img.pixels[size_t(y + r) * size_t(t.img.width) + size_t(x)],
+                    &part.pixels[size_t(r) * size_t(img.width)], size_t(img.width) * 4);
     return true;
 }
 
@@ -225,25 +238,34 @@ void SoftRenderer::draw_sprite(TextureId id, const RectI& src, const RectF& dst,
         u1 = float(src.x + src.w) / tw;
         v1 = float(src.y + src.h) / th;
     }
-    Vertex q[4];
-    q[0] = Vertex{dst.x, dst.y, 0, u0, v0, color};
-    q[1] = Vertex{dst.x + dst.w, dst.y, 0, u1, v0, color};
-    q[2] = Vertex{dst.x + dst.w, dst.y + dst.h, 0, u1, v1, color};
-    q[3] = Vertex{dst.x, dst.y + dst.h, 0, u0, v1, color};
-    triangle(q[0], q[1], q[2], t, blend, DepthMode::Off);
-    triangle(q[0], q[2], q[3], t, blend, DepthMode::Off);
+    Vertex2 q[4];
+    q[0] = Vertex2{dst.x, dst.y, 0, u0, v0, 0, 0, color};
+    q[1] = Vertex2{dst.x + dst.w, dst.y, 0, u1, v0, 0, 0, color};
+    q[2] = Vertex2{dst.x + dst.w, dst.y + dst.h, 0, u1, v1, 0, 0, color};
+    q[3] = Vertex2{dst.x, dst.y + dst.h, 0, u0, v1, 0, 0, color};
+    triangle(q[0], q[1], q[2], t, nullptr, blend, DepthMode::Off);
+    triangle(q[0], q[2], q[3], t, nullptr, blend, DepthMode::Off);
 }
 
 void SoftRenderer::draw_triangles(TextureId id, const Vertex* v, int count, BlendMode blend, DepthMode depth) {
     const Tex* t = tex(id);
-    for (int i = 0; i + 2 < count; i += 3) triangle(v[i], v[i + 1], v[i + 2], t, blend, depth);
+    auto conv = [](const Vertex& s) { return Vertex2{s.x, s.y, s.z, s.u, s.v, 0, 0, s.color}; };
+    for (int i = 0; i + 2 < count; i += 3)
+        triangle(conv(v[i]), conv(v[i + 1]), conv(v[i + 2]), t, nullptr, blend, depth);
 }
 
-void SoftRenderer::triangle(const Vertex& va, const Vertex& vb0, const Vertex& vc0, const Tex* t, BlendMode blend,
-                            DepthMode depth) {
-    const Vertex* pa = &va;
-    const Vertex* pb = &vb0;
-    const Vertex* pc = &vc0;
+void SoftRenderer::draw_triangles_masked(TextureId id, TextureId mask_id, const Vertex2* v, int count, BlendMode blend,
+                                         DepthMode depth) {
+    const Tex* t = tex(id);
+    const Tex* m = tex(mask_id);
+    for (int i = 0; i + 2 < count; i += 3) triangle(v[i], v[i + 1], v[i + 2], t, m, blend, depth);
+}
+
+void SoftRenderer::triangle(const Vertex2& va, const Vertex2& vb0, const Vertex2& vc0, const Tex* t, const Tex* mask,
+                            BlendMode blend, DepthMode depth) {
+    const Vertex2* pa = &va;
+    const Vertex2* pb = &vb0;
+    const Vertex2* pc = &vc0;
     FixedPoint a{std::llround(double(pa->x) * kSub), std::llround(double(pa->y) * kSub)};
     FixedPoint b{std::llround(double(pb->x) * kSub), std::llround(double(pb->y) * kSub)};
     FixedPoint c{std::llround(double(pc->x) * kSub), std::llround(double(pc->y) * kSub)};
@@ -289,10 +311,10 @@ void SoftRenderer::triangle(const Vertex& va, const Vertex& vb0, const Vertex& v
             if (!((w0 > 0 || (w0 == 0 && tl0)) && (w1 > 0 || (w1 == 0 && tl1)) && (w2 > 0 || (w2 == 0 && tl2))))
                 continue;
             const float l1 = float(w1) * inv_area, l2 = float(w2) * inv_area;
+            float z = 0;
             if (depth != DepthMode::Off) {
-                const float z = pa->z + l1 * (pb->z - pa->z) + l2 * (pc->z - pa->z);
+                z = pa->z + l1 * (pb->z - pa->z) + l2 * (pc->z - pa->z);
                 if (z > zrow[px]) continue;
-                if (depth == DepthMode::TestWrite) zrow[px] = z;
             }
             uint32_t col = pa->color;
             if (!flat_color) {
@@ -308,6 +330,17 @@ void SoftRenderer::triangle(const Vertex& va, const Vertex& vb0, const Vertex& v
                 const float v = pa->v + l1 * (pb->v - pa->v) + l2 * (pc->v - pa->v);
                 src = modulate(linear ? sample_linear(t->img, u, v) : sample_point(t->img, u, v), col);
             }
+            if (mask) {
+                // Zweite Stufe: Alpha aus der Maske mal Alpha der ersten Stufe ohne Texel (Eckalpha).
+                const float u2 = pa->u2 + l1 * (pb->u2 - pa->u2) + l2 * (pc->u2 - pa->u2);
+                const float v2 = pa->v2 + l1 * (pb->v2 - pa->v2) + l2 * (pc->v2 - pa->v2);
+                const uint32_t ma = (linear ? sample_linear(mask->img, u2, v2) : sample_point(mask->img, u2, v2)) >> 24;
+                const uint32_t ca8 = col >> 24;
+                const uint32_t mixed_a = ca8 == 255 ? ma : (ma * ca8 + 127u) / 255u;
+                src = (src & 0xffffffu) | (mixed_a << 24);
+            }
+            if (alpha_test_ && (src >> 24) <= alpha_ref_) continue;
+            if (depth == DepthMode::TestWrite) zrow[px] = z;
             row[px] = blend_pixel(row[px], src, blend);
         }
     }
