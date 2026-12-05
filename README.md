@@ -22,7 +22,9 @@ Work started on 5 December 2026. Every major file format is read and checked aga
 - **Installer:** `re-sacredgold-setup.exe` finds the GOG installation, checks it by SHA256, installs for the current user without admin rights and uninstalls cleanly.
 - **Mods:** mod folders with a load order overlay the original files; replacing single textures, models, sounds, texts and table rows is planned.
 
-In progress: the world and the hero on the Direct3D 9 renderer with sector streaming and click-to-walk, the main menu, hero selection and options. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess.
+- **Playing:** the world runs on Direct3D 9 at 370 to 490 frames per second in 1080p (330 to 470 in 4K with the default zoom), sectors and textures stream in the background. The Seraphim starts in the chapel where the start script puts her and walks by left click with path finding; the camera follows.
+
+In progress: the main menu, hero selection and options. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess.
 
 ## Screenshots
 
@@ -30,6 +32,10 @@ All images are rendered by this engine from the original game files.
 
 | | |
 |---|---|
+| ![Hero in the start area](docs/images/game-start-area.png) | ![Hero running](docs/images/game-hero-running.png) |
+| The Seraphim in front of the monastery chapel, world and hero over Direct3D 9 at 1920x1080 | Click to walk: path finding over the cell grid, the camera follows |
+| ![Inside the chapel](docs/images/game-chapel.png) | ![Occlusion](docs/images/game-occlusion-tree.png) |
+| The game starts inside the chapel, where the start script puts the hero; roof and outer walls are hidden inside | The hero sorted between the statics: a tree crown hides the body |
 | ![Start area](docs/images/world-start-area.png) | ![Monastery](docs/images/world-monastery.png) |
 | The Seraphim's start area: monastery, pond with pavilion and bridge, fields and garden | The monastery chapel, sprites assembled from atlas pieces, with shadows |
 | ![Harbour](docs/images/world-harbour.png) | ![Pond](docs/images/world-pond.png) |
@@ -62,10 +68,10 @@ This builds `sacred.exe`, `sacred_test.exe` and `re-sacredgold-setup.exe` into `
 Until the game loop is complete, `sacred.exe` starts one of the viewers:
 
 ```
-sacred.exe -data "<path to Sacred Gold>" -preview world
+sacred.exe -data "<path to Sacred Gold>" -preview game
 ```
 
-Viewers: `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <name>]`, `textures [-gallery <n>]`, `audio [-sound <n>] [-music <file>]`, `movie [-movie <name>]`, `gfx`, `help` lists them all. Common options: `-res 1920x1080`, `-renderer d3d9|gdi`, `-fullscreen`, `-vsync 0|1`, `-shot out.bmp -shot-at 2`, `-background` (window behind all others, no focus, no sound).
+Viewers: `game [-cell x,y]` (the hero in the world, left click walks, mouse wheel zooms), `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <name>]`, `textures [-gallery <n>]`, `audio [-sound <n>] [-music <file>]`, `movie [-movie <name>]`, `gfx`, `help` lists them all. Common options: `-res 1920x1080`, `-renderer d3d9|gdi`, `-fullscreen`, `-vsync 0|1`, `-shot out.bmp -shot-at 2`, `-background` (window behind all others, no focus, no sound).
 
 ## Layout
 
@@ -74,6 +80,7 @@ Viewers: `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <nam
 | `engine/core` | bytes, files, inflate, images, log |
 | `engine/assets` | PAK container, textures, virtual file system with mod overlay |
 | `engine/world` | sectors, floor, statics, tiles, sprites, world drawing |
+| `engine/game`, `engine/scene` | game state (hero, walking, path finding) and drawing the world over the renderer |
 | `engine/model` | Granny 1.2b models and animations, skinning |
 | `engine/gamedata` | texts and game tables, hero templates |
 | `engine/script` | NetScript bytecode and interpreter |
