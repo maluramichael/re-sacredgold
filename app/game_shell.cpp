@@ -35,9 +35,12 @@
 #include "game/session.h"
 #include "gamedata/gamedata.h"
 #include "gfx/renderer.h"
+#include "hud/hero_item_sink.h"
 #include "hud/hud.h"
 #include "hud/hud_images.h"
 #include "hud/item_pictures.h"
+#include "interact/interaction.h"
+#include "interact_view.h"
 #include "model/mdl.h"
 #include "model/render.h"
 #include "net_play.h"
@@ -165,6 +168,7 @@ private:
     std::unique_ptr<scene::ActorScene> actors_;
     // Paket interact: Klicks auf Kreaturen und Objekte, Dialoge, Auslöser, Behälter (docs/module-interact.md).
     std::unique_ptr<interact::Interaction> interact_;
+    std::unique_ptr<hud::HeroItemSink> item_sink_;  // Ablage der Interaktion im Inventar des Helden
     InteractView interact_view_;
     InteractHover hover_;
     int load_phase_ = 0;
@@ -514,6 +518,7 @@ void GameShell::leave_game() {
     actors_.reset();
     scene_.reset();
     interact_.reset();  // hängt an der Sitzung
+    item_sink_.reset();
     session_.reset();
     load_phase_ = 0;
 }
@@ -577,8 +582,11 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     hud::HudFrame hf;
     const double day_minutes = 720.0 + s.time() * 24.0 / 60.0;  // Uhr: 24 Spielsekunden je Sekunde, Start 12:00
     set_game_cursor(true);
-    if (running && s.has_character()) {
-        const bool manual = !script_ || script_input_;
+    // Chat im Mehrspieler: Enter öffnet die Eingabe; solange sie offen ist, gehören Tasten ihr.
+    const bool chat_used = running && net_->chat_input(in);
+    const bool chat_open = chat_used || net_->chat_open();
+    if (running && s.has_character() && !(interact_ && interact_->window_open())) {
+        const bool manual = (!script_ || script_input_) && !chat_open;
         hud::HudInput hi;
         hi.mouse_x = in.mouse_x;
         hi.mouse_y = in.mouse_y;
@@ -591,7 +599,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         hi.key_inventory = sf_.key_i || (manual && k_i);
         hi.key_character = sf_.key_c || (manual && k_c);
         hi.key_potion = sf_.space || (manual && k_space);
-        hi.key_escape = in.key_escape;
+        hi.key_escape = in.key_escape && !chat_open;
         hi.dt = dt;
         game_ui_->begin(nullptr, fe_->ui_scale(r_->width(), r_->height()), in);
         hf = hud_.frame(*game_ui_, hi, s.character(), day_minutes);
@@ -607,7 +615,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             reorder_ = 0;
             press_on_ui_ = hf.over_ui || hf.click_used;
             if (!press_on_ui_) click_at(in.mouse_x, in.mouse_y);
-        } else if (left && !press_on_ui_ && game_time_ - press_time_ > 0.4) {
+        } else if (left && !press_on_ui_ && game_time_ - press_time_ > 0.4 &&
+                   !(interact_ && interact_->pending() != interact::ActionKind::None)) {
             reorder_ -= dt;
             if (reorder_ <= 0) {
                 reorder_ = 0.1;
@@ -622,8 +631,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             if (window_->key_down('0')) view_.zoom = zoom_base_;
             if (window_->key_down('F')) follow_ = true;
         }
-        if (in.key_escape) {
-            if (!hf.escape_used) flow_.escape();  // Esc schließt erst die Fenster, dann das Esc-Menü
+        if (in.key_escape && !chat_used) {
+            if (!hf.escape_used) flow_.escape();  // Esc schließt erst die Fenster der Oberfläche, dann das Esc-Menü
             esc_used = true;
         }
         // Enter: erster Knopf des Dialogfensters bzw. Fenster ohne Knöpfe schließen (vermutet, OpenSacred: zwei
@@ -658,10 +667,26 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         const Clock tr;
         scene_->render(view_, game_time_, objects);
         t_render_ += tr.seconds() * 1000.0;
+        r_->set_filter(TextureFilter::Linear);
+        net_->draw_overlay(*r_, *game_ui_, fe_->ui_scale(r_->width(), r_->height()), s, view_, now_);
+        // Spieloberfläche über der Welt, unter den Dialogfenstern der Interaktion.
         if (s.has_character()) {
             game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
             r_->set_filter(TextureFilter::Linear);
             hud_.draw(*game_ui_, s.character(), day_minutes);
+        }
+        if (interact_ && flow_.state() == State::Playing) {
+            Ui& ui = *game_ui_;
+            ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+            r_->set_filter(TextureFilter::Linear);
+            if (in.mouse_x >= 0 && !interact_->window_open() && !hf.over_ui) {
+                game::CellPos hc;
+                const bool hc_ok = game::screen_to_cell(s.terrain(), view_, in.mouse_x, in.mouse_y, g.hero().floor, hc);
+                hover_ = interact_view_.pick(*interact_, s, actors_->hits(), in.mouse_x, in.mouse_y, hc_ok ? &hc : nullptr);
+            } else {
+                hover_ = InteractHover();
+            }
+            interact_view_.frame(ui, *interact_, s, view_, actors_->hits(), hover_, in);
         }
         if (flow_.state() == State::GameMenu) {
             Ui& ui = *game_ui_;
@@ -710,6 +735,8 @@ void GameShell::handle_requests() {
             cfg.hero = rq.hero;
             session_ = std::make_unique<game::GameSession>(vfs_, cfg);
             interact_ = std::make_unique<interact::Interaction>(*session_);  // vor dem Laden: sieht das Startskript
+            item_sink_ = std::make_unique<hud::HeroItemSink>(*session_);
+            interact_->set_sink(item_sink_.get());
             if (fe_->screen() != Screen::Loading) fe_->open(Screen::Loading);
             fe_->set_loading_progress(0);
             break;

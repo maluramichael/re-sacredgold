@@ -56,7 +56,8 @@ struct ScriptFrame {
     bool left = false;               // linke Taste gehalten
     bool esc = false, enter = false, space = false, up = false, down = false, left_key = false, right_key = false;
     bool key_i = false, key_c = false;  // Inventar, Charakterfenster (engine/hud)
-    std::vector<ScriptStep> game;    // walk, cam, follow, zoom
+    std::string typed;               // getippter Text (type)
+    std::vector<ScriptStep> game;    // walk, cam, follow, zoom, say
     std::vector<std::string> shots;  // nach dem Zeichnen speichern
     bool quit = false;
     std::vector<std::string> messages;
