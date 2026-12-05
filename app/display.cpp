@@ -45,6 +45,26 @@ void DisplayControl::toggle(Renderer& r) {
     r.apply_display(s);
 }
 
+void DisplayControl::set_initial(const DisplaySettings& s) {
+    initial_ = s;
+    if (s.mode == WindowMode::Windowed) windowed_ = s;
+    else {
+        windowed_.width = s.width;
+        windowed_.height = s.height;
+        windowed_.vsync = s.vsync;
+    }
+    exclusive_ = s.mode == WindowMode::Exclusive;
+}
+
+bool DisplayControl::apply(Renderer& r, const DisplaySettings& s) {
+    windowed_.mode = WindowMode::Windowed;
+    windowed_.width = s.width;
+    windowed_.height = s.height;
+    windowed_.vsync = s.vsync;
+    if (s.mode != WindowMode::Windowed) exclusive_ = s.mode == WindowMode::Exclusive;
+    return r.apply_display(s);
+}
+
 void DisplayControl::set_windowed_size(Renderer& r, int w, int h) {
     windowed_.width = w;
     windowed_.height = h;

@@ -1,0 +1,129 @@
+#include "ui/settings.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+#include <vector>
+
+#include "core/file.h"
+
+namespace sacred {
+namespace {
+
+std::string trim(const std::string& s) {
+    size_t a = 0, b = s.size();
+    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r')) ++a;
+    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r')) --b;
+    return s.substr(a, b - a);
+}
+
+bool parse_int(const std::string& v, int* out) {
+    if (v.empty()) return false;
+    char* end = nullptr;
+    const long n = std::strtol(v.c_str(), &end, 10);
+    if (!end || *end != 0) return false;
+    *out = int(n);
+    return true;
+}
+
+}  // namespace
+
+const char* window_mode_key(WindowMode m) {
+    switch (m) {
+    case WindowMode::Windowed: return "windowed";
+    case WindowMode::Borderless: return "borderless";
+    case WindowMode::Exclusive: return "exclusive";
+    }
+    return "windowed";
+}
+
+std::string format_settings(const UiSettings& s) {
+    char buf[512];
+    char scale[32];
+    if (s.ui_scale > 0) std::snprintf(scale, sizeof(scale), "%g", double(s.ui_scale));
+    else std::snprintf(scale, sizeof(scale), "auto");
+    std::snprintf(buf, sizeof(buf),
+                  "# re-sacredgold: Einstellungen (vom Optionsmenü geschrieben)\n"
+                  "resolution = %dx%d\n"
+                  "window = %s\n"
+                  "vsync = %d\n"
+                  "ui_scale = %s\n"
+                  "ui_integer = %d\n"
+                  "music_volume = %d\n"
+                  "renderer = %s\n",
+                  s.width, s.height, window_mode_key(s.mode), s.vsync ? 1 : 0, scale, s.ui_integer ? 1 : 0,
+                  s.music_volume, s.renderer.c_str());
+    return buf;
+}
+
+UiSettings parse_settings(const std::string& text, const UiSettings& base) {
+    UiSettings s = base;
+    size_t pos = 0;
+    while (pos < text.size()) {
+        size_t end = text.find('\n', pos);
+        if (end == std::string::npos) end = text.size();
+        std::string line = text.substr(pos, end - pos);
+        pos = end + 1;
+        const size_t hash = line.find_first_of("#;");  // Kommentar wie silver.ini (re-silver)
+        if (hash != std::string::npos) line.resize(hash);
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        const std::string key = trim(line.substr(0, eq)), value = trim(line.substr(eq + 1));
+        int n = 0;
+        if (key == "resolution") {
+            int w = 0, h = 0;
+            char tail = 0;
+            if (std::sscanf(value.c_str(), "%dx%d%c", &w, &h, &tail) == 2 && w >= 320 && h >= 240 && w <= 16384 &&
+                h <= 16384) {
+                s.width = w;
+                s.height = h;
+            }
+        } else if (key == "window") {
+            if (value == "windowed") s.mode = WindowMode::Windowed;
+            else if (value == "borderless") s.mode = WindowMode::Borderless;
+            else if (value == "exclusive") s.mode = WindowMode::Exclusive;
+        } else if (key == "vsync") {
+            if (parse_int(value, &n) && (n == 0 || n == 1)) s.vsync = n != 0;
+        } else if (key == "ui_scale") {
+            if (value == "auto") {
+                s.ui_scale = 0;
+            } else {
+                char* e = nullptr;
+                const double f = std::strtod(value.c_str(), &e);
+                if (e && *e == 0 && f >= 0.5 && f <= 8) s.ui_scale = float(f);
+            }
+        } else if (key == "ui_integer") {
+            if (parse_int(value, &n) && (n == 0 || n == 1)) s.ui_integer = n != 0;
+        } else if (key == "music_volume") {
+            if (parse_int(value, &n) && n >= 0 && n <= 100) s.music_volume = n;
+        } else if (key == "renderer") {
+            if (value == "auto" || value == "d3d9" || value == "gdi") s.renderer = value;
+        }
+    }
+    return s;
+}
+
+bool load_settings(const std::string& path, UiSettings* out) {
+    if (!file_exists(path)) return false;
+    try {
+        const std::vector<uint8_t> data = read_file(path);
+        *out = parse_settings(std::string(data.begin(), data.end()), *out);
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+bool save_settings(const std::string& path, const UiSettings& s) {
+    try {
+        const std::string text = format_settings(s);
+        write_file(path, std::vector<uint8_t>(text.begin(), text.end()));
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+std::string default_settings_path() { return path_join(exe_directory(), "sacred.ini"); }
+
+}  // namespace sacred
