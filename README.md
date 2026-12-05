@@ -10,7 +10,7 @@ A from-scratch engine for Sacred Gold, the action RPG by Ascaron (2004/2005, Sac
 ## Status
 
 <!-- status:start -->
-**Features: 53 of 84 (63 %). Script records with an effect in the game: 58 % (33 of 113 command types).** Data 15/15, Graphics 8/16, Game 6/15, Rules 8/11, Interface 6/13, Sound 2/4, Movies 2/2, Extras 6/8. As of 2026-12-05 17:07, details in [docs/progress.md](docs/progress.md).
+**Features: 54 of 84 (64 %). Script records with an effect in the game: 58 % (33 of 113 command types).** Data 15/15, Graphics 8/16, Game 6/15, Rules 8/11, Interface 6/13, Sound 2/4, Movies 2/2, Extras 7/8. As of 2026-12-05 17:28, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
