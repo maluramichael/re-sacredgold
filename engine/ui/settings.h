@@ -11,7 +11,7 @@
 //   window       = windowed|borderless|exclusive
 //   vsync        = 1|0
 //   ui_scale     = auto|<faktor>       Höchstfaktor der Oberfläche (make_ui_scale max_scale), auto = einpassen
-//   ui_integer   = 0|1                 Faktor ganzzahlig abrunden (scharfe Pixel)
+//   ui_integer   = 0|1                 Faktor ganzzahlig runden (scharfe Pixel, Grenzen in gfx/viewport.cpp)
 //   music_volume = 0..100
 //   renderer     = auto|d3d9|gdi
 //   master_server = host:port         Master-Server der Spielsuche (docs/module-net.md); Vorgabe malura.de:26181, leer = keiner,
