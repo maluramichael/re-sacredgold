@@ -1,0 +1,246 @@
+# Modul rules: Spielregeln ohne Grafik (Meilenstein 7 als Logik)
+
+Paket `engine/rules/`, Test `tests/test_rules.cpp` (Filter `rules_`). Charakterwerte, Kampf, Gegenstände, Beute, Inventar, Sets und Kampfkünste als reine Rechnung: keine Windows-Header, kein Fenster, kein Zustand außer dem, den der Aufrufer hält. Alles im Namensraum `sacred::rules`. Abhängig nur von `engine/gamedata` (Tabellen) und `engine/core`.
+
+Stand 05.12.2026: `sacred_test.exe <spiel> rules_` besteht mit 113 Prüfungen in 15 Fällen, das ganze Testprogramm mit 692 Prüfungen ohne Fehler. Gebaut mit W4 /WX ohne Warnung.
+
+## Kennzeichnung und Quellen
+
+- **belegt (Exe)**: selbst in der GOG-Exe 2.28 gelesen (Ghidra 12.1.4 über das MCP "rea", nur lesend), mit Adresse.
+- **belegt (Test)**: eine Zahl aus einer Quelle oder den Spieldaten wird von `tests/test_rules.cpp` nachgerechnet; der Fall steht in Klammern.
+- **übernommen**: Formel aus einer Quelle, dort mit Exe-Adresse als "confirmed by code" bzw. am Original gemessen, ohne eigenen Vektor im Test.
+- **vermutet**: eigene Festlegung, wo die Quellen schweigen oder sich widersprechen.
+
+Quellen, nur gelesen, keine Zeile Code übernommen:
+
+- OS = OpenSacred (`_extern/zarcsis-OpenSacred`, Apache-2.0/MIT): `docs/re/fight.md`, `character.md`, `items.md`, `inventory.md`, `equipment.md`, `sets.md`, `blacksmith.md`, `trade.md`, `spawning.md`, `arts.md`, `docs/01-binary-analysis.md` §7. Adressen dort gehören zur GOG-Exe 2.28.
+- OH = openheilig (`_extern/openheilig-research`, MIT): `engine/combat-formulas.md`, `formats/balance-bin.md`, `formats/generated/balance-keymap.tsv`. Die Adressen `sub_8xxxxxx` gehören zum Linux-Port von 2010 (LGP), dort live mit gdb gemessen; Balance.bin ist zwischen Windows und Linux bytegleich. Dateioffsets in OH zählen das Längenwort mit (Abbild = OH-Offset − 4).
+- openheilig-engine (Godot) nur als zweite Meinung (Gewichtung, Kreaturstufe).
+- Muster für den Aufbau: re-silver `engine/game/combat*`, `items_*`, `magic*` (eigenes Projekt, nur als Vorbild für Gliederung und Testart).
+
+Spieltexte stehen in keiner Datei des Moduls.
+
+## Dateien
+
+| Datei | Inhalt |
+|---|---|
+| `types.h` | `Difficulty` (Bronze bis Niob), Schadensarten, Attribute, Heldenklassen, Klassenbits, `difficulty_factor` |
+| `random.h` | `Random`: rand() der Laufzeit mit eigenem Zustand, `below`, `range`, `roll` (R(a, b) des Spiels), `chance` |
+| `balance.h/.cpp` | `Balance`: benannte Offsets in Balance.bin (`bal::`), Sechserzeilen nach Schwierigkeit, Fertigkeitskurven, Wirkungssätze r0..r5 |
+| `character.h/.cpp` | Erfahrungskurve, Punkte, Fertigkeitskurve, Attribute, Leben, Regeneration, Widerstände, A/D, Schadensfaktoren, `CombatBlock` für Kreatur und Held, Schwierigkeitszeilen, Kreaturstufen, Heldenvorlagen (`CharacterSheet`) |
+| `combat.h/.cpp` | Grundkurve 0x43EEE0, Trefferchance und -wurf, Schadenswurf, Widerstand, WaffenAll, Schadensgrenze, Fernkampf, Gewichtung, `resolve_strike`, seltene Wirkungen, Kritisch, Gift, Niederschlag, Tempo, Erfahrung für Tötungen, Spawnstufe, Champion |
+| `item_rules.h/.cpp` | Größe im Raster, Vorlage aus wpmod.bin, Itemstufe, Wert, Kauf/Verkauf, Anforderungen, Ausrüstungsplätze, Hände, Sockel, Gold, Tränke |
+| `inventory.h/.cpp` | `InventoryGrid`: Zellraster, Platzsuche spaltenweise, Ablegen, Entfernen |
+| `loot.h/.cpp` | `LootTables` (Kandidaten je Kategorie), `make_item` (Erzeugung aus Vorlage), `roll_drops` (Beute), Qualitätsschlüssel, Itemstufe der Beute, Tränke |
+| `item_sets.h/.cpp` | `SetIndex` aus sets.bin, Zählung getragener Teile, Setbonus-Zeilen (nur Beispiele) |
+| `arts.h/.cpp` | Kampfkünste und Zauber: Regeneration, Verkürzung durch Fertigkeiten, Tempo, Benutzen, Takt, Kombos, NPC-Stufe; bekannte Sätze als Beispiele |
+
+## Kennungskorrektur beim Vererben (offener Punkt aus docs/module-gamedata.md)
+
+Belegt (Exe), gelesen am 05.12.2026:
+
+- **`0x4257A0`** (Lader der Typtabelle) ruft in dieser Reihenfolge: bei gesetztem Byte `0x949908` Tabelle löschen, `0x429190` (liest ein Items-PAK), `0x4293B0` (Handkorrekturen des Clients, lädt darin auch `PAK/ITEMS%2d.PAK` über `0x429190`), dann immer `0x429950`, später bei gesetztem `0x949909` `0x434100` (liest Weapon.pak), danach bei gesetztem `0x949908` den Vererbungsdurchlauf im eigenen Körper.
+- **`0x429950`**: Schleife über die Typen `0x20` bis `0x2C9` (32..713, Zeiger ab Tabelle + `0x1020` in Schritten zu `0x80`): ist `+0x20` weder 0 noch der eigene Typ, wird es der Typ (Meldung "Type %d %s hat Resid %d %s"). Gilt unabhängig von Weapon.pak.
+- **`0x434100`** (Meldung "TypeManager::loadWeaponInfo"): je Weapon.pak-Zeile i (Satz `0x102` Byte, Typ bei `+0x80`) schreibt i als u16 nach `+0x18` des Typs; ist der Typ `0xFD5` (4053), wird Byte `+0x2E` des Typs 6; ist `+0x20` weder 0 noch der Typ, wird es der Typ (Meldung "Item hat falsche Resource"). Ohne Bereichsprüfung des Typs.
+- **Vererbung in `0x4257A0`**: je Zeile mit Elterntyp p (`+0x24`) und Typ t (`+0x80`), beide `0 < x < 0x7E60`: 32 Wörter (128 Byte) von p nach t kopieren, u16 `+0x18` und u32 `+0x20` von t behalten, ein behaltenes `+0x20` von 0 wird t.
+- Die Schalter `0x949908` und `0x949909` stehen im Abbild auf 1 und werden nur gelesen (alle Verweise sind Lesezugriffe oder Vergleiche), laufen also immer.
+
+Ergebnis: **beide Korrekturen laufen**, openheilig beschreibt `0x434100`, OpenSacred `0x429950`; OpenSacreds "späterer Durchlauf" läuft in Wahrheit vor dem Lesen von Weapon.pak. Die Korrektur für 4053 hängt an einer Weapon.pak-Zeile dieses Typs, nicht unbedingt.
+
+Umgesetzt in `engine/gamedata/items.cpp` (`apply_weapon_inheritance`, mit `loader_fixes`): erst die Typen 32..713, dann Stempeln mit 4053 und Kennungskorrektur, dann Vererbung. Belegt (Test `rules_inheritance_fix`): 7 Typen 32..713 korrigiert, 116 Weapon.pak-Typen, 2.374 vererbt. OpenSacred zählt 6, weil `0x4293B0` den Typ 135 (`SERAPHIM_holo.GRN`, `+0x20` = 132) schon vorher auf 135 setzt (Schreiben nach Tabelle + `0x43A0`, belegt Exe); der Endzustand ist gleich. Die übrigen Handkorrekturen von `0x4293B0` und `0x429950` (Winkel, Flags, Handschuhe, Tonprofile) bleiben offen.
+
+### Vorschlag für symbols.txt (nur selbst gelesene Adressen)
+
+```
+TypeManager_LoadTypes 0x4257A0 f
+Items_LoadPak 0x429190 f
+Items_ClientChanges 0x4293B0 f
+Items_ClientChanges2 0x429950 f
+TypeManager_LoadWeaponInfo 0x434100 f
+g_types_from_items 0x949908 l
+g_types_weapon_info 0x949909 l
+CRT_rand 0x849B40 f
+```
+
+## Zufall
+
+- Belegt (Exe): `_rand` bei `0x849B40` (Ghidra erkennt die Bibliotheksfunktion von Visual Studio): Zustand im Fadenblock `+0x14`, Zustand = Zustand · `0x343FD` + `0x269EC3`, Rückgabe `(Zustand >> 16) & 0x7FFF`. Belegt (Test `rules_random`): Startwert 1 gibt 41, 18467, 6334, 26500, 19169.
+- Übernommen (OS items.md, 01-binary-analysis.md §7): das Spiel setzt den Startwert mit `time()` beim Start (`0x815FC7`) und beim Anlegen der Engine (`0x60ACA9`) und an mehreren Stellen neu; feste Startwerte nur, wo ein Wurf sich wiederholen soll (Truhen `0x4A0705`, Sprüche `0x549A84`). R(a, b) (`0x443B20`): negative untere Grenze 0, negative obere 1, Tausch, gleiche Grenzen ohne Wurf, sonst `low + rand() % (high − low + 1)` (`Random::roll`).
+- Festlegung: jede Regel bekommt ihr `Random&` als Argument. Gleicher Startwert und gleiche Aufrufreihenfolge geben dieselben Ergebnisse; das macht Tests und Wiederholungen reproduzierbar. Die Folge des Originals ist nur dort gleich, wo auch die Reihenfolge der Würfe gleich ist (das Original teilt einen Zustand für alles).
+- Belegt (Test `rules_loot`): `1 + rand() % 10000` ist schief, weil rand() nur bis 32767 reicht (0..2767 viermal, der Rest dreimal). Der Qualitätsschlüssel 0 fällt daher in 0,84 % statt der 0,7 %, die die Gewichte nahelegen, Schlüssel 16 in 30,97 %, 17 nur in 49,26 %. Das Paket bildet das nach.
+
+## Balance.bin
+
+`Balance` liest das Abbild aus `gamedata::BalanceTable`. Namen und Offsets nach OH `balance-keymap.tsv` (Dateioffset − 4), im Test an den Werten belegt (Test `rules_balance`): BalStatOff 20, BalanceResPh/Fe/Ma/Gi 22/17/17/25, BalChar*D 220/440/220/440, BalChar*R 280/280/320/260, Kurven (off, s, w) wie WK 12/50/200, HP..VW 4/50/130, KO 12/50/300, Preise, Beute, Sockel, HealingPotion 120/200/300, Wirkungssatz 811 (r3 25, r4 2,5), StartLevMulti 20/60/100/140/180.
+
+Sechserzeilen nach Schwierigkeit halten [Silber, Gold, Platin, Niob, global, Bronze] (übernommen OS `0x553D70`, OH): Bronze liest Index 5, sonst d − 1. Belegt (Test): ProzAW 0,65/1/1,5/2,5/4,5, ProzHP 1/1,1/1,25/1,4/1,5, ProzDmg 0,9 auf Bronze sonst 1, ProzRes 1/2,5/5/7,5/15, ProzExp 1/1,35/1,77/2,26/2,83, OffLevel 0/0/35/70/128, LevelKap 0/50/120/190/250, OffLevelProz 0/9/14/19/25, BaseOffLevel 0/1/3/5/8 (Bronze bis Niob). PotionDiv ist eine Fünferzeile nach Index d (1, 2, 3, 4, 5; belegt Test, OS nennt nur Bronze 1 und Niob 5).
+
+## Charakterwerte
+
+| Regel | Formel | Herkunft |
+|---|---|---|
+| Erfahrung Ende Stufe L | floor((L⁴ + 40 L³ + 150 L² + 200 L − 90) / 100) · 100, 64 Bit | OS `0x57F6E0`, OH live; belegt (Test `rules_experience`): 300, 1.200, 3.000, 5.900, 10.200, 16.400, 24.700, 35.600, 49.500, X(216) = 2.586.931.600, 13 → 14: 30.600 |
+| Stufe aus Erfahrung | erste L mit Erfahrung < X(L), höchstens 216; Erfahrung unter X(216) | OS `0x57F8D0`, `0x57E160` |
+| Punkte je Stufe | 1 Attributpunkt; ceil(n/2) Fertigkeitspunkte bei n Fertigkeiten; jede überschrittene Stufe aus skilllearn1..6 (3, 6, 12, 20, 30, 50) öffnet eine Fertigkeit | OS `0x57E160`; belegt (Test `rules_curves`) |
+| Fertigkeitskurve | v(s) = off + 2 (w − off)(1 − 1/(1 + (s − 1)/S)), 0 unter 1 | OS `0x566070`, OH; belegt: Waffenkunde 7 +52 %, 8 +58 %, Magiekunde 5 +39 %, 6 +46 %, HP..VW 50 128,73, BK..AW 50 198,10 |
+| Stufenfaktor | F = (156 − BalStatOff) L / 156 + BalStatOff + 9 | OS `0x5796A0`; belegt: 29,87 (1), 37,72 (10), 165 (156) |
+| Attribute | a = e + b + floor(b (L − 1)/10) + Itemboni, ≥ 0 | OS `0x5796A0`; belegt: 255 auf 130 = 3.544 (OH) |
+| NPC-Fertigkeiten | Plätze nach Stufe 0 (< 3), 1 (3..6), 2 (7..20), 3 (21..35), 8; jede auf floor(L/3); Plätze sind die Bytes ab Creature.pak `+0x14` in Folge | OS `0x564D60`; Reihenfolge der Bytes belegt (Test `rules_creatures`, Skelett 32) |
+| A, D | A = (a0 + a2)/2 + Item-A, D = 0,2 a0 + 0,8 a2 + Item-D; mal Faktor, abgeschnitten, wenn der Faktor nicht 1 ist | OS `0x956C80`, `0x568D70`; belegt: Wolf 13/16, Goblinkrieger 18,5/20,6, Seraphim 28,5/26,4, Gladiator 28,5/22,6 |
+| Faktoren A/D | Start 1 (+ Items 809/810), jede Fertigkeit addiert v · 0,01 als float, das Produkt auf dem x87 | belegt (Test): Typ 200 L31 A 142, Typ 51 L78 D 851, Skelett 32 L10 A 47, L40 A 180 (Summe, nicht Produkt; nur Faustkampf zählt unbewaffnet) |
+| Schadensfaktor | 1 + Items 805..808 + Attributanteil + Waffenkunde v/100; Attributanteil physisch (F b0/10 + e0 + g0)/220 (Fernkampf mit b2), Feuer (F (b0 + b2)/10 + 2 (e0 + e2) + g0 + g2)/440, Magie (F b4/10 + e4 + g4)/220, Gift (F (b1 + b5)/10 + 2 (e1 + e5) + g1 + g5)/440 | OS `0x57B2BF..0x57B3E8`; belegt: Seraphim 29,79-32,63, Gladiator 40,19-49,60, Wolf 3,33-4,43 |
+| Kreaturboni | sechs Wörter Creature.pak `+0x2A` (Art, Ziel), Wert `+0x36`, Klasse `+0x3C`; x = Wert · s / 100 mit s = a0, a1, a3, a4, a2, a5, L für Art 1..7; Ziel 1..4 Schaden max + x, min + x/2 + 1 (unbewaffnet), 5..8 Widerstand + x | OS; belegt: Wolf, Goblinkrieger |
+| Unbewaffnet ohne Bonus | max 0,15 (2 a0 + a2) + L/2, min 0,175 (a0 + a2) + L/2 | OS `0x546F80` |
+| Itemboni mit Attribut | Wert · Attribut ganzzahlig, dann · 0,01 (Bytes 1..6 = a0, a2, a1, a3, a4, a5, vor den Itemboni) | OS `0x568C40`; belegt: Gladiator 801 von 11 · 33 = 3,63 |
+| Widerstände | physisch (a3 + a1)/22, Feuer a2/17, Magie a4/17, Gift (a5 + a1)/25, plus flach, mal 1 + (F b1/10 + e1 + g1)/BalChar{P,F,M,G}R | OS `0x5796A0`; belegt: Seraphim 2,24/1,77/1,52/1,75, Gladiator 2,41/1,41/0/1,46, Faktor 1,2299 auf L5 |
+| Leben | S = b0 + b3 + floor((L − 1) b0/10) + floor((L − 1) b3/10), g = 1,5 + 0,0039963233 max(0, 60 − b0 − b3), max = floor(S^g (a0 + a3)/S · 10/31) doppelt genau; dann Fertigkeit 10, Boss 2,5/Champion 2,0 (Typen 53, 137, 701 · 3, Klasse 10 · 1,8/2,8/4), Item 104 · 104/100, 0 wird 100, Nicht-Helden mal Stufenkurve · ProzHP | OS `0x5658F0`, OH; belegt (Test `rules_health`): Seraphim 119, L3 155 und 161 mit zwei Punkten auf a0, Boss 577 L3 196 |
+| Stufenkurve Leben | Band i (erstes 0..2 mit s[i] ≤ L ≤ s[i+1], sonst 3), L · Steigung + w[i] ohne Abzug von s[i] | OS, OH; belegt: 0,7667, 0,7833, 0,8, 1,4 (60), 1,667 (100), 2,44 (216) |
+| Regeneration | Wert 2 a3 · Faktor (feindlich Platin floor(1,5 a3), Niob a3); je Takt acc = floor(acc + Wert · Rate · dt) bei 0 < Leben < Max; ab 4096 Gewinn acc >> 12, Rest acc & 0x3FF; Rate RegInFight 36, RegEnemyNear 48, RegNoEnemy 128 | OS `0x562730`; belegt: 4,3 bis 4,8 je Sekunde bei Wert 170 (OS misst 4,55) |
+| Goldverlust beim Tod | floor(Gold/n), n = 20, 10, 7, 5, 2 | OS `0x53E4A8`; belegt: 500 → 475 |
+| Heldenvorlagen | `sheet_from_template`: Klasse, Stufe 1, 5.000 Gold, Grundwerte = Creature.pak der Klasse, Fertigkeiten mit Basis + Bonus, angelegte Items über die Objektkennungen | belegt (Test `rules_heroes`): alle 8, die Werte der Seraphim und des Gladiators wie oben, Tempo 154 und Gang 132 der Seraphim (140 + 811, 130 + 812) |
+
+Vermutet: Fertigkeit 11 (Rüstung) multipliziert jeden Widerstand mit 1 + v/100 der Kurve R..Ph/Fe/Ma/Gi; die Quellen sagen nur "and the skill 11 curve". Die Zuordnung Waffenart → Waffenfertigkeit (3, 4, 5, 6, 7, 13) steht in keiner Quelle; `HeroInput::weapon_skill` legt der Aufrufer fest. Die Gesamtsumme der Lebenspunkte auf Stufe 5 mit verteilten Punkten (OS nennt 204) wird nicht erreicht (198); unklar, welcher weitere Zustand dort einging.
+
+## Schwierigkeit und Kreaturstufen
+
+- Faktor f = 1,0/1,34/1,67/2,0/2,34 (OS `0x51CEF0`).
+- Hochrechnen (OS `0x552230`): floor(L (1 + (P + x)/100) + B + 0,5), mindestens 1, P OffLevelProz, B BaseOffLevel, x Überlebensbonus floor(0,1 · 100 (1 − 1/(1 + (m − 1)/120))). Zurück (OS `0x5522D0`): bis B 1, sonst round((L − B)/(1 + P/100)). Belegt (Test `rules_kill_experience`): Bonus 0 unter 15 min, 1 ab 15, 5 ab 121.
+- Spawnstufe (OS `0x482510`, OH "CLAMP"): Heldenstufe in [Sektor-min + OffLevel, Sektor-max + LevelKap], dazwischen L + rand() % 2, dann hochgerechnet. Belegt: Band (10, 20): Held 3 → 10, 90 → 20, 15 → 15 oder 16.
+- Champion beim Erzeugen: rand() % 1001 < HarteSau 20 (OS `0x47E6B7`); belegt etwa 2 %.
+- Kampftest (OS `0x542B20`): r = (E + 9)/(H + 9) > t und (r − t)/(UnterExpVoll − t) > 0,04.
+
+## Kampf
+
+Ablauf `resolve_strike` nach OS `0x56B130` (übernommen; jeder Schritt mit Vektor, wo die Quelle einen nennt):
+
+1. Verteidiger-NPC unter einem Angreifer über Stufe 6: D · f, Widerstände · 2f (f < 1) bzw. · f, f = Gewichtung `0x551530` mit E = Verteidiger, H = Angreifer, mindestens 0,04. Belegt: Seraphim L20 gegen Goblin L5 f 0,04, gegen L18 0,54023.
+2. Abwehrbewegung: D · 2, Held · 8 und seine Widerstände · 2. Belegt: 0,370 → 0,068.
+3. Boss/Champion: A · AWFakBoss 1,5 / AWFakChamp 1,3, D · VWFakBoss 2,0 / VWFakChamp 1,5.
+4. Schwierigkeit nur zwischen Kreatur und Spieler: Kreatur → Spieler A · ProzAW und jeder Wurf · ProzDmg; Spieler → Kreatur D · ProzAW und Widerstände · ProzRes.
+5. Feste Schäden treffen immer; sonst Chance A/(A + D) (Grundkurve mit k = 1). Belegt: 0,313 (Goblin gegen Seraphim), 0,424837 (OH live).
+6. Trefferwurf: Treffer, wenn (rand() % 1001) · 0,001 < Chance. Übernommen von OH (Linux-Port, Aufruf bei `0x81fc6fc`); OS sagt nur "Wurf 0 bis 1000 durch 1000". Für die Windows-Exe vermutet.
+7. Schadenswurf je Art (OS `0x568D70`): Hundertstel unter 100, Zehntel unter 1.000, Einheiten unter 10.000 (Stufe nach physischem Höchstwert), darüber (max − min) r 0,01 + min mit r = 0..100; negatives max 1, negatives min 0; alle unter 1: physisch 15. Den Ausdruck des Zufalls nennt keine Quelle: lo + rand() % (hi − lo + 1) ist vermutet.
+8. Widerstand je Art: d (1 − 1/(1 + d/r)^k), bei k = 1 d²/(d + r); |r| ≤ 0,001 heißt d/r = 10.000. Exponent für eine Kreatur n Stufen über dem Verteidiger: Anteil p = (1 + n/100)/2, k = −ln(1 − p)/ln 2. Belegt: 19,467 → 17,457 (OS), 23,292 → 21,247356 und mit k = 2 21,186 → 20,992071 (OH live), k = 7,64 bei n = 99 und 6,64 bei n = 98 und ≥ 100. Die Klemme greift deshalb erst bei p ≥ 1 (vermutet aus den Vektoren; OS schreibt "p held to 0..0.99").
+9. Mal BalanceDmg · BalanceRes · (100 − Dämpfung)/100, Dämpfung Creature.pak `+0x42 + 5 Art + d` (OS, OH `[info + diff + 0x42 + 5*i]`).
+10. Summe; Kreatur → Spieler (nicht Boss/Champion) mal Stufenfaktor WaffenAll (Zauber MagieAll): Band i, W[i] + (W[i+1] − W[i])/(L − AllOverLv[i]) als Teilung (OS `0x56A890`). Belegt: 0,65, 0,625, 0,6125, 0,75, 0,667, 0,85, 0,76, 0,95, 0,855 für L 1, 2, 4, 5, 10, 11, 20, 21, 40; L 0 unendlich.
+11. Grenze an Spielern: (6 (E + 9))^1,5 · 0,32258 · m, m = 0,5/0,625/0,75/0,875/1 (OS `0x56DA04`). Belegt: 75 (L1 Bronze), 150 (Niob), etwa 1.358 (L60).
+12. + 0,5, abgeschnitten; Ereignisfaktor (0 < f < 500, f ≠ 1); mindestens 1.
+
+Belegt (Test `rules_hit_and_damage`): Goblin mit festem Wurf 21,63 gegen die Seraphim auf Bronze: jeder Treffer 11 Leben (21,63 · 0,9 = 19,467 → 17,457 → · 0,65 = 11,35), Trefferquote gleich A · 0,65/(A · 0,65 + D).
+
+Weitere Regeln (übernommen, Vektoren belegt in `rules_effects`):
+
+- Seltene Wirkungen (OS `0x5F23A0`): (1 − a/(b + v)) 100 + 0,5 in 0..c, Standard (100, 100, 90), Wurf rand() % 101 < Chance. Betäubung 862 (300, 301, 75): Wert 10 → 4,04 %.
+- Kritisch 859 (100, 100, 98): Schaden floor(m d/10), m = rand() % 11 + 15 (· 1,5 bis 2,5).
+- Gift (OS `0x56DFB3`, `0x560340`): wirkt bei p − q > 99 oder > rand() % 100 + 1; Takt (dt ≤ 0,3 s) gesammelt = floor(dt v 100 + gesammelt), ab 100 und > 99 v Schaden max(1, floor(gesammelt/100)). Belegt: etwa 8 je Sekunde bei v = 8. Vermutet: v = (p − q) · 0,1 und Dauer p/q (OS beschreibt den Wert unklar).
+- Niederschlag (OS `0x56E366`): (Angreiferstufe − 4 + (rand() & 1)) > eigene Stufe und Schaden ≥ Leben, höchstens zweimal bis zur nächsten vollen Heilung; ein Neuntel des Lebens bleibt, höchstens bis auf 1. Belegt: 17 Leben, Goblin L15: auf 1, noch einmal, der dritte Treffer tötet.
+- Angriffstempo 140 (Platin/Niob feindlich 170/200, Gang 160/190), Items 811 und Waffenfertigkeit SP, in 100..220 (OS `0x584FE0`); zu hohe Itemstufe floor(speed ((S + v + 9)/(R + 9))²), mindestens 100 (OS `0x57C6BB`), belegt: 140 → 48 → 100; Bewegungstempo Tempo/100 · Kette · GameSpeed · Eigenfaktor (OS `0x4E5229`). Belegt (Test `rules_curves`): Gladiator 146/174/220.
+- Fernkampf (OS `0x56B449`): A-Faktor 1 bis FernAWMin 250, linear bis 0,75 bei FernAWMax 1.000, dahinter 0,25.
+
+### Erfahrung für Tötungen
+
+`kill_experience` nach OS `0x57D860` (übernommen): a + E b (Creature.pak `+0x08`, `+0x0A`, E auf Bronze-Maßstab); · ProzExp; auf Bronze bis Gold · (LevelKap/H)² über LevelKap (LevelKap roh nach Index d: 50, 120, 190); Boni als Summe (843 in % der Basis, blauer Trank + 0,5, Team + 0,07 je Mitglied); Boss · 2, sonst Champion · 1,5; · Gewichtung (0,04 bis t, (r − t)/(1 − t), 1 bis ObereEXPVoll 1,1, dann 1,1/r); · Abklingen 0,985^(H − 99) ab 100, 0,98^(H − 99) ab 125, 0,975^(H − 109) ab 150 (OH `sub_8213ED6`); · Ausblenden ab StartLevMulti[d + 1] + 10 bis [d + 2]; mindestens 1. Belegt (Test `rules_kill_experience`): Goblin (9 + 18 L) L2 an L2 45, mit blauem Trank 67, L4 an L1 68, an L2 75, L1 an L1 27; Gewichtung L80 an L92 0,2.
+
+Nicht nachgebaut: Mehrspielerbonus, Teilung in der Gruppe (Teambonus^min(n − 1, 3) (L + 9)²/Σ, übernommen, nur beschrieben), Gefolge und Reittiere.
+
+## Gegenstände
+
+| Regel | Formel | Herkunft |
+|---|---|---|
+| Größe | 4007 2 x 2; sonst Weapon.pak `+0x1C`/`+0x1D`; sonst Waffe 1 x 3 (1 x 4 für 1715-1717, 1736, 1763, 1766), Rüstung und Schild 2 x 3, Buch 1 x 2, Helm, Stiefel, Schulter, Arme, Beinschienen 2 x 2, Gürtel und Handschuhe 2 x 1, sonst 1 x 1 | OS `0x428D60`; belegt 7901 1 x 3 |
+| Vorlage | erste in wpmod.bin, deren Wörter 0..min(5, Wort 5) den Typ halten; feste Typen 2000-2999, 6500-7999 folgen höchstens sechsmal dem Elterntyp | OS `0x42CA70`, `0x5D5080` |
+| Itemstufe | D = Σ (min + max)/2 (Σ max, wenn alle min 0), T = max(D + Σ Widerstand, 1), mit Vorlage 100 T/S, x = max(T − 25, 1) · 100/250, Stufe floor(x + 0,5) ≤ 255, 0 → 1; verlangt floor(max((L + 9) 0,8 − 8,5, 1)) | OS `0x5D3AB0`; belegt: Stab 3809 (S 113) Stufe 8, verlangt 5; Stufe 30 verlangt 22 |
+| Wert | d = Σ (min + max)/2 · PriceD (1, 2, 2, 1,7), floor(0,4 d² + 10 d + 300); r = Σ Widerstand · PriceR (2, 1, 2, 1,5), + floor(0,9 r² + 21 r + 450); A: + 0,4 A² + 3 A, D: + 0,4 D² + 4 D; Boni: ohne Attribut und r3 = 0 Wert · PriceBoni (100, 90, 40, 30, 20), sonst Faktor + floor(min(v f/r4, r3))/10; · Faktor, · (1 + q/8) (Schmuck 1 + q/2), · 1,1 je Sockel 1..3; Rune /50; 0 → Satzpreis; · PricePromille | OS `0x5D3AB0`; belegt: 7901 = 1.120 (713 → 738 → 747 → · 1,5), und bei 2.618 von 3.191 Weapon.pak-Sätzen ohne Sonderwirkung gleich dem Satzpreis |
+| Kauf/Verkauf | k = 1 − (1 + t)^−e, t = 1/Handelsstufe (10 ohne), e = −ln 0,9/ln 1,5; Kauf floor((1 + k) B); Verkauf S = floor((1 − k) B), M = 0,6 (10 C/(L + 9)) L²/15 + 15 L (s + 20), floor(S M/(S + M)) | OS `0x43C350`; belegt: Trank 400 → 125, 7901 → 200, Schriftrolle 600 → 155, Rune 6 → 2, Kauf 585 |
+| Anforderungen | Klassenbits (keins oder alle jeder, Bit 6 keiner), Stufe `+0x14`, Stärke `+0x15`, Geschick `+0x16`, Charisma `+0x17`, Ausdauer `+0x18`, Fertigkeit `+0x1A` ≥ `+0x1B` | OS `0x54ABE0` |
+| Ausrüstungsplätze | 19 Plätze, Kategorie je Platz, Hände (links Schild, Fackeln 5632/5633, Waffenarten 12 und 14), Plätze je Klasse nach der Fenstertabelle | OS `0x43EFC0`, inventory.md §4; belegt (Test `rules_equipment_inventory`) |
+| Hände | Art 3, 7, 12 links; 0, 1, 5, 6, 10 beide möglich; sonst rechts; zweihändig 2, 3, 4, 7, 12 und Fäuste 4067-4072; Klassengrenzen Zwerg (nicht 4, 7, 12), Dämon (nicht 7), Art 3 nur Gladiator und Zwerg, 1800-1804 niemand | OS `0x5CEC00`, `0x5CECD0`, `0x6E09C0` |
+| Sockel | rand() % 1000 < 250 einer, dann je rand() % 1000 < 333 ein weiterer bis zur Familiengrenze (Balance.bin Tabelle 1); Art t + floor((rand() % 251)/100) in 1..3, t 0/1/2 | OS `0x5D2E40`; belegt: 25 %, zweiter 33 %, Grenzen Schwert 3, Zweihänder 4, Ring 0 |
+| Gold | g = 20 + floor((L − 1) 1980/100), Menge g − floor(g/6) + rand() % (floor(g/3) + 1); Haufen 5132..5135 nach Stufe | OS items.md "A pass"; belegt: 17-23 (L1), 165-231 (L10); Würfe 1 von 13/7/4 als rand() % n == 0 vermutet |
+| Heiltrank | HealingPotion (120, 200, 300)/PotionDiv, höchstens 100 % des Höchstlebens, nur unter Max | OS `0x5CA9E0`; belegt: 40 von 119 → 119 |
+| Inventar | Rucksack 20 x 8, Lager 20 x 10; Suche spaltenweise von links, jede Spalte von oben (Modus 0, Aufheben) | OS `0x5DABA0`; belegt: die Vorlagen liegen genau so (Tränke 0, 20, 40, Fackel 60) |
+
+Vermutet: der Sell-Term 15 L (s + 20) ist GoldXLev 300/20 (OS nennt GoldXLev und die 15 ohne Herleitung). Die Werte in Weapon.pak `+0x19`/`+0x14` stimmen nur bei 409 von 3.466 Sätzen mit der Stufenformel überein; der Client rechnet sie beim Laden neu (OS), die Datei hält ältere Werte. Die Sonderwirkungen 840..867 mit eigenen Preisschlüsseln sind im Wert nicht nachgebaut.
+
+## Erzeugung und Beute
+
+`make_item` (OS `0x5D5080`, übernommen): Stufe ≤ 216/MinLevelFactor = 270; ohne Vorlage, Bücher (`0x10`), Runen (`0x1C`) oder Wort 38 = 29 bleibt der Satz; f = 25 + 2,5 L; Mindeststufe Wort 39/0,8; Schaden nach Budget p = max(S f/100 + 0,5, 1) in der Reihenfolge Feuer, Magie, Gift, physisch mit Difficulty-Term d = 0/0,34/0,67/1/1,34, Normalisierung und Spanne w/100; Widerstände mit gleichem Budget; A und D floor(R · f · 0,01) mit dem float 0,01; Dreiergruppen (Klassenbit 10..17, Fertigkeit > 100); Flags `0x10000000` und oberes Byte `0x11 + d`; ein magischer Bonus; Sockel; Stufe und Preis nach den Formeln oben. Belegt (Test `rules_loot`): Dolch 1712 auf L1 Bronze nur physisch 12-15 in 84,6 % (gemessen 84,6 %), A 5-21, auf L4 16-19.
+
+`roll_drops` (OS `0x533BA8`, `0x559BF0`, übernommen): N = WurfAnzahl + R(1, 3) für Champions (B 35), + R(1, 4) für Bosse (B + 50), außer "zu schwach"; Spielertötung B + 0,5 Überlebenskurve + √(100 · Glück); je Aufruf P = 350 (Boss/Champion · 2, Gier); je Durchgang rand() % 1000 < P, dann P − 1000; Qualitätsschlüssel aus den 18 Gewichten mit m = 1 + min(B, 700)/100 und g = 10 (0,85 f + 0,15); Art: Trank 180, Gold 300 (Klasse 6 immer, Geister 600), Waffe 330, Rüstung 880 aus 11 Kategorien, sonst Ring (2 von 3) oder Amulett, kein Typ: Dolch 1712; Stufe nach Schlüssel (2..15 R(lo, hi), 16 lo, 17 R(lo/2, lo), hi = floor(1,05 lo + 0,5) mit 1,05f auf dem x87). Belegt: 0,35 Gegenstände je gewöhnlicher Kreatur, Mischung 18 % Tränke, 24 % Gold, 19 % Waffen, 34 % Rüstung, 4,5 % Schmuck (OS: 18/25/19/34/5), Boss über 1,5 je Kill, hi 10/31/52 bei lo 10/30/50.
+
+Vereinfacht oder offen (vermutet): Typwahl nur über Mindeststufe, Qualität und Klassenbit (OS `0x5C7FA0` hat Zittern, Datensatzstufen und drei Ziehungen); Unikate und Setteile (Schlüssel 0 und 1) fallen auf Schlüssel 2 zurück, weil ihre Listen in der Exe liegen (`0xAD4428`); Runen (Tabelle `0x9565A0`, 123 Typen) und Listenboni (34 Listen bei `0x5E2310`) fehlen; der Qualitätsdurchgang (Verteilung der Bonusstufen, `0x5D2E40`), Klassen aus Modellnamen (`0x440560`), Bossschalter `0x533E2E`, Schätze `0x5516B0` und der Trank für Wirkung 868 sind nicht nachgebaut. Kategoriewahl der Rüstung (rand() % 11) und Schmuck (rand() % 3 < 2) vermutet.
+
+## Sets
+
+`SetIndex` aus sets.bin (Teil → Set, Teilezahl), Zählung verschiedener getragener Typen über die 19 Plätze, Set 23 (5101..5106) auch im Rucksack (OS `0x5711F0`). Belegt (Test): 65 Sets, Zählung. Boni sind eine Verzweigung über 65 Sets in der Exe (`0x571710`, Sprungtabelle `0x578DC0`, OS sets.md §3); hier nur Set 2 (3 Teile a1 und a3 + floor(10 D), 4 Teile Fertigkeiten 9 und 11 + floor(3 D), 5 Teile Fertigkeit 10 + floor(2 D)) und Set 7 (3 Teile Tempo + floor(20 D), 5 Teile Fertigkeit 25 + floor(3 D), A-Faktor + 0,15 D). Die übrigen 63 Sets sind offen.
+
+## Kampfkünste
+
+Übernommen aus OS arts.md, belegt (Test `rules_arts`, `rules_heroes`):
+
+- Zauber: Regeneration L [+0x40] + [+0x3E] in ganzen Sekunden (`0x4D25C0`); Waffenkunst L [+0x44] + [+0x40] als float (`0x4D1C00`); mit Itembonus v(L) + (v(L + b) − v(L))/2 (`0x571080`). Belegt: 1071 15 s auf 1, 25 s auf 3; Zauber 18 24 s.
+- Verkürzung (`0x565DC0`): t/(1 + v/100) je passender Fertigkeit (Tabelle Fertigkeit → Künste aus arts.md, z. B. 25 KO 12/50/300 für die meisten Waffenkünste), mindestens 1 s. Belegt: Gladiator 1059 13,39, 1057 7,14 und auf 2 9,82; **alle Regenerationszeiten der Heldenvorlagen** stimmen mit der Rechnung überein. Vermutet: mehrere passende Fertigkeiten teilen nacheinander.
+- Tempo: Zauber (1 + Σ 813/100)(1 + a4/100), Waffenkünste (1 + Σ 814/100)(1 + a3/100), angezeigt Zeit/Tempo. Belegt: 15/1,22 = 12,3 s.
+- Benutzen (`0x562470`): Zeit zur Restzeit aller Künste derselben Art und Gruppe, je an ihrer Zeit gehalten; Takt Rest −= Faktor · Tempo · dt; bereit bei Rest ≤ 0,01.
+- Im Schlag: A (1,3 + 0,125 L), Schaden L [+0x54] + [+0x50]; Anzeige floor(100 x − 100 + 0,5) doppelt genau. Belegt: 40,61/47,74, −19 %, +42 %.
+- Kombo (`0x5813D0`): 1 + Σ Schrittzeiten, Tempo 1 + Mittel der Attribute/100. Belegt: 24 s und 1,22; (1 + 79)/1,37 = 58,4 s.
+- NPC-Stufe: floor(L/5) + 1, Boss · 1,4, Champion · 1,2 (`0x580A10`).
+
+Offen: die beiden Tabellen (Zauber `0x952A38`, 70 Sätze; Waffenkünste `0x94FDB0`, 94 Sätze) liegen nur in der Exe. `known_spell`/`known_weapon_art` halten die zehn Sätze, die die Quellen mit Zahlen nennen (1070 nur mit seiner Zeit 8 s auf Stufe 1 aus der Kombo 1071 + 1070; die Aufteilung 5 + 3 L ist vermutet). Für die übrigen braucht es eine eigene Datentabelle (aus den Quellen abgeschrieben ist kein Code, aber Werte einer Exe-Tabelle; Entscheidung offen).
+
+## Gleitkomma wie im Original
+
+Mehrere Vektoren treffen nur, wenn die Rechnung wie auf dem x87 läuft (Steuerwort 0x027F, 53 Bit) und nur gespeicherte Werte float sind:
+
+- Faktoren addieren v · 0,01 mit dem float 0,01 (knapp darunter), Produkt doppelt, Summe float: 200 · 4,2599998 = 851, nicht 852.
+- A · Faktor doppelt genau abgeschnitten: 100 · 1,4299999 = 142, nicht 143.
+- 1,05f · lo doppelt: hi = 10 bei lo = 10.
+- A/D der Erzeugung floor(R f 0,01f) doppelt: 21 statt 22.
+- Anzeige der Künste doppelt: +42 % statt +43 %.
+
+## Offene Punkte
+
+- Trefferwurf der Windows-Exe (`% 1001` und `<`) nur aus dem Linux-Port belegt; Ausdruck des Schadenswurfs (Hundertstel) nicht belegt.
+- Waffenart → Waffenfertigkeit; Fertigkeit 11 auf Widerstände; Gift-Wert; Leben 204 auf Stufe 5 (OS) nicht erreicht.
+- Unikate, Setteile, Runen, Listenboni, Qualitätsdurchgang, Bossbeute, Händlerware, Schmied (Preise und Füllen sind in OS blacksmith.md beschrieben, nicht gebaut).
+- Setboni außer Set 2 und 7; Kunst-Tabellen; Handkorrekturen `0x4293B0`/`0x429950` außer der Kennung.
+- Mehrspieler-Erfahrung, Gruppenteilung, Reittiere, Pferdewerte (HorseData), Wirkungen 840..869 außer 859/862 im Schlag.
+- Zittern und Datensatzprüfung der Typwahl, Klassen aus Modellnamen.
+
+## Integration
+
+**Geänderte bestehende Datei:** `engine/gamedata/items.h/.cpp` (`apply_weapon_inheritance`): Korrektur der Typen 32..713 (`0x429950`) vor dem Stempeln, 4053 nur über seine Weapon.pak-Zeile, neues Feld `InheritanceStats::range_fixes`, Kommentar mit den Exe-Adressen. Bestehende Tests unverändert grün (116 Kennungen, 2.374 vererbt, 4053 Kategorie 6). `docs/module-gamedata.md` nennt den Punkt als geklärt. Sonst nur neue Dateien: `engine/rules/*` (Glob in `engine/CMakeLists.txt`), `tests/test_rules.cpp` (Glob in `tests/CMakeLists.txt`), dieses Dokument.
+
+**Vorschlag einer schmalen Schnittstelle für game/flow** (noch nicht gebaut, damit `engine/game` und `engine/flow` unberührt bleiben). Die Spiellogik hält den Zustand (Leben, Erfahrung, Inventar, Restzeiten), die Regeln rechnen nur:
+
+```cpp
+namespace sacred::rules {
+// Einmal je Spiel: Tabellen und ein Zufall für alles, Schwierigkeit des Spielstands.
+struct RulesWorld {
+    const GameData& data;
+    Balance balance{data.balance};
+    LootTables loot{data};
+    SetIndex sets{data.sets};
+    Difficulty difficulty = Difficulty::Bronze;
+    Random random;  // Startwert aus der Zeit oder fest für Wiederholungen
+};
+}
+```
+
+Aufrufe aus der Spiellogik, je an einem Ereignis:
+
+| Ereignis in game/flow | Aufruf |
+|---|---|
+| neuer Held aus Vorlage | `sheet_from_template(heroes[i], creature(class))`, dann `compute_hero_block(balance, creature, hero_input(sheet))` |
+| Ausrüstung, Stufe, Punkte geändert | `compute_hero_block` neu; Leben behalten, Max neu (OS: beim Verteilen bleibt das Leben, beim Stufenaufstieg wird es voll) |
+| Kreatur erzeugt | `spawn_level(balance, random, hero_level, band_lo, band_hi, d)`, `roll_champion`, `compute_creature_block(balance, record, level, d, boss, champion)` |
+| Trefferzeitpunkt der Angriffsbewegung | `resolve_strike(balance, random, attacker, defender, ctx)`, danach einzeln `critical_*`, `apply_poison`, `knockdown` nach den Items des Angreifers |
+| Welttakt 0,1 s | `RegenAccumulator::tick`, `PoisonTicker::tick`, `tick_arts` |
+| Kreatur stirbt | `kill_experience(...)` auf die Erfahrung, `level_for_experience` für Stufenaufstieg, `roll_drops(loot, random, ctx)` legt Beute in die Welt |
+| Aufheben | `item_footprint` + `InventoryGrid::add` (Gold geht in die Börse), `first_free_slot` beim Anlegen, `check_requirements` |
+| Händler | `item_worth`, `buy_price`, `sell_price` |
+| Trank, Kunst benutzen | `drink_healing`, `use_art`, `ArtSlot::ready` |
+
+Für Spielstände (Meilenstein 13): `Random::state()` und die Sammler sind einfache Werte und lassen sich mitschreiben; das Original schreibt den Zufallszustand nicht (OS saves.md).
+
+Vorschlag für den Integrations-Agenten: in `docs/xp-build.md` Aufbau-Tabelle um `engine/rules/` und Stand um Meilenstein 7 (Regeln) ergänzen; die vorgeschlagenen Adressen oben nach `symbols.txt` übernehmen.

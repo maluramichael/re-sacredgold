@@ -1,0 +1,105 @@
+#pragma once
+// Gegenstandserzeugung aus wpmod.bin-Vorlagen und Beute beim Tod einer Kreatur. Nach OpenSacred docs/re/items.md
+// ("The template", "The item maker", "A pass", "The quality"), spawning.md und fight.md (Adressen der GOG-Exe
+// 2.28, dort "confirmed by code"); Gewichte und Schwellen aus Balance.bin. Herkunft je Schritt und was fehlt
+// (Unikate, Setteile, statische Listen der Exe) in docs/module-rules.md "Beute".
+#include <cstdint>
+#include <vector>
+
+#include "gamedata/weapons.h"
+#include "rules/balance.h"
+#include "rules/random.h"
+#include "rules/types.h"
+
+namespace sacred {
+struct GameData;
+struct WeaponModTemplate;
+}  // namespace sacred
+
+namespace sacred::rules {
+
+// Kandidaten je Kategorie für die Typwahl (0x5C7FA0): Typen unter 8191 mit Weapon.pak-Satz und Vorlage, deren
+// Wort 38 nicht -1 ist, ohne 5120-5131, 5632, 5633.
+struct LootCandidate {
+    uint32_t type = 0;
+    int min_level = 0;      // Wort 39
+    int drop_quality = 0;   // Wort 40
+    int required_level = 0; // Weapon.pak +0x94
+    uint32_t class_bits = 0;
+};
+
+class LootTables {
+public:
+    LootTables() = default;
+    explicit LootTables(const GameData& g);
+
+    const GameData& data() const { return *g_; }
+    Balance balance() const;
+    const std::vector<LootCandidate>& candidates(int category) const;
+    size_t candidate_count() const;
+
+private:
+    const GameData* g_ = nullptr;
+    std::vector<std::vector<LootCandidate>> by_category_;  // Index Kategorie 0..63
+};
+
+// ---- Item-Erzeugung (0x5D5080) ---------------------------------------------------------------------------
+struct MadeItem {
+    bool made = false;      // false: Satz unverändert (keine Vorlage, Buch, Rune, Wort 38 = 29)
+    int make_level = 0;     // Stufe der Erzeugung (nach Mindeststufe)
+    ItemValues values;
+};
+// Erzeugt den Wertesatz eines Typs auf Stufe level: Schaden und Widerstände nach Budget f = 25 + 2,5 L und
+// Wort 6/7, A und D, Dreiergruppen (Klassen, Fertigkeit), ein magischer Bonus, Sockel, Stufe und Preis.
+// Nicht nachgebaut: Qualitätsdurchgang (Verteilung der Bonusstufen), Klassen aus Modellnamen, Listenboni.
+MadeItem make_item(const LootTables& t, Random& r, uint32_t type, int level, Difficulty d);
+
+// Schaden je Art aus Vorlage und Budget (0x5D0280): Rückgabe min/max je Art.
+struct DamageSplit {
+    uint16_t min[kDamageKinds] = {};
+    uint16_t max[kDamageKinds] = {};
+};
+DamageSplit roll_template_damage(Random& r, const WeaponModTemplate& t, float budget_f, Difficulty d);
+
+// ---- Beute (0x533BA8, 0x559BF0) --------------------------------------------------------------------------
+struct DropContext {
+    uint32_t creature_type = 0;
+    int creature_class = 2;
+    int creature_level = 1;   // eigene Stufe (Gold, Itemstufe)
+    int hero_level = 1;
+    int hero_class = kSeraphim;
+    uint16_t exp_b = 0;       // Creature.pak +0x0A
+    bool boss = false, champion = false;
+    Difficulty difficulty = Difficulty::Bronze;
+    int luck = 0;             // Wirkung 840
+    int fight_minutes = 0;    // Minuten in Kampfhaltung seit dem letzten Tod
+    int greed = 0;            // Zwerg, Kunst 55
+    bool player_kill = true;
+};
+
+struct DropItem {
+    enum Kind { Item, Gold, Potion, Rune } kind = Item;
+    uint32_t type = 0;
+    int category = 0;
+    int rolled_category = 0;  // gewürfelte Kategorie vor dem Rückfall auf Dolch 1712
+    int quality_key = 17;
+    int level = 0;
+    int gold = 0;
+    ItemValues values;
+};
+
+// Zahl der Aufrufe N und Bonus B; Aufruf mit Budget P (350, Boss/Champion * 2, Gier), je Durchgang ein Wurf
+// rand() % 1000 < P, Qualitätsschlüssel, Art (Trank 180, Gold 300, Waffe 330, Rüstung 880 Promille, sonst
+// Schmuck), Typwahl, Erzeugung.
+std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropContext& c);
+
+// Einzelteile, auch für Tests:
+// Qualitätsschlüssel 0..17 (0x5C... "One pass: quality key"): u = R(1, 10000), Summe floor(w_k m g + 0,5).
+int roll_quality_key(const Balance& b, Random& r, int bonus, float weighting);
+// Stufe des Items nach Schlüssel: 2..15 R(lo, hi), 16 lo, 17 R(lo / 2, lo); lo auf Bronze-Maßstab,
+// hi = floor(1,05 lo + 0,5).
+int drop_item_level(Random& r, int key, int creature_level, int off_level_proz, int base_off_level);
+// Trank (0x43B1A0): Zeile 5 (Heilung) in 601 von 1000, sonst R(0, 4); Spalte nach Schwierigkeit.
+uint32_t roll_potion(Random& r, Difficulty d);
+
+}  // namespace sacred::rules
