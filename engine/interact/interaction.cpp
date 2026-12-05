@@ -608,6 +608,40 @@ void Interaction::drop_items(const std::vector<LootItem>& items, double from_x, 
     }
 }
 
+void Interaction::drop_loot(const std::vector<LootItem>& items, double x, double y, int floor) {
+    // Beute an der Leiche (OpenSacred docs/re/items.md "On the ground": durch einen Fehler des Originals landet sie
+    // etwa eine Einheit neben der Leiche). Hier je Achse +-R(5, 25) um die Leiche, damit mehrere Teile einzeln
+    // anklickbar bleiben (eigene Festlegung, docs/module-combat.md); auf einer nicht begehbaren Zelle an der Leiche.
+    rules::Random r(uint32_t(s_.time() * 1000.0) + uint32_t(ground_.size()) * 7919u + 3u);
+    for (const LootItem& li : items) {
+        double px = x + (r.below(2) ? 1 : -1) * r.roll(5, 25);
+        double py = y + (r.below(2) ? 1 : -1) * r.roll(5, 25);
+        if (!s_.terrain().walkable(game::unit_to_cell(px), game::unit_to_cell(py), floor)) {
+            px = x;
+            py = y;
+        }
+        game::WorldObject o;
+        o.type = int32_t(li.type);
+        o.origin = game::Origin::Script;
+        o.has_point = true;
+        o.px = px;
+        o.py = py;
+        o.cx = game::unit_to_cell(px);
+        o.cy = game::unit_to_cell(py);
+        o.floor = floor;
+        o.x = game::cell_center_units(o.cx);
+        o.y = game::cell_center_units(o.cy);
+        o.heading = double(r.below(360));
+        const game::WorldObject& added = s_.population().add_object(o);
+        GroundItem g;
+        g.object = added.id;
+        g.item = li;
+        ground_index_[g.object] = ground_.size();
+        ground_.push_back(g);
+        ++stats_.items_dropped;
+    }
+}
+
 bool Interaction::open_container(game::WorldObject& o) {
     if (container_emptied(o)) return false;
     emptied_.insert(container_key(o));
@@ -853,6 +887,19 @@ void Interaction::update(double dt) {
     (void)dt;
     if (!s_.loaded()) return;
     const game::Hero& h = s_.game().hero();
+    // Beute des Kampfs (Paket combat) auf den Boden.
+    if (s_.has_combat()) {
+        for (const game::LootDrop& d : s_.combat().take_drops()) {
+            LootItem li;
+            li.type = d.item.type;
+            li.category = d.item.category;
+            li.gold = d.item.kind == rules::DropItem::Gold ? d.item.gold : 0;
+            li.level = d.item.level;
+            li.made = d.item.kind == rules::DropItem::Item;
+            li.values = d.item.values;
+            drop_loot({li}, d.x, d.y, d.floor);
+        }
+    }
     // Laufend betretene Zellen: Auslösefläche der Zelle (die erste ihres Sektors).
     for (const game::CellPos& c : s_.game().take_entered_cells()) {
         if (const TriggerBox* b = triggers_.box_at(c.x, c.y, c.floor)) {

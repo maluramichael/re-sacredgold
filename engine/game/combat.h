@@ -1,11 +1,13 @@
 #pragma once
 // Kampf im Spiel (Meilenstein 7 und 8, docs/module-combat.md): der Held greift per Linksklick eine Kreatur an,
 // feindliche Kreaturen bemerken ihn, kommen heran und schlagen zu, Treffer über rules::resolve_strike, Treffer- und
-// Todesbewegung, Leichen, Erfahrung und Stufenaufstieg (rules::kill_experience), Beute auf den Boden
-// (rules::roll_drops, ground_items.h), Regeneration (rules::RegenAccumulator), Heiltrank per Leertaste, Tod und
-// Rückkehr des Helden. Ohne Windows-Header, ohne Renderer; deterministisch bei gleichem Startwert und gleichen
-// Befehlen (eigener rules::Random). Gezeichnet wird in engine/scene (Bewegung über pose()), Töne und
-// Schadenszahlen spielt die Sitzung in app/ über take_events() und numbers().
+// Todesbewegung, Leichen, Erfahrung und Stufenaufstieg (rules::kill_experience), Beute (rules::roll_drops, legt
+// das Paket interact über take_drops() auf den Boden), Regeneration (rules::RegenAccumulator), Tod und Rückkehr
+// des Helden. Leben, Erfahrung, Stufe, Kampfwerte und Gold des Helden führt game::HeroCharacter (Paket hud,
+// GameSession::character()); der Kampf liest und schreibt nur dort. Ohne Windows-Header, ohne Renderer;
+// deterministisch bei gleichem Startwert und gleichen Befehlen (eigener rules::Random). Gezeichnet wird in
+// engine/scene (Bewegung über pose()), Töne und Schadenszahlen spielt die Sitzung in app/ über take_events() und
+// numbers().
 //
 // Nach OpenSacred docs/re/fight.md, ai.md, motions.md, sound.md, items.md, inventory.md (dort am Code der GOG-Exe
 // 2.28 gelesen oder im Original gemessen; hier übernommen, nicht selbst geprüft, kein Code übernommen). Die
@@ -39,6 +41,7 @@ struct MotionTiming {
     bool valid = false;
     double duration = 1.0;
     float hit = 0.5f;
+    float hit2 = 0;     // zweiter Trefferzeitpunkt (MotionDesc +0xA4), 0 keiner
     float speed = 1.0f;
     float feet[2] = {0, 0.5f};
 };
@@ -66,8 +69,7 @@ struct CombatEvent {
         Respawn,     // der Held steht wieder auf
         LevelUp,     // Stufenaufstieg (amount = neue Stufe)
         Experience,  // Erfahrung für eine Tötung (amount)
-        Loot,        // Gegenstand fällt (amount = Kennung in GroundItems)
-        Potion,      // Trank getrunken (amount = geheilt)
+        Loot,        // Gegenstand fällt (amount = Platz in drops())
         Footstep     // Schritt des Helden
     };
     Kind kind = Kind::Hit;
@@ -119,19 +121,19 @@ struct CreatureFight {
     int size = 130;            // Größe des Typs für die Reichweite (0x4DBC60)
 };
 
-// Der Held im Kampf.
+// Ein Gegenstand, den eine Kreatur beim Tod fallen lässt; das Paket interact legt ihn als Bodengegenstand ab
+// (Interaction::drop_loot, docs/module-combat.md "Beute").
+struct LootDrop {
+    rules::DropItem item;
+    double x = 0, y = 0;         // Ort der Leiche (Welteinheiten)
+    int floor = 0;
+    uint32_t from_creature = 0;
+    double time = 0;             // Spielzeit des Todes
+};
+
+// Der Held im Kampf (Ablauf). Seine Werte (Leben, Erfahrung, Stufe, Kampfwerte, Gold) stehen in HeroCharacter.
 struct HeroFight {
     enum class Phase : uint8_t { Idle, Approach, Strike, Dying, Dead };
-    rules::CharacterSheet sheet;
-    rules::CombatBlock block;
-    int health = 0;
-    int level = 1;
-    uint32_t experience = 0;
-    uint32_t gold = 0;
-    int attribute_points = 0;  // noch zu verteilen (Paket hud)
-    int skill_points = 0;
-    // Heiltränke (Typen) aus dem Rucksack der Vorlage, bis das Paket hud das Inventar führt.
-    std::vector<uint32_t> potions;
     uint32_t weapon_type = 0;  // Typ in der rechten (sonst linken) Hand, 0 unbewaffnet
     int weapon_class = 0;      // Waffenart (Weapon.pak +0x1E), 14 zählt als 12
     uint32_t weapon_profile = 502;  // Items.pak +0x24 der Waffe, Fäuste 502
@@ -157,13 +159,13 @@ struct HeroFight {
 
 struct CombatStats {
     uint64_t hero_strikes = 0, hero_hits = 0, creature_strikes = 0, creature_hits = 0;
-    uint64_t kills = 0, drops = 0, hero_deaths = 0, engagements = 0, flights = 0, potions = 0, level_ups = 0;
+    uint64_t kills = 0, drops = 0, hero_deaths = 0, engagements = 0, flights = 0, level_ups = 0;
     int64_t damage_dealt = 0, damage_taken = 0;
 };
 
 class Combat {
 public:
-    // Legt den Helden aus seiner Vorlage an (rules::sheet_from_template, compute_hero_block).
+    // Nach GameSession::character() anlegen (Ladeschritt 3).
     Combat(GameSession& s, uint32_t seed = 1);
 
     void set_motion_lookup(MotionLookup f) { motions_ = std::move(f); }
@@ -184,14 +186,13 @@ public:
     // Nächste angreifbare lebende Kreatur bis radius Einheiten um den Helden, 0 wenn keine.
     uint32_t nearest_enemy(double radius) const;
 
-    // Leertaste (inventory.md §7, 0x618090): Heiltrank mit der kleinsten Schwelle über dem fehlenden Leben.
-    bool drink_potion();
-
-    // Erfahrung von außen (Skript AddExp), mit Stufenaufstieg.
+    // Erfahrung über HeroCharacter::add_experience, mit Ereignis und Zählung beim Stufenaufstieg.
     void add_experience(uint32_t xp);
 
     const HeroFight& hero() const { return hero_; }
-    int hero_max_health() const { return hero_.block.max_health; }
+    int hero_health() const;
+    int hero_max_health() const;
+    int hero_level() const;
     bool hero_dead() const { return hero_.phase == HeroFight::Phase::Dying || hero_.phase == HeroFight::Phase::Dead; }
     const CreatureFight* fight(uint32_t id) const;
     // Kampfzustand einer Kreatur (legt ihn bei Bedarf an); nullptr, wenn es die Kreatur nicht gibt.
@@ -200,6 +201,9 @@ public:
     FightPose pose(uint32_t creature_id) const;
 
     std::vector<CombatEvent> take_events();
+    // Beute seit dem letzten Abholen (Paket interact legt sie ab); drops() zum Ansehen ohne Abholen.
+    std::vector<LootDrop> take_drops();
+    const std::vector<LootDrop>& drops() const { return drops_; }
     const std::vector<DamageNumber>& numbers() const { return numbers_; }
     const CombatStats& stats() const { return stats_; }
     const rules::Balance& balance() const { return balance_; }
@@ -214,7 +218,8 @@ public:
 private:
     Creature* creature(uint32_t id);
     const Creature* creature(uint32_t id) const;
-    void index_creatures();
+    void index_creatures() const;
+    size_t slot_of(uint32_t id) const;
     MotionTiming timing(int32_t type, FightMotion kind, int weapon_class, int variant) const;
     void world_tick();
     void update_hero(double dt);
@@ -226,8 +231,9 @@ private:
     void kill(Creature& c, CreatureFight& f);
     void hero_dies();
     void respawn();
-    void recompute_hero(bool refill);
-    void level_check();
+    const rules::CombatBlock& hero_block() const;
+    void set_hero_health(int h);
+    void update_weapon();
     void emit(CombatEvent::Kind k, uint32_t actor, uint32_t target, int amount, double x, double y, int floor,
               uint32_t profile = 0, int group = -1);
     void face_hero_to(double x, double y);
@@ -243,9 +249,10 @@ private:
     MotionLookup motions_;
     HeroFight hero_;
     std::unordered_map<uint32_t, CreatureFight> fights_;
-    std::unordered_map<uint32_t, size_t> index_;  // Kennung -> Platz in Population::creatures()
+    mutable std::unordered_map<uint32_t, size_t> index_;  // Kennung -> Platz in Population::creatures()
     std::vector<CombatEvent> events_;
     std::vector<DamageNumber> numbers_;
+    std::vector<LootDrop> drops_;
     CombatStats stats_;
     double time_ = 0, tick_acc_ = 0, look_acc_ = 0;
     CellPos home_;

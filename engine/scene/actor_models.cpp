@@ -207,14 +207,25 @@ game::MotionTiming ActorModels::fight_timing(const std::string& model, game::Fig
             } catch (const std::exception&) {
                 t.valid = false;
             }
+            // Zeitpunkte (OpenSacred docs/02 §4.1, fight.md "Melee"): MotionDesc +0x80/+0x84 Fußzeitpunkte, +0x9C
+            // Eigenfaktor, +0xA0 erster Trefferzeitpunkt als Anteil (0 heißt 0,5), +0xA4 zweiter. In models.pak
+            // sind diese Felder bei den Angriffen leer; die Werte stehen in MOTIONS.PAK, Satz = Ordinalzahl
+            // (belegt: Satzfeld +0x00 = Ordinalzahl bei allen Sätzen, Test combat_motions). Ohne Tabelle die
+            // MotionDesc.
+            float d[10] = {};
             if (motion_table_ && ordinal < motion_table_->size()) {
                 const MotionParams& p = (*motion_table_)[ordinal];
-                // MotionDesc +0xA0 (Satz +0x66): Trefferzeitpunkt als Anteil, 0 heißt 0,5 (fight.md "Melee").
-                t.hit = p.hit_fraction(0) > 0 ? p.hit_fraction(0) : 0.5f;
-                t.speed = p.speed_factor() > 0 ? p.speed_factor() : 1.0f;
-                t.feet[0] = p.floats_46[0];
-                t.feet[1] = p.floats_46[1];
+                d[0] = p.floats_46[0];
+                d[1] = p.floats_46[1];
+                for (int i = 0; i < 3; ++i) d[7 + i] = p.floats_62[i];
+            } else if (pak_.motion_entry(ordinal) > 0) {
+                pak_.pak().read(uint64_t(pak_.entry(uint32_t(pak_.motion_entry(ordinal))).offset) + 0x80, d, sizeof(d));
             }
+            t.feet[0] = d[0];
+            t.feet[1] = d[1];
+            t.speed = d[7] > 0 ? d[7] : 1.0f;
+            t.hit = d[8] > 0 ? d[8] : 0.5f;
+            t.hit2 = d[9] > 0 ? d[9] : 0.0f;
         }
     }
     timings_[key] = t;

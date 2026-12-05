@@ -2,11 +2,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 #include "game/actor_ai.h"
 #include "game/actors.h"
 #include "game/game.h"
-#include "game/ground_items.h"
+#include "game/hero_character.h"
 #include "game/path.h"
 #include "game/session.h"
 #include "game/terrain.h"
@@ -104,75 +105,65 @@ Combat::Combat(GameSession& s, uint32_t seed) : s_(s), random_(seed) {
     loot_ = rules::LootTables(g);
     difficulty_ = rules::Difficulty(std::clamp(s_.config().hero.difficulty, 0, 4));
     home_ = s_.start_cell();
-    const uint32_t cls = s_.hero_setup().hero_class;
-    const CreatureRecord* rec = g.creatures.find(cls);
-    const HeroTemplate* tpl = nullptr;
-    for (const HeroTemplate& t : g.heroes)
-        if (t.stats.hero_class == cls) tpl = &t;
-    if (rec && tpl) {
-        hero_.sheet = rules::sheet_from_template(*tpl, *rec);
-        // Heiltränke im Rucksack der Vorlage (Zähler, bis das Paket hud das Inventar führt).
-        for (const BackpackCell& cell : tpl->backpack.cells)
-            if (rules::healing_potion_size(cell.type) >= 0) hero_.potions.push_back(cell.type);
-    } else {
-        hero_.sheet.hero_class = int(cls);
-    }
-    hero_.level = (std::max)(1, hero_.sheet.level);
-    hero_.experience = hero_.sheet.experience;
-    hero_.gold = hero_.sheet.gold;
-    // Waffe: rechte Hand, sonst linke (kein Schild); Klasse = Waffenart (0x546F80, 14 zählt als 12).
-    uint32_t w = hero_.sheet.equipment_types[rules::kRightHand];
-    if (!w) {
-        const uint32_t l = hero_.sheet.equipment_types[rules::kLeftHand];
-        if (l && l < g.items.size() && g.items[l].category() != rules::cat::Shield) w = l;
-    }
-    hero_.weapon_type = w;
-    if (w) {
-        const WeaponRecord* wr = g.weapons.find(w);
-        hero_.weapon_class = wr ? int(wr->weapon_kind) : 0;
-        if (hero_.weapon_class == 14) hero_.weapon_class = 12;
-        const uint32_t p = w < g.items.size() ? g.items[w].sound_profile() : 0;
-        hero_.weapon_profile = p ? p : 502;
-    }
-    hero_.voice = hero_voice(int(cls));
-    recompute_hero(true);
+    hero_.voice = hero_voice(int(s_.hero_setup().hero_class));
+    update_weapon();
 }
 
-void Combat::recompute_hero(bool refill) {
-    const CreatureRecord* rec = s_.data().creatures.find(uint32_t(hero_.sheet.hero_class));
-    hero_.sheet.level = hero_.level;
-    hero_.sheet.stats.level = hero_.level;
-    if (rec) hero_.block = rules::compute_hero_block(balance_, *rec, rules::hero_input(hero_.sheet));
-    if (hero_.block.max_health <= 0) hero_.block.max_health = 100;
-    if (refill) {
-        hero_.health = hero_.block.max_health;
-        hero_.knockdown = rules::KnockdownState();
-    } else {
-        hero_.health = (std::min)(hero_.health, hero_.block.max_health);
-    }
+const rules::CombatBlock& Combat::hero_block() const { return s_.character().block(); }
+int Combat::hero_health() const { return s_.character().health(); }
+int Combat::hero_max_health() const { return s_.character().max_health(); }
+int Combat::hero_level() const { return s_.character().level(); }
+
+void Combat::set_hero_health(int h) {
+    HeroCharacter& ch = s_.character();
+    ch.set_health(h);
+    // Niederschlag: die Merker gelten bis zur nächsten vollen Heilung (fight.md, 0x56E366).
+    if (ch.health() >= ch.max_health()) hero_.knockdown = rules::KnockdownState();
 }
 
-void Combat::index_creatures() {
+void Combat::update_weapon() {
+    // Waffe aus der Ausrüstung (HeroInventory): rechte Hand, sonst linke (kein Schild); Klasse = Waffenart
+    // (0x546F80, 14 zählt als 12); Tonprofil Items.pak +0x24 der Waffe, Fäuste 502 (sound.md, 0x425EC0).
+    const GameData& g = s_.data();
+    const HeroInventory& inv = s_.character().inventory();
+    const InventoryItem* right = inv.item(inv.equipped(rules::kRightHand));
+    const InventoryItem* left = inv.item(inv.equipped(rules::kLeftHand));
+    const InventoryItem* w = right ? right : (left && left->category != rules::cat::Shield ? left : nullptr);
+    hero_.weapon_type = w ? w->type : 0;
+    hero_.weapon_class = w ? w->weapon_kind : 0;
+    if (hero_.weapon_class == 14) hero_.weapon_class = 12;
+    const uint32_t p = w && w->type < g.items.size() ? g.items[w->type].sound_profile() : 0;
+    hero_.weapon_profile = p ? p : 502;
+}
+
+void Combat::index_creatures() const {
     index_.clear();
     const std::vector<Creature>& cs = s_.population().creatures();
     for (size_t i = 0; i < cs.size(); ++i)
         if (!cs[i].gone) index_[cs[i].id] = i;
 }
 
+size_t Combat::slot_of(uint32_t id) const {
+    // Der Index stammt vom Anfang des Bildes; später erzeugte oder verschobene Kreaturen (Skript, Füllung,
+    // compact) findet ein Neuaufbau.
+    const std::vector<Creature>& cs = s_.population().creatures();
+    for (int pass = 0; pass < 2; ++pass) {
+        auto it = index_.find(id);
+        if (it != index_.end() && it->second < cs.size() && cs[it->second].id == id)
+            return cs[it->second].gone ? SIZE_MAX : it->second;
+        if (pass == 0) index_creatures();
+    }
+    return SIZE_MAX;
+}
+
 Creature* Combat::creature(uint32_t id) {
-    auto it = index_.find(id);
-    if (it == index_.end()) return nullptr;
-    std::vector<Creature>& cs = s_.population().creatures();
-    if (it->second >= cs.size() || cs[it->second].id != id || cs[it->second].gone) return nullptr;
-    return &cs[it->second];
+    const size_t i = slot_of(id);
+    return i == SIZE_MAX ? nullptr : &s_.population().creatures()[i];
 }
 
 const Creature* Combat::creature(uint32_t id) const {
-    auto it = index_.find(id);
-    if (it == index_.end()) return nullptr;
-    const std::vector<Creature>& cs = s_.population().creatures();
-    if (it->second >= cs.size() || cs[it->second].id != id || cs[it->second].gone) return nullptr;
-    return &cs[it->second];
+    const size_t i = slot_of(id);
+    return i == SIZE_MAX ? nullptr : &s_.population().creatures()[i];
 }
 
 MotionTiming Combat::timing(int32_t type, FightMotion kind, int weapon_class, int variant) const {
@@ -207,7 +198,7 @@ CreatureFight* Combat::ensure(uint32_t id) {
     const auto& sv = s_.host().spawn_values();
     auto v = sv.find(c->sector_y() * 100 + c->sector_x());
     if (v != sv.end() && v->second.set && v->second.highest > 0)
-        f.level = rules::spawn_level(balance_, random_, hero_.level, v->second.lowest, v->second.highest, difficulty_);
+        f.level = rules::spawn_level(balance_, random_, hero_level(), v->second.lowest, v->second.highest, difficulty_);
     f.level = (std::max)(1, f.level);
     const bool champion = f.hostile && rec && rules::roll_champion(balance_, random_);
     if (rec) f.block = rules::compute_creature_block(balance_, *rec, f.level, difficulty_, false, champion);
@@ -347,64 +338,22 @@ uint32_t Combat::nearest_enemy(double radius) const {
     return best;
 }
 
-bool Combat::drink_potion() {
-    if (hero_dead() || hero_.potions.empty()) return false;
-    const int max = hero_.block.max_health;
-    if (hero_.health >= max) return false;
-    // inventory.md §7: der Trank mit der kleinsten Schwelle über dem fehlenden Leben in Prozent; ohne einen solchen
-    // der stärkste (vermutet).
-    const double missing = 100.0 * double(max - hero_.health) / double(max);
-    size_t pick = hero_.potions.size(), strongest = 0;
-    int pick_pct = 1 << 30, strongest_pct = -1;
-    for (size_t i = 0; i < hero_.potions.size(); ++i) {
-        const int sz = rules::healing_potion_size(hero_.potions[i]);
-        if (sz < 0) continue;
-        const int pct = rules::healing_percent(balance_, rules::PotionSize(sz), difficulty_);
-        if (pct >= missing && pct < pick_pct) {
-            pick_pct = pct;
-            pick = i;
-        }
-        if (pct > strongest_pct) {
-            strongest_pct = pct;
-            strongest = i;
-        }
-    }
-    if (pick == hero_.potions.size()) pick = strongest;
-    const int sz = rules::healing_potion_size(hero_.potions[pick]);
-    if (sz < 0) return false;
-    bool used = false;
-    const int before = hero_.health;
-    hero_.health = rules::drink_healing(balance_, rules::PotionSize(sz), difficulty_, hero_.health, max, &used);
-    if (!used) return false;
-    if (hero_.health >= max) hero_.knockdown = rules::KnockdownState();
-    hero_.potions.erase(hero_.potions.begin() + std::ptrdiff_t(pick));
-    ++stats_.potions;
-    const Hero& h = s_.game().hero();
-    emit(CombatEvent::Kind::Potion, 0, 0, hero_.health - before, h.x, h.y, h.floor);
-    return true;
-}
-
 void Combat::add_experience(uint32_t xp) {
-    hero_.experience = rules::clamp_experience(uint64_t(hero_.experience) + xp);
-    level_check();
+    HeroCharacter& ch = s_.character();
+    const int before = ch.level();
+    // HeroCharacter::add_experience: Stufe neu, Leben voll, Punkte (0x57E160, 0x564D60).
+    ch.add_experience(xp);
+    if (ch.level() <= before) return;
+    hero_.knockdown = rules::KnockdownState();
+    stats_.level_ups += uint64_t(ch.level() - before);
+    const Hero& h = s_.game().hero();
+    emit(CombatEvent::Kind::LevelUp, 0, 0, ch.level(), h.x, h.y, h.floor);
 }
 
-void Combat::level_check() {
-    const int target = rules::level_for_experience(hero_.experience);
-    bool up = false;
-    while (hero_.level < target) {
-        ++hero_.level;
-        // 0x57E160: ein Attributpunkt, ceil(n/2) Fertigkeitspunkte bei n Fertigkeiten.
-        hero_.attribute_points += 1;
-        hero_.skill_points += rules::skill_points_for_level(int(hero_.sheet.skills.size()));
-        up = true;
-    }
-    if (!up) return;
-    // fight.md "The hero's levels" (0x564D60): Werte neu, Leben auf das neue Höchstleben.
-    recompute_hero(true);
-    ++stats_.level_ups;
-    const Hero& h = s_.game().hero();
-    emit(CombatEvent::Kind::LevelUp, 0, 0, hero_.level, h.x, h.y, h.floor);
+std::vector<LootDrop> Combat::take_drops() {
+    std::vector<LootDrop> out;
+    out.swap(drops_);
+    return out;
 }
 
 // ---- Posen ---------------------------------------------------------------------------------------------------
@@ -505,7 +454,7 @@ void Combat::update(double dt) {
                 if (!f) f = ensure(c.id);
                 const rules::DifficultyRules dr = rules::difficulty_rules(balance_, difficulty_);
                 const int bronze = f ? rules::bronze_level(f->level, dr.off_level_proz, dr.base_off_level) : 1;
-                if (f && (f->block.champion || f->block.boss || rules::creature_engages(balance_, bronze, hero_.level)) &&
+                if (f && (f->block.champion || f->block.boss || rules::creature_engages(balance_, bronze, hero_level())) &&
                     sees(c)) {
                     f->phase = CreatureFight::Phase::Engaged;
                     f->phase_time = 0;
@@ -520,7 +469,7 @@ void Combat::update(double dt) {
     }
     // Kampfzustände entfernter Kreaturen (Sektor verlassen, Leiche verschwunden) löschen.
     for (auto it = fights_.begin(); it != fights_.end();) {
-        if (index_.find(it->first) == index_.end()) {
+        if (slot_of(it->first) == SIZE_MAX) {
             if (hero_.target == it->first) cancel();
             it = fights_.erase(it);
         } else {
@@ -559,14 +508,13 @@ void Combat::world_tick() {
         if (nearest <= kStanceRange || time_ < hero_.fight_until) sit = rules::RegenSituation::InFight;
         else if (nearest <= kEnemyNear) sit = rules::RegenSituation::EnemyNear;
         float factor = 1.0f;
-        for (const rules::SkillSlot& sk : hero_.sheet.skills)
+        for (const rules::SkillSlot& sk : s_.character().sheet().skills)
             if (sk.id == 10 && sk.level > 0)
                 factor = 1.0f + rules::skill_curve(balance_.curve(rules::bal::HP_VW), sk.level) * 0.01f;
-        const int value = rules::regeneration_value(hero_.block.attributes[rules::kPhysRegen], factor);
-        const int gain = hero_.regen.tick(value, rules::regeneration_rate(balance_, sit), float(kTick), hero_.health,
-                                          hero_.block.max_health);
-        hero_.health = (std::min)(hero_.block.max_health, hero_.health + gain);
-        if (hero_.health >= hero_.block.max_health) hero_.knockdown = rules::KnockdownState();
+        const int value = rules::regeneration_value(hero_block().attributes[rules::kPhysRegen], factor);
+        const int gain = hero_.regen.tick(value, rules::regeneration_rate(balance_, sit), float(kTick), hero_health(),
+                                          hero_max_health());
+        if (gain > 0) set_hero_health(hero_health() + gain);
     }
     for (auto& kv : fights_) {
         CreatureFight& f = kv.second;
@@ -615,7 +563,12 @@ void Combat::update_hero(double dt) {
             hero_.hits_done = 2;
             if (target_alive) hero_land_hit(*t);
         }
-        if (hero_.phase_time >= hero_.strike_len) {
+        // Kette (fight.md "Melee"): ein gehaltener Angriff beginnt den nächsten Schlag 0,2 / (Tempo / 100) s vor dem
+        // Ende des laufenden (gesehen: Seraphim mit Tempo 154 schlägt alle 0,78 bis 0,92 s).
+        const bool chain = target_alive && (hero_.held || hero_.until_dead) &&
+                           hero_.hits_done >= (hero_.second_hit_at > 0 ? 2 : 1);
+        const double lead = chain ? 0.2 / (std::max)(0.01, double(hero_block().attack_speed) / 100.0) : 0.0;
+        if (hero_.phase_time >= hero_.strike_len - lead) {
             hero_.phase = HeroFight::Phase::Idle;
             hero_.phase_time = 0;
             const bool again = target_alive && (hero_.held || hero_.until_dead || hero_.strikes_left > 0);
@@ -662,13 +615,16 @@ void Combat::update_hero(double dt) {
 }
 
 void Combat::hero_start_strike(Creature& target) {
+    update_weapon();
     const MotionTiming m = timing(int32_t(s_.hero_setup().hero_class), FightMotion::Attack, hero_.weapon_class, 0);
     // Tempo der Schlagbewegung (0x584FE0, 0x4E5229): Angriffstempo / 100 * Kette 1,0 * GameSpeed * Eigenfaktor.
-    hero_.strike_rate = rules::attack_clip_rate(balance_, hero_.block.attack_speed, 1.0f, m.speed > 0 ? m.speed : 1.0f);
+    hero_.strike_rate = rules::attack_clip_rate(balance_, hero_block().attack_speed, 1.0f, m.speed > 0 ? m.speed : 1.0f);
     if (hero_.strike_rate <= 0.01) hero_.strike_rate = 1.0;
     hero_.strike_len = m.duration / hero_.strike_rate;
     hero_.hit_at = double(m.hit > 0 ? m.hit : 0.5f) * hero_.strike_len;
-    hero_.second_hit_at = -1;  // zweiter Treffer nur mit zweitem Zeitpunkt (der Held: Klasse der Helden)
+    // Zweiter Treffer (MotionDesc +0xA4) nur für die Klasse der Helden (fight.md "The second hit is the heroes'
+    // class's alone").
+    hero_.second_hit_at = m.hit2 > 0 ? double(m.hit2) * hero_.strike_len : -1;
     hero_.hits_done = 0;
     hero_.phase = HeroFight::Phase::Strike;
     hero_.phase_time = 0;
@@ -691,7 +647,7 @@ void Combat::hero_land_hit(Creature& c) {
     rules::StrikeContext ctx;
     ctx.difficulty = difficulty_;
     ctx.attacker_player = true;
-    const rules::StrikeResult res = rules::resolve_strike(balance_, random_, hero_.block, f->block, ctx);
+    const rules::StrikeResult res = rules::resolve_strike(balance_, random_, hero_block(), f->block, ctx);
     f->ring = time_ + kRingShow;
     hero_.fight_until = time_ + 2.0;
     if (f->hostile && f->phase == CreatureFight::Phase::Idle) {
@@ -755,7 +711,7 @@ void Combat::kill(Creature& c, CreatureFight& f) {
     const rules::DifficultyRules dr = rules::difficulty_rules(balance_, difficulty_);
     rules::KillContext k;
     k.creature_level_bronze = rules::bronze_level(f.level, dr.off_level_proz, dr.base_off_level);
-    k.hero_level = hero_.level;
+    k.hero_level = hero_level();
     k.exp_a = rec->exp_a;
     k.exp_b = rec->exp_b;
     k.difficulty = difficulty_;
@@ -770,41 +726,32 @@ void Combat::kill(Creature& c, CreatureFight& f) {
     dc.creature_type = uint32_t(c.type);
     dc.creature_class = rec->creature_class;
     dc.creature_level = f.level;
-    dc.hero_level = hero_.level;
-    dc.hero_class = hero_.sheet.hero_class;
+    dc.hero_level = hero_level();
+    dc.hero_class = s_.character().hero_class();
     dc.exp_b = rec->exp_b;
     dc.boss = f.block.boss;
     dc.champion = f.block.champion;
     dc.difficulty = difficulty_;
     dc.player_kill = true;
     for (const rules::DropItem& d : rules::roll_drops(loot_, random_, dc)) {
-        GroundItem gi;
-        gi.kind = d.kind == rules::DropItem::Gold     ? GroundItem::Kind::Gold
-                  : d.kind == rules::DropItem::Potion ? GroundItem::Kind::Potion
-                                                      : GroundItem::Kind::Item;
-        gi.type = d.type;
-        gi.gold = uint32_t((std::max)(0, d.gold));
-        gi.level = d.level;
-        gi.quality_key = d.quality_key;
-        gi.values = d.values;
-        // Flug (items.md "On the ground"): (10 R(-75, 75), 10 R(-75, 75), 190); durch den Fehler des Originals
-        // landet die Beute etwa eine Einheit neben der Leiche. Hier ein Hundertstel der Geschwindigkeit als
-        // Versatz, damit mehrere Teile nicht deckungsgleich liegen (eigene Festlegung, höchstens 7,5 Einheiten).
-        gi.x = c.x + random_.roll(0, 150) * 0.1 - 7.5;
-        gi.y = c.y + random_.roll(0, 150) * 0.1 - 7.5;
-        gi.floor = c.floor;
-        gi.heading = double(random_.below(360));
-        gi.dropped_at = time_;
-        gi.from_creature = c.id;
-        const GroundItem& placed = s_.ground_items().add(gi);
+        // Ort: die Leiche (items.md "On the ground": durch einen Fehler des Originals landet die Beute etwa eine
+        // Einheit neben ihr); den Wurf auf den Boden macht das Paket interact.
+        LootDrop drop;
+        drop.item = d;
+        drop.x = c.x;
+        drop.y = c.y;
+        drop.floor = c.floor;
+        drop.from_creature = c.id;
+        drop.time = time_;
+        drops_.push_back(drop);
         ++stats_.drops;
-        emit(CombatEvent::Kind::Loot, 0, c.id, int(placed.id), gi.x, gi.y, gi.floor);
+        emit(CombatEvent::Kind::Loot, 0, c.id, int(drops_.size() - 1), c.x, c.y, c.floor);
     }
 }
 
 void Combat::hero_dies() {
     const Hero& h = s_.game().hero();
-    hero_.health = 0;
+    s_.character().set_health(0);
     hero_.phase = HeroFight::Phase::Dying;
     hero_.phase_time = 0;
     hero_.hit_clip = -1;
@@ -818,7 +765,8 @@ void Combat::hero_dies() {
     hero_.death_len = timing(ht, FightMotion::Death, 0, hero_.death_slot).duration;
     s_.game().stop();
     // Goldverlust (0x53E4A8): 1/20 Bronze .. 1/2 Niob.
-    hero_.gold -= rules::death_gold_toll(hero_.gold, difficulty_);
+    HeroInventory& inv = s_.character().inventory();
+    inv.set_gold(inv.gold() - rules::death_gold_toll(inv.gold(), difficulty_));
     ++hero_.deaths;
     ++stats_.hero_deaths;
     emit(CombatEvent::Kind::HeroDeath, 0, 0, 0, h.x, h.y, h.floor, hero_.voice, 7);
@@ -844,12 +792,11 @@ void Combat::respawn() {
     s_.game().place_hero(home_);
     hero_.phase = HeroFight::Phase::Idle;
     hero_.phase_time = 0;
-    hero_.health = hero_.block.max_health;
-    hero_.knockdown = rules::KnockdownState();
+    set_hero_health(hero_max_health());
     hero_.regen = rules::RegenAccumulator();
     hero_.fight_until = 0;
     const Hero& h = s_.game().hero();
-    emit(CombatEvent::Kind::Respawn, 0, 0, hero_.health, h.x, h.y, h.floor);
+    emit(CombatEvent::Kind::Respawn, 0, 0, hero_health(), h.x, h.y, h.floor);
 }
 
 void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick, bool look) {
@@ -975,7 +922,7 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
     rules::StrikeContext ctx;
     ctx.difficulty = difficulty_;
     ctx.defender_player = true;
-    const rules::StrikeResult res = rules::resolve_strike(balance_, random_, f.block, hero_.block, ctx);
+    const rules::StrikeResult res = rules::resolve_strike(balance_, random_, f.block, hero_block(), ctx);
     hero_.fight_until = (std::max)(hero_.fight_until, time_ + 2.0);
     if (!res.hit) {
         emit(CombatEvent::Kind::Parade, c.id, 0, 0, h.x, h.y, h.floor, 502, 2);
@@ -983,10 +930,10 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
     }
     int damage = res.damage;
     int knocked = damage;
-    if (rules::knockdown(random_, f.level, hero_.level, damage, hero_.health, hero_.knockdown, knocked)) damage = knocked;
+    if (rules::knockdown(random_, f.level, hero_level(), damage, hero_health(), hero_.knockdown, knocked)) damage = knocked;
     ++stats_.creature_hits;
     stats_.damage_taken += damage;
-    hero_.health -= damage;
+    set_hero_health(hero_health() - damage);
     DamageNumber n;
     n.x = h.x;
     n.y = h.y;
@@ -996,13 +943,13 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
     n.by_hero = false;
     numbers_.push_back(n);
     emit(CombatEvent::Kind::Hit, c.id, 0, damage, h.x, h.y, h.floor, 502, 1);
-    if (hero_.health <= 0) {
+    if (hero_health() <= 0) {
         hero_dies();
         return;
     }
     // Stimme des Helden beim Treffer (vermutet: in einem von drei Fällen, Gruppe NORMALHIT).
     if (hero_.voice && random_.next() % 3 == 0) {
-        const bool low = double(hero_.health) < kCriticalVoice * double(hero_.block.max_health);
+        const bool low = double(hero_health()) < kCriticalVoice * double(hero_max_health());
         emit(CombatEvent::Kind::Hit, c.id, 0, 0, h.x, h.y, h.floor, hero_.voice, low ? 3 : 2);
     }
     if (hero_.phase != HeroFight::Phase::Strike) hero_.hit_clip = 0;
