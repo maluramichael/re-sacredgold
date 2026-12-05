@@ -1,0 +1,6 @@
+; NetScript-Funktionen in Textform (docs/mods.md, Abschnitt "Skripte").
+; Eine neue Funktion, die nichts im Original ersetzt: sie zählt eine eigene Variable hoch, wenn jemand sie aufruft
+; (z. B. ein anderer Mod mit CallFunktion 01:"Beispiel_Abendstern").
+funktion "Beispiel_Abendstern"
+  IncVar 01:"BeispielZaehler" 0B:1
+ende

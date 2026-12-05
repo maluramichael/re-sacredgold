@@ -179,7 +179,8 @@ std::map<std::string, std::string> parse_mod_ini(const std::string& text) {
 
 std::vector<std::pair<std::string, std::string>> parse_mod_texts(const std::string& text, std::vector<std::string>* errors) {
     std::vector<std::pair<std::string, std::string>> out;
-    const std::vector<std::string> lines = split_lines(text);
+    const bool bom = text.size() >= 3 && uint8_t(text[0]) == 0xEF && uint8_t(text[1]) == 0xBB && uint8_t(text[2]) == 0xBF;
+    const std::vector<std::string> lines = split_lines(bom ? text.substr(3) : text);
     for (size_t n = 0; n < lines.size(); ++n) {
         const std::string line = trim(lines[n]);
         if (line.empty() || line[0] == '#' || line[0] == ';') continue;
@@ -469,7 +470,7 @@ std::shared_ptr<const ModSet> ModSet::load(const std::string& game_dir, const st
                  m.description.c_str());
     }
     for (const std::string& s : set->skipped_) log_line("Mod übersprungen: %s", s.c_str());
-    if (!set->mods_.empty()) log_line("Mods: %s", set->describe().c_str());
+    if (!set->mods_.empty()) log_line("Mod-Inhalt: %s", set->describe().c_str());
     for (const std::string& c : set->conflicts_) log_line("Mod-Konflikt: %s", c.c_str());
     return set;
 }

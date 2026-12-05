@@ -1,0 +1,8 @@
+# Texte für scripts/us/global.res (die GOG-Fassung hat nur "us").
+# schlüssel=text: ein Name wie UI_MAINMENU_CAMPAIGN_SACRED oder eine Zahl wie 1043 (Text 1043).
+
+# Erster Eintrag im Hauptmenü (Original: "Ancaria Campaign")
+UI_MAINMENU_CAMPAIGN_SACRED=Ancaria at Dusk
+
+# Name der Startwaffe der Seraphim, Item-Typ 7901 (Original: "Blade of Haste")
+7901=Blade of the Evening Star
