@@ -19,6 +19,7 @@ Options parse_options() {
         if (a == "-data" && has1) o.data_dir = __argv[++i];
         else if (a == "-mods" && has1) o.mods_dir = __argv[++i];
         else if (a == "-preview" && has1) o.preview = __argv[++i];
+        else if (a == "-background") _putenv("SACRED_BACKGROUND=1");  // core/background.h
         else if (a == "-res" && has1) std::sscanf(__argv[++i], "%dx%d", &o.width, &o.height);
         else if (a == "-quit" && has1) o.quit_after = std::atof(__argv[++i]);
         else if (a == "-shot" && has1) o.shot_path = __argv[++i];
