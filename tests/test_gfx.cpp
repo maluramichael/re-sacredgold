@@ -98,7 +98,8 @@ SACRED_TEST(gfx_ui_scale) {
     const RectF tl = w.place(RectF{16, 16, 10, 10}, Anchor::TopLeft);
     check(approx(tl.x, 16 * w.scale) && approx(tl.y, 16 * w.scale), "21:9: oben links am Rand");
     const UiScale k = make_ui_scale(3840, 2160, 1024, 768, true);
-    check(approx(k.scale, 2) && approx(k.off_x, 896) && approx(k.off_y, 312), "4K ganzzahlig: Faktor 2, mittig");
+    // Ganzzahlig wird gerundet (2,81 -> 3); 3 x 768 = 2304 ragt um 144 Zeilen (6,7 %) über, oben und unten je 72.
+    check(approx(k.scale, 3) && approx(k.off_x, 384) && approx(k.off_y, -72), "4K ganzzahlig: Faktor 3, mittig");
     float vx = 0, vy = 0;
     a.to_virtual(240 + 512 * a.scale, 384 * a.scale, vx, vy);
     check(approx(vx, 512) && approx(vy, 384), "Mauspunkt zurück in virtuelle Koordinaten");

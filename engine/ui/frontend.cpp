@@ -589,8 +589,12 @@ void Frontend::frame_hero(Ui& ui) {
         if (chosen_ >= 0) {
             // Namensfeld (380..643, 575..598) mit dem Vorgabenamen der Klasse, Einfügemarke 0,3 s an, 0,3 s aus.
             const bool caret = std::fmod(clock_, 0.6) < 0.3 && ui.popup() == 0;
-            draw_field(ui, RectF{380, 575, 264, 24}, text(class_default_name_key(figs[size_t(chosen_)].hero_class)),
-                       caret);
+            if (hero_name_for_ != chosen_) {
+                if (!hero_name_edited_) hero_name_ = text(class_default_name_key(figs[size_t(chosen_)].hero_class));
+                hero_name_for_ = chosen_;
+            }
+            if (ui.popup() == 0) edit_hero_name(in);
+            draw_field(ui, RectF{380, 575, 264, 24}, hero_name_, caret);
             combo(ui, kIdHeroDifficulty, diff_bar, diffs, difficulty_);
         }
     }
@@ -603,7 +607,7 @@ void Frontend::frame_hero(Ui& ui) {
         e.hero_class = figs[size_t(chosen_)].hero_class;
         e.difficulty = difficulty_;
         e.underworld_campaign = !hero_ref_;  // Unterwelt-Feldzug ohne Spiegelbild (activate, Eintrag 1)
-        e.name = text(class_default_name_key(e.hero_class));
+        e.name = hero_name_.empty() ? text(class_default_name_key(e.hero_class)) : hero_name_;
         emit(e);
         progress_ = 0;
         open(Screen::Loading);
