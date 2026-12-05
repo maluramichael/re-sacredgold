@@ -49,7 +49,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `game`, `ui`, `audio`, `world
 | `engine/core/` | `bytes.h` (ByteView, ByteReader), `file` (Datei lesen/schreiben, `RandomAccessFile`), `inflate` (Deflate, zlib-Rahmen), `image` (32-Bit-Bild, Mischen, BMP), `log` |
 | `engine/assets/` | `pak` (gemeinsamer Container), `texture` (TEX), `vfs` (Mod-Überlagerung) |
 | `engine/platform/` | `window` (Win32-Fenster, Tasten, Maus, Ausgabe per GDI) |
-| `app/` | `sacred.exe`: Optionen `-data`, `-mods`, `-res`, `-quit`, `-shot`, `-shot-at`, `-gallery`, `-tile` |
+| `app/` | `sacred.exe`: Optionen `-data`, `-mods`, `-res`, `-quit`, `-shot`, `-shot-at`, `-preview <name>`. Prüfansichten der Pakete als `app/preview_<modul>.cpp`, registriert mit `SACRED_PREVIEW` (`app/preview.h`), z. B. `-preview textures -gallery 8000` |
 | `tests/` | `sacred_test.exe <spielverzeichnis> [filter]`: `test_core` (ohne Spieldaten), `test_assets` (alle Leser gegen alle Dateien) |
 
 ## Meilensteine
@@ -80,7 +80,7 @@ Jeder Meilenstein endet mit Bildern unter `~/.claude/screenshots/re-sacredgold/3
 
 | Nr | Stand |
 |---|---|
-| 1 | Texturen erledigt (05.12.2026): `sacred_test.exe` liest alle 15 PAK-Köpfe mit erwarteter Kennung, Version und Anzahl, entpackt alle 25.538 Texturen aus `texture.pak` und `texture03.pak` (25.309 Format 4, 227 Format 6, 2 leer) in 15 s. Prüfansicht `sacred.exe -gallery <n>`, Bilder `m1-texturen-galerie.png`, `m1-texturen-kreaturen.png`, `m1-texturen-mix-atlanten.png`. Offen: `tiles.pak`, `mixed.pak` (gehören zu Meilenstein 2) |
+| 1 | Texturen erledigt (05.12.2026): `sacred_test.exe` liest alle 15 PAK-Köpfe mit erwarteter Kennung, Version und Anzahl, entpackt alle 25.538 Texturen aus `texture.pak` und `texture03.pak` (25.309 Format 4, 227 Format 6, 2 leer) in 15 s. Prüfansicht `sacred.exe -preview textures -gallery <n>`, Bilder `m1-texturen-galerie.png`, `m1-texturen-kreaturen.png`, `m1-texturen-mix-atlanten.png`. Offen: `tiles.pak`, `mixed.pak` (gehören zu Meilenstein 2) |
 
 ## Parallele Arbeit
 

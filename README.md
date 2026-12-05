@@ -12,7 +12,7 @@ Privat (Server), weil hier Analysen der Exe liegen. Keine Spieldateien, keine Ex
 - `docs/mods.md`: Mod-Support (Ordner, Ladereihenfolge, geplante Einzeleinträge).
 - Engine-Gerüst (CMake, `engine/`, `app/`, `tests/`): Meilenstein 1 Texturen erledigt, alle 25.538 Texturen lesbar.
 
-Bauen und testen: `pwsh -File tools/build.ps1` (Visual Studio 2022 mit Toolset v141_xp, Spieldaten in `.local/game`). Prüfansicht: `.local/bin/sacred.exe -gallery 8000`.
+Bauen und testen: `pwsh -File tools/build.ps1` (Visual Studio 2022 mit Toolset v141_xp, Spieldaten in `.local/game`). Prüfansicht: `.local/bin/sacred.exe -preview textures -gallery 8000`.
 
 ## Ziel
 

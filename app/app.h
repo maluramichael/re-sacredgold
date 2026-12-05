@@ -1,24 +1,30 @@
 #pragma once
-// sacred.exe, gemeinsame Teile: Optionen und Uhr.
+// sacred.exe, gemeinsame Teile: Optionen, Uhr, Schleife für Prüfansichten.
 #include <windows.h>
 
+#include <functional>
 #include <string>
 
 namespace sacred {
 
+struct Image;
+class Window;
+
 struct Options {
     std::string data_dir;  // Spielverzeichnis (PAK/, World/, bin/); leer: neben der Exe oder .local/game
     std::string mods_dir;  // Ordner mit load_order.txt; leer: "mods" neben der Exe
+    std::string preview = "textures";  // -preview <name>, siehe preview.h
     int width = 1280, height = 720;
     double quit_after = 0;  // 0 = nie
     std::string shot_path;  // Bild speichern (BMP) nach shot_at Sekunden
     double shot_at = 1;
-    // Prüfansicht Texturen: erste Textur der Seite, Kachelgröße in Pixeln.
-    int gallery_start = 0;
-    int gallery_tile = 128;
 };
 
 Options parse_options();
+
+// Wert hinter einer Option ("-sector 10,20" -> "10,20"), nullptr wenn sie fehlt.
+const char* arg_value(const char* flag);
+bool arg_flag(const char* flag);
 
 class Clock {
 public:
@@ -35,5 +41,10 @@ public:
 private:
     LARGE_INTEGER freq_, start_;
 };
+
+// Schleife für Prüfansichten, die in ein Image zeichnen und per GDI ausgeben: ruft frame(screen, window, dt)
+// je Bild auf, beachtet -quit und -shot (nach -shot-at Sekunden speichern, ohne -quit danach beenden).
+// frame gibt false zurück, um zu beenden.
+int run_image_view(const Options& opt, const char* title, const std::function<bool(Image&, Window&, double)>& frame);
 
 }  // namespace sacred
