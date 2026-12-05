@@ -56,7 +56,6 @@ All images are rendered by this engine from the original game files.
 | Back to the main menu and a second game: the Dwarf at his own start cell beside the crashed airship | The Seraphim in front of the monastery chapel, world and hero over Direct3D 9 at 1920x1080 |
 | ![Hero running](docs/images/game-hero-running.png) | |
 | Click to walk: path finding over the cell grid, the camera follows | |
-| The Seraphim in front of the monastery chapel, world and hero over Direct3D 9 at 1920x1080 | Click to walk: path finding over the cell grid, the camera follows |
 | ![Main menu](docs/images/ui-main-menu-1080p.png) | ![Hero choice](docs/images/ui-hero-choice-underworld.png) |
 | Main menu at 1920x1080 with the original fonts, animated water and menu music; the side margins are filled with a blurred copy | Hero choice in the Underworld look: all eight classes as animated models, dark until chosen as in the original, stats from the hero templates |
 | ![Main menu with the example mod](docs/images/mod-example.png) | ![Launcher](docs/images/launcher.png) |
