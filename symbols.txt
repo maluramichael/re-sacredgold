@@ -10,4 +10,7 @@ Movie_NumberJumpTable 0x6A1F48 l
 InitApp_PlayStartupMovies 0x816D5E l
 Movie_AscaronPath 0x9DFDC8 l
 Movie_NameTable 0x9DFED0 l
+g_hero_choice_figures 0x9E3248 l
+g_ui_images 0x9ECEB0 l
+g_font_table 0xA1CDB4 l
 Movie_Player 0x17E9FC8 l

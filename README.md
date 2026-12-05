@@ -24,7 +24,9 @@ Work started on 5 December 2026. Every major file format is read and checked aga
 
 - **Playing:** the world runs on Direct3D 9 at 370 to 490 frames per second in 1080p (330 to 470 in 4K with the default zoom), sectors and textures stream in the background. The Seraphim starts in the chapel where the start script puts her and walks by left click with path finding; the camera follows.
 
-In progress: the main menu, hero selection and options. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess.
+- **Interface:** both TrueType fonts rendered sharp at any scale, widgets with the original graphics, main menu (Sacred and Underworld look), hero choice with all eight classes, loading screens, options saved to `sacred.ini`, credits. The interface is laid out in the original's 1024x768 and scaled to any resolution.
+
+Next: walking into the game from the hero choice, script host (creatures and objects from the start script), combat and items. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess.
 
 ## Screenshots
 
@@ -34,6 +36,10 @@ All images are rendered by this engine from the original game files.
 |---|---|
 | ![Hero in the start area](docs/images/game-start-area.png) | ![Hero running](docs/images/game-hero-running.png) |
 | The Seraphim in front of the monastery chapel, world and hero over Direct3D 9 at 1920x1080 | Click to walk: path finding over the cell grid, the camera follows |
+| ![Main menu](docs/images/ui-main-menu-1080p.png) | ![Hero choice](docs/images/ui-hero-choice-underworld.png) |
+| Main menu at 1920x1080 with the original fonts, animated water and menu music; the side margins are filled with a blurred copy | Hero choice in the Underworld look: all eight classes as animated models, stats from the hero templates |
+| ![Underworld menu at 21:9](docs/images/ui-main-menu-underworld-21x9.png) | ![Options](docs/images/ui-options.png) |
+| The Underworld main menu at 2560x1080 | Options: resolution, window mode, VSync, UI scale and music volume, applied without restart |
 | ![Inside the chapel](docs/images/game-chapel.png) | ![Occlusion](docs/images/game-occlusion-tree.png) |
 | The game starts inside the chapel, where the start script puts the hero; roof and outer walls are hidden inside | The hero sorted between the statics: a tree crown hides the body |
 | ![Start area](docs/images/world-start-area.png) | ![Monastery](docs/images/world-monastery.png) |
@@ -71,7 +77,7 @@ Until the game loop is complete, `sacred.exe` starts one of the viewers:
 sacred.exe -data "<path to Sacred Gold>" -preview game
 ```
 
-Viewers: `game [-cell x,y]` (the hero in the world, left click walks, mouse wheel zooms), `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <name>]`, `textures [-gallery <n>]`, `audio [-sound <n>] [-music <file>]`, `movie [-movie <name>]`, `gfx`, `help` lists them all. Common options: `-res 1920x1080`, `-renderer d3d9|gdi`, `-fullscreen`, `-vsync 0|1`, `-shot out.bmp -shot-at 2`, `-background` (window behind all others, no focus, no sound).
+Viewers: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]` (the hero in the world, left click walks, mouse wheel zooms), `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <name>]`, `textures [-gallery <n>]`, `audio [-sound <n>] [-music <file>]`, `movie [-movie <name>]`, `gfx`, `help` lists them all. Common options: `-res 1920x1080`, `-renderer d3d9|gdi`, `-fullscreen`, `-vsync 0|1`, `-shot out.bmp -shot-at 2`, `-background` (window behind all others, no focus, no sound).
 
 ## Layout
 
@@ -81,6 +87,7 @@ Viewers: `game [-cell x,y]` (the hero in the world, left click walks, mouse whee
 | `engine/assets` | PAK container, textures, virtual file system with mod overlay |
 | `engine/world` | sectors, floor, statics, tiles, sprites, world drawing |
 | `engine/game`, `engine/scene` | game state (hero, walking, path finding) and drawing the world over the renderer |
+| `engine/ui` | fonts, widgets, main menu, hero choice, loading, options |
 | `engine/model` | Granny 1.2b models and animations, skinning |
 | `engine/gamedata` | texts and game tables, hero templates |
 | `engine/script` | NetScript bytecode and interpreter |
