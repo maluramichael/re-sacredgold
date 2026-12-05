@@ -21,7 +21,7 @@
 using namespace sacred;
 using sacred::test::check;
 
-SACRED_TEST(progress_script_host) {
+SACRED_TEST_DATA(progress_script_host) {
     uint64_t per_op[256] = {};
     uint64_t total = 0;
     for (const std::string& rel : script::script_directories()) {

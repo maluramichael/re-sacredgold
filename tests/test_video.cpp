@@ -57,7 +57,7 @@ LumaStats luma_stats(const Image& img) {
 
 }  // namespace
 
-SACRED_TEST(video_table) {
+SACRED_TEST_DATA(video_table) {
     // Nummern des Originals (Sprungtabelle 0x6A1F48, Namenstabelle 0x9DFED0).
     check(movie_names(MovieCue::Intro) == std::vector<std::string>{"INTRO.WMV"}, "video: 1 = INTRO.WMV");
     check(movie_names(MovieCue::Extro) == std::vector<std::string>{"EXTRO.WMV"}, "video: 2 = EXTRO.WMV");

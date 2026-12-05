@@ -132,7 +132,7 @@ std::vector<int16_t> render(Mixer& m, size_t frames) {
 
 }  // namespace
 
-SACRED_TEST(audio_sound_pak_entries) {
+SACRED_TEST_DATA(audio_sound_pak_entries) {
     SoundPak snd(path_join(game_dir, "PAK/sound.pak"));
     std::map<SoundKind, uint32_t> kinds;
     uint32_t min_id = UINT32_MAX, max_id = 0;
@@ -198,7 +198,7 @@ SACRED_TEST(audio_sound_pak_entries) {
           "Bitraten 48/64/96/128 kbit/s: 2.546/766/20/72");
 }
 
-SACRED_TEST(audio_wav_all) {
+SACRED_TEST_DATA(audio_wav_all) {
     const auto t0 = std::chrono::steady_clock::now();
     SoundPak snd(path_join(game_dir, "PAK/sound.pak"));
     uint32_t pcm = 0, adpcm = 0, failed = 0, implausible = 0, frames_mismatch = 0, adpcm_1024_mono44 = 0;
@@ -279,7 +279,7 @@ SACRED_TEST(audio_ima_block) {
     check(threw, "WAV ohne fmt/data wird abgelehnt");
 }
 
-SACRED_TEST(audio_mp3_acm) {
+SACRED_TEST_DATA(audio_mp3_acm) {
     if (!acm_mp3_available()) {
         std::printf("     kein ACM-Codec für MPEG Layer-3 auf diesem Rechner: MP3-Stichproben übersprungen\n");
         check(true, "MP3 über ACM übersprungen (kein Codec)");
@@ -336,7 +336,7 @@ SACRED_TEST(audio_mp3_acm) {
           "still sind nur die 8 bytegleichen Platzhalter (LAME 3.92, 23 Rahmen digitale Stille), alle übrigen hörbar");
 }
 
-SACRED_TEST(audio_music_files) {
+SACRED_TEST_DATA(audio_music_files) {
     // Alle Musikdateien: erster Rahmen, Rahmenkette bis zum Ende, Zuordnung zur Musiktabelle.
     WIN32_FIND_DATAA fd;
     std::vector<std::string> files;
@@ -414,7 +414,7 @@ SACRED_TEST(audio_music_files) {
     }
 }
 
-SACRED_TEST(audio_profiles) {
+SACRED_TEST_DATA(audio_profiles) {
     const std::string path = path_join(game_dir, "PAK/sndProfiles.pak");
     {
         // Rohaufbau: flags 35, size 184, Datensätze der Reihe nach, u32 1 und zehn Nullwörter.
@@ -504,7 +504,7 @@ SACRED_TEST(audio_profiles) {
           "footsteps_hero_male (102): FOOTSTEP_GRASS, Platz rand & 7 wählt 1020/1021/1022");
 }
 
-SACRED_TEST(audio_mixer) {
+SACRED_TEST_DATA(audio_mixer) {
     {
         Mixer m(44100);
         const SoundHandle h = m.play(make_clip(44100, 1, {1000, 2000, -3000, 4000}));

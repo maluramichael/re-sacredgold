@@ -93,7 +93,7 @@ bool has_event(const std::vector<FrontendEvent>& ev, FrontendEvent::Kind k) {
 
 }  // namespace
 
-SACRED_TEST(ui_bmp_loading) {
+SACRED_TEST_DATA(ui_bmp_loading) {
     // OpenSacred docs/02 §11: 1024x768, 24 Bit, Zeilen von unten.
     const char* files[] = {"PAK/loading0.bmp", "PAK/loading1.bmp", "PAK/LoadingUW00.bmp",
                            "PAK/LoadingUW01.bmp", "PAK/loadgame.bmp", "PAK/savegame.bmp"};
@@ -136,7 +136,7 @@ SACRED_TEST(ui_bmp_loading) {
     check(threw, "zu kurzes BMP wirft");
 }
 
-SACRED_TEST(ui_font_textures) {
+SACRED_TEST_DATA(ui_font_textures) {
     // Bitmap-Schriften in texture.pak: FONT_SYSTEM (Satz 19) echt, FONT_TTF01..32 einfarbige Platzhalter.
     TextureArchive tex(path_join(game_dir, "PAK/texture.pak"));
     const int sys = tex.find("FONT_SYSTEM.TGA");
@@ -163,7 +163,7 @@ SACRED_TEST(ui_font_textures) {
           "FONT_SYSTEM: nur Alpha 0 und 255 (" + std::to_string(opaque) + " / " + std::to_string(clear) + ")");
 }
 
-SACRED_TEST(ui_fonts_raster) {
+SACRED_TEST_DATA(ui_fonts_raster) {
     FontLibrary& lib = fonts_registered(game_dir);
     check(lib.count() == 2, "beide TTF mit FR_PRIVATE angemeldet");
     check(original_font_pixels(1) == 17 && original_font_pixels(3) == 21 && original_font_pixels(4) == 27 &&
@@ -222,7 +222,7 @@ SACRED_TEST(ui_fonts_raster) {
     check(next_codepoint(ae, pos) == 0xE4 && pos == 2, "UTF-8 ä");
 }
 
-SACRED_TEST(ui_scale_clicks) {
+SACRED_TEST_DATA(ui_scale_clicks) {
     fonts_registered(game_dir);
     const GameData& gd = game_data(game_dir);
     const int res[4][2] = {{1024, 768}, {1920, 1080}, {3840, 2160}, {2560, 1080}};
@@ -295,7 +295,7 @@ SACRED_TEST(ui_scale_clicks) {
     }
 }
 
-SACRED_TEST(ui_menu_flow) {
+SACRED_TEST_DATA(ui_menu_flow) {
     fonts_registered(game_dir);
     const GameData& gd = game_data(game_dir);
     FontCache cache;
@@ -455,7 +455,7 @@ SACRED_TEST(ui_water) {
     check(drops >= 8 && drops <= 21, "Tropfen alle 1,5 bis 4 s: " + std::to_string(drops) + " in 30 s");
 }
 
-SACRED_TEST(ui_figures) {
+SACRED_TEST_DATA(ui_figures) {
     // Füße des Gladiators (-100, -82,5, -59) fallen auf (101, 663) (OpenSacred equipment.md).
     float sx = 0, sy = 0;
     FigureCamera::project(Vec3{-100, -82.5f, -59}, &sx, &sy);
@@ -494,7 +494,7 @@ SACRED_TEST(ui_figures) {
     check(tmpl, "jede Klasse hat ihre Heldenvorlage");
 }
 
-SACRED_TEST(ui_background_tiles) {
+SACRED_TEST_DATA(ui_background_tiles) {
     TextureArchive tex(path_join(game_dir, "PAK/texture.pak"));
     bool all = true;
     for (int b = 0; b < kBgCount; ++b)
@@ -533,7 +533,7 @@ SACRED_TEST(ui_integer_scale_rounding) {
 }
 
 // Heldenname: Tippen, Rücktaste (UTF-8-bewusst), Entf, Höchstlänge 15.
-SACRED_TEST(ui_hero_name_edit) {
+SACRED_TEST_DATA(ui_hero_name_edit) {
     fonts_registered(game_dir);
     const GameData& gd = game_data(game_dir);
     FontCache cache;

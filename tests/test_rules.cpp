@@ -86,7 +86,7 @@ SACRED_TEST(rules_random) {
 
 // ----- Kennungskorrektur (Ghidra) und Balance.bin ----------------------------------------------------------
 
-SACRED_TEST(rules_inheritance_fix) {
+SACRED_TEST_DATA(rules_inheritance_fix) {
     const GameData& g = data(game_dir);
     const InheritanceStats& s = g.inheritance;
     std::printf("     Kennungskorrektur: %zu Typen 32..713 (0x429950), %zu Weapon.pak-Typen (0x434100)\n",
@@ -103,7 +103,7 @@ SACRED_TEST(rules_inheritance_fix) {
     check(all && g.items[4053].category() == 6, "danach +0x20 in 32..713 leer oder eigener Typ, 4053 Kategorie 6");
 }
 
-SACRED_TEST(rules_balance) {
+SACRED_TEST_DATA(rules_balance) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);
     check(b.f(bal::BalStatOff) == 20 && b.f(bal::BalanceResPh, 0) == 22 && b.f(bal::BalanceResPh, 3) == 25 &&
@@ -171,7 +171,7 @@ SACRED_TEST(rules_experience) {
     check(rising, "X(L) streng steigend bis 216");
 }
 
-SACRED_TEST(rules_curves) {
+SACRED_TEST_DATA(rules_curves) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);
     check(int(skill_curve(b.curve(bal::WK), 7)) == 52 && int(skill_curve(b.curve(bal::WK), 8)) == 58,
@@ -196,7 +196,7 @@ SACRED_TEST(rules_curves) {
           "Attributwachstum b + floor(b (L - 1) / 10): 255 auf 130 = 3544 (OH); NPC-Plätze 0/1/8");
 }
 
-SACRED_TEST(rules_health) {
+SACRED_TEST_DATA(rules_health) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);
     check(base_health(22, 22, 22, 22, 1) == 119, "Seraphim Stufe 1: 119 Leben (OS fight.md \"Health\", OH live)");
@@ -237,7 +237,7 @@ SACRED_TEST(rules_health) {
           "Goldverlust Bronze: 500 -> 475, 18 bleibt 18 (OS fight.md \"Health\")");
 }
 
-SACRED_TEST(rules_creatures) {
+SACRED_TEST_DATA(rules_creatures) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);
     const CombatBlock wolf = compute_creature_block(b, creature(g, 512), 1);
@@ -263,7 +263,7 @@ SACRED_TEST(rules_creatures) {
     check(plat.attack_speed == 170 && plat.pace == 160, "Platin: feindliche Kreaturen Tempo 170, Gang 160");
 }
 
-SACRED_TEST(rules_heroes) {
+SACRED_TEST_DATA(rules_heroes) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);
     size_t ok_base = 0;
@@ -339,7 +339,7 @@ SACRED_TEST(rules_heroes) {
 
 // ----- Kampf -----------------------------------------------------------------------------------------------
 
-SACRED_TEST(rules_hit_and_damage) {
+SACRED_TEST_DATA(rules_hit_and_damage) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);
     check(near(hit_chance(12.02f, 26.4f), 0.313, 0.0005) && near(hit_chance(19.5f, 26.4f), 0.424837, 1e-5),
@@ -443,7 +443,7 @@ SACRED_TEST(rules_effects) {
           "Itemstufe über Held: 140 (10/17)^2 = 48 -> 100 (Stab 3809, OS fight.md)");
 }
 
-SACRED_TEST(rules_kill_experience) {
+SACRED_TEST_DATA(rules_kill_experience) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);
     KillContext k;
@@ -497,7 +497,7 @@ SACRED_TEST(rules_kill_experience) {
 
 // ----- Gegenstände -----------------------------------------------------------------------------------------
 
-SACRED_TEST(rules_items) {
+SACRED_TEST_DATA(rules_items) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);
     const WeaponRecord* blade = g.weapons.find(7901);
@@ -595,7 +595,7 @@ SACRED_TEST(rules_items) {
           "höchste Sockelzahl je Familie: Schwert 3, Zweihänder 4, Ring 0 (Balance.bin Tabelle 1)");
 }
 
-SACRED_TEST(rules_equipment_inventory) {
+SACRED_TEST_DATA(rules_equipment_inventory) {
     const GameData& g = data(game_dir);
     check(class_has_slot(kSeraphim, kWings) && !class_has_slot(kSeraphim, kGloves) &&
               !class_has_slot(kSeraphim, kGreaves) && class_has_slot(kDwarf, kCannon) && !class_has_slot(kDwarf, kArms) &&
@@ -641,7 +641,7 @@ SACRED_TEST(rules_equipment_inventory) {
           "Sets: 65 Sets aus sets.bin, getragene Teile gezählt, Set 2 ab 3 Teilen floor(10 D), Niob 23");
 }
 
-SACRED_TEST(rules_loot) {
+SACRED_TEST_DATA(rules_loot) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);
     const LootTables lt(g);
@@ -740,7 +740,7 @@ SACRED_TEST(rules_loot) {
     check(double(boss_items) / 5000 > 1.5, "Boss: mehr Würfe (N + R(1, 4), P * 2): " + fmt("%.2f", double(boss_items) / 5000));
 }
 
-SACRED_TEST(rules_arts) {
+SACRED_TEST_DATA(rules_arts) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);
     const WeaponArtRecord* a1071 = known_weapon_art(1071);

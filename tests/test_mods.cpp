@@ -407,7 +407,7 @@ SACRED_TEST(mods_load_order_and_conflicts) {
 }
 
 // Ersatz in den Archiven der Spieldaten: Textur, Modell, Ton.
-SACRED_TEST(mods_archive_entries) {
+SACRED_TEST_DATA(mods_archive_entries) {
     const std::string base = temp_dir("sacred_mods_archive");
     remove_tree(base);
     const std::string mods = path_join(base, "mods"), mod = path_join(mods, "m");
@@ -481,7 +481,7 @@ SACRED_TEST(mods_archive_entries) {
 }
 
 // Texte und Tabellenzeilen über die Leser von gamedata.
-SACRED_TEST(mods_text_and_tables) {
+SACRED_TEST_DATA(mods_text_and_tables) {
     const std::string base = temp_dir("sacred_mods_data");
     remove_tree(base);
     const std::string mods = path_join(base, "mods"), mod = path_join(mods, "m");
@@ -536,7 +536,7 @@ SACRED_TEST(mods_text_and_tables) {
 }
 
 // Assembler: Rundreise über alle Funktionen eines Baums, dann Ersatz und neue Funktion über einen Mod.
-SACRED_TEST(mods_netscript) {
+SACRED_TEST_DATA(mods_netscript) {
     using namespace sacred::script;
     Vfs plain(game_dir, "");
     const ScriptTree tree = ScriptTree::load(plain, "bin/NetScript");
@@ -618,7 +618,7 @@ SACRED_TEST(mods_netscript) {
 }
 
 // Der Beispiel-Mod im Repository.
-SACRED_TEST(mods_example) {
+SACRED_TEST_DATA(mods_example) {
     const std::string mods = path_join(repo_dir(), "mods-example");
     check(file_exists(path_join(mods, "load_order.txt")), "mods-example/load_order.txt vorhanden");
     Vfs vfs(game_dir, mods);

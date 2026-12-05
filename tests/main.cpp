@@ -35,7 +35,7 @@ std::string exe_dir() {
     return cut == std::string::npos ? std::string(".") : p.substr(0, cut);
 }
 
-void write_results(const std::vector<std::pair<std::string, bool>>& cases) {
+void write_results(const std::vector<std::pair<std::string, bool>>& cases, const std::vector<std::string>& skipped) {
     const std::string path = exe_dir() + "\\test-results.json";
     FILE* f = std::fopen(path.c_str(), "wb");
     if (!f) return;
@@ -43,7 +43,10 @@ void write_results(const std::vector<std::pair<std::string, bool>>& cases) {
     for (size_t i = 0; i < cases.size(); ++i)
         std::fprintf(f, "%s\n    \"%s\": %s", i ? "," : "", json_escape(cases[i].first).c_str(),
                      cases[i].second ? "true" : "false");
-    std::fprintf(f, "\n  },\n  \"progress\": {");
+    std::fprintf(f, "\n  },\n  \"skipped\": [");
+    for (size_t i = 0; i < skipped.size(); ++i)
+        std::fprintf(f, "%s\n    \"%s\"", i ? "," : "", json_escape(skipped[i]).c_str());
+    std::fprintf(f, "\n  ],\n  \"progress\": {");
     size_t i = 0;
     for (const auto& kv : g_progress)
         std::fprintf(f, "%s\n    \"%s\": [%lld, %lld]", i++ ? "," : "", json_escape(kv.first).c_str(), kv.second.first,
@@ -71,9 +74,19 @@ int main(int argc, char** argv) {
     using namespace sacred::test;
     const std::string game = argc > 1 ? argv[1] : ".local/game";
     const std::string filter = argc > 2 ? argv[2] : "";
+    // Spieldaten vorhanden? Ohne sie laufen nur die Fälle, die keine brauchen (SACRED_TEST_DATA, check.h).
+    const DWORD attr = GetFileAttributesA((game + "/PAK/texture.pak").c_str());
+    const bool have_data = attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
+    if (!have_data) std::printf("Keine Spieldaten in %s: Fälle mit Spieldaten werden übersprungen\n", game.c_str());
     std::vector<std::pair<std::string, bool>> cases;
+    std::vector<std::string> skipped;
     for (const Registry::Entry& e : Registry::all()) {
         if (!filter.empty() && std::string(e.name).find(filter) == std::string::npos) continue;
+        if (e.needs_data && !have_data) {
+            std::printf("== %s (übersprungen, braucht Spieldaten)\n", e.name);
+            skipped.push_back(e.name);
+            continue;
+        }
         std::printf("== %s\n", e.name);
         const int before = g_failures;
         try {
@@ -83,7 +96,8 @@ int main(int argc, char** argv) {
         }
         cases.emplace_back(e.name, g_failures == before);
     }
-    std::printf("%s (%d Fehler)\n", g_failures ? "FEHLGESCHLAGEN" : "BESTANDEN", g_failures);
-    if (filter.empty()) write_results(cases);
+    std::printf("%s (%d Fehler, %zu übersprungen)\n", g_failures ? "FEHLGESCHLAGEN" : "BESTANDEN", g_failures,
+                skipped.size());
+    if (filter.empty()) write_results(cases, skipped);
     return g_failures ? 1 : 0;
 }
