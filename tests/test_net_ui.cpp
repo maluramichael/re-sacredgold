@@ -141,7 +141,7 @@ SACRED_TEST(net_session_browser_ui) {
 
 SACRED_TEST(net_settings) {
     UiSettings s;
-    check(s.master_server.empty() && s.net_port == 26180, "Vorgabe: kein Master-Server (noch festzulegen), Port 26180");
+    check(s.master_server == "malura.de:26181" && s.net_port == 26180, "Vorgabe: Test-Master malura.de:26181, Port 26180");
     s.master_server = "master.example.org:26181";
     s.player_name = "Gast";
     s.net_port = 27000;

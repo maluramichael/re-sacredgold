@@ -141,6 +141,8 @@ Der Server hält keinen Zustand auf der Platte; nach einem Neustart melden sich 
 
 Belegt (05.12.2026, WSL Ubuntu 24.04, g++ 13.3): beide Wege bauen mit `-Wall -Wextra -Werror` ohne Warnung; der Linux-Server hörte auf 127.0.0.1, nahm ein Register an und lieferte die Liste mit der Sitzung (Probe mit einem kleinen Python-Skript).
 
+Ausgerollt als Test-Master (05.12.2026): Docker auf malura.de, `master_server/Dockerfile` und `master_server/compose.yaml` (Baukontext Wurzel des Repos, Debian bookworm, läuft als Benutzer 65534, nur UDP 26181 offen, Protokoll auf 3 x 1 MB begrenzt). Aufspielen: `master_server/` und `engine/net/` nach `/opt/re-sacredgold-master` kopieren, dort `docker compose -f master_server/compose.yaml up -d --build`. Belegt von außen mit `tools/master-probe.py malura.de:26181 --register`: Liste leer, Anmeldung bekommt Kennung 1 und Takt 10 s, Liste zeigt 1 Sitzung, nach der Abmeldung 0; das Protokoll des Containers zeigt Anmeldung und Abmeldung mit unkenntlich gemachter Adresse. Ein echtes Spiel im Hintergrundmodus meldet sich nicht an, weil es dort nur an 127.0.0.1 bindet (`-bind` nötig).
+
 Beispiel für einen Dienst unter systemd (nicht ausgerollt):
 
 ```
@@ -179,7 +181,7 @@ Er braucht kaum etwas: ein Prozess, ein UDP-Port, wenige MB Speicher, Verkehr im
 
 | Schlüssel | Vorgabe | Bedeutung |
 |---|---|---|
-| `master_server` | leer, "noch festzulegen" | Master-Server der Spielsuche als `host:port` (ohne Port 26181). Leer: die Spielsuche zeigt "Master-Server: noch nicht festgelegt", es gibt nur "Direkt verbinden" und "Sitzung erstellen" (die Sitzung läuft dann ohne Eintrag in einer Liste). |
+| `master_server` | `malura.de:26181` (Test-Master) | Master-Server der Spielsuche als `host:port` (ohne Port 26181). Leer: die Spielsuche zeigt "Master-Server: noch nicht festgelegt", es gibt nur "Direkt verbinden" und "Sitzung erstellen" (die Sitzung läuft dann ohne Eintrag in einer Liste). |
 | `player_name` | leer | Name im Mehrspieler (leer: "Held"); die Spielsuche zeigt und ändert ihn |
 | `net_port` | 26180 | UDP-Port, auf dem ein Host Spieler annimmt |
 

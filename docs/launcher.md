@@ -18,6 +18,7 @@ Das Bild ist der Fensterinhalt, aufgenommen vom Launcher selbst per `PrintWindow
 | Open folder | öffnet den Mods-Ordner im Explorer (`ShellExecute` "open", legt ihn bei Bedarf an) |
 | Refresh | liest den Mods-Ordner neu (nach Änderungen von Hand) |
 | Display | Auflösung (Liste aus `EnumDisplaySettings`, frei eintippbar als `2560 x 1080`), Fenster/randlos/exklusives Vollbild, Renderer Automatik/Direct3D 9/GDI, UI-Maßstab (Auto oder fester Höchstfaktor; ein anderer Wert aus `sacred.ini` erscheint als eigener Eintrag), ganzzahliger Maßstab, VSync |
+| Multiplayer | Master-Server (`host:port`, Vorgabe `malura.de:26181`, leer = keiner), Spielername, UDP-Port des Hosts; geprüft mit denselben Regeln wie beim Lesen von `sacred.ini` (`parse_settings`), ungültige Werte werden mit Meldung abgelehnt (docs/module-net.md) |
 | Close the launcher when the game starts | Launcher schließt nach "Play" oder bleibt offen |
 | Save / Play / Exit | "Save" schreibt `sacred.ini`, `mods/load_order.txt` und `launcher.ini`. "Play" speichert ebenso und startet die Engine. "Exit" fragt bei ungespeicherten Änderungen nach |
 

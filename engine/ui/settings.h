@@ -14,7 +14,7 @@
 //   ui_integer   = 0|1                 Faktor ganzzahlig abrunden (scharfe Pixel)
 //   music_volume = 0..100
 //   renderer     = auto|d3d9|gdi
-//   master_server = host:port         Master-Server der Spielsuche (docs/module-net.md); leer = noch festzulegen,
+//   master_server = host:port         Master-Server der Spielsuche (docs/module-net.md); Vorgabe malura.de:26181, leer = keiner,
 //                                     dann nur "Direkt verbinden". Option -master geht vor.
 //   player_name  = Name               Name im Mehrspieler (leer: Vorgabename der Klasse)
 //   net_port     = 26180              UDP-Port, auf dem ein Host Spieler annimmt
@@ -33,7 +33,7 @@ struct UiSettings {
     bool ui_integer = false;
     int music_volume = 80;    // Prozent
     std::string renderer = "auto";
-    std::string master_server;  // leer: noch nicht festgelegt
+    std::string master_server = "malura.de:26181";  // Test-Master (Docker auf malura.de); leer: keiner
     std::string player_name;
     int net_port = 26180;
 
