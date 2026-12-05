@@ -8,10 +8,13 @@ namespace sacred {
 struct Image;
 
 // Hauptfenster mit Nachrichtenschleife, Tasten- und Mauszustand. Zeigt ein Image per GDI
-// (StretchDIBits, auf jedem XP vorhanden), skaliert auf die Fenstergröße.
+// (StretchDIBits, auf jedem XP vorhanden), skaliert auf die Fenstergröße. Der Renderer (engine/gfx)
+// stellt über set_windowed/set_borderless/set_popup den Fenstermodus um. Fenster dürfen größer als der
+// Bildschirm sein (4K-Aufnahmen auf einem kleineren Monitor).
 class Window {
 public:
-    Window(const std::string& title, int client_width, int client_height);
+    // visible = false: unsichtbares Fenster (Tests, die ein D3D9-Gerät brauchen).
+    Window(const std::string& title, int client_width, int client_height, bool visible = true);
     ~Window();
     Window(const Window&) = delete;
     Window& operator=(const Window&) = delete;
@@ -34,9 +37,23 @@ public:
     // Esc schließt das Fenster (Vorgabe). Das Menü (Frontend) braucht Esc als Taste "zurück".
     void set_escape_closes(bool on) { escape_closes_ = on; }
 
+    // Fenstermodus (vom Renderer benutzt). Windowed: mit Rahmen, Zeichenfläche w x h, mittig auf dem
+    // Monitor des Fensters. Borderless: ohne Rahmen über den ganzen Monitor. Popup: ohne Rahmen bei
+    // (0, 0) in w x h (vor dem exklusiven Vollbild von Direct3D 9).
+    void set_windowed(int client_width, int client_height);
+    void set_borderless();
+    void set_popup(int w, int h);
+    // Größe des Monitors, auf dem das Fenster liegt (ganzer Monitor, nicht nur die Arbeitsfläche).
+    void monitor_size(int& w, int& h) const;
+    bool minimized() const;
+    // Einmalige Meldungen seit dem letzten Abholen: Alt+Enter gedrückt, Zeichenfläche hat neue Größe.
+    bool take_fullscreen_toggle();
+    bool take_resized();
+
 private:
     static LRESULT CALLBACK window_proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle_message(UINT, WPARAM, LPARAM);
+    void place(DWORD style, int x, int y, int w, int h);
 
     HWND hwnd_ = nullptr;
     int width_ = 0;
@@ -49,6 +66,8 @@ private:
     bool mouse_right_ = false;
     bool mouse_seen_ = false;
     bool escape_closes_ = true;
+    bool toggle_requested_ = false;
+    bool resized_ = false;
 };
 
 }  // namespace sacred

@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "core/image.h"
+#include "display.h"
 #include "core/log.h"
 #include "platform/window.h"
 
@@ -43,6 +44,9 @@ bool arg_flag(const char* flag) {
 int run_image_view(const Options& opt, const char* title, const std::function<bool(Image&, Window&, double)>& frame) {
     Image screen(opt.width, opt.height, 0xff000000u);
     Window window(title, opt.width, opt.height);
+    // Ausgabe über den Renderer (engine/gfx): Direct3D 9 oder GDI, Alt+Enter schaltet ins Vollbild.
+    DisplayControl display(opt);
+    std::unique_ptr<Renderer> renderer = display.open(window);
     Clock clock;
     double last = 0;
     bool shot_done = false;
@@ -52,9 +56,18 @@ int run_image_view(const Options& opt, const char* title, const std::function<bo
         const double dt = (std::min)(0.1, now - last);
         last = now;
         if (!frame(screen, window, dt)) break;
-        window.present(screen);
-        if (!opt.shot_path.empty() && !shot_done && now >= opt.shot_at) {
-            save_bmp(opt.shot_path, screen);
+        display.handle_toggle(window, *renderer);
+        const bool want_shot = !opt.shot_path.empty() && !shot_done && now >= opt.shot_at;
+        Image shot;
+        if (renderer->begin_frame(0xff000000u)) {
+            renderer->present_image(screen);
+            renderer->end_frame(want_shot ? &shot : nullptr);
+        } else {
+            Sleep(20);
+            continue;
+        }
+        if (want_shot) {
+            save_bmp(opt.shot_path, shot.empty() ? screen : shot);
             log_line("Bild gespeichert: %s", opt.shot_path.c_str());
             shot_done = true;
             if (opt.quit_after <= 0) break;
