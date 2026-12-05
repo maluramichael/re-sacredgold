@@ -44,7 +44,7 @@ bool save_load_order(const std::string& mods_dir, const std::vector<LauncherMod>
 size_t move_mod(std::vector<LauncherMod>& mods, size_t index, int delta);
 
 // Ein Konflikt zwischen aktiven Mods: what wie im Log der Engine ("textures/UI_MAIN_SKY", "text/us: 1043",
-// "tables/Weapon 7901.price", "netscript bin/netscript: Name"), winner/loser als Namen der Mods.
+// "tables/weapon 7901.price", "netscript bin/netscript: Name"), winner/loser als Namen der Mods.
 struct LauncherConflict {
     std::string what;
     std::string winner;

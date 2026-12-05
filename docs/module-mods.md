@@ -8,7 +8,7 @@ Alles hier ist eigene Festlegung der Engine; das Original kennt keine Mods (open
 
 | Datei | Inhalt |
 |---|---|
-| `engine/mods/mod_set.h/.cpp` | `ModSet`: liest `load_order.txt`, `mod.ini`, durchsucht die Mod-Ordner, führt Texturen, Modelle, Töne, Texte, Tabellenzellen und Skriptdateien nach Priorität zusammen, sammelt Konflikte; `active_mods()`/`set_active_mods()`; Leser für INI, Textdateien, CSV, Zahlen; `kEngineVersion`, `compare_versions` |
+| `engine/mods/mod_set.h/.cpp` | `ModSet`: liest `load_order.txt`, `mod.ini`, durchsucht die Mod-Ordner, führt Texturen, Modelle, Töne, Texte, Tabellenzellen und Skriptdateien nach Priorität zusammen, sammelt Konflikte; `active_mods()`/`set_active_mods()`; Leser für INI, Textdateien, CSV, Zahlen; `kEngineVersion`, `compare_versions`. Für den Launcher (`docs/launcher.md`) zusätzlich `load_lines` (Reihenfolge aus Zeilen), `conflict_list` (Konflikte zerlegt), `script_dirs`, `read_mod_info`, `mod_folder_path` |
 | `engine/core/image_file.h/.cpp` | TGA- und PNG-Leser (eigenes Inflate aus `core/inflate`), Größe aus dem Kopf, TGA- und PNG-Schreiber für Tests, CRC-32 |
 | `engine/gamedata/table_fields.h/.cpp` | benannte Felder von Items/Weapon/Creature, Auswertung einer Zelle, Anwenden der Mod-Zeilen |
 | `engine/script/assembler.h/.cpp` | NetScript-Assembler: Textform des Disassemblers zurück in Bytecode |

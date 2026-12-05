@@ -27,6 +27,7 @@ Work started on 5 December 2026. Every major file format is read and checked aga
 - **Renderer:** Direct3D 9, loaded at run time, with a GDI fallback. Both paths give the same pixels; any resolution up to 3840x2160 and 21:9, window, borderless and exclusive full screen, switchable at run time with Alt+Enter.
 - **Installer:** `re-sacredgold-setup.exe` finds the GOG installation, checks it by SHA256, installs for the current user without admin rights and uninstalls cleanly.
 - **Mods:** mod folders with a load order and a `mod.ini` overlay whole files or single archive entries as loose files: textures (PNG and TGA through the engine's own readers), models, sounds, texts, table rows of items, weapons and creatures, and single NetScript functions through a small assembler that reads the disassembler's text back (all 18,768 functions of a script tree round-trip byte for byte). Conflicts are reported in the log. See [Modding](#modding).
+- **Launcher and mod manager:** `re-sacredgold-launcher.exe` switches mods on and off, orders them, installs them from .zip files (own ZIP reader with path checks), shows every conflict between the active mods with its winner and marks mods that need a newer engine; it also sets resolution, window mode, renderer, UI scale and VSync in `sacred.ini` and starts the game. The setup puts it into the Start menu. See [Launcher and mod manager](#launcher-and-mod-manager).
 
 - **Playing:** the world runs on Direct3D 9 at 370 to 490 frames per second in 1080p (330 to 470 in 4K with the default zoom), sectors and textures stream in the background. The Seraphim starts in the chapel where the start script puts her and walks by left click with path finding; the camera follows.
 
@@ -37,7 +38,7 @@ Work started on 5 December 2026. Every major file format is read and checked aga
 - **Rules:** character values and levels, hit chance and damage by damage type and resistance, experience for kills, creature values, item inheritance, loot and trade prices, checked against values from the sources (113 checks); the random numbers behave like the original's. Not yet wired into the game.
 - **Test scripts:** `sacred.exe -script "await menu; +500:click campaign; +800:hero 1; +300:click start; await game; +3000:shot a.bmp; quit"` drives the whole session with clicks, keys and screenshots, reproducibly.
 
-Next: the launcher with a mod manager, combat in the game, dialogues and the quest book, saving. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess.
+Next: combat in the game, dialogues and the quest book, saving. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess.
 
 ## Screenshots
 
@@ -58,8 +59,8 @@ All images are rendered by this engine from the original game files.
 | The Seraphim in front of the monastery chapel, world and hero over Direct3D 9 at 1920x1080 | Click to walk: path finding over the cell grid, the camera follows |
 | ![Main menu](docs/images/ui-main-menu-1080p.png) | ![Hero choice](docs/images/ui-hero-choice-underworld.png) |
 | Main menu at 1920x1080 with the original fonts, animated water and menu music; the side margins are filled with a blurred copy | Hero choice in the Underworld look: all eight classes as animated models, dark until chosen as in the original, stats from the hero templates |
-| ![Main menu with the example mod](docs/images/mod-example.png) | |
-| The example mod from `mods-example/`: a hand-made evening sky replaces `UI_MAIN_SKY.TGA`, the first menu entry comes from the mod's text file | |
+| ![Main menu with the example mod](docs/images/mod-example.png) | ![Launcher](docs/images/launcher.png) |
+| The example mod from `mods-example/`: a hand-made evening sky replaces `UI_MAIN_SKY.TGA`, the first menu entry comes from the mod's text file | The launcher with the example mod installed from a .zip and two test mods: three conflicts with their winner, one mod needs a newer engine |
 | ![Underworld menu at 21:9](docs/images/ui-main-menu-underworld-21x9.png) | ![Options](docs/images/ui-options.png) |
 | The Underworld main menu at 2560x1080 | Options: resolution, window mode, VSync, UI scale and music volume, applied without restart |
 | ![Inside the chapel](docs/images/game-chapel.png) | ![Occlusion](docs/images/game-occlusion-tree.png) |
@@ -91,7 +92,7 @@ Requires Visual Studio 2022 with the v141 toolset and "C++ Windows XP Support fo
 pwsh -File tools/build.ps1
 ```
 
-This builds `sacred.exe`, `sacred_test.exe` and `re-sacredgold-setup.exe` into `.local/bin` and runs the tests against the game data in `.local/game`. You need your own copy of Sacred Gold (the GOG release 2.28 is the tested one); no game files are part of this repository.
+This builds `sacred.exe`, `sacred_test.exe`, `re-sacredgold-launcher.exe` and `re-sacredgold-setup.exe` into `.local/bin` and runs the tests against the game data in `.local/game`. You need your own copy of Sacred Gold (the GOG release 2.28 is the tested one); no game files are part of this repository.
 
 `sacred.exe` starts the game: logos, main menu, hero choice, loading, intro and the game (left click walks, Esc opens the in-game menu):
 
@@ -108,6 +109,19 @@ sacred.exe -data "<path to Sacred Gold>" -preview game
 ```
 
 Viewers: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]` (the hero in the world, left click walks, mouse wheel zooms), `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <name>]`, `textures [-gallery <n>]`, `audio [-sound <n>] [-music <file>]`, `movie [-movie <name>]`, `gfx`, `help` lists them all. Common options: `-res 1920x1080`, `-renderer d3d9|gdi`, `-fullscreen`, `-vsync 0|1`, `-shot out.bmp -shot-at 2`, `-background` (window behind all others, no focus, no sound).
+
+## Launcher and mod manager
+
+![Launcher](docs/images/launcher.png)
+
+`re-sacredgold-launcher.exe` sits next to the engine; the setup points the Start menu and desktop shortcuts at it (plus a "re-sacredgold (direct)" entry for the engine alone).
+
+- **Mods:** every folder in `mods` is listed with name, version and author from its `mod.ini`. The check box switches a mod on or off, "Move up" and "Move down" set the order (the top one wins). Mods whose `min_engine` is newer than the engine are shown in red. Below the list: the description of the selected mod and every conflict between the active mods (textures, models, sounds, texts, table cells, files and NetScript functions), worked out with the engine's own mod code.
+- **Install .zip...** unpacks a mod with the launcher's own ZIP reader and the engine's inflate. Archives with `..`, absolute paths, drive letters or device names are refused as a whole before anything is written, and every entry is checked by CRC-32 first. "Open folder" opens the mods folder.
+- **Display:** resolution (the monitor's modes or any typed size), window, borderless or exclusive full screen, renderer, UI scale and VSync, saved to the same `sacred.ini` the in-game options use.
+- **Play** saves `mods/load_order.txt` (switched-off mods stay in it as `# folder` comments, which the engine skips), `sacred.ini` and `launcher.ini`, then starts the engine with `-data` and `-mods`. The launcher closes or stays open, as you choose.
+
+The game folder comes from `-data`, the setup's uninstall entry or the GOG registry key, and is checked like in the setup. Details (German): [docs/launcher.md](docs/launcher.md).
 
 ## Modding
 
@@ -142,7 +156,7 @@ Put a `mods` folder next to `sacred.exe` (or pass `-mods <folder>`), one subfold
 | `engine/audio` | sound archive, decoders, mixer, DirectSound |
 | `engine/video` | movies over DirectShow |
 | `engine/gfx`, `engine/platform` | renderer (Direct3D 9, GDI), window |
-| `app`, `setup`, `tests` | `sacred.exe`, the installer, the test program |
+| `app`, `launcher`, `setup`, `tests` | `sacred.exe`, the launcher with the mod manager, the installer, the test program |
 
 ## Sources
 
