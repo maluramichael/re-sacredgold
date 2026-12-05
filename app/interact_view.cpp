@@ -1,0 +1,267 @@
+#include "interact_view.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "gfx/renderer.h"
+#include "ui/widgets.h"
+
+namespace sacred {
+namespace {
+
+const float kWindowW = 640.0f;  // OpenSacred "The window's layout"
+const float kLine = 25.0f;
+const uint32_t kNameColor = 0xFFFFFF80u;
+const uint32_t kButtonColor = 0xFF00FF00u;
+const uint32_t kButtonHover = 0xFFFFFF00u;
+
+TextStyle window_style() {
+    TextStyle st = style_font1();
+    st.size = 19;
+    return st;
+}
+
+// Bildschirmrechteck in virtuelle Koordinaten des mittigen Rechtecks (für Ui::fill).
+RectF to_virtual(const Ui& ui, float x0, float y0, float x1, float y1) {
+    const UiScale& s = ui.scale();
+    return RectF{(x0 - s.off_x) / s.scale, (y0 - s.off_y) / s.scale, (x1 - x0) / s.scale, (y1 - y0) / s.scale};
+}
+
+}  // namespace
+
+InteractHover InteractView::pick(const interact::Interaction& in, game::GameSession& s,
+                                 const std::vector<scene::ActorHit>& hits, float mx, float my,
+                                 const game::CellPos* cell) const {
+    InteractHover best;
+    auto wanted = [&](const scene::ActorHit& h) {
+        if (h.kind == scene::ActorHit::Creature) {
+            for (const game::Creature& c : s.population().creatures())
+                if (c.id == h.id) return !c.gone && !in.talk_of(c).empty();
+            return false;
+        }
+        if (h.kind == scene::ActorHit::Object) {
+            for (const game::WorldObject& o : s.population().objects())
+                if (o.id == h.id) return in.usable_object(o);
+        }
+        return false;
+    };
+    for (const ItemLabel& l : labels_)
+        if (mx >= l.x0 && mx <= l.x1 && my >= l.y0 && my <= l.y1 && in.ground_item(l.id)) {
+            best.kind = scene::ActorHit::Object;
+            best.id = l.id;
+            best.x0 = l.x0;
+            best.y0 = l.y0 + 20.0f;
+            best.x1 = l.x1;
+            best.y1 = l.y1;
+            return best;
+        }
+    // Später gezeichnete Modelle liegen vorn.
+    for (auto it = hits.rbegin(); it != hits.rend(); ++it) {
+        const scene::ActorHit& h = *it;
+        if (mx < h.x0 || mx > h.x1 || my < h.y0 || my > h.y1 || !wanted(h)) continue;
+        best.kind = h.kind;
+        best.id = h.id;
+        best.x0 = h.x0;
+        best.y0 = h.y0;
+        best.x1 = h.x1;
+        best.y1 = h.y1;
+        return best;
+    }
+    if (!cell) return best;
+    for (const scene::ActorHit& h : hits) {
+        if (!wanted(h)) continue;
+        bool same = false;
+        if (h.kind == scene::ActorHit::Creature) {
+            for (const game::Creature& c : s.population().creatures())
+                if (c.id == h.id) same = c.cell_x() == cell->x && c.cell_y() == cell->y;
+        } else {
+            for (const game::WorldObject& o : s.population().objects())
+                if (o.id == h.id) {
+                    const int ox = o.has_point ? game::unit_to_cell(o.px) : o.cx;
+                    const int oy = o.has_point ? game::unit_to_cell(o.py) : o.cy;
+                    same = std::abs(ox - cell->x) <= 0 && std::abs(oy - cell->y) <= 0;
+                }
+        }
+        if (same) {
+            best.kind = h.kind;
+            best.id = h.id;
+            best.x0 = h.x0;
+            best.y0 = h.y0;
+            best.x1 = h.x1;
+            best.y1 = h.y1;
+        }
+    }
+    return best;
+}
+
+bool InteractView::click(interact::Interaction& in, const InteractHover& h) const {
+    if (h.kind == scene::ActorHit::Creature) return in.click_creature(h.id);
+    if (h.kind == scene::ActorHit::Object) return in.click_object(h.id);
+    return false;
+}
+
+void InteractView::draw_label(Ui& ui, const std::string& s, float sx, float sy, uint32_t color, float size) {
+    if (s.empty() || !ui.renderer()) return;
+    TextStyle st = style_font1();
+    st.size = size;
+    st.color = color;
+    st.outline = 0xFF000000u;
+    st.outline_width = 1.2f;
+    ui.painter().draw(ui.renderer(), s, st, ui.scale().scale, sx, sy, TextAlign::Center);
+}
+
+void InteractView::draw_window(Ui& ui, interact::Interaction& in, game::GameSession& s, const UiInput& input,
+                               bool* used) {
+    const interact::DialogWindow& w = in.window();
+    const float sc = ui.scale().scale;
+    const TextStyle st = window_style();
+    const float text_w = kWindowW - 16.0f;
+    // Text: Name (ohne Popup), zwei Zeilenumbrüche, die Texte in Reihenfolge (0x6E70D0).
+    std::string body;
+    for (size_t i = 0; i < w.text_keys.size(); ++i) {
+        if (i) body += "\n";
+        body += in.display_text(w.text_keys[i]);
+    }
+    while (!body.empty() && body.front() == '\n') body.erase(body.begin());
+    std::string name;
+    if (w.speaker) {
+        for (const game::Creature& c : s.population().creatures())
+            if (c.id == w.speaker) name = in.creature_name(c);
+    }
+    std::vector<TextLine> lines = ui.painter().wrap(body, st, sc, text_w * sc);
+    const float name_h = name.empty() ? 0.0f : 2.0f * kLine;
+    // Knöpfe: die ersten vier, je Beschriftungsbreite; Zeilen nach Summe (32 + w) / W + 1.
+    std::vector<std::string> labels;
+    std::vector<float> widths;
+    for (size_t i = 0; i < w.buttons.size() && i < 4; ++i) {
+        labels.push_back(in.display_text(w.buttons[i].label_key));
+        widths.push_back(ui.text_width(labels.back(), st));
+    }
+    float sum = 0;
+    for (float x : widths) sum += 32.0f + x;
+    const int rows = labels.empty() ? 0 : int(sum / kWindowW) + 1;
+    const float text_h = float(lines.size()) * kLine + 12.0f;
+    const float h = 8.0f + name_h + text_h + float(rows) * (kLine + 4.0f) + 8.0f;
+    const RectF box{512.0f - kWindowW * 0.5f, 384.0f - h * 0.5f, kWindowW, h};
+    ui.fill(box, 0xA0000000u);  // schwarz, Alpha 160/255
+    const uint32_t edge = 0xFFB08A3Cu;
+    ui.fill(RectF{box.x - 3, box.y - 3, box.w + 6, 2}, edge);
+    ui.fill(RectF{box.x - 3, box.y + box.h + 1, box.w + 6, 2}, edge);
+    ui.fill(RectF{box.x - 3, box.y - 3, 2, box.h + 6}, edge);
+    ui.fill(RectF{box.x + box.w + 1, box.y - 3, 2, box.h + 6}, edge);
+    float y = box.y + 8.0f + st.size;
+    if (!name.empty()) {
+        TextStyle ns = st;
+        ns.color = kNameColor;
+        ui.text(name, ns, box.x + 8.0f, y);
+        y += name_h;
+    }
+    const RectF tl = ui.screen(RectF{box.x + 8.0f, y, text_w, 1});
+    ui.painter().draw_lines(ui.renderer(), lines, st, sc, tl.x, tl.y, kLine * sc, text_w * sc, true);
+    y += text_h;
+    // Knopfzeile: freie Breite gleichmäßig vor, zwischen und hinter den Beschriftungen (W - Summe w) / (n + 1).
+    if (!labels.empty()) {
+        float wsum = 0;
+        for (float x : widths) wsum += x;
+        const float gap = (kWindowW - wsum) / float(labels.size() + 1);
+        float x = box.x + gap;
+        for (size_t i = 0; i < labels.size(); ++i) {
+            const RectF hit{x - 6.0f, y - st.size, widths[i] + 12.0f, st.size + 8.0f};
+            const bool hover = ui.hover(hit);
+            TextStyle bs = st;
+            bs.color = hover ? kButtonHover : kButtonColor;
+            ui.text(labels[i], bs, x, y);
+            if (hover && input.mouse_pressed) {
+                *used = true;
+                in.choose(int(i));
+                return;
+            }
+            x += widths[i] + gap;
+        }
+    } else if (input.mouse_pressed) {
+        *used = true;
+        in.dismiss();
+    }
+    if (input.mouse_pressed && ui.hover(box)) *used = true;
+}
+
+bool InteractView::frame(Ui& ui, interact::Interaction& in, game::GameSession& s, const game::View& view,
+                         const std::vector<scene::ActorHit>& hits, const InteractHover& hover, const UiInput& input) {
+    bool used = false;
+    const float sc = ui.scale().scale;
+    // Schilder der liegenden Gegenstände.
+    labels_.clear();
+    for (const scene::ActorHit& h : hits) {
+        if (h.kind != scene::ActorHit::Object) continue;
+        const interact::GroundItem* g = in.ground_item(h.id);
+        if (!g) continue;
+        const std::string name = in.item_name(g->item);
+        TextStyle st = style_font7();
+        st.size = 14;
+        st.color = g->item.gold > 0 ? 0xFFFFD040u : 0xFFFFFFFFu;
+        const float sx = float(view.screen_x(h.foot_x)), sy = float(view.screen_y(h.foot_y));
+        const float wv = ui.text_width(name, st) + 10.0f;
+        const RectF v = to_virtual(ui, sx, sy, sx, sy);
+        const RectF box{v.x - wv * 0.5f, v.y - 22.0f, wv, 18.0f};
+        const bool lit = hover.kind == scene::ActorHit::Object && hover.id == h.id;
+        ui.fill(box, lit ? 0xD0303030u : 0xA0000000u);
+        ui.text(name, st, v.x, v.y - 8.0f, TextAlign::Center);
+        const RectF scr = ui.screen(box);
+        labels_.push_back(ItemLabel{h.id, scr.x, scr.y, scr.x + scr.w, scr.y + scr.h});
+    }
+    // Dialogsymbol über Kreaturen mit Dialog (OpenSacred "The icons over the creatures": 8, 13, 126 ohne Bild);
+    // eigene Festlegung: ein gelbes Ausrufezeichen statt der Bilder NPC_DIALOG_*.
+    for (const scene::ActorHit& h : hits) {
+        if (h.kind != scene::ActorHit::Creature) continue;
+        for (const game::Creature& c : s.population().creatures())
+            if (c.id == h.id && in.talk_icon(c) >= 0) draw_label(ui, "!", (h.x0 + h.x1) * 0.5f, h.y0 - 4.0f * sc, 0xFFFFFF40u, 26);
+    }
+    // Name unter dem Zeiger.
+    if (hover.valid() && !in.window_open() && !in.ground_item(hover.id)) {
+        std::string name;
+        if (hover.kind == scene::ActorHit::Creature) {
+            for (const game::Creature& c : s.population().creatures())
+                if (c.id == hover.id) name = in.creature_name(c);
+        } else {
+            for (const game::WorldObject& o : s.population().objects())
+                if (o.id == hover.id) name = in.object_name(o);
+        }
+        draw_label(ui, name, (hover.x0 + hover.x1) * 0.5f, hover.y0 - 22.0f * sc, 0xFFFFFFFFu, 17);
+    }
+    // Meldungszeilen (InfoPlayer 0 bis 3) oben, Sprechblasen über ihrer Kreatur.
+    float line_y = 120.0f;
+    for (const interact::InfoLine& l : in.info_lines()) {
+        const std::string t = in.display_text(l.key);
+        bool over = false;
+        if (l.creature) {
+            for (const scene::ActorHit& h : hits)
+                if (h.kind == scene::ActorHit::Creature && h.id == l.creature) {
+                    const RectF v = to_virtual(ui, h.x0, h.y0 - 60.0f * sc, h.x1, h.y0 - 30.0f * sc);
+                    const float wv = (std::min)(360.0f, ui.text_width(t, style_font1()) + 16.0f);
+                    ui.fill(RectF{v.x + v.w * 0.5f - wv * 0.5f, v.y, wv, 26}, 0xC0000000u);
+                    draw_label(ui, t, (h.x0 + h.x1) * 0.5f, h.y0 - 40.0f * sc, 0xFFFFFFFFu, 16);
+                    over = true;
+                }
+        }
+        if (!over) {
+            TextStyle st = style_font1();
+            st.outline = 0xFF000000u;
+            ui.text(t, st, 512, line_y, TextAlign::Center);
+            line_y += 22;
+        }
+    }
+    // Ablage: Gold und Zahl der Gegenstände (bis das Paket hud das Inventar zeigt).
+    {
+        TextStyle st = style_font7();
+        st.size = 15;
+        st.outline = 0xFF000000u;
+        char buf[96];
+        std::snprintf(buf, sizeof(buf), "Gold %lld   Gegenstände %zu   Quests %zu", (long long)in.bag().gold(),
+                      in.bag().items().size(), in.journal().open_count());
+        ui.text(buf, st, 8, 760, TextAlign::Left, 1.0f, Anchor::BottomLeft);
+    }
+    if (in.window_open()) draw_window(ui, in, s, input, &used);
+    return used;
+}
+
+}  // namespace sacred

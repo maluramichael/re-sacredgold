@@ -1,0 +1,57 @@
+#pragma once
+// Darstellung der Interaktion im Spiel (Paket interact, docs/module-interact.md): Treffertest des Mauszeigers auf
+// Kreaturen, Behälter, Türen und liegende Gegenstände (Rahmen der gezeichneten Modelle, sonst die Zelle), Name
+// unter dem Zeiger, Dialogsymbol über sprechbereiten Kreaturen, Dialogfenster mit Sprecher, Text und Knöpfen,
+// Meldungszeilen und Sprechblasen, Gold und Gegenstände der Ablage. Liest den Zustand von interact::Interaction
+// und gibt Klicks dorthin.
+//
+// Fenster nach OpenSacred docs/re/netscript.md "The window's layout" (dort am Code und an Bildern belegt): 640
+// breit, Text in der Breite 624 im Blocksatz, Zeilen zu 25, Name in 0xFFFFFF80, Texte weiß, Knöpfe grün und unter
+// dem Zeiger gelb, Knopfzeile gleichmäßig verteilt, Grund schwarz mit Alpha 160, mittig auf (512, 384). Eigene
+// Festlegung: ohne Bildnis und ohne die Randbilder 21, 34 und 55 (ein schmaler goldener Rand statt dessen).
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "game/game.h"
+#include "interact/interaction.h"
+#include "scene/actor_scene.h"
+#include "ui/ui.h"
+
+namespace sacred {
+
+struct InteractHover {
+    scene::ActorHit::Kind kind = scene::ActorHit::Hero;  // Hero = nichts
+    uint32_t id = 0;
+    float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    bool valid() const { return kind != scene::ActorHit::Hero; }
+};
+
+class InteractView {
+public:
+    // Ziel unter dem Bildschirmpunkt: der zuletzt gezeichnete Rahmen, der ihn enthält (vorderstes Modell), nur
+    // Kreaturen mit Dialog und benutzbare Objekte; sonst eine solche Kreatur oder ein solches Objekt in der Zelle
+    // cell (falls gültig).
+    InteractHover pick(const interact::Interaction& in, game::GameSession& s, const std::vector<scene::ActorHit>& hits,
+                       float mx, float my, const game::CellPos* cell) const;
+    // Klick auf das Ziel; false, wenn es nichts zu tun gab.
+    bool click(interact::Interaction& in, const InteractHover& h) const;
+
+    // Zeichnet die Überlagerung und bedient das Dialogfenster (Knöpfe). Gibt true zurück, wenn ein Druck auf das
+    // Fenster fiel.
+    // Liegende Gegenstände tragen ihren Namen am Boden (eigene Festlegung, wie das Original mit gehaltener Alt-Taste);
+    // die Schilder sind zugleich Trefferflächen.
+    bool frame(Ui& ui, interact::Interaction& in, game::GameSession& s, const game::View& view,
+               const std::vector<scene::ActorHit>& hits, const InteractHover& hover, const UiInput& input);
+
+private:
+    struct ItemLabel {
+        uint32_t id = 0;
+        float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    };
+    std::vector<ItemLabel> labels_;
+    void draw_window(Ui& ui, interact::Interaction& in, game::GameSession& s, const UiInput& input, bool* used);
+    void draw_label(Ui& ui, const std::string& s, float sx, float sy, uint32_t color, float size);
+};
+
+}  // namespace sacred

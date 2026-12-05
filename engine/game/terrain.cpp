@@ -85,7 +85,15 @@ bool Terrain::cell_walkable(const Cell* c) {
     return nib != 1 && nib != 2 && !(c->flags & 0x08);
 }
 
-bool Terrain::walkable(int cx, int cy, int floor) { return cell_walkable(level_cell(cx, cy, floor)); }
+bool Terrain::walkable(int cx, int cy, int floor) {
+    const Cell* c = level_cell(cx, cy, floor);
+    if (!cell_walkable(c)) return false;
+    if (doors_) {
+        const int s = doors_->door_state(cx, cy, floor);
+        if (s >= 0) return s == 1;
+    }
+    return true;
+}
 
 double Terrain::interpolate(const int8_t h[4], double fx, double fy, double scale) {
     // Rautenmitte bei fx = fy = 0,5; dx in Einheiten von 48 Pixeln (rechts positiv), dy von 24 (unten positiv).

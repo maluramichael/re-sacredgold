@@ -72,9 +72,21 @@ public:
     // Zustand des Gebäudes (Static-Index), Vorgabe 1 (draußen, Triggers.PAK hat überall 1).
     uint16_t building_state(uint32_t building) const;
     const std::map<uint32_t, uint16_t>& building_states() const { return states_; }
+    // Erweiterung Paket interact: Gebäudezustand aus SetTriggerState mit Zelle (OpenSacred docs/re/netscript.md
+    // "Order traps": das Wort ersetzt den Zustand wie die Schritte des Helden).
+    void set_building_state(uint32_t building, uint16_t state) { states_[building] = state; }
 
     // Standhöhe des Helden in Modelleinheiten (zweite Eckhöhen * 2,5 plus Stockwerkshöhe).
     double hero_height();
+
+    // Erweiterung Paket interact: Zellen, die der Held seit dem letzten Abholen beim Laufen betreten hat (mit der
+    // Ebene nach dem Betreten), für die Auslöseflächen der Skripte. place_hero (Teleport) trägt nichts ein: ein
+    // Teleport löst keinen Auslöser aus (OpenSacred docs/re/netscript.md "Base triggers", im Original gesehen).
+    std::vector<CellPos> take_entered_cells() {
+        std::vector<CellPos> r;
+        r.swap(entered_cells_);
+        return r;
+    }
 
 private:
     void entered(const CellPos& prev);
@@ -84,6 +96,7 @@ private:
     Hero hero_;
     Path last_path_;
     std::map<uint32_t, uint16_t> states_;
+    std::vector<CellPos> entered_cells_;
 };
 
 // Kamera der Schrägansicht: Weltpixel in der Bildmitte, Zoom (1 = ein Texel je Pixel wie das Original bei 1),

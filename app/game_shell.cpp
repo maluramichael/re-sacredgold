@@ -34,6 +34,8 @@
 #include "game/session.h"
 #include "gamedata/gamedata.h"
 #include "gfx/renderer.h"
+#include "interact/interaction.h"
+#include "interact_view.h"
 #include "model/mdl.h"
 #include "model/render.h"
 #include "net_play.h"
@@ -153,6 +155,10 @@ private:
     std::unique_ptr<game::GameSession> session_;
     std::unique_ptr<scene::WorldScene> scene_;
     std::unique_ptr<scene::ActorScene> actors_;
+    // Paket interact: Klicks auf Kreaturen und Objekte, Dialoge, Auslöser, Behälter (docs/module-interact.md).
+    std::unique_ptr<interact::Interaction> interact_;
+    InteractView interact_view_;
+    InteractHover hover_;
     int load_phase_ = 0;
     game::View view_;
     double zoom_base_ = 1;
@@ -483,6 +489,7 @@ void GameShell::frame_loading() {
 void GameShell::leave_game() {
     actors_.reset();
     scene_.reset();
+    interact_.reset();  // hängt an der Sitzung
     session_.reset();
     load_phase_ = 0;
 }
@@ -497,7 +504,23 @@ void GameShell::frame_game(const UiInput& in, double dt) {
 
     auto click_at = [&](double mx, double my) {
         game::CellPos c;
-        if (!game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c)) return false;
+        const bool have_cell = game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c);
+        if (interact_) {
+            // Ein Fenster offen: der Held handelt auf keinen Klick in die Welt (OpenSacred, im Original gesehen).
+            if (interact_->blocks_world()) return false;
+            const InteractHover h = interact_view_.pick(*interact_, s, actors_->hits(), float(mx), float(my),
+                                                        have_cell ? &c : nullptr);
+            if (h.valid() && interact_view_.click(*interact_, h)) {
+                log_line("Klick %.0f,%.0f -> %s %u", mx, my, h.kind == scene::ActorHit::Creature ? "Kreatur" : "Objekt",
+                         h.id);
+                return true;
+            }
+            if (!have_cell) return false;
+            const bool ok = interact_->click_cell(c);
+            log_line("Klick %.0f,%.0f -> Zelle %d,%d Ebene %d: %s", mx, my, c.x, c.y, c.floor, ok ? "Weg" : "kein Weg");
+            return ok;
+        }
+        if (!have_cell) return false;
         const bool ok = g.walk_to_cell(c);
         log_line("Klick %.0f,%.0f -> Zelle %d,%d Ebene %d: %s", mx, my, c.x, c.y, c.floor, ok ? "Weg" : "kein Weg");
         return ok;
@@ -534,7 +557,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             press_time_ = game_time_;
             reorder_ = 0;
             click_at(in.mouse_x, in.mouse_y);
-        } else if (left && game_time_ - press_time_ > 0.4) {
+        } else if (left && game_time_ - press_time_ > 0.4 && !(interact_ && interact_->pending() != interact::ActionKind::None)) {
             reorder_ -= dt;
             if (reorder_ <= 0) {
                 reorder_ = 0.1;
@@ -553,9 +576,13 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             flow_.escape();
             esc_used = true;
         }
+        // Enter: erster Knopf des Dialogfensters bzw. Fenster ohne Knöpfe schließen (vermutet, OpenSacred: zwei
+        // Methoden des Fensters führen den ersten oder zweiten Knopf aus).
+        if (interact_ && interact_->window_open() && in.key_enter) interact_->choose(0);
         game_time_ += dt;
         const Clock tu;
-        s.update(dt);
+        if (!interact_ || !interact_->paused()) s.update(dt);
+        if (interact_) interact_->update(dt);
         t_update_ += tu.seconds() * 1000.0;
         for (const game::MusicRequest& m : s.host().take_music()) play_music(m);
         for (const std::string& snd : s.host().take_sounds()) (void)snd;  // Töne nach Namen: Tabelle offen
@@ -581,8 +608,19 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         const Clock tr;
         scene_->render(view_, game_time_, objects);
         t_render_ += tr.seconds() * 1000.0;
-        r_->set_filter(TextureFilter::Linear);
-        net_->draw_overlay(*r_, *game_ui_, fe_->ui_scale(r_->width(), r_->height()), s, view_, now_);
+        if (interact_ && flow_.state() == State::Playing) {
+            Ui& ui = *game_ui_;
+            ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+            r_->set_filter(TextureFilter::Linear);
+            if (in.mouse_x >= 0 && !interact_->window_open()) {
+                game::CellPos hc;
+                const bool hc_ok = game::screen_to_cell(s.terrain(), view_, in.mouse_x, in.mouse_y, g.hero().floor, hc);
+                hover_ = interact_view_.pick(*interact_, s, actors_->hits(), in.mouse_x, in.mouse_y, hc_ok ? &hc : nullptr);
+            } else {
+                hover_ = InteractHover();
+            }
+            interact_view_.frame(ui, *interact_, s, view_, actors_->hits(), hover_, in);
+        }
         if (flow_.state() == State::GameMenu) {
             Ui& ui = *game_ui_;
             ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
@@ -625,6 +663,7 @@ void GameShell::handle_requests() {
             game::SessionConfig cfg;
             cfg.hero = rq.hero;
             session_ = std::make_unique<game::GameSession>(vfs_, cfg);
+            interact_ = std::make_unique<interact::Interaction>(*session_);  // vor dem Laden: sieht das Startskript
             if (fe_->screen() != Screen::Loading) fe_->open(Screen::Loading);
             fe_->set_loading_progress(0);
             break;
