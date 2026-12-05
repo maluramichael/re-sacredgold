@@ -158,20 +158,21 @@ bool install(const std::wstring& game, bool desktop, std::wstring& err) {
         err = L"Could not write " + setup + L".";
         return false;
     }
-    // Icon aus dem Sacred.exe des Spielers, re-sacredgold bringt keins mit.
-    const std::wstring game_exe = game + (game.back() == L'\\' ? L"" : L"\\") + L"Sacred.exe";
-    const std::wstring icon = exists(game_exe) ? game_exe : exe;
+    // Eigenes Icon (app/sacred.ico, in Engine und Launcher als Ressource 1): man sieht an Verknüpfung und
+    // Apps-Eintrag, dass die eigene Engine startet und nicht das Original.
+    const std::wstring icon = exe;
+    const std::wstring launcher_icon = launcher;
     const std::wstring args = data_arg(game);
     const std::wstring menu = start_menu_dir();
     SHCreateDirectoryExW(nullptr, menu.c_str(), nullptr);
     // Startmenü und Desktop zeigen auf den Launcher (ohne Argumente: er liest SacredDir aus dem Apps-Eintrag und merkt
     // sich einen anders gewählten Ordner selbst), "re-sacredgold (direct)" startet die Engine wie bisher mit -data.
-    if (!make_link(menu + L"\\" + kLinkName, launcher, L"", dir, icon) ||
+    if (!make_link(menu + L"\\" + kLinkName, launcher, L"", dir, launcher_icon) ||
         !make_link(menu + L"\\" + kDirectLinkName, exe, args, dir, icon)) {
         err = L"Could not create the Start menu shortcuts.";
         return false;
     }
-    if (desktop && !make_link(desktop_link(), launcher, L"", dir, icon)) {
+    if (desktop && !make_link(desktop_link(), launcher, L"", dir, launcher_icon)) {
         err = L"Could not create the desktop shortcut.";
         return false;
     }
@@ -327,6 +328,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
     case WM_INITDIALOG: {
         SetWindowTextW(dlg, (L"re-sacredgold " + widen(RESACRED_VERSION) + L" Setup").c_str());
+        SendMessageW(dlg, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1))));
         std::wstring game = reg_get(L"SacredDir");
         if (game.empty()) game = find_gog_dir();
         SetDlgItemTextW(dlg, IDC_GAME, game.c_str());

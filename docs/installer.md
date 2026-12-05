@@ -13,6 +13,10 @@ Meilenstein 16. Übernommen vom Setup in re-silver (Schwesterprojekt desselben A
 
 Still für Tests: `re-sacredgold-setup.exe /S /game <ordner> [/desktop] [/force]` und `/S /uninstall`. Exitcodes 0 ok, 1 Fehler, 2 unbekannte Fassung ohne `/force`, 3 keine Spieldaten. Protokoll immer in `%TEMP%\re-sacredgold-setup.log`. Versionsnummer: `pwsh -File tools/build.ps1 -Version 0.1.0`.
 
+## Icon
+
+Eigenes Icon `app/sacred.ico` (gezeichnet von `tools/make-icon.ps1`, Vorlage re-silver): dunkle Kachel, goldenes "S", rotes "re"-Abzeichen wie in allen re-Projekten, bei 16 und 24 px nur "re". Steckt als Ressource 1 in Engine, Launcher und Setup; das Fenster der Engine lädt es als Klassen-Icon (Titelleiste, Taskleiste), Launcher und Setup setzen es per `WM_SETICON`. Startmenü-Verknüpfung auf den Launcher zeigt auf dessen Icon, "re-sacredgold (direct)" und der Apps-Eintrag auf das der Engine. Alle Größen als 32-Bit-BMP (rc.exe aus SDK 7.1A lehnt PNG-Stufen ab). Geprüft 05.12.2026: `ExtractIconEx` findet das Icon in allen drei Exes und in der installierten Engine und im Launcher, Verknüpfungen und `DisplayIcon` zeigen auf die eigenen Exes.
+
 ## Entscheidungen
 
 - **Pro Benutzer statt neben das Spiel:** Die Engine schreibt `sacred.log` (später Einstellungen und Spielstände) neben sich. Unter Program Files wäre das ohne Adminrechte nicht beschreibbar. Der Ordner des Spiels wird nur gelesen. Im Spielordner hieße die Engine außerdem fast wie das Original (`Sacred.exe`).

@@ -249,17 +249,18 @@ void paint_header(HWND dlg) {
     EndPaint(dlg, &ps);
 }
 
-void use_game_icon(HWND dlg, const std::wstring& game) {
-    const std::wstring exe = game + (!game.empty() && game.back() == L'\\' ? L"" : L"\\") + L"Sacred.exe";
-    HICON big = nullptr, small_icon = nullptr;
-    if (ExtractIconExW(exe.c_str(), 0, &big, &small_icon, 1) > 0) {
-        SendMessageW(dlg, WM_SETICON, ICON_BIG, LPARAM(big));
-        SendMessageW(dlg, WM_SETICON, ICON_SMALL, LPARAM(small_icon));
-        if (g.icon_big) DestroyIcon(g.icon_big);
-        if (g.icon_small) DestroyIcon(g.icon_small);
-        g.icon_big = big;
-        g.icon_small = small_icon;
-    }
+// Eigenes Icon (app/sacred.ico als Ressource 1, gezeichnet von tools/make-icon.ps1) statt des Icons aus dem
+// Sacred.exe des Spielers: man sieht sofort, dass die eigene Engine startet.
+void use_own_icon(HWND dlg) {
+    HINSTANCE inst = GetModuleHandleW(nullptr);
+    HICON big = static_cast<HICON>(LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXICON),
+                                              GetSystemMetrics(SM_CYICON), 0));
+    HICON small_icon = static_cast<HICON>(LoadImageW(inst, MAKEINTRESOURCEW(1), IMAGE_ICON,
+                                                     GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0));
+    if (big) SendMessageW(dlg, WM_SETICON, ICON_BIG, LPARAM(big));
+    if (small_icon) SendMessageW(dlg, WM_SETICON, ICON_SMALL, LPARAM(small_icon));
+    g.icon_big = big;
+    g.icon_small = small_icon;
 }
 
 // ---------- Spielordner ----------
@@ -281,7 +282,6 @@ void check_game(HWND dlg) {
     if (ansi != g.game_dir) {
         g.game_dir = ansi;
         load_header_image(g.game_ok ? ansi : std::string());
-        if (g.game_ok) use_game_icon(dlg, dir);
         RECT band = {0, 0, 440, 44};
         MapDialogRect(dlg, &band);
         RECT client;
@@ -696,6 +696,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_INITDIALOG: {
         SetWindowTextW(dlg, (std::wstring(kTitle) + L" " + from_ansi(RESACRED_VERSION)).c_str());
+        use_own_icon(dlg);
         init_list(dlg);
         collect_modes();
         show_settings(dlg);

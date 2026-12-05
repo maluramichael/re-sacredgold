@@ -1,0 +1,3 @@
+// Icon von sacred.exe (installiert als re-sacredgold.exe): Exe, Fenster, Taskleiste, Verknüpfung "direct".
+// Gezeichnet von tools/make-icon.ps1. ID 1: engine/platform/window.cpp lädt es als Klassen-Icon.
+1 ICON "sacred.ico"

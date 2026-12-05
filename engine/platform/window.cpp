@@ -44,6 +44,7 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
     wc.lpfnWndProc = &Window::window_proc;
     wc.hInstance = inst;
     wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    wc.hIcon = LoadIconA(inst, MAKEINTRESOURCEA(1));  // app/sacred.rc; fehlt in sacred_test (dann NULL)
     wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     wc.lpszClassName = kClassName;
     RegisterClassA(&wc);  // schlägt beim zweiten Fenster fehl, das ist in Ordnung
