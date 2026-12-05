@@ -20,7 +20,7 @@ Work started on 5 December 2026. Every major file format is read and checked aga
 - **Movies:** all ten WMV movies through DirectShow with sound, in the original's order (the start sequence was read from the executable).
 - **Renderer:** Direct3D 9, loaded at run time, with a GDI fallback. Both paths give the same pixels; any resolution up to 3840x2160 and 21:9, window, borderless and exclusive full screen, switchable at run time with Alt+Enter.
 - **Installer:** `re-sacredgold-setup.exe` finds the GOG installation, checks it by SHA256, installs for the current user without admin rights and uninstalls cleanly.
-- **Mods:** mod folders with a load order overlay the original files; replacing single textures, models, sounds, texts and table rows is planned.
+- **Mods:** mod folders with a load order and a `mod.ini` overlay whole files or single archive entries as loose files: textures (PNG and TGA through the engine's own readers), models, sounds, texts, table rows of items, weapons and creatures, and single NetScript functions through a small assembler that reads the disassembler's text back (all 18,768 functions of a script tree round-trip byte for byte). Conflicts are reported in the log. See [Modding](#modding).
 
 - **Playing:** the world runs on Direct3D 9 at 370 to 490 frames per second in 1080p (330 to 470 in 4K with the default zoom), sectors and textures stream in the background. The Seraphim starts in the chapel where the start script puts her and walks by left click with path finding; the camera follows.
 
@@ -38,6 +38,8 @@ All images are rendered by this engine from the original game files.
 | The Seraphim in front of the monastery chapel, world and hero over Direct3D 9 at 1920x1080 | Click to walk: path finding over the cell grid, the camera follows |
 | ![Main menu](docs/images/ui-main-menu-1080p.png) | ![Hero choice](docs/images/ui-hero-choice-underworld.png) |
 | Main menu at 1920x1080 with the original fonts, animated water and menu music; the side margins are filled with a blurred copy | Hero choice in the Underworld look: all eight classes as animated models, dark until chosen as in the original, stats from the hero templates |
+| ![Main menu with the example mod](docs/images/mod-example.png) | |
+| The example mod from `mods-example/`: a hand-made evening sky replaces `UI_MAIN_SKY.TGA`, the first menu entry comes from the mod's text file | |
 | ![Underworld menu at 21:9](docs/images/ui-main-menu-underworld-21x9.png) | ![Options](docs/images/ui-options.png) |
 | The Underworld main menu at 2560x1080 | Options: resolution, window mode, VSync, UI scale and music volume, applied without restart |
 | ![Inside the chapel](docs/images/game-chapel.png) | ![Occlusion](docs/images/game-occlusion-tree.png) |
@@ -79,12 +81,29 @@ sacred.exe -data "<path to Sacred Gold>" -preview game
 
 Viewers: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]` (the hero in the world, left click walks, mouse wheel zooms), `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <name>]`, `textures [-gallery <n>]`, `audio [-sound <n>] [-music <file>]`, `movie [-movie <name>]`, `gfx`, `help` lists them all. Common options: `-res 1920x1080`, `-renderer d3d9|gdi`, `-fullscreen`, `-vsync 0|1`, `-shot out.bmp -shot-at 2`, `-background` (window behind all others, no focus, no sound).
 
+## Modding
+
+Put a `mods` folder next to `sacred.exe` (or pass `-mods <folder>`), one subfolder per mod, and list the subfolders in `mods/load_order.txt`; the top line wins. A mod folder mirrors the game folder for whole files and takes loose files for single entries:
+
+| In the mod | Replaces |
+|---|---|
+| `textures/<NAME>.png` or `.tga` | the texture `<NAME>` in `texture.pak` |
+| `models/<NAME>.grn` | the model or motion `<NAME>` in `models.pak` |
+| `sounds/<number>.wav` or `.mp3` | that sound in `sound.pak` |
+| `text/us.txt` with `key=text` | strings in `global.res` |
+| `tables/Items.csv`, `Weapon.csv`, `Creature.csv` | single cells of those tables, columns by field name |
+| `netscript/<script folder>/*.nsa` | single NetScript functions by name, in the disassembler's text form |
+| `mod.ini` | name, version, author, description, minimum engine version |
+
+`sacred.log` lists the active mods, what they replace and every conflict. `sacred.exe -preview mods -tree bin/NetScript -function <name>` writes a script function as text to start from. Try the example mod with `sacred.exe -mods mods-example -preview menu`. Full guide (German): [docs/mods.md](docs/mods.md); technical notes: [docs/module-mods.md](docs/module-mods.md).
+
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `engine/core` | bytes, files, inflate, images, log |
+| `engine/core` | bytes, files, inflate, images (TGA and PNG readers), log |
 | `engine/assets` | PAK container, textures, virtual file system with mod overlay |
+| `engine/mods` | load order, `mod.ini`, loose files replacing single archive entries, texts, table rows and script functions |
 | `engine/world` | sectors, floor, statics, tiles, sprites, world drawing |
 | `engine/game`, `engine/scene` | game state (hero, walking, path finding) and drawing the world over the renderer |
 | `engine/ui` | fonts, widgets, main menu, hero choice, loading, options |

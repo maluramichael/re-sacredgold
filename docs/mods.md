@@ -1,34 +1,168 @@
-# Mod-Support
+# Mods für re-sacredgold
 
-Stand 05.12.2026, Entwurf. Umgesetzt ist nur die Überlagerung ganzer Dateien (`engine/assets/vfs`).
+Stand 05.12.2026 (Meilenstein 15). Diese Anleitung ist für Modder: welche Ordner, welche Formate, welche Regeln. Die Technik dahinter steht in `docs/module-mods.md`.
 
-Das Original kennt keine Überlagerung: Mods wie Raven Rock schreiben die Pfade in der Exe um (openheilig `formats/pak-containers.md`, "There is no DLC/ override in retail"). Unsere Engine bringt sie von sich aus mit.
+Das Original kennt keine Mods: Mods wie Raven Rock schreiben dort die Pfade in der Exe um (openheilig `formats/pak-containers.md`, "There is no DLC/ override in retail"). Unsere Engine bringt die Überlagerung von sich aus mit, ohne dass ein Archiv angefasst wird.
 
-## Ordner und Ladereihenfolge (umgesetzt)
+## Schnellstart
 
-- Neben `sacred.exe` liegt `mods/` (oder ein Ordner per `-mods <pfad>`).
-- `mods/load_order.txt` nennt je Zeile einen Unterordner, die oberste Zeile gewinnt. Leere Zeilen und Zeilen mit `#` am Anfang zählen nicht, fehlende Ordner werden übersprungen.
-- Jeder Mod-Ordner spiegelt das Spielverzeichnis: `mods/meinmod/bin/Balance.bin` ersetzt `bin/Balance.bin`, `mods/meinmod/PAK/texture.pak` ersetzt das ganze Archiv.
-- Test: `core_vfs_overlay` in `tests/test_core.cpp`.
+1. Neben `sacred.exe` einen Ordner `mods` anlegen (oder einen anderen Ordner mit `sacred.exe -mods <ordner>` angeben).
+2. Darin einen Ordner je Mod, z. B. `mods/meinmod/`.
+3. In `mods/load_order.txt` den Ordnernamen eintragen.
+4. Starten. `sacred.log` neben der Exe nennt die aktiven Mods, was sie ersetzen und jeden Konflikt.
 
-## Einzelne Einträge (geplant, Meilenstein 15)
+Ausprobieren mit dem Beispiel-Mod aus dem Repository (Abendhimmel im Hauptmenü, neuer Menütext, stärkere Startwaffe der Seraphim):
 
-Ganze Archive zu ersetzen ist für Mods unpraktisch (`texture.pak` hat 860 MB). Deshalb sollen Mods einzelne Einträge als lose Dateien mitbringen:
+```
+sacred.exe -mods <repo>/mods-example -preview menu
+```
 
-| Art | Ablage im Mod | Ersetzt |
+![Hauptmenü mit Beispiel-Mod](images/mod-example.png)
+
+## Ladereihenfolge: `load_order.txt`
+
+```
+# Kommentar
+meinmod
+grosser_mod
+D:/Spiele/Mods/geteilter_mod
+```
+
+- Eine Zeile je Mod-Ordner, relativ zum Mods-Ordner oder als voller Pfad.
+- **Die oberste Zeile gewinnt.** Liefern zwei Mods dasselbe (dieselbe Textur, denselben Text, dieselbe Tabellenzelle, dieselbe Datei), gilt der weiter oben stehende; das Log meldet es als `Mod-Konflikt: textures/FOO: "Mod A" gewinnt vor "Mod B"`.
+- Leere Zeilen und Zeilen mit `#` zählen nicht. Fehlende Ordner, doppelte Zeilen und Mods mit zu hoher Mindestversion werden übersprungen (`Mod übersprungen: ...` im Log).
+
+## Beschreibung: `mod.ini`
+
+```ini
+[mod]
+name = Mein Mod
+version = 1.2
+author = Ich
+description = Was der Mod tut, in einer Zeile
+min_engine = 0.15
+```
+
+Alle Schlüssel sind freiwillig; deutsche Namen gehen auch (`autor`, `beschreibung`, `mindestversion`). Ohne `name` gilt der Ordnername. `min_engine` ist die kleinste Engine-Version, mit der der Mod läuft; die Engine nennt ihre im Log (`Mods: 1 aktiv (...), Engine 0.15`). Ist die Engine älter, wird der Mod übersprungen. Groß- und Kleinschreibung der Schlüssel ist egal, Kommentare beginnen mit `;` oder `#`, der erste Eintrag eines Schlüssels gilt.
+
+## Was ein Mod-Ordner enthalten kann
+
+Groß- und Kleinschreibung der Datei- und Ordnernamen ist überall egal.
+
+| Ablage im Mod | Ersetzt | Hinweise |
 |---|---|---|
-| Textur | `textures/<NAME>.tga` oder `.png` | Eintrag gleichen Namens in `texture.pak` (Namen sind nicht eindeutig, es gilt der erste Treffer wie bei `TextureArchive::find`) |
-| Modell | `models/<NAME>.grn` | Eintrag gleichen Namens in `models.pak` |
-| Ton | `sounds/<nummer>.wav` | Eintrag dieser Nummer in `sound.pak` |
-| Text | `text/<sprache>.txt` mit `kennung=text` | Eintrag in `global.res` |
-| Tabelle | `tables/<datei>.csv` | Datensätze in `Items.pak`, `Creature.pak`, `Weapon.pak` nach Nummer |
+| `textures/<NAME>.png` oder `.tga` | jeden Eintrag `<NAME>.<endung>` in `PAK/texture.pak` und `texture03.pak` | Name ohne Endung, also `UI_MAIN_SKY.png` für `UI_MAIN_SKY.TGA` und `MIX0001.png` für `MIX0001.444`. Liegen PNG und TGA im selben Mod, gilt das PNG |
+| `models/<NAME>.grn` | den Eintrag `<NAME>.GRN` in `PAK/models.pak` und `models03.pak` | Granny 1.2b wie im Archiv; gilt für Modelle und Bewegungen |
+| `sounds/<nummer>.wav` oder `.mp3` | den Ton dieser Nummer in `PAK/sound.pak` | auch leere Plätze unter 50.000 |
+| `text/<sprache>.txt` | Texte in `scripts/<sprache>/global.res` | die GOG-Fassung hat nur `us` |
+| `tables/Items.csv`, `Weapon.csv`, `Creature.csv` | einzelne Sätze in `PAK/Items.pak`, `Weapon.pak`, `Creature.pak` | nur die Spalten, die man angibt |
+| `netscript/<verzeichnis>/*.nsa` | einzelne NetScript-Funktionen nach Namen | z. B. `netscript/bin/NetScript/meine.nsa` |
+| `mod.ini`, `readme*`, `liesmich*` | nichts | gehören zum Mod |
+| jede andere Datei | die Datei gleichen Pfads im Spielverzeichnis | z. B. `bin/Balance.bin` oder ein ganzes Archiv `PAK/mixed.pak` |
 
-## Skripte
+### Texturen
 
-Befund aus dem Paket script (`docs/module-script.md`, 05.12.2026): fast der ganze Inhalt der Welt (Platzierung, Spawns, Beute, Quests, Dialoge, Auslöser, Filme, Musik) steckt in NetScript, die Regeln (Kampf, KI, Bewegung, Gegenstände) nicht. NetScript selbst ist für neue Inhalte zu arm (keine Ausdrücke, keine Schleifen außer ToBegin, nur ganzzahlige globale Variablen, kein Quelltext). Plan:
+- **PNG**: alle Farbtypen (Grau, RGB, Farbtabelle, mit und ohne Alpha), 1 bis 16 Bit, mit und ohne Zeilensprung. Transparenz über den Alphakanal oder `tRNS`.
+- **TGA**: Echtfarbe 15/16/24/32 Bit, Graustufen 8 Bit, Farbtabelle 8 Bit, jeweils ungepackt oder RLE; erste Zeile oben oder unten. 24 Bit ist deckend; ein 32-Bit-TGA, dessen Alpha überall 0 ist und das keine Alpha-Bits angibt, gilt ebenfalls als deckend.
+- **Gleiche Größe wie das Original verwenden.** Die Engine nimmt jede Größe, aber Atlanten (Oberfläche, Bodenkacheln, `MIX....444`) werden in Pixeln ausgeschnitten; ein anders großes Bild verschiebt dann die Ausschnitte. Das Log warnt: `Mod-Textur X: 512x128 statt 1024x256 wie im Original`.
+- Den Namen und die Größe einer Textur zeigt die Prüfansicht `sacred.exe -preview textures -gallery <nummer>`.
 
-1. Originalinhalte bleiben NetScript und laufen über den eigenen Interpreter.
-2. Erste Stufe ohne Fremdbibliothek: ganze Skriptverzeichnisse über die Überlagerung ersetzen (geht heute schon) oder einzelne Funktionen nach Namen in einem Textformat, das der Disassembler ausgibt und ein eigener Assembler zurückliest.
-3. Lua (MIT, C89, baut mit v141_xp) erst, wenn Mods Logik brauchen, die NetScript nicht ausdrücken kann; dann mit derselben Host-Schnittstelle und demselben Zustand wie NetScript.
+### Texte: `text/us.txt`
 
-Entschieden wird das endgültig in Meilenstein 15.
+```
+# Kommentar
+UI_MAINMENU_CAMPAIGN_SACRED=Ancaria at Dusk
+1043=Options
+7901=Blade of the Evening Star
+0x1A2B3C=Text mit roher Kennung
+```
+
+- UTF-8 (mit oder ohne BOM). Je Zeile `schlüssel=text`, Leerzeichen um das `=` zählen nicht.
+- Schlüssel ist der Name, unter dem das Spiel den Text sucht: ein Name wie `UI_OK` oder eine Zahl wie `1043`. Namen von Kreaturen und Gegenständen sind die Zahl ihres Typs (`7901` ist "Blade of Haste"). `0x...` setzt die Kennung in `global.res` direkt.
+- `\n` ist ein Zeilenumbruch, `\t` ein Tabulator, `\\` ein Backslash.
+- Unbekannte Schlüssel legen neue Texte an (für neue Skripte). Innerhalb einer Datei gilt bei doppelten Schlüsseln die letzte Zeile.
+
+### Tabellen: `tables/<datei>.csv`
+
+```
+# Kommentar
+id,damage_min_0,damage_max_0,price
+7901,30,36,250
+```
+
+- Erste Zeile: Spaltennamen, eine davon `id`. Trennzeichen `,` oder `;` (wird an der Kopfzeile erkannt, Excel mit deutscher Einstellung schreibt `;`). Felder mit Trennzeichen in `"..."`, `""` ist ein Anführungszeichen.
+- `id` ist bei `Items.csv` der Typplatz (0 bis 32.767), bei `Weapon.csv` der Item-Typ, bei `Creature.csv` die Kennung der Kreatur.
+- **Leere Zellen ändern nichts.** Ein Mod setzt nur, was er braucht; zwei Mods dürfen verschiedene Spalten derselben Zeile ändern.
+- Zahlen dezimal oder `0x...`, Kommazahlen mit Punkt. Werte außerhalb des Felds (z. B. 70000 in einem 16-Bit-Feld) werden mit Logzeile abgelehnt.
+- Unbenannte Stellen gehen über `<typ>@<offset>`, z. B. `u8@0x1e` oder `i16@0x30` (Typen `u8 i8 u16 i16 u32 i32 f32`).
+- `Weapon.pak` und `Creature.pak` werden vor dem Einlesen geändert, `Items.pak` nach der Überlagerung durch `Items03.pak` und der Vererbung der Waffentypen; die Zeilen des Mods haben also das letzte Wort.
+- Achtung: die Startausrüstung eines neuen Helden bringt ihre Werte in `Templates/Hero0x.ptx` selbst mit. Eine Zeile in `Weapon.csv` ändert den Typ für alles, was die Engine neu erzeugt (Beute, Händler), nicht den Gegenstand in der Vorlage.
+
+Spalten (Namen wie in `engine/gamedata/items.h`, `weapons.h`, `creatures.h`; mehrteilige Felder mit `_0`, `_1` ...):
+
+| Datei | Spalten |
+|---|---|
+| `Items.csv` | `kind`, `item_class`, `subclass`, `flags_word`, `mini_atlas`, `texture`, `color`, `sprite`, `hit_size`, `book_text`, `resource_id`, `sound_profile`, `category`, `light_radius`, `name` (32), `angle`, `shadow_cell`, `shadow_x`, `shadow_y`, `shadow_shape`, `shadow_size`, `effect_texture`, `gib_set` |
+| `Weapon.csv` | `preview_scale`, `preview_rotation_0..2`, `preview_offset_0..2`, `width`, `height`, `weapon_kind`, `event_sets_0..3`, `set_number`, `parent`, `name` (64), `flags`, `price`, `sockets_0..7`, `required_level`, `required_0..3`, `level`, `skill`, `skill_level`, `damage_min_0..3`, `damage_max_0..3` (physisch, Feuer, Magie, Gift), `attack`, `defense`, `value_30`, `resist_0..3`, `bonus_condition_0..7`, `bonus_effect_0..7`, `bonus_value_0..7`, `smith_level` |
+| `Creature.csv` | `creature_class`, `flags`, `exp_a`, `exp_b`, `base_0..5` (Stärke, Widerstand, Geschick, phys. Abwehr, mag. Abwehr, Charisma), `skills_0..1`, `skills_extra_0..15`, `speed_walk`, `speed_run`, `bonus_kind_0..5`, `bonus_target_0..5`, `bonus_value_0..5`, `bonus_class_0..5`, `damping_<art>_<stufe>` (Art 0..3, Schwierigkeit 0..4) |
+
+### Skripte: `netscript/<verzeichnis>/*.nsa`
+
+Fast der ganze Inhalt der Welt steckt in NetScript (Kreaturen, Spawns, Beute, Quests, Dialoge, Auslöser; `docs/module-script.md`). Ein Mod kann einzelne Funktionen eines Skriptverzeichnisses ersetzen oder neue anlegen, ohne die ganzen `FunkCode.bin`/`Vectoren.bin` mitzuliefern.
+
+- Verzeichnis wie im Spiel: `netscript/bin/NetScript/`, `netscript/bin/TYPE_NPC_SERAPHIM/`, `netscript/bin/Addon/NetScript/` ... (die 20 Verzeichnisse stehen in `docs/module-script.md`).
+- Die Textform ist die des Disassemblers. Eine vorhandene Funktion als Vorlage holen:
+
+```
+sacred.exe -preview mods -tree bin/TYPE_NPC_SERAPHIM -function QIS_OnEnter1 -out QIS_OnEnter1.nsa
+```
+
+  (`-function *` schreibt alle Funktionen des Verzeichnisses.) Die Datei kann unverändert in den Mod; geänderte Zeilen werden beim Start übersetzt.
+- Aufbau:
+
+```
+; Kommentar
+funktion "Beispiel_Abendstern"
+  IncVar 01:"BeispielZaehler" 0B:1
+  IF 48:5,"BeispielZaehler"
+  AddGold 0B:100
+ende
+```
+
+  Je Zeile ein Datensatz: Typname (Tabelle in `docs/module-script.md`), dann Operanden `TT` oder `TT:wert` mit dem Tag in Hex. Werte: `5`, `(3236,2511,1)`, `"Text"`, `5,"Name"`, `@"Positionsname"`, `$"Variablenname"`; in Zeichenketten `\xNN` für ein Byte. Sonderformen `DialogEintrag "Name" fn=<n> bild=<n>` und `BlockWahl <n>`.
+- Gibt es die Funktion schon (Name ohne Rücksicht auf Groß-/Kleinschreibung), ersetzt der Mod ihren Code; sie behält ihre Nummer, Quests und Dialoge zeigen weiter auf sie. Sonst entsteht eine neue Funktion, die andere Skripte mit `CallFunktion 01:"Name"` aufrufen. `quest=<n>` und `region=<n>` in der Kopfzeile setzen die Zuordnung, ohne sie bleibt die des Originals.
+- Fehler stehen mit Datei und Zeile im Log; eine Funktion mit Fehler bleibt weg, die übrigen gelten.
+- Grenzen von NetScript selbst: keine Ausdrücke außer `+Var()`-Namen, keine Schleifen außer ToBegin, nur ganzzahlige Variablen. Eine Skriptsprache für eigene Logik (Lua) ist erst sinnvoll, wenn der Host der Welt gefüllt ist (`docs/module-script.md`, "Einschätzung").
+
+## Beispiel-Mod
+
+`mods-example/` im Repository ist ein Mods-Ordner mit einem Mod `beispiel`:
+
+| Datei | Wirkung |
+|---|---|
+| `load_order.txt` | aktiviert `beispiel` |
+| `beispiel/mod.ini` | Name, Version, Autor, Beschreibung, `min_engine = 0.15` |
+| `beispiel/textures/UI_MAIN_SKY.png` | eigener Abendhimmel mit Mond und Sternen statt des Taghimmels im Hauptmenü (1024x256, gemalt von `tools/mods/make_example_sky.py`) |
+| `beispiel/text/us.txt` | erster Menüeintrag "Ancaria at Dusk" statt "Ancaria Campaign", die Klinge der Hast heißt "Blade of the Evening Star" |
+| `beispiel/tables/Weapon.csv` | Klinge der Hast (Typ 7901, Startwaffe der Seraphim): Schaden 30-36 statt 21-23, Preis 250 |
+| `beispiel/netscript/bin/NetScript/beispiel.nsa` | neue Funktion `Beispiel_Abendstern` (zählt eine Variable hoch) |
+
+Benutzen: Inhalt von `mods-example/` nach `mods/` neben `sacred.exe` kopieren (oder `-mods <repo>/mods-example`). Das Log zeigt dann:
+
+```
+Mods: 1 aktiv (...\load_order.txt), Engine 0.15
+  1. Beispiel-Mod: Abendhimmel 1.0 von re-sacredgold [beispiel]: Abendhimmel im Hauptmenü, ...
+Mod-Inhalt: 1 Mods: 1 Texturen, 0 Modelle, 0 Töne, 2 Texte, 1 Tabellenzeilen, 1 Skriptdateien, 0 Dateien
+Mods: 1 Einträge in ...\PAK\texture.pak durch lose Bilder ersetzt
+Mods: 2 Texte für "us" gesetzt (0 neu)
+Mods: 1 Sätze in Weapon geändert
+```
+
+Der Test `mods_example` in `tests/test_mods.cpp` prüft, dass der Mod so lädt.
+
+## Was (noch) nicht geht
+
+- Neue Einträge in Archiven (eine Textur unter neuem Namen, ein neues Modell): nur Ersetzen. Neue Texte und neue Skriptfunktionen gehen.
+- Tabellenzeilen für `MOTIONS.PAK`, `sndProfiles.pak`, `Triggers.PAK` und die `bin/*.bin`-Tabellen: nur als ganze Datei.
+- Die aktiven Mods im Optionsmenü anzeigen: offen (braucht eine Änderung im Paket ui); bis dahin steht alles in `sacred.log` und in `sacred.exe -preview mods`.
+- Eine Skriptsprache für Logik, die NetScript nicht ausdrücken kann: entschieden wird, wenn der Host gefüllt ist (siehe oben).
