@@ -47,6 +47,15 @@ public:
     // Bildschirmrahmen des letzten draw (für Tests und den Titel).
     float last_x0 = 0, last_y0 = 0, last_x1 = 0, last_y1 = 0;
     uint32_t last_triangles = 0;
+    // Erweiterung Paket flow: Tiefe über die ganze Welt statt nur gegen sich selbst. Z bekommt den Abstand des
+    // Fußpunkts zum Betrachter relativ zur Bildmitte dazu (Weltpixel der Bodenebene in Modelleinheiten, 1/8000),
+    // damit sich mehrere Modelle in einem Bild richtig verdecken (Kreaturen nebeneinander). Vorgabe aus: Held
+    // allein wie bisher.
+    bool world_depth = false;
+    // Erweiterung Paket flow: texture.pak-Eintrag aus Items.pak +0x08 des Typs, der gezeichnet wird; gilt für
+    // Durchgänge, deren Texturname nicht in texture.pak steht (OpenSacred docs/02 §4: "overridden by the index
+    // from Items.pak +0x08", dort community-reported; hier nur als Rückfall, vermutet). -1: keiner.
+    int texture_override = -1;
 
 private:
     GrnFile model_;

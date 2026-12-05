@@ -1,0 +1,97 @@
+# Funktionen des Spiels und ihr Nachweis, Grundlage für tools/progress.py.
+# Je Zeile: Bereich | Funktion (englisch, erscheint so im README) | Testfälle (kommagetrennt) oder "-"
+# Eine Funktion zählt als erledigt, wenn alle genannten Fälle im letzten vollen Lauf von sacred_test bestanden
+# haben. "-" heißt: noch kein Nachweis, zählt als offen. Neue Funktionen hier eintragen, sobald sie geplant sind,
+# den Test dazuschreiben, sobald es ihn gibt. Bereiche folgen den Meilensteinen in docs/xp-build.md.
+
+Data | Read all archives (PAK container) | assets_pak_headers
+Data | Decode all textures | assets_textures_all
+Data | Read all world sectors | world_sectors_all
+Data | Read floor overlays and statics | world_records_all
+Data | Read tiles and sprite tables | world_tables_all
+Data | Read all Granny models and motions | model_mdl_headers,model_grn_all
+Data | Read all strings (global.res) | gamedata_hash,gamedata_texts
+Data | Read item, creature and weapon tables | gamedata_items,gamedata_creatures,gamedata_weapons
+Data | Read motions, sound profiles, triggers | gamedata_motions,gamedata_sound_profiles,gamedata_triggers
+Data | Read balance and other bin tables | gamedata_bin_tables
+Data | Read hero templates | gamedata_heroes
+Data | Read all script trees | script_parse_all,script_vectoren,script_defpos
+Data | Decode all sounds (WAV, IMA ADPCM) | audio_sound_pak_entries,audio_wav_all,audio_ima_block
+Data | Decode MP3 sounds and music | audio_mp3_acm,audio_music_files
+Data | Open all movies | video_table,video_open_all
+
+Graphics | Software renderer and blending | gfx_soft_blend,gfx_soft_clip,gfx_soft_depth,gfx_soft_sprite_scaling
+Graphics | Direct3D 9 renderer | gfx_d3d9_readback
+Graphics | Any resolution with letterbox and UI scale | gfx_letterbox,gfx_ui_scale,ui_scale_clicks
+Graphics | Draw terrain with heights | world_raster_diamonds,game_terrain
+Graphics | Draw statics, shadows and water | world_start_sector,game_render
+Graphics | Stream sectors while moving | game_streaming
+Graphics | Draw skinned, animated models | model_heroes
+Graphics | Hero sorted between statics (occlusion) | game_occlusion
+Graphics | Model shadows | -
+Graphics | Fade trees in front of the hero | -
+Graphics | Day and night, lighting | -
+Graphics | Weather | -
+Graphics | Spell and particle effects | -
+Graphics | Interiors with several floors | -
+Graphics | Weapons and armour drawn on the hero | -
+Graphics | Blend between animations | -
+
+Game | Hero placed at the start cell | game_start
+Game | Screen to world and back | game_coords,game_view
+Game | Click to walk with path finding | game_path,game_walk
+Game | Script interpreter runs all function blocks | script_flow_synthetic,script_calls_quests_synthetic,script_interpreter
+Game | Script host places creatures and objects | flow_session_seraphim,flow_classes_start
+Game | Creatures walk and idle | flow_scene_actors
+Game | Creature AI and attacks | -
+Game | NPC dialogs | -
+Game | Traders | -
+Game | Blacksmith | -
+Game | Quests and quest book | -
+Game | Doors, chests and triggers | -
+Game | Teleporters | -
+Game | Horses | -
+Game | Save and load | -
+
+Rules | Character values and levels | rules_balance,rules_curves,rules_health,rules_heroes
+Rules | Hit chance and damage | rules_hit_and_damage,rules_effects
+Rules | Experience for kills | rules_experience,rules_kill_experience
+Rules | Creature values | rules_creatures
+Rules | Items, inheritance and equipment | rules_inheritance_fix,rules_items,rules_equipment_inventory
+Rules | Loot | rules_loot
+Rules | Combat arts (data and formulas) | rules_arts
+Rules | Random numbers like the original | rules_random
+Rules | Combat in the game | -
+Rules | Combat arts in the game | -
+Rules | Unique items, sets and runes | -
+
+Interface | Fonts | ui_font_textures,ui_fonts_raster
+Interface | Main menu | ui_menu_flow,ui_background_tiles,ui_water
+Interface | Hero choice | ui_figures
+Interface | Loading screen | ui_bmp_loading
+Interface | Options saved to sacred.ini | ui_settings_file
+Interface | From the menu into the game | flow_states,flow_script
+Interface | Bottom bar (health, mana, arts) | -
+Interface | Inventory window | -
+Interface | Character window | -
+Interface | Quest book | -
+Interface | Maps (mini map, world map) | -
+Interface | Trade window | -
+Interface | Game mouse cursor | -
+
+Sound | Mixer and DirectSound output | audio_mixer
+Sound | Sound profiles | audio_profiles
+Sound | Music in the game | -
+Sound | Sounds in the game (steps, combat) | -
+
+Movies | Play movies with sound | video_frames,video_realtime
+Movies | Movies at the right moments (intro on new game) | flow_session_seraphim
+
+Extras | Installer | setup_game_check
+Extras | Mod overlay of whole files | core_vfs_overlay
+Extras | Mods replace single entries | mods_formats,mods_archive_entries,mods_text_and_tables
+Extras | Mod load order and conflicts | mods_load_order_and_conflicts
+Extras | Mod scripts (NetScript assembler) | mods_netscript
+Extras | Example mod | mods_example
+Extras | Launcher with mod manager | -
+Extras | Multiplayer | -

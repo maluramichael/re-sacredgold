@@ -9,6 +9,12 @@ A from-scratch engine for Sacred Gold, the action RPG by Ascaron (2004/2005, Sac
 
 ## Status
 
+<!-- status:start -->
+**Features: 53 of 84 (63 %). Script records with an effect in the game: 58 % (33 of 113 command types).** Data 15/15, Graphics 8/16, Game 6/15, Rules 8/11, Interface 6/13, Sound 2/4, Movies 2/2, Extras 6/8. As of 2026-12-05 17:07, details in [docs/progress.md](docs/progress.md).
+
+![Progress](docs/progress.svg)
+<!-- status:end -->
+
 Work started on 5 December 2026. Every major file format is read and checked against the full GOG 2.28 data set:
 
 - **Archives and textures:** the shared PAK container and all 25,538 textures (ARGB4444 zlib and A8R8G8B8), decoded by the engine's own inflate in 15 seconds.
@@ -26,7 +32,12 @@ Work started on 5 December 2026. Every major file format is read and checked aga
 
 - **Interface:** both TrueType fonts rendered sharp at any scale, widgets with the original graphics, main menu (Sacred and Underworld look), hero choice with all eight classes, loading screens, options saved to `sacred.ini`, credits. The interface is laid out in the original's 1024x768 and scaled to any resolution.
 
-Next: walking into the game from the hero choice, script host (creatures and objects from the start script), combat and items. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess.
+- **From the menu into the game:** `sacred.exe` plays the company logos, shows the main menu and the hero choice, loads with a real progress bar, plays the intro that the start script asks for (as the original does) and starts the chosen hero at the start cell of its own script tree; all eight classes in both campaigns. Esc opens an in-game menu (continue, main menu, quit), and a new game can be started from the menu again.
+- **A populated world:** the script host connects the NetScript interpreter to the world. The Seraphim's start script places its 464 creatures and 2,005 objects, the sector functions around the hero add villagers, animals, monsters and the random fills (rabbits around the start), and they stand and walk about as animated Granny models: farm animals step aside, wild animals flee, guards stroll around their posts, scripted walks are followed. Chests, barrels, doors and furniture are placed as models; creatures inside a building only show while the hero is inside. 150 to 220 frames per second in 1080p with a dozen creatures on screen. No combat yet.
+- **Rules:** character values and levels, hit chance and damage by damage type and resistance, experience for kills, creature values, item inheritance, loot and trade prices, checked against values from the sources (113 checks); the random numbers behave like the original's. Not yet wired into the game.
+- **Test scripts:** `sacred.exe -script "await menu; +500:click campaign; +800:hero 1; +300:click start; await game; +3000:shot a.bmp; quit"` drives the whole session with clicks, keys and screenshots, reproducibly.
+
+Next: the launcher with a mod manager, combat in the game, dialogues and the quest book, saving. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess.
 
 ## Screenshots
 
@@ -34,7 +45,16 @@ All images are rendered by this engine from the original game files.
 
 | | |
 |---|---|
-| ![Hero in the start area](docs/images/game-start-area.png) | ![Hero running](docs/images/game-hero-running.png) |
+| ![Village with creatures](docs/images/game-session-village.png) | ![Novices on the square](docs/images/game-session-novices.png) |
+| A village near the start, filled by its sector's script: farmers, a pig, chickens and a citizen walking about | The square in front of the chapel with the novices placed by the start script |
+| ![Hero choice from the main menu](docs/images/game-session-hero-choice.png) | ![Loading](docs/images/game-session-loading.png) |
+| The session driven by a test script: hero choice from the main menu, Seraphim chosen | Loading screen with the real progress of the game session |
+| ![Start in the chapel](docs/images/game-session-chapel-start.png) | ![In-game menu](docs/images/game-session-esc-menu.png) |
+| The game starts in the chapel, a novice on the stairs, chests placed by the start script | Esc opens the in-game menu: continue, main menu, quit |
+| ![Dwarf at his start](docs/images/game-session-dwarf-start.png) | ![Hero in the start area](docs/images/game-start-area.png) |
+| Back to the main menu and a second game: the Dwarf at his own start cell beside the crashed airship | The Seraphim in front of the monastery chapel, world and hero over Direct3D 9 at 1920x1080 |
+| ![Hero running](docs/images/game-hero-running.png) | |
+| Click to walk: path finding over the cell grid, the camera follows | |
 | The Seraphim in front of the monastery chapel, world and hero over Direct3D 9 at 1920x1080 | Click to walk: path finding over the cell grid, the camera follows |
 | ![Main menu](docs/images/ui-main-menu-1080p.png) | ![Hero choice](docs/images/ui-hero-choice-underworld.png) |
 | Main menu at 1920x1080 with the original fonts, animated water and menu music; the side margins are filled with a blurred copy | Hero choice in the Underworld look: all eight classes as animated models, dark until chosen as in the original, stats from the hero templates |
@@ -73,7 +93,15 @@ pwsh -File tools/build.ps1
 
 This builds `sacred.exe`, `sacred_test.exe` and `re-sacredgold-setup.exe` into `.local/bin` and runs the tests against the game data in `.local/game`. You need your own copy of Sacred Gold (the GOG release 2.28 is the tested one); no game files are part of this repository.
 
-Until the game loop is complete, `sacred.exe` starts one of the viewers:
+`sacred.exe` starts the game: logos, main menu, hero choice, loading, intro and the game (left click walks, Esc opens the in-game menu):
+
+```
+sacred.exe -data "<path to Sacred Gold>"
+```
+
+Game options: `-script "..."` (test script, commands in `engine/flow/script.h`), `-no-logos`, `-no-intro`, `-class <1..9>` (start a game at once, `-uw` for the Underworld campaign), `-look sacred` (menus of the first game instead of the Underworld look).
+
+`-preview <name>` starts one of the viewers instead:
 
 ```
 sacred.exe -data "<path to Sacred Gold>" -preview game
@@ -105,7 +133,8 @@ Put a `mods` folder next to `sacred.exe` (or pass `-mods <folder>`), one subfold
 | `engine/assets` | PAK container, textures, virtual file system with mod overlay |
 | `engine/mods` | load order, `mod.ini`, loose files replacing single archive entries, texts, table rows and script functions |
 | `engine/world` | sectors, floor, statics, tiles, sprites, world drawing |
-| `engine/game`, `engine/scene` | game state (hero, walking, path finding) and drawing the world over the renderer |
+| `engine/flow` | the session from the logos through menu and loading into the game, test scripts |
+| `engine/game`, `engine/scene` | game state (hero, walking, path finding, script host, creatures and objects, their behaviour) and drawing the world and its models over the renderer |
 | `engine/ui` | fonts, widgets, main menu, hero choice, loading, options |
 | `engine/model` | Granny 1.2b models and animations, skinning |
 | `engine/gamedata` | texts and game tables, hero templates |

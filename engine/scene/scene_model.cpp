@@ -21,6 +21,7 @@ SceneModel::SceneModel(GrnFile model, float scale) : model_(std::move(model)), s
 }
 
 void SceneModel::set_motion(std::shared_ptr<const GrnFile> motion) {
+    if (motion == motion_) return;  // gleiche Bewegung: Bindung bleibt (Modell für viele Kreaturen geteilt)
     motion_ = std::move(motion);
     binding_ = motion_ ? bind_animation(model_.skeleton, *motion_) : AnimationBinding{};
 }
@@ -65,6 +66,10 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
     last_x0 = last_y0 = FLT_MAX;
     last_x1 = last_y1 = -FLT_MAX;
     last_triangles = 0;
+    // Tiefe des Fußpunkts zum Betrachter (Bodenebene, relativ zur Bildmitte), nur mit world_depth.
+    const float foot_toward =
+        world_depth ? float(vc * (foot_wy - v.cam_y) / (game::kModelPixels * game::kViewSin)) : 0.0f;
+    const float depth_scale = world_depth ? 8000.0f : 4000.0f;
     r.set_filter(TextureFilter::Linear);
     r.set_alpha_test(true, 0x40);
     for (size_t pi = 0; pi < model_.passes.size(); ++pi) {
@@ -79,7 +84,8 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
                      ? int(index)
                      : -1;
         }
-        const TexRef* tr = ti >= 0 ? pages.get(uint32_t(ti), false) : nullptr;
+        const int use = ti >= 0 ? ti : texture_override;
+        const TexRef* tr = use >= 0 ? pages.get(uint32_t(use), false) : nullptr;
         const GrnMesh& mesh = model_.meshes[pass.mesh];
         const std::vector<Vec3>& pos = positions_[pass.mesh];
         const std::vector<Mat34>& mats = matrices_[pass.mesh];
@@ -98,7 +104,7 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
                 Vertex vx;
                 vx.x = ox + s * p.x;
                 vx.y = oy - s * up;
-                vx.z = (std::min)(1.0f, (std::max)(0.0f, 0.5f - toward / 4000.0f));
+                vx.z = (std::min)(1.0f, (std::max)(0.0f, 0.5f - (toward + foot_toward) / depth_scale));
                 float u = 0, vv = 0;
                 if (uvs && pt.uv_index[c] < uvs->size()) {
                     u = (*uvs)[pt.uv_index[c]].x;

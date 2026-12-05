@@ -1,0 +1,789 @@
+// Spielsitzung von sacred.exe (Paket flow, docs/module-flow.md): führt den Zustandsautomaten flow::SessionFlow aus
+// und verbindet ihn mit Fenster, Renderer, Filmen (engine/video), Menüs (engine/ui), Ton (engine/audio), der
+// Spielsitzung (engine/game) und ihrer Darstellung (engine/scene). Mit -script steuert ein Testskript Maus,
+// Tasten und Bildaufnahmen (engine/flow/script.h), die Zeit läuft dann in festen Schritten von 1/60 s.
+// Bauweise nach re-silver engine/game/shell_flow (eigenes Projekt): die Maschine stellt Aufträge, die Ansicht
+// führt sie aus.
+#include "game_shell.h"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <deque>
+#include <exception>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "app.h"
+#include "assets/texture.h"
+#include "assets/vfs.h"
+#include "audio/audio_device.h"
+#include "audio/music_table.h"
+#include "audio/sound_bank.h"
+#include "audio/stream.h"
+#include "core/file.h"
+#include "core/image.h"
+#include "core/log.h"
+#include "display.h"
+#include "flow/flow.h"
+#include "flow/script.h"
+#include "game/session.h"
+#include "gamedata/gamedata.h"
+#include "gfx/renderer.h"
+#include "model/mdl.h"
+#include "model/render.h"
+#include "platform/window.h"
+#include "scene/actor_models.h"
+#include "scene/actor_scene.h"
+#include "scene/streamer.h"
+#include "scene/texture_pages.h"
+#include "scene/world_scene.h"
+#include "ui/font.h"
+#include "ui/frontend.h"
+#include "ui/frontend_assets.h"
+#include "ui/settings.h"
+#include "ui/widgets.h"
+#include "video/movie_player.h"
+#include "video/movie_screen.h"
+#include "video/movie_table.h"
+#include "world/world.h"
+
+namespace sacred {
+namespace {
+
+using flow::FlowRequest;
+using flow::State;
+
+struct KeyEdges {
+    bool prev[256] = {};
+    bool edge(const Window& w, int vk) {
+        const bool now = w.key_down(vk);
+        const bool e = now && !prev[vk & 0xff];
+        prev[vk & 0xff] = now;
+        return e;
+    }
+};
+
+// Esc-Menü im Spiel: eigene Gestaltung mit den Bausteinen des Originals (Rahmen, Knöpfe); das Esc-Menü des
+// Originals ist nicht gelesen, die Wörter sind eigene.
+const RectF kMenuBox{384, 288, 256, 192};
+const RectF kMenuResume{432, 330, 160, 37};
+const RectF kMenuMain{432, 380, 160, 37};
+const RectF kMenuQuit{432, 430, 160, 37};
+
+class GameShell {
+public:
+    GameShell(const Options& opt, const Vfs& vfs) : opt_(opt), vfs_(vfs) {}
+    int run();
+
+private:
+    // Aufbau
+    void open_window();
+    void open_frontend();
+    void open_audio();
+    // Zustände
+    void frame_movie();
+    void frame_menu(const UiInput& in);
+    void frame_loading();
+    void frame_game(const UiInput& in, double dt);
+    void handle_requests();
+    void start_movies(const std::vector<int>& cues);
+    void leave_game();
+    bool loading_step();
+    void play_music(const game::MusicRequest& m);
+    bool locate(const flow::ScriptStep& s, float& x, float& y);
+    void save_shots(const Image& capture);
+    void log_fps(double now, double frame_ms);
+
+    const Options& opt_;
+    const Vfs& vfs_;
+    std::unique_ptr<Window> window_;
+    DisplayControl* display_ = nullptr;
+    std::unique_ptr<DisplayControl> display_owner_;
+    std::unique_ptr<Renderer> r_;
+    std::string ini_;
+    UiSettings settings_;
+
+    // Menü
+    std::unique_ptr<TextureArchive> tex_, tex03_;
+    std::unique_ptr<FontLibrary> font_lib_;
+    std::unique_ptr<GameData> gd_;
+    std::unique_ptr<ModelPak> models_;
+    std::unique_ptr<TextureLookup> lookup_;
+    std::unique_ptr<FontCache> fonts_;
+    std::unique_ptr<FrontendAssets> assets_;
+    std::unique_ptr<Frontend> fe_;
+    std::unique_ptr<Ui> game_ui_;
+    FrontendData fe_data_;
+
+    // Ton
+    std::unique_ptr<AudioDevice> dev_;
+    std::unique_ptr<SoundBank> bank_;
+    SoundHandle music_ = 0, voice_ = 0;
+    float music_volume_ = 0.8f;
+
+    // Filme
+    std::unique_ptr<MovieScreen> movie_;
+    std::deque<std::string> movie_queue_;
+
+    // Welt (bleibt über Sitzungen) und Sitzung
+    std::unique_ptr<WorldData> world_;
+    std::unique_ptr<scene::TexturePages> pages_;
+    std::unique_ptr<scene::Streamer> streamer_;
+    std::unique_ptr<scene::ActorModels> actor_models_;
+    std::unique_ptr<game::GameSession> session_;
+    std::unique_ptr<scene::WorldScene> scene_;
+    std::unique_ptr<scene::ActorScene> actors_;
+    int load_phase_ = 0;
+    game::View view_;
+    double zoom_base_ = 1;
+    bool follow_ = true;
+    double game_time_ = 0;
+    bool prev_left_ = false;
+    double press_time_ = -1, reorder_ = 0;
+
+    flow::SessionFlow flow_;
+    std::unique_ptr<flow::ScriptPlayer> script_;
+    bool script_input_ = false;
+    std::vector<std::string> shots_;
+    bool quit_ = false;
+    KeyEdges keys_;
+    bool prev_mouse_ = false;
+    flow::ScriptFrame sf_;
+
+    // Messung
+    int frames_ = 0, total_frames_ = 0;
+    double window_start_ = 0, worst_ = 0, sum_ms_ = 0;
+    double t_update_ = 0, t_collect_ = 0, t_render_ = 0, t_present_ = 0;  // ms je Messfenster
+};
+
+void GameShell::open_window() {
+    ini_ = arg_value("-ini") ? arg_value("-ini") : default_settings_path();
+    const bool have_ini = load_settings(ini_, &settings_);
+    log_line("Sitzung: Einstellungen %s (%s)", ini_.c_str(), have_ini ? "gelesen" : "Vorgabe");
+    display_owner_ = std::make_unique<DisplayControl>(opt_);
+    display_ = display_owner_.get();
+    DisplaySettings ds = display_->initial();
+    if (!arg_value("-res")) {
+        ds.width = settings_.width;
+        ds.height = settings_.height;
+    }
+    if (!arg_flag("-fullscreen") && !arg_flag("-exclusive")) ds.mode = settings_.mode;
+    if (!arg_value("-vsync")) ds.vsync = settings_.vsync;
+    display_->set_initial(ds);
+    if (!arg_value("-renderer")) display_->set_kind(parse_renderer_kind(settings_.renderer.c_str()));
+    settings_.width = ds.width;
+    settings_.height = ds.height;
+    settings_.mode = ds.mode;
+    settings_.vsync = ds.vsync;
+    window_ = std::make_unique<Window>("Sacred Gold (re-sacredgold)", ds.width, ds.height);
+    window_->set_escape_closes(false);
+    r_ = display_->open(*window_);
+}
+
+void GameShell::open_frontend() {
+    tex_ = std::make_unique<TextureArchive>(vfs_.require("PAK/texture.pak"));
+    if (!vfs_.find("PAK/texture03.pak").empty())
+        tex03_ = std::make_unique<TextureArchive>(vfs_.find("PAK/texture03.pak"));
+    font_lib_ = std::make_unique<FontLibrary>();
+    for (FontFace f : {FontFace::Antiqua, FontFace::Carolingia}) {
+        const std::string path = vfs_.find(font_face_file(f));
+        if (path.empty() || !font_lib_->add(path)) log_line("Sitzung: Schrift %s nicht geladen", font_face_file(f));
+    }
+    gd_ = std::make_unique<GameData>(GameData::load(vfs_));
+    models_ = std::make_unique<ModelPak>(vfs_.require("PAK/models.pak"));
+    lookup_ = std::make_unique<TextureLookup>();
+    lookup_->add_archive(tex_.get());
+    if (tex03_) lookup_->add_archive(tex03_.get());
+    fe_data_.texts = &gd_->texts;
+    fe_data_.heroes = &gd_->heroes;
+    const std::string credits = vfs_.find("credits2.txt");
+    if (!credits.empty()) {
+        const std::vector<uint8_t> c = read_file(credits);
+        fe_data_.credits.assign(c.begin(), c.end());
+    }
+    fonts_ = std::make_unique<FontCache>();
+    assets_ = std::make_unique<FrontendAssets>(vfs_, *r_, *tex_);
+    assets_->enable_figures(models_.get(), lookup_.get(), &gd_->items);
+    // Das Original 2.28 zeigt die Bilder des Addons (docs/module-ui.md); -look sacred die des ersten Spiels.
+    const char* look = arg_value("-look");
+    const Look l = (look && std::string(look) == "sacred") ? Look::Sacred : Look::Underworld;
+    fe_ = std::make_unique<Frontend>(l, *fonts_, fe_data_);
+    fe_->set_assets(assets_.get());
+    fe_->set_settings(settings_);
+    game_ui_ = std::make_unique<Ui>(*fonts_);
+    game_ui_->set_images(&assets_->images());
+    music_volume_ = float(settings_.music_volume) / 100.0f;
+}
+
+void GameShell::open_audio() {
+    if (arg_flag("-mute")) return;
+    try {
+        bank_ = std::make_unique<SoundBank>(vfs_);
+        dev_ = std::make_unique<AudioDevice>(window_->handle());  // im Hintergrundmodus stumm (core/background.h)
+    } catch (const std::exception& e) {
+        log_line("Sitzung: Ton aus: %s", e.what());
+        dev_.reset();
+    }
+}
+
+void GameShell::play_music(const game::MusicRequest& m) {
+    if (!dev_ || !bank_) return;
+    uint32_t id = m.id;
+    if (!m.name.empty()) {
+        const uint32_t by_name = music_id(m.name);
+        if (by_name) id = by_name;
+    }
+    std::shared_ptr<PcmStream> s;
+    if (id >= kFirstMusicId && id <= kLastMusicId) s = bank_->open_music(id);
+    else if (!m.name.empty()) s = bank_->open_music(m.name);
+    if (!s) {
+        log_line("Skript: Musik %s (%u) nicht gefunden", m.name.c_str(), m.id);
+        return;
+    }
+    if (!m.jingle) dev_->mixer().stop(music_);
+    const SoundHandle h = dev_->play_stream(s, music_volume_, !m.jingle);
+    if (!m.jingle) music_ = h;
+    log_line("Skript: %s %s (%u)", m.jingle ? "Jingle" : "Musik", m.name.c_str(), id);
+}
+
+void GameShell::start_movies(const std::vector<int>& cues) {
+    movie_queue_.clear();
+    std::string why;
+    const bool ds = directshow_available(&why);
+    if (!ds) log_line("Filme übersprungen: DirectShow nicht verfügbar (%s)", why.c_str());
+    for (int cue : cues) {
+        if (!ds) break;
+        for (const std::string& p : movie_paths(static_cast<MovieCue>(cue), [&](const std::string& rel) {
+                 return vfs_.find(rel);
+             }))
+            movie_queue_.push_back(p);
+    }
+    movie_.reset();
+    if (movie_queue_.empty()) flow_.movies_finished();
+}
+
+void GameShell::frame_movie() {
+    // Nächsten Film starten; nicht abspielbare überspringen.
+    while (!movie_ && !movie_queue_.empty()) {
+        const std::string p = movie_queue_.front();
+        movie_queue_.pop_front();
+        movie_ = std::make_unique<MovieScreen>(*r_, *window_);
+        std::string err;
+        if (!movie_->start(p, &err, MovieAudio::Device)) {
+            log_line("Film %s übersprungen: %s", p.c_str(), err.c_str());
+            movie_.reset();
+        } else {
+            log_line("Film: %s", p.c_str());
+        }
+    }
+    if (!movie_) {
+        flow_.movies_finished();
+        return;
+    }
+    bool running = movie_->update();
+    if (sf_.esc || sf_.space || sf_.enter) {  // Testskript überspringt wie Esc
+        movie_->stop();
+        running = false;
+    }
+    Image capture;
+    if (r_->begin_frame(0xff000000u)) {
+        movie_->draw();
+        r_->end_frame(shots_.empty() ? nullptr : &capture);
+        save_shots(capture);
+    }
+    if (!running) {
+        movie_.reset();
+        if (movie_queue_.empty()) flow_.movies_finished();
+    }
+}
+
+void GameShell::frame_menu(const UiInput& in) {
+    char info[160];
+    std::snprintf(info, sizeof(info), "%s, %s %dx%d, VSync %s", r_->name(), window_mode_name(r_->display().mode),
+                  r_->width(), r_->height(), r_->display().vsync ? "an" : "aus");
+    fe_->set_display_info(info);
+    Image capture;
+    if (r_->begin_frame(0xff000000u)) {
+        fe_->frame(r_.get(), r_->width(), r_->height(), in);
+        r_->end_frame(shots_.empty() ? nullptr : &capture);
+        save_shots(capture);
+    } else {
+        fe_->frame(nullptr, r_->width(), r_->height(), in);
+    }
+    for (const FrontendEvent& e : fe_->take_events()) {
+        switch (e.kind) {
+        case FrontendEvent::Kind::Quit: flow_.quit(); break;
+        case FrontendEvent::Kind::PlayMusic:
+            if (dev_ && bank_) {
+                dev_->mixer().stop(music_);
+                std::shared_ptr<PcmStream> s = bank_->open_music(e.name);
+                music_ = s ? dev_->play_stream(s, music_volume_, true) : 0;
+            }
+            break;
+        case FrontendEvent::Kind::MusicVolume:
+            music_volume_ = e.value;
+            if (dev_) dev_->mixer().set_volume(music_, music_volume_);
+            break;
+        case FrontendEvent::Kind::PlaySound:
+            if (dev_ && bank_) {
+                const SoundHandle h = dev_->play(bank_->clip(e.id), 0.8f, false, e.pan);
+                if (e.name == "voice") voice_ = h;
+            }
+            break;
+        case FrontendEvent::Kind::StopVoice:
+            if (dev_) dev_->mixer().stop(voice_);
+            voice_ = 0;
+            break;
+        case FrontendEvent::Kind::ApplySettings: {
+            const bool ok = display_->apply(*r_, e.settings.display());
+            const bool saved = save_settings(ini_, e.settings);
+            log_line("Sitzung: Einstellungen übernommen (%s), %s", ok ? "Anzeige umgestellt" : "Anzeige abgelehnt",
+                     saved ? "gespeichert" : "nicht gespeichert");
+            break;
+        }
+        case FrontendEvent::Kind::StartGame: {
+            game::HeroChoice h;
+            h.hero_class = e.hero_class;
+            h.difficulty = e.difficulty;
+            h.name = e.name;
+            h.underworld = e.underworld_campaign;
+            log_line("Sitzung: Spiel starten, Klasse %u (%s), Schwierigkeit %d, %s", h.hero_class,
+                     game::hero_tree_name(h.hero_class), h.difficulty, h.underworld ? "Unterwelt" : "Ancaria");
+            flow_.start_game(h);
+            break;
+        }
+        }
+    }
+}
+
+bool GameShell::loading_step() {
+    // Phase 0: Welt (einmal für alle Sitzungen), 1: Sitzung in Schritten, 2: Darstellung und Modelle.
+    const Clock budget;
+    while (budget.seconds() < 0.012) {
+        switch (load_phase_) {
+        case 0:
+            if (!world_) {
+                world_ = std::make_unique<WorldData>(vfs_);
+                const char* slots = arg_value("-slots");
+                pages_ = std::make_unique<scene::TexturePages>(*r_, world_->textures, slots ? std::atoi(slots) : 1024);
+                pages_->reserve(r_->height() > 1440 ? 10 : 8, 1);
+                streamer_ = std::make_unique<scene::Streamer>(vfs_);
+                actor_models_ = std::make_unique<scene::ActorModels>(*models_);
+            }
+            load_phase_ = 1;
+            return false;  // ein Bild zeigen
+        case 1:
+            if (session_->load_step()) load_phase_ = 2;
+            break;
+        case 2: {
+            scene_ = std::make_unique<scene::WorldScene>(*r_, *world_, session_->store(), *pages_, streamer_.get());
+            game::GameSession* s = session_.get();
+            scene_->building_state = [s](uint32_t bi) { return s->game().building_state(bi); };
+            actors_ = std::make_unique<scene::ActorScene>(*session_, *actor_models_, *lookup_, *pages_);
+            const game::CellPos st = session_->start_cell();
+            const int n = actors_->preload_around(st.x, st.y, 96, 0);
+            log_line("Sitzung: %d Modelle um den Start vorgeladen (%.0f ms)", n, actor_models_->stats().load_ms);
+            load_phase_ = 3;
+            return false;
+        }
+        case 3: return true;
+        default: return true;
+        }
+    }
+    return load_phase_ == 3;
+}
+
+void GameShell::frame_loading() {
+    bool done = false;
+    try {
+        done = loading_step();
+    } catch (const std::exception& e) {
+        log_line("Sitzung: Laden fehlgeschlagen: %s", e.what());
+        leave_game();
+        flow_.loading_failed();
+        fe_->open(Screen::Main);
+        return;
+    }
+    float p = 0.05f;
+    if (load_phase_ >= 1 && session_) p = 0.10f + 0.80f * session_->progress();
+    if (load_phase_ >= 3) p = 1.0f;
+    fe_->set_loading_progress(p);
+    Image capture;
+    if (r_->begin_frame(0xff000000u)) {
+        fe_->frame(r_.get(), r_->width(), r_->height(), UiInput());  // keine Eingabe: Laden läuft durch
+        r_->end_frame(shots_.empty() ? nullptr : &capture);
+        save_shots(capture);
+    }
+    fe_->take_events();
+    if (!done) return;
+    const game::GameSession& s = *session_;
+    log_line("Sitzung geladen: %s, Start (%d, %d, Ebene %d), Startskript %zu Kreaturen, %zu Objekte, zusammen %zu "
+             "Kreaturen, %zu Objekte, %.2f s",
+             s.hero_setup().script_tree.c_str(), s.start_cell().x, s.start_cell().y, s.start_cell().floor,
+             s.start_creatures(), s.start_objects(), s.population().living_creatures(), s.population().present_objects(),
+             s.load_seconds());
+    view_ = game::View();
+    view_.width = r_->width();
+    view_.height = r_->height();
+    const char* zoom_arg = arg_value("-zoom");
+    zoom_base_ = zoom_arg ? (std::max)(0.25, std::atof(zoom_arg)) : game::default_zoom(view_.height);
+    view_.zoom = zoom_base_;
+    follow_ = true;
+    game_time_ = 0;
+    if (dev_) dev_->mixer().stop(music_);
+    std::vector<int> cues = session_->host().take_movies();
+    flow_.loading_done(cues, !arg_flag("-no-intro"));
+}
+
+void GameShell::leave_game() {
+    actors_.reset();
+    scene_.reset();
+    session_.reset();
+    load_phase_ = 0;
+}
+
+void GameShell::frame_game(const UiInput& in, double dt) {
+    game::GameSession& s = *session_;
+    game::Game& g = s.game();
+    view_.width = r_->width();
+    view_.height = r_->height();
+    const bool running = flow_.game_running();
+    bool esc_used = false;
+
+    auto click_at = [&](double mx, double my) {
+        game::CellPos c;
+        if (!game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c)) return false;
+        const bool ok = g.walk_to_cell(c);
+        log_line("Klick %.0f,%.0f -> Zelle %d,%d Ebene %d: %s", mx, my, c.x, c.y, c.floor, ok ? "Weg" : "kein Weg");
+        return ok;
+    };
+
+    // Skriptbefehle des Spiels
+    for (const flow::ScriptStep& st : sf_.game) {
+        switch (st.kind) {
+        case flow::ScriptStep::Kind::Walk: {
+            const bool ok = g.walk_to_cell(game::CellPos{int(st.v[0]), int(st.v[1]), st.count > 2 ? int(st.v[2]) : -1});
+            log_line("walk %d,%d: %s", int(st.v[0]), int(st.v[1]), ok ? "Weg" : "kein Weg");
+            break;
+        }
+        case flow::ScriptStep::Kind::Camera:
+            follow_ = false;
+            view_.center_on_units(game::cell_center_units(int(st.v[0])), game::cell_center_units(int(st.v[1])));
+            break;
+        case flow::ScriptStep::Kind::Follow: follow_ = true; break;
+        case flow::ScriptStep::Kind::Zoom: view_.zoom = (std::max)(0.25, st.v[0]); break;
+        default: break;
+        }
+    }
+
+    if (running) {
+        // Maus: Linksklick läuft, gehalten nach 0,4 s alle 0,1 s neu (wie -preview game).
+        const bool left = in.mouse_down && in.mouse_x >= 0;
+        if (left && !prev_left_) {
+            press_time_ = game_time_;
+            reorder_ = 0;
+            click_at(in.mouse_x, in.mouse_y);
+        } else if (left && game_time_ - press_time_ > 0.4) {
+            reorder_ -= dt;
+            if (reorder_ <= 0) {
+                reorder_ = 0.1;
+                click_at(in.mouse_x, in.mouse_y);
+            }
+        }
+        prev_left_ = left;
+        const bool manual = !script_ || script_input_;
+        if (manual) {
+            if (keys_.edge(*window_, VK_PRIOR)) view_.zoom = (std::min)(4.0, view_.zoom * 1.25);
+            if (keys_.edge(*window_, VK_NEXT)) view_.zoom = (std::max)(0.25, view_.zoom / 1.25);
+            if (window_->key_down('0')) view_.zoom = zoom_base_;
+            if (window_->key_down('F')) follow_ = true;
+        }
+        if (in.key_escape) {
+            flow_.escape();
+            esc_used = true;
+        }
+        game_time_ += dt;
+        const Clock tu;
+        s.update(dt);
+        t_update_ += tu.seconds() * 1000.0;
+        for (const game::MusicRequest& m : s.host().take_music()) play_music(m);
+        for (const std::string& snd : s.host().take_sounds()) (void)snd;  // Töne nach Namen: Tabelle offen
+        const std::vector<int> films = s.host().take_movies();
+        if (!films.empty()) flow_.game_movies(films);
+    }
+
+    const game::Hero& hero = g.hero();
+    const double foot_x = game::units_to_px_x(hero.x, hero.y), foot_y = game::units_to_px_y(hero.x, hero.y);
+    if (follow_) {
+        view_.cam_x = foot_x;
+        view_.cam_y = foot_y - (g.hero_height() + 50.0) * game::kModelPixels * game::kViewCos;
+    }
+    std::vector<scene::SceneObject> objects;
+    const Clock tc;
+    actor_models_->begin_frame(game_time_);
+    actors_->collect(view_, game_time_, objects);
+    scene_->pump(view_);
+    t_collect_ += tc.seconds() * 1000.0;
+    Image capture;
+    if (r_->begin_frame(0xff000000u)) {
+        const Clock tr;
+        scene_->render(view_, game_time_, objects);
+        t_render_ += tr.seconds() * 1000.0;
+        if (flow_.state() == State::GameMenu) {
+            Ui& ui = *game_ui_;
+            ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+            r_->set_filter(TextureFilter::Linear);
+            ui.fill(RectF{-2000, -2000, 5024, 4768}, 0x80000000u);
+            ui.fill(RectF{kMenuBox.x - 20, kMenuBox.y - 20, kMenuBox.w + 40, kMenuBox.h + 40}, 0x9f000000u);
+            draw_frame(ui, kMenuBox);
+            TextStyle st = style_font3();
+            ui.text("Spiel angehalten", st, 512, kMenuBox.y + 28, TextAlign::Center);
+            const WidgetResult resume = button(ui, 9101, kMenuResume, "Weiter spielen");
+            const WidgetResult main = button(ui, 9102, kMenuMain, "Hauptmenü");
+            const WidgetResult quit = button(ui, 9103, kMenuQuit, "Spiel beenden");
+            if (resume.clicked) flow_.resume();
+            else if (in.key_escape && !esc_used) flow_.escape();
+            if (main.clicked) {
+                flow_.main_menu();
+            }
+            if (quit.clicked) flow_.quit();
+        }
+        const Clock tp;
+        r_->end_frame(shots_.empty() ? nullptr : &capture);
+        t_present_ += tp.seconds() * 1000.0;
+        if (!shots_.empty() && !capture.empty())
+            log_line("Bild im Spiel: Zelle %d,%d Ebene %d, Zoom %.2f, %d Kreaturen und %d Objekte gezeichnet",
+                     hero.cell_x(), hero.cell_y(), hero.floor, view_.zoom, actors_->stats().creatures,
+                     actors_->stats().objects);
+        save_shots(capture);
+    }
+}
+
+void GameShell::handle_requests() {
+    for (const FlowRequest& rq : flow_.take_requests()) {
+        switch (rq.kind) {
+        case FlowRequest::Kind::PlayMovies:
+            if (dev_) dev_->mixer().stop(music_);
+            start_movies(rq.cues);
+            break;
+        case FlowRequest::Kind::StartLoading: {
+            leave_game();
+            game::SessionConfig cfg;
+            cfg.hero = rq.hero;
+            session_ = std::make_unique<game::GameSession>(vfs_, cfg);
+            if (fe_->screen() != Screen::Loading) fe_->open(Screen::Loading);
+            fe_->set_loading_progress(0);
+            break;
+        }
+        case FlowRequest::Kind::EnterGame: log_line("Sitzung: Spiel läuft"); break;
+        case FlowRequest::Kind::LeaveGame:
+            leave_game();
+            fe_->open(Screen::Main);
+            break;
+        case FlowRequest::Kind::Quit: quit_ = true; break;
+        }
+    }
+}
+
+bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
+    const UiScale us = fe_->ui_scale(r_->width(), r_->height());
+    auto center = [&](const RectF& v) {
+        const RectF p = us.place(v);
+        x = p.x + p.w * 0.5f;
+        y = p.y + p.h * 0.5f;
+        return true;
+    };
+    switch (s.kind) {
+    case flow::ScriptStep::Kind::VClick: return center(RectF{float(s.v[0]), float(s.v[1]), 0, 0});
+    case flow::ScriptStep::Kind::Hero: {
+        const std::vector<FigureDef>& figs = fe_->figures();
+        const int i = int(s.v[0]);
+        if (i < 0 || size_t(i) >= figs.size()) return false;
+        return center(figs[size_t(i)].window);
+    }
+    case flow::ScriptStep::Kind::Cell: {
+        if (!session_ || !session_->loaded()) return false;
+        double px = 0, py = 0;
+        game::cell_to_screen(session_->terrain(), view_, int(s.v[0]), int(s.v[1]), px, py);
+        x = float(px);
+        y = float(py);
+        return true;
+    }
+    case flow::ScriptStep::Kind::Target: {
+        const std::string& t = s.text;
+        if (t == "start") return center(Frontend::hero_start_rect());
+        if (t == "back") return center(Frontend::hero_back_rect());
+        if (t == "resume") return center(kMenuResume);
+        if (t == "menu") return center(kMenuMain);
+        if (t == "quit") return center(kMenuQuit);
+        const std::vector<MenuEntry>& m = fe_->menu_entries(Screen::Main);
+        size_t i = 99;
+        if (t == "campaign") i = 0;
+        else if (t == "underworld") i = 1;
+        else if (t == "options") i = 3;
+        else if (t == "extras") i = 5;
+        else if (t == "exit") i = 6;
+        if (i >= m.size()) return false;
+        return center(Frontend::menu_entry_rect(m[i]));
+    }
+    default: return false;
+    }
+}
+
+void GameShell::save_shots(const Image& capture) {
+    for (const std::string& p : shots_) {
+        if (capture.empty()) {
+            log_line("Bild %s ließ sich nicht auslesen", p.c_str());
+            continue;
+        }
+        save_bmp(p, capture);
+        log_line("Bild gespeichert: %s (%dx%d, Zustand %s)", p.c_str(), capture.width, capture.height,
+                 flow::state_name(flow_.state()));
+    }
+    shots_.clear();
+}
+
+void GameShell::log_fps(double now, double frame_ms) {
+    if (++total_frames_ <= 10) {
+        window_start_ = now;
+        return;
+    }
+    ++frames_;
+    sum_ms_ += frame_ms;
+    worst_ = (std::max)(worst_, frame_ms);
+    if (now - window_start_ < 2.0) return;
+    const double fps = frames_ / (now - window_start_);
+    const scene::SceneStats& st = scene_->stats();
+    const scene::ActorSceneStats& as = actors_->stats();
+    const scene::ActorModelStats& ms = actor_models_->stats();
+    const game::Hero& h = session_->game().hero();
+    log_line("Bilder/s %.1f (mittel %.2f ms, längste %.1f ms), %dx%d Zoom %.2f, Zelle %d,%d Ebene %d, Kreaturen %d "
+             "gezeichnet von %zu, Objekte %d, Modelle %zu (%.1f MB, %llu geladen, %llu verschoben, %llu freigegeben), "
+             "Sektoren %zu, Sprites %d; je Bild Spiel %.2f ms, Sammeln %.2f ms, Zeichnen %.2f ms, Ausgabe %.2f ms",
+             fps, sum_ms_ / frames_, worst_, view_.width, view_.height, view_.zoom, h.cell_x(), h.cell_y(), h.floor,
+             as.creatures, session_->population().living_creatures(), as.objects, ms.resident, ms.bytes / 1048576.0,
+             static_cast<unsigned long long>(ms.loads), static_cast<unsigned long long>(ms.deferred),
+             static_cast<unsigned long long>(ms.evictions), session_->store().size(), st.sprites, t_update_ / frames_,
+             t_collect_ / frames_, t_render_ / frames_, t_present_ / frames_);
+    t_update_ = t_collect_ = t_render_ = t_present_ = 0;
+    char title[200];
+    std::snprintf(title, sizeof(title), "Sacred Gold (re-sacredgold), %s, %.0f Bilder/s, Zelle %d,%d", r_->name(), fps,
+                  h.cell_x(), h.cell_y());
+    SetWindowTextA(window_->handle(), title);
+    frames_ = 0;
+    sum_ms_ = 0;
+    worst_ = 0;
+    window_start_ = now;
+}
+
+int GameShell::run() {
+    open_window();
+    open_frontend();
+    open_audio();
+    if (const char* sc = arg_value("-script")) {
+        script_ = std::make_unique<flow::ScriptPlayer>(flow::parse_script(sc));
+        log_line("Sitzung: Testskript mit %zu Schritten", script_->size());
+    }
+    script_input_ = arg_flag("-script-input");
+    const bool fixed = script_ && !arg_flag("-realtime");
+    flow_.start(!arg_flag("-no-logos"));
+    // -class: gleich ins Spiel (ohne Menü), -uw: Unterwelt-Feldzug.
+    if (const char* cls = arg_value("-class")) {
+        flow_.take_requests();
+        flow_.start(false);
+        game::HeroChoice h;
+        h.hero_class = uint32_t(std::atoi(cls));
+        h.underworld = arg_flag("-uw");
+        flow_.start_game(h);
+    }
+    handle_requests();
+
+    Clock clock;
+    double last = 0, flow_ms = 0;
+    bool shot_done = false;
+    while (!quit_ && window_->pump_messages()) {
+        const double now = clock.seconds();
+        double dt = (std::min)(0.1, now - last);
+        const double frame_ms = (now - last) * 1000.0;
+        last = now;
+        if (fixed) dt = 1.0 / 60.0;
+        flow_ms += dt * 1000.0;
+        if (opt_.quit_after > 0 && (fixed ? flow_ms / 1000.0 : now) > opt_.quit_after) break;
+        display_->handle_toggle(*window_, *r_);
+
+        // Eingabe: Fenster, mit Testskript dessen Vorgaben.
+        UiInput in;
+        in.dt = dt;
+        const State st = flow_.state();
+        sf_ = flow::ScriptFrame();
+        if (script_) {
+            sf_ = script_->frame(int32_t(flow_ms), flow::state_name(st),
+                                 [this](const flow::ScriptStep& s, float& x, float& y) { return locate(s, x, y); });
+            for (const std::string& m : sf_.messages) log_line("%s", m.c_str());
+            for (const std::string& p : sf_.shots) shots_.push_back(p);
+            if (sf_.quit) quit_ = true;
+        }
+        const bool manual = !script_ || script_input_;
+        bool mouse = false;
+        if (sf_.pointer) {
+            in.mouse_x = sf_.mouse_x;
+            in.mouse_y = sf_.mouse_y;
+            mouse = sf_.left;
+        }
+        if (manual && window_->mouse_seen() && !sf_.pointer) {
+            in.mouse_x = float(window_->mouse_x()) * float(r_->width()) / float((std::max)(1, window_->width()));
+            in.mouse_y = float(window_->mouse_y()) * float(r_->height()) / float((std::max)(1, window_->height()));
+        }
+        if (manual) mouse = mouse || window_->mouse_left();
+        in.mouse_down = mouse;
+        in.mouse_pressed = mouse && !prev_mouse_;
+        in.mouse_released = !mouse && prev_mouse_;
+        prev_mouse_ = mouse;
+        const bool k_up = keys_.edge(*window_, VK_UP), k_down = keys_.edge(*window_, VK_DOWN);
+        const bool k_left = keys_.edge(*window_, VK_LEFT), k_right = keys_.edge(*window_, VK_RIGHT);
+        const bool k_enter = keys_.edge(*window_, VK_RETURN), k_esc = keys_.edge(*window_, VK_ESCAPE);
+        in.key_up = sf_.up || (manual && k_up);
+        in.key_down = sf_.down || (manual && k_down);
+        in.key_left = sf_.left_key || (manual && k_left);
+        in.key_right = sf_.right_key || (manual && k_right);
+        in.key_enter = sf_.enter || (manual && k_enter);
+        in.key_escape = sf_.esc || (manual && k_esc);
+        if (!opt_.shot_path.empty() && !shot_done && (fixed ? flow_ms / 1000.0 : now) >= opt_.shot_at) {
+            shots_.push_back(opt_.shot_path);
+            shot_done = true;
+        }
+
+        if (st != State::Playing) total_frames_ = 0;  // Messfenster nur über Spielbilder
+        switch (st) {
+        case State::Logos:
+        case State::Movie: frame_movie(); break;
+        case State::Menu: frame_menu(in); break;
+        case State::Loading: frame_loading(); break;
+        case State::Playing:
+        case State::GameMenu:
+            frame_game(in, dt);
+            if (st == State::Playing && session_) log_fps(now, frame_ms);
+            break;
+        case State::Quit: quit_ = true; break;
+        }
+        handle_requests();
+        if (!opt_.shot_path.empty() && shot_done && shots_.empty() && opt_.quit_after <= 0 && !script_) break;
+    }
+    movie_.reset();
+    leave_game();
+    return 0;
+}
+
+}  // namespace
+
+int run_game_shell(const Options& opt, const Vfs& vfs) {
+    GameShell shell(opt, vfs);
+    return shell.run();
+}
+
+}  // namespace sacred

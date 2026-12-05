@@ -1,0 +1,119 @@
+#pragma once
+// Eine laufende Spielsitzung ohne Fenster (Paket flow): Spieldaten, Held der gewählten Klasse an der Startzelle
+// seines Skriptbaums, Interpreter mit Skript-Host, Spielobjekte, Sektorfunktionen um den Helden, Kreaturen-KI.
+// Laden in Schritten (load_step), damit der Ladebildschirm echten Fortschritt zeigt; danach update(dt) je Bild.
+// Deterministisch bei gleichem Seed und gleichen Befehlen. Ohne Windows-Header, ohne Renderer.
+//
+// Ablauf beim Laden (Reihenfolge wie im Original, soweit bekannt: OpenSacred docs/re/netscript.md "Quests",
+// docs/re/spawning.md "The sectors' functions"):
+//   1. Spieldaten (Texte, Items.pak, Creature.pak, Balance.bin ...),
+//   2. Held aus Vorlage und Klasse, Skriptbaum laden,
+//   3. Startskript und QuestCode ausführen (Startposition, 464 Kreaturen und 2.005 Objekte beim Seraphim),
+//   4. Held an die Startzelle, die 3 x 3 Sektoren darum laden und ihre Init- und Enter-Funktionen ausführen.
+#include <cstdint>
+#include <memory>
+#include <string>
+
+#include "game/actor_ai.h"
+#include "game/actors.h"
+#include "game/game.h"
+#include "game/script_host.h"
+#include "game/session_data.h"
+#include "game/sector_store.h"
+#include "game/start.h"
+#include "game/terrain.h"
+
+namespace sacred {
+class Vfs;
+struct GameData;
+namespace script {
+class ScriptTree;
+class Interpreter;
+}
+}  // namespace sacred
+
+namespace sacred::game {
+
+struct HeroChoice {
+    uint32_t hero_class = 1;  // 1 Seraphim ... 9 Dämonin (Creature.pak-Kennung)
+    int difficulty = 0;       // 0 Bronze, 1 Silber ...
+    std::string name;
+    bool underworld = false;  // Unterwelt-Feldzug (Addon-Bäume)
+};
+
+struct SessionConfig {
+    HeroChoice hero;
+    uint32_t seed = 1;
+    bool sector_functions = true;  // Init/Enter der Sektoren um den Helden
+    uint64_t step_limit = 2000000;
+};
+
+class GameSession {
+public:
+    GameSession(const Vfs& vfs, const SessionConfig& cfg);
+    ~GameSession();
+    GameSession(const GameSession&) = delete;
+    GameSession& operator=(const GameSession&) = delete;
+
+    // Ein Ladeschritt; true, wenn alles geladen ist. Wirft std::runtime_error mit deutscher Meldung.
+    bool load_step();
+    // Alle Schritte auf einmal (Tests).
+    void load_all();
+    bool loaded() const { return stage_ == kStages; }
+    float progress() const;
+    const char* stage_name() const;
+
+    // Ein Bild Spielzeit (Held, Kreaturen, Sektorfunktionen der Sektoren, die geladen sind).
+    void update(double dt);
+    // Sektorfunktionen sofort für alle anstehenden Sektoren (lädt sie, für Tests).
+    void run_pending_sectors();
+
+    const SessionConfig& config() const { return cfg_; }
+    const HeroSetup& hero_setup() const { return setup_; }
+    CellPos start_cell() const { return start_; }
+    double load_seconds() const { return load_seconds_; }
+
+    const GameData& data() const { return *data_; }
+    SectorStore& store() { return store_; }
+    Terrain& terrain() { return terrain_; }
+    Game& game() { return *game_; }
+    const Game& game() const { return *game_; }
+    Population& population() { return pop_; }
+    const Population& population() const { return pop_; }
+    ActorTypes& types() { return *types_; }
+    CreatureBrain& brain() { return *brain_; }
+    GameScriptHost& host() { return *host_; }
+    SectorRunner& sectors() { return *runner_; }
+    script::Interpreter& interpreter() { return *interp_; }
+    const script::ScriptTree& tree() const { return *tree_; }
+    double time() const { return time_; }
+
+    // Anzahl der Objekte des Startskripts nach dem Laden (für Tests und Log).
+    size_t start_creatures() const { return start_creatures_; }
+    size_t start_objects() const { return start_objects_; }
+
+private:
+    static constexpr int kStages = 6;
+    const Vfs& vfs_;
+    SessionConfig cfg_;
+    int stage_ = 0;
+    double load_seconds_ = 0;
+    std::unique_ptr<GameData, GameDataDeleter> data_;
+    SectorStore store_;
+    Terrain terrain_;
+    HeroSetup setup_;
+    std::unique_ptr<script::ScriptTree> tree_;
+    std::unique_ptr<ActorTypes> types_;
+    Population pop_;
+    std::unique_ptr<CreatureBrain> brain_;
+    std::unique_ptr<GameScriptHost> host_;
+    std::unique_ptr<script::Interpreter> interp_;
+    std::unique_ptr<SectorRunner> runner_;
+    std::unique_ptr<Game> game_;
+    CellPos start_{3236, 2511, 1};
+    size_t start_creatures_ = 0, start_objects_ = 0;
+    size_t sectors_total_ = 0;
+    double time_ = 0;
+};
+
+}  // namespace sacred::game

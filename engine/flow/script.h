@@ -1,0 +1,97 @@
+#pragma once
+// Testskript für die ganze Sitzung ("sacred.exe -script ..."): Klicks, Tasten, Spielbefehle und Bildaufnahmen
+// zu festen Zeiten, damit Menüablauf und Spielstart ohne echte Maus reproduzierbar sind. Bauweise aus re-gruntz
+// engine/flow/script.h (eigenes Projekt, übernommen und angepasst): fällige Schritte werden in Teilschritte
+// zerlegt (hinfahren, drücken, loslassen), je Bild einer, damit Menü und Spiel jede Flanke sehen.
+//
+// Schreibweise: Schritte mit ';' getrennt, jeder "+<ms>:<befehl> <werte>" (nach dem vorigen Schritt) oder
+// "t=<ms>:<befehl>" (ab Skriptbeginn); ohne Zeit gilt 0 ms nach dem vorigen. Statt Leerzeichen trennt auch ','.
+// Die Zeit ist Ablaufzeit der Sitzung (mit Skript feste Schritte von 1/60 s je Bild); "await" hält das Skript
+// an, bis der Zustand erreicht ist, die folgenden "+"-Zeiten zählen ab dann.
+//   await ZUSTAND      warten auf logos, menu, loading, movie, game, gamemenu (flow.h)
+//   click X Y          Linksklick auf Bildpixel (X, Y)
+//   click NAME         Linksklick auf ein benanntes Ziel: campaign, underworld, options, extras, exit (Hauptmenü),
+//                      start, back (Heldenwahl), resume, menu, quit (Esc-Menü im Spiel)
+//   vclick X Y         Linksklick auf einen Punkt der virtuellen Menüfläche 1024x768
+//   hero N             Linksklick auf Figur N der Heldenwahl (0 = links)
+//   key NAME           Taste drücken und loslassen: esc, enter, space, up, down, left, right
+//   skip               Film überspringen (wie esc)
+//   walk CX CY [E]     Held läuft zur Zelle (Ebene E)
+//   cell CX CY         Linksklick auf die Mitte der Zelle (CX, CY)
+//   cam CX CY          Kamera auf die Zelle, Folgen aus
+//   follow             Kamera folgt dem Helden
+//   zoom Z             Zoom (Kommazahl mit Punkt)
+//   shot DATEI         Bild nach dem Zeichnen speichern (BMP)
+//   quit               beenden
+// Beispiel: -script "await menu; +500:click campaign; +800:hero 1; +300:click start; await game; +3000:shot a.bmp; quit"
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace sacred::flow {
+
+struct ScriptStep {
+    enum class Kind { Await, Click, Target, VClick, Hero, Key, Walk, Cell, Camera, Follow, Zoom, Shot, Quit };
+    int32_t time_ms = 0;  // absolute Zeit ("t=") oder Verzug nach dem vorigen Schritt
+    bool absolute = false;
+    Kind kind = Kind::Click;
+    double v[3] = {0, 0, -1};
+    int count = 0;     // Anzahl Zahlenwerte
+    std::string text;  // Await: Zustand, Target: Name, Key: Taste, Shot: Datei
+};
+
+// Wirft std::runtime_error mit deutscher Meldung (Schritt und Grund), wenn das Skript nicht lesbar ist.
+std::vector<ScriptStep> parse_script(const std::string& text);
+
+// Was das Skript in einem Bild vorgibt.
+struct ScriptFrame {
+    bool pointer = false;            // Mauslage vom Skript
+    float mouse_x = -1, mouse_y = -1;
+    bool left = false;               // linke Taste gehalten
+    bool esc = false, enter = false, space = false, up = false, down = false, left_key = false, right_key = false;
+    std::vector<ScriptStep> game;    // walk, cam, follow, zoom
+    std::vector<std::string> shots;  // nach dem Zeichnen speichern
+    bool quit = false;
+    std::vector<std::string> messages;
+};
+
+class ScriptPlayer {
+public:
+    // Bildpixel eines Ziels (Target, VClick, Hero, Cell) zur Zeit des Teilschritts; false, wenn es fehlt.
+    using Locator = std::function<bool(const ScriptStep& step, float& x, float& y)>;
+
+    explicit ScriptPlayer(std::vector<ScriptStep> steps) : steps_(std::move(steps)) {}
+
+    // now_ms: Ablaufzeit; state: Name des Zustands (flow.h state_name).
+    ScriptFrame frame(int32_t now_ms, const std::string& state, const Locator& locate);
+    bool done() const { return next_ >= steps_.size() && queue_.empty(); }
+    size_t size() const { return steps_.size(); }
+    // Schritt, auf den gewartet wird (für das Log), leer wenn keiner.
+    std::string waiting_for() const { return waiting_; }
+
+private:
+    struct Micro {
+        enum class Op { State, Locate, Game, Shot, Quit };
+        Op op = Op::State;
+        bool has_pointer = false;
+        float x = -1, y = -1;
+        bool left = false;
+        std::string key;
+        ScriptStep step;
+    };
+    void expand(const ScriptStep& s);
+    void click_states(float x, float y, std::deque<Micro>& out) const;
+
+    std::vector<ScriptStep> steps_;
+    size_t next_ = 0;
+    int32_t last_fire_ = 0;    // Zeit, zu der der vorige Schritt fällig wurde
+    int32_t start_shift_ = 0;  // Verschiebung der absoluten Zeiten durch await
+    std::deque<Micro> queue_;
+    float mx_ = -1, my_ = -1;
+    bool left_ = false;
+    std::string waiting_;
+};
+
+}  // namespace sacred::flow

@@ -1,0 +1,78 @@
+// Fortschrittszahlen, die nicht schon ein anderer Fall liefert (tools/progress.py, docs/progress.md).
+//
+// script_host: Anteil aller Skript-Datensätze der 20 Skriptbäume, deren Typ die Engine mit Wirkung ausführt.
+// Gewicht je Typ = Zahl seiner Datensätze in allen FunkCode/StartCode/QuestCode-Dateien. Als ausgeführt zählen
+// Typen, die der Interpreter selbst erledigt (Ablauf, Variablen, Aufrufe, Tabellen), Typen, die auch das Original
+// nie ausführt (Questvorlagen, Typen ohne Fall in der Sprungtabelle), und Welt- und Questtypen nur dann, wenn der
+// Skript-Host sie beim Start einer Seraphim-Sitzung mit Wirkung umgesetzt hat (HostStats::handled_ops).
+#include <algorithm>
+#include <cstdio>
+#include <string>
+
+#include "assets/vfs.h"
+#include "check.h"
+#include "core/file.h"
+#include "game/session.h"
+#include "script/netscript.h"
+#include "script/opcodes.h"
+#include "script/script_tree.h"
+
+using namespace sacred;
+using sacred::test::check;
+
+SACRED_TEST(progress_script_host) {
+    uint64_t per_op[256] = {};
+    uint64_t total = 0;
+    for (const std::string& rel : script::script_directories()) {
+        std::string d = rel;
+        std::replace(d.begin(), d.end(), '/', '\\');
+        const std::string dir = path_join(game_dir, d);
+        for (const char* name : {"FunkCode.bin", "StartCode.bin", "QuestCode.bin"}) {
+            const std::vector<uint8_t> data = read_file(path_join(dir, name));
+            const script::CodeScan s = script::scan_code({data.data(), data.size()});
+            for (int i = 0; i < 256; ++i) per_op[i] += s.per_op[i];
+            total += s.records;
+        }
+    }
+
+    Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 1;
+    game::GameSession session(vfs, cfg);
+    while (!session.load_step()) {
+    }
+    const game::HostStats& hs = session.host().stats();
+
+    uint64_t done = 0;
+    int types_done = 0, types_used = 0;
+    for (int op = 0; op < 256; ++op) {
+        if (!per_op[op]) continue;
+        ++types_used;
+        const script::Handling h = script::opcode_info(uint16_t(op)).handling;
+        bool ok = false;
+        switch (h) {
+        case script::Handling::Flow:
+        case script::Handling::Variable:
+        case script::Handling::Call:
+        case script::Handling::Table:
+        case script::Handling::Template:
+        case script::Handling::NoCase:
+            ok = true;
+            break;
+        case script::Handling::Quest:
+        case script::Handling::Host:
+            ok = hs.handled_ops.count(uint16_t(op)) > 0;
+            break;
+        }
+        if (ok) {
+            done += per_op[op];
+            ++types_done;
+        }
+    }
+    std::printf("     Skript-Typen mit Wirkung: %d von %d, Datensätze %llu von %llu\n", types_done, types_used,
+                (unsigned long long)done, (unsigned long long)total);
+    check(total == 2203278, "alle 2.203.278 Skript-Datensätze gezählt (docs/module-script.md)");
+    check(done > 0 && done <= total, "Anteil der ausgeführten Skript-Datensätze bestimmt");
+    sacred::test::progress("script_host", (long long)done, (long long)total);
+    sacred::test::progress("script_types", types_done, types_used);
+}
