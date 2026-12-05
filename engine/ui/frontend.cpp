@@ -625,7 +625,7 @@ void Frontend::frame_hero(Ui& ui) {
         e.hero_class = figs[size_t(chosen_)].hero_class;
         e.difficulty = difficulty_;
         e.underworld_campaign = !hero_ref_;  // Unterwelt-Feldzug ohne Spiegelbild (activate, Eintrag 1)
-        e.name = text(class_default_name_key(e.hero_class));
+        e.name = hero_name_.empty() ? text(class_default_name_key(e.hero_class)) : hero_name_;
         if (mp_pending_.mode != MultiplayerChoice::Mode::None) {
             e.multiplayer = mp_pending_;
             if (e.multiplayer.player_name.empty()) e.multiplayer.player_name = e.name;

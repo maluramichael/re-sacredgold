@@ -28,14 +28,14 @@ void Frontend::edit_hero_name(const UiInput& in) {
         changed = true;
     }
     size_t i = 0;
-    while (i < in.text.size()) {
+    while (i < in.typed.size()) {
         size_t len = 1;
-        const unsigned char c = static_cast<unsigned char>(in.text[i]);
+        const unsigned char c = static_cast<unsigned char>(in.typed[i]);
         if (c >= 0xF0) len = 4;
         else if (c >= 0xE0) len = 3;
         else if (c >= 0xC0) len = 2;
         if (utf8_count(hero_name_) < kHeroNameMax) {
-            hero_name_.append(in.text, i, len);
+            hero_name_.append(in.typed, i, len);
             changed = true;
         }
         i += len;

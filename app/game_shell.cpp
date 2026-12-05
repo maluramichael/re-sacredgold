@@ -833,9 +833,10 @@ int GameShell::run() {
         in.key_right = sf_.right_key || (manual && k_right);
         in.key_enter = sf_.enter || (manual && k_enter);
         in.key_escape = sf_.esc || (manual && k_esc);
-        const bool k_back = keys_.edge(*window_, VK_BACK);
+        // Eingabefelder (Heldenname, Chat, Spielsuche): getippte Zeichen, Rücktaste und Entf mit Tastenwiederholung.
         const std::string typed = window_->take_typed();
-        in.key_backspace = manual && k_back;
+        in.key_backspace = manual && keys_.repeat(*window_, VK_BACK);
+        in.key_delete = manual && keys_.repeat(*window_, VK_DELETE);
         in.typed = (manual ? typed : std::string()) + sf_.typed;
         if (!opt_.shot_path.empty() && !shot_done && (fixed ? flow_ms / 1000.0 : now) >= opt_.shot_at) {
             shots_.push_back(opt_.shot_path);

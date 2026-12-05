@@ -155,12 +155,6 @@ bool Window::take_fullscreen_toggle() {
     return r;
 }
 
-std::string Window::take_text_input() {
-    std::string t;
-    t.swap(text_input_);
-    return t;
-}
-
 bool Window::take_resized() {
     const bool r = resized_;
     resized_ = false;

@@ -59,7 +59,6 @@ private:
     void place(DWORD style, int x, int y, int w, int h);
 
     HWND hwnd_ = nullptr;
-    std::string text_input_;
     int width_ = 0;
     int height_ = 0;
     bool closed_ = false;
