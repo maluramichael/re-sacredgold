@@ -1,0 +1,63 @@
+#pragma once
+// Granny-Modell in der Welt über den Renderer (Held, später Kreaturen): Pose und Skinning auf der CPU mit den
+// Funktionen aus engine/model (pose_world, blend_matrix), Projektion in die Schrägansicht der Welt, Zeichnen als
+// Dreiecke mit Z-Puffer (nur gegen sich selbst: Statics zeichnen ohne Tiefe darüber oder darunter, je nach
+// Reihenfolge der Liste).
+//
+// Herkunft (OpenSacred docs/re/drawing.md):
+//   "Depth": Modelle im eigenen orthografischen Blick ortho(+-267, +-200, -600, 2500), Blick unter atan(1/2) von
+//   oben (game/coords.h); "The models' turn": Ausrichtung mit den Zeilen (a, b, 0), (-b, a, 0), (0, 0, 1), die
+//   x-Achse des Modells zeigt in Laufrichtung; "The models": Zustände des Originals (Alphatest 0x40 GREATER,
+//   Alphamischung, Z-Test und Schreiben LESSEQUAL, linearer Filter; Weltmatrix die Einheit, das Modell steht an
+//   seinem Ort); "The models' scale": Eigenmaßstab ModelDesc +0x470; "The models' light": Richtungslicht.
+//   Licht wie engine/model/render.cpp: zum Licht hin (-1, 3, 1)/sqrt(11) im Kameraraum, Umgebung 0,56.
+// Rückseiten werden nicht entfernt (docs/module-model.md: 0,6 % der Dreiecke laufen andersherum), der Z-Puffer
+// genügt.
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "game/game.h"
+#include "gfx/renderer.h"
+#include "model/anim.h"
+#include "model/grn.h"
+#include "model/render.h"
+#include "scene/texture_pages.h"
+
+namespace sacred::scene {
+
+class SceneModel {
+public:
+    SceneModel(GrnFile model, float scale);
+
+    const GrnFile& model() const { return model_; }
+    void set_motion(std::shared_ptr<const GrnFile> motion);
+    const GrnFile* motion() const { return motion_.get(); }
+    float duration() const { return motion_ ? motion_->animation.duration : 0.0f; }
+    int bound_bones() const { return binding_.bound; }
+
+    // Pose zur Zeit t (Sekunden, wiederholt) und Skinning.
+    void pose(float t);
+    // Zeichnet das Modell mit Fußpunkt (Weltpixel bei Höhe 0) und Höhe in Modelleinheiten, Richtung (a, b) im
+    // Modellrahmen. Texturen über lookup (Name -> texture.pak) und pages.
+    void draw(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units, double dir_a,
+              double dir_b, TextureLookup& lookup, TexturePages& pages);
+
+    // Bildschirmrahmen des letzten draw (für Tests und den Titel).
+    float last_x0 = 0, last_y0 = 0, last_x1 = 0, last_y1 = 0;
+    uint32_t last_triangles = 0;
+
+private:
+    GrnFile model_;
+    float scale_ = 1;
+    std::shared_ptr<const GrnFile> motion_;
+    AnimationBinding binding_;
+    std::vector<Mat34> inverse_bind_, world_;
+    std::vector<std::vector<Vec3>> positions_;    // je Netz gehäutet
+    std::vector<std::vector<Mat34>> matrices_;    // je Netz und Position
+    std::vector<int> texture_index_;              // je Durchgang texture.pak-Eintrag, -1 keine, -2 offen
+    std::vector<Vertex> verts_;
+};
+
+}  // namespace sacred::scene
