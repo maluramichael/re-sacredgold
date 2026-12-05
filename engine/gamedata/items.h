@@ -85,21 +85,24 @@ private:
 };
 
 struct InheritanceStats {
+    size_t range_fixes = 0;     // Typen 32..713 mit +0x20 != 0 und != Typ, auf den Typ gesetzt (0x429950)
     size_t stamped = 0;         // Weapon.pak-Zeilen, deren Index in +0x18 des Typs steht
-    size_t resource_fixes = 0;  // +0x20 != 0 und != Typ, auf den Typ gesetzt
+    size_t resource_fixes = 0;  // Weapon.pak-Typen mit +0x20 != 0 und != Typ, auf den Typ gesetzt (0x434100)
     size_t inherited = 0;       // Sätze, die vom Elterntyp kopiert wurden
     size_t created = 0;         // davon vorher leere Plätze
 };
 
-// Vererbungsdurchlauf des Laders (openheilig formats/pak-containers.md "Generated weapon definitions",
-// Gold 0x00434100 und 0x004257A0; OpenSacred §6.2 und docs/re/items.md "A pass: what it makes"):
-//  1. Jede Weapon.pak-Zeile i schreibt i nach +0x18 ihres Typs (id +0x80).
-//     Mit loader_fixes zusätzlich: ein +0x20 != 0 wird zum eigenen Typ, Typ 4053 bekommt Kategorie 6.
-//  2. In Dateireihenfolge, einmal, nicht rekursiv: jede Zeile mit Elterntyp kopiert die ganzen 128 Byte des
-//     Eltern-Satzes in ihren Typ, behält aber +0x18 und +0x20; ein behaltenes +0x20 von 0 wird der eigene Typ.
-//     Beide Typen müssen in 1..32351 liegen.
-// loader_fixes folgt openheilig; OpenSacred §6.1 beschreibt die Kennungskorrektur dagegen nur für die Typen
-// 32 bis 713 in einem späteren Durchlauf (0x429950). Offen, siehe docs/module-gamedata.md.
+// Vererbungsdurchlauf des Laders, in der GOG-Exe 2.28 selbst nachgelesen (Ghidra 12.1.4, 05.12.2026,
+// docs/module-rules.md "Kennungskorrektur beim Vererben"). Reihenfolge im Lader 0x4257A0:
+//  0. (0x429950, nur mit loader_fixes) Typen 32..713: ein +0x20 != 0 und != Typ wird der Typ.
+//  1. (0x434100, liest Weapon.pak) Jede Weapon.pak-Zeile i schreibt i nach +0x18 ihres Typs (id +0x80).
+//     Mit loader_fixes zusätzlich: die Zeile mit Typ 4053 (0xFD5) setzt dessen Kategorie (+0x2E) auf 6, und
+//     ein +0x20 != 0 und != Typ wird der Typ.
+//  2. (0x4257A0) In Dateireihenfolge, einmal, nicht rekursiv: jede Zeile mit Elterntyp kopiert die ganzen
+//     128 Byte des Eltern-Satzes in ihren Typ, behält aber +0x18 (u16) und +0x20; ein behaltenes +0x20 von 0
+//     wird der eigene Typ. Beide Typen müssen in 1..32351 liegen (Prüfung 0 < t < 0x7E60).
+// Beide Korrekturen laufen also: openheilig beschreibt Schritt 1, OpenSacred §6.1 Schritt 0. Die Schalter
+// 0x949908 und 0x949909, die im Original Schritt 1 und 2 freigeben, stehen fest auf 1 (nur gelesen).
 InheritanceStats apply_weapon_inheritance(ItemTable& items, const WeaponTable& weapons, bool loader_fixes = true);
 
 }  // namespace sacred
