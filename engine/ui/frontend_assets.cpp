@@ -1,0 +1,182 @@
+#include "ui/frontend_assets.h"
+
+#include <cmath>
+#include <cstdio>
+#include <exception>
+
+#include "assets/texture.h"
+#include "assets/vfs.h"
+#include "core/log.h"
+#include "gfx/renderer.h"
+#include "ui/bmp.h"
+
+namespace sacred {
+
+std::vector<std::string> background_tiles(int which) {
+    std::vector<std::string> out;
+    char buf[64];
+    for (int i = 0; i < 12; ++i) {
+        switch (which) {
+        case kBgMainSacred: std::snprintf(buf, sizeof(buf), "GUI_OPTION%d.TGA", i + 1); break;
+        case kBgMainUw: std::snprintf(buf, sizeof(buf), "GUI_UW_OPTION%d.TGA", i + 1); break;
+        case kBgCharSacred: std::snprintf(buf, sizeof(buf), "GUI_CHAR_%02d.TGA", i + 1); break;
+        case kBgCharUw: std::snprintf(buf, sizeof(buf), "GUI_UW_CHAR_%02d.TGA", i + 1); break;
+        case kBgOptionsSacred: std::snprintf(buf, sizeof(buf), "GUI_OPTION_BACKGROUND%d%d.TGA", i / 4, i % 4); break;
+        default: std::snprintf(buf, sizeof(buf), "UW_OPTION_1_%02d.TGA", i + 1); break;
+        }
+        out.push_back(buf);
+    }
+    return out;
+}
+
+Image assemble_background(const TextureArchive& tex, int which, int* missing) {
+    Image out(1024, 768, 0);
+    int miss = 0;
+    const std::vector<std::string> names = background_tiles(which);
+    for (int i = 0; i < 12; ++i) {
+        const int idx = tex.find(names[size_t(i)]);
+        if (idx < 0) {
+            ++miss;
+            continue;
+        }
+        Image tile = tex.decode(uint32_t(idx));
+        // Kachel GUI_UW_OPTION12.TGA (Satz 347) ist fast ganz durchscheinend (Alpha 195 bis 255 auf ihrem
+        // Körper, belegt in tests/test_ui.cpp); das Wasser schiene durch die Felsen. Wie OpenSacred (docs/02
+        // §3.1, Gemeinschaftsfix "Main Menu Graphics FIX") wird Alpha mit 255/195 gestreckt, Abweichung.
+        if (which == kBgMainUw && i == 11)
+            for (uint32_t& p : tile.pixels) {
+                uint32_t a = (p >> 24) * 255 / 195;
+                if (a > 255) a = 255;
+                p = a << 24 | (p & 0x00ffffffu);
+            }
+        const int ox = (i % 4) * 256, oy = (i / 4) * 256;
+        for (int y = 0; y < tile.height && oy + y < 768; ++y)
+            for (int x = 0; x < tile.width && ox + x < 1024; ++x) out.at(ox + x, oy + y) = tile.at(x, y);
+    }
+    if (missing) *missing = miss;
+    return out;
+}
+
+Image make_backdrop(const Image& src, int w, int h) {
+    Image out(w, h);
+    if (src.empty()) return out;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const int x0 = x * src.width / w, x1 = (x + 1) * src.width / w;
+            const int y0 = y * src.height / h, y1 = (y + 1) * src.height / h;
+            double r = 0, g = 0, b = 0;
+            int n = 0;
+            for (int yy = y0; yy < y1; yy += 2)
+                for (int xx = x0; xx < x1; xx += 2) {
+                    const uint32_t p = src.at(xx, yy);
+                    const double a = double(p >> 24) / 255.0;
+                    // Über dunklem Blaugrau (Farbe des Wassers im Schatten), eigene Festlegung.
+                    r += ((p >> 16) & 255) * a + 16 * (1 - a);
+                    g += ((p >> 8) & 255) * a + 24 * (1 - a);
+                    b += (p & 255) * a + 32 * (1 - a);
+                    ++n;
+                }
+            if (n == 0) n = 1;
+            out.at(x, y) = 0xff000000u | uint32_t(r / n) << 16 | uint32_t(g / n) << 8 | uint32_t(b / n);
+        }
+    return out;
+}
+
+FrontendAssets::FrontendAssets(const Vfs& vfs, Renderer& r, const TextureArchive& tex)
+    : vfs_(vfs), r_(r), tex_(tex) {
+    if (!images_.load(tex_, r_)) log_line("Menü: Interface-Atlanten fehlen teilweise");
+    glow_ = r_.create_texture(make_soft_rect(64, 32, 0.9f));
+    // Schatten am Rand des 4:3-Bildes: waagerechter Verlauf von voll (links) nach durchsichtig (rechts).
+    Image e(64, 4);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 0; x < 64; ++x) {
+            const float t = 1.0f - (float(x) + 0.5f) / 64.0f;
+            e.at(x, y) = uint32_t(t * t * 255.0f + 0.5f) << 24;
+        }
+    edge_ = r_.create_texture(e);
+}
+
+FrontendAssets::~FrontendAssets() = default;
+
+FrontendAssets::Picture FrontendAssets::upload(const Image& img) {
+    Picture p;
+    p.tex = r_.create_texture(img);
+    p.backdrop = r_.create_texture(make_backdrop(img));
+    p.w = img.width;
+    p.h = img.height;
+    return p;
+}
+
+const FrontendAssets::Picture& FrontendAssets::background(int which) {
+    auto it = backgrounds_.find(which);
+    if (it != backgrounds_.end()) return it->second;
+    int missing = 0;
+    const Image img = assemble_background(tex_, which, &missing);
+    if (missing) log_line("Menü: Hintergrund %d: %d von 12 Kacheln fehlen", which, missing);
+    return backgrounds_[which] = upload(img);
+}
+
+const FrontendAssets::Picture& FrontendAssets::loading(bool underworld, int index) {
+    const int key = (underworld ? 2 : 0) + (index & 1);
+    auto it = loading_.find(key);
+    if (it != loading_.end()) return it->second;
+    char name[64];
+    if (underworld) std::snprintf(name, sizeof(name), "PAK/LoadingUW%02d.bmp", index & 1);
+    else std::snprintf(name, sizeof(name), "PAK/loading%d.bmp", index & 1);
+    Picture p;
+    try {
+        p = upload(load_bmp(vfs_.require(name)));
+    } catch (const std::exception& e) {
+        log_line("Menü: %s", e.what());
+    }
+    return loading_[key] = p;
+}
+
+TextureId FrontendAssets::texture(const std::string& name) {
+    auto it = named_.find(name);
+    if (it != named_.end()) return it->second;
+    const int i = tex_.find(name);
+    TextureId id = 0;
+    if (i >= 0) id = r_.create_texture(tex_.decode(uint32_t(i)));
+    if (!id) log_line("Menü: Textur %s fehlt", name.c_str());
+    return named_[name] = id;
+}
+
+void FrontendAssets::enable_figures(const ModelPak* models, TextureLookup* textures, const ItemTable* items) {
+    models_ = models;
+    lookup_ = textures;
+    items_ = items;
+}
+
+void FrontendAssets::render_figures(bool gold, double seconds, const std::vector<bool>& lit, int target_h,
+                                    TextureId* lit_tex, TextureId* dark_tex, int* tex_w, int* tex_h) {
+    *lit_tex = *dark_tex = 0;
+    if (!models_ || !lookup_ || !items_) return;
+    std::unique_ptr<HeroFigures>& f = figures_[gold ? 1 : 0];
+    if (!f) f = std::make_unique<HeroFigures>(*models_, *lookup_, *items_, gold ? figures_gold() : figures_sacred());
+    const int h = target_h < 64 ? 64 : target_h;
+    const int w = int(std::lround(float(h) * FigureCamera::target_aspect()));
+    if (w != rt_w_ || h != rt_h_) {
+        rt_lit_.resize(w, h);
+        rt_dark_.resize(w, h);
+        if (lit_tex_) r_.destroy_texture(lit_tex_);
+        if (dark_tex_) r_.destroy_texture(dark_tex_);
+        lit_tex_ = dark_tex_ = 0;
+        rt_w_ = w;
+        rt_h_ = h;
+    }
+    rt_lit_.clear(0);
+    rt_dark_.clear(0);
+    f->update(seconds);
+    f->render(rt_lit_, rt_dark_, lit);
+    if (!lit_tex_) lit_tex_ = r_.create_texture(rt_lit_.color);
+    else r_.update_texture(lit_tex_, rt_lit_.color);
+    if (!dark_tex_) dark_tex_ = r_.create_texture(rt_dark_.color);
+    else r_.update_texture(dark_tex_, rt_dark_.color);
+    *lit_tex = lit_tex_;
+    *dark_tex = dark_tex_;
+    *tex_w = w;
+    *tex_h = h;
+}
+
+}  // namespace sacred
