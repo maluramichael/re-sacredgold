@@ -181,7 +181,7 @@ Maus und Tastatur (Pfeile, Eingabe, Esc). `-hover` hält die Maus auf einem virt
 
 ## Bilder
 
-Unter `%USERPROFILE%/.claude/screenshots/re-sacredgold/3304/`, aufgenommen mit `-shot` im Hintergrundmodus (`SACRED_BACKGROUND=1`), Direct3D 9:
+Unter dem Bilderordner, aufgenommen mit `-shot` im Hintergrundmodus (`SACRED_BACKGROUND=1`), Direct3D 9:
 
 - Hauptmenü erstes Spiel und Addon in vier Auflösungen: `m10-ui-menu-sacred-{1024x768,1920x1080,3840x2160,2560x1080}.png`, `m10-ui-menu-uw-{...}.png` (Maus auf "Optionen" bzw. "Ancaria-Feldzug")
 - Heldenwahl: `m10-ui-heldenwahl-sacred-1920x1080.png` (sechs Figuren, Seraphim unter der Maus mit Beschreibung), `m10-ui-heldenwahl-uw-1920x1080.png` (acht Figuren, Seraphim gewählt, Name und Schwierigkeit), `m10-ui-heldenwahl-uw-3840x2160.png` (Zwerg gewählt, Vampirin unter der Maus)

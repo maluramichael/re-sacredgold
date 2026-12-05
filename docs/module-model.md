@@ -118,7 +118,7 @@ sacred.exe -preview model [-model <name|nr>] [-motion <name|nr>] [-slot <platz>]
 
 Vorgabe ist `SERAPHIM.GRN` mit der Bewegung ihres Platzes 1 (`SERA_IDLE_BH`). Nummern sind Eintragsnummern in `models.pak`, Namen werden auch in `models03.pak` gesucht. `-time` hält die Bewegung an einer Stelle fest (für Bilder mitten in einer Animation). Tasten: Pfeile links/rechts drehen, auf/ab neigen, Bild auf/ab blättert durch alle 1.572 Modelle, Leertaste/N und B wechseln die Bewegungen der Plätze, +/- Abstand, K Skelett, P Pause. Der Fenstertitel nennt Modell, Bewegung, gebundene Knochen, Dauer, Dreiecke und fehlende Texturen; `sacred.log` listet die Durchgänge mit Netz, Textur und Hülle.
 
-Bilder (Meilenstein 4) unter `~/.claude/screenshots/re-sacredgold/3304/`: `m4-modell-seraphim.png`, `m4-modell-seraphim-lauf.png`, `m4-modell-gladiator-angriff.png`, `m4-modell-zwerg.png`, `m4-modell-wolf-angriff.png`, `m4-modell-drache.png`, `m4-modell-skelett-angriff.png`, `m4-modell-troll-gehen.png`.
+Bilder (Meilenstein 4) unter dem Bilderordner: `m4-modell-seraphim.png`, `m4-modell-seraphim-lauf.png`, `m4-modell-gladiator-angriff.png`, `m4-modell-zwerg.png`, `m4-modell-wolf-angriff.png`, `m4-modell-drache.png`, `m4-modell-skelett-angriff.png`, `m4-modell-troll-gehen.png`.
 
 ## Test (`sacred_test <spiel> model`)
 

@@ -69,7 +69,7 @@ Gemeinsame Regeln beider Pfade (Kopf von `soft_renderer.h`):
 
 ## Messwerte
 
-Build-Rechner, NVIDIA GeForce RTX 3090, Windows 11 über Remotedesktop (Desktop 1814x790), `sacred.exe -preview gfx` (Gelände aus 392 Dreiecken, zwei Flächen und Fächer mit Z, fünf additive Lichter, drei Alpha-Sprites, Oberfläche mit 30 Sprites und Clipping), Bilder pro Sekunde aus dem Log:
+Entwicklungsrechner, NVIDIA GeForce RTX 3090, Windows 11 über Remotedesktop (Desktop 1814x790), `sacred.exe -preview gfx` (Gelände aus 392 Dreiecken, zwei Flächen und Fächer mit Z, fünf additive Lichter, drei Alpha-Sprites, Oberfläche mit 30 Sprites und Clipping), Bilder pro Sekunde aus dem Log:
 
 | Auflösung | Direct3D 9, VSync an | Direct3D 9, VSync aus | GDI |
 |---|---|---|---|
@@ -84,7 +84,7 @@ Umschalten zur Laufzeit geprüft (Tasten per `PostMessage` an das Fenster): Alt+
 
 Die Prüfansicht Texturen (`-preview textures -gallery 400`) läuft jetzt über den Renderer; die Aufnahmen über D3D9 und GDI sind bitgleich (md5 `e8e6f64018df210798a2d5bdbea3069d`).
 
-Bilder unter `~/.claude/screenshots/re-sacredgold/3304/`: `m3-gfx-d3d9-720p.png`, `m3-gfx-gdi-720p.png`, `m3-gfx-d3d9-4k.png` (3840x2160 aus dem Bildspeicher), `m3-gfx-d3d9-2560x1080.png`, `m3-gfx-d3d9-randlos.png`.
+Bilder unter dem Bilderordner: `m3-gfx-d3d9-720p.png`, `m3-gfx-gdi-720p.png`, `m3-gfx-d3d9-4k.png` (3840x2160 aus dem Bildspeicher), `m3-gfx-d3d9-2560x1080.png`, `m3-gfx-d3d9-randlos.png`.
 
 ## Prüfung der Importe
 
@@ -107,7 +107,7 @@ Bilder unter `~/.claude/screenshots/re-sacredgold/3304/`: `m3-gfx-d3d9-720p.png`
 ## Offene Punkte
 
 - GDI-Pfad langsam bei großen Auflösungen (13 Bilder/s in 1080p, 3 in 4K). Möglich: Schnellweg für achsparallele Sprites, Spannen je Zeile statt Begrenzungsrechteck, Ganzzahl-Interpolation. Für Rechner ohne D3D9 (XP-Testrechner mit sehr alter Karte) reicht vermutlich 1024x768.
-- Echter Geräteverlust (Alt+Tab im exklusiven Modus, Sperrbildschirm auf XP) ist nur über den Code-Pfad abgedeckt, nicht ausgelöst getestet; ausstehend auf dem XP-Testrechner (XP-Testrechner, mit xpctl-Lock).
+- Echter Geräteverlust (Alt+Tab im exklusiven Modus, Sperrbildschirm auf XP) ist nur über den Code-Pfad abgedeckt, nicht ausgelöst getestet; ausstehend auf dem XP-Testrechner (mit Sperre).
 - Rendermaßstab (Bildspeicher kleiner als das Fenster, hochgestreckt, für schwache Karten in 4K) fehlt; bräuchte `D3DSWAPEFFECT_COPY` mit Zielrechteck oder ein Zwischenziel in `D3DPOOL_DEFAULT` (dann beim Reset neu anlegen).
 - Mehrere Monitore: das Gerät nimmt immer `D3DADAPTER_DEFAULT`, randlos nimmt den Monitor des Fensters. Für Vollbild auf einem Zweitmonitor den Adapter per `GetAdapterMonitor` wählen.
 - Mipmaps für verkleinerte Texturen (Welt weit herausgezoomt) fehlen.

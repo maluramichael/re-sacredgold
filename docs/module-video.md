@@ -55,7 +55,7 @@ Damit stehen im Original diese Anlässe (Nummern und Dateien belegt, Aufrufer au
 | 12 | INTROUW | Underworld-Kampagne: `InfoPlayer` Modus 24; Extras |
 | 11 | EXTROUW | Ende Underworld: `InfoPlayer` Modus 25; Extras, sobald gesehen (`SHOWEXTRO_UW`) |
 
-**Abweichung von der Vorgabe des Meilensteins.** Der Plan sagt "Intro läuft vor dem Menü". Im Original läuft vor dem Menü nur die Logo-Folge (Nummer 13); das Intro kommt beim Start eines neuen Spiels aus dem Startskript (laut OpenSacred) und im Extras-Menü. Die Engine folgt dem Original: `MovieCue::Startup` sind die Logos, `MovieCue::Intro` ruft später das Spiel (Paket game, Skript-Host) auf. der Auftraggeber hat am 05.12.2026 entschieden: Das Intro bleibt wie im Original beim neuen Spiel.
+**Abweichung von der Vorgabe des Meilensteins.** Der Plan sagt "Intro läuft vor dem Menü". Im Original läuft vor dem Menü nur die Logo-Folge (Nummer 13); das Intro kommt beim Start eines neuen Spiels aus dem Startskript (laut OpenSacred) und im Extras-Menü. Die Engine folgt dem Original: `MovieCue::Startup` sind die Logos, `MovieCue::Intro` ruft später das Spiel (Paket game, Skript-Host) auf. Entschieden am 05.12.2026: Das Intro bleibt wie im Original beim neuen Spiel.
 
 Laut OpenSacred, nicht selbst geprüft: `Settings.cfg` `SHOWMOVIE : 0` setzt Bit `0x100` und schaltet alle Filme außer denen der Extras ab (`0x816BAB`); vor dem Film geht ein Ereignis `(0xC, 8, 1)` an den Tonverwalter (Musik aus), danach `(0xC, 8, 0)`; nach dem Film werden 250 ms lang Tasten und Klicks verworfen.
 
@@ -98,7 +98,7 @@ Belegt: das Windows SDK 7.1A enthält kein `qedit.h`. `engine/video/sample_grabb
 
 ## Messwerte
 
-Build-Rechner, Windows 11 IoT LTSC 2024 (26100), WOW64, Decoder `wmvdecod.dll` und `WMADMOD.DLL` aus `SysWOW64`:
+Entwicklungsrechner, Windows 11 IoT LTSC 2024 (26100), WOW64, Decoder `wmvdecod.dll` und `WMADMOD.DLL` aus `SysWOW64`:
 
 - `video_open_all`: alle zehn Filme geöffnet und Tonstrom dekodiert in 218 bis 234 ms zusammen. Dauer gleich dem ASF-Kopf auf die Millisekunde, 640x480, 25 Bilder/s (`oem.wmv` 30), PCM 44.100 Hz Stereo, introuw und extrouw 48.000 Hz.
 - `video_frames`: elf Bilder an festen Stellen in 2,5 s. Gefundene Filmzeit genau die gesuchte (oem 3,999 s bei 4 s gesucht). Mittlere Helligkeit 0,2 bis 1,4 über den Werten von ffmpeg am selben Bild (DirectShow wandelt YUV etwas heller). Pixelvergleich Intro bei 30 s gegen `ffmpeg -ss 30 -frames:v 1`: mittlere Abweichung 0,06 / 1,34 / 0,06 (R/G/B); das Bild davor (29,96 s) weicht um 4,0 / 4,2 / 3,0 ab, das danach um 6,3 / 5,9 / 4,4. Spulen trifft also genau das Bild.
@@ -106,7 +106,7 @@ Build-Rechner, Windows 11 IoT LTSC 2024 (26100), WOW64, Decoder `wmvdecod.dll` u
 - `oem.wmv` (8,03 s) läuft mit Ton in der Prüfansicht 9,0 s vom Start bis zum Ende des Prozesses.
 - Überspringen geprüft mit `PostMessage` an das Fenster: Esc bricht ASCARON nach 1,6 s ab, OEM startet, ein Linksklick bricht OEM nach 2,1 s ab, die Ansicht endet.
 
-Bilder unter `~/.claude/screenshots/re-sacredgold/3304/` (über `-shot` aus dem Bildspeicher, nach PNG mit ffmpeg):
+Bilder unter dem Bilderordner (über `-shot` aus dem Bildspeicher, nach PNG mit ffmpeg):
 
 | Bild | Inhalt |
 |---|---|
@@ -123,7 +123,7 @@ Belegt (an der eigenen Exe):
 - Kernel-Funktionen des Moduls: `CreateEventA`, `SetEvent`, `ResetEvent`, `WaitForSingleObject`, `GetTickCount`, `MultiByteToWideChar`, kritische Abschnitte; alle auf XP vorhanden. Sperre bewusst `CRITICAL_SECTION` wie im Modul audio.
 - Die Dateien selbst verlangen keine neuere Laufzeit: `WMFSDKNeeded = 0.0.0.0000` in allen zehn, kodiert mit WMFSDK 9 (acht Dateien), 10 (Underworld) und 11 (oem), Video WMV3 Main Profile in allen.
 
-Vermutet (nicht auf dem XP-Testrechner geprüft, XP-Testrechner ist in der Werkstatt):
+Vermutet (nicht auf dem XP-Testrechner geprüft, der ist derzeit nicht verfügbar):
 
 | Komponente | Auf XP SP3 | Begründung |
 |---|---|---|
@@ -138,7 +138,7 @@ Fehlt der Tondecoder, läuft der Film stumm weiter; fehlt der Video-Decoder oder
 
 ## Offene Punkte
 
-- **XP-Abnahme** auf XP-Testrechner (mit xpctl-Lock): Filme mit WMP 9, 10 und 11 abspielen, insbesondere WMA Pro in act2 bis 4 und den Underworld-Filmen; `qedit.dll` vorhanden?
+- **XP-Abnahme** auf dem XP-Testrechner (mit Sperre): Filme mit WMP 9, 10 und 11 abspielen, insbesondere WMA Pro in act2 bis 4 und den Underworld-Filmen; `qedit.dll` vorhanden?
 - **Intro vor dem Menü** (Vorgabe Meilenstein 12) gegen das Original (nur Logos, Intro beim neuen Spiel): Entscheidung. Die Prüfansicht bietet beides (`-movie start`, `-movie Intro`).
 - **Balken ausschneiden** für Breitbild (Meilenstein 14): die Filme tragen 60 bzw. 90 Zeilen Schwarz oben und unten. Ein Quellrechteck in `MovieScreen::draw` (z. B. 640x360) würde das Bild auf 16:9-Schirmen füllen; OpenSacred schneidet ebenso (laut `movies.md`, "Movies by their content").
 - **Eigener Renderer-Filter** statt Sample Grabber und Null Renderer, falls qedit.dll auf einem Zielsystem fehlt (Microsoft führt die Schnittstelle als veraltet). Bisher kein Fall bekannt.
