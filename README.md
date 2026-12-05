@@ -123,6 +123,7 @@ Viewers: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]` (t
 - **Mods:** every folder in `mods` is listed with name, version and author from its `mod.ini`. The check box switches a mod on or off, "Move up" and "Move down" set the order (the top one wins). Mods whose `min_engine` is newer than the engine are shown in red. Below the list: the description of the selected mod and every conflict between the active mods (textures, models, sounds, texts, table cells, files and NetScript functions), worked out with the engine's own mod code.
 - **Install .zip...** unpacks a mod with the launcher's own ZIP reader and the engine's inflate. Archives with `..`, absolute paths, drive letters or device names are refused as a whole before anything is written, and every entry is checked by CRC-32 first. "Open folder" opens the mods folder.
 - **Display:** resolution (the monitor's modes or any typed size), window, borderless or exclusive full screen, renderer, UI scale and VSync, saved to the same `sacred.ini` the in-game options use.
+- **Multiplayer:** master server (default `malura.de:26181`, empty for none), player name and host port, saved to `sacred.ini` as well.
 - **Play** saves `mods/load_order.txt` (switched-off mods stay in it as `# folder` comments, which the engine skips), `sacred.ini` and `launcher.ini`, then starts the engine with `-data` and `-mods`. The launcher closes or stays open, as you choose.
 
 The game folder comes from `-data`, the setup's uninstall entry or the GOG registry key, and is checked like in the setup. Details (German): [docs/launcher.md](docs/launcher.md).
@@ -137,7 +138,7 @@ Main menu, Multiplayer, opens the session browser. **Host:** "Create session" (n
 
 Without the menu: `sacred.exe -host -session "My game" -class 3` and `sacred.exe -join 192.0.2.10:26180 -class 2` (`-name`, `-port`, `-max-players`, `-master` as well).
 
-The master server is set in `sacred.ini` next to `sacred.exe`; it is empty until a public one is decided, and then the browser only offers "Connect directly":
+The master server is set in `sacred.ini` next to `sacred.exe`. The default is a test master at `malura.de:26181` (no uptime promise); an empty value turns the list off, and the browser then only offers "Connect directly":
 
 ```
 master_server = master.example.org:26181
