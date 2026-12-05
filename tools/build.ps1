@@ -16,6 +16,9 @@ if (-not $Game) {
 $build = Join-Path $repo ".local/build"
 $bin = Join-Path $repo ".local/bin"
 
+# Doppelte Typnamen zwischen Modulen verletzen die ODR still (tools/check-names.ps1).
+& (Join-Path $PSScriptRoot "check-names.ps1")
+
 if (-not (Test-Path (Join-Path $build "CMakeCache.txt"))) {
 	cmake -S $repo -B $build -G "Visual Studio 17 2022" -A Win32 -T v141_xp
 	if ($LASTEXITCODE -ne 0) { throw "CMake-Konfiguration fehlgeschlagen" }
