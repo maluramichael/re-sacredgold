@@ -135,6 +135,7 @@ sacred.exe -res 1920x1080 -vsync 0 -mute -class 5 -no-logos -no-intro -script "a
 - Modelle liegender Gegenstände unsichtbar; Flugbahn des Wurfs; "alles aufheben".
 - Händler und Schmiede (Handelsfenster), Teleportersteine mit Karte, Verstecke (`MachVersteck` 140) und Klickflächen (`MouseEvent` 94), Zeitgeber (56), Animationsmodus und Warteschlangen (88 bis 91), Dialoge zwischen zwei Kreaturen, Questbits der Kreaturen für Blockwähler 41, Regionen bei SetRgnDialog.
 - Speichern der Auslöser, geleerten Behälter, liegenden Gegenstände und des Questzustands (Meilenstein 13).
+- Im Mehrspieler öffnet Enter zuerst den Chat (Paket net); ein Dialogfenster schließt dort nur die Maus.
 - Türen werden von Kreaturen nicht geöffnet (docs/re/fight.md "Doors in the way": nur Türen, die ein Held bedient hat).
 
 ## Integration

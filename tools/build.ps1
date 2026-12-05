@@ -31,7 +31,7 @@ cmake --build $build --config Release -- /nologo /v:minimal /p:XPDeprecationWarn
 if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
-foreach ($exe in "app/Release/sacred.exe", "tests/Release/sacred_test.exe", "setup/Release/re-sacredgold-setup.exe", "launcher/Release/re-sacredgold-launcher.exe") {
+foreach ($exe in "app/Release/sacred.exe", "tests/Release/sacred_test.exe", "setup/Release/re-sacredgold-setup.exe", "launcher/Release/re-sacredgold-launcher.exe", "master_server/Release/re-sacredgold-master.exe") {
 	# Läuft die Exe gerade (z. B. über die Desktop-Verknüpfung aus tools/desktop-link.ps1), ist sie gesperrt.
 	try { Copy-Item (Join-Path $build $exe) $bin -Force }
 	catch { throw "$(Split-Path -Leaf $exe) läuft gerade und ist gesperrt: Launcher und Spiel schließen, dann neu bauen" }
@@ -39,6 +39,8 @@ foreach ($exe in "app/Release/sacred.exe", "tests/Release/sacred_test.exe", "set
 Write-Host "gebaut: $bin/sacred.exe, $bin/sacred_test.exe, $bin/re-sacredgold-setup.exe, $bin/re-sacredgold-launcher.exe"
 
 if (-not $NoTest) {
+	# Testläufe immer im Hintergrundmodus (core/background.h): minimiert, ohne Fokus, ohne Ton.
+	$env:SACRED_BACKGROUND = "1"
 	& (Join-Path $bin "sacred_test.exe") $Game
 	if ($LASTEXITCODE -ne 0) { throw "sacred_test fehlgeschlagen" }
 }

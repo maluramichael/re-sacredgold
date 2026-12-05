@@ -39,6 +39,8 @@ struct HeroChoice {
     int difficulty = 0;       // 0 Bronze, 1 Silber ...
     std::string name;
     bool underworld = false;  // Unterwelt-Feldzug (Addon-Bäume)
+    // Mehrspieler (Paket net): Klasse, deren Skriptbaum Startpunkt und Welt setzt (die des Hosts); 0 = die eigene.
+    uint32_t world_class = 0;
 };
 
 struct SessionConfig {

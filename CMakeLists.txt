@@ -23,4 +23,6 @@ add_subdirectory(engine)
 add_subdirectory(app)
 add_subdirectory(launcher)
 add_subdirectory(setup)
+# Master-Server der Spielsuche (Meilenstein 17, docs/module-net.md), baut zusätzlich allein unter Linux.
+add_subdirectory(master_server)
 add_subdirectory(tests)

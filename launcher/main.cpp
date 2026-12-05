@@ -56,6 +56,13 @@ std::wstring widen(const std::string& s, UINT cp) {
 }
 std::wstring from_utf8(const std::string& s) { return widen(s, CP_UTF8); }  // Texte aus mod.ini
 std::wstring from_ansi(const std::string& s) { return widen(s, CP_ACP); }   // Pfade (die Engine nutzt A-Funktionen)
+std::string narrow_utf8(const std::wstring& w) {  // Spielername (die Engine rechnet in UTF-8)
+    if (w.empty()) return std::string();
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), int(w.size()), nullptr, 0, nullptr, nullptr);
+    std::string s(size_t(n), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), int(w.size()), &s[0], n, nullptr, nullptr);
+    return s;
+}
 
 // Pfad für die Engine. false, wenn ein Zeichen in der Codepage des Systems fehlt.
 bool to_ansi(const std::wstring& w, std::string* out) {
@@ -524,6 +531,9 @@ void show_settings(HWND dlg) {
     SendMessageW(scale, CB_SETCURSEL, WPARAM(ssel), 0);
     CheckDlgButton(dlg, IDC_INTEGER, s.ui_integer ? BST_CHECKED : BST_UNCHECKED);
     CheckDlgButton(dlg, IDC_VSYNC, s.vsync ? BST_CHECKED : BST_UNCHECKED);
+    SetDlgItemTextW(dlg, IDC_MASTER, from_ansi(s.master_server).c_str());
+    SetDlgItemTextW(dlg, IDC_PLAYER, from_utf8(s.player_name).c_str());
+    SetDlgItemInt(dlg, IDC_NETPORT, UINT(s.net_port), FALSE);
 }
 
 // Liest die Anzeige aus dem Fenster. false mit Meldung bei ungültiger Auflösung.
@@ -544,6 +554,29 @@ bool read_settings(HWND dlg, UiSettings* out) {
     if (sc >= 0) s.ui_scale = float(SendDlgItemMessageW(dlg, IDC_SCALE, CB_GETITEMDATA, WPARAM(sc), 0)) / 100.0f;
     s.ui_integer = IsDlgButtonChecked(dlg, IDC_INTEGER) == BST_CHECKED;
     s.vsync = IsDlgButtonChecked(dlg, IDC_VSYNC) == BST_CHECKED;
+    // Mehrspieler: dieselben Regeln wie beim Lesen von sacred.ini (parse_settings übergeht ungültige Werte).
+    const std::wstring wm = trimmed(item_text(dlg, IDC_MASTER)), wp = trimmed(item_text(dlg, IDC_PLAYER));
+    std::string master, port;
+    to_ansi(wm, &master);
+    to_ansi(item_text(dlg, IDC_NETPORT), &port);
+    const std::string player = narrow_utf8(wp);
+    const UiSettings net = parse_settings("master_server = " + master + "\nplayer_name = " + player + "\nnet_port = " + port + "\n",
+                                          UiSettings{});
+    if (net.master_server != master) {
+        show_error(dlg, L"The master server \"" + wm + L"\" is not valid. Use host:port, for example malura.de:26181, or leave it empty.");
+        return false;
+    }
+    if (net.player_name != player) {
+        show_error(dlg, L"The player name is too long (at most 24 bytes).");
+        return false;
+    }
+    if (std::to_string(net.net_port) != port) {
+        show_error(dlg, L"The port must be a number from 1 to 65535.");
+        return false;
+    }
+    s.master_server = net.master_server;
+    s.player_name = net.player_name;
+    s.net_port = net.net_port;
     *out = s;
     return true;
 }
@@ -780,6 +813,11 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         case IDC_RENDERER:
         case IDC_SCALE:
             if (HIWORD(wp) == CBN_SELCHANGE || HIWORD(wp) == CBN_EDITCHANGE) g.dirty = true;
+            return TRUE;
+        case IDC_MASTER:
+        case IDC_PLAYER:
+        case IDC_NETPORT:
+            if (HIWORD(wp) == EN_CHANGE) g.dirty = true;
             return TRUE;
         case IDC_INTEGER:
         case IDC_VSYNC:

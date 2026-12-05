@@ -8,3 +8,5 @@ target_link_libraries(sacred_engine PUBLIC gdi32 user32)
 target_link_libraries(sacred_engine PUBLIC dsound msacm32)
 # strmiids/ole32: Filme über DirectShow (engine/video/). strmiids enthält nur GUID-Konstanten (keine DLL), ole32 (CoCreateInstance) ist auf jedem XP da; Filter und Codecs kommen zur Laufzeit per CoCreateInstance.
 target_link_libraries(sacred_engine PUBLIC strmiids ole32)
+# ws2_32: Winsock 2 für den Mehrspieler (engine/net/, docs/module-net.md), auf jedem XP vorhanden.
+target_link_libraries(sacred_engine PUBLIC ws2_32)

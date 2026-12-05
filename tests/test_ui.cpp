@@ -523,9 +523,11 @@ SACRED_TEST(ui_background_tiles) {
 SACRED_TEST(ui_integer_scale_rounding) {
     check(make_ui_scale(2560, 1440, 1024, 768, true, 0).scale == 2.0f, "2560x1440 ganzzahlig: Faktor 2 (1,875 gerundet)");
     check(make_ui_scale(2518, 1416, 1024, 768, true, 0).scale == 2.0f, "2518x1416 ganzzahlig: Faktor 2 (1,84 gerundet)");
-    check(make_ui_scale(1920, 1080, 1024, 768, true, 0).scale == 1.0f, "1920x1080 ganzzahlig: Faktor 1 (1,41 gerundet)");
-    check(make_ui_scale(1600, 1200, 1024, 768, true, 0).scale == 1.0f,
-          "1600x1200 ganzzahlig: Faktor 1, weil 2 die Breite um 28 % überschreiten würde");
+    check(std::fabs(make_ui_scale(1920, 1080, 1024, 768, true, 0).scale - 1.40625f) < 1e-4f,
+          "1920x1080 ganzzahlig: 1,41 bleibt, weil Faktor 1 das Bild um 29 % verkleinern würde");
+    check(std::fabs(make_ui_scale(1600, 1200, 1024, 768, true, 0).scale - 1.5625f) < 1e-4f,
+          "1600x1200 ganzzahlig: 2 ragt 28 % über, 1 verkleinert um 36 %: 1,56 bleibt");
+    check(make_ui_scale(1280, 960, 1024, 768, true, 0).scale == 1.0f, "1280x960 ganzzahlig: Faktor 1 (1,25, nur 20 % kleiner)");
     check(make_ui_scale(3840, 2160, 1024, 768, true, 0).scale == 3.0f, "3840x2160 ganzzahlig: Faktor 3 (2,81 gerundet)");
     check(std::fabs(make_ui_scale(2560, 1440, 1024, 768, false, 0).scale - 1.875f) < 1e-4f, "ohne ganzzahlig: 1,875");
 }
@@ -540,7 +542,7 @@ SACRED_TEST(ui_hero_name_edit) {
     data.heroes = &gd.heroes;
     Frontend fe(Look::Sacred, cache, data);
     UiInput in;
-    in.text = "Ann\xc3\xa4";  // "Annä"
+    in.typed = "Ann\xc3\xa4";  // "Annä"
     fe.edit_hero_name(in);
     check(fe.hero_name() == "Ann\xc3\xa4", "getippter Text mit Umlaut landet im Namen");
     UiInput bs;
@@ -548,7 +550,7 @@ SACRED_TEST(ui_hero_name_edit) {
     fe.edit_hero_name(bs);
     check(fe.hero_name() == "Ann", "Rücktaste löscht den letzten Buchstaben (zwei UTF-8-Bytes)");
     UiInput lng;
-    lng.text = "abcdefghijklmnopqrstuvwxyz";
+    lng.typed = "abcdefghijklmnopqrstuvwxyz";
     fe.edit_hero_name(lng);
     check(fe.hero_name().size() == 15, "höchstens 15 Zeichen: " + fe.hero_name());
     UiInput del;
