@@ -59,7 +59,7 @@ uint32_t sample(const Image& img, float u, float v, bool bilinear) {
     return out;
 }
 
-ScreenVertex project(const RenderTarget& rt, const RasterState& st, const RasterVertex& v) {
+ScreenVertex project(const RenderTarget& rt, const ModelRasterState& st, const ModelVertex& v) {
     const float w = -v.view.z;
     const float iw = 1.0f / w;
     ScreenVertex s;
@@ -72,8 +72,8 @@ ScreenVertex project(const RenderTarget& rt, const RasterState& st, const Raster
     return s;
 }
 
-RasterVertex lerp(const RasterVertex& a, const RasterVertex& b, float f) {
-    RasterVertex r;
+ModelVertex lerp(const ModelVertex& a, const ModelVertex& b, float f) {
+    ModelVertex r;
     r.view = a.view + (b.view - a.view) * f;
     r.u = a.u + (b.u - a.u) * f;
     r.v = a.v + (b.v - a.v) * f;
@@ -81,7 +81,7 @@ RasterVertex lerp(const RasterVertex& a, const RasterVertex& b, float f) {
     return r;
 }
 
-uint32_t fill(RenderTarget& rt, const RasterState& st, const ScreenVertex& a, const ScreenVertex& b,
+uint32_t fill(RenderTarget& rt, const ModelRasterState& st, const ScreenVertex& a, const ScreenVertex& b,
               const ScreenVertex& c) {
     const float area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
     if (std::fabs(area) < 1e-8f) return 0;
@@ -134,16 +134,16 @@ uint32_t fill(RenderTarget& rt, const RasterState& st, const ScreenVertex& a, co
 
 }  // namespace
 
-uint32_t draw_triangle(RenderTarget& rt, const RasterState& st, const RasterVertex& a, const RasterVertex& b,
-                       const RasterVertex& c) {
+uint32_t draw_triangle(RenderTarget& rt, const ModelRasterState& st, const ModelVertex& a, const ModelVertex& b,
+                       const ModelVertex& c) {
     if (rt.color.empty()) return 0;
     // Schnitt an der Nahebene -z >= near (Sutherland-Hodgman, höchstens vier Ecken).
-    const RasterVertex in[3] = {a, b, c};
-    RasterVertex poly[4];
+    const ModelVertex in[3] = {a, b, c};
+    ModelVertex poly[4];
     int n = 0;
     for (int i = 0; i < 3; ++i) {
-        const RasterVertex& p = in[i];
-        const RasterVertex& q = in[(i + 1) % 3];
+        const ModelVertex& p = in[i];
+        const ModelVertex& q = in[(i + 1) % 3];
         const float dp = -p.view.z - st.near_z, dq = -q.view.z - st.near_z;
         if (dp >= 0) poly[n++] = p;
         if ((dp >= 0) != (dq >= 0) && n < 4) poly[n++] = lerp(p, q, dp / (dp - dq));
@@ -156,9 +156,9 @@ uint32_t draw_triangle(RenderTarget& rt, const RasterState& st, const RasterVert
     return drawn;
 }
 
-void draw_line(RenderTarget& rt, const RasterState& st, Vec3 a, Vec3 b, uint32_t color) {
+void draw_line(RenderTarget& rt, const ModelRasterState& st, Vec3 a, Vec3 b, uint32_t color) {
     if (-a.z < st.near_z || -b.z < st.near_z) return;
-    RasterVertex va, vb;
+    ModelVertex va, vb;
     va.view = a;
     vb.view = b;
     const ScreenVertex sa = project(rt, st, va), sb = project(rt, st, vb);

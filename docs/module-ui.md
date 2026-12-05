@@ -40,7 +40,7 @@ Abhängigkeiten: `gfx` (Renderer, `UiScale`), `model` (Figuren), `gamedata` (Tex
 | Schrittregel: Buchstabe rückt um seine ganzzahlige Breite (`GetTextExtentPoint32W`) plus 1 vor, Leerzeichen um `tmHeight / 4`, keine Unterschneidung | OpenSacred interface.md, vermutet; umgesetzt in `text.cpp` |
 | `texture.pak` Satz 19 `FONT_SYSTEM.TGA`: 256x256, nur Alpha 0 und 255 (Bitmap-Schrift 8x10, Codepage 437 laut OpenSacred questbook.md) | Größe und Alpha belegt (Test `ui_font_textures`), Aufbau vermutet |
 | `texture.pak` Sätze 20 bis 51 `FONT_TTF01..32.TGA`: 32 einfarbige Platzhalter, alle 65.536 Texel `0xFCCC` | belegt (Test). Die Glyphenseiten entstehen im Original zur Laufzeit; weitere Bitmap-Schriften gibt es in `texture.pak` nicht (Namenssuche nach `FONT`) |
-| Hauptmenü: Carolingia, Schrift 4 (27 Pixel). OpenSacred nennt "etwa 29 Pixel hoch" und "Ancaria Campaign" 233 Pixel breit (Spalten 395 bis 628); mit Schrift 4 und der Schrittregel misst die Engine 236 | Breite belegt (Test), Zuordnung zu Schrift 4 vermutet |
+| Hauptmenü: Carolingia, Schrift 4 (27 Pixel). OpenSacred nennt "etwa 29 Pixel hoch" und "Ancaria Campaign" 233 Pixel breit (Spalten 395 bis 628); mit Schrift 4 und der Schrittregel misst die Engine 236 | Breite belegt (Test), Zuordnung zu Schrift 4 vermutet; Höhe der Buchstaben am Bild des Originals stimmig (Abgleich mit Bildern, Frage 3) |
 | Tafel der Heldenwahl, Knöpfe, Felder: Schrift 1; Beschriftungen der Optionen: Schrift 3; Titel: Schrift 7; Abspann: Schrift 3 | OpenSacred menus.md, vermutet |
 
 Rastern: `GetGlyphOutlineW` mit `GGO_GRAY4_BITMAP` (gehintet, Deckung 0 bis 16). Der erste Versuch mit `TextOutW` und `ANTIALIASED_QUALITY` in ein DIB glättete AntiquaSSK bei 17 Pixeln gar nicht (belegt: 0 Zwischenwerte im Test; vermutlich die gasp-Tabelle der Schrift); `GGO_GRAY4_BITMAP` glättet immer und hängt nicht an der Systemeinstellung (wichtig für XP). OpenSacred beschreibt die Deckung des Originals als "auf 16 Stufen geschnitten", das passt dazu. Die Glyphen liegen weiß mit Deckung im Alpha in der Seite, Farbe kommt beim Zeichnen.
@@ -78,11 +78,11 @@ Sofortmodus: jeder Bildschirm ruft je Bild seine Bausteine auf, die Eingabe ausw
 | Hintergrund 4x3 Kacheln zu 256x256, Format 6: `GUI_OPTION1..12` (erstes Spiel, `texture.pak` Sätze 332 bis 343) bzw. `GUI_UW_OPTION1..12` (Addon, Sätze 344 bis 355) | belegt (Test `ui_background_tiles`). OpenSacred menus.md sagt, `texture.pak` fehle `gui_option1..12`; in der GOG 2.28 sind sie da (Widerspruch, am Datensatz entschieden) |
 | Das Original 2.28 zeigt das Addon-Bild | OpenSacred menus.md, gesehen; vermutet. `-uw` wählt diese Ansicht, ohne `-uw` zeigt die Engine die des ersten Spiels |
 | Himmel `UI_MAIN_SKY.TGA` (1024x256) hinter dem Bild des ersten Spiels, dessen Himmel durchsichtig ist | Textur belegt, Name in der Exe bei `0x9E3DC0` (neben `UI_MAIN_CENTER.TGA`); Lage oben ohne Bewegung ist eigene Schätzung |
-| Einträge mittig um Spalte 512, Zeilenmitten 287, 319, 351, 383, 415, 447, 511 (479 leer); Texte `UI_MAINMENU_CAMPAIGN_SACRED`, `UI_MAINMENU_CAMPAIGN_ADDON`, `res:1042`, `1043`, `1045`, `1044`, `1046` | menus.md, gesehen; Texte belegt (Test) |
+| Einträge mittig um Spalte 512, Zeilenmitten 287, 319, 351, 383, 415, 447, 511 (479 leer); Texte `UI_MAINMENU_CAMPAIGN_SACRED`, `UI_MAINMENU_CAMPAIGN_ADDON`, `res:1042`, `1043`, `1045`, `1044`, `1046` | menus.md, gesehen; Texte belegt (Test). Lage belegt durch Bilder des Originals (Abgleich, Frage 3): die Grundlinie steht 2 Pixel über `Mitte + Versalhöhe / 2` (`draw_menu_item`) |
 | Goldener Verlauf (245, 192, 71) nach (138, 98, 30), dunkle Kontur; unter der Maus (255, 255, 255) nach (255, 247, 197) mit weichem hellem Schein dahinter; Einblenden über 0,3 s | menus.md, gesehen; Konturbreite, Schein und Einblenddauer geschätzt |
 | Mehrspieler: `UI_MAIN_LAN2`, `UI_MAIN_INET_CLOSED`, `UI_NET_OPENNET`, Zurück (Oberkanten 309, 341, 372, 437); Extras: `UI_MAIN_CREDITS`, `UI_MAIN_INTRO`, `UI_MAIN_INTRO_UW`, Zurück (276, 309, 340, 405) | menus.md; Zurück-Text `UI_NET_BACK` vermutet |
 | Beenden schließt ohne Frage; Esc im Hauptmenü fragt eine von acht Fragen `UI_BUSY_REALLY_QUIT1..8` mit OK (`res:1024`) und Abbrechen (`res:1025`) | menus.md (`0x712410`), vermutet |
-| Abfrage: Schirm abgedunkelt, Kasten (288, 288)-(736, 480), Rahmen um (320, 320)-(704, 448), Frage weiß | menus.md; Knopfzeile 437 und Abdunklung 50 % geschätzt |
+| Abfrage: Schirm abgedunkelt, Kasten (288, 288)-(736, 480), Rahmen um (320, 320)-(704, 448), Frage weiß | menus.md; Knopfzeile 437 und Abdunklung 50 % geschätzt; kein Bild des Originals gefunden (weiter vermutet) |
 | Fassung unten rechts klein | menus.md (dort "2.28 ASE"); hier steht der Name der Engine |
 | Trefferfläche je Eintrag 320x32 mittig | eigene Festlegung (die des Originals ist nicht gelesen) |
 
@@ -119,13 +119,13 @@ Das Original zeigt beim ersten Erscheinen des Addon-Hauptmenüs das Spiegelbild 
 Die drei f32 bei `+0x34` (z. B. -80, 90, 40 beim Gladiator) liest laut OpenSacred kein Code. Aufbau der Einträge nach OpenSacred docs/02 §6.8, Werte selbst gelesen.
 
 - **Kamera** (OpenSacred equipment.md, Code `0x6F50B0`, vermutet): Auge 100 vom Ursprung, Neigung -0,0592 rad, Z oben, waagerecht 69,7°, senkrecht 0,75 davon, Nahebene 10. Belegt durch Nachrechnen (Test `ui_figures`): die Füße des Gladiators fallen auf (101, 663), die aller acht Figuren auf ihre Sockel in `GUI_UW_CHAR_01..12` (Bild geprüft). Die Winkel sind nicht seitenrichtig; die Engine rendert deshalb in ein Bild mit dem Seitenverhältnis tan(34,85°)/tan(26,14°) = 1,42 und streckt es auf 4:3.
-- **Händigkeit**: die Welt des Originals ist linkshändig (X rechts, Y zur Kamera, Z oben), der Rasterer von `engine/model` rechtshändig. `HeroFigures::render` spiegelt X für die Lage und legt die Kamera in den Modellraum (Drehung um 90° minus Winkel). Die Drehrichtung ist an Bildern der Prüfansicht verglichen: mit Drehung 0 blicken alle Figuren außer der Waldelfe zur Kamera; mit umgekehrtem Vorzeichen zeigt die Waldelfe klar den Rücken und der Gladiator blickt nach außen, mit dem gewählten halb seitlich. Vermutet richtig; gegen ein Bild des Originals prüfen (offen), die Waldelfe steht auch so noch halb abgewandt.
+- **Händigkeit**: die Welt des Originals ist linkshändig (X rechts, Y zur Kamera, Z oben), der Rasterer von `engine/model` rechtshändig. `HeroFigures::render` spiegelt X für die Lage und legt die Kamera in den Modellraum (Drehung um 90° minus Winkel). Die Drehrichtung ist an Bildern der Prüfansicht verglichen: mit Drehung 0 blicken alle Figuren außer der Waldelfe zur Kamera; mit umgekehrtem Vorzeichen zeigt die Waldelfe klar den Rücken und der Gladiator blickt nach außen, mit dem gewählten halb seitlich. Belegt durch Bilder des Originals (Abgleich, Fragen 1 und 2): auch dort steht die Waldelfe mit dem Rücken zur Kamera, die Hand auf der linken Bildseite in der Hüfte; Kampfmagier blickt nach links, Dunkelelf nach rechts, die übrigen zur Kamera, wie in der Engine.
 - **Bewegung** je Figur aus dem Platz der Tabelle in equipment.md (Gladiator 3, Seraphim 2, Dämonin 2, Zwerg 13, Waldelfe 8, Kampfmagier 5, Dunkelelfe 22, Vampirin 16), vermutet. Modell der Klasse: Name in `Items.pak` Satz = Klasse (`+0x37`), belegt für alle acht (Test).
-- **Erstes Spiel**: `GUI_CHAR_01..12` hat sechs Felsen statt acht Sockel, eine Tabelle dafür gibt es in der Exe 2.28 nicht. Die sechs Klassen des ersten Spiels stehen auf Fußpunkten, die am Bild abgelesen sind (130, 566), (268, 530), (437, 508), (590, 510), (718, 545), (875, 603), Tiefe y = -150 + 0,328 (Zeile - 457) aus den Sockeln der Tabelle angepasst, Drehung wie in der Tabelle: eigene Schätzung.
-- **Leuchten**: Figuren stehen dunkel (Bild mit Farbe 0x34 multipliziert), die unter der Maus und die gewählte voll (menus.md, gesehen; Stärke geschätzt). Zwei Zielbilder je Bild, Software-Rasterer, Höhe höchstens 1080 Pixel.
-- **Tafel** (menus.md, dort am Code belegt, hier vermutet): Füllung schwarz Alpha 159 über (300, 563)-(723, 730), Rahmen um (320, 583)-(703, 710), Trennleiste Zeile 683 ab Spalte 300; Zurück (`UI_NET_BACK`, vermutet) 368..463, Spiel starten (`res:1029`) 560..655 ab Zeile 698, gesperrt bis zur Wahl; Importieren (`UI_IMPORT`) 448..575 ab 646, hier gesperrt; Namensfeld 380..643 x 575..598 mit `UI_DEFAULT_<KLASSE>`; Schwierigkeit als Klappliste 448..575 x 606..642 mit `UI_DIFFICULTY_BRONZE` und `_SILVER` (einem neuen Helden offen).
+- **Erstes Spiel**: `GUI_CHAR_01..12` hat sechs Felsen statt acht Sockel, eine Tabelle dafür gibt es in der Exe 2.28 nicht. Die sechs Klassen des ersten Spiels stehen auf Fußpunkten, die am Bild abgelesen sind (130, 566), (268, 530), (437, 508), (590, 510), (718, 545), (875, 603), Tiefe y = -150 + 0,328 (Zeile - 457) aus den Sockeln der Tabelle angepasst, Drehung wie in der Tabelle: eigene Schätzung, weiter vermutet (kein Bild der Heldenwahl von Sacred 1.0 mit sechs Felsen gefunden, Abgleich Frage 1).
+- **Leuchten**: Figuren stehen dunkel, die unter der Maus und die gewählte leuchten (menus.md, gesehen). Farben am Bild des Originals gemessen (Abgleich, Frage 1): das Bild des Rasterers wird beleuchtet mit (135, 171, 207) und dunkel mit (16, 21, 25) multipliziert (`kFigureLitTint`, `kFigureDarkTint` in `frontend.cpp`; vorher dunkel 0x34 grau und beleuchtet unverändert, beides zu hell). Zwei Zielbilder je Bild, Software-Rasterer, Höhe höchstens 1080 Pixel.
+- **Tafel** (menus.md, dort am Code belegt; Lage hier belegt durch das ungeskalierte Bild des Originals, Abgleich Frage 1: Rahmen, Knopfzeile und Krone decken sich ohne Verschiebung): Füllung schwarz Alpha 159 über (300, 563)-(723, 730), Rahmen um (320, 583)-(703, 710), Trennleiste Zeile 683 ab Spalte 300; Zurück (`UI_NET_BACK`, vermutet) 368..463, Spiel starten (`res:1029`) 560..655 ab Zeile 698, gesperrt bis zur Wahl; Importieren (`UI_IMPORT`) 448..575 ab 646, hier gesperrt; Namensfeld 380..643 x 575..598 mit `UI_DEFAULT_<KLASSE>`; Schwierigkeit als Klappliste 448..575 x 606..642 mit `UI_DIFFICULTY_BRONZE` und `_SILVER` (einem neuen Helden offen).
 - **Beschreibung** unter der Maus statt der oberen Tafel: `res:1060` bis `1067` (Gladiator, Seraphim, Dunkelelfe, Waldelfe, Kampfmagier, Vampirin, Dämonin, Zwerg), Kasten 390x150 ab (316, 562), erste Grundlinie 580, Zeilen 20, Farbe (198, 202, 187), markierte Wörter (255, 255, 128), Blocksatz; nicht für die gewählte Figur (menus.md, gesehen). Alle acht Texte und Vorgabenamen sind belegt (Test).
-- **Eigene Ergänzung**: oben mittig Klassenname (Text der Klassennummer) und die sechs Grundwerte aus der Heldenvorlage (`Templates/Hero0*.ptx`, Abschnitt `0xC7` @1055) mit den Namen `res:1090` bis `1095` (OpenSacred character.md). Das Original zeigt das nicht.
+- **Eigene Ergänzung**: oben mittig Klassenname (Text der Klassennummer) und die sechs Grundwerte aus der Heldenvorlage (`Templates/Hero0*.ptx`, Abschnitt `0xC7` @1055) mit den Namen `res:1090` bis `1095` (OpenSacred character.md). Das Original zeigt das nicht (belegt durch die Bilder, Abgleich Frage 1).
 - **Ton**: nach einer halben Sekunde auf einer Figur ihre Vorstellung (17000 Gladiator, 18120 Seraphim, 16600 Dunkelelfe, 17370 Waldelfe, 17750 Kampfmagier, 18510 Vampirin, 21219 Dämonin, 21545 Zwerg), beendet beim Verlassen (menus.md, vermutet).
 - Unterwelt-Feldzug: das Original stellt dort gespeicherte Helden ab Stufe 25 auf die Sockel; hier stehen die acht Klassen ohne Spiegelbild im Wasser (Spielstände fehlen bis Meilenstein 13).
 
@@ -134,13 +134,14 @@ Spiel starten meldet `StartGame` (Klasse, Schwierigkeit, Name) und öffnet den L
 ## Ladebildschirm
 
 - `PAK/loading0.bmp`, `loading1.bmp` (erstes Spiel), `PAK/LoadingUW00.bmp`, `LoadingUW01.bmp` (Addon): belegt 1024x768, 24 Bit (Test `ui_bmp_loading`, auch `loadgame.bmp`, `savegame.bmp`). Das Ladebild trägt seinen Schriftzug selbst (am Bild gesehen), die Engine schreibt keinen.
-- Fortschrittsbalken unten mittig (312, 724) 400x14: eigene Gestaltung. Das Original schreibt beim Speichern Zeilen je Teil auf das Bild (OpenSacred saves.md), einen Balken beschreibt keine Quelle.
+- Beim neuen Spiel zeigt das Original 2.28 `PAK/loadgame.bmp` (Medaillon auf Schwarz), belegt durch zwei Videos (Abgleich, Frage 4); die Engine nimmt dieses Bild als Vorgabe (`-loading 2`), `-loading 0` und `1` zeigen die übrigen. Wann das Original `loading0/1.bmp` und `LoadingUW00/01.bmp` zeigt, klären die Bilder nicht.
+- Fortschrittsbalken: belegt, dass das Original einen hat (Abgleich, Frage 4): rot, läuft von Spalte 136 bis 878 auf den Zeilen 709 bis 725 von links voll, graue Schienen darüber und darunter, Zierstücke an den Enden (alles zusammen Spalten 105 bis 916, Zeilen 704 bis 732), in der Mitte der Name des Ladeschritts ("Initgame", "Scripts") in einer hellen Antiqua. Lage und Farben nachgebaut; Zierstücke vorläufig der Knauf des Reglers (Stück 262), die Stücke des Originals und die Schrittnamen fehlen (offen).
 - Ränder breiter Schirme wie bei den Menüs (unscharfes Abbild).
 
 ## Optionen und Einstellungsdatei
 
 - Hintergrund: `UW_OPTION_1_01..12` (Addon, menus.md "The panels, the background and the buttons' looks", vermutet) bzw. `GUI_OPTION_BACKGROUND00..23` (erstes Spiel; Namen in der Exe ab `0x9E2EE4` als `GUI_Option_background%d%d`, Zeile und Spalte; Zuordnung vermutet).
-- Aufbau nach dem Optionsfenster des Originals: Kästen (64, 64) und (544, 64) mit Füllung Alpha 159 um 20 größer, Titelleisten bei x + 88, y - 32 mit `UI_CFG_GFX_SETTINGS` und `UI_CFG_SOUND_VOLUME`, Abbrechen (604, 644) und OK (804, 644) zu 95x37, Wörter mit dy -3 (menus.md, vermutet). Das Grafikkästchen ist hier 160 statt 128 hoch.
+- Aufbau nach dem Optionsfenster des Originals: Kästen (64, 64) und (544, 64) mit Füllung Alpha 159 um 20 größer, Titelleisten bei x + 88, y - 32 mit `UI_CFG_GFX_SETTINGS` und `UI_CFG_SOUND_VOLUME`, Abbrechen (604, 644) und OK (804, 644) zu 95x37, Wörter mit dy -3 (menus.md). Lage der beiden oberen Kästen, ihrer Titelleisten und der beiden Knöpfe belegt durch ein Bild des Originals (Abgleich, Frage 4). Der linke Knopf heißt dort "Zurück" wie in der Heldenwahl; die Engine schreibt deshalb `UI_NET_BACK` (Kennung vermutet). Das Original hat sechs Kästen (Grafikoptionen, Sound-Lautstärke, Objekte einsammeln, Sound-Parameter, Sonstige Optionen, Internet-Optionen, darunter die Knöpfe); die Engine nur die beiden oberen mit eigenen Anzeige-Einstellungen. Das Grafikkästchen ist hier 160 statt 128 hoch.
 - Eigene Steuerelemente (Meilenstein 14): Auflösung (Klappliste, 11 feste Größen von 1024x768 bis 3840x2160), Anzeige (Fenster, Randlos, Exklusiv), VSync (Haken), Oberflächengröße (auto, auto ganzzahlig, 1x, 1,5x, 2x). Beschriftungen eigene deutsche Wörter (keine Texte dafür in `global.res`). Musik: Regler mit `UI_CFG_SOUND`, wirkt sofort beim Ziehen wie im Original; Abbrechen setzt zurück.
 - OK meldet `ApplySettings`; die Prüfansicht stellt über `DisplayControl::apply` ohne Neustart um und schreibt die Datei. Abbrechen und Esc verwerfen.
 - **`sacred.ini`** neben der Exe (`-ini` für einen anderen Ort), Zeilen `schlüssel = wert`, Kommentar mit `#` oder `;`, unbekannte Schlüssel und kaputte Werte werden übergangen: `resolution`, `window` (windowed, borderless, exclusive), `vsync`, `ui_scale` (auto oder Faktor), `ui_integer`, `music_volume`, `renderer`. Die Kommandozeile (`-res`, `-fullscreen`, `-exclusive`, `-vsync`, `-renderer`) geht vor. Kein `Settings.cfg` des Originals.
@@ -160,7 +161,7 @@ Ereignisse des `Frontend`, die Prüfansicht spielt sie über `engine/audio`:
 
 ```
 sacred.exe -preview menu [-screen main|hero|loading|options|credits|extras|multiplayer] [-uw]
-           [-hover x,y] [-select <figur>] [-progress <0..1>] [-loading <0|1>] [-ini <datei>] [-mute] [-quit-dialog <1..8>]
+           [-hover x,y] [-select <figur>] [-progress <0..1>] [-loading <0|1|2>] [-ini <datei>] [-mute] [-quit-dialog <1..8>]
 ```
 
 Maus und Tastatur (Pfeile, Eingabe, Esc). `-hover` hält die Maus auf einem virtuellen Punkt (für Bilder mit `-shot`), `-select` wählt eine Figur. Spiel starten endet im Ladebildschirm (Fortschritt läuft in 3 s voll), danach führt Esc oder ein Klick ins Hauptmenü. Alt+Enter schaltet wie überall um.
@@ -194,8 +195,38 @@ Prüfansicht für die Abfrage: `-quit-dialog <1..8>` öffnet sie beim Start.
 
 - Kachel `GUI_UW_OPTION12.TGA` (Satz 347) ist fast ganz durchscheinend (39.062 Texel mit Alpha 195 bis 254, belegt); sonst schiene das Wasser durch die Felsen. Alpha wird mit 255/195 gestreckt (wie OpenSacred und der Gemeinschaftsfix "Main Menu Graphics FIX").
 - Ansicht des ersten Spiels (Hauptmenü, Heldenwahl mit sechs Figuren, Ladebilder, Optionen) neben der Addon-Ansicht, die das Original 2.28 allein zeigt.
-- Gesperrte Einträge, Randfüllung breiter Schirme, Fortschrittsbalken, Werteband der Heldenwahl, Anzeige-Einstellungen: eigene Ergänzungen.
+- Gesperrte Einträge, Randfüllung breiter Schirme, Werteband der Heldenwahl, Anzeige-Einstellungen: eigene Ergänzungen. Der Fortschrittsbalken folgt seit dem Abgleich dem des Originals (Zierstücke und Schrittnamen fehlen).
+- Die Ansicht des ersten Spiels behält die sieben Einträge von Gold; das Hauptmenü von Sacred 1.0 hatte sechs ("New Campaign", "Multiplayer", "Options", "Load Game", "Extras", "Quit", Vorschaubild https://i.ytimg.com/vi/dTU5tv2TnJI/maxresdefault.jpg).
 - Das Hauptmenü nimmt sofort Klicks an (das Original einige Sekunden nach dem ersten Erscheinen nicht).
+
+## Abgleich mit Bildern des Originals (05.12.2026)
+
+Werte, die vorher nur geschätzt oder aus OpenSacred übernommen waren, mit Bildern des Originals verglichen. Die Bilder sind nur zum Ansehen geladen und liegen nicht im Repo; hier stehen ihre Adressen. Engine-Bilder dazu mit `-shot` im Hintergrundmodus an derselben Stelle.
+
+Quellen:
+- **K**: https://www.youtube.com/watch?v=KeII65pZsak ("Sacred Gold - Character Introductions", deutsch, 2.28): die Heldenwahl ungeskaliert in 1024x768, mittig im 1080p-Bild bei (448, 156), belegt durch die schwarzen Ränder (Spalten 448 bis 1471, Zeilen 156 bis 923). Jede Figur einmal unter der Maus, dazwischen ohne Maus mit "Importieren". Pixelgenauer Vergleich möglich.
+- **V**: https://www.youtube.com/watch?v=VRN2OlSrp4s ("Let's Play Sacred - Charakter und die Einführung", deutsch, 2.28): Hauptmenü (0:05), Heldenwahl mit Name und Schwierigkeit (0:30), Ladebildschirm (0:45 bis 0:50), Optionen aus dem Spiel (1:33), Spiel. 960x720 im 1280x720-Bild ab Spalte 160, auf 1024x768 zurückgerechnet (Faktor 0,9375, etwa 1 Pixel Unschärfe).
+- **O**: https://www.youtube.com/watch?v=OyTUQk1ebq0 (Sacred, Gladiator, neues Spiel): Ladebildschirm.
+- **S**: https://www.youtube.com/watch?v=VJ0x1OJQoTk, Vorschaubild https://i.ytimg.com/vi/VJ0x1OJQoTk/maxresdefault.jpg (Heldenwahl 2.28, spanisch, Kampfmagier unter der Maus).
+- **H**: Handbuch `Manual.pdf` der GOG-Installation, S. 6 und 7 (Hauptmenü, Heldenwahl beim Export mit offener Schwierigkeitsliste, Bilder 512x384).
+- Mobygames, PCGamingWiki und sacredwiki.org lieferten 403 oder eine Cloudflare-Seite; ein Bild der Heldenwahl von Sacred 1.0 (sechs Felsen) fand sich in keiner Quelle.
+
+| Frage | Ergebnis |
+|---|---|
+| 1 Heldenwahl Sacred-Look (sechs Felsen): Plätze, Blickrichtung | weiter vermutet: kein Bild gefunden. Das Original 2.28 zeigt diesen Bildschirm nicht, auch der Ancaria-Feldzug nimmt die acht Sockel (K, V, H) |
+| 1 Heldenwahl: Lage von Tafel, Namensfeld, Schwierigkeitsliste, Knöpfen, Beschreibung | belegt durch K und V: Rahmen, Krone und Knopfzeile decken sich mit dem Original ohne Verschiebung (mittlere Abweichung der Grauwerte 4,6 bis 15,4 bei Verschiebung 0, jede Verschiebung bis 3 Pixel schlechter); Namensfeld, Schwierigkeit, "Importieren", "Zurück" und "Spiel starten" an den Stellen von menus.md (V 0:30); Beschreibung mit erster Grundlinie bei 580 und Zeilen zu 20 wie im Original (K). Keine Änderung nötig |
+| 1 Werteband oben | belegt: das Original zeigt keins (K, V, S); bleibt eigene Ergänzung |
+| 1, 2 Figuren: Plätze und Drehungen (Underworld-Look, Tabelle `0x9E3248`) | belegt durch K: die Füße stehen auf denselben Sockeln, Blickrichtungen gleich, auch die abgewandte Waldelfe. Keine Änderung |
+| 1, 2 Helligkeit der Figuren | korrigiert nach K: dunkle Figuren sind im Original fast schwarz (Rock des Gladiators beleuchtet (110, 138, 172), dunkel (10, 14, 18), Verhältnis 0,09 bis 0,10; Rumpf des Zwergs 0,14 bis 0,15), beleuchtete kühler und dunkler als in der Engine (Gesicht, Arm und Brust des Gladiators je Kanal 0,48 bis 0,58, 0,61 bis 0,71, 0,78 bis 0,84 der Engine). Neu: beleuchtet mal (135, 171, 207), dunkel mal (16, 21, 25), vorher unverändert bzw. mal (52, 52, 52) |
+| 3 Hauptmenü: Schrift, Größe, Lage | belegt durch V: Zeilen und Buchstabenhöhen wie in der Engine, aber alle Zeilen 1,4 bis 2,3 Pixel höher (Mitten der goldenen Pixel 288,5, 321,1, 384,5, 448,5 gegen 290,5, 322,5, 386,5, 450,5). Korrigiert: Grundlinie 2 Pixel höher, danach 288,5, 320,5, 384,5, 448,5. Breiten nicht vergleichbar (deutsche gegen englische Texte) |
+| 3 Beenden-Abfrage | weiter vermutet: kein Bild gefunden |
+| 4 Optionen | belegt durch V: Lage der beiden oberen Kästen, Titelleisten und Knöpfe wie in der Engine. Korrigiert: linker Knopf "Zurück" statt "Abbrechen". Das Original hat vier Kästen mehr (siehe Optionen) |
+| 4 Ladebildschirm, Fortschrittsbalken | belegt durch V und O: beim neuen Spiel `loadgame.bmp` mit rotem Fortschrittsbalken (Lage siehe Ladebildschirm). Korrigiert: Bild und Lage, Farbe und Aufbau des Balkens; Zierstücke und Schrittnamen fehlen |
+| 4 Abspann | weiter vermutet: kein Bild gefunden |
+| 5 Im Spiel | siehe `docs/module-game.md`, Abgleich |
+| 6 Modelle: Spiegelung, Ausrüstung | siehe `docs/module-model.md`, Abgleich: nicht gespiegelt (belegt); Ausrüstung zeigt das Original, die Engine noch nicht |
+
+Vor dem Abgleich brach die Heldenwahl in jedem Build mit `0xC0000409` ab (auch auf master): gleichnamige Strukturen in engine/model und engine/world, siehe `docs/module-model.md` und `docs/module-world.md`.
 
 ## Vorschlag für `symbols.txt` (selbst an der Exe gelesen, nicht eingetragen)
 
@@ -210,8 +241,8 @@ Belegt durch eigene Lesung der Bytes (Inhalt oben); Namen frei gewählt. Die Fun
 ## Offene Punkte
 
 - Tastatureingabe für das Namensfeld (die Fensterklasse liefert kein `WM_CHAR`), Importieren, Löschen von Helden, Spiel laden.
-- Schauausrüstung der Figuren (Flügel, Waffen, Schilde über Knochen, equipment.md), Lichtfarben der beleuchteten Figuren, VTex-Texturen.
-- Hover-Schein der Haken (49 Kopien, Alpha 3) und Konturbreite der Menüschrift nicht gemessen; Lage der Titelzeile und der Knöpfe der Abfrage geschätzt.
+- Schauausrüstung der Figuren (Flügel, Waffen, Schilde über Knochen, equipment.md): das Original zeigt sie, belegt durch die Bilder (`docs/module-model.md`, Abgleich); VTex-Texturen.
+- Hover-Schein der Haken (49 Kopien, Alpha 3) und Konturbreite der Menüschrift nicht gemessen; Lage der Titelzeile und der Knöpfe der Abfrage geschätzt (kein Bild der Abfrage gefunden).
 - Mauszeiger des Spiels (`MOUSE_MAIN.TGA`, OpenSacred cursor.md); bisher Windows-Zeiger.
 - Leerlaufgeräusche, Tonhöhe der Tropfen, Spiegelbild beim ersten Erscheinen des Addon-Hauptmenüs.
 - Exklusiver Modus: die Auflösungsliste ist fest; die Modi des Adapters sollten aufgezählt werden.
@@ -221,6 +252,7 @@ Belegt durch eigene Lesung der Bytes (Inhalt oben); Namen frei gewählt. Die Fun
 ## Integration
 
 Geänderte bestehende Dateien:
+- Abgleich mit Bildern (05.12.2026): `engine/ui/frontend.cpp` (Farben der Figuren, Ladebildschirm, Knopf der Optionen), `engine/ui/frontend_assets.cpp` (`loadgame.bmp`), `engine/ui/frontend.h` (Vorgabe Ladebild 2), `engine/ui/widgets.cpp` (Grundlinie der Menüzeilen), `app/preview_ui.cpp` (Hilfetext). Absturz der Heldenwahl: `engine/model/raster.h/.cpp`, `render.cpp`, `app/preview_model.cpp` (`ModelVertex`, `ModelRasterState`), `engine/world/tables.*`, `world.*`, `engine/scene/world_scene.*`, `tests/test_world.cpp` (`StaticItemType`).
 - `app/display.h/.cpp`: nur erweitert um `set_initial(DisplaySettings)` (Startwerte aus `sacred.ini`, schaltet bei Exclusive das exklusive Vollbild für Alt+Enter ein), `set_kind(RendererKind)` und `apply(Renderer&, DisplaySettings)` (Optionsmenü). Bestehende Aufrufe unverändert. Beide neuen Wege halten den Hintergrundmodus ein (`core/background.h`: nie Vollbild).
 
 Neue Dateien: `engine/ui/*` (Glob in `engine/CMakeLists.txt`), `app/preview_ui.cpp` (Glob, `SACRED_PREVIEW`), `tests/test_ui.cpp`, diese Datei. Keine neue Bibliothek (`AddFontResourceExA`, `GetGlyphOutlineW` und `CreateFontA` liegen in `gdi32`, ab Windows 2000).

@@ -81,7 +81,7 @@ private:
     };
     struct Entry {
         const StaticObject* object;
-        const ItemType* type;
+        const StaticItemType* type;
         uint8_t kind;  // 1 Sprite, 2 Miniatur, 8 Schatten, 0x11 Sprite mit Schatten davor, 0x40 Objekt
         int object_index;
     };
@@ -93,7 +93,7 @@ private:
 
     Range range_for(const game::View& v, double margin_px_x, double margin_px_y) const;
     const Cell* cell_at(int cx, int cy, const game::SectorData** owner);
-    bool building_admits(const CellRef& ref, const StaticObject& s, const ItemType& type);
+    bool building_admits(const CellRef& ref, const StaticObject& s, const StaticItemType& type);
     const TexRef* tex_draw(uint32_t index);
     void tex_prefetch(uint32_t index);
     // Lage eines Vierecks gegen Bild und Vorlauf: 2 zeichnen, 1 nur vorladen, 0 nichts.
@@ -105,9 +105,9 @@ private:
     void draw_floor(const CellRef& ref, const FloorPatch& f);
     void draw_liquid(const CellRef& ref, double time_s);
     void draw_entry(const Entry& e, const std::vector<SceneObject>& objects);
-    void draw_sprite(const StaticObject& s, const ItemType& type);
-    void draw_miniature(const StaticObject& s, const ItemType& type);
-    void draw_shadow(const StaticObject& s, const ItemType& type);
+    void draw_sprite(const StaticObject& s, const StaticItemType& type);
+    void draw_miniature(const StaticObject& s, const StaticItemType& type);
+    void draw_shadow(const StaticObject& s, const StaticItemType& type);
 
     float sx(double wx) const { return float((wx - cam_x_) * zoom_ + half_w_); }
     float sy(double wy) const { return float((wy - cam_y_) * zoom_ + half_h_); }

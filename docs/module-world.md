@@ -11,7 +11,7 @@ Stand 05.12.2026, GOG 2.28 (`.local/game`). Das Modul liest die Weltdateien und 
 | `engine/world/record_file.h/.cpp` | Datensätze fester Länge hinter einem PAK-Verzeichnis, Lesen über einen Seitenspeicher (96 Seiten zu 64 KB) statt dauerhaft im Speicher |
 | `engine/world/sectors.h/.cpp` | `SectorArchive` (sectors.keyx ganz, sectors.wldx nach Bedarf), `Sector`, `Cell`, `SectorLayer` |
 | `engine/world/objects.h/.cpp` | `StaticArchive` (Static.PAK), `FloorArchive` (Floor.PAK), `StaticObject`, `FloorPatch` |
-| `engine/world/tables.h/.cpp` | `TileTable` (tiles.pak), `SpriteTable` (mixed.pak), `ItemTypes` (nur die Felder von Items.pak, die das Zeichnen braucht) |
+| `engine/world/tables.h/.cpp` | `TileTable` (tiles.pak), `SpriteTable` (mixed.pak), `ItemTypes` mit `StaticItemType` (nur die Felder von Items.pak, die das Zeichnen braucht; der Name unterscheidet sich von `ItemType` in engine/gamedata, siehe unten) |
 | `engine/world/raster.h/.cpp` | Software-Rasterizer: texturierte Dreiecke mit affiner Interpolation, Punktfilter, Füllregel oben/links, vier Mischarten |
 | `engine/world/texture_cache.h/.cpp` | entpackte Texturen nach Bedarf mit Speicherobergrenze (Vorgabe 192 MB, LRU) |
 | `engine/world/world.h/.cpp` | `WorldData` (alle Archive), `load_sector`, Zeichenlisten, Flüssigkeitsmaterialien, `WorldRenderer` |
@@ -159,3 +159,7 @@ Bilder unter dem Bilderordner, aufgenommen mit `-shot <datei.bmp> -shot-at 3`, m
 ## Integration
 
 Keine bestehende Datei geändert. Neu sind nur `engine/world/*` (vom Glob in `engine/CMakeLists.txt` erfasst), `app/preview_world.cpp` (registriert sich mit `SACRED_PREVIEW`), `tests/test_world.cpp` (vom Glob in `tests/CMakeLists.txt` erfasst) und dieses Dokument. Für den Integrations-Agenten: in `docs/xp-build.md` die Zeile 2 der Tabelle "Stand" nachtragen.
+
+## Namensgleichheit (05.12.2026)
+
+Zwei verschiedene Strukturen hießen `sacred::ItemType` (hier und in `engine/gamedata/items.h`). Beide haben Vorgabewerte, also eingebettete Konstruktoren und Destruktoren mit demselben Namen; der Linker behält davon nur eine Fassung (Verstoß gegen die Ein-Definition-Regel), und in einer Exe mit beiden Paketen kann der falsche Konstruktor Speicher überschreiben. Die Struktur dieses Pakets heißt deshalb `StaticItemType`. Derselbe Fehler bei `RasterVertex`/`RasterState` (hier und in engine/model) brachte die Heldenwahl zum Absturz (`docs/module-model.md`).

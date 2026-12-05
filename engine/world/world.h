@@ -62,9 +62,9 @@ LoadedSector load_sector(const WorldData& world, const SectorKey& key);
 enum class DrawList : int { Underlay = 0, Shadows = 1, Underlay2 = 2, Main = 3, Top = 4 };
 
 // Liste eines Statics nach seinen Typflags; -1, wenn es nicht gezeichnet wird (Flags & 0x290).
-int static_draw_list(const StaticObject& s, const ItemType& type);
+int static_draw_list(const StaticObject& s, const StaticItemType& type);
 // Ob das Static einen eigenen Schatten in Liste 1 bekommt (Typbit 0x10000, ohne Flag 0x800, Maske 1).
-bool static_shadow_in_list1(const StaticObject& s, const ItemType& type);
+bool static_shadow_in_list1(const StaticObject& s, const StaticItemType& type);
 
 // Mittelpunkt der Zelle in Weltpixeln.
 inline double cell_world_x(double cx, double cy) { return 48.0 * (cx - cy); }
@@ -105,7 +105,7 @@ public:
 private:
     struct Entry {
         const StaticObject* object;
-        const ItemType* type;
+        const StaticItemType* type;
         uint8_t kind;  // 1 Sprite, 2 Miniatur, 8 Schatten (Liste 1), 0x11 Sprite mit Schatten davor
     };
     struct CellRef {
@@ -115,14 +115,14 @@ private:
     };
 
     const Cell* cell_at(int cx, int cy, const LoadedSector** owner);
-    bool building_admits(const CellRef& ref, const StaticObject& s, const ItemType& type);
+    bool building_admits(const CellRef& ref, const StaticObject& s, const StaticItemType& type);
     void draw_ground(Image& dst, const CellRef& ref);
     void draw_floor(Image& dst, const CellRef& ref, const FloorPatch& f);
     void draw_liquid(Image& dst, const CellRef& ref, double time_s);
     void draw_entry(Image& dst, const Entry& e);
-    void draw_sprite(Image& dst, const StaticObject& s, const ItemType& type);
-    void draw_miniature(Image& dst, const StaticObject& s, const ItemType& type);
-    void draw_shadow(Image& dst, const StaticObject& s, const ItemType& type);
+    void draw_sprite(Image& dst, const StaticObject& s, const StaticItemType& type);
+    void draw_miniature(Image& dst, const StaticObject& s, const StaticItemType& type);
+    void draw_shadow(Image& dst, const StaticObject& s, const StaticItemType& type);
 
     float sx(double wx) const { return float((wx - cam_x_) * zoom_ + half_w_); }
     float sy(double wy) const { return float((wy - cam_y_) * zoom_ + half_h_); }

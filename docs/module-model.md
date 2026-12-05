@@ -107,6 +107,7 @@ Vermutet: verschränkte Bilder werden linear gemischt (OpenSacred §4.5 macht es
 - Licht nach OpenSacred `docs/re/drawing.md` "The models' light": weißes Richtungslicht entlang `(1, -1, -3)/sqrt(11)` im Bildraum, Umgebung 0,8 x 0,7 = 0,56, Streulicht 1, je Ecke. Normalen der Länge 0 nehmen die Dreiecksnormale.
 - Alphatest: Texel mit Alpha <= `0x40` fallen weg, der Rest wird nach Alpha gemischt (OpenSacred `docs/re/drawing.md`: Vergleich `GREATER 0x40` der Sprites; dass Modelle dieselbe Schwelle nutzen, ist vermutet).
 - Keine Rückseitenentfernung: 99,4 % der Dreiecke laufen gegen den Uhrzeigersinn (OpenSacred §4.2), die übrigen würden sonst Löcher reißen; der Z-Puffer genügt.
+- Typen des Rasterizers heißen `ModelVertex` und `ModelRasterState` (bis 05.12.2026 `RasterVertex`/`RasterState`, gleichnamig mit den Typen von `engine/world/raster.h`): der Linker nahm für `ModelVertex v[3]` in `ModelInstance::draw` den Konstruktor der größeren Weltstruktur, der über das Feld hinaus schrieb; die Heldenwahl brach mit `0xC0000409` (Stapelprüfung) ab, belegt mit cdb an einem Build mit Symbolen.
 - Rasterizer: Ecken im Kameraraum, Schnitt an der Nahebene, Tiefe als 1/w, Textur bilinear mit Wiederholung, Helligkeit perspektivisch richtig interpoliert.
 
 ## Prüfansicht
@@ -123,6 +124,14 @@ Bilder (Meilenstein 4) unter dem Bilderordner: `m4-modell-seraphim.png`, `m4-mod
 ## Test (`sacred_test <spiel> model`)
 
 Alle 4.993 Granny-Dateien in 1,5 s. Geprüft und bestanden: Köpfe und Beschreibungen beider Archive, CRC aller Dateien, alle Zähler oben (Knochen, Netze, Positionen, Normalen, Dreiecke, Spuren, Texturformate, Materialien, 682 fehlende Ausrüstungstexturen), Indizes im Bereich (Ausnahme im Leser sonst), Gewichte summieren zu 1, jedes Dreieck in genau einem Durchgang, Knochenhüllen der Ruhelage, Kurvenzeiten, endliche Abtastwerte, Seraphim-Durchgänge, Skinning in der Ruhelage, Bindung von `SERA_IDLE_BH`.
+
+## Abgleich mit Bildern des Originals (05.12.2026)
+
+Verglichen mit Bildern der Heldenwahl des Originals 2.28 in 1024x768 ohne Skalierung (Video https://www.youtube.com/watch?v=KeII65pZsak, Spiel mittig im 1080p-Bild bei (448, 156), Einzelbilder mit ffmpeg) gegen `-preview menu -screen hero -uw` der Engine:
+
+- **Spiegelung**: nicht spiegelverkehrt, belegt durch das Bild: der Gladiator trägt Narben und Armband am Arm auf der linken Bildseite (sein rechter Arm), die Waldelfe stemmt die Hand auf der linken Bildseite in die Hüfte, der Dunkelelf blickt nach rechts, in beiden Bildern gleich. Damit ist die Wahl "Granny-Modell ohne die Spiegelung der Zeilen" (`docs/module-game.md`, Koordinaten) für die Heldenwahl bestätigt.
+- **Ausrüstung**: das Original zeigt die Schauausrüstung der Figurentabelle, belegt durch die Bilder: Gladiator mit Zweihänder, weißem Rock und Gürtel, Seraphim mit Flügelbogen am Rücken, Dämonin mit Rüstung, Schwert und Schild, Zwerg mit Muskete und Lederzeug, Waldelfe mit Bogen, Kampfmagier mit Stab und Kapuze, Dunkelelf mit Klingen, Vampirin mit Schwert und weißem Haar. Die Engine zeigt die nackten Grundmodelle; das Anhängen (Knochen `Bone_weapon_01`, `Bip01 R Hand`, `Bip01 L Forearm`, `Bip01 Spine2`, getragene Teile über Knochennamen, OpenSacred equipment.md) fehlt weiter (offen).
+- **Licht**: das Original beleuchtet die Figuren der Heldenwahl kühler und dunkler als das Licht oben (gemessen an Gesicht, Arm und Brust des Gladiators je Kanal etwa 0,53, 0,67, 0,81 der Engine); die Heldenwahl färbt das Bild deshalb nach (`docs/module-ui.md`). Ob das Spiel selbst dasselbe Licht nimmt, klären die Bilder nicht.
 
 ## Offene Punkte
 

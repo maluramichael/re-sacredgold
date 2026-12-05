@@ -130,6 +130,18 @@ Bilder unter dem Bilderordner, alle über Direct3D 9 aus dem Bildspeicher (`shot
 | `m6-spiel-lauf.png` | `-res 1920x1080 -zoom 2 -cell 3237,2527 -script "t=300:walk 3226 2538; +800:shot ..."` | mitten im Laufen nach links, Blick in Laufrichtung |
 | `m6-spiel-verdeckt-baum.png` | `-res 1280x720 -zoom 1.5 -cell 3256,2516 -script "t=300:walk 3272 2524; +1200:shot ..."` | Held hinter einer Birke: die Krone verdeckt den Körper, die Beine sind darunter zu sehen |
 
+## Abgleich mit Bildern des Originals (05.12.2026)
+
+Quellen: die acht Shop-Bilder von Steam (https://store.steampowered.com/app/12320, z. B. https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/12320/0000003572.1920x1080.jpg; trotz des Namens 1024x768, ungeskaliert, auf GOG dieselben), Bilder aus den Videos https://www.youtube.com/watch?v=VRN2OlSrp4s (deutsch, 960x720 im 1280x720-Bild, auf 1024x768 zurückgerechnet) und https://www.youtube.com/watch?v=OyTUQk1ebq0. Nur zum Ansehen geladen, nicht im Repo.
+
+| Frage | Ergebnis |
+|---|---|
+| Größe des Helden gegenüber der Welt | stimmig, nicht genau messbar: im Original (VRN2OlSrp4s bei 1:40, Vorgabezoom, 1024x768) ist die Waldelfe etwa 125 Pixel hoch, in der Engine die Seraphim bei Zoom 1 in 1024x768 etwa 137 Pixel samt Haarhörnern. Gleiche Klasse an gleicher Stelle fehlt; weiter vermutet |
+| Kamera und Zoom bei 1024x768 | stimmig: die Spielbilder des Videos zeigen Kacheln und Sprites ohne Vergrößerung wie Zoom 1 der Engine; die Steam-Bilder sind nah herangezoomt (Figur etwa 300 Pixel hoch) und taugen dafür nicht |
+| Licht und Farben des Bodens | offen: kein Bild des Originals an derselben Stelle wie ein Bild der Engine |
+| Schatten der Figur | belegt durch die Steam-Bilder 3572 und 3579: die Figur wirft einen dunklen, klar umrissenen Schatten ihrer Gestalt, der von den Füßen nach rechts und etwas nach oben fällt (Licht von links vorn). Fehlt in der Engine (offen, siehe unten) |
+| Leiste unten (für später) | am Steam-Bild 3573 abgelesen (etwa auf 5 Pixel): Leiste mittig um Spalte 512 von etwa 300 bis 724, unterer Rand auf Zeile 768; großer Ring um (512, 712), fünf kleine Fassungen im Bogen darüber (Zeilen 655 bis 690, Spalten 450 bis 575), Kugeln links um (360, 722) und rechts um (672, 722), mit Gürtelplätzen weitere Kugeln bis Spalte 265 bzw. 770 (Bild 3572). Bildnis des Helden oben rechts im roten Ring um (975, 70), Halbmesser etwa 42, darunter ein grüner Balken (Spalten 942 bis 1012, Zeilen 126 bis 131), links davon ein Knopf "+" um (913, 25). Die Leiste des ersten Sacred 1.0 hatte mehr Fassungen (PC-Games-Galerie https://www.pcgames.de/Sacred-Spiel-31275/Tests/Sacred-287980/galerie/395104/, 1280x960) |
+
 ## Vermutet
 
 - Ausrichtung der Modelle ohne die Spiegelung der Zeilen des Originals (siehe Koordinaten).
