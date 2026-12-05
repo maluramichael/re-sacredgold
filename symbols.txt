@@ -1,3 +1,8 @@
+TypeManager_LoadTypes 0x4257A0 f
+Items_LoadPak 0x429190 f
+Items_ClientChanges 0x4293B0 f
+Items_ClientChanges2 0x429950 f
+TypeManager_LoadWeaponInfo 0x434100 f
 NetScript_WalkerDefault 0x4784B3 l
 NetScript_WalkerJumpTable 0x4784C0 l
 NetScript_SetVar 0x49B2B0 f
@@ -8,6 +13,9 @@ Movie_GetPlayer 0x6A1660 f
 Movie_PlayNumber 0x6A16E0 f
 Movie_NumberJumpTable 0x6A1F48 l
 InitApp_PlayStartupMovies 0x816D5E l
+CRT_rand 0x849B40 f
+g_types_from_items 0x949908 l
+g_types_weapon_info 0x949909 l
 Movie_AscaronPath 0x9DFDC8 l
 Movie_NameTable 0x9DFED0 l
 g_hero_choice_figures 0x9E3248 l
