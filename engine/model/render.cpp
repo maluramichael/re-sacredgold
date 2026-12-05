@@ -1,0 +1,244 @@
+#include "model/render.h"
+
+#include <algorithm>
+#include <cfloat>
+#include <cmath>
+
+#include "assets/texture.h"
+
+namespace sacred {
+
+void TextureLookup::add_archive(const TextureArchive* archive) {
+    const size_t a = archives_.size();
+    archives_.push_back(archive);
+    // Vorwärts eintragen und überschreiben: der letzte Eintrag gleichen Namens gewinnt.
+    for (uint32_t i = 0; i < archive->count(); ++i) {
+        const TextureInfo& t = archive->info(i);
+        if (t.name.empty()) continue;
+        index_[to_upper_ascii(t.name)] = {a, i};
+    }
+}
+
+bool TextureLookup::locate(const std::string& name, size_t* archive, uint32_t* index) const {
+    if (name.empty()) return false;
+    const auto it = index_.find(to_upper_ascii(name) + ".TGA");
+    if (it == index_.end()) return false;
+    if (archive) *archive = it->second.first;
+    if (index) *index = it->second.second;
+    return true;
+}
+
+const Image* TextureLookup::get(const std::string& name) {
+    size_t a = 0;
+    uint32_t i = 0;
+    if (!locate(name, &a, &i)) return nullptr;
+    const std::string key = to_upper_ascii(name);
+    auto it = cache_.find(key);
+    if (it == cache_.end()) it = cache_.emplace(key, archives_[a]->decode(i)).first;
+    return it->second.empty() ? nullptr : &it->second;
+}
+
+Mat34 Camera::view() const {
+    const Vec3 f = normalize(target - eye);
+    Vec3 r = normalize(cross(f, up));
+    if (length(r) < 1e-6f) r = Vec3{0, 1, 0};
+    const Vec3 u = cross(r, f);
+    Mat34 m;
+    const Vec3 rows[3] = {r, u, f * -1.0f};
+    for (int i = 0; i < 3; ++i) {
+        m.m[i * 4 + 0] = rows[i].x;
+        m.m[i * 4 + 1] = rows[i].y;
+        m.m[i * 4 + 2] = rows[i].z;
+        m.m[i * 4 + 3] = -dot(rows[i], eye);
+    }
+    return m;
+}
+
+Mat34 blend_matrix(const GrnMesh& mesh, uint32_t position, const std::vector<Mat34>& skin) {
+    if (skin.empty()) return Mat34{};
+    if (mesh.rigid() || position + 1 >= mesh.weight_start.size()) return skin[0];
+    Mat34 r;
+    std::fill(r.m, r.m + 12, 0.0f);
+    for (uint32_t k = mesh.weight_start[position]; k < mesh.weight_start[position + 1]; ++k) {
+        const GrnWeight& w = mesh.weights[k];
+        if (w.local_bone >= skin.size()) continue;
+        const Mat34& m = skin[w.local_bone];
+        for (int e = 0; e < 12; ++e) r.m[e] += m.m[e] * w.weight;
+    }
+    return r;
+}
+
+namespace {
+
+bool mesh_drawn(const GrnFile& f, uint32_t mesh, bool color_passes) {
+    for (const GrnPass& p : f.passes) {
+        if (p.mesh != mesh) continue;
+        if (color_passes) return true;
+        if (p.material >= 0 && f.materials[size_t(p.material)].texture >= 0) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+ModelInstance::ModelInstance(GrnFile model, float scale) : model_(std::move(model)), scale_(scale) {
+    if (scale_ != 1.0f)
+        for (GrnMesh& m : model_.meshes)
+            for (Vec3& p : m.positions) p = p * scale_;
+    const std::vector<Mat34> bind = bind_pose_world(model_.skeleton, scale_);
+    inverse_bind_.resize(bind.size());
+    for (size_t b = 0; b < bind.size(); ++b) inverse_bind_[b] = inverse(bind[b]);
+    world_ = bind;
+    skinned_.resize(model_.meshes.size());
+
+    bmin_ = Vec3{FLT_MAX, FLT_MAX, FLT_MAX};
+    bmax_ = Vec3{-FLT_MAX, -FLT_MAX, -FLT_MAX};
+    bool any = false;
+    auto grow = [&](Vec3 p) {
+        bmin_ = Vec3{(std::min)(bmin_.x, p.x), (std::min)(bmin_.y, p.y), (std::min)(bmin_.z, p.z)};
+        bmax_ = Vec3{(std::max)(bmax_.x, p.x), (std::max)(bmax_.y, p.y), (std::max)(bmax_.z, p.z)};
+        any = true;
+    };
+    used_.resize(model_.meshes.size());
+    for (uint32_t m = 0; m < model_.meshes.size(); ++m) {
+        if (!mesh_drawn(model_, m, false)) continue;
+        // Nur Positionen, die ein Durchgang benutzt (unbenutzte liegen am Ursprung, OpenSacred §4.5).
+        std::vector<char> used(model_.meshes[m].positions.size(), 0);
+        for (const GrnPass& p : model_.passes)
+            if (p.mesh == m)
+                for (const GrnPassTriangle& pt : p.triangles)
+                    for (uint32_t pi : model_.meshes[m].triangles[pt.triangle].position) used[pi] = 1;
+        for (uint32_t i = 0; i < used.size(); ++i)
+            if (used[i]) {
+                used_[m].push_back(i);
+                grow(model_.meshes[m].positions[i]);
+            }
+    }
+    if (!any)
+        for (const Mat34& w : bind) grow(Vec3{w.m[3], w.m[7], w.m[11]});
+    if (!any) bmin_ = bmax_ = Vec3{0, 0, 0};
+    update(0);
+}
+
+bool ModelInstance::posed_bounds(Vec3* mn, Vec3* mx) const {
+    bool any = false;
+    Vec3 a{FLT_MAX, FLT_MAX, FLT_MAX}, b{-FLT_MAX, -FLT_MAX, -FLT_MAX};
+    for (size_t m = 0; m < used_.size(); ++m)
+        for (uint32_t i : used_[m]) {
+            const Vec3 p = skinned_[m].positions[i];
+            a = Vec3{(std::min)(a.x, p.x), (std::min)(a.y, p.y), (std::min)(a.z, p.z)};
+            b = Vec3{(std::max)(b.x, p.x), (std::max)(b.y, p.y), (std::max)(b.z, p.z)};
+            any = true;
+        }
+    if (any) {
+        *mn = a;
+        *mx = b;
+    }
+    return any;
+}
+
+void ModelInstance::set_animation(std::shared_ptr<const GrnFile> motion) {
+    motion_ = std::move(motion);
+    binding_ = motion_ ? bind_animation(model_.skeleton, *motion_) : AnimationBinding{};
+}
+
+void ModelInstance::clear_animation() {
+    motion_.reset();
+    binding_ = AnimationBinding{};
+}
+
+void ModelInstance::update(float time) {
+    const float dur = duration();
+    float t = 0;
+    if (dur > 0) {
+        t = std::fmod(time, dur);
+        if (t < 0) t += dur;
+    }
+    pose_world(model_.skeleton, motion_ ? &motion_->animation : nullptr, motion_ ? &binding_ : nullptr, t, scale_,
+               world_);
+    std::vector<Mat34> skin;
+    for (size_t m = 0; m < model_.meshes.size(); ++m) {
+        const GrnMesh& mesh = model_.meshes[m];
+        skin.resize(mesh.bones.size());
+        for (size_t k = 0; k < mesh.bones.size(); ++k) {
+            const uint32_t b = mesh.bones[k].bone;
+            skin[k] = b < world_.size() ? world_[b] * inverse_bind_[b] : Mat34{};
+        }
+        SkinnedMesh& sm = skinned_[m];
+        sm.positions.resize(mesh.positions.size());
+        sm.matrices.resize(mesh.positions.size());
+        for (uint32_t p = 0; p < mesh.positions.size(); ++p) {
+            sm.matrices[p] = blend_matrix(mesh, p, skin);
+            sm.positions[p] = sm.matrices[p].transform_point(mesh.positions[p]);
+        }
+    }
+}
+
+DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup& textures,
+                              const DrawOptions& opt) const {
+    DrawStats st;
+    const Mat34 view = cam.view();
+    RasterState rs;
+    const float aspect = rt.color.height ? float(rt.color.width) / float(rt.color.height) : 1.0f;
+    rs.focal_y = 1.0f / std::tan(cam.fov_y * 0.5f);
+    rs.focal_x = rs.focal_y / aspect;
+    rs.near_z = cam.near_z;
+    rs.alpha_ref = opt.alpha_ref;
+    // Zum Licht hin im Kameraraum (X rechts, Y oben, Z zum Betrachter): -(1, -3, -1)/sqrt(11).
+    const Vec3 to_light = normalize(Vec3{-1.0f, 3.0f, 1.0f});
+
+    for (const GrnPass& pass : model_.passes) {
+        const GrnMesh& mesh = model_.meshes[pass.mesh];
+        const SkinnedMesh& sm = skinned_[pass.mesh];
+        const GrnMaterial* mat = pass.material >= 0 ? &model_.materials[size_t(pass.material)] : nullptr;
+        const bool textured = mat && mat->texture >= 0;
+        if (!textured && !opt.draw_color_passes) continue;
+        rs.texture = nullptr;
+        rs.flat_color = 0xffc8c8c8u;
+        if (textured) {
+            rs.texture = textures.get(model_.textures[size_t(mat->texture)].name);
+            if (!rs.texture) ++st.missing_textures;
+        } else if (mat && mat->has_color) {
+            auto ch = [](float v) { return uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
+            rs.flat_color = 0xff000000u | ch(mat->color[0]) << 16 | ch(mat->color[1]) << 8 | ch(mat->color[2]);
+        }
+        ++st.passes;
+        const std::vector<Vec3>* uvs = nullptr;
+        if (!pass.uv.constant && pass.uv.set < mesh.tex_coord_sets.size()) uvs = &mesh.tex_coord_sets[pass.uv.set];
+        for (const GrnPassTriangle& pt : pass.triangles) {
+            const GrnTriangle& tri = mesh.triangles[pt.triangle];
+            RasterVertex v[3];
+            Vec3 wp[3];
+            for (int c = 0; c < 3; ++c) wp[c] = sm.positions[tri.position[c]];
+            const Vec3 face = normalize(cross(wp[1] - wp[0], wp[2] - wp[0]));
+            for (int c = 0; c < 3; ++c) {
+                v[c].view = view.transform_point(wp[c]);
+                if (uvs && pt.uv_index[c] < uvs->size()) {
+                    v[c].u = (*uvs)[pt.uv_index[c]].x;
+                    v[c].v = (*uvs)[pt.uv_index[c]].y;
+                }
+                if (opt.lighting) {
+                    Vec3 n = tri.normal[c] < mesh.normals.size()
+                                 ? normalize(sm.matrices[tri.position[c]].transform_vector(mesh.normals[tri.normal[c]]))
+                                 : Vec3{};
+                    if (length(n) < 0.5f) n = face;  // Normale der Länge 0 (868 im Spiel): Dreiecksnormale
+                    const Vec3 nv = normalize(view.transform_vector(n));
+                    v[c].light = (std::min)(1.0f, opt.ambient + (std::max)(0.0f, dot(nv, to_light)));
+                }
+            }
+            st.pixels += draw_triangle(rt, rs, v[0], v[1], v[2]);
+            ++st.triangles;
+        }
+    }
+    if (opt.skeleton) {
+        for (size_t b = 1; b < world_.size(); ++b) {
+            const Mat34& w = world_[b];
+            const Mat34& p = world_[model_.skeleton[b].parent];
+            draw_line(rt, rs, view.transform_point(Vec3{p.m[3], p.m[7], p.m[11]}),
+                      view.transform_point(Vec3{w.m[3], w.m[7], w.m[11]}), 0xffffd040u);
+        }
+    }
+    return st;
+}
+
+}  // namespace sacred

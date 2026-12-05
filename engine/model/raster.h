@@ -1,0 +1,49 @@
+#pragma once
+// Kleiner Software-Rasterizer für die Modellansicht: Dreiecke mit perspektivisch richtiger Textur,
+// Z-Puffer (1/w, größer ist näher), Alphatest und Alphamischung, Helligkeit je Ecke (Gouraud).
+// Bewusst unabhängig von engine/gfx (eigenes Paket); zeichnet in ein core/Image.
+#include <cstdint>
+#include <vector>
+
+#include "core/image.h"
+#include "model/math3d.h"
+
+namespace sacred {
+
+class RenderTarget {
+public:
+    RenderTarget() = default;
+    RenderTarget(int w, int h) { resize(w, h); }
+    void resize(int w, int h);
+    void clear(uint32_t color);
+    // Hintergrund mit senkrechtem Verlauf, Tiefe gelöscht.
+    void clear_gradient(uint32_t top, uint32_t bottom);
+
+    Image color;
+    std::vector<float> depth;  // 1/w, 0 = leer
+};
+
+// Ecke im Kameraraum (rechtshändig, Kamera blickt entlang -Z, +Y oben) mit Attributen.
+struct RasterVertex {
+    Vec3 view;
+    float u = 0, v = 0;
+    float light = 1;  // Helligkeit 0..1
+};
+
+struct RasterState {
+    float focal_x = 1, focal_y = 1;  // Projektion: x_ndc = focal_x * x / -z
+    float near_z = 1;                // Nahebene (positiv)
+    const Image* texture = nullptr;  // nullptr: flat_color
+    uint32_t flat_color = 0xffb0b0b0u;
+    uint8_t alpha_ref = 0x40;        // Texel mit Alpha <= alpha_ref fallen weg
+    bool bilinear = true;
+};
+
+// Zeichnet ein Dreieck (beide Umlaufrichtungen), schneidet an der Nahebene. Gibt gezeichnete Pixel zurück.
+uint32_t draw_triangle(RenderTarget& rt, const RasterState& st, const RasterVertex& a, const RasterVertex& b,
+                       const RasterVertex& c);
+
+// Linie im Kameraraum (für Skelett und Boden), mit Tiefentest gegen den Z-Puffer, ohne ihn zu schreiben.
+void draw_line(RenderTarget& rt, const RasterState& st, Vec3 a, Vec3 b, uint32_t color);
+
+}  // namespace sacred

@@ -1,0 +1,179 @@
+#include "model/raster.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace sacred {
+
+void RenderTarget::resize(int w, int h) {
+    color = Image(w, h);
+    depth.assign(size_t(w) * size_t(h), 0.0f);
+}
+
+void RenderTarget::clear(uint32_t c) {
+    std::fill(color.pixels.begin(), color.pixels.end(), c);
+    std::fill(depth.begin(), depth.end(), 0.0f);
+}
+
+void RenderTarget::clear_gradient(uint32_t top, uint32_t bottom) {
+    for (int y = 0; y < color.height; ++y) {
+        const float f = color.height > 1 ? float(y) / float(color.height - 1) : 0.0f;
+        uint32_t c = 0xff000000u;
+        for (int sh = 0; sh < 24; sh += 8) {
+            const float a = float((top >> sh) & 255), b = float((bottom >> sh) & 255);
+            c |= uint32_t(a + (b - a) * f + 0.5f) << sh;
+        }
+        std::fill(color.pixels.begin() + ptrdiff_t(y) * color.width, color.pixels.begin() + ptrdiff_t(y + 1) * color.width, c);
+    }
+    std::fill(depth.begin(), depth.end(), 0.0f);
+}
+
+namespace {
+
+struct ScreenVertex {
+    float x, y, iw, u, v, l;  // u, v, l bereits mit 1/w multipliziert
+};
+
+inline uint32_t texel(const Image& img, int x, int y) {
+    x %= img.width;
+    y %= img.height;
+    if (x < 0) x += img.width;
+    if (y < 0) y += img.height;
+    return img.pixels[size_t(y) * size_t(img.width) + size_t(x)];
+}
+
+uint32_t sample(const Image& img, float u, float v, bool bilinear) {
+    if (!bilinear) return texel(img, int(std::floor(u * float(img.width))), int(std::floor(v * float(img.height))));
+    const float fx = u * float(img.width) - 0.5f, fy = v * float(img.height) - 0.5f;
+    const float x0f = std::floor(fx), y0f = std::floor(fy);
+    const int x0 = int(x0f), y0 = int(y0f);
+    const float ax = fx - x0f, ay = fy - y0f;
+    const uint32_t c00 = texel(img, x0, y0), c10 = texel(img, x0 + 1, y0);
+    const uint32_t c01 = texel(img, x0, y0 + 1), c11 = texel(img, x0 + 1, y0 + 1);
+    uint32_t out = 0;
+    for (int sh = 0; sh < 32; sh += 8) {
+        const float top = float((c00 >> sh) & 255) * (1 - ax) + float((c10 >> sh) & 255) * ax;
+        const float bot = float((c01 >> sh) & 255) * (1 - ax) + float((c11 >> sh) & 255) * ax;
+        out |= uint32_t(top * (1 - ay) + bot * ay + 0.5f) << sh;
+    }
+    return out;
+}
+
+ScreenVertex project(const RenderTarget& rt, const RasterState& st, const RasterVertex& v) {
+    const float w = -v.view.z;
+    const float iw = 1.0f / w;
+    ScreenVertex s;
+    s.x = (st.focal_x * v.view.x * iw * 0.5f + 0.5f) * float(rt.color.width);
+    s.y = (0.5f - st.focal_y * v.view.y * iw * 0.5f) * float(rt.color.height);
+    s.iw = iw;
+    s.u = v.u * iw;
+    s.v = v.v * iw;
+    s.l = v.light * iw;
+    return s;
+}
+
+RasterVertex lerp(const RasterVertex& a, const RasterVertex& b, float f) {
+    RasterVertex r;
+    r.view = a.view + (b.view - a.view) * f;
+    r.u = a.u + (b.u - a.u) * f;
+    r.v = a.v + (b.v - a.v) * f;
+    r.light = a.light + (b.light - a.light) * f;
+    return r;
+}
+
+uint32_t fill(RenderTarget& rt, const RasterState& st, const ScreenVertex& a, const ScreenVertex& b,
+              const ScreenVertex& c) {
+    const float area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+    if (std::fabs(area) < 1e-8f) return 0;
+    const float inv_area = 1.0f / area;
+    const int W = rt.color.width, H = rt.color.height;
+    const int x0 = (std::max)(0, int(std::floor((std::min)({a.x, b.x, c.x}))));
+    const int x1 = (std::min)(W - 1, int(std::ceil((std::max)({a.x, b.x, c.x}))));
+    const int y0 = (std::max)(0, int(std::floor((std::min)({a.y, b.y, c.y}))));
+    const int y1 = (std::min)(H - 1, int(std::ceil((std::max)({a.y, b.y, c.y}))));
+    uint32_t drawn = 0;
+    for (int y = y0; y <= y1; ++y) {
+        const float py = float(y) + 0.5f;
+        for (int x = x0; x <= x1; ++x) {
+            const float px = float(x) + 0.5f;
+            const float w0 = ((c.x - b.x) * (py - b.y) - (c.y - b.y) * (px - b.x)) * inv_area;
+            const float w1 = ((a.x - c.x) * (py - c.y) - (a.y - c.y) * (px - c.x)) * inv_area;
+            const float w2 = 1.0f - w0 - w1;
+            if (w0 < 0 || w1 < 0 || w2 < 0) continue;
+            const float iw = w0 * a.iw + w1 * b.iw + w2 * c.iw;
+            const size_t idx = size_t(y) * size_t(W) + size_t(x);
+            if (iw <= rt.depth[idx]) continue;
+            const float wv = 1.0f / iw;
+            const float light = (w0 * a.l + w1 * b.l + w2 * c.l) * wv;
+            uint32_t col = st.flat_color;
+            if (st.texture && !st.texture->empty()) {
+                const float u = (w0 * a.u + w1 * b.u + w2 * c.u) * wv;
+                const float v = (w0 * a.v + w1 * b.v + w2 * c.v) * wv;
+                col = sample(*st.texture, u, v, st.bilinear);
+            }
+            const uint32_t alpha = col >> 24;
+            if (alpha <= st.alpha_ref) continue;
+            const float l = std::clamp(light, 0.0f, 1.0f);
+            const uint32_t r = uint32_t(float((col >> 16) & 255) * l), g = uint32_t(float((col >> 8) & 255) * l),
+                           bl = uint32_t(float(col & 255) * l);
+            uint32_t& dst = rt.color.pixels[idx];
+            if (alpha >= 255) {
+                dst = 0xff000000u | r << 16 | g << 8 | bl;
+            } else {
+                const uint32_t ia = 255 - alpha;
+                const uint32_t dr = (dst >> 16) & 255, dg = (dst >> 8) & 255, db = dst & 255;
+                dst = 0xff000000u | ((r * alpha + dr * ia) / 255) << 16 | ((g * alpha + dg * ia) / 255) << 8 |
+                      ((bl * alpha + db * ia) / 255);
+            }
+            rt.depth[idx] = iw;
+            ++drawn;
+        }
+    }
+    return drawn;
+}
+
+}  // namespace
+
+uint32_t draw_triangle(RenderTarget& rt, const RasterState& st, const RasterVertex& a, const RasterVertex& b,
+                       const RasterVertex& c) {
+    if (rt.color.empty()) return 0;
+    // Schnitt an der Nahebene -z >= near (Sutherland-Hodgman, höchstens vier Ecken).
+    const RasterVertex in[3] = {a, b, c};
+    RasterVertex poly[4];
+    int n = 0;
+    for (int i = 0; i < 3; ++i) {
+        const RasterVertex& p = in[i];
+        const RasterVertex& q = in[(i + 1) % 3];
+        const float dp = -p.view.z - st.near_z, dq = -q.view.z - st.near_z;
+        if (dp >= 0) poly[n++] = p;
+        if ((dp >= 0) != (dq >= 0) && n < 4) poly[n++] = lerp(p, q, dp / (dp - dq));
+    }
+    if (n < 3) return 0;
+    ScreenVertex s[4];
+    for (int i = 0; i < n; ++i) s[i] = project(rt, st, poly[i]);
+    uint32_t drawn = fill(rt, st, s[0], s[1], s[2]);
+    if (n == 4) drawn += fill(rt, st, s[0], s[2], s[3]);
+    return drawn;
+}
+
+void draw_line(RenderTarget& rt, const RasterState& st, Vec3 a, Vec3 b, uint32_t color) {
+    if (-a.z < st.near_z || -b.z < st.near_z) return;
+    RasterVertex va, vb;
+    va.view = a;
+    vb.view = b;
+    const ScreenVertex sa = project(rt, st, va), sb = project(rt, st, vb);
+    const float dx = sb.x - sa.x, dy = sb.y - sa.y;
+    const int steps = (std::max)(1, int((std::max)(std::fabs(dx), std::fabs(dy))));
+    if (steps > 8192) return;
+    for (int i = 0; i <= steps; ++i) {
+        const float f = float(i) / float(steps);
+        const int x = int(sa.x + dx * f), y = int(sa.y + dy * f);
+        if (x < 0 || y < 0 || x >= rt.color.width || y >= rt.color.height) continue;
+        const float iw = sa.iw + (sb.iw - sa.iw) * f;
+        const size_t idx = size_t(y) * size_t(rt.color.width) + size_t(x);
+        if (iw * 1.001f < rt.depth[idx]) continue;
+        rt.color.pixels[idx] = color;
+    }
+}
+
+}  // namespace sacred
