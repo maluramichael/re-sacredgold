@@ -2,3 +2,12 @@ NetScript_WalkerDefault 0x4784B3 l
 NetScript_WalkerJumpTable 0x4784C0 l
 NetScript_SetVar 0x49B2B0 f
 NetScript_DecVar 0x49CEC0 f
+Movie_OpenStream 0x6A0D80 f
+Movie_PlayLoop 0x6A0EA0 f
+Movie_GetPlayer 0x6A1660 f
+Movie_PlayNumber 0x6A16E0 f
+Movie_NumberJumpTable 0x6A1F48 l
+InitApp_PlayStartupMovies 0x816D5E l
+Movie_AscaronPath 0x9DFDC8 l
+Movie_NameTable 0x9DFED0 l
+Movie_Player 0x17E9FC8 l
