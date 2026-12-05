@@ -1,0 +1,142 @@
+# Modul model: Granny-Modelle und Animationen (Meilenstein 4)
+
+Stand 05.12.2026. Eigener Leser für `PAK/models.pak` und `PAK/models03.pak` (MDL v3) und die darin liegenden Granny-1.2b-Dateien, CPU-Skinning, Animation und ein kleiner Software-Rasterizer. `granny.dll` wird weder geladen noch aufgerufen, kein fremder Code ist übernommen.
+
+## Dateien
+
+| Ort | Inhalt |
+|---|---|
+| `engine/model/mdl.h/.cpp` | `ModelPak`: MDL-Kopf, Beschreibungen (Name, Datenoffset, Flags, 256 Bewegungsplätze, Eigenmaßstab), Granny-Datei eines Eintrags lesen |
+| `engine/model/grn.h/.cpp` | `parse_grn`: Container mit CRC-Prüfung, Knotenbaum, Zeichenketten, Objekte, Kanäle, Skelett, Form, Netze, Gewichte, Texturen, Materialien, Durchgänge, Spuren; `crc32_ieee` |
+| `engine/model/anim.h/.cpp` | Kurven auswerten (Art 0, 1, 2), Spuren an ein Modellskelett binden, Weltmatrizen der Pose |
+| `engine/model/render.h/.cpp` | `TextureLookup` (Texturname nach `texture.pak`), `Camera`, `ModelInstance` (Pose, Skinning, Zeichnen) |
+| `engine/model/raster.h/.cpp` | Software-Rasterizer: Dreiecke mit perspektivisch richtiger Textur, Z-Puffer, Alphatest, Alphamischung, Gouraud-Helligkeit, Schnitt an der Nahebene, Linien |
+| `engine/model/math3d.h` | `Vec3`, `Quat`, `Mat3`, `Mat34` |
+| `app/preview_model.cpp` | Prüfansicht `-preview model` |
+| `tests/test_model.cpp` | `model_mdl_headers`, `model_grn_all`, `model_heroes` |
+
+## Quellen
+
+Formatwissen, nur gelesen, kein Code übernommen:
+
+- OpenSacred `docs/02-data-formats.md` §4.1 (MDL-Container, Beschreibungen, Plätze, Maßstab), §4.2 (GRN-Container, Objekte, Skelett, Netze, Gewichte, Materialien, Durchgänge, Spuren, Interpolation), §4.5 (Texturbindung, unbenutzte Positionen, Normalen der Länge 0), `docs/re/motions.md` (Bedeutung der Plätze), `docs/re/drawing.md` ("The models' light", Alphatest).
+- openheilig `formats/granny-grn.md`: "The material chain", "From the texture name to the pak entry" (letzter Eintrag gewinnt, finding 1258), "Which SUBMESH a draw batch paints", "Per-bone animation record", "Confirmed against retail" (Durchgänge der Seraphim).
+- karolak6612/open-grn: README und Aufbau gelesen; nichts daraus übernommen, keine Angabe hier stützt sich allein darauf.
+
+"Belegt" heißt unten: mit dem eigenen Leser an allen Dateien der GOG 2.28 nachgeprüft (`tests/test_model.cpp`), meist mit genau den Zahlen, die OpenSacred mit seinem Skript `grn_dump.py` gezählt hat.
+
+## MDL-Container (`models.pak`, `models03.pak`)
+
+Belegt an allen 4.993 + 4 Einträgen (`model_mdl_headers`):
+
+- Kopf `MDL` v3: `+0x04` Anzahl, `+0x08` Modelle, `+0x0C` Bewegungen, `+0x10` 1194 (ModelDesc), `+0x14` 256 (MotionDesc), `+0x18` X. `models.pak`: 4.993 = 1.572 + 3.421, X = 13.268. `models03.pak`: 4 = 2 + 2.
+- Verzeichnis ab `0x100` wie alle PAK (`assets/pak.h`): erst alle Modelle mit Flag `0x40`, dann alle Bewegungen mit `0x41`. Eintrag 0 und der erste Bewegungseintrag sind die Platzhalter `INVALID_MODEL` und `INVALID_MOTION` ohne Daten.
+- Beschreibung: `char[32]` Name, `u32 0xFF`, `u32` Datenoffset (= Eintragsoffset + Beschreibungsgröße), `u32` Datengröße, `u16` Flags (3 Modell, 5 Bewegung, 0 Platzhalter). Verzeichnisgröße = 1194 + 2 x Daten (Modell) bzw. 256 + Daten (Bewegung), bei allen Einträgen.
+- Genau ein Name hat 33 Zeichen (`VAMP_WEAPON_SWORDLONG_2HANDED.GRN`, Eintrag 1546) und überschreibt das `0xFF`-Wort; `ModelPak` kürzt auf 32 Zeichen, auch bei der Suche.
+- ModelDesc `+0x70`: 256 x `u32` Bewegungsplätze, Ordinalzahl der Bewegung im selben Archiv (Eintrag = Modellzahl + Ordinalzahl), 0 = leer, Platz 0 immer 0, alle im Bereich. `SERAPHIM.GRN` Platz 1 ist `SERA_IDLE_BH.GRN`.
+- ModelDesc `+0x470`: 3 x `f32` Eigenmaßstab, `MEDUSA.GRN` 0,43.
+
+Vermutet (nicht geprüft, aus OpenSacred §4.1 übernommen): die Bedeutung der Plätze (1 bis 13 Stehen, 14 bis 26 Kampfhaltung, 27 bis 39 Gehen, 40 bis 52 Laufen, ab 79 Angriffe), die Bedeutung von X, und dass das Spiel den Maßstab der zweiten und dritten Achse negiert (Spiegelung, die auf dem Bildschirm nicht sichtbar wird). `ModelInstance` verwendet nur den ersten Wert ohne Spiegelung.
+
+## Granny 1.2b (`.GRN`)
+
+### Container und Knotenbaum
+
+Belegt an allen 4.993 Dateien, CRC-32 in allen Sektionstabellen und Sektionen gültig:
+
+- `0x00` 64 Byte Signatur, `0x40` Wurzelkopf `{0xCA5E0000, 3 Sektionen, CRC-32 der Sektionstabelle, 0, Größe ab 0x40 bis Dateiende, 12 Nullbytes}`, `0x60` Sektionstabelle 3 x `{Kennung, 0, Offset, CRC-32 der Sektion, 0}`. Eine Sektion reicht bis zur nächsten, die letzte bis Dateiende. CRC nach dem zlib-Polynom (eigene Umsetzung `crc32_ieee`).
+- Sektion: `u32` Knotenzahl, 12 Byte ohne Bedeutung, dann Knoten `{u32 Kennung, u32 Offset ab Sektionsbeginn, u32 Anzahl Nachfahren}` in Vorordnung. Die Daten eines Knotens reichen bis zum Offset des nächsten Knotens; letzter Knoten `0xCA5EFFFF`. "Nachfahren" zählt den ganzen Teilbaum, nicht nur die Kinder (an den Daten geprüft: so gehen alle Teilbäume auf).
+- Inhalt steht in Sektion `0xCA5E0103`; `0102` und `0101` werden nicht gebraucht.
+
+Zur Aufgabenstellung (Kompression, Zeiger-Fixups, Typbaum): Granny 1.2b hat nichts davon. Belegt: alle Sektionen ergeben ohne Entpacken gültige CRC und einen geschlossenen Knotenbaum, Verweise sind Nummern (ab 1) auf Knoten gleicher Art und keine Zeiger. Gepackte Sektionen, Fixup-Tabellen und Typbeschreibungen sind Merkmale von Granny 2 (`.gr2`), die Sacred-Dateien kennen sie nicht. Es gibt deshalb keine Entpack- oder Fixup-Stufe im Leser.
+
+### Objekte, Kanäle, Skelett, Form
+
+Belegt (Struktur aus OpenSacred §4.2, am Datensatz nachgeprüft):
+
+- `0200` Zeichenketten: `u32` Anzahl, `u32` Länge, dann nullterminiert.
+- `0F03` → `0F00` Objekte → `0F05` → `0F01` Eigenschaft (`u32` Schlüssel) → `0F06` → `0F02` `{f32, u32 Zeichenkette}`. Gelesen werden `__ObjectName` und `__FileName`.
+- `0B01` → `0B00` Kanäle, je ein `0F04` mit der Objektnummer ab 1.
+- `0507` → `0505` → `0508` → `0506` Knochen zu 68 Byte: `u32` Elternteil (ab 0, Wurzel zeigt auf sich), `f32[3]` Verschiebung, `f32[4]` Quaternion x, y, z, w, `f32[9]` Skalierung/Scherung. Jeder Elternteil steht vor dem Kind (geprüft, sonst Ausnahme).
+- Knochennamen: `0C01` → `0C00` → `0C07` → `0C08` → `0C02` mit einem Kanal ab 1 je Knochen; Name = `__ObjectName` des Kanalobjekts. `SERAPHIM.GRN` Knochen 0 heißt `__Root`.
+- `0C06` → `0C03` Formnetz (`u32` Netznummer ab 1) → `0C09` → `0C0A` je 32 Byte `{u32 Knochen ab 0, f32 Radius, f32[3] min, f32[3] max}`; Eintrag k ist der lokale Knochen k der Gewichte.
+- Ruhelage: lokal `T * R * SS`, Welt = Eltern * lokal. Belegt über die Hüllen der Formnetze: alle 22.457 Einträge mit gewichteten Positionen umschließen diese Positionen im Knochenraum der Ruhelage (Toleranz 0,5 % der Hüllengröße).
+- Zahlen: 70.242 Knochen in Modelldateien, 258.760 in Bewegungsdateien (wie OpenSacred).
+
+### Netze, Gewichte, Durchgänge
+
+Belegt:
+
+- `0602` → `0601` Netz → `0604` → `0603` → `0801` Positionen, `0802` Normalen (`f32[3]`), `0804` → `0803` Texturkoordinatensätze (`u32 3`, dann `f32[3]`). Danach `0702` Gewichte, `0901` Dreiecke, `0F04` Name.
+- `0901`: 24 Byte je Dreieck, `u32 position[3], u32 normal[3]` (eigene Indizes je Attribut).
+- `0702`: `u32` Eckenzahl (= Positionen, oder 0 bei starren Netzen), `u32` höchster lokaler Knochen, `u32` meiste Einflüsse, dann je Ecke `u32 n` und `n x {u32 lokaler Knochen, f32 Gewicht}`. Alle Gewichte summieren sich auf 1 (Toleranz 1e-4), höchstens 7 Einflüsse, 60 Ecken mit mehr als 4.
+- Zahlen in Modelldateien: 2.555 Netze in 1.568 Dateien, 412.698 Positionen, 510.181 Normalen, 706.145 Dreiecke; 23 Bewegungsdateien tragen Netze (207 Netze).
+- `0304` → `0301` Textur → `0305` → `0303 {u32 Breite, u32 Höhe, u32 Format}` mit Nutzlast, `0F04` Name. Formate: 7 extern 1.944, 4 und 5 VTex 126 und 129, 0 RGBX 6, 1 RGBA 9.
+- `0D01` → `0D00` Material: `0D03 {0, u32 Textur ab 1, 1}` (2.214) oder `0D02 f32 rgba[4]` (325).
+- `0E01` → `0E00` → `0E07` → `0E02` Durchgang `{u32 Formnetz ab 0, u32 Material ab 1}` → `0E03` mit zwei Quellen in der Folge Farbe, Texturkoordinaten (je `0E05` Konstante `f32[3]` oder `0E04` Satznummer), dann `0E06`: `u32` Anzahl, je Dreieck `u32` Dreieck und je Ecke ein `u32` Satzindex pro Satzquelle. Der Durchgang nennt ein Formnetz, das Formnetz das Netz (openheilig "Which SUBMESH").
+- Jedes Dreieck eines gezeichneten Netzes gehört genau einem Durchgang (3.193 Durchgänge, keine Lücke, keine Doppelung).
+- `SERAPHIM.GRN`: sechs Durchgänge mit 144, 358, 612, 390, 280, 270 Dreiecken und den Texturen `Sera_hair`, `_body`, `_arms`, `_legs`, `_head`, `_boots` (wie openheiligs Mitschnitt des Originals).
+
+### Spuren
+
+Belegt:
+
+- `1205` → `1200` → `1203` → `1204` Spur: `u32` Kanal ab 1, `u32 0`, `u32` Anordnung (1 getrennt, 0 verschränkt).
+- Getrennt: 52-Byte-Kopf (Anordnung, Arten der drei Kurven, Schlüsselzahlen nt, nq, ns, Zeitwähler 0, 1, 2, Nullwort), dann die Zeiten der drei Kurven, dann `f32[3]`, `f32[4]`, `f32[9]` Schlüssel. Größe genau `52 + 16 nt + 20 nq + 40 ns` bei allen 255.493 Spuren.
+- Verschränkt: 12-Byte-Kopf, Bilder zu 68 Byte (Zeit, Verschiebung, Drehung, Skalierung/Scherung), 3.069 Spuren.
+- 258.502 Spuren in 3.417 Bewegungen, 60 in Modellen. Alle Zeiten steigen streng ab 0, Arten nur 0 bis 2. Ein Längenfeld gibt es nicht: die Dauer ist die letzte Schlüsselzeit, 0,15 bis 80,9 s.
+
+Vermutet: verschränkte Bilder werden linear gemischt (OpenSacred §4.5 macht es so; die Original-Laufzeit ist dazu nicht gelesen).
+
+## Animation
+
+- Interpolation (`anim.cpp`, Formel siehe Kopf von `anim.h`): Art 0 hält, Art 1 linear, Art 2 quadratischer B-Spline mit Kontrollpunkten. Herkunft: OpenSacred §4.2 "Interpolation", dort community-reported nach openheilig, das die Formel am Korpus hergeleitet und gegen Posen der Original-Laufzeit geprüft hat. Hier vermutet, nicht selbst gegen das Original geprüft.
+- Drehungen: Schlüssel in die Halbkugel des späteren Schlüssels drehen, mischen, normieren.
+- Bindung (`bind_animation`): eine Bewegung hat ein eigenes Skelett, oft in anderer Knochenfolge. Spur → Knochen der Bewegung über die Form, dann Abgleich mit dem Modell über den Namenspfad ab der Wurzel, sonst über den Namen, wenn er im Modell nur einmal vorkommt. `SERA_IDLE_BH` bindet 69 von 72 Knochen der Seraphim. Belegt ist nur, dass Namen nicht eindeutig sind; die Regel selbst ist eigene Festlegung nach OpenSacred §4.5.
+- Knochen ohne Spur stehen in der Ruhelage des Modells (OpenSacred §4.5, Verhalten von Granny; vermutet).
+- Maßstab: `ModelInstance` multipliziert Positionen und alle Verschiebungen (Ruhelage und Spuren) mit dem Eigenmaßstab, wie OpenSacred §4.1 es für `GrannyTransformModel`/`GrannyTransformAnimation` beschreibt.
+- Skinning auf der CPU: Matrix je lokalem Knochen = Welt(Knochen) * Ruhelage(Knochen)^-1, je Position die gewichtete Summe. Normalen haben eigene Indizes und keine Gewichte; sie folgen der Mischmatrix ihrer Position (die Ecke gehört zu einer Position). Belegt: in der Ruhelage verschiebt das Skinning keine Position der Seraphim (Fehler 9e-6).
+- Der Mischer des Originals (Hüllkurven, Überblenden, Wurzelbewegung, `AddControlledPose`) ist nicht umgesetzt: die Prüfansicht spielt eine Bewegung in Schleife.
+
+## Darstellung
+
+- Texturen: Name des Materials + `.TGA`, ohne Rücksicht auf Groß-/Kleinschreibung, bei mehreren Einträgen gleichen Namens der letzte (openheilig finding 1258, OpenSacred §4.5). `TextureLookup` baut dafür ein eigenes Verzeichnis über `TextureArchive::info`, weil `TextureArchive::find` den ersten Eintrag liefert. `texture03.pak` wird nach `texture.pak` eingetragen (vermutet, die Namen überschneiden sich nicht).
+- Belegt: 1.506 von 2.214 Texturmaterialien finden ihr Bild in `texture.pak`, 26 haben nur ein eingebettetes Bild, 682 keines (Ausrüstung, die das Spiel laut openheilig über `Items.pak +0x08` bemalt). Alle Durchgänge von Seraphim, Gladiator, Zwerg und Vampirin (Tag) finden ihre Textur.
+- Durchgänge mit reinem Farbmaterial (Hilfsgeometrie) werden nicht gezeichnet (vermutet nach OpenSacred §4.2 und openheiligs Mitschnitt von `ELVE_SORCESS`; Schalter `-all-passes`). Farbsätze als Quelle (nur `EDLST_RUND_GESCHL_KLEIN.GRN` nicht weiß) werden nicht ausgewertet.
+- V wird nicht gespiegelt, Bildzeilen von oben (OpenSacred §4.5; an den Bildern geprüft: Gesicht, Kleidung und Stiefel sitzen richtig).
+- Licht nach OpenSacred `docs/re/drawing.md` "The models' light": weißes Richtungslicht entlang `(1, -1, -3)/sqrt(11)` im Bildraum, Umgebung 0,8 x 0,7 = 0,56, Streulicht 1, je Ecke. Normalen der Länge 0 nehmen die Dreiecksnormale.
+- Alphatest: Texel mit Alpha <= `0x40` fallen weg, der Rest wird nach Alpha gemischt (OpenSacred `docs/re/drawing.md`: Vergleich `GREATER 0x40` der Sprites; dass Modelle dieselbe Schwelle nutzen, ist vermutet).
+- Keine Rückseitenentfernung: 99,4 % der Dreiecke laufen gegen den Uhrzeigersinn (OpenSacred §4.2), die übrigen würden sonst Löcher reißen; der Z-Puffer genügt.
+- Rasterizer: Ecken im Kameraraum, Schnitt an der Nahebene, Tiefe als 1/w, Textur bilinear mit Wiederholung, Helligkeit perspektivisch richtig interpoliert.
+
+## Prüfansicht
+
+```
+sacred.exe -preview model [-model <name|nr>] [-motion <name|nr>] [-slot <platz>] [-yaw <grad>] [-pitch <grad>]
+           [-zoom <f>] [-time <s>] [-speed <f>] [-skeleton] [-all-passes]
+```
+
+Vorgabe ist `SERAPHIM.GRN` mit der Bewegung ihres Platzes 1 (`SERA_IDLE_BH`). Nummern sind Eintragsnummern in `models.pak`, Namen werden auch in `models03.pak` gesucht. `-time` hält die Bewegung an einer Stelle fest (für Bilder mitten in einer Animation). Tasten: Pfeile links/rechts drehen, auf/ab neigen, Bild auf/ab blättert durch alle 1.572 Modelle, Leertaste/N und B wechseln die Bewegungen der Plätze, +/- Abstand, K Skelett, P Pause. Der Fenstertitel nennt Modell, Bewegung, gebundene Knochen, Dauer, Dreiecke und fehlende Texturen; `sacred.log` listet die Durchgänge mit Netz, Textur und Hülle.
+
+Bilder (Meilenstein 4) unter `~/.claude/screenshots/re-sacredgold/3304/`: `m4-modell-seraphim.png`, `m4-modell-seraphim-lauf.png`, `m4-modell-gladiator-angriff.png`, `m4-modell-zwerg.png`, `m4-modell-wolf-angriff.png`, `m4-modell-drache.png`, `m4-modell-skelett-angriff.png`, `m4-modell-troll-gehen.png`.
+
+## Test (`sacred_test <spiel> model`)
+
+Alle 4.993 Granny-Dateien in 1,5 s. Geprüft und bestanden: Köpfe und Beschreibungen beider Archive, CRC aller Dateien, alle Zähler oben (Knochen, Netze, Positionen, Normalen, Dreiecke, Spuren, Texturformate, Materialien, 682 fehlende Ausrüstungstexturen), Indizes im Bereich (Ausnahme im Leser sonst), Gewichte summieren zu 1, jedes Dreieck in genau einem Durchgang, Knochenhüllen der Ruhelage, Kurvenzeiten, endliche Abtastwerte, Seraphim-Durchgänge, Skinning in der Ruhelage, Bindung von `SERA_IDLE_BH`.
+
+## Offene Punkte
+
+- VTex (eingebettete Bink-1-Bilder, Format 4 und 5) wird nicht entpackt. Betroffen sind die 26 Texturen ohne Gegenstück in `texture.pak`, z. B. der Körper von `ZOMBIE.GRN`, `CITIZEN_FEM.GRN`, `FARMER_MAL.GRN`; sie erscheinen ungefärbt. Was das Spiel dort zeigt, ist unbekannt (OpenSacred §4.2).
+- Ausrüstung bekommt ihre Textur im Spiel über `Items.pak +0x08` (Index in `texture.pak`); das gehört zu Meilenstein 5 (Spieldaten).
+- Animationsmischer des Originals (Überblenden, Hüllkurven, Wurzelbewegung, Posen für Kopf und Arme, `WearSequence`/`AttachSequence` für Ausrüstung) fehlt.
+- Interpolation Art 2 und die Bindung nach Namen sind nicht gegen das Original geprüft (Ghidra/Oracle).
+- Spiegelung durch den negierten Maßstab der zweiten Achse ist nicht nachgebaut; OpenSacred berichtet, dass sie auf dem Bildschirm nicht sichtbar wird.
+- Bewegungsplätze aus `CUSTOMMOTION.TXT`/`Models.tmp` (z. B. `KROMBACHER.GRN` 169/170) werden nicht ausgewertet.
+- Der Software-Rasterizer ist nur für Prüfansichten und Bilder gedacht; im Spiel zeichnet der Renderer aus `engine/gfx` (Meilenstein 3) die Netze aus `ModelInstance`.
+
+## Integration
+
+- Keine bestehende Datei geändert. Neue Dateien: `engine/model/*` (Glob in `engine/CMakeLists.txt`), `app/preview_model.cpp` (Glob in `app/CMakeLists.txt`, Registrierung über `SACRED_PREVIEW`), `tests/test_model.cpp`, diese Doku.
+- Abhängigkeiten: `assets/pak`, `assets/texture` (`TextureArchive`, `to_upper_ascii`), `core/bytes`, `core/image`. Kein Windows-Header in `engine/model`.
+- Für den Renderer (Meilenstein 3/4 in der Welt): `ModelInstance::update(t)` liefert Pose und gehäutete Positionen; ein D3D9-Pfad kann die Durchgänge (`GrnFile::passes`) als Zeichenaufrufe je Textur übernehmen. `TextureLookup` kann durch den Texturcache des Renderers ersetzt werden.
+- Vorschlag für `docs/xp-build.md`, Abschnitt "Stand" (nicht von diesem Paket geändert): "4: Modelle und Animationen lesbar und in der Prüfansicht gezeichnet (05.12.2026): alle 4.993 Granny-Dateien, Zähler wie OpenSacred; offen: Einbau in die Welt, Mischer, VTex."
