@@ -1,21 +1,89 @@
-# re-sacredgold
+# RE-SACREDGOLD
 
-Reverse Engineering von Sacred Gold (Ascaron, 2004/2005, Sacred plus Addon Underworld, Patchstand 2.28). Referenz ist die DRM-freie GOG-`Sacred.exe` 2.28 (md5 `b35c68aa71b2df1f99ba7e8232fb1013`, PE-Timestamp `0x452F85C7`), Details in `docs/exe.md`.
+<!-- links:start -->
+[![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-sacredgold)
+[![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-sacredgold)
+<!-- links:end -->
 
-Privat (vault), weil hier Analysen der Exe liegen. Keine Spieldateien, keine Exe, keine DLLs und keine Seriennummern einchecken.
+A from-scratch engine for Sacred Gold, the action RPG by Ascaron (2004/2005, Sacred plus the Underworld add-on, patch level 2.28), written in C++17 for Windows XP and modern Windows. It reads the original game data of the GOG release and reimplements the game. It contains no code from the original executable, uses no hooks and loads none of the original DLLs (`granny.dll`, `mss32.dll`, `tincat2.dll` and the rest stay unused). On top of the original it gets an installer, a modern resolution mode (any resolution, widescreen, 4K) and mod support.
 
-## Stand
+## Status
 
-- `docs/exe.md`: Referenz-Exe und weitere Varianten, mit Beleg.
-- `docs/quellen.md`: Recherche vom 05.12.2026 zu bestehenden Projekten (OpenSacred, sacred-bild, sacred-native und andere), Formaten und Communities.
-- `docs/xp-build.md`: Plan der eigenen Engine mit Meilensteinen und Stand.
-- `docs/mods.md`: Mod-Support (Ordner, Ladereihenfolge, geplante Einzeleinträge).
-- Engine-Gerüst (CMake, `engine/`, `app/`, `tests/`): Meilenstein 1 Texturen erledigt, alle 25.538 Texturen lesbar.
+Work started on 5 December 2026. Every major file format is read and checked against the full GOG 2.28 data set:
 
-Bauen und testen: `pwsh -File tools/build.ps1` (Visual Studio 2022 mit Toolset v141_xp, Spieldaten in `.local/game`). Prüfansicht: `.local/bin/sacred.exe -preview textures -gallery 8000`.
+- **Archives and textures:** the shared PAK container and all 25,538 textures (ARGB4444 zlib and A8R8G8B8), decoded by the engine's own inflate in 15 seconds.
+- **World:** all 6,050 sectors with their 64x64 cells and corner heights, 6.7 million floor overlays, one million static objects, 90,132 floor tiles and 16,255 object sprites assembled from atlas pieces. The world is drawn in the original's fixed oblique view: ground diamonds, overlays, animated water and lava, sprites and shadows.
+- **Models and animations:** all 4,993 Granny 1.2b files (1,574 models, 3,423 motions) read without `granny.dll`: skeletons, meshes with bone weights, materials and animation curves, skinned on the CPU.
+- **Game data:** all 23,123 strings of `global.res` with the original name hash, items with the weapon inheritance pass, creatures, weapons, motions, sound profiles, triggers, the balance tables and the eight hero templates.
+- **Scripts:** the NetScript bytecode of all 20 script trees (2.2 million records in 113 types), a disassembler and an interpreter core. The start script of the Seraphim places 464 creatures and 2,005 objects and sets the start cell.
+- **Sound:** all 6,598 entries of `sound.pak` (RIFF WAV with PCM and IMA ADPCM, and MP3 through the Windows ACM codec), a 32-voice software mixer over DirectSound 8, streamed music and the sound profiles.
+- **Movies:** all ten WMV movies through DirectShow with sound, in the original's order (the start sequence was read from the executable).
+- **Renderer:** Direct3D 9, loaded at run time, with a GDI fallback. Both paths give the same pixels; any resolution up to 3840x2160 and 21:9, window, borderless and exclusive full screen, switchable at run time with Alt+Enter.
+- **Installer:** `re-sacredgold-setup.exe` finds the GOG installation, checks it by SHA256, installs for the current user without admin rights and uninstalls cleanly.
+- **Mods:** mod folders with a load order overlay the original files; replacing single textures, models, sounds, texts and table rows is planned.
 
-## Ziel
+In progress: the world and the hero on the Direct3D 9 renderer with sector streaming and click-to-walk, the main menu, hero selection and options. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess.
 
-Eine eigene, saubere Engine in C++17 (wie re-gruntz und re-silver), die die Original-Spieldaten der GOG-Fassung liest, ohne Code aus der Original-Exe und ohne Original-DLLs. Mit Installer, modernem Auflösungsmodus (freie Auflösung, Breitbild, 4K) und Mod-Support. Läuft auf Windows XP und modernem Windows. Plan in `docs/xp-build.md`.
+## Screenshots
 
-Tickets: Kanboard-Board "RE Sacred Gold".
+All images are rendered by this engine from the original game files.
+
+| | |
+|---|---|
+| ![Start area](docs/images/world-start-area.png) | ![Monastery](docs/images/world-monastery.png) |
+| The Seraphim's start area: monastery, pond with pavilion and bridge, fields and garden | The monastery chapel, sprites assembled from atlas pieces, with shadows |
+| ![Harbour](docs/images/world-harbour.png) | ![Pond](docs/images/world-pond.png) |
+| A harbour with animated water, boats and a smithy | The pond near the monastery |
+| ![Town](docs/images/world-hedgenton.png) | ![Desert](docs/images/world-desert.png) |
+| A town in the south | The desert |
+| ![Lava](docs/images/world-lava.png) | ![Renderer at 21:9](docs/images/renderer-2560x1080.png) |
+| A lava cave with animated lava | Renderer test at 2560x1080 over Direct3D 9: sprites, textured triangles with depth, alpha and additive blending |
+| ![Seraphim running](docs/images/model-seraphim-running.png) | ![Dragon](docs/images/model-dragon.png) |
+| The Seraphim mid-run, skinned on the CPU from the Granny file | A dragon |
+| ![Gladiator attacking](docs/images/model-gladiator-attack.png) | ![Dwarf](docs/images/model-dwarf.png) |
+| The Gladiator in an attack animation | The Dwarf from Underworld |
+| ![Troll walking](docs/images/model-troll-walking.png) | ![Skeleton attacking](docs/images/model-skeleton-attack.png) |
+| A troll walking | A skeleton attacking |
+| ![Intro movie](docs/images/movie-intro.png) | ![Act movie](docs/images/movie-act3.png) |
+| The intro movie, played through DirectShow | Movie of the third act |
+| ![Creature textures](docs/images/textures-creatures.png) | ![Atlas textures](docs/images/textures-mix-atlases.png) |
+| Texture viewer: creature skins from `texture.pak` | Atlas textures that the object sprites are cut from |
+
+## Building
+
+Requires Visual Studio 2022 with the v141 toolset and "C++ Windows XP Support for VS 2017 (v141)".
+
+```
+pwsh -File tools/build.ps1
+```
+
+This builds `sacred.exe`, `sacred_test.exe` and `re-sacredgold-setup.exe` into `.local/bin` and runs the tests against the game data in `.local/game`. You need your own copy of Sacred Gold (the GOG release 2.28 is the tested one); no game files are part of this repository.
+
+Until the game loop is complete, `sacred.exe` starts one of the viewers:
+
+```
+sacred.exe -data "<path to Sacred Gold>" -preview world
+```
+
+Viewers: `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <name>]`, `textures [-gallery <n>]`, `audio [-sound <n>] [-music <file>]`, `movie [-movie <name>]`, `gfx`, `help` lists them all. Common options: `-res 1920x1080`, `-renderer d3d9|gdi`, `-fullscreen`, `-vsync 0|1`, `-shot out.bmp -shot-at 2`, `-background` (window behind all others, no focus, no sound).
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `engine/core` | bytes, files, inflate, images, log |
+| `engine/assets` | PAK container, textures, virtual file system with mod overlay |
+| `engine/world` | sectors, floor, statics, tiles, sprites, world drawing |
+| `engine/model` | Granny 1.2b models and animations, skinning |
+| `engine/gamedata` | texts and game tables, hero templates |
+| `engine/script` | NetScript bytecode and interpreter |
+| `engine/audio` | sound archive, decoders, mixer, DirectSound |
+| `engine/video` | movies over DirectShow |
+| `engine/gfx`, `engine/platform` | renderer (Direct3D 9, GDI), window |
+| `app`, `setup`, `tests` | `sacred.exe`, the installer, the test program |
+
+## Sources
+
+Format and behaviour knowledge comes from the projects listed in [docs/quellen.md](docs/quellen.md) (German), mainly zarcsis/OpenSacred, openheilig/research, Aytackydln/SacredEngineRemake and karolak6612/open-grn. They were read, not copied; every assumption names its source in the code and in the notes. Where sources disagree, the game data and the GOG executable (read in Ghidra) decide.
+
+Sacred is a trademark of its owners; this project is not affiliated with them.
