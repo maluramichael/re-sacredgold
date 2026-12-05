@@ -80,7 +80,7 @@ Jeder Meilenstein endet mit Bildern unter `~/.claude/screenshots/re-sacredgold/3
 | 9 | Quests und Skripte: NetScript-Bytecode (`FunkCode.bin` und Verwandte) | erste Quest annehmbar und lösbar |
 | 10 | Oberfläche und Menü: Hauptmenü (GUI_OPTION-Kacheln), Heldenwahl, Leiste, Inventar, Questbuch, Karten, TTF-Schriften | vom Menü ins Spiel und zurück |
 | 11 | Ton und Musik: WAV/IMA-ADPCM, MP3 über ACM, Tonprofile, Musik | Schritte, Kampf, Musik im Startgebiet |
-| 12 | Filme: Intro und Akt-Filme über DirectShow | Intro läuft vor dem Menü |
+| 12 | Filme: Intro und Akt-Filme über DirectShow | Logo-Folge vor dem Menü, Intro beim neuen Spiel wie im Original |
 | 13 | Speichern und Laden: eigenes Format, Heldenvorlagen als Start | Spielstand übersteht Neustart |
 | 14 | Moderner Auflösungsmodus: freie Auflösung, Breitbild, 4K, Oberfläche sauber skaliert, Fenster/Vollbild umschaltbar, im Optionsmenü einstellbar (Vorbild re-silver Meilenstein 9) | 3840x2160 und 2560x1080 sauber, Umschalten ohne Neustart |
 | 15 | Mod-Support: Mod-Ordner mit Ladereihenfolge überlagern Dateien, Texturen, Modelle, Tabellen und Texte auch einzeln nach Namen (`docs/mods.md`); Skriptsprache für Mods entscheidet sich nach Meilenstein 9 | Beispiel-Mod ersetzt eine Textur und einen Text |
@@ -100,7 +100,7 @@ Jeder Meilenstein endet mit Bildern unter `~/.claude/screenshots/re-sacredgold/3
 | 9 | Grundlage steht (05.12.2026): 2.203.278 Datensätze in 113 Typen ohne Rest gelesen, Zählungen wie OpenSacred, Vectoren konsistent, Interpreter führt alle Funktionsblöcke dreier Bäume ohne unbekannten Typ aus (Startskript des Seraphim setzt 464 Kreaturen, 2.005 Objekte, Startzelle 3236,2511). Offen: Host füllen (rund 90 Welt-Typen), Zeitgeber, Speichern des Zustands |
 | 10 | erster Teil (05.12.2026): Hauptmenü Sacred und Underworld, Heldenwahl mit acht animierten Klassen, Ladebildschirm, Optionen (Auflösung, Fenstermodus, VSync, UI-Maßstab, Musik) ohne Neustart, Abspann; Klickpunkte treffen in 1024x768, 1080p, 4K und 21:9 dieselben Knöpfe (`-preview menu`, Bilder `m10-ui-*.png`). Offen: Namenseingabe, Laden, Spiel-Oberfläche (Leiste, Inventar, Questbuch, Karten), Mauszeiger |
 | 11 | technisch erledigt (05.12.2026): alle 6.598 Einträge erkannt, 3.194 WAV dekodiert, MP3 über ACM (Stichproben), Musik gestreamt in Schleife, 175 Tonprofile, DirectSound ohne Aussetzer, `-preview audio`. Offen: Hörprobe, Musiklogik des Spiels, `SoundProfile` (audio) und `SoundProfileRecord` (gamedata) lesen dieselbe Datei doppelt |
-| 12 | erledigt bis auf XP-Abnahme (05.12.2026): alle 10 Filme mit Ton, Spulen bildgenau gegen ffmpeg, überspringbar, `-preview movie`. Startfolge wie im Original an der Exe belegt: beim Programmstart nur ASCARON und OEM, das Intro erst beim neuen Spiel. Offen: Balken bei Breitbild ausschneiden, usagi mit WMP 9/10/11 |
+| 12 | erledigt bis auf XP-Abnahme (05.12.2026): alle 10 Filme mit Ton, Spulen bildgenau gegen ffmpeg, überspringbar, `-preview movie`. Startfolge wie im Original an der Exe belegt: beim Programmstart nur ASCARON und OEM, das Intro erst beim neuen Spiel (so entschieden von Michael, 05.12.2026). Offen: Balken bei Breitbild ausschneiden, usagi mit WMP 9/10/11 |
 | 16 | erledigt bis auf XP-Abnahme (05.12.2026): `re-sacredgold-setup.exe` aus re-silver übernommen und angepasst, erkennt GOG 2.28 per SHA256, still installiert, gestartet und deinstalliert auf dem Entwicklungsrechner (`docs/installer.md`). Offen: Lauf auf usagi, Fenster von Hand |
 
 ## Parallele Arbeit

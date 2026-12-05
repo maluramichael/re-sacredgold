@@ -55,7 +55,7 @@ Damit stehen im Original diese Anlässe (Nummern und Dateien belegt, Aufrufer au
 | 12 | INTROUW | Underworld-Kampagne: `InfoPlayer` Modus 24; Extras |
 | 11 | EXTROUW | Ende Underworld: `InfoPlayer` Modus 25; Extras, sobald gesehen (`SHOWEXTRO_UW`) |
 
-**Abweichung von der Vorgabe des Meilensteins.** Der Plan sagt "Intro läuft vor dem Menü". Im Original läuft vor dem Menü nur die Logo-Folge (Nummer 13); das Intro kommt beim Start eines neuen Spiels aus dem Startskript (laut OpenSacred) und im Extras-Menü. Die Engine folgt dem Original: `MovieCue::Startup` sind die Logos, `MovieCue::Intro` ruft später das Spiel (Paket game, Skript-Host) auf. Ob Michael das Intro trotzdem vor dem Menü will, ist eine offene Entscheidung.
+**Abweichung von der Vorgabe des Meilensteins.** Der Plan sagt "Intro läuft vor dem Menü". Im Original läuft vor dem Menü nur die Logo-Folge (Nummer 13); das Intro kommt beim Start eines neuen Spiels aus dem Startskript (laut OpenSacred) und im Extras-Menü. Die Engine folgt dem Original: `MovieCue::Startup` sind die Logos, `MovieCue::Intro` ruft später das Spiel (Paket game, Skript-Host) auf. Michael hat am 05.12.2026 entschieden: Das Intro bleibt wie im Original beim neuen Spiel.
 
 Laut OpenSacred, nicht selbst geprüft: `Settings.cfg` `SHOWMOVIE : 0` setzt Bit `0x100` und schaltet alle Filme außer denen der Extras ab (`0x816BAB`); vor dem Film geht ein Ereignis `(0xC, 8, 1)` an den Tonverwalter (Musik aus), danach `(0xC, 8, 0)`; nach dem Film werden 250 ms lang Tasten und Klicks verworfen.
 
