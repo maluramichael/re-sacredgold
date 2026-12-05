@@ -4,6 +4,7 @@
 
 #include "assets/vfs.h"
 #include "core/file.h"
+#include "gamedata/table_fields.h"
 
 namespace sacred {
 
@@ -52,6 +53,9 @@ GameData GameData::load(const Vfs& vfs, const std::string& language) {
     }
     g.weapons = WeaponTable::load(vfs.require("PAK/Weapon.pak"));
     g.inheritance = apply_weapon_inheritance(g.items, g.weapons);
+    // tables/Items.csv der aktiven Mods nach Überlagerung und Vererbung, damit die Zeilen des Mods das letzte
+    // Wort haben (table_fields.h).
+    apply_mod_rows_items(g.items);
     g.creatures = CreatureTable::load(vfs.require("PAK/Creature.pak"));
     g.motions = MotionTable::load(vfs.require("PAK/MOTIONS.PAK"));
     g.sound_profiles = SoundProfileTable::load(vfs.require("PAK/sndProfiles.pak"));

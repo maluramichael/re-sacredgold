@@ -46,8 +46,9 @@ Abhängigkeiten nur von oben nach unten: `app` → `game`, `ui`, `audio`, `world
 
 | Ort | Inhalt |
 |---|---|
-| `engine/core/` | `bytes.h` (ByteView, ByteReader), `file` (Datei lesen/schreiben, `RandomAccessFile`), `inflate` (Deflate, zlib-Rahmen), `image` (32-Bit-Bild, Mischen, BMP), `log` |
+| `engine/core/` | `bytes.h` (ByteView, ByteReader), `file` (Datei lesen/schreiben, `RandomAccessFile`), `inflate` (Deflate, zlib-Rahmen), `image` (32-Bit-Bild, Mischen, BMP), `image_file` (TGA und PNG lesen/schreiben), `log` |
 | `engine/assets/` | `pak` (gemeinsamer Container), `texture` (TEX), `vfs` (Mod-Überlagerung) |
+| `engine/mods/` | `mod_set`: Ladereihenfolge, `mod.ini`, lose Dateien für einzelne Einträge (Texturen, Modelle, Töne, Texte, Tabellenzeilen, NetScript-Funktionen), Konflikte (`docs/module-mods.md`, Anleitung `docs/mods.md`) |
 | `engine/world/` | `sectors.keyx`/`.wldx`, `Floor.PAK`, `Static.PAK`, `tiles.pak`, `mixed.pak`, Zeichnen von Boden, Auflagen, Wasser, Sprites und Schatten in Schrägansicht (`docs/module-world.md`) |
 | `engine/game/`, `engine/scene/` | Spielzustand ohne Fenster (Held, Laufen, Wegsuche, Begehbarkeit) und Darstellung der Welt über den Renderer mit Sektor- und Texturnachladen (`docs/module-game.md`) |
 | `engine/model/` | MDL-Container, Granny 1.2b (Skelett, Netze, Materialien, Spuren), Animation, CPU-Skinning, eigener Rasterizer für die Prüfansicht (`docs/module-model.md`) |
@@ -61,7 +62,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `game`, `ui`, `audio`, `world
 | `app/` | `sacred.exe`: Optionen `-data`, `-mods`, `-res`, `-quit`, `-shot`, `-shot-at`, `-preview <name>`. Prüfansichten der Pakete als `app/preview_<modul>.cpp`, registriert mit `SACRED_PREVIEW` (`app/preview.h`), z. B. `-preview textures -gallery 8000` |
 | `setup/` | `re-sacredgold-setup.exe` (Meilenstein 16, `docs/installer.md`): findet die Installation, prüft Hashes, installiert pro Benutzer |
 | `symbols.txt` | belegte Adressen der GOG-Exe (`Name 0xADRESSE f|l`), nur selbst in Ghidra gelesene |
-| `tests/` | `sacred_test.exe <spielverzeichnis> [filter]`: `test_core` (ohne Spieldaten), `test_assets` (alle Leser gegen alle Dateien), `test_world`, `test_game`, `test_model`, `test_gamedata`, `test_audio`, `test_gfx`, `test_script`, `test_video`, `test_ui`, `test_setup` |
+| `tests/` | `sacred_test.exe <spielverzeichnis> [filter]`: `test_core` (ohne Spieldaten), `test_assets` (alle Leser gegen alle Dateien), `test_world`, `test_game`, `test_model`, `test_gamedata`, `test_audio`, `test_gfx`, `test_script`, `test_video`, `test_ui`, `test_setup`, `test_mods` |
 
 ## Meilensteine
 
@@ -101,6 +102,7 @@ Jeder Meilenstein endet mit Bildern unter dem Bilderordner und, sobald der XP-Te
 | 10 | erster Teil (05.12.2026): Hauptmenü Sacred und Underworld, Heldenwahl mit acht animierten Klassen, Ladebildschirm, Optionen (Auflösung, Fenstermodus, VSync, UI-Maßstab, Musik) ohne Neustart, Abspann; Klickpunkte treffen in 1024x768, 1080p, 4K und 21:9 dieselben Knöpfe (`-preview menu`, Bilder `m10-ui-*.png`). Offen: Namenseingabe, Laden, Spiel-Oberfläche (Leiste, Inventar, Questbuch, Karten), Mauszeiger |
 | 11 | technisch erledigt (05.12.2026): alle 6.598 Einträge erkannt, 3.194 WAV dekodiert, MP3 über ACM (Stichproben), Musik gestreamt in Schleife, 175 Tonprofile, DirectSound ohne Aussetzer, `-preview audio`. Offen: Hörprobe, Musiklogik des Spiels, `SoundProfile` (audio) und `SoundProfileRecord` (gamedata) lesen dieselbe Datei doppelt |
 | 12 | erledigt bis auf XP-Abnahme (05.12.2026): alle 10 Filme mit Ton, Spulen bildgenau gegen ffmpeg, überspringbar, `-preview movie`. Startfolge wie im Original an der Exe belegt: beim Programmstart nur ASCARON und OEM, das Intro erst beim neuen Spiel (entschieden am 05.12.2026). Offen: Balken bei Breitbild ausschneiden, XP-Testrechner mit WMP 9/10/11 |
+| 15 | erledigt (05.12.2026): lose Dateien ersetzen einzelne Einträge (Texturen als PNG/TGA mit eigenen Lesern, Modelle, Töne, Texte, Zeilen von Items/Weapon/Creature nach Feldnamen), NetScript-Funktionen nach Namen über einen eigenen Assembler (alle 18.768 Funktionen von `bin/NetScript` bytegleich zurückübersetzt), `mod.ini` mit Mindestversion, Konflikte im Log, `-preview mods`; Beispiel-Mod `mods-example/` ersetzt den Himmel des Hauptmenüs, einen Menütext und die Werte der Startwaffe der Seraphim (Bild `mod-example.png`). Offen: Anzeige im Optionsmenü (Paket ui), neue Archiveinträge, Heldenvorlagen, Lua (`docs/module-mods.md`) |
 | 16 | erledigt bis auf XP-Abnahme (05.12.2026): `re-sacredgold-setup.exe` aus re-silver übernommen und angepasst, erkennt GOG 2.28 per SHA256, still installiert, gestartet und deinstalliert auf dem Entwicklungsrechner (`docs/installer.md`). Offen: Lauf auf dem XP-Testrechner, Fenster von Hand |
 
 ## Parallele Arbeit

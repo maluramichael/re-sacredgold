@@ -5,6 +5,7 @@
 
 #include "core/file.h"
 #include "gamedata/fixed_table.h"
+#include "gamedata/table_fields.h"
 
 namespace sacred {
 
@@ -62,6 +63,7 @@ WeaponRecord WeaponRecord::parse(ByteView rec, ByteView reserve) {
 
 WeaponTable WeaponTable::load(const std::string& path) {
     std::vector<uint8_t> data = read_file(path);
+    apply_mod_rows_weapon(data);  // tables/Weapon.csv der aktiven Mods (table_fields.h)
     return parse({data.data(), data.size()});
 }
 

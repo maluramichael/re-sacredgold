@@ -1,0 +1,4 @@
+# Zeilen für PAK/Weapon.pak: id = Item-Typ, Spalten = Feldnamen (docs/mods.md, Abschnitt "Tabellen").
+# 7901 ist die Klinge der Hast, die Startwaffe der Seraphim (Original 21-23 physischer Schaden).
+id,damage_min_0,damage_max_0,price
+7901,30,36,250
