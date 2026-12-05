@@ -578,7 +578,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         // Enter: erster Knopf des Dialogfensters bzw. Fenster ohne Knöpfe schließen (vermutet, OpenSacred: zwei
         // Methoden des Fensters führen den ersten oder zweiten Knopf aus).
-        if (interact_ && interact_->window_open() && in.key_enter) interact_->choose(0);
+        if (interact_ && interact_->window_open() && in.key_enter && !chat_used && !net_->chat_open()) interact_->choose(0);
         game_time_ += dt;
         const Clock tu;
         if (!interact_ || !interact_->paused()) s.update(dt);
@@ -608,6 +608,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         const Clock tr;
         scene_->render(view_, game_time_, objects);
         t_render_ += tr.seconds() * 1000.0;
+        r_->set_filter(TextureFilter::Linear);
+        net_->draw_overlay(*r_, *game_ui_, fe_->ui_scale(r_->width(), r_->height()), s, view_, now_);
         if (interact_ && flow_.state() == State::Playing) {
             Ui& ui = *game_ui_;
             ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
