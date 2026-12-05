@@ -58,6 +58,7 @@ bool GameSession::load_step() {
         types_ = session_actor_types(*data_, setup_.game_speed);
         brain_ = std::make_unique<CreatureBrain>(terrain_, *types_, cfg_.seed);
         host_ = std::make_unique<GameScriptHost>(pop_, *types_, *brain_, terrain_);
+        host_->set_hooks(hooks_);
         HeroConfig hc;
         hc.run_speed = setup_.run_speed;
         hc.clip_rate = setup_.clip_rate;
@@ -97,6 +98,11 @@ bool GameSession::load_step() {
     }
     load_seconds_ += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     return loaded();
+}
+
+void GameSession::set_hooks(ScriptHooks* hooks) {
+    hooks_ = hooks;
+    if (host_) host_->set_hooks(hooks);
 }
 
 void GameSession::load_all() {

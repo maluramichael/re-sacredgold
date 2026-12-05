@@ -25,6 +25,8 @@ size_t estimate_bytes(const GrnFile& g, size_t file_bytes) {
 const int kStand[] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13};
 const int kWalk[] = {27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42};
 const int kRun[] = {40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 27, 28, 29};
+const int kActivate[] = {170};
+const int kDeactivate[] = {171};
 
 }  // namespace
 
@@ -78,6 +80,8 @@ ActorModel* ActorModels::load(const std::string& key, const std::string& name, d
         am.stand = motion(e, kStand, int(sizeof(kStand) / sizeof(int)));
         am.walk = motion(e, kWalk, int(sizeof(kWalk) / sizeof(int)));
         am.run = motion(e, kRun, int(sizeof(kRun) / sizeof(int)));
+        am.activate = motion(e, kActivate, 1);
+        am.deactivate = motion(e, kDeactivate, 1);
         for (const auto* m : {&am.stand, &am.walk, &am.run})
             if (*m) am.bytes += size_t((*m)->animation.tracks.size()) * 4096;  // grobe Schätzung je Spur
     } catch (const std::exception&) {

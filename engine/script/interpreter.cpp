@@ -786,7 +786,7 @@ bool Interpreter::host_typed(const Record& r, const CallContext& ctx) {
             host_.give_gold(num(0x0B, 0, 0), ctx);
             return true;
         case 26:
-            host_.dialog_text(str(0x1E), ctx);
+            host_.dialog_text_append(str(0x1E), r.find(0x7C) != nullptr, ctx);
             return true;
         case 45:
             host_.set_start_position(num(0x0B, 0, 0), num(0x0B, 1, 0), num(0x0B, 2, 0));

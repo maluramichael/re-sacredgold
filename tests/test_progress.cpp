@@ -13,6 +13,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/session.h"
+#include "interact/interaction.h"
 #include "script/netscript.h"
 #include "script/opcodes.h"
 #include "script/script_tree.h"
@@ -39,6 +40,8 @@ SACRED_TEST(progress_script_host) {
     game::SessionConfig cfg;
     cfg.hero.hero_class = 1;
     game::GameSession session(vfs, cfg);
+    // Paket interact: Auslöser, Dialogtabellen und Meldungen des Startskripts zählen mit, wenn sie Wirkung haben.
+    interact::Interaction interaction(session);
     while (!session.load_step()) {
     }
     const game::HostStats& hs = session.host().stats();

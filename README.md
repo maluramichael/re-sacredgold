@@ -35,10 +35,11 @@ Work started on 5 December 2026. Every major file format is read and checked aga
 
 - **From the menu into the game:** `sacred.exe` plays the company logos, shows the main menu and the hero choice, loads with a real progress bar, plays the intro that the start script asks for (as the original does) and starts the chosen hero at the start cell of its own script tree; all eight classes in both campaigns. Esc opens an in-game menu (continue, main menu, quit), and a new game can be started from the menu again.
 - **A populated world:** the script host connects the NetScript interpreter to the world. The Seraphim's start script places its 464 creatures and 2,005 objects, the sector functions around the hero add villagers, animals, monsters and the random fills (rabbits around the start), and they stand and walk about as animated Granny models: farm animals step aside, wild animals flee, guards stroll around their posts, scripted walks are followed. Chests, barrels, doors and furniture are placed as models; creatures inside a building only show while the hero is inside. 150 to 220 frames per second in 1080p with a dozen creatures on screen. No combat yet.
+- **Interacting with the world:** the mouse picks creatures, chests and doors by the outline of their drawn models; the hero walks there and acts. Chests, barrels and other containers open with their lid animation and run their script's fill function: the items and gold land at the hero's feet and are picked up by a click. Talking to a creature runs its dialogue function from the scripts: a window with the speaker's name, the text from `global.res` and answer buttons, whose functions start and finish quests (the accepted quests are kept with their log lines for the quest book). The tutorial tips and the welcome window of each class appear as in the original. Doors are script triggers: closed doors block the way until clicked. Cave and dungeon entrances work through the scripts' trigger areas and teleports, so the hero walks into the caves (see [docs/module-interact.md](docs/module-interact.md), German).
 - **Rules:** character values and levels, hit chance and damage by damage type and resistance, experience for kills, creature values, item inheritance, loot and trade prices, checked against values from the sources (113 checks); the random numbers behave like the original's. Not yet wired into the game.
 - **Test scripts:** `sacred.exe -script "await menu; +500:click campaign; +800:hero 1; +300:click start; await game; +3000:shot a.bmp; quit"` drives the whole session with clicks, keys and screenshots, reproducibly.
 
-Next: combat in the game, dialogues and the quest book, saving. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess.
+Next: combat in the game, the quest book window, saving. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess.
 
 ## Screenshots
 
@@ -54,8 +55,10 @@ All images are rendered by this engine from the original game files.
 | The game starts in the chapel, a novice on the stairs, chests placed by the start script | Esc opens the in-game menu: continue, main menu, quit |
 | ![Dwarf at his start](docs/images/game-session-dwarf-start.png) | ![Hero in the start area](docs/images/game-start-area.png) |
 | Back to the main menu and a second game: the Dwarf at his own start cell beside the crashed airship | The Seraphim in front of the monastery chapel, world and hero over Direct3D 9 at 1920x1080 |
-| ![Hero running](docs/images/game-hero-running.png) | |
-| Click to walk: path finding over the cell grid, the camera follows | |
+| ![Hero running](docs/images/game-hero-running.png) | ![Dialogue with an elf](docs/images/interact-dialog-elf.png) |
+| Click to walk: path finding over the cell grid, the camera follows | The Wood Elf talks to the Dark Elf at her start: dialogue function from the scripts, text and answer button |
+| ![Open chest with loot](docs/images/interact-chest-loot.png) | ![Hero in the cave](docs/images/interact-cave.png) |
+| The chest at the start opened by a click: lid up, its two items on the ground with their names | Into the cave by its entrance: the scripts' trigger area teleports the hero inside |
 | ![Main menu](docs/images/ui-main-menu-1080p.png) | ![Hero choice](docs/images/ui-hero-choice-underworld.png) |
 | Main menu at 1920x1080 with the original fonts, animated water and menu music; the side margins are filled with a blurred copy | Hero choice in the Underworld look: all eight classes as animated models, dark until chosen as in the original, stats from the hero templates |
 | ![Main menu with the example mod](docs/images/mod-example.png) | ![Launcher](docs/images/launcher.png) |
