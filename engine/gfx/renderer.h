@@ -1,0 +1,88 @@
+#pragma once
+// Renderer der Engine: eine Schnittstelle, zwei Umsetzungen.
+//   D3D9Renderer (gfx/d3d9_renderer.cpp): Direct3D 9, d3d9.dll erst zur Laufzeit geladen.
+//   SoftRenderer (gfx/soft_renderer.cpp): Software-Rasterer in ein Image, Ausgabe per GDI (Rückfall für
+//   Rechner ohne D3D9) oder ohne Fenster (Tests, Bildvergleich).
+// Beide zeichnen dasselbe Bild (gleiche Pixelmitte, gleiche Abdeckungsregel, gleiche Mischformeln), der
+// Test test_gfx vergleicht sie.
+//
+// Ablauf je Bild:  if (r.begin_frame(farbe)) { draw_...; r.end_frame(); }
+// begin_frame gibt false zurück, solange nicht gezeichnet werden kann (Fenster minimiert, D3D-Gerät
+// verloren); dann das Bild auslassen und kurz warten.
+#include <memory>
+#include <string>
+
+#include "gfx/types.h"
+
+namespace sacred {
+
+struct Image;
+class Window;
+
+class Renderer {
+public:
+    virtual ~Renderer() = default;
+
+    virtual const char* name() const = 0;
+
+    // Ausgabe. width/height: Größe des Bildspeichers (folgt im Fenster- und randlosen Modus der
+    // Zeichenfläche des Fensters, im exklusiven Modus dem Bildschirmmodus).
+    virtual int width() const = 0;
+    virtual int height() const = 0;
+    virtual const DisplaySettings& display() const = 0;
+    // Wechselt Fenstermodus, Größe und VSync zur Laufzeit, ohne Neustart und ohne Texturen zu verlieren.
+    // false: nicht möglich, die vorigen Einstellungen gelten weiter.
+    virtual bool apply_display(const DisplaySettings& s) = 0;
+
+    // Texturen. Ein leeres Bild oder ein Fehler gibt 0. update_texture braucht dieselbe Größe.
+    virtual TextureId create_texture(const Image& img, TexelFormat fmt = TexelFormat::Argb8888) = 0;
+    virtual bool update_texture(TextureId id, const Image& img) = 0;
+    virtual void destroy_texture(TextureId id) = 0;
+    virtual bool texture_size(TextureId id, int& w, int& h) const = 0;
+
+    // Bild. begin_frame löscht Farbe und Z-Puffer (Z = 1) und setzt Clipping und Filter zurück.
+    virtual bool begin_frame(uint32_t clear_color) = 0;
+    // Zeigt das Bild. capture != nullptr: vorher den Bildspeicher als Image auslesen (Alpha 255), für -shot
+    // und Tests.
+    virtual void end_frame(Image* capture = nullptr) = 0;
+
+    // Clipping in Bildspeicherpixeln, gilt für alles Folgende. nullptr: ganzer Bildspeicher.
+    virtual void set_clip(const RectI* r) = 0;
+    virtual void set_filter(TextureFilter f) = 0;
+
+    // Texturrechteck src (Texel) nach dst (Pixel), Texel mal color. tex 0: einfarbiges Rechteck.
+    virtual void draw_sprite(TextureId tex, const RectI& src, const RectF& dst, uint32_t color = 0xffffffffu,
+                             BlendMode blend = BlendMode::Alpha) = 0;
+    // Dreiecksliste (count Ecken, Vielfaches von 3) im Bildschirmraum mit Z. Keine Rückseitenentfernung.
+    virtual void draw_triangles(TextureId tex, const Vertex* v, int count, BlendMode blend = BlendMode::Opaque,
+                                DepthMode depth = DepthMode::TestWrite) = 0;
+
+    // Bequemlichkeit, auf den beiden obigen aufgebaut.
+    void fill_rect(const RectF& dst, uint32_t color, BlendMode blend = BlendMode::Alpha);
+    void draw_texture(TextureId tex, float x, float y, uint32_t color = 0xffffffffu,
+                      BlendMode blend = BlendMode::Alpha);
+
+    // Ein ganzes Bild (Software-Prüfansichten) skaliert in den Bildspeicher, Seitenverhältnis gehalten,
+    // Ränder bleiben in der Löschfarbe. Gleich groß: Pixel für Pixel. Lädt das Bild bei jedem Aufruf hoch.
+    virtual void present_image(const Image& img) = 0;
+};
+
+enum class RendererKind : uint8_t { Auto, D3D9, Gdi };
+
+// "d3d9", "gdi", "auto" (oder leer). Unbekannt: Auto.
+RendererKind parse_renderer_kind(const char* s);
+
+// Legt den Renderer für ein Fenster an und stellt die Ausgabe ein (Fenstermodus, Größe, VSync).
+// Auto und D3D9 versuchen Direct3D 9 und fallen bei Fehlen (keine d3d9.dll, kein Gerät) auf GDI zurück;
+// der Grund steht im Log.
+std::unique_ptr<Renderer> create_renderer(RendererKind kind, Window& window, const DisplaySettings& s);
+
+// Nur Direct3D 9, nullptr mit Grund in error, wenn es nicht geht.
+std::unique_ptr<Renderer> create_d3d9_renderer(Window& window, const DisplaySettings& s, std::string* error);
+// Software-Rasterer mit GDI-Ausgabe.
+std::unique_ptr<Renderer> create_gdi_renderer(Window& window, const DisplaySettings& s);
+
+// true, wenn d3d9.dll geladen werden kann und Direct3DCreate9 ein Objekt liefert (kein Gerät angelegt).
+bool d3d9_available();
+
+}  // namespace sacred

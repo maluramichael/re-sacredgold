@@ -1,0 +1,312 @@
+// Renderer (engine/gfx) ohne Spieldaten: Einpassen mit Rändern, Oberflächenskalierung, Software-Rasterer
+// (Abdeckung, Clipping, Mischung, Z-Puffer, Skalierung) und, falls Direct3D 9 da ist, derselbe Ablauf über
+// D3D9 in einem unsichtbaren Fenster mit Bildvergleich gegen den Software-Pfad.
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <string>
+
+#include "check.h"
+#include "core/image.h"
+#include "gfx/renderer.h"
+#include "gfx/soft_renderer.h"
+#include "gfx/viewport.h"
+#include "platform/window.h"
+
+using namespace sacred;
+using sacred::test::check;
+
+namespace {
+
+bool same_rect(const RectI& r, int x, int y, int w, int h) { return r.x == x && r.y == y && r.w == w && r.h == h; }
+bool approx(float a, float b) { return std::fabs(a - b) < 0.01f; }
+int max_channel_diff(uint32_t a, uint32_t b) {
+    int m = 0;
+    for (int s = 0; s < 24; s += 8) {
+        const int d = std::abs(int((a >> s) & 255) - int((b >> s) & 255));
+        m = d > m ? d : m;
+    }
+    return m;
+}
+
+Vertex vtx(float x, float y, float z, float u, float v, uint32_t c) {
+    Vertex p;
+    p.x = x;
+    p.y = y;
+    p.z = z;
+    p.u = u;
+    p.v = v;
+    p.color = c;
+    return p;
+}
+
+// Bild aus vier Farben (2x2), für Skalierung und Filter.
+Image quad_colors() {
+    Image img(2, 2);
+    img.at(0, 0) = 0xffff0000u;
+    img.at(1, 0) = 0xff00ff00u;
+    img.at(0, 1) = 0xff0000ffu;
+    img.at(1, 1) = 0xffffffffu;
+    return img;
+}
+
+// Gemeinsame Szene für den Vergleich D3D9 gegen Software (Größe 160x120).
+void draw_reference_scene(Renderer& r, TextureId tex, TextureId tex4444) {
+    r.set_filter(TextureFilter::Point);
+    r.fill_rect(RectF{8, 8, 40, 30}, 0xffc04020u, BlendMode::Opaque);
+    r.fill_rect(RectF{28, 20, 40, 30}, 0x80ffffffu, BlendMode::Alpha);
+    r.fill_rect(RectF{50, 8, 30, 30}, 0xff406080u, BlendMode::Additive);
+    r.fill_rect(RectF{60, 18, 30, 30}, 0x80ff8000u, BlendMode::Additive);
+    r.draw_sprite(tex, RectI{0, 0, 2, 2}, RectF{96, 8, 32, 32}, 0xffffffffu, BlendMode::Opaque);
+    r.draw_sprite(tex4444, RectI{0, 0, 2, 2}, RectF{130, 8, 24, 24}, 0xffffffffu, BlendMode::Opaque);
+    // Zwei sich durchdringende Dreiecke mit Z.
+    const Vertex a[3] = {vtx(10, 60, 0.2f, 0, 0, 0xffff0000u), vtx(90, 70, 0.8f, 0, 0, 0xffff0000u),
+                         vtx(20, 110, 0.2f, 0, 0, 0xffff0000u)};
+    const Vertex b[3] = {vtx(80, 55, 0.2f, 0, 0, 0xff00ff00u), vtx(15, 85, 0.6f, 0, 0, 0xff00ff00u),
+                         vtx(85, 112, 0.2f, 0, 0, 0xff00ff00u)};
+    r.draw_triangles(0, a, 3, BlendMode::Opaque, DepthMode::TestWrite);
+    r.draw_triangles(0, b, 3, BlendMode::Opaque, DepthMode::TestWrite);
+    // Clipping auf ein Feld rechts unten.
+    RectI clip{100, 60, 40, 40};
+    r.set_clip(&clip);
+    r.fill_rect(RectF{90, 50, 70, 70}, 0xff2080ffu, BlendMode::Opaque);
+    r.set_clip(nullptr);
+}
+
+}  // namespace
+
+SACRED_TEST(gfx_letterbox) {
+    check(same_rect(fit_letterbox(1024, 768, 1920, 1080), 240, 0, 1440, 1080), "4:3 in 1080p: Ränder links/rechts");
+    check(same_rect(fit_letterbox(1280, 720, 3840, 2160), 0, 0, 3840, 2160), "16:9 in 4K füllt ganz");
+    check(same_rect(fit_letterbox(1024, 768, 2560, 1080), 560, 0, 1440, 1080), "4:3 in 21:9 mittig");
+    check(same_rect(fit_letterbox(2560, 1080, 1920, 1080), 0, 135, 1920, 810), "21:9 in 16:9: Ränder oben/unten");
+    check(same_rect(fit_letterbox(320, 240, 1000, 800, true), 20, 40, 960, 720), "ganzzahlig 3x");
+    check(fit_letterbox(0, 10, 100, 100).empty() && fit_letterbox(10, 10, 0, 100).empty(), "leere Größen");
+}
+
+SACRED_TEST(gfx_ui_scale) {
+    const UiScale a = make_ui_scale(1920, 1080);
+    check(approx(a.scale, 1.40625f) && approx(a.off_x, 240) && approx(a.off_y, 0), "1024x768 auf 1080p: Faktor 1,40625");
+    const RectF full = a.place(RectF{0, 0, 1024, 768});
+    check(approx(full.x, 240) && approx(full.y, 0) && approx(full.w, 1440) && approx(full.h, 1080), "Mitte: 4:3-Feld mittig");
+    const UiScale w = make_ui_scale(2560, 1080);
+    const RectF bar = w.place(RectF{112, 672, 800, 96}, Anchor::Bottom);
+    check(approx(bar.x, 717.5f) && approx(bar.y + bar.h, 1080), "21:9: Leiste unten mittig am unteren Rand");
+    const RectF map = w.place(RectF{864, 16, 144, 144}, Anchor::TopRight);
+    check(approx(map.x + map.w, 2560 - 16 * w.scale) && approx(map.y, 16 * w.scale), "21:9: Karte oben rechts am Rand");
+    const RectF tl = w.place(RectF{16, 16, 10, 10}, Anchor::TopLeft);
+    check(approx(tl.x, 16 * w.scale) && approx(tl.y, 16 * w.scale), "21:9: oben links am Rand");
+    const UiScale k = make_ui_scale(3840, 2160, 1024, 768, true);
+    check(approx(k.scale, 2) && approx(k.off_x, 896) && approx(k.off_y, 312), "4K ganzzahlig: Faktor 2, mittig");
+    float vx = 0, vy = 0;
+    a.to_virtual(240 + 512 * a.scale, 384 * a.scale, vx, vy);
+    check(approx(vx, 512) && approx(vy, 384), "Mauspunkt zurück in virtuelle Koordinaten");
+    check(approx(make_ui_scale(3840, 2160, 1024, 768, false, 2).scale, 2), "Faktor nach oben begrenzt");
+}
+
+SACRED_TEST(gfx_soft_blend) {
+    check(blend_pixel(0xff000000u, 0x80ffffffu, BlendMode::Alpha) == 0xff808080u, "Alpha 50 Prozent weiß über schwarz");
+    check(blend_pixel(0xff102030u, 0x00ffffffu, BlendMode::Alpha) == 0xff102030u, "Alpha 0 lässt Ziel");
+    check(blend_pixel(0xffc0c0c0u, 0xff808080u, BlendMode::Additive) == 0xffffffffu, "additiv sättigt bei 255");
+    check(blend_pixel(0xff101010u, 0x80202020u, BlendMode::Additive) == 0xff202020u, "additiv mit Alpha gewichtet");
+    check(blend_pixel(0xff123456u, 0x00abcdefu, BlendMode::Opaque) == 0xffabcdefu, "deckend ersetzt, Alpha egal");
+    check(modulate(0xff808080u, 0x80ffffffu) == 0x80808080u, "Texel mal Farbe");
+    Image q(1, 1, 0x12345678u);
+    quantize_4444(q);
+    check(q.at(0, 0) == 0x11335577u, "Rundung auf A4R4G4B4");
+}
+
+SACRED_TEST(gfx_soft_clip) {
+    SoftRenderer r(64, 48);
+    r.begin_frame(0xff000000u);
+    r.fill_rect(RectF{0, 0, 64, 48}, 0xffff0000u, BlendMode::Opaque);
+    RectI c{10, 12, 20, 16};
+    r.set_clip(&c);
+    r.fill_rect(RectF{-10, -10, 100, 100}, 0xff00ff00u, BlendMode::Opaque);
+    r.set_clip(nullptr);
+    int green = 0;
+    for (uint32_t p : r.target().pixels) green += p == 0xff00ff00u;
+    check(green == 20 * 16, "Clipping: genau das Feld 20x16 gefüllt");
+    check(r.target().at(9, 12) == 0xffff0000u && r.target().at(10, 12) == 0xff00ff00u &&
+              r.target().at(29, 27) == 0xff00ff00u && r.target().at(30, 27) == 0xffff0000u,
+          "Clipping: Ränder des Felds");
+    RectI outside{100, 100, 10, 10};
+    r.set_clip(&outside);
+    r.fill_rect(RectF{0, 0, 64, 48}, 0xff0000ffu, BlendMode::Opaque);
+    r.set_clip(nullptr);
+    check(r.target().at(0, 0) == 0xffff0000u, "Clipping außerhalb zeichnet nichts");
+}
+
+SACRED_TEST(gfx_soft_coverage) {
+    // Halbdurchsichtiges Rechteck aus zwei Dreiecken: kein Pixel doppelt (sonst 0xC0 statt 0x80).
+    SoftRenderer r(40, 30);
+    r.begin_frame(0xff000000u);
+    r.fill_rect(RectF{3, 4, 17, 13}, 0x80ffffffu, BlendMode::Alpha);
+    int half = 0, other = 0;
+    for (uint32_t p : r.target().pixels) {
+        if (p == 0xff808080u) ++half;
+        else if (p != 0xff000000u) ++other;
+    }
+    check(half == 17 * 13 && other == 0, "Rechteck 17x13: jedes Pixel genau einmal");
+    // Fächer aus 13 Dreiecken um eine Mitte (schräge gemeinsame Kanten): keine Lücke, nichts doppelt.
+    SoftRenderer f(64, 64);
+    f.begin_frame(0xff000000u);
+    const int n = 13;
+    const float cx = 31.3f, cy = 32.7f, rad = 28;
+    for (int i = 0; i < n; ++i) {
+        const float a0 = float(i) * 6.2831853f / float(n), a1 = float(i + 1) * 6.2831853f / float(n);
+        const Vertex t[3] = {vtx(cx, cy, 0, 0, 0, 0xff101010u),
+                             vtx(cx + rad * std::cos(a0), cy + rad * std::sin(a0), 0, 0, 0, 0xff101010u),
+                             vtx(cx + rad * std::cos(a1), cy + rad * std::sin(a1), 0, 0, 0, 0xff101010u)};
+        f.draw_triangles(0, t, 3, BlendMode::Additive, DepthMode::Off);
+    }
+    int twice = 0, holes = 0;
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x) {
+            const uint32_t p = f.target().at(x, y);
+            if (p != 0xff000000u && p != 0xff101010u) ++twice;
+            const float dx = float(x) + 0.5f - cx, dy = float(y) + 0.5f - cy;
+            if (std::sqrt(dx * dx + dy * dy) < rad * 0.95f && p == 0xff000000u) ++holes;
+        }
+    check(twice == 0, "Fächer: kein Pixel doppelt gemischt");
+    check(holes == 0, "Fächer: keine Lücke an den gemeinsamen Kanten");
+}
+
+SACRED_TEST(gfx_soft_sprite_scaling) {
+    SoftRenderer r(16, 16);
+    const TextureId t = r.create_texture(quad_colors());
+    int tw = 0, th = 0;
+    check(t != 0 && r.texture_size(t, tw, th) && tw == 2 && th == 2, "Textur angelegt");
+    r.begin_frame(0xff000000u);
+    r.set_filter(TextureFilter::Point);
+    r.draw_sprite(t, RectI{0, 0, 2, 2}, RectF{0, 0, 8, 8}, 0xffffffffu, BlendMode::Opaque);
+    const Image& img = r.target();
+    check(img.at(0, 0) == 0xffff0000u && img.at(3, 3) == 0xffff0000u && img.at(4, 0) == 0xff00ff00u &&
+              img.at(0, 4) == 0xff0000ffu && img.at(7, 7) == 0xffffffffu && img.at(8, 8) == 0xff000000u,
+          "Point: 2x2 auf 8x8 gibt vier 4x4-Felder");
+    // Ausschnitt: nur der rechte untere Texel.
+    r.draw_sprite(t, RectI{1, 1, 1, 1}, RectF{8, 8, 4, 4}, 0xffffffffu, BlendMode::Opaque);
+    check(img.at(8, 8) == 0xffffffffu && img.at(11, 11) == 0xffffffffu, "Quellrechteck wählt einen Texel");
+    // Linear: zwischen rot und grün in der oberen Zeile gemischt, in den Ecken rein.
+    r.begin_frame(0xff000000u);
+    r.set_filter(TextureFilter::Linear);
+    r.draw_sprite(t, RectI{0, 0, 2, 2}, RectF{0, 0, 8, 8}, 0xffffffffu, BlendMode::Opaque);
+    const uint32_t mid = img.at(3, 0) & 0xffffffu, corner = img.at(0, 0) & 0xffffffu;
+    check(corner == 0xff0000u, "Linear: Ecke unverändert");
+    check(((mid >> 16) & 255) > 0x40 && ((mid >> 8) & 255) > 0x40, "Linear: Mitte mischt rot und grün");
+    // Farbe moduliert: halbe Helligkeit.
+    r.set_filter(TextureFilter::Point);
+    r.draw_sprite(t, RectI{1, 1, 1, 1}, RectF{12, 12, 4, 4}, 0xff808080u, BlendMode::Opaque);
+    check(img.at(13, 13) == 0xff808080u, "Texel mal Eckfarbe");
+    // A4R4G4B4 rundet beim Anlegen.
+    Image g(1, 1, 0xff123456u);
+    const TextureId t4 = r.create_texture(g, TexelFormat::Argb4444);
+    r.draw_sprite(t4, RectI{0, 0, 1, 1}, RectF{0, 12, 2, 2}, 0xffffffffu, BlendMode::Opaque);
+    check(img.at(0, 12) == 0xff113355u, "A4R4G4B4-Textur gerundet");
+    r.destroy_texture(t);
+    check(!r.texture_size(t, tw, th), "Textur freigegeben");
+    check(r.create_texture(Image()) == 0, "leeres Bild gibt keine Textur");
+}
+
+SACRED_TEST(gfx_soft_depth) {
+    SoftRenderer r(32, 32);
+    r.begin_frame(0xff000000u);
+    auto quad = [&](float x, float y, float s, float z, uint32_t c, DepthMode d, BlendMode b) {
+        const Vertex v[6] = {vtx(x, y, z, 0, 0, c),         vtx(x + s, y, z, 0, 0, c), vtx(x + s, y + s, z, 0, 0, c),
+                             vtx(x, y, z, 0, 0, c),         vtx(x + s, y + s, z, 0, 0, c), vtx(x, y + s, z, 0, 0, c)};
+        r.draw_triangles(0, v, 6, b, d);
+    };
+    quad(0, 0, 32, 0.8f, 0xffff0000u, DepthMode::TestWrite, BlendMode::Opaque);
+    quad(0, 0, 16, 0.2f, 0xff00ff00u, DepthMode::TestWrite, BlendMode::Opaque);
+    quad(8, 8, 16, 0.5f, 0xff0000ffu, DepthMode::TestWrite, BlendMode::Opaque);
+    const Image& img = r.target();
+    check(img.at(4, 4) == 0xff00ff00u, "nah vor fern");
+    check(img.at(12, 12) == 0xff00ff00u, "dahinter (0,5 hinter 0,2) verdeckt");
+    check(img.at(20, 20) == 0xff0000ffu, "davor (0,5 vor 0,8) sichtbar");
+    check(std::fabs(r.depth()[20 * 32 + 20] - 0.5f) < 1e-5f, "Z-Puffer geschrieben");
+    quad(0, 0, 32, 0.1f, 0x80ffffffu, DepthMode::Test, BlendMode::Alpha);
+    check(std::fabs(r.depth()[20 * 32 + 20] - 0.5f) < 1e-5f, "DepthMode::Test schreibt nicht");
+    quad(0, 0, 32, 0.95f, 0xffffff00u, DepthMode::TestWrite, BlendMode::Opaque);
+    check(img.at(30, 30) != 0xffffff00u, "ganz hinten überall verdeckt");
+    r.begin_frame(0xff000000u);
+    check(r.depth()[0] == 1.0f && img.at(0, 0) == 0xff000000u, "begin_frame löscht Farbe und Z");
+}
+
+SACRED_TEST(gfx_soft_present_image) {
+    SoftRenderer r(16, 9);
+    Image img(4, 3);
+    for (int y = 0; y < 3; ++y)
+        for (int x = 0; x < 4; ++x) img.at(x, y) = 0x00000000u | uint32_t(y * 4 + x + 1);
+    r.begin_frame(0xff000000u);
+    r.present_image(img);
+    const Image& t = r.target();
+    check(t.at(0, 0) == 0xff000000u && t.at(1, 8) == 0xff000000u && t.at(15, 4) == 0xff000000u,
+          "4:3 in 16:9: Ränder links/rechts schwarz");
+    check(t.at(2, 0) == 0xff000001u && t.at(13, 8) == 0xff00000cu, "Bild 12x9 ab x=2, Alpha auf 255");
+    Image same(16, 9, 0x00abcdefu);
+    r.present_image(same);
+    check(t.at(0, 0) == 0xffabcdefu && t.at(15, 8) == 0xffabcdefu, "gleich groß: Pixel für Pixel");
+    Image cap;
+    r.end_frame(&cap);
+    check(cap.width == 16 && cap.height == 9 && cap.pixels == t.pixels, "Auslesen liefert den Bildspeicher");
+}
+
+SACRED_TEST(gfx_d3d9_readback) {
+    if (!d3d9_available()) {
+        check(true, "Direct3D 9 fehlt: Test übersprungen");
+        return;
+    }
+    Window window("sacred_test gfx", 160, 120, false);
+    DisplaySettings s;
+    s.width = 160;
+    s.height = 120;
+    s.vsync = false;
+    std::string why;
+    std::unique_ptr<Renderer> d3d = create_d3d9_renderer(window, s, &why);
+    if (!d3d) {
+        check(true, "kein D3D9-Gerät (" + why + "): Test übersprungen");
+        return;
+    }
+    check(d3d->width() == window.width() && d3d->height() == window.height(),
+          "Bildspeicher so groß wie die Zeichenfläche");
+    SoftRenderer soft(d3d->width(), d3d->height());
+    Image cap_d3d, cap_soft;
+    for (Renderer* r : {static_cast<Renderer*>(d3d.get()), static_cast<Renderer*>(&soft)}) {
+        const TextureId t = r->create_texture(quad_colors());
+        const TextureId t4 = r->create_texture(quad_colors(), TexelFormat::Argb4444);
+        check(r->begin_frame(0xff202020u), std::string(r->name()) + ": begin_frame");
+        draw_reference_scene(*r, t, t4);
+        r->end_frame(r == d3d.get() ? &cap_d3d : &cap_soft);
+    }
+    check(cap_d3d.width == cap_soft.width && cap_d3d.height == cap_soft.height, "D3D9: Bild ausgelesen");
+    if (cap_d3d.width != cap_soft.width || cap_d3d.height != cap_soft.height) return;
+    int off = 0, worst = 0;
+    for (size_t i = 0; i < cap_d3d.pixels.size(); ++i) {
+        const int d = max_channel_diff(cap_d3d.pixels[i], cap_soft.pixels[i]);
+        worst = d > worst ? d : worst;
+        if (d > 3) ++off;
+    }
+    char buf[128];
+    std::snprintf(buf, sizeof(buf), "D3D9 gleich Software: %d von %zu Pixeln weichen ab (größte Abweichung %d)", off,
+                  cap_d3d.pixels.size(), worst);
+    // Abweichungen nur an schrägen Kanten (Rasterung der Karte mit anderer Unterpixelgenauigkeit).
+    check(off * 200 < int(cap_d3d.pixels.size()), buf);
+    check(max_channel_diff(cap_d3d.at(40, 30), 0xffe0a090u) <= 2, "D3D9: Alpha-Mischung");
+    check(max_channel_diff(cap_d3d.at(70, 28), 0xffe0c0a0u) <= 2, "D3D9: additive Mischung");
+    check(cap_d3d.at(100, 10) == 0xffff0000u && cap_d3d.at(127, 39) == 0xffffffffu, "D3D9: Sprite mit Point-Filter");
+    check(cap_d3d.at(99, 59) == 0xff202020u && cap_d3d.at(100, 60) == 0xff2080ffu && cap_d3d.at(139, 99) == 0xff2080ffu &&
+              cap_d3d.at(140, 100) == 0xff202020u,
+          "D3D9: Clipping (Scissor)");
+    // Geräteverlust lässt sich nicht erzwingen; Umschalten des VSync geht über Reset und muss Texturen behalten.
+    DisplaySettings v = d3d->display();
+    v.vsync = true;
+    check(d3d->apply_display(v), "D3D9: Reset mit neuen Einstellungen");
+    int tw = 0, th = 0;
+    check(d3d->texture_size(1, tw, th) && tw == 2, "D3D9: Texturen überstehen Reset");
+    Image again;
+    d3d->begin_frame(0xff202020u);
+    draw_reference_scene(*d3d, 1, 2);
+    d3d->end_frame(&again);
+    check(again.pixels == cap_d3d.pixels, "D3D9: nach Reset gleiches Bild");
+}

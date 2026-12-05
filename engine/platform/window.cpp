@@ -9,9 +9,33 @@
 namespace sacred {
 namespace {
 const char kClassName[] = "SacredEngineWindow";
+
+// Ab Vista skaliert Windows Fenster von Programmen ohne DPI-Angabe als Bitmap hoch: ein 3840x2160-Fenster
+// wäre dann in Wahrheit kleiner und unscharf. SetProcessDPIAware gibt es erst ab Vista, deshalb nur
+// über GetProcAddress (kein statischer Import, auf XP fehlt die Funktion einfach).
+void enable_dpi_awareness_once() {
+    static bool done = false;
+    if (done) return;
+    done = true;
+    HMODULE user = GetModuleHandleA("user32.dll");
+    if (!user) return;
+    using Fn = BOOL(WINAPI*)();
+    auto fn = reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(user, "SetProcessDPIAware")));
+    if (fn) fn();
 }
 
-Window::Window(const std::string& title, int client_width, int client_height) {
+RECT monitor_rect(HWND hwnd, bool work_area) {
+    MONITORINFO mi = {};
+    mi.cbSize = sizeof(mi);
+    HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+    if (mon && GetMonitorInfoA(mon, &mi)) return work_area ? mi.rcWork : mi.rcMonitor;
+    RECT r = {0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    return r;
+}
+}  // namespace
+
+Window::Window(const std::string& title, int client_width, int client_height, bool visible) {
+    enable_dpi_awareness_once();
     HINSTANCE inst = GetModuleHandleA(nullptr);
     WNDCLASSA wc = {};
     wc.style = CS_HREDRAW | CS_VREDRAW;
@@ -30,8 +54,16 @@ Window::Window(const std::string& title, int client_width, int client_height) {
     if (!hwnd_) throw std::runtime_error("Fenster ließ sich nicht anlegen");
     width_ = client_width;
     height_ = client_height;
-    ShowWindow(hwnd_, SW_SHOW);
-    UpdateWindow(hwnd_);
+    if (visible) {
+        ShowWindow(hwnd_, SW_SHOW);
+        UpdateWindow(hwnd_);
+    }
+    RECT cr;
+    if (GetClientRect(hwnd_, &cr) && cr.right > 0 && cr.bottom > 0) {
+        width_ = cr.right;
+        height_ = cr.bottom;
+    }
+    resized_ = false;
 }
 
 Window::~Window() {
@@ -62,7 +94,73 @@ void Window::present(const Image& s) {
     ReleaseDC(hwnd_, dc);
 }
 
+void Window::place(DWORD style, int x, int y, int w, int h) {
+    if (IsWindowVisible(hwnd_)) style |= WS_VISIBLE;
+    SetWindowLongA(hwnd_, GWL_STYLE, LONG(style));
+    // HWND_NOTOPMOST: Direct3D 9 setzt im exklusiven Modus "immer oben", das muss beim Zurückschalten weg.
+    SetWindowPos(hwnd_, HWND_NOTOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_NOACTIVATE);
+    RECT cr;
+    if (GetClientRect(hwnd_, &cr) && cr.right > 0 && cr.bottom > 0 && (cr.right != width_ || cr.bottom != height_)) {
+        width_ = cr.right;
+        height_ = cr.bottom;
+        resized_ = true;
+    }
+}
+
+void Window::set_windowed(int client_width, int client_height) {
+    if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
+    const DWORD style = WS_OVERLAPPEDWINDOW;
+    RECT rc = {0, 0, client_width, client_height};
+    AdjustWindowRect(&rc, style, FALSE);
+    const int w = rc.right - rc.left, h = rc.bottom - rc.top;
+    const RECT work = monitor_rect(hwnd_, true);
+    // Mittig auf der Arbeitsfläche; größer als der Monitor: Titelleiste bleibt oben links erreichbar.
+    const int mw = work.right - work.left, mh = work.bottom - work.top;
+    const int x = work.left + (w < mw ? (mw - w) / 2 : 0);
+    const int y = work.top + (h < mh ? (mh - h) / 2 : 0);
+    place(style, x, y, w, h);
+}
+
+void Window::set_borderless() {
+    if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
+    const RECT m = monitor_rect(hwnd_, false);
+    place(WS_POPUP, m.left, m.top, m.right - m.left, m.bottom - m.top);
+}
+
+void Window::set_popup(int w, int h) {
+    if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
+    place(WS_POPUP, 0, 0, w, h);
+}
+
+void Window::monitor_size(int& w, int& h) const {
+    const RECT m = monitor_rect(hwnd_, false);
+    w = m.right - m.left;
+    h = m.bottom - m.top;
+}
+
+bool Window::minimized() const { return IsIconic(hwnd_) != FALSE; }
+
+bool Window::take_fullscreen_toggle() {
+    const bool r = toggle_requested_;
+    toggle_requested_ = false;
+    return r;
+}
+
+bool Window::take_resized() {
+    const bool r = resized_;
+    resized_ = false;
+    return r;
+}
+
 LRESULT CALLBACK Window::window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_GETMINMAXINFO) {
+        // Kommt schon vor WM_NCCREATE. Ohne Anheben begrenzt Windows Fenster auf die Bildschirmgröße,
+        // dann ließe sich 3840x2160 auf einem kleineren Monitor nicht als Fenster aufnehmen.
+        auto* mm = reinterpret_cast<MINMAXINFO*>(lp);
+        mm->ptMaxTrackSize.x = 16384;
+        mm->ptMaxTrackSize.y = 16384;
+        return 0;
+    }
     if (msg == WM_NCCREATE) {
         auto* cs = reinterpret_cast<CREATESTRUCTA*>(lp);
         SetWindowLongPtrA(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
@@ -79,6 +177,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_SIZE:
         if (LOWORD(lp) > 0 && HIWORD(lp) > 0) {
+            if (LOWORD(lp) != width_ || HIWORD(lp) != height_) resized_ = true;
             width_ = LOWORD(lp);
             height_ = HIWORD(lp);
         }
@@ -87,6 +186,14 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_SYSKEYDOWN:
         keys_[wp & 0xff] = true;
         if (wp == VK_ESCAPE && escape_closes_) closed_ = true;
+        // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung). Nicht an DefWindowProc, sonst Menümodus.
+        if (msg == WM_SYSKEYDOWN && wp == VK_RETURN && (lp & (1 << 29))) {
+            if (!(lp & (1 << 30))) toggle_requested_ = true;
+            return 0;
+        }
+        break;
+    case WM_SYSCHAR:
+        if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter
         break;
     case WM_KEYUP:
     case WM_SYSKEYUP:
