@@ -1,0 +1,275 @@
+#include "flow/script.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdlib>
+#include <sstream>
+#include <stdexcept>
+#include <utility>
+
+namespace sacred::flow {
+namespace {
+
+std::string trim(const std::string& s) {
+    size_t a = 0, b = s.size();
+    while (a < b && std::isspace(static_cast<unsigned char>(s[a]))) ++a;
+    while (b > a && std::isspace(static_cast<unsigned char>(s[b - 1]))) --b;
+    return s.substr(a, b - a);
+}
+
+bool parse_int(const std::string& s, int& out) {
+    if (s.empty()) return false;
+    char* end = nullptr;
+    const long v = std::strtol(s.c_str(), &end, 10);
+    if (!end || *end != '\0') return false;
+    out = int(v);
+    return true;
+}
+
+bool parse_num(const std::string& s, double& out) {
+    if (s.empty()) return false;
+    char* end = nullptr;
+    out = std::strtod(s.c_str(), &end);
+    return end && *end == '\0';
+}
+
+const char* const kStates[] = {"logos", "menu", "loading", "movie", "game", "gamemenu", "quit"};
+const char* const kTargets[] = {"campaign", "underworld", "options", "extras", "exit", "start",
+                                "back",     "resume",     "menu",    "quit"};
+const char* const kKeys[] = {"esc", "enter", "space", "up", "down", "left", "right"};
+
+template <size_t N>
+bool one_of(const std::string& s, const char* const (&list)[N]) {
+    for (const char* k : list)
+        if (s == k) return true;
+    return false;
+}
+
+}  // namespace
+
+std::vector<ScriptStep> parse_script(const std::string& text) {
+    std::vector<ScriptStep> out;
+    int32_t last_abs = 0;
+    std::stringstream all(text);
+    std::string part;
+    int index = 0;
+    while (std::getline(all, part, ';')) {
+        ++index;
+        std::string s = trim(part);
+        if (s.empty()) continue;
+        const std::string where = "Skriptschritt " + std::to_string(index) + " (\"" + s + "\")";
+        ScriptStep step;
+        const size_t colon = s.find(':');
+        if (colon != std::string::npos && (s[0] == '+' || (s.size() > 2 && s[0] == 't' && s[1] == '='))) {
+            const bool relative = s[0] == '+';
+            int ms = 0;
+            if (!parse_int(trim(s.substr(relative ? 1 : 2, colon - (relative ? 1 : 2))), ms) || ms < 0)
+                throw std::runtime_error(where + ": Zeit ist keine Zahl ab 0");
+            step.absolute = !relative;
+            step.time_ms = ms;
+            if (step.absolute) {
+                if (ms < last_abs) throw std::runtime_error(where + ": Zeit liegt vor dem vorigen Schritt");
+                last_abs = ms;
+            }
+            s = trim(s.substr(colon + 1));
+        }
+        std::replace(s.begin(), s.end(), ',', ' ');
+        std::stringstream words(s);
+        std::string name;
+        words >> name;
+        std::vector<std::string> args;
+        for (std::string w; words >> w;) args.push_back(w);
+        auto need = [&](size_t lo, size_t hi) {
+            if (args.size() < lo || args.size() > hi)
+                throw std::runtime_error(where + ": \"" + name + "\" erwartet " + std::to_string(lo) +
+                                         (hi != lo ? " bis " + std::to_string(hi) : std::string()) + " Werte");
+        };
+        auto numbers = [&]() {
+            for (size_t i = 0; i < args.size() && i < 3; ++i)
+                if (!parse_num(args[i], step.v[i])) throw std::runtime_error(where + ": \"" + args[i] + "\" ist keine Zahl");
+            step.count = int(args.size());
+        };
+        if (name == "await") {
+            need(1, 1);
+            if (!one_of(args[0], kStates)) throw std::runtime_error(where + ": unbekannter Zustand \"" + args[0] + "\"");
+            step.kind = ScriptStep::Kind::Await;
+            step.text = args[0];
+        } else if (name == "click") {
+            need(1, 2);
+            if (args.size() == 1) {
+                if (!one_of(args[0], kTargets)) throw std::runtime_error(where + ": unbekanntes Ziel \"" + args[0] + "\"");
+                step.kind = ScriptStep::Kind::Target;
+                step.text = args[0];
+            } else {
+                step.kind = ScriptStep::Kind::Click;
+                numbers();
+            }
+        } else if (name == "vclick") {
+            need(2, 2);
+            step.kind = ScriptStep::Kind::VClick;
+            numbers();
+        } else if (name == "hero") {
+            need(1, 1);
+            step.kind = ScriptStep::Kind::Hero;
+            numbers();
+        } else if (name == "key" || name == "skip") {
+            if (name == "skip") {
+                need(0, 0);
+                args.push_back("esc");
+            } else {
+                need(1, 1);
+            }
+            if (!one_of(args[0], kKeys)) throw std::runtime_error(where + ": unbekannte Taste \"" + args[0] + "\"");
+            step.kind = ScriptStep::Kind::Key;
+            step.text = args[0];
+        } else if (name == "walk") {
+            need(2, 3);
+            step.kind = ScriptStep::Kind::Walk;
+            numbers();
+        } else if (name == "cell") {
+            need(2, 2);
+            step.kind = ScriptStep::Kind::Cell;
+            numbers();
+        } else if (name == "cam") {
+            need(2, 2);
+            step.kind = ScriptStep::Kind::Camera;
+            numbers();
+        } else if (name == "follow") {
+            need(0, 0);
+            step.kind = ScriptStep::Kind::Follow;
+        } else if (name == "zoom") {
+            need(1, 1);
+            step.kind = ScriptStep::Kind::Zoom;
+            numbers();
+        } else if (name == "shot") {
+            need(1, 1);
+            step.kind = ScriptStep::Kind::Shot;
+            step.text = args[0];
+        } else if (name == "quit") {
+            need(0, 0);
+            step.kind = ScriptStep::Kind::Quit;
+        } else {
+            throw std::runtime_error(where + ": unbekannter Befehl \"" + name + "\"");
+        }
+        out.push_back(step);
+    }
+    return out;
+}
+
+void ScriptPlayer::click_states(float x, float y, std::deque<Micro>& out) const {
+    Micro m;
+    m.has_pointer = true;
+    m.x = x;
+    m.y = y;
+    out.push_back(m);  // hinfahren (Menü: Knopf unter der Maus)
+    m.left = true;
+    out.push_back(m);  // drücken
+    m.left = false;
+    out.push_back(m);  // loslassen
+}
+
+void ScriptPlayer::expand(const ScriptStep& s) {
+    Micro m;
+    m.step = s;
+    switch (s.kind) {
+    case ScriptStep::Kind::Click: click_states(float(s.v[0]), float(s.v[1]), queue_); break;
+    case ScriptStep::Kind::Target:
+    case ScriptStep::Kind::VClick:
+    case ScriptStep::Kind::Hero:
+    case ScriptStep::Kind::Cell:
+        m.op = Micro::Op::Locate;
+        queue_.push_back(m);
+        break;
+    case ScriptStep::Kind::Key:
+        m.key = s.text;
+        queue_.push_back(m);
+        m.key.clear();
+        queue_.push_back(m);
+        break;
+    case ScriptStep::Kind::Walk:
+    case ScriptStep::Kind::Camera:
+    case ScriptStep::Kind::Follow:
+    case ScriptStep::Kind::Zoom:
+        m.op = Micro::Op::Game;
+        queue_.push_back(m);
+        break;
+    case ScriptStep::Kind::Shot:
+        m.op = Micro::Op::Shot;
+        queue_.push_back(m);
+        break;
+    case ScriptStep::Kind::Quit:
+        m.op = Micro::Op::Quit;
+        queue_.push_back(m);
+        break;
+    case ScriptStep::Kind::Await: break;
+    }
+}
+
+ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const Locator& locate) {
+    waiting_.clear();
+    // Fällige Schritte erst, wenn alle Teilschritte des vorigen abgespielt sind (Reihenfolge bleibt erhalten).
+    while (queue_.empty() && next_ < steps_.size()) {
+        const ScriptStep& s = steps_[next_];
+        const int32_t due = s.absolute ? s.time_ms + start_shift_ : last_fire_ + s.time_ms;
+        if (now_ms < due) break;
+        if (s.kind == ScriptStep::Kind::Await) {
+            if (state != s.text) {
+                waiting_ = s.text;
+                break;
+            }
+            // Absolute Zeiten danach zählen ab hier weiter.
+            if (now_ms > due) start_shift_ += now_ms - due;
+        }
+        last_fire_ = now_ms;
+        expand(s);
+        ++next_;
+    }
+
+    ScriptFrame f;
+    while (!queue_.empty()) {
+        Micro m = queue_.front();
+        queue_.pop_front();
+        if (m.op == Micro::Op::Locate) {
+            float x = 0, y = 0;
+            if (!locate || !locate(m.step, x, y)) {
+                f.messages.push_back("Skript: Ziel nicht gefunden (" +
+                                     (m.step.text.empty() ? std::string("Punkt/Figur/Zelle") : m.step.text) + ")");
+                continue;
+            }
+            std::deque<Micro> clicks;
+            click_states(x, y, clicks);
+            queue_.insert(queue_.begin(), clicks.begin(), clicks.end());
+            continue;
+        }
+        if (m.op == Micro::Op::State) {
+            if (m.has_pointer) {
+                mx_ = m.x;
+                my_ = m.y;
+            }
+            left_ = m.left;
+            if (m.key == "esc") f.esc = true;
+            else if (m.key == "enter") f.enter = true;
+            else if (m.key == "space") f.space = true;
+            else if (m.key == "up") f.up = true;
+            else if (m.key == "down") f.down = true;
+            else if (m.key == "left") f.left_key = true;
+            else if (m.key == "right") f.right_key = true;
+        } else if (m.op == Micro::Op::Game) {
+            f.game.push_back(m.step);
+            continue;  // Spielbefehle brauchen kein eigenes Bild
+        } else if (m.op == Micro::Op::Shot) {
+            f.shots.push_back(m.step.text);
+            continue;
+        } else if (m.op == Micro::Op::Quit) {
+            f.quit = true;
+        }
+        break;  // ein Teilschritt je Bild
+    }
+    f.pointer = mx_ >= 0;
+    f.mouse_x = mx_;
+    f.mouse_y = my_;
+    f.left = left_;
+    return f;
+}
+
+}  // namespace sacred::flow

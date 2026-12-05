@@ -1,0 +1,544 @@
+#include "game/script_host.h"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstdio>
+
+#include "game/sector_store.h"
+#include "game/terrain.h"
+
+namespace sacred::game {
+namespace {
+
+using script::CallContext;
+using script::Operand;
+using script::Record;
+using script::ScriptPosition;
+
+bool iequal(const std::string& a, const char* b) {
+    size_t i = 0;
+    for (; i < a.size() && b[i]; ++i)
+        if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i])))
+            return false;
+    return i == a.size() && b[i] == 0;
+}
+
+bool istarts(const std::string& a, const char* p) {
+    size_t i = 0;
+    for (; p[i]; ++i)
+        if (i >= a.size() ||
+            std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(p[i])))
+            return false;
+    return true;
+}
+
+std::vector<uint8_t> marker_tags(const Record& r) {
+    std::vector<uint8_t> tags;
+    for (const Operand& o : r.operands)
+        if (o.kind == script::TagKind::Marker) tags.push_back(o.tag);
+    return tags;
+}
+
+int key_of(int sx, int sy) { return sy * 100 + sx; }
+
+}  // namespace
+
+GameScriptHost::GameScriptHost(Population& pop, ActorTypes& types, CreatureBrain& brain, Terrain& terrain)
+    : pop_(pop), types_(types), brain_(brain), terrain_(terrain) {}
+
+void GameScriptHost::begin(Origin origin, int sx, int sy) {
+    origin_ = origin;
+    sx_ = sx;
+    sy_ = sy;
+}
+
+int32_t GameScriptHost::random() {
+    seed_ = seed_ * 214013u + 2531011u;  // wie rand() der C-Bibliothek
+    return int32_t((seed_ >> 16) & 0x7FFF);
+}
+
+void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
+    if (!s.position.valid || s.creature_type <= 0) {
+        ++stats_.npcs_unresolved;
+        return;
+    }
+    Creature c;
+    c.name = s.name;
+    c.type = s.creature_type;
+    c.equipment = s.equipment;
+    c.group = s.group;
+    c.origin = origin_;
+    c.origin_sx = sx_;
+    c.origin_sy = sy_;
+    int hostile = -1;
+    if (s.record) {
+        c.flags = creature_mode_flags(marker_tags(*s.record), &hostile);
+        c.dialog = s.record->find(0x09) != nullptr;
+    }
+    c.hostile = hostile == 1;
+    c.flags_set = c.flags != 0 || (origin_ != Origin::Enter && origin_ != Origin::Fill);
+    // Lage: Mitte der Zelle (docs/02 §7.3, (Zelle + 0,5) * 53,66563); ein Weltpunkt (20) ohne Zelle wird zur Zelle
+    // darunter. Der Radius einer DefPos-Stelle (das Original würfelt bis zu zehn freie Zellen darum, 0x474528)
+    // bleibt hier unberücksichtigt (vermutet unkritisch, eigene Festlegung).
+    if (s.position.world_point) {
+        c.x = std::fabs(double(s.position.x));
+        c.y = std::fabs(double(s.position.y));
+    } else {
+        c.x = cell_center_units(s.position.x);
+        c.y = cell_center_units(s.position.y);
+    }
+    c.floor = (std::max)(0, s.position.layer);
+    c.home_x = c.x;
+    c.home_y = c.y;
+    c.home_floor = c.floor;
+    const int heading = s.heading >= 0 ? s.heading : random() % 361;
+    heading_to_grid(double(heading), c.dir_x, c.dir_y);
+    c.clip_phase = double(random() % 1000) / 100.0;
+    pop_.add_creature(std::move(c));
+    ++stats_.npcs;
+}
+
+void GameScriptHost::create_object(const script::ObjectSpawn& s, const CallContext&) {
+    if (s.to_hero) {
+        ++stats_.objects_to_hero;  // Gegenstand direkt an den Helden (Inventar kommt mit dem Paket rules)
+        return;
+    }
+    WorldObject o;
+    o.name = s.name;
+    o.type = s.object_type;
+    o.origin = origin_;
+    o.origin_sx = sx_;
+    o.origin_sy = sy_;
+    o.trigger = s.trigger;
+    o.contents = s.contents;
+    if (s.world.valid) {
+        // 20: Weltpunkt in Welteinheiten (docs/02 §7.3: "which the handler keeps negated"; Betrag genommen).
+        o.has_point = true;
+        o.px = std::fabs(double(s.world.x));
+        o.py = std::fabs(double(s.world.y));
+    }
+    if (s.position.valid && !s.position.world_point) {
+        o.cx = s.position.x;
+        o.cy = s.position.y;
+        o.floor = (std::max)(0, s.position.layer);
+    } else if (o.has_point) {
+        o.cx = unit_to_cell(o.px);
+        o.cy = unit_to_cell(o.py);
+        o.floor = (std::max)(0, s.world.layer);
+    } else {
+        ++stats_.objects_unresolved;  // ohne Zelle und Weltpunkt macht das Original nichts (0x487695)
+        return;
+    }
+    if (o.type <= 0) {
+        ++stats_.objects_unresolved;
+        return;
+    }
+    o.x = cell_center_units(o.cx);
+    o.y = cell_center_units(o.cy);
+    // Richtung nur über 0, sonst der Winkel des Typs (Items.pak +0x57, docs/02 §7.3, 0x485C10).
+    o.heading = s.heading > 0 ? double(s.heading) : double(types_.get(o.type).angle);
+    pop_.add_object(std::move(o));
+    ++stats_.objects;
+}
+
+void GameScriptHost::remove_object(const std::string& name, const CallContext&) {
+    stats_.removed += uint64_t(pop_.remove_named(name));
+}
+
+void GameScriptHost::teleport(const std::string& who, const ScriptPosition& to, const CallContext&) {
+    if (!to.valid) return;
+    ++stats_.teleports;
+    const double ux = to.world_point ? std::fabs(double(to.x)) : cell_center_units(to.x);
+    const double uy = to.world_point ? std::fabs(double(to.y)) : cell_center_units(to.y);
+    if (iequal(who, "hero")) {
+        hero_teleport_ = true;
+        hero_target_ = CellPos{unit_to_cell(ux), unit_to_cell(uy), (std::max)(0, to.layer)};
+        return;
+    }
+    if (Creature* c = pop_.find_creature(who)) {
+        brain_.place(*c, ux, uy, (std::max)(0, to.layer));
+        c->goto_pending = false;
+    }
+}
+
+void GameScriptHost::npc_goto(const std::string& who, const ScriptPosition& to, const CallContext&) {
+    if (!to.valid) return;
+    Creature* c = pop_.find_creature(who);
+    if (!c) return;
+    ++stats_.gotos;
+    // Erst im nächsten Takt mit geladenen Sektoren (Startskript läuft vor dem Laden der Welt).
+    c->goto_pending = true;
+    c->goto_x = to.world_point ? std::fabs(double(to.x)) : cell_center_units(to.x);
+    c->goto_y = to.world_point ? std::fabs(double(to.y)) : cell_center_units(to.y);
+}
+
+void GameScriptHost::give_experience(int32_t amount, const CallContext&) { experience_ += amount; }
+void GameScriptHost::give_gold(int32_t amount, const CallContext&) { gold_ += amount; }
+
+void GameScriptHost::play_sound(const std::string& name, const CallContext&) {
+    ++stats_.sounds;
+    sounds_.push_back(name);
+}
+
+void GameScriptHost::set_start_position(int32_t x, int32_t y, int32_t layer) {
+    start_found_ = true;
+    start_ = CellPos{x, y, (std::max)(0, layer)};
+}
+
+void GameScriptHost::quest_log(int32_t quest, int32_t kind, const std::string& text_key) {
+    log_[quest].emplace_back(kind, text_key);
+}
+
+void GameScriptHost::quest_event(int32_t quest, script::QuestEvent ev) { quest_states_[quest] = ev; }
+void GameScriptHost::dialog_text(const std::string&, const CallContext&) { ++stats_.dialogs; }
+void GameScriptHost::dialog_button(const std::string&, const std::string&, const CallContext&) {}
+void GameScriptHost::open_dialog(const std::string&, const CallContext&) {}
+void GameScriptHost::remove_dialog(const CallContext&) {}
+
+bool GameScriptHost::group_is_dead(int32_t group) {
+    for (const Creature& c : pop_.creatures())
+        if (!c.gone && c.group == group) return false;
+    return true;
+}
+
+bool GameScriptHost::block_selected(int selector, const CallContext&) {
+    // Questbits der Kreaturen gibt es noch nicht; Block 1 gilt als Anfangszustand jedes Dialogs (vermutet).
+    return selector == 1;
+}
+
+bool GameScriptHost::test_condition(const Operand&, const CallContext&) {
+    // Weltbedingungen (Klasse, Gefolge, Questgegenstände ...) gelten noch als falsch wie bei einem frischen Spiel.
+    return false;
+}
+
+bool GameScriptHost::creature_position(const std::string& cpos, ScriptPosition& out) {
+    const std::string who = cpos.size() > 5 ? cpos.substr(5) : std::string();
+    if (iequal(who, "hero")) {
+        if (!hero_) return false;
+        out.x = hero_->cell_x();
+        out.y = hero_->cell_y();
+        out.layer = hero_->floor;
+        return true;
+    }
+    if (const Creature* c = pop_.find_creature(who)) {
+        out.x = c->cell_x();
+        out.y = c->cell_y();
+        out.layer = c->floor;
+        return true;
+    }
+    return false;
+}
+
+void GameScriptHost::world_record(const Record& r, const CallContext&) {
+    ++stats_.world_ops[r.op];
+    bool handled = true;
+    switch (r.op) {
+    case 100: {  // SpawnValues: 0B Dichte, 0B niedrigste, 0B höchste Stufe
+        if (sx_ < 0) {
+            handled = false;
+            break;
+        }
+        SpawnValues v;
+        int k = 0;
+        for (const Operand& o : r.operands)
+            if (o.tag == 0x0B) {
+                if (k == 0) v.density = o.v[0];
+                else if (k == 1) v.lowest = o.v[0];
+                else if (k == 2) v.highest = o.v[0];
+                ++k;
+            }
+        v.set = true;
+        spawn_values_[key_of(sx_, sy_)] = v;
+        break;
+    }
+    case 51: fill_sector(r); break;
+    case 115: make_group(r); break;
+    case 3: set_npc_state(r); break;
+    case 7: {  // EquipNPC: 01 Kreatur, 02 Gegenstand
+        const Operand* n = r.find(0x01);
+        const Operand* it = r.find(0x02);
+        Creature* c = n ? pop_.find_creature(n->s) : nullptr;
+        if (c && it) c->equipment.push_back(it->v[0]);
+        else handled = false;
+        break;
+    }
+    case 127:    // PlayMusic: 01 Name, 0B
+    case 128: {  // PlayJingle: 01 Name
+        MusicRequest m;
+        m.jingle = r.op == 128;
+        if (const Operand* n = r.find(0x01)) {
+            m.name = n->s;
+            if (istarts(m.name, "SOUND_FX_")) m.name = m.name.substr(9);
+        }
+        if (const Operand* n = r.find(0x0B)) m.id = uint32_t(n->v[0]);
+        music_.push_back(m);
+        break;
+    }
+    case 132: {  // InfoPlayer: 0B Art. Filme laut OpenSacred (docs/module-video.md): 23 Intro, 24/25 Underworld,
+                 // 100 bis 103 Akte 1 bis 4.
+        const Operand* m = r.find(0x0B);
+        const int mode = m ? m->v[0] : -1;
+        if (mode == 23) movies_.push_back(1);
+        else if (mode == 24) movies_.push_back(12);
+        else if (mode == 25) movies_.push_back(11);
+        else if (mode >= 100 && mode <= 103) movies_.push_back(3 + mode - 100);
+        else handled = false;
+        break;
+    }
+    case 120: movies_.push_back(2); break;  // GameEnd: Abspannfilm
+    default: handled = false; break;
+    }
+    if (handled) ++stats_.handled_ops[r.op];
+}
+
+void GameScriptHost::set_npc_state(const Record& r) {
+    const Operand* n = r.find(0x01);
+    Creature* c = n ? pop_.find_creature(n->s) : nullptr;
+    if (!c) return;
+    if (r.find(0x09)) c->dialog = true;
+    int hostile = -1;
+    const std::vector<uint8_t> tags = marker_tags(r);
+    const uint32_t f = creature_mode_flags(tags, &hostile);
+    bool mode = false;
+    for (uint8_t t : tags)
+        if ((t >= 0x12 && t <= 0x14) || t == 0x2B || (t >= 0x2E && t <= 0x32) || (t >= 0x42 && t <= 0x46) ||
+            t == 0x4C)
+            mode = true;
+    if (mode) {
+        c->flags = f;
+        c->flags_set = true;
+    }
+    if (hostile >= 0) c->hostile = hostile == 1;
+}
+
+void GameScriptHost::make_group(const Record& r) {
+    GroupRule g;
+    for (const Operand& o : r.operands) {
+        switch (o.tag) {
+        case 0x02: g.types.push_back(o.v[0]); break;
+        case 0x87:
+        case 0x88:
+        case 0x89:
+            g.pool[o.tag - 0x87] = o.v[0];
+            g.chance[o.tag - 0x87] = o.v[1];
+            break;
+        case 0x1D:
+        case 0x1E:
+        case 0x16: g.name = o.s.empty() ? std::to_string(o.v[0]) : o.s; break;
+        case 0x67: g.spells.push_back(o.s); break;
+        default: break;
+        }
+    }
+    rules_.push_back(std::move(g));
+}
+
+bool GameScriptHost::fill_cell(int sx, int sy, int& cx, int& cy) {
+    // docs/re/spawning.md "FillSector" Schritt 6: bis zu 50 Versuche, eine begehbare Zelle mit drei weiteren in
+    // Folge entlang +x, -x, +y oder -y. Hier nur innerhalb des Sektors (kein Laden der Nachbarn).
+    static const int dirs[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (int tries = 0; tries < 50; ++tries) {
+        const int lx = random() % 64, ly = random() % 64;
+        const int x = sx * 64 + lx, y = sy * 64 + ly;
+        if (!terrain_.walkable(x, y, 0)) continue;
+        for (const auto& d : dirs) {
+            const int ex = lx + 3 * d[0], ey = ly + 3 * d[1];
+            if (ex < 0 || ey < 0 || ex > 63 || ey > 63) continue;
+            bool ok = true;
+            for (int k = 1; k <= 3 && ok; ++k) ok = terrain_.walkable(x + k * d[0], y + k * d[1], 0);
+            if (ok) {
+                cx = x;
+                cy = y;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+void GameScriptHost::fill_sector(const Record& r) {
+    // docs/re/spawning.md "FillSector" (0x47C610), vereinfacht: Dichte, Faktor, Zahl, Typ nach Gewicht, Zelle,
+    // Varianten der Hasen und Krähen, Seite, Richtung. Rudel und Stufen fehlen (Kampfpaket).
+    struct Line {
+        int32_t type, weight;
+        int hostile;
+    };
+    std::vector<Line> lines;
+    int a = 0, b = 0, area = 4096;
+    int sx = sx_, sy = sy_;
+    int side = -1;
+    for (const Operand& o : r.operands) {
+        switch (o.tag) {
+        case 0x35:
+            a = o.v[0];
+            b = o.v[1];
+            area = o.v[2] > 0 ? o.v[2] : 4096;
+            break;
+        case 0x34:
+            sx = o.v[0];
+            sy = o.v[1];
+            break;
+        case 0x19: lines.push_back(Line{o.v[0], o.v[1], o.v[2]}); break;
+        case 0x08: side = 1; break;
+        case 0x0E: side = 0; break;
+        default: break;
+        }
+    }
+    if (lines.empty() || sx < 0 || sy < 0) return;
+    ++stats_.fills;
+    const SpawnValues& sv = spawn_values_[key_of(sx, sy)];
+    // 1. Dichte: a bis b je area Zellen, je um die Dichte des Sektors erhöht (50 %, 25 % für die niedrigste bei
+    //    a = b); ein Held auf oder unter der niedrigsten Stufe des Sektors bekommt die niedrigste. Der Held hat
+    //    hier immer Stufe 1 (Stufen kommen mit dem Paket rules).
+    const double d = double(sv.set ? sv.density : 50);
+    const double lo = a * (1.0 + (a == b ? d * 0.5 : d) / 100.0);
+    double density = lo;
+    (void)b;
+    // 2. SpawnAnimalsSP 0,8 bei Klasse 3, 4, 6 der ersten Zeile, sonst SpawnEnemysSP 1,2 (Werte laut OpenSacred,
+    //    die Stellen in Balance.bin sind hier nicht gelesen).
+    const uint8_t cls = types_.get(lines[0].type).creature_class;
+    density *= (cls == 3 || cls == 4 || cls == 6) ? 0.8 : 1.2;
+    // 3. Zahl: Zellen des Gebiets mal Dichte durch area, mindestens 1.
+    const int count = (std::max)(1, int(4096.0 * density / double(area)));
+    int32_t sum = 0;
+    for (const Line& l : lines) sum += l.weight;
+    for (int i = 0; i < count; ++i) {
+        // 4. Typ nach Gewicht: r unter der Summe, die erste Zeile, deren Gewichte bis dahin r erreichen.
+        const Line* pick = &lines[0];
+        if (sum > 0) {
+            const int32_t rr = random() % sum;
+            int32_t acc = 0;
+            for (const Line& l : lines) {
+                acc += l.weight;
+                if (acc >= rr) {
+                    pick = &l;
+                    break;
+                }
+            }
+        }
+        int32_t type = pick->type;
+        // 8. Varianten: ein Viertel der Hasen 516 wird 592 oder 593, ein Neuntel der Krähen 513 wird 589 oder 590.
+        if (type == 516 && random() % 4 == 0) type = (random() & 1) ? 593 : 592;
+        else if (type == 513 && random() % 9 == 0) type = (random() & 1) ? 590 : 589;
+        int cx = 0, cy = 0;
+        if (!fill_cell(sx, sy, cx, cy)) continue;
+        Creature c;
+        c.type = type;
+        c.origin = Origin::Fill;
+        c.origin_sx = sx;
+        c.origin_sy = sy;
+        c.hostile = side >= 0 ? side == 1 : pick->hostile != 0;
+        // 9. Feindlich setzt Bit 0, friedliche Tiere bekommen die Flags ihrer Liste.
+        c.flags = c.hostile ? 1u : fill_animal_flags(type);
+        c.flags_set = c.flags != 0;
+        c.x = cell_center_units(cx);
+        c.y = cell_center_units(cy);
+        c.home_x = c.x;
+        c.home_y = c.y;
+        heading_to_grid(double(random() % 361), c.dir_x, c.dir_y);
+        c.clip_phase = double(random() % 1000) / 100.0;
+        pop_.add_creature(std::move(c));
+        ++stats_.fill_creatures;
+    }
+}
+
+std::vector<MusicRequest> GameScriptHost::take_music() {
+    std::vector<MusicRequest> r;
+    r.swap(music_);
+    return r;
+}
+
+std::vector<int> GameScriptHost::take_movies() {
+    std::vector<int> r;
+    r.swap(movies_);
+    return r;
+}
+
+std::vector<std::string> GameScriptHost::take_sounds() {
+    std::vector<std::string> r;
+    r.swap(sounds_);
+    return r;
+}
+
+bool GameScriptHost::take_hero_teleport(CellPos& out) {
+    if (!hero_teleport_) return false;
+    hero_teleport_ = false;
+    out = hero_target_;
+    return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+
+SectorRunner::SectorRunner(script::Interpreter& it, const script::ScriptTree& tree, GameScriptHost& host,
+                           Population& pop, SectorStore& store)
+    : it_(it), tree_(tree), host_(host), pop_(pop), store_(store) {}
+
+std::string SectorRunner::function_name(int sx, int sy, const char* what) {
+    // Namen wie das Original: "Sector%d%3.3dInit" (Zeichenketten bei 0x94F088, docs/re/spawning.md).
+    char buf[48];
+    std::snprintf(buf, sizeof(buf), "Sector%d%03d%s", sx, sy, what);
+    return buf;
+}
+
+void SectorRunner::set_center(int sx, int sy) {
+    if (sx == cx_ && sy == cy_) return;
+    cx_ = sx;
+    cy_ = sy;
+    std::set<int> now;
+    for (int dy = -1; dy <= 1; ++dy)
+        for (int dx = -1; dx <= 1; ++dx) {
+            const int x = sx + dx, y = sy + dy;
+            if (x < 0 || y < 0 || x >= 100 || y >= 100) continue;
+            now.insert(key_of(x, y));
+        }
+    for (int k : active_) {
+        if (now.count(k)) continue;
+        // Verlassen (0x4954C0): Objekte der Enter-Funktionen und Füllungen des Sektors gehen.
+        ++stats_.exits;
+        stats_.removed += uint64_t(pop_.remove_sector_transients(k % 100, k / 100));
+        pending_.erase(std::remove(pending_.begin(), pending_.end(), k), pending_.end());
+    }
+    for (int k : now)
+        if (!active_.count(k)) pending_.push_back(k);
+    active_ = now;
+    pop_.compact();
+}
+
+int SectorRunner::pump(int max, bool force) {
+    int done = 0;
+    for (size_t i = 0; i < pending_.size() && (max < 0 || done < max);) {
+        const int k = pending_[i];
+        const int sx = k % 100, sy = k / 100;
+        if (!force && !store_.loaded(sx, sy)) {
+            ++i;
+            continue;
+        }
+        if (force) store_.get(sx, sy);
+        pending_.erase(pending_.begin() + std::ptrdiff_t(i));
+        const script::Vectoren& v = tree_.vectoren();
+        if (!init_done_.count(k)) {
+            init_done_.insert(k);
+            const int f = v.find_function(function_name(sx, sy, "Init"));
+            if (f > 0) {
+                host_.begin(Origin::Init, sx, sy);
+                it_.run_function(f);
+                ++stats_.inits;
+            } else {
+                ++stats_.missing;
+            }
+        }
+        const int f = v.find_function(function_name(sx, sy, "Enter"));
+        if (f > 0) {
+            // Vor jedem Enter werden die MakeGroup-Regeln geleert (docs/re/spawning.md).
+            host_.clear_group_rules();
+            host_.begin(Origin::Enter, sx, sy);
+            it_.run_function(f);
+            ++stats_.enters;
+        }
+        host_.begin(Origin::Script);
+        ++done;
+    }
+    return done;
+}
+
+}  // namespace sacred::game

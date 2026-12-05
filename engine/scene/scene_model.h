@@ -47,6 +47,11 @@ public:
     // Bildschirmrahmen des letzten draw (für Tests und den Titel).
     float last_x0 = 0, last_y0 = 0, last_x1 = 0, last_y1 = 0;
     uint32_t last_triangles = 0;
+    // Erweiterung Paket flow: Tiefe über die ganze Welt statt nur gegen sich selbst. Z bekommt den Abstand des
+    // Fußpunkts zum Betrachter relativ zur Bildmitte dazu (Weltpixel der Bodenebene in Modelleinheiten, 1/8000),
+    // damit sich mehrere Modelle in einem Bild richtig verdecken (Kreaturen nebeneinander). Vorgabe aus: Held
+    // allein wie bisher.
+    bool world_depth = false;
 
 private:
     GrnFile model_;
