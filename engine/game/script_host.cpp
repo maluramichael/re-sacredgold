@@ -75,6 +75,7 @@ void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
     if (s.record) {
         c.flags = creature_mode_flags(marker_tags(*s.record), &hostile);
         c.dialog = s.record->find(0x09) != nullptr;
+        if (const Operand* d = s.record->find(0x09)) c.dialog_name = d->s;
     }
     c.hostile = hostile == 1;
     c.flags_set = c.flags != 0 || (origin_ != Origin::Enter && origin_ != Origin::Fill);
@@ -151,14 +152,18 @@ void GameScriptHost::teleport(const std::string& who, const ScriptPosition& to, 
     ++stats_.teleports;
     const double ux = to.world_point ? std::fabs(double(to.x)) : cell_center_units(to.x);
     const double uy = to.world_point ? std::fabs(double(to.y)) : cell_center_units(to.y);
-    if (iequal(who, "hero")) {
+    // Ohne Namen der Held des Spielers (OpenSacred docs/re/netscript.md "Base triggers": "hero, or none, the
+    // local player's hero"; so die Höhleneingänge, z. B. OMO-1tprein2HQ_HE_3_3_1 der Elfen).
+    if (who.empty() || iequal(who, "hero")) {
         hero_teleport_ = true;
         hero_target_ = CellPos{unit_to_cell(ux), unit_to_cell(uy), (std::max)(0, to.layer)};
+        ++stats_.handled_ops[46];
         return;
     }
     if (Creature* c = pop_.find_creature(who)) {
         brain_.place(*c, ux, uy, (std::max)(0, to.layer));
         c->goto_pending = false;
+        ++stats_.handled_ops[46];
     }
 }
 
@@ -176,9 +181,10 @@ void GameScriptHost::npc_goto(const std::string& who, const ScriptPosition& to, 
 void GameScriptHost::give_experience(int32_t amount, const CallContext&) { experience_ += amount; }
 void GameScriptHost::give_gold(int32_t amount, const CallContext&) { gold_ += amount; }
 
-void GameScriptHost::play_sound(const std::string& name, const CallContext&) {
+void GameScriptHost::play_sound(const std::string& name, const CallContext& ctx) {
     ++stats_.sounds;
     sounds_.push_back(name);
+    if (hooks_) hooks_->hook_play_sound(name, ctx);
 }
 
 void GameScriptHost::set_start_position(int32_t x, int32_t y, int32_t layer) {
@@ -188,13 +194,54 @@ void GameScriptHost::set_start_position(int32_t x, int32_t y, int32_t layer) {
 
 void GameScriptHost::quest_log(int32_t quest, int32_t kind, const std::string& text_key) {
     log_[quest].emplace_back(kind, text_key);
+    if (hooks_) {
+        hooks_->hook_quest_log(quest, kind, text_key);
+        ++stats_.handled_ops[53];
+    }
 }
 
-void GameScriptHost::quest_event(int32_t quest, script::QuestEvent ev) { quest_states_[quest] = ev; }
-void GameScriptHost::dialog_text(const std::string&, const CallContext&) { ++stats_.dialogs; }
-void GameScriptHost::dialog_button(const std::string&, const std::string&, const CallContext&) {}
-void GameScriptHost::open_dialog(const std::string&, const CallContext&) {}
-void GameScriptHost::remove_dialog(const CallContext&) {}
+void GameScriptHost::quest_event(int32_t quest, script::QuestEvent ev) {
+    quest_states_[quest] = ev;
+    if (hooks_) hooks_->hook_quest_event(quest, ev);
+}
+
+void GameScriptHost::dialog_text(const std::string& key, const CallContext& ctx) { dialog_text_append(key, false, ctx); }
+
+void GameScriptHost::dialog_text_append(const std::string& key, bool append, const CallContext& ctx) {
+    ++stats_.dialogs;
+    if (hooks_) {
+        hooks_->hook_dialog_text(key, append, ctx);
+        ++stats_.handled_ops[26];
+    }
+}
+
+void GameScriptHost::dialog_button(const std::string& label, const std::string& function, const CallContext& ctx) {
+    if (hooks_) {
+        hooks_->hook_dialog_button(label, function, ctx);
+        ++stats_.handled_ops[60];
+    }
+}
+
+void GameScriptHost::open_dialog(const std::string& name, const CallContext& ctx) {
+    if (hooks_) {
+        hooks_->hook_open_dialog(name, ctx);
+        ++stats_.handled_ops[95];
+    }
+}
+
+void GameScriptHost::remove_dialog(const CallContext& ctx) {
+    // DelDlg (44, 0x477CA7 laut OpenSacred docs/re/netscript.md "The dialogue's run"): die Kreatur des laufenden
+    // Dialogs verliert ihren Dialog.
+    for (Creature& c : pop_.creatures())
+        if (ctx.creature && c.id == ctx.creature) {
+            c.dialog = false;
+            c.dialog_name.clear();
+        }
+    if (hooks_) {
+        hooks_->hook_remove_dialog(ctx);
+        ++stats_.handled_ops[44];
+    }
+}
 
 bool GameScriptHost::group_is_dead(int32_t group) {
     for (const Creature& c : pop_.creatures())
@@ -207,7 +254,11 @@ bool GameScriptHost::block_selected(int selector, const CallContext&) {
     return selector == 1;
 }
 
-bool GameScriptHost::test_condition(const Operand&, const CallContext&) {
+bool GameScriptHost::test_condition(const Operand& op, const CallContext& ctx) {
+    if (hooks_) {
+        const int v = hooks_->hook_condition(op, ctx);
+        if (v >= 0) return v == 1;
+    }
     // Weltbedingungen (Klasse, Gefolge, Questgegenstände ...) gelten noch als falsch wie bei einem frischen Spiel.
     return false;
 }
@@ -230,7 +281,7 @@ bool GameScriptHost::creature_position(const std::string& cpos, ScriptPosition& 
     return false;
 }
 
-void GameScriptHost::world_record(const Record& r, const CallContext&) {
+void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
     ++stats_.world_ops[r.op];
     bool handled = true;
     switch (r.op) {
@@ -289,6 +340,9 @@ void GameScriptHost::world_record(const Record& r, const CallContext&) {
     case 120: movies_.push_back(2); break;  // GameEnd: Abspannfilm
     default: handled = false; break;
     }
+    // Erweiterung Paket interact: alles, was der Host selbst nicht umsetzt, darf der Empfänger nehmen
+    // (Auslöser, Behälter, Dialogtabellen, Meldungen); InfoPlayer mit Textmodus geht zusätzlich hin.
+    if (hooks_ && (!handled || r.op == 132) && hooks_->hook_world_record(r, ctx)) handled = true;
     if (handled) ++stats_.handled_ops[r.op];
 }
 
@@ -296,7 +350,10 @@ void GameScriptHost::set_npc_state(const Record& r) {
     const Operand* n = r.find(0x01);
     Creature* c = n ? pop_.find_creature(n->s) : nullptr;
     if (!c) return;
-    if (r.find(0x09)) c->dialog = true;
+    if (const Operand* d = r.find(0x09)) {
+        c->dialog = true;
+        c->dialog_name = d->s;
+    }
     int hostile = -1;
     const std::vector<uint8_t> tags = marker_tags(r);
     const uint32_t f = creature_mode_flags(tags, &hostile);

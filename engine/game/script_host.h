@@ -19,6 +19,7 @@
 
 #include "game/actor_ai.h"
 #include "game/actors.h"
+#include "game/script_hooks.h"
 #include "script/interpreter.h"
 
 namespace sacred::game {
@@ -69,6 +70,9 @@ public:
     Origin origin() const { return origin_; }
     // Lage des Helden für "CPOS:hero" und die Füllungen (Stufe 1 bis zum Kampfpaket).
     void set_hero(const Hero* hero) { hero_ = hero; }
+    // Erweiterung Paket interact: Empfänger für Dialoge, Auslöser, Behälter und Quests (script_hooks.h).
+    void set_hooks(ScriptHooks* hooks) { hooks_ = hooks; }
+    ScriptHooks* hooks() const { return hooks_; }
 
     // ScriptHost
     void create_npc(const script::NpcSpawn& spawn, const script::CallContext& ctx) override;
@@ -83,6 +87,7 @@ public:
     void quest_log(int32_t quest, int32_t kind, const std::string& text_key) override;
     void quest_event(int32_t quest, script::QuestEvent ev) override;
     void dialog_text(const std::string& text_key, const script::CallContext& ctx) override;
+    void dialog_text_append(const std::string& text_key, bool append, const script::CallContext& ctx) override;
     void dialog_button(const std::string& text_key, const std::string& function,
                        const script::CallContext& ctx) override;
     void open_dialog(const std::string& name, const script::CallContext& ctx) override;
@@ -122,6 +127,7 @@ private:
     CreatureBrain& brain_;
     Terrain& terrain_;
     const Hero* hero_ = nullptr;
+    ScriptHooks* hooks_ = nullptr;
     Origin origin_ = Origin::Start;
     int sx_ = -1, sy_ = -1;
     uint32_t seed_ = 1;

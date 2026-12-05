@@ -11,9 +11,13 @@
 //   window       = windowed|borderless|exclusive
 //   vsync        = 1|0
 //   ui_scale     = auto|<faktor>       Höchstfaktor der Oberfläche (make_ui_scale max_scale), auto = einpassen
-//   ui_integer   = 0|1                 Faktor ganzzahlig abrunden (scharfe Pixel)
+//   ui_integer   = 0|1                 Faktor ganzzahlig runden (scharfe Pixel, Grenzen in gfx/viewport.cpp)
 //   music_volume = 0..100
 //   renderer     = auto|d3d9|gdi
+//   master_server = host:port         Master-Server der Spielsuche (docs/module-net.md); Vorgabe malura.de:26181, leer = keiner,
+//                                     dann nur "Direkt verbinden". Option -master geht vor.
+//   player_name  = Name               Name im Mehrspieler (leer: Vorgabename der Klasse)
+//   net_port     = 26180              UDP-Port, auf dem ein Host Spieler annimmt
 #include <string>
 
 #include "gfx/types.h"
@@ -29,6 +33,9 @@ struct UiSettings {
     bool ui_integer = false;
     int music_volume = 80;    // Prozent
     std::string renderer = "auto";
+    std::string master_server = "malura.de:26181";  // Test-Master (Docker auf malura.de); leer: keiner
+    std::string player_name;
+    int net_port = 26180;
 
     DisplaySettings display() const {
         DisplaySettings d;
@@ -41,7 +48,8 @@ struct UiSettings {
     bool operator==(const UiSettings& o) const {
         return width == o.width && height == o.height && mode == o.mode && vsync == o.vsync &&
                ui_scale == o.ui_scale && ui_integer == o.ui_integer && music_volume == o.music_volume &&
-               renderer == o.renderer;
+               renderer == o.renderer && master_server == o.master_server && player_name == o.player_name &&
+               net_port == o.net_port;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };

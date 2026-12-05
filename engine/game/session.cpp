@@ -49,6 +49,9 @@ bool GameSession::load_step() {
         break;
     case 1: {
         setup_ = make_hero_setup(*data_, cfg_.hero.hero_class, cfg_.hero.underworld);
+        // Mehrspieler: Modell und Tempo der eigenen Klasse, Skriptbaum (Startpunkt, Kreaturen) der des Hosts.
+        if (cfg_.hero.world_class != 0 && cfg_.hero.world_class != cfg_.hero.hero_class && !setup_.script_tree.empty())
+            setup_.script_tree = hero_script_tree(cfg_.hero.world_class, cfg_.hero.underworld);
         if (setup_.script_tree.empty())
             throw std::runtime_error("Unbekannte Heldenklasse " + std::to_string(cfg_.hero.hero_class));
         tree_ = std::make_unique<script::ScriptTree>(script::ScriptTree::load(vfs_, setup_.script_tree));
@@ -60,6 +63,7 @@ bool GameSession::load_step() {
         types_ = session_actor_types(*data_, setup_.game_speed);
         brain_ = std::make_unique<CreatureBrain>(terrain_, *types_, cfg_.seed);
         host_ = std::make_unique<GameScriptHost>(pop_, *types_, *brain_, terrain_);
+        host_->set_hooks(hooks_);
         HeroConfig hc;
         hc.run_speed = setup_.run_speed;
         hc.clip_rate = setup_.clip_rate;
@@ -99,6 +103,11 @@ bool GameSession::load_step() {
     }
     load_seconds_ += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     return loaded();
+}
+
+void GameSession::set_hooks(ScriptHooks* hooks) {
+    hooks_ = hooks;
+    if (host_) host_->set_hooks(hooks);
 }
 
 void GameSession::load_all() {

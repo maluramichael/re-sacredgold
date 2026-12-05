@@ -170,7 +170,7 @@ SACRED_TEST(game_coords) {
           "Testskript: Schritte werden einmal und rechtzeitig fällig");
 }
 
-SACRED_TEST(game_start) {
+SACRED_TEST_DATA(game_start) {
     const Vfs vfs(game_dir, "");
     const game::StartPosition s = game::read_start_position(path_join(game_dir, "bin/TYPE_NPC_SERAPHIM"));
     check(s.found && s.x == 3236 && s.y == 2511 && s.floor == 1,
@@ -183,7 +183,7 @@ SACRED_TEST(game_start) {
               h.hero_class, h.run_table, h.game_speed, h.run_speed, h.clip_rate));
 }
 
-SACRED_TEST(game_terrain) {
+SACRED_TEST_DATA(game_terrain) {
     const Vfs vfs(game_dir, "");
     game::SectorStore store(vfs);
     game::Terrain t(store);
@@ -244,7 +244,7 @@ SACRED_TEST(game_terrain) {
     check(med > 3 && med < 7, fmt("Eckhöhen: erste / zweite im Median %.2f (Pixel je Einheit der zweiten)", med));
 }
 
-SACRED_TEST(game_path) {
+SACRED_TEST_DATA(game_path) {
     const Vfs vfs(game_dir, "");
     game::SectorStore store(vfs);
     game::Terrain t(store);
@@ -293,7 +293,7 @@ SACRED_TEST(game_path) {
           fmt("Ziel 163 Zellen entfernt: Teilziel bei %d,%d", distant.goal.x, distant.goal.y));
 }
 
-SACRED_TEST(game_view) {
+SACRED_TEST_DATA(game_view) {
     const Vfs vfs(game_dir, "");
     game::SectorStore store(vfs);
     game::Terrain t(store);
@@ -341,7 +341,7 @@ SACRED_TEST(game_view) {
           fmt("angehobene Zellen (Höhe >= 10 im Mittel): %d von %d zurück auf dieselbe Zelle", exact, tried));
 }
 
-SACRED_TEST(game_walk) {
+SACRED_TEST_DATA(game_walk) {
     const Vfs vfs(game_dir, "");
     game::SectorStore store(vfs);
     game::Terrain t(store);
@@ -376,7 +376,7 @@ SACRED_TEST(game_walk) {
           fmt("wieder hinein: Ebene %d, Zustand %u", g.hero().floor, g.building_state(monastery)));
 }
 
-SACRED_TEST(game_streaming) {
+SACRED_TEST_DATA(game_streaming) {
     const Vfs vfs(game_dir, "");
     game::SectorStore store(vfs, 24);
     size_t worst_size = 0, worst_bytes = 0;
@@ -420,7 +420,7 @@ SACRED_TEST(game_streaming) {
               d ? d->layers.size() : 0));
 }
 
-SACRED_TEST(game_render) {
+SACRED_TEST_DATA(game_render) {
     const Vfs vfs(game_dir, "");
     WorldData world(vfs);
     game::SectorStore store(vfs);
@@ -524,7 +524,7 @@ SACRED_TEST(game_render) {
 
 // Verdeckung: der Held hinter einem Haus oder Baum (spätere Zeile) wird von dessen Sprite bedeckt, auf freier Fläche
 // nicht. Sucht im Startgebiet eine Zelle, an der mehr als die Hälfte des Helden verdeckt ist.
-SACRED_TEST(game_occlusion) {
+SACRED_TEST_DATA(game_occlusion) {
     const Vfs vfs(game_dir, "");
     WorldData world(vfs);
     game::SectorStore store(vfs);

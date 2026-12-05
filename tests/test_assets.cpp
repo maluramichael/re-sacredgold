@@ -37,7 +37,7 @@ const PakExpect kPaks[] = {
 
 }  // namespace
 
-SACRED_TEST(assets_pak_headers) {
+SACRED_TEST_DATA(assets_pak_headers) {
     for (const PakExpect& e : kPaks) {
         const std::string p = path_join(game_dir, e.path);
         PakFile pak(p);
@@ -63,7 +63,7 @@ SACRED_TEST(assets_pak_headers) {
     }
 }
 
-SACRED_TEST(assets_textures_all) {
+SACRED_TEST_DATA(assets_textures_all) {
     const auto t0 = std::chrono::steady_clock::now();
     uint32_t total = 0, decoded = 0, empty = 0, failed = 0;
     std::map<int, uint32_t> formats;

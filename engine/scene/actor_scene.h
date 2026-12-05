@@ -10,6 +10,7 @@
 // liegt in der Zeichenliste seiner Zelle (04). Ohne Weltpunkt in der Zellmitte. Ausrichtung über die Richtung
 // in Grad (0x44DDC0). Türen stehen in ihrer Ruhelage (geschlossen), Effekte (Kategorie 12) haben kein Modell.
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "game/session.h"
@@ -28,6 +29,15 @@ struct ActorSceneStats {
     int culled = 0;                     // außerhalb des Bildes oder in ungeladenen Sektoren
 };
 
+// Erweiterung Paket interact: Bildschirmrahmen eines gezeichneten Modells (Treffertest für den Mauszeiger), aus
+// dem letzten Zeichnen (SceneModel::last_x0 ... last_y1), Bildschirmpixel.
+struct ActorHit {
+    enum Kind : uint8_t { Hero = 0, Creature = 1, Object = 2 } kind = Hero;
+    uint32_t id = 0;
+    float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    double foot_x = 0, foot_y = 0;  // Fußpunkt in Weltpixeln (Höhe 0)
+};
+
 class ActorScene {
 public:
     ActorScene(game::GameSession& session, ActorModels& models, TextureLookup& lookup, TexturePages& pages);
@@ -38,6 +48,8 @@ public:
     int preload_around(int cx, int cy, int radius, double now);
     const ActorSceneStats& stats() const { return stats_; }
     bool draw_objects = true, draw_creatures = true;
+    // Rahmen der Modelle des zuletzt gezeichneten Bildes in Zeichenreihenfolge (Paket interact).
+    const std::vector<ActorHit>& hits() const { return *hits_; }
 
 private:
     game::GameSession& s_;
@@ -45,6 +57,7 @@ private:
     TextureLookup& lookup_;
     TexturePages& pages_;
     ActorSceneStats stats_;
+    std::shared_ptr<std::vector<ActorHit>> hits_ = std::make_shared<std::vector<ActorHit>>();
 };
 
 }  // namespace sacred::scene

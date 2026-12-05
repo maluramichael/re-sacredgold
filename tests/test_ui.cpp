@@ -93,7 +93,7 @@ bool has_event(const std::vector<FrontendEvent>& ev, FrontendEvent::Kind k) {
 
 }  // namespace
 
-SACRED_TEST(ui_bmp_loading) {
+SACRED_TEST_DATA(ui_bmp_loading) {
     // OpenSacred docs/02 §11: 1024x768, 24 Bit, Zeilen von unten.
     const char* files[] = {"PAK/loading0.bmp", "PAK/loading1.bmp", "PAK/LoadingUW00.bmp",
                            "PAK/LoadingUW01.bmp", "PAK/loadgame.bmp", "PAK/savegame.bmp"};
@@ -136,7 +136,7 @@ SACRED_TEST(ui_bmp_loading) {
     check(threw, "zu kurzes BMP wirft");
 }
 
-SACRED_TEST(ui_font_textures) {
+SACRED_TEST_DATA(ui_font_textures) {
     // Bitmap-Schriften in texture.pak: FONT_SYSTEM (Satz 19) echt, FONT_TTF01..32 einfarbige Platzhalter.
     TextureArchive tex(path_join(game_dir, "PAK/texture.pak"));
     const int sys = tex.find("FONT_SYSTEM.TGA");
@@ -163,7 +163,7 @@ SACRED_TEST(ui_font_textures) {
           "FONT_SYSTEM: nur Alpha 0 und 255 (" + std::to_string(opaque) + " / " + std::to_string(clear) + ")");
 }
 
-SACRED_TEST(ui_fonts_raster) {
+SACRED_TEST_DATA(ui_fonts_raster) {
     FontLibrary& lib = fonts_registered(game_dir);
     check(lib.count() == 2, "beide TTF mit FR_PRIVATE angemeldet");
     check(original_font_pixels(1) == 17 && original_font_pixels(3) == 21 && original_font_pixels(4) == 27 &&
@@ -222,7 +222,7 @@ SACRED_TEST(ui_fonts_raster) {
     check(next_codepoint(ae, pos) == 0xE4 && pos == 2, "UTF-8 ä");
 }
 
-SACRED_TEST(ui_scale_clicks) {
+SACRED_TEST_DATA(ui_scale_clicks) {
     fonts_registered(game_dir);
     const GameData& gd = game_data(game_dir);
     const int res[4][2] = {{1024, 768}, {1920, 1080}, {3840, 2160}, {2560, 1080}};
@@ -295,7 +295,7 @@ SACRED_TEST(ui_scale_clicks) {
     }
 }
 
-SACRED_TEST(ui_menu_flow) {
+SACRED_TEST_DATA(ui_menu_flow) {
     fonts_registered(game_dir);
     const GameData& gd = game_data(game_dir);
     FontCache cache;
@@ -455,7 +455,7 @@ SACRED_TEST(ui_water) {
     check(drops >= 8 && drops <= 21, "Tropfen alle 1,5 bis 4 s: " + std::to_string(drops) + " in 30 s");
 }
 
-SACRED_TEST(ui_figures) {
+SACRED_TEST_DATA(ui_figures) {
     // Füße des Gladiators (-100, -82,5, -59) fallen auf (101, 663) (OpenSacred equipment.md).
     float sx = 0, sy = 0;
     FigureCamera::project(Vec3{-100, -82.5f, -59}, &sx, &sy);
@@ -494,7 +494,7 @@ SACRED_TEST(ui_figures) {
     check(tmpl, "jede Klasse hat ihre Heldenvorlage");
 }
 
-SACRED_TEST(ui_background_tiles) {
+SACRED_TEST_DATA(ui_background_tiles) {
     TextureArchive tex(path_join(game_dir, "PAK/texture.pak"));
     bool all = true;
     for (int b = 0; b < kBgCount; ++b)
@@ -523,15 +523,17 @@ SACRED_TEST(ui_background_tiles) {
 SACRED_TEST(ui_integer_scale_rounding) {
     check(make_ui_scale(2560, 1440, 1024, 768, true, 0).scale == 2.0f, "2560x1440 ganzzahlig: Faktor 2 (1,875 gerundet)");
     check(make_ui_scale(2518, 1416, 1024, 768, true, 0).scale == 2.0f, "2518x1416 ganzzahlig: Faktor 2 (1,84 gerundet)");
-    check(make_ui_scale(1920, 1080, 1024, 768, true, 0).scale == 1.0f, "1920x1080 ganzzahlig: Faktor 1 (1,41 gerundet)");
-    check(make_ui_scale(1600, 1200, 1024, 768, true, 0).scale == 1.0f,
-          "1600x1200 ganzzahlig: Faktor 1, weil 2 die Breite um 28 % überschreiten würde");
+    check(std::fabs(make_ui_scale(1920, 1080, 1024, 768, true, 0).scale - 1.40625f) < 1e-4f,
+          "1920x1080 ganzzahlig: 1,41 bleibt, weil Faktor 1 das Bild um 29 % verkleinern würde");
+    check(std::fabs(make_ui_scale(1600, 1200, 1024, 768, true, 0).scale - 1.5625f) < 1e-4f,
+          "1600x1200 ganzzahlig: 2 ragt 28 % über, 1 verkleinert um 36 %: 1,56 bleibt");
+    check(make_ui_scale(1280, 960, 1024, 768, true, 0).scale == 1.0f, "1280x960 ganzzahlig: Faktor 1 (1,25, nur 20 % kleiner)");
     check(make_ui_scale(3840, 2160, 1024, 768, true, 0).scale == 3.0f, "3840x2160 ganzzahlig: Faktor 3 (2,81 gerundet)");
     check(std::fabs(make_ui_scale(2560, 1440, 1024, 768, false, 0).scale - 1.875f) < 1e-4f, "ohne ganzzahlig: 1,875");
 }
 
 // Heldenname: Tippen, Rücktaste (UTF-8-bewusst), Entf, Höchstlänge 15.
-SACRED_TEST(ui_hero_name_edit) {
+SACRED_TEST_DATA(ui_hero_name_edit) {
     fonts_registered(game_dir);
     const GameData& gd = game_data(game_dir);
     FontCache cache;
@@ -540,7 +542,7 @@ SACRED_TEST(ui_hero_name_edit) {
     data.heroes = &gd.heroes;
     Frontend fe(Look::Sacred, cache, data);
     UiInput in;
-    in.text = "Ann\xc3\xa4";  // "Annä"
+    in.typed = "Ann\xc3\xa4";  // "Annä"
     fe.edit_hero_name(in);
     check(fe.hero_name() == "Ann\xc3\xa4", "getippter Text mit Umlaut landet im Namen");
     UiInput bs;
@@ -548,7 +550,7 @@ SACRED_TEST(ui_hero_name_edit) {
     fe.edit_hero_name(bs);
     check(fe.hero_name() == "Ann", "Rücktaste löscht den letzten Buchstaben (zwei UTF-8-Bytes)");
     UiInput lng;
-    lng.text = "abcdefghijklmnopqrstuvwxyz";
+    lng.typed = "abcdefghijklmnopqrstuvwxyz";
     fe.edit_hero_name(lng);
     check(fe.hero_name().size() == 15, "höchstens 15 Zeichen: " + fe.hero_name());
     UiInput del;

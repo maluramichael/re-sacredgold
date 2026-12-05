@@ -194,7 +194,7 @@ SACRED_TEST(flow_script) {
 // ---------------------------------------------------------------------------------------------------------------
 // Gegen die Spieldaten
 
-SACRED_TEST(flow_session_seraphim) {
+SACRED_TEST_DATA(flow_session_seraphim) {
     Vfs vfs(game_dir, "");
     game::SessionConfig cfg;
     cfg.hero.hero_class = 1;
@@ -356,7 +356,7 @@ SACRED_TEST(flow_session_seraphim) {
 
 // Darstellung: Kreaturen und Objekte der Sitzung über den Software-Renderer, Sichtbarkeit nach Gebäudezustand,
 // Speicherbudget des Modellzwischenspeichers.
-SACRED_TEST(flow_scene_actors) {
+SACRED_TEST_DATA(flow_scene_actors) {
     Vfs vfs(game_dir, "");
     game::SessionConfig cfg;
     game::GameSession s(vfs, cfg);
@@ -437,7 +437,7 @@ SACRED_TEST(flow_scene_actors) {
               small.stats().bytes / 1048576.0));
 }
 
-SACRED_TEST(flow_classes_start) {
+SACRED_TEST_DATA(flow_classes_start) {
     Vfs vfs(game_dir, "");
 
     ModelPak models(vfs.require("PAK/models.pak"));

@@ -1,0 +1,248 @@
+#pragma once
+// Interaktion mit der Welt (Paket interact, docs/module-interact.md): Klick auf Kreaturen, Behälter, Türen und
+// liegende Gegenstände, der Held läuft hin und handelt; Dialoge der Skripte (Dialog:<name>, Popup) mit Text und
+// Knöpfen; Auslöser der Skripte (Türzellen, Auslöseflächen der Höhlen- und Verlieseingänge mit ihren Teleports);
+// Behälter öffnen und ihren Inhalt auf den Boden werfen; Aufheben in eine Gegenstandsablage; Questzustand.
+// Ohne Windows-Header und ohne Renderer: die Darstellung (app/interact_view) liest den Zustand und ruft die
+// Befehle; die Tests laufen ohne Fenster.
+//
+// Einbau: Interaction vor dem ersten GameSession::load_step anlegen (hängt sich als ScriptHooks an den Skript-Host
+// und als DoorQuery an das Gelände), nach jedem GameSession::update einmal update(dt) rufen.
+//
+// Herkunft des Verhaltens: OpenSacred docs/re/netscript.md ("Dialogues", "Base triggers", "Order traps"),
+// docs/re/containers.md, docs/re/movement.md ("The cursor's point": treppe.bin), docs/re/fight.md ("Doors in the
+// way"), docs/re/ai.md ("Houses and doors"); dort am Code der GOG-Exe gelesen. Abweichungen und Vermutetes stehen
+// an den Stellen und in docs/module-interact.md.
+#include <cstdint>
+#include <deque>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "game/script_hooks.h"
+#include "game/session.h"
+#include "interact/chest_fill.h"
+#include "interact/quests.h"
+#include "interact/triggers.h"
+
+namespace sacred::interact {
+
+// Schnittstelle zum Inventar: das Paket hud baut game::HeroInventory; bis dahin nimmt ItemBag alles auf.
+// Ein Adapter leitet take_item an HeroInventory::add_item weiter (docs/module-interact.md "Integration").
+class ItemSink {
+public:
+    virtual ~ItemSink() = default;
+    // false: kein Platz, der Gegenstand bleibt liegen.
+    virtual bool take_item(const LootItem& item) = 0;
+    virtual void take_gold(int64_t amount) = 0;
+};
+
+class ItemBag final : public ItemSink {
+public:
+    bool take_item(const LootItem& item) override {
+        items_.push_back(item);
+        return true;
+    }
+    void take_gold(int64_t amount) override { gold_ += amount; }
+    const std::vector<LootItem>& items() const { return items_; }
+    int64_t gold() const { return gold_; }
+
+private:
+    std::vector<LootItem> items_;
+    int64_t gold_ = 0;
+};
+
+struct DialogButton {
+    std::string label_key;  // "res:1024" oder Schlüssel
+    std::string function;
+};
+
+// Inhalt des Dialogfensters (OpenSacred "The window and its buttons"): Sprecher (Schlüssel der Kreatur), Texte in
+// Reihenfolge, bis zu fünf Knöpfe (gezeigt die ersten vier), Töne des Fensters.
+struct DialogWindow {
+    bool open = false;
+    uint32_t speaker = 0;          // Kreatur, 0 = der Held selbst (Popup, Fenster ohne Namen)
+    std::string speaker_key;       // CreateNPC 01, z. B. "res:17442"
+    int32_t speaker_type = -1;
+    std::string dialog;            // Name des Dialogeintrags
+    int image = 0;                 // Bild des Eintrags (+0x48)
+    std::vector<std::string> text_keys;
+    std::vector<DialogButton> buttons;
+    std::vector<std::string> sounds;
+    uint32_t serial = 0;           // wächst mit jedem Fenster
+    bool removed = false;          // DelDlg lief
+};
+
+// Meldungszeile (InfoPlayer 0 bis 3) oder Sprechblase über einer Kreatur.
+struct InfoLine {
+    std::string key;
+    double until = 0;
+    uint32_t creature = 0;  // != 0: über dieser Kreatur
+};
+
+enum class ActionKind : uint8_t { None, Talk, Use, PickUp };
+
+struct GroundItem {
+    uint32_t object = 0;  // WorldObject in der Population (gezeichnet über das Modell des Typs)
+    LootItem item;
+};
+
+struct InteractStats {
+    uint64_t talks = 0, windows = 0, buttons = 0, popups = 0;
+    uint64_t opened = 0, items_dropped = 0, picked = 0;
+    uint64_t doors = 0, base_fired = 0, stairs_redirects = 0;
+    uint64_t fill_records = 0;
+};
+
+class Interaction final : public game::ScriptHooks {
+public:
+    explicit Interaction(game::GameSession& s);
+    ~Interaction() override;
+    Interaction(const Interaction&) = delete;
+    Interaction& operator=(const Interaction&) = delete;
+
+    // Nach jedem GameSession::update.
+    void update(double dt);
+    // GameActive 0 hält die Spielzeit an (OpenSacred "Other records"); der Aufrufer überspringt dann update.
+    bool paused() const { return paused_; }
+
+    // ---- Befehle des Spielers ----
+    // Klick auf eine Kreatur: mit Dialog hingehen und sprechen. false: nichts zu tun (z. B. Gegner ohne Dialog).
+    bool click_creature(uint32_t id);
+    // Klick auf ein Objekt: Behälter öffnen, Tür bedienen, Gegenstand aufheben. false: kein benutzbares Objekt.
+    bool click_object(uint32_t id);
+    // Klick auf eine Zelle: treppe.bin lenkt um, dann laufen. Bricht eine anstehende Handlung ab.
+    bool click_cell(const game::CellPos& c);
+    // Knopf des offenen Fensters (0..3) oder Fenster ohne Knöpfe schließen.
+    void choose(int button);
+    void dismiss();
+
+    // ---- Zustand für Darstellung und Tests ----
+    const DialogWindow& window() const { return window_; }
+    bool window_open() const { return window_.open; }
+    // Solange ein Fenster offen ist, handelt der Held auf keinen Klick in die Welt (OpenSacred, gesehen).
+    bool blocks_world() const { return window_.open; }
+    ActionKind pending() const { return action_; }
+    uint32_t pending_target() const { return target_; }
+
+    // Dialog einer Kreatur (eigener oder SetRgnDialog), leer ohne.
+    std::string talk_of(const game::Creature& c) const;
+    // Symbol über dem Kopf: -1 keins, sonst Bild des Dialogeintrags (8, 13, 126 zeigen nichts).
+    int talk_icon(const game::Creature& c) const;
+    bool usable_object(const game::WorldObject& o) const;
+    bool container_emptied(const game::WorldObject& o) const;
+    const GroundItem* ground_item(uint32_t object) const;
+    const std::vector<GroundItem>& ground_items() const { return ground_; }
+
+    // Texte: Schlüssel über global.res ("res:<zahl>" über die Zahl, sonst der Hash des Namens); display_text
+    // macht aus <n> Zeilenumbrüche und lässt nur Farbmarken für einzelne Wörter stehen.
+    std::string text(const std::string& key) const;
+    std::string display_text(const std::string& key) const;
+    std::string creature_name(const game::Creature& c) const;
+    std::string object_name(const game::WorldObject& o) const;
+    std::string item_name(const LootItem& it) const;
+
+    const std::deque<InfoLine>& info_lines() const { return info_; }
+    const QuestJournal& journal() const { return journal_; }
+    const TriggerSet& triggers() const { return triggers_; }
+    TriggerSet& triggers() { return triggers_; }
+    const std::set<int32_t>& teleporters() const { return teleporters_; }
+    const InteractStats& stats() const { return stats_; }
+
+    void set_sink(ItemSink* sink) { sink_ = sink ? sink : &bag_; }
+    ItemBag& bag() { return bag_; }
+    // Ausgeführte Funktionen der Auslöseflächen (Namen) seit dem Start, für Tests und Log.
+    const std::vector<std::string>& fired() const { return fired_; }
+    // Ziel der Umlenkung aus treppe.bin für eine Zelle; false ohne Eintrag.
+    bool stair_target(const game::CellPos& c, game::CellPos& out) const;
+
+    // Für Tests: sofort sprechen bzw. benutzen, ohne hinzulaufen.
+    bool talk_now(uint32_t creature);
+    bool use_now(uint32_t object);
+    bool popup_now(const std::string& dialog);
+
+    // ---- game::ScriptHooks ----
+    void hook_dialog_text(const std::string& key, bool append, const script::CallContext& ctx) override;
+    void hook_dialog_button(const std::string& label, const std::string& function,
+                            const script::CallContext& ctx) override;
+    void hook_open_dialog(const std::string& name, const script::CallContext& ctx) override;
+    void hook_remove_dialog(const script::CallContext& ctx) override;
+    void hook_play_sound(const std::string& name, const script::CallContext& ctx) override;
+    void hook_quest_log(int32_t quest, int32_t kind, const std::string& text_key) override;
+    void hook_quest_event(int32_t quest, script::QuestEvent ev) override;
+    bool hook_world_record(const script::Record& r, const script::CallContext& ctx) override;
+    int hook_condition(const script::Operand& op, const script::CallContext& ctx) override;
+
+private:
+    struct DialogEntry {
+        std::string name;
+        int function = 0;
+        int image = 0;
+    };
+    const DialogEntry* dialog_entry(const std::string& name);
+    int dialog_function(const std::string& name);
+    bool run_talk(uint32_t creature, const std::string& dialog);
+    void fire_box(const TriggerBox& b);
+    void act(ActionKind k, uint32_t target);
+    bool open_container(game::WorldObject& o);
+    bool toggle_door(game::WorldObject& o);
+    bool pick_up(uint32_t object);
+    void drop_items(const std::vector<LootItem>& items, double from_x, double from_y);
+    void set_object_state(const script::Record& r);
+    void sync_poses();
+    game::Creature* creature(uint32_t id);
+    game::WorldObject* object(uint32_t id);
+    bool walk_near(double ux, double uy, int floor);
+    bool continue_walk();
+    bool door_point(const game::WorldObject& o, double& ux, double& uy, int& floor);
+    double hero_distance(double ux, double uy) const;
+    std::string container_key(const game::WorldObject& o) const;
+    const rules::LootTables& loot();
+
+    game::GameSession& s_;
+    TriggerSet triggers_;
+    QuestJournal journal_;
+    ItemBag bag_;
+    ItemSink* sink_ = &bag_;
+    std::unique_ptr<rules::LootTables> loot_;
+
+    // Dialog
+    DialogWindow window_;
+    DialogWindow collect_;
+    bool collecting_ = false;
+    uint32_t serial_ = 0;
+    std::deque<std::string> popups_;
+    std::deque<uint32_t> talks_;     // NPC_TalkTo mit dem Helden
+    std::map<std::string, int> icons_;                 // SetIcon je Dialogname (klein)
+    std::map<int32_t, std::string> region_dialogs_;    // SetRgnDialog: Typ -> Dialog (Region 0)
+    std::vector<DialogEntry> entries_;
+    size_t entries_from_ = 0;  // so viele Einträge der Tabelle sind gelesen
+
+    // Behälter
+    bool filling_ = false;
+    std::vector<FillOrder> orders_;
+    SpawnItemBalance spawn_balance_;
+    std::set<std::string> emptied_;
+    std::vector<GroundItem> ground_;
+    std::unordered_map<uint32_t, size_t> ground_index_;
+
+    // Handlung
+    ActionKind action_ = ActionKind::None;
+    uint32_t target_ = 0;
+    double action_time_ = 0;
+    double goal_x_ = 0, goal_y_ = 0;
+    int goal_floor_ = 0, legs_ = 0;
+
+    std::deque<InfoLine> info_;
+    std::set<int32_t> teleporters_;
+    std::vector<std::string> fired_;
+    int64_t last_gold_ = 0;
+    double sync_timer_ = 0;
+    bool paused_ = false;
+    InteractStats stats_;
+};
+
+}  // namespace sacred::interact

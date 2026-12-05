@@ -44,12 +44,13 @@ Game | Script interpreter runs all function blocks | script_flow_synthetic,scrip
 Game | Script host places creatures and objects | flow_session_seraphim,flow_classes_start
 Game | Creatures walk and idle | flow_scene_actors
 Game | Creature AI and attacks | -
-Game | NPC dialogs | -
+Game | NPC dialogs | interact_dialog
 Game | Traders | -
 Game | Blacksmith | -
-Game | Quests and quest book | -
-Game | Doors, chests and triggers | -
-Game | Teleporters | -
+Game | Quest state (accepted quests, log, compass goal) | interact_dialog
+Game | Doors, chests and triggers | interact_chest,interact_door
+Game | Teleports into caves and dungeons | interact_cave
+Game | Teleporter stones (travel between them) | -
 Game | Horses | -
 Game | Save and load | -
 
@@ -94,4 +95,11 @@ Extras | Mod load order and conflicts | mods_load_order_and_conflicts
 Extras | Mod scripts (NetScript assembler) | mods_netscript
 Extras | Example mod | mods_example
 Extras | Launcher with mod manager | launcher_zip_reader,launcher_install_zip,launcher_mod_list,launcher_conflicts,launcher_settings
-Extras | Multiplayer | -
+
+Multiplayer | Packet format and reliable messages | net_wire,net_protocol,net_reliability
+Multiplayer | Master server | net_master_logic,net_loopback
+Multiplayer | Session browser | net_session_browser_ui,net_settings,net_loopback
+Multiplayer | Join and see other players | net_host_client_memory,net_interpolation,net_loopback
+Multiplayer | Chat | net_host_client_memory,net_loopback
+Multiplayer | Time-out and reconnect | net_reliability,net_host_client_memory
+Multiplayer | Shared creatures, combat and loot (host authority) | -

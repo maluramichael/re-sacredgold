@@ -82,6 +82,12 @@ public:
     virtual void quest_log(int32_t quest, int32_t kind, const std::string& text_key) = 0;              // 53
     virtual void quest_event(int32_t quest, QuestEvent ev) = 0;
     virtual void dialog_text(const std::string& text_key, const CallContext& ctx) = 0;                 // 26
+    // Erweiterung Paket interact: Text (26) mit der Marke 7C, die anfügt statt zu ersetzen (OpenSacred
+    // docs/re/netscript.md "The dialogue's run"). Vorgabe: dialog_text ohne die Marke, bestehende Hosts bleiben.
+    virtual void dialog_text_append(const std::string& text_key, bool append, const CallContext& ctx) {
+        (void)append;
+        dialog_text(text_key, ctx);
+    }
     virtual void dialog_button(const std::string& text_key, const std::string& function,
                                const CallContext& ctx) = 0;                                            // 60
     virtual void open_dialog(const std::string& name, const CallContext& ctx) = 0;                     // 95
