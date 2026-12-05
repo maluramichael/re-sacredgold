@@ -411,8 +411,12 @@ void Hud::draw_backpack(Ui& ui, game::HeroCharacter& hero) {
     const game::HeroInventory& inv = hero.inventory();
     const rules::RequirementInput who = hero.requirements();
     // Reiter über dem Fenster (Bild 108, Texte 1155 bis 1157); nur der Rucksack ist umgesetzt.
+    // Breite je Reiter wie das Original: Text plus 24, mindestens 128 (inventory.md §2).
+    float tx = 0;
     for (int t = 0; t < 3; ++t) {
-        const RectF r{128.0f * float(t), kBackpackWindow.y - 36, 128, 43};
+        const float tw = std::max(128.0f, ui.text_width(res_text(hero.data(), uint32_t(1155 + t)), font1()) + 24);
+        const RectF r{tx, kBackpackWindow.y - 36, tw, 43};
+        tx += tw;
         draw_piece(ui, img, 108, r, kBagA, t == 0 ? 0xffffffffu : 0xb0909090u);
         ui.text(res_text(hero.data(), uint32_t(1155 + t)), font1(t == 0 ? kYellowish : 0xffb0b0b0u),
                 r.x + r.w * 0.5f, r.y + 27, TextAlign::Center, 1.0f, kBagA);
