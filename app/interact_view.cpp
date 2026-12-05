@@ -250,8 +250,8 @@ bool InteractView::frame(Ui& ui, interact::Interaction& in, game::GameSession& s
             line_y += 22;
         }
     }
-    // Ablage: Gold und Zahl der Gegenstände (bis das Paket hud das Inventar zeigt).
-    {
+    // Ablage: Gold und Zahl der Gegenstände, nur ohne Inventar des Helden (das zeigt sonst engine/hud).
+    if (!in.external_sink()) {
         TextStyle st = style_font7();
         st.size = 15;
         st.outline = 0xFF000000u;

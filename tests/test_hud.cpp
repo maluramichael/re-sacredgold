@@ -1,0 +1,488 @@
+// Spieloberfläche (engine/hud) und Inventar des Helden (engine/game/hero_inventory, hero_character): Layout der
+// Leiste, des Inventars, der Ausrüstung und des Statistikfensters in mehreren Auflösungen (Klickpunkte treffen ihr
+// Ziel), Logik des Inventars ohne Spieldaten (Ablegen, Tauschen, Anlegen, Anforderungen, Hände), Held aus der
+// Vorlage mit Werten gleich engine/rules, Ablauf der Oberfläche ohne Fenster, Bilder der Gegenstände.
+// Spieltexte stehen nicht im Quelltext (nur Kennungen); Namen erscheinen höchstens auf der Konsole.
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <string>
+
+#include "assets/texture.h"
+#include "assets/vfs.h"
+#include "check.h"
+#include "core/file.h"
+#include "core/image_file.h"
+#include "game/hero_character.h"
+#include "game/hero_inventory.h"
+#include "game/session.h"
+#include "gamedata/gamedata.h"
+#include "gfx/viewport.h"
+#include "hud/hero_item_sink.h"
+#include "hud/hud.h"
+#include "hud/hud_images.h"
+#include "hud/hud_layout.h"
+#include "hud/hud_text.h"
+#include "hud/item_pictures.h"
+#include "model/mdl.h"
+#include "model/render.h"
+#include "rules/character.h"
+#include "ui/font.h"
+#include "ui/ui.h"
+
+using namespace sacred;
+using sacred::test::check;
+
+namespace {
+
+std::string fmt(const char* f, double a = 0, double b = 0, double c = 0) {
+    char buf[256];
+    std::snprintf(buf, sizeof(buf), f, a, b, c);
+    return buf;
+}
+
+const GameData& game_data(const std::string& game_dir) {
+    static std::unique_ptr<GameData> g;
+    if (!g) {
+        Vfs vfs(game_dir, "");
+        g = std::make_unique<GameData>(GameData::load(vfs));
+    }
+    return *g;
+}
+
+// Gegenstand ohne Spieldaten für die Logik.
+game::InventoryItem thing(uint32_t type, int category, int w, int h, int weapon_kind = 0) {
+    game::InventoryItem it;
+    it.type = type;
+    it.category = category;
+    it.weapon_kind = weapon_kind;
+    it.size.width = uint8_t(w);
+    it.size.height = uint8_t(h);
+    it.values.type = type;
+    return it;
+}
+
+rules::RequirementInput seraphim(int level = 1) {
+    rules::RequirementInput in;
+    in.hero_class = rules::kSeraphim;
+    in.level = level;
+    in.attributes = {20, 20, 20, 20, 20, 20};
+    return in;
+}
+
+const int kRes[][2] = {{1024, 768}, {1920, 1080}, {3840, 2160}, {2560, 1080}, {1280, 1024}};
+
+}  // namespace
+
+// Layout: jedes benannte Ziel der Oberfläche liegt in jeder Auflösung auf dem Schirm und führt zurück auf sein
+// virtuelles Rechteck; Werte der Leiste wie in OpenSacred interface.md gemessen.
+SACRED_TEST(hud_layout_clicks) {
+    using namespace hud;
+    check(bar_slots(1) == 1 && bar_slots(2) == 2 && bar_slots(7) == 2 && bar_slots(8) == 3 && bar_slots(16) == 4 &&
+              bar_slots(29) == 4 && bar_slots(30) == 5 && bar_slots(216) == 5,
+          "Plätze je Seite nach Stufe: 1, 2 ab 2, 3 ab 8, 4 ab 16, 5 ab 30 (Tabelle 0x95703C)");
+    check(weapon_slot(0, 1).x == 328 && art_slot(0).x == 640 && weapon_slot(0, 1).y == 691,
+          "Stufe 1: Waffenplatz bei (328, 691), Kunstplatz bei (640, 691) (am Bild gemessen)");
+    RailPiece rail[16];
+    const int nr = rail_pieces(1, 7, rail, 16);
+    check(nr == 3 && rail[0].image == 5 && rail[0].x == 296 && rail[1].image == 8 && rail[1].x == 634 &&
+              rail[2].x == 570 && (rail[2].image == 9 || rail[2].image == 10),
+          "Schiene bei n = 1: Enden 5 bei x 296 und 8 bei x 634, ein Mittelstück bei 570, links keins");
+    check(ring_grey_rows(1.0f) == 11 && ring_grey_rows(0.0f) == 108 && ring_grey_rows(0.5f) == 59,
+          "Lebensring: die Spange (11 Zeilen) ist immer grau, leer ganz grau, halb 59 Zeilen");
+    check(exp_fill_width(0) == 0 && exp_fill_width(1) == 73 && exp_fill_width(0.5f) == 36,
+          "Erfahrungsfüllung floor(73 e)");
+    check(held_offset(1) == 0 && held_offset(2) == 16 && held_offset(3) == 32 && held_offset(4) == 32,
+          "Versatz des gehaltenen Gegenstands: 8 w gerade, 16 w - 16 ungerade (0x655580)");
+    // Ausrüstung: Plätze je Klasse überlappen sich nicht und liegen im Fenster; die Klasse hat genau die Plätze
+    // von rules::class_has_slot (ohne Hände und Pferd).
+    int bad = 0;
+    for (int cls : {1, 2, 3, 4, 5, 6, 8, 9}) {
+        for (int s = 0; s < 18; ++s) {
+            const RectF a = equip_slot(cls, s);
+            const bool has = s != 12 && s != 13 && rules::class_has_slot(cls, s);
+            if ((a.w > 0) != has) ++bad;
+            if (a.w <= 0) continue;
+            if (a.x < kEquipmentWindow.x || a.y < kEquipmentWindow.y || a.x + a.w > kEquipmentWindow.x + 256 ||
+                a.y + a.h > kEquipmentWindow.y + 256)
+                ++bad;
+            for (int t = s + 1; t < 18; ++t) {
+                const RectF b = equip_slot(cls, t);
+                if (b.w > 0 && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) ++bad;
+            }
+        }
+    }
+    check(bad == 0, fmt("Ausrüstungsplätze aller Klassen: im Fenster, ohne Überlappung, wie class_has_slot (%g Fehler)", bad));
+    // Klickpunkte in fünf Auflösungen.
+    int miss = 0, outside = 0;
+    for (const auto& res : kRes) {
+        const UiScale us = make_ui_scale(res[0], res[1]);
+        auto on_screen = [&](float x, float y) { return x >= 0 && y >= 0 && x < float(res[0]) && y < float(res[1]); };
+        float x = 0, y = 0;
+        for (const char* t : {"inventory", "options", "map", "book", "collect", "weapon", "art", "close", "header",
+                              "portrait", "potion:0", "potion:4"}) {
+            if (!Hud::target(t, us, 1, 1, x, y) || !on_screen(x, y)) ++outside;
+        }
+        // Leiste unten mittig: Knopf Inventar über dem unteren Rand, links der Mitte.
+        Hud::target("inventory", us, 1, 1, x, y);
+        if (!(y > float(res[1]) - 80 * us.scale && x < float(res[0]) * 0.5f)) ++miss;
+        // Zellen: der Mittelpunkt jeder Zelle führt auf genau diese Zelle zurück.
+        for (int cy = 0; cy < 8; ++cy)
+            for (int cx = 0; cx < 20; ++cx) {
+                Hud::target("cell:" + std::to_string(cx) + ":" + std::to_string(cy), us, 1, 1, x, y);
+                float vx = 0, vy = 0;
+                to_panel(us, Panel::Backpack, x, y, vx, vy);
+                int gx = -1, gy = -1;
+                if (!grid_cell_at(vx, vy, gx, gy) || gx != cx || gy != cy || !on_screen(x, y)) ++miss;
+            }
+        // Ausrüstung der Seraphim und des Zwergs: Mittelpunkt liegt im eigenen Rahmen.
+        for (int cls : {1, 8})
+            for (int s = 0; s < 18; ++s) {
+                const RectF r = equip_slot(cls, s);
+                if (r.w <= 0) continue;
+                if (!Hud::target("slot:" + std::to_string(s), us, cls, 1, x, y) ||
+                    !panel_contains(us, Panel::Equipment, r, x, y))
+                    ++miss;
+            }
+        // Leiste bleibt am unteren Rand (Anker unten), Bildnis oben rechts.
+        float px = 0, py = 0;
+        panel_center(us, Panel::Column, kPortrait, px, py);
+        if (!(px > float(res[0]) - 100 * us.scale && py < 120 * us.scale)) ++miss;
+    }
+    check(miss == 0 && outside == 0,
+          fmt("fünf Auflösungen: Ziele auf dem Schirm (%g außerhalb), Zellen und Plätze treffen sich selbst (%g Fehler)",
+              outside, miss));
+    float ox = 0, oy = 0;
+    check(!Hud::target("cell:20:0", make_ui_scale(1920, 1080), 1, 1, ox, oy) &&
+              !Hud::target("slot:4", make_ui_scale(1920, 1080), 1, 1, ox, oy) &&
+              !Hud::target("unbekannt", make_ui_scale(1920, 1080), 1, 1, ox, oy),
+          "kein Ziel: Zelle außerhalb, Handschuhe der Seraphim, unbekannter Name");
+}
+
+// Inventar ohne Spieldaten: Raster, Zeiger, Tausch, Anlegen mit Anforderungen, Hände, Rechtsklick, Gold.
+SACRED_TEST(hud_inventory_logic) {
+    using game::InventoryResult;
+    game::HeroInventory inv(rules::kSeraphim);
+    const uint32_t r0 = inv.revision();
+    const uint32_t p1 = inv.add_item(thing(5171, rules::cat::Potion, 1, 1));
+    const uint32_t p2 = inv.add_item(thing(5171, rules::cat::Potion, 1, 1));
+    const uint32_t sword = inv.add_item(thing(1712, rules::cat::Weapon, 1, 3, 1));
+    check(p1 && p2 && sword && inv.revision() > r0, "drei Gegenstände aufgenommen, Revision steigt");
+    const rules::GridItem* g1 = inv.backpack().find(p1);
+    const rules::GridItem* gs = inv.backpack().find(sword);
+    check(g1 && g1->x == 0 && g1->y == 0 && inv.backpack().find(p2)->y == 1 && gs && gs->x == 0 && gs->y == 2,
+          "spaltenweise abgelegt: Tränke (0,0), (0,1), Schwert (0,2) bis (0,4)");
+    // Zeiger: aufnehmen, ablegen frei, Tausch mit genau einem, gesperrt bei zweien.
+    check(inv.pick_up(p1) == InventoryResult::Ok && inv.held() == p1 && inv.at_cell(0, 0) == 0, "Trank an den Zeiger");
+    check(inv.pick_up(p2) == InventoryResult::HandFull, "zweiter Gegenstand: Zeiger belegt");
+    check(inv.drop_at(5, 5) == InventoryResult::Ok && inv.held() == 0 && inv.at_cell(5, 5) == p1, "frei abgelegt bei (5,5)");
+    check(inv.pick_up(sword) == InventoryResult::Ok, "Schwert an den Zeiger");
+    uint32_t swap = 0;
+    check(inv.test_drop(5, 3, &swap) == InventoryResult::Ok && swap == p1, "Schwert über dem Trank: Tausch angezeigt");
+    check(inv.drop_at(5, 3) == InventoryResult::Ok && inv.held() == p1 && inv.at_cell(5, 4) == sword,
+          "Tausch: Schwert liegt, Trank am Zeiger");
+    check(inv.drop_at(19, 7) == InventoryResult::Ok && inv.held() == 0, "Trank in die letzte Zelle");
+    check(inv.pick_up(p2) == InventoryResult::Ok && inv.test_drop(19, 7) == InventoryResult::Ok, "über einem: Tausch möglich");
+    inv.drop_at(0, 1);
+    game::InventoryItem big = thing(4004, rules::cat::Armour, 2, 3);
+    const uint32_t armour = inv.add_item_at(big, 6, 3);
+    check(armour != 0 && inv.add_item_at(big, 4, 3) == 0, "Rüstung 2 x 3 bei (6,3); bei (4,3) über dem Schwert nicht");
+    check(inv.pick_up(p2) == InventoryResult::Ok && inv.test_drop(-1, 0) == InventoryResult::Blocked &&
+              inv.drop_at(19, 8) == InventoryResult::Blocked,
+          "Rand: außerhalb gesperrt");
+    // Trank über Schwert (5,3..5) und Rüstung (4..5,3..5) zugleich: zwei Gegenstände, gesperrt.
+    game::InventoryItem wide = thing(9999, rules::cat::Shield, 2, 1);
+    inv.drop_at(0, 1);
+    const uint32_t shield = inv.add_item(wide);
+    check(shield && inv.pick_up(shield) == InventoryResult::Ok && inv.test_drop(5, 3) == InventoryResult::Blocked,
+          "Schild 2 x 1 über Rüstung und Schwert: gesperrt (zwei Gegenstände)");
+    check(inv.stow_held() == InventoryResult::Ok && inv.held() == 0, "zurück an die erste freie Stelle");
+    // Anlegen: Platz, Klasse, Stufe.
+    inv.pick_up(armour);
+    check(inv.equip_held(rules::kHelmet, seraphim()) == InventoryResult::WrongSlot, "Rüstung passt nicht auf den Helm");
+    check(inv.equip_held(rules::kArmour, seraphim()) == InventoryResult::Ok && inv.equipped(rules::kArmour) == armour &&
+              inv.held() == 0,
+          "Rüstung angelegt");
+    game::InventoryItem gl = thing(3000, rules::cat::Gloves, 2, 1);
+    const uint32_t gloves = inv.add_item(gl);
+    inv.pick_up(gloves);
+    check(inv.equip_held(rules::kGloves, seraphim()) == InventoryResult::WrongSlot,
+          "Seraphim hat keinen Handschuhplatz (inventory.md §4)");
+    inv.stow_held();
+    game::InventoryItem helm = thing(3005, rules::cat::Helmet, 2, 2);
+    helm.values.required_level = 5;
+    const uint32_t h1 = inv.add_item(helm);
+    check(inv.equip_from_backpack(h1, seraphim(1)) == InventoryResult::Level, "Helm verlangt Stufe 5: abgelehnt");
+    check(inv.equip_from_backpack(h1, seraphim(5)) == InventoryResult::Ok && inv.equipped(rules::kHelmet) == h1,
+          "auf Stufe 5 angelegt (Rechtsklick)");
+    game::InventoryItem other = thing(3006, rules::cat::Helmet, 2, 2);
+    other.values.flags = 0x2;  // nur Gladiator
+    const uint32_t h2 = inv.add_item(other);
+    check(inv.equip_from_backpack(h2, seraphim(5)) == InventoryResult::WrongClass, "Helm des Gladiators: falsche Klasse");
+    other.values.flags = 0;
+    other.values.required[0] = 99;
+    const uint32_t h3 = inv.add_item(other);
+    check(inv.equip_from_backpack(h3, seraphim(5)) == InventoryResult::Attribute, "verlangt Stärke 99: abgelehnt");
+    // Rechtsklick tauscht: der alte Helm geht in die Zelle, die der neue frei machte.
+    game::InventoryItem easy = thing(3007, rules::cat::Helmet, 2, 2);
+    const uint32_t h4 = inv.add_item(easy);
+    const rules::GridItem g4 = *inv.backpack().find(h4);
+    check(inv.equip_from_backpack(h4, seraphim(5)) == InventoryResult::Ok && inv.equipped(rules::kHelmet) == h4 &&
+              inv.backpack().find(h1) && inv.backpack().find(h1)->x == g4.x && inv.backpack().find(h1)->y == g4.y,
+          "Helm getauscht, der alte liegt in der frei gewordenen Zelle (Ereignis 0x2C Art 3)");
+    check(inv.unequip_to_backpack(rules::kHelmet) == InventoryResult::Ok && inv.equipped(rules::kHelmet) == 0 &&
+              inv.place_of(h4) == game::ItemPlace::Backpack,
+          "Rechtsklick auf getragenen Helm: zurück in den Rucksack");
+    // Hände: Schild links, zweihändige Waffe macht die linke Hand frei.
+    check(inv.equip_from_backpack(shield, seraphim()) == InventoryResult::Ok && inv.equipped(rules::kLeftHand) == shield,
+          "Schild in die linke Hand");
+    const uint32_t two = inv.add_item(thing(1726, rules::cat::Weapon, 1, 4, 2));
+    check(inv.equip_from_backpack(two, seraphim()) == InventoryResult::Ok && inv.equipped(rules::kRightHand) == two &&
+              inv.equipped(rules::kLeftHand) == 0 && inv.place_of(shield) == game::ItemPlace::Backpack,
+          "Zweihänder rechts: Schild zurück in den Rucksack");
+    const uint32_t axe = inv.add_item(thing(1750, rules::cat::Weapon, 1, 3, 3));
+    check(inv.equip_from_backpack(axe, seraphim()) == InventoryResult::WrongClass,
+          "Waffenart 3 nur für Gladiator und Zwerg (class_may_wield)");
+    // Gold, Entfernen, Typen der Ausrüstung.
+    inv.set_gold(100);
+    inv.add_gold(50);
+    check(inv.gold() == 150 && inv.spend_gold(40) && !inv.spend_gold(1000) && inv.gold() == 110, "Gold");
+    game::InventoryItem out;
+    check(inv.remove(axe, &out) && out.type == 1750 && !inv.item(axe) && inv.place_of(axe) == game::ItemPlace::None,
+          "Entfernen gibt den Gegenstand heraus");
+    check(inv.worn_types()[rules::kRightHand] == 1726 && inv.worn_types()[rules::kArmour] == 4004 &&
+              inv.worn_values().size() == 2,
+          "getragene Typen und Wertesätze in Platzreihenfolge");
+    // Voller Rucksack: kein Platz.
+    game::HeroInventory full(1);
+    int n = 0;
+    while (full.add_item(thing(5171, rules::cat::Potion, 1, 1))) ++n;
+    check(n == 160 && full.add_item(thing(5171, rules::cat::Potion, 1, 1)) == 0, "20 x 8 = 160 Tränke, dann kein Platz");
+}
+
+// Held aus der Vorlage: Gegenstände und Werte gleich engine/rules, Ablage der Interaktion, Tooltip-Preise.
+SACRED_TEST_DATA(hud_hero_template) {
+    const GameData& g = game_data(game_dir);
+    int ok_classes = 0;
+    for (uint32_t cls : {1u, 2u, 3u, 4u, 5u, 6u, 8u, 9u}) {
+        game::HeroCharacter hero(g, cls);
+        const HeroTemplate* t = nullptr;
+        for (const HeroTemplate& h : g.heroes)
+            if (h.stats.hero_class == cls) t = &h;
+        const rules::CharacterSheet sheet = rules::sheet_from_template(*t, *g.creatures.find(cls));
+        const rules::CombatBlock want = rules::compute_hero_block(rules::Balance(g.balance), *g.creatures.find(cls),
+                                                                  rules::hero_input(sheet));
+        const rules::CombatBlock& got = hero.block();
+        const bool same = got.max_health == want.max_health && got.attack == want.attack && got.defense == want.defense &&
+                          got.damage_min[0] == want.damage_min[0] && got.damage_max[0] == want.damage_max[0] &&
+                          got.resistance == want.resistance && hero.health() == want.max_health;
+        const hud::StatsView v = hud::stats_view(hero);
+        const bool view = v.max_health == want.max_health && v.attack == int(want.attack) &&
+                          v.defense == int(want.defense) && v.gold == 5000 && v.level == 1 && v.next_level == 300 &&
+                          v.to_next == 300 && int(v.skills.size()) == int(sheet.skills.size());
+        size_t backpack = hero.inventory().backpack().items().size(), worn = hero.inventory().worn_values().size();
+        std::printf("     Klasse %u: Leben %d, A %d, D %d, Waffe %d-%d, Widerstand %d, Rucksack %zu, getragen %zu, "
+                    "Künste %zu\n",
+                    cls, v.max_health, v.attack, v.defense, v.damage_min, v.damage_max, v.resist_sum, backpack, worn,
+                    hero.arts().size());
+        if (same && view && backpack == t->backpack.cells.size() && worn == sheet.equipped.size()) ++ok_classes;
+    }
+    check(ok_classes == 8, fmt("8 Klassen: Rucksack und Ausrüstung aus der Vorlage, Werte und Statistik gleich "
+                               "compute_hero_block (%g gleich)", ok_classes));
+    game::HeroCharacter sera(g, 1);
+    const game::HeroInventory& inv = sera.inventory();
+    const game::InventoryItem* blade = inv.item(inv.equipped(rules::kRightHand));
+    check(blade && blade->type == 7901 && blade->id == 18, "Seraphim: Klinge 7901 (Objekt 18) in der rechten Hand");
+    const hud::StatsView sv = hud::stats_view(sera);
+    check(sv.max_health == 119 && sv.attack == 28 && sv.defense == 26 && sv.damage_min == 30 && sv.damage_max == 33,
+          "Statistik der Seraphim: Leben 119, A 28, D 26, Waffe 30-33 (29,79 bis 32,63 gerundet)");
+    const uint32_t c0 = inv.at_cell(0, 0), c1 = inv.at_cell(0, 1), c2 = inv.at_cell(0, 2), torch = inv.at_cell(0, 3);
+    check(c0 && c1 && c2 && torch && inv.item(c0)->type == 5171 && inv.item(torch)->type == 5633 &&
+              inv.at_cell(0, 4) == torch,
+          "Rucksack der Vorlage: drei Tränke 5171 in Spalte 0, Fackel 5633 (1 x 2) darunter");
+    // Preise wie im Original gesehen (inventory.md §9: Trank 400 zu 125, Klinge 1.120 zu 200).
+    const int cha = sera.block().attributes[rules::kCharisma];
+    check(hud::item_shown_price(g, *inv.item(c0), cha, 1) == 125 && hud::item_shown_price(g, *blade, cha, 1) == 200,
+          fmt("Preiszeile: Trank 125, Klinge 200 (%g, %g)", hud::item_shown_price(g, *inv.item(c0), cha, 1),
+              hud::item_shown_price(g, *blade, cha, 1)));
+    const std::vector<hud::TipLine> tip = hud::item_tooltip(g, *blade, sera);
+    const std::vector<hud::TipLine> ptip = hud::item_tooltip(g, *inv.item(c0), sera);
+    check(tip.size() >= 4 && !tip[0].text.empty() && ptip.size() >= 3 && !hud::item_name(g, *inv.item(torch)).empty(),
+          fmt("Tooltips: Klinge %g Zeilen, Trank %g Zeilen, Namen aus global.res", double(tip.size()), double(ptip.size())));
+    // Ausrüsten ändert die Werte (refresh), Leben bleibt.
+    sera.set_health(100);
+    game::HeroInventory& minv = sera.inventory();
+    check(minv.unequip_to_backpack(rules::kRightHand) == game::InventoryResult::Ok && sera.refresh() &&
+              sera.block().damage_max[0] < 30 && sera.health() == 100,
+          "Klinge abgelegt: Schaden fällt (unbewaffnet), Leben bleibt");
+    const uint32_t bid = inv.backpack().items().back().object_id;
+    check(minv.equip_from_backpack(bid, sera.requirements()) == game::InventoryResult::Ok && sera.refresh() &&
+              std::fabs(sera.block().damage_max[0] - 32.63f) < 0.01f,
+          "Klinge wieder angelegt: Schaden wie vorher");
+    // Erfahrung: Stufe 2 bei 300, Leben voll, Punkte.
+    sera.add_experience(300);
+    check(sera.level() == 2 && sera.health() == sera.max_health() && sera.attribute_points() >= 1 &&
+              hud::bar_slots(sera.level()) == 2,
+          "300 Erfahrung: Stufe 2, Leben voll, ein Attributpunkt, zwei Plätze je Seite");
+    // Ablage der Interaktion (interact::ItemSink) auf das Inventar.
+    Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 5;
+    cfg.sector_functions = false;
+    game::GameSession s(vfs, cfg);
+    hud::HeroItemSink sink(s);
+    interact::LootItem li;
+    li.type = 5171;
+    check(!sink.take_item(li), "ohne Helden (vor dem Laden) bleibt der Gegenstand liegen");
+    s.load_all();
+    const size_t before = s.character().inventory().backpack().items().size();
+    li.values = g.weapons.find(5171)->values;
+    interact::LootItem gold;
+    gold.gold = 37;
+    check(sink.take_item(li) && sink.take_item(gold) &&
+              s.character().inventory().backpack().items().size() == before + 1,
+          "Kiste: Trank landet im Rucksack, Goldhaufen in der Börse");
+    sink.take_gold(13);
+    check(s.character().inventory().gold() == 5000 + 37 + 13, "Gold der Skripte (AddGold) in der Börse");
+}
+
+// Ablauf der Oberfläche ohne Fenster: Tasten, Klicks auf Leiste, Raster und Ausrüstung, Esc, Trank.
+SACRED_TEST_DATA(hud_frame_flow) {
+    const GameData& g = game_data(game_dir);
+    game::HeroCharacter hero(g, 1);
+    FontCache fonts;
+    Ui ui(fonts);
+    hud::Hud h;
+    for (const auto& res : kRes) {
+        const UiScale us = make_ui_scale(res[0], res[1]);
+        ui.begin(nullptr, us, UiInput());
+        auto at = [&](const std::string& target) {
+            hud::HudInput in;
+            hud::Hud::target(target, us, hero.hero_class(), hero.level(), in.mouse_x, in.mouse_y);
+            return in;
+        };
+        auto click = [&](const std::string& target, bool right = false) {
+            hud::HudInput in = at(target);
+            (right ? in.right_pressed : in.left_pressed) = true;
+            return h.frame(ui, in, hero, 720);
+        };
+        hud::HudInput key;
+        key.key_inventory = true;
+        h.frame(ui, key, hero, 720);
+        const bool opened = h.inventory_open() && h.character_open();
+        game::HeroInventory& inv = hero.inventory();
+        const uint32_t potion = inv.at_cell(0, 0);
+        const hud::HudFrame f1 = click("cell:0:0");
+        const bool held = inv.held() == potion && f1.click_used && f1.over_ui;
+        click("cell:7:3");
+        const bool dropped = inv.held() == 0 && inv.at_cell(7, 3) == potion;
+        click("cell:7:3");
+        click("cell:0:0");  // zurück
+        // Rechtsklick auf die Fackel: kein Platz in der Ausrüstung (Fackel gehört in die linke Hand, keine
+        // Hand in der Ausrüstung der Seraphim -> linke Hand über slot_for).
+        const uint32_t torch = inv.at_cell(0, 3);
+        click("cell:0:3", true);
+        const bool torch_left = inv.equipped(rules::kLeftHand) == torch;
+        inv.unequip_to_backpack(rules::kLeftHand);
+        // Klick auf das Inventar-Symbol der Leiste schließt, Esc ohne offene Fenster wird nicht genommen.
+        click("inventory");
+        const bool closed = !h.inventory_open();
+        hud::HudInput esc;
+        esc.key_escape = true;
+        const hud::HudFrame fe = h.frame(ui, esc, hero, 720);
+        // C öffnet nur die Statistik, Esc schließt sie und wird genommen.
+        hud::HudInput c;
+        c.key_character = true;
+        h.frame(ui, c, hero, 720);
+        const bool stats_only = h.character_open() && !h.inventory_open();
+        const hud::HudFrame fe2 = h.frame(ui, esc, hero, 720);
+        // Gehaltener Gegenstand und Esc: zurück in den Rucksack.
+        h.frame(ui, key, hero, 720);
+        click("cell:0:1");
+        const uint32_t p2 = inv.held();
+        h.frame(ui, esc, hero, 720);
+        const bool stowed = inv.held() == 0 && inv.place_of(p2) == game::ItemPlace::Backpack;
+        // Klick in die Welt (Mitte) ist nicht über der Oberfläche.
+        hud::HudInput world;
+        world.mouse_x = float(res[0]) * 0.5f;
+        world.mouse_y = float(res[1]) * 0.4f;
+        world.left_pressed = true;
+        const hud::HudFrame fw = h.frame(ui, world, hero, 720);
+        // Trank vom Gürtel bei halbem Leben.
+        hero.set_health(60);
+        const size_t potions = inv.backpack().items().size();
+        click("potion:0");
+        const bool drank = hero.health() > 60 && inv.backpack().items().size() == potions - 1;
+        const bool ok = opened && held && dropped && torch_left && closed && !fe.escape_used && stats_only &&
+                        fe2.escape_used && !h.character_open() && stowed && !fw.over_ui && !fw.click_used && drank;
+        check(ok, fmt("%gx%g: I öffnet drei Fenster, Ziehen und Ablegen, Rechtsklick legt an, Knopf schließt, Esc, C, "
+                      "Welt frei, Trank vom Gürtel",
+                      res[0], res[1]));
+        if (!ok)
+            std::printf("     %d %d %d %d %d %d %d %d %d %d %d %d\n", opened, held, dropped, torch_left, closed,
+                        !fe.escape_used, stats_only, fe2.escape_used, stowed, !fw.over_ui, !fw.click_used, drank);
+        // Tränke für die nächste Auflösung auffüllen.
+        hero.give_item(5171);
+    }
+}
+
+// Bilder der Gegenstände aus ihren 3D-Modellen (Software-Rasterer): Klinge, Trank, Fackel haben Pixel, die Klinge
+// ist nicht schwarz. Mit SACRED_HUD_DUMP=<ordner> werden die Bilder als PNG geschrieben.
+SACRED_TEST_DATA(hud_item_pictures) {
+    const GameData& g = game_data(game_dir);
+    Vfs vfs(game_dir, "");
+    ModelPak models(vfs.require("PAK/models.pak"));
+    TextureArchive tex(vfs.require("PAK/texture.pak"));
+    TextureLookup lookup;
+    lookup.add_archive(&tex);
+    hud::ItemPictures pics(models, lookup, g);
+    const char* dump = std::getenv("SACRED_HUD_DUMP");
+    int good = 0;
+    for (uint32_t type : {7901u, 5171u, 5633u, 4004u, 1726u}) {
+        const WeaponRecord* w = g.weapons.find(type);
+        const int cw = w && w->width ? w->width : 1, ch = w && w->height ? w->height : 1;
+        Image img;
+        const bool ok = pics.render(type, cw * 64, ch * 64, img);
+        long long opaque = 0, lum = 0;
+        if (ok)
+            for (int y = 0; y < img.height; ++y)
+                for (int x = 0; x < img.width; ++x) {
+                    const uint32_t p = img.at(x, y);
+                    if ((p >> 24) < 128) continue;
+                    ++opaque;
+                    lum += ((p >> 16) & 255) + ((p >> 8) & 255) + (p & 255);
+                }
+        const double mean = opaque ? double(lum) / double(opaque) / 3.0 : 0;
+        std::printf("     Typ %u: %s, %dx%d, %lld Pixel, mittlere Helligkeit %.0f\n", type, ok ? "gerendert" : "fehlt",
+                    cw * 64, ch * 64, opaque, mean);
+        if (ok && opaque > 200 && mean > 40) ++good;
+        if (ok && dump) write_file(std::string(dump) + "/item_" + std::to_string(type) + ".png", encode_png(img));
+    }
+    check(good == 5, fmt("5 Gegenstände als Bild aus ihrem Modell, sichtbar und nicht schwarz (%g)", good));
+}
+
+// Alle Stücke der Bildtabelle liegen in ihrem Atlas (256 x 256) und die Atlanten stehen in texture.pak.
+SACRED_TEST_DATA(hud_images_table) {
+    Vfs vfs(game_dir, "");
+    TextureArchive tex(vfs.require("PAK/texture.pak"));
+    size_t n = 0;
+    const hud::HudPiece* p = hud::hud_pieces(&n);
+    int bad = 0, missing = 0;
+    for (size_t i = 0; i < n; ++i) {
+        if (p[i].width() <= 0 || p[i].height() <= 0 || std::max(p[i].l, p[i].r) > 255 || std::max(p[i].t, p[i].b) > 256)
+            ++bad;
+        if (tex.find(p[i].atlas) < 0) ++missing;
+    }
+    for (const char* name : {hud::HudImages::kDayNightDisc, hud::HudImages::kDayNightAlpha, hud::HudImages::kMouseMain})
+        if (tex.find(name) < 0) ++missing;
+    check(n > 100 && bad == 0 && missing == 0,
+          fmt("%g Stücke im Atlas, alle Atlanten und Einzeltexturen in texture.pak (%g fehlen)", double(n), missing));
+    int arts = 0;
+    for (const HeroTemplate& t : game_data(game_dir).heroes)
+        for (const HeroArt& a : t.stats.arts) arts += hud::art_images(a.kind, a.id).vivid ? 1 : 0;
+    check(arts == 19, fmt("Bilder für alle 19 Künste der Vorlagen (%g)", arts));
+    int portraits = 0;
+    for (int cls : {1, 2, 3, 4, 5, 6, 7, 8, 9}) portraits += hud::hud_piece(hud::portrait_image(cls)) ? 1 : 0;
+    check(portraits == 9, "Bildnis für jede Klasse");
+}

@@ -72,13 +72,13 @@ Interface | Hero choice | ui_figures
 Interface | Loading screen | ui_bmp_loading
 Interface | Options saved to sacred.ini | ui_settings_file
 Interface | From the menu into the game | flow_states,flow_script
-Interface | Bottom bar (health, mana, arts) | -
-Interface | Inventory window | -
-Interface | Character window | -
+Interface | Bottom bar (health ring, experience, arts, potion belt) | hud_layout_clicks,hud_images_table,hud_frame_flow
+Interface | Inventory window | hud_inventory_logic,hud_hero_template,hud_frame_flow,hud_item_pictures
+Interface | Character window | hud_hero_template,hud_frame_flow
 Interface | Quest book | -
 Interface | Maps (mini map, world map) | -
 Interface | Trade window | -
-Interface | Game mouse cursor | -
+Interface | Game mouse cursor | hud_images_table,hud_frame_flow
 
 Sound | Mixer and DirectSound output | audio_mixer
 Sound | Sound profiles | audio_profiles

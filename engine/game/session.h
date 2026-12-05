@@ -35,6 +35,8 @@ class Interpreter;
 
 namespace sacred::game {
 
+class HeroCharacter;
+
 struct HeroChoice {
     uint32_t hero_class = 1;  // 1 Seraphim ... 9 Dämonin (Creature.pak-Kennung)
     int difficulty = 0;       // 0 Bronze, 1 Silber ...
@@ -99,6 +101,10 @@ public:
     script::Interpreter& interpreter() { return *interp_; }
     const script::ScriptTree& tree() const { return *tree_; }
     double time() const { return time_; }
+    // Der Held mit Werten, Inventar und Ausrüstung (hero_character.h, Paket hud), ab Ladeschritt 1.
+    HeroCharacter& character() { return *character_; }
+    const HeroCharacter& character() const { return *character_; }
+    bool has_character() const { return character_ != nullptr; }
 
     // Anzahl der Objekte des Startskripts nach dem Laden (für Tests und Log).
     size_t start_creatures() const { return start_creatures_; }
@@ -122,7 +128,8 @@ private:
     std::unique_ptr<script::Interpreter> interp_;
     std::unique_ptr<SectorRunner> runner_;
     std::unique_ptr<Game> game_;
-    std::unique_ptr<Combat> combat_;
+    std::unique_ptr<HeroCharacter> character_;
+    std::unique_ptr<Combat> combat_;  // nach character_: wird vor ihm freigegeben
     CellPos start_{3236, 2511, 1};
     size_t start_creatures_ = 0, start_objects_ = 0;
     size_t sectors_total_ = 0;
