@@ -1,0 +1,167 @@
+# Modul audio: Ton, Musik, Tonprofile (Meilenstein 11)
+
+Ordner `engine/audio/`, Test `tests/test_audio.cpp`, Prüfansicht `app/preview_audio.cpp`. Eigene Ausgabe über DirectSound 8, MP3 über den ACM-Codec von Windows, kein Miles (`mss32.dll`, `mssmp3.asi` bleiben unbenutzt), kein Code aus `Sacred.exe`, keine fremde Bibliothek. Bauweise (Mischer, DirectSound-Ringpuffer, Sperren) wie re-gruntz `engine/audio`, für Sacred neu geschrieben.
+
+## Aufbau
+
+| Datei | Inhalt |
+|---|---|
+| `sound_pak.h/.cpp` | `SoundPak`: `PAK/sound.pak` über `PakFile`, Art je Kennung (`SoundKind::Wave`, `Mp3`, `Empty`), Rohdaten, `decode(id)` |
+| `wave.h/.cpp` | `WaveFile::parse` (RIFF/WAVE, unbekannte Blöcke übersprungen), `decode_wave` (PCM 8/16 Bit, IMA-ADPCM, eigene Umsetzung), `decode_ima_block`, `SoundClip` (16 Bit verschränkt), `encode_wav` |
+| `mp3.h/.cpp` | `parse_mp3_header`, `find_first_mp3_frame` (überspringt Nullbytes und Reste), `count_mp3_frames`, `acm_mp3_available`, `Mp3Decoder` (ACM, Push-Betrieb), `decode_mp3` (ganzer Eintrag) |
+| `stream.h/.cpp` | `PcmStream` (Schnittstelle für gestreamte Quellen), `Mp3FileStream` (Datei in 32-KB-Stücken lesen, über ACM dekodieren, zurückspulbar) |
+| `mixer.h/.cpp` | `Mixer`: Software-Mischer, 32 Stimmen, 16 Bit Stereo 44.100 Hz, Lautstärke, Panorama, Schleife, lineares Umrechnen der Abtastrate, Ströme; `miles_gains` (Pegelkurve von Miles). Kennt kein Gerät, fadensicher |
+| `audio_device.h/.cpp` | `AudioDevice`: DirectSound 8, Ringpuffer 500 ms, eigener Faden füllt alle 10 ms rund 100 ms voraus; ohne Soundkarte still weiter |
+| `sound_profiles.h/.cpp` | `SoundProfiles`: `PAK/sndProfiles.pak`, je Profil 8 Gruppen x 8 Plätze; `pick(group, rand)` wie das Original; Gruppennamen je Profilart |
+| `music_table.h/.cpp` | Musik-Kennung (6500 bis 6717) nach Dateiname unter `mp3/` und zurück, 171 Einträge |
+| `sound_bank.h/.cpp` | `SoundBank`: Zwischenspeicher dekodierter Töne nach Kennung, Profile, Musik öffnen über das Vfs (Mods können `sound.pak`, `sndProfiles.pak` und `mp3/*.mp3` ersetzen) |
+| `lock.h`, `com_ptr.h` | `CriticalSection`/`ScopedLock` (XP-tauglich), besitzender `ComPtr` für DirectSound |
+
+Abhängigkeiten: `audio` → `assets` (`PakFile`, `Vfs`) → `core`. `audio` kennt weder Welt noch Spiellogik.
+
+## API (Kurzfassung)
+
+```cpp
+#include "audio/audio_device.h"
+#include "audio/sound_bank.h"
+
+SoundBank bank(vfs);                               // sound.pak, sndProfiles.pak
+AudioDevice audio(window.handle());                // wirft nie wegen fehlender Soundkarte
+SoundHandle h = audio.play(bank.clip(1020));       // Ton nach Kennung, nullptr-Clip spielt nicht (Rückgabe 0)
+uint16_t id = bank.pick(102, 1, rand());           // footsteps_hero_male, FOOTSTEP_GRASS, Platz rand() & 7
+audio.play(bank.clip(id), 0.7f, false, -0.3f);     // Lautstärke, Panorama -1..1
+audio.mixer().set_gains(h, miles_gains(0.5f, 0.5f));  // Pegel wie Miles (v^(5/3), Panorama^0.3)
+SoundHandle m = audio.play_stream(bank.open_music(6560), 1.0f, true);  // MUSIC_WOOD01 gestreamt, Schleife
+audio.mixer().stop(m); audio.mixer().playing(h); audio.mixer().set_master_volume(0.8f);
+```
+
+- Ein `update()` im Spielfaden ist nicht nötig, der Tonfaden mischt selbst. Alle Aufrufe des Mischers sind fadensicher; `SoundBank::clip` ebenso.
+- Sind 32 Stimmen belegt, verdrängt ein neuer Ton den ältesten ohne Schleife; laufen nur Schleifen, bleibt der neue stumm.
+- Ohne MP3-Codec gibt `clip()` für MP3-Einträge nullptr (einmal im Log), Musikströme liefern sofort ihr Ende, das Spiel läuft still weiter.
+
+## Formate
+
+Datensatz: GOG 2.28, entpackt unter `.local/game`, geprüft am 05.12.2026 mit `tests/test_audio.cpp` und Probeauswertungen in Python (nicht im Repo). "Belegt" heißt: am Datensatz nachgezählt.
+
+### sound.pak (belegt)
+
+| Feld | Befund |
+|---|---|
+| Container | gemeinsamer PAK-Aufbau (`assets/pak.h`), Kennung `SND`, Version 1, 50.000 Plätze |
+| belegt | 6.598 Plätze, Kennungen 2 bis 21.616; die übrigen 43.402 Verzeichniseinträge sind ganz null |
+| Daten | lückenlos von 600.256 (= 0x100 + 50.000 x 12) bis zum Dateiende, `size` = Länge auf der Platte |
+| `flags` 32 | RIFF/WAVE, 3.194 Einträge |
+| `flags` 33 | MP3 ohne Container, 3.404 Einträge (Kennungen 16.300 bis 21.616) |
+| andere `flags` | keine |
+
+Kennung des Tons = Verzeichnisplatz (OpenSacred `docs/02-data-formats.md` §10.2, belegt durch die Treffer der Profile, siehe unten).
+
+### WAV (belegt, alle 3.194 dekodiert)
+
+| Anzahl | Format |
+|---|---|
+| 1.772 | PCM 16 Bit mono 44.100 Hz |
+| 35 | PCM 16 Bit stereo 44.100 Hz |
+| 15 | PCM 16 Bit mono 22.050 Hz |
+| 1 | PCM 16 Bit stereo 22.050 Hz |
+| 1 | PCM 16 Bit mono 16.000 Hz |
+| 1 | PCM 8 Bit mono 11.025 Hz |
+| 1.342 | IMA-ADPCM mono 44.100 Hz, Blockgröße 1.024 (2.041 Werte je Block) |
+| 10 | IMA-ADPCM mono 44.100 Hz, Blockgröße 256 (505 Werte) |
+| 13 | IMA-ADPCM stereo 44.100 Hz, Blockgröße 2.048 (2.041 Werte) |
+| 4 | IMA-ADPCM mono 22.050 Hz, Blockgröße 512 (1.017 Werte) |
+
+- RIFF-Größe + 8 = Eintragsgröße bei allen 3.194.
+- Blockfolgen: `fmt fact data` (1.338), `fmt PAD data` (466), `fmt data` (455), `fmt INFO data` (352, `INFO` auf oberster Ebene statt in `LIST`), `fmt data LIST` (238), `fmt INFO PAD data` (228), `fmt LIST PAD data` (104), seltener mit `smpl`, `inst`. Der Leser nimmt `fmt`, `fact`, `data` und überspringt den Rest.
+- IMA-ADPCM: `data` ist immer ein Vielfaches der Blockgröße, der letzte Block also aufgefüllt. `fact` nennt die echte Länge: 1.328 Einträge kürzer als die Blöcke, 17 gleich lang, 24 ohne `fact`. Der Dekoder schneidet auf `fact`.
+- Gegenprobe: die ersten 40 IMA-ADPCM-Einträge dekodiert der eigene Dekoder bitgleich zum IMA-ADPCM-Codec von Windows (`imaadp32.acm` über msacm32, nur im Test). Dazu ein von Hand nachgerechneter Block.
+- Zusammen 0,69 h PCM und 0,80 h IMA-ADPCM; längster Ton 2097 mit 35,3 s. Alle 3.194 entpacken in 1,1 s.
+- Aufbau RIFF/WAVE nach "Multimedia Programming Interface and Data Specifications 1.0" (Microsoft, 1991), IMA-ADPCM nach der IMA-Empfehlung "Recommended Practices for Enhancing Digital Audio Compatibility in Multimedia Systems" (1992) und der Microsoft-Beschreibung von `WAVE_FORMAT_IMA_ADPCM` (Multimedia Standards Update 1994). Die Zählungen decken sich mit OpenSacred §10.2.
+
+### MP3 in sound.pak (belegt)
+
+- Alle 3.404: MPEG-1 Layer III, mono, 44.100 Hz, ohne ID3; Bitraten 48 kbit/s (2.546), 64 (766), 96 (20), 128 (72). Jeder Eintrag endet genau mit einem ganzen Rahmen. Zusammen 603.730 Rahmen = 15.771 s (4,4 h).
+- 3.331 beginnen mit dem Sync-Wort `FF FB`.
+- **73 beginnen mit Nullbytes**, und zwar genau so vielen, wie der erste Rahmen danach lang ist: 72-mal 417 Bytes vor einem 128-kbit/s-Rahmen, einmal 208 Bytes (Kennung 16.300) vor einem 64-kbit/s-Rahmen. Alle 72 Einträge mit 128 kbit/s gehören dazu. Kennungen: 16300, 16613-16622, 16648, 17013-17022, 17048, 17383-17392, 17418, 17550, 17763-17772, 17798, 17964, 18133-18142, 18167, 18523-18530, 18556, 19000, 19078, 19079, 19162, 19353, 20549.
+- Warum (vermutet): ein ganzer erster Rahmen wurde mit Nullen überschrieben, vermutlich ein Infokopf des Kodierers (Xing/LAME-Rahmen hat die Länge eines normalen Rahmens). Dafür spricht, dass die Nullen immer genau eine Rahmenlänge haben und der Kodierer LAME Spuren hinterlassen hat (Zeichenfolge `LAME` im ersten echten Rahmen bei 34 der 73, `LAME3.92` in den Rahmen der 8 Platzhalter unten). Die Musikdateien zeigen dasselbe Muster (unten). Nicht vom Original belegt.
+- Umgang: `find_first_mp3_frame` sucht den ersten gültigen MPEG-1-Layer-III-Kopf, hinter dem direkt ein weiterer Kopf gleicher Abtastrate und Kanalzahl folgt oder das Ende kommt, und alles davor wird ausgelassen. Ein Rahmen aus Nullen ist kein gültiger Rahmen und wäre ohnehin Stille. OpenSacred §10.2 beschreibt dasselbe Vorgehen ("the decoder must search for the sync word"), dort als Reparatur der Daten bezeichnet; laut OpenSacred §10.3 sucht auch der Decoder des Originals das Sync-Wort.
+- **8 Einträge sind reine Stille** (neu, belegt): 17550, 17964, 19000, 19078, 19079, 19162, 19353, 20549 sind bytegleich (10.008 Bytes: 417 Nullbytes, dann 23 Rahmen mit 128 kbit/s, Hauptteil mit `LAME3.92` und `U`-Füllbytes) und dekodieren zu digitaler Stille. Vermutlich Platzhalter für nicht aufgenommene Sätze.
+- Rahmenkopf und Rahmenlänge (`144 x Bitrate / Abtastrate + Auffüllbit`) nach ISO/IEC 11172-3.
+
+### Musik unter mp3/ (belegt)
+
+- 173 Dateien, 14.811 s (4,1 h); MPEG-1 Layer III 44.100 Hz; 137 x 256 kbit/s, 23 x 128, 8 x 160, 5 x 192 (davon 4 mono), sonst Joint Stereo.
+- 19 beginnen mit dem Sync-Wort, 152 mit genau einem Rahmen voller Nullen (835, 417 oder 522 Bytes), 2 (`JINGLE_FIGHT_EASY14`, `JINGLE_FIGHT_EASY15`) mit einem Rest der vorigen Datei (1.347 und 1.859 Bytes, deckt sich mit OpenSacred §10.3). Dieselben zwei enden mit 793 und 1.305 Nullbytes nach dem letzten Rahmen. Umgang wie oben.
+- openheilig `formats/install-inventory.md` ("Audio") und `pak-containers.md` nennen für `mp3/` und für `flags` 33 Ogg Vorbis. Das gilt für die untersuchte Linux-Fassung, nicht für GOG 2.28: hier ist keine Datei und kein Eintrag Ogg, alle sind MPEG-1 Layer III (belegt).
+- Das Original spielt Musik als Miles-Strom (`AIL_open_stream` mit `.\MP3\<name>.mp3`, OpenSacred §10.3). Hier: `Mp3FileStream` liest die Datei in 32-KB-Stücken und dekodiert im Tonfaden, entpackt liegt nie mehr als ein Stück im Speicher.
+
+### Musik-Kennungen (belegt)
+
+Profile und Skripte nennen Musik mit Ton-Kennungen, die nicht in `sound.pak` liegen. Die Namenstabelle der GOG-Exe (VA `0x964870`, Dateistelle `0x564870`, 6.869 Einträge `{u32 Kennung; char Name[64]}`, beschrieben in OpenSacred §10.2) wurde dafür einmal gelesen: 171 der 173 Dateien heißen `SOUND_FX_<Dateiname>`, alle Kennungen 6500 bis 6717; `ATMOSPOT_WATERFALL.mp3` und `ATMO_VILLAGE_SIEGE_MILITARY.mp3` haben keine. `music_table.cpp` enthält nur diese 171 Paare Kennung/Dateiname (Daten, kein Code). Profil 10 `atmospot_waterfall` nennt 6507 = `ATMO_VILLAGE_SIEGE_MILITARY_SUMMER`, nicht die gleichnamige Datei (deckt sich mit openheilig "Audio").
+
+### sndProfiles.pak (belegt)
+
+| Stelle | Inhalt |
+|---|---|
+| Container | `SPF` Version 1, 8.192 Plätze; alle Verzeichniseinträge `flags` 35, `size` 184, Datensätze der Reihe nach hinter dem Verzeichnis; Datei = 0x100 + 8.192 x (12 + 184) Bytes |
+| `0x00` | `char[32]` Name, Latin-1 (z. B. "gehirnfüssler" mit Byte 0xFC), leer = unbelegt (dann ist der ganze Datensatz null) |
+| `0x20` | `u32` 1 bei allen 175 belegten |
+| `0x24` | `u16[10]` immer 0 |
+| `0x38` | `u16[8][8]` Gruppe x Platz: Ton-Kennung, 0 = leer |
+
+- 175 Profile, 2.355 verschiedene Kennungen von 100 bis 21.613: 2.253 in `sound.pak` (alle WAV, kein MP3), 88 Musik (alle als Datei vorhanden), 14 fehlen ganz (11.189 bis 11.202, `THIEF_FLEE01-08` und `THIEF_FOLLOW01-06` aus `soldier_snd`; das Original überspringt sie vermutlich still, OpenSacred §10.2).
+- Eine Gruppe ist leer oder ganz voll. Die Varianten wiederholen sich der Reihe nach bis Platz 8 (3 Varianten: `a b c a b c a b`). Einzige Ausnahme: `zombie02_snd` (2017) Gruppe 1 = `11025 11025 11026 11027 11028 11025 11025 11026` (neu, belegt).
+- Auswahl: Platz `rand() & 7` (OpenSacred `docs/re/sound.md` "The fight's sounds", Funktion `0x4261D0`); durch das Auffüllen kommen frühe Varianten etwas häufiger. `SoundProfile::pick` macht dasselbe.
+- Gruppennamen je Profilart (OpenSacred `docs/re/sound.md` "Profile groups", openheilig "Audio", Tabelle der Exe bei VA `0x9D6908`): Kreaturen `APPROACH ATTACK NORMALHIT CRITICALHIT FOLLOW FOLLOW_HEROFLEE FLEE DEATH`, Waffen `MISS HIT PARADE SHOOT DROP WOOSH`, Schritte `ENVIRONMENT FOOTSTEP_GRASS _WATER _SNOW _SWAMP _STONE _SAND _WOOD`, Objekte `USE OPEN KNOCK CLOSE`, Musik `PEACE NEARBY FIGHT JINGLE_DANGER JINGLE_FIGHT_NORMAL _HARD _OVER _EASY`, allgemein `SOUND00-07`.
+- Welche Art ein Profil hat, steht nicht in der Datei. `profile_kind` leitet sie aus dem Platz ab (vermutet, nach der Platzvergabe in OpenSacred §10.1 und den Namen): 1, 2 Musik; 102 bis 114 Schritte; 500 bis 599 Waffen; 600 bis 699 Objekte; ab 1000 Kreaturen (auch die Heldenstimmen 1000 bis 1016, deren Gruppen 1 bis 3 belegt sind); Rest allgemein.
+- Profil 1 `music` (belegt): `PEACE` und `NEARBY` = `MUSIC_WOOD01-03`, `FIGHT` = `MUSIC_FIGHT01-04`, `JINGLE_DANGER01-08`, `JINGLE_FIGHT_NORMAL01-08`, `_HARD01-08`, `_OVER01-08`, `_EASY01-08` (deckt sich mit OpenSacred §10.3).
+
+## Mischer und Ausgabe
+
+- Ausgabe 44.100 Hz 16 Bit Stereo: Rate aller MP3, von 1.807 der 1.825 PCM und 1.365 der 1.369 IMA-ADPCM (belegt), und laut OpenSacred `docs/re/sound.md` ("From the manager's level to the sound card", "seen") die Rate des Miles-Treibers im Original. Andere Raten werden linear umgerechnet.
+- 32 Stimmen (Miles im Original: 28 Kanäle, ebd.). Lautstärke und Panorama linear (Mitte spielt beide Seiten voll), Summe als Gleitkomma, Begrenzung auf 16 Bit, Spitzenpegel für Anzeigen.
+- `miles_gains(v, pan)` gibt die Pegelkurve des Originals: links `v^(5/3) * (1 - pan)^0.3`, rechts `v^(5/3) * pan^0.3`, in der Mitte bei `v = 1` je 0,8122 (OpenSacred `docs/re/sound.md` "Miles' law", aus `mss32.dll` 6.6g gelesen). Der Mischer nutzt sie nicht von sich aus; die Spiellogik setzt sie mit `set_gains`, wenn sie die Pegel des Originals treffen will.
+- `AudioDevice` wie re-gruntz: `DirectSoundCreate8`, `DSSCL_PRIORITY`, primärer Puffer auf 44.100 Hz 16 Bit Stereo, sekundärer Ringpuffer 500 ms mit `DSBCAPS_GLOBALFOCUS | DSBCAPS_GETCURRENTPOSITION2`, Faden (`_beginthreadex`, `THREAD_PRIORITY_ABOVE_NORMAL`) füllt alle 10 ms bis 100 ms vor den Abspielzeiger, `DSERR_BUFFERLOST` mit `Restore`. Ohne Gerät oder nach einem Fehler mischt der Faden im Takt der Leistungsuhr in einen Wegwerfpuffer.
+- MP3 über ACM: `acmStreamOpen` von `MPEGLAYER3WAVEFORMAT` (`MPEGLAYER3_ID_MPEG`, `nBlockAlign` 1, `nBlockSize` = Rahmenlänge ohne Auffüllbit, ein Rahmen je Block) nach PCM 16 Bit gleicher Rate und Kanalzahl, `ACM_STREAMOPENF_NONREALTIME`, Konvertierung in Stücken bis 23 KB, am Ende `ACM_STREAMCONVERTF_END`. Ob ein Codec da ist, prüft `acm_mp3_available` einmal mit `ACM_STREAMOPENF_QUERY`.
+
+## Prüfung
+
+`pwsh -File tools/build.ps1` baut mit `/W4 /WX` ohne Warnung, `sacred_test` besteht (alle Fälle, auch `assets_*` und `core_*`). `tests/test_audio.cpp` hat 7 Fälle mit 51 Prüfungen gegen die echten Daten:
+
+- `audio_sound_pak_entries`: 50.000 Plätze, alle 6.598 erkannt (3.194 WAV, 3.404 MP3, keine andere Kennung, unbelegte ganz null), Kennungen 2 bis 21.616, Daten lückenlos; MP3: 3.331 direkt, 73 mit Nullbytes von genau einer Rahmenlänge, alle mono 44.100 Hz, enden mit ganzem Rahmen, Bitraten 2.546/766/20/72, 15.771 s.
+- `audio_wav_all`: alle 3.194 WAV dekodiert, 1.825 PCM / 1.369 IMA-ADPCM, Formatzählung wie oben, Länge = `fact` bzw. Daten, Abtastrate 11.025 bis 44.100 Hz, Länge 0,005 bis 600 s; 40 IMA-ADPCM-Einträge bitgleich zum Windows-Codec. Dauer 1,1 s.
+- `audio_ima_block`: Block von Hand nachgerechnet (`0, 11, 41, -22, -13`), kaputte WAV abgelehnt.
+- `audio_mp3_acm`: Stichprobe aus jedem 50. MP3 und allen 73 mit Nullbytes (139 Einträge, 549 s Ton in 0,57 s) über ACM: alle mono 44.100 Hz, Länge jeweils genau Rahmen x 1.152, still nur die 8 Platzhalter. Ohne Codec meldet der Fall "übersprungen" und besteht.
+- `audio_music_files`: alle 173 Dateien (erster Rahmen, Rahmenkette, Vorspann wie oben), 171 in der Musiktabelle und jede Kennung mit Datei; `MUSIC_WOOD01`, `JINGLE_FIGHT_EASY14`, `ATMO_WOOD` als Strom (2 s, stereo, hörbar, nach dem Zurückspulen gleich), `JINGLE_DANGER01` ganz gestreamt = 275 Rahmen x 1.152.
+- `audio_profiles`: Rohaufbau aller 8.192 Datensätze, 175 Profile, 2.355 Kennungen, 2.253 in `sound.pak` (WAV), 88 Musik, 14 fehlende genau 11.189 bis 11.202, Gruppen voll oder leer und regelmäßig (bis auf `zombie02_snd`), `music` und `footsteps_hero_male` mit Namen und `pick`.
+- `audio_mixer`: bekannte Eingaben gegen erwartete Ausgabe (exakt): mono auf beide Seiten und Ende, Summe zweier Töne, Panorama und Lautstärke, 22.050 auf 44.100 Hz, Schleife nahtlos, `stop`, Begrenzung mit Zählung, Gesamtlautstärke, Spitzenpegel, 32 Stimmen mit Verdrängung, Strom ohne und mit Schleife (Stücke zu 441), `miles_gains`; echter Ton 1020 unverändert durch den Mischer; `AudioDevice` ohne Gerät lässt einen 0,1-s-Ton nach der Uhr enden.
+
+Gerätepfad auf dem Entwicklungsrechner (Windows 11, 05.12.2026): `sacred.exe -preview audio -sound 1020 -quit 3`, `-music MUSIC_WOOD01 -quit 5` und `-profile 2031 -quit 6` öffnen DirectSound mit 44.100 Hz, Log `Ton: 2.8 s ausgegeben, 0 Aussetzer` (bzw. 4,9 s und 5,9 s, je 0 Aussetzer); der MP3-Codec von Windows 11 wird gefunden. Bilder `m11-ton-pegel.png`, `m11-ton-musik.png`, `m11-ton-profil.png` unter `~/.claude/screenshots/re-sacredgold/3304/`. Angehört wurde nichts.
+
+`dumpbin /imports` (VS 2022): neu sind nur `DSOUND.dll` (Ordinal 11 = `DirectSoundCreate8`) und `MSACM32.dll` (`acmStreamOpen`, `acmStreamClose`, `acmStreamSize`, `acmStreamPrepareHeader`, `acmStreamConvert`, `acmStreamUnprepareHeader`), dazu aus `KERNEL32.dll` `CreateEventA`, `SetEvent`, `WaitForSingleObject`, `SetThreadPriority`, `InitializeCriticalSection` und Verwandte. Alles gibt es auf XP SP3, keine API ab Vista.
+
+## Prüfansicht
+
+`sacred.exe -preview audio [-sound <nummer>] [-music <datei>] [-profile <nummer>]`
+
+- Töne (Vorgabe): Pfeil links/rechts blättert durch die belegten Kennungen, auf/ab springt um 100, Leertaste spielt erneut. Unten die Lage in der Liste und die Art (blau WAV, orange MP3).
+- `-profile`: Pfeil links/rechts wechselt das Profil, 1 bis 8 spielt eine Variante der Gruppe (`rand() & 7`), Leertaste alle belegten Gruppen nacheinander (am Anfang automatisch). Unten die 8 Gruppen mit der Zahl ihrer Varianten, die spielende leuchtet.
+- `-music`: Datei aus `mp3/` (mit oder ohne `.mp3`) gestreamt in Schleife, Pfeil links/rechts wechselt das Stück der Musiktabelle.
+- Links Pegel links/rechts als Balken, daneben der Pegelverlauf, im Fenstertitel was gerade spielt (auch im Log).
+
+## Offene Punkte
+
+- **Hörprobe steht aus**: auf dem Entwicklungsrechner lief die Ausgabe ohne Aussetzer, gehört hat niemand. Ebenso der Lauf auf dem XP-Testrechner (XP-Testrechner): ob dort der MP3-Codec (`l3codeca.acm`, kommt auf XP mit dem Windows Media Player) gefunden wird, ist vermutet, nicht geprüft.
+- Verzögerung des MP3-Dekoders: der Codec von Windows 11 liefert genau Rahmen x 1.152 Zeitpunkte. Ob darin Stille der Dekoderverzögerung (529 Werte) am Anfang steckt und ob Miles sie abschneidet, ist nicht verglichen; bei Musikschleifen kann eine kurze Lücke an der Nahtstelle entstehen.
+- Die Spiellogik des Originals (welche Musik wann, Überblendung zwischen Friedensmusik und Atmosphäre, Faktoren je Stück, Lautstärken für Effekte, Sprache, Musik; OpenSacred `docs/re/sound.md` "The region's music", "The volumes", "The factors") gehört nicht in dieses Paket und ist nicht gebaut. `miles_gains`, `set_gains`, `set_volume` und mehrere Ströme sind die Bausteine dafür.
+- Art der Profile 1000 bis 1016 (Heldenstimmen): welcher Gruppensatz gilt, ist nicht belegt (hier: Kreaturen).
+- Musikstrom liest im Tonfaden von der Platte (32 KB je rund 1 s bei 256 kbit/s). Auf langsamen Platten kann das Aussetzer geben; dann ein Vorlesefaden.
+- Raumklang (Pegel nach Abstand und Lage zur Kamera, OpenSacred "A sound's place") macht die Spiellogik mit `set_gains`.
+
+## Integration
+
+- Geänderte bestehende Datei: nur `engine/CMakeLists.txt`, am Ende eine Zeile mit Kommentar: `target_link_libraries(sacred_engine PUBLIC dsound msacm32)`. `dxguid` ist nicht nötig (`DirectSoundCreate8` liefert `IDirectSound8` direkt).
+- Neu: `engine/audio/*`, `app/preview_audio.cpp` (registriert sich mit `SACRED_PREVIEW`), `tests/test_audio.cpp`, diese Datei. `app/main.cpp`, `app/CMakeLists.txt`, `tests/CMakeLists.txt` sind unverändert (Glob).
+- `docs/xp-build.md` nicht angefasst; beim Zusammenführen dort nachtragen: Meilenstein 11 unter "Stand", `engine/audio/` in der Tabelle "Aufbau", und in "Technik/Ton" die 73 Nullbyte-Einträge (genau eine Rahmenlänge, werden übersprungen), die 8 stillen Platzhalter und die Musik (173 MP3, gestreamt).
+- Für das Spiel: `SoundBank` einmal nach dem Vfs anlegen, `AudioDevice` nach dem Fenster (Fenstergriff für `SetCooperativeLevel`). Schritte über das Schrittprofil der Figur (`footsteps_*`, Gruppe nach Bodenart), Waffen über 500 bis 516, Kreaturen über ihr Profil (Gruppe nach Ereignis), Musik über Profil 1 und die Sektormusik (`sectors.keyx +0x2D8` nach OpenSacred §5.1, gehört zum Paket world) mit `bank.open_music(id)` als Strom.
+- `SoundPak` und `SoundBank` brauchen keine Fenster und lassen sich in Tests ohne Gerät benutzen; `AudioDevice(nullptr, 44100, true)` öffnet gar kein Gerät.
