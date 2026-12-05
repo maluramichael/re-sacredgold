@@ -155,6 +155,12 @@ bool Window::take_fullscreen_toggle() {
     return r;
 }
 
+std::string Window::take_text_input() {
+    std::string t;
+    t.swap(text_input_);
+    return t;
+}
+
 bool Window::take_resized() {
     const bool r = resized_;
     resized_ = false;
@@ -204,6 +210,19 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_SYSCHAR:
         if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter
         break;
+    case WM_CHAR:
+        // Druckbare Zeichen für Eingabefelder (Heldenname). Das Fenster ist ANSI: Zeichen in der Codepage des
+        // Systems, über UTF-16 nach UTF-8. Rücktaste, Enter, Tab und Esc kommen als Tasten (key_down).
+        if (wp >= 32 && wp != 127) {
+            char a = char(wp);
+            wchar_t w = 0;
+            if (MultiByteToWideChar(CP_ACP, 0, &a, 1, &w, 1) == 1) {
+                char u[4];
+                const int n = WideCharToMultiByte(CP_UTF8, 0, &w, 1, u, int(sizeof(u)), nullptr, nullptr);
+                if (n > 0 && text_input_.size() < 256) text_input_.append(u, size_t(n));
+            }
+        }
+        return 0;
     case WM_KEYUP:
     case WM_SYSKEYUP:
         keys_[wp & 0xff] = false;

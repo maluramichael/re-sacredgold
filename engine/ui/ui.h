@@ -29,6 +29,8 @@ struct UiInput {
     bool mouse_released = false;       // in diesem Bild losgelassen
     bool key_up = false, key_down = false, key_left = false, key_right = false;  // Flanken
     bool key_enter = false, key_escape = false;
+    std::string text;                  // in diesem Bild getippt (UTF-8)
+    bool key_backspace = false, key_delete = false;  // Flanken (mit Tastenwiederholung)
     double dt = 0;                     // Sekunden seit dem letzten Bild
 };
 

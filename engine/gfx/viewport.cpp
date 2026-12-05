@@ -45,7 +45,14 @@ UiScale make_ui_scale(int screen_w, int screen_h, int virt_w, int virt_h, bool i
     const float sx = float(screen_w) / float(u.virt_w), sy = float(screen_h) / float(u.virt_h);
     float s = sx < sy ? sx : sy;
     if (max_scale > 0 && s > max_scale) s = max_scale;
-    if (integer_scale) s = s >= 1 ? std::floor(s) : s;
+    // Ganzzahlig: auf den nächsten ganzen Faktor runden (1,875 bei 1440 Zeilen wird 2, nicht 1). Aufrunden nur,
+    // solange die virtuelle Fläche höchstens rund 10 % über den Bildschirm ragt (dann fallen nur Ränder des
+    // Hintergrunds weg), sonst abrunden. Unter 1 bleibt der Faktor, wie er ist.
+    if (integer_scale && s >= 1) {
+        const float up = std::floor(s + 0.5f);
+        const bool fits = float(u.virt_w) * up <= float(screen_w) * 1.1f && float(u.virt_h) * up <= float(screen_h) * 1.1f;
+        s = up > std::floor(s) && fits ? up : std::floor(s);
+    }
     u.scale = s > 0 ? s : 1;
     u.off_x = (float(screen_w) - float(u.virt_w) * u.scale) * 0.5f;
     u.off_y = (float(screen_h) - float(u.virt_h) * u.scale) * 0.5f;

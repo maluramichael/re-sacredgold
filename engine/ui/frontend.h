@@ -100,6 +100,9 @@ public:
     std::vector<FrontendEvent> take_events();
 
     UiScale ui_scale(int screen_w, int screen_h) const;
+    const std::string& hero_name() const { return hero_name_; }
+    // Tastatur ins Namensfeld (engine/ui/hero_name.cpp); öffentlich für den Test.
+    void edit_hero_name(const UiInput& in);
 
     // Heldenwahl.
     bool hero_underworld() const { return hero_uw_; }
@@ -176,6 +179,10 @@ private:
     bool hero_ref_ = true;
     std::vector<FigureDef> figures_sacred_, figures_gold_;
     int chosen_ = -1;
+    // Heldenname im Namensfeld: Vorgabe der Klasse, bis man tippt; bleibt beim Wechsel der Klasse, sobald bearbeitet.
+    std::string hero_name_;
+    bool hero_name_edited_ = false;
+    int hero_name_for_ = -1;
     int hovered_figure_ = -1;
     double hover_since_ = 0;
     bool voice_playing_ = false;

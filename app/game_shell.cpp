@@ -66,6 +66,20 @@ struct KeyEdges {
         prev[vk & 0xff] = now;
         return e;
     }
+    // Flanke mit Tastenwiederholung beim Halten (nach 400 ms alle 50 ms), für Rücktaste und Entf im Namensfeld.
+    unsigned long next_repeat[256] = {};
+    bool repeat(const Window& w, int vk) {
+        const unsigned long t = GetTickCount();
+        if (edge(w, vk)) {
+            next_repeat[vk & 0xff] = t + 400;
+            return true;
+        }
+        if (w.key_down(vk) && long(t - next_repeat[vk & 0xff]) >= 0) {
+            next_repeat[vk & 0xff] = t + 50;
+            return true;
+        }
+        return false;
+    }
 };
 
 // Esc-Menü im Spiel: eigene Gestaltung mit den Bausteinen des Originals (Rahmen, Knöpfe); das Esc-Menü des
@@ -753,6 +767,12 @@ int GameShell::run() {
         in.key_right = sf_.right_key || (manual && k_right);
         in.key_enter = sf_.enter || (manual && k_enter);
         in.key_escape = sf_.esc || (manual && k_esc);
+        {
+            const std::string typed = window_->take_text_input();
+            if (manual) in.text = typed;
+            in.key_backspace = manual && keys_.repeat(*window_, VK_BACK);
+            in.key_delete = manual && keys_.repeat(*window_, VK_DELETE);
+        }
         if (!opt_.shot_path.empty() && !shot_done && (fixed ? flow_ms / 1000.0 : now) >= opt_.shot_at) {
             shots_.push_back(opt_.shot_path);
             shot_done = true;

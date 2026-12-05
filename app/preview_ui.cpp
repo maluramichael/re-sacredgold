@@ -47,6 +47,20 @@ struct Keys {
         prev[vk & 0xff] = now;
         return e;
     }
+    // Flanke mit Tastenwiederholung beim Halten (nach 400 ms alle 50 ms), für Rücktaste und Entf im Namensfeld.
+    unsigned long next_repeat[256] = {};
+    bool repeat(const Window& w, int vk) {
+        const unsigned long t = GetTickCount();
+        if (edge(w, vk)) {
+            next_repeat[vk & 0xff] = t + 400;
+            return true;
+        }
+        if (w.key_down(vk) && long(t - next_repeat[vk & 0xff]) >= 0) {
+            next_repeat[vk & 0xff] = t + 50;
+            return true;
+        }
+        return false;
+    }
 };
 
 int preview_menu(const Options& opt, const Vfs& vfs) {
@@ -166,6 +180,9 @@ int preview_menu(const Options& opt, const Vfs& vfs) {
         in.key_right = keys.edge(window, VK_RIGHT);
         in.key_enter = keys.edge(window, VK_RETURN);
         in.key_escape = keys.edge(window, VK_ESCAPE);
+        in.text = window.take_text_input();
+        in.key_backspace = keys.repeat(window, VK_BACK);
+        in.key_delete = keys.repeat(window, VK_DELETE);
         if (fe.screen() == Screen::Loading && !fixed_progress)
             fe.set_loading_progress((std::min)(1.0f, fe.loading_progress() + float(in.dt) / 3.0f));
         {
