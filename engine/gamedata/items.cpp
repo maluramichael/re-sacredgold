@@ -74,20 +74,31 @@ ItemType& ItemTable::at(size_t i) {
 }
 
 InheritanceStats apply_weapon_inheritance(ItemTable& items, const WeaponTable& weapons, bool loader_fixes) {
-    constexpr uint32_t kMaxType = 32351;  // openheilig: beide Kennungen in 1..32351
+    constexpr uint32_t kMaxType = 32351;  // 0x4257A0: 0 < Typ < 0x7E60
     InheritanceStats s;
+    if (loader_fixes) {
+        // 0x429950: Typen 0x20 bis 0x2C9, unabhängig von Weapon.pak, vor dem Lesen von Weapon.pak.
+        for (uint32_t id = 32; id < 714 && id < items.size(); ++id) {
+            ItemType& t = items.at(id);
+            if (t.resource_id() != 0 && t.resource_id() != id) {
+                t.set_u32(0x20, id);
+                ++s.range_fixes;
+            }
+        }
+    }
     for (size_t i = 0; i < weapons.size(); ++i) {
         const uint32_t id = weapons[i].id();
         if (id < 1 || id > kMaxType || id >= items.size()) continue;
         ItemType& t = items.at(id);
         t.set_u16(0x18, static_cast<uint16_t>(i));
         ++s.stamped;
-        if (loader_fixes && t.resource_id() != 0 && t.resource_id() != id) {
+        if (!loader_fixes) continue;
+        if (id == 4053) t.raw[0x2E] = 6;  // 0x434100: Vergleich mit 0xFD5, Byte +0x2E des Typs
+        if (t.resource_id() != 0 && t.resource_id() != id) {
             t.set_u32(0x20, id);
             ++s.resource_fixes;
         }
     }
-    if (loader_fixes && items.size() > 4053) items.at(4053).raw[0x2E] = 6;
     for (size_t i = 0; i < weapons.size(); ++i) {
         const uint32_t id = weapons[i].id();
         const uint32_t parent = weapons[i].parent;

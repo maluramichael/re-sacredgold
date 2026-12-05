@@ -167,7 +167,7 @@ Vermutet: der Name eines Item-Typs ist der Text zu `sacred_hash_number(resource_
 
 ## Offene Punkte
 
-- **Kennungskorrektur im Vererbungsdurchlauf**: openheilig sagt, der Lader setze jedes `+0x20` != 0 eines Weapon.pak-Typs auf den eigenen Typ und gebe Typ 4053 die Kategorie 6 (belegt am Datensatz: 116 Typen betroffen, darunter die Türen 5650 bis 5760, deren `+0x20` 4995 oder 5675 ist). OpenSacred §6.1 beschreibt eine solche Korrektur nur für die Typen 32 bis 713 (6 Typen) in einem späteren Durchlauf (`0x429950`). Die Daten entscheiden das nicht. `apply_weapon_inheritance(..., loader_fixes)` folgt openheilig (Standard true); vor Meilenstein 7 in Ghidra an `0x4257A0`, `0x434100` und `0x429950` prüfen.
+- **Kennungskorrektur im Vererbungsdurchlauf**: geklärt am 05.12.2026 in der Exe (docs/module-rules.md "Kennungskorrektur beim Vererben"): beide Korrekturen laufen, erst `0x429950` (Typen 32..713, 7 Typen, ohne `0x4293B0` einer mehr als bei OpenSacred), dann `0x434100` (116 Weapon.pak-Typen, 4053 Kategorie 6 über seine Zeile), dann die Vererbung. `apply_weapon_inheritance` macht das so (`InheritanceStats::range_fixes`).
 - **Einzelkorrekturen des Clients**: OpenSacred §6.1 "The client's changes" listet rund hundert Änderungen, die `0x4293B0` und `0x429950` beim Laden an Items-Sätzen vornehmen (Winkel der Helden, Flags, Handschuhe, Tonprofile, Kategorien 163 bis 166 ...). Nicht nachgebaut; gehört zu Meilenstein 7 (Kampf und Items) mit eigener Prüfung in Ghidra.
 - **Setnummer nach Weapon.pak +0x23**: der Client schreibt sie beim Laden von sets.bin (OpenSacred §6.3); nicht nachgebaut.
 - `Balance.bin`: nur 16 Schlüssel benannt; die übrigen 341 aus OpenSacreds Liste brauchen eine eigene, an der Exe geprüfte Tabelle (Ghidra, Parser um `0x5EAC70`).
