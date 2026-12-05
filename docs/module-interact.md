@@ -79,6 +79,8 @@ Belegt (`interact_cave`): Der Eingang der Höhle bei den Elfenstarts ist ein Bil
 
 ## Umgesetzte Skriptbefehle (ergänzt die Tabelle in docs/module-flow.md)
 
+Belegt (`progress_script_host`, Seraphim-Sitzung mit angehängtem `Interaction`): 43 von 113 Befehlsarten mit Wirkung, 1.534.114 von 2.203.278 Datensätzen (70 %, vorher 33 Arten und 58 %).
+
 | Typ | Befehl | Umsetzung | Herkunft |
 |---|---|---|---|
 | 2 | `SetObjState` | 06/07 sperren/entsperren, 0F/10 öffnen/schließen mit Bewegung | übernommen |
