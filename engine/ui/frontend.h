@@ -1,0 +1,208 @@
+#pragma once
+// Menüs vor dem Spiel (Meilenstein 10, erster Teil): Hauptmenü mit Untermenüs, Heldenwahl, Ladebildschirm,
+// Optionen, Abspann und die Abfrage vor dem Beenden. Ein Zustandsautomat im Sofortmodus (ui.h): frame()
+// wertet je Bild die Eingabe aus und zeichnet; ohne Renderer und ohne Grafik (FrontendAssets) läuft nur
+// der Ablauf, so prüft tests/test_ui.cpp die Zustandswechsel ohne Fenster.
+//
+// Lage, Texte und Verhalten nach OpenSacred docs/re/menus.md (dort an der GOG-Exe gelesen und gesehen);
+// Einzelheiten und Herkunft jeder Zahl in docs/module-ui.md.
+//
+// Zwei Ansichten: Look::Sacred zeigt die Bilder des ersten Spiels (GUI_OPTION1..12, GUI_CHAR_01..12,
+// loading0/1.bmp), Look::Underworld die des Addons (GUI_UW_OPTION1..12, GUI_UW_CHAR_01..12, LoadingUW00/01.bmp),
+// die das Original 2.28 immer zeigt (menus.md "The main menu").
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "gfx/types.h"
+#include "gfx/viewport.h"
+#include "ui/hero_figures.h"
+#include "ui/menu_water.h"
+#include "ui/settings.h"
+#include "ui/ui.h"
+
+namespace sacred {
+
+class Renderer;
+class TextTable;
+class HeroTemplate;
+class FrontendAssets;
+
+enum class Screen : uint8_t { Main, Multiplayer, Extras, Hero, Loading, Options, Credits };
+enum class Look : uint8_t { Sacred, Underworld };
+
+const char* screen_name(Screen s);
+// "main", "hero", "loading", "options", "credits", "extras", "multiplayer"; false wenn unbekannt.
+bool parse_screen(const std::string& s, Screen* out);
+
+struct FrontendEvent {
+    enum class Kind : uint8_t {
+        Quit,           // Programm beenden
+        PlaySound,      // id aus sound.pak, pan -1..1
+        StopVoice,      // Vorstellung der Heldenwahl beenden
+        PlayMusic,      // name: Datei unter mp3/ ohne Endung
+        MusicVolume,    // value 0..1
+        ApplySettings,  // settings übernehmen (Optionen, OK) und speichern
+        StartGame,      // hero_class, difficulty, name
+    };
+    Kind kind = Kind::Quit;
+    uint32_t id = 0;
+    float pan = 0;
+    float value = 0;
+    std::string name;
+    UiSettings settings;
+    uint32_t hero_class = 0;
+    int difficulty = 0;
+};
+
+// Daten ohne Grafik (dürfen fehlen: dann leere Texte, keine Werte).
+struct FrontendData {
+    const TextTable* texts = nullptr;
+    const std::vector<HeroTemplate>* heroes = nullptr;
+    std::string credits;  // Inhalt von credits2.txt
+};
+
+// Ein Eintrag eines Text-Menüs (Hauptmenü, Untermenüs).
+struct MenuEntry {
+    std::string key;     // Textschlüssel in global.res ("UI_..." oder Zahl)
+    float center_y = 0;  // Mitte der Zeile, virtuell
+    bool enabled = true;
+};
+
+class Frontend {
+public:
+    Frontend(Look look, FontCache& fonts, const FrontendData& data);
+    ~Frontend();
+
+    // Grafik (Texturen, Wasser, Figuren); nullptr = nur Ablauf.
+    void set_assets(FrontendAssets* assets);
+    Look look() const { return look_; }
+
+    void set_settings(const UiSettings& s);
+    const UiSettings& settings() const { return settings_; }
+    // Angaben für die Optionsseite (Renderer, aktuelle Größe), nur Anzeige.
+    void set_display_info(const std::string& info) { display_info_ = info; }
+
+    void open(Screen s);
+    Screen screen() const { return screen_; }
+    bool quit_dialog_open() const { return quit_dialog_; }
+    // Öffnet die Abfrage vor dem Beenden (wie Esc im Hauptmenü), question 1..8.
+    void open_quit_dialog(int question = 1) {
+        quit_dialog_ = true;
+        quit_fresh_ = true;
+        quit_question_ = question < 1 || question > 8 ? 1 : question;
+    }
+
+    // Ein Bild: Eingabe auswerten und (mit Renderer) zeichnen. screen_w/h: Größe des Bildspeichers.
+    void frame(Renderer* r, int screen_w, int screen_h, const UiInput& in);
+    std::vector<FrontendEvent> take_events();
+
+    UiScale ui_scale(int screen_w, int screen_h) const;
+
+    // Heldenwahl.
+    bool hero_underworld() const { return hero_uw_; }
+    const std::vector<FigureDef>& figures() const;
+    // Öffnet die Heldenwahl: gold = acht Figuren auf GUI_UW_CHAR (Tabelle der Exe), sonst die sechs des ersten
+    // Spiels; reflection = Spiegelbild im Wasser (Ancaria-Feldzug ja, Unterwelt-Feldzug nein).
+    void open_hero(bool gold, bool reflection = true);
+    int hero_chosen() const { return chosen_; }
+    void choose_hero(int index);  // -1: keine Wahl
+    int hero_hovered() const { return hovered_figure_; }
+    int difficulty() const { return difficulty_; }
+    // Ladebildschirm.
+    void set_loading_progress(float p) { progress_ = p; }
+    float loading_progress() const { return progress_; }
+    int loading_image() const { return loading_image_; }
+    void set_loading_image(int i) { loading_image_ = i; }
+
+    // Layout (virtuell) für Tests und die Prüfansicht.
+    const std::vector<MenuEntry>& menu_entries(Screen s) const;
+    static RectF menu_entry_rect(const MenuEntry& e);
+    static RectF hero_back_rect() { return RectF{368, 698, 96, 37}; }
+    static RectF hero_start_rect() { return RectF{560, 698, 96, 37}; }
+    static RectF hero_import_rect() { return RectF{448, 646, 128, 37}; }
+    static RectF options_ok_rect() { return RectF{804, 644, 95, 37}; }
+    static RectF options_cancel_rect() { return RectF{604, 644, 95, 37}; }
+    static RectF credits_cancel_rect() { return RectF{844, 704, 76, 37}; }
+    static RectF quit_ok_rect() { return RectF{352, 437, 95, 37}; }
+    static RectF quit_cancel_rect() { return RectF{577, 437, 95, 37}; }
+    // Optionen: Steuerelemente (für Tests).
+    static RectF options_resolution_bar() { return RectF{300, 66, 110, 37}; }
+    static RectF options_mode_bar() { return RectF{300, 106, 110, 37}; }
+    static RectF options_vsync_tick() { return RectF{416, 146, 35, 36}; }
+    static RectF options_scale_bar() { return RectF{300, 186, 110, 37}; }
+    const UiSettings& options_edit() const { return edit_; }
+
+    // Text nach Schlüssel ("UI_..." oder Zahl), leer ohne global.res.
+    std::string text(const std::string& key) const;
+
+private:
+    void emit(const FrontendEvent& e) { events_.push_back(e); }
+    void frame_menu(Ui& ui, Screen s);
+    void frame_hero(Ui& ui);
+    void frame_loading(Ui& ui);
+    void frame_options(Ui& ui);
+    void frame_credits(Ui& ui);
+    void frame_quit_dialog(Ui& ui);
+    void activate(Screen s, size_t index);
+    void draw_background(Ui& ui, int which);
+    void draw_hero_info(Ui& ui, int figure);
+    void build_credits();
+    const HeroTemplate* hero_template(uint32_t hero_class) const;
+
+    Look look_;
+    FontCache& fonts_;
+    FrontendData data_;
+    FrontendAssets* assets_ = nullptr;
+    std::unique_ptr<Ui> ui_;
+    std::unique_ptr<Ui> dialog_ui_;  // eigene Druckverfolgung der Abfrage über dem Bildschirm
+    UiSettings settings_;
+    UiSettings edit_;
+    std::string display_info_;
+    Screen screen_ = Screen::Main;
+    std::vector<FrontendEvent> events_;
+    double clock_ = 0;
+    double screen_since_ = 0;
+    int selected_ = -1;          // Tastaturwahl im Menü
+    bool quit_dialog_ = false;
+    bool quit_fresh_ = false;    // Abfrage in diesem Bild geöffnet (Esc nicht doppelt auswerten)
+    int quit_question_ = 1;
+    uint32_t rng_ = 0x5ac7ed;
+    float last_scale_ = 0;
+    // Heldenwahl
+    bool hero_uw_ = false;
+    bool hero_ref_ = true;
+    std::vector<FigureDef> figures_sacred_, figures_gold_;
+    int chosen_ = -1;
+    int hovered_figure_ = -1;
+    double hover_since_ = 0;
+    bool voice_playing_ = false;
+    int difficulty_ = 0;
+    // Laden
+    float progress_ = 0;
+    int loading_image_ = 0;
+    // Optionen
+    int combo_res_ = 0, combo_mode_ = 0, combo_scale_ = 0;
+    // Abspann
+    struct CreditLine {
+        std::string text;
+        bool heading = false;
+    };
+    std::vector<CreditLine> credits_;
+    double credits_start_ = 0;
+    // Wasser je Bildschirm
+    MenuWater water_main_, water_choice_;
+    std::vector<MenuEntry> main_, multi_, extras_;
+};
+
+// Auflösungen der Optionsseite und Werte der Oberflächengröße (eigene Festlegung).
+const std::vector<std::pair<int, int>>& option_resolutions();
+struct UiScaleChoice {
+    float max_scale;
+    bool integer;
+    const char* label;
+};
+const std::vector<UiScaleChoice>& option_ui_scales();
+
+}  // namespace sacred

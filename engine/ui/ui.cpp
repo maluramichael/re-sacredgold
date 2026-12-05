@@ -1,0 +1,181 @@
+#include "ui/ui.h"
+
+#include <cmath>
+
+#include "assets/texture.h"
+#include "gfx/renderer.h"
+
+namespace sacred {
+namespace {
+
+// Einträge der Interface-Bildtabelle (VA 0x9ECEB0 + 0x54 * Nummer), am 05.12.2026 an der GOG-Exe gelesen.
+// Werte unverändert aus der Exe (links, oben, rechts, unten); die Zuordnung zu Knöpfen, Rahmen und Reglern
+// folgt OpenSacred docs/re/menus.md ("The choice of the hero", "The options window").
+const UiPiece kPieces[] = {
+    {262, "GUI_MAIN_12.TGA", 121, 1, 150, 37},   // Regler: Knauf
+    {263, "GUI_MAIN_12.TGA", 1, 1, 37, 37},      // Regler: "-"
+    {264, "GUI_MAIN_12.TGA", 40, 1, 77, 37},     // Regler: Schiene
+    {265, "GUI_MAIN_12.TGA", 80, 1, 119, 37},    // Regler: "+"
+    {272, "GUI_MAIN_12.TGA", 1, 77, 35, 112},    // Haken aus (blaue Kugel)
+    {276, "GUI_MAIN_12.TGA", 147, 57, 188, 98},  // Auswahlecken
+    {277, "GUI_MAIN_12.TGA", 147, 98, 188, 57},
+    {278, "GUI_MAIN_12.TGA", 188, 57, 147, 98},
+    {279, "GUI_MAIN_12.TGA", 188, 98, 147, 57},
+    {280, "GUI_MAIN_12.TGA", 1, 39, 45, 75},     // Knopf links
+    {281, "GUI_MAIN_12.TGA", 47, 39, 84, 75},    // Knopf Mitte (gestreckt)
+    {282, "GUI_MAIN_12.TGA", 88, 39, 133, 75},   // Knopf rechts
+    {294, "GUI_MAIN_12.TGA", 173, 1, 204, 17},   // Trennleiste Mitte
+    {296, "GUI_MAIN_12.TGA", 152, 19, 183, 35},  // Trennleiste links
+    {297, "GUI_MAIN_12.TGA", 185, 19, 216, 35},  // Trennleiste rechts
+    {310, "GUI_MAIN_12.TGA", 148, 223, 188, 254},  // Rahmen: Seite links
+    {311, "GUI_MAIN_12.TGA", 190, 178, 221, 221},  // Rahmen: Kante oben
+    {312, "GUI_MAIN_12.TGA", 173, 223, 148, 254},  // Rahmen: Seite rechts (gespiegelt)
+    {313, "GUI_MAIN_12.TGA", 190, 209, 221, 178},  // Rahmen: Kante unten (gespiegelt)
+    {314, "GUI_MAIN_12.TGA", 223, 178, 254, 221},  // Rahmen: Krone oben links
+    {315, "GUI_MAIN_12.TGA", 254, 178, 223, 221},  // Krone oben rechts
+    {316, "GUI_MAIN_12.TGA", 223, 221, 254, 178},  // Krone unten links
+    {317, "GUI_MAIN_12.TGA", 254, 221, 223, 178},  // Krone unten rechts
+    {318, "GUI_MAIN_12.TGA", 148, 178, 188, 221},  // Ecke oben links
+    {319, "GUI_MAIN_12.TGA", 188, 178, 148, 221},  // Ecke oben rechts
+    {320, "GUI_MAIN_12.TGA", 148, 221, 188, 178},  // Ecke unten links
+    {321, "GUI_MAIN_12.TGA", 188, 221, 148, 178},  // Ecke unten rechts
+    {323, "GUI_MAIN_12.TGA", 220, 58, 254, 93},    // Haken an (Kugel mit Haken)
+    {324, "GUI_MAIN_12.TGA", 66, 218, 105, 254},   // Klappliste: Knopf links
+    {325, "GUI_MAIN_12.TGA", 66, 180, 105, 216},   // Klappliste: Knopf rechts
+    {331, "GUI_MAIN_13.TGA", 1, 118, 31, 143},     // Eingabefeld: Wappen links
+    {333, "GUI_MAIN_13.TGA", 33, 118, 63, 143},    // Eingabefeld: Mitte
+    {334, "GUI_MAIN_13.TGA", 66, 118, 97, 143},    // Eingabefeld: rechts
+    {342, "GUI_MAIN_13.TGA", 165, 63, 196, 94},    // Titelleiste links
+    {343, "GUI_MAIN_13.TGA", 66, 63, 97, 94},      // Titelleiste Mitte
+    {344, "GUI_MAIN_13.TGA", 198, 63, 229, 94},    // Titelleiste rechts
+};
+
+}  // namespace
+
+float UiPiece::width() const { return r >= l ? r - l + 1 : l - (r + 1); }
+float UiPiece::height() const { return b >= t ? b - t + 1 : t - (b + 1); }
+
+const UiPiece* UiImages::piece(int index) {
+    for (const UiPiece& p : kPieces)
+        if (p.index == index) return &p;
+    return nullptr;
+}
+
+bool UiImages::load(const TextureArchive& tex, Renderer& r) {
+    bool ok = true;
+    for (const UiPiece& p : kPieces) {
+        if (atlases_.count(p.atlas)) continue;
+        const int i = tex.find(p.atlas);
+        TextureId id = 0;
+        if (i >= 0) id = r.create_texture(tex.decode(uint32_t(i)));
+        if (!id) ok = false;
+        atlases_[p.atlas] = id;
+    }
+    return ok;
+}
+
+TextureId UiImages::atlas(const char* name) const {
+    auto it = atlases_.find(name);
+    return it == atlases_.end() ? 0 : it->second;
+}
+
+void Ui::begin(Renderer* r, const UiScale& scale, const UiInput& in) {
+    r_ = r;
+    scale_ = scale;
+    in_ = in;
+    click_used_ = false;
+    popup_blocks_ = popup_ != 0;
+    if (!in_.mouse_down && !in_.mouse_released) active_ = 0;
+}
+
+bool Ui::hover(const RectF& v, Anchor a) const {
+    if (!mouse_known()) return false;
+    const RectF s = scale_.place(v, a);
+    return in_.mouse_x >= s.x && in_.mouse_x < s.x + s.w && in_.mouse_y >= s.y && in_.mouse_y < s.y + s.h;
+}
+
+float Ui::mouse_vx() const {
+    float vx = 0, vy = 0;
+    scale_.to_virtual(in_.mouse_x, in_.mouse_y, vx, vy);
+    return vx;
+}
+
+float Ui::mouse_vy() const {
+    float vx = 0, vy = 0;
+    scale_.to_virtual(in_.mouse_x, in_.mouse_y, vx, vy);
+    return vy;
+}
+
+void Ui::fill(const RectF& v, uint32_t color, Anchor a, BlendMode blend) {
+    if (r_) r_->fill_rect(scale_.place(v, a), color, blend);
+}
+
+void Ui::image(TextureId tex, const RectI& src, const RectF& v, uint32_t color, Anchor a, BlendMode blend) {
+    if (r_ && tex) r_->draw_sprite(tex, src, scale_.place(v, a), color, blend);
+}
+
+void Ui::piece(int index, float x, float y, float w, float h, uint32_t color, BlendMode blend) {
+    if (!r_ || !images_) return;
+    const UiPiece* p = UiImages::piece(index);
+    if (!p) return;
+    const TextureId tex = images_->atlas(p->atlas);
+    if (!tex) return;
+    if (w <= 0) w = p->width();
+    if (h <= 0) h = p->height();
+    const RectF s = scale_.place(RectF{x, y, w, h});
+    // Texturkoordinaten wie das Original: links/256 .. (rechts + 1)/256 + 1/512; gespiegelt, wenn rechts < links.
+    const float u0 = p->l / 256.0f, v0 = p->t / 256.0f;
+    const float u1 = (p->r + 1) / 256.0f + 1.0f / 512.0f, v1 = (p->b + 1) / 256.0f + 1.0f / 512.0f;
+    // Normal gerichtete Stücke enden am Rand des letzten Texels (kein halber Texel des Nachbarn).
+    const float uu1 = p->r >= p->l ? (p->r + 1) / 256.0f : u1;
+    const float vv1 = p->b >= p->t ? (p->b + 1) / 256.0f : v1;
+    Vertex q[6];
+    auto set = [&](Vertex& vt, float px, float py, float u, float vv) {
+        vt.x = px;
+        vt.y = py;
+        vt.z = 0;
+        vt.u = u;
+        vt.v = vv;
+        vt.color = color;
+    };
+    set(q[0], s.x, s.y, u0, v0);
+    set(q[1], s.x + s.w, s.y, uu1, v0);
+    set(q[2], s.x + s.w, s.y + s.h, uu1, vv1);
+    q[3] = q[0];
+    q[4] = q[2];
+    set(q[5], s.x, s.y + s.h, u0, vv1);
+    r_->draw_triangles(tex, q, 6, blend, DepthMode::Off);
+}
+
+void Ui::text(const std::string& s, const TextStyle& st, float vx, float vbaseline, TextAlign align, float alpha,
+              Anchor a) {
+    if (!r_) return;
+    const RectF p = scale_.place(RectF{vx, vbaseline, 0, 0}, a);
+    text_.draw(r_, s, st, scale_.scale, p.x, std::floor(p.y + 0.5f), align, alpha);
+}
+
+float Ui::text_width(const std::string& s, const TextStyle& st) {
+    return text_.width(s, st, scale_.scale) / scale_.scale;
+}
+
+float Ui::cap_height(const TextStyle& st) {
+    return float(text_.font(st, scale_.scale).cap_height()) / scale_.scale;
+}
+
+Image make_soft_rect(int w, int h, float edge) {
+    Image img(w, h);
+    auto ramp = [](float d) {  // d: Abstand vom Rand in Bruchteilen, 0 außen .. 1 innen
+        d = d < 0 ? 0 : (d > 1 ? 1 : d);
+        return d * d * (3 - 2 * d);
+    };
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            const float fx = (std::fmin(float(x) + 0.5f, float(w) - float(x) - 0.5f)) / (float(w) * 0.5f * edge);
+            const float fy = (std::fmin(float(y) + 0.5f, float(h) - float(y) - 0.5f)) / (float(h) * 0.5f * edge);
+            const float a = ramp(fx) * ramp(fy);
+            img.at(x, y) = uint32_t(a * 255.0f + 0.5f) << 24 | 0x00ffffffu;
+        }
+    return img;
+}
+
+}  // namespace sacred

@@ -1,0 +1,92 @@
+#pragma once
+// Grafik der Menüs im Renderer: Hintergründe aus je 12 Kacheln (zu einem Bild von 1024x768 zusammengesetzt,
+// damit beim Skalieren keine Nähte an den Kachelgrenzen entstehen), Wasser- und Himmelstexturen, Ladebilder,
+// unscharfe Füllung für die Ränder breiter Bildschirme, Figuren der Heldenwahl. Alles wird beim ersten
+// Gebrauch geladen.
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "gfx/types.h"
+#include "model/raster.h"
+#include "ui/hero_figures.h"
+#include "ui/ui.h"
+
+namespace sacred {
+
+class Vfs;
+class Renderer;
+class TextureArchive;
+class ModelPak;
+class TextureLookup;
+class ItemTable;
+
+enum Background : int {
+    kBgMainSacred,   // GUI_OPTION1..12
+    kBgMainUw,       // GUI_UW_OPTION1..12
+    kBgCharSacred,   // GUI_CHAR_01..12
+    kBgCharUw,       // GUI_UW_CHAR_01..12
+    kBgOptionsSacred,  // GUI_OPTION_BACKGROUND00..23 (Zeile, Spalte)
+    kBgOptionsUw,    // UW_OPTION_1_01..12
+    kBgCount
+};
+
+// Namen der zwölf Kacheln eines Hintergrunds, vier je Zeile von oben links.
+std::vector<std::string> background_tiles(int which);
+// Setzt zwölf Kacheln zu 1024x768 zusammen (fehlende bleiben durchsichtig). Kachel GUI_UW_OPTION12 wird
+// dabei undurchsichtig gemacht (docs/module-ui.md, Abweichungen).
+Image assemble_background(const TextureArchive& tex, int which, int* missing = nullptr);
+// Verkleinertes, unscharfes Bild für die Ränder (über dunklem Grund gemischt).
+Image make_backdrop(const Image& src, int w = 32, int h = 24);
+
+class FrontendAssets {
+public:
+    FrontendAssets(const Vfs& vfs, Renderer& r, const TextureArchive& tex);
+    ~FrontendAssets();
+
+    Renderer& renderer() { return r_; }
+    UiImages& images() { return images_; }
+
+    struct Picture {
+        TextureId tex = 0;
+        TextureId backdrop = 0;
+        int w = 0, h = 0;
+    };
+    const Picture& background(int which);
+    // Ladebild: underworld wählt LoadingUW0n.bmp, sonst loading<n>.bmp; index 0 oder 1.
+    const Picture& loading(bool underworld, int index);
+    // Texturen nach Namen aus texture.pak (Wasser, Himmel), 0 wenn er fehlt.
+    TextureId texture(const std::string& name);
+    TextureId glow() const { return glow_; }
+    TextureId edge() const { return edge_; }
+
+    // Figuren der Heldenwahl (gold: Tabelle der Exe, sonst die sechs des ersten Spiels).
+    void enable_figures(const ModelPak* models, TextureLookup* textures, const ItemTable* items);
+    bool figures_available() const { return models_ != nullptr; }
+    // Rendert die Figuren in zwei Bilder der Höhe target_h (Breite nach FigureCamera::target_aspect) und lädt
+    // sie hoch; lit_tex zeigt die beleuchteten, dark_tex die übrigen (vom Aufrufer abgedunkelt).
+    void render_figures(bool gold, double seconds, const std::vector<bool>& lit, int target_h, TextureId* lit_tex,
+                        TextureId* dark_tex, int* tex_w, int* tex_h);
+
+private:
+    Picture upload(const Image& img);
+
+    const Vfs& vfs_;
+    Renderer& r_;
+    const TextureArchive& tex_;
+    UiImages images_;
+    std::map<int, Picture> backgrounds_;
+    std::map<int, Picture> loading_;
+    std::map<std::string, TextureId> named_;
+    TextureId glow_ = 0, edge_ = 0;
+    const ModelPak* models_ = nullptr;
+    TextureLookup* lookup_ = nullptr;
+    const ItemTable* items_ = nullptr;
+    std::unique_ptr<HeroFigures> figures_[2];
+    RenderTarget rt_lit_, rt_dark_;
+    TextureId lit_tex_ = 0, dark_tex_ = 0;
+    int rt_w_ = 0, rt_h_ = 0;
+};
+
+}  // namespace sacred
