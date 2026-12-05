@@ -1,0 +1,27 @@
+# Bricht ab, wenn zwei Header unter engine/ denselben Typnamen auf oberster Ebene definieren.
+#   pwsh -File tools/check-names.ps1
+# Hintergrund: Alle Module liegen im namespace sacred. Zwei verschiedene Klassen gleichen Namens verletzen die
+# One-Definition-Rule, der Linker meldet das bei Klassen und Inline-Funktionen nicht und nimmt still eine der beiden
+# (so stürzte die Heldenwahl ab: RasterVertex in engine/model und engine/world, behoben in d272186).
+# Geprüft werden Definitionen in Spalte 0 von Headern (struct/class/enum/union Name { oder :). Verschachtelte Typen
+# (eingerückt) und Typen in .cpp-Dateien (anonyme Namensräume) sind ausgenommen.
+$ErrorActionPreference = "Stop"
+$repo = Split-Path -Parent $PSScriptRoot
+$pattern = '^(?:struct|class|union|enum(?:\s+class)?)\s+([A-Za-z_][A-Za-z0-9_]*)\s*(?:final\s*)?[:{]'
+$seen = @{}
+Get-ChildItem (Join-Path $repo "engine") -Recurse -Filter *.h | ForEach-Object {
+	$rel = $_.FullName.Substring($repo.Length + 1).Replace('\', '/')
+	foreach ($line in Get-Content $_.FullName) {
+		if ($line -match $pattern) {
+			$name = $Matches[1]
+			if (-not $seen.ContainsKey($name)) { $seen[$name] = New-Object System.Collections.Generic.List[string] }
+			if (-not $seen[$name].Contains($rel)) { $seen[$name].Add($rel) }
+		}
+	}
+}
+$dups = $seen.GetEnumerator() | Where-Object { $_.Value.Count -gt 1 } | Sort-Object Name
+if ($dups) {
+	foreach ($d in $dups) { Write-Host "  $($d.Name): $($d.Value -join ', ')" }
+	throw "gleiche Typnamen in mehreren Headern (ODR-Gefahr im namespace sacred), bitte umbenennen"
+}
+Write-Host "Typnamen eindeutig ($($seen.Count) Typen in Headern)"
