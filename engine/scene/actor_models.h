@@ -13,7 +13,10 @@
 #include <string>
 #include <unordered_map>
 
+#include "game/actors.h"
+#include "game/combat.h"
 #include "model/grn.h"
+#include "gamedata/motions.h"
 #include "model/mdl.h"
 #include "scene/scene_model.h"
 
@@ -26,6 +29,8 @@ struct ActorModel {
     double used = 0;   // Zeit der letzten Benutzung (Sekunden)
     bool failed = false;
     bool static_posed = false;  // in Ruhelage gestellt (Objekte ohne Bewegung): nicht jedes Bild neu
+    int entry = -1;             // Eintrag in models.pak (für die Kampfbewegungen)
+    std::unordered_map<int, std::shared_ptr<const GrnFile>> fight;  // Platz -> Bewegung (nullptr: fehlt)
 };
 
 struct ActorModelStats {
@@ -48,6 +53,19 @@ public:
     const ActorModelStats& stats() const { return stats_; }
     bool has(const std::string& name) const;
 
+    // Kampfbewegungen (docs/module-combat.md, Plätze nach OpenSacred docs/re/motions.md "The slots of the
+    // actions" und fight.md): Kampfhaltung 14 + c (sonst 14), Angriff 79 + 5c (fehlt er: 89, 84, 79; Klasse 13:
+    // 241, 14 wie 12), Treffer 175, Tod der Platz der Variante (173, 174, 228; fehlt er: 174, 173), Laufen wie
+    // oben. nullptr, wenn das Modell keinen passenden Platz hat.
+    std::shared_ptr<const GrnFile> fight_motion(ActorModel& am, game::FightMotion kind, int weapon_class, int variant);
+    // Dauer und Zeitpunkte einer Kampfbewegung für ein Modell (lädt nur die Bewegung, nicht das Modell):
+    // Dauer aus der Granny-Datei, Trefferzeitpunkt, Eigenfaktor und Fußzeitpunkte aus MOTIONS.PAK (Satz =
+    // Ordinalzahl der Bewegung). Tod mit Variante 228 ist nur gültig, wenn das Modell den Platz hat.
+    game::MotionTiming fight_timing(const std::string& model, game::FightMotion kind, int weapon_class, int variant);
+    void set_motion_table(const MotionTable* t) { motion_table_ = t; }
+    // Platz, den fight_motion für das Modell wählt (-1 keiner), für Tests und Log.
+    int fight_slot(const MdlEntry& e, game::FightMotion kind, int weapon_class, int variant) const;
+
 private:
     ActorModel* load(const std::string& key, const std::string& name, double now);
     std::shared_ptr<const GrnFile> motion(const MdlEntry& e, const int* slots, int n);
@@ -59,7 +77,13 @@ private:
     int loads_this_frame_ = 0;
     std::unordered_map<std::string, ActorModel> models_;
     std::unordered_map<int, std::weak_ptr<const GrnFile>> motions_;  // Eintrag -> geteilte Bewegung
+    const MotionTable* motion_table_ = nullptr;
+    std::unordered_map<std::string, game::MotionTiming> timings_;
     ActorModelStats stats_;
 };
+
+// Abfrage der Kampfbewegungen für game::Combat::set_motion_lookup: Modell des Typs aus ActorTypes, Zeiten aus
+// fight_timing. models und types müssen länger leben als der Kampf.
+game::MotionLookup fight_motion_lookup(ActorModels& models, game::ActorTypes& types);
 
 }  // namespace sacred::scene

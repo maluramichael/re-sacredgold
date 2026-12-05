@@ -111,6 +111,7 @@ struct Creature {
     bool goto_pending = false;
     double goto_x = 0, goto_y = 0;
     bool scripted = false;     // läuft einen Skriptweg: eigene Entscheidungen ruhen bis zum Ziel
+    bool fighting = false;     // im Kampf oder tot (game/combat.h): Entscheidungen der KI ruhen, der Kampf führt
 
     int cell_x() const { return unit_to_cell(x); }
     int cell_y() const { return unit_to_cell(y); }
