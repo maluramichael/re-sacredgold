@@ -241,8 +241,11 @@ void draw_menu_item(Ui& ui, const std::string& text, float cx, float cy, const M
         st.color = 0xff8c8070u;
         st.color_bottom = 0xff4c4438u;
     }
+    // Grundlinie 2 Pixel über der Mitte der Großbuchstaben: in Bildern des Originals 2.28 (Hauptmenü, Video
+    // VRN2OlSrp4s, 960x720) stehen alle Zeilen 1,4 bis 2,3 Pixel höher als mit cy + cap / 2 (docs/module-ui.md).
     const float cap = ui.cap_height(st);
-    ui.text(text, st, cx, std::floor(cy + cap / 2 + 0.5f), TextAlign::Center, look.alpha * (look.enabled ? 1.0f : 0.7f));
+    ui.text(text, st, cx, std::floor(cy + cap / 2 + 0.5f) - 2.0f, TextAlign::Center,
+            look.alpha * (look.enabled ? 1.0f : 0.7f));
 }
 
 }  // namespace sacred
