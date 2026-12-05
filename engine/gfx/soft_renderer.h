@@ -44,6 +44,14 @@ public:
     void draw_triangles(TextureId tex, const Vertex* v, int count, BlendMode blend = BlendMode::Opaque,
                         DepthMode depth = DepthMode::TestWrite) override;
     void present_image(const Image& img) override;
+    void set_alpha_test(bool on, uint8_t ref = 0x40) override {
+        alpha_test_ = on;
+        alpha_ref_ = ref;
+    }
+    bool update_texture_region(TextureId id, int x, int y, const Image& img) override;
+    void draw_triangles_masked(TextureId tex, TextureId mask, const Vertex2* v, int count,
+                               BlendMode blend = BlendMode::Alpha, DepthMode depth = DepthMode::Off) override;
+    int max_texture_size() const override { return 4096; }
 
     // Bildspeicher und Z-Puffer (für Tests).
     const Image& target() const { return target_; }
@@ -57,7 +65,8 @@ private:
     };
     const Tex* tex(TextureId id) const;
     void resize_target(int w, int h);
-    void triangle(const Vertex& a, const Vertex& b, const Vertex& c, const Tex* t, BlendMode blend, DepthMode depth);
+    void triangle(const Vertex2& a, const Vertex2& b, const Vertex2& c, const Tex* t, const Tex* mask, BlendMode blend,
+                  DepthMode depth);
 
     Window* window_ = nullptr;
     DisplaySettings display_;
@@ -66,6 +75,8 @@ private:
     std::vector<Tex> textures_;  // Kennung = Index + 1
     RectI clip_;
     TextureFilter filter_ = TextureFilter::Linear;
+    bool alpha_test_ = false;
+    uint8_t alpha_ref_ = 0x40;
 };
 
 // Mischformeln des Software-Pfads, einzeln für Tests. Kanäle 0..255, Ergebnis-Alpha 255.

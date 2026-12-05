@@ -57,6 +57,32 @@ public:
     virtual void draw_triangles(TextureId tex, const Vertex* v, int count, BlendMode blend = BlendMode::Opaque,
                                 DepthMode depth = DepthMode::TestWrite) = 0;
 
+    // Erweiterungen für die Welt (Paket game, docs/module-game.md "Integration"). Beide Umsetzungen
+    // überschreiben sie; die Vorgaben hier halten fremde Unterklassen übersetzbar.
+    //
+    // Alphatest wie das Original für Sprites und Modelle (OpenSacred docs/re/drawing.md "Blending": Referenz
+    // 0x40, Vergleich GREATER): Pixel, deren Alpha nach Texel mal Eckfarbe ref oder weniger ist, entfallen
+    // ganz, auch für den Z-Puffer. begin_frame schaltet ihn aus.
+    virtual void set_alpha_test(bool on, uint8_t ref = 0x40) {
+        (void)on;
+        (void)ref;
+    }
+    // Teilbereich einer Textur ersetzen (img liegt mit der oberen linken Ecke bei x, y und muss ganz
+    // hineinpassen). Für Seitentexturen, in denen viele kleine Bilder liegen. false: nicht möglich.
+    virtual bool update_texture_region(TextureId id, int x, int y, const Image& img) {
+        (void)id;
+        (void)x;
+        (void)y;
+        (void)img;
+        return false;
+    }
+    // Dreiecke mit zwei Texturen: Farbe = tex(u, v) * Eckfarbe, Alpha = mask(u2, v2).Alpha * Eckalpha.
+    // Vorgabe: ohne Maske über draw_triangles (Alpha dann aus tex).
+    virtual void draw_triangles_masked(TextureId tex, TextureId mask, const Vertex2* v, int count,
+                                       BlendMode blend = BlendMode::Alpha, DepthMode depth = DepthMode::Off);
+    // Größte Texturkante, die create_texture annimmt.
+    virtual int max_texture_size() const { return 2048; }
+
     // Bequemlichkeit, auf den beiden obigen aufgebaut.
     void fill_rect(const RectF& dst, uint32_t color, BlendMode blend = BlendMode::Alpha);
     void draw_texture(TextureId tex, float x, float y, uint32_t color = 0xffffffffu,
