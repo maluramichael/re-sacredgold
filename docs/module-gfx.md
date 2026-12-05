@@ -67,6 +67,12 @@ Gemeinsame Regeln beider Pfade (Kopf von `soft_renderer.h`):
 - **Sprites und Schriften.** Oberflächentexturen werden mit `Linear` skaliert, bei ganzzahligem Faktor wahlweise `Point`. TTF-Schriften aus `font/` werden in der Zielgröße (virtuelle Größe x Faktor) gerastert, nicht hochskaliert (Meilenstein 10).
 - **Optionsmenü.** Auflösung, Fenster/randlos/exklusiv, VSync, Oberflächengröße; `apply_display` wechselt ohne Neustart. Speichern in einer eigenen Einstellungsdatei (Meilenstein 13/14).
 
+## Fenster: Alt+Enter, Maus einfangen, Hintergrundmodus
+
+- Alt+Enter (`engine/platform/window.cpp`, WM_SYSKEYDOWN mit Bit 29) schaltet zwischen Fenster und Vollbild um und setzt Enter dabei nicht als gedrückt, sonst löste es im Menü die gewählte Schaltfläche aus. Die Spielschale (`app/game_shell.cpp`) schreibt den neuen Modus wie die Optionen nach `sacred.ini`, der nächste Start beginnt so. Test `window_alt_enter_and_capture`.
+- Maus einfangen (`Window::set_mouse_capture`, ClipCursor auf die Zeichenfläche, Vorbild re-gruntz): nur im laufenden Spiel (State::Playing), nicht in Menüs und nicht im Esc-Menü; eingefangen erst nach einem Klick ins Fenster, freigegeben bei Fokusverlust (Alt+Tab), Größen- und Lageänderungen ziehen den Rahmen nach. Im Hintergrundmodus nie.
+- Hintergrundmodus (`core/background.h`): Fenster minimiert ohne Fokus; `Window::minimized()` meldet dann false, damit D3D9 und Software-Renderer weiterzeichnen und `-shot` ein Bild hat. Größenwechsel am minimierten Fenster über SetWindowPlacement, ohne es hochzuholen.
+
 ## Messwerte
 
 Entwicklungsrechner, NVIDIA GeForce RTX 3090, Windows 11 über Remotedesktop (Desktop 1814x790), `sacred.exe -preview gfx` (Gelände aus 392 Dreiecken, zwei Flächen und Fächer mit Z, fünf additive Lichter, drei Alpha-Sprites, Oberfläche mit 30 Sprites und Clipping), Bilder pro Sekunde aus dem Log:
