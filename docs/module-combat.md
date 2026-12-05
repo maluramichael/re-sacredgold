@@ -12,7 +12,7 @@ Stand 05.12.2026, GOG 2.28. Der Held greift per Linksklick eine feindliche Kreat
 | `engine/scene/actor_models.h/.cpp` | erweitert: Kampfbewegungen je Modell (`fight_motion`, `fight_slot`), Dauer und Zeitpunkte (`fight_timing`) aus Granny-Datei und MOTIONS.PAK, `fight_motion_lookup` für `Combat::set_motion_lookup` |
 | `engine/scene/actor_scene.cpp` | erweitert: Held und Kreaturen spielen die Kampfpose statt Stehen, Gehen, Laufen |
 | `app/combat_view.h/.cpp` | `CombatView`: Klick auf einen Gegner, Töne der Ereignisse, Schadenszahlen |
-| `tests/test_combat.cpp` | 8 Fälle, 62 Prüfungen |
+| `tests/test_combat.cpp` | 8 Fälle, 49 Prüfungen (7 mit Spieldaten) |
 
 `engine/game` bleibt ohne Windows-Header; der ganze Kampf läuft im Test ohne Fenster mit festem Zufallsstart.
 
