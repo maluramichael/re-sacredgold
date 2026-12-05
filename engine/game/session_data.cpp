@@ -1,6 +1,5 @@
-// Teile der Spielsitzung, die gamedata/gamedata.h brauchen. Getrennt von session.cpp, weil gamedata/items.h und
-// world/tables.h (über game/sector_store.h) beide eine Struktur sacred::ItemType bestimmen und nicht in dieselbe
-// Übersetzungseinheit dürfen.
+// Teile der Spielsitzung, die gamedata/gamedata.h brauchen. Getrennt von session.cpp, damit session.h die Tabellen
+// nur vorwärts nennt (kurze Übersetzung der Pakete, die die Sitzung einbinden).
 #include "game/session_data.h"
 
 #include "assets/vfs.h"

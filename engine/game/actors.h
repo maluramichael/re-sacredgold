@@ -47,6 +47,7 @@ struct ActorType {
     uint16_t speed_walk = 100;  // Creature.pak +0x26 (ohne Satz 100)
     uint16_t speed_run = 200;   // Creature.pak +0x28 (ohne Satz 200)
     float angle = 0;            // Items.pak +0x57, Blickwinkel beim Erzeugen eines Objekts
+    uint32_t texture = 0;       // Items.pak +0x08, texture.pak-Satz des Modells (0 keiner)
 };
 
 // Typdaten für Kreaturen und Objekte, zwischengespeichert je Typ.

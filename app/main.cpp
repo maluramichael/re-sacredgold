@@ -1,8 +1,9 @@
 // sacred.exe: eigenständige Engine für Sacred Gold (Ascaron, 2004/2005), liest die Original-Spieldaten.
 // Liegt im Spielverzeichnis oder bekommt es per -data <pfad>.
 //   sacred.exe [-data <spielverzeichnis>] [-mods <ordner>] [-res 1280x720] [-quit <sekunden>]
-//              [-shot <datei.bmp> [-shot-at <sekunden>]] [-preview <name> ...]
-// Bis das Spiel steht, startet eine Prüfansicht (preview.h, Vorgabe "textures"). "-preview help" listet alle.
+//              [-shot <datei.bmp> [-shot-at <sekunden>]] [-preview <name> ...] [-script "..."]
+// Ohne -preview startet die Spielsitzung (game_shell.h: Logos, Menü, Heldenwahl, Laden, Intro, Spiel); -preview
+// <name> startet eine Prüfansicht der Pakete (preview.h). "-preview help" listet alle.
 #include <windows.h>
 
 #include <exception>
@@ -12,6 +13,7 @@
 #include "assets/vfs.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game_shell.h"
 #include "preview.h"
 
 namespace sacred {
@@ -33,6 +35,7 @@ int run(const Options& opt) {
     Vfs vfs(game, mods);
     log_line("Spielverzeichnis: %s", game.c_str());
     for (const std::string& r : vfs.roots()) log_line("Datenwurzel: %s", r.c_str());
+    if (!arg_value("-preview")) return run_game_shell(opt, vfs);
 
     std::string list;
     for (const PreviewRegistry::Entry& e : PreviewRegistry::all()) {

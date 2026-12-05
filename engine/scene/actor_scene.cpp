@@ -10,9 +10,58 @@
 namespace sacred::scene {
 namespace {
 
+// OpenSacred docs/re/drawing.md "Buildings: masks and layers" (dort am Code gelesen, 0x62BAD0, 0x416570): die
+// Objekte der Ebene 0 zeichnet das Original immer; die eines Stockwerks n eines Gebäudes nur, wenn der Zustand des
+// Gebäudes (ein Bit) die Ebene n zeigt (Index des niedrigsten Bits), oder bei einem offenen Gebäude (Flag 0x400)
+// immer. So bleiben Novizen und Möbel in der Kapelle verborgen, solange der Held draußen ist.
+bool layer_shown(game::GameSession& s, int cx, int cy, int floor) {
+    if (floor <= 0) return true;
+    const game::BuildingRef b = s.terrain().building(cx, cy);
+    if (!b.valid) return true;
+    if (b.flags & 0x400u) return true;
+    const uint16_t state = s.game().building_state(b.index);
+    int layer = 0;
+    while (layer < 16 && !(state & (1u << layer))) ++layer;
+    return layer == floor;
+}
+
 bool on_screen(const game::View& v, double wx, double wy, double margin) {
     const double sx = v.screen_x(wx), sy = v.screen_y(wy);
     return sx > -margin && sy > -margin && sx < v.width + margin && sy < v.height + margin * 2;
+}
+
+// Ein Zeichenauftrag: Pose (mit Bewegung zur Zeit t, ohne Bewegung einmal die Ruhelage) und Modell an seinem Fuß.
+struct Placement {
+    ActorModel* am = nullptr;
+    std::shared_ptr<const GrnFile> motion;
+    bool still = false;  // Objekt ohne Bewegung
+    float t = 0;
+    double fx = 0, fy = 0, height = 0, a = 1, b = 0;
+    int texture = -1;    // Items.pak +0x08 als Rückfall
+    int cx = 0, cy = 0;
+};
+
+SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* lookup, TexturePages* pages) {
+    SceneObject o;
+    o.cx = p.cx;
+    o.cy = p.cy;
+    o.draw = [p, v, lookup, pages](Renderer& r) {
+        SceneModel& m = *p.am->model;
+        if (p.still) {
+            if (!p.am->static_posed) {
+                m.set_motion(nullptr);
+                m.pose(0);
+                p.am->static_posed = true;
+            }
+        } else {
+            m.set_motion(p.motion);
+            m.pose(p.t);
+            p.am->static_posed = false;
+        }
+        m.texture_override = p.texture;
+        m.draw(r, v, p.fx, p.fy, p.height, p.a, p.b, *lookup, *pages);
+    };
+    return o;
 }
 
 }  // namespace
@@ -42,62 +91,56 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
     const double margin = 400.0 * v.zoom;
     TextureLookup* lookup = &lookup_;
     TexturePages* pages = &pages_;
+    auto tex_of = [](const game::ActorType& t) { return t.texture ? int(t.texture) : -1; };
 
-    // Held: Modell der Klasse, Stehen und Laufen (Plätze 1 und 40 der Reihen, wie -preview game).
+    // Held: Modell der Klasse, Stehen und Laufen (erste belegte Plätze der Reihen, wie -preview game 1 und 40).
     {
         const game::Hero& h = s_.game().hero();
-        ActorModel* am = models_.get(s_.hero_setup().model, now);
-        if (am && am->model) {
-            const double fx = game::units_to_px_x(h.x, h.y), fy = game::units_to_px_y(h.x, h.y);
-            const double height = s_.game().hero_height();
-            double a = 1, b = 0;
-            game::grid_dir_to_model(h.dir_x, h.dir_y, a, b);
-            std::shared_ptr<const GrnFile> m = h.gait == game::Gait::Run ? am->run : am->stand;
-            const float t = float(h.clip_time);
-            SceneObject o;
-            o.cx = h.cell_x();
-            o.cy = h.cell_y();
-            o.draw = [am, m, t, v, fx, fy, height, a, b, lookup, pages](Renderer& r) {
-                am->model->set_motion(m);
-                am->model->pose(t);
-                am->static_posed = false;
-                am->model->draw(r, v, fx, fy, height, a, b, *lookup, *pages);
-            };
-            out.push_back(std::move(o));
+        Placement p;
+        p.am = models_.get(s_.hero_setup().model, now);
+        if (p.am && p.am->model) {
+            p.fx = game::units_to_px_x(h.x, h.y);
+            p.fy = game::units_to_px_y(h.x, h.y);
+            p.height = s_.game().hero_height();
+            game::grid_dir_to_model(h.dir_x, h.dir_y, p.a, p.b);
+            p.motion = h.gait == game::Gait::Run ? p.am->run : p.am->stand;
+            p.t = float(h.clip_time);
+            p.texture = tex_of(s_.types().get(int32_t(s_.hero_setup().hero_class)));
+            p.cx = h.cell_x();
+            p.cy = h.cell_y();
+            out.push_back(make_object(p, v, lookup, pages));
         }
     }
 
     if (draw_creatures) {
         for (const game::Creature& c : s_.population().creatures()) {
             if (c.gone) continue;
-            const double fx = game::units_to_px_x(c.x, c.y), fy = game::units_to_px_y(c.x, c.y);
-            if (!on_screen(v, fx, fy, margin) || !store.loaded(c.sector_x(), c.sector_y())) {
+            Placement p;
+            p.fx = game::units_to_px_x(c.x, c.y);
+            p.fy = game::units_to_px_y(c.x, c.y);
+            if (!on_screen(v, p.fx, p.fy, margin) || !store.loaded(c.sector_x(), c.sector_y()) ||
+                !layer_shown(s_, c.cell_x(), c.cell_y(), c.floor)) {
                 ++stats_.culled;
                 continue;
             }
-            ActorModel* am = models_.get(s_.types().get(c.type).model, now);
-            if (!am || !am->model) {
+            const game::ActorType& t = s_.types().get(c.type);
+            p.am = models_.get(t.model, now);
+            if (!p.am || !p.am->model) {
                 ++stats_.missing_models;
                 continue;
             }
-            std::shared_ptr<const GrnFile> m = c.stride == game::Stride::Run    ? (am->run ? am->run : am->walk)
-                                               : c.stride == game::Stride::Walk ? (am->walk ? am->walk : am->run)
-                                                                                : am->stand;
-            if (!m) m = am->stand;
-            const double height = terrain.stand_height(c.x, c.y, c.floor);
-            double a = 1, b = 0;
-            game::grid_dir_to_model(c.dir_x, c.dir_y, a, b);
-            const float t = float(c.clip_time + (c.stride == game::Stride::Stand ? c.clip_phase : 0.0));
-            SceneObject o;
-            o.cx = c.cell_x();
-            o.cy = c.cell_y();
-            o.draw = [am, m, t, v, fx, fy, height, a, b, lookup, pages](Renderer& r) {
-                am->model->set_motion(m);
-                am->model->pose(t);
-                am->static_posed = false;
-                am->model->draw(r, v, fx, fy, height, a, b, *lookup, *pages);
-            };
-            out.push_back(std::move(o));
+            ActorModel& am = *p.am;
+            p.motion = c.stride == game::Stride::Run    ? (am.run ? am.run : am.walk)
+                       : c.stride == game::Stride::Walk ? (am.walk ? am.walk : am.run)
+                                                        : am.stand;
+            if (!p.motion) p.motion = am.stand;
+            p.height = terrain.stand_height(c.x, c.y, c.floor);
+            game::grid_dir_to_model(c.dir_x, c.dir_y, p.a, p.b);
+            p.t = float(c.clip_time + (c.stride == game::Stride::Stand ? c.clip_phase : 0.0));
+            p.texture = tex_of(t);
+            p.cx = c.cell_x();
+            p.cy = c.cell_y();
+            out.push_back(make_object(p, v, lookup, pages));
             ++stats_.creatures;
         }
     }
@@ -105,36 +148,32 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
     if (draw_objects) {
         for (const game::WorldObject& ob : s_.population().objects()) {
             if (ob.gone) continue;
+            Placement p;
             const double ux = ob.has_point ? ob.px : ob.x, uy = ob.has_point ? ob.py : ob.y;
-            const double fx = game::units_to_px_x(ux, uy), fy = game::units_to_px_y(ux, uy);
-            if (!on_screen(v, fx, fy, margin) || !store.loaded(ob.sector_x(), ob.sector_y())) {
+            p.fx = game::units_to_px_x(ux, uy);
+            p.fy = game::units_to_px_y(ux, uy);
+            if (!on_screen(v, p.fx, p.fy, margin) || !store.loaded(ob.sector_x(), ob.sector_y()) ||
+                !layer_shown(s_, ob.cx, ob.cy, ob.floor)) {
                 ++stats_.culled;
                 continue;
             }
             const game::ActorType& t = s_.types().get(ob.type);
             if (t.category == 12) continue;  // Effekte: Partikel, kein Modell
-            ActorModel* am = models_.get(t.model, now);
-            if (!am || !am->model) {
+            p.am = models_.get(t.model, now);
+            if (!p.am || !p.am->model) {
                 ++stats_.missing_models;
                 continue;
             }
             // Standhöhe der Zelle auf ihrer Ebene (docs/02 §7.3: "at the object's height on its level").
-            const double height = terrain.stand_height(ob.x, ob.y, ob.floor);
-            double gx = 1, gy = 1, a = 1, b = 0;
+            p.height = terrain.stand_height(ob.x, ob.y, ob.floor);
+            double gx = 1, gy = 1;
             game::heading_to_grid(ob.heading, gx, gy);
-            game::grid_dir_to_model(gx, gy, a, b);
-            SceneObject o;
-            o.cx = ob.cx;
-            o.cy = ob.cy;
-            o.draw = [am, v, fx, fy, height, a, b, lookup, pages](Renderer& r) {
-                if (!am->static_posed) {
-                    am->model->set_motion(nullptr);
-                    am->model->pose(0);
-                    am->static_posed = true;
-                }
-                am->model->draw(r, v, fx, fy, height, a, b, *lookup, *pages);
-            };
-            out.push_back(std::move(o));
+            game::grid_dir_to_model(gx, gy, p.a, p.b);
+            p.still = true;
+            p.texture = tex_of(t);
+            p.cx = ob.cx;
+            p.cy = ob.cy;
+            out.push_back(make_object(p, v, lookup, pages));
             ++stats_.objects;
         }
     }
