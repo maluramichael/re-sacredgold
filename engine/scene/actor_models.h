@@ -62,8 +62,9 @@ public:
     // oben. nullptr, wenn das Modell keinen passenden Platz hat.
     std::shared_ptr<const GrnFile> fight_motion(ActorModel& am, game::FightMotion kind, int weapon_class, int variant);
     // Dauer und Zeitpunkte einer Kampfbewegung für ein Modell (lädt nur die Bewegung, nicht das Modell):
-    // Dauer aus der Granny-Datei, Trefferzeitpunkt, Eigenfaktor und Fußzeitpunkte aus MOTIONS.PAK (Satz =
-    // Ordinalzahl der Bewegung). Tod mit Variante 228 ist nur gültig, wenn das Modell den Platz hat.
+    // Dauer aus der Granny-Datei, Trefferzeitpunkte, Eigenfaktor und Fußzeitpunkte aus MOTIONS.PAK (Satz =
+    // Ordinalzahl, Felder der MotionDesc +0x80..+0xA4), ohne Tabelle aus der MotionDesc in models.pak (dort bei den
+    // Angriffen leer). Tod mit Variante 228 ist nur gültig, wenn das Modell den Platz hat.
     game::MotionTiming fight_timing(const std::string& model, game::FightMotion kind, int weapon_class, int variant);
     void set_motion_table(const MotionTable* t) { motion_table_ = t; }
     // Platz, den fight_motion für das Modell wählt (-1 keiner), für Tests und Log.
