@@ -48,10 +48,12 @@ Abhängigkeiten nur von oben nach unten: `app` → `game`, `ui`, `audio`, `world
 |---|---|
 | `engine/core/` | `bytes.h` (ByteView, ByteReader), `file` (Datei lesen/schreiben, `RandomAccessFile`), `inflate` (Deflate, zlib-Rahmen), `image` (32-Bit-Bild, Mischen, BMP), `log` |
 | `engine/assets/` | `pak` (gemeinsamer Container), `texture` (TEX), `vfs` (Mod-Überlagerung) |
+| `engine/model/` | MDL-Container, Granny 1.2b (Skelett, Netze, Materialien, Spuren), Animation, CPU-Skinning, eigener Rasterizer für die Prüfansicht (`docs/module-model.md`) |
+| `engine/gamedata/` | `global.res` mit Hash, `Items.pak` mit Vererbung aus `Weapon.pak`, `Creature.pak`, `MOTIONS.PAK`, `sndProfiles.pak`, `Triggers.PAK`, `bin/*.bin`, Heldenvorlagen (`docs/module-gamedata.md`) |
 | `engine/platform/` | `window` (Win32-Fenster, Tasten, Maus, Ausgabe per GDI) |
 | `app/` | `sacred.exe`: Optionen `-data`, `-mods`, `-res`, `-quit`, `-shot`, `-shot-at`, `-preview <name>`. Prüfansichten der Pakete als `app/preview_<modul>.cpp`, registriert mit `SACRED_PREVIEW` (`app/preview.h`), z. B. `-preview textures -gallery 8000` |
 | `setup/` | `re-sacredgold-setup.exe` (Meilenstein 16, `docs/installer.md`): findet die Installation, prüft Hashes, installiert pro Benutzer |
-| `tests/` | `sacred_test.exe <spielverzeichnis> [filter]`: `test_core` (ohne Spieldaten), `test_assets` (alle Leser gegen alle Dateien), `test_setup` |
+| `tests/` | `sacred_test.exe <spielverzeichnis> [filter]`: `test_core` (ohne Spieldaten), `test_assets` (alle Leser gegen alle Dateien), `test_model`, `test_gamedata`, `test_setup` |
 
 ## Meilensteine
 
@@ -82,6 +84,8 @@ Jeder Meilenstein endet mit Bildern unter `~/.claude/screenshots/re-sacredgold/3
 | Nr | Stand |
 |---|---|
 | 1 | Texturen erledigt (05.12.2026): `sacred_test.exe` liest alle 15 PAK-Köpfe mit erwarteter Kennung, Version und Anzahl, entpackt alle 25.538 Texturen aus `texture.pak` und `texture03.pak` (25.309 Format 4, 227 Format 6, 2 leer) in 15 s. Prüfansicht `sacred.exe -preview textures -gallery <n>`, Bilder `m1-texturen-galerie.png`, `m1-texturen-kreaturen.png`, `m1-texturen-mix-atlanten.png`. Offen: `tiles.pak`, `mixed.pak` (gehören zu Meilenstein 2) |
+| 4 | Modelle lesbar und in der Prüfansicht animiert (05.12.2026): alle 4.993 Granny-Dateien in 1,5 s, Zählungen wie OpenSacred, `-preview model`, Bilder `m4-modell-*.png`. Offen: Einbau in die Welt, Animationsmischer, eingebettete Bink-Texturen (26 Modelle) |
+| 5 | erledigt (05.12.2026): alle Tabellen und 23.123 Texte lesbar in 0,1 s, Hashformel am Datensatz belegt, Vererbung der Waffentypen (19.783 belegte Typen), 8 Heldenvorlagen; Übersicht `sacred_test.exe <spiel> gamedata_overview`. Offen: Kennungskorrektur beim Vererben in Ghidra prüfen, Handkorrekturen des Clients an Item-Sätzen |
 | 16 | erledigt bis auf XP-Abnahme (05.12.2026): `re-sacredgold-setup.exe` aus re-silver übernommen und angepasst, erkennt GOG 2.28 per SHA256, still installiert, gestartet und deinstalliert auf dem Entwicklungsrechner (`docs/installer.md`). Offen: Lauf auf usagi, Fenster von Hand |
 
 ## Parallele Arbeit
