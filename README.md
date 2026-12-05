@@ -9,6 +9,12 @@ A from-scratch engine for Sacred Gold, the action RPG by Ascaron (2004/2005, Sac
 
 ## Status
 
+<!-- status:start -->
+**Features: 49 of 84 (58 %). Script records run in the game: 0 %.** Data 15/15, Graphics 8/16, Game 4/15, Rules 8/11, Interface 5/13, Sound 2/4, Movies 1/2, Extras 6/8. As of 2026-12-05 17:02, details in [docs/progress.md](docs/progress.md).
+
+![Progress](docs/progress.svg)
+<!-- status:end -->
+
 Work started on 5 December 2026. Every major file format is read and checked against the full GOG 2.28 data set:
 
 - **Archives and textures:** the shared PAK container and all 25,538 textures (ARGB4444 zlib and A8R8G8B8), decoded by the engine's own inflate in 15 seconds.
