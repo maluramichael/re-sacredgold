@@ -1,0 +1,4 @@
+NetScript_WalkerDefault 0x4784B3 l
+NetScript_WalkerJumpTable 0x4784C0 l
+NetScript_SetVar 0x49B2B0 f
+NetScript_DecVar 0x49CEC0 f
