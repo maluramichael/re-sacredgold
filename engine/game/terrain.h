@@ -36,6 +36,17 @@ struct BuildingRef {
     uint32_t flags = 0;  // Static-Flags (0x400 offenes Gebäude)
 };
 
+// Erweiterung Paket interact: Auslöser der Skripte für Türzellen. Das Original sucht eine Zelle mit Flag-Bit 2
+// (Tür) in einem Baum der Skript-Auslöser, den TriggerPatch füllt; hat sie einen, ist sie begehbar, wenn Bit 0 des
+// Auslöserzustands gesetzt ist, sonst entscheidet die Regel (OpenSacred docs/re/movement.md "Which cells may be
+// walked on", 0x636C10). TriggerPatch setzt das Flag auch auf Zellen ohne Tür (Truhen), deshalb fragt die Abfrage
+// jede Zelle. Antwort: -1 kein Auslöser, 0 geschlossen, 1 offen.
+class DoorQuery {
+public:
+    virtual ~DoorQuery() = default;
+    virtual int door_state(int cx, int cy, int floor) const = 0;
+};
+
 // Was beim Betreten einer Zelle geschieht.
 struct LevelChange {
     int floor = 0;           // neue Ebene
@@ -60,6 +71,10 @@ public:
     const Cell* level_cell(int cx, int cy, int floor);
     bool walkable(int cx, int cy, int floor);
     static bool cell_walkable(const Cell* c);
+    // Erweiterung Paket interact: Türen und andere Zellen der Skript-Auslöser (siehe DoorQuery). nullptr: wie bisher
+    // (Türen gelten als offen).
+    void set_door_query(const DoorQuery* q) { doors_ = q; }
+    const DoorQuery* door_query() const { return doors_; }
 
     // Standhöhe in Modelleinheiten an einem Punkt (Welteinheiten) auf einer Ebene.
     double stand_height(double ux, double uy, int floor);
@@ -82,6 +97,7 @@ private:
 
     SectorStore& store_;
     std::map<uint32_t, Floors> floors_;
+    const DoorQuery* doors_ = nullptr;
 };
 
 }  // namespace sacred::game

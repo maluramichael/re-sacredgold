@@ -1,0 +1,16 @@
+# Master-Server im Container: docker compose -f master_server/compose.yaml up -d --build (aus der Wurzel des Repos
+# oder einer Kopie mit master_server/ und engine/net/). Öffnet nur UDP 26181.
+services:
+  master:
+    build:
+      context: ..
+      dockerfile: master_server/Dockerfile
+    container_name: re-sacredgold-master
+    restart: unless-stopped
+    ports:
+      - "26181:26181/udp"
+    logging:
+      driver: json-file
+      options:
+        max-size: "1m"
+        max-file: "3"

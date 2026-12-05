@@ -92,6 +92,9 @@ struct Creature {
     bool flags_set = false;    // Flagwort schon festgelegt (Enter-Kreaturen ohne Marken bekommen es beim ersten Takt)
     int32_t group = 0;
     bool dialog = false;       // hat einen Dialog (SetNPCState 09): steht still (docs/re/ai.md)
+    // Erweiterung Paket interact: Name des Dialogs (09 von CreateNPC und SetNPCState, NPC_TalkTo), leer ohne;
+    // DelDlg leert ihn (OpenSacred docs/re/netscript.md "Dialogues").
+    std::string dialog_name;
     bool gone = false;         // entfernt (DelNPC, Sektor verlassen), wird beim nächsten Aufräumen gelöscht
 
     double x = 0, y = 0;       // Welteinheiten
@@ -134,6 +137,11 @@ struct WorldObject {
     std::string trigger;            // 29
     std::string contents;           // 41
     bool gone = false;
+    // Erweiterung Paket interact: Bewegung des Modells. 0 Ruhelage, 170 MOTION_ACTIVATE (öffnen), 171
+    // MOTION_DEACTIVATE (schließen), gespielt ab pose_time (Spielzeit in Sekunden) und am Ende gehalten
+    // (OpenSacred docs/re/containers.md "The container (cChest3D)": Plätze 170 und 171).
+    uint16_t pose = 0;
+    double pose_time = 0;
     int sector_x() const { return cx >> 6; }
     int sector_y() const { return cy >> 6; }
 };

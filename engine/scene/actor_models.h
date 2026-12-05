@@ -25,6 +25,9 @@ namespace sacred::scene {
 struct ActorModel {
     std::unique_ptr<SceneModel> model;
     std::shared_ptr<const GrnFile> stand, walk, run;
+    // Erweiterung Paket interact: MOTION_ACTIVATE (Platz 170) und MOTION_DEACTIVATE (171) für Türen und Behälter
+    // (OpenSacred docs/re/containers.md "The container (cChest3D)"), nullptr wo das Modell sie nicht hat.
+    std::shared_ptr<const GrnFile> activate, deactivate;
     size_t bytes = 0;
     double used = 0;   // Zeit der letzten Benutzung (Sekunden)
     bool failed = false;

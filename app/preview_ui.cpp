@@ -180,7 +180,7 @@ int preview_menu(const Options& opt, const Vfs& vfs) {
         in.key_right = keys.edge(window, VK_RIGHT);
         in.key_enter = keys.edge(window, VK_RETURN);
         in.key_escape = keys.edge(window, VK_ESCAPE);
-        in.text = window.take_text_input();
+        in.typed = window.take_typed();
         in.key_backspace = keys.repeat(window, VK_BACK);
         in.key_delete = keys.repeat(window, VK_DELETE);
         if (fe.screen() == Screen::Loading && !fixed_progress)

@@ -39,13 +39,15 @@ struct Placement {
     double fx = 0, fy = 0, height = 0, a = 1, b = 0;
     int texture = -1;    // Items.pak +0x08 als Rückfall
     int cx = 0, cy = 0;
+    ActorHit hit;        // Paket interact: Art und Kennung für den Treffertest
 };
 
-SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* lookup, TexturePages* pages) {
+SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* lookup, TexturePages* pages,
+                        const std::shared_ptr<std::vector<ActorHit>>& hits) {
     SceneObject o;
     o.cx = p.cx;
     o.cy = p.cy;
-    o.draw = [p, v, lookup, pages](Renderer& r) {
+    o.draw = [p, v, lookup, pages, hits](Renderer& r) {
         SceneModel& m = *p.am->model;
         if (p.still) {
             if (!p.am->static_posed) {
@@ -60,6 +62,16 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
         }
         m.texture_override = p.texture;
         m.draw(r, v, p.fx, p.fy, p.height, p.a, p.b, *lookup, *pages);
+        if (hits && m.last_x1 > m.last_x0) {
+            ActorHit h = p.hit;
+            h.x0 = m.last_x0;
+            h.y0 = m.last_y0;
+            h.x1 = m.last_x1;
+            h.y1 = m.last_y1;
+            h.foot_x = p.fx;
+            h.foot_y = p.fy;
+            hits->push_back(h);
+        }
     };
     return o;
 }
@@ -100,6 +112,7 @@ int ActorScene::preload_around(int cx, int cy, int radius, double now) {
 
 void ActorScene::collect(const game::View& v, double now, std::vector<SceneObject>& out) {
     stats_ = ActorSceneStats();
+    hits_->clear();
     game::SectorStore& store = s_.store();
     game::Terrain& terrain = s_.terrain();
     const double margin = 400.0 * v.zoom;
@@ -123,7 +136,8 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.texture = tex_of(s_.types().get(int32_t(s_.hero_setup().hero_class)));
             p.cx = h.cell_x();
             p.cy = h.cell_y();
-            out.push_back(make_object(p, v, lookup, pages));
+            p.hit.kind = ActorHit::Hero;
+            out.push_back(make_object(p, v, lookup, pages, hits_));
         }
     }
 
@@ -156,7 +170,9 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.texture = tex_of(t);
             p.cx = c.cell_x();
             p.cy = c.cell_y();
-            out.push_back(make_object(p, v, lookup, pages));
+            p.hit.kind = ActorHit::Creature;
+            p.hit.id = c.id;
+            out.push_back(make_object(p, v, lookup, pages, hits_));
             ++stats_.creatures;
         }
     }
@@ -186,10 +202,26 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             game::heading_to_grid(ob.heading, gx, gy);
             game::grid_dir_to_model(gx, gy, p.a, p.b);
             p.still = true;
+            // Paket interact: Öffnen und Schließen (Plätze 170, 171) ab pose_time auf der Uhr der Sitzung, am Ende
+            // gehalten; ohne die Bewegung im Modell bleibt die Ruhelage.
+            if (ob.pose == 170 || ob.pose == 171) {
+                const std::shared_ptr<const GrnFile>& m = ob.pose == 170 ? p.am->activate : p.am->deactivate;
+                if (m) {
+                    const double dur = double(m->animation.duration);
+                    double tp = s_.time() - ob.pose_time;
+                    if (tp < 0) tp = 0;
+                    if (dur > 0 && tp > dur * 0.999) tp = dur * 0.999;
+                    p.still = false;
+                    p.motion = m;
+                    p.t = float(tp);
+                }
+            }
             p.texture = tex_of(t);
             p.cx = ob.cx;
             p.cy = ob.cy;
-            out.push_back(make_object(p, v, lookup, pages));
+            p.hit.kind = ActorHit::Object;
+            p.hit.id = ob.id;
+            out.push_back(make_object(p, v, lookup, pages, hits_));
             ++stats_.objects;
         }
     }

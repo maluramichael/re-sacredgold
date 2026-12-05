@@ -28,7 +28,7 @@ void write(const std::wstring& path, const char* text) {
 
 }  // namespace
 
-SACRED_TEST(setup_game_check) {
+SACRED_TEST_DATA(setup_game_check) {
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
     const std::wstring dir = std::wstring(tmp) + L"re-sacredgold-test-setup";

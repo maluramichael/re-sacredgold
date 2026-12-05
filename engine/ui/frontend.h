@@ -36,6 +36,29 @@ const char* screen_name(Screen s);
 // "main", "hero", "loading", "options", "credits", "extras", "multiplayer"; false wenn unbekannt.
 bool parse_screen(const std::string& s, Screen* out);
 
+// Eine Sitzung in der Spielsuche (Paket net, docs/module-net.md); nur Anzeige, gefüllt von der Anwendung.
+struct SessionRow {
+    std::string name;
+    std::string address;  // "a.b.c.d:port" des Hosts
+    int players = 0, max_players = 0;
+    bool underworld = false;
+    int difficulty = 0;
+    int ping_ms = -1;          // < 0: unbekannt
+    bool compatible = true;    // gleicher Engine-Stand und gleiche Mods
+    uint32_t listing_id = 0;   // Kennung beim Master (Vermittlung beim Beitreten)
+};
+
+// Mehrspieler-Wahl, die mit StartGame kommt.
+struct MultiplayerChoice {
+    enum class Mode : uint8_t { None, Host, Join };
+    Mode mode = Mode::None;
+    std::string address;       // Join: Host "ip:port"
+    uint32_t listing_id = 0;   // Join aus der Liste
+    std::string session_name;  // Host
+    int max_players = 4;       // Host, mit sich selbst
+    std::string player_name;   // eigener Name im Mehrspieler
+};
+
 struct FrontendEvent {
     enum class Kind : uint8_t {
         Quit,           // Programm beenden
@@ -44,7 +67,8 @@ struct FrontendEvent {
         PlayMusic,      // name: Datei unter mp3/ ohne Endung
         MusicVolume,    // value 0..1
         ApplySettings,  // settings übernehmen (Optionen, OK) und speichern
-        StartGame,      // hero_class, difficulty, name
+        StartGame,      // hero_class, difficulty, name, multiplayer
+        RefreshSessions,  // Spielsuche: Liste beim Master neu anfordern
     };
     Kind kind = Kind::Quit;
     uint32_t id = 0;
@@ -55,6 +79,7 @@ struct FrontendEvent {
     uint32_t hero_class = 0;
     int difficulty = 0;
     bool underworld_campaign = false;  // StartGame: Unterwelt-Feldzug (Erweiterung Paket flow)
+    MultiplayerChoice multiplayer;     // StartGame: Mehrspieler (Paket net)
 };
 
 // Daten ohne Grafik (dürfen fehlen: dann leere Texte, keine Werte).
@@ -141,6 +166,37 @@ public:
     // Text nach Schlüssel ("UI_..." oder Zahl), leer ohne global.res.
     std::string text(const std::string& key) const;
 
+    // Spielsuche (Screen::Multiplayer, Paket net, engine/ui/net_screens.cpp).
+    enum class NetPanel : uint8_t { List, Create, Direct };
+    void set_sessions(const std::vector<SessionRow>& rows);
+    const std::vector<SessionRow>& sessions() const { return sessions_; }
+    void set_net_status(const std::string& s) { net_status_ = s; }
+    const std::string& net_status() const { return net_status_; }
+    // Zeile über der Liste, z. B. "Master-Server: host:port" oder "noch nicht festgelegt".
+    void set_master_label(const std::string& s) { master_label_ = s; }
+    void set_player_name(const std::string& s) { player_name_ = s; }
+    const std::string& player_name() const { return player_name_; }
+    NetPanel net_panel() const { return net_panel_; }
+    void open_net_panel(NetPanel p);
+    int selected_session() const { return session_sel_; }
+    void select_session(int i) { session_sel_ = i >= 0 && size_t(i) < sessions_.size() ? i : -1; }
+    const MultiplayerChoice& pending_multiplayer() const { return mp_pending_; }
+    // Eingaben der Felder (für Tests und Testskripte).
+    std::string& create_name() { return create_name_; }
+    std::string& direct_address() { return direct_addr_; }
+    static RectF mp_row_rect(int i) { return RectF{72, 124 + 26.0f * float(i), 880, 26}; }
+    static RectF mp_refresh_rect() { return RectF{150, 640, 150, 37}; }
+    static RectF mp_direct_rect() { return RectF{437, 640, 150, 37}; }
+    static RectF mp_create_rect() { return RectF{724, 640, 150, 37}; }
+    static RectF mp_back_rect() { return RectF{368, 698, 96, 37}; }
+    static RectF mp_join_rect() { return RectF{560, 698, 96, 37}; }
+    static RectF mp_panel_cancel_rect() { return RectF{316, 460, 128, 37}; }
+    static RectF mp_panel_ok_rect() { return RectF{580, 460, 128, 37}; }
+    static RectF mp_create_max_bar() { return RectF{440, 298, 128, 37}; }
+    static RectF mp_create_campaign_bar() { return RectF{440, 344, 160, 37}; }
+    static RectF mp_create_difficulty_bar() { return RectF{440, 390, 128, 37}; }
+    static constexpr int kMpVisibleRows = 12;
+
 private:
     void emit(const FrontendEvent& e) { events_.push_back(e); }
     void frame_menu(Ui& ui, Screen s);
@@ -149,6 +205,9 @@ private:
     void frame_options(Ui& ui);
     void frame_credits(Ui& ui);
     void frame_quit_dialog(Ui& ui);
+    void frame_multiplayer(Ui& ui);
+    void frame_net_panel(Ui& ui);
+    void start_multiplayer_hero(const MultiplayerChoice& c, bool underworld);
     void activate(Screen s, size_t index);
     void draw_background(Ui& ui, int which);
     void draw_hero_info(Ui& ui, int figure);
@@ -201,7 +260,18 @@ private:
     double credits_start_ = 0;
     // Wasser je Bildschirm
     MenuWater water_main_, water_choice_;
-    std::vector<MenuEntry> main_, multi_, extras_;
+    std::vector<MenuEntry> main_, extras_;
+    // Spielsuche
+    std::vector<SessionRow> sessions_;
+    std::string net_status_, master_label_, player_name_;
+    int session_sel_ = -1;
+    int session_scroll_ = 0;
+    NetPanel net_panel_ = NetPanel::List;
+    std::string create_name_ = "Sacred", direct_addr_;
+    int create_max_ = 2;  // Eintrag der Klappliste: 2 + Eintrag Spieler (Vorgabe 4)
+    int create_campaign_ = 0, create_difficulty_ = 0;
+    MultiplayerChoice mp_pending_;  // gewählt, wartet auf die Heldenwahl
+    double last_row_click_ = -1;
 };
 
 // Auflösungen der Optionsseite und Werte der Oberflächengröße (eigene Festlegung).

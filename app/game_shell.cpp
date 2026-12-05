@@ -34,8 +34,11 @@
 #include "game/session.h"
 #include "gamedata/gamedata.h"
 #include "gfx/renderer.h"
+#include "interact/interaction.h"
+#include "interact_view.h"
 #include "model/mdl.h"
 #include "model/render.h"
+#include "net_play.h"
 #include "platform/window.h"
 #include "scene/actor_models.h"
 #include "scene/actor_scene.h"
@@ -152,6 +155,10 @@ private:
     std::unique_ptr<game::GameSession> session_;
     std::unique_ptr<scene::WorldScene> scene_;
     std::unique_ptr<scene::ActorScene> actors_;
+    // Paket interact: Klicks auf Kreaturen und Objekte, Dialoge, Auslöser, Behälter (docs/module-interact.md).
+    std::unique_ptr<interact::Interaction> interact_;
+    InteractView interact_view_;
+    InteractHover hover_;
     int load_phase_ = 0;
     game::View view_;
     double zoom_base_ = 1;
@@ -159,6 +166,11 @@ private:
     double game_time_ = 0;
     bool prev_left_ = false;
     double press_time_ = -1, reorder_ = 0;
+
+    // Mehrspieler (Paket net, app/net_play.h)
+    std::unique_ptr<NetPlay> net_;
+    double now_ = 0;  // Wanduhr der Hauptschleife (das Netz läuft immer in echter Zeit)
+    void start_multiplayer(const game::HeroChoice& h, const MultiplayerChoice& c);
 
     flow::SessionFlow flow_;
     std::unique_ptr<flow::ScriptPlayer> script_;
@@ -321,6 +333,22 @@ void GameShell::frame_menu(const UiInput& in) {
     std::snprintf(info, sizeof(info), "%s, %s %dx%d, VSync %s", r_->name(), window_mode_name(r_->display().mode),
                   r_->width(), r_->height(), r_->display().vsync ? "an" : "aus");
     fe_->set_display_info(info);
+    net_->menu_frame(now_, *fe_);
+    if (net_->joining()) {
+        game::HeroChoice h;
+        std::string msg;
+        const int r = net_->poll_join(now_, &h, &msg);
+        if (r > 0) {
+            log_line("Sitzung: beigetreten, Klasse %u in der Welt der Klasse %u (%s)", h.hero_class, h.world_class,
+                     h.underworld ? "Unterwelt" : "Ancaria");
+            flow_.start_game(h);
+        } else if (r < 0 || in.key_escape) {
+            if (r == 0) net_->cancel_join(now_);
+            fe_->open(Screen::Multiplayer);
+            fe_->set_net_status(r < 0 ? "Beitritt gescheitert: " + msg : "Beitritt abgebrochen");
+            log_line("Sitzung: %s", fe_->net_status().c_str());
+        }
+    }
     Image capture;
     if (r_->begin_frame(0xff000000u)) {
         fe_->frame(r_.get(), r_->width(), r_->height(), in);
@@ -368,9 +396,11 @@ void GameShell::frame_menu(const UiInput& in) {
             h.underworld = e.underworld_campaign;
             log_line("Sitzung: Spiel starten, Klasse %u (%s), Schwierigkeit %d, %s", h.hero_class,
                      game::hero_tree_name(h.hero_class), h.difficulty, h.underworld ? "Unterwelt" : "Ancaria");
-            flow_.start_game(h);
+            if (e.multiplayer.mode != MultiplayerChoice::Mode::None) start_multiplayer(h, e.multiplayer);
+            else flow_.start_game(h);
             break;
         }
+        case FrontendEvent::Kind::RefreshSessions: net_->refresh_sessions(now_); break;
         }
     }
 }
@@ -402,6 +432,7 @@ bool GameShell::loading_step() {
             const game::CellPos st = session_->start_cell();
             const int n = actors_->preload_around(st.x, st.y, 96, 0);
             log_line("Sitzung: %d Modelle um den Start vorgeladen (%.0f ms)", n, actor_models_->stats().load_ms);
+            net_->enter_game(*session_, *actor_models_, *lookup_, *pages_);
             load_phase_ = 3;
             return false;
         }
@@ -419,6 +450,7 @@ void GameShell::frame_loading() {
     } catch (const std::exception& e) {
         log_line("Sitzung: Laden fehlgeschlagen: %s", e.what());
         leave_game();
+        net_->leave(now_);
         flow_.loading_failed();
         fe_->open(Screen::Main);
         return;
@@ -457,6 +489,7 @@ void GameShell::frame_loading() {
 void GameShell::leave_game() {
     actors_.reset();
     scene_.reset();
+    interact_.reset();  // hängt an der Sitzung
     session_.reset();
     load_phase_ = 0;
 }
@@ -471,7 +504,23 @@ void GameShell::frame_game(const UiInput& in, double dt) {
 
     auto click_at = [&](double mx, double my) {
         game::CellPos c;
-        if (!game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c)) return false;
+        const bool have_cell = game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c);
+        if (interact_) {
+            // Ein Fenster offen: der Held handelt auf keinen Klick in die Welt (OpenSacred, im Original gesehen).
+            if (interact_->blocks_world()) return false;
+            const InteractHover h = interact_view_.pick(*interact_, s, actors_->hits(), float(mx), float(my),
+                                                        have_cell ? &c : nullptr);
+            if (h.valid() && interact_view_.click(*interact_, h)) {
+                log_line("Klick %.0f,%.0f -> %s %u", mx, my, h.kind == scene::ActorHit::Creature ? "Kreatur" : "Objekt",
+                         h.id);
+                return true;
+            }
+            if (!have_cell) return false;
+            const bool ok = interact_->click_cell(c);
+            log_line("Klick %.0f,%.0f -> Zelle %d,%d Ebene %d: %s", mx, my, c.x, c.y, c.floor, ok ? "Weg" : "kein Weg");
+            return ok;
+        }
+        if (!have_cell) return false;
         const bool ok = g.walk_to_cell(c);
         log_line("Klick %.0f,%.0f -> Zelle %d,%d Ebene %d: %s", mx, my, c.x, c.y, c.floor, ok ? "Weg" : "kein Weg");
         return ok;
@@ -491,10 +540,16 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             break;
         case flow::ScriptStep::Kind::Follow: follow_ = true; break;
         case flow::ScriptStep::Kind::Zoom: view_.zoom = (std::max)(0.25, st.v[0]); break;
+        case flow::ScriptStep::Kind::Say:
+            net_->say(st.text);
+            log_line("say %s", st.text.c_str());
+            break;
         default: break;
         }
     }
 
+    // Chat im Mehrspieler: Enter öffnet die Eingabe; solange sie offen ist, gehören Tasten ihr.
+    const bool chat_used = running && net_->chat_input(in);
     if (running) {
         // Maus: Linksklick läuft, gehalten nach 0,4 s alle 0,1 s neu (wie -preview game).
         const bool left = in.mouse_down && in.mouse_x >= 0;
@@ -502,7 +557,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             press_time_ = game_time_;
             reorder_ = 0;
             click_at(in.mouse_x, in.mouse_y);
-        } else if (left && game_time_ - press_time_ > 0.4) {
+        } else if (left && game_time_ - press_time_ > 0.4 && !(interact_ && interact_->pending() != interact::ActionKind::None)) {
             reorder_ -= dt;
             if (reorder_ <= 0) {
                 reorder_ = 0.1;
@@ -511,19 +566,23 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         prev_left_ = left;
         const bool manual = !script_ || script_input_;
-        if (manual) {
+        if (manual && !chat_used && !net_->chat_open()) {
             if (keys_.edge(*window_, VK_PRIOR)) view_.zoom = (std::min)(4.0, view_.zoom * 1.25);
             if (keys_.edge(*window_, VK_NEXT)) view_.zoom = (std::max)(0.25, view_.zoom / 1.25);
             if (window_->key_down('0')) view_.zoom = zoom_base_;
             if (window_->key_down('F')) follow_ = true;
         }
-        if (in.key_escape) {
+        if (in.key_escape && !chat_used) {
             flow_.escape();
             esc_used = true;
         }
+        // Enter: erster Knopf des Dialogfensters bzw. Fenster ohne Knöpfe schließen (vermutet, OpenSacred: zwei
+        // Methoden des Fensters führen den ersten oder zweiten Knopf aus).
+        if (interact_ && interact_->window_open() && in.key_enter && !chat_used && !net_->chat_open()) interact_->choose(0);
         game_time_ += dt;
         const Clock tu;
-        s.update(dt);
+        if (!interact_ || !interact_->paused()) s.update(dt);
+        if (interact_) interact_->update(dt);
         t_update_ += tu.seconds() * 1000.0;
         for (const game::MusicRequest& m : s.host().take_music()) play_music(m);
         for (const std::string& snd : s.host().take_sounds()) (void)snd;  // Töne nach Namen: Tabelle offen
@@ -541,6 +600,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     const Clock tc;
     actor_models_->begin_frame(game_time_);
     actors_->collect(view_, game_time_, objects);
+    net_->game_frame(s, now_, dt, view_, objects);
     scene_->pump(view_);
     t_collect_ += tc.seconds() * 1000.0;
     Image capture;
@@ -548,6 +608,21 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         const Clock tr;
         scene_->render(view_, game_time_, objects);
         t_render_ += tr.seconds() * 1000.0;
+        r_->set_filter(TextureFilter::Linear);
+        net_->draw_overlay(*r_, *game_ui_, fe_->ui_scale(r_->width(), r_->height()), s, view_, now_);
+        if (interact_ && flow_.state() == State::Playing) {
+            Ui& ui = *game_ui_;
+            ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+            r_->set_filter(TextureFilter::Linear);
+            if (in.mouse_x >= 0 && !interact_->window_open()) {
+                game::CellPos hc;
+                const bool hc_ok = game::screen_to_cell(s.terrain(), view_, in.mouse_x, in.mouse_y, g.hero().floor, hc);
+                hover_ = interact_view_.pick(*interact_, s, actors_->hits(), in.mouse_x, in.mouse_y, hc_ok ? &hc : nullptr);
+            } else {
+                hover_ = InteractHover();
+            }
+            interact_view_.frame(ui, *interact_, s, view_, actors_->hits(), hover_, in);
+        }
         if (flow_.state() == State::GameMenu) {
             Ui& ui = *game_ui_;
             ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
@@ -590,6 +665,7 @@ void GameShell::handle_requests() {
             game::SessionConfig cfg;
             cfg.hero = rq.hero;
             session_ = std::make_unique<game::GameSession>(vfs_, cfg);
+            interact_ = std::make_unique<interact::Interaction>(*session_);  // vor dem Laden: sieht das Startskript
             if (fe_->screen() != Screen::Loading) fe_->open(Screen::Loading);
             fe_->set_loading_progress(0);
             break;
@@ -597,6 +673,7 @@ void GameShell::handle_requests() {
         case FlowRequest::Kind::EnterGame: log_line("Sitzung: Spiel läuft"); break;
         case FlowRequest::Kind::LeaveGame:
             leave_game();
+            net_->leave(now_);
             fe_->open(Screen::Main);
             break;
         case FlowRequest::Kind::Quit: quit_ = true; break;
@@ -635,10 +712,17 @@ bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
         if (t == "resume") return center(kMenuResume);
         if (t == "menu") return center(kMenuMain);
         if (t == "quit") return center(kMenuQuit);
+        if (t == "refresh") return center(Frontend::mp_refresh_rect());
+        if (t == "join") return center(Frontend::mp_join_rect());
+        if (t == "create") return center(Frontend::mp_create_rect());
+        if (t == "direct") return center(Frontend::mp_direct_rect());
+        if (t == "ok") return center(Frontend::mp_panel_ok_rect());
+        if (t == "cancel") return center(Frontend::mp_panel_cancel_rect());
         const std::vector<MenuEntry>& m = fe_->menu_entries(Screen::Main);
         size_t i = 99;
         if (t == "campaign") i = 0;
         else if (t == "underworld") i = 1;
+        else if (t == "multiplayer") i = 2;
         else if (t == "options") i = 3;
         else if (t == "extras") i = 5;
         else if (t == "exit") i = 6;
@@ -699,6 +783,7 @@ int GameShell::run() {
     open_window();
     open_frontend();
     open_audio();
+    net_ = std::make_unique<NetPlay>(vfs_, settings_);
     if (const char* sc = arg_value("-script")) {
         script_ = std::make_unique<flow::ScriptPlayer>(flow::parse_script(sc));
         log_line("Sitzung: Testskript mit %zu Schritten", script_->size());
@@ -707,13 +792,33 @@ int GameShell::run() {
     const bool fixed = script_ && !arg_flag("-realtime");
     flow_.start(!arg_flag("-no-logos"));
     // -class: gleich ins Spiel (ohne Menü), -uw: Unterwelt-Feldzug.
-    if (const char* cls = arg_value("-class")) {
+    const bool host_arg = arg_flag("-host");
+    const char* join_arg = arg_value("-join");
+    if (const char* cls = (host_arg || join_arg) ? nullptr : arg_value("-class")) {
         flow_.take_requests();
         flow_.start(false);
         game::HeroChoice h;
         h.hero_class = uint32_t(std::atoi(cls));
         h.underworld = arg_flag("-uw");
         flow_.start_game(h);
+    }
+    // Mehrspieler ohne Menü: -host [-session NAME] [-max-players N] oder -join HOST:PORT, Held mit -class (Vorgabe
+    // Seraphim), -uw, -difficulty.
+    if (host_arg || join_arg) {
+        flow_.take_requests();
+        flow_.start(false);
+        game::HeroChoice h;
+        h.hero_class = arg_value("-class") ? uint32_t(std::atoi(arg_value("-class"))) : 1u;
+        h.underworld = arg_flag("-uw");
+        h.difficulty = arg_value("-difficulty") ? std::atoi(arg_value("-difficulty")) : 0;
+        MultiplayerChoice c;
+        c.mode = host_arg ? MultiplayerChoice::Mode::Host : MultiplayerChoice::Mode::Join;
+        c.address = join_arg ? join_arg : "";
+        c.session_name = arg_value("-session") ? arg_value("-session") : "Sacred";
+        c.max_players = arg_value("-max-players") ? std::atoi(arg_value("-max-players")) : net::kDefaultMaxPlayers;
+        c.player_name = net_->player_name();
+        now_ = 0;
+        start_multiplayer(h, c);
     }
     handle_requests();
 
@@ -722,13 +827,21 @@ int GameShell::run() {
     bool shot_done = false;
     while (!quit_ && window_->pump_messages()) {
         const double now = clock.seconds();
+        now_ = now;
+        net_->update(now);
         double dt = (std::min)(0.1, now - last);
         const double frame_ms = (now - last) * 1000.0;
         last = now;
         if (fixed) dt = 1.0 / 60.0;
         flow_ms += dt * 1000.0;
         if (opt_.quit_after > 0 && (fixed ? flow_ms / 1000.0 : now) > opt_.quit_after) break;
-        display_->handle_toggle(*window_, *r_);
+        if (display_->handle_toggle(*window_, *r_) && fe_) {
+            // Alt+Enter merkt sich den Modus wie die Optionen (sacred.ini), damit der nächste Start so beginnt.
+            UiSettings s = fe_->settings();
+            s.mode = r_->display().mode;
+            fe_->set_settings(s);
+            if (!save_settings(ini_, s)) log_line("Sitzung: Anzeigemodus nicht gespeichert (%s)", ini_.c_str());
+        }
 
         // Eingabe: Fenster, mit Testskript dessen Vorgaben.
         UiInput in;
@@ -767,18 +880,18 @@ int GameShell::run() {
         in.key_right = sf_.right_key || (manual && k_right);
         in.key_enter = sf_.enter || (manual && k_enter);
         in.key_escape = sf_.esc || (manual && k_esc);
-        {
-            const std::string typed = window_->take_text_input();
-            if (manual) in.text = typed;
-            in.key_backspace = manual && keys_.repeat(*window_, VK_BACK);
-            in.key_delete = manual && keys_.repeat(*window_, VK_DELETE);
-        }
+        // Eingabefelder (Heldenname, Chat, Spielsuche): getippte Zeichen, Rücktaste und Entf mit Tastenwiederholung.
+        const std::string typed = window_->take_typed();
+        in.key_backspace = manual && keys_.repeat(*window_, VK_BACK);
+        in.key_delete = manual && keys_.repeat(*window_, VK_DELETE);
+        in.typed = (manual ? typed : std::string()) + sf_.typed;
         if (!opt_.shot_path.empty() && !shot_done && (fixed ? flow_ms / 1000.0 : now) >= opt_.shot_at) {
             shots_.push_back(opt_.shot_path);
             shot_done = true;
         }
 
         if (st != State::Playing) total_frames_ = 0;  // Messfenster nur über Spielbilder
+        window_->set_mouse_capture(st == State::Playing);  // Maus nur im laufenden Spiel einfangen, nicht in Menüs
         switch (st) {
         case State::Logos:
         case State::Movie: frame_movie(); break;
@@ -796,7 +909,27 @@ int GameShell::run() {
     }
     movie_.reset();
     leave_game();
+    net_->leave(now_);
     return 0;
+}
+
+void GameShell::start_multiplayer(const game::HeroChoice& h, const MultiplayerChoice& c) {
+    std::string msg;
+    if (c.mode == MultiplayerChoice::Mode::Host) {
+        // Kann der Port nicht geöffnet werden, läuft das Spiel allein weiter (Meldung im Chat und im Log).
+        net_->start_host(h, c, now_, &msg);
+        flow_.start_game(h);
+        return;
+    }
+    if (!net_->start_join(h, c, now_, &msg)) {
+        log_line("Sitzung: Beitritt nicht möglich: %s", msg.c_str());
+        fe_->open(Screen::Multiplayer);
+        fe_->set_net_status("Beitritt nicht möglich: " + msg);
+        return;
+    }
+    // Bis das Welcome kommt, zeigt das Frontend den Ladebildschirm (Fortschritt 0); Esc bricht ab.
+    if (fe_->screen() != Screen::Loading) fe_->open(Screen::Loading);
+    fe_->set_loading_progress(0);
 }
 
 }  // namespace

@@ -61,11 +61,17 @@ Gemeinsame Regeln beider Pfade (Kopf von `soft_renderer.h`):
 ## Auflösungsmodus (Plan für Meilenstein 14)
 
 - **Welt in voller Auflösung.** Gelände, Statics und Modelle werden direkt in der Ausgabeauflösung gerastert, nichts wird hochskaliert. Breitere Bildschirme zeigen mehr Welt. Offen für Meilenstein 3: ein Zoomfaktor der Kamera (Einstellung), damit die Welt in 4K nicht winzig wird; Vorschlag: Vorgabe so, dass die sichtbare Welthöhe der des Originals bei 768 Zeilen entspricht, mal Einstellung.
-- **Oberfläche virtuell.** Die Oberfläche wird in virtuellen 1024x768 beschrieben (Vorgabe aus der Planung, in `Sacred.exe` noch nicht belegt) und mit einem Faktor für beide Achsen auf die echte Auflösung abgebildet (`make_ui_scale`): Faktor = min(Breite/1024, Höhe/768), wahlweise ganzzahlig abgerundet (scharfe Pixel) und nach oben begrenzt (Einstellung "Oberflächengröße").
+- **Oberfläche virtuell.** Die Oberfläche wird in virtuellen 1024x768 beschrieben (Vorgabe aus der Planung, in `Sacred.exe` noch nicht belegt) und mit einem Faktor für beide Achsen auf die echte Auflösung abgebildet (`make_ui_scale`): Faktor = min(Breite/1024, Höhe/768), wahlweise ganzzahlig (scharfe Pixel: auf den nächsten Faktor gerundet, solange höchstens 10 % überstehen, sonst abgerundet; verkleinerte das Abrunden um mehr als 25 %, bleibt der gebrochene Faktor) und nach oben begrenzt (Einstellung "Oberflächengröße").
 - **Anker.** Jedes Element hat einen Anker (`Anchor`: Ecken, Kantenmitten, Mitte). `UiScale::place` hält den Abstand zum Bezugspunkt in virtuellen Pixeln mal Faktor: die Leiste bleibt unten mittig, die Karte oben rechts, Fenster wie Inventar und Questbuch mittig. Getestet in `gfx_ui_scale` für 1080p, 2560x1080 und 4K. Die Prüfansicht `-preview gfx` zeichnet ihre Oberfläche so.
 - **Maus.** `UiScale::to_virtual` rechnet Bildschirmpunkte in virtuelle Koordinaten zurück, die Oberfläche prüft Treffer nur virtuell. Bei Ankern außer Mitte rechnet das Element selbst mit seinem Anker zurück (Meilenstein 10).
 - **Sprites und Schriften.** Oberflächentexturen werden mit `Linear` skaliert, bei ganzzahligem Faktor wahlweise `Point`. TTF-Schriften aus `font/` werden in der Zielgröße (virtuelle Größe x Faktor) gerastert, nicht hochskaliert (Meilenstein 10).
 - **Optionsmenü.** Auflösung, Fenster/randlos/exklusiv, VSync, Oberflächengröße; `apply_display` wechselt ohne Neustart. Speichern in einer eigenen Einstellungsdatei (Meilenstein 13/14).
+
+## Fenster: Alt+Enter, Maus einfangen, Hintergrundmodus
+
+- Alt+Enter (`engine/platform/window.cpp`, WM_SYSKEYDOWN mit Bit 29) schaltet zwischen Fenster und Vollbild um und setzt Enter dabei nicht als gedrückt, sonst löste es im Menü die gewählte Schaltfläche aus. Die Spielschale (`app/game_shell.cpp`) schreibt den neuen Modus wie die Optionen nach `sacred.ini`, der nächste Start beginnt so. Test `window_alt_enter_and_capture`.
+- Maus einfangen (`Window::set_mouse_capture`, ClipCursor auf die Zeichenfläche, Vorbild re-gruntz): nur im laufenden Spiel (State::Playing), nicht in Menüs und nicht im Esc-Menü; eingefangen erst nach einem Klick ins Fenster, freigegeben bei Fokusverlust (Alt+Tab), Größen- und Lageänderungen ziehen den Rahmen nach. Im Hintergrundmodus nie.
+- Hintergrundmodus (`core/background.h`): Fenster minimiert ohne Fokus; `Window::minimized()` meldet dann false, damit D3D9 und Software-Renderer weiterzeichnen und `-shot` ein Bild hat. Größenwechsel am minimierten Fenster über SetWindowPlacement, ohne es hochzuholen.
 
 ## Messwerte
 

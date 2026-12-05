@@ -72,6 +72,7 @@ void Game::entered(const CellPos& prev) {
     const int cx = hero_.cell_x(), cy = hero_.cell_y();
     if (cx == prev.x && cy == prev.y) return;
     const LevelChange lc = terrain_.enter_cell(cx, cy, hero_.floor, hero_.on_stairs);
+    if (entered_cells_.size() < 64) entered_cells_.push_back(CellPos{cx, cy, lc.changed ? lc.floor : hero_.floor});
     if (!lc.changed) return;
     if (lc.dx || lc.dy) {
         hero_.x += lc.dx * kCellUnits;

@@ -330,7 +330,7 @@ SACRED_TEST(script_calls_quests_synthetic) {
 // ---------------------------------------------------------------------------------------------------------------
 // Gegen die Spieldaten
 
-SACRED_TEST(script_parse_all) {
+SACRED_TEST_DATA(script_parse_all) {
     const auto t0 = std::chrono::steady_clock::now();
     CodeScan total;
     uint64_t total_records = 0;
@@ -432,7 +432,7 @@ SACRED_TEST(script_parse_all) {
           fmt("Gladiator-Baum: %d Typen, 95 %% mit %d, 99 %% mit %d Typen", used, n95, n99));
 }
 
-SACRED_TEST(script_vectoren) {
+SACRED_TEST_DATA(script_vectoren) {
     size_t ok_dirs = 0;
     uint64_t dialog_ok = 0, dialog_all = 0;
     for (const std::string& rel : script_directories()) {
@@ -506,7 +506,7 @@ SACRED_TEST(script_vectoren) {
               static_cast<unsigned long long>(dialog_all)));
 }
 
-SACRED_TEST(script_defpos) {
+SACRED_TEST_DATA(script_defpos) {
     size_t ok = 0;
     for (const std::string& rel : script_directories()) {
         const std::vector<uint8_t> data = read_file(path_join(dir_of(game_dir, rel), "DefPos.bin"));
@@ -522,7 +522,7 @@ SACRED_TEST(script_defpos) {
     check(ok == 20, "DefPos.bin: 20 Dateien ohne Kennung 0x4D2, ohne Rest, Füllbytes 0xCC, Underworld 1 + 618 k");
 }
 
-SACRED_TEST(script_interpreter) {
+SACRED_TEST_DATA(script_interpreter) {
     const auto t0 = std::chrono::steady_clock::now();
     uint64_t unknown = 0, step_limit = 0, records = 0, functions_run = 0;
     for (const char* rel : {"bin/TYPE_NPC_SERAPHIM", "bin/Addon/TYPE_NPC_SERAPHIM", "bin/NetScript"}) {
@@ -579,7 +579,7 @@ SACRED_TEST(script_interpreter) {
 
 // Zusammenfassung für "sacred_test.exe <spiel> script_dump": je Verzeichnis die Größen, dazu ein Funktionsblock
 // als Beispiel der lesbaren Ausgabe. Gibt Namen aus den Spieldaten nur auf die Konsole aus.
-SACRED_TEST(script_dump) {
+SACRED_TEST_DATA(script_dump) {
     for (const std::string& rel : script_directories()) {
         ScriptTree t = ScriptTree::load_dir(dir_of(game_dir, rel));
         const CodeScan f = scan_code(t.funk()), s = scan_code(t.start()), q = scan_code(t.quest());

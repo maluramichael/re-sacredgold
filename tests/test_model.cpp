@@ -161,7 +161,7 @@ void count_file(const GrnFile& f, bool is_model, TextureLookup& tex, Stats& s) {
 
 }  // namespace
 
-SACRED_TEST(model_mdl_headers) {
+SACRED_TEST_DATA(model_mdl_headers) {
     ModelPak pak(path_join(game_dir, "PAK/models.pak"));
     check(pak.count() == 4993 && pak.model_count() == 1572 && pak.motion_count() == 3421,
           "models.pak: " + num(pak.count()) + " = " + num(pak.model_count()) + " Modelle + " +
@@ -200,7 +200,7 @@ SACRED_TEST(model_mdl_headers) {
           "MEDUSA.GRN Eigenmaßstab 0,43 (OpenSacred §4.1)");
 }
 
-SACRED_TEST(model_grn_all) {
+SACRED_TEST_DATA(model_grn_all) {
     const auto t0 = std::chrono::steady_clock::now();
     TextureArchive tex_main(path_join(game_dir, "PAK/texture.pak"));
     TextureArchive tex_add(path_join(game_dir, "PAK/texture03.pak"));
@@ -289,7 +289,7 @@ SACRED_TEST(model_grn_all) {
           "Texturnamen: alle bis auf 682 Ausrüstungsmaterialien und 26 nur eingebettete in texture.pak auffindbar");
 }
 
-SACRED_TEST(model_heroes) {
+SACRED_TEST_DATA(model_heroes) {
     ModelPak pak(path_join(game_dir, "PAK/models.pak"));
     TextureArchive tex_main(path_join(game_dir, "PAK/texture.pak"));
     TextureLookup tex;

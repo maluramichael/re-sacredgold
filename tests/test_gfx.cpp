@@ -13,6 +13,7 @@
 #include "gfx/soft_renderer.h"
 #include "gfx/viewport.h"
 #include "platform/window.h"
+#include "core/background.h"
 
 using namespace sacred;
 using sacred::test::check;
@@ -310,4 +311,27 @@ SACRED_TEST(gfx_d3d9_readback) {
     draw_reference_scene(*d3d, 1, 2);
     d3d->end_frame(&again);
     check(again.pixels == cap_d3d.pixels, "D3D9: nach Reset gleiches Bild");
+}
+
+// Alt+Enter schaltet nur den Modus um und kommt nicht als Enter an (sonst löste es im Menü die gewählte Schaltfläche
+// aus). Maus einfangen bleibt im Hintergrundmodus aus. Nachrichten gehen direkt an das unsichtbare Testfenster.
+SACRED_TEST(window_alt_enter_and_capture) {
+    Window window("sacred_test window", 160, 120, false);
+    const LPARAM alt = LPARAM(1) << 29;
+    SendMessageA(window.handle(), WM_SYSKEYDOWN, VK_RETURN, alt);
+    check(window.take_fullscreen_toggle() && !window.key_down(VK_RETURN), "Alt+Enter: Umschalten, Enter nicht gedrückt");
+    SendMessageA(window.handle(), WM_SYSKEYDOWN, VK_RETURN, alt | (LPARAM(1) << 30));
+    check(!window.take_fullscreen_toggle(), "Alt+Enter gehalten: kein zweites Umschalten");
+    SendMessageA(window.handle(), WM_KEYDOWN, VK_RETURN, 0);
+    check(window.key_down(VK_RETURN), "Enter allein bleibt eine Taste");
+    window.set_mouse_capture(true);
+    SendMessageA(window.handle(), WM_LBUTTONDOWN, MK_LBUTTON, 0);
+    SendMessageA(window.handle(), WM_LBUTTONUP, 0, 0);
+    RECT clip = {}, screen = {GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN), 0, 0};
+    screen.right = screen.left + GetSystemMetrics(SM_CXVIRTUALSCREEN);
+    screen.bottom = screen.top + GetSystemMetrics(SM_CYVIRTUALSCREEN);
+    GetClipCursor(&clip);
+    const bool free = clip.right - clip.left >= screen.right - screen.left && clip.bottom - clip.top >= screen.bottom - screen.top;
+    check(!background_mode() || free, "Hintergrundmodus: Maus bleibt frei");
+    window.set_mouse_capture(false);
 }

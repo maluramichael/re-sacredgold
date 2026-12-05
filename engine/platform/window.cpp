@@ -58,11 +58,10 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
     width_ = client_width;
     height_ = client_height;
     if (visible && background_mode()) {
-        // Hintergrundmodus (core/background.h): ohne Fokus anzeigen und ganz nach hinten, damit ein laufendes Spiel
-        // oder Programm im Vordergrund nicht gestört wird. Gezeichnet und ausgelesen (-shot) wird trotzdem.
-        ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
-        SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-        UpdateWindow(hwnd_);
+        // Hintergrundmodus (core/background.h): minimiert und ohne Fokus, damit ein laufendes Spiel oder Programm im
+        // Vordergrund nicht gestört wird. Die Renderer zeichnen trotzdem weiter (minimized() ist dann false), -shot
+        // liest das Bild aus dem Renderer, nicht vom Bildschirm.
+        ShowWindow(hwnd_, SW_SHOWMINNOACTIVE);
     } else if (visible) {
         ShowWindow(hwnd_, SW_SHOW);
         UpdateWindow(hwnd_);
@@ -76,6 +75,7 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
 }
 
 Window::~Window() {
+    clip_mouse(false);
     if (hwnd_) DestroyWindow(hwnd_);
 }
 
@@ -106,6 +106,25 @@ void Window::present(const Image& s) {
 void Window::place(DWORD style, int x, int y, int w, int h) {
     if (IsWindowVisible(hwnd_)) style |= WS_VISIBLE;
     SetWindowLongA(hwnd_, GWL_STYLE, LONG(style));
+    if (background_mode() && IsIconic(hwnd_)) {
+        // Minimiert lassen (Hintergrundmodus): nur die spätere Lage setzen; die Zeichenfläche folgt der gewünschten
+        // Größe, weil ein minimiertes Fenster keine Client-Fläche hat. Kein SetWindowPos: das holte das Fenster hoch.
+        WINDOWPLACEMENT wpl = {};
+        wpl.length = sizeof(wpl);
+        GetWindowPlacement(hwnd_, &wpl);
+        wpl.rcNormalPosition = RECT{x, y, x + w, y + h};
+        wpl.showCmd = SW_SHOWMINNOACTIVE;
+        SetWindowPlacement(hwnd_, &wpl);
+        RECT fr = {0, 0, 0, 0};
+        AdjustWindowRect(&fr, style & ~DWORD(WS_VISIBLE), FALSE);
+        const int cw = w - (fr.right - fr.left), ch = h - (fr.bottom - fr.top);
+        if (cw > 0 && ch > 0 && (cw != width_ || ch != height_)) {
+            width_ = cw;
+            height_ = ch;
+            resized_ = true;
+        }
+        return;
+    }
     // HWND_NOTOPMOST: Direct3D 9 setzt im exklusiven Modus "immer oben", das muss beim Zurückschalten weg.
     SetWindowPos(hwnd_, HWND_NOTOPMOST, x, y, w, h, SWP_FRAMECHANGED | SWP_NOACTIVATE);
     RECT cr;
@@ -117,7 +136,7 @@ void Window::place(DWORD style, int x, int y, int w, int h) {
 }
 
 void Window::set_windowed(int client_width, int client_height) {
-    if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
+    if (IsIconic(hwnd_) && !background_mode()) ShowWindow(hwnd_, SW_RESTORE);
     const DWORD style = WS_OVERLAPPEDWINDOW;
     RECT rc = {0, 0, client_width, client_height};
     AdjustWindowRect(&rc, style, FALSE);
@@ -131,13 +150,13 @@ void Window::set_windowed(int client_width, int client_height) {
 }
 
 void Window::set_borderless() {
-    if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
+    if (IsIconic(hwnd_) && !background_mode()) ShowWindow(hwnd_, SW_RESTORE);
     const RECT m = monitor_rect(hwnd_, false);
     place(WS_POPUP, m.left, m.top, m.right - m.left, m.bottom - m.top);
 }
 
 void Window::set_popup(int w, int h) {
-    if (IsIconic(hwnd_)) ShowWindow(hwnd_, SW_RESTORE);
+    if (IsIconic(hwnd_) && !background_mode()) ShowWindow(hwnd_, SW_RESTORE);
     place(WS_POPUP, 0, 0, w, h);
 }
 
@@ -147,18 +166,34 @@ void Window::monitor_size(int& w, int& h) const {
     h = m.bottom - m.top;
 }
 
-bool Window::minimized() const { return IsIconic(hwnd_) != FALSE; }
+// Im Hintergrundmodus ist das Fenster absichtlich minimiert und wird trotzdem gezeichnet.
+bool Window::minimized() const { return IsIconic(hwnd_) != FALSE && !background_mode(); }
+
+void Window::set_mouse_capture(bool allowed) {
+    capture_allowed_ = allowed && !background_mode();
+    if (!capture_allowed_ && mouse_clipped_) clip_mouse(false);
+}
+
+void Window::clip_mouse(bool on) {
+    if (on && !capture_allowed_) return;
+    if (!on) {
+        if (mouse_clipped_) ClipCursor(nullptr);
+        mouse_clipped_ = false;
+        return;
+    }
+    RECT rc;
+    GetClientRect(hwnd_, &rc);
+    POINT tl = {rc.left, rc.top}, br = {rc.right, rc.bottom};
+    ClientToScreen(hwnd_, &tl);
+    ClientToScreen(hwnd_, &br);
+    const RECT screen = {tl.x, tl.y, br.x, br.y};
+    mouse_clipped_ = ClipCursor(&screen) != FALSE;
+}
 
 bool Window::take_fullscreen_toggle() {
     const bool r = toggle_requested_;
     toggle_requested_ = false;
     return r;
-}
-
-std::string Window::take_text_input() {
-    std::string t;
-    t.swap(text_input_);
-    return t;
 }
 
 bool Window::take_resized() {
@@ -196,38 +231,49 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             width_ = LOWORD(lp);
             height_ = HIWORD(lp);
         }
+        if (mouse_clipped_) clip_mouse(true);  // neue Größe oder Lage: Rahmen nachziehen
         return 0;
+    case WM_MOVE:
+        if (mouse_clipped_) clip_mouse(true);
+        break;
+    case WM_ACTIVATE:
+        if (LOWORD(wp) == WA_INACTIVE) clip_mouse(false);
+        break;
     case WM_KEYDOWN:
     case WM_SYSKEYDOWN:
-        keys_[wp & 0xff] = true;
-        if (wp == VK_ESCAPE && escape_closes_) closed_ = true;
-        // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung). Nicht an DefWindowProc, sonst Menümodus.
+        // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung). Nicht an DefWindowProc, sonst Menümodus. Enter
+        // gilt dann nicht als gedrückt, sonst löste es im Menü zugleich die gewählte Schaltfläche aus.
         if (msg == WM_SYSKEYDOWN && wp == VK_RETURN && (lp & (1 << 29))) {
             if (!(lp & (1 << 30))) toggle_requested_ = true;
             return 0;
         }
+        keys_[wp & 0xff] = true;
+        if (wp == VK_ESCAPE && escape_closes_) closed_ = true;
         break;
     case WM_SYSCHAR:
         if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter
         break;
-    case WM_CHAR:
-        // Druckbare Zeichen für Eingabefelder (Heldenname). Das Fenster ist ANSI: Zeichen in der Codepage des
-        // Systems, über UTF-16 nach UTF-8. Rücktaste, Enter, Tab und Esc kommen als Tasten (key_down).
-        if (wp >= 32 && wp != 127) {
-            char a = char(wp);
-            wchar_t w = 0;
-            if (MultiByteToWideChar(CP_ACP, 0, &a, 1, &w, 1) == 1) {
-                char u[4];
-                const int n = WideCharToMultiByte(CP_UTF8, 0, &w, 1, u, int(sizeof(u)), nullptr, nullptr);
-                if (n > 0 && text_input_.size() < 256) text_input_.append(u, size_t(n));
-            }
+    case WM_CHAR: {
+        // Das Fenster ist ein ANSI-Fenster: das Zeichen kommt in der Codepage des Systems und wird nach UTF-8
+        // umgesetzt (MultiByteToWideChar und WideCharToMultiByte gibt es auf XP). Steuerzeichen (Eingabe,
+        // Rücktaste, Esc) bleiben Tasten.
+        const unsigned char c = static_cast<unsigned char>(wp & 0xff);
+        if (c < 0x20 || c == 0x7f) return 0;
+        const char in = static_cast<char>(c);
+        wchar_t w[2] = {};
+        char out[8] = {};
+        if (MultiByteToWideChar(CP_ACP, 0, &in, 1, w, 1) == 1) {
+            const int n = WideCharToMultiByte(CP_UTF8, 0, w, 1, out, int(sizeof(out)), nullptr, nullptr);
+            if (n > 0 && typed_.size() < 256) typed_.append(out, size_t(n));
         }
         return 0;
+    }
     case WM_KEYUP:
     case WM_SYSKEYUP:
         keys_[wp & 0xff] = false;
         break;
     case WM_KILLFOCUS:
+        clip_mouse(false);
         for (bool& k : keys_) k = false;
         mouse_left_ = mouse_right_ = false;
         break;
@@ -239,6 +285,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONDOWN:
         mouse_left_ = true;
         SetCapture(hwnd_);
+        clip_mouse(true);
         return 0;
     case WM_LBUTTONUP:
         mouse_left_ = false;
@@ -246,6 +293,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_RBUTTONDOWN:
         mouse_right_ = true;
+        clip_mouse(true);
         return 0;
     case WM_RBUTTONUP:
         mouse_right_ = false;
@@ -256,6 +304,12 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         break;
     }
     return DefWindowProcA(hwnd_, msg, wp, lp);
+}
+
+std::string Window::take_typed() {
+    std::string out;
+    out.swap(typed_);
+    return out;
 }
 
 }  // namespace sacred

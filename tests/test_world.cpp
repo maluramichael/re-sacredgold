@@ -68,7 +68,7 @@ SACRED_TEST(world_raster_diamonds) {
 }
 
 // Alle vier Archive mit Datensätzen fester Länge: das Verzeichnis zählt sie lückenlos auf (record_file.h).
-SACRED_TEST(world_records_contiguous) {
+SACRED_TEST_DATA(world_records_contiguous) {
     struct Expect {
         const char* path;
         const char* magic;
@@ -103,7 +103,7 @@ SACRED_TEST(world_records_contiguous) {
 }
 
 // Alle Sektoren und alle Ketten (OpenSacred docs/02 §5.1, §5.2, §5.5).
-SACRED_TEST(world_sectors_all) {
+SACRED_TEST_DATA(world_sectors_all) {
     const auto t0 = std::chrono::steady_clock::now();
     const std::string world = path_join(game_dir, "World");
     SectorArchive sectors(path_join(world, "sectors.keyx"), path_join(world, "sectors.wldx"));
@@ -302,7 +302,7 @@ SACRED_TEST(world_sectors_all) {
 }
 
 // Alle Static- und Floor-Datensätze einzeln (OpenSacred docs/02 §5.5 und §6.1).
-SACRED_TEST(world_records_all) {
+SACRED_TEST_DATA(world_records_all) {
     const auto t0 = std::chrono::steady_clock::now();
     StaticArchive statics(path_join(game_dir, "World/Static.PAK"));
     FloorArchive floors(path_join(game_dir, "World/Floor.PAK"));
@@ -370,7 +370,7 @@ SACRED_TEST(world_records_all) {
 }
 
 // tiles.pak, mixed.pak, Items.pak (OpenSacred docs/02 §3.3, §5.5, §6.1) und die Texturen, die sie nennen.
-SACRED_TEST(world_tables_all) {
+SACRED_TEST_DATA(world_tables_all) {
     TextureArchive tex(path_join(game_dir, "PAK/texture.pak"));
     TileTable tiles(path_join(game_dir, "PAK/tiles.pak"));
     check(tiles.count() == 90132 && tiles.group_count() == 5008 && tiles.bad_diamonds == 0 && tiles.mixed_groups == 0 &&
@@ -463,7 +463,7 @@ SACRED_TEST(world_tables_all) {
 }
 
 // Startsektor 50,39: Lagen, Zeichenlisten und ein Bild (OpenSacred docs/02 §5.2, §6.1, docs/re/drawing.md).
-SACRED_TEST(world_start_sector) {
+SACRED_TEST_DATA(world_start_sector) {
     Vfs vfs(game_dir, "");
     WorldData world(vfs);
     const SectorKey* key = world.sectors.find(50, 39);

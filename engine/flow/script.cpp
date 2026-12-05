@@ -34,8 +34,9 @@ bool parse_num(const std::string& s, double& out) {
 }
 
 const char* const kStates[] = {"logos", "menu", "loading", "movie", "game", "gamemenu", "quit"};
-const char* const kTargets[] = {"campaign", "underworld", "options", "extras", "exit", "start",
-                                "back",     "resume",     "menu",    "quit"};
+const char* const kTargets[] = {"campaign", "underworld", "options", "extras",  "exit",   "start",  "back",
+                                "resume",   "menu",       "quit",    "multiplayer", "refresh", "join", "create",
+                                "direct",   "ok",         "cancel"};
 const char* const kKeys[] = {"esc", "enter", "space", "up", "down", "left", "right"};
 
 template <size_t N>
@@ -148,6 +149,10 @@ std::vector<ScriptStep> parse_script(const std::string& text) {
         } else if (name == "quit") {
             need(0, 0);
             step.kind = ScriptStep::Kind::Quit;
+        } else if (name == "type" || name == "say") {
+            if (args.empty()) throw std::runtime_error(where + ": \"" + name + "\" erwartet einen Text");
+            step.kind = name == "type" ? ScriptStep::Kind::Type : ScriptStep::Kind::Say;
+            for (size_t i = 0; i < args.size(); ++i) step.text += (i ? " " : "") + args[i];
         } else {
             throw std::runtime_error(where + ": unbekannter Befehl \"" + name + "\"");
         }
@@ -190,7 +195,12 @@ void ScriptPlayer::expand(const ScriptStep& s) {
     case ScriptStep::Kind::Camera:
     case ScriptStep::Kind::Follow:
     case ScriptStep::Kind::Zoom:
+    case ScriptStep::Kind::Say:
         m.op = Micro::Op::Game;
+        queue_.push_back(m);
+        break;
+    case ScriptStep::Kind::Type:
+        m.typed = s.text;
         queue_.push_back(m);
         break;
     case ScriptStep::Kind::Shot:
@@ -247,6 +257,7 @@ ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const 
                 my_ = m.y;
             }
             left_ = m.left;
+            f.typed += m.typed;
             if (m.key == "esc") f.esc = true;
             else if (m.key == "enter") f.enter = true;
             else if (m.key == "space") f.space = true;

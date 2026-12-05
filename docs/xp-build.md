@@ -52,6 +52,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `game`, `ui`, `audio`, `world
 | `engine/world/` | `sectors.keyx`/`.wldx`, `Floor.PAK`, `Static.PAK`, `tiles.pak`, `mixed.pak`, Zeichnen von Boden, Auflagen, Wasser, Sprites und Schatten in Schrägansicht (`docs/module-world.md`) |
 | `engine/flow/` | Sitzung: Logos, Hauptmenü, Heldenwahl, Laden, Intro, Spiel, Esc-Menü; Testskript für reproduzierbare Läufe (`docs/module-flow.md`) |
 | `engine/game/`, `engine/scene/` | Spielzustand ohne Fenster (Held, Laufen, Wegsuche, Begehbarkeit) und Darstellung der Welt über den Renderer mit Sektor- und Texturnachladen (`docs/module-game.md`) |
+| `engine/interact/` | Klicken auf Kreaturen, Kisten und Türen, Kisten und Fässer mit Beute, Dialogfenster, Auslösebereiche und Teleports in Höhlen, Queststand (`docs/module-interact.md`) |
 | `engine/model/` | MDL-Container, Granny 1.2b (Skelett, Netze, Materialien, Spuren), Animation, CPU-Skinning, eigener Rasterizer für die Prüfansicht (`docs/module-model.md`) |
 | `engine/gamedata/` | `global.res` mit Hash, `Items.pak` mit Vererbung aus `Weapon.pak`, `Creature.pak`, `MOTIONS.PAK`, `sndProfiles.pak`, `Triggers.PAK`, `bin/*.bin`, Heldenvorlagen (`docs/module-gamedata.md`) |
 | `engine/audio/` | `sound.pak`, WAV (PCM, IMA-ADPCM), MP3 über ACM, Software-Mischer, DirectSound 8, Musikstrom, Tonprofile (`docs/module-audio.md`) |
@@ -110,9 +111,15 @@ Jeder Meilenstein endet mit Bildern unter dem Bilderordner und, sobald der XP-Te
 | 15 | erledigt (05.12.2026): lose Dateien ersetzen einzelne Einträge (Texturen als PNG/TGA mit eigenen Lesern, Modelle, Töne, Texte, Zeilen von Items/Weapon/Creature nach Feldnamen), NetScript-Funktionen nach Namen über einen eigenen Assembler (alle 18.768 Funktionen von `bin/NetScript` bytegleich zurückübersetzt), `mod.ini` mit Mindestversion, Konflikte im Log, `-preview mods`; Beispiel-Mod `mods-example/` ersetzt den Himmel des Hauptmenüs, einen Menütext und die Werte der Startwaffe der Seraphim (Bild `mod-example.png`). Launcher mit Mod-Manager (05.12.2026, `docs/launcher.md`, Bild `launcher.png`): Mods ein/aus und ordnen, Konflikte aller Arten samt NetScript-Funktionen über den Code der Engine, zu hohe `min_engine` markiert, Installieren aus .zip mit eigenem ZIP-Leser und Pfadschutz, Anzeige in `sacred.ini`, 5 Testfälle `launcher_*`. Offen: Anzeige im Optionsmenü (Paket ui), neue Archiveinträge, Heldenvorlagen, Lua (`docs/module-mods.md`), Mod-Sammlungen in einer .zip |
 | 16 | erledigt bis auf XP-Abnahme (05.12.2026): `re-sacredgold-setup.exe` aus re-silver übernommen und angepasst, erkennt GOG 2.28 per SHA256, still installiert, gestartet und deinstalliert auf dem Entwicklungsrechner (`docs/installer.md`). Bringt seit 05.12.2026 den Launcher mit, Startmenü und Desktop zeigen auf ihn, "re-sacredgold (direct)" startet die Engine. Offen: Lauf auf dem XP-Testrechner, Fenster von Hand |
 
+## Automatischer Build
+
+`.github/workflows/build.yml` (Vorlage re-playbook `templates/`, Handbuch Abschnitt 13): windows-2022, installiert v141_xp und das Windows SDK 7.1A über den VS-Installer nach, ruft `tools/build-setup.ps1` und lädt `re-sacredgold-setup.exe` und `test-results.json` als Artefakte hoch; ein Tag `v*` legt ein Release mit dem Setup an (`tools/release.ps1` setzt das Tag auf master). `tools/build-setup.ps1` baut mit `tools/build.ps1 -NoTest -Version` und lässt `sacred_test.exe` gegen den leeren Ordner `.local/no-game` laufen. Fälle mit `SACRED_TEST_DATA` (`tests/check.h`) brauchen Spieldaten und werden dort übersprungen, in `test-results.json` unter `skipped` statt `cases`. Stand 05.12.2026: 73 Fälle brauchen Spieldaten, ohne sie besteht der Rest mit 0 Fehlern. Der Workflow läuft auf GitHub erst nach dem Umstieg des Repos auf die normale History; bis dahin geht nichts nach GitHub.
+
+Neue Testfälle, die etwas aus `.local/game` lesen, mit `SACRED_TEST_DATA` anlegen; prüfen mit `sacred_test.exe .local/no-game`.
+
 ## Fortschritt
 
-`tools/progress.py` misst nach jedem vollen Testlauf, welche der Spielfunktionen aus `progress/features.txt` einen bestandenen Test haben, und den Anteil der Skript-Datensätze mit Wirkung (Testfall `progress_script_host`). Verlauf in `progress/verlauf.csv`, Kurve `docs/progress.svg`, Übersicht `docs/progress.md`, Statusblock im README. `tools/publish-public.ps1` ruft die Messung vor jedem Spiegeln auf.
+`tools/progress.py` misst nach jedem vollen Testlauf, welche der Spielfunktionen aus `progress/features.txt` einen bestandenen Test haben, und den Anteil der Skript-Datensätze mit Wirkung (Testfall `progress_script_host`). Verlauf in `progress/verlauf.csv`, Kurve `docs/progress.svg`, Übersicht `docs/progress.md`, Statusblock im README. Nach einem vollen Testlauf `uv run --no-project python -I tools/progress.py`, dann committen.
 
 ## Parallele Arbeit
 
