@@ -4,6 +4,7 @@
 
 #include "core/file.h"
 #include "gamedata/fixed_table.h"
+#include "gamedata/table_fields.h"
 
 namespace sacred {
 
@@ -38,6 +39,7 @@ CreatureRecord CreatureRecord::parse(ByteView rec) {
 
 CreatureTable CreatureTable::load(const std::string& path) {
     std::vector<uint8_t> data = read_file(path);
+    apply_mod_rows_creature(data);  // tables/Creature.csv der aktiven Mods (table_fields.h)
     return parse({data.data(), data.size()});
 }
 

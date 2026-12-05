@@ -2,6 +2,11 @@
 // Ein Skriptverzeichnis (bin/NetScript, bin/TYPE_NPC_SERAPHIM, bin/Addon/... ): Code-Dateien, Inhaltsverzeichnis
 // und der DefPos-Zwischenspeicher. Das Original lädt das Verzeichnis der Heldenklasse ("Bin\NetScript%s",
 // "bin\Addon\%s", OpenSacred docs/02-data-formats.md §7.2).
+//
+// Mods (mods/mod_set.h): load() und load_dir() übersetzen danach die Dateien netscript/<verzeichnis>/*.nsa der
+// aktiven Mods (script/assembler.h) und ersetzen damit Funktionen gleichen Namens oder fügen neue an
+// (set_function). Der neue Code wird hinten an FunkCode angehängt; Indizes bestehender Funktionen bleiben, so
+// dass Questeinträge und Dialoge weiter auf dieselbe Funktion zeigen.
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -42,6 +47,12 @@ public:
 
     // Bytes eines Funktionsblocks (leer, wenn der Index nicht passt oder der Block außerhalb liegt).
     ByteView function_code(int index) const;
+
+    // Ersetzt den Code der ersten Funktion mit diesem Namen (Groß-/Kleinschreibung egal) oder hängt eine neue
+    // an. quest/region: nullptr behält die Werte (neu: -1 und 0). Rückgabe: Index; *replaced sagt, ob es die
+    // Funktion schon gab. Macht vorher geholte ByteViews von funk() und function_code() ungültig.
+    int set_function(const std::string& name, const std::vector<uint8_t>& code, const int32_t* quest = nullptr,
+                     const int32_t* region = nullptr, bool* replaced = nullptr);
 
 private:
     static ScriptTree load_with(const std::string& name, const std::function<std::string(const char*)>& locate);

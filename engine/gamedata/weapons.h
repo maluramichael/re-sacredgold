@@ -80,6 +80,7 @@ struct WeaponRecord {
 class WeaponTable {
 public:
     WeaponTable() = default;
+    // Liest die Datei und legt vor dem Parsen tables/Weapon.csv der aktiven Mods darüber (table_fields.h).
     static WeaponTable load(const std::string& path);
     // Erwartet die ganze Datei.
     static WeaponTable parse(ByteView file);

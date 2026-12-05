@@ -2,7 +2,10 @@
 
 #include <stdexcept>
 
+#include "core/image_file.h"
 #include "core/inflate.h"
+#include "core/log.h"
+#include "mods/mod_set.h"
 
 namespace sacred {
 
@@ -34,6 +37,29 @@ TextureArchive::TextureArchive(const std::string& path) : pak_(path) {
         const std::string key = to_upper_ascii(t.name);
         if (!key.empty() && by_name_.find(key) == by_name_.end()) by_name_[key] = i;
     }
+    // Ersatzbilder aus Mods: Größe aus dem Dateikopf, Format ARGB8888.
+    const std::shared_ptr<const ModSet> mods = active_mods();
+    if (mods->texture_count() == 0) return;
+    for (uint32_t i = 0; i < count(); ++i) {
+        TextureInfo& t = infos_[i];
+        if (t.name.empty()) continue;
+        const ModFile* f = mods->texture(t.name);
+        if (!f) continue;
+        int w = 0, h = 0;
+        if (!image_file_size(f->path, &w, &h) || w > 0xFFFF || h > 0xFFFF) {
+            log_line("Mod-Textur %s: kein lesbares PNG/TGA, Original bleibt", f->path.c_str());
+            continue;
+        }
+        if (w != t.width || h != t.height)
+            log_line("Mod-Textur %s: %dx%d statt %ux%u wie im Original (Atlanten und Ausschnitte können verrutschen)",
+                     t.name.c_str(), w, h, unsigned(t.width), unsigned(t.height));
+        t.width = uint16_t(w);
+        t.height = uint16_t(h);
+        t.format = kTexArgb8888;
+        t.data_size = uint32_t(w) * uint32_t(h) * 4;
+        loose_[i] = f->path;
+    }
+    if (!loose_.empty()) log_line("Mods: %zu Einträge in %s durch lose Bilder ersetzt", loose_.size(), path.c_str());
 }
 
 const TextureInfo& TextureArchive::info(uint32_t i) const {
@@ -43,6 +69,8 @@ const TextureInfo& TextureArchive::info(uint32_t i) const {
 
 Image TextureArchive::decode(uint32_t i) const {
     const TextureInfo& t = info(i);
+    auto loose = loose_.find(i);
+    if (loose != loose_.end()) return load_image_file(loose->second);
     const PakEntry& e = pak_.entry(i);
     const size_t texels = size_t(t.width) * size_t(t.height);
     if (t.format == kTexEmpty || texels == 0) return {};

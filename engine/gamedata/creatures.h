@@ -51,6 +51,7 @@ struct CreatureRecord {
 class CreatureTable {
 public:
     CreatureTable() = default;
+    // Liest die Datei und legt vor dem Parsen tables/Creature.csv der aktiven Mods darüber (table_fields.h).
     static CreatureTable load(const std::string& path);
     static CreatureTable parse(ByteView file);
 

@@ -5,20 +5,27 @@
 // '#' leitet Kommentare ein), danach das Spielverzeichnis. Ein Pfad wie "PAK/texture.pak" wird in
 // der ersten Wurzel genommen, in der er existiert. Eigene Festlegung der Engine (das Original kennt
 // keine Überlagerung, siehe openheilig formats/pak-containers.md "There is no DLC/ override").
-// Ersatz einzelner Einträge in einem Archiv (z. B. eine Textur nach Namen) baut darauf auf, siehe docs/mods.md.
+// Ersatz einzelner Einträge in einem Archiv (Textur, Modell, Ton, Text, Tabellenzeile, Skriptfunktion) liest
+// ModSet (mods/mod_set.h); das Vfs lädt es und macht es zum aktiven (das zuletzt angelegte Vfs gilt).
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace sacred {
 
+class ModSet;
+
 class Vfs {
 public:
     // game_dir: Spielverzeichnis mit PAK/, World/, bin/. mods_dir: Ordner mit load_order.txt (darf fehlen).
+    // Lädt die Mods (mod.ini, lose Dateien, Konflikte ins Log) und setzt sie als aktive (set_active_mods).
     Vfs(const std::string& game_dir, const std::string& mods_dir);
 
     const std::string& game_dir() const { return game_dir_; }
     // Wurzeln in Suchreihenfolge (Mods zuerst, Spielverzeichnis zuletzt).
     const std::vector<std::string>& roots() const { return roots_; }
+    // Die geladenen Mods (leer ohne load_order.txt).
+    const ModSet& mods() const { return *mods_; }
 
     // Voller Pfad der ersten Wurzel, die rel enthält, sonst leer.
     std::string find(const std::string& rel) const;
@@ -30,6 +37,7 @@ public:
 private:
     std::string game_dir_;
     std::vector<std::string> roots_;
+    std::shared_ptr<const ModSet> mods_;
 };
 
 // Prüft, ob dir nach einem Sacred-Spielverzeichnis aussieht (PAK/texture.pak und World/sectors.wldx).
