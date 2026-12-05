@@ -193,7 +193,7 @@ public:
     // Gitter auf Höhe der Füße (Hilfe für Neigung und Drehung, kein Spielinhalt).
     void draw_ground(RenderTarget& rt, const Camera& cam) {
         const Mat34 view = cam.view();
-        RasterState rs;
+        ModelRasterState rs;
         const float aspect = float(rt.color.width) / float(rt.color.height);
         rs.focal_y = 1.0f / std::tan(cam.fov_y * 0.5f);
         rs.focal_x = rs.focal_y / aspect;

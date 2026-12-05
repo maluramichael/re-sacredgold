@@ -128,7 +128,7 @@ const Cell* WorldScene::cell_at(int cx, int cy, const game::SectorData** owner) 
     return &s->ls.sector.cell(cx % kSectorCells, cy % kSectorCells);
 }
 
-bool WorldScene::building_admits(const CellRef& ref, const StaticObject& s, const ItemType& type) {
+bool WorldScene::building_admits(const CellRef& ref, const StaticObject& s, const StaticItemType& type) {
     // Wie WorldRenderer::building_admits (OpenSacred docs/re/drawing.md "Buildings: masks and layers"), aber mit
     // dem Zustand des Gebäudes aus dem Spiel statt fest 1.
     if (!(ref.cell->flags & 1)) return true;
@@ -307,7 +307,7 @@ void WorldScene::draw_liquid(const CellRef& ref, double time_s) {
     ++stats_.liquid_cells;
 }
 
-void WorldScene::draw_sprite(const StaticObject& s, const ItemType& type) {
+void WorldScene::draw_sprite(const StaticObject& s, const StaticItemType& type) {
     // Ecke (0, 0) auf der Lage des Statics, Stücke eins zu eins aus den MIX-Atlanten, Alphatest > 0x40, dann
     // gemischt (OpenSacred docs/02 §3.3, §6.1, docs/re/drawing.md "Blending").
     const Sprite& sp = world_.sprites.sprite(type.sprite);
@@ -337,7 +337,7 @@ void WorldScene::draw_sprite(const StaticObject& s, const ItemType& type) {
     if (drawn) ++stats_.sprites;
 }
 
-void WorldScene::draw_miniature(const StaticObject& s, const ItemType& type) {
+void WorldScene::draw_miniature(const StaticObject& s, const StaticItemType& type) {
     // Wie engine/world (openheilig statics.gd-Kopf, OpenSacred docs/02 §6.1): Quadrat aus dem Atlas des Typs,
     // obere linke Ecke auf der Lage, mit Flag 0x40 Bild 0 des Rasters, gedreht um die Lage; ohne Alphatest.
     float w, h, su, sv, angle = 0;
@@ -379,7 +379,7 @@ void WorldScene::draw_miniature(const StaticObject& s, const ItemType& type) {
     ++stats_.miniatures;
 }
 
-void WorldScene::draw_shadow(const StaticObject& s, const ItemType& type) {
+void WorldScene::draw_shadow(const StaticObject& s, const StaticItemType& type) {
     // OpenSacred docs/re/drawing.md "The statics' shadows", wie engine/world: Zelle des Atlas SHADOW_TREE00
     // (16 x 16), Fuß (2 dx, 2 dy), Form 0 oben von 2 dx - s bis 2 dx + s, sonst 2 dx bis 2 dx + 2 s.
     if (world_.shadow_atlas < 0 || type.shadow_size == 0) return;
@@ -483,7 +483,7 @@ void WorldScene::render(const game::View& v, double time_s, const std::vector<Sc
             if (!row_obj || k < g.ok0 || k > g.ok1) continue;
             for (uint32_t i = owner->ls.static_start[idx]; i < owner->ls.static_start[idx + 1]; ++i) {
                 const StaticObject& s = owner->ls.statics[i];
-                const ItemType& type = world_.items.type(s.type);
+                const StaticItemType& type = world_.items.type(s.type);
                 const int list = static_draw_list(s, type);
                 if (list < 0) continue;
                 if (static_shadow_in_list1(s, type)) lists[1].push_back({&s, &type, 8, -1});

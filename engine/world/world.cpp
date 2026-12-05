@@ -99,14 +99,14 @@ LoadedSector load_sector(const WorldData& world, const SectorKey& key) {
     return ls;
 }
 
-int static_draw_list(const StaticObject& s, const ItemType& type) {
+int static_draw_list(const StaticObject& s, const StaticItemType& type) {
     if (s.flags & kStaticNotDrawn) return -1;
     if (type.flags & kTypeUnderlay) return ((s.flags & kStaticMiniature) || s.mask == 1) ? 0 : 2;
     if (type.flags & kTypeTopList) return 4;
     return 3;
 }
 
-bool static_shadow_in_list1(const StaticObject& s, const ItemType& type) {
+bool static_shadow_in_list1(const StaticObject& s, const StaticItemType& type) {
     return (type.flags & kTypeShadow) && !(s.flags & kStaticNoShadow) && s.mask == 1;
 }
 
@@ -145,7 +145,7 @@ const Cell* WorldRenderer::cell_at(int cx, int cy, const LoadedSector** owner) {
     return &ls->sector.cell(cx % kSectorCells, cy % kSectorCells);
 }
 
-bool WorldRenderer::building_admits(const CellRef& ref, const StaticObject& s, const ItemType& type) {
+bool WorldRenderer::building_admits(const CellRef& ref, const StaticObject& s, const StaticItemType& type) {
     // OpenSacred docs/re/drawing.md "Buildings: masks and layers": in einer Gebäudezelle (Flags Bit 0) kommt
     // ein Static der Listen 0, 2, 4 (Typbit 0x4 oder 0x800000) oder mit Flag 0x8 nur dann, wenn seine Maske
     // dem Zustand des Gebäudes gleicht; die übrigen immer. Gebäude = erstes Static mit Flag 0x10 in der Kette
@@ -272,7 +272,7 @@ void WorldRenderer::draw_liquid(Image& dst, const CellRef& ref, double time_s) {
     ++stats_.liquid_cells;
 }
 
-void WorldRenderer::draw_sprite(Image& dst, const StaticObject& s, const ItemType& type) {
+void WorldRenderer::draw_sprite(Image& dst, const StaticObject& s, const StaticItemType& type) {
     // Sprite mit seiner Ecke (0, 0) auf der Lage des Statics, Stücke eins zu eins aus den MIX-Atlanten
     // (OpenSacred docs/02 §3.3 und §6.1), Alphatest > 0x40, dann gemischt (docs/re/drawing.md "Blending").
     const Sprite& sp = world_.sprites.sprite(type.sprite);
@@ -302,7 +302,7 @@ void WorldRenderer::draw_sprite(Image& dst, const StaticObject& s, const ItemTyp
     ++stats_.sprites;
 }
 
-void WorldRenderer::draw_miniature(Image& dst, const StaticObject& s, const ItemType& type) {
+void WorldRenderer::draw_miniature(Image& dst, const StaticObject& s, const StaticItemType& type) {
     // Quadrat aus dem Atlas des Typs (Items.pak +0x04, 256 x 256), obere linke Ecke auf der Lage; ohne Flag
     // 0x40 x, y, Seite aus +0x2E..+0x30, mit 0x40 ein Raster aus Spalten x Zeilen, gedreht um die Lage
     // (openheilig formats/statics.gd-Kopf und OpenSacred docs/02 §6.1). Bildfolge: hier immer Bild 0.
@@ -340,7 +340,7 @@ void WorldRenderer::draw_miniature(Image& dst, const StaticObject& s, const Item
     ++stats_.miniatures;
 }
 
-void WorldRenderer::draw_shadow(Image& dst, const StaticObject& s, const ItemType& type) {
+void WorldRenderer::draw_shadow(Image& dst, const StaticObject& s, const StaticItemType& type) {
     // OpenSacred docs/re/drawing.md "The statics' shadows": Zelle c des Atlas SHADOW_TREE00 (16 x 16 Zellen),
     // Fuß (2 dx, 2 dy) von der Lage, oben bei 2 dy - s, unten bei 2 dy; Form 0 oben von 2 dx - s bis 2 dx + s,
     // sonst von 2 dx bis 2 dx + 2 s; unten immer 2 dx - s bis 2 dx + s. Weiß, Alpha 255 bei Tag.
@@ -432,7 +432,7 @@ void WorldRenderer::render(Image& dst, double cam_x, double cam_y, double time_s
             const size_t idx = size_t(cy % kSectorCells) * kSectorCells + size_t(cx % kSectorCells);
             for (uint32_t i = owner->static_start[idx]; i < owner->static_start[idx + 1]; ++i) {
                 const StaticObject& s = owner->statics[i];
-                const ItemType& type = world_.items.type(s.type);
+                const StaticItemType& type = world_.items.type(s.type);
                 const int list = static_draw_list(s, type);
                 if (list < 0) continue;
                 if (static_shadow_in_list1(s, type)) lists[1].push_back({&s, &type, 8});
