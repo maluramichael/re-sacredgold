@@ -73,6 +73,23 @@ Gemeinsame Regeln beider Pfade (Kopf von `soft_renderer.h`):
 - Maus einfangen (`Window::set_mouse_capture`, ClipCursor auf die Zeichenfläche, Vorbild re-gruntz): nur im laufenden Spiel (State::Playing), nicht in Menüs und nicht im Esc-Menü; eingefangen erst nach einem Klick ins Fenster, freigegeben bei Fokusverlust (Alt+Tab), Größen- und Lageänderungen ziehen den Rahmen nach. Im Hintergrundmodus nie.
 - Hintergrundmodus (`core/background.h`): Fenster minimiert ohne Fokus; `Window::minimized()` meldet dann false, damit D3D9 und Software-Renderer weiterzeichnen und `-shot` ein Bild hat. Größenwechsel am minimierten Fenster über SetWindowPlacement, ohne es hochzuholen.
 
+## Anzeige und Steuerung automatisch prüfen (`tests/test_display.cpp`)
+
+Kein Handtest mehr (05.12.2026; re-playbook Handbuch Abschnitt 22). Alle Fälle laufen im Hintergrundmodus, die ohne Spieldaten auch im GitHub-Workflow. Kein SendInput, kein SetCursorPos, kein ClipCursor und kein exklusives Vollbild im Test: Eingaben gehen per SendMessage/PostMessage an das eigene unsichtbare Fenster, Bilder kommen aus dem Bildspeicher des Software-Renderers.
+
+| Pflichtfall (Handbuch 22) | Testfall |
+|---|---|
+| 1 Skalierung, 10-%- und 25-%-Grenze, Faktortabelle | `display_scale_table`, `display_scale_limits`, `ui_integer_scale_rounding` |
+| 2 Maus hin und zurück | `display_mouse_roundtrip` (ohne Daten), `ui_scale_clicks` (Menüknöpfe, mit Daten) |
+| 3 Fenster und randlos | `display_window_style` (unsichtbar: WS_POPUP, Lage gleich rcMonitor, zurück mit Titelleiste), `display_window_modes` (minimiertes Fenster des Hintergrundmodus) |
+| 4 Alt+Enter | `display_input_messages`, `window_alt_enter_and_capture`: einmal umschalten, gehalten nicht, Enter keine Taste, WM_SYSCHAR verschluckt, Enter allein bleibt Taste |
+| 5 Mausfang | `display_mouse_capture`: `mouse_capture_wanted` als reine Funktion; scharf erst nach Klick, frei bei WA_INACTIVE, WM_KILLFOCUS, WM_ENTERSIZEMOVE und im Menü, Rechteck gleich Zeichenfläche, ClipCursor nie gerufen |
+| 6 Ränder | `display_backdrop` (ohne Daten: Mittel über Blöcke, Blaugrau für Durchsichtiges, Rechteck deckt 4:3 und mittig, Bildkante an off_x/off_y), `display_menu_borders` (Hauptmenü offscreen, Randpixel nicht schwarz und dunkler als die Mitte) |
+| 7 Eingaben | `display_input_messages`: Maus, Tasten, UTF-8-Text, Mausrad mit kleinen Schritten, Fokusverlust löst alles einschließlich Alt |
+| 8 Kamera-Drehgeschwindigkeit | entfällt: Sacred dreht die Kamera nicht; das Mausrad (Zoom) sammelt kleine Schritte (Fall 7) |
+| 9 Geräteverlust | `gfx_d3d9_readback` (erzwungener Reset behält Texturen und Bild) |
+| 10 Hintergrundmodus | `display_window_modes`, `display_window_style`: Fenster nie vorne, Vordergrundfenster des Benutzers unverändert |
+
 ## Messwerte
 
 Entwicklungsrechner, NVIDIA GeForce RTX 3090, Windows 11 über Remotedesktop (Desktop 1814x790), `sacred.exe -preview gfx` (Gelände aus 392 Dreiecken, zwei Flächen und Fächer mit Z, fünf additive Lichter, drei Alpha-Sprites, Oberfläche mit 30 Sprites und Clipping), Bilder pro Sekunde aus dem Log:

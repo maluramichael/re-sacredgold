@@ -22,10 +22,12 @@ Data | Open all movies | video_table,video_open_all
 
 Graphics | Software renderer and blending | gfx_soft_blend,gfx_soft_clip,gfx_soft_depth,gfx_soft_sprite_scaling
 Graphics | Direct3D 9 renderer | gfx_d3d9_readback
-Graphics | Any resolution with letterbox and UI scale | gfx_letterbox,gfx_ui_scale,ui_scale_clicks,ui_integer_scale_rounding,display_scale_limits
-Graphics | Window, borderless and full screen, Alt+Enter | display_window_modes,window_alt_enter_and_capture
-Graphics | Blurred borders on wide and tall screens | display_menu_borders
-Controls | Mouse, keys and text input | display_input_messages
+Graphics | Any resolution with letterbox and UI scale | gfx_letterbox,gfx_ui_scale,ui_scale_clicks,ui_integer_scale_rounding,display_scale_limits,display_scale_table,display_mouse_roundtrip
+Graphics | Window, borderless and full screen, Alt+Enter | display_window_modes,display_window_style,window_alt_enter_and_capture,display_input_messages
+Graphics | Blurred borders on wide and tall screens | display_menu_borders,display_backdrop
+Controls | Mouse, keys, wheel and text input | display_input_messages
+Controls | Mouse capture in game | display_mouse_capture
+Controls | Background mode for test runs (never in front) | display_window_modes,display_window_style
 Graphics | Draw terrain with heights | world_raster_diamonds,game_terrain
 Graphics | Draw statics, shadows and water | world_start_sector,game_render
 Graphics | Stream sectors while moving | game_streaming

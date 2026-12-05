@@ -75,7 +75,7 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
 }
 
 Window::~Window() {
-    clip_mouse(false);
+    if (mouse_clipped_) ClipCursor(nullptr);
     if (hwnd_) DestroyWindow(hwnd_);
 }
 
@@ -169,25 +169,47 @@ void Window::monitor_size(int& w, int& h) const {
 // Im Hintergrundmodus ist das Fenster absichtlich minimiert und wird trotzdem gezeichnet.
 bool Window::minimized() const { return IsIconic(hwnd_) != FALSE && !background_mode(); }
 
-void Window::set_mouse_capture(bool allowed) {
-    capture_allowed_ = allowed && !background_mode();
-    if (!capture_allowed_ && mouse_clipped_) clip_mouse(false);
+bool mouse_capture_wanted(bool allowed, bool armed, bool foreground, bool minimized, bool background) {
+    return allowed && armed && foreground && !minimized && !background;
 }
 
-void Window::clip_mouse(bool on) {
-    if (on && !capture_allowed_) return;
-    if (!on) {
-        if (mouse_clipped_) ClipCursor(nullptr);
-        mouse_clipped_ = false;
-        return;
-    }
-    RECT rc;
+void Window::set_mouse_capture(bool allowed) {
+    if (allowed == capture_allowed_) return;
+    capture_allowed_ = allowed;
+    if (!allowed) capture_armed_ = false;
+    update_clip();
+}
+
+RECT Window::client_screen_rect() const {
+    RECT rc = {};
     GetClientRect(hwnd_, &rc);
     POINT tl = {rc.left, rc.top}, br = {rc.right, rc.bottom};
     ClientToScreen(hwnd_, &tl);
     ClientToScreen(hwnd_, &br);
-    const RECT screen = {tl.x, tl.y, br.x, br.y};
-    mouse_clipped_ = ClipCursor(&screen) != FALSE;
+    return RECT{tl.x, tl.y, br.x, br.y};
+}
+
+void Window::update_clip() {
+    const bool want = mouse_capture_wanted(capture_allowed_, capture_armed_, GetForegroundWindow() == hwnd_,
+                                           IsIconic(hwnd_) != FALSE, background_mode());
+    if (want) {
+        const RECT r = client_screen_rect();
+        mouse_clipped_ = ClipCursor(&r) != FALSE;
+    } else if (mouse_clipped_) {
+        ClipCursor(nullptr);
+        mouse_clipped_ = false;
+    }
+}
+
+void Window::disarm_capture() {
+    capture_armed_ = false;
+    update_clip();
+}
+
+int Window::take_wheel() {
+    const int w = wheel_;
+    wheel_ = 0;
+    return w;
 }
 
 bool Window::take_fullscreen_toggle() {
@@ -231,14 +253,20 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             width_ = LOWORD(lp);
             height_ = HIWORD(lp);
         }
-        if (mouse_clipped_) clip_mouse(true);  // neue Größe oder Lage: Rahmen nachziehen
+        if (mouse_clipped_) update_clip();  // neue Größe oder Lage: Rahmen nachziehen
         return 0;
     case WM_MOVE:
-        if (mouse_clipped_) clip_mouse(true);
+        if (mouse_clipped_) update_clip();
         break;
     case WM_ACTIVATE:
-        if (LOWORD(wp) == WA_INACTIVE) clip_mouse(false);
+        if (LOWORD(wp) == WA_INACTIVE) disarm_capture();
         break;
+    case WM_ENTERSIZEMOVE:  // Fenster ziehen oder Größe ändern: Maus frei, sonst ließe sich der Rahmen nicht greifen
+        disarm_capture();
+        break;
+    case WM_MOUSEWHEEL:
+        wheel_ += GET_WHEEL_DELTA_WPARAM(wp);
+        return 0;
     case WM_KEYDOWN:
     case WM_SYSKEYDOWN:
         // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung). Nicht an DefWindowProc, sonst Menümodus. Enter
@@ -273,7 +301,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         keys_[wp & 0xff] = false;
         break;
     case WM_KILLFOCUS:
-        clip_mouse(false);
+        disarm_capture();
         for (bool& k : keys_) k = false;
         mouse_left_ = mouse_right_ = false;
         break;
@@ -285,7 +313,8 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONDOWN:
         mouse_left_ = true;
         SetCapture(hwnd_);
-        clip_mouse(true);
+        if (capture_allowed_) capture_armed_ = true;
+        update_clip();
         return 0;
     case WM_LBUTTONUP:
         mouse_left_ = false;
@@ -293,7 +322,8 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_RBUTTONDOWN:
         mouse_right_ = true;
-        clip_mouse(true);
+        if (capture_allowed_) capture_armed_ = true;
+        update_clip();
         return 0;
     case WM_RBUTTONUP:
         mouse_right_ = false;
