@@ -1,6 +1,6 @@
 # Ein Testprogramm aus allen tests/test_*.cpp. Jede Datei registriert ihre Fälle mit SACRED_TEST (check.h).
 file(GLOB SACRED_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
 add_executable(sacred_test ${SACRED_TEST_SOURCES})
-target_link_libraries(sacred_test PRIVATE sacred_engine sacred_setup_check)
+target_link_libraries(sacred_test PRIVATE sacred_engine sacred_setup_check sacred_launcher_logic)
 # Konsolenprogramm, Subsystem-Version 5.01 für XP.
 set_target_properties(sacred_test PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01 /LARGEADDRESSAWARE")

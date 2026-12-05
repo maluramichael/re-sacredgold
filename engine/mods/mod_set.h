@@ -67,6 +67,14 @@ struct ModTableRow {
     std::vector<ModTableCell> cells;
 };
 
+// Ein Konflikt in zerlegter Form (für Anzeigen wie den Launcher): what wie in der Logzeile ("textures/FOO",
+// "text/us: UI_OK", "tables/Weapon 7901.price"), winner/loser als Index in ModSet::mods().
+struct ModConflict {
+    std::string what;
+    int winner = -1;
+    int loser = -1;
+};
+
 class ModSet {
 public:
     ModSet() = default;
@@ -74,6 +82,10 @@ public:
     // Liest mods_dir/load_order.txt, mod.ini und die Ordner aller Mods. game_dir dient nur dazu, volle Pfade von
     // Skriptverzeichnissen auf relative zurückzuführen. Meldet aktive Mods, übersprungene und Konflikte im Log.
     static std::shared_ptr<const ModSet> load(const std::string& game_dir, const std::string& mods_dir);
+    // Wie load, aber mit den Zeilen einer Ladereihenfolge statt der Datei (der Launcher prüft so die noch nicht
+    // gespeicherte Auswahl auf Konflikte). label steht nur im Log.
+    static std::shared_ptr<const ModSet> load_lines(const std::string& game_dir, const std::string& mods_dir,
+                                                    const std::vector<std::string>& lines, const std::string& label);
 
     bool empty() const { return mods_.empty(); }
     const std::vector<ModInfo>& mods() const { return mods_; }
@@ -81,6 +93,8 @@ public:
     std::vector<std::string> roots() const;
     // Lesbare Zeilen, je Konflikt eine ("textures/FOO: "A" gewinnt vor "B"").
     const std::vector<std::string>& conflicts() const { return conflicts_; }
+    // Dieselben Konflikte zerlegt, gleiche Reihenfolge wie conflicts().
+    const std::vector<ModConflict>& conflict_list() const { return conflict_list_; }
     // Übersprungene Mods mit Grund (fehlender Ordner, zu neue Mindestversion).
     const std::vector<std::string>& skipped() const { return skipped_; }
 
@@ -104,6 +118,8 @@ public:
     // NetScript-Dateien für ein Skriptverzeichnis ("bin/NetScript" oder voller Pfad darunter), unwichtigster Mod
     // zuerst (spätere ersetzen frühere).
     std::vector<ModFile> script_files(const std::string& dir) const;
+    // Alle Skriptverzeichnisse, für die Mods .nsa-Dateien liefern (klein, mit '/', z. B. "bin/netscript").
+    std::vector<std::string> script_dirs() const;
 
     // Eine Zeile für Log und Anzeige: "2 Mods: 3 Texturen, 1 Modell, 0 Töne, 4 Texte, 2 Tabellenzeilen, 1 Skriptdatei".
     std::string describe() const;
@@ -115,6 +131,7 @@ private:
     std::string game_dir_;
     std::vector<ModInfo> mods_;
     std::vector<std::string> conflicts_, skipped_;
+    std::vector<ModConflict> conflict_list_;
     std::map<std::string, ModFile> textures_;  // Name ohne Endung, groß
     std::map<std::string, ModFile> models_;    // Name ohne .GRN, groß
     std::map<uint32_t, std::pair<ModFile, bool>> sounds_;  // Nummer -> Datei, MP3
@@ -129,6 +146,12 @@ private:
 // getauscht, der Inhalt ist nach dem Laden unveränderlich.
 std::shared_ptr<const ModSet> active_mods();
 void set_active_mods(std::shared_ptr<const ModSet> mods);
+
+// Voller Ordner zu einer Zeile der Ladereihenfolge: volle Pfade bleiben, sonst relativ zu mods_dir.
+std::string mod_folder_path(const std::string& mods_dir, const std::string& line);
+// Beschreibung eines Mod-Ordners aus seiner mod.ini (ohne mod.ini: Name = letzter Teil von folder). folder ist
+// die Zeile der Ladereihenfolge, dir der volle Ordner. Englische und deutsche Schlüssel wie in docs/mods.md.
+ModInfo read_mod_info(const std::string& folder, const std::string& dir);
 
 // Hilfen für die Dateiformate (auch für Tests).
 // mod.ini: "schlüssel = wert" je Zeile, Abschnitte [..] und Kommentare (; #) werden übergangen, Schlüssel
