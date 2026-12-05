@@ -794,7 +794,13 @@ int GameShell::run() {
         if (fixed) dt = 1.0 / 60.0;
         flow_ms += dt * 1000.0;
         if (opt_.quit_after > 0 && (fixed ? flow_ms / 1000.0 : now) > opt_.quit_after) break;
-        display_->handle_toggle(*window_, *r_);
+        if (display_->handle_toggle(*window_, *r_) && fe_) {
+            // Alt+Enter merkt sich den Modus wie die Optionen (sacred.ini), damit der nächste Start so beginnt.
+            UiSettings s = fe_->settings();
+            s.mode = r_->display().mode;
+            fe_->set_settings(s);
+            if (!save_settings(ini_, s)) log_line("Sitzung: Anzeigemodus nicht gespeichert (%s)", ini_.c_str());
+        }
 
         // Eingabe: Fenster, mit Testskript dessen Vorgaben.
         UiInput in;
@@ -844,6 +850,7 @@ int GameShell::run() {
         }
 
         if (st != State::Playing) total_frames_ = 0;  // Messfenster nur über Spielbilder
+        window_->set_mouse_capture(st == State::Playing);  // Maus nur im laufenden Spiel einfangen, nicht in Menüs
         switch (st) {
         case State::Logos:
         case State::Movie: frame_movie(); break;

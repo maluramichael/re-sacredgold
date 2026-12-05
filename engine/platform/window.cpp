@@ -75,6 +75,7 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
 }
 
 Window::~Window() {
+    clip_mouse(false);
     if (hwnd_) DestroyWindow(hwnd_);
 }
 
@@ -168,6 +169,27 @@ void Window::monitor_size(int& w, int& h) const {
 // Im Hintergrundmodus ist das Fenster absichtlich minimiert und wird trotzdem gezeichnet.
 bool Window::minimized() const { return IsIconic(hwnd_) != FALSE && !background_mode(); }
 
+void Window::set_mouse_capture(bool allowed) {
+    capture_allowed_ = allowed && !background_mode();
+    if (!capture_allowed_ && mouse_clipped_) clip_mouse(false);
+}
+
+void Window::clip_mouse(bool on) {
+    if (on && !capture_allowed_) return;
+    if (!on) {
+        if (mouse_clipped_) ClipCursor(nullptr);
+        mouse_clipped_ = false;
+        return;
+    }
+    RECT rc;
+    GetClientRect(hwnd_, &rc);
+    POINT tl = {rc.left, rc.top}, br = {rc.right, rc.bottom};
+    ClientToScreen(hwnd_, &tl);
+    ClientToScreen(hwnd_, &br);
+    const RECT screen = {tl.x, tl.y, br.x, br.y};
+    mouse_clipped_ = ClipCursor(&screen) != FALSE;
+}
+
 bool Window::take_fullscreen_toggle() {
     const bool r = toggle_requested_;
     toggle_requested_ = false;
@@ -209,16 +231,24 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             width_ = LOWORD(lp);
             height_ = HIWORD(lp);
         }
+        if (mouse_clipped_) clip_mouse(true);  // neue Größe oder Lage: Rahmen nachziehen
         return 0;
+    case WM_MOVE:
+        if (mouse_clipped_) clip_mouse(true);
+        break;
+    case WM_ACTIVATE:
+        if (LOWORD(wp) == WA_INACTIVE) clip_mouse(false);
+        break;
     case WM_KEYDOWN:
     case WM_SYSKEYDOWN:
-        keys_[wp & 0xff] = true;
-        if (wp == VK_ESCAPE && escape_closes_) closed_ = true;
-        // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung). Nicht an DefWindowProc, sonst Menümodus.
+        // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung). Nicht an DefWindowProc, sonst Menümodus. Enter
+        // gilt dann nicht als gedrückt, sonst löste es im Menü zugleich die gewählte Schaltfläche aus.
         if (msg == WM_SYSKEYDOWN && wp == VK_RETURN && (lp & (1 << 29))) {
             if (!(lp & (1 << 30))) toggle_requested_ = true;
             return 0;
         }
+        keys_[wp & 0xff] = true;
+        if (wp == VK_ESCAPE && escape_closes_) closed_ = true;
         break;
     case WM_SYSCHAR:
         if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter
@@ -243,6 +273,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         keys_[wp & 0xff] = false;
         break;
     case WM_KILLFOCUS:
+        clip_mouse(false);
         for (bool& k : keys_) k = false;
         mouse_left_ = mouse_right_ = false;
         break;
@@ -254,6 +285,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_LBUTTONDOWN:
         mouse_left_ = true;
         SetCapture(hwnd_);
+        clip_mouse(true);
         return 0;
     case WM_LBUTTONUP:
         mouse_left_ = false;
@@ -261,6 +293,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_RBUTTONDOWN:
         mouse_right_ = true;
+        clip_mouse(true);
         return 0;
     case WM_RBUTTONUP:
         mouse_right_ = false;

@@ -46,6 +46,10 @@ public:
     // Größe des Monitors, auf dem das Fenster liegt (ganzer Monitor, nicht nur die Arbeitsfläche).
     void monitor_size(int& w, int& h) const;
     bool minimized() const;
+    // Maus einfangen (ClipCursor auf die Zeichenfläche): erlaubt nur im laufenden Spiel, nicht in Menüs. Eingefangen
+    // wird erst mit einem Klick ins Fenster, freigegeben bei Fokusverlust (Alt+Tab), Verbot oder Zerstören. Im
+    // Hintergrundmodus nie.
+    void set_mouse_capture(bool allowed);
     // Einmalige Meldungen seit dem letzten Abholen: Alt+Enter gedrückt, Zeichenfläche hat neue Größe.
     bool take_fullscreen_toggle();
     bool take_resized();
@@ -57,6 +61,7 @@ private:
     static LRESULT CALLBACK window_proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle_message(UINT, WPARAM, LPARAM);
     void place(DWORD style, int x, int y, int w, int h);
+    void clip_mouse(bool on);
 
     HWND hwnd_ = nullptr;
     int width_ = 0;
@@ -72,6 +77,8 @@ private:
     bool toggle_requested_ = false;
     bool resized_ = false;
     std::string typed_;
+    bool capture_allowed_ = false;
+    bool mouse_clipped_ = false;
 };
 
 }  // namespace sacred
