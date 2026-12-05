@@ -203,6 +203,21 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
     case WM_SYSCHAR:
         if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter
         break;
+    case WM_CHAR: {
+        // Das Fenster ist ein ANSI-Fenster: das Zeichen kommt in der Codepage des Systems und wird nach UTF-8
+        // umgesetzt (MultiByteToWideChar und WideCharToMultiByte gibt es auf XP). Steuerzeichen (Eingabe,
+        // Rücktaste, Esc) bleiben Tasten.
+        const unsigned char c = static_cast<unsigned char>(wp & 0xff);
+        if (c < 0x20 || c == 0x7f) return 0;
+        const char in = static_cast<char>(c);
+        wchar_t w[2] = {};
+        char out[8] = {};
+        if (MultiByteToWideChar(CP_ACP, 0, &in, 1, w, 1) == 1) {
+            const int n = WideCharToMultiByte(CP_UTF8, 0, w, 1, out, int(sizeof(out)), nullptr, nullptr);
+            if (n > 0 && typed_.size() < 256) typed_.append(out, size_t(n));
+        }
+        return 0;
+    }
     case WM_KEYUP:
     case WM_SYSKEYUP:
         keys_[wp & 0xff] = false;
@@ -236,6 +251,12 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         break;
     }
     return DefWindowProcA(hwnd_, msg, wp, lp);
+}
+
+std::string Window::take_typed() {
+    std::string out;
+    out.swap(typed_);
+    return out;
 }
 
 }  // namespace sacred

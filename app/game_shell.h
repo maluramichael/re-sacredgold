@@ -3,6 +3,9 @@
 // Heldenwahl, Ladebildschirm, Intro, Spiel, Esc-Menü.
 //   sacred.exe [-script "..."] [-no-logos] [-no-intro] [-class <1..9>] [-uw] [-look sacred|uw] [-mute]
 //              [-realtime] [-script-input] [-zoom z] [-ini <datei>] [-res WxH] [-renderer ...] [-vsync 0|1]
+// Mehrspieler (app/net_play.h, docs/module-net.md):
+//              [-host [-session NAME] [-max-players N] [-difficulty D]] [-join HOST[:PORT]] [-master HOST[:PORT]]
+//              [-name NAME] [-port N] [-bind IP]
 namespace sacred {
 
 struct Options;

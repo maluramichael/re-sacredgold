@@ -22,4 +22,6 @@ add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0501 WINVER=
 add_subdirectory(engine)
 add_subdirectory(app)
 add_subdirectory(setup)
+# Master-Server der Spielsuche (Meilenstein 17, docs/module-net.md), baut zusätzlich allein unter Linux.
+add_subdirectory(master_server)
 add_subdirectory(tests)

@@ -48,6 +48,9 @@ bool GameSession::load_step() {
         break;
     case 1: {
         setup_ = make_hero_setup(*data_, cfg_.hero.hero_class, cfg_.hero.underworld);
+        // Mehrspieler: Modell und Tempo der eigenen Klasse, Skriptbaum (Startpunkt, Kreaturen) der des Hosts.
+        if (cfg_.hero.world_class != 0 && cfg_.hero.world_class != cfg_.hero.hero_class && !setup_.script_tree.empty())
+            setup_.script_tree = hero_script_tree(cfg_.hero.world_class, cfg_.hero.underworld);
         if (setup_.script_tree.empty())
             throw std::runtime_error("Unbekannte Heldenklasse " + std::to_string(cfg_.hero.hero_class));
         tree_ = std::make_unique<script::ScriptTree>(script::ScriptTree::load(vfs_, setup_.script_tree));

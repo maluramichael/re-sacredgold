@@ -94,4 +94,11 @@ Extras | Mod load order and conflicts | mods_load_order_and_conflicts
 Extras | Mod scripts (NetScript assembler) | mods_netscript
 Extras | Example mod | mods_example
 Extras | Launcher with mod manager | -
-Extras | Multiplayer | -
+
+Multiplayer | Packet format and reliable messages | net_wire,net_protocol,net_reliability
+Multiplayer | Master server | net_master_logic,net_loopback
+Multiplayer | Session browser | net_session_browser_ui,net_settings,net_loopback
+Multiplayer | Join and see other players | net_host_client_memory,net_interpolation,net_loopback
+Multiplayer | Chat | net_host_client_memory,net_loopback
+Multiplayer | Time-out and reconnect | net_reliability,net_host_client_memory
+Multiplayer | Shared creatures, combat and loot (host authority) | -

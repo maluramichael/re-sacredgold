@@ -31,7 +31,7 @@ cmake --build $build --config Release -- /nologo /v:minimal /p:XPDeprecationWarn
 if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
-foreach ($exe in "app/Release/sacred.exe", "tests/Release/sacred_test.exe", "setup/Release/re-sacredgold-setup.exe") {
+foreach ($exe in "app/Release/sacred.exe", "tests/Release/sacred_test.exe", "setup/Release/re-sacredgold-setup.exe", "master_server/Release/re-sacredgold-master.exe") {
 	Copy-Item (Join-Path $build $exe) $bin -Force
 }
 Write-Host "gebaut: $bin/sacred.exe, $bin/sacred_test.exe, $bin/re-sacredgold-setup.exe"

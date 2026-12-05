@@ -29,6 +29,8 @@ struct UiInput {
     bool mouse_released = false;       // in diesem Bild losgelassen
     bool key_up = false, key_down = false, key_left = false, key_right = false;  // Flanken
     bool key_enter = false, key_escape = false;
+    bool key_backspace = false;        // Flanke (Eingabefelder)
+    std::string typed;                 // in diesem Bild getippte Zeichen, UTF-8 (Eingabefelder, Chat)
     double dt = 0;                     // Sekunden seit dem letzten Bild
 };
 
