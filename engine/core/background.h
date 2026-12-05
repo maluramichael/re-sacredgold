@@ -1,6 +1,7 @@
 #pragma once
 // Hintergrundmodus für Testläufe, während jemand am Rechner arbeitet oder spielt:
-// Fenster öffnen sich hinter allen anderen und ohne Fokus, kein Vollbild, kein Ton (DirectSound und Filmton aus).
+// Fenster öffnen sich minimiert und ohne Fokus (gezeichnet wird trotzdem), kein Vollbild, kein Ton (DirectSound und
+// Filmton aus).
 // Ein: Umgebungsvariable SACRED_BACKGROUND=1 oder Option -background (app setzt dann die Variable).
 #include <cstdlib>
 #include <cstring>

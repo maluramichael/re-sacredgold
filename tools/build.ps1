@@ -39,6 +39,8 @@ foreach ($exe in "app/Release/sacred.exe", "tests/Release/sacred_test.exe", "set
 Write-Host "gebaut: $bin/sacred.exe, $bin/sacred_test.exe, $bin/re-sacredgold-setup.exe, $bin/re-sacredgold-launcher.exe"
 
 if (-not $NoTest) {
+	# Testläufe immer im Hintergrundmodus (core/background.h): minimiert, ohne Fokus, ohne Ton.
+	$env:SACRED_BACKGROUND = "1"
 	& (Join-Path $bin "sacred_test.exe") $Game
 	if ($LASTEXITCODE -ne 0) { throw "sacred_test fehlgeschlagen" }
 }
