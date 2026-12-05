@@ -24,13 +24,13 @@ public:
 };
 
 // Ecke im Kameraraum (rechtshändig, Kamera blickt entlang -Z, +Y oben) mit Attributen.
-struct RasterVertex {
+struct ModelVertex {
     Vec3 view;
     float u = 0, v = 0;
     float light = 1;  // Helligkeit 0..1
 };
 
-struct RasterState {
+struct ModelRasterState {
     float focal_x = 1, focal_y = 1;  // Projektion: x_ndc = focal_x * x / -z
     float near_z = 1;                // Nahebene (positiv)
     const Image* texture = nullptr;  // nullptr: flat_color
@@ -40,10 +40,10 @@ struct RasterState {
 };
 
 // Zeichnet ein Dreieck (beide Umlaufrichtungen), schneidet an der Nahebene. Gibt gezeichnete Pixel zurück.
-uint32_t draw_triangle(RenderTarget& rt, const RasterState& st, const RasterVertex& a, const RasterVertex& b,
-                       const RasterVertex& c);
+uint32_t draw_triangle(RenderTarget& rt, const ModelRasterState& st, const ModelVertex& a, const ModelVertex& b,
+                       const ModelVertex& c);
 
 // Linie im Kameraraum (für Skelett und Boden), mit Tiefentest gegen den Z-Puffer, ohne ihn zu schreiben.
-void draw_line(RenderTarget& rt, const RasterState& st, Vec3 a, Vec3 b, uint32_t color);
+void draw_line(RenderTarget& rt, const ModelRasterState& st, Vec3 a, Vec3 b, uint32_t color);
 
 }  // namespace sacred

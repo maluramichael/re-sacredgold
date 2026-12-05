@@ -91,7 +91,7 @@ ItemTypes::ItemTypes(const std::string& path) {
         const uint32_t off = v.read<uint32_t>(0x100 + size_t(i) * 12 + 4);
         if (dir_type != 2) continue;  // 0 = leerer Platz (OpenSacred docs/02 §6.1)
         ByteView r = v.sub(off, 128);
-        ItemType& t = types_[i];
+        StaticItemType& t = types_[i];
         t.used = true;
         ++used_;
         t.flags = r.read<uint32_t>(0x00);
@@ -107,6 +107,6 @@ ItemTypes::ItemTypes(const std::string& path) {
     }
 }
 
-const ItemType& ItemTypes::type(uint32_t i) const { return i < types_.size() ? types_[i] : empty_; }
+const StaticItemType& ItemTypes::type(uint32_t i) const { return i < types_.size() ? types_[i] : empty_; }
 
 }  // namespace sacred

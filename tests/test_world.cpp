@@ -313,7 +313,7 @@ SACRED_TEST(world_records_all) {
     for (uint32_t i = 1; i < statics.count(); ++i) {
         const StaticObject s = statics.get(i);
         if (s.index != i) ++bad_index;
-        const ItemType& t = items.type(s.type);
+        const StaticItemType& t = items.type(s.type);
         if (!t.used) ++bad_type;
         if (s.type == 0) ++type0;
         if (!(s.flags & kStaticMiniature) && t.sprite) ++sprite_named;
@@ -437,7 +437,7 @@ SACRED_TEST(world_tables_all) {
     std::map<int, uint32_t> kinds;
     uint32_t bad_sprite = 0;
     for (uint32_t i = 0; i < items.count(); ++i) {
-        const ItemType& t = items.type(i);
+        const StaticItemType& t = items.type(i);
         if (!t.used) continue;
         ++kinds[t.kind];
         if (t.sprite >= sprites.count()) ++bad_sprite;
@@ -476,7 +476,7 @@ SACRED_TEST(world_start_sector) {
           "Innenraum des Klosters: Lage 34 x 30 ab Zelle 3213,2502 (docs/02 §5.2)");
     int list_counts[5] = {}, minis0 = 0, shadow_types = 0, list1 = 0;
     for (const StaticObject& s : ls.statics) {
-        const ItemType& t = world.items.type(s.type);
+        const StaticItemType& t = world.items.type(s.type);
         if (t.flags & kTypeShadow) ++shadow_types;
         if (static_shadow_in_list1(s, t)) ++list1;
         const int l = static_draw_list(s, t);
