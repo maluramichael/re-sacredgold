@@ -1,5 +1,7 @@
 #include "audio/audio_device.h"
 
+#include "core/background.h"
+
 #define DIRECTSOUND_VERSION 0x0800  // Schnittstellen von DirectX 8: auf XP SP3 immer da
 #include <mmsystem.h>
 #include <dsound.h>
@@ -34,8 +36,8 @@ void check_hr(HRESULT hr, const char* what) {
 
 AudioDevice::AudioDevice(HWND window, uint32_t rate, bool silent) : mixer_(rate) {
     QueryPerformanceFrequency(&qpc_freq_);
-    if (silent) {
-        log_line("Ton: ohne Gerät (still)");
+    if (silent || background_mode()) {
+        log_line(silent ? "Ton: ohne Gerät (still)" : "Ton: ohne Gerät (Hintergrundmodus, core/background.h)");
     } else {
         try {
             open_direct_sound(window);

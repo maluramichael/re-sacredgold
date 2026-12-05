@@ -1,5 +1,7 @@
 #include "platform/window.h"
 
+#include "core/background.h"
+
 #include <windowsx.h>
 
 #include <stdexcept>
@@ -54,7 +56,13 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
     if (!hwnd_) throw std::runtime_error("Fenster ließ sich nicht anlegen");
     width_ = client_width;
     height_ = client_height;
-    if (visible) {
+    if (visible && background_mode()) {
+        // Hintergrundmodus (core/background.h): ohne Fokus anzeigen und ganz nach hinten, damit ein laufendes Spiel
+        // oder Programm im Vordergrund nicht gestört wird. Gezeichnet und ausgelesen (-shot) wird trotzdem.
+        ShowWindow(hwnd_, SW_SHOWNOACTIVATE);
+        SetWindowPos(hwnd_, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        UpdateWindow(hwnd_);
+    } else if (visible) {
         ShowWindow(hwnd_, SW_SHOW);
         UpdateWindow(hwnd_);
     }
