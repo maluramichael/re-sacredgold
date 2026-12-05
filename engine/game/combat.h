@@ -1,0 +1,263 @@
+#pragma once
+// Kampf im Spiel (Meilenstein 7 und 8, docs/module-combat.md): der Held greift per Linksklick eine Kreatur an,
+// feindliche Kreaturen bemerken ihn, kommen heran und schlagen zu, Treffer über rules::resolve_strike, Treffer- und
+// Todesbewegung, Leichen, Erfahrung und Stufenaufstieg (rules::kill_experience), Beute (rules::roll_drops, legt
+// das Paket interact über take_drops() auf den Boden), Regeneration (rules::RegenAccumulator), Tod und Rückkehr
+// des Helden. Leben, Erfahrung, Stufe, Kampfwerte und Gold des Helden führt game::HeroCharacter (Paket hud,
+// GameSession::character()); der Kampf liest und schreibt nur dort. Ohne Windows-Header, ohne Renderer;
+// deterministisch bei gleichem Startwert und gleichen Befehlen (eigener rules::Random). Gezeichnet wird in
+// engine/scene (Bewegung über pose()), Töne und Schadenszahlen spielt die Sitzung in app/ über take_events() und
+// numbers().
+//
+// Nach OpenSacred docs/re/fight.md, ai.md, motions.md, sound.md, items.md, inventory.md (dort am Code der GOG-Exe
+// 2.28 gelesen oder im Original gemessen; hier übernommen, nicht selbst geprüft, kein Code übernommen). Die
+// Adressen und Zahlen stehen an den Konstanten in combat.cpp, belegt und vermutet in docs/module-combat.md.
+#include <cstdint>
+#include <functional>
+#include <unordered_map>
+#include <vector>
+
+#include "game/coords.h"
+#include "rules/balance.h"
+#include "rules/character.h"
+#include "rules/combat.h"
+#include "rules/loot.h"
+#include "rules/random.h"
+
+namespace sacred::game {
+
+class GameSession;
+struct Creature;
+struct View;
+
+// Bewegungen, die der Kampf von einem Modell braucht (Plätze nach motions.md "The slots of the actions").
+// Run: Laufbewegung (nur für die Fußzeitpunkte der Schritte).
+enum class FightMotion : uint8_t { Stance, Attack, Hit, Death, Run };
+
+// Dauer und Zeitpunkte einer Bewegung: Dauer in Sekunden der Bewegung (letzte Schlüsselzeit), Trefferzeitpunkt
+// als Anteil (MOTIONS.PAK +0x66 = MotionDesc +0xA0, 0 heißt 0,5), Eigenfaktor (+0x62 = MotionDesc +0x9C),
+// Fußzeitpunkte der Gang- und Laufbewegung (+0x46 = MotionDesc +0x80, [1] rechts, [0] links).
+struct MotionTiming {
+    bool valid = false;
+    double duration = 1.0;
+    float hit = 0.5f;
+    float hit2 = 0;     // zweiter Trefferzeitpunkt (MotionDesc +0xA4), 0 keiner
+    float speed = 1.0f;
+    float feet[2] = {0, 0.5f};
+};
+// Abfrage für Kreaturtyp (Items.pak-Platz des Modells), Bewegung, Waffenklasse und Variante (Tod: Platz 173,
+// 174 oder 228). Ohne Abfrage gelten feste Vorgaben (vermutet: Angriff 1 s mit Treffer bei 0,5, Tod 1,5 s).
+using MotionLookup = std::function<MotionTiming(int32_t type, FightMotion kind, int weapon_class, int variant)>;
+
+// Was die Darstellung für eine Figur spielt.
+struct FightPose {
+    enum class Action : uint8_t { None, Stance, Attack, Hit, Dying, Dead } action = Action::None;
+    double time = 0;        // Zeit in der Bewegung (schon mit Tempo), Tod: auf das Ende gehalten
+    int weapon_class = 0;   // Klasse dessen, was die Figur hält (0x546F80): Plätze 14 + c, 79 + 5c
+    int variant = 0;        // Tod: Platz 173, 174 oder 228
+};
+
+// Ereignis für Töne und Anzeige; die Sitzung holt sie je Bild mit take_events().
+struct CombatEvent {
+    enum class Kind : uint8_t {
+        Swing,       // Schlag beginnt (Stimme ATTACK, nur ohne Kette)
+        Woosh,       // Schlag in Reichweite (Waffe WOOSH)
+        Hit,         // Treffer mit Schaden (Waffe HIT, Stimme des Getroffenen NORMALHIT oder CRITICALHIT)
+        Parade,      // kein Schaden (Waffe PARADE)
+        Death,       // Kreatur stirbt (Stimme DEATH)
+        HeroDeath,   // der Held stirbt
+        Respawn,     // der Held steht wieder auf
+        LevelUp,     // Stufenaufstieg (amount = neue Stufe)
+        Experience,  // Erfahrung für eine Tötung (amount)
+        Loot,        // Gegenstand fällt (amount = Platz in drops())
+        Footstep     // Schritt des Helden
+    };
+    Kind kind = Kind::Hit;
+    uint32_t actor = 0;   // Kreatur, 0 = Held
+    uint32_t target = 0;  // Kreatur, 0 = Held
+    int amount = 0;
+    double x = 0, y = 0;  // Ort des Tons (Welteinheiten)
+    int floor = 0;
+    uint32_t profile = 0;  // Tonprofil (sndProfiles.pak), 0 ohne Ton
+    int group = -1;        // Gruppe 0..7 des Profils
+};
+
+// Schadenszahl über dem Kopf (fight.md "A strike's resolution", im Original gesehen): gelb, was der Held anrichtet,
+// rot, was er nimmt; etwa 0,7 s voll, steigt etwa 30 Pixel je Sekunde bei Zoom 1, nach 1,5 bis 2,2 s weg.
+struct DamageNumber {
+    double x = 0, y = 0;     // Welteinheiten des Getroffenen
+    double height = 0;       // Standhöhe (Modelleinheiten)
+    int floor = 0;
+    int value = 0;
+    bool by_hero = true;
+    double age = 0;
+    static constexpr double kFull = 0.7, kLife = 1.8, kRise = 30.0;
+};
+
+// Zustand einer Kreatur im Kampf.
+struct CreatureFight {
+    enum class Phase : uint8_t { Idle, Engaged, Strike, Flee, Dying, Dead };
+    uint32_t id = 0;
+    int level = 1;
+    rules::CombatBlock block;
+    int health = 0;
+    Phase phase = Phase::Idle;
+    double phase_time = 0;     // Sekunden seit Beginn der Phase
+    double strike_len = 1.0;   // Dauer des Schlags in Sekunden (Bewegung durch Tempo)
+    double strike_rate = 1.0;  // Tempo der Schlagbewegung
+    double hit_at = 0.5;       // Sekunden bis zum Treffer
+    bool hit_done = false;
+    bool chained = false;      // Kettenschlag (ohne Stimme ATTACK)
+    double hit_clip = -1;      // Trefferbewegung seit (Sekunden), < 0 keine
+    int death_slot = 174;
+    double death_len = 1.5;    // Dauer der Todesbewegung (Sekunden)
+    bool fled = false;         // einmal je Kampf geflohen
+    bool attackable = false;   // feindlich oder Wildtier
+    bool hostile = false;      // greift selbst an
+    double order_x = 0, order_y = 0;  // letztes Laufziel
+    double ring = 0;           // Lebensring sichtbar bis (Spielzeit)
+    rules::RegenAccumulator regen;
+    uint32_t voice = 0;        // Tonprofil der Stimme (0 keins)
+    int size = 130;            // Größe des Typs für die Reichweite (0x4DBC60)
+};
+
+// Ein Gegenstand, den eine Kreatur beim Tod fallen lässt; das Paket interact legt ihn als Bodengegenstand ab
+// (Interaction::drop_loot, docs/module-combat.md "Beute").
+struct LootDrop {
+    rules::DropItem item;
+    double x = 0, y = 0;         // Ort der Leiche (Welteinheiten)
+    int floor = 0;
+    uint32_t from_creature = 0;
+    double time = 0;             // Spielzeit des Todes
+};
+
+// Der Held im Kampf (Ablauf). Seine Werte (Leben, Erfahrung, Stufe, Kampfwerte, Gold) stehen in HeroCharacter.
+struct HeroFight {
+    enum class Phase : uint8_t { Idle, Approach, Strike, Dying, Dead };
+    uint32_t weapon_type = 0;  // Typ in der rechten (sonst linken) Hand, 0 unbewaffnet
+    int weapon_class = 0;      // Waffenart (Weapon.pak +0x1E), 14 zählt als 12
+    uint32_t weapon_profile = 502;  // Items.pak +0x24 der Waffe, Fäuste 502
+    uint32_t voice = 0;        // Heldenstimme (1008 Seraphim ...)
+    Phase phase = Phase::Idle;
+    double phase_time = 0;
+    uint32_t target = 0;       // angegriffene Kreatur
+    bool held = false;         // Taste gehalten: weiter zuschlagen
+    bool until_dead = false;   // Testskript: zuschlagen, bis das Ziel tot ist
+    int strikes_left = 0;      // Schläge, die ein Klick noch gibt
+    double strike_len = 1.0, strike_rate = 1.0, hit_at = 0.5, second_hit_at = -1;
+    int hits_done = 0;
+    double repath = 0;         // nächste Neuberechnung des Wegs zum Ziel
+    double hit_clip = -1;
+    int death_slot = 174;
+    double death_len = 1.5;
+    double fight_until = 0;    // Kampfhaltung bis (Spielzeit): Regeneration RegInFight
+    rules::RegenAccumulator regen;
+    rules::KnockdownState knockdown;
+    double step_phase = 0;     // Lage in der Laufbewegung für die Schritte
+    int deaths = 0;
+};
+
+struct CombatStats {
+    uint64_t hero_strikes = 0, hero_hits = 0, creature_strikes = 0, creature_hits = 0;
+    uint64_t kills = 0, drops = 0, hero_deaths = 0, engagements = 0, flights = 0, level_ups = 0;
+    int64_t damage_dealt = 0, damage_taken = 0;
+};
+
+class Combat {
+public:
+    // Nach GameSession::character() anlegen (Ladeschritt 3).
+    Combat(GameSession& s, uint32_t seed = 1);
+
+    void set_motion_lookup(MotionLookup f) { motions_ = std::move(f); }
+
+    // Ein Bild: Phasen, Bewegungsfolge, alle 0,1 s Entscheidungen der Kreaturen und Regeneration. Nach der KI.
+    void update(double dt);
+
+    // ---- Schnittstelle zum Linksklick (geteilt mit dem Paket interact, docs/module-combat.md) -----------------
+    // Kreatur unter dem Bildpunkt, die der Held angreifen darf (feindlich oder Wildtier, lebend), 0 wenn keine.
+    uint32_t enemy_at(const View& v, double sx, double sy);
+    // Darf der Held die Kreatur angreifen (feindlich oder Wildtier mit Creature.pak-Satz, lebend)?
+    bool attackable(uint32_t creature_id);
+    // Angriff: der Held läuft hin und schlägt einmal zu; solange set_held(true), schlägt er weiter.
+    bool attack(uint32_t creature_id);
+    void set_held(bool held) { hero_.held = held; }
+    // Testskript: zuschlagen, bis das Ziel tot ist.
+    bool attack_until_dead(uint32_t creature_id);
+    // Klick auf den Boden: Angriff aufgeben (das Laufen befiehlt die Sitzung).
+    void cancel();
+    // Nächste angreifbare lebende Kreatur bis radius Einheiten um den Helden, 0 wenn keine.
+    uint32_t nearest_enemy(double radius) const;
+
+    // Erfahrung über HeroCharacter::add_experience, mit Ereignis und Zählung beim Stufenaufstieg.
+    void add_experience(uint32_t xp);
+
+    const HeroFight& hero() const { return hero_; }
+    int hero_health() const;
+    int hero_max_health() const;
+    int hero_level() const;
+    bool hero_dead() const { return hero_.phase == HeroFight::Phase::Dying || hero_.phase == HeroFight::Phase::Dead; }
+    const CreatureFight* fight(uint32_t id) const;
+    // Kampfzustand einer Kreatur (legt ihn bei Bedarf an); nullptr, wenn es die Kreatur nicht gibt.
+    CreatureFight* ensure(uint32_t id);
+    FightPose hero_pose() const;
+    FightPose pose(uint32_t creature_id) const;
+
+    std::vector<CombatEvent> take_events();
+    // Beute seit dem letzten Abholen (Paket interact legt sie ab); drops() zum Ansehen ohne Abholen.
+    std::vector<LootDrop> take_drops();
+    const std::vector<LootDrop>& drops() const { return drops_; }
+    const std::vector<DamageNumber>& numbers() const { return numbers_; }
+    const CombatStats& stats() const { return stats_; }
+    const rules::Balance& balance() const { return balance_; }
+    rules::Random& random() { return random_; }
+    rules::Difficulty difficulty() const { return difficulty_; }
+    double time() const { return time_; }
+    // Reichweite R zwischen Held und Kreatur (0x4DBC60): Mittel der Größen.
+    int reach_to(uint32_t creature_id) const;
+    // Größe eines Typs für die Reichweite (fight.md, Liste zu 0x4DBC60; 130 ohne eigene).
+    static int type_size(int32_t type, bool armed);
+
+private:
+    Creature* creature(uint32_t id);
+    const Creature* creature(uint32_t id) const;
+    void index_creatures() const;
+    size_t slot_of(uint32_t id) const;
+    MotionTiming timing(int32_t type, FightMotion kind, int weapon_class, int variant) const;
+    void world_tick();
+    void update_hero(double dt);
+    void update_creature(Creature& c, CreatureFight& f, double dt, bool tick, bool look);
+    void hero_start_strike(Creature& target);
+    void hero_land_hit(Creature& target);
+    void creature_start_strike(Creature& c, CreatureFight& f, bool chained);
+    void creature_land_hit(Creature& c, CreatureFight& f);
+    void kill(Creature& c, CreatureFight& f);
+    void hero_dies();
+    void respawn();
+    const rules::CombatBlock& hero_block() const;
+    void set_hero_health(int h);
+    void update_weapon();
+    void emit(CombatEvent::Kind k, uint32_t actor, uint32_t target, int amount, double x, double y, int floor,
+              uint32_t profile = 0, int group = -1);
+    void face_hero_to(double x, double y);
+    void footsteps(double dt);
+    bool sees(const Creature& c) const;
+    int weapon_woosh_profile(int weapon_class) const;
+
+    GameSession& s_;
+    rules::Balance balance_;
+    rules::LootTables loot_;
+    rules::Random random_;
+    rules::Difficulty difficulty_ = rules::Difficulty::Bronze;
+    MotionLookup motions_;
+    HeroFight hero_;
+    std::unordered_map<uint32_t, CreatureFight> fights_;
+    mutable std::unordered_map<uint32_t, size_t> index_;  // Kennung -> Platz in Population::creatures()
+    std::vector<CombatEvent> events_;
+    std::vector<DamageNumber> numbers_;
+    std::vector<LootDrop> drops_;
+    CombatStats stats_;
+    double time_ = 0, tick_acc_ = 0, look_acc_ = 0;
+    CellPos home_;
+};
+
+}  // namespace sacred::game

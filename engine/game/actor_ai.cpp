@@ -246,7 +246,7 @@ void CreatureBrain::update(Population& pop, const Hero& hero, double dt) {
             c.goto_pending = false;
             c.scripted = order_walk(c, c.goto_x, c.goto_y, Stride::Walk, true);
         }
-        if (c.scripted) continue;
+        if (c.scripted || c.fighting) continue;  // Kampf (game/combat.h) entscheidet selbst
         const double ax = std::fabs(c.x - hero.x), ay = std::fabs(c.y - hero.y);
         c.awake = ax <= kAwakeX && ay <= kAwakeY;
         if (!c.awake || !sector_loaded(c.x, c.y)) continue;

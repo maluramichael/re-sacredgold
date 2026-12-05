@@ -150,6 +150,15 @@ std::vector<ScriptStep> parse_script(const std::string& text) {
         } else if (name == "quit") {
             need(0, 0);
             step.kind = ScriptStep::Kind::Quit;
+        } else if (name == "attack") {
+            need(0, 1);
+            step.kind = ScriptStep::Kind::Attack;
+            numbers();
+        } else if (name == "spawn") {
+            need(3, 4);
+            step.kind = ScriptStep::Kind::Spawn;
+            numbers();
+            step.text = args.size() > 3 ? args[3] : std::string("1");  // Zahl der Kreaturen
         } else if (name == "type" || name == "say") {
             if (args.empty()) throw std::runtime_error(where + ": \"" + name + "\" erwartet einen Text");
             step.kind = name == "type" ? ScriptStep::Kind::Type : ScriptStep::Kind::Say;
@@ -197,6 +206,8 @@ void ScriptPlayer::expand(const ScriptStep& s) {
     case ScriptStep::Kind::Follow:
     case ScriptStep::Kind::Zoom:
     case ScriptStep::Kind::Say:
+    case ScriptStep::Kind::Attack:
+    case ScriptStep::Kind::Spawn:
         m.op = Micro::Op::Game;
         queue_.push_back(m);
         break;

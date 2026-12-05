@@ -82,6 +82,7 @@ bool GameSession::load_step() {
     }
     case 3: {
         game_->place_hero(start_);
+        combat_ = std::make_unique<Combat>(*this, cfg_.seed);
         runner_ = std::make_unique<SectorRunner>(*interp_, *tree_, *host_, pop_, store_);
         if (cfg_.sector_functions) {
             runner_->set_center(start_.x >> 6, start_.y >> 6);
@@ -134,6 +135,7 @@ void GameSession::update(double dt) {
         runner_->pump(2, false);
     }
     brain_->update(pop_, h, dt);
+    if (combat_) combat_->update(dt);
 }
 
 }  // namespace sacred::game

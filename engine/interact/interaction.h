@@ -166,6 +166,10 @@ public:
     bool use_now(uint32_t object);
     bool popup_now(const std::string& dialog);
 
+    // Beute einer Kreatur (Paket combat, docs/module-combat.md "Beute"): legt die Gegenstände als Bodengegenstände
+    // um (x, y) ab. update() holt die Beute des Kampfs (Combat::take_drops) selbst ab.
+    void drop_loot(const std::vector<LootItem>& items, double x, double y, int floor);
+
     // ---- game::ScriptHooks ----
     void hook_dialog_text(const std::string& key, bool append, const script::CallContext& ctx) override;
     void hook_dialog_button(const std::string& label, const std::string& function,

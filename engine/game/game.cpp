@@ -30,6 +30,13 @@ void Game::stop() {
     hero_.gait = Gait::Stand;
 }
 
+void Game::face(double dx, double dy) {
+    const double l = std::sqrt(dx * dx + dy * dy);
+    if (l < 1e-9) return;
+    hero_.dir_x = dx / l;
+    hero_.dir_y = dy / l;
+}
+
 bool Game::walk_to(double ux, double uy, int floor) {
     const CellPos start = hero_.cell();
     CellPos goal{unit_to_cell(ux), unit_to_cell(uy), floor};

@@ -77,6 +77,7 @@ ActorModel* ActorModels::load(const std::string& key, const std::string& name, d
         am.bytes = estimate_bytes(g, grn.size());
         am.model = std::make_unique<SceneModel>(std::move(g), e.scale[0]);
         am.model->world_depth = true;
+        am.entry = mi;
         am.stand = motion(e, kStand, int(sizeof(kStand) / sizeof(int)));
         am.walk = motion(e, kWalk, int(sizeof(kWalk) / sizeof(int)));
         am.run = motion(e, kRun, int(sizeof(kRun) / sizeof(int)));
@@ -135,6 +136,108 @@ void ActorModels::trim(double now) {
         ++stats_.evictions;
     }
     stats_.resident = models_.size();
+}
+
+int ActorModels::fight_slot(const MdlEntry& e, game::FightMotion kind, int weapon_class, int variant) const {
+    auto has = [&](int slot) { return slot > 0 && size_t(slot) < e.slots.size() && e.slots[size_t(slot)] != 0; };
+    int c = weapon_class == 14 ? 12 : weapon_class;
+    if (c < 0 || c > 13) c = 0;
+    switch (kind) {
+    case game::FightMotion::Stance: {
+        const int s = c == 13 ? 236 : 14 + c;
+        if (has(s)) return s;
+        return has(14) ? 14 : -1;
+    }
+    case game::FightMotion::Attack: {
+        const int s = c == 13 ? 241 : 79 + 5 * c;
+        for (int t : {s, 89, 84, 79})
+            if (has(t)) return t;
+        return -1;
+    }
+    case game::FightMotion::Hit: return has(175) ? 175 : -1;
+    case game::FightMotion::Death:
+        if (has(variant)) return variant;
+        if (variant == 228) return -1;  // 228 nur, wenn das Modell sie hat
+        for (int t : {174, 173})
+            if (has(t)) return t;
+        return -1;
+    case game::FightMotion::Run:
+        for (int t : kRun)
+            if (has(t)) return t;
+        return -1;
+    }
+    return -1;
+}
+
+std::shared_ptr<const GrnFile> ActorModels::fight_motion(ActorModel& am, game::FightMotion kind, int weapon_class,
+                                                         int variant) {
+    if (am.entry < 0) return nullptr;
+    const MdlEntry& e = pak_.entry(uint32_t(am.entry));
+    const int slot = fight_slot(e, kind, weapon_class, variant);
+    if (slot < 0) return nullptr;
+    auto it = am.fight.find(slot);
+    if (it != am.fight.end()) return it->second;
+    const int one[] = {slot};
+    std::shared_ptr<const GrnFile> m = motion(e, one, 1);
+    am.fight[slot] = m;
+    if (m) am.bytes += size_t(m->animation.tracks.size()) * 4096;
+    return m;
+}
+
+game::MotionTiming ActorModels::fight_timing(const std::string& model, game::FightMotion kind, int weapon_class,
+                                             int variant) {
+    const std::string key = key_of(model) + "/" + std::to_string(int(kind)) + "/" + std::to_string(weapon_class) +
+                            "/" + std::to_string(variant);
+    auto it = timings_.find(key);
+    if (it != timings_.end()) return it->second;
+    game::MotionTiming t;
+    const int mi = pak_.find(model);
+    if (mi >= 0) {
+        const MdlEntry& e = pak_.entry(uint32_t(mi));
+        const int slot = fight_slot(e, kind, weapon_class, variant);
+        if (slot >= 0) {
+            const uint32_t ordinal = e.slots[size_t(slot)];
+            const int one[] = {slot};
+            try {
+                std::shared_ptr<const GrnFile> m = motion(e, one, 1);
+                if (m && m->animation.duration > 0.01f) {
+                    t.valid = true;
+                    t.duration = m->animation.duration;
+                }
+            } catch (const std::exception&) {
+                t.valid = false;
+            }
+            // Zeitpunkte (OpenSacred docs/02 §4.1, fight.md "Melee"): MotionDesc +0x80/+0x84 Fußzeitpunkte, +0x9C
+            // Eigenfaktor, +0xA0 erster Trefferzeitpunkt als Anteil (0 heißt 0,5), +0xA4 zweiter. In models.pak
+            // sind diese Felder bei den Angriffen leer; die Werte stehen in MOTIONS.PAK, Satz = Ordinalzahl
+            // (belegt: Satzfeld +0x00 = Ordinalzahl bei allen Sätzen, Test combat_motions). Ohne Tabelle die
+            // MotionDesc.
+            float d[10] = {};
+            if (motion_table_ && ordinal < motion_table_->size()) {
+                const MotionParams& p = (*motion_table_)[ordinal];
+                d[0] = p.floats_46[0];
+                d[1] = p.floats_46[1];
+                for (int i = 0; i < 3; ++i) d[7 + i] = p.floats_62[i];
+            } else if (pak_.motion_entry(ordinal) > 0) {
+                pak_.pak().read(uint64_t(pak_.entry(uint32_t(pak_.motion_entry(ordinal))).offset) + 0x80, d, sizeof(d));
+            }
+            t.feet[0] = d[0];
+            t.feet[1] = d[1];
+            t.speed = d[7] > 0 ? d[7] : 1.0f;
+            t.hit = d[8] > 0 ? d[8] : 0.5f;
+            t.hit2 = d[9] > 0 ? d[9] : 0.0f;
+        }
+    }
+    timings_[key] = t;
+    return t;
+}
+
+game::MotionLookup fight_motion_lookup(ActorModels& models, game::ActorTypes& types) {
+    ActorModels* m = &models;
+    game::ActorTypes* t = &types;
+    return [m, t](int32_t type, game::FightMotion kind, int weapon_class, int variant) {
+        return m->fight_timing(t->get(type).model, kind, weapon_class, variant);
+    };
 }
 
 }  // namespace sacred::scene

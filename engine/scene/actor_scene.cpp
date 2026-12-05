@@ -76,6 +76,20 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
     return o;
 }
 
+// Kampfbewegung statt Stehen, Gehen, Laufen (game/combat.h FightPose, docs/module-combat.md).
+void apply_fight_pose(ActorModels& models, ActorModel& am, const game::FightPose& fp, Placement& p) {
+    using A = game::FightPose::Action;
+    if (fp.action == A::None) return;
+    game::FightMotion kind = game::FightMotion::Stance;
+    if (fp.action == A::Attack) kind = game::FightMotion::Attack;
+    else if (fp.action == A::Hit) kind = game::FightMotion::Hit;
+    else if (fp.action == A::Dying || fp.action == A::Dead) kind = game::FightMotion::Death;
+    std::shared_ptr<const GrnFile> m = models.fight_motion(am, kind, fp.weapon_class, fp.variant);
+    if (!m) return;
+    p.motion = m;
+    p.t = float(fp.time);
+}
+
 }  // namespace
 
 ActorScene::ActorScene(game::GameSession& session, ActorModels& models, TextureLookup& lookup, TexturePages& pages)
@@ -118,6 +132,7 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             game::grid_dir_to_model(h.dir_x, h.dir_y, p.a, p.b);
             p.motion = h.gait == game::Gait::Run ? p.am->run : p.am->stand;
             p.t = float(h.clip_time);
+            if (s_.has_combat()) apply_fight_pose(models_, *p.am, s_.combat().hero_pose(), p);
             p.texture = tex_of(s_.types().get(int32_t(s_.hero_setup().hero_class)));
             p.cx = h.cell_x();
             p.cy = h.cell_y();
@@ -151,6 +166,7 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.height = terrain.stand_height(c.x, c.y, c.floor);
             game::grid_dir_to_model(c.dir_x, c.dir_y, p.a, p.b);
             p.t = float(c.clip_time + (c.stride == game::Stride::Stand ? c.clip_phase : 0.0));
+            if (s_.has_combat()) apply_fight_pose(models_, am, s_.combat().pose(c.id), p);
             p.texture = tex_of(t);
             p.cx = c.cell_x();
             p.cy = c.cell_y();
