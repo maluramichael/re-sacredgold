@@ -15,6 +15,15 @@ $cfg = Get-MachineConfig $repo
 Push-Location $repo
 try {
 	if (git status --porcelain --untracked-files=no) { throw "Arbeitsbaum nicht sauber: erst committen" }
+	# Fortschritt aus dem letzten vollen Testlauf übernehmen (tools/progress.py); geänderte Zahlen vorher committen.
+	uv run --no-project python -I (Join-Path $PSScriptRoot "progress.py")
+	if ($LASTEXITCODE -ne 0) { throw "tools/progress.py fehlgeschlagen" }
+	$changed = git status --porcelain -- progress docs/progress.md docs/progress.svg README.md
+	if ($changed -and -not $DryRun) {
+		git add progress docs/progress.md docs/progress.svg README.md
+		git commit -q -m "Fortschritt aktualisiert"
+		git push -q origin master
+	}
 	$lines = { param($f) Get-Content (Join-Path $PSScriptRoot "public/$f") | Where-Object { $_.Trim() -and -not $_.StartsWith("#") } }
 	$exclude = & $lines "exclude.txt"
 	$deny = & $lines "deny.txt"

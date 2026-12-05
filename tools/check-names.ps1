@@ -11,9 +11,12 @@ $pattern = '^(?:struct|class|union|enum(?:\s+class)?)\s+([A-Za-z_][A-Za-z0-9_]*)
 $seen = @{}
 Get-ChildItem (Join-Path $repo "engine") -Recurse -Filter *.h | ForEach-Object {
 	$rel = $_.FullName.Substring($repo.Length + 1).Replace('\', '/')
+	# Namensraum: der zuletzt geöffnete "namespace a::b {" in Spalte 0 (Unterräume wie sacred::flow kollidieren nicht).
+	$ns = ""
 	foreach ($line in Get-Content $_.FullName) {
+		if ($line -match '^namespace\s+([A-Za-z_][A-Za-z0-9_:]*)\s*\{') { $ns = $Matches[1]; continue }
 		if ($line -match $pattern) {
-			$name = $Matches[1]
+			$name = if ($ns) { "${ns}::$($Matches[1])" } else { $Matches[1] }
 			if (-not $seen.ContainsKey($name)) { $seen[$name] = New-Object System.Collections.Generic.List[string] }
 			if (-not $seen[$name].Contains($rel)) { $seen[$name].Add($rel) }
 		}

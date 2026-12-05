@@ -10,7 +10,7 @@ A from-scratch engine for Sacred Gold, the action RPG by Ascaron (2004/2005, Sac
 ## Status
 
 <!-- status:start -->
-**Features: 49 of 84 (58 %). Script records run in the game: 0 %.** Data 15/15, Graphics 8/16, Game 4/15, Rules 8/11, Interface 5/13, Sound 2/4, Movies 1/2, Extras 6/8. As of 2026-12-05 17:02, details in [docs/progress.md](docs/progress.md).
+**Features: 53 of 84 (63 %). Script records with an effect in the game: 58 % (33 of 113 command types).** Data 15/15, Graphics 8/16, Game 6/15, Rules 8/11, Interface 6/13, Sound 2/4, Movies 2/2, Extras 6/8. As of 2026-12-05 17:07, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
@@ -34,9 +34,10 @@ Work started on 5 December 2026. Every major file format is read and checked aga
 
 - **From the menu into the game:** `sacred.exe` plays the company logos, shows the main menu and the hero choice, loads with a real progress bar, plays the intro that the start script asks for (as the original does) and starts the chosen hero at the start cell of its own script tree; all eight classes in both campaigns. Esc opens an in-game menu (continue, main menu, quit), and a new game can be started from the menu again.
 - **A populated world:** the script host connects the NetScript interpreter to the world. The Seraphim's start script places its 464 creatures and 2,005 objects, the sector functions around the hero add villagers, animals, monsters and the random fills (rabbits around the start), and they stand and walk about as animated Granny models: farm animals step aside, wild animals flee, guards stroll around their posts, scripted walks are followed. Chests, barrels, doors and furniture are placed as models; creatures inside a building only show while the hero is inside. 150 to 220 frames per second in 1080p with a dozen creatures on screen. No combat yet.
+- **Rules:** character values and levels, hit chance and damage by damage type and resistance, experience for kills, creature values, item inheritance, loot and trade prices, checked against values from the sources (113 checks); the random numbers behave like the original's. Not yet wired into the game.
 - **Test scripts:** `sacred.exe -script "await menu; +500:click campaign; +800:hero 1; +300:click start; await game; +3000:shot a.bmp; quit"` drives the whole session with clicks, keys and screenshots, reproducibly.
 
-Next: combat and items, dialogues and the quest book, saving. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess.
+Next: the launcher with a mod manager, combat in the game, dialogues and the quest book, saving. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess.
 
 ## Screenshots
 
