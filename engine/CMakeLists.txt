@@ -6,3 +6,5 @@ target_include_directories(sacred_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(sacred_engine PUBLIC gdi32 user32)
 # dsound/msacm32: Ton über DirectSound 8 und MP3 über den ACM-Codec von Windows (engine/audio/), beide auf jedem XP SP3 vorhanden.
 target_link_libraries(sacred_engine PUBLIC dsound msacm32)
+# strmiids/ole32: Filme über DirectShow (engine/video/). strmiids enthält nur GUID-Konstanten (keine DLL), ole32 (CoCreateInstance) ist auf jedem XP da; Filter und Codecs kommen zur Laufzeit per CoCreateInstance.
+target_link_libraries(sacred_engine PUBLIC strmiids ole32)
