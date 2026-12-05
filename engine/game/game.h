@@ -66,6 +66,8 @@ public:
     bool walk_to(double ux, double uy, int floor);
     bool walk_to_cell(const CellPos& c) { return walk_to(cell_center_units(c.x), cell_center_units(c.y), c.floor); }
     void stop();
+    // Blickrichtung im Raster setzen (Kampf: der Held wendet sich seinem Ziel zu, docs/module-combat.md).
+    void face(double dx, double dy);
     void update(double dt);
 
     const Path& last_path() const { return last_path_; }
