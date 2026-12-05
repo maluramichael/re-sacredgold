@@ -540,7 +540,7 @@ SACRED_TEST(ui_hero_name_edit) {
     data.heroes = &gd.heroes;
     Frontend fe(Look::Sacred, cache, data);
     UiInput in;
-    in.text = "Ann\xc3\xa4";  // "Annä"
+    in.typed = "Ann\xc3\xa4";  // "Annä"
     fe.edit_hero_name(in);
     check(fe.hero_name() == "Ann\xc3\xa4", "getippter Text mit Umlaut landet im Namen");
     UiInput bs;
@@ -548,7 +548,7 @@ SACRED_TEST(ui_hero_name_edit) {
     fe.edit_hero_name(bs);
     check(fe.hero_name() == "Ann", "Rücktaste löscht den letzten Buchstaben (zwei UTF-8-Bytes)");
     UiInput lng;
-    lng.text = "abcdefghijklmnopqrstuvwxyz";
+    lng.typed = "abcdefghijklmnopqrstuvwxyz";
     fe.edit_hero_name(lng);
     check(fe.hero_name().size() == 15, "höchstens 15 Zeichen: " + fe.hero_name());
     UiInput del;
