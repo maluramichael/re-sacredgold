@@ -18,7 +18,6 @@
 #include "game/actors.h"
 #include "game/combat.h"
 #include "game/game.h"
-#include "game/ground_items.h"
 #include "game/script_host.h"
 #include "game/session_data.h"
 #include "game/sector_store.h"
@@ -92,12 +91,11 @@ public:
     CreatureBrain& brain() { return *brain_; }
     GameScriptHost& host() { return *host_; }
     SectorRunner& sectors() { return *runner_; }
-    // Kampf (docs/module-combat.md), nach dem Laden vorhanden; Gegenstände am Boden (Beute, Paket interact).
+    // Kampf (docs/module-combat.md), nach dem Laden vorhanden. Beute legt das Paket interact auf den Boden
+    // (Combat::take_drops, Interaction::update).
     Combat& combat() { return *combat_; }
     const Combat& combat() const { return *combat_; }
     bool has_combat() const { return combat_ != nullptr; }
-    GroundItems& ground_items() { return ground_; }
-    const GroundItems& ground_items() const { return ground_; }
     script::Interpreter& interpreter() { return *interp_; }
     const script::ScriptTree& tree() const { return *tree_; }
     double time() const { return time_; }
@@ -125,7 +123,6 @@ private:
     std::unique_ptr<SectorRunner> runner_;
     std::unique_ptr<Game> game_;
     std::unique_ptr<Combat> combat_;
-    GroundItems ground_;
     CellPos start_{3236, 2511, 1};
     size_t start_creatures_ = 0, start_objects_ = 0;
     size_t sectors_total_ = 0;
