@@ -8,3 +8,5 @@
 #define IDC_UNINSTALL 1006
 // re-sacredgold.exe als Payload (payload-<config>.rc, von setup/CMakeLists.txt erzeugt)
 #define IDR_PAYLOAD 2000
+// re-sacredgold-launcher.exe (launcher/, docs/launcher.md), ebenfalls aus payload-<config>.rc
+#define IDR_LAUNCHER 2001

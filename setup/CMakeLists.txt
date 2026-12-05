@@ -1,5 +1,5 @@
-# re-sacredgold-setup.exe: Setup für Tester ohne Build (docs/installer.md). Bringt sacred.exe als re-sacredgold.exe mit
-# (RCDATA), keine Spieldateien. Gleiche XP-Bauweise wie die Engine (v141_xp, statische Runtime).
+# re-sacredgold-setup.exe: Setup für Tester ohne Build (docs/installer.md). Bringt sacred.exe als re-sacredgold.exe und
+# den Launcher mit (RCDATA), keine Spieldateien. Gleiche XP-Bauweise wie die Engine (v141_xp, statische Runtime).
 set(SACRED_VERSION "dev" CACHE STRING "Versionsnummer in Setup und Apps-Eintrag (tools/build.ps1 -Version)")
 
 # Prüfung der Spielfassung, auch für sacred_test (tests/test_setup.cpp).
@@ -7,11 +7,12 @@ add_library(sacred_setup_check STATIC game_check.cpp game_check.h)
 target_include_directories(sacred_setup_check PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(sacred_setup_check PUBLIC advapi32)
 
+# 2000: Engine (re-sacredgold.exe), 2001: Launcher (re-sacredgold-launcher.exe, launcher/, docs/launcher.md).
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc"
-     CONTENT "2000 RCDATA \"$<TARGET_FILE:sacred>\"\n")
+     CONTENT "2000 RCDATA \"$<TARGET_FILE:sacred>\"\n2001 RCDATA \"$<TARGET_FILE:re_sacredgold_launcher>\"\n")
 add_executable(re_sacredgold_setup WIN32 setup.cpp setup.rc resource.h setup.manifest
                "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc")
-add_dependencies(re_sacredgold_setup sacred)
+add_dependencies(re_sacredgold_setup sacred re_sacredgold_launcher)
 set_target_properties(re_sacredgold_setup PROPERTIES OUTPUT_NAME re-sacredgold-setup
                       LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO /ENTRY:wWinMainCRTStartup")
 target_compile_definitions(re_sacredgold_setup PRIVATE UNICODE _UNICODE RESACRED_VERSION="${SACRED_VERSION}")

@@ -1,0 +1,46 @@
+// Dialog und Manifest von re-sacredgold-launcher.exe (docs/launcher.md). Der Kopf (Spielbild, Titel) wird in
+// main.cpp gezeichnet, das Bild kommt zur Laufzeit aus PAK/loading0.bmp des Spielers.
+#include <windows.h>
+#include <commctrl.h>
+#include "resource.h"
+
+1 RT_MANIFEST "launcher.manifest"
+
+IDD_LAUNCHER DIALOGEX 0, 0, 440, 372
+STYLE DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
+CAPTION "re-sacredgold Launcher"
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    LTEXT           "Sacred Gold folder (the one with Sacred.exe and the PAK and World subfolders):", -1, 12, 52, 360, 10
+    EDITTEXT        IDC_GAME, 12, 63, 360, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "Browse...", IDC_BROWSE, 378, 62, 50, 16
+    LTEXT           "", IDC_GAME_STATUS, 12, 80, 416, 10, SS_NOPREFIX | SS_ENDELLIPSIS
+
+    GROUPBOX        "Mods (checked mods are active, the top one wins)", -1, 6, 94, 428, 180
+    CONTROL         "", IDC_MODS, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER | WS_BORDER | WS_TABSTOP, 12, 106, 348, 80
+    PUSHBUTTON      "Move up", IDC_UP, 366, 106, 62, 14
+    PUSHBUTTON      "Move down", IDC_DOWN, 366, 122, 62, 14
+    PUSHBUTTON      "Install .zip...", IDC_INSTALL, 366, 140, 62, 14
+    PUSHBUTTON      "Open folder", IDC_OPEN, 366, 156, 62, 14
+    PUSHBUTTON      "Refresh", IDC_REFRESH, 366, 172, 62, 14
+    LTEXT           "", IDC_DESC, 12, 190, 416, 20, SS_NOPREFIX
+    LTEXT           "Conflicts:", IDC_CONFLICT_LABEL, 12, 212, 416, 10, SS_NOPREFIX
+    EDITTEXT        IDC_CONFLICTS, 12, 223, 416, 46, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
+
+    GROUPBOX        "Display", -1, 6, 280, 428, 56
+    LTEXT           "Resolution", -1, 14, 296, 40, 10
+    COMBOBOX        IDC_RES, 56, 294, 84, 200, CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Mode", -1, 152, 296, 24, 10
+    COMBOBOX        IDC_MODE, 178, 294, 100, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Renderer", -1, 290, 296, 34, 10
+    COMBOBOX        IDC_RENDERER, 326, 294, 100, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "UI scale", -1, 14, 316, 40, 10
+    COMBOBOX        IDC_SCALE, 56, 314, 84, 140, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "Whole-number UI scale (sharp pixels)", IDC_INTEGER, 152, 315, 160, 12
+    AUTOCHECKBOX    "VSync", IDC_VSYNC, 326, 315, 80, 12
+
+    AUTOCHECKBOX    "Close the launcher when the game starts", IDC_CLOSE_ON_PLAY, 12, 348, 180, 12
+    PUSHBUTTON      "Save", IDC_SAVE, 254, 344, 54, 18
+    DEFPUSHBUTTON   "Play", IDOK, 312, 342, 66, 22
+    PUSHBUTTON      "Exit", IDCANCEL, 382, 344, 46, 18
+END

@@ -28,7 +28,9 @@ namespace {
 const wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\re-sacredgold";
 const wchar_t kExeName[] = L"re-sacredgold.exe";
 const wchar_t kSetupName[] = L"re-sacredgold-setup.exe";
-const wchar_t kLinkName[] = L"re-sacredgold.lnk";
+const wchar_t kLinkName[] = L"re-sacredgold.lnk";  // zeigt auf den Launcher (docs/launcher.md)
+const wchar_t kLauncherName[] = L"re-sacredgold-launcher.exe";
+const wchar_t kDirectLinkName[] = L"re-sacredgold (direct).lnk";  // Engine ohne Launcher, mit -data
 
 bool g_quiet = false;
 
@@ -90,8 +92,8 @@ std::wstring reg_get(const wchar_t* name) {
     return r == ERROR_SUCCESS && type == REG_SZ ? buf : L"";
 }
 
-bool write_payload(const std::wstring& path) {
-    HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(IDR_PAYLOAD), MAKEINTRESOURCEW(10));  // RT_RCDATA
+bool write_payload(int id, const std::wstring& path) {
+    HRSRC res = FindResourceW(nullptr, MAKEINTRESOURCEW(id), MAKEINTRESOURCEW(10));  // RT_RCDATA
     HGLOBAL h = res ? LoadResource(nullptr, res) : nullptr;
     const void* data = h ? LockResource(h) : nullptr;
     DWORD size = res ? SizeofResource(nullptr, res) : 0;
@@ -141,8 +143,13 @@ bool install(const std::wstring& game, bool desktop, std::wstring& err) {
         return false;
     }
     const std::wstring exe = dir + L"\\" + kExeName;
-    if (!write_payload(exe)) {
+    if (!write_payload(IDR_PAYLOAD, exe)) {
         err = L"Could not write " + exe + L". Is re-sacredgold still running? Close it and try again.";
+        return false;
+    }
+    const std::wstring launcher = dir + L"\\" + kLauncherName;
+    if (!write_payload(IDR_LAUNCHER, launcher)) {
+        err = L"Could not write " + launcher + L". Is the launcher still running? Close it and try again.";
         return false;
     }
     // Kopie des Setups zum Deinstallieren (Apps-Eintrag). Läuft das Setup schon von dort, bleibt es.
@@ -157,11 +164,14 @@ bool install(const std::wstring& game, bool desktop, std::wstring& err) {
     const std::wstring args = data_arg(game);
     const std::wstring menu = start_menu_dir();
     SHCreateDirectoryExW(nullptr, menu.c_str(), nullptr);
-    if (!make_link(menu + L"\\" + kLinkName, exe, args, dir, icon)) {
-        err = L"Could not create the Start menu shortcut.";
+    // Startmenü und Desktop zeigen auf den Launcher (ohne Argumente: er liest SacredDir aus dem Apps-Eintrag und merkt
+    // sich einen anders gewählten Ordner selbst), "re-sacredgold (direct)" startet die Engine wie bisher mit -data.
+    if (!make_link(menu + L"\\" + kLinkName, launcher, L"", dir, icon) ||
+        !make_link(menu + L"\\" + kDirectLinkName, exe, args, dir, icon)) {
+        err = L"Could not create the Start menu shortcuts.";
         return false;
     }
-    if (desktop && !make_link(desktop_link(), exe, args, dir, icon)) {
+    if (desktop && !make_link(desktop_link(), launcher, L"", dir, icon)) {
         err = L"Could not create the desktop shortcut.";
         return false;
     }
@@ -180,21 +190,25 @@ bool install(const std::wstring& game, bool desktop, std::wstring& err) {
         reg_set(key, L"NoRepair", 1);
         RegCloseKey(key);
     }
-    note(L"installiert, Verknüpfung: \"" + exe + L"\" " + args);
+    note(L"installiert, Verknüpfung: \"" + launcher + L"\", direkt: \"" + exe + L"\" " + args);
     return true;
 }
 
-// Entfernt Programm, Verknüpfungen und Apps-Eintrag. saves\ und Einstellungen bleiben (Spielstände des Spielers).
+// Entfernt Programm, Launcher, Verknüpfungen und Apps-Eintrag. saves\, mods\ und die Einstellungen (sacred.ini,
+// launcher.ini) bleiben, dann bleibt auch der Ordner.
 bool uninstall(std::wstring& err) {
     const std::wstring dir = install_dir();
     note(L"Deinstallieren aus " + dir);
-    const std::wstring exe = dir + L"\\" + kExeName;
-    if (exists(exe) && !DeleteFileW(exe.c_str())) {
-        err = L"Could not remove " + exe + L". Is re-sacredgold still running? Close it and try again.";
-        return false;
+    for (const wchar_t* name : {kExeName, kLauncherName}) {
+        const std::wstring exe = dir + L"\\" + name;
+        if (exists(exe) && !DeleteFileW(exe.c_str())) {
+            err = L"Could not remove " + exe + L". Is re-sacredgold or its launcher still running? Close it and try again.";
+            return false;
+        }
     }
     DeleteFileW((dir + L"\\sacred.log").c_str());
     DeleteFileW((start_menu_dir() + L"\\" + kLinkName).c_str());
+    DeleteFileW((start_menu_dir() + L"\\" + kDirectLinkName).c_str());
     RemoveDirectoryW(start_menu_dir().c_str());
     DeleteFileW(desktop_link().c_str());
     RegDeleteKeyW(HKEY_CURRENT_USER, kUninstallKey);
@@ -285,10 +299,11 @@ void on_install(HWND dlg) {
     refresh(dlg);
     if (MessageBoxW(dlg,
                     (L"re-sacredgold " + widen(RESACRED_VERSION) + L" is installed. Start it from the Start menu (re-sacredgold)"
-                     L" or the desktop shortcut.\n\nStart re-sacredgold now?").c_str(),
+                     L" or the desktop shortcut. Both open the launcher, where you choose mods and display settings."
+                     L"\n\nOpen the launcher now?").c_str(),
                     L"re-sacredgold Setup", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
-        ShellExecuteW(dlg, nullptr, (install_dir() + L"\\" + kExeName).c_str(), data_arg(game).c_str(),
-                      install_dir().c_str(), SW_SHOWNORMAL);
+        ShellExecuteW(dlg, nullptr, (install_dir() + L"\\" + kLauncherName).c_str(), nullptr, install_dir().c_str(),
+                      SW_SHOWNORMAL);
         EndDialog(dlg, 0);
     }
 }

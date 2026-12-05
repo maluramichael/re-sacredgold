@@ -1,0 +1,22 @@
+// Ressourcen-IDs von re-sacredgold-launcher.exe, gemeinsam für launcher.rc und main.cpp
+#define IDD_LAUNCHER 100
+#define IDC_GAME 1001
+#define IDC_BROWSE 1002
+#define IDC_GAME_STATUS 1003
+#define IDC_MODS 1010
+#define IDC_UP 1011
+#define IDC_DOWN 1012
+#define IDC_INSTALL 1013
+#define IDC_OPEN 1014
+#define IDC_REFRESH 1015
+#define IDC_DESC 1016
+#define IDC_CONFLICTS 1017
+#define IDC_CONFLICT_LABEL 1018
+#define IDC_RES 1020
+#define IDC_MODE 1021
+#define IDC_RENDERER 1022
+#define IDC_SCALE 1023
+#define IDC_INTEGER 1024
+#define IDC_VSYNC 1025
+#define IDC_CLOSE_ON_PLAY 1030
+#define IDC_SAVE 1031

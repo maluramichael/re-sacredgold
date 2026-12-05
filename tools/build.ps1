@@ -1,4 +1,4 @@
-# Baut sacred.exe, sacred_test.exe und re-sacredgold-setup.exe (Release, Win32, v141_xp) nach .local/bin und lässt den
+# Baut sacred.exe, sacred_test.exe, re-sacredgold-setup.exe und re-sacredgold-launcher.exe (Release, Win32, v141_xp) nach .local/bin und lässt den
 # Test laufen. -Version setzt die Versionsnummer im Setup (docs/installer.md), sonst gilt die zuletzt gesetzte.
 #   pwsh -File tools/build.ps1 [-NoTest] [-Game <spielverzeichnis>] [-Version 0.1.0]
 # Braucht Visual Studio 2022 mit "MSVC v141 x86/x64 (14.16)" und "C++ Windows XP Support for VS 2017 (v141)".
@@ -31,10 +31,10 @@ cmake --build $build --config Release -- /nologo /v:minimal /p:XPDeprecationWarn
 if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
-foreach ($exe in "app/Release/sacred.exe", "tests/Release/sacred_test.exe", "setup/Release/re-sacredgold-setup.exe") {
+foreach ($exe in "app/Release/sacred.exe", "tests/Release/sacred_test.exe", "setup/Release/re-sacredgold-setup.exe", "launcher/Release/re-sacredgold-launcher.exe") {
 	Copy-Item (Join-Path $build $exe) $bin -Force
 }
-Write-Host "gebaut: $bin/sacred.exe, $bin/sacred_test.exe, $bin/re-sacredgold-setup.exe"
+Write-Host "gebaut: $bin/sacred.exe, $bin/sacred_test.exe, $bin/re-sacredgold-setup.exe, $bin/re-sacredgold-launcher.exe"
 
 if (-not $NoTest) {
 	& (Join-Path $bin "sacred_test.exe") $Game
