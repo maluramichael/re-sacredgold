@@ -9,6 +9,7 @@
 #include "core/file.h"
 #include "gamedata/bin_tables.h"
 #include "gamedata/creatures.h"
+#include "gamedata/gamedata.h"
 #include "gamedata/hero_template.h"
 #include "script/interpreter.h"
 #include "script/script_tree.h"
@@ -76,6 +77,44 @@ HeroSetup load_hero_setup(const Vfs& vfs, int template_index) {
     if (h.run_table) h.run_speed = std::floor(double(h.run_table) * h.game_speed * h.pace / 100.0);
     h.clip_rate = h.game_speed * h.pace / 100.0;
     h.ok = h.hero_class == 1 && h.run_table != 0;  // Modell und Skriptbaum sind nur für die Seraphim belegt
+    return h;
+}
+
+const char* hero_tree_name(uint32_t hero_class) {
+    switch (hero_class) {
+    case 1: return "TYPE_NPC_SERAPHIM";
+    case 2: return "TYPE_NPC_GLADIATOR";
+    case 3: return "TYPE_NPC_MAGICIAN";
+    case 4: return "TYPE_NPC_DARKELVE";
+    case 5: return "TYPE_NPC_ELVE";
+    case 6: return "TYPE_NPC_VAMPIRELADY";
+    case 8: return "TYPE_NPC_ZWERG";
+    case 9: return "TYPE_NPC_DAEMONIN";
+    default: return "";
+    }
+}
+
+std::string hero_script_tree(uint32_t hero_class, bool underworld) {
+    const std::string n = hero_tree_name(hero_class);
+    if (n.empty()) return std::string();
+    return (underworld ? "bin/Addon/" : "bin/") + n;
+}
+
+HeroSetup make_hero_setup(const GameData& gd, uint32_t hero_class, bool underworld) {
+    HeroSetup h;
+    h.hero_class = hero_class;
+    h.game_speed = gd.balance.f32(BalanceTable::kGameSpeed);
+    if (const CreatureRecord* c = gd.creatures.find(hero_class)) h.run_table = c->speed_run;
+    if (h.run_table) h.run_speed = std::floor(double(h.run_table) * h.game_speed * h.pace / 100.0);
+    h.clip_rate = h.game_speed * h.pace / 100.0;
+    if (hero_class < gd.items.size()) {
+        std::string m = gd.items[hero_class].name();
+        const size_t dot = m.rfind('.');
+        if (dot != std::string::npos) m = m.substr(0, dot);
+        if (!m.empty()) h.model = m;
+    }
+    h.script_tree = hero_script_tree(hero_class, underworld);
+    h.ok = h.run_table != 0 && !h.script_tree.empty();
     return h;
 }
 

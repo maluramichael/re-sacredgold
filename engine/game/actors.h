@@ -1,0 +1,176 @@
+#pragma once
+// Spielobjekte der Skripte (Meilenstein 8 und 9, erster Teil): Kreaturen aus CreateNPC und FillSector, Objekte
+// aus CreateObj (Truhen, Fässer, Türen ...), ihre Typdaten aus Items.pak und Creature.pak, Lage, Heimat, Weg und
+// Gangart. Ohne Windows-Header, ohne Renderer; gezeichnet wird in engine/scene (actor_scene.h).
+//
+// Herkunft (OpenSacred, nur gelesen, kein Code übernommen):
+//   docs/02-data-formats.md §7.3 "CreateNPC operands": erstes 02 Typ = Items.pak-Platz des Modells, weitere 02
+//     Ausrüstung, 04 Zelle oder DefPos-Name, 03 Richtung in Grad (ohne: rand() % 361), Lage (Zelle + 0,5) * 53,66563;
+//     die Marken ohne Nutzlast bilden das Flagwort +0x1F4 (12 -> 1, 13 -> 2, 14 -> 0, 2B -> 8, 2E -> 0x10,
+//     30 -> 0x20, 2F/31 -> 0x40, 32 -> 0x80, 42 -> 0x400, 43 -> 0x800, 44 -> 0x1000, 46 -> 0x4000, 4C -> 0x8000;
+//     45, 50, 74 fügen 0x2000, 0x10000, 0x8000000 hinzu); 08 feindlich, 0E friedlich.
+//   §7.3 "CreateObj": 02 Typ, 04 Zelle, 03 Richtung (nur > 0, sonst Items.pak +0x57), 20 Weltpunkt des Modells,
+//     29 Auslöser, 41 Inhalt; ohne 04 entsteht das Objekt am Weltpunkt.
+//   docs/re/spawning.md "A type without a record": Typ ohne Creature.pak-Satz geht mit 100 (Gehen) und 200
+//     (Laufen); docs/re/movement.md "The speed": Tempo = Satz * GameSpeed * Takt / 100, Takt 130.
+//   docs/re/ai.md "The peaceful creatures' behaviours": Listen der Tiertypen (0x40 Wildtiere, 0x10 Nutztiere),
+//     Kategorie 0x20 der Typen 163 bis 166 (Krabbe, Fische) bewegt sich nie.
+#include <cstdint>
+#include <map>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "game/coords.h"
+#include "game/game.h"
+
+namespace sacred {
+class ItemTable;
+class CreatureTable;
+}
+
+namespace sacred::game {
+
+// Woher ein Objekt kommt: bestimmt, ob es beim Verlassen seines Sektors verschwindet (docs/re/spawning.md
+// "The sectors' functions": Objekte der Enter-Funktionen und der Füllungen gehen mit dem Sektor, die des
+// Startskripts, der Init-Funktionen und der Quests bleiben).
+enum class Origin : uint8_t { Start, Init, Enter, Fill, Script };
+const char* origin_name(Origin o);
+
+struct ActorType {
+    int32_t type = -1;
+    bool used = false;          // Items.pak-Platz belegt
+    std::string model;          // Items.pak +0x37 (Modellname, z. B. "SOLDIER.GRN")
+    uint8_t category = 0;       // Items.pak +0x2E
+    uint8_t creature_class = 0; // Creature.pak +0x04, 0 ohne Satz
+    bool has_record = false;
+    uint16_t speed_walk = 100;  // Creature.pak +0x26 (ohne Satz 100)
+    uint16_t speed_run = 200;   // Creature.pak +0x28 (ohne Satz 200)
+    float angle = 0;            // Items.pak +0x57, Blickwinkel beim Erzeugen eines Objekts
+    uint32_t texture = 0;       // Items.pak +0x08, texture.pak-Satz des Modells (0 keiner)
+};
+
+// Typdaten für Kreaturen und Objekte, zwischengespeichert je Typ.
+class ActorTypes {
+public:
+    ActorTypes(const ItemTable& items, const CreatureTable& creatures, double game_speed);
+    const ActorType& get(int32_t type);
+    double game_speed() const { return game_speed_; }
+    // Takt 130 (docs/re/movement.md "The speed": 130 für jede Kreatur außer Pferden und Waldelfe; die Ausnahmen
+    // sind hier nicht nachgebaut, vermutet ausreichend für Umherlaufen).
+    static constexpr double kPace = 130.0;
+    double walk_speed(int32_t type) { return double(get(type).speed_walk) * game_speed_ * kPace / 100.0; }
+    double run_speed(int32_t type) { return double(get(type).speed_run) * game_speed_ * kPace / 100.0; }
+    double clip_rate() const { return game_speed_ * kPace / 100.0; }
+
+private:
+    const ItemTable& items_;
+    const CreatureTable& creatures_;
+    double game_speed_;
+    std::unordered_map<int32_t, ActorType> cache_;
+};
+
+// Flagwort +0x1F4 aus den Marken eines CreateNPC-Datensatzes (Tags ohne Nutzlast), siehe Kopf. hostile wird
+// 1 (08), 0 (0E) oder bleibt -1.
+uint32_t creature_mode_flags(const std::vector<uint8_t>& tags, int* hostile);
+// Flags, die der Kreaturenmacher einer Füllung (FillSector) einem friedlichen Tier gibt (docs/re/ai.md, Liste
+// in "The peaceful creatures' behaviours"): 0x40 Wildtiere, 0x10 Nutztiere, sonst 0.
+uint32_t fill_animal_flags(int32_t type);
+
+// Bewegungsart wie beim Helden (game.h), hier mit Gehen.
+enum class Stride : uint8_t { Stand = 0, Walk = 1, Run = 2 };
+
+struct Creature {
+    uint32_t id = 0;
+    std::string name;          // 01 des CreateNPC ("res:<n>"), leer bei Füllungen
+    int32_t type = -1;
+    std::vector<int32_t> equipment;
+    Origin origin = Origin::Start;
+    int origin_sx = -1, origin_sy = -1;  // Sektor der erzeugenden Sektorfunktion
+    bool hostile = false;
+    uint32_t flags = 0;        // Flagwort +0x1F4 (Verhalten)
+    bool flags_set = false;    // Flagwort schon festgelegt (Enter-Kreaturen ohne Marken bekommen es beim ersten Takt)
+    int32_t group = 0;
+    bool dialog = false;       // hat einen Dialog (SetNPCState 09): steht still (docs/re/ai.md)
+    bool gone = false;         // entfernt (DelNPC, Sektor verlassen), wird beim nächsten Aufräumen gelöscht
+
+    double x = 0, y = 0;       // Welteinheiten
+    int floor = 0;
+    double home_x = 0, home_y = 0;
+    int home_floor = 0;
+    double dir_x = 1, dir_y = 1;  // Richtung im Raster
+    Stride stride = Stride::Stand;
+    std::vector<WayPoint> way;
+    std::vector<int> way_floor;  // Ebene nach dem Erreichen des Wegpunkts
+    size_t next = 0;
+    double clip_time = 0;      // Zeit in der laufenden Bewegung (schon mit Takt)
+    double clip_phase = 0;     // Versatz, damit gleiche Kreaturen nicht im Gleichschritt stehen
+    double timer = 0;          // eigener Wecker (docs/re/ai.md "Dormant and awake")
+    bool awake = false;
+    // NPC_Goto, solange der Zielsektor nicht geladen ist: wird nachgeholt (Skripte laufen schon beim Laden).
+    bool goto_pending = false;
+    double goto_x = 0, goto_y = 0;
+    bool scripted = false;     // läuft einen Skriptweg: eigene Entscheidungen ruhen bis zum Ziel
+
+    int cell_x() const { return unit_to_cell(x); }
+    int cell_y() const { return unit_to_cell(y); }
+    int sector_x() const { return cell_x() >> 6; }
+    int sector_y() const { return cell_y() >> 6; }
+    bool moving() const { return next < way.size(); }
+};
+
+struct WorldObject {
+    uint32_t id = 0;
+    std::string name;
+    int32_t type = -1;
+    Origin origin = Origin::Start;
+    int origin_sx = -1, origin_sy = -1;
+    int cx = 0, cy = 0, floor = 0;  // Zelle (04) oder Zelle unter dem Weltpunkt
+    double x = 0, y = 0;            // Mitte der Zelle in Welteinheiten (Lage für Wege, Auslöser)
+    bool has_point = false;         // 20: Weltpunkt des Modells
+    double px = 0, py = 0;          // Weltpunkt in Welteinheiten
+    double heading = 0;             // Grad auf dem Bildschirm (0 rechts, 90 unten)
+    std::string trigger;            // 29
+    std::string contents;           // 41
+    bool gone = false;
+    int sector_x() const { return cx >> 6; }
+    int sector_y() const { return cy >> 6; }
+};
+
+// Richtung im Raster zu einem Winkel auf dem Bildschirm (0 Grad rechts, 90 unten): docs/02 §7.3, 0x44DDC0 und
+// 0x622660: (cos + 2 sin, 2 sin - cos), normiert.
+void heading_to_grid(double degrees, double& dx, double& dy);
+
+// Alle Kreaturen und Objekte der Welt. Kennungen sind fortlaufend und eindeutig.
+class Population {
+public:
+    Creature& add_creature(Creature c);
+    WorldObject& add_object(WorldObject o);
+
+    std::vector<Creature>& creatures() { return creatures_; }
+    const std::vector<Creature>& creatures() const { return creatures_; }
+    std::vector<WorldObject>& objects() { return objects_; }
+    const std::vector<WorldObject>& objects() const { return objects_; }
+
+    // Nach Namen (ohne Rücksicht auf Groß- und Kleinschreibung); die zuletzt erzeugte gewinnt.
+    Creature* find_creature(const std::string& name);
+    WorldObject* find_object(const std::string& name);
+    // Entfernt Kreatur und Objekte dieses Namens (DelNPC/DelOBJ). Zahl der entfernten.
+    int remove_named(const std::string& name);
+    // Entfernt die Objekte der Enter-Funktionen und Füllungen, die im Sektor stehen (Verlassen des Sektors).
+    int remove_sector_transients(int sx, int sy);
+    // Löscht entfernte aus den Listen (Kennungen bleiben).
+    void compact();
+
+    size_t living_creatures() const;
+    size_t present_objects() const;
+    size_t count(Origin o, bool creatures) const;
+
+private:
+    std::vector<Creature> creatures_;
+    std::vector<WorldObject> objects_;
+    std::unordered_map<std::string, uint32_t> creature_names_, object_names_;
+    uint32_t next_id_ = 100;  // unter 100 bleibt für Helden frei (das Original: Kennungen bis 16 sind Spieler)
+};
+
+}  // namespace sacred::game

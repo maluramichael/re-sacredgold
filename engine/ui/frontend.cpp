@@ -602,6 +602,7 @@ void Frontend::frame_hero(Ui& ui) {
         e.kind = FrontendEvent::Kind::StartGame;
         e.hero_class = figs[size_t(chosen_)].hero_class;
         e.difficulty = difficulty_;
+        e.underworld_campaign = !hero_ref_;  // Unterwelt-Feldzug ohne Spiegelbild (activate, Eintrag 1)
         e.name = text(class_default_name_key(e.hero_class));
         emit(e);
         progress_ = 0;

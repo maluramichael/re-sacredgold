@@ -1,0 +1,128 @@
+#include "game/session.h"
+
+#include <chrono>
+#include <stdexcept>
+
+#include "assets/vfs.h"
+
+#include "script/interpreter.h"
+#include "script/script_tree.h"
+
+namespace sacred::game {
+
+GameSession::GameSession(const Vfs& vfs, const SessionConfig& cfg)
+    : vfs_(vfs), cfg_(cfg), store_(vfs), terrain_(store_) {}
+
+GameSession::~GameSession() = default;
+
+const char* GameSession::stage_name() const {
+    switch (stage_) {
+    case 0: return "Spieldaten";
+    case 1: return "Held und Skriptbaum";
+    case 2: return "Startskript";
+    case 3: return "Startposition";
+    case 4: return "Sektoren um den Start";
+    case 5: return "Abschluss";
+    default: return "fertig";
+    }
+}
+
+float GameSession::progress() const {
+    // Anteile nach gemessener Dauer (Seraphim, Entwicklungsrechner): Spieldaten und Sektoren überwiegen.
+    static const float base[kStages + 1] = {0.0f, 0.30f, 0.40f, 0.55f, 0.60f, 0.97f, 1.0f};
+    if (stage_ >= kStages) return 1.0f;
+    float p = base[stage_];
+    if (stage_ == 4 && sectors_total_ > 0 && runner_) {
+        const float done = float(sectors_total_ - runner_->pending()) / float(sectors_total_);
+        p += (base[5] - base[4]) * done;
+    }
+    return p;
+}
+
+bool GameSession::load_step() {
+    const auto t0 = std::chrono::steady_clock::now();
+    switch (stage_) {
+    case 0:
+        data_.reset(session_load_game_data(vfs_));
+        ++stage_;
+        break;
+    case 1: {
+        setup_ = make_hero_setup(*data_, cfg_.hero.hero_class, cfg_.hero.underworld);
+        if (setup_.script_tree.empty())
+            throw std::runtime_error("Unbekannte Heldenklasse " + std::to_string(cfg_.hero.hero_class));
+        tree_ = std::make_unique<script::ScriptTree>(script::ScriptTree::load(vfs_, setup_.script_tree));
+        ++stage_;
+        break;
+    }
+    case 2: {
+        types_ = session_actor_types(*data_, setup_.game_speed);
+        brain_ = std::make_unique<CreatureBrain>(terrain_, *types_, cfg_.seed);
+        host_ = std::make_unique<GameScriptHost>(pop_, *types_, *brain_, terrain_);
+        HeroConfig hc;
+        hc.run_speed = setup_.run_speed;
+        hc.clip_rate = setup_.clip_rate;
+        game_ = std::make_unique<Game>(terrain_, hc);
+        host_->set_hero(&game_->hero());
+        interp_ = std::make_unique<script::Interpreter>(*tree_, *host_);
+        interp_->set_step_limit(cfg_.step_limit);
+        host_->begin(Origin::Start);
+        interp_->run_start_script();
+        host_->begin(Origin::Script);
+        start_creatures_ = pop_.count(Origin::Start, true);
+        start_objects_ = pop_.count(Origin::Start, false);
+        if (host_->has_start()) start_ = host_->start();
+        ++stage_;
+        break;
+    }
+    case 3: {
+        game_->place_hero(start_);
+        runner_ = std::make_unique<SectorRunner>(*interp_, *tree_, *host_, pop_, store_);
+        if (cfg_.sector_functions) {
+            runner_->set_center(start_.x >> 6, start_.y >> 6);
+            sectors_total_ = runner_->pending();
+        }
+        ++stage_;
+        break;
+    }
+    case 4:
+        // Ein Sektor je Schritt (lädt ihn und führt Init und Enter aus).
+        if (!runner_->idle()) runner_->pump(1, true);
+        if (runner_->idle()) ++stage_;
+        break;
+    case 5:
+        pop_.compact();
+        ++stage_;
+        break;
+    default: break;
+    }
+    load_seconds_ += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    return loaded();
+}
+
+void GameSession::load_all() {
+    while (!load_step()) {
+    }
+}
+
+void GameSession::run_pending_sectors() {
+    if (runner_) runner_->pump(-1, true);
+    pop_.compact();
+}
+
+void GameSession::update(double dt) {
+    if (!loaded()) return;
+    time_ += dt;
+    store_.tick();
+    game_->update(dt);
+    CellPos tp;
+    if (host_->take_hero_teleport(tp)) game_->place_hero(tp);
+    const Hero& h = game_->hero();
+    if (cfg_.sector_functions) {
+        runner_->set_center(h.cell_x() >> 6, h.cell_y() >> 6);
+        // Sektorfunktionen erst für geladene Sektoren, höchstens zwei je Bild (keine Ruckler beim Laufen).
+        runner_->pump(2, false);
+    }
+    brain_->update(pop_, h, dt);
+}
+
+}  // namespace sacred::game
