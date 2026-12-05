@@ -15,7 +15,8 @@
 //                      (Hauptmenü), refresh, join, create, direct, ok, cancel (Spielsuche, Paket net)
 //   vclick X Y         Linksklick auf einen Punkt der virtuellen Menüfläche 1024x768
 //   hero N             Linksklick auf Figur N der Heldenwahl (0 = links)
-//   key NAME           Taste drücken und loslassen: esc, enter, space, up, down, left, right
+//   click hud:NAME     Ziel der Spieloberfläche (engine/hud/hud.h Hud::target: hud:inventory, hud:cell:X:Y, hud:slot:N)
+//   key NAME           Taste drücken und loslassen: esc, enter, space, up, down, left, right, i, c
 //   skip               Film überspringen (wie esc)
 //   type TEXT          Text tippen (Eingabefelder; Rest der Zeile, Kommas werden zu Leerzeichen)
 //   say TEXT           Chatzeile senden (Mehrspieler, Rest der Zeile)
@@ -54,8 +55,8 @@ struct ScriptFrame {
     float mouse_x = -1, mouse_y = -1;
     bool left = false;               // linke Taste gehalten
     bool esc = false, enter = false, space = false, up = false, down = false, left_key = false, right_key = false;
-    std::string typed;               // getippter Text (type)
-    std::vector<ScriptStep> game;    // walk, cam, follow, zoom, say
+    bool key_i = false, key_c = false;  // Inventar, Charakterfenster (engine/hud)
+    std::vector<ScriptStep> game;    // walk, cam, follow, zoom
     std::vector<std::string> shots;  // nach dem Zeichnen speichern
     bool quit = false;
     std::vector<std::string> messages;

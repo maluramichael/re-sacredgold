@@ -1,0 +1,68 @@
+#pragma once
+// Texte und Werte der Spieloberfläche ohne Zeichnen (Paket hud, docs/module-hud.md): Name und Tooltip eines
+// Gegenstands, Zeilen des Statistikfensters. Alle Zahlen kommen aus engine/rules (compute_hero_block,
+// check_requirements, sell_price, experience_for_level), die Wörter aus global.res über ihre Kennung; im
+// Quelltext stehen keine Spieltexte.
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "rules/item_rules.h"
+
+namespace sacred {
+struct GameData;
+}
+namespace sacred::game {
+struct InventoryItem;
+class HeroCharacter;
+}  // namespace sacred::game
+
+namespace sacred::hud {
+
+struct TipLine {
+    std::string text;
+    uint32_t color = 0xffffffffu;
+};
+
+// Name des Gegenstands: Namensschlüssel der Vorlage, sonst Text der Typnummer (OpenSacred docs/02 §6.2), sonst der
+// Modellname aus Items.pak.
+std::string item_name(const GameData& gd, const game::InventoryItem& it);
+// Farbe des Namens (OpenSacred docs/re/inventory.md §9, 0x5C13C0): nach Qualität (Bits 16-19 von +0x04) 0..4
+// 0xFFEFEFEF, 5..11 0xFFA0A0FF, 12..14 0xFFF0E040, 15 0xFFC19A33.
+uint32_t item_name_color(const game::InventoryItem& it);
+// Verkaufspreis, wie die Zeile "Preis" ihn zeigt (0x43C350, rules::sell_price ohne Handelsfertigkeit).
+uint32_t item_shown_price(const GameData& gd, const game::InventoryItem& it, int charisma, int hero_level);
+// Zeilen des Tooltips (Reihenfolge nach inventory.md §9, vereinfacht): Name, falsche Klasse, Preis, Schaden bzw.
+// Schutz, Stufe, A, D, Schaden je Art, Anforderungen (rot, wenn nicht erfüllt), Widerstände, Hinweis zur Benutzung.
+std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem& it, const game::HeroCharacter& hero);
+
+// Werte des Statistikfensters (OpenSacred docs/re/character.md "The window"), alle aus engine/rules.
+struct StatsView {
+    std::string name;
+    int level = 1;
+    uint32_t experience = 0;
+    uint32_t next_level = 0;      // X(L), Erfahrung am Ende der Stufe
+    uint32_t to_next = 0;         // X(L) - Erfahrung
+    float level_share = 0;        // Anteil der Stufe (Erfahrungsbalken)
+    int health = 0, max_health = 0;
+    int attack = 0, defense = 0;  // abgeschnitten
+    int damage_min = 0, damage_max = 0;  // Summe der Arten, gerundet
+    int resist_sum = 0;           // Summe floor(r + 0,5)
+    std::array<int, 4> resist{};  // je Art gerundet
+    std::array<int, 4> damage_share{};  // Alpha 0..255 der Symbole (Anteil am größten)
+    uint32_t gold = 0;
+    std::array<int, 6> attributes{};
+    std::array<bool, 6> raised{};  // durch Gegenstände erhöht (blau)
+    struct Skill {
+        int id = 0, level = 0;
+    };
+    std::vector<Skill> skills;
+    int attribute_points = 0, skill_points = 0;
+};
+StatsView stats_view(const game::HeroCharacter& hero);
+
+// Text einer global.res-Zahl (leer, wenn es ihn nicht gibt).
+std::string res_text(const GameData& gd, uint32_t number);
+
+}  // namespace sacred::hud

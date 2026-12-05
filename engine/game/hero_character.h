@@ -1,0 +1,77 @@
+#pragma once
+// Der Held als Figur mit Werten (Paket hud, docs/module-hud.md): Charakterbogen aus seiner Vorlage
+// (Templates/Hero0*.ptx, rules::sheet_from_template), Inventar und Ausrüstung (hero_inventory.h), Leben,
+// Erfahrung, Kampfkünste. Die Werte rechnet engine/rules (compute_hero_block); ändert sich die Ausrüstung, rechnet
+// refresh() neu und behält das Leben (beim Verteilen von Punkten behält das Original das Leben, OpenSacred
+// docs/re/character.md "Spending the points"; beim Stufenaufstieg wird es voll, docs/module-rules.md).
+// Ohne Windows-Header. Die Spielsitzung hält eine Instanz (GameSession::character()).
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "game/hero_inventory.h"
+#include "gamedata/hero_template.h"
+#include "rules/character.h"
+
+namespace sacred {
+struct GameData;
+}
+
+namespace sacred::game {
+
+// Gegenstand eines Typs aus den Tabellen: Kategorie (Items.pak +0x2E), Waffenart (Weapon.pak +0x1E), Größe im
+// Raster (rules::item_footprint, 0x428D60), Werte aus values oder dem Weapon.pak-Satz des Typs. id bleibt 0.
+InventoryItem make_inventory_item(const GameData& gd, uint32_t type, const ItemValues* values = nullptr);
+
+class HeroCharacter {
+public:
+    // Aus der Vorlage der Klasse: Rucksack und Ausrüstung mit den Objektkennungen der Vorlage, 5.000 Gold.
+    // Wirft std::runtime_error, wenn es keine Vorlage oder keinen Creature.pak-Satz der Klasse gibt.
+    HeroCharacter(const GameData& gd, uint32_t hero_class, std::string name = std::string());
+
+    const GameData& data() const { return gd_; }
+    const std::string& name() const { return name_; }
+    int hero_class() const { return sheet_.hero_class; }
+    int level() const { return sheet_.level; }
+    uint32_t experience() const { return sheet_.experience; }
+    int health() const { return health_; }
+    int max_health() const { return block_.max_health; }
+    const std::vector<HeroArt>& arts() const { return arts_; }
+    int attribute_points() const { return attribute_points_; }
+    int skill_points() const { return skill_points_; }
+
+    HeroInventory& inventory() { return inv_; }
+    const HeroInventory& inventory() const { return inv_; }
+
+    // Bogen und Kampfwerte, auf dem Stand der Ausrüstung (refresh).
+    const rules::CharacterSheet& sheet() const { return sheet_; }
+    const rules::CombatBlock& block() const { return block_; }
+    const CreatureRecord& class_record() const { return *class_record_; }
+    // Eingabe für rules::check_requirements: Klasse, Stufe, Attribute mit Items, Fertigkeiten.
+    rules::RequirementInput requirements() const;
+
+    // Rechnet Bogen und Kampfwerte neu, wenn sich das Inventar geändert hat; true, wenn neu gerechnet wurde.
+    bool refresh();
+    void set_health(int h);
+    // Erfahrung dazu; über eine Stufengrenze: Stufe neu, Leben voll, Punkte (rules::skill_points_for_level).
+    void add_experience(uint32_t xp);
+    // Bequem für Kisten und Beute (Paket interact): Gegenstand des Typs in den Rucksack, 0 ohne Platz.
+    uint32_t give_item(uint32_t type, const ItemValues* values = nullptr);
+
+private:
+    void recompute();
+
+    const GameData& gd_;
+    std::string name_;
+    const CreatureRecord* class_record_ = nullptr;
+    rules::CharacterSheet sheet_;
+    rules::CombatBlock block_;
+    HeroInventory inv_;
+    std::vector<HeroArt> arts_;
+    int health_ = 0;
+    int attribute_points_ = 0, skill_points_ = 0;
+    uint32_t seen_revision_ = 0xFFFFFFFFu;
+};
+
+}  // namespace sacred::game
