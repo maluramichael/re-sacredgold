@@ -15,6 +15,12 @@ Ziel (Michael, 05.12.2026): eine eigene, saubere Engine in C++17 wie re-gruntz u
 - Python nur über `uv run --no-project python -I`.
 - Fallen auf beast: Bash läuft über einen rtk-Hook, der Backslashes in Heredocs auswertet (`\b` wird Steuerzeichen). Windows-Pfade mit Vorwärtsschrägstrichen schreiben oder Dateien mit dem Write-Werkzeug anlegen.
 
+## Bauen
+
+- `pwsh -File tools/build.ps1 [-NoTest]`: baut `sacred.exe` und `sacred_test.exe` nach `.local/bin` und lässt den Test gegen `.local/game` laufen. Aus Worktrees nimmt das Skript die Spieldaten des Hauptarbeitsbaums.
+- `.local/bin/sacred_test.exe <spielverzeichnis> [filter]`, `.local/bin/sacred.exe -shot <datei.bmp> -shot-at <s>` für Bildaufnahmen.
+- Plan, Aufbau und Stand: `docs/xp-build.md`. Wissensquellen geklont unter `_extern/` (gitignored), nur lesen.
+
 ## Pfade
 
 | | |

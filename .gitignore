@@ -15,3 +15,5 @@ __pycache__/
 *.dll
 *.grn
 serials.txt
+_extern/
+.claude/worktrees/

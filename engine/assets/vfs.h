@@ -1,0 +1,38 @@
+#pragma once
+// Dateizugriff über mehrere Wurzeln: Mod-Ordner überlagern die Originaldaten.
+//
+// Reihenfolge: die Mods aus mods/load_order.txt (eine Zeile je Mod-Ordner, oberste Zeile gewinnt,
+// '#' leitet Kommentare ein), danach das Spielverzeichnis. Ein Pfad wie "PAK/texture.pak" wird in
+// der ersten Wurzel genommen, in der er existiert. Eigene Festlegung der Engine (das Original kennt
+// keine Überlagerung, siehe openheilig formats/pak-containers.md "There is no DLC/ override").
+// Ersatz einzelner Einträge in einem Archiv (z. B. eine Textur nach Namen) baut darauf auf, siehe docs/mods.md.
+#include <string>
+#include <vector>
+
+namespace sacred {
+
+class Vfs {
+public:
+    // game_dir: Spielverzeichnis mit PAK/, World/, bin/. mods_dir: Ordner mit load_order.txt (darf fehlen).
+    Vfs(const std::string& game_dir, const std::string& mods_dir);
+
+    const std::string& game_dir() const { return game_dir_; }
+    // Wurzeln in Suchreihenfolge (Mods zuerst, Spielverzeichnis zuletzt).
+    const std::vector<std::string>& roots() const { return roots_; }
+
+    // Voller Pfad der ersten Wurzel, die rel enthält, sonst leer.
+    std::string find(const std::string& rel) const;
+    // Wie find, wirft mit lesbarer Meldung, wenn die Datei nirgends liegt.
+    std::string require(const std::string& rel) const;
+    // Alle Fundstellen von rel, wichtigste zuerst (für Archive, deren Einträge einzeln überlagert werden).
+    std::vector<std::string> find_all(const std::string& rel) const;
+
+private:
+    std::string game_dir_;
+    std::vector<std::string> roots_;
+};
+
+// Prüft, ob dir nach einem Sacred-Spielverzeichnis aussieht (PAK/texture.pak und World/sectors.wldx).
+bool looks_like_game_dir(const std::string& dir);
+
+}  // namespace sacred

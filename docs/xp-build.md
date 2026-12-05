@@ -1,0 +1,92 @@
+# Eigene Engine für Sacred Gold
+
+Ziel (Michael, 05.12.2026): eine eigenständige Engine in C++17 für Sacred Gold 2.28 (Sacred plus Underworld), die die Original-Spieldaten der GOG-Fassung liest. Kein Code aus `Sacred.exe`, keine Hooks, keine Original-DLLs (`granny.dll`, `mss32.dll`, `tincat2.dll`, `ijl15.dll` und die übrigen bleiben unbenutzt). Dazu ein Installer, ein moderner Auflösungsmodus (freie Auflösung, Breitbild, 4K) und Mod-Support. Läuft auf Windows XP SP3 und modernem Windows. Aufbau wie re-gruntz und re-silver.
+
+## Wissensquellen
+
+Klone unter `_extern/` (gitignored), flach geklont am 05.12.2026, nur gelesen, nichts ausgeführt, nichts kopiert. Weitere Quellen ohne Klon in `docs/quellen.md`.
+
+| Quelle | Klon, Stand | Lizenz | Wofür |
+|---|---|---|---|
+| zarcsis/OpenSacred | `zarcsis-OpenSacred`, `a478bb4` | Apache-2.0 / MIT | `docs/02-data-formats.md` (alle Formate mit Zählungen), `docs/re/*.md` (Verhalten mit Adressen der GOG-Exe: Kampf, KI, Bewegung, Oberfläche, Skripte, Speichern) |
+| openheilig/research | `openheilig-research`, `b487afc` | MIT laut README | `formats/` (PAK, Weltsektoren, Granny, global.res, balance.bin, Skript-Bytecode), `engine/combat-formulas.md` |
+| openheilig/engine | `openheilig-engine`, `6c8cfaf` | MIT laut README | Godot-Nachbau, zweite Meinung zu Formaten und Regeln |
+| Aytackydln/SacredEngineRemake | `Aytackydln-SacredEngineRemake`, `1397137` | MIT | `docs/game-file-formats.md`, C#-Strukturen |
+| karolak6612/open-grn | `karolak6612-open-grn`, `7bd6969` | MIT | Granny 1.2b (Dateiaufbau, Sektionen, Typbaum) |
+| kirides/sacred-bild | `kirides-sacred-bild`, `f71b420` | GPL-3.0 | `docs/RE_NOTES.md`, nur Wissen, kein Code |
+
+Regel wie in re-gruntz: Formatwissen wird übernommen, Code nicht. Jede Formatannahme steht mit Herkunft im Kommentar, und was wir an den Dateien selbst geprüft haben, heißt "belegt". Wo die Quellen sich widersprechen oder schweigen, entscheidet die GOG-Exe in Ghidra 12.1.4 (nur lesen, Befund mit Adresse in `docs/`).
+
+## Spieldaten
+
+GOG-Installer `setup_sacred_gold_2.28_(17769).exe` plus `-1.bin` auf vault, am 05.12.2026 mit `innoextract --language english` nach `.local/game` entpackt (2,6 GB, `serials.txt` ausgelassen). Die Dateilisten für Englisch und Deutsch sind gleich (390 Einträge), es gibt nur `scripts/us/global.res`. `Sacred.exe` md5 `b35c68aa71b2df1f99ba7e8232fb1013` (wie `docs/exe.md`).
+
+| Ort | Inhalt |
+|---|---|
+| `PAK/` | `texture.pak` (860 MB, TEX), `models.pak` (434 MB, MDL, Granny), `sound.pak` (392 MB, SND), `tiles.pak`, `mixed.pak`, `Items.pak`, `Creature.pak`, `Weapon.pak`, `MOTIONS.PAK`, `sndProfiles.pak`, Zusatzarchive `*03.pak`, Ladebilder `*.bmp` |
+| `World/` | `sectors.keyx`, `sectors.wldx` (64 MB), `Floor.PAK` (188 MB), `Static.PAK` (79 MB), `Triggers.PAK` |
+| `bin/` | Tabellen (`Balance.bin`, `World.bin`, `sets.bin` ...) und Skript-Bytecode in 20 Verzeichnissen (`NetScript`, `TYPE_NPC_*`, `Addon/...`) |
+| `scripts/us/global.res` | Texte (UTF-16LE) |
+| `Templates/Hero0*.ptx` | Heldenvorlagen |
+| `movie/*.wmv`, `mp3/*.mp3`, `font/*.TTF` | Filme (WMV3), Musik, Schriften |
+
+## Technik
+
+- C++17, CMake, Visual Studio 2022 mit Toolset v141_xp, Win32, statische Runtime, Windows SDK 7.1A, Mindestversion 5.01, `/LARGEADDRESSAWARE`. Bauen: `pwsh -File tools/build.ps1`.
+- Archive per `RandomAccessFile` (ReadFile an einer Stelle) statt Einblenden: `texture.pak`, `models.pak`, `sound.pak` und `Floor.PAK` sind zusammen 1,9 GB und passen nicht gleichzeitig in den Adressraum eines 32-Bit-Prozesses.
+- Entpacken: eigenes Inflate nach RFC 1950/1951 (`core/inflate`) mit Nachschlagetabelle für Codes bis 9 Bit. Alle 25.538 Texturen (1,6 Milliarden Texel) entpacken in 15 s.
+- Grafik: Sacred zeichnet Gelände und Objekte in fester Schrägansicht, Figuren sind Granny-Modelle. Renderer Direct3D 9 (auf XP ab DirectX 9.0c vorhanden, kann 4K und beliebige Auflösungen), mit Software-Rasterizer und GDI-Ausgabe als Rückfall und für Bildaufnahmen in den Tests. Bis der D3D9-Pfad steht, zeichnet die Engine in ein 32-Bit-`Image` und gibt es per GDI aus.
+- Ton: DirectSound 8 mit eigenem Mischer wie re-gruntz. `sound.pak` enthält 3.194 RIFF-WAV (PCM und IMA-ADPCM) und 3.404 MP3 ohne Container (belegt 05.12.2026: Flag 32 mit `RIFF`, Flag 33 mit MPEG-Sync `FF FB`, 73 davon beginnen mit Nullbytes; openheilig nennt Ogg Vorbis, das stimmt für die GOG-Fassung nicht). MP3 über den ACM-Codec von Windows (`msacm32`, MPEG Layer-3 ist auf XP und neueren Windows dabei), kein Miles.
+- Filme: WMV3 über DirectShow (auf XP mit Windows Media Player 9 oder neuer vorhanden), sonst übersprungen.
+- Keine API ab Vista, keine neueren CRT-DLLs. Prüfen mit `dumpbin /imports`.
+
+### Aufbau
+
+Abhängigkeiten nur von oben nach unten: `app` → `game`, `ui`, `audio`, `world` → `gfx`, `platform` → `assets` → `core`. `assets` kennt kein Grafik-API, `game` braucht keine Windows-Header (ohne Fenster testbar).
+
+| Ort | Inhalt |
+|---|---|
+| `engine/core/` | `bytes.h` (ByteView, ByteReader), `file` (Datei lesen/schreiben, `RandomAccessFile`), `inflate` (Deflate, zlib-Rahmen), `image` (32-Bit-Bild, Mischen, BMP), `log` |
+| `engine/assets/` | `pak` (gemeinsamer Container), `texture` (TEX), `vfs` (Mod-Überlagerung) |
+| `engine/platform/` | `window` (Win32-Fenster, Tasten, Maus, Ausgabe per GDI) |
+| `app/` | `sacred.exe`: Optionen `-data`, `-mods`, `-res`, `-quit`, `-shot`, `-shot-at`, `-gallery`, `-tile` |
+| `tests/` | `sacred_test.exe <spielverzeichnis> [filter]`: `test_core` (ohne Spieldaten), `test_assets` (alle Leser gegen alle Dateien) |
+
+## Meilensteine
+
+Jeder Meilenstein endet mit Bildern unter `~/.claude/screenshots/re-sacredgold/3304/` und, sobald usagi aus der Werkstatt zurück ist, einem Lauf auf dem XP-Rechner (mit xpctl-Lock).
+
+| Nr | Inhalt | Fertig, wenn |
+|---|---|---|
+| 1 | Archive und Texturen: PAK-Container, TEX (ARGB4444 zlib, A8R8G8B8), Dateisystem mit Mod-Überlagerung, Testrahmen gegen echte Dateien | alle 25.538 Texturen lesbar, Prüfansicht zeigt sie |
+| 2 | Welt: `sectors.keyx`/`.wldx`, `Floor.PAK`, `Static.PAK`, `tiles.pak`, `mixed.pak`; Gelände und statische Objekte eines Sektors zeichnen | Startgebiet (Seraphim) als Standbild, Kamera scrollt |
+| 3 | Renderer: Direct3D 9 mit Rückfall, Kamera in Schrägansicht, Sektoren nachladen, freie Auflösung | ganze Welt durchscrollbar, 60 Bilder/s in 1080p |
+| 4 | Granny-Modelle und Animationen: MDL-Container, GRN 1.2b (Skelett, Netze, Materialien, Kurven), Skinning | Held und Kreaturen stehen animiert in der Welt |
+| 5 | Spieldaten: `global.res`, `Items.pak`, `Creature.pak`, `Weapon.pak`, `MOTIONS.PAK`, `bin/*.bin`, Heldenvorlagen | alle Tabellen lesbar, Texte nach Kennung |
+| 6 | Held steuern: Laufen per Maus, Wegsuche, Kollision mit Statics, Kamera folgt | Seraphim läuft durchs Startgebiet |
+| 7 | Kampf und Items: Formeln (OpenSacred `docs/re/fight.md`, openheilig `combat-formulas.md`), Beute, Inventar, Ausrüstung | erster Gegner besiegt, Beute aufgehoben |
+| 8 | Kreaturen und NPCs: Spawning, KI, Gespräche | Gegner greifen an, Händler handelt |
+| 9 | Quests und Skripte: NetScript-Bytecode (`FunkCode.bin` und Verwandte) | erste Quest annehmbar und lösbar |
+| 10 | Oberfläche und Menü: Hauptmenü (GUI_OPTION-Kacheln), Heldenwahl, Leiste, Inventar, Questbuch, Karten, TTF-Schriften | vom Menü ins Spiel und zurück |
+| 11 | Ton und Musik: WAV/IMA-ADPCM, MP3 über ACM, Tonprofile, Musik | Schritte, Kampf, Musik im Startgebiet |
+| 12 | Filme: Intro und Akt-Filme über DirectShow | Intro läuft vor dem Menü |
+| 13 | Speichern und Laden: eigenes Format, Heldenvorlagen als Start | Spielstand übersteht Neustart |
+| 14 | Moderner Auflösungsmodus: freie Auflösung, Breitbild, 4K, Oberfläche sauber skaliert, Fenster/Vollbild umschaltbar, im Optionsmenü einstellbar (Vorbild re-silver Meilenstein 9) | 3840x2160 und 2560x1080 sauber, Umschalten ohne Neustart |
+| 15 | Mod-Support: Mod-Ordner mit Ladereihenfolge überlagern Dateien, Texturen, Modelle, Tabellen und Texte auch einzeln nach Namen (`docs/mods.md`); Skriptsprache für Mods entscheidet sich nach Meilenstein 9 | Beispiel-Mod ersetzt eine Textur und einen Text |
+| 16 | Installer wie re-silver: findet die GOG-Installation (Registry, Pfad wählbar), prüft Hashes, meldet unbekannte Fassungen, installiert pro Benutzer ohne Adminrechte, keine Spieldateien im Paket | Setup installiert auf XP und Windows 11 |
+| 17 | Mehrspieler (ganz am Ende) | zwei Engines spielen zusammen |
+
+## Stand
+
+| Nr | Stand |
+|---|---|
+| 1 | Texturen erledigt (05.12.2026): `sacred_test.exe` liest alle 15 PAK-Köpfe mit erwarteter Kennung, Version und Anzahl, entpackt alle 25.538 Texturen aus `texture.pak` und `texture03.pak` (25.309 Format 4, 227 Format 6, 2 leer) in 15 s. Prüfansicht `sacred.exe -gallery <n>`, Bilder `m1-texturen-galerie.png`, `m1-texturen-kreaturen.png`, `m1-texturen-mix-atlanten.png`. Offen: `tiles.pak`, `mixed.pak` (gehören zu Meilenstein 2) |
+
+## Parallele Arbeit
+
+Wie bei re-gruntz und re-silver: ab dem Gerüst arbeiten Agenten in eigenen Worktrees (`.claude/worktrees/`, gitignored) an getrennten Modulen, ein Integrations-Agent führt zusammen. Regeln für alle Pakete:
+
+- Neues Modul in eigenem Ordner unter `engine/` (Glob in `engine/CMakeLists.txt`, keine gemeinsame Dateiliste), Tests als eigene `tests/test_<modul>.cpp`.
+- Bestehende Dateien nur ändern, wo es nicht anders geht, und das in der Moduldoku `docs/module-<modul>.md` unter "Integration" nennen.
+- `tools/build.ps1` findet die Spieldaten aus Worktrees über den Hauptarbeitsbaum.
+- Belegt und vermutet getrennt, Herkunft jeder Formatannahme im Kommentar, keine Zeile fremden Codes.
