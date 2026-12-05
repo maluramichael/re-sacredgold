@@ -61,9 +61,15 @@ void DisplayControl::set_initial(const DisplaySettings& s) {
         windowed_.vsync = s.vsync;
     }
     exclusive_ = s.mode == WindowMode::Exclusive;
+    if (background_mode()) {  // nie Vollbild im Hintergrundmodus (core/background.h)
+        initial_.mode = WindowMode::Windowed;
+        exclusive_ = false;
+    }
 }
 
-bool DisplayControl::apply(Renderer& r, const DisplaySettings& s) {
+bool DisplayControl::apply(Renderer& r, const DisplaySettings& in) {
+    DisplaySettings s = in;
+    if (background_mode()) s.mode = WindowMode::Windowed;  // core/background.h
     windowed_.mode = WindowMode::Windowed;
     windowed_.width = s.width;
     windowed_.height = s.height;

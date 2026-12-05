@@ -148,8 +148,12 @@ void MenuWater::draw(Ui& ui, TextureId bed, TextureId ref) const {
             const V3 view = norm3(sub(V3{0, -60, 0}, V3{x, h, z}));
             const V3 t{-0.7502f * (view.x + 0.8817f * n.x), -0.7502f * (view.y + 0.8817f * n.y),
                        -0.7502f * (view.z + 0.8817f * n.z)};
-            bu[i] = (x + 20 * t.x) / 64.0f + 0.5f;
-            bv[i] = (z + 20 * t.z) / 64.0f + 0.5f;
+            // Die Brechung schiebt die Koordinaten am Rand über 0..1 hinaus. Der Renderer kennt nur Clamp, das
+            // gäbe Streifen; gespiegelt bleibt der Grund stetig (eigene Festlegung; wie das Original adressiert,
+            // ist nicht gelesen).
+            auto mirror = [](float u) { return u > 1 ? 2 - u : (u < 0 ? -u : u); };
+            bu[i] = mirror((x + 20 * t.x) / 64.0f + 0.5f);
+            bv[i] = mirror((z + 20 * t.z) / 64.0f + 0.5f);
             // Spiegelbild: flacher Punkt, verschoben um (Rx, Rz) t bis zur Kugel (Radius 35 um (0, 20, 0)).
             const V3 R{-0.7502f * 0.8817f * n.x, -0.7502f * (0.8817f * n.y + 1.0f), -0.7502f * 0.8817f * n.z};
             const V3 pc = sub(V3{x, 0, z}, V3{0, 20, 0});

@@ -436,7 +436,7 @@ void Frontend::frame_quit_dialog(Ui& ui) {
     // (288, 288)-(736, 480), Rahmen um (320, 320)-(704, 448), Frage weiß in der Mitte, Modus 3: erster Knopf
     // ab x + 64, zweiter endet bei x + w - 64 (Lage der Knopfzeile geschätzt).
     ui.fill(RectF{-2000, -2000, 5024, 4768}, 0x80000000u);
-    ui.fill(RectF{288, 288, 448, 192}, 0x9f000000u);
+    ui.fill(RectF{288, 288, 448, 192}, 0xd8000000u);  // dunkler Kasten (Deckung geschätzt)
     draw_frame(ui, RectF{320, 320, 384, 128});
     char key[32];
     std::snprintf(key, sizeof(key), "UI_BUSY_REALLY_QUIT%d", quit_question_);
