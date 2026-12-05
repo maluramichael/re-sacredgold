@@ -38,7 +38,7 @@ const char* window_mode_key(WindowMode m) {
 }
 
 std::string format_settings(const UiSettings& s) {
-    char buf[512];
+    char buf[1024];
     char scale[32];
     if (s.ui_scale > 0) std::snprintf(scale, sizeof(scale), "%g", double(s.ui_scale));
     else std::snprintf(scale, sizeof(scale), "auto");
@@ -50,9 +50,14 @@ std::string format_settings(const UiSettings& s) {
                   "ui_scale = %s\n"
                   "ui_integer = %d\n"
                   "music_volume = %d\n"
-                  "renderer = %s\n",
+                  "renderer = %s\n"
+                  "# Mehrspieler: Master-Server der Spielsuche als host:port. Noch festzulegen: leer lassen, dann gibt\n"
+                  "# es nur \"Direkt verbinden\" (Option -master host:port geht vor).\n"
+                  "master_server = %s\n"
+                  "player_name = %s\n"
+                  "net_port = %d\n",
                   s.width, s.height, window_mode_key(s.mode), s.vsync ? 1 : 0, scale, s.ui_integer ? 1 : 0,
-                  s.music_volume, s.renderer.c_str());
+                  s.music_volume, s.renderer.c_str(), s.master_server.c_str(), s.player_name.c_str(), s.net_port);
     return buf;
 }
 
@@ -98,6 +103,17 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
             if (parse_int(value, &n) && n >= 0 && n <= 100) s.music_volume = n;
         } else if (key == "renderer") {
             if (value == "auto" || value == "d3d9" || value == "gdi") s.renderer = value;
+        } else if (key == "master_server") {
+            // Nur Zeichen, die in "host:port" vorkommen; sonst bleibt der alte Wert.
+            bool ok = value.size() <= 128;
+            for (char c : value)
+                ok = ok && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' ||
+                            c == '-' || c == ':');
+            if (ok) s.master_server = value;
+        } else if (key == "player_name") {
+            if (value.size() <= 24) s.player_name = value;
+        } else if (key == "net_port") {
+            if (parse_int(value, &n) && n >= 1 && n <= 65535) s.net_port = n;
         }
     }
     return s;

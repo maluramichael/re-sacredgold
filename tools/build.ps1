@@ -31,10 +31,8 @@ cmake --build $build --config Release -- /nologo /v:minimal /p:XPDeprecationWarn
 if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
-foreach ($exe in "app/Release/sacred.exe", "tests/Release/sacred_test.exe", "setup/Release/re-sacredgold-setup.exe", "launcher/Release/re-sacredgold-launcher.exe") {
-	# Läuft die Exe gerade (z. B. über die Desktop-Verknüpfung aus tools/desktop-link.ps1), ist sie gesperrt.
-	try { Copy-Item (Join-Path $build $exe) $bin -Force }
-	catch { throw "$(Split-Path -Leaf $exe) läuft gerade und ist gesperrt: Launcher und Spiel schließen, dann neu bauen" }
+foreach ($exe in "app/Release/sacred.exe", "tests/Release/sacred_test.exe", "setup/Release/re-sacredgold-setup.exe", "master_server/Release/re-sacredgold-master.exe") {
+	Copy-Item (Join-Path $build $exe) $bin -Force
 }
 Write-Host "gebaut: $bin/sacred.exe, $bin/sacred_test.exe, $bin/re-sacredgold-setup.exe, $bin/re-sacredgold-launcher.exe"
 

@@ -123,10 +123,9 @@ Frontend::Frontend(Look look, FontCache& fonts, const FrontendData& data)
              {"1045", 415, false}, // Spiel laden
              {"1044", 447, true},  // Extras
              {"1046", 511, true}}; // Beenden
-    // Untermenüs: Zeilenoberkanten 309, 341, 372, 437 und 276, 309, 340, 405 (menus.md), Mitte = Oberkante + 16.
-    // Mehrspieler wartet auf Meilenstein 17, die Filme auf das Paket video: gesperrt.
-    multi_ = {{"UI_MAIN_LAN2", 325, false}, {"UI_MAIN_INET_CLOSED", 357, false}, {"UI_NET_OPENNET", 388, false},
-              {"UI_NET_BACK", 453, true}};
+    // Untermenü Extras: Zeilenoberkanten 276, 309, 340, 405 (menus.md), Mitte = Oberkante + 16. Die Filme warten
+    // auf das Paket video: gesperrt. Das Untermenü Mehrspieler des Originals (LAN, geschlossenes und offenes
+    // Internet, menus.md) ersetzt die eigene Spielsuche (Paket net, engine/ui/net_screens.cpp).
     extras_ = {{"UI_MAIN_CREDITS", 292, true}, {"UI_MAIN_INTRO", 325, false}, {"UI_MAIN_INTRO_UW", 356, false},
                {"UI_NET_BACK", 421, true}};
     build_credits();
@@ -171,7 +170,8 @@ void Frontend::choose_hero(int index) {
 }
 
 const std::vector<MenuEntry>& Frontend::menu_entries(Screen s) const {
-    if (s == Screen::Multiplayer) return multi_;
+    static const std::vector<MenuEntry> none;
+    if (s == Screen::Multiplayer) return none;  // Spielsuche statt Textmenü
     if (s == Screen::Extras) return extras_;
     return main_;
 }
@@ -211,6 +211,13 @@ void Frontend::open(Screen s) {
             if (sc[i].max_scale == edit_.ui_scale && sc[i].integer == edit_.ui_integer) combo_scale_ = int(i);
     }
     if (s == Screen::Credits) credits_start_ = clock_;
+    if (s == Screen::Multiplayer) {
+        if (screen_ != Screen::Multiplayer) net_panel_ = NetPanel::List;
+        FrontendEvent e;
+        e.kind = FrontendEvent::Kind::RefreshSessions;
+        emit(e);
+    }
+    if (s == Screen::Main) mp_pending_ = MultiplayerChoice();
     if (s == Screen::Hero && screen_ != Screen::Hero && chosen_ >= 0 && size_t(chosen_) >= figures().size())
         chosen_ = -1;
     screen_ = s;
@@ -315,8 +322,8 @@ void Frontend::frame(Renderer* r, int screen_w, int screen_h, const UiInput& in)
     if (r) r->set_filter(TextureFilter::Linear);
     switch (screen_) {
     case Screen::Main:
-    case Screen::Multiplayer:
     case Screen::Extras: frame_menu(*ui_, screen_); break;
+    case Screen::Multiplayer: frame_multiplayer(*ui_); break;
     case Screen::Hero: frame_hero(*ui_); break;
     case Screen::Loading: frame_loading(*ui_); break;
     case Screen::Options: frame_options(*ui_); break;
@@ -351,8 +358,6 @@ void Frontend::activate(Screen s, size_t index) {
     } else if (s == Screen::Extras) {
         if (index == 0) open(Screen::Credits);
         else if (index == 3) open(Screen::Main);
-    } else if (s == Screen::Multiplayer) {
-        if (index == 3) open(Screen::Main);
     }
 }
 
@@ -586,7 +591,19 @@ void Frontend::frame_hero(Ui& ui) {
         }
     } else {
         button(ui, kIdHeroImport, hero_import_rect(), text("UI_IMPORT"), false);
-        if (chosen_ >= 0) {
+        if (chosen_ >= 0 && mp_pending_.mode != MultiplayerChoice::Mode::None) {
+            // Mehrspieler: Name aus der Spielsuche, Schwierigkeit legt der Host fest (Sitzung erstellen).
+            const bool caret = std::fmod(clock_, 0.6) < 0.3;
+            const std::string nm = !mp_pending_.player_name.empty()
+                                       ? mp_pending_.player_name
+                                       : text(class_default_name_key(figs[size_t(chosen_)].hero_class));
+            draw_field(ui, RectF{380, 575, 264, 24}, nm, caret);
+            TextStyle st = style_font1();
+            st.color = 0xffe8e0c8u;
+            ui.text(mp_pending_.mode == MultiplayerChoice::Mode::Host ? "Mehrspieler: Sitzung " + mp_pending_.session_name
+                                                                      : "Mehrspieler: beitreten",
+                    st, 512, 634, TextAlign::Center);
+        } else if (chosen_ >= 0) {
             // Namensfeld (380..643, 575..598) mit dem Vorgabenamen der Klasse, Einfügemarke 0,3 s an, 0,3 s aus.
             const bool caret = std::fmod(clock_, 0.6) < 0.3 && ui.popup() == 0;
             if (hero_name_for_ != chosen_) {
@@ -600,20 +617,28 @@ void Frontend::frame_hero(Ui& ui) {
     }
     const WidgetResult back = button(ui, kIdHeroBack, hero_back_rect(), text("UI_NET_BACK"));
     const WidgetResult start = button(ui, kIdHeroStart, hero_start_rect(), text("1029"), chosen_ >= 0);
-    if (!describe && chosen_ >= 0) combo_popup(ui, kIdHeroDifficulty, diff_bar, diffs, &difficulty_);
+    if (!describe && chosen_ >= 0 && mp_pending_.mode == MultiplayerChoice::Mode::None)
+        combo_popup(ui, kIdHeroDifficulty, diff_bar, diffs, &difficulty_);
     if (start.clicked) {
         FrontendEvent e;
         e.kind = FrontendEvent::Kind::StartGame;
         e.hero_class = figs[size_t(chosen_)].hero_class;
         e.difficulty = difficulty_;
         e.underworld_campaign = !hero_ref_;  // Unterwelt-Feldzug ohne Spiegelbild (activate, Eintrag 1)
-        e.name = hero_name_.empty() ? text(class_default_name_key(e.hero_class)) : hero_name_;
+        e.name = text(class_default_name_key(e.hero_class));
+        if (mp_pending_.mode != MultiplayerChoice::Mode::None) {
+            e.multiplayer = mp_pending_;
+            if (e.multiplayer.player_name.empty()) e.multiplayer.player_name = e.name;
+            e.name = e.multiplayer.player_name;
+            if (mp_pending_.mode == MultiplayerChoice::Mode::Host) e.difficulty = create_difficulty_;
+        }
         emit(e);
         progress_ = 0;
         open(Screen::Loading);
         return;
     }
-    if (back.clicked || in.key_escape) open(Screen::Main);
+    if (back.clicked || in.key_escape) open(mp_pending_.mode != MultiplayerChoice::Mode::None ? Screen::Multiplayer
+                                                                                              : Screen::Main);
 }
 
 void Frontend::frame_loading(Ui& ui) {

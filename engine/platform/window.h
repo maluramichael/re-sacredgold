@@ -49,8 +49,9 @@ public:
     // Einmalige Meldungen seit dem letzten Abholen: Alt+Enter gedrückt, Zeichenfläche hat neue Größe.
     bool take_fullscreen_toggle();
     bool take_resized();
-    // Seit dem letzten Abholen getippter Text als UTF-8 (WM_CHAR, ohne Steuerzeichen).
-    std::string take_text_input();
+    // Getippte Zeichen seit dem letzten Abholen als UTF-8 (WM_CHAR, ohne Steuerzeichen), für Eingabefelder und
+    // den Chat (Paket net, docs/module-net.md).
+    std::string take_typed();
 
 private:
     static LRESULT CALLBACK window_proc(HWND, UINT, WPARAM, LPARAM);
@@ -71,6 +72,7 @@ private:
     bool escape_closes_ = true;
     bool toggle_requested_ = false;
     bool resized_ = false;
+    std::string typed_;
 };
 
 }  // namespace sacred

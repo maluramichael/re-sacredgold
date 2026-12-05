@@ -11,11 +11,14 @@
 //   await ZUSTAND      warten auf logos, menu, loading, movie, game, gamemenu (flow.h)
 //   click X Y          Linksklick auf Bildpixel (X, Y)
 //   click NAME         Linksklick auf ein benanntes Ziel: campaign, underworld, options, extras, exit (Hauptmenü),
-//                      start, back (Heldenwahl), resume, menu, quit (Esc-Menü im Spiel)
+//                      start, back (Heldenwahl), resume, menu, quit (Esc-Menü im Spiel), multiplayer
+//                      (Hauptmenü), refresh, join, create, direct, ok, cancel (Spielsuche, Paket net)
 //   vclick X Y         Linksklick auf einen Punkt der virtuellen Menüfläche 1024x768
 //   hero N             Linksklick auf Figur N der Heldenwahl (0 = links)
 //   key NAME           Taste drücken und loslassen: esc, enter, space, up, down, left, right
 //   skip               Film überspringen (wie esc)
+//   type TEXT          Text tippen (Eingabefelder; Rest der Zeile, Kommas werden zu Leerzeichen)
+//   say TEXT           Chatzeile senden (Mehrspieler, Rest der Zeile)
 //   walk CX CY [E]     Held läuft zur Zelle (Ebene E)
 //   cell CX CY         Linksklick auf die Mitte der Zelle (CX, CY)
 //   cam CX CY          Kamera auf die Zelle, Folgen aus
@@ -33,13 +36,13 @@
 namespace sacred::flow {
 
 struct ScriptStep {
-    enum class Kind { Await, Click, Target, VClick, Hero, Key, Walk, Cell, Camera, Follow, Zoom, Shot, Quit };
+    enum class Kind { Await, Click, Target, VClick, Hero, Key, Walk, Cell, Camera, Follow, Zoom, Shot, Quit, Type, Say };
     int32_t time_ms = 0;  // absolute Zeit ("t=") oder Verzug nach dem vorigen Schritt
     bool absolute = false;
     Kind kind = Kind::Click;
     double v[3] = {0, 0, -1};
     int count = 0;     // Anzahl Zahlenwerte
-    std::string text;  // Await: Zustand, Target: Name, Key: Taste, Shot: Datei
+    std::string text;  // Await: Zustand, Target: Name, Key: Taste, Shot: Datei, Type/Say: Text
 };
 
 // Wirft std::runtime_error mit deutscher Meldung (Schritt und Grund), wenn das Skript nicht lesbar ist.
@@ -51,7 +54,8 @@ struct ScriptFrame {
     float mouse_x = -1, mouse_y = -1;
     bool left = false;               // linke Taste gehalten
     bool esc = false, enter = false, space = false, up = false, down = false, left_key = false, right_key = false;
-    std::vector<ScriptStep> game;    // walk, cam, follow, zoom
+    std::string typed;               // getippter Text (type)
+    std::vector<ScriptStep> game;    // walk, cam, follow, zoom, say
     std::vector<std::string> shots;  // nach dem Zeichnen speichern
     bool quit = false;
     std::vector<std::string> messages;
@@ -79,6 +83,7 @@ private:
         float x = -1, y = -1;
         bool left = false;
         std::string key;
+        std::string typed;
         ScriptStep step;
     };
     void expand(const ScriptStep& s);

@@ -10,7 +10,7 @@ A from-scratch engine for Sacred Gold, the action RPG by Ascaron (2004/2005, Sac
 ## Status
 
 <!-- status:start -->
-**Features: 54 of 84 (64 %). Script records with an effect in the game: 58 % (33 of 113 command types).** Data 15/15, Graphics 8/16, Game 6/15, Rules 8/11, Interface 6/13, Sound 2/4, Movies 2/2, Extras 7/8. As of 2026-12-05 17:28, details in [docs/progress.md](docs/progress.md).
+**Features: 59 of 90 (66 %). Script records with an effect in the game: 58 % (33 of 113 command types).** Data 15/15, Graphics 8/16, Game 6/15, Rules 8/11, Interface 6/13, Sound 2/4, Movies 2/2, Extras 6/7, Multiplayer 6/7. As of 2026-12-05 17:54, details in [docs/progress.md](docs/progress.md).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
@@ -36,6 +36,7 @@ Work started on 5 December 2026. Every major file format is read and checked aga
 - **From the menu into the game:** `sacred.exe` plays the company logos, shows the main menu and the hero choice, loads with a real progress bar, plays the intro that the start script asks for (as the original does) and starts the chosen hero at the start cell of its own script tree; all eight classes in both campaigns. Esc opens an in-game menu (continue, main menu, quit), and a new game can be started from the menu again.
 - **A populated world:** the script host connects the NetScript interpreter to the world. The Seraphim's start script places its 464 creatures and 2,005 objects, the sector functions around the hero add villagers, animals, monsters and the random fills (rabbits around the start), and they stand and walk about as animated Granny models: farm animals step aside, wild animals flee, guards stroll around their posts, scripted walks are followed. Chests, barrels, doors and furniture are placed as models; creatures inside a building only show while the hero is inside. 150 to 220 frames per second in 1080p with a dozen creatures on screen. No combat yet.
 - **Rules:** character values and levels, hit chance and damage by damage type and resistance, experience for kills, creature values, item inheritance, loot and trade prices, checked against values from the sources (113 checks); the random numbers behave like the original's. Not yet wired into the game.
+- **Multiplayer (first stage):** one player creates a session and hosts it, the others find it in the session browser (a list from a master server you can run yourself) or connect directly by IP and port. Everybody starts at the host's start point, sees the other heroes as animated models with their names above them, positions are sent 20 times a second over UDP and smoothed, and there is a chat. Our own protocol between engines of this project (not the original's), up to 16 players, time-outs and reconnecting. Creatures are still simulated by each engine on its own. See [Multiplayer](#multiplayer).
 - **Test scripts:** `sacred.exe -script "await menu; +500:click campaign; +800:hero 1; +300:click start; await game; +3000:shot a.bmp; quit"` drives the whole session with clicks, keys and screenshots, reproducibly.
 
 Next: combat in the game, dialogues and the quest book, saving. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess.
@@ -52,6 +53,10 @@ All images are rendered by this engine from the original game files.
 | The session driven by a test script: hero choice from the main menu, Seraphim chosen | Loading screen with the real progress of the game session |
 | ![Start in the chapel](docs/images/game-session-chapel-start.png) | ![In-game menu](docs/images/game-session-esc-menu.png) |
 | The game starts in the chapel, a novice on the stairs, chests placed by the start script | Esc opens the in-game menu: continue, main menu, quit |
+| ![Two heroes in one session](docs/images/multiplayer-two-heroes.png) | ![Session browser](docs/images/multiplayer-session-browser.png) |
+| Multiplayer, seen by the joining player: his Gladiator and the host's Battle Mage running at the host's start point, names above the heads, a chat line | The session browser with a session from a local master server: players, campaign, difficulty, ping |
+| ![Create a session](docs/images/multiplayer-create-session.png) | |
+| Creating a session: name, maximum players, campaign, difficulty | |
 | ![Dwarf at his start](docs/images/game-session-dwarf-start.png) | ![Hero in the start area](docs/images/game-start-area.png) |
 | Back to the main menu and a second game: the Dwarf at his own start cell beside the crashed airship | The Seraphim in front of the monastery chapel, world and hero over Direct3D 9 at 1920x1080 |
 | ![Hero running](docs/images/game-hero-running.png) | |
@@ -99,7 +104,7 @@ This builds `sacred.exe`, `sacred_test.exe`, `re-sacredgold-launcher.exe` and `r
 sacred.exe -data "<path to Sacred Gold>"
 ```
 
-Game options: `-script "..."` (test script, commands in `engine/flow/script.h`), `-no-logos`, `-no-intro`, `-class <1..9>` (start a game at once, `-uw` for the Underworld campaign), `-look sacred` (menus of the first game instead of the Underworld look).
+Game options: `-host`, `-join <ip:port>`, `-master <host:port>` (see [Multiplayer](#multiplayer)), `-script "..."` (test script, commands in `engine/flow/script.h`), `-no-logos`, `-no-intro`, `-class <1..9>` (start a game at once, `-uw` for the Underworld campaign), `-look sacred` (menus of the first game instead of the Underworld look).
 
 `-preview <name>` starts one of the viewers instead:
 
@@ -109,22 +114,21 @@ sacred.exe -data "<path to Sacred Gold>" -preview game
 
 Viewers: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]` (the hero in the world, left click walks, mouse wheel zooms), `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <name>]`, `textures [-gallery <n>]`, `audio [-sound <n>] [-music <file>]`, `movie [-movie <name>]`, `gfx`, `help` lists them all. Common options: `-res 1920x1080`, `-renderer d3d9|gdi`, `-fullscreen`, `-vsync 0|1`, `-shot out.bmp -shot-at 2`, `-background` (window behind all others, no focus, no sound).
 
-## Launcher and mod manager
+## Multiplayer
 
-![Launcher](docs/images/launcher.png)
+Main menu, Multiplayer, opens the session browser. **Host:** "Create session" (name, maximum players, campaign, difficulty), then choose your hero; the session opens on UDP port 26180 and is listed at the master server if one is set. Players outside your network need that port forwarded to your PC (UDP 26180), unless the master server's hole punching gets them through. **Join:** pick a session and "Join", or "Connect directly" with `IP:port`, then choose your hero.
 
-`re-sacredgold-launcher.exe` sits next to the engine; the setup points the Start menu and desktop shortcuts at it (plus a "re-sacredgold (direct)" entry for the engine alone).
+Without the menu: `sacred.exe -host -session "My game" -class 3` and `sacred.exe -join 192.0.2.10:26180 -class 2` (`-name`, `-port`, `-max-players`, `-master` as well).
 
-- **Mods:** every folder in `mods` is listed with name, version and author from its `mod.ini`. The check box switches a mod on or off, "Move up" and "Move down" set the order (the top one wins). Mods whose `min_engine` is newer than the engine are shown in red. Below the list: the description of the selected mod and every conflict between the active mods (textures, models, sounds, texts, table cells, files and NetScript functions), worked out with the engine's own mod code.
-- **Install .zip...** unpacks a mod with the launcher's own ZIP reader and the engine's inflate. Archives with `..`, absolute paths, drive letters or device names are refused as a whole before anything is written, and every entry is checked by CRC-32 first. "Open folder" opens the mods folder.
-- **Display:** resolution (the monitor's modes or any typed size), window, borderless or exclusive full screen, renderer, UI scale and VSync, saved to the same `sacred.ini` the in-game options use.
-- **Play** saves `mods/load_order.txt` (switched-off mods stay in it as `# folder` comments, which the engine skips), `sacred.ini` and `launcher.ini`, then starts the engine with `-data` and `-mods`. The launcher closes or stays open, as you choose.
+The master server is set in `sacred.ini` next to `sacred.exe`; it is empty until a public one is decided, and then the browser only offers "Connect directly":
 
-The game folder comes from `-data`, the setup's uninstall entry or the GOG registry key, and is checked like in the setup. Details (German): [docs/launcher.md](docs/launcher.md).
+```
+master_server = master.example.org:26181
+player_name = Gast
+net_port = 26180
+```
 
-![Icon](docs/images/icon.png)
-
-Engine, launcher and setup carry their own icon, drawn by `tools/make-icon.ps1` (no assets from the game): a dark tile with a golden "S" and the red "re" badge that all re projects share, so you can tell at a glance that the new engine runs and not the original. The small sizes (16 and 24 px) show only "re". The shortcuts and the uninstall entry use it too.
+**Running your own master server:** `re-sacredgold-master` is built with the project on Windows and also builds alone on Linux (`cmake -S master_server -B build-master && cmake --build build-master`, or `make -C master_server`), no libraries needed. Start it with `re-sacredgold-master -port 26181` and open UDP 26181; it keeps no files, sessions expire 30 seconds after their last heartbeat, and requests are rate-limited per address. Protocol, limits and security notes (German): [docs/module-net.md](docs/module-net.md).
 
 ## Modding
 
@@ -152,7 +156,8 @@ Put a `mods` folder next to `sacred.exe` (or pass `-mods <folder>`), one subfold
 | `engine/world` | sectors, floor, statics, tiles, sprites, world drawing |
 | `engine/flow` | the session from the logos through menu and loading into the game, test scripts |
 | `engine/game`, `engine/scene` | game state (hero, walking, path finding, script host, creatures and objects, their behaviour) and drawing the world and its models over the renderer |
-| `engine/ui` | fonts, widgets, main menu, hero choice, loading, options |
+| `engine/ui` | fonts, widgets, main menu, hero choice, loading, options, session browser |
+| `engine/net`, `master_server` | multiplayer: UDP transport, protocol, host and players, session browser; the master server (also for Linux) |
 | `engine/model` | Granny 1.2b models and animations, skinning |
 | `engine/gamedata` | texts and game tables, hero templates |
 | `engine/script` | NetScript bytecode and interpreter |
