@@ -1,3 +1,4 @@
+#include "core/background.h"
 #include "display.h"
 
 #include <cstdlib>
@@ -18,6 +19,11 @@ DisplayControl::DisplayControl(const Options& opt) {
     windowed_.vsync = vs ? std::atoi(vs) != 0 : true;
     initial_ = windowed_;
     if (arg_flag("-fullscreen") || exclusive_) initial_.mode = exclusive_ ? WindowMode::Exclusive : WindowMode::Borderless;
+    // Hintergrundmodus: nie Vollbild, das würde den Vordergrund übernehmen (core/background.h).
+    if (background_mode()) {
+        exclusive_ = false;
+        initial_.mode = WindowMode::Windowed;
+    }
 }
 
 std::unique_ptr<Renderer> DisplayControl::open(Window& window) const {
@@ -28,6 +34,7 @@ std::unique_ptr<Renderer> DisplayControl::open(Window& window) const {
 
 bool DisplayControl::handle_toggle(Window& window, Renderer& r) {
     if (!window.take_fullscreen_toggle()) return false;
+    if (background_mode()) return false;  // im Hintergrundmodus kein Vollbild (core/background.h)
     toggle(r);
     return true;
 }

@@ -1,4 +1,5 @@
 #include "video/movie_player.h"
+#include "core/background.h"
 
 #include <windows.h>
 
@@ -299,7 +300,10 @@ struct MoviePlayer::Impl : public ISampleGrabberCB {
     HANDLE capture_event = nullptr;
 };
 
-bool MoviePlayer::Impl::build(const std::string& path, const MovieOpenOptions& opt, std::string* err) {
+bool MoviePlayer::Impl::build(const std::string& path, const MovieOpenOptions& requested, std::string* err) {
+    // Hintergrundmodus (core/background.h): Filmton nicht aufs Gerät, Bild läuft weiter.
+    MovieOpenOptions opt = requested;
+    if (background_mode() && opt.audio == MovieAudio::Device) opt.audio = MovieAudio::Off;
     if (!com) com.reset(new ComScope());
     if (!com->ok()) return fail(err, "COM ließ sich nicht initialisieren");
     realtime = opt.realtime;
