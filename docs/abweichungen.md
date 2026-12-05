@@ -1,0 +1,72 @@
+# Abweichungen vom Original
+
+Stand 05.12.2026, master e8f3584. Zum Durchgehen mit Michael: was die Engine bewusst anders macht, was mir selbst schon als falsch oder fehlend aufgefallen ist, und was nur vermutet ist. Einzelheiten und Belege stehen in den Modul-Dokus (Spalte "Doku").
+
+## 1. Bewusst anders (eigene Entscheidung oder Ergänzung)
+
+| Was | Original | Engine | Doku |
+|---|---|---|---|
+| Auflösung und Oberfläche | 1024x768, im Spiel fest | freie Auflösung, Oberfläche eingepasst, wahlweise ganzzahlig mit 10-%- und 25-%-Grenze | module-gfx |
+| Ränder breiter und hoher Schirme | gibt es nicht | unscharfes, abgedunkeltes Abbild in den Menüs; im Spiel schwarz | module-ui, module-gfx |
+| Fenster, randlos, Alt+Enter, Mausfang | Vollbild | drei Modi, Alt+Enter wird gespeichert, Maus nur im Spiel nach Klick gefangen | module-gfx |
+| HUD auf breiten Schirmen | nur 1024x768 | Gruppen an den Schirmrändern verankert | module-hud |
+| Taste C | kein Statistikfenster allein | C öffnet die Werte | module-hud |
+| Hauptmenü | nimmt erst nach einigen Sekunden Klicks an | sofort | module-ui |
+| Werteband und gesperrte Einträge in der Heldenwahl, Anzeige-Einstellungen | gibt es nicht | eigene Ergänzung | module-ui |
+| Ansicht des ersten Spiels (Sacred-Look) | 2.28 zeigt nur die Addon-Ansicht | beide Ansichten; die Sacred-Heldenwahl mit sechs Felsen ist geraten (kein Bild gefunden) | module-ui |
+| Kachel GUI_UW_OPTION12 | fast durchsichtig, Wasser scheint durch | Alpha gestreckt wie der Gemeinschaftsfix | module-ui |
+| Heldenname | Länge laut Exe nicht geprüft | höchstens 15 Zeichen | module-ui |
+| Mehrspieler | Ascaron-Protokoll und Closed Net | eigenes UDP-Protokoll, eigener Master-Server (Test auf malura.de:26181), nicht mit dem Original kompatibel | module-net |
+| Mods | keine | Mod-Ordner mit Überlagerung, NetScript-Assembler, Launcher mit Mod-Manager | module-mods, launcher |
+| Wegsuche | Generationen-Verfahren der Exe | A* | module-game |
+| Hintergrundmodus für Tests | gibt es nicht | minimiert, ohne Ton, nie im Vordergrund | module-gfx |
+
+## 2. Selbst als falsch oder fehlend aufgefallen
+
+**Grundspiel, fehlt ganz**
+- Speichern und Laden (Meilenstein 13), damit auch kein "Spiel laden" im Menü.
+- Kampfkünste im Kampf, Zauber, Fernkampf, Abwehr; Seiten Kampfkünste und Kombos im HUD.
+- Händler, Schmied, Questbuch, Karte, Teleportersteine.
+- Tag und Nacht, Licht; es ist immer Tag.
+
+**Sieht anders aus als im Original**
+- Ausrüstung wird am Helden und an den Figuren der Heldenwahl nicht gezeichnet (Waffen, Schilde, Flügel).
+- Figuren werfen keinen Schatten (das Original: klar umrissener Schatten nach rechts oben).
+- Bäume vor dem Helden werden nicht ausgeblendet.
+- 26 Modelle mit eingebetteten Bink-Texturen (u. a. Zombies, Bürgerinnen, Bauern) erscheinen untexturiert.
+- Gegenstände am Boden sind unsichtbar, nur ihr Namensschild ist zu sehen.
+- Inventar: Raster heller und Ränder härter als im Original, Gegenstandsbilder eingepasst statt im Maßstab, Bilder aus 3D-Modellen gerendert.
+- Werte-Fenster ohne Trefferchance, Schaden der Kunst und Bildnis des letzten Gegners.
+- Dialogfenster ohne Bildnis und ohne die Randbilder des Originals; Skriptmeldungen als Zeile oben statt Sprechblase.
+- Optionen: das Original hat vier Kästen mehr.
+- Ladebildschirm ohne Zierstücke und Schrittnamen.
+- Kein Schein unter der Maus, kein Funkeln, kein Alarm bei niedrigem Leben; Kompass ohne Questziel, Uhr beginnt immer um 12:00.
+- Animationen werden nicht überblendet, Treffer ersetzt die laufende Bewegung.
+
+**Verhält sich anders**
+- Keine Sprachausgabe (die Namen stehen in einer Tabelle der Exe).
+- Musiklogik fehlt (welche Musik wann, Überblendung Frieden/Kampf).
+- Kreaturen öffnen keine Türen, kämpfen nicht gegeneinander, keine mitkämpfenden NPCs.
+- Kreaturen haben Stufe 1, wenn der Sektor keine Spawnwerte liefert; Waffen der Kreaturen aus ihrer Ausrüstung fehlen.
+- Gehaltener Gegenstand fällt nicht in die Welt, sondern zurück in den Rucksack.
+- Nur Waffensatz 1, keine Punkte verteilen.
+- KI der Bürger nur Schlendern um die Heimat (keine Häuser, Tageszeiten).
+- Mehrspieler: Kreaturen, Kampf und Beute laufen je Rechner, nicht beim Host.
+
+## 3. Nur vermutet (nicht belegt, kann falsch sein)
+
+- Reichweite zum Sprechen 100 Einheiten, Enter wählt den ersten Dialogknopf.
+- Alle Kreaturen ketten Schläge in einem von vier Fällen; Wildtiere sind angreifbar.
+- Stimme der Kreaturen aus Items.pak +0x24; Bodenart der Schritte (Gras draußen, Holz drinnen).
+- Beute liegt 5 bis 25 Einheiten um die Leiche; Heimatpunkt ist die Startzelle.
+- Behälterinhalt: Kategorie, Typ und Stufe der Gegenstände.
+- Takt 132 der Startklinge für alle Klassen; Bewegung der Klasse 0.
+- Weltpixel um 24 verschoben, Höhenrichtung, Teilung des Bodenvierecks.
+- Punktfilter überall (das Original filtert linear bei Zoom > 1,2 und für Schatten).
+
+## 4. Noch nicht geprüft
+
+- Hörprobe: Ton und Musik hat noch niemand angehört.
+- XP-Rechner: Filme (WMP 9 bis 11), MP3-Codec, D3D9.
+- Exklusives Vollbild am echten Monitor.
+- Lochstanzen des Mehrspielers an echten Routern (nur 127.0.0.1 und Test-Master).
