@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 #include "assets/vfs.h"
+#include "game/hero_character.h"
 
 #include "script/interpreter.h"
 #include "script/script_tree.h"
@@ -51,6 +52,7 @@ bool GameSession::load_step() {
         if (setup_.script_tree.empty())
             throw std::runtime_error("Unbekannte Heldenklasse " + std::to_string(cfg_.hero.hero_class));
         tree_ = std::make_unique<script::ScriptTree>(script::ScriptTree::load(vfs_, setup_.script_tree));
+        character_ = std::make_unique<HeroCharacter>(*data_, cfg_.hero.hero_class, cfg_.hero.name);
         ++stage_;
         break;
     }

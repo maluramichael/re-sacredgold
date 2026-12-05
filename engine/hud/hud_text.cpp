@@ -1,0 +1,156 @@
+#include "hud/hud_text.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+
+#include "game/hero_character.h"
+#include "gamedata/gamedata.h"
+#include "rules/balance.h"
+#include "rules/character.h"
+
+namespace sacred::hud {
+namespace {
+
+constexpr uint32_t kWhite = 0xffffffffu, kRed = 0xffff0000u, kGreen = 0xff30ff30u, kGrey = 0xffafafafu;
+// Farben der Schadensarten in den Zeilen (inventory.md §9, Punkt 7): physisch, Feuer, Magie, Gift.
+constexpr uint32_t kKindColor[4] = {0xffffffa0u, 0xffffa0a0u, 0xffa0a0ffu, 0xffa0ffa0u};
+
+std::string fmt(const char* f, int a) {
+    char b[64];
+    std::snprintf(b, sizeof(b), f, a);
+    return b;
+}
+
+std::string label(const std::string& word, const std::string& value) { return word + ": " + value; }
+
+}  // namespace
+
+std::string res_text(const GameData& gd, uint32_t number) { return gd.texts.text_by_number(number); }
+
+std::string item_name(const GameData& gd, const game::InventoryItem& it) {
+    if (it.name_key) {
+        const std::string s = gd.texts.text(it.name_key & 0x7fffffffu);
+        if (!s.empty()) return s;
+    }
+    std::string s = gd.texts.text_by_number(it.type);
+    if (s.empty() && it.type < gd.items.size()) s = gd.items[it.type].name();
+    return s;
+}
+
+uint32_t item_name_color(const game::InventoryItem& it) {
+    const uint32_t q = (it.values.flags >> 16) & 0xF;
+    if (q >= 15) return 0xffc19a33u;
+    if (q >= 12) return 0xfff0e040u;
+    if (q >= 5) return 0xffa0a0ffu;
+    return 0xffefefefu;
+}
+
+uint32_t item_shown_price(const GameData& gd, const game::InventoryItem& it, int charisma, int hero_level) {
+    const rules::Balance b(gd.balance);
+    const uint32_t base = rules::item_worth(b, it.values, it.category);
+    return rules::sell_price(b, base, 0, charisma, hero_level);
+}
+
+std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem& it, const game::HeroCharacter& hero) {
+    std::vector<TipLine> out;
+    const ItemValues& v = it.values;
+    const rules::RequirementInput who = hero.requirements();
+    const rules::CombatBlock& blk = hero.block();
+    out.push_back({item_name(gd, it), item_name_color(it)});
+    if (rules::check_requirements(v, who) == rules::RequirementResult::WrongClass ||
+        (it.category == rules::cat::Weapon && !rules::class_may_wield(who.hero_class, it.weapon_kind, it.type)))
+        out.push_back({gd.texts.text_by_name("UI_ITEM_CANTUSE"), kRed});
+    out.push_back({label(res_text(gd, 1055),
+                         std::to_string(item_shown_price(gd, it, blk.attributes[rules::kCharisma], hero.level()))),
+                   kWhite});
+    // Schaden (1176) mit den Faktoren des Helden, Schutz (1177) als Summe der Widerstände.
+    int lo = 0, hi = 0, prot = 0;
+    for (int k = 0; k < 4; ++k) {
+        lo += int(std::floor(float(v.damage_min[k]) * blk.damage_factor[size_t(k)]));
+        hi += int(std::floor(float(v.damage_max[k]) * blk.damage_factor[size_t(k)]));
+        prot += v.resist[k];
+    }
+    if (hi > 0) out.push_back({label(res_text(gd, 1176), std::to_string(lo) + "-" + std::to_string(hi)), kGreen});
+    if (prot > 0 && it.category != rules::cat::Weapon) out.push_back({label(res_text(gd, 1177), std::to_string(prot)), kGreen});
+    if (v.level) out.push_back({label(res_text(gd, 1070), std::to_string(v.level)), kWhite});
+    if (v.attack) out.push_back({label(res_text(gd, 1074), fmt("%+d", v.attack)), kWhite});
+    if (v.defense) out.push_back({label(res_text(gd, 1075), fmt("%+d", v.defense)), kWhite});
+    for (int k = 0; k < 4; ++k) {
+        if (!v.damage_max[k]) continue;
+        const std::string val = v.damage_min[k] ? std::to_string(v.damage_min[k]) + "-" + std::to_string(v.damage_max[k])
+                                                : std::to_string(v.damage_max[k]);
+        out.push_back({label(res_text(gd, uint32_t(1078 + k)), val), kKindColor[k]});
+    }
+    // Anforderungen (INVENTAR_MIN_*), rot, wenn der Held sie nicht erfüllt.
+    struct Req {
+        const char* key;
+        int need, have;
+    };
+    const Req reqs[] = {{"INVENTAR_MIN_LEVEL", v.required_level, who.level},
+                        {"INVENTAR_MIN_FORCE", v.required[0], who.attributes[rules::kStrength]},
+                        {"INVENTAR_MIN_DEX", v.required[1], who.attributes[rules::kDexterity]},
+                        {"INVENTAR_MIN_CHARISMA", v.required[2], who.attributes[rules::kCharisma]},
+                        {"INVENTAR_MIN_END", v.required[3], who.attributes[rules::kEndurance]}};
+    for (const Req& r : reqs)
+        if (r.need > 0) out.push_back({label(gd.texts.text_by_name(r.key), std::to_string(r.need)), r.have >= r.need ? kWhite : kRed});
+    if (prot > 0) {
+        std::string s = res_text(gd, 1195) + ":";
+        for (int k = 0; k < 4; ++k)
+            if (v.resist[k]) s += " " + std::to_string(v.resist[k]);
+        out.push_back({s, 0xff007700u});
+    }
+    if (it.category == rules::cat::Potion) {
+        const int size = rules::healing_potion_size(it.type);
+        if (size >= 0) {
+            const rules::Balance b(gd.balance);
+            const int pct = rules::healing_percent(b, static_cast<rules::PotionSize>(size), rules::Difficulty::Bronze);
+            out.push_back({gd.texts.text_by_name("POTION_GENERIC_RED_USE") + " " + std::to_string(pct) + "%", kGrey});
+        }
+        out.push_back({res_text(gd, 1012), kGrey});
+    }
+    return out;
+}
+
+StatsView stats_view(const game::HeroCharacter& hero) {
+    StatsView s;
+    const rules::CombatBlock& b = hero.block();
+    s.name = hero.name();
+    s.level = hero.level();
+    s.experience = hero.experience();
+    s.next_level = rules::experience_for_level(s.level);
+    s.to_next = s.next_level > s.experience ? s.next_level - s.experience : 0;
+    const uint32_t start = s.level > 1 ? rules::experience_for_level(s.level - 1) : 0;
+    s.level_share = s.next_level > start ? float(s.experience - std::min(s.experience, start)) / float(s.next_level - start) : 0;
+    s.health = hero.health();
+    s.max_health = b.max_health;
+    s.attack = int(b.attack);
+    s.defense = int(b.defense);
+    float lo = 0, hi = 0, most = 0;
+    for (int k = 0; k < 4; ++k) {
+        lo += b.damage_min[size_t(k)];
+        hi += b.damage_max[size_t(k)];
+        most = std::max(most, b.damage_max[size_t(k)]);
+        s.resist[size_t(k)] = int(std::floor(b.resistance[size_t(k)] + 0.5f));
+        s.resist_sum += s.resist[size_t(k)];
+    }
+    for (int k = 0; k < 4; ++k)
+        s.damage_share[size_t(k)] = most > 0 ? int(255.0f * b.damage_max[size_t(k)] / most) : 0;
+    s.damage_min = int(std::floor(lo + 0.5f));
+    s.damage_max = int(std::floor(hi + 0.5f));
+    s.gold = hero.inventory().gold();
+    const rules::CharacterSheet& sh = hero.sheet();
+    rules::StatInput bare = sh.stats;
+    bare.item_attr = {};
+    const std::array<int, rules::kAttributes> without = rules::attributes_of(bare);
+    for (int k = 0; k < 6; ++k) {
+        s.attributes[size_t(k)] = b.attributes[size_t(k)];
+        s.raised[size_t(k)] = b.attributes[size_t(k)] > without[size_t(k)];
+    }
+    for (const rules::SkillSlot& sk : sh.skills) s.skills.push_back({sk.id, sk.level});
+    s.attribute_points = hero.attribute_points();
+    s.skill_points = hero.skill_points();
+    return s;
+}
+
+}  // namespace sacred::hud
