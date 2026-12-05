@@ -1,6 +1,6 @@
 // Prüfansicht Oberfläche (Meilenstein 10): "sacred.exe -preview menu [-screen main|hero|loading|options|credits|
 // extras|multiplayer] [-uw] [-hover x,y] [-select <figur>] [-progress <0..1>] [-loading <0|1>] [-ini <datei>]
-// [-mute]".
+// [-mute] [-quit-dialog <1..8>]".
 // Hauptmenü, Heldenwahl, Ladebildschirm, Optionen und Abspann der eigenen Engine (engine/ui), bedient mit
 // Maus und Tastatur (Pfeile, Eingabe, Esc). Knöpfe führen zwischen den Bildschirmen, "Spiel starten" endet
 // vorerst im Ladebildschirm. -uw zeigt die Bilder des Addons (wie das Original 2.28), sonst die des ersten
@@ -112,6 +112,7 @@ int preview_menu(const Options& opt, const Vfs& vfs) {
     if (start == Screen::Hero) fe.open_hero(look == Look::Underworld, true);
     else fe.open(start);
     if (const char* sel = arg_value("-select")) fe.choose_hero(std::atoi(sel));
+    if (const char* q = arg_value("-quit-dialog")) fe.open_quit_dialog(std::atoi(q));
     const char* fixed_progress = arg_value("-progress");
     if (fixed_progress) fe.set_loading_progress(float(std::atof(fixed_progress)));
     if (const char* li = arg_value("-loading")) fe.set_loading_image(std::atoi(li));

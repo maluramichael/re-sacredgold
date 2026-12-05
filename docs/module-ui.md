@@ -119,7 +119,7 @@ Das Original zeigt beim ersten Erscheinen des Addon-Hauptmenüs das Spiegelbild 
 Die drei f32 bei `+0x34` (z. B. -80, 90, 40 beim Gladiator) liest laut OpenSacred kein Code. Aufbau der Einträge nach OpenSacred docs/02 §6.8, Werte selbst gelesen.
 
 - **Kamera** (OpenSacred equipment.md, Code `0x6F50B0`, vermutet): Auge 100 vom Ursprung, Neigung -0,0592 rad, Z oben, waagerecht 69,7°, senkrecht 0,75 davon, Nahebene 10. Belegt durch Nachrechnen (Test `ui_figures`): die Füße des Gladiators fallen auf (101, 663), die aller acht Figuren auf ihre Sockel in `GUI_UW_CHAR_01..12` (Bild geprüft). Die Winkel sind nicht seitenrichtig; die Engine rendert deshalb in ein Bild mit dem Seitenverhältnis tan(34,85°)/tan(26,14°) = 1,42 und streckt es auf 4:3.
-- **Händigkeit**: die Welt des Originals ist linkshändig (X rechts, Y zur Kamera, Z oben), der Rasterer von `engine/model` rechtshändig. `HeroFigures::render` spiegelt X für die Lage und legt die Kamera in den Modellraum (Drehung um 90° minus Winkel). Die Drehrichtung ist an der Waldelfe geprüft: mit Winkel -85 und ihrer Bogenbewegung blickt sie zur Kamera, mit +85 zeigt sie den Rücken (Bildvergleich in der Prüfansicht, vermutet richtig).
+- **Händigkeit**: die Welt des Originals ist linkshändig (X rechts, Y zur Kamera, Z oben), der Rasterer von `engine/model` rechtshändig. `HeroFigures::render` spiegelt X für die Lage und legt die Kamera in den Modellraum (Drehung um 90° minus Winkel). Die Drehrichtung ist an Bildern der Prüfansicht verglichen: mit Drehung 0 blicken alle Figuren außer der Waldelfe zur Kamera; mit umgekehrtem Vorzeichen zeigt die Waldelfe klar den Rücken und der Gladiator blickt nach außen, mit dem gewählten halb seitlich. Vermutet richtig; gegen ein Bild des Originals prüfen (offen), die Waldelfe steht auch so noch halb abgewandt.
 - **Bewegung** je Figur aus dem Platz der Tabelle in equipment.md (Gladiator 3, Seraphim 2, Dämonin 2, Zwerg 13, Waldelfe 8, Kampfmagier 5, Dunkelelfe 22, Vampirin 16), vermutet. Modell der Klasse: Name in `Items.pak` Satz = Klasse (`+0x37`), belegt für alle acht (Test).
 - **Erstes Spiel**: `GUI_CHAR_01..12` hat sechs Felsen statt acht Sockel, eine Tabelle dafür gibt es in der Exe 2.28 nicht. Die sechs Klassen des ersten Spiels stehen auf Fußpunkten, die am Bild abgelesen sind (130, 566), (268, 530), (437, 508), (590, 510), (718, 545), (875, 603), Tiefe y = -150 + 0,328 (Zeile - 457) aus den Sockeln der Tabelle angepasst, Drehung wie in der Tabelle: eigene Schätzung.
 - **Leuchten**: Figuren stehen dunkel (Bild mit Farbe 0x34 multipliziert), die unter der Maus und die gewählte voll (menus.md, gesehen; Stärke geschätzt). Zwei Zielbilder je Bild, Software-Rasterer, Höhe höchstens 1080 Pixel.
@@ -160,7 +160,7 @@ Ereignisse des `Frontend`, die Prüfansicht spielt sie über `engine/audio`:
 
 ```
 sacred.exe -preview menu [-screen main|hero|loading|options|credits|extras|multiplayer] [-uw]
-           [-hover x,y] [-select <figur>] [-progress <0..1>] [-loading <0|1>] [-ini <datei>] [-mute]
+           [-hover x,y] [-select <figur>] [-progress <0..1>] [-loading <0|1>] [-ini <datei>] [-mute] [-quit-dialog <1..8>]
 ```
 
 Maus und Tastatur (Pfeile, Eingabe, Esc). `-hover` hält die Maus auf einem virtuellen Punkt (für Bilder mit `-shot`), `-select` wählt eine Figur. Spiel starten endet im Ladebildschirm (Fortschritt läuft in 3 s voll), danach führt Esc oder ein Klick ins Hauptmenü. Alt+Enter schaltet wie überall um.
@@ -181,7 +181,14 @@ Maus und Tastatur (Pfeile, Eingabe, Esc). `-hover` hält die Maus auf einem virt
 
 ## Bilder
 
-Unter `C:/Users/Michael/.claude/screenshots/re-sacredgold/3304/` mit Präfix `m10-ui-` (Liste am Ende der Arbeit nachgetragen, siehe Abschnitt "Stand der Bilder").
+Unter `C:/Users/Michael/.claude/screenshots/re-sacredgold/3304/`, aufgenommen mit `-shot` im Hintergrundmodus (`SACRED_BACKGROUND=1`), Direct3D 9:
+
+- Hauptmenü erstes Spiel und Addon in vier Auflösungen: `m10-ui-menu-sacred-{1024x768,1920x1080,3840x2160,2560x1080}.png`, `m10-ui-menu-uw-{...}.png` (Maus auf "Optionen" bzw. "Ancaria-Feldzug")
+- Heldenwahl: `m10-ui-heldenwahl-sacred-1920x1080.png` (sechs Figuren, Seraphim unter der Maus mit Beschreibung), `m10-ui-heldenwahl-uw-1920x1080.png` (acht Figuren, Seraphim gewählt, Name und Schwierigkeit), `m10-ui-heldenwahl-uw-3840x2160.png` (Zwerg gewählt, Vampirin unter der Maus)
+- Ladebildschirm: `m10-ui-laden-sacred-1920x1080.png`, `m10-ui-laden-uw-2560x1080.png`
+- Optionen: `m10-ui-optionen-1920x1080.png`; Abfrage: `m10-ui-abfrage-1024x768.png`; Abspann: `m10-ui-abspann-1024x768.png`
+
+Prüfansicht für die Abfrage: `-quit-dialog <1..8>` öffnet sie beim Start.
 
 ## Abweichungen vom Original
 
@@ -214,7 +221,7 @@ Belegt durch eigene Lesung der Bytes (Inhalt oben); Namen frei gewählt. Die Fun
 ## Integration
 
 Geänderte bestehende Dateien:
-- `app/display.h/.cpp`: nur erweitert um `set_initial(DisplaySettings)` (Startwerte aus `sacred.ini`, schaltet bei Exclusive das exklusive Vollbild für Alt+Enter ein), `set_kind(RendererKind)` und `apply(Renderer&, DisplaySettings)` (Optionsmenü). Bestehende Aufrufe unverändert.
+- `app/display.h/.cpp`: nur erweitert um `set_initial(DisplaySettings)` (Startwerte aus `sacred.ini`, schaltet bei Exclusive das exklusive Vollbild für Alt+Enter ein), `set_kind(RendererKind)` und `apply(Renderer&, DisplaySettings)` (Optionsmenü). Bestehende Aufrufe unverändert. Beide neuen Wege halten den Hintergrundmodus ein (`core/background.h`: nie Vollbild).
 
 Neue Dateien: `engine/ui/*` (Glob in `engine/CMakeLists.txt`), `app/preview_ui.cpp` (Glob, `SACRED_PREVIEW`), `tests/test_ui.cpp`, diese Datei. Keine neue Bibliothek (`AddFontResourceExA`, `GetGlyphOutlineW` und `CreateFontA` liegen in `gdi32`, ab Windows 2000).
 

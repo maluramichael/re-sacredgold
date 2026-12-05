@@ -87,6 +87,12 @@ public:
     void open(Screen s);
     Screen screen() const { return screen_; }
     bool quit_dialog_open() const { return quit_dialog_; }
+    // Öffnet die Abfrage vor dem Beenden (wie Esc im Hauptmenü), question 1..8.
+    void open_quit_dialog(int question = 1) {
+        quit_dialog_ = true;
+        quit_fresh_ = true;
+        quit_question_ = question < 1 || question > 8 ? 1 : question;
+    }
 
     // Ein Bild: Eingabe auswerten und (mit Renderer) zeichnen. screen_w/h: Größe des Bildspeichers.
     void frame(Renderer* r, int screen_w, int screen_h, const UiInput& in);

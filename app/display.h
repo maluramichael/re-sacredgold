@@ -33,7 +33,8 @@ public:
     void set_windowed_size(Renderer& r, int w, int h);
 
     // Erweiterung Paket ui (Optionsmenü, Einstellungsdatei):
-    // Startwerte setzen (vor open), z. B. aus sacred.ini, wo die Kommandozeile nichts angibt. Exclusive
+    // Startwerte setzen (vor open), z. B. aus sacred.ini, wo die Kommandozeile nichts angibt (im
+    // Hintergrundmodus immer Fenster). Exclusive
     // schaltet zugleich das exklusive Vollbild für Alt+Enter ein.
     void set_initial(const DisplaySettings& s);
     void set_kind(RendererKind k) { kind_ = k; }
