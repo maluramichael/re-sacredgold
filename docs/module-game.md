@@ -20,7 +20,7 @@ Stand 05.12.2026, GOG 2.28 (`.local/game`). Das Paket setzt die Welt aus `engine
 | `engine/scene/world_scene.h/.cpp` | Welt über den Renderer: Listen wie `WorldRenderer`, bewegliche Objekte in Liste 3, Vorlaufrand |
 | `engine/scene/scene_model.h/.cpp` | Granny-Modell in der Schrägansicht: Pose, CPU-Skinning, Projektion, Licht, Dreiecke mit Z |
 | `app/preview_game.cpp` | `sacred.exe -preview game` |
-| `tests/test_game.cpp` | 9 Fälle, 59 Prüfungen |
+| `tests/test_game.cpp` | 9 Fälle, 45 Prüfungen |
 
 `engine/game` hat keinen Windows-Header und keinen Renderer; `engine/scene` hängt an `game`, `world`, `model` und `gfx`, der Faden steckt in `streamer.cpp`.
 
@@ -100,7 +100,7 @@ beast, NVIDIA GeForce RTX 3090, Windows 11, `-vsync 0 -realtime`, Held läuft 25
 | 3840 x 2160, 2 (Vorgabe) | 330 bis 474 | 2,1 bis 3,0 ms | 3 bis 13 ms (einmal 21 ms, neue Seite) |
 | 3840 x 2160, 1 | 180 bis 193 | 5,2 bis 5,6 ms | 7 bis 11 ms (einmal 26 ms, neue Seite) |
 
-Die Spitzen fielen jeweils mit einer neuen Seitentextur zusammen; seitdem legt die Prüfansicht die Seiten vorab an. Das Ziel 60 Bilder/s in 1080p ist mit VSync an erreicht, ohne VSync mit Faktor 6 Reserve. Der Software-Pfad zeichnet den Ausschnitt 960 x 540 in 0,19 s (Bezug für Tests, kein Spielbetrieb).
+Die Spitzen fielen jeweils mit einer neuen Seitentextur zusammen; seitdem legt die Prüfansicht die Seiten vorab an. Zweite Messung danach im Hintergrundmodus (`SACRED_BACKGROUND=1`, Fenster hinten ohne Fokus, während im Vordergrund ein 3D-Spiel lief): 1080p 318 bis 456 Bilder/s, 4K mit Zoom 1 132 bis 184; keine neue Seite und kein sofortiges Laden mehr nach dem Aufbau, vereinzelte Spitzen von 29 bis 71 ms ohne Ladevorgang (vermutlich die geteilte Grafikkarte, nicht nachgeprüft). Das Ziel 60 Bilder/s in 1080p ist mit VSync an erreicht, ohne VSync mit Faktor 6 Reserve. Der Software-Pfad zeichnet den Ausschnitt 960 x 540 in 0,19 s (Bezug für Tests, kein Spielbetrieb).
 
 ## Vergleich Direct3D 9 und Software
 
@@ -120,7 +120,15 @@ Ohne Angabe steht die Seraphim an der Startzelle des Startskripts in der Kapelle
 
 Testskript (`engine/game/test_script.h`, Vorbild re-gruntz `engine/flow/script.h`): `t=<ms>:` oder `+<ms>:` vor `click X Y`, `cell CX CY`, `walk CX CY [E]`, `hero CX CY [E]`, `cam CX CY`, `follow`, `zoom Z`, `shot DATEI`, `quit`. Mit Skript läuft das Spiel in festen Schritten von 1/60 s und nimmt keine Eingabe von Hand an (`-realtime` misst mit echter Zeit, `-script-input` lässt Eingaben zu).
 
-Bilder unter `C:/Users/Michael/.claude/screenshots/re-sacredgold/3304/` (siehe Abschnitt "Bilder" unten, Aufrufe dort).
+Bilder unter `C:/Users/Michael/.claude/screenshots/re-sacredgold/3304/`, alle über Direct3D 9 aus dem Bildspeicher (`shot` im Testskript, BMP mit ffmpeg nach PNG):
+
+| Bild | Aufruf (`sacred.exe -preview game -vsync 0 ...`) | Zu sehen |
+|---|---|---|
+| `m6-spiel-kapelle-1080p.png` | `-res 1920x1080 -script "t=600:shot ..."` | Start in der Kapelle (Stockwerk 1, Zustand 2): Dach und Außenwände weg, Bänke, Altar, die Seraphim steht |
+| `m6-spiel-startgebiet-1080p.png` | `-res 1920x1080 -script "t=300:walk 3237 2527; +3800:shot ..."` | nach dem Lauf aus der Kapelle auf dem Platz (Zustand 1, Kapelle mit Dach) |
+| `m6-spiel-startgebiet-4k.png` | `-res 3840x2160` wie oben | 4K mit Vorgabezoom 2: so viel Welt wie 1080p, Modell in voller Auflösung |
+| `m6-spiel-lauf.png` | `-res 1920x1080 -zoom 2 -cell 3237,2527 -script "t=300:walk 3226 2538; +800:shot ..."` | mitten im Laufen nach links, Blick in Laufrichtung |
+| `m6-spiel-verdeckt-baum.png` | `-res 1280x720 -zoom 1.5 -cell 3256,2516 -script "t=300:walk 3272 2524; +1200:shot ..."` | Held hinter einer Birke: die Krone verdeckt den Körper, die Beine sind darunter zu sehen |
 
 ## Vermutet
 
