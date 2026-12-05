@@ -1,6 +1,6 @@
 # Setup (Stand 05.12.2026)
 
-Meilenstein 16. Übernommen vom Setup in re-silver (Michaels eigenes Projekt, `setup/` und `docs/installer.md` dort), angepasst an Sacred Gold: eigenes Win32-Programm statt Installer-Baukasten, Engine als Ressource, Prüfung der Spielfassung per Hash, Protokoll in `%TEMP%`.
+Meilenstein 16. Übernommen vom Setup in re-silver (Schwesterprojekt desselben Autors, `setup/` und `docs/installer.md` dort), angepasst an Sacred Gold: eigenes Win32-Programm statt Installer-Baukasten, Engine als Ressource, Prüfung der Spielfassung per Hash, Protokoll in `%TEMP%`.
 
 ## Was das Setup tut
 

@@ -1,6 +1,6 @@
 # Eigene Engine für Sacred Gold
 
-Ziel (Michael, 05.12.2026): eine eigenständige Engine in C++17 für Sacred Gold 2.28 (Sacred plus Underworld), die die Original-Spieldaten der GOG-Fassung liest. Kein Code aus `Sacred.exe`, keine Hooks, keine Original-DLLs (`granny.dll`, `mss32.dll`, `tincat2.dll`, `ijl15.dll` und die übrigen bleiben unbenutzt). Dazu ein Installer, ein moderner Auflösungsmodus (freie Auflösung, Breitbild, 4K) und Mod-Support. Läuft auf Windows XP SP3 und modernem Windows. Aufbau wie re-gruntz und re-silver.
+Ziel (05.12.2026): eine eigenständige Engine in C++17 für Sacred Gold 2.28 (Sacred plus Underworld), die die Original-Spieldaten der GOG-Fassung liest. Kein Code aus `Sacred.exe`, keine Hooks, keine Original-DLLs (`granny.dll`, `mss32.dll`, `tincat2.dll`, `ijl15.dll` und die übrigen bleiben unbenutzt). Dazu ein Installer, ein moderner Auflösungsmodus (freie Auflösung, Breitbild, 4K) und Mod-Support. Läuft auf Windows XP SP3 und modernem Windows. Aufbau wie re-gruntz und re-silver.
 
 ## Wissensquellen
 

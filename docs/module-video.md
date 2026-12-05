@@ -139,7 +139,7 @@ Fehlt der Tondecoder, läuft der Film stumm weiter; fehlt der Video-Decoder oder
 ## Offene Punkte
 
 - **XP-Abnahme** auf dem XP-Testrechner (mit Sperre): Filme mit WMP 9, 10 und 11 abspielen, insbesondere WMA Pro in act2 bis 4 und den Underworld-Filmen; `qedit.dll` vorhanden?
-- **Intro vor dem Menü** (Vorgabe Meilenstein 12) gegen das Original (nur Logos, Intro beim neuen Spiel): Entscheidung Michael. Die Prüfansicht bietet beides (`-movie start`, `-movie Intro`).
+- **Intro vor dem Menü** (Vorgabe Meilenstein 12) gegen das Original (nur Logos, Intro beim neuen Spiel): entschieden am 05.12.2026: wie im Original. Die Prüfansicht bietet beides (`-movie start`, `-movie Intro`).
 - **Balken ausschneiden** für Breitbild (Meilenstein 14): die Filme tragen 60 bzw. 90 Zeilen Schwarz oben und unten. Ein Quellrechteck in `MovieScreen::draw` (z. B. 640x360) würde das Bild auf 16:9-Schirmen füllen; OpenSacred schneidet ebenso (laut `movies.md`, "Movies by their content").
 - **Eigener Renderer-Filter** statt Sample Grabber und Null Renderer, falls qedit.dll auf einem Zielsystem fehlt (Microsoft führt die Schnittstelle als veraltet). Bisher kein Fall bekannt.
 - `SHOWMOVIE`, `SHOWEXTRO`, `SHOWEXTRO_UW` aus `Settings.cfg` (laut OpenSacred `0x816BAB`, `0x81A840`, `0x81AA90`) gehören in die Einstellungen (Meilenstein 13/14); Musik vor dem Film anhalten (Ereignis an den Tonverwalter) beim Einbau ins Spiel.
