@@ -277,7 +277,7 @@ SACRED_TEST(gamedata_sound_profiles) {
                                                           num(s.used_count()) + " benannt (OpenSacred §10.1: 175)");
     std::set<uint16_t> ids;
     size_t defined = 0;
-    for (const SoundProfile& p : s.profiles()) {
+    for (const SoundProfileRecord& p : s.profiles()) {
         if (!p.used()) continue;
         defined += p.defined == 1 ? 1 : 0;
         for (const auto& grp : p.groups)

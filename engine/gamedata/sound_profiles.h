@@ -17,7 +17,7 @@
 
 namespace sacred {
 
-struct SoundProfile {
+struct SoundProfileRecord {
     static constexpr size_t kSize = 184;
 
     std::string name;           // +0x00
@@ -37,13 +37,13 @@ public:
 
     size_t size() const { return profiles_.size(); }
     size_t used_count() const;
-    const std::vector<SoundProfile>& profiles() const { return profiles_; }
-    const SoundProfile& operator[](size_t i) const { return profiles_[i]; }
+    const std::vector<SoundProfileRecord>& profiles() const { return profiles_; }
+    const SoundProfileRecord& operator[](size_t i) const { return profiles_[i]; }
     // Platz nach Name (Groß/Klein egal), -1 wenn keiner.
     int find(const std::string& name) const;
 
 private:
-    std::vector<SoundProfile> profiles_;
+    std::vector<SoundProfileRecord> profiles_;
 };
 
 }  // namespace sacred

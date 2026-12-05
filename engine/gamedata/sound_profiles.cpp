@@ -8,7 +8,7 @@
 
 namespace sacred {
 
-std::vector<uint16_t> SoundProfile::variants(int group) const {
+std::vector<uint16_t> SoundProfileRecord::variants(int group) const {
     std::vector<uint16_t> out;
     if (group < 0 || group >= 8) return out;
     for (uint16_t id : groups[group])
@@ -24,9 +24,9 @@ SoundProfileTable SoundProfileTable::load(const std::string& path) {
     t.profiles_.resize(pak.count());
     for (uint32_t i = 0; i < pak.count(); ++i) {
         const PakEntry& e = pak.entry(i);
-        if (e.offset == 0 || e.size != SoundProfile::kSize) continue;
-        SoundProfile& p = t.profiles_[i];
-        pak.read(e.offset, p.raw.data(), SoundProfile::kSize);
+        if (e.offset == 0 || e.size != SoundProfileRecord::kSize) continue;
+        SoundProfileRecord& p = t.profiles_[i];
+        pak.read(e.offset, p.raw.data(), SoundProfileRecord::kSize);
         ByteView v(p.raw.data(), p.raw.size());
         p.name = v.read_string(0, 32);
         p.defined = v.read<uint32_t>(0x20);
@@ -38,7 +38,7 @@ SoundProfileTable SoundProfileTable::load(const std::string& path) {
 
 size_t SoundProfileTable::used_count() const {
     size_t n = 0;
-    for (const SoundProfile& p : profiles_) n += p.used() ? 1 : 0;
+    for (const SoundProfileRecord& p : profiles_) n += p.used() ? 1 : 0;
     return n;
 }
 
