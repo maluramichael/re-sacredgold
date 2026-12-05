@@ -8,12 +8,8 @@ Privat (vault), weil hier Analysen der Exe liegen. Keine Spieldateien, keine Exe
 
 - `docs/exe.md`: Referenz-Exe und weitere Varianten, mit Beleg.
 - `docs/quellen.md`: Recherche vom 05.12.2026 zu bestehenden Projekten (OpenSacred, sacred-bild, sacred-native und andere), Formaten und Communities.
-- Das Ziel ist noch offen (nur Benennen und Doku, eigene XP-Engine oder auf bestehenden Projekten aufsetzen), siehe Startkarte.
+## Ziel
 
-## Aufbau (geplant)
-
-- `ghidra/`: Skripte, die das Ghidra-Projekt aus der Exe reproduzierbar bauen.
-- `symbols.txt`: belegte Symbole, `Name 0xADRESSE f|l`.
-- `docs/`: Notizen je Subsystem.
+Eine eigene, saubere Engine in C++17 (wie re-gruntz und re-silver), die die Original-Spieldaten der GOG-Fassung liest, ohne Code aus der Original-Exe und ohne Original-DLLs. Mit Installer, modernem Auflösungsmodus (freie Auflösung, Breitbild, 4K) und Mod-Support. Läuft auf Windows XP und modernem Windows. Plan folgt in `docs/xp-build.md`.
 
 Tickets: Kanboard-Board "RE Sacred Gold".

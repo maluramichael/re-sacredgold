@@ -1,6 +1,8 @@
 # re-sacredgold
 
-Reverse Engineering von Sacred Gold (Ascaron, PC, Patchstand 2.28). Referenz: GOG-`Sacred.exe` 2.28, md5 `b35c68aa71b2df1f99ba7e8232fb1013`, PE-Timestamp `0x452F85C7`, ohne Kopierschutz (`docs/exe.md`). Tickets: Kanboard-Board "RE Sacred Gold". Das Ziel (nur Benennen und Doku, eigene XP-Engine oder Aufsetzen auf bestehenden Projekten) entscheidet Michael, siehe Startkarte.
+Reverse Engineering von Sacred Gold (Ascaron, PC, Patchstand 2.28). Referenz: GOG-`Sacred.exe` 2.28, md5 `b35c68aa71b2df1f99ba7e8232fb1013`, PE-Timestamp `0x452F85C7`, ohne Kopierschutz (`docs/exe.md`). Tickets: Kanboard-Board "RE Sacred Gold".
+
+Ziel (Michael, 05.12.2026): eine eigene, saubere Engine in C++17 wie re-gruntz und re-silver (CMake, VS 2022, Toolset v141_xp, statische Runtime), die die Original-Spieldaten liest. Kein Code aus der Original-Exe, keine Hooks, keine Original-DLLs. Dazu Installer, moderner Auflösungsmodus (freie Auflösung, Breitbild, 4K) und Mod-Support. Läuft auf Windows XP und modernem Windows. Die Original-Exe dient in Ghidra nur als Wissensquelle für Verhalten und Formeln.
 
 ## Regeln
 
