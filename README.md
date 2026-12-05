@@ -122,6 +122,10 @@ Viewers: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]` (t
 
 The game folder comes from `-data`, the setup's uninstall entry or the GOG registry key, and is checked like in the setup. Details (German): [docs/launcher.md](docs/launcher.md).
 
+![Icon](docs/images/icon.png)
+
+Engine, launcher and setup carry their own icon, drawn by `tools/make-icon.ps1` (no assets from the game): a dark tile with a golden "S" and the red "re" badge that all re projects share, so you can tell at a glance that the new engine runs and not the original. The small sizes (16 and 24 px) show only "re". The shortcuts and the uninstall entry use it too.
+
 ## Modding
 
 Put a `mods` folder next to `sacred.exe` (or pass `-mods <folder>`), one subfolder per mod, and list the subfolders in `mods/load_order.txt`; the top line wins. A mod folder mirrors the game folder for whole files and takes loose files for single entries:

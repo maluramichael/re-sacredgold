@@ -5,6 +5,7 @@
 #include "resource.h"
 
 1 RT_MANIFEST "launcher.manifest"
+1 ICON "../app/sacred.ico"
 
 IDD_LAUNCHER DIALOGEX 0, 0, 440, 372
 STYLE DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
