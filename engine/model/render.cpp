@@ -178,7 +178,7 @@ DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup
                               const DrawOptions& opt) const {
     DrawStats st;
     const Mat34 view = cam.view();
-    RasterState rs;
+    ModelRasterState rs;
     const float aspect = rt.color.height ? float(rt.color.width) / float(rt.color.height) : 1.0f;
     rs.focal_y = 1.0f / std::tan(cam.fov_y * 0.5f);
     rs.focal_x = rs.focal_y / aspect;
@@ -207,7 +207,7 @@ DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup
         if (!pass.uv.constant && pass.uv.set < mesh.tex_coord_sets.size()) uvs = &mesh.tex_coord_sets[pass.uv.set];
         for (const GrnPassTriangle& pt : pass.triangles) {
             const GrnTriangle& tri = mesh.triangles[pt.triangle];
-            RasterVertex v[3];
+            ModelVertex v[3];
             Vec3 wp[3];
             for (int c = 0; c < 3; ++c) wp[c] = sm.positions[tri.position[c]];
             const Vec3 face = normalize(cross(wp[1] - wp[0], wp[2] - wp[0]));

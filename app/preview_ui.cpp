@@ -1,5 +1,5 @@
 // Prüfansicht Oberfläche (Meilenstein 10): "sacred.exe -preview menu [-screen main|hero|loading|options|credits|
-// extras|multiplayer] [-uw] [-hover x,y] [-select <figur>] [-progress <0..1>] [-loading <0|1>] [-ini <datei>]
+// extras|multiplayer] [-uw] [-hover x,y] [-select <figur>] [-progress <0..1>] [-loading <0|1|2>] [-ini <datei>]
 // [-mute] [-quit-dialog <1..8>]".
 // Hauptmenü, Heldenwahl, Ladebildschirm, Optionen und Abspann der eigenen Engine (engine/ui), bedient mit
 // Maus und Tastatur (Pfeile, Eingabe, Esc). Knöpfe führen zwischen den Bildschirmen, "Spiel starten" endet

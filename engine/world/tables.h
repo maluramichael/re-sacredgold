@@ -86,7 +86,7 @@ enum ItemTypeFlags : uint32_t {
     kTypeTopList = 0x800000,
 };
 
-struct ItemType {
+struct StaticItemType {
     bool used = false;
     uint32_t flags = 0;          // +0x00 als u32
     uint8_t kind = 0;            // +0x00 als u8
@@ -103,13 +103,13 @@ class ItemTypes {
 public:
     explicit ItemTypes(const std::string& path);
     uint32_t count() const { return uint32_t(types_.size()); }
-    const ItemType& type(uint32_t i) const;
+    const StaticItemType& type(uint32_t i) const;
     uint32_t used_count() const { return used_; }
 
 private:
-    std::vector<ItemType> types_;
+    std::vector<StaticItemType> types_;
     uint32_t used_ = 0;
-    ItemType empty_;
+    StaticItemType empty_;
 };
 
 }  // namespace sacred
