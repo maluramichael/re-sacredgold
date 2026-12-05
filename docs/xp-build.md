@@ -50,7 +50,8 @@ Abhängigkeiten nur von oben nach unten: `app` → `game`, `ui`, `audio`, `world
 | `engine/assets/` | `pak` (gemeinsamer Container), `texture` (TEX), `vfs` (Mod-Überlagerung) |
 | `engine/platform/` | `window` (Win32-Fenster, Tasten, Maus, Ausgabe per GDI) |
 | `app/` | `sacred.exe`: Optionen `-data`, `-mods`, `-res`, `-quit`, `-shot`, `-shot-at`, `-preview <name>`. Prüfansichten der Pakete als `app/preview_<modul>.cpp`, registriert mit `SACRED_PREVIEW` (`app/preview.h`), z. B. `-preview textures -gallery 8000` |
-| `tests/` | `sacred_test.exe <spielverzeichnis> [filter]`: `test_core` (ohne Spieldaten), `test_assets` (alle Leser gegen alle Dateien) |
+| `setup/` | `re-sacredgold-setup.exe` (Meilenstein 16, `docs/installer.md`): findet die Installation, prüft Hashes, installiert pro Benutzer |
+| `tests/` | `sacred_test.exe <spielverzeichnis> [filter]`: `test_core` (ohne Spieldaten), `test_assets` (alle Leser gegen alle Dateien), `test_setup` |
 
 ## Meilensteine
 
@@ -81,6 +82,7 @@ Jeder Meilenstein endet mit Bildern unter `~/.claude/screenshots/re-sacredgold/3
 | Nr | Stand |
 |---|---|
 | 1 | Texturen erledigt (05.12.2026): `sacred_test.exe` liest alle 15 PAK-Köpfe mit erwarteter Kennung, Version und Anzahl, entpackt alle 25.538 Texturen aus `texture.pak` und `texture03.pak` (25.309 Format 4, 227 Format 6, 2 leer) in 15 s. Prüfansicht `sacred.exe -preview textures -gallery <n>`, Bilder `m1-texturen-galerie.png`, `m1-texturen-kreaturen.png`, `m1-texturen-mix-atlanten.png`. Offen: `tiles.pak`, `mixed.pak` (gehören zu Meilenstein 2) |
+| 16 | erledigt bis auf XP-Abnahme (05.12.2026): `re-sacredgold-setup.exe` aus re-silver übernommen und angepasst, erkennt GOG 2.28 per SHA256, still installiert, gestartet und deinstalliert auf dem Entwicklungsrechner (`docs/installer.md`). Offen: Lauf auf usagi, Fenster von Hand |
 
 ## Parallele Arbeit
 

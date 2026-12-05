@@ -1,0 +1,36 @@
+# Setup (Stand 05.12.2026)
+
+Meilenstein 16. Übernommen vom Setup in re-silver (Michaels eigenes Projekt, `setup/` und `docs/installer.md` dort), angepasst an Sacred Gold: eigenes Win32-Programm statt Installer-Baukasten, Engine als Ressource, Prüfung der Spielfassung per Hash, Protokoll in `%TEMP%`.
+
+## Was das Setup tut
+
+`re-sacredgold-setup.exe` (Quellen in `setup/`) ist ein kleines Win32-Programm mit einem Dialog, gebaut wie die Engine (v141_xp, statische Runtime, Subsystem 5.01). Es enthält `sacred.exe` als Ressource (`RCDATA` 2000), keine Spieldateien.
+
+1. Sacred-Gold-Ordner: vorbelegt aus dem eigenen Apps-Eintrag (letzte Installation), sonst aus der Registry von GOG (`HKLM\SOFTWARE\GOG.com\Games\1207658688`, Wert `path`, als 32-Bit-Programm unter `WOW6432Node`). Die Kennung 1207658688 steht in `goggame-1207658688.info` der Installation. Auf dem Entwicklungsrechner ist Sacred Gold nicht per GOG installiert, der Registry-Weg ist hier also nur von re-silver her belegt. "Browse..." wählt einen anderen Ordner.
+2. Prüfung (`setup/game_check.cpp`): `PAK\texture.pak`, `World\sectors.wldx` und `scripts\us\global.res` müssen da sein, sonst "No Sacred Gold installation" und Installieren bleibt aus. Danach SHA256 von `Sacred.exe` und `global.res` gegen die bekannten Fassungen. Unbekannt: Hinweis mit beiden Hashes im Fenster, Installieren erst nach Rückfrage.
+3. Installieren nach `%LOCALAPPDATA%\Programs\re-sacredgold`: `re-sacredgold.exe`, Kopie des Setups (für die Deinstallation), Verknüpfung im Startmenü (`re-sacredgold`) und auf Wunsch auf dem Desktop, Apps-Eintrag unter `HKCU\...\Uninstall\re-sacredgold` (Wert `SacredDir` merkt den Spielordner). Die Verknüpfung startet `re-sacredgold.exe -data "<Spielordner>"`, das Icon kommt aus dem `Sacred.exe` des Spielers. Mods liegen danach in `%LOCALAPPDATA%\Programs\re-sacredgold\mods` (`docs/mods.md`).
+4. Deinstallieren (Knopf im Setup oder Apps-Eintrag): Programm, Verknüpfungen, `sacred.log` und Apps-Eintrag weg. `saves\` bleibt, dann bleibt auch der Ordner. Die Kopie des Setups löscht sich über ein kurz wartendes `cmd`.
+
+Still für Tests: `re-sacredgold-setup.exe /S /game <ordner> [/desktop] [/force]` und `/S /uninstall`. Exitcodes 0 ok, 1 Fehler, 2 unbekannte Fassung ohne `/force`, 3 keine Spieldaten. Protokoll immer in `%TEMP%\re-sacredgold-setup.log`. Versionsnummer: `pwsh -File tools/build.ps1 -Version 0.1.0`.
+
+## Entscheidungen
+
+- **Pro Benutzer statt neben das Spiel:** Die Engine schreibt `sacred.log` (später Einstellungen und Spielstände) neben sich. Unter Program Files wäre das ohne Adminrechte nicht beschreibbar. Der Ordner des Spiels wird nur gelesen. Im Spielordner hieße die Engine außerdem fast wie das Original (`Sacred.exe`).
+- **Kein Inno Setup oder NSIS:** wie re-silver. Das eigene Programm baut mit `tools/build.ps1` und startet wie die Engine auch unter XP. SHA256 über CryptoAPI (`PROV_RSA_AES`, ab XP SP3).
+- **Manifest `asInvoker`:** Ohne Manifest hält Windows ein Programm mit "setup" im Namen für einen Installer und fragt per UAC nach Adminrechten.
+- **Unsigniert:** SmartScreen warnt beim ersten Start einer heruntergeladenen Exe.
+
+## Bekannte Fassungen
+
+| Fassung | SHA256 `Sacred.exe` | SHA256 `scripts/us/global.res` |
+|---|---|---|
+| GOG 2.28 (Build 17769, Englisch und Deutsch gleich) | `db9b86a4...d971e74` | `6f8ea02d...0c619c5a` |
+
+Vollständige Werte in `setup/game_check.cpp`, gemessen am 05.12.2026 mit `sha256sum` an der mit innoextract entpackten Fassung. Steam (andere `Sacred.exe` mit SteamStub, laut OpenSacred Issue 1484) und CD-Fassungen sind nicht geprüft, das Setup meldet sie als unbekannt.
+
+## Tests (05.12.2026, Entwicklungsrechner, Windows 11)
+
+- `sacred_test` Fall `setup_game_check`: SHA256 von "abc" gegen FIPS 180-2, leerer Ordner (fehlt `PAK\texture.pak`), Ordner mit fremden Dateien (unbekannt), echtes Spielverzeichnis (GOG 2.28). Bestanden.
+- Still installiert mit `/S /game .local/game` (Exit 0): Ordner mit `re-sacredgold.exe` und Setup-Kopie, Apps-Eintrag mit `SacredDir`, Startmenü-Verknüpfung mit `-data "<ordner>"` und Icon aus `Sacred.exe`. Die installierte Engine startet über diese Argumente, lädt `texture.pak` und speichert ein Bild. Danach `/S /uninstall` (Exit 0): Ordner, Apps-Eintrag und Startmenü-Ordner weg.
+- `dumpbin /imports`: `sacred.exe` nur GDI32, USER32, KERNEL32; Setup SHELL32, ole32, USER32, ADVAPI32, KERNEL32. Beide mit Betriebssystem- und Subsystem-Version 5.01.
+- Nicht geprüft: Fenster des Setups von Hand, Start auf dem XP-Rechner (usagi in der Werkstatt), echte GOG-Installation über die Registry.
