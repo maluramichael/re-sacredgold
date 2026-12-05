@@ -100,4 +100,6 @@ Viewers: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]` (t
 
 Format and behaviour knowledge comes from the projects listed in [docs/quellen.md](docs/quellen.md) (German), mainly zarcsis/OpenSacred, openheilig/research, Aytackydln/SacredEngineRemake and karolak6612/open-grn. They were read, not copied; every assumption names its source in the code and in the notes. Where sources disagree, the game data and the GOG executable (read in Ghidra) decide.
 
-Sacred is a trademark of its owners; this project is not affiliated with them.
+## License
+
+MIT, see [LICENSE](LICENSE). Sacred is a trademark of its owners; this project is not affiliated with them.
