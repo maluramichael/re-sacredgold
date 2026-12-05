@@ -1,0 +1,86 @@
+#include "combat_view.h"
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+
+#include "audio/audio_device.h"
+#include "audio/sound_bank.h"
+#include "game/coords.h"
+#include "game/session.h"
+#include "ui/ui.h"
+#include "ui/widgets.h"
+
+namespace sacred {
+namespace {
+
+// Hörweite der Kampftöne in Welteinheiten (eigene Festlegung; die Lautstärkekurve des Originals ist nicht gelesen).
+constexpr double kHearing = 1500.0;
+// Kopfhöhe über der Standhöhe in Modelleinheiten für die Schadenszahl (eigene Festlegung, etwa Kopf eines Menschen).
+constexpr double kHead = 110.0;
+
+}  // namespace
+
+int CombatView::rand() {
+    rand_state_ = rand_state_ * 214013u + 2531011u;  // wie rand() der C-Bibliothek
+    return int((rand_state_ >> 16) & 0x7FFF);
+}
+
+uint32_t CombatView::pick(game::GameSession& s, const std::vector<scene::ActorHit>& hits, const game::View& v,
+                          float mx, float my) const {
+    if (!s.has_combat()) return 0;
+    game::Combat& cb = s.combat();
+    uint32_t best = 0;
+    double best_foot = -1e18;
+    for (const scene::ActorHit& h : hits) {
+        if (h.kind != scene::ActorHit::Creature) continue;
+        if (mx < h.x0 || mx > h.x1 || my < h.y0 || my > h.y1) continue;
+        if (!cb.attackable(h.id)) continue;
+        if (h.foot_y > best_foot) {  // die vorderste Figur (größtes Y des Fußpunkts) gewinnt
+            best_foot = h.foot_y;
+            best = h.id;
+        }
+    }
+    if (!best) best = cb.enemy_at(v, mx, my);
+    return best;
+}
+
+void CombatView::play(game::GameSession& s, const std::vector<game::CombatEvent>& events, const game::View& v,
+                      AudioDevice* dev, SoundBank* bank) {
+    if (!dev || !bank) return;  // im Hintergrundmodus ist das Gerät stumm (core/background.h)
+    const game::Hero& h = s.game().hero();
+    for (const game::CombatEvent& e : events) {
+        if (!e.profile || e.group < 0) continue;
+        const uint16_t id = bank->pick(e.profile, e.group, uint32_t(rand()));
+        if (!id) continue;
+        const double d = std::hypot(e.x - h.x, e.y - h.y);
+        if (d > kHearing) continue;
+        const float volume = float(0.8 * (1.0 - d / kHearing));
+        const double sx = v.screen_x(game::units_to_px_x(e.x, e.y));
+        const float pan = float(std::clamp((sx - v.width * 0.5) / (v.width * 0.5), -1.0, 1.0));
+        dev->play(bank->clip(id), volume, false, pan);
+    }
+}
+
+void CombatView::draw(Ui& ui, const game::GameSession& s, const game::View& v) const {
+    if (!s.has_combat()) return;
+    const int floor = s.game().hero().floor;
+    TextStyle st = style_font3();
+    st.outline = 0xff000000u;
+    for (const game::DamageNumber& n : s.combat().numbers()) {
+        if (n.floor != floor) continue;
+        const double sx = v.screen_x(game::units_to_px_x(n.x, n.y)) + 18.0 * v.zoom;
+        const double sy = v.screen_y(game::units_to_px_y(n.x, n.y)) -
+                          (n.height + kHead) * game::kModelPixels * game::kViewCos * v.zoom -
+                          n.age * game::DamageNumber::kRise * v.zoom;
+        float vx = 0, vy = 0;
+        ui.scale().to_virtual(float(sx), float(sy), vx, vy);
+        double a = 1.0;
+        if (n.age > game::DamageNumber::kFull)
+            a = 1.0 - (n.age - game::DamageNumber::kFull) / (game::DamageNumber::kLife - game::DamageNumber::kFull);
+        st.color = n.by_hero ? 0xffffff00u : 0xffff0000u;
+        ui.text(std::to_string(n.value), st, vx, vy, TextAlign::Left, float(std::clamp(a, 0.0, 1.0)));
+    }
+}
+
+}  // namespace sacred

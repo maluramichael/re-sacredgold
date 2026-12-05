@@ -20,6 +20,9 @@
 //   skip               Film überspringen (wie esc)
 //   type TEXT          Text tippen (Eingabefelder; Rest der Zeile, Kommas werden zu Leerzeichen)
 //   say TEXT           Chatzeile senden (Mehrspieler, Rest der Zeile)
+//   attack [R]         Held greift die nächste angreifbare Kreatur bis R Einheiten (Vorgabe 1.500) an, bis sie tot
+//                      ist (Paket combat, docs/module-combat.md)
+//   spawn TYP CX CY [N] N feindliche Kreaturen des Typs um die Zelle setzen (nur Testskript, für Bilder)
 //   walk CX CY [E]     Held läuft zur Zelle (Ebene E)
 //   cell CX CY         Linksklick auf die Mitte der Zelle (CX, CY)
 //   cam CX CY          Kamera auf die Zelle, Folgen aus
@@ -37,7 +40,7 @@
 namespace sacred::flow {
 
 struct ScriptStep {
-    enum class Kind { Await, Click, Target, VClick, Hero, Key, Walk, Cell, Camera, Follow, Zoom, Shot, Quit, Type, Say };
+    enum class Kind { Await, Click, Target, VClick, Hero, Key, Walk, Cell, Camera, Follow, Zoom, Shot, Quit, Type, Say, Attack, Spawn };
     int32_t time_ms = 0;  // absolute Zeit ("t=") oder Verzug nach dem vorigen Schritt
     bool absolute = false;
     Kind kind = Kind::Click;
@@ -57,7 +60,7 @@ struct ScriptFrame {
     bool esc = false, enter = false, space = false, up = false, down = false, left_key = false, right_key = false;
     bool key_i = false, key_c = false;  // Inventar, Charakterfenster (engine/hud)
     std::string typed;               // getippter Text (type)
-    std::vector<ScriptStep> game;    // walk, cam, follow, zoom, say
+    std::vector<ScriptStep> game;    // walk, cam, follow, zoom, say, attack, spawn
     std::vector<std::string> shots;  // nach dem Zeichnen speichern
     bool quit = false;
     std::vector<std::string> messages;

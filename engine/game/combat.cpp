@@ -306,6 +306,14 @@ bool Combat::attack(uint32_t id) {
     return true;
 }
 
+bool Combat::attackable(uint32_t id) {
+    const Creature* c = creature(id);
+    if (!c || (!hostile_mode(*c) && !wild_animal(*c))) return false;
+    if (s_.data().creatures.find(uint32_t(c->type)) == nullptr) return false;
+    const CreatureFight* f = fight(id);
+    return !f || (f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead);
+}
+
 bool Combat::attack_until_dead(uint32_t id) {
     if (!attack(id)) return false;
     hero_.until_dead = true;
