@@ -128,7 +128,8 @@ private:
     std::unique_ptr<script::Interpreter> interp_;
     std::unique_ptr<SectorRunner> runner_;
     std::unique_ptr<Game> game_;
-    std::unique_ptr<Combat> combat_;
+    std::unique_ptr<HeroCharacter> character_;
+    std::unique_ptr<Combat> combat_;  // nach character_: wird vor ihm freigegeben
     CellPos start_{3236, 2511, 1};
     size_t start_creatures_ = 0, start_objects_ = 0;
     size_t sectors_total_ = 0;
