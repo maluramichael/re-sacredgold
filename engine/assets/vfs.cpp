@@ -5,16 +5,10 @@
 #include <stdexcept>
 
 #include "core/file.h"
+#include "mods/mod_set.h"
 
 namespace sacred {
 namespace {
-
-std::string trim(const std::string& s) {
-    size_t a = 0, b = s.size();
-    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r' || s[a] == '\n')) ++a;
-    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r' || s[b - 1] == '\n')) --b;
-    return s.substr(a, b - a);
-}
 
 std::string native(std::string p) {
     for (char& c : p)
@@ -24,25 +18,12 @@ std::string native(std::string p) {
 
 }  // namespace
 
-Vfs::Vfs(const std::string& game_dir, const std::string& mods_dir) : game_dir_(game_dir) {
-    if (!mods_dir.empty()) {
-        const std::string order = path_join(mods_dir, "load_order.txt");
-        if (file_exists(order)) {
-            std::vector<uint8_t> raw = read_file(order);
-            std::string text(raw.begin(), raw.end());
-            size_t pos = 0;
-            while (pos <= text.size()) {
-                size_t nl = text.find('\n', pos);
-                if (nl == std::string::npos) nl = text.size();
-                std::string line = trim(text.substr(pos, nl - pos));
-                pos = nl + 1;
-                if (line.empty() || line[0] == '#') continue;
-                const std::string dir = path_join(mods_dir, native(line));
-                if (directory_exists(dir)) roots_.push_back(dir);
-            }
-        }
-    }
+Vfs::Vfs(const std::string& game_dir, const std::string& mods_dir)
+    : game_dir_(game_dir), mods_(ModSet::load(game_dir, mods_dir)) {
+    roots_ = mods_->roots();
     roots_.push_back(game_dir);
+    // Die Leser der Archive holen sich Ersatz für einzelne Einträge über active_mods() (mods/mod_set.h).
+    set_active_mods(mods_);
 }
 
 std::string Vfs::find(const std::string& rel) const {

@@ -1,0 +1,575 @@
+#include "mods/mod_set.h"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <exception>
+
+#include "core/file.h"
+#include "core/log.h"
+
+namespace sacred {
+namespace {
+
+std::string trim(const std::string& s) {
+    size_t a = 0, b = s.size();
+    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r' || s[a] == '\n')) ++a;
+    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r' || s[b - 1] == '\n')) --b;
+    return s.substr(a, b - a);
+}
+
+std::string lower(std::string s) {
+    for (char& c : s)
+        if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+    return s;
+}
+
+std::string upper(std::string s) {
+    for (char& c : s)
+        if (c >= 'a' && c <= 'z') c = char(c - 'a' + 'A');
+    return s;
+}
+
+std::string native(std::string p) {
+    for (char& c : p)
+        if (c == '/') c = '\\';
+    return p;
+}
+
+std::string slashes(std::string p) {
+    for (char& c : p)
+        if (c == '\\') c = '/';
+    return p;
+}
+
+// Ganzer Text einer Datei ohne UTF-8-BOM.
+std::string read_text(const std::string& path) {
+    const std::vector<uint8_t> raw = read_file(path);
+    size_t start = 0;
+    if (raw.size() >= 3 && raw[0] == 0xEF && raw[1] == 0xBB && raw[2] == 0xBF) start = 3;
+    return std::string(raw.begin() + std::ptrdiff_t(start), raw.end());
+}
+
+std::vector<std::string> split_lines(const std::string& text) {
+    std::vector<std::string> out;
+    size_t pos = 0;
+    while (pos <= text.size()) {
+        size_t nl = text.find('\n', pos);
+        if (nl == std::string::npos) nl = text.size();
+        std::string line = text.substr(pos, nl - pos);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        out.push_back(line);
+        pos = nl + 1;
+    }
+    return out;
+}
+
+// Alle Dateien unter dir, Pfade relativ mit '/', rekursiv.
+void list_files(const std::string& dir, const std::string& rel, std::vector<std::pair<std::string, std::string>>& out) {
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(path_join(dir, "*").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        const std::string name = fd.cFileName;
+        if (name == "." || name == "..") continue;
+        const std::string full = path_join(dir, name);
+        const std::string r = rel.empty() ? name : rel + "/" + name;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+            list_files(full, r, out);
+        else
+            out.emplace_back(r, full);
+    } while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
+
+bool is_absolute(const std::string& p) {
+    return (p.size() >= 2 && p[1] == ':') || (p.size() >= 2 && (p[0] == '\\' || p[0] == '/') && (p[1] == '\\' || p[1] == '/'));
+}
+
+// "textures/foo.png" -> ("textures", "foo.png")
+void split_first(const std::string& rel, std::string* first, std::string* rest) {
+    const size_t s = rel.find('/');
+    *first = s == std::string::npos ? std::string() : rel.substr(0, s);
+    *rest = s == std::string::npos ? rel : rel.substr(s + 1);
+}
+
+std::string stem_of(const std::string& name) {
+    const size_t dot = name.find_last_of('.');
+    return dot == std::string::npos ? name : name.substr(0, dot);
+}
+
+std::string ext_of(const std::string& name) {
+    const size_t dot = name.find_last_of('.');
+    return dot == std::string::npos ? std::string() : lower(name.substr(dot + 1));
+}
+
+// Escapes in Texten: \n, \t, \\.
+std::string unescape(const std::string& s) {
+    std::string out;
+    for (size_t i = 0; i < s.size(); ++i) {
+        if (s[i] == '\\' && i + 1 < s.size()) {
+            const char n = s[i + 1];
+            if (n == 'n') { out += '\n'; ++i; continue; }
+            if (n == 't') { out += '\t'; ++i; continue; }
+            if (n == '\\') { out += '\\'; ++i; continue; }
+        }
+        out += s[i];
+    }
+    return out;
+}
+
+// Sperre für den aktiven Zeiger, angelegt vor main (statische Initialisierung im Hauptfaden).
+struct ActiveLock {
+    CRITICAL_SECTION cs;
+    ActiveLock() { InitializeCriticalSection(&cs); }
+    ~ActiveLock() { DeleteCriticalSection(&cs); }
+};
+ActiveLock g_lock;
+std::shared_ptr<const ModSet> g_active;
+const std::shared_ptr<const ModSet> g_empty = std::make_shared<ModSet>();
+
+}  // namespace
+
+int compare_versions(const std::string& a, const std::string& b) {
+    // Zahlen zwischen den Punkten einzeln vergleichen, fehlende Teile zählen 0; ab der ersten Nicht-Ziffer
+    // außer '.' ist Schluss ("1.2-beta" == "1.2").
+    auto parts = [](const std::string& s) {
+        std::vector<long> out;
+        long v = 0;
+        bool any = false;
+        for (char c : s) {
+            if (c >= '0' && c <= '9') {
+                v = v * 10 + (c - '0');
+                any = true;
+            } else if (c == '.') {
+                out.push_back(v);
+                v = 0;
+                any = false;
+            } else {
+                break;
+            }
+        }
+        if (any || out.empty()) out.push_back(v);
+        return out;
+    };
+    const std::vector<long> x = parts(a), y = parts(b);
+    for (size_t i = 0; i < x.size() || i < y.size(); ++i) {
+        const long u = i < x.size() ? x[i] : 0, w = i < y.size() ? y[i] : 0;
+        if (u != w) return u < w ? -1 : 1;
+    }
+    return 0;
+}
+
+std::map<std::string, std::string> parse_mod_ini(const std::string& text) {
+    std::map<std::string, std::string> out;
+    for (const std::string& raw : split_lines(text)) {
+        const std::string line = trim(raw);
+        if (line.empty() || line[0] == ';' || line[0] == '#' || line[0] == '[') continue;
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        const std::string key = lower(trim(line.substr(0, eq)));
+        std::string value = trim(line.substr(eq + 1));
+        if (value.size() >= 2 && value.front() == '"' && value.back() == '"') value = value.substr(1, value.size() - 2);
+        if (!key.empty() && out.find(key) == out.end()) out[key] = value;
+    }
+    return out;
+}
+
+std::vector<std::pair<std::string, std::string>> parse_mod_texts(const std::string& text, std::vector<std::string>* errors) {
+    std::vector<std::pair<std::string, std::string>> out;
+    const std::vector<std::string> lines = split_lines(text);
+    for (size_t n = 0; n < lines.size(); ++n) {
+        const std::string line = trim(lines[n]);
+        if (line.empty() || line[0] == '#' || line[0] == ';') continue;
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos || eq == 0) {
+            if (errors) errors->push_back("Zeile " + std::to_string(n + 1) + ": kein \"schlüssel=text\"");
+            continue;
+        }
+        out.emplace_back(trim(line.substr(0, eq)), unescape(trim(line.substr(eq + 1))));
+    }
+    return out;
+}
+
+std::vector<std::vector<std::string>> parse_csv(const std::string& text) {
+    std::vector<std::vector<std::string>> rows;
+    char sep = 0;
+    size_t i = 0;
+    const size_t n = text.size();
+    while (i < n) {
+        // Zeile überspringen, wenn leer oder Kommentar.
+        size_t line_end = text.find('\n', i);
+        if (line_end == std::string::npos) line_end = n;
+        const std::string probe = trim(text.substr(i, line_end - i));
+        if (probe.empty() || probe[0] == '#') {
+            i = line_end + 1;
+            continue;
+        }
+        if (!sep) {
+            size_t commas = 0, semis = 0;
+            for (char c : probe) {
+                if (c == ',') ++commas;
+                if (c == ';') ++semis;
+            }
+            sep = semis > commas ? ';' : ',';
+        }
+        std::vector<std::string> row;
+        std::string cell;
+        bool quoted = false, done = false;
+        while (i < n && !done) {
+            const char c = text[i];
+            if (quoted) {
+                if (c == '"') {
+                    if (i + 1 < n && text[i + 1] == '"') {
+                        cell += '"';
+                        i += 2;
+                        continue;
+                    }
+                    quoted = false;
+                } else {
+                    cell += c;
+                }
+                ++i;
+                continue;
+            }
+            if (c == '"') {
+                quoted = true;
+            } else if (c == sep) {
+                row.push_back(trim(cell));
+                cell.clear();
+            } else if (c == '\n') {
+                done = true;
+            } else if (c != '\r') {
+                cell += c;
+            }
+            ++i;
+        }
+        row.push_back(trim(cell));
+        rows.push_back(row);
+    }
+    return rows;
+}
+
+bool parse_mod_int(const std::string& s0, int64_t* out) {
+    const std::string s = trim(s0);
+    if (s.empty()) return false;
+    char* end = nullptr;
+    const bool hex = s.size() > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X');
+    const long long v = hex ? static_cast<long long>(std::strtoull(s.c_str() + 2, &end, 16)) : std::strtoll(s.c_str(), &end, 10);
+    if (!end || *end != 0 || (hex && s.size() == 2)) return false;
+    *out = v;
+    return true;
+}
+
+void ModSet::add_conflict(const std::string& what, int winner, int loser) {
+    const std::string line = what + ": \"" + mods_[size_t(winner)].name + "\" gewinnt vor \"" + mods_[size_t(loser)].name + "\"";
+    conflicts_.push_back(line);
+}
+
+void ModSet::scan_mod(int index) {
+    const ModInfo& mod = mods_[size_t(index)];
+    std::vector<std::pair<std::string, std::string>> files;
+    list_files(mod.dir, "", files);
+    std::sort(files.begin(), files.end());
+    for (const auto& f : files) {
+        const std::string rel = lower(f.first);
+        const std::string& full = f.second;
+        std::string top, rest;
+        split_first(rel, &top, &rest);
+        if (top.empty()) {
+            // Dateien direkt im Mod-Ordner: Beschreibung und Liesmich gehören zum Mod, der Rest überlagert.
+            if (rel == "mod.ini" || rel.compare(0, 6, "readme") == 0 || rel.compare(0, 8, "liesmich") == 0) continue;
+        }
+        const bool direct = rest.find('/') == std::string::npos;
+        const std::string ext = ext_of(rest);
+        if (top == "textures" && direct) {
+            if (ext != "png" && ext != "tga") {
+                log_line("Mod \"%s\": %s ist kein PNG oder TGA, übergangen", mod.name.c_str(), f.first.c_str());
+                continue;
+            }
+            const std::string key = upper(stem_of(f.first.substr(f.first.find('/') + 1)));
+            auto it = textures_.find(key);
+            if (it == textures_.end()) {
+                textures_[key] = {full, index};
+            } else if (it->second.mod == index) {
+                if (ext == "png") it->second.path = full;  // PNG vor TGA im selben Mod
+            } else {
+                add_conflict("textures/" + key, it->second.mod, index);
+            }
+            continue;
+        }
+        if (top == "models" && direct) {
+            if (ext != "grn") {
+                log_line("Mod \"%s\": %s ist keine GRN-Datei, übergangen", mod.name.c_str(), f.first.c_str());
+                continue;
+            }
+            const std::string key = upper(stem_of(f.first.substr(f.first.find('/') + 1)));
+            auto it = models_.find(key);
+            if (it == models_.end()) models_[key] = {full, index};
+            else if (it->second.mod != index) add_conflict("models/" + key, it->second.mod, index);
+            continue;
+        }
+        if (top == "sounds" && direct) {
+            int64_t id = 0;
+            if ((ext != "wav" && ext != "mp3") || !parse_mod_int(stem_of(rest), &id) || id < 0 || id > 0xFFFFFF) {
+                log_line("Mod \"%s\": %s ist nicht <nummer>.wav oder <nummer>.mp3, übergangen", mod.name.c_str(),
+                         f.first.c_str());
+                continue;
+            }
+            auto it = sounds_.find(uint32_t(id));
+            if (it == sounds_.end()) sounds_[uint32_t(id)] = {ModFile{full, index}, ext == "mp3"};
+            else if (it->second.first.mod != index) add_conflict("sounds/" + std::to_string(id), it->second.first.mod, index);
+            continue;
+        }
+        if (top == "text" && direct) {
+            if (ext != "txt") continue;
+            const std::string lang = stem_of(rest);
+            std::vector<std::string> errors;
+            std::vector<std::pair<std::string, std::string>> entries;
+            try {
+                entries = parse_mod_texts(read_text(full), &errors);
+            } catch (const std::exception& e) {
+                errors.push_back(e.what());
+            }
+            for (const std::string& e : errors) log_line("Mod \"%s\": %s: %s", mod.name.c_str(), f.first.c_str(), e.c_str());
+            std::map<std::string, ModText>& table = texts_[lang];
+            for (const auto& kv : entries) {
+                const std::string key = upper(kv.first);
+                auto it = table.find(key);
+                if (it == table.end()) {
+                    table[key] = {kv.first, kv.second, index};
+                } else if (it->second.mod == index) {
+                    it->second.text = kv.second;  // im selben Mod gilt die letzte Zeile
+                } else {
+                    add_conflict("text/" + lang + ": " + kv.first, it->second.mod, index);
+                }
+            }
+            continue;
+        }
+        if (top == "tables" && direct) {
+            if (ext != "csv") continue;
+            const std::string name = stem_of(rest);
+            std::vector<std::vector<std::string>> rows;
+            try {
+                rows = parse_csv(read_text(full));
+            } catch (const std::exception& e) {
+                log_line("Mod \"%s\": %s: %s", mod.name.c_str(), f.first.c_str(), e.what());
+                continue;
+            }
+            if (rows.empty()) continue;
+            const std::vector<std::string>& head = rows[0];
+            int id_col = -1;
+            for (size_t c = 0; c < head.size(); ++c)
+                if (lower(head[c]) == "id") id_col = int(c);
+            if (id_col < 0) {
+                log_line("Mod \"%s\": %s: Spalte \"id\" fehlt, Datei übergangen", mod.name.c_str(), f.first.c_str());
+                continue;
+            }
+            auto& table = tables_[name];
+            for (size_t r = 1; r < rows.size(); ++r) {
+                const std::vector<std::string>& row = rows[r];
+                int64_t id = 0;
+                if (size_t(id_col) >= row.size() || !parse_mod_int(row[size_t(id_col)], &id) || id < 0 || id > 0xFFFFFFFFll) {
+                    log_line("Mod \"%s\": %s Zeile %zu: keine gültige id, übergangen", mod.name.c_str(), f.first.c_str(), r + 1);
+                    continue;
+                }
+                auto& cells = table[uint32_t(id)];
+                for (size_t c = 0; c < row.size() && c < head.size(); ++c) {
+                    if (int(c) == id_col || row[c].empty() || head[c].empty()) continue;
+                    const std::string col = lower(head[c]);
+                    auto it = cells.find(col);
+                    if (it == cells.end()) cells[col] = {head[c], row[c], index};
+                    else if (it->second.mod == index) it->second.value = row[c];
+                    else add_conflict("tables/" + name + " " + std::to_string(id) + "." + head[c], it->second.mod, index);
+                }
+            }
+            continue;
+        }
+        if (top == "netscript") {
+            if (ext != "nsa") continue;
+            const size_t cut = rest.find_last_of('/');
+            const std::string dir = cut == std::string::npos ? std::string() : rest.substr(0, cut);
+            scripts_[dir].push_back({full, index});
+            continue;
+        }
+        auto it = files_.find(rel);
+        if (it == files_.end()) files_[rel] = index;
+        else if (it->second != index) add_conflict(f.first, it->second, index);
+    }
+}
+
+std::shared_ptr<const ModSet> ModSet::load(const std::string& game_dir, const std::string& mods_dir) {
+    auto set = std::make_shared<ModSet>();
+    set->game_dir_ = game_dir;
+    if (mods_dir.empty()) return set;
+    const std::string order = path_join(mods_dir, "load_order.txt");
+    if (!file_exists(order)) return set;
+    std::vector<std::string> lines;
+    try {
+        lines = split_lines(read_text(order));
+    } catch (const std::exception& e) {
+        log_line("Mods: %s", e.what());
+        return set;
+    }
+    for (const std::string& raw : lines) {
+        const std::string line = trim(raw);
+        if (line.empty() || line[0] == '#') continue;
+        const std::string dir = is_absolute(line) ? native(line) : path_join(mods_dir, native(line));
+        bool dup = false;
+        for (const ModInfo& m : set->mods_)
+            if (lower(m.dir) == lower(dir)) dup = true;
+        if (dup) {
+            set->skipped_.push_back(line + ": steht doppelt in load_order.txt");
+            continue;
+        }
+        if (!directory_exists(dir)) {
+            set->skipped_.push_back(line + ": Ordner fehlt");
+            continue;
+        }
+        ModInfo info;
+        info.folder = line;
+        info.dir = dir;
+        const size_t cut = slashes(line).find_last_of('/');
+        info.name = cut == std::string::npos ? line : line.substr(cut + 1);
+        const std::string ini = path_join(dir, "mod.ini");
+        if (file_exists(ini)) {
+            try {
+                const std::map<std::string, std::string> kv = parse_mod_ini(read_text(ini));
+                info.has_ini = true;
+                auto get = [&kv](const char* a, const char* b) {
+                    auto it = kv.find(a);
+                    if (it == kv.end()) it = kv.find(b);
+                    return it == kv.end() ? std::string() : it->second;
+                };
+                const std::string name = get("name", "name");
+                if (!name.empty()) info.name = name;
+                info.version = get("version", "version");
+                info.author = get("author", "autor");
+                info.description = get("description", "beschreibung");
+                info.min_engine = get("min_engine", "mindestversion");
+            } catch (const std::exception& e) {
+                log_line("Mods: %s", e.what());
+            }
+        }
+        if (!info.min_engine.empty() && compare_versions(info.min_engine, kEngineVersion) > 0) {
+            set->skipped_.push_back(info.name + ": braucht Engine " + info.min_engine + ", diese ist " + kEngineVersion);
+            continue;
+        }
+        set->mods_.push_back(info);
+    }
+    for (int i = 0; i < int(set->mods_.size()); ++i) set->scan_mod(i);
+
+    log_line("Mods: %zu aktiv (%s), Engine %s", set->mods_.size(), order.c_str(), kEngineVersion);
+    for (size_t i = 0; i < set->mods_.size(); ++i) {
+        const ModInfo& m = set->mods_[i];
+        log_line("  %zu. %s%s%s%s%s [%s]%s%s", i + 1, m.name.c_str(), m.version.empty() ? "" : " ", m.version.c_str(),
+                 m.author.empty() ? "" : " von ", m.author.c_str(), m.folder.c_str(), m.description.empty() ? "" : ": ",
+                 m.description.c_str());
+    }
+    for (const std::string& s : set->skipped_) log_line("Mod übersprungen: %s", s.c_str());
+    if (!set->mods_.empty()) log_line("Mods: %s", set->describe().c_str());
+    for (const std::string& c : set->conflicts_) log_line("Mod-Konflikt: %s", c.c_str());
+    return set;
+}
+
+std::vector<std::string> ModSet::roots() const {
+    std::vector<std::string> r;
+    for (const ModInfo& m : mods_) r.push_back(m.dir);
+    return r;
+}
+
+const ModFile* ModSet::texture(const std::string& entry_name) const {
+    if (textures_.empty()) return nullptr;
+    auto it = textures_.find(upper(stem_of(entry_name)));
+    return it == textures_.end() ? nullptr : &it->second;
+}
+
+const ModFile* ModSet::model(const std::string& entry_name) const {
+    if (models_.empty()) return nullptr;
+    std::string key = upper(entry_name);
+    if (key.size() >= 4 && key.compare(key.size() - 4, 4, ".GRN") == 0) key.resize(key.size() - 4);
+    auto it = models_.find(key);
+    return it == models_.end() ? nullptr : &it->second;
+}
+
+const ModFile* ModSet::sound(uint32_t id, bool* mp3) const {
+    auto it = sounds_.find(id);
+    if (it == sounds_.end()) return nullptr;
+    if (mp3) *mp3 = it->second.second;
+    return &it->second.first;
+}
+
+std::vector<uint32_t> ModSet::sound_ids() const {
+    std::vector<uint32_t> ids;
+    for (const auto& kv : sounds_) ids.push_back(kv.first);
+    return ids;
+}
+
+std::vector<ModText> ModSet::texts(const std::string& language) const {
+    std::vector<ModText> out;
+    auto it = texts_.find(lower(language));
+    if (it == texts_.end()) return out;
+    for (const auto& kv : it->second) out.push_back(kv.second);
+    return out;
+}
+
+std::vector<ModTableRow> ModSet::table(const std::string& name) const {
+    std::vector<ModTableRow> out;
+    auto it = tables_.find(lower(name));
+    if (it == tables_.end()) return out;
+    for (const auto& row : it->second) {
+        ModTableRow r;
+        r.id = row.first;
+        for (const auto& cell : row.second) r.cells.push_back(cell.second);
+        out.push_back(r);
+    }
+    return out;
+}
+
+std::vector<ModFile> ModSet::script_files(const std::string& dir) const {
+    std::string d = lower(slashes(dir));
+    // Volle Pfade unter dem Spielverzeichnis oder einem Mod-Ordner auf den relativen Teil kürzen.
+    std::vector<std::string> bases = {lower(slashes(game_dir_))};
+    for (const ModInfo& m : mods_) bases.push_back(lower(slashes(m.dir)));
+    for (std::string b : bases) {
+        if (b.empty()) continue;
+        if (b.back() != '/') b += '/';
+        if (d.compare(0, b.size(), b) == 0) {
+            d = d.substr(b.size());
+            break;
+        }
+    }
+    while (!d.empty() && d.back() == '/') d.pop_back();
+    auto it = scripts_.find(d);
+    if (it == scripts_.end()) return {};
+    std::vector<ModFile> out(it->second.rbegin(), it->second.rend());
+    return out;
+}
+
+std::string ModSet::describe() const {
+    size_t texts = 0, rows = 0, scripts = 0;
+    for (const auto& kv : texts_) texts += kv.second.size();
+    for (const auto& kv : tables_) rows += kv.second.size();
+    for (const auto& kv : scripts_) scripts += kv.second.size();
+    char buf[256];
+    std::snprintf(buf, sizeof(buf), "%zu Mods: %zu Texturen, %zu Modelle, %zu Töne, %zu Texte, %zu Tabellenzeilen, %zu Skriptdateien, %zu Dateien",
+                  mods_.size(), textures_.size(), models_.size(), sounds_.size(), texts, rows, scripts, files_.size());
+    return buf;
+}
+
+std::shared_ptr<const ModSet> active_mods() {
+    EnterCriticalSection(&g_lock.cs);
+    std::shared_ptr<const ModSet> m = g_active;
+    LeaveCriticalSection(&g_lock.cs);
+    return m ? m : g_empty;
+}
+
+void set_active_mods(std::shared_ptr<const ModSet> mods) {
+    EnterCriticalSection(&g_lock.cs);
+    g_active = std::move(mods);
+    LeaveCriticalSection(&g_lock.cs);
+}
+
+}  // namespace sacred

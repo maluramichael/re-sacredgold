@@ -8,6 +8,10 @@
 //   +0x24 u8  Format: 4 = ARGB4444 zlib-gepackt, 6 = A8R8G8B8 ungepackt, 0 = leer
 //   +0x25 u32 Datengröße (bei Format 4 nur Obergrenze, der zlib-Strom bestimmt seine Länge)
 //   +0x50 Daten
+//
+// Mods (mods/mod_set.h): liegt im aktiven ModSet ein Bild textures/<Name ohne Endung>.png oder .tga, ersetzt es
+// jeden Eintrag dieses Namens. info() nennt dann Größe und Format des Ersatzes (Format 6, ARGB8888), decode()
+// liest die Datei. Die Archivreihenfolge und die Nummern bleiben, neue Einträge kommen nicht hinzu.
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -45,8 +49,13 @@ public:
     // Erster Eintrag mit diesem Namen (Groß-/Kleinschreibung egal), -1 wenn keiner.
     int find(const std::string& name) const;
 
+    // Eintrag i wird durch eine lose Datei eines Mods ersetzt.
+    bool replaced(uint32_t i) const { return loose_.find(i) != loose_.end(); }
+    size_t replaced_count() const { return loose_.size(); }
+
 private:
     PakFile pak_;
+    std::map<uint32_t, std::string> loose_;  // Eintrag -> Ersatzbild aus einem Mod
     std::vector<TextureInfo> infos_;
     std::map<std::string, uint32_t> by_name_;  // Name in Großbuchstaben
 };

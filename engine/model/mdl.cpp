@@ -3,6 +3,9 @@
 #include <stdexcept>
 
 #include "assets/texture.h"
+#include "core/file.h"
+#include "core/log.h"
+#include "mods/mod_set.h"
 
 namespace sacred {
 
@@ -45,6 +48,14 @@ ModelPak::ModelPak(const std::string& path) : pak_(path) {
             for (int k = 0; k < 3; ++k) e.scale[k] = v.read<float>(0x470 + size_t(k) * 4);
         }
     }
+    // Ersatz aus Mods (models/<Name>.grn), für alle Einträge dieses Namens.
+    const std::shared_ptr<const ModSet> mods = active_mods();
+    if (mods->model_count() == 0) return;
+    for (uint32_t i = 0; i < count(); ++i) {
+        if (entries_[i].name.empty()) continue;
+        if (const ModFile* f = mods->model(entries_[i].name)) loose_[i] = f->path;
+    }
+    if (!loose_.empty()) log_line("Mods: %zu Einträge in %s durch lose Granny-Dateien ersetzt", loose_.size(), path.c_str());
 }
 
 const MdlEntry& ModelPak::entry(uint32_t i) const {
@@ -69,6 +80,8 @@ int ModelPak::find(const std::string& name, bool models) const {
 
 std::vector<uint8_t> ModelPak::read_grn(uint32_t i) const {
     const MdlEntry& e = entry(i);
+    auto loose = loose_.find(i);
+    if (loose != loose_.end()) return read_file(loose->second);
     if (!e.data_size) return {};
     return pak_.read(e.data_offset, e.data_size);
 }

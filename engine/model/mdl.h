@@ -12,7 +12,11 @@
 //   überschreiben (VAMP_WEAPON_SWORDLONG_2HANDED.GRN), er wird auf 32 Zeichen gekürzt.
 //   ModelDesc +0x70: 256 x u32 Bewegungsplätze (Ordinalzahl der Bewegung im selben Archiv, 0 = keine),
 //   +0x470: 3 x f32 Eigenmaßstab des Modells (Granny skaliert Modell und Bewegungen damit).
+//
+// Mods (mods/mod_set.h): models/<Name ohne .GRN>.grn im aktiven ModSet ersetzt die Granny-Datei des Eintrags
+// gleichen Namens (Modell oder Bewegung); Beschreibung, Bewegungsplätze und Maßstab bleiben die des Archivs.
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -58,11 +62,14 @@ public:
     // "From the texture name to the pak entry": Modellnamen werden vorwärts eingetragen).
     int find(const std::string& name, bool models = true) const;
 
-    // Liest die Granny-Datei des Eintrags (leer bei Platzhaltern).
+    // Liest die Granny-Datei des Eintrags (leer bei Platzhaltern), bei einem Mod-Ersatz dessen Datei.
     std::vector<uint8_t> read_grn(uint32_t i) const;
+    bool replaced(uint32_t i) const { return loose_.find(i) != loose_.end(); }
+    size_t replaced_count() const { return loose_.size(); }
 
 private:
     PakFile pak_;
+    std::map<uint32_t, std::string> loose_;  // Eintrag -> Ersatzdatei aus einem Mod
     uint32_t models_ = 0, motions_ = 0, model_desc_size_ = 0, motion_desc_size_ = 0, header_x_ = 0;
     std::vector<MdlEntry> entries_;
 };

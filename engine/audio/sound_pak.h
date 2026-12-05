@@ -12,7 +12,12 @@
 // Linux-Fassung, nicht für GOG 2.28 (belegt: alle 3.404 sind MPEG-1 Layer III, keiner beginnt mit "OggS").
 // Das Original hält eine Datei offen und liest Töne bei Bedarf (OpenSacred §10.2 nach sacred-bild);
 // hier ebenso über RandomAccessFile.
+//
+// Mods (mods/mod_set.h): sounds/<nummer>.wav oder .mp3 im aktiven ModSet ersetzt den Eintrag dieser Nummer
+// (auch einen leeren Platz innerhalb der 50.000); kind(), ids(), read() und decode() sehen den Ersatz.
+// Ein ID3v2-Kopf vor MP3-Daten wird abgeschnitten.
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -44,9 +49,16 @@ public:
     // wirft std::runtime_error bei kaputten Daten.
     std::shared_ptr<SoundClip> decode(uint32_t id) const;
 
+    bool replaced(uint32_t id) const { return loose_.find(id) != loose_.end(); }
+
 private:
+    struct Loose {
+        std::string path;
+        bool mp3 = false;
+    };
     PakFile pak_;
     std::vector<uint32_t> ids_;
+    std::map<uint32_t, Loose> loose_;  // Nummer -> Ersatz aus einem Mod
 };
 
 }  // namespace sacred
