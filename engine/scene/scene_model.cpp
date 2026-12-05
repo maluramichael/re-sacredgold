@@ -84,7 +84,8 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
                      ? int(index)
                      : -1;
         }
-        const TexRef* tr = ti >= 0 ? pages.get(uint32_t(ti), false) : nullptr;
+        const int use = ti >= 0 ? ti : texture_override;
+        const TexRef* tr = use >= 0 ? pages.get(uint32_t(use), false) : nullptr;
         const GrnMesh& mesh = model_.meshes[pass.mesh];
         const std::vector<Vec3>& pos = positions_[pass.mesh];
         const std::vector<Mat34>& mats = matrices_[pass.mesh];

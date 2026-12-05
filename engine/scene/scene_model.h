@@ -52,6 +52,10 @@ public:
     // damit sich mehrere Modelle in einem Bild richtig verdecken (Kreaturen nebeneinander). Vorgabe aus: Held
     // allein wie bisher.
     bool world_depth = false;
+    // Erweiterung Paket flow: texture.pak-Eintrag aus Items.pak +0x08 des Typs, der gezeichnet wird; gilt für
+    // Durchgänge, deren Texturname nicht in texture.pak steht (OpenSacred docs/02 §4: "overridden by the index
+    // from Items.pak +0x08", dort community-reported; hier nur als Rückfall, vermutet). -1: keiner.
+    int texture_override = -1;
 
 private:
     GrnFile model_;

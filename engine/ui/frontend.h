@@ -54,6 +54,7 @@ struct FrontendEvent {
     UiSettings settings;
     uint32_t hero_class = 0;
     int difficulty = 0;
+    bool underworld_campaign = false;  // StartGame: Unterwelt-Feldzug (Erweiterung Paket flow)
 };
 
 // Daten ohne Grafik (dürfen fehlen: dann leere Texte, keine Werte).

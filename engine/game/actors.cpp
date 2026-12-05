@@ -50,6 +50,7 @@ const ActorType& ActorTypes::get(int32_t type) {
         t.model = it2.name();
         t.category = it2.category();
         t.angle = it2.angle();
+        t.texture = it2.texture();
     }
     if (type > 0) {
         if (const CreatureRecord* c = creatures_.find(uint32_t(type))) {

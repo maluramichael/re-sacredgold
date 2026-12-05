@@ -18,7 +18,17 @@
 #include "flow/script.h"
 #include "game/session.h"
 
+#include "assets/texture.h"
+#include "model/grn.h"
 #include "model/mdl.h"
+#include "model/render.h"
+#include "core/image.h"
+#include "gfx/soft_renderer.h"
+#include "scene/actor_models.h"
+#include "scene/actor_scene.h"
+#include "scene/texture_pages.h"
+#include "scene/world_scene.h"
+#include "world/world.h"
 #include "script/interpreter.h"
 
 using namespace sacred;
@@ -217,6 +227,17 @@ SACRED_TEST(flow_session_seraphim) {
     check(s.start_objects() + hs.objects_to_hero == 2005,
           fmt("Startskript: 2.005 Objekte (%zu in der Welt, %llu an den Helden)", s.start_objects(),
               (unsigned long long)hs.objects_to_hero));
+    // Filme: verlangt das Startskript (InfoPlayer 23) das Intro? (docs/module-flow.md "Ablauf")
+    {
+        auto it = hs.world_ops.find(132);
+        const unsigned long long infoplayer = it == hs.world_ops.end() ? 0ull : (unsigned long long)it->second;
+        const std::vector<int> films = s.host().take_movies();
+        std::printf("     InfoPlayer-Datensätze bis zum Spielstart: %llu, Filmaufträge: %zu\n", infoplayer, films.size());
+        check(films == std::vector<int>{1},
+              fmt("die Skripte bis zum Spielstart verlangen über InfoPlayer Modus 23 genau das Intro (MovieCue 1): %zu "
+                  "Aufträge, erster %d",
+                  films.size(), films.empty() ? -1 : films[0]));
+    }
     const game::RunnerStats& rs = s.sectors().stats();
     const game::Population& pop = s.population();
     std::printf("     Sektoren um den Start: %llu Init, %llu Enter; Kreaturen Init %zu, Enter %zu, Füllung %zu; "
@@ -236,6 +257,11 @@ SACRED_TEST(flow_session_seraphim) {
     std::string types;
     for (auto& kv : fill_types) types += fmt(" %d:%d", kv.first, kv.second);
     std::printf("     Füllungen nach Typ:%s\n", types.c_str());
+    std::string placed;
+    for (const game::Creature& c : pop.creatures())
+        if (c.origin == game::Origin::Enter || c.origin == game::Origin::Init)
+            placed += fmt(" %d@%d,%d/%d", c.type, c.cell_x(), c.cell_y(), c.floor);
+    std::printf("     Kreaturen der Sektorfunktionen (Typ@Zelle/Ebene):%s\n", placed.c_str());
     check(rabbits > 0, fmt("Füllungen um den Start: Hasen (%d)", rabbits));
     // Modelle: jede Kreatur und jedes Objekt um den Start hat ein Granny-Modell in models.pak.
     ModelPak models(vfs.require("PAK/models.pak"));
@@ -258,6 +284,40 @@ SACRED_TEST(flow_session_seraphim) {
         ++near_o;
         if (models.find(s.types().get(o.type).model) >= 0) ++near_o_model;
         else ++missing[s.types().get(o.type).model];
+    }
+    // Texturen der Objektmodelle um den Start: jede in texture.pak (Archiv 0, das die Darstellung benutzt).
+    {
+        TextureArchive tex(vfs.require("PAK/texture.pak"));
+        std::unique_ptr<TextureArchive> tex03;
+        if (!vfs.find("PAK/texture03.pak").empty()) tex03 = std::make_unique<TextureArchive>(vfs.find("PAK/texture03.pak"));
+        TextureLookup lookup;
+        lookup.add_archive(&tex);
+        if (tex03) lookup.add_archive(tex03.get());
+        std::set<std::string> seen;
+        int textured = 0, untextured = 0;
+        std::string list;
+        for (const game::WorldObject& o : pop.objects()) {
+            if (std::abs(o.cx - 3236) > 96 || std::abs(o.cy - 2511) > 96) continue;
+            const std::string m = s.types().get(o.type).model;
+            if (s.types().get(o.type).category == 12 || !seen.insert(m).second) continue;
+            const int mi = models.find(m);
+            if (mi < 0) continue;
+            const std::vector<uint8_t> g = models.read_grn(uint32_t(mi));
+            const GrnFile f = parse_grn(ByteView(g.data(), g.size()));
+            std::string tx;
+            for (const GrnTexture& t : f.textures) {
+                size_t arch = 9;
+                uint32_t idx = 0;
+                const bool ok = lookup.locate(t.name, &arch, &idx);
+                tx += fmt(" %s[%s]", t.name.c_str(), ok ? (arch == 0 ? "0" : "03") : "fehlt");
+                if (ok && arch == 0) ++textured;
+                else ++untextured;
+            }
+            list += fmt("\n       %s (Typ %d, Kategorie %d):%s", m.c_str(), o.type, s.types().get(o.type).category,
+                        tx.c_str());
+        }
+        std::printf("     Objektmodelle um den Start, Texturen in texture.pak %d, anderswo oder fehlend %d:%s\n", textured,
+                    untextured, list.c_str());
     }
     std::string miss;
     for (auto& kv : missing) miss += fmt(" %s:%d", kv.first.c_str(), kv.second);
@@ -292,6 +352,89 @@ SACRED_TEST(flow_session_seraphim) {
     check(novice && novice->cell_x() == 3237 && novice->cell_y() == 2514,
           novice ? fmt("Novize 679 nach NPC_Goto an (3237, 2514): (%d, %d)", novice->cell_x(), novice->cell_y())
                  : std::string("Novize 679 fehlt"));
+}
+
+// Darstellung: Kreaturen und Objekte der Sitzung über den Software-Renderer, Sichtbarkeit nach Gebäudezustand,
+// Speicherbudget des Modellzwischenspeichers.
+SACRED_TEST(flow_scene_actors) {
+    Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    game::GameSession s(vfs, cfg);
+    s.load_all();
+    for (int i = 0; i < 60 * 20; ++i) s.update(1.0 / 60.0);  // Novize läuft in die Kapelle (3237, 2514, Ebene 1)
+    WorldData world(vfs);
+    const int w = 960, h = 540;
+    SoftRenderer soft(w, h);
+    scene::TexturePages pages(soft, world.textures, 512);
+    TextureLookup lookup;
+    lookup.add_archive(&world.textures);
+    ModelPak models(vfs.require("PAK/models.pak"));
+    scene::ActorModels cache(models);
+    cache.set_load_per_frame(1000);
+    scene::ActorScene actors(s, cache, lookup, pages);
+    scene::WorldScene ws(soft, world, s.store(), pages, nullptr);
+    ws.building_state = [&](uint32_t b) { return s.game().building_state(b); };
+    auto view_at = [&](int cx, int cy) {
+        game::View v;
+        v.width = w;
+        v.height = h;
+        v.center_on_units(game::cell_center_units(cx), game::cell_center_units(cy));
+        return v;
+    };
+    auto render = [&](const game::View& v, const std::vector<scene::SceneObject>& objs) {
+        Image img;
+        ws.pump(v);
+        soft.begin_frame(0xff000000u);
+        ws.render(v, 0, objs);
+        soft.end_frame(&img);
+        return img;
+    };
+    // Dorf in 50,40: Bauern, Tiere, Bürger der Enter-Funktion.
+    {
+        const game::View v = view_at(3234, 2572);
+        std::vector<scene::SceneObject> objs;
+        actors.collect(v, 1.0, objs);
+        const scene::ActorSceneStats st = actors.stats();
+        const Image with = render(v, objs);
+        const Image without = render(v, {});
+        int diff = 0;
+        for (size_t i = 0; i < with.pixels.size(); ++i) diff += with.pixels[i] != without.pixels[i] ? 1 : 0;
+        check(st.creatures >= 5 && st.missing_models == 0 && diff > 2000,
+              fmt("Dorf 50,40: %d Kreaturen und %d Objekte gezeichnet (Held eingeschlossen), %d Pixel durch Modelle",
+                  st.creatures, st.objects, diff));
+    }
+    // Ebene 1 der Kapelle: Novize nur sichtbar, wenn der Gebäudezustand die Ebene 1 zeigt.
+    auto novice_collected = [&]() {
+        std::vector<scene::SceneObject> objs;
+        actors.collect(view_at(3237, 2516), 2.0, objs);
+        int n = 0;
+        for (const scene::SceneObject& o : objs) n += (o.cx == 3237 && o.cy == 2514) ? 1 : 0;
+        return n;
+    };
+    int on_floor = 0;
+    for (const game::Creature& c : s.population().creatures())
+        if (c.cell_x() == 3237 && c.cell_y() == 2514 && c.floor == 1) ++on_floor;
+    const int inside = novice_collected();
+    // Hinaus durch die Tür auf den Platz: der Ausgang setzt den Zustand der Kapelle auf 1 (docs/module-game.md).
+    s.game().walk_to_cell(game::CellPos{3237, 2527, 0});
+    for (int i = 0; i < 60 * 6; ++i) s.update(1.0 / 60.0);
+    const int outside = novice_collected();
+    check(on_floor >= 1 && inside == on_floor && outside == 0,
+          fmt("Kapelle Ebene 1: %d Kreatur(en), sichtbar mit dem Helden drinnen (%d), verborgen draußen (%d)", on_floor,
+              inside, outside));
+    // Budget: alte Modelle werden freigegeben, junge bleiben.
+    scene::ActorModels small(models, 1u << 20);
+    int loaded = 0;
+    for (const char* m : {"SERAPHIM", "RABBIT", "SOLDIER", "CITIZEN_MAL", "chest2", "Barrel"}) loaded += small.preload(m, 0) ? 1 : 0;
+    const size_t before = small.stats().bytes;
+    small.begin_frame(3.0);
+    const uint64_t kept_young = small.stats().evictions;
+    small.begin_frame(10.0);
+    check(loaded == 6 && before > (1u << 20) && kept_young == 0 && small.stats().evictions > 0 &&
+              small.stats().bytes <= (1u << 20),
+          fmt("Budget 1 MB: %d Modelle (%.1f MB) geladen, nach 3 s keines frei, nach 10 s %llu frei, %.2f MB übrig",
+              loaded, before / 1048576.0, (unsigned long long)small.stats().evictions,
+              small.stats().bytes / 1048576.0));
 }
 
 SACRED_TEST(flow_classes_start) {
