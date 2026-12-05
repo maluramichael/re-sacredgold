@@ -82,6 +82,9 @@ jobs:
         run: |
           $version = $env:GITHUB_REF_NAME.TrimStart("v")
           $notes = "tools/release-notes.md"
-          $noteArgs = if (Test-Path $notes) { @("--notes-file", $notes) } else { @("--generate-notes") }
+          # Nicht als if-Ausdruck zuweisen: ein Ergebnis mit einem Element wird zum String, und @noteArgs zerlegt ihn
+          # in Einzelzeichen (gh: "no matches found for `-`", re-sacredgold Lauf 47552019871).
+          $noteArgs = @("--generate-notes")
+          if (Test-Path $notes) { $noteArgs = @("--notes-file", $notes) }
           gh release create $env:GITHUB_REF_NAME ".local/bin/$env:PROJECT-setup.exe" --title "$env:PROJECT $version" @noteArgs
           if ($LASTEXITCODE -ne 0) { throw "gh release create fehlgeschlagen" }
