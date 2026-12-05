@@ -52,6 +52,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `game`, `ui`, `audio`, `world
 | `engine/world/` | `sectors.keyx`/`.wldx`, `Floor.PAK`, `Static.PAK`, `tiles.pak`, `mixed.pak`, Zeichnen von Boden, Auflagen, Wasser, Sprites und Schatten in Schrägansicht (`docs/module-world.md`) |
 | `engine/flow/` | Sitzung: Logos, Hauptmenü, Heldenwahl, Laden, Intro, Spiel, Esc-Menü; Testskript für reproduzierbare Läufe (`docs/module-flow.md`) |
 | `engine/game/`, `engine/scene/` | Spielzustand ohne Fenster (Held, Laufen, Wegsuche, Begehbarkeit) und Darstellung der Welt über den Renderer mit Sektor- und Texturnachladen (`docs/module-game.md`) |
+| `engine/interact/` | Klicken auf Kreaturen, Kisten und Türen, Kisten und Fässer mit Beute, Dialogfenster, Auslösebereiche und Teleports in Höhlen, Queststand (`docs/module-interact.md`) |
 | `engine/model/` | MDL-Container, Granny 1.2b (Skelett, Netze, Materialien, Spuren), Animation, CPU-Skinning, eigener Rasterizer für die Prüfansicht (`docs/module-model.md`) |
 | `engine/gamedata/` | `global.res` mit Hash, `Items.pak` mit Vererbung aus `Weapon.pak`, `Creature.pak`, `MOTIONS.PAK`, `sndProfiles.pak`, `Triggers.PAK`, `bin/*.bin`, Heldenvorlagen (`docs/module-gamedata.md`) |
 | `engine/audio/` | `sound.pak`, WAV (PCM, IMA-ADPCM), MP3 über ACM, Software-Mischer, DirectSound 8, Musikstrom, Tonprofile (`docs/module-audio.md`) |
