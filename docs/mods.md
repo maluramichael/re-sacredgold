@@ -23,4 +23,12 @@ Ganze Archive zu ersetzen ist für Mods unpraktisch (`texture.pak` hat 860 MB). 
 | Text | `text/<sprache>.txt` mit `kennung=text` | Eintrag in `global.res` |
 | Tabelle | `tables/<datei>.csv` | Datensätze in `Items.pak`, `Creature.pak`, `Weapon.pak` nach Nummer |
 
-Ob Skripte (z. B. Lua) dazukommen, entscheidet sich nach Meilenstein 9 (Skript-Interpreter), wenn klar ist, wie viel des Spielablaufs in NetScript steckt.
+## Skripte
+
+Befund aus dem Paket script (`docs/module-script.md`, 05.12.2026): fast der ganze Inhalt der Welt (Platzierung, Spawns, Beute, Quests, Dialoge, Auslöser, Filme, Musik) steckt in NetScript, die Regeln (Kampf, KI, Bewegung, Gegenstände) nicht. NetScript selbst ist für neue Inhalte zu arm (keine Ausdrücke, keine Schleifen außer ToBegin, nur ganzzahlige globale Variablen, kein Quelltext). Plan:
+
+1. Originalinhalte bleiben NetScript und laufen über den eigenen Interpreter.
+2. Erste Stufe ohne Fremdbibliothek: ganze Skriptverzeichnisse über die Überlagerung ersetzen (geht heute schon) oder einzelne Funktionen nach Namen in einem Textformat, das der Disassembler ausgibt und ein eigener Assembler zurückliest.
+3. Lua (MIT, C89, baut mit v141_xp) erst, wenn Mods Logik brauchen, die NetScript nicht ausdrücken kann; dann mit derselben Host-Schnittstelle und demselben Zustand wie NetScript.
+
+Entschieden wird das endgültig in Meilenstein 15.
