@@ -1,0 +1,326 @@
+# Paket script: NetScript-Bytecode
+
+Stand 05.12.2026. Grundlage für Meilenstein 9 (Quests und Skripte): Leser für alle Skriptdateien der 20 Verzeichnisse unter `bin/`, Disassembler, Interpreter-Kern mit Host-Schnittstelle. Ohne Windows-Header, ohne Fenster testbar.
+
+| Datei | Inhalt |
+|---|---|
+| `engine/script/netscript.h/.cpp` | Datensätze und Operanden (Tag-Tabelle), `decode_record`, `for_each_record`, `scan_code` |
+| `engine/script/opcodes.h/.cpp` | 141 Typen mit Namen, Herkunft des Namens, Behandlung, Kurzbeschreibung; `original_has_case` |
+| `engine/script/vectoren.h/.cpp` | `Vectoren.bin`: Funktionsblöcke, Quests, Regionen; Namenssuche ohne Rücksicht auf Groß- und Kleinschreibung |
+| `engine/script/defpos.h/.cpp` | `DefPos.bin` so weit belegt (Positionen, Dialogeinträge roh) |
+| `engine/script/script_tree.h/.cpp` | ein Verzeichnis laden (Pfad, `Vfs` mit Mod-Überlagerung oder Speicher), Liste der 20 Verzeichnisse |
+| `engine/script/disasm.h/.cpp` | lesbare Ausgabe je Datensatz, Funktionsblock oder Strom |
+| `engine/script/interpreter.h/.cpp` | `Interpreter` (Ablauf, Variablen, Quests, Tabellen) und `ScriptHost` (abstrakt, alles Weltbezogene) |
+| `tests/test_script.cpp` | 7 Fälle: 2 ohne Spieldaten (selbst gebauter Bytecode), 5 gegen alle Dateien der GOG-Fassung |
+
+Aufruf: `sacred_test.exe <spiel> script_` führt alle Fälle aus, `sacred_test.exe <spiel> script_dump` druckt je Verzeichnis die Größen und als Beispiel das Listing von `QIS_OnEnter1` des Seraphim-Baums (nur Konsole, Namen und Textschlüssel aus den Spieldaten kommen nicht in Repo-Dateien).
+
+## Quellen und Kürzel
+
+Nur gelesen, kein Code übernommen. Herkunft in den Tabellen:
+
+- **[OS]** OpenSacred (`_extern/zarcsis-OpenSacred`, Apache-2.0/MIT): `docs/02-data-formats.md` §7, `docs/re/netscript.md`. Am Code der GOG-Exe 2.28 gelesen, Adressen gelten für unsere Referenz-Exe.
+- **[OH]** openheilig (`_extern/openheilig-research`, MIT): `formats/script-bytecode.md`, `formats/generated/script-opcode-names.tsv`, `script-opcodes-behaviour.md`. Teilweise aus einer Linux-Fassung (Adressen `0x08xxxxxx`) und aus Datenprofilen erschlossen.
+- **[D]** an den Spieldaten geprüft (`tests/test_script.cpp` oder Probeauswertung mit `uv run --no-project python -I`, Skripte nicht im Repo).
+- **[E]** an der GOG-Exe selbst nachgelesen (Ghidra 12.1.4 über REA, 05.12.2026), Adresse dabei.
+- **[V]** vermutet.
+
+kirides/sacred-bild (GPL-3.0) wurde für dieses Paket nicht gebraucht. bssth/sacred-sdk (MIT, nicht geklont) übersetzt Lua nach `FunkCode.bin`; seine Begriffe heißen anders ("tag" für den Datensatztyp, "opcode" für das Markenbyte).
+
+## Formate
+
+### Datensatz (belegt)
+
+`u16 Typ, u16 Länge` (die Länge zählt die 4 Kopfbytes mit), danach Operanden: je ein Markenbyte (Tag) und die Nutzlast, die der Tag festlegt [OS][OH]. Es gibt keine Sprungziele als Stellen: Verzweigungen laufen über Namen (Vectoren) und über das Weiterlesen nach Datensatzlängen [OS].
+
+Ausnahmen ohne Tag-Strom [OS], belegt an allen Vorkommen [D]:
+
+- Typ 40: 80-Byte-Rumpf `{i32 -1; char name[64]; i32 Funktionsindex; i32 Bild; i32 0}`, ein Eintrag der Dialogtabelle. Der Funktionsindex zeigt in allen 16.460 Datensätzen auf die Funktion `Dialog:<name>` [D]. Das vierte Feld ist vermutlich die Art des Dialogsymbols (Werte 8, 10, 11, 13, 14, 15, 126, 1043 ...; OpenSacred beschreibt die Bilder zu 8, 13, 126 in "The icons over the creatures") [V].
+- Typ 41: Rumpf ein `u16` 1..5 (Blockwähler), in allen 4.950 Datensätzen [D].
+
+### Tag-Tabelle (belegt)
+
+Nach OpenSacred "Operand reader `FUN_00472BC0`" (Bytetabelle `0x4755D4`, 40 Handler über `0x475534`). Damit verbraucht jeder Datensatz aller 20 Bäume seinen Rumpf genau, bis auf 11 Datensätze vom Typ 50 [D].
+
+| Breite | Tags |
+|---|---|
+| ohne Nutzlast | 06 07 08 0E 0F 10 12 13 14 1A 1B 23-27 2B-32 39 3F 42-46 4C 4E-51 58-5C 61 62 64-66 70 71 72 74 78 7B 7C 80 85 8A 8D 8E 91 96-9A 9E A0 A1 |
+| u8 | 28 8B |
+| u16 | 03 0A 6B 6C 93 9B 9C |
+| u16 x 2 / x 4 | 84 / 15 |
+| i32 | 02 11 1C 1D 36 3B 53-57 73 75 7E 7F 86 8C 90 |
+| i32 x 2 | 33 34 79 87 88 89 |
+| i32 x 3 | 19 20 2A 35 4D |
+| i32 x 4 | 3D |
+| Zeichenkette | 01 05 09 16 1E 29 3E 40 41 47 52 60 63 67 68 69 6A 77 7D 81 82 83 8F 95 9D |
+| zwei Zeichenketten | 3A 92 |
+| i32 und Zeichenkette | 6F 7A |
+| i32, Name, bei negativem i32 und folgendem Nicht-Null-Byte ein Ausdruck | 48 49 4A 5D 5E 6D 6E (62 Ausdrücke kommen vor [D]) |
+| drei i32 oder `FE FF FF FF` und ein Positionsname | 04 0C 0D 3C (60.881 Namen [D]) |
+| i32 oder `79 29 ED FF` und ein Variablenname | 0B 38 5F (60 Namen [D]) |
+| u8, bei 1 eine Zeichenkette | 37 4B |
+| i32 oder Verweis `9F EF BE ED FE name` | 1F (kommt nicht vor [D]) |
+| Verweis, der am Tag beginnt | 9F (2.100 Mal [D]) |
+| Abbruch | 00 17 18 21 22 76 94 A2-FF (kommen nicht vor [D]) |
+
+Die 11 abgeschnittenen Datensätze sind ein `TriggerPatch` (50) mit Tag 2A ohne Nutzlast im Startskript der 9 Underworld- und der 2 Mehrspieler-Bäume; das Original liest dort 12 Bytes hinter dem Datensatz aus seinem Puffer [OS]. Unser Leser liest nie über das Datensatzende, setzt die Werte auf 0 und markiert den Operanden (`Operand::truncated`).
+
+### Vectoren.bin (belegt)
+
+Drei gezählte Tabellen hintereinander bis zum Dateiende [OS], in allen 20 Dateien ohne Rest [D]:
+
+1. `u32 n`, n x 84 Byte `{char name[64]; i32 Stelle; i32 Länge; i32 Quest; i32 Region; i32 0}`: die Funktionsblöcke von `FunkCode.bin`. Lückenlos ab 0, zusammen genau die Datei, jeder Block beginnt und endet an einer Datensatzgrenze [D]. Eintrag 0 ist leer (Name leer, Länge 0, Quest 0), sonst ist Quest -1 oder die Kennung einer Quest aus Tabelle 2 [D]. Region ist 0, in den Ancaria-Bäumen 1..23, bei den Funktionen `Belohnung:` und `Strafe:` ein Wert mit gesetztem Bit 31 (z. B. `0x80010001`), Bedeutung offen [D].
+2. `u32 n`, n x 292 Byte `{u32 Kennung; char name[64]; 192 Nullbytes; i32 werte[8]}`: die Quests, Eintrag 0 leer [OS][D]. **Neu belegt:** `werte[2..6]` sind die Funktionsindizes von `QIS_Trigger<n>`, `QIS_OnEnter<n>`, `QIS_OnSetUp<n>`, `QIS_OnExit<n>`, `QIS_OnLose<n>`, 0 wenn es keine solche Funktion gibt; das entspricht den Feldern `+0x10C..+0x11C` des Questeintrags im Original [OS]. In 38.374 von 38.385 Abschnitten aller 20 Bäume gleich der Namenssuche; die Abweichung (je eine in 11 Bäumen) ist Quest 301, die zwei Funktionen `QIS_OnLose301` hat: die Datei nennt die zweite, die Namenssuche findet die erste [D]. `werte[0]` (meist 15 oder 0), `werte[1]` und `werte[7]` sind offen.
+3. `u32 n` Regionen `{u32 Kennung; char name[64]; i32 werte[5]; 3 x (u32 k; u32 liste[k]); u32 m; m x (u32 k; u32 liste[k]; i32 werte[4]; u8 rest[8])}`: 22 in den Ancaria-Bäumen, sonst keine [OS][D]. Bedeutung offen, roh gehalten.
+
+| Baum | Funktionen | Quests | Regionen |
+|---|---|---|---|
+| `TYPE_NPC_GLADIATOR`, `NetScriptCamp` | 23.520 | 603 | 22 |
+| übrige sieben `TYPE_NPC_*` | 23.478-23.495 | 601-602 | 22 |
+| `Addon/TYPE_NPC_*`, `Addon/NetScriptCamp` | 17.208 | 190 | 0 |
+| `NetScript`, `Addon/NetScript` | 18.769 | 286 | 0 |
+
+### DefPos.bin (so weit belegt)
+
+Ein Zwischenspeicher des Originals: es nimmt die Datei nur, wenn das erste `u32` `0x4D2` ist (`0x46FC5C`), sonst baut es die Tabellen aus den Skripten neu (DefPos-Datensätze 23, Dialogeinträge 40) [OS]. Keine der 20 ausgelieferten Dateien trägt die Kennung [D], das Original liest sie also nicht. Gelesen wird nur der ausgelieferte Aufbau `u32 n; n x 100 Byte {u32 0; char name[64]; i32 x; i32 y; i32 -1; i32 -1; 16 x 0xCC}; u32 m; m x 80 Byte` [OS], der in allen 20 Dateien ohne Rest aufgeht, alle Positionen mit den Füllbytes [D]. Die Underworld-Dateien haben 1 + 618 k Dialogeinträge (k = 1..8) [D], wie OpenSacred es als Wachstum je Neuaufbau deutet [V]. Die Engine braucht die Datei nicht: der Interpreter baut beide Tabellen aus dem Startskript wie das Original.
+
+### QuestCode.bin, QuestPoolCode.bin (belegt)
+
+`QuestCode.bin` enthält 1-3 Datensätze (Variablen und Questbits für den Start) in den Ancaria- und Mehrspieler-Bäumen und ist in den 9 Underworld-Bäumen leer; `QuestPoolCode.bin` ist in allen 20 Verzeichnissen leer (0 Byte) [OS][D]. Ohne Questpool macht das Original keine dynamischen Quests [OS].
+
+### Zahlen der 20 Verzeichnisse (belegt)
+
+Alle 80 Code-Dateien ohne Rest: 2.203.278 Datensätze, 113 verschiedene Typen, kein Fehler-Tag [D], wie OpenSacred docs/02 §7.1 und §7.3. Die Zählungen je Typ stimmen für alle 39 geprüften Typen mit OpenSacred überein (`script_parse_all`). Ancaria-Bäume: FunkCode 124.931-125.236 und StartCode 15.408-15.494 Datensätze; Underworld 66.969 und 16.073; Mehrspieler 78.733 und 16.962 [D]. Im Gladiator-Baum (Funk, Start, Quest) kommen 112 Typen vor, 45 Typen decken 95 %, 68 Typen 99 % der Datensätze ab [D]; Underworld 87 Typen (29 für 95 %), Mehrspieler 96 Typen (34 für 95 %) [D].
+
+## Typen (Opcodes)
+
+Namen: Schlüsselwörter des im Original eingebauten Skriptübersetzers. "S" heißt: in beiden Quellen (OpenSacred liest fünf Auflöser `0x451BE0`, `0x452370`, `0x452130`, `0x452200`, `0x4522C0`; openheilig zwei Schlüsselworttabellen, 120 gemeinsame Typen stimmen überein). "S (OS)" heißt: nur OpenSacred (Questdirektiven, Questabschnitte, Dialogbefehle). "eigen": im Original ohne Schlüsselwort, Name von uns. Datensätze: Summe über alle 80 Code-Dateien [D]. "kein Fall": die Sprungtabelle des Walkers `0x4784C0` zeigt für diesen Typ auf den Standardfall `0x4784B3`, der nur weiterliest; das sind genau 18 Typen [E]. Gemeinsame Fälle: 0 und 43 (`0x476387`), 35 und 51 (`0x477BB5`), 65 und 67 (`0x477372`) [E].
+
+| Typ | Name | Name aus | Datensätze | Behandlung | Bedeutung und Herkunft |
+|---|---|---|---|---|---|
+| 0 | `Ende` | eigen | 0 | Ablauf | beendet die Funktion, teilt den Fall mit 43 [OS][E] |
+| 1 | `CreateNPC` | S | 99.560 | Host | erzeugt eine Kreatur: 02 Typ, weitere 02 Ausrüstung, 04 Zelle oder DefPos-Name, 03 Richtung, 01 Name, 11 Gruppe [OS] |
+| 2 | `SetObjState` | S | 2.425 | Host | Zustand eines Objekts (lock, unlock, open, close ...) [OH] |
+| 3 | `SetNPCState` | S | 33.167 | Host | Zustand einer Kreatur: Dialog (09), Modus-Marken, Gruppe, Besitzer [OS] |
+| 4 | `SetBaseTrigger` | S | 13.483 | Host | Auslösefläche: 01 Name, 0C und 0D Ecken [OS] |
+| 5 | `DelBaseTrigger` | S | 6.906 | Host | entfernt eine Auslösefläche nach Namen [OH] |
+| 6 | `TalkTo` | S | 0 | kein Fall | kein Fall im Original [E] |
+| 7 | `EquipNPC` | S | 2.956 | Host | rüstet eine Kreatur aus: 01 Name, 02 Gegenstand [OS] |
+| 8 | `CreateObj` | S | 170.401 | Host | erzeugt ein Objekt: 02 Typ, 04 Zelle, 20 Weltpunkt, 03 Richtung, 29 Auslöser, 41 Inhalt; mit 61/62 ohne 8E Gegenstand an den Helden [OS] |
+| 9 | `StartScript` | S | 0 | kein Fall | kein Fall im Original [E] |
+| 10 | `QuestDone` | S | 0 | Quest | Wächter: beendet die Funktion, wenn die Quest nicht erledigt ist; kommt nicht vor [OS][V] |
+| 11 | `QuestNotDone` | S | 0 | Quest | Wächter, Gegenteil von 10; kommt nicht vor [OS][V] |
+| 12 | `QuestInProgress` | S | 0 | Quest | Wächter: Quest läuft; kommt nicht vor [OS][V] |
+| 13 | `QuestNotInProgress` | S | 0 | Quest | Wächter: Quest läuft nicht; kommt nicht vor [OS][V] |
+| 14 | `DeleteFunktionBlock` | S | 352 | Ablauf | markiert benannte Funktionen als erledigt (dann Ende) oder ohne Operand die laufende [OS] |
+| 15 | `ExitQuest` | S | 7.897 | Quest | beendet eine laufende Quest erfolgreich (OnExit), ohne Operand die der Funktion [OS] |
+| 16 | `MoveOver` | S | 0 | kein Fall | kein Fall im Original [E] |
+| 17 | `AddExp` | S | 1.023 | Host | Erfahrung für den Helden: 0B Menge [OS][OH] |
+| 18 | `AddGold` | S | 1.473 | Host | Gold für den Helden: 0B Menge, auch negativ [OS][OH] |
+| 19 | `AddGems` | S | 0 | Host | kommt nicht vor [OH] |
+| 20 | `TriggerQuest` | S | 16.978 | Quest | betritt eine eingerichtete Quest: Trigger, dann Logbuch und OnEnter [OS] |
+| 21 | `SetUpQuest` | S | 8.710 | Quest | richtet eine Quest einmal ein: OnSetUp und Trigger [OS] |
+| 22 | `CallFunktion` | S | 28.551 | Aufruf | ruft eine Funktion nach Namen auf (01, mit +Var()-Ersetzung) [OS] |
+| 23 | `DefPos` | S | 38.774 | Tabelle | benannte Position: 01 Name, bis zu vier 0B (x, y, Radius, Stufe); gleicher Name ersetzt [OS] |
+| 24 | `GroupIsDead` | S | 915 | Ablauf | Wächter: beendet die Funktion, solange ein Mitglied der Gruppe 0B lebt [OS] |
+| 25 | `CheckForQuestPool` | S | 198 | Host | steht immer hinter IF, Zahl 0B [OH] |
+| 26 | `Text` | S | 51.253 | Host | Dialogtext (1E Textschlüssel), zugleich Questabschnitt 'Text:' [OS][OH] |
+| 27 | `MaxOffen` | S (OS) | 0 | kein Fall | Questdirektive, kein Fall im Original [OS][E] |
+| 28 | `Delay` | S (OS) | 0 | kein Fall | Questdirektive, kein Fall im Original [OS][E] |
+| 29 | `Rettungsmission` | S (OS) | 0 | kein Fall | Questdirektive, kein Fall im Original [OS][E] |
+| 30 | `ToDoBloecke` | S (OS) | 0 | kein Fall | Questdirektive, kein Fall im Original [OS][E] |
+| 31 | `Dialog` | S (OS) | 16.830 | Vorlage | Questvorlage, Abschnitt 'Dialog:' (1C, 16 Angebot) [OS] |
+| 32 | `Belohnungen` | S (OS) | 16.830 | Vorlage | Questvorlage, Abschnitt 'Belohnungen:' (1C 0B 0B) [OS] |
+| 33 | `HideTmpToDo` | S (OS) | 16.830 | Vorlage | Questvorlage, Abschnitt 'HideTmpToDo:' [OS] |
+| 34 | `Schatzsuche` | S (OS) | 0 | kein Fall | Questdirektive, kein Fall im Original [OS][E] |
+| 35 | `FillRegion` | S | 29 | Host | füllt ein Gebiet mit Kreaturen, Fall gemeinsam mit 51 [OH][E] |
+| 36 | `AddHandel` | S | 11 | Host | Handelswert (01 HERO, 0B) [OH] |
+| 37 | `SetRG` | S | 60 | Host | Regionswerte (vier 0B, 01) [OH] |
+| 38 | `UnsetRG` | S | 0 | Host | Gegenstück zu 37 [V] |
+| 39 | `TriggerId` | eigen | 12.146 | Host | bindet eine Zahl 0B an einen Auslösernamen 01 [OS][OH] |
+| 40 | `DialogEintrag` | eigen | 16.460 | Tabelle | 80-Byte-Eintrag der Dialogtabelle {-1, Name[64], Funktionsindex, Bild, 0} [OS][D] |
+| 41 | `BlockWahl` | eigen | 4.950 | Ablauf | Blockwähler 1..5 (u16): überspringt bis 42, wenn das Questbit der Kreatur fehlt [OS] |
+| 42 | `BlockEnde` | eigen | 4.950 | Ablauf | Ende eines 41-Blocks, sonst kein Fall [OS][E] |
+| 43 | `ExitDlg` | S (OS) | 4.981 | Ablauf | Dialogbefehl: beendet die Funktion [OS] |
+| 44 | `DelDlg` | S (OS) | 566 | Ablauf | Dialogbefehl: nimmt der Kreatur den Dialog und beendet die Funktion [OS] |
+| 45 | `StartPosition` | S | 18 | Host | Startzelle des Helden: 0B x, 0B y, optional 0B Ebene [OS][OH] |
+| 46 | `Teleport` | S | 11.197 | Host | setzt eine Kreatur sofort an eine Zelle (01, 04) [OS] |
+| 47 | `Op47` | eigen | 0 | Host | Fall vorhanden, kommt nicht vor [OH][E] |
+| 48 | `CreateTrigger` | S | 64.890 | Host | Auslöser: 01 Name, 28 Art, Zustandsmarken; immer gefolgt von 50 [OH] |
+| 49 | `SetTriggerState` | S | 1.824 | Host | Zustand eines Auslösers (01 oder 0B, Marken, 04) [OH] |
+| 50 | `TriggerPatch` | S | 77.586 | Host | Zelle eines Auslösers: 01 Name, 2A (x, y, Ebene) [OS][OH] |
+| 51 | `FillSector` | S | 106.180 | Host | Zufallsspawn eines Sektors: 36, 34, 35, 33, bis zu 100 Einträge 19 (Typ, Gewicht, feindlich) [OS] |
+| 52 | `SetHP` | S | 978 | Host | Lebenspunkte (01 Kreatur, 0B) [OS] |
+| 53 | `QuestBook` | S | 51.041 | Host | Logbuchzeile: 0B Quest, 0B Art (0 Titel, 1 Zeile), 01 Textschlüssel [OH] |
+| 54 | `LoseQuest` | S | 7.993 | Quest | beendet eine laufende Quest als verloren (OnLose), ohne Operand die der Funktion [OS] |
+| 55 | `DelNPC` | S | 4.648 | Host | entfernt Kreatur oder Objekt nach Namen (auch DelOBJ) [OS] |
+| 56 | `SetTimer` | S | 1.717 | Host | Zeitgeber: 0B Kennung, 38 Minuten, 01 Funktion [OS] |
+| 57 | `DelTimer` | S | 1.012 | Host | löscht einen Zeitgeber (0B Kennung) [OH] |
+| 58 | `IF` | S | 31.463 | Ablauf | Bedingung, alle Tags müssen gelten; falsch: weiter bis zum ersten wahren ELSEIF oder ELSE [OS] |
+| 59 | `ELSE` | S | 31.256 | Ablauf | im Fluss erreicht: überspringt genau einen Datensatz [OS] |
+| 60 | `SetButton` | S | 40.307 | Host | Dialogknopf: 01 Text, 01 Funktion [OS][OH] |
+| 61 | `ChDlgText` | S | 0 | Host | kommt nicht vor [OH] |
+| 62 | `NOP` | S | 29.734 | kein Fall | ohne Wirkung, kein Fall im Original [OS][E] |
+| 63 | `QuestKompassPos` | S | 23.606 | Host | Questkompass auf eine Zelle [OS] |
+| 64 | `QuestKompassObj` | S | 17.564 | Host | Questkompass auf ein Objekt [OS] |
+| 65 | `DefNum` | S | 22 | Variable | wie SetVar, gleicher Fall [E] |
+| 66 | `ELSEIF` | S | 60.624 | Ablauf | im Fluss erreicht: weiter hinter den Datensatz nach dem nächsten ELSE [OS] |
+| 67 | `SetVar` | S | 67.037 | Variable | Variable setzen: 01 Name, 0B Wert oder zweites 01 (Wert dieser Variable) [E] |
+| 68 | `SetVarBit` | S | 15.791 | Variable | ODER 1 << (n mod 32) je 0B, legt fehlende Variable an [OS] |
+| 69 | `UnsetVarBit` | S | 1.934 | Variable | löscht das Bit des letzten 0B, fehlende Variable bleibt fehlend [OS] |
+| 70 | `SetFocus` | S | 117 | Host | Blickpunkt (01 Name, hero) [OH] |
+| 71 | `NPC_TalkTo` | S | 40 | Host | Kreatur spricht (01, 09) [OH] |
+| 72 | `NPC_Goto` | S | 2.272 | Host | schickt eine Kreatur zu einer Zelle (01, 04 oder 20, 66) [OS] |
+| 73 | `SetGroupState` | S | 1.152 | Host | Zustand einer Gruppe [OS] |
+| 74 | `GroupGoto` | S | 340 | Host | schickt eine Gruppe zu einer Zelle (11, 04) [OH] |
+| 75 | `IncVar` | S | 3.675 | Variable | addiert, behält den alten Wert, wenn die Summe kleiner wäre; fehlend: angelegt [OS] |
+| 76 | `DecVar` | S | 6.430 | Variable | subtrahiert, nicht unter 0; fehlend: mit dem Betrag angelegt [E] |
+| 77 | `UnTriggerQuest` | S | 0 | Quest | nimmt Bit 4 (betreten) und den Logeintrag zurück [OS] |
+| 78 | `FillChest` | S | 37.329 | Host | Inhalt eines Behälters (53, 02 ...) [OS] |
+| 79 | `Morph` | S | 430 | Host | (01 Text, 02 Zahl) [OH] |
+| 80 | `SetST` | S | 0 | kein Fall | kein Fall im Original [E] |
+| 81 | `SetGS` | S | 0 | kein Fall | kein Fall im Original [E] |
+| 82 | `SetWI` | S | 0 | kein Fall | kein Fall im Original [E] |
+| 83 | `SetRP` | S | 0 | kein Fall | kein Fall im Original [E] |
+| 84 | `SetRM` | S | 0 | kein Fall | kein Fall im Original [E] |
+| 85 | `SetCH` | S | 0 | kein Fall | kein Fall im Original [E] |
+| 86 | `SetIcon` | S | 18.082 | Host | Symbol über einer Kreatur (01 Name, 0B Art) [OS] |
+| 87 | `SetQuestInfo` | S | 561 | Host | Questart (0B) [OH] |
+| 88 | `SetAnimMode` | S | 1.038 | Host | Animationsmodus an, Kreaturen sammeln Befehle in Warteschlangen [OS] |
+| 89 | `SetPlayMode` | S | 1.160 | Host | Animationsmodus aus [OS] |
+| 90 | `Wait` | S | 432 | Host | Warten in der Warteschlange einer Kreatur (58-5F Bedingung) [OS] |
+| 91 | `PlayAnim` | S | 637 | Host | Animation einer Kreatur (01, 0B) [OH] |
+| 92 | `Attack` | S | 1.951 | Host | Angriff zwischen Gruppen oder Kreaturen (11/01) [OS] |
+| 93 | `ActObj` | S | 11 | Host | Objekt betätigen (01, 01) [OH] |
+| 94 | `MouseEvent` | S | 35.208 | Host | Klickfläche: 1E Text, 04 Zelle, 41 Funktion [OS] |
+| 95 | `Popup` | S | 5.092 | Host | öffnet einen Dialog nach Namen (01) [OS] |
+| 96 | `ReplaceSpawn` | S | 3.321 | Host | ersetzt Füllungen eines Gebiets [OS] |
+| 97 | `SetMapIcon` | S | 7.595 | Host | Kartensymbol (0B 0B 0B) [OH] |
+| 98 | `SecInfo` | S | 0 | Host | kommt nicht vor [OH] |
+| 99 | `Partikel` | S | 2.294 | Host | Partikeleffekt oder Bildschirmtext mit Farbe [OH] |
+| 100 | `SpawnValues` | S | 229.960 | Host | Dichte und Stufen eines Sektors: drei 0B [OS] |
+| 101 | `Toete_NPC` | S (OS) | 0 | kein Fall | Questdirektive, kein Fall im Original [OS][E] |
+| 102 | `Begleite` | S (OS) | 0 | kein Fall | Questdirektive, kein Fall im Original [OS][E] |
+| 103 | `SetCV` | S | 1.934 | Host | Wert am Helden (01 Text, 0B, 0B) [OS] |
+| 104 | `PlaySound` | S | 14.994 | Host | Ton nach Namen (01) [OS] |
+| 105 | `RndVar` | S | 3.298 | Variable | Variable = rand() % (hoch - tief + 1) + tief [OS] |
+| 106 | `SetRgnDialog` | S | 2.560 | Host | Tabelle Dialognummer zu Name (02, 09) [OH] |
+| 107 | `BalanceSpawnItem` | S | 20 | Host | acht 0B [OH] |
+| 108 | `AddPoolPos` | S | 45.231 | Host | Zelle in einen benannten Pool (01, 0B, 0B) [OS] |
+| 109 | `GetPoolPos` | S | 3.001 | Host | Zelle aus einem Pool (01) [OH] |
+| 110 | `RenPos` | S | 0 | Host | kommt nicht vor [OH] |
+| 111 | `ToBegin` | S (OS) | 1.125 | Ablauf | Dialogbefehl: startet die Funktion von vorn [OS] |
+| 112 | `AddPoolRgn` | S | 792 | Host | Rechteck eines Pools (01, sechs 0B) [OH] |
+| 113 | `GetPoolRgn` | S | 990 | Host | Pool nach Namen (01) [OH] |
+| 114 | `Waffenpool` | S | 18.120 | Host | Gegenstand in einen Waffenpool (0B Pool, 02 Gegenstand) [OS] |
+| 115 | `MakeGroup` | S | 455.240 | Host | Ausrüstungsregel für FillSector-Kreaturen [OS] |
+| 116 | `RegionChange` | S | 360 | Host | Kreaturen eines Gebiets ändern [OS] |
+| 117 | `ActivateQuest` | S | 106 | Host | (0B) [OH] |
+| 118 | `SetClientVars` | S | 16.830 | Vorlage | Questvorlage, Beginn der Kette [OS][OH] |
+| 119 | `GetClientVars` | S | 990 | Host | (01 01 01) [OH] |
+| 120 | `GameEnd` | S | 9 | Host | Spielende, Film (0B) [OH] |
+| 121 | `AutoSave` | S | 428 | Host | automatisches Speichern (1D) [OH] |
+| 122 | `SolveTime` | S (OS) | 16.830 | Vorlage | Questvorlage, Abschnitt 'SolveTime:' (1C, 38 Minuten) [OS][D] |
+| 123 | `Strafen` | S (OS) | 16.830 | Vorlage | Questvorlage, Abschnitt 'Strafen:' (1C 0B 0B) [OS][D] |
+| 124 | `RegionFrei` | S | 264 | Host | steht immer hinter IF (0B) [OH] |
+| 125 | `Gewinn` | S | 5.666 | Host | Belohnung (drei 0B) [OS] |
+| 126 | `RejectQuest` | S | 40 | Host | Ablehnung (0B) [OH] |
+| 127 | `PlayMusic` | S | 204 | Host | Musik (01, 0B) [OS] |
+| 128 | `PlayJingle` | S | 99 | Host | kurze Musik (01) [OH] |
+| 129 | `SetScriptSoundControle` | S | 329 | Host | Tonsteuerung (0B) [OH] |
+| 130 | `Teleporter` | S | 597 | Host | Teleporter freischalten (0B) [OH] |
+| 131 | `GameActive` | S | 27 | Host | Simulation anhalten (0) oder fortsetzen (1) [OH] |
+| 132 | `InfoPlayer` | S | 5.936 | Host | Meldung an den Spieler (0B Art, 01 Text) [OH] |
+| 133 | `GetPoolPosition` | S | 396 | Host | (01, 04, 92) [OH] |
+| 134 | `SetCinemaMode` | S | 104 | Host | Kinobalken [OH] |
+| 135 | `SetOnKill` | S | 271 | Host | Funktion beim Tod einer Kreatur (02, 0B, 05) [OS] |
+| 136 | `SetOnCollect` | S | 439 | Host | Funktion beim Aufheben (02, 0B, 41) [OS] |
+| 137 | `SetDrop` | S | 1.204 | Host | Beute: Kreaturtyp, Chance in Prozent, Gegenstandstyp (02 0B 02) [OS] |
+| 138 | `GiveStat` | S | 33 | Host | Attribut (0B) [OH] |
+| 139 | `GiveSkill` | S | 99 | Host | Fertigkeit (0B) [OH] |
+| 140 | `MachVersteck` | S | 668 | Host | Versteck (vier 01) [OH] |
+
+## Ablaufmodell des Interpreters
+
+Umgesetzt in `engine/script/interpreter.cpp` nach OpenSacred "Control flow" (Walker `0x475680`, Funktionsläufer `0x46BA90`) und "Quests". Eigene Umsetzung.
+
+### Belegt (Quelle liest den Code der GOG-Exe, wir setzen es so um)
+
+- **Ein Datensatz je Schritt.** Der Walker liest Kopf und Länge, rückt hinter den Datensatz und behandelt ihn; Antwort 1 weiter, 0 Ende der Funktion, 2 Funktion erledigt (läuft nie wieder) und weiter, 3 von vorn [OS].
+- **Funktion ausführen** (`run_function`): nicht für Index 0, negativ oder außerhalb; nicht für erledigte; für eine Funktion mit Quest nur, wenn die Quest eingerichtet ist (Flag 1); nie für die Funktionen der dynamischen Quests (`InitRg...Pools`, `InitRg...(DQ_Quest)`, `DQTrgRegion...`, `DQStartRegion...`). Antwort: lief bis zum Ende [OS].
+- **IF (58)**: Bedingung wahr, der nächste Datensatz läuft. Falsch: nach Längen weiter bis zum ersten ELSEIF (66), dessen Bedingung gilt, oder bis zum ersten ELSE (59); innere IF zählen nicht. Typ 0, Typ über 140 oder das Ende vorher: "IF mit offenem Ende", die Funktion endet [OS].
+- **ELSEIF im Fluss**: weiter bis zum nächsten ELSE und hinter den einen Datensatz danach; ohne ELSE Ende [OS]. **ELSE im Fluss** überspringt genau einen Datensatz [OS].
+- **Bedingungen** (`0x4987B0`): alle Tags eines IF/ELSEIF müssen gelten. 48 Variable gleich Zahl (Name mit `LOC_RG` in einer anderen Tabelle: an den Host), 49 Bit gesetzt, 4A Bit gelöscht, 6D größer, 6E kleiner, fehlende Variable immer falsch; A0 Einzelspieler, 91 Netzspiel; der Ausdruck nach negativem i32 ersetzt die Zahl durch den Wert der Variable, deren Name er nach `+Var()`-Ersetzung nennt [OS]. Alle anderen Tags (7D, 52, 8F, 47, 40, 3A, 7A, 93, 95-9A, 9C, 78) gehen an `ScriptHost::test_condition`.
+- **Blöcke 41/42**: 41 schaltet Überspringen ein, außer das Questbit 1 << (Wähler - 1) der Kreatur gilt (`ScriptHost::block_selected`); 42 schaltet es aus [OS].
+- **Wächter**: GroupIsDead (24) beendet die Funktion, solange ein Mitglied lebt; ExitDlg (43) und Typ 0 beenden sie; DelDlg (44) nimmt der Kreatur den Dialog und beendet sie; DeleteFunktionBlock (14) markiert benannte Funktionen (01) oder mit 0B die laufende als erledigt und beendet, ohne solchen Operanden antwortet er 2; ToBegin (111) antwortet 3 [OS].
+- **Quests**: Flags 1 eingerichtet, 4 betreten, 2 beendet, 8 während des Einrichtens. SetUpQuest (21) einmalig: Flags 1 und 8, OnSetUp, Trigger (Antwort ohne Bedeutung), Flag 8 weg. TriggerQuest (20) braucht Flag 1, führt den Trigger aus und betritt die Quest, wenn er durchläuft (Logbuch, Flag 4, OnEnter), außer sie ist schon betreten. ExitQuest (15) und LoseQuest (54) brauchen Flag 4 ohne 2, führen OnExit oder OnLose aus und setzen 2; ihre Operanden nennen Quests per Nummer oder Namen, ohne Treffer gilt die Quest der laufenden Funktion. UnTriggerQuest (77) nimmt Flag 4 und den Logeintrag zurück [OS]. Abschnittsfunktionen werden wie im Lader `0x465690` nach Namen gesucht [OS].
+- **Variablen**: Einträge zu 0x24 Byte (Name 32 Byte, Wert), Suche ohne Rücksicht auf Groß- und Kleinschreibung [OS]. SetVarBit (68) verodert `1 << (n mod 32)` je 0B und legt fehlende an; UnsetVarBit (69) löscht das Bit des letzten 0B, fehlende bleiben fehlend; IncVar (75) behält den alten Wert, wenn die Summe kleiner wäre, fehlende werden mit dem Betrag angelegt; RndVar (105) `rand() % (hoch - tief + 1) + tief` [OS].
+- **SetVar/DefNum (65, 67)**, eigene Lesung von `0x49B2B0` [E]: der erste 01 ist das Ziel, jeder weitere 01 setzt den Wert auf den der genannten Variable (falls es sie gibt), jedes 0B auf seine Zahl; dann setzen oder anhängen. Damit ist die Form `01 01` (10.444 Datensätze) eine Kopie.
+- **DecVar (76)**, eigene Lesung von `0x49CEC0` [E]: Betrag wie bei SetVar ermittelt, Ergebnis unter 0 wird 0; eine fehlende Variable wird mit dem **positiven** Betrag angelegt (der angehängte Eintrag ist derselbe Puffer, in dem der Betrag steht).
+- **Zeichenketten mit `+Var(NAME)`** in den Tags 01 29 63 68 69 6A 9D und 1E ersetzt der Leser durch den Variablenwert (`ConstructVar 0x460720`) [OS]; der Interpreter tut das für Funktionsnamen, Dialogknöpfe, Texte und Namen, die er an den Host gibt (`Interpreter::expand`).
+- **DefPos (23)**: Name und bis zu vier Zahlen (x, y, Radius, Ebene), gleicher Name ersetzt [OS]. Positionsoperanden 04/0C/0D/3C mit Namen: `CPOS:` an den Host (`creature_position`), sonst die DefPos-Tabelle; vierte Zahl ist die Ebene, unter 0 wird 0; mit Radius würfelt das Original bis zu zehn freie Zellen um den Ort, das bleibt beim Host (`ScriptPosition::radius`) [OS].
+- **Typen ohne Fall** (18, siehe Tabelle) werden übersprungen wie im Original [E]; Typen über 140 ebenso, aber gezählt (`InterpreterStats::unknown_ops`).
+
+### Vermutet
+
+- Questwächter 10-13 (kommen nicht vor): Bedeutung nach Namen, Operand 0B Quest.
+- Fehlender Trigger einer Quest zählt als durchgelaufen (in den Daten hat jede Quest einen).
+- Ein nicht gefundener Variablenname in `+Var()` oder in 0B/9F ergibt 0 (das Original liest dann an der Stelle weiter, an der sonst die Zahl stünde [OS]).
+- DefPos in der Form `01 01` (3.132 Datensätze): der zweite Name wird als Verweis auf einen anderen Eintrag behandelt.
+- Dialogtabelle: Index 0 doppelt den ersten Eintrag (OpenSacred "Quests" für die GOG-Fassung); openheilig beschreibt für die Linux-Fassung einen leeren Eintrag 0.
+- CallFunktion (22) mit zweitem 01 (705 Datensätze, meist `res:<n>`): der zweite Name ist vermutlich die Kreatur, für die die Funktion läuft; der Interpreter reicht nur die aufrufende Kreatur weiter.
+- StartCode läuft vor QuestCode; die Reihenfolge ist nicht gelesen.
+
+### Host-Schnittstelle
+
+`ScriptHost` ist rein abstrakt. Vorverdaut werden: `create_npc` (Typ, Ausrüstung, Position, Richtung, Gruppe), `create_object` (Typ, Zelle, Weltpunkt, Richtung, Auslöser, Inhaltsfunktion, "an den Helden"), `remove_object`, `teleport`, `npc_goto`, `give_experience`, `give_gold`, `play_sound`, `set_start_position`, `quest_log`, `quest_event`, `dialog_text`, `dialog_button`, `open_dialog`, `remove_dialog`; Abfragen `group_is_dead`, `block_selected`, `test_condition`, `network_game`, `creature_position`, `random`. Alles Übrige, das die Welt betrifft (Auslöser, Spawns, Zustände, Kompass, Musik, Zeitgeber, Kino ...), kommt als ganzer `Record` an `world_record`. Jede Methode bekommt den `CallContext` (Funktion, Quest, Kreatur), damit Dialoge und Questfunktionen ihren Sprecher kennen.
+
+Schutz: Schrittlimit je Lauf von außen (Standard 2 Millionen Datensätze, wegen ToBegin-Schleifen) und Aufruftiefe 32. Beides wird gezählt, nicht still verschluckt.
+
+### Ergebnis an den Spieldaten (`script_interpreter`)
+
+Seraphim-Baum: das Startskript (16.386 Datensätze) setzt die Startzelle (3236, 2511, Ebene 1), erzeugt 464 Kreaturen und 2.005 Objekte, legt 687 Variablen, 1.434 DefPos-Einträge und 1.022 Dialogeinträge an, richtet Quest 1 ein und betritt sie; deren `QIS_OnEnter1` erzeugt Kreatur 679 an der DefPos-Stelle und schickt sie nach (3237, 2514), wie OpenSacred es beschreibt [D]. Alle 464 Positionen lösen auf. Danach werden in drei Bäumen (Seraphim, Underworld-Seraphim, NetScript) alle Quests eingerichtet und betreten und jeder Funktionsblock einmal ausgeführt: 429.879 Datensätze in 0,1 s, 59.246 Funktionen laufen bis zum Ende, **0 unbekannte Typen**, 0 offene IF. Je Baum gehen 53-56 % der ausgeführten Datensätze an `world_record`, 1-2 Läufe enden am Schrittlimit (ToBegin-Schleifen mit festen Antworten der Attrappe), 3-121 Aufrufe nennen eine Funktion, die es nicht gibt (OpenSacred kennt falsch geschriebene Namen, "Misspelt function names").
+
+## Widersprüche der Quellen und wie sie entschieden sind
+
+| Frage | OpenSacred | openheilig | Entscheidung |
+|---|---|---|---|
+| Tag-Tabelle | GOG-Leser `0x472BC0`, jeder Datensatz genau | Linux-Fassung, 8 Abweichungen (1F 3 Byte, 9F 3 Byte, 92 eine Zeichenkette, 37/4B, 71, 0B/38/5F ohne Namensform, 6F ohne i32, Rest endet an 00) | OpenSacred: mit seiner Tabelle gehen alle 2.203.278 Datensätze genau auf [D] |
+| 122, 123 | `SolveTime:`, `Strafen:` (Questabschnitte, Auflöser `0x452200`) | `if IsInRgn`, `SelfTriggerQuest` (aus Laufzeittexten) | OpenSacred: beide stehen nur in der Kette 118, 31, 122, 32, 123, 33 der Questvorlagen (je 16.830 Mal), 122 trägt `1C 38` mit 1.440 (Minuten eines Tages), 123 dieselbe Form wie 32 `Belohnungen`, und Vectoren hat Funktionen `Belohnung:` und `Strafe:` [D] |
+| Sprünge | keine Stellen, Weiterlesen nach Längen | sacred-sdk: Einfügen verschiebt Sprungstellen | OpenSacred, belegt durch das Fehlen jeglicher Stellen in den Operanden [D] |
+| 8, 100, 115 | haben Handler (`0x485C10` usw.) | "werden übersprungen" (zweistufige Verteilung nach letztem Tag, Linux-Fassung) | OpenSacred für die GOG-Fassung: die Sprungtabelle `0x4784C0` hat für alle drei eigene Fälle [E] |
+| Typ 42 | kein Fall, beendet den 41-Block | kein Fall | übereinstimmend, an der Sprungtabelle bestätigt [E] |
+| Dialogtabelle Index 0 | erster Eintrag doppelt | leerer Eintrag | offen, OpenSacred übernommen [V] |
+
+## Offene Punkte
+
+- Bedeutung der meisten Host-Typen im Einzelnen (Operanden von SetNPCState, CreateTrigger, TriggerPatch, FillSector, MakeGroup, MouseEvent ...). OpenSacred `docs/re/netscript.md` und die Fachdokumente (`spawning.md`, `containers.md`, `interface.md`) beschreiben viele davon; die Pakete world und game übernehmen sie beim Füllen des Hosts.
+- Quest 301 mit zwei `QIS_OnLose301`: welche das Original nimmt (Datei nennt die zweite, die Suche `0x460590` ist nicht gelesen).
+- `werte[0]`, `werte[1]`, `werte[7]` der Questeinträge, die Regionstabelle, das Regionsfeld mit Bit 31.
+- Animationsmodus (88/89) und Warteschlangen der Kreaturen (Wait 90, PlayAnim 91 ...) laufen im Original über Zeit; der Interpreter reicht sie an den Host weiter, die Zeitsteuerung gehört zu game.
+- Zeitgeber (SetTimer 56): Minuten des Spielkalenders, Rückruf über einen Funktionsnamen [OH]; Kalender und Rückruf gehören zu game.
+- `Funks Vector Korrektur` beim Laden (openheilig: Funktionstabelle wird in mehreren Durchläufen korrigiert) ist nicht gelesen; wir nehmen Vectoren.bin wie geliefert.
+- Bekannte Fehler der Originaldaten (OpenSacred `docs/decisions/netscript.md`, z. B. falsch geschriebene Funktionsnamen, Quest 10260) sind nicht repariert; das wäre eine Entscheidung für Meilenstein 9.
+- Kein Speichern des Interpreterzustands (Variablen, Questflags, erledigte Funktionen, DefPos, Dialoge); gehört zu Meilenstein 13.
+
+## Integration
+
+- **Keine bestehende Datei geändert.** Das Modul liegt in `engine/script/` (Glob in `engine/CMakeLists.txt`), die Tests in `tests/test_script.cpp` (Glob in `tests/CMakeLists.txt`). Abhängigkeiten nur nach unten: `core` (ByteView, Dateien) und `assets/vfs` (Laden mit Mod-Überlagerung).
+- **Benutzung**: `ScriptTree::load(vfs, "bin/TYPE_NPC_SERAPHIM")`, einen eigenen `ScriptHost` ableiten, `Interpreter it(tree, host); it.run_start_script();`. Beim Betreten eines Sektors ruft die Welt `it.run_function("Sector<x><yyy>Enter")` bzw. `Init`, für Regionen `Region<n>Init/Enter` (openheilig `cInterpretSQW`, Namen in Vectoren [OH]); Dialoge starten über den Funktionsindex des Dialogeintrags (Datensatz 40, `Interpreter::dialogs()`), Knöpfe über `run_function(name)`.
+- **Für world/game/ui**: Kreaturen und Objekte entstehen über `create_npc`/`create_object` (Typ = Slot in `Items.pak`, Zelle wie in OpenSacred docs/02 §7.3: Mittelpunkt `(zelle + 0,5) * 53,66563`), Auslöser und Spawns über `world_record` (Typen 4, 5, 48, 49, 50, 51, 100, 115 ...). Die Tag-Bedeutungen je Typ stehen in der Tabelle oben und bei OpenSacred.
+- **Vorschlag für `symbols.txt`** (nicht angelegt, damit parallele Pakete nicht kollidieren; nur Belegtes): `NetScript_WalkerJumpTable 0x4784C0 l`, `NetScript_WalkerDefault 0x4784B3 l`, `NetScript_SetVar 0x49B2B0 f`, `NetScript_DecVar 0x49CEC0 f`, dazu aus OpenSacred `NetScript_ReadOperand 0x472BC0 f`, `NetScript_Walker 0x475680 f`, `NetScript_WorkFunktion 0x46BA90 f`, `NetScript_Condition 0x4987B0 f`.
+- `docs/xp-build.md` (Aufbau, Stand) sollte der Integrations-Agent um `engine/script/` und `test_script` ergänzen.
+
+## Einschätzung: wie viel Spielablauf steckt in NetScript, und braucht es eine eigene Skriptsprache für Mods?
+
+**Inhalt der Welt steckt fast ganz in NetScript, die Regeln kaum.** In den Skripten stehen: Platzierung jeder Kreatur und jedes Objekts (CreateNPC, CreateObj, rund 12 % der Datensätze), die Zufallsspawns je Sektor (FillSector, MakeGroup, SpawnValues, zusammen gut ein Drittel aller Datensätze), Beute einzelner Kreaturen (SetDrop), Truhen und Verstecke, Auslöser und Türen, alle Quests mit Logbuch, Kompass, Belohnungen und Folgen, alle Dialoge mit Knöpfen, Filme, Musikwechsel, Teleporter und die Startposition. Nicht in NetScript stehen die Regeln: Kampfformeln, KI, Bewegung und Wegsuche, Gegenstandserzeugung, Fertigkeiten, Oberfläche; die liegen in der Exe und in den Tabellen (`Balance.bin`, `Items.pak` ...). Der Interpreter selbst ist klein (Ablauf, Variablen, Quests, Tabellen: etwa 30 Typen); die Arbeit liegt im Host, der rund 90 Welt-Typen umsetzen muss. Der Mod ReBorn zeigt, dass Spawns und Gleichgewicht der Welt reine Skriptdaten sind (openheilig: nur StartCode und FunkCode geändert, nur Operanden).
+
+**NetScript als Sprache ist für neue Inhalte zu arm.** Es gibt keine Ausdrücke außer `+Var()`-Namen, keine Schleifen außer ToBegin, keine Funktionen mit Rückgabewert, nur ganzzahlige Variablen mit globalem Namen, und das Format kennt keinen Quelltext (das Original hat einen Übersetzer eingebaut, dessen Grammatik nicht gelesen ist). sacred-sdk und OpenSacred übersetzen deshalb in die andere Richtung (Lua nach FunkCode bzw. FunkCode nach Luau).
+
+**Empfehlung für Meilenstein 15:**
+
+1. Die Originalinhalte bleiben NetScript und laufen über diesen Interpreter; das muss ohnehin sein.
+2. Erste Mod-Stufe ohne Fremdbibliothek: Mods ersetzen ganze Skriptverzeichnisse (geht heute schon über `Vfs`) oder einzelne Funktionen nach Namen in einem Textformat, das der Disassembler ausgibt und ein kleiner eigener Assembler zurückliest (Vectoren beim Laden zusammenführen). Das reicht für Spawns, Beute, Dialoge und Quests im Stil des Originals.
+3. Eine eigene Skriptsprache lohnt sich, sobald Mods Logik brauchen, die NetScript nicht ausdrücken kann (Rechnen, Listen, Zustände über Zeit). Dann ist Lua 5.1 oder 5.4 die naheliegende Wahl: klein, MIT-Lizenz, in C89 und damit für v141_xp und XP problemlos, statisch einbindbar. Lua sollte dieselbe Fläche sehen wie NetScript: die `ScriptHost`-Aufrufe, Variablen und Questflags des `Interpreter` und den Aufruf von NetScript-Funktionen nach Namen, damit Mods und Originalskripte denselben Zustand teilen. Eine Übersetzung von NetScript nach Lua wie bei OpenSacred ist dafür nicht nötig.
+
+Die Entscheidung über Lua hängt daran, wie weit der Host bis Meilenstein 15 gefüllt ist: erst wenn die Welt-Typen umgesetzt sind, hat eine zweite Sprache etwas, das sie aufrufen kann.
