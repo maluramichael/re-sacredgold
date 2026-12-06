@@ -12,8 +12,14 @@ if ($Extra.Count -eq 1 -and $Extra[0] -match ',') {
 $repo = Split-Path -Parent $PSScriptRoot
 $bin = Join-Path $repo ".local/bin"
 New-Item -ItemType Directory -Force (Join-Path $repo ".local/shots") | Out-Null
+# Spieldaten: eigene .local/game, sonst die des Hauptarbeitsbaums (Worktrees haben keine Kopie), wie build.ps1.
+$game = Join-Path $repo ".local/game"
+if (-not (Test-Path $game)) {
+	. (Join-Path $PSScriptRoot "machine.ps1")
+	$game = Join-Path (Get-MainWorktree $repo) ".local/game"
+}
 $env:SACRED_BACKGROUND = "1"
-$a = @("-data", "../game", "-mute", "-res", "1024x768", "-original", "-skipintro", "-ini", "../shots/play.ini",
+$a = @("-data", "`"$game`"", "-mute", "-res", "1024x768", "-original", "-skipintro", "-ini", "../shots/play.ini",
 	"-turbo", "$Turbo", "-script", "`"@$((Resolve-Path $Script).Path)`"")
 if ($Load -ge 0) { $a += @("-load", "$Load") }
 $a += $Extra

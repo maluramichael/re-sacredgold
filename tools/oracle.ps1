@@ -3,10 +3,12 @@
 # .local/oracle/<name>/. Kein Fenster, kein Ton, kein Fokus, auch lokal nicht.
 # oracle_host: ssh-Ziel eines Docker-Rechners oder "wsl:<Distribution>" für Docker in WSL auf diesem Rechner
 # (dann kopiert -Setup .local/game statt den Installer zu entpacken).
-#   pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/slice1.txt [-Name slice1] [-Build] [-Setup]
+#   pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/slice1.txt [-Name slice1] [-Settings <Settings.cfg>] [-Build] [-Setup]
+# -Settings legt diese Settings.cfg ins Spiel, z. B. __support/app/Settings.cfg der GOG-Installation (32 Bit,
+# DETAILLEVEL 2). Ohne sie läuft das Spiel mit seinen Vorgaben, die in 16 Bit zeichnen.
 # -Build baut das Image neu (nach Änderungen an tools/oracle/Dockerfile), -Setup entpackt einmalig das Spiel aus dem
 # eigenen GOG-Installer. Rechner und Pfade aus .local/machine.json (oracle_host, oracle_dir, oracle_source).
-param([string]$Scenario = "", [string]$Name = "", [switch]$Build, [switch]$Setup)
+param([string]$Scenario = "", [string]$Name = "", [string]$Settings = "", [switch]$Build, [switch]$Setup)
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot "machine.ps1")
@@ -49,7 +51,10 @@ $run = "$remote/runs/$Name"
 # Der Container läuft mit uid 1000, der WSL-Benutzer ist root.
 Invoke-Oracle "rm -rf ~/$run && mkdir -p ~/$run && chmod 777 ~/$run"
 Send-Oracle (Join-Path $repo "tools/oracle/run.sh") "$run/run.sh"
+# Worktrees mit core.autocrlf checken run.sh mit CRLF aus, sh braucht LF.
+Invoke-Oracle "sed -i 's/\r`$//' ~/$run/run.sh"
 Send-Oracle $Scenario "$run/scenario.txt"
+if ($Settings) { Send-Oracle $Settings "$run/Settings.cfg" }
 # Höchstens ein Orakel zur Zeit (Name des Containers), Speicher hart begrenzt, Spiel auf tmpfs (run.sh).
 Invoke-Oracle "cd ~/$remote && docker rm -f sg-oracle >/dev/null 2>&1; docker run --rm --name sg-oracle --memory 4g --tmpfs /sg:exec,uid=1000,size=1g -v `"`$PWD/game/app:/game:ro`" -v `"`$PWD/runs/${Name}:/out`" -v `"`$PWD/runs/${Name}/scenario.txt:/scenario.txt:ro`" re-sacredgold-oracle sh /out/run.sh"
 if ($LASTEXITCODE -ne 0) { throw "Orakel-Lauf fehlgeschlagen" }

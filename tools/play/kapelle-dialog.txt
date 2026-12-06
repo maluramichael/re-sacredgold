@@ -1,0 +1,18 @@
+# Neues Spiel (Seraphim, Ancaria) mit je einem Bild der drei Fenster am Start, wie die Prüfpunkte p06 bis p08 des
+# Orakels (tools/oracle/scenarios/s6.txt, docs/slice.md), danach die Kapelle ohne Fenster (S6).
+await menu
++300:click campaign
++400:hero 1
++200:click start
+await game
++1500:skip
++1500:move 1000 600
++300:shot ../shots/play-traum.bmp
++100:key enter
++1000:shot ../shots/play-tipp.bmp
++100:key enter
++1000:shot ../shots/play-schritte.bmp
++100:key enter
++1000:key enter
++3000:shot ../shots/play-kapelle-nach.bmp
+quit

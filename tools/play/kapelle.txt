@@ -10,5 +10,6 @@ await game
 +1000:key enter
 +1000:key enter
 +1000:save 6
-+200:shot ../shots/play-kapelle.bmp
++200:move 1000 600
++300:shot ../shots/play-kapelle.bmp
 quit

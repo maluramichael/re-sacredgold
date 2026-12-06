@@ -34,6 +34,8 @@ mirror() {
 }
 mirror .
 cd /sg
+# Eigene Einstellungen (tools/oracle.ps1 -Settings), ohne sie gelten die Vorgaben des Spiels (zeichnet dann in 16 Bit).
+[ -f $OUT/Settings.cfg ] && cp $OUT/Settings.cfg /sg/Settings.cfg
 T0=$(date +%s%3N)
 WINEDEBUG=${WDBG:-err+all,fixme-all} wine explorer /desktop=sacred,1024x768 Sacred.exe >$OUT/wine.log 2>&1 &
 ms() { echo $(( $(date +%s%3N) - T0 )); }

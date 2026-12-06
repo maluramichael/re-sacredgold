@@ -1,0 +1,32 @@
+# S6 (docs/plan.md): wie slice1.txt bis in die Kapelle, aber ohne die Serienbilder des Starts, danach Ruhe und ein
+# Gang nach unten. Mit -Settings .local/game/__support/app/Settings.cfg zeichnet das Original wie bei der
+# GOG-Installation (32 Bit, DETAILLEVEL 2). Szenario für die Vergleichsbilder von sacred_test (s6-gog).
+move 1000 600
+wait 55
+shot p02-menu
+click 512 288
+wait 3
+click 215 380
+wait 2
+click 600 714
+wait 165
+shot p06-traum
+click 370 625
+wait 3
+click 350 462
+wait 3
+click 350 448
+wait 3
+move 1000 600
+wait 1
+shot p09-kapelle
+wait 12
+shot p10-ruhe
+click 420 640
+move 1000 600
+wait 6
+shot p11-gelaufen
+click 150 650
+move 1000 600
+wait 6
+shot p12-draussen
