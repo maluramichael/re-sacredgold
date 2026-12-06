@@ -160,6 +160,7 @@ private:
     // Filme
     std::unique_ptr<MovieScreen> movie_;
     std::deque<std::string> movie_queue_;
+    bool extras_movie_ = false;  // Film im Menü Extras gewählt: spielt immer, auch bei "Intro-Filme überspringen"
 
     // Welt (bleibt über Sitzungen) und Sitzung
     std::unique_ptr<WorldData> world_;
@@ -258,6 +259,7 @@ void GameShell::open_frontend() {
     fe_ = std::make_unique<Frontend>(l, *fonts_, fe_data_);
     fe_->set_assets(assets_.get());
     fe_->set_settings(settings_);
+    fe_->set_original_mode(arg_flag("-original"));
     game_ui_ = std::make_unique<Ui>(*fonts_);
     game_ui_->set_images(&assets_->images());
     hud_images_ = std::make_unique<hud::HudImages>();
@@ -313,7 +315,13 @@ void GameShell::start_movies(const std::vector<int>& cues) {
     std::string why;
     const bool ds = directshow_available(&why);
     if (!ds) log_line("Filme übersprungen: DirectShow nicht verfügbar (%s)", why.c_str());
-    for (int cue : cues) {
+    // "Intro-Filme überspringen": -skipintro oder die Einstellung (Vorgabe an); im Original-Modus (-original) laufen
+    // die Filme wie im Original, nur -skipintro schaltet es dort ein. Filme aus dem Menü Extras spielen immer.
+    const bool skip = arg_flag("-skipintro") || (settings_.skip_intro && !arg_flag("-original"));
+    const std::vector<int> played = skip && !extras_movie_ ? without_intro_cues(cues) : cues;
+    if (played.size() != cues.size()) log_line("Intro-Filme übersprungen (Einstellung oder -skipintro)");
+    extras_movie_ = false;
+    for (int cue : played) {
         if (!ds) break;
         for (const std::string& p : movie_paths(static_cast<MovieCue>(cue), [&](const std::string& rel) {
                  return vfs_.find(rel);
@@ -330,6 +338,7 @@ void GameShell::frame_movie() {
         const std::string p = movie_queue_.front();
         movie_queue_.pop_front();
         movie_ = std::make_unique<MovieScreen>(*r_, *window_);
+        movie_->set_enter_skips(!arg_flag("-original"));
         std::string err;
         if (!movie_->start(p, &err, MovieAudio::Device)) {
             log_line("Film %s übersprungen: %s", p.c_str(), err.c_str());
@@ -442,7 +451,10 @@ void GameShell::frame_menu(const UiInput& in) {
             break;
         }
         case FrontendEvent::Kind::RefreshSessions: net_->refresh_sessions(now_); break;
-        case FrontendEvent::Kind::PlayMovie: flow_.game_movies({int(e.id)}); break;
+        case FrontendEvent::Kind::PlayMovie:
+            extras_movie_ = true;
+            flow_.game_movies({int(e.id)});
+            break;
         }
     }
 }

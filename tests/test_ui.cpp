@@ -699,6 +699,12 @@ SACRED_TEST(ui_options_game_settings) {
     check(b.opt == a.opt, "Werte des Optionsfensters überstehen die Datei");
     const UiSettings c = parse_settings("detail_level = 7\nmap_alpha = 255\nnet_speed = 0\n");
     check(c.opt == GameOptions(), "Werte außerhalb der Grenzen bleiben bei der Vorgabe");
+    // Intro-Filme überspringen: Vorgabe an, wird gespeichert, Fremdwert wird übergangen.
+    check(UiSettings().skip_intro, "Intro-Filme überspringen: Vorgabe an");
+    UiSettings off;
+    off.skip_intro = false;
+    check(!parse_settings(format_settings(off)).skip_intro, "skip_intro = 0 übersteht die Datei");
+    check(parse_settings("skip_intro = 2\n").skip_intro, "skip_intro mit Fremdwert bleibt bei der Vorgabe");
     // Regler: Knauf bei x + 52 + trunc(f * (w - 107) - 15) (Exe 0x75300D), Trefferfläche "-" 37 breit.
     FontCache cache;
     FrontendData data;

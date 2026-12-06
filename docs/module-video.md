@@ -93,7 +93,7 @@ Belegt: das Windows SDK 7.1A enthält kein `qedit.h`. `engine/video/sample_grabb
 ### Bild und Steuerung
 
 - `MovieScreen::draw` zeichnet die Textur (640x480, `create_texture` beim ersten Bild, danach `update_texture`) mit `fit_letterbox` in den Bildspeicher, Filter linear, Mischung opak; Ränder bleiben in der Löschfarbe Schwarz. Gleich für Direct3D 9 und GDI.
-- Überspringen: Esc, Leertaste, linke oder rechte Maustaste wie im Original (`0x6A11DD`); die Eingabetaste nicht mehr (bis 06.12.2026 als eigene Ergänzung, für S1 entfernt). Im Orakel belegt (06.12.2026, `docs/slice.md`, Szenario `logo-skip.txt`): gehaltenes Esc bricht ASCARON ab, ein gehaltener Linksklick OEM; ein kurzer Druck fällt zwischen zwei Abfragen von `GetAsyncKeyState` und wirkt nicht. Eine Taste, die beim Start des Films schon gedrückt ist, zählt erst nach dem Loslassen. Esc schließt das Fenster während der Filme nicht (`Window::set_escape_closes(false)`).
+- Überspringen: Esc, Leertaste, linke oder rechte Maustaste wie im Original (`0x6A11DD`); die Eingabetaste nur außerhalb des Original-Modus (`MovieScreen::set_enter_skips`, Start mit `-original` schaltet sie ab; Original: nein). Im Orakel belegt (06.12.2026, `docs/slice.md`, Szenario `logo-skip.txt`): gehaltenes Esc bricht ASCARON ab, ein gehaltener Linksklick OEM; ein kurzer Druck fällt zwischen zwei Abfragen von `GetAsyncKeyState` und wirkt nicht. Eine Taste, die beim Start des Films schon gedrückt ist, zählt erst nach dem Loslassen. Esc schließt das Fenster während der Filme nicht (`Window::set_escape_closes(false)`).
 - `play_movies`: 0,5 s schwarz vor der Folge (wie `Sleep(500)` bei `0x6A170E`), dann die Filme, danach wartet sie höchstens 1 s, bis die Tasten losgelassen sind (statt die Meldungen 250 ms zu verwerfen wie laut OpenSacred das Original).
 
 ## Messwerte
@@ -171,3 +171,7 @@ Für den Integrations-Agenten:
   InitApp_PlayStartupMovies 0x816D5E l
   ```
 - Einbau ins Spiel (Pakete game und ui): `play_movies(renderer, window, movie_paths(MovieCue::Startup, [&](auto& rel) { return vfs.find(rel); }))` vor dem Hauptmenü; `MovieCue::Intro`, `Act1` bis `Act4`, `Extro`, `UnderworldIntro`, `UnderworldExtro` an den Stellen der Tabelle oben (Skriptbefehle `InfoPlayer` und `GameEnd` im Skript-Host, Extras-Menü). `play_movies` setzt `Window::set_escape_closes(false)` und lässt es so.
+
+## Intro-Filme überspringen (Karte 3429, 06.12.2026)
+
+Eigene Einstellung (Vorgabe von der Auftraggeber für alle Spiele): `skip_intro` in `sacred.ini`, Vorgabe an; Haken "Intro-Filme überspringen" auf der Seite Anzeige des Optionsmenüs und im Launcher; Startschalter `-skipintro` erzwingt sie. Gestrichen werden die Anlässe Startup (Firmenlogos), Intro und Unterwelt-Intro beim neuen Spiel (`without_intro_cues`, `engine/video/movie_table.h`); Kapitelfilme (`act1`) und Abspänne laufen weiter, ebenso Filme, die der Spieler im Menü Extras wählt. Der Original-Modus (`-original`) spielt alle Filme wie das Original; dort schaltet nur `-skipintro` es ein. Test: `ui_options_game_settings`, `video_skip_intro_cues`.

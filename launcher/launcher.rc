@@ -7,7 +7,7 @@
 1 RT_MANIFEST "launcher.manifest"
 1 ICON "../app/sacred.ico"
 
-IDD_LAUNCHER DIALOGEX 0, 0, 440, 406
+IDD_LAUNCHER DIALOGEX 0, 0, 440, 420
 STYLE DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
 CAPTION "re-sacredgold Launcher"
 FONT 9, "Segoe UI", 400, 0, 1
@@ -48,8 +48,9 @@ BEGIN
     LTEXT           "Port", -1, 346, 355, 18, 10
     EDITTEXT        IDC_NETPORT, 366, 353, 60, 14, ES_AUTOHSCROLL | ES_NUMBER
 
-    AUTOCHECKBOX    "Close the launcher when the game starts", IDC_CLOSE_ON_PLAY, 12, 382, 180, 12
-    PUSHBUTTON      "Save", IDC_SAVE, 254, 378, 54, 18
-    DEFPUSHBUTTON   "Play", IDOK, 312, 376, 66, 22
-    PUSHBUTTON      "Exit", IDCANCEL, 382, 378, 46, 18
+    AUTOCHECKBOX    "Skip intro movies (logos at start, intro of a new game)", IDC_SKIP_INTRO, 12, 380, 240, 12
+    AUTOCHECKBOX    "Close the launcher when the game starts", IDC_CLOSE_ON_PLAY, 12, 396, 180, 12
+    PUSHBUTTON      "Save", IDC_SAVE, 254, 392, 54, 18
+    DEFPUSHBUTTON   "Play", IDOK, 312, 390, 66, 22
+    PUSHBUTTON      "Exit", IDCANCEL, 382, 392, 46, 18
 END

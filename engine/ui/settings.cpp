@@ -67,6 +67,7 @@ std::string format_settings(const UiSettings& s) {
                   "ui_scale = %s\n"
                   "ui_integer = %d\n"
                   "music_volume = %d\n"
+                  "skip_intro = %d\n"
                   "renderer = %s\n"
                   "# Mehrspieler: Master-Server der Spielsuche als host:port. Noch festzulegen: leer lassen, dann gibt\n"
                   "# es nur \"Direkt verbinden\" (Option -master host:port geht vor).\n"
@@ -74,7 +75,7 @@ std::string format_settings(const UiSettings& s) {
                   "player_name = %s\n"
                   "net_port = %d\n",
                   s.width, s.height, window_mode_key(s.mode), s.vsync ? 1 : 0, scale, s.ui_integer ? 1 : 0,
-                  s.music_volume, s.renderer.c_str(), s.master_server.c_str(), s.player_name.c_str(), s.net_port);
+                  s.music_volume, s.skip_intro ? 1 : 0, s.renderer.c_str(), s.master_server.c_str(), s.player_name.c_str(), s.net_port);
     std::string out = buf;
     for (const OptKey& k : kOptKeys) out += std::string(k.name) + " = " + std::to_string(s.opt.*k.field) + "\n";
     return out;
@@ -120,6 +121,8 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
             if (parse_int(value, &n) && (n == 0 || n == 1)) s.ui_integer = n != 0;
         } else if (key == "music_volume") {
             if (parse_int(value, &n) && n >= 0 && n <= 100) s.music_volume = n;
+        } else if (key == "skip_intro") {
+            if (parse_int(value, &n) && (n == 0 || n == 1)) s.skip_intro = n != 0;
         } else if (key == "renderer") {
             if (value == "auto" || value == "d3d9" || value == "gdi") s.renderer = value;
         } else if (key == "master_server") {

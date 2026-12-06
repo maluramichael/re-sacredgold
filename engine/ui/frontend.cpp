@@ -30,6 +30,7 @@ enum WidgetId : int {
     kIdOptScale,
     kIdOptMusic,
     kIdOptDisplay,
+    kIdOptSkipIntro,
     kIdOptCtl = 320,  // die Steuerelemente des Optionsfensters: kIdOptCtl + laufende Nummer
     kIdCreditsCancel = 400,
     kIdQuitOk = 500,
@@ -897,14 +898,15 @@ void Frontend::frame_options_boxes(Ui& ui) {
 
 // Eigene Seite: Anzeige-Einstellungen der Engine (Meilenstein 14), im Original gibt es sie nicht.
 void Frontend::frame_options_display(Ui& ui) {
-    ui.fill(RectF{44, 44, 424, 200}, 0x9f000000u);
-    draw_frame(ui, RectF{64, 64, 384, 160});
+    ui.fill(RectF{44, 44, 424, 232}, 0x9f000000u);
+    draw_frame(ui, RectF{64, 64, 384, 192});
     draw_title_bar(ui, 152, 32, 200, "Anzeige");
     TextStyle label = style_font3();
     ui.text("Auflösung", label, 80, 90, TextAlign::Left);
     ui.text("Anzeige", label, 80, 130, TextAlign::Left);
     ui.text("VSync", label, 80, 170, TextAlign::Left);
     ui.text("Oberflächengröße", label, 80, 210, TextAlign::Left);
+    ui.text("Intro-Filme überspringen", label, 80, 250, TextAlign::Left);
 
     std::vector<std::string> res_items;
     for (const auto& rr : option_resolutions()) res_items.push_back(std::to_string(rr.first) + "x" + std::to_string(rr.second));
@@ -914,6 +916,7 @@ void Frontend::frame_options_display(Ui& ui) {
     combo(ui, kIdOptRes, options_resolution_bar(), res_items, combo_res_);
     combo(ui, kIdOptMode, options_mode_bar(), mode_items, combo_mode_);
     tick(ui, kIdOptVsync, options_vsync_tick().x, options_vsync_tick().y, &edit_.vsync);
+    tick(ui, kIdOptSkipIntro, options_skip_intro_tick().x, options_skip_intro_tick().y, &edit_.skip_intro);
     combo(ui, kIdOptScale, options_scale_bar(), scale_items, combo_scale_);
     TextStyle info = style_font7();
     info.color = 0xffd8d0b8u;

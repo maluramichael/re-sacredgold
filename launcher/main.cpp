@@ -531,6 +531,7 @@ void show_settings(HWND dlg) {
     SendMessageW(scale, CB_SETCURSEL, WPARAM(ssel), 0);
     CheckDlgButton(dlg, IDC_INTEGER, s.ui_integer ? BST_CHECKED : BST_UNCHECKED);
     CheckDlgButton(dlg, IDC_VSYNC, s.vsync ? BST_CHECKED : BST_UNCHECKED);
+    CheckDlgButton(dlg, IDC_SKIP_INTRO, s.skip_intro ? BST_CHECKED : BST_UNCHECKED);
     SetDlgItemTextW(dlg, IDC_MASTER, from_ansi(s.master_server).c_str());
     SetDlgItemTextW(dlg, IDC_PLAYER, from_utf8(s.player_name).c_str());
     SetDlgItemInt(dlg, IDC_NETPORT, UINT(s.net_port), FALSE);
@@ -554,6 +555,7 @@ bool read_settings(HWND dlg, UiSettings* out) {
     if (sc >= 0) s.ui_scale = float(SendDlgItemMessageW(dlg, IDC_SCALE, CB_GETITEMDATA, WPARAM(sc), 0)) / 100.0f;
     s.ui_integer = IsDlgButtonChecked(dlg, IDC_INTEGER) == BST_CHECKED;
     s.vsync = IsDlgButtonChecked(dlg, IDC_VSYNC) == BST_CHECKED;
+    s.skip_intro = IsDlgButtonChecked(dlg, IDC_SKIP_INTRO) == BST_CHECKED;
     // Mehrspieler: dieselben Regeln wie beim Lesen von sacred.ini (parse_settings übergeht ungültige Werte).
     const std::wstring wm = trimmed(item_text(dlg, IDC_MASTER)), wp = trimmed(item_text(dlg, IDC_PLAYER));
     std::string master, port;
@@ -821,6 +823,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
             return TRUE;
         case IDC_INTEGER:
         case IDC_VSYNC:
+        case IDC_SKIP_INTRO:
         case IDC_CLOSE_ON_PLAY: g.dirty = true; return TRUE;
         case IDC_SAVE: save_all(dlg); return TRUE;
         case IDOK: play(dlg); return TRUE;

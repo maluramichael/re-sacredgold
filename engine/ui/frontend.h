@@ -167,6 +167,7 @@ public:
     static RectF options_resolution_bar() { return RectF{300, 66, 110, 37}; }
     static RectF options_mode_bar() { return RectF{300, 106, 110, 37}; }
     static RectF options_vsync_tick() { return RectF{416, 146, 35, 36}; }
+    static RectF options_skip_intro_tick() { return RectF{416, 226, 35, 36}; }
     static RectF options_scale_bar() { return RectF{300, 186, 110, 37}; }
     // Eigene Seite "Anzeige" (Auflösung, Modus, VSync, Oberflächengröße): im Original gibt es dafür keinen Platz,
     // der Knopf liegt unter dem Fenster und fehlt im Original-Modus.

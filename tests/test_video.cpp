@@ -57,6 +57,14 @@ LumaStats luma_stats(const Image& img) {
 
 }  // namespace
 
+SACRED_TEST(video_skip_intro_cues) {
+    // "Intro-Filme überspringen": Logos (13), Intro (1) und Unterwelt-Intro (12) fallen weg, Kapitelfilme und
+    // Abspänne bleiben.
+    check(without_intro_cues({13}).empty(), "video: Logos fallen weg");
+    check(without_intro_cues({1}).empty() && without_intro_cues({12}).empty(), "video: beide Intros fallen weg");
+    check(without_intro_cues({1, 3, 2, 11, 12}) == std::vector<int>({3, 2, 11}), "video: Kapitelfilme und Abspänne bleiben");
+}
+
 SACRED_TEST_DATA(video_table) {
     // Nummern des Originals (Sprungtabelle 0x6A1F48, Namenstabelle 0x9DFED0).
     check(movie_names(MovieCue::Intro) == std::vector<std::string>{"INTRO.WMV"}, "video: 1 = INTRO.WMV");

@@ -38,6 +38,8 @@ public:
     void draw();
     void stop();
 
+    // Außerhalb des Original-Modus überspringt auch Enter (das Original: nur Esc, Leertaste, Maustasten).
+    void set_enter_skips(bool on) { enter_skips_ = on; }
     bool skipped() const { return skipped_; }
     bool playing() const { return playing_; }
     const MoviePlayer& player() const { return player_; }
@@ -54,6 +56,7 @@ private:
     int tex_w_ = 0, tex_h_ = 0;
     bool playing_ = false;
     bool skipped_ = false;
+    bool enter_skips_ = false;
     bool armed_ = false;  // alle Tasten zum Überspringen einmal losgelassen
 };
 

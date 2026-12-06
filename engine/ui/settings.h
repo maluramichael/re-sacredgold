@@ -13,6 +13,7 @@
 //   ui_scale     = auto|<faktor>       Höchstfaktor der Oberfläche (make_ui_scale max_scale), auto = einpassen
 //   ui_integer   = 0|1                 Faktor ganzzahlig runden (scharfe Pixel, Grenzen in gfx/viewport.cpp)
 //   music_volume = 0..100
+//   skip_intro   = 1|0                 Intro-Filme überspringen (Vorgabe 1); im Original-Modus (-original) ohne Wirkung
 //   detail_level, map_alpha, sfx_volume, voice_volume, pickup_anim, pickup_auto, sound, sound_quality, auto_track,
 //   autosave, explore_map, violence, fsaa, net_speed: Optionsfenster des Originals (GameOptions)
 //   renderer     = auto|d3d9|gdi
@@ -61,6 +62,7 @@ struct UiSettings {
     float ui_scale = 0;       // 0 = automatisch einpassen, sonst Höchstfaktor
     bool ui_integer = false;
     int music_volume = 80;    // Prozent
+    bool skip_intro = true;   // Intro-Filme überspringen (Logos beim Start, Intro beim neuen Spiel); -skipintro erzwingt
     std::string renderer = "auto";
     std::string master_server = "malura.de:26181";  // Test-Master (Docker auf malura.de); leer: keiner
     std::string player_name;
@@ -76,7 +78,7 @@ struct UiSettings {
     }
     bool operator==(const UiSettings& o) const {
         return width == o.width && height == o.height && mode == o.mode && vsync == o.vsync &&
-               ui_scale == o.ui_scale && ui_integer == o.ui_integer && music_volume == o.music_volume &&
+               ui_scale == o.ui_scale && ui_integer == o.ui_integer && music_volume == o.music_volume && skip_intro == o.skip_intro &&
                renderer == o.renderer && master_server == o.master_server && player_name == o.player_name &&
                net_port == o.net_port && opt == o.opt;
     }

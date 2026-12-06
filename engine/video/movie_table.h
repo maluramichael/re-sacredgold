@@ -53,6 +53,17 @@ std::vector<std::string> movie_paths(MovieCue cue, const Finder& find) {
     return out;
 }
 
+// Einstellung "Intro-Filme überspringen": streicht die Anlässe, die ein Intro sind (Firmenlogos beim Start, Intro
+// und Unterwelt-Intro beim neuen Spiel); Kapitelfilme und Abspänne bleiben. Filme, die der Spieler im Menü Extras
+// selbst wählt, filtert der Aufrufer nicht.
+inline std::vector<int> without_intro_cues(const std::vector<int>& cues) {
+    std::vector<int> out;
+    for (int c : cues)
+        if (c != int(MovieCue::Startup) && c != int(MovieCue::Intro) && c != int(MovieCue::UnderworldIntro))
+            out.push_back(c);
+    return out;
+}
+
 // Die zehn Filme der GOG-Fassung 2.28 (Dateinamen wie auf der Platte), mit den an den Dateien
 // gemessenen Werten (ffprobe 7.1.1, 05.12.2026). Grundlage für Tests und die Prüfansicht.
 struct ShippedMovie {
