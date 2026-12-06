@@ -204,6 +204,12 @@ void skin_meshes(const GrnFile& model, const std::vector<Mat34>& inverse_bind, c
     }
 }
 
+Vec3 vertex_light(const DrawOptions& opt, Vec3 n) {
+    Vec3 c = opt.ambient;
+    for (const DirLight& l : opt.lights) c = c + l.color * (std::max)(0.0f, dot(n, normalize(l.to_light)));
+    return {(std::min)(1.0f, c.x), (std::min)(1.0f, c.y), (std::min)(1.0f, c.z)};
+}
+
 DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup& textures,
                               const DrawOptions& opt) const {
     DrawStats st;
@@ -214,8 +220,6 @@ DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup
     rs.focal_x = rs.focal_y / aspect;
     rs.near_z = cam.near_z;
     rs.alpha_ref = opt.alpha_ref;
-    // Zum Licht hin im Kameraraum (X rechts, Y oben, Z zum Betrachter): -(1, -3, -1)/sqrt(11).
-    const Vec3 to_light = normalize(Vec3{-1.0f, 3.0f, 1.0f});
 
     for (const GrnPass& pass : model_.passes) {
         const GrnMesh& mesh = model_.meshes[pass.mesh];
@@ -254,7 +258,7 @@ DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup
                                  : Vec3{};
                     if (length(n) < 0.5f) n = face;  // Normale der Länge 0 (868 im Spiel): Dreiecksnormale
                     const Vec3 nv = normalize(view.transform_vector(n));
-                    v[c].light = (std::min)(1.0f, opt.ambient + (std::max)(0.0f, dot(nv, to_light)));
+                    v[c].light = vertex_light(opt, nv);
                 }
             }
             st.pixels += draw_triangle(rt, rs, v[0], v[1], v[2]);

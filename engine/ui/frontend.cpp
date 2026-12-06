@@ -38,8 +38,6 @@ enum WidgetId : int {
 };
 
 // Farben der Figuren der Heldenwahl über dem Bild des Software-Rasterers (siehe frame_hero).
-constexpr uint32_t kFigureLitTint = 0xff87abcfu;   // (135, 171, 207)
-constexpr uint32_t kFigureDarkTint = 0xff101519u;  // (16, 21, 25)
 
 bool is_number(const std::string& s) {
     if (s.empty()) return false;
@@ -635,15 +633,12 @@ void Frontend::frame_hero(Ui& ui) {
         ui.image(assets_->background(bg).tex, RectI{0, 0, 1024, 768}, RectF{0, 0, 1024, 768});
         std::vector<bool> lit(figs.size(), false);
         for (size_t k = 0; k < figs.size(); ++k) lit[k] = int(k) == hovered || int(k) == chosen_;
-        TextureId lit_tex = 0, dark_tex = 0;
+        TextureId figures_tex = 0;
         int tw = 0, th = 0;
         const int target_h = (std::min)(1080, int(std::lround(768.0f * ui.scale().scale)));
-        assets_->render_figures(hero_uw_, clock_, lit, target_h, &lit_tex, &dark_tex, &tw, &th);
-        // Die Figuren stehen dunkel, nur die unter der Maus und die gewählte leuchten (menus.md). Farben am
-        // Bild des Originals 2.28 gemessen (docs/module-ui.md, Abgleich mit Bildern): beleuchtet kühler und
-        // dunkler als das Licht von engine/model, je Kanal etwa (0,53, 0,67, 0,81); dunkel etwa 0,12 davon.
-        if (dark_tex) ui.image(dark_tex, RectI{0, 0, tw, th}, RectF{0, 0, 1024, 768}, kFigureDarkTint);
-        if (lit_tex) ui.image(lit_tex, RectI{0, 0, tw, th}, RectF{0, 0, 1024, 768}, kFigureLitTint);
+        // Nur die Figur unter der Maus und die gewählte stehen im zweiten Licht (hero_figures.cpp).
+        assets_->render_figures(hero_uw_, clock_, lit, target_h, &figures_tex, &tw, &th);
+        if (figures_tex) ui.image(figures_tex, RectI{0, 0, tw, th}, RectF{0, 0, 1024, 768});
     }
     const int info = hovered >= 0 ? hovered : chosen_;
     if (info >= 0 && !original_mode_) draw_hero_info(ui, info);  // eigene Ergänzung, im Original-Modus aus

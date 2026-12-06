@@ -85,7 +85,7 @@ public:
     size_t loaded() const;
     void update(double seconds);
     // Zeichnet jede Figur in lit oder dark (je nach lit_flag); beide Ziele vorher leeren.
-    void render(RenderTarget& lit, RenderTarget& dark, const std::vector<bool>& lit_flag);
+    void render(RenderTarget& rt, const std::vector<bool>& lit_flag);
 
 private:
     const ModelPak& models_;

@@ -191,32 +191,26 @@ void FrontendAssets::enable_figures(const ModelPak* models, TextureLookup* textu
 }
 
 void FrontendAssets::render_figures(bool gold, double seconds, const std::vector<bool>& lit, int target_h,
-                                    TextureId* lit_tex, TextureId* dark_tex, int* tex_w, int* tex_h) {
-    *lit_tex = *dark_tex = 0;
+                                    TextureId* tex, int* tex_w, int* tex_h) {
+    *tex = 0;
     if (!models_ || !lookup_ || !items_) return;
     std::unique_ptr<HeroFigures>& f = figures_[gold ? 1 : 0];
     if (!f) f = std::make_unique<HeroFigures>(*models_, *lookup_, *items_, gold ? figures_gold() : figures_sacred());
     const int h = target_h < 64 ? 64 : target_h;
     const int w = int(std::lround(float(h) * FigureCamera::target_aspect()));
     if (w != rt_w_ || h != rt_h_) {
-        rt_lit_.resize(w, h);
-        rt_dark_.resize(w, h);
-        if (lit_tex_) r_.destroy_texture(lit_tex_);
-        if (dark_tex_) r_.destroy_texture(dark_tex_);
-        lit_tex_ = dark_tex_ = 0;
+        rt_.resize(w, h);
+        if (figures_tex_) r_.destroy_texture(figures_tex_);
+        figures_tex_ = 0;
         rt_w_ = w;
         rt_h_ = h;
     }
-    rt_lit_.clear(0);
-    rt_dark_.clear(0);
+    rt_.clear(0);
     f->update(seconds);
-    f->render(rt_lit_, rt_dark_, lit);
-    if (!lit_tex_) lit_tex_ = r_.create_texture(rt_lit_.color);
-    else r_.update_texture(lit_tex_, rt_lit_.color);
-    if (!dark_tex_) dark_tex_ = r_.create_texture(rt_dark_.color);
-    else r_.update_texture(dark_tex_, rt_dark_.color);
-    *lit_tex = lit_tex_;
-    *dark_tex = dark_tex_;
+    f->render(rt_, lit);
+    if (!figures_tex_) figures_tex_ = r_.create_texture(rt_.color);
+    else r_.update_texture(figures_tex_, rt_.color);
+    *tex = figures_tex_;
     *tex_w = w;
     *tex_h = h;
 }

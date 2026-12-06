@@ -72,10 +72,9 @@ public:
     // Figuren der Heldenwahl (gold: Tabelle der Exe, sonst die sechs des ersten Spiels).
     void enable_figures(const ModelPak* models, TextureLookup* textures, const ItemTable* items);
     bool figures_available() const { return models_ != nullptr; }
-    // Rendert die Figuren in zwei Bilder der Höhe target_h (Breite nach FigureCamera::target_aspect) und lädt
-    // sie hoch; lit_tex zeigt die beleuchteten, dark_tex die übrigen (vom Aufrufer abgedunkelt).
-    void render_figures(bool gold, double seconds, const std::vector<bool>& lit, int target_h, TextureId* lit_tex,
-                        TextureId* dark_tex, int* tex_w, int* tex_h);
+    // Rendert die Figuren in ein Bild der Höhe target_h (Breite nach FigureCamera::target_aspect) und lädt es
+    // hoch; lit sagt je Figur, ob sie im zweiten Licht steht.
+    void render_figures(bool gold, double seconds, const std::vector<bool>& lit, int target_h, TextureId* tex, int* tex_w, int* tex_h);
 
 private:
     Picture upload(const Image& img);
@@ -94,8 +93,8 @@ private:
     TextureLookup* lookup_ = nullptr;
     const ItemTable* items_ = nullptr;
     std::unique_ptr<HeroFigures> figures_[2];
-    RenderTarget rt_lit_, rt_dark_;
-    TextureId lit_tex_ = 0, dark_tex_ = 0;
+    RenderTarget rt_;
+    TextureId figures_tex_ = 0;
     int rt_w_ = 0, rt_h_ = 0;
 };
 

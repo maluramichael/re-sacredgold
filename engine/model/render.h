@@ -46,16 +46,26 @@ struct Camera {
     Mat34 view() const;
 };
 
+// Gerichtetes Licht im Kameraraum (X rechts, Y oben, Z zum Betrachter).
+struct DirLight {
+    Vec3 to_light{0, 0, 1};  // zum Licht hin, Länge egal
+    Vec3 color{0, 0, 0};     // 0: aus
+};
+
 struct DrawOptions {
-    // Licht nach OpenSacred docs/re/drawing.md "The models' light": gerichtetes weißes Licht entlang
-    // (1, -1, -3)/sqrt(11) im Bildraum (von links, vom Betrachter, von oben), Umgebungsanteil 0,8 (Kreaturen 0,3)
-    // mal Material-Umgebung 0,7, Material-Streulicht 1.
-    float ambient = 0.56f;
+    // Licht je Ecke wie die feste Pipeline von Direct3D 7: min(1, ambient + Summe color * max(0, N*L)).
+    // Vorgabe nach OpenSacred docs/re/drawing.md "The models' light": weißes Licht entlang (1, -1, -3)/sqrt(11) im
+    // Bildraum (von links, vom Betrachter, von oben), Umgebungsanteil 0,8 (Kreaturen 0,3) mal Material-Umgebung 0,7.
+    Vec3 ambient{0.56f, 0.56f, 0.56f};
+    DirLight lights[2] = {{{-1, 3, 1}, {1, 1, 1}}, {}};
     bool lighting = true;
     bool draw_color_passes = false;  // Durchgänge mit reinem Farbmaterial (Hilfsgeometrie) mitzeichnen
     bool skeleton = false;           // Knochen als Linien
     uint8_t alpha_ref = 0x40;        // Alphatest wie die Sprites des Spiels (OpenSacred docs/re/drawing.md)
 };
+
+// Licht einer Ecke mit der Normale n (Kameraraum, Länge 1), Kanäle 0..1.
+Vec3 vertex_light(const DrawOptions& opt, Vec3 n);
 
 struct DrawStats {
     uint32_t passes = 0, triangles = 0, pixels = 0, missing_textures = 0;

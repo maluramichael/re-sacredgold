@@ -1,6 +1,6 @@
 #pragma once
 // Kleiner Software-Rasterizer für die Modellansicht: Dreiecke mit perspektivisch richtiger Textur,
-// Z-Puffer (1/w, größer ist näher), Alphatest und Alphamischung, Helligkeit je Ecke (Gouraud).
+// Z-Puffer (1/w, größer ist näher), Alphatest und Alphamischung, Licht je Ecke (RGB, Gouraud).
 // Bewusst unabhängig von engine/gfx (eigenes Paket); zeichnet in ein core/Image.
 #include <cstdint>
 #include <vector>
@@ -27,7 +27,7 @@ public:
 struct ModelVertex {
     Vec3 view;
     float u = 0, v = 0;
-    float light = 1;  // Helligkeit 0..1
+    Vec3 light{1, 1, 1};  // Licht je Kanal (RGB) 0..1
 };
 
 struct ModelRasterState {

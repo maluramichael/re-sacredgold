@@ -389,3 +389,14 @@ SACRED_TEST(model_equipment_math) {
           "hung_world: Steckdose liegt auf dem Trägerknochen, die Haut-Matrix trägt keinen Maßstab");
     check(hung_world(sword, bind, "Bone_weapon_01", host, hw, "Fehlt").empty(), "hung_world: fehlender Trägerknochen gibt leer");
 }
+
+SACRED_TEST(model_vertex_light) {
+    DrawOptions o;
+    o.ambient = Vec3{0.1f, 0.2f, 0.3f};
+    o.lights[0] = {{0, 0, 2}, {0.5f, 0.5f, 1.0f}};
+    o.lights[1] = {{1, 0, 0}, {1, 1, 1}};
+    const Vec3 front = vertex_light(o, Vec3{0, 0, 1}), away = vertex_light(o, Vec3{0, 0, -1});
+    check(std::fabs(front.x - 0.6f) < 1e-5f && std::fabs(front.y - 0.7f) < 1e-5f && front.z == 1.0f,
+          "Licht je Kanal: Umgebung plus Richtungslicht, bei 1 gekappt");
+    check(away.x == 0.1f && away.z == 0.3f, "abgewandte Normale behält nur die Umgebung");
+}

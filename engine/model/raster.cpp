@@ -31,7 +31,8 @@ void RenderTarget::clear_gradient(uint32_t top, uint32_t bottom) {
 namespace {
 
 struct ScreenVertex {
-    float x, y, iw, u, v, l;  // u, v, l bereits mit 1/w multipliziert
+    float x, y, iw, u, v;
+    Vec3 l;  // u, v, l bereits mit 1/w multipliziert
 };
 
 inline uint32_t texel(const Image& img, int x, int y) {
@@ -104,7 +105,7 @@ uint32_t fill(RenderTarget& rt, const ModelRasterState& st, const ScreenVertex& 
             const size_t idx = size_t(y) * size_t(W) + size_t(x);
             if (iw <= rt.depth[idx]) continue;
             const float wv = 1.0f / iw;
-            const float light = (w0 * a.l + w1 * b.l + w2 * c.l) * wv;
+            const Vec3 light = (a.l * w0 + b.l * w1 + c.l * w2) * wv;
             uint32_t col = st.flat_color;
             if (st.texture && !st.texture->empty()) {
                 const float u = (w0 * a.u + w1 * b.u + w2 * c.u) * wv;
@@ -113,9 +114,8 @@ uint32_t fill(RenderTarget& rt, const ModelRasterState& st, const ScreenVertex& 
             }
             const uint32_t alpha = col >> 24;
             if (alpha <= st.alpha_ref) continue;
-            const float l = std::clamp(light, 0.0f, 1.0f);
-            const uint32_t r = uint32_t(float((col >> 16) & 255) * l), g = uint32_t(float((col >> 8) & 255) * l),
-                           bl = uint32_t(float(col & 255) * l);
+            auto lit = [](uint32_t c8, float l) { return uint32_t(float(c8 & 255) * std::clamp(l, 0.0f, 1.0f)); };
+            const uint32_t r = lit(col >> 16, light.x), g = lit(col >> 8, light.y), bl = lit(col, light.z);
             uint32_t& dst = rt.color.pixels[idx];
             if (alpha >= 255) {
                 dst = 0xff000000u | r << 16 | g << 8 | bl;

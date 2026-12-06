@@ -247,7 +247,20 @@ void HeroFigures::update(double seconds) {
     }
 }
 
-void HeroFigures::render(RenderTarget& lit, RenderTarget& dark, const std::vector<bool>& lit_flag) {
+// Licht der Figuren (Karte 3432, an der Exe): zwei Richtungslichter, die 0x6F1250 je Figur anlegt, Material-
+// Streulicht 1 und -Umgebung 0,7 (0x642910). Licht A brennt immer (Gegenlicht von oben, hinten, rechts) und hat als
+// einziges Umgebungsanteil (0,1 mal seine Farbe); Licht B (von oben vorn) schaltet 0x6F1B30 nur für die Figur unter
+// der Maus und die gewählte zu (0x642FD0 mit Faktor 1 oder 0). Eine Tönung gibt es nicht.
+static DrawOptions figure_light(bool lit) {
+    const Vec3 a{0.60f, 0.90f, 1.0f}, b{0.65f, 0.80f, 1.0f};
+    DrawOptions opt;
+    opt.ambient = a * 0.07f;
+    opt.lights[0] = {{0.408f, 0.790f, -0.456f}, a};
+    opt.lights[1] = {{0.0f, 0.748f, 0.664f}, lit ? b : Vec3{}};
+    return opt;
+}
+
+void HeroFigures::render(RenderTarget& rt, const std::vector<bool>& lit_flag) {
     // Die Welt des Originals ist linkshändig (X rechts, Y zur Kamera, Z oben). Der Rasterer der Modelle ist
     // rechtshändig: X wird gespiegelt (X' = -X), dann blickt die Blickrechnung von Camera nach rechts zu -X'.
     // Statt das Modell zu drehen, wird die Kamera in den Modellraum gelegt (gleiches Bild).
@@ -267,11 +280,10 @@ void HeroFigures::render(RenderTarget& lit, RenderTarget& dark, const std::vecto
         cam.up = Vec3{0, 0, 1};
         cam.fov_y = FigureCamera::kAngleDeg * 0.75f * kDeg;
         cam.near_z = FigureCamera::kNear;
-        DrawOptions opt;
-        const bool is_lit = k < lit_flag.size() && lit_flag[k];
-        inst->draw(is_lit ? lit : dark, cam, textures_, opt);
+        const DrawOptions opt = figure_light(k < lit_flag.size() && lit_flag[k]);
+        inst->draw(rt, cam, textures_, opt);
         if (k < pieces_.size())
-            for (const Piece& pc : pieces_[k]) pc.model->draw(is_lit ? lit : dark, cam, textures_, opt);
+            for (const Piece& pc : pieces_[k]) pc.model->draw(rt, cam, textures_, opt);
     }
 }
 
