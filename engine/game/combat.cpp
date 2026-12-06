@@ -120,12 +120,24 @@ bool Combat::come_on_runs(rules::Random& r, int creature_class) {
     return run;
 }
 
-// Todesbewegung (fight.md "The bodies' end", 0x53EF90): 174 bei rand() % 100 + 1 >= 20 (>= 50 ohne Platz 228),
-// sonst 173; hat das Modell 228, gilt sie in fünf von sechs Würfen. Die Plätze 229 bis 233 fehlen.
+// Todesbewegung (selbst gelesen, 0x53EF90..0x53F2B5): 174 bei rand() % 100 + 1 >= 20 (>= 50 ohne Platz 228),
+// sonst 173; hat das Modell 228, gilt sie in fünf von sechs Würfen, dann folgt rand() & 1 und bei 1 noch
+// rand() % 5 für einen der Plätze 229 bis 233 (die Plätze selbst sind nicht nachgebaut, es bleibt 228).
 int Combat::death_clip_slot(rules::Random& r, bool has_228) {
     int slot = r.next() % 100 + 1 >= (has_228 ? 20 : 50) ? 174 : 173;
-    if (has_228 && r.next() % 6 != 0) slot = 228;
+    if (has_228 && r.next() % 6 != 0) {
+        slot = 228;
+        if (r.next() & 1) r.next();
+    }
     return slot;
+}
+
+// Wer beim Tod eine Blutfontäne würfeln kann (0x4281F0, effects.md "The blood fountain"): nicht die Klasse 5, nicht
+// die Teilesätze 3 und 4 (Items.pak +0x6F), nicht die Helden 1 bis 7 und die Typen der Liste (Daten der Quelle).
+bool Combat::bleeds(int32_t t, int creature_class, int gib_set) {
+    if (creature_class == 5 || gib_set == 3 || gib_set == 4) return false;
+    return !((t >= 1 && t <= 7) || t == 46 || t == 52 || t == 53 || t == 55 || t == 63 || t == 74 || t == 88 ||
+             (t >= 100 && t <= 103) || t == 125 || t == 126 || t == 130 || t == 700 || t == 706);
 }
 
 Combat::Combat(GameSession& s, uint32_t seed) : s_(s), random_(seed) {
@@ -201,6 +213,15 @@ void Combat::update_weapon() {
 bool Combat::holds_weapon(uint32_t type) const {
     const GameData& g = s_.data();
     return type != 0 && type < g.items.size() && g.items[type].category() == rules::cat::Weapon;
+}
+
+// Mit dem Start der Todesbewegung (0x53F38F): rand() % 101 für die Blutfontäne. Gezeichnet wird sie nicht (im
+// Original nur mit "Darstellung von Gewalt").
+void Combat::roll_blood(int32_t type) {
+    const GameData& g = s_.data();
+    const CreatureRecord* rec = g.creatures.find(uint32_t(type));
+    const int gib = type > 0 && size_t(type) < g.items.size() ? g.items[size_t(type)].gib_set() : 0;
+    if (bleeds(type, rec ? rec->creature_class : 0, gib)) random_.next();
 }
 
 void Combat::index_creatures() const {
@@ -787,6 +808,7 @@ void Combat::kill(Creature& c, CreatureFight& f) {
     // Die Sterbeaktion würfelt ihre Bewegung erst, nachdem Beute und Erfahrung vergeben sind (0x533BA8, 0x53ECA0).
     f.death_slot = death_clip_slot(random_, timing(c.type, FightMotion::Death, 0, 228).valid);
     f.death_len = timing(c.type, FightMotion::Death, 0, f.death_slot).duration;
+    roll_blood(c.type);
 }
 
 // Beute, dann Erfahrung (0x533BA8, items.md "Who drops"): die Beute rechnet noch mit der Stufe vor dem Aufstieg.
@@ -846,6 +868,7 @@ void Combat::hero_dies() {
     const int32_t ht = int32_t(s_.hero_setup().hero_class);
     hero_.death_slot = death_clip_slot(random_, timing(ht, FightMotion::Death, 0, 228).valid);
     hero_.death_len = timing(ht, FightMotion::Death, 0, hero_.death_slot).duration;
+    roll_blood(ht);
     s_.game().stop();
     // Goldverlust (0x53E4A8): 1/20 Bronze .. 1/2 Niob.
     HeroInventory& inv = s_.character().inventory();
@@ -990,6 +1013,9 @@ void Combat::creature_start_strike(Creature& c, CreatureFight& f, bool chained) 
     f.hit_at = double(m.hit > 0 ? m.hit : 0.5f) * f.strike_len;  // Kreaturen: ein Treffer je Schlag
     f.hit_done = false;
     f.chained = chained;
+    // Parade (0x4E4ECF..0x4E4EED): jede Kreatur würfelt am Anfang eines Schlags ohne Kette rand() & 3; bei 1 pariert
+    // sie, wenn der Held selbst kämpft und ihr Modell den Abwehrplatz hat (die Abwehr selbst ist nicht nachgebaut).
+    if (!chained) random_.next();
     f.phase = CreatureFight::Phase::Strike;
     f.phase_time = 0;
     f.hit_clip = -1;

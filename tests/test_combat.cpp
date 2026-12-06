@@ -163,10 +163,15 @@ SACRED_TEST(combat_exe_rolls) {
         rules::Random h(s), i(s);
         const int with = game::Combat::death_clip_slot(h, true);
         const int base = i.next() % 100 + 1 >= 20 ? 174 : 173;
-        death = death && with == (i.next() % 6 != 0 ? 228 : base) && h.state() == i.state();
+        const bool other = i.next() % 6 != 0;
+        if (other && (i.next() & 1)) i.next();
+        death = death && with == (other ? 228 : base) && h.state() == i.state();
     }
+    check(game::Combat::bleeds(76, 8, 0) && game::Combat::bleeds(8, 1, 0) && !game::Combat::bleeds(1, 1, 0) &&
+              !game::Combat::bleeds(32, 5, 0) && !game::Combat::bleeds(52, 10, 0) && !game::Combat::bleeds(76, 8, 3),
+          "Blutfontäne: Goblin und Zwerg ja; Seraphim, Untote, Drachen, Teilesatz 3 nein (0x4281F0)");
     check(gait, "Herankommen: rand() % 11 > 3, dann rand() % 3 != 0 außer für Klasse 5");
-    check(death, "Todesbewegung: Schwelle 50 ohne Platz 228, sonst 20 und 228 in fünf von sechs");
+    check(death, "Todesbewegung: Schwelle 50 ohne Platz 228, sonst 20, 228 in fünf von sechs mit ihren Folgewürfen");
 }
 
 SACRED_TEST(combat_reach_sizes) {

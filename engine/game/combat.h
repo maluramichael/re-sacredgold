@@ -235,6 +235,8 @@ public:
     // Würfe beim Herankommen (Lauf oder Gang, 0x4E13CD, 0x4E2130) und für die Todesbewegung (0x53EF90).
     static bool come_on_runs(rules::Random& r, int creature_class);
     static int death_clip_slot(rules::Random& r, bool has_228);
+    // Kann der Typ beim Tod eine Blutfontäne würfeln (0x4281F0)?
+    static bool bleeds(int32_t type, int creature_class, int gib_set);
 
 private:
     Creature* creature(uint32_t id);
@@ -252,6 +254,7 @@ private:
     void kill(Creature& c, CreatureFight& f);
     void reward(Creature& c, const CreatureFight& f, const CreatureRecord& rec);
     bool holds_weapon(uint32_t type) const;
+    void roll_blood(int32_t type);
     void hero_dies();
     void respawn();
     const rules::CombatBlock& hero_block() const;
