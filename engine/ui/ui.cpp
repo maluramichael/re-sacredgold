@@ -122,7 +122,11 @@ void Ui::piece(int index, float x, float y, float w, float h, uint32_t color, Bl
     if (!tex) return;
     if (w <= 0) w = p->width();
     if (h <= 0) h = p->height();
-    const RectF s = scale_.place(RectF{x, y, w, h});
+    // Gespiegelte Stücke (rechts < links bzw. unten < oben) liegen im Orakel (slice1a p04, Rahmen der Heldenwahl) einen
+    // Pixel weiter rechts bzw. unten als ihre Rechtecke: gemessen, Fehler der Randstreifen 25 auf 14 bzw. 23 auf 9
+    // (Verschiebung 1 war bei 0,5 und 1,5 schlechter oder gleich); Ursache in der Exe nicht gelesen.
+    const float mirror_x = p->r < p->l ? 1.0f : 0.0f, mirror_y = p->b < p->t ? 1.0f : 0.0f;
+    const RectF s = scale_.place(RectF{x + mirror_x, y + mirror_y, w, h});
     // Texturkoordinaten wie das Original: links/256 .. (rechts + 1)/256 + 1/512; gespiegelt, wenn rechts < links.
     const float u0 = p->l / 256.0f, v0 = p->t / 256.0f;
     const float u1 = (p->r + 1) / 256.0f + 1.0f / 512.0f, v1 = (p->b + 1) / 256.0f + 1.0f / 512.0f;

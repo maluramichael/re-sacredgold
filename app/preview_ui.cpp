@@ -118,6 +118,7 @@ int preview_menu(const Options& opt, const Vfs& vfs) {
     Frontend fe(look, fonts, data);
     fe.set_assets(&assets);
     fe.set_settings(settings);
+    fe.set_original_mode(arg_flag("-original"));
 
     Screen start = Screen::Main;
     if (const char* s = arg_value("-screen")) {

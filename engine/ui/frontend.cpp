@@ -613,7 +613,7 @@ void Frontend::frame_hero(Ui& ui) {
         if (lit_tex) ui.image(lit_tex, RectI{0, 0, tw, th}, RectF{0, 0, 1024, 768}, kFigureLitTint);
     }
     const int info = hovered >= 0 ? hovered : chosen_;
-    if (info >= 0) draw_hero_info(ui, info);
+    if (info >= 0 && !original_mode_) draw_hero_info(ui, info);  // eigene Ergänzung, im Original-Modus aus
 
     // Tafel (menus.md "The choice of the hero", dort am Code belegt): Füllung schwarz Alpha 159 über
     // (300, 563)-(723, 730), Rahmen um (320, 583)-(703, 710), Trennleiste auf Zeile 683 ab Spalte 300.

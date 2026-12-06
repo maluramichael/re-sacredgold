@@ -218,6 +218,60 @@ SACRED_TEST_DATA(ui_startup_loading_vs_oracle) {
                         "Schriftzug " + std::to_string(text_bad) + ")");
 }
 
+SACRED_TEST_DATA(ui_hero_frame_vs_oracle) {
+    // Rahmen der Tafel der Heldenwahl gegen das Orakel (slice1a p04, Seraphim gewählt, 1024 x 768): die Stücke
+    // der Randstreifen liegen auf den Pixeln des Originals (Wasser dahinter bewegt sich, daher Anteil statt 0).
+    const char* env = std::getenv("SACRED_ORACLE");
+    const std::string oracle = path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"),
+                                         "slice1a/p04-seraphim.png");
+    check(file_exists(oracle), "Orakel-Bild vorhanden: " + oracle);
+    if (!file_exists(oracle)) return;
+    const Image want = load_image_file(oracle);
+    fonts_registered(game_dir);
+    const GameData& gd = game_data(game_dir);
+    Vfs vfs(game_dir, "");
+    TextureArchive tex(path_join(game_dir, "PAK/texture.pak"));
+    SoftRenderer soft(1024, 768);
+    FrontendAssets assets(vfs, soft, tex);
+    FontCache cache;
+    FrontendData data;
+    data.texts = &gd.texts;
+    data.heroes = &gd.heroes;
+    Frontend fe(Look::Underworld, cache, data);
+    fe.set_original_mode(true);
+    fe.set_assets(&assets);
+    fe.open_hero(true, true);
+    fe.choose_hero(1);
+    Image got;
+    for (int i = 0; i < 3; ++i) {
+        UiInput in;
+        in.dt = 0.02;
+        soft.begin_frame(0xff000000u);
+        fe.frame(&soft, 1024, 768, in);
+        soft.end_frame(&got);
+    }
+    struct Strip {
+        const char* name;
+        int x0, y0, x1, y1;
+    };
+    // Die Randstreifen mit den gespiegelten Stücken (rechts, unten) und ihre Gegenseiten.
+    const Strip strips[] = {{"links", 283, 560, 300, 720}, {"rechts", 725, 560, 742, 720},
+                            {"oben", 300, 538, 720, 556}, {"unten", 300, 725, 720, 750}};
+    for (const Strip& s : strips) {
+        int bad = 0, total = 0;
+        for (int y = s.y0; y < s.y1; ++y)
+            for (int x = s.x0; x < s.x1; ++x) {
+                const uint32_t a = got.at(x, y), b = want.at(x, y);
+                int d = 0;
+                for (int k = 0; k < 24; k += 8) d = (std::max)(d, std::abs(int((a >> k) & 0xff) - int((b >> k) & 0xff)));
+                ++total;
+                bad += d > 40 ? 1 : 0;
+            }
+        check(bad * 100 < total * 10, std::string("Rahmen ") + s.name + ": höchstens 10 % Pixel weichen ab (" +
+                                          std::to_string(bad * 100 / total) + " %)");
+    }
+}
+
 SACRED_TEST_DATA(ui_bmp_loading) {
     // OpenSacred docs/02 §11: 1024x768, 24 Bit, Zeilen von unten.
     const char* files[] = {"PAK/loading0.bmp", "PAK/loading1.bmp", "PAK/LoadingUW00.bmp",
