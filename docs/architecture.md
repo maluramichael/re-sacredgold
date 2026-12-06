@@ -1,0 +1,99 @@
+# Architecture
+
+A C++17 engine for Sacred Gold (patch 2.28) that reads the original game data. Win32 only, built with the `v141_xp` toolset so it runs on Windows XP. No code from the original executable, no hooks, none of its DLLs. Notes per subsystem are in `docs/module-*.md` (German), with what is verified on the data and what is still a guess.
+
+## Build targets
+
+| Target | Directory | Output |
+|---|---|---|
+| `sacred_engine` (static library) | `engine/` | everything reusable and testable |
+| `sacred` | `app/` | the game: wires the engine to a window, input, the menus and the session |
+| `sacred_test` | `tests/` | all tests; cases that need game data take the game folder as argument |
+| launcher | `launcher/` | settings and mod manager, writes `sacred.ini` |
+| setup | `setup/` | installer, checks the GOG installation by SHA256 |
+| master server | `master_server/` | session list for multiplayer, also builds on Linux |
+
+Sources are collected by glob, so a new file needs no project change. Warnings are errors (`/W4 /WX`).
+
+## Layers
+
+An arrow means "includes". Lower layers never include upper ones.
+
+```
+app          game_shell, save_play, net_play, interact_view, combat_view, display, previews
+  |
+presentation hud, scene, ui, flow
+  |
+play         interact, game, rules
+  |
+data         gamedata, world, script, model, assets, mods
+  |
+base         core, platform, gfx, audio, video, net
+```
+
+### Base
+
+| Module | Contents |
+|---|---|
+| `core` | bytes, files, log, images, inflate, background mode |
+| `platform` | the window, keys, mouse (the only place with a window procedure) |
+| `gfx` | renderer interface, Direct3D 9 and GDI back ends, viewport and UI scaling |
+| `audio` | DirectSound mixer, streams, sound bank |
+| `video` | movies through DirectShow, movie table of the original |
+| `net` | own UDP protocol, session list client (no dependency on the rest) |
+
+### Data
+
+| Module | Contents |
+|---|---|
+| `assets` | PAK container, textures, virtual file system with mod overlays, PE resources |
+| `mods` | mod folders, load order, conflicts |
+| `gamedata` | string table, items, creatures, weapons, motions, balance, hero templates |
+| `world` | sectors, cells, floor, statics, minimap data |
+| `model` | Granny 1.2b reader, animation, skinning, software rasterizer, equipment attachment |
+| `script` | NetScript bytecode: reader, disassembler, assembler, interpreter |
+
+### Play (no rendering, no Windows headers where possible)
+
+| Module | Contents |
+|---|---|
+| `rules` | character values, hit and damage, experience, loot, prices, random numbers as the original |
+| `game` | session, hero, creature population, AI, combat, path finding (A* and the original's search), script host, saved state |
+| `interact` | talking, containers, doors, ground items, quest log, and their part of the saved state |
+
+### Presentation
+
+| Module | Contents |
+|---|---|
+| `ui` | fonts, widgets built from the original's interface images, all menu screens (main menu, hero choice, options, saves window, in-game menu, loading), settings file |
+| `scene` | world drawing: terrain, sprites, models of creatures, texture pages, streaming |
+| `hud` | the bar, portrait, inventory, statistics, tooltips, mouse cursor |
+| `flow` | session states (logos, menu, loading, movie, game, in-game menu), test scripts, save files on disk |
+
+## Data flow of a frame
+
+1. `platform` delivers input; `app/game_shell` turns it into `UiInput` or the test script supplies it.
+2. `flow` holds the state. Menus: `ui::Frontend` draws and returns events (`FrontendEvent`), the shell acts on them.
+3. In game: `game::GameSession` advances (AI, combat, scripts), `interact` runs the hero's actions.
+4. `scene` collects and draws the world, `hud` draws the interface on top, both through `gfx`.
+
+## Data flow of a new game and of a load
+
+New game: hero choice, `game::GameSession` loads in steps (data, script tree, start script, sectors), `interact` listens to the start script, `scene` preloads models. A load does the same with the seed and hero of the save, then writes the saved state over the fresh session (`interact::load_game`), without films.
+
+## Original mode
+
+The engine's own additions (any resolution, extra options page, class values in the hero choice, A* path finding, skipping movies) can be switched off: setting `original_mode` or `-original`. Frames in this mode are compared against frames of the original (`tools/oracle/`, `docs/slice.md`), see `docs/plan.md`.
+
+## Where to put new code
+
+- Behaviour of the original goes into `game`, `rules` or `interact`, with the address in the executable or the data that shows it.
+- Drawing of a window goes into `ui` (menus) or `hud` (in game), not into `app`.
+- `app` only connects modules. A feature that needs its own state there gets its own class (`save_play`, `net_play`).
+- Shared code moves down a layer instead of being copied.
+
+## Known weak spots
+
+- `app/game_shell.cpp` still mixes menu events, session loading, rendering of a game frame and the test script driver. The next candidates to move out are the script driver and the game frame.
+- `ui/frontend.cpp` holds several screens in one file; saves and multiplayer already have their own files, the hero choice and options should follow.
+- Two model drawing paths exist: `model::ModelInstance` (hero choice, previews, software rasterizer) and `scene::SceneModel` (world). Equipment is attached only in the first.
