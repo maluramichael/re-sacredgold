@@ -1,0 +1,35 @@
+# Slice 1 (docs/plan.md, docs/slice.md): vom Programmstart bis zur ersten Spielszene der Seraphim, Ancaria, Bronze.
+# Prüfpunkte heißen pNN-<was>. Mauszeiger liegt für Standbilder bei (1000, 600), dort ist kein Knopf.
+move 1000 600
+burst p01-start 24 0.5
+wait 8
+shot p02-menu
+click 512 288
+wait 3
+move 1000 600
+wait 1
+shot p03-heldenwahl
+click 215 380
+wait 2
+move 1000 600
+wait 1
+shot p04-seraphim
+click 600 714
+burst p05-laden 10 0.5
+wait 15
+shot p06-traum
+click 370 625
+wait 3
+move 1000 600
+wait 1
+shot p07-tipp
+click 350 462
+wait 3
+move 1000 600
+wait 1
+shot p08-erste-schritte
+click 350 448
+wait 3
+move 1000 600
+wait 1
+shot p09-kapelle
