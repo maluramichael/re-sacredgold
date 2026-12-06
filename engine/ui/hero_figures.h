@@ -17,8 +17,11 @@
 //   - Das Hintergrundbild des ersten Spiels (GUI_CHAR_01..12) hat sechs Felsen statt acht Sockel; dafür
 //     gibt es keine Tabelle in der Exe 2.28. Die sechs Lagen dort sind eigene Schätzung (Füße auf die
 //     Felsoberkanten des Bildes, Tiefe aus den Sockeln der Tabelle oben gemittelt), vermutet.
-// Nicht umgesetzt: die Schauausrüstung der Tabelle (Flügel der Seraphim, Waffen, Schilde), die das
-// Original an Knochen hängt.
+//   - Schauausrüstung: die acht Item-Typen der Tabelle (+0x04) kommen nach 0x70C710 in die Plätze 13, 12, 1, keinen,
+//     0, 4, 2 und 17; Plätze 0 bis 7 trägt die Figur auf ihrem Skelett, 13 hängt an Bone_weapon_01 bzw. Bip01 R Hand,
+//     12 an Bip01 L Forearm (Schild) bzw. Bip01 L Hand, 17 mit Bone_spine an Bip01 Spine2; ein leerer Platz 0 oder 2
+//     bekommt das Standardteil der Klasse (0x6F4E60, 0x426580). Siehe model/equipment.h.
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -40,6 +43,7 @@ struct FigureDef {
     float turn_deg = 0;
     RectF window;              // Trefferfenster in virtuellen Pixeln
     int motion_slot = 1;
+    std::array<uint32_t, 8> items{};  // Item-Typen der Tabelle (+0x04..+0x20), 0 = leer
 };
 
 // Die acht Figuren der Tabelle 0x9E3248 (Sockel von GUI_UW_CHAR_01..12).
@@ -75,6 +79,7 @@ public:
     HeroFigures(const ModelPak& models, TextureLookup& textures, const ItemTable& items,
                 std::vector<FigureDef> defs);
     ~HeroFigures();
+    void load_pieces(const ItemTable& items);
 
     const std::vector<FigureDef>& defs() const { return defs_; }
     size_t loaded() const;
@@ -87,6 +92,14 @@ private:
     TextureLookup& textures_;
     std::vector<FigureDef> defs_;
     std::vector<std::unique_ptr<ModelInstance>> instances_;
+    // Zubehör je Figur: Modell, Platz, Anheftung.
+    struct Piece {
+        std::unique_ptr<ModelInstance> model;
+        int slot = 0;              // 13, 12, 17 gehängt, sonst getragen
+        std::string socket;        // Steckdose im Teil (gehängt)
+        std::vector<std::string> host_bones;  // erster vorhandener Knochen des Trägers
+    };
+    std::vector<std::vector<Piece>> pieces_;
     double time_ = 0;
 };
 

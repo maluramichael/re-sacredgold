@@ -14,6 +14,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "model/anim.h"
+#include "model/equipment.h"
 #include "model/grn.h"
 #include "model/mdl.h"
 #include "model/render.h"
@@ -357,4 +358,34 @@ SACRED_TEST_DATA(model_heroes) {
         }
         check(refs > 0 && found == refs, std::string(hero) + ".GRN: alle " + num(refs) + " Durchgangstexturen gefunden");
     }
+}
+
+SACRED_TEST(model_equipment_math) {
+    // Zubehör am Träger (model/equipment.h): Namenssuche, getragenes Teil nimmt die Trägerknochen gleichen Namens,
+    // gehängtes Teil legt seine Steckdose auf den Trägerknochen (Lage und Drehung, ohne Maßstab).
+    auto bone = [](const char* name, uint32_t parent) {
+        GrnBone b;
+        b.name = name;
+        b.parent = parent;
+        return b;
+    };
+    const std::vector<GrnBone> host = {bone("__Root", 0), bone("Bip01", 0), bone("Bip01 R Hand", 1)};
+    check(find_bone(host, "bip01 r hand") == 2 && find_bone(host, "Nirgends") == -1, "find_bone: Name ohne Groß-/Kleinschreibung");
+    std::vector<Mat34> hw(3);
+    hw[2].m[3] = 10;
+    hw[2].m[7] = 20;
+    hw[2].m[11] = 30;
+    const std::vector<GrnBone> belt = {bone("__Root", 0), bone("Bip01", 0), bone("Eigener Knochen", 1)};
+    const std::vector<Mat34> worn = worn_world(belt, host, hw);
+    check(worn.size() == 3 && worn[2].m[3] == 0 && worn[1].m[3] == 0, "worn_world: Knochen ohne Namensgleichen nimmt den des Elternknochens");
+    const std::vector<GrnBone> sword = {bone("__Root", 0), bone("Bone_weapon_01", 0)};
+    std::vector<Mat34> bind(2);
+    bind[1].m[3] = 5;  // Steckdose 5 Einheiten neben der Wurzel
+    bind[1].m[0] = bind[1].m[5] = bind[1].m[10] = 0.23f;  // Maßstab der Steckdose zählt nicht
+    const std::vector<Mat34> hung = hung_world(sword, bind, "Bone_weapon_01", host, hw, "Bip01 R Hand");
+    check(hung.size() == 2 && std::fabs(hung[1].m[3] - 10) < 1e-4f && std::fabs(hung[1].m[7] - 20) < 1e-4f &&
+              std::fabs(hung[1].m[11] - 30) < 1e-4f &&
+              std::fabs((hung[1] * inverse(bind[1])).m[0] - 1) < 1e-4f,
+          "hung_world: Steckdose liegt auf dem Trägerknochen, die Haut-Matrix trägt keinen Maßstab");
+    check(hung_world(sword, bind, "Bone_weapon_01", host, hw, "Fehlt").empty(), "hung_world: fehlender Trägerknochen gibt leer");
 }

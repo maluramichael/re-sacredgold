@@ -28,6 +28,20 @@ bool TextureLookup::locate(const std::string& name, size_t* archive, uint32_t* i
     return true;
 }
 
+const Image* TextureLookup::get_by_index(uint32_t index) {
+    uint32_t base = 0;
+    for (const TextureArchive* a : archives_) {
+        if (index < base + a->count()) {
+            const std::string key = "#" + std::to_string(index);
+            auto it = cache_.find(key);
+            if (it == cache_.end()) it = cache_.emplace(key, a->decode(index - base)).first;
+            return it->second.empty() ? nullptr : &it->second;
+        }
+        base += a->count();
+    }
+    return nullptr;
+}
+
 const Image* TextureLookup::get(const std::string& name) {
     size_t a = 0;
     uint32_t i = 0;
@@ -88,6 +102,7 @@ ModelInstance::ModelInstance(GrnFile model, float scale) : model_(std::move(mode
     const std::vector<Mat34> bind = bind_pose_world(model_.skeleton, scale_);
     inverse_bind_.resize(bind.size());
     for (size_t b = 0; b < bind.size(); ++b) inverse_bind_[b] = inverse(bind[b]);
+    bind_world_ = bind;
     world_ = bind;
     skinned_.resize(model_.meshes.size());
 
@@ -156,6 +171,15 @@ void ModelInstance::update(float time) {
     }
     pose_world(model_.skeleton, motion_ ? &motion_->animation : nullptr, motion_ ? &binding_ : nullptr, t, scale_,
                world_);
+    skin();
+}
+
+void ModelInstance::pose_from_world(const std::vector<Mat34>& world) {
+    if (world.size() == world_.size()) world_ = world;
+    skin();
+}
+
+void ModelInstance::skin() {
     std::vector<Mat34> skin;
     for (size_t m = 0; m < model_.meshes.size(); ++m) {
         const GrnMesh& mesh = model_.meshes[m];
@@ -197,6 +221,7 @@ DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup
         rs.flat_color = 0xffc8c8c8u;
         if (textured) {
             rs.texture = textures.get(model_.textures[size_t(mat->texture)].name);
+            if (!rs.texture) rs.texture = texture_image_;  // Items.pak +0x08 als Rückfall (wie scene_model)
             if (!rs.texture) ++st.missing_textures;
         } else if (mat && mat->has_color) {
             auto ch = [](float v) { return uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };

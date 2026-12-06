@@ -27,6 +27,9 @@ public:
     // Entpacktes Bild (zwischengespeichert), nullptr wenn der Name fehlt oder das Bild leer ist.
     const Image* get(const std::string& name);
     void clear_cache() { cache_.clear(); }
+    // Bild des Eintrags mit der Nummer index über alle Archive in der Reihenfolge von add_archive (die Nummer, die
+    // Items.pak +0x08 nennt: Archive zählen hintereinander). nullptr, wenn außerhalb oder leer.
+    const Image* get_by_index(uint32_t index);
 
 private:
     std::vector<const TextureArchive*> archives_;
@@ -75,6 +78,11 @@ public:
     // Pose zur Zeit t (Sekunden, wiederholt über die Dauer) und Skinning aller Netze.
     void update(float time);
     const std::vector<Mat34>& world() const { return world_; }
+    // Pose von außen (Zubehör am Träger, model/equipment.h): Weltmatrizen aller Knochen, danach Skinning.
+    void pose_from_world(const std::vector<Mat34>& world);
+    const std::vector<Mat34>& bind_world() const { return bind_world_; }
+    // Bild für Durchgänge, deren Texturname nicht in texture.pak steht (Items.pak +0x08 des Typs); nullptr: keins.
+    void set_texture_image(const Image* img) { texture_image_ = img; }
 
     // Hülle der Ruhelage über alle gezeichneten Netze (bei Modellen ohne Netz über die Knochen).
     Vec3 bounds_min() const { return bmin_; }
@@ -96,6 +104,9 @@ private:
     std::shared_ptr<const GrnFile> motion_;
     AnimationBinding binding_;
     std::vector<Mat34> inverse_bind_;
+    std::vector<Mat34> bind_world_;
+    const Image* texture_image_ = nullptr;
+    void skin();
     std::vector<Mat34> world_;
     std::vector<SkinnedMesh> skinned_;
     std::vector<std::vector<uint32_t>> used_;  // je Netz die Positionen, die gezeichnete Durchgänge benutzen

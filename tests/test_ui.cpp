@@ -613,6 +613,16 @@ SACRED_TEST_DATA(ui_figures) {
     }
     check(texts, "Beschreibung und Vorgabename jeder Klasse in global.res");
     check(models, "Items.pak nennt das Modell jeder Klasse");
+    // Schauausrüstung: jeder Item-Typ der Tabelle hat in Items.pak ein Modell (Tabelle 0x9E3248 +0x04).
+    bool gear = true;
+    size_t counted = 0;
+    for (const FigureDef& d : gold)
+        for (uint32_t t : d.items)
+            if (t) {
+                ++counted;
+                gear = gear && t < gd.items.size() && !gd.items[t].name().empty();
+            }
+    check(gear && counted == 29, "Schauausrüstung: 29 Item-Typen der Tabelle, jeder mit Modellnamen (" + std::to_string(counted) + ")");
     bool tmpl = true;
     for (const FigureDef& d : gold) {
         bool found = false;
