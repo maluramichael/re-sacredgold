@@ -3,14 +3,13 @@
 // Fenster öffnen sich minimiert und ohne Fokus (gezeichnet wird trotzdem), kein Vollbild, kein Ton (DirectSound und
 // Filmton aus).
 // Ein: Umgebungsvariable SACRED_BACKGROUND=1 oder Option -background (app setzt dann die Variable).
-#include <cstdlib>
-#include <cstring>
+// Die Prüfung selbst liegt im gemeinsamen Code (common/include/re/background.h, HANDBUCH.md Abschnitt 27).
+#include "re/background.h"
 
 namespace sacred {
 
 inline bool background_mode() {
-    const char* v = std::getenv("SACRED_BACKGROUND");
-    return v && *v && std::strcmp(v, "0") != 0;
+    return re::background_mode("SACRED_BACKGROUND");
 }
 
 }  // namespace sacred

@@ -1,26 +1,41 @@
-// sacred_test.exe <spielverzeichnis> [filter]: führt alle registrierten Fälle aus (optional nur Namen mit filter).
-// Ohne Filter schreibt der Lauf test-results.json neben die Exe: Ergebnis je Fall und die Fortschrittszahlen
-// (progress), Grundlage für tools/progress.py.
-#include "mem_limit.h"
+// SPDX-License-Identifier: MIT
+// Gemeinsamer Code aller Spiele-Nachbauten (re-playbook common/, HANDBUCH.md Abschnitt 27). In den Projekten ist das
+// eine Kopie: nicht dort ändern, sondern hier, und mit tools/sync-common.ps1 holen.
+// <spiel>_test.exe [spielordner] [filter]: führt alle registrierten Fälle aus (optional nur Namen mit filter).
+// Ohne Filter schreibt der Lauf test-results.json neben die Exe (Grundlage für tools/progress.py).
+// Der Prozess begrenzt zuerst seinen Speicher und läuft immer im Hintergrundmodus. Im Debug-Build (RE_CHECK=leak)
+// läuft jeder Fall zweimal, und was beim zweiten Lauf liegen bleibt, ist ein Fehler.
+// Projektangaben als Definitionen (CMake re_test_main): RE_TEST_NAME ("SACRED"), RE_TEST_DATA_FILE (Pflichtdatei
+// relativ zum Spielordner), RE_TEST_DATA_DIR (Vorgabe ".local/game").
 #include <windows.h>
 
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <map>
 #include <string>
 #include <utility>
 #include <vector>
 
-#include "check.h"
+#include "re/leak_check.h"
+#include "re/mem_limit.h"
+#include "re/test.h"
 
-namespace sacred::test {
+#if !defined(RE_TEST_NAME) || !defined(RE_TEST_DATA_FILE)
+#error "RE_TEST_NAME und RE_TEST_DATA_FILE fehlen (CMake: re_test_main)"
+#endif
+#ifndef RE_TEST_DATA_DIR
+#define RE_TEST_DATA_DIR ".local/game"
+#endif
+
+namespace re::test {
 namespace {
 int g_failures = 0;
 std::map<std::string, std::pair<long long, long long>> g_progress;
 
 std::string json_escape(const std::string& s) {
     std::string o;
-    for (char c : s) {
+    for (const char c : s) {
         if (c == '"' || c == '\\') o += '\\';
         if (static_cast<unsigned char>(c) < 0x20) continue;
         o += c;
@@ -30,9 +45,9 @@ std::string json_escape(const std::string& s) {
 
 std::string exe_dir() {
     char buf[MAX_PATH] = {};
-    DWORD n = GetModuleFileNameA(nullptr, buf, MAX_PATH);
-    std::string p(buf, n);
-    size_t cut = p.find_last_of("\\/");
+    const DWORD n = GetModuleFileNameA(nullptr, buf, MAX_PATH);
+    const std::string p(buf, n);
+    const size_t cut = p.find_last_of("\\/");
     return cut == std::string::npos ? std::string(".") : p.substr(0, cut);
 }
 
@@ -57,6 +72,14 @@ void write_results(const std::vector<std::pair<std::string, bool>>& cases, const
     std::printf("Ergebnisse: %s\n", path.c_str());
 }
 
+void run_case(const Entry& e, const std::string& game) {
+    try {
+        e.fn(game);
+    } catch (const std::exception& ex) {
+        check(false, std::string(e.name) + ": Ausnahme: " + ex.what());
+    }
+}
+
 }  // namespace
 
 void check(bool ok, const std::string& what) {
@@ -69,33 +92,31 @@ void progress(const std::string& key, long long done, long long total) {
     std::printf("     Fortschritt %s: %lld von %lld\n", key.c_str(), done, total);
 }
 
-}  // namespace sacred::test
+}  // namespace re::test
 
 int main(int argc, char** argv) {
-    limit_test_memory();  // harte Speichergrenze, auch für gestartete Kindprozesse (mem_limit.h, Handbuch 18)
-    using namespace sacred::test;
-    const std::string game = argc > 1 ? argv[1] : ".local/game";
+    re::limit_memory(RE_TEST_NAME "_TEST_MEM_MB");
+    SetEnvironmentVariableA(RE_TEST_NAME "_BACKGROUND", "1");  // für Kindprozesse
+    _putenv_s(RE_TEST_NAME "_BACKGROUND", "1");                // für getenv im eigenen Prozess
+    using namespace re::test;
+    const std::string game = argc > 1 ? argv[1] : RE_TEST_DATA_DIR;
     const std::string filter = argc > 2 ? argv[2] : "";
-    // Spieldaten vorhanden? Ohne sie laufen nur die Fälle, die keine brauchen (SACRED_TEST_DATA, check.h).
-    const DWORD attr = GetFileAttributesA((game + "/PAK/texture.pak").c_str());
+    const DWORD attr = GetFileAttributesA((game + "/" RE_TEST_DATA_FILE).c_str());
     const bool have_data = attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY);
     if (!have_data) std::printf("Keine Spieldaten in %s: Fälle mit Spieldaten werden übersprungen\n", game.c_str());
     std::vector<std::pair<std::string, bool>> cases;
     std::vector<std::string> skipped;
-    for (const Registry::Entry& e : Registry::all()) {
+    for (const Entry& e : registry()) {
         if (!filter.empty() && std::string(e.name).find(filter) == std::string::npos) continue;
         if (e.needs_data && !have_data) {
             std::printf("== %s (übersprungen, braucht Spieldaten)\n", e.name);
-            skipped.push_back(e.name);
+            skipped.emplace_back(e.name);
             continue;
         }
         std::printf("== %s\n", e.name);
         const int before = g_failures;
-        try {
-            e.fn(game);
-        } catch (const std::exception& ex) {
-            check(false, std::string(e.name) + ": Ausnahme: " + ex.what());
-        }
+        const long long leaked = re::leaked_bytes([&] { run_case(e, game); });
+        if (leaked > 0) check(false, std::string(e.name) + ": Speicherleck, " + std::to_string(leaked) + " Byte");
         cases.emplace_back(e.name, g_failures == before);
     }
     std::printf("%s (%d Fehler, %zu übersprungen)\n", g_failures ? "FEHLGESCHLAGEN" : "BESTANDEN", g_failures,

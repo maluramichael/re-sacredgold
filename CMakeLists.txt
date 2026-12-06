@@ -3,7 +3,8 @@
 cmake_minimum_required(VERSION 3.20)
 project(sacred LANGUAGES CXX)
 
-if(NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp" OR NOT CMAKE_SIZEOF_VOID_P EQUAL 4)
+# RE_CHECK: Prüf-Builds von tools/check.ps1 (Ninja, v143, ASan oder Debug-Heap), 32 Bit wie der echte Build.
+if(NOT CMAKE_SIZEOF_VOID_P EQUAL 4 OR (NOT RE_CHECK AND NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp"))
   message(FATAL_ERROR "Nur mit -A Win32 -T v141_xp konfigurieren (tools/build.ps1)")
 endif()
 
@@ -19,6 +20,10 @@ add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0501 WINVER=
 # XP verlangt Subsystem-Version 5.01 im PE-Kopf, gesetzt je Ziel (app/, tests/).
 # /LARGEADDRESSAWARE: auf 64-Bit-Windows 4 GB Adressraum statt 2 GB (Sacred-Daten sind 2,6 GB groß).
 
+include(cmake/ReCheck.cmake)
+
+# Gemeinsamer Code aller Nachbauten (tools/sync-common.ps1, nie hier ändern).
+add_subdirectory(common)
 add_subdirectory(engine)
 add_subdirectory(app)
 add_subdirectory(launcher)
