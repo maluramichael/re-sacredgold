@@ -25,6 +25,7 @@
 #include "ui/frontend_assets.h"
 #include "ui/hero_figures.h"
 #include "ui/loading_bar.h"
+#include "ui/menu_fx.h"
 #include "ui/menu_water.h"
 #include "ui/settings.h"
 #include "ui/text.h"
@@ -97,6 +98,26 @@ bool has_event(const std::vector<FrontendEvent>& ev, FrontendEvent::Kind k) {
 }
 
 }  // namespace
+
+SACRED_TEST(ui_menu_fx) {
+    // Sacred.exe 0x754900: Verschiebung der Muster und Lage der Textur in Bildschirmkoordinaten (x / 512).
+    double du, dv;
+    menu_fx_shift_base(0, &du, &dv);
+    check(du == 0 && dv == 0, "t = 0: keine Verschiebung");
+    menu_fx_shift_glow(100, &du, &dv);
+    check(std::fabs(du - std::sin(3.3)) < 1e-12 && std::fabs(dv - std::sin(5.8)) < 1e-12, "Schimmer: sin(0,033 t), sin(0,058 t)");
+    Image tex(4, 4, 0xff000000u);
+    tex.at(1, 2) = 0xffff8040u;
+    check(sample_wrap(tex, 1.375, 2.625) == 0xffff8040u, "Texelmitte trifft genau, Wiederholung über 1 hinaus");
+    check(sample_wrap(tex, -0.625, -0.375) == 0xffff8040u, "Wiederholung auch unter 0");
+    const uint32_t mid = sample_wrap(tex, 0.5, 0.625);  // halb zwischen Texel 1 und 2 der Zeile 2
+    check(((mid >> 16) & 0xff) == 128, "bilinear: halbe Strecke gibt halbe Farbe");
+    Image mask(2, 1, 0x00ffffffu);
+    mask.at(1, 0) = 0x80ffffffu;
+    UiScale us;
+    const Image layer = menu_fx_layer(mask, 0, 0, us, tex, 0, 0);
+    check(layer.at(0, 0) == 0 && (layer.at(1, 0) >> 24) == 0x80, "Alpha kommt aus der Maske, ungedeckte Pixel bleiben leer");
+}
 
 SACRED_TEST(ui_loading_bar_fill) {
     // Sacred.exe 0x6468B9: 23 - ftol(Prozent * -7.67f), Prozent auf 0 bis 100 begrenzt.

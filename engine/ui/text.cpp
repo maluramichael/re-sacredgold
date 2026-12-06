@@ -172,6 +172,55 @@ void TextPainter::draw(Renderer* r, const std::string& utf8, const TextStyle& st
     flush();
 }
 
+Image TextPainter::mask(const std::string& utf8, const TextStyle& st, float scale, float x, float baseline,
+                        TextAlign align, int* ox, int* oy) {
+    GlyphFont& f = font(st, scale);
+    const float spacing = st.letter_spacing * scale;
+    const std::string plain = strip_tags(utf8);
+    const float w = word_width(f, plain, spacing);
+    if (align == TextAlign::Center) x -= w * 0.5f;
+    else if (align == TextAlign::Right) x -= w;
+    x = std::floor(x + 0.5f);
+    struct Placed {
+        const Glyph* g;
+        int x, y;
+    };
+    std::vector<Placed> placed;
+    float pen = x;
+    for (size_t i = 0; i < plain.size();) {
+        const uint32_t cp = next_codepoint(plain, i);
+        if (cp == ' ') {
+            pen += float(f.space_width()) + spacing;
+            continue;
+        }
+        const Glyph& g = f.glyph(cp);
+        if (g.page >= 0)  // wie draw_run: auf ganze Pixel gesetzt
+            placed.push_back({&g, int(std::floor(pen + float(g.off_x) + 0.5f)), int(std::floor(baseline + float(g.off_y) + 0.5f))});
+        pen += float(g.advance) + spacing;
+    }
+    if (placed.empty()) return Image();
+    int x0 = placed[0].x, y0 = placed[0].y, x1 = x0, y1 = y0;
+    for (const Placed& p : placed) {
+        x0 = (std::min)(x0, p.x);
+        y0 = (std::min)(y0, p.y);
+        x1 = (std::max)(x1, p.x + p.g->src.w);
+        y1 = (std::max)(y1, p.y + p.g->src.h);
+    }
+    Image out(x1 - x0, y1 - y0, 0x00ffffffu);
+    for (const Placed& p : placed) {
+        const Image& page = f.page(size_t(p.g->page));
+        for (int yy = 0; yy < p.g->src.h; ++yy)
+            for (int xx = 0; xx < p.g->src.w; ++xx) {
+                const uint32_t a = page.at(p.g->src.x + xx, p.g->src.y + yy) >> 24;
+                uint32_t& d = out.at(p.x - x0 + xx, p.y - y0 + yy);
+                if (a > (d >> 24)) d = (a << 24) | 0x00ffffffu;
+            }
+    }
+    *ox = x0;
+    *oy = y0;
+    return out;
+}
+
 std::vector<TextLine> TextPainter::wrap(const std::string& utf8, const TextStyle& st, float scale, float max_width) {
     GlyphFont& f = font(st, scale);
     const float spacing = st.letter_spacing * scale;

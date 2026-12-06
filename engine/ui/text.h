@@ -61,6 +61,10 @@ public:
     // r == nullptr: nichts.
     void draw(Renderer* r, const std::string& utf8, const TextStyle& st, float scale, float x, float baseline,
               TextAlign align = TextAlign::Left, float alpha = 1.0f);
+    // Deckung derselben Zeile als Bild (weiß, Alpha = Deckung, Farbmarken und Kontur entfallen), Glyphen auf
+    // dieselben Pixel gesetzt wie draw; *ox, *oy: linke obere Ecke in Bildschirmpixeln. Leer ohne sichtbare Glyphe.
+    Image mask(const std::string& utf8, const TextStyle& st, float scale, float x, float baseline, TextAlign align,
+               int* ox, int* oy);
 
     // Umbruch auf max_width Bildschirmpixel; Zeilenumbrüche im Text beenden einen Absatz.
     std::vector<TextLine> wrap(const std::string& utf8, const TextStyle& st, float scale, float max_width);

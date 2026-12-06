@@ -62,6 +62,8 @@ public:
     // Ladebalken aus Sacred.exe (RT_BITMAP 113 gefüllt, 112 leer, ui/loading_bar.h); leeres Bild, wenn die Exe
     // fehlt oder die Ressource nicht lesbar ist.
     const Image& loading_bar(bool full);
+    // Bild einer Textur aus texture.pak als Image (leer, wenn sie fehlt), z. B. für die Effekt-Texturen der Menüs.
+    Image texture_image(const std::string& name) const;
     // Texturen nach Namen aus texture.pak (Wasser, Himmel), 0 wenn er fehlt.
     TextureId texture(const std::string& name);
     TextureId glow() const { return glow_; }

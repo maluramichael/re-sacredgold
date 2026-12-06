@@ -165,6 +165,15 @@ const Image& FrontendAssets::loading_bar(bool full) {
     return bar_[full ? 1 : 0];
 }
 
+Image FrontendAssets::texture_image(const std::string& name) const {
+    const int i = tex_.find(name);
+    if (i < 0) {
+        log_line("Menü: Textur %s fehlt", name.c_str());
+        return Image();
+    }
+    return tex_.decode(uint32_t(i));
+}
+
 TextureId FrontendAssets::texture(const std::string& name) {
     auto it = named_.find(name);
     if (it != named_.end()) return it->second;

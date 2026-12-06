@@ -402,21 +402,44 @@ void Frontend::frame_menu(Ui& ui, Screen s) {
     };
     if (in.key_down) step_sel(1);
     if (in.key_up) step_sel(-1);
+    if (in.key_down || in.key_up) kb_sel_ = true;
     const float alpha = float((std::min)(1.0, (clock_ - screen_since_) / 0.3));
     int clicked = -1;
+    int hovered = -1;
     for (int k = 0; k < n; ++k) {
         const MenuEntry& e = entries[size_t(k)];
         const WidgetResult res = button_behavior(ui, kIdMenuBase + k, menu_entry_rect(e), e.enabled);
-        if (res.state == WidgetState::Hover || res.state == WidgetState::Pressed) selected_ = k;
+        if (res.state == WidgetState::Hover || res.state == WidgetState::Pressed) selected_ = hovered = k;
         if (res.clicked) clicked = k;
     }
+    // Einträge wie cUI_StaticText64FX::Draw (0x754900, ui/menu_fx.h): Farbe aus Effekt-Texturen in
+    // Bildschirmkoordinaten, Halo unter der Maus mit Nachleuchten. Ohne die Texturen der alte Verlauf.
+    if (!fx_loaded_ && assets_ && ui.renderer()) {
+        fx_loaded_ = true;
+        fx_.set_images(assets_->texture_image("fx_multiTexBase06.tga"), assets_->texture_image("fx_multiTexGlow01.tga"),
+                       assets_->texture_image("fx_multiTexGlow02.tga"));
+    }
+    if (fx_glow_.size() != size_t(n)) fx_glow_.assign(size_t(n), 0.0f);
     for (int k = 0; k < n; ++k) {
         const MenuEntry& e = entries[size_t(k)];
+        float& g = fx_glow_[size_t(k)];
+        // 0x754B94: g = 1, solange die Maus im Rechteck ist, sonst sinkt g um 2 je Sekunde. Die Tastaturwahl (eigene
+        // Ergänzung, das Original wählt nur mit der Maus) leuchtet nur, solange keine Maus über einem Eintrag liegt.
+        if (hovered >= 0) kb_sel_ = false;
+        const bool lit = hovered >= 0 ? hovered == k : (kb_sel_ && selected_ == k);
+        g = (lit && e.enabled) ? 1.0f : (std::max)(0.0f, g - 2.0f * float(ui.input().dt));
+        const std::string label = text(e.key);
+        if (fx_.ready()) {
+            const float cap = ui.cap_height(style_menu_item());
+            const float baseline = std::floor(e.center_y + cap / 2 + 0.5f) - 2.0f;  // wie draw_menu_item
+            fx_.draw(ui, int(s) * 16 + k, label, style_menu_item(), 512, baseline, clock_, g, alpha);
+            continue;
+        }
         MenuItemLook look;
         look.alpha = alpha;
         look.lit = selected_ == k;
         look.enabled = e.enabled;
-        draw_menu_item(ui, text(e.key), 512, e.center_y, look, assets_ ? assets_->glow() : 0);
+        draw_menu_item(ui, label, 512, e.center_y, look, assets_ ? assets_->glow() : 0);
     }
     // Fassung unten rechts klein (das Original schreibt dort "2.28 ASE"; hier der Name der Engine).
     TextStyle ver = style_font7();

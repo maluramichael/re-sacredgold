@@ -18,6 +18,7 @@
 #include "gfx/types.h"
 #include "gfx/viewport.h"
 #include "ui/hero_figures.h"
+#include "ui/menu_fx.h"
 #include "ui/menu_water.h"
 #include "ui/settings.h"
 #include "ui/ui.h"
@@ -231,6 +232,10 @@ private:
     double clock_ = 0;
     double screen_since_ = 0;
     int selected_ = -1;          // Tastaturwahl im Menü
+    MenuFx fx_;                  // Effekt-Texturen der Einträge (cUI_StaticText64FX, ui/menu_fx.h)
+    bool fx_loaded_ = false;
+    bool kb_sel_ = false;        // Wahl zuletzt mit den Pfeiltasten
+    std::vector<float> fx_glow_; // Wert g je Eintrag (Durchgang 4)
     bool quit_dialog_ = false;
     bool quit_fresh_ = false;    // Abfrage in diesem Bild geöffnet (Esc nicht doppelt auswerten)
     int quit_question_ = 1;
