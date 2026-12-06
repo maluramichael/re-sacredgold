@@ -60,9 +60,11 @@ function Initialize-Build([string]$mode) {
 }
 
 function Invoke-Tests([string]$mode) {
-	# Höchstens ein Build samt Test dieses Projekts zur Zeit, auch über Worktrees (wie tools/build.ps1).
+	# Höchstens ein Build samt Test dieses Projekts zur Zeit, auch über Worktrees (wie tools/build.ps1). Mit -Full
+	# gilt die Sperre nur für den Build: die Läufe mit Spieldaten dauern zu lange, um alle anderen warten zu lassen.
 	$lock = [System.Threading.Mutex]::new($false, $BuildLock)
 	try { [void]$lock.WaitOne() } catch [System.Threading.AbandonedMutexException] { }
+	$locked = $true
 	try {
 		$dir = Initialize-Build $mode
 		# Höchstens zwei schwere Builds gleichzeitig auf dem Rechner (HANDBUCH.md Abschnitt 1).
@@ -72,6 +74,7 @@ function Invoke-Tests([string]$mode) {
 		try { & $script:cmakeExe --build $dir -j 4 -- -k 0 | Out-Host; $built = $LASTEXITCODE }
 		finally { $null = $gate.Release(); $gate.Dispose() }
 		if ($built -ne 0) { throw "Build ($mode) fehlgeschlagen" }
+		if ($Full) { $lock.ReleaseMutex(); $locked = $false }
 		Set-Item "env:$BackgroundEnv" "1"
 		# Ohne -Full (Pre-Push) ein leerer Ordner: die Daten-Fälle unter ASan wären bei jedem Push zu viel Last.
 		$data = $DataDir
@@ -82,7 +85,7 @@ function Invoke-Tests([string]$mode) {
 		Write-Host ("Tests ($mode): {0:n0} s" -f $watch.Elapsed.TotalSeconds)
 		if ($code -ne 0) { throw "Tests ($mode) fehlgeschlagen, Exitcode $code" }
 	}
-	finally { $lock.ReleaseMutex(); $lock.Dispose() }
+	finally { if ($locked) { $lock.ReleaseMutex() }; $lock.Dispose() }
 }
 
 foreach ($step in $steps) {
