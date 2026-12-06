@@ -156,7 +156,7 @@ Unter `docs/images/`, aufgenommen mit dem Testskript oben im Hintergrundmodus ü
 - Bewegungsplätze ohne Waffenklasse (erster belegter Platz der Reihe).
 - Texturrückfall über Items.pak `+0x08`.
 - Takt 132 der Seraphim auch für die anderen Klassen (`make_hero_setup`).
-- Operanden von PlayMusic (Name und Zahl).
+- Operanden von PlayMusic (Name und Zahl). Belegt aus den Daten (`TYPE_NPC_SERAPHIM`, 06.12.2026): 19 Funktionen führen `PlayMusic` aus, etwa `OMO-1tprein22.1` (`MusicFightGiantSpider`, `0B:1`), `ShaddarGeht74` (`MUSIC_KING_IS_DEAD`, `0B:1`), `OMO42BewegeSoldat42` (`ATMO_WOOD`, `0B:0`), `Mukke_neu74` (`SOUND_FX_MUSIC_DEMON_ENDFIGHT`, `0B:0`); StartCode und QuestCode haben keins. `0B:0` steht bei den `ATMO_*`-Stücken und zwei Endkampf-Stücken; was `0B` bedeutet, ist nur vermutet (Schleife oder einmal), die Engine wertet es nicht aus. Die Grundmusik beim Umherlaufen kommt also nicht aus diesen Aufrufen und fehlt der Engine noch (vermutete Quellen: Musikfeld des Sektors, `world/sectors.h` `+0x2D8`, und Tonprofil 1 `music`, `module-audio.md`).
 
 ## Offene Punkte
 

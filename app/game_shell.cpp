@@ -189,9 +189,9 @@ private:
     game::View view_;
     double zoom_base_ = 1;
     bool follow_ = true;
-    // Zeit des Bildes (Wasser, Haltedauer, Alter der Modelle): wächst mit demselben dt wie die Logik und läuft über
-    // Sitzungen weiter, weil die Modelle (actor_models_) die Sitzung überleben und nach ihrem Alter weichen.
-    double game_time_ = 0;
+    // Zeit des Bildes seit dem Laden (Wasser, Haltedauer) und Alter für den Modell-Cache: beide wachsen mit demselben
+    // dt wie die Logik; cache_time_ läuft über Sitzungen weiter, weil die Modelle (actor_models_) sie überleben.
+    double game_time_ = 0, cache_time_ = 0;
     bool prev_left_ = false;
     double press_time_ = -1, reorder_ = 0;
 
@@ -519,7 +519,7 @@ bool GameShell::loading_step() {
             session_->combat().set_motion_lookup(scene::fight_motion_lookup(*actor_models_, session_->types()));
             actors_ = std::make_unique<scene::ActorScene>(*session_, *actor_models_, *lookup_, *pages_);
             const game::CellPos st = session_->start_cell();
-            const int n = actors_->preload_around(st.x, st.y, 96, game_time_);
+            const int n = actors_->preload_around(st.x, st.y, 96, cache_time_);
             log_line("Sitzung: %d Modelle um den Start vorgeladen (%.0f ms)", n, actor_models_->stats().load_ms);
             net_->enter_game(*session_, *actor_models_, *lookup_, *pages_);
             load_phase_ = 3;
@@ -568,6 +568,7 @@ void GameShell::frame_loading() {
     } catch (const std::exception& e) {
         log_line("Sitzung: Laden fehlgeschlagen: %s", e.what());
         saves_.cancel_pending();
+        start_tp_ = nullptr;
         leave_game();
         net_->leave(now_);
         flow_.loading_failed();
@@ -616,10 +617,12 @@ void GameShell::frame_loading() {
     zoom_base_ = zoom_arg ? (std::max)(0.25, std::atof(zoom_arg)) : game::default_zoom(view_.height);
     view_.zoom = zoom_base_;
     follow_ = true;
+    game_time_ = 0;
     std::vector<int> cues = session_->host().take_movies();
     if (saves_.pending()) {
         // Spielstand: den Zustand in die frisch geladene Sitzung spielen; kein Intro, kein Kapitelfilm.
         if (!saves_.apply_pending(*session_, *interact_)) {
+            start_tp_ = nullptr;
             leave_game();
             net_->leave(now_);
             flow_.loading_failed();
@@ -836,6 +839,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         // Methoden des Fensters führen den ersten oder zweiten Knopf aus).
         if (interact_ && interact_->window_open() && in.key_enter && !chat_used && !net_->chat_open()) interact_->choose(0);
         game_time_ += dt;
+        cache_time_ += dt;
         const Clock tu;
         if (!interact_ || !interact_->paused()) s.update(dt);
         if (interact_) interact_->update(dt);
@@ -859,9 +863,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     if (!draw_) return;  // Zeitraffer
     std::vector<scene::SceneObject> objects;
     const Clock tc;
-    actor_models_->begin_frame(game_time_);
-    actors_->collect(view_, game_time_, objects);
-    net_->game_frame(s, now_, game_time_, dt, view_, objects);
+    actor_models_->begin_frame(cache_time_);
+    actors_->collect(view_, cache_time_, objects);
+    net_->game_frame(s, now_, cache_time_, dt, view_, objects);
     scene_->pump(view_);
     t_collect_ += tc.seconds() * 1000.0;
     Image capture;

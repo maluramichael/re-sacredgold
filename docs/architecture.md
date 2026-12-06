@@ -85,7 +85,7 @@ New game: hero choice, `game::GameSession` loads in steps (data, script tree, st
 
 One time source, one place for jumps (re-playbook handbook, section 28).
 
-- The main loop computes one `dt` per frame (`flow::frame_dt`: measured and capped at 0.1 s, or fixed 1/60 s with a test script or `-turbo`). Logic (`GameSession::update`, interaction, combat) and picture time (water, age of cached models) advance by that `dt` and never read a clock themselves. Picture time keeps running across sessions because cached models outlive them. The network, key repeat and load budgets use the wall clock on purpose.
+- The main loop computes one `dt` per frame (`flow::frame_dt`: measured and capped at 0.1 s, or fixed 1/60 s with a test script or `-turbo`). Logic (`GameSession::update`, interaction, combat) and picture time (water) advance by that `dt` and never read a clock themselves. Picture time starts at 0 with every load; the age of cached models is a second sum of the same `dt` that keeps running across sessions, because the models outlive them. The network, key repeat and load budgets use the wall clock on purpose.
 - Everything audible goes through `flow::Soundtrack`: music, jingles, voices, effects. The mixer runs on the sound card's clock and knows nothing about scenes.
 - Every scene change is a `FlowRequest` of `SessionFlow`: new game, load, leaving the game, start and end (or skip) of a movie. `GameShell::handle_requests` hands each one to `Soundtrack::follow`: sounds of the old scene stop, and entering the game plays the music of the state. Do not stop or start audio next to a state change; add the case there.
 - The current music is part of the state (`GameScriptHost::music`, saved in the `MUSI` section).

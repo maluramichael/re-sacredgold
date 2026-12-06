@@ -299,7 +299,7 @@ void NetPlay::enter_game(game::GameSession& s, scene::ActorModels& models, Textu
     }
 }
 
-void NetPlay::game_frame(game::GameSession& s, double now, double picture, double dt, const game::View& v,
+void NetPlay::game_frame(game::GameSession& s, double now, double cache_time, double dt, const game::View& v,
                          std::vector<scene::SceneObject>& objects) {
     if (!host_ && !client_) return;
     const game::Hero& h = s.game().hero();
@@ -335,7 +335,7 @@ void NetPlay::game_frame(game::GameSession& s, double now, double picture, doubl
         figures_now_.push_back(f);
         figure_ids_.push_back(p.id);
     }
-    if (figures_) figures_->collect(v, picture, figures_now_, objects);
+    if (figures_) figures_->collect(v, cache_time, figures_now_, objects);
 }
 
 void NetPlay::draw_overlay(Renderer& r, Ui& ui, const UiScale& us, game::GameSession& s, const game::View& v,
