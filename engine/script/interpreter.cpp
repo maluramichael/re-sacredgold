@@ -50,6 +50,44 @@ void Interpreter::add_var(const std::string& name, int32_t value) {
     vars_.push_back({var_key(name), value});
 }
 
+Interpreter::StateSnapshot Interpreter::snapshot() const {
+    StateSnapshot s;
+    s.vars = vars_;
+    s.quest_flags = quest_flags_;
+    s.done = done_;
+    s.defpos = defpos_;
+    s.dialogs = dialogs_;
+    return s;
+}
+
+bool Interpreter::restore(StateSnapshot s) {
+    if (s.quest_flags.size() != quest_flags_.size() || s.done.size() != done_.size()) return false;
+    vars_.clear();
+    var_index_.clear();
+    for (const ScriptVariable& v : s.vars) {
+        if (var_index_.count(ascii_lower(var_key(v.name)))) continue;  // doppelte Namen: der erste gilt
+        add_var(v.name, v.value);
+        vars_.back().value = v.value;
+    }
+    quest_flags_ = std::move(s.quest_flags);
+    done_ = std::move(s.done);
+    defpos_.clear();
+    defpos_index_.clear();
+    for (const DefPosEntry& e : s.defpos) {
+        const std::string key = ascii_lower(e.name);
+        if (defpos_index_.count(key)) {
+            defpos_[defpos_index_[key]] = e;
+            continue;
+        }
+        defpos_index_.emplace(key, defpos_.size());
+        defpos_.push_back(e);
+    }
+    dialogs_ = std::move(s.dialogs);
+    top_depth_ = 0;
+    steps_in_run_ = 0;
+    return true;
+}
+
 bool Interpreter::get_var(const std::string& name, int32_t& value) const {
     const ScriptVariable* v = find_var(name);
     if (!v) return false;

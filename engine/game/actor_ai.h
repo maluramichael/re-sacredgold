@@ -54,6 +54,17 @@ public:
     void place(Creature& c, double ux, double uy, int floor);
 
     const BrainStats& stats() const { return stats_; }
+    // Spielstand (savegame.h): Zufallszustand und die beiden Takte.
+    struct Snapshot {
+        uint32_t seed = 1;
+        double tick_acc = 0, look_acc = 0;
+    };
+    Snapshot snapshot() const { return {seed_, tick_acc_, look_acc_}; }
+    void restore(const Snapshot& s) {
+        seed_ = s.seed;
+        tick_acc_ = s.tick_acc;
+        look_acc_ = s.look_acc;
+    }
     uint32_t random() {
         seed_ = seed_ * 214013u + 2531011u;  // wie rand() der C-Bibliothek
         return (seed_ >> 16) & 0x7FFF;

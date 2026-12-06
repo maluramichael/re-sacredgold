@@ -175,6 +175,12 @@ public:
     size_t present_objects() const;
     size_t count(Origin o, bool creatures) const;
 
+    // Nächste Kennung (Spielstand, savegame.h).
+    uint32_t next_id() const { return next_id_; }
+    // Spielstand laden: ersetzt alle Kreaturen und Objekte samt ihren Kennungen (aufsteigend je Liste) und die
+    // nächste Kennung, die Namenslisten werden aus den nicht entfernten neu aufgebaut (die zuletzt erzeugte gewinnt).
+    void restore(std::vector<Creature> creatures, std::vector<WorldObject> objects, uint32_t next_id);
+
 private:
     std::vector<Creature> creatures_;
     std::vector<WorldObject> objects_;

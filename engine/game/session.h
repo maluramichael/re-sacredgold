@@ -91,16 +91,22 @@ public:
     const Population& population() const { return pop_; }
     ActorTypes& types() { return *types_; }
     CreatureBrain& brain() { return *brain_; }
+    const CreatureBrain& brain() const { return *brain_; }
     GameScriptHost& host() { return *host_; }
+    const GameScriptHost& host() const { return *host_; }
     SectorRunner& sectors() { return *runner_; }
+    const SectorRunner& sectors() const { return *runner_; }
     // Kampf (docs/module-combat.md), nach dem Laden vorhanden. Beute legt das Paket interact auf den Boden
     // (Combat::take_drops, Interaction::update).
     Combat& combat() { return *combat_; }
     const Combat& combat() const { return *combat_; }
     bool has_combat() const { return combat_ != nullptr; }
     script::Interpreter& interpreter() { return *interp_; }
+    const script::Interpreter& interpreter() const { return *interp_; }
     const script::ScriptTree& tree() const { return *tree_; }
     double time() const { return time_; }
+    // Spielstand laden (game/savegame.h): setzt die Spielzeit.
+    void restore_time(double t) { time_ = t; }
     // Der Held mit Werten, Inventar und Ausrüstung (hero_character.h, Paket hud), ab Ladeschritt 1.
     HeroCharacter& character() { return *character_; }
     const HeroCharacter& character() const { return *character_; }

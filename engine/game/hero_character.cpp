@@ -104,6 +104,16 @@ void HeroCharacter::add_experience(uint32_t xp) {
     health_ = block_.max_health;
 }
 
+void HeroCharacter::restore(Restore r) {
+    sheet_ = std::move(r.sheet);
+    arts_ = std::move(r.arts);
+    attribute_points_ = r.attribute_points;
+    skill_points_ = r.skill_points;
+    inv_ = std::move(r.inventory);
+    recompute();
+    health_ = std::clamp(r.health, 0, block_.max_health);
+}
+
 uint32_t HeroCharacter::give_item(uint32_t type, const ItemValues* values) {
     return inv_.add_item(make_inventory_item(gd_, type, values));
 }

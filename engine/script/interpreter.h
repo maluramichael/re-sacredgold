@@ -175,6 +175,21 @@ public:
     const std::vector<std::vector<uint8_t>>& dialogs() const { return dialogs_; }
     bool function_done(int index) const;
 
+    // Spielstand (game/savegame.h): Variablen, Questflags, erledigte Funktionen, DefPos- und Dialogtabelle. Das
+    // Zurückspielen führt keine Skripte aus. Die Zahl der Quests und Funktionen muss zum Skriptbaum passen.
+    struct StateSnapshot {
+        std::vector<ScriptVariable> vars;
+        std::vector<uint32_t> quest_flags;
+        std::vector<uint8_t> done;
+        std::vector<DefPosEntry> defpos;
+        std::vector<std::vector<uint8_t>> dialogs;
+    };
+    StateSnapshot snapshot() const;
+    // false und nichts geändert, wenn Quest- oder Funktionszahl nicht zum Skriptbaum passen.
+    bool restore(StateSnapshot s);
+    size_t quest_count() const { return quest_flags_.size(); }
+    size_t function_count() const { return done_.size(); }
+
     const InterpreterStats& stats() const { return stats_; }
     void set_step_limit(uint64_t n) { step_limit_ = n; }
 

@@ -163,6 +163,17 @@ struct CombatStats {
     int64_t damage_dealt = 0, damage_taken = 0;
 };
 
+// Zustand des Kampfs für Spielstände (game/savegame.h): Ablauf des Helden, Kampfzustand jeder Kreatur (nach Kennung
+// geordnet), Zähler, Zufall und Takte. Ereignisse, Schadenszahlen und noch nicht abgeholte Beute gehören nicht dazu.
+struct CombatSnapshot {
+    HeroFight hero;
+    std::vector<CreatureFight> fights;
+    CombatStats stats;
+    uint32_t random_state = 1;
+    double time = 0, tick_acc = 0, look_acc = 0;
+    CellPos home;
+};
+
 class Combat {
 public:
     // Nach GameSession::character() anlegen (Ladeschritt 3).
@@ -208,6 +219,9 @@ public:
     const std::vector<LootDrop>& drops() const { return drops_; }
     const std::vector<DamageNumber>& numbers() const { return numbers_; }
     const CombatStats& stats() const { return stats_; }
+    CombatSnapshot snapshot() const;
+    // Spielstand laden: ersetzt den Kampfzustand (die Kreaturen der Sitzung müssen schon die geladenen sein).
+    void restore(CombatSnapshot s);
     const rules::Balance& balance() const { return balance_; }
     rules::Random& random() { return random_; }
     rules::Difficulty difficulty() const { return difficulty_; }

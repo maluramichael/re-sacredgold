@@ -32,6 +32,8 @@
 
 namespace sacred::interact {
 
+struct InteractionSaver;  // Spielstand (interact_save.h)
+
 struct ScriptTrigger {
     std::string name;
     uint8_t kind = 0;      // 28
@@ -90,6 +92,7 @@ public:
     const TriggerStats& stats() const { return stats_; }
 
 private:
+    friend struct InteractionSaver;
     static uint64_t cell_key(int cx, int cy, int floor);
     static int sector_key(int cx, int cy) { return (cy >> 6) * 128 + (cx >> 6); }
     static std::string lower(const std::string& s);

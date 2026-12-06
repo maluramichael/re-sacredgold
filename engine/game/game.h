@@ -78,6 +78,15 @@ public:
     // "Order traps": das Wort ersetzt den Zustand wie die Schritte des Helden).
     void set_building_state(uint32_t building, uint16_t state) { states_[building] = state; }
 
+    // Spielstand laden (savegame.h): der Held (an Ort und Stelle überschrieben, Zeiger darauf bleiben gültig) und alle
+    // Gebäudezustände; Weg der letzten Suche und betretene Zellen werden geleert.
+    void restore(const Hero& hero, std::map<uint32_t, uint16_t> states) {
+        hero_ = hero;
+        states_ = std::move(states);
+        last_path_ = Path();
+        entered_cells_.clear();
+    }
+
     // Standhöhe des Helden in Modelleinheiten (zweite Eckhöhen * 2,5 plus Stockwerkshöhe).
     double hero_height();
 

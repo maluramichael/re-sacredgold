@@ -109,6 +109,39 @@ Combat::Combat(GameSession& s, uint32_t seed) : s_(s), random_(seed) {
     update_weapon();
 }
 
+CombatSnapshot Combat::snapshot() const {
+    CombatSnapshot s;
+    s.hero = hero_;
+    s.fights.reserve(fights_.size());
+    for (const auto& kv : fights_) s.fights.push_back(kv.second);
+    std::sort(s.fights.begin(), s.fights.end(),
+              [](const CreatureFight& a, const CreatureFight& b) { return a.id < b.id; });
+    s.stats = stats_;
+    s.random_state = random_.state();
+    s.time = time_;
+    s.tick_acc = tick_acc_;
+    s.look_acc = look_acc_;
+    s.home = home_;
+    return s;
+}
+
+void Combat::restore(CombatSnapshot s) {
+    hero_ = s.hero;
+    hero_.held = false;
+    fights_.clear();
+    for (CreatureFight& f : s.fights) fights_[f.id] = std::move(f);
+    index_.clear();
+    events_.clear();
+    numbers_.clear();
+    drops_.clear();
+    stats_ = s.stats;
+    random_.seed(s.random_state);
+    time_ = s.time;
+    tick_acc_ = s.tick_acc;
+    look_acc_ = s.look_acc;
+    home_ = s.home;
+}
+
 const rules::CombatBlock& Combat::hero_block() const { return s_.character().block(); }
 int Combat::hero_health() const { return s_.character().health(); }
 int Combat::hero_max_health() const { return s_.character().max_health(); }

@@ -204,6 +204,18 @@ void Population::compact() {
                    objects_.end());
 }
 
+void Population::restore(std::vector<Creature> creatures, std::vector<WorldObject> objects, uint32_t next_id) {
+    creatures_ = std::move(creatures);
+    objects_ = std::move(objects);
+    next_id_ = next_id;
+    creature_names_.clear();
+    object_names_.clear();
+    for (const Creature& c : creatures_)
+        if (!c.gone && !c.name.empty()) creature_names_[lower(c.name)] = c.id;
+    for (const WorldObject& o : objects_)
+        if (!o.gone && !o.name.empty()) object_names_[lower(o.name)] = o.id;
+}
+
 size_t Population::living_creatures() const {
     size_t n = 0;
     for (const Creature& c : creatures_) n += c.gone ? 0 : 1;

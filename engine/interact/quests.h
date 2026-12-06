@@ -16,6 +16,8 @@
 
 namespace sacred::interact {
 
+struct InteractionSaver;  // Spielstand (interact_save.h)
+
 enum class QuestState : uint8_t { Open, Finished, Lost };
 
 struct QuestGoal {
@@ -49,6 +51,7 @@ public:
     size_t open_count() const;
 
 private:
+    friend struct InteractionSaver;
     QuestRecord& get(int32_t quest);
     std::vector<QuestRecord> quests_;
     int next_order_ = 0;

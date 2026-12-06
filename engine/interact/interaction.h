@@ -183,6 +183,7 @@ public:
     int hook_condition(const script::Operand& op, const script::CallContext& ctx) override;
 
 private:
+    friend struct InteractionSaver;  // Spielstand (interact_save.h)
     struct DialogEntry {
         std::string name;
         int function = 0;

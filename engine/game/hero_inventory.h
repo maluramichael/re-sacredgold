@@ -59,6 +59,24 @@ const char* inventory_result_name(InventoryResult r);
 
 enum class ItemPlace { None, Backpack, Equipped, Held };
 
+// Inventar für Spielstände (game/savegame.h): alles, was nicht aus der Vorlage folgt, mit Zellen und Plätzen.
+struct InventorySnapshot {
+    struct Placed {
+        InventoryItem item;
+        int x = 0, y = 0;  // obere linke Zelle im Rucksack
+    };
+    struct Worn {
+        int slot = 0;
+        InventoryItem item;
+    };
+    uint32_t gold = 0;
+    uint32_t next_id = 0x10000;
+    std::vector<Placed> backpack;
+    std::vector<Worn> worn;
+    bool has_held = false;
+    InventoryItem held;
+};
+
 class HeroInventory {
 public:
     explicit HeroInventory(int hero_class = 1);
@@ -100,6 +118,12 @@ public:
     uint32_t add_equipped(InventoryItem it, int slot);
     // Nimmt den Gegenstand ganz heraus (wo immer er ist); false, wenn es ihn nicht gibt.
     bool remove(uint32_t id, InventoryItem* out = nullptr);
+
+    // ---- Spielstand ----
+    InventorySnapshot snapshot() const;
+    // Leert das Inventar und baut es aus dem Abzug auf; false (Inventar dann leer), wenn ein Gegenstand nicht
+    // passt, eine Kennung doppelt ist oder ein Platz falsch ist.
+    bool restore(const InventorySnapshot& s);
 
     // ---- Zeiger (Ziehen und Ablegen) ----
     // Nimmt einen Gegenstand aus dem Rucksack oder einem Platz an den Zeiger.

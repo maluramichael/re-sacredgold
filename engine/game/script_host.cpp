@@ -526,6 +526,42 @@ bool GameScriptHost::take_hero_teleport(CellPos& out) {
 
 // ---------------------------------------------------------------------------------------------------------------
 
+HostSnapshot GameScriptHost::snapshot() const {
+    HostSnapshot h;
+    h.seed = seed_;
+    h.origin = origin_;
+    h.sx = sx_;
+    h.sy = sy_;
+    h.start_found = start_found_;
+    h.start = start_;
+    h.gold = gold_;
+    h.experience = experience_;
+    h.log = log_;
+    h.quest_states = quest_states_;
+    h.spawn_values = spawn_values_;
+    h.rules = rules_;
+    return h;
+}
+
+void GameScriptHost::restore(HostSnapshot s) {
+    seed_ = s.seed;
+    origin_ = s.origin;
+    sx_ = s.sx;
+    sy_ = s.sy;
+    start_found_ = s.start_found;
+    start_ = s.start;
+    gold_ = s.gold;
+    experience_ = s.experience;
+    log_ = std::move(s.log);
+    quest_states_ = std::move(s.quest_states);
+    spawn_values_ = std::move(s.spawn_values);
+    rules_ = std::move(s.rules);
+    music_.clear();
+    movies_.clear();
+    sounds_.clear();
+    hero_teleport_ = false;
+}
+
 SectorRunner::SectorRunner(script::Interpreter& it, const script::ScriptTree& tree, GameScriptHost& host,
                            Population& pop, SectorStore& store)
     : it_(it), tree_(tree), host_(host), pop_(pop), store_(store) {}
@@ -559,6 +595,24 @@ void SectorRunner::set_center(int sx, int sy) {
         if (!active_.count(k)) pending_.push_back(k);
     active_ = now;
     pop_.compact();
+}
+
+RunnerSnapshot SectorRunner::snapshot() const {
+    RunnerSnapshot r;
+    r.cx = cx_;
+    r.cy = cy_;
+    r.active.assign(active_.begin(), active_.end());
+    r.pending = pending_;
+    r.init_done.assign(init_done_.begin(), init_done_.end());
+    return r;
+}
+
+void SectorRunner::restore(const RunnerSnapshot& s) {
+    cx_ = s.cx;
+    cy_ = s.cy;
+    active_ = std::set<int>(s.active.begin(), s.active.end());
+    pending_ = s.pending;
+    init_done_ = std::set<int>(s.init_done.begin(), s.init_done.end());
 }
 
 int SectorRunner::pump(int max, bool force) {

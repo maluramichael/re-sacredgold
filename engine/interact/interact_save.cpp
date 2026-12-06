@@ -1,0 +1,304 @@
+#include "interact/interact_save.h"
+
+#include <algorithm>
+#include <map>
+#include <stdexcept>
+
+#include "game/save_io.h"
+#include "game/session.h"
+#include "interact/interaction.h"
+
+namespace sacred::interact {
+
+// Zugriff auf das Innere von Interaction, TriggerSet und QuestJournal (friend), nur für Spielstände.
+struct InteractionSaver {
+    struct Stage {
+        std::vector<GroundItem> ground;
+        std::set<std::string> emptied;
+        std::map<std::string, int> icons;
+        std::map<int32_t, std::string> region_dialogs;
+        std::set<int32_t> teleporters;
+        std::vector<QuestRecord> quests;
+        int next_order = 0;
+        std::vector<ScriptTrigger> triggers;
+        std::vector<std::pair<uint64_t, uint32_t>> trigger_cells;
+        std::map<int, std::vector<TriggerBox>> boxes;
+        std::vector<std::pair<std::string, std::vector<int>>> bound;
+        int64_t last_gold = 0;
+    };
+
+    static void write(game::SaveWriter& w, const Interaction& in);
+    static Stage read(game::SaveReader& r);
+    static void apply(Interaction& in, Stage st);
+};
+
+namespace {
+
+[[noreturn]] void bad(const std::string& m) { throw std::runtime_error(m); }
+
+}  // namespace
+
+void InteractionSaver::write(game::SaveWriter& w, const Interaction& in) {
+    w.count(in.ground_.size());
+    for (const GroundItem& g : in.ground_) {
+        w.u32(g.object);
+        w.u32(g.item.type);
+        w.i32(g.item.category);
+        w.i32(g.item.gold);
+        w.i32(g.item.level);
+        w.boolean(g.item.made);
+        game::write_values(w, g.item.values);
+    }
+    w.count(in.emptied_.size());
+    for (const std::string& k : in.emptied_) w.str(k);
+    w.count(in.icons_.size());
+    for (const auto& kv : in.icons_) {
+        w.str(kv.first);
+        w.i32(kv.second);
+    }
+    w.count(in.region_dialogs_.size());
+    for (const auto& kv : in.region_dialogs_) {
+        w.i32(kv.first);
+        w.str(kv.second);
+    }
+    w.count(in.teleporters_.size());
+    for (int32_t t : in.teleporters_) w.i32(t);
+    w.i64(in.last_gold_);
+
+    w.i32(in.journal_.next_order_);
+    w.count(in.journal_.quests_.size());
+    for (const QuestRecord& q : in.journal_.quests_) {
+        w.i32(q.id);
+        w.i32(q.order);
+        w.u8(uint8_t(q.state));
+        w.str(q.title_key);
+        w.count(q.line_keys.size());
+        for (const std::string& l : q.line_keys) w.str(l);
+        w.boolean(q.goal.cell);
+        w.i32(q.goal.x);
+        w.i32(q.goal.y);
+        w.i32(q.goal.radius);
+        w.str(q.goal.object);
+    }
+
+    const TriggerSet& t = in.triggers_;
+    w.count(t.triggers_.size());
+    for (const ScriptTrigger& s : t.triggers_) {
+        w.str(s.name);
+        w.u8(s.kind);
+        w.u16(s.state);
+        w.boolean(s.created);
+        w.count(s.cells.size());
+        for (const game::CellPos& c : s.cells) {
+            w.i32(c.x);
+            w.i32(c.y);
+            w.i32(c.floor);
+        }
+    }
+    std::vector<std::pair<uint64_t, size_t>> cells(t.cells_.begin(), t.cells_.end());
+    std::sort(cells.begin(), cells.end());
+    w.count(cells.size());
+    for (const auto& kv : cells) {
+        w.u64(kv.first);
+        w.u32(uint32_t(kv.second));
+    }
+    w.count(t.boxes_.size());
+    for (const auto& kv : t.boxes_) {
+        w.i32(kv.first);
+        w.count(kv.second.size());
+        for (const TriggerBox& b : kv.second) {
+            w.str(b.name);
+            w.i32(b.x0);
+            w.i32(b.y0);
+            w.i32(b.x1);
+            w.i32(b.y1);
+            w.i32(b.layer);
+        }
+    }
+    std::vector<std::pair<std::string, std::vector<int>>> bound(t.bound_.begin(), t.bound_.end());
+    std::sort(bound.begin(), bound.end(),
+              [](const auto& a, const auto& b) { return a.first < b.first; });
+    w.count(bound.size());
+    for (const auto& kv : bound) {
+        w.str(kv.first);
+        w.count(kv.second.size());
+        for (int f : kv.second) w.i32(f);
+    }
+}
+
+InteractionSaver::Stage InteractionSaver::read(game::SaveReader& r) {
+    Stage st;
+    const size_t ng = r.count(140);
+    st.ground.resize(ng);
+    for (GroundItem& g : st.ground) {
+        g.object = r.u32();
+        g.item.type = r.u32();
+        g.item.category = r.i32();
+        g.item.gold = r.i32();
+        g.item.level = r.i32();
+        g.item.made = r.boolean();
+        g.item.values = game::read_values(r);
+    }
+    const size_t ne = r.count(4);
+    for (size_t i = 0; i < ne; ++i) st.emptied.insert(r.str());
+    const size_t ni = r.count(8);
+    for (size_t i = 0; i < ni; ++i) {
+        std::string k = r.str();
+        st.icons[k] = r.i32();
+    }
+    const size_t nr = r.count(8);
+    for (size_t i = 0; i < nr; ++i) {
+        const int32_t k = r.i32();
+        st.region_dialogs[k] = r.str();
+    }
+    const size_t nt = r.count(4);
+    for (size_t i = 0; i < nt; ++i) st.teleporters.insert(r.i32());
+    st.last_gold = r.i64();
+
+    st.next_order = r.i32();
+    const size_t nq = r.count(30);
+    st.quests.resize(nq);
+    for (QuestRecord& q : st.quests) {
+        q.id = r.i32();
+        q.order = r.i32();
+        const uint8_t s = r.u8();
+        if (s > uint8_t(QuestState::Lost)) bad("Ungültiger Zustand im Questbuch");
+        q.state = QuestState(s);
+        q.title_key = r.str();
+        const size_t nl = r.count(4);
+        q.line_keys.resize(nl);
+        for (std::string& l : q.line_keys) l = r.str();
+        q.goal.cell = r.boolean();
+        q.goal.x = r.i32();
+        q.goal.y = r.i32();
+        q.goal.radius = r.i32();
+        q.goal.object = r.str();
+    }
+
+    const size_t ntr = r.count(11);
+    st.triggers.resize(ntr);
+    for (ScriptTrigger& s : st.triggers) {
+        s.name = r.str();
+        s.kind = r.u8();
+        s.state = r.u16();
+        s.created = r.boolean();
+        const size_t nc = r.count(12);
+        s.cells.resize(nc);
+        for (game::CellPos& c : s.cells) {
+            c.x = r.i32();
+            c.y = r.i32();
+            c.floor = r.i32();
+        }
+    }
+    const size_t ncell = r.count(12);
+    st.trigger_cells.resize(ncell);
+    for (auto& kv : st.trigger_cells) {
+        kv.first = r.u64();
+        kv.second = r.u32();
+        if (kv.second >= st.triggers.size()) bad("Auslöserzelle verweist auf einen unbekannten Auslöser");
+    }
+    const size_t nb = r.count(8);
+    for (size_t i = 0; i < nb; ++i) {
+        const int key = r.i32();
+        const size_t n = r.count(24);
+        std::vector<TriggerBox>& list = st.boxes[key];
+        list.resize(n);
+        for (TriggerBox& b : list) {
+            b.name = r.str();
+            b.x0 = r.i32();
+            b.y0 = r.i32();
+            b.x1 = r.i32();
+            b.y1 = r.i32();
+            b.layer = r.i32();
+        }
+    }
+    const size_t nbd = r.count(8);
+    st.bound.resize(nbd);
+    for (auto& kv : st.bound) {
+        kv.first = r.str();
+        const size_t n = r.count(4);
+        kv.second.resize(n);
+        for (int& f : kv.second) f = r.i32();
+    }
+    return st;
+}
+
+void InteractionSaver::apply(Interaction& in, Stage st) {
+    // Bodengegenstände, deren Objekt es nicht mehr gibt, fallen weg (ein Spielstand von Hand geändert).
+    std::vector<GroundItem> ground;
+    for (GroundItem& g : st.ground)
+        if (in.object(g.object)) ground.push_back(std::move(g));
+    in.ground_ = std::move(ground);
+    in.ground_index_.clear();
+    for (size_t i = 0; i < in.ground_.size(); ++i) in.ground_index_[in.ground_[i].object] = i;
+    in.emptied_ = std::move(st.emptied);
+    in.icons_ = std::move(st.icons);
+    in.region_dialogs_ = std::move(st.region_dialogs);
+    in.teleporters_ = std::move(st.teleporters);
+    in.last_gold_ = st.last_gold;
+
+    in.journal_.quests_ = std::move(st.quests);
+    in.journal_.next_order_ = st.next_order;
+
+    TriggerSet& t = in.triggers_;
+    t.triggers_ = std::move(st.triggers);
+    t.by_name_.clear();
+    for (size_t i = 0; i < t.triggers_.size(); ++i) t.by_name_.emplace(TriggerSet::lower(t.triggers_[i].name), i);
+    t.cells_.clear();
+    for (const auto& kv : st.trigger_cells) t.cells_[kv.first] = kv.second;
+    t.boxes_ = std::move(st.boxes);
+    t.bound_.clear();
+    for (auto& kv : st.bound) t.bound_[kv.first] = std::move(kv.second);
+
+    // Flüchtiges: Fenster, Gespräche, Handlungen und Meldungen beginnen leer.
+    in.window_ = DialogWindow();
+    in.collect_ = DialogWindow();
+    in.collecting_ = false;
+    in.popups_.clear();
+    in.talks_.clear();
+    in.entries_.clear();
+    in.entries_from_ = 0;
+    in.filling_ = false;
+    in.orders_.clear();
+    in.action_ = ActionKind::None;
+    in.target_ = 0;
+    in.action_time_ = 0;
+    in.goal_floor_ = 0;
+    in.legs_ = 0;
+    in.info_.clear();
+    in.paused_ = false;
+}
+
+game::SaveSection save_interaction(const Interaction& in) {
+    game::SaveWriter w;
+    InteractionSaver::write(w, in);
+    game::SaveSection s;
+    s.tag = kInteractSaveTag;
+    s.data = w.take();
+    return s;
+}
+
+std::vector<uint8_t> save_game(const game::GameSession& s, const Interaction& in) {
+    return game::save_session(s, {save_interaction(in)});
+}
+
+bool load_game(game::GameSession& s, Interaction& in, ByteView data, std::string* error) {
+    try {
+        InteractionSaver::Stage st;
+        const ByteView body = game::find_save_section(data, kInteractSaveTag);
+        const bool have = body.data != nullptr;
+        if (have) {
+            game::SaveReader r(body);
+            st = InteractionSaver::read(r);
+            r.expect_end();
+        }
+        if (!game::load_session_state(s, data, error)) return false;
+        if (have) InteractionSaver::apply(in, std::move(st));
+        return true;
+    } catch (const std::exception& e) {
+        if (error) *error = e.what();
+        return false;
+    }
+}
+
+}  // namespace sacred::interact

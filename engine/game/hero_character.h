@@ -56,6 +56,16 @@ public:
     void set_health(int h);
     // Erfahrung dazu; über eine Stufengrenze: Stufe neu, Leben voll, Punkte (rules::skill_points_for_level).
     void add_experience(uint32_t xp);
+    // Spielstand (game/savegame.h): Bogen (Stufe, Erfahrung, verteilte Punkte, Fertigkeiten), Kampfkünste, Punkte,
+    // Leben und das ganze Inventar. Abgeleitetes (Kampfwerte, Ausrüstungswerte, Gold im Bogen) rechnet restore neu.
+    struct Restore {
+        rules::CharacterSheet sheet;
+        std::vector<HeroArt> arts;
+        int attribute_points = 0, skill_points = 0, health = 0;
+        HeroInventory inventory;
+    };
+    void restore(Restore r);
+
     // Bequem für Kisten und Beute (Paket interact): Gegenstand des Typs in den Rucksack, 0 ohne Platz.
     uint32_t give_item(uint32_t type, const ItemValues* values = nullptr);
 

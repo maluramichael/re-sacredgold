@@ -50,6 +50,21 @@ struct MusicRequest {
     bool jingle = false;
 };
 
+// Veränderlicher Zustand des Hosts für Spielstände (savegame.h): Zufall, Startposition, Zähler, Questlog,
+// SpawnValues je Sektor, MakeGroup-Regeln und der Zusammenhang der laufenden Funktion.
+struct HostSnapshot {
+    uint32_t seed = 1;
+    Origin origin = Origin::Script;
+    int sx = -1, sy = -1;
+    bool start_found = false;
+    CellPos start;
+    int64_t gold = 0, experience = 0;
+    std::map<int32_t, std::vector<std::pair<int32_t, std::string>>> log;
+    std::map<int32_t, script::QuestEvent> quest_states;
+    std::map<int, SpawnValues> spawn_values;
+    std::vector<GroupRule> rules;
+};
+
 struct HostStats {
     std::map<uint16_t, uint64_t> world_ops;     // an world_record übergebene Typen
     std::map<uint16_t, uint64_t> handled_ops;   // davon mit Wirkung umgesetzt
@@ -116,6 +131,11 @@ public:
     void clear_group_rules() { rules_.clear(); }
     const HostStats& stats() const { return stats_; }
 
+    // Spielstand (savegame.h): Zustand lesen und zurückspielen; Aufträge für Musik, Filme, Töne und ein anstehender
+    // Teleport des Helden gehören nicht dazu und werden verworfen.
+    HostSnapshot snapshot() const;
+    void restore(HostSnapshot s);
+
 private:
     void fill_sector(const script::Record& r);
     void set_npc_state(const script::Record& r);
@@ -146,6 +166,13 @@ private:
     HostStats stats_;
 };
 
+// Zustand des Sektorläufers für Spielstände (savegame.h): Mittelsektor, betretene und noch anstehende Sektoren
+// (y * 100 + x) und die, deren Init-Funktion gelaufen ist.
+struct RunnerSnapshot {
+    int cx = -1000, cy = -1000;
+    std::vector<int> active, pending, init_done;
+};
+
 struct RunnerStats {
     uint64_t inits = 0, enters = 0, exits = 0, missing = 0;
     uint64_t removed = 0;
@@ -165,6 +192,10 @@ public:
     size_t pending() const { return pending_.size(); }
     const RunnerStats& stats() const { return stats_; }
     static std::string function_name(int sx, int sy, const char* what);
+
+    RunnerSnapshot snapshot() const;
+    // Setzt den Zustand ohne Funktionen auszuführen und ohne Objekte zu entfernen (Spielstand laden).
+    void restore(const RunnerSnapshot& s);
 
 private:
     script::Interpreter& it_;
