@@ -112,6 +112,10 @@ HeroContainer parse_container(ByteView v) {
         b.type = cell.read<uint32_t>(8);
         c.cells.push_back(b);
     }
+    const size_t sets = grid + 12 * 256;
+    if (v.size >= sets + 10 * 12)
+        for (int half = 0; half < 10; ++half)
+            if (const uint32_t ref = v.read<uint32_t>(sets + 12 * size_t(half))) c.weapon_sets.push_back(ref);
     return c;
 }
 

@@ -55,7 +55,14 @@ bool GameSession::load_step() {
         if (setup_.script_tree.empty())
             throw std::runtime_error("Unbekannte Heldenklasse " + std::to_string(cfg_.hero.hero_class));
         tree_ = std::make_unique<script::ScriptTree>(script::ScriptTree::load(vfs_, setup_.script_tree));
-        character_ = std::make_unique<HeroCharacter>(*data_, cfg_.hero.hero_class, cfg_.hero.name);
+        if (cfg_.hero.hero_file.empty()) {
+            character_ = std::make_unique<HeroCharacter>(*data_, cfg_.hero.hero_class, cfg_.hero.name);
+        } else {
+            const HeroTemplate saved = HeroTemplate::load(cfg_.hero.hero_file);
+            if (saved.stats.hero_class != cfg_.hero.hero_class)
+                throw std::runtime_error("Heldendatei mit anderer Klasse: " + cfg_.hero.hero_file);
+            character_ = std::make_unique<HeroCharacter>(*data_, saved, cfg_.hero.name);
+        }
         ++stage_;
         break;
     }

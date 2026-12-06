@@ -99,6 +99,9 @@ struct HeroContainer {
     uint16_t width() const { return header[4]; }
     uint16_t height() const { return header[5]; }
     std::vector<BackpackCell> cells;
+    // Hinter dem Raster fünf Waffensätze zu zwei Hälften von 12 Byte (links, rechts), je zuerst die Objektkennung
+    // (OpenSacred §9 "The weapon sets"); hier die belegten Kennungen in dieser Reihenfolge.
+    std::vector<uint32_t> weapon_sets;
 };
 
 class HeroTemplate {

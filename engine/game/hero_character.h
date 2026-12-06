@@ -29,6 +29,10 @@ public:
     // Aus der Vorlage der Klasse: Rucksack und Ausrüstung mit den Objektkennungen der Vorlage, 5.000 Gold.
     // Wirft std::runtime_error, wenn es keine Vorlage oder keinen Creature.pak-Satz der Klasse gibt.
     HeroCharacter(const GameData& gd, uint32_t hero_class, std::string name = std::string());
+    // Aus einer Heldendatei (save/heroNN.pax, gamedata/hero_save.h): Stufe, Erfahrung, Gold, Punkte, Fertigkeiten,
+    // Kampfkünste, Ausrüstung und Rucksack der Datei. Die Waffen der übrigen Waffensätze liegen im Rucksack, weil die
+    // Engine nur einen Satz führt (docs/abweichungen.md). Wirft ohne Creature.pak-Satz der Klasse.
+    HeroCharacter(const GameData& gd, const HeroTemplate& saved, std::string name);
 
     const GameData& data() const { return gd_; }
     const std::string& name() const { return name_; }
@@ -70,6 +74,7 @@ public:
     uint32_t give_item(uint32_t type, const ItemValues* values = nullptr);
 
 private:
+    void load(const HeroTemplate& t, uint32_t hero_class, bool other_weapon_sets);
     void recompute();
 
     const GameData& gd_;

@@ -539,7 +539,9 @@ CharacterSheet sheet_from_template(const HeroTemplate& t, const CreatureRecord& 
         s.stats.spent[i] = t.stats.attribute_spent[i];
     }
     for (int i = 0; i < 8; ++i)
-        if (t.stats.skills[i]) s.skills.push_back({t.stats.skills[i], t.stats.skill_base[i] + t.stats.skill_bonus[i]});
+        // Nur die Basis: den Anteil der Items (+0x34 der Werte, in den Vorlagen 0) rechnet compute_hero_block aus der
+        // Ausrüstung selbst dazu, sonst zählte er bei Heldendateien doppelt.
+        if (t.stats.skills[i]) s.skills.push_back({t.stats.skills[i], t.stats.skill_base[i]});
     for (size_t i = 0; i < s.equipment_types.size() && i < t.summary.equipment.size(); ++i)
         s.equipment_types[i] = t.summary.equipment[i];
     for (int slot = 0; slot < 19; ++slot) {

@@ -42,6 +42,9 @@ struct HeroChoice {
     int difficulty = 0;       // 0 Bronze, 1 Silber ...
     std::string name;
     bool underworld = false;  // Unterwelt-Feldzug (Addon-Bäume)
+    // Neues Spiel mit einem Helden aus einer Datei (save/heroNN.pax, Charakterliste); leer: Vorlage der Klasse.
+    // Ein Spielstand trägt den Helden selbst und braucht die Datei nicht.
+    std::string hero_file;
     // Mehrspieler (Paket net): Klasse, deren Skriptbaum Startpunkt und Welt setzt (die des Hosts); 0 = die eigene.
     uint32_t world_class = 0;
 };

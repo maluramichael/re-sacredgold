@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <stdexcept>
 
+#include "core/log.h"
 #include "gamedata/gamedata.h"
 
 namespace sacred::game {
@@ -27,24 +28,33 @@ HeroCharacter::HeroCharacter(const GameData& gd, uint32_t hero_class, std::strin
     const HeroTemplate* t = nullptr;
     for (const HeroTemplate& h : gd.heroes)
         if (h.stats.hero_class == tmpl_class) t = &h;
-    class_record_ = gd.creatures.find(hero_class);
-    if (!t || !class_record_)
-        throw std::runtime_error("Keine Heldenvorlage oder kein Creature.pak-Satz für Klasse " +
-                                 std::to_string(hero_class));
-    sheet_ = rules::sheet_from_template(*t, *class_record_);
+    if (!t) throw std::runtime_error("Keine Heldenvorlage für Klasse " + std::to_string(hero_class));
+    load(*t, hero_class, false);
+}
+
+HeroCharacter::HeroCharacter(const GameData& gd, const HeroTemplate& saved, std::string name)
+    : gd_(gd), name_(std::move(name)), inv_(int(saved.stats.hero_class)) {
+    load(saved, saved.stats.hero_class, true);
+}
+
+void HeroCharacter::load(const HeroTemplate& t, uint32_t hero_class, bool other_weapon_sets) {
+    class_record_ = gd_.creatures.find(hero_class);
+    if (!class_record_)
+        throw std::runtime_error("Kein Creature.pak-Satz für Klasse " + std::to_string(hero_class));
+    sheet_ = rules::sheet_from_template(t, *class_record_);
     sheet_.hero_class = int(hero_class);
-    arts_ = t->stats.arts;
-    attribute_points_ = t->stats.attribute_points;
-    skill_points_ = t->stats.skill_points;
-    inv_.set_gold(t->stats.gold);
+    arts_ = t.stats.arts;
+    attribute_points_ = t.stats.attribute_points;
+    skill_points_ = t.stats.skill_points;
+    inv_.set_gold(t.stats.gold);
 
     auto find_item = [&](uint32_t obj) -> const HeroItem* {
-        for (const HeroItem& it : t->items)
+        for (const HeroItem& it : t.items)
             if (it.object_id == obj) return &it;
         return nullptr;
     };
     auto to_item = [&](const HeroItem& h) {
-        InventoryItem it = make_inventory_item(gd, h.type, &h.values);
+        InventoryItem it = make_inventory_item(gd_, h.type, &h.values);
         it.id = h.object_id;
         it.name_key = h.name_key;
         it.socketed = h.socketed;
@@ -52,12 +62,19 @@ HeroCharacter::HeroCharacter(const GameData& gd, uint32_t hero_class, std::strin
     };
     // Ausrüstung über die Objektkennungen in 0xC7 @435 (docs/module-gamedata.md, Seraphim: 7901 in Platz 13).
     for (int slot = 0; slot < rules::kEquipSlots; ++slot)
-        if (const HeroItem* h = find_item(t->stats.equipment[slot])) inv_.add_equipped(to_item(*h), slot);
+        if (const HeroItem* h = find_item(t.stats.equipment[slot])) inv_.add_equipped(to_item(*h), slot);
     // Rucksack 0xCA: Zellen mit der Objektkennung und dem Index der oberen linken Zelle.
-    const int w = std::max<int>(1, t->backpack.width());
-    for (const BackpackCell& c : t->backpack.cells)
+    const int w = std::max<int>(1, t.backpack.width());
+    for (const BackpackCell& c : t.backpack.cells)
         if (const HeroItem* h = find_item(c.object_id))
             inv_.add_item_at(to_item(*h), int(c.index) % w, int(c.index) / w);
+    // Waffen der Sätze, die nicht in den Händen sind: an die erste freie Stelle des Rucksacks.
+    if (other_weapon_sets)
+        for (uint32_t id : t.backpack.weapon_sets) {
+            const HeroItem* h = find_item(id);
+            if (h && !inv_.item(id) && !inv_.add_item(to_item(*h)))
+                log_line("Held: kein Platz im Rucksack für Gegenstand %u eines Waffensatzes", h->type);
+        }
     recompute();
     health_ = block_.max_health;
 }
