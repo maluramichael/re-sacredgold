@@ -30,3 +30,7 @@ Ziel (05.12.2026): eine eigene, saubere Engine in C++17 wie re-gruntz und re-sil
 | Vergleich | Retail-Image DE `<Spielearchiv>/Sacred Gold (2005)/Image/` (ProtectDISC, nicht als Referenz) |
 | Ghidra | 12.1.4, Projekt unter `.local/ghidra/` über eine Junction ohne führenden Punkt (Ghidra 12 lehnt Pfade mit `.local` ab, Vorlage `ghidra/build.ps1` in re-nfsu) |
 | Notizen | `docs/` |
+
+## Playbook (gemeinsames Handbuch aller re-Projekte, der Auftraggeber, 06.12.2026)
+
+Gemeinsames Handbuch und Vorlagen für alle re-Projekte: `../re-playbook` (`HANDBUCH.md`, `templates/`). Es ist die Quelle der Wahrheit für Renderer, Auflösung und Skalierung, Fenster und Alt+Enter, Maus, Launcher, Installer, CI, Icons, Hintergrundmodus, Tests, Orakel und Filme. Vor Arbeit an so einem Thema den Abschnitt lesen: `pwsh -File ../re-playbook/tools/handbuch.ps1 <Nummer oder Stichwort>` (ohne Argument die Abschnittsliste). Etwas Grundsätzliches, das besser gelöst ist als im Handbuch, als Datei nach `../re-playbook/.inbox/` legen (`<JJJJMMTT-HHMM>-<projekt>-<thema>.md`: was, wo gebaut mit Commit, warum, offen). Die Session `private-re-playbook` ordnet es ein und meldet Widersprüche.
