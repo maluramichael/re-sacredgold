@@ -121,7 +121,7 @@ void Mp3Decoder::close() {
 bool Mp3Decoder::open(const Mp3Header& first) {
     close();
     header_ = first;
-    if (!acm_mp3_available()) return false;
+    if (!first.rate || !acm_mp3_available()) return false;  // reset() ohne open: Rate 0
     MPEGLAYER3WAVEFORMAT in;
     WAVEFORMATEX out;
     fill_formats(first, in, out);

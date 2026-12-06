@@ -504,6 +504,11 @@ SACRED_TEST_DATA(audio_profiles) {
           "footsteps_hero_male (102): FOOTSTEP_GRASS, Platz rand & 7 wählt 1020/1021/1022");
 }
 
+SACRED_TEST(audio_mp3_reset_unopened) {
+    Mp3Decoder d;
+    check(!d.reset(), "reset ohne open meldet Fehler statt durch die Rate 0 zu teilen");
+}
+
 SACRED_TEST_DATA(audio_mixer) {
     {
         Mixer m(44100);
