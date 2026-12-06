@@ -130,7 +130,7 @@ void SessionFlow::quit() {
 }
 
 void SessionFlow::game_movies(const std::vector<int>& cues) {
-    if (state_ != State::Playing || cues.empty()) return;
+    if ((state_ != State::Playing && state_ != State::Menu) || cues.empty()) return;
     state_ = State::Movie;
     FlowRequest r;
     r.kind = FlowRequest::Kind::PlayMovies;

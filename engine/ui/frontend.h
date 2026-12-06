@@ -70,6 +70,7 @@ struct FrontendEvent {
         ApplySettings,  // settings übernehmen (Optionen, OK) und speichern
         StartGame,      // hero_class, difficulty, name, multiplayer
         RefreshSessions,  // Spielsuche: Liste beim Master neu anfordern
+        PlayMovie,      // id: Film wie MovieCue (Extras: 1 Intro, 12 Unterwelt-Intro)
     };
     Kind kind = Kind::Quit;
     uint32_t id = 0;
@@ -142,6 +143,8 @@ public:
     int difficulty() const { return difficulty_; }
     // Ladebildschirm.
     void set_loading_progress(float p) { progress_ = p; }
+    // Menümusik erneut anfordern (nach einem Film aus den Extras).
+    void request_music();
     // Schrittname mitten im Balken (Original: UI_SetLoadingProgress 0x75B2E0, z. B. "TypeManager", "Scripts").
     void set_loading_step(const std::string& s) { loading_step_ = s; }
     const std::string& loading_step() const { return loading_step_; }

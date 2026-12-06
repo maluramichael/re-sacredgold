@@ -76,6 +76,12 @@ SACRED_TEST(flow_states) {
     check(f.state() == State::Startup && f.take_requests().empty(), "Esc und Spielstart wirken nicht im Startladebild");
     f.startup_done();
     check(f.state() == State::Menu, "Startladebild fertig: Hauptmenü");
+    f.game_movies({1});
+    rq = f.take_requests();
+    check(f.state() == State::Movie && rq.size() == 1 && rq[0].cues == std::vector<int>{1} && !f.in_game(),
+          "Extras: Intro aus dem Menü");
+    f.movies_finished();
+    check(f.state() == State::Menu && f.take_requests().empty(), "nach dem Film zurück ins Menü");
     f.escape();
     check(f.state() == State::Menu, "Esc im Menü ändert den Ablauf nicht (Frontend fragt selbst)");
     game::HeroChoice h;

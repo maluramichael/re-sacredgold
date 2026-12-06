@@ -340,6 +340,7 @@ void GameShell::frame_movie() {
     }
     if (!movie_) {
         flow_.movies_finished();
+        if (flow_.state() == State::Menu) fe_->request_music();  // nach einem Film der Extras
         return;
     }
     bool running = movie_->update();
@@ -355,7 +356,10 @@ void GameShell::frame_movie() {
     }
     if (!running) {
         movie_.reset();
-        if (movie_queue_.empty()) flow_.movies_finished();
+        if (movie_queue_.empty()) {
+            flow_.movies_finished();
+            if (flow_.state() == State::Menu) fe_->request_music();  // nach einem Film der Extras
+        }
     }
 }
 
@@ -437,6 +441,7 @@ void GameShell::frame_menu(const UiInput& in) {
             break;
         }
         case FrontendEvent::Kind::RefreshSessions: net_->refresh_sessions(now_); break;
+        case FrontendEvent::Kind::PlayMovie: flow_.game_movies({int(e.id)}); break;
         }
     }
 }

@@ -63,7 +63,7 @@ public:
     void resume();                              // Esc-Menü: weiter
     void main_menu();                           // Esc-Menü: zurück zum Hauptmenü
     void quit();                                // beenden
-    void game_movies(const std::vector<int>& cues);  // Playing: Filme aus Skripten
+    void game_movies(const std::vector<int>& cues);  // Playing: Filme aus Skripten; Menu: Filme der Extras
 
     const game::HeroChoice& hero() const { return hero_; }
 

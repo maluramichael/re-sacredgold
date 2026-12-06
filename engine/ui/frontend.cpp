@@ -125,19 +125,17 @@ Frontend::Frontend(Look look, FontCache& fonts, const FrontendData& data)
              {"1045", 415, true},  // Spiel laden
              {"1044", 447, true},  // Extras
              {"1046", 511, true}}; // Beenden
-    // Untermenü Extras: Zeilenoberkanten 276, 309, 340, 405 (menus.md), Mitte = Oberkante + 16. Die Filme warten
-    // auf das Paket video: gesperrt. Das Untermenü Mehrspieler des Originals (LAN, geschlossenes und offenes
+    // Untermenü Extras: Zeilenoberkanten 276, 309, 340, 405 (menus.md), Mitte = Oberkante + 16.
+    // Die beiden Filme spielt die Sitzung (FrontendEvent::PlayMovie), danach geht es hierher zurück (menus.md: "Each
+    // movie's row plays it"). Das Untermenü Mehrspieler des Originals (LAN, geschlossenes und offenes
     // Internet, menus.md) ersetzt die eigene Spielsuche (Paket net, engine/ui/net_screens.cpp).
-    extras_ = {{"UI_MAIN_CREDITS", 292, true}, {"UI_MAIN_INTRO", 325, false}, {"UI_MAIN_INTRO_UW", 356, false},
+    extras_ = {{"UI_MAIN_CREDITS", 292, true}, {"UI_MAIN_INTRO", 325, true}, {"UI_MAIN_INTRO_UW", 356, true},
                {"UI_NET_BACK", 421, true}};
     build_credits();
     // Menümusik: das Original spielt SOUND_FX_MENU_ADDON (6700, mp3/MENU_ADDON.mp3) in Schleife; MUSIC_MENU
     // (6506) spielt dort kein Code (menus.md "The sound"). Die Ansicht des ersten Spiels nimmt MUSIC_MENU
     // (eigene Festlegung, nach dem Namen vermutet).
-    FrontendEvent m;
-    m.kind = FrontendEvent::Kind::PlayMusic;
-    m.name = look_ == Look::Underworld ? "MENU_ADDON" : "MUSIC_MENU";
-    emit(m);
+    request_music();
 }
 
 Frontend::~Frontend() = default;
@@ -338,6 +336,13 @@ void Frontend::frame(Renderer* r, int screen_w, int screen_h, const UiInput& in)
     }
 }
 
+void Frontend::request_music() {
+    FrontendEvent m;
+    m.kind = FrontendEvent::Kind::PlayMusic;
+    m.name = look_ == Look::Underworld ? "MENU_ADDON" : "MUSIC_MENU";
+    emit(m);
+}
+
 void Frontend::activate(Screen s, size_t index) {
     if (s == Screen::Main) {
         switch (index) {
@@ -357,7 +362,12 @@ void Frontend::activate(Screen s, size_t index) {
         }
     } else if (s == Screen::Extras) {
         if (index == 0) open(Screen::Credits);
-        else if (index == 3) open(Screen::Main);
+        else if (index == 1 || index == 2) {
+            FrontendEvent e;
+            e.kind = FrontendEvent::Kind::PlayMovie;
+            e.id = index == 1 ? 1 : 12;  // MovieCue::Intro, MovieCue::UnderworldIntro
+            emit(e);
+        } else if (index == 3) open(Screen::Main);
     }
 }
 
