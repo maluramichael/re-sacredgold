@@ -16,6 +16,7 @@
 
 #include "game_check.h"
 #include "resource.h"
+#include "uninstall.h"
 
 #ifndef RESACRED_VERSION
 #define RESACRED_VERSION "dev"
@@ -26,13 +27,9 @@ using namespace sacred::setup;
 namespace {
 
 const wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\re-sacredgold";
-const wchar_t kExeName[] = L"re-sacredgold.exe";
-const wchar_t kSetupName[] = L"re-sacredgold-setup.exe";
-const wchar_t kLinkName[] = L"re-sacredgold.lnk";  // zeigt auf den Launcher (docs/launcher.md)
-const wchar_t kLauncherName[] = L"re-sacredgold-launcher.exe";
-const wchar_t kDirectLinkName[] = L"re-sacredgold (direct).lnk";  // Engine ohne Launcher, mit -data
 
 bool g_quiet = false;
+SelfDelete* g_self_delete = nullptr;  // aus run_setup, startet erst am Programmende
 
 std::wstring widen(const char* s) {
     std::wstring w;
@@ -195,43 +192,16 @@ bool install(const std::wstring& game, bool desktop, std::wstring& err) {
     return true;
 }
 
-// Entfernt Programm, Launcher, Verknüpfungen und Apps-Eintrag. saves\, mods\ und die Einstellungen (sacred.ini,
-// launcher.ini) bleiben, dann bleibt auch der Ordner.
+// Deinstallation (setup/uninstall.h). Die Kopie des Setups löscht sich erst nach dem Programmende.
 bool uninstall(std::wstring& err) {
-    const std::wstring dir = install_dir();
-    note(L"Deinstallieren aus " + dir);
-    for (const wchar_t* name : {kExeName, kLauncherName}) {
-        const std::wstring exe = dir + L"\\" + name;
-        if (exists(exe) && !DeleteFileW(exe.c_str())) {
-            err = L"Could not remove " + exe + L". Is re-sacredgold or its launcher still running? Close it and try again.";
-            return false;
-        }
-    }
-    DeleteFileW((dir + L"\\sacred.log").c_str());
-    DeleteFileW((start_menu_dir() + L"\\" + kLinkName).c_str());
-    DeleteFileW((start_menu_dir() + L"\\" + kDirectLinkName).c_str());
-    RemoveDirectoryW(start_menu_dir().c_str());
-    DeleteFileW(desktop_link().c_str());
-    RegDeleteKeyW(HKEY_CURRENT_USER, kUninstallKey);
-    const std::wstring setup = dir + L"\\" + kSetupName;
-    if (lstrcmpiW(self_path().c_str(), setup.c_str()) == 0) {
-        // Ein laufendes Programm kann sich nicht selbst löschen: cmd wartet kurz, löscht die Kopie und den
-        // Ordner (rd ohne /s scheitert, wenn noch Spielstände drin sind, und lässt ihn dann stehen).
-        std::wstring cmd = L"cmd.exe /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + setup + L"\" & rd \"" + dir + L"\"";
-        STARTUPINFOW si = {};
-        si.cb = sizeof(si);
-        PROCESS_INFORMATION pi = {};
-        std::vector<wchar_t> line(cmd.begin(), cmd.end());
-        line.push_back(0);
-        if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si,
-                           &pi)) {
-            CloseHandle(pi.hThread);
-            CloseHandle(pi.hProcess);
-        }
-    } else {
-        DeleteFileW(setup.c_str());
-        RemoveDirectoryW(dir.c_str());
-    }
+    InstallPaths p;
+    p.dir = install_dir();
+    p.start_menu = start_menu_dir();
+    p.desktop_link = desktop_link();
+    p.registry_key = kUninstallKey;
+    p.self = self_path();
+    note(L"Deinstallieren aus " + p.dir);
+    if (!remove_installation(p, *g_self_delete, &err)) return false;
     note(L"deinstalliert");
     return true;
 }
@@ -371,9 +341,8 @@ int run_quiet(const std::wstring& game, bool desktop, bool force, bool remove) {
     return 0;
 }
 
-}  // namespace
-
-int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
+// Alles bis zum Programmende; wWinMain startet danach nur noch das Selbstlöschen.
+int run(HINSTANCE inst) {
     CoInitialize(nullptr);
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -401,4 +370,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     note(L"Ende, Code " + std::to_wstring(rc));
     CoUninitialize();
     return rc;
+}
+
+}  // namespace
+
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
+    return run_setup([inst](SelfDelete& later) {
+        g_self_delete = &later;
+        return run(inst);
+    });
 }

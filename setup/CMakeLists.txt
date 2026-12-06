@@ -2,8 +2,8 @@
 # den Launcher mit (RCDATA), keine Spieldateien. Gleiche XP-Bauweise wie die Engine (v141_xp, statische Runtime).
 set(SACRED_VERSION "dev" CACHE STRING "Versionsnummer in Setup und Apps-Eintrag (tools/build.ps1 -Version)")
 
-# Prüfung der Spielfassung, auch für sacred_test (tests/test_setup.cpp).
-add_library(sacred_setup_check STATIC game_check.cpp game_check.h)
+# Prüfung der Spielfassung und Deinstallation ohne Fenster, auch für sacred_test (tests/test_setup.cpp).
+add_library(sacred_setup_check STATIC game_check.cpp game_check.h uninstall.cpp uninstall.h)
 target_include_directories(sacred_setup_check PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(sacred_setup_check PUBLIC advapi32)
 
