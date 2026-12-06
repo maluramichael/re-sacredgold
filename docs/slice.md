@@ -2,7 +2,7 @@
 
 Stand 06.12.2026. Gehört zu Schritt S0 in `docs/plan.md` (Karte 3407). Das Orakel ist das Original selbst: `Sacred.exe` der GOG-Fassung 2.28 (md5 `b35c68aa71b2df1f99ba7e8232fb1013`) läuft mit festen Eingaben und legt an festen Prüfpunkten Bilder und Zeitstempel ab. Die Engine wird an denselben Punkten dagegen geprüft. Auf dem Arbeitsrechner startet dabei nichts: kein Fenster, kein Ton, keine Last.
 
-**Stand ab 06.12.2026 abends:** keine Läufe mehr auf dem Server (der Auftraggeber: "nichts auf Server testen. wir testen erst wieder auf XP-Testrechner wenn der wieder da ist."). Image und Arbeitsordner dort sind entfernt; alle Läufe liegen gesichert unter `.local/oracle/` (`slice1a`, `slice1b`, `logo-skip`, Probeläufe in `Server-backup/`). Neue Läufe des Originals erst wieder auf XP-Testrechner.
+**Stand 06.12.2026 spät:** Orakel-Läufe laufen auf dem Arbeitsrechner selbst, in Docker unter WSL (`oracle_host`: `wsl:<Distribution>`): der Auftraggeber: "Wir ballern hier auf Build-Rechner alles durch. Hier kannst du testen im Hintergrund, wie du willst." Nichts läuft auf dem Server. Der erste Lauf dort (`Build-Rechner-slice1`) gegen `slice1a`: Menü 0,00 %, Ladebild 0,00 bis 0,08 %, erste Spielszene bis Kapelle 0,17 bis 0,21 %, Heldenwahl 3,5 % (Animationsphase der Figuren und Wasser).
 
 ## Aufbau
 
@@ -14,9 +14,11 @@ Stand 06.12.2026. Gehört zu Schritt S0 in `docs/plan.md` (Karte 3407). Das Orak
 | Start | `tools/oracle.ps1` | schickt Szenario und `run.sh` an den Docker-Rechner, startet den Container (`--memory 4g`, höchstens einer), holt das Ergebnis nach `.local/oracle/<name>/` |
 | Vergleich zweier Bildreihen | `tools/oracle_compare.py`, `tools/oracle/masks.txt` | je Prüfpunkt Anteil abweichender Pixel (Abstand > 24 in einem Kanal) und mittlere Abweichung ohne die Masken; Schwelle 1 %, Serienbilder (`-NNN`) nur zur Anzeige |
 
-Rechner und Pfade stehen in `.local/machine.json` (Vorlage `tools/machine.example.json`): `oracle_host` (ssh-Ziel eines Rechners mit Docker), `oracle_dir` (Arbeitsordner dort unter `~`), `oracle_source` (Ordner mit dem eigenen GOG-Installer auf diesem Rechner). Einmalig `pwsh -File tools/oracle.ps1 -Setup`: baut das Image und entpackt das Spiel mit innoextract nach `<oracle_dir>/game/app`, wo es im Container nur gelesen wird.
+Rechner und Pfade stehen in `.local/machine.json` (Vorlage `tools/machine.example.json`): `oracle_host` (ssh-Ziel eines Rechners mit Docker oder `wsl:<Distribution>`), `oracle_dir` (Arbeitsordner dort unter `~`), `oracle_source` (Ordner mit dem eigenen GOG-Installer auf diesem Rechner). Einmalig `pwsh -File tools/oracle.ps1 -Setup`: baut das Image und entpackt das Spiel mit innoextract nach `<oracle_dir>/game/app`, wo es im Container nur gelesen wird.
 
 Ein Lauf: `pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/slice1.txt`, Dauer rund 5 min (die Filme laufen ganz). Ergebnis: `pNN-*.png` und `log.txt` (Millisekunden seit dem Start von `Sacred.exe` je Befehl).
+
+Mit `wsl:` kopiert `-Setup` das schon entpackte Spiel aus `.local/game` in die Distribution statt den Installer zu entpacken. Szenarien dürfen Windows-Zeilenenden haben. Für Erkundung von Hand: Szenario `menu-live.txt` bleibt im Hauptmenü stehen, weiter mit `wsl -d <Distribution> --exec docker exec -e DISPLAY=:1 sg-oracle xdotool ...` und `import -window root`.
 
 ## Was Wine braucht (belegt am 06.12.2026)
 

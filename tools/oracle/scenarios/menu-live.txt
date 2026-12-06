@@ -1,0 +1,9 @@
+# Logos überspringen, im Hauptmenü stehen bleiben; danach per "docker exec sg-oracle" weiter (docs/slice.md).
+move 1000 600
+wait 6
+hold Escape 1
+wait 2
+hold Escape 1
+wait 25
+shot p02-menu
+live

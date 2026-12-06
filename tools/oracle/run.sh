@@ -39,7 +39,8 @@ WINEDEBUG=${WDBG:-err+all,fixme-all} wine explorer /desktop=sacred,1024x768 Sacr
 ms() { echo $(( $(date +%s%3N) - T0 )); }
 log() { echo "$(ms) $*" >>$OUT/log.txt; }
 : >$OUT/log.txt
-grep -v '^[[:space:]]*#' /scenario.txt | while read -r cmd a b c; do
+# Szenarien aus einem Windows-Arbeitsbaum haben CRLF.
+tr -d '\r' </scenario.txt | grep -v '^[[:space:]]*#' | while read -r cmd a b c; do
   [ -z "$cmd" ] && continue
   case $cmd in
     wait)   sleep "$a" ;;

@@ -4,7 +4,7 @@
 	"xp_lock": "re-sacredgold",
 	"xp_game_dir": "C:/Games/Sacred Gold",
 	"screenshots": "<ordner für bilder>",
-	"oracle_host": "<ssh-ziel des docker-rechners>",
+	"oracle_host": "<ssh-ziel des docker-rechners oder wsl:Ubuntu-24.04>",
 	"oracle_dir": "re-sacredgold-oracle",
 	"oracle_source": "<ordner mit setup_sacred_gold_2.28_(17769).exe und -1.bin auf dem docker-rechner>"
 }
