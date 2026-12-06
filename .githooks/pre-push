@@ -1,0 +1,15 @@
+#!/bin/sh
+# Vor jedem Push: tools/check.ps1 (Format, Lint der geänderten Dateien, Tests mit AddressSanitizer, HANDBUCH.md
+# Abschnitt 26). RE_CHECK_SKIP=1 git push überspringt das, nur wenn der Rechner gerade nicht bauen darf; die CI prüft
+# trotzdem. Geprüft wird der Arbeitsbaum, in dem gepusht wird, also auch Uncommittetes.
+# Einschalten je Klon, mit dem absoluten Pfad des Hauptarbeitsbaums, damit auch Worktrees auf altem Stand die Hooks
+# haben:  git config core.hooksPath "<hauptbaum>/.githooks"
+# Vorlage: re-playbook/templates/.githooks/pre-push (ohne die Schritte für Fortschritt und Galerie).
+cd "$(git rev-parse --show-toplevel)" || exit 1
+if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
+  pwsh -NoProfile -File tools/check.ps1 </dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
+fi
+# Der lokale core.hooksPath verdeckt den globalen des Benutzers (z. B. git lfs), deshalb hier weiterreichen.
+global=$(git config --global --path core.hooksPath)
+if [ -n "$global" ] && [ -x "$global/pre-push" ]; then exec "$global/pre-push" "$@"; fi
+exit 0

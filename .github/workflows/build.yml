@@ -32,6 +32,21 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # check.ps1 vergleicht mit dem Stand vor dem Push
+
+      # Format, Lint der geänderten Dateien, Tests mit AddressSanitizer und Leckprüfung (HANDBUCH.md Abschnitt 26).
+      # Läuft mit v143 und Ninja, braucht v141_xp nicht.
+      - name: Code prüfen
+        shell: pwsh
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          $base = $env:BEFORE
+          git cat-file -e "$base^{commit}" 2>$null
+          if (-not $base -or $LASTEXITCODE -ne 0) { $base = "HEAD~1" }  # neuer Zweig, Tag, erzwungener Push
+          pwsh -File tools/check.ps1 -Full -Base $base
+          if ($LASTEXITCODE -ne 0) { throw "tools/check.ps1 fehlgeschlagen" }
 
       # Kein Runner-Image bringt v141_xp und das Windows SDK 7.1A mit (Liste der Komponenten in
       # actions/runner-images, images/windows/Windows2022-Readme.md). Nachinstallieren dauert einige Minuten.
