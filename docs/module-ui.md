@@ -86,6 +86,20 @@ Sofortmodus: jeder Bildschirm ruft je Bild seine Bausteine auf, die Eingabe ausw
 | Fassung unten rechts klein | menus.md (dort "2.28 ASE"); hier steht der Name der Engine |
 | Trefferfläche je Eintrag 320x32 mittig | eigene Festlegung (die des Originals ist nicht gelesen) |
 
+### Einträge des Hauptmenüs an der Exe (belegt 06.12.2026, S2)
+
+Am Code der GOG-Exe gelesen (Disassembly, ohne Ghidra-Analyse), gegen die Orakel-Bilder `slice1a` geprüft. Ersetzt die Zeilen "Goldener Verlauf" oben, die aus OpenSacred stammen.
+
+- Klasse `cUI_StaticText64FX` (vtable `0x897758`), angelegt mit `0x754490(Name, Rechteck, Eltern, Schrift 4, Text, Klick, Flags 0x80605)` bei `0x713993` (und `0x7144E3` für Load Game); Rechteck x 384, Breite 256, Höhe 30, je 32 tiefer. Schrift 4 = Carolingia 20 Punkt (Tabelle `0xA1CDB4`). Flag 0x400 = Leuchten unter der Maus; 0x200 unbekannt. Es gibt keinen ausgegrauten Zustand: Load Game ist ohne Spielstände gleich gezeichnet.
+- Zeichnen `0x754900` in vier Durchgängen. Zeit t = QueryPerformanceCounter / Frequenz in Sekunden (`[0xCD7A58]`, `0x64159B`).
+  1. Schatten: Rechteck um (+4, +2), Farbe 0xA0000000.
+  2. Grundschrift: Textur `fx_multiTexBase06.tga` in Bildschirmkoordinaten, u = x / 512 + sin(0,024 t), v = y / 512 + sin(0,032 t) (`0x65070A`, `0x64C5A3`, 1/512 bei `0x8906F0`), maskiert mit der Glyphenform, Farbe weiß, Mischung SRCALPHA / INVSRCALPHA.
+  3. Schimmer: Textur `fx_multiTexGlow01.tga`, u = x / 512 + sin(0,033 t), v = y / 512 + sin(0,058 t), additiv (SRCALPHA / ONE).
+  4. Nur mit Flag 0x400: Wert g (+0x80) wird 1, solange die Maus im Rechteck ist, sonst sinkt er um 2 je Sekunde; bei g > 0 Textur `fx_multiTexGlow02.tga`, Grauwert trunc(g * 16), 36 Kopien mit Versatz dx, dy aus {-5, -3, -1, 1, 3, 5}, additiv, UV-Verschiebung wie Durchgang 3.
+- Folge: Die Farbe der Schrift kommt aus der Textur, nicht aus einem festen Verlauf. Die Texturen wandern langsam über den Schirm (Perioden 108 bis 262 s), jeder Eintrag liegt über anderen Stellen; daher leuchten im Original einzelne Einträge wechselnd auf, ohne Zufall.
+- Der Kreis hinter den Einträgen pulsiert nicht: in 24 Orakel-Bildern über 32 s pixelgleich. Der Hintergrund sind 12 Kacheln `cUI_Static2` (Schleife `0x713729`) und `UI_MAIN_SKY.TGA`, Flags 5; der Pulsmodus von `cUI_Static2::Draw` (`0x7537C0`, Flags 0x20000 oder 0x20000000) ist aus.
+- Vermutet: Adressmodus WRAP für die Effekt-Texturen.
+
 Gesperrt (blass, nicht anklickbar): Spiel laden (Meilenstein 13), die drei Mehrspielereinträge (Meilenstein 17), beide Intros (Paket video). Das Original kennt keine gesperrten Einträge. Pfeiltasten wählen, Eingabe löst aus, Esc geht zurück.
 
 ## Wasser der Menüs
