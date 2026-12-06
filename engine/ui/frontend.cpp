@@ -117,11 +117,12 @@ Frontend::Frontend(Look look, FontCache& fonts, const FrontendData& data)
     figures_sacred_ = figures_sacred();
     figures_gold_ = figures_gold();
     // Hauptmenü (OpenSacred menus.md "The main menu"): Spalte um 512, Zeilenmitten 287 bis 511 im Abstand 32,
-    // Zeile 479 leer. Spielstand laden ist gesperrt, bis es Spielstände gibt (Meilenstein 13).
+    // Zeile 479 leer. Spielstand laden ist im Original auch ohne Spielstände wählbar (Orakel slice1a/p02-menu); das
+    // Fenster der Spielstände kommt mit S7 (docs/plan.md), bis dahin bewirkt der Klick nichts.
     main_ = {{"UI_MAINMENU_CAMPAIGN_SACRED", 287, true}, {"UI_MAINMENU_CAMPAIGN_ADDON", 319, true},
              {"1042", 351, true},  // Mehrspieler
              {"1043", 383, true},  // Optionen
-             {"1045", 415, false}, // Spiel laden
+             {"1045", 415, true},  // Spiel laden
              {"1044", 447, true},  // Extras
              {"1046", 511, true}}; // Beenden
     // Untermenü Extras: Zeilenoberkanten 276, 309, 340, 405 (menus.md), Mitte = Oberkante + 16. Die Filme warten
