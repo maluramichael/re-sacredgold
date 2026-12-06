@@ -79,13 +79,14 @@ const char* screen_name(Screen s) {
     case Screen::Loading: return "loading";
     case Screen::Options: return "options";
     case Screen::Credits: return "credits";
+    case Screen::MpMenu: return "mpmenu";
     }
     return "?";
 }
 
 bool parse_screen(const std::string& s, Screen* out) {
     const Screen all[] = {Screen::Main,    Screen::Multiplayer, Screen::Extras, Screen::Hero,
-                          Screen::Loading, Screen::Options,     Screen::Credits};
+                          Screen::Loading, Screen::Options,     Screen::Credits, Screen::MpMenu};
     for (Screen x : all)
         if (s == screen_name(x)) {
             *out = x;
@@ -134,6 +135,9 @@ Frontend::Frontend(Look look, FontCache& fonts, const FrontendData& data)
     // Internet, menus.md) ersetzt die eigene Spielsuche (Paket net, engine/ui/net_screens.cpp).
     extras_ = {{"UI_MAIN_CREDITS", 292, true}, {"UI_MAIN_INTRO", 325, true}, {"UI_MAIN_INTRO_UW", 356, true},
                {"UI_NET_BACK", 421, true}};
+    // Untermenü Mehrspieler: Zeilenoberkanten 309, 341, 372 und 437 (menus.md), Mitte = Oberkante + 16.
+    mp_menu_ = {{"UI_MAIN_LAN2", 325, true}, {"UI_MAIN_INET_CLOSED", 357, true}, {"UI_NET_OPENNET", 388, true},
+                {"UI_NET_BACK", 453, true}};
     build_credits();
     // Menümusik: das Original spielt SOUND_FX_MENU_ADDON (6700, mp3/MENU_ADDON.mp3) in Schleife; MUSIC_MENU
     // (6506) spielt dort kein Code (menus.md "The sound"). Die Ansicht des ersten Spiels nimmt MUSIC_MENU
@@ -176,6 +180,7 @@ const std::vector<MenuEntry>& Frontend::menu_entries(Screen s) const {
     static const std::vector<MenuEntry> none;
     if (s == Screen::Multiplayer) return none;  // Spielsuche statt Textmenü
     if (s == Screen::Extras) return extras_;
+    if (s == Screen::MpMenu) return mp_menu_;
     return main_;
 }
 
@@ -324,7 +329,8 @@ void Frontend::frame(Renderer* r, int screen_w, int screen_h, const UiInput& in)
     if (r) r->set_filter(TextureFilter::Linear);
     switch (screen_) {
     case Screen::Main:
-    case Screen::Extras: frame_menu(*ui_, screen_); break;
+    case Screen::Extras:
+    case Screen::MpMenu: frame_menu(*ui_, screen_); break;
     case Screen::Multiplayer: frame_multiplayer(*ui_); break;
     case Screen::Hero: frame_hero(*ui_); break;
     case Screen::Loading: frame_loading(*ui_); break;
@@ -352,7 +358,7 @@ void Frontend::activate(Screen s, size_t index) {
         switch (index) {
         case 0: open_hero(look_ == Look::Underworld, true); break;  // Ancaria-Feldzug
         case 1: open_hero(true, false); break;                        // Unterwelt-Feldzug
-        case 2: open(Screen::Multiplayer); break;
+        case 2: open(Screen::MpMenu); break;
         case 3: open(Screen::Options); break;
         case 5: open(Screen::Extras); break;
         case 6: {
@@ -364,6 +370,11 @@ void Frontend::activate(Screen s, size_t index) {
         }
         default: break;
         }
+    } else if (s == Screen::MpMenu) {
+        // Das Original öffnet hier sein Netz-Fenster je Art (LAN, geschlossenes, offenes Internet); die Engine hat
+        // eine eigene Spielsuche (Paket net), die alle drei Zeilen öffnen (docs/abweichungen.md).
+        if (index <= 2) open(Screen::Multiplayer);
+        else open(Screen::Main);
     } else if (s == Screen::Extras) {
         if (index == 0) open(Screen::Credits);
         else if (index == 1 || index == 2) {

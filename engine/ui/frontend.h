@@ -30,7 +30,7 @@ class TextTable;
 class HeroTemplate;
 class FrontendAssets;
 
-enum class Screen : uint8_t { Main, Multiplayer, Extras, Hero, Loading, Options, Credits };
+enum class Screen : uint8_t { Main, Multiplayer, Extras, Hero, Loading, Options, Credits, MpMenu };
 enum class Look : uint8_t { Sacred, Underworld };
 
 const char* screen_name(Screen s);
@@ -226,6 +226,7 @@ private:
     void draw_background(Ui& ui, int which);
     void draw_hero_info(Ui& ui, int figure);
     void build_credits();
+    std::vector<MenuEntry> mp_menu_;
     const HeroTemplate* hero_template(uint32_t hero_class) const;
 
     Look look_;

@@ -202,7 +202,7 @@ void Frontend::frame_multiplayer(Ui& ui) {
         start_multiplayer_hero(c, s.underworld);
         return;
     }
-    if (back.clicked || in.key_escape) open(Screen::Main);
+    if (back.clicked || in.key_escape) open(Screen::MpMenu);
 }
 
 void Frontend::frame_net_panel(Ui& ui) {

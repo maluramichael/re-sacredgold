@@ -61,6 +61,8 @@ SACRED_TEST(net_session_browser_ui) {
     Frontend fe(Look::Underworld, cache, data);
     fe.take_events();
     ui_click_virtual(fe, Frontend::menu_entry_rect(fe.menu_entries(Screen::Main)[2]));
+    check(fe.screen() == Screen::MpMenu, "Mehrspieler öffnet das Untermenü des Originals");
+    ui_click_virtual(fe, Frontend::menu_entry_rect(fe.menu_entries(Screen::MpMenu)[0]));  // Local Network
     bool refresh = false;
     for (const FrontendEvent& e : fe.take_events()) refresh = refresh || e.kind == FrontendEvent::Kind::RefreshSessions;
     check(fe.screen() == Screen::Multiplayer && refresh, "Mehrspieler öffnet die Spielsuche und fordert die Liste an");
@@ -136,7 +138,7 @@ SACRED_TEST(net_session_browser_ui) {
     fd.frame(nullptr, 1920, 1080, esc);
     check(fd.net_panel() == Frontend::NetPanel::List && fd.screen() == Screen::Multiplayer, "Esc schließt den Kasten");
     fd.frame(nullptr, 1920, 1080, esc);
-    check(fd.screen() == Screen::Main, "Esc in der Spielsuche: Hauptmenü");
+    check(fd.screen() == Screen::MpMenu, "Esc in der Spielsuche: Untermenü Mehrspieler");
 }
 
 SACRED_TEST(net_settings) {

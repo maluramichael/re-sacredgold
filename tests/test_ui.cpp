@@ -361,7 +361,7 @@ SACRED_TEST_DATA(ui_scale_clicks) {
         us.to_virtual(p.x, p.y, vx, vy);
         check(std::fabs(vx - 512) < 0.01f && std::fabs(vy - 383) < 0.01f, tag + ": Punkt hin und zurück");
         // Jeder Eintrag des Hauptmenüs, an seiner Mitte geklickt, löst seine eigene Wirkung aus.
-        const Screen expect[7] = {Screen::Hero, Screen::Hero, Screen::Multiplayer, Screen::Options,
+        const Screen expect[7] = {Screen::Hero, Screen::Hero, Screen::MpMenu, Screen::Options,
                                   Screen::Main,  Screen::Extras, Screen::Main};
         bool all = true;
         std::string detail;
@@ -440,7 +440,7 @@ SACRED_TEST_DATA(ui_menu_flow) {
     }
     // Texte der Einträge sind belegt.
     bool texts = true;
-    for (Screen s : {Screen::Main, Screen::Multiplayer, Screen::Extras})
+    for (Screen s : {Screen::Main, Screen::MpMenu, Screen::Extras})
         for (const MenuEntry& e : fe.menu_entries(s)) texts = texts && fe.text(e.key) != e.key;
     check(texts, "alle Menüeinträge haben einen Text in global.res");
 
