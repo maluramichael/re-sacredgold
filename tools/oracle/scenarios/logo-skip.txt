@@ -1,0 +1,6 @@
+burst a 15 1
+hold Escape 0.3
+burst b 5 1
+press 512 384 0.3
+burst c 5 1
+burst d 6 1

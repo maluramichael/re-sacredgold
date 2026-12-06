@@ -5,7 +5,7 @@
 #   docker run --rm -v <spiel>:/game:ro -v <ausgabe>:/out -v <szenario>:/scenario.txt:ro re-sacredgold-oracle sh /out/run.sh
 # Befehle im Szenario, einer je Zeile, # leitet Kommentare ein:
 #   wait <s> | shot <name> | burst <name> <anzahl> <abstand_s> | move <x> <y> | click <x> <y> | rclick <x> <y>
-#   key <keysym> | type <text> | live (Container bleibt stehen, weiter per docker exec)
+#   key <keysym> | hold <keysym> <s> | press <x> <y> <s> (Maustaste gehalten) | type <text> | live (Container bleibt stehen, weiter per docker exec)
 set -u
 OUT=/out
 Xvfb :1 -screen 0 1024x768x24 -nolisten tcp >$OUT/xvfb.log 2>&1 &
@@ -51,6 +51,9 @@ grep -v '^[[:space:]]*#' /scenario.txt | while read -r cmd a b c; do
     click)  xdotool mousemove "$a" "$b" sleep 0.1 click 1; log click "$a" "$b" ;;
     rclick) xdotool mousemove "$a" "$b" sleep 0.1 click 3; log rclick "$a" "$b" ;;
     key)    xdotool key "$a"; log key "$a" ;;
+    # Gehalten: Filme fragen GetAsyncKeyState nur einmal je Bild ab (0x6A11DD), ein kurzer Druck fällt dazwischen.
+    hold)   xdotool keydown "$a" sleep "$b" keyup "$a"; log hold "$a" "$b" ;;
+    press)  xdotool mousemove "$a" "$b" mousedown 1 sleep "$c" mouseup 1; log press "$a" "$b" "$c" ;;
     type)   xdotool type --delay 80 "$a"; log type "$a" ;;
     live)   log live; sleep infinity ;;
     *)      log "unbekannt: $cmd" ;;

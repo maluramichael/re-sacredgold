@@ -18,7 +18,7 @@ Sacred ist ein PC-Spiel mit Zeitgeber, Zufall und Fließkomma; Bilder lassen sic
 
 ## Orakel
 
-Das Original läuft nicht auf Build-Rechner: der Auftraggeber spielt dort, und `Sacred.exe` geht ins Vollbild und nimmt den Fokus. Stattdessen läuft `Sacred.exe` aus der GOG-Fassung 2.28 unter Wine in einem virtuellen X-Schirm (Xvfb, 1024x768x24) in einem eigenen Docker-Image auf Server (nur Debian-Pakete, Container mit `--rm`, nichts am Host installiert). Eingaben per `xdotool`, Bilder per Bildschirmabzug, später Zustand aus dem Prozessspeicher. Ein Lauf legt seine Bilder und Zeitstempel unter `.local/oracle/<lauf>/` ab; Aufbau, Prüfpunkte und Fallen in `docs/slice.md`.
+Das Original läuft nicht auf dem Arbeitsrechner: dort wird nebenher gespielt, und `Sacred.exe` geht ins Vollbild und nimmt den Fokus. Stattdessen läuft `Sacred.exe` aus der GOG-Fassung 2.28 unter Wine in einem virtuellen X-Schirm (Xvfb, 1024x768x24) in einem eigenen Docker-Image auf einem Server (`oracle_host` in `.local/machine.json`) (nur Debian-Pakete, Container mit `--rm`, nichts am Host installiert). Eingaben per `xdotool`, Bilder per Bildschirmabzug, später Zustand aus dem Prozessspeicher. Ein Lauf legt seine Bilder und Zeitstempel unter `.local/oracle/<lauf>/` ab; Aufbau, Prüfpunkte und Fallen in `docs/slice.md`.
 
 Grenze: Das Bild entsteht über wined3d und Mesa, nicht über einen Windows-Treiber. Wo das stört, entscheidet die Exe in Ghidra. Der XP-Testrechner XP-Testrechner ist in der Werkstatt und fällt als zweite Quelle vorerst weg.
 

@@ -1,6 +1,6 @@
 # Orakel und Prüfpunkte für Slice 1
 
-Stand 06.12.2026. Gehört zu Schritt S0 in `docs/plan.md` (Karte 3407). Das Orakel ist das Original selbst: `Sacred.exe` der GOG-Fassung 2.28 (md5 `b35c68aa71b2df1f99ba7e8232fb1013`) läuft mit festen Eingaben und legt an festen Prüfpunkten Bilder und Zeitstempel ab. Die Engine wird an denselben Punkten dagegen geprüft. Auf Build-Rechner startet dabei nichts: kein Fenster, kein Ton, keine Last.
+Stand 06.12.2026. Gehört zu Schritt S0 in `docs/plan.md` (Karte 3407). Das Orakel ist das Original selbst: `Sacred.exe` der GOG-Fassung 2.28 (md5 `b35c68aa71b2df1f99ba7e8232fb1013`) läuft mit festen Eingaben und legt an festen Prüfpunkten Bilder und Zeitstempel ab. Die Engine wird an denselben Punkten dagegen geprüft. Auf dem Arbeitsrechner startet dabei nichts: kein Fenster, kein Ton, keine Last.
 
 ## Aufbau
 
@@ -8,11 +8,11 @@ Stand 06.12.2026. Gehört zu Schritt S0 in `docs/plan.md` (Karte 3407). Das Orak
 |---|---|---|
 | Image | `tools/oracle/Dockerfile` | Debian trixie, Wine 10 (32 Bit), Xvfb, xdotool, ImageMagick, Mesa (Software-OpenGL), GStreamer i386 mit plugins-ugly (ASF) und libav (WMV3, WMA); nur Debian-Pakete |
 | Lauf im Container | `tools/oracle/run.sh` | Xvfb 1024x768x24, frisches Wine-Präfix (Windows XP), Spiel auf tmpfs, `Sacred.exe` im virtuellen Desktop von Wine, Szenario abarbeiten |
-| Szenario | `tools/oracle/scenarios/*.txt` | Befehle `wait`, `shot`, `burst`, `move`, `click`, `rclick`, `key`, `type`, `live` |
-| Start von Build-Rechner | `tools/oracle.ps1` | schickt Szenario und `run.sh` nach Server, startet den Container (`--memory 4g`, höchstens einer), holt das Ergebnis nach `.local/oracle/<name>/` |
+| Szenario | `tools/oracle/scenarios/*.txt` | Befehle `wait`, `shot`, `burst`, `move`, `click`, `rclick`, `key`, `hold`, `press`, `type`, `live` |
+| Start | `tools/oracle.ps1` | schickt Szenario und `run.sh` an den Docker-Rechner, startet den Container (`--memory 4g`, höchstens einer), holt das Ergebnis nach `.local/oracle/<name>/` |
 | Vergleich zweier Bildreihen | `tools/oracle_compare.py`, `tools/oracle/masks.txt` | je Prüfpunkt Anteil abweichender Pixel (Abstand > 24 in einem Kanal) und mittlere Abweichung ohne die Masken; Schwelle 1 %, Serienbilder (`-NNN`) nur zur Anzeige |
 
-Einmalig auf Server (Arbeitsordner `~/re-sacredgold-oracle`): Spiel aus dem eigenen GOG-Installer entpacken, `docker run --rm -v "<Spieldatenordner>:/src:ro" -v "$PWD/game:/out" re-sacredgold-oracle sh -c "cd /out && innoextract -q --language english -I app '/src/setup_sacred_gold_2.28_(17769).exe'"`, dann `pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/slice1.txt -Build`. Das Spiel liegt danach in `game/app` und wird im Container nur gelesen.
+Rechner und Pfade stehen in `.local/machine.json` (Vorlage `tools/machine.example.json`): `oracle_host` (ssh-Ziel eines Rechners mit Docker), `oracle_dir` (Arbeitsordner dort unter `~`), `oracle_source` (Ordner mit dem eigenen GOG-Installer auf diesem Rechner). Einmalig `pwsh -File tools/oracle.ps1 -Setup`: baut das Image und entpackt das Spiel mit innoextract nach `<oracle_dir>/game/app`, wo es im Container nur gelesen wird.
 
 Ein Lauf: `pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/slice1.txt`, Dauer rund 5 min (die Filme laufen ganz). Ergebnis: `pNN-*.png` und `log.txt` (Millisekunden seit dem Start von `Sacred.exe` je Befehl).
 
@@ -57,7 +57,7 @@ Zwei Läufe hintereinander (`slice1a`, `slice1b`), verglichen mit `tools/oracle_
 
 ## Offen
 
-- **Intro überspringen.** Im Orakel überspringen weder Esc noch Linksklick noch Leertaste das Intro (geprüft per xdotool mitten im Film). Ob das Original das Intro gar nicht überspringen lässt oder die Eingabe unter Wine während der Wiedergabe nicht ankommt, ist ungeklärt; an der Exe prüfen (S5). Die Engine überspringt bisher.
+- **Überspringen.** Filme fragen die Tasten mit `GetAsyncKeyState` einmal je Bild ab (`0x6A11DD`, `docs/module-video.md`); ein kurzer Druck per `xdotool key` oder `click` fällt dazwischen und wirkt nicht. Gehalten (`hold Escape 0.3`, `press x y 0.3`) wirkt er: Esc bricht ASCARON nach rund 1,3 s ab, ein Linksklick OEM sofort (Szenario `logo-skip.txt`, 06.12.2026). Das Intro wird ebenso übersprungen, sobald S5 es braucht; `slice1.txt` lässt es ganz laufen.
 - **Grenze des Orakels.** Das Bild entsteht über wined3d und Mesa llvmpipe, nicht über einen Windows-Treiber. Filterung, Rundung beim Mischen und die Farbtiefe können vom Original auf echter Hardware abweichen. Wo ein Vergleich daran scheitert, wird das an der Exe geklärt und hier vermerkt.
 - **Zustand aus dem Speicher.** Für S6 bis S10 (Position, Werte, Inventar) liest das Orakel später den Speicher von `Sacred.exe` (unter Wine ein Linux-Prozess, `/proc/<pid>/mem`), Adressen aus Ghidra.
 - **Farbtiefe.** Xvfb läuft mit 24 Bit, das Spiel wählt ohne `Settings.cfg` seine Vorgabe; welche Tiefe es intern nutzt, ist nicht geprüft. Ein Lauf mit 16 Bit (Xvfb `1024x768x16`, ohne virtuellen Desktop) zeigte dasselbe Menü; verglichen wurden die beiden nicht.
