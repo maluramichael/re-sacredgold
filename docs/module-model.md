@@ -11,6 +11,8 @@ Stand 05.12.2026. Eigener Leser für `PAK/models.pak` und `PAK/models03.pak` (MD
 | `engine/model/anim.h/.cpp` | Kurven auswerten (Art 0, 1, 2), Spuren an ein Modellskelett binden, Weltmatrizen der Pose |
 | `engine/model/render.h/.cpp` | `TextureLookup` (Texturname nach `texture.pak`), `Camera`, `ModelInstance` (Pose, Skinning, Zeichnen) |
 | `engine/model/raster.h/.cpp` | Software-Rasterizer: Dreiecke mit perspektivisch richtiger Textur, Z-Puffer, Alphatest, Alphamischung, Gouraud-Helligkeit, Schnitt an der Nahebene, Linien |
+| `engine/model/outfit.h/.cpp` | welche Teile ein Held zeigt und an welchen Knochen (Plätze, Steckdosen, Standardteile), gemeinsam für Heldenwahl und Welt |
+| `engine/model/equipment.h/.cpp` | Weltmatrizen getragener und gehängter Teile aus der Pose des Trägers |
 | `engine/model/math3d.h` | `Vec3`, `Quat`, `Mat3`, `Mat34` |
 | `app/preview_model.cpp` | Prüfansicht `-preview model` |
 | `tests/test_model.cpp` | `model_mdl_headers`, `model_grn_all`, `model_heroes` |
@@ -133,10 +135,19 @@ Verglichen mit Bildern der Heldenwahl des Originals 2.28 in 1024x768 ohne Skalie
 - **Ausrüstung**: das Original zeigt die Schauausrüstung der Figurentabelle, belegt durch die Bilder: Gladiator mit Zweihänder, weißem Rock und Gürtel, Seraphim mit Flügelbogen am Rücken, Dämonin mit Rüstung, Schwert und Schild, Zwerg mit Muskete und Lederzeug, Waldelfe mit Bogen, Kampfmagier mit Stab und Kapuze, Dunkelelf mit Klingen, Vampirin mit Schwert und weißem Haar. Die Engine hängt sie seit 06.12.2026 an (Karte 3418, `engine/model/equipment.h`): die acht Item-Typen der Tabelle kommen nach `0x70C710` in die Plätze 13, 12, 1, keinen, 0, 4, 2, 17; getragene Teile (Plätze 0 bis 7) nehmen die Trägerknochen gleichen Namens, Waffen und Schilde hängen mit ihrer Steckdose (`Bone_weapon_01`/`_02`, `Bone_spine`) an `Bone_weapon_01` bzw. `Bip01 R Hand`, `Bip01 L Forearm` (Schild) bzw. `Bip01 L Hand`, `Bip01 Spine2` (Flügel), ohne Maßstab der Steckdose; ein leerer Platz 0 oder 2 bekommt das Standardteil der Klasse. Die Umrisse (Schwert, Flügel, Schilde, Stäbe, Muskete) liegen im Bild wie im Orakel `p03`. Offen (Karte 3432): im Orakel `p03` sind Kopf und Haar des Gladiators (und Bart und Mütze des Zwergs in `p04`) trotz dunkler Figur hell: gemessen Haar (140, 109, 25), Gesicht (82, 73, 58), das ist die Textur mal (135, 171, 207) / 255, also die Tönung der beleuchteten Figur, während der Körper mit (16, 21, 25) dunkel ist; warum nur diese Teile, ist nicht gelesen (die Engine tönt die ganze Figur dunkel); die Haltung hängt vom Zeitpunkt der Bewegung ab und wird erst mit festem Zeitpunkt vergleichbar.
 - **Licht**: das Original beleuchtet die Figuren der Heldenwahl kühler und dunkler als das Licht oben (gemessen an Gesicht, Arm und Brust des Gladiators je Kanal etwa 0,53, 0,67, 0,81 der Engine); die Heldenwahl färbt das Bild deshalb nach (`docs/module-ui.md`). Ob das Spiel selbst dasselbe Licht nimmt, klären die Bilder nicht.
 
+## Zubehör des Helden (06.12.2026, Karte 3416)
+
+Regeln in `engine/model/outfit.h` (Herkunft OpenSacred `docs/re/equipment.md`, dort am Code gelesen): Plätze 0 bis 7 und 14 bis 16 getragen (`0x401A70`), ebenso die Faustwaffen 4067 bis 4072 (`0x43EE30`); rechts `Bone_weapon_01` an `Bone_weapon_01` bzw. `Bip01 R Hand`, links `Bone_weapon_02` an `Bone_weapon_02` bzw. `Bip01 L Hand`, Schilde an den linken Unterarm (Zwerg `Shildbone`), Flügel mit `Bone_spine` an `Bip01 Spine2`; fehlt jeder Knochen, hängt das Teil an der Wurzel (`0x44C670`). Ringe und Pferd werden nicht gezeichnet. Ein leerer Platz zeigt das Standardteil der Klasse (`0x426580`). Jedes Teil nimmt die Textur seines Typs (`Items.pak +0x08`) für alle Durchgänge, wie es der Objektzeichner als Überschreibung setzt (`0x44B230`, OpenSacred `docs/re/drawing.md`); ohne Textur im Typ gelten die Namen im Modell. Das gilt auch für die Heldenwahl (vorher nur als Rückfall).
+
+In der Welt hält `scene::ActorScene` die Teile des eigenen Helden nach seiner Ausrüstung (`HeroInventory::worn_types`, Wechsel wirkt im nächsten Bild) und `scene/scene_outfit` zeichnet sie nach dem Körper in dessen Pose. Die Texturnummern zählen über alle Archive hintereinander (`assets/texture_set.h`, gemeinsam für `TextureLookup` und `scene::TexturePages`); über `texture.pak` hinaus liegt in 2.28 nur `texture03.pak` (Items03, Typ 3999).
+
+Test `sacred_test <spiel> outfit`: Regeln, Sitz von Schwert und Haar auf den Trägerknochen, Inventarwechsel, Pixelunterschied in der Welt, Textur 25536.
+
+Nicht nachgebaut: die Wanderung einer linken Waffe ohne `Bone_weapon_02` in die rechte Hand (`0x5555F3`), die Standbewegung je Waffenklasse (der Held steht auch mit Schwert in Platz 1 der Bewegungen), Zubehör anderer Spieler und der Kreaturen, die Effekte auf Flügeln und Rüstung.
+
 ## Offene Punkte
 
 - VTex (eingebettete Bink-1-Bilder, Format 4 und 5) wird nicht entpackt. Betroffen sind die 26 Texturen ohne Gegenstück in `texture.pak`, z. B. der Körper von `ZOMBIE.GRN`, `CITIZEN_FEM.GRN`, `FARMER_MAL.GRN`; sie erscheinen ungefärbt. Was das Spiel dort zeigt, ist unbekannt (OpenSacred §4.2).
-- Ausrüstung bekommt ihre Textur im Spiel über `Items.pak +0x08` (Index in `texture.pak`); das gehört zu Meilenstein 5 (Spieldaten).
 - Animationsmischer des Originals (Überblenden, Hüllkurven, Wurzelbewegung, Posen für Kopf und Arme, `WearSequence`/`AttachSequence` für Ausrüstung) fehlt.
 - Interpolation Art 2 und die Bindung nach Namen sind nicht gegen das Original geprüft (Ghidra/Oracle).
 - Spiegelung durch den negierten Maßstab der zweiten Achse ist nicht nachgebaut; OpenSacred berichtet, dass sie auf dem Bildschirm nicht sichtbar wird.

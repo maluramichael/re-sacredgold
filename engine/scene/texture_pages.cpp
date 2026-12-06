@@ -12,7 +12,8 @@ constexpr int kSlot = 256;
 }
 
 TexturePages::TexturePages(Renderer& r, const TextureArchive& archive, int slots, size_t standalone_budget)
-    : r_(r), archive_(archive), max_slots_(slots), standalone_budget_(standalone_budget) {
+    : r_(r), max_slots_(slots), standalone_budget_(standalone_budget) {
+    set_.add(&archive);
     page_size_ = ((std::min)(2048, r.max_texture_size()) / kSlot) * kSlot;
     if (page_size_ < kSlot) page_size_ = 0;
     per_row_ = page_size_ / kSlot;
@@ -104,7 +105,9 @@ const TexRef* TexturePages::upload(uint32_t index, const Image& img, bool allow_
         failed_[index] = true;
         return nullptr;
     }
-    const bool argb4444 = index < archive_.count() && archive_.info(index).format == kTexArgb4444Zlib;
+    const TextureArchive* archive = nullptr;
+    uint32_t local = 0;
+    const bool argb4444 = set_.resolve(index, &archive, &local) && archive->info(local).format == kTexArgb4444Zlib;
     Entry e;
     e.last = frame_;
     e.ref.width = img.width;
@@ -146,10 +149,12 @@ const TexRef* TexturePages::upload(uint32_t index, const Image& img, bool allow_
 
 const TexRef* TexturePages::get(uint32_t index, bool allow_page) {
     if (const TexRef* r = find(index)) return r;
-    if (failed_.count(index) || index >= archive_.count()) return nullptr;
+    const TextureArchive* archive = nullptr;
+    uint32_t local = 0;
+    if (failed_.count(index) || !set_.resolve(index, &archive, &local)) return nullptr;
     ++stats_.sync_decodes;
     try {
-        return upload(index, archive_.decode(index), allow_page);
+        return upload(index, archive->decode(local), allow_page);
     } catch (const std::exception& ex) {
         log_line("Textur %u: %s", index, ex.what());
         failed_[index] = true;

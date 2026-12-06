@@ -514,6 +514,7 @@ bool GameShell::loading_step() {
                 world_ = std::make_unique<WorldData>(vfs_);
                 const char* slots = arg_value("-slots");
                 pages_ = std::make_unique<scene::TexturePages>(*r_, world_->textures, slots ? std::atoi(slots) : 1024);
+                if (tex03_) pages_->add_archive(*tex03_);  // Items.pak +0x08 zählt über alle Archive
                 pages_->reserve(r_->height() > 1440 ? 10 : 8, 1);
                 streamer_ = std::make_unique<scene::Streamer>(vfs_);
                 actor_models_ = std::make_unique<scene::ActorModels>(*models_);

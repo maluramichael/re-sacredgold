@@ -6,13 +6,12 @@
 #include <utility>
 #include <vector>
 
+#include "assets/texture_set.h"
 #include "model/anim.h"
 #include "model/grn.h"
 #include "model/raster.h"
 
 namespace sacred {
-
-class TextureArchive;
 
 // Sucht die Textur eines Granny-Materials so, wie das Spiel sie bindet: "<Name>.TGA" ohne Rücksicht auf
 // Groß-/Kleinschreibung, bei mehreren Einträgen gleichen Namens der letzte (openheilig formats/granny-grn.md,
@@ -24,15 +23,17 @@ public:
     // Eintrag (Archiv, Index) zum Texturnamen ohne Endung; false, wenn keiner.
     bool locate(const std::string& name, size_t* archive, uint32_t* index) const;
     bool contains(const std::string& name) const { return locate(name, nullptr, nullptr); }
+    // Wie locate, aber als fortlaufende Nummer über alle Archive (assets/texture_set.h).
+    bool locate_index(const std::string& name, uint32_t* index) const;
     // Entpacktes Bild (zwischengespeichert), nullptr wenn der Name fehlt oder das Bild leer ist.
     const Image* get(const std::string& name);
     void clear_cache() { cache_.clear(); }
-    // Bild des Eintrags mit der Nummer index über alle Archive in der Reihenfolge von add_archive (die Nummer, die
-    // Items.pak +0x08 nennt: Archive zählen hintereinander). nullptr, wenn außerhalb oder leer.
+    // Bild des Eintrags mit der fortlaufenden Nummer index (die Items.pak +0x08 nennt). nullptr, wenn außerhalb
+    // oder leer.
     const Image* get_by_index(uint32_t index);
 
 private:
-    std::vector<const TextureArchive*> archives_;
+    TextureSet set_;
     std::map<std::string, std::pair<size_t, uint32_t>> index_;  // "NAME.TGA" -> (Archiv, Eintrag)
     std::map<std::string, Image> cache_;
 };
@@ -60,6 +61,17 @@ struct DrawStats {
     uint32_t passes = 0, triangles = 0, pixels = 0, missing_textures = 0;
 };
 
+// Gehäutete Ecken eines Netzes.
+struct SkinnedMesh {
+    std::vector<Vec3> positions;
+    std::vector<Mat34> matrices;  // gemischte Matrix je Position (für Normalen)
+};
+
+// Skinning aller Netze zu einer Pose (world: Weltmatrix je Knochen), gemeinsam für ModelInstance und
+// scene::SceneModel. out bekommt je Netz einen Eintrag.
+void skin_meshes(const GrnFile& model, const std::vector<Mat34>& inverse_bind, const std::vector<Mat34>& world,
+                 std::vector<SkinnedMesh>& out);
+
 // Ein Modell mit optional gebundener Bewegung, Pose und gehäuteten Ecken.
 class ModelInstance {
 public:
@@ -83,6 +95,8 @@ public:
     const std::vector<Mat34>& bind_world() const { return bind_world_; }
     // Bild für Durchgänge, deren Texturname nicht in texture.pak steht (Items.pak +0x08 des Typs); nullptr: keins.
     void set_texture_image(const Image* img) { texture_image_ = img; }
+    // Bild, das alle texturierten Durchgänge ersetzt (Zubehör: Textur des Typs, model/outfit.h); nullptr: keins.
+    void set_texture_override(const Image* img) { texture_override_ = img; }
 
     // Hülle der Ruhelage über alle gezeichneten Netze (bei Modellen ohne Netz über die Knochen).
     Vec3 bounds_min() const { return bmin_; }
@@ -94,11 +108,6 @@ public:
     DrawStats draw(RenderTarget& rt, const Camera& cam, TextureLookup& textures, const DrawOptions& opt) const;
 
 private:
-    struct SkinnedMesh {
-        std::vector<Vec3> positions;
-        std::vector<Mat34> matrices;  // gemischte Matrix je Position (für Normalen)
-    };
-
     GrnFile model_;
     float scale_ = 1.0f;
     std::shared_ptr<const GrnFile> motion_;
@@ -106,7 +115,7 @@ private:
     std::vector<Mat34> inverse_bind_;
     std::vector<Mat34> bind_world_;
     const Image* texture_image_ = nullptr;
-    void skin();
+    const Image* texture_override_ = nullptr;
     std::vector<Mat34> world_;
     std::vector<SkinnedMesh> skinned_;
     std::vector<std::vector<uint32_t>> used_;  // je Netz die Positionen, die gezeichnete Durchgänge benutzen

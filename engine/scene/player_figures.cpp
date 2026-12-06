@@ -77,7 +77,7 @@ void PlayerFigures::collect(const game::View& v, double now, const std::vector<R
             m.set_motion(motion);
             m.pose(t);
             am->static_posed = false;
-            m.texture_override = texture;
+            m.texture_fallback = texture;
             m.draw(r, v, fx, fy, height, a, b, *lookup, *pages);
         };
         out.push_back(std::move(o));

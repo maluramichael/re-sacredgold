@@ -5,7 +5,6 @@
 
 #include "core/log.h"
 #include "gamedata/items.h"
-#include "model/equipment.h"
 #include "model/grn.h"
 #include "model/mdl.h"
 #include "model/render.h"
@@ -41,19 +40,6 @@ std::array<uint32_t, 8> table_items(uint32_t cls) {
     case 6: return {1726, 0, 0, 0, 4028, 0, 0, 0};                   // Vampirin
     }
     return {};
-}
-
-// Standardteil der Klasse für einen leeren Platz 0 oder 2 (0x426580).
-void class_default(uint32_t cls, uint32_t* slot0, uint32_t* slot2) {
-    *slot0 = *slot2 = 0;
-    switch (cls) {
-    case 1: *slot0 = 4007; break;
-    case 2: *slot2 = 4054; break;
-    case 3: *slot0 = 3219; break;
-    case 6: *slot0 = 4028; break;
-    case 8: *slot0 = 3018; break;
-    default: break;
-    }
 }
 
 // Kamera-Basis in der Welt des Originals.
@@ -214,26 +200,13 @@ void HeroFigures::load_pieces(const ItemTable& items) {
     for (size_t k = 0; k < defs_.size(); ++k) {
         if (!instances_[k]) continue;
         const FigureDef& d = defs_[k];
-        uint32_t slot_item[20] = {};
+        OutfitSlots slots{};
         for (int i = 0; i < 8; ++i)
-            if (kSlotOf[i] >= 0) slot_item[kSlotOf[i]] = d.items[size_t(i)];
-        uint32_t def0 = 0, def2 = 0;
-        class_default(d.hero_class, &def0, &def2);
-        auto already = [&](uint32_t t) {
-            for (uint32_t s : slot_item)
-                if (s == t) return true;
-            return false;
-        };
-        if (!slot_item[0] && def0 && !already(def0)) slot_item[0] = def0;
-        if (!slot_item[2] && def2 && !already(def2)) slot_item[2] = def2;
-        for (int slot = 0; slot < 20; ++slot) {
-            const uint32_t type = slot_item[slot];
-            if (!type || type >= items.size()) continue;
-            const ItemType& it = items[type];
-            const std::string name = it.name();
-            const int entry = name.empty() ? -1 : models_.find(name);
+            if (kSlotOf[i] >= 0) slots[size_t(kSlotOf[i])] = d.items[size_t(i)];
+        for (const OutfitPiece& o : hero_outfit(items, d.hero_class, slots)) {
+            const int entry = models_.find(o.model);
             if (entry < 0) {
-                log_line("Heldenwahl: Klasse %u Teil %u: kein Modell \"%s\"", d.hero_class, type, name.c_str());
+                log_line("Heldenwahl: Klasse %u Teil %u: kein Modell \"%s\"", d.hero_class, o.type, o.model.c_str());
                 continue;
             }
             try {
@@ -241,23 +214,11 @@ void HeroFigures::load_pieces(const ItemTable& items) {
                 const std::vector<uint8_t> data = models_.read_grn(uint32_t(entry));
                 Piece p;
                 p.model = std::make_unique<ModelInstance>(parse_grn(ByteView(data.data(), data.size())), e.scale[0]);
-                p.slot = slot;
-                if (it.texture()) p.model->set_texture_image(textures_.get_by_index(it.texture()));
-                const bool shield = it.category() == 13;
-                if (slot == 13) {
-                    p.socket = "Bone_weapon_01";
-                    p.host_bones = {"Bone_weapon_01", "Bip01 R Hand"};
-                } else if (slot == 12) {
-                    p.socket = "Bone_weapon_02";
-                    if (shield) p.host_bones = {"Shildbone", "Bip01 L Forearm", "Bip01 L ForeArm"};
-                    else p.host_bones = {"Bone_weapon_02", "Bip01 L Hand"};
-                } else if (slot == 17) {
-                    p.socket = "Bone_spine";
-                    p.host_bones = {"Bip01 Spine2"};
-                }
+                p.mount = o.mount;
+                if (o.texture) p.model->set_texture_override(textures_.get_by_index(o.texture));
                 pieces_[k].push_back(std::move(p));
             } catch (const std::exception& ex) {
-                log_line("Heldenwahl: Klasse %u Teil %u: %s", d.hero_class, type, ex.what());
+                log_line("Heldenwahl: Klasse %u Teil %u: %s", d.hero_class, o.type, ex.what());
             }
         }
         log_line("Heldenwahl: Klasse %u mit %zu Teilen", d.hero_class, pieces_[k].size());
@@ -279,16 +240,8 @@ void HeroFigures::update(double seconds) {
     for (size_t k = 0; k < pieces_.size() && k < instances_.size(); ++k) {
         const ModelInstance& host = *instances_[k];
         for (Piece& p : pieces_[k]) {
-            std::vector<Mat34> w;
-            if (p.host_bones.empty()) {
-                w = worn_world(p.model->model().skeleton, host.model().skeleton, host.world());
-            } else {
-                for (const std::string& hb : p.host_bones) {
-                    w = hung_world(p.model->model().skeleton, p.model->bind_world(), p.socket, host.model().skeleton,
-                                   host.world(), hb);
-                    if (!w.empty()) break;
-                }
-            }
+            const std::vector<Mat34> w = mounted_world(p.mount, p.model->model().skeleton, p.model->bind_world(),
+                                                       host.model().skeleton, host.world());
             if (!w.empty()) p.model->pose_from_world(w);
         }
     }

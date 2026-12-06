@@ -5,6 +5,7 @@
 #include <string>
 
 #include "game/coords.h"
+#include "gamedata/gamedata.h"
 #include "model/render.h"
 
 namespace sacred::scene {
@@ -38,6 +39,7 @@ struct Placement {
     float t = 0;
     double fx = 0, fy = 0, height = 0, a = 1, b = 0;
     int texture = -1;    // Items.pak +0x08 als Rückfall
+    std::shared_ptr<const std::vector<ScenePiece>> pieces;  // Zubehör (Held)
     int cx = 0, cy = 0;
     ActorHit hit;        // Paket interact: Art und Kennung für den Treffertest
 };
@@ -60,7 +62,8 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
             m.pose(p.t);
             p.am->static_posed = false;
         }
-        m.texture_override = p.texture;
+        m.texture_fallback = p.texture;
+        m.texture_override = -1;
         m.draw(r, v, p.fx, p.fy, p.height, p.a, p.b, *lookup, *pages);
         if (hits && m.last_x1 > m.last_x0) {
             ActorHit h = p.hit;
@@ -72,6 +75,8 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
             h.foot_y = p.fy;
             hits->push_back(h);
         }
+        // Nach dem Rahmen: die Trefferfläche ist die des Körpers.
+        if (p.pieces) draw_pieces(r, m, *p.pieces, v, p.fx, p.fy, p.height, p.a, p.b, *lookup, *pages);
     };
     return o;
 }
@@ -95,9 +100,20 @@ void apply_fight_pose(ActorModels& models, ActorModel& am, const game::FightPose
 ActorScene::ActorScene(game::GameSession& session, ActorModels& models, TextureLookup& lookup, TexturePages& pages)
     : s_(session), models_(models), lookup_(lookup), pages_(pages) {}
 
+void ActorScene::update_hero_outfit() {
+    if (!s_.has_character()) return;
+    const OutfitSlots slots = worn_slots(s_.character().inventory());
+    if (hero_dressed_ && slots == hero_slots_) return;
+    hero_slots_ = slots;
+    hero_dressed_ = true;
+    hero_pieces_ = hero_outfit(s_.data().items, s_.hero_setup().hero_class, slots);
+}
+
 int ActorScene::preload_around(int cx, int cy, int radius, double now) {
     std::set<std::string> names;
     names.insert(s_.hero_setup().model);
+    update_hero_outfit();
+    for (const OutfitPiece& p : hero_pieces_) names.insert(p.model);
     for (const game::Creature& c : s_.population().creatures())
         if (!c.gone && std::abs(c.cell_x() - cx) <= radius && std::abs(c.cell_y() - cy) <= radius)
             names.insert(s_.types().get(c.type).model);
@@ -137,6 +153,8 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.cx = h.cell_x();
             p.cy = h.cell_y();
             p.hit.kind = ActorHit::Hero;
+            update_hero_outfit();
+            p.pieces = std::make_shared<const std::vector<ScenePiece>>(load_pieces(models_, hero_pieces_, now));
             out.push_back(make_object(p, v, lookup, pages, hits_));
         }
     }

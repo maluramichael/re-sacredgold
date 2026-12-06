@@ -39,6 +39,11 @@ public:
 
     // Pose zur Zeit t (Sekunden, wiederholt) und Skinning.
     void pose(float t);
+    // Pose von außen (Zubehör am Träger, Lage am Boden): Weltmatrizen aller Knochen, danach Skinning.
+    void pose_from_world(const std::vector<Mat34>& world);
+    // Weltmatrizen der letzten Pose und der Ruhelage.
+    const std::vector<Mat34>& world() const { return world_; }
+    const std::vector<Mat34>& bind_world() const { return bind_world_; }
     // Zeichnet das Modell mit Fußpunkt (Weltpixel bei Höhe 0) und Höhe in Modelleinheiten, Richtung (a, b) im
     // Modellrahmen. Texturen über lookup (Name -> texture.pak) und pages.
     void draw(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units, double dir_a,
@@ -55,6 +60,9 @@ public:
     // Erweiterung Paket flow: texture.pak-Eintrag aus Items.pak +0x08 des Typs, der gezeichnet wird; gilt für
     // Durchgänge, deren Texturname nicht in texture.pak steht (OpenSacred docs/02 §4: "overridden by the index
     // from Items.pak +0x08", dort community-reported; hier nur als Rückfall, vermutet). -1: keiner.
+    int texture_fallback = -1;
+    // texture.pak-Nummer, die alle Durchgänge ersetzt (Zubehör und liegende Gegenstände: Textur des Typs,
+    // OpenSacred docs/re/drawing.md "The models' effects", 0x44B230). -1: keine.
     int texture_override = -1;
 
 private:
@@ -62,9 +70,8 @@ private:
     float scale_ = 1;
     std::shared_ptr<const GrnFile> motion_;
     AnimationBinding binding_;
-    std::vector<Mat34> inverse_bind_, world_;
-    std::vector<std::vector<Vec3>> positions_;    // je Netz gehäutet
-    std::vector<std::vector<Mat34>> matrices_;    // je Netz und Position
+    std::vector<Mat34> inverse_bind_, bind_world_, world_;
+    std::vector<SkinnedMesh> skinned_;
     std::vector<int> texture_index_;              // je Durchgang texture.pak-Eintrag, -1 keine, -2 offen
     std::vector<Vertex> verts_;
 };

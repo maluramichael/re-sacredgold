@@ -18,9 +18,8 @@
 //     gibt es keine Tabelle in der Exe 2.28. Die sechs Lagen dort sind eigene Schätzung (Füße auf die
 //     Felsoberkanten des Bildes, Tiefe aus den Sockeln der Tabelle oben gemittelt), vermutet.
 //   - Schauausrüstung: die acht Item-Typen der Tabelle (+0x04) kommen nach 0x70C710 in die Plätze 13, 12, 1, keinen,
-//     0, 4, 2 und 17; Plätze 0 bis 7 trägt die Figur auf ihrem Skelett, 13 hängt an Bone_weapon_01 bzw. Bip01 R Hand,
-//     12 an Bip01 L Forearm (Schild) bzw. Bip01 L Hand, 17 mit Bone_spine an Bip01 Spine2; ein leerer Platz 0 oder 2
-//     bekommt das Standardteil der Klasse (0x6F4E60, 0x426580). Siehe model/equipment.h.
+//     0, 4, 2 und 17. Wie ein Teil sitzt und welche Standardteile ein leerer Platz bekommt, steht in
+//     model/outfit.h (gemeinsam mit der Welt).
 #include <array>
 #include <memory>
 #include <string>
@@ -28,6 +27,7 @@
 
 #include "gfx/types.h"
 #include "model/math3d.h"
+#include "model/outfit.h"
 
 namespace sacred {
 
@@ -92,12 +92,10 @@ private:
     TextureLookup& textures_;
     std::vector<FigureDef> defs_;
     std::vector<std::unique_ptr<ModelInstance>> instances_;
-    // Zubehör je Figur: Modell, Platz, Anheftung.
+    // Zubehör je Figur: Modell und Anheftung.
     struct Piece {
         std::unique_ptr<ModelInstance> model;
-        int slot = 0;              // 13, 12, 17 gehängt, sonst getragen
-        std::string socket;        // Steckdose im Teil (gehängt)
-        std::vector<std::string> host_bones;  // erster vorhandener Knochen des Trägers
+        Mounting mount;
     };
     std::vector<std::vector<Piece>> pieces_;
     double time_ = 0;

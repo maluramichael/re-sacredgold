@@ -13,9 +13,7 @@ SceneModel::SceneModel(GrnFile model, float scale) : model_(std::move(model)), s
     const std::vector<Mat34> bind = bind_pose_world(model_.skeleton, scale_);
     inverse_bind_.resize(bind.size());
     for (size_t b = 0; b < bind.size(); ++b) inverse_bind_[b] = inverse(bind[b]);
-    world_ = bind;
-    positions_.resize(model_.meshes.size());
-    matrices_.resize(model_.meshes.size());
+    bind_world_ = world_ = bind;
     texture_index_.assign(model_.passes.size(), -2);
     pose(0);
 }
@@ -35,21 +33,12 @@ void SceneModel::pose(float time) {
     }
     pose_world(model_.skeleton, motion_ ? &motion_->animation : nullptr, motion_ ? &binding_ : nullptr, t, scale_,
                world_);
-    std::vector<Mat34> skin;
-    for (size_t m = 0; m < model_.meshes.size(); ++m) {
-        const GrnMesh& mesh = model_.meshes[m];
-        skin.resize(mesh.bones.size());
-        for (size_t k = 0; k < mesh.bones.size(); ++k) {
-            const uint32_t b = mesh.bones[k].bone;
-            skin[k] = b < world_.size() ? world_[b] * inverse_bind_[b] : Mat34{};
-        }
-        positions_[m].resize(mesh.positions.size());
-        matrices_[m].resize(mesh.positions.size());
-        for (uint32_t p = 0; p < mesh.positions.size(); ++p) {
-            matrices_[m][p] = blend_matrix(mesh, p, skin);
-            positions_[m][p] = matrices_[m][p].transform_point(mesh.positions[p]);
-        }
-    }
+    skin_meshes(model_, inverse_bind_, world_, skinned_);
+}
+
+void SceneModel::pose_from_world(const std::vector<Mat34>& world) {
+    if (world.size() == world_.size()) world_ = world;
+    skin_meshes(model_, inverse_bind_, world_, skinned_);
 }
 
 void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units,
@@ -78,17 +67,14 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
         if (!mat || mat->texture < 0) continue;  // reine Farbdurchgänge sind Hilfsgeometrie (docs/module-model.md)
         int& ti = texture_index_[pi];
         if (ti == -2) {
-            size_t archive = 0;
             uint32_t index = 0;
-            ti = (lookup.locate(model_.textures[size_t(mat->texture)].name, &archive, &index) && archive == 0)
-                     ? int(index)
-                     : -1;
+            ti = lookup.locate_index(model_.textures[size_t(mat->texture)].name, &index) ? int(index) : -1;
         }
-        const int use = ti >= 0 ? ti : texture_override;
+        const int use = texture_override >= 0 ? texture_override : ti >= 0 ? ti : texture_fallback;
         const TexRef* tr = use >= 0 ? pages.get(uint32_t(use), false) : nullptr;
         const GrnMesh& mesh = model_.meshes[pass.mesh];
-        const std::vector<Vec3>& pos = positions_[pass.mesh];
-        const std::vector<Mat34>& mats = matrices_[pass.mesh];
+        const std::vector<Vec3>& pos = skinned_[pass.mesh].positions;
+        const std::vector<Mat34>& mats = skinned_[pass.mesh].matrices;
         const std::vector<Vec3>* uvs = nullptr;
         if (!pass.uv.constant && pass.uv.set < mesh.tex_coord_sets.size()) uvs = &mesh.tex_coord_sets[pass.uv.set];
         verts_.clear();

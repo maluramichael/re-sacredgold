@@ -46,11 +46,11 @@ base         core, platform, gfx, audio, video, net
 
 | Module | Contents |
 |---|---|
-| `assets` | PAK container, textures, virtual file system with mod overlays, PE resources |
+| `assets` | PAK container, textures, texture numbering across archives, virtual file system with mod overlays, PE resources |
 | `mods` | mod folders, load order, conflicts |
 | `gamedata` | string table, items, creatures, weapons, motions, balance, hero templates |
 | `world` | sectors, cells, floor, statics, minimap data |
-| `model` | Granny 1.2b reader, animation, skinning, software rasterizer, equipment attachment |
+| `model` | Granny 1.2b reader, animation, skinning, software rasterizer, equipment rules (slots, sockets, class defaults) and attachment |
 | `script` | NetScript bytecode: reader, disassembler, assembler, interpreter |
 
 ### Play (no rendering, no Windows headers where possible)
@@ -66,7 +66,7 @@ base         core, platform, gfx, audio, video, net
 | Module | Contents |
 |---|---|
 | `ui` | fonts, widgets built from the original's interface images, all menu screens (main menu, hero choice, options, saves window, in-game menu, loading), settings file |
-| `scene` | world drawing: terrain, sprites, models of creatures, texture pages, streaming |
+| `scene` | world drawing: terrain, sprites, models of creatures, the hero's equipment, texture pages, streaming |
 | `hud` | the bar, portrait, inventory, statistics, tooltips, mouse cursor |
 | `flow` | session states (logos, menu, loading, movie, game, in-game menu), test scripts, save files on disk |
 
@@ -96,4 +96,4 @@ The engine's own additions (any resolution, extra options page, class values in 
 
 - `app/game_shell.cpp` still mixes menu events, session loading, rendering of a game frame and the test script driver. The next candidates to move out are the script driver and the game frame.
 - `ui/frontend.cpp` holds several screens in one file; saves and multiplayer already have their own files, the hero choice and options should follow.
-- Two model drawing paths exist: `model::ModelInstance` (hero choice, previews, software rasterizer) and `scene::SceneModel` (world). Equipment is attached only in the first.
+- Two model drawing paths exist: `model::ModelInstance` (hero choice, previews, software rasterizer) and `scene::SceneModel` (world). They share skinning and the equipment rules, not the drawing itself.

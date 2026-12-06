@@ -33,7 +33,7 @@ Entscheidung(06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, W
 - Tag und Nacht, Licht; es ist immer Tag.
 
 **Sieht anders aus als im Original**
-- Ausrüstung wird am Helden im Spiel nicht gezeichnet (Waffen, Schilde, Flügel); die Figuren der Heldenwahl tragen sie seit 06.12.2026, dort sind ihre dunklen Farben noch zu schwach.
+- Der Held trägt seine Ausrüstung seit 06.12.2026 (module-model), steht aber auch bewaffnet in der Haltung ohne Waffe; Kreaturen und andere Spieler tragen nichts. In der Heldenwahl sind die dunklen Farben noch zu schwach.
 - Figuren werfen keinen Schatten (das Original: klar umrissener Schatten nach rechts oben).
 - Bäume vor dem Helden werden nicht ausgeblendet.
 - 26 Modelle mit eingebetteten Bink-Texturen (u. a. Zombies, Bürgerinnen, Bauern) erscheinen untexturiert.

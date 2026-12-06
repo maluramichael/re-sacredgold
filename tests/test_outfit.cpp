@@ -1,0 +1,182 @@
+// Zubehör des Helden: Plätze und Knochen (model/outfit.h), Sitz am Skelett, Inventarwechsel, Texturnummern über
+// mehrere Archive, Zeichnen in der Welt.
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "assets/texture.h"
+#include "assets/vfs.h"
+#include "check.h"
+#include "game/session.h"
+#include "gamedata/gamedata.h"
+#include "gfx/soft_renderer.h"
+#include "model/equipment.h"
+#include "model/mdl.h"
+#include "model/outfit.h"
+#include "model/render.h"
+#include "scene/actor_scene.h"
+#include "world/world.h"
+
+using namespace sacred;
+using sacred::test::check;
+
+namespace {
+
+std::string fmt(const char* f, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, f);
+    std::vsnprintf(buf, sizeof(buf), f, ap);
+    va_end(ap);
+    return buf;
+}
+
+const OutfitPiece* piece_in(const std::vector<OutfitPiece>& v, int slot) {
+    for (const OutfitPiece& p : v)
+        if (p.slot == slot) return &p;
+    return nullptr;
+}
+
+float distance(const Mat34& a, const Mat34& b) {
+    const float x = a.m[3] - b.m[3], y = a.m[7] - b.m[7], z = a.m[11] - b.m[11];
+    return std::sqrt(x * x + y * y + z * z);
+}
+
+}  // namespace
+
+SACRED_TEST(outfit_rules) {
+    const uint32_t defaults[10][2] = {{0, 0},    {4007, 0}, {0, 4054}, {3219, 0}, {0, 0},
+                                      {0, 0},    {4028, 0}, {0, 0},    {3018, 0}, {0, 0}};
+    bool ok = true;
+    for (uint32_t c = 0; c < 10; ++c)
+        ok = ok && class_default_item(c, 0) == defaults[c][0] && class_default_item(c, 2) == defaults[c][1];
+    check(ok, "Standardteile der Klassen in den Plätzen 0 und 2 (0x426580)");
+    int shown = 0;
+    for (int s = 0; s < kOutfitSlots; ++s) shown += outfit_slot_shown(s) ? 1 : 0;
+    check(shown == 14 && !outfit_slot_shown(8) && !outfit_slot_shown(11) && !outfit_slot_shown(18),
+          "gezeigt: alle Plätze außer den vier Ringen und dem Pferd");
+    const Mounting right = mounting_for(13, 7901, 5), shield = mounting_for(12, 1246, 13),
+                   bow = mounting_for(12, 1743, 5), wings = mounting_for(17, 4006, 25), hair = mounting_for(0, 4007, 17),
+                   fist = mounting_for(13, 4067, 5);
+    check(right.socket == "Bone_weapon_01" && right.host_bones.size() == 2 && right.host_bones[1] == "Bip01 R Hand",
+          "rechte Hand: Bone_weapon_01, sonst Bip01 R Hand");
+    check(shield.socket == "Bone_weapon_02" && shield.host_bones.front() == "Shildbone" &&
+              shield.host_bones[1] == "Bip01 L Forearm",
+          "Schild: Shildbone des Zwergs, sonst linker Unterarm");
+    check(bow.host_bones.size() == 2 && bow.host_bones[0] == "Bone_weapon_02" && bow.host_bones[1] == "Bip01 L Hand",
+          "Waffe links: Bone_weapon_02, sonst Bip01 L Hand");
+    check(wings.socket == "Bone_spine" && wings.host_bones.size() == 1 && hair.worn() && fist.worn(),
+          "Flügel an Bip01 Spine2, Haar und Faustwaffen getragen");
+}
+
+SACRED_TEST_DATA(outfit_hero_world) {
+    Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;  // Seraphim
+    game::GameSession s(vfs, cfg);
+    s.load_all();
+    const ItemTable& items = s.data().items;
+    game::HeroCharacter& hero = s.character();
+
+    // Vorlage: Schwert 7901 rechts (Modell des Elterntyps), Haar als Standardteil.
+    std::vector<OutfitPiece> pieces = hero_outfit(items, 1, scene::worn_slots(hero.inventory()));
+    const OutfitPiece* sword = piece_in(pieces, 13);
+    const OutfitPiece* hair = piece_in(pieces, 0);
+    check(sword && sword->type == 7901 && sword->texture != 0 && !sword->mount.worn(),
+          sword ? fmt("Seraphim: Waffe %u (%s, Textur %u) hängt rechts", sword->type, sword->model.c_str(), sword->texture)
+                : std::string("Seraphim ohne Waffe"));
+    check(hair && hair->type == 4007 && hair->mount.worn(), "Seraphim: Haar 4007 in Platz 0, getragen");
+    if (!sword || !hair) return;
+
+    // Sitz am Skelett in der Standbewegung.
+    ModelPak models(vfs.require("PAK/models.pak"));
+    scene::ActorModels cache(models);
+    scene::ActorModel* body = cache.preload(s.hero_setup().model, 0) ? cache.get(s.hero_setup().model, 0) : nullptr;
+    check(body && body->stand, "Modell und Standbewegung der Seraphim");
+    if (!body || !body->stand) return;
+    body->model->set_motion(body->stand);
+    body->model->pose(0.4f);
+    const std::vector<scene::ScenePiece> loaded = scene::load_pieces(cache, pieces, 0);
+    check(loaded.size() == pieces.size(), fmt("alle %zu Teile haben ein Modell", pieces.size()));
+    const std::vector<GrnBone>& host = body->model->model().skeleton;
+    for (const OutfitPiece* p : {sword, hair}) {
+        cache.preload(p->model, 0);
+        scene::SceneModel& m = *cache.get(p->model, 0)->model;
+        const std::vector<Mat34> w =
+            mounted_world(p->mount, m.model().skeleton, m.bind_world(), host, body->model->world());
+        const std::string item_bone = p->mount.worn() ? "Bip01 Head" : p->mount.socket;
+        const std::string host_bone = p->mount.worn() ? "Bip01 Head"
+                                      : find_bone(host, "Bone_weapon_01") >= 0 ? "Bone_weapon_01"
+                                                                               : "Bip01 R Hand";
+        const int ib = find_bone(m.model().skeleton, item_bone), hb = find_bone(host, host_bone);
+        const bool have = ib >= 0 && hb >= 0 && size_t(ib) < w.size();
+        const float d = have ? distance(w[size_t(ib)], body->model->world()[size_t(hb)]) : -1.0f;
+        check(have && d < 0.01f, fmt("%s: %s sitzt auf %s (Abstand %.4f)", p->model.c_str(), item_bone.c_str(),
+                                     host_bone.c_str(), d));
+    }
+
+    // Inventarwechsel: Schwert an den Zeiger, Helm statt Haar, Platz leer holt das Haar zurück.
+    const uint32_t sword_id = hero.inventory().equipped(13);
+    hero.inventory().pick_up(sword_id);
+    pieces = hero_outfit(items, 1, scene::worn_slots(hero.inventory()));
+    check(!piece_in(pieces, 13) && piece_in(pieces, 0), "Waffe am Zeiger: nicht mehr in der Hand");
+    hero.inventory().stow_held();
+    const uint32_t helm = hero.inventory().add_equipped(game::make_inventory_item(s.data(), 3005), 0);
+    pieces = hero_outfit(items, 1, scene::worn_slots(hero.inventory()));
+    check(helm && piece_in(pieces, 0) && piece_in(pieces, 0)->type == 3005, "Helm 3005 ersetzt das Haar");
+    hero.inventory().remove(helm);
+    pieces = hero_outfit(items, 1, scene::worn_slots(hero.inventory()));
+    check(piece_in(pieces, 0) && piece_in(pieces, 0)->type == 4007, "leerer Platz: das Haar ist zurück");
+
+    // Welt: ActorScene folgt dem Inventar und zeichnet die Teile.
+    check(hero.inventory().equip_from_backpack(sword_id, hero.requirements()) == game::InventoryResult::Ok,
+          "Schwert wieder angelegt");
+    WorldData world(vfs);
+    SoftRenderer soft(400, 400);
+    scene::TexturePages pages(soft, world.textures, 512);
+    TextureArchive extra(vfs.require("PAK/texture03.pak"));
+    pages.add_archive(extra);
+    TextureLookup lookup;
+    lookup.add_archive(&world.textures);
+    lookup.add_archive(&extra);
+    cache.set_load_per_frame(1000);
+    scene::ActorScene actors(s, cache, lookup, pages);
+    actors.draw_creatures = actors.draw_objects = false;
+    game::View v;
+    v.width = v.height = 400;
+    v.zoom = 3;
+    const game::Hero& h = s.game().hero();
+    v.cam_x = game::units_to_px_x(h.x, h.y);
+    v.cam_y = game::units_to_px_y(h.x, h.y) - (s.game().hero_height() + 50.0) * game::kModelPixels * game::kViewCos;
+    auto render = [&]() {
+        std::vector<scene::SceneObject> objs;
+        actors.collect(v, 1.0, objs);
+        Image img;
+        soft.begin_frame(0xff000000u);
+        pages.begin_frame();
+        for (const scene::SceneObject& o : objs) o.draw(soft);
+        soft.end_frame(&img);
+        return img;
+    };
+    auto differing = [](const Image& a, const Image& b) {
+        int n = 0;
+        for (size_t i = 0; i < a.pixels.size() && i < b.pixels.size(); ++i) n += a.pixels[i] != b.pixels[i] ? 1 : 0;
+        return n;
+    };
+    const Image armed = render();
+    const size_t armed_pieces = actors.hero_pieces().size();
+    hero.inventory().pick_up(sword_id);
+    const Image unarmed = render();
+    check(actors.hero_pieces().size() + 1 == armed_pieces && differing(armed, unarmed) > 100,
+          fmt("Welt: ohne Schwert %zu statt %zu Teile, %d Pixel anders", actors.hero_pieces().size(), armed_pieces,
+              differing(armed, unarmed)));
+    hero.inventory().stow_held();
+
+    // Texturnummern über texture.pak hinaus (Überlagerung Items03.pak, Typ 3999).
+    const uint32_t above = items[3999].texture();
+    check(above >= world.textures.count() && lookup.get_by_index(above) && pages.get(above),
+          fmt("Textur %u des Typs 3999 liegt hinter texture.pak (%u Einträge) und wird geladen", above,
+              world.textures.count()));
+}

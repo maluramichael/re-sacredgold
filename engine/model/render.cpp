@@ -9,8 +9,8 @@
 namespace sacred {
 
 void TextureLookup::add_archive(const TextureArchive* archive) {
-    const size_t a = archives_.size();
-    archives_.push_back(archive);
+    const size_t a = set_.archives();
+    set_.add(archive);
     // Vorwärts eintragen und überschreiben: der letzte Eintrag gleichen Namens gewinnt.
     for (uint32_t i = 0; i < archive->count(); ++i) {
         const TextureInfo& t = archive->info(i);
@@ -28,18 +28,22 @@ bool TextureLookup::locate(const std::string& name, size_t* archive, uint32_t* i
     return true;
 }
 
+bool TextureLookup::locate_index(const std::string& name, uint32_t* index) const {
+    size_t a = 0;
+    uint32_t local = 0;
+    if (!locate(name, &a, &local)) return false;
+    *index = set_.index_of(a, local);
+    return true;
+}
+
 const Image* TextureLookup::get_by_index(uint32_t index) {
-    uint32_t base = 0;
-    for (const TextureArchive* a : archives_) {
-        if (index < base + a->count()) {
-            const std::string key = "#" + std::to_string(index);
-            auto it = cache_.find(key);
-            if (it == cache_.end()) it = cache_.emplace(key, a->decode(index - base)).first;
-            return it->second.empty() ? nullptr : &it->second;
-        }
-        base += a->count();
-    }
-    return nullptr;
+    const TextureArchive* a = nullptr;
+    uint32_t local = 0;
+    if (!set_.resolve(index, &a, &local)) return nullptr;
+    const std::string key = "#" + std::to_string(index);
+    auto it = cache_.find(key);
+    if (it == cache_.end()) it = cache_.emplace(key, a->decode(local)).first;
+    return it->second.empty() ? nullptr : &it->second;
 }
 
 const Image* TextureLookup::get(const std::string& name) {
@@ -48,7 +52,7 @@ const Image* TextureLookup::get(const std::string& name) {
     if (!locate(name, &a, &i)) return nullptr;
     const std::string key = to_upper_ascii(name);
     auto it = cache_.find(key);
-    if (it == cache_.end()) it = cache_.emplace(key, archives_[a]->decode(i)).first;
+    if (it == cache_.end()) it = cache_.emplace(key, set_.archive(a).decode(i)).first;
     return it->second.empty() ? nullptr : &it->second;
 }
 
@@ -171,24 +175,26 @@ void ModelInstance::update(float time) {
     }
     pose_world(model_.skeleton, motion_ ? &motion_->animation : nullptr, motion_ ? &binding_ : nullptr, t, scale_,
                world_);
-    skin();
+    skin_meshes(model_, inverse_bind_, world_, skinned_);
 }
 
 void ModelInstance::pose_from_world(const std::vector<Mat34>& world) {
     if (world.size() == world_.size()) world_ = world;
-    skin();
+    skin_meshes(model_, inverse_bind_, world_, skinned_);
 }
 
-void ModelInstance::skin() {
+void skin_meshes(const GrnFile& model, const std::vector<Mat34>& inverse_bind, const std::vector<Mat34>& world,
+                 std::vector<SkinnedMesh>& out) {
+    out.resize(model.meshes.size());
     std::vector<Mat34> skin;
-    for (size_t m = 0; m < model_.meshes.size(); ++m) {
-        const GrnMesh& mesh = model_.meshes[m];
+    for (size_t m = 0; m < model.meshes.size(); ++m) {
+        const GrnMesh& mesh = model.meshes[m];
         skin.resize(mesh.bones.size());
         for (size_t k = 0; k < mesh.bones.size(); ++k) {
             const uint32_t b = mesh.bones[k].bone;
-            skin[k] = b < world_.size() ? world_[b] * inverse_bind_[b] : Mat34{};
+            skin[k] = b < world.size() ? world[b] * inverse_bind[b] : Mat34{};
         }
-        SkinnedMesh& sm = skinned_[m];
+        SkinnedMesh& sm = out[m];
         sm.positions.resize(mesh.positions.size());
         sm.matrices.resize(mesh.positions.size());
         for (uint32_t p = 0; p < mesh.positions.size(); ++p) {
@@ -220,7 +226,7 @@ DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup
         rs.texture = nullptr;
         rs.flat_color = 0xffc8c8c8u;
         if (textured) {
-            rs.texture = textures.get(model_.textures[size_t(mat->texture)].name);
+            rs.texture = texture_override_ ? texture_override_ : textures.get(model_.textures[size_t(mat->texture)].name);
             if (!rs.texture) rs.texture = texture_image_;  // Items.pak +0x08 als Rückfall (wie scene_model)
             if (!rs.texture) ++st.missing_textures;
         } else if (mat && mat->has_color) {

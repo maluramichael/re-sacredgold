@@ -13,12 +13,9 @@
 #include <memory>
 #include <vector>
 
+#include "assets/texture_set.h"
 #include "core/image.h"
 #include "gfx/renderer.h"
-
-namespace sacred {
-class TextureArchive;
-}
 
 namespace sacred::scene {
 
@@ -44,6 +41,9 @@ public:
     ~TexturePages();
     TexturePages(const TexturePages&) = delete;
     TexturePages& operator=(const TexturePages&) = delete;
+
+    // Zusatzarchiv: seine Einträge folgen in der Nummerierung (assets/texture_set.h).
+    void add_archive(const TextureArchive& archive) { set_.add(&archive); }
 
     // Seiten im Voraus anlegen: eine neue Seite mitten im Spiel kostet 10 bis 20 ms (Speicher und Hochladen).
     void reserve(int pages_4444, int pages_8888);
@@ -88,7 +88,7 @@ private:
     void evict_standalone(size_t need);
 
     Renderer& r_;
-    const TextureArchive& archive_;
+    TextureSet set_;
     int page_size_ = 2048, per_row_ = 8, max_slots_ = 1024;
     size_t standalone_budget_ = 0, standalone_bytes_ = 0;
     std::vector<Page> pages_;

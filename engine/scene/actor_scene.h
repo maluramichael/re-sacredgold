@@ -15,6 +15,7 @@
 
 #include "game/session.h"
 #include "scene/actor_models.h"
+#include "scene/scene_outfit.h"
 #include "scene/world_scene.h"
 
 namespace sacred {
@@ -50,8 +51,17 @@ public:
     bool draw_objects = true, draw_creatures = true;
     // Rahmen der Modelle des zuletzt gezeichneten Bildes in Zeichenreihenfolge (Paket interact).
     const std::vector<ActorHit>& hits() const { return *hits_; }
+    // Zubehör des Helden, wie es das letzte collect oder preload_around aus dem Inventar gebaut hat.
+    const std::vector<OutfitPiece>& hero_pieces() const { return hero_pieces_; }
 
 private:
+    // Baut das Zubehör neu, wenn sich die Belegung der Plätze geändert hat.
+    void update_hero_outfit();
+
+    OutfitSlots hero_slots_{};
+    std::vector<OutfitPiece> hero_pieces_;
+    bool hero_dressed_ = false;
+
     game::GameSession& s_;
     ActorModels& models_;
     TextureLookup& lookup_;
