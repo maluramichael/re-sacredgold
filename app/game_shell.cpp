@@ -283,6 +283,7 @@ void GameShell::open_frontend() {
     hud_.set_images(hud_images_.get());
     hud_.set_pictures(item_pictures_.get());
     soundtrack_.set_music_volume(float(settings_.music_volume) / 100.0f);
+    soundtrack_.set_effects_volume(float(settings_.opt.sfx_volume) / 128.0f);  // Regler / 128 wie beim Start (0x817230)
 }
 
 void GameShell::set_game_cursor(bool on) {
@@ -429,6 +430,7 @@ void GameShell::handle_frontend_events() {
             break;
         case FrontendEvent::Kind::ApplySettings: {
             settings_ = e.settings;  // z. B. "Intro-Filme überspringen" gilt ab sofort
+            soundtrack_.set_effects_volume(float(settings_.opt.sfx_volume) / 128.0f);
             DisplaySettings d = e.settings.display();
             if (original_) d.width = 1024, d.height = 768;  // die gewählte Auflösung wird nur gespeichert
             const bool ok = display_->apply(*r_, d);
@@ -846,6 +848,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         t_update_ += tu.seconds() * 1000.0;
         if (s.has_combat()) combat_view_.play(s, s.combat().take_events(), view_, soundtrack_, bank_.get());
         for (const game::MusicRequest& m : s.host().take_music()) soundtrack_.request(m);
+        soundtrack_.update(dt, s.store().archive().find(g.hero().cell_x() / kSectorCells, g.hero().cell_y() / kSectorCells));
         for (const std::string& snd : s.host().take_sounds()) (void)snd;  // Töne nach Namen: Tabelle offen
         const std::vector<int> films = s.host().take_movies();
         if (!films.empty()) flow_.game_movies(films);
@@ -941,8 +944,7 @@ void GameShell::handle_requests() {
     std::vector<FlowRequest> requests = flow_.take_requests();
     for (size_t i = 0; i < requests.size(); ++i) {
         const FlowRequest rq = requests[i];
-        const bool enter = rq.kind == FlowRequest::Kind::EnterGame && session_;
-        soundtrack_.follow(rq, enter ? flow::music_track(session_->host().music()) : std::string());
+        soundtrack_.follow(rq);
         switch (rq.kind) {
         case FlowRequest::Kind::PlayMovies: start_movies(rq.cues); break;
         case FlowRequest::Kind::StartLoading: {

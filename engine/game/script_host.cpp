@@ -327,6 +327,13 @@ void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
         if (!m.jingle && (!m.name.empty() || m.id)) playing_ = m;
         break;
     }
+    case 129: {  // SetScriptSoundControle: 0B, die letzte Zahl zählt (unteres Wort), ohne Zahl 0 (0x6791C0)
+        MusicRequest m;
+        const Operand* n = r.find_last(0x0B);
+        m.control = n && (n->v[0] & 0xFFFF) ? 1 : 0;
+        music_.push_back(m);
+        break;
+    }
     case 132: {  // InfoPlayer: 0B Art. Filme laut OpenSacred (docs/module-video.md): 23 Intro, 24/25 Underworld,
                  // 100 bis 103 Akte 1 bis 4.
         const Operand* m = r.find(0x0B);

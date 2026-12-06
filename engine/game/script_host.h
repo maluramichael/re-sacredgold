@@ -48,6 +48,7 @@ struct MusicRequest {
     std::string name;   // Datei unter mp3/ ohne Endung, leer: Kennung
     uint32_t id = 0;    // Musik-Kennung (6500 bis 6717), 0 unbekannt
     bool jingle = false;
+    int control = -1;   // SetScriptSoundControle: 1 Skript hält den Ton, 0 gibt ihn zurück; -1: kein solcher Befehl
 };
 
 // Veränderlicher Zustand des Hosts für Spielstände (savegame.h): Zufall, Startposition, Zähler, Questlog,
@@ -63,7 +64,7 @@ struct HostSnapshot {
     std::map<int32_t, script::QuestEvent> quest_states;
     std::map<int, SpawnValues> spawn_values;
     std::vector<GroupRule> rules;
-    MusicRequest music;  // laufende Dauermusik (letztes PlayMusic), leer: keine
+    MusicRequest music;  // letztes PlayMusic; der Ton liest es nach dem Laden nicht (flow/soundtrack.h)
 };
 
 struct HostStats {
@@ -120,7 +121,7 @@ public:
     bool has_start() const { return start_found_; }
     CellPos start() const { return start_; }
     std::vector<MusicRequest> take_music();
-    // Die Dauermusik, die zum Stand gehört: das letzte PlayMusic, auch wenn der Auftrag schon abgeholt ist.
+    // Das letzte PlayMusic, auch wenn der Auftrag schon abgeholt ist (steht im Spielstand).
     const MusicRequest& music() const { return playing_; }
     std::vector<int> take_movies();            // Nummern wie MovieCue (engine/video/movie_table.h)
     std::vector<std::string> take_sounds();

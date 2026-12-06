@@ -87,12 +87,12 @@ One time source, one place for jumps (re-playbook handbook, section 28).
 
 - The main loop computes one `dt` per frame (`flow::frame_dt`: measured and capped at 0.1 s, or fixed 1/60 s with a test script or `-turbo`). Logic (`GameSession::update`, interaction, combat) and picture time (water) advance by that `dt` and never read a clock themselves. Picture time starts at 0 with every load; the age of cached models is a second sum of the same `dt` that keeps running across sessions, because the models outlive them. The network, key repeat and load budgets use the wall clock on purpose.
 - Everything audible goes through `flow::Soundtrack`: music, jingles, voices, effects. The mixer runs on the sound card's clock and knows nothing about scenes.
-- Every scene change is a `FlowRequest` of `SessionFlow`: new game, load, leaving the game, start and end (or skip) of a movie. `GameShell::handle_requests` hands each one to `Soundtrack::follow`: sounds of the old scene stop, and entering the game plays the music of the state. Do not stop or start audio next to a state change; add the case there.
-- The current music is part of the state (`GameScriptHost::music`, saved in the `MUSI` section).
-- Fast forward (`-turbo`) is silent while the game runs; afterwards the music of the state plays again.
+- Every scene change is a `FlowRequest` of `SessionFlow`: new game, load, leaving the game, start and end (or skip) of a movie. `GameShell::handle_requests` hands each one to `Soundtrack::follow`: sounds of the old scene stop, a new or loaded game starts the area music from scratch, and a movie inside a game resumes the same track. Do not stop or start audio next to a state change; add the case there.
+- In game the music follows the sector of the hero (`Soundtrack::update` with the logic `dt`): ambient loop and area music take turns with a 7 s crossfade, as the original does (`docs/module-audio.md`). The original does not save it, so neither do we; the `MUSI` section still records the last `PlayMusic`.
+- Fast forward (`-turbo`) is silent while the game runs; the music state keeps advancing, and afterwards the track of that state plays.
 - Movies are DirectShow graphs with their own clock for picture and sound; skipping closes the graph.
 
-`tests/test_timeline.cpp` covers skip, load, scene change, 50 and 60 Hz and fast forward with a sound double that reports positions.
+`tests/test_timeline.cpp` covers the area music (turns, crossfade, sector change, script control), skip, load, scene change, 50 and 60 Hz and fast forward with a sound double that reports positions and volumes.
 
 ## Original mode
 

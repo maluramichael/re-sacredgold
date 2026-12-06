@@ -140,6 +140,41 @@ Gerätepfad auf dem Entwicklungsrechner (Windows 11, 05.12.2026): `sacred.exe -p
 
 `dumpbin /imports` (VS 2022): neu sind nur `DSOUND.dll` (Ordinal 11 = `DirectSoundCreate8`) und `MSACM32.dll` (`acmStreamOpen`, `acmStreamClose`, `acmStreamSize`, `acmStreamPrepareHeader`, `acmStreamConvert`, `acmStreamUnprepareHeader`), dazu aus `KERNEL32.dll` `CreateEventA`, `SetEvent`, `WaitForSingleObject`, `SetThreadPriority`, `InitializeCriticalSection` und Verwandte. Alles gibt es auf XP SP3, keine API ab Vista.
 
+## Gebietsmusik (Karte 3478)
+
+An der GOG-Exe 2.28 mit capstone gelesen (07.12.2026), Daten gegen `World/sectors.keyx`. Wo nach den Adressen zu suchen war, kam aus OpenSacred `docs/re/sound.md`. Gehört hat die Engine noch niemand, und das Orakel nimmt keinen Ton auf.
+
+### Quelle
+
+- Jeder Sektor nennt seine Musik: `sectors.keyx +0x2D8`, eine Musik-Kennung. 4.158 der 6.050 Sektoren haben eine, 24 verschiedene Stücke; ein Sektor (47,63) trägt `0xFFFFFFFF`. Der Startsektor 50,39 hat 6560 (`MUSIC_WOOD01`) und die Natur `0x40` (`+0x1D8`). Test `timeline_sector_music_data`.
+- Das Weltbild (`0x6263B0`) meldet Musik, Natur und Gebiet des Sektors an den Tonmanager (`0x67A7A0`, Ereignis 2), und nur, wenn die Musik nicht 0 ist (`0x626915`). Ein Sektor ohne Musik lässt also den letzten Stand. Dass die Meldung je Bild kommt, ist vermutet (Aufrufer `0x628C8E` und `0x62AC1C` im Weltbild).
+- Tonprofil 1 (`music`, `sndProfiles.pak`) ist nicht die Grundmusik. Seine Gruppe `PEACE` spielt `0x697710` nur nach einem Kampf, wenn kein Gebiet eine Musik gesetzt hat.
+
+### Ablauf
+
+- Ein Streampaar trägt Atmosphäre und Gebietsmusik (`cMSS::playMusic`, `0x694510`). Beide klingen nur in der Blende gleichzeitig. Phase `+0x698`: 2 Atmosphäre, 3 Musik.
+- Der Tonmanager wird je Spiel zurückgesetzt (`0x676E00`, vom Aufbau der Engine bei `0x60AC5A` und beim Laden bei `0x61B89C`): Phase 2, Uhr 0. Neues Spiel und Laden beginnen also mit der Atmosphäre. `0x6822E5` würfelt `rand() & 1`, wenn die Phase 0 ist; Phase 0 setzen die Ereignisse (12,2) und (12,5), und ob eines davon nach dem Zurücksetzen noch kommt, ist nicht belegt (angenommen: nein).
+- Wechsel nach 180 s (`0x8961F0`), die Uhr zählt nur außerhalb von Dämmerung und Nacht (`0x69BCF6`). Läuft gerade eine Blende, gehen 20 s ab (`0x896220`). Gelingt der Wechsel nicht (der Ort hat keine Atmosphäre), wird er im nächsten Bild wiederholt.
+- Meldet das Weltbild einen anderen Sektor: in der Atmosphäre wird die Schleife neu gewählt, in der Musikphase auf die Musik des Sektors geblendet, aber nicht während einer laufenden Blende (`0x6824E6` bis `0x68252B`).
+- Blende linear über 7 s: das neue Stück steigt je Bild um Ziel mal dt mal 2,857142925 mal 0,05, das alte fällt mit seinem Ziel (`0x69C5D6` bis `0x69C6A0`). Dasselbe Stück bleibt unberührt; wer gerade ausblendet, kommt ohne Neubeginn zurück (`0x69C8A6`).
+- Ziel ist der Regler (Atmosphären `ATMO...`: Geräusche, sonst Musik; `0x69C572`) mal Faktor des Stücks (Tabelle, die `0x69AA80` füllt, `flow/area_music.cpp`; `MUSIC_WOOD01` 0,85).
+- Atmosphäre zu Natur und Gebiet: `0x696A90`, Tagesspalte aus den Tabellen `0x696F50`/`0x696F38` (Natur) und `0x697058`/`0x697034` (Gebiet). Wald, Gras (`0x30` bis `0x50`) geben `ATMO_WOOD`.
+- Friedhof (6504) und Arenen (6508, 6509): es bleibt bei der Atmosphäre, kein Wechsel (`0x682449` bis `0x6824CD`, `0x69BD48`).
+- Skripte: `PlayMusic` blendet auf demselben Streampaar, die Phase bleibt (`0x4ADD38`). `PlayJingle` spielt einmal darüber; in der Musikphase setzt es die Uhr auf 200 s, die Musik weicht (`0x6952FF`). `SetScriptSoundControle` 1 hält Sektorwechsel und Wechsel an, setzt in der Musikphase die Uhr auf 200 s und verfällt nach 300 s; 0 gibt den Strom an Gebiet bzw. Atmosphäre zurück (`0x6791C0`).
+
+### In der Engine
+
+`flow::Soundtrack::update(dt, Sektor des Helden)` je Spielbild, mit dem dt der Logik; ohne Gerät und im Zeitraffer läuft der Zustand weiter, nach dem Zeitraffer beginnt das Stück ohne Blende. Das Log nennt jeden Wechsel (`Musik: ATMO_WOOD (Gebiet 6560, Natur 0x40)`). Im Esc-Menü steht der Zustand (das Original hat dafür ein eigenes Ereignis (12,1); wann es kommt, ist nicht belegt). Tests `timeline_*`.
+
+Eigene Festlegung: der Regler der Atmosphäre ist `sfx_volume / 128` wie beim Start des Originals (Faktor 1/128 bei `0x8906F8`), der der Musik wie bisher `music_volume / 100`. Die Pegel gehen linear in den Mischer, ohne die Kurve von Miles.
+
+### Offen
+
+- Kampfmusik und Kampf-Jingles (`0x68BEA0`, `0x695E70`), `MUSIC_WRONGLEVEL`, Todesmusik, Fanfaren am Questende.
+- Dämmerung und Nacht (Nachtspalte, Uhr steht), Kneipe und belagerte Dörfer (`MUSIC_PUB`, `RegionChange`, `Globalchange1`).
+- Dauerschleife von Friedhof und Arenen auf eigenem Stream (`0x695400`), Wasserfälle.
+- Die gemerkten Stellen der Stücke (das Original setzt ein verlassenes Stück beim Einblenden dort fort); Stücke beginnen hier von vorn.
+
 ## Prüfansicht
 
 `sacred.exe -preview audio [-sound <nummer>] [-music <datei>] [-profile <nummer>]`
@@ -153,7 +188,7 @@ Gerätepfad auf dem Entwicklungsrechner (Windows 11, 05.12.2026): `sacred.exe -p
 
 - **Hörprobe steht aus**: auf dem Entwicklungsrechner lief die Ausgabe ohne Aussetzer, gehört hat niemand. Ebenso der Lauf auf dem XP-Testrechner: ob dort der MP3-Codec (`l3codeca.acm`, kommt auf XP mit dem Windows Media Player) gefunden wird, ist vermutet, nicht geprüft.
 - Verzögerung des MP3-Dekoders: der Codec von Windows 11 liefert genau Rahmen x 1.152 Zeitpunkte. Ob darin Stille der Dekoderverzögerung (529 Werte) am Anfang steckt und ob Miles sie abschneidet, ist nicht verglichen; bei Musikschleifen kann eine kurze Lücke an der Nahtstelle entstehen.
-- Die Spiellogik des Originals (welche Musik wann, Überblendung zwischen Friedensmusik und Atmosphäre, Faktoren je Stück, Lautstärken für Effekte, Sprache, Musik; OpenSacred `docs/re/sound.md` "The region's music", "The volumes", "The factors") gehört nicht in dieses Paket und ist nicht gebaut. `miles_gains`, `set_gains`, `set_volume` und mehrere Ströme sind die Bausteine dafür.
+- Von der Tonlogik des Originals ist nur der Friedensstrom gebaut (Abschnitt "Gebietsmusik", dort die offenen Teile). Lautstärken der Effekte und der Sprache, die Pegelkurve (`miles_gains`) und der Raumklang fehlen.
 - Art der Profile 1000 bis 1016 (Heldenstimmen): welcher Gruppensatz gilt, ist nicht belegt (hier: Kreaturen).
 - Musikstrom liest im Tonfaden von der Platte (32 KB je rund 1 s bei 256 kbit/s). Auf langsamen Platten kann das Aussetzer geben; dann ein Vorlesefaden.
 - Raumklang (Pegel nach Abstand und Lage zur Kamera, OpenSacred "A sound's place") macht die Spiellogik mit `set_gains`.
