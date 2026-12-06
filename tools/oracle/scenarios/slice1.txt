@@ -1,8 +1,10 @@
 # Slice 1 (docs/plan.md, docs/slice.md): vom Programmstart bis zur ersten Spielszene der Seraphim, Ancaria, Bronze.
 # Prüfpunkte heißen pNN-<was>. Mauszeiger liegt für Standbilder bei (1000, 600), dort ist kein Knopf.
+# Dauer rund 5 min: Logo-Filme (ASCARON 13 s, OEM 8 s) und das Intro (143 s) laufen ganz, im Orakel überspringen
+# weder Esc noch Klick noch Leertaste das Intro.
 move 1000 600
-burst p01-start 24 0.5
-wait 8
+burst p01-start 55 1
+wait 5
 shot p02-menu
 click 512 288
 wait 3
@@ -16,7 +18,8 @@ wait 1
 shot p04-seraphim
 click 600 714
 burst p05-laden 10 0.5
-wait 15
+burst p05-intro 15 10
+wait 25
 shot p06-traum
 click 370 625
 wait 3
