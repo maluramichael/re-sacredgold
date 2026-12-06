@@ -20,6 +20,15 @@ const UiPiece kPieces[] = {
     {1055, "GUI_MAIN_02.TGA", 151, 180, 114, 197},
     {2055, "GUI_MAIN_02.TGA", 114, 197, 151, 180},
     {3055, "GUI_MAIN_02.TGA", 151, 197, 114, 180},
+    // Fenster der Spielstände (menus.md "The saves' window"): Laufleiste, Feldende, Platte des leeren Schnellspeichers.
+    {286, "GUI_MAIN_12.TGA", 1, 225, 28, 254},   // Laufleiste: Griff
+    {287, "GUI_MAIN_12.TGA", 1, 120, 28, 152},   // Pfeil hoch
+    {288, "GUI_MAIN_12.TGA", 1, 155, 28, 184},   // Bahn
+    {289, "GUI_MAIN_12.TGA", 1, 187, 28, 223},   // Pfeil runter
+    {332, "GUI_MAIN_13.TGA", 97, 118, 66, 143},  // Eingabefeld nur lesen: linkes Ende (gespiegeltes 334)
+    {1511, "UI_SL_QUICKSAVE1.TGA", 0, 0, 255, 127},
+    {1512, "UI_SL_QUICKSAVE1.TGA", 0, 128, 255, 255},
+    {1513, "UI_SL_QUICKSAVE2.TGA", 0, 0, 156, 127},
     {262, "GUI_MAIN_12.TGA", 121, 1, 150, 37},   // Regler: Knauf
     {263, "GUI_MAIN_12.TGA", 1, 1, 37, 37},      // Regler: "-"
     {264, "GUI_MAIN_12.TGA", 40, 1, 77, 37},     // Regler: Schiene

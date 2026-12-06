@@ -12,6 +12,7 @@
 // die das Original 2.28 immer zeigt (menus.md "The main menu").
 #include <cstdint>
 #include <memory>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -30,7 +31,7 @@ class TextTable;
 class HeroTemplate;
 class FrontendAssets;
 
-enum class Screen : uint8_t { Main, Multiplayer, Extras, Hero, Loading, Options, Credits, MpMenu };
+enum class Screen : uint8_t { Main, Multiplayer, Extras, Hero, Loading, Options, Credits, MpMenu, Saves };
 enum class Look : uint8_t { Sacred, Underworld };
 
 const char* screen_name(Screen s);
@@ -60,6 +61,13 @@ struct MultiplayerChoice {
     std::string player_name;   // eigener Name im Mehrspieler
 };
 
+// Ein Spielstand in der Liste (Fenster der Spielstände, saves_screen.cpp); von der Anwendung gefüllt.
+struct SaveInfo {
+    int slot = 0;              // 0 Schnellspeicher, 1.. Spielstände der Liste
+    std::string name, file, date;
+    Image picture;             // 128 x 96, leer: keins
+};
+
 struct FrontendEvent {
     enum class Kind : uint8_t {
         Quit,           // Programm beenden
@@ -71,6 +79,14 @@ struct FrontendEvent {
         StartGame,      // hero_class, difficulty, name, multiplayer
         RefreshSessions,  // Spielsuche: Liste beim Master neu anfordern
         PlayMovie,      // id: Film wie MovieCue (Extras: 1 Intro, 12 Unterwelt-Intro)
+        SaveGame,       // Fenster der Spielstände: id = Platz (0 Schnellspeicher, 1.. Liste, -1 erster freier), name
+        LoadGame,       // id = Platz
+        DeleteSave,     // id = Platz
+        RefreshSaves,   // Liste der Spielstände neu lesen
+        ToMainMenu,     // Menü im Spiel: Abfrage bestätigt, zurück ins Hauptmenü
+        EscOptions,     // Menü im Spiel: Optionen
+        EscSave,        // Menü im Spiel: Spiel speichern
+        EscContinue,    // Menü im Spiel: weiter
     };
     Kind kind = Kind::Quit;
     uint32_t id = 0;
@@ -114,6 +130,15 @@ public:
 
     void open(Screen s);
     Screen screen() const { return screen_; }
+    // Fenster der Spielstände (menus.md "The saves' window"): in_game = Speichern und Laden, sonst nur Laden aus dem
+    // Hauptmenü. saves: Schnellspeicher (slot 0) und Liste, sortiert; die Anwendung füllt sie auf RefreshSaves.
+    void open_saves(bool in_game);
+    void set_saves(std::vector<SaveInfo> saves);
+    bool saves_in_game() const { return saves_in_game_; }
+    // Menü im Spiel (Esc, menus.md "The menu over a game"): Fenster (380, 284) 264 x 200 mit fünf Zeilen; save_enabled
+    // false: "Spiel speichern" rot. Zeichnet über die Welt; Wahl kommt als Ereignis (EscOptions, EscSave, EscContinue,
+    // ToMainMenu nach der Abfrage).
+    void frame_esc_menu(Renderer* r, int screen_w, int screen_h, const UiInput& in, bool save_enabled);
     bool quit_dialog_open() const { return quit_dialog_; }
     // Öffnet die Abfrage vor dem Beenden (wie Esc im Hauptmenü), question 1..8.
     void open_quit_dialog(int question = 1) {
@@ -279,6 +304,23 @@ private:
     bool opt_display_ = false;     // Seite "Anzeige" statt der sechs Kästen des Originals
     bool original_mode_ = false;   // blendet die eigenen Ergänzungen aus (docs/plan.md, Original-Modus)
     void frame_options_boxes(Ui& ui);
+    void frame_saves(Ui& ui);
+    void ensure_fx(Ui& ui);
+    enum class BusyAction : uint8_t { Quit, ToMainMenu, SaveOverwrite, LoadSure, EraseSave };
+    void open_busy(BusyAction a, const std::string& key, int slot = 0);
+    BusyAction busy_action_ = BusyAction::Quit;
+    std::string busy_key_;       // Textschlüssel der Frage, leer: eine der acht Beenden-Fragen
+    int busy_slot_ = 0;
+    std::string busy_name_;      // SaveOverwrite: Name des Spielstands
+    // Fenster der Spielstände
+    std::vector<SaveInfo> saves_;
+    bool saves_in_game_ = false;
+    int saves_sel_ = 1;          // 0 Schnellspeicher, 1..3 Zeile der Liste (auf dem Schirm)
+    int saves_scroll_ = 0;       // erste sichtbare Zeile der Liste
+    std::string save_edit_;      // Name im Feld der gewählten Zeile
+    bool save_edit_dirty_ = false;
+    std::map<int, TextureId> save_pics_;
+    std::vector<float> esc_glow_;
     void frame_options_display(Ui& ui);
     // Abspann
     struct CreditLine {

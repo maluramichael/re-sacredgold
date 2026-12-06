@@ -11,7 +11,7 @@
 //   await ZUSTAND      warten auf logos, menu, loading, movie, game, gamemenu (flow.h)
 //   click X Y          Linksklick auf Bildpixel (X, Y)
 //   click NAME         Linksklick auf ein benanntes Ziel: campaign, underworld, options, extras, exit (Hauptmenü),
-//                      start, back (Heldenwahl), resume, menu, quit (Esc-Menü im Spiel), multiplayer
+//                      start, back (Heldenwahl), resume, menu, quit, yes (Esc-Menü im Spiel, yes = OK der Abfrage), multiplayer
 //                      (Hauptmenü), refresh, join, create, direct, ok, cancel (Spielsuche, Paket net)
 //   vclick X Y         Linksklick auf einen Punkt der virtuellen Menüfläche 1024x768
 //   move X Y           Maus auf Bildpixel (X, Y) fahren, ohne Klick (für Bilder mit dem Zeiger wie im Orakel)

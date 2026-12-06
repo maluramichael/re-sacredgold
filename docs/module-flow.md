@@ -116,7 +116,7 @@ Beispiel (Bilder unten):
 sacred.exe -res 1920x1080 -vsync 0 -script "await logos; +1000:skip; +1000:skip; await menu; +200:click campaign;
   +2500:hero 1; +1000:shot hero.bmp; +300:click start; await loading; +30:shot loading.bmp; await movie; +1500:skip;
   await game; +3000:shot chapel.bmp; +100:walk 3237 2527; +6000:shot square.bmp; +100:cam 3234 2572;
-  +3000:shot village.bmp; +100:follow; +300:key esc; +600:shot esc.bmp; +200:click menu; await menu;
+  +3000:shot village.bmp; +100:follow; +300:key esc; +600:shot esc.bmp; +200:click menu; +300:click yes; await menu;
   +1500:click campaign; +2500:hero 3; +300:click start; await movie; +1500:skip; await game; +4000:shot dwarf.bmp; quit"
 ```
 

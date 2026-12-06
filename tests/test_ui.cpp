@@ -457,7 +457,7 @@ SACRED_TEST_DATA(ui_scale_clicks) {
         check(std::fabs(vx - 512) < 0.01f && std::fabs(vy - 383) < 0.01f, tag + ": Punkt hin und zurück");
         // Jeder Eintrag des Hauptmenüs, an seiner Mitte geklickt, löst seine eigene Wirkung aus.
         const Screen expect[7] = {Screen::Hero, Screen::Hero, Screen::MpMenu, Screen::Options,
-                                  Screen::Main,  Screen::Extras, Screen::Main};
+                                  Screen::Saves, Screen::Extras, Screen::Main};
         bool all = true;
         std::string detail;
         FontCache cache;

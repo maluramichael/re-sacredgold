@@ -93,10 +93,6 @@ struct KeyEdges {
 
 // Esc-Menü im Spiel: eigene Gestaltung mit den Bausteinen des Originals (Rahmen, Knöpfe); das Esc-Menü des
 // Originals ist nicht gelesen, die Wörter sind eigene.
-const RectF kMenuBox{384, 288, 256, 192};
-const RectF kMenuResume{432, 330, 160, 37};
-const RectF kMenuMain{432, 380, 160, 37};
-const RectF kMenuQuit{432, 430, 160, 37};
 
 class GameShell {
 public:
@@ -111,6 +107,10 @@ private:
     // Zustände
     void frame_movie();
     void frame_menu(const UiInput& in);
+    void handle_frontend_events();
+    void refresh_saves();
+    void handle_save_event(const FrontendEvent& e);
+    int esc_sub_ = 0;  // Menü im Spiel: 0 das Menü, 1 Optionen, 2 Fenster der Spielstände
     void frame_loading();
     void frame_startup();
     void frame_game(const UiInput& in, double dt);
@@ -411,6 +411,10 @@ void GameShell::frame_menu(const UiInput& in) {
     } else {
         fe_->frame(nullptr, r_->width(), r_->height(), in);
     }
+    handle_frontend_events();
+}
+
+void GameShell::handle_frontend_events() {
     for (const FrontendEvent& e : fe_->take_events()) {
         switch (e.kind) {
         case FrontendEvent::Kind::Quit: flow_.quit(); break;
@@ -460,8 +464,34 @@ void GameShell::frame_menu(const UiInput& in) {
             extras_movie_ = true;
             flow_.game_movies({int(e.id)});
             break;
+        case FrontendEvent::Kind::RefreshSaves: refresh_saves(); break;
+        case FrontendEvent::Kind::SaveGame:
+        case FrontendEvent::Kind::LoadGame:
+        case FrontendEvent::Kind::DeleteSave:
+            handle_save_event(e);
+            break;
+        case FrontendEvent::Kind::ToMainMenu: esc_sub_ = 0; flow_.main_menu(); break;
+        case FrontendEvent::Kind::EscOptions:
+            esc_sub_ = 1;
+            fe_->open(Screen::Options);
+            break;
+        case FrontendEvent::Kind::EscSave:
+            esc_sub_ = 2;
+            fe_->open_saves(true);
+            break;
+        case FrontendEvent::Kind::EscContinue: flow_.resume(); break;
         }
     }
+}
+
+void GameShell::refresh_saves() {
+    // Die Liste der Spielstände (Paket savegame) folgt; bis dahin ist sie leer.
+    fe_->set_saves({});
+}
+
+void GameShell::handle_save_event(const FrontendEvent& e) {
+    log_line("Spielstand: Ereignis %d Platz %d Name \"%s\" (noch nicht gebaut)", int(e.kind), int(int32_t(e.id)),
+             e.name.c_str());
 }
 
 bool GameShell::loading_step() {
@@ -829,23 +859,21 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             interact_view_.frame(ui, *interact_, s, view_, actors_->hits(), hover_, in);
         }
         if (flow_.state() == State::GameMenu) {
-            Ui& ui = *game_ui_;
-            ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
-            r_->set_filter(TextureFilter::Linear);
-            ui.fill(RectF{-2000, -2000, 5024, 4768}, 0x80000000u);
-            ui.fill(RectF{kMenuBox.x - 20, kMenuBox.y - 20, kMenuBox.w + 40, kMenuBox.h + 40}, 0x9f000000u);
-            draw_frame(ui, kMenuBox);
-            TextStyle st = style_font3();
-            ui.text("Spiel angehalten", st, 512, kMenuBox.y + 28, TextAlign::Center);
-            const WidgetResult resume = button(ui, 9101, kMenuResume, "Weiter spielen");
-            const WidgetResult main = button(ui, 9102, kMenuMain, "Hauptmenü");
-            const WidgetResult quit = button(ui, 9103, kMenuQuit, "Spiel beenden");
-            if (resume.clicked) flow_.resume();
-            else if (in.key_escape && !esc_used) flow_.escape();
-            if (main.clicked) {
-                flow_.main_menu();
+            // Menü im Spiel nach menus.md "The menu over a game (Esc)": Fenster mit fünf Zeilen; Optionen und Fenster der
+            // Spielstände öffnen als eigene Bildschirme über dem Spiel, danach geht es zum Menü bzw. ins Spiel zurück.
+            const UiInput menu_in = esc_used ? UiInput() : in;
+            if (esc_sub_ == 0) {
+                fe_->frame_esc_menu(r_.get(), r_->width(), r_->height(), menu_in, false);
+            } else {
+                fe_->frame(r_.get(), r_->width(), r_->height(), in);
+                if (fe_->screen() == Screen::Main) {
+                    if (esc_sub_ == 2) flow_.resume();  // Zurück und Speichern schließen das Fenster, das Spiel geht weiter
+                    esc_sub_ = 0;
+                }
             }
-            if (quit.clicked) flow_.quit();
+            handle_frontend_events();
+        } else {
+            esc_sub_ = 0;
         }
         if (s.has_character()) {
             game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
@@ -926,9 +954,10 @@ bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
         }
         if (t == "start") return center(Frontend::hero_start_rect());
         if (t == "back") return center(Frontend::hero_back_rect());
-        if (t == "resume") return center(kMenuResume);
-        if (t == "menu") return center(kMenuMain);
-        if (t == "quit") return center(kMenuQuit);
+        // Menü im Spiel (menus.md): Zeilen bei 8, 44, 80, 116, 152 im Fenster (380, 284), je 264 x 32.
+        if (t == "resume") return center(RectF{380, 284 + 8 + 36 * 4.0f, 264, 32});
+        if (t == "menu" || t == "quit") return center(RectF{380, 284 + 8 + 36 * 3.0f, 264, 32});
+        if (t == "yes") return center(Frontend::quit_ok_rect());
         if (t == "refresh") return center(Frontend::mp_refresh_rect());
         if (t == "join") return center(Frontend::mp_join_rect());
         if (t == "create") return center(Frontend::mp_create_rect());

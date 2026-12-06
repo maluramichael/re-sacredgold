@@ -80,13 +80,14 @@ const char* screen_name(Screen s) {
     case Screen::Options: return "options";
     case Screen::Credits: return "credits";
     case Screen::MpMenu: return "mpmenu";
+    case Screen::Saves: return "saves";
     }
     return "?";
 }
 
 bool parse_screen(const std::string& s, Screen* out) {
     const Screen all[] = {Screen::Main,    Screen::Multiplayer, Screen::Extras, Screen::Hero,
-                          Screen::Loading, Screen::Options,     Screen::Credits, Screen::MpMenu};
+                          Screen::Loading, Screen::Options,     Screen::Credits, Screen::MpMenu, Screen::Saves};
     for (Screen x : all)
         if (s == screen_name(x)) {
             *out = x;
@@ -336,6 +337,7 @@ void Frontend::frame(Renderer* r, int screen_w, int screen_h, const UiInput& in)
     case Screen::Loading: frame_loading(*ui_); break;
     case Screen::Options: frame_options(*ui_); break;
     case Screen::Credits: frame_credits(*ui_); break;
+    case Screen::Saves: frame_saves(*ui_); break;
     }
     if (quit_dialog_) {
         UiInput dlg_in = in;
@@ -360,6 +362,7 @@ void Frontend::activate(Screen s, size_t index) {
         case 1: open_hero(true, false); break;                        // Unterwelt-Feldzug
         case 2: open(Screen::MpMenu); break;
         case 3: open(Screen::Options); break;
+        case 4: open_saves(false); break;  // Load Game: Fenster der Spielstände, nur Laden
         case 5: open(Screen::Extras); break;
         case 6: {
             // Beenden fragt nicht (menus.md: "the game closes at once, asking nothing").
@@ -439,11 +442,7 @@ void Frontend::frame_menu(Ui& ui, Screen s) {
     }
     // Einträge wie cUI_StaticText64FX::Draw (0x754900, ui/menu_fx.h): Farbe aus Effekt-Texturen in
     // Bildschirmkoordinaten, Halo unter der Maus mit Nachleuchten. Ohne die Texturen der alte Verlauf.
-    if (!fx_loaded_ && assets_ && ui.renderer()) {
-        fx_loaded_ = true;
-        fx_.set_images(assets_->texture_image("fx_multiTexBase06.tga"), assets_->texture_image("fx_multiTexGlow01.tga"),
-                       assets_->texture_image("fx_multiTexGlow02.tga"));
-    }
+    ensure_fx(ui);
     if (fx_glow_.size() != size_t(n)) fx_glow_.assign(size_t(n), 0.0f);
     for (int k = 0; k < n; ++k) {
         const MenuEntry& e = entries[size_t(k)];
@@ -488,6 +487,14 @@ void Frontend::frame_menu(Ui& ui, Screen s) {
     }
 }
 
+void Frontend::ensure_fx(Ui& ui) {
+    if (!fx_loaded_ && assets_ && ui.renderer()) {
+        fx_loaded_ = true;
+        fx_.set_images(assets_->texture_image("fx_multiTexBase06.tga"), assets_->texture_image("fx_multiTexGlow01.tga"),
+                       assets_->texture_image("fx_multiTexGlow02.tga"));
+    }
+}
+
 void Frontend::frame_quit_dialog(Ui& ui) {
     // Abfrage (cUI_BusyDlg, menus.md "The menu over a game", "The busy dialog"): Schirm abgedunkelt, Kasten
     // (288, 288)-(736, 480), Rahmen um (320, 320)-(704, 448), Frage weiß in der Mitte, Modus 3: erster Knopf
@@ -498,7 +505,7 @@ void Frontend::frame_quit_dialog(Ui& ui) {
     char key[32];
     std::snprintf(key, sizeof(key), "UI_BUSY_REALLY_QUIT%d", quit_question_);
     TextStyle st = style_font3();
-    const std::string q = text(key);
+    const std::string q = text(busy_key_.empty() ? std::string(key) : busy_key_);
     if (ui.renderer()) {
         TextPainter& tp = ui.painter();
         const float sc = ui.scale().scale;
@@ -518,11 +525,36 @@ void Frontend::frame_quit_dialog(Ui& ui) {
     if (ok.clicked || ui.input().key_enter) {
         quit_dialog_ = false;
         FrontendEvent e;
-        e.kind = FrontendEvent::Kind::Quit;
+        e.id = uint32_t(busy_slot_);
+        e.name = busy_name_;
+        switch (busy_action_) {
+        case BusyAction::Quit: e.kind = FrontendEvent::Kind::Quit; break;
+        case BusyAction::ToMainMenu: e.kind = FrontendEvent::Kind::ToMainMenu; break;
+        case BusyAction::SaveOverwrite: e.kind = FrontendEvent::Kind::SaveGame; break;
+        case BusyAction::LoadSure: e.kind = FrontendEvent::Kind::LoadGame; break;
+        case BusyAction::EraseSave: e.kind = FrontendEvent::Kind::DeleteSave; break;
+        }
         emit(e);
+        if (busy_action_ == BusyAction::EraseSave) {
+            FrontendEvent r;
+            r.kind = FrontendEvent::Kind::RefreshSaves;
+            emit(r);
+        }
+        busy_key_.clear();
+        busy_action_ = BusyAction::Quit;
     } else if (cancel.clicked || ui.input().key_escape) {
         quit_dialog_ = false;
+        busy_key_.clear();
+        busy_action_ = BusyAction::Quit;
     }
+}
+
+void Frontend::open_busy(BusyAction a, const std::string& key, int slot) {
+    busy_action_ = a;
+    busy_key_ = key;
+    busy_slot_ = slot;
+    quit_dialog_ = true;
+    quit_fresh_ = true;
 }
 
 void Frontend::draw_hero_info(Ui& ui, int figure) {
