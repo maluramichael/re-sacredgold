@@ -810,6 +810,10 @@ SACRED_TEST(ui_options_game_settings) {
     off.skip_intro = false;
     check(!parse_settings(format_settings(off)).skip_intro, "skip_intro = 0 übersteht die Datei");
     check(parse_settings("skip_intro = 2\n").skip_intro, "skip_intro mit Fremdwert bleibt bei der Vorgabe");
+    UiSettings orig;
+    orig.original_mode = true;
+    check(!UiSettings().original_mode && parse_settings(format_settings(orig)).original_mode,
+          "original_mode: Vorgabe aus, übersteht die Datei");
     // Regler: Knauf bei x + 52 + trunc(f * (w - 107) - 15) (Exe 0x75300D), Trefferfläche "-" 37 breit.
     FontCache cache;
     FrontendData data;

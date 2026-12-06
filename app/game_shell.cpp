@@ -160,6 +160,7 @@ private:
     // Filme
     std::unique_ptr<MovieScreen> movie_;
     std::deque<std::string> movie_queue_;
+    bool original_ = false;      // Original-Modus (docs/plan.md)
     bool extras_movie_ = false;  // Film im Menü Extras gewählt: spielt immer, auch bei "Intro-Filme überspringen"
 
     // Welt (bleibt über Sitzungen) und Sitzung
@@ -211,17 +212,21 @@ void GameShell::open_window() {
     log_line("Sitzung: Einstellungen %s (%s)", ini_.c_str(), have_ini ? "gelesen" : "Vorgabe");
     display_owner_ = std::make_unique<DisplayControl>(opt_);
     display_ = display_owner_.get();
+    // Original-Modus (-original oder Einstellung original_mode): 1024x768 wie das Original, keine eigenen Ergänzungen
+    // (docs/plan.md "Original-Modus"); die gespeicherte Auflösung bleibt unverändert in der Datei.
+    original_ = arg_flag("-original") || settings_.original_mode;
+    const int user_w = settings_.width, user_h = settings_.height;
     DisplaySettings ds = display_->initial();
     if (!arg_value("-res")) {
-        ds.width = settings_.width;
-        ds.height = settings_.height;
+        ds.width = original_ ? 1024 : settings_.width;
+        ds.height = original_ ? 768 : settings_.height;
     }
     if (!arg_flag("-fullscreen") && !arg_flag("-exclusive")) ds.mode = settings_.mode;
     if (!arg_value("-vsync")) ds.vsync = settings_.vsync;
     display_->set_initial(ds);
     if (!arg_value("-renderer")) display_->set_kind(parse_renderer_kind(settings_.renderer.c_str()));
-    settings_.width = ds.width;
-    settings_.height = ds.height;
+    settings_.width = original_ ? user_w : ds.width;
+    settings_.height = original_ ? user_h : ds.height;
     settings_.mode = ds.mode;
     settings_.vsync = ds.vsync;
     window_ = std::make_unique<Window>("Sacred Gold (re-sacredgold)", ds.width, ds.height);
@@ -259,7 +264,7 @@ void GameShell::open_frontend() {
     fe_ = std::make_unique<Frontend>(l, *fonts_, fe_data_);
     fe_->set_assets(assets_.get());
     fe_->set_settings(settings_);
-    fe_->set_original_mode(arg_flag("-original"));
+    fe_->set_original_mode(original_);
     game_ui_ = std::make_unique<Ui>(*fonts_);
     game_ui_->set_images(&assets_->images());
     hud_images_ = std::make_unique<hud::HudImages>();
@@ -317,7 +322,7 @@ void GameShell::start_movies(const std::vector<int>& cues) {
     if (!ds) log_line("Filme übersprungen: DirectShow nicht verfügbar (%s)", why.c_str());
     // "Intro-Filme überspringen": -skipintro oder die Einstellung (Vorgabe an); im Original-Modus (-original) laufen
     // die Filme wie im Original, nur -skipintro schaltet es dort ein. Filme aus dem Menü Extras spielen immer.
-    const bool skip = arg_flag("-skipintro") || (settings_.skip_intro && !arg_flag("-original"));
+    const bool skip = arg_flag("-skipintro") || (settings_.skip_intro && !original_);
     const std::vector<int> played = skip && !extras_movie_ ? without_intro_cues(cues) : cues;
     if (played.size() != cues.size()) log_line("Intro-Filme übersprungen (Einstellung oder -skipintro)");
     extras_movie_ = false;
@@ -338,7 +343,7 @@ void GameShell::frame_movie() {
         const std::string p = movie_queue_.front();
         movie_queue_.pop_front();
         movie_ = std::make_unique<MovieScreen>(*r_, *window_);
-        movie_->set_enter_skips(!arg_flag("-original"));
+        movie_->set_enter_skips(!original_);
         std::string err;
         if (!movie_->start(p, &err, MovieAudio::Device)) {
             log_line("Film %s übersprungen: %s", p.c_str(), err.c_str());
@@ -781,6 +786,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     if (follow_) {
         view_.cam_x = foot_x;
         view_.cam_y = foot_y - (g.hero_height() + 50.0) * game::kModelPixels * game::kViewCos;
+        // Im Original-Modus sitzt der Held 109 Bildzeilen höher: gemessen im Orakel (slice1a p06-traum) liegt dieselbe
+        // Welt dort um genau 109 Zeilen weiter oben (Abgleich von Dach und Regalen, Versatz in x 0).
+        if (original_) view_.cam_y += 109.0 / view_.zoom;
     }
     std::vector<scene::SceneObject> objects;
     const Clock tc;

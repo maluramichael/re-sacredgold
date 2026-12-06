@@ -49,6 +49,7 @@ BEGIN
     EDITTEXT        IDC_NETPORT, 366, 353, 60, 14, ES_AUTOHSCROLL | ES_NUMBER
 
     AUTOCHECKBOX    "Skip intro movies (logos at start, intro of a new game)", IDC_SKIP_INTRO, 12, 380, 240, 12
+    AUTOCHECKBOX    "Original mode (1024x768, as in the original)", IDC_ORIGINAL, 260, 380, 172, 12
     AUTOCHECKBOX    "Close the launcher when the game starts", IDC_CLOSE_ON_PLAY, 12, 396, 180, 12
     PUSHBUTTON      "Save", IDC_SAVE, 254, 392, 54, 18
     DEFPUSHBUTTON   "Play", IDOK, 312, 390, 66, 22
