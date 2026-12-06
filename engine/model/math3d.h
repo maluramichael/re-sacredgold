@@ -107,6 +107,17 @@ inline Mat34 compose_trs(Vec3 t, Quat r, const Mat3& ss) {
     return m;
 }
 
+// Drehung um die Achsen, Winkel im Bogenmaß: erst um x, dann um y, dann um z.
+inline Mat34 rotation_xyz(Vec3 a) {
+    const float cx = std::cos(a.x), sx = std::sin(a.x), cy = std::cos(a.y), sy = std::sin(a.y), cz = std::cos(a.z),
+                sz = std::sin(a.z);
+    Mat34 rx, ry, rz;
+    rx.m[5] = cx, rx.m[6] = -sx, rx.m[9] = sx, rx.m[10] = cx;
+    ry.m[0] = cy, ry.m[2] = sy, ry.m[8] = -sy, ry.m[10] = cy;
+    rz.m[0] = cz, rz.m[1] = -sz, rz.m[4] = sz, rz.m[5] = cz;
+    return rz * (ry * rx);
+}
+
 // Inverse einer affinen Matrix (allgemeiner 3x3-Teil). Bei singulärer Matrix die Einheitsmatrix.
 inline Mat34 inverse(const Mat34& a) {
     const float* m = a.m;

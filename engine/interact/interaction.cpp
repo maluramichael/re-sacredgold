@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "gamedata/gamedata.h"
 #include "game/start.h"
+#include "interact/ground_pose.h"
 #include "script/interpreter.h"
 #include "script/script_tree.h"
 #include "script/vectoren.h"
@@ -572,6 +573,31 @@ bool Interaction::usable_object(const game::WorldObject& o) const {
     return false;
 }
 
+void Interaction::add_ground_item(const LootItem& item, double px, double py, int floor, Vec3 tilt) {
+    game::WorldObject o;
+    o.type = int32_t(item.type);
+    o.origin = game::Origin::Script;
+    o.has_point = true;
+    o.px = px;
+    o.py = py;
+    o.cx = game::unit_to_cell(px);
+    o.cy = game::unit_to_cell(py);
+    o.floor = floor;
+    o.x = game::cell_center_units(o.cx);
+    o.y = game::cell_center_units(o.cy);
+    // Ein neues Objekt blickt in den Winkel seines Typs (Items.pak +0x57, OpenSacred drawing.md "The models' turn").
+    o.heading = double(s_.types().get(o.type).angle);
+    o.lying = true;
+    o.tilt = tilt;
+    const game::WorldObject& added = s_.population().add_object(o);
+    GroundItem g;
+    g.object = added.id;
+    g.item = item;
+    ground_index_[g.object] = ground_.size();
+    ground_.push_back(g);
+    ++stats_.items_dropped;
+}
+
 void Interaction::drop_items(const std::vector<LootItem>& items, double from_x, double from_y) {
     // Wurf zu den Füßen des Helden: Punkt des Helden +-R(20, 50) je Achse; landet ein Gegenstand auf einer Zelle,
     // die der Held nicht betreten darf, liegt er beim Helden (0x5C9BA0, 0x603E30; docs/re/containers.md "The throw").
@@ -586,25 +612,7 @@ void Interaction::drop_items(const std::vector<LootItem>& items, double from_x, 
             px = h.x;
             py = h.y;
         }
-        game::WorldObject o;
-        o.type = int32_t(li.type);
-        o.origin = game::Origin::Script;
-        o.has_point = true;
-        o.px = px;
-        o.py = py;
-        o.cx = game::unit_to_cell(px);
-        o.cy = game::unit_to_cell(py);
-        o.floor = h.floor;
-        o.x = game::cell_center_units(o.cx);
-        o.y = game::cell_center_units(o.cy);
-        o.heading = double(r.below(360));
-        const game::WorldObject& added = s_.population().add_object(o);
-        GroundItem g;
-        g.object = added.id;
-        g.item = li;
-        ground_index_[g.object] = ground_.size();
-        ground_.push_back(g);
-        ++stats_.items_dropped;
+        add_ground_item(li, px, py, h.floor, Vec3{});  // Bogenwurf zum Helden: ungedreht
     }
 }
 
@@ -620,25 +628,7 @@ void Interaction::drop_loot(const std::vector<LootItem>& items, double x, double
             px = x;
             py = y;
         }
-        game::WorldObject o;
-        o.type = int32_t(li.type);
-        o.origin = game::Origin::Script;
-        o.has_point = true;
-        o.px = px;
-        o.py = py;
-        o.cx = game::unit_to_cell(px);
-        o.cy = game::unit_to_cell(py);
-        o.floor = floor;
-        o.x = game::cell_center_units(o.cx);
-        o.y = game::cell_center_units(o.cy);
-        o.heading = double(r.below(360));
-        const game::WorldObject& added = s_.population().add_object(o);
-        GroundItem g;
-        g.object = added.id;
-        g.item = li;
-        ground_index_[g.object] = ground_.size();
-        ground_.push_back(g);
-        ++stats_.items_dropped;
+        add_ground_item(li, px, py, floor, thrown_rest_angles(li.type, s_.terrain().stand_height(px, py, floor), r));
     }
 }
 

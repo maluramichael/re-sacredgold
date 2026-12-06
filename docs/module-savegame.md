@@ -53,7 +53,7 @@ Danach Abschnitte: Kennung `u32` (vier Buchstaben), Länge `u32`, Nutzlast. Unbe
 | `BRAN` | `CreatureBrain`: Zufallszustand und die beiden Takte |
 | `SECT` | `SectorRunner`: Mittelsektor, betretene, ausstehende und initialisierte Sektoren (y * 100 + x) |
 
-Erweiterung der Interaktion (`interact/interact_save.h`), Abschnitt `INTR`: Bodengegenstände (Objektkennung, Typ, Kategorie, Gold, Stufe, Wertesatz), geleerte Behälter (Schlüssel), Dialogsymbole, Gebietsdialoge, Teleporter, Zähler des Gold-Abgleichs, Questbuch (Reihenfolge, Zustand, Titel, Zeilen, Kompassziel), alle Auslöser mit Zustand und Zellen, ihre Zellzuordnung, die Auslöseflächen je Sektor und die gebundenen Funktionen. Der Abschnitt wird vor dem Zurückspielen der Sitzung gelesen und geprüft, damit ein Fehler nichts verändert; Bodengegenstände, deren Objekt es in der gespeicherten Population nicht gibt, fallen beim Laden weg.
+Erweiterung der Interaktion (`interact/interact_save.h`), Abschnitt `INTR`: Bodengegenstände (Objektkennung, Typ, Kategorie, Gold, Stufe, Wertesatz), geleerte Behälter (Schlüssel), Dialogsymbole, Gebietsdialoge, Teleporter, Zähler des Gold-Abgleichs, Questbuch (Reihenfolge, Zustand, Titel, Zeilen, Kompassziel), alle Auslöser mit Zustand und Zellen, ihre Zellzuordnung, die Auslöseflächen je Sektor und die gebundenen Funktionen, am Ende die Lage jedes Bodengegenstands (drei Winkel; fehlt der Anhang, liegt alles ungedreht). Der Abschnitt wird vor dem Zurückspielen der Sitzung gelesen und geprüft, damit ein Fehler nichts verändert; Bodengegenstände, deren Objekt es in der gespeicherten Population nicht gibt, fallen beim Laden weg.
 
 ## Beim Laden zusätzlich
 

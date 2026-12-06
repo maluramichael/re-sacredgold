@@ -198,6 +198,8 @@ private:
     bool toggle_door(game::WorldObject& o);
     bool pick_up(uint32_t object);
     void drop_items(const std::vector<LootItem>& items, double from_x, double from_y);
+    // Legt einen Gegenstand als liegendes Objekt am Punkt (px, py) ab, gedreht um tilt.
+    void add_ground_item(const LootItem& item, double px, double py, int floor, Vec3 tilt);
     void set_object_state(const script::Record& r);
     void sync_poses();
     game::Creature* creature(uint32_t id);

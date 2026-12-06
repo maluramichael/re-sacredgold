@@ -14,6 +14,7 @@ namespace sacred::interact {
 struct InteractionSaver {
     struct Stage {
         std::vector<GroundItem> ground;
+        std::vector<Vec3> tilts;  // Lage je Eintrag von ground, leer in Ständen ohne sie
         std::set<std::string> emptied;
         std::map<std::string, int> icons;
         std::map<int32_t, std::string> region_dialogs;
@@ -124,6 +125,15 @@ void InteractionSaver::write(game::SaveWriter& w, const Interaction& in) {
         w.count(kv.second.size());
         for (int f : kv.second) w.i32(f);
     }
+    // Anhang seit 06.12.2026: Lage der liegenden Gegenstände in der Reihenfolge von oben, fehlt in älteren Ständen.
+    for (const GroundItem& g : in.ground_) {
+        Vec3 tilt;
+        for (const game::WorldObject& o : in.s_.population().objects())
+            if (o.id == g.object) tilt = o.tilt;
+        w.f32(tilt.x);
+        w.f32(tilt.y);
+        w.f32(tilt.z);
+    }
 }
 
 InteractionSaver::Stage InteractionSaver::read(game::SaveReader& r) {
@@ -220,14 +230,27 @@ InteractionSaver::Stage InteractionSaver::read(game::SaveReader& r) {
         kv.second.resize(n);
         for (int& f : kv.second) f = r.i32();
     }
+    if (r.remaining()) {
+        st.tilts.resize(st.ground.size());
+        for (Vec3& t : st.tilts) {
+            t.x = r.f32();
+            t.y = r.f32();
+            t.z = r.f32();
+        }
+    }
     return st;
 }
 
 void InteractionSaver::apply(Interaction& in, Stage st) {
     // Bodengegenstände, deren Objekt es nicht mehr gibt, fallen weg (ein Spielstand von Hand geändert).
     std::vector<GroundItem> ground;
-    for (GroundItem& g : st.ground)
-        if (in.object(g.object)) ground.push_back(std::move(g));
+    for (size_t i = 0; i < st.ground.size(); ++i) {
+        game::WorldObject* o = in.object(st.ground[i].object);
+        if (!o) continue;
+        o->lying = true;
+        o->tilt = i < st.tilts.size() ? st.tilts[i] : Vec3{};
+        ground.push_back(std::move(st.ground[i]));
+    }
     in.ground_ = std::move(ground);
     in.ground_index_.clear();
     for (size_t i = 0; i < in.ground_.size(); ++i) in.ground_index_[in.ground_[i].object] = i;

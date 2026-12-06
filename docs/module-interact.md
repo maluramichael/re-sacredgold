@@ -40,7 +40,17 @@ Belegt (`interact_cave`): Der Eingang der Höhle bei den Elfenstarts ist ein Bil
 - Wurf: jeder Gegenstand landet beim Helden ±R(20, 50) je Achse, auf einer Zelle, die der Held nicht betreten darf, beim Helden selbst. Ohne Flugbahn (vermutet unkritisch).
 - Belegt: die Truhe am Start der Waldelfe (3434, 2695) ist zu (TriggerPatch), ein Klick schickt die Heldin hin, die Truhe öffnet sich (Bewegung 170) und wirft genau die zwei Typen ihrer Funktion (5418 und 7907, wie das Original bei der Seraphim seine zwei Typen warf); beide aufgehoben landen in der Ablage. Das Fass 5207 der Seraphim (3225, 2522) mit Wert 350 gibt Gold.
 - Vermutet: Kategorieprüfungen mit neuem Wurf je Stufe, Typwahl gleichverteilt unter den Beute-Kandidaten bis zur Stufe, Erzeugung auf der Heldenstufe über `rules::make_item` (statt des Erzeugers der Behälter `0x5D57C0` mit Qualitätsschlüssel und Sektorgrenzen), keine Runenersetzung, Schreine und Gräber erwecken keine Kreatur.
-- Offen: die Modelle liegender Gegenstände werden gezeichnet (im Log gezählt), sind aber im Bild nicht zu sehen (Maßstab oder Lage der Gegenstandsmodelle nicht untersucht); deshalb die Schilder.
+
+### Gegenstände am Boden (06.12.2026, Karte 3416)
+
+Herkunft: OpenSacred `docs/re/items.md` "On the ground" und `containers.md` "The throw", dort am Code und am laufenden Original gelesen.
+
+- Ein liegender Gegenstand ist ein 3D-Objekt mit dem Modell seines Typs (`Items.pak +0x37`) und dessen Textur (`+0x08`, ersetzt die Texturnamen im Modell: gleiche Tränkeform in verschiedenen Farben), kein Sprite. Waffen und Münzen liegen in der Ruhelage des Modells flach (am Modell gemessen: das Bastardschwert 11 x 49 Einheiten, 2 hoch).
+- Er blickt in den Winkel seines Typs (`+0x57`, `drawing.md` "The models' turn").
+- Die Beute eines Todes wird geworfen und behält die Drehung des Flugs (`0x44DED0`, `0x44DFE0`): um jede Achse `R(-6, 6)` mal Flugdauer. Auf Boden der Höhe 0 sind das 1,31 s, das Teil liegt dann in einer beliebigen Schräglage und nicht flach. Liegt der Boden höher als der erste Flugschritt (rund 3 Einheiten), liegt es sofort und fast flach. Goldhaufen (5120 bis 5135) und Runen (5375 bis 5631) bleiben aufrecht.
+- Der Wurf eines Behälters ist ein Bogen zum Helden; ungedreht (vermutet, die Quelle nennt dort keine Drehung).
+- Vermutet: die Winkel sind Bogenmaß je Sekunde, Reihenfolge der Achsen x, y, z. Nicht gebaut: der Flug selbst und das Funkeln (`0x408B70`).
+- Umsetzung: `interact/ground_pose` rechnet die Winkel, sie stehen am `game::WorldObject` (`lying`, `tilt`), `scene::ActorScene` zeichnet die Ruhelage gedreht. Das Schild steht über dem Modell. Test `sacred_test <spiel> ground`. Der Boden der Kapelle hat die Höhe 0, die Beute dort liegt also schräg.
 
 ### Schnittstelle zum Inventar
 
@@ -127,14 +137,14 @@ sacred.exe -res 1920x1080 -vsync 0 -mute -class 5 -no-logos -no-intro -script "a
 - Reichweite zum Sprechen 100 Einheiten; Punkt vor der Tür als nächste begehbare Nachbarzelle der Türzelle.
 - Boden und Stockwerk 1 teilen sich die Türzellen.
 - Knopffunktionen mit dem Sprecher als Kreatur; Enter wählt den ersten Knopf.
-- Kategorie- und Typwahl, Stufe und Erzeugung der Behältergegenstände (siehe Behälter); kein Flug der Gegenstände.
+- Kategorie- und Typwahl, Stufe und Erzeugung der Behältergegenstände (siehe Behälter); kein Flug der Gegenstände; Achsenfolge der Ruhelage (siehe "Gegenstände am Boden").
 - Ein Auslöser ohne CreateTrigger beginnt geschlossen; CreateTrigger ohne Zustandsmarke beginnt geschlossen.
 - Schilder liegender Gegenstände ständig sichtbar.
 
 ## Offen
 
 - Sprachausgabe der Dialoge (Namenstabelle der Exe), Bildnis im Fenster, Randbilder 21, 34, 55, Bilder der Dialogsymbole.
-- Modelle liegender Gegenstände unsichtbar; Flugbahn des Wurfs; "alles aufheben".
+- Flugbahn des Wurfs und Funkeln liegender Gegenstände; "alles aufheben".
 - Händler und Schmiede (Handelsfenster), Teleportersteine mit Karte, Verstecke (`MachVersteck` 140) und Klickflächen (`MouseEvent` 94), Zeitgeber (56), Animationsmodus und Warteschlangen (88 bis 91), Dialoge zwischen zwei Kreaturen, Questbits der Kreaturen für Blockwähler 41, Regionen bei SetRgnDialog.
 - Speichern der Auslöser, geleerten Behälter, liegenden Gegenstände und des Questzustands (Meilenstein 13).
 - Im Mehrspieler öffnet Enter zuerst den Chat (Paket net); ein Dialogfenster schließt dort nur die Maus.

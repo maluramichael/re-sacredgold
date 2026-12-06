@@ -208,13 +208,14 @@ bool InteractView::frame(Ui& ui, interact::Interaction& in, game::GameSession& s
         TextStyle st = style_font7();
         st.size = 14;
         st.color = g->item.gold > 0 ? 0xFFFFD040u : 0xFFFFFFFFu;
-        const float sx = float(view.screen_x(h.foot_x)), sy = float(view.screen_y(h.foot_y));
+        // Über dem gezeichneten Modell, damit das Schild den Gegenstand nicht verdeckt.
+        const float sx = float(view.screen_x(h.foot_x));
         const float wv = ui.text_width(name, st) + 10.0f;
-        const RectF v = to_virtual(ui, sx, sy, sx, sy);
-        const RectF box{v.x - wv * 0.5f, v.y - 22.0f, wv, 18.0f};
+        const RectF v = to_virtual(ui, sx, h.y0, sx, h.y0);
+        const RectF box{v.x - wv * 0.5f, v.y - 20.0f, wv, 18.0f};
         const bool lit = hover.kind == scene::ActorHit::Object && hover.id == h.id;
         ui.fill(box, lit ? 0xD0303030u : 0xA0000000u);
-        ui.text(name, st, v.x, v.y - 8.0f, TextAlign::Center);
+        ui.text(name, st, v.x, v.y - 6.0f, TextAlign::Center);
         const RectF scr = ui.screen(box);
         labels_.push_back(ItemLabel{h.id, scr.x, scr.y, scr.x + scr.w, scr.y + scr.h});
     }

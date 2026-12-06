@@ -37,7 +37,7 @@ Entscheidung(06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, W
 - Figuren werfen keinen Schatten (das Original: klar umrissener Schatten nach rechts oben).
 - Bäume vor dem Helden werden nicht ausgeblendet.
 - 26 Modelle mit eingebetteten Bink-Texturen (u. a. Zombies, Bürgerinnen, Bauern) erscheinen untexturiert.
-- Gegenstände am Boden sind unsichtbar, nur ihr Namensschild ist zu sehen.
+- Gegenstände am Boden liegen sofort (kein Wurfbogen) und funkeln nicht; ihr Namensschild steht immer da.
 - Inventar: Raster heller und Ränder härter als im Original, Gegenstandsbilder eingepasst statt im Maßstab, Bilder aus 3D-Modellen gerendert.
 - Werte-Fenster ohne Trefferchance, Schaden der Kunst und Bildnis des letzten Gegners.
 - Dialogfenster ohne Bildnis und ohne die Randbilder des Originals; Skriptmeldungen als Zeile oben statt Sprechblase.

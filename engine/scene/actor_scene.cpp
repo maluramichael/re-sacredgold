@@ -36,6 +36,8 @@ struct Placement {
     ActorModel* am = nullptr;
     std::shared_ptr<const GrnFile> motion;
     bool still = false;  // Objekt ohne Bewegung
+    bool lying = false;  // liegender Gegenstand: Ruhelage des Modells, um tilt gedreht
+    Vec3 tilt;
     float t = 0;
     double fx = 0, fy = 0, height = 0, a = 1, b = 0;
     int texture = -1;    // Items.pak +0x08 als Rückfall
@@ -51,7 +53,13 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
     o.cy = p.cy;
     o.draw = [p, v, lookup, pages, hits](Renderer& r) {
         SceneModel& m = *p.am->model;
-        if (p.still) {
+        if (p.lying) {
+            const Mat34 turn = rotation_xyz(p.tilt);
+            std::vector<Mat34> world = m.bind_world();
+            for (Mat34& w : world) w = turn * w;
+            m.pose_from_world(world);
+            p.am->static_posed = false;
+        } else if (p.still) {
             if (!p.am->static_posed) {
                 m.set_motion(nullptr);
                 m.pose(0);
@@ -62,8 +70,10 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
             m.pose(p.t);
             p.am->static_posed = false;
         }
+        // Ein liegender Gegenstand zeigt die Textur seines Typs, auch wenn das Modell eine eigene nennt (Tränke gleicher
+        // Form in anderer Farbe).
         m.texture_fallback = p.texture;
-        m.texture_override = -1;
+        m.texture_override = p.lying ? p.texture : -1;
         m.draw(r, v, p.fx, p.fy, p.height, p.a, p.b, *lookup, *pages);
         if (hits && m.last_x1 > m.last_x0) {
             ActorHit h = p.hit;
@@ -214,12 +224,15 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
                 ++stats_.missing_models;
                 continue;
             }
-            // Standhöhe der Zelle auf ihrer Ebene (docs/02 §7.3: "at the object's height on its level").
-            p.height = terrain.stand_height(ob.x, ob.y, ob.floor);
+            // Standhöhe der Zelle auf ihrer Ebene (docs/02 §7.3: "at the object's height on its level"); ein liegender
+            // Gegenstand auf dem Boden an seinem Punkt.
+            p.height = terrain.stand_height(ob.lying ? ux : ob.x, ob.lying ? uy : ob.y, ob.floor);
             double gx = 1, gy = 1;
             game::heading_to_grid(ob.heading, gx, gy);
             game::grid_dir_to_model(gx, gy, p.a, p.b);
             p.still = true;
+            p.lying = ob.lying;
+            p.tilt = ob.tilt;
             // Paket interact: Öffnen und Schließen (Plätze 170, 171) ab pose_time auf der Uhr der Sitzung, am Ende
             // gehalten; ohne die Bewegung im Modell bleibt die Ruhelage.
             if (ob.pose == 170 || ob.pose == 171) {

@@ -23,6 +23,7 @@
 
 #include "game/coords.h"
 #include "game/game.h"
+#include "model/math3d.h"
 
 namespace sacred {
 class ItemTable;
@@ -142,6 +143,10 @@ struct WorldObject {
     // (OpenSacred docs/re/containers.md "The container (cChest3D)": Plätze 170 und 171).
     uint16_t pose = 0;
     double pose_time = 0;
+    // Erweiterung Paket interact: liegender Gegenstand. Gezeichnet wird das Modell in seiner Ruhelage, um tilt
+    // gedreht (Bogenmaß um x, y, z; interact/ground_pose.h), mit der Textur seines Typs.
+    bool lying = false;
+    Vec3 tilt;
     int sector_x() const { return cx >> 6; }
     int sector_y() const { return cy >> 6; }
 };
