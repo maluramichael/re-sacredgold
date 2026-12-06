@@ -22,14 +22,8 @@ public:
 
     // Liste für das Fenster der Spielstände (Name, Dateiname, Datumszeile, Bild).
     std::vector<SaveInfo> list(const Frontend& fe) const;
-    // Alle Sekunde ein Spielbild verkleinert merken; das nimmt der nächste Spielstand.
-    bool wants_picture(double now) const { return now - picture_time_ > 1.0; }
-    void take_picture(double now, const Image& frame);
-    // Beim Sprung in eine andere Sitzung: das gemerkte Bild gehört zur alten.
-    void forget_picture() {
-        picture_ = Image();
-        picture_time_ = -10;
-    }
+    // Spielbild für den nächsten Spielstand (flow/save_store.h).
+    SavePicture& picture() { return picture_; }
     // slot -1: erster freier Platz. Ohne geladene Sitzung passiert nichts.
     void save(int slot, const std::string& name, const game::GameSession* s, const interact::Interaction* in);
     void erase(int slot);
@@ -43,8 +37,7 @@ public:
 
 private:
     SaveStore store_;
-    Image picture_;
-    double picture_time_ = -10;
+    SavePicture picture_;
     std::vector<uint8_t> pending_;
     uint32_t seed_ = 1;
 };

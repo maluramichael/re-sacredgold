@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/image.h"
+#include "flow/flow.h"
 
 namespace sacred {
 
@@ -40,6 +41,26 @@ public:
 
 private:
     std::string dir_;
+};
+
+// Das Bild für den nächsten Spielstand: höchstens einmal je Sekunde ein Spielbild, verkleinert. Nie ein Bild mit Menü
+// darüber: begin_frame bekommt den Zustand, in dem das Bild gezeichnet wird. Der Zustand nach dem Zeichnen taugt dafür
+// nicht, weil das Fenster der Spielstände noch im selben Bild, in dem es speichert, ins Spiel zurückschaltet. Das
+// Original nimmt sein Bild entsprechend, bevor das Menü steht (OpenSacred menus.md, 0x6BBBD0, vermutet).
+class SavePicture {
+public:
+    void begin_frame(flow::State drawn) { clean_ = drawn == flow::State::Playing; }
+    bool wants(double now) const { return clean_ && now - time_ > 1.0; }
+    // frame: das fertige Bild; ohne wants() bleibt das gemerkte stehen.
+    void take(double now, const Image& frame);
+    // Beim Sprung in eine andere Sitzung: das gemerkte Bild gehört zur alten.
+    void forget();
+    const Image& image() const { return image_; }  // 128 x 96, leer: keins
+
+private:
+    Image image_;
+    double time_ = -10;
+    bool clean_ = false;
 };
 
 }  // namespace sacred

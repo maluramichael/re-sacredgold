@@ -47,11 +47,6 @@ std::vector<SaveInfo> SavePlay::list(const Frontend& fe) const {
     return out;
 }
 
-void SavePlay::take_picture(double now, const Image& frame) {
-    picture_ = SaveStore::thumbnail(frame);
-    picture_time_ = now;
-}
-
 void SavePlay::save(int slot, const std::string& name, const game::GameSession* s, const interact::Interaction* in) {
     if (!s || !in || !s->loaded()) {
         log_line("Spielstand: keine laufende Sitzung");
@@ -66,7 +61,7 @@ void SavePlay::save(int slot, const std::string& name, const game::GameSession* 
     d.slot = slot;
     d.name = name.empty() ? "QUICKSAVE" : name;
     d.time = int64_t(std::time(nullptr));
-    d.picture = picture_;
+    d.picture = picture_.image();
     d.state = interact::save_game(*s, *in);
     const bool ok = store_.write(d);
     log_line("Spielstand: Platz %d \"%s\" %s (%zu Byte)", slot, d.name.c_str(), ok ? "geschrieben" : "NICHT geschrieben",

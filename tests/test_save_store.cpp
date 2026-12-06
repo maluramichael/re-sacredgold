@@ -52,3 +52,31 @@ SACRED_TEST(save_store_roundtrip) {
     check(st.remove(0) && st.remove(3) && st.remove(5) && st.list().empty(), "Löschen entfernt die Dateien");
     RemoveDirectoryA(dir.c_str());
 }
+
+// Karte 3481: das Vorschaubild zeigte das Fenster der Spielstände, weil Speichern noch im selben Bild ins Spiel
+// zurückschaltet und der Zustand erst danach gefragt wurde.
+SACRED_TEST(save_picture_only_from_frames_without_menu) {
+    flow::SessionFlow f;
+    f.start(false);
+    f.start_game(game::HeroChoice());
+    f.loading_done({}, false);
+    const Image world(1024, 768, 0xff102030u), window(1024, 768, 0xffa0b0c0u);
+    SavePicture pic;
+    auto frame = [&](double now, const Image& shown, bool leave_menu) {
+        pic.begin_frame(f.state());
+        if (leave_menu) f.resume();  // "Speichern" im Fenster: zurück ins Spiel, bevor das Bild fertig ist
+        pic.take(now, shown);
+    };
+    frame(0.0, world, false);
+    check(pic.image().width == 128 && pic.image().at(5, 5) == 0xff102030u, "Spielbild gemerkt");
+    f.escape();
+    frame(2.0, window, false);
+    check(pic.image().at(5, 5) == 0xff102030u, "Bild mit Menü wird nicht genommen");
+    frame(4.0, window, true);
+    check(f.state() == flow::State::Playing && pic.image().at(5, 5) == 0xff102030u,
+          "auch nicht im Bild, das das Fenster schließt");
+    frame(6.0, window, false);
+    check(pic.image().at(5, 5) == 0xffa0b0c0u, "das nächste Bild ohne Menü zählt wieder");
+    pic.forget();
+    check(pic.image().empty() && pic.wants(6.1), "nach dem Sprung ist das Bild weg und ein neues fällig");
+}

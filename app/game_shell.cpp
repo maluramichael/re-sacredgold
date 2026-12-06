@@ -899,6 +899,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             }
             interact_view_.frame(ui, *interact_, s, view_, actors_->hits(), hover_, in);
         }
+        saves_.picture().begin_frame(flow_.state());  // vor den Menüs: sie können noch in diesem Bild ins Spiel schalten
         if (flow_.state() == State::GameMenu) {
             // Menü im Spiel nach menus.md "The menu over a game (Esc)": Fenster mit fünf Zeilen; Optionen und Fenster der
             // Spielstände öffnen als eigene Bildschirme über dem Spiel, danach geht es zum Menü bzw. ins Spiel zurück.
@@ -920,9 +921,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             hud_.draw_cursor(*game_ui_, &s.character(), in.mouse_x, in.mouse_y);
         }
         const Clock tp;
-        const bool want_picture = flow_.state() == State::Playing && saves_.wants_picture(now_);
+        const bool want_picture = saves_.picture().wants(now_);
         r_->end_frame(shots_.empty() && !want_picture ? nullptr : &capture);
-        if (want_picture && !capture.empty()) saves_.take_picture(now_, capture);
+        if (want_picture) saves_.picture().take(now_, capture);
         t_present_ += tp.seconds() * 1000.0;
         if (!shots_.empty() && !capture.empty())
             log_line("Bild im Spiel: Zelle %d,%d Ebene %d, Zoom %.2f, %d Kreaturen und %d Objekte gezeichnet",
@@ -946,7 +947,7 @@ void GameShell::handle_requests() {
         case FlowRequest::Kind::PlayMovies: start_movies(rq.cues); break;
         case FlowRequest::Kind::StartLoading: {
             leave_game();
-            saves_.forget_picture();
+            saves_.picture().forget();
             game::SessionConfig cfg;
             cfg.hero = rq.hero;
             cfg.exe_path_search = original_;  // Original-Modus: Wegsuche der Exe (S8)

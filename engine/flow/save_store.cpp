@@ -172,4 +172,15 @@ Image SaveStore::thumbnail(const Image& full) {
     return out;
 }
 
+void SavePicture::take(double now, const Image& frame) {
+    if (!wants(now) || frame.empty()) return;
+    image_ = SaveStore::thumbnail(frame);
+    time_ = now;
+}
+
+void SavePicture::forget() {
+    image_ = Image();
+    time_ = -10;
+}
+
 }  // namespace sacred
