@@ -11,11 +11,12 @@ AllowShortIfStatementsOnASingleLine: WithoutElse
 AllowShortLoopsOnASingleLine: true
 IncludeBlocks: Preserve
 SortIncludes: CaseSensitive
-# winsock2.h und windows.h bleiben vorn: sonst sortiert clang-format z. B. wincrypt.h oder mmsystem.h davor und der
-# Build bricht. Die übrigen Kategorien sind die des Google-Stils.
+# winsock2.h, windows.h und mmsystem.h bleiben vorn: sonst sortiert clang-format z. B. wincrypt.h oder dsound.h davor
+# und der Build bricht. Die übrigen Kategorien sind die des Google-Stils.
 IncludeCategories:
   - { Regex: '^<winsock2\.h>', Priority: -3 }
   - { Regex: '^<windows\.h>', Priority: -2 }
+  - { Regex: '^<mmsystem\.h>', Priority: -1 }
   - { Regex: '^<ext/.*\.h>', Priority: 2 }
   - { Regex: '^<.*\.h>', Priority: 1 }
   - { Regex: '^<.*', Priority: 2 }
