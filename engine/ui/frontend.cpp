@@ -172,6 +172,7 @@ const std::vector<FigureDef>& Frontend::figures() const { return hero_uw_ ? figu
 
 void Frontend::choose_hero(int index) {
     chosen_ = (index >= 0 && size_t(index) < figures().size()) ? index : -1;
+    hero_name_for_ = -1;
     difficulty_ = 0;
 }
 
@@ -191,7 +192,9 @@ RectF Frontend::menu_entry_rect(const MenuEntry& e) {
 void Frontend::open_hero(bool gold, bool reflection) {
     hero_uw_ = gold;
     hero_ref_ = reflection;
+    hero_list_ = false;
     chosen_ = -1;
+    hero_name_for_ = -1;
     hovered_figure_ = -1;
     difficulty_ = 0;
     open(Screen::Hero);
@@ -357,7 +360,7 @@ void Frontend::activate(Screen s, size_t index) {
     if (s == Screen::Main) {
         switch (index) {
         case 0: open_hero(look_ == Look::Underworld, true); break;  // Ancaria-Feldzug
-        case 1: open_hero(true, false); break;                        // Unterwelt-Feldzug
+        case 1: open_hero_list(); break;                              // Unterwelt-Feldzug: gespeicherte Helden
         case 2: open(Screen::MpMenu); break;
         case 3: open(Screen::Options); break;
         case 4: open_saves(false); break;  // Load Game: Fenster der Spielstände, nur Laden
@@ -577,8 +580,7 @@ void Frontend::draw_hero_info(Ui& ui, int figure) {
     ui.text(line, st, 512, 70, TextAlign::Center);
 }
 
-void Frontend::frame_hero(Ui& ui) {
-    const std::vector<FigureDef>& figs = figures();
+void Frontend::choice_drips(Ui& ui) {
     const UiInput& in = ui.input();
     const int drops = water_choice_.update(in.dt);
     for (int k = 0; k < drops; ++k) {
@@ -590,6 +592,34 @@ void Frontend::frame_hero(Ui& ui) {
         e.pan = (float(water_choice_.last_drop_column()) - 32.0f) / 32.0f;
         emit(e);
     }
+}
+
+void Frontend::draw_choice_background(Ui& ui) {
+    const int bg = hero_uw_ ? kBgCharUw : kBgCharSacred;
+    draw_background(ui, bg);
+    // Wasser der Heldenwahl: Grund ui_char_center, Spiegel ui_char_ref beim Ancaria-Feldzug, keiner beim
+    // Unterwelt-Feldzug (menus.md "The water").
+    water_choice_.draw(ui, assets_->texture("UI_CHAR_CENTER.TGA"),
+                       hero_ref_ ? assets_->texture("UI_CHAR_REF.TGA") : 0);
+    ui.image(assets_->background(bg).tex, RectI{0, 0, 1024, 768}, RectF{0, 0, 1024, 768});
+}
+
+void Frontend::draw_choice_panel(Ui& ui) {
+    // Tafel (menus.md "The choice of the hero", dort am Code belegt): Füllung schwarz Alpha 159 über
+    // (300, 563)-(723, 730), Rahmen um (320, 583)-(703, 710), Trennleiste auf Zeile 683 ab Spalte 300.
+    ui.fill(RectF{300, 563, 424, 168}, 0x9f000000u);
+    draw_frame(ui, RectF{320, 583, 384, 128});
+    draw_separator(ui, 300, 683, 424);
+}
+
+void Frontend::frame_hero(Ui& ui) {
+    if (hero_list_) {
+        frame_hero_list(ui);
+        return;
+    }
+    const std::vector<FigureDef>& figs = figures();
+    const UiInput& in = ui.input();
+    choice_drips(ui);
     // Figur unter der Maus (Fenster der Tabelle).
     int hovered = -1;
     for (size_t k = 0; k < figs.size(); ++k)
@@ -618,19 +648,14 @@ void Frontend::frame_hero(Ui& ui) {
         if (chosen_ != hovered) {
             chosen_ = hovered;
             difficulty_ = 0;
+            hero_name_for_ = -1;
         }
     }
 
     // Zeichnen: Wasser, Bild, Figuren.
     Renderer* r = ui.renderer();
     if (r && assets_) {
-        const int bg = hero_uw_ ? kBgCharUw : kBgCharSacred;
-        draw_background(ui, bg);
-        // Wasser der Heldenwahl: Grund ui_char_center, Spiegel ui_char_ref beim Ancaria-Feldzug, keiner beim
-        // Unterwelt-Feldzug (menus.md "The water").
-        water_choice_.draw(ui, assets_->texture("UI_CHAR_CENTER.TGA"),
-                           hero_ref_ ? assets_->texture("UI_CHAR_REF.TGA") : 0);
-        ui.image(assets_->background(bg).tex, RectI{0, 0, 1024, 768}, RectF{0, 0, 1024, 768});
+        draw_choice_background(ui);
         std::vector<bool> lit(figs.size(), false);
         for (size_t k = 0; k < figs.size(); ++k) lit[k] = int(k) == hovered || int(k) == chosen_;
         TextureId figures_tex = 0;
@@ -643,11 +668,7 @@ void Frontend::frame_hero(Ui& ui) {
     const int info = hovered >= 0 ? hovered : chosen_;
     if (info >= 0 && !original_mode_) draw_hero_info(ui, info);  // eigene Ergänzung, im Original-Modus aus
 
-    // Tafel (menus.md "The choice of the hero", dort am Code belegt): Füllung schwarz Alpha 159 über
-    // (300, 563)-(723, 730), Rahmen um (320, 583)-(703, 710), Trennleiste auf Zeile 683 ab Spalte 300.
-    ui.fill(RectF{300, 563, 424, 168}, 0x9f000000u);
-    draw_frame(ui, RectF{320, 583, 384, 128});
-    draw_separator(ui, 300, 683, 424);
+    draw_choice_panel(ui);
     const bool describe = hovered >= 0 && hovered != chosen_;
     std::vector<std::string> diffs = {text("UI_DIFFICULTY_BRONZE"), text("UI_DIFFICULTY_SILVER")};
     const RectF diff_bar{448, 606, 128, 37};
@@ -683,7 +704,7 @@ void Frontend::frame_hero(Ui& ui) {
             // Namensfeld (380..643, 575..598) mit dem Vorgabenamen der Klasse, Einfügemarke 0,3 s an, 0,3 s aus.
             const bool caret = std::fmod(clock_, 0.6) < 0.3 && ui.popup() == 0;
             if (hero_name_for_ != chosen_) {
-                if (!hero_name_edited_) hero_name_ = text(class_default_name_key(figs[size_t(chosen_)].hero_class));
+                hero_name_ = text(class_default_name_key(figs[size_t(chosen_)].hero_class));
                 hero_name_for_ = chosen_;
             }
             if (ui.popup() == 0) edit_hero_name(in);

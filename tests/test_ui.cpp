@@ -765,7 +765,7 @@ SACRED_TEST(ui_integer_scale_rounding) {
     check(std::fabs(make_ui_scale(2560, 1440, 1024, 768, false, 0).scale - 1.875f) < 1e-4f, "ohne ganzzahlig: 1,875");
 }
 
-// Heldenname: Tippen, Rücktaste (UTF-8-bewusst), Entf, Höchstlänge 15.
+// Heldenname: Tippen, Rücktaste (UTF-8-bewusst), Entf, Höchstlänge 63 wie das Original.
 SACRED_TEST_DATA(ui_hero_name_edit) {
     fonts_registered(game_dir);
     const GameData& gd = game_data(game_dir);
@@ -783,9 +783,9 @@ SACRED_TEST_DATA(ui_hero_name_edit) {
     fe.edit_hero_name(bs);
     check(fe.hero_name() == "Ann", "Rücktaste löscht den letzten Buchstaben (zwei UTF-8-Bytes)");
     UiInput lng;
-    lng.typed = "abcdefghijklmnopqrstuvwxyz";
+    lng.typed = std::string(75, 'x');
     fe.edit_hero_name(lng);
-    check(fe.hero_name().size() == 15, "höchstens 15 Zeichen: " + fe.hero_name());
+    check(fe.hero_name().size() == 63, "höchstens 63 Zeichen: " + fe.hero_name());
     UiInput del;
     del.key_delete = true;
     fe.edit_hero_name(del);

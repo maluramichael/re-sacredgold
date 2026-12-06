@@ -74,7 +74,7 @@ float TextPainter::word_width(GlyphFont& f, const std::string& w, float spacing)
 
 float TextPainter::width(const std::string& utf8, const TextStyle& st, float scale) {
     GlyphFont& f = font(st, scale);
-    return word_width(f, strip_tags(utf8), st.letter_spacing * scale);
+    return word_width(f, st.literal ? utf8 : strip_tags(utf8), st.letter_spacing * scale);
 }
 
 void TextPainter::draw_run(Renderer& r, GlyphFont& f, const std::string& s, const TextStyle& st, uint32_t color,
@@ -131,7 +131,7 @@ void TextPainter::draw(Renderer* r, const std::string& utf8, const TextStyle& st
     if (!r || utf8.empty()) return;
     GlyphFont& f = font(st, scale);
     const float spacing = st.letter_spacing * scale;
-    const std::string plain = strip_tags(utf8);
+    const std::string plain = st.literal ? utf8 : strip_tags(utf8);
     const float w = word_width(f, plain, spacing);
     if (align == TextAlign::Center) x -= w * 0.5f;
     else if (align == TextAlign::Right) x -= w;
@@ -156,7 +156,7 @@ void TextPainter::draw(Renderer* r, const std::string& utf8, const TextStyle& st
         pending = 0;
     };
     for (size_t i = 0; i < utf8.size();) {
-        if (utf8[i] == '<') {
+        if (utf8[i] == '<' && !st.literal) {
             flush();
             pending = parse_tag(utf8, i);
             continue;
@@ -176,7 +176,7 @@ Image TextPainter::mask(const std::string& utf8, const TextStyle& st, float scal
                         TextAlign align, int* ox, int* oy) {
     GlyphFont& f = font(st, scale);
     const float spacing = st.letter_spacing * scale;
-    const std::string plain = strip_tags(utf8);
+    const std::string plain = st.literal ? utf8 : strip_tags(utf8);
     const float w = word_width(f, plain, spacing);
     if (align == TextAlign::Center) x -= w * 0.5f;
     else if (align == TextAlign::Right) x -= w;

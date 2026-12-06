@@ -173,7 +173,7 @@ Vermutet: der Name eines Item-Typs ist der Text zu `sacred_hash_number(resource_
 - `Balance.bin`: nur 16 Schlüssel benannt; die übrigen 341 aus OpenSacreds Liste brauchen eine eigene, an der Exe geprüfte Tabelle (Ghidra, Parser um `0x5EAC70`).
 - Bedeutung offen: `global.res` flags, Items `+0x0C` und `+0x1C`, Weapon.pak `+0x68..+0x7F` und `+0x1F..+0x22`, ItemValues `+0x30` und `+0x7A`, Rust.bin, World.bin, World2.bin, MOTIONS.PAK außer den drei ersten Floats.
 - Hash für Bytes ab `0x80` (vorzeichenerweitert nach openheilig) ist an keinem Namen geprüft.
-- `HeroTemplate` liest die Spielstände `save/*.pax` vermutlich ebenso (gleicher Container, OpenSacred §9); nicht getestet, weil die GOG-Fassung sie nur bis zum ersten Spielstart mitbringt.
+- `HeroTemplate` liest auch die Heldendateien `save/heroNN.pax`: belegt an `__support/save/save/hero06.pax` und `hero07.pax` (Zwerg und Dämonin, Stufe 29; `tests/test_hero_save.cpp`). Hinter dem Raster des Rucksacks `0xCA` fünf Waffensätze zu zwei Hälften von 12 Byte (`HeroContainer::weapon_sets`). Die Fertigkeiten stehen als Basis (`@1025`) und Anteil der Items (`@1033`) getrennt; die Engine nimmt die Basis und rechnet die Items selbst.
 
 ## Integration
 

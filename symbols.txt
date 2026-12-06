@@ -4,6 +4,8 @@ Items_LoadPak 0x429190 f
 Items_ClientChanges 0x4293B0 f
 Items_ClientChanges2 0x429950 f
 TypeManager_LoadWeaponInfo 0x434100 f
+UI_HeroClassColor 0x43C250 f
+UI_HeroClassColorJumpTable 0x43C2AC l
 NetScript_WalkerDefault 0x4784B3 l
 NetScript_WalkerJumpTable 0x4784C0 l
 NetScript_SetVar 0x49B2B0 f

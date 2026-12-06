@@ -47,8 +47,12 @@ void draw_frame(Ui& ui, const RectF& box);
 void draw_title_bar(Ui& ui, float x, float y, float w, const std::string& title);
 // Trennleiste: 296 links, 294 wiederholt, 297 rechts zuletzt über das letzte Mittelstück, 17 hoch.
 void draw_separator(Ui& ui, float x, float y, float w);
-// Eingabefeld (nur Anzeige): 331 Wappen links (31 breit), 333 gestreckt, 334 rechts; Text in Schrift 1.
-void draw_field(Ui& ui, const RectF& v, const std::string& text, bool caret);
+// Eingabefeld (nur Anzeige): 331 Wappen links (31 breit), 333 gestreckt, 334 rechts; Text in Schrift 1, jedes
+// Zeichen wörtlich. Passt der Text nicht, steht sein Ende da (Original: Namensfeld der Heldenwahl). editable false:
+// Feld nur zum Lesen mit 332 statt des Wappens (Charakterliste, Spielstände).
+void draw_field(Ui& ui, const RectF& v, const std::string& text, bool caret, bool editable = true);
+// Der Teil am Ende von text, der in ein Feld der Breite width passt.
+std::string field_tail(Ui& ui, const std::string& text, const TextStyle& st, float width);
 
 // Haken (cUI_Button2 mit Bild 323 an, 272 aus, 35 x 36). Klick schaltet um. Unter der Maus ein weicher
 // Schein (vereinfacht aus dem Original, das den Baustein 49-mal versetzt additiv zeichnet).

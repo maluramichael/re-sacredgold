@@ -75,9 +75,15 @@ public:
     // Rendert die Figuren in ein Bild der Höhe target_h (Breite nach FigureCamera::target_aspect) und lädt es
     // hoch; lit sagt je Figur, ob sie im zweiten Licht steht.
     void render_figures(bool gold, double seconds, const std::vector<bool>& lit, int target_h, TextureId* tex, int* tex_w, int* tex_h);
+    // Wie render_figures für die gespeicherten Helden der Charakterliste; die Modelle werden neu geladen, wenn sich
+    // die Liste ändert.
+    void render_saved_figures(const std::vector<FigureDef>& defs, double seconds, const std::vector<bool>& lit,
+                              int target_h, TextureId* tex, int* tex_w, int* tex_h);
 
 private:
     Picture upload(const Image& img);
+    void render(HeroFigures& f, double seconds, const std::vector<bool>& lit, int target_h, TextureId* tex,
+                int* tex_w, int* tex_h);
 
     const Vfs& vfs_;
     Renderer& r_;
@@ -93,6 +99,7 @@ private:
     TextureLookup* lookup_ = nullptr;
     const ItemTable* items_ = nullptr;
     std::unique_ptr<HeroFigures> figures_[2];
+    std::unique_ptr<HeroFigures> saved_;
     RenderTarget rt_;
     TextureId figures_tex_ = 0;
     int rt_w_ = 0, rt_h_ = 0;

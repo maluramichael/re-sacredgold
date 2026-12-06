@@ -33,6 +33,7 @@
 #include "game/hero_character.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
+#include "gamedata/hero_save.h"
 #include "gfx/renderer.h"
 #include "hud/hero_item_sink.h"
 #include "hud/hud.h"
@@ -147,6 +148,7 @@ private:
     std::unique_ptr<Frontend> fe_;
     std::unique_ptr<Ui> game_ui_;
     FrontendData fe_data_;
+    std::vector<HeroSave> hero_saves_;
     // Spieloberfläche (engine/hud): Leiste, Inventar, Statistik, Mauszeiger.
     std::unique_ptr<hud::HudImages> hud_images_;
     std::unique_ptr<hud::ItemPictures> item_pictures_;
@@ -260,6 +262,12 @@ void GameShell::open_frontend() {
     if (tex03_) lookup_->add_archive(tex03_.get());
     fe_data_.texts = &gd_->texts;
     fe_data_.heroes = &gd_->heroes;
+    // Charakterliste des Unterwelt-Feldzugs; -heroes ORDNER nimmt andere Heldendateien (für Testbilder).
+    hero_saves_ = load_hero_saves(arg_value("-heroes") ? arg_value("-heroes") : hero_save_dir(vfs_.game_dir()));
+    log_line("Sitzung: %zu Heldendateien", hero_saves_.size());
+    fe_data_.hero_saves = &hero_saves_;
+    fe_data_.weapons = &gd_->weapons;
+    fe_data_.items = &gd_->items;
     const std::string credits = vfs_.find("credits2.txt");
     if (!credits.empty()) {
         const std::vector<uint8_t> c = read_file(credits);
@@ -446,6 +454,7 @@ void GameShell::handle_frontend_events() {
             h.difficulty = e.difficulty;
             h.name = e.name;
             h.underworld = e.underworld_campaign;
+            h.hero_file = e.hero_file;
             log_line("Sitzung: Spiel starten, Klasse %u (%s), Schwierigkeit %d, %s", h.hero_class,
                      game::hero_tree_name(h.hero_class), h.difficulty, h.underworld ? "Unterwelt" : "Ancaria");
             if (e.multiplayer.mode != MultiplayerChoice::Mode::None) start_multiplayer(h, e.multiplayer);

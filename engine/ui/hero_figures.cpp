@@ -174,12 +174,13 @@ HeroFigures::HeroFigures(const ModelPak& models, TextureLookup& textures, const 
             const MdlEntry& e = models_.entry(uint32_t(entry));
             const std::vector<uint8_t> data = models_.read_grn(uint32_t(entry));
             inst = std::make_unique<ModelInstance>(parse_grn(ByteView(data.data(), data.size())), e.scale[0]);
-            if (d.motion_slot > 0 && size_t(d.motion_slot) < e.slots.size()) {
-                const int m = models_.motion_entry(e.slots[size_t(d.motion_slot)]);
-                if (m > 0) {
-                    const std::vector<uint8_t> md = models_.read_grn(uint32_t(m));
-                    inst->set_animation(std::make_shared<GrnFile>(parse_grn(ByteView(md.data(), md.size()))));
-                }
+            for (const int slot : {d.motion_slot, d.motion_fallback}) {
+                if (slot <= 0 || size_t(slot) >= e.slots.size()) continue;
+                const int m = models_.motion_entry(e.slots[size_t(slot)]);
+                if (m <= 0) continue;
+                const std::vector<uint8_t> md = models_.read_grn(uint32_t(m));
+                inst->set_animation(std::make_shared<GrnFile>(parse_grn(ByteView(md.data(), md.size()))));
+                break;
             }
             if (items[d.hero_class].texture()) inst->set_texture_image(textures_.get_by_index(items[d.hero_class].texture()));
             log_line("Heldenwahl: Klasse %u Modell %s, Bewegung Platz %d, Textur %u", d.hero_class, name.c_str(), d.motion_slot,
@@ -200,9 +201,12 @@ void HeroFigures::load_pieces(const ItemTable& items) {
     for (size_t k = 0; k < defs_.size(); ++k) {
         if (!instances_[k]) continue;
         const FigureDef& d = defs_[k];
-        OutfitSlots slots{};
-        for (int i = 0; i < 8; ++i)
-            if (kSlotOf[i] >= 0) slots[size_t(kSlotOf[i])] = d.items[size_t(i)];
+        OutfitSlots slots = d.outfit;
+        if (!d.full_outfit) {
+            slots = {};
+            for (int i = 0; i < 8; ++i)
+                if (kSlotOf[i] >= 0) slots[size_t(kSlotOf[i])] = d.items[size_t(i)];
+        }
         for (const OutfitPiece& o : hero_outfit(items, d.hero_class, slots)) {
             const int entry = models_.find(o.model);
             if (entry < 0) {

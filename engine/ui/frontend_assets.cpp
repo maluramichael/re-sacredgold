@@ -196,6 +196,26 @@ void FrontendAssets::render_figures(bool gold, double seconds, const std::vector
     if (!models_ || !lookup_ || !items_) return;
     std::unique_ptr<HeroFigures>& f = figures_[gold ? 1 : 0];
     if (!f) f = std::make_unique<HeroFigures>(*models_, *lookup_, *items_, gold ? figures_gold() : figures_sacred());
+    render(*f, seconds, lit, target_h, tex, tex_w, tex_h);
+}
+
+void FrontendAssets::render_saved_figures(const std::vector<FigureDef>& defs, double seconds,
+                                          const std::vector<bool>& lit, int target_h, TextureId* tex, int* tex_w,
+                                          int* tex_h) {
+    *tex = 0;
+    if (!models_ || !lookup_ || !items_) return;
+    bool same = saved_ && saved_->defs().size() == defs.size();
+    for (size_t i = 0; same && i < defs.size(); ++i) {
+        const FigureDef& a = saved_->defs()[i];
+        same = a.hero_class == defs[i].hero_class && a.outfit == defs[i].outfit &&
+               a.motion_slot == defs[i].motion_slot && a.position.x == defs[i].position.x;
+    }
+    if (!same) saved_ = std::make_unique<HeroFigures>(*models_, *lookup_, *items_, defs);
+    render(*saved_, seconds, lit, target_h, tex, tex_w, tex_h);
+}
+
+void FrontendAssets::render(HeroFigures& f, double seconds, const std::vector<bool>& lit, int target_h, TextureId* tex,
+                            int* tex_w, int* tex_h) {
     const int h = target_h < 64 ? 64 : target_h;
     const int w = int(std::lround(float(h) * FigureCamera::target_aspect()));
     if (w != rt_w_ || h != rt_h_) {
@@ -206,8 +226,8 @@ void FrontendAssets::render_figures(bool gold, double seconds, const std::vector
         rt_h_ = h;
     }
     rt_.clear(0);
-    f->update(seconds);
-    f->render(rt_, lit);
+    f.update(seconds);
+    f.render(rt_, lit);
     if (!figures_tex_) figures_tex_ = r_.create_texture(rt_.color);
     else r_.update_texture(figures_tex_, rt_.color);
     *tex = figures_tex_;

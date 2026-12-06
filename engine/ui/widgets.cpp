@@ -112,12 +112,23 @@ void draw_separator(Ui& ui, float x, float y, float w) {
     ui.piece(297, x + w - 32, y);
 }
 
-void draw_field(Ui& ui, const RectF& v, const std::string& text, bool caret) {
-    ui.piece(331, v.x - 31, v.y, 31, v.h);
+std::string field_tail(Ui& ui, const std::string& text, const TextStyle& st, float width) {
+    size_t from = 0;
+    while (from < text.size() && ui.text_width(text.substr(from), st) > width) next_codepoint(text, from);
+    return text.substr(from);
+}
+
+void draw_field(Ui& ui, const RectF& v, const std::string& text, bool caret, bool editable) {
+    ui.piece(editable ? 331 : 332, v.x - 31, v.y, 31, v.h);
     ui.piece(333, v.x, v.y, v.w, v.h);
     ui.piece(334, v.x + v.w, v.y, 31, v.h);
+    if (!ui.renderer()) return;
     TextStyle st = style_font1();
-    ui.text(caret ? text + "_" : text, st, v.x + 5, v.y + 16, TextAlign::Left);
+    st.literal = true;
+    // Breite für den Text ohne Einfügemarke, an Bildern des Originals mit 63 Zeichen abgelesen (die Marke darf
+    // über den rechten Rand hinausstehen).
+    const std::string shown = field_tail(ui, text, st, v.w - 2);
+    ui.text(caret ? shown + "_" : shown, st, v.x + 5, v.y + 16, TextAlign::Left);
 }
 
 WidgetResult tick(Ui& ui, int id, float x, float y, bool* value) {

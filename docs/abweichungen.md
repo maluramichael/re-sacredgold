@@ -17,7 +17,9 @@ Entscheidung(06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, W
 | Werteband und gesperrte Einträge in der Heldenwahl, Anzeige-Einstellungen | gibt es nicht | eigene Ergänzung | module-ui |
 | Ansicht des ersten Spiels (Sacred-Look) | 2.28 zeigt nur die Addon-Ansicht | beide Ansichten; die Sacred-Heldenwahl mit sechs Felsen ist geraten (kein Bild gefunden) | module-ui |
 | Kachel GUI_UW_OPTION12 | fast durchsichtig, Wasser scheint durch | Alpha gestreckt wie der Gemeinschaftsfix | module-ui |
-| Heldenname | Länge laut Exe nicht geprüft | höchstens 15 Zeichen | module-ui |
+| Heldendateien | `save/` im Spielordner | ebenso; fehlt der Ordner (ausgepacktes Setup), `__support/save/save` | module-ui |
+| Rotes Kreuz der Charakterliste | fragt und löscht die Heldendatei | nur gezeigt, die Engine schreibt und löscht keine Heldendateien | module-ui |
+| Waffensätze eines Helden aus der Datei | fünf Sätze | die Hände wie gespeichert, die übrigen Waffen im Rucksack | module-ui |
 | Mehrspieler | Ascaron-Protokoll und Closed Net; Untermenü Local Network, Closed Internet, Open Internet | Untermenü wie im Original, alle drei Zeilen öffnen dieselbe eigene Spielsuche; eigenes UDP-Protokoll, eigener Master-Server (Test auf malura.de:26181), nicht mit dem Original kompatibel | module-net |
 | Mods | keine | Mod-Ordner mit Überlagerung, NetScript-Assembler, Launcher mit Mod-Manager | module-mods, launcher |
 | Wegsuche | Generationen-Verfahren der Exe | A* | module-game |

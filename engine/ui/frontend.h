@@ -29,6 +29,9 @@ namespace sacred {
 class Renderer;
 class TextTable;
 class HeroTemplate;
+struct HeroSave;
+class WeaponTable;
+class ItemTable;
 class FrontendAssets;
 
 enum class Screen : uint8_t { Main, Multiplayer, Extras, Hero, Loading, Options, Credits, MpMenu, Saves };
@@ -97,6 +100,7 @@ struct FrontendEvent {
     uint32_t hero_class = 0;
     int difficulty = 0;
     bool underworld_campaign = false;  // StartGame: Unterwelt-Feldzug (Erweiterung Paket flow)
+    std::string hero_file;             // StartGame aus der Charakterliste: die Heldendatei
     MultiplayerChoice multiplayer;     // StartGame: Mehrspieler (Paket net)
 };
 
@@ -104,6 +108,9 @@ struct FrontendEvent {
 struct FrontendData {
     const TextTable* texts = nullptr;
     const std::vector<HeroTemplate>* heroes = nullptr;
+    const std::vector<HeroSave>* hero_saves = nullptr;  // Helden der Charakterliste (gamedata/hero_save.h)
+    const WeaponTable* weapons = nullptr;               // für deren Haltung (Waffenart), mit items
+    const ItemTable* items = nullptr;
     std::string credits;  // Inhalt von credits2.txt
 };
 
@@ -162,6 +169,10 @@ public:
     // Öffnet die Heldenwahl: gold = acht Figuren auf GUI_UW_CHAR (Tabelle der Exe), sonst die sechs des ersten
     // Spiels; reflection = Spiegelbild im Wasser (Ancaria-Feldzug ja, Unterwelt-Feldzug nein).
     void open_hero(bool gold, bool reflection = true);
+    // Charakterliste des Unterwelt-Feldzugs (hero_list_screen.cpp): gespeicherte Helden auf den acht Sockeln;
+    // figures() nennt dann die Sockel, hero_chosen() den Platz.
+    void open_hero_list();
+    bool hero_list() const { return hero_list_; }
     int hero_chosen() const { return chosen_; }
     void choose_hero(int index);  // -1: keine Wahl
     int hero_hovered() const { return hovered_figure_; }
@@ -240,6 +251,13 @@ private:
     void emit(const FrontendEvent& e) { events_.push_back(e); }
     void frame_menu(Ui& ui, Screen s);
     void frame_hero(Ui& ui);
+    void frame_hero_list(Ui& ui);
+    void draw_saved_label(Ui& ui, int slot);
+    const HeroSave* saved_hero(int slot) const;
+    // Gemeinsam für Heldenwahl und Charakterliste: Tropfen, Wasser mit Bild, Tafel unten.
+    void choice_drips(Ui& ui);
+    void draw_choice_background(Ui& ui);
+    void draw_choice_panel(Ui& ui);
     void frame_loading(Ui& ui);
     void frame_options(Ui& ui);
     void frame_credits(Ui& ui);
@@ -281,10 +299,10 @@ private:
     bool hero_uw_ = false;
     bool hero_ref_ = true;
     std::vector<FigureDef> figures_sacred_, figures_gold_;
+    bool hero_list_ = false;
     int chosen_ = -1;
-    // Heldenname im Namensfeld: Vorgabe der Klasse, bis man tippt; bleibt beim Wechsel der Klasse, sobald bearbeitet.
+    // Heldenname im Namensfeld: Vorgabe der Klasse, bei jeder Wahl einer anderen Figur wieder.
     std::string hero_name_;
-    bool hero_name_edited_ = false;
     int hero_name_for_ = -1;
     int hovered_figure_ = -1;
     double hover_since_ = 0;

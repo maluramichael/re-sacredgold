@@ -44,6 +44,10 @@ struct FigureDef {
     RectF window;              // Trefferfenster in virtuellen Pixeln
     int motion_slot = 1;
     std::array<uint32_t, 8> items{};  // Item-Typen der Tabelle (+0x04..+0x20), 0 = leer
+    // Gespeicherter Held (Charakterliste): die ganze Ausrüstung je Platz statt der acht Typen der Tabelle.
+    bool full_outfit = false;
+    OutfitSlots outfit{};
+    int motion_fallback = 0;  // Bewegungsplatz, wenn dem Modell motion_slot fehlt
 };
 
 // Die acht Figuren der Tabelle 0x9E3248 (Sockel von GUI_UW_CHAR_01..12).
