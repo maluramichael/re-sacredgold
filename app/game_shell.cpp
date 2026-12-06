@@ -709,7 +709,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     // Spieloberfläche (engine/hud): erst die Logik, gezeichnet wird nach der Welt. Sie nimmt Klicks über Leiste
     // und Fenstern, die Tasten I, C, Leertaste und Esc, solange ein Fenster offen ist.
     hud::HudFrame hf;
-    const double day_minutes = 720.0 + s.time() * 24.0 / 60.0;  // Uhr: 24 Spielsekunden je Sekunde, Start 12:00
+    const double day_minutes = 480.0 + s.time() * 24.0 / 60.0;  // Uhr: 24 Spielsekunden je Sekunde, Start 08:00 (docs/re/daynight.md: eine neue Uhr zeigt 08:00)
     set_game_cursor(true);
     // Chat im Mehrspieler: Enter öffnet die Eingabe; solange sie offen ist, gehören Tasten ihr.
     const bool chat_used = running && net_->chat_input(in);
