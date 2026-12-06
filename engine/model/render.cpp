@@ -238,31 +238,44 @@ DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup
             rs.flat_color = 0xff000000u | ch(mat->color[0]) << 16 | ch(mat->color[1]) << 8 | ch(mat->color[2]);
         }
         ++st.passes;
+        const bool layered = textured && effect_layer_ && !effect_layer_->empty();
+        const Image* main_texture = rs.texture;
         const std::vector<Vec3>* uvs = nullptr;
         if (!pass.uv.constant && pass.uv.set < mesh.tex_coord_sets.size()) uvs = &mesh.tex_coord_sets[pass.uv.set];
-        for (const GrnPassTriangle& pt : pass.triangles) {
-            const GrnTriangle& tri = mesh.triangles[pt.triangle];
-            ModelVertex v[3];
-            Vec3 wp[3];
-            for (int c = 0; c < 3; ++c) wp[c] = sm.positions[tri.position[c]];
-            const Vec3 face = normalize(cross(wp[1] - wp[0], wp[2] - wp[0]));
-            for (int c = 0; c < 3; ++c) {
-                v[c].view = view.transform_point(wp[c]);
-                if (uvs && pt.uv_index[c] < uvs->size()) {
-                    v[c].u = (*uvs)[pt.uv_index[c]].x;
-                    v[c].v = (*uvs)[pt.uv_index[c]].y;
+        // Mit Unterlage zwei Gänge wie 0x406510: erst sie (ohne Licht, ohne Tiefe zu schreiben), dann das Teil.
+        for (int layer = layered ? 0 : 1; layer < 2; ++layer) {
+            rs.texture = layer == 0 ? effect_layer_ : main_texture;
+            rs.depth_write = layer == 1;
+            rs.alpha_test = !layered;
+            rs.cull_back = layered;
+            for (const GrnPassTriangle& pt : pass.triangles) {
+                const GrnTriangle& tri = mesh.triangles[pt.triangle];
+                ModelVertex v[3];
+                Vec3 wp[3];
+                for (int c = 0; c < 3; ++c) wp[c] = sm.positions[tri.position[c]];
+                const Vec3 face = normalize(cross(wp[1] - wp[0], wp[2] - wp[0]));
+                for (int c = 0; c < 3; ++c) {
+                    v[c].view = view.transform_point(wp[c]);
+                    if (uvs && pt.uv_index[c] < uvs->size()) {
+                        v[c].u = (*uvs)[pt.uv_index[c]].x;
+                        v[c].v = (*uvs)[pt.uv_index[c]].y;
+                    }
+                    if (opt.lighting && layer == 1) {
+                        Vec3 n = tri.normal[c] < mesh.normals.size()
+                                     ? normalize(sm.matrices[tri.position[c]].transform_vector(
+                                           mesh.normals[tri.normal[c]]))
+                                     : Vec3{};
+                        if (length(n) < 0.5f) n = face;  // Normale der Länge 0 (868 im Spiel): Dreiecksnormale
+                        const Vec3 nv = normalize(view.transform_vector(n));
+                        v[c].light = vertex_light(opt, nv);
+                    }
                 }
-                if (opt.lighting) {
-                    Vec3 n = tri.normal[c] < mesh.normals.size()
-                                 ? normalize(sm.matrices[tri.position[c]].transform_vector(mesh.normals[tri.normal[c]]))
-                                 : Vec3{};
-                    if (length(n) < 0.5f) n = face;  // Normale der Länge 0 (868 im Spiel): Dreiecksnormale
-                    const Vec3 nv = normalize(view.transform_vector(n));
-                    v[c].light = vertex_light(opt, nv);
+                const uint32_t pixels = draw_triangle(rt, rs, v[0], v[1], v[2]);
+                if (layer == 1) {
+                    st.pixels += pixels;
+                    ++st.triangles;
                 }
             }
-            st.pixels += draw_triangle(rt, rs, v[0], v[1], v[2]);
-            ++st.triangles;
         }
     }
     if (opt.skeleton) {

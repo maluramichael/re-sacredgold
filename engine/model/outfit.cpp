@@ -63,6 +63,7 @@ std::vector<OutfitPiece> hero_outfit(const ItemTable& items, uint32_t hero_class
         p.model = it.name();
         p.texture = it.texture();
         p.mount = mounting_for(slot, type, it.category());
+        if (item_effect_drawn(it.effect_kind())) p.effect = {it.effect_kind(), it.effect_texture()};
         if (!p.model.empty()) out.push_back(std::move(p));
     }
     return out;

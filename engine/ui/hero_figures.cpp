@@ -221,6 +221,7 @@ void HeroFigures::load_pieces(const ItemTable& items) {
                 Piece p;
                 p.model = std::make_unique<ModelInstance>(parse_grn(ByteView(data.data(), data.size())), e.scale[0]);
                 p.mount = o.mount;
+                p.effect = o.effect;
                 if (o.texture) p.model->set_texture_override(textures_.get_by_index(o.texture));
                 pieces_[k].push_back(std::move(p));
             } catch (const std::exception& ex) {
@@ -249,6 +250,7 @@ void HeroFigures::update(double seconds) {
             const std::vector<Mat34> w = mounted_world(p.mount, p.model->model().skeleton, p.model->bind_world(),
                                                        host.model().skeleton, host.world());
             if (!w.empty()) p.model->pose_from_world(w);
+            if (effect_layer(textures_, p.effect, effect_clock(time_), p.layer)) p.model->set_effect_layer(&p.layer);
         }
     }
 }

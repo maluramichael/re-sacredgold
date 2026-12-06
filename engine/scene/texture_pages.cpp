@@ -23,6 +23,15 @@ TexturePages::~TexturePages() {
     for (const Page& p : pages_) r_.destroy_texture(p.id);
     for (const auto& kv : entries_)
         if (kv.second.slot < 0) r_.destroy_texture(kv.second.ref.id);
+    for (const auto& kv : animated_) r_.destroy_texture(kv.second);
+}
+
+TextureId TexturePages::animated(uint32_t key, const Image& img) {
+    TextureId& id = animated_[key];
+    if (id && r_.update_texture(id, img)) return id;
+    if (id) r_.destroy_texture(id);  // andere Größe
+    id = r_.create_texture(img);
+    return id;
 }
 
 const TexRef* TexturePages::find(uint32_t index) {

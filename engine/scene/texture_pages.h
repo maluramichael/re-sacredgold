@@ -58,6 +58,9 @@ public:
     const TexRef* get(uint32_t index, bool allow_page = true);
     // Fertig entpacktes Bild ablegen (aus dem Hintergrundfaden).
     const TexRef* upload(uint32_t index, const Image& img, bool allow_page = true);
+    // Bewegtes Bild außerhalb der Archive (Zusatzschichten, model/item_effect.h): je key eine eigene Textur, deren
+    // Inhalt jeder Aufruf durch img ersetzt. 0, wenn der Renderer sie nicht anlegen kann.
+    TextureId animated(uint32_t key, const Image& img);
     // Eintrag gilt als nicht ladbar (leer, Fehler): nicht noch einmal versuchen.
     bool failed(uint32_t index) const { return failed_.count(index) != 0; }
 
@@ -95,6 +98,7 @@ private:
     std::vector<Slot> slots_;
     std::map<uint32_t, Entry> entries_;
     std::map<uint32_t, bool> failed_;
+    std::map<uint32_t, TextureId> animated_;
     uint64_t frame_ = 1;
     TexturePageStats stats_;
 };

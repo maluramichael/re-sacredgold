@@ -69,8 +69,13 @@ public:
     // texture.pak-Nummer, die alle Durchgänge ersetzt (Zubehör und liegende Gegenstände: Textur des Typs,
     // OpenSacred docs/re/drawing.md "The models' effects", 0x44B230). -1: keine.
     int texture_override = -1;
+    // Unterlage unter jedem Durchgang (model/item_effect.h): erst sie, dann das Teil ohne Alphatest darüber, beides
+    // ohne Rückseiten (wie 0x406510). 0: keine.
+    TextureId effect_layer = 0;
 
 private:
+    // Zeichnet die Unterlage eines Durchgangs, dessen Ecken in verts_ stehen, und lässt darin nur die Vorderseiten.
+    void draw_effect_layer(Renderer& r, const TexRef& main);
     GrnFile model_;
     float scale_ = 1;
     int head_bone_ = -1;
@@ -79,7 +84,7 @@ private:
     std::vector<Mat34> inverse_bind_, bind_world_, world_;
     std::vector<SkinnedMesh> skinned_;
     std::vector<int> texture_index_;              // je Durchgang texture.pak-Eintrag, -1 keine, -2 offen
-    std::vector<Vertex> verts_;
+    std::vector<Vertex> verts_, under_;
 };
 
 }  // namespace sacred::scene

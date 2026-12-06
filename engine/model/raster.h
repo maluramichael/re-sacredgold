@@ -37,7 +37,13 @@ struct ModelRasterState {
     uint32_t flat_color = 0xffb0b0b0u;
     uint8_t alpha_ref = 0x40;        // Texel mit Alpha <= alpha_ref fallen weg
     bool bilinear = true;
+    bool alpha_test = true;   // false: jeder Texel wird gemischt und schreibt die Tiefe, auch Alpha 0
+    bool depth_write = true;  // false: nur Tiefentest (Unterlagen, model/item_effect.h)
+    bool cull_back = false;   // Rückseiten weglassen (auf dem Schirm im Uhrzeigersinn)
 };
+
+// Bilinear mit Wiederholung, u und v in Bildbreiten.
+uint32_t sample_wrapped(const Image& img, float u, float v);
 
 // Zeichnet ein Dreieck (beide Umlaufrichtungen), schneidet an der Nahebene. Gibt gezeichnete Pixel zurück.
 uint32_t draw_triangle(RenderTarget& rt, const ModelRasterState& st, const ModelVertex& a, const ModelVertex& b,

@@ -100,6 +100,8 @@ private:
     struct Piece {
         std::unique_ptr<ModelInstance> model;
         Mounting mount;
+        ItemEffect effect;
+        Image layer;  // Unterlage des Effekts, je update neu
     };
     std::vector<std::vector<Piece>> pieces_;
     double time_ = 0;

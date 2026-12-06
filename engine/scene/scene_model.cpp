@@ -54,6 +54,28 @@ float SceneModel::lowest_z() const {
     return low == FLT_MAX ? 0.0f : low;
 }
 
+void SceneModel::draw_effect_layer(Renderer& r, const TexRef& main) {
+    size_t front = 0;
+    under_.clear();
+    for (size_t i = 0; i + 2 < verts_.size(); i += 3) {
+        const Vertex &a = verts_[i], &b = verts_[i + 1], &c = verts_[i + 2];
+        if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) >= 0) continue;  // Rückseite
+        for (size_t k = 0; k < 3; ++k) {
+            const Vertex v = verts_[i + k];
+            verts_[front++] = v;
+            Vertex u = v;
+            u.u = (v.u - main.u0) / main.su;  // Lage im Seitenatlas zurückrechnen
+            u.v = (v.v - main.v0) / main.sv;
+            u.color = 0xFFFFFFFFu;
+            under_.push_back(u);
+        }
+    }
+    verts_.resize(front);
+    r.set_alpha_test(false, 0x40);
+    if (!under_.empty())
+        r.draw_triangles(effect_layer, under_.data(), int(under_.size()), BlendMode::Alpha, DepthMode::Test);
+}
+
 void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units,
                       double dir_a, double dir_b, TextureLookup& lookup, TexturePages& pages) {
     const float s = float(game::kModelPixels * v.zoom);
@@ -138,9 +160,12 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
             }
             ++last_triangles;
         }
+        const bool layered = effect_layer && tr && !verts_.empty();
+        if (layered) draw_effect_layer(r, *tr);
         if (!verts_.empty())
             r.draw_triangles(tr ? tr->id : 0, verts_.data(), int(verts_.size()), BlendMode::Alpha,
                              DepthMode::TestWrite);
+        if (layered) r.set_alpha_test(true, 0x40);
     }
     r.set_wrap(false);
     r.set_alpha_test(false, 0x40);

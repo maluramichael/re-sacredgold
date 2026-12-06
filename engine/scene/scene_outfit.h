@@ -16,6 +16,7 @@ struct ScenePiece {
     ActorModel* am = nullptr;
     Mounting mount;
     int texture = -1;  // ersetzt die Texturen des Modells, -1: die des Modells
+    ItemEffect effect;  // Zusatzschichten unter der Textur
 };
 
 // Belegung der 19 Plätze mit Item-Typen.
@@ -25,9 +26,10 @@ OutfitSlots worn_slots(const game::HeroInventory& inventory);
 // Modell in models.pak fehlen im Ergebnis.
 std::vector<ScenePiece> load_pieces(ActorModels& models, const std::vector<OutfitPiece>& pieces, double now);
 
-// Zeichnet die Teile eines Trägers, dessen Pose schon steht (nach SceneModel::pose).
+// Zeichnet die Teile eines Trägers, dessen Pose schon steht (nach SceneModel::pose). seconds: Bildzeit der
+// bewegten Zusatzschichten.
 void draw_pieces(Renderer& r, const SceneModel& host, const std::vector<ScenePiece>& pieces, const game::View& v,
                  double foot_wx, double foot_wy, double height_units, double dir_a, double dir_b, TextureLookup& lookup,
-                 TexturePages& pages);
+                 TexturePages& pages, double seconds);
 
 }  // namespace sacred::scene

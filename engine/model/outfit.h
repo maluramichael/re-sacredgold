@@ -23,6 +23,7 @@
 #include <vector>
 
 #include "model/grn.h"
+#include "model/item_effect.h"
 #include "model/math3d.h"
 
 namespace sacred {
@@ -46,6 +47,7 @@ struct OutfitPiece {
     std::string model;     // Items.pak +0x37
     uint32_t texture = 0;  // Items.pak +0x08, 0: die Texturen des Modells
     Mounting mount;
+    ItemEffect effect;     // Zusatzschichten unter der Textur (Flag 0x100000)
 };
 
 // Standardteil der Klasse für den Platz, 0 wenn die Klasse dort keines hat.

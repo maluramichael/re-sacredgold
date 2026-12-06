@@ -42,6 +42,7 @@ struct Placement {
     double fx = 0, fy = 0, height = 0, a = 1, b = 0;
     int texture = -1;    // Items.pak +0x08 als Rückfall
     std::shared_ptr<const std::vector<ScenePiece>> pieces;  // Zubehör (Held)
+    double seconds = 0;  // Bildzeit der bewegten Zusatzschichten des Zubehörs
     int cx = 0, cy = 0;
     ActorHit hit;        // Paket interact: Art und Kennung für den Treffertest
 };
@@ -92,7 +93,7 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
             hits->push_back(h);
         }
         // Nach dem Rahmen: die Trefferfläche ist die des Körpers.
-        if (p.pieces) draw_pieces(r, m, *p.pieces, v, p.fx, p.fy, p.height, p.a, p.b, *lookup, *pages);
+        if (p.pieces) draw_pieces(r, m, *p.pieces, v, p.fx, p.fy, p.height, p.a, p.b, *lookup, *pages, p.seconds);
     };
     return o;
 }
@@ -171,6 +172,7 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.hit.kind = ActorHit::Hero;
             update_hero_outfit();
             p.pieces = std::make_shared<const std::vector<ScenePiece>>(load_pieces(models_, hero_pieces_, now));
+            p.seconds = now;
             out.push_back(make_object(p, v, lookup, pages, hits_));
         }
     }

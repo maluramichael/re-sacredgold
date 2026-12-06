@@ -60,6 +60,12 @@ uint32_t sample(const Image& img, float u, float v, bool bilinear) {
     return out;
 }
 
+}  // namespace
+
+uint32_t sample_wrapped(const Image& img, float u, float v) { return sample(img, u, v, true); }
+
+namespace {
+
 ScreenVertex project(const RenderTarget& rt, const ModelRasterState& st, const ModelVertex& v) {
     const float w = -v.view.z;
     const float iw = 1.0f / w;
@@ -85,7 +91,7 @@ ModelVertex lerp(const ModelVertex& a, const ModelVertex& b, float f) {
 uint32_t fill(RenderTarget& rt, const ModelRasterState& st, const ScreenVertex& a, const ScreenVertex& b,
               const ScreenVertex& c) {
     const float area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-    if (std::fabs(area) < 1e-8f) return 0;
+    if (std::fabs(area) < 1e-8f || (st.cull_back && area > 0)) return 0;
     const float inv_area = 1.0f / area;
     const int W = rt.color.width, H = rt.color.height;
     const int x0 = (std::max)(0, int(std::floor((std::min)({a.x, b.x, c.x}))));
@@ -113,7 +119,7 @@ uint32_t fill(RenderTarget& rt, const ModelRasterState& st, const ScreenVertex& 
                 col = sample(*st.texture, u, v, st.bilinear);
             }
             const uint32_t alpha = col >> 24;
-            if (alpha <= st.alpha_ref) continue;
+            if (st.alpha_test && alpha <= st.alpha_ref) continue;
             auto lit = [](uint32_t c8, float l) { return uint32_t(float(c8 & 255) * std::clamp(l, 0.0f, 1.0f)); };
             const uint32_t r = lit(col >> 16, light.x), g = lit(col >> 8, light.y), bl = lit(col, light.z);
             uint32_t& dst = rt.color.pixels[idx];
@@ -125,7 +131,7 @@ uint32_t fill(RenderTarget& rt, const ModelRasterState& st, const ScreenVertex& 
                 dst = 0xff000000u | ((r * alpha + dr * ia) / 255) << 16 | ((g * alpha + dg * ia) / 255) << 8 |
                       ((bl * alpha + db * ia) / 255);
             }
-            rt.depth[idx] = iw;
+            if (st.depth_write) rt.depth[idx] = iw;
             ++drawn;
         }
     }

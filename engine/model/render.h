@@ -107,6 +107,9 @@ public:
     void set_texture_image(const Image* img) { texture_image_ = img; }
     // Bild, das alle texturierten Durchgänge ersetzt (Zubehör: Textur des Typs, model/outfit.h); nullptr: keins.
     void set_texture_override(const Image* img) { texture_override_ = img; }
+    // Unterlage unter jedem texturierten Durchgang (model/item_effect.h), dann das Teil ohne Alphatest darüber,
+    // beides ohne Rückseiten; nullptr: keine. Das Bild muss bis zum draw leben.
+    void set_effect_layer(const Image* img) { effect_layer_ = img; }
 
     // Hülle der Ruhelage über alle gezeichneten Netze (bei Modellen ohne Netz über die Knochen).
     Vec3 bounds_min() const { return bmin_; }
@@ -126,6 +129,7 @@ private:
     std::vector<Mat34> bind_world_;
     const Image* texture_image_ = nullptr;
     const Image* texture_override_ = nullptr;
+    const Image* effect_layer_ = nullptr;
     std::vector<Mat34> world_;
     std::vector<SkinnedMesh> skinned_;
     std::vector<std::vector<uint32_t>> used_;  // je Netz die Positionen, die gezeichnete Durchgänge benutzen

@@ -1,5 +1,7 @@
 #include "scene/scene_outfit.h"
 
+#include <map>
+
 namespace sacred::scene {
 
 OutfitSlots worn_slots(const game::HeroInventory& inventory) {
@@ -15,6 +17,7 @@ std::vector<ScenePiece> load_pieces(ActorModels& models, const std::vector<Outfi
         s.am = models.get(p.model, now);
         s.mount = p.mount;
         s.texture = p.texture ? int(p.texture) : -1;
+        s.effect = p.effect;
         if (s.am && s.am->model) out.push_back(std::move(s));
     }
     return out;
@@ -22,7 +25,10 @@ std::vector<ScenePiece> load_pieces(ActorModels& models, const std::vector<Outfi
 
 void draw_pieces(Renderer& r, const SceneModel& host, const std::vector<ScenePiece>& pieces, const game::View& v,
                  double foot_wx, double foot_wy, double height_units, double dir_a, double dir_b, TextureLookup& lookup,
-                 TexturePages& pages) {
+                 TexturePages& pages, double seconds) {
+    const uint16_t ms = effect_clock(seconds);
+    std::map<uint32_t, TextureId> layers;  // Teile mit gleichem Effekt teilen die Unterlage
+    Image layer;
     for (const ScenePiece& p : pieces) {
         SceneModel& m = *p.am->model;
         const std::vector<Mat34> world = mounted_world(p.mount, m.model().skeleton, m.bind_world(),
@@ -32,7 +38,15 @@ void draw_pieces(Renderer& r, const SceneModel& host, const std::vector<ScenePie
         p.am->static_posed = false;  // das Modell wird geteilt (z. B. dieselbe Waffe am Boden)
         m.texture_fallback = -1;
         m.texture_override = p.texture;
+        if (item_effect_drawn(p.effect.kind)) {
+            const uint32_t key = p.effect.texture * 16 + uint32_t(p.effect.kind);
+            auto it = layers.find(key);
+            if (it == layers.end() && effect_layer(lookup, p.effect, ms, layer))
+                it = layers.emplace(key, pages.animated(key, layer)).first;
+            if (it != layers.end()) m.effect_layer = it->second;
+        }
         m.draw(r, v, foot_wx, foot_wy, height_units, dir_a, dir_b, lookup, pages);
+        m.effect_layer = 0;  // das Modell wird geteilt
     }
 }
 

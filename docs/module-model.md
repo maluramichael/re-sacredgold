@@ -13,6 +13,7 @@ Stand 05.12.2026. Eigener Leser für `PAK/models.pak` und `PAK/models03.pak` (MD
 | `engine/model/raster.h/.cpp` | Software-Rasterizer: Dreiecke mit perspektivisch richtiger Textur, Z-Puffer, Alphatest, Alphamischung, Gouraud-Helligkeit, Schnitt an der Nahebene, Linien |
 | `engine/model/outfit.h/.cpp` | welche Teile ein Held zeigt und an welchen Knochen (Plätze, Steckdosen, Standardteile), gemeinsam für Heldenwahl und Welt |
 | `engine/model/equipment.h/.cpp` | Weltmatrizen getragener und gehängter Teile aus der Pose des Trägers |
+| `engine/model/item_effect.h/.cpp` | Zusatzschichten (Glanz) der Teile mit Item-Flag `0x100000` |
 | `engine/model/math3d.h` | `Vec3`, `Quat`, `Mat3`, `Mat34` |
 | `app/preview_model.cpp` | Prüfansicht `-preview model` |
 | `tests/test_model.cpp` | `model_mdl_headers`, `model_grn_all`, `model_heroes` |
@@ -133,7 +134,7 @@ Verglichen mit Bildern der Heldenwahl des Originals 2.28 in 1024x768 ohne Skalie
 
 - **Spiegelung**: nicht spiegelverkehrt, belegt durch das Bild: der Gladiator trägt Narben und Armband am Arm auf der linken Bildseite (sein rechter Arm), die Waldelfe stemmt die Hand auf der linken Bildseite in die Hüfte, der Dunkelelf blickt nach rechts, in beiden Bildern gleich. Damit ist die Wahl "Granny-Modell ohne die Spiegelung der Zeilen" (`docs/module-game.md`, Koordinaten) für die Heldenwahl bestätigt.
 - **Ausrüstung**: das Original zeigt die Schauausrüstung der Figurentabelle, belegt durch die Bilder: Gladiator mit Zweihänder, weißem Rock und Gürtel, Seraphim mit Flügelbogen am Rücken, Dämonin mit Rüstung, Schwert und Schild, Zwerg mit Muskete und Lederzeug, Waldelfe mit Bogen, Kampfmagier mit Stab und Kapuze, Dunkelelf mit Klingen, Vampirin mit Schwert und weißem Haar. Die Engine hängt sie seit 06.12.2026 an (Karte 3418, `engine/model/equipment.h`): die acht Item-Typen der Tabelle kommen nach `0x70C710` in die Plätze 13, 12, 1, keinen, 0, 4, 2, 17; getragene Teile (Plätze 0 bis 7) nehmen die Trägerknochen gleichen Namens, Waffen und Schilde hängen mit ihrer Steckdose (`Bone_weapon_01`/`_02`, `Bone_spine`) an `Bone_weapon_01` bzw. `Bip01 R Hand`, `Bip01 L Forearm` (Schild) bzw. `Bip01 L Hand`, `Bip01 Spine2` (Flügel), ohne Maßstab der Steckdose; ein leerer Platz 0 oder 2 bekommt das Standardteil der Klasse. Die Umrisse (Schwert, Flügel, Schilde, Stäbe, Muskete) liegen im Bild wie im Orakel `p03`. Offen (Karte 3432): im Orakel `p03` sind Kopf und Haar des Gladiators (und Bart und Mütze des Zwergs in `p04`) trotz dunkler Figur hell: gemessen Haar (140, 109, 25), Gesicht (82, 73, 58), das ist die Textur mal (135, 171, 207) / 255, also die Tönung der beleuchteten Figur, während der Körper mit (16, 21, 25) dunkel ist; warum nur diese Teile, ist nicht gelesen (die Engine tönt die ganze Figur dunkel); die Haltung hängt vom Zeitpunkt der Bewegung ab und wird erst mit festem Zeitpunkt vergleichbar.
-- **Licht der Heldenwahl** (Karte 3432, an der Exe belegt): keine Tönung. Je Figur legt `0x6F1250` zwei Richtungslichter an (`0x642B90`): A (Farbe 0,6/0,9/1,0, Umgebungsanteil 0,1 mal Farbe) brennt immer und kommt von oben, hinten, rechts; B (0,65/0,8/1,0, von oben vorn) schaltet `0x6F1B30` (`0x6F1C53` bis `0x6F1CC0`, `0x642FD0`) nur für die Figur unter der Maus und die gewählte zu. Material: Streulicht 1, Umgebung 0,7 (`0x642910`). Umsetzung `figure_light` in `engine/ui/hero_figures.cpp`, Bild gegen das Original praktisch deckungsgleich. Offen: Teile mit Item-Flag `0x100000` (Stiefel, Handschuhe, Gürtel, Flügel der Seraphim) laufen über `0x406510` mit Zusatzeffekten, die fehlen.
+- **Licht der Heldenwahl** (Karte 3432, an der Exe belegt): keine Tönung. Je Figur legt `0x6F1250` zwei Richtungslichter an (`0x642B90`): A (Farbe 0,6/0,9/1,0, Umgebungsanteil 0,1 mal Farbe) brennt immer und kommt von oben, hinten, rechts; B (0,65/0,8/1,0, von oben vorn) schaltet `0x6F1B30` (`0x6F1C53` bis `0x6F1CC0`, `0x642FD0`) nur für die Figur unter der Maus und die gewählte zu. Material: Streulicht 1, Umgebung 0,7 (`0x642910`). Umsetzung `figure_light` in `engine/ui/hero_figures.cpp`, Bild gegen das Original praktisch deckungsgleich. Teile mit Item-Flag `0x100000` (Stiefel, Handschuhe, Gürtel, Flügel der Seraphim) bekommen zusätzlich den Glanz aus dem Abschnitt "Zusatzschichten".
 
 ## Zubehör des Helden (06.12.2026, Karte 3416)
 
@@ -143,7 +144,44 @@ In der Welt hält `scene::ActorScene` die Teile des eigenen Helden nach seiner A
 
 Test `sacred_test <spiel> outfit`: Regeln, Sitz von Schwert und Haar auf den Trägerknochen, Inventarwechsel, Pixelunterschied in der Welt, Textur 25536.
 
-Nicht nachgebaut: die Wanderung einer linken Waffe ohne `Bone_weapon_02` in die rechte Hand (`0x5555F3`), die Standbewegung je Waffenklasse (der Held steht auch mit Schwert in Platz 1 der Bewegungen), Zubehör anderer Spieler und der Kreaturen, die Effekte auf Flügeln und Rüstung.
+Nicht nachgebaut: die Wanderung einer linken Waffe ohne `Bone_weapon_02` in die rechte Hand (`0x5555F3`), die Standbewegung je Waffenklasse (der Held steht auch mit Schwert in Platz 1 der Bewegungen), Zubehör anderer Spieler und der Kreaturen.
+
+## Zusatzschichten: der Glanz der Teile mit Flag `0x100000` (07.12.2026, Karte 3484)
+
+Belegt an `Sacred.exe` (selbst mit capstone gelesen). Die Deutung der Zeichnerzustände folgt aus dem Zustandssetzer `0x643430`, dessen Bits auf `SetRenderState` und `SetTextureStageState` von Direct3D 7 gehen.
+
+- Wahl des Zeichners: `0x44A8C0` ruft `0x406510` statt `0x405C90`, wenn `0x426450` das Bit `0x100000` im ersten Wort des Typsatzes findet und das Byte `0x182EE78` nicht 0 ist (vermutet: Detailstufe der Einstellungen). Die Heldenwahl (`0x6F1B30`, Aufrufe `0x6F1DED` und `0x6F1EA1`) prüft nur das Bit.
+- `0x406510` liest die Effekttextur des Typs (`Items.pak +0x66`, `0x4262D0`) und die Art (`+0x6E`, `0x426520`). Die Glanztextur `FX_MULTITEXGLOW01` lädt der Zeichner einmal beim Start (`0x401239` bis `0x40124C`, Feld `+0x98`).
+- Uhr: Millisekundenzähler `& 0xFFFF` (`0x406592` bis `0x4065BB`), für alle Objekte gleich.
+- Zustände vor der Schleife (`0x406983` bis `0x4069E5`): Z-Test LESSEQUAL, Rückseiten (CCW) weg, Alphamischung SRCALPHA/INVSRCALPHA, linearer Filter, **Alphatest aus**.
+- Je Zeichenzustand von Granny bis zu drei Aufrufe über dieselben Dreiecke:
+  1. Effekt (`0x406B5F` bis `0x406BBD`): Textur `+0x66` über eine Texturmatrix verschoben, Licht aus, Z-Schreiben aus, eine Farbe `0xFFFFFFFF` für alle Ecken.
+  2. Glanz, nur Art 1 (`0x406BC0` bis `0x406C3B`): `FX_MULTITEXGLOW01` mit zweiter Matrix, additiv (ONE, ONE).
+  3. Das Teil selbst (`0x406C78` bis `0x406D29`): Licht an, Z schreiben, Textur-Überschreibung des Typs oder die des Netzes, gemischt nach Alpha.
+
+Der Glanz scheint also dort durch, wo die Textur des Teils durchsichtig ist: bei `SERABELT01` ist das genau der Stein. Der Alphatest der Engine hatte diese Texel weggeworfen.
+
+| Art (Sprungtabelle `0x406FC0`) | Typen | Verschiebung und Durchgänge (t in ms) |
+|---|---|---|
+| 1 (`0x4065E3`) | 50, darunter 4001, 4002, 4005, 4006 | Effekt u, v um t/16384; Glanz u, v um t/32767 |
+| 2 (`0x406649`) | 4017 `SeraShield02` | Effekt v um t/2048, kein Glanz |
+| 3 (`0x40667E`) | 4018 `SeraWings04` | Effekt u um t/2048 |
+| 4 (`0x4066B3`) | 1747 `BOW_ELB01` | Effekt u um t/1024 |
+| 5 (`0x4066E8`) | 53, 94, 184 | `0x405C90`, dann zweimal `0x40D310`, das zweite Mal in einem mit sin(t) pulsierenden Grau. Nicht nachgebaut |
+| 6 (`0x406786`) | 905 | Effekt v um t/1024, ohne den dritten Aufruf. Nicht nachgebaut |
+| 7 (`0x4067C0`) | keine | wie 5 ohne `0x405C90` |
+| 8 (`0x406847`) | 135 `SERAPHIM_holo` | Verschiebung aus `rand()` je Bild, Farbe `0x80FFFFFF`. Nicht nachgebaut |
+| 9 (`0x4068B9`) | 3111 `SeraWings05` | eigene Matrix und ein zweiter Lauf nur über den ersten Zeichenzustand (`0x406EB1` bis `0x406F5D`). Nicht nachgebaut |
+
+Daten: die vier Teile der Seraphim nennen die Textur 194 `FX_MULTITEXBASE01`; die Arten 1 nutzen 194 bis 199 (`FX_MULTITEXBASE01` bis `06`, alle ohne Durchsicht). Die Typzahlen sind in `Items.pak` ohne die Vererbung des Laders gezählt.
+
+Umsetzung (`engine/model/item_effect.h`): Effekt und Glanz werden je Bild in ein Bild der Effektgröße zusammengerechnet (eigene Festlegung) und als eine Unterlage mit den Texturkoordinaten des Teils gezeichnet, ohne Licht und ohne Tiefe zu schreiben; darüber das Teil ohne Alphatest. Rückseiten fallen nur bei diesen Teilen weg, wie im Original. Das gilt in der Heldenwahl (`ModelInstance::set_effect_layer`) und für das Zubehör des Helden in der Welt (`SceneModel::effect_layer`, `TexturePages::animated`). Die Zeit ist die Bildzeit der Engine, die Phase stimmt deshalb nicht mit dem Original überein. Abweichung: überdecken sich zwei Vorderseiten desselben Zeichenzustands, addiert das Original den Glanz je Fläche, die Engine einmal.
+
+Abgleich mit den Originalbildern der Heldenwahl (Seraphim dunkel und gewählt): Flügelklingen, Gürtelstein und Armschienen leuchten an denselben Stellen in denselben Farben, auch an der dunklen Figur. Wie hell der Stein ist, hängt vom Zeitpunkt ab (die Unterlage reicht dort von (56, 81, 122) bis (197, 216, 234)).
+
+Test `sacred_test <spiel> item_effect`: Verschiebungen und Uhr, Zusammenrechnen, Zustände des Rasterers, Richtung der Vorderseiten in beiden Zeichenwegen, Bewegung in der Welt.
+
+Offen: die Arten 5, 8 und 9; Körper der Kreaturen mit Art 1 (34, 119 bis 123, 601, 711, 712) und liegende Gegenstände in der Welt; kein Schalter für die Detailstufe; die Welt ist mit dem Software-Renderer geprüft, nicht im Direct3D-Fenster.
 
 ## Offene Punkte
 
