@@ -1,8 +1,10 @@
 # S7 (docs/plan.md): Esc-Menü und Fenster der Spielstände in der ersten Spielszene (Seraphim, Ancaria, Bronze).
+# Starten mit -Name s7: tools/oracle.ps1 ersetzt am Ende .local/oracle/<Name>, und unter .local/oracle/saves/ liegen
+# die geholten Spielstände. Bilder und Save dann aus ~/re-sacredgold-oracle/runs/s7/ kopieren.
 # Das Intro wird mit gehaltenem Esc übersprungen. Endet mit 'live': der Spielstand liegt im Container unter
 # /sg/Save/GAME01.PAK und geht mit ihm weg. Vor 'docker rm -f sg-oracle' holen (nie einchecken):
 #   docker exec sg-oracle cp -r /sg/Save /out/
-# Bilder dann aus ~/re-sacredgold-oracle/runs/saves/ kopieren. Fertig, wenn log.txt 'live' meldet (rund 4 min).
+# Fertig, wenn log.txt 'live' meldet (rund 4 min).
 move 1000 600
 wait 55
 # Ancaria Campaign
