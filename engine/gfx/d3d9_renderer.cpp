@@ -721,7 +721,9 @@ void D3D9Renderer::flush() {
             break;
         }
         dev_->SetRenderState(D3DRS_ZENABLE, batch_depth_ == DepthMode::Off ? D3DZB_FALSE : D3DZB_TRUE);
-        dev_->SetRenderState(D3DRS_ZWRITEENABLE, batch_depth_ == DepthMode::TestWrite ? TRUE : FALSE);
+        dev_->SetRenderState(D3DRS_ZWRITEENABLE,
+                             batch_depth_ == DepthMode::TestWrite || batch_depth_ == DepthMode::Once);
+        dev_->SetRenderState(D3DRS_ZFUNC, batch_depth_ == DepthMode::Once ? D3DCMP_LESS : D3DCMP_LESSEQUAL);
         dev_->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(batch2_.size() / 3), batch2_.data(), sizeof(D3DVertex2));
         batch2_.clear();
         dev_->SetTexture(1, nullptr);
@@ -757,7 +759,9 @@ void D3D9Renderer::flush() {
         break;
     }
     dev_->SetRenderState(D3DRS_ZENABLE, batch_depth_ == DepthMode::Off ? D3DZB_FALSE : D3DZB_TRUE);
-    dev_->SetRenderState(D3DRS_ZWRITEENABLE, batch_depth_ == DepthMode::TestWrite ? TRUE : FALSE);
+    dev_->SetRenderState(D3DRS_ZWRITEENABLE,
+                         batch_depth_ == DepthMode::TestWrite || batch_depth_ == DepthMode::Once);
+    dev_->SetRenderState(D3DRS_ZFUNC, batch_depth_ == DepthMode::Once ? D3DCMP_LESS : D3DCMP_LESSEQUAL);
     dev_->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(batch_.size() / 3), batch_.data(), sizeof(D3DVertex));
     batch_.clear();
 }

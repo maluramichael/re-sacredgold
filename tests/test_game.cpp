@@ -144,7 +144,7 @@ SACRED_TEST(game_coords) {
     const double cx = game::cell_center_units(3237), cy = game::cell_center_units(2520);
     check(std::fabs(game::units_to_px_x(cx, cy) - cell_world_x(3237, 2520)) < 1e-6 &&
               std::fabs(game::units_to_px_y(cx, cy) - cell_world_y(3237, 2520)) < 1e-6,
-          "Zellmitte = Rautenmitte (48 (cx - cy), 24 (cx + cy))");
+          "Zellmitte = Rautenmitte (48 (cx - cy), 24 (cx + cy) + 24)");
     double a = 0, b = 0;
     game::grid_dir_to_model(1, 1, a, b);  // nach unten auf dem Bildschirm = zum Betrachter
     check(std::fabs(a) < 1e-9 && std::fabs(b - 1) < 1e-9, "Richtung (1, 1) im Raster zeigt zum Betrachter");

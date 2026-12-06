@@ -5,12 +5,12 @@
 // Welteinheiten (OpenSacred docs/re/movement.md "Positions and layers", docs/re/drawing.md "The models' turn"):
 //   eine Zelle hat die Seite 53,66563 Einheiten (0x892044, = sqrt(48^2 + 24^2)); Zelle = Einheiten / 53,66563,
 //   abgeschnitten (0x6224E0). Laufgeschwindigkeiten sind Einheiten je Sekunde (docs/re/movement.md "The speed").
-// Weltpixel wie engine/world (docs/module-world.md "Darstellung", belegt an den Lagen der Statics):
-//   die Mitte der Raute der Zelle (cx, cy) liegt bei X = 48 (cx - cy), Y = 24 (cx + cy). Für einen Punkt im
-//   Raster g = Einheiten / 53,66563 (die Zelle (cx, cy) deckt [cx, cx + 1) x [cy, cy + 1)) gilt deshalb
-//   X = 48 (gx - gy), Y = 24 (gx + gy) - 24. Die Matrix ist die des Originals (0x622580, 0x6225B0: Rasterachse x
-//   nach (48, 24) / 53,66563, y nach (-48, 24) / 53,66563); die Verschiebung um 24 ist unsere Festlegung, damit
-//   die Zellmitte auf der Rautenmitte von engine/world liegt.
+// Weltpixel wie engine/world (docs/module-world.md "Darstellung" und "Lage der Rauten"):
+//   für einen Punkt im Raster g = Einheiten / 53,66563 (die Zelle (cx, cy) deckt [cx, cx + 1) x [cy, cy + 1)) gilt
+//   X = 48 (gx - gy), Y = 24 (gx + gy), ohne Verschiebung. Die Matrix ist die des Originals (0x622580, 0x6225B0:
+//   Rasterachse x nach (48, 24) / 53,66563, y nach (-48, 24) / 53,66563), in derselben Ebene liegen die Statics.
+//   Die Mitte der Zelle liegt damit bei Y = 24 (cx + cy) + 24 (engine/world cell_world_y), am Orakel belegt: Held
+//   und Truhe der Kapelle stehen im Original 24 Zeilen tiefer als bei der früheren Verschiebung um -24.
 // Rahmen der Modelle (docs/re/drawing.md "Depth"): orthografisch ortho(+-267, +-200, -600, 2500) für 1024 x 768,
 //   also 768 / 400 = 1,92 Pixel je Modelleinheit bei Zoom 1; die Kamera schaut unter atan(1/2) herab (von
 //   1.200 Einheiten zurück und 600 hoch). Modellrahmen: x nach rechts auf dem Bildschirm, y zum Betrachter (auf
@@ -38,13 +38,39 @@ inline double cell_center_units(int c) { return (double(c) + 0.5) * kCellUnits; 
 
 // Welteinheiten -> Weltpixel (Höhe 0).
 inline double units_to_px_x(double ux, double uy) { return 48.0 * (ux - uy) / kCellUnits; }
-inline double units_to_px_y(double ux, double uy) { return 24.0 * (ux + uy) / kCellUnits - 24.0; }
+inline double units_to_px_y(double ux, double uy) { return 24.0 * (ux + uy) / kCellUnits; }
 // Weltpixel (Höhe 0) -> Welteinheiten.
 inline void px_to_units(double X, double Y, double& ux, double& uy) {
-    const double a = X / 48.0, b = (Y + 24.0) / 24.0;  // gx - gy, gx + gy
+    const double a = X / 48.0, b = Y / 24.0;  // gx - gy, gx + gy
     ux = (a + b) * 0.5 * kCellUnits;
     uy = (b - a) * 0.5 * kCellUnits;
 }
+
+// Kamera des Originals. Ziel (aus dem Speicher des Orakels, docs/module-world.md "Kamera"): der Punkt des Helden in
+// Weltpixeln samt Standhöhe, auf ganze Pixel abgeschnitten. Die Lage in Welteinheiten ist im Original ganzzahlig
+// (Objekt +0x1C, +0x20; Start der Seraphim 173688, 134781). Folge (0x610380, OpenSacred docs/re/drawing.md "The view's
+// point"): je Bild den halben Weg, jede Hälfte zur Null hin abgeschnitten, deshalb bleibt nach einem Gang ein Pixel
+// Abstand; über 256 Pixel auf einer Achse und beim ersten Setzen sofort aufs Ziel.
+struct OriginalCamera {
+    bool placed = false;
+    int x = 0, y = 0;
+
+    void reset() { placed = false; }
+    void follow(double hero_ux, double hero_uy, double height_units) {
+        const double ux = std::floor(hero_ux), uy = std::floor(hero_uy);
+        const int gx = int(std::floor(units_to_px_x(ux, uy)));
+        const int gy = int(std::floor(units_to_px_y(ux, uy) - height_units * kModelPixels * kViewCos));
+        const int hx = (gx - x) / 2, hy = (gy - y) / 2;  // C++ schneidet zur Null hin ab
+        if (!placed || hx > 256 || hx < -256 || hy > 256 || hy < -256) {
+            x = gx;
+            y = gy;
+            placed = true;
+        } else {
+            x += hx;
+            y += hy;
+        }
+    }
+};
 
 // Richtung im Raster (Welteinheiten) -> Richtung im Modellrahmen (x rechts, y zum Betrachter), normiert.
 // OpenSacred docs/re/drawing.md "The models' turn" (0x44DBF0): Punkt und Punkt plus Richtung auf den

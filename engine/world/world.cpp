@@ -49,8 +49,6 @@ void diamond_uv(int d, float scale_u, float scale_v, UV out[4]) {
 // Rautenecken relativ zur Zellmitte, Reihenfolge links, oben, rechts, unten. Das Original nimmt
 // +-48,2/+-24,2 (leichte Überlappung gegen Lücken, docs/02 §5.3); mit der Füllregel des Rasterizers reichen
 // die genauen Werte.
-const float kCornerX[4] = {-48.0f, 0.0f, 48.0f, 0.0f};
-const float kCornerY[4] = {0.0f, -24.0f, 0.0f, 24.0f};
 
 int floor_div(double a, double b) { return int(std::floor(a / b)); }
 int ceil_div(double a, double b) { return int(std::ceil(a / b)); }
@@ -177,8 +175,8 @@ void WorldRenderer::draw_ground(Image& dst, const CellRef& ref) {
     const double wx = cell_world_x(ref.cx, ref.cy), wy = cell_world_y(ref.cx, ref.cy);
     RasterVertex v[4];
     for (int i = 0; i < 4; ++i) {
-        v[i].x = sx(wx + kCornerX[i]);
-        v[i].y = sy(wy + kCornerY[i] - c.height[i]);
+        v[i].x = sx(wx + kDiamondX[i]) + kD3d7Pixel;
+        v[i].y = sy(wy + kDiamondY[i] - c.height[i]) + kD3d7Pixel;
         v[i].u = uv[i].u;
         v[i].v = uv[i].v;
         v[i].shade = c.light[i] / 255.0f;
@@ -212,8 +210,8 @@ void WorldRenderer::draw_floor(Image& dst, const CellRef& ref, const FloorPatch&
     const double wx = cell_world_x(ref.cx, ref.cy), wy = cell_world_y(ref.cx, ref.cy);
     RasterVertex v[4];
     for (int i = 0; i < 4; ++i) {
-        v[i].x = sx(wx + kCornerX[i]);
-        v[i].y = sy(wy + kCornerY[i] - c.height[i]);
+        v[i].x = sx(wx + kDiamondX[i]) + kD3d7Pixel;
+        v[i].y = sy(wy + kDiamondY[i] - c.height[i]) + kD3d7Pixel;
         v[i].u = uv[i].u;
         v[i].v = uv[i].v;
         v[i].u2 = uv2[i].u;
@@ -257,8 +255,8 @@ void WorldRenderer::draw_liquid(Image& dst, const CellRef& ref, double time_s) {
     const double wx = cell_world_x(ref.cx, ref.cy), wy = cell_world_y(ref.cx, ref.cy);
     RasterVertex v[4];
     for (int i = 0; i < 4; ++i) {
-        v[i].x = sx(wx + kCornerX[i]);
-        v[i].y = sy(wy + kCornerY[i]);
+        v[i].x = sx(wx + kDiamondX[i]) + kD3d7Pixel;
+        v[i].y = sy(wy + kDiamondY[i]) + kD3d7Pixel;
         v[i].u = bu + gu[i] * tu;
         v[i].v = bv + gv[i] * tv;
         const int a = (std::max)(0, (std::min)(255, int(c.height[i]) * mat.alpha_factor));
@@ -401,8 +399,8 @@ void WorldRenderer::render(Image& dst, double cam_x, double cam_y, double time_s
 
     const double x0 = cam_x - half_w_ / zoom_, x1 = cam_x + half_w_ / zoom_;
     const double y0 = cam_y - half_h_ / zoom_, y1 = cam_y + half_h_ / zoom_;
-    // Zeilen d = cx + cy (Weltpixel Y = 24 d), Spalten k = cx - cy (X = 48 k).
-    const int gd0 = floor_div(y0 - 24 - kHeightReach, 24), gd1 = ceil_div(y1 + 24 + kHeightReach, 24);
+    // Zeilen d = cx + cy (Weltpixel Y = 24 d, Raute bis Y + 48), Spalten k = cx - cy (X = 48 k).
+    const int gd0 = floor_div(y0 - 48 - kHeightReach, 24), gd1 = ceil_div(y1 + kHeightReach, 24);
     const int gk0 = floor_div(x0 - 48, 48), gk1 = ceil_div(x1 + 48, 48);
     const int od0 = floor_div(y0 - kReachDown, 24), od1 = ceil_div(y1 + kReachUp, 24);
     const int ok0 = floor_div(x0 - kReachRight, 48), ok1 = ceil_div(x1 + kReachLeft, 48);

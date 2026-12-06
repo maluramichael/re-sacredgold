@@ -56,3 +56,12 @@ g_hero_choice_figures 0x9E3248 l
 g_ui_images 0x9ECEB0 l
 g_font_table 0xA1CDB4 l
 Movie_Player 0x17E9FC8 l
+View_FollowHero 0x610380 f
+WorldView_UpdateMetrics 0x624A00 f
+WorldView_VTable 0x8920F8 l
+Model_DrawShadow 0x406FF0 f
+Model_DrawShadowQuad 0x4073B0 f
+Model_DrawShadowDots 0x407960 f
+Object3D_Draw 0x44B230 f
+Chest3D_Draw 0x5C97B0 f
+Settings_DetailLevel 0x182EE78 l

@@ -31,6 +31,26 @@ bool on_screen(const game::View& v, double wx, double wy, double margin) {
     return sx > -margin && sy > -margin && sx < v.width + margin && sy < v.height + margin * 2;
 }
 
+// Schatten eines Modells (0x44B230): Kreaturen auf dem Boden die Gestalt (0x406FF0), auf einem Stockwerk eines
+// Gebäudes die weichen Punkte (Zweig 0x44B71B nach 0x44B776, 0x407960); Behälter der Kategorie 4 immer die Gestalt
+// (cChest3D, 0x5C97B0).
+enum class Shadow : uint8_t { None, Shape, Dots };
+
+float light_share(const game::ActorType& t) {
+    return t.category == 3 ? SceneModel::kShareFigure : SceneModel::kShareThing;
+}
+
+Shadow creature_shadow(const game::ActorType& t, int floor) {
+    if (t.no_shadow) return Shadow::None;
+    return floor > 0 ? Shadow::Dots : Shadow::Shape;
+}
+
+// Fußpunkt in Weltpixeln (Höhe 0). Die Lage der Kreaturen ist im Original in ganzen Welteinheiten (game/coords.h).
+void foot_point(double ux, double uy, double& fx, double& fy) {
+    fx = game::units_to_px_x(std::floor(ux), std::floor(uy));
+    fy = game::units_to_px_y(std::floor(ux), std::floor(uy));
+}
+
 // Ein Zeichenauftrag: Pose (mit Bewegung zur Zeit t, ohne Bewegung einmal die Ruhelage) und Modell an seinem Fuß.
 struct Placement {
     ActorModel* am = nullptr;
@@ -42,7 +62,9 @@ struct Placement {
     double fx = 0, fy = 0, height = 0, a = 1, b = 0;
     int texture = -1;    // Items.pak +0x08 als Rückfall
     std::shared_ptr<const std::vector<ScenePiece>> pieces;  // Zubehör (Held)
-    double seconds = 0;  // Bildzeit der bewegten Zusatzschichten des Zubehörs
+    Shadow shadow = Shadow::None;
+    float shadow_size = 50;
+    float ambient_share = SceneModel::kShareThing;
     int cx = 0, cy = 0;
     ActorHit hit;        // Paket interact: Art und Kennung für den Treffertest
 };
@@ -79,6 +101,11 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
         // Form in anderer Farbe).
         m.texture_fallback = p.texture;
         m.texture_override = p.lying ? p.texture : -1;
+        m.ambient_share = p.ambient_share;
+        // Der Schatten kommt unmittelbar vor das Modell, im selben Zug der Liste.
+        if (p.shadow == Shadow::Shape) m.draw_shadow(r, v, p.fx, p.fy, height, p.a, p.b);
+        if (p.shadow == Shadow::Dots)
+            m.draw_shadow_dots(r, v, p.fx, p.fy, height, p.a, p.b, p.shadow_size, *lookup, *pages);
         m.draw(r, v, p.fx, p.fy, height, p.a, p.b, *lookup, *pages);
         if (hits && m.last_x1 > m.last_x0) {
             ActorHit h = p.hit;
@@ -93,7 +120,8 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
             hits->push_back(h);
         }
         // Nach dem Rahmen: die Trefferfläche ist die des Körpers.
-        if (p.pieces) draw_pieces(r, m, *p.pieces, v, p.fx, p.fy, p.height, p.a, p.b, *lookup, *pages, p.seconds);
+        if (p.pieces)
+            draw_pieces(r, m, *p.pieces, v, p.fx, p.fy, p.height, p.a, p.b, *lookup, *pages, p.shadow == Shadow::Shape);
     };
     return o;
 }
@@ -159,14 +187,17 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
         Placement p;
         p.am = models_.get(s_.hero_setup().model, now);
         if (p.am && p.am->model) {
-            p.fx = game::units_to_px_x(h.x, h.y);
-            p.fy = game::units_to_px_y(h.x, h.y);
+            foot_point(h.x, h.y, p.fx, p.fy);
             p.height = s_.game().hero_height();
             game::grid_dir_to_model(h.dir_x, h.dir_y, p.a, p.b);
             p.motion = h.gait == game::Gait::Run ? p.am->run : p.am->stand;
             p.t = float(h.clip_time);
             if (s_.has_combat()) apply_fight_pose(models_, *p.am, s_.combat().hero_pose(), p);
-            p.texture = tex_of(s_.types().get(int32_t(s_.hero_setup().hero_class)));
+            const game::ActorType& ht = s_.types().get(int32_t(s_.hero_setup().hero_class));
+            p.texture = tex_of(ht);
+            p.shadow = creature_shadow(ht, h.floor);
+            p.shadow_size = float(ht.hit_size);
+            p.ambient_share = light_share(ht);
             p.cx = h.cell_x();
             p.cy = h.cell_y();
             p.hit.kind = ActorHit::Hero;
@@ -183,8 +214,7 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
         for (const game::Creature& c : s_.population().creatures()) {
             if (c.gone) continue;
             Placement p;
-            p.fx = game::units_to_px_x(c.x, c.y);
-            p.fy = game::units_to_px_y(c.x, c.y);
+            foot_point(c.x, c.y, p.fx, p.fy);
             if (!on_screen(v, p.fx, p.fy, margin) || !store.loaded(c.sector_x(), c.sector_y()) ||
                 !layer_shown(s_, c.cell_x(), c.cell_y(), c.floor)) {
                 ++stats_.culled;
@@ -206,6 +236,9 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.t = float(c.clip_time + (c.stride == game::Stride::Stand ? c.clip_phase : 0.0));
             if (s_.has_combat()) apply_fight_pose(models_, am, s_.combat().pose(c.id), p);
             p.texture = tex_of(t);
+            p.shadow = creature_shadow(t, c.floor);
+            p.shadow_size = float(t.hit_size);
+            p.ambient_share = light_share(t);
             p.cx = c.cell_x();
             p.cy = c.cell_y();
             p.hit.kind = ActorHit::Creature;
@@ -258,6 +291,8 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
                 }
             }
             p.texture = tex_of(t);
+            if (t.category == 4 && !ob.lying) p.shadow = Shadow::Shape;
+            p.ambient_share = light_share(t);
             p.cx = ob.cx;
             p.cy = ob.cy;
             p.hit.kind = ActorHit::Object;

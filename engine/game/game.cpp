@@ -135,7 +135,7 @@ double Game::hero_height() { return terrain_.stand_height(hero_.x, hero_.y, hero
 double default_zoom(int height) { return (std::max)(1.0, std::floor(double(height) / 1000.0)); }
 
 void cell_to_screen(Terrain& t, const View& v, int cx, int cy, double& sx, double& sy) {
-    const double X = 48.0 * (cx - cy), Y = 24.0 * (cx + cy) - t.cell_ground_px(cx, cy);
+    const double X = cell_world_x(cx, cy), Y = cell_world_y(cx, cy) - t.cell_ground_px(cx, cy);
     sx = v.screen_x(X);
     sy = v.screen_y(Y);
 }
@@ -178,7 +178,7 @@ bool screen_to_cell(Terrain& t, const View& v, double sx, double sy, int hero_fl
                     const double ccx = cell_center_units(cx), ccy = cell_center_units(cy);
                     hpx += (t.stand_height(ccx, ccy, f) - t.stand_height(ccx, ccy, 0)) * kModelPixels * kViewCos;
                 }
-                const double X = 48.0 * (cx - cy), Y = 24.0 * (cx + cy) - hpx;
+                const double X = cell_world_x(cx, cy), Y = cell_world_y(cx, cy) - hpx;
                 const double d = std::fabs(wx - X) / 48.0 + std::fabs(wy - Y) / 24.0;
                 if (d <= 1.0) {
                     const int row = cx + cy;

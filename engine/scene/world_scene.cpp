@@ -33,9 +33,6 @@ void diamond_uv(int d, UV out[4]) {
     out[3] = {(base + 50.0f) * s, (row + 48.0f + e) * s};
 }
 
-const float kCornerX[4] = {-48.0f, 0.0f, 48.0f, 0.0f};
-const float kCornerY[4] = {0.0f, -24.0f, 0.0f, 24.0f};
-
 int floor_div(double a, double b) { return int(std::floor(a / b)); }
 int ceil_div(double a, double b) { return int(std::ceil(a / b)); }
 
@@ -52,8 +49,8 @@ WorldScene::Range WorldScene::range_for(const game::View& v, double mx, double m
     const double hw = v.width * 0.5 / v.zoom, hh = v.height * 0.5 / v.zoom;
     const double x0 = v.cam_x - hw - mx, x1 = v.cam_x + hw + mx;
     const double y0 = v.cam_y - hh - my, y1 = v.cam_y + hh + my;
-    g.gd0 = floor_div(y0 - 24 - kHeightReach, 24);
-    g.gd1 = ceil_div(y1 + 24 + kHeightReach, 24);
+    g.gd0 = floor_div(y0 - 48 - kHeightReach, 24);  // Raute der Zeile d: Y = 24 d bis 24 d + 48
+    g.gd1 = ceil_div(y1 + kHeightReach, 24);
     g.gk0 = floor_div(x0 - 48, 48);
     g.gk1 = ceil_div(x1 + 48, 48);
     g.od0 = floor_div(y0 - kReachDown, 24);
@@ -192,8 +189,8 @@ void WorldScene::draw_ground(const CellRef& ref) {
     const double wx = cell_world_x(ref.cx, ref.cy), wy = cell_world_y(ref.cx, ref.cy);
     float xs[4], ys[4];
     for (int i = 0; i < 4; ++i) {
-        xs[i] = sx(wx + kCornerX[i]);
-        ys[i] = sy(wy + kCornerY[i] - c.height[i]);
+        xs[i] = sx(wx + kDiamondX[i]) + kD3d7Pixel;
+        ys[i] = sy(wy + kDiamondY[i] - c.height[i]) + kD3d7Pixel;
     }
     const int cls = classify(xs, ys, 4);
     if (cls == 0) return;
@@ -225,8 +222,8 @@ void WorldScene::draw_floor(const CellRef& ref, const FloorPatch& f) {
     const double wx = cell_world_x(ref.cx, ref.cy), wy = cell_world_y(ref.cx, ref.cy);
     float xs[4], ys[4];
     for (int i = 0; i < 4; ++i) {
-        xs[i] = sx(wx + kCornerX[i]);
-        ys[i] = sy(wy + kCornerY[i] - c.height[i]);
+        xs[i] = sx(wx + kDiamondX[i]) + kD3d7Pixel;
+        ys[i] = sy(wy + kDiamondY[i] - c.height[i]) + kD3d7Pixel;
     }
     const int cls = classify(xs, ys, 4);
     if (cls == 0) return;
@@ -281,8 +278,8 @@ void WorldScene::draw_liquid(const CellRef& ref, double time_s) {
     const double wx = cell_world_x(ref.cx, ref.cy), wy = cell_world_y(ref.cx, ref.cy);
     float xs[4], ys[4];
     for (int i = 0; i < 4; ++i) {
-        xs[i] = sx(wx + kCornerX[i]);
-        ys[i] = sy(wy + kCornerY[i]);
+        xs[i] = sx(wx + kDiamondX[i]) + kD3d7Pixel;
+        ys[i] = sy(wy + kDiamondY[i]) + kD3d7Pixel;
     }
     const int cls = classify(xs, ys, 4);
     if (cls == 0) return;

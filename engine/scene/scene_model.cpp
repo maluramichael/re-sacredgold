@@ -54,26 +54,86 @@ float SceneModel::lowest_z() const {
     return low == FLT_MAX ? 0.0f : low;
 }
 
-void SceneModel::draw_effect_layer(Renderer& r, const TexRef& main) {
-    size_t front = 0;
-    under_.clear();
-    for (size_t i = 0; i + 2 < verts_.size(); i += 3) {
-        const Vertex &a = verts_[i], &b = verts_[i + 1], &c = verts_[i + 2];
-        if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) >= 0) continue;  // Rückseite
-        for (size_t k = 0; k < 3; ++k) {
-            const Vertex v = verts_[i + k];
-            verts_[front++] = v;
-            Vertex u = v;
-            u.u = (v.u - main.u0) / main.su;  // Lage im Seitenatlas zurückrechnen
-            u.v = (v.v - main.v0) / main.sv;
-            u.color = 0xFFFFFFFFu;
-            under_.push_back(u);
+namespace {
+// Schatten liegen hinter allen Modellen (deren z um 0,5 liegt) und vor dem gelöschten Z-Puffer.
+constexpr float kShadowZ = 0.999f;
+}  // namespace
+
+void SceneModel::draw_shadow(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units,
+                             double dir_a, double dir_b) {
+    const float s = float(game::kModelPixels * v.zoom);
+    const float ox = float(v.screen_x(foot_wx)), oy = float(v.screen_y(foot_wy));
+    const float a = float(dir_a), b = float(dir_b), h = float(height_units);
+    const float vs = float(game::kViewSin), vc = float(game::kViewCos);
+    verts_.clear();
+    for (const GrnPass& pass : model_.passes) {
+        if (pass.material < 0 || model_.materials[size_t(pass.material)].texture < 0) continue;  // wie draw
+        const std::vector<Vec3>& pos = skinned_[pass.mesh].positions;
+        for (const GrnPassTriangle& pt : pass.triangles) {
+            for (uint32_t index : model_.meshes[pass.mesh].triangles[pt.triangle].position) {
+                const Vec3 p = pos[index];
+                const float x = a * p.x + b * p.y + 0.5f * p.z, y = b * p.x - a * p.y - 0.5f * p.z;
+                Vertex vx;
+                vx.x = ox + s * x;
+                vx.y = oy - s * (-vs * y + vc * h);
+                vx.z = kShadowZ;
+                vx.color = 0xAA000000u;  // Textur +0x9C (WEATHER_RAIN01): schwarz, Alpha 170 in allen Texeln
+                verts_.push_back(vx);
+            }
         }
     }
-    verts_.resize(front);
     r.set_alpha_test(false, 0x40);
-    if (!under_.empty())
-        r.draw_triangles(effect_layer, under_.data(), int(under_.size()), BlendMode::Alpha, DepthMode::Test);
+    if (!verts_.empty()) r.draw_triangles(0, verts_.data(), int(verts_.size()), BlendMode::Alpha, DepthMode::Once);
+}
+
+void SceneModel::draw_shadow_dots(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units,
+                                  double dir_a, double dir_b, float size, TextureLookup& lookup,
+                                  TexturePages& pages) const {
+    uint32_t index = 0;
+    if (!lookup.locate_index("SHADOWDOT", &index)) return;
+    const TexRef* tr = pages.get(index, false);
+    if (!tr) return;
+    const float s = float(game::kModelPixels * v.zoom);
+    const float ox = float(v.screen_x(foot_wx)), oy = float(v.screen_y(foot_wy));
+    const float a = float(dir_a), b = float(dir_b), h = float(height_units);
+    const float vs = float(game::kViewSin), vc = float(game::kViewCos);
+    // Lage eines Knochens auf dem Boden (x rechts, y zum Betrachter); fehlt er, gilt (fx, fy).
+    auto bone = [&](const char* name, float fx, float fy, float& x, float& y) {
+        x = fx;
+        y = fy;
+        for (size_t i = 0; i < model_.skeleton.size() && i < world_.size(); ++i) {
+            if (model_.skeleton[i].name != name) continue;
+            const Vec3 p = world_[i].transform_point(Vec3{});
+            x = a * p.x + b * p.y;
+            y = b * p.x - a * p.y;
+            return;
+        }
+    };
+    float rx = 0, ry = 0, lx = 0, ly = 0, mx = 0, my = 0;
+    bone("__Root", 0, 0, rx, ry);
+    bone("Bip01 R Foot", rx, ry, mx, my);
+    bone("Bip01 L Foot", rx, ry, lx, ly);
+    // Halbe Seite 0,6 x Größe an der Wurzel, zwei Drittel davon halbwegs zu den Füßen, zwei Drittel davon an ihnen.
+    const float h0 = 0.6f * size, h1 = h0 * 2.0f / 3.0f, h2 = h1 * 2.0f / 3.0f;
+    const float dots[5][3] = {{rx, ry, h0},
+                              {(rx + mx) * 0.5f, (ry + my) * 0.5f, h1},
+                              {(rx + lx) * 0.5f, (ry + ly) * 0.5f, h1},
+                              {mx, my, h2},
+                              {lx, ly, h2}};
+    std::vector<Vertex> quads;
+    for (const auto& d : dots) {
+        Vertex q[4];
+        for (int c = 0; c < 4; ++c) {
+            const float cx = (c & 1) ? 1.0f : -1.0f, cy = (c & 2) ? 1.0f : -1.0f;
+            const float x = d[0] + cx * d[2], y = d[1] + cy * d[2];
+            q[c] = Vertex{ox + s * x, oy - s * (-vs * y + vc * h), kShadowZ, tr->map_u(cx * 0.5f + 0.5f),
+                          tr->map_v(cy * 0.5f + 0.5f), 0x50000000u};
+        }
+        for (int c : {0, 1, 2, 1, 2, 3}) quads.push_back(q[c]);
+    }
+    r.set_filter(TextureFilter::Linear);
+    r.set_alpha_test(false, 0x40);
+    r.draw_triangles(tr->id, quads.data(), int(quads.size()), BlendMode::Alpha, DepthMode::Test);
 }
 
 void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units,
@@ -82,8 +142,9 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
     const float ox = float(v.screen_x(foot_wx)), oy = float(v.screen_y(foot_wy));
     const float a = float(dir_a), b = float(dir_b), h = float(height_units);
     const float vs = float(game::kViewSin), vc = float(game::kViewCos);
-    // Zum Licht hin im Kameraraum (x rechts, y oben, z zum Betrachter), wie engine/model/render.cpp.
-    const Vec3 to_light = normalize(Vec3{-1.0f, 3.0f, 1.0f});
+    // Zum Licht hin im Rahmen der Modelle (x rechts, y zum Betrachter, z oben), siehe scene_model.h.
+    const Vec3 to_light = normalize(Vec3{-1.0f, 1.0f, 3.0f});
+    const float ambient = 0.7f * ambient_share;
     // Ausrichtung ohne Spiegelung (die Modelle sind rechtshändig: x vorn, z oben): lokales x zeigt in die
     // Laufrichtung (a, b) (rechts, zum Betrachter), lokales y = oben x vorn = (b, -a).
     auto rotate = [&](Vec3 p) { return Vec3{a * p.x + b * p.y, b * p.x - a * p.y, p.z}; };
@@ -148,8 +209,7 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
                              ? normalize(rotate(mats[tri.position[c]].transform_vector(mesh.normals[tri.normal[c]])))
                              : Vec3{};
                 if (length(n) < 0.5f) n = face;
-                const Vec3 nc{n.x, -vs * n.y + vc * n.z, vc * n.y + vs * n.z};
-                const float light = (std::min)(1.0f, 0.56f + (std::max)(0.0f, dot(nc, to_light)));
+                const float light = (std::min)(1.0f, ambient + (std::max)(0.0f, dot(n, to_light)));
                 const uint32_t l = uint32_t(light * 255.0f + 0.5f);
                 vx.color = 0xFF000000u | l << 16 | l << 8 | l;
                 verts_.push_back(vx);

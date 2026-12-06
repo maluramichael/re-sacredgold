@@ -51,11 +51,13 @@ const ActorType& ActorTypes::get(int32_t type) {
         t.category = it2.category();
         t.angle = it2.angle();
         t.texture = it2.texture();
+        if (it2.hit_size()) t.hit_size = it2.hit_size();
     }
     if (type > 0) {
         if (const CreatureRecord* c = creatures_.find(uint32_t(type))) {
             t.has_record = true;
             t.creature_class = c->creature_class;
+            t.no_shadow = (c->flags & 0x10) != 0;
             if (c->speed_walk) t.speed_walk = c->speed_walk;
             if (c->speed_run) t.speed_run = c->speed_run;
         }

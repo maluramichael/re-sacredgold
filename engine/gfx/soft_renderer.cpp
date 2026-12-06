@@ -321,7 +321,7 @@ void SoftRenderer::triangle(const Vertex2& va, const Vertex2& vb0, const Vertex2
             float z = 0;
             if (depth != DepthMode::Off) {
                 z = pa->z + l1 * (pb->z - pa->z) + l2 * (pc->z - pa->z);
-                if (z > zrow[px]) continue;
+                if (z > zrow[px] || (depth == DepthMode::Once && z == zrow[px])) continue;
             }
             uint32_t col = pa->color;
             if (!flat_color) {
@@ -347,7 +347,7 @@ void SoftRenderer::triangle(const Vertex2& va, const Vertex2& vb0, const Vertex2
                 src = (src & 0xffffffu) | (mixed_a << 24);
             }
             if (alpha_test_ && (src >> 24) <= alpha_ref_) continue;
-            if (depth == DepthMode::TestWrite) zrow[px] = z;
+            if (depth == DepthMode::TestWrite || depth == DepthMode::Once) zrow[px] = z;
             row[px] = blend_pixel(row[px], src, blend);
         }
     }

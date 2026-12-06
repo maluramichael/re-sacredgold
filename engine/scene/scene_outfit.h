@@ -26,10 +26,10 @@ OutfitSlots worn_slots(const game::HeroInventory& inventory);
 // Modell in models.pak fehlen im Ergebnis.
 std::vector<ScenePiece> load_pieces(ActorModels& models, const std::vector<OutfitPiece>& pieces, double now);
 
-// Zeichnet die Teile eines Trägers, dessen Pose schon steht (nach SceneModel::pose). seconds: Bildzeit der
-// bewegten Zusatzschichten.
+// Zeichnet die Teile eines Trägers, dessen Pose schon steht (nach SceneModel::pose). shadows: jedes Teil wirft vor
+// seinem Modell den Schatten seiner Gestalt wie sein Träger (0x44B230 bei 0x44B82D, nur auf dem Boden).
 void draw_pieces(Renderer& r, const SceneModel& host, const std::vector<ScenePiece>& pieces, const game::View& v,
                  double foot_wx, double foot_wy, double height_units, double dir_a, double dir_b, TextureLookup& lookup,
-                 TexturePages& pages, double seconds);
+                 TexturePages& pages, bool shadows = false);
 
 }  // namespace sacred::scene

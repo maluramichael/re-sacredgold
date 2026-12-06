@@ -79,6 +79,7 @@ void PlayerFigures::collect(const game::View& v, double now, const std::vector<R
             am->static_posed = false;
             m.texture_fallback = texture;
             m.texture_override = -1;  // das Modell wird mit der Welt geteilt
+            m.ambient_share = SceneModel::kShareFigure;
             m.draw(r, v, fx, fy, height, a, b, *lookup, *pages);
         };
         out.push_back(std::move(o));

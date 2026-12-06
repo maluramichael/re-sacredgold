@@ -49,6 +49,8 @@ struct ActorType {
     uint16_t speed_run = 200;   // Creature.pak +0x28 (ohne Satz 200)
     float angle = 0;            // Items.pak +0x57, Blickwinkel beim Erzeugen eines Objekts
     uint32_t texture = 0;       // Items.pak +0x08, texture.pak-Satz des Modells (0 keiner)
+    uint32_t hit_size = 50;     // Items.pak +0x14, 0 heißt 50 (0x428CE0): Größe der Schattenpunkte
+    bool no_shadow = false;     // Creature.pak +0x06 Bit 0x10 (NOSHADOW, 0x426D30)
 };
 
 // Typdaten für Kreaturen und Objekte, zwischengespeichert je Typ.

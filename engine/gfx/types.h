@@ -52,8 +52,9 @@ struct Vertex2 {
 // Mischung mit dem Ziel. Opaque: Quelle ersetzt. Alpha: q * a + z * (1 - a). Additive: z + q * a.
 enum class BlendMode : uint8_t { Opaque, Alpha, Additive };
 
-// Z-Puffer: aus, prüfen (kleiner-gleich) und schreiben, nur prüfen (für durchsichtige Flächen).
-enum class DepthMode : uint8_t { Off, TestWrite, Test };
+// Z-Puffer: aus, prüfen (kleiner-gleich) und schreiben, nur prüfen (für durchsichtige Flächen), echt kleiner
+// prüfen und schreiben (Once: bei gleichem z trifft jedes Pixel nur einmal, wie die Schablone der Schatten).
+enum class DepthMode : uint8_t { Off, TestWrite, Test, Once };
 
 enum class TextureFilter : uint8_t { Point, Linear };
 

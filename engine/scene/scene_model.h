@@ -10,7 +10,9 @@
 //   x-Achse des Modells zeigt in Laufrichtung; "The models": Zustände des Originals (Alphatest 0x40 GREATER,
 //   Alphamischung, Z-Test und Schreiben LESSEQUAL, linearer Filter; Weltmatrix die Einheit, das Modell steht an
 //   seinem Ort); "The models' scale": Eigenmaßstab ModelDesc +0x470; "The models' light": Richtungslicht.
-//   Licht wie engine/model/render.cpp: zum Licht hin (-1, 3, 1)/sqrt(11) im Kameraraum, Umgebung 0,56.
+//   Licht (0x62478C bis 0x624825, 0x631B59 bis 0x631C42): ein weißes Richtungslicht entlang (1, -1, -3)/sqrt(11)
+//   im Rahmen der Modelle (x rechts, y zum Betrachter, z oben), je Ecke min(1, 0,7 s + max(0, N * L)) mit dem
+//   Umgebungsanteil s 0,3 für Figuren (Items.pak +0x2E = 3) und 0,8 für alles andere, bei Tag weiß.
 // Rückseiten werden nicht entfernt (docs/module-model.md: 0,6 % der Dreiecke laufen andersherum), der Z-Puffer
 // genügt.
 #include <cstdint>
@@ -50,6 +52,20 @@ public:
     // Modellrahmen. Texturen über lookup (Name -> texture.pak) und pages.
     void draw(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units, double dir_a,
               double dir_b, TextureLookup& lookup, TexturePages& pages);
+
+    // Schatten der Gestalt in der letzten Pose wie cGranny::renderShadow (0x406FF0): ein Punkt h über dem Boden wandert
+    // um h/2 nach rechts und h/2 vom Betrachter weg auf die Standhöhe, schwarz mit Alpha 170, jedes Pixel nur einmal je
+    // Bild (DepthMode::Once statt Schablone).
+    void draw_shadow(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units, double dir_a,
+                     double dir_b);
+    // Die fünf weichen Punkte (SHADOWDOT) unter Wurzel und Füßen wie 0x407960, die das Original auf einem Stockwerk
+    // statt des Schattens der Gestalt zeichnet. size: Items.pak +0x14 des Typs.
+    void draw_shadow_dots(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units,
+                          double dir_a, double dir_b, float size, TextureLookup& lookup, TexturePages& pages) const;
+
+    // Umgebungsanteil s des Lichts (oben), vor jedem draw zu setzen, weil das Modell geteilt wird.
+    static constexpr float kShareFigure = 0.3f, kShareThing = 0.8f;
+    float ambient_share = kShareThing;
 
     // Bildschirmrahmen des letzten draw (für Tests und den Titel).
     float last_x0 = 0, last_y0 = 0, last_x1 = 0, last_y1 = 0;

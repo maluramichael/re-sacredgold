@@ -99,7 +99,7 @@ Belegt (world_tables_all): `SHADOW_TREE00.TGA` ist texture.pak 14942 (wie docs/0
 
 ## Darstellung
 
-Koordinaten (docs/02 §5.3): globale Zelle `(cx, cy)`, Weltpixel `X = 48 (cx - cy)`, `Y = 24 (cx + cy)` ist die Rautenmitte bei Höhe 0, Ecken links (-48, 0), oben (0, -24), rechts (48, 0), unten (0, 24), jede um ihre Eckhöhe angehoben. Die Kamera ist der Weltpixel in der Bildmitte, Zoom 1 = ein Texel je Pixel.
+Koordinaten (docs/02 §5.3): globale Zelle `(cx, cy)`. In der Ebene der Statics (`X = 48 (cx - cy)`, `Y = 24 (cx + cy)`) liegt dort die obere Ecke der Raute, ihre Mitte 24 Zeilen darunter (siehe "Lage der Rauten"). Ecken um die Mitte links (-48,1875, 0), oben (0, -24,1875), rechts (48,1875, 0), unten (0, 24,1875), jede um ihre Eckhöhe angehoben. Die Kamera ist der Weltpixel in der Bildmitte, Zoom 1 = ein Texel je Pixel.
 
 Ablauf je Bild (docs/re/drawing.md "The rows", "The liquid cells"):
 
@@ -110,7 +110,7 @@ Ablauf je Bild (docs/re/drawing.md "The rows", "The liquid cells"):
 
 Einzelheiten:
 
-- Bodenviereck: Kachel → Blatt und Raute, UV-Tabelle der 18 Rauten aus docs/02 §5.4 (Zeile `d / 2`, Spalte `d % 2`, ungerade Zeilen um 52 versetzt, Zeilenschritt 25, Spaltenschritt 104, Zuschläge 0,512 Texel). Gezeichnet als Streifen links, oben, unten, rechts, also geteilt an der senkrechten Diagonale (vermutet: Eckenreihenfolge v0..v3 aus docs/02 §5.3/§5.4 als `D3DPT_TRIANGLESTRIP`). Farbe Texel mal Ecklicht, deckend. Das Original nimmt ±48,2/±24,2 gegen Lücken; hier genaue ±48/±24 mit Füllregel, belegt ohne Lücken und Doppelpixel (world_raster_diamonds, Magenta-Probe in world_start_sector an vier Stellen und über Sektorgrenzen).
+- Bodenviereck: Kachel → Blatt und Raute, UV-Tabelle der 18 Rauten aus docs/02 §5.4 (Zeile `d / 2`, Spalte `d % 2`, ungerade Zeilen um 52 versetzt, Zeilenschritt 25, Spaltenschritt 104, Zuschläge 0,512 Texel). Gezeichnet als Streifen links, oben, unten, rechts, also geteilt an der senkrechten Diagonale (belegt am Orakel, "Lage der Rauten"). Farbe Texel mal Ecklicht, deckend.
 - Bodenauflage: gleiches Viereck, Farbe der Bildkachel mal Ecklicht, Alpha aus der Maskenkachel an deren eigener Raute; ohne Maske Alpha der Bildkachel (openheilig `floor.pak`, docs/02 §5.6 Punkt 3).
 - Flüssigkeit: Material nach Natur aus keyx, Bild aus der Uhr (alle Bilder in 2.048 ms), ein Bild über 4 × 4 Zellen, Oberfläche flach auf Höhe 0, Eckalpha = Betthöhe mal Materialfaktor auf 0..255, weiß (docs/re/liquids.md). Die zweite Lage der klaren Wasser (`DETAILLEVEL` 2) fehlt.
 - Listen (docs/02 §6.1): Typbit 0x4 → Liste 0, wenn Miniatur oder Maske 1, sonst Liste 2; Typbit 0x800000 → Liste 4; sonst Liste 3. Liste 1 = eigene Schatten (Typbit 0x10000, ohne Flag 0x800, Maske 1); ein Sprite mit Schattentyp und Maske ≥ 2 bekommt den Schatten unmittelbar vor sich. Belegt im Startsektor (world_start_sector): Liste 0 442 Statics (186 Miniaturen), Liste 2 5, Liste 4 3, 267 Statics mit Schattentyp, alles wie docs/02 §6.1 und docs/re/drawing.md.
@@ -120,6 +120,24 @@ Einzelheiten:
 - Schatten: Zelle des Atlas `SHADOW_TREE00` (16 × 16), Viereck aus Fuß, Form und Größe des Typs, weiß mit Alpha 255 (Tag) (docs/re/drawing.md "The statics' shadows").
 
 Leistung (world_start_sector, 1280 × 720 vor der Kapelle, Zoom 1, Texturen im Speicher): 0,06 s je Bild, davon etwa 0,011 s Boden, 0,029 s Auflagen (1.094 Stück), 0,02 s Statics. Der erste Aufbau eines Sektors (Entpacken, Ketten lesen) liegt im Millisekundenbereich; alle 6.050 Sektoren samt Ketten prüft der Test in 2,5 s.
+
+## Lage der Rauten (06.12.2026, gegen das Orakel, Karte 3413)
+
+Verglichen wurde die Kapelle am Start in 1024x768 (Lauf `s6-gog`, `docs/slice.md`).
+
+- Boden, Auflagen und Flüssigkeiten lagen 24 Zeilen zu hoch, ebenso alle Figuren und Objekte gegenüber den Statics. Die Welteinheiten werden deshalb ohne Verschiebung abgebildet (`Y = 24 (gx + gy)`), die Mitte der Raute liegt bei `24 (cx + cy) + 24`. Gemessen am Pflaster: 48 bis 59 % abweichende Pixel vorher, 11 bis 17 % danach, mit den beiden Punkten darunter unter 2 %.
+- Eckversatz des Originals ±48,2 / ±24,2 (belegt, `0x624A00`, Konstanten `0x8920C4` bis `0x8920D0`). Hier auf das Raster von 1/16 Pixel gerundet (48,1875 / 24,1875), damit Direct3D 9 und der Software-Renderer dieselben Pixel treffen.
+- Direct3D 7 tastet an den ganzzahligen Bildpunkten ab, unsere Renderer in der Pixelmitte. Die Rauten bekommen das halbe Pixel dazu.
+- Teilung an der senkrechten Diagonale: die waagerechte Teilung wich am Pflaster deutlich stärker ab (9,9 und 12,5 % gegen 5,1 %).
+
+Offen: Sprites tastet das Original genau auf Texelgrenzen ab. Welcher Texel dort gewinnt, hängt vom Rasterer ab (hier Mesa llvmpipe); einzelne Sprite-Stücke sitzen im Orakel deshalb eine Zeile tiefer.
+
+## Kamera (06.12.2026, Karte 3413)
+
+`game::OriginalCamera` (`game/coords.h`), im Original-Modus statt der eigenen Kamera.
+
+- Ziel: Punkt des Helden samt Standhöhe, auf ganze Pixel abgeschnitten, in der Bildmitte. Die Lage des Helden ist im Original ganzzahlig. Belegt durch Lesen des Speichers im Orakel: Held `(173688, 134781)` (Objekt `+0x1C`, `+0x20`), Standhöhe `+0xF0` = 0, Punkt der Weltansicht (Objekt mit der vtable `0x8920F8`, `+0x14`, `+0x18`) `(34799, 137951)`.
+- Folge (übernommen, `0x610380`, OpenSacred `docs/re/drawing.md` "The view's point"): je Bild den halben Weg, zur Null hin abgeschnitten, über 256 Pixel sofort. Nach zwei Gängen im Orakel stand die Ansicht je ein Pixel vor dem Ziel, auf der Seite, von der sie kam.
 
 ## Prüfansicht
 
@@ -140,7 +158,7 @@ Bilder unter dem Bilderordner, aufgenommen mit `-shot <datei.bmp> -shot-at 3`, m
 ## Vermutet
 
 - Höhenrichtung (positiv = nach oben auf dem Bildschirm) und 1 Einheit = 1 Pixel: docs/02 §5.3, im Bild stimmig, nicht an der Exe geprüft.
-- Teilung des Bodenvierecks an der senkrechten Diagonale (Streifen v0..v3). Bei Zellen mit vier verschiedenen Eckhöhen hängt das Bild davon ab.
+- Flüssigkeiten bekommen denselben Eckversatz und das halbe Pixel wie der Boden; an Wasser ist das nicht mit dem Orakel verglichen.
 - Flüssigkeiten: u entlang x, v entlang y (docs/re/liquids.md sagt selbst "not verified").
 - Miniaturen mit Bildfolge zeigen Bild 0; Takt und Bildzahl (`+0x31`, `+0x32`) sind nicht umgesetzt.
 - Bildkachel 0 einer Bodenauflage wird gezeichnet wie jede andere Kachel (3.369 Auflagen, gehäuft in den Sektoren 34..35, 83..84, einer Mine). Ob das Original 0 als "keine" behandelt, ist offen; ohne sie fehlen dort helle Streifen neben den Gleisen.

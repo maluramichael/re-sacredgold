@@ -184,6 +184,7 @@ private:
     std::unique_ptr<interact::Interaction> interact_;
     std::unique_ptr<hud::HeroItemSink> item_sink_;  // Ablage der Interaktion im Inventar des Helden
     InteractView interact_view_;
+    game::OriginalCamera original_camera_;
     CombatView combat_view_;     // Kampf: Klick auf Gegner, Töne, Schadenszahlen (docs/module-combat.md)
     bool attack_press_ = false;  // der laufende Druck hat einen Angriff begonnen (gehalten: weiter zuschlagen)
     InteractHover hover_;
@@ -523,6 +524,7 @@ bool GameShell::loading_step() {
             if (session_->load_step()) load_phase_ = 2;
             break;
         case 2: {
+            original_camera_.reset();
             scene_ = std::make_unique<scene::WorldScene>(*r_, *world_, session_->store(), *pages_, streamer_.get());
             game::GameSession* s = session_.get();
             scene_->building_state = [s](uint32_t bi) { return s->game().building_state(bi); };
@@ -868,9 +870,11 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     if (follow_) {
         view_.cam_x = foot_x;
         view_.cam_y = foot_y - (g.hero_height() + 50.0) * game::kModelPixels * game::kViewCos;
-        // Im Original-Modus sitzt der Held 109 Bildzeilen höher: gemessen im Orakel (slice1a p06-traum) liegt dieselbe
-        // Welt dort um genau 109 Zeilen weiter oben (Abgleich von Dach und Regalen, Versatz in x 0).
-        if (original_) view_.cam_y += 109.0 / view_.zoom;
+        if (original_) {  // Kamera wie das Original (game/coords.h OriginalCamera)
+            original_camera_.follow(hero.x, hero.y, g.hero_height());
+            view_.cam_x = original_camera_.x;
+            view_.cam_y = original_camera_.y;
+        }
     }
     if (!draw_) return;  // Zeitraffer
     std::vector<scene::SceneObject> objects;

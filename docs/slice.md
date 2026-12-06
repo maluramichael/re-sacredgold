@@ -16,6 +16,14 @@ Stand 06.12.2026. Gehört zu Schritt S0 in `docs/plan.md` (Karte 3407). Das Orak
 
 Rechner und Pfade stehen in `.local/machine.json` (Vorlage `tools/machine.example.json`): `oracle_host` (ssh-Ziel eines Rechners mit Docker oder `wsl:<Distribution>`), `oracle_dir` (Arbeitsordner dort unter `~`), `oracle_source` (Ordner mit dem eigenen GOG-Installer auf diesem Rechner). Einmalig `pwsh -File tools/oracle.ps1 -Setup`: baut das Image und entpackt das Spiel mit innoextract nach `<oracle_dir>/game/app`, wo es im Container nur gelesen wird.
 
+Ohne `Settings.cfg` läuft das Spiel mit seinen Vorgaben und zeichnet in 16 Bit (die Bilder von `slice1a` haben 32 Stufen in Rot und Blau, 64 in Grün). Mit `-Settings .local/game/__support/app/Settings.cfg` läuft es wie die GOG-Installation: 32 Bit, `DETAILLEVEL` 2. Der Vergleich der ersten Spielszene nimmt diesen Lauf:
+
+`pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/s6.txt -Name s6-gog -Settings .local/game/__support/app/Settings.cfg`
+
+Er legt `p06-traum`, `p09-kapelle`, `p10-ruhe`, `p11-gelaufen` und `p12-draussen` ab; `sacred_test` prüft `p09-kapelle` (`scene_chapel_vs_oracle`).
+
+**Speicher lesen** (06.12.2026): bei einem stehenden Lauf (`live`) liest `docker exec --privileged -u 0 sg-oracle perl <skript> <pid>` aus `/proc/<pid>/mem`; ohne `--privileged` verweigert der Kern den Zugriff. Gefunden: Weltansicht über ihre vtable `0x8920F8` (Punkt `+0x14`, `+0x18`), Objekte über ihre Lage (`+0x1C`, `+0x20`, Stockwerk `+0x2C`, Höhe `+0xF0`).
+
 Ein Lauf: `pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/slice1.txt`, Dauer rund 5 min (die Filme laufen ganz). Ergebnis: `pNN-*.png` und `log.txt` (Millisekunden seit dem Start von `Sacred.exe` je Befehl).
 
 Mit `wsl:` kopiert `-Setup` das schon entpackte Spiel aus `.local/game` in die Distribution statt den Installer zu entpacken. Szenarien dürfen Windows-Zeilenenden haben. Für Erkundung von Hand: Szenario `menu-live.txt` bleibt im Hauptmenü stehen, weiter mit `wsl -d <Distribution> --exec docker exec -e DISPLAY=:1 sg-oracle xdotool ...` und `import -window root`.
@@ -63,7 +71,7 @@ Zwei Läufe hintereinander (`slice1a`, `slice1b`), verglichen mit `tools/oracle_
 
 - **Überspringen.** Filme fragen die Tasten mit `GetAsyncKeyState` einmal je Bild ab (`0x6A11DD`, `docs/module-video.md`); ein kurzer Druck per `xdotool key` oder `click` fällt dazwischen und wirkt nicht. Gehalten (`hold Escape 0.3`, `press x y 0.3`) wirkt er: Esc bricht ASCARON nach rund 1,3 s ab, ein Linksklick OEM sofort (Szenario `logo-skip.txt`, 06.12.2026). Das Intro wird ebenso übersprungen, sobald S5 es braucht; `slice1.txt` lässt es ganz laufen.
 - **Grenze des Orakels.** Das Bild entsteht über wined3d und Mesa llvmpipe, nicht über einen Windows-Treiber. Filterung, Rundung beim Mischen und die Farbtiefe können vom Original auf echter Hardware abweichen. Wo ein Vergleich daran scheitert, wird das an der Exe geklärt und hier vermerkt.
-- **Zustand aus dem Speicher.** Für S6 bis S10 (Position, Werte, Inventar) liest das Orakel später den Speicher von `Sacred.exe` (unter Wine ein Linux-Prozess, `/proc/<pid>/mem`), Adressen aus Ghidra.
-- **Farbtiefe.** Xvfb läuft mit 24 Bit, das Spiel wählt ohne `Settings.cfg` seine Vorgabe; welche Tiefe es intern nutzt, ist nicht geprüft. Ein Lauf mit 16 Bit (Xvfb `1024x768x16`, ohne virtuellen Desktop) zeigte dasselbe Menü; verglichen wurden die beiden nicht.
+- **Zustand aus dem Speicher.** Lage und Kamera am Start sind gelesen (oben) und werden von `scene_chapel_vs_oracle` geprüft; Werte und Inventar für S6 bis S10 fehlen noch.
+- **Farbtiefe.** Xvfb läuft mit 24 Bit; das Spiel wählt ohne `Settings.cfg` 16 Bit, mit der GOG-Datei 32 Bit (belegt an den Farbstufen der Bilder, 06.12.2026).
 - **Ton.** Das Tongerät im Container verwirft alles; Musik und Geräusche des Originals werden nicht aufgenommen. Möglich wäre ein ALSA-Gerät vom Typ `file`, das den Ton als WAV schreibt (für S2, Musik im Menü).
-- **Farbtiefe vor S2 festlegen:** das Original einmal über "Quit" beenden lassen, damit es `Settings.cfg` schreibt, und den Wert lesen.
+

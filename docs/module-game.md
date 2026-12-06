@@ -27,7 +27,7 @@ Stand 05.12.2026, GOG 2.28 (`.local/game`). Das Paket setzt die Welt aus `engine
 ## Koordinaten
 
 - Welteinheiten: eine Zelle hat die Seite 53,66563 (übernommen, `0x892044`, = √(48² + 24²)); Zelle = Einheiten / 53,66563 abgeschnitten (`0x6224E0`). Geschwindigkeiten sind Einheiten je Sekunde (übernommen, `docs/re/movement.md` "The speed", dort im Original gemessen).
-- Weltpixel wie `engine/world`: Rautenmitte der Zelle (cx, cy) bei X = 48 (cx − cy), Y = 24 (cx + cy). Für einen Punkt g = Einheiten / 53,66563 gilt X = 48 (gx − gy), Y = 24 (gx + gy) − 24. Die Matrix ist die des Originals (übernommen, `0x622580`, `0x6225B0`), die Verschiebung um 24 ist unsere Festlegung, damit die Zellmitte auf der Rautenmitte liegt (belegt: `game_coords`).
+- Weltpixel wie `engine/world`: für einen Punkt g = Einheiten / 53,66563 gilt X = 48 (gx − gy), Y = 24 (gx + gy), die Matrix des Originals (übernommen, `0x622580`, `0x6225B0`) ohne Verschiebung, in derselben Ebene wie die Statics. Die Mitte der Zelle liegt bei Y = 24 (cx + cy) + 24 (belegt am Orakel, `docs/module-world.md` "Lage der Rauten"; `game_coords`).
 - Modelle (übernommen, `docs/re/drawing.md` "Depth"): orthografisch `ortho(±267, ±200, −600, 2500)` für 1024 x 768, also 1,92 Pixel je Modelleinheit bei Zoom 1, Blick unter atan(1/2) von oben. Modellrahmen x rechts, y zum Betrachter, z oben; eine Einheit nach oben sind 1,717 Pixel, eine zum Betrachter 0,859 Pixel nach unten.
 - Ausrichtung (übernommen, "The models' turn", `0x44DBF0`): Richtung im Raster über den Bildschirm zurück in den Modellrahmen, normiert zu (a, b); die x-Achse des Modells zeigt in die Laufrichtung. Das Original setzt die Zeilen (a, b, 0), (−b, a, 0), (0, 0, 1); wir nehmen für die y-Achse (b, −a) (oben × vorn), damit das rechtshändige Granny-Modell im linkshändigen Modellrahmen nicht gespiegelt erscheint. Vermutet; OpenSacred berichtet, dass die Spiegelung im Original auf dem Bildschirm nicht sichtbar wird. Geprüft an Bildern: Laufen vom Betrachter weg zeigt den Rücken, zu ihm hin die Vorderseite.
 - Standhöhe (übernommen, "The height", `0x636520`, `0x636310`): zweite Eckhöhen (`+0x18`) mal 2,5 Modelleinheiten, linear im Dreieck aus Rautenmitte und der Seite zum Punkt, plus Stockwerk `+0x33` mal 28 ab Stockwerk 2. Belegt (`game_terrain`): erste Eckhöhe / zweite im Median 5,0 über 5.212 Ecken der Sektoren 50,39 und 50,40, gegenüber 2,5 · 1,717 = 4,29 Pixel je Einheit; die Füße stehen also auf Hängen bis etwa 15 % tiefer als der gezeichnete Boden, wie im Original zu erwarten.
@@ -98,7 +98,9 @@ Nach `0x616AD0` (übernommen, "The cursor's point"): ab der Zelle des Weltpunkts
 - Sprites: Punktfilter, Alphatest > 0x40 (neue Renderer-Funktion `set_alpha_test`), Alphamischung (übernommen, "Blending").
 - Miniaturen, Schatten, Flüssigkeiten wie `engine/world`.
 - Bewegliche Objekte (der Held) als Eintrag in Liste 3 nach den Statics ihrer Zelle (übernommen, "The models": "a model is drawn after every sprite of an earlier row and of an earlier cell of its row, and after its cell's statics"). Statics zeichnen ohne Tiefe; was danach kommt, liegt über dem Helden. So verdecken Häuser und Bäume späterer Zeilen den Helden, ganz wie im Original. Belegt (`game_occlusion`): auf freiem Platz (3237, 2527) 100 % von 2.589 Heldenpixeln sichtbar, hinter den Birken bei 3264,2520 nur 22 %.
-- Modell (`SceneModel`): Pose und Skinning mit `pose_world` und `blend_matrix` aus `engine/model`, Projektion wie oben, Z = 0,5 − (Abstand zum Betrachter) / 4000 nur gegen sich selbst, Licht wie `engine/model/render.cpp` (zum Licht (−1, 3, 1)/√11, Umgebung 0,56), Alphatest 0x40, Alphamischung, linearer Filter, keine Rückseitenentfernung (übernommen, "The models"; `docs/module-model.md`). Texturen der Modelle als Einzeltexturen (Bilinearfilter ohne Nähte zu Nachbarplätzen).
+- Modell (`SceneModel`): Pose und Skinning mit `pose_world` und `blend_matrix` aus `engine/model`, Projektion wie oben, Z = 0,5 − (Abstand zum Betrachter) / 4000 nur gegen sich selbst, Alphatest 0x40, Alphamischung, linearer Filter, keine Rückseitenentfernung (übernommen, "The models"; `docs/module-model.md`). Texturen der Modelle als Einzeltexturen (Bilinearfilter ohne Nähte zu Nachbarplätzen).
+- Licht der Modelle (belegt, `0x62478C` bis `0x624825` und `0x631B59` bis `0x631C42`): ein weißes Richtungslicht entlang (1, −1, −3)/√11 im Rahmen der Modelle, je Ecke min(1, 0,7 s + max(0, N·L)) mit s = 0,3 für Typen der Kategorie 3 (`Items.pak +0x2E`) und 0,8 für alles andere. Bei Tag ist die Farbe weiß; Nacht und Verliese fehlen.
+- Schatten der Modelle (belegt, `0x44B230`, `0x406FF0`, `0x407960`, `0x5C97B0`): Kreaturen auf dem Boden werfen den Schatten ihrer Gestalt samt Waffen (Punkt h über dem Boden wandert um h/2 nach rechts und h/2 nach hinten, schwarz mit Alpha 170, jedes Pixel einmal je Bild über `DepthMode::Once` statt Schablone). Auf einem Stockwerk eines Gebäudes (Objekt `+0x2C` gesetzt) stattdessen fünf weiche Punkte `SHADOWDOT.TGA` unter Wurzel und Füßen (halbe Seite 0,6 · `Items.pak +0x14`, Farbe `0x50000000`). Behälter der Kategorie 4 werfen immer den Schatten ihrer Gestalt. Kreaturen mit dem Flag NOSHADOW keinen. Im Orakel: Punkte unter der Seraphim in der Kapelle, Gestalt draußen und an der Truhe.
 - Filter: das Original filtert Boden und Miniaturen über Zoom 1,2 linear. Vergrößert zeigt das Nähte zwischen den Rauten (Nachbartexel im Blatt und in der Seite); Vorgabe deshalb überall Punktfilter (gleich dem Software-Bild), `-linear 1.2` stellt das Original ein.
 
 ### Texturen
@@ -164,14 +166,14 @@ Quellen: die acht Shop-Bilder von Steam (https://store.steampowered.com/app/1232
 |---|---|
 | Größe des Helden gegenüber der Welt | stimmig, nicht genau messbar: im Original (VRN2OlSrp4s bei 1:40, Vorgabezoom, 1024x768) ist die Waldelfe etwa 125 Pixel hoch, in der Engine die Seraphim bei Zoom 1 in 1024x768 etwa 137 Pixel samt Haarhörnern. Gleiche Klasse an gleicher Stelle fehlt; weiter vermutet |
 | Kamera und Zoom bei 1024x768 | stimmig: die Spielbilder des Videos zeigen Kacheln und Sprites ohne Vergrößerung wie Zoom 1 der Engine; die Steam-Bilder sind nah herangezoomt (Figur etwa 300 Pixel hoch) und taugen dafür nicht |
-| Licht und Farben des Bodens | offen: kein Bild des Originals an derselben Stelle wie ein Bild der Engine |
-| Schatten der Figur | belegt durch die Steam-Bilder 3572 und 3579: die Figur wirft einen dunklen, klar umrissenen Schatten ihrer Gestalt, der von den Füßen nach rechts und etwas nach oben fällt (Licht von links vorn). Fehlt in der Engine (offen, siehe unten) |
+| Licht und Farben des Bodens | erledigt (06.12.2026): bei Tag weiß, Mittelwerte der Kapelle gleich dem Orakel auf 0,1 (Lauf `s6-gog`) |
+| Schatten der Figur | erledigt (06.12.2026), siehe "Darstellung über den Renderer" |
 | Leiste unten (für später) | am Steam-Bild 3573 abgelesen (etwa auf 5 Pixel): Leiste mittig um Spalte 512 von etwa 300 bis 724, unterer Rand auf Zeile 768; großer Ring um (512, 712), fünf kleine Fassungen im Bogen darüber (Zeilen 655 bis 690, Spalten 450 bis 575), Kugeln links um (360, 722) und rechts um (672, 722), mit Gürtelplätzen weitere Kugeln bis Spalte 265 bzw. 770 (Bild 3572). Bildnis des Helden oben rechts im roten Ring um (975, 70), Halbmesser etwa 42, darunter ein grüner Balken (Spalten 942 bis 1012, Zeilen 126 bis 131), links davon ein Knopf "+" um (913, 25). Die Leiste des ersten Sacred 1.0 hatte mehr Fassungen (PC-Games-Galerie https://www.pcgames.de/Sacred-Spiel-31275/Tests/Sacred-287980/galerie/395104/, 1280x960) |
 
 ## Vermutet
 
 - Ausrichtung der Modelle ohne die Spiegelung der Zeilen des Originals (siehe Koordinaten).
-- Verschiebung der Weltpixel um 24 gegenüber dem Original (Zellmitte = Rautenmitte von engine/world).
+- Reihenfolge der Schatten gegen andere Modelle: unsere liegen hinter allen Modellen (Z nahe 1), das Original prüft gegen den Tiefenpuffer der Modelle.
 - Wegsuche A* statt der Generationen des Originals (im Original-Modus die Suche der Exe, siehe "Wegsuche des Originals" mit ihren Annahmen).
 - Türen gelten als offen, solange die Skript-Auslöser fehlen.
 - Bewegung der Klasse 0 statt der Klasse der Startklinge.
@@ -179,7 +181,8 @@ Quellen: die acht Shop-Bilder von Steam (https://store.steampowered.com/app/1232
 
 ## Offene Punkte
 
-- Schatten der Modelle (`docs/re/drawing.md` "The models' shadows"), Ausblenden der Bäume um den Helden ("The trees about the heroes"), Fußspuren ("The footprints") fehlen. Ein Held direkt hinter einem Haus ist deshalb ganz verdeckt.
+- Ausblenden der Bäume um den Helden (`docs/re/drawing.md` "The trees about the heroes"), Fußspuren ("The footprints") fehlen. Ein Held direkt hinter einem Haus ist deshalb ganz verdeckt.
+- Nacht, Verliese und die Lichtquellen der Welt (`docs/re/daynight.md`), die Partikel der Feuerschalen.
 - Überblenden zwischen Stehen und Laufen, Weiterlaufen am Ziel für ein bis zwei Takte, Waffe in der Hand.
 - Obere Stockwerke mit Tiefe (Typbit `0x200`, `+0x33`, "Depth") und Treppen sind im Code, aber nicht an einem Gebäude mit zwei Stockwerken geprüft; das Kloster hat nur eines.
 - Skript-Auslöser für Türen (`TriggerPatch`) und `bin/treppe.bin` für Klicks vor Treppen.

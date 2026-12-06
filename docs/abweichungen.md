@@ -36,7 +36,7 @@ Entscheidung(06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, W
 
 **Sieht anders aus als im Original**
 - Der Held trägt seine Ausrüstung seit 06.12.2026 (module-model), steht aber auch bewaffnet in der Haltung ohne Waffe; Kreaturen und andere Spieler tragen nichts. In der Heldenwahl sind die dunklen Farben noch zu schwach.
-- Figuren werfen keinen Schatten (das Original: klar umrissener Schatten nach rechts oben).
+- Schatten der Figuren seit 06.12.2026 (module-game); Kompass ohne Questziel, am Bildnis fehlt der Knopf "+", im Waffenplatz ein kleineres, beleuchtetes Bild statt des Modells im Maßstab (S6).
 - Bäume vor dem Helden werden nicht ausgeblendet.
 - 26 Modelle mit eingebetteten Bink-Texturen (u. a. Zombies, Bürgerinnen, Bauern) erscheinen untexturiert.
 - Gegenstände am Boden liegen sofort (kein Wurfbogen) und funkeln nicht; ihr Namensschild steht immer da.
@@ -67,7 +67,7 @@ Entscheidung(06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, W
 - Beute liegt 5 bis 25 Einheiten um die Leiche; Heimatpunkt ist die Startzelle.
 - Behälterinhalt: Kategorie, Typ und Stufe der Gegenstände.
 - Takt 132 der Startklinge für alle Klassen; Bewegung der Klasse 0.
-- Weltpixel um 24 verschoben, Höhenrichtung, Teilung des Bodenvierecks.
+- Höhenrichtung des Bodens.
 - Punktfilter überall (das Original filtert linear bei Zoom > 1,2 und für Schatten).
 
 ## 4. Noch nicht geprüft
