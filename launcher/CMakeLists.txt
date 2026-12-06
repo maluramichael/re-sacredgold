@@ -8,6 +8,8 @@ add_library(sacred_launcher_logic STATIC controls.cpp controls.h resource.h laun
 target_include_directories(sacred_launcher_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(sacred_launcher_logic PUBLIC sacred_engine)
 
+# Das Manifest bindet launcher.rc ein; ohne diese Angabe bettet CMake es unter Ninja (tools/check.ps1) ein zweites Mal ein.
+set_source_files_properties(launcher.manifest PROPERTIES HEADER_FILE_ONLY ON)
 add_executable(re_sacredgold_launcher WIN32 main.cpp launcher.rc resource.h launcher.manifest)
 set_target_properties(re_sacredgold_launcher PROPERTIES OUTPUT_NAME re-sacredgold-launcher
                       LINK_FLAGS "/SUBSYSTEM:WINDOWS,5.01 /MANIFEST:NO /LARGEADDRESSAWARE")

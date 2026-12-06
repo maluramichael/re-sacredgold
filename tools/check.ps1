@@ -18,7 +18,7 @@ Set-Location $repo
 # Projekt
 $Arch = "x86"
 $Folders = "engine|app|launcher|setup|master_server|tests|common"   # eigener Code
-$TestExe = "tests/sacred_test.exe"     # relativ zum Build-Ordner
+$TestExe = ".local/bin-{0}/sacred_test.exe"   # {0} = asan oder leak (tests/CMakeLists.txt)
 $DataDir = ".local/game"               # Spielordner; nur mit -Full, sonst laufen die Tests ohne Spieldaten
 if (-not (Test-Path $DataDir)) { $DataDir = Join-Path (Get-MainWorktree $repo) ".local/game" }   # Worktrees
 $BackgroundEnv = "SACRED_BACKGROUND"   # Abschnitt 18
@@ -68,7 +68,8 @@ function Invoke-Tests([string]$mode) {
 		# Höchstens zwei schwere Builds gleichzeitig auf dem Rechner (HANDBUCH.md Abschnitt 1).
 		$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
 		$null = $gate.WaitOne()
-		try { & $script:cmakeExe --build $dir -j 4 | Out-Host; $built = $LASTEXITCODE }
+		# -k 0: alle Fehler eines Laufs zeigen, nicht nur den ersten.
+		try { & $script:cmakeExe --build $dir -j 4 -- -k 0 | Out-Host; $built = $LASTEXITCODE }
 		finally { $null = $gate.Release(); $gate.Dispose() }
 		if ($built -ne 0) { throw "Build ($mode) fehlgeschlagen" }
 		Set-Item "env:$BackgroundEnv" "1"
@@ -76,7 +77,7 @@ function Invoke-Tests([string]$mode) {
 		$data = $DataDir
 		if (-not $Full) { $data = ".local/build-check/ohne-daten"; New-Item -ItemType Directory -Force $data | Out-Null }
 		$watch = [Diagnostics.Stopwatch]::StartNew()
-		& "$dir/$TestExe" $data | Out-Host
+		& (Join-Path $repo ($TestExe -f $mode)) $data | Out-Host
 		$code = $LASTEXITCODE
 		Write-Host ("Tests ($mode): {0:n0} s" -f $watch.Elapsed.TotalSeconds)
 		if ($code -ne 0) { throw "Tests ($mode) fehlgeschlagen, Exitcode $code" }

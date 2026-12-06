@@ -10,6 +10,8 @@ target_link_libraries(sacred_setup_check PUBLIC advapi32)
 # 2000: Engine (re-sacredgold.exe), 2001: Launcher (re-sacredgold-launcher.exe, launcher/, docs/launcher.md).
 file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc"
      CONTENT "2000 RCDATA \"$<TARGET_FILE:sacred>\"\n2001 RCDATA \"$<TARGET_FILE:re_sacredgold_launcher>\"\n")
+# Wie im Launcher: das Manifest kommt aus setup.rc, nicht zusätzlich von CMake.
+set_source_files_properties(setup.manifest PROPERTIES HEADER_FILE_ONLY ON)
 add_executable(re_sacredgold_setup WIN32 setup.cpp setup.rc resource.h setup.manifest
                "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc")
 add_dependencies(re_sacredgold_setup sacred re_sacredgold_launcher)
