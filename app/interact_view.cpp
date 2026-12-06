@@ -160,10 +160,10 @@ void InteractView::draw_window(Ui& ui, interact::Interaction& in, game::GameSess
     if (!name.empty()) {
         TextStyle ns = st;
         ns.color = kNameColor;
-        ui.text(name, ns, box.x + 8.0f, y);
+        ui.text(name, ns, box.x + 5.0f, y);
         y += name_h;
     }
-    const RectF tl = ui.screen(RectF{box.x + 8.0f, y, text_w, 1});
+    const RectF tl = ui.screen(RectF{box.x + 5.0f, y, text_w, 1});
     TextStyle bodyst = st;
     bodyst.color = kBodyColor;
     ui.painter().draw_lines(ui.renderer(), lines, bodyst, sc, tl.x, tl.y, kLine * sc, text_w * sc, true);
