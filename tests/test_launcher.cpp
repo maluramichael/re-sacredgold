@@ -206,8 +206,6 @@ const NoControl kNoControl[] = {
     {"-preview", "startet eine Prüfansicht der Pakete statt des Spiels"},
     {"-ini", "andere Einstellungsdatei für Testläufe; der Launcher schreibt selbst die sacred.ini neben sich"},
 };
-// Im Launcher schon angeboten, in der Engine gerade im Bau (Karte 3459).
-const char* const kAnnounced[] = {"-turbo", "-load", "-tp"};
 
 std::vector<std::string> without_control(const std::set<std::string>& found) {
     std::vector<std::string> out;
@@ -305,9 +303,7 @@ SACRED_TEST(launcher_switch_controls) {
 
     std::vector<std::string> stale;
     for (const SwitchControl& c : switch_controls()) {
-        bool announced = false;
-        for (const char* a : kAnnounced) announced = announced || std::string(a) == c.name;
-        if (!found.count(c.name) && !announced) stale.push_back(c.name);
+        if (!found.count(c.name)) stale.push_back(c.name);
     }
     for (const SwitchAlias& a : switch_aliases())
         if (!found.count(a.name)) stale.push_back(a.name);
