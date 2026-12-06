@@ -95,7 +95,8 @@ foreach ($step in $steps) {
 			$bad = $false
 			for ($i = 0; $i -lt $sources.Count; $i += 50) {
 				$batch = $sources[$i..([Math]::Min($i + 49, $sources.Count - 1))]
-				if ($Fix) { & "$llvm\clang-format.exe" -i @batch } else { & "$llvm\clang-format.exe" --dry-run --Werror @batch }
+				# -Fix zweimal: nachgestellte Kommentare hinter aufgebrochenen Einzeilern sitzen erst beim zweiten Mal richtig.
+				if ($Fix) { & "$llvm\clang-format.exe" -i @batch; & "$llvm\clang-format.exe" -i @batch } else { & "$llvm\clang-format.exe" --dry-run --Werror @batch }
 				if ($LASTEXITCODE -ne 0) { $bad = $true }
 			}
 			if ($bad) { throw "Format weicht ab: pwsh -File tools/check.ps1 -Fix" }
