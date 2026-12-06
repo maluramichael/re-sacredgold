@@ -281,6 +281,7 @@ void GameShell::open_frontend() {
     hud_images_->load(*tex_, *r_);
     item_pictures_ = std::make_unique<hud::ItemPictures>(*models_, *lookup_, *gd_);
     hud_.set_images(hud_images_.get());
+    interact_view_.set_images(hud_images_.get());
     hud_.set_pictures(item_pictures_.get());
     soundtrack_.set_music_volume(float(settings_.music_volume) / 100.0f);
     soundtrack_.set_effects_volume(float(settings_.opt.sfx_volume) / 128.0f);  // Regler / 128 wie beim Start (0x817230)

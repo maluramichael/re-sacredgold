@@ -31,24 +31,30 @@ inline bool top_left(const FixedPoint& a, const FixedPoint& b) {
 
 inline uint32_t channel(uint32_t c, int shift) { return (c >> shift) & 255u; }
 
-inline uint32_t sample_point(const Image& img, float u, float v) {
-    int x = int(std::floor(u * float(img.width)));
-    int y = int(std::floor(v * float(img.height)));
-    x = x < 0 ? 0 : (x >= img.width ? img.width - 1 : x);
-    y = y < 0 ? 0 : (y >= img.height ? img.height - 1 : y);
+// Texelnummer in die Textur holen: am Rand festhalten oder wiederholen.
+inline int address(int i, int size, bool wrap) {
+    if (wrap) {
+        i %= size;
+        return i < 0 ? i + size : i;
+    }
+    return i < 0 ? 0 : (i >= size ? size - 1 : i);
+}
+
+inline uint32_t sample_point(const Image& img, float u, float v, bool wrap = false) {
+    const int x = address(int(std::floor(u * float(img.width))), img.width, wrap);
+    const int y = address(int(std::floor(v * float(img.height))), img.height, wrap);
     return img.at(x, y);
 }
 
-inline uint32_t sample_linear(const Image& img, float u, float v) {
+inline uint32_t sample_linear(const Image& img, float u, float v, bool wrap = false) {
     const float fx = u * float(img.width) - 0.5f, fy = v * float(img.height) - 0.5f;
     const float flx = std::floor(fx), fly = std::floor(fy);
     const int wx = int((fx - flx) * 256.0f + 0.5f), wy = int((fy - fly) * 256.0f + 0.5f);
     int x0 = int(flx), y0 = int(fly), x1 = x0 + 1, y1 = y0 + 1;
-    const int mx = img.width - 1, my = img.height - 1;
-    x0 = x0 < 0 ? 0 : (x0 > mx ? mx : x0);
-    x1 = x1 < 0 ? 0 : (x1 > mx ? mx : x1);
-    y0 = y0 < 0 ? 0 : (y0 > my ? my : y0);
-    y1 = y1 < 0 ? 0 : (y1 > my ? my : y1);
+    x0 = address(x0, img.width, wrap);
+    x1 = address(x1, img.width, wrap);
+    y0 = address(y0, img.height, wrap);
+    y1 = address(y1, img.height, wrap);
     const uint32_t c00 = img.at(x0, y0), c10 = img.at(x1, y0), c01 = img.at(x0, y1), c11 = img.at(x1, y1);
     uint32_t out = 0;
     for (int s = 0; s < 32; s += 8) {
@@ -203,6 +209,7 @@ bool SoftRenderer::begin_frame(uint32_t clear_color) {
     clip_ = RectI{0, 0, target_.width, target_.height};
     filter_ = TextureFilter::Linear;
     alpha_test_ = false;
+    wrap_ = false;
     return true;
 }
 
@@ -328,7 +335,7 @@ void SoftRenderer::triangle(const Vertex2& va, const Vertex2& vb0, const Vertex2
             if (t) {
                 const float u = pa->u + l1 * (pb->u - pa->u) + l2 * (pc->u - pa->u);
                 const float v = pa->v + l1 * (pb->v - pa->v) + l2 * (pc->v - pa->v);
-                src = modulate(linear ? sample_linear(t->img, u, v) : sample_point(t->img, u, v), col);
+                src = modulate(linear ? sample_linear(t->img, u, v, wrap_) : sample_point(t->img, u, v, wrap_), col);
             }
             if (mask) {
                 // Zweite Stufe: Alpha aus der Maske mal Alpha der ersten Stufe ohne Texel (Eckalpha).

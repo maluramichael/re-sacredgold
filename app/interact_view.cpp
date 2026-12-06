@@ -219,12 +219,23 @@ bool InteractView::frame(Ui& ui, interact::Interaction& in, game::GameSession& s
         const RectF scr = ui.screen(box);
         labels_.push_back(ItemLabel{h.id, scr.x, scr.y, scr.x + scr.w, scr.y + scr.h});
     }
-    // Dialogsymbol über Kreaturen mit Dialog (OpenSacred "The icons over the creatures": 8, 13, 126 ohne Bild);
-    // eigene Festlegung: ein gelbes Ausrufezeichen statt der Bilder NPC_DIALOG_*.
+    // Zeichen über Kreaturen mit Dialog wie 0x4090D0: ein Quadrat von -10 bis 10 quer und 20 bis 40 über dem
+    // Kopfknochen in Modelleinheiten, gefärbt, dann dasselbe Bild pulsierend addiert.
+    time_ += input.dt;
+    Renderer* r = ui.renderer();
     for (const scene::ActorHit& h : hits) {
-        if (h.kind != scene::ActorHit::Creature) continue;
-        for (const game::Creature& c : s.population().creatures())
-            if (c.id == h.id && in.talk_icon(c) >= 0) draw_label(ui, "!", (h.x0 + h.x1) * 0.5f, h.y0 - 4.0f * sc, 0xFFFFFF40u, 26);
+        if (h.kind != scene::ActorHit::Creature || !images_ || !r) continue;
+        for (const game::Creature& c : s.population().creatures()) {
+            if (c.id != h.id) continue;
+            const hud::TalkIconImage icon = hud::talk_icon_image(in.talk_icon(c));
+            const TextureId tex = icon.texture ? images_->atlas(icon.texture) : 0;
+            if (!tex) continue;
+            const float unit = float(game::kModelPixels * view.zoom);
+            const RectF box{h.head_x - 10.0f * unit, h.head_y - 40.0f * unit, 20.0f * unit, 20.0f * unit};
+            r->set_filter(TextureFilter::Linear);
+            r->draw_sprite(tex, RectI{0, 0, 32, 32}, box, icon.color, BlendMode::Alpha);
+            r->draw_sprite(tex, RectI{0, 0, 32, 32}, box, hud::talk_icon_pulse(time_, c.id), BlendMode::Additive);
+        }
     }
     // Name unter dem Zeiger.
     if (hover.valid() && !in.window_open() && !in.ground_item(hover.id)) {

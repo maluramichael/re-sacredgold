@@ -14,6 +14,8 @@ SceneModel::SceneModel(GrnFile model, float scale) : model_(std::move(model)), s
     inverse_bind_.resize(bind.size());
     for (size_t b = 0; b < bind.size(); ++b) inverse_bind_[b] = inverse(bind[b]);
     bind_world_ = world_ = bind;
+    for (size_t b = 0; b < model_.skeleton.size() && b < world_.size(); ++b)
+        if (model_.skeleton[b].name == "Bip01 Head") head_bone_ = int(b);
     texture_index_.assign(model_.passes.size(), -2);
     pose(0);
 }
@@ -66,12 +68,21 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
     last_x0 = last_y0 = FLT_MAX;
     last_x1 = last_y1 = -FLT_MAX;
     last_triangles = 0;
+    last_has_head = head_bone_ >= 0;
+    if (last_has_head) {
+        const Mat34& head = world_[size_t(head_bone_)];
+        const Vec3 p = rotate(Vec3{head.m[3], head.m[7], head.m[11]});
+        last_head_x = ox + s * p.x;
+        last_head_y = oy - s * (-vs * p.y + vc * (p.z + h));
+    }
     // Tiefe des Fußpunkts zum Betrachter (Bodenebene, relativ zur Bildmitte), nur mit world_depth.
     const float foot_toward =
         world_depth ? float(vc * (foot_wy - v.cam_y) / (game::kModelPixels * game::kViewSin)) : 0.0f;
     const float depth_scale = world_depth ? 8000.0f : 4000.0f;
     r.set_filter(TextureFilter::Linear);
     r.set_alpha_test(true, 0x40);
+    // Die Modelltexturen wiederholen sich (UVs außerhalb 0..1); sie liegen als eigene Texturen, nicht auf Seiten.
+    r.set_wrap(true);
     for (size_t pi = 0; pi < model_.passes.size(); ++pi) {
         const GrnPass& pass = model_.passes[pi];
         const GrnMaterial* mat = pass.material >= 0 ? &model_.materials[size_t(pass.material)] : nullptr;
@@ -129,6 +140,7 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
             r.draw_triangles(tr ? tr->id : 0, verts_.data(), int(verts_.size()), BlendMode::Alpha,
                              DepthMode::TestWrite);
     }
+    r.set_wrap(false);
     r.set_alpha_test(false, 0x40);
 }
 

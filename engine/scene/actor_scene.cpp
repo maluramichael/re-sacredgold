@@ -85,6 +85,8 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
             h.y0 = m.last_y0;
             h.x1 = m.last_x1;
             h.y1 = m.last_y1;
+            h.head_x = m.last_has_head ? m.last_head_x : (h.x0 + h.x1) * 0.5f;
+            h.head_y = m.last_has_head ? m.last_head_y : h.y0;
             h.foot_x = p.fx;
             h.foot_y = p.fy;
             hits->push_back(h);

@@ -254,6 +254,29 @@ SACRED_TEST(gfx_soft_present_image) {
     check(cap.width == 16 && cap.height == 9 && cap.pixels == t.pixels, "Auslesen liefert den Bildspeicher");
 }
 
+// Wiederholte Texturkoordinaten (Modelle): v -1..0 zeigt dasselbe Bild wie 0..1, ohne Wiederholen die Randzeile.
+static Image draw_below_zero(Renderer& r, bool wrap) {
+    const TextureId t = r.create_texture(quad_colors());
+    Image cap;
+    r.begin_frame(0xff202020u);
+    r.set_filter(TextureFilter::Point);
+    r.set_wrap(wrap);
+    const Vertex v[6] = {{0, 0, 0, 0, -1, 0xffffffffu}, {64, 0, 0, 1, -1, 0xffffffffu}, {0, 64, 0, 0, 0, 0xffffffffu},
+                         {64, 0, 0, 1, -1, 0xffffffffu}, {64, 64, 0, 1, 0, 0xffffffffu}, {0, 64, 0, 0, 0, 0xffffffffu}};
+    r.draw_triangles(t, v, 6, BlendMode::Opaque, DepthMode::Off);
+    r.end_frame(&cap);
+    r.destroy_texture(t);
+    return cap;
+}
+
+SACRED_TEST(gfx_soft_wrap) {
+    SoftRenderer r(64, 64);
+    const Image src = quad_colors();
+    const Image wrapped = draw_below_zero(r, true), clamped = draw_below_zero(r, false);
+    check(wrapped.at(16, 16) == src.at(0, 0) && wrapped.at(16, 48) == src.at(0, 1), "wiederholt: beide Zeilen");
+    check(clamped.at(16, 16) == src.at(0, 0) && clamped.at(16, 48) == src.at(0, 0), "festgehalten: nur die Randzeile");
+}
+
 SACRED_TEST(gfx_d3d9_readback) {
     if (!d3d9_available()) {
         check(true, "Direct3D 9 fehlt: Test übersprungen");
@@ -300,6 +323,8 @@ SACRED_TEST(gfx_d3d9_readback) {
     check(cap_d3d.at(99, 59) == 0xff202020u && cap_d3d.at(100, 60) == 0xff2080ffu && cap_d3d.at(139, 99) == 0xff2080ffu &&
               cap_d3d.at(140, 100) == 0xff202020u,
           "D3D9: Clipping (Scissor)");
+    const Image wd = draw_below_zero(*d3d, true), ws = draw_below_zero(soft, true);
+    check(wd.at(16, 16) == ws.at(16, 16) && wd.at(16, 48) == ws.at(16, 48), "D3D9: Texturen wiederholen wie Software");
     // Geräteverlust lässt sich nicht erzwingen; Umschalten des VSync geht über Reset und muss Texturen behalten.
     DisplaySettings v = d3d->display();
     v.vsync = true;

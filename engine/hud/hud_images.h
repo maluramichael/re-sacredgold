@@ -47,6 +47,17 @@ ArtImages art_images(uint32_t kind, uint32_t id);
 // 3 Kampfmagier 1256, 4 Dunkelelf 1260, 5 Waldelfe 1261, 6/7 Vampirin 1259, 8 Zwerg 1438, 9 Dämonin 1437.
 int portrait_image(int hero_class);
 
+// Zeichen über einer Kreatur mit Gespräch: Bild und Färbung zum Symbol ihres Dialogs (0x4090D0, Sprungtabelle
+// 0x409BC8). texture nullptr: nichts (8, 13, 126 und die Zeichen der Stadtleute ab 0x40, die es nur mit Alt gibt).
+struct TalkIconImage {
+    const char* texture = nullptr;
+    uint32_t color = 0;
+};
+TalkIconImage talk_icon_image(int icon);
+// Grauwert, mit dem dasselbe Bild ein zweites Mal addiert wird: (sin(ms * 0,005) + 1) * 127, ms je Kreatur um 100
+// mal ihre Kennung versetzt (0x4097A5 und 0x409B34, 0x599FB2).
+uint32_t talk_icon_pulse(double seconds, uint32_t creature_id);
+
 // Atlanten und einzelne Texturen der Oberfläche im Renderer.
 class HudImages {
 public:

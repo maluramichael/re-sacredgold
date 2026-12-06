@@ -67,6 +67,9 @@ public:
         (void)on;
         (void)ref;
     }
+    // Texturkoordinaten außerhalb von 0..1 für draw_triangles: wiederholen statt am Rand festhalten. Die Modelle
+    // brauchen das (chest.grn legt den Deckel bei v -1..0 ab). Nicht für Seitentexturen. begin_frame schaltet es aus.
+    virtual void set_wrap(bool on) { (void)on; }
     // Teilbereich einer Textur ersetzen (img liegt mit der oberen linken Ecke bei x, y und muss ganz
     // hineinpassen). Für Seitentexturen, in denen viele kleine Bilder liegen. false: nicht möglich.
     virtual bool update_texture_region(TextureId id, int x, int y, const Image& img) {

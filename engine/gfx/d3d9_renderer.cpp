@@ -126,6 +126,7 @@ public:
                         DepthMode depth = DepthMode::TestWrite) override;
     void present_image(const Image& img) override;
     void set_alpha_test(bool on, uint8_t ref = 0x40) override;
+    void set_wrap(bool on) override;
     bool update_texture_region(TextureId id, int x, int y, const Image& img) override;
     void draw_triangles_masked(TextureId tex, TextureId mask, const Vertex2* v, int count,
                                BlendMode blend = BlendMode::Alpha, DepthMode depth = DepthMode::Off) override;
@@ -177,6 +178,7 @@ private:
     bool batch_masked_ = false;
     TextureId batch_mask_ = 0;
     bool alpha_on_ = false;
+    bool wrap_ = false;
     uint8_t alpha_ref_ = 0x40;
     TextureId batch_tex_ = 0;
     BlendMode batch_blend_ = BlendMode::Alpha;
@@ -360,8 +362,8 @@ void D3D9Renderer::apply_states() {
     dev_->SetTextureStageState(0, D3DTSS_ALPHAARG2, D3DTA_DIFFUSE);
     dev_->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
     dev_->SetTextureStageState(1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
-    dev_->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
-    dev_->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    dev_->SetSamplerState(0, D3DSAMP_ADDRESSU, wrap_ ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
+    dev_->SetSamplerState(0, D3DSAMP_ADDRESSV, wrap_ ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
     dev_->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
     const DWORD f = filter_ == TextureFilter::Point ? D3DTEXF_POINT : D3DTEXF_LINEAR;
     dev_->SetSamplerState(0, D3DSAMP_MINFILTER, f);
@@ -390,6 +392,15 @@ void D3D9Renderer::set_alpha_test(bool on, uint8_t ref) {
     alpha_on_ = on;
     alpha_ref_ = ref;
     if (dev_) apply_alpha_test();
+}
+
+void D3D9Renderer::set_wrap(bool on) {
+    if (on == wrap_) return;
+    flush();
+    wrap_ = on;
+    if (!dev_) return;
+    dev_->SetSamplerState(0, D3DSAMP_ADDRESSU, on ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
+    dev_->SetSamplerState(0, D3DSAMP_ADDRESSV, on ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
 }
 
 void D3D9Renderer::apply_clip() {
@@ -582,6 +593,7 @@ bool D3D9Renderer::begin_frame(uint32_t clear_color) {
     clip_on_ = false;
     filter_ = TextureFilter::Linear;
     alpha_on_ = false;
+    wrap_ = false;
     batch_.clear();
     batch2_.clear();
     batch_masked_ = false;

@@ -58,6 +58,10 @@ Gemeinsame Regeln beider Pfade (Kopf von `soft_renderer.h`):
 
 **Große Fenster und DPI.** `WM_GETMINMAXINFO` hebt die Grenze für Fenstergrößen auf 16384 an (kommt schon vor `WM_NCCREATE`, deshalb in der statischen Fensterprozedur), sonst begrenzt Windows Fenster auf die Bildschirmgröße und 3840x2160 ließe sich auf einem kleineren Monitor nicht als Fenster aufnehmen. `SetProcessDPIAware` (ab Vista) wird über `GetProcAddress` gerufen, ohne statischen Import: ohne DPI-Angabe skaliert Windows das Fenster als Bitmap und die Auflösung wäre nicht die echte.
 
+## Wiederholte Texturkoordinaten
+
+`Renderer::set_wrap` schaltet für `draw_triangles` von "am Rand festhalten" auf "wiederholen" (D3D9 `D3DTADDRESS_WRAP`, Software modulo). `scene::SceneModel::draw` braucht das: in `chest.grn` liegen die Texturkoordinaten des zweiten Netzdurchgangs bei v -0,99 bis -0,36 (gemessen 07.12.2026); festgehalten war der Truhendeckel eine einfarbige Fläche aus der Randzeile von `CHEST02.TGA`, wiederholt sieht er aus wie in `p09-kapelle`. Der eigene Modellrasterer (`model/raster.cpp`) wiederholt schon immer. Tests `gfx_soft_wrap`, `gfx_d3d9_readback`.
+
 ## Auflösungsmodus (Plan für Meilenstein 14)
 
 - **Welt in voller Auflösung.** Gelände, Statics und Modelle werden direkt in der Ausgabeauflösung gerastert, nichts wird hochskaliert. Breitere Bildschirme zeigen mehr Welt. Offen für Meilenstein 3: ein Zoomfaktor der Kamera (Einstellung), damit die Welt in 4K nicht winzig wird; Vorschlag: Vorgabe so, dass die sichtbare Welthöhe der des Originals bei 768 Zeilen entspricht, mal Einstellung.

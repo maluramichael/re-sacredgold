@@ -54,6 +54,9 @@ public:
     // Bildschirmrahmen des letzten draw (für Tests und den Titel).
     float last_x0 = 0, last_y0 = 0, last_x1 = 0, last_y1 = 0;
     uint32_t last_triangles = 0;
+    // Knochen "Bip01 Head" im letzten draw (Bildschirmpixel), für die Zeichen über den Köpfen; false ohne ihn.
+    bool last_has_head = false;
+    float last_head_x = 0, last_head_y = 0;
     // Erweiterung Paket flow: Tiefe über die ganze Welt statt nur gegen sich selbst. Z bekommt den Abstand des
     // Fußpunkts zum Betrachter relativ zur Bildmitte dazu (Weltpixel der Bodenebene in Modelleinheiten, 1/8000),
     // damit sich mehrere Modelle in einem Bild richtig verdecken (Kreaturen nebeneinander). Vorgabe aus: Held
@@ -70,6 +73,7 @@ public:
 private:
     GrnFile model_;
     float scale_ = 1;
+    int head_bone_ = -1;
     std::shared_ptr<const GrnFile> motion_;
     AnimationBinding binding_;
     std::vector<Mat34> inverse_bind_, bind_world_, world_;

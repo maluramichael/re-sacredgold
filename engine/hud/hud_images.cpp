@@ -263,6 +263,32 @@ int portrait_image(int hero_class) {
     }
 }
 
+TalkIconImage talk_icon_image(int icon) {
+    constexpr uint32_t kYellow = 0xFFFFFF00u, kDark = 0xFF3F3F3Fu, kRed = 0xFFFF0000u;
+    if (icon < 0 || icon == 8 || icon == 13 || icon == 126 || (icon >= 0x40 && icon <= 0x83)) return {};
+    switch (icon) {
+    case 0: return {"NPC_DIALOG_01.TGA", kYellow};  // "?!"
+    case 1: return {"NPC_DIALOG_02.TGA", kYellow};  // "!"
+    case 4: return {"NPC_DIALOG_05.TGA", kYellow};
+    case 5: return {"NPC_DIALOG_07.TGA", kYellow};
+    case 10: return {"NPC_DIALOG_01.TGA", kDark};
+    case 11: return {"NPC_DIALOG_02.TGA", kDark};
+    case 14: return {"NPC_DIALOG_05.TGA", kDark};
+    case 15: return {"NPC_DIALOG_07.TGA", kDark};
+    case 0x20: return {"NPC_DIALOG_SMITH.TGA", kYellow};
+    case 0x21:
+    case 0x23: return {"NPC_DIALOG_TRADER.TGA", kYellow};
+    case 0x22: return {"NPC_DIALOG_COMBO.TGA", kYellow};
+    default: return {"NPC_DIALOG_02.TGA", kRed};
+    }
+}
+
+uint32_t talk_icon_pulse(double seconds, uint32_t creature_id) {
+    const double ms = std::floor(seconds * 1000.0) + 100.0 * double(creature_id);
+    const uint32_t g = uint32_t((std::sin(ms * 0.005) + 1.0) * 127.0) & 255u;
+    return 0xFF000000u | g << 16 | g << 8 | g;
+}
+
 void HudImages::load(const TextureArchive& tex, Renderer& r) {
     auto add = [&](const std::string& name) {
         const std::string key = upper(name);
@@ -277,6 +303,8 @@ void HudImages::load(const TextureArchive& tex, Renderer& r) {
         atlases_[key] = id;
     };
     for (const HudPiece& p : kPieces) add(p.atlas);
+    for (int icon = 0; icon < 0x24; ++icon)
+        if (const char* t = talk_icon_image(icon).texture) add(t);
     add(kDayNightDisc);
     add(kDayNightAlpha);
     add(kMouseMain);

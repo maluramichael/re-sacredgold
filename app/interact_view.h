@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "game/game.h"
+#include "hud/hud_images.h"
 #include "interact/interaction.h"
 #include "scene/actor_scene.h"
 #include "ui/ui.h"
@@ -29,6 +30,8 @@ struct InteractHover {
 
 class InteractView {
 public:
+    // Bilder der Zeichen über den Köpfen; ohne sie bleiben die Zeichen weg.
+    void set_images(const hud::HudImages* images) { images_ = images; }
     // Ziel unter dem Bildschirmpunkt: der zuletzt gezeichnete Rahmen, der ihn enthält (vorderstes Modell), nur
     // Kreaturen mit Dialog und benutzbare Objekte; sonst eine solche Kreatur oder ein solches Objekt in der Zelle
     // cell (falls gültig).
@@ -50,6 +53,8 @@ private:
         float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     };
     std::vector<ItemLabel> labels_;
+    const hud::HudImages* images_ = nullptr;
+    double time_ = 0;  // Takt des Pulsierens
     void draw_window(Ui& ui, interact::Interaction& in, game::GameSession& s, const UiInput& input, bool* used);
     void draw_label(Ui& ui, const std::string& s, float sx, float sy, uint32_t color, float size);
 };

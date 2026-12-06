@@ -1,3 +1,4 @@
+Icon_Draw 0x4090D0 f
 TypeManager_LoadTypes 0x4257A0 f
 Items_LoadPak 0x429190 f
 Items_ClientChanges 0x4293B0 f

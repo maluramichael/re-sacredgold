@@ -48,7 +48,8 @@ Entscheidung(06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, W
 
 **Verhält sich anders**
 - Keine Sprachausgabe (die Namen stehen in einer Tabelle der Exe).
-- Musiklogik fehlt (welche Musik wann, Überblendung Frieden/Kampf).
+- Musik: Atmosphäre und Gebietsmusik wechseln wie im Original, Kampfmusik, Kampf-Jingles, Todesmusik, Fanfaren, Nacht, Friedhofsschleife und Belagerungsmusik fehlen (`module-audio.md` "Gebietsmusik").
+- Der Held und die Truhe in der Kapelle stehen rund 25 Bildzeilen höher als im Original, die Welt deckt sich (`p09-kapelle`, 07.12.2026): Standhöhe auf Ebene 1 prüfen.
 - Kreaturen öffnen keine Türen, kämpfen nicht gegeneinander, keine mitkämpfenden NPCs.
 - Kreaturen haben Stufe 1, wenn der Sektor keine Spawnwerte liefert; Waffen der Kreaturen aus ihrer Ausrüstung fehlen.
 - Gehaltener Gegenstand fällt nicht in die Welt, sondern zurück in den Rucksack.
