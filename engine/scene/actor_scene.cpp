@@ -53,12 +53,16 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
     o.cy = p.cy;
     o.draw = [p, v, lookup, pages, hits](Renderer& r) {
         SceneModel& m = *p.am->model;
+        double height = p.height;
         if (p.lying) {
             const Mat34 turn = rotation_xyz(p.tilt);
             std::vector<Mat34> world = m.bind_world();
             for (Mat34& w : world) w = turn * w;
             m.pose_from_world(world);
             p.am->static_posed = false;
+            // Manche Modelle stehen in Tragehöhe (Magierstäbe): schwebend wird ein liegendes Teil auf den Boden gesetzt
+            // (vermutet, interact/ground_pose.h).
+            height -= (std::max)(0.0f, m.lowest_z());
         } else if (p.still) {
             if (!p.am->static_posed) {
                 m.set_motion(nullptr);
@@ -74,7 +78,7 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
         // Form in anderer Farbe).
         m.texture_fallback = p.texture;
         m.texture_override = p.lying ? p.texture : -1;
-        m.draw(r, v, p.fx, p.fy, p.height, p.a, p.b, *lookup, *pages);
+        m.draw(r, v, p.fx, p.fy, height, p.a, p.b, *lookup, *pages);
         if (hits && m.last_x1 > m.last_x0) {
             ActorHit h = p.hit;
             h.x0 = m.last_x0;

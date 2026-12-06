@@ -44,6 +44,8 @@ public:
     // Weltmatrizen der letzten Pose und der Ruhelage.
     const std::vector<Mat34>& world() const { return world_; }
     const std::vector<Mat34>& bind_world() const { return bind_world_; }
+    // Tiefster Punkt (z in Modelleinheiten) der gezeichneten Netze in der letzten Pose, 0 ohne Netz.
+    float lowest_z() const;
     // Zeichnet das Modell mit Fußpunkt (Weltpixel bei Höhe 0) und Höhe in Modelleinheiten, Richtung (a, b) im
     // Modellrahmen. Texturen über lookup (Name -> texture.pak) und pages.
     void draw(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units, double dir_a,

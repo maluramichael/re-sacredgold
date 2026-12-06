@@ -41,6 +41,17 @@ void SceneModel::pose_from_world(const std::vector<Mat34>& world) {
     skin_meshes(model_, inverse_bind_, world_, skinned_);
 }
 
+float SceneModel::lowest_z() const {
+    float low = FLT_MAX;
+    for (const GrnPass& pass : model_.passes) {
+        if (pass.material < 0 || model_.materials[size_t(pass.material)].texture < 0) continue;  // wie draw
+        for (const GrnPassTriangle& pt : pass.triangles)
+            for (uint32_t p : model_.meshes[pass.mesh].triangles[pt.triangle].position)
+                low = (std::min)(low, skinned_[pass.mesh].positions[p].z);
+    }
+    return low == FLT_MAX ? 0.0f : low;
+}
+
 void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units,
                       double dir_a, double dir_b, TextureLookup& lookup, TexturePages& pages) {
     const float s = float(game::kModelPixels * v.zoom);

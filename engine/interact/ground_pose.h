@@ -13,6 +13,9 @@
 //   - Goldhaufen (5120 bis 5135) und Runen (5375 bis 5631) bleiben aufrecht, also ungedreht.
 //   - Der Wurf eines Behälters zu seinem Öffner ist ein Bogen (containers.md "The throw"); eine Drehung nennt die
 //     Quelle dafür nicht: ungedreht (vermutet).
+// Von 3.688 Beutetypen sind 34 in Tragehöhe modelliert (Netz mehr als 10 Einheiten über dem Ursprung, meist
+// Magierstäbe). Was das Original mit ihnen tut, ist nicht gelesen; scene::ActorScene setzt ein schwebendes Teil auf
+// den Boden (vermutet).
 // Vermutet: Winkel in Bogenmaß je Sekunde und die Reihenfolge der Achsen (math3d.h rotation_xyz).
 // Nicht nachgebaut: der Flug selbst, der Gegenstand liegt sofort.
 #include <cstdint>

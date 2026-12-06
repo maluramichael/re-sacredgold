@@ -174,7 +174,7 @@ Geänderte bestehende Dateien (nur erweitert, keine Schnittstelle gebrochen):
 
 - `app/main.cpp`: ohne `-preview` startet `run_game_shell` (neu `app/game_shell.h/.cpp`); mit `-preview` wie bisher die Prüfansichten.
 - `engine/game/start.h/.cpp`: neu `hero_script_tree`, `hero_tree_name`, `make_hero_setup`; `load_hero_setup` und `read_start_position` unverändert.
-- `engine/scene/scene_model.h/.cpp`: neu `world_depth` (Vorgabe aus) und `texture_override` (Vorgabe -1); `set_motion` bindet die gleiche Bewegung nicht neu. Mit den Vorgaben zeichnet der Held in `-preview game` wie bisher (Tests `game_*` unverändert bestanden).
+- `engine/scene/scene_model.h/.cpp`: neu `world_depth` (Vorgabe aus) und `texture_fallback` (Vorgabe -1, Textur für Durchgänge ohne Namenstreffer; `texture_override` ersetzt seit 06.12.2026 alle Texturen, für Zubehör und liegende Gegenstände); `set_motion` bindet die gleiche Bewegung nicht neu. Mit den Vorgaben zeichnet der Held in `-preview game` wie bisher (Tests `game_*` unverändert bestanden).
 - `engine/ui/frontend.h/.cpp`: `FrontendEvent::underworld_campaign` (Feldzug beim Ereignis `StartGame`).
 - `README.md`: Stand, Bilder, Aufruf ohne `-preview`.
 

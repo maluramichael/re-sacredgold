@@ -115,6 +115,25 @@ SACRED_TEST_DATA(ground_items_world) {
               fmt("Typ %u liegt und ist zu sehen (%d Pixel)", type, diff));
     }
 
+    // Ein Magierstab ist in Tragehöhe modelliert: ungedreht liegt er trotzdem am Boden, nicht darüber.
+    cache.preload("STAFF_MAGE.GRN", 0);
+    const scene::ActorModel* staff = cache.get("STAFF_MAGE.GRN", 0);
+    const float carried = staff && staff->model ? staff->model->lowest_z() : 0.0f;
+    in.drop_loot({loot_item(1715)}, ix, iy, h.floor);
+    const uint32_t staff_id = in.ground_items().back().object;
+    for (game::WorldObject& o : s.population().objects())
+        if (o.id == staff_id) o.tilt = Vec3{};
+    render();
+    float above = 1e9f;
+    for (const scene::ActorHit& hit : actors.hits())
+        if (hit.kind == scene::ActorHit::Object && hit.id == staff_id) {
+            const double ground_y = v.screen_y(hit.foot_y - s.terrain().stand_height(ix, iy, h.floor) *
+                                                                game::kModelPixels * game::kViewCos);
+            above = float((ground_y - hit.y1) / (game::kModelPixels * v.zoom));
+        }
+    check(carried > 20 && above < 12,
+          fmt("Magierstab (Netz ab z %.0f): unterster Bildpunkt %.1f Einheiten über dem Fußpunkt", carried, above));
+
     // Beute eines Todes: Gold aufrecht, die anderen nach der Bodenhöhe gedreht.
     const double ground = s.terrain().stand_height(ix, iy, h.floor);
     bool gold_upright = true, tilted = false;
