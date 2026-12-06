@@ -109,6 +109,7 @@ private:
     void frame_movie();
     void frame_menu(const UiInput& in);
     void handle_frontend_events();
+    void teleport(const game::CellPos& c);
     void refresh_saves();
     void handle_save_event(const FrontendEvent& e);
     int esc_sub_ = 0;  // Menü im Spiel: 0 das Menü, 1 Optionen, 2 Fenster der Spielstände
@@ -164,6 +165,9 @@ private:
     std::unique_ptr<MovieScreen> movie_;
     std::deque<std::string> movie_queue_;
     bool original_ = false;      // Original-Modus (docs/plan.md)
+    int turbo_ = 1;              // -turbo N: gezeichnet wird jedes N-te Spielbild
+    uint32_t turbo_frame_ = 0;
+    bool draw_ = true;
     bool extras_movie_ = false;  // Film im Menü Extras gewählt: spielt immer, auch bei "Intro-Filme überspringen"
 
     // Welt (bleibt über Sitzungen) und Sitzung
@@ -444,7 +448,10 @@ void GameShell::handle_frontend_events() {
             voice_ = 0;
             break;
         case FrontendEvent::Kind::ApplySettings: {
-            const bool ok = display_->apply(*r_, e.settings.display());
+            settings_ = e.settings;  // z. B. "Intro-Filme überspringen" gilt ab sofort
+            DisplaySettings d = e.settings.display();
+            if (original_) d.width = 1024, d.height = 768;  // die gewählte Auflösung wird nur gespeichert
+            const bool ok = display_->apply(*r_, d);
             const bool saved = save_settings(ini_, e.settings);
             log_line("Sitzung: Einstellungen übernommen (%s), %s", ok ? "Anzeige umgestellt" : "Anzeige abgelehnt",
                      saved ? "gespeichert" : "nicht gespeichert");
@@ -580,6 +587,7 @@ void GameShell::frame_loading() {
         done = loading_step();
     } catch (const std::exception& e) {
         log_line("Sitzung: Laden fehlgeschlagen: %s", e.what());
+        saves_.cancel_pending();
         leave_game();
         net_->leave(now_);
         flow_.loading_failed();
@@ -643,7 +651,19 @@ void GameShell::frame_loading() {
         flow_.loading_done({}, false);
         return;
     }
+    // -tp CX,CY[,E]: gleich an den Ort, an dem gearbeitet wird.
+    if (const char* tp = arg_value("-tp")) {
+        game::CellPos c{0, 0, 0};
+        if (std::sscanf(tp, "%d,%d,%d", &c.x, &c.y, &c.floor) >= 2) teleport(c);
+    }
     flow_.loading_done(cues, !arg_flag("-no-intro"));
+}
+
+void GameShell::teleport(const game::CellPos& c) {
+    if (!session_) return;
+    session_->game().place_hero(c);
+    follow_ = true;
+    log_line("tp %d,%d Ebene %d", c.x, c.y, session_->game().hero().floor);
 }
 
 void GameShell::leave_game() {
@@ -755,6 +775,13 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             log_line("spawn %d x Typ %d um %d,%d", made, int(st.v[0]), int(st.v[1]), int(st.v[2]));
             break;
         }
+        case flow::ScriptStep::Kind::Teleport:
+            teleport(game::CellPos{int(st.v[0]), int(st.v[1]), st.count > 2 ? int(st.v[2]) : 0});
+            break;
+        case flow::ScriptStep::Kind::Save:
+            saves_.save(int(st.v[0]), "SKRIPT " + std::to_string(int(st.v[0])), session_.get(), interact_.get());
+            break;
+        case flow::ScriptStep::Kind::Load: begin_load(int(st.v[0])); break;
         default: break;
         }
     }
@@ -846,6 +873,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         // Welt dort um genau 109 Zeilen weiter oben (Abgleich von Dach und Regalen, Versatz in x 0).
         if (original_) view_.cam_y += 109.0 / view_.zoom;
     }
+    if (!draw_) return;  // Zeitraffer
     std::vector<scene::SceneObject> objects;
     const Clock tc;
     actor_models_->begin_frame(game_time_);
@@ -897,7 +925,6 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                     esc_sub_ = 0;
                 }
             }
-            handle_frontend_events();
         } else {
             esc_sub_ = 0;
         }
@@ -915,6 +942,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                      hero.cell_x(), hero.cell_y(), hero.floor, view_.zoom, actors_->stats().creatures,
                      actors_->stats().objects);
         save_shots(capture);
+        handle_frontend_events();  // nach end_frame: Anzeigeänderungen gehen nicht mitten im Bild
     }
 }
 
@@ -1062,11 +1090,17 @@ int GameShell::run() {
     open_audio();
     net_ = std::make_unique<NetPlay>(vfs_, settings_);
     if (const char* sc = arg_value("-script")) {
-        script_ = std::make_unique<flow::ScriptPlayer>(flow::parse_script(sc));
+        std::string text = sc;
+        if (text.size() > 1 && text[0] == '@') {
+            const std::vector<uint8_t> file = read_file(text.substr(1));
+            text = flow::script_from_lines(std::string(file.begin(), file.end()));
+        }
+        script_ = std::make_unique<flow::ScriptPlayer>(flow::parse_script(text));
         log_line("Sitzung: Testskript mit %zu Schritten", script_->size());
     }
     script_input_ = arg_flag("-script-input");
-    const bool fixed = script_ && !arg_flag("-realtime");
+    if (const char* t = arg_value("-turbo")) turbo_ = (std::max)(1, std::atoi(t));
+    const bool fixed = turbo_ > 1 || (script_ && !arg_flag("-realtime"));
     flow_.start(!arg_flag("-no-logos"));
     // -class: gleich ins Spiel (ohne Menü), -uw: Unterwelt-Feldzug.
     const bool host_arg = arg_flag("-host");
@@ -1096,6 +1130,11 @@ int GameShell::run() {
         c.player_name = net_->player_name();
         now_ = 0;
         start_multiplayer(h, c);
+    }
+    if (const char* slot = (host_arg || join_arg) ? nullptr : arg_value("-load")) {
+        flow_.take_requests();
+        flow_.start(false);
+        begin_load(std::atoi(slot));
     }
     handle_requests();
 
@@ -1167,6 +1206,9 @@ int GameShell::run() {
             shot_done = true;
         }
 
+        // Zeitraffer: Bilder mit Eingaben zeichnen immer, Dialogfenster werten Klicks beim Zeichnen aus.
+        const bool input = in.mouse_down || in.mouse_released || in.key_enter || in.key_escape || !in.typed.empty();
+        draw_ = turbo_ <= 1 || st != State::Playing || input || !shots_.empty() || turbo_frame_++ % uint32_t(turbo_) == 0;
         if (st != State::Playing) total_frames_ = 0;  // Messfenster nur über Spielbilder
         window_->set_mouse_capture(st == State::Playing);  // Maus nur im laufenden Spiel einfangen, nicht in Menüs
         switch (st) {

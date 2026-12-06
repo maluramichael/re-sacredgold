@@ -31,6 +31,7 @@ public:
     // Liest den Spielstand und merkt ihn zum Zurückspielen; hero bekommt die Wahl, mit der die Sitzung zu laden ist.
     bool begin_load(int slot, game::HeroChoice* hero);
     bool pending() const { return !pending_.empty(); }
+    void cancel_pending() { pending_.clear(); }  // das Laden der Sitzung ist gescheitert
     uint32_t pending_seed() const { return seed_; }
     // Nach dem Laden der Sitzung: Zustand zurückspielen. false bei Fehler (Meldung im Log); danach ist nichts offen.
     bool apply_pending(game::GameSession& s, interact::Interaction& in);

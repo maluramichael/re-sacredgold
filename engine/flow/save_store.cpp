@@ -31,7 +31,7 @@ struct Reader {
     size_t pos = 0;
     bool ok = true;
     bool need(size_t n) {
-        if (!ok || pos + n > d.size()) ok = false;
+        if (!ok || n > d.size() - pos) ok = false;  // pos <= size; pos + n liefe in 32 Bit um
         return ok;
     }
     uint32_t u32() {

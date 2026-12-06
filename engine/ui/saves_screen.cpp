@@ -103,11 +103,14 @@ void Frontend::frame_esc_menu(Renderer* r, int screen_w, int screen_h, const UiI
     }
     FrontendEvent e;
     if (!quit_dialog_) {
+        // Nur senden, was gesetzt ist: die Vorgabe von FrontendEvent ist Quit.
+        bool send = true;
         if (clicked == 0) e.kind = FrontendEvent::Kind::EscOptions;
         else if (clicked == 1 && save_enabled) e.kind = FrontendEvent::Kind::EscSave;
-        else if (clicked == 3) open_busy(BusyAction::ToMainMenu, "UI_BUSY_2MAINMENU");
+        else if (clicked == 3) open_busy(BusyAction::ToMainMenu, "UI_BUSY_2MAINMENU"), send = false;
         else if (clicked == 4 || in.key_escape) e.kind = FrontendEvent::Kind::EscContinue;
-        if (clicked == 0 || (clicked == 1 && save_enabled) || clicked == 4 || in.key_escape) emit(e);
+        else send = false;
+        if (send) emit(e);
     }
     if (quit_dialog_) {
         UiInput dlg_in = in;
@@ -251,8 +254,9 @@ void Frontend::frame_saves(Ui& ui) {
     }
     const WidgetResult up = button_behavior(ui, kIdSvUp, RectF{720, 336, 28, 32}, true);
     const WidgetResult down = button_behavior(ui, kIdSvDown, RectF{720, 635, 28, 36}, true);
-    if (up.clicked && saves_scroll_ > 0) --saves_scroll_;
-    if (down.clicked && saves_scroll_ < max_scroll) ++saves_scroll_;
+    // Nach dem Rollen steht ein anderer Spielstand in der gewählten Zeile: ein getippter Name gehört nicht zu ihm.
+    if (up.clicked && saves_scroll_ > 0) --saves_scroll_, save_edit_dirty_ = false;
+    if (down.clicked && saves_scroll_ < max_scroll) ++saves_scroll_, save_edit_dirty_ = false;
 
     // Knöpfe bei x 820, 92 x 32: Laden, Speichern, Löschen, Zurück.
     const bool can_load = sel != nullptr;

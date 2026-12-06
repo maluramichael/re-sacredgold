@@ -535,6 +535,7 @@ void Frontend::frame_quit_dialog(Ui& ui) {
         case BusyAction::EraseSave: e.kind = FrontendEvent::Kind::DeleteSave; break;
         }
         emit(e);
+        if (busy_action_ == BusyAction::SaveOverwrite) open(Screen::Main);  // wie bei der leeren Zeile
         if (busy_action_ == BusyAction::EraseSave) {
             FrontendEvent r;
             r.kind = FrontendEvent::Kind::RefreshSaves;

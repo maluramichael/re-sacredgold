@@ -83,11 +83,14 @@ bool SavePlay::begin_load(int slot, game::HeroChoice* hero) {
         log_line("Spielstand: Platz %d nicht lesbar", slot);
         return false;
     }
-    const game::SaveHeader h = game::read_save_header(ByteView(f.state.data(), f.state.size()));
-    if (!h.valid) {
-        log_line("Spielstand: Platz %d: %s", slot, h.error.c_str());
+    // Die Prüfsumme vor dem Laden prüfen: der Aufrufer verlässt danach das laufende Spiel.
+    const ByteView data(f.state.data(), f.state.size());
+    const std::string damaged = game::verify_save(data);
+    if (!damaged.empty()) {
+        log_line("Spielstand: Platz %d: %s", slot, damaged.c_str());
         return false;
     }
+    const game::SaveHeader h = game::read_save_header(data);
     hero->hero_class = h.hero_class;
     hero->world_class = h.world_class;
     hero->underworld = h.underworld;

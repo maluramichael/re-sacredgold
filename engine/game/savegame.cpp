@@ -896,6 +896,21 @@ SaveHeader read_save_header(ByteView data) {
     return h;
 }
 
+std::string verify_save(ByteView data) {
+    try {
+        SaveHeader h;
+        const size_t head = parse_header(data, h);
+        if (data.size < head + kTrailer) return "Spielstand ist abgeschnitten";
+        const size_t body_end = data.size - kTrailer;
+        SaveReader t(data.sub(body_end, kTrailer));
+        if (t.u32() != kTagCrc || t.u32() != 4) return "Spielstand ist abgeschnitten (Prüfsumme fehlt)";
+        if (t.u32() != save_crc32(data.data, body_end)) return "Prüfsumme des Spielstands stimmt nicht (beschädigt)";
+    } catch (const std::exception& e) {
+        return e.what();
+    }
+    return std::string();
+}
+
 ByteView find_save_section(ByteView data, uint32_t tag) {
     try {
         SaveHeader h;
@@ -988,15 +1003,11 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
 bool load_session_state(GameSession& s, ByteView data, std::string* error, std::vector<SaveSection>* extra) {
     try {
         if (!s.loaded()) bad("Die Sitzung ist noch nicht geladen");
+        const std::string damaged = verify_save(data);
+        if (!damaged.empty()) bad(damaged.c_str());
         SaveHeader h;
         const size_t head = parse_header(data, h);
-        if (data.size < head + kTrailer) bad("Spielstand ist abgeschnitten");
         const size_t body_end = data.size - kTrailer;
-        {
-            SaveReader t(data.sub(body_end, kTrailer));
-            if (t.u32() != kTagCrc || t.u32() != 4) bad("Spielstand ist abgeschnitten (Prüfsumme fehlt)");
-            if (t.u32() != save_crc32(data.data, body_end)) bad("Prüfsumme des Spielstands stimmt nicht (beschädigt)");
-        }
         const SessionConfig& cfg = s.config();
         if (h.hero_class != cfg.hero.hero_class || h.world_class != cfg.hero.world_class ||
             h.underworld != cfg.hero.underworld || h.difficulty != cfg.hero.difficulty || h.seed != cfg.seed)

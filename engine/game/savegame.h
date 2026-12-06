@@ -53,6 +53,9 @@ struct SaveSection {
 // Liest nur den Kopf; prüft Kennung, Version und Länge, nicht die Prüfsumme.
 SaveHeader read_save_header(ByteView data);
 
+// Kopf, Länge und Prüfsumme, ohne eine Sitzung zu brauchen: leer, wenn der Spielstand heil ist, sonst die Meldung.
+std::string verify_save(ByteView data);
+
 // Nutzlast des ersten Abschnitts mit dieser Kennung (leer, wenn es keinen gibt oder der Aufbau nicht stimmt). Prüft
 // die Prüfsumme nicht; load_session_state tut das. Damit lassen sich Erweiterungen vor dem Laden prüfen.
 ByteView find_save_section(ByteView data, uint32_t tag);
