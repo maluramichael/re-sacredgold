@@ -41,7 +41,7 @@ Entscheidung(06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, W
 - Inventar: Raster heller und Ränder härter als im Original, Gegenstandsbilder eingepasst statt im Maßstab, Bilder aus 3D-Modellen gerendert.
 - Werte-Fenster ohne Trefferchance, Schaden der Kunst und Bildnis des letzten Gegners.
 - Dialogfenster ohne Bildnis und ohne die Randbilder des Originals; Skriptmeldungen als Zeile oben statt Sprechblase.
-- Optionen: das Original hat vier Kästen mehr.
+- Optionen: Werte der Kästen werden nur gespeichert, ohne Wirkung im Spiel; kein Klickton.
 - Ladebild beim neuen Spiel noch ohne Schrittnamen (S5); Bild, Balken und Zierstücke stimmen seit S1 (06.12.2026).
 - Kein Schein unter der Maus, kein Funkeln, kein Alarm bei niedrigem Leben; Kompass ohne Questziel, Uhr beginnt immer um 12:00.
 - Animationen werden nicht überblendet, Treffer ersetzt die laufende Bewegung.

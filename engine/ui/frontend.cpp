@@ -29,6 +29,8 @@ enum WidgetId : int {
     kIdOptVsync,
     kIdOptScale,
     kIdOptMusic,
+    kIdOptDisplay,
+    kIdOptCtl = 320,  // die Steuerelemente des Optionsfensters: kIdOptCtl + laufende Nummer
     kIdCreditsCancel = 400,
     kIdQuitOk = 500,
     kIdQuitCancel,
@@ -198,6 +200,7 @@ void Frontend::open(Screen s) {
         voice_playing_ = false;
     }
     if (s == Screen::Options) {
+        opt_display_ = false;
         edit_ = settings_;
         const auto& res = option_resolutions();
         combo_res_ = -1;
@@ -714,65 +717,41 @@ void Frontend::frame_loading(Ui& ui) {
 }
 
 void Frontend::frame_options(Ui& ui) {
-    const bool uw = look_ == Look::Underworld;
+    // Das Original nimmt im Optionsfenster immer UW_option_1_01..12, unabhängig vom Feldzug (Exe 0x718CA0, Tabelle
+    // 0x9E3DEC); die Ansicht des ersten Spiels hat dafür kein eigenes Bild gefunden.
     if (ui.renderer() && assets_) {
-        draw_background(ui, uw ? kBgOptionsUw : kBgOptionsSacred);
-        ui.image(assets_->background(uw ? kBgOptionsUw : kBgOptionsSacred).tex, RectI{0, 0, 1024, 768},
-                 RectF{0, 0, 1024, 768});
+        draw_background(ui, kBgOptionsUw);
+        ui.image(assets_->background(kBgOptionsUw).tex, RectI{0, 0, 1024, 768}, RectF{0, 0, 1024, 768});
     }
-    // Aufbau nach dem Optionsfenster des Originals (menus.md "The options window": Kästen (64, 64) und
-    // (544, 64), Füllungen um 20 größer, Titelleisten bei x + 88, y - 32, OK und Abbrechen unten rechts). Die
-    // Anzeige-Einstellungen sind eigene (Meilenstein 14); das Kästchen ist dafür 160 statt 128 hoch.
-    ui.fill(RectF{44, 44, 424, 200}, 0x9f000000u);
-    ui.fill(RectF{524, 44, 424, 168}, 0x9f000000u);
-    draw_frame(ui, RectF{64, 64, 384, 160});
-    draw_frame(ui, RectF{544, 64, 384, 128});
-    draw_title_bar(ui, 152, 32, 200, text("UI_CFG_GFX_SETTINGS"));
-    draw_title_bar(ui, 632, 32, 200, text("UI_CFG_SOUND_VOLUME"));
-    TextStyle label = style_font3();
-    // Eigene Beschriftungen (keine Texte in global.res).
-    ui.text("Auflösung", label, 80, 90, TextAlign::Left);
-    ui.text("Anzeige", label, 80, 130, TextAlign::Left);
-    ui.text("VSync", label, 80, 170, TextAlign::Left);
-    ui.text("Oberflächengröße", label, 80, 210, TextAlign::Left);
-    ui.text(text("UI_CFG_SOUND"), label, 632, 136, TextAlign::Right);
-
-    std::vector<std::string> res_items;
-    for (const auto& rr : option_resolutions()) res_items.push_back(std::to_string(rr.first) + "x" + std::to_string(rr.second));
-    const std::vector<std::string> mode_items = {"Fenster", "Randlos", "Exklusiv"};
-    std::vector<std::string> scale_items;
-    for (const UiScaleChoice& c : option_ui_scales()) scale_items.push_back(c.label);
-
-    combo(ui, kIdOptRes, options_resolution_bar(), res_items, combo_res_);
-    combo(ui, kIdOptMode, options_mode_bar(), mode_items, combo_mode_);
-    tick(ui, kIdOptVsync, options_vsync_tick().x, options_vsync_tick().y, &edit_.vsync);
-    combo(ui, kIdOptScale, options_scale_bar(), scale_items, combo_scale_);
-    float vol = float(edit_.music_volume) / 100.0f;
-    if (slider(ui, kIdOptMusic, RectF{648, 112, 288, 32}, 100, &vol)) {
-        edit_.music_volume = int(std::lround(vol * 100.0f));
-        // Lautstärke wirkt sofort beim Ziehen (wie das Original, menus.md "What each control reads and writes").
-        FrontendEvent e;
-        e.kind = FrontendEvent::Kind::MusicVolume;
-        e.value = vol;
-        emit(e);
-    }
-    TextStyle info = style_font7();
-    info.color = 0xffd8d0b8u;
-    ui.text(display_info_, info, 64, 700, TextAlign::Left);
+    if (opt_display_) frame_options_display(ui);
+    else frame_options_boxes(ui);
 
     // Linker Knopf: das Original 2.28 (deutsch) schreibt dort "Zurück" wie in der Heldenwahl, nicht "Abbrechen"
     // (Video VRN2OlSrp4s, docs/module-ui.md); Kennung UI_NET_BACK wie dort vermutet. Wirkung: verwerfen.
     const WidgetResult cancel = button(ui, kIdOptCancel, options_cancel_rect(), text("UI_NET_BACK"), true, -3);
     const WidgetResult ok = button(ui, kIdOptOk, options_ok_rect(), text("UI_OK"), true, -3);
-    // Klapplisten zuletzt (über allem).
-    if (combo_popup(ui, kIdOptRes, options_resolution_bar(), res_items, &combo_res_)) {
-        edit_.width = option_resolutions()[size_t(combo_res_)].first;
-        edit_.height = option_resolutions()[size_t(combo_res_)].second;
+    if (!original_mode_) {
+        const WidgetResult page = button(ui, kIdOptDisplay, options_display_rect(),
+                                         opt_display_ ? "Optionen" : "Anzeige", true, -3);
+        if (page.clicked) opt_display_ = !opt_display_;
     }
-    if (combo_popup(ui, kIdOptMode, options_mode_bar(), mode_items, &combo_mode_)) edit_.mode = WindowMode(combo_mode_);
-    if (combo_popup(ui, kIdOptScale, options_scale_bar(), scale_items, &combo_scale_)) {
-        edit_.ui_scale = option_ui_scales()[size_t(combo_scale_)].max_scale;
-        edit_.ui_integer = option_ui_scales()[size_t(combo_scale_)].integer;
+    // Klapplisten zuletzt (über allem).
+    if (opt_display_) {
+        std::vector<std::string> res_items;
+        for (const auto& rr : option_resolutions())
+            res_items.push_back(std::to_string(rr.first) + "x" + std::to_string(rr.second));
+        const std::vector<std::string> mode_items = {"Fenster", "Randlos", "Exklusiv"};
+        std::vector<std::string> scale_items;
+        for (const UiScaleChoice& c : option_ui_scales()) scale_items.push_back(c.label);
+        if (combo_popup(ui, kIdOptRes, options_resolution_bar(), res_items, &combo_res_)) {
+            edit_.width = option_resolutions()[size_t(combo_res_)].first;
+            edit_.height = option_resolutions()[size_t(combo_res_)].second;
+        }
+        if (combo_popup(ui, kIdOptMode, options_mode_bar(), mode_items, &combo_mode_)) edit_.mode = WindowMode(combo_mode_);
+        if (combo_popup(ui, kIdOptScale, options_scale_bar(), scale_items, &combo_scale_)) {
+            edit_.ui_scale = option_ui_scales()[size_t(combo_scale_)].max_scale;
+            edit_.ui_integer = option_ui_scales()[size_t(combo_scale_)].integer;
+        }
     }
     if (ok.clicked) {
         settings_ = edit_;
@@ -782,15 +761,163 @@ void Frontend::frame_options(Ui& ui) {
         emit(e);
         open(Screen::Main);
     } else if (cancel.clicked || ui.input().key_escape) {
-        if (edit_.music_volume != settings_.music_volume) {
-            FrontendEvent e;
-            e.kind = FrontendEvent::Kind::MusicVolume;
-            e.value = float(settings_.music_volume) / 100.0f;
-            emit(e);
-        }
+        // Abbrechen schreibt nichts. Lautstärken und der Ton-Haken wirken schon beim Ziehen und bleiben im Speicher
+        // (OS menus.md, Exe 0x717C20); beim nächsten Öffnen zeigt das Fenster sie wieder.
+        settings_.music_volume = edit_.music_volume;
+        settings_.opt.sfx_volume = edit_.opt.sfx_volume;
+        settings_.opt.voice_volume = edit_.opt.voice_volume;
+        settings_.opt.sound = edit_.opt.sound;
         edit_ = settings_;
         open(Screen::Main);
     }
+}
+
+// Sechs Kästen des Optionsfensters nach der Exe (docs/module-ui.md "Optionsfenster").
+void Frontend::frame_options_boxes(Ui& ui) {
+    struct Box {
+        RectF box;          // Kasten (Rahmen)
+        RectF fill;         // Füllung
+        float title_x, title_y;
+        const char* title;
+    };
+    static const Box boxes[6] = {
+        {{64, 64, 384, 128}, {44, 44, 424, 168}, 152, 32, "UI_CFG_GFX_SETTINGS"},
+        {{544, 64, 384, 128}, {524, 44, 424, 168}, 632, 32, "UI_CFG_SOUND_VOLUME"},
+        {{64, 288, 384, 128}, {44, 268, 424, 168}, 152, 256, "UI_CFG_AUTOPICKUP"},
+        {{544, 288, 384, 128}, {524, 268, 424, 168}, 632, 256, "UI_CFG_SOUND_QUALITY_TITLE"},
+        {{64, 512, 384, 160}, {44, 492, 424, 200}, 152, 480, "UI_CFG_VARIOUS"},
+        {{544, 512, 384, 64}, {524, 492, 424, 104}, 632, 480, "UI_CFG_WAN"},
+    };
+    for (const Box& b : boxes) ui.fill(b.fill, 0x9f000000u);
+    for (const Box& b : boxes) {
+        draw_frame(ui, b.box);
+        draw_title_bar(ui, b.title_x, b.title_y, 200, text(b.title));
+    }
+    draw_separator(ui, 44, 310, 424);
+    draw_separator(ui, 524, 310, 424);
+
+    const TextStyle f3 = style_font3();
+    // Beschriftung: Rechteck (x, y, w, 16), Schrift 3 weiß, Wörter ab der oberen Zeile (Grundlinie y + 20).
+    auto label = [&](const char* key, float x, float y, float w, bool right) {
+        ui.text(text(key), f3, right ? x + w : x, y + 20, right ? TextAlign::Right : TextAlign::Left);
+    };
+    int ctl = 0;
+    auto id = [&] { return kIdOptCtl + ctl++; };
+    GameOptions& o = edit_.opt;
+
+    // Grafik: Detailstufe und Kartentransparenz.
+    label("UI_CFG_GFX_DETAIL", 64, 116, 64, false);
+    {
+        const char* names[3] = {"UI_CFG_LOW", "UI_CFG_MEDIUM", "UI_CFG_HIGH"};
+        const float ys[3] = {56, 93, 130};
+        for (int i = 0; i < 3; ++i) {
+            radio(ui, id(), 416, ys[i], i, &o.detail_level);
+            label(names[i], 272, ys[i] + 4, 128, true);
+        }
+        label("UI_CFG_MAPTRANS", 66, 167, 192, false);
+        float a = float(o.map_alpha) / 255.0f;
+        if (slider(ui, id(), RectF{260, 167, 192, 32}, 255, &a)) o.map_alpha = std::min(254, int(a * 255.0f + 0.5f));
+    }
+    // Lautstärke: Effekte, Sprache, Musik; wirken beim Ziehen.
+    {
+        const float ys[3] = {64, 112, 160};
+        const char* names[3] = {"UI_CFG_SFX", "UI_CFG_SPEECH", "UI_CFG_SOUND"};
+        for (int i = 0; i < 3; ++i) {
+            label(names[i], 504, ys[i] + 4, 128, true);
+            const float cur = i == 0 ? float(o.sfx_volume) / 126.0f
+                              : i == 1 ? float(o.voice_volume) / 126.0f
+                                       : float(edit_.music_volume) / 100.0f;
+            float v = cur;
+            if (slider(ui, id(), RectF{648, ys[i], 288, 32}, 126, &v)) {
+                const int p = std::min(125, int(std::floor(v * 126.0f + 0.5f)));
+                if (i == 0) o.sfx_volume = p;
+                else if (i == 1) o.voice_volume = p;
+                else {
+                    edit_.music_volume = int(std::lround(v * 100.0f));
+                    FrontendEvent e;
+                    e.kind = FrontendEvent::Kind::MusicVolume;
+                    e.value = float(edit_.music_volume) / 100.0f;
+                    emit(e);
+                }
+            }
+        }
+    }
+    // Einsammeln.
+    {
+        bool anim = o.pickup_anim != 0;
+        label("UI_CFG_ANIM", 80, 278, 320, false);
+        tick(ui, id(), 416, 276, &anim);
+        o.pickup_anim = anim ? 1 : 0;
+        label("UI_CFG_COLLECT", 80, 368, 320, false);
+        const char* names[3] = {"UI_CFG_AUTO_ALL", "UI_CFG_AUTO_UNIQUE", "UI_CFG_AUTO_GOLD"};
+        const float ys[3] = {330, 367, 404};
+        for (int i = 0; i < 3; ++i) {
+            radio(ui, id(), 416, ys[i], i, &o.pickup_auto);
+            label(names[i], 272, ys[i] + 4, 128, true);
+        }
+    }
+    // Tonqualität.
+    {
+        bool on = o.sound != 0;
+        label("UI_CFG_SOUNDPLAYBACK", 560, 278, 320, false);
+        tick(ui, id(), 896, 276, &on);
+        o.sound = on ? 1 : 0;
+        label("UI_CFG_SOUND_QUALITY", 560, 368, 320, false);
+        const char* names[3] = {"UI_BTN_SNDQ_LOW", "UI_BTN_SNDQ_MID", "UI_BTN_SNDQ_HIGH"};
+        const float ys[3] = {330, 367, 404};
+        for (int i = 0; i < 3; ++i) {
+            radio(ui, id(), 896, ys[i], i, &o.sound_quality);
+            label(names[i], 752, ys[i] + 4, 128, true);
+        }
+    }
+    // Sonstiges.
+    {
+        const char* names[5] = {"UI_CFG_AUTOFOLLOW", "UI_CFG_AUTOSAVE", "UI_CFG_EXPLORE", "UI_CFG_VIOLENCE",
+                                "UI_CFG_FSAA_FILTER"};
+        const float ys[5] = {507, 544, 581, 618, 655};
+        int* fields[5] = {&o.auto_track, &o.autosave, &o.explore_map, &o.violence, &o.fsaa};
+        for (int i = 0; i < 5; ++i) {
+            bool on = *fields[i] != 0;
+            label(names[i], 80, ys[i] + 4, 320, false);
+            tick(ui, id(), 416, ys[i], &on);
+            *fields[i] = on ? 1 : 0;
+        }
+    }
+    // Internet: Datenfluss, 2 = DSL, 1 = ISDN.
+    {
+        label("UI_CFG_LANSPEED", 560, 535, 320, false);
+        int sel = o.net_speed == 2 ? 0 : 1;
+        radio(ui, id(), 896, 512, 0, &sel);
+        label("UI_CFG_AB_DSL", 752, 516, 128, true);
+        radio(ui, id(), 896, 549, 1, &sel);
+        label("UI_CFG_AB_ISDN", 752, 553, 128, true);
+        o.net_speed = sel == 0 ? 2 : 1;
+    }
+}
+
+// Eigene Seite: Anzeige-Einstellungen der Engine (Meilenstein 14), im Original gibt es sie nicht.
+void Frontend::frame_options_display(Ui& ui) {
+    ui.fill(RectF{44, 44, 424, 200}, 0x9f000000u);
+    draw_frame(ui, RectF{64, 64, 384, 160});
+    draw_title_bar(ui, 152, 32, 200, "Anzeige");
+    TextStyle label = style_font3();
+    ui.text("Auflösung", label, 80, 90, TextAlign::Left);
+    ui.text("Anzeige", label, 80, 130, TextAlign::Left);
+    ui.text("VSync", label, 80, 170, TextAlign::Left);
+    ui.text("Oberflächengröße", label, 80, 210, TextAlign::Left);
+
+    std::vector<std::string> res_items;
+    for (const auto& rr : option_resolutions()) res_items.push_back(std::to_string(rr.first) + "x" + std::to_string(rr.second));
+    const std::vector<std::string> mode_items = {"Fenster", "Randlos", "Exklusiv"};
+    std::vector<std::string> scale_items;
+    for (const UiScaleChoice& c : option_ui_scales()) scale_items.push_back(c.label);
+    combo(ui, kIdOptRes, options_resolution_bar(), res_items, combo_res_);
+    combo(ui, kIdOptMode, options_mode_bar(), mode_items, combo_mode_);
+    tick(ui, kIdOptVsync, options_vsync_tick().x, options_vsync_tick().y, &edit_.vsync);
+    combo(ui, kIdOptScale, options_scale_bar(), scale_items, combo_scale_);
+    TextStyle info = style_font7();
+    info.color = 0xffd8d0b8u;
+    ui.text(display_info_, info, 64, 700, TextAlign::Left);
 }
 
 void Frontend::frame_credits(Ui& ui) {

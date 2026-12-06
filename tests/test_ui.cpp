@@ -458,6 +458,8 @@ SACRED_TEST_DATA(ui_menu_flow) {
     // Optionen: Haken VSync, Auflösung aus der Klappliste, OK schreibt.
     click_virtual(fe, W, H, Frontend::menu_entry_rect(fe.menu_entries(Screen::Main)[3]));
     check(fe.screen() == Screen::Options, "Optionen geöffnet");
+    click_virtual(fe, W, H, Frontend::options_display_rect());  // eigene Seite "Anzeige"
+    check(fe.options_display_page(), "Optionen: Seite Anzeige geöffnet");
     const bool vs = fe.options_edit().vsync;
     click_virtual(fe, W, H, Frontend::options_vsync_tick());
     check(fe.options_edit().vsync != vs, "Haken VSync schaltet um");
@@ -476,6 +478,7 @@ SACRED_TEST_DATA(ui_menu_flow) {
     check(applied && fe.screen() == Screen::Main && fe.settings().width == 2560, "OK übernimmt und meldet die Einstellungen");
     // Abbrechen verwirft.
     click_virtual(fe, W, H, Frontend::menu_entry_rect(fe.menu_entries(Screen::Main)[3]));
+    click_virtual(fe, W, H, Frontend::options_display_rect());
     click_virtual(fe, W, H, Frontend::options_vsync_tick());
     click_virtual(fe, W, H, Frontend::options_cancel_rect());
     ev = fe.take_events();
@@ -682,4 +685,29 @@ SACRED_TEST_DATA(ui_hero_name_edit) {
     del.key_delete = true;
     fe.edit_hero_name(del);
     check(fe.hero_name().empty(), "Entf leert das Feld");
+}
+
+SACRED_TEST(ui_options_game_settings) {
+    // Optionsfenster des Originals: die Werte überstehen sacred.ini, Fremdwerte außerhalb der Grenzen werden übergangen.
+    UiSettings a;
+    a.opt.detail_level = 0;
+    a.opt.map_alpha = 200;
+    a.opt.sfx_volume = 125;
+    a.opt.pickup_auto = 2;
+    a.opt.net_speed = 1;
+    const UiSettings b = parse_settings(format_settings(a));
+    check(b.opt == a.opt, "Werte des Optionsfensters überstehen die Datei");
+    const UiSettings c = parse_settings("detail_level = 7\nmap_alpha = 255\nnet_speed = 0\n");
+    check(c.opt == GameOptions(), "Werte außerhalb der Grenzen bleiben bei der Vorgabe");
+    // Regler: Knauf bei x + 52 + trunc(f * (w - 107) - 15) (Exe 0x75300D), Trefferfläche "-" 37 breit.
+    FontCache cache;
+    FrontendData data;
+    Frontend fe(Look::Underworld, cache, data);
+    click_virtual(fe, 1024, 768, Frontend::menu_entry_rect(fe.menu_entries(Screen::Main)[3]));
+    check(fe.screen() == Screen::Options && !fe.options_display_page(), "Optionen öffnen auf der Seite des Originals");
+    const int before = fe.options_edit().opt.detail_level;
+    click_virtual(fe, 1024, 768, RectF{416, before == 0 ? 130.0f : 56.0f, 35, 36});
+    check(fe.options_edit().opt.detail_level != before, "Auswahlknopf der Detailstufe wählt");
+    click_virtual(fe, 1024, 768, Frontend::options_ok_rect());
+    check(fe.settings().opt.detail_level != before, "OK übernimmt die Detailstufe");
 }

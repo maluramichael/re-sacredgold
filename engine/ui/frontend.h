@@ -168,6 +168,12 @@ public:
     static RectF options_mode_bar() { return RectF{300, 106, 110, 37}; }
     static RectF options_vsync_tick() { return RectF{416, 146, 35, 36}; }
     static RectF options_scale_bar() { return RectF{300, 186, 110, 37}; }
+    // Eigene Seite "Anzeige" (Auflösung, Modus, VSync, Oberflächengröße): im Original gibt es dafür keinen Platz,
+    // der Knopf liegt unter dem Fenster und fehlt im Original-Modus.
+    static RectF options_display_rect() { return RectF{120, 722, 160, 37}; }
+    bool options_display_page() const { return opt_display_; }
+    void set_original_mode(bool on) { original_mode_ = on; }
+    bool original_mode() const { return original_mode_; }
     const UiSettings& options_edit() const { return edit_; }
 
     // Text nach Schlüssel ("UI_..." oder Zahl), leer ohne global.res.
@@ -268,6 +274,10 @@ private:
     std::string bar_step_;
     // Optionen
     int combo_res_ = 0, combo_mode_ = 0, combo_scale_ = 0;
+    bool opt_display_ = false;     // Seite "Anzeige" statt der sechs Kästen des Originals
+    bool original_mode_ = false;   // blendet die eigenen Ergänzungen aus (docs/plan.md, Original-Modus)
+    void frame_options_boxes(Ui& ui);
+    void frame_options_display(Ui& ui);
     // Abspann
     struct CreditLine {
         std::string text;

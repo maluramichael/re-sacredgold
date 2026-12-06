@@ -53,6 +53,11 @@ void draw_field(Ui& ui, const RectF& v, const std::string& text, bool caret);
 // Haken (cUI_Button2 mit Bild 323 an, 272 aus, 35 x 36). Klick schaltet um. Unter der Maus ein weicher
 // Schein (vereinfacht aus dem Original, das den Baustein 49-mal versetzt additiv zeichnet).
 WidgetResult tick(Ui& ui, int id, float x, float y, bool* value);
+// Leuchten unter der Maus (cUI_Button2 mit Flag 0x8000000, Exe 0x732220): 49 Kopien des Stücks, additiv.
+void draw_glow(Ui& ui, int piece, float x, float y);
+// Auswahlknopf einer Gruppe (Bild 323 gesetzt, 272 leer, 35 x 36): ein Druck wählt ihn (kein Umschalten zurück).
+// Gibt true zurück, wenn *selected von einem anderen Wert auf index gesprungen ist.
+bool radio(Ui& ui, int id, float x, float y, int index, int* selected);
 
 // Regler (cUI_Scrollbar, waagerecht): 263 "-" links (37 x 37), 265 "+" rechts (40 x 37), 264 Schiene
 // dazwischen, 262 Knauf (30 x 37). Innere Bahn ab x + 52, Breite w - 107. positions Stufen, value 0..1.

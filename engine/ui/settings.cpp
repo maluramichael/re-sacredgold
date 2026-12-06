@@ -26,6 +26,23 @@ bool parse_int(const std::string& v, int* out) {
     return true;
 }
 
+struct OptKey {
+    const char* name;
+    int GameOptions::*field;
+    int lo, hi;
+};
+
+// Reihenfolge der Datei; Grenzen wie im Optionsfenster des Originals.
+const OptKey kOptKeys[] = {
+    {"detail_level", &GameOptions::detail_level, 0, 2},   {"map_alpha", &GameOptions::map_alpha, 0, 254},
+    {"sfx_volume", &GameOptions::sfx_volume, 0, 125},     {"voice_volume", &GameOptions::voice_volume, 0, 125},
+    {"pickup_anim", &GameOptions::pickup_anim, 0, 1},     {"pickup_auto", &GameOptions::pickup_auto, 0, 2},
+    {"sound", &GameOptions::sound, 0, 1},                 {"sound_quality", &GameOptions::sound_quality, 0, 2},
+    {"auto_track", &GameOptions::auto_track, 0, 1},       {"autosave", &GameOptions::autosave, 0, 1},
+    {"explore_map", &GameOptions::explore_map, 0, 1},     {"violence", &GameOptions::violence, 0, 1},
+    {"fsaa", &GameOptions::fsaa, 0, 1},                   {"net_speed", &GameOptions::net_speed, 1, 2},
+};
+
 }  // namespace
 
 const char* window_mode_key(WindowMode m) {
@@ -58,7 +75,9 @@ std::string format_settings(const UiSettings& s) {
                   "net_port = %d\n",
                   s.width, s.height, window_mode_key(s.mode), s.vsync ? 1 : 0, scale, s.ui_integer ? 1 : 0,
                   s.music_volume, s.renderer.c_str(), s.master_server.c_str(), s.player_name.c_str(), s.net_port);
-    return buf;
+    std::string out = buf;
+    for (const OptKey& k : kOptKeys) out += std::string(k.name) + " = " + std::to_string(s.opt.*k.field) + "\n";
+    return out;
 }
 
 UiSettings parse_settings(const std::string& text, const UiSettings& base) {
@@ -114,6 +133,9 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
             if (value.size() <= 24) s.player_name = value;
         } else if (key == "net_port") {
             if (parse_int(value, &n) && n >= 1 && n <= 65535) s.net_port = n;
+        } else {
+            for (const OptKey& k : kOptKeys)
+                if (key == k.name && parse_int(value, &n) && n >= k.lo && n <= k.hi) s.opt.*k.field = n;
         }
     }
     return s;

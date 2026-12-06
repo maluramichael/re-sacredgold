@@ -13,6 +13,8 @@
 //   ui_scale     = auto|<faktor>       Höchstfaktor der Oberfläche (make_ui_scale max_scale), auto = einpassen
 //   ui_integer   = 0|1                 Faktor ganzzahlig runden (scharfe Pixel, Grenzen in gfx/viewport.cpp)
 //   music_volume = 0..100
+//   detail_level, map_alpha, sfx_volume, voice_volume, pickup_anim, pickup_auto, sound, sound_quality, auto_track,
+//   autosave, explore_map, violence, fsaa, net_speed: Optionsfenster des Originals (GameOptions)
 //   renderer     = auto|d3d9|gdi
 //   master_server = host:port         Master-Server der Spielsuche (docs/module-net.md); Vorgabe malura.de:26181, leer = keiner,
 //                                     dann nur "Direkt verbinden". Option -master geht vor.
@@ -24,7 +26,34 @@
 
 namespace sacred {
 
+// Die Werte des Optionsfensters des Originals (docs/module-ui.md "Optionsfenster"), Einheiten wie dort in der
+// Settings.cfg (Schlüssel in Klammern); die Engine schreibt sie klein in sacred.ini.
+struct GameOptions {
+    int detail_level = 2;    // DETAILLEVEL 0..2
+    int map_alpha = 127;     // MINIMAP_ALPHA 0..254
+    int sfx_volume = 64;     // SFXVOLUME 0..125
+    int voice_volume = 64;   // VOICEVOLUME 0..125
+    int pickup_anim = 1;     // PICKUPANIM 0|1
+    int pickup_auto = 0;     // PICKUPAUTO 0 alles, 1 Gold und Einzigartiges, 2 Gold
+    int sound = 1;           // SOUND 0|1
+    int sound_quality = 2;   // SOUNDQUALITY 0..2
+    int auto_track = 0;      // AUTOTRACKENEMY 0|1
+    int autosave = 0;        // AUTOSAVE 0|1
+    int explore_map = 1;     // EXPLOREMAP 0|1
+    int violence = 0;        // VIOLENCE 0|1
+    int fsaa = 0;            // FSAA_FILTER 0|1
+    int net_speed = 2;       // NETWORK_SPEEDSETTINGS 2 DSL, 1 ISDN
+    bool operator==(const GameOptions& o) const {
+        return detail_level == o.detail_level && map_alpha == o.map_alpha && sfx_volume == o.sfx_volume &&
+               voice_volume == o.voice_volume && pickup_anim == o.pickup_anim && pickup_auto == o.pickup_auto &&
+               sound == o.sound && sound_quality == o.sound_quality && auto_track == o.auto_track &&
+               autosave == o.autosave && explore_map == o.explore_map && violence == o.violence && fsaa == o.fsaa &&
+               net_speed == o.net_speed;
+    }
+};
+
 struct UiSettings {
+    GameOptions opt;
     int width = 1280;
     int height = 720;
     WindowMode mode = WindowMode::Windowed;
@@ -49,7 +78,7 @@ struct UiSettings {
         return width == o.width && height == o.height && mode == o.mode && vsync == o.vsync &&
                ui_scale == o.ui_scale && ui_integer == o.ui_integer && music_volume == o.music_volume &&
                renderer == o.renderer && master_server == o.master_server && player_name == o.player_name &&
-               net_port == o.net_port;
+               net_port == o.net_port && opt == o.opt;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };

@@ -54,13 +54,13 @@ WidgetResult button_behavior(Ui& ui, int id, const RectF& v, bool enabled) {
 }
 
 void draw_button(Ui& ui, const RectF& v, const std::string& label, WidgetState state, float dy) {
-    const uint32_t shade = state == WidgetState::Pressed ? 0xffc0c0c0u : kWhite;
-    ui.piece(280, v.x - 45, v.y, 45, v.h, shade);
-    ui.piece(281, v.x, v.y, v.w, v.h, shade);
-    ui.piece(282, v.x + v.w, v.y, 46, v.h, shade);
+    // Gedrückt gleich normal: das Original gibt dieselben Bilder für beide (Exe 0x72B460 bei 0x71987D).
+    ui.piece(280, v.x - 45, v.y, 45, v.h);
+    ui.piece(281, v.x, v.y, v.w, v.h);
+    ui.piece(282, v.x + v.w, v.y, 46, v.h);
     TextStyle st = style_font1();
     st.color = state == WidgetState::Disabled ? kGrey : (state == WidgetState::Normal ? kWhite : kLit);
-    const float feet = v.y + dy + std::floor(v.h / 2) + 8 + (state == WidgetState::Pressed ? 1.0f : 0.0f);
+    const float feet = v.y + dy + std::floor(v.h / 2) + 8;
     ui.text(label, st, v.x + v.w / 2, feet, TextAlign::Center);
 }
 
@@ -75,7 +75,7 @@ void draw_frame(Ui& ui, const RectF& box) {
     // unten ab 12 Zeilen unter dem Kästchen, Seiten links so breit wie die Ecken, rechts ab 15 Spalten
     // außerhalb), die genauen Versätze aus den Stückgrößen der Bildtabelle abgeleitet (vermutet).
     const float x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, cx = box.x + box.w / 2;
-    const int across = int(box.w / 32), down = int(box.h / 32);
+    const int across = int(box.w / 32), down = int((box.h + 44) / 32) - 1;  // Exe 0x73ADC0
     ui.piece(314, cx - 32, y0 - 44);
     ui.piece(315, cx, y0 - 44);
     ui.piece(316, cx - 32, y1);
@@ -107,7 +107,7 @@ void draw_title_bar(Ui& ui, float x, float y, float w, const std::string& title)
 
 void draw_separator(Ui& ui, float x, float y, float w) {
     ui.piece(296, x, y);
-    const int n = int(std::floor(w / 32)) - 2;
+    const int n = int(std::floor((w - 64) / 32)) + 1;  // Exe 0x73AE85: (W - rechts - links) / mitte + 1
     for (int i = 0; i < n; ++i) ui.piece(294, x + 32 + float(i) * 32, y);
     ui.piece(297, x + w - 32, y);
 }
@@ -133,15 +133,32 @@ WidgetResult tick(Ui& ui, int id, float x, float y, bool* value) {
         r.clicked = true;
     }
     r.state = over ? WidgetState::Hover : WidgetState::Normal;
-    if (over) {
-        for (int k = 0; k < 8; ++k) {
-            const float a = float(k) * 0.785398f;
-            ui.piece(*value ? 323 : 272, x + 4 * std::cos(a), y + 4 * std::sin(a), 0, 0, 0x18ffffffu,
-                     BlendMode::Additive);
-        }
-    }
     ui.piece(*value ? 323 : 272, x, y);
+    if (over) draw_glow(ui, *value ? 323 : 272, x, y);
     return r;
+}
+
+bool radio(Ui& ui, int id, float x, float y, int index, int* selected) {
+    const RectF v{x, y, 35, 36};
+    const bool over = ui.hover(v);
+    bool changed = false;
+    if (over && ui.input().mouse_pressed && !ui.blocked() && !ui.click_used()) {
+        ui.use_click();
+        ui.set_active(id);
+        changed = *selected != index;
+        *selected = index;
+    }
+    const int piece = *selected == index ? 323 : 272;
+    ui.piece(piece, x, y);
+    if (over) draw_glow(ui, piece, x, y);
+    return changed;
+}
+
+void draw_glow(Ui& ui, int piece, float x, float y) {
+    // Exe 0x732220: 49 Kopien im Raster -6 bis 6 (Schritt 2), je Alpha 3 (ftol(0,3 * 12,75)), additiv, nach dem Bild.
+    for (int dy = -6; dy <= 6; dy += 2)
+        for (int dx = -6; dx <= 6; dx += 2)
+            ui.piece(piece, x + float(dx), y + float(dy), 0, 0, 0x03ffffffu, BlendMode::Additive);
 }
 
 bool slider(Ui& ui, int id, const RectF& v, int positions, float* value) {
@@ -156,8 +173,11 @@ bool slider(Ui& ui, int id, const RectF& v, int positions, float* value) {
         if (ui.hover(minus)) *value -= step;
         else if (ui.hover(plus)) *value += step;
         else *value = (ui.mouse_vx() - inner_x) / inner_w;
-    } else if (ui.active() == id && in.mouse_down && !ui.hover(minus) && !ui.hover(plus) && ui.mouse_known()) {
-        *value = (ui.mouse_vx() - inner_x) / inner_w;  // ziehen
+    } else if (ui.active() == id && in.mouse_down && ui.mouse_known()) {
+        // Gehaltene Maus: "-" und "+" drücken in jedem Bild erneut (Exe 0x752670), sonst ziehen.
+        if (ui.hover(minus)) *value -= step;
+        else if (ui.hover(plus)) *value += step;
+        else *value = (ui.mouse_vx() - inner_x) / inner_w;
     }
     if (*value < 0) *value = 0;
     if (*value > 1) *value = 1;
@@ -165,7 +185,8 @@ bool slider(Ui& ui, int id, const RectF& v, int positions, float* value) {
     ui.piece(264, v.x + 37, v.y, v.w - 77, 37);
     ui.piece(263, v.x, v.y);
     ui.piece(265, v.x + v.w - 40, v.y);
-    ui.piece(262, inner_x + *value * inner_w - 15, v.y + v.h / 2 - 18);
+    // Knauf bei x + 52 + trunc(f * (w - 107) - 15), Oberkante des Reglers (Exe 0x75300D).
+    ui.piece(262, v.x + 52 + std::trunc(*value * inner_w - 15), v.y);
     return *value != before;
 }
 
