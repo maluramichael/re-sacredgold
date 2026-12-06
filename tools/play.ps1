@@ -5,6 +5,10 @@
 #   pwsh -File tools/play.ps1 tools/play/kampf.txt -Load 6 [-Turbo 16] [-Extra "-tp","3234,2530"]
 param([Parameter(Mandatory)][string]$Script, [int]$Load = -1, [int]$Turbo = 16, [int]$TimeoutSec = 600, [string[]]$Extra = @())
 $ErrorActionPreference = "Stop"
+# pwsh -File reicht das Array als eine Zeichenkette durch ("-tp","3314,2520" bzw. -tp,3314,2520): wieder zerlegen.
+if ($Extra.Count -eq 1 -and $Extra[0] -match ',') {
+	$Extra = @($Extra[0].Replace('"', '') -split ',(?=-)' | ForEach-Object { if ($_.StartsWith('-')) { $_ -split ',', 2 } else { $_ } })
+}
 $repo = Split-Path -Parent $PSScriptRoot
 $bin = Join-Path $repo ".local/bin"
 New-Item -ItemType Directory -Force (Join-Path $repo ".local/shots") | Out-Null
