@@ -610,16 +610,20 @@ void Hud::draw_tooltip(Ui& ui, game::HeroCharacter& hero) {
     sy = std::clamp(sy, 16.0f, std::max(16.0f, sh - 16 - h));
     const Anchor tl = Anchor::TopLeft;
     fill_rect(ui, RectF{sx, sy, w, h}, tl, 0x80000000u);
-    // Rand: 21 oben und unten, 34 an den Seiten, 55 an den Ecken (interface.md "The tooltip").
+    // Rand: 21 oben und unten, 34 an den Seiten, 55 an den Ecken (interface.md "The tooltip"). Der Stil 0x209 der
+    // Leistenknöpfe (Punkt ist die Mitte) hat Bit 0x200 und damit keinen Rand: im Orakel (slice1a p06, "Log book [L]")
+    // steht dort nur die dunkle Fläche.
     const HudImages& img = *images_;
-    draw_piece(ui, img, 21, RectF{sx + 4, sy - 4, w - 4, 0}, tl);
-    draw_piece(ui, img, 21, RectF{sx + 4, sy + h - 3, w - 4, 0}, tl);
-    draw_piece(ui, img, 34, RectF{sx - 4, sy, 0, h}, tl);
-    draw_piece(ui, img, 34, RectF{sx + w, sy, 0, h}, tl);
-    draw_piece(ui, img, 55, RectF{sx + w - 24, sy - 11, 0, 0}, tl);
-    draw_piece(ui, img, 55, RectF{sx - 13, sy - 11, 0, 0}, tl, 0xffffffffu, BlendMode::Alpha, kFlipX);
-    draw_piece(ui, img, 55, RectF{sx + w - 24, sy + h - 8, 0, 0}, tl, 0xffffffffu, BlendMode::Alpha, kFlipY);
-    draw_piece(ui, img, 55, RectF{sx - 13, sy + h - 8, 0, 0}, tl, 0xffffffffu, BlendMode::Alpha, kFlipX | kFlipY);
+    if (!centered) {
+        draw_piece(ui, img, 21, RectF{sx + 4, sy - 4, w - 4, 0}, tl);
+        draw_piece(ui, img, 21, RectF{sx + 4, sy + h - 3, w - 4, 0}, tl);
+        draw_piece(ui, img, 34, RectF{sx - 4, sy, 0, h}, tl);
+        draw_piece(ui, img, 34, RectF{sx + w, sy, 0, h}, tl);
+        draw_piece(ui, img, 55, RectF{sx + w - 24, sy - 11, 0, 0}, tl);
+        draw_piece(ui, img, 55, RectF{sx - 13, sy - 11, 0, 0}, tl, 0xffffffffu, BlendMode::Alpha, kFlipX);
+        draw_piece(ui, img, 55, RectF{sx + w - 24, sy + h - 8, 0, 0}, tl, 0xffffffffu, BlendMode::Alpha, kFlipY);
+        draw_piece(ui, img, 55, RectF{sx - 13, sy + h - 8, 0, 0}, tl, 0xffffffffu, BlendMode::Alpha, kFlipX | kFlipY);
+    }
     for (size_t i = 0; i < lines.size(); ++i)
         ui.text(lines[i].text, font1(lines[i].color), sx + 4, sy + 17 + 20.0f * float(i), TextAlign::Left, 1.0f, tl);
 }
