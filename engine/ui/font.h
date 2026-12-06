@@ -17,6 +17,9 @@
 //     (05.12.2026, tests/test_ui.cpp): FONT_TTF01..32 sind 32 einfarbige Platzhalter (alle 65.536 Texel
 //     0xFCCC); die Glyphen entstehen erst zur Laufzeit. Die Engine rastert deshalb selbst.
 //
+//   - Rastern belegt an der Exe (06.12.2026, docs/module-ui.md "Schriften"): cFontTTF zeichnet jede Glyphe mit
+//     DrawTextA weiß auf Schwarz in eine 32-bpp-Fläche, ab (1, 1), Gewicht 500, ANTIALIASED_QUALITY; Deckung
+//     4 Bit (0x64BAE0), Zelle mit 1 Pixel Rand, Quad gw+1 breit, UV mit halbem Texel Versatz, lineare Filterung.
 // Eigene Festlegung: Glyphen werden in der Zielgröße gerastert (virtuelle Größe x Oberflächenfaktor), nicht
 // hochskaliert, damit Text in 4K scharf ist. Seiten zu 1024 x 1024, Glyphen werden beim ersten Gebrauch
 // nachgerastert. AddFontResourceExA mit FR_PRIVATE (ab Windows 2000): die Schriften sind nur für diesen
@@ -131,6 +134,11 @@ public:
 private:
     std::map<std::pair<int, int>, std::unique_ptr<GlyphFont>> fonts_;
 };
+
+// Rastern wie cFontTTF der Exe (font.cpp): 4-Bit-Deckung eines weißen GDI-Pixels (0x64BAE0) und das Glyphenbild,
+// wie es das Original mit linearer Filterung und halbem Texel Versatz zeigt (0x64C4EF); cell4: (gw+2) x (gh+2).
+int glyph_alpha4(uint32_t rgb);
+Image original_glyph(const std::vector<uint8_t>& cell4, int gw, int gh);
 
 // UTF-8 nach Codepunkt, rückt i vor; ungültige Folgen geben U+FFFD.
 uint32_t next_codepoint(const std::string& s, size_t& i);

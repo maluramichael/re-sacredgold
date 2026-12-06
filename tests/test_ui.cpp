@@ -99,6 +99,22 @@ bool has_event(const std::vector<FrontendEvent>& ev, FrontendEvent::Kind k) {
 
 }  // namespace
 
+SACRED_TEST(ui_glyph_like_original) {
+    // Sacred.exe 0x64BAE0: Weiß 15, Schwarz 0, sonst abgeschnittener Mittelwert der 4-Bit-Kanäle, mindestens 1 bei Summe > 1.
+    check(glyph_alpha4(0xffffffu) == 15 && glyph_alpha4(0) == 0, "Weiß 15, Schwarz 0");
+    check(glyph_alpha4(0x808080u) == 8 && glyph_alpha4(0x101000u) == 1 && glyph_alpha4(0x100000u) == 0,
+          "Mittelwert, Untergrenze 1 erst ab Summe 2");
+    // Eine volle Spalte in der Mitte einer 3 x 3-Glyphe (Zelle 5 x 5 mit Rand): das Original zeigt sie breiter
+    // und an den Kanten halb gedeckt (lineare Filterung, Abtastung an der Pixelecke).
+    std::vector<uint8_t> cell(25, 0);
+    for (int y = 1; y <= 3; ++y) cell[size_t(y) * 5 + 2] = 15;
+    const Image gimg = original_glyph(cell, 3, 3);
+    int covered = 0;
+    for (int x = 0; x < gimg.width; ++x) covered += (gimg.at(x, 2) >> 24) > 0 ? 1 : 0;
+    check(gimg.width == 4 && gimg.height == 4, "Quad gw+1 x gh+1");
+    check(covered >= 2, "eine Spalte Tinte deckt mindestens zwei Pixel (" + std::to_string(covered) + ")");
+}
+
 SACRED_TEST(ui_menu_fx) {
     // Sacred.exe 0x754900: Verschiebung der Muster und Lage der Textur in Bildschirmkoordinaten (x / 512).
     double du, dv;
