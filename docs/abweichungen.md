@@ -4,6 +4,8 @@ Stand 05.12.2026, master e8f3584. Zum Durchgehen mit Michael: was die Engine bew
 
 ## 1. Bewusst anders (eigene Entscheidung oder Ergänzung)
 
+Entscheidung Michael (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, Werteband in der Heldenwahl und A* bleiben, jeweils als Einstellung. Im Original-Modus (`docs/plan.md`) sind sie aus, dort wird gegen das Orakel geprüft; die Wegsuche läuft dort nach dem Verfahren der Exe.
+
 | Was | Original | Engine | Doku |
 |---|---|---|---|
 | Auflösung und Oberfläche | 1024x768, im Spiel fest | freie Auflösung, Oberfläche eingepasst, wahlweise ganzzahlig mit 10-%- und 25-%-Grenze | module-gfx |
