@@ -1,0 +1,173 @@
+# S3/S4 (docs/plan.md): Heldenwahl Ancaria (alle acht Klassen, Schwierigkeit, Namensfeld) und Underworld.
+# Reihenfolge der Figuren von links: Gladiator, Seraphim, Daemon, Dwarf, Wood Elf, Battle Mage, Dark Elf, Vampiress.
+# Underworld listet nur vorhandene Helden (save/heroNN.pax, Platz NN). Mit den beiden Helden, die der GOG-Installer
+# mitbringt, geht das nur von Hand: Szenario mit 'live' anhängen und per docker exec sg-oracle
+#   sh -c 'mkdir -p /sg/save && cp /sg/__support/save/save/*.pax /sg/save/'
+# Umlaute tippt xdotool nur mit LC_ALL=C.UTF-8 (ebenfalls von Hand).
+move 1000 600
+wait 55
+# Ancaria Campaign
+move 512 288
+wait 0.4
+press 512 288 0.2
+wait 6
+move 1000 600
+wait 1.2
+shot h01-ancaria
+move 100 500
+wait 0.4
+press 100 500 0.2
+wait 2
+move 1000 600
+wait 1.2
+shot h02-gladiator
+move 215 380
+wait 0.4
+press 215 380 0.2
+wait 2
+move 1000 600
+wait 1.2
+shot h03-seraphim
+move 370 420
+wait 0.4
+press 370 420 0.2
+wait 2
+move 1000 600
+wait 1.2
+shot h04-daemon
+move 535 440
+wait 0.4
+press 535 440 0.2
+wait 2
+move 1000 600
+wait 1.2
+shot h05-zwerg
+move 630 360
+wait 0.4
+press 630 360 0.2
+wait 2
+move 1000 600
+wait 1.2
+shot h06-waldelfe
+move 730 420
+wait 0.4
+press 730 420 0.2
+wait 2
+move 1000 600
+wait 1.2
+shot h07-kampfmagier
+move 810 330
+wait 0.4
+press 810 330 0.2
+wait 2
+move 1000 600
+wait 1.2
+shot h08-dunkelelf
+move 890 500
+wait 0.4
+press 890 500 0.2
+wait 2
+move 1000 600
+wait 1.2
+shot h09-vampirin
+# Schwierigkeit aufklappen
+move 511 622
+wait 0.4
+press 511 622 0.2
+wait 2
+move 1000 600
+wait 1.2
+shot h10-schwierigkeit-offen
+# Silver
+move 511 668
+wait 0.4
+press 511 668 0.2
+wait 2
+move 1000 600
+wait 1.2
+shot h11-silber
+# Seraphim: Schwierigkeit springt auf Bronze, Name auf Vorgabe
+move 215 380
+wait 0.4
+press 215 380 0.2
+wait 2
+move 1000 600
+wait 1.2
+shot h12-seraphim-wieder
+# Vorgabe 'Seraphim' löschen (8 Zeichen)
+key BackSpace
+wait 0.2
+key BackSpace
+wait 0.2
+key BackSpace
+wait 0.2
+key BackSpace
+wait 0.2
+key BackSpace
+wait 0.2
+key BackSpace
+wait 0.2
+key BackSpace
+wait 0.2
+key BackSpace
+wait 0.2
+# 75 Zeichen tippen: das Feld nimmt 63 an (sichtbares Ende '...20.21.')
+type 01.02.03.04.05.06.07.08.09.10.11.12.13.14.15.16.17.18.19.20.21.22.23.24.25.
+wait 4
+move 1000 600
+wait 1.2
+shot h13-name-lang
+# anderer Held setzt den Namen zurück
+move 100 500
+wait 0.4
+press 100 500 0.2
+wait 2
+move 215 380
+wait 0.4
+press 215 380 0.2
+wait 2
+key BackSpace
+wait 0.2
+key BackSpace
+wait 0.2
+key BackSpace
+wait 0.2
+key BackSpace
+wait 0.2
+key BackSpace
+wait 0.2
+key BackSpace
+wait 0.2
+key BackSpace
+wait 0.2
+key BackSpace
+wait 0.2
+type aZ09_-.,;:!?'"/\<>|*#
+wait 3
+move 1000 600
+wait 1.2
+shot h14-name-sonderzeichen
+# Back
+move 415 715
+wait 0.4
+press 415 715 0.2
+wait 5
+move 1000 600
+wait 1.2
+shot h15-nach-back
+# Underworld Campaign
+move 512 319
+wait 0.4
+press 512 319 0.2
+wait 6
+move 1000 600
+wait 1.2
+shot h16-underworld-ohne-helden
+# leerer Platz
+move 221 450
+wait 0.4
+press 221 450 0.2
+wait 2
+move 1000 600
+wait 1.2
+shot h17-underworld-leerer-platz

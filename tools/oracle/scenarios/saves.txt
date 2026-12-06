@@ -1,0 +1,175 @@
+# S7 (docs/plan.md): Esc-Menü und Fenster der Spielstände in der ersten Spielszene (Seraphim, Ancaria, Bronze).
+# Das Intro wird mit gehaltenem Esc übersprungen. Endet mit 'live': der Spielstand liegt im Container unter
+# /sg/Save/GAME01.PAK und geht mit ihm weg. Vor 'docker rm -f sg-oracle' holen (nie einchecken):
+#   docker exec sg-oracle cp -r /sg/Save /out/
+# Bilder dann aus ~/re-sacredgold-oracle/runs/saves/ kopieren. Fertig, wenn log.txt 'live' meldet (rund 4 min).
+move 1000 600
+wait 55
+# Ancaria Campaign
+move 512 288
+wait 0.4
+press 512 288 0.2
+wait 6
+# Seraphim
+move 215 380
+wait 0.4
+press 215 380 0.2
+wait 3
+# Start Game
+move 607 715
+wait 0.4
+press 607 715 0.2
+wait 8
+hold Escape 1
+wait 40
+shot s00-traum
+# Skip Tutorial
+move 610 625
+wait 0.4
+press 610 625 0.2
+wait 4
+move 1000 600
+wait 1.2
+shot s01-kapelle
+hold Escape 0.2
+wait 3
+move 1000 600
+wait 1.2
+shot s02-escmenu
+# Save Game
+move 511 346
+wait 0.4
+press 511 346 0.2
+wait 5
+move 1000 600
+wait 1.2
+shot s03-save-leer
+type Chapel
+wait 0.5
+key space
+wait 0.5
+type Test
+wait 2
+move 1000 600
+wait 1.2
+shot s04-save-getippt
+# Save: Fenster schließt direkt ins Spiel
+move 865 367
+wait 0.4
+press 865 367 0.2
+wait 6
+move 1000 600
+wait 1.2
+shot s05-nach-speichern
+hold Escape 0.2
+wait 3
+# Save Game
+move 511 346
+wait 0.4
+press 511 346 0.2
+wait 5
+move 1000 600
+wait 1.2
+shot s06-save-voll
+# Save auf belegtem Platz
+move 865 367
+wait 0.4
+press 865 367 0.2
+wait 3
+move 1000 600
+wait 1.2
+shot s07-ueberschreiben
+# Cancel
+move 601 440
+wait 0.4
+press 601 440 0.2
+wait 3
+# Delete
+move 865 431
+wait 0.4
+press 865 431 0.2
+wait 3
+move 1000 600
+wait 1.2
+shot s08-loeschen
+# Cancel
+move 601 440
+wait 0.4
+press 601 440 0.2
+wait 3
+# Load
+move 865 303
+wait 0.4
+press 865 303 0.2
+wait 3
+move 1000 600
+wait 1.2
+shot s09-laden-frage
+# OK: Laden aus dem Spiel
+move 421 440
+wait 0.4
+press 421 440 0.2
+wait 0
+burst s10-laden-im-spiel 8 0.2
+wait 12
+move 1000 600
+wait 1.2
+shot s11-geladen
+hold Escape 0.2
+wait 3
+# Export
+move 511 382
+wait 0.4
+press 511 382 0.2
+wait 5
+move 1000 600
+wait 1.2
+shot s12-export
+# Back: zurück ins Spiel
+move 415 715
+wait 0.4
+press 415 715 0.2
+wait 4
+move 1000 600
+hold Escape 0.2
+wait 3
+# Quit
+move 511 418
+wait 0.4
+press 511 418 0.2
+wait 3
+move 1000 600
+wait 1.2
+shot s13-beenden-frage
+# OK: ins Hauptmenü
+move 421 440
+wait 0.4
+press 421 440 0.2
+wait 10
+# Load Game
+move 511 415
+wait 0.4
+press 511 415 0.2
+wait 5
+move 1000 600
+wait 1.2
+shot s14-load-menue
+# Load
+move 865 303
+wait 0.4
+press 865 303 0.2
+wait 3
+move 1000 600
+wait 1.2
+shot s15-load-menue-frage
+# OK: Laden aus dem Hauptmenü
+move 421 440
+wait 0.4
+press 421 440 0.2
+wait 0
+burst s16-laden-aus-menue 10 0.3
+wait 15
+move 1000 600
+wait 1.2
+shot s17-geladen
+live

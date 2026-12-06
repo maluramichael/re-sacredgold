@@ -1,0 +1,94 @@
+# S2 (docs/plan.md): Untermenüs des Hauptmenüs: Extras, Abspann, Mehrspieler-Einstieg, Spielstände (leer), Optionen.
+# 1024x768, Mauszeiger für Standbilder bei (1000, 600). Dauer rund 2,5 min, die Logo-Filme laufen ganz.
+# press statt click: das Spiel fragt die Maustaste einmal je Bild ab, ein Klick ohne Haltezeit geht manchmal verloren.
+move 1000 600
+wait 55
+shot m01-menu
+# Extras
+move 511 447
+wait 0.4
+press 511 447 0.2
+wait 3
+move 1000 600
+wait 1.2
+shot m02-extras
+# Credits: Bilder 5, 8 und 15 s nach dem Klick
+move 512 287
+wait 0.4
+press 512 287 0.2
+wait 0
+move 1000 600
+wait 5
+shot m03-abspann-05
+wait 3
+shot m03-abspann-08
+wait 7
+shot m03-abspann-15
+# Cancel, zurück zu den Extras
+move 881 721
+wait 0.4
+press 881 721 0.2
+wait 3
+# Back
+move 512 415
+wait 0.4
+press 512 415 0.2
+wait 3
+# Multiplayer
+move 511 351
+wait 0.4
+press 511 351 0.2
+wait 3
+move 1000 600
+wait 1.2
+shot m04-multiplayer
+# Local Network
+move 512 318
+wait 0.4
+press 512 318 0.2
+wait 5
+move 1000 600
+wait 1.2
+shot m05-lan-charaktere
+# leerer Platz links
+move 221 450
+wait 0.4
+press 221 450 0.2
+wait 2
+move 1000 600
+wait 1.2
+shot m06-lan-platz-gewaehlt
+# Logout
+move 415 715
+wait 0.4
+press 415 715 0.2
+wait 4
+# Load Game
+move 511 415
+wait 0.4
+press 511 415 0.2
+wait 4
+move 1000 600
+wait 1.2
+shot m07-load-leer
+# Back
+move 865 687
+wait 0.4
+press 865 687 0.2
+wait 4
+# Options
+move 511 383
+wait 0.4
+press 511 383 0.2
+wait 4
+move 1000 600
+wait 1.2
+shot m08-optionen
+# Cancel
+move 651 662
+wait 0.4
+press 651 662 0.2
+wait 3
+move 1000 600
+wait 1.2
+shot m09-menu
