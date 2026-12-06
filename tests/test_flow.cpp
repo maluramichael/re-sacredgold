@@ -157,6 +157,14 @@ SACRED_TEST(flow_script) {
         threw = true;
     }
     check(threw, "unbekanntes Ziel wirft");
+    {
+        const std::vector<ScriptStep> mv = flow::parse_script("move 1000 600");
+        flow::ScriptPlayer mp(mv);
+        const flow::ScriptFrame mf = mp.frame(0, "menu", [](const ScriptStep&, float&, float&) { return false; });
+        check(mv.size() == 1 && mv[0].kind == ScriptStep::Kind::Move && mf.pointer && mf.mouse_x == 1000 &&
+                  mf.mouse_y == 600 && !mf.left,
+              "move fährt die Maus ohne Klick");
+    }
 
     flow::ScriptPlayer p(steps);
     std::string state = "logos";

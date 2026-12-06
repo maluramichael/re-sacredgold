@@ -14,6 +14,7 @@
 //                      start, back (Heldenwahl), resume, menu, quit (Esc-Menü im Spiel), multiplayer
 //                      (Hauptmenü), refresh, join, create, direct, ok, cancel (Spielsuche, Paket net)
 //   vclick X Y         Linksklick auf einen Punkt der virtuellen Menüfläche 1024x768
+//   move X Y           Maus auf Bildpixel (X, Y) fahren, ohne Klick (für Bilder mit dem Zeiger wie im Orakel)
 //   hero N             Linksklick auf Figur N der Heldenwahl (0 = links)
 //   click hud:NAME     Ziel der Spieloberfläche (engine/hud/hud.h Hud::target: hud:inventory, hud:cell:X:Y, hud:slot:N)
 //   key NAME           Taste drücken und loslassen: esc, enter, space, up, down, left, right, i, c
@@ -40,7 +41,7 @@
 namespace sacred::flow {
 
 struct ScriptStep {
-    enum class Kind { Await, Click, Target, VClick, Hero, Key, Walk, Cell, Camera, Follow, Zoom, Shot, Quit, Type, Say, Attack, Spawn };
+    enum class Kind { Await, Click, Target, VClick, Hero, Key, Walk, Cell, Camera, Follow, Zoom, Shot, Quit, Type, Say, Attack, Spawn, Move };
     int32_t time_ms = 0;  // absolute Zeit ("t=") oder Verzug nach dem vorigen Schritt
     bool absolute = false;
     Kind kind = Kind::Click;

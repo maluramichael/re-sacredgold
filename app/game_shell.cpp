@@ -360,6 +360,7 @@ void GameShell::frame_movie() {
 }
 
 void GameShell::frame_menu(const UiInput& in) {
+    set_game_cursor(true);
     char info[160];
     std::snprintf(info, sizeof(info), "%s, %s %dx%d, VSync %s", r_->name(), window_mode_name(r_->display().mode),
                   r_->width(), r_->height(), r_->display().vsync ? "an" : "aus");
@@ -383,6 +384,10 @@ void GameShell::frame_menu(const UiInput& in) {
     Image capture;
     if (r_->begin_frame(0xff000000u)) {
         fe_->frame(r_.get(), r_->width(), r_->height(), in);
+        // Mauszeiger des Originals auch in den Menüs (MOUSE_MAIN, Spitze am Punkt; initApp legt ihn bei 0x8173FE als
+        // Zeiger der Menüs an, OpenSacred docs/re/cursor.md; im Orakel slice1a/p02-menu bei (1000, 600) zu sehen).
+        game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+        hud_.draw_cursor(*game_ui_, nullptr, in.mouse_x, in.mouse_y);
         r_->end_frame(shots_.empty() ? nullptr : &capture);
         save_shots(capture);
     } else {

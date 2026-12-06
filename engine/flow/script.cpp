@@ -106,6 +106,10 @@ std::vector<ScriptStep> parse_script(const std::string& text) {
                 step.kind = ScriptStep::Kind::Click;
                 numbers();
             }
+        } else if (name == "move") {
+            need(2, 2);
+            step.kind = ScriptStep::Kind::Move;
+            numbers();
         } else if (name == "vclick") {
             need(2, 2);
             step.kind = ScriptStep::Kind::VClick;
@@ -188,6 +192,14 @@ void ScriptPlayer::expand(const ScriptStep& s) {
     m.step = s;
     switch (s.kind) {
     case ScriptStep::Kind::Click: click_states(float(s.v[0]), float(s.v[1]), queue_); break;
+    case ScriptStep::Kind::Move: {
+        Micro mv;
+        mv.has_pointer = true;
+        mv.x = float(s.v[0]);
+        mv.y = float(s.v[1]);
+        queue_.push_back(mv);
+        break;
+    }
     case ScriptStep::Kind::Target:
     case ScriptStep::Kind::VClick:
     case ScriptStep::Kind::Hero:
