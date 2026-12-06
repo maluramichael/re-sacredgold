@@ -48,6 +48,13 @@ bool one_of(const std::string& s, const char* const (&list)[N]) {
 
 }  // namespace
 
+std::string script_from_lines(const std::string& file_text) {
+    std::stringstream lines(file_text);
+    std::string line, out;
+    while (std::getline(lines, line)) out += trim(line.substr(0, line.find('#'))) + ';';
+    return out;
+}
+
 std::vector<ScriptStep> parse_script(const std::string& text) {
     std::vector<ScriptStep> out;
     int32_t last_abs = 0;
@@ -132,6 +139,15 @@ std::vector<ScriptStep> parse_script(const std::string& text) {
             need(2, 3);
             step.kind = ScriptStep::Kind::Walk;
             numbers();
+        } else if (name == "tp") {
+            need(2, 3);
+            step.kind = ScriptStep::Kind::Teleport;
+            numbers();
+        } else if (name == "save" || name == "load") {
+            need(1, 1);
+            step.kind = name == "save" ? ScriptStep::Kind::Save : ScriptStep::Kind::Load;
+            numbers();
+            if (step.v[0] < 0 || step.v[0] > 99) throw std::runtime_error(where + ": Platz 0 bis 99");
         } else if (name == "cell") {
             need(2, 2);
             step.kind = ScriptStep::Kind::Cell;
@@ -220,6 +236,9 @@ void ScriptPlayer::expand(const ScriptStep& s) {
     case ScriptStep::Kind::Say:
     case ScriptStep::Kind::Attack:
     case ScriptStep::Kind::Spawn:
+    case ScriptStep::Kind::Teleport:
+    case ScriptStep::Kind::Save:
+    case ScriptStep::Kind::Load:
         m.op = Micro::Op::Game;
         queue_.push_back(m);
         break;

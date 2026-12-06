@@ -172,6 +172,14 @@ SACRED_TEST(flow_script) {
               "move fährt die Maus ohne Klick");
     }
 
+    {
+        const std::vector<ScriptStep> f = flow::parse_script(
+            flow::script_from_lines("# Kopf\ntp 10 20 1   # Ort\n\nsave 3; load 3\n"));
+        check(f.size() == 3 && f[0].kind == ScriptStep::Kind::Teleport && f[0].v[2] == 1 &&
+                  f[1].kind == ScriptStep::Kind::Save && f[2].kind == ScriptStep::Kind::Load && f[2].v[0] == 3,
+              "Skriptdatei: Zeilen und Kommentare, tp, save, load");
+    }
+
     flow::ScriptPlayer p(steps);
     std::string state = "logos";
     std::vector<std::string> located;

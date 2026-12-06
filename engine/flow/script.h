@@ -29,8 +29,12 @@
 //   cam CX CY          Kamera auf die Zelle, Folgen aus
 //   follow             Kamera folgt dem Helden
 //   zoom Z             Zoom (Kommazahl mit Punkt)
+//   tp CX CY [E]       Held sofort auf die Zelle setzen (Teleport, löst keine Auslöser aus)
+//   save N             Spielstand in Platz N schreiben (1..99), Schnappschuss für spätere Läufe
+//   load N             Spielstand aus Platz N laden
 //   shot DATEI         Bild nach dem Zeichnen speichern (BMP)
 //   quit               beenden
+// -script @DATEI liest das Skript aus einer Datei: ein Schritt je Zeile (oder mit ';'), '#' leitet Kommentare ein.
 // Beispiel: -script "await menu; +500:click campaign; +800:hero 1; +300:click start; await game; +3000:shot a.bmp; quit"
 #include <cstdint>
 #include <deque>
@@ -41,7 +45,7 @@
 namespace sacred::flow {
 
 struct ScriptStep {
-    enum class Kind { Await, Click, Target, VClick, Hero, Key, Walk, Cell, Camera, Follow, Zoom, Shot, Quit, Type, Say, Attack, Spawn, Move };
+    enum class Kind { Await, Click, Target, VClick, Hero, Key, Walk, Cell, Camera, Follow, Zoom, Shot, Quit, Type, Say, Attack, Spawn, Move, Teleport, Save, Load };
     int32_t time_ms = 0;  // absolute Zeit ("t=") oder Verzug nach dem vorigen Schritt
     bool absolute = false;
     Kind kind = Kind::Click;
@@ -49,6 +53,9 @@ struct ScriptStep {
     int count = 0;     // Anzahl Zahlenwerte
     std::string text;  // Await: Zustand, Target: Name, Key: Taste, Shot: Datei, Type/Say: Text
 };
+
+// Inhalt einer Skriptdatei in die Schreibweise für parse_script: Kommentare weg, Zeilenenden werden ';'.
+std::string script_from_lines(const std::string& file_text);
 
 // Wirft std::runtime_error mit deutscher Meldung (Schritt und Grund), wenn das Skript nicht lesbar ist.
 std::vector<ScriptStep> parse_script(const std::string& text);
@@ -61,7 +68,7 @@ struct ScriptFrame {
     bool esc = false, enter = false, space = false, up = false, down = false, left_key = false, right_key = false;
     bool key_i = false, key_c = false;  // Inventar, Charakterfenster (engine/hud)
     std::string typed;               // getippter Text (type)
-    std::vector<ScriptStep> game;    // walk, cam, follow, zoom, say, attack, spawn
+    std::vector<ScriptStep> game;    // walk, cam, follow, zoom, say, attack, spawn, tp, save, load
     std::vector<std::string> shots;  // nach dem Zeichnen speichern
     bool quit = false;
     std::vector<std::string> messages;

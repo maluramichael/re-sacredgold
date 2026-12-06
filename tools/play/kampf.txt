@@ -1,0 +1,8 @@
+# Ab dem Stand der Kapelle (-Load 6): zu den ersten Goblinkriegern (Sector51039Init) und den nächsten angreifen (S9).
+await game
++500:tp 3314 2520
++1500:attack 3000
++1200:shot ../shots/play-kampf.bmp
++6000:attack 3000
++6000:shot ../shots/play-kampf-danach.bmp
+quit

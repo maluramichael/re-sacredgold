@@ -1,0 +1,14 @@
+# Neues Spiel (Seraphim, Ancaria) bis in die Kapelle, Tipps schließen, Stand in Platz 6 ablegen (S6).
+await menu
++300:click campaign
++400:hero 1
++200:click start
+await game
++1500:skip
++1500:key enter
++1000:key enter
++1000:key enter
++1000:key enter
++1000:save 6
++200:shot ../shots/play-kapelle.bmp
+quit
