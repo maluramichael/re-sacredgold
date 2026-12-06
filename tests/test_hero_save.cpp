@@ -15,6 +15,7 @@
 #include "game/session.h"
 #include "gamedata/gamedata.h"
 #include "gamedata/hero_save.h"
+#include "hud/hud_text.h"
 #include "ui/frontend.h"
 
 using namespace sacred;
@@ -178,6 +179,13 @@ SACRED_TEST_DATA(hero_save_gog_files) {
             bonus = bonus && sum == t.stats.skill_bonus[k];
         }
         check(bonus, std::string(w.name) + ": Itemanteil der Fertigkeiten (Ausrüstung/Datei):" + skills);
+        // Statistikfenster wie das Original: Basis plus Items (OpenSacred character.md, 0x6A9790).
+        const hud::StatsView view = hud::stats_view(c);
+        bool shown = !view.skills.empty();
+        for (size_t k = 0; k < view.skills.size() && k < 8; ++k)
+            shown = shown && view.skills[k].level == t.stats.skill_base[k] + t.stats.skill_bonus[k] &&
+                    view.skills[k].raised == (t.stats.skill_bonus[k] > 0);
+        check(shown, std::string(w.name) + ": Statistikfenster zeigt Basis plus Items, erhöhte blau");
         // Attribute mit Items: die Datei hält die Werte, die das Original gerechnet hat (0xC7 @997).
         std::string detail;
         bool same = true;

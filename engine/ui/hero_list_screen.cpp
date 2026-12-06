@@ -67,9 +67,13 @@ FigureDef saved_figure(const std::vector<FigureDef>& table, const HeroSave& h, c
     d.full_outfit = true;
     d.outfit = {};
     for (size_t i = 0; i < d.outfit.size() && i < h.summary.equipment.size(); ++i) d.outfit[i] = h.summary.equipment[i];
-    // Standbewegung der Zeile 1 + Klasse, Vampirin und Dunkelelfe aus der Kampfhaltung 14 + Klasse (0x6F4C58).
-    if (weapons && items)
-        d.motion_slot = (cls == 4 || cls == 6 ? 14 : 1) + held_class(*weapons, *items, d.outfit[12], d.outfit[13]);
+    // Tabelle 0x956E40: Stehen 1 + Klasse, Kampfhaltung 14 + Klasse (Klassen 0 bis 12), die Klasse 13 hat eigene
+    // Plätze 235 und 236. Vampirin und Dunkelelfe stehen in der Kampfhaltung (0x6F4C58).
+    if (weapons && items) {
+        const int k = held_class(*weapons, *items, d.outfit[12], d.outfit[13]);
+        const bool stance = cls == 4 || cls == 6;
+        d.motion_slot = k == 13 ? (stance ? 236 : 235) : (stance ? 14 : 1) + k;
+    }
     return d;
 }
 

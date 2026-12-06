@@ -151,7 +151,8 @@ Spiel starten meldet `StartGame` (Klasse, Schwierigkeit, Name) und öffnet den L
 | Was | Wert | Beleg |
 |---|---|---|
 | Platz n | Datei `heroNN.pax`, Lage, Drehung und Fenster vom Eintrag n der Figurentabelle | OpenSacred underworld.md (`0x70C4A0`, `0x70C7E0`); Zwerg und Dämonin auf 6 und 7 am laufenden Original |
-| Figur | Modell der Klasse, Standbewegung der Klasse, Ausrüstung der Übersicht `0xC3`; hell unter der Maus und gewählt | OpenSacred (`0x6F4E60`), Bilder |
+| Figur | Modell der Klasse, Ausrüstung der Übersicht `0xC3`; hell unter der Maus und gewählt | OpenSacred (`0x6F4E60`), Bilder |
+| Haltung | nach dem, was die Hände halten: Klasse 8 für eine Waffe in jeder Hand außer Schild, sonst Waffenart (`Weapon.pak +0x1E`) rechts, sonst links (`0x546F80`); Bewegungsplatz 1 + Klasse, Klasse 13 auf 235; Vampirin und Dunkelelfe 14 + Klasse bzw. 236 | OpenSacred motions.md und equipment.md (Tabelle `0x956E40`, `0x6F4C58`); Zwerg mit Platz 235 deckt sich mit dem Bild des Originals |
 | Freier Sockel | `UI_SAVE_EMPTY` ("<empty>", wörtlich) in Schrift 3, Mitte (x + b/2, y + h/2 + 17), gelb unter der Maus; Klick wirkungslos | an den Bildern gemessen |
 | Schild | (x, y + h - 38, b, 43), schwarz Alpha 159, gewählt `0x7F000068`; Name und "Level: n" in Carolingia 12 | OpenSacred (`0x6F15A0`), Bilder: (760, 432) und (860, 617), 90x43 |
 | Farbe je Klasse | 1 `87CEFA`, 2 `E38217`, 3 `6C4CE5`, 4 `A020F0`, 5 `228B22`, 6/7 `B75555`, 8 `00FFFF`, 9 `FF6C00` | selbst gelesen, Exe `0x43C250` (Sprungtabelle `0x43C2AC`) |
@@ -159,7 +160,7 @@ Spiel starten meldet `StartGame` (Klasse, Schwierigkeit, Name) und öffnet den L
 | Wahl | ab Stufe 25; darunter nur der rote Hinweis `UI_ADDON_MINREQ`, solange die Maus darauf steht | OpenSacred (`0x70CA30`, `0x70F450`), nicht selbst gesehen |
 | Gewählt | Name im Feld nur zum Lesen (Stück 332 statt Wappen), rotes Kreuz (Bild 129, `GUI_main_01.TGA` (165, 172), 16x16) bei (680, 578), Schwierigkeit bis eine über der höchsten gewonnenen (mindestens Silber), Start Game an | Bilder; Bildtabelle selbst gelesen |
 
-Start Game meldet `StartGame` mit der Datei (`hero_file`); die Sitzung baut den Helden aus ihr (`game::HeroCharacter`) und lädt den Unterwelt-Skriptbaum der Klasse, Startplatz und Quests kommen aus dem Startskript (wie im Original, OpenSacred underworld.md "`IMPORT_DO`"). Aus der Datei kommen Stufe, Erfahrung, Gold, Punkte, Fertigkeiten, Kampfkünste, Ausrüstung und Rucksack. Nicht übernommen: Plätze der Kampfkünste in der Leiste, gewählter Waffensatz als Satz, Welt-Zustand `0xCD`, Statistik `0xC4`/`0xCE`, Hardcore. Die Tests `hero_save_*` vergleichen die Attribute mit den Werten, die das Original in die Datei geschrieben hat.
+Start Game meldet `StartGame` mit der Datei (`hero_file`); die Sitzung baut den Helden aus ihr (`game::HeroCharacter`) und lädt den Unterwelt-Skriptbaum der Klasse, Startplatz und Quests kommen aus dem Startskript (wie im Original, OpenSacred underworld.md "`IMPORT_DO`"). Aus der Datei kommen Stufe, Erfahrung, Gold, Punkte, Fertigkeiten, Kampfkünste, Ausrüstung und Rucksack. Nicht übernommen: Plätze der Kampfkünste in der Leiste, gewählter Waffensatz als Satz, Welt-Zustand `0xCD`, Statistik `0xC4`/`0xCE`, Hardcore. Die Tests `hero_save_*` vergleichen die Attribute mit den Werten, die das Original in die Datei geschrieben hat. Das Statistikfenster zeigt die Fertigkeiten wie das Original mit dem Anteil der Items, erhöhte blau. Angriff und Abwehr weichen noch ab (Zwerg 232 und 169, im Original laut OpenSacred 240 und 179: die Item-Wirkungen 845 und 848 fehlen den Regeln).
 
 ## Ladebildschirm
 

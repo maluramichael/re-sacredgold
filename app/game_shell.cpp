@@ -262,8 +262,7 @@ void GameShell::open_frontend() {
     if (tex03_) lookup_->add_archive(tex03_.get());
     fe_data_.texts = &gd_->texts;
     fe_data_.heroes = &gd_->heroes;
-    // Charakterliste des Unterwelt-Feldzugs; -heroes ORDNER nimmt andere Heldendateien (für Testbilder).
-    hero_saves_ = load_hero_saves(arg_value("-heroes") ? arg_value("-heroes") : hero_save_dir(vfs_.game_dir()));
+    hero_saves_ = load_hero_saves(hero_save_dir(vfs_.game_dir()));  // Charakterliste des Unterwelt-Feldzugs
     log_line("Sitzung: %zu Heldendateien", hero_saves_.size());
     fe_data_.hero_saves = &hero_saves_;
     fe_data_.weapons = &gd_->weapons;
@@ -1208,8 +1207,8 @@ int GameShell::run() {
         in.key_escape = sf_.esc || (manual && k_esc);
         // Eingabefelder (Heldenname, Chat, Spielsuche): getippte Zeichen, Rücktaste und Entf mit Tastenwiederholung.
         const std::string typed = window_->take_typed();
-        in.key_backspace = manual && keys_.repeat(*window_, VK_BACK);
-        in.key_delete = manual && keys_.repeat(*window_, VK_DELETE);
+        in.key_backspace = sf_.backspace || (manual && keys_.repeat(*window_, VK_BACK));
+        in.key_delete = sf_.del || (manual && keys_.repeat(*window_, VK_DELETE));
         in.typed = (manual ? typed : std::string()) + sf_.typed;
         if (!opt_.shot_path.empty() && !shot_done && (fixed ? flow_ms / 1000.0 : now) >= opt_.shot_at) {
             shots_.push_back(opt_.shot_path);

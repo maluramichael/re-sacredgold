@@ -55,7 +55,8 @@ struct StatsView {
     std::array<int, 6> attributes{};
     std::array<bool, 6> raised{};  // durch Gegenstände erhöht (blau)
     struct Skill {
-        int id = 0, level = 0;
+        int id = 0, level = 0;  // mit dem Anteil der Items
+        bool raised = false;    // Items erhöhen sie (blau)
     };
     std::vector<Skill> skills;
     int attribute_points = 0, skill_points = 0;

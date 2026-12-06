@@ -37,7 +37,8 @@ const char* const kStates[] = {"logos", "startup", "menu", "loading", "movie", "
 const char* const kTargets[] = {"campaign", "underworld", "options", "extras",  "exit",   "start",  "back",
                                 "resume",   "yes",    "menu",       "quit",    "multiplayer", "refresh", "join", "create",
                                 "direct",   "ok",         "cancel"};
-const char* const kKeys[] = {"esc", "enter", "space", "up", "down", "left", "right", "i", "c"};
+const char* const kKeys[] = {"esc",   "enter", "space", "up",        "down",  "left",
+                             "right", "i",     "c",     "backspace", "delete"};
 
 template <size_t N>
 bool one_of(const std::string& s, const char* const (&list)[N]) {
@@ -310,6 +311,8 @@ ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const 
             else if (m.key == "right") f.right_key = true;
             else if (m.key == "i") f.key_i = true;
             else if (m.key == "c") f.key_c = true;
+            else if (m.key == "backspace") f.backspace = true;
+            else if (m.key == "delete") f.del = true;
         } else if (m.op == Micro::Op::Game) {
             f.game.push_back(m.step);
             continue;  // Spielbefehle brauchen kein eigenes Bild

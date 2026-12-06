@@ -459,6 +459,7 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
         }
     }
     k.attributes = attributes_of(st);
+    k.skills = skills;
     const auto& a = k.attributes;
     const SkillEffects e = apply_skills(b, skills, in.weapon_skill, in.shield, 1.0f + attack_mult, 1.0f + defense_mult);
     const PerKind parts = attribute_damage_parts(b, st, in.ranged);

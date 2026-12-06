@@ -174,17 +174,19 @@ HeroFigures::HeroFigures(const ModelPak& models, TextureLookup& textures, const 
             const MdlEntry& e = models_.entry(uint32_t(entry));
             const std::vector<uint8_t> data = models_.read_grn(uint32_t(entry));
             inst = std::make_unique<ModelInstance>(parse_grn(ByteView(data.data(), data.size())), e.scale[0]);
+            int loaded_slot = 0;
             for (const int slot : {d.motion_slot, d.motion_fallback}) {
                 if (slot <= 0 || size_t(slot) >= e.slots.size()) continue;
                 const int m = models_.motion_entry(e.slots[size_t(slot)]);
                 if (m <= 0) continue;
                 const std::vector<uint8_t> md = models_.read_grn(uint32_t(m));
                 inst->set_animation(std::make_shared<GrnFile>(parse_grn(ByteView(md.data(), md.size()))));
+                loaded_slot = slot;
                 break;
             }
             if (items[d.hero_class].texture()) inst->set_texture_image(textures_.get_by_index(items[d.hero_class].texture()));
-            log_line("Heldenwahl: Klasse %u Modell %s, Bewegung Platz %d, Textur %u", d.hero_class, name.c_str(), d.motion_slot,
-                     items[d.hero_class].texture());
+            log_line("Heldenwahl: Klasse %u Modell %s, Bewegung Platz %d, Textur %u", d.hero_class, name.c_str(),
+                     loaded_slot, items[d.hero_class].texture());
         } catch (const std::exception& ex) {
             log_line("Heldenwahl: Klasse %u: %s", d.hero_class, ex.what());
             inst.reset();

@@ -147,7 +147,10 @@ StatsView stats_view(const game::HeroCharacter& hero) {
         s.attributes[size_t(k)] = b.attributes[size_t(k)];
         s.raised[size_t(k)] = b.attributes[size_t(k)] > without[size_t(k)];
     }
-    for (const rules::SkillSlot& sk : sh.skills) s.skills.push_back({sk.id, sk.level});
+    for (size_t i = 0; i < sh.skills.size(); ++i) {
+        const int level = i < b.skills.size() ? b.skills[i].level : sh.skills[i].level;
+        s.skills.push_back({sh.skills[i].id, level, level > sh.skills[i].level});
+    }
     s.attribute_points = hero.attribute_points();
     s.skill_points = hero.skill_points();
     return s;

@@ -542,7 +542,7 @@ void Hud::draw_stats(Ui& ui, game::HeroCharacter& hero) {
         for (size_t i = 0; i < v.skills.size() && i < 8; ++i) {
             const float y = 69 + kStatsStep * float(i);
             text(res_text(gd, uint32_t(9399 + v.skills[i].id)), 8, y, TextAlign::Left, 0xffffffffu);
-            text(std::to_string(v.skills[i].level), 228, y, TextAlign::Right, 0xffffffffu);
+            text(std::to_string(v.skills[i].level), 228, y, TextAlign::Right, v.skills[i].raised ? kBlue : 0xffffffffu);
         }
     }
     // Unterer Teil

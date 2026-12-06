@@ -105,6 +105,12 @@ float base_defense(const std::array<int, kAttributes>& a);
 // ---- Kämpferblock ----------------------------------------------------------------------------------------
 // Was ein Schlag vom Kämpfer braucht (Angriffssatz 0x568D70): Schaden je Art (schon mal Faktor), Widerstände,
 // A und D, Tempo. Erzeugt von compute_creature_block bzw. compute_hero_block.
+// Ein Fertigkeitsplatz eines Helden.
+struct SkillSlot {
+    int id = 0;     // 1..33 (Text 9399 + id)
+    int level = 0;  // Basis + Bonus
+};
+
 struct CombatBlock {
     int level = 1;
     bool hero = false;
@@ -121,18 +127,13 @@ struct CombatBlock {
     int max_health = 0;
     std::array<uint8_t, kDamageKinds * kDifficulties> damping{};  // Creature.pak +0x42 [Art][Schwierigkeit]
     bool boss = false, champion = false;
+    std::vector<SkillSlot> skills;  // Held: mit dem Anteil der Items, Reihenfolge wie HeroInput::skills
 };
 
 // Kreatur auf Stufe L ohne Waffe: Attribute, Kreaturboni (+0x2A, +0x36), unbewaffneter Schaden, Widerstände,
 // A, D, Leben (mit Stufenkurve und ProzHP der Schwierigkeit).
 CombatBlock compute_creature_block(const Balance& b, const CreatureRecord& c, int level,
                                    Difficulty d = Difficulty::Bronze, bool boss = false, bool champion = false);
-
-// Ein Fertigkeitsplatz eines Helden.
-struct SkillSlot {
-    int id = 0;     // 1..33 (Text 9399 + id)
-    int level = 0;  // Basis + Bonus
-};
 
 struct HeroInput {
     int hero_class = kSeraphim;
