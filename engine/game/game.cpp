@@ -40,7 +40,9 @@ void Game::face(double dx, double dy) {
 bool Game::walk_to(double ux, double uy, int floor) {
     const CellPos start = hero_.cell();
     CellPos goal{unit_to_cell(ux), unit_to_cell(uy), floor};
-    Path p = find_path(terrain_, start, goal, PathOptions{});
+    PathOptions opt;
+    opt.exe_search = cfg_.exe_path_search;
+    Path p = find_path(terrain_, start, goal, opt);
     last_path_ = p;
     if (!p.found) return false;
     const bool exact = !p.leg && !p.partial && p.goal.x == goal.x && p.goal.y == goal.y;

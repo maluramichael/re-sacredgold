@@ -28,6 +28,7 @@ class Terrain;
 struct HeroConfig {
     double run_speed = 297.0;  // Welteinheiten je Sekunde
     double clip_rate = 1.65;   // GameSpeed * Takt / 100
+    bool exe_path_search = false;  // Original-Modus: Wegsuche der Exe (0x4F8AF0) statt A*, path.h PathOptions::exe_search
 };
 
 enum class Gait : uint8_t { Stand = 0, Run = 2 };

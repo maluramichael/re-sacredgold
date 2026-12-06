@@ -59,6 +59,32 @@ Belegt an den Daten (`game_terrain`, `game_walk`): Startzelle (3236, 2511) gehö
 - Suche (vermutet, eigene Festlegung): A* mit acht Nachbarn im 55 x 55-Fenster mit Ebenen 0 bis 3; Schrägschritt nur, wenn beide Eckzellen begehbar; jede Zelle auf der Ebene des Läufers begehbar, Ebenen wechseln wie beim Laufen. Das Original (`0x4F8AF0`) sucht mit vier Nachbarn in Generationen nach Kosten 1/3/6 und macht aus L-Ecken Schrägschritte; Wege sind ähnlich, aber nicht zellgleich. Ohne Weg ein Teilweg zur nächsten erreichten Zelle (Original: bis 15 Zellen entlang der Linie).
 - Belegt (`game_path`): Kapelle (Stockwerk 1) -> Platz 16 Zellen durch die Tür, 23 Knoten, 1 ms; Platz -> Garten nordöstlich um das Kloster herum 24 Zellen bei Luftlinie 21 (die gerade Linie ist versperrt), 175 Knoten; Ziel in der Masse nur Teilweg.
 
+### Wegsuche des Originals (`PathOptions::exe_search`)
+
+Für den Original-Modus (docs/plan.md "Bewusste Abweichungen im Original-Modus", S8) gibt es neben A* die Suche der Exe, gewählt per `PathOptions::exe_search` (Vorgabe aus; `HeroConfig::exe_path_search` reicht sie für den Helden an `find_path` in `Game::walk_to` durch, die Anwendung setzt das Feld). Gerade Linie, Fenster 55 x 55, Teilziel und Teilweg-Regel bleiben dieselben Schritte von `find_path`; ersetzt wird nur die Fenstersuche. Quelle ist OpenSacred docs/re/movement.md ("The search (`0x4F8AF0`)", "The way's goal (`0x4F8560`)", "With no way"), nur gelesen.
+
+Belegt (dort "confirmed by code"), umgesetzt in `engine/game/path.cpp`:
+
+- Raster 55 x 55 Zellen mal Stockwerksnummern (`max_floors` 4 statt 8, Gold hat höchstens 4 Stockwerke); jede erreichte Zelle merkt ihren Vorgänger.
+- Vier Seitennachbarn in der Reihenfolge der Offsets (0, -1), (1, 0), (0, 1), (-1, 0).
+- Kosten als Verzögerung in Generationen: 1 zum Ziel hin, 3 quer, 6 weg, jeweils nach der längeren Achse des Knotens zum Ziel. Zwei Listen werden abwechselnd genommen, je höchstens 1.024 Einträge (`PathOptions::list_limit`); ein Eintrag darüber lässt die Suche scheitern, ein wartender, dessen Zelle inzwischen erreicht wurde, entfällt.
+- Ende beim ersten Schritt aufs Ziel. Ebenenwechsel (Eingang, Ausgang, Treppen nach `Terrain::enter_cell`) nur, wo die Ebene des Läufers von der des Ziels abweicht; sonst sind Eingänge, Ausgänge und Treppen Zellen wie die anderen und die Suche bleibt auf der Ebene des Läufers. Teleporter fehlen (keine Skript-Auslöser).
+- Rückweg (`0x4F9F20`): aus einer L-Ecke wird ein Schrägschritt.
+- Ohne Weg (`0x4FB44A`): gerade Linie vom Läufer zum übergebenen Ziel, jede Zelle einzeln auf der Ebene des Läufers geprüft, höchstens 14 Zellen (Ziel und 15. Schritt ungeprüft), danach Suche zur letzten Zelle, die passierte; scheitert schon die erste Zelle, gibt es keinen Weg.
+
+Vermutet (die Quelle lässt es offen; steht auch als Kommentar in `path.cpp`):
+
+- Eine Zelle gilt als erreicht, wenn ihr Eintrag abläuft, nicht schon beim Einreihen. Die Ankunft ist dann die kleinste Kostensumme; auf freiem Feld ist sie gleich einer unabhängigen Dijkstra-Rechnung. Der Rückweg folgt den Verweisen auf den Vorgänger statt dem "Nachbarn des größten Anstiegs des Werts".
+- Längere Achse bei Gleichstand: x. Ein Schritt auf der kürzeren Achse zum Ziel hin kostet 3 ("quer").
+- Ein Ziel, das die Prüfung eines Schritts nicht zulässt (`0x4F8560`, Byte `0xAD3BA5`), beendet die Suche an der ersten erreichten Zelle im Abstand 1 je Achse auf der Ebene des Ziels. Bei begehbarem Ziel endet sie nur auf dem Ziel (sonst käme jeder Weg eine Zelle vorher an). Liegt der Läufer schon daneben, ist der Weg leer und gefunden.
+- Ein Wechsel der Ebene ist geschlossen, wenn er auf die Startebene des Läufers führt oder sich von der Ebene des Ziels entfernt.
+- Die andere Ecke der Raute gilt als "erreicht", wenn die Suche sie erreicht hat; nur dann wird die L-Ecke zum Schrägschritt, und nur auf einer Ebene ohne Versatz.
+- Die Linie ohne Weg steppt wie `straight_line` (Schritte der Linie `0x4FCC80`) und zieht zum Ziel, wie es übergeben wurde, nicht zum Teilziel.
+- Das Teilziel rechnet im Original-Modus mit Abschneiden gegen null statt Abrunden: die Messung "Probed" (#1344) nennt für span (750, -698), d 1026, k 27 den Schritt (+19, -18), Abrunden gäbe -19. Mit A* bleibt es beim Abrunden (Teilziel dort 3255,2492 statt 3255,2493).
+- Nicht abgebildet: breite Läufer (`0x4F9410`, Radius 1 und 2), Feuerspirale und Zonen mit Kosten, der Zweidrittel-Test der geraden Linie, die 8 Stockwerksnummern.
+
+Belegt (`tests/test_path_exe.cpp`, `path_exe_*`): auf freiem Feld (15 x 15 Zellen, Mitte 3242,2440) enden 8 von 8 Wegen am Ziel, die Kosten sind gleich der Dijkstra-Rechnung und gleich dem Manhattan-Abstand, die Zahl der Zellen ist Manhattan minus Schrägschritte (16 Schrägschritte); der Zaun der Zeile 2511 (3201 bis 3212) nach "Seen" (#3069): von 3208,2515 nach 3208,2507 führt der Weg (15 Zellen, A*: 12) durch die Lücke 3213,2511; ein vom Start 3208,2515 nicht erreichbares Ziel (3233,2497) ergibt den Teilweg bis 3213,2511, der letzten freien Zelle der Linie; A* mit `exe_search = false` liefert unverändert 24 Zellen und 175 Knoten für Platz -> Garten (Exe-Suche: 28 Zellen, 403 erreichte Zellen); Kapelle -> Platz 16 Zellen wie mit A*; das Teilziel der Seraphim aus der Kapelle nach 3986,1813 ist 3255,2493 ("Probed", #1344) und der Weg dorthin 47 Zellen. Der Westausgang 3227,2517 der Messung ist keine Erwartung, weil das Original bei jedem Tick neu sucht; unser Einzelweg führt nicht dort entlang.
+
 ## Zelle unter dem Mauszeiger
 
 Nach `0x616AD0` (übernommen, "The cursor's point"): ab der Zelle des Weltpunkts auf Höhe 0 die Rauten mit ihrer gezeichneten Höhe absuchen, Schritte (+1, +1) nach unten (hier auch drei zurück, für Flussbetten mit negativer Höhe), je Schritt die Zellen (0, 0), (1, 0), (0, 1); Masse, Mauern und nicht begehbare Zellen fallen weg; Ebenen des Helden, Boden, Stockwerk 1. Von mehreren Treffern die vorderste (größtes cx + cy). Abweichung: wir prüfen den Punkt gegen die angehobene Raute im Bild, das Original gegen einen Abstand von √1200 Modelleinheiten auf der Sichtlinie. Belegt (`game_view`): Zelle -> Bildpunkt -> Zelle bei 491 von 491 begehbaren Zellen (Zoom 1) und 204 von 204 (Zoom 2) um den Start, 1.120 von 1.122 angehobenen Zellen in 25 Sektoren.
@@ -146,7 +172,7 @@ Quellen: die acht Shop-Bilder von Steam (https://store.steampowered.com/app/1232
 
 - Ausrichtung der Modelle ohne die Spiegelung der Zeilen des Originals (siehe Koordinaten).
 - Verschiebung der Weltpixel um 24 gegenüber dem Original (Zellmitte = Rautenmitte von engine/world).
-- Wegsuche A* statt der Generationen des Originals.
+- Wegsuche A* statt der Generationen des Originals (im Original-Modus die Suche der Exe, siehe "Wegsuche des Originals" mit ihren Annahmen).
 - Türen gelten als offen, solange die Skript-Auslöser fehlen.
 - Bewegung der Klasse 0 statt der Klasse der Startklinge.
 - Takt 132 aus OpenSacreds Angabe zur Startklinge, nicht aus den Item-Sätzen gerechnet.
