@@ -22,6 +22,7 @@ Entscheidung(06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, W
 | Mods | keine | Mod-Ordner mit Überlagerung, NetScript-Assembler, Launcher mit Mod-Manager | module-mods, launcher |
 | Wegsuche | Generationen-Verfahren der Exe | A* | module-game |
 | Hintergrundmodus für Tests | gibt es nicht | minimiert, ohne Ton, nie im Vordergrund | module-gfx |
+| Versionszeile unten rechts im Hauptmenü | "2.28 ASE" | "re-sacredgold" (Entscheidung06.12.2026); im Original-Modus beim Vergleich per Maske ausgenommen | module-ui |
 
 ## 2. Selbst als falsch oder fehlend aufgefallen
 

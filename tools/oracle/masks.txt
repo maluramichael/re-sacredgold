@@ -6,6 +6,8 @@
 # Wasser und Lichtschimmer unten.
 p02-menu 352 256 320 288
 p02-menu 0 512 1024 256
+# (Die Versionszeile unten rechts, "2.28 ASE" gegen "re-sacredgold", liegt im Wasserstreifen; Entscheidung
+# 06.12.2026: eigener Text bleibt, docs/abweichungen.md.)
 # Heldenwahl: Wasser unten, scheint auch durch den Kasten. Die Leerlaufbewegung der Figuren bleibt unter 0,3 %.
 p03-heldenwahl 0 512 1024 256
 p04-seraphim 0 512 1024 256
