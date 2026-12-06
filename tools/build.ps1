@@ -4,6 +4,11 @@
 # Braucht Visual Studio 2022 mit "MSVC v141 x86/x64 (14.16)" und "C++ Windows XP Support for VS 2017 (v141)".
 param([switch]$NoTest, [string]$Game = "", [string]$Version = "")
 $ErrorActionPreference = "Stop"
+# Drosselung (der Auftraggeber spielt nebenher, Vorbild re-evermore tools/build.ps1): niedrige Priorität, Kindprozesse erben sie,
+# und höchstens ein Build samt Test zur Zeit, auch über Worktrees und Agents. Verlassene Sperre wird abgefangen.
+(Get-Process -Id $PID).PriorityClass = 'BelowNormal'
+$buildLock = [System.Threading.Mutex]::new($false, 'Global\re-sacredgold-build')
+try { [void]$buildLock.WaitOne() } catch [System.Threading.AbandonedMutexException] { }
 $repo = Split-Path -Parent $PSScriptRoot
 # Spieldaten: eigene .local/game, sonst die des Hauptarbeitsbaums (Worktrees haben keine Kopie).
 if (-not $Game) {
@@ -27,7 +32,7 @@ if ($Version) {
 	cmake -S $repo -B $build "-DSACRED_VERSION=$Version" | Out-Null
 	if ($LASTEXITCODE -ne 0) { throw "CMake-Konfiguration fehlgeschlagen" }
 }
-cmake --build $build --config Release -- /nologo /v:minimal /p:XPDeprecationWarning=false
+cmake --build $build --config Release -- /m:4 /nologo /v:minimal /p:XPDeprecationWarning=false
 if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
 
 New-Item -ItemType Directory -Force $bin | Out-Null

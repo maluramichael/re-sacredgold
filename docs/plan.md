@@ -53,12 +53,14 @@ Was der Slice unterwegs braucht und schon steht (Einzelheiten in `docs/xp-build.
 | G3 | Renderer D3D9 mit Software-Rückfall, freie Auflösung, Fenstermodi, Anzeige-Tests | fertig; Original-Modus 1024x768 für den Vergleich kommt mit S1 |
 | G4 | Mods, Mehrspieler-Grundstufe | vorhanden, ruht bis nach dem Slice (Karten 3334, 3343 bis 3351 im Backlog) |
 
-## Offene Fragen an der Auftraggeber
+## Bewusste Abweichungen im Original-Modus
 
-Bewusste Abweichungen aus `docs/abweichungen.md`, die mit "gleich dem Original" kollidieren. Bis zur Antwort bleiben sie, wie sie sind, und der Original-Modus schaltet sie für den Vergleich ab:
+Entscheidung(06.12.2026, über den Master): Diese fünf Abweichungen bleiben, jede als Einstellung. Im Original-Modus sind sie aus, und dort wird gegen das Orakel geprüft:
 
-- Hauptmenü sofort klickbar statt erst nach einigen Sekunden.
-- Taste C öffnet das Werte-Fenster allein.
-- HUD auf breiten Schirmen an den Rändern verankert.
-- Werteband und gesperrte Einträge in der Heldenwahl.
-- Wegsuche A* statt des Generationen-Verfahrens der Exe (ändert Wege, also S8).
+- Hauptmenü sofort klickbar statt erst nach einigen Sekunden (S2).
+- Taste C öffnet das Werte-Fenster allein (S10).
+- HUD auf breiten Schirmen an den Rändern verankert (S6).
+- Werteband und gesperrte Einträge in der Heldenwahl (S4).
+- Wegsuche A* statt des Generationen-Verfahrens der Exe; im Original-Modus läuft das Verfahren der Exe, S8 prüft damit.
+
+Karten: S0 bis S10 sind die Karten 3407 bis 3417 im Board "RE Sacred Gold".
