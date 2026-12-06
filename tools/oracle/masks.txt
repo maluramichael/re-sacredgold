@@ -2,7 +2,8 @@
 # animiert. Gemessen am Differenzbild zweier Orakel-Läufe (32-Pixel-Raster). Was hier ausgenommen ist, prüft der
 # Schritt des Plans auf anderem Weg (Zustand, Zeitpunkt, eigene Prüfpunkte mit Text).
 # <prüfpunkt> <x> <y> <breite> <höhe>
-# Hauptmenü: Glut im Kreis hinter den Einträgen pulsiert, Wasser und Lichtschimmer unten.
+# Hauptmenü: die Einträge im Kreis schimmern nach der Uhr (Effekt-Texturen, 0x754900; der Kreis selbst steht still),
+# Wasser und Lichtschimmer unten.
 p02-menu 352 256 320 288
 p02-menu 0 512 1024 256
 # Heldenwahl: Wasser unten, scheint auch durch den Kasten. Die Leerlaufbewegung der Figuren bleibt unter 0,3 %.
