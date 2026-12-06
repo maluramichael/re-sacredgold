@@ -401,6 +401,7 @@ void GameShell::frame_menu(const UiInput& in) {
         switch (e.kind) {
         case FrontendEvent::Kind::Quit: flow_.quit(); break;
         case FrontendEvent::Kind::PlayMusic:
+            log_line("Musik: %s", e.name.c_str());
             if (dev_ && bank_) {
                 dev_->mixer().stop(music_);
                 std::shared_ptr<PcmStream> s = bank_->open_music(e.name);
@@ -506,7 +507,7 @@ void GameShell::frame_startup() {
         r_->end_frame(shots_.empty() ? nullptr : &capture);
         save_shots(capture);
     }
-    fe_->take_events();
+    // Ereignisse nicht abholen: die Musikanforderung des Frontends (Konstruktor) gehört dem ersten Menübild.
     if (++startup_step_ < n) return;
     startup_step_ = 0;
     fe_->set_loading_step("");
@@ -848,6 +849,7 @@ void GameShell::handle_requests() {
             leave_game();
             net_->leave(now_);
             fe_->open(Screen::Main);
+            fe_->request_music();  // im Hauptmenü läuft immer die Menümusik (menus.md "The sound")
             break;
         case FlowRequest::Kind::Quit: quit_ = true; break;
         }
