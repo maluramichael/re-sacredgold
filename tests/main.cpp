@@ -1,6 +1,7 @@
 // sacred_test.exe <spielverzeichnis> [filter]: führt alle registrierten Fälle aus (optional nur Namen mit filter).
 // Ohne Filter schreibt der Lauf test-results.json neben die Exe: Ergebnis je Fall und die Fortschrittszahlen
 // (progress), Grundlage für tools/progress.py.
+#include "mem_limit.h"
 #include <windows.h>
 
 #include <cstdio>
@@ -71,6 +72,7 @@ void progress(const std::string& key, long long done, long long total) {
 }  // namespace sacred::test
 
 int main(int argc, char** argv) {
+    limit_test_memory();  // harte Speichergrenze, auch für gestartete Kindprozesse (mem_limit.h, Handbuch 18)
     using namespace sacred::test;
     const std::string game = argc > 1 ? argv[1] : ".local/game";
     const std::string filter = argc > 2 ? argv[2] : "";
