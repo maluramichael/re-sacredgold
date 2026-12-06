@@ -542,7 +542,24 @@ void GameShell::frame_loading() {
     }
     float p = 0.05f;
     if (load_phase_ >= 1 && session_) p = 0.10f + 0.80f * session_->progress();
+    if (load_phase_ == 2) p = 0.954f;
     if (load_phase_ >= 3) p = 1.0f;
+    // Schritte des Originals beim neuen Spiel (0x60AD25 bis 0x60C4D4, Prozent in Klammern): Initializing (0),
+    // Mixloader (10), Views (30), Initgame (60), Initquest (70), Openquest (90), Scripts (98), Ready (100). Der Balken
+    // springt von Schritt zu Schritt; die Engine ordnet ihren Fortschritt nach diesen Schwellen zu.
+    // Beim Schritt Scripts steht der Balken im Orakel (slice1a p05-laden-002 und -003, 1,2 und 1,8 s nach dem Klick)
+    // bei einer Füllung von 754 und 755 Pixeln, das sind 95,3 bis 95,5 Prozent statt der 98 aus dem Code: der Wert
+    // wächst dort offenbar langsam; die Engine nimmt 95,4.
+    static const struct {
+        float percent;
+        const char* name;
+    } kLoadSteps[] = {{0, "Initializing"}, {10, "Mixloader"}, {30, "Views"},     {60, "Initgame"},
+                      {70, "Initquest"},   {90, "Openquest"}, {95.4f, "Scripts"}, {100, "Ready"}};
+    int step = 0;
+    for (int k = 0; k < 8; ++k)
+        if (p * 100.0f + 0.001f >= kLoadSteps[k].percent) step = k;
+    fe_->set_loading_step(kLoadSteps[step].name);
+    p = kLoadSteps[step].percent / 100.0f;
     fe_->set_loading_progress(p);
     Image capture;
     if (r_->begin_frame(0xff000000u)) {

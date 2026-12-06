@@ -218,6 +218,47 @@ SACRED_TEST_DATA(ui_startup_loading_vs_oracle) {
                         "Schriftzug " + std::to_string(text_bad) + ")");
 }
 
+SACRED_TEST_DATA(ui_newgame_loading_vs_oracle) {
+    // Ladebild beim neuen Spiel gegen das Orakel (slice1a p05-laden-002: Schritt "Scripts", Füllung 754 Pixel).
+    const char* env = std::getenv("SACRED_ORACLE");
+    const std::string oracle = path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"),
+                                         "slice1a/p05-laden-002.png");
+    check(file_exists(oracle), "Orakel-Bild vorhanden: " + oracle);
+    if (!file_exists(oracle)) return;
+    const Image want = load_image_file(oracle);
+    fonts_registered(game_dir);
+    const GameData& gd = game_data(game_dir);
+    Vfs vfs(game_dir, "");
+    TextureArchive tex(path_join(game_dir, "PAK/texture.pak"));
+    SoftRenderer soft(1024, 768);
+    FrontendAssets assets(vfs, soft, tex);
+    FontCache cache;
+    FrontendData data;
+    data.texts = &gd.texts;
+    data.heroes = &gd.heroes;
+    Frontend fe(Look::Underworld, cache, data);
+    fe.set_assets(&assets);
+    fe.open(Screen::Loading);
+    fe.set_loading_progress(0.954f);
+    fe.set_loading_step("Scripts");
+    Image got;
+    soft.begin_frame(0xff000000u);
+    fe.frame(&soft, 1024, 768, UiInput());
+    soft.end_frame(&got);
+    int bad = 0, text_bad = 0;
+    for (int y = 0; y < 768; ++y)
+        for (int x = 0; x < 1024; ++x) {
+            const uint32_t a = got.at(x, y), b = want.at(x, y);
+            int d = 0;
+            for (int k = 0; k < 24; k += 8) d = (std::max)(d, std::abs(int((a >> k) & 0xff) - int((b >> k) & 0xff)));
+            if (d <= 24) continue;
+            if (x >= 412 && x < 612 && y >= 700 && y < 735) ++text_bad;  // Schriftzug im Balken
+            else ++bad;
+        }
+    check(bad == 0, "Ladebild des neuen Spiels außerhalb des Schriftzugs gleich dem Orakel (" + std::to_string(bad) +
+                        " Pixel weichen ab, im Schriftzug " + std::to_string(text_bad) + ")");
+}
+
 SACRED_TEST_DATA(ui_hero_frame_vs_oracle) {
     // Rahmen der Tafel der Heldenwahl gegen das Orakel (slice1a p04, Seraphim gewählt, 1024 x 768): die Stücke
     // der Randstreifen liegen auf den Pixeln des Originals (Wasser dahinter bewegt sich, daher Anteil statt 0).
