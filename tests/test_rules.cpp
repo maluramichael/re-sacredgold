@@ -375,15 +375,16 @@ SACRED_TEST_DATA(rules_hit_and_damage) {
               near(range_attack_factor(b, 1001), 0.25, 1e-6),
           "Fernkampf: 1 bis 250, 0,75 bei 1000, dahinter 0,25 (Sprung)");
     Random r(9);
-    check(near(roll_damage(r, 21.63f, 21.63f, 21.63f), 21.63, 1e-4) && near(roll_damage(r, -3, -2, 5), 0.0, 1.01),
+    check(near(roll_damage(r, 21.635f, 21.635f, 21.635f), 21.63, 1e-4) && near(roll_damage(r, -3, -2, 5), 0.0, 1.01),
           "Schadenswurf in Hundertsteln, negative Grenzen 0/1");
-    // Ganzer Schlag: Goblin L1 mit festem Wurf 21,63 gegen die Seraphim (Widerstand 2,2414) auf Bronze:
+    // Ganzer Schlag: Goblin L1 mit festem Wurf 21,63 (Ende 21,635f: die Exe schneidet 100 * Ende ab) gegen die
+    // Seraphim (Widerstand 2,2414) auf Bronze:
     // 21,63 * 0,9 = 19,467 -> 17,457 -> * 0,65 = 11,35 -> 11 Leben (OS fight.md "A strike's resolution").
     CombatBlock atk;
     atk.level = 1;
     atk.attack = 12.02f;
-    atk.damage_min = {21.63f, 0, 0, 0};
-    atk.damage_max = {21.63f, 0, 0, 0};
+    atk.damage_min = {21.635f, 0, 0, 0};
+    atk.damage_max = {21.635f, 0, 0, 0};
     CombatBlock def;
     def.level = 1;
     def.hero = true;
@@ -493,6 +494,108 @@ SACRED_TEST_DATA(rules_kill_experience) {
     for (int i = 0; i < 100000; ++i) champs += roll_champion(b, rc) ? 1 : 0;
     check(champs > 1700 && champs < 2300, "Champion rand() % 1001 < 20: " + num(champs) + " von 100.000 (2 %)");
     check(creature_engages(b, 10, 10) && !creature_engages(b, 1, 30), "Kampftest: gleich stark ja, viel schwächer nein");
+}
+
+// ----- Erster Kampf (S9): Würfe und Stufen wie in der Exe --------------------------------------------------
+
+SACRED_TEST_DATA(rules_strike_order) {
+    const GameData& g = data(game_dir);
+    const Balance b(g.balance);
+    // Trefferwurf: (rand() % 1001) * 0,001f <= Chance (0x56C12E). Bei 512 ist das Produkt als float genau.
+    uint32_t seed = 1;
+    while (Random(seed).below(1001) != 512) ++seed;
+    Random a(seed), c(seed);
+    check(roll_hit(a, 512.0f * 0.001f) && !roll_hit(c, std::nextafter(512.0f * 0.001f, 0.0f)),
+          "Treffer bei Wurf = Chance, daneben knapp darunter");
+    // Enden doppelt genau abgeschnitten, gleiche Enden ohne Wurf (0x569F6D).
+    Random r(5);
+    const float v = roll_damage(r, 3.33f, 3.33f, 3.33f);
+    check(near(v, 3.32, 1e-5) && r.state() == Random(5).state(),
+          "3,33f * 100 abgeschnitten ist 332, gleiche Enden ziehen nichts: " + fmt("%.4f", v));
+    // Reihenfolge: Schaden des Getroffenen, Schaden des Angreifers, Trefferwurf, bei Treffer mit Waffe noch einer.
+    CombatBlock atk, def;
+    atk.level = def.level = 1;
+    atk.attack = 20;
+    def.defense = 20;
+    atk.damage_min = {10, 0, 0, 0};
+    atk.damage_max = {20, 0, 0, 0};
+    def.damage_min = {30, 5, 0, 0};
+    def.damage_max = {40, 8, 0, 0};
+    def.hero = true;
+    StrikeContext ctx;
+    ctx.defender_player = true;
+    ctx.attacker_weapon = true;
+    bool same = true;
+    int hits = 0, misses = 0;
+    for (uint32_t s = 1; s <= 200; ++s) {
+        Random engine(s), by_hand(s);
+        const StrikeResult res = resolve_strike(b, engine, atk, def, ctx);
+        by_hand.range(3000, 4000);
+        by_hand.range(500, 800);
+        const int rolled = by_hand.range(1000, 2000);
+        const bool hit = roll_hit(by_hand, res.chance);
+        if (hit) by_hand.below(100);
+        same = same && hit == res.hit && engine.state() == by_hand.state() &&
+               (!hit || near(res.rolled[0], double(rolled) * 0.01 * 0.9, 1e-3));
+        (hit ? hits : misses)++;
+    }
+    check(same && hits > 20 && misses > 20, "Reihenfolge der Würfe des Schlags (0x56B6CC, 0x56B965, 0x56C10A, 0x56D685)");
+    // WaffenAll nach der Stufe, wie sie ist: auf Silber Stufe 6 -> 0,70 (Bronze-Maßstab 5 gäbe 0,75).
+    CombatBlock npc, hero;
+    npc.level = hero.level = 6;
+    StrikeContext fx;
+    fx.difficulty = Difficulty::Silver;
+    fx.defender_player = true;
+    fx.fixed_damage = {100, 0, 0, 0};
+    Random fr(1);
+    const StrikeResult w = resolve_strike(b, fr, npc, hero, fx);
+    const double expect = 100.0 * double(b.f(bal::BalanceDmg)) * double(b.f(bal::BalanceRes)) * double(level_band_factor(b, 6));
+    check(near(w.total, expect, 0.05), "WaffenAll mit der Stufe 6 auf Silber: " + fmt("%.2f", w.total));
+    // Gift nur bei p > q gewürfelt (0x56DFCF).
+    Random pr(3);
+    const PoisonEffect none = apply_poison(pr, 5, 10);
+    check(!none.applied && pr.state() == Random(3).state(), "Gift unter dem Widerstand zieht keinen Zufall");
+}
+
+SACRED_TEST_DATA(rules_first_levels) {
+    const GameData& g = data(game_dir);
+    const Balance b(g.balance);
+    Random r(17);
+    std::set<int> npc_top, fill_start, fill_far, fill_top;
+    for (int i = 0; i < 400; ++i) {
+        npc_top.insert(spawn_level(b, r, 4, 1, 4, Difficulty::Bronze));
+        fill_start.insert(fill_level(b, r, 1, 1, 4, Difficulty::Bronze));
+        fill_far.insert(fill_level(b, r, 1, 25, 38, Difficulty::Bronze));
+        fill_top.insert(fill_level(b, r, 60, 1, 4, Difficulty::Bronze));
+    }
+    check(npc_top == std::set<int>{4}, "CreateNPC: Held auf dem Höchsten des Sektors gibt nie mehr");
+    check(fill_start == std::set<int>{1, 2} && fill_far == std::set<int>{24, 25, 26, 27} && fill_top == std::set<int>{4},
+          "FillSector: Band 1..4 gibt 1 oder 2, Band 25..38 mit Held 1 gibt 24..27, über dem Band das Höchste");
+    check(champion_level(b, 1, 1, 4, false, Difficulty::Bronze) == 3 &&
+              champion_level(b, 20, 1, 4, false, Difficulty::Bronze) == 6 &&
+              champion_level(b, 1, 25, 38, true, Difficulty::Bronze) == 25,
+          "Champion: Gegner + 2, im Band des Sektors (Höchstes + 2)");
+    // Itemstufe: "mindestens 1" mit zweitem Wurf; bei Stufe 1 und Schlüssel 17 kommt darum auch 0 vor.
+    Random l(2);
+    int zeros = 0;
+    for (int i = 0; i < 4000; ++i) zeros += drop_item_level(l, 17, 1, 0, 0) == 0 ? 1 : 0;
+    check(zeros > 800 && zeros < 1200, "Schlüssel 17 auf Stufe 1: Stufe 0 in etwa einem von vier Fällen: " + num(zeros));
+    // Typwahl nach der Stufe der Kreatur: eine Kreatur der Stufe 1 lässt nichts mit Mindeststufe über 1 fallen.
+    const LootTables t(g);
+    DropContext c;
+    c.creature_type = 76;
+    c.creature_level = 1;
+    c.exp_b = 18;
+    Random d(7);
+    int items = 0, above = 0;
+    for (int i = 0; i < 20000; ++i)
+        for (const DropItem& it : roll_drops(t, d, c)) {
+            if (it.kind != DropItem::Item || it.type == 1712) continue;
+            ++items;
+            for (const LootCandidate& k : t.candidates(it.category))
+                if (k.type == it.type && k.min_level > 1) ++above;
+        }
+    check(items > 500 && above == 0, "Beute einer Kreatur der Stufe 1: Mindeststufe höchstens 1 (" + num(items) + " Teile)");
 }
 
 // ----- Gegenstände -----------------------------------------------------------------------------------------
@@ -729,7 +832,7 @@ SACRED_TEST_DATA(rules_loot) {
                 double(kinds[DropItem::Potion]) / items, double(kinds[DropItem::Gold]) / items,
                 double(weapons) / items, double(armour) / items, double(jewels) / items);
     check(near(per, 0.35, 0.01), "Beute je gewöhnlicher Kreatur 0,35 (WurfWarsch 350 Promille)");
-    check(near(double(kinds[DropItem::Potion]) / items, 0.18, 0.01) && near(double(kinds[DropItem::Gold]) / items, 0.25, 0.01) &&
+    check(near(double(kinds[DropItem::Potion]) / items, 0.18, 0.01) && near(double(kinds[DropItem::Gold]) / items, 0.246, 0.01) &&
               near(double(weapons) / items, 0.19, 0.01) && near(double(armour) / items, 0.34, 0.015) &&
               near(double(jewels) / items, 0.05, 0.01),
           "Mischung 18 % Tränke, 25 % Gold, 19 % Waffen, 34 % Rüstung, 5 % Schmuck (OS items.md \"What it makes\")");

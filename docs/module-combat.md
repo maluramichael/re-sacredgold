@@ -1,6 +1,6 @@
 # Paket combat: Kampf im Spiel
 
-Stand 05.12.2026, GOG 2.28. Der Held greift per Linksklick eine feindliche Kreatur oder ein Wildtier an, läuft hin und schlägt mit der Bewegung seiner Waffe zu; der Treffer fällt am Trefferzeitpunkt der Bewegung und wird mit `rules::resolve_strike` gerechnet. Feindliche Kreaturen bemerken den Helden, kommen heran und schlagen zurück, getroffene Figuren spielen ihre Trefferbewegung, Tote ihre Todesbewegung, die Leiche bleibt 20 s. Erfahrung und Stufenaufstieg laufen über `game::HeroCharacter` (Paket hud), Beute fällt über `rules::roll_drops` an die Leiche und wird vom Paket interact als Bodengegenstand abgelegt. Stirbt der Held, verliert er Gold und steht nach 5 s an seinem Heimatpunkt wieder auf. Leben regeneriert nach den Regeln, Töne laufen über die Tonprofile, Schadenszahlen steigen über den Köpfen auf.
+Stand 06.12.2026, GOG 2.28. Der Held greift per Linksklick eine feindliche Kreatur an, läuft hin und schlägt mit der Bewegung seiner Waffe zu; der Treffer fällt am Trefferzeitpunkt der Bewegung und wird mit `rules::resolve_strike` gerechnet. Feindliche Kreaturen bemerken den Helden, kommen heran und schlagen zurück, getroffene Figuren spielen ihre Trefferbewegung, Tote ihre Todesbewegung, die Leiche bleibt 20 s. Erfahrung und Stufenaufstieg laufen über `game::HeroCharacter` (Paket hud), Beute fällt über `rules::roll_drops` an die Leiche und wird vom Paket interact als Bodengegenstand abgelegt. Stirbt der Held, verliert er Gold und steht nach 5 s an seinem Heimatpunkt wieder auf. Leben regeneriert nach den Regeln, Töne laufen über die Tonprofile, Schadenszahlen steigen über den Köpfen auf.
 
 "Übernommen" heißt: aus OpenSacred `docs/re/*.md` (dort am Code der GOG-Exe 2.28 gelesen oder im laufenden Original gemessen), hier nicht selbst in Ghidra geprüft, kein Code übernommen. "Belegt" heißt: an den Spieldaten oder im Programm nachgeprüft (`tests/test_combat.cpp`, Fall in Klammern). "Vermutet" heißt: eigene Festlegung. Die Formeln selbst (Treffer, Schaden, Erfahrung, Beute, Regeneration) stehen mit Herkunft in `docs/module-rules.md`; dieses Paket ruft sie nur. Bauweise nach dem eigenen Projekt re-silver (`engine/game/combat*`, `docs/module-kampf.md`).
 
@@ -12,7 +12,7 @@ Stand 05.12.2026, GOG 2.28. Der Held greift per Linksklick eine feindliche Kreat
 | `engine/scene/actor_models.h/.cpp` | erweitert: Kampfbewegungen je Modell (`fight_motion`, `fight_slot`), Dauer und Zeitpunkte (`fight_timing`) aus Granny-Datei und MOTIONS.PAK, `fight_motion_lookup` für `Combat::set_motion_lookup` |
 | `engine/scene/actor_scene.cpp` | erweitert: Held und Kreaturen spielen die Kampfpose statt Stehen, Gehen, Laufen |
 | `app/combat_view.h/.cpp` | `CombatView`: Klick auf einen Gegner, Töne der Ereignisse, Schadenszahlen |
-| `tests/test_combat.cpp` | 8 Fälle, 49 Prüfungen (7 mit Spieldaten) |
+| `tests/test_combat.cpp` | 13 Fälle |
 
 `engine/game` bleibt ohne Windows-Header; der ganze Kampf läuft im Test ohne Fenster mit festem Zufallsstart.
 
@@ -23,11 +23,11 @@ Takte (übernommen, `docs/re/ai.md` "The world's tick", "Dormant and awake"): En
 ### Der Held greift an
 
 - Linksklick (übernommen, `fight.md` "The hero's attack", `0x6172C0`): auf eine lebende feindliche Kreatur ohne Dialog greift der Held an. Ein Klick gibt einen Schlag, gehalten schlägt er weiter; ein Klick während eines Schlags wartet ihn ab. Ein Klick auf den Boden gibt den Angriff auf und läuft.
-- Angreifbar sind feindliche Kreaturen (Feindmarke 08 oder Bit 0 des Flagworts) und Wildtiere (Flag 0x40 oder 0x80) mit Creature.pak-Satz. Wildtiere als Ziel sind vermutet (Hasen lassen sich im Original töten, die Regel dafür ist nicht gelesen); Nutztiere, Bürger und NPCs nicht.
+- Angreifbar sind nur feindliche Kreaturen (Feindmarke 08 oder Bit 0 des Flagworts) mit Creature.pak-Satz (übernommen, `fight.md` "Sides", "The hero's attack"): die Tiere der Seite 6, darunter die Hasen des Starts, sind Freunde der Helden, und ein Schlag auf einen Freund bleibt ohne Wirkung (`0x531E62`). Ausnahme sind vier Unikate mit Bonus 864, die den Träger zum Feind der Tiere machen (nicht nachgebaut). Belegt (`combat_hero_kills`): der Hase ist nicht angreifbar.
 - Herankommen: der Held läuft auf dem Weg der Wegsuche bis in das Band R + 45 (übernommen, "The hero's attack"), neu berechnet alle 0,3 s, solange das Ziel sich bewegt.
 - Reichweite R (übernommen, `fight.md`, `0x4DBC60`): ganzzahliges Mittel der Größen beider Typen, 130 ohne eigene Größe, Seraphim 100, Gladiator 120, Dunkelelfe 80 (110 mit Waffe), große Kreaturen bis 480; die Liste der Quelle steht als Daten in `Combat::type_size` (belegt `combat_reach_sizes`: Seraphim gegen Wolf R = 115).
 - Schlag: Bewegung des Angriffsplatzes 79 + 5c der Waffenklasse c (Waffenart der Waffe in der rechten, sonst linken Hand, Weapon.pak `+0x1E`, 14 zählt als 12; fehlt der Platz: 89, 84, 79; übernommen `motions.md`, `0x5467A0`, `0x4118B0`). Tempo der Bewegung Angriffstempo / 100 · Kette 1,0 · GameSpeed · Eigenfaktor (`rules::attack_clip_rate`, `0x584FE0`, `0x4E5229`).
-- Trefferzeitpunkt (übernommen, `fight.md` "Melee", `0x4EA1F0`): Anteil der Bewegung aus MotionDesc `+0xA0`, 0 heißt 0,5; ein zweiter Treffer bei `+0xA4`, wenn gesetzt, nur für die Klasse der Helden. Die Probe der Reichweite: Ziel innerhalb 3 R (am Helden 1,5 R; Grundlage R ist in der Quelle Hypothese).
+- Trefferzeitpunkt (übernommen, `fight.md` "Melee", `0x4EA1F0`): Anteil der Bewegung aus MotionDesc `+0xA0`, 0 heißt 0,5; ein zweiter Treffer bei `+0xA4`, wenn gesetzt, nur für die Klasse der Helden. Die Probe der Reichweite (selbst gelesen, `0x4E6706`..`0x4E6720`, `0x4EA334`): der Angreifer mit Kennung bis 16 (Spieler) trifft bis 1,5 R, jede Kreatur bis 3 R (Grundlage R ist in der Quelle Hypothese). Belegt (`combat_hit_reach`): bei 2 R trifft nur die Kreatur.
 - Kette: ein gehaltener Angriff beginnt den nächsten Schlag 0,2 / (Tempo / 100) s vor dem Ende des laufenden (übernommen). Belegt (`combat_hero_kills`): die Seraphim mit Tempo 154 schlägt alle 0,91 s (im Original gesehen 0,78 bis 0,92 s).
 - Belegt (`combat_hero_kills`): der Wolf (Stufe 1, 37 Leben) stirbt nach so vielen Schlägen, wie `rules::resolve_strike` mit dem gleichen Zufall und den gleichen Kampfwerten ergibt (hier 2).
 
@@ -37,23 +37,23 @@ Abweichung (vermutet): der Treffer fällt im Bild, in dem der Anteil erreicht is
 
 - Wecken (übernommen, `ai.md` "Dormant and awake", `fight.md` "Who fights"): beim Umsehen des Helden alle 0,3 s jede feindliche Kreatur bis 800 Einheiten (400, solange der Held läuft), wach bis 1.500 entlang x und 1.000 entlang y, die den Kampftest besteht (`rules::creature_engages`, `0x542B20`; Bosse und Champions immer) und den Helden in gerader Linie sieht (`0x4FCC80`). Belegt (`combat_creature_attacks`): ein Wolf in 6 Zellen bemerkt die stehende Heldin nach 0,30 s.
 - Während des Kampfs ruhen die Entscheidungen der Kreaturen-KI (`Creature::fighting`); der Kampf befiehlt die Wege über `CreatureBrain::order_walk`. Tiere und neutrale Kreaturen bleiben bei der KI aus `actor_ai` (belegt: ein Hase ohne Kampfzustand flieht wie bisher).
-- Herankommen (übernommen, `fight.md` "Places", "Melee: the AI's state 4"): Ziel ist der Ort des Helden, neu, wenn er sich weiter als 20 bewegt hat; Lauf in 7 von 11 Fällen, sonst Gang; Schlag, sobald der Held im Band R + 15 steht. Belegt: der Wolf steht beim Beißen 117 vom Helden bei R = 115.
+- Herankommen (übernommen, `fight.md` "Places", "Melee: the AI's state 4"): Ziel ist der Ort des Helden, neu, wenn er sich weiter als 20 bewegt hat. Lauf oder Gang (selbst gelesen): `rand() % 11 > 3` (`0x4E13CD`), dann für jede Kreatur außer der Klasse 5 noch `rand() % 3 != 0` (`0x4E2130`); Schlag, sobald der Held im Band R + 15 steht. Belegt: der Wolf steht beim Beißen 117 vom Helden bei R = 115; die Würfe (`combat_exe_rolls`).
 - Schlag: Angriffsplatz der Waffenklasse 0 (Kreaturen ohne gezeichnete Waffe), Tempo nach `rules::attack_clip_rate` mit dem Angriffstempo des Kampfblocks (140), ein Treffer je Schlag am ersten Zeitpunkt (übernommen: "The second hit is the heroes' class's alone"). Treffer auf den Helden mit `rules::resolve_strike` (Schwierigkeit, Schadensgrenze an Spielern), danach Niederschlag (`rules::knockdown`).
-- Kette (übernommen): steht der Held näher als R + 30 und sieht ihn die Kreatur, schlägt sie in einem von vier Fällen sofort wieder; die Quelle nennt das für eine Liste "gezeichneter" Typen, alle anderen ketten immer (hier für alle in einem von vier Fällen, vermutet). Belegt: der erste Biss des Wolfs nach 0,92 s, fünf Bisse in drei Sekunden.
-- Flucht (übernommen, `fight.md`, `ai.md`): bei höchstens einem Drittel des Lebens, Held näher als 199, kein Boss, einmal je Kampf, in einem von acht Takten, solange der Held nicht zuschlägt: 700 Einheiten weg im Lauf.
+- Kette (übernommen, `fight.md` "The strike's end and its chain"): steht der Held näher als R + 30 und sieht ihn die Kreatur, schlägt sie sofort wieder; Typen mit Marke `+0x25F` (Liste der Quelle als Daten in `Combat::chain_marked`, darunter Goblinkrieger 76 und Wolf 512) nur bei `rand() & 3 == 0`, alle anderen immer, darunter die Diebe 313 und 314 des Starts. Belegt (`combat_thief_chains`): sechs Schläge des Diebs, fünf davon gekettet.
+- Flucht (übernommen, `fight.md`, `ai.md`): bei höchstens einem Drittel des Lebens, Held näher als 199, kein Boss, nicht Klasse 1 oder 5, einmal je Kampf, in einem von acht Takten, solange der Held nicht zuschlägt: 700 Einheiten weg im Lauf. Belegt (`combat_champion_and_flight`): der Goblin flieht, das Skelett 32 nicht.
 - Aufgeben: Held weiter als 2.000 oder Kreatur weiter als 5.000 von zu Hause (übernommen, Leine `0x4E4023`; die Bedingungen bei 2.500 und voller Gesundheit sind nicht nachgebaut), dann geht sie nach Hause und wird wieder Teil der KI.
-- Stufe einer Kreatur: beim ersten Kampfkontakt nach den Spawnwerten ihres Sektors (`rules::spawn_level`), ohne Spawnwerte 1 (vermutet); Champion mit `rules::roll_champion` bei feindlichen. Kampfblock `rules::compute_creature_block`.
+- Stufe einer Kreatur (übernommen, `spawning.md`): beim ersten Kampfkontakt nach den Spawnwerten ihres Sektors, aus `CreateNPC` mit `rules::spawn_level`, aus `FillSector` mit `rules::fill_level`; ohne Spawnwerte 1 (vermutet). Champions macht nur `FillSector` (`0x47E6B7`), ihre Stufe ist die des Gegners + 2 im Band des Sektors (`rules::champion_level`, `0x550E50`). Kampfblock `rules::compute_creature_block`. Belegt (`combat_champion_and_flight`, `rules_first_levels`).
 
 ### Treffer, Tod und Leichen
 
 - Treffer: der Getroffene spielt Platz 175 mit Tempo 3,0, solange er nicht selbst zuschlägt (übernommen, "The struck creature's hit clip"). Das Original legt die Bewegung mit Gewicht 0,25 (am Helden 0,1) über die laufende; hier ersetzt sie sie (vermutet, es gibt noch keinen Mischer).
-- Tod (übernommen, "The bodies' end"): Platz 174 bei `rand() % 100 + 1 >= 20`, sonst 173; 228 in fünf von sechs Würfen, wenn das Modell sie hat. Die Todesbewegung wird kurz vor ihrem Ende gehalten (es gibt keinen Platz "liegt tot").
+- Tod (übernommen, "The bodies' end", `0x53EF90`): Platz 174 bei `rand() % 100 + 1 >= 20` (>= 50 bei einem Modell ohne 228), sonst 173; 228 in fünf von sechs Würfen, wenn das Modell sie hat. Gewürfelt wird nach Beute und Erfahrung, weil im Original erst die Sterbeaktion würfelt. Die Todesbewegung wird kurz vor ihrem Ende gehalten (es gibt keinen Platz "liegt tot").
 - Leiche: verschwindet 20 s nach dem Tod (DETAILLEVEL 2; bei 1 nach 5 s, bei 0 nach 2 s; übernommen). Belegt (`combat_hero_kills`): nach 4 s liegt die Leiche, nach 21 s ist sie fort. Seelenfunken (Objekt 780) und Blutlache (907) fehlen.
 
 ### Erfahrung, Stufen, Beute
 
 - Erfahrung je Tötung `rules::kill_experience` (Stufe der Kreatur auf Bronze-Maßstab, Boss, Champion, Schwierigkeit), gutgeschrieben über `HeroCharacter::add_experience`; über einer Stufengrenze rechnet `HeroCharacter` Stufe, Punkte und Werte neu und füllt das Leben (übernommen `0x564D60`, `0x57E160`). Belegt (`combat_experience_loot`): Goblinkrieger Stufe 2 gibt 45 Erfahrung wie die Regel; knapp unter 300 bringt die nächste Tötung Stufe 2, Höchstleben 119 → 137, Leben voll, ein Attributpunkt, ein Fertigkeitspunkt.
-- Beute `rules::roll_drops` beim Tod (Spielertötung). `Combat` legt jeden Gegenstand mit dem Ort der Leiche in `drops()`; `Interaction::update` holt sie mit `take_drops()` ab und legt sie mit `Interaction::drop_loot` als Bodengegenstände (Objekt der Population mit Modell des Typs und `interact::GroundItem`) ab, aufheben wie jeden Bodengegenstand. Belegt: nach fünf Tötungen drei Beutestücke, alle drei als Bodengegenstand bei ihrer Leiche.
+- Beute `rules::roll_drops` beim Tod (Spielertötung), **vor** der Erfahrung (übernommen, `items.md` "Who drops", `0x533BA8`): eine Tötung, die den Helden aufsteigen lässt, würfelt noch mit der alten Stufe. `Combat` legt jeden Gegenstand mit dem Ort der Leiche in `drops()`; `Interaction::update` holt sie mit `take_drops()` ab und legt sie mit `Interaction::drop_loot` als Bodengegenstände (Objekt der Population mit Modell des Typs und `interact::GroundItem`) ab, aufheben wie jeden Bodengegenstand. Belegt: nach sieben Tötungen drei Beutestücke, alle drei als Bodengegenstand bei ihrer Leiche, Beute-Ereignis vor Erfahrung.
 - Ort (übernommen, `items.md` "On the ground"): im Original landet die Beute durch einen Fehler etwa eine Einheit neben der Leiche; hier je Achse ±R(5, 25) um die Leiche, damit mehrere Teile einzeln anklickbar bleiben (vermutet). Flugbahn, Drall und der Goldmaßstab 0,33 fehlen.
 
 ### Regeneration
@@ -65,6 +65,43 @@ Sacred hat kein Mana; die zweite Regeneration des Originals ist die der Kampfkü
 ### Tod und Rückkehr des Helden
 
 Übernommen (`fight.md` "The hero's death", "Health"): Leben 0 spielt die Todesbewegung, der Held liegt 5 s (gesehen 4,8 s) und steht dann an seinem Heimatpunkt (`+0x2B9..+0x2C5`) mit vollem Leben auf; Stufe, Erfahrung und Gegenstände bleiben, Gold verliert er 1/20 (Bronze) bis 1/2 (Niob) (`0x53E4A8`, `rules::death_gold_toll`). Kreaturen lassen ab. Ohne Auferstehungssteine ist der Heimatpunkt die Startzelle (vermutet, bis die Steine gebaut sind). Belegt (`combat_hero_death`): ein Goblinkrieger auf Stufe 40 tötet die Heldin nach 5,1 s, Gold 5.000 → 4.750, nach 4 s liegt sie noch, nach 5 s steht sie an der Startzelle (3236, 2511, 1) mit vollem Leben. Musik `MUSIC_DEATH` und Stimme `ENEMYKILLME` fehlen.
+
+## S9: Der erste Kampf gegen die Exe
+
+Gegner am Start einer neuen Seraphim (belegt an `bin/TYPE_NPC_SERAPHIM`): vier Goblinkrieger 76 in `Sector51039Init` (3317,2518 bis 3295,2543), zwei Diebe 314 und 313 mit den Dolchen 1712 und 1732 in `Sector50040Init`, Hasen 516 aus den Füllungen; Sektorstufen 1 bis 4, keine dieser Kreaturen mit Stufenmarke `1F`. Wölfe kommen erst in den Sektoren der Stufen 25 bis 38 im Westen und Norden (übernommen, `spawning.md` "The start of the Seraphim").
+
+### Zufall je Schlag
+
+Selbst in der GOG-Exe 2.28 gelesen (Disassembly), für einen Schlag ohne Kunst und ohne Wirkungen aus Gegenständen:
+
+| Nr | Wurf | Stelle |
+|---|---|---|
+| 1 | Schaden des Getroffenen, je Schadensart mit verschiedenen Enden einer (wird nicht gelesen) | `0x56B6CC` ruft `0x568D70`, Würfe `0x569FA6`.. |
+| 2 | Schaden des Angreifers ebenso, auch wenn er danach verfehlt | `0x56B965` |
+| 3 | Treffer: `(rand() % 1001) * 0,001f <= Chance` | `0x56C10A`..`0x56C12E` |
+| 4 | nur nach Treffer mit einer Waffe: `rand() % 100` (Betäubung 862, auch ohne die Wirkung) | `0x56D685` |
+| 5 | Gift nur bei Giftschaden über dem Widerstand (`0x56DFCF`); gegen den Helden `rand() & 1` für den Niederschlag | `0x56DFFC`, `0x56E3B4` |
+
+`rules::resolve_strike` zieht in dieser Folge (`rules_strike_order`). Gleich ist damit das Ergebnis eines Schlags bei gleichem Zustand des Zufalls an seinem Anfang. Die Folge über einen ganzen Kampf ist nicht erreichbar: das Original teilt einen `rand()`-Zustand mit KI, Effekten und Ton, und die Engine zieht dazu eigene Würfe (Stimme des Helden).
+
+### Gleich befunden
+
+Trefferchance A / (A + D), Schaden nach Widerstand und Dämpfung, Faktoren der Schwierigkeit, Schadensgrenze, Niederschlag, Kampfwerte von Seraphim, Wolf und Goblinkrieger (an `Creature.pak` und `Weapon.pak`: `rules_creatures`, `rules_heroes`), Erfahrung und Stufenaufstieg, Beutechance 350 Promille und Mischung, Trefferzeitpunkt aus `MOTIONS.PAK`, Reichweite R, Wecken, Kette des Helden.
+
+### Korrigiert
+
+Würfe je Schlag (oben), Treffer bei Wurf gleich Chance, Schadensenden doppelt genau abgeschnitten (3,33f gibt 332 Hundertstel), `WaffenAll` nach der Stufe des Angreifers ohne Umrechnung auf Bronze, Gift ohne Wurf bei p <= q, Reichweite der Trefferprobe (war vertauscht), Kette nach Marke, Lauf oder Gang, Flucht ohne Klasse 1 und 5, Todesbewegung, Beute vor Erfahrung, Hasen und andere friedliche Tiere nicht angreifbar, `CreateNPC`-Stufe beim Höchsten des Sektors gehalten, Stufe der Füllungen, Champions nur aus Füllungen, Typwahl der Beute nach der Stufe der Kreatur vor der Itemstufe, "mindestens 1" der Itemstufe mit zweitem Wurf.
+
+### Offen, für den Ausgang des ersten Kampfs wichtig
+
+- **Waffen der Kreaturen:** die Diebe tragen Dolche, Goblinkrieger können nach `MakeGroup` Gegenstände bekommen (vermutet, ob die Regel die Goblins des Starts trifft). Im Original kommt der Schaden einer bewaffneten Kreatur aus ihren Gegenständen, die Boni aus `Creature.pak` gelten nur unbewaffnet (`fight.md` "An NPC's attack"); die Engine rechnet alle unbewaffnet. Schaden der Diebe und bewaffneter Goblins weicht ab.
+- **Abwehr der Kreaturen** (`0x4E4ECF`): beim ersten Schlag einer Folge pariert eine Kreatur, deren Gegner selbst kämpft, bei `rand() & 3 == 1`, wenn ihr Modell den Platz 53 + c hat; sie schlägt dann nicht und hat D mal 2. Braucht die Plätze des Modells aus der Szene. Ebenso die Abwehr des Helden mit Umschalt.
+- **Runen** in der Beute: nach dem Trank würfelt das Original für jede Kreatur außer den Tieren eine Rune (`rand() % 1000` gegen `UpgradeDrop` mal r, für einen neuen Helden ohne Runen bis 10 %); die 123 Typen stehen nur in der Exe. Verteilung der übrigen Arten und Zufallsfolge weichen darum ab.
+- **Treffer auf dem Takt:** Schläge, Treffer und Ketten fallen im Original auf Takte von 0,1 s (`ai.md` "The world's tick", gemessen), hier im Bild des Anteils.
+- **Zeitpunkt der Stufe:** im Original beim Erzeugen, bei Füllungen eine Stufe je Lauf; hier je Kreatur beim ersten Kampfkontakt. Die Stufenmarke `1F` von `CreateNPC` wird nicht gespeichert (am Start trägt sie kein Gegner). Ein Sektor ohne Spawnwerte gibt im Original Stufe 0.
+- **Beute im Kleinen:** letzter Schmuck und letzte Rune derselben Kreatur (dann Dolch), `SetDrop` der Skripte, keine Beute von den Typen 71 und 75, Satzstufen-Prüfung in zwei von drei Fällen und letzter Zug der Typwahl, Zaumzeug neu gezogen, Unikate und Setteile.
+- **KI im Kleinen:** Zurückweichen näher als R - 15 und Wegschieben durch den Helden, Plätze für den zweiten bis vierten Gegner, Leine bei 2.500, Flucht nur auf gerader Linie (ist sie verbaut, bleibt die Kreatur und kämpft weiter), große Typen mit 0,357 der Trefferweite (`0x4EA281`), Todesplätze 229 bis 233.
+- **Trefferbewegung:** im Original auch bei Fehlschlägen und über dem eigenen Schlag, beim Helden nur im Stand; mit Gewicht über der laufenden Bewegung.
 
 ## Bewegungen und Zeitpunkte
 
@@ -113,8 +150,12 @@ Neu (nur für Tests und Bilder): `attack [R]` greift die nächste angreifbare Kr
 | Fall | Prüft |
 |---|---|
 | `combat_reach_sizes` | Größen und Reichweite (ohne Spieldaten) |
+| `combat_exe_rolls` | Marken der Kette, Würfe beim Herankommen und für die Todesbewegung (ohne Spieldaten) |
+| `combat_hit_reach` | Trefferweite 1,5 R für den Helden, 3 R für Kreaturen |
+| `combat_thief_chains` | Diebe ketten jeden Schlag |
+| `combat_champion_and_flight` | Champions nur aus Füllungen, Flucht nicht für Untote |
 | `combat_motions` | MOTIONS.PAK Satz = Bewegung, MotionDesc leer, Angriffsplatz und Zeitpunkte der Seraphim und des Wolfs |
-| `combat_hero_kills` | Werte über HeroCharacter, Wolf stirbt nach den Schlägen der Regeln, Schlagabstand, Leiche liegt und verschwindet, Ereignisse, Hase |
+| `combat_hero_kills` | Werte über HeroCharacter, Wolf stirbt nach den Schlägen der Regeln, Schlagabstand, Leiche liegt und verschwindet, Ereignisse, Hase nicht angreifbar |
 | `combat_creature_attacks` | Wolf bemerkt, kommt heran, beißt, Band R + 15, Heldin tötet ihn, Hase bleibt bei der Tier-KI |
 | `combat_experience_loot` | Erfahrung nach der Regel, Stufenaufstieg, Beute als Bodengegenstände der Interaktion |
 | `combat_hero_death` | Tod, Goldverlust, Liegen, Gegner lässt ab, Rückkehr an die Startzelle |
@@ -134,7 +175,7 @@ Unter `docs/images/`, aufgenommen mit dem Testskript im Hintergrundmodus über D
 
 ## Vermutet
 
-- Wildtiere als Ziel; Stufe 1 ohne Spawnwerte; Kette aller Kreaturen in einem von vier Fällen.
+- Stufe 1 ohne Spawnwerte.
 - Trefferbewegung ersetzt statt überlagert; Treffer im Bild statt am nächsten Takt.
 - Stimme aus Items.pak `+0x24`, Heldenstimme, Faust als Waffe der Kreaturen, Bodengruppe der Schritte, Hörweite.
 - Ort der Beute ±R(5, 25); Heimatpunkt = Startzelle.

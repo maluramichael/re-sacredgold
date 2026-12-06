@@ -32,7 +32,7 @@ float hit_chance(float attack, float defense) {
     return w;
 }
 
-bool roll_hit(Random& r, float chance) { return float(r.below(1001)) * 0.001f < chance; }
+bool roll_hit(Random& r, float chance) { return double(r.below(1001)) * double(0.001f) <= double(chance); }
 
 int hit_chance_percent(float attack, float defense) {
     return static_cast<int>(std::min(100.0f, 100.0f * hit_chance(attack, defense)));
@@ -45,14 +45,14 @@ float damage_after_resistance(float damage, float resistance, float exponent) {
 }
 
 float roll_damage(Random& r, float min, float max, float step_max) {
-    if (max < 0) max = 1;
-    if (min < 0) min = 0;
-    if (min > max) std::swap(min, max);
     if (step_max >= 10000.0f) return (max - min) * float(r.below(101)) * 0.01f + min;
     const float scale = step_max < 100.0f ? 100.0f : step_max < 1000.0f ? 10.0f : 1.0f;
-    const int lo = static_cast<int>(min * scale), hi = static_cast<int>(max * scale);
-    const int v = r.range(lo, hi);
-    return float(v) * (1.0f / scale);
+    // Produkt doppelt genau wie auf dem x87: 3,33f * 100 = 332,99999, also 332.
+    int lo = static_cast<int>(double(min) * double(scale)), hi = static_cast<int>(double(max) * double(scale));
+    if (lo < 0) lo = 0;
+    if (hi < 0) hi = 1;
+    if (lo > hi) std::swap(lo, hi);
+    return float(r.range(lo, hi)) * (1.0f / scale);
 }
 
 float level_band_factor(const Balance& b, int level, bool spell) {
@@ -110,6 +110,21 @@ bool creature_engages(const Balance& b, int e, int h) {
 
 // ---- Der Schlag ------------------------------------------------------------------------------------------
 
+namespace {
+// Schadenswürfe eines Wertesatzes (Ende von 0x568D70): je Art ein Wurf, die Stufe nach dem physischen
+// Höchstwert; ist jede Art unter 1, wird der physische 15.
+PerKind roll_record(Random& r, const CombatBlock& b) {
+    PerKind d{};
+    bool any = false;
+    for (int k = 0; k < kDamageKinds; ++k) {
+        d[k] = roll_damage(r, b.damage_min[k], b.damage_max[k], b.damage_max[kPhysical]);
+        any = any || d[k] >= 1.0f;
+    }
+    if (!any) d[kPhysical] = 15.0f;
+    return d;
+}
+}  // namespace
+
 StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk, const CombatBlock& def,
                             const StrikeContext& ctx) {
     StrikeResult res;
@@ -144,7 +159,8 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
         for (float& v : resist) v *= dr.proz_res;
     }
 
-    // 8./9. Feste Schäden treffen immer, sonst Trefferwurf.
+    // 8./9. Feste Schäden treffen immer, sonst Trefferwurf. Der Getroffene würfelt in jedem Fall zuerst.
+    roll_record(r, def);
     float fixed_sum = 0;
     for (float v : ctx.fixed_damage) fixed_sum += v;
     if (fixed_sum > 0) {
@@ -152,15 +168,13 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
         res.chance = 1;
         res.rolled = ctx.fixed_damage;
     } else {
+        const PerKind rolled = roll_record(r, atk);
         res.chance = hit_chance(A, D);
         res.hit = roll_hit(r, res.chance);
         if (!res.hit) return res;
-        bool any = false;
-        for (int k = 0; k < kDamageKinds; ++k) {
-            res.rolled[k] = roll_damage(r, atk.damage_min[k], atk.damage_max[k], atk.damage_max[kPhysical]);
-            any = any || res.rolled[k] >= 1.0f;
-        }
-        if (!any) res.rolled[kPhysical] = 15.0f;
+        res.rolled = rolled;
+        // Betäubung 862 (0x56D685): gewürfelt, auch wenn der Angreifer die Wirkung nicht hat.
+        if (ctx.attacker_weapon) r.below(100);
         if (npc_to_player)
             for (float& v : res.rolled) v *= dr.proz_dmg;
     }
@@ -179,8 +193,7 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
     }
     // 12. WaffenAll/MagieAll für Kreaturen gegen Spieler, nicht für Boss und Champion.
     if (npc_to_player && !atk.boss && !atk.champion) {
-        const int e = bronze_level(atk.level, dr.off_level_proz, dr.base_off_level);
-        total *= level_band_factor(b, e, ctx.spell);
+        total *= level_band_factor(b, atk.level, ctx.spell);
     }
     // 14. Grenze für Treffer an Spielern.
     if (ctx.defender_player) {
@@ -216,6 +229,7 @@ int critical_damage(Random& r, int damage) {
 
 PoisonEffect apply_poison(Random& r, float p, float q) {
     PoisonEffect e;
+    if (!(p > q)) return e;
     const float through = p - q;
     if (through > 99.0f) e.applied = true;
     else e.applied = through > float(r.below(100) + 1);
@@ -307,6 +321,39 @@ int spawn_level(const Balance& b, Random& r, int hero_level, int sector_lo, int 
         else if (level <= hi) level += r.below(2);
         else level = hi;
     }
+    level = scale_level(level, dr.off_level_proz, dr.base_off_level);
+    if (sector_lo > 0 && sector_hi > 0) level = std::min(level, sector_hi + dr.level_kap);
+    return level;
+}
+
+int fill_level(const Balance& b, Random& r, int hero_level, int sector_lo, int sector_hi, Difficulty d) {
+    const DifficultyRules dr = difficulty_rules(b, d);
+    const bool bounded = sector_lo > 0 && sector_hi > 0;
+    int level = hero_level;
+    if (bounded) {
+        const int lo = sector_lo + dr.off_level, hi = sector_hi + dr.level_kap;
+        if (level < lo) level = std::min(lo, hi);
+    }
+    const auto spread = [&r](int n) {
+        const int first = r.below(n);
+        const int second = r.below(n);
+        return (first + second) / 2;
+    };
+    if (level < 6) level += r.below(2);
+    else if (level < 30) level += spread(4) - 1;
+    else if (level < 90) level += spread(6) - 2;
+    else if (level < 250) level += spread(10) - 3;
+    level = std::min(scale_level(level, dr.off_level_proz, dr.base_off_level), 300);
+    if (bounded) level = std::min(level, sector_hi + dr.level_kap);
+    return level;
+}
+
+int champion_level(const Balance& b, int opponent_level, int sector_lo, int sector_hi, bool boss, Difficulty d) {
+    const DifficultyRules dr = difficulty_rules(b, d);
+    const int up = b.i(boss ? bal::LevelUpBoss : bal::LevelUpChamp);
+    int level = opponent_level + up;
+    if (sector_lo > 0) level = std::max(level, sector_lo + dr.off_level);
+    if (sector_hi > 0) level = std::min(level, sector_hi + dr.level_kap + up);
     return scale_level(level, dr.off_level_proz, dr.base_off_level);
 }
 

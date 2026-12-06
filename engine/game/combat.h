@@ -112,7 +112,7 @@ struct CreatureFight {
     int death_slot = 174;
     double death_len = 1.5;    // Dauer der Todesbewegung (Sekunden)
     bool fled = false;         // einmal je Kampf geflohen
-    bool attackable = false;   // feindlich oder Wildtier
+    bool attackable = false;   // feindlich mit Creature.pak-Satz
     bool hostile = false;      // greift selbst an
     double order_x = 0, order_y = 0;  // letztes Laufziel
     double ring = 0;           // Lebensring sichtbar bis (Spielzeit)
@@ -185,9 +185,9 @@ public:
     void update(double dt);
 
     // ---- Schnittstelle zum Linksklick (geteilt mit dem Paket interact, docs/module-combat.md) -----------------
-    // Kreatur unter dem Bildpunkt, die der Held angreifen darf (feindlich oder Wildtier, lebend), 0 wenn keine.
+    // Kreatur unter dem Bildpunkt, die der Held angreifen darf (feindlich, lebend), 0 wenn keine.
     uint32_t enemy_at(const View& v, double sx, double sy);
-    // Darf der Held die Kreatur angreifen (feindlich oder Wildtier mit Creature.pak-Satz, lebend)?
+    // Darf der Held die Kreatur angreifen (feindlich mit Creature.pak-Satz, lebend)?
     bool attackable(uint32_t creature_id);
     // Angriff: der Held läuft hin und schlägt einmal zu; solange set_held(true), schlägt er weiter.
     bool attack(uint32_t creature_id);
@@ -230,6 +230,11 @@ public:
     int reach_to(uint32_t creature_id) const;
     // Größe eines Typs für die Reichweite (fight.md, Liste zu 0x4DBC60; 130 ohne eigene).
     static int type_size(int32_t type, bool armed);
+    // Typen mit Marke: ketten ihre Schläge nur in einem von vier Fällen (fight.md "The strike's end and its chain").
+    static bool chain_marked(int32_t type);
+    // Würfe beim Herankommen (Lauf oder Gang, 0x4E13CD, 0x4E2130) und für die Todesbewegung (0x53EF90).
+    static bool come_on_runs(rules::Random& r, int creature_class);
+    static int death_clip_slot(rules::Random& r, bool has_228);
 
 private:
     Creature* creature(uint32_t id);
@@ -245,6 +250,8 @@ private:
     void creature_start_strike(Creature& c, CreatureFight& f, bool chained);
     void creature_land_hit(Creature& c, CreatureFight& f);
     void kill(Creature& c, CreatureFight& f);
+    void reward(Creature& c, const CreatureFight& f, const CreatureRecord& rec);
+    bool holds_weapon(uint32_t type) const;
     void hero_dies();
     void respawn();
     const rules::CombatBlock& hero_block() const;

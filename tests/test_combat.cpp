@@ -106,6 +106,17 @@ struct Fixture {
             if (std::fabs(c.x - h.x) < radius && std::fabs(c.y - h.y) < radius) c.gone = true;
         s->population().compact();
     }
+    // Macht eine schon angelegte Kreatur friedlich: sie bleibt angreifbar, schlägt aber nicht zurück und zieht
+    // keinen Zufall (Testhilfe).
+    void hold(uint32_t id) {
+        game::CreatureFight* f = combat().ensure(id);
+        game::Creature* c = creature(id);
+        if (!f || !c) return;
+        f->hostile = false;
+        c->hostile = false;
+        c->flags = 0;
+        c->fighting = true;
+    }
     bool alive(uint32_t id) {
         const game::CreatureFight* f = combat().fight(id);
         return f && f->phase != game::CreatureFight::Phase::Dying && f->phase != game::CreatureFight::Phase::Dead;
@@ -132,6 +143,31 @@ std::map<game::CombatEvent::Kind, int> count_events(const std::vector<game::Comb
 
 // ---------------------------------------------------------------------------------------------------------------
 // Ohne Spieldaten
+
+SACRED_TEST(combat_exe_rolls) {
+    check(game::Combat::chain_marked(76) && game::Combat::chain_marked(512) && !game::Combat::chain_marked(313) &&
+              !game::Combat::chain_marked(314),
+          "Marke +0x25F: Goblinkrieger und Wolf ketten in einem von vier Fällen, die Diebe immer");
+    bool gait = true, death = true;
+    for (uint32_t s = 1; s <= 500; ++s) {
+        rules::Random a(s), b(s);
+        const bool run = game::Combat::come_on_runs(a, 2);
+        const bool first = b.next() % 11 > 3, second = b.next() % 3 != 0;
+        gait = gait && run == (first || second) && a.state() == b.state();
+        rules::Random c(s), d(s);
+        const bool undead = game::Combat::come_on_runs(c, 5);
+        gait = gait && undead == (d.next() % 11 > 3) && c.state() == d.state();
+        rules::Random e(s), g(s);
+        const int slot = game::Combat::death_clip_slot(e, false);
+        death = death && slot == (g.next() % 100 + 1 >= 50 ? 174 : 173) && e.state() == g.state();
+        rules::Random h(s), i(s);
+        const int with = game::Combat::death_clip_slot(h, true);
+        const int base = i.next() % 100 + 1 >= 20 ? 174 : 173;
+        death = death && with == (i.next() % 6 != 0 ? 228 : base) && h.state() == i.state();
+    }
+    check(gait, "Herankommen: rand() % 11 > 3, dann rand() % 3 != 0 außer für Klasse 5");
+    check(death, "Todesbewegung: Schwelle 50 ohne Platz 228, sonst 20 und 228 in fünf von sechs");
+}
 
 SACRED_TEST(combat_reach_sizes) {
     check(game::Combat::type_size(1, true) == 100 && game::Combat::type_size(2, false) == 120 &&
@@ -208,13 +244,13 @@ SACRED_TEST_DATA(combat_hero_kills) {
                 hb.attack_speed, hf.weapon_type, hf.weapon_class, hf.weapon_profile);
     check(f.ch().health() == 119 && hb.attack_speed == 154 && hf.weapon_type == 7901,
           "Heldin über HeroCharacter: Leben 119, Tempo 154, Bastardschwert 7901 in der Hand (rules_heroes)");
-    // Wolf als Wildtier (schlägt nicht zurück) mit fester KI: der Test zählt die Schläge und rechnet mit den Regeln
-    // nach (Testhilfe; ohne Gegenschläge zieht nur der Schlag der Heldin am Zufall).
-    const uint32_t wolf = f.spawn(512, false, 3);
+    // Wolf, der festgehalten wird: der Test zählt die Schläge und rechnet mit den Regeln nach (ohne Gegenschläge
+    // zieht nur der Schlag der Heldin am Zufall).
+    const uint32_t wolf = f.spawn(512, true, 3);
     check(wolf != 0, "Wolf neben der Heldin");
     game::CreatureFight* wf = cb.ensure(wolf);
     check(wf && wf->attackable, "Wolf ist angreifbar");
-    f.creature(wolf)->fighting = true;  // die Kreaturen-KI hält ihn fest
+    f.hold(wolf);
     const int wolf_health = wf->health;
     const rules::CombatBlock wolf_block = wf->block;
     rules::Random r = cb.random();
@@ -222,6 +258,7 @@ SACRED_TEST_DATA(combat_hero_kills) {
     while (left > 0 && expect < 100) {
         rules::StrikeContext ctx;
         ctx.attacker_player = true;
+        ctx.attacker_weapon = true;
         const rules::StrikeResult res = rules::resolve_strike(cb.balance(), r, hb, wolf_block, ctx);
         ++expect;
         if (res.hit) left -= res.damage;
@@ -248,11 +285,10 @@ SACRED_TEST_DATA(combat_hero_kills) {
     check(ev.count(game::CombatEvent::Kind::Swing) && ev.count(game::CombatEvent::Kind::Woosh) &&
               ev.count(game::CombatEvent::Kind::Death) && ev.count(game::CombatEvent::Kind::Experience),
           "Ereignisse: Schlag, Woosh, Tod, Erfahrung");
-    // Ein Hase (Wildtier) ist angreifbar und stirbt ebenso.
+    // Ein Hase (Seite 6, Freund der Helden) lässt sich nicht angreifen (fight.md "Sides").
     const uint32_t hare = f.spawn(516, false, 3);
-    f.creature(hare)->fighting = true;
-    f.kill(hare, 20);
-    check(!f.alive(hare) && cb.fight(hare) && !cb.fight(hare)->hostile, "Hase: angreifbar, nicht feindlich, tot");
+    check(hare != 0 && !cb.attackable(hare) && !cb.attack(hare) && cb.nearest_enemy(600) != hare,
+          "Hase: friedlich, nicht angreifbar");
 }
 
 SACRED_TEST_DATA(combat_creature_attacks) {
@@ -327,10 +363,19 @@ SACRED_TEST_DATA(combat_experience_loot) {
     check(f.ch().attribute_points() == 1 && f.ch().skill_points() >= 1, "ein Attributpunkt, Fertigkeitspunkte");
     // Beute: Goblins nacheinander, bis drei Gegenstände am Boden liegen (0,35 je gewöhnlicher Kreatur).
     int kills = 2;
+    bool loot_first = true;
     while (cb.stats().drops < 3 && kills < 60 && !cb.hero_dead()) {
         const uint32_t g = f.spawn(76, true, 3);
         if (!g) break;
+        cb.take_events();
         f.kill(g);
+        int loot_at = -1, xp_at = -1, i = 0;
+        for (const game::CombatEvent& e : cb.take_events()) {
+            if (e.kind == game::CombatEvent::Kind::Loot && loot_at < 0) loot_at = i;
+            if (e.kind == game::CombatEvent::Kind::Experience) xp_at = i;
+            ++i;
+        }
+        if (loot_at >= 0) loot_first = loot_first && loot_at < xp_at;
         ++kills;
         f.run(0.5);
         if (f.ch().health() < f.ch().max_health() / 2) f.run(40);  // erholen
@@ -348,6 +393,7 @@ SACRED_TEST_DATA(combat_experience_loot) {
     check(cb.stats().drops >= 3 && gi.size() == cb.stats().drops && cb.drops().empty(),
           "Beute (rules::roll_drops) legt die Interaktion vollständig als Bodengegenstände ab");
     check(near == int(gi.size()), "jedes Stück liegt bei seiner Leiche");
+    check(loot_first, "die Beute fällt vor der Erfahrung (0x533BA8)");
     check(!cb.hero_dead(), "die Heldin überlebt die Goblins");
 }
 
@@ -451,4 +497,120 @@ SACRED_TEST_DATA(combat_sound_events) {
     check(groups[5] > 0 && (groups[1] > 0 || groups[2] > 0), "WOOSH (5) und HIT (1) bzw. PARADE (2) im Kampf");
     check(profiles.count(500) > 0 && profiles.count(503) > 0,
           "Woosh nach Waffenklasse: 500 (einhändig, Heldin), 503 (unbewaffnet, Wolf)");
+}
+
+SACRED_TEST_DATA(combat_hit_reach) {
+    // Der Schlag eines Spielers trifft bis 1,5 R, der einer Kreatur bis 3 R (0x4E6706): bei 2 R trifft nur sie.
+    Fixture f(game_dir, 21);
+    f.clear_around(1500);
+    game::Combat& cb = f.combat();
+    const uint32_t gob = f.spawn(76, true, 2);
+    f.hold(gob);
+    cb.attack(gob);
+    for (int i = 0; i < 600 && cb.hero().phase != game::HeroFight::Phase::Strike; ++i) f.step();
+    check(cb.hero().phase == game::HeroFight::Phase::Strike, "die Heldin schlägt zu");
+    const double far = 2.0 * cb.reach_to(gob);
+    f.creature(gob)->x = f.hero().x + far;
+    f.creature(gob)->y = f.hero().y;
+    const int health = cb.fight(gob)->health;
+    cb.take_events();
+    f.run(1.5);
+    check(count_events(cb.take_events())[game::CombatEvent::Kind::Woosh] == 0 && cb.fight(gob)->health == health,
+          "Heldin: Ziel bei 2 R wird nicht getroffen");
+    f.creature(gob)->gone = true;
+    const uint32_t gob2 = f.spawn(76, true, 2);
+    for (int i = 0; i < 600 && (!cb.fight(gob2) || cb.fight(gob2)->phase != game::CreatureFight::Phase::Strike); ++i) f.step();
+    check(cb.fight(gob2) && cb.fight(gob2)->phase == game::CreatureFight::Phase::Strike, "der Goblin schlägt zu");
+    f.creature(gob2)->x = f.hero().x + 2.0 * cb.reach_to(gob2);
+    f.creature(gob2)->y = f.hero().y;
+    cb.take_events();
+    f.run(1.0);
+    check(count_events(cb.take_events())[game::CombatEvent::Kind::Woosh] >= 1, "Goblin: Ziel bei 2 R wird getroffen");
+}
+
+SACRED_TEST_DATA(combat_thief_chains) {
+    // Die Diebe des Starts (313, mit Dolch) tragen keine Marke: solange die Heldin nah steht, ketten sie jeden Schlag.
+    Fixture f(game_dir, 31);
+    f.clear_around(1500);
+    game::Combat& cb = f.combat();
+    const uint32_t thief = f.spawn(313, true, 3);
+    check(thief != 0, "Dieb neben der Heldin");
+    uint64_t seen = 0;
+    int chained = 0, fresh = 0;
+    for (int i = 0; i < 20 * 60 && seen < 6; ++i) {
+        f.step();
+        f.ch().set_health(f.ch().max_health());
+        const game::CreatureFight* tf = cb.fight(thief);
+        if (cb.stats().creature_strikes != seen && tf) {
+            seen = cb.stats().creature_strikes;
+            (tf->chained ? chained : fresh)++;
+        }
+    }
+    check(seen >= 6 && fresh == 1 && chained == int(seen) - 1,
+          fmt("%llu Schläge, davon %d gekettet", (unsigned long long)seen, chained));
+}
+
+SACRED_TEST_DATA(combat_champion_and_flight) {
+    Fixture f(game_dir, 41);
+    f.clear_around(1500);
+    game::Combat& cb = f.combat();
+    // Champions nur aus Füllungen (0x47E6B7), mit der Stufe des Gegners + 2 (0x550E50).
+    int script = 0, fill = 0;
+    bool level = true;
+    for (int i = 0; i < 800; ++i) {
+        game::Creature c;
+        c.type = 76;
+        c.hostile = true;
+        c.flags = 1u;
+        c.flags_set = true;
+        c.origin = i < 400 ? game::Origin::Init : game::Origin::Fill;
+        c.x = c.home_x = f.hero().x + 3000;
+        c.y = c.home_y = f.hero().y + 3000;
+        const uint32_t id = f.s->population().add_creature(c).id;
+        const game::CreatureFight* g = cb.ensure(id);
+        if (g && g->block.champion) {
+            (i < 400 ? script : fill)++;
+            level = level && g->level == 3;
+        }
+        f.creature(id)->gone = true;
+    }
+    check(script == 0 && fill > 0 && level,
+          fmt("Champions: %d von 400 aus CreateNPC, %d von 400 aus FillSector, Stufe 3", script, fill));
+    f.s->population().compact();
+    // Flucht bei einem Drittel des Lebens, nicht für die Klasse 5 (Untote).
+    int32_t undead = 0;
+    for (int32_t t = 30; t < 60 && !undead; ++t) {
+        const CreatureRecord* rec = f.s->data().creatures.find(uint32_t(t));
+        if (rec && rec->creature_class == 5) undead = t;
+    }
+    check(undead != 0, "ein Typ der Klasse 5");
+    auto flights = [&](int32_t type) {
+        // Eine Richtung, in der der Fluchtweg (700 Einheiten) frei ist: sonst bleibt die Kreatur stehen.
+        const uint32_t id = f.spawn(type, true, 2);
+        game::Creature* c = f.creature(id);
+        game::Terrain& t = f.s->terrain();
+        const int hx = f.hero().cell_x(), hy = f.hero().cell_y();
+        static const int dx[8] = {1, 0, -1, 0, 1, -1, 1, -1}, dy[8] = {0, 1, 0, -1, 1, 1, -1, -1};
+        for (int k = 0; k < 8 && c; ++k) {
+            const game::CellPos near_cell{hx + 2 * dx[k], hy + 2 * dy[k], 0};
+            const game::CellPos far_cell{hx + 15 * dx[k], hy + 15 * dy[k], -1};
+            if (!t.walkable(near_cell.x, near_cell.y, 0) || !game::straight_line(t, near_cell, far_cell, nullptr)) continue;
+            c->x = c->home_x = game::cell_center_units(near_cell.x);
+            c->y = c->home_y = game::cell_center_units(near_cell.y);
+            break;
+        }
+        if (!cb.ensure(id)) return uint64_t(0);
+        const uint64_t before = cb.stats().flights;
+        for (int i = 0; i < 60 * 60 && cb.stats().flights == before; ++i) {
+            f.step();
+            f.ch().set_health(f.ch().max_health());
+            if (cb.fight(id)) cb.ensure(id)->health = (std::max)(1, cb.fight(id)->block.max_health / 4);
+        }
+        f.creature(id)->gone = true;
+        f.run(0.2);
+        return cb.stats().flights - before;
+    };
+    const uint64_t goblin = flights(76), skeleton = flights(undead);
+    check(goblin >= 1 && skeleton == 0,
+          fmt("Flucht: Goblin %llu, Untoter Typ %d %llu", (unsigned long long)goblin, undead, (unsigned long long)skeleton));
 }

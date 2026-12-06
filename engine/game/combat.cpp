@@ -30,8 +30,6 @@ constexpr double kAwakeX = 1500.0, kAwakeY = 1000.0;
 // Hause (die Bedingungen der Leine bei 2.500 sind nicht nachgebaut).
 constexpr double kGiveUp = 2000.0;
 constexpr double kLeash = 5000.0;
-// Lauf statt Gang beim Herankommen in 7 von 11 Fällen (fight.md "Melee: the AI's state 4").
-constexpr int kRunOf = 7, kRunIn = 11;
 // Flucht (fight.md, ai.md): bei höchstens einem Drittel des Lebens, Ziel näher als 199, kein Boss, einmal je
 // Kampf, in einem von acht Takten, solange das Ziel nicht zuschlägt; flieht 700.
 constexpr double kFleeRange = 199.0, kFleeDistance = 700.0;
@@ -47,14 +45,15 @@ constexpr double kStanceRange = 350.0, kEnemyNear = 1000.0;
 constexpr double kHitClipRate = 3.0;
 // Lebensring (fight.md "The health rings"): 7 s nach einem Schlag des Helden.
 constexpr double kRingShow = 7.0;
-// Trefferprobe beim Zuschlagen (fight.md "Melee"): Ziel innerhalb 3 R, am Helden des Spielers 1,5 R
-// (Grundlage R als Hypothese der Quelle).
-constexpr double kHitReachCreature = 3.0, kHitReachHero = 1.5;
+// Trefferprobe beim Zuschlagen (selbst gelesen, 0x4E6706..0x4E6720 und 0x4EA334): der Angreifer mit Kennung bis 16
+// (Spieler) trifft bis 1,5 R, jede Kreatur bis 3 R (Grundlage R als Hypothese der Quelle).
+constexpr double kHitReachPlayer = 1.5, kHitReachCreature = 3.0;
 // Stimme getroffen: CRITICALHIT, wenn das Ziel unter 26 % Leben hat (sound.md "The fight's sounds").
 constexpr double kCriticalVoice = 0.26;
 
+// Angreifbar ist nur, wer dem Helden feind ist (fight.md "Sides", "The hero's attack"): die Tiere der Seite 6
+// (Hasen) sind Freunde, ein Schlag auf einen Freund bleibt ohne Wirkung (0x531E62).
 bool hostile_mode(const Creature& c) { return c.hostile || (c.flags & 1u) != 0; }
-bool wild_animal(const Creature& c) { return !c.dialog && (c.flags & (0x40u | 0x80u)) != 0; }
 
 double dist(double ax, double ay, double bx, double by) {
     const double dx = ax - bx, dy = ay - by;
@@ -97,6 +96,36 @@ int Combat::type_size(int32_t t, bool armed) {
     if (t == 55) return 420;
     if (t == 52 || t == 74 || t == 88 || in(100, 103)) return 480;
     return 130;
+}
+
+// Typen mit Marke +0x25F (fight.md "The strike's end and its chain"): sie ketten nur in einem von vier Fällen,
+// alle anderen immer. Daten aus der Quelle, kein Code.
+bool Combat::chain_marked(int32_t t) {
+    static const int ranges[][2] = {
+        {34, 35},   {41, 48},   {52, 53},   {55, 68},   {70, 76},   {80, 81},   {88, 88},   {94, 94},   {96, 98},
+        {100, 103}, {105, 105}, {118, 118}, {125, 127}, {130, 130}, {133, 133}, {140, 141}, {143, 146}, {182, 187},
+        {190, 192}, {195, 195}, {202, 208}, {212, 212}, {216, 216}, {218, 219}, {247, 256}, {258, 258}, {262, 271},
+        {304, 306}, {311, 312}, {319, 321}, {326, 326}, {329, 333}, {335, 336}, {342, 344}, {348, 348}, {350, 354},
+        {363, 363}, {512, 512}, {567, 571}, {573, 583}, {693, 693}, {697, 697}, {700, 701}};
+    for (const auto& r : ranges)
+        if (t >= r[0] && t <= r[1]) return true;
+    return false;
+}
+
+// Lauf beim Herankommen (selbst gelesen): rand() % 11 > 3 beim Entscheiden (0x4E13CD), am nächsten Takt für jede
+// Kreatur, die nicht der Klasse 5 ist, noch einmal rand() % 3 != 0 (0x4E2130).
+bool Combat::come_on_runs(rules::Random& r, int creature_class) {
+    bool run = r.next() % 11 > 3;
+    if (creature_class != 5 && r.next() % 3 != 0) run = true;
+    return run;
+}
+
+// Todesbewegung (fight.md "The bodies' end", 0x53EF90): 174 bei rand() % 100 + 1 >= 20 (>= 50 ohne Platz 228),
+// sonst 173; hat das Modell 228, gilt sie in fünf von sechs Würfen. Die Plätze 229 bis 233 fehlen.
+int Combat::death_clip_slot(rules::Random& r, bool has_228) {
+    int slot = r.next() % 100 + 1 >= (has_228 ? 20 : 50) ? 174 : 173;
+    if (has_228 && r.next() % 6 != 0) slot = 228;
+    return slot;
 }
 
 Combat::Combat(GameSession& s, uint32_t seed) : s_(s), random_(seed) {
@@ -169,6 +198,11 @@ void Combat::update_weapon() {
     hero_.weapon_profile = p ? p : 502;
 }
 
+bool Combat::holds_weapon(uint32_t type) const {
+    const GameData& g = s_.data();
+    return type != 0 && type < g.items.size() && g.items[type].category() == rules::cat::Weapon;
+}
+
 void Combat::index_creatures() const {
     index_.clear();
     const std::vector<Creature>& cs = s_.population().creatures();
@@ -225,15 +259,23 @@ CreatureFight* Combat::ensure(uint32_t id) {
     CreatureFight f;
     f.id = id;
     f.hostile = hostile_mode(*c);
-    f.attackable = rec != nullptr && (f.hostile || wild_animal(*c));
-    // Stufe nach den Spawnwerten des Sektors (SpawnValues, docs/module-flow.md; CreateNPC ohne Marke 0x482510:
-    // rules::spawn_level); ohne Werte Stufe 1 (vermutet).
+    f.attackable = rec != nullptr && f.hostile;
+    // Stufe nach den Spawnwerten des Sektors (SpawnValues, docs/module-flow.md): CreateNPC ohne Marke
+    // (rules::spawn_level, 0x482510) oder FillSector (rules::fill_level, 0x47C610); ohne Werte Stufe 1 (vermutet).
+    const bool filled = c->origin == Origin::Fill;
+    int lowest = 0, highest = 0;
     const auto& sv = s_.host().spawn_values();
     auto v = sv.find(c->sector_y() * 100 + c->sector_x());
-    if (v != sv.end() && v->second.set && v->second.highest > 0)
-        f.level = rules::spawn_level(balance_, random_, hero_level(), v->second.lowest, v->second.highest, difficulty_);
+    if (v != sv.end() && v->second.set && v->second.highest > 0) {
+        lowest = v->second.lowest;
+        highest = v->second.highest;
+        f.level = filled ? rules::fill_level(balance_, random_, hero_level(), lowest, highest, difficulty_)
+                         : rules::spawn_level(balance_, random_, hero_level(), lowest, highest, difficulty_);
+    }
     f.level = (std::max)(1, f.level);
-    const bool champion = f.hostile && rec && rules::roll_champion(balance_, random_);
+    // Champions macht nur FillSector (0x47E6B7), CreateNPC nie; ihre Stufe richtet sich nach dem Gegner (0x550E50).
+    const bool champion = filled && f.hostile && rec && rules::roll_champion(balance_, random_);
+    if (champion) f.level = rules::champion_level(balance_, hero_level(), lowest, highest, false, difficulty_);
     if (rec) f.block = rules::compute_creature_block(balance_, *rec, f.level, difficulty_, false, champion);
     f.health = (std::max)(1, f.block.max_health);
     const uint32_t p = uint32_t(c->type) < g.items.size() ? g.items[size_t(c->type)].sound_profile() : 0;
@@ -298,7 +340,7 @@ uint32_t Combat::enemy_at(const View& v, double sx, double sy) {
     double best_d = 1e18;
     for (const Creature& c : s_.population().creatures()) {
         if (c.gone || c.floor != hero_floor) continue;
-        if (!hostile_mode(c) && !wild_animal(c)) continue;
+        if (!hostile_mode(c)) continue;
         const CreatureFight* f = fight(c.id);
         if (f && (f->phase == CreatureFight::Phase::Dying || f->phase == CreatureFight::Phase::Dead)) continue;
         if (!s_.store().loaded(c.sector_x(), c.sector_y())) continue;
@@ -341,7 +383,7 @@ bool Combat::attack(uint32_t id) {
 
 bool Combat::attackable(uint32_t id) {
     const Creature* c = creature(id);
-    if (!c || (!hostile_mode(*c) && !wild_animal(*c))) return false;
+    if (!c || !hostile_mode(*c)) return false;
     if (s_.data().creatures.find(uint32_t(c->type)) == nullptr) return false;
     const CreatureFight* f = fight(id);
     return !f || (f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead);
@@ -366,7 +408,7 @@ uint32_t Combat::nearest_enemy(double radius) const {
     uint32_t best = 0;
     double best_d = radius;
     for (const Creature& c : s_.population().creatures()) {
-        if (c.gone || c.floor != h.floor || (!hostile_mode(c) && !wild_animal(c))) continue;
+        if (c.gone || c.floor != h.floor || !hostile_mode(c)) continue;
         const CreatureFight* f = fight(c.id);
         if (f && (f->phase == CreatureFight::Phase::Dying || f->phase == CreatureFight::Phase::Dead)) continue;
         if (s_.data().creatures.find(uint32_t(c.type)) == nullptr) continue;
@@ -683,11 +725,12 @@ void Combat::hero_land_hit(Creature& c) {
     const Hero& h = s_.game().hero();
     const double d = dist(c.x, c.y, h.x, h.y);
     const int r = reach_to(c.id);
-    if (d > kHitReachCreature * r) return;  // außer Reichweite: dieser Schlag trifft nichts
+    if (d > kHitReachPlayer * r) return;  // außer Reichweite: dieser Schlag trifft nichts
     emit(CombatEvent::Kind::Woosh, 0, c.id, 0, c.x, c.y, c.floor, uint32_t(weapon_woosh_profile(hero_.weapon_class)), 5);
     rules::StrikeContext ctx;
     ctx.difficulty = difficulty_;
     ctx.attacker_player = true;
+    ctx.attacker_weapon = holds_weapon(hero_.weapon_type);
     const rules::StrikeResult res = rules::resolve_strike(balance_, random_, hero_block(), f->block, ctx);
     f->ring = time_ + kRingShow;
     hero_.fight_until = time_ + 2.0;
@@ -732,12 +775,6 @@ void Combat::kill(Creature& c, CreatureFight& f) {
     c.way_floor.clear();
     c.next = 0;
     c.stride = Stride::Stand;
-    // Todesbewegung (fight.md "The bodies' end"): 174 bei rand() % 100 + 1 >= 20, sonst 173; 228 in fünf von sechs
-    // Würfen, wenn das Modell sie hat.
-    f.death_slot = (random_.next() % 100 + 1) >= 20 ? 174 : 173;
-    const MotionTiming dying = timing(c.type, FightMotion::Death, 0, 228);
-    if (dying.valid && random_.next() % 6 != 0) f.death_slot = 228;
-    f.death_len = timing(c.type, FightMotion::Death, 0, f.death_slot).duration;
     ++stats_.kills;
     if (f.voice) emit(CombatEvent::Kind::Death, 0, c.id, 0, c.x, c.y, c.floor, f.voice, 7);
     else emit(CombatEvent::Kind::Death, 0, c.id, 0, c.x, c.y, c.floor);
@@ -746,30 +783,22 @@ void Combat::kill(Creature& c, CreatureFight& f) {
         hero_.until_dead = false;
         hero_.strikes_left = 0;
     }
-    const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type));
-    if (!rec) return;
-    // Erfahrung (rules::kill_experience, 0x57D860).
-    const rules::DifficultyRules dr = rules::difficulty_rules(balance_, difficulty_);
-    rules::KillContext k;
-    k.creature_level_bronze = rules::bronze_level(f.level, dr.off_level_proz, dr.base_off_level);
-    k.hero_level = hero_level();
-    k.exp_a = rec->exp_a;
-    k.exp_b = rec->exp_b;
-    k.difficulty = difficulty_;
-    k.boss = f.block.boss;
-    k.champion = f.block.champion;
-    const uint32_t xp = rules::kill_experience(balance_, k);
-    const Hero& h = s_.game().hero();
-    emit(CombatEvent::Kind::Experience, 0, c.id, int(xp), h.x, h.y, h.floor);
-    add_experience(xp);
-    // Beute (rules::roll_drops, 0x533BA8): Gegenstände an der Leiche (items.md "On the ground").
+    if (const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type))) reward(c, f, *rec);
+    // Die Sterbeaktion würfelt ihre Bewegung erst, nachdem Beute und Erfahrung vergeben sind (0x533BA8, 0x53ECA0).
+    f.death_slot = death_clip_slot(random_, timing(c.type, FightMotion::Death, 0, 228).valid);
+    f.death_len = timing(c.type, FightMotion::Death, 0, f.death_slot).duration;
+}
+
+// Beute, dann Erfahrung (0x533BA8, items.md "Who drops"): die Beute rechnet noch mit der Stufe vor dem Aufstieg.
+void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& rec) {
+    // Beute (rules::roll_drops): Gegenstände an der Leiche (items.md "On the ground").
     rules::DropContext dc;
     dc.creature_type = uint32_t(c.type);
-    dc.creature_class = rec->creature_class;
+    dc.creature_class = rec.creature_class;
     dc.creature_level = f.level;
     dc.hero_level = hero_level();
     dc.hero_class = s_.character().hero_class();
-    dc.exp_b = rec->exp_b;
+    dc.exp_b = rec.exp_b;
     dc.boss = f.block.boss;
     dc.champion = f.block.champion;
     dc.difficulty = difficulty_;
@@ -788,6 +817,20 @@ void Combat::kill(Creature& c, CreatureFight& f) {
         ++stats_.drops;
         emit(CombatEvent::Kind::Loot, 0, c.id, int(drops_.size() - 1), c.x, c.y, c.floor);
     }
+    // Erfahrung (rules::kill_experience, 0x57D860).
+    const rules::DifficultyRules dr = rules::difficulty_rules(balance_, difficulty_);
+    rules::KillContext k;
+    k.creature_level_bronze = rules::bronze_level(f.level, dr.off_level_proz, dr.base_off_level);
+    k.hero_level = hero_level();
+    k.exp_a = rec.exp_a;
+    k.exp_b = rec.exp_b;
+    k.difficulty = difficulty_;
+    k.boss = f.block.boss;
+    k.champion = f.block.champion;
+    const uint32_t xp = rules::kill_experience(balance_, k);
+    const Hero& h = s_.game().hero();
+    emit(CombatEvent::Kind::Experience, 0, c.id, int(xp), h.x, h.y, h.floor);
+    add_experience(xp);
 }
 
 void Combat::hero_dies() {
@@ -800,9 +843,8 @@ void Combat::hero_dies() {
     hero_.strikes_left = 0;
     hero_.until_dead = false;
     hero_.fight_until = time_;
-    hero_.death_slot = (random_.next() % 100 + 1) >= 20 ? 174 : 173;
     const int32_t ht = int32_t(s_.hero_setup().hero_class);
-    if (timing(ht, FightMotion::Death, 0, 228).valid && random_.next() % 6 != 0) hero_.death_slot = 228;
+    hero_.death_slot = death_clip_slot(random_, timing(ht, FightMotion::Death, 0, 228).valid);
     hero_.death_len = timing(ht, FightMotion::Death, 0, hero_.death_slot).duration;
     s_.game().stop();
     // Goldverlust (0x53E4A8): 1/20 Bronze .. 1/2 Niob.
@@ -871,9 +913,10 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
             if (hero_dead()) return;
         }
         if (f.phase_time >= f.strike_len) {
-            // Kette (fight.md "Melee"): Ziel lebt und steht näher als R + 30; gezeichnete Typen in einem von vier
-            // Fällen (hier für alle, vermutet).
-            const bool chain = !hero_dead() && d < r + 30.0 && (random_.next() & 3) == 0 && sees(c);
+            // Kette (fight.md "The strike's end and its chain"): Ziel lebt, steht näher als R + 30 und ist zu sehen;
+            // Typen mit Marke dann in einem von vier Fällen, alle anderen immer.
+            const bool chain = !hero_dead() && d < r + 30.0 && sees(c) &&
+                               (!chain_marked(c.type) || (random_.next() & 3) == 0);
             if (chain) creature_start_strike(c, f, true);
             else {
                 f.phase = CreatureFight::Phase::Engaged;
@@ -898,8 +941,10 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
         s_.brain().order_walk(c, c.home_x, c.home_y, Stride::Walk);
         return;
     }
-    // Flucht.
-    if (!f.fled && !f.block.boss && f.health * 3 <= f.block.max_health && d < kFleeRange &&
+    // Flucht, nicht für die Klassen 1 und 5 (fight.md "Melee: the AI's state 4").
+    const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type));
+    const int creature_class = rec ? rec->creature_class : 0;
+    if (!f.fled && !f.block.boss && creature_class != 1 && creature_class != 5 && f.health * 3 <= f.block.max_health && d < kFleeRange &&
         hero_.phase != HeroFight::Phase::Strike && random_.next() % 8 == 0) {
         const double ax = (c.x - h.x) / (std::max)(d, 1.0), ay = (c.y - h.y) / (std::max)(d, 1.0);
         if (s_.brain().order_walk(c, c.x + ax * kFleeDistance, c.y + ay * kFleeDistance, Stride::Run)) {
@@ -914,7 +959,7 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
         // Herankommen (fight.md "Places"): Ziel ist der Ort des Helden, neu, wenn er sich weiter als 20 bewegt hat.
         const bool moved = dist(f.order_x, f.order_y, h.x, h.y) > 20.0;
         if (!c.moving() || moved) {
-            const Stride st = random_.next() % kRunIn < kRunOf ? Stride::Run : Stride::Walk;
+            const Stride st = come_on_runs(random_, creature_class) ? Stride::Run : Stride::Walk;
             if (s_.brain().order_walk(c, h.x, h.y, st, !c.moving())) {
                 f.order_x = h.x;
                 f.order_y = h.y;
@@ -958,11 +1003,13 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
     const Hero& h = s_.game().hero();
     const double d = dist(c.x, c.y, h.x, h.y);
     const int r = reach_to(c.id);
-    if (d > kHitReachHero * r) return;
+    if (d > kHitReachCreature * r) return;
     emit(CombatEvent::Kind::Woosh, c.id, 0, 0, h.x, h.y, h.floor, uint32_t(weapon_woosh_profile(0)), 5);
     rules::StrikeContext ctx;
     ctx.difficulty = difficulty_;
     ctx.defender_player = true;
+    ctx.attacker_weapon = std::any_of(c.equipment.begin(), c.equipment.end(),
+                                      [this](int32_t t) { return holds_weapon(uint32_t(t)); });
     const rules::StrikeResult res = rules::resolve_strike(balance_, random_, f.block, hero_block(), ctx);
     hero_.fight_until = (std::max)(hero_.fight_until, time_ + 2.0);
     if (!res.hit) {

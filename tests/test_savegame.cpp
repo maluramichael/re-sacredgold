@@ -73,7 +73,8 @@ struct Play {
             if (!t.walkable(cx, cy, 0)) continue;
             game::Creature c;
             c.type = 512;
-            c.flags = 0x40u;
+            c.hostile = true;
+            c.flags = 1u;
             c.flags_set = true;
             c.origin = game::Origin::Script;
             c.name = "res:777";

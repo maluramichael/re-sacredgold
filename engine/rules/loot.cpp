@@ -277,11 +277,12 @@ int drop_item_level(Random& r, int key, int creature_level, int off_level_proz, 
     const int lo = static_cast<int>(std::floor(float(creature_level - base_off_level) /
                                                (1.0f + float(off_level_proz) / 100.0f)));
     const int hi = static_cast<int>(std::floor(double(1.05f) * double(lo) + 0.5));  // x87: 1,05f knapp darunter
-    int level;
-    if (key >= 2 && key <= 15) level = r.roll(lo, hi);
-    else if (key == 16) level = lo;
-    else level = r.roll(lo / 2, lo);
-    return std::max(1, level);
+    // "Mindestens 1" würfelt im Original zweimal (items.md "A pass: making the item"): ist der erste Wurf unter 1,
+    // wird es 1, sonst gilt ein zweiter Wurf, auch wenn der unter 1 liegt.
+    const auto at_least_one = [&r](int a, int b) { return r.roll(a, b) < 1 ? 1 : r.roll(a, b); };
+    if (key >= 2 && key <= 15) return at_least_one(lo, hi);
+    if (key == 16) return std::max(1, lo);
+    return at_least_one(lo / 2, lo);
 }
 
 uint32_t roll_potion(Random& r, Difficulty d) {
@@ -308,9 +309,12 @@ uint32_t pick_type(const LootTables& t, Random& r, int category, int level, int 
     const int jitter = level > 5 ? std::min(3, r.roll(1, std::max(1, level / 3)) * r.roll(1, std::max(1, level / 3))) : 1;
     const bool want_class = r.below(2) == 0;
     const uint32_t bit = hero_class_bit(hero_class);
+    // level ist die Stufe der toten Kreatur: Wort 39 höchstens die bei 28 gehaltene Stufe plus Zittern und
+    // höchstens die Stufe selbst (items.md "A pass: what it makes", 0x5C7FA0).
+    const int held = std::min(level, 28);
     for (const LootCandidate& c : list) {
-        if (c.min_level > level + jitter || c.drop_quality > quality) continue;
-        if (c.required_level >= level + jitter && category != cat::Weapon && category != cat::Armour) continue;
+        if (c.min_level > held + jitter || c.min_level > level || c.drop_quality > quality) continue;
+        if (c.required_level >= held + jitter && category != cat::Weapon && category != cat::Armour) continue;
         if (want_class && c.class_bits != 0 && !(c.class_bits & bit)) continue;
         ok.push_back(c.type);
     }
@@ -385,12 +389,13 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
             d.rolled_category = category;
             if (key < 2) key = 2;  // Unikate und Setteile: Listen der Exe fehlen, Rückfall wie im Original
             const int q_type = key >= 2 && key <= 15 ? 16 - key : 0;
-            const int level = drop_item_level(r, key, c.creature_level, dr.off_level_proz, dr.base_off_level);
-            uint32_t type = pick_type(t, r, category, level, q_type, c.hero_class);
+            // Erst der Typ nach der Stufe der Kreatur, dann die Itemstufe nach dem Schlüssel.
+            uint32_t type = pick_type(t, r, category, c.creature_level, q_type, c.hero_class);
             if (type == 0) {
                 type = 1712;
                 category = cat::Weapon;
             }
+            const int level = drop_item_level(r, key, c.creature_level, dr.off_level_proz, dr.base_off_level);
             d.kind = DropItem::Item;
             d.type = type;
             d.category = category;

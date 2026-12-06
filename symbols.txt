@@ -7,6 +7,10 @@ NetScript_WalkerDefault 0x4784B3 l
 NetScript_WalkerJumpTable 0x4784C0 l
 NetScript_SetVar 0x49B2B0 f
 NetScript_DecVar 0x49CEC0 f
+Creature_MeleeState 0x4E0300 f
+Creature_AttackStep 0x4EA1F0 f
+Stats_AttackRecord 0x568D70 f
+Creature_ResolveStrike 0x56B130 f
 Load_SavegameImage 0x61BB89 l
 Sector_CellData 0x634C50 f
 Movie_OpenStream 0x6A0D80 f

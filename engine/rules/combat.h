@@ -21,8 +21,8 @@ float combat_curve(float x, float y, float c, float p, float* share = nullptr);
 float level_share(int levels_above);
 float curve_exponent(float p, float c = 1.0f);
 
-// Trefferchance A / (A + D) (k = 1). Treffer, wenn (rand() % 1001) * 0,001 < Chance (openheilig "Roll semantics",
-// Linux-Port; OpenSacred nennt nur "Wurf 0 bis 1000 durch 1000"; für die Windows-Exe vermutet).
+// Trefferchance A / (A + D) (k = 1). Treffer, wenn (rand() % 1001) * 0,001f <= Chance (selbst gelesen:
+// 0x56C10A..0x56C12E, fild, fmul float 0,001, fcomp, test ah 0x41; gerechnet in der Genauigkeit des x87).
 float hit_chance(float attack, float defense);
 bool roll_hit(Random& r, float chance);
 // Chance im Fenster der Werte in Prozent: floor(min(100, 100 h)).
@@ -33,11 +33,13 @@ float damage_after_resistance(float damage, float resistance, float exponent = 1
 
 // Schadenswurf zwischen min und max (0x568D70): in Hundertsteln unter 100, Zehnteln unter 1000, Einheiten unter
 // 10000, darüber (max - min) r 0,01 + min mit r = 0..100. Negatives max zählt als 1, negatives min als 0.
-// Die Stufe wählt der physische Höchstwert (step_max). Ausdruck des Zufalls: lo + rand() % (hi - lo + 1)
-// (vermutet, die Quelle nennt ihn nicht).
+// Die Stufe wählt der physische Höchstwert (step_max). Selbst gelesen (0x569F61..0x56A4BF): die Enden mal 100
+// bzw. 10 auf dem x87 abgeschnitten, dann negatives unteres 0, negatives oberes 1; gleiche Enden ohne Wurf, sonst
+// lo + rand() % (hi - lo + 1). Ab 10000 ein Wurf rand() % 101 je Art ohne diese Prüfung.
 float roll_damage(Random& r, float min, float max, float step_max);
 
-// Stufenfaktor WaffenAll (MagieAll für Zauber) für Kreaturen gegen Spieler (0x56A890): Band i = erstes von 0..2
+// Stufenfaktor WaffenAll (MagieAll für Zauber) für Kreaturen gegen Spieler (0x56A890), nach der Stufe des
+// Angreifers, wie sie ist (+0x3FE, nicht auf Bronze-Maßstab): Band i = erstes von 0..2
 // mit AllOverLv[i] <= L <= AllOverLv[i+1], sonst 3; W[i] + (W[i+1] - W[i]) / (L - AllOverLv[i]) (Teilung, keine
 // Interpolation, Eigenheit des Originals); <= 0 gibt 1.
 float level_band_factor(const Balance& b, int level, bool spell = false);
@@ -66,6 +68,7 @@ struct StrikeContext {
     float event_factor = 1.0f;        // +0x1C: 0,5 bei zwei Waffen oder Faktor der Kunst
     float attack_factor = 1.0f;       // Kunst: A (1,3 + 0,125 L), sonst 1
     float range_factor = 1.0f;        // range_attack_factor bei Fernwaffen
+    bool attacker_weapon = false;     // Waffe als Gegenstand (Kategorie 5): Wurf der Betäubung 862 nach dem Treffer
     bool spell = false;               // Zauber: MagieAll statt WaffenAll
     PerKind fixed_damage{};           // feste Schäden (Summe > 0): kein Trefferwurf
 };
@@ -79,6 +82,10 @@ struct StrikeResult {
     int damage = 0;     // abgezogenes Leben
 };
 
+// Reihenfolge der Würfe wie im Original (selbst gelesen): zuerst die Werte des Getroffenen (0x568D70 bei
+// 0x56B6CC), die seinen Schaden mitwürfeln, den niemand liest; dann die des Angreifers (0x56B965) mit seinem
+// Schaden, auch wenn er danach verfehlt; dann der Trefferwurf (0x56C10A); nach einem Treffer mit einer Waffe
+// rand() % 100 für die Betäubung, auch ohne die Wirkung (0x56D685). Der Niederschlag (knockdown) folgt.
 // Ablauf 0x56B130 ohne Wirkungen der Items (die liefern critical_*, poison_* usw. einzeln):
 // Stufengewichtung der Verteidigung, Abwehrhaltung, Boss/Champion, Schwierigkeit, Trefferwurf, Wurf je Art,
 // Widerstand mit Stufenexponent, Dämpfung, BalanceDmg/BalanceRes, WaffenAll, Grenze, + 0,5 abgeschnitten,
@@ -94,7 +101,7 @@ bool roll_rare_effect(Random& r, float chance);
 float critical_chance(float v);
 int critical_damage(Random& r, int damage);
 
-// Gift (0x56DFB3, 0x582D50): wirkt, wenn p - q > 99 oder > rand() % 100 + 1 (nur dann gewürfelt).
+// Gift (0x56DFB3, 0x582D50): nur bei p > q; wirkt, wenn p - q > 99 oder > rand() % 100 + 1 (nur dann gewürfelt).
 struct PoisonEffect {
     bool applied = false;
     float value = 0;     // je Sekunde
@@ -141,8 +148,15 @@ float experience_decay(int hero_level);
 
 // ---- Kreaturstufen beim Erzeugen -------------------------------------------------------------------------
 // CreateNPC ohne Marke (0x482510): Heldenstufe in den Grenzen des Sektors (+ OffLevel, + LevelKap), dazwischen
-// L + rand() % 2; danach scale_level.
+// L + rand() % 2; danach scale_level; der Stufensetzer (0x564D60) hält beim Höchsten des Sektors + LevelKap.
 int spawn_level(const Balance& b, Random& r, int hero_level, int sector_lo, int sector_hi, Difficulty d);
+// FillSector (0x47C610): Heldenstufe, unter dem Niedrigsten auf dieses gehoben, dann ein Wurf nach dem Band der
+// Stufe (unter 6 rand() % 2, unter 30, 90, 250 das Mittel zweier Würfe), scale_level, höchstens 300 und beim
+// Höchsten des Sektors gehalten. Im Original gilt die Stufe für alle Kreaturen eines Laufs.
+int fill_level(const Balance& b, Random& r, int hero_level, int sector_lo, int sector_hi, Difficulty d);
+// Champion oder Boss der Markenstufe 1 beim ersten Schlag oder Umsehen (0x550E50): Gegnerstufe + LevelUpChamp bzw.
+// LevelUpBoss, mindestens Sektor-min + OffLevel, höchstens Sektor-max + LevelKap + Zuschlag, dann scale_level.
+int champion_level(const Balance& b, int opponent_level, int sector_lo, int sector_hi, bool boss, Difficulty d);
 // Champion beim Erzeugen: rand() % 1001 < HarteSau (20).
 bool roll_champion(const Balance& b, Random& r);
 
