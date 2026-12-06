@@ -5,21 +5,26 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <memory>
 #include <string>
 #include <vector>
 
+#include "assets/pe_resource.h"
 #include "assets/texture.h"
 #include "assets/vfs.h"
 #include "check.h"
 #include "core/file.h"
+#include "core/image_file.h"
+#include "gfx/soft_renderer.h"
 #include "gamedata/gamedata.h"
 #include "ui/bmp.h"
 #include "ui/font.h"
 #include "ui/frontend.h"
 #include "ui/frontend_assets.h"
 #include "ui/hero_figures.h"
+#include "ui/loading_bar.h"
 #include "ui/menu_water.h"
 #include "ui/settings.h"
 #include "ui/text.h"
@@ -92,6 +97,89 @@ bool has_event(const std::vector<FrontendEvent>& ev, FrontendEvent::Kind k) {
 }
 
 }  // namespace
+
+SACRED_TEST(ui_loading_bar_fill) {
+    // Sacred.exe 0x6468B9: 23 - ftol(Prozent * -7.67f), Prozent auf 0 bis 100 begrenzt.
+    check(loading_bar_fill(0) == 23 && loading_bar_fill(-5) == 23, "0 %: nur das linke Zierstück (23 Pixel)");
+    check(loading_bar_fill(100) == 790 && loading_bar_fill(250) == 790, "100 %: bis vor das rechte Zierstück (790)");
+    check(loading_bar_fill(30) == 253 && loading_bar_fill(50) == 406 && loading_bar_fill(60) == 483,
+          "Schritte des Programmstarts 30, 50, 60 %");
+    check(loading_bar_fill(0.0001f) == 23 && loading_bar_fill(0.5f) == 26, "kleine Werte schneiden ab");
+    Image full(kLoadingBarW, kLoadingBarH, 0xffff0000u), empty(kLoadingBarW, kLoadingBarH, 0xff0000ffu);
+    const Image bar = compose_loading_bar(full, empty, 30, "");
+    check(bar.width == 813 && bar.height == 35 && bar.at(252, 10) == 0xffff0000u && bar.at(253, 10) == 0xff0000ffu,
+          "links gefüllt bis Spalte 252, ab 253 leer");
+    const Image text = compose_loading_bar(full, empty, 30, "TypeManager");
+    int light = 0;
+    for (uint32_t p : text.pixels)
+        if (((p >> 8) & 0xff) > 0xb0 && (p & 0xff) > 0x60) ++light;  // Textfarbe R 248, G 232, B 165
+    check(light > 30, "Schrittname in heller Farbe gezeichnet (" + std::to_string(light) + " Pixel)");
+}
+
+SACRED_TEST_DATA(ui_loading_bar_exe) {
+    // Belegt an der GOG-Exe 2.28: RT_BITMAP 112 (leer) und 113 (rot) sind 813 x 35, 24 Bit.
+    const std::vector<uint8_t> exe = read_file(path_join(game_dir, "Sacred.exe"));
+    const ByteView v(exe.data(), exe.size());
+    for (uint32_t id : {112u, 113u}) {
+        const std::vector<uint8_t> f = pe_bitmap_file(v, id);
+        check(!f.empty(), "RT_BITMAP " + std::to_string(id) + " vorhanden");
+        const Image img = decode_bmp(ByteView(f.data(), f.size()));
+        check(img.width == 813 && img.height == 35, "RT_BITMAP " + std::to_string(id) + " ist 813 x 35");
+    }
+    check(pe_bitmap_file(v, 9999).empty(), "fehlende Ressource gibt leer");
+    bool threw = false;
+    try {
+        const uint8_t junk[64] = {'X'};
+        pe_resource(ByteView(junk, sizeof(junk)), 2, 112);
+    } catch (const std::exception&) {
+        threw = true;
+    }
+    check(threw, "keine PE-Datei wirft");
+}
+
+// S1 (docs/plan.md): Ladebild des Programmstarts beim Schritt "Ready" gegen das Orakel (Original 2.28 unter Wine,
+// docs/slice.md, Lauf slice1a, Bild p01-start-031). Orakel-Ordner aus SACRED_ORACLE, sonst <spiel>/../oracle.
+// Ausgenommen ist nur der Schriftzug: Wine ersetzt Times New Roman durch eine serifenlose Schrift (am Bild gesehen),
+// die Engine zeichnet wie die Exe mit Times New Roman; dessen Pixel warten auf einen Lauf auf XP-Testrechner.
+SACRED_TEST_DATA(ui_startup_loading_vs_oracle) {
+    const char* env = std::getenv("SACRED_ORACLE");
+    const std::string oracle = path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"),
+                                         "slice1a/p01-start-031.png");
+    check(file_exists(oracle), "Orakel-Bild vorhanden: " + oracle);
+    const Image want = load_image_file(oracle);
+    fonts_registered(game_dir);
+    const GameData& gd = game_data(game_dir);
+    Vfs vfs(game_dir, "");
+    TextureArchive tex(path_join(game_dir, "PAK/texture.pak"));
+    SoftRenderer soft(1024, 768);
+    FrontendAssets assets(vfs, soft, tex);
+    FontCache cache;
+    FrontendData data;
+    data.texts = &gd.texts;
+    data.heroes = &gd.heroes;
+    Frontend fe(Look::Underworld, cache, data);
+    fe.set_assets(&assets);
+    fe.open(Screen::Loading);
+    fe.set_loading_progress(1.0f);
+    fe.set_loading_step("Ready");
+    Image got;
+    soft.begin_frame(0xff000000u);
+    fe.frame(&soft, 1024, 768, UiInput());
+    soft.end_frame(&got);
+    check(got.width == want.width && got.height == want.height, "beide 1024 x 768");
+    int bad = 0, text_bad = 0;
+    for (int y = 0; y < 768; ++y)
+        for (int x = 0; x < 1024; ++x) {
+            const uint32_t a = got.at(x, y), b = want.at(x, y);
+            int d = 0;
+            for (int k = 0; k < 24; k += 8) d = (std::max)(d, std::abs(int((a >> k) & 0xff) - int((b >> k) & 0xff)));
+            if (d <= 24) continue;
+            if (x >= 412 && x < 612 && y >= 700 && y < 735) ++text_bad;  // Schriftzug "Ready", mittig im Balken
+            else ++bad;
+        }
+    check(bad == 0, "außerhalb des Schriftzugs gleich dem Orakel (" + std::to_string(bad) + " Pixel weichen ab, im "
+                        "Schriftzug " + std::to_string(text_bad) + ")");
+}
 
 SACRED_TEST_DATA(ui_bmp_loading) {
     // OpenSacred docs/02 §11: 1024x768, 24 Bit, Zeilen von unten.

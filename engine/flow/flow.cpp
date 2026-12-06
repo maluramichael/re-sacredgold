@@ -5,6 +5,7 @@ namespace sacred::flow {
 const char* state_name(State s) {
     switch (s) {
     case State::Logos: return "logos";
+    case State::Startup: return "startup";
     case State::Menu: return "menu";
     case State::Loading: return "loading";
     case State::Movie: return "movie";
@@ -16,7 +17,7 @@ const char* state_name(State s) {
 }
 
 bool parse_state(const std::string& s, State* out) {
-    for (State st : {State::Logos, State::Menu, State::Loading, State::Movie, State::Playing, State::GameMenu,
+    for (State st : {State::Logos, State::Startup, State::Menu, State::Loading, State::Movie, State::Playing, State::GameMenu,
                      State::Quit})
         if (s == state_name(st)) {
             *out = st;
@@ -48,7 +49,7 @@ void SessionFlow::start(bool logos) {
 
 void SessionFlow::movies_finished() {
     if (state_ == State::Logos) {
-        state_ = State::Menu;
+        state_ = State::Startup;
     } else if (state_ == State::Movie) {
         state_ = have_game_ ? State::Playing : State::Menu;
         if (have_game_) {
@@ -57,6 +58,10 @@ void SessionFlow::movies_finished() {
             request(r);
         }
     }
+}
+
+void SessionFlow::startup_done() {
+    if (state_ == State::Startup) state_ = State::Menu;
 }
 
 void SessionFlow::start_game(const game::HeroChoice& h) {

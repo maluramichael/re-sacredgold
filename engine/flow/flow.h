@@ -6,7 +6,7 @@
 // Bauweise nach re-silver engine/game/shell_flow (eigenes Projekt).
 //
 // Abfolge im Original (docs/module-video.md, an der Exe belegt): beim Programmstart nur die Logos (MovieCue 13:
-// ASCARON, Verleger, OEM), das Intro (MovieCue 1) erst beim neuen Spiel, laut OpenSacred aus dem Startskript
+// ASCARON, Verleger, OEM), danach das Ladebild mit den Schritten TypeManager bis Ready (docs/module-ui.md), das Intro (MovieCue 1) erst beim neuen Spiel, laut OpenSacred aus dem Startskript
 // (InfoPlayer Modus 23); der Unterwelt-Feldzug hat sein eigenes Intro (MovieCue 12, Modus 24).
 #include <string>
 #include <vector>
@@ -17,6 +17,7 @@ namespace sacred::flow {
 
 enum class State {
     Logos,      // Firmenlogos laufen
+    Startup,    // Ladebild des Programmstarts nach den Logos (initApp: TypeManager bis Ready, 0x816E4F bis 0x8170E2)
     Menu,       // Hauptmenü, Untermenüs, Heldenwahl, Optionen (engine/ui Frontend)
     Loading,    // Ladebildschirm, GameSession lädt in Schritten
     Movie,      // Film im Spiel (Intro beim neuen Spiel, Kapitelfilme aus Skripten)
@@ -25,7 +26,7 @@ enum class State {
     Quit,
 };
 const char* state_name(State s);
-// "logos", "menu", "loading", "movie", "game", "gamemenu", "quit"; false, wenn unbekannt.
+// "logos", "startup", "menu", "loading", "movie", "game", "gamemenu", "quit"; false, wenn unbekannt.
 bool parse_state(const std::string& s, State* out);
 
 struct FlowRequest {
@@ -52,7 +53,8 @@ public:
 
     // Ereignisse
     void start(bool logos);                     // Programmstart: Logos oder gleich das Menü
-    void movies_finished();                     // Film(e) zu Ende oder übersprungen
+    void movies_finished();                     // Film(e) zu Ende oder übersprungen; nach den Logos: Startup
+    void startup_done();                        // Ladebild des Programmstarts fertig: Hauptmenü
     void start_game(const game::HeroChoice& h); // Heldenwahl: Spiel starten
     // Laden fertig. cues: Filme, die das Startskript verlangt hat (InfoPlayer); leer: das Intro des Feldzugs.
     void loading_done(const std::vector<int>& cues, bool play_intro = true);

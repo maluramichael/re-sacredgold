@@ -33,7 +33,7 @@ bool parse_num(const std::string& s, double& out) {
     return end && *end == '\0';
 }
 
-const char* const kStates[] = {"logos", "menu", "loading", "movie", "game", "gamemenu", "quit"};
+const char* const kStates[] = {"logos", "startup", "menu", "loading", "movie", "game", "gamemenu", "quit"};
 const char* const kTargets[] = {"campaign", "underworld", "options", "extras",  "exit",   "start",  "back",
                                 "resume",   "menu",       "quit",    "multiplayer", "refresh", "join", "create",
                                 "direct",   "ok",         "cancel"};

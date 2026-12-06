@@ -93,7 +93,7 @@ Belegt: das Windows SDK 7.1A enthält kein `qedit.h`. `engine/video/sample_grabb
 ### Bild und Steuerung
 
 - `MovieScreen::draw` zeichnet die Textur (640x480, `create_texture` beim ersten Bild, danach `update_texture`) mit `fit_letterbox` in den Bildspeicher, Filter linear, Mischung opak; Ränder bleiben in der Löschfarbe Schwarz. Gleich für Direct3D 9 und GDI.
-- Überspringen: Esc, Leertaste, linke oder rechte Maustaste wie im Original (`0x6A11DD`), dazu Eingabetaste (Vorgabe des Meilensteins, im Original nicht abgefragt); Enter mit gedrücktem Alt zählt nicht (Alt+Enter schaltet Vollbild). Eine Taste, die beim Start des Films schon gedrückt ist, zählt erst nach dem Loslassen. Esc schließt das Fenster während der Filme nicht (`Window::set_escape_closes(false)`).
+- Überspringen: Esc, Leertaste, linke oder rechte Maustaste wie im Original (`0x6A11DD`); die Eingabetaste nicht mehr (bis 06.12.2026 als eigene Ergänzung, für S1 entfernt). Im Orakel belegt (06.12.2026, `docs/slice.md`, Szenario `logo-skip.txt`): gehaltenes Esc bricht ASCARON ab, ein gehaltener Linksklick OEM; ein kurzer Druck fällt zwischen zwei Abfragen von `GetAsyncKeyState` und wirkt nicht. Eine Taste, die beim Start des Films schon gedrückt ist, zählt erst nach dem Loslassen. Esc schließt das Fenster während der Filme nicht (`Window::set_escape_closes(false)`).
 - `play_movies`: 0,5 s schwarz vor der Folge (wie `Sleep(500)` bei `0x6A170E`), dann die Filme, danach wartet sie höchstens 1 s, bis die Tasten losgelassen sind (statt die Meldungen 250 ms zu verwerfen wie laut OpenSacred das Original).
 
 ## Messwerte

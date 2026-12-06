@@ -141,6 +141,9 @@ public:
     int difficulty() const { return difficulty_; }
     // Ladebildschirm.
     void set_loading_progress(float p) { progress_ = p; }
+    // Schrittname mitten im Balken (Original: UI_SetLoadingProgress 0x75B2E0, z. B. "TypeManager", "Scripts").
+    void set_loading_step(const std::string& s) { loading_step_ = s; }
+    const std::string& loading_step() const { return loading_step_; }
     float loading_progress() const { return progress_; }
     int loading_image() const { return loading_image_; }
     void set_loading_image(int i) { loading_image_ = i; }
@@ -248,7 +251,13 @@ private:
     int difficulty_ = 0;
     // Laden
     float progress_ = 0;
-    int loading_image_ = 2;  // 2 loadgame.bmp (neues Spiel), 0 und 1 loading0/1 bzw. LoadingUW00/01
+    // 0 und 1 loading0/1.bmp, 2 loadgame.bmp. Vorgabe 0: das Original nimmt beim Start (GFXSTARTUP) und beim neuen
+    // Spiel (GFXLOADING) PAK\LOADING0.BMP, loadgame.bmp nur beim Laden eines Spielstands (0x81884B, 0x61BB89).
+    int loading_image_ = 0;
+    std::string loading_step_;
+    TextureId bar_tex_ = 0;
+    int bar_fill_ = -1;
+    std::string bar_step_;
     // Optionen
     int combo_res_ = 0, combo_mode_ = 0, combo_scale_ = 0;
     // Abspann

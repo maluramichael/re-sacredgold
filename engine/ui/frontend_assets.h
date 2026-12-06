@@ -59,6 +59,9 @@ public:
     const Picture& background(int which);
     // Ladebild: underworld wählt LoadingUW0n.bmp, sonst loading<n>.bmp; index 0 oder 1.
     const Picture& loading(bool underworld, int index);
+    // Ladebalken aus Sacred.exe (RT_BITMAP 113 gefüllt, 112 leer, ui/loading_bar.h); leeres Bild, wenn die Exe
+    // fehlt oder die Ressource nicht lesbar ist.
+    const Image& loading_bar(bool full);
     // Texturen nach Namen aus texture.pak (Wasser, Himmel), 0 wenn er fehlt.
     TextureId texture(const std::string& name);
     TextureId glow() const { return glow_; }
@@ -81,6 +84,8 @@ private:
     UiImages images_;
     std::map<int, Picture> backgrounds_;
     std::map<int, Picture> loading_;
+    Image bar_[2];
+    bool bar_tried_ = false;
     std::map<std::string, TextureId> named_;
     TextureId glow_ = 0, edge_ = 0;
     const ModelPak* models_ = nullptr;

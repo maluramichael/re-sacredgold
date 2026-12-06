@@ -9,6 +9,7 @@
 #include "gamedata/text.h"
 #include "gfx/renderer.h"
 #include "ui/frontend_assets.h"
+#include "ui/loading_bar.h"
 #include "ui/widgets.h"
 
 namespace sacred {
@@ -640,10 +641,10 @@ void Frontend::frame_hero(Ui& ui) {
 }
 
 void Frontend::frame_loading(Ui& ui) {
-    const bool uw = hero_uw_ || look_ == Look::Underworld;
     Renderer* r = ui.renderer();
     if (r && assets_) {
-        const FrontendAssets::Picture& p = assets_->loading(uw, loading_image_);
+        // Bild unabhängig vom Feldzug: GFXSTARTUP und GFXLOADING haben dieselbe Vorgabe PAK\LOADING0.BMP (0x81884B).
+        const FrontendAssets::Picture& p = assets_->loading(false, loading_image_);
         const UiScale& us = ui.scale();
         const float cover = (std::max)(float(us.screen_w) / 1024.0f, float(us.screen_h) / 768.0f);
         const RectF full{(float(us.screen_w) - 1024 * cover) / 2, (float(us.screen_h) - 768 * cover) / 2,
@@ -658,30 +659,23 @@ void Frontend::frame_loading(Ui& ui) {
         if (p.tex) ui.image(p.tex, RectI{0, 0, p.w, p.h}, RectF{0, 0, 1024, 768}, 0xffffffffu, Anchor::Center,
                             BlendMode::Opaque);
     }
-    // Fortschrittsbalken wie im Original 2.28 (Videos VRN2OlSrp4s und OyTUQk1ebq0, neues Spiel, docs/module-ui.md):
-    // roter Balken, der von Spalte 136 bis 878 auf den Zeilen 709 bis 725 von links voll läuft, graue Schienen
-    // darüber und darunter, Zierstücke an beiden Enden (Spalten 105 bis 916, Zeilen 704 bis 732). Lage und
-    // Farbe am Bild gemessen; die Stücke des Originals sind nicht bekannt, hier stehen der Knauf des Reglers
-    // (Bildtabelle 262) für die Zierstücke und Flächen für Schienen und Füllung. Die Zeile je Ladeschritt in
-    // der Mitte des Balkens (dort "Scripts") fehlt, die Engine kennt keine Schritte.
+    // Balken und Schrittname wie dxDriver7_drawLoadingScreen (0x6468A0): Bilder 113 und 112 aus Sacred.exe, Text
+    // per GDI (ui/loading_bar.h). Neu gezeichnet nur, wenn sich Füllung oder Text ändern, wie das Original.
     const float p = progress_ < 0 ? 0 : (progress_ > 1 ? 1 : progress_);
-    const RectF bar{136, 709, 742, 17};
-    ui.fill(RectF{bar.x - 6, bar.y - 4, bar.w + 12, bar.h + 8}, 0xff000000u);
-    ui.fill(bar, 0xff2a2828u);  // leere Bahn dunkelgrau wie im Bild
-    ui.fill(RectF{bar.x - 6, bar.y - 4, bar.w + 12, 1}, 0xff8c8c8cu);
-    ui.fill(RectF{bar.x - 6, bar.y - 3, bar.w + 12, 1}, 0xff5a5a5au);
-    ui.fill(RectF{bar.x - 6, bar.y + bar.h + 2, bar.w + 12, 1}, 0xff6e6e6eu);
-    ui.fill(RectF{bar.x - 6, bar.y + bar.h + 3, bar.w + 12, 1}, 0xff464646u);
-    const float fw = std::floor(bar.w * p + 0.5f);
-    if (fw > 0) {
-        ui.fill(RectF{bar.x, bar.y, fw, 4}, 0xff8c1410u);
-        ui.fill(RectF{bar.x, bar.y + 4, fw, 7}, 0xffe0281eu);
-        ui.fill(RectF{bar.x, bar.y + 11, fw, 6}, 0xff961008u);
+    if (r && assets_) {
+        const int fill = loading_bar_fill(p * 100.0f);
+        if (!bar_tex_ || fill != bar_fill_ || loading_step_ != bar_step_) {
+            const Image img = compose_loading_bar(assets_->loading_bar(true), assets_->loading_bar(false), p * 100.0f,
+                                                  loading_step_);
+            if (!bar_tex_ || !r->update_texture(bar_tex_, img)) bar_tex_ = r->create_texture(img);
+            bar_fill_ = fill;
+            bar_step_ = loading_step_;
+        }
+        if (bar_tex_)
+            ui.image(bar_tex_, RectI{0, 0, kLoadingBarW, kLoadingBarH},
+                     RectF{float(kLoadingBarX), float(kLoadingBarY), float(kLoadingBarW), float(kLoadingBarH)},
+                     0xffffffffu, Anchor::Center, BlendMode::Opaque);
     }
-    ui.piece(262, 105, 700);
-    ui.piece(262, 881, 700);
-    // Kein eigener Schriftzug: die Ladebilder tragen ihn selbst (loading0/1.bmp, LoadingUW00/01.bmp) oder
-    // brauchen keinen (loadgame.bmp, das Bild des neuen Spiels).
     if (p >= 1 && (ui.input().key_escape || ui.input().mouse_released)) open(Screen::Main);
 }
 

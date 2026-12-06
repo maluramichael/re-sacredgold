@@ -112,6 +112,7 @@ private:
     void frame_movie();
     void frame_menu(const UiInput& in);
     void frame_loading();
+    void frame_startup();
     void frame_game(const UiInput& in, double dt);
     void handle_requests();
     void start_movies(const std::vector<int>& cues);
@@ -139,6 +140,7 @@ private:
     std::unique_ptr<TextureLookup> lookup_;
     std::unique_ptr<FontCache> fonts_;
     std::unique_ptr<FrontendAssets> assets_;
+    int startup_step_ = 0;  // Ladebild des Programmstarts (frame_startup)
     std::unique_ptr<Frontend> fe_;
     std::unique_ptr<Ui> game_ui_;
     FrontendData fe_data_;
@@ -341,7 +343,7 @@ void GameShell::frame_movie() {
         return;
     }
     bool running = movie_->update();
-    if (sf_.esc || sf_.space || sf_.enter) {  // Testskript überspringt wie Esc
+    if (sf_.esc || sf_.space) {  // Testskript überspringt wie das Original (Esc, Leertaste; 0x6A11DD)
         movie_->stop();
         running = false;
     }
@@ -472,6 +474,35 @@ bool GameShell::loading_step() {
         }
     }
     return load_phase_ == 3;
+}
+
+void GameShell::frame_startup() {
+    // Ladebild nach den Logos wie initApp im Original: erst der leere Balken (drawLoadingScreen(0, 0), 0x816E37), dann
+    // die Schritte mit UI_SetLoadingProgress (0x75B2E0, Prozent und Name, 0x816E4F bis 0x8170E2). Die Engine hat
+    // ihre Daten schon vor den Logos geladen (open_frontend); sie zeigt jeden Schritt ein Bild lang und baut die
+    // Ladezeit des Originals nicht nach.
+    static const struct {
+        const char* name;
+        int percent;
+    } kSteps[] = {{"", 0},     {"TypeManager", 30}, {"TextureLoader", 50}, {"still TextureManager", 60},
+                  {"Fonts", 70}, {"Balancing", 80},  {"Ready", 100}};
+    const int n = int(sizeof(kSteps) / sizeof(kSteps[0]));
+    if (startup_step_ == 0 && fe_->screen() != Screen::Loading) fe_->open(Screen::Loading);
+    fe_->set_loading_progress(kSteps[startup_step_].percent / 100.0f);
+    fe_->set_loading_step(kSteps[startup_step_].name);
+    Image capture;
+    if (r_->begin_frame(0xff000000u)) {
+        fe_->frame(r_.get(), r_->width(), r_->height(), UiInput());  // keine Eingabe, wie im Original
+        r_->end_frame(shots_.empty() ? nullptr : &capture);
+        save_shots(capture);
+    }
+    fe_->take_events();
+    if (++startup_step_ < n) return;
+    startup_step_ = 0;
+    fe_->set_loading_step("");
+    fe_->set_loading_progress(0);
+    fe_->open(Screen::Main);
+    flow_.startup_done();
 }
 
 void GameShell::frame_loading() {
@@ -1034,6 +1065,7 @@ int GameShell::run() {
         case State::Movie: frame_movie(); break;
         case State::Menu: frame_menu(in); break;
         case State::Loading: frame_loading(); break;
+        case State::Startup: frame_startup(); break;
         case State::Playing:
         case State::GameMenu:
             frame_game(in, dt);

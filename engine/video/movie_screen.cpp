@@ -55,9 +55,8 @@ void MovieScreen::stop() {
 }
 
 bool MovieScreen::skip_pressed() {
-    const bool alt = w_.key_down(VK_MENU);
-    const bool any = w_.key_down(VK_ESCAPE) || w_.key_down(VK_SPACE) || (w_.key_down(VK_RETURN) && !alt) ||
-                     w_.mouse_left() || w_.mouse_right();
+    // Wie das Original (0x6A11DD): Esc, Leertaste, linke und rechte Maustaste; Enter nicht.
+    const bool any = w_.key_down(VK_ESCAPE) || w_.key_down(VK_SPACE) || w_.mouse_left() || w_.mouse_right();
     if (!armed_) {
         // Erst wenn alles losgelassen ist (auch Enter eines Alt+Enter), zählt ein Druck.
         if (!any && !w_.key_down(VK_RETURN)) armed_ = true;
@@ -107,8 +106,7 @@ void MovieScreen::draw() {
 namespace {
 
 bool skip_keys_held(Window& w) {
-    return w.key_down(VK_ESCAPE) || w.key_down(VK_SPACE) || w.key_down(VK_RETURN) || w.mouse_left() ||
-           w.mouse_right();
+    return w.key_down(VK_ESCAPE) || w.key_down(VK_SPACE) || w.mouse_left() || w.mouse_right();
 }
 
 // Schwarze Bilder für seconds Sekunden. false, wenn das Fenster geschlossen wurde.

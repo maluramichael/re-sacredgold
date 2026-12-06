@@ -70,7 +70,12 @@ SACRED_TEST(flow_states) {
               rq[0].cues == std::vector<int>{13},
           "Start: Logos (MovieCue 13)");
     f.movies_finished();
-    check(f.state() == State::Menu && f.take_requests().empty(), "Logos zu Ende: Hauptmenü");
+    check(f.state() == State::Startup && f.take_requests().empty(), "Logos zu Ende: Ladebild des Programmstarts");
+    f.escape();
+    f.start_game(game::HeroChoice());
+    check(f.state() == State::Startup && f.take_requests().empty(), "Esc und Spielstart wirken nicht im Startladebild");
+    f.startup_done();
+    check(f.state() == State::Menu, "Startladebild fertig: Hauptmenü");
     f.escape();
     check(f.state() == State::Menu, "Esc im Menü ändert den Ablauf nicht (Frontend fragt selbst)");
     game::HeroChoice h;

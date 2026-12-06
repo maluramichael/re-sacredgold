@@ -4,9 +4,12 @@
 #include <cmath>
 #include <cstdio>
 #include <exception>
+#include <stdexcept>
 
+#include "assets/pe_resource.h"
 #include "assets/texture.h"
 #include "assets/vfs.h"
+#include "core/file.h"
 #include "core/log.h"
 #include "gfx/renderer.h"
 #include "ui/bmp.h"
@@ -140,6 +143,26 @@ const FrontendAssets::Picture& FrontendAssets::loading(bool underworld, int inde
         log_line("Menü: %s", e.what());
     }
     return loading_[key] = p;
+}
+
+const Image& FrontendAssets::loading_bar(bool full) {
+    if (!bar_tried_) {
+        bar_tried_ = true;
+        // Die Exe gehört zur geprüften GOG-Fassung (installer.md) und wird nur als Datei gelesen, nie geladen.
+        const std::string exe = vfs_.find("Sacred.exe");
+        try {
+            if (exe.empty()) throw std::runtime_error("Sacred.exe fehlt");
+            const std::vector<uint8_t> pe = read_file(exe);
+            const ByteView v(pe.data(), pe.size());
+            for (int i = 0; i < 2; ++i) {
+                const std::vector<uint8_t> bmp = pe_bitmap_file(v, i ? 113 : 112);
+                if (!bmp.empty()) bar_[i] = decode_bmp(ByteView(bmp.data(), bmp.size()));
+            }
+        } catch (const std::exception& e) {
+            log_line("Menü: Ladebalken: %s", e.what());
+        }
+    }
+    return bar_[full ? 1 : 0];
 }
 
 TextureId FrontendAssets::texture(const std::string& name) {
