@@ -1,45 +1,61 @@
-# Launcher mit Mod-Manager (Stand 05.12.2026)
+# Launcher mit Mod-Manager (Stand 06.12.2026)
 
-`re-sacredgold-launcher.exe` (Quellen in `launcher/`) ist das Fenster, das Spieler vor dem Spiel sehen: Mods ein- und ausschalten, ordnen und installieren, Anzeige einstellen, Spielordner wählen, "Play". Gehört zu Meilenstein 15 (Mods) und 16 (Installer). Gebaut wie Engine und Setup: Win32-Dialog, C++17, v141_xp, statische Runtime, Subsystem 5.01, Manifest `asInvoker` mit Common Controls 6, keine Fremdbibliothek. Aufbau und Kopfzeile nach dem Launcher des STTA Community Patch und dem Setup von re-silver (beide vom selben Autor, Code durfte übernommen werden).
+`re-sacredgold-launcher.exe` (Quellen in `launcher/`) ist das Fenster, das Spieler vor dem Spiel sehen: Spielordner wählen, jede Einstellung und jeden Startschalter der Engine auf den Reitern Game, Graphics, Controls, Mods und Developer setzen, Mods ein- und ausschalten, ordnen und installieren, "Play". Gehört zu Meilenstein 15 (Mods) und 16 (Installer). Gebaut wie Engine und Setup: Win32-Dialog, C++17, v141_xp, statische Runtime, Subsystem 5.01, Manifest `asInvoker` mit Common Controls 6, keine Fremdbibliothek. Aufbau und Kopfzeile nach dem Launcher des STTA Community Patch und dem Setup von re-silver (beide vom selben Autor, Code durfte übernommen werden).
 
 ![Launcher mit dem Beispiel-Mod und zwei Test-Mods](images/launcher.png)
 
-Das Bild ist der Fensterinhalt, aufgenommen vom Launcher selbst per `PrintWindow` (`-shot`), im Hintergrundmodus ohne Fokus. Mods-Ordner: der Beispiel-Mod aus `mods-example/` als .zip über `-install` installiert, dazu zwei Test-Mods im Temp-Ordner: "Blade Tweak" ändert dieselbe Waffe und denselben Text (drei Konflikte, Blade Tweak steht oben und gewinnt), "HD Sounds" verlangt Engine 0.17 und ist rot markiert. Der Spielordner wurde für das Bild über ein kurzzeitiges Laufwerk `S:` angegeben.
+Das Bild ist der Fensterinhalt (Reiter Mods), aufgenommen vom Launcher selbst per `PrintWindow` (`-shot`), im Hintergrundmodus ohne Fokus. Mods-Ordner: der Beispiel-Mod aus `mods-example/` als .zip über `-install` installiert, dazu zwei Test-Mods im Temp-Ordner: "Blade Tweak" ändert dieselbe Waffe und denselben Text (vier Konflikte, Blade Tweak steht oben und gewinnt), "HD Sounds" verlangt Engine 99.0 und ist rot markiert. Der Spielordner wurde für das Bild über ein kurzzeitiges Laufwerk `S:` angegeben.
 
 ## Bedienung
 
+Oben der Kopf und der Spielordner, darunter die Reiter, unten "Save", "Play", "Exit". Jeder Reiter ist ein eigener Kinddialog (`launcher.rc`), das Reiterelement ist `SysTabControl32`.
+
 | Teil | Was |
 |---|---|
-| Kopf | Emblem aus `PAK/loading0.bmp` des Spielers (zur Laufzeit mit `ui/bmp` gelesen und auf die hellen Pixel zugeschnitten, nichts davon im Repository), Titel, Engine-Stand (`kEngineVersion`) und Version des Launchers. Fensterbild aus `Sacred.exe` des Spielers wie beim Setup |
-| Sacred Gold folder | Vorgabe in dieser Reihenfolge: `-data`, `game_dir` aus `launcher.ini`, `SacredDir` aus dem Apps-Eintrag des Setups, GOG-Registry (`setup/game_check` `find_gog_dir`), Ordner der Exe, `..\game` (Entwicklung). Prüfung mit `setup::check_game_dir` (Dateien und SHA256), Ergebnis in der Zeile darunter. Ohne Spieldaten bleibt "Play" aus |
-| Mods | ListView mit Kontrollkästchen (aktiv), Name, Version, Autor aus `mod.ini`, Status. Grau: ausgeschaltet; rot: Ordner fehlt oder `min_engine` größer als die Engine ("Needs engine 0.17 (this is 0.15)"). "Move up"/"Move down" ordnen, oben gewinnt. Darunter Name, Version, Autor, Ordner, Mindestversion und Beschreibung des gewählten Mods |
-| Conflicts | Was mehrere aktive Mods zugleich ersetzen, mit Gewinner: Texturen, Modelle, Töne, Texte, Tabellenzellen, übrige Dateien und NetScript-Funktionen. Zusätzlich je aktivem Mod mit zu hoher Mindestversion ein Hinweis, dass die Engine ihn überspringt. Wird bei jedem Umschalten und Verschieben neu berechnet |
-| Install .zip... | Mod aus einer .zip in den Mods-Ordner (Regeln unten), danach aktiv hinter dem letzten aktiven Mod |
-| Open folder | öffnet den Mods-Ordner im Explorer (`ShellExecute` "open", legt ihn bei Bedarf an) |
-| Refresh | liest den Mods-Ordner neu (nach Änderungen von Hand) |
-| Display | Auflösung (Liste aus `EnumDisplaySettings`, frei eintippbar als `2560 x 1080`), Fenster/randlos/exklusives Vollbild, Renderer Automatik/Direct3D 9/GDI, UI-Maßstab (Auto oder fester Höchstfaktor; ein anderer Wert aus `sacred.ini` erscheint als eigener Eintrag), ganzzahliger Maßstab, VSync |
-| Multiplayer | Master-Server (`host:port`, Vorgabe `malura.de:26181`, leer = keiner), Spielername, UDP-Port des Hosts; geprüft mit denselben Regeln wie beim Lesen von `sacred.ini` (`parse_settings`), ungültige Werte werden mit Meldung abgelehnt (docs/module-net.md) |
+| Kopf | Emblem aus `PAK/loading0.bmp` des Spielers (zur Laufzeit mit `ui/bmp` gelesen und auf die hellen Pixel zugeschnitten, nichts davon im Repository), Titel, Engine-Stand (`kEngineVersion`) und Version des Launchers. Eigenes Icon wie Engine und Setup |
+| Sacred Gold folder | `-data`. Vorgabe in dieser Reihenfolge: `-data`, `game_dir` aus `launcher.ini`, `SacredDir` aus dem Apps-Eintrag des Setups, GOG-Registry (`setup/game_check` `find_gog_dir`), Ordner der Exe, `..\game` (Entwicklung). Prüfung mit `setup::check_game_dir` (Dateien und SHA256). Ohne Spieldaten bleibt "Play" aus |
+| Game | Intro-Filme überspringen, Original-Modus, Autosave, erkundete Karte, Gewalt, Ton, Tonqualität, drei Lautstärken, Master-Server, Spielername, Port, Verbindungsart |
+| Graphics | Auflösung (Liste aus `EnumDisplaySettings`, frei eintippbar), Fenstermodus, Renderer, UI-Maßstab (ein anderer Wert aus `sacred.ini` erscheint als eigener Eintrag), ganzzahlig, VSync, Detailstufe, Glättung, Deckkraft der Karte |
+| Controls | automatisch aufheben, Aufheb-Animation, Ziel verfolgen. Eine Tastenbelegung hat die Engine nicht |
+| Mods | Mods-Ordner (`-mods`, leer: `mods` neben dem Launcher), Liste mit Kontrollkästchen, "Move up"/"Move down" (oben gewinnt), "Install .zip...", "Open folder", "Refresh", Beschreibung und Konflikte des gewählten Stands. Grau: ausgeschaltet; rot: Ordner fehlt oder `min_engine` größer als die Engine |
+| Developer | Startschalter, Tabelle unten. "More switches" hängt beliebige weitere an, z. B. `-preview menu` |
 | Close the launcher when the game starts | Launcher schließt nach "Play" oder bleibt offen |
 | Save / Play / Exit | "Save" schreibt `sacred.ini`, `mods/load_order.txt` und `launcher.ini`. "Play" speichert ebenso und startet die Engine. "Exit" fragt bei ungespeicherten Änderungen nach |
 
-"Play" startet `re-sacredgold.exe` neben dem Launcher (installiert vom Setup), sonst `sacred.exe` (Entwicklung, `.local/bin`), mit `-data "<spielordner>" -mods "<mods-ordner>"` und den Zusatzargumenten aus `launcher.ini` (`args`). Arbeitsordner ist der Ordner des Launchers.
+Von den Werten des Optionsfensters (`GameOptions` in `engine/ui/settings.h`) wertet die Engine bisher keinen aus, von den Lautstärken nur `music_volume`. Der Launcher bietet sie an, weil sie in `sacred.ini` stehen, und sagt das auf dem jeweiligen Reiter.
 
-Kommandozeile (auch für Tests):
+## Einstellungen und Schalter
+
+Die Zuordnung steht in `launcher/controls.cpp`, das Fenster arbeitet nur diese Tabellen ab.
+
+| Weg | Was | Gespeichert in |
+|---|---|---|
+| `ini_controls()` | alle 26 Schlüssel der `sacred.ini`, gelesen und geprüft mit `parse_settings` der Engine | `sacred.ini` |
+| `switch_aliases()` | `-data`, `-mods`, `-res`, `-fullscreen`, `-exclusive`, `-vsync`, `-renderer`, `-original`, `-skipintro`, `-master`, `-name`, `-port` tun dasselbe wie ein Element oben; der Launcher setzt die Einstellung statt des Schalters (nur `-data` und `-mods` gibt er immer mit) | siehe dort |
+| `switch_controls()` | `-class`, `-uw`, `-load`, `-tp`, `-turbo`, `-zoom`, `-no-logos`, `-no-intro`, `-mute`, `-host`, `-join`, `-session`, `-max-players`, `-difficulty`, `-bind`, `-script @Datei`, `-script-input`, `-realtime`, `-shot`, `-shot-at`, `-quit`, `-background`, `-look`, `-slots` | `launcher.ini` (`switch.<name>`) |
+| ohne Element | `-preview` und `-ini` sowie die Schalter der Prüfansichten (`app/preview_*.cpp`): über "More switches" | `launcher.ini` (`args`) |
+
+Ein leeres Feld oder leeres Kästchen erzeugt keinen Schalter; ohne Eingaben ist die Kommandozeile nur `-data` und `-mods`. Die Entwickler-Felder schreiben nie in `sacred.ini`. Im Original-Modus werden `-zoom`, `-look`, `-no-logos` und `-no-intro` weggelassen und die Elemente ausgegraut, weil sie Bild oder Ablauf des Originals verändern würden; die Prüfwerkzeuge (`-turbo`, `-load`, `-tp`, `-script`, `-shot`) bleiben. Anführungszeichen in Feldern werden abgelehnt.
+
+"Play" startet `re-sacredgold.exe` neben dem Launcher (installiert vom Setup), sonst `sacred.exe` (Entwicklung, `.local/bin`), mit `-data "<spielordner>" -mods "<mods-ordner>"`, den Entwickler-Schaltern und den Zusatzargumenten aus `launcher.ini` (`args`). Arbeitsordner ist der Ordner des Launchers.
+
+Kommandozeile des Launchers selbst (auch für Tests):
 
 ```
 re-sacredgold-launcher.exe [-data <spielordner>] [-mods <ordner>] [-background]
-                           [-install <mod.zip>] [-select <n>] [-shot <bild.png> [-quit]] [-play]
+                           [-tab <0..4>] [-install <mod.zip>] [-select <n>] [-shot <bild.png> [-quit]] [-play]
+                           [-dump <datei>]
 ```
 
-`-install` installiert beim Start (bei vorhandenem Ordner ohne Rückfrage überschreibend im Hintergrundmodus) und speichert die Ladereihenfolge sofort, `-select` wählt eine Zeile der Liste, `-shot` nimmt nach 0,8 s den Fensterinhalt als PNG auf, `-quit` beendet danach, `-play` drückt "Play" nach 0,5 s.
+`-install` installiert beim Start (bei vorhandenem Ordner ohne Rückfrage überschreibend im Hintergrundmodus) und speichert die Ladereihenfolge sofort, `-select` wählt eine Zeile der Liste, `-shot` nimmt nach 0,8 s den Fensterinhalt als PNG auf, `-quit` beendet danach, `-play` drückt "Play" nach 0,5 s. `-tab` wählt den Reiter (0 Game bis 4 Developer). `-dump` speichert wie "Save" und schreibt die Argumente von "Play" in die Datei, ohne das Fenster zu zeigen oder die Engine zu starten.
 
 ## Dateien des Launchers
 
 | Datei | Ort | Inhalt |
 |---|---|---|
-| `sacred.ini` | neben dem Launcher (`default_settings_path` aus `ui/settings`, derselbe Ort wie bei der Engine) | Anzeige, Format der Engine (`engine/ui/settings.h`), gelesen und geschrieben mit `load_settings`/`save_settings`. Die Musiklautstärke bleibt unverändert erhalten |
+| `sacred.ini` | neben dem Launcher (`default_settings_path` aus `ui/settings`, derselbe Ort wie bei der Engine) | alle Einstellungen, Format der Engine (`engine/ui/settings.h`), gelesen und geschrieben mit `load_settings`/`save_settings` |
 | `mods/load_order.txt` | Mods-Ordner (`-mods`, sonst `mods` neben dem Launcher) | Ladereihenfolge, siehe unten |
-| `launcher.ini` | neben dem Launcher | `game_dir` (nur wenn von der Vorgabe abweichend), `close_on_play` (Vorgabe 1), `args`. Gelesen mit `parse_mod_ini` der Engine |
+| `launcher.ini` | neben dem Launcher | `game_dir` (nur wenn von der Vorgabe abweichend), `close_on_play` (Vorgabe 1), `mods_dir`, `args`, je gesetztem Entwickler-Feld eine Zeile `switch.<name>`. Gelesen mit `parse_mod_ini` der Engine |
 
 ## Entscheidungen
 
@@ -51,7 +67,7 @@ re-sacredgold-launcher.exe [-data <spielordner>] [-mods <ordner>] [-background]
 - **Konfliktzeilen** zeigen den Schlüssel wie im Log der Engine (`textures/UI_MAIN_SKY`, `tables/weapon 7901.price`, `text/us: 7901`, `netscript bin/netscript: Name`), nur "wins over" statt "gewinnt vor", weil die Oberfläche englisch ist.
 - **Spielordner und Mod-Texte:** Die Engine öffnet Pfade mit den A-Funktionen (Codepage des Systems). Der Launcher arbeitet intern mit UTF-16, wandelt Pfade aber nach ANSI und lehnt Ordner ab, deren Namen sich nicht abbilden lassen (`WC_NO_BEST_FIT_CHARS`), statt die Engine mit einem verfälschten Pfad zu starten. Texte aus `mod.ini` sind UTF-8.
 - **Hintergrundmodus** (`SACRED_BACKGROUND=1` oder `-background`, `core/background.h`): Der Dialog wird unsichtbar angelegt (`CreateDialogParam` ohne `WS_VISIBLE`), dann mit `SW_SHOWNOACTIVATE` gezeigt und mit `SetWindowPos(HWND_BOTTOM, SWP_NOACTIVATE)` ganz nach hinten gelegt wie `platform/window.cpp`. `WM_INITDIALOG` gibt dann FALSE zurück (kein Fokus auf ein Steuerelement), Rückfragen und Fehlermeldungen erscheinen nicht (Vorgabeantwort, Meldung nur in `OutputDebugString`). "Play" gibt der Engine `SW_SHOWNOACTIVATE` mit, sie erbt die Variable und öffnet sich selbst hinten.
-- **Kein `-ini`:** Launcher und Engine liegen im selben Ordner und teilen sich `sacred.ini`; ein abweichender Ort müsste beiden mitgegeben werden.
+- **Kein Element für `-ini`:** Launcher und Engine liegen im selben Ordner und teilen sich `sacred.ini`; ein abweichender Ort ist nur für Testläufe und geht über "More switches", die Einstellungen der Reiter gelten dann nicht.
 
 ## Mods aus .zip
 
@@ -69,10 +85,15 @@ Eine Sammlung mehrerer Mods in einer .zip (wie `mods-example/` mit `load_order.t
 
 ## Tests (`tests/test_launcher.cpp`)
 
-Alle mit Testdateien im Temp-Ordner, ohne Fenster. Am 05.12.2026 bestanden, zusammen mit dem ganzen `sacred_test` gegen die GOG-Daten (`SACRED_BACKGROUND=1`, 0 Fehler).
+Alle mit Testdateien im Temp-Ordner. Am 06.12.2026 liefen die Fälle `launcher_*` ohne Fehler (`SACRED_BACKGROUND=1`).
 
 | Fall | Prüft |
 |---|---|
+| `launcher_switch_controls` | sammelt `arg_value("-x")`, `arg_flag("-x")` und `a == "-x"` aus `app/*.cpp` (ohne `preview_*.cpp`): jeder Schalter steht in `switch_controls`, `switch_aliases` oder dem begründeten Ausnahmeverzeichnis des Tests; kein Eintrag für unbekannte Schalter; kein Schalter wird am Muster vorbei gelesen; jedes genannte Element steht in `launcher.rc`. Gegenprobe mit erfundenen Schaltern |
+| `launcher_ini_controls` | jeder Schlüssel aus `format_settings` und `settings.cpp` hat ein Element; Werte und Grenzen der Tabelle nimmt `parse_settings` an, die Nachbarwerte nicht |
+| `launcher_command_line` | alle Schalter zugleich, Pfade mit Leerzeichen und Backslash am Ende, mit `CommandLineToArgvW` zerlegt und wie `arg_value`/`arg_flag` gelesen; Original-Modus; leere Felder; Prüfung von `-tp`, `-load`, `-turbo`, `-zoom` |
+| `launcher_config_switches` | `launcher.ini` Rundreise mit allen Schaltern, Mods-Ordner und Anführungszeichen in den freien Schaltern |
+| `launcher_window_roundtrip` | startet den gebauten Launcher mit `-dump` (kein Fenster auf dem Schirm): alle Einstellungen geändert bzw. auf Vorgabe, alle Entwickler-Felder gesetzt; danach `sacred.ini` und `launcher.ini` unverändert und die Argumente von "Play" wie erwartet |
 | `launcher_zip_reader` | eigener Test-ZIP-Schreiber: Ordnereintrag, gespeicherter Eintrag, Deflate-Eintrag (Strom von zlib, feste Huffman-Codes mit Rückverweisen) mit dem eigenen Inflate, CRC wie zlib, falsche CRC wirft, Datei ohne Verzeichnisende wirft; `safe_zip_path` bereinigt `\`, `./`, `//` und lehnt 13 böse Namen ab |
 | `launcher_install_zip` | gemeinsamer Ordner wird Mod-Ordner, `__MACOSX` übergangen, vorhandener Ordner gemeldet, Überschreiben ersetzt nur Dateien des Archivs, lose Dateien unter dem Namen der .zip; `..`, `C:/`, `/` und falsche CRC schreiben nichts; der Beispiel-Mod aus `mods-example/beispiel` als .zip installiert, in die Liste aufgenommen, `load_order.txt` gespeichert und von `ModSet::load` geladen (Himmel ersetzt), keine Konflikte |
 | `launcher_mod_list` | `load_order.txt` mit aktiver, ausgeschalteter, fehlender und doppelter Zeile, Ordner ohne Eintrag sortiert hinten, versteckter Ordner fehlt, deutsche `mod.ini`-Schlüssel, `too_new`; Hoch/Runter mit Rändern; Schreiben in der Form oben, neu gelesen gleich, die Engine liest die Datei richtig; `add_installed` |
@@ -81,11 +102,12 @@ Alle mit Testdateien im Temp-Ordner, ohne Fenster. Am 05.12.2026 bestanden, zusa
 
 Von Hand geprüft (Entwicklungsrechner, Windows 11, alles im Hintergrundmodus):
 
-- Bild oben per `-install`, `-select 1`, `-shot`, `-quit`; die .zip dafür kam aus `Compress-Archive` (echtes Deflate eines fremden Packers, vom eigenen Inflate gelesen).
+- 05.12.2026: `-install` mit einer .zip aus `Compress-Archive` (echtes Deflate eines fremden Packers, vom eigenen Inflate gelesen).
+- 06.12.2026: Bild je Reiter per `-tab`, `-shot`, `-quit` im Hintergrundmodus, kein abgeschnittener Text (Windows 11, 150 %).
 - "Play" per `-play` in einer Kopie mit `re-sacredgold.exe`: `sacred.ini`, `launcher.ini` und `load_order.txt` geschrieben, die Engine startet mit `-data` und `-mods`, lädt den Beispiel-Mod und liest die `sacred.ini` des Launchers, der Launcher schließt sich.
 - Setup still installiert (`/S /game`): `re-sacredgold-launcher.exe` im Programmordner, `re-sacredgold.lnk` zeigt auf den Launcher, `re-sacredgold (direct).lnk` auf die Engine mit `-data`. Der installierte Launcher findet den Spielordner über `SacredDir`. Danach `/S /uninstall`: Ordner, Startmenü-Ordner und Apps-Eintrag weg.
-- `dumpbin /imports`: COMCTL32 (`InitCommonControlsEx`), COMDLG32 (`GetOpenFileNameW`), SHELL32, ole32, USER32 (darunter `PrintWindow`, ab XP), GDI32, ADVAPI32 (Registry, CryptoAPI aus `game_check`), KERNEL32 mit derselben CRT-Liste wie die Engine. Keine API ab Vista. Betriebssystem- und Subsystem-Version 5.01.
-- Nicht geprüft: Bedienung mit Maus und Tastatur von Hand (Klicks an das Fenster sind im Hintergrundbetrieb nicht erlaubt), XP-Testrechner, hohe DPI-Stufen.
+- `dumpbin /imports`: COMCTL32 (`InitCommonControlsEx`), COMDLG32 (`GetOpenFileNameW`), SHELL32, ole32, USER32 (darunter `PrintWindow`, ab XP), GDI32, ADVAPI32 (Registry, CryptoAPI aus `game_check`), KERNEL32 mit derselben CRT-Liste wie die Engine. Keine API ab Vista, `uxtheme.dll` (Hintergrund der Reiter) wird zur Laufzeit geladen. Betriebssystem- und Subsystem-Version 5.01 (DLL-Liste am 06.12.2026 erneut geprüft).
+- Nicht geprüft: Bedienung mit Maus und Tastatur von Hand (Klicks an das Fenster sind im Hintergrundbetrieb nicht erlaubt), also auch Reiterwechsel per Klick und die Dateiauswahl; XP-Testrechner (dort fehlt die Schrift Segoe UI).
 
 ## Integration
 
@@ -103,6 +125,5 @@ Geänderte bestehende Dateien:
 ## Offen
 
 - Sammlungen mehrerer Mods in einer .zip, Mods löschen aus dem Launcher, Ziehen und Ablegen von .zip-Dateien.
-- Musiklautstärke im Launcher (bisher nur im Optionsmenü der Engine).
-- Eingabefeld für Zusatzargumente (bis dahin `args` in `launcher.ini`).
+- Die Werte des Optionsfensters wirken in der Engine noch nicht (siehe oben).
 - XP-Testrechner und Bedienung von Hand.

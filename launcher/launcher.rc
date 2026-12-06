@@ -1,5 +1,6 @@
 // Dialog und Manifest von re-sacredgold-launcher.exe (docs/launcher.md). Der Kopf (Spielbild, Titel) wird in
-// main.cpp gezeichnet, das Bild kommt zur Laufzeit aus PAK/loading0.bmp des Spielers.
+// main.cpp gezeichnet, das Bild kommt zur Laufzeit aus PAK/loading0.bmp des Spielers. Jeder Reiter ist ein eigener
+// Kinddialog; welches Element welche Einstellung bzw. welchen Schalter trägt, steht in controls.cpp.
 #include <windows.h>
 #include <commctrl.h>
 #include "resource.h"
@@ -7,51 +8,181 @@
 1 RT_MANIFEST "launcher.manifest"
 1 ICON "../app/sacred.ico"
 
-IDD_LAUNCHER DIALOGEX 0, 0, 440, 420
+IDD_LAUNCHER DIALOGEX 0, 0, 440, 376
 STYLE DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX
 CAPTION "re-sacredgold Launcher"
 FONT 9, "Segoe UI", 400, 0, 1
 BEGIN
-    LTEXT           "Sacred Gold folder (the one with Sacred.exe and the PAK and World subfolders):", -1, 12, 52, 360, 10
-    EDITTEXT        IDC_GAME, 12, 63, 360, 14, ES_AUTOHSCROLL
-    PUSHBUTTON      "Browse...", IDC_BROWSE, 378, 62, 50, 16
-    LTEXT           "", IDC_GAME_STATUS, 12, 80, 416, 10, SS_NOPREFIX | SS_ENDELLIPSIS
+    LTEXT           "Sacred Gold folder (the one with Sacred.exe and the PAK and World subfolders):", -1, 12, 48, 360, 10
+    EDITTEXT        IDC_GAME, 12, 59, 360, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "Browse...", IDC_BROWSE, 378, 58, 50, 16
+    LTEXT           "", IDC_GAME_STATUS, 12, 76, 416, 10, SS_NOPREFIX | SS_ENDELLIPSIS
+    CONTROL         "", IDC_TABS, "SysTabControl32", WS_CLIPSIBLINGS | WS_TABSTOP, 6, 90, 428, 258
+    AUTOCHECKBOX    "Close the launcher when the game starts", IDC_CLOSE_ON_PLAY, 12, 356, 180, 12
+    PUSHBUTTON      "Save", IDC_SAVE, 254, 353, 54, 18
+    DEFPUSHBUTTON   "Play", IDOK, 312, 351, 66, 22
+    PUSHBUTTON      "Exit", IDCANCEL, 382, 353, 46, 18
+END
 
-    GROUPBOX        "Mods (checked mods are active, the top one wins)", -1, 6, 94, 428, 180
-    CONTROL         "", IDC_MODS, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER | WS_BORDER | WS_TABSTOP, 12, 106, 348, 80
-    PUSHBUTTON      "Move up", IDC_UP, 366, 106, 62, 14
-    PUSHBUTTON      "Move down", IDC_DOWN, 366, 122, 62, 14
-    PUSHBUTTON      "Install .zip...", IDC_INSTALL, 366, 140, 62, 14
-    PUSHBUTTON      "Open folder", IDC_OPEN, 366, 156, 62, 14
-    PUSHBUTTON      "Refresh", IDC_REFRESH, 366, 172, 62, 14
-    LTEXT           "", IDC_DESC, 12, 190, 416, 20, SS_NOPREFIX
-    LTEXT           "Conflicts:", IDC_CONFLICT_LABEL, 12, 212, 416, 10, SS_NOPREFIX
-    EDITTEXT        IDC_CONFLICTS, 12, 223, 416, 46, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
+IDD_PAGE_GAME DIALOGEX 0, 0, 420, 240
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    GROUPBOX        "Start", -1, 4, 4, 206, 48
+    AUTOCHECKBOX    "Skip intro movies (logos and new-game intro)", IDC_SKIP_INTRO, 12, 18, 192, 12
+    AUTOCHECKBOX    "Original mode (1024x768, as in the original)", IDC_ORIGINAL, 12, 34, 192, 12
 
-    GROUPBOX        "Display", -1, 6, 280, 428, 56
-    LTEXT           "Resolution", -1, 14, 296, 40, 10
-    COMBOBOX        IDC_RES, 56, 294, 84, 200, CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Mode", -1, 152, 296, 24, 10
-    COMBOBOX        IDC_MODE, 178, 294, 100, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Renderer", -1, 290, 296, 34, 10
-    COMBOBOX        IDC_RENDERER, 326, 294, 100, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "UI scale", -1, 14, 316, 40, 10
-    COMBOBOX        IDC_SCALE, 56, 314, 84, 140, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    AUTOCHECKBOX    "Whole-number UI scale (sharp pixels)", IDC_INTEGER, 152, 315, 160, 12
-    AUTOCHECKBOX    "VSync", IDC_VSYNC, 326, 315, 80, 12
+    GROUPBOX        "Gameplay", -1, 4, 58, 206, 80
+    AUTOCHECKBOX    "Autosave", IDC_AUTOSAVE, 12, 72, 192, 12
+    AUTOCHECKBOX    "Record explored map", IDC_EXPLORE_MAP, 12, 86, 192, 12
+    AUTOCHECKBOX    "Show violence", IDC_VIOLENCE, 12, 100, 192, 12
+    LTEXT           "Saved like the in-game options; the engine does not act on these yet.", -1, 12, 116, 192, 18
 
-    GROUPBOX        "Multiplayer", -1, 6, 340, 428, 32
-    LTEXT           "Master server", -1, 14, 355, 46, 10
-    EDITTEXT        IDC_MASTER, 62, 353, 130, 14, ES_AUTOHSCROLL
-    LTEXT           "Player name", -1, 202, 355, 42, 10
-    EDITTEXT        IDC_PLAYER, 246, 353, 90, 14, ES_AUTOHSCROLL
-    LTEXT           "Port", -1, 346, 355, 18, 10
-    EDITTEXT        IDC_NETPORT, 366, 353, 60, 14, ES_AUTOHSCROLL | ES_NUMBER
+    GROUPBOX        "Sound", -1, 216, 4, 200, 134
+    AUTOCHECKBOX    "Sound", IDC_SOUND, 224, 18, 80, 12
+    LTEXT           "Sound quality", -1, 224, 36, 70, 10
+    COMBOBOX        IDC_SOUND_QUALITY, 300, 34, 70, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Music volume", -1, 224, 53, 70, 10
+    EDITTEXT        IDC_MUSIC_VOLUME, 300, 51, 32, 14, ES_NUMBER
+    LTEXT           "0 to 100", -1, 338, 53, 70, 10
+    LTEXT           "Effects volume", -1, 224, 70, 70, 10
+    EDITTEXT        IDC_SFX_VOLUME, 300, 68, 32, 14, ES_NUMBER
+    LTEXT           "0 to 125", -1, 338, 70, 70, 10
+    LTEXT           "Voice volume", -1, 224, 87, 70, 10
+    EDITTEXT        IDC_VOICE_VOLUME, 300, 85, 32, 14, ES_NUMBER
+    LTEXT           "0 to 125", -1, 338, 87, 70, 10
+    LTEXT           "Only the music volume has an effect in the engine so far.", -1, 224, 108, 184, 18
 
-    AUTOCHECKBOX    "Skip intro movies (logos at start, intro of a new game)", IDC_SKIP_INTRO, 12, 380, 240, 12
-    AUTOCHECKBOX    "Original mode (1024x768, as in the original)", IDC_ORIGINAL, 260, 380, 172, 12
-    AUTOCHECKBOX    "Close the launcher when the game starts", IDC_CLOSE_ON_PLAY, 12, 396, 180, 12
-    PUSHBUTTON      "Save", IDC_SAVE, 254, 392, 54, 18
-    DEFPUSHBUTTON   "Play", IDOK, 312, 390, 66, 22
-    PUSHBUTTON      "Exit", IDCANCEL, 382, 392, 46, 18
+    GROUPBOX        "Multiplayer", -1, 4, 144, 412, 66
+    LTEXT           "Master server", -1, 12, 160, 54, 10
+    EDITTEXT        IDC_MASTER, 70, 158, 134, 14, ES_AUTOHSCROLL
+    LTEXT           "Player name", -1, 224, 160, 54, 10
+    EDITTEXT        IDC_PLAYER, 284, 158, 124, 14, ES_AUTOHSCROLL
+    LTEXT           "Host port", -1, 12, 178, 54, 10
+    EDITTEXT        IDC_NETPORT, 70, 176, 48, 14, ES_NUMBER
+    LTEXT           "Connection", -1, 224, 178, 54, 10
+    COMBOBOX        IDC_NET_SPEED, 284, 176, 70, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Master server as host:port, empty for direct connections only. The connection type has no effect yet.", -1, 12, 196, 396, 10
+END
+
+IDD_PAGE_GRAPHICS DIALOGEX 0, 0, 420, 240
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    GROUPBOX        "Display", -1, 4, 4, 412, 98
+    LTEXT           "Resolution", -1, 12, 20, 50, 10
+    COMBOBOX        IDC_RES, 70, 18, 100, 200, CBS_DROPDOWN | CBS_AUTOHSCROLL | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Mode", -1, 224, 20, 40, 10
+    COMBOBOX        IDC_MODE, 272, 18, 136, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Renderer", -1, 12, 38, 50, 10
+    COMBOBOX        IDC_RENDERER, 70, 36, 100, 100, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "UI scale", -1, 224, 38, 40, 10
+    COMBOBOX        IDC_SCALE, 272, 36, 80, 140, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "Whole-number UI scale (sharp pixels)", IDC_INTEGER, 12, 58, 190, 12
+    AUTOCHECKBOX    "VSync", IDC_VSYNC, 224, 58, 80, 12
+    LTEXT           "Resolution can be typed freely, for example 2560 x 1080. In original mode (Game tab) the engine runs at 1024 x 768 and keeps this value for later.", -1, 12, 76, 396, 20
+
+    GROUPBOX        "Details", -1, 4, 108, 412, 80
+    LTEXT           "Detail level", -1, 12, 124, 50, 10
+    COMBOBOX        IDC_DETAIL, 70, 122, 100, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Map opacity", -1, 224, 124, 48, 10
+    EDITTEXT        IDC_MAP_ALPHA, 272, 122, 32, 14, ES_NUMBER
+    LTEXT           "0 to 254", -1, 310, 124, 60, 10
+    AUTOCHECKBOX    "Smoothing filter (FSAA)", IDC_FSAA, 12, 144, 190, 12
+    LTEXT           "Saved like the in-game options; the engine does not act on these yet.", -1, 12, 164, 396, 10
+END
+
+IDD_PAGE_CONTROLS DIALOGEX 0, 0, 420, 240
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    GROUPBOX        "Picking up and targeting", -1, 4, 4, 412, 82
+    LTEXT           "Pick up automatically", -1, 12, 20, 76, 10
+    COMBOBOX        IDC_PICKUP_AUTO, 92, 18, 112, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "Pick-up animation", IDC_PICKUP_ANIM, 12, 40, 192, 12
+    AUTOCHECKBOX    "Track the attacked enemy automatically", IDC_AUTO_TRACK, 12, 56, 192, 12
+    LTEXT           "Saved like the in-game options; the engine does not act on these yet.", -1, 12, 72, 396, 10
+    LTEXT           "The engine has no changeable key bindings yet.", -1, 12, 94, 396, 10
+END
+
+IDD_PAGE_MODS DIALOGEX 0, 0, 420, 240
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    LTEXT           "Mods folder (empty: ""mods"" next to the launcher):", -1, 6, 4, 330, 10
+    EDITTEXT        IDC_MODS_DIR, 6, 15, 340, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "Browse...", IDC_MODS_DIR_BROWSE, 352, 14, 62, 16
+    LTEXT           "Checked mods are active, the top one wins:", -1, 6, 33, 340, 10
+    CONTROL         "", IDC_MODS, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER | WS_BORDER | WS_TABSTOP, 6, 44, 340, 90
+    PUSHBUTTON      "Move up", IDC_UP, 352, 44, 62, 14
+    PUSHBUTTON      "Move down", IDC_DOWN, 352, 60, 62, 14
+    PUSHBUTTON      "Install .zip...", IDC_INSTALL, 352, 80, 62, 14
+    PUSHBUTTON      "Open folder", IDC_OPEN, 352, 96, 62, 14
+    PUSHBUTTON      "Refresh", IDC_REFRESH, 352, 112, 62, 14
+    LTEXT           "", IDC_DESC, 6, 138, 408, 28, SS_NOPREFIX
+    LTEXT           "Conflicts:", IDC_CONFLICT_LABEL, 6, 168, 408, 10, SS_NOPREFIX
+    EDITTEXT        IDC_CONFLICTS, 6, 179, 408, 56, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL
+END
+
+IDD_PAGE_DEVELOPER DIALOGEX 0, 0, 420, 240
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    GROUPBOX        "Straight into the game", -1, 4, 2, 208, 112
+    LTEXT           "Hero class", -1, 10, 15, 48, 10
+    COMBOBOX        IDC_DEV_CLASS, 90, 13, 116, 140, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "Underworld campaign", IDC_DEV_UW, 10, 30, 96, 12
+    AUTOCHECKBOX    "No sound", IDC_DEV_MUTE, 118, 30, 88, 12
+    LTEXT           "Load save slot", -1, 10, 47, 76, 10
+    EDITTEXT        IDC_DEV_LOAD, 90, 45, 32, 14, ES_NUMBER
+    LTEXT           "0 to 99", -1, 128, 47, 60, 10
+    LTEXT           "Teleport CX,CY[,E]", -1, 10, 64, 76, 10
+    EDITTEXT        IDC_DEV_TP, 90, 62, 116, 14, ES_AUTOHSCROLL
+    LTEXT           "Turbo", -1, 10, 81, 24, 10
+    COMBOBOX        IDC_DEV_TURBO, 36, 79, 48, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Zoom", -1, 118, 81, 24, 10
+    EDITTEXT        IDC_DEV_ZOOM, 146, 79, 32, 14, ES_AUTOHSCROLL
+    AUTOCHECKBOX    "Skip logos", IDC_DEV_NO_LOGOS, 10, 98, 96, 12
+    AUTOCHECKBOX    "Skip new-game intro", IDC_DEV_NO_INTRO, 118, 98, 88, 12
+
+    GROUPBOX        "Multiplayer without the menu", -1, 4, 118, 208, 68
+    AUTOCHECKBOX    "Host a game", IDC_DEV_HOST, 10, 131, 58, 12
+    LTEXT           "or join", -1, 74, 133, 26, 10
+    EDITTEXT        IDC_DEV_JOIN, 102, 130, 104, 14, ES_AUTOHSCROLL
+    LTEXT           "Session", -1, 10, 150, 30, 10
+    EDITTEXT        IDC_DEV_SESSION, 44, 148, 100, 14, ES_AUTOHSCROLL
+    LTEXT           "Players", -1, 150, 150, 28, 10
+    EDITTEXT        IDC_DEV_MAX_PLAYERS, 180, 148, 26, 14, ES_NUMBER
+    LTEXT           "Difficulty", -1, 10, 168, 32, 10
+    COMBOBOX        IDC_DEV_DIFFICULTY, 44, 166, 60, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Bind IP", -1, 112, 168, 28, 10
+    EDITTEXT        IDC_DEV_BIND, 142, 166, 64, 14, ES_AUTOHSCROLL
+
+    GROUPBOX        "Scripted test runs", -1, 216, 2, 200, 122
+    LTEXT           "Input script file", -1, 222, 14, 150, 10
+    EDITTEXT        IDC_DEV_SCRIPT, 222, 24, 168, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "...", IDC_DEV_SCRIPT_BROWSE, 392, 24, 18, 14
+    AUTOCHECKBOX    "Keep mouse and keys live", IDC_DEV_SCRIPT_INPUT, 222, 42, 112, 12
+    AUTOCHECKBOX    "Real time", IDC_DEV_REALTIME, 340, 42, 70, 12
+    LTEXT           "Screenshot file (BMP)", -1, 222, 57, 150, 10
+    EDITTEXT        IDC_DEV_SHOT, 222, 67, 168, 14, ES_AUTOHSCROLL
+    PUSHBUTTON      "...", IDC_DEV_SHOT_BROWSE, 392, 67, 18, 14
+    LTEXT           "Shot after", -1, 222, 87, 36, 10
+    EDITTEXT        IDC_DEV_SHOT_AT, 260, 85, 30, 14, ES_AUTOHSCROLL
+    LTEXT           "s", -1, 293, 87, 8, 10
+    LTEXT           "Quit after", -1, 314, 87, 34, 10
+    EDITTEXT        IDC_DEV_QUIT, 350, 85, 30, 14, ES_AUTOHSCROLL
+    LTEXT           "s", -1, 383, 87, 8, 10
+    AUTOCHECKBOX    "Background: no focus, no sound", IDC_DEV_BACKGROUND, 222, 106, 188, 12
+
+    GROUPBOX        "Engine", -1, 216, 128, 200, 58
+    LTEXT           "Menu art", -1, 222, 144, 48, 10
+    COMBOBOX        IDC_DEV_LOOK, 274, 142, 136, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Texture slots", -1, 222, 164, 48, 10
+    EDITTEXT        IDC_DEV_SLOTS, 274, 162, 40, 14, ES_NUMBER
+    LTEXT           "empty: 1024", -1, 320, 164, 60, 10
+
+    LTEXT           "More switches (added to the end of the command line):", -1, 6, 190, 408, 10
+    EDITTEXT        IDC_DEV_EXTRA, 6, 201, 408, 14, ES_AUTOHSCROLL
+    LTEXT           "These fields are kept in launcher.ini; sacred.ini is not touched and empty fields add nothing. In original mode, zoom, menu art and the two skip boxes are left out.", -1, 6, 219, 408, 20
 END

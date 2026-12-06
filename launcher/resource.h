@@ -1,8 +1,20 @@
-// Ressourcen-IDs von re-sacredgold-launcher.exe, gemeinsam für launcher.rc und main.cpp
+// Ressourcen-IDs von re-sacredgold-launcher.exe, gemeinsam für launcher.rc, controls.cpp und main.cpp
 #define IDD_LAUNCHER 100
+#define IDD_PAGE_GAME 101
+#define IDD_PAGE_GRAPHICS 102
+#define IDD_PAGE_CONTROLS 103
+#define IDD_PAGE_MODS 104
+#define IDD_PAGE_DEVELOPER 105
+
+// Rahmen
 #define IDC_GAME 1001
 #define IDC_BROWSE 1002
 #define IDC_GAME_STATUS 1003
+#define IDC_TABS 1004
+#define IDC_CLOSE_ON_PLAY 1005
+#define IDC_SAVE 1006
+
+// Mods
 #define IDC_MODS 1010
 #define IDC_UP 1011
 #define IDC_DOWN 1012
@@ -12,16 +24,62 @@
 #define IDC_DESC 1016
 #define IDC_CONFLICTS 1017
 #define IDC_CONFLICT_LABEL 1018
-#define IDC_RES 1020
-#define IDC_MODE 1021
-#define IDC_RENDERER 1022
-#define IDC_SCALE 1023
-#define IDC_INTEGER 1024
-#define IDC_VSYNC 1025
-#define IDC_MASTER 1026
-#define IDC_PLAYER 1027
-#define IDC_NETPORT 1028
-#define IDC_CLOSE_ON_PLAY 1030
-#define IDC_SAVE 1031
-#define IDC_SKIP_INTRO 1032
-#define IDC_ORIGINAL 1033
+#define IDC_MODS_DIR 1019
+#define IDC_MODS_DIR_BROWSE 1020
+
+// Einstellungen der sacred.ini
+#define IDC_SKIP_INTRO 1100
+#define IDC_ORIGINAL 1101
+#define IDC_AUTOSAVE 1102
+#define IDC_EXPLORE_MAP 1103
+#define IDC_VIOLENCE 1104
+#define IDC_SOUND 1105
+#define IDC_SOUND_QUALITY 1106
+#define IDC_MUSIC_VOLUME 1107
+#define IDC_SFX_VOLUME 1108
+#define IDC_VOICE_VOLUME 1109
+#define IDC_MASTER 1110
+#define IDC_PLAYER 1111
+#define IDC_NETPORT 1112
+#define IDC_NET_SPEED 1113
+#define IDC_RES 1114
+#define IDC_MODE 1115
+#define IDC_RENDERER 1116
+#define IDC_SCALE 1117
+#define IDC_INTEGER 1118
+#define IDC_VSYNC 1119
+#define IDC_DETAIL 1120
+#define IDC_FSAA 1121
+#define IDC_MAP_ALPHA 1122
+#define IDC_PICKUP_AUTO 1123
+#define IDC_PICKUP_ANIM 1124
+#define IDC_AUTO_TRACK 1125
+
+// Entwickler-Schalter (launcher.ini und Kommandozeile)
+#define IDC_DEV_CLASS 1200
+#define IDC_DEV_UW 1201
+#define IDC_DEV_LOAD 1202
+#define IDC_DEV_TP 1203
+#define IDC_DEV_TURBO 1204
+#define IDC_DEV_ZOOM 1205
+#define IDC_DEV_NO_LOGOS 1206
+#define IDC_DEV_NO_INTRO 1207
+#define IDC_DEV_MUTE 1208
+#define IDC_DEV_HOST 1209
+#define IDC_DEV_JOIN 1210
+#define IDC_DEV_SESSION 1211
+#define IDC_DEV_MAX_PLAYERS 1212
+#define IDC_DEV_DIFFICULTY 1213
+#define IDC_DEV_BIND 1214
+#define IDC_DEV_SCRIPT 1215
+#define IDC_DEV_SCRIPT_INPUT 1216
+#define IDC_DEV_REALTIME 1217
+#define IDC_DEV_SHOT 1218
+#define IDC_DEV_SHOT_AT 1219
+#define IDC_DEV_QUIT 1220
+#define IDC_DEV_BACKGROUND 1221
+#define IDC_DEV_LOOK 1222
+#define IDC_DEV_SLOTS 1223
+#define IDC_DEV_EXTRA 1224
+#define IDC_DEV_SCRIPT_BROWSE 1230
+#define IDC_DEV_SHOT_BROWSE 1231

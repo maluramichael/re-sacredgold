@@ -10,6 +10,7 @@
 //   # anderer_mod       ausgeschalteter Mod: Kommentar aus '#' und Ordnername, nur wenn der Ordner existiert
 // Ordner im Mods-Ordner, die nirgends stehen, erscheinen ausgeschaltet am Ende der Liste.
 #include <cstddef>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -80,7 +81,9 @@ size_t add_installed(std::vector<LauncherMod>& mods, const std::string& mods_dir
 struct LauncherConfig {
     std::string game_dir;        // leer: Vorgabe (Apps-Eintrag SacredDir, GOG-Registry, Ordner der Exe)
     bool close_on_play = true;   // Launcher schließt, wenn das Spiel startet
-    std::string args;            // zusätzliche Argumente für die Engine
+    std::string args;            // zusätzliche Argumente für die Engine ("More switches")
+    std::string mods_dir;        // leer: "mods" neben dem Launcher
+    std::map<std::string, std::string> switches;  // Entwickler-Schalter ("-load" -> "3"), Zeilen "switch.load = 3"
 };
 LauncherConfig parse_launcher_config(const std::string& text);
 std::string format_launcher_config(const LauncherConfig& c);
@@ -90,7 +93,7 @@ bool save_launcher_config(const std::string& path, const LauncherConfig& c);
 // "1920x1080", "1920 x 1080" oder "1920*1080"; Grenzen wie sacred.ini (320x240 bis 16384x16384).
 bool parse_resolution(const std::string& text, int* width, int* height);
 
-// Kommandozeile für die Engine: -data "<spiel>" -mods "<mods>" [args]. Backslash vor dem schließenden
+// Kommandozeile für die Engine: -data "<spiel>" -mods "<mods>" [extra]. Backslash vor dem schließenden
 // Anführungszeichen wird vermieden (würde es maskieren).
 std::string engine_arguments(const std::string& game_dir, const std::string& mods_dir, const std::string& extra);
 

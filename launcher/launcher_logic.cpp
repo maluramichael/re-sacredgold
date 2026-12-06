@@ -354,14 +354,27 @@ LauncherConfig parse_launcher_config(const std::string& text) {
     if (it != kv.end()) c.close_on_play = it->second != "0";
     it = kv.find("args");
     if (it != kv.end()) c.args = it->second;
+    it = kv.find("mods_dir");
+    if (it != kv.end()) c.mods_dir = it->second;
+    for (const auto& entry : kv)
+        if (entry.first.compare(0, 7, "switch.") == 0 && !entry.second.empty())
+            c.switches["-" + entry.first.substr(7)] = entry.second;
     return c;
 }
 
 std::string format_launcher_config(const LauncherConfig& c) {
-    return "# re-sacredgold launcher settings\n"
-           "game_dir = " + c.game_dir + "\n"
-           "close_on_play = " + std::string(c.close_on_play ? "1" : "0") + "\n"
-           "args = " + c.args + "\n";
+    // parse_mod_ini nimmt ein Paar Anführungszeichen um den ganzen Wert weg: dann eines zusätzlich schreiben.
+    auto kept = [](const std::string& v) {
+        return v.size() >= 2 && v.front() == '"' && v.back() == '"' ? "\"" + v + "\"" : v;
+    };
+    std::string text = "# re-sacredgold launcher settings\n"
+                       "game_dir = " + kept(c.game_dir) + "\n"
+                       "close_on_play = " + std::string(c.close_on_play ? "1" : "0") + "\n"
+                       "mods_dir = " + kept(c.mods_dir) + "\n"
+                       "args = " + kept(c.args) + "\n";
+    for (const auto& s : c.switches)
+        if (s.first.size() > 1 && !s.second.empty()) text += "switch." + s.first.substr(1) + " = " + kept(s.second) + "\n";
+    return text;
 }
 
 bool load_launcher_config(const std::string& path, LauncherConfig* out) {

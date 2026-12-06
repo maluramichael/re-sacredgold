@@ -1,15 +1,24 @@
 // Logik des Launchers ohne Fenster (launcher/launcher_logic.h, launcher/zip.h, docs/launcher.md): ZIP lesen und
 // Pfadschutz, Mods aus .zip installieren (auch den Beispiel-Mod), Mod-Liste aus load_order.txt und Ordnern,
 // Reihenfolge und Speichern, Konflikte über das ModSet der Engine, sacred.ini und launcher.ini.
+// Dazu das Zwei-Tests-Muster (Playbook Abschnitt 11, Vorbild re-nfsu tests/test_launcher.cpp): jeder Schalter aus
+// app/*.cpp und jeder Schlüssel der sacred.ini hat ein Bedienelement (launcher/controls.h), und die Kommandozeile
+// mit allen Schaltern kommt so an, wie die Engine sie liest. launcher_window_roundtrip startet den gebauten
+// Launcher mit -dump (kein Fenster auf dem Schirm).
 // Alle Testdateien liegen im Temp-Ordner und werden danach gelöscht.
 #include <windows.h>
+#include <shellapi.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <exception>
+#include <regex>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "check.h"
+#include "controls.h"
 #include "core/file.h"
 #include "core/image_file.h"
 #include "launcher_logic.h"
@@ -167,7 +176,360 @@ bool has_conflict(const std::vector<LauncherConflict>& list, const std::string& 
     return false;
 }
 
+std::vector<std::string> app_sources() {
+    std::vector<std::string> out;
+    WIN32_FIND_DATAA fd;
+    HANDLE h = FindFirstFileA(path_join(repo_dir(), "app\\*.cpp").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do out.push_back(fd.cFileName);
+        while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    return out;
+}
+
+// Schalter, die ein Quelltext liest: arg_value("-x"), arg_flag("-x") und a == "-x" (app/options.cpp).
+std::set<std::string> switches_in(const std::string& source) {
+    static const std::regex pattern("(?:arg_value\\(|arg_flag\\(|\\ba ==)\\s*\"(-[A-Za-z0-9_-]+)\"");
+    std::set<std::string> out;
+    for (std::sregex_iterator it(source.begin(), source.end(), pattern), end; it != end; ++it) out.insert((*it)[1].str());
+    return out;
+}
+
+// Schalter ohne eigenes Bedienelement, mit Grund. Die Schalter der Prüfansichten (app/preview_*.cpp, nur unter
+// -preview gelesen) werden gar nicht erst gesammelt; alle gehen über das Feld "More switches".
+struct NoControl {
+    const char* name;
+    const char* why;
+};
+const NoControl kNoControl[] = {
+    {"-preview", "startet eine Prüfansicht der Pakete statt des Spiels"},
+    {"-ini", "andere Einstellungsdatei für Testläufe; der Launcher schreibt selbst die sacred.ini neben sich"},
+};
+// Im Launcher schon angeboten, in der Engine gerade im Bau (Karte 3459).
+const char* const kAnnounced[] = {"-turbo", "-load", "-tp"};
+
+std::vector<std::string> without_control(const std::set<std::string>& found) {
+    std::vector<std::string> out;
+    for (const std::string& name : found) {
+        bool covered = false;
+        for (const SwitchControl& c : switch_controls()) covered = covered || name == c.name;
+        for (const SwitchAlias& a : switch_aliases()) covered = covered || name == a.name;
+        for (const NoControl& n : kNoControl) covered = covered || name == n.name;
+        if (!covered) out.push_back(name);
+    }
+    return out;
+}
+
+std::string joined(const std::vector<std::string>& list) {
+    std::string out;
+    for (const std::string& s : list) out += " " + s;
+    return out;
+}
+
+// Hat launcher.rc ein Element mit diesem Namen?
+bool in_dialog(const std::string& rc, const std::string& control) { return rc.find(" " + control + ",") != std::string::npos; }
+
+std::wstring wide(const std::string& s) {
+    wchar_t buf[2048] = {};
+    MultiByteToWideChar(CP_ACP, 0, s.c_str(), -1, buf, 2048);
+    return buf;
+}
+
+// Zerlegt wie Windows und die Laufzeit der Engine.
+std::vector<std::string> split_command_line(const std::string& arguments) {
+    int argc = 0;
+    wchar_t** argv = CommandLineToArgvW((L"sacred.exe " + wide(arguments)).c_str(), &argc);
+    std::vector<std::string> out;
+    for (int i = 1; argv && i < argc; ++i) {
+        char buf[2048] = {};
+        WideCharToMultiByte(CP_ACP, 0, argv[i], -1, buf, sizeof(buf), nullptr, nullptr);
+        out.push_back(buf);
+    }
+    LocalFree(argv);
+    return out;
+}
+
+// Wie app/options.cpp arg_value und arg_flag.
+std::string value_of(const std::vector<std::string>& argv, const std::string& flag) {
+    for (size_t i = 0; i + 1 < argv.size(); ++i)
+        if (argv[i] == flag) return argv[i + 1];
+    return std::string();
+}
+bool has_flag(const std::vector<std::string>& argv, const std::string& flag) {
+    return std::find(argv.begin(), argv.end(), flag) != argv.end();
+}
+
+// Jeder Entwickler-Schalter mit einem gültigen, möglichst sperrigen Wert.
+std::map<std::string, std::string> all_switches() {
+    std::map<std::string, std::string> v;
+    for (const SwitchControl& c : switch_controls()) {
+        switch (c.field) {
+        case Field::Check: v[c.name] = "1"; break;
+        case Field::Choice: v[c.name] = c.choices.back().value; break;
+        case Field::Number: v[c.name] = std::to_string(long(c.hi)); break;
+        case Field::Decimal: v[c.name] = "1.5"; break;
+        case Field::OpenFile: v[c.name] = "C:\\Test Ordner\\lauf.txt"; break;
+        case Field::SaveFile: v[c.name] = "C:\\Bilder\\a.bmp"; break;
+        case Field::Cell: v[c.name] = "3000,2900,1"; break;
+        default: v[c.name] = "wert"; break;
+        }
+    }
+    v["-session"] = "Runde mit Backslash \\";
+    v["-join"] = "127.0.0.1:26180";
+    return v;
+}
+
 }  // namespace
+
+SACRED_TEST(launcher_switch_controls) {
+    std::set<std::string> found;
+    std::vector<std::string> elsewhere;
+    const std::regex indirect("arg_(value|flag)\\((?!\")|__argv|GetCommandLine");
+    for (const std::string& name : app_sources()) {
+        if (name.compare(0, 8, "preview_") == 0) continue;
+        const std::string source = read_text(path_join(repo_dir(), "app\\" + name));
+        for (const std::string& s : switches_in(source)) found.insert(s);
+        if (name != "options.cpp" && std::regex_search(source, indirect)) elsewhere.push_back(name);
+    }
+    check(found.size() >= 30, "Schalter in app/*.cpp gefunden: " + std::to_string(found.size()));
+    check(elsewhere.empty(), "kein Schalter wird am Muster vorbei gelesen:" + joined(elsewhere));
+    const std::vector<std::string> missing = without_control(found);
+    check(missing.empty(), "jeder Engine-Schalter hat ein Bedienelement im Launcher, ohne:" + joined(missing));
+
+    // Gegenprobe: erfundene Schalter fallen auf, ein vorhandener nicht.
+    const std::vector<std::string> invented = without_control(
+        switches_in("if (arg_flag(\"-gibtsnicht\")) x(); else if (a == \"-auchnicht\") y(); v = arg_value(\"-load\");"));
+    check(invented == std::vector<std::string>({"-auchnicht", "-gibtsnicht"}),
+          "Gegenprobe: erfundene Schalter werden gemeldet:" + joined(invented));
+
+    std::vector<std::string> stale;
+    for (const SwitchControl& c : switch_controls()) {
+        bool announced = false;
+        for (const char* a : kAnnounced) announced = announced || std::string(a) == c.name;
+        if (!found.count(c.name) && !announced) stale.push_back(c.name);
+    }
+    for (const SwitchAlias& a : switch_aliases())
+        if (!found.count(a.name)) stale.push_back(a.name);
+    for (const NoControl& n : kNoControl)
+        if (!found.count(n.name)) stale.push_back(n.name);
+    check(stale.empty(), "keine Einträge für Schalter, die die Engine nicht kennt:" + joined(stale));
+
+    // Die Tabellen nennen Elemente, die es im Dialog gibt, und keines doppelt.
+    const std::string rc = read_text(path_join(repo_dir(), "launcher\\launcher.rc"));
+    std::vector<std::string> absent;
+    std::set<int> ids;
+    for (const SwitchControl& c : switch_controls()) {
+        if (!in_dialog(rc, c.control)) absent.push_back(c.control);
+        ids.insert(c.id);
+    }
+    for (const SwitchAlias& a : switch_aliases())
+        if (!in_dialog(rc, a.control)) absent.push_back(a.control);
+    for (const IniControl& c : ini_controls()) {
+        if (!in_dialog(rc, c.control)) absent.push_back(c.control);
+        ids.insert(c.id);
+    }
+    check(absent.empty(), "alle Bedienelemente stehen in launcher.rc, fehlen:" + joined(absent));
+    check(ids.size() == switch_controls().size() + ini_controls().size(), "jedes Element trägt nur einen Wert");
+}
+
+SACRED_TEST(launcher_ini_controls) {
+    // Schlüssel: was format_settings schreibt, dazu was settings.cpp liest.
+    std::set<std::string> keys;
+    const std::string written = format_settings(UiSettings{});
+    const std::regex line("(?:^|\\n)([a-z_]+) =");
+    for (std::sregex_iterator it(written.begin(), written.end(), line), end; it != end; ++it) keys.insert((*it)[1].str());
+    const std::string source = read_text(path_join(repo_dir(), "engine\\ui\\settings.cpp"));
+    const std::regex read("key == \"([a-z_]+)\"|\\{\"([a-z_]+)\",\\s*&GameOptions");
+    for (std::sregex_iterator it(source.begin(), source.end(), read), end; it != end; ++it)
+        keys.insert((*it)[1].matched ? (*it)[1].str() : (*it)[2].str());
+    check(keys.size() >= 26, "Schlüssel der sacred.ini gefunden: " + std::to_string(keys.size()));
+
+    std::vector<std::string> missing, unknown, wrong;
+    std::set<std::string> table;
+    for (const IniControl& c : ini_controls()) {
+        table.insert(c.key);
+        if (!keys.count(c.key)) unknown.push_back(c.key);
+        // Die Grenzen und Werte der Tabelle sind die der Engine.
+        auto takes = [&c](const std::string& v) {
+            UiSettings s;
+            return set_ini_value(&s, c.key, v);
+        };
+        if (c.field == Field::Number &&
+            !(takes(std::to_string(c.lo)) && takes(std::to_string(c.hi)) && !takes(std::to_string(c.lo - 1)) &&
+              !takes(std::to_string(c.hi + 1))))
+            wrong.push_back(c.key);
+        if (c.field == Field::Check && !(takes("0") && takes("1") && !takes("2"))) wrong.push_back(c.key);
+        if (c.field == Field::Choice) {
+            for (const FieldChoice& f : c.choices)
+                if (!takes(f.value)) wrong.push_back(std::string(c.key) + "=" + f.value);
+            if (takes("unsinn")) wrong.push_back(c.key);
+        }
+    }
+    for (const std::string& k : keys)
+        if (!table.count(k)) missing.push_back(k);
+    check(missing.empty(), "jeder Schlüssel der sacred.ini hat ein Bedienelement, ohne:" + joined(missing));
+    check(unknown.empty() && table.size() == ini_controls().size(), "Tabelle ohne fremde oder doppelte Schlüssel:" + joined(unknown));
+    check(wrong.empty(), "Werte und Grenzen wie beim Lesen der Engine:" + joined(wrong));
+}
+
+SACRED_TEST(launcher_command_line) {
+    const std::map<std::string, std::string> values = all_switches();
+    const std::string args = engine_arguments("C:\\Spiele\\Sacred Gold\\", "C:\\x\\mods",
+                                              developer_arguments(values, false) + " -preview menu");
+    const std::vector<std::string> argv = split_command_line(args);
+    std::vector<std::string> wrong;
+    for (const SwitchControl& c : switch_controls()) {
+        std::string expected = values.at(c.name);
+        if (std::string(c.name) == "-script") expected = "@" + expected;
+        const bool ok = c.field == Field::Check ? has_flag(argv, c.name) : value_of(argv, c.name) == expected;
+        if (!ok) wrong.push_back(c.name);
+    }
+    check(wrong.empty(), "alle Schalter kommen wie eingegeben an, falsch:" + joined(wrong));
+    check(value_of(argv, "-data") == "C:\\Spiele\\Sacred Gold\\." && value_of(argv, "-mods") == "C:\\x\\mods" &&
+              value_of(argv, "-preview") == "menu" && value_of(argv, "-script") == "@C:\\Test Ordner\\lauf.txt",
+          "Pfade mit Leerzeichen, freie Schalter und -script @DATEI");
+
+    std::vector<std::string> alias;
+    for (const SwitchAlias& a : switch_aliases())
+        if (std::string(a.name) != "-data" && std::string(a.name) != "-mods" && has_flag(argv, a.name)) alias.push_back(a.name);
+    check(alias.empty(), "Einstellungen gehen über die sacred.ini, nie als Schalter:" + joined(alias));
+
+    const std::vector<std::string> original = split_command_line(developer_arguments(values, true));
+    check(!has_flag(original, "-zoom") && !has_flag(original, "-look") && !has_flag(original, "-no-logos") &&
+              !has_flag(original, "-no-intro") && has_flag(original, "-turbo") && has_flag(original, "-script"),
+          "Original-Modus: Zoom, Menübilder und Überspringen entfallen, die Prüfschalter bleiben");
+
+    std::map<std::string, std::string> empty;
+    for (const SwitchControl& c : switch_controls()) empty[c.name] = c.field == Field::Check ? "0" : "";
+    check(developer_arguments({}, false).empty() && developer_arguments(empty, false).empty(), "leere Felder: kein Schalter");
+
+    auto accepts = [](const char* name, const std::string& in, const std::string& out) {
+        for (const SwitchControl& c : switch_controls())
+            if (std::string(c.name) == name) {
+                std::string value, error;
+                return check_switch_value(c, in, &value, &error) && value == out;
+            }
+        return false;
+    };
+    auto refuses = [](const char* name, const std::string& in) {
+        for (const SwitchControl& c : switch_controls())
+            if (std::string(c.name) == name) {
+                std::string value, error;
+                return !check_switch_value(c, in, &value, &error) && !error.empty();
+            }
+        return false;
+    };
+    check(accepts("-tp", " 3000, 2900 ", "3000,2900") && accepts("-tp", "1,2,0", "1,2,0") && refuses("-tp", "1") &&
+              refuses("-tp", "a,b") && refuses("-tp", "1,2,3,4") && refuses("-tp", "1,2,"),
+          "-tp: CX,CY[,E]");
+    check(accepts("-load", "0", "0") && accepts("-load", "99", "99") && refuses("-load", "100") && refuses("-load", "-1") &&
+              refuses("-turbo", "3") && accepts("-turbo", "16", "16"),
+          "-load 0 bis 99, -turbo nur 4, 8, 16");
+    check(refuses("-zoom", "0.1") && refuses("-zoom", "1,5") && accepts("-quit", "30", "30") &&
+              refuses("-session", "a\"b"),
+          "Kommazahlen mit Punkt, keine Anführungszeichen");
+}
+
+SACRED_TEST(launcher_config_switches) {
+    LauncherConfig c;
+    c.mods_dir = "D:\\Meine Mods";
+    c.args = "\"-sector\" 1,2 \"x\"";
+    c.switches = all_switches();
+    const LauncherConfig d = parse_launcher_config(format_launcher_config(c));
+    check(d.switches == c.switches && d.mods_dir == c.mods_dir && d.args == c.args,
+          "launcher.ini: Entwickler-Schalter, Mods-Ordner und freie Schalter mit Anführungszeichen");
+}
+
+// Der gebaute Launcher selbst: er füllt seine Elemente aus sacred.ini und launcher.ini, liest sie beim Speichern
+// zurück und schreibt die Argumente von "Play". Zwei Läufe: alle Einstellungen anders als die Vorgabe (mit
+// Original-Modus) und alle auf Vorgabe.
+SACRED_TEST(launcher_window_roundtrip) {
+    const std::string built = path_join(exe_directory(), "re-sacredgold-launcher.exe");
+    check(file_exists(built), "Launcher liegt neben sacred_test.exe (tools/build.ps1)");
+    if (!file_exists(built)) return;
+    const std::string dir = temp_dir("sacred_launcher_window");
+    remove_tree(dir);
+    make_dirs(dir);
+    const std::string exe = path_join(dir, "re-sacredgold-launcher.exe");
+    CopyFileA(built.c_str(), exe.c_str(), FALSE);
+
+    UiSettings other;
+    other.width = 2560;
+    other.height = 1080;
+    other.mode = WindowMode::Borderless;
+    other.vsync = false;
+    other.ui_scale = 1.25f;  // steht nicht in der Liste
+    other.ui_integer = true;
+    other.music_volume = 33;
+    other.original_mode = true;
+    other.skip_intro = false;
+    other.renderer = "gdi";
+    other.master_server = "beispiel.invalid:1234";
+    other.player_name = "Jörg";
+    other.net_port = 4000;
+    other.opt.detail_level = 0;
+    other.opt.map_alpha = 5;
+    other.opt.sfx_volume = 7;
+    other.opt.voice_volume = 125;
+    other.opt.pickup_anim = 0;
+    other.opt.pickup_auto = 2;
+    other.opt.sound = 0;
+    other.opt.sound_quality = 0;
+    other.opt.auto_track = 1;
+    other.opt.autosave = 1;
+    other.opt.explore_map = 0;
+    other.opt.violence = 1;
+    other.opt.fsaa = 1;
+    other.opt.net_speed = 1;
+    std::vector<std::string> same;
+    for (const IniControl& c : ini_controls())
+        if (ini_value(other, c.key) == ini_value(UiSettings{}, c.key)) same.push_back(c.key);
+    check(same.empty(), "Prüfwerte weichen überall von der Vorgabe ab:" + joined(same));
+
+    const std::string game = path_join(dir, "spiel");
+    for (const bool changed : {true, false}) {
+        const UiSettings settings = changed ? other : UiSettings{};
+        LauncherConfig config;
+        config.switches = all_switches();
+        config.args = "-preview menu";
+        const std::string ini = path_join(dir, "sacred.ini"), cfg = path_join(dir, "launcher.ini"),
+                          dump = path_join(dir, "args.txt");
+        save_settings(ini, settings);
+        save_launcher_config(cfg, config);
+        DeleteFileA(dump.c_str());
+        std::string cmd = "\"" + exe + "\" -background -data \"" + game + "\" -dump \"" + dump + "\"";
+        STARTUPINFOA si = {};
+        si.cb = sizeof(si);
+        PROCESS_INFORMATION pi = {};
+        DWORD code = 99;
+        if (CreateProcessA(exe.c_str(), &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si, &pi)) {
+            if (WaitForSingleObject(pi.hProcess, 30000) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &code);
+            else TerminateProcess(pi.hProcess, 98);
+            WaitForSingleObject(pi.hProcess, 5000);
+            CloseHandle(pi.hThread);
+            CloseHandle(pi.hProcess);
+        }
+        const std::string run = changed ? "Werte geändert: " : "Vorgabewerte: ";
+        check(code == 0 && file_exists(dump), run + "Launcher -dump endet mit 0 (" + std::to_string(code) + ")");
+        UiSettings after;
+        std::vector<std::string> differ;
+        if (load_settings(ini, &after))
+            for (const IniControl& c : ini_controls())
+                if (ini_value(after, c.key) != ini_value(settings, c.key)) differ.push_back(c.key);
+        check(differ.empty() && after == settings, run + "sacred.ini unverändert durch das Fenster:" + joined(differ));
+        LauncherConfig kept;
+        std::vector<std::string> lost;
+        load_launcher_config(cfg, &kept);
+        for (const auto& s : config.switches)
+            if (kept.switches[s.first] != s.second) lost.push_back(s.first);
+        check(lost.empty() && kept.args == config.args, run + "launcher.ini behält alle Entwickler-Felder:" + joined(lost));
+        const std::string expected = engine_arguments(
+            game, path_join(dir, "mods"), developer_arguments(config.switches, settings.original_mode) + " " + config.args);
+        check(file_exists(dump) && read_text(dump) == expected, run + "Argumente von \"Play\"");
+    }
+    remove_tree(dir);
+}
 
 SACRED_TEST(launcher_zip_reader) {
     const std::string base = temp_dir("sacred_launcher_zip");

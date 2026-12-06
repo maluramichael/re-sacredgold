@@ -1,13 +1,16 @@
-// re-sacredgold-launcher.exe: Launcher mit Mod-Manager und Anzeige-Einstellungen für die Engine (docs/launcher.md).
+// re-sacredgold-launcher.exe: Launcher mit Mod-Manager, allen Einstellungen und Startschaltern der Engine auf Reitern
+// (Game, Graphics, Controls, Mods, Developer; docs/launcher.md).
 //   re-sacredgold-launcher.exe [-data <spielordner>] [-mods <ordner>] [-background]
-//                              [-install <mod.zip>] [-select <n>] [-shot <bild.png> [-quit]] [-play]
+//                              [-tab <0..4>] [-install <mod.zip>] [-select <n>] [-shot <bild.png> [-quit]] [-play]
+//                              [-dump <datei>]
 // Liegt neben re-sacredgold.exe (Setup) bzw. sacred.exe (Entwicklung, .local/bin). Liest und schreibt sacred.ini (Format
 // der Engine, engine/ui/settings.h), mods/load_order.txt (launcher_logic.h) und launcher.ini, startet die Engine mit
-// -data und -mods. Mit SACRED_BACKGROUND=1 oder -background öffnet sich das Fenster ohne Fokus ganz hinten
+// -data, -mods und den Entwickler-Schaltern (controls.h). Mit SACRED_BACKGROUND=1 oder -background öffnet sich das Fenster ohne Fokus ganz hinten
 // (core/background.h), Rückfragen entfallen, die Engine erbt die Variable.
 // Testoptionen: -install installiert eine .zip beim Start und speichert die Ladereihenfolge, -select wählt eine Zeile
 // der Mod-Liste, -shot nimmt den Fensterinhalt per PrintWindow als PNG auf (mit -quit danach Ende), -play drückt
-// "Play" nach dem Start.
+// "Play" nach dem Start, -dump speichert wie "Save" und schreibt die Kommandozeile von "Play" in die Datei, ohne das
+// Fenster zu zeigen oder die Engine zu starten.
 #include <windows.h>
 #include <commctrl.h>
 #include <commdlg.h>
@@ -18,9 +21,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <map>
 #include <string>
 #include <vector>
 
+#include "controls.h"
 #include "core/background.h"
 #include "core/file.h"
 #include "core/image.h"
@@ -44,6 +49,7 @@ const wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\
 constexpr UINT_PTR kTimerGameCheck = 1;
 constexpr UINT_PTR kTimerShot = 2;
 constexpr UINT_PTR kTimerPlay = 3;
+constexpr UINT_PTR kTimerModsDir = 4;
 
 // ---------- Zeichenketten ----------
 
@@ -81,19 +87,16 @@ std::wstring trimmed(std::wstring s) {
     return s;
 }
 
-std::wstring item_text(HWND dlg, int id) {
-    const int n = GetWindowTextLengthW(GetDlgItem(dlg, id));
-    std::wstring s(size_t(n) + 1, L'\0');
-    GetDlgItemTextW(dlg, id, &s[0], n + 1);
-    s.resize(size_t(n));
-    return s;
-}
-
 // ---------- Zustand ----------
 
+constexpr int kTabCount = 5;
+constexpr int kTabMods = 3, kTabDeveloper = 4;
+const wchar_t* const kTabTitles[kTabCount] = {L"Game", L"Graphics", L"Controls", L"Mods", L"Developer"};
+const int kPageIds[kTabCount] = {IDD_PAGE_GAME, IDD_PAGE_GRAPHICS, IDD_PAGE_CONTROLS, IDD_PAGE_MODS, IDD_PAGE_DEVELOPER};
+
 struct Args {
-    std::string data, mods, install, shot;
-    int select = 0;
+    std::string data, mods, install, shot, dump;
+    int select = 0, tab = -1;
     bool quit = false, play = false;
 };
 
@@ -111,10 +114,46 @@ struct State {
     HFONT title_font = nullptr, sub_font = nullptr;
     HICON icon_big = nullptr, icon_small = nullptr;
     std::vector<std::pair<int, int>> modes;
+    HWND dlg = nullptr;
+    HWND pages[kTabCount] = {};
+    std::map<int, std::vector<std::string>> combo_values;  // Werte der Auswahllisten in ihrer Reihenfolge
 };
 State g;
 
-bool quiet() { return background_mode(); }
+bool quiet() { return background_mode() || !g.args.dump.empty(); }
+
+// ---------- Bedienelemente ----------
+
+// Element im Rahmen oder auf einem Reiter.
+HWND ctl(int id) {
+    if (HWND h = GetDlgItem(g.dlg, id)) return h;
+    for (HWND page : g.pages)
+        if (HWND h = GetDlgItem(page, id)) return h;
+    return nullptr;
+}
+std::wstring text_of(int id) {
+    HWND h = ctl(id);
+    const int n = GetWindowTextLengthW(h);
+    std::wstring s(size_t(n) + 1, L'\0');
+    GetWindowTextW(h, &s[0], n + 1);
+    s.resize(size_t(n));
+    return s;
+}
+void set_text(int id, const std::wstring& s) { SetWindowTextW(ctl(id), s.c_str()); }
+bool checked(int id) { return SendMessageW(ctl(id), BM_GETCHECK, 0, 0) == BST_CHECKED; }
+void set_checked(int id, bool on) { SendMessageW(ctl(id), BM_SETCHECK, on ? BST_CHECKED : BST_UNCHECKED, 0); }
+
+void show_page(int index) {
+    if (index < 0 || index >= kTabCount) return;
+    SendMessageW(ctl(IDC_TABS), TCM_SETCURSEL, WPARAM(index), 0);
+    for (int k = 0; k < kTabCount; ++k) ShowWindow(g.pages[k], k == index ? SW_SHOWNA : SW_HIDE);
+}
+
+// Reiter, auf dem ein Element liegt, nach vorn (für Fehlermeldungen).
+void show_page_of(int id) {
+    for (int k = 0; k < kTabCount; ++k)
+        if (GetDlgItem(g.pages[k], id)) show_page(k);
+}
 
 // Rückfrage; im Hintergrundmodus gilt def ohne Fenster (eine MessageBox nähme den Fokus).
 int ask(HWND owner, const std::wstring& text, UINT flags, int def) {
@@ -251,7 +290,7 @@ void paint_header(HWND dlg) {
     SelectObject(dc, g.sub_font);
     SetTextColor(dc, RGB(170, 170, 170));
     const std::wstring sub = L"re-sacredgold engine " + from_ansi(kEngineVersion) + L"  \x00b7  launcher " +
-                             from_ansi(RESACRED_VERSION) + L"  \x00b7  mods and display settings";
+                             from_ansi(RESACRED_VERSION) + L"  \x00b7  settings and mods";
     TextOutW(dc, x, band.bottom * 3 / 5, sub.c_str(), int(sub.size()));
     EndPaint(dlg, &ps);
 }
@@ -273,7 +312,7 @@ void use_own_icon(HWND dlg) {
 // ---------- Spielordner ----------
 
 void check_game(HWND dlg) {
-    const std::wstring dir = trimmed(item_text(dlg, IDC_GAME));
+    const std::wstring dir = trimmed(text_of(IDC_GAME));
     std::string ansi;
     const bool ansi_ok = to_ansi(dir, &ansi);
     const setup::GameCheck c = setup::check_game_dir(dir);
@@ -283,9 +322,9 @@ void check_game(HWND dlg) {
     else if (c.state == setup::GameState::Missing) status = L"No Sacred Gold installation in this folder (" + c.missing + L" is missing).";
     else if (c.state == setup::GameState::Known) status = L"Sacred Gold found (" + c.version + L").";
     else status = L"Sacred Gold found, but this version is unknown (tested with GOG 2.28). It may not work.";
-    SetDlgItemTextW(dlg, IDC_GAME_STATUS, status.c_str());
+    set_text(IDC_GAME_STATUS, status);
     g.game_ok = ansi_ok && c.state != setup::GameState::Missing;
-    EnableWindow(GetDlgItem(dlg, IDOK), g.game_ok && !engine_exe().empty());
+    EnableWindow(ctl(IDOK), g.game_ok && !engine_exe().empty());
     if (ansi != g.game_dir) {
         g.game_dir = ansi;
         load_header_image(g.game_ok ? ansi : std::string());
@@ -298,15 +337,15 @@ void check_game(HWND dlg) {
     }
 }
 
-void browse_game(HWND dlg) {
+void browse_folder(HWND dlg, int id, const wchar_t* title) {
     BROWSEINFOW bi = {};
     bi.hwndOwner = dlg;
-    bi.lpszTitle = L"Choose the folder where Sacred Gold is installed";
+    bi.lpszTitle = title;
     bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
     PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi);
     if (!pidl) return;
     wchar_t path[MAX_PATH];
-    if (SHGetPathFromIDListW(pidl, path)) SetDlgItemTextW(dlg, IDC_GAME, path);
+    if (SHGetPathFromIDListW(pidl, path)) set_text(id, path);
     CoTaskMemFree(pidl);
 }
 
@@ -319,18 +358,18 @@ std::wstring status_of(const LauncherMod& m) {
     return L"OK";
 }
 
-int selected_index(HWND dlg) {
-    return int(SendDlgItemMessageW(dlg, IDC_MODS, LVM_GETNEXTITEM, WPARAM(-1), LVNI_SELECTED));
+int selected_index() {
+    return int(SendMessageW(ctl(IDC_MODS), LVM_GETNEXTITEM, WPARAM(-1), LVNI_SELECTED));
 }
 
-void update_buttons(HWND dlg) {
-    const int sel = selected_index(dlg);
-    EnableWindow(GetDlgItem(dlg, IDC_UP), sel > 0);
-    EnableWindow(GetDlgItem(dlg, IDC_DOWN), sel >= 0 && sel + 1 < int(g.mods.size()));
+void update_buttons() {
+    const int sel = selected_index();
+    EnableWindow(ctl(IDC_UP), sel > 0);
+    EnableWindow(ctl(IDC_DOWN), sel >= 0 && sel + 1 < int(g.mods.size()));
 }
 
-void update_description(HWND dlg) {
-    const int sel = selected_index(dlg);
+void update_description() {
+    const int sel = selected_index();
     std::wstring text;
     if (sel >= 0 && sel < int(g.mods.size())) {
         const LauncherMod& m = g.mods[size_t(sel)];
@@ -343,10 +382,10 @@ void update_description(HWND dlg) {
     } else if (g.mods.empty()) {
         text = L"No mods yet. Install a mod from a .zip file or put mod folders into " + from_ansi(g.mods_dir) + L".";
     }
-    SetDlgItemTextW(dlg, IDC_DESC, text.c_str());
+    set_text(IDC_DESC, text);
 }
 
-void update_conflicts(HWND dlg) {
+void update_conflicts() {
     std::wstring text;
     size_t count = 0;
     for (const LauncherMod& m : g.mods) {
@@ -367,13 +406,13 @@ void update_conflicts(HWND dlg) {
     }
     if (text.empty()) text = L"No conflicts between the active mods.";
     while (!text.empty() && (text.back() == L'\n' || text.back() == L'\r')) text.pop_back();
-    SetDlgItemTextW(dlg, IDC_CONFLICTS, text.c_str());
+    set_text(IDC_CONFLICTS, text);
     const std::wstring label = count ? L"Conflicts (" + std::to_wstring(count) + L", the mod higher up wins):" : L"Conflicts:";
-    SetDlgItemTextW(dlg, IDC_CONFLICT_LABEL, label.c_str());
+    set_text(IDC_CONFLICT_LABEL, label);
 }
 
-void fill_mods(HWND dlg, int select) {
-    HWND lv = GetDlgItem(dlg, IDC_MODS);
+void fill_mods(int select) {
+    HWND lv = ctl(IDC_MODS);
     g.filling = true;
     SendMessageW(lv, WM_SETREDRAW, FALSE, 0);
     ListView_DeleteAllItems(lv);
@@ -401,24 +440,24 @@ void fill_mods(HWND dlg, int select) {
     SendMessageW(lv, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(lv, nullptr, TRUE);
     g.filling = false;
-    update_buttons(dlg);
-    update_description(dlg);
-    update_conflicts(dlg);
+    update_buttons();
+    update_description();
+    update_conflicts();
 }
 
-void reload_mods(HWND dlg) {
-    const int sel = selected_index(dlg);
+void reload_mods() {
+    const int sel = selected_index();
     g.mods = scan_mods(g.mods_dir);
-    fill_mods(dlg, sel < 0 ? 0 : sel);
+    fill_mods(sel < 0 ? 0 : sel);
 }
 
-void move_selected(HWND dlg, int delta) {
-    const int sel = selected_index(dlg);
+void move_selected(int delta) {
+    const int sel = selected_index();
     if (sel < 0) return;
     const size_t to = move_mod(g.mods, size_t(sel), delta);
     if (to == size_t(sel)) return;
     g.dirty = true;
-    fill_mods(dlg, int(to));
+    fill_mods(int(to));
 }
 
 void open_mods_folder(HWND dlg) {
@@ -443,7 +482,7 @@ bool install_zip(HWND dlg, const std::string& zip, bool overwrite_default) {
     }
     const size_t row = add_installed(g.mods, g.mods_dir, r.folder);
     g.dirty = true;
-    fill_mods(dlg, int(row));
+    fill_mods(int(row));
     return true;
 }
 
@@ -466,15 +505,7 @@ void pick_zip(HWND dlg) {
     install_zip(dlg, zip, false);
 }
 
-// ---------- Anzeige ----------
-
-struct Choice {
-    const wchar_t* label;
-    const char* key;
-};
-const Choice kModes[] = {{L"Window", "windowed"}, {L"Borderless full screen", "borderless"}, {L"Exclusive full screen", "exclusive"}};
-const Choice kRenderers[] = {{L"Automatic", "auto"}, {L"Direct3D 9", "d3d9"}, {L"GDI (software)", "gdi"}};
-const float kScales[] = {0, 1, 1.5f, 2, 2.5f, 3, 4};
+// ---------- Einstellungen (sacred.ini) ----------
 
 void collect_modes() {
     DEVMODEW dm = {};
@@ -489,107 +520,179 @@ void collect_modes() {
 
 std::wstring res_text(int w, int h) { return std::to_wstring(w) + L" x " + std::to_wstring(h); }
 
-std::wstring scale_text(float s) {
-    if (s <= 0) return L"Auto (fit)";
-    wchar_t buf[32];
-    swprintf(buf, 32, L"%gx", double(s));
-    return buf;
+// Füllt eine Auswahlliste; ein Wert, den sie nicht kennt (z. B. ui_scale = 1.25), wird ein eigener Eintrag.
+void fill_combo(int id, const std::vector<FieldChoice>& choices, const std::string& value) {
+    HWND combo = ctl(id);
+    std::vector<std::string>& values = g.combo_values[id];
+    values.clear();
+    SendMessageW(combo, CB_RESETCONTENT, 0, 0);
+    int sel = -1;
+    for (const FieldChoice& c : choices) {
+        SendMessageW(combo, CB_ADDSTRING, 0, LPARAM(c.label));
+        if (value == c.value) sel = int(values.size());
+        values.push_back(c.value);
+    }
+    if (sel < 0) {
+        SendMessageW(combo, CB_ADDSTRING, 0, LPARAM(from_utf8(value).c_str()));
+        sel = int(values.size());
+        values.push_back(value);
+    }
+    SendMessageW(combo, CB_SETCURSEL, WPARAM(sel), 0);
 }
 
-void show_settings(HWND dlg) {
-    const UiSettings& s = g.settings;
-    HWND res = GetDlgItem(dlg, IDC_RES);
-    SendMessageW(res, CB_RESETCONTENT, 0, 0);
-    for (const auto& m : g.modes) SendMessageW(res, CB_ADDSTRING, 0, LPARAM(res_text(m.first, m.second).c_str()));
-    SetWindowTextW(res, res_text(s.width, s.height).c_str());
-    HWND mode = GetDlgItem(dlg, IDC_MODE);
-    SendMessageW(mode, CB_RESETCONTENT, 0, 0);
-    for (const Choice& c : kModes) SendMessageW(mode, CB_ADDSTRING, 0, LPARAM(c.label));
-    SendMessageW(mode, CB_SETCURSEL, WPARAM(s.mode == WindowMode::Borderless ? 1 : s.mode == WindowMode::Exclusive ? 2 : 0), 0);
-    HWND rend = GetDlgItem(dlg, IDC_RENDERER);
-    SendMessageW(rend, CB_RESETCONTENT, 0, 0);
-    int rsel = 0;
-    for (int i = 0; i < 3; ++i) {
-        SendMessageW(rend, CB_ADDSTRING, 0, LPARAM(kRenderers[i].label));
-        if (s.renderer == kRenderers[i].key) rsel = i;
-    }
-    SendMessageW(rend, CB_SETCURSEL, WPARAM(rsel), 0);
-    HWND scale = GetDlgItem(dlg, IDC_SCALE);
-    SendMessageW(scale, CB_RESETCONTENT, 0, 0);
-    int ssel = -1, n = 0;
-    for (float f : kScales) {
-        const LRESULT i = SendMessageW(scale, CB_ADDSTRING, 0, LPARAM(scale_text(f).c_str()));
-        SendMessageW(scale, CB_SETITEMDATA, WPARAM(i), LPARAM(int(f * 100)));
-        if (f == s.ui_scale) ssel = n;
-        ++n;
-    }
-    if (ssel < 0) {  // anderer Wert aus sacred.ini (z. B. 1.25): als eigener Eintrag
-        const LRESULT i = SendMessageW(scale, CB_ADDSTRING, 0, LPARAM(scale_text(s.ui_scale).c_str()));
-        SendMessageW(scale, CB_SETITEMDATA, WPARAM(i), LPARAM(int(s.ui_scale * 100)));
-        ssel = int(i);
-    }
-    SendMessageW(scale, CB_SETCURSEL, WPARAM(ssel), 0);
-    CheckDlgButton(dlg, IDC_INTEGER, s.ui_integer ? BST_CHECKED : BST_UNCHECKED);
-    CheckDlgButton(dlg, IDC_VSYNC, s.vsync ? BST_CHECKED : BST_UNCHECKED);
-    CheckDlgButton(dlg, IDC_SKIP_INTRO, s.skip_intro ? BST_CHECKED : BST_UNCHECKED);
-    CheckDlgButton(dlg, IDC_ORIGINAL, s.original_mode ? BST_CHECKED : BST_UNCHECKED);
-    SetDlgItemTextW(dlg, IDC_MASTER, from_ansi(s.master_server).c_str());
-    SetDlgItemTextW(dlg, IDC_PLAYER, from_utf8(s.player_name).c_str());
-    SetDlgItemInt(dlg, IDC_NETPORT, UINT(s.net_port), FALSE);
+std::string combo_value(int id) {
+    const LRESULT sel = SendMessageW(ctl(id), CB_GETCURSEL, 0, 0);
+    const std::vector<std::string>& values = g.combo_values[id];
+    return sel >= 0 && size_t(sel) < values.size() ? values[size_t(sel)] : std::string();
 }
 
-// Liest die Anzeige aus dem Fenster. false mit Meldung bei ungültiger Auflösung.
+void show_settings() {
+    for (const IniControl& c : ini_controls()) {
+        const std::string value = ini_value(g.settings, c.key);
+        switch (c.field) {
+        case Field::Check: set_checked(c.id, value == "1"); break;
+        case Field::Choice: fill_combo(c.id, c.choices, value); break;
+        case Field::Resolution:
+            SendMessageW(ctl(c.id), CB_RESETCONTENT, 0, 0);
+            for (const auto& mode : g.modes)
+                SendMessageW(ctl(c.id), CB_ADDSTRING, 0, LPARAM(res_text(mode.first, mode.second).c_str()));
+            set_text(c.id, res_text(g.settings.width, g.settings.height));
+            break;
+        default: set_text(c.id, from_utf8(value)); break;
+        }
+    }
+}
+
+// Liest die Einstellungen aus dem Fenster. false mit Meldung, wenn die Engine einen Wert nicht annähme.
 bool read_settings(HWND dlg, UiSettings* out) {
     UiSettings s = g.settings;
-    std::string res;
-    to_ansi(item_text(dlg, IDC_RES), &res);
-    if (!parse_resolution(res, &s.width, &s.height)) {
-        show_error(dlg, L"The resolution \"" + item_text(dlg, IDC_RES) +
-                            L"\" is not valid. Use width x height, for example 1920 x 1080 (320 x 240 up to 16384 x 16384).");
-        return false;
+    for (const IniControl& c : ini_controls()) {
+        std::string value;
+        switch (c.field) {
+        case Field::Check: value = checked(c.id) ? "1" : "0"; break;
+        case Field::Choice: value = combo_value(c.id); break;
+        case Field::Resolution: {
+            int w = 0, h = 0;
+            if (!parse_resolution(narrow_utf8(text_of(c.id)), &w, &h)) {
+                show_page_of(c.id);
+                show_error(dlg, L"The resolution \"" + text_of(c.id) +
+                                    L"\" is not valid. Use width x height, for example 1920 x 1080 (320 x 240 up to 16384 x 16384).");
+                return false;
+            }
+            value = std::to_string(w) + "x" + std::to_string(h);
+            break;
+        }
+        default: value = narrow_utf8(trimmed(text_of(c.id))); break;
+        }
+        // "007" steht in der Datei als "7".
+        if (c.field == Field::Number && !value.empty() && value.size() < 9 &&
+            value.find_first_not_of("0123456789") == std::string::npos)
+            value = std::to_string(std::atoi(value.c_str()));
+        if (!set_ini_value(&s, c.key, value)) {
+            show_page_of(c.id);
+            std::wstring why;
+            if (c.field == Field::Number)
+                why = L"Use a number from " + std::to_wstring(c.lo) + L" to " + std::to_wstring(c.hi) + L".";
+            else if (std::string(c.key) == "master_server")
+                why = L"Use host:port, for example malura.de:26181, or leave it empty.";
+            else if (std::string(c.key) == "player_name")
+                why = L"At most 24 bytes, without # and ;.";
+            show_error(dlg, L"\"" + from_utf8(value) + L"\" is not a valid value for " + from_utf8(c.key) + L". " + why);
+            return false;
+        }
     }
-    const LRESULT mode = SendDlgItemMessageW(dlg, IDC_MODE, CB_GETCURSEL, 0, 0);
-    s.mode = mode == 1 ? WindowMode::Borderless : mode == 2 ? WindowMode::Exclusive : WindowMode::Windowed;
-    const LRESULT rend = SendDlgItemMessageW(dlg, IDC_RENDERER, CB_GETCURSEL, 0, 0);
-    s.renderer = kRenderers[rend >= 0 && rend < 3 ? rend : 0].key;
-    const LRESULT sc = SendDlgItemMessageW(dlg, IDC_SCALE, CB_GETCURSEL, 0, 0);
-    if (sc >= 0) s.ui_scale = float(SendDlgItemMessageW(dlg, IDC_SCALE, CB_GETITEMDATA, WPARAM(sc), 0)) / 100.0f;
-    s.ui_integer = IsDlgButtonChecked(dlg, IDC_INTEGER) == BST_CHECKED;
-    s.vsync = IsDlgButtonChecked(dlg, IDC_VSYNC) == BST_CHECKED;
-    s.skip_intro = IsDlgButtonChecked(dlg, IDC_SKIP_INTRO) == BST_CHECKED;
-    s.original_mode = IsDlgButtonChecked(dlg, IDC_ORIGINAL) == BST_CHECKED;
-    // Mehrspieler: dieselben Regeln wie beim Lesen von sacred.ini (parse_settings übergeht ungültige Werte).
-    const std::wstring wm = trimmed(item_text(dlg, IDC_MASTER)), wp = trimmed(item_text(dlg, IDC_PLAYER));
-    std::string master, port;
-    to_ansi(wm, &master);
-    to_ansi(item_text(dlg, IDC_NETPORT), &port);
-    const std::string player = narrow_utf8(wp);
-    const UiSettings net = parse_settings("master_server = " + master + "\nplayer_name = " + player + "\nnet_port = " + port + "\n",
-                                          UiSettings{});
-    if (net.master_server != master) {
-        show_error(dlg, L"The master server \"" + wm + L"\" is not valid. Use host:port, for example malura.de:26181, or leave it empty.");
-        return false;
-    }
-    if (net.player_name != player) {
-        show_error(dlg, L"The player name is too long (at most 24 bytes).");
-        return false;
-    }
-    if (std::to_string(net.net_port) != port) {
-        show_error(dlg, L"The port must be a number from 1 to 65535.");
-        return false;
-    }
-    s.master_server = net.master_server;
-    s.player_name = net.player_name;
-    s.net_port = net.net_port;
     *out = s;
     return true;
+}
+
+// ---------- Entwickler-Schalter (launcher.ini, Kommandozeile) ----------
+
+// Felder, die den Original-Modus verändern würden, sind in ihm ausgegraut.
+void apply_original_state() {
+    const bool original = checked(IDC_ORIGINAL);
+    for (const SwitchControl& c : switch_controls())
+        if (c.changes_original) EnableWindow(ctl(c.id), !original);
+}
+
+void show_switches() {
+    for (const SwitchControl& c : switch_controls()) {
+        const auto it = g.config.switches.find(c.name);
+        const std::string value = it == g.config.switches.end() ? std::string() : it->second;
+        if (c.field == Field::Check) {
+            set_checked(c.id, value == "1");
+        } else if (c.field == Field::Choice) {
+            std::string known;
+            for (const FieldChoice& f : c.choices)
+                if (value == f.value) known = value;
+            fill_combo(c.id, c.choices, known);
+        } else {
+            set_text(c.id, from_ansi(value));
+        }
+    }
+    set_text(IDC_DEV_EXTRA, from_ansi(g.config.args));
+}
+
+bool read_switches(HWND dlg, LauncherConfig* config) {
+    config->switches.clear();
+    for (const SwitchControl& c : switch_controls()) {
+        std::string raw, value, why;
+        bool readable = true;
+        if (c.field == Field::Check) raw = checked(c.id) ? "1" : "";
+        else if (c.field == Field::Choice) raw = combo_value(c.id);
+        else readable = to_ansi(text_of(c.id), &raw);
+        if (!readable) why = std::string(c.name) + " contains characters that cannot be passed to the engine.";
+        if (!readable || !check_switch_value(c, raw, &value, &why)) {
+            show_page_of(c.id);
+            show_error(dlg, from_utf8(why));
+            return false;
+        }
+        if (!value.empty()) config->switches[c.name] = value;
+    }
+    if (!to_ansi(text_of(IDC_DEV_EXTRA), &config->args)) {
+        show_page_of(IDC_DEV_EXTRA);
+        show_error(dlg, L"\"More switches\" contains characters that cannot be passed to the engine.");
+        return false;
+    }
+    return true;
+}
+
+void pick_file(HWND dlg, int id, bool save) {
+    wchar_t file[MAX_PATH] = {};
+    OPENFILENAMEW ofn = {};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = dlg;
+    ofn.lpstrFilter = save ? L"Bitmap (*.bmp)\0*.bmp\0All files\0*.*\0" : L"Text files (*.txt)\0*.txt\0All files\0*.*\0";
+    ofn.lpstrFile = file;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrDefExt = save ? L"bmp" : L"txt";
+    ofn.Flags = OFN_PATHMUSTEXIST | OFN_HIDEREADONLY | OFN_NOCHANGEDIR | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
+    if (save ? GetSaveFileNameW(&ofn) : GetOpenFileNameW(&ofn)) set_text(id, file);
+}
+
+// ---------- Mods-Ordner ----------
+
+std::string mods_dir_from(std::string field) {
+    while (field.size() > 3 && (field.back() == '\\' || field.back() == '/')) field.pop_back();
+    return field.empty() ? path_join(g.exe_dir, "mods") : field;
+}
+
+void check_mods_dir() {
+    std::string field;
+    if (!to_ansi(trimmed(text_of(IDC_MODS_DIR)), &field)) return;
+    const std::string dir = mods_dir_from(field);
+    if (dir == g.mods_dir) return;
+    g.mods_dir = dir;
+    g.mods = scan_mods(g.mods_dir);
+    fill_mods(0);
 }
 
 // ---------- Speichern, Spielen ----------
 
 bool save_all(HWND dlg) {
+    check_mods_dir();
     UiSettings s;
-    if (!read_settings(dlg, &s)) return false;
+    LauncherConfig config = g.config;
+    if (!read_settings(dlg, &s) || !read_switches(dlg, &config)) return false;
     if (!save_settings(g.settings_path, s)) {
         show_error(dlg, L"Could not write " + from_ansi(g.settings_path) + L".");
         return false;
@@ -600,14 +703,28 @@ bool save_all(HWND dlg) {
         show_error(dlg, from_utf8(err));
         return false;
     }
-    std::string game;
-    to_ansi(trimmed(item_text(dlg, IDC_GAME)), &game);
-    // Den Ordner nur merken, wenn er von der Vorgabe abweicht (sonst folgt der Launcher einem neuen Setup).
-    if (from_ansi(game) != default_game_dir()) g.config.game_dir = game;
-    g.config.close_on_play = IsDlgButtonChecked(dlg, IDC_CLOSE_ON_PLAY) == BST_CHECKED;
-    save_launcher_config(g.config_path, g.config);
+    std::string game, mods;
+    to_ansi(trimmed(text_of(IDC_GAME)), &game);
+    to_ansi(trimmed(text_of(IDC_MODS_DIR)), &mods);
+    // Die Ordner nur merken, wenn sie von der Vorgabe bzw. der Kommandozeile abweichen (sonst folgt der Launcher
+    // einem neuen Setup).
+    if (from_ansi(game) != default_game_dir()) config.game_dir = game;
+    if (g.args.mods.empty() || mods != g.args.mods) config.mods_dir = mods;
+    config.close_on_play = checked(IDC_CLOSE_ON_PLAY);
+    g.config = config;
+    if (!save_launcher_config(g.config_path, g.config)) {
+        show_error(dlg, L"Could not write " + from_ansi(g.config_path) + L".");
+        return false;
+    }
     g.dirty = false;
     return true;
+}
+
+// Argumente für die Engine nach dem Speichern.
+std::string play_arguments() {
+    std::string extra = developer_arguments(g.config.switches, g.settings.original_mode);
+    if (!g.config.args.empty()) extra += (extra.empty() ? "" : " ") + g.config.args;
+    return engine_arguments(g.game_dir, g.mods_dir, extra);
 }
 
 void play(HWND dlg) {
@@ -618,7 +735,7 @@ void play(HWND dlg) {
         return;
     }
     if (!save_all(dlg)) return;
-    const std::string cmd = "\"" + exe + "\" " + engine_arguments(g.game_dir, g.mods_dir, g.config.args);
+    const std::string cmd = "\"" + exe + "\" " + play_arguments();
     STARTUPINFOA si = {};
     si.cb = sizeof(si);
     if (quiet()) {
@@ -692,17 +809,17 @@ bool save_window_png(HWND hwnd, const std::string& path) {
 
 // ---------- Dialog ----------
 
-void init_list(HWND dlg) {
-    HWND lv = GetDlgItem(dlg, IDC_MODS);
+void init_list() {
+    HWND lv = ctl(IDC_MODS);
     ListView_SetExtendedListViewStyle(lv, LVS_EX_CHECKBOXES | LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
     struct Col {
         const wchar_t* title;
         int dlu;
     };
-    const Col cols[] = {{L"Name", 120}, {L"Version", 34}, {L"Author", 70}, {L"Status", 112}};
+    const Col cols[] = {{L"Name", 118}, {L"Version", 34}, {L"Author", 66}, {L"Status", 108}};
     for (int i = 0; i < 4; ++i) {
         RECT c = {0, 0, cols[i].dlu, 0};
-        MapDialogRect(dlg, &c);
+        MapDialogRect(g.pages[kTabMods], &c);
         LVCOLUMNW col = {};
         col.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
         col.pszText = const_cast<wchar_t*>(cols[i].title);
@@ -729,24 +846,79 @@ LRESULT on_custom_draw(NMLVCUSTOMDRAW* cd) {
     return CDRF_DODEFAULT;
 }
 
+// Reiter reichen alles an den Rahmen weiter, dort steht die ganze Behandlung.
+INT_PTR CALLBACK page_proc(HWND page, UINT msg, WPARAM wp, LPARAM lp) {
+    if (msg == WM_COMMAND || msg == WM_NOTIFY) {
+        SetWindowLongPtrW(page, DWLP_MSGRESULT, SendMessageW(g.dlg, msg, wp, lp));
+        return TRUE;
+    }
+    return FALSE;  // auch WM_INITDIALOG: kein Fokus
+}
+
+void create_pages(HWND dlg) {
+    HWND tabs = GetDlgItem(dlg, IDC_TABS);
+    for (int k = 0; k < kTabCount; ++k) {
+        TCITEMW item = {};
+        item.mask = TCIF_TEXT;
+        item.pszText = const_cast<wchar_t*>(kTabTitles[k]);
+        SendMessageW(tabs, TCM_INSERTITEMW, WPARAM(k), LPARAM(&item));
+    }
+    RECT area;
+    GetWindowRect(tabs, &area);
+    MapWindowPoints(nullptr, dlg, reinterpret_cast<POINT*>(&area), 2);
+    SendMessageW(tabs, TCM_ADJUSTRECT, FALSE, LPARAM(&area));
+    // Hintergrund der Reiterseiten (uxtheme.dll ab XP, ohne Themen bleibt das Grau des Dialogs).
+    using EnableTexture = HRESULT(WINAPI*)(HWND, DWORD);
+    HMODULE theme = LoadLibraryW(L"uxtheme.dll");
+    const EnableTexture texture =
+        theme ? reinterpret_cast<EnableTexture>(GetProcAddress(theme, "EnableThemeDialogTexture")) : nullptr;
+    for (int k = 0; k < kTabCount; ++k) {
+        g.pages[k] = CreateDialogParamW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(kPageIds[k]), dlg, page_proc, 0);
+        if (texture) texture(g.pages[k], 6 /* ETDT_ENABLETAB */);
+        // Über dem Reiterelement, sonst übermalt es die Seite.
+        SetWindowPos(g.pages[k], GetWindow(tabs, GW_HWNDPREV), area.left, area.top, area.right - area.left,
+                     area.bottom - area.top, SWP_NOACTIVATE);
+    }
+}
+
+// Änderung an einem Feld, das gespeichert wird?
+bool is_stored_field(int id) {
+    if (id == IDC_CLOSE_ON_PLAY || id == IDC_DEV_EXTRA) return true;
+    for (const IniControl& c : ini_controls())
+        if (c.id == id) return true;
+    for (const SwitchControl& c : switch_controls())
+        if (c.id == id) return true;
+    return false;
+}
+
 INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_INITDIALOG: {
+        g.dlg = dlg;
         SetWindowTextW(dlg, (std::wstring(kTitle) + L" " + from_ansi(RESACRED_VERSION)).c_str());
         use_own_icon(dlg);
-        init_list(dlg);
+        create_pages(dlg);
+        init_list();
         collect_modes();
-        show_settings(dlg);
-        CheckDlgButton(dlg, IDC_CLOSE_ON_PLAY, g.config.close_on_play ? BST_CHECKED : BST_UNCHECKED);
-        SetDlgItemTextW(dlg, IDC_GAME, default_game_dir().c_str());
+        g.filling = true;
+        show_settings();
+        show_switches();
+        set_checked(IDC_CLOSE_ON_PLAY, g.config.close_on_play);
+        set_text(IDC_GAME, default_game_dir());
+        set_text(IDC_MODS_DIR, from_ansi(g.args.mods.empty() ? g.config.mods_dir : g.args.mods));
+        g.filling = false;
+        apply_original_state();
         KillTimer(dlg, kTimerGameCheck);
+        KillTimer(dlg, kTimerModsDir);
         check_game(dlg);
         g.mods = scan_mods(g.mods_dir);
         if (!g.args.install.empty() && install_zip(dlg, g.args.install, true)) {
             std::string err;
             if (save_load_order(g.mods_dir, g.mods, &err)) g.dirty = false;
         }
-        fill_mods(dlg, g.args.select);
+        fill_mods(g.args.select);
+        const bool mods_wanted = !g.args.install.empty() || g.args.select > 0;
+        show_page(g.args.tab >= 0 ? g.args.tab : mods_wanted ? kTabMods : 0);
         g.dirty = false;
         if (!g.args.shot.empty()) SetTimer(dlg, kTimerShot, 800, nullptr);
         if (g.args.play) SetTimer(dlg, kTimerPlay, 500, nullptr);
@@ -760,7 +932,10 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == kTimerGameCheck) {
             KillTimer(dlg, kTimerGameCheck);
             check_game(dlg);
-            update_conflicts(dlg);
+            update_conflicts();
+        } else if (wp == kTimerModsDir) {
+            KillTimer(dlg, kTimerModsDir);
+            check_mods_dir();
         } else if (wp == kTimerShot) {
             KillTimer(dlg, kTimerShot);
             const bool ok = save_window_png(dlg, g.args.shot);
@@ -773,6 +948,8 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         return TRUE;
     case WM_NOTIFY: {
         const NMHDR* nm = reinterpret_cast<const NMHDR*>(lp);
+        if (nm->idFrom == IDC_TABS && nm->code == TCN_SELCHANGE)
+            show_page(int(SendMessageW(nm->hwndFrom, TCM_GETCURSEL, 0, 0)));
         if (nm->idFrom != IDC_MODS) break;
         if (nm->code == NM_CUSTOMDRAW) {
             SetWindowLongPtrW(dlg, DWLP_MSGRESULT, on_custom_draw(reinterpret_cast<NMLVCUSTOMDRAW*>(lp)));
@@ -788,51 +965,47 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
                     m.active = on;
                     g.dirty = true;
                     ListView_RedrawItems(nm->hwndFrom, lv->iItem, lv->iItem);
-                    update_conflicts(dlg);
+                    update_conflicts();
                 }
             }
             if ((lv->uChanged & LVIF_STATE) && ((lv->uNewState ^ lv->uOldState) & LVIS_SELECTED)) {
-                update_buttons(dlg);
-                update_description(dlg);
+                update_buttons();
+                update_description();
             }
         }
         break;
     }
-    case WM_COMMAND:
-        switch (LOWORD(wp)) {
+    case WM_COMMAND: {
+        const int id = LOWORD(wp), code = HIWORD(wp);
+        const bool changed = code == BN_CLICKED || code == EN_CHANGE || code == CBN_SELCHANGE || code == CBN_EDITCHANGE;
+        if (changed && !g.filling && is_stored_field(id)) {
+            g.dirty = true;
+            if (id == IDC_ORIGINAL) apply_original_state();
+            return TRUE;
+        }
+        switch (id) {
         case IDC_GAME:
-            if (HIWORD(wp) == EN_CHANGE) {
+        case IDC_MODS_DIR:
+            if (code == EN_CHANGE && !g.filling) {
                 g.dirty = true;
-                SetTimer(dlg, kTimerGameCheck, 400, nullptr);
+                SetTimer(dlg, id == IDC_GAME ? kTimerGameCheck : kTimerModsDir, 400, nullptr);
             }
             return TRUE;
-        case IDC_BROWSE: browse_game(dlg); return TRUE;
-        case IDC_UP: move_selected(dlg, -1); return TRUE;
-        case IDC_DOWN: move_selected(dlg, +1); return TRUE;
+        case IDC_BROWSE: browse_folder(dlg, IDC_GAME, L"Choose the folder where Sacred Gold is installed"); return TRUE;
+        case IDC_MODS_DIR_BROWSE: browse_folder(dlg, IDC_MODS_DIR, L"Choose the mods folder"); return TRUE;
+        case IDC_DEV_SCRIPT_BROWSE: pick_file(dlg, IDC_DEV_SCRIPT, false); return TRUE;
+        case IDC_DEV_SHOT_BROWSE: pick_file(dlg, IDC_DEV_SHOT, true); return TRUE;
+        case IDC_UP: move_selected(-1); return TRUE;
+        case IDC_DOWN: move_selected(+1); return TRUE;
         case IDC_INSTALL: pick_zip(dlg); return TRUE;
         case IDC_OPEN: open_mods_folder(dlg); return TRUE;
-        case IDC_REFRESH: reload_mods(dlg); return TRUE;
-        case IDC_RES:
-        case IDC_MODE:
-        case IDC_RENDERER:
-        case IDC_SCALE:
-            if (HIWORD(wp) == CBN_SELCHANGE || HIWORD(wp) == CBN_EDITCHANGE) g.dirty = true;
-            return TRUE;
-        case IDC_MASTER:
-        case IDC_PLAYER:
-        case IDC_NETPORT:
-            if (HIWORD(wp) == EN_CHANGE) g.dirty = true;
-            return TRUE;
-        case IDC_INTEGER:
-        case IDC_VSYNC:
-        case IDC_SKIP_INTRO:
-        case IDC_ORIGINAL:
-        case IDC_CLOSE_ON_PLAY: g.dirty = true; return TRUE;
+        case IDC_REFRESH: reload_mods(); return TRUE;
         case IDC_SAVE: save_all(dlg); return TRUE;
         case IDOK: play(dlg); return TRUE;
         case IDCANCEL: on_exit(dlg); return TRUE;
         }
         break;
+    }
     case WM_CLOSE:
         on_exit(dlg);
         return TRUE;
@@ -853,6 +1026,8 @@ Args parse_args() {
         else if (s == "-install" && more) a.install = __argv[++i];
         else if (s == "-shot" && more) a.shot = __argv[++i];
         else if (s == "-select" && more) a.select = std::atoi(__argv[++i]);
+        else if (s == "-tab" && more) a.tab = std::atoi(__argv[++i]);
+        else if (s == "-dump" && more) a.dump = __argv[++i];
         else if (s == "-quit") a.quit = true;
         else if (s == "-play") a.play = true;
         else if (s == "-background") _putenv("SACRED_BACKGROUND=1");  // core/background.h, auch für die Engine
@@ -868,19 +1043,33 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int) {
     using namespace sacred;
     using namespace sacred::launcher;
     CoInitialize(nullptr);
-    INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_LISTVIEW_CLASSES | ICC_STANDARD_CLASSES};
+    INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_LISTVIEW_CLASSES | ICC_TAB_CLASSES | ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&icc);
     g.args = parse_args();
     g.exe_dir = exe_directory();
-    g.mods_dir = g.args.mods.empty() ? path_join(g.exe_dir, "mods") : g.args.mods;
-    while (g.mods_dir.size() > 3 && (g.mods_dir.back() == '\\' || g.mods_dir.back() == '/')) g.mods_dir.pop_back();
     g.config_path = path_join(g.exe_dir, "launcher.ini");
     g.settings_path = default_settings_path();  // <Ordner der Exe>\sacred.ini, derselbe Ort wie bei der Engine
     load_launcher_config(g.config_path, &g.config);
     load_settings(g.settings_path, &g.settings);
+    g.mods_dir = mods_dir_from(g.args.mods.empty() ? g.config.mods_dir : g.args.mods);
 
     HWND dlg = CreateDialogParamW(inst, MAKEINTRESOURCEW(IDD_LAUNCHER), nullptr, dialog_proc, 0);
     if (!dlg) return 1;
+    if (!g.args.dump.empty()) {
+        // Prüflauf: wie "Save" und die Argumente von "Play", ohne Fenster auf dem Schirm.
+        bool ok = save_all(dlg);
+        if (ok) {
+            const std::string args = play_arguments();
+            try {
+                write_file(g.args.dump, std::vector<uint8_t>(args.begin(), args.end()));
+            } catch (const std::exception&) {
+                ok = false;
+            }
+        }
+        DestroyWindow(dlg);
+        CoUninitialize();
+        return ok ? 0 : 1;
+    }
     if (background_mode()) {
         // Wie platform/window.cpp: ohne Fokus anzeigen und ganz nach hinten, ein Spiel im Vordergrund bleibt ungestört.
         ShowWindow(dlg, SW_SHOWNOACTIVATE);
