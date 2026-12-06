@@ -10,6 +10,9 @@ set -u
 OUT=/out
 Xvfb :1 -screen 0 1024x768x24 -nolisten tcp >$OUT/xvfb.log 2>&1 &
 export DISPLAY=:1
+# Tongerät, das alles verwirft: ohne Tongerät legt DirectShow den Ton-Renderer nicht an (VFW_E_NO_AUDIO_HARDWARE),
+# und Sacred bricht die Filme ab (Logos nur rund 11 s schwarz statt 21 s, kein Intro).
+printf 'pcm.!default { type null }\nctl.!default { type hw card 0 }\n' >"$HOME/.asoundrc"
 sleep 1
 wineboot -i >$OUT/wineboot.log 2>&1
 winecfg -v ${WINVER:-winxp} >>$OUT/wineboot.log 2>&1

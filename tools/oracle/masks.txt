@@ -1,0 +1,10 @@
+# Masken für den Bildvergleich (tools/oracle_compare.py, docs/slice.md): Bereiche, die das Original nach der Uhr
+# animiert. Gemessen am Differenzbild zweier Orakel-Läufe (32-Pixel-Raster). Was hier ausgenommen ist, prüft der
+# Schritt des Plans auf anderem Weg (Zustand, Zeitpunkt, eigene Prüfpunkte mit Text).
+# <prüfpunkt> <x> <y> <breite> <höhe>
+# Hauptmenü: Glut im Kreis hinter den Einträgen pulsiert, Wasser und Lichtschimmer unten.
+p02-menu 352 256 320 288
+p02-menu 0 512 1024 256
+# Heldenwahl: Wasser unten, scheint auch durch den Kasten. Die Leerlaufbewegung der Figuren bleibt unter 0,3 %.
+p03-heldenwahl 0 512 1024 256
+p04-seraphim 0 512 1024 256

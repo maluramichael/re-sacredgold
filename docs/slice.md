@@ -6,15 +6,15 @@ Stand 06.12.2026. Gehört zu Schritt S0 in `docs/plan.md` (Karte 3407). Das Orak
 
 | Teil | Ort | Inhalt |
 |---|---|---|
-| Image | `tools/oracle/Dockerfile` | Debian trixie, Wine 10 (32 Bit), Xvfb, xdotool, ImageMagick, Mesa (Software-OpenGL), GStreamer i386; nur Debian-Pakete |
+| Image | `tools/oracle/Dockerfile` | Debian trixie, Wine 10 (32 Bit), Xvfb, xdotool, ImageMagick, Mesa (Software-OpenGL), GStreamer i386 mit plugins-ugly (ASF) und libav (WMV3, WMA); nur Debian-Pakete |
 | Lauf im Container | `tools/oracle/run.sh` | Xvfb 1024x768x24, frisches Wine-Präfix (Windows XP), Spiel auf tmpfs, `Sacred.exe` im virtuellen Desktop von Wine, Szenario abarbeiten |
 | Szenario | `tools/oracle/scenarios/*.txt` | Befehle `wait`, `shot`, `burst`, `move`, `click`, `rclick`, `key`, `type`, `live` |
 | Start von beast | `tools/oracle.ps1` | schickt Szenario und `run.sh` nach vault, startet den Container (`--memory 4g`, höchstens einer), holt das Ergebnis nach `.local/oracle/<name>/` |
-| Vergleich zweier Läufe | `tools/oracle_compare.py` | je Prüfpunkt Anteil abweichender Pixel (Abstand > 24 in einem Kanal) und mittlere Abweichung |
+| Vergleich zweier Bildreihen | `tools/oracle_compare.py`, `tools/oracle/masks.txt` | je Prüfpunkt Anteil abweichender Pixel (Abstand > 24 in einem Kanal) und mittlere Abweichung ohne die Masken; Schwelle 1 %, Serienbilder (`-NNN`) nur zur Anzeige |
 
 Einmalig auf vault (Arbeitsordner `~/re-sacredgold-oracle`): Spiel aus dem eigenen GOG-Installer entpacken, `docker run --rm -v "/tank/games/gog/sacred_gold:/src:ro" -v "$PWD/game:/out" re-sacredgold-oracle sh -c "cd /out && innoextract -q --language english -I app '/src/setup_sacred_gold_2.28_(17769).exe'"`, dann `pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/slice1.txt -Build`. Das Spiel liegt danach in `game/app` und wird im Container nur gelesen.
 
-Ein Lauf: `pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/slice1.txt`, Dauer rund 90 s (davon 65 s Szenario). Ergebnis: `pNN-*.png` und `log.txt` (Millisekunden seit dem Start von `Sacred.exe` je Befehl).
+Ein Lauf: `pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/slice1.txt`, Dauer rund 5 min (die Filme laufen ganz). Ergebnis: `pNN-*.png` und `log.txt` (Millisekunden seit dem Start von `Sacred.exe` je Befehl).
 
 ## Was Wine braucht (belegt am 06.12.2026)
 
@@ -22,6 +22,7 @@ Ein Lauf: `pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/slice1.t
 - **Schreibbare Spieldateien.** Sacred öffnet beim Start eines neuen Spiels `World/sectors.wldx` (64 MB) und `bin/TYPE_NPC_<Klasse>/DefPos.bin` mit `GENERIC_WRITE` (gemessen mit `WINEDEBUG=trace+file`). Liegen sie schreibgeschützt da, scheitert das Öffnen ohne Meldung, die Sektoren bleiben leer, und im Ladeschritt "Scripts" schreibt `0x49354A` (`or byte [eax+0x1e], 0x80`) an `0xFB5E`: `0x634C50` sucht die Zelle eines Punkts aus der Tabelle bei `[edi+0x370]` und gibt den Datenzeiger des Sektors (`+0x6C`, hier 0) plus 32 x Zellnummer zurück, ohne zu prüfen, ob der Sektor geladen ist. `run.sh` kopiert deshalb alle Dateien unter 16 MB und `sectors.wldx` nach tmpfs und legt für die großen Archive Verweise an.
 - Weitere Dateien, die das Original zum Schreiben öffnet: `DEBUG.LOG`, `ExpLog.LOG`, `GLOBAL.TXT`, `PAK/Models.tmp`, `Pak/Texture.TMP`. Sie entstehen im Container und gehen mit ihm weg.
 - **Reihenfolge in Verzeichnissen.** Wine reicht die Reihenfolge des Linux-Dateisystems an `FindFirstFile` weiter, NTFS liefert sortiert. `run.sh` legt den Baum so auf tmpfs an, dass er sortiert gelesen wird. Dass Sacred davon abhängt, ist nicht belegt; es kostet nichts und kommt dem Original näher.
+- **Tongerät für die Filme.** Ohne Tongerät legt DirectShow den Ton-Renderer nicht an (`CoCreateInstance` von CLSID_DSoundRender: `0x80040256`, VFW_E_NO_AUDIO_HARDWARE), und Sacred bricht jeden Film sofort ab. `run.sh` legt deshalb ein ALSA-Gerät vom Typ `null` an (verwirft allen Ton). Danach fehlte GStreamer noch der ASF-Demuxer ("missing a plug-in", `video/x-ms-asf`), der steckt in `gstreamer1.0-plugins-ugly`.
 - Keine Original-DLL wird ersetzt oder gepatcht, `Sacred.exe` bleibt unverändert.
 
 ## Prüfpunkte (Szenario `slice1.txt`)
@@ -30,12 +31,13 @@ Seraphim, Feldzug Ancaria, Schwierigkeit Bronze, Name wie vorgegeben ("Seraphim"
 
 | Prüfpunkt | Eingabe davor | Was zu sehen ist | belegt für |
 |---|---|---|---|
-| `p01-start-000` bis `-023` | Programmstart, alle 0,5 s (Abstand mit Aufnahme rund 0,5 bis 1 s) | rund 11 s schwarz, dann Ladebild mit Elfe, Logo und Balken (Schritt "TypeManager"), Hauptmenü ab rund 13 s | S1 |
-| `p02-menu` | 8 s warten | Hauptmenü der Addon-Ansicht: Ancaria Campaign, Underworld Campaign, Multiplayer, Options, Load Game, Extras, Quit; Version "2.28 ASE" unten rechts | S2 |
+| `p01-start-000` bis `-054` | Programmstart, je Sekunde ein Bild (mit Aufnahme 1,0 bis 1,5 s Abstand) | 0 bis 12 s schwarz; ASCARON-Film von 12,5 bis 25 s; OEM-Film ("Strategy First") von 25 bis 33 s; kurz schwarz; Ladebild mit Elfe, Logo und Balken (Schritt "TypeManager") bei 34,8 s; Hauptmenü ab rund 36 s | S1 |
+| `p02-menu` | 5 s warten (bei rund 75 s) | Hauptmenü der Addon-Ansicht: Ancaria Campaign, Underworld Campaign, Multiplayer, Options, Load Game, Extras, Quit; Version "2.28 ASE" unten rechts | S2 |
 | `p03-heldenwahl` | Klick (512, 288) "Ancaria Campaign" | Heldenwahl direkt (kein Zwischenmenü "neues Spiel/laden"): acht Figuren auf Felsen, alle dunkel, Kasten mit "Import", "Back", "Start Game" (aus) | S3, S4 |
 | `p04-seraphim` | Klick (215, 380) auf die Seraphim | Seraphim hell und animiert, Kasten mit Namensfeld "Seraphim", Schwierigkeit "Bronze" mit Pfeilen, "Start Game" an | S4 |
-| `p05-laden-000` bis `-009` | Klick (600, 714) "Start Game", alle 0,5 s | Ladebild mit Schrittnamen (u. a. "Scripts"), Wechsel ins Spiel; ein Intro-Film ist unter Wine nicht zu sehen | S5 |
-| `p06-traum` | 15 s warten | erste Spielszene: Seraphim in der Kapelle, Fenster "The Dream..." mit "OK" und "Skip Tutorial", HUD | S6 |
+| `p05-laden-000` bis `-009` | Klick (600, 714) "Start Game", alle 0,5 s | Ladebild mit Schrittnamen (u. a. "Scripts") | S5 |
+| `p05-intro-000` bis `-014` | alle 10 s | Intro (143 s), mit Balken oben und unten | S5 |
+| `p06-traum` | 25 s warten (bei rund 270 s) | erste Spielszene: Seraphim in der Kapelle, Fenster "The Dream..." mit "OK" und "Skip Tutorial", HUD | S6 |
 | `p07-tipp` | Klick (370, 625) "OK" | Tipp-Fenster "Welcome to Ancaria!" mit "OK" und "No more Tips" | S6 |
 | `p08-erste-schritte` | Klick (350, 462) "OK" | Tipp-Fenster "Introduction - First Steps" mit Bildern von Truhe und Figur, "?!" über der Figur unten links | S6 |
 | `p09-kapelle` | Klick (350, 448) "OK" | Kapelle ohne Fenster | S6 |
@@ -46,18 +48,18 @@ Zwei Läufe hintereinander (`slice1a`, `slice1b`), verglichen mit `tools/oracle_
 
 | Prüfpunkte | abweichende Pixel | mittlere Abweichung |
 |---|---|---|
-| `p01-start-000` bis `-022` (schwarz, Ladebild) | 0,00 % | 0,00 |
-| `p01-start-023` (erstes Menübild) | 0,74 % | 0,44 |
-| `p02-menu` | 3,10 % | 1,80 |
-| `p03-heldenwahl`, `p04-seraphim` | 1,70 %, 1,31 % | 1,22, 1,01 |
-| `p05-laden-000` bis `-009` | 0,00 bis 0,36 % | 0,00 bis 1,18 |
-| `p06-traum` bis `p09-kapelle` | 0,02 bis 0,07 % | 0,01 bis 0,04 |
+| `p02-menu` (2 Masken) | 0,00 % | 0,00 |
+| `p03-heldenwahl`, `p04-seraphim` (je 1 Maske) | 0,33 %, 0,15 % | 0,31, 0,08 |
+| `p05-laden-000` bis `-009` | 0,00 bis 0,96 % | 0,00 bis 0,38 |
+| `p06-traum` bis `p09-kapelle` | 0,01 bis 0,05 % | 0,01 bis 0,03 |
 
-Standbilder (Startfolge, Ladebild, Spielszene) sind gleich bis auf wenige Pixel. Menü und Heldenwahl weichen um 1,5 bis 3,4 % ab: Wasser, Lichtstrahlen und die Leerlaufbewegung der Figuren laufen nach der Uhr. Diese Stellen bekommen beim Vergleich mit der Engine Masken (S2, S4). Einzelbilder einer Serie, die auf einen Wechsel fallen (z. B. `p05-laden-005`), hängen am Takt und werden nur über den Zeitpunkt des Wechsels verglichen.
+`tools/oracle_compare.py` endet mit Exitcode 0. Ohne Masken lagen Menü und Heldenwahl bei 1,3 bis 3,4 %: das Pulsieren im Kreis des Hauptmenüs und das Wasser unten laufen nach der Uhr; die Leerlaufbewegung der Figuren bleibt unter 0,3 % und braucht keine Maske. Serienbilder (`p01-start-*`, `p05-intro-*`) werden nur angezeigt: In den Filmen liegen zwei Läufe um Bruchteile einer Sekunde auseinander (bis 50 % im Intro, 3 bis 4 % im OEM-Film); verglichen werden dort die Zeitpunkte der Wechsel aus `log.txt`. Die Masken nehmen im Menü auch die Einträge selbst aus (sie liegen im Kreis); deren Bild prüft S2 eigens.
 
 ## Offen
 
-- **Filme.** In den ersten rund 11 s bleibt der Schirm schwarz; dort spielt das Original die Logo-Filme (`docs/module-video.md`). Das Intro beim neuen Spiel ist ebenfalls nicht zu sehen. Ob DirectShow unter Wine die WMV-Dateien nicht dekodiert oder nur nicht zeigt, ist ungeklärt (S1, S5).
+- **Intro überspringen.** Im Orakel überspringen weder Esc noch Linksklick noch Leertaste das Intro (geprüft per xdotool mitten im Film). Ob das Original das Intro gar nicht überspringen lässt oder die Eingabe unter Wine während der Wiedergabe nicht ankommt, ist ungeklärt; an der Exe prüfen (S5). Die Engine überspringt bisher.
+- **Grenze des Orakels.** Das Bild entsteht über wined3d und Mesa llvmpipe, nicht über einen Windows-Treiber. Filterung, Rundung beim Mischen und die Farbtiefe können vom Original auf echter Hardware abweichen. Wo ein Vergleich daran scheitert, wird das an der Exe geklärt und hier vermerkt.
 - **Zustand aus dem Speicher.** Für S6 bis S10 (Position, Werte, Inventar) liest das Orakel später den Speicher von `Sacred.exe` (unter Wine ein Linux-Prozess, `/proc/<pid>/mem`), Adressen aus Ghidra.
 - **Farbtiefe.** Xvfb läuft mit 24 Bit, das Spiel wählt ohne `Settings.cfg` seine Vorgabe; welche Tiefe es intern nutzt, ist nicht geprüft. Ein Lauf mit 16 Bit (Xvfb `1024x768x16`, ohne virtuellen Desktop) zeigte dasselbe Menü; verglichen wurden die beiden nicht.
-- **Ton.** Im Container gibt es kein Tongerät; Musik und Geräusche des Originals werden nicht aufgenommen.
+- **Ton.** Das Tongerät im Container verwirft alles; Musik und Geräusche des Originals werden nicht aufgenommen. Möglich wäre ein ALSA-Gerät vom Typ `file`, das den Ton als WAV schreibt (für S2, Musik im Menü).
+- **Farbtiefe vor S2 festlegen:** das Original einmal über "Quit" beenden lassen, damit es `Settings.cfg` schreibt, und den Wert lesen.

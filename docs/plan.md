@@ -18,9 +18,9 @@ Sacred ist ein PC-Spiel mit Zeitgeber, Zufall und Fließkomma; Bilder lassen sic
 
 ## Orakel
 
-Das Original läuft nicht auf beast: Michael spielt dort, und `Sacred.exe` geht ins Vollbild und nimmt den Fokus. Geplant: `Sacred.exe` aus der GOG-Fassung 2.28 unter Wine in einem virtuellen X-Schirm (Xvfb, 1024x768x24) in einem eigenen Docker-Image auf vault (nur Debian-Pakete, Container mit `--rm`, nichts am Host installiert). Eingaben per `xdotool`, Bilder per Bildschirmabzug, Zustand aus dem Prozessspeicher. Das Ergebnis eines Laufs liegt unter `.local/oracle/<prüfpunkt>/` (Bild, Zustand, Zeitstempel), die Prüfpunkte und was sie belegen in `docs/slice.md`.
+Das Original läuft nicht auf beast: Michael spielt dort, und `Sacred.exe` geht ins Vollbild und nimmt den Fokus. Stattdessen läuft `Sacred.exe` aus der GOG-Fassung 2.28 unter Wine in einem virtuellen X-Schirm (Xvfb, 1024x768x24) in einem eigenen Docker-Image auf vault (nur Debian-Pakete, Container mit `--rm`, nichts am Host installiert). Eingaben per `xdotool`, Bilder per Bildschirmabzug, später Zustand aus dem Prozessspeicher. Ein Lauf legt seine Bilder und Zeitstempel unter `.local/oracle/<lauf>/` ab; Aufbau, Prüfpunkte und Fallen in `docs/slice.md`.
 
-Rückfall, falls das Original unter Wine nicht brauchbar läuft: Bilder aus `.local/refs` (GOG-, Steam- und Handbuchbilder, YouTube-Aufnahmen per ffmpeg auf Prüfpunkte geschnitten) und Ghidra für Takte und Layout, dazu Läufe auf dem XP-Rechner usagi, sobald er wieder erreichbar ist (`xpctl`, mit Lock).
+Grenze: Das Bild entsteht über wined3d und Mesa, nicht über einen Windows-Treiber. Wo das stört, entscheidet die Exe in Ghidra. Der XP-Rechner usagi ist in der Werkstatt und fällt als zweite Quelle vorerst weg.
 
 ## Schritte: Slice 1 in Spielreihenfolge
 
@@ -28,8 +28,8 @@ Held des Slice: Seraphim im Feldzug Ancaria (Sacred), Schwierigkeit Bronze. Reih
 
 | Nr | Schritt | Fertig, wenn | Stand |
 |---|---|---|---|
-| S0 | Orakel: Original unsichtbar starten, feste Eingaben, Prüfpunkte, `docs/slice.md` | Prüfpunkte vom Programmstart bis zur ersten Spielszene reproduzierbar abgelegt, zwei Läufe gleich bis auf die Masken | offen |
-| S1 | Programmstart: Logos (ASCARON, OEM-Film), Übergang ins Hauptmenü | Bildfolge und Dauer gleich dem Orakel, Überspringen wie im Original | vorhanden, ungeprüft (Filme über DirectShow, Abfolge an der Exe belegt) |
+| S0 | Orakel: Original unsichtbar starten, feste Eingaben, Prüfpunkte, `docs/slice.md` | Prüfpunkte vom Programmstart bis zur ersten Spielszene reproduzierbar abgelegt, zwei Läufe gleich bis auf die Masken | fertig (06.12.2026): `tools/oracle.ps1` mit Szenario `slice1.txt`, 9 Prüfpunkte vom Start bis in die Kapelle samt Logo-Filmen und Intro, zwei Läufe mit Masken 0,00 bis 0,96 % (`docs/slice.md`); offen für spätere Schritte: Zustand aus dem Speicher, Ton aufnehmen, Intro überspringen |
+| S1 | Programmstart: Logos (ASCARON, OEM-Film), Übergang ins Hauptmenü | Bildfolge und Dauer gleich dem Orakel, Überspringen wie im Original | vorhanden, ungeprüft (Filme über DirectShow, Abfolge an der Exe belegt); Orakel: 12 s schwarz, ASCARON 12,5 bis 25 s, OEM 25 bis 33 s, Ladebild 34,8 s, Menü ab 36 s |
 | S2 | Hauptmenü mit Musik, Optionen, Abspann | Bild gleich je Untermenü, gleiche Musik zur gleichen Zeit, Knöpfe ab demselben Zeitpunkt klickbar, Optionen mit allen Kästen des Originals | vorhanden, ungeprüft; bekannt anders: sofort klickbar, vier Optionskästen fehlen, Ränder |
 | S3 | Einzelspieler: Feldzug wählen, neues Spiel oder Held laden | Bilder und Ablauf der Untermenüs gleich | vorhanden, ungeprüft (Untermenüs, kein "Spiel laden") |
 | S4 | Heldenwahl und -erstellung: Klasse, Name, Schwierigkeit | jedes Bild gleich, Figuren mit Ausrüstung, gleiche Eingaberegeln für den Namen | vorhanden, ungeprüft; bekannt anders: Ausrüstung an den Figuren fehlt, Werteband eigene Ergänzung, Namenslänge geraten |
