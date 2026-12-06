@@ -81,8 +81,6 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
     const float depth_scale = world_depth ? 8000.0f : 4000.0f;
     r.set_filter(TextureFilter::Linear);
     r.set_alpha_test(true, 0x40);
-    // Die Modelltexturen wiederholen sich (UVs außerhalb 0..1); sie liegen als eigene Texturen, nicht auf Seiten.
-    r.set_wrap(true);
     for (size_t pi = 0; pi < model_.passes.size(); ++pi) {
         const GrnPass& pass = model_.passes[pi];
         const GrnMaterial* mat = pass.material >= 0 ? &model_.materials[size_t(pass.material)] : nullptr;
@@ -94,6 +92,10 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
         }
         const int use = texture_override >= 0 ? texture_override : ti >= 0 ? ti : texture_fallback;
         const TexRef* tr = use >= 0 ? pages.get(uint32_t(use), false) : nullptr;
+        // Modelltexturen wiederholen sich (UVs außerhalb 0..1). Nicht auf einer Seitentextur und nicht bei Größen,
+        // die keine Zweierpotenz sind (BOTTLE.TGA 160 x 128): ältere Karten füllen die auf, dann liefe es ins Leere.
+        r.set_wrap(tr && tr->su == 1.0f && tr->sv == 1.0f && (tr->width & (tr->width - 1)) == 0 &&
+                   (tr->height & (tr->height - 1)) == 0);
         const GrnMesh& mesh = model_.meshes[pass.mesh];
         const std::vector<Vec3>& pos = skinned_[pass.mesh].positions;
         const std::vector<Mat34>& mats = skinned_[pass.mesh].matrices;

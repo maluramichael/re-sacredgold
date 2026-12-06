@@ -31,7 +31,7 @@ Kopf 0x100, belegt: `6050, 100, 100, -18432, 112152` (world_sectors_all, Werte w
 | `+0x2C u16[8]` | Kennungen der acht Nachbarn | gelesen, nicht geprüft |
 | `+0x6C u32` | Zahl der Lagenköpfe im dritten Abschnitt | belegt über die Lagenprüfung |
 | `+0xEC`, `+0xF0`, `+0x108` | Offset in wldx, gepackte Größe, entpackte Größe | belegt: alle 6.050 Blöcke entpacken genau auf `+0x108` |
-| `+0x1D8 u8`, `+0x2C0 u8`, `+0x2D8 u32` | Natur, Gebiet, Musik | gelesen, nicht benutzt |
+| `+0x1D8 u8`, `+0x2C0 u8`, `+0x2D8 u32` | Natur, Gebiet, Musik | Natur und Musik wählen die Gebietsmusik (`flow/soundtrack.h`, `module-audio.md` "Gebietsmusik"); Gebiet gelesen, nicht benutzt |
 | `+0x2E0 u8`, `+0x2E1 u8` | Flüssigkeitsmaterial der Zellen `WATERA` (0x90) und `WATERB` (0xA0) | benutzt für die Oberflächen (docs/re/liquids.md "Which material a cell takes") |
 
 ### sectors.wldx (WLD v5)

@@ -99,6 +99,7 @@ private:
     bool ambient_ = true;     // Phase: Atmosphäre oder Gebietsmusik
     double timer_ = 0;        // 0xB7B8
     double control_ = 0;      // Rest der Skriptsteuerung in Sekunden, 0: keine
+    int sector_ = -1;         // zuletzt gemeldeter Sektor (y * 100 + x), -1: noch keiner
     uint32_t area_ = 0;       // Musik und Natur des letzten Sektors mit Musik
     uint8_t nature_ = 0;
 };

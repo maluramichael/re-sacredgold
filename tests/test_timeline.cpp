@@ -74,16 +74,17 @@ game::MusicRequest track(const char* name, bool jingle = false) {
 }
 
 // Der Sektor des Helden, wie ihn die Hauptschleife meldet: Musik und Natur.
-SectorKey place(uint32_t music, uint8_t nature) {
+SectorKey place(int x, uint32_t music, uint8_t nature) {
     SectorKey k;
+    k.x = x;
     k.music = music;
     k.nature = nature;
     return k;
 }
-const SectorKey kChapel = place(6560, 0x40);   // Startsektor 50,39: MUSIC_WOOD01 auf Wald
-const SectorKey kVillage = place(6550, 0x40);  // MUSIC_VILLAGE01, ebenfalls Wald
-const SectorKey kDesert = place(6510, 0x10);   // MUSIC_DESERT01 auf Sand
-const SectorKey kSilent = place(0, 0x40);      // Sektor ohne Musik
+const SectorKey kChapel = place(1, 6560, 0x40);   // Startsektor 50,39: MUSIC_WOOD01 auf Wald
+const SectorKey kVillage = place(2, 6550, 0x40);  // MUSIC_VILLAGE01, ebenfalls Wald
+const SectorKey kDesert = place(3, 6510, 0x10);   // MUSIC_DESERT01 auf Sand
+const SectorKey kSilent = place(4, 0, 0x40);      // Sektor ohne Musik
 
 // Die Sitzung ohne Fenster: Aufträge ausführen wie handle_requests, Bilder laufen lassen wie die Hauptschleife.
 struct Stage {
@@ -186,10 +187,13 @@ SACRED_TEST(timeline_sector_change) {
     s.run(0.05);
     check(s.out.heard() == "MUSIC_WOOD01 MUSIC_VILLAGE01", "in der Musikphase Blende auf die Musik des neuen Sektors");
     s.at = kChapel;
-    s.run(3);
-    check(s.sound.music() == "MUSIC_VILLAGE01", "während der Blende wartet die Musikphase (0x6824E6)");
-    s.run(5);
-    check(s.sound.music() == "MUSIC_WOOD01", "danach blendet sie zurück");
+    s.run(8);
+    check(s.sound.music() == "MUSIC_VILLAGE01", "ein Sektorwechsel in der Blende verfällt in der Musikphase");
+    s.at = kSilent;
+    s.run(0.05);
+    s.at = kChapel;
+    s.run(0.05);
+    check(s.sound.music() == "MUSIC_WOOD01", "beim nächsten Wechsel nach der Blende gilt wieder der Sektor");
 }
 
 SACRED_TEST(timeline_script_music) {
@@ -202,7 +206,11 @@ SACRED_TEST(timeline_script_music) {
     s.sound.request(hold);
     s.sound.request(track("MUSIC_FIGHT01"));
     s.run(8);
-    check(s.out.heard() == "MUSIC_FIGHT01", "unter Skriptsteuerung bleibt das Stück des Skripts");
+    s.at = kDesert;
+    s.run(0.05);
+    check(s.out.heard() == "MUSIC_FIGHT01", "unter Skriptsteuerung bleibt das Stück des Skripts, auch beim Sektorwechsel");
+    s.at = kChapel;
+    s.run(0.05);
     s.sound.request(release);
     check(s.sound.music() == "ATMO_WOOD", "zurückgegeben: die Atmosphäre des Orts");
     s.sound.request(hold);
@@ -235,6 +243,20 @@ SACRED_TEST(timeline_skip) {
     s.run(2);
     check(s.out.heard() == "ATMO_WOOD" && close_to(s.out.position("ATMO_WOOD"), s.scene),
           "danach stehen Ton und Bild an derselben Stelle");
+}
+
+// Der Film beim Betreten der Kapelle kommt nach dem ersten Spielbild: danach blendet das Stück weiter ein.
+SACRED_TEST(timeline_movie_in_fade) {
+    Stage s;
+    s.into_game();
+    s.run(0.05);
+    s.flow.game_movies({3});
+    s.jumps();
+    s.flow.movies_finished();
+    s.jumps();
+    check(s.out.heard() == "ATMO_WOOD" && s.out.volume("ATMO_WOOD") < 0.02, "die angefangene Blende geht weiter");
+    s.run(8);
+    check(close_to(s.out.volume("ATMO_WOOD"), 0.5), "bis zum Regler");
 }
 
 SACRED_TEST(timeline_load) {
@@ -297,7 +319,10 @@ SACRED_TEST(timeline_50_and_60_hz) {
         const std::string at = " bei " + std::to_string(int(hz)) + " Hz";
         check(close_to(s.scene, 5.0, 1e-6), "5 s Spielzeit" + at);
         check(close_to(s.out.position("JINGLE_DANGER01"), s.scene - 3.0), "Ton und Bild an derselben Stelle" + at);
-        check(s.sound.music() == "ATMO_WOOD", "ohne Steuerung holt der Ort den Strom sofort zurück" + at);
+        check(s.sound.music() == "MUSIC_FIGHT01", "ohne Steuerung bleibt das Stück bis zum Sektorwechsel" + at);
+        s.at = kDesert;
+        s.run(0.05, hz);
+        check(s.sound.music() == "ATMO_DESERT", "dann gilt wieder der Ort" + at);
     }
 }
 

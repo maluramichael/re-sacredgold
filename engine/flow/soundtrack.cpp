@@ -108,14 +108,19 @@ bool Soundtrack::to_ambient() {
 void Soundtrack::update(double dt, const SectorKey* sector) {
     if (!in_game_) return;
     if (control_ > 0) control_ = (std::max)(0.0, control_ - dt);
-    // Das Weltbild meldet Musik und Natur nur für Sektoren mit Musik (0x62691D); ohne bleibt der letzte Stand.
-    if (sector && sector->music) {
-        area_ = sector->music;
-        nature_ = sector->nature;
-        if (area_holds_ambient(area_)) ambient_ = true;
-        if (control_ <= 0) {  // 0x6824A2 bis 0x68252B
-            if (ambient_) to_ambient();
-            else if (!fading() && !(out_ && jingle_ && out_->playing(jingle_))) to_area_music();
+    // Das Weltbild meldet den Sektor nur, wenn er wechselt (0x62AC15), und nur mit Musik (0x62691D): ohne bleibt der
+    // letzte Stand. Was in diesem Augenblick nicht geht (Blende, Jingle), wird nicht nachgeholt.
+    const int at = sector ? sector->y * kSectorGrid + sector->x : -1;
+    if (at != sector_) {
+        sector_ = at;
+        if (sector && sector->music) {
+            area_ = sector->music;
+            nature_ = sector->nature;
+            if (area_holds_ambient(area_)) ambient_ = true;
+            if (control_ <= 0) {  // 0x6824A2 bis 0x68252B
+                if (ambient_) to_ambient();
+                else if (!fading() && !(out_ && jingle_ && out_->playing(jingle_))) to_area_music();
+            }
         }
     }
     // Wechsel zwischen Atmosphäre und Gebietsmusik (0x69BD00 bis 0x69BDF4). Die Uhr steht im Original in der
@@ -232,6 +237,7 @@ void Soundtrack::reset() {
     ambient_ = true;
     timer_ = 0;
     control_ = 0;
+    sector_ = -1;
     area_ = 0;
     nature_ = 0;
 }
@@ -259,7 +265,7 @@ void Soundtrack::follow(const FlowRequest& r) {
             now_ = Stream();
             in_game_ = true;
         } else if (!now_.track.empty() && !now_.handle) {  // nach einem Film im Spiel
-            open(now_, target(now_.track));
+            open(now_, now_.level);  // eine angefangene Blende geht weiter
         }
         break;
     case FlowRequest::Kind::PlayMovies:  // der Film bringt seinen Ton mit

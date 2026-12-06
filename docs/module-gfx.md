@@ -60,7 +60,7 @@ Gemeinsame Regeln beider Pfade (Kopf von `soft_renderer.h`):
 
 ## Wiederholte Texturkoordinaten
 
-`Renderer::set_wrap` schaltet für `draw_triangles` von "am Rand festhalten" auf "wiederholen" (D3D9 `D3DTADDRESS_WRAP`, Software modulo). `scene::SceneModel::draw` braucht das: in `chest.grn` liegen die Texturkoordinaten des zweiten Netzdurchgangs bei v -0,99 bis -0,36 (gemessen 07.12.2026); festgehalten war der Truhendeckel eine einfarbige Fläche aus der Randzeile von `CHEST02.TGA`, wiederholt sieht er aus wie in `p09-kapelle`. Der eigene Modellrasterer (`model/raster.cpp`) wiederholt schon immer. Tests `gfx_soft_wrap`, `gfx_d3d9_readback`.
+`Renderer::set_wrap` schaltet für `draw_triangles` von "am Rand festhalten" auf "wiederholen" (D3D9 `D3DTADDRESS_WRAP`, Software modulo). `scene::SceneModel::draw` braucht das: in `chest.grn` liegen die Texturkoordinaten des zweiten Netzdurchgangs bei v -0,99 bis -0,36 (gemessen 07.12.2026); festgehalten war der Truhendeckel eine einfarbige Fläche aus der Randzeile von `CHEST02.TGA`, wiederholt sieht er aus wie in `p09-kapelle`. Der eigene Modellrasterer (`model/raster.cpp`) wiederholt schon immer. Wiederholt wird nur bei eigener Textur mit Zweierpotenzen als Maßen: von den 25.536 Bildern in `texture.pak` und `texture03.pak` sind 4 keine (darunter `BOTTLE.TGA`, 160 x 128), und Karten ohne solche Größen füllen auf. Tests `gfx_soft_wrap`, `gfx_d3d9_readback`.
 
 ## Auflösungsmodus (Plan für Meilenstein 14)
 
