@@ -60,8 +60,9 @@ public:
     void update(double now);
     // Nach dem Laden: Figuren anlegen, Spieler stellen sich neben den Startpunkt.
     void enter_game(game::GameSession& s, scene::ActorModels& models, TextureLookup& lookup, scene::TexturePages& pages);
-    // Je Spielbild: eigene Lage senden, die anderen als Objekte der Welt anfügen.
-    void game_frame(game::GameSession& s, double now, double dt, const game::View& v,
+    // Je Spielbild: eigene Lage senden, die anderen als Objekte der Welt anfügen. now: Wanduhr des Netzes,
+    // picture: Zeit des Bildes (Alter der Modelle).
+    void game_frame(game::GameSession& s, double now, double picture, double dt, const game::View& v,
                     std::vector<scene::SceneObject>& objects);
     // Namen über den Köpfen, Chat, Zustand (nach dem Zeichnen der Welt).
     void draw_overlay(Renderer& r, Ui& ui, const UiScale& us, game::GameSession& s, const game::View& v, double now);

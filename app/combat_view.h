@@ -10,9 +10,12 @@
 
 namespace sacred {
 
-class AudioDevice;
 class SoundBank;
 class Ui;
+
+namespace flow {
+class Soundtrack;
+}
 
 namespace game {
 class GameSession;
@@ -26,9 +29,9 @@ public:
     uint32_t pick(game::GameSession& s, const std::vector<scene::ActorHit>& hits, const game::View& v, float mx,
                   float my) const;
     // Spielt die Ereignisse des Bildes: Tonprofil und Gruppe, Platz rand() & 7 wie das Original (0x4261D0),
-    // Lautstärke nach Abstand zum Helden, Seite nach der Lage im Bild. Ohne Gerät werden sie nur verworfen.
-    void play(game::GameSession& s, const std::vector<game::CombatEvent>& events, const game::View& v, AudioDevice* dev,
-              SoundBank* bank);
+    // Lautstärke nach Abstand zum Helden, Seite nach der Lage im Bild. Ohne Tonbank werden sie nur verworfen.
+    void play(game::GameSession& s, const std::vector<game::CombatEvent>& events, const game::View& v,
+              flow::Soundtrack& out, const SoundBank* bank);
     // Schadenszahlen über den Köpfen (gelb: Schaden des Helden, rot: Schaden am Helden).
     void draw(Ui& ui, const game::GameSession& s, const game::View& v) const;
 

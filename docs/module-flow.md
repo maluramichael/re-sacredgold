@@ -62,7 +62,7 @@ Belegt: Seraphim in 14 Schritten, 0,14 bis 0,20 s für die Sitzung; 26 Modelle u
 | 51 | `FillSector` | Zufallsfüllung, siehe unten | übernommen, docs/re/spawning.md "FillSector" |
 | 100 | `SpawnValues` | Dichte, niedrigste und höchste Stufe je Sektor (Zustand) | übernommen |
 | 115 | `MakeGroup` | Ausrüstungsregeln des laufenden Enter gesammelt, vor jedem Enter geleert (für das Paket rules) | übernommen |
-| 127, 128 | `PlayMusic`, `PlayJingle` | Auftrag an den Ton (Name ohne `SOUND_FX_` über die Musiktabelle, sonst Kennung), Musik in Schleife | übernommen; Namen der Operanden vermutet |
+| 127, 128 | `PlayMusic`, `PlayJingle` | Auftrag an den Ton (Name ohne `SOUND_FX_` über die Musiktabelle, sonst Kennung), Musik in Schleife; das letzte `PlayMusic` gehört zum Stand und läuft nach Laden und Filmen weiter (`flow/soundtrack.h`) | übernommen; Namen der Operanden vermutet |
 | 132 | `InfoPlayer` | Modus 23 Intro, 24/25 Unterwelt, 100 bis 103 Akte 1 bis 4: Filmauftrag an den Ablauf | übernommen, docs/module-video.md |
 | 120 | `GameEnd` | Abspannfilm | übernommen |
 | 17, 18 | `AddExp`, `AddGold` | nur Zustand (Summen) | |

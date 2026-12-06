@@ -63,6 +63,7 @@ struct HostSnapshot {
     std::map<int32_t, script::QuestEvent> quest_states;
     std::map<int, SpawnValues> spawn_values;
     std::vector<GroupRule> rules;
+    MusicRequest music;  // laufende Dauermusik (letztes PlayMusic), leer: keine
 };
 
 struct HostStats {
@@ -119,6 +120,8 @@ public:
     bool has_start() const { return start_found_; }
     CellPos start() const { return start_; }
     std::vector<MusicRequest> take_music();
+    // Die Dauermusik, die zum Stand gehört: das letzte PlayMusic, auch wenn der Auftrag schon abgeholt ist.
+    const MusicRequest& music() const { return playing_; }
     std::vector<int> take_movies();            // Nummern wie MovieCue (engine/video/movie_table.h)
     std::vector<std::string> take_sounds();
     bool take_hero_teleport(CellPos& out);
@@ -132,7 +135,7 @@ public:
     const HostStats& stats() const { return stats_; }
 
     // Spielstand (savegame.h): Zustand lesen und zurückspielen; Aufträge für Musik, Filme, Töne und ein anstehender
-    // Teleport des Helden gehören nicht dazu und werden verworfen.
+    // Teleport des Helden gehören nicht dazu und werden verworfen. Die laufende Musik (music) gehört zum Zustand.
     HostSnapshot snapshot() const;
     void restore(HostSnapshot s);
 
@@ -156,6 +159,7 @@ private:
     bool hero_teleport_ = false;
     CellPos hero_target_;
     std::vector<MusicRequest> music_;
+    MusicRequest playing_;
     std::vector<int> movies_;
     std::vector<std::string> sounds_;
     std::map<int32_t, std::vector<std::pair<int32_t, std::string>>> log_;

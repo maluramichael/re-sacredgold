@@ -324,6 +324,7 @@ void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
         }
         if (const Operand* n = r.find(0x0B)) m.id = uint32_t(n->v[0]);
         music_.push_back(m);
+        if (!m.jingle && (!m.name.empty() || m.id)) playing_ = m;
         break;
     }
     case 132: {  // InfoPlayer: 0B Art. Filme laut OpenSacred (docs/module-video.md): 23 Intro, 24/25 Underworld,
@@ -540,6 +541,7 @@ HostSnapshot GameScriptHost::snapshot() const {
     h.quest_states = quest_states_;
     h.spawn_values = spawn_values_;
     h.rules = rules_;
+    h.music = playing_;
     return h;
 }
 
@@ -556,6 +558,7 @@ void GameScriptHost::restore(HostSnapshot s) {
     quest_states_ = std::move(s.quest_states);
     spawn_values_ = std::move(s.spawn_values);
     rules_ = std::move(s.rules);
+    playing_ = std::move(s.music);
     music_.clear();
     movies_.clear();
     sounds_.clear();

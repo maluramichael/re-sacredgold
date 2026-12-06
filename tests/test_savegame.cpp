@@ -25,6 +25,7 @@
 #include "gamedata/gamedata.h"
 #include "interact/interact_save.h"
 #include "interact/interaction.h"
+#include "script/interpreter.h"
 
 using namespace sacred;
 using sacred::test::check;
@@ -165,7 +166,53 @@ void fix_crc(std::vector<uint8_t>& b) {
     std::memcpy(b.data() + body + 8, &c, 4);
 }
 
+// Ein PlayMusic (Typ 127) bzw. PlayJingle (128) wie aus einem Skript.
+void script_music(game::GameSession& s, const char* name, uint16_t op = 127) {
+    script::Record rec;
+    rec.op = op;
+    script::Operand o;
+    o.tag = 0x01;
+    o.s = name;
+    rec.operands.push_back(o);
+    s.host().world_record(rec, script::CallContext());
+}
+
 }  // namespace
+
+// Die laufende Musik gehört zum Stand (Karte 3446 Befund 9); ältere Stände ohne Abschnitt MUSI laden weiter.
+SACRED_TEST_DATA(savegame_music) {
+    std::vector<uint8_t> buf;
+    {
+        Play p(game_dir);
+        std::printf("     Musik nach dem Laden der Sitzung: \"%s\" (%u)\n", p.s->host().music().name.c_str(),
+                    p.s->host().music().id);
+        script_music(*p.s, "MUSIC_WOOD02");
+        script_music(*p.s, "JINGLE_DANGER01", 128);
+        check(p.s->host().music().name == "MUSIC_WOOD02", "PlayMusic ist die laufende Musik, PlayJingle ändert sie nicht");
+        p.s->host().take_music();
+        check(p.s->host().music().name == "MUSIC_WOOD02", "auch nachdem der Auftrag abgeholt ist");
+        buf = game::save_session(*p.s);
+    }
+    Play q(game_dir);
+    std::string err;
+    script_music(*q.s, "MUSIC_FIGHT01");
+    check(game::load_session_state(*q.s, ByteView(buf.data(), buf.size()), &err) &&
+              q.s->host().music().name == "MUSIC_WOOD02",
+          "nach dem Laden gilt die Musik des Stands " + err);
+
+    // Stand von früher: derselbe Puffer ohne den Abschnitt MUSI.
+    const ByteView body = game::find_save_section(ByteView(buf.data(), buf.size()), game::save_tag('M', 'U', 'S', 'I'));
+    check(body.data != nullptr, "der Stand hat den Abschnitt MUSI");
+    if (!body.data) return;
+    std::vector<uint8_t> old = buf;
+    const size_t at = size_t(body.data - buf.data()) - 8;
+    old.erase(old.begin() + std::ptrdiff_t(at), old.begin() + std::ptrdiff_t(at + 8 + body.size));
+    fix_crc(old);
+    script_music(*q.s, "MUSIC_FIGHT02");  // steht für den Wunsch der frisch geladenen Sitzung
+    check(game::load_session_state(*q.s, ByteView(old.data(), old.size()), &err) &&
+              q.s->host().music().name == "MUSIC_FIGHT02",
+          "alter Stand lädt, die Musik der frischen Sitzung bleibt " + err);
+}
 
 SACRED_TEST(savegame_header_rejects) {
     // Ohne Spieldaten: Müll, zu kurze und falsche Köpfe werden abgewiesen, ohne zu stürzen.

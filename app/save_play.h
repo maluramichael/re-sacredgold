@@ -25,6 +25,11 @@ public:
     // Alle Sekunde ein Spielbild verkleinert merken; das nimmt der nächste Spielstand.
     bool wants_picture(double now) const { return now - picture_time_ > 1.0; }
     void take_picture(double now, const Image& frame);
+    // Beim Sprung in eine andere Sitzung: das gemerkte Bild gehört zur alten.
+    void forget_picture() {
+        picture_ = Image();
+        picture_time_ = -10;
+    }
     // slot -1: erster freier Platz. Ohne geladene Sitzung passiert nichts.
     void save(int slot, const std::string& name, const game::GameSession* s, const interact::Interaction* in);
     void erase(int slot);

@@ -23,6 +23,7 @@ constexpr uint32_t kTagScript = save_tag('S', 'C', 'R', 'P');
 constexpr uint32_t kTagHost = save_tag('H', 'O', 'S', 'T');
 constexpr uint32_t kTagBrain = save_tag('B', 'R', 'A', 'N');
 constexpr uint32_t kTagRunner = save_tag('S', 'E', 'C', 'T');
+constexpr uint32_t kTagMusic = save_tag('M', 'U', 'S', 'I');  // seit Karte 3475, fehlt in älteren Ständen
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 
 constexpr size_t kNameLimit = 256;
@@ -810,6 +811,8 @@ struct Staged {
     CreatureBrain::Snapshot brain;
     RunnerSnapshot runner;
     CombatSnapshot combat;
+    bool has_music = false;
+    MusicRequest music;
 };
 
 void append_section(SaveWriter& out, uint32_t tag, const SaveWriter& body) {
@@ -856,13 +859,17 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
         st.brain.look_acc = r.f64();
     } else if (tag == kTagRunner) {
         st.runner = read_runner(r);
+    } else if (tag == kTagMusic) {
+        st.has_music = true;
+        st.music.name = r.str();
+        st.music.id = r.u32();
     }
     r.expect_end();
 }
 
 bool is_core_tag(uint32_t t) {
     return t == kTagTime || t == kTagHero || t == kTagChar || t == kTagPop || t == kTagCombat || t == kTagScript ||
-           t == kTagHost || t == kTagBrain || t == kTagRunner;
+           t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic;
 }
 
 void apply(GameSession& s, Staged& st) {
@@ -871,6 +878,8 @@ void apply(GameSession& s, Staged& st) {
     s.character().restore(std::move(st.character));
     s.population().restore(std::move(st.creatures), std::move(st.objects), st.next_id);
     s.interpreter().restore(std::move(st.script));
+    // Ältere Stände kennen ihre Musik nicht: dann gilt die, die Startskript und Sektoren beim Laden verlangt haben.
+    st.host.music = st.has_music ? std::move(st.music) : s.host().music();
     s.host().restore(std::move(st.host));
     s.brain().restore(st.brain);
     s.sectors().restore(st.runner);
@@ -973,6 +982,12 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         write_host(w, s.host().snapshot());
         append_section(out, kTagHost, w);
+    }
+    {
+        SaveWriter w;
+        w.str(s.host().music().name);
+        w.u32(s.host().music().id);
+        append_section(out, kTagMusic, w);
     }
     {
         SaveWriter w;

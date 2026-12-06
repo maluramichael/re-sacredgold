@@ -68,7 +68,7 @@ base         core, platform, gfx, audio, video, net
 | `ui` | fonts, widgets built from the original's interface images, all menu screens (main menu, hero choice, options, saves window, in-game menu, loading), settings file |
 | `scene` | world drawing: terrain, sprites, models of creatures, the hero's equipment, texture pages, streaming |
 | `hud` | the bar, portrait, inventory, statistics, tooltips, mouse cursor |
-| `flow` | session states (logos, menu, loading, movie, game, in-game menu), test scripts, save files on disk |
+| `flow` | session states (logos, menu, loading, movie, game, in-game menu), the sound of the session (`soundtrack`), test scripts, save files on disk |
 
 ## Data flow of a frame
 
@@ -80,6 +80,19 @@ base         core, platform, gfx, audio, video, net
 ## Data flow of a new game and of a load
 
 New game: hero choice, `game::GameSession` loads in steps (data, script tree, start script, sectors), `interact` listens to the start script, `scene` preloads models. A load does the same with the seed and hero of the save, then writes the saved state over the fresh session (`interact::load_game`), without films.
+
+## Time and jumps
+
+One time source, one place for jumps (re-playbook handbook, section 28).
+
+- The main loop computes one `dt` per frame (`flow::frame_dt`: measured and capped at 0.1 s, or fixed 1/60 s with a test script or `-turbo`). Logic (`GameSession::update`, interaction, combat) and picture time (water, age of cached models) advance by that `dt` and never read a clock themselves. Picture time keeps running across sessions because cached models outlive them. The network, key repeat and load budgets use the wall clock on purpose.
+- Everything audible goes through `flow::Soundtrack`: music, jingles, voices, effects. The mixer runs on the sound card's clock and knows nothing about scenes.
+- Every scene change is a `FlowRequest` of `SessionFlow`: new game, load, leaving the game, start and end (or skip) of a movie. `GameShell::handle_requests` hands each one to `Soundtrack::follow`: sounds of the old scene stop, and entering the game plays the music of the state. Do not stop or start audio next to a state change; add the case there.
+- The current music is part of the state (`GameScriptHost::music`, saved in the `MUSI` section).
+- Fast forward (`-turbo`) is silent while the game runs; afterwards the music of the state plays again.
+- Movies are DirectShow graphs with their own clock for picture and sound; skipping closes the graph.
+
+`tests/test_timeline.cpp` covers skip, load, scene change, 50 and 60 Hz and fast forward with a sound double that reports positions.
 
 ## Original mode
 

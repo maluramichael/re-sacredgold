@@ -22,15 +22,14 @@
 #include "assets/texture.h"
 #include "assets/vfs.h"
 #include "audio/audio_device.h"
-#include "audio/music_table.h"
 #include "audio/sound_bank.h"
-#include "audio/stream.h"
 #include "core/file.h"
 #include "core/image.h"
 #include "core/log.h"
 #include "display.h"
 #include "flow/flow.h"
 #include "flow/script.h"
+#include "flow/soundtrack.h"
 #include "game/hero_character.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
@@ -122,7 +121,7 @@ private:
     void start_movies(const std::vector<int>& cues);
     void leave_game();
     bool loading_step();
-    void play_music(const game::MusicRequest& m);
+    void apply_start_teleport();
     bool locate(const flow::ScriptStep& s, float& x, float& y);
     void save_shots(const Image& capture);
     void log_fps(double now, double frame_ms);
@@ -155,11 +154,12 @@ private:
     bool prev_right_ = false, press_on_ui_ = false, game_cursor_ = false;
     void set_game_cursor(bool on);
 
-    // Ton
+    // Ton: alles, was klingt, geht durch soundtrack_ (flow/soundtrack.h); Sprünge meldet handle_requests.
     std::unique_ptr<AudioDevice> dev_;
     std::unique_ptr<SoundBank> bank_;
-    SoundHandle music_ = 0, voice_ = 0;
-    float music_volume_ = 0.8f;
+    std::unique_ptr<flow::SoundOutput> output_;
+    flow::Soundtrack soundtrack_;
+    SoundHandle voice_ = 0;
 
     // Filme
     std::unique_ptr<MovieScreen> movie_;
@@ -189,6 +189,8 @@ private:
     game::View view_;
     double zoom_base_ = 1;
     bool follow_ = true;
+    // Zeit des Bildes (Wasser, Haltedauer, Alter der Modelle): wächst mit demselben dt wie die Logik und läuft über
+    // Sitzungen weiter, weil die Modelle (actor_models_) die Sitzung überleben und nach ihrem Alter weichen.
     double game_time_ = 0;
     bool prev_left_ = false;
     double press_time_ = -1, reorder_ = 0;
@@ -206,6 +208,7 @@ private:
     KeyEdges keys_;
     bool prev_mouse_ = false;
     flow::ScriptFrame sf_;
+    const char* start_tp_ = nullptr;  // -tp CX,CY[,E]: einmal nach dem ersten Laden
 
     // Messung
     int frames_ = 0, total_frames_ = 0;
@@ -279,7 +282,7 @@ void GameShell::open_frontend() {
     item_pictures_ = std::make_unique<hud::ItemPictures>(*models_, *lookup_, *gd_);
     hud_.set_images(hud_images_.get());
     hud_.set_pictures(item_pictures_.get());
-    music_volume_ = float(settings_.music_volume) / 100.0f;
+    soundtrack_.set_music_volume(float(settings_.music_volume) / 100.0f);
 }
 
 void GameShell::set_game_cursor(bool on) {
@@ -296,30 +299,12 @@ void GameShell::open_audio() {
     try {
         bank_ = std::make_unique<SoundBank>(vfs_);
         dev_ = std::make_unique<AudioDevice>(window_->handle());  // im Hintergrundmodus stumm (core/background.h)
+        output_ = flow::device_output(*dev_, *bank_);
+        soundtrack_.set_output(output_.get());
     } catch (const std::exception& e) {
         log_line("Sitzung: Ton aus: %s", e.what());
         dev_.reset();
     }
-}
-
-void GameShell::play_music(const game::MusicRequest& m) {
-    if (!dev_ || !bank_) return;
-    uint32_t id = m.id;
-    if (!m.name.empty()) {
-        const uint32_t by_name = music_id(m.name);
-        if (by_name) id = by_name;
-    }
-    std::shared_ptr<PcmStream> s;
-    if (id >= kFirstMusicId && id <= kLastMusicId) s = bank_->open_music(id);
-    else if (!m.name.empty()) s = bank_->open_music(m.name);
-    if (!s) {
-        log_line("Skript: Musik %s (%u) nicht gefunden", m.name.c_str(), m.id);
-        return;
-    }
-    if (!m.jingle) dev_->mixer().stop(music_);
-    const SoundHandle h = dev_->play_stream(s, music_volume_, !m.jingle);
-    if (!m.jingle) music_ = h;
-    log_line("Skript: %s %s (%u)", m.jingle ? "Jingle" : "Musik", m.name.c_str(), id);
 }
 
 void GameShell::start_movies(const std::vector<int>& cues) {
@@ -341,7 +326,10 @@ void GameShell::start_movies(const std::vector<int>& cues) {
             movie_queue_.push_back(p);
     }
     movie_.reset();
-    if (movie_queue_.empty()) flow_.movies_finished();
+    if (movie_queue_.empty()) {
+        flow_.movies_finished();
+        if (flow_.state() == State::Menu) fe_->request_music();  // Film der Extras ließ sich nicht spielen
+    }
 }
 
 void GameShell::frame_movie() {
@@ -352,7 +340,7 @@ void GameShell::frame_movie() {
         movie_ = std::make_unique<MovieScreen>(*r_, *window_);
         movie_->set_enter_skips(!original_);
         std::string err;
-        if (!movie_->start(p, &err, MovieAudio::Device)) {
+        if (!movie_->start(p, &err, arg_flag("-mute") ? MovieAudio::Off : MovieAudio::Device)) {
             log_line("Film %s übersprungen: %s", p.c_str(), err.c_str());
             movie_.reset();
         } else {
@@ -427,24 +415,16 @@ void GameShell::handle_frontend_events() {
         case FrontendEvent::Kind::Quit: flow_.quit(); break;
         case FrontendEvent::Kind::PlayMusic:
             log_line("Musik: %s", e.name.c_str());
-            if (dev_ && bank_) {
-                dev_->mixer().stop(music_);
-                std::shared_ptr<PcmStream> s = bank_->open_music(e.name);
-                music_ = s ? dev_->play_stream(s, music_volume_, true) : 0;
-            }
+            soundtrack_.play_music(e.name);
             break;
-        case FrontendEvent::Kind::MusicVolume:
-            music_volume_ = e.value;
-            if (dev_) dev_->mixer().set_volume(music_, music_volume_);
+        case FrontendEvent::Kind::MusicVolume: soundtrack_.set_music_volume(e.value); break;
+        case FrontendEvent::Kind::PlaySound: {
+            const SoundHandle h = soundtrack_.sound(e.id, 0.8f, e.pan);
+            if (e.name == "voice") voice_ = h;
             break;
-        case FrontendEvent::Kind::PlaySound:
-            if (dev_ && bank_) {
-                const SoundHandle h = dev_->play(bank_->clip(e.id), 0.8f, false, e.pan);
-                if (e.name == "voice") voice_ = h;
-            }
-            break;
+        }
         case FrontendEvent::Kind::StopVoice:
-            if (dev_) dev_->mixer().stop(voice_);
+            soundtrack_.stop(voice_);
             voice_ = 0;
             break;
         case FrontendEvent::Kind::ApplySettings: {
@@ -539,7 +519,7 @@ bool GameShell::loading_step() {
             session_->combat().set_motion_lookup(scene::fight_motion_lookup(*actor_models_, session_->types()));
             actors_ = std::make_unique<scene::ActorScene>(*session_, *actor_models_, *lookup_, *pages_);
             const game::CellPos st = session_->start_cell();
-            const int n = actors_->preload_around(st.x, st.y, 96, 0);
+            const int n = actors_->preload_around(st.x, st.y, 96, game_time_);
             log_line("Sitzung: %d Modelle um den Start vorgeladen (%.0f ms)", n, actor_models_->stats().load_ms);
             net_->enter_game(*session_, *actor_models_, *lookup_, *pages_);
             load_phase_ = 3;
@@ -636,8 +616,6 @@ void GameShell::frame_loading() {
     zoom_base_ = zoom_arg ? (std::max)(0.25, std::atof(zoom_arg)) : game::default_zoom(view_.height);
     view_.zoom = zoom_base_;
     follow_ = true;
-    game_time_ = 0;
-    if (dev_) dev_->mixer().stop(music_);
     std::vector<int> cues = session_->host().take_movies();
     if (saves_.pending()) {
         // Spielstand: den Zustand in die frisch geladene Sitzung spielen; kein Intro, kein Kapitelfilm.
@@ -648,15 +626,20 @@ void GameShell::frame_loading() {
             fe_->open(Screen::Main);
             return;
         }
+        apply_start_teleport();  // überschreibt die gespeicherte Position
         flow_.loading_done({}, false);
         return;
     }
-    // -tp CX,CY[,E]: gleich an den Ort, an dem gearbeitet wird.
-    if (const char* tp = arg_value("-tp")) {
-        game::CellPos c{0, 0, 0};
-        if (std::sscanf(tp, "%d,%d,%d", &c.x, &c.y, &c.floor) >= 2) teleport(c);
-    }
+    apply_start_teleport();
     flow_.loading_done(cues, !arg_flag("-no-intro"));
+}
+
+void GameShell::apply_start_teleport() {
+    // -tp CX,CY[,E]: gleich an den Ort, an dem gearbeitet wird; nur beim Start, nicht bei späterem Laden.
+    if (!start_tp_) return;
+    game::CellPos c{0, 0, 0};
+    if (std::sscanf(start_tp_, "%d,%d,%d", &c.x, &c.y, &c.floor) >= 2) teleport(c);
+    start_tp_ = nullptr;
 }
 
 void GameShell::teleport(const game::CellPos& c) {
@@ -857,8 +840,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (!interact_ || !interact_->paused()) s.update(dt);
         if (interact_) interact_->update(dt);
         t_update_ += tu.seconds() * 1000.0;
-        if (s.has_combat()) combat_view_.play(s, s.combat().take_events(), view_, dev_.get(), bank_.get());
-        for (const game::MusicRequest& m : s.host().take_music()) play_music(m);
+        if (s.has_combat()) combat_view_.play(s, s.combat().take_events(), view_, soundtrack_, bank_.get());
+        for (const game::MusicRequest& m : s.host().take_music()) soundtrack_.request(m);
         for (const std::string& snd : s.host().take_sounds()) (void)snd;  // Töne nach Namen: Tabelle offen
         const std::vector<int> films = s.host().take_movies();
         if (!films.empty()) flow_.game_movies(films);
@@ -878,7 +861,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     const Clock tc;
     actor_models_->begin_frame(game_time_);
     actors_->collect(view_, game_time_, objects);
-    net_->game_frame(s, now_, dt, view_, objects);
+    net_->game_frame(s, now_, game_time_, dt, view_, objects);
     scene_->pump(view_);
     t_collect_ += tc.seconds() * 1000.0;
     Image capture;
@@ -946,15 +929,20 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     }
 }
 
+// Die eine Stelle für Sprünge (docs/architecture.md "Time and jumps"): jeder Wechsel der Szene kommt hier als Auftrag
+// des Ablaufs vorbei, auch Laden und das Ende oder Überspringen eines Films. Wer eine eigene Position führt (Ton,
+// Bild für den Spielstand), richtet sich hier neu aus.
 void GameShell::handle_requests() {
-    for (const FlowRequest& rq : flow_.take_requests()) {
+    std::vector<FlowRequest> requests = flow_.take_requests();
+    for (size_t i = 0; i < requests.size(); ++i) {
+        const FlowRequest rq = requests[i];
+        const bool enter = rq.kind == FlowRequest::Kind::EnterGame && session_;
+        soundtrack_.follow(rq, enter ? flow::music_track(session_->host().music()) : std::string());
         switch (rq.kind) {
-        case FlowRequest::Kind::PlayMovies:
-            if (dev_) dev_->mixer().stop(music_);
-            start_movies(rq.cues);
-            break;
+        case FlowRequest::Kind::PlayMovies: start_movies(rq.cues); break;
         case FlowRequest::Kind::StartLoading: {
             leave_game();
+            saves_.forget_picture();
             game::SessionConfig cfg;
             cfg.hero = rq.hero;
             cfg.exe_path_search = original_;  // Original-Modus: Wegsuche der Exe (S8)
@@ -977,7 +965,12 @@ void GameShell::handle_requests() {
             break;
         case FlowRequest::Kind::Quit: quit_ = true; break;
         }
+        // Aufträge, die beim Ausführen entstehen (Filme übersprungen), gehören noch zu diesem Sprung: sonst liefe erst
+        // ein Spielbild, und dessen Jingle ginge im Sprung verloren.
+        for (FlowRequest& more : flow_.take_requests()) requests.push_back(std::move(more));
     }
+    // Zeitraffer: solange gespielt wird, läuft die Logik schneller als die Tonkarte.
+    soundtrack_.set_fast(turbo_ > 1 && flow_.state() == State::Playing);
 }
 
 bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
@@ -1100,6 +1093,7 @@ int GameShell::run() {
     }
     script_input_ = arg_flag("-script-input");
     if (const char* t = arg_value("-turbo")) turbo_ = (std::max)(1, std::atoi(t));
+    start_tp_ = arg_value("-tp");
     const bool fixed = turbo_ > 1 || (script_ && !arg_flag("-realtime"));
     flow_.start(!arg_flag("-no-logos"));
     // -class: gleich ins Spiel (ohne Menü), -uw: Unterwelt-Feldzug.
@@ -1145,10 +1139,9 @@ int GameShell::run() {
         const double now = clock.seconds();
         now_ = now;
         net_->update(now);
-        double dt = (std::min)(0.1, now - last);
+        const double dt = flow::frame_dt(now, last, fixed);
         const double frame_ms = (now - last) * 1000.0;
         last = now;
-        if (fixed) dt = 1.0 / 60.0;
         flow_ms += dt * 1000.0;
         if (opt_.quit_after > 0 && (fixed ? flow_ms / 1000.0 : now) > opt_.quit_after) break;
         if (display_->handle_toggle(*window_, *r_) && fe_) {

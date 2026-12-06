@@ -4,8 +4,8 @@
 #include <cmath>
 #include <string>
 
-#include "audio/audio_device.h"
 #include "audio/sound_bank.h"
+#include "flow/soundtrack.h"
 #include "game/coords.h"
 #include "game/session.h"
 #include "ui/ui.h"
@@ -46,8 +46,8 @@ uint32_t CombatView::pick(game::GameSession& s, const std::vector<scene::ActorHi
 }
 
 void CombatView::play(game::GameSession& s, const std::vector<game::CombatEvent>& events, const game::View& v,
-                      AudioDevice* dev, SoundBank* bank) {
-    if (!dev || !bank) return;  // im Hintergrundmodus ist das Gerät stumm (core/background.h)
+                      flow::Soundtrack& out, const SoundBank* bank) {
+    if (!bank) return;  // ohne Ton (-mute); im Hintergrundmodus ist das Gerät stumm (core/background.h)
     const game::Hero& h = s.game().hero();
     for (const game::CombatEvent& e : events) {
         if (!e.profile || e.group < 0) continue;
@@ -58,7 +58,7 @@ void CombatView::play(game::GameSession& s, const std::vector<game::CombatEvent>
         const float volume = float(0.8 * (1.0 - d / kHearing));
         const double sx = v.screen_x(game::units_to_px_x(e.x, e.y));
         const float pan = float(std::clamp((sx - v.width * 0.5) / (v.width * 0.5), -1.0, 1.0));
-        dev->play(bank->clip(id), volume, false, pan);
+        out.sound(id, volume, pan);
     }
 }
 

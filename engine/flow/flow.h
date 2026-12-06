@@ -78,4 +78,11 @@ private:
 // Intro des Feldzugs beim neuen Spiel: 1 (Ancaria), 12 (Unterwelt).
 int intro_cue(bool underworld);
 
+// Die Zeit eines Bildes, aus der Logik und Bild leben: gemessen (höchstens 0,1 s) oder fest 1/60 s (Testskript,
+// Zeitraffer). now und last in Sekunden.
+inline double frame_dt(double now, double last, bool fixed) {
+    if (fixed) return 1.0 / 60.0;
+    return now - last < 0.1 ? now - last : 0.1;
+}
+
 }  // namespace sacred::flow
