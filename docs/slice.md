@@ -2,6 +2,8 @@
 
 Stand 06.12.2026. Gehört zu Schritt S0 in `docs/plan.md` (Karte 3407). Das Orakel ist das Original selbst: `Sacred.exe` der GOG-Fassung 2.28 (md5 `b35c68aa71b2df1f99ba7e8232fb1013`) läuft mit festen Eingaben und legt an festen Prüfpunkten Bilder und Zeitstempel ab. Die Engine wird an denselben Punkten dagegen geprüft. Auf dem Arbeitsrechner startet dabei nichts: kein Fenster, kein Ton, keine Last.
 
+**Stand ab 06.12.2026 abends:** keine Läufe mehr auf dem Server (der Auftraggeber: "nichts auf Server testen. wir testen erst wieder auf XP-Testrechner wenn der wieder da ist."). Image und Arbeitsordner dort sind entfernt; alle Läufe liegen gesichert unter `.local/oracle/` (`slice1a`, `slice1b`, `logo-skip`, Probeläufe in `Server-backup/`). Neue Läufe des Originals erst wieder auf XP-Testrechner.
+
 ## Aufbau
 
 | Teil | Ort | Inhalt |
