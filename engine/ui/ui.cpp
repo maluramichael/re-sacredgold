@@ -12,6 +12,14 @@ namespace {
 // Werte unverändert aus der Exe (links, oben, rechts, unten); die Zuordnung zu Knöpfen, Rahmen und Reglern
 // folgt OpenSacred docs/re/menus.md ("The choice of the hero", "The options window").
 const UiPiece kPieces[] = {
+    // Rahmen der Tooltips und Dialogfenster (cUI_Tooltip, OpenSacred interface.md "The tooltip"): 21 oben und unten,
+    // 34 links und rechts, 55 Ecke; 1055, 2055, 3055 dieselbe Ecke nach rechts, nach unten und beides gedreht.
+    {21, "GUI_MAIN_03.TGA", 224, 0, 255, 5},
+    {34, "GUI_MAIN_03.TGA", 120, 112, 125, 143},
+    {55, "GUI_MAIN_02.TGA", 114, 180, 151, 197},
+    {1055, "GUI_MAIN_02.TGA", 151, 180, 114, 197},
+    {2055, "GUI_MAIN_02.TGA", 114, 197, 151, 180},
+    {3055, "GUI_MAIN_02.TGA", 151, 197, 114, 180},
     {262, "GUI_MAIN_12.TGA", 121, 1, 150, 37},   // Regler: Knauf
     {263, "GUI_MAIN_12.TGA", 1, 1, 37, 37},      // Regler: "-"
     {264, "GUI_MAIN_12.TGA", 40, 1, 77, 37},     // Regler: Schiene

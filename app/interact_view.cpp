@@ -11,14 +11,15 @@ namespace {
 
 const float kWindowW = 640.0f;  // OpenSacred "The window's layout"
 const float kLine = 25.0f;
-const uint32_t kNameColor = 0xFFFFFF80u;
+const uint32_t kNameColor = 0xFFFFFFFFu;
+const uint32_t kBodyColor = 0xFFFFFF80u;
 const uint32_t kButtonColor = 0xFF00FF00u;
 const uint32_t kButtonHover = 0xFFFFFF00u;
 
 TextStyle window_style() {
-    TextStyle st = style_font1();
-    st.size = 19;
-    return st;
+    // Schrift 3 (AntiquaSSK 16, 21 Pixel): das Dialogfenster nimmt Schrift 3 und Breite 624 (interface.md, gesehen
+    // am Dialog von Leandra), Text 0xFFFFFF80 wie im Orakel (slice1a p06), der Name weiß.
+    return style_font3();
 }
 
 // Bildschirmrechteck in virtuelle Koordinaten des mittigen Rechtecks (für Ui::fill).
@@ -140,16 +141,22 @@ void InteractView::draw_window(Ui& ui, interact::Interaction& in, game::GameSess
     float sum = 0;
     for (float x : widths) sum += 32.0f + x;
     const int rows = labels.empty() ? 0 : int(sum / kWindowW) + 1;
-    const float text_h = float(lines.size()) * kLine + 12.0f;
-    const float h = 8.0f + name_h + text_h + float(rows) * (kLine + 4.0f) + 8.0f;
-    const RectF box{512.0f - kWindowW * 0.5f, 384.0f - h * 0.5f, kWindowW, h};
-    ui.fill(box, 0xA0000000u);  // schwarz, Alpha 160/255
-    const uint32_t edge = 0xFFB08A3Cu;
-    ui.fill(RectF{box.x - 3, box.y - 3, box.w + 6, 2}, edge);
-    ui.fill(RectF{box.x - 3, box.y + box.h + 1, box.w + 6, 2}, edge);
-    ui.fill(RectF{box.x - 3, box.y - 3, 2, box.h + 6}, edge);
-    ui.fill(RectF{box.x + box.w + 1, box.y - 3, 2, box.h + 6}, edge);
-    float y = box.y + 8.0f + st.size;
+    // Abstände am Orakel (slice1a p06) gemessen: erste Zeile 17 Pixel tiefer, Knopfzeile 16 tiefer, Unterkante 13 näher.
+    const float text_h = float(lines.size()) * kLine + 28.0f;
+    const float h = 25.0f + name_h + text_h + float(rows) * (kLine + 4.0f) + 5.0f;
+    const RectF box{512.0f - kWindowW * 0.5f, 384.0f - h * 0.5f + 2.0f, kWindowW, h};  // Oberkante gemessen: 2 tiefer
+    ui.fill(box, 0x80000000u);  // schwarz, halbe Deckung (gemessen, interface.md)
+    // Rahmen wie cUI_Tooltip (0x727B30): Stück 21 oben ab (4, -4) und unten ab (4, H - 3), 34 links bei -4 und rechts
+    // bei W, 55 an den Ecken.
+    ui.piece(21, box.x + 4, box.y - 4, box.w - 4, 6);
+    ui.piece(21, box.x + 4, box.y + box.h - 3, box.w - 4, 6);
+    ui.piece(34, box.x - 4, box.y, 6, box.h);
+    ui.piece(34, box.x + box.w, box.y, 6, box.h);
+    ui.piece(1055, box.x - 13, box.y - 11);
+    ui.piece(55, box.x + box.w - 24, box.y - 11);
+    ui.piece(3055, box.x - 13, box.y + box.h - 8);
+    ui.piece(2055, box.x + box.w - 24, box.y + box.h - 8);
+    float y = box.y + 25.0f + st.size;
     if (!name.empty()) {
         TextStyle ns = st;
         ns.color = kNameColor;
@@ -157,7 +164,9 @@ void InteractView::draw_window(Ui& ui, interact::Interaction& in, game::GameSess
         y += name_h;
     }
     const RectF tl = ui.screen(RectF{box.x + 8.0f, y, text_w, 1});
-    ui.painter().draw_lines(ui.renderer(), lines, st, sc, tl.x, tl.y, kLine * sc, text_w * sc, true);
+    TextStyle bodyst = st;
+    bodyst.color = kBodyColor;
+    ui.painter().draw_lines(ui.renderer(), lines, bodyst, sc, tl.x, tl.y, kLine * sc, text_w * sc, true);
     y += text_h;
     // Knopfzeile: freie Breite gleichmäßig vor, zwischen und hinter den Beschriftungen (W - Summe w) / (n + 1).
     if (!labels.empty()) {
