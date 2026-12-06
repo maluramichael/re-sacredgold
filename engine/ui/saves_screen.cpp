@@ -225,6 +225,10 @@ void Frontend::frame_saves(Ui& ui) {
             if (name_field && is_sel) value = shown_edit;
             TextStyle st = f1;
             st.color = is_sel ? kLit : 0xffffffffu;
+            // Die Textausgabe liest "<" als Farbmarke; Namen wie "<empty>" erscheinen sonst leer.
+            for (char& ch : value)
+                if (ch == '<') ch = '(';
+                else if (ch == '>') ch = ')';
             ui.text(value, st, 264 + 4, fy + 1 + 16, TextAlign::Left);
         }
         if (is_sel) {

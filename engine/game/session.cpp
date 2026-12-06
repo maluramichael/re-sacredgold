@@ -67,6 +67,7 @@ bool GameSession::load_step() {
         HeroConfig hc;
         hc.run_speed = setup_.run_speed;
         hc.clip_rate = setup_.clip_rate;
+        hc.exe_path_search = cfg_.exe_path_search;
         game_ = std::make_unique<Game>(terrain_, hc);
         host_->set_hero(&game_->hero());
         interp_ = std::make_unique<script::Interpreter>(*tree_, *host_);

@@ -50,6 +50,7 @@ struct SessionConfig {
     HeroChoice hero;
     uint32_t seed = 1;
     bool sector_functions = true;  // Init/Enter der Sektoren um den Helden
+    bool exe_path_search = false;  // Original-Modus: Wegsuche der Exe statt A* (game/path.h)
     uint64_t step_limit = 2000000;
 };
 

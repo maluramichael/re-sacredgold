@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <deque>
 #include <exception>
 #include <memory>
@@ -30,7 +31,10 @@
 #include "core/log.h"
 #include "display.h"
 #include "flow/flow.h"
+#include "flow/save_store.h"
 #include "flow/script.h"
+#include "game/savegame.h"
+#include "interact/interact_save.h"
 #include "game/hero_character.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
@@ -111,6 +115,14 @@ private:
     void refresh_saves();
     void handle_save_event(const FrontendEvent& e);
     int esc_sub_ = 0;  // Menü im Spiel: 0 das Menü, 1 Optionen, 2 Fenster der Spielstände
+    // Spielstände (docs/module-savegame.md): Dateien im Ordner save neben der Exe, Bild vom letzten Spielbild.
+    std::unique_ptr<SaveStore> store_;
+    Image last_thumb_;
+    double thumb_time_ = -10;
+    std::vector<uint8_t> pending_load_;  // Zustand, der nach dem Laden der Sitzung zurückgespielt wird
+    uint32_t pending_seed_ = 1;
+    void save_to_slot(int slot, const std::string& name);
+    void begin_load(int slot);
     void frame_loading();
     void frame_startup();
     void frame_game(const UiInput& in, double dt);
@@ -484,14 +496,97 @@ void GameShell::handle_frontend_events() {
     }
 }
 
+namespace {
+
+// Datum und Zeit wie die Liste der Spielstände (menus.md: UI_DATE_DATE, Datum des Rechners, " - ", UI_DATE_TIME, hh:mm).
+std::string save_date_line(int64_t t, const std::string& date_label, const std::string& time_label) {
+    const time_t tt = time_t(t);
+    tm lt = {};
+    localtime_s(&lt, &tt);
+    SYSTEMTIME st = {};
+    st.wYear = WORD(lt.tm_year + 1900);
+    st.wMonth = WORD(lt.tm_mon + 1);
+    st.wDay = WORD(lt.tm_mday);
+    char d[64] = {};
+    GetDateFormatA(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, nullptr, d, int(sizeof(d)));
+    char hm[16];
+    std::snprintf(hm, sizeof(hm), "%02d:%02d", lt.tm_hour, lt.tm_min);
+    return date_label + d + " - " + time_label + hm;
+}
+
+}  // namespace
+
 void GameShell::refresh_saves() {
-    // Die Liste der Spielstände (Paket savegame) folgt; bis dahin ist sie leer.
-    fe_->set_saves({});
+    if (!store_) store_ = std::make_unique<SaveStore>(path_join(exe_directory(), "save"));
+    std::vector<SaveInfo> out;
+    for (const SaveFileData& f : store_->list()) {
+        SaveInfo s;
+        s.slot = f.slot;
+        s.name = f.name;
+        s.file = SaveStore::file_name(f.slot);
+        s.date = save_date_line(f.time, fe_->text("UI_DATE_DATE"), fe_->text("UI_DATE_TIME"));
+        s.picture = f.picture;
+        out.push_back(std::move(s));
+    }
+    fe_->set_saves(std::move(out));
+}
+
+void GameShell::save_to_slot(int slot, const std::string& name) {
+    if (!store_) store_ = std::make_unique<SaveStore>(path_join(exe_directory(), "save"));
+    if (!session_ || !interact_ || !session_->loaded()) {
+        log_line("Spielstand: keine laufende Sitzung");
+        return;
+    }
+    if (slot < 0) slot = store_->free_slot();
+    if (slot < 0) {
+        log_line("Spielstand: kein freier Platz");
+        return;
+    }
+    SaveFileData d;
+    d.slot = slot;
+    d.name = name.empty() ? "QUICKSAVE" : name;
+    d.time = int64_t(std::time(nullptr));
+    d.picture = last_thumb_;
+    d.state = interact::save_game(*session_, *interact_);
+    const bool ok = store_->write(d);
+    log_line("Spielstand: Platz %d \"%s\" %s (%zu Byte)", slot, d.name.c_str(), ok ? "geschrieben" : "NICHT geschrieben",
+             d.state.size());
+}
+
+void GameShell::begin_load(int slot) {
+    if (!store_) store_ = std::make_unique<SaveStore>(path_join(exe_directory(), "save"));
+    SaveFileData f;
+    if (!store_->read(slot, &f)) {
+        log_line("Spielstand: Platz %d nicht lesbar", slot);
+        return;
+    }
+    const game::SaveHeader h = game::read_save_header(ByteView(f.state.data(), f.state.size()));
+    if (!h.valid) {
+        log_line("Spielstand: Platz %d: %s", slot, h.error.c_str());
+        return;
+    }
+    game::HeroChoice hc;
+    hc.hero_class = h.hero_class;
+    hc.world_class = h.world_class;
+    hc.underworld = h.underworld;
+    hc.difficulty = h.difficulty;
+    hc.name = h.name;
+    pending_load_ = std::move(f.state);
+    pending_seed_ = h.seed;
+    esc_sub_ = 0;
+    log_line("Spielstand: Platz %d laden (Klasse %u, %s)", slot, hc.hero_class, hc.underworld ? "Unterwelt" : "Ancaria");
+    if (flow_.state() == State::GameMenu || flow_.state() == State::Playing) flow_.main_menu();
+    flow_.start_game(hc);
 }
 
 void GameShell::handle_save_event(const FrontendEvent& e) {
-    log_line("Spielstand: Ereignis %d Platz %d Name \"%s\" (noch nicht gebaut)", int(e.kind), int(int32_t(e.id)),
-             e.name.c_str());
+    const int slot = int(int32_t(e.id));
+    if (e.kind == FrontendEvent::Kind::SaveGame) save_to_slot(slot, e.name);
+    else if (e.kind == FrontendEvent::Kind::LoadGame) begin_load(slot);
+    else if (e.kind == FrontendEvent::Kind::DeleteSave) {
+        if (!store_) store_ = std::make_unique<SaveStore>(path_join(exe_directory(), "save"));
+        log_line("Spielstand: Platz %d %s", slot, store_->remove(slot) ? "gelöscht" : "nicht gelöscht");
+    }
 }
 
 bool GameShell::loading_step() {
@@ -620,6 +715,23 @@ void GameShell::frame_loading() {
     game_time_ = 0;
     if (dev_) dev_->mixer().stop(music_);
     std::vector<int> cues = session_->host().take_movies();
+    if (!pending_load_.empty()) {
+        // Spielstand: den Zustand in die frisch geladene Sitzung spielen; kein Intro, kein Kapitelfilm.
+        std::string err;
+        const bool ok = interact::load_game(*session_, *interact_, ByteView(pending_load_.data(), pending_load_.size()), &err);
+        pending_load_.clear();
+        if (!ok) {
+            log_line("Spielstand: Laden fehlgeschlagen: %s", err.c_str());
+            leave_game();
+            net_->leave(now_);
+            flow_.loading_failed();
+            fe_->open(Screen::Main);
+            return;
+        }
+        log_line("Spielstand: geladen, Spielzeit %.1f s", session_->time());
+        flow_.loading_done({}, false);
+        return;
+    }
     flow_.loading_done(cues, !arg_flag("-no-intro"));
 }
 
@@ -755,6 +867,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         prev_right_ = right;
         const bool k_i = keys_.edge(*window_, 'I'), k_c = keys_.edge(*window_, 'C');
         const bool k_space = keys_.edge(*window_, VK_SPACE);
+        // Schnellspeichern F9 (Platz 0, QUICKSAVE) und Schnellladen F8, wie im Original (saves.md "Seen").
+        if (manual && keys_.edge(*window_, VK_F9) && !interact_->window_open()) save_to_slot(0, "QUICKSAVE");
+        if (manual && keys_.edge(*window_, VK_F8)) begin_load(0);
         hi.key_inventory = sf_.key_i || (manual && k_i);
         hi.key_character = sf_.key_c || (manual && k_c);
         hi.key_potion = sf_.space || (manual && k_space);
@@ -863,7 +978,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             // Spielstände öffnen als eigene Bildschirme über dem Spiel, danach geht es zum Menü bzw. ins Spiel zurück.
             const UiInput menu_in = esc_used ? UiInput() : in;
             if (esc_sub_ == 0) {
-                fe_->frame_esc_menu(r_.get(), r_->width(), r_->height(), menu_in, false);
+                fe_->frame_esc_menu(r_.get(), r_->width(), r_->height(), menu_in, !interact_->window_open());
             } else {
                 fe_->frame(r_.get(), r_->width(), r_->height(), in);
                 if (fe_->screen() == Screen::Main) {
@@ -880,7 +995,12 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             hud_.draw_cursor(*game_ui_, &s.character(), in.mouse_x, in.mouse_y);
         }
         const Clock tp;
-        r_->end_frame(shots_.empty() ? nullptr : &capture);
+        const bool want_thumb = flow_.state() == State::Playing && now_ - thumb_time_ > 1.0;
+        r_->end_frame(shots_.empty() && !want_thumb ? nullptr : &capture);
+        if (want_thumb && !capture.empty()) {
+            last_thumb_ = SaveStore::thumbnail(capture);
+            thumb_time_ = now_;
+        }
         t_present_ += tp.seconds() * 1000.0;
         if (!shots_.empty() && !capture.empty())
             log_line("Bild im Spiel: Zelle %d,%d Ebene %d, Zoom %.2f, %d Kreaturen und %d Objekte gezeichnet",
@@ -901,6 +1021,9 @@ void GameShell::handle_requests() {
             leave_game();
             game::SessionConfig cfg;
             cfg.hero = rq.hero;
+            cfg.exe_path_search = original_;  // Original-Modus: Wegsuche der Exe (S8)
+            if (!pending_load_.empty()) cfg.seed = pending_seed_;
+            fe_->set_loading_image(pending_load_.empty() ? 0 : 2);  // loadgame.bmp nur beim Laden (0x61BB89)
             session_ = std::make_unique<game::GameSession>(vfs_, cfg);
             interact_ = std::make_unique<interact::Interaction>(*session_);  // vor dem Laden: sieht das Startskript
             item_sink_ = std::make_unique<hud::HeroItemSink>(*session_);
