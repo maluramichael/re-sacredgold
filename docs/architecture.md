@@ -48,7 +48,7 @@ base         core, platform, gfx, audio, video, net
 |---|---|
 | `assets` | PAK container, textures, texture numbering across archives, virtual file system with mod overlays, PE resources |
 | `mods` | mod folders, load order, conflicts |
-| `gamedata` | string table, items, creatures, weapons, motions, balance, hero templates |
+| `gamedata` | string table, items, creatures, weapons, motions, balance, hero templates, reader for the original's saves |
 | `world` | sectors, cells, floor, statics, minimap data |
 | `model` | Granny 1.2b reader, animation, skinning, software rasterizer, equipment rules (slots, sockets, class defaults) and attachment |
 | `script` | NetScript bytecode: reader, disassembler, assembler, interpreter |
@@ -79,7 +79,7 @@ base         core, platform, gfx, audio, video, net
 
 ## Data flow of a new game and of a load
 
-New game: hero choice, `game::GameSession` loads in steps (data, script tree, start script, sectors), `interact` listens to the start script, `scene` preloads models. A load does the same with the seed and hero of the save, then writes the saved state over the fresh session (`interact::load_game`), without films.
+New game: hero choice, `game::GameSession` loads in steps (data, script tree, start script, sectors), `interact` listens to the start script, `scene` preloads models. A load does the same with the seed and hero of the save, then writes the saved state over the fresh session (`interact::load_game`), without films. A save of the original (`Save/GAMEnn.PAK`) is read by `gamedata/original_save` and applied to a fresh session by `game/original_load`: hero, items, position, clock and quest state; the world stays as at the start.
 
 ## Time and jumps
 

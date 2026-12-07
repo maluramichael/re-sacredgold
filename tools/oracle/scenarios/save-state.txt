@@ -1,0 +1,66 @@
+# Karte 3414: Spielstände mit bekanntem Zustand, der vom Spielbeginn abweicht, für den Leser der Originalstände
+# (docs/module-savegame.md "Die Teststände"). Bis zur Kapelle wie saves.txt. Die Schritte danach sind am 07.12.2026
+# einzeln per 'docker exec sg-oracle xdotool' gelaufen, nicht als ganzes Szenario; Bilder zwischendurch prüfen.
+# Starten mit -Name s7-laden. Die Stände liegen im Container unter /sg/Save und gehen mit ihm weg: nach jedem F9 holen
+# (nie einchecken):  docker exec sg-oracle cp /sg/Save/GAME00.PAK /out/<name>.PAK
+move 1000 600
+wait 55
+# Ancaria Campaign, Seraphim, Start Game
+move 512 288
+wait 0.4
+press 512 288 0.2
+wait 6
+move 215 380
+wait 0.4
+press 215 380 0.2
+wait 3
+move 607 715
+wait 0.4
+press 607 715 0.2
+wait 8
+hold Escape 1
+wait 40
+# Skip Tutorial
+move 610 625
+wait 0.4
+press 610 625 0.2
+wait 4
+# Truhe öffnen, Flügel aufheben
+move 272 292
+wait 0.4
+press 272 292 0.2
+wait 6
+move 535 368
+wait 0.6
+press 535 368 0.2
+wait 4
+# Inventar: obersten Trank an den Zeiger
+key i
+wait 3
+move 17 408
+wait 0.5
+press 17 408 0.2
+wait 1
+key i
+wait 3
+# Erster Stand (GAME00-hand.PAK): Gegenstand am Zeiger
+hold F9 0.2
+wait 6
+shot hand
+# Trank in die Zelle (6, 3): erst ein Druck mit etwas Bewegung legt ihn ab
+key i
+wait 2
+move 200 500
+wait 0.5
+press 212 506 0.4
+wait 1.5
+shot abgelegt
+key i
+wait 2
+# Nach rechts laufen, zweiter Stand (GAME00-gelaufen.PAK)
+press 860 560 0.2
+wait 8
+hold F9 0.2
+wait 6
+shot gelaufen
+live

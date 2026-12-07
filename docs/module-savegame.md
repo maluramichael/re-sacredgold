@@ -1,8 +1,8 @@
 # Spielstand der Sitzung (Schritt S7, Grundlage)
 
-Stand 06.12.2026, GOG 2.28. `engine/game/savegame.h/.cpp` schreibt den veränderlichen Zustand einer laufenden `game::GameSession` in einen Byte-Puffer und spielt ihn in eine frisch geladene Sitzung derselben Heldenwahl zurück. Das Format ist ein eigenes (`RSG1`), kein Format des Originals: der Auftrag von S7 "Spielstand des Originals lädt in der Engine" bleibt offen und hängt an der Prüfung der Exe (wann sie schreibt, wie ihre Abschnitte heißen); hier ist nur die Seite der Engine gebaut. Nichts davon stammt aus den Spieldateien oder der Exe.
+Stand 06.12.2026, GOG 2.28. `engine/game/savegame.h/.cpp` schreibt den veränderlichen Zustand einer laufenden `game::GameSession` in einen Byte-Puffer und spielt ihn in eine frisch geladene Sitzung derselben Heldenwahl zurück. Das Format ist ein eigenes (`RSG1`), kein Format des Originals; geschrieben wird nur dieses. Die Spielstände des Originals (`Save/GAMEnn.PAK`) liest die Engine seit dem 07.12.2026 (Karte 3414), siehe "Spielstände des Originals" am Ende.
 
-"Belegt" heißt: im Test `savegame_roundtrip` (`tests/test_savegame.cpp`) mit den echten Spieldaten nachgeprüft. Alles andere ist Entwurf und steht dabei.
+Für das eigene Format heißt "belegt": im Test `savegame_roundtrip` (`tests/test_savegame.cpp`) mit den echten Spieldaten nachgeprüft. Alles andere ist Entwurf und steht dabei.
 
 ## Ansatz
 
@@ -78,3 +78,70 @@ Erweiterung der Interaktion (`interact/interact_save.h`), Abschnitt `INTR`: Bode
 `savegame_roundtrip` (mit Spieldaten, Seraphim, Bronze): Die Heldin springt in den Nachbarsektor und zurück (Enter-Kreaturen entstehen und gehen, die Kennungen laufen weiter), tötet einen Wolf (Leiche, Erfahrung, Stufenaufstieg), verwundet einen zweiten, bekommt Gold, ein Schwert mit Sockel, Namensschlüssel und eigenem Wertesatz, einen Gegenstand am Zeiger, Beute am Boden, einen gesperrten Auslöser, einen Questbucheintrag und zwei Skriptvariablen und läuft mitten im Weg. Danach wird gespeichert, die erste Sitzung freigegeben (nie zwei zugleich im Speicher), eine zweite frisch geladen und der Stand zurückgespielt. Verglichen werden Feld für Feld: Held, Gebäudezustände, Spielzeit, Charakter, Inventar mit Zellen und Wertesätzen, jede Kreatur und jedes Objekt, Kampfzustände, Variablen, Host, Läufer, KI, Bodengegenstände, Auslöser, Questbuch. Ein zweites Speichern der zweiten Sitzung ergibt denselben Puffer Byte für Byte (damit fällt jedes vergessene Feld auf). Nach zwei Sekunden Weiterspielen gibt es keine doppelte Kennung, keine neue Kreatur, und die Init-Funktionen laufen nicht noch einmal.
 
 Dazu im selben Fall: abgeschnittene Puffer (viele Längen, im Kopf und am Ende jedes Byte), gekippte Bytes (die Prüfsumme meldet jedes), verfälschte Längen und Werte im Inneren mit neu gerechneter Prüfsumme (kein Absturz, bei `false` ist die Sitzung unverändert), ein Spielstand einer anderen Heldenklasse (abgelehnt). `savegame_music` (mit Spieldaten): `PlayMusic` ist die laufende Musik, `PlayJingle` nicht; sie übersteht Speichern und Laden; ein Puffer ohne `MUSI` lädt weiter und lässt die Musik der frischen Sitzung stehen. `savegame_header_rejects` (ohne Spieldaten): leerer Puffer, Müll, fremde Version, abgeschnittene und überlange Köpfe.
+
+## Spielstände des Originals
+
+Stand 07.12.2026, Karte 3414. `gamedata/original_save.h` liest `Save/GAMEnn.PAK` (Version 27, GOG 2.28), `game/original_load.h` wendet den Stand auf eine frisch geladene Sitzung derselben Heldenklasse an. Die Dateien werden nur gelesen: nie überschrieben, nie gelöscht. Abschnittsnamen und Hinweise zum Aufbau stammen zuerst aus OpenSacred `docs/re/saves.md`; was hier als belegt steht, ist an der Exe (capstone) oder an den Testständen nachgeprüft.
+
+### Liste und Laden
+
+- Die Engine sucht `GAME00.PAK` bis `GAME511.PAK` im Ordner `Save` des Spielverzeichnisses (`-original-saves <ordner>` für Läufe mit Kopien). Sie stehen hinter den eigenen Ständen; `GAME00.PAK` steht im Kasten des Schnellspeichers, solange es keinen eigenen gibt, und F8 lädt ihn dann.
+- Name, Datum und Bild kommen aus der Datei; die Datumszeile gleicht der des Originals (Bild `saves-run/s06-save-voll`: "Date 12/6/2026 - Time 22:03").
+- Löschen ist für diese Zeilen gesperrt, Speichern auf eine solche Zeile legt einen neuen eigenen Stand im ersten freien Platz an.
+- Plätze 1000 + n in der Liste sind `GAMEnn.PAK` (`flow/save_store.h`; auch `-load 1001` und der Skriptbefehl `load 1001`).
+
+### Behälter
+
+Derselbe wie bei den Heldendateien (`gamedata/am_container.h`): Kennung `AMS`, Version 27, u32 64 bei +4, ab `0x100` je Platz {Kennung, Offset, Größe}. Gepackte Abschnitte beginnen mit `0xBAADC0DE` und der gepackten Länge, dann 24 Nullen und zlib; sie tragen eine andere Kennung als ihre ungepackte Form (Tabelle `0x891EDC`, Packer `0x607520`: `8E`→`A0`, `91`→`A1`, `96`→`A2`, in den Heldendateien `C0`→`C7`, `C2`→`C8`, `C1`→`CA`, `C6`→`CB`, `CC`→`CD`). Bei ungepackten Abschnitten stimmt die Größe im Verzeichnis nicht immer (`92` und `9B` stehen mit 0 darin), es gilt die Strecke bis zum nächsten Offset.
+
+Kopf nach dem Schreiber `cEngine::save` (`0x619BF0`, Felder `0x61A495` bis `0x61A7CF`), alle Felder u32:
+
+| Offset | Inhalt |
+|---|---|
+| `0x14` | Heldenklasse |
+| `0x24` | Feldzug: 2 Ancaria, 3 Unterwelt |
+| `0x2C` | Mehrspieler |
+| `0x48` bis `0x58` | Spielkalender: Jahr, Monat, Tag, Stunde, Minute |
+| `0x5C` bis `0x78` | Uhr des Rechners: Jahr, Monat, Tag, Wochentag, Stunde, Minute, Sekunde, Millisekunde |
+| `0x7C` | Marke `0xBAADF00D` |
+| `0x84` | Schwierigkeit (0 Bronze) |
+
+### Gelesene Abschnitte
+
+| Kennung | Inhalt | Beleg |
+|---|---|---|
+| `83` | Name, 64 Byte, Windows-1252 (Codepage vermutet) | Stände |
+| `93` | Bild 128 x 96, A4R4G4B4, Zeilen von oben (`0x613670`) | Stände |
+| `C3` | Übersicht wie in den Heldendateien | Stände |
+| `80` | Engine; u32 bei +10 ist das gesteuerte Objekt (`+0x13C`) | `0x61AA58` bis `0x61AAB4` |
+| `A0` | alle Objekte (`0x602300`): u32 `0x80`, u32 Zahl der Plätze, je Platz u32 Kategorie (0 leer) und bei Objekten `0xBAADBEEF`, der Satz, `0xDEADC0DE`. Die Satzlänge steht nicht dabei: der Leser sucht die Marken `0xBAADBEEF 0xFEEDF00D` | Exe, Stände |
+| `8D` | u32 32, je Behälter `0xDEADC0DE` und 4.444 Byte wie `0xCA` (`0x5DEFA0`); Behälter 1 ist der Rucksack, 17 der zweite | Exe, Stände |
+| `98` | nur mit Gegenstand am Mauszeiger: u32 Art (1 Gegenstand), Kategorie, Objektkennung, Typ | ein Stand |
+| `A1` | Queststand (`0x465690`) | Exe, Stände |
+
+Satz eines Objekts, Stellen ab der Marke `0xFEEDF00D` (`cObject` `0x449AA0`, `cObject3D` `0x44FC50`): +10 Kennung (u32), +14 Typ, +24 x und +28 y (i32, Welteinheiten), +32 Ebene, +51 Namensschlüssel, +79 Richtung (drei floats, Länge beliebig). Die Kreatur ab 16 Byte vor der Marke hat den Aufbau von `0xC7` (`module-gamedata.md`): Ausrüstung bei 435, Werte ab 961 (`0x585260`, `cCreature +0x3A8`; zuerst `0x18` Byte ab Werte `+0x128`: bei 969 das höchste Leben `+0x4D4`, bei 973 das Leben `+0x4D8`), Klasse, Erfahrung, Attribute, Fertigkeiten, Gold, Stufe, Künste. Ein Item hat den Aufbau der Items in `0xC8` ohne den Typ vor der Marke.
+
+Queststand: `0xFEEDF00D` (bei als Betrüger erkannten Helden `0xFEA4FEA4`), `0x12341234`, drei u32, dann je nach einer Marke `0x12341234` die Tabellen von `Vectoren.bin` mit ihrem Laufzeitstand: Funktionen zu 84 Byte ("erledigt" bei `+0x50`) und Quests zu 292 Byte (Flags bei `+0x120`). Nach den Regionen (variabel, übersprungen) folgen Marke, `0x2000` Byte, Tabelle zu 4, `0xA00` Byte, Dialoge zu 80, DefPos zu 100, Tabellen zu 8, 60 und 88, Marke, Tabelle zu 128, dann die Variablen zu 36 Byte (Name[32], i32) (`0x4660AD` bis `0x466312`).
+
+### Was in die Sitzung kommt
+
+Held mit Stufe, Erfahrung, Gold, Attributpunkten (verteilt und frei), Fertigkeiten, Fertigkeitspunkten, Kampfkünsten, Leben, Rucksack in seinen Zellen, Ausrüstung, Gegenstand am Zeiger, gesockelten Werten und Namen; Lage auf dem Punkt genau, Ebene, Blickrichtung; Uhrzeit des Spielkalenders; Questflags, erledigte Funktionen und Skriptvariablen (nur wenn Zahl und Kennungen zum Skriptbaum passen). Die Sektoren um den Helden laufen danach wie nach einem Teleport. Die Waffen der Waffensätze 2 bis 5 liegen im Rucksack, wie bei den Heldendateien (`abweichungen.md`). Das Fenster zum Spielbeginn, das die frische Sitzung öffnet, wird verworfen.
+
+### Was fehlt
+
+- Die Welt: Kreaturen (auch getötete), Gegenstände am Boden, geöffnete Truhen und Türen, Auslöser, Teleporter, Sektorzustände. Alles ist wie bei Spielbeginn; **eine geleerte Truhe lässt sich also noch einmal öffnen**.
+- Questbuch und Kompassziele (sie zeigen den Spielbeginn), Dialogtabelle, DefPos, Zeitgeber der Skripte.
+- Karte, Statistik (getötete Gegner, Spielzeit, Siege), Wetter, Tag des Kalenders, Partikel.
+- Leiste: Plätze der Kampfkünste, gewählter Waffensatz, Combos, Kunst der rechten Taste; der zweite Behälter (17).
+- Das Pferd: ein berittener Held steht zu Fuß. Dass der Platz 18 des Pferds den Reiter nennt, ist aus OpenSacred `horses.md` übernommen und an keinem Stand geprüft; ebenso die Nachtgestalt der Vampirin (Typ 7).
+- Andere Versionen als 27 und Stände mit Mods, deren Skripttabellen abweichen (dann ohne Queststand).
+
+### Die Teststände
+
+Unter `.local/oracle/saves/` (nie einchecken), vom Original unter Wine geschrieben, Seraphim, Ancaria, Bronze. `GAME01.PAK` und `GAME01-szenario.PAK`: in der Kapelle am Start (`tools/oracle/scenarios/saves.txt`). `GAME00-hand.PAK` und `GAME00-gelaufen.PAK` (`scenarios/save-state.txt`): Truhe geöffnet, "Sparkling Wings of the Menial" aufgehoben (Platz 17, Typ 2149), im ersten ein Trank am Mauszeiger vor der Truhe, im zweiten der Trank in Zelle (6, 3) und die Heldin nach rechts gelaufen (Bilder unter `~/.claude/screenshots/re-sacredgold/3414/orakel-*`). Lage, Richtung, Rucksack, Ausrüstung und Zeiger stimmen mit den Bildern überein (`original_save_files`, `original_save_into_session`).
+
+Gegenprobe: Von 686 Variablen und 602 Questflags des Stands stimmen 684 und 596 mit dem überein, was die Engine beim Spielbeginn selbst berechnet. Die Unterschiede sind die Variable `Tutorial` (im Lauf übersprungen), ein Pool und die Quests, die er einrichtet.
+
+Nicht an einem Spielstand geprüft: Stufen über 1, Erfahrung, Gold und verteilte Attribute (derselbe Kreaturstrom ist an `hero06.pax` und `hero07.pax` belegt), Leben unter dem Höchstwert (nur die Stellen aus der Exe), Unterwelt, Silber und höher, erledigte Funktionen (in allen Ständen keine).
+
+Nebenbefund: Das neue Spiel des Originals hat 0 Gold (Statistikfenster im Orakel und alle Stände), die Engine gibt die 5.000 der Vorlage.
