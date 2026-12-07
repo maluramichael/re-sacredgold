@@ -40,6 +40,8 @@ public:
 
     // Außerhalb des Original-Modus überspringt auch Enter (das Original: nur Esc, Leertaste, Maustasten).
     void set_enter_skips(bool on) { enter_skips_ = on; }
+    // Aus: Tasten und Maus des Fensters überspringen nicht (Autopilot und Schaufenster).
+    void set_input(bool on) { input_ = on; }
     bool skipped() const { return skipped_; }
     bool playing() const { return playing_; }
     const MoviePlayer& player() const { return player_; }
@@ -57,6 +59,7 @@ private:
     bool playing_ = false;
     bool skipped_ = false;
     bool enter_skips_ = false;
+    bool input_ = true;
     bool armed_ = false;  // alle Tasten zum Überspringen einmal losgelassen
 };
 

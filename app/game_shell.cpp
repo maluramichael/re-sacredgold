@@ -23,6 +23,7 @@
 #include "assets/vfs.h"
 #include "audio/audio_device.h"
 #include "audio/sound_bank.h"
+#include "autopilot_host.h"
 #include "combat_view.h"
 #include "core/file.h"
 #include "core/image.h"
@@ -211,6 +212,13 @@ private:
     void start_multiplayer(const game::HeroChoice& h, const MultiplayerChoice& c);
 
     flow::SessionFlow flow_;
+    // Autopilot und Schaufenster (app/autopilot_host.h): seine Eingaben stehen in sf_ wie die eines Testskripts.
+    AutopilotOptions auto_;
+    std::unique_ptr<AutopilotHost> pilot_;
+    double done_at_ = -1;  // Schaufenster: seit wann der Lauf zu Ende ist
+    void open_autopilot();
+    bool manual() const { return !pilot_ && (!script_ || script_input_); }  // Maus und Tasten des Fensters gelten
+    void draw_overlay(const UiInput& in);
     std::unique_ptr<flow::ScriptPlayer> script_;
     bool script_input_ = false;
     std::vector<std::string> shots_;
@@ -228,13 +236,14 @@ private:
 
 void GameShell::open_window() {
     ini_ = arg_value("-ini") ? arg_value("-ini") : default_settings_path();
-    const bool have_ini = load_settings(ini_, &settings_);
+    // Autopilot und Schaufenster lesen und schreiben keine sacred.ini: immer die Vorgaben.
+    const bool have_ini = !auto_.on && load_settings(ini_, &settings_);
     log_line("Sitzung: Einstellungen %s (%s)", ini_.c_str(), have_ini ? "gelesen" : "Vorgabe");
     display_owner_ = std::make_unique<DisplayControl>(opt_);
     display_ = display_owner_.get();
     // Original-Modus (-original oder Einstellung original_mode): 1024x768 wie das Original, keine eigenen Ergänzungen
     // (docs/plan.md "Original-Modus"); die gespeicherte Auflösung bleibt unverändert in der Datei.
-    original_ = arg_flag("-original") || settings_.original_mode;
+    original_ = auto_.on || arg_flag("-original") || settings_.original_mode;
     const int user_w = settings_.width, user_h = settings_.height;
     DisplaySettings ds = display_->initial();
     if (!arg_value("-res")) {
@@ -243,13 +252,26 @@ void GameShell::open_window() {
     }
     if (!arg_flag("-fullscreen") && !arg_flag("-exclusive")) ds.mode = settings_.mode;
     if (!arg_value("-vsync")) ds.vsync = settings_.vsync;
+    if (auto_.on) {
+        // Immer Fenster ohne VSync; kopflos in 1024x768 wie das Original, im Schaufenster so groß wie die Kachel.
+        ds.mode = WindowMode::Windowed;
+        ds.width = 1024;
+        ds.height = 768;
+        ds.vsync = false;
+    }
+    const char* title = "Sacred Gold (re-sacredgold)";
+    if (auto_.tiled) {
+        window_ = std::make_unique<Window>(title, ds.width, ds.height, true, &auto_.tile);
+        ds.width = window_->width();
+        ds.height = window_->height();
+    }
     display_->set_initial(ds);
     if (!arg_value("-renderer")) display_->set_kind(parse_renderer_kind(settings_.renderer.c_str()));
     settings_.width = original_ ? user_w : ds.width;
     settings_.height = original_ ? user_h : ds.height;
     settings_.mode = ds.mode;
     settings_.vsync = ds.vsync;
-    window_ = std::make_unique<Window>("Sacred Gold (re-sacredgold)", ds.width, ds.height);
+    if (!window_) window_ = std::make_unique<Window>(title, ds.width, ds.height);
     window_->set_escape_closes(false);
     r_ = display_->open(*window_);
 }
@@ -315,7 +337,7 @@ void GameShell::set_game_cursor(bool on) {
 }
 
 void GameShell::open_audio() {
-    if (arg_flag("-mute")) return;
+    if (arg_flag("-mute") || (auto_.on && !auto_.sound)) return;
     try {
         bank_ = std::make_unique<SoundBank>(vfs_);
         dev_ = std::make_unique<AudioDevice>(window_->handle());  // im Hintergrundmodus stumm (core/background.h)
@@ -358,8 +380,10 @@ void GameShell::frame_movie() {
         movie_queue_.pop_front();
         movie_ = std::make_unique<MovieScreen>(*r_, *window_);
         movie_->set_enter_skips(!original_);
+        movie_->set_input(!pilot_);
         std::string err;
-        if (!movie_->start(p, &err, arg_flag("-mute") ? MovieAudio::Off : MovieAudio::Device)) {
+        if (!movie_->start(p, &err,
+                           arg_flag("-mute") || (auto_.on && !auto_.sound) ? MovieAudio::Off : MovieAudio::Device)) {
             log_line("Film %s übersprungen: %s", p.c_str(), err.c_str());
             movie_.reset();
         } else {
@@ -379,6 +403,7 @@ void GameShell::frame_movie() {
     Image capture;
     if (r_->begin_frame(0xff000000u)) {
         movie_->draw();
+        draw_overlay(UiInput());
         r_->end_frame(shots_.empty() ? nullptr : &capture);
         save_shots(capture);
     }
@@ -420,6 +445,7 @@ void GameShell::frame_menu(const UiInput& in) {
         // Zeiger der Menüs an, OpenSacred docs/re/cursor.md; im Orakel slice1a/p02-menu bei (1000, 600) zu sehen).
         game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
         hud_.draw_cursor(*game_ui_, nullptr, in.mouse_x, in.mouse_y);
+        draw_overlay(in);
         r_->end_frame(shots_.empty() ? nullptr : &capture);
         save_shots(capture);
     } else {
@@ -456,7 +482,7 @@ void GameShell::handle_frontend_events() {
                 DisplaySettings d = e.settings.display();
                 if (original_) d.width = 1024, d.height = 768;  // die gewählte Auflösung wird nur gespeichert
                 const bool ok = display_->apply(*r_, d);
-                const bool saved = save_settings(ini_, e.settings);
+                const bool saved = !auto_.on && save_settings(ini_, e.settings);
                 log_line("Sitzung: Einstellungen übernommen (%s), %s", ok ? "Anzeige umgestellt" : "Anzeige abgelehnt",
                          saved ? "gespeichert" : "nicht gespeichert");
                 break;
@@ -595,6 +621,7 @@ void GameShell::frame_startup() {
     Image capture;
     if (r_->begin_frame(0xff000000u)) {
         fe_->frame(r_.get(), r_->width(), r_->height(), UiInput());  // keine Eingabe, wie im Original
+        draw_overlay(UiInput());
         r_->end_frame(shots_.empty() ? nullptr : &capture);
         save_shots(capture);
     }
@@ -658,6 +685,7 @@ void GameShell::frame_loading() {
     Image capture;
     if (r_->begin_frame(0xff000000u)) {
         fe_->frame(r_.get(), r_->width(), r_->height(), UiInput());  // keine Eingabe: Laden läuft durch
+        draw_overlay(UiInput());
         r_->end_frame(shots_.empty() ? nullptr : &capture);
         save_shots(capture);
     }
@@ -868,7 +896,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     const bool chat_used = running && net_->chat_input(in);
     const bool chat_open = chat_used || net_->chat_open();
     if (running && s.has_character() && !(interact_ && interact_->window_open())) {
-        const bool manual = (!script_ || script_input_) && !chat_open;
+        const bool manual = this->manual() && !chat_open;
         hud::HudInput hi;
         hi.mouse_x = in.mouse_x;
         hi.mouse_y = in.mouse_y;
@@ -928,7 +956,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         prev_left_ = left;
         if (s.has_combat()) s.combat().set_held(left && attack_press_ && !press_on_ui_);
-        const bool manual = !script_ || script_input_;
+        const bool manual = this->manual();
         if (manual && !chat_used && !net_->chat_open()) {
             if (keys_.edge(*window_, VK_PRIOR)) view_.zoom = (std::min)(4.0, view_.zoom * 1.25);
             if (keys_.edge(*window_, VK_NEXT)) view_.zoom = (std::max)(0.25, view_.zoom / 1.25);
@@ -1040,6 +1068,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
             hud_.draw_cursor(*game_ui_, &s.character(), in.mouse_x, in.mouse_y);
         }
+        draw_overlay(in);
         const Clock tp;
         const bool want_picture = saves_.picture().wants(now_);
         r_->end_frame(shots_.empty() && !want_picture ? nullptr : &capture);
@@ -1072,6 +1101,7 @@ void GameShell::handle_requests() {
                 game::SessionConfig cfg;
                 cfg.hero = rq.hero;
                 cfg.exe_path_search = original_;  // Original-Modus: Wegsuche der Exe (S8)
+                cfg.sync_sectors = auto_.on;
                 if (saves_.pending()) cfg.seed = saves_.pending_seed();
                 // loadgame.bmp nur beim Laden aus dem Spiel (0x61BB89); aus dem Hauptmenü zeigt das Original
                 // loading0.bmp.
@@ -1138,6 +1168,18 @@ bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
                 const game::HeroCharacter& h = session_->character();
                 return hud::Hud::target(t.substr(4), us, h.hero_class(), h.level(), x, y);
             }
+            if (t.compare(0, 5, "hero:") == 0) {
+                flow::ScriptStep h;
+                h.kind = flow::ScriptStep::Kind::Hero;
+                h.v[0] = std::atoi(t.c_str() + 5);
+                return locate(h, x, y);
+            }
+            if (t == "options:cancel") return center(Frontend::options_cancel_rect());
+            if (t == "esc:save") return center(RectF{380, 284 + 8 + 36 * 1.0f, 264, 32});
+            if (t.compare(0, 10, "saves:row:") == 0)
+                return center(Frontend::saves_group_rect(std::atoi(t.c_str() + 10)));
+            if (t == "saves:save") return center(Frontend::saves_save_rect());
+            if (t == "saves:load") return center(Frontend::saves_load_rect());
             if (t == "start") return center(Frontend::hero_start_rect());
             if (t == "back") return center(Frontend::hero_back_rect());
             // Menü im Spiel (menus.md): Zeilen bei 8, 44, 80, 116, 152 im Fenster (380, 284), je 264 x 32.
@@ -1160,6 +1202,8 @@ bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
                 i = 2;
             else if (t == "options")
                 i = 3;
+            else if (t == "load")
+                i = 4;
             else if (t == "extras")
                 i = 5;
             else if (t == "exit")
@@ -1183,6 +1227,35 @@ void GameShell::save_shots(const Image& capture) {
                  flow::state_name(flow_.state()));
     }
     shots_.clear();
+}
+
+void GameShell::open_autopilot() {
+    ShellParts p;
+    p.flow = &flow_;
+    p.session = &session_;
+    p.interaction = &interact_;
+    p.view = &view_;
+    p.actors = &actors_;
+    p.renderer = &r_;
+    p.interact_view = &interact_view_;
+    p.combat_view = &combat_view_;
+    p.hud = &hud_;
+    p.target = [this](const std::string& name, float& x, float& y) {
+        if (!fe_) return false;
+        flow::ScriptStep s;
+        s.kind = flow::ScriptStep::Kind::Target;
+        s.text = name;
+        return locate(s, x, y);
+    };
+    pilot_ = std::make_unique<AutopilotHost>(auto_, std::move(p));
+    saves_.set_dir(pilot_->save_dir());
+}
+
+void GameShell::draw_overlay(const UiInput& in) {
+    if (!pilot_ || !auto_.showcase) return;
+    game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+    r_->set_filter(TextureFilter::Linear);
+    pilot_->draw_overlay(*game_ui_);
 }
 
 void GameShell::log_fps(double now, double frame_ms) {
@@ -1220,8 +1293,11 @@ void GameShell::log_fps(double now, double frame_ms) {
 }
 
 int GameShell::run() {
+    auto_ = autopilot_options();
+    if (auto_.on) open_autopilot();  // zuerst: sein Log nimmt alles auf
     open_window();
     open_frontend();
+    if (pilot_) saves_.set_original_dir(pilot_->no_originals_dir());
     open_audio();
     net_ = std::make_unique<NetPlay>(vfs_, settings_);
     if (const char* sc = arg_value("-script")) {
@@ -1236,7 +1312,9 @@ int GameShell::run() {
     script_input_ = arg_flag("-script-input");
     if (const char* t = arg_value("-turbo")) turbo_ = (std::max)(1, std::atoi(t));
     start_tp_ = arg_value("-tp");
-    const bool fixed = turbo_ > 1 || (script_ && !arg_flag("-realtime"));
+    if (auto_.on) turbo_ = auto_.showcase ? 1 : 30;  // kopflos nur jedes 30. Bild und wo er hinsieht
+    const bool fixed = auto_.on || turbo_ > 1 || (script_ && !arg_flag("-realtime"));
+    uint64_t paced = 0;  // Bilder des Schaufensters
     flow_.start(!arg_flag("-no-logos"));
     // -class: gleich ins Spiel (ohne Menü), -uw: Unterwelt-Feldzug.
     const bool host_arg = arg_flag("-host");
@@ -1286,7 +1364,9 @@ int GameShell::run() {
         last = now;
         flow_ms += dt * 1000.0;
         if (opt_.quit_after > 0 && (fixed ? flow_ms / 1000.0 : now) > opt_.quit_after) break;
-        if (display_->handle_toggle(*window_, *r_) && fe_) {
+        if (auto_.on) {
+            window_->take_fullscreen_toggle();  // Alt+Enter wirkungslos
+        } else if (display_->handle_toggle(*window_, *r_) && fe_) {
             // Alt+Enter merkt sich den Modus wie die Optionen (sacred.ini), damit der nächste Start so beginnt.
             UiSettings s = fe_->settings();
             s.mode = r_->display().mode;
@@ -1299,14 +1379,26 @@ int GameShell::run() {
         in.dt = dt;
         const State st = flow_.state();
         sf_ = flow::ScriptFrame();
-        if (script_) {
+        if (pilot_) {
+            flow::Autopilot& ap = pilot_->pilot();
+            sf_ = ap.frame(*pilot_);
+            for (const std::string& p : sf_.shots) shots_.push_back(p);
+            if (ap.result() != flow::AutopilotResult::Running) {
+                // Kopflos endet der Lauf nach dem letzten Bild; das Schaufenster zeigt das Ergebnis 10 s.
+                if (done_at_ < 0) done_at_ = now;
+                if (!auto_.showcase) quit_ = sf_.quit;
+                if (auto_.showcase && !auto_.hold && now - done_at_ > 10.0) quit_ = true;
+            }
+            // Im Schaufenster beenden Esc und das Schließen den Lauf; sonst ändert keine echte Eingabe etwas.
+            if (auto_.showcase && window_->key_down(VK_ESCAPE)) quit_ = true;
+        } else if (script_) {
             sf_ = script_->frame(int32_t(flow_ms), flow::state_name(st),
                                  [this](const flow::ScriptStep& s, float& x, float& y) { return locate(s, x, y); });
             for (const std::string& m : sf_.messages) log_line("%s", m.c_str());
             for (const std::string& p : sf_.shots) shots_.push_back(p);
             if (sf_.quit) quit_ = true;
         }
-        const bool manual = !script_ || script_input_;
+        const bool manual = this->manual();
         shift_ = sf_.shift || (manual && window_->key_down(VK_SHIFT));
         trace_ms_ = int64_t(flow_ms);
         bool mouse = false;
@@ -1345,10 +1437,10 @@ int GameShell::run() {
 
         // Zeitraffer: Bilder mit Eingaben zeichnen immer, Dialogfenster werten Klicks beim Zeichnen aus.
         const bool input = in.mouse_down || in.mouse_released || in.key_enter || in.key_escape || !in.typed.empty();
-        draw_ =
-            turbo_ <= 1 || st != State::Playing || input || !shots_.empty() || turbo_frame_++ % uint32_t(turbo_) == 0;
-        if (st != State::Playing) total_frames_ = 0;       // Messfenster nur über Spielbilder
-        window_->set_mouse_capture(st == State::Playing);  // Maus nur im laufenden Spiel einfangen, nicht in Menüs
+        draw_ = turbo_ <= 1 || st != State::Playing || input || sf_.look || !shots_.empty() ||
+                turbo_frame_++ % uint32_t(turbo_) == 0;
+        if (st != State::Playing) total_frames_ = 0;                    // Messfenster nur über Spielbilder
+        window_->set_mouse_capture(st == State::Playing && !auto_.on);  // nur im laufenden Spiel, nicht in Menüs
         switch (st) {
             case State::Logos:
             case State::Movie:
@@ -1373,12 +1465,22 @@ int GameShell::run() {
                 break;
         }
         handle_requests();
-        if (!opt_.shot_path.empty() && shot_done && shots_.empty() && opt_.quit_after <= 0 && !script_) break;
+        if (auto_.showcase) {
+            // Jedes Bild gezeichnet, n-fache Geschwindigkeit: auf die Zeit des Bildes warten.
+            const double due = double(++paced) / (60.0 * auto_.speed);
+            while (clock.seconds() < due) Sleep(1);
+            if (clock.seconds() > due + 0.5) paced = uint64_t(clock.seconds() * 60.0 * auto_.speed);
+        }
+        if (!opt_.shot_path.empty() && shot_done && shots_.empty() && opt_.quit_after <= 0 && !script_ && !pilot_)
+            break;
     }
     movie_.reset();
     leave_game();
     net_->leave(now_);
-    return 0;
+    if (!pilot_) return 0;
+    // Vorzeitig beendet (Fenster geschlossen, Zeitgrenze von außen): wie ein Hänger.
+    const flow::AutopilotResult result = pilot_->pilot().result();
+    return int(result == flow::AutopilotResult::Running ? flow::AutopilotResult::Stuck : result);
 }
 
 void GameShell::start_multiplayer(const game::HeroChoice& h, const MultiplayerChoice& c) {

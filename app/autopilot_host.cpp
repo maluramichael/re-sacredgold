@@ -1,0 +1,175 @@
+#include "autopilot_host.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <stdexcept>
+
+#include "app.h"
+#include "combat_view.h"
+#include "core/file.h"
+#include "core/log.h"
+#include "gfx/renderer.h"
+#include "hud/hud.h"
+#include "interact_view.h"
+#include "re/mem_limit.h"
+#include "scene/actor_scene.h"
+#include "ui/ui.h"
+#include "ui/widgets.h"
+
+namespace sacred {
+namespace {
+
+void make_directory(const std::string& path) {
+    const size_t cut = path.find_last_of("\\/");
+    if (cut != std::string::npos && cut > 2 && !directory_exists(path.substr(0, cut)))
+        make_directory(path.substr(0, cut));
+    CreateDirectoryA(path.c_str(), nullptr);
+}
+
+// Nur die eigenen Dateien eines früheren Laufs: nie ein ganzer fremder Ordner.
+void remove_files(const std::string& dir, const char* pattern) {
+    WIN32_FIND_DATAA fd;
+    const HANDLE h = FindFirstFileA(path_join(dir, pattern).c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do DeleteFileA(path_join(dir, fd.cFileName).c_str());
+    while (FindNextFileA(h, &fd));
+    FindClose(h);
+}
+
+}  // namespace
+
+AutopilotOptions autopilot_options() {
+    AutopilotOptions o;
+    o.showcase = arg_flag("-showcase");
+    o.on = o.showcase || arg_flag("-autopilot");
+    if (!o.on) return o;
+    // Abkürzungen am Anfang des Wegs (Sprung, Stand laden, Held ohne Menü) und fremde Eingaben verträgt der Lauf nicht.
+    if (arg_value("-tp") || arg_value("-load") || arg_value("-class") || arg_value("-script") || arg_value("-join") ||
+        arg_flag("-host"))
+        throw std::runtime_error(
+            "Autopilot und Schaufenster spielen vom Programmstart: ohne -tp, -load, -class, "
+            "-script, -host und -join");
+    // Kopflos immer im Hintergrundmodus (core/background.h): minimiert, ohne Fokus, ohne Ton.
+    if (!o.showcase) _putenv_s("SACRED_BACKGROUND", "1");
+    o.sound = o.showcase && arg_flag("-showcase-sound");
+    o.hold = o.showcase && arg_flag("-showcase-hold");
+    if (const char* s = o.showcase ? arg_value("-showcase-speed") : nullptr) o.speed = (std::max)(1, std::atoi(s));
+    if (o.showcase) {
+        flow::Tile t{40, 40, 1040, 807};  // ohne -showcase-window: ein Fenster um 1024x768
+        const char* text = arg_value("-showcase-window");
+        if (text && !flow::parse_tile(text, t))
+            throw std::runtime_error(std::string("-showcase-window braucht x,y,b,h: ") + text);
+        o.tile = RECT{t.x, t.y, t.x + t.w, t.y + t.h};
+        o.tiled = true;
+    }
+    const std::string exe = exe_directory();
+    if (const char* r = arg_value("-routes")) {
+        o.routes = r;
+    } else {
+        o.routes = path_join(exe, "..\\..\\tests\\playthrough");
+        if (!directory_exists(o.routes)) o.routes = path_join(exe, "playthrough");
+    }
+    const char* out = arg_value("-autopilot-out");
+    o.out = out ? std::string(out) : path_join(exe, "..\\autopilot");
+    return o;
+}
+
+AutopilotHost::AutopilotHost(const AutopilotOptions& opt, ShellParts parts) : opt_(opt), parts_(std::move(parts)) {
+    re::limit_memory("SACRED_TEST_MEM_MB");  // wie die Tests (Handbuch Abschnitt 31)
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    make_directory(opt_.out);
+    make_directory(save_dir());
+    make_directory(no_originals_dir());
+    make_directory(path_join(opt_.out, "shots"));
+    remove_files(save_dir(), "GAME*.RSG");
+    remove_files(path_join(opt_.out, "shots"), "*.bmp");
+    log_open(path_join(opt_.out, "sacred.log"));
+    report_ = std::fopen(path_join(opt_.out, "autopilot.txt").c_str(), "wb");
+    pilot_ = std::make_unique<flow::Autopilot>(flow::load_routes(opt_.routes), path_join(opt_.out, "shots"),
+                                               [this](const std::string& line) {
+                                                   if (!report_) return;
+                                                   std::fprintf(report_, "%s\n", line.c_str());
+                                                   std::fflush(report_);
+                                               });
+    if (const char* to = std::getenv("SACRED_PLAY_TO")) pilot_->stop_after(to);
+}
+
+AutopilotHost::~AutopilotHost() {
+    if (report_) std::fclose(report_);
+}
+
+std::string AutopilotHost::save_dir() const {
+    return path_join(opt_.out, "save");
+}
+std::string AutopilotHost::no_originals_dir() const {
+    return path_join(opt_.out, "ohne-originale");
+}
+
+void AutopilotHost::draw_overlay(Ui& ui) const {
+    if (!opt_.showcase) return;
+    const std::string text = pilot_->overlay();
+    TextStyle st = style_font3();
+    st.outline = 0xff000000u;
+    const float w = ui.text_width(text, st) + 20.0f;
+    ui.fill(RectF{512.0f - w * 0.5f, 6.0f, w, 30.0f}, 0xc0000000u);
+    ui.text(text, st, 512.0f, 28.0f, TextAlign::Center);
+}
+
+flow::State AutopilotHost::state() const {
+    return parts_.flow->state();
+}
+
+game::GameSession* AutopilotHost::session() {
+    game::GameSession* s = parts_.session->get();
+    return s && s->loaded() ? s : nullptr;
+}
+
+const interact::Interaction* AutopilotHost::interaction() {
+    return session() ? parts_.interaction->get() : nullptr;
+}
+
+const game::View& AutopilotHost::camera() const {
+    return *parts_.view;
+}
+int AutopilotHost::width() const {
+    return (*parts_.renderer)->width();
+}
+int AutopilotHost::height() const {
+    return (*parts_.renderer)->height();
+}
+
+bool AutopilotHost::target(const std::string& name, float& x, float& y) {
+    return parts_.target(name, x, y);
+}
+
+flow::AutopilotPick AutopilotHost::pick(float x, float y) {
+    flow::AutopilotPick out;
+    game::GameSession* s = session();
+    const interact::Interaction* in = interaction();
+    if (!s || !in || !*parts_.actors) return out;
+    const std::vector<scene::ActorHit>& drawn = (*parts_.actors)->hits();
+    game::CellPos c;
+    const bool have = game::screen_to_cell(s->terrain(), camera(), x, y, s->game().hero().floor, c);
+    const InteractHover h = parts_.interact_view->pick(*in, *s, drawn, x, y, have ? &c : nullptr);
+    if (h.valid()) (h.kind == scene::ActorHit::Creature ? out.creature : out.object) = h.id;
+    out.enemy = parts_.combat_view->pick(*s, drawn, camera(), x, y);
+    return out;
+}
+
+const std::vector<scene::ActorHit>& AutopilotHost::hits() {
+    return *parts_.actors ? (*parts_.actors)->hits() : none_;
+}
+
+bool AutopilotHost::item_label(uint32_t object, float& x, float& y) {
+    return parts_.interact_view->label_point(object, x, y);
+}
+
+bool AutopilotHost::dialog_point(int button, float& x, float& y) {
+    return parts_.interact_view->dialog_point(button, x, y);
+}
+
+bool AutopilotHost::inventory_open() const {
+    return parts_.hud->inventory_open();
+}
+
+}  // namespace sacred

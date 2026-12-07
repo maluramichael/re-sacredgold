@@ -188,3 +188,24 @@ BEGIN
     EDITTEXT        IDC_DEV_EXTRA, 6, 201, 408, 14, ES_AUTOHSCROLL
     LTEXT           "These fields are kept in launcher.ini; sacred.ini is not touched and empty fields add nothing. In original mode, zoom, menu art and the two skip boxes are left out.", -1, 6, 219, 408, 20
 END
+
+IDD_PAGE_AUTOPILOT DIALOGEX 0, 0, 420, 240
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    GROUPBOX        "Autopilot", -1, 4, 2, 412, 70
+    AUTOCHECKBOX    "Play the start of the game headless (no window to see, no sound)", IDC_DEV_AUTOPILOT, 10, 15, 300, 12
+    LTEXT           "Route folder", -1, 10, 34, 70, 10
+    EDITTEXT        IDC_DEV_ROUTES, 90, 32, 320, 14, ES_AUTOHSCROLL
+    LTEXT           "Output folder", -1, 10, 52, 70, 10
+    EDITTEXT        IDC_DEV_AUTOPILOT_OUT, 90, 50, 320, 14, ES_AUTOHSCROLL
+    GROUPBOX        "Showcase", -1, 4, 78, 412, 74
+    AUTOCHECKBOX    "Watch the run in a window that does not take the focus", IDC_DEV_SHOWCASE, 10, 91, 300, 12
+    LTEXT           "Window x,y,w,h", -1, 10, 110, 70, 10
+    EDITTEXT        IDC_DEV_SHOWCASE_WINDOW, 90, 108, 120, 14, ES_AUTOHSCROLL
+    LTEXT           "Speed (1 to 16)", -1, 224, 110, 60, 10
+    EDITTEXT        IDC_DEV_SHOWCASE_SPEED, 288, 108, 32, 14, ES_NUMBER
+    AUTOCHECKBOX    "With sound", IDC_DEV_SHOWCASE_SOUND, 10, 130, 90, 12
+    AUTOCHECKBOX    "Keep the window open at the end", IDC_DEV_SHOWCASE_HOLD, 110, 130, 180, 12
+    LTEXT           "Both play the routes of the repository (tests/playthrough) with mouse and keys only and leave sacred.ini and your saves alone.", -1, 6, 160, 408, 20
+END

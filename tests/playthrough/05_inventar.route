@@ -1,0 +1,7 @@
+# Inventar (S10): etwas von der Beute anlegen
+step S10
+limit 120
+equip
+shot 12-inventar
+key i                  # Fenster schließen
+wait 1

@@ -152,7 +152,7 @@ void GameSession::update(double dt) {
     if (cfg_.sector_functions) {
         runner_->set_center(h.cell_x() >> 6, h.cell_y() >> 6);
         // Sektorfunktionen erst für geladene Sektoren, höchstens zwei je Bild (keine Ruckler beim Laufen).
-        runner_->pump(2, false);
+        runner_->pump(2, cfg_.sync_sectors);
     }
     brain_->update(pop_, h, dt);
     if (combat_) combat_->update(dt);

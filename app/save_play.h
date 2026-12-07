@@ -26,6 +26,8 @@ public:
 
     // Liste für das Fenster der Spielstände (Name, Dateiname, Datumszeile, Bild).
     std::vector<SaveInfo> list(const Frontend& fe) const;
+    // Eigener Ordner statt save neben der Exe (Autopilot).
+    void set_dir(std::string dir) { store_ = SaveStore(std::move(dir)); }
     // Ordner der Spielstände des Originals; ohne Aufruf werden keine gezeigt.
     void set_original_dir(std::string dir) { original_dir_ = std::move(dir); }
     // Spielbild für den nächsten Spielstand (flow/save_store.h).

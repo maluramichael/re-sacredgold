@@ -272,7 +272,7 @@ void Frontend::frame_saves(Ui& ui) {
     // Knöpfe bei x 820, 92 x 32: Laden, Speichern, Löschen, Zurück.
     const bool can_load = sel != nullptr;
     const bool can_save = saves_in_game_ && saves_sel_ > 0;
-    const WidgetResult load = button(ui, kIdSvLoad, RectF{820, 288, 92, 32}, text("UI_SAVE_LOAD"), can_load, -4);
+    const WidgetResult load = button(ui, kIdSvLoad, saves_load_rect(), text("UI_SAVE_LOAD"), can_load, -4);
     const WidgetResult save = button(ui, kIdSvSave, saves_save_rect(), text("UI_SAVE_SAVE"), can_save, -4);
     const bool can_erase = sel && !sel->read_only;
     const WidgetResult erase = button(ui, kIdSvDelete, RectF{820, 416, 92, 32}, text("UI_SAVE_ERASE"), can_erase, -4);

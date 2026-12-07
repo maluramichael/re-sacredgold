@@ -19,7 +19,11 @@ bool mouse_capture_wanted(bool allowed, bool armed, bool foreground, bool minimi
 class Window {
 public:
     // visible = false: unsichtbares Fenster (Tests, die ein D3D9-Gerät brauchen).
-    Window(const std::string& title, int client_width, int client_height, bool visible = true);
+    // tile: Kachel des Schaufensters (Außenmaß in echten Pixeln, re-playbook Handbuch Abschnitt 31): das Fenster
+    // liegt genau dort, nimmt keinen Fokus (WS_EX_NOACTIVATE), ist nicht dauerhaft oben, bleibt dort (kein
+    // Moduswechsel verschiebt es) und fängt die Maus nie. client_width und client_height gelten dann nicht.
+    Window(const std::string& title, int client_width, int client_height, bool visible = true,
+           const RECT* tile = nullptr);
     ~Window();
     Window(const Window&) = delete;
     Window& operator=(const Window&) = delete;
@@ -86,6 +90,7 @@ private:
     bool mouse_right_ = false;
     bool mouse_seen_ = false;
     bool escape_closes_ = true;
+    bool tiled_ = false;
     bool toggle_requested_ = false;
     bool resized_ = false;
     std::string typed_;

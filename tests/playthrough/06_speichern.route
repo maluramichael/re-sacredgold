@@ -1,0 +1,28 @@
+# Speichern und Laden über die Menüs (S7), mit Vergleich des Zustands
+step S7
+limit 400
+wait 3
+key esc
+await gamemenu
+remember
+shot 13-menue-im-spiel
+click esc:save
+click saves:row:1
+type autopilot
+shot 14-speichern
+click saves:save
+await game
+wait 2
+key esc
+await gamemenu
+click menu             # zurück ins Hauptmenü
+click yes
+await menu
+click load
+click saves:row:1
+shot 15-laden
+click saves:load
+click yes
+await game skip
+compare
+shot 16-geladen

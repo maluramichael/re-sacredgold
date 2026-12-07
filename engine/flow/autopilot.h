@@ -1,0 +1,203 @@
+#pragma once
+// Autopilot (sacred.exe -autopilot, docs/durchspielen.md): spielt vom Programmstart an in einem Lauf, nur mit dem, was
+// ein Spieler hat. Er liest den Spielzustand und die gezeichneten Rahmen, um Ziele zu finden, und gibt ausschließlich
+// Maus und Tasten zurück (ScriptFrame ohne dessen Spielbefehle). Die eine Hilfe ist die Unverwundbarkeit der Route
+// ("protect on"): jeder Treffer, den sie abfängt, wird gezählt. Der Weg steht je Abschnitt in
+// tests/playthrough/NN_name.route und wird zur Laufzeit gelesen. Ablauf deterministisch: er zählt Bilder, keine Uhr.
+//
+// Befehle der Route (eine je Zeile, '#' Kommentar), mehr kann sie nicht:
+//   step S<n> [Text]        Schritt aus docs/plan.md für Anzeige und Fortschritt
+//   limit <s>               Zeitgrenze des Abschnitts (Ablaufzeit in Sekunden, Vorgabe 300)
+//   await <Zustand> [skip]  warten auf logos, menu, loading, movie, game, gamemenu; skip: Filme mit Esc überspringen
+//   click <Ziel>            Linksklick auf ein Ziel der Oberfläche (app/game_shell.cpp locate)
+//   hero <n>                Linksklick auf Figur n der Heldenwahl
+//   key <Taste>             esc, enter, space, i, c
+//   type <Text>             Text tippen
+//   answer <n>              Knopf n des offenen Fensters anklicken
+//   close                   alle Fenster mit ihrem ersten Knopf schließen
+//   talk <Name>             zur Kreatur des Namens gehen und sie anklicken, bis ihr Fenster offen ist
+//   open <cx> <cy>          den Behälter in der Zelle anklicken, bis er geleert ist
+//   walk <cx> <cy> [r]      auf den Boden klicken, bis der Held höchstens r Zellen entfernt ist (Vorgabe 1)
+//   hunt <cx> <cy> <r>      hingehen und jede angreifbare Kreatur bis r Zellen um die Stelle bekämpfen
+//   loot <r>                liegende Gegenstände bis r Zellen um den Helden anklicken
+//   equip                   Inventar öffnen und einen Gegenstand aus dem Rucksack anlegen (schließen: key i)
+//   wait <s>                nichts tun
+//   shot <Name>             Bild der Wegmarke speichern
+//   protect on|off          Unverwundbarkeit (die einzige Hilfe, gezählt)
+//   remember / compare      Zustand merken bzw. mit dem gemerkten vergleichen (Prüfung von Speichern und Laden)
+//   expect quest <n> open|done
+//   expect kills <n>        Tötungen in dieser Sitzung
+//   expect clear <cx> <cy> <r>   keine angreifbare Kreatur mehr um die Stelle
+//   gap <Text>              ab hier ist ein Scheitern der bekannte Fehler der Engine (Ende mit Code 3); läuft der
+//                           Abschnitt doch durch, endet der Lauf mit Code 4, damit die Zeile entfernt wird
+#include <cstdint>
+#include <deque>
+#include <functional>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "flow/flow.h"
+#include "flow/script.h"
+#include "scene/actor_scene.h"
+
+namespace sacred::game {
+class GameSession;
+struct View;
+struct Creature;
+}  // namespace sacred::game
+namespace sacred::interact {
+class Interaction;
+}
+
+namespace sacred::flow {
+
+struct RouteStep {
+    int line = 0;
+    std::string verb;
+    std::vector<std::string> args;
+    std::string text() const;  // die Zeile, wie sie in der Route steht
+};
+struct RouteSection {
+    std::string name;  // Dateiname ohne .route
+    std::vector<RouteStep> steps;
+};
+
+// Wirft std::runtime_error (Abschnitt, Zeile, Grund) bei unbekanntem Befehl oder falscher Zahl der Werte.
+RouteSection parse_route(const std::string& name, const std::string& text);
+// Alle *.route des Ordners nach Namen; wirft, wenn keine da ist.
+std::vector<RouteSection> load_routes(const std::string& dir);
+
+// Kachel des Schaufensters (-showcase-window): Außenmaß in echten Pixeln.
+struct Tile {
+    int x = 0, y = 0, w = 0, h = 0;
+};
+// "x,y,breite,höhe"; false, wenn es das nicht ist.
+bool parse_tile(const std::string& text, Tile& out);
+
+// Was ein Klick an einem Bildpunkt träfe.
+struct AutopilotPick {
+    uint32_t creature = 0;  // ansprechbare Kreatur
+    uint32_t object = 0;    // benutzbares Objekt (Behälter, Tür, liegender Gegenstand)
+    uint32_t enemy = 0;     // angreifbare Kreatur
+};
+
+// Was der Autopilot sieht (app/autopilot_host.h setzt es um).
+class AutopilotView {
+public:
+    virtual ~AutopilotView() = default;
+    virtual State state() const = 0;
+    virtual game::GameSession* session() = 0;  // nullptr ohne geladene Sitzung
+    virtual const interact::Interaction* interaction() = 0;
+    virtual const game::View& camera() const = 0;
+    virtual int width() const = 0;
+    virtual int height() const = 0;
+    virtual bool target(const std::string& name, float& x, float& y) = 0;
+    virtual AutopilotPick pick(float x, float y) = 0;
+    virtual const std::vector<scene::ActorHit>& hits() = 0;  // Rahmen des letzten gezeichneten Bildes
+    virtual bool item_label(uint32_t object, float& x, float& y) = 0;
+    virtual bool dialog_point(int button, float& x, float& y) = 0;  // Fenster ohne Knöpfe: das Fenster selbst
+    virtual bool inventory_open() const = 0;
+};
+
+enum class AutopilotResult { Running = -1, Done = 0, Stuck = 2, KnownGap = 3, GapClosed = 4 };
+
+class Autopilot {
+public:
+    // shot_dir: Ordner der Wegmarken-Bilder (leer: keine). report: je Zeile des Berichts.
+    Autopilot(std::vector<RouteSection> sections, std::string shot_dir, std::function<void(const std::string&)> report);
+
+    // Ein Bild: die Eingaben dieses Bildes. Nach dem Ende bleibt er still und setzt quit.
+    ScriptFrame frame(AutopilotView& v);
+
+    AutopilotResult result() const { return result_; }
+    int helps() const { return helps_; }
+    const std::string& step_label() const { return step_; }  // "S6"
+    // Einblendung des Schaufensters.
+    std::string overlay() const;
+    // Nur Abschnitte bis zu diesem Namen (SACRED_PLAY_TO), leer: alle.
+    void stop_after(std::string section) { stop_after_ = std::move(section); }
+
+private:
+    struct Micro {
+        enum class Op { Look, Move, Press, Release, Key, Type, Aim, Shot };
+        Op op = Op::Look;
+        float x = 0, y = 0;
+        std::string text;
+        std::function<bool(float&, float&)> aim;
+    };
+
+    // Ergebnis eines Schritts in diesem Bild.
+    enum class Step { Busy, Done, Failed };
+    Step run_step(AutopilotView& v, const RouteStep& s);
+    Step step_await(AutopilotView& v, const RouteStep& s);
+    Step step_click(AutopilotView& v, const RouteStep& s);
+    Step step_answer(AutopilotView& v, int button);
+    Step step_close(AutopilotView& v);
+    Step step_talk(AutopilotView& v, const RouteStep& s);
+    Step step_open(AutopilotView& v, const RouteStep& s);
+    Step step_walk(AutopilotView& v, int cx, int cy, int radius);
+    Step step_hunt(AutopilotView& v, const RouteStep& s);
+    Step step_loot(AutopilotView& v, const RouteStep& s);
+    Step step_equip(AutopilotView& v);
+    Step step_expect(AutopilotView& v, const RouteStep& s);
+    Step step_compare(AutopilotView& v);
+
+    // Handgriffe, die jederzeit dazwischenkommen: Hilfetexte schließen, Heiltrank, Angreifer abwehren.
+    bool interrupt(AutopilotView& v, const RouteStep& s);
+    // Ein Klick auf den Boden Richtung Zelle; solange der Held noch läuft, wartet er ihn ab (höchstens 2 s).
+    void walk_click(AutopilotView& v, int cx, int cy);
+    void attack_click(AutopilotView& v, uint32_t enemy);
+    void use_click(AutopilotView& v, uint32_t id, bool creature);
+    void click_at(float x, float y);
+    void click_dialog(AutopilotView& v, int button);
+    void key(const std::string& name);
+    bool fail(const std::string& why);
+    void dump(AutopilotView& v);
+    std::map<std::string, std::string> fingerprint(AutopilotView& v) const;
+    void finish(AutopilotResult r);
+    void say(const std::string& line);
+
+    std::vector<RouteSection> sections_;
+    std::string shot_dir_;
+    std::function<void(const std::string&)> report_;
+    std::string stop_after_;
+
+    size_t section_ = 0, index_ = 0;
+    std::deque<Micro> queue_;
+    ScriptFrame out_;
+    float mx_ = -1, my_ = -1;
+    bool left_ = false;
+    int cooldown_ = 0;
+    uint64_t frames_ = 0;
+    uint64_t section_start_ = 0, step_start_ = 0;
+    int section_limit_ = 0;  // Bilder
+    std::string step_ = "S0";
+    std::string gap_;  // Text der laufenden "gap"-Zeile
+    std::string error_;
+    AutopilotResult result_ = AutopilotResult::Running;
+    int helps_ = 0;
+    int deaths_ = 0, potions_ = 0;
+    bool protect_ = false;
+    bool dead_seen_ = false;
+
+    // Zustand des laufenden Schritts (bei jedem neuen Schritt geleert).
+    struct StepState {
+        int phase = 0;
+        int quiet = 0;  // Bilder ohne etwas zu tun
+        int tries = 0;
+        uint32_t serial = 0;
+        uint32_t item = 0;
+        uint32_t target = 0;
+        double last_x = 0, last_y = 0;
+        int stuck = 0;
+        uint64_t walked = 0;  // Bild des letzten Klicks zum Laufen
+        std::map<uint32_t, int> attempts;
+        std::set<uint32_t> refused;
+    };
+    StepState st_;
+    std::map<std::string, std::string> remembered_;
+};
+
+}  // namespace sacred::flow

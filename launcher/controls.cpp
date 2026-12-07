@@ -152,6 +152,15 @@ const std::vector<SwitchControl>& switch_controls() {
         range(SW("-slots", Number, IDC_DEV_SLOTS), 1, 65535),
         // Ordner der Spielstände des Originals; leer: Save im Spielordner
         SW("-original-saves", Text, IDC_DEV_ORIGINAL_SAVES),
+        // Autopilot und Schaufenster (docs/durchspielen.md)
+        SW("-autopilot", Check, IDC_DEV_AUTOPILOT),
+        SW("-showcase", Check, IDC_DEV_SHOWCASE),
+        SW("-showcase-window", Text, IDC_DEV_SHOWCASE_WINDOW),
+        range(SW("-showcase-speed", Number, IDC_DEV_SHOWCASE_SPEED), 1, 16),
+        SW("-showcase-sound", Check, IDC_DEV_SHOWCASE_SOUND),
+        SW("-showcase-hold", Check, IDC_DEV_SHOWCASE_HOLD),
+        SW("-routes", Text, IDC_DEV_ROUTES),
+        SW("-autopilot-out", Text, IDC_DEV_AUTOPILOT_OUT),
     };
     return list;
 }

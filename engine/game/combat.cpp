@@ -1168,6 +1168,11 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
     int knocked = damage;
     if (rules::knockdown(random_, f.level, hero_level(), damage, hero_health(), hero_.knockdown, knocked))
         damage = knocked;
+    if (protected_ && damage >= hero_health()) {
+        ++saves_;
+        set_hero_health(hero_max_health());
+        damage = 0;
+    }
     ++stats_.creature_hits;
     stats_.damage_taken += damage;
     set_hero_health(hero_health() - damage);

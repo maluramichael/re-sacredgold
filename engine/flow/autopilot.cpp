@@ -1,0 +1,992 @@
+#include "flow/autopilot.h"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <sstream>
+#include <stdexcept>
+
+#include "core/file.h"
+#include "core/log.h"
+#include "game/hero_character.h"
+#include "game/path.h"
+#include "game/session.h"
+#include "gamedata/gamedata.h"
+#include "interact/interaction.h"
+#include "rules/item_rules.h"
+
+namespace sacred::flow {
+namespace {
+
+constexpr int kHz = 60;          // Bilder je Sekunde Ablaufzeit (flow::frame_dt mit festem Schritt)
+constexpr int kReadWindow = 60;  // so lange steht ein Fenster, bevor er antwortet (er liest es)
+constexpr int kLookAhead = 10;   // so viele Zellen des Wegs voraus klickt er höchstens
+
+struct Verb {
+    const char* name;
+    int min, max;  // Zahl der Werte, max -1: Rest der Zeile
+};
+const Verb kVerbs[] = {{"step", 1, -1},  {"limit", 1, 1}, {"await", 1, 2},   {"click", 1, 1},    {"hero", 1, 1},
+                       {"key", 1, 1},    {"type", 1, -1}, {"answer", 1, 1},  {"close", 0, 0},    {"talk", 1, 1},
+                       {"open", 2, 2},   {"walk", 2, 3},  {"hunt", 3, 3},    {"loot", 1, 1},     {"equip", 0, 0},
+                       {"wait", 1, 1},   {"shot", 1, 1},  {"protect", 1, 1}, {"remember", 0, 0}, {"compare", 0, 0},
+                       {"expect", 2, 4}, {"gap", 1, -1}};
+
+std::string format(const char* f, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, f);
+    std::vsnprintf(buf, sizeof(buf), f, ap);
+    va_end(ap);
+    return buf;
+}
+
+int number(const RouteStep& s, size_t i) {
+    return std::atoi(s.args.at(i).c_str());
+}
+
+int cells(int ax, int ay, int bx, int by) {
+    return (std::max)(std::abs(ax - bx), std::abs(ay - by));
+}
+
+// Bildfläche, auf die er in die Welt klickt: nicht über Leiste, Bildnisspalte und Rand, und auch auf großen Bildern
+// nicht weiter von der Mitte als im Bild des Originals (die Wegsuche des Originals reicht nicht beliebig weit).
+bool safe_point(const AutopilotView& v, float x, float y) {
+    const float zoom = float(v.camera().zoom);
+    return x >= 0.07f * v.width() && x <= 0.87f * v.width() && y >= 0.10f * v.height() && y <= 0.80f * v.height() &&
+           std::fabs(x - 0.5f * v.width()) <= 390.0f * zoom && std::fabs(y - 0.5f * v.height()) <= 260.0f * zoom;
+}
+
+bool engaged(game::GameSession& s, uint32_t id) {
+    const game::CreatureFight* f = s.combat().fight(id);
+    return f && (f->phase == game::CreatureFight::Phase::Engaged || f->phase == game::CreatureFight::Phase::Strike);
+}
+
+const game::Creature* creature_by_id(game::GameSession& s, uint32_t id) {
+    for (const game::Creature& c : s.population().creatures())
+        if (c.id == id && !c.gone) return &c;
+    return nullptr;
+}
+
+const game::WorldObject* object_by_id(game::GameSession& s, uint32_t id) {
+    for (const game::WorldObject& o : s.population().objects())
+        if (o.id == id && !o.gone) return &o;
+    return nullptr;
+}
+
+// Nächste Kreatur, die den Helden gerade bekämpft, höchstens radius Zellen entfernt.
+uint32_t attacker(game::GameSession& s, int radius) {
+    const game::Hero& h = s.game().hero();
+    uint32_t best = 0;
+    double best_d = 1e18;
+    for (const game::Creature& c : s.population().creatures()) {
+        if (c.gone || c.floor != h.floor || cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) > radius) continue;
+        if (!engaged(s, c.id) || !s.combat().attackable(c.id)) continue;
+        const double d = std::hypot(c.x - h.x, c.y - h.y);
+        if (d < best_d) best_d = d, best = c.id;
+    }
+    return best;
+}
+
+uint32_t healing_potion(const game::HeroInventory& inv) {
+    for (const auto& kv : inv.items())
+        if (kv.second.category == rules::cat::Potion && rules::belt_kind(kv.second.type) == 1 &&
+            rules::healing_potion_size(kv.second.type) >= 0 && inv.place_of(kv.first) == game::ItemPlace::Backpack)
+            return kv.first;
+    return 0;
+}
+
+uint32_t fnv(const std::string& s) {
+    uint32_t h = 2166136261u;
+    for (const char c : s) h = (h ^ uint8_t(c)) * 16777619u;
+    return h;
+}
+
+}  // namespace
+
+std::string RouteStep::text() const {
+    std::string t = verb;
+    for (const std::string& a : args) t += " " + a;
+    return t;
+}
+
+RouteSection parse_route(const std::string& name, const std::string& text) {
+    RouteSection out;
+    out.name = name;
+    std::istringstream lines(text);
+    std::string line;
+    for (int n = 1; std::getline(lines, line); ++n) {
+        const size_t hash = line.find('#');
+        if (hash != std::string::npos) line.resize(hash);
+        std::istringstream words(line);
+        RouteStep s;
+        s.line = n;
+        if (!(words >> s.verb)) continue;
+        for (std::string a; words >> a;) s.args.push_back(a);
+        const Verb* verb = nullptr;
+        for (const Verb& k : kVerbs)
+            if (s.verb == k.name) verb = &k;
+        const std::string where = name + " Zeile " + std::to_string(n);
+        if (!verb) throw std::runtime_error(where + ": kein Befehl eines Spielers: \"" + s.verb + "\"");
+        const int count = int(s.args.size());
+        if (count < verb->min || (verb->max >= 0 && count > verb->max))
+            throw std::runtime_error(where + ": falsche Zahl der Werte bei \"" + s.verb + "\"");
+        out.steps.push_back(std::move(s));
+    }
+    return out;
+}
+
+bool parse_tile(const std::string& text, Tile& out) {
+    Tile t;
+    char rest = 0;
+    if (std::sscanf(text.c_str(), "%d,%d,%d,%d%c", &t.x, &t.y, &t.w, &t.h, &rest) != 4 || t.w < 1 || t.h < 1)
+        return false;
+    out = t;
+    return true;
+}
+
+std::vector<RouteSection> load_routes(const std::string& dir) {
+    std::vector<std::string> names;
+    WIN32_FIND_DATAA fd;
+    const HANDLE h = FindFirstFileA(path_join(dir, "*.route").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do names.emplace_back(fd.cFileName);
+        while (FindNextFileA(h, &fd));
+        FindClose(h);
+    }
+    if (names.empty()) throw std::runtime_error("keine Routen in " + dir);
+    std::sort(names.begin(), names.end());
+    std::vector<RouteSection> out;
+    for (const std::string& n : names) {
+        const std::vector<uint8_t> bytes = read_file(path_join(dir, n));
+        out.push_back(parse_route(n.substr(0, n.size() - 6), std::string(bytes.begin(), bytes.end())));
+    }
+    return out;
+}
+
+Autopilot::Autopilot(std::vector<RouteSection> sections, std::string shot_dir,
+                     std::function<void(const std::string&)> report)
+    : sections_(std::move(sections)), shot_dir_(std::move(shot_dir)), report_(std::move(report)) {
+    section_limit_ = 300 * kHz;
+}
+
+void Autopilot::say(const std::string& line) {
+    log_line("Autopilot: %s", line.c_str());
+    if (report_) report_(line);
+}
+
+std::string Autopilot::overlay() const {
+    if (result_ == AutopilotResult::Done || result_ == AutopilotResult::GapClosed)
+        return "fertig, Hilfen: " + std::to_string(helps_);
+    if (result_ == AutopilotResult::KnownGap)
+        return "fertig bis zur Lücke bei " + step_ + ", Hilfen: " + std::to_string(helps_);
+    if (result_ == AutopilotResult::Stuck) return "hängt bei " + step_ + ", Hilfen: " + std::to_string(helps_);
+    return "Schritt " + step_ + ", Hilfen " + std::to_string(helps_);
+}
+
+void Autopilot::finish(AutopilotResult r) {
+    result_ = r;
+    const char* what = r == AutopilotResult::Done        ? "durchgelaufen"
+                       : r == AutopilotResult::KnownGap  ? "an der bekannten Lücke beendet"
+                       : r == AutopilotResult::GapClosed ? "durchgelaufen, obwohl eine Lücke vermerkt ist"
+                                                         : "hängt";
+    say(format("Ende: %s bei Schritt %s, Hilfen: %d, Tode %d, Heiltränke %d", what, step_.c_str(), helps_, deaths_,
+               potions_));
+}
+
+bool Autopilot::fail(const std::string& why) {
+    error_ = why;
+    return false;
+}
+
+void Autopilot::click_at(float x, float y) {
+    Micro m;
+    m.x = x;
+    m.y = y;
+    m.op = Micro::Op::Move;
+    queue_.push_back(m);
+    m.op = Micro::Op::Press;
+    queue_.push_back(m);
+    m.op = Micro::Op::Release;
+    queue_.push_back(m);
+}
+
+void Autopilot::key(const std::string& name) {
+    Micro m;
+    m.op = Micro::Op::Key;
+    m.text = name;
+    queue_.push_back(m);
+}
+
+void Autopilot::click_dialog(AutopilotView& v, int button) {
+    queue_.push_back(Micro());  // Look: die Knöpfe liegen erst nach dem Zeichnen fest
+    Micro m;
+    m.op = Micro::Op::Aim;
+    m.aim = [&v, button](float& x, float& y) { return v.dialog_point(button, x, y); };
+    queue_.push_back(m);
+}
+
+void Autopilot::walk_click(AutopilotView& v, int cx, int cy) {
+    const game::GameSession* now = v.session();
+    if (now && now->game().hero().gait != game::Gait::Stand && st_.walked && frames_ - st_.walked < 2 * kHz) return;
+    st_.walked = frames_;
+    queue_.push_back(Micro());
+    Micro m;
+    m.op = Micro::Op::Aim;
+    m.aim = [this, &v, cx, cy](float& x, float& y) {
+        game::GameSession* s = v.session();
+        if (!s) return false;
+        const game::Hero& h = s->game().hero();
+        // Kommt er nicht voran, klickt er näher an sich heran, danach etwas daneben (wie ein Spieler, der um eine
+        // Ecke herum will).
+        if (std::hypot(h.x - st_.last_x, h.y - st_.last_y) < 8.0)
+            ++st_.stuck;
+        else
+            st_.stuck = 0;
+        st_.last_x = h.x;
+        st_.last_y = h.y;
+        game::PathOptions opt;  // nur zum Zielen: die Augen des Spielers, gelaufen wird mit der Suche der Sitzung
+        opt.window = 255;
+        opt.far_limit = 127;
+        const game::Path p = game::find_path(s->terrain(), h.cell(), game::CellPos{cx, cy, -1}, opt);
+        const game::View& view = v.camera();
+        const int ahead = (std::max)(1, kLookAhead - 3 * st_.stuck);
+        const auto plain = [&](float px, float py) {
+            const AutopilotPick k = v.pick(px, py);
+            return safe_point(v, px, py) && !k.creature && !k.object && !k.enemy;
+        };
+        for (int i = (std::min)(int(p.cells.size()), ahead) - 1; i >= 0; --i) {
+            const game::CellPos& c = p.cells[size_t(i)];
+            double sx = 0, sy = 0;
+            game::cell_to_screen(s->terrain(), view, c.x, c.y, sx, sy);
+            game::CellPos under;
+            if (!plain(float(sx), float(sy)) || !game::screen_to_cell(s->terrain(), view, sx, sy, h.floor, under) ||
+                cells(under.x, under.y, c.x, c.y) > 1)
+                continue;
+            x = float(sx);
+            y = float(sy);
+            if (st_.stuck >= 4) {  // seitlich versetzt, reihum
+                x += float((st_.stuck % 4 < 2 ? 1 : -1) * 48);
+                y += float((st_.stuck % 2 ? 1 : -1) * 24);
+            }
+            return true;
+        }
+        // Kein Weg im Bild: ein Stück in die Richtung des Ziels.
+        const double dx = game::units_to_px_x(game::cell_center_units(cx), game::cell_center_units(cy)) -
+                          game::units_to_px_x(h.x, h.y);
+        const double dy = game::units_to_px_y(game::cell_center_units(cx), game::cell_center_units(cy)) -
+                          game::units_to_px_y(h.x, h.y);
+        const double len = (std::max)(1.0, std::hypot(dx, dy));
+        const double turn = (st_.stuck % 5 - 2) * 0.6;
+        const double ux = (dx * std::cos(turn) - dy * std::sin(turn)) / len;
+        const double uy = (dx * std::sin(turn) + dy * std::cos(turn)) / len;
+        for (double r = 220; r >= 60; r -= 40) {
+            x = float(view.screen_x(game::units_to_px_x(h.x, h.y)) + ux * r);
+            y = float(view.screen_y(game::units_to_px_y(h.x, h.y)) + uy * r);
+            if (plain(x, y)) return true;
+        }
+        return false;
+    };
+    queue_.push_back(m);
+}
+
+void Autopilot::use_click(AutopilotView& v, uint32_t id, bool creature) {
+    queue_.push_back(Micro());
+    Micro m;
+    m.op = Micro::Op::Aim;
+    m.aim = [&v, id, creature](float& x, float& y) {
+        const auto hit = [&](float px, float py) {
+            const AutopilotPick k = v.pick(px, py);
+            return (creature ? k.creature : k.object) == id;
+        };
+        if (!creature && v.item_label(id, x, y) && hit(x, y)) return true;
+        const scene::ActorHit::Kind kind = creature ? scene::ActorHit::Creature : scene::ActorHit::Object;
+        for (const scene::ActorHit& h : v.hits()) {
+            if (h.kind != kind || h.id != id) continue;
+            const float w = h.x1 - h.x0, t = h.y1 - h.y0;
+            const float at[][2] = {{0.5f, 0.5f}, {0.5f, 0.3f}, {0.5f, 0.7f}, {0.3f, 0.5f}, {0.7f, 0.5f}, {0.5f, 0.9f}};
+            for (const auto& p : at) {
+                x = h.x0 + p[0] * w;
+                y = h.y0 + p[1] * t;
+                if (hit(x, y)) return true;
+            }
+        }
+        return false;
+    };
+    queue_.push_back(m);
+}
+
+void Autopilot::attack_click(AutopilotView& v, uint32_t enemy) {
+    queue_.push_back(Micro());
+    Micro m;
+    m.op = Micro::Op::Aim;
+    m.aim = [&v, enemy](float& x, float& y) {
+        float any_x = -1, any_y = -1;
+        for (const scene::ActorHit& h : v.hits()) {
+            if (h.kind != scene::ActorHit::Creature || h.id != enemy) continue;
+            for (const float f : {0.5f, 0.3f, 0.7f}) {
+                x = (h.x0 + h.x1) * 0.5f;
+                y = h.y0 + f * (h.y1 - h.y0);
+                const AutopilotPick k = v.pick(x, y);
+                if (!k.enemy || k.creature || k.object) continue;  // Ansprechbares und Schilder gehen vor
+                if (k.enemy == enemy) return true;
+                any_x = x, any_y = y;  // ein anderer Gegner steht davor: der tut es auch
+            }
+        }
+        x = any_x;
+        y = any_y;
+        return any_x >= 0;
+    };
+    queue_.push_back(m);
+}
+
+std::map<std::string, std::string> Autopilot::fingerprint(AutopilotView& v) const {
+    std::map<std::string, std::string> f;
+    game::GameSession* s = v.session();
+    if (!s || !s->has_character()) return f;
+    const game::Hero& h = s->game().hero();
+    const game::HeroCharacter& c = s->character();
+    f["Zelle"] = format("%d,%d Ebene %d", h.cell_x(), h.cell_y(), h.floor);
+    f["Leben"] = format("%d von %d", c.health(), c.max_health());
+    f["Stufe"] = format("%d, Erfahrung %u", c.level(), c.experience());
+    const game::HeroInventory& inv = c.inventory();
+    f["Gold"] = std::to_string(inv.gold());
+    std::string items;
+    for (const auto& kv : inv.items()) {
+        const game::ItemPlace p = inv.place_of(kv.first);
+        std::string where = "Zeiger";
+        if (p == game::ItemPlace::Backpack) {
+            if (const rules::GridItem* g = inv.backpack().find(kv.first)) where = format("%d/%d", g->x, g->y);
+        } else if (p == game::ItemPlace::Equipped) {
+            for (int slot = 0; slot < rules::kEquipSlots; ++slot)
+                if (inv.equipped(slot) == kv.first) where = format("Platz %d", slot);
+        }
+        items += format("%u@%s ", kv.second.type, where.c_str());
+    }
+    f["Gegenstände"] = items;
+    if (const interact::Interaction* in = v.interaction()) {
+        std::string q;
+        for (const interact::QuestRecord& r : in->journal().all())
+            q += format("%d:%d:%d:%zu ", r.id, r.entered() ? 1 : 0, int(r.state), r.line_keys.size());
+        f["Quests"] = q;
+        f["liegend"] = std::to_string(in->ground_items().size());
+    }
+    if (s->has_combat()) f["Tötungen"] = std::to_string(s->combat().stats().kills);
+    f["Kreaturen"] = std::to_string(s->population().living_creatures());
+    f["Spielzeit"] = format("%.3f", s->time());
+    return f;
+}
+
+void Autopilot::dump(AutopilotView& v) {
+    say(format("Lage: Zustand %s, Bild %dx%d", state_name(v.state()), v.width(), v.height()));
+    game::GameSession* s = v.session();
+    if (!s || !s->has_character()) return;
+    for (const auto& kv : fingerprint(v)) say("  " + kv.first + ": " + kv.second);
+    const game::Hero& h = s->game().hero();
+    const interact::Interaction* in = v.interaction();
+    if (s->has_combat()) {
+        const game::HeroFight& hf = s->combat().hero();
+        say(format("  Kampf: Phase %d, Ziel %u, Gang %d", int(hf.phase), hf.target, int(h.gait)));
+    }
+    if (in && in->window_open()) {
+        const interact::DialogWindow& w = in->window();
+        say(format("  Fenster: Dialog %s, Sprecher %u, %zu Knöpfe", w.dialog.c_str(), w.speaker, w.buttons.size()));
+        for (const std::string& k : w.text_keys) say("    " + in->display_text(k).substr(0, 120));
+    }
+    if (in) {
+        for (const interact::QuestRecord* q : in->journal().accepted()) {
+            const std::string goal = q->goal.cell ? format("Zelle %d,%d", q->goal.x, q->goal.y) : q->goal.object;
+            say(format("  Quest %d (%s): %s, Ziel %s", q->id, in->display_text(q->title_key).c_str(),
+                       q->state == interact::QuestState::Open ? "offen" : "beendet", goal.c_str()));
+        }
+        for (const interact::GroundItem& g : in->ground_items())
+            if (const game::WorldObject* o = object_by_id(*s, g.object))
+                say(format("  liegt %u: %s bei %d,%d", g.object, in->item_name(g.item).c_str(), o->cx, o->cy));
+    }
+    say("  Figuren bis 20 Zellen:");
+    for (const game::Creature& c : s->population().creatures()) {
+        if (c.gone || cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) > 20) continue;
+        const game::CreatureFight* f = s->has_combat() ? s->combat().fight(c.id) : nullptr;
+        bool drawn = false;
+        for (const scene::ActorHit& a : v.hits())
+            drawn = drawn || (a.kind == scene::ActorHit::Creature && a.id == c.id);
+        say(format("    %u Typ %d %s %d,%d E%d%s%s Kampf %d Leben %d", c.id, c.type,
+                   in ? in->creature_name(c).c_str() : "", c.cell_x(), c.cell_y(), c.floor,
+                   c.hostile ? " feindlich" : "", drawn ? " im Bild" : "", f ? int(f->phase) : -1, f ? f->health : -1));
+    }
+    say("  Besitz:");
+    const game::HeroInventory& inv = s->character().inventory();
+    for (const auto& kv : inv.items())
+        say(format("    %s (Typ %u, %s)", s->data().weapon_name(kv.second.type).c_str(), kv.second.type,
+                   inv.place_of(kv.first) == game::ItemPlace::Equipped ? "angelegt" : "Rucksack"));
+}
+
+Autopilot::Step Autopilot::step_await(AutopilotView& v, const RouteStep& s) {
+    const State now = v.state();
+    if (state_name(now) == s.args[0]) {
+        cooldown_ = 0;
+        return Step::Done;
+    }
+    if (s.args.size() > 1 && (now == State::Logos || now == State::Movie) && ++st_.quiet % 30 == 0) key("esc");
+    return Step::Busy;
+}
+
+Autopilot::Step Autopilot::step_click(AutopilotView& v, const RouteStep& s) {
+    const std::string target = s.verb == "hero" ? "hero:" + s.args[0] : s.args[0];
+    float x = 0, y = 0;
+    if (++st_.quiet < 20 || !v.target(target, x, y)) return Step::Busy;
+    click_at(x, y);
+    cooldown_ = 30;
+    return Step::Done;
+}
+
+Autopilot::Step Autopilot::step_answer(AutopilotView& v, int button) {
+    const interact::Interaction* in = v.interaction();
+    const bool open = in && in->window_open();
+    if (st_.phase == 0) {
+        if (!open || ++st_.quiet < kReadWindow) return Step::Busy;
+        st_.serial = in->window().serial;
+        click_dialog(v, button);
+        st_.phase = 1;
+        cooldown_ = 30;
+        return Step::Busy;
+    }
+    if (!open || in->window().serial != st_.serial) return Step::Done;
+    if (++st_.tries > 3) {
+        fail("der Knopf des Fensters reagiert nicht");
+        return Step::Failed;
+    }
+    st_.phase = 0;
+    return Step::Busy;
+}
+
+Autopilot::Step Autopilot::step_close(AutopilotView& v) {
+    const interact::Interaction* in = v.interaction();
+    if (!in || !in->window_open()) return ++st_.quiet > 90 ? Step::Done : Step::Busy;
+    st_.quiet = 0;
+    if (++st_.tries > 40) {
+        fail("die Fenster hören nicht auf");
+        return Step::Failed;
+    }
+    cooldown_ = kReadWindow;
+    click_dialog(v, 0);
+    return Step::Busy;
+}
+
+Autopilot::Step Autopilot::step_walk(AutopilotView& v, int cx, int cy, int radius) {
+    game::GameSession* s = v.session();
+    if (!s || v.state() != State::Playing) return Step::Busy;
+    const game::Hero& h = s->game().hero();
+    if (cells(h.cell_x(), h.cell_y(), cx, cy) <= radius) return Step::Done;
+    walk_click(v, cx, cy);
+    cooldown_ = 10;
+    return Step::Busy;
+}
+
+Autopilot::Step Autopilot::step_talk(AutopilotView& v, const RouteStep& s) {
+    game::GameSession* session = v.session();
+    const interact::Interaction* in = v.interaction();
+    if (!session || !in || v.state() != State::Playing) return Step::Busy;
+    const game::Creature* c = session->population().find_creature(s.args[0]);
+    if (!c) {
+        fail("keine Kreatur mit dem Namen " + s.args[0]);
+        return Step::Failed;
+    }
+    if (in->window_open()) {
+        if (in->window().speaker == c->id) return Step::Done;
+        cooldown_ = kReadWindow;
+        click_dialog(v, 0);
+        return Step::Busy;
+    }
+    const game::Hero& h = session->game().hero();
+    if (c->floor != h.floor || cells(c->cell_x(), c->cell_y(), h.cell_x(), h.cell_y()) > 4) {
+        walk_click(v, c->cell_x(), c->cell_y());
+        cooldown_ = 10;
+        return Step::Busy;
+    }
+    if (++st_.tries > 15) {
+        fail("die Kreatur antwortet nicht auf Klicks");
+        return Step::Failed;
+    }
+    use_click(v, c->id, true);
+    cooldown_ = 90;
+    return Step::Busy;
+}
+
+Autopilot::Step Autopilot::step_open(AutopilotView& v, const RouteStep& s) {
+    game::GameSession* session = v.session();
+    const interact::Interaction* in = v.interaction();
+    if (!session || !in || v.state() != State::Playing) return Step::Busy;
+    const int cx = number(s, 0), cy = number(s, 1);
+    const game::WorldObject* box = nullptr;
+    for (const game::WorldObject& o : session->population().objects())
+        if (!o.gone && o.cx == cx && o.cy == cy && session->types().get(o.type).category == 4) box = &o;
+    if (!box) {
+        fail("kein Behälter in der Zelle");
+        return Step::Failed;
+    }
+    if (in->container_emptied(*box)) {
+        cooldown_ = 60;
+        return Step::Done;
+    }
+    const game::Hero& h = session->game().hero();
+    if (cells(h.cell_x(), h.cell_y(), cx, cy) > 6) {
+        walk_click(v, cx, cy);
+        cooldown_ = 30;
+        return Step::Busy;
+    }
+    if (++st_.tries > 15) {
+        fail("der Behälter lässt sich nicht öffnen");
+        return Step::Failed;
+    }
+    use_click(v, box->id, false);
+    cooldown_ = 120;
+    return Step::Busy;
+}
+
+Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
+    game::GameSession* session = v.session();
+    if (!session || !session->has_combat() || v.state() != State::Playing) return Step::Busy;
+    const int cx = number(s, 0), cy = number(s, 1), radius = number(s, 2);
+    const game::Hero& h = session->game().hero();
+    uint32_t target = 0;
+    double best = 1e18;
+    for (const game::Creature& c : session->population().creatures()) {
+        if (c.gone || st_.refused.count(c.id) || !session->combat().attackable(c.id)) continue;
+        const bool here = cells(c.cell_x(), c.cell_y(), cx, cy) <= radius;
+        const bool on_me = engaged(*session, c.id) && cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) <= 6;
+        if (!here && !on_me) continue;
+        const double d = std::hypot(c.x - h.x, c.y - h.y);
+        if (d < best) best = d, target = c.id;
+    }
+    if (target) {
+        st_.quiet = 0;
+        const game::Creature* c = creature_by_id(*session, target);
+        const game::HeroFight& hf = session->combat().hero();
+        if (hf.target == target && hf.phase != game::HeroFight::Phase::Idle) {
+            cooldown_ = 15;
+            return Step::Busy;
+        }
+        if (cells(c->cell_x(), c->cell_y(), h.cell_x(), h.cell_y()) > 7) {
+            walk_click(v, c->cell_x(), c->cell_y());
+            cooldown_ = 30;
+            return Step::Busy;
+        }
+        if (++st_.attempts[target] > 300) {
+            st_.refused.insert(target);
+            say(format("Kreatur %u (Typ %d) ließ sich nicht besiegen", target, c->type));
+        }
+        attack_click(v, target);
+        cooldown_ = 20;
+        return Step::Busy;
+    }
+    if (cells(h.cell_x(), h.cell_y(), cx, cy) > 4) {
+        walk_click(v, cx, cy);
+        cooldown_ = 30;
+        return Step::Busy;
+    }
+    return ++st_.quiet > 90 ? Step::Done : Step::Busy;
+}
+
+Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
+    game::GameSession* session = v.session();
+    const interact::Interaction* in = v.interaction();
+    if (!session || !in || v.state() != State::Playing) return Step::Busy;
+    const game::Hero& h = session->game().hero();
+    uint32_t target = 0;
+    int best = number(s, 0) + 1;
+    for (const interact::GroundItem& g : in->ground_items()) {
+        const game::WorldObject* o = object_by_id(*session, g.object);
+        if (!o || st_.refused.count(g.object)) continue;
+        const int d = cells(o->cx, o->cy, h.cell_x(), h.cell_y());
+        if (d < best) best = d, target = g.object;
+    }
+    // Was er angeklickt hat und nicht mehr liegt, ist aufgehoben.
+    if (st_.target && !in->ground_item(st_.target)) ++st_.phase, st_.target = 0;
+    if (!target) {
+        if (++st_.quiet <= 60) return Step::Busy;
+        say(format("aufgehoben: %d", st_.phase));
+        return Step::Done;
+    }
+    st_.quiet = 0;
+    if (h.gait != game::Gait::Stand) return Step::Busy;
+    if (++st_.attempts[target] > 4) {
+        st_.refused.insert(target);
+        say(format("Gegenstand %u ließ sich nicht aufheben", target));
+        return Step::Busy;
+    }
+    st_.target = target;
+    use_click(v, target, false);
+    cooldown_ = 60;
+    return Step::Busy;
+}
+
+Autopilot::Step Autopilot::step_equip(AutopilotView& v) {
+    game::GameSession* session = v.session();
+    if (!session || !session->has_character() || v.state() != State::Playing) return Step::Busy;
+    const game::HeroCharacter& hero = session->character();
+    const game::HeroInventory& inv = hero.inventory();
+    if (++st_.tries > 40) {
+        fail(format("Anlegen kommt nicht voran (Teil %d)", st_.phase));
+        return Step::Failed;
+    }
+    cooldown_ = 30;
+    float x = 0, y = 0;
+    switch (st_.phase) {
+        case 0:
+            if (!v.inventory_open())
+                key("i");
+            else
+                st_.phase = 1;
+            return Step::Busy;
+        case 1: {
+            uint32_t pick = 0;
+            bool pick_free = false;
+            const rules::RequirementInput who = hero.requirements();
+            for (const auto& kv : inv.items()) {
+                const game::InventoryItem& it = kv.second;
+                if (inv.place_of(kv.first) != game::ItemPlace::Backpack || it.category == rules::cat::Potion ||
+                    it.category == rules::cat::Rune || it.category == rules::cat::Book)
+                    continue;
+                const int slot = inv.slot_for(it);
+                if (slot < 0 || game::HeroInventory::may_use(it, who) != game::InventoryResult::Ok) continue;
+                // Zuletzt Gefundenes zuerst (größte Kennung), ein freier Platz geht vor einem Tausch.
+                const bool free = !inv.equipped(slot);
+                if (free || !pick_free) pick = kv.first, pick_free = free;
+            }
+            if (!pick) {
+                fail("kein anlegbarer Gegenstand im Rucksack");
+                return Step::Failed;
+            }
+            const rules::GridItem* g = inv.backpack().find(pick);
+            if (!g || !v.target(format("hud:cell:%d:%d", g->x, g->y), x, y)) return Step::Busy;
+            st_.item = pick;
+            st_.phase = 2;
+            click_at(x, y);
+            return Step::Busy;
+        }
+        case 2: {
+            const game::InventoryItem* held = inv.held_item();
+            if (!held || held->id != st_.item) {
+                st_.phase = 1;
+                return Step::Busy;
+            }
+            const int slot = inv.slot_for(*held);
+            const bool hand = slot == rules::kRightHand || slot == rules::kLeftHand;
+            if (!v.target(hand ? std::string("hud:weapon") : format("hud:slot:%d", slot), x, y)) return Step::Busy;
+            st_.phase = 3;
+            click_at(x, y);
+            return Step::Busy;
+        }
+        case 3:
+            if (inv.place_of(st_.item) != game::ItemPlace::Equipped) {
+                fail("der Gegenstand ließ sich nicht anlegen");
+                return Step::Failed;
+            }
+            say(format("angelegt: Typ %u", inv.item(st_.item)->type));
+            st_.phase = 4;
+            return Step::Busy;
+        default:
+            return Step::Done;  // die Route macht das Bild und schließt mit "key i"
+    }
+}
+
+Autopilot::Step Autopilot::step_expect(AutopilotView& v, const RouteStep& s) {
+    game::GameSession* session = v.session();
+    const interact::Interaction* in = v.interaction();
+    if (!session || !in) {
+        fail("keine Sitzung");
+        return Step::Failed;
+    }
+    const std::string& what = s.args[0];
+    if (what == "quest" && s.args.size() == 3) {
+        const interact::QuestRecord* q = in->journal().find(number(s, 1));
+        const bool open = s.args[2] == "open";
+        if (q && q->entered() && (q->state == interact::QuestState::Open) == open) return Step::Done;
+    } else if (what == "kills" && s.args.size() == 2) {
+        if (session->has_combat() && session->combat().stats().kills >= uint64_t(number(s, 1))) return Step::Done;
+    } else if (what == "clear" && s.args.size() == 4) {
+        bool clear = true;
+        for (const game::Creature& c : session->population().creatures())
+            if (!c.gone && cells(c.cell_x(), c.cell_y(), number(s, 1), number(s, 2)) <= number(s, 3) &&
+                session->combat().attackable(c.id))
+                clear = false;
+        if (clear) return Step::Done;
+    } else {
+        fail("unbekannte Erwartung");
+        return Step::Failed;
+    }
+    fail("Erwartung nicht erfüllt: " + s.text());
+    return Step::Failed;
+}
+
+Autopilot::Step Autopilot::step_compare(AutopilotView& v) {
+    const std::map<std::string, std::string> now = fingerprint(v);
+    std::string diff;
+    for (const auto& kv : remembered_) {
+        const auto it = now.find(kv.first);
+        const std::string value = it == now.end() ? std::string("fehlt") : it->second;
+        if (value != kv.second) diff += "\n    " + kv.first + ": vorher " + kv.second + ", jetzt " + value;
+    }
+    if (diff.empty() && !remembered_.empty()) {
+        say("Zustand nach dem Laden wie vor dem Speichern");
+        return Step::Done;
+    }
+    fail("Zustand nach dem Laden anders:" + diff);
+    return Step::Failed;
+}
+
+Autopilot::Step Autopilot::run_step(AutopilotView& v, const RouteStep& s) {
+    const std::string& verb = s.verb;
+    if (verb == "step") {
+        step_ = s.args[0];
+        return Step::Done;
+    }
+    if (verb == "limit") {
+        section_limit_ = number(s, 0) * kHz;
+        return Step::Done;
+    }
+    if (verb == "await") return step_await(v, s);
+    if (verb == "click" || verb == "hero") return step_click(v, s);
+    if (verb == "key") {
+        key(s.args[0]);
+        cooldown_ = 20;
+        return Step::Done;
+    }
+    if (verb == "type") {
+        Micro m;
+        m.op = Micro::Op::Type;
+        for (size_t i = 0; i < s.args.size(); ++i) m.text += (i ? " " : "") + s.args[i];
+        queue_.push_back(m);
+        cooldown_ = 10;
+        return Step::Done;
+    }
+    if (verb == "answer") return step_answer(v, number(s, 0));
+    if (verb == "close") return step_close(v);
+    if (verb == "talk") return step_talk(v, s);
+    if (verb == "open") return step_open(v, s);
+    if (verb == "walk") return step_walk(v, number(s, 0), number(s, 1), s.args.size() > 2 ? number(s, 2) : 1);
+    if (verb == "hunt") return step_hunt(v, s);
+    if (verb == "loot") return step_loot(v, s);
+    if (verb == "equip") return step_equip(v);
+    if (verb == "wait") return ++st_.quiet >= number(s, 0) * kHz ? Step::Done : Step::Busy;
+    if (verb == "shot") {
+        if (!shot_dir_.empty()) {
+            queue_.push_back(Micro());
+            Micro m;
+            m.op = Micro::Op::Shot;
+            m.text = path_join(shot_dir_, s.args[0] + ".bmp");
+            queue_.push_back(m);
+        }
+        return Step::Done;
+    }
+    if (verb == "protect") {
+        protect_ = s.args[0] == "on";
+        return Step::Done;
+    }
+    if (verb == "remember") {
+        remembered_ = fingerprint(v);
+        if (remembered_.empty()) {
+            fail("kein Zustand zum Merken");
+            return Step::Failed;
+        }
+        return Step::Done;
+    }
+    if (verb == "compare") return step_compare(v);
+    if (verb == "expect") return step_expect(v, s);
+    if (verb == "gap") {
+        gap_.clear();
+        for (const std::string& a : s.args) gap_ += (gap_.empty() ? "" : " ") + a;
+        return Step::Done;
+    }
+    fail("unbekannter Befehl");
+    return Step::Failed;
+}
+
+bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
+    // Filme mitten im Spiel (Kapitelfilme der Skripte) überspringt er mit Esc.
+    if (v.state() == State::Movie && s.verb != "await") {
+        key("esc");
+        cooldown_ = 30;
+        return true;
+    }
+    game::GameSession* session = v.session();
+    const interact::Interaction* in = v.interaction();
+    if (!session || !in || v.state() != State::Playing || !session->has_combat()) return false;
+    const bool in_world = s.verb == "walk" || s.verb == "loot" || s.verb == "open" || s.verb == "talk" ||
+                          s.verb == "hunt" || s.verb == "equip";
+    // Hilfetexte, die unterwegs aufgehen, schließt er mit ihrem ersten Knopf.
+    if (in->window_open() && in_world && s.verb != "talk") {
+        say("Fenster unterwegs: " + in->window().dialog);
+        click_dialog(v, 0);
+        cooldown_ = kReadWindow;
+        return true;
+    }
+    if (in->window_open()) return false;
+    if (session->combat().hero_dead()) return in_world;  // liegt und steht von selbst wieder auf
+    const game::HeroCharacter& hero = session->character();
+    if (in_world && hero.health() * 100 < hero.max_health() * 40 && healing_potion(hero.inventory())) {
+        ++potions_;
+        say(format("Heiltrank bei Leben %d von %d", hero.health(), hero.max_health()));
+        key("space");
+        cooldown_ = 30;
+        return true;
+    }
+    if (s.verb == "walk" || s.verb == "loot" || s.verb == "open" || s.verb == "talk") {
+        if (const uint32_t enemy = attacker(*session, 3)) {
+            const game::HeroFight& hf = session->combat().hero();
+            if (hf.target != enemy || hf.phase == game::HeroFight::Phase::Idle) attack_click(v, enemy);
+            cooldown_ = 20;
+            return true;
+        }
+    }
+    return false;
+}
+
+ScriptFrame Autopilot::frame(AutopilotView& v) {
+    out_ = ScriptFrame();
+    if (result_ != AutopilotResult::Running) {
+        out_.quit = true;
+        return out_;
+    }
+    ++frames_;
+    // Die eine Hilfe und was der Bericht zählt.
+    game::GameSession* session = v.session();
+    if (session && session->has_combat()) {
+        session->combat().set_hero_protected(protect_);
+        if (const int n = session->combat().take_hero_saves()) {
+            helps_ += n;
+            say(format("Hilfe: Unverwundbarkeit hat den Tod verhindert (%d)", helps_));
+        }
+        const bool dead = session->combat().hero_dead();
+        if (dead && !dead_seen_) {
+            ++deaths_;
+            say("der Held ist gefallen");
+        }
+        dead_seen_ = dead;
+    }
+
+    auto emit = [&]() {
+        out_.pointer = mx_ >= 0;
+        out_.mouse_x = mx_;
+        out_.mouse_y = my_;
+        out_.left = left_;
+        return out_;
+    };
+
+    if (frames_ - section_start_ > uint64_t(section_limit_)) {
+        const RouteSection& sec = sections_[section_];
+        const std::string at = index_ < sec.steps.size() ? sec.steps[index_].text() : std::string("Ende");
+        say("Zeitgrenze des Abschnitts " + sec.name + " bei \"" + at + "\"");
+        error_ = "Zeitgrenze";
+    }
+
+    while (error_.empty()) {
+        if (!queue_.empty()) {
+            const Micro m = queue_.front();
+            queue_.pop_front();
+            switch (m.op) {
+                case Micro::Op::Look:
+                    out_.look = true;
+                    break;
+                case Micro::Op::Move:
+                    mx_ = m.x, my_ = m.y, left_ = false;
+                    break;
+                case Micro::Op::Press:
+                    left_ = true;
+                    break;
+                case Micro::Op::Release:
+                    left_ = false;
+                    break;
+                case Micro::Op::Key:
+                    out_.esc = m.text == "esc";
+                    out_.enter = m.text == "enter";
+                    out_.space = m.text == "space";
+                    out_.key_i = m.text == "i";
+                    out_.key_c = m.text == "c";
+                    break;
+                case Micro::Op::Type:
+                    out_.typed = m.text;
+                    break;
+                case Micro::Op::Aim: {
+                    float x = 0, y = 0;
+                    if (m.aim(x, y)) {
+                        mx_ = x, my_ = y, left_ = false;
+                        Micro press, release;
+                        press.op = Micro::Op::Press;
+                        release.op = Micro::Op::Release;
+                        queue_.push_front(release);
+                        queue_.push_front(press);
+                    }
+                    break;
+                }
+                case Micro::Op::Shot:
+                    out_.shots.push_back(m.text);
+                    out_.look = true;
+                    break;
+            }
+            return emit();
+        }
+        // "await" wartet ohne Pause davor: das Laden dauert nach der Uhr verschieden lang, und "compare" liest
+        // danach den Stand, bevor die Spielzeit läuft.
+        const RouteSection& now = sections_[section_];
+        const bool waiting = index_ < now.steps.size() && now.steps[index_].verb == "await";
+        if (cooldown_ > 0 && !waiting) {
+            --cooldown_;
+            return emit();
+        }
+        const RouteSection& sec = sections_[section_];
+        if (index_ >= sec.steps.size()) {
+            std::string print;
+            for (const auto& kv : fingerprint(v)) print += kv.first + "=" + kv.second + ";";
+            if (print.empty())
+                say(format("Abschnitt %s fertig (%s)", sec.name.c_str(), step_.c_str()));
+            else
+                say(format("Abschnitt %s fertig (%s), Spielzeit %.2f s, Prüfsumme %08x", sec.name.c_str(),
+                           step_.c_str(), session ? session->time() : 0.0, fnv(print)));
+            if (!gap_.empty()) {
+                say("die vermerkte Lücke ist geschlossen, Zeile \"gap\" entfernen: " + gap_);
+                finish(AutopilotResult::GapClosed);
+                return emit();
+            }
+            const bool stop = !stop_after_.empty() && sec.name == stop_after_;
+            index_ = 0;
+            st_ = StepState();
+            section_start_ = frames_;
+            section_limit_ = 300 * kHz;
+            if (++section_ >= sections_.size() || stop) {
+                section_ = 0;
+                finish(AutopilotResult::Done);
+                return emit();
+            }
+            continue;
+        }
+        const RouteStep& s = sec.steps[index_];
+        if (interrupt(v, s)) return emit();
+        const Step r = run_step(v, s);
+        if (r == Step::Busy) return emit();
+        if (r == Step::Done) {
+            log_line("Autopilot %s:%d %s", sec.name.c_str(), s.line, s.text().c_str());
+            ++index_;
+            st_ = StepState();
+        }
+    }
+
+    const RouteSection& sec = sections_[section_];
+    const std::string where =
+        index_ < sec.steps.size()
+            ? format("%s Zeile %d \"%s\"", sec.name.c_str(), sec.steps[index_].line, sec.steps[index_].text().c_str())
+            : sec.name;
+    say("Hänger in " + where + ": " + error_);
+    if (!gap_.empty()) say("bekannte Lücke: " + gap_);
+    dump(v);
+    if (!shot_dir_.empty()) out_.shots.push_back(path_join(shot_dir_, "haenger.bmp"));
+    out_.look = true;
+    finish(gap_.empty() ? AutopilotResult::Stuck : AutopilotResult::KnownGap);
+    return emit();
+}
+
+}  // namespace sacred::flow

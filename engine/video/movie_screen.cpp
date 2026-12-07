@@ -55,6 +55,7 @@ void MovieScreen::stop() {
 }
 
 bool MovieScreen::skip_pressed() {
+    if (!input_) return false;
     // Wie das Original (0x6A11DD): Esc, Leertaste, linke und rechte Maustaste; Enter nicht.
     const bool any = w_.key_down(VK_ESCAPE) || w_.key_down(VK_SPACE) || w_.mouse_left() || w_.mouse_right() ||
                      (enter_skips_ && w_.key_down(VK_RETURN));

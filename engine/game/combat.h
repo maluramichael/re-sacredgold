@@ -222,6 +222,14 @@ public:
     const std::vector<LootDrop>& drops() const { return drops_; }
     const std::vector<DamageNumber>& numbers() const { return numbers_; }
     const CombatStats& stats() const { return stats_; }
+    // Unverwundbarkeit, die einzige Hilfe des Autopiloten (flow/autopilot.h): ein Treffer, der den Helden töten
+    // würde, füllt stattdessen sein Leben und wird gezählt. Gehört nicht zum Spielstand.
+    void set_hero_protected(bool on) { protected_ = on; }
+    int take_hero_saves() {
+        const int n = saves_;
+        saves_ = 0;
+        return n;
+    }
     CombatSnapshot snapshot() const;
     // Spielstand laden: ersetzt den Kampfzustand (die Kreaturen der Sitzung müssen schon die geladenen sein).
     void restore(CombatSnapshot s);
@@ -292,6 +300,8 @@ private:
     std::vector<DamageNumber> numbers_;
     std::vector<LootDrop> drops_;
     CombatStats stats_;
+    bool protected_ = false;
+    int saves_ = 0;
     double time_ = 0, tick_acc_ = 0, look_acc_ = 0;
     CellPos home_;
 };

@@ -1,0 +1,21 @@
+# Erster Kampf (S9): die sieben Räuber hinter der Abtei, Lösungsweg docs/loesungsweg.md
+step S9
+limit 900
+hunt 3256 2515 8
+shot 10-erster-kampf
+expect kills 1
+loot 8
+hunt 3247 2491 8
+loot 8
+hunt 3226 2475 8
+loot 8
+hunt 3215 2498 8
+loot 8
+hunt 3193 2494 8
+loot 8
+hunt 3193 2469 8
+loot 8
+hunt 3201 2473 10      # die Magierin der Räuber
+loot 10
+shot 11-raeuber
+expect kills 7

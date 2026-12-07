@@ -1,0 +1,16 @@
+# Kapelle (S6): Begrüßung und Hilfefenster, Novizin, erste Quest, Truhe
+step S6
+limit 300
+wait 2
+shot 05-traum
+close                  # "Der Traum" und die Hilfefenster, jeweils der erste Knopf
+shot 06-kapelle
+talk res:17095         # die Erste Novizin in der Kapelle
+shot 07-novizin
+answer 0               # den Auftrag annehmen
+close
+expect quest 9 open
+open 3232 2512         # die Truhe neben dem Start
+close
+shot 08-truhe
+loot 6

@@ -1,7 +1,7 @@
 // re-sacredgold-launcher.exe: Launcher mit Mod-Manager, allen Einstellungen und Startschaltern der Engine auf Reitern
 // (Game, Graphics, Controls, Mods, Developer; docs/launcher.md).
 //   re-sacredgold-launcher.exe [-data <spielordner>] [-mods <ordner>] [-background]
-//                              [-tab <0..4>] [-install <mod.zip>] [-select <n>] [-shot <bild.png> [-quit]] [-play]
+//                              [-tab <0..5>] [-install <mod.zip>] [-select <n>] [-shot <bild.png> [-quit]] [-play]
 //                              [-dump <datei>]
 // Liegt neben re-sacredgold.exe (Setup) bzw. sacred.exe (Entwicklung, .local/bin). Liest und schreibt sacred.ini
 // (Format der Engine, engine/ui/settings.h), mods/load_order.txt (launcher_logic.h) und launcher.ini, startet die
@@ -94,11 +94,11 @@ std::wstring trimmed(std::wstring s) {
 
 // ---------- Zustand ----------
 
-constexpr int kTabCount = 5;
+constexpr int kTabCount = 6;
 constexpr int kTabMods = 3, kTabDeveloper = 4;
-const wchar_t* const kTabTitles[kTabCount] = {L"Game", L"Graphics", L"Controls", L"Mods", L"Developer"};
-const int kPageIds[kTabCount] = {IDD_PAGE_GAME, IDD_PAGE_GRAPHICS, IDD_PAGE_CONTROLS, IDD_PAGE_MODS,
-                                 IDD_PAGE_DEVELOPER};
+const wchar_t* const kTabTitles[kTabCount] = {L"Game", L"Graphics", L"Controls", L"Mods", L"Developer", L"Autopilot"};
+const int kPageIds[kTabCount] = {IDD_PAGE_GAME, IDD_PAGE_GRAPHICS,  IDD_PAGE_CONTROLS,
+                                 IDD_PAGE_MODS, IDD_PAGE_DEVELOPER, IDD_PAGE_AUTOPILOT};
 
 struct Args {
     std::string data, mods, install, shot, dump;
@@ -889,6 +889,8 @@ LRESULT on_custom_draw(NMLVCUSTOMDRAW* cd) {
             }
             return CDRF_DODEFAULT;
         }
+        default:
+            break;
     }
     return CDRF_DODEFAULT;
 }
@@ -1076,6 +1078,8 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
                 case IDCANCEL:
                     on_exit(dlg);
                     return TRUE;
+                default:
+                    break;
             }
             break;
         }
@@ -1085,6 +1089,8 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_DESTROY:
             PostQuitMessage(0);
             return TRUE;
+        default:
+            break;
     }
     return FALSE;
 }

@@ -9,6 +9,10 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   pwsh -NoProfile -File tools/check.ps1 </dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
 fi
+# Autopilot (docs/durchspielen.md): baut und spielt den Slice kopflos, wenn Spieldaten da sind.
+if [ -f tools/autopilot.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
+  pwsh -NoProfile -File tools/autopilot.ps1 -Build -IfData </dev/null >&2 || { echo "pre-push: Autopilot fehlgeschlagen" >&2; exit 1; }
+fi
 # Der lokale core.hooksPath verdeckt den globalen des Benutzers (z. B. git lfs), deshalb hier weiterreichen.
 global=$(git config --global --path core.hooksPath)
 if [ -n "$global" ] && [ -x "$global/pre-push" ]; then exec "$global/pre-push" "$@"; fi

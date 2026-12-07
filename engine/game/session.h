@@ -54,6 +54,9 @@ struct SessionConfig {
     uint32_t seed = 1;
     bool sector_functions = true;  // Init/Enter der Sektoren um den Helden
     bool exe_path_search = false;  // Original-Modus: Wegsuche der Exe statt A* (game/path.h)
+    // Sektorfunktionen laden ihren Sektor selbst, statt auf den Lader der Darstellung zu warten: dann hängt der
+    // Ablauf nur an Befehlen und Seed, nicht an der Uhr (Autopilot, flow/autopilot.h).
+    bool sync_sectors = false;
     uint64_t step_limit = 2000000;
 };
 

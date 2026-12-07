@@ -107,6 +107,7 @@ struct ScriptFrame {
     std::vector<std::string> shots;       // nach dem Zeichnen speichern
     bool quit = false;
     std::vector<std::string> messages;
+    bool look = false;  // dieses Bild zeichnen: der Autopilot liest danach die Rahmen der Modelle
 };
 
 class ScriptPlayer {

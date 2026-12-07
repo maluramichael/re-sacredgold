@@ -1,0 +1,20 @@
+# Programmstart bis zur ersten Spielszene (docs/plan.md S1 bis S5), Befehle: engine/flow/autopilot.h
+step S1
+limit 600
+await menu skip        # Firmenlogos mit Esc überspringen, Ladebild des Starts abwarten
+step S2
+wait 1
+shot 01-hauptmenue
+click options
+wait 1
+shot 02-optionen
+click options:cancel
+step S3
+click campaign         # Feldzug Ancaria
+step S4
+hero 1                 # Seraphim
+wait 1
+shot 04-heldenwahl
+click start
+step S5
+await game skip        # Ladebildschirm, Intro mit Esc überspringen

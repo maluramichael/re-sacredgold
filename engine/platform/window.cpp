@@ -4,6 +4,7 @@
 
 #include <windowsx.h>
 
+#include <algorithm>
 #include <stdexcept>
 
 #include "core/image.h"
@@ -22,6 +23,7 @@ void enable_dpi_awareness_once() {
     HMODULE user = GetModuleHandleA("user32.dll");
     if (!user) return;
     using Fn = BOOL(WINAPI*)();
+    // NOLINTNEXTLINE(bugprone-casting-through-void): GetProcAddress liefert FARPROC, der Umweg meidet C4191.
     auto fn = reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(user, "SetProcessDPIAware")));
     if (fn) fn();
 }
@@ -36,7 +38,7 @@ RECT monitor_rect(HWND hwnd, bool work_area) {
 }
 }  // namespace
 
-Window::Window(const std::string& title, int client_width, int client_height, bool visible) {
+Window::Window(const std::string& title, int client_width, int client_height, bool visible, const RECT* tile) {
     enable_dpi_awareness_once();
     HINSTANCE inst = GetModuleHandleA(nullptr);
     WNDCLASSA wc = {};
@@ -52,12 +54,28 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
     const DWORD style = WS_OVERLAPPEDWINDOW;
     RECT rc = {0, 0, client_width, client_height};
     AdjustWindowRect(&rc, style, FALSE);
-    hwnd_ = CreateWindowA(kClassName, title.c_str(), style, CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left,
-                          rc.bottom - rc.top, nullptr, nullptr, inst, this);
+    tiled_ = tile != nullptr;
+    const RECT outer = tile ? *tile : RECT{0, 0, rc.right - rc.left, rc.bottom - rc.top};
+    hwnd_ = CreateWindowExA(tile ? WS_EX_NOACTIVATE : 0, kClassName, title.c_str(), style,
+                            tile ? outer.left : CW_USEDEFAULT, tile ? outer.top : CW_USEDEFAULT,
+                            outer.right - outer.left, outer.bottom - outer.top, nullptr, nullptr, inst, this);
     if (!hwnd_) throw std::runtime_error("Fenster ließ sich nicht anlegen");
     width_ = client_width;
     height_ = client_height;
-    if (visible && background_mode()) {
+    if (tiled_) {
+        // Zeichenfläche der Kachel ohne Rahmen; gilt auch, solange das Fenster nicht gezeigt oder minimiert ist.
+        RECT frame = {0, 0, 0, 0};
+        AdjustWindowRect(&frame, style, FALSE);
+        width_ = (std::max)(1L, (outer.right - outer.left) - (frame.right - frame.left));
+        height_ = (std::max)(1L, (outer.bottom - outer.top) - (frame.bottom - frame.top));
+        // SetWindowPos statt ShowWindow: das erste ShowWindow eines Prozesses ersetzt Windows durch die Startangabe
+        // des Aufrufers, und die nähme den Fokus (re-playbook Abschnitt 18).
+        if (visible && !background_mode())
+            SetWindowPos(hwnd_, HWND_TOP, outer.left, outer.top, outer.right - outer.left, outer.bottom - outer.top,
+                         SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        else if (visible)
+            ShowWindow(hwnd_, SW_SHOWMINNOACTIVE);
+    } else if (visible && background_mode()) {
         // Hintergrundmodus (core/background.h): minimiert und ohne Fokus, damit ein laufendes Spiel oder Programm im
         // Vordergrund nicht gestört wird. Die Renderer zeichnen trotzdem weiter (minimized() ist dann false), -shot
         // liest das Bild aus dem Renderer, nicht vom Bildschirm.
@@ -104,6 +122,7 @@ void Window::present(const Image& s) {
 }
 
 void Window::place(DWORD style, int x, int y, int w, int h) {
+    if (tiled_) return;  // die Kachel bleibt
     if (IsWindowVisible(hwnd_)) style |= WS_VISIBLE;
     SetWindowLongA(hwnd_, GWL_STYLE, LONG(style));
     if (background_mode() && IsIconic(hwnd_)) {
@@ -192,8 +211,8 @@ RECT Window::client_screen_rect() const {
 }
 
 void Window::update_clip() {
-    const bool want = mouse_capture_wanted(capture_allowed_, capture_armed_, GetForegroundWindow() == hwnd_,
-                                           IsIconic(hwnd_) != FALSE, background_mode());
+    const bool want = !tiled_ && mouse_capture_wanted(capture_allowed_, capture_armed_, GetForegroundWindow() == hwnd_,
+                                                      IsIconic(hwnd_) != FALSE, background_mode());
     if (want) {
         const RECT r = client_screen_rect();
         mouse_clipped_ = ClipCursor(&r) != FALSE;
@@ -315,6 +334,11 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_LBUTTONDOWN:
             mouse_left_ = true;
+            if (tiled_) {
+                // Ein Klick in die Kachel ist gewollt: erst dann nimmt sie den Fokus, damit Esc sie beenden kann.
+                if (!background_mode()) SetForegroundWindow(hwnd_);
+                return 0;
+            }
             SetCapture(hwnd_);
             if (capture_allowed_) capture_armed_ = true;
             update_clip();

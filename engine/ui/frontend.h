@@ -154,6 +154,7 @@ public:
         return g <= 0 ? RectF{48, 48, 672, 128} : RectF{48, g == 1 ? 304.0f : (g == 2 ? 439.0f : 575.0f), 672, 112};
     }
     static RectF saves_save_rect() { return RectF{820, 352, 92, 32}; }
+    static RectF saves_load_rect() { return RectF{820, 288, 92, 32}; }
     // Menü im Spiel (Esc, menus.md "The menu over a game"): Fenster (380, 284) 264 x 200 mit fünf Zeilen; save_enabled
     // false: "Spiel speichern" rot. Zeichnet über die Welt; Wahl kommt als Ereignis (EscOptions, EscSave, EscContinue,
     // ToMainMenu nach der Abfrage).

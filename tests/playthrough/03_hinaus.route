@@ -1,0 +1,7 @@
+# Aus der Kapelle auf den Platz (S8)
+step S8
+limit 120
+walk 3237 2527 2       # durch die Tür auf den Platz
+close
+shot 09-platz
+walk 3250 2522 3       # nach Osten um die Abtei

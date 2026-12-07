@@ -11,6 +11,7 @@
 
 #include "app.h"
 #include "assets/vfs.h"
+#include "core/background.h"
 #include "core/file.h"
 #include "core/log.h"
 #include "game_shell.h"
@@ -21,10 +22,10 @@ namespace {
 
 std::string find_game_dir(const Options& opt) {
     if (!opt.data_dir.empty()) return opt.data_dir;
-    const std::string exe = exe_directory();
+    std::string exe = exe_directory();
     if (looks_like_game_dir(exe)) return exe;
     // Entwicklung: .local/bin/sacred.exe, Spieldaten in .local/game
-    const std::string dev = path_join(exe, "..\\game");
+    std::string dev = path_join(exe, "..\\game");
     if (looks_like_game_dir(dev)) return dev;
     return exe;
 }
@@ -58,7 +59,9 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         return run(parse_options());
     } catch (const std::exception& e) {
         log_line("Fehler: %s", e.what());
-        MessageBoxA(nullptr, e.what(), "Sacred (re-sacredgold)", MB_ICONERROR | MB_OK);
+        // Unbeaufsichtigte Läufe und das Schaufenster zeigen kein Meldungsfenster.
+        if (!arg_flag("-autopilot") && !arg_flag("-showcase") && !background_mode())
+            MessageBoxA(nullptr, e.what(), "Sacred (re-sacredgold)", MB_ICONERROR | MB_OK);
         return 1;
     }
 }

@@ -46,6 +46,10 @@ public:
     // die Schilder sind zugleich Trefferflächen.
     bool frame(Ui& ui, interact::Interaction& in, game::GameSession& s, const game::View& view,
                const std::vector<scene::ActorHit>& hits, const InteractHover& hover, const UiInput& input);
+    // Bildpunkte des zuletzt Gezeichneten (Autopilot): Mitte des Knopfs (ohne Knöpfe: des Fensters) und Mitte des
+    // Schilds eines liegenden Gegenstands.
+    bool dialog_point(int button, float& x, float& y) const;
+    bool label_point(uint32_t object, float& x, float& y) const;
 
 private:
     struct ItemLabel {
@@ -53,6 +57,8 @@ private:
         float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     };
     std::vector<ItemLabel> labels_;
+    std::vector<RectF> buttons_;  // Knöpfe des Fensters auf dem Bildschirm
+    RectF window_box_{};          // das Fenster selbst, w = 0 ohne
     const hud::HudImages* images_ = nullptr;
     double time_ = 0;  // Takt des Pulsierens
     void draw_window(Ui& ui, interact::Interaction& in, game::GameSession& s, const UiInput& input, bool* used);

@@ -95,6 +95,28 @@ InteractHover InteractView::pick(const interact::Interaction& in, game::GameSess
     return best;
 }
 
+bool InteractView::dialog_point(int button, float& x, float& y) const {
+    if (window_box_.w <= 0) return false;
+    RectF r = window_box_;
+    if (!buttons_.empty()) {
+        if (button < 0 || size_t(button) >= buttons_.size()) return false;
+        r = buttons_[size_t(button)];
+    }
+    x = r.x + r.w * 0.5f;
+    y = r.y + r.h * 0.5f;
+    return true;
+}
+
+bool InteractView::label_point(uint32_t object, float& x, float& y) const {
+    for (const ItemLabel& l : labels_)
+        if (l.id == object) {
+            x = (l.x0 + l.x1) * 0.5f;
+            y = (l.y0 + l.y1) * 0.5f;
+            return true;
+        }
+    return false;
+}
+
 bool InteractView::click(interact::Interaction& in, const InteractHover& h) const {
     if (h.kind == scene::ActorHit::Creature) return in.click_creature(h.id);
     if (h.kind == scene::ActorHit::Object) return in.click_object(h.id);
@@ -172,6 +194,7 @@ void InteractView::draw_window(Ui& ui, interact::Interaction& in, game::GameSess
     const float text_h = float(line_count) * kLine + 28.0f;
     const float h = 25.0f + name_h + text_h + float(rows) * (kLine + 4.0f) + 5.0f;
     const RectF box{512.0f - kWindowW * 0.5f, 384.0f - h * 0.5f + 2.0f, kWindowW, h};  // Oberkante gemessen: 2 tiefer
+    window_box_ = ui.screen(box);
     ui.fill(box, 0x9F000000u);  // schwarz, Deckung 0x9F (am Orakel gemessen: 0,376 der Helligkeit darunter)
     // Rahmen wie cUI_Tooltip (0x727B30): Stück 21 oben ab (4, -4) und unten ab (4, H - 3), 34 links bei -4 und rechts
     // bei W, 55 an den Ecken.
@@ -206,6 +229,11 @@ void InteractView::draw_window(Ui& ui, interact::Interaction& in, game::GameSess
         const float gap = (kWindowW - wsum) / float(labels.size() + 1);
         float x = box.x + gap;
         for (size_t i = 0; i < labels.size(); ++i) {
+            buttons_.push_back(ui.screen(RectF{x, y - st.size, widths[i], st.size + 8.0f}));
+            x += widths[i] + gap;
+        }
+        x = box.x + gap;
+        for (size_t i = 0; i < labels.size(); ++i) {
             const RectF hit{x - 6.0f, y - st.size, widths[i] + 12.0f, st.size + 8.0f};
             const bool hover = ui.hover(hit);
             TextStyle bs = st;
@@ -231,6 +259,8 @@ bool InteractView::frame(Ui& ui, interact::Interaction& in, game::GameSession& s
     const float sc = ui.scale().scale;
     // Schilder der liegenden Gegenstände.
     labels_.clear();
+    buttons_.clear();
+    window_box_ = RectF{};
     for (const scene::ActorHit& h : hits) {
         if (h.kind != scene::ActorHit::Object) continue;
         const interact::GroundItem* g = in.ground_item(h.id);

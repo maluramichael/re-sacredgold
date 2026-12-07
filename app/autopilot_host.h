@@ -1,0 +1,103 @@
+#pragma once
+// Autopilot und Schaufenster in sacred.exe (flow/autopilot.h, docs/durchspielen.md, re-playbook Handbuch Abschnitte 30
+// und 31): liest die Schalter, zeigt dem Autopiloten die Sitzung, schreibt den Bericht und zeichnet die Einblendung.
+//   -autopilot                    kopflos im Zeitraffer, ein Lauf, dann Ende (Code 0, 2, 3, 4: AutopilotResult)
+//   -showcase                     derselbe Lauf sichtbar im Fenster
+//   -showcase-window x,y,b,h      Kachel (Außenmaß in echten Pixeln)
+//   -showcase-speed n             n-fache Geschwindigkeit
+//   -showcase-sound               Ton an
+//   -showcase-hold                Fenster am Ende offen lassen (sonst nach 10 s Ende)
+//   -routes <ordner>              Routen (Vorgabe tests/playthrough des Repos, sonst playthrough neben der Exe)
+//   -autopilot-out <ordner>       Bericht, Log, Spielstände, Bilder (Vorgabe ../autopilot neben der Exe)
+//   SACRED_PLAY_TO=<abschnitt>    nach diesem Abschnitt aufhören
+// Beide lesen und schreiben keine sacred.ini, sehen keine Spielstände des Originals und schreiben in einen eigenen
+// Ordner, der bei jedem Lauf geleert wird.
+#include <windows.h>
+
+#include <cstdio>
+#include <functional>
+#include <memory>
+#include <string>
+
+#include "flow/autopilot.h"
+#include "flow/flow.h"
+#include "game/game.h"
+
+namespace sacred {
+
+class CombatView;
+class InteractView;
+class Renderer;
+class Ui;
+namespace hud {
+class Hud;
+}
+namespace scene {
+class ActorScene;
+}
+
+struct AutopilotOptions {
+    bool on = false;
+    bool showcase = false;
+    bool sound = false;
+    bool hold = false;
+    int speed = 1;
+    bool tiled = false;
+    RECT tile = {};
+    std::string routes, out;
+};
+// Liest die Kommandozeile; wirft std::runtime_error bei einem falschen Wert.
+AutopilotOptions autopilot_options();
+
+// Teile der Spielsitzung, die der Autopilot sehen darf.
+struct ShellParts {
+    const flow::SessionFlow* flow = nullptr;
+    const std::unique_ptr<game::GameSession>* session = nullptr;
+    const std::unique_ptr<interact::Interaction>* interaction = nullptr;
+    const game::View* view = nullptr;
+    const std::unique_ptr<scene::ActorScene>* actors = nullptr;
+    const std::unique_ptr<Renderer>* renderer = nullptr;
+    const InteractView* interact_view = nullptr;
+    const CombatView* combat_view = nullptr;
+    const hud::Hud* hud = nullptr;
+    std::function<bool(const std::string&, float&, float&)> target;
+};
+
+class AutopilotHost final : public flow::AutopilotView {
+public:
+    // Legt den Ausgabeordner an, leert ihn, öffnet dort Log und Bericht und liest die Routen (wirft bei Fehlern).
+    AutopilotHost(const AutopilotOptions& opt, ShellParts parts);
+    ~AutopilotHost() override;
+    AutopilotHost(const AutopilotHost&) = delete;
+    AutopilotHost& operator=(const AutopilotHost&) = delete;
+
+    const AutopilotOptions& options() const { return opt_; }
+    std::string save_dir() const;
+    std::string no_originals_dir() const;
+    flow::Autopilot& pilot() { return *pilot_; }
+    // Einblendung (nur Schaufenster), zwischen begin_frame und end_frame.
+    void draw_overlay(Ui& ui) const;
+
+    // flow::AutopilotView
+    flow::State state() const override;
+    game::GameSession* session() override;
+    const interact::Interaction* interaction() override;
+    const game::View& camera() const override;
+    int width() const override;
+    int height() const override;
+    bool target(const std::string& name, float& x, float& y) override;
+    flow::AutopilotPick pick(float x, float y) override;
+    const std::vector<scene::ActorHit>& hits() override;
+    bool item_label(uint32_t object, float& x, float& y) override;
+    bool dialog_point(int button, float& x, float& y) override;
+    bool inventory_open() const override;
+
+private:
+    AutopilotOptions opt_;
+    ShellParts parts_;
+    FILE* report_ = nullptr;
+    std::unique_ptr<flow::Autopilot> pilot_;
+    std::vector<scene::ActorHit> none_;
+};
+
+}  // namespace sacred
