@@ -64,8 +64,8 @@ Geprüft sind die Tempologik (`autopilot_showcase_speed`) und die Tasten als Fen
 | `13_demordrey` | S11 | rund 720 Zellen nach Norden bis in den Hof von Baron DeMordrey | läuft, 24 Hilfen |
 | `14_baron` | S11 | Quest 44 abgeben, Quest 45 | läuft |
 | `15_hauptmann` | S11 | rund 950 Zellen zu DeMordreys Hauptmann | läuft |
-| `16_verrat` | S11 | der Hauptmann greift an, Wilbur fällt | läuft |
-| `17_wilburs_tod` | S11 | Wilbur ansprechen (`touch`), Film des zweiten Akts, Quest 45 abgeben, Quest 51 | läuft |
+| `16_verrat` | S11 | der Hauptmann greift an, Wilbur fällt | seit Karte 3651 nicht wiederholt |
+| `17_wilburs_tod` | S11 | Wilbur ansprechen (`touch`), Film des zweiten Akts, Quest 45 abgeben, Quest 51 | seit Karte 3651 nicht wiederholt |
 
 ## Lücken
 
@@ -77,17 +77,15 @@ Seit Karte 3606 steht ein gefallener Held am Heimatpunkt auf, den die Skripte ve
 
 ### Auf dem Weg gesehen, noch ohne Folgen im Lauf
 
-- Die Funktion 41 eines direkt gegebenen Gegenstands läuft nicht, im Original läuft sie (`module-interact.md`).
 - Wer mit einem Spielstand von vor Karte 3592 schon Räuber getötet hat, kann Quest 9 dort nicht mehr abschließen: deren Todesfunktionen liefen nie.
 - Wer mit einem Spielstand von vor Karte 3605 schon mit Wilbur gesprochen hat, bleibt vor Prinz Valor stehen: `Exit43` lief, ohne ihn anzuwerben, und Wilbur hat keinen Dialog mehr.
 - Die Wege der Abschnitte 12 und 13 stammen aus einer groben Wegsuche über die ganze Karte, nicht aus der Komplettlösung.
 
 ## Erledigt
 
+- Goldhaufen aus Skripten bringen Gold, und die Funktion 41 eines direkt gegebenen Gegenstands läuft (Karte 3614, `module-interact.md`).
 - `GroupGoto` und Wiederaufstehen (Karte 3603, `module-script.md`): nach dem Tod der Magierin laufen die übrigen Räuber ins Lager, und eine Todesfunktion mit `SetHP` stellt ihre Kreatur wieder auf.
-
 - Beim Verrat fällt Wilbur (Karte 3651): `SetGroupState`, `SetHP` und `Attack` wirken, seine Leiche bleibt zum Ansprechen liegen (`module-script.md`). Die Wachen sind seitdem auch dem Helden feind; der Lauf durch die Abschnitte 16 und 17 ist damit noch nicht wiederholt.
-
 - DeMordrey stand am Boden im Mauerwerk seines Hauses (Karte 3611): die Exe führt auch das Erzeugen durch die Bewegung, die vom Mauerwerk auf Stockwerk 1 setzt (`module-game.md`).
 - `SetTimer` und `DelTimer` (Karte 3612, `module-script.md` "Zeitgeber"): `Cutscene1` läuft.
 - Beuteschilder lagen im Treffertest vor den Gegnern (Karte 3613): ein Gegner geht vor, mit Alt der Gegenstand (`module-interact.md`).

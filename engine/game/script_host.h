@@ -77,14 +77,17 @@ struct HostSnapshot {
     std::vector<ScriptTimer> timers;
 };
 
-// Gegenstand, den ein Skript dem Helden direkt gibt (CreateObj mit 61 oder 62 ohne 8E). Die Exe erzeugt das Objekt
-// und legt es sofort an die erste freie Stelle des Rucksacks (0x48862D, 0x5DABA0, 0x5D9F00); ohne Platz bleibt es an
-// seiner Stelle in der Welt. Ohne Zelle und Weltpunkt entsteht auch dieser Gegenstand nicht (0x4876C3).
+// Gegenstand, den ein Skript dem Helden direkt gibt (CreateObj mit 61 oder 62 ohne 8E). Hier kommt er in den
+// Rucksack, ohne Platz bleibt er an der Stelle des Datensatzes liegen, und dann läuft seine Funktion 41 (0x48691E).
+// Ob die Exe ihn außer in ihre Liste der Questgegenstände (0x4868F6) auch in den Rucksack legt, ist offen
+// (docs/module-interact.md).
 struct GivenItem {
     int32_t type = 0;
     double x = 0, y = 0;  // Stelle des Datensatzes
     int floor = 0;
-    std::string name;  // 01: Bedingung 3A fragt danach
+    std::string name;       // 01: Bedingung 3A fragt danach
+    std::string function;   // 41
+    uint32_t creature = 0;  // Kreatur der Funktion, die ihn gab
 };
 
 struct HostStats {

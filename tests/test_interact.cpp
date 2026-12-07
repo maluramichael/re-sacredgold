@@ -365,3 +365,51 @@ SACRED_TEST_DATA(interact_script_item) {
     r.step(2.0);
     check(gates(*r.s) == before + 2, fmt("zwei Tore (%d statt %d)", gates(*r.s), before + 2));
 }
+
+// Karte 3614: die Funktion 41 eines direkt gegebenen Gegenstands läuft; gibt sie ihn selbst, liegt er in der Welt.
+SACRED_TEST_DATA(interact_given_function) {
+    const auto lies = [](const interact::Interaction& in) {
+        int n = 0;
+        for (const interact::GroundItem& g : in.ground_items()) n += g.item.type == 6082;
+        return n;
+    };
+    Play p(game_dir, 1);
+    p.close_windows(8);
+    script::Interpreter& it = p.s->interpreter();
+    it.set_up_quest(2301);
+    it.trigger_quest(2301);
+    p.close_windows(8);
+    it.set_var("2301", (1 << 1) | (1 << 30));
+    check(it.run_function("QIS_OnEnter2301"), "QIS_OnEnter2301 gibt es");
+    int32_t bits = 0;
+    check(it.get_var("2301", bits) && !(bits & (1 << 31)), "take2301 noch nicht gelaufen");
+    p.step(0.2);
+    check(it.get_var("2301", bits) && (bits & (1 << 31)), "take2301 ist gelaufen");
+    check(p.in->bag().items().size() == 1 && lies(*p.in) == 0, "der Gegenstand ist beim Helden");
+
+    it.set_var("2301", 1 << 1);
+    check(it.run_function("take2301"), "take2301");
+    p.step(0.2);
+    check(p.in->bag().items().size() == 1 && lies(*p.in) == 1, "in der eigenen Funktion liegt er in der Welt");
+}
+
+// Karte 3614: ein Goldhaufen aus einem Skript bringt den Preis seines Datensatzes.
+SACRED_TEST_DATA(interact_script_gold) {
+    Play p(game_dir, 1);
+    p.close_windows(8);
+    p.s->interpreter().set_up_quest(2413);
+    p.s->interpreter().trigger_quest(2413);
+    p.close_windows(8);
+    p.s->interpreter().set_var("2413", 1 << 2);
+    check(p.s->interpreter().run_function("change2413"), "change2413");
+    p.step(0.2);
+    uint32_t pile = 0;
+    int64_t amount = 0;
+    for (const interact::GroundItem& g : p.in->ground_items())
+        if (g.item.type == 5135 && g.scripted) pile = g.object, amount = g.item.gold;
+    check(pile != 0 && amount == 600, fmt("Haufen 5135 mit 600 Gold (%lld)", static_cast<long long>(amount)));
+    const int64_t before = p.in->bag().gold();
+    check(p.in->use_now(pile), "aufheben");
+    check(p.in->bag().gold() == before + 600, "600 Gold mehr");
+    check(p.in->bag().items().empty(), "nichts im Rucksack");
+}

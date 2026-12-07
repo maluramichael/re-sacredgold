@@ -776,10 +776,11 @@ bool Interaction::pick_up(uint32_t object_id) {
     if (it == ground_index_.end()) return false;
     const GroundItem found = ground_[it->second];
     const LootItem& item = found.item;
-    // Ein Questgegenstand (8E) geht in die Liste der Questgegenstände, nicht in den Rucksack (0x558080). Die Menge
-    // eines Goldhaufens aus einem Skript ist nicht gelesen, er bringt nichts.
-    if (item.gold > 0) {
-        sink_->take_gold(item.gold);
+    // Ein Questgegenstand (8E) geht in die Liste der Questgegenstände, nicht in den Rucksack (0x558080). Ein Haufen
+    // ohne Menge (Stand von früher) ist den Preis seines Datensatzes wert (0x5D3BDF).
+    const int64_t gold = item.gold > 0 || !is_gold_type(item.type) ? item.gold : int64_t(item.values.price);
+    if (gold > 0) {
+        sink_->take_gold(gold);
     } else if (!found.quest && !is_gold_type(item.type) && !sink_->take_item(item)) {
         return false;
     }
@@ -806,10 +807,12 @@ LootItem Interaction::plain_item(int32_t type) {
 
 void Interaction::receive(const game::GivenItem& given) {
     const LootItem item = plain_item(given.type);
-    if (!sink_->take_item(item))
-        add_ground_item(item, given.x, given.y, given.floor, Vec3{});
-    else if (!given.name.empty())
-        held_.insert(lower(given.name));
+    if (!sink_->take_item(item)) add_ground_item(item, given.x, given.y, given.floor, Vec3{});
+    if (!given.name.empty()) held_.insert(lower(given.name));  // 3A: die Exe trägt ihn in jedem Fall in ihre Liste ein
+    if (given.function.empty()) return;
+    CallContext ctx;
+    ctx.creature = given.creature;
+    s_.interpreter().run_function(given.function, ctx);
 }
 
 void Interaction::adopt_item(game::WorldObject& o, const std::string& name, const std::string& function,
@@ -825,6 +828,7 @@ void Interaction::adopt_item(game::WorldObject& o, const std::string& name, cons
     GroundItem g;
     g.object = o.id;
     g.item = plain_item(o.type);
+    if (is_gold_type(g.item.type)) g.item.gold = int64_t(g.item.values.price);  // Menge eines Haufens (0x5D3BDF)
     g.scripted = true;
     g.name = name;
     g.take = function;

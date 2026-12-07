@@ -33,6 +33,8 @@ Script_ChangeDefPos 0x46F890 f
 NetScript_WalkerDefault 0x4784B3 l
 NetScript_WalkerJumpTable 0x4784C0 l
 NetScript_CreateNPC 0x482510 f
+NetScript_CreateObj 0x485C10 f
+NetScript_CreateObjGiveToHero 0x4866D0 l
 NetScript_SetNPCState 0x48BB40 f
 NetScript_StartPosition 0x491B30 f
 NetScript_SetHP 0x48E280 f
@@ -85,7 +87,9 @@ Creature_Walk 0x5941A0 f
 Creature_Wake 0x59F580 f
 Creature_AngleTo 0x59F810 f
 Chest3D_Draw 0x5C97B0 f
+Item_GoldPileWorth 0x5D3BDF l
 Item_Make 0x5D5080 f
+InventoryEntry_AddMainQuestItem 0x5D8280 f
 Inventory_PlaceItem 0x5D9F00 f
 Inventory_FindPlace 0x5DABA0 f
 Inventory_SaveContainers 0x5DEFA0 f

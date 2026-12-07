@@ -165,9 +165,9 @@ void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
     ++stats_.npcs;
 }
 
-void GameScriptHost::create_object(const script::ObjectSpawn& s, const CallContext&) {
+void GameScriptHost::create_object(const script::ObjectSpawn& s, const CallContext& ctx) {
     if (s.to_hero) {
-        // Auch ein Gegenstand für den Helden entsteht erst als Objekt an seiner Stelle (0x4870E2, 0x4876C3).
+        // Ohne Ort gibt die Engine ihn nicht (alle Datensätze mit 41 nennen einen).
         if (s.object_type <= 0 || !s.position.valid) {
             ++stats_.objects_unresolved;
             return;
@@ -178,6 +178,8 @@ void GameScriptHost::create_object(const script::ObjectSpawn& s, const CallConte
         g.y = s.position.world_point ? std::fabs(double(s.position.y)) : cell_center_units(s.position.y);
         g.floor = (std::max)(0, s.position.layer);
         g.name = s.name;
+        g.function = s.contents;
+        g.creature = ctx.creature;
         given_.push_back(g);
         ++stats_.objects_to_hero;
         return;

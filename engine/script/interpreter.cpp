@@ -823,6 +823,10 @@ void Interpreter::op_create_obj(const Record& r, const CallContext& ctx) {
         }
     }
     s.to_hero = to_hero && !s.quest_item;
+    // Gibt die Funktion 41 selbst den Gegenstand, legt die Exe ihn stattdessen in die Welt (0x48680B).
+    if (s.to_hero && !s.contents.empty() && ctx.function >= 0 &&
+        tree_.vectoren().find_function(s.contents) == ctx.function)
+        s.to_hero = false;
     host_.create_object(s, ctx);
 }
 

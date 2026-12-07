@@ -56,7 +56,7 @@ struct ObjectSpawn {
     int32_t heading = -1;      // 03
     std::string trigger;       // 29
     std::string contents;      // 41: Funktion, die den Inhalt füllt oder beim Aufheben läuft
-    bool to_hero = false;      // 61 oder 62 ohne 8E: Gegenstand direkt in den Rucksack des Helden
+    bool to_hero = false;      // 61 oder 62 ohne 8E außerhalb der Funktion 41: Gegenstand direkt an den Helden
     bool quest_item = false;   // 8E
     const Record* record = nullptr;
 };
