@@ -133,6 +133,7 @@ bool make_link(const std::wstring& lnk, const std::wstring& target, const std::w
 
 void reg_set(HKEY key, const wchar_t* name, const std::wstring& value) {
     RegSetValueExW(key, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
+                   // NOLINTNEXTLINE(bugprone-misplaced-widening-cast): Registry-Werte sind kurz, 32 Bit reichen.
                    DWORD((value.size() + 1) * sizeof(wchar_t)));
 }
 
@@ -166,19 +167,17 @@ bool install(const std::wstring& game, bool desktop, std::wstring& err) {
     }
     // Eigenes Icon (app/sacred.ico, in Engine und Launcher als Ressource 1): man sieht an Verknüpfung und
     // Apps-Eintrag, dass die eigene Engine startet und nicht das Original.
-    const std::wstring icon = exe;
-    const std::wstring launcher_icon = launcher;
     const std::wstring args = data_arg(game);
     const std::wstring menu = start_menu_dir();
     SHCreateDirectoryExW(nullptr, menu.c_str(), nullptr);
     // Startmenü und Desktop zeigen auf den Launcher (ohne Argumente: er liest SacredDir aus dem Apps-Eintrag und merkt
     // sich einen anders gewählten Ordner selbst), "re-sacredgold (direct)" startet die Engine wie bisher mit -data.
-    if (!make_link(menu + L"\\" + kLinkName, launcher, L"", dir, launcher_icon) ||
-        !make_link(menu + L"\\" + kDirectLinkName, exe, args, dir, icon)) {
+    if (!make_link(menu + L"\\" + kLinkName, launcher, L"", dir, launcher) ||
+        !make_link(menu + L"\\" + kDirectLinkName, exe, args, dir, exe)) {
         err = L"Could not create the Start menu shortcuts.";
         return false;
     }
-    if (desktop && !make_link(desktop_link(), launcher, L"", dir, launcher_icon)) {
+    if (desktop && !make_link(desktop_link(), launcher, L"", dir, launcher)) {
         err = L"Could not create the desktop shortcut.";
         return false;
     }
@@ -188,7 +187,7 @@ bool install(const std::wstring& game, bool desktop, std::wstring& err) {
         reg_set(key, L"DisplayName", L"re-sacredgold");
         reg_set(key, L"DisplayVersion", widen(RESACRED_VERSION));
         reg_set(key, L"Publisher", L"re-sacredgold");
-        reg_set(key, L"DisplayIcon", icon);
+        reg_set(key, L"DisplayIcon", exe);
         reg_set(key, L"InstallLocation", dir);
         reg_set(key, L"UninstallString", L"\"" + setup + L"\" /uninstall");
         reg_set(key, L"QuietUninstallString", L"\"" + setup + L"\" /S /uninstall");
@@ -343,7 +342,11 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                 case IDCANCEL:
                     EndDialog(dlg, 0);
                     return TRUE;
+                default:
+                    break;
             }
+            break;
+        default:
             break;
     }
     return FALSE;
@@ -380,7 +383,7 @@ int run(HINSTANCE inst) {
         else if (lstrcmpiW(a.c_str(), L"/game") == 0 && i + 1 < argc)
             game = trimmed(argv[++i]);
     }
-    LocalFree(argv);
+    LocalFree(static_cast<void*>(argv));
     note(L"re-sacredgold-setup " + widen(RESACRED_VERSION) + L" gestartet");
     int rc = 0;
     if (g_quiet) {
