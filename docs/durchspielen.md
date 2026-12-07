@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Stand 07.12.2026, Karte 3543. Der Autopilot spielt den Slice vom Programmstart an in einem Lauf, nur mit dem, was ein Spieler hat (re-playbook Handbuch Abschnitte 30 und 31). Er liest den Spielzustand und die gezeichneten Rahmen, um Ziele zu finden, und gibt ausschließlich Maus und Tasten zurück: dieselben Eingaben, die auch ein Testskript liefert, ohne dessen Spielbefehle (`tp`, `spawn`, `attack`, `walk`, `save`, `load`). Weg und Quellen: `docs/loesungsweg.md`.
+Stand 07.12.2026, Karten 3543 und 3592. Der Autopilot spielt den Slice vom Programmstart an in einem Lauf, nur mit dem, was ein Spieler hat (re-playbook Handbuch Abschnitte 30 und 31). Er liest den Spielzustand und die gezeichneten Rahmen, um Ziele zu finden, und gibt ausschließlich Maus und Tasten zurück: dieselben Eingaben, die auch ein Testskript liefert, ohne dessen Spielbefehle (`tp`, `spawn`, `attack`, `walk`, `save`, `load`). Weg und Quellen: `docs/loesungsweg.md`.
 
 ## Aufruf
 
@@ -11,7 +11,7 @@ sacred.exe -autopilot [-data <spiel>] [-routes <ordner>] [-autopilot-out <ordner
 
 Die Abkürzungen der Engine (`-tp`, `-load`, `-class`, `-script`, `-host`, `-join`) lehnt er ab.
 
-Kopflos: Fenster im Hintergrundmodus, kein Ton, feste Schritte von 1/60 s, gezeichnet wird jedes 30. Bild und jedes, auf dem er hinsieht. Der ganze Lauf dauert auf dem Arbeitsrechner rund 25 Sekunden. Original-Modus (1024x768, Wegsuche der Exe), Vorgaben statt `sacred.ini`, eigener Ordner für Spielstände (`.local/autopilot/save`), keine Spielstände des Originals.
+Kopflos: Fenster im Hintergrundmodus, kein Ton, feste Schritte von 1/60 s, gezeichnet wird jedes 30. Bild und jedes, auf dem er hinsieht. Der ganze Lauf dauert auf dem Arbeitsrechner rund 40 Sekunden. Original-Modus (1024x768, Wegsuche der Exe), Vorgaben statt `sacred.ini`, eigener Ordner für Spielstände (`.local/autopilot/save`), keine Spielstände des Originals.
 
 Ausgaben unter `.local/autopilot/` (Schaufenster: `.local/showcase/`): `autopilot.txt` (Bericht), `sacred.log`, `shots/` (Bilder der Wegmarken). Exitcode 0 durch, 2 Hänger, 3 an einer vermerkten Lücke beendet, 4 eine vermerkte Lücke ist geschlossen (Zeile `gap` entfernen). Bei einem Hänger stehen Lage, Fenster, Quests mit Ziel, Figuren in der Nähe und Besitz im Bericht, dazu `shots/haenger.bmp`.
 
@@ -26,7 +26,7 @@ Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build
 
 ## Hilfen
 
-Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. **Zurzeit nutzt keine Route sie: 0 Hilfen.** Heiltränke trinkt er mit der Leertaste wie ein Spieler (im jetzigen Lauf einen, im Kampf gegen die Räuber).
+Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. **Zurzeit nutzt keine Route sie: 0 Hilfen.** Heiltränke trinkt er mit der Leertaste wie ein Spieler (im jetzigen Lauf zwei).
 
 ## Schaufenster
 
@@ -47,13 +47,22 @@ Derselbe Lauf sichtbar. Das Fenster liegt genau auf der Kachel, nimmt keinen Fok
 | `04_raeuber` | S9 | sieben Räuber, Beute aufheben, Stufe 2 | läuft, ohne Hilfe |
 | `05_inventar` | S10 | Inventar, Flügel anlegen | läuft |
 | `06_speichern` | S7 | Menü im Spiel, speichern, Hauptmenü, "Load Game", laden, Zustand gleich | läuft |
-| `07_quest` | nach S10 (S11) | zurück zur Novizin, Sieg melden, Quest 11 | **Lücke der Engine** |
+| `07_quest` | nach S10 (S11) | zurück zur Novizin, Sieg melden, Quest 11 | läuft |
+| `08_romata` | S11 | in die Garnison zu Kommandant Romata, Quest 11 abgeben, Quest 22 mit 2.300 Gold | läuft |
+| `09_porto` | S11 | die Straße nach Porto Vallum zu Sergeant Treville | **Lücke der Engine** an der ersten Steinbrücke |
 
 ## Lücken
 
-### Todesfunktionen der Kreaturen laufen nicht
+### Klicks auf Brücken treffen die falsche Zelle
 
-Die sieben Räuber des Startskripts tragen im Datensatz `CreateNPC` den Operanden `05` mit dem Namen einer Funktion (`tot1`, die Magierin `tot1_1`), die beim Tod der Kreatur laufen soll. Die Engine liest ihn nicht (`engine/script/interpreter.cpp` `op_create_npc`, `Creature` ohne Feld dafür, `Combat::kill` ruft nichts auf). `tot1` zählt die Variable `09gruppe` und setzt nach dem siebten Räuber das Questbit 2 von `09`. Ohne sie bleibt Quest 9 nach sieben Tötungen offen, die Meldungszeilen je Räuber fehlen, der Kompass zeigt weiter auf das Lager, die Novizin sagt weiter den Text für die offene Quest (`Dialog:auftrag09`), und Quest 11 beginnt nie. Der Operand `60` (`onseeall_1` an der Magierin) wird ebenso nicht gelesen; seine Wirkung ist nicht untersucht.
+Die Engine rechnet die Zelle unter dem Zeiger mit der gezeichneten Bodenhöhe (`Terrain::cell_ground_px`, erste Eckhöhen), unter einer Brücke also mit der des Flussbetts. Die Figuren stehen mit den zweiten Eckhöhen auf der Fahrbahn. An der Steinbrücke östlich der Garnison (Zellen 3396 bis 3411, 2527 bis 2531) ist die Bodenhöhe 0 bis -10, die Standhöhe bis 145 Modelleinheiten: die Nachbarzelle der Heldin liegt im Treffertest gut 250 Pixel tiefer als ihre Fahrbahn im Bild, Klicks auf die Brücke gehen ins Wasser oder auf eine entfernte Zelle. Die Exe rechnet beim Zeiger mit der Standhöhe (`0x616DCF` ruft `0x636520`). Nicht geändert; der Treffertest betrifft jeden Klick auf den Boden und braucht den Vergleich mit dem Original.
+
+### Auf dem Weg gesehen, noch ohne Folgen im Lauf
+
+- Gegenstände, die ein Skript dem Helden direkt gibt (`CreateObj` mit 61 oder 62), kommen nicht an: der Brief Romatas an Treville (`QIS_OnEnter22`, Typ 6100) fehlt im Rucksack.
+- `GroupGoto` (74) und `SetTimer` (56) sind nicht umgesetzt: nach dem Tod der Magierin laufen die übrigen Räuber nicht ins Lager, der Hinweis zum Kompass nach Quest 9 kommt nicht.
+- Eine Todesfunktion, die ihrer Kreatur Leben gibt (`SetHP`), stellt sie nicht wieder auf.
+- Wer mit einem Spielstand von vor Karte 3592 schon Räuber getötet hat, kann Quest 9 dort nicht mehr abschließen: deren Todesfunktionen liefen nie.
 
 ### Verdacht: Weg der Exe-Suche aus der Kapelle läuft in die falsche Richtung
 

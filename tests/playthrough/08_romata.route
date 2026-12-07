@@ -1,0 +1,8 @@
+# Zum Kommandanten Romata in der Garnison (docs/loesungsweg.md 11): Quest 11 abgeben, Quest 22 bekommen
+step S11
+limit 600
+talk res:17085         # Kommandant Romata
+shot 18-romata
+close                  # sein Knopf nimmt den nächsten Auftrag an
+expect quest 11 done
+expect quest 22 open

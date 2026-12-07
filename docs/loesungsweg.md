@@ -25,6 +25,6 @@ Der Weg, den der Autopilot geht (`docs/durchspielen.md`, `tests/playthrough/*.ro
 | 7 | Die sieben Räuber hinter der Abtei töten (Typen 313, 308, 267 bei 3256,2515; 3247,2491; 3226,2475; 3215,2498; 3193,2494; 3193,2469; 3201,2473), Beute aufheben | gefahren, Lösung, Skript (Startskript `CreateNPC ... 05:"tot1"`) |
 | 8 | Inventar öffnen, einen Fund anlegen | gefahren |
 | 9 | Speichern im Menü im Spiel, zurück ins Hauptmenü, "Load Game", laden | gefahren |
-| 10 | Zurück zur Novizin, Sieg melden, nächsten Auftrag annehmen (Quest 11) | Skript (`tot1`, `Dialog:auftrag09`, `extquest09`); in der Engine offen, siehe `docs/durchspielen.md` |
-| 11 | Kommandant Romata (`res:17085`) in der Garnison südwestlich: die Straße entlang, über die Holzbrücke mit den zwei Wachen | Lösung, Skript (`QIS_OnEnter11`: Kompass auf `res:17085`) |
-| 12 | Sergeant Treville in Porto Vallum; vorher den Wegpunkt nordöstlich der Garnison freischalten | Lösung |
+| 10 | Zurück zur Novizin, Sieg melden, nächsten Auftrag annehmen (Quest 11) | gefahren, Skript (`tot1`, `Dialog:auftrag09`, `extquest09`) |
+| 11 | Kommandant Romata (`res:17085`) in der Garnison südwestlich: die Straße entlang, über die Holzbrücke mit den zwei Wachen | gefahren, Lösung, Skript (`QIS_OnEnter11`: Kompass auf `res:17085`; `exit11` beginnt Quest 22) |
+| 12 | Sergeant Treville (`Res:18101`, 2654,3051) in Porto Vallum; vorher den Wegpunkt nordöstlich der Garnison freischalten | Lösung, Skript (`posSegeantTreville`); in der Engine an der ersten Brücke offen, siehe `docs/durchspielen.md` |

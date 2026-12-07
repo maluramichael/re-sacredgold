@@ -1,0 +1,93 @@
+# Weg nach Porto Vallum zu Sergeant Treville (docs/loesungsweg.md 12). Die Wegpunkte hinter der Lücke stammen aus
+# dem Zellraster und sind noch nicht gefahren; wer die Lücke schließt, hebt auch die Zeitgrenze an.
+step S11
+limit 120
+walk 3362 2536 3
+walk 3374 2530 3
+walk 3386 2530 3
+walk 3398 2530 3
+gap Klicks auf Brücken treffen die falsche Zelle, der Zeiger rechnet mit der Höhe des Flussbetts (docs/durchspielen.md)
+walk 3410 2530 3
+walk 3421 2533 3
+walk 3410 2545 3
+walk 3406 2557 3
+walk 3398 2567 3
+walk 3386 2570 3
+walk 3374 2574 3
+walk 3362 2580 3
+walk 3353 2592 3
+walk 3346 2597 3
+walk 3339 2604 3
+walk 3339 2616 3
+walk 3338 2627 3
+walk 3336 2639 3
+walk 3336 2651 3
+walk 3337 2663 3
+walk 3336 2675 3
+walk 3324 2676 3
+walk 3312 2685 3
+walk 3300 2687 3
+walk 3288 2687 3
+walk 3276 2692 3
+walk 3268 2700 3
+walk 3261 2712 3
+walk 3252 2719 3
+walk 3240 2730 3
+walk 3228 2742 3
+walk 3224 2754 3
+walk 3225 2766 3
+walk 3219 2770 3
+walk 3207 2770 3
+walk 3195 2771 3
+walk 3183 2776 3
+walk 3171 2777 3
+walk 3159 2780 3
+walk 3147 2786 3
+walk 3136 2790 3
+walk 3124 2796 3
+walk 3112 2798 3
+walk 3100 2798 3
+walk 3088 2798 3
+walk 3076 2799 3
+walk 3064 2805 3
+walk 3052 2805 3
+walk 3040 2805 3
+walk 3028 2805 3
+walk 3016 2805 3
+walk 3004 2805 3
+walk 2992 2805 3
+walk 2980 2805 3
+walk 2968 2805 3
+walk 2956 2805 3
+walk 2944 2805 3
+walk 2932 2805 3
+walk 2920 2805 3
+walk 2908 2805 3
+walk 2896 2814 3
+walk 2884 2826 3
+walk 2872 2838 3
+walk 2860 2850 3
+walk 2848 2862 3
+walk 2836 2874 3
+walk 2824 2886 3
+walk 2812 2893 3
+walk 2800 2905 3
+walk 2788 2917 3
+walk 2776 2927 3
+walk 2764 2939 3
+walk 2752 2951 3
+walk 2740 2963 3
+walk 2728 2975 3
+walk 2716 2987 3
+walk 2704 2998 3
+walk 2692 3010 3
+walk 2680 3021 3
+walk 2668 3021 3
+walk 2658 3027 3
+walk 2658 3039 3
+walk 2657 3050 3
+shot 19-porto-vallum
+talk Res:18101         # Sergeant Treville
+shot 20-treville
+close
+expect quest 22 done
