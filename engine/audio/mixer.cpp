@@ -146,6 +146,7 @@ bool Mixer::mix_clip(Voice& v, size_t frames) {
     for (size_t i = 0; i < frames; ++i) {
         if (v.pos >= end) {
             if (!v.loop) return false;
+            // NOLINTNEXTLINE(clang-analyzer-core.DivideZero): play() lehnt leere Töne ab, end ist nie 0.
             v.pos %= end;
         }
         const size_t a = size_t(v.pos >> 32);

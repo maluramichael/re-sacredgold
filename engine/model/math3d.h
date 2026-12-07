@@ -26,6 +26,8 @@ struct Quat {
     float x = 0, y = 0, z = 0, w = 1;
 };
 
+// Falschmeldung: Quat hat Vorgaben, und Rotationskurven haben immer vier Werte je Schlüssel (grn.cpp).
+// NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
 inline float dot(const Quat& a, const Quat& b) { return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w; }
 inline Quat normalize(Quat q) {
     const float l = std::sqrt(dot(q, q));

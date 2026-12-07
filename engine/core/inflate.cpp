@@ -21,6 +21,7 @@ public:
         uint32_t v = bitbuf_;
         while (bitcnt_ < n) {
             if (pos_ >= in_.size) throw std::runtime_error("inflate: Eingabe zu kurz");
+            // NOLINTNEXTLINE(clang-analyzer-core.BitwiseShift): nie mehr als 15 Bit verlangt, bitcnt_ bleibt unter 32.
             v |= uint32_t(in_.data[pos_++]) << bitcnt_;
             bitcnt_ += 8;
         }

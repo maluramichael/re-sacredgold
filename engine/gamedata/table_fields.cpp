@@ -247,6 +247,7 @@ bool resolve_table_field(const std::string& table, const std::string& column, si
 bool write_table_field(uint8_t* rec, const TableField& f, const std::string& value, std::string* error) {
     if (f.type == FieldType::Text) {
         std::memset(rec + f.offset, 0, f.size);
+        // NOLINTNEXTLINE(bugprone-not-null-terminated-result): Feld ist genullt, ein zu langer Text endet vor size.
         std::memcpy(rec + f.offset, value.data(), value.size() < f.size ? value.size() : size_t(f.size - 1));
         return true;
     }
