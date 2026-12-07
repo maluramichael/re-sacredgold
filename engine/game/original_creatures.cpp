@@ -60,6 +60,13 @@ void take_over(Creature& c, const OriginalCreature& o) {
     c.stride = Stride::Stand;
     c.goto_pending = false;
     c.scripted = false;
+    // Gefolge eines Stands: die Bits des Flagworts. Nur benannte Kreaturen, weil die Exe die 4 auch Bürgern gibt, die
+    // einander folgen (Annahme, den Meister +0x251 liest der Leser noch nicht).
+    if (!c.name.empty() && (o.mode & kFollowMask) != 0) {
+        c.flags = o.mode & ~kRunningModeBits;
+        c.flags_set = true;
+        c.hostile = false;
+    }
 }
 
 int sector_of(double x, double y) {

@@ -18,6 +18,15 @@ constexpr double kLookRange = 1875.0;  // Reichweite des Umsehens
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kSearchAgain = 2.5;   // Skriptweg einer Kreatur wieder suchen (0x4F5EF3, Spieler: 0,5)
 constexpr double kFirstPoint = 100.0;  // ... und nach dem ersten Punkt (0x4F5F6A)
+// Gefolge (0x4EF150 mit 4 und 0x100, Bewegen 0x4F4770): zwischen 150 und 240 um den Helden steht es.
+constexpr double kStepOffWithin = 150.0;
+constexpr double kFollowFrom = 240.0;
+constexpr double kAimAgainFrom = 270.0;  // unterwegs wieder auf den Helden zielen ...
+constexpr double kStopWithin = 200.0;    // ... und so nah bei ihm stehenbleiben
+constexpr double kPutNearFrom = 1500.0;  // weiter weg wird es in die Nähe gesetzt (0x4EBF20)
+constexpr double kPutNearAt = 1024.0;    // die Exe teilt noch durch den Zoom ihrer Kamera
+constexpr double kDanger = 300.0;        // Feind beim Helden: ein Begleiter weiter als kDangerWait wartet
+constexpr double kDangerWait = 500.0;
 
 bool is_hostile_mode(const Creature& c) {
     return c.hostile || (c.flags & 1u) != 0;
@@ -48,13 +57,13 @@ void CreatureBrain::place(Creature& c, double ux, double uy, int floor) {
     c.stride = Stride::Stand;
 }
 
-bool CreatureBrain::order_walk(Creature& c, double ux, double uy, Stride stride, bool search) {
+bool CreatureBrain::order_walk(Creature& c, double ux, double uy, Stride stride, bool search, int floor) {
     if (!sector_loaded(c.x, c.y) || !sector_loaded(ux, uy)) {
         ++stats_.blocked;
         return false;
     }
     const CellPos start{c.cell_x(), c.cell_y(), c.floor};
-    const CellPos goal{unit_to_cell(ux), unit_to_cell(uy), -1};
+    const CellPos goal{unit_to_cell(ux), unit_to_cell(uy), floor};
     std::vector<CellPos> cells;
     std::vector<WayPoint> way;
     std::vector<int> floors;
@@ -281,6 +290,67 @@ void CreatureBrain::decide(Creature& c, const Hero& hero, bool look) {
     // Ohne Flags: steht.
 }
 
+void CreatureBrain::put_near(Creature& c, const Hero& hero) {
+    // Ab hinter dem Helden in Schritten von 0,1 im Kreis: der erste Punkt, an dem es stehen kann und von dem ein Weg
+    // zu ihm führt. Ohne einen solchen an seine Stelle (die Exe tut das nur bei Teleport und Pferden).
+    const double behind = std::atan2(-hero.dir_y, -hero.dir_x);
+    for (int k = 0; k < 63; ++k) {
+        const double a = behind + 0.1 * k;
+        const double x = hero.x + kPutNearAt * std::cos(a), y = hero.y + kPutNearAt * std::sin(a);
+        if (!sector_loaded(x, y) || !terrain_.walkable(unit_to_cell(x), unit_to_cell(y), hero.floor)) continue;
+        const Path p = find_path(terrain_, CellPos{unit_to_cell(x), unit_to_cell(y), hero.floor}, hero.cell());
+        if (!p.found || !way_reaches(p, hero.x, hero.y)) continue;
+        place(c, x, y, hero.floor);
+        return;
+    }
+    place(c, hero.x, hero.y, hero.floor);
+}
+
+void CreatureBrain::step_off(Creature& c, const Hero& hero, Stride gait) {
+    // Zu nah: der erste erreichbare Punkt um den Helden. Ein Begleiter nimmt bis zu zehnmal 220 in zufälliger
+    // Richtung (rand() % 361 als Bogenmaß), ein Gefolgsmann 195 in Blickrichtung des Helden, dahinter und seitlich.
+    const bool fighter = (c.flags & kFollowFighter) != 0;
+    const double heading = std::atan2(hero.dir_y, hero.dir_x);
+    static const double kSides[4] = {0.0, kPi, kPi / 2, -kPi / 2};
+    for (int k = 0; k < (fighter ? 4 : 10); ++k) {
+        const double a =
+            fighter ? heading + kSides[k % 4] + (double(random() % 101) - 50.0) / 60.0 : double(random() % 361);
+        const double r = fighter ? 195.0 : 220.0;
+        const double x = hero.x + r * std::cos(a), y = hero.y + r * std::sin(a);
+        if (!sector_loaded(x, y) || !terrain_.walkable(unit_to_cell(x), unit_to_cell(y), hero.floor)) continue;
+        if (order_walk(c, x, y, gait, true, hero.floor)) return;
+    }
+}
+
+void CreatureBrain::follow(Creature& c, const Hero& hero, bool danger) {
+    const double d = std::hypot(c.x - hero.x, c.y - hero.y);
+    if (d > kPutNearFrom && (!c.moving() || !sector_loaded(c.x, c.y))) {
+        put_near(c, hero);
+        return;
+    }
+    if (!sector_loaded(c.x, c.y)) return;
+    const Stride gait = hero.moved == Gait::Walk ? Stride::Walk : Stride::Run;
+    const bool waits = danger && (c.flags & kFollowCompanion) != 0;
+    if (c.moving()) {
+        // Nur ein Weg zum Helden endet bei ihm; der Schritt zur Seite läuft zu Ende.
+        const WayPoint end = c.way.back();
+        const double off = std::hypot(end.x - hero.x, end.y - hero.y);
+        if (d <= kStopWithin && off < kStopWithin) {
+            c.way.clear();
+            c.way_floor.clear();
+            c.next = 0;
+        } else if (d > kAimAgainFrom && !waits && off > kCellUnits / 2) {
+            order_walk(c, hero.x, hero.y, gait, true, hero.floor);
+        }
+        return;
+    }
+    if (waits && d > kDangerWait) return;
+    if (d < kStepOffWithin)
+        step_off(c, hero, gait);
+    else if (d > kFollowFrom)
+        order_walk(c, hero.x, hero.y, gait, true, hero.floor);
+}
+
 void CreatureBrain::update(Population& pop, const Hero& hero, double dt) {
     tick_acc_ += dt;
     look_acc_ += dt;
@@ -289,10 +359,17 @@ void CreatureBrain::update(Population& pop, const Hero& hero, double dt) {
     const bool look = look_acc_ > kLook;
     if (look) look_acc_ = std::fmod(look_acc_, kLook);
     if (tick) ++stats_.ticks;
+    bool danger = false;  // ein lebender Feind nah beim Helden (für wartende Begleiter)
+    if (tick)
+        for (const Creature& c : pop.creatures())
+            danger = danger || (!c.gone && !c.dead && c.floor == hero.floor && is_hostile_mode(c) &&
+                                std::hypot(c.x - hero.x, c.y - hero.y) < kDanger);
     for (Creature& c : pop.creatures()) {
         if (c.gone) continue;
-        if (c.moving() && !sector_loaded(c.x, c.y)) continue;  // fern und entladen: friert ein
-        move(c, dt);
+        // Fern und entladen: friert ein; das Gefolge wird unten zum Helden geholt.
+        const bool frozen = c.moving() && !sector_loaded(c.x, c.y);
+        if (frozen && !c.follows()) continue;
+        if (!frozen) move(c, dt);
         if (c.scripted) c.search_age += dt;
         if (!tick) continue;
         if (c.scripted && !c.moving()) c.scripted = false;
@@ -313,6 +390,10 @@ void CreatureBrain::update(Population& pop, const Hero& hero, double dt) {
             }
         }
         if (c.scripted || c.fighting) continue;  // Kampf (game/combat.h) entscheidet selbst
+        if (c.follows()) {
+            follow(c, hero, danger);  // schläft nie und folgt auch mit Dialog
+            continue;
+        }
         const double ax = std::fabs(c.x - hero.x), ay = std::fabs(c.y - hero.y);
         c.awake = ax <= kAwakeX && ay <= kAwakeY;
         if (!c.awake || !sector_loaded(c.x, c.y)) continue;

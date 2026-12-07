@@ -38,7 +38,6 @@ walk 2907 3348 3
 walk 2907 3336 3
 walk 2913 3324 3
 walk 2913 3312 3
-gap Wilbur folgt nicht, vor Prinz Valor bleibt der Auslöser WachenPrinzValor geschlossen (docs/durchspielen.md)
 walk 2911 3300 3
 protect off
 talk res:18104         # Prinz Valor

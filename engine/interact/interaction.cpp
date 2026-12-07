@@ -348,8 +348,6 @@ int Interaction::hook_condition(const Operand& op, const CallContext&) {
             if (slash != std::string::npos) want = want.substr(slash + 1);
             return lower(want) == lower(mine) ? 1 : 0;
         }
-        case 0x40:
-            return 0;  // Gefolge: der Held hat noch keine Begleiter
         default:
             return -1;
     }

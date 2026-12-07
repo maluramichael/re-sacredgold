@@ -83,6 +83,14 @@ uint32_t fill_animal_flags(int32_t type);
 // Bewegungsart wie beim Helden (game.h), hier mit Gehen.
 enum class Stride : uint8_t { Stand = 0, Walk = 1, Run = 2 };
 
+// Gefolge des Helden, Bits des Flagworts +0x1F4 (docs/module-game.md "Gefolge"): 4 Begleiter (SetNPCState 37 und 71,
+// 0x462A99), 0x100 mitkämpfender Gefolgsmann (4B, 0x54CF70). Die Exe führt daneben eine Liste am Helden (+0x39C);
+// sie ist hier genau die Kreaturen mit einem der Bits, weil nur Anwerben und Entlassen sie ändern: ein späteres
+// Flagwort lässt beide stehen (0x461695).
+constexpr uint32_t kFollowCompanion = 0x4;
+constexpr uint32_t kFollowFighter = 0x100;
+constexpr uint32_t kFollowMask = kFollowCompanion | kFollowFighter;
+
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Bedeutung geordnet, wenige hundert Stück.
 struct Creature {
     uint32_t id = 0;
@@ -137,7 +145,15 @@ struct Creature {
     int sector_x() const { return cell_x() >> 6; }
     int sector_y() const { return cell_y() >> 6; }
     bool moving() const { return next < way.size(); }
+    // Im Gefolge des Helden: Bedingung 40 und Folgen. Ein Toter ist nicht mehr dabei (0x54D380).
+    bool follows() const { return (flags & kFollowMask) != 0 && !gone && !dead; }
 };
+
+// Anwerben durch den Helden (0x54CF70): alle Verhaltensmarken weg, friedlich. fighter: die Bits des Tags 4B, sonst
+// wird aus 0x100 die 4 (0x462A99).
+void hire(Creature& c, bool fighter);
+// Entlassen (0x54D380): nur für ein Mitglied des Gefolges; es bleibt stehen, weit von zu Hause zieht die Heimat mit.
+void dismiss(Creature& c);
 
 // Funktionen, die ein Tod und SetNPCState 05 nicht aus der Liste nehmen: Namen mit "wegw" am Anfang (0x464482).
 bool survives_death(const std::string& function);

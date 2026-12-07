@@ -123,6 +123,18 @@ Vermutet oder vereinfacht: Wechsel der Ebene nach `Terrain::enter_cell` statt de
 
 Belegt am Spiel (`walk_ways_of_the_original`, `path_exe_*`): der Weg um den Zaun (3261,2531 -> 3259,2536) und aus der Kapelle (3238,2511 -> 3246,2510) sind Zelle für Zelle die des Originals; von keiner Zelle am Altar läuft der Held im Kreis; auf freiem Feld Kosten gleich Dijkstra.
 
+## Gefolge
+
+Karte 3605: Wilbur geht nach dem Gespräch in der Hütte mit zu Prinz Valor. Anwerben, Bedingung und die Maske des Flagworts sind an der GOG-Exe selbst gelesen (capstone), die Werte des Folgens stammen aus OpenSacred `docs/re/ai.md` ("Followers", "The scripts' hired followers", nicht selbst nachgeprüft). Test `follow_wilbur`.
+
+**Anwerben und Entlassen.** `SetNPCState` (Leser `0x48BB40`) sammelt die Tags in einem zweiten Zustandswort: `37` setzt `0x100`, `4B` `0x300`, `71` `0x900`, `39` löscht `0x300` und setzt `0x400`, `65` löscht `0x200` und setzt `0x400`. Angewandt wird es zuletzt (`0x462A1F` in `0x461540`): mit `0x100` ruft die Exe `0x54CF70` für den Helden (Meister `+0x251`, Flagwort `+0x1F4` auf `(F & 0xEFF62000) | 0x100`, Eintrag in der Liste am Helden `+0x39C`, 9 Byte mit der Kennung vorn). Ohne `0x200` wird danach `0x100` gelöscht und `4` gesetzt (`0x462A99`): der Begleiter. `4B` behält `0x100`: er kämpft mit. `39` und `65` entlassen (OpenSacred: `0x54D380`, Flagwort `& 0xDFFFFEFB`). Ein späteres Flagwort behält `4` und `0x100` (`0x461695`, Maske `0x6682304`). `CreateNPC` mit `4B` wirbt ebenso an, mit `37` oder `71` kommt nur die `4` dazu (OpenSacred `0x484774`).
+
+**Bedingung `40`** (`0x4989B8`): die genannte Kreatur steht in der Liste des Helden (`+0x39C`) oder ist sein Pferd (`+0x570`); der Abstand zählt nicht. Hier: Kreatur mit `4` oder `0x100`, nicht tot (`Creature::follows`). Eine eigene Liste gibt es nicht, weil nur Anwerben und Entlassen diese Bits ändern; im Spielstand steht das Flagwort schon.
+
+**Folgen** (`CreatureBrain::follow`, im Welttakt; `0x4EF150` und `0x4F4770`): Wer folgt, schläft nie und folgt auch mit Dialog. Stehend: näher als 150 am Helden ein Schritt zur Seite (Begleiter 220 in zufälliger Richtung, Gefolgsmann 195 vor, hinter oder neben ihm), weiter als 240 zu ihm, dazwischen stehen. Unterwegs wird weiter als 270 neu auf ihn gezielt und bei 200 angehalten. Gangart die des Helden, gesucht mit der Wegsuche samt seiner Ebene. Weiter als 1.500 wird er in die Nähe gesetzt (`0x4EBF20`: ab hinter dem Helden rundum). Steht ein Feind näher als 300 beim Helden, wartet ein Begleiter, der weiter als 500 weg ist. Gefolge bleibt beim Verlassen eines Sektors.
+
+Eigene Festlegungen und Lücken: Der Abstand beim Heransetzen ist fest 1.024 (die Exe teilt durch den Zoom der Kamera), ohne passenden Punkt steht er an der Stelle des Helden. Es fehlen die Flucht des Begleiters, wenn ein Feind auf den Helden zukommt (`0x4E0010`), das Mitkämpfen mit `0x100`, die Stufe des Angeworbenen, das Wiederaufstehen mit `6B`, der Takt des Helden für den Folgenden (`0x585070`, hier ohnehin für alle 130) und die Marke der Quest bei `71`. Aus Ständen des Originals wird das Gefolge nur für benannte Kreaturen mit `4` oder `0x100` übernommen (Annahme, den Meister `+0x251` liest der Leser nicht).
+
 ## Zelle unter dem Mauszeiger
 
 Nach `0x616AD0` (übernommen, "The cursor's point"): ab der Zelle des Weltpunkts auf Höhe 0 die Rauten auf ihrer Standhöhe absuchen, Schritte (+1, +1) nach unten, je Schritt die Zellen (0, 0), (1, 0), (0, 1); Masse, Mauern und nicht begehbare Zellen fallen weg; Ebenen aufsteigend: Boden, Stockwerk 1, ein höheres nur als das des Helden. Von mehreren Treffern die vorderste (größtes cx + cy), auf derselben Zelle der erste, also der Boden.

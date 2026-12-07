@@ -187,6 +187,26 @@ double screen_angle_between(double ax, double ay, double bx, double by) {
     return std::acos((std::max)(-1.0, (std::min)(1.0, (sax * sbx + say * sby) / (la * lb))));
 }
 
+void hire(Creature& c, bool fighter) {
+    c.flags = (c.flags & 0xEFF62000u) | (fighter ? kFollowFighter : kFollowCompanion);
+    c.flags_set = true;
+    c.hostile = false;
+}
+
+void dismiss(Creature& c) {
+    if ((c.flags & kFollowMask) == 0) return;
+    c.flags &= ~(kFollowMask | 0x20000000u);
+    c.way.clear();
+    c.way_floor.clear();
+    c.next = 0;
+    c.stride = Stride::Stand;
+    if (std::hypot(c.x - c.home_x, c.y - c.home_y) > 600.0) {
+        c.home_x = c.x;
+        c.home_y = c.y;
+        c.home_floor = c.floor;
+    }
+}
+
 bool survives_death(const std::string& function) {
     if (function.size() < 4) return false;
     const char* p = "wegw";
@@ -238,7 +258,7 @@ int Population::remove_named(const std::string& name) {
 int Population::remove_sector_transients(int sx, int sy) {
     int n = 0;
     for (Creature& c : creatures_)
-        if (!c.gone && (c.origin == Origin::Enter || c.origin == Origin::Fill) && c.sector_x() == sx &&
+        if (!c.gone && !c.follows() && (c.origin == Origin::Enter || c.origin == Origin::Fill) && c.sector_x() == sx &&
             c.sector_y() == sy) {
             c.gone = true;
             ++n;

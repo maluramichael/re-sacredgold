@@ -1,0 +1,121 @@
+// Gefolge des Helden (Karte 3605, docs/module-game.md "Gefolge") an Wilbur aus Quest 43 der Seraphim: Exit43 wirbt
+// ihn an (SetNPCState 37), er geht mit, kommt nach einem Sprung nach, bleibt es durch Speichern und Laden, und vor
+// Prinz Valor öffnet die Bedingung 40 den Weg.
+#include <cmath>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "assets/vfs.h"
+#include "check.h"
+#include "game/savegame.h"
+#include "game/session.h"
+#include "interact/interaction.h"
+#include "script/interpreter.h"
+
+using namespace sacred;
+using sacred::test::check;
+
+namespace {
+
+constexpr double kDt = 1.0 / 60.0;
+
+struct Camp {
+    Vfs vfs;
+    std::unique_ptr<game::GameSession> s;
+    std::unique_ptr<interact::Interaction> in;
+    explicit Camp(const std::string& dir) : vfs(dir, "") {
+        game::SessionConfig cfg;
+        cfg.hero.hero_class = 1;
+        cfg.hero.name = "Testheldin";
+        cfg.seed = 3605;
+        cfg.sync_sectors = true;
+        s = std::make_unique<game::GameSession>(vfs, cfg);
+        in = std::make_unique<interact::Interaction>(*s);
+        s->load_all();
+        s->combat().set_hero_protected(true);
+    }
+    void run(double seconds) {
+        for (long i = 0, n = std::lround(seconds / kDt); i < n; ++i) {
+            s->update(kDt);
+            in->update(kDt);
+        }
+    }
+    void hero_to(int cx, int cy) {
+        s->game().place_hero(game::CellPos{cx, cy, 0});
+        run(0.5);
+    }
+    game::Creature& creature(const char* name) {
+        game::Creature* c = s->population().find_creature(name);
+        check(c != nullptr, std::string("Kreatur fehlt: ") + name);
+        return *c;
+    }
+    double away(const char* name) {
+        const game::Creature& c = creature(name);
+        const game::Hero& h = s->game().hero();
+        return std::hypot(c.x - h.x, c.y - h.y);
+    }
+    void call(const char* function) { check(s->interpreter().run_function(function), std::string(function)); }
+};
+
+const char* const kWilbur = "res:18103";
+const char* const kValor = "res:18104";
+
+std::string where(Camp& c) {
+    const game::Creature& w = c.creature(kWilbur);
+    const game::Hero& h = c.s->game().hero();
+    return "Wilbur " + std::to_string(w.cell_x()) + "," + std::to_string(w.cell_y()) + " Ebene " +
+           std::to_string(w.floor) + ", Heldin " + std::to_string(h.cell_x()) + "," + std::to_string(h.cell_y()) +
+           ", Abstand " + std::to_string(int(c.away(kWilbur))) + ", Flags " + std::to_string(w.flags) + ", Gang " +
+           std::to_string(int(w.stride)) + ", Tempo " + std::to_string(int(c.s->types().run_speed(w.type)));
+}
+
+}  // namespace
+
+SACRED_TEST_DATA(follow_wilbur) {
+    Camp c(game_dir);
+    c.hero_to(2840, 3198);
+    c.call("OrkChampionTot43");  // öffnet die Tür der Hütte
+    check(!c.creature(kWilbur).follows(), "vor Exit43 kein Gefolge");
+    c.call("OMO42BewegeSoldat42");
+    check(c.creature(kValor).dialog_name != "DlgPrinzValor44", "Bedingung 40 ohne Gefolge falsch");
+
+    c.call("Exit43");
+    check((c.creature(kWilbur).flags & game::kFollowMask) == game::kFollowCompanion, "Wilbur ist Begleiter");
+    check(!c.creature(kWilbur).hostile, "und friedlich");
+
+    // Die Heldin läuft los, Wilbur geht mit und bleibt in ihrer Nähe.
+    check(c.s->game().walk_to_cell(game::CellPos{2814, 3197, 0}), "Weg nach Westen");
+    c.run(15.0);
+    check(c.away(kWilbur) <= 260 && c.away(kWilbur) >= 100, "er steht bei ihr: " + where(c));
+    check(c.creature(kWilbur).cell_x() < 2830, "aus der Hütte heraus: " + where(c));
+
+    // Nach einem Sprung der Heldin wird er in ihre Nähe geholt.
+    c.hero_to(2910, 3390);
+    c.run(10.0);
+    check(c.away(kWilbur) <= 300, "nach dem Sprung: " + where(c));
+
+    // Der Zustand steht im Spielstand.
+    const std::vector<uint8_t> data = game::save_session(*c.s);
+    Camp loaded(game_dir);
+    std::string error;
+    check(game::load_session_state(*loaded.s, ByteView(data.data(), data.size()), &error), error);
+    check((loaded.creature(kWilbur).flags & game::kFollowMask) == game::kFollowCompanion, "nach dem Laden im Gefolge");
+    check(loaded.s->game().walk_to_cell(game::CellPos{2907, 3360, 0}), "Weg zum Lager");
+    loaded.run(12.0);
+    check(loaded.away(kWilbur) <= 300, "folgt nach dem Laden: " + where(loaded));
+
+    // Vor Prinz Valor: die Auslösefläche öffnet den Weg an der Wache vorbei.
+    loaded.hero_to(2913, 3320);
+    loaded.run(4.0);
+    check(!loaded.s->terrain().walkable(2912, 3310, 0), "die Wache sperrt den Weg");
+    loaded.call("OMO42BewegeSoldat42");
+    check(loaded.creature(kValor).dialog_name == "DlgPrinzValor44", "Valor hat den nächsten Auftrag");
+    check(loaded.s->terrain().walkable(2912, 3310, 0), "der Weg ist offen");
+
+    // Nach Quest 44 kämpft er mit (4B), ein späteres Flagwort ändert das nicht; 39 entlässt ihn.
+    loaded.call("Init44");
+    check((loaded.creature(kWilbur).flags & game::kFollowMask) == game::kFollowFighter, "Gefolgsmann nach Init44");
+    loaded.call("kap44");
+    check(!loaded.creature(kWilbur).follows(), "39 entlässt ihn");
+}

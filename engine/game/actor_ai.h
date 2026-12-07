@@ -52,7 +52,8 @@ public:
     void update(Population& pop, const Hero& hero, double dt);
     // Laufbefehl zu einem Punkt (Welteinheiten). false, wenn kein gerader Weg frei ist; mit search wird dann
     // ein Weg gesucht wie beim Helden (path.h).
-    bool order_walk(Creature& c, double ux, double uy, Stride stride, bool search = false);
+    // floor: Zielebene, -1 jede (die Suche der Exe nimmt dann die der Kreatur).
+    bool order_walk(Creature& c, double ux, double uy, Stride stride, bool search = false, int floor = -1);
     // Skriptweg (NPC_Goto) zum Ziel goto_x/goto_y auf Ebene goto_floor suchen, immer mit der Suche der Exe; ein
     // Teilweg wird zum Ziel (0x4FB710). straight wie PathOptions::try_straight.
     bool script_walk(Creature& c, bool straight);
@@ -81,6 +82,10 @@ public:
 private:
     void move(Creature& c, double dt);
     void decide(Creature& c, const Hero& hero, bool look);
+    // Gefolge (docs/module-game.md "Gefolge").
+    void follow(Creature& c, const Hero& hero, bool danger);
+    void put_near(Creature& c, const Hero& hero);
+    void step_off(Creature& c, const Hero& hero, Stride gait);
     bool sector_loaded(double ux, double uy) const;
     double rnd_range(double lo, double hi);
 

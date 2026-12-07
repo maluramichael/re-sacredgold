@@ -35,6 +35,20 @@ bool istarts(const std::string& a, const char* p) {
     return true;
 }
 
+// Gefolge-Tags von SetNPCState (Leser 0x48BB40) als dessen zweites Zustandswort, in der Reihenfolge der Operanden:
+// 37 anwerben (0x100), 4B mitkämpfend (0x300), 71 mit Questmarke (0x900), 39 und 65 entlassen (0x400).
+uint32_t follow_bits(const Record& r) {
+    uint32_t b = 0;
+    for (const Operand& o : r.operands) {
+        if (o.tag == 0x37) b |= 0x100;
+        if (o.tag == 0x4B) b |= 0x300;
+        if (o.tag == 0x71) b |= 0x900;
+        if (o.tag == 0x39) b = (b & ~0x300u) | 0x400;
+        if (o.tag == 0x65) b = (b & ~0x200u) | 0x400;
+    }
+    return b;
+}
+
 std::vector<uint8_t> marker_tags(const Record& r) {
     std::vector<uint8_t> tags;
     for (const Operand& o : r.operands)
@@ -82,6 +96,14 @@ void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
         if (const Operand* d = s.record->find(0x09)) c.dialog_name = d->s;
     }
     c.hostile = hostile == 1;
+    if (s.record) {
+        // CreateNPC (0x484774): 4B wirbt wie SetNPCState an, 37 und 71 setzen nur die 4 dazu (Ereignis 0x10B).
+        const uint32_t b = follow_bits(*s.record);
+        if (b & 0x200)
+            hire(c, true);
+        else if (b & 0x100)
+            c.flags |= kFollowCompanion;
+    }
     c.death_function = s.death_function;
     c.sight_function = s.sight_function;
     c.sight_pending = !s.sight_function.empty();
@@ -285,7 +307,12 @@ bool GameScriptHost::test_condition(const Operand& op, const CallContext& ctx) {
         const int v = hooks_->hook_condition(op, ctx);
         if (v >= 0) return v == 1;
     }
-    // Weltbedingungen (Klasse, Gefolge, Questgegenstände ...) gelten noch als falsch wie bei einem frischen Spiel.
+    if (op.tag == 0x40) {
+        // Die genannte Kreatur ist im Gefolge des Helden (0x4989B8); Reittiere gibt es noch nicht.
+        const Creature* c = pop_.find_creature(op.s);
+        return c && c->follows();
+    }
+    // Übrige Weltbedingungen (Questgegenstände ...) gelten noch als falsch wie bei einem frischen Spiel.
     return false;
 }
 
@@ -416,7 +443,7 @@ void GameScriptHost::set_npc_state(const Record& r) {
         if ((t >= 0x12 && t <= 0x14) || t == 0x2B || (t >= 0x2E && t <= 0x32) || (t >= 0x42 && t <= 0x46) || t == 0x4C)
             mode = true;
     if (mode) {
-        c->flags = f;
+        c->flags = f | (c->flags & kFollowMask);  // das Gefolge bleibt (0x461695)
         c->flags_set = true;
     }
     if (hostile >= 0) c->hostile = hostile == 1;
@@ -434,6 +461,12 @@ void GameScriptHost::set_npc_state(const Record& r) {
         if (c->sight_function.empty()) c->sight_function = v->s;
         c->sight_pending = true;
     }
+    // Zuletzt Anwerben oder Entlassen (0x462A1F); die Nummer 0 der Tags meint den Helden des Spielers.
+    const uint32_t b = follow_bits(r);
+    if (b & 0x100)
+        hire(*c, (b & 0x200) != 0);
+    else if (b & 0x400)
+        dismiss(*c);
 }
 
 void GameScriptHost::make_group(const Record& r) {

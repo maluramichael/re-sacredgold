@@ -322,16 +322,20 @@ void Autopilot::attack_click(AutopilotView& v, uint32_t enemy) {
     m.op = Micro::Op::Aim;
     m.aim = [&v, enemy](float& x, float& y) {
         float any_x = -1, any_y = -1;
-        for (const scene::ActorHit& h : v.hits()) {
-            if (h.kind != scene::ActorHit::Creature || h.id != enemy) continue;
-            for (const float f : {0.5f, 0.3f, 0.7f}) {
-                x = (h.x0 + h.x1) * 0.5f;
-                y = h.y0 + f * (h.y1 - h.y0);
-                const AutopilotPick k = v.pick(x, y);
-                if (!k.enemy || k.creature || k.object) continue;  // Ansprechbares und Schilder gehen vor
-                if (k.enemy == enemy) return true;
-                any_x = x, any_y = y;  // ein anderer Gegner steht davor: der tut es auch
+        // Erst die Mittelachse, dann die ganze Figur: Beuteschilder können die Mitte verdecken.
+        for (const float side : {0.5f, 0.25f, 0.75f, 0.1f, 0.9f}) {
+            for (const scene::ActorHit& h : v.hits()) {
+                if (h.kind != scene::ActorHit::Creature || h.id != enemy) continue;
+                for (const float f : {0.5f, 0.3f, 0.7f, 0.1f, 0.9f}) {
+                    x = h.x0 + side * (h.x1 - h.x0);
+                    y = h.y0 + f * (h.y1 - h.y0);
+                    const AutopilotPick k = v.pick(x, y);
+                    if (!k.enemy || k.creature || k.object) continue;  // Ansprechbares und Schilder gehen vor
+                    if (k.enemy == enemy) return true;
+                    any_x = x, any_y = y;  // ein anderer Gegner steht davor: der tut es auch
+                }
             }
+            if (any_x >= 0) break;
         }
         x = any_x;
         y = any_y;
@@ -388,7 +392,8 @@ void Autopilot::dump(AutopilotView& v) {
                h.walk_x, h.walk_y, h.target_x, h.target_y, h.target_floor, h.way.size()));
     if (s->has_combat()) {
         const game::HeroFight& hf = s->combat().hero();
-        say(format("  Kampf: Phase %d, Ziel %u, Gang %d", int(hf.phase), hf.target, int(h.gait)));
+        say(format("  Kampf: Phase %d, Ziel %u, Gang %d, Angreifer %u", int(hf.phase), hf.target, int(h.gait),
+                   attacker(*s, 3)));
     }
     if (in && in->window_open()) {
         const interact::DialogWindow& w = in->window();

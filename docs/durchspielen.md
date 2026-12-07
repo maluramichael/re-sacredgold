@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Stand 07.12.2026, Karten 3543, 3592, 3601 und 3602. Der Autopilot spielt den Slice vom Programmstart an in einem Lauf, nur mit dem, was ein Spieler hat (re-playbook Handbuch Abschnitte 30 und 31). Er liest den Spielzustand und die gezeichneten Rahmen, um Ziele zu finden, und gibt ausschließlich Maus und Tasten zurück: dieselben Eingaben, die auch ein Testskript liefert, ohne dessen Spielbefehle (`tp`, `spawn`, `attack`, `walk`, `save`, `load`). Weg und Quellen: `docs/loesungsweg.md`.
+Stand 07.12.2026, Karten 3543, 3592, 3601, 3602 und 3605. Der Autopilot spielt den Slice vom Programmstart an in einem Lauf, nur mit dem, was ein Spieler hat (re-playbook Handbuch Abschnitte 30 und 31). Er liest den Spielzustand und die gezeichneten Rahmen, um Ziele zu finden, und gibt ausschließlich Maus und Tasten zurück: dieselben Eingaben, die auch ein Testskript liefert, ohne dessen Spielbefehle (`tp`, `spawn`, `attack`, `walk`, `save`, `load`). Weg und Quellen: `docs/loesungsweg.md`.
 
 ## Aufruf
 
@@ -28,7 +28,7 @@ Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build
 
 Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. Heiltränke trinkt er mit der Leertaste wie ein Spieler (drei im jetzigen Lauf).
 
-**Zurzeit 43 Hilfen**: 14 auf der Straße nach Porto Vallum (`09_porto`), 22 in `10_wilbur`, 7 in `11_valor` (vor den Rudeln der Füllungen, Karte 3608: 24, 14, 12). Ziel bleibt null. Die Zahlen des Kampfs sind gegen das Original gemessen und nicht härter (`module-combat.md` "Ist der Kampf zu hart?"); jede Änderung am Zufall verschiebt die Zahl der Hilfen. Ohne Hilfe überlebt die Seraphim die Straße nicht verlässlich: mit Jagen Rudel für Rudel (`hunt`, `loot`) kam sie höchstens bis 2900,2811 und fiel dabei siebenmal, und jede kleine Änderung an der Route warf den Kampfverlauf um. Wer weit draußen fällt, steht wieder in der Kapelle (die Engine hat keine Auferstehungssteine) und findet mit den Wegmarken nicht zurück.
+**Zurzeit 46 Hilfen**: 20 auf der Straße nach Porto Vallum (`09_porto`), 17 in `10_wilbur`, 9 in `11_valor`. Ziel bleibt null. Ohne Hilfe überlebt die Seraphim die Straße nicht verlässlich: mit Jagen Rudel für Rudel (`hunt`, `loot`) kam sie höchstens bis 2900,2811 und fiel dabei siebenmal, und jede kleine Änderung an der Route warf den Kampfverlauf um. Wer weit draußen fällt, steht wieder in der Kapelle (die Engine hat keine Auferstehungssteine) und findet mit den Wegmarken nicht zurück.
 
 ## Schaufenster
 
@@ -51,15 +51,11 @@ Derselbe Lauf sichtbar. Das Fenster liegt genau auf der Kachel, nimmt keinen Fok
 | `06_speichern` | S7 | Menü im Spiel, speichern, Hauptmenü, "Load Game", laden, Zustand gleich | läuft |
 | `07_quest` | nach S10 (S11) | zurück zur Novizin, Sieg melden, Quest 11 | läuft |
 | `08_romata` | S11 | in die Garnison zu Kommandant Romata, Quest 11 abgeben, Quest 22 mit 2.300 Gold | läuft |
-| `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft, 14 Hilfen |
-| `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft, 22 Hilfen |
-| `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | **Lücke der Engine** vor Prinz Valor, 7 Hilfen |
+| `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft, 20 Hilfen |
+| `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft, 17 Hilfen |
+| `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | läuft, 9 Hilfen |
 
 ## Lücken
-
-### Wilbur folgt nicht, vor Prinz Valor bleibt der Weg zu
-
-Nach dem Gespräch in der Hütte soll Wilbur mit zu Prinz Valor kommen (`Exit43`: `SetNPCState "Res:18103" 37`; dass 37 das Folgen einschaltet, ist vermutet). Die Engine setzt die Marke 37 nicht um, und die Bedingung 40 (Gefolge) ist immer falsch (`module-interact.md`). Vor Valor sperrt der Auslöser `WachenPrinzValor` die Zellen 2912,3310 und 2913,3310, dahinter steht die Wache `Res:18102`. Er öffnet in `OMO42BewegeSoldat42` (Auslösefläche 2906 bis 2923, 3326), und das nur mit Wilbur im Gefolge. Der Held bleibt bei 2912,3311 stehen. Nachgesehen mit einer Sitzung am Ort: die beiden Zellen sind begehbar, aber vom Auslöser geschlossen, die Wegsuche findet keinen Weg weiter.
 
 ### Keine Auferstehungssteine und kein Wegpunkt
 
@@ -71,9 +67,12 @@ Ein gefallener Held steht wieder an der Startzelle in der Kapelle, und die Telep
 - Eine Todesfunktion, die ihrer Kreatur Leben gibt (`SetHP`), stellt sie nicht wieder auf.
 - Von Skripten in die Welt gelegte Gegenstände (`CreateObj` mit 8E, auch die Rune `res:17531` nach Quest 44) lassen sich nicht aufheben; ob die Funktion 41 eines direkt gegebenen Gegenstands läuft, ist offen (`module-interact.md`).
 - Wer mit einem Spielstand von vor Karte 3592 schon Räuber getötet hat, kann Quest 9 dort nicht mehr abschließen: deren Todesfunktionen liefen nie.
+- Wer mit einem Spielstand von vor Karte 3605 schon mit Wilbur gesprochen hat, bleibt vor Prinz Valor stehen: `Exit43` lief, ohne ihn anzuwerben, und Wilbur hat keinen Dialog mehr.
+- Beuteschilder am Boden liegen im Trefftest vor den Gegnern: ein Klick auf einen verdeckten Gegner hebt auf, statt anzugreifen. Der Autopilot klickt dann neben das Schild.
 
 ## Erledigt
 
+- Wilbur folgt nicht (Karte 3605): `SetNPCState` 37, 4B, 71, 39 und 65 werben an und entlassen, Bedingung 40 fragt das Gefolge (`docs/module-game.md` "Gefolge"). Damit öffnet `OMO42BewegeSoldat42` den Weg an der Wache vorbei.
 - Weg aus der Kapelle in die falsche Richtung (Karte 3593): nicht die Wegsuche, sondern der Treffertest. Er gab einem Klick vor die Tür das Stockwerk der Kapelle, das Original nimmt den Boden (`docs/module-game.md` "Zelle unter dem Mauszeiger").
 - Klicks auf Brücken (Karte 3601): der Treffertest rechnete mit der gezeichneten Bodenhöhe, unter einer Brücke also mit der des Flussbetts, und ein Klick auf die Fahrbahn fand keine Zelle. Er rechnet jetzt wie die Exe mit der Standhöhe (`docs/module-game.md` "Zelle unter dem Mauszeiger").
 - Gegenstände, die ein Skript dem Helden direkt gibt (Karte 3602): Romatas Brief an Treville (Typ 6100) kommt jetzt im Rucksack an.
