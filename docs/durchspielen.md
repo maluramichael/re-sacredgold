@@ -37,7 +37,7 @@ sacred.exe -showcase [-showcase-window x,y,b,h] [-showcase-speed n] [-showcase-s
 pwsh -File ../re-playbook/tools/showcase.ps1 -Games sacred
 ```
 
-Derselbe Lauf sichtbar. Das Fenster liegt genau auf der Kachel, nimmt keinen Fokus (`WS_EX_NOACTIVATE`), ist nicht dauerhaft oben, geht nie ins Vollbild, fängt keine Maus und liest und schreibt keine `sacred.ini`. Oben steht "Schritt S<n>, Hilfen k"; am Ende bleibt das Ergebnis 10 Sekunden stehen (`-showcase-hold`: bis zum Schließen). Echte Eingaben ändern den Lauf nicht; Esc (nach einem Klick ins Fenster) und Schließen beenden. Gezeichnet wird in der Größe der Kachel; Klickpunkte und damit die Wege können sich deshalb leicht vom kopflosen Lauf unterscheiden. Geprüft nur mit minimiertem Fenster (Kacheln 3840x2088, 1280x1400 und 960x560, alle bis zur Lücke) und über `autopilot_showcase_window`; sichtbar noch nicht angesehen.
+Derselbe Lauf sichtbar. Das Fenster liegt genau auf der Kachel, nimmt keinen Fokus (`WS_EX_NOACTIVATE`), ist nicht dauerhaft oben, geht nie ins Vollbild, fängt keine Maus und liest und schreibt keine `sacred.ini`. Oben steht "Schritt S<n>, Hilfen k"; am Ende bleibt das Ergebnis 10 Sekunden stehen (`-showcase-hold`: bis zum Schließen). Echte Eingaben ändern den Lauf nicht; Esc (nach einem Klick ins Fenster) und Schließen beenden. Gezeichnet wird in der Größe der Kachel; Klickpunkte und damit die Wege können sich deshalb leicht vom kopflosen Lauf unterscheiden. Geprüft nur mit minimiertem Fenster (Kacheln 3840x2088, 1280x1400 und 960x560, damals bis zur Brücke; auf dem längeren Weg noch nicht wieder) und über `autopilot_showcase_window`; sichtbar noch nicht angesehen.
 
 ## Stand je Abschnitt
 
@@ -59,7 +59,11 @@ Derselbe Lauf sichtbar. Das Fenster liegt genau auf der Kachel, nimmt keinen Fok
 
 ### Wilbur folgt nicht, vor Prinz Valor bleibt der Weg zu
 
-Nach dem Gespräch in der Hütte soll Wilbur mit zu Prinz Valor kommen (`Exit43`: `SetNPCState "Res:18103" 37`). Die Engine setzt die Marke 37 nicht um, und die Bedingung 40 (Gefolge) ist immer falsch (`module-interact.md`). Vor Valor sperrt der Auslöser `WachenPrinzValor` die Zellen 2912,3310 und 2913,3310, dahinter steht die Wache `Res:18102`. Er öffnet in `OMO42BewegeSoldat42` (Auslösefläche 2906 bis 2923, 3326), und das nur mit Wilbur im Gefolge. Der Held bleibt bei 2912,3311 stehen. Nachgesehen mit einer Sitzung am Ort: die beiden Zellen sind begehbar, aber vom Auslöser geschlossen, die Wegsuche findet keinen Weg weiter.
+Nach dem Gespräch in der Hütte soll Wilbur mit zu Prinz Valor kommen (`Exit43`: `SetNPCState "Res:18103" 37`; dass 37 das Folgen einschaltet, ist vermutet). Die Engine setzt die Marke 37 nicht um, und die Bedingung 40 (Gefolge) ist immer falsch (`module-interact.md`). Vor Valor sperrt der Auslöser `WachenPrinzValor` die Zellen 2912,3310 und 2913,3310, dahinter steht die Wache `Res:18102`. Er öffnet in `OMO42BewegeSoldat42` (Auslösefläche 2906 bis 2923, 3326), und das nur mit Wilbur im Gefolge. Der Held bleibt bei 2912,3311 stehen. Nachgesehen mit einer Sitzung am Ort: die beiden Zellen sind begehbar, aber vom Auslöser geschlossen, die Wegsuche findet keinen Weg weiter.
+
+### Keine Auferstehungssteine und kein Wegpunkt
+
+Ein gefallener Held steht wieder an der Startzelle in der Kapelle, und die Teleportersteine sind nicht umgesetzt. Nach einem Tod auf dem Weg nach Süden ist der Lauf deshalb verloren; auch das hält die Zahl der Hilfen hoch. Für später: die Lösung macht vor Romata Nebenaufgaben um Bellevue, die Seraphim ginge dann mit höherer Stufe als jetzt (3 bis 5) auf die Straße.
 
 ### Auf dem Weg gesehen, noch ohne Folgen im Lauf
 

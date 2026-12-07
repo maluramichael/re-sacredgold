@@ -787,10 +787,7 @@ void Interaction::receive(const game::GivenItem& given) {
     item.category = s_.types().get(given.type).category;
     if (const WeaponRecord* w = s_.data().weapons.find(item.type)) item.values = w->values;
     item.values.type = item.type;
-    if (sink_->take_item(item)) return;
-    const game::Hero& h = s_.game().hero();
-    add_ground_item(item, given.placed ? given.x : h.x, given.placed ? given.y : h.y,
-                    given.placed ? given.floor : h.floor, Vec3{});
+    if (!sink_->take_item(item)) add_ground_item(item, given.x, given.y, given.floor, Vec3{});
 }
 
 bool Interaction::use_now(uint32_t object_id) {

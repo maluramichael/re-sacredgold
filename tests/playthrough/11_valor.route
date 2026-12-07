@@ -1,7 +1,7 @@
 # Zurück zu Prinz Valor ins hintere Lager (docs/loesungsweg.md 14): Quest 43 abgeben, Quest 44 annehmen.
 # Unverwundbarkeit wie auf der Straße (gezählt).
 step S11
-limit 450
+limit 600
 protect on
 walk 2850 3196 2       # aus der Hütte durch die Tür
 walk 2838 3197 3

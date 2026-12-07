@@ -59,9 +59,9 @@ Herkunft: OpenSacred `docs/re/items.md` "On the ground" und `containers.md` "The
 
 ### Gegenstände, die ein Skript dem Helden gibt
 
-`CreateObj` mit der Marke 61 oder 62 und ohne 8E erzeugt das Objekt nicht in der Welt, sondern legt es dem Helden in den Rucksack (Karte 3602; bis dahin wurde es nur gezählt, Romatas Brief an Treville aus `QIS_OnEnter22`, Typ 6100, fehlte). Die Exe erzeugt das Objekt, sucht eine freie Stelle im Raster (`0x48862D` bis `0x488694`, `0x5DABA0`) und legt es dort ab (`0x488736`, `0x5D9F00`); ohne Platz bleibt es an der Stelle des Datensatzes liegen. Die Engine macht es über `GameScriptHost::take_given_items` und `Interaction::receive` genauso, ohne Platz am Boden (ohne Stelle beim Helden). Der Gegenstand hat die Werte seines Typs, ohne gewürfelte Eigenschaften (eigene Festlegung). Test `interact_given_item`.
+`CreateObj` mit der Marke 61 oder 62 und ohne 8E erzeugt das Objekt nicht in der Welt, sondern legt es dem Helden in den Rucksack (Karte 3602; bis dahin wurde es nur gezählt, Romatas Brief an Treville aus `QIS_OnEnter22`, Typ 6100, fehlte). Die Exe erzeugt das Objekt, sucht eine freie Stelle im Raster (`0x48862D` bis `0x488694`, `0x5DABA0`) und legt es dort ab (`0x488736`, `0x5D9F00`); ohne Platz bleibt es an der Stelle des Datensatzes liegen. Ohne Zelle und Weltpunkt steigt sie vorher aus (`0x4870E2`, `0x4876C3`), auch mit 61 oder 62 (etwa die Typen 6105, 6106 und 6108, deren Datensätze nur Name, Typ und 62 tragen). Die Engine macht beides über `GameScriptHost::take_given_items` und `Interaction::receive` genauso. Der Gegenstand hat die Werte seines Typs, ohne gewürfelte Eigenschaften (eigene Festlegung). Test `interact_given_item`.
 
-Offen: ob die Funktion 41 eines so gegebenen Gegenstands läuft (etwa `habich152`, `obj503`); die Engine ruft sie nicht. Von Skripten in die Welt gelegte Gegenstände (mit 8E) lassen sich noch nicht aufheben.
+Offen: ob die Exe Romatas Brief mit dem Ende der Quest wieder nimmt (er bleibt hier nach Treville im Rucksack); ein Datensatz nennt seine Stelle nur mit der Marke 3C (`fillchest_chestQJ_03`), die die Engine nicht liest. Ebenso offen, ob die Funktion 41 eines so gegebenen Gegenstands läuft (etwa `habich152`, `obj503`); die Engine ruft sie nicht. Von Skripten in die Welt gelegte Gegenstände (mit 8E) lassen sich noch nicht aufheben.
 
 ## Dialoge
 

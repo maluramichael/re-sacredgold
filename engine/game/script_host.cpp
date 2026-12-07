@@ -107,18 +107,16 @@ void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
 
 void GameScriptHost::create_object(const script::ObjectSpawn& s, const CallContext&) {
     if (s.to_hero) {
-        if (s.object_type <= 0) {
+        // Auch ein Gegenstand für den Helden entsteht erst als Objekt an seiner Stelle (0x4870E2, 0x4876C3).
+        if (s.object_type <= 0 || !s.position.valid) {
             ++stats_.objects_unresolved;
             return;
         }
         GivenItem g;
         g.type = s.object_type;
-        if (s.position.valid) {
-            g.placed = true;
-            g.x = s.position.world_point ? std::fabs(double(s.position.x)) : cell_center_units(s.position.x);
-            g.y = s.position.world_point ? std::fabs(double(s.position.y)) : cell_center_units(s.position.y);
-            g.floor = (std::max)(0, s.position.layer);
-        }
+        g.x = s.position.world_point ? std::fabs(double(s.position.x)) : cell_center_units(s.position.x);
+        g.y = s.position.world_point ? std::fabs(double(s.position.y)) : cell_center_units(s.position.y);
+        g.floor = (std::max)(0, s.position.layer);
         given_.push_back(g);
         ++stats_.objects_to_hero;
         return;
