@@ -128,7 +128,8 @@ void Window::place(DWORD style, int x, int y, int w, int h) {
     if (offscreen_) {
         // Hintergrundmodus: Größe des Modus, aber weiter außerhalb aller Bildschirme. Die Zeichenfläche folgt der
         // gewünschten Größe, auch wenn Windows ein übergroßes Fenster begrenzt.
-        SetWindowPos(hwnd_, HWND_BOTTOM, re::kBackgroundPos, re::kBackgroundPos, w, h, SWP_FRAMECHANGED | SWP_NOACTIVATE);
+        SetWindowPos(hwnd_, HWND_BOTTOM, re::kBackgroundPos, re::kBackgroundPos, w, h,
+                     SWP_FRAMECHANGED | SWP_NOACTIVATE);
         RECT fr = {0, 0, 0, 0};
         AdjustWindowRect(&fr, style & ~DWORD(WS_VISIBLE), FALSE);
         const int cw = w - (fr.right - fr.left), ch = h - (fr.bottom - fr.top);
