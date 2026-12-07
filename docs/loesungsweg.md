@@ -30,5 +30,8 @@ Der Weg, den der Autopilot geht (`docs/durchspielen.md`, `tests/playthrough/*.ro
 | 12 | Über die Steinbrücke östlich der Garnison und die Straße nach Porto Vallum zu Sergeant Treville (`Res:18101`, 2654,3051): Quest 22 endet, Quest 43 beginnt | gefahren (mit Unverwundbarkeit), Lösung, Skript (`posSegeantTreville`, `Dialog:SergantTreville42`, `Init43`) |
 | 13 | In die Festung der Orks (Tür bei 2849,3183), den Anführer `Res:18105` besiegen, mit Wilbur (`Res:18103`) sprechen | gefahren (mit Unverwundbarkeit), Skript (`OrkChampionTot43`, `Exit43`) |
 | 14 | Mit Wilbur zu Prinz Valor (`Res:18104`, 2916,3290): Quest 43 endet, Quest 44 beginnt | gefahren (mit Unverwundbarkeit), Skript (`OMO42BewegeSoldat42`, `Dialog:DlgPrinzValor44`, `Init44`) |
+| 15 | Die Rune bei Valor aufheben, durch das Tor zur Festung und nach Westen bis vor Krähenfels (Auslösefläche bei 1849 bis 1853, 2976) | gefahren (mit Unverwundbarkeit), Skript (`Init44`, `TeleporterRune43`, `OMO-1TeleporterInit43`, `OMO44nachkrahfels44`) |
+| 16 | Nach Norden in den Hof von Baron DeMordrey (`Res:18106`, 1676,2352) | gefahren (mit Unverwundbarkeit), Skript |
+| 17 | Baron DeMordrey ansprechen: Quest 44 endet, Quest 45 beginnt | Skript (`Dialog:DlgDeMordrey45`, `Init45`); in der Engine offen, siehe `docs/durchspielen.md` |
 
 Der Wegpunkt (Teleporterstein) nordöstlich der Garnison, den die Lösung vor Porto Vallum empfiehlt, ist in der Engine noch nicht umgesetzt; der Lauf geht zu Fuß.

@@ -11,7 +11,7 @@ sacred.exe -autopilot [-data <spiel>] [-routes <ordner>] [-autopilot-out <ordner
 
 Die Abkürzungen der Engine (`-tp`, `-load`, `-class`, `-script`, `-host`, `-join`) lehnt er ab.
 
-Kopflos: Fenster im Hintergrundmodus, kein Ton, feste Schritte von 1/60 s, gezeichnet wird jedes 30. Bild und jedes, auf dem er hinsieht. Der ganze Lauf dauert auf dem Arbeitsrechner rund zweieinhalb Minuten. Original-Modus (1024x768, Wegsuche der Exe), Vorgaben statt `sacred.ini`, eigener Ordner für Spielstände (`.local/autopilot/save`), keine Spielstände des Originals.
+Kopflos: Fenster im Hintergrundmodus, kein Ton, feste Schritte von 1/60 s, gezeichnet wird jedes 30. Bild und jedes, auf dem er hinsieht. Der ganze Lauf dauert auf dem Arbeitsrechner knapp vier Minuten (222 s am 07.12.2026). Original-Modus (1024x768, Wegsuche der Exe), Vorgaben statt `sacred.ini`, eigener Ordner für Spielstände (`.local/autopilot/save`), keine Spielstände des Originals.
 
 Ausgaben unter `.local/autopilot/` (Schaufenster: `.local/showcase/`): `autopilot.txt` (Bericht), `sacred.log`, `shots/` (Bilder der Wegmarken). Exitcode 0 durch, 2 Hänger, 3 an einer vermerkten Lücke beendet, 4 eine vermerkte Lücke ist geschlossen (Zeile `gap` entfernen). Bei einem Hänger stehen Lage, Fenster, Quests mit Ziel, Figuren in der Nähe und Besitz im Bericht, dazu `shots/haenger.bmp`.
 
@@ -28,7 +28,7 @@ Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build
 
 Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. Heiltränke trinkt er mit der Leertaste wie ein Spieler (drei im jetzigen Lauf).
 
-**Zurzeit 40 Hilfen**: 10 auf der Straße nach Porto Vallum (`09_porto`), 17 in `10_wilbur`, 13 in `11_valor`. Ziel bleibt null. Ohne Hilfe überlebt die Seraphim die Straße nicht verlässlich: mit Jagen Rudel für Rudel (`hunt`, `loot`) kam sie höchstens bis 2900,2811 und fiel dabei siebenmal, und jede kleine Änderung an der Route warf den Kampfverlauf um. Wer weit draußen fällt, steht wieder in der Kapelle (die Engine hat keine Auferstehungssteine) und findet mit den Wegmarken nicht zurück.
+**Zurzeit 103 Hilfen**: 10 auf der Straße nach Porto Vallum (`09_porto`), 17 in `10_wilbur`, 13 in `11_valor`, 47 auf dem Weg nach Westen (`12_krahfels`), 16 in `13_demordrey`. Ziel bleibt null. Ohne Hilfe überlebt die Seraphim die Straße nicht verlässlich: mit Jagen Rudel für Rudel (`hunt`, `loot`) kam sie höchstens bis 2900,2811 und fiel dabei siebenmal, und jede kleine Änderung an der Route warf den Kampfverlauf um. Wer weit draußen fällt, steht wieder in der Kapelle (die Engine hat keine Auferstehungssteine) und findet mit den Wegmarken nicht zurück.
 
 ## Schaufenster
 
@@ -54,8 +54,15 @@ Derselbe Lauf sichtbar. Das Fenster liegt genau auf der Kachel, nimmt keinen Fok
 | `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft, 10 Hilfen |
 | `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft, 17 Hilfen |
 | `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | läuft, 13 Hilfen |
+| `12_krahfels` | S11 | die Rune bei Valor aufheben, durch das Tor zur Festung, die Straße rund 1.070 Zellen nach Westen bis vor Krähenfels | läuft, 47 Hilfen |
+| `13_demordrey` | S11 | rund 720 Zellen nach Norden bis in den Hof von Baron DeMordrey | läuft, 16 Hilfen |
+| `14_baron` | S11 | Quest 44 abgeben, Quest 45 | **Lücke der Engine** beim Ansprechen |
 
 ## Lücken
+
+### DeMordrey steht am Boden in seinem Haus
+
+Baron DeMordrey (`Res:18106`) entsteht im Startskript bei 1676,2352 auf Stockwerk 0. Die Zelle ist am Boden Mauerwerk eines Gebäudes und nur auf Stockwerk 1 begehbar. Die Heldin geht durch den Eingang auf Stockwerk 1 und steht neben ihm bei 1678,2351, er bleibt unten, und der Autopilot spricht keine Figur auf einer anderen Ebene an. Das Original setzt eine Kreatur auf dem Mauerwerk eines Gebäudes auf dessen Stockwerk 1, wo die Zelle dort begehbar ist (OpenSacred `docs/re/movement.md`, `0x5FCCB0`, nicht selbst nachgelesen). Die Engine tut das nur beim Gehen, nicht beim Erzeugen.
 
 ### Keine Auferstehungssteine und kein Wegpunkt
 
@@ -68,6 +75,8 @@ Ein gefallener Held steht wieder an der Startzelle in der Kapelle, und die Telep
 - Ob die Funktion 41 eines direkt gegebenen Gegenstands läuft, ist offen (`module-interact.md`).
 - Wer mit einem Spielstand von vor Karte 3592 schon Räuber getötet hat, kann Quest 9 dort nicht mehr abschließen: deren Todesfunktionen liefen nie.
 - Wer mit einem Spielstand von vor Karte 3605 schon mit Wilbur gesprochen hat, bleibt vor Prinz Valor stehen: `Exit43` lief, ohne ihn anzuwerben, und Wilbur hat keinen Dialog mehr.
+- Die Wege der Abschnitte 12 und 13 stammen aus einer groben Wegsuche über die ganze Karte, nicht aus der Komplettlösung.
+- `SetTimer` (56) wird für Quest 45 gebraucht: `Dialog:DlgWillbur45` wartet auf `Cutscene1`, das nur der Zeitgeber ruft.
 - Beuteschilder am Boden liegen im Trefftest vor den Gegnern: ein Klick auf einen verdeckten Gegner hebt auf, statt anzugreifen. Der Autopilot klickt dann neben das Schild.
 
 ## Erledigt

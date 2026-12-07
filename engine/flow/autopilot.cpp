@@ -29,11 +29,11 @@ struct Verb {
     const char* name;
     int min, max;  // Zahl der Werte, max -1: Rest der Zeile
 };
-const Verb kVerbs[] = {{"step", 1, -1},  {"limit", 1, 1}, {"await", 1, 2},   {"click", 1, 1},    {"hero", 1, 1},
-                       {"key", 1, 1},    {"type", 1, -1}, {"answer", 1, 1},  {"close", 0, 0},    {"talk", 1, 1},
-                       {"open", 2, 2},   {"walk", 2, 3},  {"hunt", 3, 3},    {"loot", 1, 1},     {"equip", 0, 0},
-                       {"wait", 1, 1},   {"shot", 1, 1},  {"protect", 1, 1}, {"remember", 0, 0}, {"compare", 0, 0},
-                       {"expect", 2, 4}, {"gap", 1, -1}};
+const Verb kVerbs[] = {{"step", 1, -1},   {"limit", 1, 1},  {"await", 1, 2},  {"click", 1, 1},   {"hero", 1, 1},
+                       {"key", 1, 1},     {"type", 1, -1},  {"answer", 1, 1}, {"close", 0, 0},   {"talk", 1, 1},
+                       {"open", 2, 2},    {"walk", 2, 3},   {"gate", 4, 4},   {"hunt", 3, 3},    {"loot", 1, 1},
+                       {"equip", 0, 0},   {"wait", 1, 1},   {"shot", 1, 1},   {"protect", 1, 1}, {"remember", 0, 0},
+                       {"compare", 0, 0}, {"expect", 2, 4}, {"gap", 1, -1}};
 
 std::string format(const char* f, ...) {
     char buf[512];
@@ -490,6 +490,16 @@ Autopilot::Step Autopilot::step_walk(AutopilotView& v, int cx, int cy, int radiu
     return Step::Busy;
 }
 
+Autopilot::Step Autopilot::step_gate(AutopilotView& v, const RouteStep& s) {
+    game::GameSession* session = v.session();
+    if (!session || v.state() != State::Playing) return Step::Busy;
+    const game::Hero& h = session->game().hero();
+    if (cells(h.cell_x(), h.cell_y(), number(s, 2), number(s, 3)) <= 5) return Step::Done;
+    walk_click(v, number(s, 0), number(s, 1));
+    cooldown_ = 10;
+    return Step::Busy;
+}
+
 Autopilot::Step Autopilot::step_talk(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     const interact::Interaction* in = v.interaction();
@@ -774,6 +784,7 @@ Autopilot::Step Autopilot::run_step(AutopilotView& v, const RouteStep& s) {
     if (verb == "talk") return step_talk(v, s);
     if (verb == "open") return step_open(v, s);
     if (verb == "walk") return step_walk(v, number(s, 0), number(s, 1), s.args.size() > 2 ? number(s, 2) : 1);
+    if (verb == "gate") return step_gate(v, s);
     if (verb == "hunt") return step_hunt(v, s);
     if (verb == "loot") return step_loot(v, s);
     if (verb == "equip") return step_equip(v);
@@ -821,8 +832,8 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     const interact::Interaction* in = v.interaction();
     if (!session || !in || v.state() != State::Playing || !session->has_combat()) return false;
-    const bool in_world = s.verb == "walk" || s.verb == "loot" || s.verb == "open" || s.verb == "talk" ||
-                          s.verb == "hunt" || s.verb == "equip";
+    const bool in_world = s.verb == "walk" || s.verb == "gate" || s.verb == "loot" || s.verb == "open" ||
+                          s.verb == "talk" || s.verb == "hunt" || s.verb == "equip";
     // Hilfetexte, die unterwegs aufgehen, schließt er mit ihrem ersten Knopf.
     if (in->window_open() && in_world && s.verb != "talk") {
         say("Fenster unterwegs: " + in->window().dialog);
@@ -840,7 +851,7 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
         cooldown_ = 30;
         return true;
     }
-    if (s.verb == "walk" || s.verb == "loot" || s.verb == "open" || s.verb == "talk") {
+    if (s.verb == "walk" || s.verb == "gate" || s.verb == "loot" || s.verb == "open" || s.verb == "talk") {
         if (const uint32_t enemy = attacker(*session, 3)) {
             const game::HeroFight& hf = session->combat().hero();
             if (hf.target != enemy || hf.phase == game::HeroFight::Phase::Idle) attack_click(v, enemy);

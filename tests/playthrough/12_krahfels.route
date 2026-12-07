@@ -1,0 +1,108 @@
+# Nach Westen zu Baron DeMordrey (docs/loesungsweg.md 15): die Rune bei Prinz Valor aufheben (sie öffnet die Tore
+# zwischen Lager und Festung), durch das Tor und die Straße bis vor Krähenfels. Unverwundbarkeit wie zuvor (gezählt).
+step S11
+limit 2400
+protect on
+loot 6                 # auch die Rune res:17531
+walk 2910 3290 1       # die Auslösefläche der Tore
+gate 2908 3286 2867 3163
+shot 25-tor
+walk 2876 3174 3
+walk 2880 3185 3
+walk 2869 3195 3
+walk 2858 3196 3
+walk 2847 3197 3
+walk 2836 3197 3
+walk 2825 3198 3
+walk 2814 3197 3
+walk 2803 3197 3
+walk 2792 3197 3
+walk 2781 3197 3
+walk 2770 3198 3
+walk 2759 3198 3
+walk 2748 3198 3
+walk 2737 3197 3
+walk 2726 3197 3
+walk 2715 3197 3
+walk 2704 3197 3
+walk 2693 3197 3
+walk 2682 3197 3
+walk 2671 3198 3
+walk 2660 3198 3
+walk 2649 3198 3
+walk 2638 3198 3
+walk 2627 3198 3
+walk 2616 3196 3
+walk 2605 3194 3
+walk 2594 3189 3
+walk 2583 3187 3
+walk 2572 3185 3
+walk 2561 3178 3
+walk 2550 3176 3
+walk 2539 3175 3
+walk 2528 3174 3
+walk 2517 3170 3
+walk 2506 3163 3
+walk 2495 3154 3
+walk 2484 3147 3
+walk 2473 3142 3
+walk 2462 3137 3
+walk 2451 3137 3
+walk 2440 3136 3
+walk 2429 3128 3
+walk 2418 3122 3
+walk 2407 3121 3
+walk 2396 3118 3
+walk 2385 3116 3
+walk 2374 3111 3
+walk 2363 3109 3
+walk 2352 3107 3
+walk 2341 3098 3
+walk 2330 3093 3
+walk 2319 3089 3
+walk 2308 3085 3
+walk 2297 3081 3
+walk 2286 3080 3
+walk 2275 3076 3
+walk 2264 3067 3
+walk 2253 3059 3
+walk 2242 3050 3
+walk 2231 3039 3
+walk 2220 3030 3
+walk 2209 3029 3
+walk 2198 3029 3
+walk 2187 3024 3
+walk 2176 3019 3
+walk 2165 3009 3
+walk 2154 3007 3
+walk 2143 2999 3
+walk 2132 2999 3
+walk 2121 2999 3
+walk 2110 2999 3
+walk 2099 2999 3
+walk 2088 2999 3
+walk 2077 2999 3
+walk 2066 3001 3
+walk 2055 3001 3
+walk 2044 3001 3
+walk 2033 3001 3
+walk 2022 3001 3
+walk 2011 3001 3
+walk 2000 3001 3
+walk 1989 3001 3
+walk 1978 3001 3
+walk 1967 3001 3
+walk 1956 3001 3
+walk 1945 3001 3
+walk 1934 3000 3
+walk 1923 2995 3
+walk 1912 2995 3
+walk 1901 2995 3
+walk 1890 2995 3
+walk 1879 2995 3
+walk 1868 2995 3
+walk 1857 2992 3
+walk 1851 2981 3
+walk 1851 2978 3
+walk 1851 2974 1       # Wilbur zeigt den Weg zum Baron
+shot 26-krahfels

@@ -18,6 +18,7 @@
 //   talk <Name>             zur Kreatur des Namens gehen und sie anklicken, bis ihr Fenster offen ist
 //   open <cx> <cy>          den Behälter in der Zelle anklicken, bis er geleert ist
 //   walk <cx> <cy> [r]      auf den Boden klicken, bis der Held höchstens r Zellen entfernt ist (Vorgabe 1)
+//   gate <cx> <cy> <zx> <zy>  auf die Zelle eines Tors klicken, bis der Held bei der Zielstelle steht
 //   hunt <cx> <cy> <r>      hingehen und jede angreifbare Kreatur bis r Zellen um die Stelle bekämpfen
 //   loot <r>                liegende Gegenstände bis r Zellen um den Helden anklicken
 //   equip                   Inventar öffnen und einen Gegenstand aus dem Rucksack anlegen (schließen: key i)
@@ -138,6 +139,7 @@ private:
     Step step_talk(AutopilotView& v, const RouteStep& s);
     Step step_open(AutopilotView& v, const RouteStep& s);
     Step step_walk(AutopilotView& v, int cx, int cy, int radius);
+    Step step_gate(AutopilotView& v, const RouteStep& s);
     Step step_hunt(AutopilotView& v, const RouteStep& s);
     Step step_loot(AutopilotView& v, const RouteStep& s);
     Step step_equip(AutopilotView& v);
