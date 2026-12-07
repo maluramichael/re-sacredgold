@@ -94,11 +94,16 @@ Image decode_picture(ByteView v) {
     return img;
 }
 
+uint32_t day_class(uint32_t c) {
+    return c == 7 ? 6 : c;
+}
+
 // Kopf nach dem Schreiber 0x61A495 bis 0x61A7CF.
 OriginalSaveInfo read_info(ByteView file, const AmDirectory& dir) {
     if (file.read<uint32_t>(0x7C) != kHeaderMarker) throw std::runtime_error("Spielstand: Kopfmarke fehlt");
     OriginalSaveInfo s;
-    s.hero_class = file.read<uint32_t>(0x14);
+    // Der Kopf nennt den Typ des Helden (0x61A4D7). Die Vampirin dürfte nachts als 7 darin stehen (vermutet).
+    s.hero_class = day_class(file.read<uint32_t>(0x14));
     const uint32_t campaign = file.read<uint32_t>(0x24);
     if (s.hero_class < 1 || s.hero_class > 9 || (campaign != 2 && campaign != 3))
         throw std::runtime_error("Spielstand: unbekannte Heldenklasse oder unbekannter Feldzug");
@@ -155,16 +160,19 @@ void read_hero(ByteView file, const AmDirectory& dir, OriginalSave& out) {
     ByteView c = creature_stream(objects, it->second);
     if (c.empty()) throw std::runtime_error("Spielstand: das gesteuerte Objekt ist keine Kreatur");
     size_t marker = it->second;
-    // Beritten steuert das Original das Pferd; sein Platz 18 nennt den Reiter (OpenSacred docs/re/horses.md).
-    const uint32_t type = objects.read<uint32_t>(marker + 14);
-    const bool vampire = out.info.hero_class == 6 && type == 7;  // Vampirin in der Nachtgestalt
-    if (type != out.info.hero_class && !vampire) {
-        const uint32_t rider = c.read<uint32_t>(435 + 4 * 18);
-        it = index.find(rider);
-        if (it == index.end()) throw std::runtime_error("Spielstand: der Held fehlt unter den Objekten");
-        marker = it->second;
+    // Beritten steuert das Original das Pferd; sein Platz 18 nennt den Reiter (OpenSacred docs/re/horses.md, an keinem
+    // Stand geprüft). Findet sich dort keiner, zählt die Kreatur vom Typ der Heldenklasse.
+    auto is_hero = [&](size_t m) {
+        return !creature_stream(objects, m).empty() && day_class(objects.read<uint32_t>(m + 14)) == out.info.hero_class;
+    };
+    if (!is_hero(marker)) {
+        const auto rider = index.find(c.read<uint32_t>(435 + 4 * 18));
+        auto found = rider != index.end() && is_hero(rider->second)
+                         ? rider
+                         : std::find_if(index.begin(), index.end(), [&](const auto& o) { return is_hero(o.second); });
+        if (found == index.end()) throw std::runtime_error("Spielstand: der Held fehlt unter den Objekten");
+        marker = found->second;
         c = creature_stream(objects, marker);
-        if (c.empty()) throw std::runtime_error("Spielstand: der Held ist keine Kreatur");
         h.riding = true;
     }
     h.object_id = objects.read<uint32_t>(marker + 10);
@@ -192,7 +200,7 @@ void read_hero(ByteView file, const AmDirectory& dir, OriginalSave& out) {
     // Stufen enden bei 216 (0x57E160); kein Held kennt auch nur annähernd 128 Künste und Zauber.
     if (h.data.stats.level < 1 || h.data.stats.level > 216 || h.data.stats.arts.size() > 128)
         throw std::runtime_error("Spielstand: unplausible Werte des Helden");
-    if (h.data.stats.hero_class != out.info.hero_class && !(vampire && h.data.stats.hero_class == 7))
+    if (day_class(h.data.stats.hero_class) != out.info.hero_class)
         throw std::runtime_error("Spielstand: Klasse der Werte passt nicht zum Kopf");
     h.data.stats.hero_class = out.info.hero_class;
 

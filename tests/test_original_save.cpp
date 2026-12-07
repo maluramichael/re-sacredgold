@@ -17,6 +17,7 @@
 #include "game/original_load.h"
 #include "game/savegame.h"
 #include "game/session.h"
+#include "gamedata/am_container.h"
 #include "gamedata/original_save.h"
 #include "script/interpreter.h"
 #include "script/script_tree.h"
@@ -336,6 +337,24 @@ SACRED_TEST(original_save_rejects_damage) {
             set32(c, 0x108 + 12 * slot, v);
             tries(c);
         }
+    // Gepackter Abschnitt mit Größe 0 im Verzeichnis: abgelehnt, bevor irgendetwas entpackt wird.
+    const Bytes bomb = container({{0xA0, packed(Bytes(200000, 0)), 0}});
+    bool refused = false;
+    try {
+        am_unpack(view(bomb), am_directory(view(bomb)).entries.at(0));
+    } catch (const std::exception& e) {
+        refused = std::string(e.what()).find("Größe") != std::string::npos;
+    }
+    check(refused, "gepackter Abschnitt ohne Größe");
+    // Zu kleine Größe: der Entpacker bricht an der Grenze ab.
+    const Bytes small = container({{0xA0, packed(Bytes(200000, 0)), 16}});
+    refused = false;
+    try {
+        am_unpack(view(small), am_directory(view(small)).entries.at(0));
+    } catch (const std::exception&) {
+        refused = true;
+    }
+    check(refused, "mehr Ausgabe als im Verzeichnis");
     // Gekippte Worte quer durch die Datei.
     for (size_t at = 4; at + 4 <= good.size(); at += 97) {
         Bytes c = good;

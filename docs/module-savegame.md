@@ -125,7 +125,7 @@ Queststand: `0xFEEDF00D` (bei als Betrüger erkannten Helden `0xFEA4FEA4`), `0x1
 
 ### Was in die Sitzung kommt
 
-Held mit Stufe, Erfahrung, Gold, Attributpunkten (verteilt und frei), Fertigkeiten, Fertigkeitspunkten, Kampfkünsten, Leben, Rucksack in seinen Zellen, Ausrüstung, Gegenstand am Zeiger, gesockelten Werten und Namen; Lage auf dem Punkt genau, Ebene, Blickrichtung; Uhrzeit des Spielkalenders; Questflags, erledigte Funktionen und Skriptvariablen (nur wenn Zahl und Kennungen zum Skriptbaum passen). Die Sektoren um den Helden laufen danach wie nach einem Teleport. Die Waffen der Waffensätze 2 bis 5 liegen im Rucksack, wie bei den Heldendateien (`abweichungen.md`). Das Fenster zum Spielbeginn, das die frische Sitzung öffnet, wird verworfen.
+Held mit Stufe, Erfahrung, Gold, Attributpunkten (verteilt und frei), Fertigkeiten, Fertigkeitspunkten, Kampfkünsten, Leben, Rucksack in seinen Zellen, Ausrüstung, Gegenstand am Zeiger, gesockelten Werten und Namen; Lage auf dem Punkt genau, Ebene, Blickrichtung; Uhrzeit des Spielkalenders; Questflags, erledigte Funktionen und Skriptvariablen (nur wenn Zahl und Kennungen zum Skriptbaum passen). Erledigte Funktionen werden nur dazugenommen: dass `+0x50` auch im Stand "erledigt" heißt, folgt daraus, dass die Tabelle roh geschrieben wird (`0x465E0C`), in keinem Stand und in keiner frischen Sitzung ist aber eine gesetzt. Die Sektoren um den Helden laufen danach wie nach einem Teleport. Die Waffen der Waffensätze 2 bis 5 liegen im Rucksack, wie bei den Heldendateien (`abweichungen.md`). Das Fenster zum Spielbeginn, das die frische Sitzung öffnet, wird verworfen.
 
 ### Was fehlt
 
@@ -133,7 +133,7 @@ Held mit Stufe, Erfahrung, Gold, Attributpunkten (verteilt und frei), Fertigkeit
 - Questbuch und Kompassziele (sie zeigen den Spielbeginn), Dialogtabelle, DefPos, Zeitgeber der Skripte.
 - Karte, Statistik (getötete Gegner, Spielzeit, Siege), Wetter, Tag des Kalenders, Partikel.
 - Leiste: Plätze der Kampfkünste, gewählter Waffensatz, Combos, Kunst der rechten Taste; der zweite Behälter (17).
-- Das Pferd: ein berittener Held steht zu Fuß. Dass der Platz 18 des Pferds den Reiter nennt, ist aus OpenSacred `horses.md` übernommen und an keinem Stand geprüft; ebenso die Nachtgestalt der Vampirin (Typ 7).
+- Das Pferd: ein berittener Held steht zu Fuß. Dass der Platz 18 des Pferds den Reiter nennt, ist aus OpenSacred `horses.md` übernommen und an keinem Stand geprüft (sonst zählt die Kreatur vom Typ der Heldenklasse). Ungeprüft ist auch die Nachtgestalt der Vampirin: Typ 7 im Kopf oder Objekt zählt als Klasse 6.
 - Andere Versionen als 27 und Stände mit Mods, deren Skripttabellen abweichen (dann ohne Queststand).
 
 ### Die Teststände

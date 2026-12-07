@@ -70,7 +70,7 @@ void apply_quests(GameSession& s, const OriginalQuestState& q, std::vector<std::
         if (!var.name.empty()) in.set_var(var.name, var.value);
     script::Interpreter::StateSnapshot snap = in.snapshot();
     for (size_t i = 0; i < q.quests.size(); ++i) snap.quest_flags[i] = q.quests[i].flags;
-    snap.done.assign(snap.done.size(), 0);
+    // Nur dazunehmen, nie zurücksetzen: was die frische Sitzung schon erledigt hat, hat der Stand auch hinter sich.
     for (const OriginalQuestState::Done& d : q.done) snap.done[d.index] = 1;
     in.restore(std::move(snap));
 }
