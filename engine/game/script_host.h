@@ -67,6 +67,16 @@ struct HostSnapshot {
     MusicRequest music;  // letztes PlayMusic; der Ton liest es nach dem Laden nicht (flow/soundtrack.h)
 };
 
+// Gegenstand, den ein Skript dem Helden direkt gibt (CreateObj mit 61 oder 62 ohne 8E). Die Exe erzeugt das Objekt
+// und legt es sofort an die erste freie Stelle des Rucksacks (0x48862D, 0x5DABA0, 0x5D9F00); ohne Platz bleibt es an
+// seiner Stelle in der Welt.
+struct GivenItem {
+    int32_t type = 0;
+    bool placed = false;  // Stelle des Datensatzes bekannt (sonst beim Helden)
+    double x = 0, y = 0;
+    int floor = 0;
+};
+
 struct HostStats {
     std::map<uint16_t, uint64_t> world_ops;    // an world_record übergebene Typen
     std::map<uint16_t, uint64_t> handled_ops;  // davon mit Wirkung umgesetzt
@@ -126,6 +136,8 @@ public:
     std::vector<int> take_movies();  // Nummern wie MovieCue (engine/video/movie_table.h)
     std::vector<std::string> take_sounds();
     bool take_hero_teleport(CellPos& out);
+    // Seit dem letzten Abholen an den Helden gegebene Gegenstände (interact legt sie ab).
+    std::vector<GivenItem> take_given_items();
     const std::map<int32_t, std::vector<std::pair<int32_t, std::string>>>& quest_log() const { return log_; }
     const std::map<int32_t, script::QuestEvent>& quest_states() const { return quest_states_; }
     int64_t gold() const { return gold_; }
@@ -135,8 +147,9 @@ public:
     void clear_group_rules() { rules_.clear(); }
     const HostStats& stats() const { return stats_; }
 
-    // Spielstand (savegame.h): Zustand lesen und zurückspielen; Aufträge für Musik, Filme, Töne und ein anstehender
-    // Teleport des Helden gehören nicht dazu und werden verworfen. Die laufende Musik (music) gehört zum Zustand.
+    // Spielstand (savegame.h): Zustand lesen und zurückspielen; Aufträge für Musik, Filme, Töne, Gegenstände und ein
+    // anstehender Teleport des Helden gehören nicht dazu und werden verworfen. Die laufende Musik (music) gehört zum
+    // Zustand.
     HostSnapshot snapshot() const;
     void restore(HostSnapshot s);
 
@@ -158,6 +171,7 @@ private:
     bool start_found_ = false;
     CellPos start_;
     bool hero_teleport_ = false;
+    std::vector<GivenItem> given_;
     CellPos hero_target_;
     std::vector<MusicRequest> music_;
     MusicRequest playing_;

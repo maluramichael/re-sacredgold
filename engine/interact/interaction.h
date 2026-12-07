@@ -224,6 +224,8 @@ private:
     bool open_container(game::WorldObject& o);
     bool toggle_door(game::WorldObject& o);
     bool pick_up(uint32_t object);
+    // Gegenstand eines Skripts an die Ablage, ohne Platz auf den Boden.
+    void receive(const game::GivenItem& given);
     void drop_items(const std::vector<LootItem>& items, double from_x, double from_y);
     // Legt einen Gegenstand als liegendes Objekt am Punkt (px, py) ab, gedreht um tilt.
     void add_ground_item(const LootItem& item, double px, double py, int floor, Vec3 tilt);

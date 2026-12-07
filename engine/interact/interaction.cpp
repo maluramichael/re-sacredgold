@@ -780,6 +780,19 @@ bool Interaction::pick_up(uint32_t object_id) {
     return true;
 }
 
+void Interaction::receive(const game::GivenItem& given) {
+    // Ein schlichter Gegenstand des Typs ohne gewürfelte Eigenschaften (eigene Festlegung).
+    LootItem item;
+    item.type = uint32_t(given.type);
+    item.category = s_.types().get(given.type).category;
+    if (const WeaponRecord* w = s_.data().weapons.find(item.type)) item.values = w->values;
+    item.values.type = item.type;
+    if (sink_->take_item(item)) return;
+    const game::Hero& h = s_.game().hero();
+    add_ground_item(item, given.placed ? given.x : h.x, given.placed ? given.y : h.y,
+                    given.placed ? given.floor : h.floor, Vec3{});
+}
+
 bool Interaction::use_now(uint32_t object_id) {
     game::WorldObject* o = object(object_id);
     if (!o) return false;
@@ -1000,6 +1013,7 @@ void Interaction::update(double dt) {
             }
         }
     }
+    for (const game::GivenItem& g : s_.host().take_given_items()) receive(g);
     // Gold der Skripte (AddGold) an die Ablage.
     const int64_t gold = s_.host().gold();
     if (gold != last_gold_) {

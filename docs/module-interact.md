@@ -57,6 +57,12 @@ Herkunft: OpenSacred `docs/re/items.md` "On the ground" und `containers.md` "The
 
 `interact::ItemSink` mit `take_item(const LootItem&)` (false: kein Platz, der Gegenstand bleibt liegen) und `take_gold(int64_t)`. Bis das Paket hud `game::HeroInventory` liefert, nimmt `ItemBag` alles auf. Einbau: ein kleiner Adapter, der `take_item` an `HeroInventory::add_item` (Typ und `ItemValues`) und `take_gold` an das Gold des Helden gibt, gesetzt mit `Interaction::set_sink`. Gold der Skripte (AddGold 18, Summe im Host) geht ebenfalls an die Ablage.
 
+### Gegenstände, die ein Skript dem Helden gibt
+
+`CreateObj` mit der Marke 61 oder 62 und ohne 8E erzeugt das Objekt nicht in der Welt, sondern legt es dem Helden in den Rucksack (Karte 3602; bis dahin wurde es nur gezählt, Romatas Brief an Treville aus `QIS_OnEnter22`, Typ 6100, fehlte). Die Exe erzeugt das Objekt, sucht eine freie Stelle im Raster (`0x48862D` bis `0x488694`, `0x5DABA0`) und legt es dort ab (`0x488736`, `0x5D9F00`); ohne Platz bleibt es an der Stelle des Datensatzes liegen. Die Engine macht es über `GameScriptHost::take_given_items` und `Interaction::receive` genauso, ohne Platz am Boden (ohne Stelle beim Helden). Der Gegenstand hat die Werte seines Typs, ohne gewürfelte Eigenschaften (eigene Festlegung). Test `interact_given_item`.
+
+Offen: ob die Funktion 41 eines so gegebenen Gegenstands läuft (etwa `habich152`, `obj503`); die Engine ruft sie nicht. Von Skripten in die Welt gelegte Gegenstände (mit 8E) lassen sich noch nicht aufheben.
+
 ## Dialoge
 
 Übernommen ("The talk's start", "The dialogue's run", "The window and its buttons", "Other records"), belegt an der Waldelfe, der Dunkelelfe und der Begrüßung (`interact_dialog`):

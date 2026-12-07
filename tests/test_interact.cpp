@@ -12,7 +12,9 @@
 #include "check.h"
 #include "game/path.h"
 #include "game/session.h"
+#include "hud/hero_item_sink.h"
 #include "interact/interaction.h"
+#include "script/interpreter.h"
 
 using namespace sacred;
 using sacred::test::check;
@@ -283,4 +285,34 @@ SACRED_TEST_DATA(interact_door) {
     check(in.found && !in.partial, fmt("Weg ins Haus durch die offene Tür (%zu Zellen)", in.cells.size()));
     check(p.in->use_now(door->id) && !p.s->terrain().walkable(3256, 2578, 0) && door->pose == 171,
           "zweiter Klick schließt die Tür (171), Zelle wieder zu");
+}
+
+// Karte 3602: CreateObj mit 61 oder 62 gibt den Gegenstand dem Helden. Romatas Brief an Treville (Typ 6100) aus
+// QIS_OnEnter22 landet im Rucksack, ohne Platz (eine Ablage, die ablehnt) am Boden.
+SACRED_TEST_DATA(interact_given_item) {
+    const auto letters = [](const game::HeroInventory& inv) {
+        int n = 0;
+        for (const auto& kv : inv.items())
+            n += kv.second.type == 6100 && inv.place_of(kv.first) == game::ItemPlace::Backpack;
+        return n;
+    };
+    Play p(game_dir, 1);
+    hud::HeroItemSink sink(*p.s);
+    p.in->set_sink(&sink);
+    p.close_windows(8);
+    check(p.s->has_character() && letters(p.s->character().inventory()) == 0, "ohne Auftrag kein Brief");
+    check(p.s->interpreter().run_function("QIS_OnEnter22"), "QIS_OnEnter22 gibt es");
+    p.step(0.2);
+    const int n = letters(p.s->character().inventory());
+    check(n == 1 && p.in->ground_items().empty(), fmt("Brief im Rucksack: %d", n));
+
+    struct Full final : interact::ItemSink {
+        bool take_item(const interact::LootItem&) override { return false; }
+        void take_gold(int64_t) override {}
+    } full;
+    p.in->set_sink(&full);
+    p.s->interpreter().run_function("QIS_OnEnter22");
+    p.step(0.2);
+    check(p.in->ground_items().size() == 1 && p.in->ground_items().front().item.type == 6100,
+          fmt("ohne Platz liegt er am Boden (%zu)", p.in->ground_items().size()));
 }

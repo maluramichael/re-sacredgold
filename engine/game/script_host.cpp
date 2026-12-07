@@ -107,7 +107,20 @@ void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
 
 void GameScriptHost::create_object(const script::ObjectSpawn& s, const CallContext&) {
     if (s.to_hero) {
-        ++stats_.objects_to_hero;  // Gegenstand direkt an den Helden (Inventar kommt mit dem Paket rules)
+        if (s.object_type <= 0) {
+            ++stats_.objects_unresolved;
+            return;
+        }
+        GivenItem g;
+        g.type = s.object_type;
+        if (s.position.valid) {
+            g.placed = true;
+            g.x = s.position.world_point ? std::fabs(double(s.position.x)) : cell_center_units(s.position.x);
+            g.y = s.position.world_point ? std::fabs(double(s.position.y)) : cell_center_units(s.position.y);
+            g.floor = (std::max)(0, s.position.layer);
+        }
+        given_.push_back(g);
+        ++stats_.objects_to_hero;
         return;
     }
     WorldObject o;
@@ -587,6 +600,12 @@ std::vector<std::string> GameScriptHost::take_sounds() {
     return r;
 }
 
+std::vector<GivenItem> GameScriptHost::take_given_items() {
+    std::vector<GivenItem> r;
+    r.swap(given_);
+    return r;
+}
+
 bool GameScriptHost::take_hero_teleport(CellPos& out) {
     if (!hero_teleport_) return false;
     hero_teleport_ = false;
@@ -631,6 +650,7 @@ void GameScriptHost::restore(HostSnapshot s) {
     music_.clear();
     movies_.clear();
     sounds_.clear();
+    given_.clear();
     hero_teleport_ = false;
 }
 
