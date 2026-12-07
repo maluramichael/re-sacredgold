@@ -3,6 +3,7 @@
 <!-- links:start -->
 [![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-sacredgold)
 [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-sacredgold)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 <!-- links:end -->
 
 A from-scratch engine for Sacred Gold, the action RPG by Ascaron (2004/2005, Sacred plus the Underworld add-on, patch level 2.28), written in C++17 for Windows XP and modern Windows. It reads the original game data of the GOG release and reimplements the game. It contains no code from the original executable, uses no hooks and loads none of the original DLLs (`granny.dll`, `mss32.dll`, `tincat2.dll` and the rest stay unused). On top of the original it gets an installer, a modern resolution mode (any resolution, widescreen, 4K) and mod support.
@@ -227,7 +228,7 @@ Format and behaviour knowledge comes from the projects listed in [docs/quellen.m
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Sacred is a trademark of its owners; this project is not affiliated with them.
+Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Please credit Michael Malura ([malura.de](https://malura.de)) when you use this code. Sacred is a trademark of its owners; this project is not affiliated with them.
 
 ## More reverse engineering projects
 

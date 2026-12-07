@@ -10,3 +10,6 @@
 #define IDR_PAYLOAD 2000
 // re-sacredgold-launcher.exe (launcher/, docs/launcher.md), ebenfalls aus payload-<config>.rc
 #define IDR_LAUNCHER 2001
+// LICENSE und NOTICE des Repos, liegen nach der Installation als LICENSE.txt und NOTICE.txt neben der Exe
+#define IDR_LICENSE 2002
+#define IDR_NOTICE 2003

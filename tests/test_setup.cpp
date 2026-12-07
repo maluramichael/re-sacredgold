@@ -55,6 +55,8 @@ struct FakeInstall {
         return {paths.dir + L"\\" + kExeName,
                 paths.dir + L"\\" + kLauncherName,
                 paths.dir + L"\\" + kSetupName,
+                paths.dir + L"\\" + kLicenseName,
+                paths.dir + L"\\" + kNoticeName,
                 paths.dir + L"\\sacred.log",
                 paths.start_menu + L"\\" + kLinkName,
                 paths.start_menu + L"\\" + kDirectLinkName,

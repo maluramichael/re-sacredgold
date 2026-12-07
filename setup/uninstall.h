@@ -13,6 +13,8 @@ constexpr wchar_t kSetupName[] = L"re-sacredgold-setup.exe";
 constexpr wchar_t kLauncherName[] = L"re-sacredgold-launcher.exe";
 constexpr wchar_t kLinkName[] = L"re-sacredgold.lnk";                 // zeigt auf den Launcher (docs/launcher.md)
 constexpr wchar_t kDirectLinkName[] = L"re-sacredgold (direct).lnk";  // Engine ohne Launcher, mit -data
+constexpr wchar_t kLicenseName[] = L"LICENSE.txt";                    // LICENSE und NOTICE des Repos (Karte 3641)
+constexpr wchar_t kNoticeName[] = L"NOTICE.txt";
 
 // Vorgemerktes Selbstlöschen. Starten kann es nur run_setup.
 class SelfDelete {
@@ -38,10 +40,10 @@ struct InstallPaths {
     std::wstring self;          // Pfad des laufenden Setups
 };
 
-// Entfernt Programm, Launcher, Protokoll, Verknüpfungen und Apps-Eintrag. saves\, mods\ und die Einstellungen
-// (sacred.ini, launcher.ini) bleiben, dann bleibt auch der Ordner. Läuft das Setup aus dem Programmordner, wird das
-// Löschen seiner Kopie und des Ordners in later vorgemerkt. false mit *error, wenn Engine oder Launcher noch laufen;
-// dann ist nichts entfernt außer dem, was sich vorher löschen ließ, und nichts vorgemerkt.
+// Entfernt Programm, Launcher, LICENSE.txt und NOTICE.txt, Protokoll, Verknüpfungen und Apps-Eintrag. saves\, mods\ und
+// die Einstellungen (sacred.ini, launcher.ini) bleiben, dann bleibt auch der Ordner. Läuft das Setup aus dem
+// Programmordner, wird das Löschen seiner Kopie und des Ordners in later vorgemerkt. false mit *error, wenn Engine oder
+// Launcher noch laufen; dann ist nichts entfernt außer dem, was sich vorher löschen ließ, und nichts vorgemerkt.
 bool remove_installation(const InstallPaths& p, SelfDelete& later, std::wstring* error);
 
 }  // namespace sacred::setup

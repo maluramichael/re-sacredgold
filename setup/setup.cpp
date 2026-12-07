@@ -159,6 +159,11 @@ bool install(const std::wstring& game, bool desktop, std::wstring& err) {
         err = L"Could not write " + launcher + L". Is the launcher still running? Close it and try again.";
         return false;
     }
+    if (!write_payload(IDR_LICENSE, dir + L"\\" + kLicenseName) ||
+        !write_payload(IDR_NOTICE, dir + L"\\" + kNoticeName)) {
+        err = L"Could not write the license files to " + dir + L".";
+        return false;
+    }
     // Kopie des Setups zum Deinstallieren (Apps-Eintrag). Läuft das Setup schon von dort, bleibt es.
     const std::wstring setup = dir + L"\\" + kSetupName;
     if (lstrcmpiW(self_path().c_str(), setup.c_str()) != 0 && !CopyFileW(self_path().c_str(), setup.c_str(), FALSE)) {

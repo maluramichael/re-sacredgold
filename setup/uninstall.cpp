@@ -50,6 +50,8 @@ bool remove_installation(const InstallPaths& p, SelfDelete& later, std::wstring*
             return false;
         }
     }
+    DeleteFileW((p.dir + L"\\" + kLicenseName).c_str());
+    DeleteFileW((p.dir + L"\\" + kNoticeName).c_str());
     DeleteFileW((p.dir + L"\\sacred.log").c_str());
     DeleteFileW((p.start_menu + L"\\" + kLinkName).c_str());
     DeleteFileW((p.start_menu + L"\\" + kDirectLinkName).c_str());

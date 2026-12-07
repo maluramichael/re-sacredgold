@@ -7,9 +7,14 @@ add_library(sacred_setup_check STATIC game_check.cpp game_check.h uninstall.cpp 
 target_include_directories(sacred_setup_check PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(sacred_setup_check PUBLIC advapi32)
 
-# 2000: Engine (re-sacredgold.exe), 2001: Launcher (re-sacredgold-launcher.exe, launcher/, docs/launcher.md).
-file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc"
-     CONTENT "2000 RCDATA \"$<TARGET_FILE:sacred>\"\n2001 RCDATA \"$<TARGET_FILE:re_sacredgold_launcher>\"\n")
+# 2000: Engine (re-sacredgold.exe), 2001: Launcher (re-sacredgold-launcher.exe, launcher/, docs/launcher.md),
+# 2002 und 2003: LICENSE und NOTICE des Repos (LICENSE.txt, NOTICE.txt).
+string(CONCAT SACRED_SETUP_PAYLOAD
+       "2000 RCDATA \"$<TARGET_FILE:sacred>\"\n"
+       "2001 RCDATA \"$<TARGET_FILE:re_sacredgold_launcher>\"\n"
+       "2002 RCDATA \"${PROJECT_SOURCE_DIR}/LICENSE\"\n"
+       "2003 RCDATA \"${PROJECT_SOURCE_DIR}/NOTICE\"\n")
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/payload-$<CONFIG>.rc" CONTENT "${SACRED_SETUP_PAYLOAD}")
 # Wie im Launcher: das Manifest kommt aus setup.rc, nicht zusätzlich von CMake.
 set_source_files_properties(setup.manifest PROPERTIES HEADER_FILE_ONLY ON)
 add_executable(re_sacredgold_setup WIN32 setup.cpp setup.rc resource.h setup.manifest
