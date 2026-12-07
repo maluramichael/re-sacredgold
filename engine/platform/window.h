@@ -20,8 +20,9 @@ class Window {
 public:
     // visible = false: unsichtbares Fenster (Tests, die ein D3D9-Gerät brauchen).
     // tile: Kachel des Schaufensters (Außenmaß in echten Pixeln, re-playbook Handbuch Abschnitt 31): das Fenster
-    // liegt genau dort, nimmt keinen Fokus (WS_EX_NOACTIVATE), ist nicht dauerhaft oben, bleibt dort (kein
-    // Moduswechsel verschiebt es) und fängt die Maus nie. client_width und client_height gelten dann nicht.
+    // liegt genau dort, nimmt keinen Fokus (WS_EX_NOACTIVATE), steht trotzdem in der Taskleiste (WS_EX_APPWINDOW), ist
+    // nicht dauerhaft oben, bleibt dort (kein Moduswechsel verschiebt es) und fängt die Maus nie. Erst ein Klick in die
+    // Zeichenfläche holt den Fokus, für Esc, + und -. client_width und client_height gelten dann nicht.
     Window(const std::string& title, int client_width, int client_height, bool visible = true,
            const RECT* tile = nullptr);
     ~Window();
@@ -65,6 +66,9 @@ public:
     RECT client_screen_rect() const;
     // Mausrad seit dem letzten Abholen, in WHEEL_DELTA-Einheiten (120 je Raste; kleine Schritte gehen nicht verloren).
     int take_wheel();
+    // Drücke von + und - (auch Ziffernblock) seit dem letzten Abholen, + zählt hinauf, - hinunter, ohne
+    // Tastenwiederholung. Auch ein Antippen zwischen zwei Bildern zählt (Tempo des Schaufensters).
+    int take_plus_minus();
     // Einmalige Meldungen seit dem letzten Abholen: Alt+Enter gedrückt, Zeichenfläche hat neue Größe.
     bool take_fullscreen_toggle();
     bool take_resized();
@@ -99,6 +103,7 @@ private:
     bool capture_armed_ = false;
     bool mouse_clipped_ = false;
     int wheel_ = 0;
+    int plus_minus_ = 0;
 };
 
 }  // namespace sacred

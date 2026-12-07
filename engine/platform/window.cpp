@@ -60,8 +60,12 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
     offscreen_ = visible && background_mode();
     const int cx = offscreen_ ? re::kBackgroundPos : (tile ? int(outer.left) : CW_USEDEFAULT);
     const int cy = offscreen_ ? re::kBackgroundPos : (tile ? int(outer.top) : CW_USEDEFAULT);
-    hwnd_ = CreateWindowExA(tile ? WS_EX_NOACTIVATE : 0, kClassName, title.c_str(), style, cx, cy,
-                            outer.right - outer.left, outer.bottom - outer.top, nullptr, nullptr, inst, this);
+    // Ohne WS_EX_APPWINDOW fehlt ein Fenster mit WS_EX_NOACTIVATE in der Taskleiste; im Hintergrundmodus soll es dort
+    // nicht stehen.
+    DWORD ex_style = 0;
+    if (tile) ex_style = offscreen_ ? WS_EX_NOACTIVATE : (WS_EX_NOACTIVATE | WS_EX_APPWINDOW);
+    hwnd_ = CreateWindowExA(ex_style, kClassName, title.c_str(), style, cx, cy, outer.right - outer.left,
+                            outer.bottom - outer.top, nullptr, nullptr, inst, this);
     if (!hwnd_) throw std::runtime_error("Fenster ließ sich nicht anlegen");
     width_ = client_width;
     height_ = client_height;
@@ -231,6 +235,12 @@ int Window::take_wheel() {
     return w;
 }
 
+int Window::take_plus_minus() {
+    const int n = plus_minus_;
+    plus_minus_ = 0;
+    return n;
+}
+
 bool Window::take_fullscreen_toggle() {
     const bool r = toggle_requested_;
     toggle_requested_ = false;
@@ -296,6 +306,10 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             keys_[wp & 0xff] = true;
+            if (!(lp & (1 << 30))) {  // Bit 30: Wiederholung
+                if (wp == VK_OEM_PLUS || wp == VK_ADD) ++plus_minus_;
+                if (wp == VK_OEM_MINUS || wp == VK_SUBTRACT) --plus_minus_;
+            }
             if (wp == VK_ESCAPE && escape_closes_) closed_ = true;
             break;
         case WM_SYSCHAR:
@@ -333,7 +347,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_LBUTTONDOWN:
             mouse_left_ = true;
             if (tiled_) {
-                // Ein Klick in die Kachel ist gewollt: erst dann nimmt sie den Fokus, damit Esc sie beenden kann.
+                // Ein Klick in die Kachel ist gewollt: erst dann nimmt sie den Fokus, für Esc, + und -.
                 if (!background_mode()) SetForegroundWindow(hwnd_);
                 return 0;
             }

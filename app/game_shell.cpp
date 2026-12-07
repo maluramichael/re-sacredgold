@@ -31,6 +31,7 @@
 #include "display.h"
 #include "flow/flow.h"
 #include "flow/script.h"
+#include "flow/showcase.h"
 #include "flow/soundtrack.h"
 #include "game/hero_character.h"
 #include "game/session.h"
@@ -215,7 +216,8 @@ private:
     // Autopilot und Schaufenster (app/autopilot_host.h): seine Eingaben stehen in sf_ wie die eines Testskripts.
     AutopilotOptions auto_;
     std::unique_ptr<AutopilotHost> pilot_;
-    double done_at_ = -1;  // Schaufenster: seit wann der Lauf zu Ende ist
+    double done_at_ = -1;        // Schaufenster: seit wann der Lauf zu Ende ist
+    flow::ShowcaseTempo tempo_;  // Schaufenster: Warten und Zeichnen (flow/showcase.h)
     void open_autopilot();
     bool manual() const { return !pilot_ && (!script_ || script_input_); }  // Maus und Tasten des Fensters gelten
     void draw_overlay(const UiInput& in);
@@ -401,7 +403,7 @@ void GameShell::frame_movie() {
         running = false;
     }
     Image capture;
-    if (r_->begin_frame(0xff000000u)) {
+    if (draw_ && r_->begin_frame(0xff000000u)) {
         movie_->draw();
         draw_overlay(UiInput());
         r_->end_frame(shots_.empty() ? nullptr : &capture);
@@ -1256,7 +1258,7 @@ void GameShell::draw_overlay(const UiInput& in) {
     if (!pilot_ || !auto_.showcase) return;
     game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
     r_->set_filter(TextureFilter::Linear);
-    pilot_->draw_overlay(*game_ui_);
+    pilot_->draw_overlay(*game_ui_, tempo_.speed());
 }
 
 void GameShell::log_fps(double now, double frame_ms) {
@@ -1315,7 +1317,9 @@ int GameShell::run() {
     start_tp_ = arg_value("-tp");
     if (auto_.on) turbo_ = auto_.showcase ? 1 : 30;  // kopflos nur jedes 30. Bild und wo er hinsieht
     const bool fixed = auto_.on || turbo_ > 1 || (script_ && !arg_flag("-realtime"));
-    uint64_t paced = 0;  // Bilder des Schaufensters
+    tempo_ = flow::ShowcaseTempo(auto_.speed, auto_.sound);
+    if (auto_.showcase && arg_flag("-showcase-sound") && !auto_.sound)
+        log_line("Schaufenster: Ton nur bei Tempo 1, dieser Lauf bleibt stumm");
     flow_.start(!arg_flag("-no-logos"));
     // -class: gleich ins Spiel (ohne Menü), -uw: Unterwelt-Feldzug.
     const bool host_arg = arg_flag("-host");
@@ -1379,6 +1383,13 @@ int GameShell::run() {
         UiInput in;
         in.dt = dt;
         const State st = flow_.state();
+        const bool film = st == State::Logos || st == State::Movie;
+        if (auto_.showcase) {  // + und - sind die einzigen echten Eingaben, die etwas tun (außer Esc)
+            const int before = tempo_.speed();
+            tempo_.press(window_->take_plus_minus());
+            if (tempo_.speed() != before)
+                log_line("Schaufenster: Tempo %s", flow::showcase_speed_caption(tempo_.speed()).c_str());
+        }
         sf_ = flow::ScriptFrame();
         if (pilot_) {
             flow::Autopilot& ap = pilot_->pilot();
@@ -1438,8 +1449,15 @@ int GameShell::run() {
 
         // Zeitraffer: Bilder mit Eingaben zeichnen immer, Dialogfenster werten Klicks beim Zeichnen aus.
         const bool input = in.mouse_down || in.mouse_released || in.key_enter || in.key_escape || !in.typed.empty();
-        draw_ = turbo_ <= 1 || st != State::Playing || input || sf_.look || !shots_.empty() ||
-                turbo_frame_++ % uint32_t(turbo_) == 0;
+        if (auto_.showcase) {
+            // Menüs und Ladebilder werten Klicks beim Zeichnen aus und bleiben ganz; ausgelassen wird nur in Spiel
+            // und Filmen.
+            const bool forced = input || sf_.look || !shots_.empty() || !(st == State::Playing || film);
+            draw_ = tempo_.draws(clock.seconds(), film, done_at_ >= 0, forced);
+        } else {
+            draw_ = turbo_ <= 1 || st != State::Playing || input || sf_.look || !shots_.empty() ||
+                    turbo_frame_++ % uint32_t(turbo_) == 0;
+        }
         if (st != State::Playing) total_frames_ = 0;                    // Messfenster nur über Spielbilder
         window_->set_mouse_capture(st == State::Playing && !auto_.on);  // nur im laufenden Spiel, nicht in Menüs
         switch (st) {
@@ -1467,10 +1485,8 @@ int GameShell::run() {
         }
         handle_requests();
         if (auto_.showcase) {
-            // Jedes Bild gezeichnet, n-fache Geschwindigkeit: auf die Zeit des Bildes warten.
-            const double due = double(++paced) / (60.0 * auto_.speed);
+            const double due = tempo_.wait_until(clock.seconds(), film, done_at_ >= 0);
             while (clock.seconds() < due) Sleep(1);
-            if (clock.seconds() > due + 0.5) paced = uint64_t(clock.seconds() * 60.0 * auto_.speed);
         }
         if (!opt_.shot_path.empty() && shot_done && shots_.empty() && opt_.quit_after <= 0 && !script_ && !pilot_)
             break;

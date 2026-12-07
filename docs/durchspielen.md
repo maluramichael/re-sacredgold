@@ -33,11 +33,17 @@ Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer,
 ## Schaufenster
 
 ```
-sacred.exe -showcase [-showcase-window x,y,b,h] [-showcase-speed n] [-showcase-sound] [-showcase-hold]
+sacred.exe -showcase [-showcase-window x,y,b,h] [-showcase-speed n|max] [-showcase-sound] [-showcase-hold]
 pwsh -File ../re-playbook/tools/showcase.ps1 -Games sacred
 ```
 
-Derselbe Lauf sichtbar. Das Fenster liegt genau auf der Kachel, nimmt keinen Fokus (`WS_EX_NOACTIVATE`), ist nicht dauerhaft oben, geht nie ins Vollbild, fängt keine Maus und liest und schreibt keine `sacred.ini`. Oben steht "Schritt S<n>, Hilfen k"; am Ende bleibt das Ergebnis 10 Sekunden stehen (`-showcase-hold`: bis zum Schließen). Echte Eingaben ändern den Lauf nicht; Esc (nach einem Klick ins Fenster) und Schließen beenden. Gezeichnet wird in der Größe der Kachel; Klickpunkte und damit die Wege können sich deshalb leicht vom kopflosen Lauf unterscheiden. Geprüft nur mit minimiertem Fenster (Kacheln 3840x2088, 1280x1400 und 960x560, damals bis zur Brücke; auf dem längeren Weg noch nicht wieder) und über `autopilot_showcase_window`; sichtbar noch nicht angesehen.
+Derselbe Lauf sichtbar. Das Fenster liegt genau auf der Kachel, nimmt keinen Fokus (`WS_EX_NOACTIVATE`), ist nicht dauerhaft oben, geht nie ins Vollbild, fängt keine Maus und liest und schreibt keine `sacred.ini`. Oben steht "Schritt S<n>, Hilfen k, Tempo 4x"; am Ende bleibt das Ergebnis 10 Sekunden stehen (`-showcase-hold`: bis zum Schließen). Echte Eingaben ändern den Lauf nicht, außer den Tempotasten; Esc und Schließen beenden. Die Tastatur bekommt das Fenster erst mit einem Klick in seine Zeichenfläche (`SetForegroundWindow` in `WM_LBUTTONDOWN`, `engine/platform/window.cpp`). Gezeichnet wird in der Größe der Kachel; Klickpunkte und damit die Wege können sich deshalb leicht vom kopflosen Lauf unterscheiden. Geprüft nur mit minimiertem Fenster (Kacheln 3840x2088, 1280x1400 und 960x560, damals bis zur Brücke; auf dem längeren Weg noch nicht wieder) und über `autopilot_showcase_window`; sichtbar noch nicht angesehen.
+
+### Tempo
+
+`-showcase-speed` nimmt 1 bis 128 oder `max`. Im Fenster verdoppeln `+` und halbieren `-` (auch Ziffernblock) in den Stufen 1x 2x 4x bis 128x, darüber `max` (ohne Warten). Die Logik läuft immer in festen Schritten von 1/60 s; das Tempo bestimmt nur das Warten und das Zeichnen (`engine/flow/showcase.h`). Ab 4x liegen in Spiel und Filmen zwischen zwei Bildern mindestens 7 ms und mindestens die doppelte Zeit des letzten Bildes (höchstens 0,25 s), das Zeichnen nimmt also höchstens ein Drittel der Zeit; dazu kommt jedes Bild, das der Autopilot braucht (Eingabe, Blick, Wegmarke); Menüs und Ladebilder zeichnen immer, weil sie Klicks beim Zeichnen auswerten. Filme laufen ohne Ton mindestens 16x (die Route überspringt sie ohnehin nach 30 Bildern mit Esc, es sind dieselben Takte wie im Test). Nach dem Ende läuft das Schlussbild in Echtzeit. `-showcase-sound` gilt nur bei Tempo 1 (sonst bleibt der Lauf stumm); mit Ton gibt es weder Tempotasten noch Film-Zeitraffer. Was die Maschine wirklich schafft, begrenzt jedes Tempo nach oben; ein Spielbild kostet in 1024x768 9 bis 17 ms (RTX 3090, `Bilder/s` im Log), 2x kann deshalb darunter bleiben, weil bis 2x jedes Bild gezeichnet wird.
+
+Geprüft sind die Tempologik (`autopilot_showcase_speed`) und die Tasten als Fensternachrichten an ein verstecktes Fenster (`autopilot_showcase_window`). Klick, Esc, Tasten und Taskleisteneintrag am sichtbaren Fenster sind nicht geprüft.
 
 ## Stand je Abschnitt
 

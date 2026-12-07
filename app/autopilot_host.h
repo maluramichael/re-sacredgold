@@ -4,8 +4,8 @@
 //   -autopilot                    kopflos im Zeitraffer, ein Lauf, dann Ende (Code 0, 2, 3, 4: AutopilotResult)
 //   -showcase                     derselbe Lauf sichtbar im Fenster
 //   -showcase-window x,y,b,h      Kachel (Außenmaß in echten Pixeln)
-//   -showcase-speed n             n-fache Geschwindigkeit
-//   -showcase-sound               Ton an
+//   -showcase-speed n|max         Tempo 1 bis 128 oder ungebremst; im Fenster schalten + und - (flow/showcase.h)
+//   -showcase-sound               Ton an, nur bei Tempo 1 und dann ohne Tempotasten
 //   -showcase-hold                Fenster am Ende offen lassen (sonst nach 10 s Ende)
 //   -routes <ordner>              Routen (Vorgabe tests/playthrough des Repos, sonst playthrough neben der Exe)
 //   -autopilot-out <ordner>       Bericht, Log, Spielstände, Bilder (Vorgabe ../autopilot, im Schaufenster ../showcase)
@@ -41,7 +41,7 @@ struct AutopilotOptions {
     bool showcase = false;
     bool sound = false;
     bool hold = false;
-    int speed = 1;
+    int speed = 1;  // 1 bis 128, flow::kShowcaseUnlocked
     bool tiled = false;
     RECT tile = {};
     std::string routes, out;
@@ -75,8 +75,8 @@ public:
     std::string save_dir() const;
     std::string no_originals_dir() const;
     flow::Autopilot& pilot() { return *pilot_; }
-    // Einblendung (nur Schaufenster), zwischen begin_frame und end_frame.
-    void draw_overlay(Ui& ui) const;
+    // Einblendung (nur Schaufenster), zwischen begin_frame und end_frame; speed: Tempo (flow/showcase.h).
+    void draw_overlay(Ui& ui, int speed) const;
 
     // flow::AutopilotView
     flow::State state() const override;

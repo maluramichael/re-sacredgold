@@ -203,9 +203,9 @@ BEGIN
     AUTOCHECKBOX    "Watch the run in a window that does not take the focus", IDC_DEV_SHOWCASE, 10, 91, 300, 12
     LTEXT           "Window x,y,w,h", -1, 10, 110, 70, 10
     EDITTEXT        IDC_DEV_SHOWCASE_WINDOW, 90, 108, 120, 14, ES_AUTOHSCROLL
-    LTEXT           "Speed (1 to 16)", -1, 224, 110, 60, 10
-    EDITTEXT        IDC_DEV_SHOWCASE_SPEED, 288, 108, 32, 14, ES_NUMBER
-    AUTOCHECKBOX    "With sound", IDC_DEV_SHOWCASE_SOUND, 10, 130, 90, 12
+    LTEXT           "Speed", -1, 224, 110, 60, 10
+    COMBOBOX        IDC_DEV_SHOWCASE_SPEED, 288, 108, 48, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "Sound (1x only)", IDC_DEV_SHOWCASE_SOUND, 10, 130, 90, 12
     AUTOCHECKBOX    "Keep the window open at the end", IDC_DEV_SHOWCASE_HOLD, 110, 130, 180, 12
     LTEXT           "Both play the routes of the repository (tests/playthrough) with mouse and keys only and leave sacred.ini and your saves alone.", -1, 6, 160, 408, 20
 END

@@ -90,6 +90,7 @@ One time source, one place for jumps (re-playbook handbook, section 28).
 - Every scene change is a `FlowRequest` of `SessionFlow`: new game, load, leaving the game, start and end (or skip) of a movie. `GameShell::handle_requests` hands each one to `Soundtrack::follow`: sounds of the old scene stop, a new or loaded game starts the area music from scratch, and a movie inside a game resumes the same track. Do not stop or start audio next to a state change; add the case there.
 - In game the music follows the sector of the hero (`Soundtrack::update` with the logic `dt`): ambient loop and area music take turns with a 7 s crossfade, as the original does (`docs/module-audio.md`). The original does not save it, so neither do we; the `MUSI` section still records the last `PlayMusic`.
 - Fast forward (`-turbo`) is silent while the game runs; the music state keeps advancing, and afterwards the track of that state plays.
+- The showcase (`-showcase`) uses the same fixed step. Its speed (`flow::ShowcaseTempo`) only decides how long to wait after a frame and which frames to draw; above 1x it opens no sound.
 - Movies are DirectShow graphs with their own clock for picture and sound; skipping closes the graph.
 
 `tests/test_timeline.cpp` covers the area music (turns, crossfade, sector change, script control), skip, load, scene change, 50 and 60 Hz and fast forward with a sound double that reports positions and volumes.

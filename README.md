@@ -146,10 +146,10 @@ Viewers: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]` (t
 
 ```
 pwsh -File tools/autopilot.ps1 -Build
-sacred.exe -showcase [-showcase-window x,y,w,h] [-showcase-speed 4] [-showcase-sound] [-showcase-hold]
+sacred.exe -showcase [-showcase-window x,y,w,h] [-showcase-speed 1..128|max] [-showcase-sound] [-showcase-hold]
 ```
 
-The first line runs it headless in about two and a half minutes, the second shows the same run in a window that does not take the focus. The only help it may use is invulnerability, switched on per route and counted each time it prevents a death; the routes beyond the garrison use it and the run counts 50 helps at the moment. Where it stops today: Wilbur does not follow the hero yet, so the guard in front of Prince Valor never lets her pass (details in [docs/durchspielen.md](docs/durchspielen.md), German). The same run is a test case, executed locally before a push and skipped on GitHub, which has no game data.
+The first line runs it headless in about two and a half minutes, the second shows the same run in a window that does not take the focus. Click into it, then `+` and `-` double or halve the speed (1x to 128x, then unlimited) and Esc closes it. Sound is only available at 1x. The only help it may use is invulnerability, switched on per route and counted each time it prevents a death; the routes beyond the garrison use it and the run counts 50 helps at the moment. Where it stops today: Wilbur does not follow the hero yet, so the guard in front of Prince Valor never lets her pass (details in [docs/durchspielen.md](docs/durchspielen.md), German). The same run is a test case, executed locally before a push and skipped on GitHub, which has no game data.
 
 ## Launcher and mod manager
 

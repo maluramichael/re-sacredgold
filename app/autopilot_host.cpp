@@ -1,6 +1,5 @@
 #include "autopilot_host.h"
 
-#include <algorithm>
 #include <cstdlib>
 #include <sstream>
 #include <stdexcept>
@@ -9,6 +8,7 @@
 #include "combat_view.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "flow/showcase.h"
 #include "gfx/renderer.h"
 #include "hud/hud.h"
 #include "interact_view.h"
@@ -52,9 +52,12 @@ AutopilotOptions autopilot_options() {
             "-script, -host und -join");
     // Kopflos immer im Hintergrundmodus (core/background.h): minimiert, ohne Fokus, ohne Ton.
     if (!o.showcase) _putenv_s("SACRED_BACKGROUND", "1");
-    o.sound = o.showcase && arg_flag("-showcase-sound");
     o.hold = o.showcase && arg_flag("-showcase-hold");
-    if (const char* s = o.showcase ? arg_value("-showcase-speed") : nullptr) o.speed = (std::max)(1, std::atoi(s));
+    if (const char* s = o.showcase ? arg_value("-showcase-speed") : nullptr)
+        if (!flow::parse_showcase_speed(s, o.speed))
+            throw std::runtime_error(std::string("-showcase-speed braucht 1 bis 128 oder max: ") + s);
+    // Ton nur in Echtzeit: schneller liefe er davon (re-playbook Handbuch Abschnitt 31).
+    o.sound = o.showcase && arg_flag("-showcase-sound") && o.speed == 1;
     if (o.showcase) {
         flow::Tile t{40, 40, 1040, 807};  // ohne -showcase-window: ein Fenster um 1024x768
         const char* text = arg_value("-showcase-window");
@@ -107,11 +110,13 @@ std::string AutopilotHost::no_originals_dir() const {
     return path_join(opt_.out, "ohne-originale");
 }
 
-void AutopilotHost::draw_overlay(Ui& ui) const {
+void AutopilotHost::draw_overlay(Ui& ui, int speed) const {
     if (!opt_.showcase) return;
     TextStyle st = style_font3();
     st.outline = 0xff000000u;
-    std::istringstream lines(pilot_->overlay());
+    std::string caption = pilot_->overlay();
+    if (pilot_->result() == flow::AutopilotResult::Running) caption += ", Tempo " + flow::showcase_speed_caption(speed);
+    std::istringstream lines(caption);
     float y = 6.0f;
     for (std::string text; std::getline(lines, text); y += 30.0f) {
         const float w = ui.text_width(text, st) + 20.0f;

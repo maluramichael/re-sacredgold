@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <set>
@@ -13,6 +14,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "flow/autopilot.h"
+#include "flow/showcase.h"
 #include "game/game.h"
 #include "platform/window.h"
 
@@ -118,6 +120,7 @@ SACRED_TEST(autopilot_showcase_window) {
     check(r.left == tile.left && r.top == tile.top && r.right == tile.right && r.bottom == tile.bottom,
           "Außenmaß ist die Kachel");
     check((ex & WS_EX_NOACTIVATE) != 0 && (ex & WS_EX_TOPMOST) == 0, "ohne Fokus, nicht dauerhaft oben");
+    check((ex & WS_EX_APPWINDOW) != 0, "steht trotzdem in der Taskleiste");
     check(!IsWindowVisible(w.handle()), "im Test unsichtbar");
     check(w.width() > 600 && w.width() < 700 && w.height() > 440 && w.height() < 520, "Zeichenfläche ohne Rahmen");
     w.set_borderless();
@@ -125,6 +128,70 @@ SACRED_TEST(autopilot_showcase_window) {
     GetWindowRect(w.handle(), &r);
     check(r.left == tile.left && r.right == tile.right && r.bottom == tile.bottom, "kein Moduswechsel verschiebt sie");
     check(!w.mouse_clipped(), "keine Maus gefangen");
+    // + und - als Nachrichten an das versteckte Fenster: Haupttastatur und Ziffernblock, ohne Tastenwiederholung.
+    const LPARAM repeat = LPARAM(1) << 30;
+    for (const WPARAM key : {WPARAM(VK_OEM_PLUS), WPARAM(VK_ADD), WPARAM(VK_ADD), WPARAM(VK_SUBTRACT)}) {
+        PostMessageA(w.handle(), WM_KEYDOWN, key, 0);
+        PostMessageA(w.handle(), WM_KEYUP, key, 0);  // angetippt zwischen zwei Bildern
+    }
+    PostMessageA(w.handle(), WM_KEYDOWN, VK_OEM_PLUS, repeat);
+    PostMessageA(w.handle(), WM_KEYDOWN, VK_OEM_MINUS, 0);
+    w.pump_messages();
+    check(w.take_plus_minus() == 1 && w.take_plus_minus() == 0, "drei Drücke +, zwei -, die Wiederholung zählt nicht");
+}
+
+SACRED_TEST(autopilot_showcase_speed) {
+    int speed = 1;
+    std::string steps;
+    for (int i = 0; i < 9; ++i, speed = showcase_speed_step(speed, 1)) steps += showcase_speed_caption(speed) + " ";
+    check(steps == "1x 2x 4x 8x 16x 32x 64x 128x max " && showcase_speed_step(speed, 1) == kShowcaseUnlocked,
+          "+ verdoppelt bis 128x, dann max: " + steps);
+    check(showcase_speed_step(kShowcaseUnlocked, -1) == 128 && showcase_speed_step(1, -1) == 1, "- halbiert");
+    check(showcase_speed_step(3, 1) == 4 && showcase_speed_step(3, -1) == 2, "von 3x auf die Stufen");
+
+    int n = 0;
+    check(parse_showcase_speed("1", n) && n == 1 && parse_showcase_speed("128", n) && n == 128 &&
+              parse_showcase_speed("max", n) && n == kShowcaseUnlocked,
+          "-showcase-speed 1, 128 und max");
+    bool refused = true;
+    for (const char* bad : {"", "0", "129", "-1", "2x", "4.5", "MAX", "99999999999"})
+        refused = refused && !parse_showcase_speed(bad, n);
+    check(refused, "alles andere wird abgelehnt");
+
+    const double frame = 1.0 / 60.0;
+    const auto near_to = [](double a, double b) { return std::fabs(a - b) < 1e-9; };
+    ShowcaseTempo t;
+    check(near_to(t.wait_until(0, false, false), frame) && near_to(t.wait_until(frame, false, false), 2 * frame),
+          "1x: ein Bild je 1/60 s");
+    check(t.draws(1.0, false, false, false) && t.draws(1.001, false, false, false), "1x zeichnet jedes Bild");
+    check(near_to(t.wait_until(10.0, false, false), 10.0), "weit zurück: die Uhr wird nachgestellt");
+    check(near_to(t.wait_until(10.0, true, false), 10.0 + frame / kShowcaseFilmSpeed), "Film ohne Ton 16x");
+
+    t.press(2);
+    // Ein Bild beginnt bei begin und ist cost Sekunden später fertig.
+    const auto picture = [&t](double begin, double cost, bool forced = false) {
+        const bool drawn = t.draws(begin, false, false, forced);
+        t.wait_until(begin + (drawn ? cost : 0), false, false);
+        return drawn;
+    };
+    check(t.speed() == 4 && picture(20.0, 0.001) && !picture(20.007, 0.001) && picture(20.0081, 0.001),
+          "ab 4x erst 7 ms nach dem Ende eines Bildes das nächste");
+    check(picture(20.010, 0.001, true), "ein gebrauchtes Bild kommt immer");
+    check(picture(21.0, 0.014) && !picture(21.016, 0.014) && !picture(21.041, 0.014) && picture(21.0421, 0.014),
+          "ein teures Bild (14 ms): die doppelte Zeit Pause, nicht jedes Bild");
+    check(picture(22.0, 3.0) && picture(25.0 + kShowcaseMaxDrawGap, 0.001), "die Pause hat eine Obergrenze");
+    t.press(100);
+    check(t.speed() == kShowcaseUnlocked && near_to(t.wait_until(30.0, false, false), 30.0), "max wartet nicht");
+    check(near_to(t.wait_until(30.0, false, true), 30.0 + frame) && t.draws(30.001, false, true, false) &&
+              t.draws(30.002, false, true, false),
+          "das Schlussbild läuft auch bei max in Echtzeit");
+    t.press(-100);
+    check(t.speed() == 1, "- führt zurück auf 1x");
+
+    ShowcaseTempo loud(1, true);
+    loud.press(3);
+    check(loud.speed() == 1 && near_to(loud.wait_until(0, true, false), frame),
+          "mit Ton weder Tempotasten noch Film-Zeitraffer");
 }
 
 // Der ganze Lauf. Nur im normalen Release-Build: unter ASan und im Debug-Heap dauerte er zu lang.
