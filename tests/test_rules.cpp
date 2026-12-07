@@ -13,6 +13,7 @@
 #include "assets/vfs.h"
 #include "check.h"
 #include "gamedata/gamedata.h"
+#include "model/mdl.h"
 #include "rules/arts.h"
 #include "rules/balance.h"
 #include "rules/character.h"
@@ -892,6 +893,15 @@ SACRED_TEST_DATA(rules_runes) {
     const double want =
         std::min(2.0, std::max(0.01, x > 1 ? x * x * x * x * x : x * x * x * x * level_weighting(b, 10, 10)));
     check(near(rune_factor(b, c), want, 1e-4), "x = Stufe * RunenProLevel der Seraphim / (Runen / 3 + Stufen)");
+    // Am Boden sichtbar: jeder Runentyp hat sein Modell in models.pak.
+    const Vfs vfs(game_dir, "");
+    const ModelPak models(vfs.require("PAK/models.pak"));
+    int unseen = 0;
+    for (const uint32_t type : rune_types())
+        if (type >= g.items.size() || g.items[type].category() != cat::Rune || models.find(g.items[type].name()) < 0)
+            ++unseen;
+    check(rune_types().size() == 123 && unseen == 0,
+          "123 Runentypen (0x9565A0) der Kategorie 28 mit Modell (" + num(unseen) + " ohne)");
     // Anteil, Typen und Gedächtnis: bei r = 2 eine Rune in 100 von 1000 Durchgängen, die keinen Trank geben.
     c = DropContext();
     c.creature_type = 76;

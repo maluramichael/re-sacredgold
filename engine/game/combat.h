@@ -148,7 +148,7 @@ struct HeroFight {
     int strikes_left = 0;     // Schläge, die ein Klick noch gibt
     double strike_len = 1.0, strike_rate = 1.0, hit_at = 0.5, second_hit_at = -1;
     int hits_done = 0;
-    int attack_variant = 0;  // Bewegung des laufenden Schlags; nur Darstellung, nicht im Spielstand
+    int attack_variant = 0;  // Bewegung des laufenden Schlags; nur Darstellung, darum nicht im Spielstand
     double repath = 0;       // nächste Neuberechnung des Wegs zum Ziel
     double hit_clip = -1;
     int death_slot = 174;
@@ -281,7 +281,7 @@ private:
     GameSession& s_;
     rules::Balance balance_;
     rules::LootTables loot_;
-    rules::DropMemory drop_memory_;  // wie die Globalen der Exe: nicht im Spielstand
+    rules::DropMemory drop_memory_;  // nicht im Spielstand (vermutet, dass auch die Exe die Globalen nicht speichert)
     rules::Random random_;
     rules::Difficulty difficulty_ = rules::Difficulty::Bronze;
     MotionLookup motions_;

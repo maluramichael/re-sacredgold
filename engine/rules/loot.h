@@ -87,6 +87,9 @@ struct DropContext {
     int art_levels = 0;            // Summe der dauerhaften Stufen seiner Kampfkünste
 };
 
+// Die Runentypen, aus denen die Beute wählt (Tabelle der Exe 0x9565A0).
+const std::vector<uint32_t>& rune_types();
+
 // Faktor r der Runenchance (0x5598B0): x = Stufe * RunenProLevel der Klasse / (Runen / RuneInventoryFactor +
 // Kunststufen); x^5 bei x > 1 oder Boss und Champion, sonst x^4 mal Gewichtung der Kreaturstufe; in 0,01 bis
 // RuneChanceFactorMax, für Boss und Champion mal RunesPerBoss. Eine Rune kommt bei rand() % 1000 < r * UpgradeDrop.

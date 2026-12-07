@@ -15,7 +15,7 @@ constexpr int kCategories = 64;
 const std::vector<LootCandidate> kNoCandidates;
 
 // Runentypen der Beute (Tabelle der Exe bei 0x9565A0, Dateibyte 0x5565A0; Wahl rand() % 123).
-const uint16_t kRunes[123] = {
+const uint32_t kRunes[123] = {
     5375, 5376, 5377, 5378, 5379, 5381, 5385, 5387, 5391, 5392, 5393, 5394, 5395, 5396, 5397, 5398, 5399, 5400,
     5401, 5402, 5403, 5404, 5405, 5406, 5407, 5408, 5409, 5410, 5411, 5412, 5413, 5414, 5415, 5416, 5417, 5418,
     5553, 5554, 5555, 5556, 5557, 5558, 5559, 5560, 5561, 5562, 5563, 5565, 5566, 5567, 5568, 5569, 5570, 5571,
@@ -363,6 +363,11 @@ DropItem plain_item(const LootTables& t, DropItem::Kind kind, uint32_t type, int
 }
 
 }  // namespace
+
+const std::vector<uint32_t>& rune_types() {
+    static const std::vector<uint32_t> v(std::begin(kRunes), std::end(kRunes));
+    return v;
+}
 
 float rune_factor(const Balance& b, const DropContext& c) {
     // Platz von RunenProLevel je Heldentyp (Sprungtabelle 0x559BC8): Reihenfolge G, S, E, D, M, V, T, Z.
