@@ -24,7 +24,7 @@ $stamp = Join-Path $repo ".local/autopilot-passed.txt"
 $tree = if (-not (git -C $repo status --porcelain)) { git -C $repo rev-parse "HEAD^{tree}" }
 if ($IfData -and $tree -and (Test-Path $stamp)) {
 	$changed = @(git -C $repo diff --name-only (Get-Content $stamp) $tree 2>$null)
-	if ($LASTEXITCODE -eq 0 -and -not ($changed -notmatch '^docs/|\.md$')) {
+	if ($LASTEXITCODE -eq 0 -and -not ($changed -notmatch '^docs/|\.md$|^progress/verlauf\.csv$')) {
 		Write-Host "autopilot: dieser Stand ist schon durchgelaufen, übersprungen"
 		exit 0
 	}
