@@ -386,6 +386,40 @@ struct Walk {
     }
 };
 
+// Hinter dem Questbuch (0x46655D bis 0x466B29): Tabelle zu 24 Byte mit je zwei Listen zu 44 und 4, vier
+// Zuordnungen (Schlüssel und Liste zu 8; Paare zu 8; Liste zu 4; Liste zu 32), dann höchstens 10.000 Sätze
+// {u32 Objekt, char Name[64]}. Passt etwas nicht, bleibt die Liste leer.
+void read_functions(Walk w, OriginalQuestState& q) {
+    static constexpr uint32_t kMost = 10000;
+    // u32 Anzahl und je Eintrag head Byte, dahinter die Listen dieser Satzgrößen.
+    const auto nested = [&w](size_t head, std::initializer_list<size_t> lists) {
+        const uint32_t n = w.u32();
+        if (n > kMost) w.ok = false;
+        for (uint32_t i = 0; w.ok && i < n; ++i) {
+            w.skip(head);
+            for (const size_t record : lists) w.table(record);
+        }
+    };
+    nested(24, {44, 4});
+    nested(4, {8});
+    w.table(8);
+    nested(4, {4});
+    nested(4, {32});
+    size_t start = 0;
+    const uint32_t n = w.table(68, &start);
+    if (!w.ok || n > kMost) return;
+    for (uint32_t i = 0; i < n; ++i) {
+        const size_t r = start + 68 * size_t(i);
+        OriginalQuestState::Function f{w.v.read<uint32_t>(r), w.v.read_string(r + 4, 64)};
+        if (f.name.empty() || f.name.size() > 63 || static_cast<unsigned char>(f.name[0]) < 0x20) {
+            q.functions.clear();
+            return;
+        }
+        q.functions.push_back(std::move(f));
+    }
+    q.functions_valid = true;
+}
+
 // Hinter den Variablen: Tabellen zu 24, 72 und 8, Marke, 0x80 Byte, Tabelle zu 4, dann das Questbuch zu 368 Byte
 // (0x46632F bis 0x466557). Ein Eintrag: +0 Art (3 Hauptquest), +4 Zustand, +8 Quest, +12 zwei Wörter Kompass (das
 // erste -1: auf ein Objekt), +20 x, +24 y, +28 Halbmesser, +32 Titel, +36 zehn Zeilen.
@@ -412,6 +446,7 @@ void read_book(Walk w, OriginalQuestState& q) {
         q.book.push_back(std::move(e));
     }
     q.book_valid = true;
+    read_functions(w, q);
 }
 
 // Hinter den Regionen (variabel lang): Marke, 0x2000 Byte, Tabelle zu 4, 0xA00 Byte, Dialoge zu 80, DefPos zu 100,

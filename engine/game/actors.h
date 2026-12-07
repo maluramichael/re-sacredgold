@@ -100,6 +100,13 @@ struct Creature {
     // DelDlg leert ihn (OpenSacred docs/re/netscript.md "Dialogues").
     std::string dialog_name;
     bool gone = false;  // entfernt (DelNPC, Sektor verlassen), wird beim nächsten Aufräumen gelöscht
+    // Funktionen der Kreatur, im Original eine Liste (Kennung, Name) am Skriptmanager (0xAACF80 +0x358): 05 von
+    // CreateNPC und SetNPCState läuft beim Tod, 60 beim ersten Sehen des Helden (docs/module-script.md
+    // "Funktionen der Kreaturen"). sight_pending ist dort Bit 0x400000 des Flagworts.
+    std::string death_function;
+    std::string sight_function;
+    bool sight_pending = false;
+    bool dead = false;  // getötet (Leiche oder Todesbewegung); steht nicht im Stand, folgt aus dem Kampfzustand
 
     double x = 0, y = 0;  // Welteinheiten
     int floor = 0;
@@ -132,6 +139,9 @@ struct Creature {
     bool moving() const { return next < way.size(); }
 };
 
+// Funktionen, die ein Tod und SetNPCState 05 nicht aus der Liste nehmen: Namen mit "wegw" am Anfang (0x464482).
+bool survives_death(const std::string& function);
+
 struct WorldObject {
     uint32_t id = 0;
     std::string name;
@@ -162,6 +172,9 @@ struct WorldObject {
 // Richtung im Raster zu einem Winkel auf dem Bildschirm (0 Grad rechts, 90 unten): docs/02 §7.3, 0x44DDC0 und
 // 0x622660: (cos + 2 sin, 2 sin - cos), normiert.
 void heading_to_grid(double degrees, double& dx, double& dy);
+
+// Winkel (0 bis pi) zwischen zwei Richtungen im Raster, auf der Fläche des Bildschirms gemessen (0x59F810).
+double screen_angle_between(double ax, double ay, double bx, double by);
 
 // Alle Kreaturen und Objekte der Welt. Kennungen sind fortlaufend und eindeutig.
 class Population {

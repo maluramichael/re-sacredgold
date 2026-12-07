@@ -43,6 +43,8 @@ struct NpcSpawn {
     ScriptPosition position;         // 04, sonst 20
     int32_t heading = -1;            // 03 in Grad, -1 ohne (Original würfelt rand() % 361)
     int32_t group = 0;               // 11
+    std::string death_function;      // 05: läuft beim Tod der Kreatur (0x4827F4)
+    std::string sight_function;      // 60: läuft, wenn sie den Helden zum ersten Mal sieht (0x482835)
     const Record* record = nullptr;  // alle übrigen Operanden (Marken, Dialog, Stufe ...)
 };
 

@@ -14,6 +14,7 @@
 // Adressen und Zahlen stehen an den Konstanten in combat.cpp, belegt und vermutet in docs/module-combat.md.
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -216,6 +217,13 @@ public:
     FightPose hero_pose() const;
     FightPose pose(uint32_t creature_id) const;
 
+    // Funktionen der Kreaturen, die dieser Schritt ausgelöst hat (Tod, erstes Sehen des Helden). Die Sitzung führt sie
+    // nach update() aus (eigene Festlegung): ein Skript, das Kreaturen erzeugt, trifft so keine laufende Schleife.
+    struct ScriptCall {
+        uint32_t creature = 0;
+        std::string function;
+    };
+    std::vector<ScriptCall> take_script_calls();
     std::vector<CombatEvent> take_events();
     // Beute seit dem letzten Abholen (Paket interact legt sie ab); drops() zum Ansehen ohne Abholen.
     std::vector<LootDrop> take_drops();
@@ -284,6 +292,8 @@ private:
     void face_hero_to(double x, double y);
     void footsteps(double dt);
     bool sees(const Creature& c) const;
+    // Sieht die Kreatur den Helden so, dass ihre Sichtfunktion läuft (sdk_WAKE 0x59F580)?
+    bool catches_sight(const Creature& c) const;
     int weapon_woosh_profile(int weapon_class) const;
 
     GameSession& s_;
@@ -297,6 +307,7 @@ private:
     std::unordered_map<uint32_t, CreatureFight> fights_;
     mutable std::unordered_map<uint32_t, size_t> index_;  // Kennung -> Platz in Population::creatures()
     std::vector<CombatEvent> events_;
+    std::vector<ScriptCall> calls_;
     std::vector<DamageNumber> numbers_;
     std::vector<LootDrop> drops_;
     CombatStats stats_;

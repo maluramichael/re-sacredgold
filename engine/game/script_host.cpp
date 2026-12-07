@@ -80,6 +80,9 @@ void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
         if (const Operand* d = s.record->find(0x09)) c.dialog_name = d->s;
     }
     c.hostile = hostile == 1;
+    c.death_function = s.death_function;
+    c.sight_function = s.sight_function;
+    c.sight_pending = !s.sight_function.empty();
     c.flags_set = c.flags != 0 || (origin_ != Origin::Enter && origin_ != Origin::Fill);
     // Lage: Mitte der Zelle (docs/02 §7.3, (Zelle + 0,5) * 53,66563); ein Weltpunkt (20) ohne Zelle wird zur Zelle
     // darunter. Der Radius einer DefPos-Stelle (das Original würfelt bis zu zehn freie Zellen darum, 0x474528)
@@ -255,7 +258,7 @@ void GameScriptHost::remove_dialog(const CallContext& ctx) {
 
 bool GameScriptHost::group_is_dead(int32_t group) {
     for (const Creature& c : pop_.creatures())
-        if (!c.gone && c.group == group) return false;
+        if (!c.gone && !c.dead && c.group == group) return false;  // Leben 0 heißt tot (0x549080)
     return true;
 }
 
@@ -404,6 +407,20 @@ void GameScriptHost::set_npc_state(const Record& r) {
         c->flags_set = true;
     }
     if (hostile >= 0) c->hostile = hostile == 1;
+    // 05 nimmt erst die Funktionen für Tod und Sicht heraus (0x461FBC), außer denen mit "wegw" am Anfang
+    // (0x464330), und trägt dann die neue ein; 60 kommt dazu und setzt Bit 0x400000 (0x46204B). Von mehreren
+    // Einträgen läuft immer der erste (0x4A71F0).
+    if (const Operand* d = r.find_last(0x05)) {
+        if (!survives_death(c->death_function)) c->death_function = d->s;
+        if (!survives_death(c->sight_function)) {
+            c->sight_function.clear();
+            c->sight_pending = false;
+        }
+    }
+    if (const Operand* v = r.find_last(0x60)) {
+        if (c->sight_function.empty()) c->sight_function = v->s;
+        c->sight_pending = true;
+    }
 }
 
 void GameScriptHost::make_group(const Record& r) {

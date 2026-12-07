@@ -74,6 +74,14 @@ struct OriginalQuestState {
     };
     std::vector<BookEntry> book;
     bool book_valid = false;
+    // Funktionen je Objekt (+0x358 des Skriptmanagers, Sätze zu 68 Byte): die Todesfunktion ohne Vorsatz,
+    // "See:<Name>" beim ersten Sehen, "Take:" und "Use:" an Gegenständen. Reihenfolge wie im Stand.
+    struct Function {
+        uint32_t object = 0;
+        std::string name;
+    };
+    std::vector<Function> functions;
+    bool functions_valid = false;
 };
 
 struct OriginalHero {

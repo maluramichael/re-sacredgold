@@ -771,6 +771,12 @@ void Interpreter::op_create_npc(const Record& r, const CallContext& ctx) {
             case 0x11:
                 s.group = number(o);
                 break;
+            case 0x05:
+                s.death_function = o.s;
+                break;
+            case 0x60:
+                s.sight_function = o.s;
+                break;
             default:
                 break;
         }

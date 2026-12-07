@@ -179,6 +179,22 @@ void heading_to_grid(double degrees, double& dx, double& dy) {
     }
 }
 
+double screen_angle_between(double ax, double ay, double bx, double by) {
+    // Umkehrung von heading_to_grid: Bildschirm = ((x - y) / 2, (x + y) / 4).
+    const double sax = (ax - ay) / 2, say = (ax + ay) / 4, sbx = (bx - by) / 2, sby = (bx + by) / 4;
+    const double la = std::sqrt(sax * sax + say * say), lb = std::sqrt(sbx * sbx + sby * sby);
+    if (la < 1e-9 || lb < 1e-9) return 0;
+    return std::acos((std::max)(-1.0, (std::min)(1.0, (sax * sbx + say * sby) / (la * lb))));
+}
+
+bool survives_death(const std::string& function) {
+    if (function.size() < 4) return false;
+    const char* p = "wegw";
+    for (int i = 0; i < 4; ++i)
+        if (std::tolower(static_cast<unsigned char>(function[size_t(i)])) != p[i]) return false;
+    return true;
+}
+
 Creature& Population::add_creature(Creature c) {
     c.id = next_id_++;
     if (!c.name.empty()) creature_names_[lower(c.name)] = c.id;

@@ -51,9 +51,9 @@ Belegt: Seraphim in 14 Schritten, 0,14 bis 0,20 s für die Sitzung; 26 Modelle u
 
 | Typ | Befehl | Umsetzung | Herkunft |
 |---|---|---|---|
-| 1 | `CreateNPC` | Kreatur: Typ (Items.pak-Platz), Ausrüstung (gemerkt, nicht gezeichnet), Zelle oder DefPos (Mitte `(Zelle + 0,5) * 53,66563`), Ebene, Richtung (ohne: `rand() % 361`), Gruppe, Flagwort aus den Marken, 08/0E feindlich/friedlich, Dialog (09) | übernommen, docs/02 §7.3 |
+| 1 | `CreateNPC` | Kreatur: Typ (Items.pak-Platz), Ausrüstung (gemerkt, nicht gezeichnet), Zelle oder DefPos (Mitte `(Zelle + 0,5) * 53,66563`), Ebene, Richtung (ohne: `rand() % 361`), Gruppe, Flagwort aus den Marken, 08/0E feindlich/friedlich, Dialog (09), Todes- und Sichtfunktion (05, 60; `module-script.md`) | übernommen, docs/02 §7.3 |
 | 8 | `CreateObj` | Objekt: Typ, Zelle (04) oder Zelle unter dem Weltpunkt (20), Weltpunkt des Modells, Richtung (nur über 0, sonst Items.pak `+0x57`), Auslöser (29), Inhalt (41); 61/62 ohne 8E: Gegenstand an den Helden (gezählt) | übernommen, docs/02 §7.3 |
-| 3 | `SetNPCState` | Dialog (09), Modusmarken setzen das Flagwort, 08/0E | übernommen, docs/re/spawning.md, docs/re/ai.md |
+| 3 | `SetNPCState` | Dialog (09), Modusmarken setzen das Flagwort, 08/0E, 05 und 60 | übernommen, docs/re/spawning.md, docs/re/ai.md |
 | 7 | `EquipNPC` | Gegenstand an die Ausrüstung | übernommen |
 | 45 | `StartPosition` | Startzelle und Ebene des Helden | belegt für alle 16 Bäume (`flow_classes_start`) |
 | 46 | `Teleport` | Kreatur sofort an die Zelle, "hero" setzt den Helden | übernommen |

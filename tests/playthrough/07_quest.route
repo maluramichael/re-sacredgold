@@ -4,5 +4,4 @@ limit 600
 talk res:17095         # zurück zur Ersten Novizin
 shot 17-sieg
 close                  # ihr Knopf nach dem Sieg nimmt den nächsten Auftrag an
-gap Todesfunktionen der Kreaturen (CreateNPC 05, hier "tot1") laufen nicht, Quest 9 zählt die Räuber nicht (docs/durchspielen.md)
 expect quest 11 open

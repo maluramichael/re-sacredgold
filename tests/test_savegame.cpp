@@ -130,7 +130,8 @@ bool same_creature(const game::Creature& a, const game::Creature& b) {
            a.stride == b.stride && a.way.size() == b.way.size() && a.way_floor == b.way_floor && a.next == b.next &&
            a.clip_time == b.clip_time && a.clip_phase == b.clip_phase && a.timer == b.timer && a.awake == b.awake &&
            a.goto_pending == b.goto_pending && a.goto_x == b.goto_x && a.goto_y == b.goto_y &&
-           a.scripted == b.scripted && a.fighting == b.fighting;
+           a.scripted == b.scripted && a.fighting == b.fighting && a.death_function == b.death_function &&
+           a.sight_function == b.sight_function && a.sight_pending == b.sight_pending && a.dead == b.dead;
 }
 
 bool same_object(const game::WorldObject& a, const game::WorldObject& b) {

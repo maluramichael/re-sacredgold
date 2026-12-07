@@ -21,12 +21,18 @@ Object_SaveBase 0x449AA0 f
 Object_DrawModelByType 0x44A8C0 f
 Object3D_Draw 0x44B230 f
 Object3D_Save 0x44FC50 f
+Script_RemoveObjectFunctions 0x464330 f
 Quest_Save 0x465690 f
+NetScript_RunFunction 0x46BA90 f
+NetScript_RunByName 0x46BF40 f
 NetScript_WalkerDefault 0x4784B3 l
 NetScript_WalkerJumpTable 0x4784C0 l
+NetScript_CreateNPC 0x482510 f
 NetScript_SetVar 0x49B2B0 f
 NetScript_DecVar 0x49CEC0 f
+Script_FindObjectFunction 0x4A71F0 f
 NetScript_PlayMusic 0x4ADAA0 f
+Script_AddObjectFunction 0x4B9740 f
 Creature_MeleeState 0x4E0300 f
 Creature_AttackStep 0x4EA1F0 f
 Creature_SetSpeed 0x4F75F0 f
@@ -42,6 +48,7 @@ Creature_Steer 0x4FB7E0 f
 Creature_GaitSlot 0x5467A0 f
 Creature_AttackSlot 0x5467A0 f
 Creature_WeaponClass 0x546F80 f
+Creature_IsAlive 0x549080 f
 Creature_Save 0x54B3D0 f
 Drop_RuneFactor 0x5598B0 f
 Drop_OneCall 0x559BF0 f
@@ -53,6 +60,8 @@ Stats_SetGold 0x580110 f
 Stats_Save 0x585260 f
 Creature_PlayMotion 0x593320 f
 Creature_Walk 0x5941A0 f
+Creature_Wake 0x59F580 f
+Creature_AngleTo 0x59F810 f
 Chest3D_Draw 0x5C97B0 f
 Item_Make 0x5D5080 f
 Inventory_SaveContainers 0x5DEFA0 f
@@ -105,6 +114,7 @@ Movie_NameTable 0x9DFED0 l
 g_hero_choice_figures 0x9E3248 l
 g_ui_images 0x9ECEB0 l
 g_font_table 0xA1CDB4 l
+g_script_manager 0xAACF80 l
 g_quest_journal 0xAAD3A4 l
 g_search_grid 0xABA8F8 l
 g_world 0xAD3560 l

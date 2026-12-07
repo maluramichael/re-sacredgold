@@ -155,7 +155,17 @@ void GameSession::update(double dt) {
         runner_->pump(2, cfg_.sync_sectors);
     }
     brain_->update(pop_, h, dt);
-    if (combat_) combat_->update(dt);
+    if (combat_) {
+        combat_->update(dt);
+        // Todes- und Sichtfunktionen mit der Kreatur als Zusammenhang (0x46BF40); eine Funktion einer Quest läuft nur,
+        // solange diese eingerichtet ist.
+        for (const Combat::ScriptCall& call : combat_->take_script_calls()) {
+            host_->begin(Origin::Script);
+            script::CallContext ctx;
+            ctx.creature = call.creature;
+            interp_->run_function(call.function, ctx);
+        }
+    }
 }
 
 }  // namespace sacred::game

@@ -220,6 +220,16 @@ SACRED_TEST_DATA(original_world_creatures) {
           "ein Räuber weniger");
     check(creature_near(*l.s, 313, 3265, 2515, 2) == nullptr, "nicht mehr an seiner Stelle");
     check(creature_near(*l.s, 313, 3247, 2493) != nullptr, "der nächste lebt (Objekt 703)");
+    // Die Funktionen je Kreatur stehen im Stand (Liste zu 68 Byte): die des Toten ist fort.
+    size_t listed = 0;
+    for (const OriginalQuestState::Function& f : l.save.quests.functions) listed += f.name == "tot1";
+    check(l.save.quests.functions_valid && listed == 5, "Liste gelesen, fünf Räuber tragen noch tot1");
+    size_t tot1 = 0, mage = 0;
+    for (const game::Creature& c : l.s->population().creatures()) {
+        tot1 += !c.gone && c.death_function == "tot1";
+        mage += !c.gone && c.death_function == "tot1_1" && c.sight_function == "onseeall_1";
+    }
+    check(tot1 == 5 && mage == 1, "in der Sitzung fünfmal tot1 und die Magierin mit beiden Funktionen");
     // Um den Helden steht, was der Stand dort hat.
     size_t saved_near = 0, here = 0;
     const game::Hero& h = l.s->game().hero();

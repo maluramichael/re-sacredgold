@@ -26,6 +26,10 @@ constexpr double kLook = 0.3;
 // wach bis 1.500 entlang x und 1.000 entlang y (0x542B20). Angriff auf ein Ziel bis 800 mit Sichtlinie
 // (fight.md "Who fights", 0x4FCC80).
 constexpr double kWake = 800.0, kWakeMoving = 400.0;
+// Sichtfunktion (CreateNPC 60, sdk_WAKE 0x59F580): Held unter 600 entlang x und 400 entlang y (0x59F610,
+// 0x59F628), unter 1 rad um die Blickrichtung auf der Fläche des Bildschirms (0x59F810, 0x89066C) und auf geradem Weg
+// (0x4FCC80).
+constexpr double kSightX = 600.0, kSightY = 400.0, kSightAngle = 1.0;
 constexpr double kAwakeX = 1500.0, kAwakeY = 1000.0;
 // Aufgeben (fight.md "Melee: the AI's state 4"): Ziel weiter als 2.000. Leine (0x4E4023): über 5.000 von zu
 // Hause (die Bedingungen der Leine bei 2.500 sind nicht nachgebaut).
@@ -194,6 +198,12 @@ void Combat::restore(CombatSnapshot s) {
     hero_.held = false;
     fights_.clear();
     for (CreatureFight& f : s.fights) fights_[f.id] = std::move(f);
+    for (Creature& c : s_.population().creatures()) {
+        const auto it = fights_.find(c.id);
+        c.dead = it != fights_.end() &&
+                 (it->second.phase == CreatureFight::Phase::Dying || it->second.phase == CreatureFight::Phase::Dead);
+    }
+    calls_.clear();
     index_.clear();
     events_.clear();
     numbers_.clear();
@@ -399,6 +409,27 @@ bool Combat::sees(const Creature& c) const {
     const Hero& h = s_.game().hero();
     return straight_line(s_.terrain(), CellPos{c.cell_x(), c.cell_y(), c.floor}, CellPos{h.cell_x(), h.cell_y(), -1},
                          nullptr);
+}
+
+bool Combat::catches_sight(const Creature& c) const {
+    const Hero& h = s_.game().hero();
+    // Wer weckt: das Umsehen des Helden, feindliche mit Bit 0 bis 800 (400, solange er läuft), friedliche, solange er
+    // nicht kämpft (0x547839, 0x547B3F).
+    if (hostile_mode(c)) {
+        if ((c.flags & 1u) == 0) return false;
+        if (dist(c.x, c.y, h.x, h.y) > (h.gait != Gait::Stand ? kWakeMoving : kWake)) return false;
+    } else if (hero_.phase != HeroFight::Phase::Idle) {
+        return false;
+    }
+    return c.floor == h.floor && std::fabs(c.x - h.x) < kSightX && std::fabs(c.y - h.y) < kSightY &&
+           s_.store().loaded(c.sector_x(), c.sector_y()) &&
+           screen_angle_between(c.dir_x, c.dir_y, h.x - c.x, h.y - c.y) < kSightAngle && sees(c);
+}
+
+std::vector<Combat::ScriptCall> Combat::take_script_calls() {
+    std::vector<ScriptCall> out;
+    out.swap(calls_);
+    return out;
 }
 
 int Combat::weapon_woosh_profile(int weapon_class) const {
@@ -642,6 +673,11 @@ void Combat::update(double dt) {
         auto it = fights_.find(c.id);
         CreatureFight* f = it == fights_.end() ? nullptr : &it->second;
         if (!f || f->phase == CreatureFight::Phase::Idle) {
+            // Die Sichtfunktion läuft einmal, bevor die geweckte Kreatur sich ein Ziel nimmt.
+            if (look && c.sight_pending && !hero_dead() && catches_sight(c)) {
+                c.sight_pending = false;
+                if (!c.sight_function.empty()) calls_.push_back({c.id, c.sight_function});
+            }
             // Wecken beim Umsehen des Helden: feindlich, wach, nah, Kampftest, Sichtlinie.
             const bool wake = look && !hero_dead() && hostile_mode(c) && c.floor == h.floor &&
                               std::fabs(c.x - h.x) <= kAwakeX && std::fabs(c.y - h.y) <= kAwakeY &&
@@ -923,6 +959,16 @@ void Combat::kill(Creature& c, CreatureFight& f) {
     f.death_slot = death_clip_slot(random_, timing(c.type, FightMotion::Death, 0, 228).valid);
     f.death_len = timing(c.type, FightMotion::Death, 0, f.death_slot).duration;
     roll_blood(c.type);
+    // Todesfunktion nach Beute und Erfahrung (0x53E915, 0x52F769): der erste Eintrag der Kreatur (0x4A71F0), vorher
+    // gehen ihre Einträge für Tod und Sicht aus der Liste (0x464330), außer denen mit "wegw".
+    c.dead = true;
+    if (c.death_function.empty()) return;
+    calls_.push_back({c.id, c.death_function});
+    if (!survives_death(c.death_function)) c.death_function.clear();
+    if (!survives_death(c.sight_function)) {
+        c.sight_function.clear();
+        c.sight_pending = false;
+    }
 }
 
 // Beute, dann Erfahrung (0x533BA8, items.md "Who drops"): die Beute rechnet noch mit der Stufe vor dem Aufstieg.

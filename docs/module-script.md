@@ -281,6 +281,35 @@ Schutz: Schrittlimit je Lauf von außen (Standard 2 Millionen Datensätze, wegen
 
 Seraphim-Baum: das Startskript (16.386 Datensätze) setzt die Startzelle (3236, 2511, Ebene 1), erzeugt 464 Kreaturen und 2.005 Objekte, legt 687 Variablen, 1.434 DefPos-Einträge und 1.022 Dialogeinträge an, richtet Quest 1 ein und betritt sie; deren `QIS_OnEnter1` erzeugt Kreatur 679 an der DefPos-Stelle und schickt sie nach (3237, 2514), wie OpenSacred es beschreibt [D]. Alle 464 Positionen lösen auf. Danach werden in drei Bäumen (Seraphim, Underworld-Seraphim, NetScript) alle Quests eingerichtet und betreten und jeder Funktionsblock einmal ausgeführt: 429.879 Datensätze in 0,1 s, 59.246 Funktionen laufen bis zum Ende, **0 unbekannte Typen**, 0 offene IF. Je Baum gehen 53-56 % der ausgeführten Datensätze an `world_record`, 1-2 Läufe enden am Schrittlimit (ToBegin-Schleifen mit festen Antworten der Attrappe), 3-121 Aufrufe nennen eine Funktion, die es nicht gibt (OpenSacred kennt falsch geschriebene Namen, "Misspelt function names").
 
+## Funktionen der Kreaturen (05 und 60)
+
+Stand 07.12.2026, Karte 3592. Selbst an der GOG-Exe gelesen (capstone), den Weg dorthin zeigte OpenSacred `docs/re/netscript.md` "The deaths' functions" und `ai.md` "Dormant and awake".
+
+### Belegt
+
+- Der Skriptmanager (`0xAACF80`) führt bei `+0x358` eine Liste von Sätzen zu 68 Byte: Kennung des Objekts und Funktionsname (64 Byte), angehängt über `0x4B9740`.
+- `CreateNPC` (`0x482510`): `05` (Fall `0x4827F4`) merkt den Namen, `60` (Fall `0x482835`) den Namen mit Vorsatz `See:`; beide kommen mit der Kennung der neuen Kreatur in die Liste (`0x4838F6`, `0x4839C0`). `60` setzt außerdem Bit `0x400000` des Flagworts `+0x1F4` (`0x4839E2`).
+- `SetNPCState`: `05` nimmt erst die Einträge der Kreatur für Tod und Sicht heraus (`0x461FBC` ruft `0x464330`) und hängt dann den neuen an (`0x462038`), `60` hängt seinen an (ab `0x46204B`).
+- `0x464330` (mit gesetztem drittem Wert) entfernt die Einträge ohne `:` und die mit `See:`, nicht aber Namen mit `wegw` am Anfang (`0x464482`). Mit gelöschtem dritten Wert entfernt es `Take:` und `Use:`.
+- Tod (`0x53E915` im Zustand 9 der KI, `0x52F769` im Ereignisempfänger): `0x4A71F0` mit leerem Namen liefert den ersten Eintrag der Kreatur, der nicht mit `Take:`, `See:` oder `Use:` beginnt. Gibt es einen, gehen die Einträge aus der Liste und `0x46BF40` führt die Funktion dieses Namens mit der Kreatur als Zusammenhang aus (`0x46BA90`, also nur bei eingerichteter Quest). Hat die Kreatur danach Leben, steht sie wieder auf (`0x53E460`).
+- Leben heißt: KI nicht im Zustand 9, Handlung nicht 6, Leben nicht 0 (`0x549080`).
+- Sicht (`0x59F580`, "Wecken"): bei gesetztem Bit `0x400000`, wenn der Held unter 600 entlang x und 400 entlang y steht (`0x59F610`, `0x59F628`), unter 1,0 rad (`0x89066C`) um die Blickrichtung auf der Fläche des Bildschirms (`0x59F810`) und auf geradem Weg (`0x4FCC80`). Dann läuft der erste `See:`-Eintrag, das Bit geht weg (`0x59F78F`), der Eintrag bleibt.
+- Die Liste steht im Spielstand des Originals (`0x466ACC`, siehe `module-savegame.md`).
+
+### Umsetzung
+
+- `NpcSpawn::death_function` und `sight_function`, an der Kreatur `Creature::death_function`, `sight_function`, `sight_pending` (statt der Liste; mehr als den ersten Eintrag je Art führt das Original nie aus).
+- `Combat::kill` merkt die Todesfunktion vor, `GameSession::update` führt sie nach dem Kampfschritt aus (eigene Festlegung: gleiches Bild, aber ohne dass ein erzeugendes Skript die laufende Schleife trifft). Die Sichtfunktion prüft `Combat::update` beim Umsehen des Helden (alle 0,3 s).
+- `GroupIsDead` zählt Leichen als tot.
+- Quest 9 der Seraphim hängt daran: sechs Räuber tragen `tot1`, die Magierin `tot1_1` (ruft `tot1`) und `onseeall_1` (ein Ton, einmal). `tot1` zählt `09gruppe` und setzt beim siebten Bit 2 von `09`.
+
+### Offen
+
+- Das Wiederaufstehen nach einer Todesfunktion, die Leben gibt (`SetHP` 52 ist nicht umgesetzt).
+- `05` und `60` an `SetGroupState` (73) und `SetOnKill` (135): beide Typen sind nicht umgesetzt.
+- Die übrigen Wecker von `0x59F580` (Erzeugen, `SetNPCState`, Gruppenalarm, Anwerben): bei uns weckt nur das Umsehen.
+- `GroupGoto` (74), mit dem `tot1_1` die übrigen Räuber ins Lager schickt, und der Zeitgeber (`SetTimer`) in `tot1`.
+
 ## Widersprüche der Quellen und wie sie entschieden sind
 
 | Frage | OpenSacred | openheilig | Entscheidung |

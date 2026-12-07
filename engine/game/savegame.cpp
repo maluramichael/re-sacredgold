@@ -27,6 +27,8 @@ constexpr uint32_t kTagMusic = save_tag('M', 'U', 'S', 'I');  // seit Karte 3475
 // Gang des Helden (erneute Suche, gehaltene Taste) und die Ebenen offener NPC_Goto, seit S8. Fehlt er, gilt der
 // gespeicherte Weg ohne erneute Suche.
 constexpr uint32_t kTagWalk = save_tag('W', 'A', 'L', 'K');
+// Todes- und Sichtfunktionen der Kreaturen (Karte 3592). Fehlt er, gelten die der frisch geladenen Sitzung.
+constexpr uint32_t kTagFunctions = save_tag('C', 'F', 'U', 'N');
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 
 constexpr size_t kNameLimit = 256;
@@ -194,6 +196,37 @@ void read_walk(SaveReader& r, Hero& h, std::vector<ScriptWalk>& walks) {
         s.y = r.f64();
         s.searched = r.boolean();
     }
+}
+
+// ---- Funktionen der Kreaturen ----------------------------------------------------------------------------
+
+struct CreatureFunctions {
+    uint32_t id = 0;
+    std::string death, sight;
+    bool pending = false;
+};
+
+void write_functions(SaveWriter& w, const std::vector<Creature>& creatures) {
+    const auto has = [](const Creature& c) { return !c.death_function.empty() || !c.sight_function.empty(); };
+    w.count(size_t(std::count_if(creatures.begin(), creatures.end(), has)));
+    for (const Creature& c : creatures)
+        if (has(c)) {
+            w.u32(c.id);
+            w.str(c.death_function);
+            w.str(c.sight_function);
+            w.boolean(c.sight_pending);
+        }
+}
+
+std::vector<CreatureFunctions> read_functions(SaveReader& r) {
+    std::vector<CreatureFunctions> out(r.count(13));
+    for (CreatureFunctions& f : out) {
+        f.id = r.u32();
+        f.death = r.str();
+        f.sight = r.str();
+        f.pending = r.boolean();
+    }
+    return out;
 }
 
 // ---- Charakter -------------------------------------------------------------------------------------------
@@ -884,6 +917,8 @@ struct Staged {
     bool has_walk = false;
     Hero walk;  // nur die Felder des Abschnitts WALK
     std::vector<ScriptWalk> script_walks;
+    bool has_functions = false;
+    std::vector<CreatureFunctions> functions;
 };
 
 void append_section(SaveWriter& out, uint32_t tag, const SaveWriter& body) {
@@ -937,13 +972,16 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
     } else if (tag == kTagWalk) {
         st.has_walk = true;
         read_walk(r, st.walk, st.script_walks);
+    } else if (tag == kTagFunctions) {
+        st.has_functions = true;
+        st.functions = read_functions(r);
     }
     r.expect_end();
 }
 
 bool is_core_tag(uint32_t t) {
     return t == kTagTime || t == kTagHero || t == kTagChar || t == kTagPop || t == kTagCombat || t == kTagScript ||
-           t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk;
+           t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk || t == kTagFunctions;
 }
 
 void apply(GameSession& s, Staged& st) {
@@ -983,6 +1021,33 @@ void apply(GameSession& s, Staged& st) {
                 c.search_y = w.y;
                 c.searched = w.searched;
             }
+    if (st.has_functions) {
+        std::map<uint32_t, const CreatureFunctions*> of;
+        for (const CreatureFunctions& f : st.functions) of[f.id] = &f;
+        for (Creature& c : st.creatures) {
+            const auto it = of.find(c.id);
+            if (it == of.end()) continue;
+            c.death_function = it->second->death;
+            c.sight_function = it->second->sight;
+            c.sight_pending = it->second->pending;
+        }
+    } else {
+        // Älterer Stand: dieselbe Kreatur der frisch geladenen Sitzung (Kennung, Typ, Name, Herkunft) gibt ihre
+        // Funktionen. Was vor dem Speichern starb, hat sie nie ausgeführt und holt das nicht nach.
+        std::map<uint32_t, const Creature*> fresh;
+        for (const Creature& c : s.population().creatures()) fresh[c.id] = &c;
+        for (Creature& c : st.creatures) {
+            const auto it = fresh.find(c.id);
+            if (it == fresh.end()) continue;
+            const Creature& f = *it->second;
+            if (f.type != c.type || f.name != c.name || f.origin != c.origin || f.origin_sx != c.origin_sx ||
+                f.origin_sy != c.origin_sy)
+                continue;
+            c.death_function = f.death_function;
+            c.sight_function = f.sight_function;
+            c.sight_pending = f.sight_pending;
+        }
+    }
     s.game().restore(st.hero, std::move(st.building_states));
     s.character().restore(std::move(st.character));
     s.population().restore(std::move(st.creatures), std::move(st.objects), st.next_id);
@@ -1067,6 +1132,11 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         write_walk(w, s.game().hero(), s.population().creatures());
         append_section(out, kTagWalk, w);
+    }
+    {
+        SaveWriter w;
+        write_functions(w, s.population().creatures());
+        append_section(out, kTagFunctions, w);
     }
     {
         SaveWriter w;

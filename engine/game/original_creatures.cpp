@@ -14,6 +14,8 @@
 namespace sacred::game {
 namespace {
 
+constexpr uint32_t kSightBit = 0x400000;  // Sichtfunktion steht aus (CreateNPC 60, 0x4839E2)
+
 // Bits des Flagworts +0x1F4, die erst im Lauf dazukommen: an den 464 Kreaturen des Startskripts unterscheiden sich
 // Stand und frische Sitzung nur darin.
 constexpr uint32_t kRunningModeBits = 0x480000;
@@ -128,12 +130,40 @@ private:
     std::map<uint32_t, const std::string*> of_;
 };
 
+// Todes- und Sichtfunktion je Kreatur aus dem Stand; je Art gilt der erste Eintrag (0x4A71F0). Ein getöteter oder
+// erledigter Eintrag steht nicht mehr darin. Ob die Sicht noch aussteht, sagt Bit 0x400000 des Flagworts (0x59F78F).
+class Functions {
+public:
+    explicit Functions(const OriginalQuestState& q) : valid_(q.functions_valid) {
+        for (const OriginalQuestState::Function& f : q.functions) {
+            const std::string name = lower(f.name);
+            if (name.rfind("see:", 0) == 0)
+                sight_.emplace(f.object, f.name.substr(4));
+            else if (name.rfind("take:", 0) != 0 && name.rfind("use:", 0) != 0)
+                death_.emplace(f.object, f.name);
+        }
+    }
+    void apply(Creature& c, const OriginalCreature& o) const {
+        if (!valid_ || c.gone) return;
+        const auto d = death_.find(o.object.id);
+        const auto s = sight_.find(o.object.id);
+        c.death_function = d == death_.end() ? std::string() : d->second;
+        c.sight_function = s == sight_.end() ? std::string() : s->second;
+        c.sight_pending = !c.sight_function.empty() && (o.mode & kSightBit) != 0;
+    }
+
+private:
+    bool valid_;
+    std::map<uint32_t, std::string> death_, sight_;
+};
+
 }  // namespace
 
 void apply_original_creatures(GameSession& s, const OriginalWorld& w, const OriginalQuestState& quests,
                               std::vector<std::string>& notes) {
     if (!w.valid) return;
     const Dialogs dialogs(s.population().creatures(), quests.dialogs);
+    const Functions functions(quests);
     const std::vector<OriginalCreature>& saved = w.creatures;
     std::vector<char> used(saved.size(), 0);
     std::vector<Creature*> start, rest;
@@ -158,6 +188,7 @@ void apply_original_creatures(GameSession& s, const OriginalWorld& w, const Orig
         if (j >= 0) {
             take_over(*start[i], saved[size_t(j)]);
             dialogs.apply(*start[i], saved[size_t(j)].object.id);
+            functions.apply(*start[i], saved[size_t(j)]);
         } else {
             start[i]->gone = true;
         }
@@ -189,6 +220,7 @@ void apply_original_creatures(GameSession& s, const OriginalWorld& w, const Orig
         done[i] = used[j] = 1;
         take_over(*rest[i], saved[j]);
         dialogs.apply(*rest[i], saved[j].object.id);
+        functions.apply(*rest[i], saved[j]);
         gone += rest[i]->gone;
     }
     // Ohne Paar: nur entfernen, wo der Stand die Kreatur haben müsste.
@@ -218,6 +250,7 @@ void apply_original_creatures(GameSession& s, const OriginalWorld& w, const Orig
         c.flags_set = true;
         c.equipment.assign(o.equipment.begin(), o.equipment.end());
         take_over(c, o);
+        functions.apply(c, o);
         c.home_x = c.x, c.home_y = c.y, c.home_floor = c.floor;
         s.population().add_creature(std::move(c));
         ++added;
