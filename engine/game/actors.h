@@ -83,7 +83,7 @@ uint32_t fill_animal_flags(int32_t type);
 // Bewegungsart wie beim Helden (game.h), hier mit Gehen.
 enum class Stride : uint8_t { Stand = 0, Walk = 1, Run = 2 };
 
-// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Bedeutung geordnet, die Größe zählt nicht.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Bedeutung geordnet, wenige hundert Stück.
 struct Creature {
     uint32_t id = 0;
     std::string name;  // 01 des CreateNPC ("res:<n>"), leer bei Füllungen

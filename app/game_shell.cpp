@@ -96,7 +96,7 @@ struct KeyEdges {
 // Esc-Menü im Spiel: eigene Gestaltung mit den Bausteinen des Originals (Rahmen, Knöpfe); das Esc-Menü des
 // Originals ist nicht gelesen, die Wörter sind eigene.
 
-// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Bedeutung geordnet, die Größe zählt nicht.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Besitz geordnet (Abbau rückwärts), ein Stück.
 class GameShell {
 public:
     GameShell(const Options& opt, const Vfs& vfs) : opt_(opt), vfs_(vfs) {}
