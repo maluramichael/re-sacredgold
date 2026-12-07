@@ -75,10 +75,14 @@ public:
     virtual void remove_object(const std::string& name, const CallContext& ctx) = 0;                      // 55
     virtual void teleport(const std::string& who, const ScriptPosition& to, const CallContext& ctx) = 0;  // 46
     virtual void npc_goto(const std::string& who, const ScriptPosition& to, const CallContext& ctx) = 0;  // 72
-    virtual void give_experience(int32_t amount, const CallContext& ctx) = 0;                             // 17
-    virtual void give_gold(int32_t amount, const CallContext& ctx) = 0;                                   // 18
-    virtual void play_sound(const std::string& name, const CallContext& ctx) = 0;                         // 104
-    virtual void set_start_position(int32_t x, int32_t y, int32_t layer) = 0;                             // 45
+    // GroupGoto (74): die Gruppe geht zu einem Ort, mit 7B (jump) steht sie gleich dort. Ohne Wirkung als Vorgabe.
+    virtual void group_goto(int32_t group, const ScriptPosition& to, bool jump, const CallContext& ctx) {
+        (void)group, (void)to, (void)jump, (void)ctx;
+    }
+    virtual void give_experience(int32_t amount, const CallContext& ctx) = 0;      // 17
+    virtual void give_gold(int32_t amount, const CallContext& ctx) = 0;            // 18
+    virtual void play_sound(const std::string& name, const CallContext& ctx) = 0;  // 104
+    virtual void set_start_position(int32_t x, int32_t y, int32_t layer) = 0;      // 45
 
     // Quests und Dialoge
     virtual void quest_log(int32_t quest, int32_t kind, const std::string& text_key) = 0;  // 53

@@ -41,6 +41,7 @@ NetScript_ConditionFollower 0x4989B8 l
 NetScript_SetVar 0x49B2B0 f
 NetScript_DecVar 0x49CEC0 f
 NetScript_SetGroupState 0x49E760 f
+NetScript_GroupGoto 0x49FC50 f
 NetScript_Attack 0x4A2B40 f
 Script_FindObjectFunction 0x4A71F0 f
 NetScript_PlayMusic 0x4ADAA0 f
@@ -60,6 +61,7 @@ Creature_RadiusTable 0x4FB780 l
 Creature_Steer 0x4FB7E0 f
 Creature_MoveMultiStart 0x53365E l
 Creature_RiseAtHome 0x5413ED l
+Creature_Rise 0x53E460 f
 Creature_GaitSlot 0x5467A0 f
 Creature_AttackSlot 0x5467A0 f
 Creature_WeaponClass 0x546F80 f
@@ -69,6 +71,7 @@ Creature_SetHealthValue 0x549480 f
 Creature_Save 0x54B3D0 f
 Creature_Hire 0x54CF70 f
 Creature_Teleport 0x54D9D0 f
+Creature_Stop 0x54E6D0 f
 Drop_RuneFactor 0x5598B0 f
 Drop_OneCall 0x559BF0 f
 Stats_AttackRecord 0x568D70 f

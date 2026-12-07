@@ -77,14 +77,14 @@ Seit Karte 3606 steht ein gefallener Held am Heimatpunkt auf, den die Skripte ve
 
 ### Auf dem Weg gesehen, noch ohne Folgen im Lauf
 
-- `GroupGoto` (74) ist nicht umgesetzt: nach dem Tod der Magierin laufen die übrigen Räuber nicht ins Lager.
-- Eine Todesfunktion, die ihrer Kreatur Leben gibt (`SetHP`), stellt sie nicht wieder auf.
 - Die Funktion 41 eines direkt gegebenen Gegenstands läuft nicht, im Original läuft sie (`module-interact.md`).
 - Wer mit einem Spielstand von vor Karte 3592 schon Räuber getötet hat, kann Quest 9 dort nicht mehr abschließen: deren Todesfunktionen liefen nie.
 - Wer mit einem Spielstand von vor Karte 3605 schon mit Wilbur gesprochen hat, bleibt vor Prinz Valor stehen: `Exit43` lief, ohne ihn anzuwerben, und Wilbur hat keinen Dialog mehr.
 - Die Wege der Abschnitte 12 und 13 stammen aus einer groben Wegsuche über die ganze Karte, nicht aus der Komplettlösung.
 
 ## Erledigt
+
+- `GroupGoto` und Wiederaufstehen (Karte 3603, `module-script.md`): nach dem Tod der Magierin laufen die übrigen Räuber ins Lager, und eine Todesfunktion mit `SetHP` stellt ihre Kreatur wieder auf.
 
 - Beim Verrat fällt Wilbur (Karte 3651): `SetGroupState`, `SetHP` und `Attack` wirken, seine Leiche bleibt zum Ansprechen liegen (`module-script.md`). Die Wachen sind seitdem auch dem Helden feind; der Lauf durch die Abschnitte 16 und 17 ist damit noch nicht wiederholt.
 

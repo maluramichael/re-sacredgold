@@ -587,11 +587,36 @@ void Combat::script_health(uint32_t id, int percent) {
     }
     CreatureFight* f = ensure(id);
     Creature* c = creature(id);
-    if (!f || !c || is_down(*f)) return;
+    if (!f || !c) return;
     // Ohne Höchstwert setzt die Exe erst (Stufe + 1) * 100 (0x48E443).
     if (f->block.max_health < 1) f->block.max_health = (f->level + 1) * 100;
     f->health = int(int64_t(f->block.max_health) * percent / 100);
-    if (f->health <= 0) kill(*c, *f, false);
+    if (!is_down(*f)) {
+        if (f->health <= 0) kill(*c, *f, false);
+    } else if (f->health >= 2) {
+        rise(*c, *f);  // ab 2 Leben, darunter tut der Halt nichts (0x54E6D0)
+    }
+}
+
+void Combat::rise(Creature& c, CreatureFight& f) {
+    stand_down(c, f);
+    f.hit_clip = -1;
+    c.dead = false;
+}
+
+void Combat::finish_death(uint32_t id) {
+    auto it = fights_.find(id);
+    Creature* c = creature(id);
+    if (it == fights_.end() || !c || it->second.health <= 0) return;
+    if (is_down(it->second)) rise(*c, it->second);
+    it->second.health = it->second.block.max_health;
+}
+
+void Combat::script_break_off(uint32_t id) {
+    auto it = fights_.find(id);
+    Creature* c = creature(id);
+    if (it == fights_.end() || !c || is_down(it->second)) return;
+    stand_down(*c, it->second);
 }
 
 void Combat::script_attack(uint32_t attacker, uint32_t target) {
@@ -752,9 +777,9 @@ void Combat::update(double dt) {
                 if (!c.sight_function.empty()) calls_.push_back({c.id, c.sight_function});
             }
             // Wecken beim Umsehen des Helden: feindlich, wach, nah, Kampftest, Sichtlinie.
-            const bool wake = look && !hero_dead() && hostile_mode(c) && c.floor == h.floor &&
-                              std::fabs(c.x - h.x) <= kAwakeX && std::fabs(c.y - h.y) <= kAwakeY &&
-                              s_.store().loaded(c.sector_x(), c.sector_y()) &&
+            const bool wake = look && !hero_dead() && !c.scripted && !c.goto_pending && hostile_mode(c) &&
+                              c.floor == h.floor && std::fabs(c.x - h.x) <= kAwakeX &&
+                              std::fabs(c.y - h.y) <= kAwakeY && s_.store().loaded(c.sector_x(), c.sector_y()) &&
                               dist(c.x, c.y, h.x, h.y) <= (hero_moving ? kWakeMoving : kWake) &&
                               s_.data().creatures.find(uint32_t(c.type)) != nullptr;
             if (wake) {
@@ -982,6 +1007,8 @@ void Combat::hero_land_hit(Creature& c) {
         f->phase = CreatureFight::Phase::Engaged;
         f->phase_time = 0;
         c.fighting = true;
+        c.scripted = false;
+        c.goto_pending = false;
         ++stats_.engagements;
     }
     if (!res.hit) {
@@ -1041,7 +1068,7 @@ void Combat::kill(Creature& c, CreatureFight& f, bool by_hero) {
     // gehen ihre Einträge für Tod und Sicht aus der Liste (0x464330), außer denen mit "wegw".
     c.dead = true;
     if (c.death_function.empty()) return;
-    calls_.push_back({c.id, c.death_function});
+    calls_.push_back({c.id, c.death_function, true});
     if (!survives_death(c.death_function)) c.death_function.clear();
     if (!survives_death(c.sight_function)) {
         c.sight_function.clear();

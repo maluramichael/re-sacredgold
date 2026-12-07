@@ -878,6 +878,9 @@ bool Interpreter::host_typed(const Record& r, const CallContext& ctx) {
         case 72:
             host_.npc_goto(str(0x01), pos(), ctx);
             return true;
+        case 74:
+            host_.group_goto(num(0x11, 0, 0), pos(), r.find(0x7B) != nullptr, ctx);
+            return true;
         case 95:
             host_.open_dialog(str(0x01), ctx);
             return true;

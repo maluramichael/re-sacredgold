@@ -81,12 +81,21 @@ void GameScriptHost::set_combat(Combat* combat) {
 }
 
 void GameScriptHost::order(const FightOrder& o) {
-    if (!combat_)
+    if (!combat_) {
         orders_.push_back(o);
-    else if (o.attack)
-        combat_->script_attack(o.creature, o.target);
-    else
-        combat_->script_health(o.creature, o.percent);
+        return;
+    }
+    switch (o.kind) {
+        case FightOrder::Kind::Health:
+            combat_->script_health(o.creature, o.percent);
+            break;
+        case FightOrder::Kind::Attack:
+            combat_->script_attack(o.creature, o.target);
+            break;
+        case FightOrder::Kind::BreakOff:
+            combat_->script_break_off(o.creature);
+            break;
+    }
 }
 
 void GameScriptHost::begin(Origin origin, int sx, int sy) {
@@ -248,6 +257,50 @@ void GameScriptHost::npc_goto(const std::string& who, const ScriptPosition& to, 
     c->goto_y = to.world_point ? std::fabs(double(to.y)) : cell_center_units(to.y);
     // Ebene 0 meint die der Kreatur, wenn der Datensatz läuft (0x49E210).
     c->goto_floor = to.layer > 0 ? to.layer : c->floor;
+}
+
+void GameScriptHost::group_goto(int32_t group, const ScriptPosition& to, bool jump, const CallContext&) {
+    // 0x49FC50: jedes Mitglied bekommt den Laufbefehl (Ereignis 4, KI-Zustand 2, auch aus einem Kampf, 0x52F13D). Das
+    // erste geht zum Ort selbst, die Mitglieder 1 bis 4 um (20, 20) Einheiten daneben, 5 bis 12 um (40, 40), die
+    // übrigen um (60, 60), je um rand() % 360 Grad gedreht (mit Pi = 3,1415). Mit 7B stehen sie sofort in einem Raster
+    // aus drei Spalten um die Zelle. Eine Zelle (04) gilt auf dem Stockwerk der Kreatur, ein Weltpunkt (20) auf seinem.
+    if (!to.valid || group <= 0) return;
+    const double ux = to.world_point ? std::fabs(double(to.x)) : cell_center_units(to.x);
+    const double uy = to.world_point ? std::fabs(double(to.y)) : cell_center_units(to.y);
+    int next = 0;
+    for (Creature& c : pop_.creatures()) {
+        if (c.gone || c.group != group) continue;
+        const int k = next++;
+        if (c.dead) continue;
+        FightOrder stop;
+        stop.kind = FightOrder::Kind::BreakOff;
+        stop.creature = c.id;
+        order(stop);
+        c.way.clear();
+        c.way_floor.clear();
+        c.next = 0;
+        c.stride = Stride::Stand;
+        c.scripted = false;
+        const int floor = to.world_point ? (std::max)(0, to.layer) : c.floor;
+        ++stats_.gotos;
+        if (jump) {
+            brain_.place(c, cell_center_units(unit_to_cell(ux) + k % 3 - 1),
+                         cell_center_units(unit_to_cell(uy) + k / 3 - 1), floor);
+            c.goto_pending = false;
+            continue;
+        }
+        double x = ux, y = uy;
+        if (k > 0) {
+            const double r = k < 5 ? 20.0 : k < 13 ? 40.0 : 60.0;
+            const double a = double(random() % 360) * 3.1415 / 180.0;
+            x = std::trunc(ux + (std::cos(a) - std::sin(a)) * r);
+            y = std::trunc(uy + (std::sin(a) + std::cos(a)) * r);
+        }
+        c.goto_pending = true;
+        c.goto_x = x;
+        c.goto_y = y;
+        c.goto_floor = floor;
+    }
 }
 
 void GameScriptHost::give_experience(int32_t amount, const CallContext&) {
@@ -535,7 +588,7 @@ bool GameScriptHost::attack(const Record& r) {
     if (targets.empty()) return true;
     for (uint32_t id : party(*who)) {
         FightOrder o;
-        o.attack = true;
+        o.kind = FightOrder::Kind::Attack;
         o.creature = id;
         o.target = targets.size() == 1 ? targets[0] : targets[size_t(random()) % targets.size()];
         order(o);

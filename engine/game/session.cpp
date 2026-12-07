@@ -167,6 +167,7 @@ void GameSession::update(double dt) {
             script::CallContext ctx;
             ctx.creature = call.creature;
             interp_->run_function(call.function, ctx);
+            if (call.death) combat_->finish_death(call.creature);
         }
     }
     run_timers();

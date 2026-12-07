@@ -316,10 +316,8 @@ Stand 07.12.2026, Karte 3592. Selbst an der GOG-Exe gelesen (capstone), den Weg 
 
 ### Offen
 
-- Das Wiederaufstehen nach einer Todesfunktion, die Leben gibt (`SetHP` 52 ist nicht umgesetzt).
 - `05` an `SetOnKill` (135): der Typ ist nicht umgesetzt.
 - Die übrigen Wecker von `0x59F580` (Erzeugen, `SetNPCState`, Gruppenalarm, Anwerben): bei uns weckt nur das Umsehen.
-- `GroupGoto` (74), mit dem `tot1_1` die übrigen Räuber ins Lager schickt, und der Zeitgeber (`SetTimer`) in `tot1`.
 
 ## SetHP, Attack und SetGroupState
 
@@ -348,6 +346,29 @@ Karte 3651, an der GOG-Exe gelesen (capstone).
 - Die Seiten (`0x548FB0`, Seite 13 bei einem Paar ohne Feindschaft) gibt es nicht, nur Freund oder Feind des Helden.
 - Die Warteschlange im Animationsmodus: die Befehle wirken sofort.
 - `SetGroupState` `51` (Mitglieder vernichten) und die übrigen Tags; `SetNPCState` `0A` (Dialog nehmen) ohne `80`.
+
+## Wiederaufstehen und `GroupGoto`
+
+Karte 3603, an der GOG-Exe gelesen (capstone).
+
+### Belegt
+
+- Hat die Kreatur nach ihrer Todesfunktion Leben (`+0x4D8`), ruft die Exe `0x53E460` (`0x53E915`): KI-Zustand 0 und Leben gleich Höchstwert (`+0x4D4`). Der Anteil eines `SetHP` aus dieser Funktion zählt also nur als "mehr als 0".
+- `SetHP` hält danach eine Kreatur an, die Leben hat und nicht lebt (`0x54E6D0`); unter 2 Leben tut der Halt nichts (`0x54E70C`). So hebt `SetHP` aus jeder Funktion eine Leiche auf ihren Anteil.
+- `GroupGoto` (74, `0x49FC50`): `11` Gruppe, `04` Zelle oder `20` Weltpunkt, `7B`, `8A`. Das erste Mitglied geht zum Ort selbst, die Mitglieder 1 bis 4 um den gedrehten Versatz (20, 20) daneben, 5 bis 12 um (40, 40), die übrigen um (60, 60); der Winkel ist `rand() % 360`, mit Pi = 3,1415 (`0x890E18`), das Ergebnis wird abgeschnitten. Mit einer Zelle gilt das Stockwerk der Kreatur, mit einem Weltpunkt das seine.
+- Mit `7B` werden die Mitglieder in ein Raster aus drei Spalten um die Zelle gesetzt (`0x49FE70`), mit `8A` entsteht an ihnen ein Effekt (Objekt `0x358`).
+- Der Laufbefehl ist das Ereignis 4; es setzt den KI-Zustand 2 und ersetzt damit auch einen Kampf (`0x52F13D`).
+
+### Umsetzung
+
+- `Combat::finish_death` nach der Todesfunktion, noch im selben Bild: die Kreatur legt sich nie hin.
+- `GameScriptHost::group_goto` bricht den Kampf der Mitglieder ab und gibt jedem den Laufweg wie `NPC_Goto`.
+- Eigene Festlegung: wer auf einem Skriptweg ist, wird beim Umsehen des Helden nicht geweckt, sonst kehrten die Räuber sofort um. Ein Schlag des Helden beendet den Weg.
+- Tests `creature_functions_rise` und `creature_functions_group_goto`. Zwei weit entfernte Räuber enden wie bei `NPC_Goto` am Ende des gefundenen Teilwegs.
+
+### Offen
+
+- Der Effekt von `8A`.
 
 ## Widersprüche der Quellen und wie sie entschieden sind
 

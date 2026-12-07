@@ -206,12 +206,16 @@ public:
     // Nächste angreifbare lebende Kreatur bis radius Einheiten um den Helden, 0 wenn keine.
     uint32_t nearest_enemy(double radius) const;
 
-    // ---- Skriptbefehle (docs/module-script.md "SetHP, Attack und SetGroupState") ---------------------------------------------
-    // SetHP (52, 0x48E280): Leben auf percent des Höchstwerts, ohne Rest; Kennung 0 ist der Held. Eine Kreatur ohne
-    // Leben stirbt ohne Zutun des Helden (keine Beute, keine Erfahrung).
+    // ---- Skriptbefehle (docs/module-script.md "SetHP, Attack und SetGroupState")
+    // --------------------------------------------- SetHP (52, 0x48E280): Leben auf percent des Höchstwerts, ohne Rest;
+    // Kennung 0 ist der Held. Eine Kreatur ohne Leben stirbt ohne Zutun des Helden (keine Beute, keine Erfahrung).
     void script_health(uint32_t creature_id, int percent);
     // Attack (92, 0x4A2B40) ohne Kampfkunst: die Kreatur greift das Ziel an (0 der Held), das Ziel erfährt nichts.
     void script_attack(uint32_t attacker, uint32_t target);
+    // Ein Laufbefehl (GroupGoto) beendet den Kampf der Kreatur.
+    void script_break_off(uint32_t creature_id);
+    // Nach der Todesfunktion: hat die Kreatur wieder Leben, steht sie mit vollem auf (0x53E915, 0x53E460).
+    void finish_death(uint32_t creature_id);
 
     // Erfahrung über HeroCharacter::add_experience, mit Ereignis und Zählung beim Stufenaufstieg.
     void add_experience(uint32_t xp);
@@ -232,6 +236,7 @@ public:
     struct ScriptCall {
         uint32_t creature = 0;
         std::string function;
+        bool death = false;  // Todesfunktion: danach finish_death
     };
     std::vector<ScriptCall> take_script_calls();
     std::vector<CombatEvent> take_events();
@@ -285,6 +290,8 @@ private:
     void strike_creature(Creature& c, CreatureFight& f);
     // Gegner aufgeben: die eigene KI übernimmt wieder.
     void stand_down(Creature& c, CreatureFight& f);
+    // Eine Leiche mit Leben steht auf, wo sie liegt.
+    void rise(Creature& c, CreatureFight& f);
     void kill(Creature& c, CreatureFight& f, bool by_hero);
     void reward(Creature& c, const CreatureFight& f, const CreatureRecord& rec);
     bool holds_weapon(uint32_t type) const;

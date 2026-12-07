@@ -127,6 +127,8 @@ public:
     void remove_object(const std::string& name, const script::CallContext& ctx) override;
     void teleport(const std::string& who, const script::ScriptPosition& to, const script::CallContext& ctx) override;
     void npc_goto(const std::string& who, const script::ScriptPosition& to, const script::CallContext& ctx) override;
+    void group_goto(int32_t group, const script::ScriptPosition& to, bool jump,
+                    const script::CallContext& ctx) override;
     void give_experience(int32_t amount, const script::CallContext& ctx) override;
     void give_gold(int32_t amount, const script::CallContext& ctx) override;
     void play_sound(const std::string& name, const script::CallContext& ctx) override;
@@ -183,9 +185,10 @@ private:
     void apply_state(Creature& c, const script::Record& r, bool one);
     void set_hp(const script::Record& r, const script::CallContext& ctx);
     bool attack(const script::Record& r);
-    // Befehl an den Kampf: SetHP (percent) oder Attack (target); Kennung 0 ist der Held.
+    // Befehl an den Kampf: SetHP (percent), Attack (target) oder Abbruch für einen Laufbefehl; Kennung 0 ist der Held.
     struct FightOrder {
-        bool attack = false;
+        enum class Kind : uint8_t { Health, Attack, BreakOff };
+        Kind kind = Kind::Health;
         uint32_t creature = 0, target = 0;
         int percent = 0;
     };

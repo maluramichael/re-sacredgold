@@ -207,3 +207,88 @@ SACRED_TEST_DATA(creature_functions_saved) {
     c.kill(ids[1]);
     check(c.var("09gruppe") == 2, "und die Quest zählt weiter");
 }
+
+// Karte 3603: mit der Magierin (tot1_1) schickt GroupGoto die übrigen Räuber ins Lager bei (3202, 2475), auch aus
+// dem Kampf.
+SACRED_TEST_DATA(creature_functions_group_goto) {
+    const double gx = game::cell_center_units(3202), gy = game::cell_center_units(2475);
+    {
+        // Die Ziele: das erste Mitglied am Ort, die anderen höchstens (60, 60) gedreht daneben.
+        Abbey a(game_dir);
+        a.accept();
+        a.s->interpreter().run_function("tot1_1");
+        const std::vector<uint32_t> ids = a.raiders();
+        for (size_t i = 0; i < ids.size(); ++i) {
+            const game::Creature* c = a.creature(ids[i]);
+            const double off = std::hypot(c->goto_x - gx, c->goto_y - gy);
+            check(c->goto_pending && off <= (i == 0  ? 0.01
+                                             : i < 5 ? 29.0
+                                                     : 57.0),
+                  "Ziel von Mitglied " + std::to_string(i) + ": " + std::to_string(off));
+        }
+    }
+    Abbey a(game_dir);
+    uint32_t mage = 0;
+    std::vector<uint32_t> others;
+    for (const uint32_t id : a.raiders()) {
+        if (a.creature(id)->death_function == "tot1_1")
+            mage = id;
+        else
+            others.push_back(id);
+    }
+    check(mage != 0 && others.size() == 6, "die Magierin und sechs weitere");
+    if (!mage || others.size() != 6) return;
+    a.accept();
+    a.kill(mage);
+    std::vector<double> before;
+    for (const uint32_t id : others) {
+        const game::Creature* c = a.creature(id);
+        const game::CreatureFight* f = a.s->combat().fight(id);
+        before.push_back(std::hypot(c->x - gx, c->y - gy));
+        check(!c->fighting && c->scripted && (!f || f->phase == game::CreatureFight::Phase::Idle),
+              "unterwegs, kein Kampf");
+    }
+    a.run(20);
+    int there = 0, nearer = 0;
+    for (size_t i = 0; i < others.size(); ++i) {
+        const game::Creature* c = a.creature(others[i]);
+        const double d = std::hypot(c->x - gx, c->y - gy);
+        there += d < 100.0;
+        nearer += d < before[i];
+    }
+    // Wer weit weg stand, endet wie bei NPC_Goto am Ende des gefundenen Teilwegs.
+    check(nearer == 6 && there >= 4,
+          "ins Lager: " + std::to_string(there) + " angekommen, " + std::to_string(nearer) + " näher");
+}
+
+// Karte 3603: gibt die Todesfunktion Leben (tot2203: SetHP 50), steht die Kreatur mit vollem Leben wieder auf.
+// Außerhalb einer Todesfunktion hebt SetHP eine Leiche auf seinen Anteil.
+SACRED_TEST_DATA(creature_functions_rise) {
+    Abbey a(game_dir);
+    a.s->interpreter().run_function("Region22Init");
+    a.s->interpreter().trigger_quest(2203);
+    a.s->interpreter().set_var("2203", 1);
+    game::Creature* t = a.s->population().find_creature("res:17260");
+    check(t != nullptr, "die Kreatur aus Quest 2203");
+    if (!t) return;
+    const uint32_t id = t->id;
+    t->death_function = "tot2203";
+    a.hero_to(t->x + 3 * game::kCellUnits, t->y);
+    game::Combat& cb = a.s->combat();
+    cb.script_health(id, 0);
+    check(a.creature(id)->dead, "SetHP 0 tötet");
+    a.run(kDt);
+    const game::CreatureFight* f = cb.fight(id);
+    check(f && !a.creature(id)->dead && f->phase == game::CreatureFight::Phase::Idle &&
+              cb.pose(id).action == game::FightPose::Action::None,
+          "sie steht wieder, ohne gelegen zu haben");
+    check(f && f->health == f->block.max_health, "mit vollem Leben, nicht mit den 50 % des SetHP");
+    check(a.creature(id)->dialog_name == "ziel2203", "und redet");
+
+    cb.script_health(id, 0);
+    a.run(1);
+    check(a.creature(id)->dead, "ohne Todesfunktion bleibt sie liegen");
+    cb.script_health(id, 30);
+    check(!a.creature(id)->dead && cb.fight(id)->health == cb.fight(id)->block.max_health * 30 / 100,
+          "SetHP 30 hebt die Leiche auf 30 %");
+}
