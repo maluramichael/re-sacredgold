@@ -22,6 +22,7 @@
 #include "hud/hud.h"
 #include "hud/hud_images.h"
 #include "hud/item_pictures.h"
+#include "interact/interaction.h"
 #include "model/mdl.h"
 #include "model/render.h"
 #include "scene/actor_scene.h"
@@ -48,8 +49,26 @@ SACRED_TEST_DATA(scene_chapel_vs_oracle) {
     game::SessionConfig cfg;  // Seraphim, Ancaria, wie ein neues Spiel
     cfg.exe_path_search = true;
     game::GameSession s(vfs, cfg);
+    interact::Interaction in(s);
     s.load_all();
-    for (int i = 0; i < 30; ++i) s.update(1.0 / 60.0);
+    // Die drei Fenster am Start schließen wie im Orakel (erster Knopf), dazwischen läuft das Spiel weiter.
+    for (int i = 0; i < 240; ++i) {
+        if (in.window_open() && i % 30 == 29) in.choose(0);
+        if (!in.paused()) s.update(1.0 / 60.0);
+        in.update(1.0 / 60.0);
+    }
+    check(!in.window_open(), "Startfenster geschlossen");
+    double tx = 0, ty = 0;
+    check(in.compass_target(tx, ty), "die erste Hauptquest hat ein Kompassziel");
+    // Die Novizin (Typ 679) steht am Prüfpunkt im Original bei (173796, 135156), aus dem Speicher gelesen; bei uns läuft
+    // sie noch an ein anderes Ziel. Für die Kompassnadel (neueste Hauptquest) wird sie dorthin gesetzt.
+    bool novice = false;
+    for (game::Creature& c : s.population().creatures())
+        if (c.type == 679) {
+            s.brain().place(c, 173796, 135156, 1);
+            novice = true;
+        }
+    check(novice, "Novizin der ersten Quest vorhanden");
 
     WorldData world(vfs);
     SoftRenderer soft(1024, 768);
@@ -102,18 +121,22 @@ SACRED_TEST_DATA(scene_chapel_vs_oracle) {
         scene.render(v, 0.0, objects);
         ui.begin(&soft, UiScale(), UiInput());
         soft.set_filter(TextureFilter::Linear);
+        double gx = 0, gy = 0;
+        if (in.compass_target(gx, gy)) hud.set_compass(gx - h.x, gy - h.y);
         hud.draw(ui, s.character(), 480.0);
         soft.end_frame(&got);
     }
     check(got.width == want.width && got.height == want.height, "beide 1024 x 768");
     if (got.width != want.width || got.height != want.height) return;
 
-    // Anteil der Pixel, die in einem Kanal um mehr als 24 abweichen, je Bereich in Promille. Ausgenommen sind die
-    // Truhe, die Novizin samt Zeichen und die Kompassnadel. Die Schwellen liegen knapp über dem Gemessenen.
+    // Anteil der Pixel, die in einem Kanal um mehr als 24 abweichen, je Bereich in Promille. Die Bereiche lassen die
+    // Truhe (Deckel) und die Novizin samt Zeichen aus (sie läuft bei uns noch). Die Schwellen liegen knapp über dem
+    // Gemessenen.
     struct Area {
         const char* name;
         int x0, y0, x1, y1;
         int limit;  // Promille
+        int step = 24;  // ab diesem Unterschied in einem Kanal zählt ein Pixel
     };
     const Area areas[] = {
         {"Regale links", 0, 0, 280, 200, 10},          {"Rückwand", 300, 40, 700, 140, 20},
@@ -121,6 +144,7 @@ SACRED_TEST_DATA(scene_chapel_vs_oracle) {
         {"Pflaster rechts", 975, 150, 1024, 640, 30},  {"Held mit Schattenpunkten", 475, 245, 550, 400, 120},
         {"Bildnis", 930, 20, 1015, 135, 80},           {"Trankgürtel", 468, 652, 560, 678, 30},
         {"Knopf Inventar", 400, 708, 428, 734, 80},    {"Kunstplatz", 645, 695, 695, 745, 30},
+        {"Waffenplatz", 330, 690, 392, 756, 90},       {"Kompassnadel", 494, 686, 530, 734, 150, 64},
     };
     for (const Area& a : areas) {
         int bad = 0, total = 0;
@@ -130,7 +154,7 @@ SACRED_TEST_DATA(scene_chapel_vs_oracle) {
                 int d = 0;
                 for (int k = 0; k < 24; k += 8) d = (std::max)(d, std::abs(int((p >> k) & 0xff) - int((q >> k) & 0xff)));
                 ++total;
-                bad += d > 24 ? 1 : 0;
+                bad += d > a.step ? 1 : 0;
             }
         const int permille = bad * 1000 / total;
         check(permille <= a.limit, std::string(a.name) + ": " + std::to_string(permille) + " von 1000 Pixeln weichen ab (höchstens " +

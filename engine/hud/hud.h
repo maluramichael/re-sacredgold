@@ -55,6 +55,8 @@ public:
     Hud() = default;
     void set_images(const HudImages* img) { images_ = img; }
     void set_pictures(ItemPictures* p) { pictures_ = p; }
+    // Richtung zum Questziel in Welteinheiten (Ziel minus Held); ohne Ziel (0, 0): die Nadel zeigt nach oben.
+    void set_compass(double dx, double dy) { compass_dx_ = dx, compass_dy_ = dy; }
 
     bool inventory_open() const { return inventory_; }
     bool character_open() const { return stats_; }
@@ -85,9 +87,12 @@ private:
     void draw_stats(Ui& ui, game::HeroCharacter& hero);
     void draw_tooltip(Ui& ui, game::HeroCharacter& hero);
     void draw_item(Ui& ui, uint32_t type, int cw, int ch, const RectF& dst, Anchor a, uint32_t tint = 0xffffffffu);
+    // Gegenstand im Waffenplatz der Leiste, im Maßstab des Originals über den Rand hinaus; shift in x.
+    void draw_slot_item(Ui& ui, const game::HeroCharacter& hero, uint32_t type, const RectF& slot, float shift);
     void drink(game::HeroCharacter& hero, int kind, HudFrame& out);
 
     const HudImages* images_ = nullptr;
+    double compass_dx_ = 0, compass_dy_ = 0;
     ItemPictures* pictures_ = nullptr;
     bool inventory_ = false;
     bool stats_ = false;

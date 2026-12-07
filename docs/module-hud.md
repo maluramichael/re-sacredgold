@@ -93,7 +93,8 @@ Alle Lagen in virtuellen Pixeln der 1024 x 768-Fläche, dort deckungsgleich mit 
 | Scheibe | Viereck ±27,5 gedreht um Minuten · 0,004363323, als Ellipse 110 x 55 um (513, 710,5), Runenring darüber ungedreht | interface.md; Uhr: Start 12:00, 24 Spielsekunden je Sekunde (eigene Festlegung, eine Spieluhr gibt es noch nicht) |
 | Knöpfe | Inventar (399, 705), Optionen (434, 729), Karte (558, 729), Buch (594, 705) zu 34 x 34; Einsammeln (496, 743) 36 x 26; gedrückt das Bild darunter | interface.md, gemessen |
 | Gürtel | (435, 667), (465, 653), (497, 649), (530, 653), (560, 667), 32 x 32 | interface.md, gemessen |
-| Kompassnadel 101 | dreht um (512, 710) | interface.md; hier ohne Marke nach oben |
+| Kompassnadel 101 | dreht um (512, 710) zur neuesten offenen Hauptquest: φ = atan2(dx − dy, −(dx + dy)) mit der Richtung vom Helden zum Ziel in Welteinheiten | interface.md "The compass" (`0x6E3F70`), am Start gegen das Orakel (Novizin, Nadel deckungsgleich) |
+| "+" der Boni | Bild 110 bei (1000, 34), 16 x 16 | interface.md, im Orakel am Start zu sehen; seine Liste fehlt |
 | Mausfläche der Leiste | x 384 - 80 n bis 640 + 80 n, y 676 bis 768 | interface.md |
 | Lebensring | (932, 16), 96 x 108; grau 42 über die oberen g = floor(97 (1 - f) + 11) Zeilen, darunter rot 41 | interface.md, gemessen; Test |
 | Bildnis | (941, 34), 64 x 71 auf 64 x 74 gestreckt; 1255 Seraphim, 1257 Gladiator, 1256 Kampfmagier, 1260 Dunkelelf, 1261 Waldelfe, 1259 Vampirin, 1438 Zwerg, 1437 Dämonin | interface.md (`0x435D30`); Bildnummern selbst in der Tabelle geprüft |
@@ -109,7 +110,9 @@ Tasten: I öffnet und schließt Inventar, Ausrüstung und Statistik zusammen (in
 
 ## Bilder der Gegenstände
 
-Jeder Gegenstand wird aus seinem Modell gerendert (`Items.pak +0x37` in `models.pak`), gedreht nach den Inventarwerten seines Weapon.pak-Satzes (`+0x04`, `+0x08`, `-(+0x0C)`, Reihenfolge X, Y, Z wie `0x434270` in inventory.md), mit dem Software-Rasterer von `engine/model` in ein Bild von w x h Zellen bei der Pixelgröße der Zelle auf dem Schirm, einmal je Typ und Größe, höchstens acht neue je Bild. Abweichungen (eigene Festlegung): eingepasst statt Maßstab 1 und Verschiebung `+0x10`/`+0x18`; sehr ferne Perspektive statt orthografisch; der rechtshändige Rasterer blickt von +Y, das Bild wird gespiegelt, damit X wie im Original nach rechts zeigt. Belegt (`hud_item_pictures`): Klinge 7901, Trank 5171, Fackel 5633, Rüstung 4004, Zweihänder 1726 haben sichtbare, nicht schwarze Bilder. Im Waffenplatz der Leiste steht das Bild der Waffe hochkant über dem Orb (das Original zeichnet dort das Modell, das Schwert der Seraphim reicht von 690 bis 755).
+Jeder Gegenstand wird aus seinem Modell gerendert (`Items.pak +0x37` in `models.pak`), gedreht nach den Inventarwerten seines Weapon.pak-Satzes (`+0x04`, `+0x08`, `-(+0x0C)`, Reihenfolge X, Y, Z wie `0x434270` in inventory.md), mit dem Software-Rasterer von `engine/model` in ein Bild von w x h Zellen bei der Pixelgröße der Zelle auf dem Schirm, einmal je Typ und Größe, höchstens acht neue je Bild. Abweichungen (eigene Festlegung): eingepasst statt Maßstab 1 und Verschiebung `+0x10`/`+0x18`; sehr ferne Perspektive statt orthografisch; der rechtshändige Rasterer blickt von +Y, das Bild wird gespiegelt, damit X wie im Original nach rechts zeigt. Belegt (`hud_item_pictures`): Klinge 7901, Trank 5171, Fackel 5633, Rüstung 4004, Zweihänder 1726 haben sichtbare, nicht schwarze Bilder.
+
+**Waffenplatz der Leiste** (06.12.2026, Karte 3413): wie das Original (`0x6E29E0` über `0x40E9C0`) orthografisch im Maßstab des Satzes, unbeleuchtet (`0x40EFEC`), der Ursprung des Modells bei Ecke des Platzes + (Zellen · 16 − Byte `+0x14`/`+0x15` + 2 bzw. 5) (`0x434480`), zwei Waffen 8 Pixel auseinander. Der Rahmen der Modelle spiegelt die y-Achse der Dateien: die Drehungen um X und Z laufen fürs Bild andersherum, Blick von -Y. Belegt am Schwert der Seraphim im Orakel (`s6-gog`). Die Bilder im Rucksack laufen noch den alten Weg und dürften deshalb kopfstehen (S10, ungeprüft).
 
 ## Tests (`tests/test_hud.cpp`)
 
@@ -165,10 +168,10 @@ Quellen, nur angesehen, nicht im Repo: das deutsche Let's Play https://www.youtu
 - Keine Lebens- und Manakugel: Sacred hat kein Mana, das Leben zeigt der Ring um das Bildnis (interface.md). Die Engine folgt dem Original.
 - Taste C für das Statistikfenster allein (eigene Ergänzung).
 - Gehaltener Gegenstand geht beim Schließen und beim Klick in die Welt zurück in den Rucksack (bis es abgelegte Gegenstände gibt).
-- Waffensätze: nur Satz 1, er hält die Hände 12 und 13; Gegenstandsbild statt Modell im Orb.
-- Gegenstandsbilder eingepasst, nicht im Maßstab des Originals.
+- Waffensätze: nur Satz 1, er hält die Hände 12 und 13.
+- Gegenstandsbilder im Rucksack und in der Ausrüstung eingepasst, nicht im Maßstab des Originals.
 - Kunstplatz zeigt die erste Kunst der Vorlage, ohne Regeneration und ohne Brennen.
-- Kompassnadel ohne Questziel, keine Pins, kein Sonar; die Uhr der Scheibe beginnt um 12:00.
+- Kompass nur mit der Nadel: keine Pins der Nebenquests, kein Sonar, nicht der Weg über Verlieseingänge.
 - Kein Schein unter der Maus (49 additive Kopien), kein Funkeln, kein Alarm bei niedrigem Leben (nur ein hellerer roter Teil unter einem Viertel).
 - Verankerung je Gruppe an den Schirmrändern (eigene Festlegung für breite Schirme; das Original kennt nur 1024 x 768).
 

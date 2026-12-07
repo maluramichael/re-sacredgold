@@ -109,6 +109,64 @@ bool ItemPictures::render(uint32_t type, int width, int height, Image& out) cons
     }
 }
 
+bool ItemPictures::render_slot(uint32_t type, float px_per_unit, Image& out) const {
+    if (type >= gd_.items.size() || px_per_unit <= 0) return false;
+    const std::string name = gd_.items[type].name();
+    const int entry = name.empty() ? -1 : models_.find(name);
+    if (entry < 0) return false;
+    try {
+        const MdlEntry& e = models_.entry(uint32_t(entry));
+        const std::vector<uint8_t> data = models_.read_grn(uint32_t(entry));
+        if (data.empty()) return false;
+        ModelInstance inst(parse_grn(ByteView(data.data(), data.size())), e.scale[0]);
+        inst.update(0);
+        const WeaponRecord* w = gd_.weapons.find(type);
+        // 0x434270: Maßstab +0x00, Drehungen, Verschiebung +0x10 (x) und +0x18 (z); Maßstab 0 lässt das Modell, wie es ist.
+        const bool turned = w && w->preview_scale != 0;
+        // Der Rahmen der Modelle spiegelt die y-Achse der Dateien: die Drehungen um X und Z laufen fürs Bild
+        // andersherum, und der Betrachter steht bei -Y (X nach rechts, ohne Spiegeln). Belegt am Schwert der Seraphim
+        // im Orakel (Spitze oben).
+        const Rot rot = turned ? preview_rotation(-w->preview_rotation[0], w->preview_rotation[1], -w->preview_rotation[2])
+                               : preview_rotation(0, 0, 0);
+        const float scale = turned ? w->preview_scale : 1.0f;
+        const float tx = turned ? w->preview_offset[0] : 0.0f, tz = turned ? w->preview_offset[2] : 0.0f;
+        const int width = int(float(kSlotWidth) * px_per_unit + 0.5f), height = int(float(kSlotHeight) * px_per_unit + 0.5f);
+        // Bildmitte = Ursprung. Gesucht ist der Punkt des gedrehten Modells, der in der Bildmitte liegt.
+        const Vec3 center{-tx / scale, 0.0f, -tz / scale};
+        const float half = float(kSlotHeight) * 0.5f / scale;
+        const float dist = half * 60.0f;
+        Camera cam;
+        cam.eye = rot.apply_t(center - Vec3{0, dist, 0});
+        cam.target = rot.apply_t(center);
+        cam.up = rot.apply_t(Vec3{0, 0, 1});
+        cam.fov_y = 2.0f * std::atan(half / dist);
+        cam.near_z = std::max(0.01f, dist - half * 4.0f);
+        RenderTarget rt(width, height);
+        rt.clear(0x00000000u);
+        DrawOptions opt;
+        opt.lighting = false;  // Gegenstände der Oberfläche sind unbeleuchtet (0x40EFEC)
+        if (inst.draw(rt, cam, textures_, opt).pixels == 0) return false;
+        out = rt.color;
+        return true;
+    } catch (const std::exception& ex) {
+        log_line("Oberfläche: Bild für Typ %u (%s): %s", type, name.c_str(), ex.what());
+        return false;
+    }
+}
+
+TextureId ItemPictures::slot(Renderer& r, uint32_t type, float px_per_unit, int* budget) {
+    const auto key = std::make_pair(type, int(px_per_unit * 100.0f + 0.5f));
+    auto it = slots_.find(key);
+    if (it != slots_.end()) return it->second;
+    if (budget && *budget <= 0) return 0;
+    if (budget) --*budget;
+    Image img;
+    TextureId tex = 0;
+    if (render_slot(type, px_per_unit, img)) tex = r.create_texture(img);
+    slots_[key] = tex;
+    return tex;
+}
+
 TextureId ItemPictures::get(Renderer& r, uint32_t type, int cells_w, int cells_h, float cell_px, int* budget) {
     const int px = std::clamp(int(cell_px + 0.5f), 8, 96);
     const auto key = std::make_pair(type, px);
@@ -127,6 +185,9 @@ void ItemPictures::clear(Renderer& r) {
     for (auto& kv : cache_)
         if (kv.second) r.destroy_texture(kv.second);
     cache_.clear();
+    for (auto& kv : slots_)
+        if (kv.second) r.destroy_texture(kv.second);
+    slots_.clear();
 }
 
 }  // namespace sacred::hud

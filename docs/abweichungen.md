@@ -36,7 +36,7 @@ Entscheidung(06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, W
 
 **Sieht anders aus als im Original**
 - Der Held trägt seine Ausrüstung seit 06.12.2026 (module-model), steht aber auch bewaffnet in der Haltung ohne Waffe; Kreaturen und andere Spieler tragen nichts. In der Heldenwahl sind die dunklen Farben noch zu schwach.
-- Schatten der Figuren seit 06.12.2026 (module-game); Kompass ohne Questziel, am Bildnis fehlt der Knopf "+", im Waffenplatz ein kleineres, beleuchtetes Bild statt des Modells im Maßstab (S6).
+- Schatten der Figuren seit 06.12.2026 (module-game); Novizin am Start läuft zu einem anderen Ziel als im Original (dort bleibt sie bei Zelle 3238,2518 stehen), Kompass ohne Pins und Sonar (S6).
 - Bäume vor dem Helden werden nicht ausgeblendet.
 - 26 Modelle mit eingebetteten Bink-Texturen (u. a. Zombies, Bürgerinnen, Bauern) erscheinen untexturiert.
 - Gegenstände am Boden liegen sofort (kein Wurfbogen) und funkeln nicht; ihr Namensschild steht immer da.
@@ -45,7 +45,7 @@ Entscheidung(06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, W
 - Dialogfenster ohne Bildnis und ohne die Randbilder des Originals; Skriptmeldungen als Zeile oben statt Sprechblase.
 - Optionen: Werte der Kästen werden nur gespeichert, ohne Wirkung im Spiel; kein Klickton.
 - Ladebild beim neuen Spiel noch ohne Schrittnamen (S5); Bild, Balken und Zierstücke stimmen seit S1 (06.12.2026).
-- Kein Schein unter der Maus, kein Funkeln, kein Alarm bei niedrigem Leben; Kompass ohne Questziel, Uhr beginnt immer um 12:00.
+- Kein Schein unter der Maus, kein Funkeln, kein Alarm bei niedrigem Leben.
 - Animationen werden nicht überblendet, Treffer ersetzt die laufende Bewegung.
 
 **Verhält sich anders**

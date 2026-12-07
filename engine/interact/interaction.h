@@ -141,12 +141,22 @@ public:
     // macht aus <n> Zeilenumbrüche und lässt nur Farbmarken für einzelne Wörter stehen.
     std::string text(const std::string& key) const;
     std::string display_text(const std::string& key) const;
+    // Derselbe Text in Abschnitten gleicher Farbe: "<color=AARRGGBB>" färbt alles Folgende (belegt am ersten Fenster:
+    // Überschrift weiß, nach der Marke gelb), color 0 ist die Vorgabe des Fensters.
+    struct TextRun {
+        std::string text;
+        uint32_t color = 0;
+    };
+    std::vector<TextRun> display_runs(const std::string& key) const;
     std::string creature_name(const game::Creature& c) const;
     std::string object_name(const game::WorldObject& o) const;
     std::string item_name(const LootItem& it) const;
 
     const std::deque<InfoLine>& info_lines() const { return info_; }
     const QuestJournal& journal() const { return journal_; }
+    // Ziel der Kompassnadel in Welteinheiten: das der neuesten Hauptquest (Nummer unter 100), solange sie offen ist
+    // (interface.md "The markers", 0x4A5980, Marke 0). false ohne Ziel.
+    bool compass_target(double& ux, double& uy) const;
     const TriggerSet& triggers() const { return triggers_; }
     TriggerSet& triggers() { return triggers_; }
     const std::set<int32_t>& teleporters() const { return teleporters_; }

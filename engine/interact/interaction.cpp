@@ -96,25 +96,35 @@ std::string Interaction::text(const std::string& key) const {
 }
 
 std::string Interaction::display_text(const std::string& key) const {
-    // <n> bricht die Zeile (OpenSacred "In opensacred-game": "their <n> breaking their lines"); Farbmarken
-    // einzelner Wörter (<colorw=...>) kennt der Textmaler, die übrigen Marken (<color=...>, <colorl=...>) fallen weg.
-    const std::string s = text(key);
     std::string out;
+    for (const TextRun& r : display_runs(key)) out += r.text;
+    return out;
+}
+
+std::vector<Interaction::TextRun> Interaction::display_runs(const std::string& key) const {
+    // <n> bricht die Zeile (OpenSacred "In opensacred-game": "their <n> breaking their lines"); Farbmarken
+    // einzelner Wörter (<colorw=...>) kennt der Textmaler, "<color=...>" beginnt einen neuen Abschnitt, die übrigen
+    // Marken (<colorl=...>) fallen weg.
+    const std::string s = text(key);
+    std::vector<TextRun> runs(1);
     for (size_t i = 0; i < s.size();) {
         if (s[i] == '<') {
             const size_t e = s.find('>', i);
             if (e != std::string::npos) {
                 const std::string tag = lower(s.substr(i + 1, e - i - 1));
-                if (tag == "n" || tag == "br") out += '\n';
-                else if (tag.compare(0, 7, "colorw=") == 0) out += s.substr(i, e - i + 1);
+                if (tag == "n" || tag == "br") runs.back().text += '\n';
+                else if (tag.compare(0, 7, "colorw=") == 0) runs.back().text += s.substr(i, e - i + 1);
+                else if (tag.compare(0, 6, "color=") == 0) {
+                    runs.push_back(TextRun{std::string(), uint32_t(std::strtoul(tag.c_str() + 6, nullptr, 16))});
+                }
                 i = e + 1;
                 continue;
             }
         }
-        if (s[i] != '\r') out += s[i];
+        if (s[i] != '\r') runs.back().text += s[i];
         ++i;
     }
-    return out;
+    return runs;
 }
 
 std::string Interaction::creature_name(const game::Creature& c) const {
@@ -967,6 +977,25 @@ void Interaction::update(double dt) {
         sync_timer_ = 0.5;
         sync_poses();
     }
+}
+
+bool Interaction::compass_target(double& ux, double& uy) const {
+    const QuestRecord* main = nullptr;
+    for (const QuestRecord* q : journal_.accepted())
+        if (q->id > 0 && q->id < 100) main = q;
+    if (!main || main->state != QuestState::Open) return false;
+    if (main->goal.cell) {
+        ux = game::cell_center_units(main->goal.x);
+        uy = game::cell_center_units(main->goal.y);
+        return true;
+    }
+    if (main->goal.object.empty()) return false;
+    if (const game::Creature* c = s_.population().find_creature(main->goal.object)) {
+        ux = c->x;
+        uy = c->y;
+        return true;
+    }
+    return false;
 }
 
 }  // namespace sacred::interact

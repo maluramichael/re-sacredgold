@@ -900,6 +900,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (s.has_character()) {
             game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
             r_->set_filter(TextureFilter::Linear);
+            double gx = 0, gy = 0;  // Kompass: Ziel der neuesten Hauptquest
+            if (interact_ && interact_->compass_target(gx, gy)) hud_.set_compass(gx - hero.x, gy - hero.y);
+            else hud_.set_compass(0, 0);
             hud_.draw(*game_ui_, s.character(), day_minutes);
         }
         if (interact_ && flow_.state() == State::Playing) {

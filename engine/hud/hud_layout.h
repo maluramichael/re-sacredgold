@@ -61,6 +61,7 @@ const RectF kPortrait{941, 34, 64, 74};    // 64 x 71 auf 64 x 74 gestreckt
 const RectF kExpFrame{940, 122, 73, 10};   // Bild 66
 const RectF kExpFill{940, 124, 73, 6};     // Bild 67, Breite floor(73 e)
 const RectF kPointsPlus{898, 10, 34, 34};  // Bild 81
+const RectF kBonusPlus{1000, 34, 16, 16};  // Bild 110
 // Zeilen des grauen Rings über dem roten: g = floor((108 - 11)(1 - f) + 11), f Anteil des Lebens.
 int ring_grey_rows(float health_share);
 // Breite der Erfahrungsfüllung: floor(73 e), e Anteil der Stufe.

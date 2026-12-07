@@ -37,6 +37,14 @@ public:
     // Rendert den Typ in ein Bild w x h Pixel (Alpha 0 um das Modell). false, wenn es kein Modell gibt.
     bool render(uint32_t type, int width, int height, Image& out) const;
 
+    // Der Gegenstand wie im Waffenplatz der Leiste (0x6E29E0 über 0x40E9C0): orthografisch, ein Modellmaß mal
+    // Maßstab des Satzes je virtuellem Pixel, unbeleuchtet, der Ursprung des Modells in der Mitte des Bildes
+    // (kSlotWidth x kSlotHeight virtuelle Pixel, mal px_per_unit). false ohne Modell.
+    static constexpr int kSlotWidth = 128, kSlotHeight = 192;
+    bool render_slot(uint32_t type, float px_per_unit, Image& out) const;
+    // Textur dazu, beim ersten Mal gerendert (wie get); 0 ohne Modell oder bei erschöpftem Budget.
+    TextureId slot(Renderer& r, uint32_t type, float px_per_unit, int* budget);
+
     // Textur des Typs für ein Rechteck aus w x h Zellen bei cell_px Pixeln je Zelle (gerundet, höchstens 96);
     // beim ersten Mal gerendert. budget zählt neue Bilder je Bild herunter (nichts Neues, wenn 0). 0, wenn es
     // kein Modell gibt oder das Budget erschöpft ist.
@@ -49,6 +57,7 @@ private:
     TextureLookup& textures_;
     const GameData& gd_;
     std::map<std::pair<uint32_t, int>, TextureId> cache_;  // (Typ, Pixel je Zelle) -> Textur, 0 kein Modell
+    std::map<std::pair<uint32_t, int>, TextureId> slots_;  // (Typ, Pixel je Einheit in Hundertsteln)
 };
 
 }  // namespace sacred::hud

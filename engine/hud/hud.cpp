@@ -312,6 +312,25 @@ void Hud::draw_item(Ui& ui, uint32_t type, int cw, int ch, const RectF& dst, Anc
     ui.renderer()->draw_sprite(tex, RectI{0, 0, tw, th}, ui.scale().place(r, a), tint, BlendMode::Alpha);
 }
 
+void Hud::draw_slot_item(Ui& ui, const game::HeroCharacter& hero, uint32_t type, const RectF& slot, float shift) {
+    if (!pictures_ || !ui.renderer()) return;
+    const float s = ui.scale().scale;
+    const TextureId tex = pictures_->slot(*ui.renderer(), type, s, &picture_budget_);
+    if (!tex) return;
+    // Ursprung des Modells (0x434480): Ecke des Platzes plus Zellen mal 16 minus die Bytes +0x14, +0x15 des
+    // Weapon.pak-Satzes, dazu (2, 5).
+    float x = slot.x + slot.w * 0.5f, y = slot.y + slot.h * 0.5f;
+    if (const WeaponRecord* w = hero.data().weapons.find(type)) {
+        x = slot.x + float(w->width) * 16.0f - float(int8_t(w->raw[0x14])) + 2.0f;
+        y = slot.y + float(w->height) * 16.0f - float(int8_t(w->raw[0x15])) + 5.0f;
+    }
+    const RectF r{x + shift - float(ItemPictures::kSlotWidth) * 0.5f, y - float(ItemPictures::kSlotHeight) * 0.5f,
+                  float(ItemPictures::kSlotWidth), float(ItemPictures::kSlotHeight)};
+    int tw = 0, th = 0;
+    ui.renderer()->texture_size(tex, tw, th);
+    ui.renderer()->draw_sprite(tex, RectI{0, 0, tw, th}, ui.scale().place(r, kBarA), 0xffffffffu, BlendMode::Alpha);
+}
+
 void Hud::draw_bar(Ui& ui, game::HeroCharacter& hero, double day_minutes) {
     const HudImages& img = *images_;
     const int n = bar_slots(hero.level());
@@ -346,21 +365,21 @@ void Hud::draw_bar(Ui& ui, game::HeroCharacter& hero, double day_minutes) {
         else draw_piece(ui, img, i == 0 ? 479 : 635, r, kBarA);
         draw_piece(ui, img, i == 0 ? 103 : 102, r, kBarA);
     }
-    // 4. Waffenplätze links: Satz 1 gewählt (Hände 12 und 13), Bild der Gegenstände statt der 3D-Modelle im Orb.
+    // 4. Waffenplätze links: Satz 1 gewählt (Hände 12 und 13), darin die Modelle der beiden Gegenstände (0x6E29E0).
     for (int i = 0; i < n; ++i) {
         const RectF r = weapon_slot(i, n);
         draw_piece(ui, img, i == 0 ? 515 : 635, r, kBarA);
         draw_piece(ui, img, i == 0 ? 103 : 102, r, kBarA);
         if (i != 0) continue;
-        for (int hand : {rules::kLeftHand, rules::kRightHand}) {
-            const game::InventoryItem* it = inv.item(inv.equipped(hand));
-            if (!it) continue;
-            // Hochkant über den Orb (das Schwert der Seraphim reicht im Original von 690 bis 755).
-            const float h = 66, w = h * float(it->size.width) / float(it->size.height);
-            const float dx = hand == rules::kLeftHand ? 8.0f : -8.0f;
-            draw_item(ui, it->type, it->size.width, it->size.height,
-                      RectF{r.x + (r.w - w) * 0.5f + (inv.equipped(rules::kLeftHand) ? dx : 0), r.y - 1, w, h}, kBarA);
-        }
+        // Zwei Waffen (Kategorie 5, 0x427A40) rücken 8 Pixel auseinander, die linke zuerst.
+        const game::InventoryItem* hands[2] = {inv.item(inv.equipped(rules::kLeftHand)),
+                                               inv.item(inv.equipped(rules::kRightHand))};
+        const auto weapon = [&](const game::InventoryItem* it) {
+            return it && it->type < hero.data().items.size() && hero.data().items[it->type].category() == 5;
+        };
+        const bool pair = weapon(hands[0]) && weapon(hands[1]);
+        for (int hand = 0; hand < 2; ++hand)
+            if (hands[hand]) draw_slot_item(ui, hero, hands[hand]->type, r, pair ? (hand == 0 ? 8.0f : -8.0f) : 0.0f);
         // Schadensarten des Satzes (Bilder 205 bis 208) ab (x + 4, y + 57), je um Breite - 4 weiter.
         if (const game::InventoryItem* it = inv.item(inv.equipped(rules::kRightHand))) {
             float x = r.x + 4;
@@ -377,8 +396,11 @@ void Hud::draw_bar(Ui& ui, game::HeroCharacter& hero, double day_minutes) {
         const bool down = BarButton(b) == BarButton::Inventory && inventory_;
         draw_piece(ui, img, bar_button_image(BarButton(b), down), bar_button(BarButton(b)), kBarA);
     }
-    // 7. Kompassnadel: ohne Questziel nach oben (die Marken fehlen noch).
-    draw_piece_rotated(ui, img, 101, kCompassX, kCompassY, 0.0f, kBarA);
+    // 7. Kompassnadel zur neuesten Hauptquest (0x6E3F70): Richtung zum Ziel um 45 Grad auf die Achsen der Ansicht
+    // gedreht. Die Nadeln der anderen Marken fehlen noch.
+    const bool target = compass_dx_ != 0 || compass_dy_ != 0;
+    const float phi = target ? float(std::atan2(compass_dx_ - compass_dy_, -(compass_dx_ + compass_dy_))) : 0.0f;
+    draw_piece_rotated(ui, img, 101, kCompassX, kCompassY, phi, kBarA);
     // 8. Gürtel: Flasche k zeigt ihre Farbe, solange ein Trank der Art im Rucksack liegt.
     for (int k = 0; k < 5; ++k)
         draw_piece(ui, img, potion_image(k, potion_of_kind(inv, k + 1) != 0), potion_slot(k), kBarA);
@@ -398,6 +420,8 @@ void Hud::draw_column(Ui& ui, game::HeroCharacter& hero) {
                         RectF{kRing.x, kRing.y + float(g), 96, float(108 - g)}, kColA, 0x60ffffffu);
     }
     draw_piece(ui, img, portrait_image(hero.hero_class()), kPortrait, kColA);
+    // "+" der Boni des Helden (interface.md, im Orakel am Start zu sehen); seine Liste fehlt noch.
+    draw_piece(ui, img, 110, kBonusPlus, kColA);
     // Erfahrung: Rahmen 66, Füllung 67 auf floor(73 e) beschnitten.
     const StatsView sv = stats_view(hero);
     draw_piece(ui, img, 66, kExpFrame, kColA);

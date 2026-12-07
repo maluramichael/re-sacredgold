@@ -12,7 +12,7 @@ namespace {
 const float kWindowW = 640.0f;  // OpenSacred "The window's layout"
 const float kLine = 25.0f;
 const uint32_t kNameColor = 0xFFFFFFFFu;
-const uint32_t kBodyColor = 0xFFFFFF80u;
+const uint32_t kBodyColor = 0xFFFFFFFFu;  // Vorgabe weiß, Gelb kommt aus "<color=...>" im Text
 const uint32_t kButtonColor = 0xFF00FF00u;
 const uint32_t kButtonHover = 0xFFFFFF00u;
 
@@ -118,18 +118,42 @@ void InteractView::draw_window(Ui& ui, interact::Interaction& in, game::GameSess
     const TextStyle st = window_style();
     const float text_w = kWindowW - 16.0f;
     // Text: Name (ohne Popup), zwei Zeilenumbrüche, die Texte in Reihenfolge (0x6E70D0).
-    std::string body;
+    std::vector<interact::Interaction::TextRun> body;
+    uint32_t color = 0;
     for (size_t i = 0; i < w.text_keys.size(); ++i) {
-        if (i) body += "\n";
-        body += in.display_text(w.text_keys[i]);
+        if (i) body.push_back({"\n", color});
+        for (interact::Interaction::TextRun r : in.display_runs(w.text_keys[i])) {
+            if (r.color) color = r.color;
+            r.color = color;
+            body.push_back(std::move(r));
+        }
     }
-    while (!body.empty() && body.front() == '\n') body.erase(body.begin());
+    while (!body.empty() && (body.front().text.empty() || body.front().text.front() == '\n')) {
+        if (body.front().text.empty()) body.erase(body.begin());
+        else body.front().text.erase(0, 1);
+    }
     std::string name;
     if (w.speaker) {
         for (const game::Creature& c : s.population().creatures())
             if (c.id == w.speaker) name = in.creature_name(c);
     }
-    std::vector<TextLine> lines = ui.painter().wrap(body, st, sc, text_w * sc);
+    // Je Farbabschnitt umbrochen; ein Umbruch am Anfang eines Abschnitts beendet nur die laufende Zeile.
+    std::vector<std::pair<std::vector<TextLine>, uint32_t>> groups;
+    size_t line_count = 0;
+    bool open_line = false;
+    for (size_t i = 0; i < body.size(); ++i) {
+        std::string t = body[i].text;
+        if (open_line && !t.empty() && t.front() == '\n') t.erase(0, 1);
+        if (t.empty()) {
+            if (!body[i].text.empty()) open_line = false;
+            continue;
+        }
+        open_line = t.back() != '\n';
+        // Nur wenn noch ein Abschnitt folgt: sein erster Umbruch zählt schon als Zeile dieses Abschnitts.
+        if (!open_line && i + 1 < body.size()) t.pop_back();
+        groups.push_back({ui.painter().wrap(t, st, sc, text_w * sc), body[i].color});
+        line_count += groups.back().first.size();
+    }
     const float name_h = name.empty() ? 0.0f : 2.0f * kLine;
     // Knöpfe: die ersten vier, je Beschriftungsbreite; Zeilen nach Summe (32 + w) / W + 1.
     std::vector<std::string> labels;
@@ -142,10 +166,10 @@ void InteractView::draw_window(Ui& ui, interact::Interaction& in, game::GameSess
     for (float x : widths) sum += 32.0f + x;
     const int rows = labels.empty() ? 0 : int(sum / kWindowW) + 1;
     // Abstände am Orakel (slice1a p06) gemessen: erste Zeile 17 Pixel tiefer, Knopfzeile 16 tiefer, Unterkante 13 näher.
-    const float text_h = float(lines.size()) * kLine + 28.0f;
+    const float text_h = float(line_count) * kLine + 28.0f;
     const float h = 25.0f + name_h + text_h + float(rows) * (kLine + 4.0f) + 5.0f;
     const RectF box{512.0f - kWindowW * 0.5f, 384.0f - h * 0.5f + 2.0f, kWindowW, h};  // Oberkante gemessen: 2 tiefer
-    ui.fill(box, 0x80000000u);  // schwarz, halbe Deckung (gemessen, interface.md)
+    ui.fill(box, 0x9F000000u);  // schwarz, Deckung 0x9F (am Orakel gemessen: 0,376 der Helligkeit darunter)
     // Rahmen wie cUI_Tooltip (0x727B30): Stück 21 oben ab (4, -4) und unten ab (4, H - 3), 34 links bei -4 und rechts
     // bei W, 55 an den Ecken.
     ui.piece(21, box.x + 4, box.y - 4, box.w - 4, 6);
@@ -165,8 +189,12 @@ void InteractView::draw_window(Ui& ui, interact::Interaction& in, game::GameSess
     }
     const RectF tl = ui.screen(RectF{box.x + 5.0f, y, text_w, 1});
     TextStyle bodyst = st;
-    bodyst.color = kBodyColor;
-    ui.painter().draw_lines(ui.renderer(), lines, bodyst, sc, tl.x, tl.y, kLine * sc, text_w * sc, true);
+    float line_y = tl.y;
+    for (const auto& g : groups) {
+        bodyst.color = g.second ? g.second : kBodyColor;
+        ui.painter().draw_lines(ui.renderer(), g.first, bodyst, sc, tl.x, line_y, kLine * sc, text_w * sc, true);
+        line_y += float(g.first.size()) * kLine * sc;
+    }
     y += text_h;
     // Knopfzeile: freie Breite gleichmäßig vor, zwischen und hinter den Beschriftungen (W - Summe w) / (n + 1).
     if (!labels.empty()) {
