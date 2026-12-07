@@ -79,7 +79,7 @@ base         core, platform, gfx, audio, video, net
 
 ## Data flow of a new game and of a load
 
-New game: hero choice, `game::GameSession` loads in steps (data, script tree, start script, sectors), `interact` listens to the start script, `scene` preloads models. A load does the same with the seed and hero of the save, then writes the saved state over the fresh session (`interact::load_game`), without films. A save of the original (`Save/GAMEnn.PAK`) is read by `gamedata/original_save` and applied to a fresh session by `game/original_load`: hero, items, position, clock and quest state; the world stays as at the start.
+New game: hero choice, `game::GameSession` loads in steps (data, script tree, start script, sectors), `interact` listens to the start script, `scene` preloads models. A load does the same with the seed and hero of the save, then writes the saved state over the fresh session (`interact::load_game`), without films. A save of the original (`Save/GAMEnn.PAK`) is read by `gamedata/original_save` and applied to a fresh session by `game/original_load`: hero, items, position, clock, quest state and creatures; `interact/original_world` then restores emptied chests, items on the ground, doors and the quest log. Weather, map and statistics are not read.
 
 ## Time and jumps
 

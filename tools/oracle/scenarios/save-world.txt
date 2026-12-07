@@ -1,0 +1,38 @@
+# Karte 3540: Spielstände mit bekanntem Zustand der Welt (docs/module-savegame.md "Die Teststände"). Bis zur Kapelle
+# wie saves.txt. Alles nach 'live' lief am 07.12.2026 von Hand per 'docker exec sg-oracle xdotool', Klick für Klick am
+# Bild geprüft (die Lage hängt vom Lauf ab, deshalb steht hier nur die Folge):
+#   1. Truhe in der Kapelle anklicken (272 292), nichts aufheben, F9          -> GAME00-boden.PAK
+#   2. mit der Novizin reden, OK, F9                                          -> GAME00-quest.PAK
+#   3. die Flügel aufheben, den Räuber östlich der Kapelle töten, F9          -> GAME00-kampf.PAK
+#   4. Inventar, obersten Trank greifen, Inventar zu, auf den Boden klicken,
+#      im Hof das Fass links vom Tisch öffnen, F9                             -> GAME00-gold.PAK
+#      (danach den Goldhaufen aufheben: das Inventar zeigt "Gold 52")
+#   5. nach Süden zum Haus mit dem Ladenschild, die Tür öffnen, F9            -> GAME00-tuer.PAK
+# Starten mit -Name welt. Die Stände nach jedem F9 holen (nie einchecken), nach .local/oracle/saves/ legen:
+#   docker exec sg-oracle cp /sg/Save/GAME00.PAK /out/<name>.PAK
+move 1000 600
+wait 55
+# Ancaria Campaign, Seraphim, Start Game
+move 512 288
+wait 0.4
+press 512 288 0.2
+wait 6
+move 215 380
+wait 0.4
+press 215 380 0.2
+wait 3
+move 607 715
+wait 0.4
+press 607 715 0.2
+wait 8
+hold Escape 1
+wait 40
+# Skip Tutorial
+move 610 625
+wait 0.4
+press 610 625 0.2
+wait 4
+move 1000 600
+wait 1.2
+shot w00-kapelle
+live

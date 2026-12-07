@@ -124,14 +124,42 @@ Satz eines Objekts, Stellen ab der Marke `0xFEEDF00D` (`cObject` `0x449AA0`, `cO
 
 Queststand: `0xFEEDF00D` (bei als Betrüger erkannten Helden `0xFEA4FEA4`), `0x12341234`, drei u32, dann je nach einer Marke `0x12341234` die Tabellen von `Vectoren.bin` mit ihrem Laufzeitstand: Funktionen zu 84 Byte ("erledigt" bei `+0x50`) und Quests zu 292 Byte (Flags bei `+0x120`). Nach den Regionen (variabel, übersprungen) folgen Marke, `0x2000` Byte, Tabelle zu 4, `0xA00` Byte, Dialoge zu 80, DefPos zu 100, Tabellen zu 8, 60 und 88, Marke, Tabelle zu 128, dann die Variablen zu 36 Byte (Name[32], i32) (`0x4660AD` bis `0x466312`).
 
+### Die Welt (Karte 3540)
+
+Satz eines Objekts, weiter ab der Marke `0xFEEDF00D` (`0x449AA0`): davor `0xBAADBEEF` und die Kategorie (u32), +18 Flags (`+0x14`), +22 Sektorkennung (u16), +45 Nummer des Auslösers (`+0x34`). Ein Objekt mit x = y = 0 ist nicht in der Welt (getragen), Bit `0x10` der Flags heißt zerstört.
+
+| Was | Im Stand | Beleg |
+|---|---|---|
+| Behälter geleert | Kategorie 4, Flags Bit `0x4000` (`cChest3D`; Abfrage `0x5CA430`) | Stände: Truhe und Fass nach dem Öffnen, davor keiner. Die Stadttruhe 5200 ist ausgenommen |
+| Gegenstand am Boden | Item mit Lage und ohne die Bits `0x603` der Flags (getragen: `0x2`, `0x200`, `0x400`; Zierde aus Skripten: `0x1`, `0x200`) | acht Stände: genau Flügel, Rune, abgelegter Trank und Goldhaufen, nach dem Aufheben nicht mehr |
+| Goldmenge | `price` im Wertesatz des Haufens | Stand 52, das Original zeigt nach dem Aufheben "Gold 52" |
+| Kreatur | Kreaturstrom wie beim Helden: Seite bei 511 (`+0x1F0`), Flagwort bei 515, Leben bei 973; Plätze bei 435 | 427 von 464 Flagworten gleich der frischen Sitzung, der Rest nur in den Bits `0x480000` |
+| Getötete Kreatur | fehlt in der Objekttabelle (oder Leben 0) | der getötete Räuber (Objekt 705) fehlt im Stand danach |
+| Auslöser | Abschnitt `81` (`0x63B580`): `0xFACEDEAD`, 256 Byte, u32 Zahl, je 20 Byte (`0x4165A0`: `0xDEAFFEED`, u32, u16 `+0x04`, u16 Zustand `+0x0A`, u32 Objekt, u32 Schlüssel). Zustand Bit 0 offen, Bit 15 gesperrt | Truhe, Fass und Haustür 0 vor, 1 nach dem Öffnen |
+| Sektoren | dahinter `0xDEADC0DE`, u32 Länge der Tabelle (6.051), je Sektorkennung (`sectors.keyx +0x24`) ab 1, Platz 0 fehlt (`0x623240`): Flags `+0x30`, 128 Byte, u32, u32 n, n × 76 Byte, nur bei behaltenen Kreaturen `0x01234321`, Alter, k, k × 48 Byte. Bit `0x400`: `Init` gelaufen (`0x626130`), Bit `0x800`: um den Helden | 6.050 Sätze, dahinter die Zahl 8 des nächsten Teils; `0x800` an genau den 9 Sektoren um den Helden, auch nach seinem Weg in den Nachbarsektor |
+| Dialoge | Dialogtabelle im Queststand (Sätze zu 80): Name bei +4, Bild bei +`0x48`, Kreatur (Objektkennung) bei +`0x4C` | 144 Kreaturen wie in der frischen Sitzung, keine mit anderem Dialog; nach dem Gespräch führt die Novizin `auftrag09` statt `auftrag10` |
+| Questbuch | hinter den Variablen Tabellen zu 24, 72 und 8, Marke, `0x80` Byte, Tabelle zu 4, dann Einträge zu 368 Byte (im Speicher `0x174`, `0xAAD3A4`): +0 Art (3 Hauptquest), +4 Zustand (1, 2 läuft, 100 gewonnen, 101 verloren: `0x6B0908`), +8 Quest, +12 `-1` bei Kompass auf ein Objekt, +20/+24 Zielzelle, +28 Halbmesser, +32 Titel, +36 zehn Zeilen (Textkennungen mit Bit 31) | "Elesium" gewonnen und "River Pirates" laufend wie im Buch des Originals, Ziel beim Anführer der Räuber |
+
+Anwenden (`game/original_load`, `game/original_creatures`, `interact/original_world`):
+
+1. Für jeden Sektor mit `Init` im Stand läuft dessen `Init` auch in der Sitzung, danach die 3 x 3 um den Helden wie bisher; dann kommen Variablen und Flags noch einmal (was die `Init`s daran ändern, steckt im Stand schon).
+2. Kreaturen haben auf beiden Seiten eigene Kennungen. Die des Startskripts werden über die Reihenfolge ihres Entstehens gepaart (Typ und Name; an `GAME01.PAK` 464 von 464), alle übrigen über Typ, Name und Nähe (höchstens eine Sektorbreite). Gepaarte stehen, wo sie im Stand standen, und führen dessen Dialog; ungepaarte gehen, wo der Stand sie haben müsste; was der Stand um den Helden sonst hat (Füllungen würfelt jede Seite für sich), kommt dazu, feindlich bei den Seiten 2, 8, 9, 10, 12 und 14 (an den 464 Paaren abgelesen, 2 Ausnahmen). Passen weniger als die Hälfte der Startkreaturen (Mods), bleibt alles stehen.
+3. Geleerte Behälter werden nach Typ und Zelle gemerkt (auch für Behälter, die erst später entstehen), Türen und Behälter bekommen den Zustand ihres Auslösers (gefunden über Typ und Zelle des Objekts, weil das Original Nummern führt und die Engine Namen), Gegenstände liegen an ihrem Punkt mit Werten, Namen und Sockeln, das Questbuch wird ersetzt.
+
 ### Was in die Sitzung kommt
 
 Held mit Stufe, Erfahrung, Gold, Attributpunkten (verteilt und frei), Fertigkeiten, Fertigkeitspunkten, Kampfkünsten, Leben, Rucksack in seinen Zellen, Ausrüstung, Gegenstand am Zeiger, gesockelten Werten und Namen; Lage auf dem Punkt genau, Ebene, Blickrichtung; Uhrzeit des Spielkalenders; Questflags, erledigte Funktionen und Skriptvariablen (nur wenn Zahl und Kennungen zum Skriptbaum passen). Erledigte Funktionen werden nur dazugenommen: dass `+0x50` auch im Stand "erledigt" heißt, folgt daraus, dass die Tabelle roh geschrieben wird (`0x465E0C`), in keinem Stand und in keiner frischen Sitzung ist aber eine gesetzt. Die Sektoren um den Helden laufen danach wie nach einem Teleport. Die Waffen der Waffensätze 2 bis 5 liegen im Rucksack, wie bei den Heldendateien (`abweichungen.md`). Das Fenster zum Spielbeginn, das die frische Sitzung öffnet, wird verworfen.
 
+Dazu die Welt nach der Tabelle oben: getötete und bewegte Kreaturen, Dialoge, geleerte Truhen und Fässer, Gegenstände und Gold am Boden, Türen, Questbuch mit Kompass.
+
 ### Was fehlt
 
-- Die Welt: Kreaturen (auch getötete), Gegenstände am Boden, geöffnete Truhen und Türen, Auslöser, Teleporter, Sektorzustände. Alles ist wie bei Spielbeginn; **eine geleerte Truhe lässt sich also noch einmal öffnen**.
-- Questbuch und Kompassziele (sie zeigen den Spielbeginn), Dialogtabelle, DefPos, Zeitgeber der Skripte.
+- Leichen (ein Toter verschwindet), Wunden der Kreaturen (sie stehen mit vollem Leben da), ihr laufendes Verhalten und ihr Weg, Gefolge als Gefolge. Verwandlungen und Seitenwechsel durch Skripte nach dem Start bei den gepaarten Kreaturen.
+- Füllungen verlassener Sektoren, die das Original noch 300 s behält: sie werden neu gewürfelt.
+- Teleporter: welche freigeschaltet sind, ist im Stand nicht gefunden; die Engine kann ohnehin noch nicht reisen.
+- Auslöser ohne Objekt (Tore, die nur Skripte schalten), Gebäudezustände, Auslöseflächen, die ein Skript nachträglich gesetzt oder entfernt hat (außer durch die `Init`s), Verstecke und Klickflächen.
+- Die Drehung liegender Gegenstände (sie liegen flach). Behälter, die erst später entstehen und deren Zelle in der Engine anders liegt als im Original.
+- DefPos, Zeitgeber der Skripte.
 - Karte, Statistik (getötete Gegner, Spielzeit, Siege), Wetter, Tag des Kalenders, Partikel.
 - Leiste: Plätze der Kampfkünste, gewählter Waffensatz, Combos, Kunst der rechten Taste; der zweite Behälter (17).
 - Das Pferd: ein berittener Held steht zu Fuß. Dass der Platz 18 des Pferds den Reiter nennt, ist aus OpenSacred `horses.md` übernommen und an keinem Stand geprüft (sonst zählt die Kreatur vom Typ der Heldenklasse). Ungeprüft ist auch die Nachtgestalt der Vampirin: Typ 7 im Kopf oder Objekt zählt als Klasse 6.
@@ -140,6 +168,8 @@ Held mit Stufe, Erfahrung, Gold, Attributpunkten (verteilt und frei), Fertigkeit
 ### Die Teststände
 
 Unter `.local/oracle/saves/` (nie einchecken), vom Original unter Wine geschrieben, Seraphim, Ancaria, Bronze. `GAME01.PAK` und `GAME01-szenario.PAK`: in der Kapelle am Start (`tools/oracle/scenarios/saves.txt`). `GAME00-hand.PAK` und `GAME00-gelaufen.PAK` (`scenarios/save-state.txt`): Truhe geöffnet, "Sparkling Wings of the Menial" aufgehoben (Platz 17, Typ 2149), im ersten ein Trank am Mauszeiger vor der Truhe, im zweiten der Trank in Zelle (6, 3) und die Heldin nach rechts gelaufen (Bilder unter `~/.claude/screenshots/re-sacredgold/3414/orakel-*`). Lage, Richtung, Rucksack, Ausrüstung und Zeiger stimmen mit den Bildern überein (`original_save_files`, `original_save_into_session`).
+
+Zur Welt (`scenarios/save-world.txt`, ein Lauf, in dieser Folge): `GAME00-boden.PAK` (Truhe offen, Flügel und Rune liegen), `GAME00-quest.PAK` (dazu mit der Novizin geredet), `GAME00-kampf.PAK` (Flügel aufgehoben, ein Räuber getötet), `GAME00-gold.PAK` (Trank abgelegt, Fass geöffnet, 52 Gold liegen), `GAME00-tuer.PAK` (Gold aufgehoben, Haustür im Süden offen). Bilder `~/.claude/screenshots/re-sacredgold/3414/orakel-welt-*`, geprüft in `tests/test_original_world.cpp`.
 
 Gegenprobe: Von 686 Variablen und 602 Questflags des Stands stimmen 684 und 596 mit dem überein, was die Engine beim Spielbeginn selbst berechnet. Die Unterschiede sind die Variable `Tutorial` (im Lauf übersprungen), ein Pool und die Quests, die er einrichtet.
 
