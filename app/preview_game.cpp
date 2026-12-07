@@ -162,7 +162,7 @@ int preview_game(const Options& opt, const Vfs& vfs) {
                         break;
                     case game::ScriptStep::Kind::Cell: {
                         double px = 0, py = 0;
-                        game::cell_to_screen(terrain, view, int(s.v[0]), int(s.v[1]), px, py);
+                        game::cell_to_screen(terrain, view, int(s.v[0]), int(s.v[1]), game.hero().floor, px, py);
                         click_at(px, py);
                         break;
                     }

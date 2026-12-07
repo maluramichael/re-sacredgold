@@ -17,6 +17,7 @@ Items_ClientChanges2 0x429950 f
 TypeManager_LoadWeaponInfo 0x434100 f
 UI_HeroClassColor 0x43C250 f
 UI_HeroClassColorJumpTable 0x43C2AC l
+Object_StandHeight 0x449950 f
 Object_SaveBase 0x449AA0 f
 Object_DrawModelByType 0x44A8C0 f
 Object3D_Draw 0x44B230 f
@@ -64,6 +65,8 @@ Creature_Wake 0x59F580 f
 Creature_AngleTo 0x59F810 f
 Chest3D_Draw 0x5C97B0 f
 Item_Make 0x5D5080 f
+Inventory_PlaceItem 0x5D9F00 f
+Inventory_FindPlace 0x5DABA0 f
 Inventory_SaveContainers 0x5DEFA0 f
 Object_ById 0x5FE000 f
 Save_WriteObjects 0x602300 f
@@ -78,6 +81,7 @@ WorldView_UpdateMetrics 0x624A00 f
 Sector_RunInit 0x626130 f
 World_PostRegionMusic 0x6263B0 f
 Sector_CellData 0x634C50 f
+World_StandHeight 0x636520 f
 World_Save 0x63B580 f
 Render_SetStateFlag 0x643430 f
 Sound_Reset 0x676E00 f

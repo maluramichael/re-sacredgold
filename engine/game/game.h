@@ -182,8 +182,8 @@ double default_zoom(int height);
 void click_point(const View& v, double sx, double sy, const CellPos& cell, double& ux, double& uy);
 
 // Zelle unter einem Bildpunkt (OpenSacred docs/re/movement.md "The cursor's point", 0x616AD0): ab der Zelle
-// des Weltpunkts auf Höhe 0 die Rauten mit ihrer gezeichneten Höhe absuchen (Schritte (+1, +1) nach unten und
-// zwei zurück, je Schritt die Zellen (0, 0), (1, 0), (0, 1)), Masse und Mauern (Halbbyte 1, 2) und nicht
+// des Weltpunkts auf Höhe 0 die Rauten auf ihrer Standhöhe absuchen (Schritte (+1, +1) nach unten und
+// zwölf zurück, je Schritt die Zellen (0, 0), (1, 0), (0, 1)), Masse und Mauern (Halbbyte 1, 2) und nicht
 // begehbare Zellen auslassen, von mehreren die vorderste (größtes cx + cy). Stockwerke zählen auf der Ebene des
 // Helden und Stockwerk 1 vom Boden aus. false, wenn keine Zelle passt.
 bool screen_to_cell(Terrain& t, const View& v, double sx, double sy, int hero_floor, CellPos& out);
@@ -192,7 +192,7 @@ bool screen_to_cell(Terrain& t, const View& v, double sx, double sy, int hero_fl
 inline WayPoint held_point(const Hero& h, double sx, double sy) {
     return WayPoint{h.x + sx + sy, h.y + sy - sx / 2};
 }
-// Bildpunkt der Mitte der Zelle mit ihrer gezeichneten Höhe.
-void cell_to_screen(Terrain& t, const View& v, int cx, int cy, double& sx, double& sy);
+// Bildpunkt der Mitte der Zelle auf ihrer Standhöhe auf Ebene floor.
+void cell_to_screen(Terrain& t, const View& v, int cx, int cy, int floor, double& sx, double& sy);
 
 }  // namespace sacred::game

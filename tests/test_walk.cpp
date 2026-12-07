@@ -152,6 +152,51 @@ SACRED_TEST_DATA(walk_click_out_of_the_chapel) {
     check(there, fmt("durch die Tür ans Ziel wie das Original: %.2f s, %.0f,%.0f", t, w.g.hero().x, w.g.hero().y));
 }
 
+// Karte 3601: die Steinbrücke östlich der Garnison. Gezeichneter Boden ist dort das Flussbett (0 bis -10 Pixel), die
+// Figuren stehen bis 145 Modelleinheiten (rund 250 Pixel) darüber. Der Zeiger rechnet wie die Exe mit der Standhöhe.
+SACRED_TEST_DATA(walk_click_on_the_bridge) {
+    Walker w(game_dir);
+    w.at(game::cell_center_units(3400), game::cell_center_units(2529), 0);
+    check(std::fabs(w.g.hero_height() - 105) < 1, fmt("auf der Fahrbahn, Standhöhe %.1f", w.g.hero_height()));
+    game::OriginalCamera cam;
+    cam.follow(w.g.hero().x, w.g.hero().y, w.g.hero_height());
+    game::View v;
+    v.width = 1024;
+    v.height = 768;
+    v.cam_x = cam.x;
+    v.cam_y = cam.y;
+    // Der Held steht in der Bildmitte; ein Klick auf seine Füße meint seine Zelle.
+    game::CellPos c;
+    bool hit = game::screen_to_cell(w.terrain, v, 512, 384, 0, c);
+    check(hit && c.x == 3400 && c.y == 2529 && c.floor == 0, fmt("Klick auf die Füße: %d,%d", c.x, c.y));
+    // Vier Zellen weiter liegt die Fahrbahn 37,5 Modelleinheiten höher: (+192, +96 - 64) Pixel.
+    hit = game::screen_to_cell(w.terrain, v, 704, 416, 0, c);
+    check(hit && c.x == 3404 && c.y == 2529, fmt("Klick vier Zellen voraus: %d,%d", c.x, c.y));
+    // Jede begehbare Zelle findet über ihren Bildpunkt eine Zelle: auf der Brücke selbst sich, auf der steilen Rampe
+    // westlich auch die höhere Zelle schräg davor, deren Raute den Punkt mit überdeckt (so auch die Exe, die von
+    // mehreren Treffern den höchsten nimmt).
+    int tried = 0, exact = 0, flat = 0, flat_exact = 0;
+    for (int cy = 2527; cy <= 2531; ++cy)
+        for (int cx = 3394; cx <= 3414; ++cx) {
+            if (!w.terrain.walkable(cx, cy, 0)) continue;
+            double sx = 0, sy = 0;
+            game::cell_to_screen(w.terrain, v, cx, cy, 0, sx, sy);
+            const bool found = game::screen_to_cell(w.terrain, v, sx, sy, 0, c);
+            ++tried;
+            if (found && c.x - cx == c.y - cy && c.x - cx >= 0 && c.x - cx <= 1) ++exact;
+            if (cx < 3397) continue;
+            ++flat;
+            if (found && c.x == cx && c.y == cy) ++flat_exact;
+        }
+    check(tried >= 90 && exact == tried, fmt("Brücke samt Rampe: %d von %d Zellen gefunden", exact, tried));
+    check(flat >= 80 && flat_exact == flat, fmt("Brücke: %d von %d Zellen unter ihrem Bildpunkt", flat_exact, flat));
+    // Hinüber.
+    const bool ok = w.g.walk_to(game::cell_center_units(3416), game::cell_center_units(2529), 0);
+    const double t = w.run(10);
+    check(ok && w.g.hero().cell() == game::CellPos{3416, 2529, 0},
+          fmt("über die Brücke: %.2f s, %d,%d", t, w.g.hero().cell().x, w.g.hero().cell().y));
+}
+
 SACRED_TEST_DATA(walk_times_and_places) {
     Walker w(game_dir);
     check(w.cfg.run_speed == 296 && w.cfg.walk_speed == 115,

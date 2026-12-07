@@ -78,10 +78,10 @@ public:
 
     // Standhöhe in Modelleinheiten an einem Punkt (Welteinheiten) auf einer Ebene.
     double stand_height(double ux, double uy, int floor);
-    // Gezeichnete Bodenhöhe in Pixeln (erste Eckhöhen, 1 Einheit = 1 Pixel, docs/module-world.md), gleich
-    // interpoliert. Für die Zellsuche unter dem Mauszeiger.
-    double ground_px(double ux, double uy);
-    double cell_ground_px(int cx, int cy);  // Mitte der Raute
+    // Standhöhe der Zellmitte in Weltpixeln: so weit liegt, wer dort steht, im Bild über der Höhe 0. Damit rechnet
+    // die Zelle unter dem Mauszeiger (0x616DCF ruft 0x636520). Nicht die gezeichnete Bodenhöhe (erste Eckhöhen):
+    // auf Brücken ist die die des Flussbetts.
+    double cell_stand_px(int cx, int cy, int floor);
 
     // Ebenenwechsel beim Betreten der Zelle (cx, cy) von Ebene floor aus. on_stairs: der Läufer kam von einer
     // Treppe (Flag 0x100 des Originals, verhindert erneutes Wechseln); wird aktualisiert.

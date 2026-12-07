@@ -310,7 +310,7 @@ SACRED_TEST_DATA(game_view) {
             for (int cx = 3225; cx < 3250; ++cx) {
                 if (!t.walkable(cx, cy, 0)) continue;
                 double sx = 0, sy = 0;
-                game::cell_to_screen(t, v, cx, cy, sx, sy);
+                game::cell_to_screen(t, v, cx, cy, 0, sx, sy);
                 if (sx < 0 || sy < 0 || sx >= v.width || sy >= v.height) continue;
                 ++tried;
                 game::CellPos c;
@@ -333,7 +333,7 @@ SACRED_TEST_DATA(game_view) {
                 const int cx = sx0 * 64 + i % 64, cy = sy0 * 64 + i / 64;
                 v.center_on_units(game::cell_center_units(cx), game::cell_center_units(cy));
                 double sx = 0, sy = 0;
-                game::cell_to_screen(t, v, cx, cy, sx, sy);
+                game::cell_to_screen(t, v, cx, cy, 0, sx, sy);
                 game::CellPos r;
                 ++tried;
                 if (game::screen_to_cell(t, v, sx, sy, 0, r) && r.x == cx && r.y == cy) ++exact;

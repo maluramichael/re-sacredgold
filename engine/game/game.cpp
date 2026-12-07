@@ -337,8 +337,8 @@ void click_point(const View& v, double sx, double sy, const CellPos& cell, doubl
     uy = std::floor(uy);
 }
 
-void cell_to_screen(Terrain& t, const View& v, int cx, int cy, double& sx, double& sy) {
-    const double X = cell_world_x(cx, cy), Y = cell_world_y(cx, cy) - t.cell_ground_px(cx, cy);
+void cell_to_screen(Terrain& t, const View& v, int cx, int cy, int floor, double& sx, double& sy) {
+    const double X = cell_world_x(cx, cy), Y = cell_world_y(cx, cy) - t.cell_stand_px(cx, cy, floor);
     sx = v.screen_x(X);
     sy = v.screen_y(Y);
 }
@@ -353,7 +353,8 @@ bool screen_to_cell(Terrain& t, const View& v, double sx, double sy, int hero_fl
     CellPos best, near_cell;
     int best_row = 0;
     double near_d = 1.6;
-    for (int step = -3; step <= 14; ++step) {
+    // Die Exe sucht nur ab der Zelle auf Höhe 0 nach unten; zurück gehen wir für Gelände unter der Höhe 0.
+    for (int step = -12; step <= 14; ++step) {
         for (const auto& o : kOff) {
             const int cx = c0x + step + o[0], cy = c0y + step + o[1];
             const Cell* g = t.ground(cx, cy);
@@ -376,12 +377,7 @@ bool screen_to_cell(Terrain& t, const View& v, double sx, double sy, int hero_fl
                 if (!c) continue;
                 const int nib = c->ground & 0x0F;
                 if (nib == 1 || nib == 2 || !Terrain::cell_walkable(c)) continue;
-                double hpx = t.cell_ground_px(cx, cy);
-                if (f >= 2) {
-                    const double ccx = cell_center_units(cx), ccy = cell_center_units(cy);
-                    hpx += (t.stand_height(ccx, ccy, f) - t.stand_height(ccx, ccy, 0)) * kModelPixels * kViewCos;
-                }
-                const double X = cell_world_x(cx, cy), Y = cell_world_y(cx, cy) - hpx;
+                const double X = cell_world_x(cx, cy), Y = cell_world_y(cx, cy) - t.cell_stand_px(cx, cy, f);
                 const double d = std::fabs(wx - X) / 48.0 + std::fabs(wy - Y) / 24.0;
                 if (d <= 1.0) {
                     const int row = cx + cy;

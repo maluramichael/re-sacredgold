@@ -122,17 +122,8 @@ double Terrain::stand_height(double ux, double uy, int floor) {
     return interpolate(c->height2, fx, fy, 2.5) + extra;
 }
 
-double Terrain::ground_px(double ux, double uy) {
-    const int cx = unit_to_cell(ux), cy = unit_to_cell(uy);
-    const Cell* c = ground(cx, cy);
-    if (!c) return 0;
-    return interpolate(c->height, ux / kCellUnits - cx, uy / kCellUnits - cy, 1.0);
-}
-
-double Terrain::cell_ground_px(int cx, int cy) {
-    const Cell* c = ground(cx, cy);
-    if (!c) return 0;
-    return (double(c->height[0]) + c->height[1] + c->height[2] + c->height[3]) * 0.25;
+double Terrain::cell_stand_px(int cx, int cy, int floor) {
+    return stand_height(cell_center_units(cx), cell_center_units(cy), floor) * kModelPixels * kViewCos;
 }
 
 LevelChange Terrain::enter_cell(int cx, int cy, int floor, bool& on_stairs) {
@@ -162,8 +153,8 @@ LevelChange Terrain::enter_cell(int cx, int cy, int floor, bool& on_stairs) {
                 on_stairs = true;
             } else if (target <= floor_count(b)) {
                 r.floor = target;
-                r.dx = c->anchor_dx;  // Versatz der Treppenzelle: wo die Treppe auf dem anderen Raster ankommt
-                r.dy = c->anchor_dy;
+                r.dx += c->anchor_dx;  // Versatz der Treppenzelle: wo die Treppe auf dem anderen Raster ankommt
+                r.dy += c->anchor_dy;
                 r.changed = true;
                 on_stairs = true;
             }

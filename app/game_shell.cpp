@@ -1156,7 +1156,8 @@ bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
         case flow::ScriptStep::Kind::Cell: {
             if (!session_ || !session_->loaded()) return false;
             double px = 0, py = 0;
-            game::cell_to_screen(session_->terrain(), view_, int(s.v[0]), int(s.v[1]), px, py);
+            game::cell_to_screen(session_->terrain(), view_, int(s.v[0]), int(s.v[1]), session_->game().hero().floor,
+                                 px, py);
             x = float(px);
             y = float(py);
             return true;

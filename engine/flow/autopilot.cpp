@@ -258,7 +258,7 @@ void Autopilot::walk_click(AutopilotView& v, int cx, int cy) {
         for (int i = (std::min)(int(p.cells.size()), ahead) - 1; i >= 0; --i) {
             const game::CellPos& c = p.cells[size_t(i)];
             double sx = 0, sy = 0;
-            game::cell_to_screen(s->terrain(), view, c.x, c.y, sx, sy);
+            game::cell_to_screen(s->terrain(), view, c.x, c.y, (std::max)(0, c.floor), sx, sy);
             game::CellPos under;
             if (!plain(float(sx), float(sy)) || !game::screen_to_cell(s->terrain(), view, sx, sy, h.floor, under) ||
                 cells(under.x, under.y, c.x, c.y) > 1)
@@ -864,7 +864,10 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
         const bool dead = session->combat().hero_dead();
         if (dead && !dead_seen_) {
             ++deaths_;
-            say("der Held ist gefallen");
+            const game::Hero& h = session->game().hero();
+            say(format(
+                "der Held ist gefallen bei %d,%d (%s)", h.cell_x(), h.cell_y(),
+                index_ < sections_[section_].steps.size() ? sections_[section_].steps[index_].text().c_str() : ""));
         }
         dead_seen_ = dead;
     }
