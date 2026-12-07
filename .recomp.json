@@ -1,0 +1,18 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Sacred Gold",
+  "system": "PC (Windows)",
+  "wikidata": "Q1757845",
+  "type": "port",
+  "status": "in-progress",
+  "project": "re-sacredgold",
+  "original": { "revision": "Gold 2.28", "sha1": "d9810981b1a5f179de1b5c03d632376ee68076af" },
+  "targets": ["Windows"],
+  "toolchain": "own C++17 engine",
+  "approach": "Own C++17 engine written from the study of the original executable and file formats; reads the player's own copy of the game data.",
+  "notes": "Menus, character selection, the first area, walking, first fights, saving and loading (also the original's saves) are being matched against the original, step by step in play order. Runs on Windows XP and newer. Not yet playable from start to end.",
+  "help": ["playtesting", "bug reports"],
+  "tags": ["engine-recreation", "action-rpg", "windows-xp"],
+  "maintainers": [{ "name": "maluramichael", "link": "https://github.com/maluramichael" }],
+  "links": [{ "label": "Architecture", "url": "https://github.com/maluramichael/re-sacredgold/blob/master/docs/architecture.md" }]
+}
