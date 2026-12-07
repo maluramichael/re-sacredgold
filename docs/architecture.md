@@ -20,7 +20,7 @@ Sources are collected by glob, so a new file needs no project change. Warnings a
 An arrow means "includes". Lower layers never include upper ones.
 
 ```
-app          game_shell, save_play, net_play, interact_view, combat_view, display, previews
+app          game_shell, save_play, net_play, interact_view, combat_view, autopilot_host, display, previews
   |
 presentation hud, scene, ui, flow
   |
@@ -68,7 +68,7 @@ base         core, platform, gfx, audio, video, net
 | `ui` | fonts, widgets built from the original's interface images, all menu screens (main menu, hero choice, options, saves window, in-game menu, loading), settings file |
 | `scene` | world drawing: terrain, sprites, models of creatures, the hero's equipment, texture pages, streaming |
 | `hud` | the bar, portrait, inventory, statistics, tooltips, mouse cursor |
-| `flow` | session states (logos, menu, loading, movie, game, in-game menu), the sound of the session (`soundtrack`), test scripts, save files on disk |
+| `flow` | session states (logos, menu, loading, movie, game, in-game menu), the sound of the session (`soundtrack`), test scripts, the autopilot (`autopilot`, `docs/durchspielen.md`), save files on disk |
 
 ## Data flow of a frame
 

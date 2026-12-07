@@ -58,6 +58,7 @@ Game | Teleports into caves and dungeons | interact_cave
 Game | Teleporter stones (travel between them) | -
 Game | Horses | -
 Game | Save and load | -
+Game | Autopilot plays from program start into the first quest | autopilot_playthrough
 
 Rules | Character values and levels | rules_balance,rules_curves,rules_health,rules_heroes
 Rules | Hit chance and damage | rules_hit_and_damage,rules_effects

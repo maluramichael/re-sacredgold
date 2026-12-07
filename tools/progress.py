@@ -89,7 +89,7 @@ def measure(features, results: dict) -> dict:
     prog = results.get("progress", {})
     script = prog.get(SCRIPT_KEY, [0, SCRIPT_TOTAL])
     types = prog.get("script_types", [0, 113])
-    return {"areas": areas, "script": script, "types": types}
+    return {"areas": areas, "script": script, "types": types, "autopilot": prog.get("autopilot_step")}
 
 
 def svg(rows: list[dict]) -> str:
@@ -130,6 +130,15 @@ def pct(a: int, b: int) -> str:
     return f"{100 * a / b:.0f} %" if b else "-"
 
 
+def autopilot_line(m: dict, doc: str) -> str:
+    """Wie weit der Autopilot in einem Lauf kommt (Messfall autopilot_playthrough)."""
+    a = m.get("autopilot")
+    if not a:
+        return ""
+    return (f"The autopilot gets to step S{a[0]} of the plan (docs/plan.md, S0 to S{a[1]}) in one run from program "
+            f"start, with player input only ([how]({doc})).")
+
+
 def write_outputs(m: dict, rows: list[dict]) -> None:
     areas = m["areas"]
     done = sum(d for v in areas.values() for _, d, _ in v)
@@ -145,7 +154,8 @@ def write_outputs(m: dict, rows: list[dict]) -> None:
           f"{m['types'][1]}.**", "",
           "Script records count when the interpreter handles their type itself (flow, variables, calls, tables) or "
           "the script host carries it out in a test session; flow records are a large share of all records, so the "
-          "command types are the stricter number.", "", "![Progress](progress.svg)", "",
+          "command types are the stricter number.", "", autopilot_line(m, "durchspielen.md"), "",
+          "![Progress](progress.svg)", "",
           "| Area | Done | Features |", "|---|---|---|"]
     for area, items in areas.items():
         d = sum(x for _, x, _ in items)
@@ -157,7 +167,8 @@ def write_outputs(m: dict, rows: list[dict]) -> None:
     by_area = ", ".join(f"{a} {sum(x for _, x, _ in v)}/{len(v)}" for a, v in areas.items())
     block = (f"**Features: {done} of {total} ({pct(done, total)}). Script records with an effect in the game: "
              f"{pct(s_done, s_total)} ({m['types'][0]} of {m['types'][1]} command types).** {by_area}. As of {rows[-1]['zeit'][:16].replace('T', ' ')}, details in "
-             f"[docs/progress.md](docs/progress.md).\n\n![Progress](docs/progress.svg)")
+             f"[docs/progress.md](docs/progress.md).\n\n{autopilot_line(m, 'docs/durchspielen.md')}\n\n"
+             "![Progress](docs/progress.svg)")
     readme = REPO / "README.md"
     text = readme.read_text(encoding="utf-8")
     if "<!-- status:start -->" not in text:

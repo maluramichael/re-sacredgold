@@ -19,6 +19,7 @@ Oben der Kopf und der Spielordner, darunter die Reiter, unten "Save", "Play", "E
 | Controls | automatisch aufheben, Aufheb-Animation, Ziel verfolgen. Eine Tastenbelegung hat die Engine nicht |
 | Mods | Mods-Ordner (`-mods`, leer: `mods` neben dem Launcher), Liste mit Kontrollkästchen, "Move up"/"Move down" (oben gewinnt), "Install .zip...", "Open folder", "Refresh", Beschreibung und Konflikte des gewählten Stands. Grau: ausgeschaltet; rot: Ordner fehlt oder `min_engine` größer als die Engine |
 | Developer | Startschalter, Tabelle unten. "More switches" hängt beliebige weitere an, z. B. `-preview menu` |
+| Autopilot | Autopilot und Schaufenster mit ihren Schaltern (`docs/durchspielen.md`) |
 | Close the launcher when the game starts | Launcher schließt nach "Play" oder bleibt offen |
 | Save / Play / Exit | "Save" schreibt `sacred.ini`, `mods/load_order.txt` und `launcher.ini`. "Play" speichert ebenso und startet die Engine. "Exit" fragt bei ungespeicherten Änderungen nach |
 
@@ -32,7 +33,7 @@ Die Zuordnung steht in `launcher/controls.cpp`, das Fenster arbeitet nur diese T
 |---|---|---|
 | `ini_controls()` | alle 26 Schlüssel der `sacred.ini`, gelesen und geprüft mit `parse_settings` der Engine | `sacred.ini` |
 | `switch_aliases()` | `-data`, `-mods`, `-res`, `-fullscreen`, `-exclusive`, `-vsync`, `-renderer`, `-original`, `-skipintro`, `-master`, `-name`, `-port` tun dasselbe wie ein Element oben; der Launcher setzt die Einstellung statt des Schalters (nur `-data` und `-mods` gibt er immer mit) | siehe dort |
-| `switch_controls()` | `-class`, `-uw`, `-load`, `-tp`, `-turbo`, `-zoom`, `-no-logos`, `-no-intro`, `-mute`, `-host`, `-join`, `-session`, `-max-players`, `-difficulty`, `-bind`, `-script @Datei`, `-script-input`, `-realtime`, `-shot`, `-shot-at`, `-quit`, `-background`, `-look`, `-slots`, `-original-saves` | `launcher.ini` (`switch.<name>`) |
+| `switch_controls()` | `-class`, `-uw`, `-load`, `-tp`, `-turbo`, `-zoom`, `-no-logos`, `-no-intro`, `-mute`, `-host`, `-join`, `-session`, `-max-players`, `-difficulty`, `-bind`, `-script @Datei`, `-script-input`, `-realtime`, `-shot`, `-shot-at`, `-quit`, `-background`, `-look`, `-slots`, `-original-saves`; auf dem Reiter Autopilot `-autopilot`, `-showcase`, `-showcase-window`, `-showcase-speed`, `-showcase-sound`, `-showcase-hold`, `-routes`, `-autopilot-out` | `launcher.ini` (`switch.<name>`) |
 | ohne Element | `-preview` und `-ini` sowie die Schalter der Prüfansichten (`app/preview_*.cpp`): über "More switches" | `launcher.ini` (`args`) |
 
 Ein leeres Feld oder leeres Kästchen erzeugt keinen Schalter; ohne Eingaben ist die Kommandozeile nur `-data` und `-mods`. Die Entwickler-Felder schreiben nie in `sacred.ini`. Im Original-Modus werden `-zoom`, `-look`, `-no-logos` und `-no-intro` weggelassen und die Elemente ausgegraut, weil sie Bild oder Ablauf des Originals verändern würden; die Prüfwerkzeuge (`-turbo`, `-load`, `-tp`, `-script`, `-shot`) bleiben. Anführungszeichen in Feldern werden abgelehnt.
@@ -43,7 +44,7 @@ Kommandozeile des Launchers selbst (auch für Tests):
 
 ```
 re-sacredgold-launcher.exe [-data <spielordner>] [-mods <ordner>] [-background]
-                           [-tab <0..4>] [-install <mod.zip>] [-select <n>] [-shot <bild.png> [-quit]] [-play]
+                           [-tab <0..5>] [-install <mod.zip>] [-select <n>] [-shot <bild.png> [-quit]] [-play]
                            [-dump <datei>]
 ```
 

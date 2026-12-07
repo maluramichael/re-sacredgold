@@ -10,7 +10,9 @@ A from-scratch engine for Sacred Gold, the action RPG by Ascaron (2004/2005, Sac
 ## Status
 
 <!-- status:start -->
-**Features: 76 of 96 (79 %). Script records with an effect in the game: 70 % (43 of 113 command types).** Data 15/15, Graphics 10/18, Controls 3/3, Game 11/16, Rules 9/11, Interface 10/13, Sound 3/4, Movies 2/2, Extras 7/7, Multiplayer 6/7. As of 2026-12-05 19:40, details in [docs/progress.md](docs/progress.md).
+**Features: 77 of 97 (79 %). Script records with an effect in the game: 70 % (43 of 113 command types).** Data 15/15, Graphics 10/18, Controls 3/3, Game 12/17, Rules 9/11, Interface 10/13, Sound 3/4, Movies 2/2, Extras 7/7, Multiplayer 6/7. As of 2026-12-07 12:09, details in [docs/progress.md](docs/progress.md).
+
+The autopilot gets to step S10 of the plan (docs/plan.md, S0 to S10) in one run from program start, with player input only ([how](docs/durchspielen.md)).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
@@ -137,6 +139,17 @@ sacred.exe -data "<path to Sacred Gold>" -preview game
 
 Viewers: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]` (the hero in the world, left click walks, mouse wheel zooms), `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <name>]`, `textures [-gallery <n>]`, `audio [-sound <n>] [-music <file>]`, `movie [-movie <name>]`, `gfx`, `help` lists them all. Common options: `-res 1920x1080`, `-renderer d3d9|gdi`, `-fullscreen`, `-vsync 0|1`, `-shot out.bmp -shot-at 2`, `-background` (window behind all others, no focus, no sound).
 
+## Autopilot
+
+`sacred.exe -autopilot` plays the start of the game in one run, with nothing but what a player has: clicks, keys and menus. It goes through the logos and the main menu, picks the Seraphim, accepts the novice's task in the chapel, opens the chest, kills the seven robbers behind the abbey, picks up their loot, equips an item, saves, returns to the main menu and loads, and walks back to report. It reads the game state and the drawn models only to find what to click. The route is in `tests/playthrough/*.route`, the walkthroughs it follows in [docs/loesungsweg.md](docs/loesungsweg.md) (German).
+
+```
+pwsh -File tools/autopilot.ps1 -Build
+sacred.exe -showcase [-showcase-window x,y,w,h] [-showcase-speed 4] [-showcase-sound] [-showcase-hold]
+```
+
+The first line runs it headless in about half a minute, the second shows the same run in a window that does not take the focus. The only help it may use is invulnerability, switched on per route and counted each time it prevents a death; no route uses it at the moment (0 helps). Where it stops today: the engine does not run the death functions of creatures yet, so the first quest cannot be handed in (details in [docs/durchspielen.md](docs/durchspielen.md), German). The same run is a test case, executed locally before a push and skipped on GitHub, which has no game data.
+
 ## Launcher and mod manager
 
 ![Launcher](docs/images/launcher.png)
@@ -195,7 +208,7 @@ Put a `mods` folder next to `sacred.exe` (or pass `-mods <folder>`), one subfold
 | `engine/assets` | PAK container, textures, virtual file system with mod overlay |
 | `engine/mods` | load order, `mod.ini`, loose files replacing single archive entries, texts, table rows and script functions |
 | `engine/world` | sectors, floor, statics, tiles, sprites, world drawing |
-| `engine/flow` | the session from the logos through menu and loading into the game, test scripts |
+| `engine/flow` | the session from the logos through menu and loading into the game, test scripts, the autopilot |
 | `engine/game`, `engine/scene` | game state (hero, walking, path finding, script host, creatures and objects, their behaviour) and drawing the world and its models over the renderer |
 | `engine/ui` | fonts, widgets, main menu, hero choice, loading, options, session browser |
 | `engine/net`, `master_server` | multiplayer: UDP transport, protocol, host and players, session browser; the master server (also for Linux) |
