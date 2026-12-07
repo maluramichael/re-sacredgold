@@ -3,6 +3,7 @@
 <!-- links:start -->
 [![Support me on Ko-fi](https://malura.de/assets/badge/kofi.svg)](https://malura.de/go/kofi?ref=re-sacredgold)
 [![Check out my page](https://malura.de/assets/badge/malura.svg)](https://malura.de/go/site?ref=re-sacredgold)
+[![Join the Discord](https://malura.de/assets/badge/discord.svg)](https://malura.de/go/discord?ref=re-sacredgold)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 <!-- links:end -->
 
@@ -229,6 +230,8 @@ Format and behaviour knowledge comes from the projects listed in [docs/quellen.m
 ## License
 
 Apache-2.0, see [LICENSE](LICENSE) and [NOTICE](NOTICE). Please credit Michael Malura ([malura.de](https://malura.de)) when you use this code. Sacred is a trademark of its owners; this project is not affiliated with them.
+
+Bugs, questions, ideas: come to the [Discord](https://malura.de/go/discord?ref=re-sacredgold).
 
 ## More reverse engineering projects
 
