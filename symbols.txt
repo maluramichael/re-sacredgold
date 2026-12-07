@@ -35,10 +35,13 @@ NetScript_WalkerJumpTable 0x4784C0 l
 NetScript_CreateNPC 0x482510 f
 NetScript_SetNPCState 0x48BB40 f
 NetScript_StartPosition 0x491B30 f
+NetScript_SetHP 0x48E280 f
 NetScript_Condition 0x4987B0 f
 NetScript_ConditionFollower 0x4989B8 l
 NetScript_SetVar 0x49B2B0 f
 NetScript_DecVar 0x49CEC0 f
+NetScript_SetGroupState 0x49E760 f
+NetScript_Attack 0x4A2B40 f
 Script_FindObjectFunction 0x4A71F0 f
 NetScript_PlayMusic 0x4ADAA0 f
 NetScript_Teleporter 0x4AE040 f
@@ -61,6 +64,8 @@ Creature_GaitSlot 0x5467A0 f
 Creature_AttackSlot 0x5467A0 f
 Creature_WeaponClass 0x546F80 f
 Creature_IsAlive 0x549080 f
+Creature_GetHealthValue 0x549460 f
+Creature_SetHealthValue 0x549480 f
 Creature_Save 0x54B3D0 f
 Creature_Hire 0x54CF70 f
 Creature_Teleport 0x54D9D0 f

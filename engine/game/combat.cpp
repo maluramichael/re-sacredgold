@@ -62,6 +62,15 @@ bool hostile_mode(const Creature& c) {
     return c.hostile || (c.flags & 1u) != 0;
 }
 
+bool is_down(const CreatureFight& f) {
+    return f.phase == CreatureFight::Phase::Dying || f.phase == CreatureFight::Phase::Dead;
+}
+
+// Wer eine Leiche hält (0x542937): Flag 0x2000 (Tag 45), ein Eintrag in der Funktionsliste oder ein Dialog.
+bool body_held(const Creature& c) {
+    return (c.flags & 0x2000u) != 0 || c.dialog || !c.dialog_name.empty() || !c.death_function.empty();
+}
+
 double dist(double ax, double ay, double bx, double by) {
     const double dx = ax - bx, dy = ay - by;
     return std::sqrt(dx * dx + dy * dy);
@@ -407,8 +416,11 @@ int Combat::reach_to(uint32_t creature_id) const {
 
 bool Combat::sees(const Creature& c) const {
     const Hero& h = s_.game().hero();
-    return straight_line(s_.terrain(), CellPos{c.cell_x(), c.cell_y(), c.floor}, CellPos{h.cell_x(), h.cell_y(), -1},
-                         nullptr);
+    return sees_cell(c, h.cell_x(), h.cell_y());
+}
+
+bool Combat::sees_cell(const Creature& c, int cx, int cy) const {
+    return straight_line(s_.terrain(), CellPos{c.cell_x(), c.cell_y(), c.floor}, CellPos{cx, cy, -1}, nullptr);
 }
 
 bool Combat::catches_sight(const Creature& c) const {
@@ -565,6 +577,62 @@ uint32_t Combat::nearest_enemy(double radius) const {
     return best;
 }
 
+void Combat::script_health(uint32_t id, int percent) {
+    percent = std::clamp(percent, 0, 100);
+    if (id == 0) {
+        if (hero_dead()) return;
+        set_hero_health(int(int64_t(hero_max_health()) * percent / 100));
+        if (hero_health() <= 0) hero_dies();
+        return;
+    }
+    CreatureFight* f = ensure(id);
+    Creature* c = creature(id);
+    if (!f || !c || is_down(*f)) return;
+    // Ohne Höchstwert setzt die Exe erst (Stufe + 1) * 100 (0x48E443).
+    if (f->block.max_health < 1) f->block.max_health = (f->level + 1) * 100;
+    f->health = int(int64_t(f->block.max_health) * percent / 100);
+    if (f->health <= 0) kill(*c, *f, false);
+}
+
+void Combat::script_attack(uint32_t attacker, uint32_t target) {
+    if (attacker == target) return;
+    if (target != 0) {
+        const CreatureFight* t = ensure(target);
+        if (!t || !creature(target) || is_down(*t)) return;
+    } else if (hero_dead()) {
+        return;
+    }
+    CreatureFight* f = ensure(attacker);  // nach dem Ziel: ensure kann die Tabelle umbauen
+    Creature* c = creature(attacker);
+    if (!f || !c || is_down(*f)) return;
+    if (target == 0) {
+        // Ein Gegner des Helden muss ihm feind sein, sonst lässt die Exe ihn beim ersten Entscheiden fallen (0x4E0A06).
+        if (!hostile_mode(*c)) c->hostile = true;
+        f->hostile = true;
+        f->attackable = s_.data().creatures.find(uint32_t(c->type)) != nullptr;
+    }
+    f->target = target;
+    f->phase = CreatureFight::Phase::Engaged;
+    f->phase_time = 0;
+    f->fled = false;
+    f->order_x = f->order_y = 0;
+    c->fighting = true;
+    c->scripted = false;
+    c->goto_pending = false;
+    c->way.clear();
+    c->way_floor.clear();
+    c->next = 0;
+    c->stride = Stride::Stand;
+    ++stats_.engagements;
+}
+
+void Combat::stand_down(Creature& c, CreatureFight& f) {
+    f.phase = CreatureFight::Phase::Idle;
+    f.phase_time = 0;
+    f.target = 0;
+    c.fighting = false;
+}
+
 void Combat::add_experience(uint32_t xp) {
     HeroCharacter& ch = s_.character();
     const int before = ch.level();
@@ -672,6 +740,11 @@ void Combat::update(double dt) {
         if (c.gone) continue;
         auto it = fights_.find(c.id);
         CreatureFight* f = it == fights_.end() ? nullptr : &it->second;
+        if (f) {
+            // Die Seite kann ein Skript geändert haben (SetNPCState und SetGroupState 08/0E).
+            f->hostile = hostile_mode(c);
+            f->attackable = f->hostile && s_.data().creatures.find(uint32_t(c.type)) != nullptr;
+        }
         if (!f || f->phase == CreatureFight::Phase::Idle) {
             // Die Sichtfunktion läuft einmal, bevor die geweckte Kreatur sich ein Ziel nimmt.
             if (look && c.sight_pending && !hero_dead() && catches_sight(c)) {
@@ -693,6 +766,7 @@ void Combat::update(double dt) {
                     sees(c)) {
                     f->phase = CreatureFight::Phase::Engaged;
                     f->phase_time = 0;
+                    f->target = 0;
                     f->fled = false;
                     c.fighting = true;
                     ++stats_.engagements;
@@ -903,6 +977,7 @@ void Combat::hero_land_hit(Creature& c) {
     const rules::StrikeResult res = rules::resolve_strike(balance_, random_, hero_block(), f->block, ctx);
     f->ring = time_ + kRingShow;
     hero_.fight_until = time_ + 2.0;
+    if (f->hostile) f->target = 0;  // wer eine Kreatur angreift, wendet sich dem Helden zu (eigene Festlegung)
     if (f->hostile && f->phase == CreatureFight::Phase::Idle) {
         f->phase = CreatureFight::Phase::Engaged;
         f->phase_time = 0;
@@ -926,7 +1001,7 @@ void Combat::hero_land_hit(Creature& c) {
     numbers_.push_back(n);
     emit(CombatEvent::Kind::Hit, 0, c.id, res.damage, c.x, c.y, c.floor, hero_.weapon_profile, 1);
     if (f->health <= 0) {
-        kill(c, *f);
+        kill(c, *f, true);
         return;
     }
     const bool low = double(f->health) < kCriticalVoice * double(f->block.max_health);
@@ -934,8 +1009,9 @@ void Combat::hero_land_hit(Creature& c) {
     if (f->phase != CreatureFight::Phase::Strike) f->hit_clip = 0;
 }
 
-void Combat::kill(Creature& c, CreatureFight& f) {
+void Combat::kill(Creature& c, CreatureFight& f, bool by_hero) {
     f.health = 0;
+    f.target = 0;
     f.phase = CreatureFight::Phase::Dying;
     f.phase_time = 0;
     f.hit_clip = -1;
@@ -944,7 +1020,7 @@ void Combat::kill(Creature& c, CreatureFight& f) {
     c.way_floor.clear();
     c.next = 0;
     c.stride = Stride::Stand;
-    ++stats_.kills;
+    if (by_hero) ++stats_.kills;
     if (f.voice)
         emit(CombatEvent::Kind::Death, 0, c.id, 0, c.x, c.y, c.floor, f.voice, 7);
     else
@@ -954,7 +1030,9 @@ void Combat::kill(Creature& c, CreatureFight& f) {
         hero_.until_dead = false;
         hero_.strikes_left = 0;
     }
-    if (const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type))) reward(c, f, *rec);
+    // Beute und Erfahrung nur für eine Tötung durch den Helden (ohne Töter vermutet nichts davon).
+    if (by_hero)
+        if (const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type))) reward(c, f, *rec);
     // Die Sterbeaktion würfelt ihre Bewegung erst, nachdem Beute und Erfahrung vergeben sind (0x533BA8, 0x53ECA0).
     f.death_slot = death_clip_slot(random_, timing(c.type, FightMotion::Death, 0, 228).valid);
     f.death_len = timing(c.type, FightMotion::Death, 0, f.death_slot).duration;
@@ -1044,8 +1122,8 @@ void Combat::hero_dies() {
     // Kreaturen lassen ab.
     for (auto& kv : fights_) {
         CreatureFight& f = kv.second;
-        if (f.phase == CreatureFight::Phase::Engaged || f.phase == CreatureFight::Phase::Strike ||
-            f.phase == CreatureFight::Phase::Flee) {
+        if (f.target == 0 && (f.phase == CreatureFight::Phase::Engaged || f.phase == CreatureFight::Phase::Strike ||
+                              f.phase == CreatureFight::Phase::Flee)) {
             f.phase = CreatureFight::Phase::Idle;
             if (Creature* c = creature(kv.first)) {
                 c->fighting = false;
@@ -1084,7 +1162,7 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
             return;
         case CreatureFight::Phase::Dead:
             // Leiche verschwindet nach 20 s ab dem Tod (Todesbewegung eingerechnet).
-            if (f.phase_time + f.death_len / s_.types().clip_rate() >= kCorpseVanish) c.gone = true;
+            if (!body_held(c) && f.phase_time + f.death_len / s_.types().clip_rate() >= kCorpseVanish) c.gone = true;
             return;
         case CreatureFight::Phase::Idle:
             return;
@@ -1092,20 +1170,43 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
             break;
     }
     const Hero& h = s_.game().hero();
-    const double d = dist(c.x, c.y, h.x, h.y);
-    const int r = reach_to(c.id);
+    // Ort und Zustand des Gegners: der Held oder die Kreatur eines Attack.
+    double tx = h.x, ty = h.y;
+    int tcx = h.cell_x(), tcy = h.cell_y(), tfloor = h.floor;
+    int r = reach_to(c.id);
+    bool lost = hero_dead();
+    if (f.target) {
+        const Creature* t = creature(f.target);
+        const CreatureFight* tf = fight(f.target);
+        lost = !t || (tf && is_down(*tf));
+        if (t) {
+            tx = t->x, ty = t->y;
+            tcx = t->cell_x(), tcy = t->cell_y(), tfloor = t->floor;
+            r = (type_size(c.type, creature_weapon(c) != 0) + type_size(t->type, creature_weapon(*t) != 0)) / 2;
+        }
+        if (lost && f.phase != CreatureFight::Phase::Strike) {
+            stand_down(c, f);
+            return;
+        }
+    }
+    const double d = dist(c.x, c.y, tx, ty);
     if (f.phase == CreatureFight::Phase::Strike) {
         if (!tick) return;  // Treffer, Ende und Kette auf dem Takt der Welt, wie beim Helden
         if (!f.hit_done && f.phase_time >= f.hit_at) {
             f.hit_done = true;
-            creature_land_hit(c, f);
-            if (hero_dead()) return;
+            if (f.target) {
+                strike_creature(c, f);
+                if (f.phase != CreatureFight::Phase::Strike) return;  // das Ziel ist gefallen
+            } else {
+                creature_land_hit(c, f);
+                if (hero_dead()) return;
+            }
         }
         if (f.phase_time >= f.strike_len) {
             // Kette (fight.md "The strike's end and its chain"): Ziel lebt, steht näher als R + 30 und ist zu sehen;
             // Typen mit Marke dann in einem von vier Fällen, alle anderen immer.
             const bool chain =
-                !hero_dead() && d < r + 30.0 && sees(c) && (!chain_marked(c.type) || (random_.next() & 3) == 0);
+                !lost && d < r + 30.0 && sees_cell(c, tcx, tcy) && (!chain_marked(c.type) || (random_.next() & 3) == 0);
             if (chain)
                 creature_start_strike(c, f, true);
             else {
@@ -1124,18 +1225,19 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
     }
     // Engaged: Entscheidungen auf dem Takt der Welt.
     if (!tick) return;
-    const double home = dist(c.x, c.y, c.home_x, c.home_y);
-    if (hero_dead() || d > kGiveUp || home > kLeash || c.floor != h.floor) {
-        f.phase = CreatureFight::Phase::Idle;
-        c.fighting = false;
+    // Der Befehl eines Skripts gegen eine Kreatur hält keine Leine zur Heimat (eigene Festlegung).
+    const double home = f.target ? 0.0 : dist(c.x, c.y, c.home_x, c.home_y);
+    if (lost || d > kGiveUp || home > kLeash || c.floor != tfloor) {
+        stand_down(c, f);
         s_.brain().order_walk(c, c.home_x, c.home_y, Stride::Walk);
         return;
     }
     // Flucht, nicht für die Klassen 1 und 5 (fight.md "Melee: the AI's state 4").
     const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type));
     const int creature_class = rec ? rec->creature_class : 0;
-    if (!f.fled && !f.block.boss && creature_class != 1 && creature_class != 5 && f.health * 3 <= f.block.max_health &&
-        d < kFleeRange && hero_.phase != HeroFight::Phase::Strike && random_.next() % 8 == 0) {
+    if (!f.target && !f.fled && !f.block.boss && creature_class != 1 && creature_class != 5 &&
+        f.health * 3 <= f.block.max_health && d < kFleeRange && hero_.phase != HeroFight::Phase::Strike &&
+        random_.next() % 8 == 0) {
         const double ax = (c.x - h.x) / (std::max)(d, 1.0), ay = (c.y - h.y) / (std::max)(d, 1.0);
         if (s_.brain().order_walk(c, c.x + ax * kFleeDistance, c.y + ay * kFleeDistance, Stride::Run)) {
             f.fled = true;
@@ -1147,18 +1249,18 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
     }
     if (d > r + 15.0) {
         // Herankommen (fight.md "Places"): Ziel ist der Ort des Helden, neu, wenn er sich weiter als 20 bewegt hat.
-        const bool moved = dist(f.order_x, f.order_y, h.x, h.y) > 20.0;
+        const bool moved = dist(f.order_x, f.order_y, tx, ty) > 20.0;
         if (!c.moving() || moved) {
             const Stride st = come_on_runs(random_, creature_class) ? Stride::Run : Stride::Walk;
-            if (s_.brain().order_walk(c, h.x, h.y, st, !c.moving())) {
-                f.order_x = h.x;
-                f.order_y = h.y;
+            if (s_.brain().order_walk(c, tx, ty, st, !c.moving())) {
+                f.order_x = tx;
+                f.order_y = ty;
             }
         }
         // Am Rand des Bandes anhalten.
         return;
     }
-    if (!sees(c)) return;
+    if (!sees_cell(c, tcx, tcy)) return;
     creature_start_strike(c, f, false);
 }
 
@@ -1168,7 +1270,8 @@ void Combat::creature_start_strike(Creature& c, CreatureFight& f, bool chained) 
     c.next = 0;
     c.stride = Stride::Stand;
     const Hero& h = s_.game().hero();
-    const double dx = h.x - c.x, dy = h.y - c.y, l = std::sqrt(dx * dx + dy * dy);
+    const Creature* t = f.target ? creature(f.target) : nullptr;
+    const double dx = (t ? t->x : h.x) - c.x, dy = (t ? t->y : h.y) - c.y, l = std::sqrt(dx * dx + dy * dy);
     if (l > 1e-6) {
         c.dir_x = dx / l;
         c.dir_y = dy / l;
@@ -1188,7 +1291,41 @@ void Combat::creature_start_strike(Creature& c, CreatureFight& f, bool chained) 
     f.hit_clip = -1;
     ++stats_.creature_strikes;
     // Stimme ATTACK nur bei einem Schlag ohne Kette (0x4E52D1).
-    if (!chained && f.voice) emit(CombatEvent::Kind::Swing, c.id, 0, 0, c.x, c.y, c.floor, f.voice, 1);
+    if (!chained && f.voice) emit(CombatEvent::Kind::Swing, c.id, f.target, 0, c.x, c.y, c.floor, f.voice, 1);
+}
+
+// Schlag einer Kreatur gegen eine andere: dieselbe Auflösung wie gegen den Helden, ohne Spieler auf einer Seite.
+void Combat::strike_creature(Creature& c, CreatureFight& f) {
+    Creature* t = creature(f.target);
+    CreatureFight* tf = t ? ensure(f.target) : nullptr;
+    if (!tf || is_down(*tf)) return;
+    const int r = (type_size(c.type, creature_weapon(c) != 0) + type_size(t->type, creature_weapon(*t) != 0)) / 2;
+    if (dist(c.x, c.y, t->x, t->y) > kHitReachCreature * r) return;
+    emit(CombatEvent::Kind::Woosh, c.id, t->id, 0, t->x, t->y, t->floor,
+         uint32_t(weapon_woosh_profile(creature_weapon_class(c))), 5);
+    rules::StrikeContext ctx;
+    ctx.difficulty = difficulty_;
+    ctx.attacker_weapon = creature_weapon(c) != 0;
+    const rules::StrikeResult res = rules::resolve_strike(balance_, random_, f.block, tf->block, ctx);
+    // Das Ziel erfährt vom Befehl nichts und wehrt sich aus eigenem Antrieb, hier nach dem ersten Schlag.
+    if (tf->phase == CreatureFight::Phase::Idle) {
+        tf->target = c.id;
+        tf->phase = CreatureFight::Phase::Engaged;
+        tf->phase_time = 0;
+        t->fighting = true;
+    }
+    if (!res.hit) {
+        emit(CombatEvent::Kind::Parade, c.id, t->id, 0, t->x, t->y, t->floor, creature_weapon_profile(c), 2);
+        return;
+    }
+    tf->health -= res.damage;
+    emit(CombatEvent::Kind::Hit, c.id, t->id, res.damage, t->x, t->y, t->floor, creature_weapon_profile(c), 1);
+    if (tf->health <= 0) {
+        kill(*t, *tf, false);
+        stand_down(c, f);
+    } else if (tf->phase != CreatureFight::Phase::Strike) {
+        tf->hit_clip = 0;
+    }
 }
 
 void Combat::creature_land_hit(Creature& c, CreatureFight& f) {

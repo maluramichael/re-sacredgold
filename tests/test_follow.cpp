@@ -2,12 +2,15 @@
 // ihn an (SetNPCState 37), er geht mit, kommt nach einem Sprung nach, bleibt es durch Speichern und Laden, und vor
 // Prinz Valor öffnet die Bedingung 40 den Weg.
 #include <cmath>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "assets/vfs.h"
 #include "check.h"
+#include "game/combat.h"
+#include "game/hero_character.h"
 #include "game/savegame.h"
 #include "game/session.h"
 #include "interact/interaction.h"
@@ -171,4 +174,77 @@ SACRED_TEST_DATA(follow_demordrey_upstairs) {
     check(game::load_session_state(*loaded.s, ByteView(data.data(), data.size()), &error), error);
     loaded.run(0.5);
     check(loaded.creature("res:18106").floor == 1, "nach dem Laden auf Stockwerk 1");
+}
+
+// Karte 3651: der Verrat in Porto Vallum. AttackHero45 macht die Wachen feindlich (SetGroupState), nimmt Wilbur
+// das Leben bis auf 15 % (SetHP) und befiehlt die Kämpfe (Attack). Er fällt, seine Leiche bleibt zum Ansprechen.
+SACRED_TEST_DATA(follow_betrayal) {
+    Camp c(game_dir);
+    // Wie auf dem Weg: die Heldin steht beim Hauptmann, Wilbur bei ihr.
+    c.s->game().place_hero(game::CellPos{1318, 2241, 0});
+    c.run(0.5);
+    c.s->brain().place(c.creature(kWilbur), (1316 + 0.5) * 53.66563, (2242 + 0.5) * 53.66563, 0);
+    c.s->interpreter().trigger_quest(45);
+    c.call("AttackHero45");
+
+    game::Combat& cb = c.s->combat();
+    const uint32_t wilbur = c.creature(kWilbur).id, captain = c.creature("res:18107").id;
+    const game::CreatureFight* w = cb.fight(wilbur);
+    check(w && w->health == w->block.max_health * 15 / 100, "SetHP: Wilbur auf 15 %");
+    for (const char* name : {"res:18108", "res:18109", "res:18110", "res:18111", "res:18112"}) {
+        const game::Creature& g = c.creature(name);
+        const game::CreatureFight* f = cb.fight(g.id);
+        check(g.hostile && g.death_function == "Group45Tot", std::string("SetGroupState: ") + name);
+        check(f && f->target == wilbur && f->phase == game::CreatureFight::Phase::Engaged,
+              std::string("Attack Gruppe gegen Wilbur: ") + name);
+    }
+    check(w->target != 0 && w->target != wilbur, "Attack: Wilbur gegen eine Wache");
+    const game::CreatureFight* cap = cb.fight(captain);
+    check(cap && cap->target == 0 && cap->phase == game::CreatureFight::Phase::Engaged,
+          "Attack: Hauptmann gegen die Heldin");
+
+    // Die Gegner stehen im Spielstand.
+    const std::vector<uint8_t> data = game::save_session(*c.s);
+    Camp loaded(game_dir);
+    std::string error;
+    check(game::load_session_state(*loaded.s, ByteView(data.data(), data.size()), &error), error);
+    const game::CreatureFight* lg = loaded.s->combat().fight(loaded.creature("res:18108").id);
+    check(lg && lg->target == loaded.creature(kWilbur).id, "Gegner nach dem Laden");
+
+    // Ohne den Zeitgeber 45 allein durch die Wachen.
+    c.s->host().remove_timers(45);
+    const uint64_t kills = cb.stats().kills;
+    const uint32_t xp = c.s->character().sheet().experience;
+    double t = 0;
+    while (!c.creature(kWilbur).dead && t < 90) {
+        c.run(0.5);
+        t += 0.5;
+    }
+    std::printf("     Wilbur fällt nach %.1f s\n", t);
+    check(c.creature(kWilbur).dead, "die Wachen töten Wilbur");
+    check(cb.stats().kills == kills && c.s->character().sheet().experience == xp, "nicht der Sieg der Heldin");
+    c.run(30);
+    const game::Creature& body = c.creature(kWilbur);
+    check(!body.gone && body.dead && body.dialog_name == "DlgWillbur45", "die Leiche bleibt mit ihrem Dialog");
+    check(c.in->talk_of(body) == "DlgWillbur45", "ansprechbar");
+}
+
+// Der andere Weg: nach fünf Spielminuten nimmt der Zeitgeber 45 Wilbur das Leben (SetHP 0), Init51 gibt die Leiche
+// frei und legt den sterbenden Soldaten hin (SetHP 0 gleich nach CreateNPC).
+SACRED_TEST_DATA(follow_betrayal_timer) {
+    Camp c(game_dir);
+    c.s->interpreter().trigger_quest(45);
+    c.call("AttackHero45");
+    c.run(14);
+    check(c.s->host().timers().empty(), "Zeitgeber 45 ist gelaufen");
+    check(c.creature(kWilbur).dead && c.creature(kWilbur).dialog_name == "DlgWillbur45", "Wilbur liegt");
+    c.run(25);
+    c.s->interpreter().trigger_quest(51);
+    c.call("Init51");
+    check(c.creature("res:18203").dead, "SetHP 0: der Soldat stirbt, wie er kommt");
+    check(c.creature(kWilbur).dialog_name.empty(), "80 nimmt Wilbur den Dialog");
+    c.run(1);
+    check(c.s->population().find_creature(kWilbur) == nullptr || c.creature(kWilbur).gone, "die Leiche geht");
+    c.run(30);
+    check(!c.creature("res:18203").gone, "der Soldat bleibt liegen");
 }

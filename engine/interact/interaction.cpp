@@ -189,6 +189,7 @@ int Interaction::dialog_function(const std::string& name) {
 
 std::string Interaction::talk_of(const game::Creature& c) const {
     if (!c.dialog_name.empty()) return c.dialog_name;
+    if (c.dead) return std::string();  // eine Leiche hat nur ihren eigenen Dialog
     // SetRgnDialog (106): Dialog nach Typ für Bürger ohne eigenen (0x549920): Klasse 3, 7, 8, 12, 14 oder 15, ein
     // Bit von 0x1006DCF8 im Flagwort, nicht 0x40000, nicht feindlich. Nur Einträge ohne Region (alle 128 des
     // Seraphim-Baums haben keine).
@@ -263,7 +264,7 @@ bool Interaction::talk_now(uint32_t creature_id) {
     // Beide wenden sich einander zu (OpenSacred "The talk's start").
     const game::Hero& h = s_.game().hero();
     const double dx = c->x - h.x, dy = c->y - h.y, l = std::hypot(dx, dy);
-    if (l > 1e-6) {
+    if (l > 1e-6 && !c->dead) {
         c->dir_x = -dx / l;
         c->dir_y = -dy / l;
     }

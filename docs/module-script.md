@@ -317,9 +317,37 @@ Stand 07.12.2026, Karte 3592. Selbst an der GOG-Exe gelesen (capstone), den Weg 
 ### Offen
 
 - Das Wiederaufstehen nach einer Todesfunktion, die Leben gibt (`SetHP` 52 ist nicht umgesetzt).
-- `05` und `60` an `SetGroupState` (73) und `SetOnKill` (135): beide Typen sind nicht umgesetzt.
+- `05` an `SetOnKill` (135): der Typ ist nicht umgesetzt.
 - Die übrigen Wecker von `0x59F580` (Erzeugen, `SetNPCState`, Gruppenalarm, Anwerben): bei uns weckt nur das Umsehen.
 - `GroupGoto` (74), mit dem `tot1_1` die übrigen Räuber ins Lager schickt, und der Zeitgeber (`SetTimer`) in `tot1`.
+
+## SetHP, Attack und SetGroupState
+
+Karte 3651, an der GOG-Exe gelesen (capstone).
+
+### Belegt
+
+- `SetHP` (52, `0x48E280`): das letzte `01` nennt die Kreatur, `hero` den Helden, ohne `01` gilt die Kreatur der laufenden Funktion (zweiter Wert des Aufrufs, `0x48E3EA`; der Walker gibt dort seine Kreatur weiter, `0x475680`). Das letzte `0B` wird auf 0 bis 100 gehalten. Ein Höchstwert unter 1 wird `(Stufe + 1) * 100`, das Leben `Höchstwert * n / 100` ohne Rest (Werte `+0x4D4` und `+0x4D8`, Zugriff `0x549460`, `0x549480`).
+- `SetGroupState` (73, `0x49E760`) gilt für jedes Mitglied der Gruppe (`11`): die Modus-Marken wie bei `SetNPCState` (`12` bis `14` ab `0x49EA26`), `08` und `0E` für die Seite, `09`, `05` (nimmt erst die alten Einträge heraus, `0x49F741`, `0x49F7C5`) und `60`.
+- `Attack` (92, `0x4A2B40`): das erste `01` oder `11` greift an, das folgende ist das Ziel; bei einer Gruppe als Ziel bekommt jeder Angreifer ein gewürfeltes Mitglied (Gruppen aus der Tabelle `+0x7510`). Der Angreifer bekommt das Ereignis `0x100` mit dem Ziel (`0x4A31EC`), das Ziel nichts.
+- Eine Leiche bleibt liegen, solange ihr Flagwort `0x2000` trägt (Tag `45`), ein Eintrag in der Funktionsliste für sie steht oder sie einen Dialog hat (`0x542937` bis `0x5429D0`).
+
+### Umsetzung
+
+- Der Host gibt `SetHP` und `Attack` an den Kampf (`Combat::script_health`, `script_attack`); Befehle des Startskripts warten, bis es ihn gibt.
+- Ein Kampfzustand kennt seinen Gegner (`CreatureFight::target`, 0 der Held; Spielstandabschnitt `CTGT`). Schläge zwischen Kreaturen laufen über dieselbe Auflösung wie die gegen den Helden.
+- Wer ohne Zutun des Helden stirbt (`SetHP` 0, Schlag einer Kreatur), gibt weder Beute noch Erfahrung (vermutet).
+- `SetNPCState` `80` nimmt das Flag `0x2000` und den Dialog (`0x462252` bis `0x46226A`) und stellt bei einer Leiche den Todeszeitpunkt zurück, sodass sie etwa eine Sekunde später geht (ab `0x46226F`); hier geht sie sofort, sobald ihre 20 s um sind.
+- Eigene Festlegungen: ein Ziel wehrt sich nach dem ersten Schlag, ein Befehl gegen eine Kreatur hält keine Leine zur Heimat, ein vom Helden getroffener Gegner wendet sich ihm zu, ein befohlener Gegner des Helden wird feindlich.
+- Beim Verrat in Porto Vallum nimmt `AttackHero45` Wilbur 85 % und hetzt die Gruppe 45 auf ihn; er fällt in Sekunden, spätestens durch den Zeitgeber 45. Dessen Weg ruft `WillbursTot45`, das mit `SetHP` 0 tötet, und der Tod ruft dieselbe Funktion noch einmal: ihre Kreaturen entstehen dann doppelt. So steht es in den Daten, nicht repariert.
+- Tests `follow_betrayal` und `follow_betrayal_timer`.
+
+### Offen
+
+- `Attack` mit `67` (Kampfkunst oder Zauber) und mit Ortsangabe: Kreaturen wirken noch nichts.
+- Die Seiten (`0x548FB0`, Seite 13 bei einem Paar ohne Feindschaft) gibt es nicht, nur Freund oder Feind des Helden.
+- Die Warteschlange im Animationsmodus: die Befehle wirken sofort.
+- `SetGroupState` `51` (Mitglieder vernichten) und die übrigen Tags; `SetNPCState` `0A` (Dialog nehmen) ohne `80`.
 
 ## Widersprüche der Quellen und wie sie entschieden sind
 

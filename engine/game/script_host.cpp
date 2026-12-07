@@ -7,6 +7,7 @@
 #include <functional>
 
 #include "game/clock.h"
+#include "game/combat.h"
 #include "game/fill_packs.h"
 #include "game/sector_store.h"
 #include "game/terrain.h"
@@ -71,6 +72,22 @@ int key_of(int sx, int sy) {
 
 GameScriptHost::GameScriptHost(Population& pop, ActorTypes& types, CreatureBrain& brain, Terrain& terrain)
     : pop_(pop), types_(types), brain_(brain), terrain_(terrain) {}
+
+void GameScriptHost::set_combat(Combat* combat) {
+    combat_ = combat;
+    std::vector<FightOrder> waiting;
+    waiting.swap(orders_);
+    for (const FightOrder& o : waiting) order(o);
+}
+
+void GameScriptHost::order(const FightOrder& o) {
+    if (!combat_)
+        orders_.push_back(o);
+    else if (o.attack)
+        combat_->script_attack(o.creature, o.target);
+    else
+        combat_->script_health(o.creature, o.percent);
+}
 
 void GameScriptHost::begin(Origin origin, int sx, int sy) {
     origin_ = origin;
@@ -381,6 +398,15 @@ void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
         case 3:
             set_npc_state(r);
             break;
+        case 73:
+            set_group_state(r);
+            break;
+        case 52:
+            set_hp(r, ctx);
+            break;
+        case 92:
+            handled = attack(r);
+            break;
         case 56:
             set_timer(r);
             break;
@@ -455,14 +481,82 @@ void GameScriptHost::set_npc_state(const Record& r) {
             *hero_home_ = CellPos{h->v[0], h->v[1], (std::max)(0, h->v[2])};
         return;
     }
-    Creature* c = n ? pop_.find_creature(n->s) : nullptr;
-    if (!c) return;
+    if (Creature* c = n ? pop_.find_creature(n->s) : nullptr) apply_state(*c, r, true);
+}
+
+void GameScriptHost::set_group_state(const Record& r) {
+    // 0x49E760: Marken, Seite (08/0E), Dialog (09) und Funktionen (05, 60) wie SetNPCState, für jedes Mitglied; die
+    // Tags des Gefolges kennt der Datensatz nicht. 51 (Mitglieder vernichten) ist nicht umgesetzt.
+    const Operand* g = r.find(0x11);
+    if (!g || g->v[0] <= 0) return;
+    for (Creature& c : pop_.creatures())
+        if (!c.gone && !c.dead && c.group == g->v[0]) apply_state(c, r, false);
+}
+
+void GameScriptHost::set_hp(const Record& r, const CallContext& ctx) {
+    // 0x48E280: das letzte 01 ("hero" der Held, ohne Namen die Kreatur der Funktion), das letzte 0B, 0 bis 100.
+    const Operand* n = r.find_last(0x01);
+    const Operand* v = r.find_last(0x0B);
+    if (v && v->named) return;  // Variablenform kommt bei SetHP nicht vor
+    FightOrder o;
+    o.percent = v ? v->v[0] : 0;
+    if (!n || n->s.empty())
+        o.creature = ctx.creature;
+    else if (const Creature* c = pop_.find_creature(n->s))
+        o.creature = c->id;
+    else if (!iequal(n->s, "hero"))
+        return;
+    if (o.creature == 0 && (!n || !iequal(n->s, "hero"))) return;
+    order(o);
+}
+
+bool GameScriptHost::attack(const Record& r) {
+    // 0x4A2B40: das erste 01 oder 11 greift an, das nächste (zuletzt genannte) ist das Ziel; "HERO" ist der Held.
+    // Mit 67 (Kampfkunst oder Zauber) befiehlt der Datensatz einen Wurf, den es hier noch nicht gibt.
+    if (r.find(0x67)) return false;
+    const Operand* who = nullptr;
+    const Operand* whom = nullptr;
+    for (const Operand& o : r.operands)
+        if (o.tag == 0x01 || o.tag == 0x11) (who ? whom : who) = &o;
+    if (!who || !whom) return true;
+    const auto party = [this](const Operand& o) {
+        std::vector<uint32_t> ids;
+        if (o.tag == 0x01) {
+            const Creature* c = pop_.find_creature(o.s);
+            if (c && !c->dead) ids.push_back(c->id);
+        } else if (o.v[0] > 0) {
+            for (const Creature& c : pop_.creatures())
+                if (!c.gone && !c.dead && c.group == o.v[0]) ids.push_back(c.id);
+        }
+        return ids;
+    };
+    const bool hero = whom->tag == 0x01 && iequal(whom->s, "hero");
+    const std::vector<uint32_t> targets = hero ? std::vector<uint32_t>{0} : party(*whom);
+    if (targets.empty()) return true;
+    for (uint32_t id : party(*who)) {
+        FightOrder o;
+        o.attack = true;
+        o.creature = id;
+        o.target = targets.size() == 1 ? targets[0] : targets[size_t(random()) % targets.size()];
+        order(o);
+    }
+    return true;
+}
+
+void GameScriptHost::apply_state(Creature& creature, const Record& r, bool one) {
+    Creature* c = &creature;
     if (const Operand* d = r.find(0x09)) {
         c->dialog = true;
         c->dialog_name = d->s;
     }
-    int hostile = -1;
+    // 80 lässt eine Leiche los (0x462180): das Flag 0x2000 und der Dialog gehen.
     const std::vector<uint8_t> tags = marker_tags(r);
+    if (one && std::find(tags.begin(), tags.end(), uint8_t(0x80)) != tags.end()) {
+        c->flags &= ~0x2000u;
+        c->dialog = false;
+        c->dialog_name.clear();
+    }
+    int hostile = -1;
     const uint32_t f = creature_mode_flags(tags, &hostile);
     bool mode = false;
     for (uint8_t t : tags)
@@ -489,7 +583,7 @@ void GameScriptHost::set_npc_state(const Record& r) {
         c->sight_pending = true;
     }
     // Zuletzt Anwerben oder Entlassen (0x462A1F); die Nummer 0 der Tags meint den Helden des Spielers.
-    const uint32_t b = follow_bits(r);
+    const uint32_t b = one ? follow_bits(r) : 0;
     if (b & 0x100)
         hire(*c, (b & 0x200) != 0);
     else if (b & 0x400)
@@ -789,6 +883,7 @@ void GameScriptHost::restore(HostSnapshot s) {
     movies_.clear();
     sounds_.clear();
     given_.clear();
+    orders_.clear();
     hero_teleport_ = false;
 }
 

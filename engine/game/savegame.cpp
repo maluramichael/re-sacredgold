@@ -29,7 +29,8 @@ constexpr uint32_t kTagMusic = save_tag('M', 'U', 'S', 'I');  // seit Karte 3475
 constexpr uint32_t kTagWalk = save_tag('W', 'A', 'L', 'K');
 // Todes- und Sichtfunktionen der Kreaturen (Karte 3592). Fehlt er, gelten die der frisch geladenen Sitzung.
 constexpr uint32_t kTagFunctions = save_tag('C', 'F', 'U', 'N');
-constexpr uint32_t kTagTimers = save_tag('T', 'M', 'R', 'S');  // Zeitgeber der Skripte, seit Karte 3612
+constexpr uint32_t kTagTimers = save_tag('T', 'M', 'R', 'S');   // Zeitgeber der Skripte, seit Karte 3612
+constexpr uint32_t kTagTargets = save_tag('C', 'T', 'G', 'T');  // Gegner der Kreaturen im Kampf (Attack 92)
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 
 constexpr size_t kNameLimit = 256;
@@ -921,6 +922,7 @@ struct Staged {
     bool has_functions = false;
     std::vector<CreatureFunctions> functions;
     std::vector<ScriptTimer> timers;
+    std::vector<std::pair<uint32_t, uint32_t>> targets;  // Kreatur, Gegner
 };
 
 void append_section(SaveWriter& out, uint32_t tag, const SaveWriter& body) {
@@ -980,6 +982,12 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
             t.set_at = r.i64();
             t.function = r.str();
         }
+    } else if (tag == kTagTargets) {
+        st.targets.resize(r.count(8));
+        for (auto& t : st.targets) {
+            t.first = r.u32();
+            t.second = r.u32();
+        }
     } else if (tag == kTagWalk) {
         st.has_walk = true;
         read_walk(r, st.walk, st.script_walks);
@@ -993,7 +1001,7 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
 bool is_core_tag(uint32_t t) {
     return t == kTagTime || t == kTagHero || t == kTagChar || t == kTagPop || t == kTagCombat || t == kTagScript ||
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
-           t == kTagFunctions || t == kTagTimers;
+           t == kTagFunctions || t == kTagTimers || t == kTagTargets;
 }
 
 void apply(GameSession& s, Staged& st) {
@@ -1070,6 +1078,9 @@ void apply(GameSession& s, Staged& st) {
     s.host().restore(std::move(st.host));
     s.brain().restore(st.brain);
     s.sectors().restore(st.runner);
+    for (const auto& t : st.targets)
+        for (CreatureFight& f : st.combat.fights)
+            if (f.id == t.first) f.target = t.second;
     s.combat().restore(std::move(st.combat));
     // Die Sektoren um den Helden müssen für das Laufen und die KI da sein; ihre Skripte laufen nicht noch einmal.
     const int hx = s.game().hero().cell_x() >> 6, hy = s.game().hero().cell_y() >> 6;
@@ -1168,8 +1179,18 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
     }
     {
         SaveWriter w;
-        write_combat(w, s.combat().snapshot());
+        const CombatSnapshot combat = s.combat().snapshot();
+        write_combat(w, combat);
         append_section(out, kTagCombat, w);
+        SaveWriter t;
+        t.count(size_t(std::count_if(combat.fights.begin(), combat.fights.end(),
+                                     [](const CreatureFight& f) { return f.target != 0; })));
+        for (const CreatureFight& f : combat.fights)
+            if (f.target) {
+                t.u32(f.id);
+                t.u32(f.target);
+            }
+        append_section(out, kTagTargets, t);
     }
     {
         SaveWriter w;

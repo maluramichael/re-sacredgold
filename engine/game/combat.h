@@ -120,8 +120,9 @@ struct CreatureFight {
     double order_x = 0, order_y = 0;  // letztes Laufziel
     double ring = 0;                  // Lebensring sichtbar bis (Spielzeit)
     rules::RegenAccumulator regen;
-    uint32_t voice = 0;  // Tonprofil der Stimme (0 keins)
-    int size = 130;      // Größe des Typs für die Reichweite (0x4DBC60)
+    uint32_t voice = 0;   // Tonprofil der Stimme (0 keins)
+    int size = 130;       // Größe des Typs für die Reichweite (0x4DBC60)
+    uint32_t target = 0;  // Gegner dieser Kreatur: 0 der Held, sonst eine Kreatur (Attack 92); Spielstand CTGT
 };
 
 // Ein Gegenstand, den eine Kreatur beim Tod fallen lässt; das Paket interact legt ihn als Bodengegenstand ab
@@ -205,6 +206,13 @@ public:
     // Nächste angreifbare lebende Kreatur bis radius Einheiten um den Helden, 0 wenn keine.
     uint32_t nearest_enemy(double radius) const;
 
+    // ---- Skriptbefehle (docs/module-script.md "SetHP, Attack und SetGroupState") ---------------------------------------------
+    // SetHP (52, 0x48E280): Leben auf percent des Höchstwerts, ohne Rest; Kennung 0 ist der Held. Eine Kreatur ohne
+    // Leben stirbt ohne Zutun des Helden (keine Beute, keine Erfahrung).
+    void script_health(uint32_t creature_id, int percent);
+    // Attack (92, 0x4A2B40) ohne Kampfkunst: die Kreatur greift das Ziel an (0 der Held), das Ziel erfährt nichts.
+    void script_attack(uint32_t attacker, uint32_t target);
+
     // Erfahrung über HeroCharacter::add_experience, mit Ereignis und Zählung beim Stufenaufstieg.
     void add_experience(uint32_t xp);
 
@@ -274,7 +282,10 @@ private:
     void hero_land_hit(Creature& target);
     void creature_start_strike(Creature& c, CreatureFight& f, bool chained);
     void creature_land_hit(Creature& c, CreatureFight& f);
-    void kill(Creature& c, CreatureFight& f);
+    void strike_creature(Creature& c, CreatureFight& f);
+    // Gegner aufgeben: die eigene KI übernimmt wieder.
+    void stand_down(Creature& c, CreatureFight& f);
+    void kill(Creature& c, CreatureFight& f, bool by_hero);
     void reward(Creature& c, const CreatureFight& f, const CreatureRecord& rec);
     bool holds_weapon(uint32_t type) const;
     // Waffe in der Hand einer Kreatur (Typ, 0 keine) und ihre Waffenklasse (14 zählt als 12).
@@ -294,6 +305,7 @@ private:
     void face_hero_to(double x, double y);
     void footsteps(double dt);
     bool sees(const Creature& c) const;
+    bool sees_cell(const Creature& c, int cx, int cy) const;
     // Sieht die Kreatur den Helden so, dass ihre Sichtfunktion läuft (sdk_WAKE 0x59F580)?
     bool catches_sight(const Creature& c) const;
     int weapon_woosh_profile(int weapon_class) const;

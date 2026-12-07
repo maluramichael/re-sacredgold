@@ -26,6 +26,7 @@ namespace sacred::game {
 
 class Terrain;
 class SectorStore;
+class Combat;
 
 // Werte von SpawnValues (Typ 100) je Sektor: Dichte in Prozent, niedrigste und höchste Stufe
 // (docs/re/spawning.md "The sector's level").
@@ -106,6 +107,8 @@ public:
     Origin origin() const { return origin_; }
     // Lage des Helden für "CPOS:hero" und die Füllungen (Stufe 1 bis zum Kampfpaket).
     void set_hero(const Hero* hero) { hero_ = hero; }
+    // Kampf für SetHP und Attack. Das Startskript läuft vor ihm: seine Befehle warten, bis er da ist.
+    void set_combat(Combat* combat);
     // Spielzeit der Sitzung in Sekunden, für den Moment der Zeitgeber.
     void set_clock(const double* seconds) { clock_ = seconds; }
 
@@ -174,7 +177,19 @@ public:
 
 private:
     void fill_sector(const script::Record& r);
+    // SetNPCState (3) für die genannte Kreatur, SetGroupState (73) für jedes lebende Mitglied der Gruppe.
     void set_npc_state(const script::Record& r);
+    void set_group_state(const script::Record& r);
+    void apply_state(Creature& c, const script::Record& r, bool one);
+    void set_hp(const script::Record& r, const script::CallContext& ctx);
+    bool attack(const script::Record& r);
+    // Befehl an den Kampf: SetHP (percent) oder Attack (target); Kennung 0 ist der Held.
+    struct FightOrder {
+        bool attack = false;
+        uint32_t creature = 0, target = 0;
+        int percent = 0;
+    };
+    void order(const FightOrder& o);
     void make_group(const script::Record& r);
     void set_timer(const script::Record& r);
     void delete_timer(const script::Record& r);
@@ -188,6 +203,8 @@ private:
     const double* clock_ = nullptr;
     std::vector<ScriptTimer> timers_;
     ScriptHooks* hooks_ = nullptr;
+    Combat* combat_ = nullptr;
+    std::vector<FightOrder> orders_;
     Origin origin_ = Origin::Start;
     int sx_ = -1, sy_ = -1;
     uint32_t seed_ = 1;
