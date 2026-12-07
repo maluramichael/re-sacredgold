@@ -28,6 +28,9 @@ public:
     // (vorderster Fußpunkt), sonst Combat::enemy_at. 0, wenn keine.
     uint32_t pick(game::GameSession& s, const std::vector<scene::ActorHit>& hits, const game::View& v, float mx,
                   float my) const;
+    // Nur die gezeichneten Rahmen: für den Vorrang vor anderen Zielen. Die Exe ordnet nur, was gezeichnet ist
+    // (0x626C50); der geschätzte Körper aus enemy_at darf kein Gespräch verdrängen.
+    uint32_t pick_drawn(game::GameSession& s, const std::vector<scene::ActorHit>& hits, float mx, float my) const;
     // Spielt die Ereignisse des Bildes: Tonprofil und Gruppe, Platz rand() & 7 wie das Original (0x4261D0),
     // Lautstärke nach Abstand zum Helden, Seite nach der Lage im Bild. Ohne Tonbank werden sie nur verworfen.
     void play(game::GameSession& s, const std::vector<game::CombatEvent>& events, const game::View& v,

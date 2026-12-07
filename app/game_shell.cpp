@@ -793,8 +793,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (interact_) {
             // Ein Fenster offen: der Held handelt auf keinen Klick in die Welt (OpenSacred, im Original gesehen).
             if (interact_->blocks_world()) return false;
+            const uint32_t foe = combat_view_.pick_drawn(s, actors_->hits(), float(mx), float(my));
             const InteractHover h = interact_view_.pick(*interact_, s, actors_->hits(), float(mx), float(my),
-                                                        have_cell ? &c : nullptr, foe_at(mx, my), items_first);
+                                                        have_cell ? &c : nullptr, foe, items_first);
             if (h.valid() && interact_view_.click(*interact_, h)) {
                 log_line("Klick %.0f,%.0f -> %s %u", mx, my, h.kind == scene::ActorHit::Creature ? "Kreatur" : "Objekt",
                          h.id);
@@ -1040,8 +1041,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             if (in.mouse_x >= 0 && !interact_->window_open() && !hf.over_ui) {
                 game::CellPos hc;
                 const bool hc_ok = game::screen_to_cell(s.terrain(), view_, in.mouse_x, in.mouse_y, g.hero().floor, hc);
-                const uint32_t foe =
-                    s.has_combat() ? combat_view_.pick(s, actors_->hits(), view_, in.mouse_x, in.mouse_y) : 0u;
+                const uint32_t foe = combat_view_.pick_drawn(s, actors_->hits(), in.mouse_x, in.mouse_y);
                 hover_ = interact_view_.pick(*interact_, s, actors_->hits(), in.mouse_x, in.mouse_y,
                                              hc_ok ? &hc : nullptr, foe, manual() && window_->key_down(VK_MENU));
             } else {

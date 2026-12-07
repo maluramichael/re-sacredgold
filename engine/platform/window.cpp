@@ -314,7 +314,8 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             break;
         case WM_SYSCOMMAND:
             // Alt allein hält im Spiel die Gegenstände vorn und darf nicht in den Menümodus führen.
-            if ((wp & 0xFFF0) == SC_KEYMENU) return 0;
+            // Alt+Leertaste (lp = ' ') öffnet weiter das Fenstermenü.
+            if ((wp & 0xFFF0) == SC_KEYMENU && lp != ' ') return 0;
             break;
         case WM_SYSCHAR:
             if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter

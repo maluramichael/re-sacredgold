@@ -29,6 +29,13 @@ int CombatView::rand() {
 uint32_t CombatView::pick(game::GameSession& s, const std::vector<scene::ActorHit>& hits, const game::View& v, float mx,
                           float my) const {
     if (!s.has_combat()) return 0;
+    const uint32_t seen = pick_drawn(s, hits, mx, my);
+    return seen ? seen : s.combat().enemy_at(v, mx, my);
+}
+
+uint32_t CombatView::pick_drawn(game::GameSession& s, const std::vector<scene::ActorHit>& hits, float mx,
+                                float my) const {
+    if (!s.has_combat()) return 0;
     game::Combat& cb = s.combat();
     uint32_t best = 0;
     double best_foot = -1e18;
@@ -41,7 +48,6 @@ uint32_t CombatView::pick(game::GameSession& s, const std::vector<scene::ActorHi
             best = h.id;
         }
     }
-    if (!best) best = cb.enemy_at(v, mx, my);
     return best;
 }
 
