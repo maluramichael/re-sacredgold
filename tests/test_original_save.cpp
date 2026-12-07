@@ -223,8 +223,8 @@ Bytes creature_record(uint32_t id, int32_t health) {
     set32(c, 16 + 24, 3250 * 54);
     set32(c, 16 + 28, 2515 * 54);
     set32(c, 263, 0xC0DEF00Du);
-    set32(c, 511, 14);   // Seite
-    set32(c, 515, 1);    // Flagwort
+    set32(c, 511, 14);  // Seite
+    set32(c, 515, 1);   // Flagwort
     set32(c, 961, 0xDEADBEEFu);
     set32(c, 973, uint32_t(health));
     Bytes r;
@@ -302,11 +302,11 @@ Bytes synthetic_save() {
     append(objects, item_record(18, 7901));
     append(objects, item_record(19, 5171));
     append(objects, item_record(20, 5171));
-    append(objects, world_record(21, 5201, 4, 0x4001, 1));   // geleerte Truhe
-    append(objects, world_record(22, 2149, 25, 0, 0));       // liegende Flügel
-    append(objects, world_record(23, 5171, 9, 0x202, 0));    // getragener Trank
-    append(objects, world_record(24, 5672, 10, 0, 1));       // Tür
-    append(objects, world_record(25, 5171, 9, 0x10, 0));     // zerstört
+    append(objects, world_record(21, 5201, 4, 0x4001, 1));  // geleerte Truhe
+    append(objects, world_record(22, 2149, 25, 0, 0));      // liegende Flügel
+    append(objects, world_record(23, 5171, 9, 0x202, 0));   // getragener Trank
+    append(objects, world_record(24, 5672, 10, 0, 1));      // Tür
+    append(objects, world_record(25, 5171, 9, 0x10, 0));    // zerstört
     append(objects, creature_record(26, 50));
     Bytes quests = quest_part();
     append(quests, book_part());
@@ -398,8 +398,9 @@ SACRED_TEST(original_save_synthetic) {
     check(w.ground.size() == 1 && w.ground[0].item.type == 2149 && w.ground[0].item.name_key == 0x80001234u,
           "nur die Flügel liegen");
     check(w.doors.size() == 1 && w.trigger_states.size() == 2 && w.trigger_states[1] == 1, "Tür und Auslöser");
-    check(w.creatures.size() == 1 && w.creatures[0].health == 50 && w.creatures[0].side == 14 && w.creatures[0].mode == 1,
-          "Kreatur ohne den Helden");
+    check(
+        w.creatures.size() == 1 && w.creatures[0].health == 50 && w.creatures[0].side == 14 && w.creatures[0].mode == 1,
+        "Kreatur ohne den Helden");
     check(w.init_sectors.size() == 2 && w.active_sectors.size() == 1 && w.active_sectors[0] == 1, "Sektoren");
     check(s.quests.book_valid && s.quests.book.size() == 1 && s.quests.book[0].quest == 42 &&
               s.quests.book[0].state == 100 && !s.quests.book[0].on_object && s.quests.book[0].x == 3201 &&

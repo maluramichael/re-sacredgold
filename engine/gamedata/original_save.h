@@ -59,7 +59,7 @@ struct OriginalQuestState {
     std::vector<Variable> variables;
     struct Dialog {  // Dialogtabelle, nur Einträge mit einer Kreatur
         std::string name;
-        int32_t image = 0;  // +0x48
+        int32_t image = 0;      // +0x48
         uint32_t creature = 0;  // +0x4C, Objektkennung
     };
     std::vector<Dialog> dialogs;

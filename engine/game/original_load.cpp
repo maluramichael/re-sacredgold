@@ -136,9 +136,11 @@ bool apply_original_save(GameSession& s, const OriginalSave& save, std::vector<s
         std::vector<std::string> again;
         apply_quests(s, save.quests, again);
         apply_original_creatures(s, save.world, save.quests, notes);
-        // Ein Teleport aus diesen Skriptläufen gilt nicht: der Held steht, wo der Stand ihn hat.
+        // Teleport, Filme und Töne aus diesen Skriptläufen gelten nicht: das alles liegt vor dem Speichern.
         CellPos dropped;
         s.host().take_hero_teleport(dropped);
+        s.host().take_movies();
+        s.host().take_sounds();
     }
     if (h.riding) notes.push_back("Das Pferd fehlt: der Held steht zu Fuß");
 
