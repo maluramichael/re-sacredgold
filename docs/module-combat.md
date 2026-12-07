@@ -27,11 +27,12 @@ Takte (übernommen, `docs/re/ai.md` "The world's tick", "Dormant and awake"): En
 - Herankommen: der Held läuft auf dem Weg der Wegsuche bis in das Band R + 45 (übernommen, "The hero's attack"), neu berechnet alle 0,3 s, solange das Ziel sich bewegt.
 - Reichweite R (übernommen, `fight.md`, `0x4DBC60`): ganzzahliges Mittel der Größen beider Typen, 130 ohne eigene Größe, Seraphim 100, Gladiator 120, Dunkelelfe 80 (110 mit Waffe), große Kreaturen bis 480; die Liste der Quelle steht als Daten in `Combat::type_size` (belegt `combat_reach_sizes`: Seraphim gegen Wolf R = 115).
 - Schlag: Bewegung des Angriffsplatzes 79 + 5c der Waffenklasse c (Waffenart der Waffe in der rechten, sonst linken Hand, Weapon.pak `+0x1E`, 14 zählt als 12; fehlt der Platz: 89, 84, 79; übernommen `motions.md`, `0x5467A0`, `0x4118B0`). Tempo der Bewegung Angriffstempo / 100 · Kette 1,0 · GameSpeed · Eigenfaktor (`rules::attack_clip_rate`, `0x584FE0`, `0x4E5229`).
+- Angriffsvariante (selbst gelesen, `0x546AF9`..`0x546BC1`): belegt das Modell ab 79 + 5c mehr als einen Platz am Stück (höchstens fünf), würfelt jeder Schlag des Helden, auch in der Kette (`0x4E500A`, `0x4E7D15`), `rand() / 32767 <= 0,2` und nur dann eine der anderen Varianten, `_ftol(rand() / 32767 * (n - 1) + 1)`. Der Wurf kommt vor der Auflösung des Schlags; Kreaturen würfeln nicht (`0x546BCE`). Jede Variante hat ihren Trefferzeitpunkt. Belegt (`combat_motions`, `combat_variants_and_ticks`): die Seraphim hat mit dem Bastardschwert die Plätze 84 und 85 (Treffer bei 0,392 und 0,417).
 - Trefferzeitpunkt (übernommen, `fight.md` "Melee", `0x4EA1F0`): Anteil der Bewegung aus MotionDesc `+0xA0`, 0 heißt 0,5; ein zweiter Treffer bei `+0xA4`, wenn gesetzt, nur für die Klasse der Helden. Die Probe der Reichweite (selbst gelesen, `0x4E6706`..`0x4E6720`, `0x4EA334`): der Angreifer mit Kennung bis 16 (Spieler) trifft bis 1,5 R, jede Kreatur bis 3 R (Grundlage R ist in der Quelle Hypothese). Belegt (`combat_hit_reach`): bei 2 R trifft nur die Kreatur.
-- Kette: ein gehaltener Angriff beginnt den nächsten Schlag 0,2 / (Tempo / 100) s vor dem Ende des laufenden (übernommen). Belegt (`combat_hero_kills`): die Seraphim mit Tempo 154 schlägt alle 0,91 s (im Original gesehen 0,78 bis 0,92 s).
+- Kette: ein gehaltener Angriff beginnt den nächsten Schlag 0,2 / (Tempo / 100) s vor dem Ende des laufenden (übernommen). Belegt (`combat_variants_and_ticks`): die Seraphim mit Tempo 154 schlägt alle 0,90 s (im Original gesehen 0,78 bis 0,92 s).
 - Belegt (`combat_hero_kills`): der Wolf (Stufe 1, 37 Leben) stirbt nach so vielen Schlägen, wie `rules::resolve_strike` mit dem gleichen Zufall und den gleichen Kampfwerten ergibt (hier 2).
 
-Abweichung (vermutet): der Treffer fällt im Bild, in dem der Anteil erreicht ist; das Original markiert ihn am ersten Takt der Welt danach (bis 0,1 s später).
+Takt (übernommen, `ai.md` "The world's tick", dort an der laufenden Exe gemessen; `0x5375C0`): Beginn, Treffer, Ende und Kette eines Schlags fallen auf den Takt der Welt, für Held und Kreaturen; der Treffer im ersten Takt nach seinem Anteil. Die Engine nimmt feste Takte von 0,1 s, das Original 0,1 bis 0,117 s (je nach Bildrate). Belegt (`combat_variants_and_ticks`): die Seraphim schlägt gehalten alle 0,90 s (im Original gesehen 867 ms). Nicht gebaut: nach einem Klick vergehen im Original zwei Takte bis zum Schlag.
 
 ### Kreaturen kämpfen
 
@@ -64,7 +65,7 @@ Sacred hat kein Mana; die zweite Regeneration des Originals ist die der Kampfkü
 
 ### Tod und Rückkehr des Helden
 
-Übernommen (`fight.md` "The hero's death", "Health"): Leben 0 spielt die Todesbewegung, der Held liegt 5 s (gesehen 4,8 s) und steht dann an seinem Heimatpunkt (`+0x2B9..+0x2C5`) mit vollem Leben auf; Stufe, Erfahrung und Gegenstände bleiben, Gold verliert er 1/20 (Bronze) bis 1/2 (Niob) (`0x53E4A8`, `rules::death_gold_toll`). Kreaturen lassen ab. Ohne Auferstehungssteine ist der Heimatpunkt die Startzelle (vermutet, bis die Steine gebaut sind). Belegt (`combat_hero_death`): ein Goblinkrieger auf Stufe 40 tötet die Heldin nach 5,1 s, Gold 5.000 → 4.750, nach 4 s liegt sie noch, nach 5 s steht sie an der Startzelle (3236, 2511, 1) mit vollem Leben. Musik `MUSIC_DEATH` und Stimme `ENEMYKILLME` fehlen.
+Übernommen (`fight.md` "The hero's death", "Health"): Leben 0 spielt die Todesbewegung, der Held liegt 5 s (gesehen 4,8 s) und steht dann an seinem Heimatpunkt (`+0x2B9..+0x2C5`) mit vollem Leben auf; Stufe, Erfahrung und Gegenstände bleiben, Gold verliert er 1/20 (Bronze) bis 1/2 (Niob) (`0x53E4A8`, `rules::death_gold_toll`). Kreaturen lassen ab. Ohne Auferstehungssteine ist der Heimatpunkt die Startzelle (vermutet, bis die Steine gebaut sind). Belegt (`combat_hero_death`): ein Goblinkrieger auf Stufe 40 tötet die Heldin nach 8,2 s, von 5.000 Gold (im Test gesetzt, ein neues Spiel hat 0) bleiben 4.750, nach 4 s liegt sie noch, nach 5 s steht sie an der Startzelle (3236, 2511, 1) mit vollem Leben. Musik `MUSIC_DEATH` und Stimme `ENEMYKILLME` fehlen.
 
 ## S9: Der erste Kampf gegen die Exe
 
@@ -82,7 +83,7 @@ Selbst in der GOG-Exe 2.28 gelesen (Disassembly), für einen Schlag ohne Kunst u
 | 4 | nur nach Treffer mit einer Waffe: `rand() % 100` (Betäubung 862, auch ohne die Wirkung) | `0x56D685` |
 | 5 | Gift nur bei Giftschaden über dem Widerstand (`0x56DFCF`); gegen den Helden `rand() & 1` für den Niederschlag | `0x56DFFC`, `0x56E3B4` |
 
-Um den Schlag herum, ebenfalls selbst gelesen: am Anfang eines Schlags ohne Kette `rand() & 3` jeder Kreatur (Parade, `0x4E4ED9`); an seinem Ende `rand() & 3` nur für Typen mit Marke, nach den Proben von Ziel, Sicht und Abstand (`0x4E7CB1`); beim Tod nach Beute und Erfahrung die Todesbewegung (`0x53EF90`) und, für Kreaturen, die bluten, `rand() % 101` (`0x53F38F`).
+Um den Schlag herum, ebenfalls selbst gelesen: am Anfang jedes Schlags des Helden ein bis zwei Würfe der Angriffsvariante (oben); am Anfang eines Schlags ohne Kette `rand() & 3` jeder Kreatur (Parade, `0x4E4ED9`); an seinem Ende `rand() & 3` nur für Typen mit Marke, nach den Proben von Ziel, Sicht und Abstand (`0x4E7CB1`); beim Tod nach Beute und Erfahrung die Todesbewegung (`0x53EF90`) und, für Kreaturen, die bluten, `rand() % 101` (`0x53F38F`).
 
 `rules::resolve_strike` zieht in dieser Folge (`rules_strike_order`). Gleich ist damit das Ergebnis eines Schlags bei gleichem Zustand des Zufalls an seinem Anfang. Die Folge über einen ganzen Kampf ist nicht erreichbar: das Original teilt einen `rand()`-Zustand mit KI, Effekten und Ton, und die Engine zieht dazu eigene Würfe (Stimme des Helden).
 
@@ -98,9 +99,8 @@ Würfe je Schlag (oben), Treffer bei Wurf gleich Chance, Schadensenden doppelt g
 
 - **Waffen der Kreaturen:** die Diebe des Starts tragen Dolche; die Goblinkrieger von 51,39 halten nichts (übernommen, `items.md` "Example: a goblin's dagger"), bewaffnete Goblins kommen erst aus Füllungen mit `MakeGroup`. Im Original kommt der Schaden einer bewaffneten Kreatur aus ihren Gegenständen, die Boni aus `Creature.pak` gelten nur unbewaffnet (`fight.md` "An NPC's attack"); die Engine rechnet alle unbewaffnet. Schaden der Diebe und bewaffneter Goblins weicht ab; ihre Dolche macht das Original beim Erzeugen mit der Stufe der Kreatur und einem Schlüssel 0 bis 3 (`0x4849EA`).
 - **Abwehr der Kreaturen** (`0x4E4ECF`): der Wurf `rand() & 3` am Anfang jedes Schlags ohne Kette wird gezogen. Nicht gebaut ist die Folge: bei 1, kämpfendem Helden und Platz 53 + c im Modell schlägt die Kreatur nicht, spielt die Abwehr und hat D mal 2 (braucht die Plätze des Modells aus der Szene). Für die ersten Gegner und den Wolf ändert das nichts (belegt an `models.pak`: Goblinkrieger und Wolf ohne Platz 53, die Diebe haben nur 53 und 54 und brauchen mit Dolch den fehlenden 58), dort ist der Wurf allein genau. Ebenso die Abwehr des Helden mit Umschalt.
-- **Angriffsvariante des Helden** (selbst gelesen, `0x546B6E`, `0x546B8E`; `motions.md`): hat das Modell mehr als einen Angriffsplatz der Waffenklasse (bis fünf ab 79 + 5c), würfelt jeder Schlag des Helden `rand() / 32767 <= 0,2` und dann die andere Variante. Die Seraphim hat mit dem Bastardschwert zwei (84, 85, belegt an `models.pak`). Diese ein bis zwei Würfe je Schlag fehlen, und jede Variante hat ihren eigenen Trefferzeitpunkt; die Zahl der Plätze muss die Szene liefern.
 - **Runen** in der Beute: nach dem Trank würfelt das Original für jede Kreatur außer den Tieren eine Rune (`rand() % 1000` gegen `UpgradeDrop` mal r, die Höhe hängt an Runen und Kampfkünsten des Helden); die 123 Typen stehen nur in der Exe. Verteilung der übrigen Arten und Zufallsfolge weichen darum ab.
-- **Treffer auf dem Takt:** Schläge, Treffer und Ketten fallen im Original auf Takte von 0,1 s (`ai.md` "The world's tick", gemessen), hier im Bild des Anteils.
+- **Klick des Helden:** im Original beginnt der Schlag zwei Takte nach dem Klick (`ai.md`, gemessen), hier im nächsten.
 - **Zeitpunkt der Stufe:** im Original beim Erzeugen, bei Füllungen eine Stufe je Lauf; hier je Kreatur beim ersten Kampfkontakt. Die Stufenmarke `1F` von `CreateNPC` wird nicht gespeichert (am Start trägt sie kein Gegner). Ein Sektor ohne Spawnwerte gibt im Original Stufe 0.
 - **Beute im Kleinen:** letzter Schmuck und letzte Rune derselben Kreatur (dann Dolch), `SetDrop` der Skripte, keine Beute von den Typen 71 und 75, Satzstufen-Prüfung in zwei von drei Fällen und letzter Zug der Typwahl, Zaumzeug neu gezogen, Unikate und Setteile.
 - **KI im Kleinen:** der zweite Wurf beim Herankommen fällt im Original erst am nächsten Takt und nur, solange die Kreatur läuft (hier zusammen mit dem ersten), Zurückweichen näher als R - 15 und Wegschieben durch den Helden, Plätze für den zweiten bis vierten Gegner, Leine bei 2.500, Flucht nur auf gerader Linie (ist sie verbaut, bleibt die Kreatur und kämpft weiter), große Typen mit 0,357 der Trefferweite (`0x4EA281`), Todesplätze 229 bis 233, Modelle ohne Platz 174 (dort ohne den Wurf für 228), ein weiterer Wurf der Typen 140 bis 146.
@@ -153,7 +153,7 @@ Neu (nur für Tests und Bilder): `attack [R]` greift die nächste angreifbare Kr
 | Fall | Prüft |
 |---|---|
 | `combat_reach_sizes` | Größen und Reichweite (ohne Spieldaten) |
-| `combat_exe_rolls` | Marken der Kette, Würfe beim Herankommen und für die Todesbewegung (ohne Spieldaten) |
+| `combat_exe_rolls` | Marken der Kette, Würfe beim Herankommen, für die Todesbewegung und die Angriffsvariante (ohne Spieldaten) |
 | `combat_hit_reach` | Trefferweite 1,5 R für den Helden, 3 R für Kreaturen |
 | `combat_thief_chains` | Diebe ketten jeden Schlag |
 | `combat_champion_and_flight` | Champions nur aus Füllungen, Flucht nicht für Untote |
@@ -161,6 +161,7 @@ Neu (nur für Tests und Bilder): `attack [R]` greift die nächste angreifbare Kr
 | `combat_hero_kills` | Werte über HeroCharacter, Wolf stirbt nach den Schlägen der Regeln, Schlagabstand, Leiche liegt und verschwindet, Ereignisse, Hase nicht angreifbar |
 | `combat_creature_attacks` | Wolf bemerkt, kommt heran, beißt, Band R + 15, Heldin tötet ihn, Hase bleibt bei der Tier-KI |
 | `combat_experience_loot` | Erfahrung nach der Regel, Stufenaufstieg, Beute als Bodengegenstände der Interaktion |
+| `combat_variants_and_ticks` | Angriffsvariante je Schlag aus demselben Zufall wie die Regeln, Beginn und Treffer auf dem Takt, Schlagabstand |
 | `combat_hero_death` | Tod, Goldverlust, Liegen, Gegner lässt ab, Rückkehr an die Startzelle |
 | `combat_regeneration` | RegNoEnemy und RegEnemyNear |
 | `combat_sound_events` | Schritte, Kampfgeräusche mit Profilen |
@@ -179,7 +180,7 @@ Unter `docs/images/`, aufgenommen mit dem Testskript im Hintergrundmodus über D
 ## Vermutet
 
 - Stufe 1 ohne Spawnwerte.
-- Trefferbewegung ersetzt statt überlagert; Treffer im Bild statt am nächsten Takt.
+- Trefferbewegung ersetzt statt überlagert.
 - Stimme aus Items.pak `+0x24`, Heldenstimme, Faust als Waffe der Kreaturen, Bodengruppe der Schritte, Hörweite.
 - Ort der Beute ±R(5, 25); Heimatpunkt = Startzelle.
 

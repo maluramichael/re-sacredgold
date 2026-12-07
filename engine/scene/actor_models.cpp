@@ -28,6 +28,13 @@ const int kRun[] = {40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 27, 28, 
 const int kActivate[] = {170};
 const int kDeactivate[] = {171};
 
+// Erster Angriffsplatz der Waffenklasse (Tabelle 0x956F80 der Exe: 79 + 5c, Klasse 13: 241, 14 wie 12).
+int attack_base(int weapon_class) {
+    const int c = weapon_class == 14 ? 12 : weapon_class;
+    if (c == 13) return 241;
+    return 79 + 5 * (c < 0 || c > 13 ? 0 : c);
+}
+
 }  // namespace
 
 ActorModels::ActorModels(const ModelPak& pak, size_t budget_bytes) : pak_(pak), budget_(budget_bytes) {}
@@ -149,7 +156,8 @@ int ActorModels::fight_slot(const MdlEntry& e, game::FightMotion kind, int weapo
             return has(14) ? 14 : -1;
         }
         case game::FightMotion::Attack: {
-            const int s = c == 13 ? 241 : 79 + 5 * c;
+            const int s = attack_base(weapon_class);
+            if (variant > 0 && variant < 5 && has(s + variant)) return s + variant;
             for (int t : {s, 89, 84, 79})
                 if (has(t)) return t;
             return -1;
@@ -250,6 +258,13 @@ game::MotionTiming ActorModels::fight_timing(const std::string& model, game::Fig
                 for (int i = 0; i < 3; ++i) d[7 + i] = p.floats_62[i];
             } else if (pak_.motion_entry(ordinal) > 0) {
                 pak_.pak().read(uint64_t(pak_.entry(uint32_t(pak_.motion_entry(ordinal))).offset) + 0x80, d, sizeof(d));
+            }
+            if (kind == game::FightMotion::Attack) {
+                // Varianten: die belegten Plätze ab dem ersten der Klasse am Stück, höchstens fünf (0x546B22).
+                const size_t base = size_t(attack_base(weapon_class));
+                int n = 0;
+                while (n < 5 && base + size_t(n) < e.slots.size() && e.slots[base + size_t(n)] != 0) ++n;
+                t.variants = (std::max)(1, n);
             }
             t.feet[0] = d[0];
             t.feet[1] = d[1];

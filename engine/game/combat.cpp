@@ -144,6 +144,16 @@ int Combat::death_clip_slot(rules::Random& r, bool has_228) {
     return slot;
 }
 
+// Angriffsvariante (selbst gelesen, 0x546AF9..0x546BC1, nur Figuren mit +0x200 Bit 6, die Helden): bei mehr als
+// einem Platz ein Wurf rand() / 32767 <= 0,2, nur dann ein zweiter für eine der anderen Varianten,
+// _ftol(rand() / 32767 * (n - 1) + 1). Kreaturen würfeln nicht (0x546BCE).
+int Combat::attack_variant_roll(rules::Random& r, int variants) {
+    if (variants <= 1) return 0;
+    constexpr float kUnit = 1.0f / 32767.0f;  // 0x890718
+    if (double(r.next()) * double(kUnit) > double(0.2f)) return 0;
+    return int(double(r.next()) * double(kUnit) * double(variants - 1) + 1.0);
+}
+
 // Wer beim Tod eine Blutfontäne würfeln kann (0x4281F0, effects.md "The blood fountain"): nicht die Klasse 5, nicht
 // die Teilesätze 3 und 4 (Items.pak +0x6F), nicht die Helden 1 bis 7 und die Typen der Liste (Daten der Quelle).
 bool Combat::bleeds(int32_t t, int creature_class, int gib_set) {
@@ -501,6 +511,7 @@ FightPose Combat::hero_pose() const {
         case HeroFight::Phase::Strike:
             p.action = FightPose::Action::Attack;
             p.time = hero_.phase_time * hero_.strike_rate;
+            p.variant = hero_.attack_variant;
             break;
         case HeroFight::Phase::Dying:
             p.action = FightPose::Action::Dying;
@@ -570,7 +581,7 @@ void Combat::update(double dt) {
     const bool look = look_acc_ >= kLook;
     if (look) look_acc_ = std::fmod(look_acc_, kLook);
 
-    update_hero(dt);
+    update_hero(dt, tick);
 
     const Hero& h = s_.game().hero();
     const bool hero_moving = h.gait != Gait::Stand;
@@ -672,9 +683,10 @@ void Combat::face_hero_to(double x, double y) {
     s_.game().face(x - h.x, y - h.y);
 }
 
-void Combat::update_hero(double dt) {
+void Combat::update_hero(double dt, bool tick) {
     Game& g = s_.game();
     const Hero& h = g.hero();
+    update_weapon();  // die Haltung folgt der Ausrüstung, nicht erst dem nächsten Schlag
     hero_.phase_time += dt;
     if (hero_.hit_clip >= 0) {
         hero_.hit_clip += dt;
@@ -698,6 +710,9 @@ void Combat::update_hero(double dt) {
         t && f && f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead;
 
     if (hero_.phase == HeroFight::Phase::Strike) {
+        // Treffer, Ende und Kette eines Schlags fallen im Original auf den Takt der Welt (0x5375C0, ai.md "The
+        // world's tick", dort gemessen): der Treffer im ersten Takt nach seinem Anteil.
+        if (!tick) return;
         if (!hero_.hits_done && hero_.phase_time >= hero_.hit_at) {
             hero_.hits_done = 1;
             if (target_alive) hero_land_hit(*t);
@@ -754,12 +769,17 @@ void Combat::update_hero(double dt) {
     }
     g.stop();
     face_hero_to(t->x, t->y);
-    hero_start_strike(*t);
+    if (tick) hero_start_strike(*t);  // auch der Beginn eines Schlags fällt auf den Takt
 }
 
 void Combat::hero_start_strike(Creature& target) {
     update_weapon();
-    const MotionTiming m = timing(int32_t(s_.hero_setup().hero_class), FightMotion::Attack, hero_.weapon_class, 0);
+    // Je Schlag, auch in der Kette, wählt das Original die Bewegung neu (0x4E500A, 0x4E7D15), mit eigenem
+    // Trefferzeitpunkt je Variante.
+    const int32_t ht = int32_t(s_.hero_setup().hero_class);
+    MotionTiming m = timing(ht, FightMotion::Attack, hero_.weapon_class, 0);
+    hero_.attack_variant = attack_variant_roll(random_, m.variants);
+    if (hero_.attack_variant) m = timing(ht, FightMotion::Attack, hero_.weapon_class, hero_.attack_variant);
     // Tempo der Schlagbewegung (0x584FE0, 0x4E5229): Angriffstempo / 100 * Kette 1,0 * GameSpeed * Eigenfaktor.
     hero_.strike_rate =
         rules::attack_clip_rate(balance_, hero_block().attack_speed, 1.0f, m.speed > 0 ? m.speed : 1.0f);
@@ -974,6 +994,7 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
     const double d = dist(c.x, c.y, h.x, h.y);
     const int r = reach_to(c.id);
     if (f.phase == CreatureFight::Phase::Strike) {
+        if (!tick) return;  // Treffer, Ende und Kette auf dem Takt der Welt, wie beim Helden
         if (!f.hit_done && f.phase_time >= f.hit_at) {
             f.hit_done = true;
             creature_land_hit(c, f);

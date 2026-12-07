@@ -173,6 +173,25 @@ SACRED_TEST(combat_exe_rolls) {
           "Blutfontäne: Goblin und Zwerg ja; Seraphim, Untote, Drachen, Teilesatz 3 nein (0x4281F0)");
     check(gait, "Herankommen: rand() % 11 > 3, dann rand() % 3 != 0 außer für Klasse 5");
     check(death, "Todesbewegung: Schwelle 50 ohne Platz 228, sonst 20, 228 in fünf von sechs mit ihren Folgewürfen");
+    bool variants = true;
+    int other = 0, of_three[3] = {};
+    rules::Random seeds(5);  // kleine Startwerte hätten fast denselben ersten Wurf
+    for (int n = 0; n < 2000; ++n) {
+        const uint32_t s = uint32_t(seeds.next()) * 65537u + uint32_t(seeds.next());
+        rules::Random a(s), b(s);
+        const int k = game::Combat::attack_variant_roll(a, 2);
+        const bool second = b.next() <= 6553;  // 6553 / 32767 <= 0,2 < 6554 / 32767
+        if (second) b.next();
+        variants = variants && k == (second ? 1 : 0) && a.state() == b.state();
+        other += k;
+        rules::Random c(s);
+        ++of_three[game::Combat::attack_variant_roll(c, 3)];
+        rules::Random d(s);
+        variants = variants && game::Combat::attack_variant_roll(d, 1) == 0 && d.state() == s;
+    }
+    check(variants && other > 320 && other < 480 && of_three[1] > 100 && of_three[2] > 100,
+          fmt("Angriffsvariante (0x546B6E): ohne Auswahl kein Wurf, in einem von fünf Fällen ein zweiter (%d von 2000)",
+              other));
 }
 
 SACRED_TEST(combat_reach_sizes) {
@@ -236,6 +255,12 @@ SACRED_TEST_DATA(combat_motions) {
     check(atk.valid && atk.duration > 0.3 && atk.hit > 0.05f && atk.hit < 0.95f,
           "Angriffsbewegung der Seraphim mit Trefferzeitpunkt aus MOTIONS.PAK (+0x66 = MotionDesc +0xA0)");
     check(hit.valid && die.valid && run.valid, "Treffer (175), Tod (174) und Laufen vorhanden");
+    const game::MotionTiming second = am.fight_timing("SERAPHIM", game::FightMotion::Attack, 1, 1);
+    std::printf("     Seraphim: %d Angriffsvarianten, zweite %.3f s Treffer %.3f\n", atk.variants, second.duration,
+                second.hit);
+    check(atk.variants == 2 && am.fight_slot(pak.entry(uint32_t(sera)), game::FightMotion::Attack, 1, 1) == 85 &&
+              second.valid && second.hit > 0.05f && second.hit < 0.95f,
+          "Bastardschwert: zwei Angriffsplätze 84 und 85, jeder mit eigenem Trefferzeitpunkt");
     const game::MotionTiming wolf = am.fight_timing("WOLF", game::FightMotion::Attack, 0, 0);
     std::printf("     Wolf: Angriff %.3f s Treffer %.3f Faktor %.3f\n", wolf.duration, wolf.hit, wolf.speed);
     check(wolf.valid && wolf.hit > 0, "Angriffsbewegung des Wolfs");
@@ -268,6 +293,7 @@ SACRED_TEST_DATA(combat_hero_kills) {
         rules::StrikeContext ctx;
         ctx.attacker_player = true;
         ctx.attacker_weapon = true;
+        game::Combat::attack_variant_roll(r, 2);  // je Schlag vor seiner Auflösung
         const rules::StrikeResult res = rules::resolve_strike(cb.balance(), r, hb, wolf_block, ctx);
         ++expect;
         if (res.hit) left -= res.damage;
@@ -279,10 +305,6 @@ SACRED_TEST_DATA(combat_hero_kills) {
                 wf->level, wolf_health, strikes, (unsigned long long)cb.stats().hero_hits, t, expect);
     check(!f.alive(wolf) && strikes == expect,
           fmt("Wolf stirbt nach %d Schlägen, wie die Regeln mit gleichem Zufall (%d)", strikes, expect));
-    if (strikes >= 2) {
-        const double per = (t - hf.hit_at) / double(strikes - 1);
-        check(per > 0.7 && per < 1.0, fmt("Abstand der Schläge %.2f s (Original gesehen 0,78 bis 0,92 s)", per));
-    }
     // Leiche: Todesbewegung, dann liegt sie, nach 20 s weg.
     f.run(4.0);
     check(cb.fight(wolf) && cb.fight(wolf)->phase == game::CreatureFight::Phase::Dead &&
@@ -298,6 +320,53 @@ SACRED_TEST_DATA(combat_hero_kills) {
     const uint32_t hare = f.spawn(516, false, 3);
     check(hare != 0 && !cb.attackable(hare) && !cb.attack(hare) && cb.nearest_enemy(600) != hare,
           "Hase: friedlich, nicht angreifbar");
+}
+
+// Varianten und Treffer im Takt: eine festgehaltene Kreatur mit viel Leben, nur die Heldin würfelt.
+SACRED_TEST_DATA(combat_variants_and_ticks) {
+    Fixture f(game_dir, 11);
+    f.clear_around(1500);
+    game::Combat& cb = f.combat();
+    const uint32_t wolf = f.spawn(512, true, 2);
+    game::CreatureFight* wf = cb.ensure(wolf);
+    check(wf != nullptr, "Wolf neben der Heldin");
+    f.hold(wolf);
+    wf->health = wf->block.max_health = 1000000;
+    cb.take_events();
+    rules::Random r = cb.random();
+    cb.attack_until_dead(wolf);
+    uint64_t strikes = 0;
+    int start = 0, first = 0, hits = 0, off_tick = 0, varied = 0, wrong = 0;
+    // Takte zu 0,1 s sind sechs Bilder zu 1/60 s; Rundung verschiebt einen um höchstens ein Bild.
+    const auto on_grid = [](int frames) { return frames % 6 == 0 || frames % 6 == 1 || frames % 6 == 5; };
+    for (int frame = 0; frame < 60 * 40; ++frame) {
+        f.step();
+        if (cb.stats().hero_strikes != strikes) {
+            strikes = cb.stats().hero_strikes;
+            if (start && !on_grid(frame - start)) ++off_tick;
+            start = frame;
+            if (!first) first = frame;
+            const int want = game::Combat::attack_variant_roll(r, 2);
+            if (cb.hero_pose().variant != want) ++wrong;
+            varied += want;
+            rules::StrikeContext ctx;
+            ctx.attacker_player = true;
+            ctx.attacker_weapon = true;
+            rules::resolve_strike(cb.balance(), r, f.ch().block(), wf->block, ctx);
+        }
+        for (const game::CombatEvent& e : cb.take_events())
+            if (e.kind == game::CombatEvent::Kind::Woosh) {
+                ++hits;
+                if (!on_grid(frame - start)) ++off_tick;
+            }
+    }
+    std::printf("     %llu Schläge, %d mit der zweiten Variante, %d Treffer, %d neben dem Takt\n",
+                (unsigned long long)strikes, varied, hits, off_tick);
+    check(strikes > 30 && wrong == 0 && varied > 0 && varied < int(strikes),
+          "Variante je Schlag aus demselben Zufall wie die Regeln, beide kommen vor");
+    check(hits >= int(strikes) - 1 && off_tick == 0, "Beginn, Treffer und Kette fallen auf den Takt von 0,1 s");
+    const double per = strikes > 1 ? double(start - first) * kDt / double(strikes - 1) : 0.0;
+    check(per > 0.7 && per < 1.0, fmt("Abstand der Schläge %.2f s (Original gesehen 0,78 bis 0,92 s)", per));
 }
 
 SACRED_TEST_DATA(combat_creature_attacks) {

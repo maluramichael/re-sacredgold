@@ -44,9 +44,10 @@ struct MotionTiming {
     float hit2 = 0;  // zweiter Trefferzeitpunkt (MotionDesc +0xA4), 0 keiner
     float speed = 1.0f;
     float feet[2] = {0, 0.5f};
+    int variants = 1;  // Angriff: belegte Plätze ab 79 + 5c am Stück, höchstens fünf (0x546B22..0x546B5B)
 };
 // Abfrage für Kreaturtyp (Items.pak-Platz des Modells), Bewegung, Waffenklasse und Variante (Tod: Platz 173,
-// 174 oder 228). Ohne Abfrage gelten feste Vorgaben (vermutet: Angriff 1 s mit Treffer bei 0,5, Tod 1,5 s).
+// 174 oder 228; Angriff: 0 bis 4 ab dem ersten Platz der Klasse). Ohne Abfrage gelten feste Vorgaben (vermutet: Angriff 1 s mit Treffer bei 0,5, Tod 1,5 s).
 using MotionLookup = std::function<MotionTiming(int32_t type, FightMotion kind, int weapon_class, int variant)>;
 
 // Was die Darstellung für eine Figur spielt.
@@ -54,7 +55,7 @@ struct FightPose {
     enum class Action : uint8_t { None, Stance, Attack, Hit, Dying, Dead } action = Action::None;
     double time = 0;       // Zeit in der Bewegung (schon mit Tempo), Tod: auf das Ende gehalten
     int weapon_class = 0;  // Klasse dessen, was die Figur hält (0x546F80): Plätze 14 + c, 79 + 5c
-    int variant = 0;       // Tod: Platz 173, 174 oder 228
+    int variant = 0;       // Tod: Platz 173, 174 oder 228; Angriff: 0 bis 4
 };
 
 // Ereignis für Töne und Anzeige; die Sitzung holt sie je Bild mit take_events().
@@ -146,6 +147,7 @@ struct HeroFight {
     int strikes_left = 0;     // Schläge, die ein Klick noch gibt
     double strike_len = 1.0, strike_rate = 1.0, hit_at = 0.5, second_hit_at = -1;
     int hits_done = 0;
+    int attack_variant = 0;  // Bewegung des laufenden Schlags; nur Darstellung, nicht im Spielstand
     double repath = 0;  // nächste Neuberechnung des Wegs zum Ziel
     double hit_clip = -1;
     int death_slot = 174;
@@ -235,6 +237,8 @@ public:
     // Würfe beim Herankommen (Lauf oder Gang, 0x4E13CD, 0x4E2130) und für die Todesbewegung (0x53EF90).
     static bool come_on_runs(rules::Random& r, int creature_class);
     static int death_clip_slot(rules::Random& r, bool has_228);
+    // Angriffsvariante eines Schlags des Helden (0x546AF9..0x546BC1): 0, wenn es nur eine gibt (ohne Wurf).
+    static int attack_variant_roll(rules::Random& r, int variants);
     // Kann der Typ beim Tod eine Blutfontäne würfeln (0x4281F0)?
     static bool bleeds(int32_t type, int creature_class, int gib_set);
 
@@ -245,7 +249,7 @@ private:
     size_t slot_of(uint32_t id) const;
     MotionTiming timing(int32_t type, FightMotion kind, int weapon_class, int variant) const;
     void world_tick();
-    void update_hero(double dt);
+    void update_hero(double dt, bool tick);
     void update_creature(Creature& c, CreatureFight& f, double dt, bool tick, bool look);
     void hero_start_strike(Creature& target);
     void hero_land_hit(Creature& target);
