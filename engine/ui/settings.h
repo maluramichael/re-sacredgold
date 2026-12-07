@@ -41,11 +41,13 @@ struct GameOptions {
     int sound = 1;          // SOUND 0|1
     int sound_quality = 2;  // SOUNDQUALITY 0..2
     int auto_track = 1;     // AUTOTRACKENEMY 0|1, Vorgabe 1 (Exe 0x81409D schreibt 1, wenn der Schlüssel fehlt)
-    int autosave = 1;       // AUTOSAVE 0|1, Vorgabe 1 (Getter 0x81B88C gibt ohne Schlüssel 1)
-    int explore_map = 1;    // EXPLOREMAP 0|1
-    int violence = 0;       // VIOLENCE 0|1
-    int fsaa = 0;           // FSAA_FILTER 0|1
-    int net_speed = 2;      // NETWORK_SPEEDSETTINGS 2 DSL, 1 ISDN
+    // AUTOSAVE 0|1, Vorgabe 1: ohne Schlüssel gibt der Getter 1 (0x81B88C), schreibt dabei aber 0 in den Speicher
+    // (0x81B83F), ein zweites Lesen im selben Lauf ergibt also 0. Die Engine behält 1 (erstes Öffnen wie im Orakel).
+    int autosave = 1;
+    int explore_map = 1;  // EXPLOREMAP 0|1
+    int violence = 0;     // VIOLENCE 0|1
+    int fsaa = 0;         // FSAA_FILTER 0|1
+    int net_speed = 2;    // NETWORK_SPEEDSETTINGS 2 DSL, 1 ISDN
     bool operator==(const GameOptions& o) const {
         return detail_level == o.detail_level && map_alpha == o.map_alpha && sfx_volume == o.sfx_volume &&
                voice_volume == o.voice_volume && pickup_anim == o.pickup_anim && pickup_auto == o.pickup_auto &&

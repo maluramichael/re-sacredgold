@@ -527,8 +527,9 @@ SACRED_TEST_DATA(ui_load_empty_vs_oracle) {
     const int tops[9] = {312, 346, 380, 447, 481, 515, 583, 617, 651};
     for (int y : tops) rows.push_back({"<empty>", {250, y, 120, 28}, Edge::Left});
     check_words(got, want, rows, 190, 60);
-    // Die vier Ecken der gewählten Zeile (48, 304) 672 x 112. Das Original verkleinert sie ohne Filter, die Engine
-    // gefiltert (15 bis 22 % abweichende Pixel); seitenverkehrt wären es 46 bis 49 %.
+    // Die vier Ecken der gewählten Zeile (48, 304) 672 x 112. Im Orakel wirken sie ungefiltert verkleinert (am Bild
+    // gesehen, in der Exe nicht gelesen), die Engine filtert (15 bis 22 % abweichende Pixel); seitenverkehrt wären es
+    // 46 bis 49 %.
     for (const RectI& r :
          {RectI{48, 304, 32, 32}, RectI{688, 304, 32, 32}, RectI{48, 384, 32, 32}, RectI{688, 384, 32, 32}}) {
         const int off = percent_off(got, want, r);
