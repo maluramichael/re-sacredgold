@@ -94,12 +94,27 @@ rules::RequirementInput HeroCharacter::requirements() const {
     return in;
 }
 
+rules::HeroInput hero_input_with_hands(const rules::CharacterSheet& sheet, const HeroInventory& inv) {
+    // Waffenfertigkeit, Fern- und Schildkampf hängen an dem, was in den Händen ist (0x578ED0, wie bei den Kreaturen):
+    // die Waffe rechts, sonst die links, Klasse 14 zählt als 12.
+    rules::HeroInput in = rules::hero_input(sheet);
+    const InventoryItem* right = inv.item(inv.equipped(rules::kRightHand));
+    const InventoryItem* left = inv.item(inv.equipped(rules::kLeftHand));
+    const InventoryItem* w = right ? right : (left && left->category != rules::cat::Shield ? left : nullptr);
+    const int kind = !w ? 0 : (w->weapon_kind == 14 ? 12 : w->weapon_kind);
+    const bool two = right && left && right->category == rules::cat::Weapon && left->category == rules::cat::Weapon;
+    in.weapon_skill = rules::weapon_skill_for(kind, w ? int((w->values.flags >> 8) & 0xFF) : 0, two);
+    in.ranged = kind == 7 || kind == 12 || kind == 13;
+    in.shield = left && left->category == rules::cat::Shield;
+    return in;
+}
+
 void HeroCharacter::recompute() {
     sheet_.equipped = inv_.worn_values();
     sheet_.equipment_types = inv_.worn_types();
     sheet_.gold = inv_.gold();
     const rules::Balance b(gd_.balance);
-    block_ = rules::compute_hero_block(b, *class_record_, rules::hero_input(sheet_));
+    block_ = rules::compute_hero_block(b, *class_record_, hero_input_with_hands(sheet_, inv_));
     seen_revision_ = inv_.revision();
 }
 

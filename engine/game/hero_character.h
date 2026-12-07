@@ -24,6 +24,10 @@ namespace sacred::game {
 // Raster (rules::item_footprint, 0x428D60), Werte aus values oder dem Weapon.pak-Satz des Typs. id bleibt 0.
 InventoryItem make_inventory_item(const GameData& gd, uint32_t type, const ItemValues* values = nullptr);
 
+// Eingabe der Kampfwerte aus Bogen und Inventar: dazu das, was in den Händen ist (Waffenfertigkeit, Fern- und
+// Schildkampf).
+rules::HeroInput hero_input_with_hands(const rules::CharacterSheet& sheet, const HeroInventory& inv);
+
 class HeroCharacter {
 public:
     // Aus der Vorlage der Klasse: Rucksack und Ausrüstung mit den Objektkennungen der Vorlage, kein Gold (neues Spiel).

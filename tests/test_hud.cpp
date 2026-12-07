@@ -278,8 +278,8 @@ SACRED_TEST_DATA(hud_hero_template) {
         for (const HeroTemplate& h : g.heroes)
             if (h.stats.hero_class == cls) t = &h;
         const rules::CharacterSheet sheet = rules::sheet_from_template(*t, *g.creatures.find(cls));
-        const rules::CombatBlock want =
-            rules::compute_hero_block(rules::Balance(g.balance), *g.creatures.find(cls), rules::hero_input(sheet));
+        const rules::CombatBlock want = rules::compute_hero_block(rules::Balance(g.balance), *g.creatures.find(cls),
+                                                                  game::hero_input_with_hands(sheet, hero.inventory()));
         const rules::CombatBlock& got = hero.block();
         const bool same = got.max_health == want.max_health && got.attack == want.attack &&
                           got.defense == want.defense && got.damage_min[0] == want.damage_min[0] &&
@@ -300,6 +300,23 @@ SACRED_TEST_DATA(hud_hero_template) {
     check(ok_classes == 8, fmt("8 Klassen: Rucksack und Ausrüstung aus der Vorlage, Werte und Statistik gleich "
                                "compute_hero_block (%g gleich)",
                                ok_classes));
+    // Genau eine Waffenfertigkeit passt zu dem, was die Seraphim hält, und nur sie ändert die Kampfwerte.
+    {
+        int effective = 0;
+        for (const int id : {3, 4, 5, 6, 7, 13, 24}) {
+            game::HeroCharacter h(g, 1);
+            const rules::CombatBlock before = h.block();
+            game::HeroCharacter::Restore r{h.sheet(), h.arts(), h.attribute_points(), h.skill_points(), h.health(),
+                                           h.inventory()};
+            r.sheet.skills.push_back({id, 40});
+            h.restore(std::move(r));
+            const rules::CombatBlock& k = h.block();
+            if (k.attack != before.attack || k.attack_speed != before.attack_speed ||
+                k.damage_max[0] != before.damage_max[0])
+                ++effective;
+        }
+        check(effective == 1, fmt("Waffenfertigkeit zur Waffe in der Hand wirkt, die anderen nicht (%g wirken)", effective));
+    }
     game::HeroCharacter sera(g, 1);
     const game::HeroInventory& inv = sera.inventory();
     const game::InventoryItem* blade = inv.item(inv.equipped(rules::kRightHand));
