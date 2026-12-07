@@ -56,13 +56,15 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
     AdjustWindowRect(&rc, style, FALSE);
     tiled_ = tile != nullptr;
     const RECT outer = tile ? *tile : RECT{0, 0, rc.right - rc.left, rc.bottom - rc.top};
-    hwnd_ = CreateWindowExA(tile ? WS_EX_NOACTIVATE : 0, kClassName, title.c_str(), style,
-                            tile ? outer.left : CW_USEDEFAULT, tile ? outer.top : CW_USEDEFAULT,
+    // Hintergrundmodus: schon beim Anlegen außerhalb aller Bildschirme (re-playbook Abschnitt 18).
+    offscreen_ = visible && background_mode();
+    const int cx = offscreen_ ? re::kBackgroundPos : (tile ? int(outer.left) : CW_USEDEFAULT);
+    const int cy = offscreen_ ? re::kBackgroundPos : (tile ? int(outer.top) : CW_USEDEFAULT);
+    hwnd_ = CreateWindowExA(tile ? WS_EX_NOACTIVATE : 0, kClassName, title.c_str(), style, cx, cy,
                             outer.right - outer.left, outer.bottom - outer.top, nullptr, nullptr, inst, this);
     if (!hwnd_) throw std::runtime_error("Fenster ließ sich nicht anlegen");
     width_ = client_width;
     height_ = client_height;
-    offscreen_ = visible && background_mode();
     if (tiled_) {
         // Zeichenfläche der Kachel ohne Rahmen; gilt auch, solange das Fenster nicht gezeigt oder minimiert ist.
         RECT frame = {0, 0, 0, 0};
