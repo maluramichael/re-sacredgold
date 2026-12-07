@@ -136,7 +136,8 @@ int rail_pieces(int n, uint32_t seed, RailPiece* out, int max) {
     };
     const float left = 362.0f - 66.0f * float(n);
     add(5, left, 747);
-    for (float x = left + 103.0f; x < 397.0f; x += 100.0f) {
+    for (int xi = int(left) + 103; xi < 397; xi += 100) {
+        const float x = float(xi);
         if (coin())
             add(7, x, 750);
         else
@@ -144,7 +145,7 @@ int rail_pieces(int n, uint32_t seed, RailPiece* out, int max) {
     }
     const float right = 570.0f + 64.0f * float(n);
     add(8, right, 747);
-    for (float x = right - 64.0f; x > 532.0f; x -= 100.0f) add(coin() ? 10 : 9, x, 748);
+    for (int xi = int(right) - 64; xi > 532; xi -= 100) add(coin() ? 10 : 9, float(xi), 748);
     return count;
 }
 

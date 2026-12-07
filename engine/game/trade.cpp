@@ -89,7 +89,8 @@ TradeResult sell(HeroCharacter& hero, rules::ShopStock& stock, const rules::Loot
     s.name_key = it.name_key;
     s.values = it.values;
     s.socketed = std::move(it.socketed);
-    stock.add(rules::shop_page_of(s.category), std::move(s), tables);
+    const int page = rules::shop_page_of(s.category);
+    stock.add(page, std::move(s), tables);
     return TradeResult::Ok;
 }
 
