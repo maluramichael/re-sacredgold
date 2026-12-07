@@ -14,4 +14,4 @@ The first stretch of the game, matched against the original step by step.
 
 **Not yet:** the first quest cannot be finished (creature death scripts are missing), and the game is not playable to the end.
 
-**Install:** run `re-sacredgold-setup.exe`. It looks for your Sacred Gold installation (patch level 2.28) and installs the engine next to it without admin rights. No game data is included.
+**Install:** run `re-sacredgold-setup.exe`. It finds your GOG installation of Sacred Gold (patch level 2.28), checks it and installs the engine for the current user without admin rights. No game data is included.
