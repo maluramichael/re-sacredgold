@@ -306,8 +306,8 @@ SACRED_TEST_DATA(hud_hero_template) {
         for (const int id : {3, 4, 5, 6, 7, 13, 24}) {
             game::HeroCharacter h(g, 1);
             const rules::CombatBlock before = h.block();
-            game::HeroCharacter::Restore r{h.sheet(), h.arts(), h.attribute_points(), h.skill_points(), h.health(),
-                                           h.inventory()};
+            game::HeroCharacter::Restore r{h.sheet(),        h.arts(),   h.attribute_points(),
+                                           h.skill_points(), h.health(), h.inventory()};
             r.sheet.skills.push_back({id, 40});
             h.restore(std::move(r));
             const rules::CombatBlock& k = h.block();
@@ -315,7 +315,8 @@ SACRED_TEST_DATA(hud_hero_template) {
                 k.damage_max[0] != before.damage_max[0])
                 ++effective;
         }
-        check(effective == 1, fmt("Waffenfertigkeit zur Waffe in der Hand wirkt, die anderen nicht (%g wirken)", effective));
+        check(effective == 1,
+              fmt("Waffenfertigkeit zur Waffe in der Hand wirkt, die anderen nicht (%g wirken)", effective));
     }
     game::HeroCharacter sera(g, 1);
     const game::HeroInventory& inv = sera.inventory();
