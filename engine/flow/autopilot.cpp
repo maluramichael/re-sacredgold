@@ -29,11 +29,11 @@ struct Verb {
     const char* name;
     int min, max;  // Zahl der Werte, max -1: Rest der Zeile
 };
-const Verb kVerbs[] = {{"step", 1, -1},   {"limit", 1, 1},  {"await", 1, 2},  {"click", 1, 1},   {"hero", 1, 1},
-                       {"key", 1, 1},     {"type", 1, -1},  {"answer", 1, 1}, {"close", 0, 0},   {"talk", 1, 1},
-                       {"open", 2, 2},    {"walk", 2, 3},   {"gate", 4, 4},   {"hunt", 3, 3},    {"loot", 1, 1},
-                       {"equip", 0, 0},   {"wait", 1, 1},   {"shot", 1, 1},   {"protect", 1, 1}, {"remember", 0, 0},
-                       {"compare", 0, 0}, {"expect", 2, 4}, {"gap", 1, -1}};
+const Verb kVerbs[] = {{"step", 1, -1},    {"limit", 1, 1},   {"await", 1, 2},  {"click", 1, 1}, {"hero", 1, 1},
+                       {"key", 1, 1},      {"type", 1, -1},   {"answer", 1, 1}, {"close", 0, 0}, {"talk", 1, 1},
+                       {"touch", 1, 1},    {"open", 2, 2},    {"walk", 2, 3},   {"gate", 4, 4},  {"hunt", 3, 3},
+                       {"loot", 1, 1},     {"equip", 0, 0},   {"wait", 1, 1},   {"shot", 1, 1},  {"protect", 1, 1},
+                       {"remember", 0, 0}, {"compare", 0, 0}, {"expect", 2, 4}, {"gap", 1, -1}};
 
 std::string format(const char* f, ...) {
     char buf[512];
@@ -330,7 +330,7 @@ void Autopilot::attack_click(AutopilotView& v, uint32_t enemy) {
                     x = h.x0 + side * (h.x1 - h.x0);
                     y = h.y0 + f * (h.y1 - h.y0);
                     const AutopilotPick k = v.pick(x, y);
-                    if (!k.enemy) continue;
+                    if (!k.enemy || k.creature || k.object) continue;  // dort ginge der Klick nicht an den Gegner
                     if (k.enemy == enemy) return true;
                     any_x = x, any_y = y;  // ein anderer Gegner steht davor: der tut es auch
                 }
@@ -521,6 +521,7 @@ Autopilot::Step Autopilot::step_talk(AutopilotView& v, const RouteStep& s) {
         cooldown_ = 10;
         return Step::Busy;
     }
+    if (s.verb == "touch" && st_.tries > 0) return Step::Done;  // einmal angeklickt, ein Fenster muss nicht kommen
     if (++st_.tries > 15) {
         fail("die Kreatur antwortet nicht auf Klicks");
         return Step::Failed;
@@ -781,7 +782,7 @@ Autopilot::Step Autopilot::run_step(AutopilotView& v, const RouteStep& s) {
     }
     if (verb == "answer") return step_answer(v, number(s, 0));
     if (verb == "close") return step_close(v);
-    if (verb == "talk") return step_talk(v, s);
+    if (verb == "talk" || verb == "touch") return step_talk(v, s);
     if (verb == "open") return step_open(v, s);
     if (verb == "walk") return step_walk(v, number(s, 0), number(s, 1), s.args.size() > 2 ? number(s, 2) : 1);
     if (verb == "gate") return step_gate(v, s);
@@ -833,7 +834,7 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     const interact::Interaction* in = v.interaction();
     if (!session || !in || v.state() != State::Playing || !session->has_combat()) return false;
     const bool in_world = s.verb == "walk" || s.verb == "gate" || s.verb == "loot" || s.verb == "open" ||
-                          s.verb == "talk" || s.verb == "hunt" || s.verb == "equip";
+                          s.verb == "talk" || s.verb == "touch" || s.verb == "hunt" || s.verb == "equip";
     // Hilfetexte, die unterwegs aufgehen, schließt er mit ihrem ersten Knopf.
     if (in->window_open() && in_world && s.verb != "talk") {
         say("Fenster unterwegs: " + in->window().dialog);
@@ -851,7 +852,8 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
         cooldown_ = 30;
         return true;
     }
-    if (s.verb == "walk" || s.verb == "gate" || s.verb == "loot" || s.verb == "open" || s.verb == "talk") {
+    if (s.verb == "walk" || s.verb == "gate" || s.verb == "loot" || s.verb == "open" || s.verb == "talk" ||
+        s.verb == "touch") {
         if (const uint32_t enemy = attacker(*session, 3)) {
             const game::HeroFight& hf = session->combat().hero();
             if (hf.target != enemy || hf.phase == game::HeroFight::Phase::Idle) attack_click(v, enemy);

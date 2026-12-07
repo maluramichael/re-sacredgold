@@ -1,0 +1,14 @@
+# Der sterbende Wilbur: das erste Ansprechen stellt nur den Zeitgeber, nach 2 Spielminuten läuft der Film des
+# zweiten Akts, das zweite Gespräch gibt Quest 51 (docs/loesungsweg.md 20).
+step S11
+limit 400
+protect on
+touch res:18103        # Wilbur
+await movie
+await game skip
+talk res:18103
+shot 30-wilbur
+close                  # sein Knopf: Init51
+expect quest 45 done
+expect quest 51 open
+protect off

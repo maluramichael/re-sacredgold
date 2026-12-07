@@ -16,6 +16,7 @@
 //   answer <n>              Knopf n des offenen Fensters anklicken
 //   close                   alle Fenster mit ihrem ersten Knopf schließen
 //   talk <Name>             zur Kreatur des Namens gehen und sie anklicken, bis ihr Fenster offen ist
+//   touch <Name>            zur Kreatur gehen und sie einmal anklicken, ohne auf ein Fenster zu warten
 //   open <cx> <cy>          den Behälter in der Zelle anklicken, bis er geleert ist
 //   walk <cx> <cy> [r]      auf den Boden klicken, bis der Held höchstens r Zellen entfernt ist (Vorgabe 1)
 //   gate <cx> <cy> <zx> <zy>  auf die Zelle eines Tors klicken, bis der Held bei der Zielstelle steht

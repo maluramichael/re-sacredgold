@@ -32,6 +32,9 @@ Der Weg, den der Autopilot geht (`docs/durchspielen.md`, `tests/playthrough/*.ro
 | 14 | Mit Wilbur zu Prinz Valor (`Res:18104`, 2916,3290): Quest 43 endet, Quest 44 beginnt | gefahren (mit Unverwundbarkeit), Skript (`OMO42BewegeSoldat42`, `Dialog:DlgPrinzValor44`, `Init44`) |
 | 15 | Die Rune bei Valor aufheben, durch das Tor zur Festung und nach Westen bis vor Krähenfels (Auslösefläche bei 1849 bis 1853, 2976) | gefahren (mit Unverwundbarkeit), Skript (`Init44`, `TeleporterRune43`, `OMO-1TeleporterInit43`, `OMO44nachkrahfels44`) |
 | 16 | Nach Norden in den Hof von Baron DeMordrey (`Res:18106`, 1676,2352) | gefahren (mit Unverwundbarkeit), Skript |
-| 17 | Baron DeMordrey ansprechen: Quest 44 endet, Quest 45 beginnt | Skript (`Dialog:DlgDeMordrey45`, `Init45`); in der Engine offen, siehe `docs/durchspielen.md` |
+| 17 | Baron DeMordrey ansprechen: Quest 44 endet, Quest 45 beginnt | gefahren, Skript (`Dialog:DlgDeMordrey45`, `Init45`) |
+| 18 | Zu DeMordreys Hauptmann (`Res:18107`, 1317,2240): erst nach Süden aus Krähenfels, dann nach Nordwesten | gefahren (mit Unverwundbarkeit), Skript (`QIS_OnEnter45`: Kompass) |
+| 19 | Den Hauptmann ansprechen: er greift an, Wilbur soll fallen | gefahren (mit Unverwundbarkeit), Skript (`Dialog:DlgDeMordreysHauptmann`, `AttackHero45`, `CheckWilbursTot45`) |
+| 20 | Wilbur ansprechen, Film des zweiten Akts, erneut ansprechen: Quest 45 endet, Quest 51 beginnt | gefahren (mit Unverwundbarkeit), Skript (`Dialog:DlgWillbur45`, `Cutscene1`, `Init51`) |
 
 Der Wegpunkt (Teleporterstein) nordöstlich der Garnison, den die Lösung vor Porto Vallum empfiehlt, ist in der Engine noch nicht umgesetzt; der Lauf geht zu Fuß.

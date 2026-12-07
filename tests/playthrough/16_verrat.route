@@ -1,0 +1,10 @@
+# Der Hauptmann nimmt den Passierschein und greift an, Wilbur fällt (docs/loesungsweg.md 19).
+step S11
+limit 200
+protect on
+talk res:18107         # DeMordreys Hauptmann
+shot 28-hauptmann
+close                  # sein Knopf: AttackHero45
+wait 20                # Wilbur fällt, spätestens nach dem Zeitgeber 45 (5 Spielminuten)
+shot 29-verrat
+protect off

@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Stand 07.12.2026, Karten 3543, 3592, 3601, 3602, 3605 und 3607. Der Autopilot spielt den Slice vom Programmstart an in einem Lauf, nur mit dem, was ein Spieler hat (re-playbook Handbuch Abschnitte 30 und 31). Er liest den Spielzustand und die gezeichneten Rahmen, um Ziele zu finden, und gibt ausschließlich Maus und Tasten zurück: dieselben Eingaben, die auch ein Testskript liefert, ohne dessen Spielbefehle (`tp`, `spawn`, `attack`, `walk`, `save`, `load`). Weg und Quellen: `docs/loesungsweg.md`.
+Stand 07.12.2026, Karten 3543, 3592, 3601, 3602, 3605, 3607, 3611, 3612 und 3613. Der Autopilot spielt den Slice vom Programmstart an in einem Lauf, nur mit dem, was ein Spieler hat (re-playbook Handbuch Abschnitte 30 und 31). Er liest den Spielzustand und die gezeichneten Rahmen, um Ziele zu finden, und gibt ausschließlich Maus und Tasten zurück: dieselben Eingaben, die auch ein Testskript liefert, ohne dessen Spielbefehle (`tp`, `spawn`, `attack`, `walk`, `save`, `load`). Weg und Quellen: `docs/loesungsweg.md`.
 
 ## Aufruf
 
@@ -11,7 +11,7 @@ sacred.exe -autopilot [-data <spiel>] [-routes <ordner>] [-autopilot-out <ordner
 
 Die Abkürzungen der Engine (`-tp`, `-load`, `-class`, `-script`, `-host`, `-join`) lehnt er ab.
 
-Kopflos: Fenster im Hintergrundmodus, kein Ton, feste Schritte von 1/60 s, gezeichnet wird jedes 30. Bild und jedes, auf dem er hinsieht. Der ganze Lauf dauert auf dem Arbeitsrechner knapp vier Minuten (222 s am 07.12.2026). Original-Modus (1024x768, Wegsuche der Exe), Vorgaben statt `sacred.ini`, eigener Ordner für Spielstände (`.local/autopilot/save`), keine Spielstände des Originals.
+Kopflos: Fenster im Hintergrundmodus, kein Ton, feste Schritte von 1/60 s, gezeichnet wird jedes 30. Bild und jedes, auf dem er hinsieht. Der ganze Lauf dauert auf dem Arbeitsrechner gut fünf Minuten (318 s am 07.12.2026). Original-Modus (1024x768, Wegsuche der Exe), Vorgaben statt `sacred.ini`, eigener Ordner für Spielstände (`.local/autopilot/save`), keine Spielstände des Originals.
 
 Ausgaben unter `.local/autopilot/` (Schaufenster: `.local/showcase/`): `autopilot.txt` (Bericht), `sacred.log`, `shots/` (Bilder der Wegmarken). Exitcode 0 durch, 2 Hänger, 3 an einer vermerkten Lücke beendet, 4 eine vermerkte Lücke ist geschlossen (Zeile `gap` entfernen). Bei einem Hänger stehen Lage, Fenster, Quests mit Ziel, Figuren in der Nähe und Besitz im Bericht, dazu `shots/haenger.bmp`.
 
@@ -28,7 +28,7 @@ Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build
 
 Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. Heiltränke trinkt er mit der Leertaste wie ein Spieler (drei im jetzigen Lauf).
 
-**Zurzeit 105 Hilfen**: 21 auf der Straße nach Porto Vallum (`09_porto`), 20 in `10_wilbur`, 16 in `11_valor`, 33 auf dem Weg nach Westen (`12_krahfels`), 15 in `13_demordrey`. Ziel bleibt null. Die Zahlen des Kampfs sind gegen das Original gemessen und nicht härter (`module-combat.md` "Ist der Kampf zu hart?"). Die Zahl der Hilfen schwankt mit jeder Änderung am Zufall um ein Dutzend je Abschnitt: die Rudel der Füllungen (Karte 3608) brachten vor der längeren Route 50 auf 43, auf ihr 105 (master nannte davor 103). Ohne Hilfe überlebt die Seraphim die Straße nicht verlässlich: mit Jagen Rudel für Rudel (`hunt`, `loot`) kam sie höchstens bis 2900,2811 und fiel dabei siebenmal, und jede kleine Änderung an der Route warf den Kampfverlauf um. Wer weit draußen fällt, steht wieder in der Kapelle (die Engine hat keine Auferstehungssteine) und findet mit den Wegmarken nicht zurück.
+**Zurzeit 114 Hilfen**: 16 auf der Straße nach Porto Vallum (`09_porto`), 19 in `10_wilbur`, 13 in `11_valor`, 29 auf dem Weg nach Westen (`12_krahfels`), 24 in `13_demordrey`, die übrigen 13 auf dem Weg zum Hauptmann und beim Verrat (`15_hauptmann` bis `17_wilburs_tod`). Ziel bleibt null. Die Zahlen des Kampfs sind gegen das Original gemessen und nicht härter (`module-combat.md` "Ist der Kampf zu hart?"). Die Zahl der Hilfen schwankt mit jeder Änderung am Zufall um ein Dutzend je Abschnitt. Ohne Hilfe überlebt die Seraphim die Straße nicht verlässlich: mit Jagen Rudel für Rudel (`hunt`, `loot`) kam sie höchstens bis 2900,2811 und fiel dabei siebenmal, und jede kleine Änderung an der Route warf den Kampfverlauf um. Wer weit draußen fällt, steht wieder in der Kapelle (die Engine hat keine Auferstehungssteine) und findet mit den Wegmarken nicht zurück.
 
 ## Schaufenster
 
@@ -57,18 +57,19 @@ Geprüft sind die Tempologik (`autopilot_showcase_speed`) und die Tasten als Fen
 | `06_speichern` | S7 | Menü im Spiel, speichern, Hauptmenü, "Load Game", laden, Zustand gleich | läuft |
 | `07_quest` | nach S10 (S11) | zurück zur Novizin, Sieg melden, Quest 11 | läuft |
 | `08_romata` | S11 | in die Garnison zu Kommandant Romata, Quest 11 abgeben, Quest 22 mit 2.300 Gold | läuft |
-| `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft, 21 Hilfen |
-| `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft, 20 Hilfen |
-| `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | läuft, 16 Hilfen |
-| `12_krahfels` | S11 | die Rune bei Valor aufheben, durch das Tor zur Festung, die Straße rund 1.070 Zellen nach Westen bis vor Krähenfels | läuft, 33 Hilfen |
-| `13_demordrey` | S11 | rund 720 Zellen nach Norden bis in den Hof von Baron DeMordrey | läuft, 15 Hilfen |
-| `14_baron` | S11 | Quest 44 abgeben, Quest 45 | **Lücke der Engine** beim Ansprechen |
+| `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft, 16 Hilfen |
+| `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft, 19 Hilfen |
+| `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | läuft, 13 Hilfen |
+| `12_krahfels` | S11 | die Rune bei Valor aufheben, durch das Tor zur Festung, die Straße rund 1.070 Zellen nach Westen bis vor Krähenfels | läuft, 29 Hilfen |
+| `13_demordrey` | S11 | rund 720 Zellen nach Norden bis in den Hof von Baron DeMordrey | läuft, 24 Hilfen |
+| `14_baron` | S11 | Quest 44 abgeben, Quest 45 | läuft |
+| `15_hauptmann` | S11 | rund 950 Zellen zu DeMordreys Hauptmann | läuft |
+| `16_verrat` | S11 | der Hauptmann greift an, Zeitgeber 45 | läuft |
+| `17_wilburs_tod` | S11 | Wilbur ansprechen (`touch`), Film des zweiten Akts, Quest 45 abgeben, Quest 51 | läuft |
 
 ## Lücken
 
-### DeMordrey steht am Boden in seinem Haus
-
-Baron DeMordrey (`Res:18106`) entsteht im Startskript bei 1676,2352 auf Stockwerk 0. Die Zelle ist am Boden Mauerwerk eines Gebäudes und nur auf Stockwerk 1 begehbar. Die Heldin geht durch den Eingang auf Stockwerk 1 und steht neben ihm bei 1678,2351, er bleibt unten, und der Autopilot spricht keine Figur auf einer anderen Ebene an. Das Original setzt eine Kreatur auf dem Mauerwerk eines Gebäudes auf dessen Stockwerk 1, wo die Zelle dort begehbar ist (OpenSacred `docs/re/movement.md`, `0x5FCCB0`, nicht selbst nachgelesen). Die Engine tut das nur beim Gehen, nicht beim Erzeugen.
+Zurzeit hält keine Zeile `gap` den Lauf auf: er endet nach `17_wilburs_tod` mit offener Quest 51. Der nächste Abschnitt (zum Brückenwächter, `Dialog:DlgBrückenwächter51`) ist noch nicht geschrieben.
 
 ### Keine Auferstehungssteine und kein Wegpunkt
 
@@ -76,17 +77,19 @@ Ein gefallener Held steht wieder an der Startzelle in der Kapelle, und die Telep
 
 ### Auf dem Weg gesehen, noch ohne Folgen im Lauf
 
-- `GroupGoto` (74) und `SetTimer` (56) sind nicht umgesetzt: nach dem Tod der Magierin laufen die übrigen Räuber nicht ins Lager, der Hinweis zum Kompass nach Quest 9 kommt nicht.
+- `GroupGoto` (74) ist nicht umgesetzt: nach dem Tod der Magierin laufen die übrigen Räuber nicht ins Lager.
+- Beim Verrat fällt Wilbur in der Engine nicht: er bleibt unversehrt stehen (die Skriptbefehle `Attack` und `SetHP` wirken nicht), erst der Zeitgeber 45 führt die Quest weiter.
 - Eine Todesfunktion, die ihrer Kreatur Leben gibt (`SetHP`), stellt sie nicht wieder auf.
 - Die Funktion 41 eines direkt gegebenen Gegenstands läuft nicht, im Original läuft sie (`module-interact.md`).
 - Wer mit einem Spielstand von vor Karte 3592 schon Räuber getötet hat, kann Quest 9 dort nicht mehr abschließen: deren Todesfunktionen liefen nie.
 - Wer mit einem Spielstand von vor Karte 3605 schon mit Wilbur gesprochen hat, bleibt vor Prinz Valor stehen: `Exit43` lief, ohne ihn anzuwerben, und Wilbur hat keinen Dialog mehr.
 - Die Wege der Abschnitte 12 und 13 stammen aus einer groben Wegsuche über die ganze Karte, nicht aus der Komplettlösung.
-- `SetTimer` (56) wird für Quest 45 gebraucht: `Dialog:DlgWillbur45` wartet auf `Cutscene1`, das nur der Zeitgeber ruft.
-- Beuteschilder am Boden liegen im Trefftest vor den Gegnern: ein Klick auf einen verdeckten Gegner hebt auf, statt anzugreifen. Der Autopilot klickt dann neben das Schild.
 
 ## Erledigt
 
+- DeMordrey stand am Boden im Mauerwerk seines Hauses (Karte 3611): die Exe führt auch das Erzeugen durch die Bewegung, die vom Mauerwerk auf Stockwerk 1 setzt (`module-game.md`).
+- `SetTimer` und `DelTimer` (Karte 3612, `module-script.md` "Zeitgeber"): `Cutscene1` läuft.
+- Beuteschilder lagen im Treffertest vor den Gegnern (Karte 3613): ein Gegner geht vor, mit Alt der Gegenstand (`module-interact.md`).
 - Gegenstände, die Skripte in die Welt legen, lassen sich aufheben (Karte 3607), samt Funktion 41 und Bedingung 3A (`module-interact.md`).
 - Wilbur folgt nicht (Karte 3605): `SetNPCState` 37, 4B, 71, 39 und 65 werben an und entlassen, Bedingung 40 fragt das Gefolge (`docs/module-game.md` "Gefolge"). Damit öffnet `OMO42BewegeSoldat42` den Weg an der Wache vorbei.
 - Weg aus der Kapelle in die falsche Richtung (Karte 3593): nicht die Wegsuche, sondern der Treffertest. Er gab einem Klick vor die Tür das Stockwerk der Kapelle, das Original nimmt den Boden (`docs/module-game.md` "Zelle unter dem Mauszeiger").
