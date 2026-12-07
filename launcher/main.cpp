@@ -1160,9 +1160,9 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE, LPSTR, int) {
         return ok ? 0 : 1;
     }
     if (background_mode()) {
-        // Wie platform/window.cpp: ohne Fokus anzeigen und ganz nach hinten, ein Spiel im Vordergrund bleibt ungestört.
-        ShowWindow(dlg, SW_SHOWNOACTIVATE);
-        SetWindowPos(dlg, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        // Wie platform/window.cpp: ohne Fokus außerhalb aller Bildschirme.
+        SetWindowPos(dlg, HWND_BOTTOM, re::kBackgroundPos, re::kBackgroundPos, 0, 0,
+                     SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     } else {
         ShowWindow(dlg, SW_SHOW);
     }

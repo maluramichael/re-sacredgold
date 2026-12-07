@@ -310,6 +310,10 @@ void on_uninstall(HWND dlg) {
 INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
         case WM_INITDIALOG: {
+            // Hintergrundmodus der Testläufe (HANDBUCH.md Abschnitt 18): außerhalb aller Bildschirme.
+            wchar_t bg[4] = {};
+            if (GetEnvironmentVariableW(L"SACRED_BACKGROUND", bg, 4) > 0 && lstrcmpW(bg, L"0") != 0)
+                SetWindowPos(dlg, HWND_BOTTOM, -32000, -32000, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
             SetWindowTextW(dlg, (L"re-sacredgold " + widen(RESACRED_VERSION) + L" Setup").c_str());
             SendMessageW(dlg, WM_SETICON, ICON_BIG,
                          reinterpret_cast<LPARAM>(LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1))));

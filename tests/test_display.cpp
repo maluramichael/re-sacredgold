@@ -58,8 +58,8 @@ void pump(Window& w) {
 
 }  // namespace
 
-// Fenster, randlos und Popup am minimierten Fenster des Hintergrundmodus: die Zeichenfläche folgt dem gewünschten
-// Modus, ohne dass das Fenster hochkommt (Window::place, SetWindowPlacement-Zweig).
+// Fenster, randlos und Popup im Hintergrundmodus: die Zeichenfläche folgt dem gewünschten Modus, das Fenster bleibt
+// außerhalb aller Bildschirme (Window::place).
 SACRED_TEST(display_window_modes) {
     if (!background_mode()) {
         check(true, "nur im Hintergrundmodus (sonst würde das Fenster sichtbar umschalten): übersprungen");
@@ -67,8 +67,10 @@ SACRED_TEST(display_window_modes) {
     }
     const HWND before = GetForegroundWindow();
     Window w("sacred_test display", 640, 480, true);
-    check(IsIconic(w.handle()) != FALSE && GetForegroundWindow() != w.handle(),
-          "Hintergrundmodus: minimiert, ohne Fokus");
+    auto unseen = [&] {
+        return MonitorFromWindow(w.handle(), MONITOR_DEFAULTTONULL) == nullptr && GetForegroundWindow() != w.handle();
+    };
+    check(unseen(), "Hintergrundmodus: außerhalb aller Bildschirme, ohne Fokus");
     check(!w.minimized(), "minimized() meldet false, damit weitergezeichnet wird");
     check(w.width() == 640 && w.height() == 480, "Start: Zeichenfläche 640x480");
     int mw = 0, mh = 0;
@@ -82,8 +84,7 @@ SACRED_TEST(display_window_modes) {
     check(w.width() == 800 && w.height() == 600, "Popup vor exklusivem Vollbild: 800x600");
     w.set_windowed(1280, 720);
     pump(w);
-    check(IsIconic(w.handle()) != FALSE && GetForegroundWindow() != w.handle(),
-          "nach allen Wechseln weiter minimiert, ohne Fokus");
+    check(unseen(), "nach allen Wechseln weiter außerhalb, ohne Fokus");
     check(GetForegroundWindow() == before, "Vordergrundfenster des Benutzers unverändert");
 }
 

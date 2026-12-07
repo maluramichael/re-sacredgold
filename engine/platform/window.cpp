@@ -62,6 +62,7 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
     if (!hwnd_) throw std::runtime_error("Fenster ließ sich nicht anlegen");
     width_ = client_width;
     height_ = client_height;
+    offscreen_ = visible && background_mode();
     if (tiled_) {
         // Zeichenfläche der Kachel ohne Rahmen; gilt auch, solange das Fenster nicht gezeigt oder minimiert ist.
         RECT frame = {0, 0, 0, 0};
@@ -70,19 +71,18 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
         height_ = (std::max)(1L, (outer.bottom - outer.top) - (frame.bottom - frame.top));
         // SetWindowPos statt ShowWindow: das erste ShowWindow eines Prozesses ersetzt Windows durch die Startangabe
         // des Aufrufers, und die nähme den Fokus (re-playbook Abschnitt 18).
-        if (visible && !background_mode())
+        if (visible && !offscreen_)
             SetWindowPos(hwnd_, HWND_TOP, outer.left, outer.top, outer.right - outer.left, outer.bottom - outer.top,
                          SWP_NOACTIVATE | SWP_SHOWWINDOW);
-        else if (visible)
-            ShowWindow(hwnd_, SW_SHOWMINNOACTIVE);
-    } else if (visible && background_mode()) {
-        // Hintergrundmodus (core/background.h): minimiert und ohne Fokus, damit ein laufendes Spiel oder Programm im
-        // Vordergrund nicht gestört wird. Die Renderer zeichnen trotzdem weiter (minimized() ist dann false), -shot
-        // liest das Bild aus dem Renderer, nicht vom Bildschirm.
-        ShowWindow(hwnd_, SW_SHOWMINNOACTIVE);
-    } else if (visible) {
+    } else if (visible && !offscreen_) {
         ShowWindow(hwnd_, SW_SHOW);
         UpdateWindow(hwnd_);
+    }
+    if (offscreen_) {
+        // Hintergrundmodus (core/background.h): außerhalb aller Bildschirme und ohne Fokus gezeigt, nicht erst an
+        // der Standardlage (das blitzt). Die Renderer zeichnen weiter, -shot liest das Bild aus dem Renderer.
+        SetWindowPos(hwnd_, HWND_BOTTOM, re::kBackgroundPos, re::kBackgroundPos, outer.right - outer.left,
+                     outer.bottom - outer.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
     RECT cr;
     if (GetClientRect(hwnd_, &cr) && cr.right > 0 && cr.bottom > 0) {
@@ -125,15 +125,10 @@ void Window::place(DWORD style, int x, int y, int w, int h) {
     if (tiled_) return;  // die Kachel bleibt
     if (IsWindowVisible(hwnd_)) style |= WS_VISIBLE;
     SetWindowLongA(hwnd_, GWL_STYLE, LONG(style));
-    if (background_mode() && IsIconic(hwnd_)) {
-        // Minimiert lassen (Hintergrundmodus): nur die spätere Lage setzen; die Zeichenfläche folgt der gewünschten
-        // Größe, weil ein minimiertes Fenster keine Client-Fläche hat. Kein SetWindowPos: das holte das Fenster hoch.
-        WINDOWPLACEMENT wpl = {};
-        wpl.length = sizeof(wpl);
-        GetWindowPlacement(hwnd_, &wpl);
-        wpl.rcNormalPosition = RECT{x, y, x + w, y + h};
-        wpl.showCmd = SW_SHOWMINNOACTIVE;
-        SetWindowPlacement(hwnd_, &wpl);
+    if (offscreen_) {
+        // Hintergrundmodus: Größe des Modus, aber weiter außerhalb aller Bildschirme. Die Zeichenfläche folgt der
+        // gewünschten Größe, auch wenn Windows ein übergroßes Fenster begrenzt.
+        SetWindowPos(hwnd_, HWND_BOTTOM, re::kBackgroundPos, re::kBackgroundPos, w, h, SWP_FRAMECHANGED | SWP_NOACTIVATE);
         RECT fr = {0, 0, 0, 0};
         AdjustWindowRect(&fr, style & ~DWORD(WS_VISIBLE), FALSE);
         const int cw = w - (fr.right - fr.left), ch = h - (fr.bottom - fr.top);

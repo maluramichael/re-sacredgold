@@ -90,6 +90,7 @@ private:
     bool mouse_right_ = false;
     bool mouse_seen_ = false;
     bool escape_closes_ = true;
+    bool offscreen_ = false;  // Hintergrundmodus: außerhalb aller Bildschirme
     bool tiled_ = false;
     bool toggle_requested_ = false;
     bool resized_ = false;
