@@ -17,7 +17,15 @@ fi
 # Vorlage: re-playbook/templates/.githooks/pre-push (ohne die Schritte für Fortschritt und Galerie).
 cd "$(git rev-parse --show-toplevel)" || exit 1
 if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
-  pwsh -NoProfile -File tools/check.ps1 </dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
+  # Git startet den Hook je Push-Adresse neu: ein sauberer, schon geprüfter Baum wird nicht noch einmal geprüft.
+  tree=""
+  [ -z "$(git status --porcelain)" ] && tree=$(git rev-parse 'HEAD^{tree}')
+  if [ -n "$tree" ] && [ "$(cat .local/check-passed.txt 2>/dev/null)" = "$tree" ]; then
+    echo "pre-push: dieser Stand ist schon geprüft" >&2
+  else
+    pwsh -NoProfile -File tools/check.ps1 </dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
+    if [ -n "$tree" ]; then mkdir -p .local && echo "$tree" > .local/check-passed.txt; fi
+  fi
 fi
 # Autopilot (docs/durchspielen.md): baut und spielt den Slice kopflos, wenn Spieldaten da sind.
 if [ -f tools/autopilot.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then

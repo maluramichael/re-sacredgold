@@ -49,3 +49,6 @@ if (-not $NoTest) {
 	& (Join-Path $bin "sacred_test.exe") $Game
 	if ($LASTEXITCODE -ne 0) { throw "sacred_test fehlgeschlagen" }
 }
+# Sperre freigeben: tools/autopilot.ps1 ruft dieses Skript im selben Prozess auf und läuft danach Minuten weiter,
+# so lange darf kein anderer Build warten. Bei Fehlern endet der Prozess und gibt sie ohnehin frei.
+$buildLock.ReleaseMutex()

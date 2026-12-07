@@ -18,6 +18,17 @@ if (-not (Test-Path (Join-Path $game "PAK/texture.pak"))) {
 	if ($IfData) { Write-Host "autopilot: keine Spieldaten, übersprungen"; exit 0 }
 	throw "keine Spieldaten in $game"
 }
+# Derselbe Stand läuft nicht zweimal: ein bestandener voller Lauf mit -Build merkt sich seinen Git-Baum, der Pre-Push
+# (-IfData) überspringt ihn dann, auch wenn seither nur Doku dazukam. Mit uncommitteten Änderungen läuft er immer.
+$stamp = Join-Path $repo ".local/autopilot-passed.txt"
+$tree = if (-not (git -C $repo status --porcelain)) { git -C $repo rev-parse "HEAD^{tree}" }
+if ($IfData -and $tree -and (Test-Path $stamp)) {
+	$changed = @(git -C $repo diff --name-only (Get-Content $stamp) $tree 2>$null)
+	if ($LASTEXITCODE -eq 0 -and -not ($changed -notmatch '^docs/|\.md$')) {
+		Write-Host "autopilot: dieser Stand ist schon durchgelaufen, übersprungen"
+		exit 0
+	}
+}
 if ($Build) {
 	& (Join-Path $PSScriptRoot "build.ps1") -NoTest
 	if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
@@ -47,5 +58,8 @@ if ($Png) {
 if ($timedOut) { throw "autopilot: nach $TimeoutSec s abgebrochen" }
 Write-Host ("autopilot: Ende mit Code {0} nach {1:n0} s" -f $p.ExitCode, $time.Elapsed.TotalSeconds)
 $gap = [bool](Select-String -Path (Join-Path $repo "tests/playthrough/*.route") -Pattern '^\s*gap\s' -Quiet)
-if ($p.ExitCode -eq 0 -or ($gap -and $p.ExitCode -eq 3)) { exit 0 }
+if ($p.ExitCode -eq 0 -or ($gap -and $p.ExitCode -eq 3)) {
+	if ($Build -and -not $To -and $tree) { Set-Content $stamp $tree }
+	exit 0
+}
 exit $(if ($p.ExitCode) { $p.ExitCode } else { 1 })
