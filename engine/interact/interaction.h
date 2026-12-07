@@ -177,6 +177,14 @@ public:
     bool use_now(uint32_t object);
     bool popup_now(const std::string& dialog);
 
+    // Spielstand des Originals (original_world.h): den Behälter dieses Typs auf dieser Zelle als geleert vormerken,
+    // auch wenn er erst später entsteht.
+    void restore_emptied(int32_t type, int cx, int cy, int floor) {
+        emptied_.insert(container_key(type, cx, cy, floor));
+    }
+    // Türen und Behälter sofort nach ihrem Zustand stellen (sonst beim nächsten update).
+    void sync_poses();
+
     // Beute einer Kreatur (Paket combat, docs/module-combat.md "Beute"): legt die Gegenstände als Bodengegenstände
     // um (x, y) ab. update() holt die Beute des Kampfs (Combat::take_drops) selbst ab.
     void drop_loot(const std::vector<LootItem>& items, double x, double y, int floor);
@@ -212,14 +220,13 @@ private:
     // Legt einen Gegenstand als liegendes Objekt am Punkt (px, py) ab, gedreht um tilt.
     void add_ground_item(const LootItem& item, double px, double py, int floor, Vec3 tilt);
     void set_object_state(const script::Record& r);
-    void sync_poses();
     game::Creature* creature(uint32_t id);
     game::WorldObject* object(uint32_t id);
     bool walk_near(double ux, double uy, int floor);
     bool continue_walk();
     bool door_point(const game::WorldObject& o, double& ux, double& uy, int& floor);
     double hero_distance(double ux, double uy) const;
-    std::string container_key(const game::WorldObject& o) const;
+    static std::string container_key(int32_t type, int cx, int cy, int floor);
     const rules::LootTables& loot();
 
     game::GameSession& s_;

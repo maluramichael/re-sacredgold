@@ -71,10 +71,31 @@ struct OriginalHero {
     bool riding = false;
 };
 
+// Grunddaten eines Objekts der Welt (cObject 0x449AA0, docs/module-savegame.md "Die Welt").
+struct OriginalObject {
+    uint32_t id = 0;
+    uint32_t category = 0;  // Items.pak +0x2E des Typs
+    uint32_t type = 0;
+    uint32_t flags = 0;   // +0x14
+    double x = 0, y = 0;  // Welteinheiten; beide 0: nicht in der Welt (getragen)
+    int floor = 0;
+    uint32_t sector = 0;    // +0x18, Sektorkennung (sectors.keyx +0x24)
+    uint32_t trigger = 0;   // +0x34, Nummer in der Auslösertabelle, 0 keiner
+    uint32_t name_key = 0;  // +0x3C
+};
+
+constexpr uint32_t kOriginalContainerEmptied = 0x4000;  // +0x14 eines Behälters (cChest3D)
+
+struct OriginalWorld {
+    bool valid = false;                      // false: nicht verstanden, die Listen sind leer
+    std::vector<OriginalObject> containers;  // Objekte der Kategorie 4
+};
+
 struct OriginalSave {
     OriginalSaveInfo info;
     OriginalHero hero;
     OriginalQuestState quests;
+    OriginalWorld world;
     std::vector<std::string> notes;  // Übersprungenes und Auffälliges (fürs Log)
 };
 

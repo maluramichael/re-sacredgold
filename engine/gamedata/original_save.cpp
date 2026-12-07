@@ -146,10 +146,45 @@ ByteView creature_stream(ByteView objects, size_t marker) {
     return c;
 }
 
-void read_hero(ByteView file, const AmDirectory& dir, OriginalSave& out) {
-    const std::vector<uint8_t> objects_data = section(file, dir, kSecObjects);
-    const ByteView objects = view(objects_data);
-    const std::map<uint32_t, size_t> index = index_objects(objects);
+// Grunddaten ab der Marke 0xFEEDF00D (0x449AA0): +10 Kennung, +14 Typ, +18 Flags (+0x14), +22 Sektor (u16), +24 x,
+// +28 y, +32 Ebene, +45 Auslöser (+0x34), +51 Namensschlüssel. Davor stehen 0xBAADBEEF und die Kategorie (0x602300).
+OriginalObject read_object(ByteView v, size_t m) {
+    OriginalObject o;
+    o.id = v.read<uint32_t>(m + 10);
+    o.category = m >= 8 ? v.read<uint32_t>(m - 8) : 0;
+    o.type = v.read<uint32_t>(m + 14);
+    o.flags = v.read<uint32_t>(m + 18);
+    o.sector = v.read<uint16_t>(m + 22);
+    o.x = v.read<int32_t>(m + 24);
+    o.y = v.read<int32_t>(m + 28);
+    o.floor = v.read<uint8_t>(m + 32);
+    o.trigger = v.read<uint32_t>(m + 45);
+    o.name_key = v.read<uint32_t>(m + 51);
+    return o;
+}
+
+bool in_world(const OriginalObject& o) {
+    const double max_unit = 6400.0 * kUnitsPerCell;  // 100 Sektoren zu 64 Zellen
+    return (o.x != 0 || o.y != 0) && o.x >= 0 && o.y >= 0 && o.x < max_unit && o.y < max_unit && o.floor <= 15;
+}
+
+constexpr uint32_t kCategoryContainer = 4;
+constexpr uint32_t kDestroyed = 0x10;  // +0x14: zerstört, steht noch in der Tabelle (0x602D10)
+
+// Die Welt aus den Objekten; wirft bei kaputten Längen.
+OriginalWorld read_world(ByteView objects, const std::map<uint32_t, size_t>& index) {
+    OriginalWorld w;
+    for (const auto& [id, m] : index) {
+        const OriginalObject o = read_object(objects, m);
+        if ((o.flags & kDestroyed) || !in_world(o)) continue;
+        if (o.category == kCategoryContainer) w.containers.push_back(o);
+    }
+    w.valid = !index.empty();
+    return w;
+}
+
+void read_hero(ByteView file, const AmDirectory& dir, ByteView objects, const std::map<uint32_t, size_t>& index,
+               OriginalSave& out) {
     const std::vector<uint8_t> engine = section(file, dir, kSecEngine);
     if (engine.size() < 14) throw std::runtime_error("Spielstand: Abschnitt der Engine fehlt");
     const uint32_t controlled = view(engine).read<uint32_t>(10);  // +0x13C: Held oder sein Pferd
@@ -340,7 +375,18 @@ OriginalSave read_original_save(ByteView file) {
     const AmDirectory dir = open_save(file);
     OriginalSave s;
     s.info = read_info(file, dir);
-    read_hero(file, dir, s);
+    {
+        const std::vector<uint8_t> objects_data = section(file, dir, kSecObjects);
+        const ByteView objects = view(objects_data);
+        const std::map<uint32_t, size_t> index = index_objects(objects);
+        read_hero(file, dir, objects, index, s);
+        try {
+            s.world = read_world(objects, index);
+        } catch (const std::exception& e) {
+            s.notes.push_back(std::string("Welt: ") + e.what());
+        }
+    }
+    if (!s.world.valid) s.notes.push_back("Welt nicht gelesen");
     try {
         const std::vector<uint8_t> quests = section(file, dir, kSecQuests);
         s.quests = read_original_quest_state(view(quests));

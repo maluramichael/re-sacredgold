@@ -583,14 +583,13 @@ void Interaction::fire_box(const TriggerBox& b) {
 
 // ---- Behälter, Türen, Gegenstände -----------------------------------------------------------------------
 
-std::string Interaction::container_key(const game::WorldObject& o) const {
+std::string Interaction::container_key(int32_t type, int cx, int cy, int floor) {
     // Behälter einer Enter-Funktion entstehen beim Wiederbetreten neu (neue Kennung): Typ und Zelle bleiben.
-    return std::to_string(o.type) + ":" + std::to_string(o.cx) + "," + std::to_string(o.cy) + "," +
-           std::to_string(o.floor);
+    return std::to_string(type) + ":" + std::to_string(cx) + "," + std::to_string(cy) + "," + std::to_string(floor);
 }
 
 bool Interaction::container_emptied(const game::WorldObject& o) const {
-    return emptied_.count(container_key(o)) > 0;
+    return emptied_.count(container_key(o.type, o.cx, o.cy, o.floor)) > 0;
 }
 
 const GroundItem* Interaction::ground_item(uint32_t object_id) const {
@@ -668,7 +667,7 @@ void Interaction::drop_loot(const std::vector<LootItem>& items, double x, double
 
 bool Interaction::open_container(game::WorldObject& o) {
     if (container_emptied(o)) return false;
-    emptied_.insert(container_key(o));
+    emptied_.insert(container_key(o.type, o.cx, o.cy, o.floor));
     ++stats_.opened;
     // Deckel auf (Bewegung 170) und eigener Auslöser offen (docs/re/containers.md "The container (cChest3D)").
     o.pose = 170;

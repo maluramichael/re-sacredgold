@@ -12,6 +12,7 @@
 #include "game/original_load.h"
 #include "game/savegame.h"
 #include "interact/interact_save.h"
+#include "interact/original_world.h"
 
 namespace sacred {
 namespace {
@@ -161,13 +162,16 @@ bool SavePlay::apply_pending(game::GameSession& s, interact::Interaction& in) {
     if (original_) {
         std::vector<std::string> notes = original_->notes;
         const bool applied = game::apply_original_save(s, *original_, notes, &err);
+        if (applied) {
+            interact::drop_pending(in);
+            interact::apply_original_world(s, in, *original_, notes);
+        }
         original_.reset();
         for (const std::string& n : notes) log_line("Spielstand: %s", n.c_str());
         if (!applied) {
             log_line("Spielstand: Laden fehlgeschlagen: %s", err.c_str());
             return false;
         }
-        interact::drop_pending(in);
         const game::Hero& h = s.game().hero();
         log_line("Spielstand des Originals geladen: Stufe %d, Erfahrung %u, Gold %u, Zelle (%d, %d, Ebene %d)",
                  s.character().level(), s.character().experience(), s.character().inventory().gold(), h.cell_x(),
