@@ -8,7 +8,7 @@
 //   -showcase-sound               Ton an
 //   -showcase-hold                Fenster am Ende offen lassen (sonst nach 10 s Ende)
 //   -routes <ordner>              Routen (Vorgabe tests/playthrough des Repos, sonst playthrough neben der Exe)
-//   -autopilot-out <ordner>       Bericht, Log, Spielstände, Bilder (Vorgabe ../autopilot neben der Exe)
+//   -autopilot-out <ordner>       Bericht, Log, Spielstände, Bilder (Vorgabe ../autopilot, im Schaufenster ../showcase)
 //   SACRED_PLAY_TO=<abschnitt>    nach diesem Abschnitt aufhören
 // Beide lesen und schreiben keine sacred.ini, sehen keine Spielstände des Originals und schreiben in einen eigenen
 // Ordner, der bei jedem Lauf geleert wird.

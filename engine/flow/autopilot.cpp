@@ -52,12 +52,9 @@ int cells(int ax, int ay, int bx, int by) {
     return (std::max)(std::abs(ax - bx), std::abs(ay - by));
 }
 
-// Bildfläche, auf die er in die Welt klickt: nicht über Leiste, Bildnisspalte und Rand, und auch auf großen Bildern
-// nicht weiter von der Mitte als im Bild des Originals (die Wegsuche des Originals reicht nicht beliebig weit).
+// Bildfläche, auf die er in die Welt klickt: nicht über Leiste, Bildnisspalte und Rand.
 bool safe_point(const AutopilotView& v, float x, float y) {
-    const float zoom = float(v.camera().zoom);
-    return x >= 0.07f * v.width() && x <= 0.87f * v.width() && y >= 0.10f * v.height() && y <= 0.80f * v.height() &&
-           std::fabs(x - 0.5f * v.width()) <= 390.0f * zoom && std::fabs(y - 0.5f * v.height()) <= 260.0f * zoom;
+    return x >= 0.07f * v.width() && x <= 0.87f * v.width() && y >= 0.10f * v.height() && y <= 0.80f * v.height();
 }
 
 bool engaged(game::GameSession& s, uint32_t id) {
@@ -182,7 +179,7 @@ std::string Autopilot::overlay() const {
     if (result_ == AutopilotResult::Done || result_ == AutopilotResult::GapClosed)
         return "fertig, Hilfen: " + std::to_string(helps_);
     if (result_ == AutopilotResult::KnownGap)
-        return "fertig bis zur Lücke bei " + step_ + ", Hilfen: " + std::to_string(helps_);
+        return "fertig, Hilfen: " + std::to_string(helps_) + "\nbis zur bekannten Lücke bei " + step_;
     if (result_ == AutopilotResult::Stuck) return "hängt bei " + step_ + ", Hilfen: " + std::to_string(helps_);
     return "Schritt " + step_ + ", Hilfen " + std::to_string(helps_);
 }
@@ -387,6 +384,8 @@ void Autopilot::dump(AutopilotView& v) {
     for (const auto& kv : fingerprint(v)) say("  " + kv.first + ": " + kv.second);
     const game::Hero& h = s->game().hero();
     const interact::Interaction* in = v.interaction();
+    say(format("  Punkt des Helden: %.2f,%.2f, Stelle auf dem Weg %.2f,%.2f, Ziel %.2f,%.2f E%d, %zu Punkte", h.x, h.y,
+               h.walk_x, h.walk_y, h.target_x, h.target_y, h.target_floor, h.way.size()));
     if (s->has_combat()) {
         const game::HeroFight& hf = s->combat().hero();
         say(format("  Kampf: Phase %d, Ziel %u, Gang %d", int(hf.phase), hf.target, int(h.gait)));
@@ -743,6 +742,7 @@ Autopilot::Step Autopilot::run_step(AutopilotView& v, const RouteStep& s) {
     const std::string& verb = s.verb;
     if (verb == "step") {
         step_ = s.args[0];
+        passed_ += (passed_.empty() ? "" : " ") + step_;
         return Step::Done;
     }
     if (verb == "limit") {
@@ -943,16 +943,17 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
             std::string print;
             for (const auto& kv : fingerprint(v)) print += kv.first + "=" + kv.second + ";";
             if (print.empty())
-                say(format("Abschnitt %s fertig (%s)", sec.name.c_str(), step_.c_str()));
+                say(format("Abschnitt %s fertig (%s)", sec.name.c_str(), passed_.c_str()));
             else
                 say(format("Abschnitt %s fertig (%s), Spielzeit %.2f s, Prüfsumme %08x", sec.name.c_str(),
-                           step_.c_str(), session ? session->time() : 0.0, fnv(print)));
+                           passed_.c_str(), session ? session->time() : 0.0, fnv(print)));
             if (!gap_.empty()) {
                 say("die vermerkte Lücke ist geschlossen, Zeile \"gap\" entfernen: " + gap_);
                 finish(AutopilotResult::GapClosed);
                 return emit();
             }
             const bool stop = !stop_after_.empty() && sec.name == stop_after_;
+            passed_.clear();
             index_ = 0;
             st_ = StepState();
             section_start_ = frames_;

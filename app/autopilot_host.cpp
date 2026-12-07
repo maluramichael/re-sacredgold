@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <sstream>
 #include <stdexcept>
 
 #include "app.h"
@@ -70,7 +71,8 @@ AutopilotOptions autopilot_options() {
         if (!directory_exists(o.routes)) o.routes = path_join(exe, "playthrough");
     }
     const char* out = arg_value("-autopilot-out");
-    o.out = out ? std::string(out) : path_join(exe, "..\\autopilot");
+    // Eigener Ordner fürs Schaufenster: jeder Lauf leert seinen, und nebenher kann der Test laufen (Pre-Push).
+    o.out = out ? std::string(out) : path_join(exe, o.showcase ? "..\\showcase" : "..\\autopilot");
     return o;
 }
 
@@ -107,12 +109,15 @@ std::string AutopilotHost::no_originals_dir() const {
 
 void AutopilotHost::draw_overlay(Ui& ui) const {
     if (!opt_.showcase) return;
-    const std::string text = pilot_->overlay();
     TextStyle st = style_font3();
     st.outline = 0xff000000u;
-    const float w = ui.text_width(text, st) + 20.0f;
-    ui.fill(RectF{512.0f - w * 0.5f, 6.0f, w, 30.0f}, 0xc0000000u);
-    ui.text(text, st, 512.0f, 28.0f, TextAlign::Center);
+    std::istringstream lines(pilot_->overlay());
+    float y = 6.0f;
+    for (std::string text; std::getline(lines, text); y += 30.0f) {
+        const float w = ui.text_width(text, st) + 20.0f;
+        ui.fill(RectF{512.0f - w * 0.5f, y, w, 30.0f}, 0xc0000000u);
+        ui.text(text, st, 512.0f, y + 22.0f, TextAlign::Center);
+    }
 }
 
 flow::State AutopilotHost::state() const {

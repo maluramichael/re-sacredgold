@@ -3,9 +3,9 @@
 // Spieldaten, der ganze Lauf mit sacred.exe neben diesem Testprogramm.
 #include <windows.h>
 
-#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -161,10 +161,16 @@ SACRED_TEST_DATA(autopilot_playthrough) {
         const std::vector<uint8_t> bytes = read_file(out + "\\autopilot.txt");
         const std::string text(bytes.begin(), bytes.end());
         if (int(code) != want) std::printf("%s", text.c_str());
-        // Höchster ganz gespielte Schritt aus docs/plan.md (tools/progress.py zeigt ihn).
+        // Größtes n, für das alle Schritte S1 bis Sn aus docs/plan.md in fertigen Abschnitten liegen
+        // (tools/progress.py zeigt es).
+        std::set<int> passed;
+        for (size_t i = text.find("fertig ("); i != std::string::npos; i = text.find("fertig (", i + 1)) {
+            const std::string list = text.substr(i, text.find(')', i) - i);
+            for (size_t k = list.find('S'); k != std::string::npos; k = list.find('S', k + 1))
+                passed.insert(std::atoi(list.c_str() + k + 1));
+        }
         int reached = 0;
-        for (size_t i = text.find("fertig (S"); i != std::string::npos; i = text.find("fertig (S", i + 1))
-            reached = (std::max)(reached, std::atoi(text.c_str() + i + 9));
+        while (passed.count(reached + 1)) ++reached;
         sacred::test::progress("autopilot_step", reached, 10);
         const size_t at = text.rfind("Ende: ");
         if (at != std::string::npos) last = text.substr(at, text.find('\n', at) - at);

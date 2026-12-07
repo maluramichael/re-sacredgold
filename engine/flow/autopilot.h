@@ -114,7 +114,7 @@ public:
     AutopilotResult result() const { return result_; }
     int helps() const { return helps_; }
     const std::string& step_label() const { return step_; }  // "S6"
-    // Einblendung des Schaufensters.
+    // Einblendung des Schaufensters, mehrere Zeilen möglich.
     std::string overlay() const;
     // Nur Abschnitte bis zu diesem Namen (SACRED_PLAY_TO), leer: alle.
     void stop_after(std::string section) { stop_after_ = std::move(section); }
@@ -174,7 +174,8 @@ private:
     uint64_t section_start_ = 0, step_start_ = 0;
     int section_limit_ = 0;  // Bilder
     std::string step_ = "S0";
-    std::string gap_;  // Text der laufenden "gap"-Zeile
+    std::string passed_;  // alle Schritte des laufenden Abschnitts, für den Bericht
+    std::string gap_;     // Text der laufenden "gap"-Zeile
     std::string error_;
     AutopilotResult result_ = AutopilotResult::Running;
     int helps_ = 0;
