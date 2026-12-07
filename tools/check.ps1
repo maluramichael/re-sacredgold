@@ -27,7 +27,9 @@ $TidySkip = ""
 # Frei wird sie mit dem Prozessende. Nicht mit -Full: der Lauf mit Spieldaten dauert zu lange, um alle warten zu lassen.
 if (-not $Full) {
 	$buildLock = [System.Threading.Mutex]::new($false, 'Global\re-sacredgold-build')
-	try { [void]$buildLock.WaitOne() } catch [System.Threading.AbandonedMutexException] { }
+	# Höchstens 5 Minuten: eine offene PowerShell, die build.ps1 ausgeführt hat und dann pusht, hält die Sperre selbst.
+	try { if (-not $buildLock.WaitOne(300000)) { Write-Host "Build-Sperre nach 5 min noch belegt, prüfe trotzdem" } }
+	catch [System.Threading.AbandonedMutexException] { }
 }
 
 $repo = Split-Path -Parent $PSScriptRoot

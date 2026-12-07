@@ -40,7 +40,7 @@ struct Quat {
 
 // Falschmeldung: Quat hat Vorgaben, und Rotationskurven haben immer vier Werte je Schlüssel (grn.cpp).
 inline float dot(const Quat& a, const Quat& b) {
-    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult)
+    // NOLINTNEXTLINE(clang-analyzer-core.UndefinedBinaryOperatorResult): alle Werte sind belegt (siehe oben).
     return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
 }
 inline Quat normalize(Quat q) {
