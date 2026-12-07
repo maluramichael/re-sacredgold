@@ -47,7 +47,8 @@ struct MotionTiming {
     int variants = 1;  // Angriff: belegte Plätze ab 79 + 5c am Stück, höchstens fünf (0x546B22..0x546B5B)
 };
 // Abfrage für Kreaturtyp (Items.pak-Platz des Modells), Bewegung, Waffenklasse und Variante (Tod: Platz 173,
-// 174 oder 228; Angriff: 0 bis 4 ab dem ersten Platz der Klasse). Ohne Abfrage gelten feste Vorgaben (vermutet: Angriff 1 s mit Treffer bei 0,5, Tod 1,5 s).
+// 174 oder 228; Angriff: 0 bis 4 ab dem ersten Platz der Klasse). Ohne Abfrage gelten feste Vorgaben (vermutet: Angriff
+// 1 s mit Treffer bei 0,5, Tod 1,5 s).
 using MotionLookup = std::function<MotionTiming(int32_t type, FightMotion kind, int weapon_class, int variant)>;
 
 // Was die Darstellung für eine Figur spielt.
@@ -148,7 +149,7 @@ struct HeroFight {
     double strike_len = 1.0, strike_rate = 1.0, hit_at = 0.5, second_hit_at = -1;
     int hits_done = 0;
     int attack_variant = 0;  // Bewegung des laufenden Schlags; nur Darstellung, nicht im Spielstand
-    double repath = 0;  // nächste Neuberechnung des Wegs zum Ziel
+    double repath = 0;       // nächste Neuberechnung des Wegs zum Ziel
     double hit_clip = -1;
     int death_slot = 174;
     double death_len = 1.5;
@@ -258,6 +259,12 @@ private:
     void kill(Creature& c, CreatureFight& f);
     void reward(Creature& c, const CreatureFight& f, const CreatureRecord& rec);
     bool holds_weapon(uint32_t type) const;
+    // Waffe in der Hand einer Kreatur (Typ, 0 keine) und ihre Waffenklasse (14 zählt als 12).
+    uint32_t creature_weapon(const Creature& c) const;
+    int creature_weapon_class(const Creature& c) const;
+    uint32_t creature_weapon_profile(const Creature& c) const;
+    // Macht die Gegenstände einer Kreatur auf ihrer Stufe und rechnet ihren Kampfblock.
+    void make_creature_block(const Creature& c, const CreatureRecord& rec, CreatureFight& f, bool champion);
     void roll_blood(int32_t type);
     void hero_dies();
     void respawn();

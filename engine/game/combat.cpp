@@ -12,6 +12,7 @@
 #include "game/session.h"
 #include "game/terrain.h"
 #include "gamedata/gamedata.h"
+#include "model/outfit.h"
 #include "rules/item_rules.h"
 
 namespace sacred::game {
@@ -245,6 +246,55 @@ bool Combat::holds_weapon(uint32_t type) const {
     return type != 0 && type < g.items.size() && g.items[type].category() == rules::cat::Weapon;
 }
 
+uint32_t Combat::creature_weapon(const Creature& c) const {
+    const OutfitSlots hands = creature_hands(s_.data().items, s_.data().weapons, c.equipment);
+    const uint32_t right = hands[rules::kRightHand];
+    if (right) return right;
+    return holds_weapon(hands[rules::kLeftHand]) ? hands[rules::kLeftHand] : 0;
+}
+
+int Combat::creature_weapon_class(const Creature& c) const {
+    const WeaponRecord* w = s_.data().weapons.find(creature_weapon(c));
+    if (!w) return 0;
+    return w->weapon_kind == 14 ? 12 : w->weapon_kind;
+}
+
+// Tonprofil der Waffe (Items.pak +0x24), Fäuste 502, wie beim Helden.
+uint32_t Combat::creature_weapon_profile(const Creature& c) const {
+    const uint32_t t = creature_weapon(c);
+    const uint32_t p = t && t < s_.data().items.size() ? s_.data().items[t].sound_profile() : 0;
+    return p ? p : 502;
+}
+
+// Die Gegenstände eines CreateNPC macht das Original beim Erzeugen auf der Stufe der Kreatur (auf Bronze-Maßstab,
+// 0x5522D0) mit zwei Würfen rand() & 3 vor dem Macher (selbst gelesen, 0x484995..0x4849EA; einer ist der
+// Qualitätsschlüssel). Hier wie die Stufe beim ersten Kampfkontakt.
+void Combat::make_creature_block(const Creature& c, const CreatureRecord& rec, CreatureFight& f, bool champion) {
+    const GameData& g = s_.data();
+    const rules::DifficultyRules dr = rules::difficulty_rules(balance_, difficulty_);
+    std::vector<ItemValues> made;
+    for (const int32_t t : c.equipment) {
+        if (t <= 0 || !g.weapons.find(uint32_t(t))) continue;
+        random_.next();
+        random_.next();
+        const int level = rules::bronze_level(f.level, dr.off_level_proz, dr.base_off_level);
+        made.push_back(rules::make_item(loot_, random_, uint32_t(t), level, difficulty_).values);
+    }
+    rules::CreatureGear gear;
+    for (const ItemValues& v : made) gear.items.push_back(&v);
+    const OutfitSlots hands = creature_hands(g.items, g.weapons, c.equipment);
+    const int kind = creature_weapon_class(c);
+    gear.armed = kind != 0 || hands[rules::kRightHand] != 0;
+    gear.ranged = kind == 7 || kind == 12 || kind == 13;
+    const WeaponRecord* w = g.weapons.find(creature_weapon(c));
+    int family = 0;
+    for (const ItemValues& v : made)
+        if (w && v.type == w->id()) family = int((v.flags >> 8) & 0xFF);
+    gear.weapon_skill = rules::weapon_skill_for(
+        kind, family, holds_weapon(hands[rules::kRightHand]) && holds_weapon(hands[rules::kLeftHand]));
+    f.block = rules::compute_creature_block(balance_, rec, f.level, difficulty_, false, champion, gear);
+}
+
 // Mit dem Start der Todesbewegung (0x53F38F): rand() % 101 für die Blutfontäne. Gezeichnet wird sie nicht (im
 // Original nur mit "Darstellung von Gewalt").
 void Combat::roll_blood(int32_t type) {
@@ -330,18 +380,18 @@ CreatureFight* Combat::ensure(uint32_t id) {
     // Champions macht nur FillSector (0x47E6B7), CreateNPC nie; ihre Stufe richtet sich nach dem Gegner (0x550E50).
     const bool champion = filled && f.hostile && rec && rules::roll_champion(balance_, random_);
     if (champion) f.level = rules::champion_level(balance_, hero_level(), lowest, highest, false, difficulty_);
-    if (rec) f.block = rules::compute_creature_block(balance_, *rec, f.level, difficulty_, false, champion);
+    if (rec) make_creature_block(*c, *rec, f, champion);
     f.health = (std::max)(1, f.block.max_health);
     const uint32_t p = uint32_t(c->type) < g.items.size() ? g.items[size_t(c->type)].sound_profile() : 0;
     f.voice = p >= 1000 ? p : 0;  // Items.pak +0x24 als Stimme (vermutet, das Original nimmt eine Tabelle 0x68BBD0)
-    f.size = type_size(c->type, false);
+    f.size = type_size(c->type, creature_weapon(*c) != 0);
     return &fights_.emplace(id, f).first->second;
 }
 
 int Combat::reach_to(uint32_t creature_id) const {
     const Creature* c = creature(creature_id);
     const int a = type_size(int32_t(s_.hero_setup().hero_class), hero_.weapon_type != 0);
-    const int b = c ? type_size(c->type, false) : 130;
+    const int b = c ? type_size(c->type, creature_weapon(*c) != 0) : 130;
     return (a + b) / 2;
 }
 
@@ -541,6 +591,7 @@ FightPose Combat::pose(uint32_t id) const {
     const CreatureFight* f = fight(id);
     if (!f) return p;
     const Creature* c = creature(id);
+    if (c) p.weapon_class = creature_weapon_class(*c);
     switch (f->phase) {
         case CreatureFight::Phase::Strike:
             p.action = FightPose::Action::Attack;
@@ -1072,7 +1123,7 @@ void Combat::creature_start_strike(Creature& c, CreatureFight& f, bool chained) 
         c.dir_x = dx / l;
         c.dir_y = dy / l;
     }
-    const MotionTiming m = timing(c.type, FightMotion::Attack, 0, 0);
+    const MotionTiming m = timing(c.type, FightMotion::Attack, creature_weapon_class(c), 0);
     f.strike_rate = rules::attack_clip_rate(balance_, f.block.attack_speed, 1.0f, m.speed > 0 ? m.speed : 1.0f);
     if (f.strike_rate <= 0.01) f.strike_rate = 1.0;
     f.strike_len = m.duration / f.strike_rate;
@@ -1096,16 +1147,16 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
     const double d = dist(c.x, c.y, h.x, h.y);
     const int r = reach_to(c.id);
     if (d > kHitReachCreature * r) return;
-    emit(CombatEvent::Kind::Woosh, c.id, 0, 0, h.x, h.y, h.floor, uint32_t(weapon_woosh_profile(0)), 5);
+    emit(CombatEvent::Kind::Woosh, c.id, 0, 0, h.x, h.y, h.floor,
+         uint32_t(weapon_woosh_profile(creature_weapon_class(c))), 5);
     rules::StrikeContext ctx;
     ctx.difficulty = difficulty_;
     ctx.defender_player = true;
-    ctx.attacker_weapon =
-        std::any_of(c.equipment.begin(), c.equipment.end(), [this](int32_t t) { return holds_weapon(uint32_t(t)); });
+    ctx.attacker_weapon = creature_weapon(c) != 0;
     const rules::StrikeResult res = rules::resolve_strike(balance_, random_, f.block, hero_block(), ctx);
     hero_.fight_until = (std::max)(hero_.fight_until, time_ + 2.0);
     if (!res.hit) {
-        emit(CombatEvent::Kind::Parade, c.id, 0, 0, h.x, h.y, h.floor, 502, 2);
+        emit(CombatEvent::Kind::Parade, c.id, 0, 0, h.x, h.y, h.floor, creature_weapon_profile(c), 2);
         return;
     }
     int damage = res.damage;
@@ -1123,7 +1174,7 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
     n.value = damage;
     n.by_hero = false;
     numbers_.push_back(n);
-    emit(CombatEvent::Kind::Hit, c.id, 0, damage, h.x, h.y, h.floor, 502, 1);
+    emit(CombatEvent::Kind::Hit, c.id, 0, damage, h.x, h.y, h.floor, creature_weapon_profile(c), 1);
     if (hero_health() <= 0) {
         hero_dies();
         return;

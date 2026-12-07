@@ -58,8 +58,8 @@ public:
 
     // Kampfbewegungen (docs/module-combat.md, Plätze nach OpenSacred docs/re/motions.md "The slots of the
     // actions" und fight.md): Kampfhaltung 14 + c (sonst 14), Angriff 79 + 5c (fehlt er: 89, 84, 79; Klasse 13:
-    // 241, 14 wie 12; Variante k: der k-te Platz danach), Treffer 175, Tod der Platz der Variante (173, 174, 228; fehlt er: 174, 173), Laufen wie
-    // oben. nullptr, wenn das Modell keinen passenden Platz hat.
+    // 241, 14 wie 12; Variante k: der k-te Platz danach), Treffer 175, Tod der Platz der Variante (173, 174, 228; fehlt
+    // er: 174, 173), Laufen wie oben. nullptr, wenn das Modell keinen passenden Platz hat.
     std::shared_ptr<const GrnFile> fight_motion(ActorModel& am, game::FightMotion kind, int weapon_class, int variant);
     // Stehen, Gehen oder Laufen in der Waffenklasse: Plätze 1 + c, 27 + c, 40 + c, fehlt der Platz die Reihen oben
     // (OpenSacred docs/re/motions.md "Where the model lacks the slot"; der Held des Orakels hält mit seiner Klinge

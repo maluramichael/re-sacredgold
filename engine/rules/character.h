@@ -130,10 +130,25 @@ struct CombatBlock {
     std::vector<SkillSlot> skills;  // Held: mit dem Anteil der Items, Reihenfolge wie HeroInput::skills
 };
 
-// Kreatur auf Stufe L ohne Waffe: Attribute, Kreaturboni (+0x2A, +0x36), unbewaffneter Schaden, Widerstände,
-// A, D, Leben (mit Stufenkurve und ProzHP der Schwierigkeit).
+// Was eine Kreatur in den Händen hält; leer: unbewaffnet.
+struct CreatureGear {
+    std::vector<const ItemValues*> items;  // gemachte Gegenstände (Wertesätze)
+    // Waffenklasse ungleich 0 oder etwas in der rechten Hand (0x5796C7..0x5796F7): dann zählen die Schadensboni aus
+    // Creature.pak und der waffenlose Schaden nicht, nur der Schaden der Gegenstände.
+    bool armed = false;
+    bool ranged = false;    // Waffenklasse 7, 12, 13, 14 (0x54A2A0)
+    int weapon_skill = 24;  // weapon_skill_for
+};
+// Fertigkeit, die zu dem gehört, was eine Figur hält (0x578ED0, items und fight.md): 6 zwei Waffen, 13 Klasse oder
+// Familie 10, 24 unbewaffnet, 4 Familie unter 5 oder 10, 5 Familien 5, 6, 22, 3 Familien 21, 23, 24, 7 Klassen 7, 12,
+// 13, 14, sonst 0. family: Bits 8..15 der Flags des Wertesatzes.
+int weapon_skill_for(int weapon_class, int family, bool two_weapons);
+
+// Kreatur auf Stufe L: Attribute, Kreaturboni (+0x2A, +0x36), Schaden der Waffe oder waffenlos, Widerstände, A, D,
+// Tempo, Leben (mit Stufenkurve und ProzHP der Schwierigkeit).
 CombatBlock compute_creature_block(const Balance& b, const CreatureRecord& c, int level,
-                                   Difficulty d = Difficulty::Bronze, bool boss = false, bool champion = false);
+                                   Difficulty d = Difficulty::Bronze, bool boss = false, bool champion = false,
+                                   const CreatureGear& gear = {});
 
 struct HeroInput {
     int hero_class = kSeraphim;

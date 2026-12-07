@@ -39,11 +39,20 @@ Takt (übernommen, `ai.md` "The world's tick", dort an der laufenden Exe gemesse
 - Wecken (übernommen, `ai.md` "Dormant and awake", `fight.md` "Who fights"): beim Umsehen des Helden alle 0,3 s jede feindliche Kreatur bis 800 Einheiten (400, solange der Held läuft), wach bis 1.500 entlang x und 1.000 entlang y, die den Kampftest besteht (`rules::creature_engages`, `0x542B20`; Bosse und Champions immer) und den Helden in gerader Linie sieht (`0x4FCC80`). Belegt (`combat_creature_attacks`): ein Wolf in 6 Zellen bemerkt die stehende Heldin nach 0,30 s.
 - Während des Kampfs ruhen die Entscheidungen der Kreaturen-KI (`Creature::fighting`); der Kampf befiehlt die Wege über `CreatureBrain::order_walk`. Tiere und neutrale Kreaturen bleiben bei der KI aus `actor_ai` (belegt: ein Hase ohne Kampfzustand flieht wie bisher).
 - Herankommen (übernommen, `fight.md` "Places", "Melee: the AI's state 4"): Ziel ist der Ort des Helden, neu, wenn er sich weiter als 20 bewegt hat. Lauf oder Gang (selbst gelesen): `rand() % 11 > 3` (`0x4E13CD`), dann für jede Kreatur außer der Klasse 5 noch `rand() % 3 != 0` (`0x4E2130`); Schlag, sobald der Held im Band R + 15 steht. Belegt: der Wolf steht beim Beißen 117 vom Helden bei R = 115; die Würfe (`combat_exe_rolls`).
-- Schlag: Angriffsplatz der Waffenklasse 0 (Kreaturen ohne gezeichnete Waffe), Tempo nach `rules::attack_clip_rate` mit dem Angriffstempo des Kampfblocks (140), ein Treffer je Schlag am ersten Zeitpunkt (übernommen: "The second hit is the heroes' class's alone"). Treffer auf den Helden mit `rules::resolve_strike` (Schwierigkeit, Schadensgrenze an Spielern), danach Niederschlag (`rules::knockdown`).
+- Schlag: Angriffsplatz 79 + 5c der Waffenklasse c ihrer Waffe (0 ohne), Tempo nach `rules::attack_clip_rate` mit dem Angriffstempo des Kampfblocks (140, mit Waffe und Fertigkeit mehr), ein Treffer je Schlag am ersten Zeitpunkt (übernommen: "The second hit is the heroes' class's alone"). Treffer auf den Helden mit `rules::resolve_strike` (Schwierigkeit, Schadensgrenze an Spielern), danach Niederschlag (`rules::knockdown`).
 - Kette (übernommen, `fight.md` "The strike's end and its chain"): steht der Held näher als R + 30 und sieht ihn die Kreatur, schlägt sie sofort wieder; Typen mit Marke `+0x25F` (Liste der Quelle als Daten in `Combat::chain_marked`, darunter Goblinkrieger 76 und Wolf 512) nur bei `rand() & 3 == 0`, alle anderen immer, darunter die Diebe 313 und 314 des Starts. Belegt (`combat_thief_chains`): sechs Schläge des Diebs, fünf davon gekettet.
 - Flucht (übernommen, `fight.md`, `ai.md`): bei höchstens einem Drittel des Lebens, Held näher als 199, kein Boss, nicht Klasse 1 oder 5, einmal je Kampf, in einem von acht Takten, solange der Held nicht zuschlägt: 700 Einheiten weg im Lauf. Belegt (`combat_champion_and_flight`): der Goblin flieht, das Skelett 32 nicht.
 - Aufgeben: Held weiter als 2.000 oder Kreatur weiter als 5.000 von zu Hause (übernommen, Leine `0x4E4023`; die Bedingungen bei 2.500 und voller Gesundheit sind nicht nachgebaut), dann geht sie nach Hause und wird wieder Teil der KI.
 - Stufe einer Kreatur (übernommen, `spawning.md`): beim ersten Kampfkontakt nach den Spawnwerten ihres Sektors, aus `CreateNPC` mit `rules::spawn_level`, aus `FillSector` mit `rules::fill_level`; ohne Spawnwerte 1 (vermutet). Champions macht nur `FillSector` (`0x47E6B7`), ihre Stufe ist die des Gegners + 2 im Band des Sektors (`rules::champion_level`, `0x550E50`). Kampfblock `rules::compute_creature_block`. Belegt (`combat_champion_and_flight`, `rules_first_levels`).
+
+### Waffen der Kreaturen
+
+- Ausrüstung: die `02` eines `CreateNPC` nach der Kreatur und `EquipNPC`. Hände (übernommen, `equipment.md`, `0x54B130`, `0x54ACC0`): Bögen und Armbrüste (Waffenart 7, 12) und Schilde links, jede andere Waffe rechts, eine zweite links (`creature_hands`).
+- Machen (selbst gelesen, `0x484995`..`0x4849EA`): auf der Stufe der Kreatur im Bronze-Maßstab (`0x5522D0`), je Gegenstand zwei Würfe `rand() & 3` vor dem Macher `0x5D5080` (einer ist der Qualitätsschlüssel; der Qualitätsdurchgang selbst fehlt, `module-rules.md`). Hier wie die Stufe beim ersten Kampfkontakt.
+- Kampfblock (selbst gelesen, `0x5796C7`..`0x5796F7`, `0x57B8F6`): bewaffnet ist, wessen Waffenklasse nicht 0 ist oder wer etwas rechts hält; dann zählen die Schadensboni aus `Creature.pak` und der waffenlose Schaden nicht, die Widerstandsboni weiter. Dazu Schaden, Widerstand, A, D und Boni der Gegenstände (wie beim Helden), mit Fernwaffe die Geschicklichkeit im physischen Faktor, die Fertigkeit zur Waffe (`rules::weapon_skill_for`, übernommen `0x578ED0`) und das Tempo gesenkt, wenn die Waffe mehr Stufe verlangt (übernommen, `0x57C6BB`).
+- Gezeichnet in der Hand wie beim Helden (`ActorScene::weapons_of`), Töne mit dem Profil der Waffe, Reichweite mit der Größe "bewaffnet" (Dunkelelfen).
+- Belegt (`combat_thief_weapons`): die Diebe aus `Sector50040Init` halten verschiedenes, 314 den Dolch 1712 (`DAGGER.GRN`, Klasse 5, rechts), 313 den **kurzen Bogen** 1732 (`BOW_SHORT.GRN`, Klasse 7, links). Dolch auf Stufe 1: physisch 28,9 bis 32,5 statt 10,2 bis 18,1 waffenlos, A 30,5 statt 22,5. Im Bild gesehen: Dolch in der Hand, der Bogen beim Schuss.
+- Offen: der Bogenschütze schießt nicht, er kommt heran und trifft aus der Nähe (Fernkampf fehlt); im Stehen und Gehen spielen bewaffnete Kreaturen noch die Haltung ohne Waffe (Plätze 1 + c, 27 + c, 40 + c), dadurch liegt der Bogen schief in der Hand; Waffen der Füllungen (`MakeGroup`, Pools).
 
 ### Treffer, Tod und Leichen
 
@@ -69,7 +78,7 @@ Sacred hat kein Mana; die zweite Regeneration des Originals ist die der Kampfkü
 
 ## S9: Der erste Kampf gegen die Exe
 
-Gegner am Start einer neuen Seraphim (belegt an `bin/TYPE_NPC_SERAPHIM`): vier Goblinkrieger 76 in `Sector51039Init` (3317,2518 bis 3295,2543), zwei Diebe 314 und 313 mit den Dolchen 1712 und 1732 in `Sector50040Init`, Hasen 516 aus den Füllungen; Sektorstufen 1 bis 4, keine dieser Kreaturen mit Stufenmarke `1F`. Wölfe kommen erst in den Sektoren der Stufen 25 bis 38 im Westen und Norden (übernommen, `spawning.md` "The start of the Seraphim").
+Gegner am Start einer neuen Seraphim (belegt an `bin/TYPE_NPC_SERAPHIM`): vier Goblinkrieger 76 in `Sector51039Init` (3317,2518 bis 3295,2543), zwei Diebe in `Sector50040Init` (314 mit dem Dolch 1712, 313 mit dem kurzen Bogen 1732), Hasen 516 aus den Füllungen; Sektorstufen 1 bis 4, keine dieser Kreaturen mit Stufenmarke `1F`. Wölfe kommen erst in den Sektoren der Stufen 25 bis 38 im Westen und Norden (übernommen, `spawning.md` "The start of the Seraphim").
 
 ### Zufall je Schlag
 
@@ -97,7 +106,7 @@ Würfe je Schlag (oben), Treffer bei Wurf gleich Chance, Schadensenden doppelt g
 
 ### Offen, für den Ausgang des ersten Kampfs wichtig
 
-- **Waffen der Kreaturen:** die Diebe des Starts tragen Dolche; die Goblinkrieger von 51,39 halten nichts (übernommen, `items.md` "Example: a goblin's dagger"), bewaffnete Goblins kommen erst aus Füllungen mit `MakeGroup`. Im Original kommt der Schaden einer bewaffneten Kreatur aus ihren Gegenständen, die Boni aus `Creature.pak` gelten nur unbewaffnet (`fight.md` "An NPC's attack"); die Engine rechnet alle unbewaffnet. Schaden der Diebe und bewaffneter Goblins weicht ab; ihre Dolche macht das Original beim Erzeugen mit der Stufe der Kreatur und einem Schlüssel 0 bis 3 (`0x4849EA`).
+- **Waffen der Füllungen:** die Goblinkrieger von 51,39 halten nichts (übernommen, `items.md` "Example: a goblin's dagger"), bewaffnete Goblins kommen erst aus Füllungen mit `MakeGroup`; deren Waffenpools werden noch nicht ausgeteilt. Dazu Fernkampf und die Haltung bewaffneter Kreaturen (oben, "Waffen der Kreaturen").
 - **Abwehr der Kreaturen** (`0x4E4ECF`): der Wurf `rand() & 3` am Anfang jedes Schlags ohne Kette wird gezogen. Nicht gebaut ist die Folge: bei 1, kämpfendem Helden und Platz 53 + c im Modell schlägt die Kreatur nicht, spielt die Abwehr und hat D mal 2 (braucht die Plätze des Modells aus der Szene). Für die ersten Gegner und den Wolf ändert das nichts (belegt an `models.pak`: Goblinkrieger und Wolf ohne Platz 53, die Diebe haben nur 53 und 54 und brauchen mit Dolch den fehlenden 58), dort ist der Wurf allein genau. Ebenso die Abwehr des Helden mit Umschalt.
 - **Runen** in der Beute: nach dem Trank würfelt das Original für jede Kreatur außer den Tieren eine Rune (`rand() % 1000` gegen `UpgradeDrop` mal r, die Höhe hängt an Runen und Kampfkünsten des Helden); die 123 Typen stehen nur in der Exe. Verteilung der übrigen Arten und Zufallsfolge weichen darum ab.
 - **Klick des Helden:** im Original beginnt der Schlag zwei Takte nach dem Klick (`ai.md`, gemessen), hier im nächsten.
@@ -126,7 +135,7 @@ Ereignisse mit Tonprofil und Gruppe (`CombatEvent`), gespielt in `app/combat_vie
 | Tod | Stimme, DEATH (7) | übernommen |
 | Schritt des Helden | 102, für die Typen 1, 6, 7, 9 103; Gruppe Gras (1), in Stockwerken Holz (7) | übernommen `0x68EB90`; Bodengruppe vermutet |
 
-Vermutet: die Stimme einer Kreatur ist Items.pak `+0x24` ihres Typs (das Original wählt sie über eine Tabelle der Exe `0x68BBD0`); die Heldenstimme ist das erste der beiden Profile der Klasse (1008 Seraphim ...), sie ruft beim Treffer in einem von drei Fällen; die Waffe der Kreaturen ist die Faust (502). Schritte der Kreaturen (104 Menschen, 106 Tiere) und die Wartezeiten je Stimme fehlen. Belegt (`combat_sound_events`): in 2 s Laufen 8 Schritte mit Profil 103; im Kampf mit dem Wolf die Profile 500, 502, 503 und 1008.
+Vermutet: die Stimme einer Kreatur ist Items.pak `+0x24` ihres Typs (das Original wählt sie über eine Tabelle der Exe `0x68BBD0`); die Heldenstimme ist das erste der beiden Profile der Klasse (1008 Seraphim ...), sie ruft beim Treffer in einem von drei Fällen; unbewaffnete Kreaturen schlagen mit der Faust (502), bewaffnete mit dem Profil ihrer Waffe. Schritte der Kreaturen (104 Menschen, 106 Tiere) und die Wartezeiten je Stimme fehlen. Belegt (`combat_sound_events`): in 2 s Laufen 8 Schritte mit Profil 103; im Kampf mit dem Wolf die Profile 500, 502, 503 und 1008.
 
 ## Anzeige
 
@@ -162,6 +171,7 @@ Neu (nur für Tests und Bilder): `attack [R]` greift die nächste angreifbare Kr
 | `combat_creature_attacks` | Wolf bemerkt, kommt heran, beißt, Band R + 15, Heldin tötet ihn, Hase bleibt bei der Tier-KI |
 | `combat_experience_loot` | Erfahrung nach der Regel, Stufenaufstieg, Beute als Bodengegenstände der Interaktion |
 | `combat_variants_and_ticks` | Angriffsvariante je Schlag aus demselben Zufall wie die Regeln, Beginn und Treffer auf dem Takt, Schlagabstand |
+| `combat_thief_weapons`, `combat_weapon_skill` | Waffen der Diebe: Hände, Schaden und A aus der Waffe, Angriffsplatz; Fertigkeit zur Waffe |
 | `combat_hero_death` | Tod, Goldverlust, Liegen, Gegner lässt ab, Rückkehr an die Startzelle |
 | `combat_regeneration` | RegNoEnemy und RegEnemyNear |
 | `combat_sound_events` | Schritte, Kampfgeräusche mit Profilen |
@@ -181,14 +191,14 @@ Unter `docs/images/`, aufgenommen mit dem Testskript im Hintergrundmodus über D
 
 - Stufe 1 ohne Spawnwerte.
 - Trefferbewegung ersetzt statt überlagert.
-- Stimme aus Items.pak `+0x24`, Heldenstimme, Faust als Waffe der Kreaturen, Bodengruppe der Schritte, Hörweite.
+- Stimme aus Items.pak `+0x24`, Heldenstimme, Bodengruppe der Schritte, Hörweite.
 - Ort der Beute ±R(5, 25); Heimatpunkt = Startzelle.
 
 ## Offene Punkte
 
 - Lebensringe am Boden, Seelenfunken, Blutlache, Musik beim Tod.
 - Abwehr (Platz 53 + c, Parade der NPCs in einem von vier Fällen), Fernkampf, Kampfkünste im Kampf, Zauber.
-- Waffen der Kreaturen aus ihrer Ausrüstung (Schaden, Klasse der Bewegung, Tonprofil); Tabelle der Stimmen `0x68BBD0`; Wartezeiten der Stimmen.
+- Waffen der Füllungen, Haltung bewaffneter Kreaturen; Tabelle der Stimmen `0x68BBD0`; Wartezeiten der Stimmen.
 - Mitkämpfende NPCs, Kreaturen gegeneinander, Gefolge, Mehrspieler-Treffer.
 - Leine bei 2.500, Ausweichen um andere Kreaturen (Plätze rund um das Ziel), Türen im Weg.
 - Detailstufe für die Leichenzeit, Flugbahn der Beute, Goldmaßstab 0,33.

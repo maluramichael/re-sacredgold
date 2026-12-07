@@ -162,14 +162,21 @@ void ActorScene::update_hero_outfit() {
     hero_pieces_ = hero_outfit(s_.data().items, s_.hero_setup().hero_class, slots);
 }
 
+std::vector<OutfitPiece> ActorScene::weapons_of(const game::Creature& c) const {
+    // Klasse 0: ohne die Standardteile der Helden.
+    return hero_outfit(s_.data().items, 0, creature_hands(s_.data().items, s_.data().weapons, c.equipment));
+}
+
 int ActorScene::preload_around(int cx, int cy, int radius, double now) {
     std::set<std::string> names;
     names.insert(s_.hero_setup().model);
     update_hero_outfit();
     for (const OutfitPiece& p : hero_pieces_) names.insert(p.model);
     for (const game::Creature& c : s_.population().creatures())
-        if (!c.gone && std::abs(c.cell_x() - cx) <= radius && std::abs(c.cell_y() - cy) <= radius)
+        if (!c.gone && std::abs(c.cell_x() - cx) <= radius && std::abs(c.cell_y() - cy) <= radius) {
             names.insert(s_.types().get(c.type).model);
+            for (const OutfitPiece& p : weapons_of(c)) names.insert(p.model);
+        }
     for (const game::WorldObject& o : s_.population().objects())
         if (!o.gone && std::abs(o.cx - cx) <= radius && std::abs(o.cy - cy) <= radius &&
             s_.types().get(o.type).category != 12)
@@ -249,6 +256,12 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             game::grid_dir_to_model(c.dir_x, c.dir_y, p.a, p.b);
             p.t = float(c.clip_time + (c.stride == game::Stride::Stand ? c.clip_phase : 0.0));
             if (s_.has_combat()) apply_fight_pose(models_, am, s_.combat().pose(c.id), p);
+            if (!c.equipment.empty()) {
+                const std::vector<OutfitPiece> held = weapons_of(c);
+                if (!held.empty())
+                    p.pieces = std::make_shared<const std::vector<ScenePiece>>(load_pieces(models_, held, now));
+                p.seconds = now;
+            }
             p.texture = tex_of(t);
             p.shadow = creature_shadow(t, c.floor);
             p.shadow_size = float(t.hit_size);

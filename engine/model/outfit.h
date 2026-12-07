@@ -29,6 +29,7 @@
 namespace sacred {
 
 class ItemTable;
+class WeaponTable;
 
 // Die 19 Ausrüstungsplätze (Nummern wie rules::EquipSlot), je Platz der Item-Typ, 0 leer.
 constexpr int kOutfitSlots = 19;
@@ -60,6 +61,11 @@ Mounting mounting_for(int slot, uint32_t type, int category);
 // schon in einem anderen Platz, wie beim Gürtel des Gladiators in der Heldenwahl). Reihenfolge nach Platz. Typen
 // ohne Modellnamen fallen weg.
 std::vector<OutfitPiece> hero_outfit(const ItemTable& items, uint32_t hero_class, OutfitSlots slots);
+
+// Hände einer Kreatur aus ihrer Ausrüstung (CreateNPC 02, EquipNPC; 0x54B130, 0x54ACC0 nach OpenSacred
+// equipment.md): Bögen und Armbrüste (Waffenart 7 und 12) und Schilde links, jede andere Waffe rechts, eine zweite
+// links; andere Gegenstände bleiben außen vor (die Modelle der Kreaturen bringen ihre Kleidung mit).
+OutfitSlots creature_hands(const ItemTable& items, const WeaponTable& weapons, const std::vector<int32_t>& equipment);
 
 // Weltmatrizen des Teils aus der Pose des Trägers.
 std::vector<Mat34> mounted_world(const Mounting& m, const std::vector<GrnBone>& item_skeleton,

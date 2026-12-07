@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "gamedata/items.h"
+#include "gamedata/weapons.h"
 #include "model/equipment.h"
 
 namespace sacred {
@@ -10,6 +11,7 @@ namespace {
 
 constexpr int kLeftHand = 12, kRightHand = 13, kBack = 17;
 constexpr int kShield = 13;  // Kategorie
+constexpr int kWeapon = 5;   // Kategorie
 
 }  // namespace
 
@@ -76,6 +78,21 @@ std::vector<OutfitPiece> hero_outfit(const ItemTable& items, uint32_t hero_class
         if (!p.model.empty()) out.push_back(std::move(p));
     }
     return out;
+}
+
+OutfitSlots creature_hands(const ItemTable& items, const WeaponTable& weapons, const std::vector<int32_t>& equipment) {
+    OutfitSlots slots{};
+    for (const int32_t t : equipment) {
+        if (t <= 0 || size_t(t) >= items.size()) continue;
+        const int category = items[size_t(t)].category();
+        const WeaponRecord* w = weapons.find(uint32_t(t));
+        const bool bow = category == kWeapon && w && (w->weapon_kind == 7 || w->weapon_kind == 12);
+        if (category == kShield || bow)
+            slots[kLeftHand] = uint32_t(t);
+        else if (category == kWeapon)
+            slots[size_t(slots[kRightHand] ? kLeftHand : kRightHand)] = uint32_t(t);
+    }
+    return slots;
 }
 
 std::vector<Mat34> mounted_world(const Mounting& m, const std::vector<GrnBone>& item_skeleton,

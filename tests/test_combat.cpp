@@ -19,6 +19,7 @@
 #include "gamedata/gamedata.h"
 #include "interact/interaction.h"
 #include "model/mdl.h"
+#include "model/outfit.h"
 #include "rules/character.h"
 #include "rules/combat.h"
 #include "scene/actor_models.h"
@@ -68,7 +69,7 @@ struct Fixture {
         in->update(kDt);
     }
     void run(double seconds) {
-        for (int i = 0, n = int(seconds / kDt + 0.5); i < n; ++i) step();
+        for (long i = 0, n = std::lround(seconds / kDt); i < n; ++i) step();
     }
     // Kreatur auf einer begehbaren Zelle etwa cells Zellen vom Helden mit freier Sichtlinie.
     uint32_t spawn(int32_t type, bool hostile, int cells, bool sight = true) {
@@ -636,6 +637,56 @@ SACRED_TEST_DATA(combat_thief_chains) {
     }
     check(seen >= 6 && fresh == 1 && chained == int(seen) - 1,
           fmt("%llu Schläge, davon %d gekettet", (unsigned long long)seen, chained));
+}
+
+// Die zwei Diebe aus Sector50040Init: 314 hält den Dolch 1712, 313 den kurzen Bogen 1732. Schaden, A und Bewegung
+// kommen von der Waffe, die waffenlosen Boni aus Creature.pak fallen weg.
+SACRED_TEST_DATA(combat_thief_weapons) {
+    Fixture f(game_dir, 3);
+    f.s->game().place_hero(game::CellPos{3224, 2612, 0});
+    f.run(0.5);
+    game::Combat& cb = f.combat();
+    const GameData& g = f.s->data();
+    int found = 0, drawn = 0;
+    for (const game::Creature& c : f.s->population().creatures()) {
+        if (c.gone || (c.type != 313 && c.type != 314) || c.equipment.empty()) continue;
+        if (std::abs(c.cell_x() - 3222) > 6 || std::abs(c.cell_y() - 2621) > 6) continue;
+        const uint32_t type = c.type == 314 ? 1712u : 1732u;
+        const int hand = c.type == 314 ? 13 : 12;  // der Bogen sitzt links
+        const WeaponRecord* w = g.weapons.find(type);
+        const std::vector<OutfitPiece> pieces =
+            hero_outfit(g.items, 0, creature_hands(g.items, g.weapons, c.equipment));
+        if (pieces.size() == 1 && pieces[0].slot == hand && pieces[0].type == type && f.pak->find(pieces[0].model) >= 0)
+            ++drawn;
+        const game::CreatureFight* cf = cb.ensure(c.id);
+        if (!cf || !w) continue;
+        const CreatureRecord* rec = g.creatures.find(uint32_t(c.type));
+        const rules::CombatBlock bare = rules::compute_creature_block(cb.balance(), *rec, cf->level);
+        const std::string model = f.s->types().get(c.type).model;
+        const int wc = cb.pose(c.id).weapon_class;
+        const int slot =
+            f.models->fight_slot(f.pak->entry(uint32_t(f.pak->find(model))), game::FightMotion::Attack, wc, 0);
+        std::printf(
+            "     Dieb %d, Stufe %d, %s Klasse %d: phys %.1f-%.1f (waffenlos %.1f-%.1f), A %.1f (%.1f), Tempo %d, "
+            "Angriffsplatz %d\n",
+            c.type, cf->level, g.items[type].name().c_str(), wc, cf->block.damage_min[0], cf->block.damage_max[0],
+            bare.damage_min[0], bare.damage_max[0], cf->block.attack, bare.attack, cf->block.attack_speed, slot);
+        if (cf->block.damage_max[0] > 0 && cf->block.damage_max[0] != bare.damage_max[0] &&
+            cf->block.attack > bare.attack && wc == int(w->weapon_kind) && slot == 79 + 5 * wc &&
+            f.models->fight_timing(model, game::FightMotion::Attack, wc, 0).valid)
+            ++found;
+    }
+    check(found == 2, fmt("beide Diebe rechnen mit ihrer Waffe und haben dafür eine Angriffsbewegung (%d)", found));
+    check(drawn == 2, "der Dolch hängt in der rechten, der Bogen in der linken Hand");
+}
+
+SACRED_TEST(combat_weapon_skill) {
+    using rules::weapon_skill_for;
+    check(weapon_skill_for(0, 0, false) == 24 && weapon_skill_for(1, 2, false) == 4 &&
+              weapon_skill_for(1, 5, false) == 5 && weapon_skill_for(2, 21, false) == 3 &&
+              weapon_skill_for(7, 25, false) == 7 && weapon_skill_for(10, 2, false) == 13 &&
+              weapon_skill_for(1, 2, true) == 6,
+          "Fertigkeit zur Waffe (0x578ED0)");
 }
 
 SACRED_TEST_DATA(combat_champion_and_flight) {
