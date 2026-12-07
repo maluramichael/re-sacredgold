@@ -55,7 +55,7 @@ Path_MarkSquare 0x4FAA60 f
 Creature_FindWay 0x4FABE0 f
 Creature_RadiusTable 0x4FB780 l
 Creature_Steer 0x4FB7E0 f
-Death_MoveMultiStart 0x53365E l
+Creature_MoveMultiStart 0x53365E l
 Creature_RiseAtHome 0x5413ED l
 Creature_GaitSlot 0x5467A0 f
 Creature_AttackSlot 0x5467A0 f

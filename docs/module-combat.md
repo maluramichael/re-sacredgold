@@ -74,7 +74,7 @@ Sacred hat kein Mana; die zweite Regeneration des Originals ist die der Kampfkü
 
 ### Tod und Rückkehr des Helden
 
-Übernommen (`fight.md` "The hero's death", "Health"): Leben 0 spielt die Todesbewegung, der Held liegt 5 s (gesehen 4,8 s) und steht dann an seinem Heimatpunkt (`+0x2B9..+0x2C5`) mit vollem Leben auf; Stufe, Erfahrung und Gegenstände bleiben, Gold verliert er 1/20 (Bronze) bis 1/2 (Niob) (`0x53E4A8`, `rules::death_gold_toll`). Kreaturen lassen ab. Wo der Heimatpunkt liegt, steht unter "Auferstehungspunkt". Belegt (`combat_hero_death`): ein Goblinkrieger auf Stufe 40 tötet die Heldin nach 8,2 s, von 5.000 Gold (im Test gesetzt, ein neues Spiel hat 0) bleiben 4.750, nach 4 s liegt sie noch, nach 5 s steht sie an der Startzelle (3236, 2511, 1) mit vollem Leben. Musik `MUSIC_DEATH` und Stimme `ENEMYKILLME` fehlen.
+Übernommen: Leben 0 spielt die Todesbewegung, der Held liegt 5 s (gesehen 4,8 s) und steht dann an seinem Heimatpunkt (`+0x2B9..+0x2C5`) mit vollem Leben auf; Stufe, Erfahrung und Gegenstände bleiben, Gold verliert er 1/20 (Bronze) bis 1/2 (Niob) (`0x53E4A8`, `rules::death_gold_toll`). Kreaturen lassen ab. Wo der Heimatpunkt liegt, steht unter "Auferstehungspunkt". Belegt (`combat_hero_death`): ein Goblinkrieger auf Stufe 40 tötet die Heldin nach 8,2 s, von 5.000 Gold (im Test gesetzt, ein neues Spiel hat 0) bleiben 4.750, nach 4 s liegt sie noch, nach 5 s steht sie an der Startzelle (3236, 2511, 1) mit vollem Leben. Musik `MUSIC_DEATH` und Stimme `ENEMYKILLME` fehlen.
 
 ### Auferstehungspunkt
 
@@ -84,11 +84,11 @@ Karte 3606, an der GOG-Exe gelesen. Der gefallene Held steht an seinem Heimatpun
 |---|---|---|
 | Aufbau der Engine | `0x60DAF3` | Ort des Helden |
 | `StartPosition` (45), nur im Einzelspiel (`0x182EBEC` = 0) | `0x491BA9` bis `0x491BF0` | setzt den Helden um und übernimmt den Ort |
-| `SetNPCState` mit Tag 4D und Namen `HERO` | `0x46174E` | die genannte Zelle (Mitte) |
+| `SetNPCState` mit Tag 4D und Namen `HERO` | Tag bei `0x48C26C`, Aufruf `0x48C3A6`, Schreiben `0x46174E` | die genannte Zelle (Mitte) |
 
 Im Baum der Seraphim tun das sieben Datensätze: `OMO-1leave_rg1` (3230, 2769), `QIS_OnEnter22` (3355, 2534), `OMO44nachkrahfels44` (1845, 3033), drei Funktionen der Quest 61 und `NimmtSacredSymbol73`. Der Teleport des Helden ändert den Punkt nicht: `0x54E124` schreibt dort nur die Heimat des Gefolges.
 
-`MULTI_START_WP` ist nicht dieser Punkt. Die Exe versetzt die so benannte Stelle beim Tod eines Spielers (`0x53365E`, `changeDefPos` `0x46F890`) und beim Aufbau (`0x60C56B`), definiert ist der Name aber nur in den Mehrspielerbäumen `bin/NetScript` und `bin/Addon/NetScript`. Die Engine lädt auch im Mehrspieler den Baum der Heldenklasse des Hosts, für sie hat der Name keine Wirkung.
+`MULTI_START_WP` ist nicht dieser Punkt. Die Exe versetzt die so benannte Stelle für einen Spieler im Todeszweig von `cCreature::receive_event` (`0x53365E`, `changeDefPos` `0x46F890`) und an einer weiteren Stelle bei `0x60C56B`; definiert ist der Name aber nur in den Mehrspielerbäumen `bin/NetScript` und `bin/Addon/NetScript`. Die Engine lädt auch im Mehrspieler den Baum der Heldenklasse des Hosts, für sie hat der Name keine Wirkung.
 
 Umsetzung: `Combat::home()` beginnt auf der Startzelle, `GameScriptHost` schreibt ihn bei `SetNPCState "HERO" 4D`; er steht wie bisher im Spielstand (Abschnitt `COMB`). Offen: der Import eines Original-Spielstands liest den Heimatpunkt des Helden nicht.
 

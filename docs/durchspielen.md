@@ -73,7 +73,7 @@ Zurzeit hält keine Zeile `gap` den Lauf auf: er endet nach `17_wilburs_tod` mit
 
 ### Auferstehung und Wegpunkte im Lauf noch ungenutzt
 
-Seit Karte 3606 steht ein gefallener Held am Heimatpunkt auf, den die Skripte versetzen (`module-combat.md` "Auferstehungspunkt"), und die Wegpunkte lassen sich benutzen (`module-interact.md` "Wegpunkte"). Die Routen sind damit noch nicht neu gefahren: keine nutzt ein Tor, und tritt der Autopilot auf eines, schließt er die Liste. Für später: die Lösung macht vor Romata Nebenaufgaben um Bellevue, die Seraphim ginge dann mit höherer Stufe als jetzt (3 bis 5) auf die Straße.
+Seit Karte 3606 steht ein gefallener Held am Heimatpunkt auf, den die Skripte versetzen (`module-combat.md` "Auferstehungspunkt"), und die Wegpunkte lassen sich benutzen (`module-interact.md` "Wegpunkte"). Die Routen sind damit nicht neu gefahren, keine nutzt ein Tor. Die Abschnitte 09 und 10 kommen dem Tor von Porto Vallum nahe; ob eine Route eine Torzelle betritt, ist nicht gefahren. Tritt der Held darauf, hält er an und die Liste geht auf; der Autopilot soll sie dann mit Esc schließen, auch das ist nicht gefahren. Für später: die Lösung macht vor Romata Nebenaufgaben um Bellevue, die Seraphim ginge dann mit höherer Stufe als jetzt (3 bis 5) auf die Straße.
 
 ### Auf dem Weg gesehen, noch ohne Folgen im Lauf
 
