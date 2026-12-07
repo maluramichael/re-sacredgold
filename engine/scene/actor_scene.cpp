@@ -172,6 +172,8 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.hit.kind = ActorHit::Hero;
             update_hero_outfit();
             p.pieces = std::make_shared<const std::vector<ScenePiece>>(load_pieces(models_, hero_pieces_, now));
+            // Mit Absicht die über Sitzungen laufende Zeit statt der Bildzeit: auch der Zähler des Originals beginnt
+            // beim Laden nicht neu (0x406592).
             p.seconds = now;
             out.push_back(make_object(p, v, lookup, pages, hits_));
         }
