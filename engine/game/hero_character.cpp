@@ -33,6 +33,10 @@ HeroCharacter::HeroCharacter(const GameData& gd, uint32_t hero_class, std::strin
         if (h.stats.hero_class == tmpl_class) t = &h;
     if (!t) throw std::runtime_error("Keine Heldenvorlage für Klasse " + std::to_string(hero_class));
     load(*t, hero_class, false);
+    // Ein neues Spiel beginnt ohne Gold: die Vorlagen tragen 5.000, die Stände eines neuen Spiels des Originals
+    // haben 0 (Feld cCreature +0x3EE, 0xC7 @1051; docs/module-savegame.md "Spielstände des Originals").
+    inv_.set_gold(0);
+    recompute();
 }
 
 HeroCharacter::HeroCharacter(const GameData& gd, const HeroTemplate& saved, std::string name)

@@ -415,7 +415,9 @@ SACRED_TEST_DATA(combat_hero_death) {
     Fixture f(game_dir, 5);
     f.clear_around(1500);
     game::Combat& cb = f.combat();
-    const uint32_t gold0 = f.ch().inventory().gold();
+    check(f.ch().inventory().gold() == 0, "ein neues Spiel beginnt ohne Gold");
+    const uint32_t gold0 = 5000;
+    f.ch().inventory().set_gold(gold0);
     // Ein Goblinkrieger auf Stufe 40 ist zu stark für die Heldin auf Stufe 1.
     const uint32_t gob = f.spawn(76, true, 4);
     game::CreatureFight* gf = cb.ensure(gob);

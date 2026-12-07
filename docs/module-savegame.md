@@ -145,4 +145,4 @@ Gegenprobe: Von 686 Variablen und 602 Questflags des Stands stimmen 684 und 596 
 
 Nicht an einem Spielstand geprüft: Stufen über 1, Erfahrung, Gold und verteilte Attribute (derselbe Kreaturstrom ist an `hero06.pax` und `hero07.pax` belegt), Leben unter dem Höchstwert (nur die Stellen aus der Exe), Unterwelt, Silber und höher, erledigte Funktionen (in allen Ständen keine).
 
-Nebenbefund: Das neue Spiel des Originals hat 0 Gold (Statistikfenster im Orakel und alle Stände), die Engine gibt die 5.000 der Vorlage.
+Das neue Spiel des Originals hat 0 Gold (Statistikfenster im Orakel und alle vier Stände, `original_save_files`), obwohl die Heldenvorlagen 5.000 tragen (Feld `cCreature +0x3EE`, `0xC7` @1051; Setzer `0x57FD80` addieren, `0x580110` setzen). Die Engine gibt einem neuen Helden darum kein Gold; Heldendateien und Spielstände behalten ihres. Nicht gefunden: die Stelle der Exe, die das Gold der Vorlage verwirft. Belegt nur für die Seraphim in der Kampagne, für andere Klassen und den Mehrspieler übernommen.

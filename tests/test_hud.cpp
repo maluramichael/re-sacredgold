@@ -287,7 +287,7 @@ SACRED_TEST_DATA(hud_hero_template) {
                           hero.health() == want.max_health;
         const hud::StatsView v = hud::stats_view(hero);
         const bool view = v.max_health == want.max_health && v.attack == int(want.attack) &&
-                          v.defense == int(want.defense) && v.gold == 5000 && v.level == 1 && v.next_level == 300 &&
+                          v.defense == int(want.defense) && v.gold == 0 && v.level == 1 && v.next_level == 300 &&
                           v.to_next == 300 && int(v.skills.size()) == int(sheet.skills.size());
         size_t backpack = hero.inventory().backpack().items().size(), worn = hero.inventory().worn_values().size();
         std::printf(
@@ -355,7 +355,7 @@ SACRED_TEST_DATA(hud_hero_template) {
         sink.take_item(li) && sink.take_item(gold) && s.character().inventory().backpack().items().size() == before + 1,
         "Kiste: Trank landet im Rucksack, Goldhaufen in der Börse");
     sink.take_gold(13);
-    check(s.character().inventory().gold() == 5000 + 37 + 13, "Gold der Skripte (AddGold) in der Börse");
+    check(s.character().inventory().gold() == 37 + 13, "Gold der Skripte (AddGold) in der Börse");
 }
 
 // Ablauf der Oberfläche ohne Fenster: Tasten, Klicks auf Leiste, Raster und Ausrüstung, Esc, Trank.

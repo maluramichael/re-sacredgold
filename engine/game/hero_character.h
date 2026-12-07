@@ -26,7 +26,7 @@ InventoryItem make_inventory_item(const GameData& gd, uint32_t type, const ItemV
 
 class HeroCharacter {
 public:
-    // Aus der Vorlage der Klasse: Rucksack und Ausrüstung mit den Objektkennungen der Vorlage, 5.000 Gold.
+    // Aus der Vorlage der Klasse: Rucksack und Ausrüstung mit den Objektkennungen der Vorlage, kein Gold (neues Spiel).
     // Wirft std::runtime_error, wenn es keine Vorlage oder keinen Creature.pak-Satz der Klasse gibt.
     HeroCharacter(const GameData& gd, uint32_t hero_class, std::string name = std::string());
     // Aus einer Heldendatei (save/heroNN.pax, gamedata/hero_save.h): Stufe, Erfahrung, Gold, Punkte, Fertigkeiten,
