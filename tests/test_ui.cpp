@@ -180,7 +180,7 @@ SACRED_TEST_DATA(ui_loading_bar_exe) {
 // S1 (docs/plan.md): Ladebild des Programmstarts beim Schritt "Ready" gegen das Orakel (Original 2.28 unter Wine,
 // docs/slice.md, Lauf slice1a, Bild p01-start-031). Orakel-Ordner aus SACRED_ORACLE, sonst <spiel>/../oracle.
 // Ausgenommen ist nur der Schriftzug: Wine ersetzt Times New Roman durch eine serifenlose Schrift (am Bild gesehen),
-// die Engine zeichnet wie die Exe mit Times New Roman; dessen Pixel warten auf einen Lauf auf XP-Testrechner.
+// die Engine zeichnet wie die Exe mit Times New Roman; dessen Pixel warten auf einen Lauf auf dem XP-Testrechner.
 SACRED_TEST_DATA(ui_startup_loading_vs_oracle) {
     const char* env = std::getenv("SACRED_ORACLE");
     const std::string oracle =

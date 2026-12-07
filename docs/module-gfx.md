@@ -79,7 +79,7 @@ Gemeinsame Regeln beider Pfade (Kopf von `soft_renderer.h`):
 
 ## Anzeige und Steuerung automatisch prüfen (`tests/test_display.cpp`)
 
-Kein Handtest mehr (05.12.2026; re-playbook Handbuch Abschnitt 22). Alle Fälle laufen im Hintergrundmodus, die ohne Spieldaten auch im GitHub-Workflow. Kein SendInput, kein SetCursorPos, kein ClipCursor und kein exklusives Vollbild im Test: Eingaben gehen per SendMessage/PostMessage an das eigene unsichtbare Fenster, Bilder kommen aus dem Bildspeicher des Software-Renderers.
+Kein Handtest mehr (Vorgabe 05.12.2026; re-playbook Handbuch Abschnitt 22). Alle Fälle laufen im Hintergrundmodus, die ohne Spieldaten auch im GitHub-Workflow. Kein SendInput, kein SetCursorPos, kein ClipCursor und kein exklusives Vollbild im Test: Eingaben gehen per SendMessage/PostMessage an das eigene unsichtbare Fenster, Bilder kommen aus dem Bildspeicher des Software-Renderers.
 
 | Pflichtfall (Handbuch 22) | Testfall |
 |---|---|

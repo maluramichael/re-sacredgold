@@ -4,7 +4,7 @@
 # Braucht Visual Studio 2022 mit "MSVC v141 x86/x64 (14.16)" und "C++ Windows XP Support for VS 2017 (v141)".
 param([switch]$NoTest, [string]$Game = "", [string]$Version = "")
 $ErrorActionPreference = "Stop"
-# Drosselung (der Auftraggeber spielt nebenher, Vorbild re-evermore tools/build.ps1): niedrige Priorität, Kindprozesse erben sie,
+# Drosselung (der Rechner wird nebenher benutzt, Vorbild re-evermore tools/build.ps1): niedrige Priorität, Kindprozesse erben sie,
 # und höchstens ein Build samt Test zur Zeit, auch über Worktrees und Agents. Verlassene Sperre wird abgefangen.
 (Get-Process -Id $PID).PriorityClass = 'BelowNormal'
 $buildLock = [System.Threading.Mutex]::new($false, 'Global\re-sacredgold-build')

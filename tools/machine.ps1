@@ -1,4 +1,4 @@
-# Rechnerangaben für die Werkzeuge (Testrechner mit Windows XP, Quelle der Spieldaten, Bilderordner).
+# Rechnerangaben für die Werkzeuge (Orakel: Docker-Rechner und Quelle der Spieldaten).
 # Werden aus .local/machine.json gelesen (gitignored, liegt nur auf dem eigenen Rechner), Werte fehlen sonst.
 # Vorlage: tools/machine.example.json. Einbinden mit:  . (Join-Path $PSScriptRoot "machine.ps1")
 function Get-MachineConfig([string]$Repo) {

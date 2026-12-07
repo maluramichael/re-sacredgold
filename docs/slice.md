@@ -2,7 +2,7 @@
 
 Stand 06.12.2026. Gehört zu Schritt S0 in `docs/plan.md` (Karte 3407). Das Orakel ist das Original selbst: `Sacred.exe` der GOG-Fassung 2.28 (md5 `b35c68aa71b2df1f99ba7e8232fb1013`) läuft mit festen Eingaben und legt an festen Prüfpunkten Bilder und Zeitstempel ab. Die Engine wird an denselben Punkten dagegen geprüft. Auf dem Arbeitsrechner startet dabei nichts: kein Fenster, kein Ton, keine Last.
 
-**Stand 06.12.2026 spät:** Orakel-Läufe laufen auf dem Arbeitsrechner selbst, in Docker unter WSL (`oracle_host`: `wsl:<Distribution>`): der Auftraggeber: "Wir ballern hier auf Build-Rechner alles durch. Hier kannst du testen im Hintergrund, wie du willst." Nichts läuft auf dem Server. Der erste Lauf dort (`Build-Rechner-slice1`) gegen `slice1a`: Menü 0,00 %, Ladebild 0,00 bis 0,08 %, erste Spielszene bis Kapelle 0,17 bis 0,21 %, Heldenwahl 3,5 % (Animationsphase der Figuren und Wasser).
+**Stand 06.12.2026 spät:** Orakel-Läufe laufen auf dem Arbeitsrechner selbst, in Docker unter WSL (`oracle_host`: `wsl:<Distribution>`): Nichts läuft auf dem Server. Der erste Lauf dort (`slice1-wsl`) gegen `slice1a`: Menü 0,00 %, Ladebild 0,00 bis 0,08 %, erste Spielszene bis Kapelle 0,17 bis 0,21 %, Heldenwahl 3,5 % (Animationsphase der Figuren und Wasser).
 
 ## Aufbau
 
