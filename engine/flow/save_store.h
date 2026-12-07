@@ -1,7 +1,7 @@
 #pragma once
 // Spielstände auf der Platte: Ordner mit GAMEnn.RSG, je Platz eine Datei (Platz 0 der Schnellspeicher, wie im Original
 // GAME00.PAK). Die Dateien der Engine tragen eine andere Endung als die des Originals (GAMEnn.PAK), damit sich beide
-// nicht überschreiben; das Format des Originals liest Paket savegame später.
+// nicht überschreiben. Die Spielstände des Originals liest gamedata/original_save.h; hier nur ihre Plätze und Namen.
 //
 // Aufbau der Datei: "RSGF", u32 Version 1, i64 Zeitpunkt (Unix-Sekunden), u16 Länge und Name (UTF-8), u32 Länge und
 // Bild (128 x 96 Pixel 0xAARRGGBB roh, Länge 0 ohne Bild), u32 Länge und Zustand (opak, game/savegame.h).
@@ -13,6 +13,15 @@
 #include "flow/flow.h"
 
 namespace sacred {
+
+// Plätze der Liste ab kOriginalSaveSlots sind Spielstände des Originals: Platz - kOriginalSaveSlots ist die Nummer
+// in GAMEnn.PAK (0 der Schnellspeicher, höchstens 511; OpenSacred saves.md "When it saves", 0x619B80).
+constexpr int kOriginalSaveSlots = 1000;
+constexpr int kOriginalSaveCount = 512;
+
+std::string original_save_name(int number);  // "GAME05.PAK"
+// Nummern der vorhandenen GAMEnn.PAK im Ordner, aufsteigend.
+std::vector<int> original_save_numbers(const std::string& dir);
 
 struct SaveFileData {
     int slot = 0;

@@ -31,6 +31,7 @@ struct InteractionSaver {
     static void write(game::SaveWriter& w, const Interaction& in);
     static Stage read(game::SaveReader& r);
     static void apply(Interaction& in, Stage st);
+    static void reset(Interaction& in);  // Flüchtiges
 };
 
 namespace {
@@ -250,7 +251,7 @@ void InteractionSaver::apply(Interaction& in, Stage st) {
         if (!o) continue;
         o->lying = true;
         o->tilt = i < st.tilts.size() ? st.tilts[i] : Vec3{};
-        ground.push_back(std::move(st.ground[i]));
+        ground.push_back(st.ground[i]);
     }
     in.ground_ = std::move(ground);
     in.ground_index_.clear();
@@ -274,7 +275,11 @@ void InteractionSaver::apply(Interaction& in, Stage st) {
     t.bound_.clear();
     for (auto& kv : st.bound) t.bound_[kv.first] = std::move(kv.second);
 
-    // Flüchtiges: Fenster, Gespräche, Handlungen und Meldungen beginnen leer.
+    reset(in);
+}
+
+// Flüchtiges: Fenster, Gespräche, Handlungen und Meldungen beginnen leer.
+void InteractionSaver::reset(Interaction& in) {
     in.window_ = DialogWindow();
     in.collect_ = DialogWindow();
     in.collecting_ = false;
@@ -291,6 +296,10 @@ void InteractionSaver::apply(Interaction& in, Stage st) {
     in.legs_ = 0;
     in.info_.clear();
     in.paused_ = false;
+}
+
+void drop_pending(Interaction& in) {
+    InteractionSaver::reset(in);
 }
 
 game::SaveSection save_interaction(const Interaction& in) {

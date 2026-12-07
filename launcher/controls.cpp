@@ -150,6 +150,8 @@ const std::vector<SwitchControl>& switch_controls() {
         not_original(
             choices(SW("-look", Choice, IDC_DEV_LOOK), {{"", L"Add-on (as 2.28)"}, {"sacred", L"First game"}})),
         range(SW("-slots", Number, IDC_DEV_SLOTS), 1, 65535),
+        // Ordner der Spielstände des Originals; leer: Save im Spielordner
+        SW("-original-saves", Text, IDC_DEV_ORIGINAL_SAVES),
     };
     return list;
 }

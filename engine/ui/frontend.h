@@ -66,9 +66,11 @@ struct MultiplayerChoice {
 
 // Ein Spielstand in der Liste (Fenster der Spielstände, saves_screen.cpp); von der Anwendung gefüllt.
 struct SaveInfo {
-    int slot = 0;  // 0 Schnellspeicher, 1.. Spielstände der Liste
+    int slot = 0;  // 0 Schnellspeicher, 1.. Spielstände der Liste (Originalstände: flow/save_store.h)
     std::string name, file, date;
-    Image picture;  // 128 x 96, leer: keins
+    Image picture;           // 128 x 96, leer: keins
+    bool quick = false;      // steht im Kasten des Schnellspeichers, auch mit anderem Platz
+    bool read_only = false;  // Spielstand des Originals: nicht löschen, nicht überschreiben
 };
 
 struct FrontendEvent {

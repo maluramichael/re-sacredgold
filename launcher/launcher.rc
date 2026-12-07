@@ -176,11 +176,13 @@ BEGIN
     AUTOCHECKBOX    "Background: no focus, no sound", IDC_DEV_BACKGROUND, 222, 106, 188, 12
 
     GROUPBOX        "Engine", -1, 216, 128, 200, 58
-    LTEXT           "Menu art", -1, 222, 144, 48, 10
-    COMBOBOX        IDC_DEV_LOOK, 274, 142, 136, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Texture slots", -1, 222, 164, 48, 10
-    EDITTEXT        IDC_DEV_SLOTS, 274, 162, 40, 14, ES_NUMBER
-    LTEXT           "empty: 1024", -1, 320, 164, 60, 10
+    LTEXT           "Menu art", -1, 222, 140, 48, 10
+    COMBOBOX        IDC_DEV_LOOK, 274, 138, 136, 60, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Texture slots", -1, 222, 156, 48, 10
+    EDITTEXT        IDC_DEV_SLOTS, 274, 154, 40, 14, ES_NUMBER
+    LTEXT           "empty: 1024", -1, 320, 156, 60, 10
+    LTEXT           "Original saves", -1, 222, 172, 50, 10
+    EDITTEXT        IDC_DEV_ORIGINAL_SAVES, 274, 170, 136, 14, ES_AUTOHSCROLL
 
     LTEXT           "More switches (added to the end of the command line):", -1, 6, 190, 408, 10
     EDITTEXT        IDC_DEV_EXTRA, 6, 201, 408, 14, ES_AUTOHSCROLL

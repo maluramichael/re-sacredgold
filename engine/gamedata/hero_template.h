@@ -5,7 +5,7 @@
 // docs/02-data-formats.md §9, openheilig formats/pax-saves.md):
 //   0x000 "AMH", 0x1B; u32 @4 = 16; u32 @8 = 556 (Größe der Übersicht); @0x1C 1, @0x20 9, @0x24 2,
 //         @0x28 20000; sonst 0 bis 0x100.
-//   0x100 16 Plätze x { u32 kennung; u32 offset; u32 größe }, belegt 0-5, 8, 9.
+//   0x100 16 Plätze x { u32 kennung; u32 offset; u32 größe }, belegt 0-5, 8, 9 (gamedata/am_container.h).
 //   Abschnitte folgen in Platzreihenfolge lückenlos, der letzte bis Dateiende. Gepackt: u32 0xBAADC0DE,
 //   u32 gepackte Länge, 24 Byte 0, dann zlib; entpackt genau "größe". Ungepackt: "größe" Bytes, außer 0xC4
 //   (64 Byte auf der Platte bei 556 im Verzeichnis); deshalb gilt hier die Länge bis zum nächsten Abschnitt.
@@ -80,7 +80,7 @@ struct HeroStats {
 // (@Marke+251), ab Marke+252 deren Wertesätze und der eigene, je 130 Byte (OpenSacred §9 "The inventory").
 struct HeroItem {
     uint32_t type = 0;
-    uint16_t object_id = 0;
+    uint32_t object_id = 0;
     uint32_t name_key = 0;  // 0: Name des Typs, sonst Hash mit Bit 31
     std::vector<ItemValues> socketed;
     ItemValues values;
@@ -103,6 +103,14 @@ struct HeroContainer {
     // (OpenSacred §9 "The weapon sets"); hier die belegten Kennungen in dieser Reihenfolge.
     std::vector<uint32_t> weapon_sets;
 };
+
+// Die Leser der einzelnen Ströme, auch für die Spielstände (gamedata/original_save.h): dort steht der Held im selben
+// Aufbau zwischen den anderen Objekten. Alle werfen bei zu kurzen Daten.
+HeroSummary parse_hero_summary(ByteView section);  // 0xC3
+HeroStats parse_hero_stats(ByteView creature);     // 0xC7: Marke 0xFEEDF00D bei 16
+HeroContainer parse_hero_container(ByteView v);    // 0xCA, 0xCB und die Behälter im Spielstand
+// Ein Item ab seiner Marke 0xFEEDF00D bei data[marker]; false, wenn dort kein Item-Block steht. end: Byte dahinter.
+bool read_hero_item(ByteView data, size_t marker, HeroItem& out, size_t* end = nullptr);
 
 class HeroTemplate {
 public:

@@ -136,7 +136,7 @@ void Frontend::frame_saves(Ui& ui) {
     const SaveInfo* quick = nullptr;
     std::vector<const SaveInfo*> list;
     for (const SaveInfo& s : saves_) {
-        if (s.slot == 0)
+        if (s.slot == 0 || s.quick)
             quick = &s;
         else
             list.push_back(&s);
@@ -274,7 +274,8 @@ void Frontend::frame_saves(Ui& ui) {
     const bool can_save = saves_in_game_ && saves_sel_ > 0;
     const WidgetResult load = button(ui, kIdSvLoad, RectF{820, 288, 92, 32}, text("UI_SAVE_LOAD"), can_load, -4);
     const WidgetResult save = button(ui, kIdSvSave, saves_save_rect(), text("UI_SAVE_SAVE"), can_save, -4);
-    const WidgetResult erase = button(ui, kIdSvDelete, RectF{820, 416, 92, 32}, text("UI_SAVE_ERASE"), can_load, -4);
+    const bool can_erase = sel && !sel->read_only;
+    const WidgetResult erase = button(ui, kIdSvDelete, RectF{820, 416, 92, 32}, text("UI_SAVE_ERASE"), can_erase, -4);
     const WidgetResult back = button(ui, kIdSvBack, RectF{820, 672, 92, 32}, text("UI_NET_BACK"), true, -4);
 
     auto do_save = [&]() {
@@ -282,10 +283,10 @@ void Frontend::frame_saves(Ui& ui) {
         // Der Platzhalter gehört nicht zum Namen.
         if (!empty.empty() && name.compare(0, empty.size(), empty) == 0) name.erase(0, empty.size());
         busy_name_ = name;
-        if (sel) {
+        if (sel && !sel->read_only) {
             open_busy(BusyAction::SaveOverwrite, "UI_BUSY_SAVE_OVERWRITE", sel->slot);
         } else {
-            FrontendEvent e;  // leere Zeile: sofort in den ersten freien Platz
+            FrontendEvent e;  // leere Zeile oder Stand des Originals: sofort in den ersten freien Platz
             e.kind = FrontendEvent::Kind::SaveGame;
             e.id = uint32_t(-1);
             e.name = name;
@@ -297,7 +298,7 @@ void Frontend::frame_saves(Ui& ui) {
         open_busy(BusyAction::LoadSure, "UI_BUSY_LOAD_SURE", sel->slot);
     else if (save.clicked && can_save)
         do_save();
-    else if (erase.clicked && sel)
+    else if (erase.clicked && can_erase)
         open_busy(BusyAction::EraseSave, "UI_BUSY_SAVE_ERASE", sel->slot);
     else if (in.key_enter && !quit_dialog_) {
         // Enter speichert eine Zeile mit geändertem Namen und lädt sonst (0x71CE0B).

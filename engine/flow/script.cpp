@@ -150,7 +150,9 @@ std::vector<ScriptStep> parse_script(const std::string& text) {
             need(1, 1);
             step.kind = name == "save" ? ScriptStep::Kind::Save : ScriptStep::Kind::Load;
             numbers();
-            if (step.v[0] < 0 || step.v[0] > 99) throw std::runtime_error(where + ": Platz 0 bis 99");
+            // load 1000+n: Spielstand GAMEnn.PAK des Originals (flow/save_store.h).
+            const bool original = name == "load" && step.v[0] >= 1000 && step.v[0] < 1512;
+            if (!original && (step.v[0] < 0 || step.v[0] > 99)) throw std::runtime_error(where + ": Platz 0 bis 99");
         } else if (name == "cell") {
             need(2, 2);
             step.kind = ScriptStep::Kind::Cell;

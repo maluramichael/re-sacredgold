@@ -1,0 +1,87 @@
+#pragma once
+// Spielstände des Originals, Save/GAMEnn.PAK (Sacred Gold 2.28, Version 27). Nur Lesen; geschrieben wird immer das
+// eigene Format (game/savegame.h). Behälter: gamedata/am_container.h mit der Kennung "AMS".
+//
+// Gelesen wird, was an der Exe (Schreiber cEngine::save 0x619BF0 und die Funktionen dahinter) oder an Ständen mit
+// bekanntem Zustand belegt ist; Aufbau und Belege in docs/module-savegame.md "Spielstände des Originals". Welt
+// (Kreaturen, Gegenstände am Boden, Sektoren), Wetter, Partikel, Statistik und Questbuch werden übersprungen.
+// Alle Längen werden geprüft; beschädigte Dateien werfen std::runtime_error (oder std::out_of_range).
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "core/bytes.h"
+#include "core/image.h"
+#include "gamedata/hero_template.h"
+
+namespace sacred {
+
+constexpr uint8_t kOriginalSaveVersion = 27;  // 2.28; ältere Stände (21 bis 26) sind nicht geprüft
+
+struct OriginalSaveDate {  // Uhr des Rechners beim Speichern
+    int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
+};
+
+struct OriginalGameDate {  // Spielkalender (steht auch als Text im Abschnitt 0x95)
+    int year = 0, month = 0, day = 0, hour = 0, minute = 0;
+};
+
+// Was das Fenster der Spielstände braucht; dafür wird nichts entpackt.
+struct OriginalSaveInfo {
+    uint32_t hero_class = 0;  // 1 Seraphim ... 9 Dämonin
+    bool underworld = false;  // Feldzug
+    bool network = false;     // Mehrspieler-Stand
+    int difficulty = 0;       // 0 Bronze ... 4 Niob
+    OriginalSaveDate written;
+    OriginalGameDate calendar;
+    std::string name;     // UTF-8 (in der Datei Windows-1252)
+    Image picture;        // 128 x 96, leer: keins
+    HeroSummary summary;  // Abschnitt 0xC3: Stufe, Klasse, Name des Helden, Typen der Ausrüstung
+};
+
+struct OriginalQuestState {
+    bool valid = false;           // false: Abschnitt nicht verstanden, die Listen sind leer
+    uint32_t function_count = 0;  // Länge der Funktionstabelle (wie Vectoren.bin)
+    struct Done {
+        uint32_t index = 0;
+        std::string name;
+    };
+    std::vector<Done> done;  // Funktionen mit "erledigt" (+0x50)
+    struct Quest {
+        uint32_t id = 0;
+        uint32_t flags = 0;  // +0x120, wie script::QuestFlag
+    };
+    std::vector<Quest> quests;  // alle Einträge der Questtabelle
+    struct Variable {
+        std::string name;  // Rohbytes Windows-1252 wie im Skript
+        int32_t value = 0;
+    };
+    std::vector<Variable> variables;
+};
+
+struct OriginalHero {
+    uint32_t object_id = 0;
+    double x = 0, y = 0;          // Welteinheiten
+    int floor = 0;                // Ebene
+    double dir_x = 0, dir_y = 0;  // Blickrichtung im Raster, Länge 1; 0, 0 unbekannt
+    int health = 0, max_health = 0;
+    // Held im Aufbau der Heldendateien: stats, items (nur die des Helden), backpack, second_container, summary.
+    HeroTemplate data;
+    uint32_t held = 0;  // Objektkennung des Gegenstands am Mauszeiger (steht in data.items), 0 keiner
+    bool riding = false;
+};
+
+struct OriginalSave {
+    OriginalSaveInfo info;
+    OriginalHero hero;
+    OriginalQuestState quests;
+    std::vector<std::string> notes;  // Übersprungenes und Auffälliges (fürs Log)
+};
+
+OriginalSaveInfo read_original_save_info(ByteView file);
+OriginalSave read_original_save(ByteView file);
+
+// Der Queststand allein (Abschnitt 0xA1, entpackt); valid = false, wenn der Aufbau nicht passt.
+OriginalQuestState read_original_quest_state(ByteView section);
+
+}  // namespace sacred

@@ -138,8 +138,9 @@ constexpr uint16_t kDistBase[30] = {1,    2,    3,    4,    5,    7,    9,    13
 constexpr uint8_t kDistExtra[30] = {0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
                                     6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
 
-void inflate_codes(BitReader& br, std::vector<uint8_t>& out, const Huffman& lit, const Huffman& dist) {
+void inflate_codes(BitReader& br, std::vector<uint8_t>& out, const Huffman& lit, const Huffman& dist, size_t max_size) {
     for (;;) {
+        if (max_size && out.size() > max_size) throw std::runtime_error("inflate: mehr Ausgabe als erlaubt");
         int sym = lit.decode(br);
         if (sym < 256) {
             out.push_back(uint8_t(sym));
@@ -224,7 +225,7 @@ uint32_t adler32(const std::vector<uint8_t>& data) {
     return (b << 16) | a;
 }
 
-std::vector<uint8_t> inflate_impl(ByteView in, size_t expected_size, size_t* consumed) {
+std::vector<uint8_t> inflate_impl(ByteView in, size_t expected_size, size_t* consumed, size_t max_size = 0) {
     BitReader br(in);
     std::vector<uint8_t> out;
     out.reserve(expected_size);
@@ -241,14 +242,15 @@ std::vector<uint8_t> inflate_impl(ByteView in, size_t expected_size, size_t* con
             for (uint16_t i = 0; i < len; ++i) out.push_back(br.byte());
         } else if (type == 1) {
             fixed_tables(lit, dist);
-            inflate_codes(br, out, lit, dist);
+            inflate_codes(br, out, lit, dist, max_size);
         } else if (type == 2) {
             dynamic_tables(br, lit, dist);
-            inflate_codes(br, out, lit, dist);
+            inflate_codes(br, out, lit, dist, max_size);
         } else {
             throw std::runtime_error("inflate: Blocktyp 3 gibt es nicht");
         }
     }
+    if (max_size && out.size() > max_size) throw std::runtime_error("inflate: mehr Ausgabe als erlaubt");
     br.align_to_byte();  // vorausgeholte ganze Bytes zurückgeben, damit pos() hinter dem Strom steht
     if (consumed) *consumed = br.pos();
     return out;
@@ -260,13 +262,13 @@ std::vector<uint8_t> inflate_raw(ByteView in, size_t expected_size) {
     return inflate_impl(in, expected_size, nullptr);
 }
 
-std::vector<uint8_t> zlib_decompress(ByteView in, size_t expected_size) {
+std::vector<uint8_t> zlib_decompress(ByteView in, size_t expected_size, size_t max_size) {
     if (in.size < 6) throw std::runtime_error("zlib: Eingabe zu kurz");
     const uint8_t cmf = in.data[0], flg = in.data[1];
     if ((cmf & 0x0f) != 8 || ((cmf << 8) | flg) % 31 != 0 || (flg & 0x20))
         throw std::runtime_error("zlib: kein Deflate-Kopf");
     size_t used = 0;
-    std::vector<uint8_t> out = inflate_impl(in.from(2), expected_size, &used);
+    std::vector<uint8_t> out = inflate_impl(in.from(2), expected_size, &used, max_size);
     const size_t trailer = 2 + used;
     if (trailer + 4 <= in.size) {
         const uint32_t stored = (uint32_t(in.data[trailer]) << 24) | (uint32_t(in.data[trailer + 1]) << 16) |

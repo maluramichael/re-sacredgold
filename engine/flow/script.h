@@ -32,7 +32,7 @@
 //   zoom Z             Zoom (Kommazahl mit Punkt)
 //   tp CX CY [E]       Held sofort auf die Zelle setzen (Teleport, löst keine Auslöser aus)
 //   save N             Spielstand in Platz N schreiben (1..99), Schnappschuss für spätere Läufe
-//   load N             Spielstand aus Platz N laden
+//   load N             Spielstand aus Platz N laden; 1000+n: GAMEnn.PAK des Originals
 //   shot DATEI         Bild nach dem Zeichnen speichern (BMP)
 //   quit               beenden
 // -script @DATEI liest das Skript aus einer Datei: ein Schritt je Zeile (oder mit ';'), '#' leitet Kommentare ein.

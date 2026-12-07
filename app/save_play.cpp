@@ -4,9 +4,12 @@
 
 #include <cstdio>
 #include <ctime>
+#include <stdexcept>
 
 #include "core/file.h"
 #include "core/log.h"
+#include "game/hero_character.h"
+#include "game/original_load.h"
 #include "game/savegame.h"
 #include "interact/interact_save.h"
 
@@ -15,19 +18,23 @@ namespace {
 
 // Datum und Zeit wie die Liste der Spielstände: "%s %s - %s %02d:%02d" mit UI_DATE_DATE, Datum des Rechners,
 // UI_DATE_TIME und Uhrzeit (0x71E814, Formatzeichenkette ab 0x9E490C).
-std::string date_line(int64_t t, const std::string& date_label, const std::string& time_label) {
-    const time_t tt = time_t(t);
-    tm lt = {};
-    localtime_s(&lt, &tt);
+std::string date_line(const OriginalSaveDate& t, const std::string& date_label, const std::string& time_label) {
     SYSTEMTIME st = {};
-    st.wYear = WORD(lt.tm_year + 1900);
-    st.wMonth = WORD(lt.tm_mon + 1);
-    st.wDay = WORD(lt.tm_mday);
+    st.wYear = WORD(t.year);
+    st.wMonth = WORD(t.month);
+    st.wDay = WORD(t.day);
     char d[64] = {};
     GetDateFormatA(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, nullptr, d, int(sizeof(d)));
     char hm[16];
-    std::snprintf(hm, sizeof(hm), "%02d:%02d", lt.tm_hour, lt.tm_min);
+    std::snprintf(hm, sizeof(hm), "%02d:%02d", t.hour, t.minute);
     return date_label + " " + d + " - " + time_label + " " + hm;
+}
+
+OriginalSaveDate local_date(int64_t t) {
+    const time_t tt = time_t(t);
+    tm lt = {};
+    localtime_s(&lt, &tt);
+    return {lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday, lt.tm_hour, lt.tm_min, lt.tm_sec};
 }
 
 }  // namespace
@@ -41,9 +48,28 @@ std::vector<SaveInfo> SavePlay::list(const Frontend& fe) const {
         s.slot = f.slot;
         s.name = f.name;
         s.file = SaveStore::file_name(f.slot);
-        s.date = date_line(f.time, fe.text("UI_DATE_DATE"), fe.text("UI_DATE_TIME"));
+        s.date = date_line(local_date(f.time), fe.text("UI_DATE_DATE"), fe.text("UI_DATE_TIME"));
         s.picture = f.picture;
         out.push_back(std::move(s));
+    }
+    const bool have_quick = !out.empty() && out.front().slot == 0;
+    for (const int number : original_save_numbers(original_dir_)) {
+        const std::string path = path_join(original_dir_, original_save_name(number));
+        try {
+            const std::vector<uint8_t> file = read_file(path);
+            OriginalSaveInfo info = read_original_save_info(ByteView(file.data(), file.size()));
+            SaveInfo s;
+            s.slot = kOriginalSaveSlots + number;
+            s.name = info.name;
+            s.file = original_save_name(number);
+            s.date = date_line(info.written, fe.text("UI_DATE_DATE"), fe.text("UI_DATE_TIME"));
+            s.picture = std::move(info.picture);
+            s.quick = number == 0 && !have_quick;
+            s.read_only = true;
+            out.push_back(std::move(s));
+        } catch (const std::exception& e) {
+            log_line("Spielstand: %s: %s", path.c_str(), e.what());
+        }
     }
     return out;
 }
@@ -53,7 +79,7 @@ void SavePlay::save(int slot, const std::string& name, const game::GameSession* 
         log_line("Spielstand: keine laufende Sitzung");
         return;
     }
-    if (slot < 0) slot = store_.free_slot();
+    if (slot < 0 || slot >= kOriginalSaveSlots) slot = store_.free_slot();
     if (slot < 0) {
         log_line("Spielstand: kein freier Platz");
         return;
@@ -70,12 +96,42 @@ void SavePlay::save(int slot, const std::string& name, const game::GameSession* 
 }
 
 void SavePlay::erase(int slot) {
+    if (slot >= kOriginalSaveSlots) return;
     log_line("Spielstand: Platz %d %s", slot, store_.remove(slot) ? "gelöscht" : "nicht gelöscht");
 }
 
+bool SavePlay::begin_load_original(int number, game::HeroChoice* hero) {
+    const std::string path = path_join(original_dir_, original_save_name(number));
+    try {
+        const std::vector<uint8_t> file = read_file(path);
+        auto save = std::make_unique<OriginalSave>(read_original_save(ByteView(file.data(), file.size())));
+        if (save->info.difficulty > 4) throw std::runtime_error("unbekannte Schwierigkeit");
+        hero->hero_class = save->info.hero_class;
+        hero->world_class = 0;
+        hero->underworld = save->info.underworld;
+        hero->difficulty = save->info.difficulty;
+        hero->name = save->info.summary.name;
+        hero->hero_file.clear();
+        pending_.clear();
+        original_ = std::move(save);
+        seed_ = 1;  // das Original speichert seinen Zufall nicht
+        log_line("Spielstand: %s laden (Klasse %u, %s)", path.c_str(), hero->hero_class,
+                 hero->underworld ? "Unterwelt" : "Ancaria");
+        return true;
+    } catch (const std::exception& e) {
+        log_line("Spielstand: %s: %s", path.c_str(), e.what());
+        return false;
+    }
+}
+
 bool SavePlay::begin_load(int slot, game::HeroChoice* hero) {
+    if (slot >= kOriginalSaveSlots) return begin_load_original(slot - kOriginalSaveSlots, hero);
     SaveFileData f;
     if (!store_.read(slot, &f)) {
+        // Schnellspeicher (F8): ohne eigenen der des Originals.
+        if (slot == 0 && !file_exists(path_join(store_.dir(), SaveStore::file_name(0))) &&
+            file_exists(path_join(original_dir_, original_save_name(0))))
+            return begin_load_original(0, hero);
         log_line("Spielstand: Platz %d nicht lesbar", slot);
         return false;
     }
@@ -92,6 +148,7 @@ bool SavePlay::begin_load(int slot, game::HeroChoice* hero) {
     hero->underworld = h.underworld;
     hero->difficulty = h.difficulty;
     hero->name = h.name;
+    original_.reset();
     pending_ = std::move(f.state);
     seed_ = h.seed;
     log_line("Spielstand: Platz %d laden (Klasse %u, %s)", slot, hero->hero_class,
@@ -101,6 +158,22 @@ bool SavePlay::begin_load(int slot, game::HeroChoice* hero) {
 
 bool SavePlay::apply_pending(game::GameSession& s, interact::Interaction& in) {
     std::string err;
+    if (original_) {
+        std::vector<std::string> notes = original_->notes;
+        const bool applied = game::apply_original_save(s, *original_, notes, &err);
+        original_.reset();
+        for (const std::string& n : notes) log_line("Spielstand: %s", n.c_str());
+        if (!applied) {
+            log_line("Spielstand: Laden fehlgeschlagen: %s", err.c_str());
+            return false;
+        }
+        interact::drop_pending(in);
+        const game::Hero& h = s.game().hero();
+        log_line("Spielstand des Originals geladen: Stufe %d, Erfahrung %u, Gold %u, Zelle (%d, %d, Ebene %d)",
+                 s.character().level(), s.character().experience(), s.character().inventory().gold(), h.cell_x(),
+                 h.cell_y(), h.floor);
+        return true;
+    }
     const bool ok = interact::load_game(s, in, ByteView(pending_.data(), pending_.size()), &err);
     pending_.clear();
     if (!ok)

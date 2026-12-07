@@ -95,6 +95,7 @@ struct KeyEdges {
 // Esc-Menü im Spiel: eigene Gestaltung mit den Bausteinen des Originals (Rahmen, Knöpfe); das Esc-Menü des
 // Originals ist nicht gelesen, die Wörter sind eigene.
 
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Besitz geordnet (Abbau rückwärts), ein Stück.
 class GameShell {
 public:
     GameShell(const Options& opt, const Vfs& vfs) : opt_(opt), vfs_(vfs) {}
@@ -249,6 +250,9 @@ void GameShell::open_window() {
 }
 
 void GameShell::open_frontend() {
+    // Spielstände des Originals: Save im Spielordner (cEngine::save schreibt .\Save), für Läufe auch ein anderer.
+    const char* originals = arg_value("-original-saves");
+    saves_.set_original_dir(originals ? originals : path_join(vfs_.game_dir(), "Save"));
     tex_ = std::make_unique<TextureArchive>(vfs_.require("PAK/texture.pak"));
     if (!vfs_.find("PAK/texture03.pak").empty())
         tex03_ = std::make_unique<TextureArchive>(vfs_.find("PAK/texture03.pak"));

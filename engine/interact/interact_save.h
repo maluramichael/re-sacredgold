@@ -34,4 +34,8 @@ std::vector<uint8_t> save_game(const game::GameSession& s, const Interaction& in
 // der frischen Sitzung stehen.
 bool load_game(game::GameSession& s, Interaction& in, ByteView data, std::string* error);
 
+// Nach einem Spielstand des Originals (game/original_load.h): Fenster, Gespräche, Handlungen und Meldungen der frisch
+// geladenen Sitzung (das Fenster zum Spielbeginn) verwerfen.
+void drop_pending(Interaction& in);
+
 }  // namespace sacred::interact

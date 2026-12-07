@@ -8,6 +8,7 @@
 #include <exception>
 
 #include "core/file.h"
+#include "core/log.h"
 
 namespace sacred {
 namespace {
@@ -83,6 +84,20 @@ bool parse(const std::vector<uint8_t>& d, SaveFileData* out, bool with_state) {
 
 }  // namespace
 
+std::string original_save_name(int number) {
+    char b[32];
+    std::snprintf(b, sizeof(b), "GAME%02d.PAK", number);
+    return b;
+}
+
+std::vector<int> original_save_numbers(const std::string& dir) {
+    std::vector<int> out;
+    if (!directory_exists(dir)) return out;
+    for (int n = 0; n < kOriginalSaveCount; ++n)
+        if (file_exists(path_join(dir, original_save_name(n)))) out.push_back(n);
+    return out;
+}
+
 std::string SaveStore::file_name(int slot) {
     char b[32];
     std::snprintf(b, sizeof(b), "GAME%02d.RSG", slot);
@@ -98,7 +113,8 @@ std::vector<SaveFileData> SaveStore::list() const {
             SaveFileData s;
             s.slot = slot;
             if (parse(read_file(p), &s, false)) out.push_back(std::move(s));
-        } catch (const std::exception&) {
+        } catch (const std::exception& e) {
+            log_line("Spielstand: %s nicht lesbar: %s", p.c_str(), e.what());
         }
     }
     return out;
