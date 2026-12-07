@@ -358,15 +358,13 @@ SACRED_TEST(window_alt_enter_and_capture) {
     check(!window.take_fullscreen_toggle(), "Alt+Enter gehalten: kein zweites Umschalten");
     SendMessageA(window.handle(), WM_KEYDOWN, VK_RETURN, 0);
     check(window.key_down(VK_RETURN), "Enter allein bleibt eine Taste");
+    // Verglichen wird mit vorher: die Begrenzung ist systemweit, ein anderes Programm darf die Maus gerade fangen.
+    RECT before = {}, after = {};
+    GetClipCursor(&before);
     window.set_mouse_capture(true);
     SendMessageA(window.handle(), WM_LBUTTONDOWN, MK_LBUTTON, 0);
     SendMessageA(window.handle(), WM_LBUTTONUP, 0, 0);
-    RECT clip = {}, screen = {GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN), 0, 0};
-    screen.right = screen.left + GetSystemMetrics(SM_CXVIRTUALSCREEN);
-    screen.bottom = screen.top + GetSystemMetrics(SM_CYVIRTUALSCREEN);
-    GetClipCursor(&clip);
-    const bool free =
-        clip.right - clip.left >= screen.right - screen.left && clip.bottom - clip.top >= screen.bottom - screen.top;
-    check(!background_mode() || free, "Hintergrundmodus: Maus bleibt frei");
+    GetClipCursor(&after);
+    check(!background_mode() || EqualRect(&before, &after), "Hintergrundmodus: Maus bleibt frei");
     window.set_mouse_capture(false);
 }
