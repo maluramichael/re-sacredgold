@@ -71,6 +71,7 @@ All images are rendered by this engine from the original game files.
 | ![Start in the chapel](docs/images/game-session-chapel-start.png) | ![In-game menu](docs/images/game-esc-menu.png) |
 | The game starts in the chapel, a novice on the stairs, chests placed by the start script | Esc opens the in-game menu as the original draws it: options, save game, export, quit, continue |
 | ![Hero choice with equipment](docs/images/menu-hero-choice-equipment.png) | ![Options window](docs/images/menu-options-original-layout.png) |
+| ![Underworld campaign: the character list](docs/images/menu-underworld-character-list.png) | |
 | The hero choice with the showcase equipment of the original's table: swords, wings, shields, staves | The options window with all six boxes of the original: sliders, tick boxes, choices |
 | ![Saves window](docs/images/menu-saves-window.png) | ![First scene in original mode](docs/images/game-first-scene-original-mode.png) |
 | The saves window laid out as the original's (quick save, list, Load, Save, Delete, Back) | The first scene in original mode, compared against the original run unseen under Wine: camera, window frame, font and colours of the dream window |
