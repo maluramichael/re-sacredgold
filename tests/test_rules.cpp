@@ -700,6 +700,8 @@ SACRED_TEST_DATA(rules_items) {
               drink_healing(b, PotionSize::Small, Difficulty::Bronze, 40, 119) == 119 && belt_kind(5171) == 1 &&
               healing_potion_size(5140) == int(PotionSize::Large),
           "Heiltrank auf Bronze: 40 von 119 -> 119 (OS items.md), Gürtelart rot");
+    check(drink_healing(b, PotionSize::Small, Difficulty::Bronze, 20, 174) == 174,
+          "kleiner Heiltrank füllt auf Stufe 4 von 20 auf 174 (im laufenden Original gesehen, Karte 3608)");
     bool used = true;
     drink_healing(b, PotionSize::Small, Difficulty::Bronze, 119, 119, &used);
     check(!used, "bei vollem Leben wird kein Trank verbraucht");

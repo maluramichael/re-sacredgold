@@ -179,7 +179,8 @@ SACRED_TEST(combat_pack_slots) {
 
 // Ein Lauf stellt nur seinen ersten Anführer auf (0x47DEE5) und rückt dessen Rudel zu ihm (0x47E14E). Gezählt an den
 // neun Sektoren der Goblinlager an der Straße nach Porto Vallum (45 bis 47, 42 bis 44): im laufenden Original standen
-// dort 130 feindliche Kreaturen, ohne den Ausfall der Anführer macht die Engine 147.
+// dort mindestens 130 feindliche Kreaturen (in dreien der Sektoren war schon gekämpft worden), ohne den Ausfall der
+// Anführer macht die Engine 147.
 SACRED_TEST_DATA(combat_fill_packs) {
     Vfs vfs(game_dir, "");
     game::SessionConfig cfg;
