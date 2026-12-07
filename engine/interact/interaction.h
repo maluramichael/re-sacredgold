@@ -115,7 +115,8 @@ public:
     // Klick auf ein Objekt: Behälter öffnen, Tür bedienen, Gegenstand aufheben. false: kein benutzbares Objekt.
     bool click_object(uint32_t id);
     // Klick auf eine Zelle: treppe.bin lenkt um, dann laufen. Bricht eine anstehende Handlung ab.
-    bool click_cell(const game::CellPos& c);
+    // point: Zielpunkt in Welteinheiten (game::click_point), sonst die Mitte der Zelle.
+    bool click_cell(const game::CellPos& c, const game::WayPoint* point = nullptr, game::Gait gait = game::Gait::Run);
     // Knopf des offenen Fensters (0..3) oder Fenster ohne Knöpfe schließen.
     void choose(int button);
     void dismiss();

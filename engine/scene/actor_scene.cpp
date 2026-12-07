@@ -55,6 +55,8 @@ void foot_point(double ux, double uy, double& fx, double& fy) {
 struct Placement {
     ActorModel* am = nullptr;
     std::shared_ptr<const GrnFile> motion;
+    std::shared_ptr<const GrnFile> from;  // Überblenden: die vorige Bewegung zur Zeit from_t, Gewicht der neuen
+    float from_t = 0, weight = 1;
     bool still = false;  // Objekt ohne Bewegung
     bool lying = false;  // liegender Gegenstand: Ruhelage des Modells, um tilt gedreht
     Vec3 tilt;
@@ -95,7 +97,7 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
             }
         } else {
             m.set_motion(p.motion);
-            m.pose(p.t);
+            m.pose_blend(p.from, p.from_t, p.t, p.weight);
             p.am->static_posed = false;
         }
         // Ein liegender Gegenstand zeigt die Textur seines Typs, auch wenn das Modell eine eigene nennt (Tränke
@@ -143,6 +145,7 @@ void apply_fight_pose(ActorModels& models, ActorModel& am, const game::FightPose
     if (!m) return;
     p.motion = m;
     p.t = float(fp.time);
+    p.from.reset();
 }
 
 }  // namespace
@@ -195,8 +198,14 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             foot_point(h.x, h.y, p.fx, p.fy);
             p.height = s_.game().hero_height();
             game::grid_dir_to_model(h.dir_x, h.dir_y, p.a, p.b);
-            p.motion = h.gait == game::Gait::Run ? p.am->run : p.am->stand;
+            const int wc = s_.has_combat() ? s_.combat().hero_pose().weapon_class : 0;
+            p.motion = models_.gait_motion(*p.am, h.anim, wc);
             p.t = float(h.clip_time);
+            if (h.fade_left > 0) {
+                p.from = models_.gait_motion(*p.am, h.fade, wc);
+                p.from_t = float(h.fade_time);
+                p.weight = float(h.blend_weight());
+            }
             if (s_.has_combat()) apply_fight_pose(models_, *p.am, s_.combat().hero_pose(), p);
             const game::ActorType& ht = s_.types().get(int32_t(s_.hero_setup().hero_class));
             p.texture = tex_of(ht);

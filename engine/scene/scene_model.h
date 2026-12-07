@@ -41,6 +41,8 @@ public:
 
     // Pose zur Zeit t (Sekunden, wiederholt) und Skinning.
     void pose(float t);
+    // Wie pose, aber die Bewegung mit dem Gewicht weight über die Bewegung from zur Zeit from_time (Überblenden).
+    void pose_blend(const std::shared_ptr<const GrnFile>& from, float from_time, float t, float weight);
     // Pose von außen (Zubehör am Träger, Lage am Boden): Weltmatrizen aller Knochen, danach Skinning.
     void pose_from_world(const std::vector<Mat34>& world);
     // Weltmatrizen der letzten Pose und der Ruhelage.
@@ -97,6 +99,8 @@ private:
     int head_bone_ = -1;
     std::shared_ptr<const GrnFile> motion_;
     AnimationBinding binding_;
+    std::shared_ptr<const GrnFile> from_motion_;
+    AnimationBinding from_binding_;
     std::vector<Mat34> inverse_bind_, bind_world_, world_;
     std::vector<SkinnedMesh> skinned_;
     std::vector<int> texture_index_;  // je Durchgang texture.pak-Eintrag, -1 keine, -2 offen

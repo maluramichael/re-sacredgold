@@ -26,13 +26,33 @@ void SceneModel::set_motion(std::shared_ptr<const GrnFile> motion) {
     binding_ = motion_ ? bind_animation(model_.skeleton, *motion_) : AnimationBinding{};
 }
 
-void SceneModel::pose(float time) {
-    const float dur = duration();
-    float t = 0;
-    if (dur > 0) {
-        t = std::fmod(time, dur);
-        if (t < 0) t += dur;
+namespace {
+
+float looped(float time, float duration) {
+    if (duration <= 0) return 0;
+    const float t = std::fmod(time, duration);
+    return t < 0 ? t + duration : t;
+}
+
+}  // namespace
+
+void SceneModel::pose_blend(const std::shared_ptr<const GrnFile>& from, float from_time, float time, float weight) {
+    if (!from || !motion_ || weight >= 1) {
+        pose(time);
+        return;
     }
+    if (from != from_motion_) {
+        from_motion_ = from;
+        from_binding_ = bind_animation(model_.skeleton, *from);
+    }
+    blend_world(model_.skeleton,
+                PoseSource{&from->animation, &from_binding_, looped(from_time, from->animation.duration)},
+                PoseSource{&motion_->animation, &binding_, looped(time, duration())}, weight, scale_, world_);
+    skin_meshes(model_, inverse_bind_, world_, skinned_);
+}
+
+void SceneModel::pose(float time) {
+    const float t = looped(time, duration());
     pose_world(model_.skeleton, motion_ ? &motion_->animation : nullptr, motion_ ? &binding_ : nullptr, t, scale_,
                world_);
     skin_meshes(model_, inverse_bind_, world_, skinned_);
@@ -236,7 +256,7 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
                              : Vec3{};
                 if (length(n) < 0.5f) n = face;
                 const float light = (std::min)(1.0f, ambient + (std::max)(0.0f, dot(n, to_light)));
-                const uint32_t l = uint32_t(light * 255.0f + 0.5f);
+                const uint32_t l = uint32_t(std::lround(light * 255.0f));
                 vx.color = 0xFF000000u | l << 16 | l << 8 | l;
                 verts_.push_back(vx);
                 last_x0 = (std::min)(last_x0, vx.x);

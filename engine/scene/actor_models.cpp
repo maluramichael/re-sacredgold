@@ -163,11 +163,40 @@ int ActorModels::fight_slot(const MdlEntry& e, game::FightMotion kind, int weapo
                 if (has(t)) return t;
             return -1;
         case game::FightMotion::Run:
+            if (has(40 + c)) return 40 + c;
             for (int t : kRun)
+                if (has(t)) return t;
+            return -1;
+        case game::FightMotion::Walk:
+            if (has(27 + c)) return 27 + c;
+            for (int t : kWalk)
                 if (has(t)) return t;
             return -1;
     }
     return -1;
+}
+
+std::shared_ptr<const GrnFile> ActorModels::gait_motion(ActorModel& am, game::Gait gait, int weapon_class) {
+    if (am.entry < 0) return nullptr;
+    const MdlEntry& e = pak_.entry(uint32_t(am.entry));
+    int c = weapon_class == 14 ? 12 : weapon_class;
+    if (c < 0 || c > 12) c = 0;
+    const int base = gait == game::Gait::Run ? 40 : (gait == game::Gait::Walk ? 27 : 1);
+    const int slot = base + c;
+    auto it = am.fight.find(slot);
+    if (it != am.fight.end() && it->second) return it->second;
+    if (size_t(slot) < e.slots.size() && e.slots[size_t(slot)] != 0) {
+        const int one[] = {slot};
+        std::shared_ptr<const GrnFile> m = motion(e, one, 1);
+        am.fight[slot] = m;
+        if (m) {
+            am.bytes += size_t(m->animation.tracks.size()) * 4096;
+            return m;
+        }
+    }
+    if (gait == game::Gait::Run) return am.run ? am.run : am.walk;
+    if (gait == game::Gait::Walk) return am.walk ? am.walk : am.run;
+    return am.stand;
 }
 
 std::shared_ptr<const GrnFile> ActorModels::fight_motion(ActorModel& am, game::FightMotion kind, int weapon_class,

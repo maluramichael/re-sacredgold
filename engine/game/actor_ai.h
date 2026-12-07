@@ -24,7 +24,10 @@
 // Vereinfacht (vermutet, eigene Festlegung): das Verhalten der Bürger (8, 0x400) ist hier ein Schlendern wie das
 // der Wachen um die Heimat (bis 200, Chance 1/101, über 400 zurück); Gesten, Gruppenschritte, Partner, Häuser,
 // Tageszeiten, Ausweichen und Gedränge fehlen. Wege sind gerade Linien über begehbare Zellen in geladenen
-// Sektoren; ist die Linie versperrt, bleibt die Kreatur stehen.
+// Sektoren; ist die Linie versperrt, bleibt die Kreatur stehen. Skriptwege (NPC_Goto) und die Verfolgung suchen.
+// Ein Skriptweg wird unterwegs wieder gesucht: alle 2,5 s und nach dem ersten Punkt eines gesuchten Wegs (0x4F4770).
+// Jede betretene Zelle wechselt die Ebene wie beim Helden (0x5FCCB0), und eine Zelle, die den Schritt abweist,
+// beendet den Gang (0x593CE0).
 #include <cstdint>
 
 #include "game/actors.h"
@@ -50,6 +53,11 @@ public:
     // Laufbefehl zu einem Punkt (Welteinheiten). false, wenn kein gerader Weg frei ist; mit search wird dann
     // ein Weg gesucht wie beim Helden (path.h).
     bool order_walk(Creature& c, double ux, double uy, Stride stride, bool search = false);
+    // Skriptweg (NPC_Goto) zum Ziel goto_x/goto_y auf Ebene goto_floor suchen, immer mit der Suche der Exe; ein
+    // Teilweg wird zum Ziel (0x4FB710). straight wie PathOptions::try_straight.
+    bool script_walk(Creature& c, bool straight);
+    // Original-Modus: gesuchte Wege mit der Suche der Exe (path.h PathOptions::exe_search).
+    void set_exe_search(bool on) { exe_search_ = on; }
     // Sofort an einen Ort setzen (Teleport).
     void place(Creature& c, double ux, double uy, int floor);
 
@@ -79,6 +87,7 @@ private:
     Terrain& terrain_;
     ActorTypes& types_;
     uint32_t seed_;
+    bool exe_search_ = false;
     double tick_acc_ = 0, look_acc_ = 0;
     BrainStats stats_;
 };

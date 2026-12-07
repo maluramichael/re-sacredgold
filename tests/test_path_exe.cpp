@@ -51,10 +51,10 @@ bool valid_way(game::Terrain& t, const game::CellPos& start, const game::Path& p
     return true;
 }
 
-// Kosten des Schritts (sx, sy) vom Knoten n zum Ziel g: 1 zum Ziel hin, 3 quer, 6 weg nach der längeren Achse (x bei
-// Gleichstand), aus docs/re/movement.md "The search (0x4F8AF0)".
+// Kosten des Schritts (sx, sy) vom Knoten n zum Ziel g: 1 zum Ziel hin, 3 quer, 6 weg nach der längeren Achse (y bei
+// Gleichstand, 0x4F8D09).
 int ref_cost_of_step(int nx, int ny, int gx, int gy, int sx, int sy) {
-    const bool xlong = std::abs(gx - nx) >= std::abs(gy - ny);
+    const bool xlong = std::abs(gx - nx) > std::abs(gy - ny);
     const int along = xlong ? sx : sy;
     const int toward = xlong ? sgn(gx - nx) : sgn(gy - ny);
     if (along == 0) return 3;

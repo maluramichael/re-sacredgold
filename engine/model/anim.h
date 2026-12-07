@@ -49,4 +49,16 @@ std::vector<Mat34> bind_pose_world(const std::vector<GrnBone>& skeleton, float s
 void pose_world(const std::vector<GrnBone>& skeleton, const GrnAnimation* anim, const AnimationBinding* binding,
                 float time, float scale, std::vector<Mat34>& world);
 
+// Eine Bewegung zu einer Zeit; anim und binding dürfen null sein (Ruhelage).
+struct PoseSource {
+    const GrnAnimation* anim = nullptr;
+    const AnimationBinding* binding = nullptr;
+    float time = 0;
+};
+
+// Zwei Bewegungen je Knochen lokal gemischt: to mit dem Gewicht weight (0 bis 1) über from, wie die Gewichte von
+// Granny beim Wechsel der Bewegung (0x593320: die neue steigt linear über die alte).
+void blend_world(const std::vector<GrnBone>& skeleton, const PoseSource& from, const PoseSource& to, float weight,
+                 float scale, std::vector<Mat34>& world);
+
 }  // namespace sacred

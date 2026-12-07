@@ -77,11 +77,14 @@ bool GameSession::load_step() {
         case 2: {
             types_ = session_actor_types(*data_, setup_.game_speed);
             brain_ = std::make_unique<CreatureBrain>(terrain_, *types_, cfg_.seed);
+            brain_->set_exe_search(cfg_.exe_path_search);
             host_ = std::make_unique<GameScriptHost>(pop_, *types_, *brain_, terrain_);
             host_->set_hooks(hooks_);
             HeroConfig hc;
             hc.run_speed = setup_.run_speed;
+            hc.walk_speed = setup_.walk_speed;
             hc.clip_rate = setup_.clip_rate;
+            hc.stand_rate = setup_.game_speed;
             hc.exe_path_search = cfg_.exe_path_search;
             game_ = std::make_unique<Game>(terrain_, hc);
             host_->set_hero(&game_->hero());

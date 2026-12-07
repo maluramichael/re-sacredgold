@@ -15,11 +15,8 @@
 // Ohne Weg: Teilweg zur erreichten Zelle, die dem Ziel am nächsten liegt (das Original geht bis zu 15 Zellen
 // entlang der Linie und sucht zur letzten freien, docs/re/movement.md "With no way").
 //
-// Mit PathOptions::exe_search läuft stattdessen die Suche des Originals (Original-Modus, docs/plan.md "Bewusste
-// Abweichungen im Original-Modus"): 0x4F8AF0 mit vier Seitennachbarn, Kosten als Verzögerung in Generationen zweier
-// abwechselnd genommener Listen (je höchstens 1.024 Einträge), Rückweg 0x4F9F20 mit Schrägschritten an den
-// L-Ecken, ohne Weg die Linie bis 14 Zellen und die Suche zu ihrer letzten freien Zelle (0x4FB44A). Einzelheiten
-// und was vermutet ist: docs/module-game.md "Wegsuche des Originals".
+// Mit PathOptions::exe_search läuft stattdessen die Wegsuche des Originals samt ihrer geraden Linie (Original-Modus,
+// docs/plan.md "Bewusste Abweichungen im Original-Modus"): path_exe.h, docs/module-game.md "Wegsuche des Originals".
 #include <vector>
 
 #include "game/coords.h"
@@ -32,9 +29,12 @@ struct PathOptions {
     int window = 55;     // Kantenlänge des Suchfensters in Zellen (0x1B je Seite)
     int far_limit = 25;  // weiter entfernte Ziele werden entlang der Linie herangeholt
     int max_floors = 4;  // Ebenen 0..3 (8 im Original, Gold hat höchstens 4 Stockwerke)
+    // exe_search: false ist das letzte Argument von 0x4FABE0 (die Linie scheitert beim ersten Schritt, ihre Marken
+    // bleiben), so sucht die Exe einen gesuchten Weg wieder.
     bool try_straight = true;
     bool exe_search = false;  // Suche der Exe (0x4F8AF0) statt A*; Vorgabe aus, der Original-Modus setzt sie
     int list_limit = 1024;    // exe_search: Einträge je Liste, ein Eintrag darüber lässt die Suche scheitern
+    int radius = 0;           // exe_search: breite Läufer 1 oder 2 (path_radius)
 };
 
 struct Path {
@@ -45,10 +45,13 @@ struct Path {
     CellPos goal;                // tatsächlich angesteuerte Zelle
     std::vector<CellPos> cells;  // ab dem Nachbarn des Starts bis zum Ziel, mit Ebene nach dem Betreten
     int expanded = 0;            // untersuchte Knoten (für Tests und Messung)
-    int cost = -1;               // exe_search: Generation, in der die Suche ihr Ziel erreichte (sonst -1)
+    int cost = -1;               // exe_search: Summe der Kosten bis zum Ziel (sonst -1)
 };
 
-// goal.floor < 0: jede Ebene gilt.
+// Radius eines Kreaturentyps für die Wegsuche der Exe (+0x399, Schalter 0x4FB780 über die Typen 35 bis 103).
+int path_radius(int type);
+
+// goal.floor < 0: jede Ebene gilt (exe_search: die des Läufers).
 Path find_path(Terrain& t, const CellPos& start, const CellPos& goal, const PathOptions& opt = {});
 
 // Gerade Linie wie oben; true, wenn frei. cells bekommt die Zellen ab dem Nachbarn des Starts.

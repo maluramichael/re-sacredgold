@@ -35,8 +35,10 @@ Entscheidung(06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, W
 - Tag und Nacht, Licht; es ist immer Tag.
 
 **Sieht anders aus als im Original**
-- Der Held trägt seine Ausrüstung seit 06.12.2026 (module-model), steht aber auch bewaffnet in der Haltung ohne Waffe; Kreaturen und andere Spieler tragen nichts. In der Heldenwahl sind die dunklen Farben noch zu schwach.
-- Schatten der Figuren seit 06.12.2026 (module-game); Novizin am Start läuft zu einem anderen Ziel als im Original (dort bleibt sie bei Zelle 3238,2518 stehen), Kompass ohne Pins und Sonar (S6).
+- Der Held trägt seine Ausrüstung seit 06.12.2026 (module-model), steht und läuft seit 07.12.2026 in der Haltung seiner Waffenklasse; Kreaturen und andere Spieler tragen nichts. In der Heldenwahl sind die dunklen Farben noch zu schwach.
+- Schatten der Figuren seit 06.12.2026 (module-game); Kompass ohne Pins und Sonar (S6).
+- Laufen (S8, module-game "Laufen gegen das Original"): Befehl ohne die Verzögerung des Welttakts, Ausweichen bei gehaltener Taste vereinfacht, Kreaturen ohne Überblenden.
+- Die Feuerschalen auf dem Platz vor der Kapelle brennen nicht; die Figuren am Platz stehen an anderen Stellen (Bildvergleich S8, 07.12.2026).
 - Bäume vor dem Helden werden nicht ausgeblendet.
 - 26 Modelle mit eingebetteten Bink-Texturen (u. a. Zombies, Bürgerinnen, Bauern) erscheinen untexturiert.
 - Gegenstände am Boden liegen sofort (kein Wurfbogen) und funkeln nicht; ihr Namensschild steht immer da.

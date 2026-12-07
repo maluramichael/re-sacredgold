@@ -123,7 +123,7 @@ struct MenuEntry {
     bool enabled = true;
 };
 
-// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Aufgabe gruppiert, es gibt nur eine Instanz.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Bedeutung geordnet, die Größe zählt nicht.
 class Frontend {
 public:
     Frontend(Look look, FontCache& fonts, const FrontendData& data);

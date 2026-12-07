@@ -33,6 +33,13 @@ struct CellPos {
     bool operator!=(const CellPos& o) const { return !(*this == o); }
 };
 
+// Tempo in Welteinheiten je Sekunde (0x4F75F0): Satz aus Creature.pak * GameSpeed * f, abgeschnitten; f ist das
+// Schrittmaß (Takt) mal 0,01 in einfacher Genauigkeit (0x890CB0), deshalb 296 statt 297 für die Seraphim.
+inline int move_speed(int record_speed, double game_speed, int pace) {
+    const float f = float(double(pace) * double(0.01f));
+    return int(double(record_speed) * double(float(game_speed)) * double(f));
+}
+
 inline int unit_to_cell(double u) {
     return int(std::floor(u / kCellUnits));
 }

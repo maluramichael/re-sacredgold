@@ -388,8 +388,13 @@ SACRED_TEST_DATA(flow_session_seraphim) {
     const game::Creature* novice = nullptr;
     for (const game::Creature& c : s.population().creatures())
         if (c.id == novice_id) novice = &c;
-    check(novice && novice->cell_x() == 3237 && novice->cell_y() == 2514,
-          novice ? fmt("Novize 679 nach NPC_Goto an (3237, 2514): (%d, %d)", novice->cell_x(), novice->cell_y())
+    // Karte 3494: kein Weg in die Masse des Klosters auf dem Boden, also die Linie zum Ziel bis zur letzten Zelle,
+    // die passiert (0x4FB44A), die Tür ist der Eingang auf Stockwerk 1. Im Speicher des Originals steht sie auf
+    // (173796, 135156) = Mitte von (3238, 2518), Stockwerk 1 (tools/oracle/walk.pl, Lauf s8-walk).
+    check(novice && novice->cell_x() == 3238 && novice->cell_y() == 2518 && novice->floor == 1 &&
+              std::fabs(novice->x - 173796) < 1 && std::fabs(novice->y - 135156) < 1,
+          novice ? fmt("Novize 679 nach NPC_Goto wie im Original an (3238, 2518) Stockwerk 1: (%d, %d, %d)",
+                       novice->cell_x(), novice->cell_y(), novice->floor)
                  : std::string("Novize 679 fehlt"));
 }
 
@@ -400,7 +405,7 @@ SACRED_TEST_DATA(flow_scene_actors) {
     game::SessionConfig cfg;
     game::GameSession s(vfs, cfg);
     s.load_all();
-    for (int i = 0; i < 60 * 20; ++i) s.update(1.0 / 60.0);  // Novize läuft in die Kapelle (3237, 2514, Ebene 1)
+    for (int i = 0; i < 60 * 20; ++i) s.update(1.0 / 60.0);  // Novize läuft in die Kapellentür (3238, 2518, Ebene 1)
     WorldData world(vfs);
     const int w = 960, h = 540;
     SoftRenderer soft(w, h);
@@ -447,12 +452,12 @@ SACRED_TEST_DATA(flow_scene_actors) {
         std::vector<scene::SceneObject> objs;
         actors.collect(view_at(3237, 2516), 2.0, objs);
         int n = 0;
-        for (const scene::SceneObject& o : objs) n += (o.cx == 3237 && o.cy == 2514) ? 1 : 0;
+        for (const scene::SceneObject& o : objs) n += (o.cx == 3238 && o.cy == 2518) ? 1 : 0;
         return n;
     };
     int on_floor = 0;
     for (const game::Creature& c : s.population().creatures())
-        if (c.cell_x() == 3237 && c.cell_y() == 2514 && c.floor == 1) ++on_floor;
+        if (c.cell_x() == 3238 && c.cell_y() == 2518 && c.floor == 1) ++on_floor;
     const int inside = novice_collected();
     // Hinaus durch die Tür auf den Platz: der Ausgang setzt den Zustand der Kapelle auf 1 (docs/module-game.md).
     s.game().walk_to_cell(game::CellPos{3237, 2527, 0});

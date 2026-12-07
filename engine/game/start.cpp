@@ -7,6 +7,7 @@
 
 #include "assets/vfs.h"
 #include "core/file.h"
+#include "game/coords.h"
 #include "gamedata/bin_tables.h"
 #include "gamedata/creatures.h"
 #include "gamedata/gamedata.h"
@@ -72,9 +73,13 @@ HeroSetup load_hero_setup(const Vfs& vfs, int template_index) {
     const std::vector<uint8_t> bal = read_file(vfs.require("bin/Balance.bin"));
     const BalanceTable balance = BalanceTable::parse(ByteView(bal.data(), bal.size()));
     h.game_speed = balance.f32(BalanceTable::kGameSpeed);
-    if (const CreatureRecord* c = creatures.find(h.hero_class)) h.run_table = c->speed_run;
-    // Tempo wie 0x4F75F0: Laufen * GameSpeed * Takt / 100, abgeschnitten (docs/re/movement.md "The speed").
-    if (h.run_table) h.run_speed = std::floor(double(h.run_table) * h.game_speed * h.pace / 100.0);
+    if (const CreatureRecord* c = creatures.find(h.hero_class)) {
+        h.walk_table = c->speed_walk;
+        h.run_table = c->speed_run;
+    }
+    // Tempo wie 0x4F75F0 (game/coords.h move_speed).
+    if (h.run_table) h.run_speed = move_speed(h.run_table, h.game_speed, int(h.pace));
+    if (h.walk_table) h.walk_speed = move_speed(h.walk_table, h.game_speed, int(h.pace));
     h.clip_rate = h.game_speed * h.pace / 100.0;
     h.ok = h.hero_class == 1 && h.run_table != 0;  // Modell und Skriptbaum sind nur für die Seraphim belegt
     return h;
@@ -113,8 +118,12 @@ HeroSetup make_hero_setup(const GameData& gd, uint32_t hero_class, bool underwor
     HeroSetup h;
     h.hero_class = hero_class;
     h.game_speed = gd.balance.f32(BalanceTable::kGameSpeed);
-    if (const CreatureRecord* c = gd.creatures.find(hero_class)) h.run_table = c->speed_run;
-    if (h.run_table) h.run_speed = std::floor(double(h.run_table) * h.game_speed * h.pace / 100.0);
+    if (const CreatureRecord* c = gd.creatures.find(hero_class)) {
+        h.walk_table = c->speed_walk;
+        h.run_table = c->speed_run;
+    }
+    if (h.run_table) h.run_speed = move_speed(h.run_table, h.game_speed, int(h.pace));
+    if (h.walk_table) h.walk_speed = move_speed(h.walk_table, h.game_speed, int(h.pace));
     h.clip_rate = h.game_speed * h.pace / 100.0;
     if (hero_class < gd.items.size()) {
         std::string m = gd.items[hero_class].name();

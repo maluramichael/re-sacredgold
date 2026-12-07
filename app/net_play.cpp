@@ -229,7 +229,7 @@ void NetPlay::cancel_join(double now) {
     joining_ = false;
 }
 
-void NetPlay::handle_events(std::vector<net::NetEvent> events, double now) {
+void NetPlay::handle_events(const std::vector<net::NetEvent>& events, double now) {
     for (const net::NetEvent& e : events) {
         using K = net::NetEvent::Kind;
         switch (e.kind) {
@@ -344,9 +344,10 @@ void NetPlay::game_frame(game::GameSession& s, double now, double cache_time, do
         f.texture = t.texture ? int(t.texture) : -1;
         f.x = st.x;
         f.y = st.y;
+        // NOLINTNEXTLINE(bugprone-signed-char-misuse): das Stockwerk ist eine Zahl mit Vorzeichen, kein Zeichen.
         f.floor = st.floor;
         net::dir_from_heading(st.heading, &f.dir_x, &f.dir_y);
-        const bool running = st.gait == uint8_t(game::Gait::Run) || speed > 40;
+        const bool running = st.gait != uint8_t(game::Gait::Stand) || speed > 40;
         FigureAnim& a = anim_[p.id];
         a.clip += dt * hs.clip_rate;
         f.running = running;

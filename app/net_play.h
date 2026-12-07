@@ -84,7 +84,7 @@ private:
         double clip = 0;
     };
     void open_client_socket();
-    void handle_events(std::vector<net::NetEvent> events, double now);
+    void handle_events(const std::vector<net::NetEvent>& events, double now);
     void system_line(const std::string& text, double now);
     const game::HeroSetup& class_setup(game::GameSession& s, uint32_t hero_class);
     net::NetIdentity identity(uint32_t hero_class) const;

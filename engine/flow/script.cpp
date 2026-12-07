@@ -116,6 +116,26 @@ std::vector<ScriptStep> parse_script(const std::string& text) {
                 step.kind = ScriptStep::Kind::Click;
                 numbers();
             }
+        } else if (name == "press") {
+            need(2, 2);
+            step.kind = ScriptStep::Kind::Press;
+            numbers();
+        } else if (name == "release") {
+            need(0, 0);
+            step.kind = ScriptStep::Kind::Release;
+        } else if (name == "shift") {
+            need(1, 1);
+            if (args[0] != "on" && args[0] != "off")
+                throw std::runtime_error(where + ": \"shift\" erwartet on oder off");
+            step.kind = ScriptStep::Kind::Shift;
+            step.v[0] = args[0] == "on" ? 1 : 0;
+        } else if (name == "trace") {
+            need(1, 2);
+            step.kind = ScriptStep::Kind::Trace;
+            step.text = args[0];
+            if (args.size() > 1 && !parse_num(args[1], step.v[0]))
+                throw std::runtime_error(where + ": \"" + args[1] + "\" ist keine Zahl");
+            step.count = int(args.size()) - 1;
         } else if (name == "move") {
             need(2, 2);
             step.kind = ScriptStep::Kind::Move;
@@ -223,6 +243,26 @@ void ScriptPlayer::expand(const ScriptStep& s) {
             queue_.push_back(mv);
             break;
         }
+        case ScriptStep::Kind::Press: {
+            Micro mv;
+            mv.has_pointer = true;
+            mv.x = float(s.v[0]);
+            mv.y = float(s.v[1]);
+            queue_.push_back(mv);
+            mv.left = true;
+            queue_.push_back(mv);
+            break;
+        }
+        case ScriptStep::Kind::Release:
+            queue_.push_back(Micro());
+            break;
+        case ScriptStep::Kind::Shift: {
+            Micro sm;
+            sm.shift = int(s.v[0]);
+            sm.left = left_;
+            queue_.push_back(sm);
+            break;
+        }
         case ScriptStep::Kind::Target:
         case ScriptStep::Kind::VClick:
         case ScriptStep::Kind::Hero:
@@ -246,6 +286,7 @@ void ScriptPlayer::expand(const ScriptStep& s) {
         case ScriptStep::Kind::Teleport:
         case ScriptStep::Kind::Save:
         case ScriptStep::Kind::Load:
+        case ScriptStep::Kind::Trace:
             m.op = Micro::Op::Game;
             queue_.push_back(m);
             break;
@@ -308,6 +349,7 @@ ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const 
                 my_ = m.y;
             }
             left_ = m.left;
+            if (m.shift >= 0) shift_ = m.shift != 0;
             f.typed += m.typed;
             if (m.key == "esc")
                 f.esc = true;
@@ -346,6 +388,7 @@ ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const 
     f.mouse_x = mx_;
     f.mouse_y = my_;
     f.left = left_;
+    f.shift = shift_;
     return f;
 }
 

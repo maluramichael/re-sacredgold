@@ -15,6 +15,11 @@
 //                      multiplayer (Hauptmenü), refresh, join, create, direct, ok, cancel (Spielsuche, Paket net)
 //   vclick X Y         Linksklick auf einen Punkt der virtuellen Menüfläche 1024x768
 //   move X Y           Maus auf Bildpixel (X, Y) fahren, ohne Klick (für Bilder mit dem Zeiger wie im Orakel)
+//   press X Y          Maus auf (X, Y) und die linke Taste halten, bis release
+//   release            linke Taste loslassen
+//   shift on|off       Umschalt gehalten (Held geht)
+//   trace DATEI [TYP]  Lage des Helden (und der Kreaturen des Typs) je Änderung protokollieren, im Format von
+//                      tools/oracle/walk.pl; "trace off" beendet
 //   hero N             Linksklick auf Figur N der Heldenwahl (0 = links)
 //   click hud:NAME     Ziel der Spieloberfläche (engine/hud/hud.h Hud::target: hud:inventory, hud:cell:X:Y, hud:slot:N)
 //   key NAME           Taste drücken und loslassen: esc, enter, space, up, down, left, right, i, c, backspace,
@@ -68,7 +73,11 @@ struct ScriptStep {
         Move,
         Teleport,
         Save,
-        Load
+        Load,
+        Press,
+        Release,
+        Shift,
+        Trace
     };
     int32_t time_ms = 0;  // absolute Zeit ("t=") oder Verzug nach dem vorigen Schritt
     bool absolute = false;
@@ -88,7 +97,8 @@ std::vector<ScriptStep> parse_script(const std::string& text);
 struct ScriptFrame {
     bool pointer = false;  // Mauslage vom Skript
     float mouse_x = -1, mouse_y = -1;
-    bool left = false;  // linke Taste gehalten
+    bool left = false;   // linke Taste gehalten
+    bool shift = false;  // Umschalt gehalten
     bool esc = false, enter = false, space = false, up = false, down = false, left_key = false, right_key = false;
     bool key_i = false, key_c = false;    // Inventar, Charakterfenster (engine/hud)
     bool backspace = false, del = false;  // Eingabefelder
@@ -120,6 +130,7 @@ private:
         bool has_pointer = false;
         float x = -1, y = -1;
         bool left = false;
+        int shift = -1;  // -1 unverändert, 0 los, 1 gehalten
         std::string key;
         std::string typed;
         ScriptStep step;
@@ -134,6 +145,7 @@ private:
     std::deque<Micro> queue_;
     float mx_ = -1, my_ = -1;
     bool left_ = false;
+    bool shift_ = false;
     std::string waiting_;
 };
 

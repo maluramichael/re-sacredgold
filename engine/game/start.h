@@ -27,10 +27,12 @@ StartPosition read_start_position(const std::string& tree_dir);
 struct HeroSetup {
     bool ok = false;
     uint32_t hero_class = 0;   // 1 Seraphim
+    uint32_t walk_table = 0;   // Creature.pak +0x26
     uint32_t run_table = 0;    // Creature.pak +0x28
     double game_speed = 1.25;  // Balance.bin GameSpeed
     double pace = 132;         // Takt (130 plus Itemwirkung 812 der Startklinge, docs/re/movement.md)
-    double run_speed = 297;    // Welteinheiten je Sekunde
+    double run_speed = 296;    // Welteinheiten je Sekunde (0x4F75F0, game/coords.h move_speed)
+    double walk_speed = 115;
     double clip_rate = 1.65;
     std::string model = "SERAPHIM";  // Granny-Modell in models.pak
     std::string script_tree = "bin/TYPE_NPC_SERAPHIM";

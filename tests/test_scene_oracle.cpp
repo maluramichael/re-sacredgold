@@ -5,6 +5,7 @@
 //   pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/s6.txt -Name s6-gog -Settings
 //        .local/game/__support/app/Settings.cfg
 // Orakel-Ordner aus SACRED_ORACLE, sonst <spiel>/../oracle. Ohne das Bild wird der Fall übersprungen.
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
@@ -60,15 +61,14 @@ SACRED_TEST_DATA(scene_chapel_vs_oracle) {
     check(!in.window_open(), "Startfenster geschlossen");
     double tx = 0, ty = 0;
     check(in.compass_target(tx, ty), "die erste Hauptquest hat ein Kompassziel");
-    // Die Novizin (Typ 679) steht am Prüfpunkt im Original bei (173796, 135156), aus dem Speicher gelesen; bei uns
-    // läuft sie noch an ein anderes Ziel. Für die Kompassnadel (neueste Hauptquest) wird sie dorthin gesetzt.
+    // Die Novizin (Typ 679) läuft per NPC_Goto in die Kapellentür und steht am Prüfpunkt im Original bei
+    // (173796, 135156), aus dem Speicher gelesen (Karte 3494).
+    for (int i = 0; i < 360; ++i) s.update(1.0 / 60.0);
     bool novice = false;
-    for (game::Creature& c : s.population().creatures())
-        if (c.type == 679) {
-            s.brain().place(c, 173796, 135156, 1);
-            novice = true;
-        }
-    check(novice, "Novizin der ersten Quest vorhanden");
+    for (const game::Creature& c : s.population().creatures())
+        novice = novice || (c.type == 679 && c.floor == 1 && !c.moving() && std::fabs(c.x - 173796) < 1 &&
+                            std::fabs(c.y - 135156) < 1);
+    check(novice, "Novizin steht wie im Original in der Tür");
 
     WorldData world(vfs);
     SoftRenderer soft(1024, 768);
@@ -130,7 +130,7 @@ SACRED_TEST_DATA(scene_chapel_vs_oracle) {
     if (got.width != want.width || got.height != want.height) return;
 
     // Anteil der Pixel, die in einem Kanal um mehr als 24 abweichen, je Bereich in Promille. Die Bereiche lassen die
-    // Truhe (Deckel) und die Novizin samt Zeichen aus (sie läuft bei uns noch). Die Schwellen liegen knapp über dem
+    // Truhe (Deckel) aus. Die Schwellen liegen knapp über dem
     // Gemessenen.
     struct Area {
         const char* name;
@@ -151,6 +151,7 @@ SACRED_TEST_DATA(scene_chapel_vs_oracle) {
         {"Kunstplatz", 645, 695, 695, 745, 30},
         {"Waffenplatz", 330, 690, 392, 756, 90},
         {"Kompassnadel", 494, 686, 530, 734, 150, 64},
+        {"Novizin", 255, 478, 292, 580, 320},  // Haltung wie das Original, Phase des Stehens offen
     };
     for (const Area& a : areas) {
         int bad = 0, total = 0;

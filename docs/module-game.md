@@ -47,10 +47,52 @@ Belegt an den Daten (`game_terrain`, `game_walk`): Startzelle (3236, 2511) gehö
 
 - Startposition: `read_start_position` führt `bin/TYPE_NPC_SERAPHIM/StartCode.bin` mit einem stillen Host aus (Interpreter aus dem Paket script). Belegt (`game_start`): Datensatz 45 setzt (3236, 2511, Ebene 1), wie das Paket script meldet; Laufzeit 0,01 s.
 - Vorlage: `Templates/Hero01.ptx` ist die Seraphim (Klasse 1, belegt in `docs/module-gamedata.md`), nicht Hero00 (Klasse 2). Laufen aus Creature.pak `+0x28` = 180, GameSpeed aus Balance.bin = 1,25 (belegt).
-- Tempo (übernommen, `0x4F75F0`): Laufen · GameSpeed · Takt / 100, abgeschnitten; Takt 130 plus Itemwirkung 812 der Startklinge (2, laut OpenSacred `docs/re/items.md`, hier nicht aus den Item-Sätzen gerechnet) = 132, also 297 Einheiten/s; im Original gemessen 294 (OpenSacred). Belegt im eigenen Lauf (`game_walk`): 296,9 Einheiten/s, 5,5 Zellen/s. Die Bewegung spielt mit GameSpeed · Takt / 100 = 1,65.
-- Modell `SERAPHIM` aus models.pak mit Eigenmaßstab `+0x470`, Bewegungen aus den Plätzen 1 (Stehen, `SERA_IDLE_BH`) und 40 (Laufen, `SERA_RUN_1H`) (Bedeutung der Plätze übernommen, `docs/re/motions.md` "The slots of the actions": Stehen 1 bis 13, Laufen 40 bis 52 je Waffenklasse). Klasse 0 (bloße Hände), weil die Waffe noch nicht gezeichnet wird; das Original nähme die Klasse der Klinge 7901.
-- Laufen (übernommen, `0x5941A0`, "The way's points"): Wegpunkte sind Zellmitten, die Zielzelle ihr Punkt, ein gerader Weg nur der Zielpunkt; Strecke je Bild = Tempo · Bildzeit, Bildzeit auf 0,3 s begrenzt; Richtung = Richtung des Schritts.
-- Maus (übernommen, "The hero's orders and its stop", `0x60F130`): Linksklick schickt den Helden los, gehalten ab 0,4 s alle 0,1 s ein neuer Befehl.
+- Tempo (belegt, `0x4F75F0`): Creature.pak Gehen oder Laufen · GameSpeed · f, abgeschnitten; f ist der Takt mal 0,01 in einfacher Genauigkeit (`0x890CB0`), Takt 130 plus Itemwirkung 812 der Startklinge (2, laut OpenSacred `docs/re/items.md`, hier nicht aus den Item-Sätzen gerechnet) = 132. Seraphim: Laufen 180 -> 296, Gehen 70 -> 115 Einheiten/s, beides so im Speicher des Originals (`+0x375`, Lauf `s8-walk`). Die Gangbewegungen spielen mit GameSpeed · f = 1,65, das Stehen mit GameSpeed = 1,25 (`0x4F7192`).
+- Modell `SERAPHIM` aus models.pak mit Eigenmaßstab `+0x470`, Bewegungsplätze nach der Waffenklasse c der Hand: Stehen 1 + c, Gehen 27 + c, Laufen 40 + c (belegt: im Speicher des Originals hat die Seraphim mit der Startklinge die Plätze 2, 28 und 41, `+0x64`).
+- Laufen und Maus: siehe "Laufen gegen das Original".
+
+## Laufen gegen das Original
+
+Gemessen am 07.12.2026 mit `tools/oracle/walk.pl` im stehenden Lauf `s8-walk` (Szenario `tools/oracle/scenarios/s8-live.txt`, GOG-Einstellungen): Eingaben per xdotool, Held und Novizin je rund 12 ms aus dem Speicher (Objektverwalter `[0xAD5C40]`, Objekt `+0x1C/+0x20` Lage, `+0x24` Stockwerk, `+0x64` Bewegungsplatz, `+0x158` Ziel, `+0x2ED` Wegpunkte, `+0x375` Tempo; Weltansicht über ihre vtable `0x8920F8`). Protokolle unter `.local/oracle/s8-walk/`.
+
+Belegt (Speicher und Exe), so in der Engine (`engine/game/game.cpp`, Tests `walk_*`):
+
+| Verhalten | Original | Beleg |
+|---|---|---|
+| Loslassen nach kurzem Klick | noch ein Befehl auf den Punkt, den der Zeiger dann meint; zieht die Maus vorher weg, geht der Held dorthin | gemessen (e1, f2, h2: neues Ziel einen Takt nach dem ersten); Stelle in der Exe nicht gelesen |
+| Ziel eines Klicks | der Punkt unter dem Zeiger, wenn er auf dem Boden in der gefundenen Zelle liegt, sonst deren Mitte | `0x616AD0` (Ende bei `0x616EFB`); gemessen: draußen 173983,135805 (der Zeiger), in der Kapelle Zellmitten |
+| Tempo | Laufen 296, Gehen (Umschalt) 115 Einheiten/s | `+0x375`, `0x4F75F0` |
+| Wegpunkte | gerader Weg nur das Ziel; gesucht die Zellmitten, vor einem Schrägschritt um 14 in dessen Richtung versetzt, höchstens 12 | `0x4F7710`, Tabelle `0x9556E0`, `0x4F7A47`; gemessen 3239,75/2520,76 |
+| Erneute Suche | im Welttakt: nach 0,5 s, nach dem ersten Punkt eines gesuchten Wegs (dann ohne gerade Linie), am Ende eines abgeschnittenen | `0x4F4770`; gemessen etwa je Zelle |
+| Zelle, die den Schritt abweist | Held bleibt an seinem Platz, die Stelle auf dem Weg läuft weiter | `0x593CE0`; gemessen am Zaun |
+| Ankunft | Gangbewegung noch rund 0,1 s am Ort, dann Stehen eingeblendet über 0,15 s | `0x4F7192`; gemessen Platzwechsel 0,25 s nach der Ankunft |
+| Überblenden | Gehen und Laufen über 0,125 / 1,32 = 0,095 s, Stehen über 0,15 s, höchstens 0,2 s | `0x593320`, `0x4F552F`, `0x4F717C`; gemessen Platzwechsel rund 0,09 s nach dem Befehl |
+| Gehaltene Taste | nach 0,4 s gerade in die Richtung des Zeigers, höchstens eine Sekunde Wegs voraus, je Takt neu; beim Loslassen steht der Held sofort | gemessen (`w=0/2`, `+0x164` = 1); `0x4FB7E0` |
+| Richtung dabei | vom Helden aus (sx + sy, sy - sx / 2) Welteinheiten, sx und sy der Abstand des Zeigers vom Helden in Bildpunkten, nicht der Boden unter dem Zeiger | `0x4FB8AF`; gemessen Steigung 1/7 bei Zeiger 800,600 |
+| Kamera | je Bild der halbe Weg, ein Pixel Rest (`OriginalCamera`) | gemessen 34751,138024 gegen den Punkt des Helden 34751,138023 |
+
+Dieselben Eingaben in der Engine (`tools/play/s8-laufen.txt`) und in den Tests `walk_*`:
+
+| Lauf | Original endet bei | Engine endet bei |
+|---|---|---|
+| e1 aus der Kapelle (Zwischenstand am Fuß der Treppe) | 173796,135241 | 173796,135238 |
+| e2 Klick während des Gangs | 174171,135586 | 174177,135573 |
+| f1 gerader Klick | 173983,135805 (1,0 s) | 173989,135793; Test vom selben Punkt 173983,135805 (0,98 s) |
+| f2 Gehen | 174188,135679 (2,1 s) | 174189,135669 (2,0 s) |
+| f3 gehalten 3 s | 175009,135852 | 175022,135854; Test 175028,135852 |
+| h1 gehalten 4,1 s am Zaun entlang | 173845,136395 | Test 173841,136406 |
+| g1 am Zaun | 174791,135839, bleibt stehen | läuft vorbei zum Ziel; Test von der Lage der letzten Suche 174792,135838 |
+
+Die Abweichungen von bis zu 20 Einheiten kommen aus der Lage im Welttakt und daraus, wo die Kamera beim Klick steht. Die Bilder an den Haltepunkten zeigen denselben Ausschnitt und denselben Helden (`s8-vergleich-*` bei den Karten-Bildern, angesehen, nicht Pixel für Pixel geprüft).
+
+Vereinfacht oder offen:
+
+- `0x4FB7E0` weicht einer geschlossenen Zelle auf eine der beiden Zellen daneben aus; die Engine nimmt die mit dem größten Kosinus über -0,6 statt der drei Schwellen der Exe, und merkt sich keine zuletzt betretenen Zellen (das Ausweichen ab `0x4FBB49` ist nicht nachgelesen, nach OpenSacred).
+- Der Befehl wirkt sofort statt im nächsten Welttakt (im Original 0 bis 0,1 s später).
+- Am Zaun östlich des Platzes (Lauf g1) führt die erneute Suche durch die geschlossene Zelle 3256,2531 (Fehler der Exe, "Wegsuche des Originals"), der Schritt wird abgewiesen, und die nächste Suche findet keinen Weg: der Gang endet (`0x4F642B`). Ob die Suche dorthin führt, hängt an wenigen Einheiten Lage; die Engine rechnet in Gleitkomma und befiehlt ohne Takt, vom Start des Laufs aus kommt ihr Held deshalb vorbei und läuft zum Ziel. Vom Punkt der letzten fündigen Suche des Originals aus bleibt er wie dort stehen (174792,135838 gegen 174791,135839).
+- Breite Läufer sind in der Wegsuche gebaut (`path_radius`, `0x4FB780`), aber an keinem Lauf des Originals geprüft.
+
+Die Novizin der ersten Szene (Karte 3494): `NPC_Goto` nach (3237, 2514) mit Ebene 0 meint ihre eigene Ebene, den Boden. Die Linie gilt nach der Zweidrittel-Regel zuerst als gerade; beim erneuten Suchen nach 2,5 s (Kreaturen, Spieler 0,5 s) gibt es in die Masse des Klosters keinen Weg, die Linie ohne Weg endet bei 3238,2518, und diese Zelle wird ihr Ziel. Hinter dem Eingang steht sie auf Stockwerk 1 bei 173796,135156 wie im Original (`scene_chapel_vs_oracle`, `flow_population`). Skriptwege suchen deshalb auch außerhalb des Original-Modus mit der Suche der Exe.
 
 ## Wegsuche
 
@@ -61,29 +103,25 @@ Belegt an den Daten (`game_terrain`, `game_walk`): Startzelle (3236, 2511) gehö
 
 ### Wegsuche des Originals (`PathOptions::exe_search`)
 
-Für den Original-Modus (docs/plan.md "Bewusste Abweichungen im Original-Modus", S8) gibt es neben A* die Suche der Exe, gewählt per `PathOptions::exe_search` (Vorgabe aus; `HeroConfig::exe_path_search` reicht sie für den Helden an `find_path` in `Game::walk_to` durch, die Anwendung setzt das Feld). Gerade Linie, Fenster 55 x 55, Teilziel und Teilweg-Regel bleiben dieselben Schritte von `find_path`; ersetzt wird nur die Fenstersuche. Quelle ist OpenSacred docs/re/movement.md ("The search (`0x4F8AF0`)", "The way's goal (`0x4F8560`)", "With no way"), nur gelesen.
+Für den Original-Modus (docs/plan.md "Bewusste Abweichungen im Original-Modus") gibt es neben A* die Wegsuche der Exe, gewählt per `PathOptions::exe_search` (Vorgabe aus; `HeroConfig::exe_path_search` für den Helden, die Anwendung setzt es). Sie steht in `engine/game/path_exe.cpp`, am 07.12.2026 an der Exe gelesen (vorher nach OpenSacred nachgebaut) und an Wegen im Speicher geprüft.
 
-Belegt (dort "confirmed by code"), umgesetzt in `engine/game/path.cpp`:
+Belegt an der Exe:
 
-- Raster 55 x 55 Zellen mal Stockwerksnummern (`max_floors` 4 statt 8, Gold hat höchstens 4 Stockwerke); jede erreichte Zelle merkt ihren Vorgänger.
-- Vier Seitennachbarn in der Reihenfolge der Offsets (0, -1), (1, 0), (0, 1), (-1, 0).
-- Kosten als Verzögerung in Generationen: 1 zum Ziel hin, 3 quer, 6 weg, jeweils nach der längeren Achse des Knotens zum Ziel. Zwei Listen werden abwechselnd genommen, je höchstens 1.024 Einträge (`PathOptions::list_limit`); ein Eintrag darüber lässt die Suche scheitern, ein wartender, dessen Zelle inzwischen erreicht wurde, entfällt.
-- Ende beim ersten Schritt aufs Ziel. Ebenenwechsel (Eingang, Ausgang, Treppen nach `Terrain::enter_cell`) nur, wo die Ebene des Läufers von der des Ziels abweicht; sonst sind Eingänge, Ausgänge und Treppen Zellen wie die anderen und die Suche bleibt auf der Ebene des Läufers. Teleporter fehlen (keine Skript-Auslöser).
-- Rückweg (`0x4F9F20`): aus einer L-Ecke wird ein Schrägschritt.
-- Ohne Weg (`0x4FB44A`): gerade Linie vom Läufer zum übergebenen Ziel, jede Zelle einzeln auf der Ebene des Läufers geprüft, höchstens 14 Zellen (Ziel und 15. Schritt ungeprüft), danach Suche zur letzten Zelle, die passierte; scheitert schon die erste Zelle, gibt es keinen Weg.
+- Teilziel für Ziele weiter als 25 Zellen wie oben (`0x4FABE0`, Abschneiden gegen null).
+- Gerade Linie (`0x4FAF43` bis `0x4FB1A6`): ein Schritt entlang x, solange der Fehler unter |dx| liegt, mit y, sobald er ihn erreicht; Anfangsfehler max / 2. Bei Schrägschritten (und beim ersten) die beiden Eckzellen. Gerade, wenn das Ende erreicht ist oder der Zählstand über 5 und bei zwei Dritteln der längeren Achse liegt (`0x4FB125`; erste und schräge Schritte zählen doppelt).
+- Jede geprüfte Zelle wird im Raster der Suche markiert (`0x4FAA60`: 1 offen, 2 zu); frühere Marken lassen die Linie nicht scheitern.
+- Ein Fehler der Exe darin, nachgebaut: die Rasterlage der Eckzellen rechnet sie immer wie bei einem Schrägschritt (`0x4FB025`, `0x4FB051`). Ist der erste Schritt gerade, landet das Ergebnis der zweiten Ecke eine Zelle daneben. So gilt eine geschlossene Zelle als offen (am Spiel belegt: der Weg durch den Zaun bei 3256,2531, Lauf g1).
+- Nach einer zuen Ecke nimmt sie immer einen Schrägschritt zurück, auch nach einem geraden (`0x4FB178`, `0x4FB1A8`).
+- Scheitert die Linie unter dem Zählstand 4, läuft sie bis 4 (höchstens zum Ziel) weiter und markiert je das 3 x 3 (`0x4FB20A`), dann das 5 x 5 um den Läufer (`0x4FB285`).
+- Das letzte Argument (nach einem gesuchten Weg gesetzt, `+0x175` = 123, `0x4F6404`): kein Test der Linie, nur die Ecken des ersten Schritts und die Marken.
+- Suche (`0x4F8AF0`): vier Seitennachbarn in der Reihenfolge (0, -1), (1, 0), (0, 1), (-1, 0); Kosten 1 zum Ziel hin, 3 quer, 6 weg, nach der längeren Achse, bei Gleichstand y (`0x4F8D09`). Zwei Listen im Wechsel, ein Eintrag wartet so viele Generationen wie seine Kosten; ein Wartender über 1.024 entfällt, ein neuer lässt die Suche scheitern. Jede Zelle bekommt beim Entdecken den Wert Vorgänger minus Kosten (Start 15000) und wird bei einem höheren Wert neu eingereiht. Ende beim ersten Entdecken des Ziels, bei geschlossenem Ziel einer Zelle daneben (`0x4F8560`).
+- Rückweg (`0x4F9F20`): je der Seitennachbar mit dem größten Anstieg des Werts, dann vom Start her L-Ecken zu Schrägschritten, wo die andere Ecke der Raute einen Wert hat.
+- Ohne Weg (`0x4FB44A`): die Linie zum übergebenen Ziel, höchstens 14 geprüfte Zellen auf der Ebene des Läufers, dann die Suche zur letzten, die passierte.
+- Breite Läufer (`0x4F9410`, 23 Typen, `0x4FB780`): Quadrate mit Radius 1 oder 2 auf der Linie, in der Suche zusätzlich die Ecken im Radius.
 
-Vermutet (die Quelle lässt es offen; steht auch als Kommentar in `path.cpp`):
+Vermutet oder vereinfacht: Wechsel der Ebene nach `Terrain::enter_cell` statt der Verweise der Exe (Teleporter fehlen); 4 statt 8 Stockwerksnummern; die Kosten der Zonen und der Feuerspirale fehlen.
 
-- Eine Zelle gilt als erreicht, wenn ihr Eintrag abläuft, nicht schon beim Einreihen. Die Ankunft ist dann die kleinste Kostensumme; auf freiem Feld ist sie gleich einer unabhängigen Dijkstra-Rechnung. Der Rückweg folgt den Verweisen auf den Vorgänger statt dem "Nachbarn des größten Anstiegs des Werts".
-- Längere Achse bei Gleichstand: x. Ein Schritt auf der kürzeren Achse zum Ziel hin kostet 3 ("quer").
-- Ein Ziel, das die Prüfung eines Schritts nicht zulässt (`0x4F8560`, Byte `0xAD3BA5`), beendet die Suche an der ersten erreichten Zelle im Abstand 1 je Achse auf der Ebene des Ziels. Bei begehbarem Ziel endet sie nur auf dem Ziel (sonst käme jeder Weg eine Zelle vorher an). Liegt der Läufer schon daneben, ist der Weg leer und gefunden.
-- Ein Wechsel der Ebene ist geschlossen, wenn er auf die Startebene des Läufers führt oder sich von der Ebene des Ziels entfernt.
-- Die andere Ecke der Raute gilt als "erreicht", wenn die Suche sie erreicht hat; nur dann wird die L-Ecke zum Schrägschritt, und nur auf einer Ebene ohne Versatz.
-- Die Linie ohne Weg steppt wie `straight_line` (Schritte der Linie `0x4FCC80`) und zieht zum Ziel, wie es übergeben wurde, nicht zum Teilziel.
-- Das Teilziel rechnet im Original-Modus mit Abschneiden gegen null statt Abrunden: die Messung "Probed" (#1344) nennt für span (750, -698), d 1026, k 27 den Schritt (+19, -18), Abrunden gäbe -19. Mit A* bleibt es beim Abrunden (Teilziel dort 3255,2492 statt 3255,2493).
-- Nicht abgebildet: breite Läufer (`0x4F9410`, Radius 1 und 2), Feuerspirale und Zonen mit Kosten, der Zweidrittel-Test der geraden Linie, die 8 Stockwerksnummern.
-
-Belegt (`tests/test_path_exe.cpp`, `path_exe_*`): auf freiem Feld (15 x 15 Zellen, Mitte 3242,2440) enden 8 von 8 Wegen am Ziel, die Kosten sind gleich der Dijkstra-Rechnung und gleich dem Manhattan-Abstand, die Zahl der Zellen ist Manhattan minus Schrägschritte (16 Schrägschritte); der Zaun der Zeile 2511 (3201 bis 3212) nach "Seen" (#3069): von 3208,2515 nach 3208,2507 führt der Weg (15 Zellen, A*: 12) durch die Lücke 3213,2511; ein vom Start 3208,2515 nicht erreichbares Ziel (3233,2497) ergibt den Teilweg bis 3213,2511, der letzten freien Zelle der Linie; A* mit `exe_search = false` liefert unverändert 24 Zellen und 175 Knoten für Platz -> Garten (Exe-Suche: 28 Zellen, 403 erreichte Zellen); Kapelle -> Platz 16 Zellen wie mit A*; das Teilziel der Seraphim aus der Kapelle nach 3986,1813 ist 3255,2493 ("Probed", #1344) und der Weg dorthin 47 Zellen. Der Westausgang 3227,2517 der Messung ist keine Erwartung, weil das Original bei jedem Tick neu sucht; unser Einzelweg führt nicht dort entlang.
+Belegt am Spiel (`walk_ways_of_the_original`, `path_exe_*`): der Weg um den Zaun (3261,2531 -> 3259,2536) und aus der Kapelle (3238,2511 -> 3246,2510) sind Zelle für Zelle die des Originals; von keiner Zelle am Altar läuft der Held im Kreis; auf freiem Feld Kosten gleich Dijkstra.
 
 ## Zelle unter dem Mauszeiger
 
@@ -174,16 +212,15 @@ Quellen: die acht Shop-Bilder von Steam (https://store.steampowered.com/app/1232
 
 - Ausrichtung der Modelle ohne die Spiegelung der Zeilen des Originals (siehe Koordinaten).
 - Reihenfolge der Schatten gegen andere Modelle: unsere liegen hinter allen Modellen (Z nahe 1), das Original prüft gegen den Tiefenpuffer der Modelle.
-- Wegsuche A* statt der Generationen des Originals (im Original-Modus die Suche der Exe, siehe "Wegsuche des Originals" mit ihren Annahmen).
+- Wegsuche A* statt der Generationen des Originals (im Original-Modus die Suche der Exe, siehe "Wegsuche des Originals").
 - Türen gelten als offen, solange die Skript-Auslöser fehlen.
-- Bewegung der Klasse 0 statt der Klasse der Startklinge.
 - Takt 132 aus OpenSacreds Angabe zur Startklinge, nicht aus den Item-Sätzen gerechnet.
 
 ## Offene Punkte
 
 - Ausblenden der Bäume um den Helden (`docs/re/drawing.md` "The trees about the heroes"), Fußspuren ("The footprints") fehlen. Ein Held direkt hinter einem Haus ist deshalb ganz verdeckt.
 - Nacht, Verliese und die Lichtquellen der Welt (`docs/re/daynight.md`), die Partikel der Feuerschalen.
-- Überblenden zwischen Stehen und Laufen, Weiterlaufen am Ziel für ein bis zwei Takte, Waffe in der Hand.
+- Kreaturen blenden noch nicht über und stehen in der Haltung ohne Waffenklasse; die erneute Suche läuft nur für Skriptwege, nicht für Verfolger.
 - Obere Stockwerke mit Tiefe (Typbit `0x200`, `+0x33`, "Depth") und Treppen sind im Code, aber nicht an einem Gebäude mit zwei Stockwerken geprüft; das Kloster hat nur eines.
 - Skript-Auslöser für Türen (`TriggerPatch`) und `bin/treppe.bin` für Klicks vor Treppen.
 - Gebäudezustand nur für den Helden; NPC und Objekte auf Stockwerken kommen mit dem Host des Pakets script.

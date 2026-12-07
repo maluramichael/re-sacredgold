@@ -24,6 +24,9 @@ constexpr uint32_t kTagHost = save_tag('H', 'O', 'S', 'T');
 constexpr uint32_t kTagBrain = save_tag('B', 'R', 'A', 'N');
 constexpr uint32_t kTagRunner = save_tag('S', 'E', 'C', 'T');
 constexpr uint32_t kTagMusic = save_tag('M', 'U', 'S', 'I');  // seit Karte 3475, fehlt in älteren Ständen
+// Gang des Helden (erneute Suche, gehaltene Taste) und die Ebenen offener NPC_Goto, seit S8. Fehlt er, gilt der
+// gespeicherte Weg ohne erneute Suche.
+constexpr uint32_t kTagWalk = save_tag('W', 'A', 'L', 'K');
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 
 constexpr size_t kNameLimit = 256;
@@ -110,7 +113,7 @@ void read_hero(SaveReader& r, Hero& h, std::map<uint32_t, uint16_t>& states) {
     h.dir_x = r.f64();
     h.dir_y = r.f64();
     const uint8_t g = r.u8();
-    if (g != uint8_t(Gait::Stand) && g != uint8_t(Gait::Run)) bad("Ungültige Gangart des Helden");
+    if (g > uint8_t(Gait::Run)) bad("Ungültige Gangart des Helden");
     h.gait = Gait(g);
     const size_t n = r.count(16);
     h.way.resize(n);
@@ -127,6 +130,69 @@ void read_hero(SaveReader& r, Hero& h, std::map<uint32_t, uint16_t>& states) {
     for (size_t i = 0; i < m; ++i) {
         const uint32_t b = r.u32();
         states[b] = r.u16();
+    }
+}
+
+void write_walk(SaveWriter& w, const Hero& h, const std::vector<Creature>& creatures) {
+    w.f64(h.walk_x);
+    w.f64(h.walk_y);
+    w.f64(h.target_x);
+    w.f64(h.target_y);
+    w.i32(h.target_floor);
+    w.f64(h.search_x);
+    w.f64(h.search_y);
+    w.f64(h.search_age);
+    w.f64(h.tick);
+    w.boolean(h.searched);
+    w.boolean(h.cut);
+    w.boolean(h.direct);
+    w.f64(h.run_on);
+    w.u8(uint8_t(h.moved));
+    size_t n = 0;
+    for (const Creature& c : creatures) n += c.goto_floor >= 0 ? 1 : 0;
+    w.count(n);
+    for (const Creature& c : creatures)
+        if (c.goto_floor >= 0) {
+            w.u32(c.id);
+            w.i32(c.goto_floor);
+            w.f64(c.search_age);
+            w.f64(c.search_x);
+            w.f64(c.search_y);
+            w.boolean(c.searched);
+        }
+}
+
+struct ScriptWalk {
+    uint32_t id = 0;
+    int floor = -1;
+    double age = 0, x = 0, y = 0;
+    bool searched = false;
+};
+
+void read_walk(SaveReader& r, Hero& h, std::vector<ScriptWalk>& walks) {
+    h.walk_x = r.f64();
+    h.walk_y = r.f64();
+    h.target_x = r.f64();
+    h.target_y = r.f64();
+    h.target_floor = r.i32();
+    h.search_x = r.f64();
+    h.search_y = r.f64();
+    h.search_age = r.f64();
+    h.tick = r.f64();
+    h.searched = r.boolean();
+    h.cut = r.boolean();
+    h.direct = r.boolean();
+    h.run_on = r.f64();
+    h.moved = Gait(enum_u8(r, uint8_t(Gait::Run), "Letzte Gangart des Helden"));
+    const size_t n = r.count(33);
+    walks.resize(n);
+    for (ScriptWalk& s : walks) {
+        s.id = r.u32();
+        s.floor = r.i32();
+        s.age = r.f64();
+        s.x = r.f64();
+        s.y = r.f64();
+        s.searched = r.boolean();
     }
 }
 
@@ -815,6 +881,9 @@ struct Staged {
     CombatSnapshot combat;
     bool has_music = false;
     MusicRequest music;
+    bool has_walk = false;
+    Hero walk;  // nur die Felder des Abschnitts WALK
+    std::vector<ScriptWalk> script_walks;
 };
 
 void append_section(SaveWriter& out, uint32_t tag, const SaveWriter& body) {
@@ -865,23 +934,61 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
         st.has_music = true;
         st.music.name = r.str();
         st.music.id = r.u32();
+    } else if (tag == kTagWalk) {
+        st.has_walk = true;
+        read_walk(r, st.walk, st.script_walks);
     }
     r.expect_end();
 }
 
 bool is_core_tag(uint32_t t) {
     return t == kTagTime || t == kTagHero || t == kTagChar || t == kTagPop || t == kTagCombat || t == kTagScript ||
-           t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic;
+           t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk;
 }
 
 void apply(GameSession& s, Staged& st) {
     s.restore_time(st.time);
+    if (st.has_walk) {
+        const Hero& w = st.walk;
+        Hero& h = st.hero;
+        h.walk_x = w.walk_x;
+        h.walk_y = w.walk_y;
+        h.target_x = w.target_x;
+        h.target_y = w.target_y;
+        h.target_floor = w.target_floor;
+        h.search_x = w.search_x;
+        h.search_y = w.search_y;
+        h.search_age = w.search_age;
+        h.tick = w.tick;
+        h.searched = w.searched;
+        h.cut = w.cut;
+        h.direct = w.direct;
+        h.run_on = w.run_on;
+        h.moved = w.moved;
+    } else {
+        // Älterer Stand: der gespeicherte Weg läuft vom Ort des Helden weiter.
+        st.hero.walk_x = st.hero.x;
+        st.hero.walk_y = st.hero.y;
+        if (!st.hero.way.empty()) {
+            st.hero.target_x = st.hero.way.back().x;
+            st.hero.target_y = st.hero.way.back().y;
+        }
+    }
+    for (const ScriptWalk& w : st.script_walks)
+        for (Creature& c : st.creatures)
+            if (c.id == w.id) {
+                c.goto_floor = w.floor;
+                c.search_age = w.age;
+                c.search_x = w.x;
+                c.search_y = w.y;
+                c.searched = w.searched;
+            }
     s.game().restore(st.hero, std::move(st.building_states));
     s.character().restore(std::move(st.character));
     s.population().restore(std::move(st.creatures), std::move(st.objects), st.next_id);
     s.interpreter().restore(std::move(st.script));
     // Ältere Stände kennen ihre Musik nicht: dann gilt die, die Startskript und Sektoren beim Laden verlangt haben.
-    st.host.music = st.has_music ? std::move(st.music) : s.host().music();
+    st.host.music = st.has_music ? st.music : s.host().music();
     s.host().restore(std::move(st.host));
     s.brain().restore(st.brain);
     s.sectors().restore(st.runner);
@@ -937,6 +1044,7 @@ ByteView find_save_section(ByteView data, uint32_t tag) {
             pos += 8 + size_t(len);
         }
     } catch (const std::exception&) {
+        return ByteView();  // kaputter Stand: kein Abschnitt
     }
     return ByteView();
 }
@@ -954,6 +1062,11 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         write_hero(w, s.game().hero(), s.game().building_states());
         append_section(out, kTagHero, w);
+    }
+    {
+        SaveWriter w;
+        write_walk(w, s.game().hero(), s.population().creatures());
+        append_section(out, kTagWalk, w);
     }
     {
         SaveWriter w;

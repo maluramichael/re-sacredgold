@@ -1,0 +1,45 @@
+# S8: dieselben Eingaben wie der Orakel-Lauf s8-walk (tools/oracle/walk.pl), mit Protokoll des Helden und der Novizin
+# (Typ 679) nach ../shots/s8-trace.txt; Bilder unter ../shots/. Aufruf: pwsh -File tools/play.ps1 tools/play/s8-laufen.txt -Turbo 16
+await menu
++300:click campaign
++400:hero 1
++200:click start
+await game
++1500:skip
++1500:key enter
++1000:click 608 485
++1000:key enter
++1000:key enter
++3000:move 1000 600
++3000:trace ../shots/s8-trace.txt 679
+# e1/e2: aus der Kapelle. Die Maus zieht gleich nach dem Klick weg, losgelassen wird dort (das Original lenkt auf
+# den Punkt um); der zweite Klick fällt wie im Orakel in den noch laufenden Gang.
++1000:press 400 300
++80:move 1000 600
++3100:shot ../shots/s8-e1.bmp
++600:click 430 480
++100:move 1000 600
++3000:shot ../shots/s8-e2.bmp
+# f1 bis f3: gerader Klick, Gehen mit Umschalt, gehaltene Taste
++500:click 150 400
++3300:shot ../shots/s8-f1.bmp
++300:shift on
++200:click 800 420
++4300:shift off
++0:shot ../shots/s8-f2.bmp
++700:press 800 600
++3000:release
++2000:shot ../shots/s8-f3.bmp
+# g1: um den Zaun
++500:click 200 470
++6500:shot ../shots/s8-g1.bmp
+# h1/h2: gehalten gegen den Zaun, dann Klick und Bild unterwegs
++300:press 200 420
++3600:shot ../shots/s8-h1-held.bmp
++400:release
++1500:shot ../shots/s8-h1.bmp
++300:click 750 330
++350:shot ../shots/s8-h2-run.bmp
++3000:shot ../shots/s8-h2.bmp
++200:trace off
+quit

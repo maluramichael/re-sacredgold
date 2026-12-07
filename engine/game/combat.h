@@ -32,7 +32,7 @@ struct View;
 
 // Bewegungen, die der Kampf von einem Modell braucht (Plätze nach motions.md "The slots of the actions").
 // Run: Laufbewegung (nur für die Fußzeitpunkte der Schritte).
-enum class FightMotion : uint8_t { Stance, Attack, Hit, Death, Run };
+enum class FightMotion : uint8_t { Stance, Attack, Hit, Death, Run, Walk };
 
 // Dauer und Zeitpunkte einer Bewegung: Dauer in Sekunden der Bewegung (letzte Schlüsselzeit), Trefferzeitpunkt
 // als Anteil (MOTIONS.PAK +0x66 = MotionDesc +0xA0, 0 heißt 0,5), Eigenfaktor (+0x62 = MotionDesc +0x9C),

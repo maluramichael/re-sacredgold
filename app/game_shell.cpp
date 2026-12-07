@@ -60,6 +60,7 @@
 #include "video/movie_player.h"
 #include "video/movie_screen.h"
 #include "video/movie_table.h"
+#include "walk_trace.h"
 #include "world/world.h"
 
 namespace sacred {
@@ -95,7 +96,7 @@ struct KeyEdges {
 // Esc-Menü im Spiel: eigene Gestaltung mit den Bausteinen des Originals (Rahmen, Knöpfe); das Esc-Menü des
 // Originals ist nicht gelesen, die Wörter sind eigene.
 
-// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Besitz geordnet (Abbau rückwärts), ein Stück.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Bedeutung geordnet, die Größe zählt nicht.
 class GameShell {
 public:
     GameShell(const Options& opt, const Vfs& vfs) : opt_(opt), vfs_(vfs) {}
@@ -199,6 +200,10 @@ private:
     double game_time_ = 0, cache_time_ = 0;
     bool prev_left_ = false;
     double press_time_ = -1, reorder_ = 0;
+    bool shift_ = false;       // Umschalt in diesem Bild: der Held geht
+    bool walk_press_ = false;  // der laufende Druck hat einen Gang in die Welt befohlen
+    WalkTrace trace_;          // Testskript-Befehl trace
+    int64_t trace_ms_ = 0;
 
     // Mehrspieler (Paket net, app/net_play.h)
     std::unique_ptr<NetPlay> net_;
@@ -742,6 +747,12 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         // Ein Klick während eines Schlags wartet ihn ab (fight.md "The hero's attack").
         return cb.hero().phase == game::HeroFight::Phase::Strike;
     };
+    const game::Gait gait = shift_ ? game::Gait::Walk : game::Gait::Run;
+    auto target = [&](double mx, double my, const game::CellPos& c) {
+        game::WayPoint to;
+        game::click_point(view_, mx, my, c, to.x, to.y);
+        return to;
+    };
     auto click_at = [&](double mx, double my) {
         game::CellPos c;
         const bool have_cell = game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c);
@@ -757,13 +768,17 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             }
             if (combat_click(mx, my)) return true;
             if (!have_cell) return false;
-            const bool ok = interact_->click_cell(c);
+            const game::WayPoint to = target(mx, my, c);
+            const bool ok = interact_->click_cell(c, &to, gait);
+            walk_press_ = ok;
             log_line("Klick %.0f,%.0f -> Zelle %d,%d Ebene %d: %s", mx, my, c.x, c.y, c.floor, ok ? "Weg" : "kein Weg");
             return ok;
         }
         if (combat_click(mx, my)) return true;
         if (!have_cell) return false;
-        const bool ok = g.walk_to_cell(c);
+        const game::WayPoint to = target(mx, my, c);
+        const bool ok = g.walk_to(to.x, to.y, c.floor, gait);
+        walk_press_ = ok;
         log_line("Klick %.0f,%.0f -> Zelle %d,%d Ebene %d: %s", mx, my, c.x, c.y, c.floor, ok ? "Weg" : "kein Weg");
         return ok;
     };
@@ -830,6 +845,12 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             case flow::ScriptStep::Kind::Load:
                 begin_load(int(st.v[0]));
                 break;
+            case flow::ScriptStep::Kind::Trace:
+                if (st.text == "off")
+                    trace_.close();
+                else if (!trace_.open(st.text, st.count > 0 ? int(st.v[0]) : -1))
+                    log_line("trace %s: nicht zu öffnen", st.text.c_str());
+                break;
             default:
                 break;
         }
@@ -879,15 +900,31 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             press_time_ = game_time_;
             reorder_ = 0;
             attack_press_ = false;
+            walk_press_ = false;
             press_on_ui_ = hf.over_ui || hf.click_used;
             if (!press_on_ui_) click_at(in.mouse_x, in.mouse_y);
         } else if (left && !press_on_ui_ && game_time_ - press_time_ > 0.4 &&
-                   !(interact_ && interact_->pending() != interact::ActionKind::None)) {
+                   !(interact_ && (interact_->pending() != interact::ActionKind::None || interact_->blocks_world()))) {
             reorder_ -= dt;
             if (reorder_ <= 0) {
                 reorder_ = 0.1;
-                click_at(in.mouse_x, in.mouse_y);
+                if (attack_press_) {
+                    click_at(in.mouse_x, in.mouse_y);
+                } else if (!s.has_combat() ||
+                           (!s.combat().hero_dead() && s.combat().hero().phase != game::HeroFight::Phase::Strike)) {
+                    // Gehalten: gerade in die Richtung des Zeigers (0x4FB7E0), nicht mehr auf eine Zelle.
+                    const game::WayPoint to = game::held_point(g.hero(), view_.world_x(in.mouse_x) - view_.cam_x,
+                                                               view_.world_y(in.mouse_y) - view_.cam_y);
+                    g.steer(to.x, to.y, gait);
+                }
             }
+        } else if (!left && prev_left_) {
+            // Nach einem kurzen Klick befiehlt das Original beim Loslassen noch einmal, auf den Punkt, den der Zeiger
+            // dann meint (gemessen, S8); eine gehaltene Taste endet dagegen mit dem Loslassen.
+            if (walk_press_ && game_time_ - press_time_ <= 0.4 && in.mouse_x >= 0 && !hf.over_ui)
+                click_at(in.mouse_x, in.mouse_y);
+            else
+                g.release();
         }
         prev_left_ = left;
         if (s.has_combat()) s.combat().set_held(left && attack_press_ && !press_on_ui_);
@@ -932,6 +969,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             view_.cam_y = original_camera_.y;
         }
     }
+    if (trace_.on())
+        trace_.frame(s, trace_ms_, s.has_combat() ? s.combat().hero_pose().weapon_class : 0, view_.cam_x, view_.cam_y);
     if (!draw_) return;  // Zeitraffer
     std::vector<scene::SceneObject> objects;
     const Clock tc;
@@ -1268,6 +1307,8 @@ int GameShell::run() {
             if (sf_.quit) quit_ = true;
         }
         const bool manual = !script_ || script_input_;
+        shift_ = sf_.shift || (manual && window_->key_down(VK_SHIFT));
+        trace_ms_ = int64_t(flow_ms);
         bool mouse = false;
         if (sf_.pointer) {
             in.mouse_x = sf_.mouse_x;

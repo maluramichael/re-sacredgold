@@ -865,7 +865,7 @@ bool Interaction::stair_target(const game::CellPos& c, game::CellPos& out) const
     return true;
 }
 
-bool Interaction::click_cell(const game::CellPos& c) {
+bool Interaction::click_cell(const game::CellPos& c, const game::WayPoint* point, game::Gait gait) {
     if (window_.open) return false;
     action_ = ActionKind::None;
     // treppe.bin: ein Klick auf eine Zelle vor einer Treppe oder um den Auslöser eines Höhleneingangs schickt
@@ -874,9 +874,11 @@ bool Interaction::click_cell(const game::CellPos& c) {
     game::CellPos to;
     if (stair_target(c, to) || (c.floor <= 0 && stair_target(game::CellPos{c.x, c.y, 0}, to))) {
         goal = to;
+        point = nullptr;  // die gespeicherte Zelle gilt mit ihrer Mitte
         ++stats_.stairs_redirects;
     }
-    return s_.game().walk_to_cell(goal);
+    if (point) return s_.game().walk_to(point->x, point->y, goal.floor, gait);
+    return s_.game().walk_to_cell(goal, gait);
 }
 
 void Interaction::act(ActionKind k, uint32_t target) {
@@ -935,7 +937,7 @@ void Interaction::update(double dt) {
     }
     // Anstehende Handlung.
     if (action_ != ActionKind::None) {
-        const bool walking = h.gait == game::Gait::Run;
+        const bool walking = h.gait != game::Gait::Stand;
         if (action_ == ActionKind::Talk) {
             game::Creature* c = creature(target_);
             if (!c) {

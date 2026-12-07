@@ -61,6 +61,7 @@ int preview_game(const Options& opt, const Vfs& vfs) {
     const game::HeroSetup setup = game::load_hero_setup(vfs, tpl ? std::atoi(tpl) : 1);
     game::HeroConfig cfg;
     cfg.run_speed = setup.run_speed;
+    cfg.walk_speed = setup.walk_speed;
     cfg.clip_rate = setup.clip_rate;
     log_line("Held: Klasse %u, Laufen %u, GameSpeed %.2f, Takt %.0f -> %.0f Einheiten/s, Takt der Bewegung %.3f",
              setup.hero_class, setup.run_table, setup.game_speed, setup.pace, cfg.run_speed, cfg.clip_rate);
@@ -246,7 +247,7 @@ int preview_game(const Options& opt, const Vfs& vfs) {
         // Spiel
         game.update(dt);
         const game::Hero& hero = game.hero();
-        hero_model.set_motion(hero.gait == game::Gait::Run ? run : stand);
+        hero_model.set_motion(hero.gait != game::Gait::Stand ? run : stand);
         hero_model.pose(float(hero.clip_time));
         const double foot_x = game::units_to_px_x(hero.x, hero.y), foot_y = game::units_to_px_y(hero.x, hero.y);
         const double height = game.hero_height();

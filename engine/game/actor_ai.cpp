@@ -16,6 +16,8 @@ constexpr double kAwakeX = 1500.0;  // wach bis 1.500 entlang x und 1.000 entlan
 constexpr double kAwakeY = 1000.0;
 constexpr double kLookRange = 1875.0;  // Reichweite des Umsehens
 constexpr double kPi = 3.14159265358979323846;
+constexpr double kSearchAgain = 2.5;   // Skriptweg einer Kreatur wieder suchen (0x4F5EF3, Spieler: 0,5)
+constexpr double kFirstPoint = 100.0;  // ... und nach dem ersten Punkt (0x4F5F6A)
 
 bool is_hostile_mode(const Creature& c) {
     return c.hostile || (c.flags & 1u) != 0;
@@ -54,41 +56,33 @@ bool CreatureBrain::order_walk(Creature& c, double ux, double uy, Stride stride,
     const CellPos start{c.cell_x(), c.cell_y(), c.floor};
     const CellPos goal{unit_to_cell(ux), unit_to_cell(uy), -1};
     std::vector<CellPos> cells;
+    std::vector<WayPoint> way;
+    std::vector<int> floors;
     if (goal.x == start.x && goal.y == start.y) {
-        cells.push_back(CellPos{start.x, start.y, start.floor});
-    } else if (!straight_line(terrain_, start, goal, &cells) || cells.empty()) {
-        cells.clear();
-        if (search) {
-            // Skriptbefehle (NPC_Goto) suchen einen Weg wie der Held (path.h).
-            const Path p = find_path(terrain_, start, goal);
-            if (p.found && !p.cells.empty()) {
-                cells = p.cells;
-                if (p.partial || p.leg) {
-                    ux = cell_center_units(p.goal.x);
-                    uy = cell_center_units(p.goal.y);
-                }
-            }
-        }
-        if (cells.empty()) {
-            ++stats_.blocked;
-            return false;
+        way.push_back(WayPoint{ux, uy});
+        floors.push_back(start.floor);
+    } else if (search) {
+        PathOptions opt;
+        opt.exe_search = exe_search_;
+        if (opt.exe_search) opt.radius = path_radius(c.type);
+        const Path p = find_path(terrain_, start, goal, opt);
+        bool cut = false;
+        // Ein Weg der Kreaturen läuft ganz ab, also ohne die Grenze von 12 Punkten.
+        if (p.found) way_points(p, start, ux, uy, opt.exe_search, way, &floors, cut, false);
+    } else if (straight_line(terrain_, start, goal, &cells) && !cells.empty()) {
+        for (size_t i = 0; i < cells.size(); ++i) {
+            const bool last = i + 1 == cells.size();
+            way.push_back(last ? WayPoint{ux, uy}
+                               : WayPoint{cell_center_units(cells[i].x), cell_center_units(cells[i].y)});
+            floors.push_back(cells[i].floor);
         }
     }
-    // Wegpunkte wie beim Helden (docs/re/movement.md "The way's points"): Zellmitten, die Zielzelle ihr Punkt.
-    c.way.clear();
-    c.way_floor.clear();
-    for (size_t i = 0; i < cells.size(); ++i) {
-        WayPoint p;
-        if (i + 1 == cells.size()) {
-            p.x = ux;
-            p.y = uy;
-        } else {
-            p.x = cell_center_units(cells[i].x);
-            p.y = cell_center_units(cells[i].y);
-        }
-        c.way.push_back(p);
-        c.way_floor.push_back(cells[i].floor);
+    if (way.empty()) {
+        ++stats_.blocked;
+        return false;
     }
+    c.way = std::move(way);
+    c.way_floor = std::move(floors);
     c.next = 0;
     if (c.stride != stride) c.clip_time = 0;
     c.stride = stride;
@@ -96,14 +90,51 @@ bool CreatureBrain::order_walk(Creature& c, double ux, double uy, Stride stride,
     return true;
 }
 
+bool CreatureBrain::script_walk(Creature& c, bool straight) {
+    if (!sector_loaded(c.x, c.y) || !sector_loaded(c.goto_x, c.goto_y)) return false;
+    const CellPos start{c.cell_x(), c.cell_y(), c.floor};
+    const CellPos goal{unit_to_cell(c.goto_x), unit_to_cell(c.goto_y), c.goto_floor};
+    PathOptions opt;
+    opt.exe_search = true;
+    opt.try_straight = straight;
+    opt.radius = path_radius(c.type);
+    const Path p = find_path(terrain_, start, goal, opt);
+    std::vector<WayPoint> way;
+    std::vector<int> floors;
+    bool cut = false;
+    if (p.found) way_points(p, start, c.goto_x, c.goto_y, true, way, &floors, cut, false);
+    if (way.empty()) {
+        ++stats_.blocked;
+        c.way.clear();
+        c.way_floor.clear();
+        c.next = 0;
+        return false;
+    }
+    if (!way_reaches(p, c.goto_x, c.goto_y)) {
+        c.goto_x = cell_center_units(p.goal.x);
+        c.goto_y = cell_center_units(p.goal.y);
+    }
+    c.way = std::move(way);
+    c.way_floor = std::move(floors);
+    c.next = 0;
+    c.searched = !p.straight && c.way.size() >= 2;
+    c.search_x = c.x;
+    c.search_y = c.y;
+    c.search_age = 0;
+    if (c.stride != Stride::Walk) c.clip_time = 0;
+    c.stride = Stride::Walk;
+    ++stats_.walks;
+    return true;
+}
+
 void CreatureBrain::move(Creature& c, double dt) {
-    const double rate = types_.clip_rate();
+    const double rate = types_.clip_rate(), stand_rate = types_.game_speed();
     if (!c.moving()) {
         if (c.stride != Stride::Stand) {
             c.stride = Stride::Stand;
             c.clip_time = 0;
         }
-        c.clip_time += dt * rate;
+        c.clip_time += dt * stand_rate;
         return;
     }
     const double speed = c.stride == Stride::Run ? types_.run_speed(c.type) : types_.walk_speed(c.type);
@@ -117,16 +148,34 @@ void CreatureBrain::move(Creature& c, double dt) {
             c.dir_x = dx / d;
             c.dir_y = dy / d;
         }
-        if (d <= left) {
-            c.x = p.x;
-            c.y = p.y;
-            c.floor = c.way_floor[c.next];
+        double nx = p.x, ny = p.y;
+        const bool reached = d <= left;
+        if (reached) {
             left -= d;
-            ++c.next;
         } else {
-            c.x += dx / d * left;
-            c.y += dy / d * left;
+            nx = c.x + dx / d * left;
+            ny = c.y + dy / d * left;
             left = 0;
+        }
+        const int cx = unit_to_cell(nx), cy = unit_to_cell(ny);
+        const bool new_cell = cx != c.cell_x() || cy != c.cell_y();
+        if (new_cell && !terrain_.walkable(cx, cy, c.floor)) {
+            c.next = c.way.size();  // der Gang endet an der geschlossenen Zelle
+            break;
+        }
+        c.x = nx;
+        c.y = ny;
+        if (reached) ++c.next;
+        if (new_cell) {
+            const LevelChange lc = terrain_.enter_cell(cx, cy, c.floor, c.on_stairs);
+            if (lc.changed) {
+                c.floor = lc.floor;
+                if (lc.dx || lc.dy) {
+                    c.x += lc.dx * kCellUnits;
+                    c.y += lc.dy * kCellUnits;
+                    c.next = c.way.size();
+                }
+            }
         }
     }
     if (!c.moving()) {
@@ -242,17 +291,26 @@ void CreatureBrain::update(Population& pop, const Hero& hero, double dt) {
     if (tick) ++stats_.ticks;
     for (Creature& c : pop.creatures()) {
         if (c.gone) continue;
-        if (c.moving()) {
-            if (!sector_loaded(c.x, c.y)) continue;  // fern und entladen: friert ein
-            move(c, dt);
-        } else {
-            move(c, dt);
-        }
+        if (c.moving() && !sector_loaded(c.x, c.y)) continue;  // fern und entladen: friert ein
+        move(c, dt);
+        if (c.scripted) c.search_age += dt;
         if (!tick) continue;
         if (c.scripted && !c.moving()) c.scripted = false;
         if (c.goto_pending && !c.moving() && sector_loaded(c.x, c.y) && sector_loaded(c.goto_x, c.goto_y)) {
             c.goto_pending = false;
-            c.scripted = order_walk(c, c.goto_x, c.goto_y, Stride::Walk, true);
+            c.scripted = script_walk(c, true);
+        } else if (c.scripted && c.moving() && sector_loaded(c.x, c.y)) {
+            bool again = c.search_age >= kSearchAgain;
+            if (c.searched && c.next == 1) {
+                const double fx = c.way[0].x - c.search_x, fy = c.way[0].y - c.search_y;
+                again = again || fx * fx + fy * fy < kFirstPoint * kFirstPoint;
+            }
+            if (again) {
+                // Unterwegs gilt das Ziel auf der Ebene, auf der die Kreatur jetzt steht (die Novizin der ersten
+                // Szene bleibt so hinter der Tür auf Stockwerk 1 stehen, wie im Original).
+                c.goto_floor = c.floor;
+                c.scripted = script_walk(c, !c.searched);
+            }
         }
         if (c.scripted || c.fighting) continue;  // Kampf (game/combat.h) entscheidet selbst
         const double ax = std::fabs(c.x - hero.x), ay = std::fabs(c.y - hero.y);

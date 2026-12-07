@@ -1,0 +1,235 @@
+// Laufen (S8) gegen das Original: Wege, Orte, Zeiten und Tempo, wie sie tools/oracle/walk.pl im Speicher von
+// Sacred.exe 2.28 gemessen hat (Lauf s8-walk, 07.12.2026; docs/module-game.md "Laufen gegen das Original"). Die
+// Seraphim mit der Wegsuche der Exe, feste Schritte von 1/60 s.
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "assets/vfs.h"
+#include "check.h"
+#include "game/game.h"
+#include "game/path.h"
+#include "game/start.h"
+#include "game/terrain.h"
+
+using namespace sacred;
+using sacred::test::check;
+
+namespace {
+
+std::string fmt(const char* f, ...) {
+    char buf[512];
+    va_list ap;
+    va_start(ap, f);
+    std::vsnprintf(buf, sizeof(buf), f, ap);
+    va_end(ap);
+    return buf;
+}
+
+constexpr double kStep = 1.0 / 60.0;
+
+struct Walker {
+    Vfs vfs;
+    game::SectorStore store;
+    game::Terrain terrain;
+    game::HeroConfig cfg;
+    game::Game g;
+
+    explicit Walker(const std::string& dir)
+        : vfs(dir, ""), store(vfs), terrain(store), cfg(config(vfs)), g(terrain, cfg) {}
+
+    static game::HeroConfig config(const Vfs& vfs) {
+        const game::HeroSetup s = game::load_hero_setup(vfs, 1);
+        game::HeroConfig c;
+        c.run_speed = s.run_speed;
+        c.walk_speed = s.walk_speed;
+        c.clip_rate = s.clip_rate;
+        c.stand_rate = s.game_speed;
+        c.exe_path_search = true;
+        return c;
+    }
+    // Held an eine Lage in Welteinheiten stellen (wie aus dem Speicher des Originals gelesen).
+    void at(double ux, double uy, int floor) {
+        g.place_hero(game::CellPos{game::unit_to_cell(ux), game::unit_to_cell(uy), floor});
+        game::Hero h = g.hero();
+        h.x = h.walk_x = ux;
+        h.y = h.walk_y = uy;
+        g.restore(h, g.building_states());
+    }
+    // Läuft, bis der Held steht; Rückgabe Sekunden.
+    double run(double limit = 20) {
+        double t = 0;
+        while (g.hero().gait != game::Gait::Stand && t < limit) {
+            g.update(kStep);
+            t += kStep;
+        }
+        return t;
+    }
+};
+
+std::string cells_of(const std::vector<game::CellPos>& cells, size_t n) {
+    std::string r;
+    for (size_t i = 0; i < cells.size() && i < n; ++i) r += fmt("%s%d,%d", i ? " " : "", cells[i].x, cells[i].y);
+    return r;
+}
+
+double off(const game::Hero& h, double x, double y) {
+    return std::hypot(h.x - x, h.y - y);
+}
+
+}  // namespace
+
+SACRED_TEST_DATA(walk_ways_of_the_original) {
+    Walker w(game_dir);
+    game::PathOptions opt;
+    opt.exe_search = true;
+    // Um den Zaun östlich des Platzes (Lauf g1): Wegpunkte der Exe beim Befehl.
+    const game::Path fence = game::find_path(w.terrain, {3261, 2531, 0}, {3259, 2536, 0}, opt);
+    const std::string g1 =
+        "3260,2531 3259,2531 3258,2531 3257,2530 3256,2530 3255,2530 3255,2531 3255,2532 3256,2532 3256,2533 "
+        "3257,2533 3257,2534";
+    check(fence.found && cells_of(fence.cells, 12) == g1, "Weg um den Zaun: " + cells_of(fence.cells, 12));
+    // Aus der Kapelle durch die Tür nach Osten (Lauf e1).
+    const game::Path out = game::find_path(w.terrain, {3238, 2511, 1}, {3246, 2510, 0}, opt);
+    const std::string e1 =
+        "3238,2512 3238,2513 3238,2514 3238,2515 3238,2516 3238,2517 3238,2518 3238,2519 3238,2520 3239,2520 "
+        "3240,2521 3241,2522 3241,2523 3242,2523 3243,2523 3244,2523 3244,2522 3244,2521 3245,2520 3246,2519";
+    check(out.found && cells_of(out.cells, 20) == e1, "Weg aus der Kapelle: " + cells_of(out.cells, 20));
+    // Die erneuten Suchen unterwegs prüfen die gerade Linie nicht mehr und führen trotzdem weiter nach Süden; von
+    // keiner Zelle am Altar aus darf der Held im Kreis laufen.
+    for (int x : {3236, 3238, 3239}) {
+        Walker c(game_dir);
+        c.at(game::cell_center_units(x), game::cell_center_units(2511), 1);
+        const bool ok = c.g.walk_to(game::cell_center_units(3246), game::cell_center_units(2510), 0);
+        const double t = c.run(30);
+        check(ok && t < 15 && c.g.hero().floor == 0 && off(c.g.hero(), 174225, 134727) < 1,
+              fmt("von %d,2511 aus der Kapelle: %.2f s, %.0f,%.0f", x, t, c.g.hero().x, c.g.hero().y));
+    }
+    // Punkte vor einem Schrägschritt um 14 in dessen Richtung (0x9556E0), im Speicher 3239,75 / 2520,76.
+    std::vector<game::WayPoint> way;
+    bool cut = false;
+    game::way_points(out, {3238, 2511, 1}, game::cell_center_units(3246), game::cell_center_units(2510), true, way,
+                     nullptr, cut);
+    check(cut && way.size() == 12, fmt("Weg bei 12 Punkten abgeschnitten: %zu", way.size()));
+    check(way.size() == 12 && way[9].x == std::floor(game::cell_center_units(3239)) + 14 &&
+              way[9].y == std::floor(game::cell_center_units(2520)) + 14,
+          fmt("Punkt vor dem Schrägschritt versetzt: %.0f,%.0f", way.size() > 9 ? way[9].x : 0.0,
+              way.size() > 9 ? way[9].y : 0.0));
+    // Die erneute Suche (Linie scheitert beim ersten Schritt) markiert eine geschlossene Zelle als offen: das 5 x 5
+    // um den Läufer prüft um die weitergelaufenen Schritte versetzt. Das Original lief so in den Zaun.
+    opt.try_straight = false;
+    const game::Path again = game::find_path(w.terrain, {3257, 2530, 0}, {3259, 2536, 0}, opt);
+    check(!w.terrain.walkable(3256, 2531, 0) && !again.cells.empty() && again.cells[0].x == 3256 &&
+              again.cells[0].y == 2531,
+          "erneute Suche wie im Original durch die geschlossene Zelle 3256,2531: " + cells_of(again.cells, 6));
+}
+
+SACRED_TEST_DATA(walk_times_and_places) {
+    Walker w(game_dir);
+    check(w.cfg.run_speed == 296 && w.cfg.walk_speed == 115,
+          fmt("Tempo wie im Speicher (+0x375): Laufen %.0f, Gehen %.0f", w.cfg.run_speed, w.cfg.walk_speed));
+    // Gerader Klick auf dem Platz (f1): 0,96 s bis zum angeklickten Punkt, nicht zur Mitte der Zelle.
+    w.at(174171, 135586, 0);
+    check(w.g.walk_to(173983, 135805, 0) && w.g.last_path().straight, "gerader Weg");
+    double t = w.run();
+    check(off(w.g.hero(), 173983, 135805) < 0.5 && std::fabs(t - 288.6 / 296) < 0.04,
+          fmt("angekommen nach %.2f s bei %.0f,%.0f", t, w.g.hero().x, w.g.hero().y));
+    // Dann die Gangbewegung noch am Ort, dann blendet das Stehen ein.
+    check(w.g.hero().anim == game::Gait::Run, "angekommen: die Laufbewegung läuft noch");
+    for (int i = 0; i < 8; ++i) w.g.update(kStep);
+    check(w.g.hero().anim == game::Gait::Stand && w.g.hero().blend_weight() < 1, "dann blendet das Stehen ein");
+    for (int i = 0; i < 12; ++i) w.g.update(kStep);
+    check(w.g.hero().blend_weight() == 1.0, "Überblendung zu Ende");
+    // Gehen mit Umschalt (f2): 115 Einheiten je Sekunde.
+    check(w.g.walk_to(174188, 135679, 0, game::Gait::Walk), "Gehen");
+    t = w.run();
+    check(off(w.g.hero(), 174188, 135679) < 0.5 && std::fabs(t - 240.7 / 115) < 0.05,
+          fmt("gegangen in %.2f s bei %.0f,%.0f", t, w.g.hero().x, w.g.hero().y));
+    // Am Zaun (g1): das Original läuft nach rund 1 s bei 174791,135839 gegen die Zelle 3256,2531 und bleibt stehen.
+    // Ob die erneute Suche durch sie führt, hängt wie dort an der genauen Lage; hier der Befehl von dem Punkt aus, an
+    // dem das Original zum letzten Mal fündig wurde (174827,135820). Er bleibt an der Zelle hängen, und die Suche von
+    // dort findet keinen Weg mehr.
+    w.at(174827, 135820, 0);
+    check(w.g.walk_to(game::cell_center_units(3259), game::cell_center_units(2536), 0), "Weg um den Zaun");
+    t = w.run();
+    check(off(w.g.hero(), 174791, 135839) < 8 && t < 1.0,
+          fmt("am Zaun stehen geblieben nach %.2f s bei %.0f,%.0f (Original 174791,135839)", t, w.g.hero().x,
+              w.g.hero().y));
+}
+
+SACRED_TEST_DATA(walk_held_button) {
+    Walker w(game_dir);
+    // Gehalten (h1): gerade auf den Zeiger zu, höchstens eine Sekunde weit; beim Loslassen bleibt er stehen.
+    w.at(174171, 135586, 0);
+    const double tx = 174171 - 2000, ty = 135586 + 1400;
+    for (int i = 0; i < 60; ++i) {
+        if (i % 6 == 0) w.g.steer(tx, ty);
+        w.g.update(kStep);
+    }
+    const game::Hero h = w.g.hero();
+    check(h.gait == game::Gait::Run && h.direct, "gehalten läuft er weiter");
+    // Zeiger bei 800,600 (f3): im Speicher läuft das Ziel mit der Steigung 1/7 voraus, nicht auf den Bodenpunkt zu.
+    const game::WayPoint to = game::held_point(h, 800 - 512, 600 - 384);
+    check(to.x - h.x == 504 && to.y - h.y == 72,
+          fmt("Richtung der gehaltenen Taste: %.0f,%.0f", to.x - h.x, to.y - h.y));
+    check(!h.way.empty() && std::hypot(h.way[0].x - h.x, h.way[0].y - h.y) <= 297,
+          "das Ziel liegt höchstens eine Sekunde voraus");
+    const double x = h.x, y = h.y;
+    w.g.release();
+    for (int i = 0; i < 30; ++i) w.g.update(kStep);
+    check(w.g.hero().gait == game::Gait::Stand && w.g.hero().x == x && w.g.hero().y == y,
+          "losgelassen bleibt er sofort stehen");
+}
+
+// Die beiden gehaltenen Läufe des Orakels vom selben Punkt aus: erst der Befehl des Klicks, nach 0,4 s je Takt in die
+// Richtung des Zeigers, dann loslassen.
+SACRED_TEST_DATA(walk_held_like_the_original) {
+    struct Run {
+        const char* name;
+        double x, y;     // Start
+        double tx, ty;   // Ziel des ersten Befehls
+        double sx, sy;   // Zeiger gegen die Bildmitte
+        double seconds;  // Taste unten
+        double end_x, end_y;
+    };
+    const Run runs[] = {{"f3", 174188, 135679, 174601, 135747, 288, 216, 3.0, 175009, 135852},
+                        {"h1", 174791, 135839, 174762, 135961, -312, 36, 4.1, 173845, 136395}};
+    for (const Run& r : runs) {
+        Walker w(game_dir);
+        w.at(r.x, r.y, 0);
+        check(w.g.walk_to(r.tx, r.ty, 0), std::string(r.name) + ": Klick");
+        for (int i = 0; i * kStep < r.seconds; ++i) {
+            if (i * kStep > 0.4 && i % 6 == 0) {
+                const game::WayPoint to = game::held_point(w.g.hero(), r.sx, r.sy);
+                w.g.steer(to.x, to.y);
+            }
+            w.g.update(kStep);
+        }
+        w.g.release();
+        check(off(w.g.hero(), r.end_x, r.end_y) < 60 && w.g.hero().gait == game::Gait::Stand,
+              fmt("%s endet bei %.0f,%.0f (Original %.0f,%.0f)", r.name, w.g.hero().x, w.g.hero().y, r.end_x, r.end_y));
+    }
+}
+
+SACRED_TEST_DATA(walk_deterministic) {
+    // Gleiche Eingaben, gleiche Orte in jedem Schritt (S8 "fertig").
+    std::vector<double> first, second;
+    for (std::vector<double>* out : {&first, &second}) {
+        Walker w(game_dir);
+        w.g.place_hero(game::CellPos{3236, 2511, 1});
+        const int orders[4][3] = {{3246, 2510, 0}, {3245, 2526, 0}, {3259, 2536, 0}, {3236, 2513, 1}};
+        for (const auto& o : orders) {
+            w.g.walk_to_cell(game::CellPos{o[0], o[1], o[2]});
+            for (int i = 0; i < 300; ++i) {
+                w.g.update(kStep);
+                out->push_back(w.g.hero().x);
+                out->push_back(w.g.hero().y);
+                out->push_back(w.g.hero().floor);
+            }
+        }
+    }
+    check(first == second && first.size() == 3600, fmt("zweimal dieselbe Spur: %zu Werte", first.size()));
+}

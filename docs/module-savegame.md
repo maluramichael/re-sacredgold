@@ -51,6 +51,7 @@ Danach Abschnitte: Kennung `u32` (vier Buchstaben), Länge `u32`, Nutzlast. Unbe
 | `SCRP` | `Interpreter`: Variablen (Reihenfolge erhalten), Questflags, erledigte Funktionen, DefPos-Tabelle, Dialogtabelle |
 | `HOST` | `GameScriptHost`: Zufallszustand, laufende Herkunft und Sektor, Startposition, Gold und Erfahrung der Skripte, Questlog, Questzustände, SpawnValues je Sektor, MakeGroup-Regeln |
 | `BRAN` | `CreatureBrain`: Zufallszustand und die beiden Takte |
+| `WALK` | Gang des Helden (Stelle auf dem Weg, Ziel, erneute Suche, gehaltene Taste) und je Kreatur mit `NPC_Goto` Ebene und erneute Suche. Kein Pflichtabschnitt (ältere Stände: der gespeicherte Weg läuft ohne erneute Suche weiter) |
 | `SECT` | `SectorRunner`: Mittelsektor, betretene, ausstehende und initialisierte Sektoren (y * 100 + x) |
 | `MUSI` | letztes `PlayMusic` (`GameScriptHost::music`): Name (str), Kennung (u32); leer: keine. Kein Pflichtabschnitt. Der Ton liest ihn nicht mehr: das Original speichert keinen Tonzustand und setzt den Tonmanager beim Laden zurück (`0x61B89C`, `module-audio.md` "Gebietsmusik") |
 

@@ -178,6 +178,8 @@ void GameScriptHost::npc_goto(const std::string& who, const ScriptPosition& to, 
     c->goto_pending = true;
     c->goto_x = to.world_point ? std::fabs(double(to.x)) : cell_center_units(to.x);
     c->goto_y = to.world_point ? std::fabs(double(to.y)) : cell_center_units(to.y);
+    // Ebene 0 meint die der Kreatur, wenn der Datensatz läuft (0x49E210).
+    c->goto_floor = to.layer > 0 ? to.layer : c->floor;
 }
 
 void GameScriptHost::give_experience(int32_t amount, const CallContext&) {

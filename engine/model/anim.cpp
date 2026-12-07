@@ -134,4 +134,30 @@ void pose_world(const std::vector<GrnBone>& skeleton, const GrnAnimation* anim, 
     }
 }
 
+void blend_world(const std::vector<GrnBone>& skeleton, const PoseSource& from, const PoseSource& to, float weight,
+                 float scale, std::vector<Mat34>& world) {
+    world.resize(skeleton.size());
+    const float w = std::clamp(weight, 0.0f, 1.0f);
+    auto sample = [](const GrnBone& bone, size_t b, const PoseSource& src) {
+        BoneTransform tf{bone.translation, bone.rotation, bone.scale_shear};
+        if (src.anim && src.binding && b < src.binding->track_for_bone.size() && src.binding->track_for_bone[b] >= 0)
+            tf = sample_track(src.anim->tracks[size_t(src.binding->track_for_bone[b])], src.time, tf);
+        return tf;
+    };
+    for (size_t b = 0; b < skeleton.size(); ++b) {
+        const GrnBone& bone = skeleton[b];
+        const BoneTransform a = sample(bone, b, from);
+        BoneTransform tf = sample(bone, b, to);
+        tf.translation = a.translation * (1 - w) + tf.translation * w;
+        const Quat &p = a.rotation, &q = tf.rotation;
+        // Kürzerer Weg zwischen den Drehungen.
+        const float sign = dot(p, q) < 0 ? -1.0f : 1.0f;
+        tf.rotation = normalize(Quat{p.x * (1 - w) * sign + q.x * w, p.y * (1 - w) * sign + q.y * w,
+                                     p.z * (1 - w) * sign + q.z * w, p.w * (1 - w) * sign + q.w * w});
+        for (int i = 0; i < 9; ++i) tf.scale_shear.m[i] = a.scale_shear.m[i] * (1 - w) + tf.scale_shear.m[i] * w;
+        const Mat34 local = compose_trs(tf.translation * scale, tf.rotation, tf.scale_shear);
+        world[b] = b == 0 ? local : world[bone.parent] * local;
+    }
+}
+
 }  // namespace sacred

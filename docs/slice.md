@@ -22,6 +22,8 @@ Ohne `Settings.cfg` läuft das Spiel mit seinen Vorgaben und zeichnet in 16 Bit 
 
 Er legt `p06-traum`, `p09-kapelle`, `p10-ruhe`, `p11-gelaufen` und `p12-draussen` ab; `sacred_test` prüft `p09-kapelle` (`scene_chapel_vs_oracle`).
 
+**Gang messen** (07.12.2026, S8): `tools/oracle/scenarios/s8-live.txt` bringt das Spiel in die Kapelle und lässt es stehen (das Intro läuft ganz, ein Überspringen ließ den Film unter Wine hängen). Dann fährt `tools/oracle/walk.pl` Klicks, gehaltene Taste und Umschalt und protokolliert Held, Novizin, Wegpunkte, Kamera und Zellbytes in einem Prozess mit einer Uhr: `docker exec --privileged -u 0 -e DISPLAY=:1 sg-oracle perl /out/walk.pl /out/<befehle>.txt /out/<protokoll>.txt` (Skript vorher nach `~/<oracle_dir>/runs/<name>/` kopieren). Gegenstück in der Engine: `tools/play/s8-laufen.txt` mit dem Befehl `trace`.
+
 **Speicher lesen** (06.12.2026): bei einem stehenden Lauf (`live`) liest `docker exec --privileged -u 0 sg-oracle perl <skript> <pid>` aus `/proc/<pid>/mem`; ohne `--privileged` verweigert der Kern den Zugriff. Gefunden: Weltansicht über ihre vtable `0x8920F8` (Punkt `+0x14`, `+0x18`), Objekte über ihre Lage (`+0x1C`, `+0x20`, Stockwerk `+0x2C`, Höhe `+0xF0`).
 
 Ein Lauf: `pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/slice1.txt`, Dauer rund 5 min (die Filme laufen ganz). Ergebnis: `pNN-*.png` und `log.txt` (Millisekunden seit dem Start von `Sacred.exe` je Befehl).

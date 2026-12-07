@@ -1,0 +1,22 @@
+# S8 (docs/plan.md): neues Spiel wie slice1.txt bis in die Kapelle, das Intro läuft ganz (ein Überspringen ließ den Film unter Wine hängen), dann bleibt das
+# Spiel stehen. Gefahren und gemessen wird es von außen mit tools/oracle/walk.pl (docker exec, docs/slice.md). Der
+# Container endet nach 40 min von selbst. Mit -Settings .local/game/__support/app/Settings.cfg starten.
+move 1000 600
+wait 55
+shot p02-menu
+click 512 288
+wait 3
+click 215 380
+wait 2
+click 600 714
+wait 175
+shot p06-traum
+# "OK" (The Dream), dann "No more Tips": danach liegen keine Fenster mehr im Weg.
+click 370 625
+wait 3
+click 628 462
+wait 3
+move 1000 600
+wait 2
+shot p09-kapelle
+wait 2400

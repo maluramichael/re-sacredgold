@@ -177,8 +177,8 @@ SACRED_TEST_DATA(game_start) {
           fmt("Startskript der Seraphim: StartPosition (%d, %d, Ebene %d) in %.2f s", s.x, s.y, s.floor, s.seconds));
     const game::HeroSetup h = game::load_hero_setup(vfs, 1);
     check(h.ok && h.hero_class == 1 && h.run_table == 180 && std::fabs(h.game_speed - 1.25) < 1e-6 &&
-              h.run_speed == 297.0 && std::fabs(h.clip_rate - 1.65) < 1e-9,
-          fmt("Hero01.ptx: Klasse %u, Laufen %u, GameSpeed %.2f -> %.0f Einheiten/s (Original gemessen 294), Takt "
+              h.run_speed == 296.0 && h.walk_speed == 115.0 && std::fabs(h.clip_rate - 1.65) < 1e-9,
+          fmt("Hero01.ptx: Klasse %u, Laufen %u, GameSpeed %.2f -> %.0f Einheiten/s (Original: 296), Takt "
               "%.3f",
               h.hero_class, h.run_table, h.game_speed, h.run_speed, h.clip_rate));
 }

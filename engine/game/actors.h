@@ -62,8 +62,8 @@ public:
     // Takt 130 (docs/re/movement.md "The speed": 130 für jede Kreatur außer Pferden und Waldelfe; die Ausnahmen
     // sind hier nicht nachgebaut, vermutet ausreichend für Umherlaufen).
     static constexpr double kPace = 130.0;
-    double walk_speed(int32_t type) { return double(get(type).speed_walk) * game_speed_ * kPace / 100.0; }
-    double run_speed(int32_t type) { return double(get(type).speed_run) * game_speed_ * kPace / 100.0; }
+    double walk_speed(int32_t type) { return move_speed(get(type).speed_walk, game_speed_, int(kPace)); }
+    double run_speed(int32_t type) { return move_speed(get(type).speed_run, game_speed_, int(kPace)); }
     double clip_rate() const { return game_speed_ * kPace / 100.0; }
 
 private:
@@ -83,7 +83,7 @@ uint32_t fill_animal_flags(int32_t type);
 // Bewegungsart wie beim Helden (game.h), hier mit Gehen.
 enum class Stride : uint8_t { Stand = 0, Walk = 1, Run = 2 };
 
-// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Bedeutung geordnet, wenige hundert Stück.
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Bedeutung geordnet, die Größe zählt nicht.
 struct Creature {
     uint32_t id = 0;
     std::string name;  // 01 des CreateNPC ("res:<n>"), leer bei Füllungen
@@ -110,13 +110,18 @@ struct Creature {
     std::vector<WayPoint> way;
     std::vector<int> way_floor;  // Ebene nach dem Erreichen des Wegpunkts
     size_t next = 0;
-    double clip_time = 0;   // Zeit in der laufenden Bewegung (schon mit Takt)
-    double clip_phase = 0;  // Versatz, damit gleiche Kreaturen nicht im Gleichschritt stehen
-    double timer = 0;       // eigener Wecker (docs/re/ai.md "Dormant and awake")
+    bool on_stairs = false;  // wie Flag 0x100: eine Treppe wechselt nur beim Betreten von außerhalb
+    double clip_time = 0;    // Zeit in der laufenden Bewegung (schon mit Takt)
+    double clip_phase = 0;   // Versatz, damit gleiche Kreaturen nicht im Gleichschritt stehen
+    double timer = 0;        // eigener Wecker (docs/re/ai.md "Dormant and awake")
     bool awake = false;
     // NPC_Goto, solange der Zielsektor nicht geladen ist: wird nachgeholt (Skripte laufen schon beim Laden).
     bool goto_pending = false;
     double goto_x = 0, goto_y = 0;
+    int goto_floor = -1;  // Ebene des NPC_Goto: die des Befehls, bei 0 die der Kreatur beim Befehl (0x49E210)
+    // Skriptweg wird wieder gesucht (0x4F4770): seit wann, von wo, ob er gesucht (nicht gerade) war.
+    double search_age = 0, search_x = 0, search_y = 0;
+    bool searched = false;
     bool scripted = false;  // läuft einen Skriptweg: eigene Entscheidungen ruhen bis zum Ziel
     bool fighting = false;  // im Kampf oder tot (game/combat.h): Entscheidungen der KI ruhen, der Kampf führt
 

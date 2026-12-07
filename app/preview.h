@@ -33,4 +33,4 @@ struct PreviewRegistrar {
 
 }  // namespace sacred
 
-#define SACRED_PREVIEW(name, help, fn) static ::sacred::PreviewRegistrar fn##_preview_registrar(name, help, &fn)
+#define SACRED_PREVIEW(name, help, fn) static ::sacred::PreviewRegistrar fn##_preview_registrar(name, help, &(fn))

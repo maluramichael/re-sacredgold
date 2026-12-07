@@ -1121,12 +1121,13 @@ void Combat::footsteps(double dt) {
     // Stein 5, Holz 7 ...), zu den Fußzeitpunkten der Laufbewegung. Boden: draußen Gras, in Stockwerken Holz
     // (vermutet, die Bodenart der Zelle ist nicht gelesen).
     const Hero& h = s_.game().hero();
-    if (h.gait != Gait::Run || hero_dead()) {
+    if (h.gait == Gait::Stand || hero_dead()) {
         hero_.step_phase = -1;
         return;
     }
     const int32_t ht = int32_t(s_.hero_setup().hero_class);
-    const MotionTiming m = timing(ht, FightMotion::Run, 0, 0);
+    const FightMotion gait = h.gait == Gait::Walk ? FightMotion::Walk : FightMotion::Run;
+    const MotionTiming m = timing(ht, gait, hero_.weapon_class, 0);
     if (m.duration <= 0.01) return;
     const double frac = std::fmod(h.clip_time, m.duration) / m.duration;
     if (hero_.step_phase >= 0) {
