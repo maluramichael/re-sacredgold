@@ -1,0 +1,4 @@
+{
+  "description": "A from-scratch engine for Sacred Gold, the action RPG by Ascaron (2004/2005, Sacred plus the Underworld add-on, patch level 2.28), written in C++17 for Windows XP and modern Windows. It reads the original game data of the GOG release and reimplements the game. It contains no code from the original executable, uses no hooks and loads none of the original DLLs (granny.dll, mss32.dll, tincat2.dll and the rest stay unused). On top of the original it gets an installer, a modern resolution mode (any resolution, widescreen, 4K) and mod support.",
+  "discord": "https://discord.gg/uquETQfWzK"
+}
