@@ -17,3 +17,6 @@ __pycache__/
 serials.txt
 _extern/
 .claude/worktrees/
+
+# graphify (lokaler Wissensgraph, per Hook aktuell)
+graphify-out/
