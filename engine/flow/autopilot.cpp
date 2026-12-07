@@ -322,7 +322,7 @@ void Autopilot::attack_click(AutopilotView& v, uint32_t enemy) {
     m.op = Micro::Op::Aim;
     m.aim = [&v, enemy](float& x, float& y) {
         float any_x = -1, any_y = -1;
-        // Erst die Mittelachse, dann die ganze Figur: Beuteschilder können die Mitte verdecken.
+        // Erst die Mittelachse, dann die ganze Figur.
         for (const float side : {0.5f, 0.25f, 0.75f, 0.1f, 0.9f}) {
             for (const scene::ActorHit& h : v.hits()) {
                 if (h.kind != scene::ActorHit::Creature || h.id != enemy) continue;
@@ -330,7 +330,7 @@ void Autopilot::attack_click(AutopilotView& v, uint32_t enemy) {
                     x = h.x0 + side * (h.x1 - h.x0);
                     y = h.y0 + f * (h.y1 - h.y0);
                     const AutopilotPick k = v.pick(x, y);
-                    if (!k.enemy || k.creature || k.object) continue;  // Ansprechbares und Schilder gehen vor
+                    if (!k.enemy) continue;
                     if (k.enemy == enemy) return true;
                     any_x = x, any_y = y;  // ein anderer Gegner steht davor: der tut es auch
                 }

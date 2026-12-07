@@ -160,9 +160,9 @@ flow::AutopilotPick AutopilotHost::pick(float x, float y) {
     const std::vector<scene::ActorHit>& drawn = (*parts_.actors)->hits();
     game::CellPos c;
     const bool have = game::screen_to_cell(s->terrain(), camera(), x, y, s->game().hero().floor, c);
-    const InteractHover h = parts_.interact_view->pick(*in, *s, drawn, x, y, have ? &c : nullptr);
-    if (h.valid()) (h.kind == scene::ActorHit::Creature ? out.creature : out.object) = h.id;
     out.enemy = parts_.combat_view->pick(*s, drawn, camera(), x, y);
+    const InteractHover h = parts_.interact_view->pick(*in, *s, drawn, x, y, have ? &c : nullptr, out.enemy, false);
+    if (h.valid()) (h.kind == scene::ActorHit::Creature ? out.creature : out.object) = h.id;
     return out;
 }
 

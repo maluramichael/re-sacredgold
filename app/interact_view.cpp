@@ -32,8 +32,9 @@ RectF to_virtual(const Ui& ui, float x0, float y0, float x1, float y1) {
 
 InteractHover InteractView::pick(const interact::Interaction& in, game::GameSession& s,
                                  const std::vector<scene::ActorHit>& hits, float mx, float my,
-                                 const game::CellPos* cell) const {
+                                 const game::CellPos* cell, uint32_t foe, bool items_first) const {
     InteractHover best;
+    if (foe && !items_first) return best;
     auto wanted = [&](const scene::ActorHit& h) {
         if (h.kind == scene::ActorHit::Creature) {
             for (const game::Creature& c : s.population().creatures())
@@ -60,6 +61,7 @@ InteractHover InteractView::pick(const interact::Interaction& in, game::GameSess
     for (auto it = hits.rbegin(); it != hits.rend(); ++it) {
         const scene::ActorHit& h = *it;
         if (mx < h.x0 || mx > h.x1 || my < h.y0 || my > h.y1 || !wanted(h)) continue;
+        if (foe && !(h.kind == scene::ActorHit::Object && in.ground_item(h.id))) continue;
         best.kind = h.kind;
         best.id = h.id;
         best.x0 = h.x0;
@@ -68,7 +70,7 @@ InteractHover InteractView::pick(const interact::Interaction& in, game::GameSess
         best.y1 = h.y1;
         return best;
     }
-    if (!cell) return best;
+    if (foe || !cell) return best;
     for (const scene::ActorHit& h : hits) {
         if (!wanted(h)) continue;
         bool same = false;

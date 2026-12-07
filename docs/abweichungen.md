@@ -26,6 +26,7 @@ Entscheidung(06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, W
 | Hintergrundmodus für Tests | gibt es nicht | minimiert, ohne Ton, nie im Vordergrund | module-gfx |
 | Versionszeile unten rechts im Hauptmenü | "2.28 ASE" | "re-sacredgold" (Entscheidung06.12.2026); im Original-Modus beim Vergleich per Maske ausgenommen | module-ui |
 | Zeitgeber der Skripte | Moment aus dem Kalender mit Monaten zu 30 Tagen, über Monats- und Jahresende laufen sie falsch (OpenSacred) | vollendete Spielminuten seit dem neuen Spiel | module-script |
+| Schilder liegender Gegenstände | nur mit Alt, klickbar erst, wenn sonst nichts getroffen ist | immer sichtbar, Trefferfläche mit dem Rang des Gegenstands (Gegner geht vor, außer mit Alt) | module-interact |
 
 ## 2. Selbst als falsch oder fehlend aufgefallen
 

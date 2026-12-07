@@ -141,3 +141,6 @@ World_CellWalkable 0x636C10 f
 NetScript_SetTimer 0x4982D0 f
 Calendar_AddTimer 0x417710 f
 Calendar_Advance 0x416F00 f
+WorldView_PickObject 0x626C50 f
+g_pick_order 0x95F934 l
+g_pick_order_alt 0x95F944 l

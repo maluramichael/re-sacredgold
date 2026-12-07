@@ -35,15 +35,18 @@ public:
     // Ziel unter dem Bildschirmpunkt: der zuletzt gezeichnete Rahmen, der ihn enthält (vorderstes Modell), nur
     // Kreaturen mit Dialog und benutzbare Objekte; sonst eine solche Kreatur oder ein solches Objekt in der Zelle
     // cell (falls gültig).
+    // Rangfolge der Exe (0x626C50, Tabellen 0x95F934 und 0x95F944): ein Gegner unter dem Zeiger (foe) geht Gegenständen
+    // und allem anderen vor, mit gehaltener Alt-Taste (items_first) gehen die Gegenstände vor ihm. Nichts heißt dann:
+    // der Klick gehört dem Gegner.
     InteractHover pick(const interact::Interaction& in, game::GameSession& s, const std::vector<scene::ActorHit>& hits,
-                       float mx, float my, const game::CellPos* cell) const;
+                       float mx, float my, const game::CellPos* cell, uint32_t foe, bool items_first) const;
     // Klick auf das Ziel; false, wenn es nichts zu tun gab.
     bool click(interact::Interaction& in, const InteractHover& h) const;
 
     // Zeichnet die Überlagerung und bedient das Dialogfenster (Knöpfe). Gibt true zurück, wenn ein Druck auf das
     // Fenster fiel.
     // Liegende Gegenstände tragen ihren Namen am Boden (eigene Festlegung, wie das Original mit gehaltener Alt-Taste);
-    // die Schilder sind zugleich Trefferflächen.
+    // die Schilder sind zugleich Trefferflächen der Gegenstände (Rang wie der Gegenstand selbst).
     bool frame(Ui& ui, interact::Interaction& in, game::GameSession& s, const game::View& view,
                const std::vector<scene::ActorHit>& hits, const InteractHover& hover, const UiInput& input);
     // Bildpunkte des zuletzt Gezeichneten (Autopilot): Mitte des Knopfs (ohne Knöpfe: des Fensters) und Mitte des
