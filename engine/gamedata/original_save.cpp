@@ -14,6 +14,7 @@ namespace {
 // Abschnitte (Kennungen aus cEngine::save 0x619BF0; 0xA0 und 0xA1 sind die gepackten Formen von 0x8E und 0x91).
 constexpr uint32_t kSecName = 0x83;
 constexpr uint32_t kSecEngine = 0x80;
+constexpr uint32_t kSecSectors = 0x81;
 constexpr uint32_t kSecContainers = 0x8D;
 constexpr uint32_t kSecPicture = 0x93;
 constexpr uint32_t kSecCursor = 0x98;
@@ -169,17 +170,97 @@ bool in_world(const OriginalObject& o) {
 }
 
 constexpr uint32_t kCategoryContainer = 4;
+constexpr uint32_t kCategoryDoor = 10;
 constexpr uint32_t kDestroyed = 0x10;  // +0x14: zerstört, steht noch in der Tabelle (0x602D10)
+// +0x14 eines Items: Bits 0x2, 0x200, 0x400 trägt ein getragenes, 0x1 und 0x200 ein vom Skript als Zierde gesetztes;
+// aus einem Behälter geworfen oder abgelegt hat es keins davon (an den Testständen, docs/module-savegame.md).
+constexpr uint32_t kNotLoose = 0x603;
 
-// Die Welt aus den Objekten; wirft bei kaputten Längen.
-OriginalWorld read_world(ByteView objects, const std::map<uint32_t, size_t>& index) {
+// Richtungsvektor +0x70 (0x44FC50) auf Länge 1; seine Länge im Stand ist beliebig.
+void read_direction(ByteView v, size_t m, double& out_x, double& out_y) {
+    const double dx = m + 87 <= v.size ? v.read<float>(m + 79) : 0.0;
+    const double dy = m + 87 <= v.size ? v.read<float>(m + 83) : 0.0;
+    const double len = std::sqrt(dx * dx + dy * dy);
+    if (std::isfinite(len) && len > 1e-6) out_x = dx / len, out_y = dy / len;
+}
+
+// Kreaturstrom wie oben: Plätze bei 435, Seite bei 511 (+0x1F0), Flagwort bei 515, Leben bei 969 und 973.
+OriginalCreature read_creature(ByteView objects, const std::map<uint32_t, size_t>& index, const OriginalObject& o,
+                               size_t m, ByteView c) {
+    OriginalCreature r;
+    r.object = o;
+    r.side = c.read<uint32_t>(511);
+    r.mode = c.read<uint32_t>(515);
+    r.max_health = c.read<int32_t>(969);
+    r.health = c.read<int32_t>(973);
+    read_direction(objects, m, r.dir_x, r.dir_y);
+    for (int slot = 0; slot < 18; ++slot) {  // Platz 18 ist die Verbindung zum Reittier
+        const auto item = index.find(c.read<uint32_t>(435 + 4 * size_t(slot)));
+        if (item != index.end() && item->first != 0) r.equipment.push_back(objects.read<uint32_t>(item->second + 14));
+    }
+    return r;
+}
+
+// Abschnitt 0x81 (cWorld 0x63B580): 0xFACEDEAD, 256 Byte, Auslöser (u32 Zahl, je 20 Byte mit 0xDEAFFEED), 0xDEADC0DE,
+// u32 Länge der Sektortabelle, dann je Sektor in der Reihenfolge seiner Kennung ab 1 (Platz 0 ist leer und fehlt;
+// 0x623240): Flags +0x30, 128 Byte, u32, u32 n, n Sätze zu 76 Byte und nur bei behaltenen Kreaturen 0x01234321, u32
+// Alter, u32 k, k Sätze zu 48 Byte. Dahinter folgt der nächste Teil mit seiner Zahl 8.
+void read_sectors(ByteView v, OriginalWorld& w) {
+    constexpr uint32_t kWorldMarker = 0xFACEDEADu, kTriggerMarker = 0xDEAFFEEDu, kKeptMarker = 0x01234321u;
+    if (v.read<uint32_t>(0) != kWorldMarker) throw std::runtime_error("Abschnitt der Sektoren ohne Marke");
+    size_t p = 4 + 256;
+    const uint32_t triggers = v.read<uint32_t>(p);
+    p += 4;
+    if (triggers > (v.size - p) / 20) throw std::runtime_error("zu viele Auslöser");
+    // Satz (0x4165A0): Marke, u32 +0x00, u16 +0x04 Flags, u16 +0x0A Zustand, u32 +0x06 Objekt, u32 +0x0C Schlüssel.
+    w.trigger_states.reserve(triggers);
+    for (uint32_t i = 0; i < triggers; ++i, p += 20) {
+        if (v.read<uint32_t>(p) != kTriggerMarker) throw std::runtime_error("Auslöser ohne Marke");
+        w.trigger_states.push_back(v.read<uint16_t>(p + 10));
+    }
+    if (v.read<uint32_t>(p) != kBlockMarker) throw std::runtime_error("Sektoren ohne Marke");
+    const uint32_t sectors = v.read<uint32_t>(p + 4);
+    p += 8;
+    if (!sectors || sectors - 1 > (v.size - p) / 140) throw std::runtime_error("zu viele Sektoren");
+    for (uint32_t id = 1; id < sectors; ++id) {
+        const uint32_t flags = v.read<uint32_t>(p);
+        const uint32_t n = v.read<uint32_t>(p + 136);
+        p += 140;
+        if (n > (v.size - p) / 76) throw std::runtime_error("Sektor zu lang");
+        p += 76 * size_t(n);
+        if (p + 12 <= v.size && v.read<uint32_t>(p) == kKeptMarker) {
+            const uint32_t k = v.read<uint32_t>(p + 8);
+            p += 12;
+            if (k > (v.size - p) / 48) throw std::runtime_error("Sektor zu lang");
+            p += 48 * size_t(k);
+        }
+        if (flags & 0x400) w.init_sectors.push_back(id);
+        if (flags & 0x800) w.active_sectors.push_back(id);
+    }
+    if (v.read<uint32_t>(p) != 8) throw std::runtime_error("Sektoren enden an der falschen Stelle");
+}
+
+// Die Welt aus den Objekten und den Sektoren; wirft bei kaputten Längen. hero und controlled bleiben außen vor.
+OriginalWorld read_world(ByteView objects, const std::map<uint32_t, size_t>& index, ByteView sectors, uint32_t hero,
+                         uint32_t controlled) {
     OriginalWorld w;
     for (const auto& [id, m] : index) {
         const OriginalObject o = read_object(objects, m);
         if ((o.flags & kDestroyed) || !in_world(o)) continue;
-        if (o.category == kCategoryContainer) w.containers.push_back(o);
+        if (o.category == kCategoryContainer || o.category == kCategoryDoor) {
+            (o.category == kCategoryDoor ? w.doors : w.containers).push_back(o);
+            continue;
+        }
+        const ByteView c = creature_stream(objects, m);
+        if (!c.empty()) {
+            if (id != hero && id != controlled) w.creatures.push_back(read_creature(objects, index, o, m, c));
+        } else if (!(o.flags & kNotLoose)) {
+            OriginalGroundItem g{o, HeroItem()};
+            if (read_hero_item(objects, m, g.item)) w.ground.push_back(std::move(g));
+        }
     }
-    w.valid = !index.empty();
+    read_sectors(sectors, w);
+    w.valid = true;
     return w;
 }
 
@@ -219,11 +300,7 @@ void read_hero(ByteView file, const AmDirectory& dir, ByteView objects, const st
     const double max_unit = 6400.0 * kUnitsPerCell;  // 100 Sektoren zu 64 Zellen
     if (h.x < 0 || h.y < 0 || h.x >= max_unit || h.y >= max_unit || h.floor > 15)
         throw std::runtime_error("Spielstand: Lage des Helden außerhalb der Welt");
-    // Richtungsvektor +0x70 (0x44FC50), seine Länge ist beliebig.
-    const double dx = at + 87 <= objects.size ? objects.read<float>(at + 79) : 0.0;
-    const double dy = at + 87 <= objects.size ? objects.read<float>(at + 83) : 0.0;
-    const double len = std::sqrt(dx * dx + dy * dy);
-    if (std::isfinite(len) && len > 1e-6) h.dir_x = dx / len, h.dir_y = dy / len;
+    read_direction(objects, at, h.dir_x, h.dir_y);
     // Werte +0x128 bis +0x13F liegen vor dem Rest: +0x12C höchstes Leben, +0x130 Leben.
     h.max_health = c.read<int32_t>(969);
     h.health = c.read<int32_t>(973);
@@ -309,15 +386,45 @@ struct Walk {
     }
 };
 
+// Hinter den Variablen: Tabellen zu 24, 72 und 8, Marke, 0x80 Byte, Tabelle zu 4, dann das Questbuch zu 368 Byte
+// (0x46632F bis 0x466557). Ein Eintrag: +0 Art (3 Hauptquest), +4 Zustand, +8 Quest, +12 zwei Wörter Kompass (das
+// erste -1: auf ein Objekt), +20 x, +24 y, +28 Halbmesser, +32 Titel, +36 zehn Zeilen.
+void read_book(Walk w, OriginalQuestState& q) {
+    for (const size_t record : {size_t(24), size_t(72), size_t(8)}) w.table(record);
+    if (!w.marker()) return;
+    w.skip(0x80);
+    w.table(4);
+    size_t start = 0;
+    const uint32_t n = w.table(368, &start);
+    if (!w.ok) return;
+    for (uint32_t i = 0; i < n; ++i) {
+        const size_t r = start + 368 * size_t(i);
+        OriginalQuestState::BookEntry e;
+        e.state = w.v.read<int32_t>(r + 4);
+        e.quest = w.v.read<int32_t>(r + 8);
+        e.on_object = w.v.read<int32_t>(r + 12) == -1;
+        e.x = w.v.read<int32_t>(r + 20);
+        e.y = w.v.read<int32_t>(r + 24);
+        e.radius = w.v.read<int32_t>(r + 28);
+        e.title = w.v.read<uint32_t>(r + 32) & 0x7FFFFFFFu;
+        for (size_t line = 0; line < 10; ++line)
+            if (const uint32_t key = w.v.read<uint32_t>(r + 36 + 4 * line)) e.lines.push_back(key & 0x7FFFFFFFu);
+        q.book.push_back(std::move(e));
+    }
+    q.book_valid = true;
+}
+
 // Hinter den Regionen (variabel lang): Marke, 0x2000 Byte, Tabelle zu 4, 0xA00 Byte, Dialoge zu 80, DefPos zu 100,
 // Tabellen zu 8, 60 und 88, Marke, Tabelle zu 128, Variablen zu 36 (0x4660AD bis 0x466312).
-bool read_variables(ByteView v, size_t at, std::vector<OriginalQuestState::Variable>& out) {
+bool read_variables(ByteView v, size_t at, OriginalQuestState& q) {
     Walk w{v, at};
     if (!w.marker()) return false;
     w.skip(0x2000);
     w.table(4);
     w.skip(0xA00);
-    for (const size_t record : {size_t(80), size_t(100), size_t(8), size_t(60), size_t(88)}) w.table(record);
+    size_t dialogs = 0;
+    const uint32_t nd = w.table(80, &dialogs);
+    for (const size_t record : {size_t(100), size_t(8), size_t(60), size_t(88)}) w.table(record);
     if (!w.marker()) return false;
     w.table(128);
     size_t start = 0;
@@ -325,8 +432,15 @@ bool read_variables(ByteView v, size_t at, std::vector<OriginalQuestState::Varia
     if (!w.ok) return false;
     for (uint32_t i = 0; i < n; ++i) {
         const size_t r = start + 36 * size_t(i);
-        out.push_back({v.read_string(r, 32), v.read<int32_t>(r + 32)});
+        q.variables.push_back({v.read_string(r, 32), v.read<int32_t>(r + 32)});
     }
+    // Dialog: +4 Name, +0x48 Bild, +0x4C Kreatur (an den Testständen: wie der Dialog der Kreatur in der Sitzung).
+    for (uint32_t i = 0; i < nd; ++i) {
+        const size_t r = dialogs + 80 * size_t(i);
+        if (const uint32_t creature = v.read<uint32_t>(r + 0x4C))
+            q.dialogs.push_back({v.read_string(r + 4, 64), v.read<int32_t>(r + 0x48), creature});
+    }
+    read_book(w, q);
     return true;
 }
 
@@ -348,8 +462,8 @@ OriginalQuestState read_original_quest_state(ByteView v) {
     if (!w.marker() || !w.ok) return q;
     for (size_t p = w.pos; p + 4 <= v.size; ++p) {
         if (v.read<uint32_t>(p) != kQuestMarker) continue;
-        q.variables.clear();
-        if (!read_variables(v, p, q.variables)) continue;
+        q = OriginalQuestState();
+        if (!read_variables(v, p, q)) continue;
         q.valid = true;
         break;
     }
@@ -381,7 +495,9 @@ OriginalSave read_original_save(ByteView file) {
         const std::map<uint32_t, size_t> index = index_objects(objects);
         read_hero(file, dir, objects, index, s);
         try {
-            s.world = read_world(objects, index);
+            const std::vector<uint8_t> engine = section(file, dir, kSecEngine);
+            const std::vector<uint8_t> sectors = section(file, dir, kSecSectors);
+            s.world = read_world(objects, index, view(sectors), s.hero.object_id, view(engine).read<uint32_t>(10));
         } catch (const std::exception& e) {
             s.notes.push_back(std::string("Welt: ") + e.what());
         }

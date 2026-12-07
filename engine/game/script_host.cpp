@@ -670,6 +670,19 @@ void SectorRunner::restore(const RunnerSnapshot& s) {
     init_done_ = std::set<int>(s.init_done.begin(), s.init_done.end());
 }
 
+void SectorRunner::run_init(int sx, int sy) {
+    if (!init_done_.insert(key_of(sx, sy)).second) return;
+    const int f = tree_.vectoren().find_function(function_name(sx, sy, "Init"));
+    if (f <= 0) {
+        ++stats_.missing;
+        return;
+    }
+    host_.begin(Origin::Init, sx, sy);
+    it_.run_function(f);
+    host_.begin(Origin::Script);
+    ++stats_.inits;
+}
+
 int SectorRunner::pump(int max, bool force) {
     int done = 0;
     for (size_t i = 0; i < pending_.size() && (max < 0 || done < max);) {
@@ -682,17 +695,7 @@ int SectorRunner::pump(int max, bool force) {
         if (force) store_.get(sx, sy);
         pending_.erase(pending_.begin() + std::ptrdiff_t(i));
         const script::Vectoren& v = tree_.vectoren();
-        if (!init_done_.count(k)) {
-            init_done_.insert(k);
-            const int f = v.find_function(function_name(sx, sy, "Init"));
-            if (f > 0) {
-                host_.begin(Origin::Init, sx, sy);
-                it_.run_function(f);
-                ++stats_.inits;
-            } else {
-                ++stats_.missing;
-            }
-        }
+        run_init(sx, sy);
         const int f = v.find_function(function_name(sx, sy, "Enter"));
         if (f > 0) {
             // Vor jedem Enter werden die MakeGroup-Regeln geleert (docs/re/spawning.md).

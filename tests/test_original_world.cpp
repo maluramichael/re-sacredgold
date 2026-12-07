@@ -4,6 +4,7 @@
 // und tools/oracle/scenarios/save-world.txt.
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -13,7 +14,9 @@
 #include "core/file.h"
 #include "game/original_load.h"
 #include "game/session.h"
+#include "game/hero_character.h"
 #include "gamedata/original_save.h"
+#include "hud/hero_item_sink.h"
 #include "interact/interact_save.h"
 #include "interact/interaction.h"
 #include "interact/original_world.h"
@@ -67,7 +70,175 @@ const game::WorldObject* object_at(const game::GameSession& s, int32_t type, int
     return nullptr;
 }
 
+size_t count_creatures(const game::GameSession& s, game::Origin origin, int32_t type = -1) {
+    size_t n = 0;
+    for (const game::Creature& c : s.population().creatures())
+        n += !c.gone && c.origin == origin && (type < 0 || c.type == type);
+    return n;
+}
+
+// Lebende Kreatur dieses Typs nahe der Zelle, nullptr ohne.
+const game::Creature* creature_near(const game::GameSession& s, int32_t type, int cx, int cy, int radius = 1) {
+    for (const game::Creature& c : s.population().creatures())
+        if (!c.gone && c.type == type && std::abs(c.cell_x() - cx) <= radius && std::abs(c.cell_y() - cy) <= radius)
+            return &c;
+    return nullptr;
+}
+
 }  // namespace
+
+SACRED_TEST_DATA(original_world_ground) {
+    Vfs vfs(game_dir, "");
+    auto lies = [](const Loaded& l, uint32_t type) -> const interact::GroundItem* {
+        for (const interact::GroundItem& g : l.in->ground_items())
+            if (g.item.type == type) return &g;
+        return nullptr;
+    };
+    {
+        const Loaded l = load(vfs, game_dir, "GAME01.PAK");
+        if (l) check(l.in->ground_items().empty(), "am Spielbeginn liegt nichts");
+    }
+    {
+        // Truhe geöffnet, nichts aufgehoben: Flügel und Rune.
+        const Loaded l = load(vfs, game_dir, "GAME00-boden.PAK");
+        if (!l) return;
+        const interact::GroundItem* wings = lies(l, 2149);
+        check(l.in->ground_items().size() == 2 && wings && lies(l, 5394), "Flügel und Rune am Boden");
+        if (!wings) return;
+        const uint32_t object = wings->object;
+        hud::HeroItemSink sink(*l.s);
+        l.in->set_sink(&sink);
+        check(l.in->use_now(object), "Flügel aufgehoben");
+        bool named = false;
+        for (const auto& [id, i] : l.s->character().inventory().items())
+            named = named || (i.type == 2149 && i.name_key == 0x9797AEA0u);
+        check(named, "mit ihrem Namen");
+        l.in->set_sink(nullptr);
+    }
+    // Trank abgelegt, Fass geöffnet: ein Goldhaufen mit 52, wie das Original nach dem Aufheben zeigte.
+    const Loaded l = load(vfs, game_dir, "GAME00-gold.PAK");
+    if (!l) return;
+    const interact::GroundItem* pile = lies(l, 5132);
+    check(l.in->ground_items().size() == 3 && lies(l, 5171) && lies(l, 5394), "Trank, Rune und Gold");
+    check(pile && pile->item.gold == 52, "52 Gold");
+    if (!pile) return;
+    // Im eigenen Format gespeichert und geladen bleibt es liegen.
+    const std::vector<uint8_t> own = interact::save_game(*l.s, *l.in);
+    std::string error;
+    check(interact::load_game(*l.s, *l.in, ByteView(own.data(), own.size()), &error), "eigener Stand: " + error);
+    check(l.in->ground_items().size() == 3 && interact::save_game(*l.s, *l.in) == own, "Byte für Byte derselbe");
+}
+
+SACRED_TEST_DATA(original_world_doors) {
+    Vfs vfs(game_dir, "");
+    auto door_open = [](const Loaded& l) {
+        const game::WorldObject* door = object_at(*l.s, 5672, 3257, 2578);
+        if (!door) return -1;
+        const interact::ScriptTrigger* t = l.in->triggers().find(door->trigger);
+        return t && t->open() ? (door->pose == 170 ? 1 : -1) : (door->pose == 0 ? 0 : -1);
+    };
+    {
+        const Loaded l = load(vfs, game_dir, "GAME00-gold.PAK");
+        if (!l) return;
+        check(door_open(l) == 0, "Haustür vorher zu");
+    }
+    const Loaded l = load(vfs, game_dir, "GAME00-tuer.PAK");
+    if (!l) return;
+    check(door_open(l) == 1, "Haustür offen wie im Stand");
+}
+
+SACRED_TEST_DATA(original_world_quest_book) {
+    Vfs vfs(game_dir, "");
+    auto entry = [](const Loaded& l, int32_t id) -> const interact::QuestRecord* {
+        const interact::QuestRecord* q = l.in->journal().find(id);
+        return q && q->entered() ? q : nullptr;
+    };
+    // Dialoge der Kreaturen des Startskripts in einer frischen Sitzung.
+    std::map<uint32_t, std::string> fresh;
+    {
+        game::SessionConfig cfg;
+        cfg.hero.hero_class = 1;
+        auto s = std::make_unique<game::GameSession>(vfs, cfg);
+        auto in = std::make_unique<interact::Interaction>(*s);
+        s->load_all();
+        for (const game::Creature& c : s->population().creatures())
+            if (c.origin == game::Origin::Start) fresh[c.id] = c.dialog_name;
+    }
+    {
+        const Loaded l = load(vfs, game_dir, "GAME01.PAK");
+        if (!l) return;
+        size_t changed = 0;
+        for (const game::Creature& c : l.s->population().creatures())
+            if (c.origin == game::Origin::Start && fresh[c.id] != c.dialog_name) ++changed;
+        check(changed == 0, "am Spielbeginn führt jede Kreatur ihren Dialog: " + std::to_string(changed) + " anders");
+        const interact::QuestRecord* first = entry(l, 1);
+        check(first && first->state == interact::QuestState::Open && !entry(l, 9), "nur die erste Quest, offen");
+    }
+    // Nach dem Gespräch mit der Novizin: "Elesium" erledigt, "River Pirates" läuft.
+    const Loaded l = load(vfs, game_dir, "GAME00-quest.PAK");
+    if (!l) return;
+    const interact::QuestRecord* first = entry(l, 1);
+    const interact::QuestRecord* pirates = entry(l, 9);
+    check(first && pirates && l.in->journal().accepted().size() == 2, "zwei Einträge");
+    if (!first || !pirates) return;
+    check(first->state == interact::QuestState::Finished && pirates->state == interact::QuestState::Open, "Zustände");
+    check(l.in->text(first->title_key) == "Elesium" && l.in->text(pirates->title_key) == "River Pirates",
+          "Titel: " + l.in->text(first->title_key) + " / " + l.in->text(pirates->title_key));
+    check(!first->line_keys.empty() && !l.in->text(first->line_keys[0]).empty(), "Zeilen mit Text");
+    double x = 0, y = 0;
+    check(l.in->compass_target(x, y) && game::unit_to_cell(x) == 3201 && game::unit_to_cell(y) == 2473,
+          "Kompass auf den Anführer der Räuber");
+    const game::Creature* nun = nullptr;
+    for (const game::Creature& c : l.s->population().creatures())
+        if (c.dialog_name == "auftrag09") nun = &c;
+    check(nun && l.in->talk_icon(*nun) == -1, "die Novizin führt den Folgedialog ohne Zeichen");
+    size_t old = 0;
+    for (const game::Creature& c : l.s->population().creatures()) old += c.dialog_name == "auftrag10";
+    check(old == 0, "ihren ersten Auftrag gibt es nicht noch einmal");
+}
+
+SACRED_TEST_DATA(original_world_creatures) {
+    Vfs vfs(game_dir, "");
+    size_t start_before = 0, outlaws_before = 0;
+    {
+        const Loaded l = load(vfs, game_dir, "GAME00-quest.PAK");
+        if (!l) return;
+        start_before = count_creatures(*l.s, game::Origin::Start);
+        outlaws_before = count_creatures(*l.s, game::Origin::Start, 313);
+        check(start_before == l.s->start_creatures(), "vor dem Kampf fehlt keine Kreatur des Startskripts");
+        // Der Räuber östlich der Kapelle steht, wo er im Stand steht (Objekt 705 bei 3265, 2515).
+        check(creature_near(*l.s, 313, 3265, 2515) != nullptr, "Räuber an seiner Stelle");
+        check(l.save.world.creatures.size() > 600 && !l.save.world.init_sectors.empty() &&
+                  l.save.world.active_sectors.size() == 9,
+              "Kreaturen und Sektoren gelesen");
+    }
+    // Danach ist genau dieser Räuber getötet.
+    const Loaded l = load(vfs, game_dir, "GAME00-kampf.PAK");
+    if (!l) return;
+    check(count_creatures(*l.s, game::Origin::Start) + 1 == start_before &&
+              count_creatures(*l.s, game::Origin::Start, 313) + 1 == outlaws_before,
+          "ein Räuber weniger");
+    check(creature_near(*l.s, 313, 3265, 2515, 2) == nullptr, "nicht mehr an seiner Stelle");
+    check(creature_near(*l.s, 313, 3247, 2493) != nullptr, "der nächste lebt (Objekt 703)");
+    // Um den Helden steht, was der Stand dort hat.
+    size_t saved_near = 0, here = 0;
+    const game::Hero& h = l.s->game().hero();
+    const int sx = h.cell_x() >> 6, sy = h.cell_y() >> 6;
+    for (const OriginalCreature& c : l.save.world.creatures)
+        saved_near += c.health > 0 && std::abs((game::unit_to_cell(c.object.x) >> 6) - sx) <= 1 &&
+                      std::abs((game::unit_to_cell(c.object.y) >> 6) - sy) <= 1;
+    for (const game::Creature& c : l.s->population().creatures())
+        here += !c.gone && std::abs(c.sector_x() - sx) <= 1 && std::abs(c.sector_y() - sy) <= 1;
+    std::printf("     um den Helden: %zu im Stand, %zu in der Sitzung\n", saved_near, here);
+    check(here == saved_near, "so viele Kreaturen wie im Stand");
+    size_t elsewhere = 0;
+    for (const OriginalCreature& c : l.save.world.creatures)
+        if (c.health > 0 && std::abs((game::unit_to_cell(c.object.x) >> 6) - sx) <= 1 &&
+            std::abs((game::unit_to_cell(c.object.y) >> 6) - sy) <= 1)
+            elsewhere += !creature_near(*l.s, int32_t(c.object.type), game::unit_to_cell(c.object.x),
+                                        game::unit_to_cell(c.object.y), 0);
+    check(elsewhere == 0, "und jede an ihrer Zelle: " + std::to_string(elsewhere) + " nicht");
+}
 
 SACRED_TEST_DATA(original_world_containers) {
     Vfs vfs(game_dir, "");

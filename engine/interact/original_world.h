@@ -1,6 +1,7 @@
 #pragma once
 // Der Teil der Welt aus einem Spielstand des Originals, den interact::Interaction führt (docs/module-savegame.md
-// "Spielstände des Originals"): geleerte Behälter. Nach game::apply_original_save und interact::drop_pending rufen.
+// "Spielstände des Originals"): geleerte Behälter, Gegenstände am Boden, Türen, Questbuch mit Kompass und die Bilder
+// der Dialoge. Nach game::apply_original_save und interact::drop_pending rufen.
 #include <string>
 #include <vector>
 

@@ -23,7 +23,10 @@ public:
             hero.inventory().add_gold(uint32_t(item.gold));
             return true;
         }
-        return hero.give_item(item.type, &item.values) != 0;
+        game::InventoryItem it = game::make_inventory_item(session_.data(), item.type, &item.values);
+        it.name_key = item.name_key;
+        it.socketed = item.socketed;
+        return hero.inventory().add_item(std::move(it)) != 0;
     }
     void take_gold(int64_t amount) override {
         if (!session_.has_character()) return;

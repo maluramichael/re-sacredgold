@@ -63,6 +63,25 @@ void QuestJournal::compass_object(int32_t quest, const std::string& name) {
     q.goal.object = name;
 }
 
+void QuestJournal::restore_accepted(const std::vector<QuestRecord>& accepted) {
+    for (QuestRecord& q : quests_) q.order = -1;
+    next_order_ = 0;
+    for (const QuestRecord& from : accepted) {
+        if (from.id <= 0) continue;
+        QuestRecord& q = get(from.id);
+        const QuestGoal before = q.goal;
+        q = from;
+        q.order = next_order_++;
+        // Ziel auf eine Kreatur (cell false, x und y ihre Zelle beim Speichern): die Sitzung kennt sie beim Namen.
+        if (!from.goal.cell) {
+            if (!before.object.empty())
+                q.goal = before;
+            else
+                q.goal.cell = from.goal.x > 0 && from.goal.y > 0;
+        }
+    }
+}
+
 std::vector<const QuestRecord*> QuestJournal::accepted() const {
     std::vector<const QuestRecord*> r;
     for (const QuestRecord& q : quests_)

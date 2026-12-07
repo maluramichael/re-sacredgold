@@ -87,6 +87,8 @@ double Interaction::hero_distance(double ux, double uy) const {
 std::string Interaction::text(const std::string& key) const {
     if (key.empty() || !s_.loaded()) return std::string();
     const TextTable& t = s_.data().texts;
+    // Kennung selbst ("0x..."): Zeilen des Questbuchs aus einem Spielstand des Originals.
+    if (istarts(key, "0x")) return t.text(uint32_t(std::strtoul(key.c_str() + 2, nullptr, 16)));
     if (istarts(key, "res:")) {
         const std::string rest = key.substr(4);
         if (all_digits(rest)) return t.text_by_number(uint32_t(std::strtoul(rest.c_str(), nullptr, 10)));
@@ -196,6 +198,10 @@ std::string Interaction::talk_of(const game::Creature& c) const {
     const bool cls_ok = cls == 3 || cls == 7 || cls == 8 || cls == 12 || cls == 14 || cls == 15;
     if (!cls_ok || !(c.flags & 0x1006DCF8u) || (c.flags & 0x40000u)) return std::string();
     return it->second;
+}
+
+void Interaction::restore_icon(const std::string& dialog, int image) {
+    if (!dialog.empty()) icons_[lower(dialog)] = image;
 }
 
 int Interaction::talk_icon(const game::Creature& c) const {

@@ -3,8 +3,8 @@
 // eigene Format (game/savegame.h). Behälter: gamedata/am_container.h mit der Kennung "AMS".
 //
 // Gelesen wird, was an der Exe (Schreiber cEngine::save 0x619BF0 und die Funktionen dahinter) oder an Ständen mit
-// bekanntem Zustand belegt ist; Aufbau und Belege in docs/module-savegame.md "Spielstände des Originals". Welt
-// (Kreaturen, Gegenstände am Boden, Sektoren), Wetter, Partikel, Statistik und Questbuch werden übersprungen.
+// bekanntem Zustand belegt ist; Aufbau und Belege in docs/module-savegame.md "Spielstände des Originals". Wetter,
+// Partikel, Statistik und Karte werden übersprungen.
 // Alle Längen werden geprüft; beschädigte Dateien werfen std::runtime_error (oder std::out_of_range).
 #include <cstdint>
 #include <string>
@@ -57,6 +57,23 @@ struct OriginalQuestState {
         int32_t value = 0;
     };
     std::vector<Variable> variables;
+    struct Dialog {  // Dialogtabelle, nur Einträge mit einer Kreatur
+        std::string name;
+        int32_t image = 0;  // +0x48
+        uint32_t creature = 0;  // +0x4C, Objektkennung
+    };
+    std::vector<Dialog> dialogs;
+    // Questbuch (Einträge zu 0x174 Byte, 0xAAD3A4) in seiner Reihenfolge; Textschlüssel ohne Bit 31.
+    struct BookEntry {
+        int32_t quest = 0;
+        int32_t state = 0;       // 1, 2 läuft, 100 gewonnen, 101 verloren (0x6B0908)
+        bool on_object = false;  // Kompass auf eine Kreatur, x und y sind dann ihre Zelle beim Speichern
+        int x = 0, y = 0, radius = 0;
+        uint32_t title = 0;  // 0 keiner
+        std::vector<uint32_t> lines;
+    };
+    std::vector<BookEntry> book;
+    bool book_valid = false;
 };
 
 struct OriginalHero {
@@ -86,9 +103,32 @@ struct OriginalObject {
 
 constexpr uint32_t kOriginalContainerEmptied = 0x4000;  // +0x14 eines Behälters (cChest3D)
 
+// Eine Kreatur (cCreature 0x54B3D0), nicht der Held und nicht das Tier, das er reitet.
+struct OriginalCreature {
+    OriginalObject object;
+    int health = 0, max_health = 0;   // Leben 0 oder weniger: tot
+    uint32_t side = 0;                // +0x1F0, Seite der Feindschaft
+    uint32_t mode = 0;                // +0x1F4, Flagwort wie game::Creature::flags (dazu Laufzeitbits)
+    double dir_x = 0, dir_y = 0;      // Blickrichtung im Raster, Länge 1; 0, 0 unbekannt
+    std::vector<uint32_t> equipment;  // Typen in den belegten Plätzen
+};
+
+// Ein Gegenstand, der am Boden liegt; bei Goldhaufen ist item.values.price die Menge.
+struct OriginalGroundItem {
+    OriginalObject object;
+    HeroItem item;
+};
+
 struct OriginalWorld {
-    bool valid = false;                      // false: nicht verstanden, die Listen sind leer
-    std::vector<OriginalObject> containers;  // Objekte der Kategorie 4
+    bool valid = false;                       // false: nicht verstanden, die Listen sind leer
+    std::vector<OriginalCreature> creatures;  // in der Reihenfolge der Objektkennungen
+    std::vector<OriginalObject> containers;   // Objekte der Kategorie 4
+    std::vector<OriginalGroundItem> ground;
+    std::vector<OriginalObject> doors;  // Objekte der Kategorie 10
+    // Zustandswort (+0x0A) je Auslösernummer: Bit 0 offen, Bit 15 gesperrt.
+    std::vector<uint16_t> trigger_states;
+    // Sektorkennungen aus Abschnitt 0x81 (+0x30 des Sektors): Init gelaufen (Bit 0x400), um den Helden (Bit 0x800).
+    std::vector<uint32_t> init_sectors, active_sectors;
 };
 
 struct OriginalSave {

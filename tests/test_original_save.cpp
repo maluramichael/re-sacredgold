@@ -204,6 +204,82 @@ Bytes quest_part() {
     return q;
 }
 
+// Satz eines Objekts in der Welt: ein Gegenstandssatz mit anderer Kategorie, Flags, Lage und Auslöser.
+Bytes world_record(uint32_t id, uint32_t type, uint32_t category, uint32_t flags, uint32_t trigger) {
+    Bytes r = item_record(id, type);
+    set32(r, 0, category);
+    set32(r, 8 + 18, flags);
+    set32(r, 8 + 24, 3225 * 54);
+    set32(r, 8 + 28, 2522 * 54);
+    set32(r, 8 + 45, trigger);
+    return r;
+}
+
+Bytes creature_record(uint32_t id, int32_t health) {
+    Bytes c(1400, 0);
+    set32(c, 16, 0xFEEDF00Du);
+    set32(c, 16 + 10, id);
+    set32(c, 16 + 14, 313);
+    set32(c, 16 + 24, 3250 * 54);
+    set32(c, 16 + 28, 2515 * 54);
+    set32(c, 263, 0xC0DEF00Du);
+    set32(c, 511, 14);   // Seite
+    set32(c, 515, 1);    // Flagwort
+    set32(c, 961, 0xDEADBEEFu);
+    set32(c, 973, uint32_t(health));
+    Bytes r;
+    add32(r, 3);
+    add32(r, 0xBAADBEEFu);
+    r.insert(r.end(), c.begin() + 16, c.end());
+    add32(r, 0xDEADC0DEu);
+    return r;
+}
+
+// Abschnitt 0x81: zwei Auslöser (der zweite offen) und drei Sektoren, der mittlere mit behaltenen Kreaturen.
+Bytes sectors_part() {
+    Bytes v;
+    add32(v, 0xFACEDEADu);
+    v.resize(v.size() + 256);
+    add32(v, 2);
+    for (uint32_t i = 0; i < 2; ++i) {
+        Bytes t(20, 0);
+        set32(t, 0, 0xDEAFFEEDu);
+        set16(t, 10, uint16_t(i));
+        append(v, t);
+    }
+    add32(v, 0xDEADC0DEu);
+    add32(v, 4);  // Platz 0 fehlt, Sätze der Sektoren 1 bis 3
+    for (const uint32_t flags : {0x18c00u, 0x18400u, 0u}) {
+        Bytes s(140, 0);
+        set32(s, 0, flags);
+        set32(s, 136, flags == 0x18c00u ? 1 : 0);
+        append(v, s);
+        if (flags == 0x18c00u) v.resize(v.size() + 76);
+        if (flags == 0x18400u) {
+            add32(v, 0x01234321u), add32(v, 100), add32(v, 2);
+            v.resize(v.size() + 2 * 48);
+        }
+    }
+    add32(v, 8);  // der nächste Teil
+    return v;
+}
+
+// Hinter den Variablen des Queststands: leere Tabellen und ein Eintrag im Questbuch.
+Bytes book_part() {
+    Bytes v;
+    for (int i = 0; i < 3; ++i) add32(v, 0);
+    add32(v, 0x12341234u);
+    v.resize(v.size() + 0x80);
+    add32(v, 0);
+    add32(v, 1);
+    Bytes e(368, 0);
+    set32(e, 0, 3), set32(e, 4, 100), set32(e, 8, 42), set32(e, 12, 3201);
+    set32(e, 20, 3201), set32(e, 24, 2473), set32(e, 28, 1200);
+    set32(e, 32, 0x80000011u), set32(e, 36, 0x80000022u);
+    append(v, e);
+    return v;
+}
+
 Bytes synthetic_save() {
     Bytes name(64, 0);
     std::memcpy(name.data(), "Pr\xfc\x66ung", 7);  // Windows-1252
@@ -226,9 +302,17 @@ Bytes synthetic_save() {
     append(objects, item_record(18, 7901));
     append(objects, item_record(19, 5171));
     append(objects, item_record(20, 5171));
-    const Bytes quests = quest_part();
+    append(objects, world_record(21, 5201, 4, 0x4001, 1));   // geleerte Truhe
+    append(objects, world_record(22, 2149, 25, 0, 0));       // liegende Flügel
+    append(objects, world_record(23, 5171, 9, 0x202, 0));    // getragener Trank
+    append(objects, world_record(24, 5672, 10, 0, 1));       // Tür
+    append(objects, world_record(25, 5171, 9, 0x10, 0));     // zerstört
+    append(objects, creature_record(26, 50));
+    Bytes quests = quest_part();
+    append(quests, book_part());
     return container({{0x83, name, 64},
                       {0x80, engine, 64},
+                      {0x81, sectors_part(), 0},
                       {0x8D, containers_part(), 0},
                       {0x98, cursor, 32},
                       {0xA0, packed(objects), uint32_t(objects.size())},
@@ -307,6 +391,20 @@ SACRED_TEST(original_save_synthetic) {
     check(s.quests.variables.size() == 1 && s.quests.variables[0].name == "zaehler" && s.quests.variables[0].value == 7,
           "Variable");
     check(read_original_save_info(view(file)).name == s.info.name, "Kopf allein");
+    const OriginalWorld& w = s.world;
+    check(w.valid && w.containers.size() == 1 && w.containers[0].type == 5201 &&
+              (w.containers[0].flags & kOriginalContainerEmptied) && w.containers[0].trigger == 1,
+          "geleerte Truhe");
+    check(w.ground.size() == 1 && w.ground[0].item.type == 2149 && w.ground[0].item.name_key == 0x80001234u,
+          "nur die Flügel liegen");
+    check(w.doors.size() == 1 && w.trigger_states.size() == 2 && w.trigger_states[1] == 1, "Tür und Auslöser");
+    check(w.creatures.size() == 1 && w.creatures[0].health == 50 && w.creatures[0].side == 14 && w.creatures[0].mode == 1,
+          "Kreatur ohne den Helden");
+    check(w.init_sectors.size() == 2 && w.active_sectors.size() == 1 && w.active_sectors[0] == 1, "Sektoren");
+    check(s.quests.book_valid && s.quests.book.size() == 1 && s.quests.book[0].quest == 42 &&
+              s.quests.book[0].state == 100 && !s.quests.book[0].on_object && s.quests.book[0].x == 3201 &&
+              s.quests.book[0].title == 0x11 && s.quests.book[0].lines.size() == 1,
+          "Questbuch");
 }
 
 SACRED_TEST(original_save_rejects_damage) {
@@ -328,7 +426,7 @@ SACRED_TEST(original_save_rejects_damage) {
     for (size_t n = 0; n < good.size(); n += n < 0x500 ? 1 : 251)
         tries(Bytes(good.begin(), good.begin() + std::ptrdiff_t(n)));
     // Verfälschte Längen im Verzeichnis.
-    for (size_t slot = 0; slot < 8; ++slot)
+    for (size_t slot = 0; slot < 9; ++slot)
         for (const uint32_t v : {0u, 1u, 0x3FFu, 0x7FFFFFFFu, 0xFFFFFFFFu}) {
             Bytes c = good;
             set32(c, 0x104 + 12 * slot, v);

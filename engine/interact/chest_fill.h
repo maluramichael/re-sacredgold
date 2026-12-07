@@ -64,6 +64,9 @@ struct LootItem {
     int level = 0;
     bool made = false;  // über die Vorlage erzeugt
     ItemValues values;
+    // Nur bei Gegenständen aus einem Spielstand des Originals: eigener Name und gesockelte Werte.
+    uint32_t name_key = 0;
+    std::vector<ItemValues> socketed;
 };
 
 // Liest die Operanden eines FillChest-Datensatzes (78) in order; r würfelt den Zuschlag des Werts.

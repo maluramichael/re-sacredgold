@@ -193,6 +193,9 @@ public:
     // Führt anstehende Funktionen für geladene Sektoren aus (höchstens max je Aufruf, < 0 alle).
     // force: auch ungeladene (lädt sie über den SectorStore). Zahl der ausgeführten Sektoren.
     int pump(int max = -1, bool force = false);
+    // Nur die Init-Funktion eines Sektors, falls sie noch nicht lief (Spielstand des Originals: dort schon gelaufene
+    // Sektoren bekommen ihre Kreaturen, Türen und Flächen, ohne betreten zu werden).
+    void run_init(int sx, int sy);
     bool idle() const { return pending_.empty(); }
     size_t pending() const { return pending_.size(); }
     const RunnerStats& stats() const { return stats_; }

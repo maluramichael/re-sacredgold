@@ -32,6 +32,7 @@ struct InteractionSaver {
     static Stage read(game::SaveReader& r);
     static void apply(Interaction& in, Stage st);
     static void reset(Interaction& in);  // Flüchtiges
+    static void forget_gold(Interaction& in) { in.last_gold_ = in.s_.host().gold(); }
 };
 
 namespace {
@@ -135,6 +136,12 @@ void InteractionSaver::write(game::SaveWriter& w, const Interaction& in) {
         w.f32(tilt.x);
         w.f32(tilt.y);
         w.f32(tilt.z);
+    }
+    // Zweiter Anhang seit 07.12.2026: eigener Name und gesockelte Werte je liegendem Gegenstand.
+    for (const GroundItem& g : in.ground_) {
+        w.u32(g.item.name_key);
+        w.count(g.item.socketed.size());
+        for (const ItemValues& v : g.item.socketed) game::write_values(w, v);
     }
 }
 
@@ -240,6 +247,14 @@ InteractionSaver::Stage InteractionSaver::read(game::SaveReader& r) {
             t.z = r.f32();
         }
     }
+    if (r.remaining()) {
+        for (GroundItem& g : st.ground) {
+            g.item.name_key = r.u32();
+            const size_t n = r.count(ItemValues::kSize);
+            g.item.socketed.resize(n);
+            for (ItemValues& v : g.item.socketed) v = game::read_values(r);
+        }
+    }
     return st;
 }
 
@@ -300,6 +315,8 @@ void InteractionSaver::reset(Interaction& in) {
 
 void drop_pending(Interaction& in) {
     InteractionSaver::reset(in);
+    // Gold, das Skripte beim Laden verteilt haben (AddGold), steckt im Stand schon drin.
+    InteractionSaver::forget_gold(in);
 }
 
 game::SaveSection save_interaction(const Interaction& in) {

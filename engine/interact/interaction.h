@@ -184,6 +184,14 @@ public:
     }
     // Türen und Behälter sofort nach ihrem Zustand stellen (sonst beim nächsten update).
     void sync_poses();
+    // Bild über der Kreatur mit diesem Dialog (wie SetIcon).
+    void restore_icon(const std::string& dialog, int image);
+    // Questbuch: genau diese Quests sind angenommen (quests.h).
+    void restore_journal(const std::vector<QuestRecord>& accepted) { journal_.restore_accepted(accepted); }
+    // Einen liegenden Gegenstand an den Punkt (px, py) stellen, ungedreht.
+    void restore_ground_item(const LootItem& item, double px, double py, int floor) {
+        add_ground_item(item, px, py, floor, Vec3{});
+    }
 
     // Beute einer Kreatur (Paket combat, docs/module-combat.md "Beute"): legt die Gegenstände als Bodengegenstände
     // um (x, y) ab. update() holt die Beute des Kampfs (Combat::take_drops) selbst ab.

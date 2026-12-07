@@ -42,6 +42,9 @@ public:
     void event(int32_t quest, script::QuestEvent ev);
     void compass_cell(int32_t quest, int x, int y, int radius);
     void compass_object(int32_t quest, const std::string& name);
+    // Spielstand des Originals: genau diese Quests sind angenommen, in dieser Reihenfolge, mit Zustand, Titel, Zeilen
+    // und Ziel (order wird neu vergeben). Nur eingerichtete Quests der Sitzung bleiben daneben stehen.
+    void restore_accepted(const std::vector<QuestRecord>& accepted);
 
     // Alle bekannten Quests (auch nur eingerichtete mit Logbuchzeilen), in der Reihenfolge des ersten Auftretens.
     const std::vector<QuestRecord>& all() const { return quests_; }

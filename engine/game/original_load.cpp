@@ -1,8 +1,10 @@
 #include "game/original_load.h"
 
 #include <exception>
+#include <set>
 
 #include "game/hero_character.h"
+#include "game/original_creatures.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
 #include "script/interpreter.h"
@@ -75,6 +77,20 @@ void apply_quests(GameSession& s, const OriginalQuestState& q, std::vector<std::
     in.restore(std::move(snap));
 }
 
+// Sektoren, deren Init im Original gelaufen ist: ihre Kreaturen, Objekte, Türen und Flächen gehören zum Stand.
+void run_saved_inits(GameSession& s, const OriginalWorld& w) {
+    if (!w.valid) return;
+    const std::set<uint32_t> ids(w.init_sectors.begin(), w.init_sectors.end());
+    const SectorArchive& archive = s.store().archive();
+    for (uint32_t r = 0; r < archive.count(); ++r) {
+        const SectorKey& k = archive.key(r);
+        if (!ids.count(k.id)) continue;
+        s.sectors().run_init(k.x, k.y);
+        // Ein später Stand hat Hunderte solcher Sektoren: ihr Gelände nicht alles im Speicher halten.
+        s.store().trim(k.x - 1, k.y - 1, k.x + 1, k.y + 1);
+    }
+}
+
 }  // namespace
 
 bool apply_original_save(GameSession& s, const OriginalSave& save, std::vector<std::string>& notes,
@@ -113,8 +129,16 @@ bool apply_original_save(GameSession& s, const OriginalSave& save, std::vector<s
     if (h.dir_x != 0 || h.dir_y != 0) hero.dir_x = h.dir_x, hero.dir_y = h.dir_y;
     g.restore(hero, g.building_states());
     if (s.config().sector_functions) {
+        run_saved_inits(s, save.world);
         s.sectors().set_center(cell.x >> 6, cell.y >> 6);
         s.run_pending_sectors();
+        // Noch einmal: was Init-Funktionen an Variablen und Flags ändern, steckt im Stand schon drin.
+        std::vector<std::string> again;
+        apply_quests(s, save.quests, again);
+        apply_original_creatures(s, save.world, save.quests, notes);
+        // Ein Teleport aus diesen Skriptläufen gilt nicht: der Held steht, wo der Stand ihn hat.
+        CellPos dropped;
+        s.host().take_hero_teleport(dropped);
     }
     if (h.riding) notes.push_back("Das Pferd fehlt: der Held steht zu Fuß");
 
