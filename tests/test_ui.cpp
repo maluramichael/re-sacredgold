@@ -325,6 +325,210 @@ SACRED_TEST_DATA(ui_hero_frame_vs_oracle) {
     }
 }
 
+namespace {
+
+struct InkBox {
+    int x0 = 9999, x1 = -1;
+    int baseline = -1;  // unterste Zeile mit mindestens zwei Fünfteln der Tinte der vollsten Zeile (ohne Unterlängen)
+};
+
+// Lage der hellen Schrift in einem Bereich: Rot und Grün über min_rg, Blau mindestens min_b (weiß, gelb oder gold).
+InkBox ink_box(const Image& img, const RectI& r, int min_rg, int min_b) {
+    InkBox b;
+    std::vector<int> rows(size_t(r.h), 0);
+    for (int y = r.y; y < r.y + r.h; ++y)
+        for (int x = r.x; x < r.x + r.w; ++x) {
+            const uint32_t p = img.at(x, y);
+            if (int((p >> 16) & 255) <= min_rg || int((p >> 8) & 255) <= min_rg || int(p & 255) < min_b) continue;
+            b.x0 = (std::min)(b.x0, x);
+            b.x1 = (std::max)(b.x1, x);
+            ++rows[size_t(y - r.y)];
+        }
+    const int most = *std::max_element(rows.begin(), rows.end());
+    for (int k = 0; k < r.h; ++k)
+        if (most > 0 && rows[size_t(k)] * 5 >= most * 2) b.baseline = r.y + k;
+    return b;
+}
+
+enum class Edge { Left, Right, Center };
+
+struct Word {
+    const char* name;
+    RectI area;
+    Edge edge;  // die Kante, an der das Wort ausgerichtet ist
+};
+
+// Die ausgerichtete Kante höchstens tol_x, die Grundlinie höchstens 1 Pixel neben dem Orakel. Die Breiten und
+// Höhen selbst weichen um 1 bis 2 Pixel ab (Wine rastert AntiquaSSK anders als GDI).
+void check_words(const Image& got, const Image& want, const std::vector<Word>& words, int min_rg, int min_b,
+                 int tol_x = 1) {
+    for (const Word& w : words) {
+        const InkBox a = ink_box(got, w.area, min_rg, min_b), b = ink_box(want, w.area, min_rg, min_b);
+        const int dx = w.edge == Edge::Left    ? a.x0 - b.x0
+                       : w.edge == Edge::Right ? a.x1 - b.x1
+                                               : (a.x0 + a.x1 - b.x0 - b.x1) / 2;
+        check(a.x1 >= 0 && b.x1 >= 0 && std::abs(dx) <= tol_x && std::abs(a.baseline - b.baseline) <= 1,
+              std::string(w.name) + " wie im Orakel (Versatz " + std::to_string(dx) + ", " +
+                  std::to_string(a.baseline - b.baseline) + ")");
+    }
+}
+
+// Ein Menübildschirm im Original-Modus bei 1024 x 768, ohne Maus.
+Image render_screen(const std::string& game_dir, Screen screen) {
+    fonts_registered(game_dir);
+    const GameData& gd = game_data(game_dir);
+    Vfs vfs(game_dir, "");
+    TextureArchive tex(path_join(game_dir, "PAK/texture.pak"));
+    SoftRenderer soft(1024, 768);
+    FrontendAssets assets(vfs, soft, tex);
+    FontCache cache;
+    FrontendData data;
+    data.texts = &gd.texts;
+    data.heroes = &gd.heroes;
+    Frontend fe(Look::Underworld, cache, data);
+    fe.set_original_mode(true);
+    fe.set_assets(&assets);
+    // Die Vorgaben der Engine, nur die Tonqualität wie im Orakel (2D, ohne 3D-Karte).
+    UiSettings st;
+    st.opt.sound_quality = 1;
+    fe.set_settings(st);
+    if (screen == Screen::Saves)
+        fe.open_saves(false);
+    else
+        fe.open(screen);
+    Image got;
+    for (int i = 0; i < 3; ++i) {
+        UiInput in;
+        in.dt = 1.0;  // die Zeilen der Menüs blenden ein
+        soft.begin_frame(0xff000000u);
+        fe.frame(&soft, 1024, 768, in);
+        soft.end_frame(&got);
+    }
+    return got;
+}
+
+bool oracle_menu(const std::string& game_dir, const char* name, Image* out) {
+    const char* env = std::getenv("SACRED_ORACLE");
+    const std::string path =
+        path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"), std::string("menus/") + name);
+    check(file_exists(path), "Orakel-Bild vorhanden: " + path);
+    if (!file_exists(path)) return false;
+    *out = load_image_file(path);
+    return true;
+}
+
+// Anteil der Pixel eines Bereichs in Prozent, die in einem Kanal um mehr als 24 abweichen.
+int percent_off(const Image& got, const Image& want, const RectI& r) {
+    int bad = 0;
+    for (int y = r.y; y < r.y + r.h; ++y)
+        for (int x = r.x; x < r.x + r.w; ++x) {
+            const uint32_t a = got.at(x, y), b = want.at(x, y);
+            int d = 0;
+            for (int k = 0; k < 24; k += 8) d = (std::max)(d, std::abs(int((a >> k) & 0xff) - int((b >> k) & 0xff)));
+            bad += d > 24 ? 1 : 0;
+        }
+    return bad * 100 / (r.w * r.h);
+}
+
+}  // namespace
+
+SACRED_TEST_DATA(ui_options_vs_oracle) {
+    // Optionsfenster gegen das Orakel (menus/m08, Karte 3482): Titel, Beschriftungen, Knöpfe, Fugen der Rahmen und
+    // die Vorgaben der Haken und Regler.
+    Image want;
+    if (!oracle_menu(game_dir, "m08-optionen.png", &want)) return;
+    const Image got = render_screen(game_dir, Screen::Options);
+    const auto c = Edge::Center;
+    const auto l = Edge::Left;
+    const auto r = Edge::Right;
+    check_words(got, want,
+                {{"Titel Grafik", {170, 28, 164, 32}, c},
+                 {"Titel Lautstärke", {650, 28, 164, 32}, c},
+                 {"Titel Einsammeln", {170, 252, 164, 32}, c},
+                 {"Titel Tonoptionen", {650, 252, 164, 32}, c},
+                 {"Titel Sonstiges", {170, 476, 164, 32}, c},
+                 {"Titel Mehrspieler", {650, 476, 164, 32}, c}},
+                190, 190, 2);
+    check_words(got, want,
+                {{"Low", {270, 62, 140, 30}, r},
+                 {"Medium", {270, 99, 140, 30}, r},
+                 {"High", {270, 136, 140, 30}, r},
+                 {"Graphic Details", {60, 118, 170, 30}, l},
+                 {"Map Transparency", {60, 170, 198, 28}, l},
+                 {"SPEECH", {500, 118, 144, 30}, r},
+                 {"Atmospheric Animation", {76, 280, 324, 28}, l},
+                 {"Collect", {76, 370, 124, 30}, l},
+                 {"Everything", {240, 336, 170, 30}, r},
+                 {"Sound Quality", {556, 370, 149, 30}, l},
+                 {"2D - All effects", {705, 373, 185, 29}, r},
+                 {"Follow opponents", {76, 513, 324, 29}, l},
+                 {"Fog of War", {76, 587, 324, 29}, l},
+                 {"FSAA", {76, 661, 324, 29}, l},
+                 {"Data flow", {556, 537, 100, 29}, l},
+                 {"MODEM", {660, 555, 230, 28}, r},
+                 {"Cancel", {605, 648, 100, 30}, c},
+                 {"OK", {805, 648, 95, 30}, c}},
+                190, 190);
+    // Fugen zwischen Leisten und Eckstücken: die Spalte x1 und die Zeile y1 der Kästen (Grafik 448 und 192). In Spalte
+    // 448 zählen die durchlaufenden Linien der Leiste (Zeilen 39, 43, 213), sonst rundet das Orakel anders (ui.cpp).
+    const struct {
+        const char* name;
+        RectI r;
+    } seams[] = {{"Spalte 448, Zeile 39", {448, 39, 1, 1}},   {"Spalte 448, Zeile 43", {448, 43, 1, 1}},
+                 {"Spalte 448, Zeile 213", {448, 213, 1, 1}}, {"Spalte 928 oben", {928, 32, 1, 12}},
+                 {"Zeile 192 rechts", {464, 192, 9, 1}},      {"Zeile 192 links", {32, 192, 9, 1}}};
+    for (const auto& s : seams) {
+        const int off = percent_off(got, want, s.r);
+        check(off <= 15, std::string("keine Fuge, ") + s.name + " (" + std::to_string(off) + " % weichen ab)");
+    }
+    // Haken, Auswahlknöpfe und Regler: Stellung wie im Orakel (Vorgaben Folgen, Autosave, Musik).
+    const struct {
+        const char* name;
+        RectI r;
+    } controls[] = {{"Haken Folgen", {416, 507, 35, 36}},
+                    {"Haken Autosave", {416, 544, 35, 36}},
+                    {"Regler SFX", {688, 64, 200, 32}},
+                    {"Regler Musik", {688, 160, 200, 32}}};
+    for (const auto& s : controls) {
+        const int off = percent_off(got, want, s.r);
+        check(off <= 8, std::string(s.name) + " wie im Orakel (" + std::to_string(off) + " % weichen ab)");
+    }
+}
+
+SACRED_TEST_DATA(ui_submenus_vs_oracle) {
+    // Zeilen der Untermenüs Extras und Mehrspieler (menus/m02, m04): goldene Schrift im dunklen Rund.
+    Image want;
+    if (oracle_menu(game_dir, "m02-extras.png", &want))
+        check_words(render_screen(game_dir, Screen::Extras), want,
+                    {{"Credits", {390, 270, 250, 34}, Edge::Center},
+                     {"Intro", {390, 304, 250, 32}, Edge::Center},
+                     {"Underworld Intro", {390, 336, 250, 32}, Edge::Center},
+                     {"Extras Back", {440, 398, 140, 36}, Edge::Center}},
+                    100, 0, 2);
+    if (oracle_menu(game_dir, "m04-multiplayer.png", &want))
+        check_words(render_screen(game_dir, Screen::MpMenu), want,
+                    {{"Local Network", {390, 302, 250, 34}, Edge::Center},
+                     {"Closed Internet", {390, 336, 250, 32}, Edge::Center},
+                     {"Open Internet", {390, 368, 250, 32}, Edge::Center},
+                     {"Mehrspieler Back", {440, 430, 140, 36}, Edge::Center}},
+                    100, 0, 2);
+}
+
+SACRED_TEST_DATA(ui_load_empty_vs_oracle) {
+    // Laden ohne Spielstände (menus/m07): beide Titel und drei Zeilen mit je dreimal <empty>.
+    Image want;
+    if (!oracle_menu(game_dir, "m07-load-leer.png", &want)) return;
+    const Image got = render_screen(game_dir, Screen::Saves);
+    check_words(
+        got, want,
+        {{"Titel Quicksave", {80, 28, 104, 32}, Edge::Center}, {"Titel Savegames", {80, 284, 104, 32}, Edge::Center}},
+        190, 190);
+    std::vector<Word> rows;
+    const int tops[9] = {312, 346, 380, 447, 481, 515, 583, 617, 651};
+    for (int y : tops) rows.push_back({"<empty>", {250, y, 120, 28}, Edge::Left});
+    check_words(got, want, rows, 190, 60);
+}
+
 SACRED_TEST_DATA(ui_bmp_loading) {
     // OpenSacred docs/02 §11: 1024x768, 24 Bit, Zeilen von unten.
     const char* files[] = {"PAK/loading0.bmp",    "PAK/loading1.bmp", "PAK/LoadingUW00.bmp",
@@ -664,7 +868,7 @@ SACRED_TEST(ui_settings_file) {
         "# x\nresolution = 12x9\nwindow = fliegend\nvsync = 2\nui_scale = auto\n"
         "music_volume = 101\nunbekannt = 1\nresolution=800x600\n");
     check(junk.width == 800 && junk.height == 600 && junk.mode == WindowMode::Windowed && junk.vsync &&
-              junk.ui_scale == 0 && junk.music_volume == 80,
+              junk.ui_scale == 0 && junk.music_volume == 51,
           "kaputte Werte und unbekannte Schlüssel werden übergangen");
     const std::string path = path_join(exe_directory(), "test_ui_settings.ini");
     check(save_settings(path, s), "Einstellungsdatei geschrieben");

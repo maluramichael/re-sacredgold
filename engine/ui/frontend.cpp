@@ -138,19 +138,20 @@ Frontend::Frontend(Look look, FontCache& fonts, const FrontendData& data)
              {"1045", 415, true},   // Spiel laden
              {"1044", 447, true},   // Extras
              {"1046", 511, true}};  // Beenden
-    // Untermenü Extras: Zeilenoberkanten 276, 309, 340, 405 (menus.md), Mitte = Oberkante + 16.
+    // Untermenüs im Raster des Hauptmenüs (Zeilenmitten ab 287 im Abstand 32), am Orakel gemessen (menus/m02, m04;
+    // die Zeilen 276, 309, ... in menus.md sind die Oberkanten der Schrift): Extras 287, 319, 351 und Zurück 415.
     // Die beiden Filme spielt die Sitzung (FrontendEvent::PlayMovie), danach geht es hierher zurück (menus.md: "Each
     // movie's row plays it"). Das Untermenü Mehrspieler des Originals (LAN, geschlossenes und offenes
     // Internet, menus.md) ersetzt die eigene Spielsuche (Paket net, engine/ui/net_screens.cpp).
-    extras_ = {{"UI_MAIN_CREDITS", 292, true},
-               {"UI_MAIN_INTRO", 325, true},
-               {"UI_MAIN_INTRO_UW", 356, true},
-               {"UI_NET_BACK", 421, true}};
-    // Untermenü Mehrspieler: Zeilenoberkanten 309, 341, 372 und 437 (menus.md), Mitte = Oberkante + 16.
-    mp_menu_ = {{"UI_MAIN_LAN2", 325, true},
-                {"UI_MAIN_INET_CLOSED", 357, true},
-                {"UI_NET_OPENNET", 388, true},
-                {"UI_NET_BACK", 453, true}};
+    extras_ = {{"UI_MAIN_CREDITS", 287, true},
+               {"UI_MAIN_INTRO", 319, true},
+               {"UI_MAIN_INTRO_UW", 351, true},
+               {"UI_NET_BACK", 415, true}};
+    // Untermenü Mehrspieler: 319, 351, 383 und Zurück 447.
+    mp_menu_ = {{"UI_MAIN_LAN2", 319, true},
+                {"UI_MAIN_INET_CLOSED", 351, true},
+                {"UI_NET_OPENNET", 383, true},
+                {"UI_NET_BACK", 447, true}};
     build_credits();
     // Menümusik: das Original spielt SOUND_FX_MENU_ADDON (6700, mp3/MENU_ADDON.mp3) in Schleife; MUSIC_MENU
     // (6506) spielt dort kein Code (menus.md "The sound"). Die Ansicht des ersten Spiels nimmt MUSIC_MENU
@@ -847,9 +848,8 @@ void Frontend::frame_options(Ui& ui) {
     else
         frame_options_boxes(ui);
 
-    // Linker Knopf: das Original 2.28 (deutsch) schreibt dort "Zurück" wie in der Heldenwahl, nicht "Abbrechen"
-    // (Video VRN2OlSrp4s, docs/module-ui.md); Kennung UI_NET_BACK wie dort vermutet. Wirkung: verwerfen.
-    const WidgetResult cancel = button(ui, kIdOptCancel, options_cancel_rect(), text("UI_NET_BACK"), true, -3);
+    // Linker Knopf: UI_CANCEL (Exe 0x719A01, Knopf UI_BTN_CANCEL). Wirkung: verwerfen.
+    const WidgetResult cancel = button(ui, kIdOptCancel, options_cancel_rect(), text("UI_CANCEL"), true, -3);
     const WidgetResult ok = button(ui, kIdOptOk, options_ok_rect(), text("UI_OK"), true, -3);
     if (!original_mode_) {
         const WidgetResult page =
@@ -919,9 +919,10 @@ void Frontend::frame_options_boxes(Ui& ui) {
     draw_separator(ui, 524, 310, 424);
 
     const TextStyle f3 = style_font3();
-    // Beschriftung: Rechteck (x, y, w, 16), Schrift 3 weiß, Wörter ab der oberen Zeile (Grundlinie y + 20).
+    // Beschriftung: Rechteck (x, y, w, 16), Schrift 3 weiß. Im Bild steht die Zeile ab y + 2 (Grundlinie y + 22,
+    // Oberlänge 20), linksbündige Wörter ab x + 1, rechtsbündige enden an x + w (Orakel menus/m08).
     auto label = [&](const char* key, float x, float y, float w, bool right) {
-        ui.text(text(key), f3, right ? x + w : x, y + 20, right ? TextAlign::Right : TextAlign::Left);
+        ui.text(text(key), f3, right ? x + w : x + 1, y + 22, right ? TextAlign::Right : TextAlign::Left);
     };
     int ctl = 0;
     auto id = [&] { return kIdOptCtl + ctl++; };
@@ -938,7 +939,8 @@ void Frontend::frame_options_boxes(Ui& ui) {
         }
         label("UI_CFG_MAPTRANS", 66, 167, 192, false);
         float a = float(o.map_alpha) / 255.0f;
-        if (slider(ui, id(), RectF{260, 167, 192, 32}, 255, &a)) o.map_alpha = std::min(254, int(a * 255.0f + 0.5f));
+        if (slider(ui, id(), RectF{260, 167, 192, 32}, 255, &a))
+            o.map_alpha = std::min(254, int(std::lround(a * 255.0f)));
     }
     // Lautstärke: Effekte, Sprache, Musik; wirken beim Ziehen.
     {

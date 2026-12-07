@@ -143,17 +143,14 @@ void Ui::piece(int index, float x, float y, float w, float h, uint32_t color, Bl
     if (!tex) return;
     if (w <= 0) w = p->width();
     if (h <= 0) h = p->height();
-    // Gespiegelte Stücke (rechts < links bzw. unten < oben) liegen im Orakel (slice1a p04, Rahmen der Heldenwahl) einen
-    // Pixel weiter rechts bzw. unten als ihre Rechtecke: gemessen, Fehler der Randstreifen 25 auf 14 bzw. 23 auf 9
-    // (Verschiebung 1 war bei 0,5 und 1,5 schlechter oder gleich); Ursache in der Exe nicht gelesen.
-    const float mirror_x = p->r < p->l ? 1.0f : 0.0f, mirror_y = p->b < p->t ? 1.0f : 0.0f;
-    const RectF s = scale_.place(RectF{x + mirror_x, y + mirror_y, w, h});
-    // Texturkoordinaten wie das Original: links/256 .. (rechts + 1)/256 + 1/512; gespiegelt, wenn rechts < links.
-    const float u0 = p->l / 256.0f, v0 = p->t / 256.0f;
-    const float u1 = (p->r + 1) / 256.0f + 1.0f / 512.0f, v1 = (p->b + 1) / 256.0f + 1.0f / 512.0f;
-    // Normal gerichtete Stücke enden am Rand des letzten Texels (kein halber Texel des Nachbarn).
-    const float uu1 = p->r >= p->l ? (p->r + 1) / 256.0f : u1;
-    const float vv1 = p->b >= p->t ? (p->b + 1) / 256.0f : v1;
+    const RectF s = scale_.place(RectF{x, y, w, h});
+    // Normal gerichtete Stücke zeigen die Texel links bis rechts. Gespiegelte (rechts < links bzw. unten < oben)
+    // zeigen am Pixel k den Texel links - k: die Exe beginnt bei links/256 (0x761580) und tastet an der Pixelecke ab,
+    // vom Texelrand aus liegt das Bild also einen Texel weiter. Am Orakel gemessen (menus/m08, Eckstücke 319 bis 321),
+    // nur der erste Pixel genau auf der Texelgrenze rundet dort je nach Lage auf links oder links - 1.
+    const bool mx = p->r < p->l, my = p->b < p->t;
+    const float u0 = (p->l + (mx ? 1 : 0)) / 256.0f, v0 = (p->t + (my ? 1 : 0)) / 256.0f;
+    const float u1 = (p->r + (mx ? 2 : 1)) / 256.0f, v1 = (p->b + (my ? 2 : 1)) / 256.0f;
     Vertex q[6];
     auto set = [&](Vertex& vt, float px, float py, float u, float vv) {
         vt.x = px;
@@ -164,11 +161,11 @@ void Ui::piece(int index, float x, float y, float w, float h, uint32_t color, Bl
         vt.color = color;
     };
     set(q[0], s.x, s.y, u0, v0);
-    set(q[1], s.x + s.w, s.y, uu1, v0);
-    set(q[2], s.x + s.w, s.y + s.h, uu1, vv1);
+    set(q[1], s.x + s.w, s.y, u1, v0);
+    set(q[2], s.x + s.w, s.y + s.h, u1, v1);
     q[3] = q[0];
     q[4] = q[2];
-    set(q[5], s.x, s.y + s.h, u0, vv1);
+    set(q[5], s.x, s.y + s.h, u0, v1);
     r_->draw_triangles(tex, q, 6, blend, DepthMode::Off);
 }
 
@@ -198,7 +195,7 @@ Image make_soft_rect(int w, int h, float edge) {
             const float fx = (std::fmin(float(x) + 0.5f, float(w) - float(x) - 0.5f)) / (float(w) * 0.5f * edge);
             const float fy = (std::fmin(float(y) + 0.5f, float(h) - float(y) - 0.5f)) / (float(h) * 0.5f * edge);
             const float a = ramp(fx) * ramp(fy);
-            img.at(x, y) = uint32_t(a * 255.0f + 0.5f) << 24 | 0x00ffffffu;
+            img.at(x, y) = uint32_t(std::lround(a * 255.0f)) << 24 | 0x00ffffffu;
         }
     return img;
 }

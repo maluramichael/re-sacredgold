@@ -104,7 +104,9 @@ void draw_title_bar(Ui& ui, float x, float y, float w, const std::string& title)
     for (int i = 0; i < n; ++i) ui.piece(343, x + 32 + float(i) * 32, y);
     ui.piece(344, x + w - 32, y);
     TextStyle st = style_font7();
-    ui.text(title, st, x + w / 2, y + 20, TextAlign::Center);
+    // Zeile ab Leiste + 2, Grundlinie also + 12 (Oberlänge 10): gemessen an den sechs Leisten der Optionen und den
+    // zwei des Fensters der Spielstände (Orakel menus/m08, m07).
+    ui.text(title, st, x + w / 2, y + 12, TextAlign::Center);
 }
 
 void draw_separator(Ui& ui, float x, float y, float w) {

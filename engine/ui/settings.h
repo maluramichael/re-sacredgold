@@ -40,8 +40,8 @@ struct GameOptions {
     int pickup_auto = 0;    // PICKUPAUTO 0 alles, 1 Gold und Einzigartiges, 2 Gold
     int sound = 1;          // SOUND 0|1
     int sound_quality = 2;  // SOUNDQUALITY 0..2
-    int auto_track = 0;     // AUTOTRACKENEMY 0|1
-    int autosave = 0;       // AUTOSAVE 0|1
+    int auto_track = 1;     // AUTOTRACKENEMY 0|1, Vorgabe 1 (Exe 0x81409D schreibt 1, wenn der Schlüssel fehlt)
+    int autosave = 1;       // AUTOSAVE 0|1, Vorgabe 1 (Getter 0x81B88C gibt ohne Schlüssel 1)
     int explore_map = 1;    // EXPLOREMAP 0|1
     int violence = 0;       // VIOLENCE 0|1
     int fsaa = 0;           // FSAA_FILTER 0|1
@@ -63,7 +63,8 @@ struct UiSettings {
     bool vsync = true;
     float ui_scale = 0;  // 0 = automatisch einpassen, sonst Höchstfaktor
     bool ui_integer = false;
-    int music_volume = 80;  // Prozent
+    // Prozent. Vorgabe 51 = MUSICVOLUME 64 des Originals (Exe 0x81B226), der Knopf steht wie bei Effekten und Sprache.
+    int music_volume = 51;
     bool original_mode =
         false;  // Original-Modus: 1024x768, ohne eigene Ergänzungen, Filme wie im Original; -original erzwingt
     bool skip_intro = true;  // Intro-Filme überspringen (Logos beim Start, Intro beim neuen Spiel); -skipintro erzwingt

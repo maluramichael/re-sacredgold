@@ -253,7 +253,7 @@ std::vector<std::string> split_command_line(const std::string& arguments) {
         WideCharToMultiByte(CP_ACP, 0, argv[i], -1, buf, sizeof(buf), nullptr, nullptr);
         out.push_back(buf);
     }
-    LocalFree(argv);
+    LocalFree(static_cast<void*>(argv));
     return out;
 }
 
@@ -500,8 +500,8 @@ SACRED_TEST(launcher_window_roundtrip) {
     other.opt.pickup_auto = 2;
     other.opt.sound = 0;
     other.opt.sound_quality = 0;
-    other.opt.auto_track = 1;
-    other.opt.autosave = 1;
+    other.opt.auto_track = 0;
+    other.opt.autosave = 0;
     other.opt.explore_map = 0;
     other.opt.violence = 1;
     other.opt.fsaa = 1;
