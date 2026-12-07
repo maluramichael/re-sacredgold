@@ -54,6 +54,28 @@ float SceneModel::lowest_z() const {
     return low == FLT_MAX ? 0.0f : low;
 }
 
+void SceneModel::draw_effect_layer(Renderer& r, const TexRef& main) {
+    size_t front = 0;
+    under_.clear();
+    for (size_t i = 0; i + 2 < verts_.size(); i += 3) {
+        const Vertex &a = verts_[i], &b = verts_[i + 1], &c = verts_[i + 2];
+        if ((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) >= 0) continue;  // Rückseite
+        for (size_t k = 0; k < 3; ++k) {
+            const Vertex v = verts_[i + k];
+            verts_[front++] = v;
+            Vertex u = v;
+            u.u = (v.u - main.u0) / main.su;  // Lage im Seitenatlas zurückrechnen
+            u.v = (v.v - main.v0) / main.sv;
+            u.color = 0xFFFFFFFFu;
+            under_.push_back(u);
+        }
+    }
+    verts_.resize(front);
+    r.set_alpha_test(false, 0x40);
+    if (!under_.empty())
+        r.draw_triangles(effect_layer, under_.data(), int(under_.size()), BlendMode::Alpha, DepthMode::Test);
+}
+
 namespace {
 // Schatten liegen hinter allen Modellen (deren z um 0,5 liegt) und vor dem gelöschten Z-Puffer.
 constexpr float kShadowZ = 0.999f;

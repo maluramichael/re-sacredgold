@@ -62,6 +62,7 @@ struct Placement {
     double fx = 0, fy = 0, height = 0, a = 1, b = 0;
     int texture = -1;    // Items.pak +0x08 als Rückfall
     std::shared_ptr<const std::vector<ScenePiece>> pieces;  // Zubehör (Held)
+    double seconds = 0;  // Bildzeit der bewegten Zusatzschichten des Zubehörs
     Shadow shadow = Shadow::None;
     float shadow_size = 50;
     float ambient_share = SceneModel::kShareThing;
@@ -121,7 +122,8 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
         }
         // Nach dem Rahmen: die Trefferfläche ist die des Körpers.
         if (p.pieces)
-            draw_pieces(r, m, *p.pieces, v, p.fx, p.fy, p.height, p.a, p.b, *lookup, *pages, p.shadow == Shadow::Shape);
+            draw_pieces(r, m, *p.pieces, v, p.fx, p.fy, p.height, p.a, p.b, *lookup, *pages, p.seconds,
+                        p.shadow == Shadow::Shape);
     };
     return o;
 }

@@ -25,7 +25,10 @@ std::vector<ScenePiece> load_pieces(ActorModels& models, const std::vector<Outfi
 
 void draw_pieces(Renderer& r, const SceneModel& host, const std::vector<ScenePiece>& pieces, const game::View& v,
                  double foot_wx, double foot_wy, double height_units, double dir_a, double dir_b, TextureLookup& lookup,
-                 TexturePages& pages, bool shadows) {
+                 TexturePages& pages, double seconds, bool shadows) {
+    const uint16_t ms = effect_clock(seconds);
+    std::map<uint32_t, TextureId> layers;  // Teile mit gleichem Effekt teilen die Unterlage
+    Image layer;
     for (const ScenePiece& p : pieces) {
         SceneModel& m = *p.am->model;
         const std::vector<Mat34> world = mounted_world(p.mount, m.model().skeleton, m.bind_world(),
@@ -35,6 +38,13 @@ void draw_pieces(Renderer& r, const SceneModel& host, const std::vector<ScenePie
         p.am->static_posed = false;  // das Modell wird geteilt (z. B. dieselbe Waffe am Boden)
         m.texture_fallback = -1;
         m.texture_override = p.texture;
+        if (item_effect_drawn(p.effect.kind)) {
+            const uint32_t key = p.effect.texture * 16 + uint32_t(p.effect.kind);
+            auto it = layers.find(key);
+            if (it == layers.end() && effect_layer(lookup, p.effect, ms, layer))
+                it = layers.emplace(key, pages.animated(key, layer)).first;
+            if (it != layers.end()) m.effect_layer = it->second;
+        }
         m.ambient_share = host.ambient_share;  // dasselbe Licht wie der Träger, im selben Zug gezeichnet
         if (shadows) m.draw_shadow(r, v, foot_wx, foot_wy, height_units, dir_a, dir_b);
         m.draw(r, v, foot_wx, foot_wy, height_units, dir_a, dir_b, lookup, pages);
