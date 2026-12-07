@@ -17,25 +17,23 @@ constexpr uint32_t kTownStash = 5200;
 // Türen und Behälter, deren Auslöser im Stand anders steht als in der Sitzung. Das Original nummeriert seine
 // Auslöser, die Engine kennt Namen: die Brücke ist das Objekt, gefunden über Typ und Zelle.
 size_t apply_doors(game::GameSession& s, Interaction& in, const OriginalWorld& w) {
-    std::vector<const OriginalObject*> saved;
-    for (const OriginalObject& o : w.doors) saved.push_back(&o);
-    for (const OriginalObject& o : w.containers) saved.push_back(&o);
     size_t changed = 0;
-    for (const OriginalObject* d : saved) {
-        if (!d->trigger || d->trigger >= w.trigger_states.size()) continue;
-        const uint16_t state = w.trigger_states[d->trigger] & 0x8001u;
-        const int cx = game::unit_to_cell(d->x), cy = game::unit_to_cell(d->y);
-        for (game::WorldObject& o : s.population().objects()) {
-            if (o.gone || o.type != int32_t(d->type) || o.cx != cx || o.cy != cy || o.floor != d->floor ||
-                o.trigger.empty())
-                continue;
-            ScriptTrigger& t = in.triggers().ensure(o.trigger);
-            if ((t.state & 0x8001u) == state) continue;
-            t.state = uint16_t((t.state & ~0x8001u) | state);
-            if (!(state & 1u)) o.pose = 0;  // zu: Ruhelage
-            ++changed;
+    for (const std::vector<OriginalObject>* list : {&w.doors, &w.containers})
+        for (const OriginalObject& d : *list) {
+            if (!d.trigger || d.trigger >= w.trigger_states.size()) continue;
+            const uint16_t state = w.trigger_states[d.trigger] & 0x8001u;
+            const int cx = game::unit_to_cell(d.x), cy = game::unit_to_cell(d.y);
+            for (game::WorldObject& o : s.population().objects()) {
+                if (o.gone || o.type != int32_t(d.type) || o.cx != cx || o.cy != cy || o.floor != d.floor ||
+                    o.trigger.empty())
+                    continue;
+                ScriptTrigger& t = in.triggers().ensure(o.trigger);
+                if ((t.state & 0x8001u) == state) continue;
+                t.state = uint16_t((t.state & ~0x8001u) | state);
+                if (!(state & 1u)) o.pose = 0;  // zu: Ruhelage
+                ++changed;
+            }
         }
-    }
     return changed;
 }
 
