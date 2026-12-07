@@ -1,10 +1,10 @@
 # Abweichungen vom Original
 
-Stand 05.12.2026, master e8f3584. Zum Durchgehen mit der Auftraggeber: was die Engine bewusst anders macht, was mir selbst schon als falsch oder fehlend aufgefallen ist, und was nur vermutet ist. Einzelheiten und Belege stehen in den Modul-Dokus (Spalte "Doku").
+Stand 05.12.2026, master e8f3584. Zum Durchgehen: was die Engine bewusst anders macht, was mir selbst schon als falsch oder fehlend aufgefallen ist, und was nur vermutet ist. Einzelheiten und Belege stehen in den Modul-Dokus (Spalte "Doku").
 
 ## 1. Bewusst anders (eigene Entscheidung oder Ergänzung)
 
-Entscheidung(06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, Werteband in der Heldenwahl und A* bleiben, jeweils als Einstellung. Im Original-Modus (`docs/plan.md`) sind sie aus, dort wird gegen das Orakel geprüft; die Wegsuche läuft dort nach dem Verfahren der Exe.
+Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, Werteband in der Heldenwahl und A* bleiben, jeweils als Einstellung. Im Original-Modus (`docs/plan.md`) sind sie aus, dort wird gegen das Orakel geprüft; die Wegsuche läuft dort nach dem Verfahren der Exe.
 
 | Was | Original | Engine | Doku |
 |---|---|---|---|
@@ -24,7 +24,7 @@ Entscheidung(06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, W
 | Mods | keine | Mod-Ordner mit Überlagerung, NetScript-Assembler, Launcher mit Mod-Manager | module-mods, launcher |
 | Wegsuche | Generationen-Verfahren der Exe | A* | module-game |
 | Hintergrundmodus für Tests | gibt es nicht | minimiert, ohne Ton, nie im Vordergrund | module-gfx |
-| Versionszeile unten rechts im Hauptmenü | "2.28 ASE" | "re-sacredgold" (Entscheidung06.12.2026); im Original-Modus beim Vergleich per Maske ausgenommen | module-ui |
+| Versionszeile unten rechts im Hauptmenü | "2.28 ASE" | "re-sacredgold" (Entscheidung 06.12.2026); im Original-Modus beim Vergleich per Maske ausgenommen | module-ui |
 | Zeitgeber der Skripte | Moment aus dem Kalender mit Monaten zu 30 Tagen, über Monats- und Jahresende laufen sie falsch (OpenSacred) | vollendete Spielminuten seit dem neuen Spiel | module-script |
 | Schilder liegender Gegenstände | nur mit Alt, klickbar erst, wenn sonst nichts getroffen ist | immer sichtbar, Trefferfläche mit dem Rang des Gegenstands (Gegner geht vor, außer mit Alt) | module-interact |
 
