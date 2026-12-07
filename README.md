@@ -142,14 +142,14 @@ Viewers: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]` (t
 
 ## Autopilot
 
-`sacred.exe -autopilot` plays the start of the game in one run, with nothing but what a player has: clicks, keys and menus. It goes through the logos and the main menu, picks the Seraphim, accepts the novice's task in the chapel, opens the chest, kills the seven robbers behind the abbey, picks up their loot, equips an item, saves, returns to the main menu and loads, walks back to report, and goes on to the commander in the garrison for the next task. It reads the game state and the drawn models only to find what to click. The route is in `tests/playthrough/*.route`, the walkthroughs it follows in [docs/loesungsweg.md](docs/loesungsweg.md) (German).
+`sacred.exe -autopilot` plays the start of the game in one run, with nothing but what a player has: clicks, keys and menus. It goes through the logos and the main menu, picks the Seraphim, accepts the novice's task in the chapel, opens the chest, kills the seven robbers behind the abbey, picks up their loot, equips an item, saves, returns to the main menu and loads, walks back to report, goes on to the commander in the garrison, crosses the stone bridge, walks to Porto Vallum with the commander's letter and frees Wilbur from the orc fort. It reads the game state and the drawn models only to find what to click. The route is in `tests/playthrough/*.route`, the walkthroughs it follows in [docs/loesungsweg.md](docs/loesungsweg.md) (German).
 
 ```
 pwsh -File tools/autopilot.ps1 -Build
 sacred.exe -showcase [-showcase-window x,y,w,h] [-showcase-speed 4] [-showcase-sound] [-showcase-hold]
 ```
 
-The first line runs it headless in about half a minute, the second shows the same run in a window that does not take the focus. The only help it may use is invulnerability, switched on per route and counted each time it prevents a death; no route uses it at the moment (0 helps). Where it stops today: on the way to Porto Vallum, clicks on a bridge hit the wrong cell (details in [docs/durchspielen.md](docs/durchspielen.md), German). The same run is a test case, executed locally before a push and skipped on GitHub, which has no game data.
+The first line runs it headless in about two and a half minutes, the second shows the same run in a window that does not take the focus. The only help it may use is invulnerability, switched on per route and counted each time it prevents a death; the routes beyond the garrison use it and the run counts 50 helps at the moment. Where it stops today: Wilbur does not follow the hero yet, so the guard in front of Prince Valor never lets her pass (details in [docs/durchspielen.md](docs/durchspielen.md), German). The same run is a test case, executed locally before a push and skipped on GitHub, which has no game data.
 
 ## Launcher and mod manager
 

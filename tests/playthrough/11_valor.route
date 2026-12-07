@@ -1,0 +1,48 @@
+# Zurück zu Prinz Valor ins hintere Lager (docs/loesungsweg.md 14): Quest 43 abgeben, Quest 44 annehmen.
+# Unverwundbarkeit wie auf der Straße (gezählt).
+step S11
+limit 450
+protect on
+walk 2850 3196 2       # aus der Hütte durch die Tür
+walk 2838 3197 3
+walk 2826 3197 3
+walk 2814 3197 3
+walk 2802 3197 3
+walk 2790 3197 3
+walk 2778 3200 3
+walk 2771 3212 3
+walk 2776 3224 3
+walk 2779 3236 3
+walk 2781 3248 3
+walk 2781 3260 3
+walk 2781 3272 3
+walk 2781 3284 3
+walk 2781 3296 3
+walk 2781 3308 3
+walk 2784 3320 3
+walk 2794 3331 3
+walk 2806 3336 3
+walk 2818 3348 3
+walk 2830 3360 3
+walk 2842 3372 3
+walk 2854 3380 3
+walk 2866 3392 3
+walk 2878 3400 3
+walk 2890 3402 3
+walk 2902 3402 3
+walk 2910 3396 3
+walk 2910 3384 3
+walk 2911 3372 3
+walk 2911 3360 3
+walk 2907 3348 3
+walk 2907 3336 3
+walk 2913 3324 3
+walk 2913 3312 3
+gap Wilbur folgt nicht, vor Prinz Valor bleibt der Auslöser WachenPrinzValor geschlossen (docs/durchspielen.md)
+walk 2911 3300 3
+protect off
+talk res:18104         # Prinz Valor
+shot 24-valor
+close                  # sein Knopf nimmt den nächsten Auftrag an
+expect quest 43 done
+expect quest 44 open

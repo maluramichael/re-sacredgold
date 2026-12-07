@@ -27,4 +27,8 @@ Der Weg, den der Autopilot geht (`docs/durchspielen.md`, `tests/playthrough/*.ro
 | 9 | Speichern im Menü im Spiel, zurück ins Hauptmenü, "Load Game", laden | gefahren |
 | 10 | Zurück zur Novizin, Sieg melden, nächsten Auftrag annehmen (Quest 11) | gefahren, Skript (`tot1`, `Dialog:auftrag09`, `extquest09`) |
 | 11 | Kommandant Romata (`res:17085`, 3349,2534) in der Garnison östlich der Abtei | gefahren, Lösung, Skript (`QIS_OnEnter11`: Kompass auf `res:17085`; `exit11` beginnt Quest 22) |
-| 12 | Sergeant Treville (`Res:18101`, 2654,3051) in Porto Vallum; vorher den Wegpunkt nordöstlich der Garnison freischalten | Lösung, Skript (`posSegeantTreville`); in der Engine an der ersten Brücke offen, siehe `docs/durchspielen.md` |
+| 12 | Über die Steinbrücke östlich der Garnison und die Straße nach Porto Vallum zu Sergeant Treville (`Res:18101`, 2654,3051): Quest 22 endet, Quest 43 beginnt | gefahren (mit Unverwundbarkeit), Lösung, Skript (`posSegeantTreville`, `Dialog:SergantTreville42`, `Init43`) |
+| 13 | In die Festung der Orks (Tür bei 2849,3183), den Anführer `Res:18105` besiegen, mit Wilbur (`Res:18103`) sprechen | gefahren (mit Unverwundbarkeit), Skript (`OrkChampionTot43`, `Exit43`) |
+| 14 | Mit Wilbur zu Prinz Valor (`Res:18104`, 2916,3290): Quest 43 endet, Quest 44 beginnt | Skript (`OMO42BewegeSoldat42`, `Dialog:DlgPrinzValor44`, `Init44`); in der Engine an der Wache offen, siehe `docs/durchspielen.md` |
+
+Der Wegpunkt (Teleporterstein) nordöstlich der Garnison, den die Lösung vor Porto Vallum empfiehlt, ist in der Engine noch nicht umgesetzt; der Lauf geht zu Fuß.

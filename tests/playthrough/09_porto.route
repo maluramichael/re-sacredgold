@@ -1,12 +1,14 @@
-# Weg nach Porto Vallum zu Sergeant Treville (docs/loesungsweg.md 12). Die Wegpunkte hinter der Lücke stammen aus
-# dem Zellraster und sind noch nicht gefahren; wer die Lücke schließt, hebt auch die Zeitgrenze an.
+# Weg nach Porto Vallum zu Sergeant Treville (docs/loesungsweg.md 12). Die Wegpunkte folgen dem Zellraster, quer
+# durch die Lager der Goblins und Orks. Dort hilft die Unverwundbarkeit (gezählt, docs/durchspielen.md).
 step S11
-limit 120
+limit 1500
+protect on
 walk 3362 2536 3
 walk 3374 2530 3
 walk 3386 2530 3
 walk 3398 2530 3
-gap Klicks auf Brücken treffen die falsche Zelle, der Zeiger rechnet mit der Höhe des Flussbetts (docs/durchspielen.md)
+walk 3404 2529 1       # auf der Steinbrücke
+shot 19-bruecke
 walk 3410 2530 3
 walk 3421 2533 3
 walk 3410 2545 3
@@ -86,8 +88,9 @@ walk 2668 3021 3
 walk 2658 3027 3
 walk 2658 3039 3
 walk 2657 3050 3
-shot 19-porto-vallum
+protect off
+shot 20-porto-vallum
 talk Res:18101         # Sergeant Treville
-shot 20-treville
+shot 21-treville
 close
 expect quest 22 done

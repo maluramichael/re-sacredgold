@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Stand 07.12.2026, Karten 3543 und 3592. Der Autopilot spielt den Slice vom Programmstart an in einem Lauf, nur mit dem, was ein Spieler hat (re-playbook Handbuch Abschnitte 30 und 31). Er liest den Spielzustand und die gezeichneten Rahmen, um Ziele zu finden, und gibt ausschließlich Maus und Tasten zurück: dieselben Eingaben, die auch ein Testskript liefert, ohne dessen Spielbefehle (`tp`, `spawn`, `attack`, `walk`, `save`, `load`). Weg und Quellen: `docs/loesungsweg.md`.
+Stand 07.12.2026, Karten 3543, 3592, 3601 und 3602. Der Autopilot spielt den Slice vom Programmstart an in einem Lauf, nur mit dem, was ein Spieler hat (re-playbook Handbuch Abschnitte 30 und 31). Er liest den Spielzustand und die gezeichneten Rahmen, um Ziele zu finden, und gibt ausschließlich Maus und Tasten zurück: dieselben Eingaben, die auch ein Testskript liefert, ohne dessen Spielbefehle (`tp`, `spawn`, `attack`, `walk`, `save`, `load`). Weg und Quellen: `docs/loesungsweg.md`.
 
 ## Aufruf
 
@@ -11,7 +11,7 @@ sacred.exe -autopilot [-data <spiel>] [-routes <ordner>] [-autopilot-out <ordner
 
 Die Abkürzungen der Engine (`-tp`, `-load`, `-class`, `-script`, `-host`, `-join`) lehnt er ab.
 
-Kopflos: Fenster im Hintergrundmodus, kein Ton, feste Schritte von 1/60 s, gezeichnet wird jedes 30. Bild und jedes, auf dem er hinsieht. Der ganze Lauf dauert auf dem Arbeitsrechner rund 40 Sekunden. Original-Modus (1024x768, Wegsuche der Exe), Vorgaben statt `sacred.ini`, eigener Ordner für Spielstände (`.local/autopilot/save`), keine Spielstände des Originals.
+Kopflos: Fenster im Hintergrundmodus, kein Ton, feste Schritte von 1/60 s, gezeichnet wird jedes 30. Bild und jedes, auf dem er hinsieht. Der ganze Lauf dauert auf dem Arbeitsrechner rund zweieinhalb Minuten. Original-Modus (1024x768, Wegsuche der Exe), Vorgaben statt `sacred.ini`, eigener Ordner für Spielstände (`.local/autopilot/save`), keine Spielstände des Originals.
 
 Ausgaben unter `.local/autopilot/` (Schaufenster: `.local/showcase/`): `autopilot.txt` (Bericht), `sacred.log`, `shots/` (Bilder der Wegmarken). Exitcode 0 durch, 2 Hänger, 3 an einer vermerkten Lücke beendet, 4 eine vermerkte Lücke ist geschlossen (Zeile `gap` entfernen). Bei einem Hänger stehen Lage, Fenster, Quests mit Ziel, Figuren in der Nähe und Besitz im Bericht, dazu `shots/haenger.bmp`.
 
@@ -26,7 +26,9 @@ Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build
 
 ## Hilfen
 
-Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. **Zurzeit nutzt keine Route sie: 0 Hilfen.** Heiltränke trinkt er mit der Leertaste wie ein Spieler (im jetzigen Lauf zwei).
+Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. Heiltränke trinkt er mit der Leertaste wie ein Spieler (drei im jetzigen Lauf).
+
+**Zurzeit 50 Hilfen**: 24 auf der Straße nach Porto Vallum (`09_porto`), 14 in `10_wilbur`, 12 in `11_valor`. Ziel bleibt null. Ohne Hilfe überlebt die Seraphim die Straße nicht verlässlich: mit Jagen Rudel für Rudel (`hunt`, `loot`) kam sie höchstens bis 2900,2811 und fiel dabei siebenmal, und jede kleine Änderung an der Route warf den Kampfverlauf um. Wer weit draußen fällt, steht wieder in der Kapelle (die Engine hat keine Auferstehungssteine) und findet mit den Wegmarken nicht zurück.
 
 ## Schaufenster
 
@@ -49,21 +51,25 @@ Derselbe Lauf sichtbar. Das Fenster liegt genau auf der Kachel, nimmt keinen Fok
 | `06_speichern` | S7 | Menü im Spiel, speichern, Hauptmenü, "Load Game", laden, Zustand gleich | läuft |
 | `07_quest` | nach S10 (S11) | zurück zur Novizin, Sieg melden, Quest 11 | läuft |
 | `08_romata` | S11 | in die Garnison zu Kommandant Romata, Quest 11 abgeben, Quest 22 mit 2.300 Gold | läuft |
-| `09_porto` | S11 | die Straße nach Porto Vallum zu Sergeant Treville | **Lücke der Engine** an der ersten Steinbrücke |
+| `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft, 24 Hilfen |
+| `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft, 14 Hilfen |
+| `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | **Lücke der Engine** vor Prinz Valor, 12 Hilfen |
 
 ## Lücken
 
-### Klicks auf Brücken treffen die falsche Zelle
+### Wilbur folgt nicht, vor Prinz Valor bleibt der Weg zu
 
-Die Engine rechnet die Zelle unter dem Zeiger mit der gezeichneten Bodenhöhe (`Terrain::cell_ground_px`, erste Eckhöhen), unter einer Brücke also mit der des Flussbetts. Die Figuren stehen mit den zweiten Eckhöhen auf der Fahrbahn. An der Steinbrücke östlich der Garnison (Zellen 3396 bis 3411, 2527 bis 2531) ist die Bodenhöhe 0 bis -10, die Standhöhe bis 145 Modelleinheiten: die Nachbarzelle der Heldin liegt im Treffertest gut 250 Pixel tiefer als ihre Fahrbahn im Bild. Nachgerechnet: an den Bildpunkten, an denen die Fahrbahn auf Standhöhe liegt (Zellen 3398 bis 3408 in Reihe 2529), findet der Treffertest gar keine Zelle, ein Klick dorthin bewirkt nichts. Die Exe rechnet beim Zeiger mit der Standhöhe (`0x616DCF` ruft `0x636520`). Nicht geändert; der Treffertest betrifft jeden Klick auf den Boden und braucht den Vergleich mit dem Original.
+Nach dem Gespräch in der Hütte soll Wilbur mit zu Prinz Valor kommen (`Exit43`: `SetNPCState "Res:18103" 37`). Die Engine setzt die Marke 37 nicht um, und die Bedingung 40 (Gefolge) ist immer falsch (`module-interact.md`). Vor Valor sperrt der Auslöser `WachenPrinzValor` die Zellen 2912,3310 und 2913,3310, dahinter steht die Wache `Res:18102`. Er öffnet in `OMO42BewegeSoldat42` (Auslösefläche 2906 bis 2923, 3326), und das nur mit Wilbur im Gefolge. Der Held bleibt bei 2912,3311 stehen. Nachgesehen mit einer Sitzung am Ort: die beiden Zellen sind begehbar, aber vom Auslöser geschlossen, die Wegsuche findet keinen Weg weiter.
 
 ### Auf dem Weg gesehen, noch ohne Folgen im Lauf
 
-- Gegenstände, die ein Skript dem Helden direkt gibt (`CreateObj` mit 61 oder 62), kommen nicht an: der Brief Romatas an Treville (`QIS_OnEnter22`, Typ 6100) fehlt im Rucksack.
 - `GroupGoto` (74) und `SetTimer` (56) sind nicht umgesetzt: nach dem Tod der Magierin laufen die übrigen Räuber nicht ins Lager, der Hinweis zum Kompass nach Quest 9 kommt nicht.
 - Eine Todesfunktion, die ihrer Kreatur Leben gibt (`SetHP`), stellt sie nicht wieder auf.
+- Von Skripten in die Welt gelegte Gegenstände (`CreateObj` mit 8E, auch die Rune `res:17531` nach Quest 44) lassen sich nicht aufheben; ob die Funktion 41 eines direkt gegebenen Gegenstands läuft, ist offen (`module-interact.md`).
 - Wer mit einem Spielstand von vor Karte 3592 schon Räuber getötet hat, kann Quest 9 dort nicht mehr abschließen: deren Todesfunktionen liefen nie.
 
 ## Erledigt
 
 - Weg aus der Kapelle in die falsche Richtung (Karte 3593): nicht die Wegsuche, sondern der Treffertest. Er gab einem Klick vor die Tür das Stockwerk der Kapelle, das Original nimmt den Boden (`docs/module-game.md` "Zelle unter dem Mauszeiger").
+- Klicks auf Brücken (Karte 3601): der Treffertest rechnete mit der gezeichneten Bodenhöhe, unter einer Brücke also mit der des Flussbetts, und ein Klick auf die Fahrbahn fand keine Zelle. Er rechnet jetzt wie die Exe mit der Standhöhe (`docs/module-game.md` "Zelle unter dem Mauszeiger").
+- Gegenstände, die ein Skript dem Helden direkt gibt (Karte 3602): Romatas Brief an Treville (Typ 6100) kommt jetzt im Rucksack an.

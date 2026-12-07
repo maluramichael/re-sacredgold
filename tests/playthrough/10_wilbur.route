@@ -1,0 +1,31 @@
+# Wilbur aus der Festung der Orks holen (docs/loesungsweg.md 13): den Anführer an seiner Tür besiegen, mit Wilbur
+# sprechen. Quest 43 hat schon Treville begonnen. Unverwundbarkeit wie auf der Straße (gezählt).
+step S11
+limit 900
+expect quest 43 open
+protect on
+walk 2666 3063 3
+walk 2677 3075 3
+walk 2689 3087 3
+walk 2700 3099 3
+walk 2712 3111 3
+walk 2724 3123 3
+walk 2736 3135 3
+walk 2748 3147 3
+walk 2750 3159 3
+walk 2750 3171 3
+walk 2751 3183 3
+walk 2756 3195 3
+walk 2768 3198 3
+walk 2780 3198 3
+walk 2792 3198 3
+walk 2804 3198 3
+walk 2816 3198 3
+walk 2828 3198 3
+walk 2840 3198 3
+hunt 2850 3195 10      # der Anführer der Orks, sein Tod öffnet die Tür
+shot 22-festung
+talk res:18103         # Wilbur
+shot 23-wilbur
+close
+protect off
