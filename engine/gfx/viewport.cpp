@@ -6,9 +6,12 @@ namespace sacred {
 
 const char* window_mode_name(WindowMode m) {
     switch (m) {
-    case WindowMode::Windowed: return "Fenster";
-    case WindowMode::Borderless: return "randlos";
-    case WindowMode::Exclusive: return "exklusiv";
+        case WindowMode::Windowed:
+            return "Fenster";
+        case WindowMode::Borderless:
+            return "randlos";
+        case WindowMode::Exclusive:
+            return "exklusiv";
     }
     return "?";
 }
@@ -52,7 +55,8 @@ UiScale make_ui_scale(int screen_w, int screen_h, int virt_w, int virt_h, bool i
     // Unter 1 bleibt der Faktor, wie er ist.
     if (integer_scale && s >= 1) {
         const float up = std::floor(s + 0.5f);
-        const bool fits = float(u.virt_w) * up <= float(screen_w) * 1.1f && float(u.virt_h) * up <= float(screen_h) * 1.1f;
+        const bool fits =
+            float(u.virt_w) * up <= float(screen_w) * 1.1f && float(u.virt_h) * up <= float(screen_h) * 1.1f;
         const float whole = up > std::floor(s) && fits ? up : std::floor(s);
         if (whole >= s * 0.75f) s = whole;
     }
@@ -67,7 +71,7 @@ RectF UiScale::place(const RectF& v, Anchor a) const {
     const int ax = (a == Anchor::TopLeft || a == Anchor::Left || a == Anchor::BottomLeft)      ? 0
                    : (a == Anchor::TopRight || a == Anchor::Right || a == Anchor::BottomRight) ? 2
                                                                                                : 1;
-    const int ay = (a == Anchor::TopLeft || a == Anchor::Top || a == Anchor::TopRight)          ? 0
+    const int ay = (a == Anchor::TopLeft || a == Anchor::Top || a == Anchor::TopRight)            ? 0
                    : (a == Anchor::BottomLeft || a == Anchor::Bottom || a == Anchor::BottomRight) ? 2
                                                                                                   : 1;
     const float vx = float(virt_w) * float(ax) * 0.5f, vy = float(virt_h) * float(ay) * 0.5f;

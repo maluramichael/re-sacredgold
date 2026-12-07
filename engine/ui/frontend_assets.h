@@ -23,13 +23,13 @@ class TextureLookup;
 class ItemTable;
 
 enum Background : int {
-    kBgMainSacred,   // GUI_OPTION1..12
-    kBgMainUw,       // GUI_UW_OPTION1..12
-    kBgCharSacred,   // GUI_CHAR_01..12
-    kBgCharUw,       // GUI_UW_CHAR_01..12
+    kBgMainSacred,     // GUI_OPTION1..12
+    kBgMainUw,         // GUI_UW_OPTION1..12
+    kBgCharSacred,     // GUI_CHAR_01..12
+    kBgCharUw,         // GUI_UW_CHAR_01..12
     kBgOptionsSacred,  // GUI_OPTION_BACKGROUND00..23 (Zeile, Spalte)
-    kBgOptionsUw,    // UW_OPTION_1_01..12
-    kBgSavesUw,      // UW_OPTION_01..12 (Fenster der Spielstände)
+    kBgOptionsUw,      // UW_OPTION_1_01..12
+    kBgSavesUw,        // UW_OPTION_01..12 (Fenster der Spielstände)
     kBgCount
 };
 
@@ -75,7 +75,8 @@ public:
     bool figures_available() const { return models_ != nullptr; }
     // Rendert die Figuren in ein Bild der Höhe target_h (Breite nach FigureCamera::target_aspect) und lädt es
     // hoch; lit sagt je Figur, ob sie im zweiten Licht steht.
-    void render_figures(bool gold, double seconds, const std::vector<bool>& lit, int target_h, TextureId* tex, int* tex_w, int* tex_h);
+    void render_figures(bool gold, double seconds, const std::vector<bool>& lit, int target_h, TextureId* tex,
+                        int* tex_w, int* tex_h);
     // Wie render_figures für die gespeicherten Helden der Charakterliste; die Modelle werden neu geladen, wenn sich
     // die Liste ändert.
     void render_saved_figures(const std::vector<FigureDef>& defs, double seconds, const std::vector<bool>& lit,
@@ -83,8 +84,8 @@ public:
 
 private:
     Picture upload(const Image& img);
-    void render(HeroFigures& f, double seconds, const std::vector<bool>& lit, int target_h, TextureId* tex,
-                int* tex_w, int* tex_h);
+    void render(HeroFigures& f, double seconds, const std::vector<bool>& lit, int target_h, TextureId* tex, int* tex_w,
+                int* tex_h);
 
     const Vfs& vfs_;
     Renderer& r_;

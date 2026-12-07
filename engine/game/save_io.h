@@ -58,20 +58,38 @@ class SaveReader {
 public:
     explicit SaveReader(ByteView v) : r_(v) {}
 
-    uint8_t u8() { return guard([&] { return r_.u8(); }); }
+    uint8_t u8() {
+        return guard([&] { return r_.u8(); });
+    }
     bool boolean() {
         const uint8_t v = u8();
         if (v > 1) throw std::runtime_error("Ungültiger Wahrheitswert im Spielstand");
         return v != 0;
     }
-    uint16_t u16() { return guard([&] { return r_.u16(); }); }
-    int16_t i16() { return guard([&] { return r_.read<int16_t>(); }); }
-    uint32_t u32() { return guard([&] { return r_.u32(); }); }
-    int32_t i32() { return guard([&] { return r_.i32(); }); }
-    uint64_t u64() { return guard([&] { return r_.read<uint64_t>(); }); }
-    int64_t i64() { return guard([&] { return r_.read<int64_t>(); }); }
-    float f32() { return guard([&] { return r_.read<float>(); }); }
-    double f64() { return guard([&] { return r_.read<double>(); }); }
+    uint16_t u16() {
+        return guard([&] { return r_.u16(); });
+    }
+    int16_t i16() {
+        return guard([&] { return r_.read<int16_t>(); });
+    }
+    uint32_t u32() {
+        return guard([&] { return r_.u32(); });
+    }
+    int32_t i32() {
+        return guard([&] { return r_.i32(); });
+    }
+    uint64_t u64() {
+        return guard([&] { return r_.read<uint64_t>(); });
+    }
+    int64_t i64() {
+        return guard([&] { return r_.read<int64_t>(); });
+    }
+    float f32() {
+        return guard([&] { return r_.read<float>(); });
+    }
+    double f64() {
+        return guard([&] { return r_.read<double>(); });
+    }
     std::string str() {
         const uint32_t n = u32();
         if (n > r_.remaining()) throw std::runtime_error("Zeichenkette über das Ende des Spielstands");
@@ -88,7 +106,8 @@ public:
     size_t count(size_t min_bytes) {
         const uint32_t n = u32();
         if (min_bytes == 0) min_bytes = 1;
-        if (size_t(n) > r_.remaining() / min_bytes) throw std::runtime_error("Listenlänge über das Ende des Spielstands");
+        if (size_t(n) > r_.remaining() / min_bytes)
+            throw std::runtime_error("Listenlänge über das Ende des Spielstands");
         return n;
     }
     size_t remaining() const { return r_.remaining(); }

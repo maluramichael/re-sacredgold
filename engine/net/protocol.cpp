@@ -31,40 +31,62 @@ bool read_session(PacketReader& r, SessionSettings* s) {
 
 const char* msg_type_name(MsgType t) {
     switch (t) {
-    case MsgType::Hello: return "Hello";
-    case MsgType::Welcome: return "Welcome";
-    case MsgType::Refuse: return "Refuse";
-    case MsgType::Ack: return "Ack";
-    case MsgType::Ping: return "Ping";
-    case MsgType::Pong: return "Pong";
-    case MsgType::Disconnect: return "Disconnect";
-    case MsgType::Punch: return "Punch";
-    case MsgType::PlayerJoined: return "PlayerJoined";
-    case MsgType::PlayerLeft: return "PlayerLeft";
-    case MsgType::PlayerStates: return "PlayerStates";
-    case MsgType::OwnState: return "OwnState";
-    case MsgType::Chat: return "Chat";
+        case MsgType::Hello:
+            return "Hello";
+        case MsgType::Welcome:
+            return "Welcome";
+        case MsgType::Refuse:
+            return "Refuse";
+        case MsgType::Ack:
+            return "Ack";
+        case MsgType::Ping:
+            return "Ping";
+        case MsgType::Pong:
+            return "Pong";
+        case MsgType::Disconnect:
+            return "Disconnect";
+        case MsgType::Punch:
+            return "Punch";
+        case MsgType::PlayerJoined:
+            return "PlayerJoined";
+        case MsgType::PlayerLeft:
+            return "PlayerLeft";
+        case MsgType::PlayerStates:
+            return "PlayerStates";
+        case MsgType::OwnState:
+            return "OwnState";
+        case MsgType::Chat:
+            return "Chat";
     }
     return "?";
 }
 
 const char* refuse_reason_text(RefuseReason r) {
     switch (r) {
-    case RefuseReason::Full: return "Sitzung voll";
-    case RefuseReason::Version: return "anderer Engine-Stand";
-    case RefuseReason::Mods: return "andere Mods";
-    case RefuseReason::Closed: return "Sitzung geschlossen";
-    case RefuseReason::Banned: return "abgewiesen";
+        case RefuseReason::Full:
+            return "Sitzung voll";
+        case RefuseReason::Version:
+            return "anderer Engine-Stand";
+        case RefuseReason::Mods:
+            return "andere Mods";
+        case RefuseReason::Closed:
+            return "Sitzung geschlossen";
+        case RefuseReason::Banned:
+            return "abgewiesen";
     }
     return "abgewiesen";
 }
 
 const char* leave_reason_text(LeaveReason r) {
     switch (r) {
-    case LeaveReason::Quit: return "hat das Spiel verlassen";
-    case LeaveReason::Timeout: return "Zeitüberschreitung";
-    case LeaveReason::Kicked: return "entfernt";
-    case LeaveReason::HostClosed: return "Host hat die Sitzung beendet";
+        case LeaveReason::Quit:
+            return "hat das Spiel verlassen";
+        case LeaveReason::Timeout:
+            return "Zeitüberschreitung";
+        case LeaveReason::Kicked:
+            return "entfernt";
+        case LeaveReason::HostClosed:
+            return "Host hat die Sitzung beendet";
     }
     return "weg";
 }
@@ -91,7 +113,9 @@ bool read_header(PacketReader& r, PacketHeader* h) {
     return r.ok();
 }
 
-bool is_game_packet(const uint8_t* p, size_t n) { return n >= kHeaderSize && std::memcmp(p, kGameMagic, 4) == 0; }
+bool is_game_packet(const uint8_t* p, size_t n) {
+    return n >= kHeaderSize && std::memcmp(p, kGameMagic, 4) == 0;
+}
 bool is_master_packet(const uint8_t* p, size_t n) {
     return n >= kMasterHeaderSize && std::memcmp(p, kMasterMagic, 4) == 0;
 }
@@ -277,26 +301,40 @@ uint32_t mod_list_hash(const std::vector<std::string>& mods) {
 
 const char* master_msg_name(MasterMsg m) {
     switch (m) {
-    case MasterMsg::Register: return "Register";
-    case MasterMsg::Registered: return "Registered";
-    case MasterMsg::Unregister: return "Unregister";
-    case MasterMsg::List: return "List";
-    case MasterMsg::Listing: return "Listing";
-    case MasterMsg::Join: return "Join";
-    case MasterMsg::JoinInfo: return "JoinInfo";
-    case MasterMsg::Introduce: return "Introduce";
-    case MasterMsg::Refused: return "Refused";
+        case MasterMsg::Register:
+            return "Register";
+        case MasterMsg::Registered:
+            return "Registered";
+        case MasterMsg::Unregister:
+            return "Unregister";
+        case MasterMsg::List:
+            return "List";
+        case MasterMsg::Listing:
+            return "Listing";
+        case MasterMsg::Join:
+            return "Join";
+        case MasterMsg::JoinInfo:
+            return "JoinInfo";
+        case MasterMsg::Introduce:
+            return "Introduce";
+        case MasterMsg::Refused:
+            return "Refused";
     }
     return "?";
 }
 
 const char* master_refuse_text(MasterRefuse r) {
     switch (r) {
-    case MasterRefuse::RateLimited: return "zu viele Anfragen";
-    case MasterRefuse::Full: return "Master-Server voll";
-    case MasterRefuse::PerAddress: return "zu viele Sitzungen von dieser Adresse";
-    case MasterRefuse::Version: return "anderer Protokollstand";
-    case MasterRefuse::BadRequest: return "fehlerhafte Anfrage";
+        case MasterRefuse::RateLimited:
+            return "zu viele Anfragen";
+        case MasterRefuse::Full:
+            return "Master-Server voll";
+        case MasterRefuse::PerAddress:
+            return "zu viele Sitzungen von dieser Adresse";
+        case MasterRefuse::Version:
+            return "anderer Protokollstand";
+        case MasterRefuse::BadRequest:
+            return "fehlerhafte Anfrage";
     }
     return "abgelehnt";
 }

@@ -42,10 +42,10 @@ struct SceneStats {
     int list_counts[5] = {};
     int missing_sprites = 0;
     int cells_walked = 0;
-    int sync_sectors = 0;    // Sektoren, die beim Zeichnen fehlten
-    int sync_textures = 0;   // Texturen, die beim Zeichnen fehlten
-    int prefetches = 0;      // Texturaufträge an den Hintergrund
-    int uploads = 0;         // aus dem Hintergrund hochgeladen
+    int sync_sectors = 0;   // Sektoren, die beim Zeichnen fehlten
+    int sync_textures = 0;  // Texturen, die beim Zeichnen fehlten
+    int prefetches = 0;     // Texturaufträge an den Hintergrund
+    int uploads = 0;        // aus dem Hintergrund hochgeladen
     int requested_sectors = 0;
 };
 
@@ -86,9 +86,9 @@ private:
         int object_index;
     };
     struct Range {
-        int d_lo, d_hi, k_lo, k_hi;          // Zeilen d = cx + cy, Spalten k = cx - cy
-        int gd0, gd1, gk0, gk1;              // Boden
-        int od0, od1, ok0, ok1;              // Statics
+        int d_lo, d_hi, k_lo, k_hi;  // Zeilen d = cx + cy, Spalten k = cx - cy
+        int gd0, gd1, gk0, gk1;      // Boden
+        int od0, od1, ok0, ok1;      // Statics
     };
 
     Range range_for(const game::View& v, double margin_px_x, double margin_px_y) const;

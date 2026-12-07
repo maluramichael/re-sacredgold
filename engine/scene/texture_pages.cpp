@@ -47,7 +47,8 @@ int TexturePages::add_page(bool argb4444) {
     if (int(slots_.size()) + per_row_ * per_row_ > max_slots_ && !slots_.empty()) return -1;
     Page p;
     p.argb4444 = argb4444;
-    p.id = r_.create_texture(Image(page_size_, page_size_, 0u), argb4444 ? TexelFormat::Argb4444 : TexelFormat::Argb8888);
+    p.id =
+        r_.create_texture(Image(page_size_, page_size_, 0u), argb4444 ? TexelFormat::Argb4444 : TexelFormat::Argb8888);
     if (!p.id) return -1;
     pages_.push_back(p);
     ++stats_.page_textures;

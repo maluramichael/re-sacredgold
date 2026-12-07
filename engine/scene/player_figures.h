@@ -18,13 +18,13 @@ class TextureLookup;
 namespace sacred::scene {
 
 struct RemoteFigure {
-    std::string model;      // Modellname der Klasse (HeroSetup::model)
-    int texture = -1;       // Items.pak +0x08 der Klasse als Rückfall, -1 keiner
-    double x = 0, y = 0;    // Welteinheiten
+    std::string model;    // Modellname der Klasse (HeroSetup::model)
+    int texture = -1;     // Items.pak +0x08 der Klasse als Rückfall, -1 keiner
+    double x = 0, y = 0;  // Welteinheiten
     int floor = 0;
     double dir_x = 1, dir_y = 1;
     bool running = false;
-    double clip_time = 0;   // Zeit in der Bewegung (schon mit dem Takt der Klasse)
+    double clip_time = 0;  // Zeit in der Bewegung (schon mit dem Takt der Klasse)
 };
 
 struct PlayerFigureStats {
@@ -50,7 +50,6 @@ private:
 };
 
 // Bildpunkt über dem Kopf eines Helden an (x, y) auf seiner Standhöhe (für den eigenen Helden und die anderen).
-void hero_head_point(game::GameSession& s, const game::View& v, double x, double y, int floor, double* sx,
-                     double* sy);
+void hero_head_point(game::GameSession& s, const game::View& v, double x, double y, int floor, double* sx, double* sy);
 
 }  // namespace sacred::scene

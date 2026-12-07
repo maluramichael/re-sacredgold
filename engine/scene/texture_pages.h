@@ -81,8 +81,8 @@ private:
     };
     struct Entry {
         TexRef ref;
-        int slot = -1;      // Seitenplatz, -1: Einzeltextur
-        size_t bytes = 0;   // Einzeltextur
+        int slot = -1;     // Seitenplatz, -1: Einzeltextur
+        size_t bytes = 0;  // Einzeltextur
         uint64_t last = 0;
     };
 

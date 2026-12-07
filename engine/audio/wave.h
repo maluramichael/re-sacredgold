@@ -33,11 +33,11 @@ struct WaveFile {
     uint16_t format = 0;  // kWaveFormatPcm oder kWaveFormatImaAdpcm
     uint16_t channels = 0;
     uint32_t rate = 0;
-    uint16_t bits = 0;            // 8/16 bei PCM, 4 bei IMA-ADPCM
+    uint16_t bits = 0;  // 8/16 bei PCM, 4 bei IMA-ADPCM
     uint16_t block_align = 0;
-    uint16_t samples_per_block = 0;  // nur IMA-ADPCM (aus dem Zusatzfeld von "fmt ")
-    int64_t fact_frames = -1;        // Inhalt von "fact", -1 wenn der Block fehlt
-    ByteView data;                   // Inhalt von "data"
+    uint16_t samples_per_block = 0;   // nur IMA-ADPCM (aus dem Zusatzfeld von "fmt ")
+    int64_t fact_frames = -1;         // Inhalt von "fact", -1 wenn der Block fehlt
+    ByteView data;                    // Inhalt von "data"
     std::vector<std::string> chunks;  // Blocknamen in Dateireihenfolge
 
     // Zahl der Abtastzeitpunkte nach dem Entpacken.

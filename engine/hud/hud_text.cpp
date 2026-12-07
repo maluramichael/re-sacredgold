@@ -22,11 +22,15 @@ std::string fmt(const char* f, int a) {
     return b;
 }
 
-std::string label(const std::string& word, const std::string& value) { return word + ": " + value; }
+std::string label(const std::string& word, const std::string& value) {
+    return word + ": " + value;
+}
 
 }  // namespace
 
-std::string res_text(const GameData& gd, uint32_t number) { return gd.texts.text_by_number(number); }
+std::string res_text(const GameData& gd, uint32_t number) {
+    return gd.texts.text_by_number(number);
+}
 
 std::string item_name(const GameData& gd, const game::InventoryItem& it) {
     if (it.name_key) {
@@ -72,14 +76,16 @@ std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem&
         prot += v.resist[k];
     }
     if (hi > 0) out.push_back({label(res_text(gd, 1176), std::to_string(lo) + "-" + std::to_string(hi)), kGreen});
-    if (prot > 0 && it.category != rules::cat::Weapon) out.push_back({label(res_text(gd, 1177), std::to_string(prot)), kGreen});
+    if (prot > 0 && it.category != rules::cat::Weapon)
+        out.push_back({label(res_text(gd, 1177), std::to_string(prot)), kGreen});
     if (v.level) out.push_back({label(res_text(gd, 1070), std::to_string(v.level)), kWhite});
     if (v.attack) out.push_back({label(res_text(gd, 1074), fmt("%+d", v.attack)), kWhite});
     if (v.defense) out.push_back({label(res_text(gd, 1075), fmt("%+d", v.defense)), kWhite});
     for (int k = 0; k < 4; ++k) {
         if (!v.damage_max[k]) continue;
-        const std::string val = v.damage_min[k] ? std::to_string(v.damage_min[k]) + "-" + std::to_string(v.damage_max[k])
-                                                : std::to_string(v.damage_max[k]);
+        const std::string val = v.damage_min[k]
+                                    ? std::to_string(v.damage_min[k]) + "-" + std::to_string(v.damage_max[k])
+                                    : std::to_string(v.damage_max[k]);
         out.push_back({label(res_text(gd, uint32_t(1078 + k)), val), kKindColor[k]});
     }
     // Anforderungen (INVENTAR_MIN_*), rot, wenn der Held sie nicht erfüllt.
@@ -93,7 +99,9 @@ std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem&
                         {"INVENTAR_MIN_CHARISMA", v.required[2], who.attributes[rules::kCharisma]},
                         {"INVENTAR_MIN_END", v.required[3], who.attributes[rules::kEndurance]}};
     for (const Req& r : reqs)
-        if (r.need > 0) out.push_back({label(gd.texts.text_by_name(r.key), std::to_string(r.need)), r.have >= r.need ? kWhite : kRed});
+        if (r.need > 0)
+            out.push_back(
+                {label(gd.texts.text_by_name(r.key), std::to_string(r.need)), r.have >= r.need ? kWhite : kRed});
     if (prot > 0) {
         std::string s = res_text(gd, 1195) + ":";
         for (int k = 0; k < 4; ++k)
@@ -121,7 +129,8 @@ StatsView stats_view(const game::HeroCharacter& hero) {
     s.next_level = rules::experience_for_level(s.level);
     s.to_next = s.next_level > s.experience ? s.next_level - s.experience : 0;
     const uint32_t start = s.level > 1 ? rules::experience_for_level(s.level - 1) : 0;
-    s.level_share = s.next_level > start ? float(s.experience - std::min(s.experience, start)) / float(s.next_level - start) : 0;
+    s.level_share =
+        s.next_level > start ? float(s.experience - std::min(s.experience, start)) / float(s.next_level - start) : 0;
     s.health = hero.health();
     s.max_health = b.max_health;
     s.attack = int(b.attack);
@@ -134,8 +143,7 @@ StatsView stats_view(const game::HeroCharacter& hero) {
         s.resist[size_t(k)] = int(std::floor(b.resistance[size_t(k)] + 0.5f));
         s.resist_sum += s.resist[size_t(k)];
     }
-    for (int k = 0; k < 4; ++k)
-        s.damage_share[size_t(k)] = most > 0 ? int(255.0f * b.damage_max[size_t(k)] / most) : 0;
+    for (int k = 0; k < 4; ++k) s.damage_share[size_t(k)] = most > 0 ? int(255.0f * b.damage_max[size_t(k)] / most) : 0;
     s.damage_min = int(std::floor(lo + 0.5f));
     s.damage_max = int(std::floor(hi + 0.5f));
     s.gold = hero.inventory().gold();

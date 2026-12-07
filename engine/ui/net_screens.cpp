@@ -67,8 +67,8 @@ const char* difficulty_name(int d) {
 
 void Frontend::set_sessions(const std::vector<SessionRow>& rows) {
     // Auswahl über die Kennung behalten, wenn die Liste neu kommt.
-    uint32_t keep = session_sel_ >= 0 && size_t(session_sel_) < sessions_.size() ? sessions_[size_t(session_sel_)].listing_id
-                                                                                  : 0;
+    uint32_t keep =
+        session_sel_ >= 0 && size_t(session_sel_) < sessions_.size() ? sessions_[size_t(session_sel_)].listing_id : 0;
     sessions_ = rows;
     session_sel_ = -1;
     for (size_t i = 0; i < sessions_.size(); ++i)
@@ -135,8 +135,10 @@ void Frontend::frame_multiplayer(Ui& ui) {
             session_sel_ = i;
             last_row_click_ = clock_;
         }
-        if (i == session_sel_) ui.fill(r, 0x70b08a2cu);
-        else if (hover) ui.fill(r, 0x30ffffffu);
+        if (i == session_sel_)
+            ui.fill(r, 0x70b08a2cu);
+        else if (hover)
+            ui.fill(r, 0x30ffffffu);
         row.color = !s.compatible ? 0xff7f7f7fu : (i == session_sel_ ? 0xffffff80u : 0xffffffffu);
         const float y = r.y + 19;
         ui.text(s.name, row, 84, y, TextAlign::Left);

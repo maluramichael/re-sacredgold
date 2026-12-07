@@ -23,7 +23,9 @@ uint32_t checked_count(ByteReader& r, size_t min_bytes, const char* what) {
 
 // ----- Balance.bin --------------------------------------------------------------------------------------
 
-float BalanceTable::f32(uint32_t offset) const { return ByteView(image.data(), image.size()).read<float>(offset); }
+float BalanceTable::f32(uint32_t offset) const {
+    return ByteView(image.data(), image.size()).read<float>(offset);
+}
 int32_t BalanceTable::i32(uint32_t offset) const {
     return ByteView(image.data(), image.size()).read<int32_t>(offset);
 }

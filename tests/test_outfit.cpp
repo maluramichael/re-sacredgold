@@ -48,8 +48,8 @@ float distance(const Mat34& a, const Mat34& b) {
 }  // namespace
 
 SACRED_TEST(outfit_rules) {
-    const uint32_t defaults[10][2] = {{0, 0},    {4007, 0}, {0, 4054}, {3219, 0}, {0, 0},
-                                      {0, 0},    {4028, 0}, {0, 0},    {3018, 0}, {0, 0}};
+    const uint32_t defaults[10][2] = {{0, 0}, {4007, 0}, {0, 4054}, {3219, 0}, {0, 0},
+                                      {0, 0}, {4028, 0}, {0, 0},    {3018, 0}, {0, 0}};
     bool ok = true;
     for (uint32_t c = 0; c < 10; ++c)
         ok = ok && class_default_item(c, 0) == defaults[c][0] && class_default_item(c, 2) == defaults[c][1];
@@ -59,8 +59,8 @@ SACRED_TEST(outfit_rules) {
     check(shown == 14 && !outfit_slot_shown(8) && !outfit_slot_shown(11) && !outfit_slot_shown(18),
           "gezeigt: alle Plätze außer den vier Ringen und dem Pferd");
     const Mounting right = mounting_for(13, 7901, 5), shield = mounting_for(12, 1246, 13),
-                   bow = mounting_for(12, 1743, 5), wings = mounting_for(17, 4006, 25), hair = mounting_for(0, 4007, 17),
-                   fist = mounting_for(13, 4067, 5);
+                   bow = mounting_for(12, 1743, 5), wings = mounting_for(17, 4006, 25),
+                   hair = mounting_for(0, 4007, 17), fist = mounting_for(13, 4067, 5);
     check(right.socket == "Bone_weapon_01" && right.host_bones.size() == 2 && right.host_bones[1] == "Bip01 R Hand",
           "rechte Hand: Bone_weapon_01, sonst Bip01 R Hand");
     check(shield.socket == "Bone_weapon_02" && shield.host_bones.front() == "Shildbone" &&
@@ -85,7 +85,8 @@ SACRED_TEST_DATA(outfit_hero_world) {
     const OutfitPiece* sword = piece_in(pieces, 13);
     const OutfitPiece* hair = piece_in(pieces, 0);
     check(sword && sword->type == 7901 && sword->texture != 0 && !sword->mount.worn(),
-          sword ? fmt("Seraphim: Waffe %u (%s, Textur %u) hängt rechts", sword->type, sword->model.c_str(), sword->texture)
+          sword ? fmt("Seraphim: Waffe %u (%s, Textur %u) hängt rechts", sword->type, sword->model.c_str(),
+                      sword->texture)
                 : std::string("Seraphim ohne Waffe"));
     check(hair && hair->type == 4007 && hair->mount.worn(), "Seraphim: Haar 4007 in Platz 0, getragen");
     if (!sword || !hair) return;
@@ -107,14 +108,14 @@ SACRED_TEST_DATA(outfit_hero_world) {
         const std::vector<Mat34> w =
             mounted_world(p->mount, m.model().skeleton, m.bind_world(), host, body->model->world());
         const std::string item_bone = p->mount.worn() ? "Bip01 Head" : p->mount.socket;
-        const std::string host_bone = p->mount.worn() ? "Bip01 Head"
+        const std::string host_bone = p->mount.worn()                          ? "Bip01 Head"
                                       : find_bone(host, "Bone_weapon_01") >= 0 ? "Bone_weapon_01"
                                                                                : "Bip01 R Hand";
         const int ib = find_bone(m.model().skeleton, item_bone), hb = find_bone(host, host_bone);
         const bool have = ib >= 0 && hb >= 0 && size_t(ib) < w.size();
         const float d = have ? distance(w[size_t(ib)], body->model->world()[size_t(hb)]) : -1.0f;
-        check(have && d < 0.01f, fmt("%s: %s sitzt auf %s (Abstand %.4f)", p->model.c_str(), item_bone.c_str(),
-                                     host_bone.c_str(), d));
+        check(have && d < 0.01f,
+              fmt("%s: %s sitzt auf %s (Abstand %.4f)", p->model.c_str(), item_bone.c_str(), host_bone.c_str(), d));
     }
 
     // Inventarwechsel: Schwert an den Zeiger, Helm statt Haar, Platz leer holt das Haar zurück.

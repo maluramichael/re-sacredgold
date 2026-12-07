@@ -17,12 +17,12 @@
 namespace sacred::launcher {
 
 struct LauncherMod {
-    std::string folder;        // Zeile der Ladereihenfolge: Ordnername im Mods-Ordner oder voller Pfad
-    std::string dir;           // voller Ordner
+    std::string folder;  // Zeile der Ladereihenfolge: Ordnername im Mods-Ordner oder voller Pfad
+    std::string dir;     // voller Ordner
     bool active = false;
-    bool exists = true;        // false: steht aktiv in load_order.txt, der Ordner fehlt
+    bool exists = true;  // false: steht aktiv in load_order.txt, der Ordner fehlt
     bool has_ini = false;
-    std::string name;          // aus mod.ini (UTF-8), sonst der Ordnername
+    std::string name;  // aus mod.ini (UTF-8), sonst der Ordnername
     std::string version;
     std::string author;
     std::string description;
@@ -60,8 +60,8 @@ std::vector<LauncherConflict> find_conflicts(const std::string& game_dir, const 
 
 struct InstallResult {
     bool ok = false;
-    bool exists = false;   // Zielordner gibt es schon (und overwrite war false)
-    std::string folder;    // Ordnername im Mods-Ordner
+    bool exists = false;  // Zielordner gibt es schon (und overwrite war false)
+    std::string folder;   // Ordnername im Mods-Ordner
     size_t files = 0;
     std::string error;
 };
@@ -79,10 +79,10 @@ size_t add_installed(std::vector<LauncherMod>& mods, const std::string& mods_dir
 
 // Einstellungen des Launchers selbst (launcher.ini neben dem Launcher), "schlüssel = wert" wie mod.ini.
 struct LauncherConfig {
-    std::string game_dir;        // leer: Vorgabe (Apps-Eintrag SacredDir, GOG-Registry, Ordner der Exe)
-    bool close_on_play = true;   // Launcher schließt, wenn das Spiel startet
-    std::string args;            // zusätzliche Argumente für die Engine ("More switches")
-    std::string mods_dir;        // leer: "mods" neben dem Launcher
+    std::string game_dir;       // leer: Vorgabe (Apps-Eintrag SacredDir, GOG-Registry, Ordner der Exe)
+    bool close_on_play = true;  // Launcher schließt, wenn das Spiel startet
+    std::string args;           // zusätzliche Argumente für die Engine ("More switches")
+    std::string mods_dir;       // leer: "mods" neben dem Launcher
     std::map<std::string, std::string> switches;  // Entwickler-Schalter ("-load" -> "3"), Zeilen "switch.load = 3"
 };
 LauncherConfig parse_launcher_config(const std::string& text);

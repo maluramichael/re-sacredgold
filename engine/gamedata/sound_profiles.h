@@ -20,9 +20,9 @@ namespace sacred {
 struct SoundProfileRecord {
     static constexpr size_t kSize = 184;
 
-    std::string name;           // +0x00
-    uint32_t defined = 0;       // +0x20 1 bei benanntem Profil
-    uint16_t groups[8][8] = {}; // +0x38
+    std::string name;            // +0x00
+    uint32_t defined = 0;        // +0x20 1 bei benanntem Profil
+    uint16_t groups[8][8] = {};  // +0x38
     std::array<uint8_t, kSize> raw{};
 
     bool used() const { return !name.empty(); }

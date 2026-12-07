@@ -30,7 +30,7 @@ constexpr uint32_t kLit = 0xffffff80u;
 constexpr uint32_t kRed = 0xffff3333u;
 // Menü im Spiel: flache Schrift ohne die Effekte des Hauptmenüs, am Bild gemessen (saves-run/s02-escmenu); unter der
 // Maus fast weiß (OpenSacred menus.md, gesehen).
-constexpr uint32_t kIvory = 0xffe6d7adu;   // (230, 215, 173)
+constexpr uint32_t kIvory = 0xffe6d7adu;  // (230, 215, 173)
 constexpr uint32_t kIvoryLit = 0xfff9f9f9u;
 // Leere Zeile und Spielstand ohne Bild: das Original füllt sein Bild mit 0x5555 in A4R4G4B4 (0x71DF61).
 constexpr uint32_t kNoPicture = 0x55555555u;
@@ -104,11 +104,16 @@ void Frontend::frame_esc_menu(Renderer* r, int screen_w, int screen_h, const UiI
     if (!quit_dialog_) {
         // Nur senden, was gesetzt ist: die Vorgabe von FrontendEvent ist Quit.
         bool send = true;
-        if (clicked == 0) e.kind = FrontendEvent::Kind::EscOptions;
-        else if (clicked == 1 && save_enabled) e.kind = FrontendEvent::Kind::EscSave;
-        else if (clicked == 3) open_busy(BusyAction::ToMainMenu, "UI_BUSY_2MAINMENU"), send = false;
-        else if (clicked == 4 || in.key_escape) e.kind = FrontendEvent::Kind::EscContinue;
-        else send = false;
+        if (clicked == 0)
+            e.kind = FrontendEvent::Kind::EscOptions;
+        else if (clicked == 1 && save_enabled)
+            e.kind = FrontendEvent::Kind::EscSave;
+        else if (clicked == 3)
+            open_busy(BusyAction::ToMainMenu, "UI_BUSY_2MAINMENU"), send = false;
+        else if (clicked == 4 || in.key_escape)
+            e.kind = FrontendEvent::Kind::EscContinue;
+        else
+            send = false;
         if (send) emit(e);
     }
     if (quit_dialog_) {
@@ -131,8 +136,10 @@ void Frontend::frame_saves(Ui& ui) {
     const SaveInfo* quick = nullptr;
     std::vector<const SaveInfo*> list;
     for (const SaveInfo& s : saves_) {
-        if (s.slot == 0) quick = &s;
-        else list.push_back(&s);
+        if (s.slot == 0)
+            quick = &s;
+        else
+            list.push_back(&s);
     }
     // Immer drei Zeilen; im Spiel endet die Liste mit einer leeren, im Menü mit dem letzten Spielstand.
     const int max_scroll = (std::max)(0, int(list.size()) - (saves_in_game_ ? 2 : 3));
@@ -221,9 +228,12 @@ void Frontend::frame_saves(Ui& ui) {
             ui.piece(333, 264, fy, 384, 26);
             ui.piece(334, 264 + 384, fy, 31);
             std::string value;
-            if (f == 0) value = name_field ? save_edit_[g] : (s ? s->name : empty);
-            else if (f == 1) value = s ? s->file : empty;
-            else value = s ? s->date : empty;
+            if (f == 0)
+                value = name_field ? save_edit_[g] : (s ? s->name : empty);
+            else if (f == 1)
+                value = s ? s->file : empty;
+            else
+                value = s ? s->date : empty;
             if (name_field && is_sel && std::fmod(clock_, 0.6) < 0.3) value += "_";
             TextStyle st = f1;
             st.color = is_sel ? kLit : 0xffffffffu;
@@ -279,13 +289,18 @@ void Frontend::frame_saves(Ui& ui) {
             open(Screen::Main);
         }
     };
-    if (load.clicked && sel) open_busy(BusyAction::LoadSure, "UI_BUSY_LOAD_SURE", sel->slot);
-    else if (save.clicked && can_save) do_save();
-    else if (erase.clicked && sel) open_busy(BusyAction::EraseSave, "UI_BUSY_SAVE_ERASE", sel->slot);
+    if (load.clicked && sel)
+        open_busy(BusyAction::LoadSure, "UI_BUSY_LOAD_SURE", sel->slot);
+    else if (save.clicked && can_save)
+        do_save();
+    else if (erase.clicked && sel)
+        open_busy(BusyAction::EraseSave, "UI_BUSY_SAVE_ERASE", sel->slot);
     else if (in.key_enter && !quit_dialog_) {
         // Enter speichert eine Zeile mit geändertem Namen und lädt sonst (0x71CE0B).
-        if (can_save && save_edit_[saves_sel_] != row_name(saves_sel_)) do_save();
-        else if (sel) open_busy(BusyAction::LoadSure, "UI_BUSY_LOAD_SURE", sel->slot);
+        if (can_save && save_edit_[saves_sel_] != row_name(saves_sel_))
+            do_save();
+        else if (sel)
+            open_busy(BusyAction::LoadSure, "UI_BUSY_LOAD_SURE", sel->slot);
     }
     if (back.clicked || (in.key_escape && !quit_dialog_)) open(Screen::Main);
 }

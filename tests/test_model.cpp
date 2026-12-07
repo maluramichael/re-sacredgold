@@ -24,9 +24,13 @@ using sacred::test::check;
 
 namespace {
 
-std::string num(uint64_t v) { return std::to_string(v); }
+std::string num(uint64_t v) {
+    return std::to_string(v);
+}
 
-bool finite3(Vec3 v) { return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z); }
+bool finite3(Vec3 v) {
+    return std::isfinite(v.x) && std::isfinite(v.y) && std::isfinite(v.z);
+}
 
 struct Stats {
     uint32_t files = 0, failed = 0, crc_bad = 0, placeholders = 0;
@@ -113,9 +117,12 @@ void count_file(const GrnFile& f, bool is_model, TextureLookup& tex, Stats& s) {
             s.normals += m.normals.size();
             s.triangles += m.triangles.size();
         }
-        if (m.triangles.empty()) ++s.empty_meshes;
-        else if (m.rigid()) ++s.rigid_meshes;
-        else ++s.skinned_meshes;
+        if (m.triangles.empty())
+            ++s.empty_meshes;
+        else if (m.rigid())
+            ++s.rigid_meshes;
+        else
+            ++s.skinned_meshes;
         if (m.max_influences > s.max_influences) s.max_influences = m.max_influences;
         for (uint32_t p = 0; !m.rigid() && p < m.positions.size(); ++p) {
             float sum = 0;
@@ -132,9 +139,12 @@ void count_file(const GrnFile& f, bool is_model, TextureLookup& tex, Stats& s) {
             ++s.mat_texture;
             ++s.tex_refs;
             const GrnTexture& t = f.textures[size_t(m.texture)];
-            if (tex.contains(t.name)) ++s.tex_found;
-            else if (t.format != kGrnTexExternal) ++s.tex_embedded_only;
-            else s.tex_missing.insert(to_upper_ascii(t.name));
+            if (tex.contains(t.name))
+                ++s.tex_found;
+            else if (t.format != kGrnTexExternal)
+                ++s.tex_embedded_only;
+            else
+                s.tex_missing.insert(to_upper_ascii(t.name));
         } else if (m.has_color) {
             ++s.mat_color;
         }
@@ -165,8 +175,8 @@ void count_file(const GrnFile& f, bool is_model, TextureLookup& tex, Stats& s) {
 SACRED_TEST_DATA(model_mdl_headers) {
     ModelPak pak(path_join(game_dir, "PAK/models.pak"));
     check(pak.count() == 4993 && pak.model_count() == 1572 && pak.motion_count() == 3421,
-          "models.pak: " + num(pak.count()) + " = " + num(pak.model_count()) + " Modelle + " +
-              num(pak.motion_count()) + " Bewegungen");
+          "models.pak: " + num(pak.count()) + " = " + num(pak.model_count()) + " Modelle + " + num(pak.motion_count()) +
+              " Bewegungen");
     check(pak.model_desc_size() == 1194 && pak.motion_desc_size() == 256 && pak.header_x() == 13268,
           "models.pak: ModelDesc 1194, MotionDesc 256, X 13268");
     ModelPak p3(path_join(game_dir, "PAK/models03.pak"));
@@ -242,10 +252,10 @@ SACRED_TEST_DATA(model_grn_all) {
                 (unsigned long long)s.positions, (unsigned long long)s.normals, (unsigned long long)s.triangles,
                 (unsigned long long)s.skinned_meshes, (unsigned long long)s.rigid_meshes,
                 (unsigned long long)s.empty_meshes);
-    std::printf("     Spuren %llu in Bewegungen, %llu in Modellen (getrennt %llu, verschränkt %llu); Dauer %.2f..%.1f s\n",
-                (unsigned long long)s.tracks_motions, (unsigned long long)s.tracks_models,
-                (unsigned long long)s.tracks_split, (unsigned long long)s.tracks_interleaved, s.min_duration,
-                s.max_duration);
+    std::printf(
+        "     Spuren %llu in Bewegungen, %llu in Modellen (getrennt %llu, verschränkt %llu); Dauer %.2f..%.1f s\n",
+        (unsigned long long)s.tracks_motions, (unsigned long long)s.tracks_models, (unsigned long long)s.tracks_split,
+        (unsigned long long)s.tracks_interleaved, s.min_duration, s.max_duration);
     std::printf("     Texturen Format 0/1/4/5/7: %llu/%llu/%llu/%llu/%llu; Materialien Textur %llu, Farbe %llu\n",
                 (unsigned long long)s.tex_formats[0], (unsigned long long)s.tex_formats[1],
                 (unsigned long long)s.tex_formats[4], (unsigned long long)s.tex_formats[5],
@@ -330,7 +340,8 @@ SACRED_TEST_DATA(model_heroes) {
             err = (std::max)(err, length(q - sera.meshes[m].positions[p]));
         }
     }
-    check(err < 1e-3f, "SERAPHIM.GRN: Skinning in der Ruhelage verschiebt keine Position (" + std::to_string(err) + ")");
+    check(err < 1e-3f,
+          "SERAPHIM.GRN: Skinning in der Ruhelage verschiebt keine Position (" + std::to_string(err) + ")");
 
     // Bewegung binden: SERA_IDLE_BH bewegt fast alle Knochen der Seraphim.
     const int idle = pak.find("SERA_IDLE_BH", false);
@@ -339,7 +350,8 @@ SACRED_TEST_DATA(model_heroes) {
     inst.set_animation(motion);
     std::printf("     SERA_IDLE_BH: %zu Spuren, %d von %zu Knochen gebunden, Dauer %.2f s\n",
                 motion->animation.tracks.size(), inst.binding().bound, sera.skeleton.size(), inst.duration());
-    check(inst.binding().bound * 10 >= int(sera.skeleton.size()) * 8, "SERA_IDLE_BH bindet mindestens 80 % der Knochen");
+    check(inst.binding().bound * 10 >= int(sera.skeleton.size()) * 8,
+          "SERA_IDLE_BH bindet mindestens 80 % der Knochen");
     inst.update(inst.duration() * 0.5f);
     bool finite = true;
     for (const Mat34& w : inst.world())
@@ -356,7 +368,8 @@ SACRED_TEST_DATA(model_heroes) {
             ++refs;
             found += tex.contains(f.textures[size_t(m.texture)].name);
         }
-        check(refs > 0 && found == refs, std::string(hero) + ".GRN: alle " + num(refs) + " Durchgangstexturen gefunden");
+        check(refs > 0 && found == refs,
+              std::string(hero) + ".GRN: alle " + num(refs) + " Durchgangstexturen gefunden");
     }
 }
 
@@ -370,24 +383,26 @@ SACRED_TEST(model_equipment_math) {
         return b;
     };
     const std::vector<GrnBone> host = {bone("__Root", 0), bone("Bip01", 0), bone("Bip01 R Hand", 1)};
-    check(find_bone(host, "bip01 r hand") == 2 && find_bone(host, "Nirgends") == -1, "find_bone: Name ohne Groß-/Kleinschreibung");
+    check(find_bone(host, "bip01 r hand") == 2 && find_bone(host, "Nirgends") == -1,
+          "find_bone: Name ohne Groß-/Kleinschreibung");
     std::vector<Mat34> hw(3);
     hw[2].m[3] = 10;
     hw[2].m[7] = 20;
     hw[2].m[11] = 30;
     const std::vector<GrnBone> belt = {bone("__Root", 0), bone("Bip01", 0), bone("Eigener Knochen", 1)};
     const std::vector<Mat34> worn = worn_world(belt, host, hw);
-    check(worn.size() == 3 && worn[2].m[3] == 0 && worn[1].m[3] == 0, "worn_world: Knochen ohne Namensgleichen nimmt den des Elternknochens");
+    check(worn.size() == 3 && worn[2].m[3] == 0 && worn[1].m[3] == 0,
+          "worn_world: Knochen ohne Namensgleichen nimmt den des Elternknochens");
     const std::vector<GrnBone> sword = {bone("__Root", 0), bone("Bone_weapon_01", 0)};
     std::vector<Mat34> bind(2);
-    bind[1].m[3] = 5;  // Steckdose 5 Einheiten neben der Wurzel
+    bind[1].m[3] = 5;                                     // Steckdose 5 Einheiten neben der Wurzel
     bind[1].m[0] = bind[1].m[5] = bind[1].m[10] = 0.23f;  // Maßstab der Steckdose zählt nicht
     const std::vector<Mat34> hung = hung_world(sword, bind, "Bone_weapon_01", host, hw, "Bip01 R Hand");
     check(hung.size() == 2 && std::fabs(hung[1].m[3] - 10) < 1e-4f && std::fabs(hung[1].m[7] - 20) < 1e-4f &&
-              std::fabs(hung[1].m[11] - 30) < 1e-4f &&
-              std::fabs((hung[1] * inverse(bind[1])).m[0] - 1) < 1e-4f,
+              std::fabs(hung[1].m[11] - 30) < 1e-4f && std::fabs((hung[1] * inverse(bind[1])).m[0] - 1) < 1e-4f,
           "hung_world: Steckdose liegt auf dem Trägerknochen, die Haut-Matrix trägt keinen Maßstab");
-    check(hung_world(sword, bind, "Bone_weapon_01", host, hw, "Fehlt").empty(), "hung_world: fehlender Trägerknochen gibt leer");
+    check(hung_world(sword, bind, "Bone_weapon_01", host, hw, "Fehlt").empty(),
+          "hung_world: fehlender Trägerknochen gibt leer");
 }
 
 SACRED_TEST(model_vertex_light) {

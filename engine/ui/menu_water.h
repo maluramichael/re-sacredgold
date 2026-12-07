@@ -31,10 +31,10 @@ namespace sacred {
 class Ui;
 
 struct WaterCamera {
-    float angle_deg = 45;  // A
-    float tilt = 1.43f;    // B, Bogenmaß
+    float angle_deg = 45;    // A
+    float tilt = 1.43f;      // B, Bogenmaß
     float distance = 77.5f;  // C
-    float shift = 14.4f;   // D
+    float shift = 14.4f;     // D
 };
 
 WaterCamera water_camera_main();

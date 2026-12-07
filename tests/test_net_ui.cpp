@@ -79,7 +79,8 @@ SACRED_TEST(net_session_browser_ui) {
     fe.set_sessions(rows);
     ui_click_virtual(fe, Frontend::mp_row_rect(1));
     ui_click_virtual(fe, Frontend::mp_join_rect());
-    check(fe.selected_session() == 1 && fe.screen() == Screen::Multiplayer, "Sitzung mit anderen Mods: Beitreten gesperrt");
+    check(fe.selected_session() == 1 && fe.screen() == Screen::Multiplayer,
+          "Sitzung mit anderen Mods: Beitreten gesperrt");
     ui_click_virtual(fe, Frontend::mp_row_rect(0));
     fe.set_sessions(rows);  // neue Liste behält die Auswahl über die Kennung
     check(fe.selected_session() == 0, "Auswahl bleibt beim Auffrischen der Liste");
@@ -92,8 +93,9 @@ SACRED_TEST(net_session_browser_ui) {
     ui_click_virtual(fe, Frontend::hero_start_rect());
     FrontendEvent st;
     const bool started = start_event(fe.take_events(), &st);
-    check(started && st.multiplayer.mode == MultiplayerChoice::Mode::Join && st.multiplayer.address == "127.0.0.1:26180" &&
-              st.multiplayer.listing_id == 5 && st.multiplayer.player_name == "Gast" && st.name == "Gast",
+    check(started && st.multiplayer.mode == MultiplayerChoice::Mode::Join &&
+              st.multiplayer.address == "127.0.0.1:26180" && st.multiplayer.listing_id == 5 &&
+              st.multiplayer.player_name == "Gast" && st.name == "Gast",
           "Spiel starten meldet den Beitritt mit Adresse, Kennung und Namen");
 
     // Sitzung erstellen: Name tippen, 6 Spieler, Unterwelt, Silber, dann die Heldenwahl.
@@ -119,8 +121,9 @@ SACRED_TEST(net_session_browser_ui) {
     ui_click_virtual(fc, fc.figures()[0].window);
     ui_click_virtual(fc, Frontend::hero_start_rect());
     const bool hosted = start_event(fc.take_events(), &st);
-    check(hosted && st.multiplayer.mode == MultiplayerChoice::Mode::Host && st.underworld_campaign && st.difficulty == 1,
-          "Spiel starten meldet die Sitzung mit Unterwelt und Silber");
+    check(
+        hosted && st.multiplayer.mode == MultiplayerChoice::Mode::Host && st.underworld_campaign && st.difficulty == 1,
+        "Spiel starten meldet die Sitzung mit Unterwelt und Silber");
 
     // Direkt verbinden; Zurück aus der Heldenwahl führt in die Spielsuche, Esc schließt erst den Kasten.
     Frontend fd(Look::Underworld, cache, data);
@@ -143,7 +146,8 @@ SACRED_TEST(net_session_browser_ui) {
 
 SACRED_TEST(net_settings) {
     UiSettings s;
-    check(s.master_server == "malura.de:26181" && s.net_port == 26180, "Vorgabe: Test-Master malura.de:26181, Port 26180");
+    check(s.master_server == "malura.de:26181" && s.net_port == 26180,
+          "Vorgabe: Test-Master malura.de:26181, Port 26180");
     s.master_server = "master.example.org:26181";
     s.player_name = "Gast";
     s.net_port = 27000;

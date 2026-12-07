@@ -24,9 +24,9 @@ namespace sacred {
 struct AmhSection {
     uint32_t tag = 0;
     uint32_t offset = 0;
-    uint32_t size = 0;           // laut Verzeichnis (entpackt)
+    uint32_t size = 0;  // laut Verzeichnis (entpackt)
     bool compressed = false;
-    std::vector<uint8_t> data;   // entpackt
+    std::vector<uint8_t> data;  // entpackt
 };
 
 // 0xC3: u32 Stufe, u32 Klasse (1..9 wie Creature.pak/Items.pak 1..9), wchar name[32], @0x88 u32 19 und
@@ -41,38 +41,38 @@ struct HeroSummary {
 
 // Kampfkunst/Zauber in 0xC7 ab 1227 (u16 Anzahl, je 22 Byte; openheilig pax-saves.md "The combat-art LIST").
 struct HeroArt {
-    uint32_t kind = 0;          // 1 Zauber, 2 Kampfkunst
+    uint32_t kind = 0;  // 1 Zauber, 2 Kampfkunst
     uint16_t id = 0;
-    uint8_t level = 0;          // dauerhafte Stufe (Runen)
-    uint8_t temp_level = 0;     // zeitweise Stufe (Items)
-    uint16_t flags = 0;         // Bit 0 bekannt (openheilig), in den Vorlagen 0 oder 1
-    float regeneration = 0;     // Sekunden
-    float factor = 0;           // 1,0 in allen Vorlagen
-    float remaining = 0;        // 0,0 in allen Vorlagen
+    uint8_t level = 0;       // dauerhafte Stufe (Runen)
+    uint8_t temp_level = 0;  // zeitweise Stufe (Items)
+    uint16_t flags = 0;      // Bit 0 bekannt (openheilig), in den Vorlagen 0 oder 1
+    float regeneration = 0;  // Sekunden
+    float factor = 0;        // 1,0 in allen Vorlagen
+    float remaining = 0;     // 0,0 in allen Vorlagen
 };
 
 // 0xC7 Kreatur: Werte an festen Stellen (OpenSacred §9 "The creature", openheilig "The 0xC7 character stream").
 struct HeroStats {
-    uint32_t marker_object = 0;    // @16  0xFEEDF00D
-    uint32_t marker_creature = 0;  // @263 0xC0DEF00D
-    uint32_t equipment[19] = {};   // @435 Objektkennungen im Inventar 0xC8, 0 leer
-    uint32_t marker_stats = 0;     // @961 0xDEADBEEF
-    uint32_t hero_class = 0;       // @989
-    uint32_t experience = 0;       // @993
-    uint16_t attributes[6] = {};   // @997 mit Items
-    uint8_t attribute_spent[6] = {};  // @1009
-    uint8_t attribute_item_bits = 0;  // @1015
-    uint8_t attribute_points = 0;     // @1016 noch zu verteilen
-    uint8_t skills[8] = {};           // @1017 Fertigkeit je Platz, 0 keine
-    uint8_t skill_base[8] = {};       // @1025
-    uint8_t skill_bonus[8] = {};      // @1033 durch Items
-    uint16_t words_1041[3] = {};      // @1041 nicht gelesen (140, 120, 130 in den meisten Vorlagen)
-    uint16_t skill_points = 0;        // @1047
-    uint16_t skills_to_learn = 0;     // @1049
-    uint32_t gold = 0;                // @1051
-    uint16_t base_attributes[6] = {}; // @1055 Klassenwerte auf Stufe 1
-    uint16_t level = 0;               // @1067
-    std::vector<HeroArt> arts;        // @1227
+    uint32_t marker_object = 0;        // @16  0xFEEDF00D
+    uint32_t marker_creature = 0;      // @263 0xC0DEF00D
+    uint32_t equipment[19] = {};       // @435 Objektkennungen im Inventar 0xC8, 0 leer
+    uint32_t marker_stats = 0;         // @961 0xDEADBEEF
+    uint32_t hero_class = 0;           // @989
+    uint32_t experience = 0;           // @993
+    uint16_t attributes[6] = {};       // @997 mit Items
+    uint8_t attribute_spent[6] = {};   // @1009
+    uint8_t attribute_item_bits = 0;   // @1015
+    uint8_t attribute_points = 0;      // @1016 noch zu verteilen
+    uint8_t skills[8] = {};            // @1017 Fertigkeit je Platz, 0 keine
+    uint8_t skill_base[8] = {};        // @1025
+    uint8_t skill_bonus[8] = {};       // @1033 durch Items
+    uint16_t words_1041[3] = {};       // @1041 nicht gelesen (140, 120, 130 in den meisten Vorlagen)
+    uint16_t skill_points = 0;         // @1047
+    uint16_t skills_to_learn = 0;      // @1049
+    uint32_t gold = 0;                 // @1051
+    uint16_t base_attributes[6] = {};  // @1055 Klassenwerte auf Stufe 1
+    uint16_t level = 0;                // @1067
+    std::vector<HeroArt> arts;         // @1227
 };
 
 // Ein Item des Inventars 0xC8: Block mit Typ, Marke 0xFEEDF00D, Objektkennung (u16 @Marke+10), Typ erneut
@@ -89,7 +89,7 @@ struct HeroItem {
 // Rucksack 0xCA / zweiter Behälter 0xCB: sechs u16 (Nummer, Flags, zwei weitere, Breite, Höhe), 0x400 Byte,
 // Raster 256 Zellen zu 12 Byte (Breite x Höhe benutzt), dann Waffensätze, Leiste ... (OpenSacred §9).
 struct BackpackCell {
-    uint32_t index = 0;      // Zeile * Breite + Spalte (obere linke Zelle des Items)
+    uint32_t index = 0;  // Zeile * Breite + Spalte (obere linke Zelle des Items)
     uint32_t object_id = 0;
     uint8_t width = 0, height = 0;
     uint32_t type = 0;
@@ -110,8 +110,8 @@ public:
     static HeroTemplate load(const std::string& path);
     static HeroTemplate parse(ByteView file);
 
-    std::string magic;      // "AMH"
-    uint8_t version = 0;    // 0x1B
+    std::string magic;               // "AMH"
+    uint8_t version = 0;             // 0x1B
     uint32_t header_words[10] = {};  // u32 @4 .. @0x28
     std::vector<AmhSection> sections;
 

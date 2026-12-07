@@ -50,7 +50,7 @@ struct WorldData {
 // Ein geladener Sektor mit den Ketten seiner Zellen (Bodenauflagen und Statics der Lage 0 in Kettenfolge).
 struct LoadedSector {
     Sector sector;
-    std::vector<uint32_t> floor_start;   // 4.097 Einträge, Zellindex -> erster in floors
+    std::vector<uint32_t> floor_start;  // 4.097 Einträge, Zellindex -> erster in floors
     std::vector<FloorPatch> floors;
     std::vector<uint32_t> static_start;  // 4.097 Einträge
     std::vector<StaticObject> statics;
@@ -69,8 +69,12 @@ bool static_shadow_in_list1(const StaticObject& s, const StaticItemType& type);
 // Mittelpunkt der Raute der Zelle in Weltpixeln. Der Weltpunkt (48 (cx - cy), 24 (cx + cy)) der Statics ist die
 // obere Ecke der Raute, ihre Mitte liegt 24 Zeilen darunter (Kapelle gegen das Orakel, docs/module-world.md "Lage
 // der Rauten").
-inline double cell_world_x(double cx, double cy) { return 48.0 * (cx - cy); }
-inline double cell_world_y(double cx, double cy) { return 24.0 * (cx + cy) + 24.0; }
+inline double cell_world_x(double cx, double cy) {
+    return 48.0 * (cx - cy);
+}
+inline double cell_world_y(double cx, double cy) {
+    return 24.0 * (cx + cy) + 24.0;
+}
 
 // Ecken der Rauten um die Mitte (links, oben, rechts, unten) wie das Original (cWorldView_updateViewMetrics 0x624A00,
 // Konstanten +-48,2 und +-24,2 bei 0x8920C4 bis 0x8920D0), Teilung an der senkrechten Diagonale.

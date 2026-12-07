@@ -181,7 +181,8 @@ public:
         const float dist = radius_ / std::tan(cam.fov_y * 0.5f) * 1.1f / zoom_;
         const float yaw = yaw_deg * 3.14159265f / 180.0f, pitch = pitch_deg * 3.14159265f / 180.0f;
         cam.target = center_;
-        cam.eye = center_ + Vec3{std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)} * dist;
+        cam.eye =
+            center_ + Vec3{std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)} * dist;
         cam.near_z = (std::max)(0.05f, dist - radius_ * 4.0f);
         draw_ground(rt, cam);
         DrawOptions opt;
@@ -217,13 +218,14 @@ public:
         std::string mot = "Ruhelage";
         if (instance_ && instance_->motion() && motion_ref_.pak < paks_.size()) {
             char m[256];
-            std::snprintf(m, sizeof(m), "%s (%d/%zu Knochen, %.2f s)", paks_[motion_ref_.pak]->entry(motion_ref_.entry).name.c_str(),
-                          instance_->binding().bound, instance_->model().skeleton.size(), double(instance_->duration()));
+            std::snprintf(m, sizeof(m), "%s (%d/%zu Knochen, %.2f s)",
+                          paks_[motion_ref_.pak]->entry(motion_ref_.entry).name.c_str(), instance_->binding().bound,
+                          instance_->model().skeleton.size(), double(instance_->duration()));
             mot = m;
         }
-        std::snprintf(buf, sizeof(buf), "Sacred Gold (re-sacredgold): Modell %s%u %s | %s | %u Dreiecke, %u fehlende Texturen",
-                      r.pak ? "models03:" : "", r.entry, e.name.c_str(), mot.c_str(), stats_.triangles,
-                      stats_.missing_textures);
+        std::snprintf(
+            buf, sizeof(buf), "Sacred Gold (re-sacredgold): Modell %s%u %s | %s | %u Dreiecke, %u fehlende Texturen",
+            r.pak ? "models03:" : "", r.entry, e.name.c_str(), mot.c_str(), stats_.triangles, stats_.missing_textures);
         return buf;
     }
 
@@ -270,8 +272,10 @@ int preview_model(const Options& opt, const Vfs& vfs) {
         viewer.load_model(0);
     }
     Ref m;
-    if (motion_arg && viewer.resolve(motion_arg, false, &m)) viewer.set_motion(m, -1);
-    else viewer.default_motion(slot_arg ? std::clamp(std::atoi(slot_arg), 0, 255) : 1);
+    if (motion_arg && viewer.resolve(motion_arg, false, &m))
+        viewer.set_motion(m, -1);
+    else
+        viewer.default_motion(slot_arg ? std::clamp(std::atoi(slot_arg), 0, 255) : 1);
 
     const bool frozen = time_arg != nullptr;
     const float speed = speed_arg ? float(std::atof(speed_arg)) : 1.0f;

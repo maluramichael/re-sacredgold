@@ -15,9 +15,9 @@ namespace sacred::rules {
 
 class Random {
 public:
-    static constexpr uint32_t kMultiplier = 0x343FD;   // 214013
-    static constexpr uint32_t kIncrement = 0x269EC3;   // 2531011
-    static constexpr int kMax = 0x7FFF;                // RAND_MAX
+    static constexpr uint32_t kMultiplier = 0x343FD;  // 214013
+    static constexpr uint32_t kIncrement = 0x269EC3;  // 2531011
+    static constexpr int kMax = 0x7FFF;               // RAND_MAX
 
     explicit Random(uint32_t seed = 1) : state_(seed) {}
 

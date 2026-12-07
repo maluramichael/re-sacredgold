@@ -1,5 +1,5 @@
-#include "core/background.h"
 #include "display.h"
+#include "core/background.h"
 
 #include <cstdlib>
 
@@ -18,7 +18,8 @@ DisplayControl::DisplayControl(const Options& opt) {
     windowed_.height = opt.height;
     windowed_.vsync = vs ? std::atoi(vs) != 0 : true;
     initial_ = windowed_;
-    if (arg_flag("-fullscreen") || exclusive_) initial_.mode = exclusive_ ? WindowMode::Exclusive : WindowMode::Borderless;
+    if (arg_flag("-fullscreen") || exclusive_)
+        initial_.mode = exclusive_ ? WindowMode::Exclusive : WindowMode::Borderless;
     // Hintergrundmodus: nie Vollbild, das würde den Vordergrund übernehmen (core/background.h).
     if (background_mode()) {
         exclusive_ = false;
@@ -54,7 +55,8 @@ void DisplayControl::toggle(Renderer& r) {
 
 void DisplayControl::set_initial(const DisplaySettings& s) {
     initial_ = s;
-    if (s.mode == WindowMode::Windowed) windowed_ = s;
+    if (s.mode == WindowMode::Windowed)
+        windowed_ = s;
     else {
         windowed_.width = s.width;
         windowed_.height = s.height;

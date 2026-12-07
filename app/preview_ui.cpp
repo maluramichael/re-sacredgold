@@ -124,8 +124,10 @@ int preview_menu(const Options& opt, const Vfs& vfs) {
     if (const char* s = arg_value("-screen")) {
         if (!parse_screen(s, &start)) log_line("Menü: unbekannter Bildschirm \"%s\"", s);
     }
-    if (start == Screen::Hero) fe.open_hero(look == Look::Underworld, true);
-    else fe.open(start);
+    if (start == Screen::Hero)
+        fe.open_hero(look == Look::Underworld, true);
+    else
+        fe.open(start);
     if (const char* sel = arg_value("-select")) fe.choose_hero(std::atoi(sel));
     if (const char* q = arg_value("-quit-dialog")) fe.open_quit_dialog(std::atoi(q));
     const char* fixed_progress = arg_value("-progress");
@@ -202,8 +204,10 @@ int preview_menu(const Options& opt, const Vfs& vfs) {
         Image shot;
         r->end_frame(want_shot ? &shot : nullptr);
         if (want_shot) {
-            if (shot.empty()) log_line("Menü: Bild ließ sich nicht auslesen");
-            else save_bmp(opt.shot_path, shot);
+            if (shot.empty())
+                log_line("Menü: Bild ließ sich nicht auslesen");
+            else
+                save_bmp(opt.shot_path, shot);
             log_line("Bild gespeichert: %s (%dx%d, %s, %s)", opt.shot_path.c_str(), shot.width, shot.height, r->name(),
                      screen_name(fe.screen()));
             shot_done = true;
@@ -213,40 +217,43 @@ int preview_menu(const Options& opt, const Vfs& vfs) {
         bool quit = false;
         for (const FrontendEvent& e : fe.take_events()) {
             switch (e.kind) {
-            case FrontendEvent::Kind::Quit: quit = true; break;
-            case FrontendEvent::Kind::PlayMusic:
-                if (dev && bank) {
-                    dev->mixer().stop(music);
-                    std::shared_ptr<PcmStream> s = bank->open_music(e.name);
-                    music = s ? dev->play_stream(s, music_volume, true) : 0;
-                    log_line("Menü: Musik %s", e.name.c_str());
+                case FrontendEvent::Kind::Quit:
+                    quit = true;
+                    break;
+                case FrontendEvent::Kind::PlayMusic:
+                    if (dev && bank) {
+                        dev->mixer().stop(music);
+                        std::shared_ptr<PcmStream> s = bank->open_music(e.name);
+                        music = s ? dev->play_stream(s, music_volume, true) : 0;
+                        log_line("Menü: Musik %s", e.name.c_str());
+                    }
+                    break;
+                case FrontendEvent::Kind::MusicVolume:
+                    music_volume = e.value;
+                    if (dev) dev->mixer().set_volume(music, music_volume);
+                    break;
+                case FrontendEvent::Kind::PlaySound:
+                    if (dev && bank) {
+                        const SoundHandle h = dev->play(bank->clip(e.id), 0.8f, false, e.pan);
+                        if (e.name == "voice") voice = h;
+                    }
+                    break;
+                case FrontendEvent::Kind::StopVoice:
+                    if (dev) dev->mixer().stop(voice);
+                    voice = 0;
+                    break;
+                case FrontendEvent::Kind::ApplySettings: {
+                    const bool ok = display.apply(*r, e.settings.display());
+                    const bool saved = save_settings(ini, e.settings);
+                    log_line("Menü: Einstellungen übernommen (%s), %s %s",
+                             ok ? "Anzeige umgestellt" : "Anzeige abgelehnt",
+                             saved ? "gespeichert in" : "nicht gespeichert:", ini.c_str());
+                    break;
                 }
-                break;
-            case FrontendEvent::Kind::MusicVolume:
-                music_volume = e.value;
-                if (dev) dev->mixer().set_volume(music, music_volume);
-                break;
-            case FrontendEvent::Kind::PlaySound:
-                if (dev && bank) {
-                    const SoundHandle h = dev->play(bank->clip(e.id), 0.8f, false, e.pan);
-                    if (e.name == "voice") voice = h;
-                }
-                break;
-            case FrontendEvent::Kind::StopVoice:
-                if (dev) dev->mixer().stop(voice);
-                voice = 0;
-                break;
-            case FrontendEvent::Kind::ApplySettings: {
-                const bool ok = display.apply(*r, e.settings.display());
-                const bool saved = save_settings(ini, e.settings);
-                log_line("Menü: Einstellungen übernommen (%s), %s %s", ok ? "Anzeige umgestellt" : "Anzeige abgelehnt",
-                         saved ? "gespeichert in" : "nicht gespeichert:", ini.c_str());
-                break;
-            }
-            case FrontendEvent::Kind::StartGame:
-                log_line("Menü: Spiel starten, Klasse %u, Schwierigkeit %d, Name %s", e.hero_class, e.difficulty,
-                         e.name.c_str());
-                break;
+                case FrontendEvent::Kind::StartGame:
+                    log_line("Menü: Spiel starten, Klasse %u, Schwierigkeit %d, Name %s", e.hero_class, e.difficulty,
+                             e.name.c_str());
+                    break;
             }
         }
         if (quit) break;

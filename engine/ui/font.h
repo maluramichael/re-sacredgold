@@ -40,8 +40,8 @@ class Renderer;
 
 enum class FontFace : uint8_t { Antiqua, Carolingia };
 
-const char* font_face_name(FontFace f);   // GDI-Name: "AntiquaSSK", "Carolingia"
-const char* font_face_file(FontFace f);   // "font/ANTQS__.TTF", "font/CAROLING.TTF"
+const char* font_face_name(FontFace f);  // GDI-Name: "AntiquaSSK", "Carolingia"
+const char* font_face_file(FontFace f);  // "font/ANTQS__.TTF", "font/CAROLING.TTF"
 
 // Pixelgröße des Gevierts eines Eintrags der Schrifttabelle (1..7), MulDiv(Punkt, 96, 72).
 int original_font_pixels(int table_entry);
@@ -65,11 +65,11 @@ private:
 
 struct Glyph {
     uint32_t codepoint = 0;
-    int page = -1;        // -1: nichts zu zeichnen (Leerzeichen, leere Glyphe)
-    RectI src;            // Texel in der Seite
-    int off_x = 0;        // linke obere Ecke relativ zum Stift auf der Grundlinie
+    int page = -1;  // -1: nichts zu zeichnen (Leerzeichen, leere Glyphe)
+    RectI src;      // Texel in der Seite
+    int off_x = 0;  // linke obere Ecke relativ zum Stift auf der Grundlinie
     int off_y = 0;
-    int advance = 0;      // GetTextExtentPoint32, ganze Pixel
+    int advance = 0;  // GetTextExtentPoint32, ganze Pixel
 };
 
 // Eine Schrift in einer Pixelgröße. Rastert über GetGlyphOutlineW (GGO_GRAY4_BITMAP, gehintet, 17 Stufen)
@@ -116,8 +116,8 @@ private:
     int em_ = 0;
     bool face_found_ = false;
     int ascent_ = 0, descent_ = 0, height_ = 0, cap_height_ = 0;
-    void* dc_ = nullptr;       // HDC
-    void* font_ = nullptr;     // HFONT
+    void* dc_ = nullptr;    // HDC
+    void* font_ = nullptr;  // HFONT
     void* old_font_ = nullptr;
     std::unordered_map<uint32_t, Glyph> glyphs_;
     std::vector<Page> pages_;

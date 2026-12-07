@@ -23,9 +23,13 @@ using sacred::test::check;
 
 namespace {
 
-bool near(float a, float b, float eps = 1e-5f) { return std::fabs(a - b) <= eps; }
+bool near(float a, float b, float eps = 1e-5f) {
+    return std::fabs(a - b) <= eps;
+}
 
-std::string num(size_t v) { return std::to_string(v); }
+std::string num(size_t v) {
+    return std::to_string(v);
+}
 
 // Alle Tabellen einmal laden (jeder Fall nutzt dieselben Daten).
 const GameData& data(const std::string& game_dir) {
@@ -79,7 +83,10 @@ SACRED_TEST(gamedata_hash) {
     const uint8_t s1[] = {'A', 0, 0xFC, 0, 0x3D, 0xD8, 0x00, 0xDE, 0x00, 0xD8, 'B', 0};
     size_t bad = 0;
     const std::string u = utf16le_to_utf8(s1, sizeof(s1), &bad);
-    check(u == "A\xC3\xBC\xF0\x9F\x98\x80\xEF\xBF\xBD" "B" && bad == 1, "UTF-16LE nach UTF-8 mit Ersatzpaar");
+    check(u == "A\xC3\xBC\xF0\x9F\x98\x80\xEF\xBF\xBD"
+               "B" &&
+              bad == 1,
+          "UTF-16LE nach UTF-8 mit Ersatzpaar");
 }
 
 // ----- global.res ---------------------------------------------------------------------------------------
@@ -133,12 +140,14 @@ SACRED_TEST_DATA(gamedata_texts) {
 SACRED_TEST_DATA(gamedata_items) {
     const std::string pak = path_join(game_dir, "PAK\\Items.pak");
     ItemTable base = ItemTable::load(pak);
-    check(base.size() == 32768 && base.used_count() == 17408,
-          "Items.pak: " + num(base.size()) + " Plätze, " + num(base.used_count()) + " belegt (OpenSacred §6.1: 17.408)");
+    check(
+        base.size() == 32768 && base.used_count() == 17408,
+        "Items.pak: " + num(base.size()) + " Plätze, " + num(base.used_count()) + " belegt (OpenSacred §6.1: 17.408)");
     std::map<int, size_t> kinds;
     for (const ItemType& t : base.types())
         if (t.used) ++kinds[t.kind()];
-    // OpenSacred §6.1: 9.010 x 9, 4.533 x 25, 2.485 x 2, 737 x 13, 543 x 34, 38 x 12, 11 x 29, 8 x 8, 5 x 6, 2 x 1, 36 x 0.
+    // OpenSacred §6.1: 9.010 x 9, 4.533 x 25, 2.485 x 2, 737 x 13, 543 x 34, 38 x 12, 11 x 29, 8 x 8, 5 x 6, 2 x 1, 36
+    // x 0.
     check(kinds[9] == 9010 && kinds[25] == 4533 && kinds[2] == 2485 && kinds[13] == 737 && kinds[34] == 543 &&
               kinds[12] == 38 && kinds[29] == 11 && kinds[8] == 8 && kinds[6] == 5 && kinds[1] == 2 && kinds[0] == 36,
           "Arten wie OpenSacred §6.1 gezählt");
@@ -158,8 +167,9 @@ SACRED_TEST_DATA(gamedata_items) {
     // Überlagerung und Vererbung, wie GameData::load sie macht.
     const GameData& g = data(game_dir);
     const ItemType& k = g.items[3999];
-    check(g.item_overlays == 1 && k.used && k.name() == "Krombacher.grn" && k.texture() == 25536 && k.model_index() == 0,
-          "Items03.pak legt Typ 3999 Krombacher.grn auf, Textur 1 + 25.535 = 25.536 (OpenSacred §6.1)");
+    check(
+        g.item_overlays == 1 && k.used && k.name() == "Krombacher.grn" && k.texture() == 25536 && k.model_index() == 0,
+        "Items03.pak legt Typ 3999 Krombacher.grn auf, Textur 1 + 25.535 = 25.536 (OpenSacred §6.1)");
     const InheritanceStats& s = g.inheritance;
     std::printf("     Vererbung: %zu Zeilen gestempelt, %zu Kennungen korrigiert, %zu kopiert, davon %zu neu\n",
                 s.stamped, s.resource_fixes, s.inherited, s.created);
@@ -264,7 +274,8 @@ SACRED_TEST_DATA(gamedata_motions) {
     check(index_ok == 3423, "+0x00 und +0x04 sind der eigene Index");
     check(outside == 0, "außerhalb von +0x00..+0x07, +0x46 f32[4], +0x62 f32[9], +0xBE alles 0");
     check(v06 == 1 && wbe == 2, "+0x06 in einem, +0xBE in zwei Sätzen nicht 0 (OpenSacred §4.2)");
-    check(near(m[0].speed_factor(), 0.6f) && near(m[0].hit_fraction(0), 0.401854f) && near(m[0].hit_fraction(1), 0.508987f),
+    check(near(m[0].speed_factor(), 0.6f) && near(m[0].hit_fraction(0), 0.401854f) &&
+              near(m[0].hit_fraction(1), 0.508987f),
           "Satz 0 (INVALID_MOTION): 0,6 / 0,401854 / 0,508987");
     check(speed == 29, "29 Bewegungen mit eigenem Geschwindigkeitsfaktor (OpenSacred: 29)");
 }
@@ -273,8 +284,8 @@ SACRED_TEST_DATA(gamedata_motions) {
 
 SACRED_TEST_DATA(gamedata_sound_profiles) {
     const SoundProfileTable& s = data(game_dir).sound_profiles;
-    check(s.size() == 8192 && s.used_count() == 175, "sndProfiles.pak: " + num(s.size()) + " Plätze, " +
-                                                          num(s.used_count()) + " benannt (OpenSacred §10.1: 175)");
+    check(s.size() == 8192 && s.used_count() == 175,
+          "sndProfiles.pak: " + num(s.size()) + " Plätze, " + num(s.used_count()) + " benannt (OpenSacred §10.1: 175)");
     std::set<uint16_t> ids;
     size_t defined = 0;
     for (const SoundProfileRecord& p : s.profiles()) {
@@ -302,7 +313,8 @@ SACRED_TEST_DATA(gamedata_triggers) {
     const TriggerTable& t = data(game_dir).triggers;
     check(t.size() == 2268 && t.used_count() == 1246,
           "Triggers.PAK: " + num(t.size()) + " Plätze, " + num(t.used_count()) + " belegt (OpenSacred §5.5)");
-    check(t.dir_flags == 136 && t.dir_offset == 0x10C && t.dir_size == 36288, "ein Verzeichniseintrag {136, 0x10C, 36.288}");
+    check(t.dir_flags == 136 && t.dir_offset == 0x10C && t.dir_size == 36288,
+          "ein Verzeichniseintrag {136, 0x10C, 36.288}");
     size_t ok = 0;
     uint32_t lo = 0xFFFFFFFFu, hi = 0;
     for (size_t i = 0; i < t.size(); ++i) {
@@ -340,7 +352,8 @@ SACRED_TEST_DATA(gamedata_bin_tables) {
               b.horses.size() == 9 && b.effect_chances.size() == 5 && b.weapon_skill_items.size() == 6 &&
               b.regions.size() == 32,
           "Balance.bin-Schwanz: 33, 18, 16, 9, 5, 6, 32 Einträge, Datei genau verbraucht");
-    check(b.quality_weights[16].value == 300 && b.quality_weights[17].value == 544, "Qualitätsgewichte 16, 17 = 300, 544");
+    check(b.quality_weights[16].value == 300 && b.quality_weights[17].value == 544,
+          "Qualitätsgewichte 16, 17 = 300, 544");
     check(b.horses[0].key == 1 && b.horses[0].values[0] == 140 && b.horses[0].values[5] == 55,
           "HorseData Klasse 1: 140, 5, 25, 5, 15, 55, 0");
     check(b.effect_chances[1].effect == 862 && near(b.effect_chances[1].a, 300) && near(b.effect_chances[1].c, 75),
@@ -351,7 +364,8 @@ SACRED_TEST_DATA(gamedata_bin_tables) {
             ++regions;
             region_texts += g.texts.contains(sacred_hash(r.name_key)) ? 1 : 0;
         }
-    check(regions == 9 && b.regions[1].kills == 7500 && b.regions[7].kills == 3500, "9 Regionen, Region 1 7.500, Region 7 3.500");
+    check(regions == 9 && b.regions[1].kills == 7500 && b.regions[7].kills == 3500,
+          "9 Regionen, Region 1 7.500, Region 7 3.500");
     check(region_texts == 9, "Regionsnamen sind global.res-Schlüssel (" + num(region_texts) + " von 9)");
 
     check(g.world.rows.size() == 3855 && g.world.rows[0].v[0] == -1 && g.world.rows[3854].v[1] == 4096 &&
@@ -396,7 +410,8 @@ SACRED_TEST_DATA(gamedata_bin_tables) {
     for (size_t i = 0; i < g.merc.points.size(); ++i) {
         ++merc_kinds[g.merc.points[i].kind];
         if (merc_same)
-            merc_same = g.merc.points[i].x == g.merc_addon.points[i].x && g.merc.points[i].y == g.merc_addon.points[i].y &&
+            merc_same = g.merc.points[i].x == g.merc_addon.points[i].x &&
+                        g.merc.points[i].y == g.merc_addon.points[i].y &&
                         g.merc.points[i].kind == g.merc_addon.points[i].kind;
     }
     check(g.merc.points.size() == 117 && merc_same, "merc.bin: 117 Punkte, gleich Addon/merc.bin");
@@ -417,11 +432,11 @@ SACRED_TEST_DATA(gamedata_heroes) {
     size_t items = 0, arts = 0, header_ok = 0, sections_ok = 0, base_ok = 0, start_ok = 0, backpack_ok = 0;
     size_t equal_values = 0;
     for (const HeroTemplate& h : g.heroes) {
-        header_ok += (h.magic == "AMH" && h.version == 0x1B && h.header_words[0] == 16 && h.header_words[1] == 556 &&
-                      h.header_words[6] == 1 && h.header_words[7] == 9 && h.header_words[8] == 2 &&
-                      h.header_words[9] == 20000)
-                         ? 1
-                         : 0;
+        header_ok +=
+            (h.magic == "AMH" && h.version == 0x1B && h.header_words[0] == 16 && h.header_words[1] == 556 &&
+             h.header_words[6] == 1 && h.header_words[7] == 9 && h.header_words[8] == 2 && h.header_words[9] == 20000)
+                ? 1
+                : 0;
         const uint32_t tags[8] = {0xC7, 0xCA, 0xCB, 0xC8, 0xC3, 0xC4, 0xCD, 0xCE};
         bool secs = h.sections.size() == 8;
         for (int i = 0; secs && i < 8; ++i) secs = h.sections[size_t(i)].tag == tags[i];
@@ -445,12 +460,12 @@ SACRED_TEST_DATA(gamedata_heroes) {
         base_ok += same ? 1 : 0;
         // Rucksack 20 x 8: drei Heiltränke 5171 und die große Fackel 5633 (1 x 2) in der ersten Spalte.
         const HeroContainer& bp = h.backpack;
-        backpack_ok += (bp.width() == 20 && bp.height() == 8 && bp.cells.size() == 4 && bp.cells[0].type == 5171 &&
-                        bp.cells[3].type == 5633 && bp.cells[3].height == 2 && bp.cells[3].index == 60 &&
-                        h.second_container.width() == 20 && h.second_container.height() == 10 &&
-                        h.second_container.cells.empty())
-                           ? 1
-                           : 0;
+        backpack_ok +=
+            (bp.width() == 20 && bp.height() == 8 && bp.cells.size() == 4 && bp.cells[0].type == 5171 &&
+             bp.cells[3].type == 5633 && bp.cells[3].height == 2 && bp.cells[3].index == 60 &&
+             h.second_container.width() == 20 && h.second_container.height() == 10 && h.second_container.cells.empty())
+                ? 1
+                : 0;
         for (const HeroItem& it : h.items) {
             const WeaponRecord* w = g.weapons.find(it.type);
             if (w && same_values(w->values, it.values)) ++equal_values;
@@ -505,8 +520,8 @@ SACRED_TEST_DATA(gamedata_overview) {
     std::printf("     Set 1: \"%s\", %u Teile, erstes Teil \"%s\"\n", g.set_name(set1).c_str(), set1.piece_count,
                 g.weapon_name(set1.items[0]).c_str());
     const BalanceRegion& r1 = g.balance.regions[1];
-    std::printf("     Region 1: %s = \"%s\", %u Tötungen\n", r1.name_key.c_str(), g.texts.text_by_name(r1.name_key).c_str(),
-                r1.kills);
+    std::printf("     Region 1: %s = \"%s\", %u Tötungen\n", r1.name_key.c_str(),
+                g.texts.text_by_name(r1.name_key).c_str(), r1.kills);
     const int music = g.sound_profiles.find("music");
     if (music >= 0)
         std::printf("     Tonprofil %d \"%s\": Gruppe 0 mit %zu Varianten\n", music,
@@ -518,11 +533,11 @@ SACRED_TEST_DATA(gamedata_overview) {
                 g.balance.f32(BalanceTable::kGameSpeed), g.balance.horses.size(), g.balance.effect_chances.size());
     for (size_t i = 0; i < g.heroes.size(); ++i) {
         const HeroTemplate& h = g.heroes[i];
-        std::printf("     Hero%02zu.ptx: Klasse %u \"%s\", Stufe %u, Gold %u, Werte %u %u %u %u %u %u, %zu Items, %zu Künste\n",
-                    i, h.summary.hero_class, g.texts.text_by_number(h.summary.hero_class).c_str(), h.stats.level,
-                    h.stats.gold, h.stats.attributes[0], h.stats.attributes[1], h.stats.attributes[2],
-                    h.stats.attributes[3], h.stats.attributes[4], h.stats.attributes[5], h.items.size(),
-                    h.stats.arts.size());
+        std::printf(
+            "     Hero%02zu.ptx: Klasse %u \"%s\", Stufe %u, Gold %u, Werte %u %u %u %u %u %u, %zu Items, %zu Künste\n",
+            i, h.summary.hero_class, g.texts.text_by_number(h.summary.hero_class).c_str(), h.stats.level, h.stats.gold,
+            h.stats.attributes[0], h.stats.attributes[1], h.stats.attributes[2], h.stats.attributes[3],
+            h.stats.attributes[4], h.stats.attributes[5], h.items.size(), h.stats.arts.size());
     }
     check(true, "Übersicht gedruckt");
 }

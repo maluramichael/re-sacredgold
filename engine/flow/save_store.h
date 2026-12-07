@@ -17,8 +17,8 @@ namespace sacred {
 struct SaveFileData {
     int slot = 0;
     std::string name;
-    int64_t time = 0;      // Unix-Sekunden
-    Image picture;         // 128 x 96, leer: keins
+    int64_t time = 0;  // Unix-Sekunden
+    Image picture;     // 128 x 96, leer: keins
     std::vector<uint8_t> state;
 };
 

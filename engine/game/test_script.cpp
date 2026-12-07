@@ -65,16 +65,26 @@ std::vector<ScriptStep> parse_test_script(const std::string& text) {
         s.time_ms = time;
         const std::string& cmd = w[0];
         int need_min = 0, need_max = 0;
-        if (cmd == "click") s.kind = ScriptStep::Kind::Click, need_min = need_max = 2;
-        else if (cmd == "cell") s.kind = ScriptStep::Kind::Cell, need_min = need_max = 2;
-        else if (cmd == "walk") s.kind = ScriptStep::Kind::Walk, need_min = 2, need_max = 3;
-        else if (cmd == "hero") s.kind = ScriptStep::Kind::Hero, need_min = 2, need_max = 3;
-        else if (cmd == "cam") s.kind = ScriptStep::Kind::Camera, need_min = need_max = 2;
-        else if (cmd == "follow") s.kind = ScriptStep::Kind::Follow;
-        else if (cmd == "zoom") s.kind = ScriptStep::Kind::Zoom, need_min = need_max = 1;
-        else if (cmd == "shot") s.kind = ScriptStep::Kind::Shot;
-        else if (cmd == "quit") s.kind = ScriptStep::Kind::Quit;
-        else fail("unbekannter Befehl \"" + cmd + "\"");
+        if (cmd == "click")
+            s.kind = ScriptStep::Kind::Click, need_min = need_max = 2;
+        else if (cmd == "cell")
+            s.kind = ScriptStep::Kind::Cell, need_min = need_max = 2;
+        else if (cmd == "walk")
+            s.kind = ScriptStep::Kind::Walk, need_min = 2, need_max = 3;
+        else if (cmd == "hero")
+            s.kind = ScriptStep::Kind::Hero, need_min = 2, need_max = 3;
+        else if (cmd == "cam")
+            s.kind = ScriptStep::Kind::Camera, need_min = need_max = 2;
+        else if (cmd == "follow")
+            s.kind = ScriptStep::Kind::Follow;
+        else if (cmd == "zoom")
+            s.kind = ScriptStep::Kind::Zoom, need_min = need_max = 1;
+        else if (cmd == "shot")
+            s.kind = ScriptStep::Kind::Shot;
+        else if (cmd == "quit")
+            s.kind = ScriptStep::Kind::Quit;
+        else
+            fail("unbekannter Befehl \"" + cmd + "\"");
         if (s.kind == ScriptStep::Kind::Shot) {
             if (w.size() != 2) fail("shot braucht genau einen Dateinamen");
             s.text = w[1];

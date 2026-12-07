@@ -15,8 +15,8 @@
 
 #include "game/actors.h"
 #include "game/combat.h"
-#include "model/grn.h"
 #include "gamedata/motions.h"
+#include "model/grn.h"
 #include "model/mdl.h"
 #include "scene/scene_model.h"
 
@@ -29,7 +29,7 @@ struct ActorModel {
     // (OpenSacred docs/re/containers.md "The container (cChest3D)"), nullptr wo das Modell sie nicht hat.
     std::shared_ptr<const GrnFile> activate, deactivate;
     size_t bytes = 0;
-    double used = 0;   // Zeit der letzten Benutzung (Sekunden)
+    double used = 0;  // Zeit der letzten Benutzung (Sekunden)
     bool failed = false;
     bool static_posed = false;  // in Ruhelage gestellt (Objekte ohne Bewegung): nicht jedes Bild neu
     int entry = -1;             // Eintrag in models.pak (für die Kampfbewegungen)

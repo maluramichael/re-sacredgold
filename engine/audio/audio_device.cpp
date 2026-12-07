@@ -130,8 +130,10 @@ unsigned __stdcall AudioDevice::thread_main(void* self) {
 void AudioDevice::run() {
     while (WaitForSingleObject(stop_event_, kServiceMs) == WAIT_TIMEOUT) {
         try {
-            if (output_) service();
-            else service_silent();
+            if (output_)
+                service();
+            else
+                service_silent();
         } catch (const std::exception& e) {
             // Gerät weg: ab hier still weiter, damit Töne enden und das Spiel nichts merkt.
             log_line("Ton: Ausgabe beendet, läuft still weiter: %s", e.what());

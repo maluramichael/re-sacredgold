@@ -10,7 +10,14 @@ namespace {
 // Tags, deren Zeichenketten der Leser über ConstructVar erweitert (docs/re/netscript.md "Strings built as they run").
 bool expands(uint8_t tag) {
     switch (tag) {
-        case 0x01: case 0x29: case 0x63: case 0x68: case 0x69: case 0x6A: case 0x9D: case 0x1E:
+        case 0x01:
+        case 0x29:
+        case 0x63:
+        case 0x68:
+        case 0x69:
+        case 0x6A:
+        case 0x9D:
+        case 0x1E:
             return true;
         default:
             return false;
@@ -18,7 +25,9 @@ bool expands(uint8_t tag) {
 }
 
 // Variablennamen hält das Original in 32 Byte (Einträge zu 0x24 Byte: name[32], i32 Wert).
-std::string var_key(const std::string& name) { return name.size() > 31 ? name.substr(0, 31) : name; }
+std::string var_key(const std::string& name) {
+    return name.size() > 31 ? name.substr(0, 31) : name;
+}
 
 }  // namespace
 
@@ -241,7 +250,8 @@ void Interpreter::untrigger_quest(int32_t id) {
 }
 
 void Interpreter::op_end_quests(const Record& r, bool lost, const CallContext& ctx) {
-    // 0x48EE20: jeder Operand nennt eine Quest per Nummer (0B) oder Namen (01); keiner gefunden: die Quest der Funktion.
+    // 0x48EE20: jeder Operand nennt eine Quest per Nummer (0B) oder Namen (01); keiner gefunden: die Quest der
+    // Funktion.
     bool any = false;
     const Vectoren& v = tree_.vectoren();
     for (const Operand& o : r.operands) {
@@ -370,7 +380,11 @@ bool Interpreter::condition(const Record& r, const CallContext& ctx) {
     // 0x4987B0: alle Tags müssen gelten, in ihrer Reihenfolge.
     for (const Operand& o : r.operands) {
         switch (o.tag) {
-            case 0x48: case 0x49: case 0x4A: case 0x6D: case 0x6E: {
+            case 0x48:
+            case 0x49:
+            case 0x4A:
+            case 0x6D:
+            case 0x6E: {
                 if (o.tag == 0x48 && istarts_with(o.s, "LOC_RG")) {
                     ++stats_.host_conditions;
                     if (!host_.test_condition(o, ctx)) return false;
@@ -381,11 +395,21 @@ bool Interpreter::condition(const Record& r, const CallContext& ctx) {
                 const int32_t n = number(o);
                 bool ok = false;
                 switch (o.tag) {
-                    case 0x48: ok = var == n; break;
-                    case 0x49: ok = ((uint32_t(var) >> (uint32_t(n) & 31u)) & 1u) != 0; break;
-                    case 0x4A: ok = ((uint32_t(var) >> (uint32_t(n) & 31u)) & 1u) == 0; break;
-                    case 0x6D: ok = var > n; break;
-                    default: ok = var < n; break;
+                    case 0x48:
+                        ok = var == n;
+                        break;
+                    case 0x49:
+                        ok = ((uint32_t(var) >> (uint32_t(n) & 31u)) & 1u) != 0;
+                        break;
+                    case 0x4A:
+                        ok = ((uint32_t(var) >> (uint32_t(n) & 31u)) & 1u) == 0;
+                        break;
+                    case 0x6D:
+                        ok = var > n;
+                        break;
+                    default:
+                        ok = var < n;
+                        break;
                 }
                 if (!ok) return false;
                 break;
@@ -406,7 +430,8 @@ bool Interpreter::condition(const Record& r, const CallContext& ctx) {
 }
 
 Interpreter::Step Interpreter::if_false(Frame& f) {
-    // Weiter nach Längen bis zum ersten ELSEIF, dessen Bedingung gilt, oder bis zum ersten ELSE; innere IF zählen nicht.
+    // Weiter nach Längen bis zum ersten ELSEIF, dessen Bedingung gilt, oder bis zum ersten ELSE; innere IF zählen
+    // nicht.
     Record r;
     uint16_t op = 0, len = 0;
     while (peek_header(f.code, f.cursor, op, len) && len >= 4 && f.cursor + len <= f.code.size) {
@@ -485,7 +510,10 @@ Interpreter::Step Interpreter::step(Frame& f, const Record& r) {
             const Operand* g = r.find(0x0B);
             return host_.group_is_dead(g ? number(*g) : 0) ? Step::Continue : Step::Stop;
         }
-        case 10: case 11: case 12: case 13: {  // Questwächter (kommen nicht vor; Bedeutung nach Namen, vermutet)
+        case 10:
+        case 11:
+        case 12:
+        case 13: {  // Questwächter (kommen nicht vor; Bedeutung nach Namen, vermutet)
             const Operand* q = r.find(0x0B);
             const uint32_t fl = quest_flags(q ? number(*q) : ctx.quest);
             const bool done = (fl & kQuestFinished) != 0;

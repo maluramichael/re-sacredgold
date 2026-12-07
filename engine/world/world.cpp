@@ -21,10 +21,9 @@ constexpr size_t kMaxSectors = 40;
 
 // Die 14 Materialien, OpenSacred docs/02 §5.2 "Liquid materials".
 const LiquidMaterial kLiquids[14] = {
-    {"B_WATER", 50, -12},  {"B_WATER", 50, -12},    {"C_WATER", 50, -12}, {"D_WATER", 50, -12},
-    {"A_LAVA", 50, -255},  {"B_LAVA", 50, -255},    {"C_LAVA", 20, -255}, {"A_SCHWEFEL", 20, -255},
-    {"D_LAVA", 50, -255},  {"E_WATER", 50, -255},   {"F_WATER", 50, -24}, {"G_WATER", 50, -12},
-    {"E_LAVA", 50, -255},  {"B_WATER", 50, -12},
+    {"B_WATER", 50, -12}, {"B_WATER", 50, -12}, {"C_WATER", 50, -12},     {"D_WATER", 50, -12}, {"A_LAVA", 50, -255},
+    {"B_LAVA", 50, -255}, {"C_LAVA", 20, -255}, {"A_SCHWEFEL", 20, -255}, {"D_LAVA", 50, -255}, {"E_WATER", 50, -255},
+    {"F_WATER", 50, -24}, {"G_WATER", 50, -12}, {"E_LAVA", 50, -255},     {"B_WATER", 50, -12},
 };
 
 struct UV {
@@ -40,22 +39,28 @@ void diamond_uv(int d, float scale_u, float scale_v, UV out[4]) {
     const float base = float(104 * j + ((i & 1) ? 52 : 0));
     const float row = float(25 * i);
     constexpr float e = 0.512f;
-    out[0] = {(base + 2.0f + e) * scale_u, (row + 23.5f + e) * scale_v};   // links
-    out[1] = {(base + 50.0f + e) * scale_u, (row + 0.5f + e) * scale_v};   // oben
-    out[2] = {(base + 97.5f + e) * scale_u, (row + 23.5f) * scale_v};      // rechts
-    out[3] = {(base + 50.0f) * scale_u, (row + 48.0f + e) * scale_v};      // unten
+    out[0] = {(base + 2.0f + e) * scale_u, (row + 23.5f + e) * scale_v};  // links
+    out[1] = {(base + 50.0f + e) * scale_u, (row + 0.5f + e) * scale_v};  // oben
+    out[2] = {(base + 97.5f + e) * scale_u, (row + 23.5f) * scale_v};     // rechts
+    out[3] = {(base + 50.0f) * scale_u, (row + 48.0f + e) * scale_v};     // unten
 }
 
 // Rautenecken relativ zur Zellmitte, Reihenfolge links, oben, rechts, unten. Das Original nimmt
 // +-48,2/+-24,2 (leichte Überlappung gegen Lücken, docs/02 §5.3); mit der Füllregel des Rasterizers reichen
 // die genauen Werte.
 
-int floor_div(double a, double b) { return int(std::floor(a / b)); }
-int ceil_div(double a, double b) { return int(std::ceil(a / b)); }
+int floor_div(double a, double b) {
+    return int(std::floor(a / b));
+}
+int ceil_div(double a, double b) {
+    return int(std::ceil(a / b));
+}
 
 }  // namespace
 
-const LiquidMaterial& liquid_material(int index) { return kLiquids[(index >= 0 && index < 14) ? index : 0]; }
+const LiquidMaterial& liquid_material(int index) {
+    return kLiquids[(index >= 0 && index < 14) ? index : 0];
+}
 
 WorldData::WorldData(const Vfs& vfs)
     : sectors(vfs.require("World/sectors.keyx"), vfs.require("World/sectors.wldx")),

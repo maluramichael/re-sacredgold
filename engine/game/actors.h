@@ -28,7 +28,7 @@
 namespace sacred {
 class ItemTable;
 class CreatureTable;
-}
+}  // namespace sacred
 
 namespace sacred::game {
 
@@ -40,10 +40,10 @@ const char* origin_name(Origin o);
 
 struct ActorType {
     int32_t type = -1;
-    bool used = false;          // Items.pak-Platz belegt
-    std::string model;          // Items.pak +0x37 (Modellname, z. B. "SOLDIER.GRN")
-    uint8_t category = 0;       // Items.pak +0x2E
-    uint8_t creature_class = 0; // Creature.pak +0x04, 0 ohne Satz
+    bool used = false;           // Items.pak-Platz belegt
+    std::string model;           // Items.pak +0x37 (Modellname, z. B. "SOLDIER.GRN")
+    uint8_t category = 0;        // Items.pak +0x2E
+    uint8_t creature_class = 0;  // Creature.pak +0x04, 0 ohne Satz
     bool has_record = false;
     uint16_t speed_walk = 100;  // Creature.pak +0x26 (ohne Satz 100)
     uint16_t speed_run = 200;   // Creature.pak +0x28 (ohne Satz 200)
@@ -85,22 +85,22 @@ enum class Stride : uint8_t { Stand = 0, Walk = 1, Run = 2 };
 
 struct Creature {
     uint32_t id = 0;
-    std::string name;          // 01 des CreateNPC ("res:<n>"), leer bei Füllungen
+    std::string name;  // 01 des CreateNPC ("res:<n>"), leer bei Füllungen
     int32_t type = -1;
     std::vector<int32_t> equipment;
     Origin origin = Origin::Start;
     int origin_sx = -1, origin_sy = -1;  // Sektor der erzeugenden Sektorfunktion
     bool hostile = false;
-    uint32_t flags = 0;        // Flagwort +0x1F4 (Verhalten)
-    bool flags_set = false;    // Flagwort schon festgelegt (Enter-Kreaturen ohne Marken bekommen es beim ersten Takt)
+    uint32_t flags = 0;      // Flagwort +0x1F4 (Verhalten)
+    bool flags_set = false;  // Flagwort schon festgelegt (Enter-Kreaturen ohne Marken bekommen es beim ersten Takt)
     int32_t group = 0;
-    bool dialog = false;       // hat einen Dialog (SetNPCState 09): steht still (docs/re/ai.md)
+    bool dialog = false;  // hat einen Dialog (SetNPCState 09): steht still (docs/re/ai.md)
     // Erweiterung Paket interact: Name des Dialogs (09 von CreateNPC und SetNPCState, NPC_TalkTo), leer ohne;
     // DelDlg leert ihn (OpenSacred docs/re/netscript.md "Dialogues").
     std::string dialog_name;
-    bool gone = false;         // entfernt (DelNPC, Sektor verlassen), wird beim nächsten Aufräumen gelöscht
+    bool gone = false;  // entfernt (DelNPC, Sektor verlassen), wird beim nächsten Aufräumen gelöscht
 
-    double x = 0, y = 0;       // Welteinheiten
+    double x = 0, y = 0;  // Welteinheiten
     int floor = 0;
     double home_x = 0, home_y = 0;
     int home_floor = 0;
@@ -109,15 +109,15 @@ struct Creature {
     std::vector<WayPoint> way;
     std::vector<int> way_floor;  // Ebene nach dem Erreichen des Wegpunkts
     size_t next = 0;
-    double clip_time = 0;      // Zeit in der laufenden Bewegung (schon mit Takt)
-    double clip_phase = 0;     // Versatz, damit gleiche Kreaturen nicht im Gleichschritt stehen
-    double timer = 0;          // eigener Wecker (docs/re/ai.md "Dormant and awake")
+    double clip_time = 0;   // Zeit in der laufenden Bewegung (schon mit Takt)
+    double clip_phase = 0;  // Versatz, damit gleiche Kreaturen nicht im Gleichschritt stehen
+    double timer = 0;       // eigener Wecker (docs/re/ai.md "Dormant and awake")
     bool awake = false;
     // NPC_Goto, solange der Zielsektor nicht geladen ist: wird nachgeholt (Skripte laufen schon beim Laden).
     bool goto_pending = false;
     double goto_x = 0, goto_y = 0;
-    bool scripted = false;     // läuft einen Skriptweg: eigene Entscheidungen ruhen bis zum Ziel
-    bool fighting = false;     // im Kampf oder tot (game/combat.h): Entscheidungen der KI ruhen, der Kampf führt
+    bool scripted = false;  // läuft einen Skriptweg: eigene Entscheidungen ruhen bis zum Ziel
+    bool fighting = false;  // im Kampf oder tot (game/combat.h): Entscheidungen der KI ruhen, der Kampf führt
 
     int cell_x() const { return unit_to_cell(x); }
     int cell_y() const { return unit_to_cell(y); }

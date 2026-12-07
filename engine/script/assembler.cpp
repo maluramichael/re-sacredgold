@@ -18,7 +18,9 @@ std::string trim(const std::string& s) {
     return s.substr(a, b - a);
 }
 
-bool is_digit(char c) { return c >= '0' && c <= '9'; }
+bool is_digit(char c) {
+    return c >= '0' && c <= '9';
+}
 
 int hex_value(char c) {
     if (c >= '0' && c <= '9') return c - '0';
@@ -69,7 +71,8 @@ bool read_quoted(const std::string& s, size_t& pos, std::string* out, std::strin
         char c = s[pos++];
         if (c == '\\' && pos < s.size()) {
             const char n = s[pos++];
-            if (n == 'x' && pos + 1 < s.size() + 1 && pos + 2 <= s.size() && hex_value(s[pos]) >= 0 && hex_value(s[pos + 1]) >= 0) {
+            if (n == 'x' && pos + 1 < s.size() + 1 && pos + 2 <= s.size() && hex_value(s[pos]) >= 0 &&
+                hex_value(s[pos + 1]) >= 0) {
                 c = char(hex_value(s[pos]) * 16 + hex_value(s[pos + 1]));
                 pos += 2;
             } else if (n == '"' || n == '\\') {
@@ -108,7 +111,8 @@ bool read_number(const std::string& s, size_t& pos, int64_t* out, std::string* e
     const std::string text = s.substr(start, pos - start);
     const bool neg = text[0] == '-';
     const std::string body = (text[0] == '-' || text[0] == '+') ? text.substr(1) : text;
-    const unsigned long long v = hex ? std::strtoull(body.c_str() + 2, nullptr, 16) : std::strtoull(body.c_str(), nullptr, 10);
+    const unsigned long long v =
+        hex ? std::strtoull(body.c_str() + 2, nullptr, 16) : std::strtoull(body.c_str(), nullptr, 10);
     if (v > 0xFFFFFFFFull) {
         *error = "Zahl zu groß: " + text;
         return false;
@@ -120,8 +124,8 @@ bool read_number(const std::string& s, size_t& pos, int64_t* out, std::string* e
 struct Value {
     std::vector<int64_t> numbers;
     std::vector<std::string> strings;
-    bool named = false;     // @"..." oder $"..."
-    char named_kind = 0;    // '@' oder '$'
+    bool named = false;   // @"..." oder $"..."
+    char named_kind = 0;  // '@' oder '$'
 };
 
 // Wert hinter "TT:": Liste aus Zahl, (Zahl,...), "Text", durch Kommas getrennt; oder @"..."/$"...".
@@ -186,7 +190,9 @@ bool parse_value(const std::string& s, Value* v, std::string* error) {
     return true;
 }
 
-void put8(std::vector<uint8_t>& o, int64_t v) { o.push_back(uint8_t(v)); }
+void put8(std::vector<uint8_t>& o, int64_t v) {
+    o.push_back(uint8_t(v));
+}
 void put16(std::vector<uint8_t>& o, int64_t v) {
     o.push_back(uint8_t(v));
     o.push_back(uint8_t(uint64_t(v) >> 8));
@@ -208,14 +214,16 @@ bool range(int64_t v, int64_t lo, int64_t hi, std::string* error) {
 }
 
 // Ein Operand mit Tag tag und Wert v nach o. last: kein weiterer Operand folgt.
-bool encode_operand(uint8_t tag, bool has_value, const Value& v, bool last, std::vector<uint8_t>& o, std::string* error) {
+bool encode_operand(uint8_t tag, bool has_value, const Value& v, bool last, std::vector<uint8_t>& o,
+                    std::string* error) {
     const TagKind k = tag_kind(tag);
     char head[48];
     std::snprintf(head, sizeof(head), "Tag %02X: ", tag);
     const std::string prefix = head;
     auto want = [&](size_t nums, size_t strs) {
         if (v.named || v.numbers.size() != nums || v.strings.size() != strs) {
-            *error = prefix + "erwartet " + std::to_string(nums) + " Zahl(en) und " + std::to_string(strs) + " Zeichenkette(n)";
+            *error = prefix + "erwartet " + std::to_string(nums) + " Zahl(en) und " + std::to_string(strs) +
+                     " Zeichenkette(n)";
             return false;
         }
         return true;
@@ -297,7 +305,9 @@ bool encode_operand(uint8_t tag, bool has_value, const Value& v, bool last, std:
                 return false;
             }
             if (negative && v.strings.size() == 1 && !last) {
-                *error = prefix + "negative Zahl ohne Ausdruck nur als letzter Operand (der Leser nähme den nächsten als Ausdruck)";
+                *error =
+                    prefix +
+                    "negative Zahl ohne Ausdruck nur als letzter Operand (der Leser nähme den nächsten als Ausdruck)";
                 return false;
             }
             put32(o, n);
@@ -434,8 +444,10 @@ bool assemble_record(const std::string& line, std::vector<uint8_t>& out, std::st
             return false;
         }
         for (size_t i = 2; i < tok.size(); ++i) {
-            if (parse_kv_int(tok[i], "fn", &fn)) have_fn = true;
-            else if (parse_kv_int(tok[i], "bild", &pic)) have_pic = true;
+            if (parse_kv_int(tok[i], "fn", &fn))
+                have_fn = true;
+            else if (parse_kv_int(tok[i], "bild", &pic))
+                have_pic = true;
         }
         if (!have_fn || !have_pic || name.size() > 64) {
             *error = "erwartet DialogEintrag \"Name\" fn=<n> bild=<n> (Name höchstens 64 Zeichen)";
@@ -450,7 +462,8 @@ bool assemble_record(const std::string& line, std::vector<uint8_t>& out, std::st
     } else if (op == kOpBlockSelect) {
         int64_t v = 0;
         size_t pos = 0;
-        if (tok.size() != 2 || !read_number(tok[1], pos, &v, error) || pos != tok[1].size() || !range(v, 0, 65535, error)) {
+        if (tok.size() != 2 || !read_number(tok[1], pos, &v, error) || pos != tok[1].size() ||
+            !range(v, 0, 65535, error)) {
             if (error->empty()) *error = "erwartet BlockWahl <n>";
             return false;
         }
@@ -499,7 +512,8 @@ AsmResult assemble(const std::string& text) {
         std::string line = trim(text.substr(pos, nl - pos));
         pos = nl + 1;
         ++line_no;
-        if (line_no == 1 && line.size() >= 3 && uint8_t(line[0]) == 0xEF && uint8_t(line[1]) == 0xBB && uint8_t(line[2]) == 0xBF)
+        if (line_no == 1 && line.size() >= 3 && uint8_t(line[0]) == 0xEF && uint8_t(line[1]) == 0xBB &&
+            uint8_t(line[2]) == 0xBF)
             line = trim(line.substr(3));
         if (line.empty() || line[0] == ';' || line.compare(0, 2, "//") == 0) continue;
         const std::string where = "Zeile " + std::to_string(line_no) + ": ";

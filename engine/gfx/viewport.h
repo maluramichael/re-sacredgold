@@ -20,8 +20,8 @@ enum class Anchor : uint8_t { TopLeft, Top, TopRight, Left, Center, Right, Botto
 struct UiScale {
     int virt_w = 1024, virt_h = 768;
     int screen_w = 1024, screen_h = 768;
-    float scale = 1;     // Bildschirmpixel je virtuellem Pixel
-    float off_x = 0;     // Lage des mittigen virtuellen Rechtecks auf dem Bildschirm
+    float scale = 1;  // Bildschirmpixel je virtuellem Pixel
+    float off_x = 0;  // Lage des mittigen virtuellen Rechtecks auf dem Bildschirm
     float off_y = 0;
 
     // Virtuelles Rechteck mittig (Anchor::Center) oder an einem Rand verankert auf den Bildschirm.

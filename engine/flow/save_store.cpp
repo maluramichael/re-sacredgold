@@ -148,7 +148,9 @@ bool SaveStore::read(int slot, SaveFileData* out) const {
     }
 }
 
-bool SaveStore::remove(int slot) const { return DeleteFileA(path_join(dir_, file_name(slot)).c_str()) != 0; }
+bool SaveStore::remove(int slot) const {
+    return DeleteFileA(path_join(dir_, file_name(slot)).c_str()) != 0;
+}
 
 Image SaveStore::thumbnail(const Image& full) {
     if (full.empty()) return Image();

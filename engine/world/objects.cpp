@@ -34,8 +34,12 @@ FloorPatch parse_floor(ByteView r) {
     return f;
 }
 
-StaticObject StaticArchive::get(uint32_t i) const { return parse_static(file_.record(i)); }
+StaticObject StaticArchive::get(uint32_t i) const {
+    return parse_static(file_.record(i));
+}
 
-FloorPatch FloorArchive::get(uint32_t i) const { return parse_floor(file_.record(i)); }
+FloorPatch FloorArchive::get(uint32_t i) const {
+    return parse_floor(file_.record(i));
+}
 
 }  // namespace sacred

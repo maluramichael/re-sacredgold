@@ -15,19 +15,19 @@ namespace sacred {
 
 // Anlass, zu dem das Original einen Film spielt. Nummer = Argument von 0x6A16E0.
 enum class MovieCue : int {
-    Intro = 1,              // neues Spiel: Skriptbefehl InfoPlayer Modus 23 (laut OpenSacred), Extras-Menü
-    Extro = 2,              // Spielende Ancaria: Skriptbefehl GameEnd (laut OpenSacred), Extras-Menü
-    Act1 = 3,               // Kapitelfilme: InfoPlayer Modus 100 bis 103 (laut OpenSacred)
+    Intro = 1,  // neues Spiel: Skriptbefehl InfoPlayer Modus 23 (laut OpenSacred), Extras-Menü
+    Extro = 2,  // Spielende Ancaria: Skriptbefehl GameEnd (laut OpenSacred), Extras-Menü
+    Act1 = 3,   // Kapitelfilme: InfoPlayer Modus 100 bis 103 (laut OpenSacred)
     Act2 = 4,
     Act3 = 5,
     Act4 = 6,
-    Act5 = 7,               // act5 bis act8 kennt die Exe, die GOG-Fassung liefert sie nicht
+    Act5 = 7,  // act5 bis act8 kennt die Exe, die GOG-Fassung liefert sie nicht
     Act6 = 8,
     Act7 = 9,
     Act8 = 10,
-    UnderworldExtro = 11,   // InfoPlayer Modus 25 (laut OpenSacred)
-    UnderworldIntro = 12,   // InfoPlayer Modus 24 (laut OpenSacred)
-    Startup = 13,           // Programmstart vor dem Hauptmenü: Firmenlogos
+    UnderworldExtro = 11,  // InfoPlayer Modus 25 (laut OpenSacred)
+    UnderworldIntro = 12,  // InfoPlayer Modus 24 (laut OpenSacred)
+    Startup = 13,          // Programmstart vor dem Hauptmenü: Firmenlogos
 };
 
 // Dateinamen (wie in der Exe geschrieben, ohne ".\MOVIE\") eines Anlasses in Abspielreihenfolge.
@@ -67,12 +67,12 @@ inline std::vector<int> without_intro_cues(const std::vector<int>& cues) {
 // Die zehn Filme der GOG-Fassung 2.28 (Dateinamen wie auf der Platte), mit den an den Dateien
 // gemessenen Werten (ffprobe 7.1.1, 05.12.2026). Grundlage für Tests und die Prüfansicht.
 struct ShippedMovie {
-    const char* file;        // unter movie/
-    double duration;         // Sekunden laut ASF-Kopf
-    int fps;                 // Bildrate des Videostroms
-    int audio_rate;          // Abtastrate des Tons
-    bool wma_pro;            // Ton WMA Pro (Formatkennung 0x0162) statt WMA 2 (0x0161)
-    MovieCue cue;            // Anlass im Original
+    const char* file;  // unter movie/
+    double duration;   // Sekunden laut ASF-Kopf
+    int fps;           // Bildrate des Videostroms
+    int audio_rate;    // Abtastrate des Tons
+    bool wma_pro;      // Ton WMA Pro (Formatkennung 0x0162) statt WMA 2 (0x0161)
+    MovieCue cue;      // Anlass im Original
 };
 const std::vector<ShippedMovie>& shipped_movies();
 

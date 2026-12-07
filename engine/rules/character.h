@@ -56,12 +56,12 @@ float health_level_curve(const Balance& b, int level);
 
 struct HealthInput {
     int b0 = 0, b3 = 0, a0 = 0, a3 = 0, level = 1;
-    int constitution = 0;   // Fertigkeit 10, Stufe (Basis + Bonus)
-    bool hero = true;       // Helden ohne Stufenkurve und ProzHP
+    int constitution = 0;  // Fertigkeit 10, Stufe (Basis + Bonus)
+    bool hero = true;      // Helden ohne Stufenkurve und ProzHP
     bool boss = false, champion = false;
-    int creature_type = 0;  // 701, 137, 53: Bossfaktor x3
-    int creature_class = 0; // Klasse 10: zusätzlicher Faktor nach Schwierigkeit
-    bool item_104 = false;  // Itemwirkung 104 (+4 %)
+    int creature_type = 0;   // 701, 137, 53: Bossfaktor x3
+    int creature_class = 0;  // Klasse 10: zusätzlicher Faktor nach Schwierigkeit
+    bool item_104 = false;   // Itemwirkung 104 (+4 %)
     Difficulty difficulty = Difficulty::Bronze;
 };
 int max_health(const Balance& b, const HealthInput& in);
@@ -83,9 +83,9 @@ struct RegenAccumulator {
 // Eingabe für die Neuberechnung eines Kämpfers (0x5796A0).
 struct StatInput {
     int level = 1;
-    std::array<int, kAttributes> base{};      // b: Creature.pak +0x0C
-    std::array<int, kAttributes> spent{};     // e: verteilte Punkte
-    std::array<int, kAttributes> item_attr{}; // g: Attributboni der Items und Sets (815..820)
+    std::array<int, kAttributes> base{};       // b: Creature.pak +0x0C
+    std::array<int, kAttributes> spent{};      // e: verteilte Punkte
+    std::array<int, kAttributes> item_attr{};  // g: Attributboni der Items und Sets (815..820)
 };
 
 std::array<int, kAttributes> attributes_of(const StatInput& in);
@@ -122,8 +122,8 @@ struct CombatBlock {
     PerKind resistance{};
     float attack = 0, defense = 0;
     float attack_factor = 1, defense_factor = 1;  // +0xE6, +0xEA
-    int attack_speed = 140;  // +0x3C
-    int pace = 130;          // +0x40
+    int attack_speed = 140;                       // +0x3C
+    int pace = 130;                               // +0x40
     int max_health = 0;
     std::array<uint8_t, kDamageKinds * kDifficulties> damping{};  // Creature.pak +0x42 [Art][Schwierigkeit]
     bool boss = false, champion = false;

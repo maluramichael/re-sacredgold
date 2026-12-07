@@ -77,7 +77,8 @@ bool safe_zip_path(const std::string& name, std::string* clean) {
         if (part == "..") return false;
         for (char c : part) {
             const unsigned char u = static_cast<unsigned char>(c);
-            if (u < 0x20 || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|') return false;
+            if (u < 0x20 || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|')
+                return false;
         }
         // Windows schneidet Punkte und Leerzeichen am Ende ab: "..." oder ".. " wäre sonst ein verkleidetes "..".
         if (part.find_last_not_of(". ") == std::string::npos) return false;
@@ -114,7 +115,8 @@ ZipReader::ZipReader(const std::string& path) : file_(new RandomAccessFile(path)
         throw std::runtime_error(path + ": ZIP64 wird nicht unterstützt");
     if (disk != 0 || cd_disk != 0 || count_here != count)
         throw std::runtime_error(path + ": Archiv aus mehreren Teilen wird nicht unterstützt");
-    if (uint64_t(cd_offset) + cd_size > size) throw std::runtime_error(path + ": zentrales Verzeichnis außerhalb der Datei");
+    if (uint64_t(cd_offset) + cd_size > size)
+        throw std::runtime_error(path + ": zentrales Verzeichnis außerhalb der Datei");
 
     const std::vector<uint8_t> cd = file_->read_at(cd_offset, cd_size);
     const ByteView cv(cd.data(), cd.size());
@@ -154,7 +156,8 @@ std::vector<uint8_t> ZipReader::read(const ZipEntry& e) const {
     if (e.flags & 0x0001) throw std::runtime_error(e.name + ": verschlüsselt, wird nicht unterstützt");
     if (e.method != 0 && e.method != 8)
         throw std::runtime_error(e.name + ": Packverfahren " + std::to_string(e.method) + " wird nicht unterstützt");
-    if (e.size > kMaxEntry || e.packed_size > kMaxEntry) throw std::runtime_error(e.name + ": Eintrag größer als 512 MB");
+    if (e.size > kMaxEntry || e.packed_size > kMaxEntry)
+        throw std::runtime_error(e.name + ": Eintrag größer als 512 MB");
     const std::vector<uint8_t> head = file_->read_at(e.local_offset, kLocalSize);
     const ByteView hv(head.data(), head.size());
     if (hv.read<uint32_t>(0) != kLocalSig) throw std::runtime_error(e.name + ": lokaler Kopf fehlt");
@@ -169,7 +172,8 @@ std::vector<uint8_t> ZipReader::read(const ZipEntry& e) const {
         out = inflate_raw(ByteView(packed.data(), packed.size()), e.size);
     }
     if (out.size() != e.size)
-        throw std::runtime_error(e.name + ": entpackt " + std::to_string(out.size()) + " statt " + std::to_string(e.size) + " Byte");
+        throw std::runtime_error(e.name + ": entpackt " + std::to_string(out.size()) + " statt " +
+                                 std::to_string(e.size) + " Byte");
     if (crc32_iso(out.data(), out.size()) != e.crc) throw std::runtime_error(e.name + ": CRC-32 falsch");
     return out;
 }

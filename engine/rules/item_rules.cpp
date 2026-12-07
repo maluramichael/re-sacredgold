@@ -19,16 +19,21 @@ ItemFootprint item_footprint(uint32_t type, int category, const WeaponRecord* w)
                 return {1, 4};
             return {1, 3};
         case cat::Armour:
-        case cat::Shield: return {2, 3};
-        case cat::Book: return {1, 2};
+        case cat::Shield:
+            return {2, 3};
+        case cat::Book:
+            return {1, 2};
         case cat::Helmet:
         case cat::Boots:
         case cat::Shoulder:
         case cat::Arms:
-        case cat::Greaves: return {2, 2};
+        case cat::Greaves:
+            return {2, 2};
         case cat::Belt:
-        case cat::Gloves: return {2, 1};
-        default: return {1, 1};
+        case cat::Gloves:
+            return {2, 1};
+        default:
+            return {1, 1};
     }
 }
 
@@ -84,7 +89,9 @@ int required_level_for(int item_level) {
 
 namespace {
 
-float poly(float c0, float c1, float c2, float x) { return c2 * x * x + c1 * x + c0; }
+float poly(float c0, float c1, float c2, float x) {
+    return c2 * x * x + c1 * x + c0;
+}
 
 float difficulty_divisor(Difficulty d) {
     static const float k[kDifficulties] = {1.0f, 1.0f / 1.33f, 1.0f / 1.66f, 0.5f, 1.0f / 2.33f};
@@ -107,15 +114,16 @@ uint32_t item_worth(const Balance& b, const ItemValues& v, int category, Difficu
     }
     float worth = 0;
     if (d > 0) worth = std::floor(poly(b.f(bal::PriceDmg, 0), b.f(bal::PriceDmg, 1), b.f(bal::PriceDmg, 2), d));
-    if (r > 0)
-        worth = std::floor(worth + poly(b.f(bal::PriceRes, 0), b.f(bal::PriceRes, 1), b.f(bal::PriceRes, 2), r));
+    if (r > 0) worth = std::floor(worth + poly(b.f(bal::PriceRes, 0), b.f(bal::PriceRes, 1), b.f(bal::PriceRes, 2), r));
     if (v.attack != 0) {
         const float x = float(v.attack);
-        worth = std::floor(b.f(bal::PriceAwVw, 2) * x * x + b.f(bal::PriceAwVw, 1) * x + worth + b.f(bal::PriceAwVw, 0));
+        worth =
+            std::floor(b.f(bal::PriceAwVw, 2) * x * x + b.f(bal::PriceAwVw, 1) * x + worth + b.f(bal::PriceAwVw, 0));
     }
     if (v.defense != 0) {
         const float x = float(v.defense);
-        worth = std::floor(b.f(bal::PriceAwVw, 5) * x * x + b.f(bal::PriceAwVw, 4) * x + worth + b.f(bal::PriceAwVw, 3));
+        worth =
+            std::floor(b.f(bal::PriceAwVw, 5) * x * x + b.f(bal::PriceAwVw, 4) * x + worth + b.f(bal::PriceAwVw, 3));
     }
     const bool jewel = category == cat::Ring || category == cat::Amulet;
     float factor = 1.0f;
@@ -126,10 +134,14 @@ uint32_t item_worth(const Balance& b, const ItemValues& v, int category, Difficu
         const int attr = int((v.bonus_effect[s] >> 16) & 0xFF);
         const float value = float(v.bonus_value[s]);
         int boni = 4;
-        if (effect < 200) boni = 0;
-        else if (effect > 999) boni = 1;
-        else if (effect >= 600 && effect <= 798) boni = 2;
-        else if (effect >= 815 && effect <= 819) boni = 3;
+        if (effect < 200)
+            boni = 0;
+        else if (effect > 999)
+            boni = 1;
+        else if (effect >= 600 && effect <= 798)
+            boni = 2;
+        else if (effect >= 815 && effect <= 819)
+            boni = 3;
         const float r3 = b.effect_record(effect, 3), r4 = b.effect_record(effect, 4), r5 = b.effect_record(effect, 5);
         if (attr == 0 && r3 == 0) {
             worth += std::max(0.0f, value * b.f(bal::PriceBoni, boni));
@@ -201,8 +213,10 @@ bool class_has_slot(int hero_class, int slot) {
         slot == kRing2)
         return true;
     switch (hero_class) {
-        case kSeraphim: return slot == kArms || slot == kShoulder || slot == kWings;
-        case kGladiator: return slot == kGloves || slot == kArms || slot == kShoulder || slot == kGreaves;
+        case kSeraphim:
+            return slot == kArms || slot == kShoulder || slot == kWings;
+        case kGladiator:
+            return slot == kGloves || slot == kArms || slot == kShoulder || slot == kGreaves;
         case kMage:
         case kWoodElf:
             return slot == kGloves || slot == kArms || slot == kAmulet2 || slot == kRing3 || slot == kRing4 ||
@@ -216,34 +230,48 @@ bool class_has_slot(int hero_class, int slot) {
         case kDwarf:
             return slot == kGloves || slot == kAmulet2 || slot == kRing3 || slot == kRing4 || slot == kCannon ||
                    slot == kShoulder;
-        default: return false;
+        default:
+            return false;
     }
 }
 
 bool slot_accepts(int slot, int category, uint32_t type, int weapon_kind) {
     switch (slot) {
-        case kHelmet: return category == cat::Helmet;
-        case kArmour: return category == cat::Armour;
-        case kBelt: return category == cat::Belt;
-        case kBoots: return category == cat::Boots;
-        case kGloves: return category == cat::Gloves;
-        case kArms: return category == cat::Arms;
+        case kHelmet:
+            return category == cat::Helmet;
+        case kArmour:
+            return category == cat::Armour;
+        case kBelt:
+            return category == cat::Belt;
+        case kBoots:
+            return category == cat::Boots;
+        case kGloves:
+            return category == cat::Gloves;
+        case kArms:
+            return category == cat::Arms;
         case kAmulet1:
-        case kAmulet2: return category == cat::Amulet;
+        case kAmulet2:
+            return category == cat::Amulet;
         case kRing1:
         case kRing2:
         case kRing3:
-        case kRing4: return category == cat::Ring;
-        case kCannon: return category == cat::Cannon;
-        case kShoulder: return category == cat::Shoulder;
-        case kGreaves: return category == cat::Greaves;
-        case kWings: return category == cat::Wings;
+        case kRing4:
+            return category == cat::Ring;
+        case kCannon:
+            return category == cat::Cannon;
+        case kShoulder:
+            return category == cat::Shoulder;
+        case kGreaves:
+            return category == cat::Greaves;
+        case kWings:
+            return category == cat::Wings;
         case kLeftHand:
             return category == cat::Shield || type == 5632 || type == 5633 ||
                    (category == cat::Weapon && (weapon_kind == 12 || weapon_kind == 14));
         case kRightHand:
             return category == cat::Weapon && weapon_kind != 12 && weapon_kind != 14 && type != 5632 && type != 5633;
-        default: return false;
+        default:
+            return false;
     }
 }
 
@@ -260,13 +288,16 @@ int weapon_hands(int weapon_kind, uint32_t type) {
     switch (weapon_kind) {
         case 3:
         case 7:
-        case 12: return 1;
+        case 12:
+            return 1;
         case 0:
         case 1:
         case 5:
         case 6:
-        case 10: return 3;
-        default: return 2;
+        case 10:
+            return 3;
+        default:
+            return 2;
     }
 }
 
@@ -334,24 +365,54 @@ int healing_percent(const Balance& b, PotionSize s, Difficulty d) {
 int healing_potion_size(uint32_t type) {
     switch (type) {
         case 5056:
-        case 5171: return int(PotionSize::Small);
+        case 5171:
+            return int(PotionSize::Small);
         case 5057:
-        case 5145: return int(PotionSize::Medium);
+        case 5145:
+            return int(PotionSize::Medium);
         case 5058:
         case 5140:
-        case 3999: return int(PotionSize::Large);
-        default: return -1;
+        case 3999:
+            return int(PotionSize::Large);
+        default:
+            return -1;
     }
 }
 
 int belt_kind(uint32_t type) {
     switch (type) {
-        case 3999: case 5056: case 5057: case 5058: case 5140: case 5145: case 5171: return 1;
-        case 5137: case 5142: case 5168: return 2;
-        case 5059: case 5060: case 5061: case 5138: case 5143: case 5169: return 3;
-        case 5139: case 5144: case 5170: return 4;
-        case 5062: case 5063: case 5064: case 5141: case 5146: case 5172: return 5;
-        default: return 0;
+        case 3999:
+        case 5056:
+        case 5057:
+        case 5058:
+        case 5140:
+        case 5145:
+        case 5171:
+            return 1;
+        case 5137:
+        case 5142:
+        case 5168:
+            return 2;
+        case 5059:
+        case 5060:
+        case 5061:
+        case 5138:
+        case 5143:
+        case 5169:
+            return 3;
+        case 5139:
+        case 5144:
+        case 5170:
+            return 4;
+        case 5062:
+        case 5063:
+        case 5064:
+        case 5141:
+        case 5146:
+        case 5172:
+            return 5;
+        default:
+            return 0;
     }
 }
 

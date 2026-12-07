@@ -23,8 +23,8 @@ struct GridItem {
 
 class InventoryGrid {
 public:
-    static constexpr int kBackpackWidth = 20, kBackpackHeight = 8;   // 0xCA
-    static constexpr int kStashWidth = 20, kStashHeight = 10;        // 0xCB
+    static constexpr int kBackpackWidth = 20, kBackpackHeight = 8;  // 0xCA
+    static constexpr int kStashWidth = 20, kStashHeight = 10;       // 0xCB
 
     InventoryGrid() = default;
     InventoryGrid(int width, int height);

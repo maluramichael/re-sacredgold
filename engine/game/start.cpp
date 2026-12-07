@@ -82,15 +82,24 @@ HeroSetup load_hero_setup(const Vfs& vfs, int template_index) {
 
 const char* hero_tree_name(uint32_t hero_class) {
     switch (hero_class) {
-    case 1: return "TYPE_NPC_SERAPHIM";
-    case 2: return "TYPE_NPC_GLADIATOR";
-    case 3: return "TYPE_NPC_MAGICIAN";
-    case 4: return "TYPE_NPC_DARKELVE";
-    case 5: return "TYPE_NPC_ELVE";
-    case 6: return "TYPE_NPC_VAMPIRELADY";
-    case 8: return "TYPE_NPC_ZWERG";
-    case 9: return "TYPE_NPC_DAEMONIN";
-    default: return "";
+        case 1:
+            return "TYPE_NPC_SERAPHIM";
+        case 2:
+            return "TYPE_NPC_GLADIATOR";
+        case 3:
+            return "TYPE_NPC_MAGICIAN";
+        case 4:
+            return "TYPE_NPC_DARKELVE";
+        case 5:
+            return "TYPE_NPC_ELVE";
+        case 6:
+            return "TYPE_NPC_VAMPIRELADY";
+        case 8:
+            return "TYPE_NPC_ZWERG";
+        case 9:
+            return "TYPE_NPC_DAEMONIN";
+        default:
+            return "";
     }
 }
 

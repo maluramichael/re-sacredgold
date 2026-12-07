@@ -17,12 +17,12 @@ struct DefPosFile {
     struct Position {
         std::string name;
         int32_t x = 0, y = 0;
-        int32_t a = 0, b = 0;   // in den Dateien -1, -1 (Radius und Stufe im Laufzeitformat, vermutet)
-        bool padding_ok = true; // erstes u32 0 und 16 x 0xCC
+        int32_t a = 0, b = 0;    // in den Dateien -1, -1 (Radius und Stufe im Laufzeitformat, vermutet)
+        bool padding_ok = true;  // erstes u32 0 und 16 x 0xCC
     };
-    bool client_cache = false;            // erstes u32 0x4D2: Laufzeitformat des Originals, hier nicht gelesen
+    bool client_cache = false;  // erstes u32 0x4D2: Laufzeitformat des Originals, hier nicht gelesen
     std::vector<Position> positions;
-    std::vector<ByteView> dialog_entries; // je 80 Byte, Aufbau wie Datensatz 40
+    std::vector<ByteView> dialog_entries;  // je 80 Byte, Aufbau wie Datensatz 40
     size_t rest = 0;
 };
 

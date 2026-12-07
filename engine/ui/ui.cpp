@@ -38,12 +38,12 @@ const UiPiece kPieces[] = {
     {277, "GUI_MAIN_12.TGA", 147, 98, 188, 57},
     {278, "GUI_MAIN_12.TGA", 188, 57, 147, 98},
     {279, "GUI_MAIN_12.TGA", 188, 98, 147, 57},
-    {280, "GUI_MAIN_12.TGA", 1, 39, 45, 75},     // Knopf links
-    {281, "GUI_MAIN_12.TGA", 47, 39, 84, 75},    // Knopf Mitte (gestreckt)
-    {282, "GUI_MAIN_12.TGA", 88, 39, 133, 75},   // Knopf rechts
-    {294, "GUI_MAIN_12.TGA", 173, 1, 204, 17},   // Trennleiste Mitte
-    {296, "GUI_MAIN_12.TGA", 152, 19, 183, 35},  // Trennleiste links
-    {297, "GUI_MAIN_12.TGA", 185, 19, 216, 35},  // Trennleiste rechts
+    {280, "GUI_MAIN_12.TGA", 1, 39, 45, 75},       // Knopf links
+    {281, "GUI_MAIN_12.TGA", 47, 39, 84, 75},      // Knopf Mitte (gestreckt)
+    {282, "GUI_MAIN_12.TGA", 88, 39, 133, 75},     // Knopf rechts
+    {294, "GUI_MAIN_12.TGA", 173, 1, 204, 17},     // Trennleiste Mitte
+    {296, "GUI_MAIN_12.TGA", 152, 19, 183, 35},    // Trennleiste links
+    {297, "GUI_MAIN_12.TGA", 185, 19, 216, 35},    // Trennleiste rechts
     {310, "GUI_MAIN_12.TGA", 148, 223, 188, 254},  // Rahmen: Seite links
     {311, "GUI_MAIN_12.TGA", 190, 178, 221, 221},  // Rahmen: Kante oben
     {312, "GUI_MAIN_12.TGA", 173, 223, 148, 254},  // Rahmen: Seite rechts (gespiegelt)
@@ -69,8 +69,12 @@ const UiPiece kPieces[] = {
 
 }  // namespace
 
-float UiPiece::width() const { return r >= l ? r - l + 1 : l - (r + 1); }
-float UiPiece::height() const { return b >= t ? b - t + 1 : t - (b + 1); }
+float UiPiece::width() const {
+    return r >= l ? r - l + 1 : l - (r + 1);
+}
+float UiPiece::height() const {
+    return b >= t ? b - t + 1 : t - (b + 1);
+}
 
 const UiPiece* UiImages::piece(int index) {
     for (const UiPiece& p : kPieces)

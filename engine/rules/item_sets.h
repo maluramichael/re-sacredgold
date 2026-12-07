@@ -39,8 +39,8 @@ private:
 struct SetBonus {
     enum Field { AttributeEndurance, AttributePhysRegen, Skill, AttackSpeed, AttackFactor } field;
     int pieces = 0;
-    int skill = 0;     // bei Field::Skill
-    float value = 0;   // c
+    int skill = 0;    // bei Field::Skill
+    float value = 0;  // c
     bool integer = true;
 };
 std::vector<SetBonus> set_bonus_rows(int set);

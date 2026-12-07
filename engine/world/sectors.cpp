@@ -45,7 +45,8 @@ SectorArchive::SectorArchive(const std::string& keyx_path, const std::string& wl
         k.record = i;
         const uint32_t index = r.read<uint32_t>(0x20);
         if (index >= uint32_t(kSectorGrid * kSectorGrid))
-            throw std::runtime_error("sectors.keyx: Sektorindex außerhalb des Rasters in Datensatz " + std::to_string(i));
+            throw std::runtime_error("sectors.keyx: Sektorindex außerhalb des Rasters in Datensatz " +
+                                     std::to_string(i));
         k.x = int(index % kSectorGrid);
         k.y = int(index / kSectorGrid);
         k.id = r.read<uint32_t>(0x24);

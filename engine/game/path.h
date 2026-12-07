@@ -29,23 +29,23 @@ namespace sacred::game {
 class Terrain;
 
 struct PathOptions {
-    int window = 55;      // Kantenlänge des Suchfensters in Zellen (0x1B je Seite)
-    int far_limit = 25;   // weiter entfernte Ziele werden entlang der Linie herangeholt
-    int max_floors = 4;   // Ebenen 0..3 (8 im Original, Gold hat höchstens 4 Stockwerke)
+    int window = 55;     // Kantenlänge des Suchfensters in Zellen (0x1B je Seite)
+    int far_limit = 25;  // weiter entfernte Ziele werden entlang der Linie herangeholt
+    int max_floors = 4;  // Ebenen 0..3 (8 im Original, Gold hat höchstens 4 Stockwerke)
     bool try_straight = true;
     bool exe_search = false;  // Suche der Exe (0x4F8AF0) statt A*; Vorgabe aus, der Original-Modus setzt sie
     int list_limit = 1024;    // exe_search: Einträge je Liste, ein Eintrag darüber lässt die Suche scheitern
 };
 
 struct Path {
-    bool found = false;     // Ziel (oder Teilziel) erreicht
-    bool partial = false;   // nur bis in die Nähe
-    bool straight = false;  // gerade Linie
-    bool leg = false;       // Ziel war zu weit, Teilziel entlang der Linie
-    CellPos goal;           // tatsächlich angesteuerte Zelle
+    bool found = false;          // Ziel (oder Teilziel) erreicht
+    bool partial = false;        // nur bis in die Nähe
+    bool straight = false;       // gerade Linie
+    bool leg = false;            // Ziel war zu weit, Teilziel entlang der Linie
+    CellPos goal;                // tatsächlich angesteuerte Zelle
     std::vector<CellPos> cells;  // ab dem Nachbarn des Starts bis zum Ziel, mit Ebene nach dem Betreten
-    int expanded = 0;       // untersuchte Knoten (für Tests und Messung)
-    int cost = -1;          // exe_search: Generation, in der die Suche ihr Ziel erreichte (sonst -1)
+    int expanded = 0;            // untersuchte Knoten (für Tests und Messung)
+    int cost = -1;               // exe_search: Generation, in der die Suche ihr Ziel erreichte (sonst -1)
 };
 
 // goal.floor < 0: jede Ebene gilt.

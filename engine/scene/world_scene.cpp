@@ -33,10 +33,16 @@ void diamond_uv(int d, UV out[4]) {
     out[3] = {(base + 50.0f) * s, (row + 48.0f + e) * s};
 }
 
-int floor_div(double a, double b) { return int(std::floor(a / b)); }
-int ceil_div(double a, double b) { return int(std::ceil(a / b)); }
+int floor_div(double a, double b) {
+    return int(std::floor(a / b));
+}
+int ceil_div(double a, double b) {
+    return int(std::ceil(a / b));
+}
 
-uint32_t gray(uint8_t l) { return 0xFF000000u | uint32_t(l) << 16 | uint32_t(l) << 8 | uint32_t(l); }
+uint32_t gray(uint8_t l) {
+    return 0xFF000000u | uint32_t(l) << 16 | uint32_t(l) << 8 | uint32_t(l);
+}
 
 }  // namespace
 
@@ -203,7 +209,8 @@ void WorldScene::draw_ground(const CellRef& ref) {
     UV uv[4];
     diamond_uv(t.diamond, uv);
     Vertex q[4];
-    for (int i = 0; i < 4; ++i) q[i] = Vertex{xs[i], ys[i], 0, tr->map_u(uv[i].u), tr->map_v(uv[i].v), gray(c.light[i])};
+    for (int i = 0; i < 4; ++i)
+        q[i] = Vertex{xs[i], ys[i], 0, tr->map_u(uv[i].u), tr->map_v(uv[i].v), gray(c.light[i])};
     // Streifen links, oben, unten, rechts wie engine/world (docs/02 §5.3/§5.4).
     const Vertex tri[6] = {q[0], q[1], q[3], q[1], q[3], q[2]};
     set_filter(world_filter_);
@@ -243,8 +250,14 @@ void WorldScene::draw_floor(const CellRef& ref, const FloorPatch& f) {
     if (tm) {
         Vertex2 q[4];
         for (int i = 0; i < 4; ++i)
-            q[i] = Vertex2{xs[i],          ys[i], 0, ta->map_u(uv[i].u), ta->map_v(uv[i].v), tm->map_u(uv2[i].u),
-                           tm->map_v(uv2[i].v), gray(c.light[i])};
+            q[i] = Vertex2{xs[i],
+                           ys[i],
+                           0,
+                           ta->map_u(uv[i].u),
+                           ta->map_v(uv[i].v),
+                           tm->map_u(uv2[i].u),
+                           tm->map_v(uv2[i].v),
+                           gray(c.light[i])};
         const Vertex2 tri[6] = {q[0], q[1], q[3], q[1], q[3], q[2]};
         r_.draw_triangles_masked(ta->id, tm->id, tri, 6, BlendMode::Alpha, DepthMode::Off);
     } else {
@@ -294,7 +307,11 @@ void WorldScene::draw_liquid(const CellRef& ref, double time_s) {
     Vertex q[4];
     for (int i = 0; i < 4; ++i) {
         const int a = (std::max)(0, (std::min)(255, int(c.height[i]) * mat.alpha_factor));
-        q[i] = Vertex{xs[i], ys[i], 0, tr->map_u(bu + gu[i] * 0.25f), tr->map_v(bv + gv[i] * 0.25f),
+        q[i] = Vertex{xs[i],
+                      ys[i],
+                      0,
+                      tr->map_u(bu + gu[i] * 0.25f),
+                      tr->map_v(bv + gv[i] * 0.25f),
                       (uint32_t(a) << 24) | 0xFFFFFFu};
     }
     const Vertex tri[6] = {q[0], q[1], q[3], q[1], q[3], q[2]};
@@ -407,30 +424,30 @@ void WorldScene::draw_shadow(const StaticObject& s, const StaticItemType& type) 
 
 void WorldScene::draw_entry(const Entry& e, const std::vector<SceneObject>& objects) {
     switch (e.kind) {
-    case 8:
-        if (draw_shadows) draw_shadow(*e.object, *e.type);
-        break;
-    case 2:
-        draw_miniature(*e.object, *e.type);
-        break;
-    case 0x11:
-        if (draw_shadows) draw_shadow(*e.object, *e.type);
-        draw_sprite(*e.object, *e.type);
-        break;
-    case 0x40: {
-        const SceneObject& o = objects[size_t(e.object_index)];
-        if (o.draw) {
-            o.draw(r_);
-            // Das Objekt stellt Filter und Alphatest selbst; danach wieder bekannt setzen.
-            r_.set_filter(filter_);
-            r_.set_alpha_test(alpha_, 0x40);
+        case 8:
+            if (draw_shadows) draw_shadow(*e.object, *e.type);
+            break;
+        case 2:
+            draw_miniature(*e.object, *e.type);
+            break;
+        case 0x11:
+            if (draw_shadows) draw_shadow(*e.object, *e.type);
+            draw_sprite(*e.object, *e.type);
+            break;
+        case 0x40: {
+            const SceneObject& o = objects[size_t(e.object_index)];
+            if (o.draw) {
+                o.draw(r_);
+                // Das Objekt stellt Filter und Alphatest selbst; danach wieder bekannt setzen.
+                r_.set_filter(filter_);
+                r_.set_alpha_test(alpha_, 0x40);
+            }
+            ++stats_.objects;
+            break;
         }
-        ++stats_.objects;
-        break;
-    }
-    default:
-        draw_sprite(*e.object, *e.type);
-        break;
+        default:
+            draw_sprite(*e.object, *e.type);
+            break;
     }
 }
 

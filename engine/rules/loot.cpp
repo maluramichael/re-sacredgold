@@ -14,7 +14,9 @@ namespace {
 constexpr int kCategories = 64;
 const std::vector<LootCandidate> kNoCandidates;
 
-bool excluded_type(uint32_t t) { return (t >= 5120 && t <= 5131) || t == 5632 || t == 5633; }
+bool excluded_type(uint32_t t) {
+    return (t >= 5120 && t <= 5131) || t == 5632 || t == 5633;
+}
 }  // namespace
 
 // ---- Tabellen ---------------------------------------------------------------------------------------------
@@ -39,7 +41,9 @@ LootTables::LootTables(const GameData& g) : g_(&g), by_category_(kCategories) {
     }
 }
 
-Balance LootTables::balance() const { return Balance(g_->balance); }
+Balance LootTables::balance() const {
+    return Balance(g_->balance);
+}
 
 const std::vector<LootCandidate>& LootTables::candidates(int category) const {
     if (category < 0 || category >= int(by_category_.size())) return kNoCandidates;
@@ -151,8 +155,7 @@ void roll_template_resist(Random& r, const WeaponModTemplate& t, float f, int16_
 }
 
 // Ein magischer Bonus (0x5D4CE0) in den ersten freien Platz.
-void roll_magic_bonus(const Balance& b, Random& r, const WeaponModTemplate& t, int level, Difficulty d,
-                      ItemValues& v) {
+void roll_magic_bonus(const Balance& b, Random& r, const WeaponModTemplate& t, int level, Difficulty d, ItemValues& v) {
     for (const WeaponModBonus& e : t.bonuses) {
         const int chance = int(e.v[0] & 0xFFFF);
         const int roll = r.roll(0, 99);
@@ -168,12 +171,17 @@ void roll_magic_bonus(const Balance& b, Random& r, const WeaponModTemplate& t, i
         const bool attr = (effect >> 16) != 0;
         const float fac = difficulty_factor(d);
         float value = float(r.roll(lo, hi)) * fac;
-        if (attr) value = std::min(value, b.effect_record(id, 0) * fac);
-        else if (b.effect_record(id, 2) < 1.1920929e-7f) value = std::min(value, b.effect_record(id, 3) * fac);
-        else value = float(level + 9) * fac * value * 0.01f;
+        if (attr)
+            value = std::min(value, b.effect_record(id, 0) * fac);
+        else if (b.effect_record(id, 2) < 1.1920929e-7f)
+            value = std::min(value, b.effect_record(id, 3) * fac);
+        else
+            value = float(level + 9) * fac * value * 0.01f;
         int iv = static_cast<int>(std::max(1.0f, value));
-        if (id >= 600 && id <= 798) iv = std::max(1, (level + 9) / d2);
-        else if (id != 0 && id <= 200) iv = std::max(1, (level + 9) / d1);
+        if (id >= 600 && id <= 798)
+            iv = std::max(1, (level + 9) / d2);
+        else if (id != 0 && id <= 200)
+            iv = std::max(1, (level + 9) / d1);
         for (int s = 0; s < 8; ++s)
             if (v.bonus_condition[s] == 0 && v.bonus_effect[s] == 0) {
                 v.bonus_condition[s] = condition;
@@ -209,7 +217,8 @@ MadeItem make_item(const LootTables& tables, Random& r, uint32_t type, int level
     if (rec && category != cat::Weapon && category != cat::Shield && category != cat::Ring)
         v.flags = rec->values.flags & kAllHeroesMask;
     v.flags |= (tm->words[38] & 0xFF) << 8;
-    const float f = b.f(bal::SpawnWeaponMin) + (b.f(bal::SpawnWeaponMax) - b.f(bal::SpawnWeaponMin)) / 100.0f * float(level);
+    const float f =
+        b.f(bal::SpawnWeaponMin) + (b.f(bal::SpawnWeaponMax) - b.f(bal::SpawnWeaponMin)) / 100.0f * float(level);
     int item_level = level;
     if (float(level) < float(tm->words[39]) * min_factor)
         item_level = static_cast<int>(float(tm->words[39]) / min_factor);
@@ -222,9 +231,11 @@ MadeItem make_item(const LootTables& tables, Random& r, uint32_t type, int level
     }
     roll_template_resist(r, *tm, f, v.resist);
     if (r.below(100) < int(tm->words[32]))
-        v.attack = int16_t(std::floor(double(r.roll(int(tm->words[33]), int(tm->words[34]))) * double(f) * double(0.01f)));
+        v.attack =
+            int16_t(std::floor(double(r.roll(int(tm->words[33]), int(tm->words[34]))) * double(f) * double(0.01f)));
     if (r.below(100) < int(tm->words[35]))
-        v.defense = int16_t(std::floor(double(r.roll(int(tm->words[36]), int(tm->words[37]))) * double(f) * double(0.01f)));
+        v.defense =
+            int16_t(std::floor(double(r.roll(int(tm->words[36]), int(tm->words[37]))) * double(f) * double(0.01f)));
     // Dreiergruppen: Klassenbit (10..17) oder Fertigkeit (> 100).
     static const uint32_t class_bit[8] = {0x2, 0x1, 0x10, 0x8, 0x4, 0x20, 0x400000, 0x800000};
     for (int i = 0; i < 3; ++i) {
@@ -234,7 +245,8 @@ MadeItem make_item(const LootTables& tables, Random& r, uint32_t type, int level
         if (!(r.below(100) < ch)) continue;
         const int div = tm->words[42 + 3 * i] ? int(tm->words[42 + 3 * i]) : 5;
         const int value = item_level / div;
-        if (id >= 10 && id <= 17) v.flags |= class_bit[id - 10];
+        if (id >= 10 && id <= 17)
+            v.flags |= class_bit[id - 10];
         else if (id > 100) {
             v.skill = uint8_t(id - 100);
             v.skill_level = uint8_t(std::clamp(value, 0, 255));
@@ -242,8 +254,7 @@ MadeItem make_item(const LootTables& tables, Random& r, uint32_t type, int level
     }
     v.flags |= 0x10000000u | (uint32_t(0x11 + int(d)) << 24);
     roll_magic_bonus(b, r, *tm, item_level, d, v);
-    const std::vector<int> sockets =
-        roll_sockets(b, r, family_max_sockets(b, int(tm->words[38] & 0xFF)), category, d);
+    const std::vector<int> sockets = roll_sockets(b, r, family_max_sockets(b, int(tm->words[38] & 0xFF)), category, d);
     for (size_t i = 0; i < sockets.size() && i < 8; ++i) v.sockets[i] = uint8_t(sockets[i]);
     // Stufe und verlangte Stufe aus den Werten (0x5D3AB0), Preis.
     const int est = estimate_item_level(v, int(tm->words[6]));
@@ -274,8 +285,8 @@ int roll_quality_key(const Balance& b, Random& r, int bonus, float weighting) {
 }
 
 int drop_item_level(Random& r, int key, int creature_level, int off_level_proz, int base_off_level) {
-    const int lo = static_cast<int>(std::floor(float(creature_level - base_off_level) /
-                                               (1.0f + float(off_level_proz) / 100.0f)));
+    const int lo =
+        static_cast<int>(std::floor(float(creature_level - base_off_level) / (1.0f + float(off_level_proz) / 100.0f)));
     const int hi = static_cast<int>(std::floor(double(1.05f) * double(lo) + 0.5));  // x87: 1,05f knapp darunter
     // "Mindestens 1" würfelt im Original zweimal (items.md "A pass: making the item"): ist der erste Wurf unter 1,
     // wird es 1, sonst gilt ein zweiter Wurf, auch wenn der unter 1 liegt.
@@ -290,9 +301,12 @@ uint32_t roll_potion(Random& r, Difficulty d) {
                                         {5170, 5144, 5139}, {5172, 5146, 5141}, {5171, 5145, 5140}};
     const int row = r.below(1000) < 601 ? 5 : r.roll(0, 4);
     int col = 2;
-    if (d == Difficulty::Bronze) col = 0;
-    else if (d == Difficulty::Silver) col = r.below(2);
-    else if (d == Difficulty::Gold) col = 1 + r.below(2);
+    if (d == Difficulty::Bronze)
+        col = 0;
+    else if (d == Difficulty::Silver)
+        col = r.below(2);
+    else if (d == Difficulty::Gold)
+        col = 1 + r.below(2);
     return rows[row][col];
 }
 
@@ -306,7 +320,8 @@ float survival_curve(int minutes, float s, float w) {
 uint32_t pick_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class) {
     const auto& list = t.candidates(category);
     std::vector<uint32_t> ok;
-    const int jitter = level > 5 ? std::min(3, r.roll(1, std::max(1, level / 3)) * r.roll(1, std::max(1, level / 3))) : 1;
+    const int jitter =
+        level > 5 ? std::min(3, r.roll(1, std::max(1, level / 3)) * r.roll(1, std::max(1, level / 3))) : 1;
     const bool want_class = r.below(2) == 0;
     const uint32_t bit = hero_class_bit(hero_class);
     // level ist die Stufe der toten Kreatur: Wort 39 höchstens die bei 28 gehaltene Stufe plus Zittern und
@@ -369,8 +384,8 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
                 continue;
             }
             const bool ghost = c.creature_class == 11;
-            const bool gold = c.creature_class == 6 || r.below(1000) < b.i(bal::DropGold) ||
-                              (ghost && r.below(1000) < 600);
+            const bool gold =
+                c.creature_class == 6 || r.below(1000) < b.i(bal::DropGold) || (ghost && r.below(1000) < 600);
             if (gold) {
                 d.kind = DropItem::Gold;
                 d.type = gold_pile_type(r, c.creature_level);
@@ -379,7 +394,8 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
                 continue;
             }
             int category;
-            if (!ghost && r.below(1000) < b.i(bal::DropWaffe)) category = cat::Weapon;
+            if (!ghost && r.below(1000) < b.i(bal::DropWaffe))
+                category = cat::Weapon;
             else if (!ghost && r.below(1000) < b.i(bal::DropRuestung)) {
                 static const int armour[11] = {6, 13, 17, 18, 19, 21, 22, 23, 24, 25, 29};
                 category = armour[r.below(11)];

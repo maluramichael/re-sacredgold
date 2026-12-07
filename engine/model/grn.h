@@ -87,8 +87,8 @@ enum GrnTag : uint32_t {
 };
 
 struct GrnBone {
-    std::string name;  // __ObjectName des Kanals, den die Form dem Knochen gibt
-    uint32_t parent = 0;  // Index ab 0; der Wurzelknochen 0 zeigt auf sich selbst
+    std::string name;      // __ObjectName des Kanals, den die Form dem Knochen gibt
+    uint32_t parent = 0;   // Index ab 0; der Wurzelknochen 0 zeigt auf sich selbst
     uint32_t channel = 0;  // Transformationskanal ab 1 (Form 0C02)
     Vec3 translation;
     Quat rotation;
@@ -128,8 +128,8 @@ struct GrnMesh {
 };
 
 enum GrnTextureFormat : uint32_t {
-    kGrnTexRgbx = 0,      // roh, Zeilen von oben, R G B x
-    kGrnTexRgba = 1,      // roh, R G B A
+    kGrnTexRgbx = 0,        // roh, Zeilen von oben, R G B x
+    kGrnTexRgba = 1,        // roh, R G B A
     kGrnTexVTexOpaque = 4,  // Bink-1-Bild (BIKi), nicht entpackt
     kGrnTexVTexAlpha = 5,
     kGrnTexExternal = 7,  // ohne Nutzlast, Bild kommt aus texture.pak
@@ -158,7 +158,7 @@ struct GrnPassSource {
 };
 
 struct GrnPassTriangle {
-    uint32_t triangle = 0;           // Dreieck des Netzes
+    uint32_t triangle = 0;                // Dreieck des Netzes
     uint32_t color_index[3] = {0, 0, 0};  // Eintrag im Satz der Farbquelle je Ecke (falls Satz)
     uint32_t uv_index[3] = {0, 0, 0};     // Eintrag im Satz der Texturquelle je Ecke (falls Satz)
 };

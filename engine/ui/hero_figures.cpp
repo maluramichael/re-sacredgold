@@ -30,14 +30,22 @@ FigureDef fig(uint32_t cls, float x, float y, float z, float turn, float wl, flo
 // Item-Typen der Tabelle 0x9E3248 je Klasse (+0x04..+0x20), selbst an der Exe gelesen.
 std::array<uint32_t, 8> table_items(uint32_t cls) {
     switch (cls) {
-    case 2: return {1726, 0, 4054, 0, 0, 0, 0, 0};                   // Gladiator
-    case 1: return {4008, 0, 4004, 4002, 4007, 4001, 4005, 4006};    // Seraphim
-    case 9: return {1242, 1246, 1220, 1224, 1222, 1221, 1219, 0};    // Dämonin
-    case 8: return {1853, 0, 3009, 3010, 3012, 3011, 3008, 0};       // Zwerg
-    case 5: return {0, 1743, 0, 0, 0, 0, 0, 0};                      // Waldelfe
-    case 3: return {1716, 0, 0, 0, 3219, 0, 0, 0};                   // Kampfmagier
-    case 4: return {1865, 1862, 0, 0, 0, 0, 0, 0};                   // Dunkelelfe
-    case 6: return {1726, 0, 0, 0, 4028, 0, 0, 0};                   // Vampirin
+        case 2:
+            return {1726, 0, 4054, 0, 0, 0, 0, 0};  // Gladiator
+        case 1:
+            return {4008, 0, 4004, 4002, 4007, 4001, 4005, 4006};  // Seraphim
+        case 9:
+            return {1242, 1246, 1220, 1224, 1222, 1221, 1219, 0};  // Dämonin
+        case 8:
+            return {1853, 0, 3009, 3010, 3012, 3011, 3008, 0};  // Zwerg
+        case 5:
+            return {0, 1743, 0, 0, 0, 0, 0, 0};  // Waldelfe
+        case 3:
+            return {1716, 0, 0, 0, 3219, 0, 0, 0};  // Kampfmagier
+        case 4:
+            return {1865, 1862, 0, 0, 0, 0, 0, 0};  // Dunkelelfe
+        case 6:
+            return {1726, 0, 0, 0, 4028, 0, 0, 0};  // Vampirin
     }
     return {};
 }
@@ -70,14 +78,14 @@ Vec3 rot_z(Vec3 p, float a) {
 std::vector<FigureDef> figures_gold() {
     // VA 0x9E3248, Bildschirmreihenfolge; Werte unverändert (Lage, Drehung, Fenster).
     return {
-        fig(2, -100.0f, -82.5f, -59.0f, -30, 35, 320, 120, 320, 3),         // Gladiator
-        fig(1, -86.67f, -120.0f, -26.0f, -45, 170, 220, 100, 290, 2),       // Seraphim
-        fig(9, -40.0f, -92.5f, -31.0f, 0, 300, 230, 120, 290, 2),           // Dämonin
-        fig(8, 6.67f, -110.0f, -31.3f, -45, 465, 330, 125, 200, 13),        // Zwerg
-        fig(5, 40.0f, -150.0f, -14.3f, -85, 605, 240, 65, 230, 8),          // Waldelfe
-        fig(3, 66.67f, -110.0f, -34.3f, 45, 680, 280, 75, 260, 5),          // Kampfmagier
-        fig(4, 100.0f, -140.0f, -20.6f, -45, 760, 250, 90, 220, 22),        // Dunkelelfe
-        fig(6, 93.33f, -82.5f, -57.0f, 0, 860, 345, 90, 310, 16),           // Vampirin
+        fig(2, -100.0f, -82.5f, -59.0f, -30, 35, 320, 120, 320, 3),    // Gladiator
+        fig(1, -86.67f, -120.0f, -26.0f, -45, 170, 220, 100, 290, 2),  // Seraphim
+        fig(9, -40.0f, -92.5f, -31.0f, 0, 300, 230, 120, 290, 2),      // Dämonin
+        fig(8, 6.67f, -110.0f, -31.3f, -45, 465, 330, 125, 200, 13),   // Zwerg
+        fig(5, 40.0f, -150.0f, -14.3f, -85, 605, 240, 65, 230, 8),     // Waldelfe
+        fig(3, 66.67f, -110.0f, -34.3f, 45, 680, 280, 75, 260, 5),     // Kampfmagier
+        fig(4, 100.0f, -140.0f, -20.6f, -45, 760, 250, 90, 220, 22),   // Dunkelelfe
+        fig(6, 93.33f, -82.5f, -57.0f, 0, 860, 345, 90, 310, 16),      // Vampirin
     };
 }
 
@@ -89,7 +97,7 @@ std::vector<FigureDef> figures_sacred() {
         float sx, sy, turn;
         int slot;
     };
-    const Spot spots[] = {{2, 130, 566, -30, 3}, {1, 268, 530, -45, 2}, {5, 437, 508, -85, 8},
+    const Spot spots[] = {{2, 130, 566, -30, 3}, {1, 268, 530, -45, 2},  {5, 437, 508, -85, 8},
                           {3, 590, 510, 45, 5},  {4, 718, 545, -45, 22}, {6, 875, 603, 0, 16}};
     std::vector<FigureDef> out;
     for (const Spot& s : spots) {
@@ -102,42 +110,66 @@ std::vector<FigureDef> figures_sacred() {
 
 uint32_t class_description_number(uint32_t c) {
     switch (c) {
-    case 2: return 1060;  // Gladiator
-    case 1: return 1061;  // Seraphim
-    case 4: return 1062;  // Dunkelelfe
-    case 5: return 1063;  // Waldelfe
-    case 3: return 1064;  // Kampfmagier
-    case 6: return 1065;  // Vampirin
-    case 9: return 1066;  // Dämonin
-    case 8: return 1067;  // Zwerg
+        case 2:
+            return 1060;  // Gladiator
+        case 1:
+            return 1061;  // Seraphim
+        case 4:
+            return 1062;  // Dunkelelfe
+        case 5:
+            return 1063;  // Waldelfe
+        case 3:
+            return 1064;  // Kampfmagier
+        case 6:
+            return 1065;  // Vampirin
+        case 9:
+            return 1066;  // Dämonin
+        case 8:
+            return 1067;  // Zwerg
     }
     return 0;
 }
 
 const char* class_default_name_key(uint32_t c) {
     switch (c) {
-    case 1: return "UI_DEFAULT_SERAPHIM";
-    case 2: return "UI_DEFAULT_GLADIATOR";
-    case 3: return "UI_DEFAULT_KAMPFMAGIER";
-    case 4: return "UI_DEFAULT_DUNKELELF";
-    case 5: return "UI_DEFAULT_WALDELFIN";
-    case 6: return "UI_DEFAULT_VAMPIRIN";
-    case 8: return "UI_DEFAULT_ZWERG";
-    case 9: return "UI_DEFAULT_DAEMONIN";
+        case 1:
+            return "UI_DEFAULT_SERAPHIM";
+        case 2:
+            return "UI_DEFAULT_GLADIATOR";
+        case 3:
+            return "UI_DEFAULT_KAMPFMAGIER";
+        case 4:
+            return "UI_DEFAULT_DUNKELELF";
+        case 5:
+            return "UI_DEFAULT_WALDELFIN";
+        case 6:
+            return "UI_DEFAULT_VAMPIRIN";
+        case 8:
+            return "UI_DEFAULT_ZWERG";
+        case 9:
+            return "UI_DEFAULT_DAEMONIN";
     }
     return "";
 }
 
 uint32_t class_intro_sound(uint32_t c) {
     switch (c) {
-    case 2: return 17000;
-    case 1: return 18120;
-    case 4: return 16600;
-    case 5: return 17370;
-    case 3: return 17750;
-    case 6: return 18510;
-    case 9: return 21219;
-    case 8: return 21545;
+        case 2:
+            return 17000;
+        case 1:
+            return 18120;
+        case 4:
+            return 16600;
+        case 5:
+            return 17370;
+        case 3:
+            return 17750;
+        case 6:
+            return 18510;
+        case 9:
+            return 21219;
+        case 8:
+            return 21545;
     }
     return 0;
 }
@@ -184,7 +216,8 @@ HeroFigures::HeroFigures(const ModelPak& models, TextureLookup& textures, const 
                 loaded_slot = slot;
                 break;
             }
-            if (items[d.hero_class].texture()) inst->set_texture_image(textures_.get_by_index(items[d.hero_class].texture()));
+            if (items[d.hero_class].texture())
+                inst->set_texture_image(textures_.get_by_index(items[d.hero_class].texture()));
             log_line("Heldenwahl: Klasse %u Modell %s, Bewegung Platz %d, Textur %u", d.hero_class, name.c_str(),
                      loaded_slot, items[d.hero_class].texture());
         } catch (const std::exception& ex) {

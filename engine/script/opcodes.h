@@ -12,21 +12,21 @@ namespace sacred::script {
 
 // Woher der Name stammt.
 enum class NameSource : uint8_t {
-    Keyword,      // Schlüsselwort in beiden Quellen
-    KeywordOS,    // Schlüsselwort nur bei OpenSacred (Abschnitte, Direktiven, Dialogbefehle)
-    Own,          // kein Schlüsselwort im Original, eigener Name
+    Keyword,    // Schlüsselwort in beiden Quellen
+    KeywordOS,  // Schlüsselwort nur bei OpenSacred (Abschnitte, Direktiven, Dialogbefehle)
+    Own,        // kein Schlüsselwort im Original, eigener Name
 };
 
 // Wie der eigene Interpreter den Typ behandelt.
 enum class Handling : uint8_t {
-    Flow,       // Ablaufsteuerung im Interpreter (IF/ELSE/ELSEIF, Blöcke, Ende, Neustart)
-    Variable,   // Variablen und Bits im Interpreter
-    Quest,      // Questzustand im Interpreter, Welt über den Host
-    Call,       // Funktionsaufruf über Vectoren
-    Table,      // Tabellen des Interpreters (DefPos, Dialogtabelle)
-    Host,       // betrifft die Welt: an den Host
-    Template,   // Teil der Questvorlagen (dynamische Quests), im Original nie ausgeführt
-    NoCase,     // die Sprungtabelle des Originals hat keinen Fall: wird übersprungen
+    Flow,      // Ablaufsteuerung im Interpreter (IF/ELSE/ELSEIF, Blöcke, Ende, Neustart)
+    Variable,  // Variablen und Bits im Interpreter
+    Quest,     // Questzustand im Interpreter, Welt über den Host
+    Call,      // Funktionsaufruf über Vectoren
+    Table,     // Tabellen des Interpreters (DefPos, Dialogtabelle)
+    Host,      // betrifft die Welt: an den Host
+    Template,  // Teil der Questvorlagen (dynamische Quests), im Original nie ausgeführt
+    NoCase,    // die Sprungtabelle des Originals hat keinen Fall: wird übersprungen
 };
 
 struct OpcodeInfo {

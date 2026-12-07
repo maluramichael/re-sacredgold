@@ -26,8 +26,8 @@ int find_bone(const std::vector<GrnBone>& skeleton, const std::string& name);
 // Matrix ohne Maßstab und Scherung: Achsen der 3x3-Matrix normiert, Verschiebung bleibt.
 Mat34 strip_scale(const Mat34& m);
 
-// Getragenes Teil: Weltmatrix je Knochen des Teils. Knochen ohne Namensgleichen im Träger nehmen die ihres Elternknochens
-// (der Wurzel: die Wurzel des Trägers).
+// Getragenes Teil: Weltmatrix je Knochen des Teils. Knochen ohne Namensgleichen im Träger nehmen die ihres
+// Elternknochens (der Wurzel: die Wurzel des Trägers).
 std::vector<Mat34> worn_world(const std::vector<GrnBone>& item_skeleton, const std::vector<GrnBone>& host_skeleton,
                               const std::vector<Mat34>& host_world);
 

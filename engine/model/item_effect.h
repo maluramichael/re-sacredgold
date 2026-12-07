@@ -27,7 +27,9 @@ struct ItemEffect {
 };
 
 // Arten, die hier gezeichnet werden.
-constexpr bool item_effect_drawn(int kind) { return kind >= 1 && kind <= 4; }
+constexpr bool item_effect_drawn(int kind) {
+    return kind >= 1 && kind <= 4;
+}
 
 // Verschiebung der Texturkoordinaten: Effektschicht (u, v) und Glanzschicht (nur Art 1).
 struct EffectShift {

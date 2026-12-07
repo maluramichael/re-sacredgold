@@ -8,7 +8,7 @@ std::vector<std::string> movie_names(MovieCue cue) {
     // Tabelle 0x9DFED0, Eintrag k = Zeiger auf ".\MOVIE\<name>"; Fall n der Sprungtabelle 0x6A1F48 liest
     // Eintrag n, außer n = 11 (Eintrag 12) und n = 12 (Eintrag 11).
     static const char* const kTable[13] = {
-        "OEM.WMV",  "INTRO.WMV", "EXTRO.WMV", "act1.WMV", "act2.WMV",    "act3.WMV",   "act4.WMV",
+        "OEM.WMV",  "INTRO.WMV", "EXTRO.WMV", "act1.WMV", "act2.WMV",    "act3.WMV",    "act4.WMV",
         "act5.WMV", "act6.WMV",  "act7.WMV",  "act8.WMV", "INTROUW.WMV", "EXTROUW.WMV",
     };
     const int n = static_cast<int>(cue);

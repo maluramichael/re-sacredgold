@@ -22,7 +22,9 @@ using sacred::test::check;
 
 namespace {
 
-std::string num(uint64_t v) { return std::to_string(v); }
+std::string num(uint64_t v) {
+    return std::to_string(v);
+}
 
 double seconds_since(std::chrono::steady_clock::time_point t0) {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
@@ -44,10 +46,14 @@ SACRED_TEST(world_raster_diamonds) {
             // Eckhöhen wie benachbarte Zellen sie teilen: Höhe an Gitterpunkt (gx, gy) = 3 * gx - 2 * gy.
             auto hgt = [](int gx, int gy) { return float(3 * gx - 2 * gy); };
             RasterVertex l, t, r, b;
-            l.x = mx - 48; l.y = my - hgt(cx, cy + 1);
-            t.x = mx;      t.y = my - 24 - hgt(cx, cy);
-            r.x = mx + 48; r.y = my - hgt(cx + 1, cy);
-            b.x = mx;      b.y = my + 24 - hgt(cx + 1, cy + 1);
+            l.x = mx - 48;
+            l.y = my - hgt(cx, cy + 1);
+            t.x = mx;
+            t.y = my - 24 - hgt(cx, cy);
+            r.x = mx + 48;
+            r.y = my - hgt(cx + 1, cy);
+            b.x = mx;
+            b.y = my + 24 - hgt(cx + 1, cy + 1);
             raster_strip(one, l, t, b, r, st);
             for (size_t i = 0; i < one.pixels.size(); ++i)
                 if (one.pixels[i]) ++count[i];
@@ -63,8 +69,8 @@ SACRED_TEST(world_raster_diamonds) {
                 count[size_t(y - 1) * w + size_t(x)] && count[size_t(y + 1) * w + size_t(x)])
                 ++holes;
         }
-    check(doubles == 0 && holes == 0, "36 Rauten mit geteilten Eckhöhen: " + num(doubles) + " doppelte Pixel, " +
-                                          num(holes) + " Löcher");
+    check(doubles == 0 && holes == 0,
+          "36 Rauten mit geteilten Eckhöhen: " + num(doubles) + " doppelte Pixel, " + num(holes) + " Löcher");
 }
 
 // Alle vier Archive mit Datensätzen fester Länge: das Verzeichnis zählt sie lückenlos auf (record_file.h).
@@ -146,8 +152,10 @@ SACRED_TEST_DATA(world_sectors_all) {
             const StaticObject o = statics.get(s);
             if (source != 1) {
                 ++placed;
-                if (o.flags & kStaticMiniature) ++placed_mini;
-                else if (items.type(o.type).sprite) ++placed_sprite;
+                if (o.flags & kStaticMiniature)
+                    ++placed_mini;
+                else if (items.type(o.type).sprite)
+                    ++placed_sprite;
             }
             if (o.index != s) ++bad_link;
             s = o.next;
@@ -211,7 +219,8 @@ SACRED_TEST_DATA(world_sectors_all) {
                     if (ac < 0 || ar < 0 || ac >= 64 || ar >= 64) {
                         ++anchor_other_sector;
                     } else {
-                        for (uint32_t s = sec.cell(ac, ar).first_static, g = 0; s && s < statics.count() && g < 4096; ++g) {
+                        for (uint32_t s = sec.cell(ac, ar).first_static, g = 0; s && s < statics.count() && g < 4096;
+                             ++g) {
                             const StaticObject o = statics.get(s);
                             if (o.flags & kStaticBuilding) {
                                 ++anchor_found;
@@ -260,22 +269,23 @@ SACRED_TEST_DATA(world_sectors_all) {
     for (uint32_t s = 1; s < statics.count(); ++s) static_orphans += static_seen[s] ? 0 : 1;
     for (uint32_t f = 1; f < floors.count(); ++f) floor_orphans += floor_seen[f] ? 0 : 1;
 
-    std::printf("     %.1f s; flache Zellen %.1f %%, geteilte Ecken verschieden %llu von %llu (%llu Kanten), "
-                "Gebäudezellen %llu, Anker mit Gebäude %llu, Anker im Nachbarsektor %llu\n",
-                seconds_since(t0), 100.0 * double(flat) / double(cells), (unsigned long long)corner_mismatch,
-                (unsigned long long)corner_pairs, (unsigned long long)edge_mismatch,
-                (unsigned long long)building_cells, (unsigned long long)anchor_found,
-                (unsigned long long)anchor_other_sector);
+    std::printf(
+        "     %.1f s; flache Zellen %.1f %%, geteilte Ecken verschieden %llu von %llu (%llu Kanten), "
+        "Gebäudezellen %llu, Anker mit Gebäude %llu, Anker im Nachbarsektor %llu\n",
+        seconds_since(t0), 100.0 * double(flat) / double(cells), (unsigned long long)corner_mismatch,
+        (unsigned long long)corner_pairs, (unsigned long long)edge_mismatch, (unsigned long long)building_cells,
+        (unsigned long long)anchor_found, (unsigned long long)anchor_other_sector);
     check(inflate_fail == 0, "alle 6.050 Sektoren entpackt auf ihre Größe aus keyx +0x108");
     check(cells == 24780800, "24.780.800 Zellen (docs/02 §5.2): " + num(cells));
     check(bad_names == 275, "275 Sektoren tragen einen fremden oder keinen Namen (docs/02 §5.2): " + num(bad_names));
     check(bad_tile == 0, "jede Zelle nennt eine Kachel unter 90.132");
     check(dynamic == 0, "+0x08 ist in jeder Zelle 0 (docs/02 §5.2)");
     check(high_flags == 0, "+0x1E setzt kein Bit über Bit 2 (docs/02 §5.2)");
-    check(layers == 1870 && layer_sectors == 361, "1.870 Innenraumlagen in 361 Sektoren (docs/02 §5.2): " +
-                                                       num(layers) + " in " + num(layer_sectors));
-    check(bad_layers == 0 && bad_tail == 0, "Lagenköpfe: Boden zuerst, dann lückenlos, Art 6, Größe Breite x Höhe x 32, "
-                                            "danach 256 Byte (belegt)");
+    check(layers == 1870 && layer_sectors == 361,
+          "1.870 Innenraumlagen in 361 Sektoren (docs/02 §5.2): " + num(layers) + " in " + num(layer_sectors));
+    check(bad_layers == 0 && bad_tail == 0,
+          "Lagenköpfe: Boden zuerst, dann lückenlos, Art 6, Größe Breite x Höhe x 32, "
+          "danach 256 Byte (belegt)");
     check(flat * 1000 / cells == 784, "78,4 % der Zellen flach (docs/02 §5.2)");
     check(corner_mismatch == 2420 && edge_mismatch == 2420,
           "geteilte Ecken benachbarter Zellen im Sektor: 2.420 von 97.574.400 verschieden, nie zwei an einer Kante "
@@ -285,15 +295,17 @@ SACRED_TEST_DATA(world_sectors_all) {
           "Floor-Ketten erreichen jeden Datensatz außer 0 genau einmal (docs/02 §5.5): " + num(floor_links));
     check(static_double == 0 && static_links == 1038013 && static_orphans == 0 && from_layers == 2,
           "Static-Ketten erreichen jeden Datensatz außer 0 genau einmal, 2 davon nur über Lagenzellen (docs/02 §5.5 "
-          "zählt 1.038.011 und 2 Waisen ohne die Lagen): " + num(static_links) + ", über Lagen " + num(from_layers));
+          "zählt 1.038.011 und 2 Waisen ohne die Lagen): " +
+              num(static_links) + ", über Lagen " + num(from_layers));
     check(placed == 1038011 && placed_sprite == 586002 && placed_mini == 445943,
           "ohne die Lagen 1.038.011 platzierte Statics, 586.002 mit Sprite, 445.943 Miniaturen (docs/02 §6.1): " +
               num(placed) + ", " + num(placed_sprite) + ", " + num(placed_mini));
-    check(parents == 1246 && children == 1870, "1.246 Eltern mit 1.870 Kindern (docs/02 §5.5): " + num(parents) +
-                                                   " mit " + num(children));
+    check(parents == 1246 && children == 1870,
+          "1.246 Eltern mit 1.870 Kindern (docs/02 §5.5): " + num(parents) + " mit " + num(children));
     check(anchor_other_sector == 0 && building_cells == 107846 && building_cells - anchor_found == 27,
           "107.846 Gebäudezellen, Anker (+0x1C/+0x1D) immer im selben Sektor, bei 27 ohne Static mit Flag 0x10 "
-          "(belegt): " + num(building_cells - anchor_found));
+          "(belegt): " +
+              num(building_cells - anchor_found));
     // Naturen (oberes Halbbyte von +0x1F), Anteile in Promille gerundet wie docs/02 §5.2 sie nennt.
     auto permille = [&](int n) { return int(1000.0 * double(nature_counts[n]) / double(cells) + 0.5); };
     check(permille(1) == 43 && permille(3) == 131 && permille(4) == 165 && permille(9) == 77 && permille(13) == 244 &&
@@ -342,9 +354,10 @@ SACRED_TEST_DATA(world_records_all) {
     check(minis == 445943, "445.943 Miniaturen (Flag 0x20, docs/02 §6.1): " + num(minis));
     check(sprite_named == 586004 && with_sprite == 585934,
           "586.004 Statics (ohne Miniaturen) nennen einen Sprite, 70 davon einen ohne Stücke (belegt; docs/02 §6.1 "
-          "zählt 586.002 ohne die Lagenketten): " + num(sprite_named) + ", mit Stücken " + num(with_sprite));
-    check(open_buildings == 253, "253 offene Gebäude (Flag 0x10 und 0x400, docs/re/drawing.md): " + num(open_buildings) +
-                                     " von " + num(buildings));
+          "zählt 586.002 ohne die Lagenketten): " +
+              num(sprite_named) + ", mit Stücken " + num(with_sprite));
+    check(open_buildings == 253, "253 offene Gebäude (Flag 0x10 und 0x400, docs/re/drawing.md): " +
+                                     num(open_buildings) + " von " + num(buildings));
     check(shadow_types == 356356, "356.356 Statics mit Schattentyp (docs/re/drawing.md): " + num(shadow_types));
 
     uint64_t bad_floor = 0, bad_fill = 0, bad_tiles = 0, art0 = 0, art0_nomask = 0, no_mask = 0;
@@ -387,8 +400,9 @@ SACRED_TEST_DATA(world_tables_all) {
             n.compare(0, 3, "iso") != 0)
             ++bad_sheet;
     }
-    check(bad_sheet == 0 && sheets.size() == 5008, "jede Gruppe heißt iso*.tga und nennt ein eigenes 256er-Blatt in "
-                                                   "texture.pak");
+    check(bad_sheet == 0 && sheets.size() == 5008,
+          "jede Gruppe heißt iso*.tga und nennt ein eigenes 256er-Blatt in "
+          "texture.pak");
 
     SpriteTable sprites(path_join(game_dir, "PAK/mixed.pak"));
     uint32_t with = 0, without = 0, past = 0, bad_anchor = 0, bad_piece = 0, bad_uv = 0;
@@ -428,8 +442,10 @@ SACRED_TEST_DATA(world_tables_all) {
           "209.956 Stücke, 62.406 ragen über Breite oder Höhe (docs/02 §3.3): " + num(sprites.piece_count()) + ", " +
               num(past));
     check(bad_uv == 0, "jedes Stück ist im Atlas so groß wie im Sprite und liegt auf ganzen Texeln");
-    check(bad_anchor == 372, "dx, dy ist die Verneinung der kleinsten Stückecke bei 15.883 Sprites, bei 372 nicht "
-                             "(belegt; openheilig: nicht anwenden): " + num(bad_anchor));
+    check(bad_anchor == 372,
+          "dx, dy ist die Verneinung der kleinsten Stückecke bei 15.883 Sprites, bei 372 nicht "
+          "(belegt; openheilig: nicht anwenden): " +
+              num(bad_anchor));
     check(atlases.size() == 10585 && bad_atlas == 0,
           "die Stücke nennen 10.585 Atlanten MIX*.444 zu 256 x 256 (docs/02 §3.3): " + num(atlases.size()));
 
@@ -445,7 +461,8 @@ SACRED_TEST_DATA(world_tables_all) {
     check(items.used_count() == 17408, "Items.pak: 17.408 belegte Plätze (docs/02 §6.1)");
     check(kinds[9] == 9010 && kinds[25] == 4533 && kinds[2] == 2485 && kinds[13] == 737 && kinds[34] == 543 &&
               kinds[12] == 38 && kinds[29] == 11 && kinds[8] == 8 && kinds[6] == 5 && kinds[1] == 2 && kinds[0] == 36,
-          "Arten 9: 9.010, 25: 4.533, 2: 2.485, 13: 737, 34: 543, 12: 38, 29: 11, 8: 8, 6: 5, 1: 2, 0: 36 (docs/02 §6.1)");
+          "Arten 9: 9.010, 25: 4.533, 2: 2.485, 13: 737, 34: 543, 12: 38, 29: 11, 8: 8, 6: 5, 1: 2, 0: 36 (docs/02 "
+          "§6.1)");
     check(bad_sprite == 0, "jeder Typ nennt einen Sprite innerhalb von mixed.pak");
 
     // Texturen, die die Darstellung nach Namen sucht.
@@ -507,7 +524,8 @@ SACRED_TEST_DATA(world_start_sector) {
         renderer.render(img, cell_world_x(pc[0], pc[1]), cell_world_y(pc[0], pc[1]), 0.0);
         for (uint32_t p : img.pixels) gaps += p == 0xFFFF00FFu ? 1 : 0;
     }
-    check(gaps == 0, "Boden ohne Lücken an vier Stellen um den Start, auch über Sektorgrenzen: " + num(gaps) + " Pixel");
+    check(gaps == 0,
+          "Boden ohne Lücken an vier Stellen um den Start, auch über Sektorgrenzen: " + num(gaps) + " Pixel");
     renderer.background = 0xFF000000u;
     renderer.draw_statics = renderer.draw_floors = renderer.draw_liquids = true;
 
@@ -518,10 +536,11 @@ SACRED_TEST_DATA(world_start_sector) {
     renderer.render(img, cell_world_x(3237, 2520) + 7, cell_world_y(3237, 2520), 0.0);
     const double second = seconds_since(t1);
     const RenderStats& st = renderer.stats();
-    std::printf("     Bild 1280 x 720: erstes %.2f s, zweites %.3f s; %d Bodenzellen, %d Auflagen, %d Sprites, "
-                "%d Miniaturen, %d Schatten, %d ohne Sprite, %d Sektoren geladen\n",
-                first, second, st.ground_cells, st.floor_patches, st.sprites, st.miniatures, st.shadows,
-                st.missing_sprites, st.sectors_loaded);
+    std::printf(
+        "     Bild 1280 x 720: erstes %.2f s, zweites %.3f s; %d Bodenzellen, %d Auflagen, %d Sprites, "
+        "%d Miniaturen, %d Schatten, %d ohne Sprite, %d Sektoren geladen\n",
+        first, second, st.ground_cells, st.floor_patches, st.sprites, st.miniatures, st.shadows, st.missing_sprites,
+        st.sectors_loaded);
     check(st.sprites > 50 && st.miniatures > 50 && st.shadows > 50 && st.floor_patches > 100 && st.missing_sprites == 0,
           "Bild vor der Kapelle: Sprites, Miniaturen, Schatten, Auflagen, kein Static ohne Sprite");
 }

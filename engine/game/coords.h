@@ -33,12 +33,20 @@ struct CellPos {
     bool operator!=(const CellPos& o) const { return !(*this == o); }
 };
 
-inline int unit_to_cell(double u) { return int(std::floor(u / kCellUnits)); }
-inline double cell_center_units(int c) { return (double(c) + 0.5) * kCellUnits; }
+inline int unit_to_cell(double u) {
+    return int(std::floor(u / kCellUnits));
+}
+inline double cell_center_units(int c) {
+    return (double(c) + 0.5) * kCellUnits;
+}
 
 // Welteinheiten -> Weltpixel (Höhe 0).
-inline double units_to_px_x(double ux, double uy) { return 48.0 * (ux - uy) / kCellUnits; }
-inline double units_to_px_y(double ux, double uy) { return 24.0 * (ux + uy) / kCellUnits; }
+inline double units_to_px_x(double ux, double uy) {
+    return 48.0 * (ux - uy) / kCellUnits;
+}
+inline double units_to_px_y(double ux, double uy) {
+    return 24.0 * (ux + uy) / kCellUnits;
+}
 // Weltpixel (Höhe 0) -> Welteinheiten.
 inline void px_to_units(double X, double Y, double& ux, double& uy) {
     const double a = X / 48.0, b = Y / 24.0;  // gx - gy, gx + gy

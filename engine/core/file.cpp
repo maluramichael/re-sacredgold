@@ -72,8 +72,7 @@ RandomAccessFile::~RandomAccessFile() {
 }
 
 void RandomAccessFile::read_at(uint64_t offset, void* dst, size_t count) const {
-    if (offset > size_ || count > size_ - offset)
-        throw std::runtime_error("Lesen hinter dem Dateiende: " + path_);
+    if (offset > size_ || count > size_ - offset) throw std::runtime_error("Lesen hinter dem Dateiende: " + path_);
     if (count == 0) return;
     // OVERLAPPED trägt die Position, so braucht es kein SetFilePointer (geht ab XP auch synchron).
     OVERLAPPED ov{};

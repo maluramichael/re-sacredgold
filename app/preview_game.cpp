@@ -37,7 +37,9 @@
 namespace sacred {
 namespace {
 
-bool parse_pair(const char* s, int& a, int& b) { return s && std::sscanf(s, "%d,%d", &a, &b) == 2; }
+bool parse_pair(const char* s, int& a, int& b) {
+    return s && std::sscanf(s, "%d,%d", &a, &b) == 2;
+}
 
 std::shared_ptr<const GrnFile> load_motion(const ModelPak& pak, const MdlEntry& model, int slot) {
     const int m = pak.motion_entry(model.slots[size_t(slot)]);
@@ -111,7 +113,8 @@ int preview_game(const Options& opt, const Vfs& vfs) {
     view.center_on_units(game.hero().x, game.hero().y);
 
     std::unique_ptr<game::TestScriptPlayer> script;
-    if (const char* s = arg_value("-script")) script = std::make_unique<game::TestScriptPlayer>(game::parse_test_script(s));
+    if (const char* s = arg_value("-script"))
+        script = std::make_unique<game::TestScriptPlayer>(game::parse_test_script(s));
     // Mit Testskript feste Schritte von 1/60 s (wiederholbar), -realtime misst mit echter Zeit.
     const bool fixed_step = (script != nullptr || arg_flag("-fixed-step")) && !arg_flag("-realtime");
 
@@ -142,8 +145,8 @@ int preview_game(const Options& opt, const Vfs& vfs) {
             if (!game::screen_to_cell(terrain, view, mx, my, game.hero().floor, c)) return false;
             const bool ok = game.walk_to_cell(c);
             log_line("Klick %.0f,%.0f -> Zelle %d,%d Ebene %d: %s (%zu Zellen%s%s)", mx, my, c.x, c.y, c.floor,
-                     ok ? "Weg" : "kein Weg", game.last_path().cells.size(), game.last_path().straight ? ", gerade" : "",
-                     game.last_path().partial ? ", Teilweg" : "");
+                     ok ? "Weg" : "kein Weg", game.last_path().cells.size(),
+                     game.last_path().straight ? ", gerade" : "", game.last_path().partial ? ", Teilweg" : "");
             return ok;
         };
 
@@ -153,39 +156,41 @@ int preview_game(const Options& opt, const Vfs& vfs) {
         if (script) {
             for (const game::ScriptStep& s : script->due(int32_t(game_time * 1000.0))) {
                 switch (s.kind) {
-                case game::ScriptStep::Kind::Click:
-                    click_at(s.v[0], s.v[1]);
-                    break;
-                case game::ScriptStep::Kind::Cell: {
-                    double px = 0, py = 0;
-                    game::cell_to_screen(terrain, view, int(s.v[0]), int(s.v[1]), px, py);
-                    click_at(px, py);
-                    break;
-                }
-                case game::ScriptStep::Kind::Walk: {
-                    const bool ok = game.walk_to_cell(game::CellPos{int(s.v[0]), int(s.v[1]), s.count > 2 ? int(s.v[2]) : -1});
-                    log_line("walk %d,%d: %s", int(s.v[0]), int(s.v[1]), ok ? "Weg" : "kein Weg");
-                    break;
-                }
-                case game::ScriptStep::Kind::Hero:
-                    game.place_hero(game::CellPos{int(s.v[0]), int(s.v[1]), s.count > 2 ? int(s.v[2]) : 0});
-                    break;
-                case game::ScriptStep::Kind::Camera:
-                    follow = false;
-                    view.center_on_units(game::cell_center_units(int(s.v[0])), game::cell_center_units(int(s.v[1])));
-                    break;
-                case game::ScriptStep::Kind::Follow:
-                    follow = true;
-                    break;
-                case game::ScriptStep::Kind::Zoom:
-                    view.zoom = (std::max)(0.25, s.v[0]);
-                    break;
-                case game::ScriptStep::Kind::Shot:
-                    shots.push_back(s.text);
-                    break;
-                case game::ScriptStep::Kind::Quit:
-                    quit = true;
-                    break;
+                    case game::ScriptStep::Kind::Click:
+                        click_at(s.v[0], s.v[1]);
+                        break;
+                    case game::ScriptStep::Kind::Cell: {
+                        double px = 0, py = 0;
+                        game::cell_to_screen(terrain, view, int(s.v[0]), int(s.v[1]), px, py);
+                        click_at(px, py);
+                        break;
+                    }
+                    case game::ScriptStep::Kind::Walk: {
+                        const bool ok =
+                            game.walk_to_cell(game::CellPos{int(s.v[0]), int(s.v[1]), s.count > 2 ? int(s.v[2]) : -1});
+                        log_line("walk %d,%d: %s", int(s.v[0]), int(s.v[1]), ok ? "Weg" : "kein Weg");
+                        break;
+                    }
+                    case game::ScriptStep::Kind::Hero:
+                        game.place_hero(game::CellPos{int(s.v[0]), int(s.v[1]), s.count > 2 ? int(s.v[2]) : 0});
+                        break;
+                    case game::ScriptStep::Kind::Camera:
+                        follow = false;
+                        view.center_on_units(game::cell_center_units(int(s.v[0])),
+                                             game::cell_center_units(int(s.v[1])));
+                        break;
+                    case game::ScriptStep::Kind::Follow:
+                        follow = true;
+                        break;
+                    case game::ScriptStep::Kind::Zoom:
+                        view.zoom = (std::max)(0.25, s.v[0]);
+                        break;
+                    case game::ScriptStep::Kind::Shot:
+                        shots.push_back(s.text);
+                        break;
+                    case game::ScriptStep::Kind::Quit:
+                        quit = true;
+                        break;
                 }
             }
         }
@@ -228,7 +233,8 @@ int preview_game(const Options& opt, const Vfs& vfs) {
         prev_zout = zout;
         if (key('0')) view.zoom = zoom_base;
         const int wheel = window.take_wheel();  // Mausrad (Window, WM_MOUSEWHEEL)
-        if (manual && wheel != 0) view.zoom = (std::max)(0.25, (std::min)(4.0, view.zoom * std::pow(1.1, wheel / 120.0)));
+        if (manual && wheel != 0)
+            view.zoom = (std::max)(0.25, (std::min)(4.0, view.zoom * std::pow(1.1, wheel / 120.0)));
         bool* toggles[4] = {&scene.draw_floors, &scene.draw_statics, &scene.draw_shadows, &scene.draw_liquids};
         for (int i = 0; i < 4; ++i) {
             const bool k = key(VK_F1 + i);
@@ -301,15 +307,16 @@ int preview_game(const Options& opt, const Vfs& vfs) {
         if (now - window_start >= 2.0) {
             fps = frames / (now - window_start);
             const scene::TexturePageStats& ps = pages.stats();
-            log_line("Bilder/s %.1f (mittel %.2f ms, längste %.1f ms), %dx%d Zoom %.2f, Zelle %d,%d Ebene %d, Sektoren %zu "
-                     "(%.1f MB, %llu sofort), Texturen %zu (%llu Seiten, %llu sofort, %llu ersetzt), beim Zeichnen "
-                     "nachgeladen %d, Sprites %d, Auflagen %d, Boden %d",
-                     fps, sum_ms / frames, worst, view.width, view.height, view.zoom, hero.cell_x(), hero.cell_y(),
-                     hero.floor, store.size(), store.bytes() / 1048576.0,
-                     static_cast<unsigned long long>(store.sync_loads()), ps.resident,
-                     static_cast<unsigned long long>(ps.page_textures), static_cast<unsigned long long>(ps.sync_decodes),
-                     static_cast<unsigned long long>(ps.evictions), sync_total, st.sprites, st.floor_patches,
-                     st.ground_cells);
+            log_line(
+                "Bilder/s %.1f (mittel %.2f ms, längste %.1f ms), %dx%d Zoom %.2f, Zelle %d,%d Ebene %d, Sektoren %zu "
+                "(%.1f MB, %llu sofort), Texturen %zu (%llu Seiten, %llu sofort, %llu ersetzt), beim Zeichnen "
+                "nachgeladen %d, Sprites %d, Auflagen %d, Boden %d",
+                fps, sum_ms / frames, worst, view.width, view.height, view.zoom, hero.cell_x(), hero.cell_y(),
+                hero.floor, store.size(), store.bytes() / 1048576.0,
+                static_cast<unsigned long long>(store.sync_loads()), ps.resident,
+                static_cast<unsigned long long>(ps.page_textures), static_cast<unsigned long long>(ps.sync_decodes),
+                static_cast<unsigned long long>(ps.evictions), sync_total, st.sprites, st.floor_patches,
+                st.ground_cells);
             char title[256];
             std::snprintf(title, sizeof(title),
                           "Sacred Gold (re-sacredgold): Spiel, %s, %.0f Bilder/s, Zelle %d,%d Ebene %d, Zoom %.2f",

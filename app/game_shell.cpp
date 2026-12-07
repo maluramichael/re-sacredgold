@@ -23,6 +23,7 @@
 #include "assets/vfs.h"
 #include "audio/audio_device.h"
 #include "audio/sound_bank.h"
+#include "combat_view.h"
 #include "core/file.h"
 #include "core/image.h"
 #include "core/log.h"
@@ -40,13 +41,12 @@
 #include "hud/hud_images.h"
 #include "hud/item_pictures.h"
 #include "interact/interaction.h"
-#include "combat_view.h"
 #include "interact_view.h"
 #include "model/mdl.h"
 #include "model/render.h"
 #include "net_play.h"
-#include "save_play.h"
 #include "platform/window.h"
+#include "save_play.h"
 #include "scene/actor_models.h"
 #include "scene/actor_scene.h"
 #include "scene/streamer.h"
@@ -113,7 +113,7 @@ private:
     void refresh_saves();
     void handle_save_event(const FrontendEvent& e);
     int esc_sub_ = 0;  // Menü im Spiel: 0 das Menü, 1 Optionen, 2 Fenster der Spielstände
-    SavePlay saves_;  // Spielstände (save_play.h)
+    SavePlay saves_;   // Spielstände (save_play.h)
     void begin_load(int slot);
     bool load_from_game_ = false;  // der laufende Ladevorgang eines Spielstands kam aus dem Spiel, nicht aus dem Menü
     void frame_loading();
@@ -167,8 +167,8 @@ private:
     // Filme
     std::unique_ptr<MovieScreen> movie_;
     std::deque<std::string> movie_queue_;
-    bool original_ = false;      // Original-Modus (docs/plan.md)
-    int turbo_ = 1;              // -turbo N: gezeichnet wird jedes N-te Spielbild
+    bool original_ = false;  // Original-Modus (docs/plan.md)
+    int turbo_ = 1;          // -turbo N: gezeichnet wird jedes N-te Spielbild
     uint32_t turbo_frame_ = 0;
     bool draw_ = true;
     bool extras_movie_ = false;  // Film im Menü Extras gewählt: spielt immer, auch bei "Intro-Filme überspringen"
@@ -331,9 +331,8 @@ void GameShell::start_movies(const std::vector<int>& cues) {
     extras_movie_ = false;
     for (int cue : played) {
         if (!ds) break;
-        for (const std::string& p : movie_paths(static_cast<MovieCue>(cue), [&](const std::string& rel) {
-                 return vfs_.find(rel);
-             }))
+        for (const std::string& p :
+             movie_paths(static_cast<MovieCue>(cue), [&](const std::string& rel) { return vfs_.find(rel); }))
             movie_queue_.push_back(p);
     }
     movie_.reset();
@@ -423,71 +422,88 @@ void GameShell::frame_menu(const UiInput& in) {
 void GameShell::handle_frontend_events() {
     for (const FrontendEvent& e : fe_->take_events()) {
         switch (e.kind) {
-        case FrontendEvent::Kind::Quit: flow_.quit(); break;
-        case FrontendEvent::Kind::PlayMusic:
-            log_line("Musik: %s", e.name.c_str());
-            soundtrack_.play_music(e.name);
-            break;
-        case FrontendEvent::Kind::MusicVolume: soundtrack_.set_music_volume(e.value); break;
-        case FrontendEvent::Kind::PlaySound: {
-            const SoundHandle h = soundtrack_.sound(e.id, 0.8f, e.pan);
-            if (e.name == "voice") voice_ = h;
-            break;
-        }
-        case FrontendEvent::Kind::StopVoice:
-            soundtrack_.stop(voice_);
-            voice_ = 0;
-            break;
-        case FrontendEvent::Kind::ApplySettings: {
-            settings_ = e.settings;  // z. B. "Intro-Filme überspringen" gilt ab sofort
-            soundtrack_.set_effects_volume(float(settings_.opt.sfx_volume) / 128.0f);
-            DisplaySettings d = e.settings.display();
-            if (original_) d.width = 1024, d.height = 768;  // die gewählte Auflösung wird nur gespeichert
-            const bool ok = display_->apply(*r_, d);
-            const bool saved = save_settings(ini_, e.settings);
-            log_line("Sitzung: Einstellungen übernommen (%s), %s", ok ? "Anzeige umgestellt" : "Anzeige abgelehnt",
-                     saved ? "gespeichert" : "nicht gespeichert");
-            break;
-        }
-        case FrontendEvent::Kind::StartGame: {
-            game::HeroChoice h;
-            h.hero_class = e.hero_class;
-            h.difficulty = e.difficulty;
-            h.name = e.name;
-            h.underworld = e.underworld_campaign;
-            h.hero_file = e.hero_file;
-            log_line("Sitzung: Spiel starten, Klasse %u (%s), Schwierigkeit %d, %s", h.hero_class,
-                     game::hero_tree_name(h.hero_class), h.difficulty, h.underworld ? "Unterwelt" : "Ancaria");
-            if (e.multiplayer.mode != MultiplayerChoice::Mode::None) start_multiplayer(h, e.multiplayer);
-            else flow_.start_game(h);
-            break;
-        }
-        case FrontendEvent::Kind::RefreshSessions: net_->refresh_sessions(now_); break;
-        case FrontendEvent::Kind::PlayMovie:
-            extras_movie_ = true;
-            flow_.game_movies({int(e.id)});
-            break;
-        case FrontendEvent::Kind::RefreshSaves: refresh_saves(); break;
-        case FrontendEvent::Kind::SaveGame:
-        case FrontendEvent::Kind::LoadGame:
-        case FrontendEvent::Kind::DeleteSave:
-            handle_save_event(e);
-            break;
-        case FrontendEvent::Kind::ToMainMenu: esc_sub_ = 0; flow_.main_menu(); break;
-        case FrontendEvent::Kind::EscOptions:
-            esc_sub_ = 1;
-            fe_->open(Screen::Options);
-            break;
-        case FrontendEvent::Kind::EscSave:
-            esc_sub_ = 2;
-            fe_->open_saves(true);
-            break;
-        case FrontendEvent::Kind::EscContinue: flow_.resume(); break;
+            case FrontendEvent::Kind::Quit:
+                flow_.quit();
+                break;
+            case FrontendEvent::Kind::PlayMusic:
+                log_line("Musik: %s", e.name.c_str());
+                soundtrack_.play_music(e.name);
+                break;
+            case FrontendEvent::Kind::MusicVolume:
+                soundtrack_.set_music_volume(e.value);
+                break;
+            case FrontendEvent::Kind::PlaySound: {
+                const SoundHandle h = soundtrack_.sound(e.id, 0.8f, e.pan);
+                if (e.name == "voice") voice_ = h;
+                break;
+            }
+            case FrontendEvent::Kind::StopVoice:
+                soundtrack_.stop(voice_);
+                voice_ = 0;
+                break;
+            case FrontendEvent::Kind::ApplySettings: {
+                settings_ = e.settings;  // z. B. "Intro-Filme überspringen" gilt ab sofort
+                soundtrack_.set_effects_volume(float(settings_.opt.sfx_volume) / 128.0f);
+                DisplaySettings d = e.settings.display();
+                if (original_) d.width = 1024, d.height = 768;  // die gewählte Auflösung wird nur gespeichert
+                const bool ok = display_->apply(*r_, d);
+                const bool saved = save_settings(ini_, e.settings);
+                log_line("Sitzung: Einstellungen übernommen (%s), %s", ok ? "Anzeige umgestellt" : "Anzeige abgelehnt",
+                         saved ? "gespeichert" : "nicht gespeichert");
+                break;
+            }
+            case FrontendEvent::Kind::StartGame: {
+                game::HeroChoice h;
+                h.hero_class = e.hero_class;
+                h.difficulty = e.difficulty;
+                h.name = e.name;
+                h.underworld = e.underworld_campaign;
+                h.hero_file = e.hero_file;
+                log_line("Sitzung: Spiel starten, Klasse %u (%s), Schwierigkeit %d, %s", h.hero_class,
+                         game::hero_tree_name(h.hero_class), h.difficulty, h.underworld ? "Unterwelt" : "Ancaria");
+                if (e.multiplayer.mode != MultiplayerChoice::Mode::None)
+                    start_multiplayer(h, e.multiplayer);
+                else
+                    flow_.start_game(h);
+                break;
+            }
+            case FrontendEvent::Kind::RefreshSessions:
+                net_->refresh_sessions(now_);
+                break;
+            case FrontendEvent::Kind::PlayMovie:
+                extras_movie_ = true;
+                flow_.game_movies({int(e.id)});
+                break;
+            case FrontendEvent::Kind::RefreshSaves:
+                refresh_saves();
+                break;
+            case FrontendEvent::Kind::SaveGame:
+            case FrontendEvent::Kind::LoadGame:
+            case FrontendEvent::Kind::DeleteSave:
+                handle_save_event(e);
+                break;
+            case FrontendEvent::Kind::ToMainMenu:
+                esc_sub_ = 0;
+                flow_.main_menu();
+                break;
+            case FrontendEvent::Kind::EscOptions:
+                esc_sub_ = 1;
+                fe_->open(Screen::Options);
+                break;
+            case FrontendEvent::Kind::EscSave:
+                esc_sub_ = 2;
+                fe_->open_saves(true);
+                break;
+            case FrontendEvent::Kind::EscContinue:
+                flow_.resume();
+                break;
         }
     }
 }
 
-void GameShell::refresh_saves() { fe_->set_saves(saves_.list(*fe_)); }
+void GameShell::refresh_saves() {
+    fe_->set_saves(saves_.list(*fe_));
+}
 
 void GameShell::begin_load(int slot) {
     game::HeroChoice hc;
@@ -500,9 +516,12 @@ void GameShell::begin_load(int slot) {
 
 void GameShell::handle_save_event(const FrontendEvent& e) {
     const int slot = int(int32_t(e.id));
-    if (e.kind == FrontendEvent::Kind::SaveGame) saves_.save(slot, e.name, session_.get(), interact_.get());
-    else if (e.kind == FrontendEvent::Kind::LoadGame) begin_load(slot);
-    else if (e.kind == FrontendEvent::Kind::DeleteSave) saves_.erase(slot);
+    if (e.kind == FrontendEvent::Kind::SaveGame)
+        saves_.save(slot, e.name, session_.get(), interact_.get());
+    else if (e.kind == FrontendEvent::Kind::LoadGame)
+        begin_load(slot);
+    else if (e.kind == FrontendEvent::Kind::DeleteSave)
+        saves_.erase(slot);
 }
 
 bool GameShell::loading_step() {
@@ -510,38 +529,41 @@ bool GameShell::loading_step() {
     const Clock budget;
     while (budget.seconds() < 0.012) {
         switch (load_phase_) {
-        case 0:
-            if (!world_) {
-                world_ = std::make_unique<WorldData>(vfs_);
-                const char* slots = arg_value("-slots");
-                pages_ = std::make_unique<scene::TexturePages>(*r_, world_->textures, slots ? std::atoi(slots) : 1024);
-                if (tex03_) pages_->add_archive(*tex03_);  // Items.pak +0x08 zählt über alle Archive
-                pages_->reserve(r_->height() > 1440 ? 10 : 8, 1);
-                streamer_ = std::make_unique<scene::Streamer>(vfs_);
-                actor_models_ = std::make_unique<scene::ActorModels>(*models_);
+            case 0:
+                if (!world_) {
+                    world_ = std::make_unique<WorldData>(vfs_);
+                    const char* slots = arg_value("-slots");
+                    pages_ =
+                        std::make_unique<scene::TexturePages>(*r_, world_->textures, slots ? std::atoi(slots) : 1024);
+                    if (tex03_) pages_->add_archive(*tex03_);  // Items.pak +0x08 zählt über alle Archive
+                    pages_->reserve(r_->height() > 1440 ? 10 : 8, 1);
+                    streamer_ = std::make_unique<scene::Streamer>(vfs_);
+                    actor_models_ = std::make_unique<scene::ActorModels>(*models_);
+                }
+                load_phase_ = 1;
+                return false;  // ein Bild zeigen
+            case 1:
+                if (session_->load_step()) load_phase_ = 2;
+                break;
+            case 2: {
+                original_camera_.reset();
+                scene_ = std::make_unique<scene::WorldScene>(*r_, *world_, session_->store(), *pages_, streamer_.get());
+                game::GameSession* s = session_.get();
+                scene_->building_state = [s](uint32_t bi) { return s->game().building_state(bi); };
+                actor_models_->set_motion_table(&session_->data().motions);
+                session_->combat().set_motion_lookup(scene::fight_motion_lookup(*actor_models_, session_->types()));
+                actors_ = std::make_unique<scene::ActorScene>(*session_, *actor_models_, *lookup_, *pages_);
+                const game::CellPos st = session_->start_cell();
+                const int n = actors_->preload_around(st.x, st.y, 96, cache_time_);
+                log_line("Sitzung: %d Modelle um den Start vorgeladen (%.0f ms)", n, actor_models_->stats().load_ms);
+                net_->enter_game(*session_, *actor_models_, *lookup_, *pages_);
+                load_phase_ = 3;
+                return false;
             }
-            load_phase_ = 1;
-            return false;  // ein Bild zeigen
-        case 1:
-            if (session_->load_step()) load_phase_ = 2;
-            break;
-        case 2: {
-            original_camera_.reset();
-            scene_ = std::make_unique<scene::WorldScene>(*r_, *world_, session_->store(), *pages_, streamer_.get());
-            game::GameSession* s = session_.get();
-            scene_->building_state = [s](uint32_t bi) { return s->game().building_state(bi); };
-            actor_models_->set_motion_table(&session_->data().motions);
-            session_->combat().set_motion_lookup(scene::fight_motion_lookup(*actor_models_, session_->types()));
-            actors_ = std::make_unique<scene::ActorScene>(*session_, *actor_models_, *lookup_, *pages_);
-            const game::CellPos st = session_->start_cell();
-            const int n = actors_->preload_around(st.x, st.y, 96, cache_time_);
-            log_line("Sitzung: %d Modelle um den Start vorgeladen (%.0f ms)", n, actor_models_->stats().load_ms);
-            net_->enter_game(*session_, *actor_models_, *lookup_, *pages_);
-            load_phase_ = 3;
-            return false;
-        }
-        case 3: return true;
-        default: return true;
+            case 3:
+                return true;
+            default:
+                return true;
         }
     }
     return load_phase_ == 3;
@@ -555,8 +577,8 @@ void GameShell::frame_startup() {
     static const struct {
         const char* name;
         int percent;
-    } kSteps[] = {{"", 0},     {"TypeManager", 30}, {"TextureLoader", 50}, {"still TextureManager", 60},
-                  {"Fonts", 70}, {"Balancing", 80},  {"Ready", 100}};
+    } kSteps[] = {{"", 0},       {"TypeManager", 30}, {"TextureLoader", 50}, {"still TextureManager", 60},
+                  {"Fonts", 70}, {"Balancing", 80},   {"Ready", 100}};
     const int n = int(sizeof(kSteps) / sizeof(kSteps[0]));
     if (startup_step_ == 0 && fe_->screen() != Screen::Loading) fe_->open(Screen::Loading);
     fe_->set_loading_progress(kSteps[startup_step_].percent / 100.0f);
@@ -603,7 +625,7 @@ void GameShell::frame_loading() {
     static const struct {
         float percent;
         const char* name;
-    } kLoadSteps[] = {{0, "Initializing"}, {10, "Mixloader"}, {30, "Views"},     {60, "Initgame"},
+    } kLoadSteps[] = {{0, "Initializing"}, {10, "Mixloader"}, {30, "Views"},      {60, "Initgame"},
                       {70, "Initquest"},   {90, "Openquest"}, {95.4f, "Scripts"}, {100, "Ready"}};
     int step = 0;
     for (int k = 0; k < 8; ++k)
@@ -633,11 +655,12 @@ void GameShell::frame_loading() {
     fe_->take_events();
     if (!done) return;
     const game::GameSession& s = *session_;
-    log_line("Sitzung geladen: %s, Start (%d, %d, Ebene %d), Startskript %zu Kreaturen, %zu Objekte, zusammen %zu "
-             "Kreaturen, %zu Objekte, %.2f s",
-             s.hero_setup().script_tree.c_str(), s.start_cell().x, s.start_cell().y, s.start_cell().floor,
-             s.start_creatures(), s.start_objects(), s.population().living_creatures(), s.population().present_objects(),
-             s.load_seconds());
+    log_line(
+        "Sitzung geladen: %s, Start (%d, %d, Ebene %d), Startskript %zu Kreaturen, %zu Objekte, zusammen %zu "
+        "Kreaturen, %zu Objekte, %.2f s",
+        s.hero_setup().script_tree.c_str(), s.start_cell().x, s.start_cell().y, s.start_cell().floor,
+        s.start_creatures(), s.start_objects(), s.population().living_creatures(), s.population().present_objects(),
+        s.load_seconds());
     view_ = game::View();
     view_.width = r_->width();
     view_.height = r_->height();
@@ -721,8 +744,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (interact_) {
             // Ein Fenster offen: der Held handelt auf keinen Klick in die Welt (OpenSacred, im Original gesehen).
             if (interact_->blocks_world()) return false;
-            const InteractHover h = interact_view_.pick(*interact_, s, actors_->hits(), float(mx), float(my),
-                                                        have_cell ? &c : nullptr);
+            const InteractHover h =
+                interact_view_.pick(*interact_, s, actors_->hits(), float(mx), float(my), have_cell ? &c : nullptr);
             if (h.valid() && interact_view_.click(*interact_, h)) {
                 log_line("Klick %.0f,%.0f -> %s %u", mx, my, h.kind == scene::ActorHit::Creature ? "Kreatur" : "Objekt",
                          h.id);
@@ -744,66 +767,77 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     // Skriptbefehle des Spiels
     for (const flow::ScriptStep& st : sf_.game) {
         switch (st.kind) {
-        case flow::ScriptStep::Kind::Walk: {
-            const bool ok = g.walk_to_cell(game::CellPos{int(st.v[0]), int(st.v[1]), st.count > 2 ? int(st.v[2]) : -1});
-            log_line("walk %d,%d: %s", int(st.v[0]), int(st.v[1]), ok ? "Weg" : "kein Weg");
-            break;
-        }
-        case flow::ScriptStep::Kind::Camera:
-            follow_ = false;
-            view_.center_on_units(game::cell_center_units(int(st.v[0])), game::cell_center_units(int(st.v[1])));
-            break;
-        case flow::ScriptStep::Kind::Follow: follow_ = true; break;
-        case flow::ScriptStep::Kind::Zoom: view_.zoom = (std::max)(0.25, st.v[0]); break;
-        case flow::ScriptStep::Kind::Say:
-            net_->say(st.text);
-            log_line("say %s", st.text.c_str());
-            break;
-        case flow::ScriptStep::Kind::Attack: {
-            // Testskript: nächste angreifbare Kreatur angreifen, bis sie tot ist.
-            if (!s.has_combat()) break;
-            const uint32_t id = s.combat().nearest_enemy(st.count > 0 ? st.v[0] : 1500.0);
-            const bool ok = id && s.combat().attack_until_dead(id);
-            log_line("attack: Kreatur %u %s", id, ok ? "angegriffen" : "keine");
-            break;
-        }
-        case flow::ScriptStep::Kind::Spawn: {
-            // Testskript: feindliche Kreaturen um eine Zelle (für Bilder; Stufe nach den Spawnwerten des Sektors).
-            const int n = (std::max)(1, std::atoi(st.text.c_str()));
-            int made = 0;
-            for (int i = 0; i < n * 8 && made < n; ++i) {
-                const int cx = int(st.v[1]) + (i % 5) - 2, cy = int(st.v[2]) + (i / 5) % 5 - 2;
-                if (!s.terrain().walkable(cx, cy, g.hero().floor)) continue;
-                game::Creature c;
-                c.type = int32_t(st.v[0]);
-                c.hostile = true;
-                c.flags = 1;
-                c.flags_set = true;
-                c.origin = game::Origin::Script;
-                c.x = c.home_x = game::cell_center_units(cx) + made * 7.0;
-                c.y = c.home_y = game::cell_center_units(cy);
-                c.floor = c.home_floor = g.hero().floor;
-                s.population().add_creature(c);
-                ++made;
+            case flow::ScriptStep::Kind::Walk: {
+                const bool ok =
+                    g.walk_to_cell(game::CellPos{int(st.v[0]), int(st.v[1]), st.count > 2 ? int(st.v[2]) : -1});
+                log_line("walk %d,%d: %s", int(st.v[0]), int(st.v[1]), ok ? "Weg" : "kein Weg");
+                break;
             }
-            log_line("spawn %d x Typ %d um %d,%d", made, int(st.v[0]), int(st.v[1]), int(st.v[2]));
-            break;
-        }
-        case flow::ScriptStep::Kind::Teleport:
-            teleport(game::CellPos{int(st.v[0]), int(st.v[1]), st.count > 2 ? int(st.v[2]) : 0});
-            break;
-        case flow::ScriptStep::Kind::Save:
-            saves_.save(int(st.v[0]), "SKRIPT " + std::to_string(int(st.v[0])), session_.get(), interact_.get());
-            break;
-        case flow::ScriptStep::Kind::Load: begin_load(int(st.v[0])); break;
-        default: break;
+            case flow::ScriptStep::Kind::Camera:
+                follow_ = false;
+                view_.center_on_units(game::cell_center_units(int(st.v[0])), game::cell_center_units(int(st.v[1])));
+                break;
+            case flow::ScriptStep::Kind::Follow:
+                follow_ = true;
+                break;
+            case flow::ScriptStep::Kind::Zoom:
+                view_.zoom = (std::max)(0.25, st.v[0]);
+                break;
+            case flow::ScriptStep::Kind::Say:
+                net_->say(st.text);
+                log_line("say %s", st.text.c_str());
+                break;
+            case flow::ScriptStep::Kind::Attack: {
+                // Testskript: nächste angreifbare Kreatur angreifen, bis sie tot ist.
+                if (!s.has_combat()) break;
+                const uint32_t id = s.combat().nearest_enemy(st.count > 0 ? st.v[0] : 1500.0);
+                const bool ok = id && s.combat().attack_until_dead(id);
+                log_line("attack: Kreatur %u %s", id, ok ? "angegriffen" : "keine");
+                break;
+            }
+            case flow::ScriptStep::Kind::Spawn: {
+                // Testskript: feindliche Kreaturen um eine Zelle (für Bilder; Stufe nach den Spawnwerten des Sektors).
+                const int n = (std::max)(1, std::atoi(st.text.c_str()));
+                int made = 0;
+                for (int i = 0; i < n * 8 && made < n; ++i) {
+                    const int cx = int(st.v[1]) + (i % 5) - 2, cy = int(st.v[2]) + (i / 5) % 5 - 2;
+                    if (!s.terrain().walkable(cx, cy, g.hero().floor)) continue;
+                    game::Creature c;
+                    c.type = int32_t(st.v[0]);
+                    c.hostile = true;
+                    c.flags = 1;
+                    c.flags_set = true;
+                    c.origin = game::Origin::Script;
+                    c.x = c.home_x = game::cell_center_units(cx) + made * 7.0;
+                    c.y = c.home_y = game::cell_center_units(cy);
+                    c.floor = c.home_floor = g.hero().floor;
+                    s.population().add_creature(c);
+                    ++made;
+                }
+                log_line("spawn %d x Typ %d um %d,%d", made, int(st.v[0]), int(st.v[1]), int(st.v[2]));
+                break;
+            }
+            case flow::ScriptStep::Kind::Teleport:
+                teleport(game::CellPos{int(st.v[0]), int(st.v[1]), st.count > 2 ? int(st.v[2]) : 0});
+                break;
+            case flow::ScriptStep::Kind::Save:
+                saves_.save(int(st.v[0]), "SKRIPT " + std::to_string(int(st.v[0])), session_.get(), interact_.get());
+                break;
+            case flow::ScriptStep::Kind::Load:
+                begin_load(int(st.v[0]));
+                break;
+            default:
+                break;
         }
     }
 
     // Spieloberfläche (engine/hud): erst die Logik, gezeichnet wird nach der Welt. Sie nimmt Klicks über Leiste
     // und Fenstern, die Tasten I, C, Leertaste und Esc, solange ein Fenster offen ist.
     hud::HudFrame hf;
-    const double day_minutes = 480.0 + s.time() * 24.0 / 60.0;  // Uhr: 24 Spielsekunden je Sekunde, Start 08:00 (docs/re/daynight.md: eine neue Uhr zeigt 08:00)
+    const double day_minutes =
+        480.0 +
+        s.time() * 24.0 /
+            60.0;  // Uhr: 24 Spielsekunden je Sekunde, Start 08:00 (docs/re/daynight.md: eine neue Uhr zeigt 08:00)
     set_game_cursor(true);
     // Chat im Mehrspieler: Enter öffnet die Eingabe; solange sie offen ist, gehören Tasten ihr.
     const bool chat_used = running && net_->chat_input(in);
@@ -820,7 +854,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         const bool k_i = keys_.edge(*window_, 'I'), k_c = keys_.edge(*window_, 'C');
         const bool k_space = keys_.edge(*window_, VK_SPACE);
         // Schnellspeichern F9 (Platz 0, QUICKSAVE) und Schnellladen F8, wie im Original (saves.md "Seen").
-        if (manual && keys_.edge(*window_, VK_F9) && !interact_->window_open()) saves_.save(0, "QUICKSAVE", session_.get(), interact_.get());
+        if (manual && keys_.edge(*window_, VK_F9) && !interact_->window_open())
+            saves_.save(0, "QUICKSAVE", session_.get(), interact_.get());
         if (manual && keys_.edge(*window_, VK_F8)) begin_load(0);
         hi.key_inventory = sf_.key_i || (manual && k_i);
         hi.key_character = sf_.key_c || (manual && k_c);
@@ -865,7 +900,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         // Enter: erster Knopf des Dialogfensters bzw. Fenster ohne Knöpfe schließen (vermutet, OpenSacred: zwei
         // Methoden des Fensters führen den ersten oder zweiten Knopf aus).
-        if (interact_ && interact_->window_open() && in.key_enter && !chat_used && !net_->chat_open()) interact_->choose(0);
+        if (interact_ && interact_->window_open() && in.key_enter && !chat_used && !net_->chat_open())
+            interact_->choose(0);
         game_time_ += dt;
         cache_time_ += dt;
         const Clock tu;
@@ -874,7 +910,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         t_update_ += tu.seconds() * 1000.0;
         if (s.has_combat()) combat_view_.play(s, s.combat().take_events(), view_, soundtrack_, bank_.get());
         for (const game::MusicRequest& m : s.host().take_music()) soundtrack_.request(m);
-        soundtrack_.update(dt, s.store().archive().find(g.hero().cell_x() / kSectorCells, g.hero().cell_y() / kSectorCells));
+        soundtrack_.update(
+            dt, s.store().archive().find(g.hero().cell_x() / kSectorCells, g.hero().cell_y() / kSectorCells));
         for (const std::string& snd : s.host().take_sounds()) (void)snd;  // Töne nach Namen: Tabelle offen
         const std::vector<int> films = s.host().take_movies();
         if (!films.empty()) flow_.game_movies(films);
@@ -916,8 +953,10 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
             r_->set_filter(TextureFilter::Linear);
             double gx = 0, gy = 0;  // Kompass: Ziel der neuesten Hauptquest
-            if (interact_ && interact_->compass_target(gx, gy)) hud_.set_compass(gx - hero.x, gy - hero.y);
-            else hud_.set_compass(0, 0);
+            if (interact_ && interact_->compass_target(gx, gy))
+                hud_.set_compass(gx - hero.x, gy - hero.y);
+            else
+                hud_.set_compass(0, 0);
             hud_.draw(*game_ui_, s.character(), day_minutes);
         }
         if (interact_ && flow_.state() == State::Playing) {
@@ -927,23 +966,27 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             if (in.mouse_x >= 0 && !interact_->window_open() && !hf.over_ui) {
                 game::CellPos hc;
                 const bool hc_ok = game::screen_to_cell(s.terrain(), view_, in.mouse_x, in.mouse_y, g.hero().floor, hc);
-                hover_ = interact_view_.pick(*interact_, s, actors_->hits(), in.mouse_x, in.mouse_y, hc_ok ? &hc : nullptr);
+                hover_ =
+                    interact_view_.pick(*interact_, s, actors_->hits(), in.mouse_x, in.mouse_y, hc_ok ? &hc : nullptr);
             } else {
                 hover_ = InteractHover();
             }
             interact_view_.frame(ui, *interact_, s, view_, actors_->hits(), hover_, in);
         }
-        saves_.picture().begin_frame(flow_.state());  // vor den Menüs: sie können noch in diesem Bild ins Spiel schalten
+        saves_.picture().begin_frame(
+            flow_.state());  // vor den Menüs: sie können noch in diesem Bild ins Spiel schalten
         if (flow_.state() == State::GameMenu) {
-            // Menü im Spiel nach menus.md "The menu over a game (Esc)": Fenster mit fünf Zeilen; Optionen und Fenster der
-            // Spielstände öffnen als eigene Bildschirme über dem Spiel, danach geht es zum Menü bzw. ins Spiel zurück.
+            // Menü im Spiel nach menus.md "The menu over a game (Esc)": Fenster mit fünf Zeilen; Optionen und Fenster
+            // der Spielstände öffnen als eigene Bildschirme über dem Spiel, danach geht es zum Menü bzw. ins Spiel
+            // zurück.
             const UiInput menu_in = esc_used ? UiInput() : in;
             if (esc_sub_ == 0) {
                 fe_->frame_esc_menu(r_.get(), r_->width(), r_->height(), menu_in, !interact_->window_open());
             } else {
                 fe_->frame(r_.get(), r_->width(), r_->height(), in);
                 if (fe_->screen() == Screen::Main) {
-                    if (esc_sub_ == 2) flow_.resume();  // Zurück und Speichern schließen das Fenster, das Spiel geht weiter
+                    if (esc_sub_ == 2)
+                        flow_.resume();  // Zurück und Speichern schließen das Fenster, das Spiel geht weiter
                     esc_sub_ = 0;
                 }
             }
@@ -977,33 +1020,40 @@ void GameShell::handle_requests() {
         const FlowRequest rq = requests[i];
         soundtrack_.follow(rq);
         switch (rq.kind) {
-        case FlowRequest::Kind::PlayMovies: start_movies(rq.cues); break;
-        case FlowRequest::Kind::StartLoading: {
-            leave_game();
-            saves_.picture().forget();
-            game::SessionConfig cfg;
-            cfg.hero = rq.hero;
-            cfg.exe_path_search = original_;  // Original-Modus: Wegsuche der Exe (S8)
-            if (saves_.pending()) cfg.seed = saves_.pending_seed();
-            // loadgame.bmp nur beim Laden aus dem Spiel (0x61BB89); aus dem Hauptmenü zeigt das Original loading0.bmp.
-            fe_->set_loading_image(saves_.pending() && load_from_game_ ? 2 : 0);
-            fe_->new_game_session();
-            session_ = std::make_unique<game::GameSession>(vfs_, cfg);
-            interact_ = std::make_unique<interact::Interaction>(*session_);  // vor dem Laden: sieht das Startskript
-            item_sink_ = std::make_unique<hud::HeroItemSink>(*session_);
-            interact_->set_sink(item_sink_.get());
-            if (fe_->screen() != Screen::Loading) fe_->open(Screen::Loading);
-            fe_->set_loading_progress(0);
-            break;
-        }
-        case FlowRequest::Kind::EnterGame: log_line("Sitzung: Spiel läuft"); break;
-        case FlowRequest::Kind::LeaveGame:
-            leave_game();
-            net_->leave(now_);
-            fe_->open(Screen::Main);
-            fe_->request_music();  // im Hauptmenü läuft immer die Menümusik (menus.md "The sound")
-            break;
-        case FlowRequest::Kind::Quit: quit_ = true; break;
+            case FlowRequest::Kind::PlayMovies:
+                start_movies(rq.cues);
+                break;
+            case FlowRequest::Kind::StartLoading: {
+                leave_game();
+                saves_.picture().forget();
+                game::SessionConfig cfg;
+                cfg.hero = rq.hero;
+                cfg.exe_path_search = original_;  // Original-Modus: Wegsuche der Exe (S8)
+                if (saves_.pending()) cfg.seed = saves_.pending_seed();
+                // loadgame.bmp nur beim Laden aus dem Spiel (0x61BB89); aus dem Hauptmenü zeigt das Original
+                // loading0.bmp.
+                fe_->set_loading_image(saves_.pending() && load_from_game_ ? 2 : 0);
+                fe_->new_game_session();
+                session_ = std::make_unique<game::GameSession>(vfs_, cfg);
+                interact_ = std::make_unique<interact::Interaction>(*session_);  // vor dem Laden: sieht das Startskript
+                item_sink_ = std::make_unique<hud::HeroItemSink>(*session_);
+                interact_->set_sink(item_sink_.get());
+                if (fe_->screen() != Screen::Loading) fe_->open(Screen::Loading);
+                fe_->set_loading_progress(0);
+                break;
+            }
+            case FlowRequest::Kind::EnterGame:
+                log_line("Sitzung: Spiel läuft");
+                break;
+            case FlowRequest::Kind::LeaveGame:
+                leave_game();
+                net_->leave(now_);
+                fe_->open(Screen::Main);
+                fe_->request_music();  // im Hauptmenü läuft immer die Menümusik (menus.md "The sound")
+                break;
+            case FlowRequest::Kind::Quit:
+                quit_ = true;
+                break;
         }
         // Aufträge, die beim Ausführen entstehen (Filme übersprungen), gehören noch zu diesem Sprung: sonst liefe erst
         // ein Spielbild, und dessen Jingle ginge im Sprung verloren.
@@ -1022,52 +1072,60 @@ bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
         return true;
     };
     switch (s.kind) {
-    case flow::ScriptStep::Kind::VClick: return center(RectF{float(s.v[0]), float(s.v[1]), 0, 0});
-    case flow::ScriptStep::Kind::Hero: {
-        const std::vector<FigureDef>& figs = fe_->figures();
-        const int i = int(s.v[0]);
-        if (i < 0 || size_t(i) >= figs.size()) return false;
-        return center(figs[size_t(i)].window);
-    }
-    case flow::ScriptStep::Kind::Cell: {
-        if (!session_ || !session_->loaded()) return false;
-        double px = 0, py = 0;
-        game::cell_to_screen(session_->terrain(), view_, int(s.v[0]), int(s.v[1]), px, py);
-        x = float(px);
-        y = float(py);
-        return true;
-    }
-    case flow::ScriptStep::Kind::Target: {
-        const std::string& t = s.text;
-        if (t.compare(0, 4, "hud:") == 0) {
-            if (!session_ || !session_->loaded() || !session_->has_character()) return false;
-            const game::HeroCharacter& h = session_->character();
-            return hud::Hud::target(t.substr(4), us, h.hero_class(), h.level(), x, y);
+        case flow::ScriptStep::Kind::VClick:
+            return center(RectF{float(s.v[0]), float(s.v[1]), 0, 0});
+        case flow::ScriptStep::Kind::Hero: {
+            const std::vector<FigureDef>& figs = fe_->figures();
+            const int i = int(s.v[0]);
+            if (i < 0 || size_t(i) >= figs.size()) return false;
+            return center(figs[size_t(i)].window);
         }
-        if (t == "start") return center(Frontend::hero_start_rect());
-        if (t == "back") return center(Frontend::hero_back_rect());
-        // Menü im Spiel (menus.md): Zeilen bei 8, 44, 80, 116, 152 im Fenster (380, 284), je 264 x 32.
-        if (t == "resume") return center(RectF{380, 284 + 8 + 36 * 4.0f, 264, 32});
-        if (t == "menu" || t == "quit") return center(RectF{380, 284 + 8 + 36 * 3.0f, 264, 32});
-        if (t == "yes") return center(Frontend::quit_ok_rect());
-        if (t == "refresh") return center(Frontend::mp_refresh_rect());
-        if (t == "join") return center(Frontend::mp_join_rect());
-        if (t == "create") return center(Frontend::mp_create_rect());
-        if (t == "direct") return center(Frontend::mp_direct_rect());
-        if (t == "ok") return center(Frontend::mp_panel_ok_rect());
-        if (t == "cancel") return center(Frontend::mp_panel_cancel_rect());
-        const std::vector<MenuEntry>& m = fe_->menu_entries(Screen::Main);
-        size_t i = 99;
-        if (t == "campaign") i = 0;
-        else if (t == "underworld") i = 1;
-        else if (t == "multiplayer") i = 2;
-        else if (t == "options") i = 3;
-        else if (t == "extras") i = 5;
-        else if (t == "exit") i = 6;
-        if (i >= m.size()) return false;
-        return center(Frontend::menu_entry_rect(m[i]));
-    }
-    default: return false;
+        case flow::ScriptStep::Kind::Cell: {
+            if (!session_ || !session_->loaded()) return false;
+            double px = 0, py = 0;
+            game::cell_to_screen(session_->terrain(), view_, int(s.v[0]), int(s.v[1]), px, py);
+            x = float(px);
+            y = float(py);
+            return true;
+        }
+        case flow::ScriptStep::Kind::Target: {
+            const std::string& t = s.text;
+            if (t.compare(0, 4, "hud:") == 0) {
+                if (!session_ || !session_->loaded() || !session_->has_character()) return false;
+                const game::HeroCharacter& h = session_->character();
+                return hud::Hud::target(t.substr(4), us, h.hero_class(), h.level(), x, y);
+            }
+            if (t == "start") return center(Frontend::hero_start_rect());
+            if (t == "back") return center(Frontend::hero_back_rect());
+            // Menü im Spiel (menus.md): Zeilen bei 8, 44, 80, 116, 152 im Fenster (380, 284), je 264 x 32.
+            if (t == "resume") return center(RectF{380, 284 + 8 + 36 * 4.0f, 264, 32});
+            if (t == "menu" || t == "quit") return center(RectF{380, 284 + 8 + 36 * 3.0f, 264, 32});
+            if (t == "yes") return center(Frontend::quit_ok_rect());
+            if (t == "refresh") return center(Frontend::mp_refresh_rect());
+            if (t == "join") return center(Frontend::mp_join_rect());
+            if (t == "create") return center(Frontend::mp_create_rect());
+            if (t == "direct") return center(Frontend::mp_direct_rect());
+            if (t == "ok") return center(Frontend::mp_panel_ok_rect());
+            if (t == "cancel") return center(Frontend::mp_panel_cancel_rect());
+            const std::vector<MenuEntry>& m = fe_->menu_entries(Screen::Main);
+            size_t i = 99;
+            if (t == "campaign")
+                i = 0;
+            else if (t == "underworld")
+                i = 1;
+            else if (t == "multiplayer")
+                i = 2;
+            else if (t == "options")
+                i = 3;
+            else if (t == "extras")
+                i = 5;
+            else if (t == "exit")
+                i = 6;
+            if (i >= m.size()) return false;
+            return center(Frontend::menu_entry_rect(m[i]));
+        }
+        default:
+            return false;
     }
 }
 
@@ -1098,14 +1156,15 @@ void GameShell::log_fps(double now, double frame_ms) {
     const scene::ActorSceneStats& as = actors_->stats();
     const scene::ActorModelStats& ms = actor_models_->stats();
     const game::Hero& h = session_->game().hero();
-    log_line("Bilder/s %.1f (mittel %.2f ms, längste %.1f ms), %dx%d Zoom %.2f, Zelle %d,%d Ebene %d, Kreaturen %d "
-             "gezeichnet von %zu, Objekte %d, Modelle %zu (%.1f MB, %llu geladen, %llu verschoben, %llu freigegeben), "
-             "Sektoren %zu, Sprites %d; je Bild Spiel %.2f ms, Sammeln %.2f ms, Zeichnen %.2f ms, Ausgabe %.2f ms",
-             fps, sum_ms_ / frames_, worst_, view_.width, view_.height, view_.zoom, h.cell_x(), h.cell_y(), h.floor,
-             as.creatures, session_->population().living_creatures(), as.objects, ms.resident, ms.bytes / 1048576.0,
-             static_cast<unsigned long long>(ms.loads), static_cast<unsigned long long>(ms.deferred),
-             static_cast<unsigned long long>(ms.evictions), session_->store().size(), st.sprites, t_update_ / frames_,
-             t_collect_ / frames_, t_render_ / frames_, t_present_ / frames_);
+    log_line(
+        "Bilder/s %.1f (mittel %.2f ms, längste %.1f ms), %dx%d Zoom %.2f, Zelle %d,%d Ebene %d, Kreaturen %d "
+        "gezeichnet von %zu, Objekte %d, Modelle %zu (%.1f MB, %llu geladen, %llu verschoben, %llu freigegeben), "
+        "Sektoren %zu, Sprites %d; je Bild Spiel %.2f ms, Sammeln %.2f ms, Zeichnen %.2f ms, Ausgabe %.2f ms",
+        fps, sum_ms_ / frames_, worst_, view_.width, view_.height, view_.zoom, h.cell_x(), h.cell_y(), h.floor,
+        as.creatures, session_->population().living_creatures(), as.objects, ms.resident, ms.bytes / 1048576.0,
+        static_cast<unsigned long long>(ms.loads), static_cast<unsigned long long>(ms.deferred),
+        static_cast<unsigned long long>(ms.evictions), session_->store().size(), st.sprites, t_update_ / frames_,
+        t_collect_ / frames_, t_render_ / frames_, t_present_ / frames_);
     t_update_ = t_collect_ = t_render_ = t_present_ = 0;
     char title[200];
     std::snprintf(title, sizeof(title), "Sacred Gold (re-sacredgold), %s, %.0f Bilder/s, Zelle %d,%d", r_->name(), fps,
@@ -1241,21 +1300,32 @@ int GameShell::run() {
 
         // Zeitraffer: Bilder mit Eingaben zeichnen immer, Dialogfenster werten Klicks beim Zeichnen aus.
         const bool input = in.mouse_down || in.mouse_released || in.key_enter || in.key_escape || !in.typed.empty();
-        draw_ = turbo_ <= 1 || st != State::Playing || input || !shots_.empty() || turbo_frame_++ % uint32_t(turbo_) == 0;
-        if (st != State::Playing) total_frames_ = 0;  // Messfenster nur über Spielbilder
+        draw_ =
+            turbo_ <= 1 || st != State::Playing || input || !shots_.empty() || turbo_frame_++ % uint32_t(turbo_) == 0;
+        if (st != State::Playing) total_frames_ = 0;       // Messfenster nur über Spielbilder
         window_->set_mouse_capture(st == State::Playing);  // Maus nur im laufenden Spiel einfangen, nicht in Menüs
         switch (st) {
-        case State::Logos:
-        case State::Movie: frame_movie(); break;
-        case State::Menu: frame_menu(in); break;
-        case State::Loading: frame_loading(); break;
-        case State::Startup: frame_startup(); break;
-        case State::Playing:
-        case State::GameMenu:
-            frame_game(in, dt);
-            if (st == State::Playing && session_) log_fps(now, frame_ms);
-            break;
-        case State::Quit: quit_ = true; break;
+            case State::Logos:
+            case State::Movie:
+                frame_movie();
+                break;
+            case State::Menu:
+                frame_menu(in);
+                break;
+            case State::Loading:
+                frame_loading();
+                break;
+            case State::Startup:
+                frame_startup();
+                break;
+            case State::Playing:
+            case State::GameMenu:
+                frame_game(in, dt);
+                if (st == State::Playing && session_) log_fps(now, frame_ms);
+                break;
+            case State::Quit:
+                quit_ = true;
+                break;
         }
         handle_requests();
         if (!opt_.shot_path.empty() && shot_done && shots_.empty() && opt_.quit_after <= 0 && !script_) break;

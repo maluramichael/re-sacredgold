@@ -35,7 +35,9 @@ struct InteractionSaver {
 
 namespace {
 
-[[noreturn]] void bad(const std::string& m) { throw std::runtime_error(m); }
+[[noreturn]] void bad(const std::string& m) {
+    throw std::runtime_error(m);
+}
 
 }  // namespace
 
@@ -117,8 +119,7 @@ void InteractionSaver::write(game::SaveWriter& w, const Interaction& in) {
         }
     }
     std::vector<std::pair<std::string, std::vector<int>>> bound(t.bound_.begin(), t.bound_.end());
-    std::sort(bound.begin(), bound.end(),
-              [](const auto& a, const auto& b) { return a.first < b.first; });
+    std::sort(bound.begin(), bound.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
     w.count(bound.size());
     for (const auto& kv : bound) {
         w.str(kv.first);

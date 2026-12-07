@@ -122,8 +122,8 @@ int preview_audio(const Options& opt, const Vfs& vfs) {
         } else if (music_name(id)) {
             dev->mixer().stop(music);
             music = dev->play_stream(bank.open_music(id), 0.8f);
-            std::snprintf(buf, sizeof(buf), "Profil %u \"%s\": Gruppe %d %s -> Musik %u %s", p.index, p.name.c_str(), g + 1,
-                          profile_group_name(kind, g), id, music_name(id));
+            std::snprintf(buf, sizeof(buf), "Profil %u \"%s\": Gruppe %d %s -> Musik %u %s", p.index, p.name.c_str(),
+                          g + 1, profile_group_name(kind, g), id, music_name(id));
         } else {
             dev->mixer().stop(current);
             const auto c = bank.clip(id);
@@ -136,7 +136,8 @@ int preview_audio(const Options& opt, const Vfs& vfs) {
     };
     auto play_music = [&]() {
         dev->mixer().stop(music);
-        std::shared_ptr<PcmStream> s = music_file.empty() ? bank.open_music(uint32_t(music_id_cur)) : bank.open_music(music_file);
+        std::shared_ptr<PcmStream> s =
+            music_file.empty() ? bank.open_music(uint32_t(music_id_cur)) : bank.open_music(music_file);
         const std::string name = music_file.empty() ? std::string(music_name(uint32_t(music_id_cur))) : music_file;
         music = s ? dev->play_stream(s, 1.0f, true) : 0;
         char buf[256];
@@ -160,8 +161,10 @@ int preview_audio(const Options& opt, const Vfs& vfs) {
         clock += dt;
         if (!dev) {
             dev = std::make_unique<AudioDevice>(window.handle());
-            if (mode == Mode::Sound) play_sound();
-            else if (mode == Mode::Music) play_music();
+            if (mode == Mode::Sound)
+                play_sound();
+            else if (mode == Mode::Music)
+                play_music();
             else {
                 const SoundProfile& p = profiles[profile_idx];
                 for (int g = 0; g < kProfileGroups; ++g)
@@ -275,8 +278,8 @@ int preview_audio(const Options& opt, const Vfs& vfs) {
 
 }  // namespace
 
-SACRED_PREVIEW("audio",
-               "Ton und Musik [-sound <nummer>] [-music <datei>] [-profile <nummer>]; Pfeile blättern, Leertaste spielt",
-               preview_audio);
+SACRED_PREVIEW(
+    "audio", "Ton und Musik [-sound <nummer>] [-music <datei>] [-profile <nummer>]; Pfeile blättern, Leertaste spielt",
+    preview_audio);
 
 }  // namespace sacred

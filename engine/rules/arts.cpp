@@ -25,7 +25,9 @@ const WeaponArtRecord kArts[] = {
     {1022, 18, 12, 24.0f, 6.0f, 0, 0x20},
 };
 
-bool in(int id, int lo, int hi) { return id >= lo && id <= hi; }
+bool in(int id, int lo, int hi) {
+    return id >= lo && id <= hi;
+}
 
 }  // namespace
 
@@ -41,15 +43,21 @@ const WeaponArtRecord* known_weapon_art(int id) {
     return nullptr;
 }
 
-bool is_weapon_art(int id) { return in(id, 1000, 1103); }
+bool is_weapon_art(int id) {
+    return in(id, 1000, 1103);
+}
 
-float spell_regeneration(const SpellRecord& s, int level) { return float(level * s.regen_step + s.regen_base); }
+float spell_regeneration(const SpellRecord& s, int level) {
+    return float(level * s.regen_step + s.regen_base);
+}
 
 float weapon_art_regeneration(const WeaponArtRecord& a, int level) {
     return float(level) * a.regen_step + a.regen_base;
 }
 
-float regeneration_with_bonus(float v_level, float v_plus) { return std::max(v_level, v_level + (v_plus - v_level) / 2); }
+float regeneration_with_bonus(float v_level, float v_plus) {
+    return std::max(v_level, v_level + (v_plus - v_level) / 2);
+}
 
 int spell_value(const SpellRecord& s, int j, int level) {
     if (j < 0 || j > 2) return 0;
@@ -62,9 +70,13 @@ float weapon_art_damage_factor(const WeaponArtRecord& a, int level) {
     return float(level) * a.factor_step + a.factor_base;
 }
 
-float weapon_art_attack_factor(int level) { return 1.3f + 0.125f * float(level); }
+float weapon_art_attack_factor(int level) {
+    return 1.3f + 0.125f * float(level);
+}
 
-int art_percent(float factor) { return static_cast<int>(100.0 * double(factor) - 100.0 + 0.5); }
+int art_percent(float factor) {
+    return static_cast<int>(100.0 * double(factor) - 100.0 + 0.5);
+}
 
 std::vector<int> shortening_skills(int id) {
     std::vector<int> s;
@@ -94,17 +106,28 @@ std::vector<int> shortening_skills(int id) {
 
 SkillCurve shortening_curve(const Balance& b, int skill) {
     switch (skill) {
-        case 1: return b.curve(bal::HM);
-        case 15: return b.curve(bal::FM);
-        case 16: return b.curve(bal::WM);
-        case 17: return b.curve(bal::EM);
-        case 18: return b.curve(bal::LM);
-        case 19: return b.curve(bal::MM);
-        case 26: return b.curve(bal::BA);
-        case 28: return b.curve(bal::BL);
-        case 29: return b.curve(bal::WT);
-        case 32: return b.curve(bal::HOM);
-        default: return b.curve(bal::KO);  // 20, 25, 27, 31
+        case 1:
+            return b.curve(bal::HM);
+        case 15:
+            return b.curve(bal::FM);
+        case 16:
+            return b.curve(bal::WM);
+        case 17:
+            return b.curve(bal::EM);
+        case 18:
+            return b.curve(bal::LM);
+        case 19:
+            return b.curve(bal::MM);
+        case 26:
+            return b.curve(bal::BA);
+        case 28:
+            return b.curve(bal::BL);
+        case 29:
+            return b.curve(bal::WT);
+        case 32:
+            return b.curve(bal::HOM);
+        default:
+            return b.curve(bal::KO);  // 20, 25, 27, 31
     }
 }
 
@@ -115,9 +138,13 @@ float shortened_regeneration(const Balance& b, float t, int art_id, const std::v
     return std::max(1.0f, t);
 }
 
-float spell_regen_speed(int a4, float bonus813) { return std::max(0.0f, (1.0f + bonus813 / 100.0f) * (1.0f + float(a4) / 100.0f)); }
+float spell_regen_speed(int a4, float bonus813) {
+    return std::max(0.0f, (1.0f + bonus813 / 100.0f) * (1.0f + float(a4) / 100.0f));
+}
 
-float art_regen_speed(int a3, float bonus814) { return std::max(0.0f, (1.0f + bonus814 / 100.0f) * (1.0f + float(a3) / 100.0f)); }
+float art_regen_speed(int a3, float bonus814) {
+    return std::max(0.0f, (1.0f + bonus814 / 100.0f) * (1.0f + float(a3) / 100.0f));
+}
 
 int npc_art_level(const Balance& b, int level, bool boss, bool champion) {
     const int l = level / 5 + 1;
@@ -128,7 +155,9 @@ int npc_art_level(const Balance& b, int level, bool boss, bool champion) {
 
 namespace {
 // Art (Zauber/Waffenkunst) und Gruppe einer Kunst für use_art.
-int art_kind(int id) { return (is_weapon_art(id) && id != 1019 && !in(id, 1085, 1087)) ? 2 : 1; }
+int art_kind(int id) {
+    return (is_weapon_art(id) && id != 1019 && !in(id, 1085, 1087)) ? 2 : 1;
+}
 int art_group(int id) {
     if (in(id, 1047, 1053)) return 1;
     if (in(id, 1030, 1037)) return 2;

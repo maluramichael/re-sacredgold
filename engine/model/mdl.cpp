@@ -40,7 +40,8 @@ ModelPak::ModelPak(const std::string& path) : pak_(path) {
         e.data_offset = v.read<uint32_t>(36);
         e.data_size = v.read<uint32_t>(40);
         e.flags = v.read<uint16_t>(44);
-        if (e.data_size && (e.data_offset != pe.offset + desc || uint64_t(e.data_offset) + e.data_size > pak_.file_size()))
+        if (e.data_size &&
+            (e.data_offset != pe.offset + desc || uint64_t(e.data_offset) + e.data_size > pak_.file_size()))
             throw std::runtime_error("MDL-Eintrag " + std::to_string(i) + " (" + e.name + "): Datenoffset passt nicht");
         if (e.is_model) {
             e.slots.resize(256);
@@ -55,7 +56,8 @@ ModelPak::ModelPak(const std::string& path) : pak_(path) {
         if (entries_[i].name.empty()) continue;
         if (const ModFile* f = mods->model(entries_[i].name)) loose_[i] = f->path;
     }
-    if (!loose_.empty()) log_line("Mods: %zu Einträge in %s durch lose Granny-Dateien ersetzt", loose_.size(), path.c_str());
+    if (!loose_.empty())
+        log_line("Mods: %zu Einträge in %s durch lose Granny-Dateien ersetzt", loose_.size(), path.c_str());
 }
 
 const MdlEntry& ModelPak::entry(uint32_t i) const {

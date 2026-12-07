@@ -35,10 +35,10 @@ class Terrain;
 
 struct BrainStats {
     uint64_t ticks = 0;
-    uint64_t decisions = 0;   // wache Kreaturen je Takt, summiert
-    uint64_t walks = 0;       // begonnene Wege
-    uint64_t blocked = 0;     // verworfene Wege (Linie versperrt oder Sektor nicht geladen)
-    uint64_t flights = 0;     // Fluchten der Wildtiere
+    uint64_t decisions = 0;  // wache Kreaturen je Takt, summiert
+    uint64_t walks = 0;      // begonnene Wege
+    uint64_t blocked = 0;    // verworfene Wege (Linie versperrt oder Sektor nicht geladen)
+    uint64_t flights = 0;    // Fluchten der Wildtiere
 };
 
 class CreatureBrain {

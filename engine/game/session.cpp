@@ -18,13 +18,20 @@ GameSession::~GameSession() = default;
 
 const char* GameSession::stage_name() const {
     switch (stage_) {
-    case 0: return "Spieldaten";
-    case 1: return "Held und Skriptbaum";
-    case 2: return "Startskript";
-    case 3: return "Startposition";
-    case 4: return "Sektoren um den Start";
-    case 5: return "Abschluss";
-    default: return "fertig";
+        case 0:
+            return "Spieldaten";
+        case 1:
+            return "Held und Skriptbaum";
+        case 2:
+            return "Startskript";
+        case 3:
+            return "Startposition";
+        case 4:
+            return "Sektoren um den Start";
+        case 5:
+            return "Abschluss";
+        default:
+            return "fertig";
     }
 }
 
@@ -43,72 +50,74 @@ float GameSession::progress() const {
 bool GameSession::load_step() {
     const auto t0 = std::chrono::steady_clock::now();
     switch (stage_) {
-    case 0:
-        data_.reset(session_load_game_data(vfs_));
-        ++stage_;
-        break;
-    case 1: {
-        setup_ = make_hero_setup(*data_, cfg_.hero.hero_class, cfg_.hero.underworld);
-        // Mehrspieler: Modell und Tempo der eigenen Klasse, Skriptbaum (Startpunkt, Kreaturen) der des Hosts.
-        if (cfg_.hero.world_class != 0 && cfg_.hero.world_class != cfg_.hero.hero_class && !setup_.script_tree.empty())
-            setup_.script_tree = hero_script_tree(cfg_.hero.world_class, cfg_.hero.underworld);
-        if (setup_.script_tree.empty())
-            throw std::runtime_error("Unbekannte Heldenklasse " + std::to_string(cfg_.hero.hero_class));
-        tree_ = std::make_unique<script::ScriptTree>(script::ScriptTree::load(vfs_, setup_.script_tree));
-        if (cfg_.hero.hero_file.empty()) {
-            character_ = std::make_unique<HeroCharacter>(*data_, cfg_.hero.hero_class, cfg_.hero.name);
-        } else {
-            const HeroTemplate saved = HeroTemplate::load(cfg_.hero.hero_file);
-            if (saved.stats.hero_class != cfg_.hero.hero_class)
-                throw std::runtime_error("Heldendatei mit anderer Klasse: " + cfg_.hero.hero_file);
-            character_ = std::make_unique<HeroCharacter>(*data_, saved, cfg_.hero.name);
+        case 0:
+            data_.reset(session_load_game_data(vfs_));
+            ++stage_;
+            break;
+        case 1: {
+            setup_ = make_hero_setup(*data_, cfg_.hero.hero_class, cfg_.hero.underworld);
+            // Mehrspieler: Modell und Tempo der eigenen Klasse, Skriptbaum (Startpunkt, Kreaturen) der des Hosts.
+            if (cfg_.hero.world_class != 0 && cfg_.hero.world_class != cfg_.hero.hero_class &&
+                !setup_.script_tree.empty())
+                setup_.script_tree = hero_script_tree(cfg_.hero.world_class, cfg_.hero.underworld);
+            if (setup_.script_tree.empty())
+                throw std::runtime_error("Unbekannte Heldenklasse " + std::to_string(cfg_.hero.hero_class));
+            tree_ = std::make_unique<script::ScriptTree>(script::ScriptTree::load(vfs_, setup_.script_tree));
+            if (cfg_.hero.hero_file.empty()) {
+                character_ = std::make_unique<HeroCharacter>(*data_, cfg_.hero.hero_class, cfg_.hero.name);
+            } else {
+                const HeroTemplate saved = HeroTemplate::load(cfg_.hero.hero_file);
+                if (saved.stats.hero_class != cfg_.hero.hero_class)
+                    throw std::runtime_error("Heldendatei mit anderer Klasse: " + cfg_.hero.hero_file);
+                character_ = std::make_unique<HeroCharacter>(*data_, saved, cfg_.hero.name);
+            }
+            ++stage_;
+            break;
         }
-        ++stage_;
-        break;
-    }
-    case 2: {
-        types_ = session_actor_types(*data_, setup_.game_speed);
-        brain_ = std::make_unique<CreatureBrain>(terrain_, *types_, cfg_.seed);
-        host_ = std::make_unique<GameScriptHost>(pop_, *types_, *brain_, terrain_);
-        host_->set_hooks(hooks_);
-        HeroConfig hc;
-        hc.run_speed = setup_.run_speed;
-        hc.clip_rate = setup_.clip_rate;
-        hc.exe_path_search = cfg_.exe_path_search;
-        game_ = std::make_unique<Game>(terrain_, hc);
-        host_->set_hero(&game_->hero());
-        interp_ = std::make_unique<script::Interpreter>(*tree_, *host_);
-        interp_->set_step_limit(cfg_.step_limit);
-        host_->begin(Origin::Start);
-        interp_->run_start_script();
-        host_->begin(Origin::Script);
-        start_creatures_ = pop_.count(Origin::Start, true);
-        start_objects_ = pop_.count(Origin::Start, false);
-        if (host_->has_start()) start_ = host_->start();
-        ++stage_;
-        break;
-    }
-    case 3: {
-        game_->place_hero(start_);
-        combat_ = std::make_unique<Combat>(*this, cfg_.seed);
-        runner_ = std::make_unique<SectorRunner>(*interp_, *tree_, *host_, pop_, store_);
-        if (cfg_.sector_functions) {
-            runner_->set_center(start_.x >> 6, start_.y >> 6);
-            sectors_total_ = runner_->pending();
+        case 2: {
+            types_ = session_actor_types(*data_, setup_.game_speed);
+            brain_ = std::make_unique<CreatureBrain>(terrain_, *types_, cfg_.seed);
+            host_ = std::make_unique<GameScriptHost>(pop_, *types_, *brain_, terrain_);
+            host_->set_hooks(hooks_);
+            HeroConfig hc;
+            hc.run_speed = setup_.run_speed;
+            hc.clip_rate = setup_.clip_rate;
+            hc.exe_path_search = cfg_.exe_path_search;
+            game_ = std::make_unique<Game>(terrain_, hc);
+            host_->set_hero(&game_->hero());
+            interp_ = std::make_unique<script::Interpreter>(*tree_, *host_);
+            interp_->set_step_limit(cfg_.step_limit);
+            host_->begin(Origin::Start);
+            interp_->run_start_script();
+            host_->begin(Origin::Script);
+            start_creatures_ = pop_.count(Origin::Start, true);
+            start_objects_ = pop_.count(Origin::Start, false);
+            if (host_->has_start()) start_ = host_->start();
+            ++stage_;
+            break;
         }
-        ++stage_;
-        break;
-    }
-    case 4:
-        // Ein Sektor je Schritt (lädt ihn und führt Init und Enter aus).
-        if (!runner_->idle()) runner_->pump(1, true);
-        if (runner_->idle()) ++stage_;
-        break;
-    case 5:
-        pop_.compact();
-        ++stage_;
-        break;
-    default: break;
+        case 3: {
+            game_->place_hero(start_);
+            combat_ = std::make_unique<Combat>(*this, cfg_.seed);
+            runner_ = std::make_unique<SectorRunner>(*interp_, *tree_, *host_, pop_, store_);
+            if (cfg_.sector_functions) {
+                runner_->set_center(start_.x >> 6, start_.y >> 6);
+                sectors_total_ = runner_->pending();
+            }
+            ++stage_;
+            break;
+        }
+        case 4:
+            // Ein Sektor je Schritt (lädt ihn und führt Init und Enter aus).
+            if (!runner_->idle()) runner_->pump(1, true);
+            if (runner_->idle()) ++stage_;
+            break;
+        case 5:
+            pop_.compact();
+            ++stage_;
+            break;
+        default:
+            break;
     }
     load_seconds_ += std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     return loaded();

@@ -32,7 +32,7 @@ constexpr uint32_t kSaveVersion = 1;
 // Kopf für die Liste der Spielstände (ohne die Sitzung zu laden).
 struct SaveHeader {
     bool valid = false;
-    std::string error;       // bei !valid
+    std::string error;  // bei !valid
     uint32_t version = 0;
     uint32_t hero_class = 0;  // Creature.pak-Kennung wie HeroChoice::hero_class
     uint32_t world_class = 0;
@@ -40,7 +40,7 @@ struct SaveHeader {
     int difficulty = 0;       // 0 Bronze ... 4 Niob
     uint32_t seed = 0;
     int level = 0;
-    double play_time = 0;     // Spielzeit in Sekunden
+    double play_time = 0;  // Spielzeit in Sekunden
     std::string name;
 };
 

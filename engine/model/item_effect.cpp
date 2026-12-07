@@ -8,21 +8,30 @@
 
 namespace sacred {
 
-uint16_t effect_clock(double seconds) { return uint16_t(uint64_t((std::max)(0.0, seconds) * 1000.0)); }
+uint16_t effect_clock(double seconds) {
+    return uint16_t(uint64_t((std::max)(0.0, seconds) * 1000.0));
+}
 
 EffectShift effect_shift(int kind, uint16_t ms) {
     const float t = float(ms);
     EffectShift s;
     switch (kind) {
-    case 1:  // 0x4065e3: 0x89071C = 1/16384, 0x890718 = 1/32767
-        s.u = s.v = t / 16384.0f;
-        s.glow_u = s.glow_v = t / 32767.0f;
-        s.glow = true;
-        break;
-    case 2: s.v = t / 2048.0f; break;  // 0x406649
-    case 3: s.u = t / 2048.0f; break;  // 0x40667e
-    case 4: s.u = t / 1024.0f; break;  // 0x4066b3
-    default: break;
+        case 1:  // 0x4065e3: 0x89071C = 1/16384, 0x890718 = 1/32767
+            s.u = s.v = t / 16384.0f;
+            s.glow_u = s.glow_v = t / 32767.0f;
+            s.glow = true;
+            break;
+        case 2:
+            s.v = t / 2048.0f;
+            break;  // 0x406649
+        case 3:
+            s.u = t / 2048.0f;
+            break;  // 0x40667e
+        case 4:
+            s.u = t / 1024.0f;
+            break;  // 0x4066b3
+        default:
+            break;
     }
     return s;
 }

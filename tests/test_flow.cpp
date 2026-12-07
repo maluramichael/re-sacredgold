@@ -19,17 +19,17 @@
 #include "game/session.h"
 
 #include "assets/texture.h"
+#include "core/image.h"
+#include "gfx/soft_renderer.h"
 #include "model/grn.h"
 #include "model/mdl.h"
 #include "model/render.h"
-#include "core/image.h"
-#include "gfx/soft_renderer.h"
 #include "scene/actor_models.h"
 #include "scene/actor_scene.h"
 #include "scene/texture_pages.h"
 #include "scene/world_scene.h"
-#include "world/world.h"
 #include "script/interpreter.h"
+#include "world/world.h"
 
 using namespace sacred;
 using sacred::test::check;
@@ -139,8 +139,7 @@ SACRED_TEST(flow_states) {
     g.loading_done({}, false);
     check(g.state() == State::Playing, "ohne Intro gleich ins Spiel");
     flow::State st;
-    check(flow::parse_state("gamemenu", &st) && st == State::GameMenu && !flow::parse_state("x", &st),
-          "Zustandsnamen");
+    check(flow::parse_state("gamemenu", &st) && st == State::GameMenu && !flow::parse_state("x", &st), "Zustandsnamen");
 }
 
 SACRED_TEST(flow_script) {
@@ -173,8 +172,8 @@ SACRED_TEST(flow_script) {
     }
 
     {
-        const std::vector<ScriptStep> f = flow::parse_script(
-            flow::script_from_lines("# Kopf\ntp 10 20 1   # Ort\n\nsave 3; load 3\n"));
+        const std::vector<ScriptStep> f =
+            flow::parse_script(flow::script_from_lines("# Kopf\ntp 10 20 1   # Ort\n\nsave 3; load 3\n"));
         check(f.size() == 3 && f[0].kind == ScriptStep::Kind::Teleport && f[0].v[2] == 1 &&
                   f[1].kind == ScriptStep::Kind::Save && f[2].kind == ScriptStep::Kind::Load && f[2].v[0] == 3,
               "Skriptdatei: Zeilen und Kommentare, tp, save, load");
@@ -213,7 +212,8 @@ SACRED_TEST(flow_script) {
     }
     check(first_click_ms >= 30 * 16 + 500 && first_click_ms < 30 * 16 + 600,
           fmt("await hält die Zeit an: erster Klick 500 ms nach dem Menü (%d ms)", first_click_ms - 30 * 16));
-    check(presses == 4 && located.size() == 3, fmt("drei benannte Ziele und ein Bildpunkt geklickt (%d Drücke)", presses));
+    check(presses == 4 && located.size() == 3,
+          fmt("drei benannte Ziele und ein Bildpunkt geklickt (%d Drücke)", presses));
     check(walked && walk_ms >= 200 * 16 + 1000 && walk_ms < 200 * 16 + 1100, "Spielbefehl 1000 ms nach dem Spielstart");
     check(shots == 1 && escs == 1 && quit && p.done(), "Bild, Esc und Ende");
 }
@@ -240,16 +240,18 @@ SACRED_TEST_DATA(flow_session_seraphim) {
     check(monotone && s.progress() == 1.0f && steps >= 8,
           fmt("Laden in %d Schritten, Fortschritt steigt bis 1 (%.2f s)", steps + 1, load_s));
     const game::CellPos st = s.start_cell();
-    check(st.x == 3236 && st.y == 2511 && st.floor == 1, fmt("Seraphim an der Startzelle (%d, %d, %d)", st.x, st.y, st.floor));
+    check(st.x == 3236 && st.y == 2511 && st.floor == 1,
+          fmt("Seraphim an der Startzelle (%d, %d, %d)", st.x, st.y, st.floor));
     const game::Hero& hero = s.game().hero();
     check(hero.cell_x() == 3236 && hero.cell_y() == 2511 && hero.floor == 1, "Held steht an der Startzelle");
     check(s.hero_setup().model == "SERAPHIM", "Modell SERAPHIM aus Items.pak Satz 1: " + s.hero_setup().model);
     const game::HostStats& hs = s.host().stats();
-    std::printf("     Startskript: %zu Kreaturen, %zu Objekte (CreateNPC %llu ohne Lage %llu, CreateObj %llu ohne Lage "
-                "%llu, an den Helden %llu)\n",
-                s.start_creatures(), s.start_objects(), (unsigned long long)hs.npcs,
-                (unsigned long long)hs.npcs_unresolved, (unsigned long long)hs.objects,
-                (unsigned long long)hs.objects_unresolved, (unsigned long long)hs.objects_to_hero);
+    std::printf(
+        "     Startskript: %zu Kreaturen, %zu Objekte (CreateNPC %llu ohne Lage %llu, CreateObj %llu ohne Lage "
+        "%llu, an den Helden %llu)\n",
+        s.start_creatures(), s.start_objects(), (unsigned long long)hs.npcs, (unsigned long long)hs.npcs_unresolved,
+        (unsigned long long)hs.objects, (unsigned long long)hs.objects_unresolved,
+        (unsigned long long)hs.objects_to_hero);
     check(s.start_creatures() == 464, fmt("Startskript: 464 Kreaturen (%zu)", s.start_creatures()));
     check(s.start_objects() + hs.objects_to_hero == 2005,
           fmt("Startskript: 2.005 Objekte (%zu in der Welt, %llu an den Helden)", s.start_objects(),
@@ -259,7 +261,8 @@ SACRED_TEST_DATA(flow_session_seraphim) {
         auto it = hs.world_ops.find(132);
         const unsigned long long infoplayer = it == hs.world_ops.end() ? 0ull : (unsigned long long)it->second;
         const std::vector<int> films = s.host().take_movies();
-        std::printf("     InfoPlayer-Datensätze bis zum Spielstart: %llu, Filmaufträge: %zu\n", infoplayer, films.size());
+        std::printf("     InfoPlayer-Datensätze bis zum Spielstart: %llu, Filmaufträge: %zu\n", infoplayer,
+                    films.size());
         check(films == std::vector<int>{1},
               fmt("die Skripte bis zum Spielstart verlangen über InfoPlayer Modus 23 genau das Intro (MovieCue 1): %zu "
                   "Aufträge, erster %d",
@@ -267,14 +270,14 @@ SACRED_TEST_DATA(flow_session_seraphim) {
     }
     const game::RunnerStats& rs = s.sectors().stats();
     const game::Population& pop = s.population();
-    std::printf("     Sektoren um den Start: %llu Init, %llu Enter; Kreaturen Init %zu, Enter %zu, Füllung %zu; "
-                "Objekte Init %zu, Enter %zu; zusammen %zu Kreaturen, %zu Objekte\n",
-                (unsigned long long)rs.inits, (unsigned long long)rs.enters, pop.count(game::Origin::Init, true),
-                pop.count(game::Origin::Enter, true), pop.count(game::Origin::Fill, true),
-                pop.count(game::Origin::Init, false), pop.count(game::Origin::Enter, false), pop.living_creatures(),
-                pop.present_objects());
+    std::printf(
+        "     Sektoren um den Start: %llu Init, %llu Enter; Kreaturen Init %zu, Enter %zu, Füllung %zu; "
+        "Objekte Init %zu, Enter %zu; zusammen %zu Kreaturen, %zu Objekte\n",
+        (unsigned long long)rs.inits, (unsigned long long)rs.enters, pop.count(game::Origin::Init, true),
+        pop.count(game::Origin::Enter, true), pop.count(game::Origin::Fill, true), pop.count(game::Origin::Init, false),
+        pop.count(game::Origin::Enter, false), pop.living_creatures(), pop.present_objects());
     check(rs.enters == 9 && rs.inits == 9, fmt("Init und Enter der 3 x 3 Sektoren um 50,39 (%llu/%llu)",
-                                                (unsigned long long)rs.inits, (unsigned long long)rs.enters));
+                                               (unsigned long long)rs.inits, (unsigned long long)rs.enters));
     check(pop.count(game::Origin::Fill, true) > 0, "FillSector macht Kreaturen");
     // Hasen 516 und Varianten in den Füllungen um den Start (docs/re/spawning.md "The start of the Seraphim").
     std::map<int32_t, int> fill_types;
@@ -297,8 +300,10 @@ SACRED_TEST_DATA(flow_session_seraphim) {
     for (const game::Creature& c : pop.creatures()) {
         if (std::abs(c.cell_x() - 3236) > 96 || std::abs(c.cell_y() - 2511) > 96) continue;
         ++near_c;
-        if (models.find(s.types().get(c.type).model) >= 0) ++near_c_model;
-        else ++missing[s.types().get(c.type).model];
+        if (models.find(s.types().get(c.type).model) >= 0)
+            ++near_c_model;
+        else
+            ++missing[s.types().get(c.type).model];
     }
     int effects = 0;
     for (const game::WorldObject& o : pop.objects()) {
@@ -309,14 +314,17 @@ SACRED_TEST_DATA(flow_session_seraphim) {
             continue;
         }
         ++near_o;
-        if (models.find(s.types().get(o.type).model) >= 0) ++near_o_model;
-        else ++missing[s.types().get(o.type).model];
+        if (models.find(s.types().get(o.type).model) >= 0)
+            ++near_o_model;
+        else
+            ++missing[s.types().get(o.type).model];
     }
     // Texturen der Objektmodelle um den Start: jede in texture.pak (Archiv 0, das die Darstellung benutzt).
     {
         TextureArchive tex(vfs.require("PAK/texture.pak"));
         std::unique_ptr<TextureArchive> tex03;
-        if (!vfs.find("PAK/texture03.pak").empty()) tex03 = std::make_unique<TextureArchive>(vfs.find("PAK/texture03.pak"));
+        if (!vfs.find("PAK/texture03.pak").empty())
+            tex03 = std::make_unique<TextureArchive>(vfs.find("PAK/texture03.pak"));
         TextureLookup lookup;
         lookup.add_archive(&tex);
         if (tex03) lookup.add_archive(tex03.get());
@@ -337,19 +345,22 @@ SACRED_TEST_DATA(flow_session_seraphim) {
                 uint32_t idx = 0;
                 const bool ok = lookup.locate(t.name, &arch, &idx);
                 tx += fmt(" %s[%s]", t.name.c_str(), ok ? (arch == 0 ? "0" : "03") : "fehlt");
-                if (ok && arch == 0) ++textured;
-                else ++untextured;
+                if (ok && arch == 0)
+                    ++textured;
+                else
+                    ++untextured;
             }
             list += fmt("\n       %s (Typ %d, Kategorie %d):%s", m.c_str(), o.type, s.types().get(o.type).category,
                         tx.c_str());
         }
-        std::printf("     Objektmodelle um den Start, Texturen in texture.pak %d, anderswo oder fehlend %d:%s\n", textured,
-                    untextured, list.c_str());
+        std::printf("     Objektmodelle um den Start, Texturen in texture.pak %d, anderswo oder fehlend %d:%s\n",
+                    textured, untextured, list.c_str());
     }
     std::string miss;
     for (auto& kv : missing) miss += fmt(" %s:%d", kv.first.c_str(), kv.second);
-    std::printf("     um den Start: %d Kreaturen (%d mit Modell), %d Objekte (%d mit Modell), %d Effekte; ohne Modell:%s\n",
-                near_c, near_c_model, near_o, near_o_model, effects, miss.c_str());
+    std::printf(
+        "     um den Start: %d Kreaturen (%d mit Modell), %d Objekte (%d mit Modell), %d Effekte; ohne Modell:%s\n",
+        near_c, near_c_model, near_o, near_o_model, effects, miss.c_str());
     check(near_c > 0 && near_c_model == near_c, "alle Kreaturen um den Start haben ein Modell");
     check(near_o > 0 && near_o_model == near_o, "alle Objekte um den Start außer Effekten haben ein Modell");
     // Laufen lassen: Kreaturen bewegen sich, der Novize läuft seinen Skriptweg (QIS_OnEnter1).
@@ -372,7 +383,8 @@ SACRED_TEST_DATA(flow_session_seraphim) {
     std::printf("     60 s Spielzeit: %d Kreaturen bewegt, %llu Wege, %llu verworfen, %llu Takte\n", moved,
                 (unsigned long long)bs.walks, (unsigned long long)bs.blocked, (unsigned long long)bs.ticks);
     check(moved > 0, fmt("Kreaturen laufen umher (%d bewegt in 60 s)", moved));
-    check(bs.ticks >= 590 && bs.ticks <= 600, fmt("Takt der Welt 0,1 s (%llu Takte in 60 s)", (unsigned long long)bs.ticks));
+    check(bs.ticks >= 590 && bs.ticks <= 600,
+          fmt("Takt der Welt 0,1 s (%llu Takte in 60 s)", (unsigned long long)bs.ticks));
     const game::Creature* novice = nullptr;
     for (const game::Creature& c : s.population().creatures())
         if (c.id == novice_id) novice = &c;
@@ -452,16 +464,17 @@ SACRED_TEST_DATA(flow_scene_actors) {
     // Budget: alte Modelle werden freigegeben, junge bleiben.
     scene::ActorModels small(models, 1u << 20);
     int loaded = 0;
-    for (const char* m : {"SERAPHIM", "RABBIT", "SOLDIER", "CITIZEN_MAL", "chest2", "Barrel"}) loaded += small.preload(m, 0) ? 1 : 0;
+    for (const char* m : {"SERAPHIM", "RABBIT", "SOLDIER", "CITIZEN_MAL", "chest2", "Barrel"})
+        loaded += small.preload(m, 0) ? 1 : 0;
     const size_t before = small.stats().bytes;
     small.begin_frame(3.0);
     const uint64_t kept_young = small.stats().evictions;
     small.begin_frame(10.0);
-    check(loaded == 6 && before > (1u << 20) && kept_young == 0 && small.stats().evictions > 0 &&
-              small.stats().bytes <= (1u << 20),
-          fmt("Budget 1 MB: %d Modelle (%.1f MB) geladen, nach 3 s keines frei, nach 10 s %llu frei, %.2f MB übrig",
-              loaded, before / 1048576.0, (unsigned long long)small.stats().evictions,
-              small.stats().bytes / 1048576.0));
+    check(
+        loaded == 6 && before > (1u << 20) && kept_young == 0 && small.stats().evictions > 0 &&
+            small.stats().bytes <= (1u << 20),
+        fmt("Budget 1 MB: %d Modelle (%.1f MB) geladen, nach 3 s keines frei, nach 10 s %llu frei, %.2f MB übrig",
+            loaded, before / 1048576.0, (unsigned long long)small.stats().evictions, small.stats().bytes / 1048576.0));
 }
 
 SACRED_TEST_DATA(flow_classes_start) {

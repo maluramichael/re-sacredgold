@@ -78,8 +78,8 @@ bool combo_popup(Ui& ui, int id, const RectF& bar, const std::vector<std::string
 
 // Leuchtende Textzeile des Hauptmenüs (Carolingia, golden, Kontur), Trefferfläche hit.
 struct MenuItemLook {
-    float alpha = 1;       // Einblenden
-    bool lit = false;      // unter der Maus oder per Tastatur gewählt
+    float alpha = 1;   // Einblenden
+    bool lit = false;  // unter der Maus oder per Tastatur gewählt
     bool enabled = true;
 };
 void draw_menu_item(Ui& ui, const std::string& text, float center_x, float center_y, const MenuItemLook& look,

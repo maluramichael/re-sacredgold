@@ -23,7 +23,9 @@ using sacred::test::check;
 
 namespace {
 
-std::string heroes_dir(const std::string& game_dir) { return path_join(game_dir, "__support/save/save"); }
+std::string heroes_dir(const std::string& game_dir) {
+    return path_join(game_dir, "__support/save/save");
+}
 
 // Ein Klick (Druck in einem Bild, Loslassen im nächsten) auf die Mitte eines virtuellen Rechtecks, 1024x768.
 void click(Frontend& fe, const RectF& v) {
@@ -142,8 +144,8 @@ SACRED_TEST_DATA(hero_save_gog_files) {
     for (int i = 0; i < 2; ++i) {
         const HeroSave& h = saves[size_t(i)];
         const Want& w = want[i];
-        const int worn = int(std::count_if(h.summary.equipment.begin(), h.summary.equipment.end(),
-                                           [](uint32_t t) { return t != 0; }));
+        const int worn = int(
+            std::count_if(h.summary.equipment.begin(), h.summary.equipment.end(), [](uint32_t t) { return t != 0; }));
         check(h.slot == w.slot && h.summary.hero_class == w.cls && h.summary.level == 29 && h.summary.name == w.name,
               std::string(w.name) + ": Platz, Klasse, Stufe 29 und Name aus der Übersicht");
         check(worn == w.worn && hero_save_difficulties(h.summary) == 2,
@@ -190,7 +192,8 @@ SACRED_TEST_DATA(hero_save_gog_files) {
         std::string detail;
         bool same = true;
         for (int a = 0; a < 6; ++a) {
-            detail += " " + std::to_string(c.block().attributes[size_t(a)]) + "/" + std::to_string(t.stats.attributes[a]);
+            detail +=
+                " " + std::to_string(c.block().attributes[size_t(a)]) + "/" + std::to_string(t.stats.attributes[a]);
             same = same && c.block().attributes[size_t(a)] == t.stats.attributes[a];
         }
         check(same, std::string(w.name) + ": Attribute wie vom Original gerechnet (Engine/Datei):" + detail);

@@ -3,9 +3,9 @@
 // Verdeckung des Helden, Bild über den Renderer gegen die Software-Darstellung von engine/world und
 // Direct3D 9 gegen Software. Zahlen und Herkunft in docs/module-game.md.
 #include <algorithm>
-#include <cstdarg>
 #include <chrono>
 #include <cmath>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -108,8 +108,8 @@ scene::SceneObject hero_object(HeroFixture& h, game::Terrain& t, const game::Vie
 
 // Bild eines Ausschnitts über die Szene in einen Renderer.
 Image render_scene(Renderer& r, const WorldData& world, game::SectorStore& store, const game::View& view,
-                   const std::vector<scene::SceneObject>& objects,
-                   scene::TexturePages* pages_in = nullptr, bool statics = true) {
+                   const std::vector<scene::SceneObject>& objects, scene::TexturePages* pages_in = nullptr,
+                   bool statics = true) {
     std::unique_ptr<scene::TexturePages> own;
     scene::TexturePages* pages = pages_in;
     if (!pages) {
@@ -213,8 +213,10 @@ SACRED_TEST_DATA(game_terrain) {
     int walk = 0, mass = 0, wall = 0;
     for (const Cell& c : s->ls.sector.cells) {
         const int nib = c.ground & 15;
-        if (nib == 1) ++mass;
-        else if (nib == 2) ++wall;
+        if (nib == 1)
+            ++mass;
+        else if (nib == 2)
+            ++wall;
         if (game::Terrain::cell_walkable(&c)) ++walk;
     }
     check(walk > 2000 && walk < 4000 && mass > 100 && wall > 50,
@@ -390,10 +392,11 @@ SACRED_TEST_DATA(game_streaming) {
         worst_size = (std::max)(worst_size, store.size());
         worst_bytes = (std::max)(worst_bytes, store.bytes());
     }
-    check(worst_size <= 24 && store.evicted() > 50,
-          fmt("40 Sektoren durchquert: höchstens %zu Sektoren geladen (Grenze 24), %llu freigegeben, %.1f MB höchstens, "
-              "%.2f s",
-              worst_size, static_cast<unsigned long long>(store.evicted()), worst_bytes / 1048576.0, seconds_since(t0)));
+    check(
+        worst_size <= 24 && store.evicted() > 50,
+        fmt("40 Sektoren durchquert: höchstens %zu Sektoren geladen (Grenze 24), %llu freigegeben, %.1f MB höchstens, "
+            "%.2f s",
+            worst_size, static_cast<unsigned long long>(store.evicted()), worst_bytes / 1048576.0, seconds_since(t0)));
     check(worst_bytes < 24u * 2u * 1048576u, "Speicher der Sektoren bleibt unter 48 MB");
     // Hintergrundfaden: Sektoren und Texturen kommen an.
     scene::Streamer st(vfs);
@@ -558,8 +561,8 @@ SACRED_TEST_DATA(game_occlusion) {
     };
     int total = 0;
     const double open = visible(game::CellPos{3237, 2527, 0}, &total);
-    check(total > 500 && open > 0.95, fmt("freier Platz (3237, 2527): %.0f %% von %d Heldenpixeln sichtbar",
-                                          open * 100, total));
+    check(total > 500 && open > 0.95,
+          fmt("freier Platz (3237, 2527): %.0f %% von %d Heldenpixeln sichtbar", open * 100, total));
     // Kandidaten: begehbare Bodenzellen, hinter denen (größeres cx + cy) ein Haus oder Baum steht.
     game::CellPos found{0, 0, 0};
     double best = 1;

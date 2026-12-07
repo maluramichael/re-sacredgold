@@ -23,7 +23,8 @@ void RenderTarget::clear_gradient(uint32_t top, uint32_t bottom) {
             const float a = float((top >> sh) & 255), b = float((bottom >> sh) & 255);
             c |= uint32_t(a + (b - a) * f + 0.5f) << sh;
         }
-        std::fill(color.pixels.begin() + ptrdiff_t(y) * color.width, color.pixels.begin() + ptrdiff_t(y + 1) * color.width, c);
+        std::fill(color.pixels.begin() + ptrdiff_t(y) * color.width,
+                  color.pixels.begin() + ptrdiff_t(y + 1) * color.width, c);
     }
     std::fill(depth.begin(), depth.end(), 0.0f);
 }
@@ -62,7 +63,9 @@ uint32_t sample(const Image& img, float u, float v, bool bilinear) {
 
 }  // namespace
 
-uint32_t sample_wrapped(const Image& img, float u, float v) { return sample(img, u, v, true); }
+uint32_t sample_wrapped(const Image& img, float u, float v) {
+    return sample(img, u, v, true);
+}
 
 namespace {
 

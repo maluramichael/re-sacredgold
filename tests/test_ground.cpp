@@ -32,8 +32,12 @@ std::string fmt(const char* f, ...) {
     return buf;
 }
 
-float largest(Vec3 v) { return (std::fmax)(std::fabs(v.x), (std::fmax)(std::fabs(v.y), std::fabs(v.z))); }
-bool same(Vec3 a, Vec3 b) { return a.x == b.x && a.y == b.y && a.z == b.z; }
+float largest(Vec3 v) {
+    return (std::fmax)(std::fabs(v.x), (std::fmax)(std::fabs(v.y), std::fabs(v.z)));
+}
+bool same(Vec3 a, Vec3 b) {
+    return a.x == b.x && a.y == b.y && a.z == b.z;
+}
 
 interact::LootItem loot_item(uint32_t type, int gold = 0) {
     interact::LootItem li;
@@ -54,7 +58,8 @@ SACRED_TEST(ground_pose_rules) {
     rules::Random a(7), b(7), c(7), d(7);
     const Vec3 flown = thrown_rest_angles(1724, 0, a), again = thrown_rest_angles(1724, 0, b);
     const Vec3 raised = thrown_rest_angles(1724, 10, c), gold = thrown_rest_angles(5132, 0, d);
-    check(same(flown, again) && largest(flown) > 1.0f, fmt("gleicher Wurf, gleiche Lage (%.2f %.2f %.2f)", flown.x, flown.y, flown.z));
+    check(same(flown, again) && largest(flown) > 1.0f,
+          fmt("gleicher Wurf, gleiche Lage (%.2f %.2f %.2f)", flown.x, flown.y, flown.z));
     check(largest(raised) <= 0.101f, "auf erhöhtem Boden fast ungedreht");
     check(largest(gold) == 0, "Gold bleibt aufrecht");
 }
@@ -107,7 +112,8 @@ SACRED_TEST_DATA(ground_items_world) {
         for (size_t i = 0; i < after.pixels.size(); ++i) diff += after.pixels[i] != before.pixels[i] ? 1 : 0;
         const uint32_t id = in.ground_items().size() == had + 1 ? in.ground_items().back().object : 0;
         bool framed = false;
-        for (const scene::ActorHit& hit : actors.hits()) framed = framed || (hit.kind == scene::ActorHit::Object && hit.id == id);
+        for (const scene::ActorHit& hit : actors.hits())
+            framed = framed || (hit.kind == scene::ActorHit::Object && hit.id == id);
         const game::WorldObject* o = nullptr;
         for (const game::WorldObject& w : s.population().objects())
             if (w.id == id) o = &w;
@@ -140,8 +146,10 @@ SACRED_TEST_DATA(ground_items_world) {
     for (const interact::GroundItem& g : in.ground_items())
         for (const game::WorldObject& o : s.population().objects())
             if (o.id == g.object) {
-                if (g.item.type == 5132) gold_upright = largest(o.tilt) == 0;
-                else tilted = tilted || largest(o.tilt) > 0;
+                if (g.item.type == 5132)
+                    gold_upright = largest(o.tilt) == 0;
+                else
+                    tilted = tilted || largest(o.tilt) > 0;
             }
     check(gold_upright && tilted, fmt("Bodenhöhe %.1f: Gold ungedreht, die übrigen gedreht", ground));
 

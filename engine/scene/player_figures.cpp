@@ -12,8 +12,7 @@ constexpr double kHeadUnits = 92.0;
 
 }  // namespace
 
-void hero_head_point(game::GameSession& s, const game::View& v, double x, double y, int floor, double* sx,
-                     double* sy) {
+void hero_head_point(game::GameSession& s, const game::View& v, double x, double y, int floor, double* sx, double* sy) {
     const double fx = game::units_to_px_x(x, y), fy = game::units_to_px_y(x, y);
     const double h = s.terrain().stand_height(x, y, floor) + kHeadUnits;
     *sx = v.screen_x(fx);

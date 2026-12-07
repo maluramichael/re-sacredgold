@@ -42,15 +42,15 @@ struct StatsView {
     std::string name;
     int level = 1;
     uint32_t experience = 0;
-    uint32_t next_level = 0;      // X(L), Erfahrung am Ende der Stufe
-    uint32_t to_next = 0;         // X(L) - Erfahrung
-    float level_share = 0;        // Anteil der Stufe (Erfahrungsbalken)
+    uint32_t next_level = 0;  // X(L), Erfahrung am Ende der Stufe
+    uint32_t to_next = 0;     // X(L) - Erfahrung
+    float level_share = 0;    // Anteil der Stufe (Erfahrungsbalken)
     int health = 0, max_health = 0;
-    int attack = 0, defense = 0;  // abgeschnitten
+    int attack = 0, defense = 0;         // abgeschnitten
     int damage_min = 0, damage_max = 0;  // Summe der Arten, gerundet
-    int resist_sum = 0;           // Summe floor(r + 0,5)
-    std::array<int, 4> resist{};  // je Art gerundet
-    std::array<int, 4> damage_share{};  // Alpha 0..255 der Symbole (Anteil am größten)
+    int resist_sum = 0;                  // Summe floor(r + 0,5)
+    std::array<int, 4> resist{};         // je Art gerundet
+    std::array<int, 4> damage_share{};   // Alpha 0..255 der Symbole (Anteil am größten)
     uint32_t gold = 0;
     std::array<int, 6> attributes{};
     std::array<bool, 6> raised{};  // durch Gegenstände erhöht (blau)

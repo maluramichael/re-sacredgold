@@ -141,8 +141,9 @@ void NetHost::handle_master(const Datagram& d, double now) {
         seen_.ip = m.seen_ip;
         seen_.port = m.seen_port;
         next_register_ = now + refresh_;
-        if (first) event(NetEvent::Kind::MasterRegistered, 0, "", std::to_string(m.id) + " (gesehen als " +
-                                                                      seen_.to_string() + ")");
+        if (first)
+            event(NetEvent::Kind::MasterRegistered, 0, "",
+                  std::to_string(m.id) + " (gesehen als " + seen_.to_string() + ")");
     } else if (h.type == MasterMsg::Introduce) {
         uint32_t id = 0, ip = 0;
         uint16_t port = 0;
@@ -162,9 +163,12 @@ void NetHost::handle_master(const Datagram& d, double now) {
 void NetHost::handle_hello(const NetAddress& from, const HelloMsg& m, double now) {
     RefuseMsg refuse;
     refuse.nonce = m.nonce;
-    if (m.engine_version != me_.engine_version) refuse.reason = RefuseReason::Version;
-    else if (m.mod_hash != me_.mod_hash) refuse.reason = RefuseReason::Mods;
-    else refuse.reason = RefuseReason(0);
+    if (m.engine_version != me_.engine_version)
+        refuse.reason = RefuseReason::Version;
+    else if (m.mod_hash != me_.mod_hash)
+        refuse.reason = RefuseReason::Mods;
+    else
+        refuse.reason = RefuseReason(0);
     if (refuse.reason != RefuseReason(0)) {
         send_raw(from, MsgType::Refuse, 0, encode_refuse(refuse));
         return;
@@ -300,27 +304,28 @@ void NetHost::drop_client(size_t index, LeaveReason why, double now) {
 void NetHost::handle_delivered(Client& c, const Delivered& msg, double now) {
     PacketReader r(msg.body);
     switch (msg.type) {
-    case MsgType::OwnState: {
-        uint32_t t = 0;
-        HeroNetState s;
-        if (!decode_own_state(r, &t, &s) || !hero_state_sane(s)) return;
-        c.latest = s;
-        c.has_latest = true;
-        if (RemotePlayer* p = player(c.id)) {
-            p->states.push(t, s, now);
-            p->has_state = true;
+        case MsgType::OwnState: {
+            uint32_t t = 0;
+            HeroNetState s;
+            if (!decode_own_state(r, &t, &s) || !hero_state_sane(s)) return;
+            c.latest = s;
+            c.has_latest = true;
+            if (RemotePlayer* p = player(c.id)) {
+                p->states.push(t, s, now);
+                p->has_state = true;
+            }
+            return;
         }
-        return;
-    }
-    case MsgType::Chat: {
-        ChatMsg m;
-        if (!decode_chat(r, &m) || !c.chat.take(now)) return;
-        m.from = c.id;
-        broadcast_reliable(MsgType::Chat, encode_chat(m), c.id);
-        event(NetEvent::Kind::Chat, c.id, c.name, m.text);
-        return;
-    }
-    default: return;
+        case MsgType::Chat: {
+            ChatMsg m;
+            if (!decode_chat(r, &m) || !c.chat.take(now)) return;
+            m.from = c.id;
+            broadcast_reliable(MsgType::Chat, encode_chat(m), c.id);
+            event(NetEvent::Kind::Chat, c.id, c.name, m.text);
+            return;
+        }
+        default:
+            return;
     }
 }
 
@@ -370,14 +375,17 @@ void NetHost::update(double now) {
     int budget = 512;
     while (budget-- > 0 && t_.receive(&d)) {
         if (d.data.size() > kMaxDatagram) continue;
-        if (is_master_packet(d.data.data(), d.data.size())) handle_master(d, now);
-        else if (is_game_packet(d.data.data(), d.data.size())) handle_game(d, now);
+        if (is_master_packet(d.data.data(), d.data.size()))
+            handle_master(d, now);
+        else if (is_game_packet(d.data.data(), d.data.size()))
+            handle_game(d, now);
     }
     // Zeitüberschreitung
     for (size_t i = clients_.size(); i-- > 0;)
         if (clients_[i]->conn.timed_out(now)) drop_client(i, LeaveReason::Timeout, now);
-    reserved_.erase(std::remove_if(reserved_.begin(), reserved_.end(), [&](const Reserved& r) { return now > r.until; }),
-                    reserved_.end());
+    reserved_.erase(
+        std::remove_if(reserved_.begin(), reserved_.end(), [&](const Reserved& r) { return now > r.until; }),
+        reserved_.end());
     // Lagen an alle: jeder bekommt alle anderen (Host und Spieler), nicht sich selbst.
     std::vector<std::vector<uint8_t>> out;
     if (now - last_states_ >= send_interval) {
@@ -438,12 +446,18 @@ NetClient::NetClient(DatagramTransport& t, const NetAddress& host, const NetIden
 
 const char* NetClient::state_text() const {
     switch (state_) {
-    case State::Connecting: return "verbinde";
-    case State::Connected: return "verbunden";
-    case State::Reconnecting: return "verbinde neu";
-    case State::Refused: return "abgewiesen";
-    case State::Failed: return "fehlgeschlagen";
-    case State::Closed: return "getrennt";
+        case State::Connecting:
+            return "verbinde";
+        case State::Connected:
+            return "verbunden";
+        case State::Reconnecting:
+            return "verbinde neu";
+        case State::Refused:
+            return "abgewiesen";
+        case State::Failed:
+            return "fehlgeschlagen";
+        case State::Closed:
+            return "getrennt";
     }
     return "?";
 }
@@ -502,53 +516,55 @@ void NetClient::send_hello(double now) {
 void NetClient::handle_delivered(const Delivered& msg, double now) {
     PacketReader r(msg.body);
     switch (msg.type) {
-    case MsgType::PlayerJoined: {
-        PlayerInfoMsg m;
-        if (!decode_player_info(r, &m) || m.id == id_) return;
-        RemotePlayer* p = player(m.id);
-        if (!p) {
-            players_.push_back(RemotePlayer());
-            p = &players_.back();
-        }
-        p->id = m.id;
-        p->hero_class = m.hero_class;
-        p->name = m.name;
-        event(NetEvent::Kind::Joined, m.id, m.name, "");
-        return;
-    }
-    case MsgType::PlayerLeft: {
-        const uint8_t id = r.u8();
-        const uint8_t why = r.u8();
-        if (!r.ok()) return;
-        std::string name;
-        if (RemotePlayer* p = player(id)) name = p->name;
-        players_.erase(std::remove_if(players_.begin(), players_.end(), [&](const RemotePlayer& p) { return p.id == id; }),
-                       players_.end());
-        event(NetEvent::Kind::Left, id, name, leave_reason_text(LeaveReason(why)));
-        return;
-    }
-    case MsgType::PlayerStates: {
-        uint32_t t = 0;
-        std::vector<PlayerStateEntry> list;
-        if (!decode_player_states(r, &t, &list)) return;
-        for (const PlayerStateEntry& e : list) {
-            if (e.id == id_ || !hero_state_sane(e.state)) continue;
-            if (RemotePlayer* p = player(e.id)) {
-                p->states.push(t, e.state, now);
-                p->has_state = true;
+        case MsgType::PlayerJoined: {
+            PlayerInfoMsg m;
+            if (!decode_player_info(r, &m) || m.id == id_) return;
+            RemotePlayer* p = player(m.id);
+            if (!p) {
+                players_.push_back(RemotePlayer());
+                p = &players_.back();
             }
+            p->id = m.id;
+            p->hero_class = m.hero_class;
+            p->name = m.name;
+            event(NetEvent::Kind::Joined, m.id, m.name, "");
+            return;
         }
-        return;
-    }
-    case MsgType::Chat: {
-        ChatMsg m;
-        if (!decode_chat(r, &m)) return;
-        std::string name;
-        if (RemotePlayer* p = player(m.from)) name = p->name;
-        event(NetEvent::Kind::Chat, m.from, name, m.text);
-        return;
-    }
-    default: return;
+        case MsgType::PlayerLeft: {
+            const uint8_t id = r.u8();
+            const uint8_t why = r.u8();
+            if (!r.ok()) return;
+            std::string name;
+            if (RemotePlayer* p = player(id)) name = p->name;
+            players_.erase(
+                std::remove_if(players_.begin(), players_.end(), [&](const RemotePlayer& p) { return p.id == id; }),
+                players_.end());
+            event(NetEvent::Kind::Left, id, name, leave_reason_text(LeaveReason(why)));
+            return;
+        }
+        case MsgType::PlayerStates: {
+            uint32_t t = 0;
+            std::vector<PlayerStateEntry> list;
+            if (!decode_player_states(r, &t, &list)) return;
+            for (const PlayerStateEntry& e : list) {
+                if (e.id == id_ || !hero_state_sane(e.state)) continue;
+                if (RemotePlayer* p = player(e.id)) {
+                    p->states.push(t, e.state, now);
+                    p->has_state = true;
+                }
+            }
+            return;
+        }
+        case MsgType::Chat: {
+            ChatMsg m;
+            if (!decode_chat(r, &m)) return;
+            std::string name;
+            if (RemotePlayer* p = player(m.from)) name = p->name;
+            event(NetEvent::Kind::Chat, m.from, name, m.text);
+            return;
+        }
+        default:
+            return;
     }
 }
 
@@ -597,34 +613,35 @@ void NetClient::update(double now) {
     }
     std::vector<std::vector<uint8_t>> out;
     switch (state_) {
-    case State::Connecting:
-    case State::Reconnecting: {
-        const double limit = state_ == State::Connecting ? connect_timeout : reconnect_window;
-        if (now - phase_start_ > limit) {
-            fail(state_ == State::Connecting ? "Host " + host_.to_string() + " antwortet nicht"
-                                             : "Verbindung zum Host verloren");
+        case State::Connecting:
+        case State::Reconnecting: {
+            const double limit = state_ == State::Connecting ? connect_timeout : reconnect_window;
+            if (now - phase_start_ > limit) {
+                fail(state_ == State::Connecting ? "Host " + host_.to_string() + " antwortet nicht"
+                                                 : "Verbindung zum Host verloren");
+                return;
+            }
+            if (now - last_hello_ >= hello_interval) send_hello(now);
             return;
         }
-        if (now - last_hello_ >= hello_interval) send_hello(now);
-        return;
-    }
-    case State::Connected:
-        if (conn_.timed_out(now)) {
-            state_ = State::Reconnecting;
-            phase_start_ = now;
-            nonce_ = rng_.nonzero();
-            event(NetEvent::Kind::ConnectionLost, 0, "", "Zeitüberschreitung, verbinde neu");
-            send_hello(now);
+        case State::Connected:
+            if (conn_.timed_out(now)) {
+                state_ = State::Reconnecting;
+                phase_start_ = now;
+                nonce_ = rng_.nonzero();
+                event(NetEvent::Kind::ConnectionLost, 0, "", "Zeitüberschreitung, verbinde neu");
+                send_hello(now);
+                return;
+            }
+            if (have_local_ && now - last_states_ >= send_interval) {
+                last_states_ = now;
+                conn_.send_unreliable(MsgType::OwnState, encode_own_state(ms_since(now, start_), local_), now, &out);
+            }
+            conn_.poll(now, &out);
+            for (const auto& p : out) t_.send(host_, p);
             return;
-        }
-        if (have_local_ && now - last_states_ >= send_interval) {
-            last_states_ = now;
-            conn_.send_unreliable(MsgType::OwnState, encode_own_state(ms_since(now, start_), local_), now, &out);
-        }
-        conn_.poll(now, &out);
-        for (const auto& p : out) t_.send(host_, p);
-        return;
-    default: return;
+        default:
+            return;
     }
 }
 

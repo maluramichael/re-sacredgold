@@ -16,17 +16,24 @@ constexpr int kShield = 13;  // Kategorie
 uint32_t class_default_item(uint32_t hero_class, int slot) {
     if (slot == 0) {
         switch (hero_class) {
-        case 1: return 4007;  // Seraphim: Haar
-        case 3: return 3219;  // Kampfmagier: Kapuze
-        case 6: return 4028;  // Vampirin: Haar
-        case 8: return 3018;  // Zwerg: Schutzbrille
-        default: return 0;
+            case 1:
+                return 4007;  // Seraphim: Haar
+            case 3:
+                return 3219;  // Kampfmagier: Kapuze
+            case 6:
+                return 4028;  // Vampirin: Haar
+            case 8:
+                return 3018;  // Zwerg: Schutzbrille
+            default:
+                return 0;
         }
     }
     return slot == 2 && hero_class == 2 ? 4054 : 0;  // Gladiator: Rock mit Gürtel
 }
 
-bool outfit_slot_shown(int slot) { return slot >= 0 && slot <= kBack && !(slot >= 8 && slot <= 11); }
+bool outfit_slot_shown(int slot) {
+    return slot >= 0 && slot <= kBack && !(slot >= 8 && slot <= 11);
+}
 
 Mounting mounting_for(int slot, uint32_t type, int category) {
     Mounting m;
@@ -37,8 +44,10 @@ Mounting mounting_for(int slot, uint32_t type, int category) {
         m.host_bones = {"Bone_weapon_01", "Bip01 R Hand"};
     } else if (slot == kLeftHand) {
         m.socket = "Bone_weapon_02";
-        if (category == kShield) m.host_bones = {"Shildbone", "Bip01 L Forearm", "Bip01 L ForeArm"};
-        else m.host_bones = {"Bone_weapon_02", "Bip01 L Hand"};
+        if (category == kShield)
+            m.host_bones = {"Shildbone", "Bip01 L Forearm", "Bip01 L ForeArm"};
+        else
+            m.host_bones = {"Bone_weapon_02", "Bip01 L Hand"};
     } else if (slot == kBack) {
         m.socket = "Bone_spine";
         m.host_bones = {"Bip01 Spine2"};

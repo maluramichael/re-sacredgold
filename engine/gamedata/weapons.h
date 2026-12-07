@@ -28,26 +28,26 @@ namespace sacred {
 struct ItemValues {
     static constexpr size_t kSize = 130;
 
-    uint32_t type = 0;             // +0x00 Item-Typ (Platz in Items.pak)
-    uint32_t flags = 0;            // +0x04 Bits 0-5, 22, 23 Heldenklassen; 8-15 Vorlagenwort 38; 16-19 Qualität
-    uint32_t price = 0;            // +0x08
-    uint8_t sockets[8] = {};       // +0x0C acht Sockel
-    uint8_t required_level = 0;    // +0x14 verlangte Stufe (OpenSacred §6.2 "+0x94")
-    uint8_t required[4] = {};      // +0x15..+0x18 verlangte Attribute (Aytackydln: Stärke, Geschick, Charisma, Widerstand)
-    uint8_t level = 0;             // +0x19 eigene Stufe
-    uint8_t skill = 0;             // +0x1A verlangte Fertigkeit
-    uint8_t skill_level = 0;       // +0x1B deren Stufe
-    uint16_t damage_min[4] = {};   // +0x1C physisch, Feuer, Magie, Gift
-    uint16_t damage_max[4] = {};   // +0x24
-    int16_t attack = 0;            // +0x2C Angriffswert A
-    int16_t defense = 0;           // +0x2E Verteidigungswert D
-    int16_t value_30 = 0;          // +0x30 bei Aytackydln "BW", Bedeutung offen
-    int16_t resist[4] = {};        // +0x32 vier Widerstände
+    uint32_t type = 0;           // +0x00 Item-Typ (Platz in Items.pak)
+    uint32_t flags = 0;          // +0x04 Bits 0-5, 22, 23 Heldenklassen; 8-15 Vorlagenwort 38; 16-19 Qualität
+    uint32_t price = 0;          // +0x08
+    uint8_t sockets[8] = {};     // +0x0C acht Sockel
+    uint8_t required_level = 0;  // +0x14 verlangte Stufe (OpenSacred §6.2 "+0x94")
+    uint8_t required[4] = {};  // +0x15..+0x18 verlangte Attribute (Aytackydln: Stärke, Geschick, Charisma, Widerstand)
+    uint8_t level = 0;         // +0x19 eigene Stufe
+    uint8_t skill = 0;         // +0x1A verlangte Fertigkeit
+    uint8_t skill_level = 0;   // +0x1B deren Stufe
+    uint16_t damage_min[4] = {};       // +0x1C physisch, Feuer, Magie, Gift
+    uint16_t damage_max[4] = {};       // +0x24
+    int16_t attack = 0;                // +0x2C Angriffswert A
+    int16_t defense = 0;               // +0x2E Verteidigungswert D
+    int16_t value_30 = 0;              // +0x30 bei Aytackydln "BW", Bedeutung offen
+    int16_t resist[4] = {};            // +0x32 vier Widerstände
     uint16_t bonus_condition[8] = {};  // +0x3A Bedingung je Bonusplatz
     uint32_t bonus_effect[8] = {};     // +0x4A Effekt (untere 16 Bit), Byte 2 skalierendes Attribut
     int16_t bonus_value[8] = {};       // +0x6A Wert
-    uint8_t legacy[7] = {};        // +0x7A Aytackydln "minOld[7]", in 2.28 offen
-    uint8_t smith_level = 0;       // +0x81 Aytackydln "BlacksmithLevel"
+    uint8_t legacy[7] = {};            // +0x7A Aytackydln "minOld[7]", in 2.28 offen
+    uint8_t smith_level = 0;           // +0x81 Aytackydln "BlacksmithLevel"
 
     static ItemValues parse(ByteView v);  // v.size >= kSize
 };
@@ -56,18 +56,18 @@ struct WeaponRecord {
     static constexpr size_t kSize = 258;
     static constexpr size_t kReserveSize = 64;
 
-    float preview_scale = 0;          // +0x00 Aytackydln: Vorschau im Inventar
-    float preview_rotation[3] = {};   // +0x04
-    float preview_offset[3] = {};     // +0x10
-    uint8_t width = 0;                // +0x1C Zellen im Inventar (1..4)
-    uint8_t height = 0;               // +0x1D (1..5)
-    uint8_t weapon_kind = 0;          // +0x1E Waffenart, wählt die Bewegungen (OpenSacred §6.2)
-    uint8_t event_sets[4] = {};       // +0x1F..+0x22 Aytackydln: Treffer-, Parade-, Fehl-, "Lol"-Satz
-    uint8_t set_number = 0;           // +0x23 Setnummer (schreibt der Client beim Laden von sets.bin, OpenSacred)
-    uint32_t parent = 0;              // +0x24 Elterntyp für die Vererbung (items.h), 0 keiner
-    std::string name;                 // +0x28 interner Name, Latin-1, bis 64 Byte (belegt: höchstens 48 Zeichen)
-    uint32_t slot_default[6] = {};    // +0x68 Aytackydln "slotDefault[6]", in 2.28 überall 0
-    ItemValues values;                // +0x80..+0x101
+    float preview_scale = 0;         // +0x00 Aytackydln: Vorschau im Inventar
+    float preview_rotation[3] = {};  // +0x04
+    float preview_offset[3] = {};    // +0x10
+    uint8_t width = 0;               // +0x1C Zellen im Inventar (1..4)
+    uint8_t height = 0;              // +0x1D (1..5)
+    uint8_t weapon_kind = 0;         // +0x1E Waffenart, wählt die Bewegungen (OpenSacred §6.2)
+    uint8_t event_sets[4] = {};      // +0x1F..+0x22 Aytackydln: Treffer-, Parade-, Fehl-, "Lol"-Satz
+    uint8_t set_number = 0;          // +0x23 Setnummer (schreibt der Client beim Laden von sets.bin, OpenSacred)
+    uint32_t parent = 0;             // +0x24 Elterntyp für die Vererbung (items.h), 0 keiner
+    std::string name;                // +0x28 interner Name, Latin-1, bis 64 Byte (belegt: höchstens 48 Zeichen)
+    uint32_t slot_default[6] = {};   // +0x68 Aytackydln "slotDefault[6]", in 2.28 überall 0
+    ItemValues values;               // +0x80..+0x101
 
     std::array<uint8_t, kSize> raw{};
     std::array<uint8_t, kReserveSize> reserve{};

@@ -1,11 +1,12 @@
 // re-sacredgold-setup.exe: installiert re-sacredgold für Tester ohne Build-Umgebung (docs/installer.md).
 //   re-sacredgold-setup.exe                         Fenster: Sacred-Gold-Ordner wählen, Installieren, Deinstallieren
-//   re-sacredgold-setup.exe /S /game <ordner> [/desktop] [/force]   still installieren (/force: auch unbekannte Fassung)
-//   re-sacredgold-setup.exe /S /uninstall           still deinstallieren
+//   re-sacredgold-setup.exe /S /game <ordner> [/desktop] [/force]   still installieren (/force: auch unbekannte
+//   Fassung) re-sacredgold-setup.exe /S /uninstall           still deinstallieren
 // Exitcodes still: 0 ok, 1 Fehler, 2 unbekannte Fassung ohne /force, 3 keine Spieldaten im Ordner.
 // Installiert wird nur für den angemeldeten Benutzer nach %LOCALAPPDATA%\Programs\re-sacredgold, ohne Adminrechte:
-// re-sacredgold.exe schreibt sacred.log (später Einstellungen und saves\) neben sich, das muss beschreibbar sein. Der Ordner des
-// Spiels wird nur gelesen, er darf auch unter Program Files liegen. Protokoll: %TEMP%\re-sacredgold-setup.log.
+// re-sacredgold.exe schreibt sacred.log (später Einstellungen und saves\) neben sich, das muss beschreibbar sein. Der
+// Ordner des Spiels wird nur gelesen, er darf auch unter Program Files liegen. Protokoll:
+// %TEMP%\re-sacredgold-setup.log.
 #include <windows.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -55,9 +56,15 @@ std::wstring folder(int csidl) {
     return buf;
 }
 
-std::wstring install_dir() { return folder(CSIDL_LOCAL_APPDATA) + L"\\Programs\\re-sacredgold"; }
-std::wstring start_menu_dir() { return folder(CSIDL_PROGRAMS) + L"\\re-sacredgold"; }
-std::wstring desktop_link() { return folder(CSIDL_DESKTOPDIRECTORY) + L"\\" + kLinkName; }
+std::wstring install_dir() {
+    return folder(CSIDL_LOCAL_APPDATA) + L"\\Programs\\re-sacredgold";
+}
+std::wstring start_menu_dir() {
+    return folder(CSIDL_PROGRAMS) + L"\\re-sacredgold";
+}
+std::wstring desktop_link() {
+    return folder(CSIDL_DESKTOPDIRECTORY) + L"\\" + kLinkName;
+}
 
 std::wstring self_path() {
     wchar_t buf[MAX_PATH] = {};
@@ -65,7 +72,9 @@ std::wstring self_path() {
     return buf;
 }
 
-bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
+bool exists(const std::wstring& p) {
+    return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
 
 // Ordner für -data "<ordner>": ein Backslash vor dem schließenden Anführungszeichen würde es maskieren.
 std::wstring data_arg(std::wstring dir) {
@@ -209,16 +218,16 @@ bool uninstall(std::wstring& err) {
 std::wstring status_text(const GameCheck& c, const std::wstring& dir) {
     if (dir.empty()) return L"Choose the folder where Sacred Gold is installed.";
     switch (c.state) {
-    case GameState::Missing:
-        return L"No Sacred Gold installation in this folder (" + c.missing +
-               L" is missing). Choose the folder that contains Sacred.exe and the PAK and World subfolders.";
-    case GameState::Known:
-        return L"Found Sacred Gold (" + c.version + L"). Ready to install.";
-    case GameState::Unknown:
-        return L"Sacred Gold found, but this version is unknown. re-sacredgold is only tested with the GOG release "
-               L"2.28 and may not work with it. If you try it, please report these values:\r\nSacred.exe " +
-               widen(c.exe_sha256.empty() ? "missing or not readable" :c.exe_sha256.c_str()) + L"\r\nglobal.res " +
-               widen(c.text_sha256.c_str());
+        case GameState::Missing:
+            return L"No Sacred Gold installation in this folder (" + c.missing +
+                   L" is missing). Choose the folder that contains Sacred.exe and the PAK and World subfolders.";
+        case GameState::Known:
+            return L"Found Sacred Gold (" + c.version + L"). Ready to install.";
+        case GameState::Unknown:
+            return L"Sacred Gold found, but this version is unknown. re-sacredgold is only tested with the GOG release "
+                   L"2.28 and may not work with it. If you try it, please report these values:\r\nSacred.exe " +
+                   widen(c.exe_sha256.empty() ? "missing or not readable" : c.exe_sha256.c_str()) + L"\r\nglobal.res " +
+                   widen(c.text_sha256.c_str());
     }
     return L"";
 }
@@ -256,10 +265,11 @@ void on_install(HWND dlg) {
          widen(c.text_sha256.c_str()));
     if (c.state == GameState::Missing) return;
     if (c.state == GameState::Unknown &&
-        MessageBoxW(dlg,
-                    L"This version of Sacred Gold is unknown to re-sacredgold. It may not start or may show wrong texts.\n\n"
-                    L"Install anyway?",
-                    L"re-sacredgold Setup", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
+        MessageBoxW(
+            dlg,
+            L"This version of Sacred Gold is unknown to re-sacredgold. It may not start or may show wrong texts.\n\n"
+            L"Install anyway?",
+            L"re-sacredgold Setup", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
         return;
     std::wstring err;
     if (!install(game, IsDlgButtonChecked(dlg, IDC_DESKTOP) == BST_CHECKED, err)) {
@@ -269,9 +279,11 @@ void on_install(HWND dlg) {
     }
     refresh(dlg);
     if (MessageBoxW(dlg,
-                    (L"re-sacredgold " + widen(RESACRED_VERSION) + L" is installed. Start it from the Start menu (re-sacredgold)"
+                    (L"re-sacredgold " + widen(RESACRED_VERSION) +
+                     L" is installed. Start it from the Start menu (re-sacredgold)"
                      L" or the desktop shortcut. Both open the launcher, where you choose mods and display settings."
-                     L"\n\nOpen the launcher now?").c_str(),
+                     L"\n\nOpen the launcher now?")
+                        .c_str(),
                     L"re-sacredgold Setup", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
         ShellExecuteW(dlg, nullptr, (install_dir() + L"\\" + kLauncherName).c_str(), nullptr, install_dir().c_str(),
                       SW_SHOWNORMAL);
@@ -282,7 +294,8 @@ void on_install(HWND dlg) {
 void on_uninstall(HWND dlg) {
     if (MessageBoxW(dlg,
                     (L"Remove re-sacredgold? Your save games in " + install_dir() +
-                     L"\\saves are kept.\n\nSacred Gold itself is not touched.").c_str(),
+                     L"\\saves are kept.\n\nSacred Gold itself is not touched.")
+                        .c_str(),
                     L"re-sacredgold Setup", MB_YESNO | MB_ICONQUESTION) != IDYES)
         return;
     std::wstring err;
@@ -296,36 +309,38 @@ void on_uninstall(HWND dlg) {
 
 INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
-    case WM_INITDIALOG: {
-        SetWindowTextW(dlg, (L"re-sacredgold " + widen(RESACRED_VERSION) + L" Setup").c_str());
-        SendMessageW(dlg, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1))));
-        std::wstring game = reg_get(L"SacredDir");
-        if (game.empty()) game = find_gog_dir();
-        SetDlgItemTextW(dlg, IDC_GAME, game.c_str());
-        SetDlgItemTextW(dlg, IDC_TARGET, (L"re-sacredgold will be installed for you only, to " + install_dir()).c_str());
-        CheckDlgButton(dlg, IDC_DESKTOP, BST_CHECKED);
-        refresh(dlg);
-        return TRUE;
-    }
-    case WM_COMMAND:
-        switch (LOWORD(wp)) {
-        case IDC_GAME:
-            if (HIWORD(wp) == EN_CHANGE) refresh(dlg);
-            return TRUE;
-        case IDC_BROWSE:
-            browse(dlg);
-            return TRUE;
-        case IDOK:
-            on_install(dlg);
-            return TRUE;
-        case IDC_UNINSTALL:
-            on_uninstall(dlg);
-            return TRUE;
-        case IDCANCEL:
-            EndDialog(dlg, 0);
+        case WM_INITDIALOG: {
+            SetWindowTextW(dlg, (L"re-sacredgold " + widen(RESACRED_VERSION) + L" Setup").c_str());
+            SendMessageW(dlg, WM_SETICON, ICON_BIG,
+                         reinterpret_cast<LPARAM>(LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1))));
+            std::wstring game = reg_get(L"SacredDir");
+            if (game.empty()) game = find_gog_dir();
+            SetDlgItemTextW(dlg, IDC_GAME, game.c_str());
+            SetDlgItemTextW(dlg, IDC_TARGET,
+                            (L"re-sacredgold will be installed for you only, to " + install_dir()).c_str());
+            CheckDlgButton(dlg, IDC_DESKTOP, BST_CHECKED);
+            refresh(dlg);
             return TRUE;
         }
-        break;
+        case WM_COMMAND:
+            switch (LOWORD(wp)) {
+                case IDC_GAME:
+                    if (HIWORD(wp) == EN_CHANGE) refresh(dlg);
+                    return TRUE;
+                case IDC_BROWSE:
+                    browse(dlg);
+                    return TRUE;
+                case IDOK:
+                    on_install(dlg);
+                    return TRUE;
+                case IDC_UNINSTALL:
+                    on_uninstall(dlg);
+                    return TRUE;
+                case IDCANCEL:
+                    EndDialog(dlg, 0);
+                    return TRUE;
+            }
+            break;
     }
     return FALSE;
 }
@@ -350,11 +365,16 @@ int run(HINSTANCE inst) {
     bool desktop = false, force = false, remove = false;
     for (int i = 1; i < argc; ++i) {
         const std::wstring a = argv[i];
-        if (lstrcmpiW(a.c_str(), L"/S") == 0) g_quiet = true;
-        else if (lstrcmpiW(a.c_str(), L"/uninstall") == 0) remove = true;
-        else if (lstrcmpiW(a.c_str(), L"/desktop") == 0) desktop = true;
-        else if (lstrcmpiW(a.c_str(), L"/force") == 0) force = true;
-        else if (lstrcmpiW(a.c_str(), L"/game") == 0 && i + 1 < argc) game = trimmed(argv[++i]);
+        if (lstrcmpiW(a.c_str(), L"/S") == 0)
+            g_quiet = true;
+        else if (lstrcmpiW(a.c_str(), L"/uninstall") == 0)
+            remove = true;
+        else if (lstrcmpiW(a.c_str(), L"/desktop") == 0)
+            desktop = true;
+        else if (lstrcmpiW(a.c_str(), L"/force") == 0)
+            force = true;
+        else if (lstrcmpiW(a.c_str(), L"/game") == 0 && i + 1 < argc)
+            game = trimmed(argv[++i]);
     }
     LocalFree(argv);
     note(L"re-sacredgold-setup " + widen(RESACRED_VERSION) + L" gestartet");

@@ -116,7 +116,8 @@ SACRED_TEST_DATA(interact_chest) {
                         p.in->item_name(g.item).c_str(), p.s->types().get(int32_t(g.item.type)).model.c_str(),
                         g.item.level, g.item.values.price, o ? o->px : 0.0, o ? o->py : 0.0);
         }
-        check(items.size() == 2 && t5418 && t7907, fmt("Inhalt: die Typen 5418 und 7907 liegen am Boden (%zu)", items.size()));
+        check(items.size() == 2 && t5418 && t7907,
+              fmt("Inhalt: die Typen 5418 und 7907 liegen am Boden (%zu)", items.size()));
         check(!p.in->click_object(id), "zweiter Klick auf die geleerte Truhe tut nichts");
         // Aufheben per Klick.
         while (!p.in->ground_items().empty()) {
@@ -142,8 +143,10 @@ SACRED_TEST_DATA(interact_chest) {
         check(p.in->use_now(barrel->id), "Fass geöffnet (ohne Hinlaufen)");
         int gold = 0, things = 0;
         for (const interact::GroundItem& g : p.in->ground_items()) {
-            if (g.item.gold > 0) gold += g.item.gold;
-            else ++things;
+            if (g.item.gold > 0)
+                gold += g.item.gold;
+            else
+                ++things;
             std::printf("     liegt: Typ %u Kategorie %d (%s), Stufe %d, Gold %d\n", g.item.type, g.item.category,
                         p.in->item_name(g.item).c_str(), g.item.level, g.item.gold);
         }
@@ -266,7 +269,8 @@ SACRED_TEST_DATA(interact_door) {
     game::WorldObject* door = p.object_at(5672, 3257, 2578);
     check(door && door->trigger == "740" && p.in->usable_object(*door), "Tür 5672 mit Auslöser 740");
     if (!door) return;
-    const game::Path blocked = game::find_path(p.s->terrain(), game::CellPos{3256, 2581, 0}, game::CellPos{3253, 2573, 1});
+    const game::Path blocked =
+        game::find_path(p.s->terrain(), game::CellPos{3256, 2581, 0}, game::CellPos{3253, 2573, 1});
     std::printf("     Weg ins Haus bei geschlossener Tür: gefunden %d, Teilweg %d\n", blocked.found, blocked.partial);
     check(p.in->click_object(door->id), "Klick auf die Tür: der Held läuft hin");
     const bool opened = p.run_until(40, [&] { return p.in->stats().doors > 0; });

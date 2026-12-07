@@ -29,7 +29,7 @@ struct BalancePair {
     uint32_t value = 0;
 };
 struct BalanceHorse {
-    int32_t key = 0;       // Pferdeklasse 1..9
+    int32_t key = 0;         // Pferdeklasse 1..9
     int32_t values[7] = {};  // Tempo, Trampel-Grundwerte, Lebenskurve, Regeneration, nötige Reitfertigkeit
 };
 struct BalanceEffectChance {
@@ -42,9 +42,9 @@ struct BalanceKeyList {
 };
 struct BalanceRegion {
     static constexpr size_t kSize = 64;
-    uint8_t areas[16] = {};   // Gebietsnummern, 0 unbenutzt
-    std::string name_key;     // Textschlüssel (Name, wird gehasht), leer bei unbenutzten Sätzen
-    uint32_t kills = 0;       // Summe der Tötungen
+    uint8_t areas[16] = {};  // Gebietsnummern, 0 unbenutzt
+    std::string name_key;    // Textschlüssel (Name, wird gehasht), leer bei unbenutzten Sätzen
+    uint32_t kills = 0;      // Summe der Tötungen
     uint32_t warning = 0;
     uint32_t remaining = 0;
     uint8_t index = 0;
@@ -53,7 +53,7 @@ struct BalanceRegion {
 struct BalanceTable {
     static constexpr uint32_t kImageSize = 4896;
 
-    std::vector<uint8_t> image;  // Abbild ab Dateibyte 4, Offsets unten relativ dazu
+    std::vector<uint8_t> image;                       // Abbild ab Dateibyte 4, Offsets unten relativ dazu
     std::vector<BalanceItemList> item_lists;          // Tabelle 1 (33)
     std::vector<BalancePair> quality_weights;         // Tabelle 2 (18)
     std::vector<BalancePair> quality_passes;          // Tabelle 3 (16)
@@ -132,7 +132,8 @@ struct WeaponModBonus {
     uint32_t v[6] = {};
 };
 struct WeaponModTemplate {
-    uint32_t words[53] = {};  // 0-4 Typen, 6 Schadensskala, 7 Streuung, 38 Familie/Flags, 39 Mindeststufe, 40 Drop-Qualität
+    uint32_t words[53] =
+        {};  // 0-4 Typen, 6 Schadensskala, 7 Streuung, 38 Familie/Flags, 39 Mindeststufe, 40 Drop-Qualität
     std::vector<WeaponModBonus> bonuses;
 };
 struct WpmodBin {

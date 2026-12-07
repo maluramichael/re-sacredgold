@@ -28,7 +28,8 @@ class Terrain;
 struct HeroConfig {
     double run_speed = 297.0;  // Welteinheiten je Sekunde
     double clip_rate = 1.65;   // GameSpeed * Takt / 100
-    bool exe_path_search = false;  // Original-Modus: Wegsuche der Exe (0x4F8AF0) statt A*, path.h PathOptions::exe_search
+    bool exe_path_search =
+        false;  // Original-Modus: Wegsuche der Exe (0x4F8AF0) statt A*, path.h PathOptions::exe_search
 };
 
 enum class Gait : uint8_t { Stand = 0, Run = 2 };
@@ -45,9 +46,9 @@ struct Hero {
     Gait gait = Gait::Stand;
     std::vector<WayPoint> way;
     size_t next = 0;
-    double clip_time = 0;  // Zeit in der laufenden Bewegung (schon mit clip_rate)
-    double distance = 0;   // gelaufene Strecke insgesamt (Messung)
-    uint32_t building = 0; // Gebäude (Static-Index) der Ebene > 0, sonst 0
+    double clip_time = 0;   // Zeit in der laufenden Bewegung (schon mit clip_rate)
+    double distance = 0;    // gelaufene Strecke insgesamt (Messung)
+    uint32_t building = 0;  // Gebäude (Static-Index) der Ebene > 0, sonst 0
     int cell_x() const { return unit_to_cell(x); }
     int cell_y() const { return unit_to_cell(y); }
     CellPos cell() const { return CellPos{cell_x(), cell_y(), floor}; }

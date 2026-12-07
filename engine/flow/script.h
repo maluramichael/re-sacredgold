@@ -11,8 +11,8 @@
 //   await ZUSTAND      warten auf logos, menu, loading, movie, game, gamemenu (flow.h)
 //   click X Y          Linksklick auf Bildpixel (X, Y)
 //   click NAME         Linksklick auf ein benanntes Ziel: campaign, underworld, options, extras, exit (Hauptmenü),
-//                      start, back (Heldenwahl), resume, menu, quit, yes (Esc-Menü im Spiel, yes = OK der Abfrage), multiplayer
-//                      (Hauptmenü), refresh, join, create, direct, ok, cancel (Spielsuche, Paket net)
+//                      start, back (Heldenwahl), resume, menu, quit, yes (Esc-Menü im Spiel, yes = OK der Abfrage),
+//                      multiplayer (Hauptmenü), refresh, join, create, direct, ok, cancel (Spielsuche, Paket net)
 //   vclick X Y         Linksklick auf einen Punkt der virtuellen Menüfläche 1024x768
 //   move X Y           Maus auf Bildpixel (X, Y) fahren, ohne Klick (für Bilder mit dem Zeiger wie im Orakel)
 //   hero N             Linksklick auf Figur N der Heldenwahl (0 = links)
@@ -36,7 +36,8 @@
 //   shot DATEI         Bild nach dem Zeichnen speichern (BMP)
 //   quit               beenden
 // -script @DATEI liest das Skript aus einer Datei: ein Schritt je Zeile (oder mit ';'), '#' leitet Kommentare ein.
-// Beispiel: -script "await menu; +500:click campaign; +800:hero 1; +300:click start; await game; +3000:shot a.bmp; quit"
+// Beispiel: -script "await menu; +500:click campaign; +800:hero 1; +300:click start; await game; +3000:shot a.bmp;
+// quit"
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -46,7 +47,29 @@
 namespace sacred::flow {
 
 struct ScriptStep {
-    enum class Kind { Await, Click, Target, VClick, Hero, Key, Walk, Cell, Camera, Follow, Zoom, Shot, Quit, Type, Say, Attack, Spawn, Move, Teleport, Save, Load };
+    enum class Kind {
+        Await,
+        Click,
+        Target,
+        VClick,
+        Hero,
+        Key,
+        Walk,
+        Cell,
+        Camera,
+        Follow,
+        Zoom,
+        Shot,
+        Quit,
+        Type,
+        Say,
+        Attack,
+        Spawn,
+        Move,
+        Teleport,
+        Save,
+        Load
+    };
     int32_t time_ms = 0;  // absolute Zeit ("t=") oder Verzug nach dem vorigen Schritt
     bool absolute = false;
     Kind kind = Kind::Click;
@@ -63,15 +86,15 @@ std::vector<ScriptStep> parse_script(const std::string& text);
 
 // Was das Skript in einem Bild vorgibt.
 struct ScriptFrame {
-    bool pointer = false;            // Mauslage vom Skript
+    bool pointer = false;  // Mauslage vom Skript
     float mouse_x = -1, mouse_y = -1;
-    bool left = false;               // linke Taste gehalten
+    bool left = false;  // linke Taste gehalten
     bool esc = false, enter = false, space = false, up = false, down = false, left_key = false, right_key = false;
-    bool key_i = false, key_c = false;  // Inventar, Charakterfenster (engine/hud)
+    bool key_i = false, key_c = false;    // Inventar, Charakterfenster (engine/hud)
     bool backspace = false, del = false;  // Eingabefelder
-    std::string typed;               // getippter Text (type)
-    std::vector<ScriptStep> game;    // walk, cam, follow, zoom, say, attack, spawn, tp, save, load
-    std::vector<std::string> shots;  // nach dem Zeichnen speichern
+    std::string typed;                    // getippter Text (type)
+    std::vector<ScriptStep> game;         // walk, cam, follow, zoom, say, attack, spawn, tp, save, load
+    std::vector<std::string> shots;       // nach dem Zeichnen speichern
     bool quit = false;
     std::vector<std::string> messages;
 };

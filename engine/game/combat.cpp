@@ -53,7 +53,9 @@ constexpr double kCriticalVoice = 0.26;
 
 // Angreifbar ist nur, wer dem Helden feind ist (fight.md "Sides", "The hero's attack"): die Tiere der Seite 6
 // (Hasen) sind Freunde, ein Schlag auf einen Freund bleibt ohne Wirkung (0x531E62).
-bool hostile_mode(const Creature& c) { return c.hostile || (c.flags & 1u) != 0; }
+bool hostile_mode(const Creature& c) {
+    return c.hostile || (c.flags & 1u) != 0;
+}
 
 double dist(double ax, double ay, double bx, double by) {
     const double dx = ax - bx, dy = ay - by;
@@ -64,16 +66,26 @@ double dist(double ax, double ay, double bx, double by) {
 // das erste (vermutet ausreichend).
 uint32_t hero_voice(int hero_class) {
     switch (hero_class) {
-    case 1: return 1008;
-    case 2: return 1002;
-    case 3: return 1006;
-    case 4: return 1000;
-    case 5: return 1004;
-    case 6: return 1010;
-    case 7: return 1012;
-    case 8: return 1013;
-    case 9: return 1015;
-    default: return 0;
+        case 1:
+            return 1008;
+        case 2:
+            return 1002;
+        case 3:
+            return 1006;
+        case 4:
+            return 1000;
+        case 5:
+            return 1004;
+        case 6:
+            return 1010;
+        case 7:
+            return 1012;
+        case 8:
+            return 1013;
+        case 9:
+            return 1015;
+        default:
+            return 0;
     }
 }
 
@@ -183,10 +195,18 @@ void Combat::restore(CombatSnapshot s) {
     home_ = s.home;
 }
 
-const rules::CombatBlock& Combat::hero_block() const { return s_.character().block(); }
-int Combat::hero_health() const { return s_.character().health(); }
-int Combat::hero_max_health() const { return s_.character().max_health(); }
-int Combat::hero_level() const { return s_.character().level(); }
+const rules::CombatBlock& Combat::hero_block() const {
+    return s_.character().block();
+}
+int Combat::hero_health() const {
+    return s_.character().health();
+}
+int Combat::hero_max_health() const {
+    return s_.character().max_health();
+}
+int Combat::hero_level() const {
+    return s_.character().level();
+}
 
 void Combat::set_hero_health(int h) {
     HeroCharacter& ch = s_.character();
@@ -260,7 +280,10 @@ MotionTiming Combat::timing(int32_t type, FightMotion kind, int weapon_class, in
         if (t.valid && t.duration > 0.01) return t;
     }
     MotionTiming t;  // Vorgaben ohne Modell (vermutet)
-    t.duration = kind == FightMotion::Death ? 1.5 : kind == FightMotion::Hit ? 1.5 : kind == FightMotion::Run ? 0.8 : 1.0;
+    t.duration = kind == FightMotion::Death ? 1.5
+                 : kind == FightMotion::Hit ? 1.5
+                 : kind == FightMotion::Run ? 0.8
+                                            : 1.0;
     return t;
 }
 
@@ -321,12 +344,21 @@ bool Combat::sees(const Creature& c) const {
 int Combat::weapon_woosh_profile(int weapon_class) const {
     // sound.md "The fight's sounds" (0x4EA6FD): WOOSH nach Klasse 0/5 503, 1/2/8 500, 3 509, 4 505, 6 504, 9/10 506.
     switch (weapon_class) {
-    case 1: case 2: case 8: return 500;
-    case 3: return 509;
-    case 4: return 505;
-    case 6: return 504;
-    case 9: case 10: return 506;
-    default: return 503;
+        case 1:
+        case 2:
+        case 8:
+            return 500;
+        case 3:
+            return 509;
+        case 4:
+            return 505;
+        case 6:
+            return 504;
+        case 9:
+        case 10:
+            return 506;
+        default:
+            return 503;
     }
 }
 
@@ -369,8 +401,8 @@ uint32_t Combat::enemy_at(const View& v, double sx, double sy) {
         // Festlegung; das Original prüft gegen das gezeichnete Modell, nicht nachgebaut).
         const double size = type_size(c.type, false);
         const double fx = v.screen_x(units_to_px_x(c.x, c.y));
-        const double foot = v.screen_y(units_to_px_y(c.x, c.y)) -
-                            t.stand_height(c.x, c.y, c.floor) * kModelPixels * kViewCos * v.zoom;
+        const double foot =
+            v.screen_y(units_to_px_y(c.x, c.y)) - t.stand_height(c.x, c.y, c.floor) * kModelPixels * kViewCos * v.zoom;
         const double half_w = (std::max)(18.0, 0.35 * size * kModelPixels * v.zoom);
         const double h = (std::max)(50.0, 1.2 * size) * kModelPixels * kViewCos * v.zoom;
         if (sx < fx - half_w || sx > fx + half_w || sy > foot + 12 * v.zoom || sy < foot - h) continue;
@@ -466,29 +498,29 @@ FightPose Combat::hero_pose() const {
     FightPose p;
     p.weapon_class = hero_.weapon_class;
     switch (hero_.phase) {
-    case HeroFight::Phase::Strike:
-        p.action = FightPose::Action::Attack;
-        p.time = hero_.phase_time * hero_.strike_rate;
-        break;
-    case HeroFight::Phase::Dying:
-        p.action = FightPose::Action::Dying;
-        p.variant = hero_.death_slot;
-        p.time = (std::min)(hero_.phase_time * s_.types().clip_rate(), hero_.death_len - 0.005);
-        break;
-    case HeroFight::Phase::Dead:
-        p.action = FightPose::Action::Dead;
-        p.variant = hero_.death_slot;
-        p.time = (std::max)(0.0, hero_.death_len - 0.005);
-        break;
-    default:
-        if (hero_.hit_clip >= 0) {
-            p.action = FightPose::Action::Hit;
-            p.time = hero_.hit_clip * kHitClipRate;
-        } else if (hero_.target && s_.game().hero().gait == Gait::Stand) {
-            p.action = FightPose::Action::Stance;
-            p.time = hero_.phase_time * s_.types().clip_rate();
-        }
-        break;
+        case HeroFight::Phase::Strike:
+            p.action = FightPose::Action::Attack;
+            p.time = hero_.phase_time * hero_.strike_rate;
+            break;
+        case HeroFight::Phase::Dying:
+            p.action = FightPose::Action::Dying;
+            p.variant = hero_.death_slot;
+            p.time = (std::min)(hero_.phase_time * s_.types().clip_rate(), hero_.death_len - 0.005);
+            break;
+        case HeroFight::Phase::Dead:
+            p.action = FightPose::Action::Dead;
+            p.variant = hero_.death_slot;
+            p.time = (std::max)(0.0, hero_.death_len - 0.005);
+            break;
+        default:
+            if (hero_.hit_clip >= 0) {
+                p.action = FightPose::Action::Hit;
+                p.time = hero_.hit_clip * kHitClipRate;
+            } else if (hero_.target && s_.game().hero().gait == Gait::Stand) {
+                p.action = FightPose::Action::Stance;
+                p.time = hero_.phase_time * s_.types().clip_rate();
+            }
+            break;
     }
     return p;
 }
@@ -499,29 +531,29 @@ FightPose Combat::pose(uint32_t id) const {
     if (!f) return p;
     const Creature* c = creature(id);
     switch (f->phase) {
-    case CreatureFight::Phase::Strike:
-        p.action = FightPose::Action::Attack;
-        p.time = f->phase_time * f->strike_rate;
-        break;
-    case CreatureFight::Phase::Dying:
-        p.action = FightPose::Action::Dying;
-        p.variant = f->death_slot;
-        p.time = (std::min)(f->phase_time * s_.types().clip_rate(), f->death_len - 0.005);
-        break;
-    case CreatureFight::Phase::Dead:
-        p.action = FightPose::Action::Dead;
-        p.variant = f->death_slot;
-        p.time = (std::max)(0.0, f->death_len - 0.005);
-        break;
-    default:
-        if (f->hit_clip >= 0) {
-            p.action = FightPose::Action::Hit;
-            p.time = f->hit_clip * kHitClipRate;
-        } else if (f->phase == CreatureFight::Phase::Engaged && c && !c->moving()) {
-            p.action = FightPose::Action::Stance;
-            p.time = f->phase_time * s_.types().clip_rate();
-        }
-        break;
+        case CreatureFight::Phase::Strike:
+            p.action = FightPose::Action::Attack;
+            p.time = f->phase_time * f->strike_rate;
+            break;
+        case CreatureFight::Phase::Dying:
+            p.action = FightPose::Action::Dying;
+            p.variant = f->death_slot;
+            p.time = (std::min)(f->phase_time * s_.types().clip_rate(), f->death_len - 0.005);
+            break;
+        case CreatureFight::Phase::Dead:
+            p.action = FightPose::Action::Dead;
+            p.variant = f->death_slot;
+            p.time = (std::max)(0.0, f->death_len - 0.005);
+            break;
+        default:
+            if (f->hit_clip >= 0) {
+                p.action = FightPose::Action::Hit;
+                p.time = f->hit_clip * kHitClipRate;
+            } else if (f->phase == CreatureFight::Phase::Engaged && c && !c->moving()) {
+                p.action = FightPose::Action::Stance;
+                p.time = f->phase_time * s_.types().clip_rate();
+            }
+            break;
     }
     return p;
 }
@@ -558,7 +590,8 @@ void Combat::update(double dt) {
                 if (!f) f = ensure(c.id);
                 const rules::DifficultyRules dr = rules::difficulty_rules(balance_, difficulty_);
                 const int bronze = f ? rules::bronze_level(f->level, dr.off_level_proz, dr.base_off_level) : 1;
-                if (f && (f->block.champion || f->block.boss || rules::creature_engages(balance_, bronze, hero_level())) &&
+                if (f &&
+                    (f->block.champion || f->block.boss || rules::creature_engages(balance_, bronze, hero_level())) &&
                     sees(c)) {
                     f->phase = CreatureFight::Phase::Engaged;
                     f->phase_time = 0;
@@ -602,15 +635,18 @@ void Combat::world_tick() {
         // Wache feindliche Kreaturen ohne Kampfzustand zählen für "Feind nah" mit.
         if (nearest > kEnemyNear)
             for (const Creature& c : s_.population().creatures())
-                if (!c.gone && hostile_mode(c) && std::fabs(c.x - h.x) < kEnemyNear && std::fabs(c.y - h.y) < kEnemyNear) {
+                if (!c.gone && hostile_mode(c) && std::fabs(c.x - h.x) < kEnemyNear &&
+                    std::fabs(c.y - h.y) < kEnemyNear) {
                     const CreatureFight* f = fight(c.id);
                     if (f && (f->phase == CreatureFight::Phase::Dying || f->phase == CreatureFight::Phase::Dead))
                         continue;
                     nearest = (std::min)(nearest, dist(c.x, c.y, h.x, h.y));
                 }
         rules::RegenSituation sit = rules::RegenSituation::NoEnemy;
-        if (nearest <= kStanceRange || time_ < hero_.fight_until) sit = rules::RegenSituation::InFight;
-        else if (nearest <= kEnemyNear) sit = rules::RegenSituation::EnemyNear;
+        if (nearest <= kStanceRange || time_ < hero_.fight_until)
+            sit = rules::RegenSituation::InFight;
+        else if (nearest <= kEnemyNear)
+            sit = rules::RegenSituation::EnemyNear;
         float factor = 1.0f;
         for (const rules::SkillSlot& sk : s_.character().sheet().skills)
             if (sk.id == 10 && sk.level > 0)
@@ -623,7 +659,8 @@ void Combat::world_tick() {
     for (auto& kv : fights_) {
         CreatureFight& f = kv.second;
         if (f.phase == CreatureFight::Phase::Dying || f.phase == CreatureFight::Phase::Dead) continue;
-        const int value = rules::regeneration_value(f.block.attributes[rules::kPhysRegen], 1.0f, difficulty_, f.hostile);
+        const int value =
+            rules::regeneration_value(f.block.attributes[rules::kPhysRegen], 1.0f, difficulty_, f.hostile);
         const int gain = f.regen.tick(value, rules::regeneration_rate(balance_, rules::RegenSituation::InFight),
                                       float(kTick), f.health, f.block.max_health);
         f.health = (std::min)(f.block.max_health, f.health + gain);
@@ -641,7 +678,8 @@ void Combat::update_hero(double dt) {
     hero_.phase_time += dt;
     if (hero_.hit_clip >= 0) {
         hero_.hit_clip += dt;
-        if (hero_.hit_clip * kHitClipRate >= timing(int32_t(s_.hero_setup().hero_class), FightMotion::Hit, 0, 0).duration)
+        if (hero_.hit_clip * kHitClipRate >=
+            timing(int32_t(s_.hero_setup().hero_class), FightMotion::Hit, 0, 0).duration)
             hero_.hit_clip = -1;
     }
     if (hero_.phase == HeroFight::Phase::Dying) {
@@ -656,7 +694,8 @@ void Combat::update_hero(double dt) {
     }
     Creature* t = hero_.target ? creature(hero_.target) : nullptr;
     CreatureFight* f = t ? ensure(hero_.target) : nullptr;
-    const bool target_alive = t && f && f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead;
+    const bool target_alive =
+        t && f && f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead;
 
     if (hero_.phase == HeroFight::Phase::Strike) {
         if (!hero_.hits_done && hero_.phase_time >= hero_.hit_at) {
@@ -669,8 +708,8 @@ void Combat::update_hero(double dt) {
         }
         // Kette (fight.md "Melee"): ein gehaltener Angriff beginnt den nächsten Schlag 0,2 / (Tempo / 100) s vor dem
         // Ende des laufenden (gesehen: Seraphim mit Tempo 154 schlägt alle 0,78 bis 0,92 s).
-        const bool chain = target_alive && (hero_.held || hero_.until_dead) &&
-                           hero_.hits_done >= (hero_.second_hit_at > 0 ? 2 : 1);
+        const bool chain =
+            target_alive && (hero_.held || hero_.until_dead) && hero_.hits_done >= (hero_.second_hit_at > 0 ? 2 : 1);
         const double lead = chain ? 0.2 / (std::max)(0.01, double(hero_block().attack_speed) / 100.0) : 0.0;
         if (hero_.phase_time >= hero_.strike_len - lead) {
             hero_.phase = HeroFight::Phase::Idle;
@@ -722,7 +761,8 @@ void Combat::hero_start_strike(Creature& target) {
     update_weapon();
     const MotionTiming m = timing(int32_t(s_.hero_setup().hero_class), FightMotion::Attack, hero_.weapon_class, 0);
     // Tempo der Schlagbewegung (0x584FE0, 0x4E5229): Angriffstempo / 100 * Kette 1,0 * GameSpeed * Eigenfaktor.
-    hero_.strike_rate = rules::attack_clip_rate(balance_, hero_block().attack_speed, 1.0f, m.speed > 0 ? m.speed : 1.0f);
+    hero_.strike_rate =
+        rules::attack_clip_rate(balance_, hero_block().attack_speed, 1.0f, m.speed > 0 ? m.speed : 1.0f);
     if (hero_.strike_rate <= 0.01) hero_.strike_rate = 1.0;
     hero_.strike_len = m.duration / hero_.strike_rate;
     hero_.hit_at = double(m.hit > 0 ? m.hit : 0.5f) * hero_.strike_len;
@@ -747,7 +787,8 @@ void Combat::hero_land_hit(Creature& c) {
     const double d = dist(c.x, c.y, h.x, h.y);
     const int r = reach_to(c.id);
     if (d > kHitReachPlayer * r) return;  // außer Reichweite: dieser Schlag trifft nichts
-    emit(CombatEvent::Kind::Woosh, 0, c.id, 0, c.x, c.y, c.floor, uint32_t(weapon_woosh_profile(hero_.weapon_class)), 5);
+    emit(CombatEvent::Kind::Woosh, 0, c.id, 0, c.x, c.y, c.floor, uint32_t(weapon_woosh_profile(hero_.weapon_class)),
+         5);
     rules::StrikeContext ctx;
     ctx.difficulty = difficulty_;
     ctx.attacker_player = true;
@@ -797,8 +838,10 @@ void Combat::kill(Creature& c, CreatureFight& f) {
     c.next = 0;
     c.stride = Stride::Stand;
     ++stats_.kills;
-    if (f.voice) emit(CombatEvent::Kind::Death, 0, c.id, 0, c.x, c.y, c.floor, f.voice, 7);
-    else emit(CombatEvent::Kind::Death, 0, c.id, 0, c.x, c.y, c.floor);
+    if (f.voice)
+        emit(CombatEvent::Kind::Death, 0, c.id, 0, c.x, c.y, c.floor, f.voice, 7);
+    else
+        emit(CombatEvent::Kind::Death, 0, c.id, 0, c.x, c.y, c.floor);
     if (hero_.target == c.id) {
         hero_.target = 0;
         hero_.until_dead = false;
@@ -913,18 +956,19 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
         if (f.hit_clip * kHitClipRate >= timing(c.type, FightMotion::Hit, 0, 0).duration) f.hit_clip = -1;
     }
     switch (f.phase) {
-    case CreatureFight::Phase::Dying:
-        if (f.phase_time * s_.types().clip_rate() >= f.death_len) {
-            f.phase = CreatureFight::Phase::Dead;
-        }
-        return;
-    case CreatureFight::Phase::Dead:
-        // Leiche verschwindet nach 20 s ab dem Tod (Todesbewegung eingerechnet).
-        if (f.phase_time + f.death_len / s_.types().clip_rate() >= kCorpseVanish) c.gone = true;
-        return;
-    case CreatureFight::Phase::Idle:
-        return;
-    default: break;
+        case CreatureFight::Phase::Dying:
+            if (f.phase_time * s_.types().clip_rate() >= f.death_len) {
+                f.phase = CreatureFight::Phase::Dead;
+            }
+            return;
+        case CreatureFight::Phase::Dead:
+            // Leiche verschwindet nach 20 s ab dem Tod (Todesbewegung eingerechnet).
+            if (f.phase_time + f.death_len / s_.types().clip_rate() >= kCorpseVanish) c.gone = true;
+            return;
+        case CreatureFight::Phase::Idle:
+            return;
+        default:
+            break;
     }
     const Hero& h = s_.game().hero();
     const double d = dist(c.x, c.y, h.x, h.y);
@@ -938,9 +982,10 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
         if (f.phase_time >= f.strike_len) {
             // Kette (fight.md "The strike's end and its chain"): Ziel lebt, steht näher als R + 30 und ist zu sehen;
             // Typen mit Marke dann in einem von vier Fällen, alle anderen immer.
-            const bool chain = !hero_dead() && d < r + 30.0 && sees(c) &&
-                               (!chain_marked(c.type) || (random_.next() & 3) == 0);
-            if (chain) creature_start_strike(c, f, true);
+            const bool chain =
+                !hero_dead() && d < r + 30.0 && sees(c) && (!chain_marked(c.type) || (random_.next() & 3) == 0);
+            if (chain)
+                creature_start_strike(c, f, true);
             else {
                 f.phase = CreatureFight::Phase::Engaged;
                 f.phase_time = 0;
@@ -967,8 +1012,8 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
     // Flucht, nicht für die Klassen 1 und 5 (fight.md "Melee: the AI's state 4").
     const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type));
     const int creature_class = rec ? rec->creature_class : 0;
-    if (!f.fled && !f.block.boss && creature_class != 1 && creature_class != 5 && f.health * 3 <= f.block.max_health && d < kFleeRange &&
-        hero_.phase != HeroFight::Phase::Strike && random_.next() % 8 == 0) {
+    if (!f.fled && !f.block.boss && creature_class != 1 && creature_class != 5 && f.health * 3 <= f.block.max_health &&
+        d < kFleeRange && hero_.phase != HeroFight::Phase::Strike && random_.next() % 8 == 0) {
         const double ax = (c.x - h.x) / (std::max)(d, 1.0), ay = (c.y - h.y) / (std::max)(d, 1.0);
         if (s_.brain().order_walk(c, c.x + ax * kFleeDistance, c.y + ay * kFleeDistance, Stride::Run)) {
             f.fled = true;
@@ -1034,8 +1079,8 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
     rules::StrikeContext ctx;
     ctx.difficulty = difficulty_;
     ctx.defender_player = true;
-    ctx.attacker_weapon = std::any_of(c.equipment.begin(), c.equipment.end(),
-                                      [this](int32_t t) { return holds_weapon(uint32_t(t)); });
+    ctx.attacker_weapon =
+        std::any_of(c.equipment.begin(), c.equipment.end(), [this](int32_t t) { return holds_weapon(uint32_t(t)); });
     const rules::StrikeResult res = rules::resolve_strike(balance_, random_, f.block, hero_block(), ctx);
     hero_.fight_until = (std::max)(hero_.fight_until, time_ + 2.0);
     if (!res.hit) {
@@ -1044,7 +1089,8 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
     }
     int damage = res.damage;
     int knocked = damage;
-    if (rules::knockdown(random_, f.level, hero_level(), damage, hero_health(), hero_.knockdown, knocked)) damage = knocked;
+    if (rules::knockdown(random_, f.level, hero_level(), damage, hero_health(), hero_.knockdown, knocked))
+        damage = knocked;
     ++stats_.creature_hits;
     stats_.damage_taken += damage;
     set_hero_health(hero_health() - damage);
@@ -1086,8 +1132,8 @@ void Combat::footsteps(double dt) {
     if (hero_.step_phase >= 0) {
         for (int i = 0; i < 2; ++i) {
             const double f = m.feet[i];
-            const bool crossed = hero_.step_phase <= frac ? (hero_.step_phase < f && f <= frac)
-                                                          : (f > hero_.step_phase || f <= frac);
+            const bool crossed =
+                hero_.step_phase <= frac ? (hero_.step_phase < f && f <= frac) : (f > hero_.step_phase || f <= frac);
             if (crossed) {
                 const uint32_t profile = (ht == 1 || ht == 6 || ht == 7 || ht == 9) ? 103 : 102;
                 emit(CombatEvent::Kind::Footstep, 0, 0, i, h.x, h.y, h.floor, profile, h.floor > 0 ? 7 : 1);

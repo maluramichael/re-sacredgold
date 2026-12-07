@@ -6,7 +6,9 @@
 namespace sacred::net {
 namespace {
 
-uint32_t ms_of(double now) { return uint32_t(int64_t(std::floor(now * 1000.0)) & 0xffffffff); }
+uint32_t ms_of(double now) {
+    return uint32_t(int64_t(std::floor(now * 1000.0)) & 0xffffffff);
+}
 
 }  // namespace
 
@@ -48,9 +50,12 @@ double Connection::resend_after() const {
 void Connection::sample_rtt(double s) {
     if (s < 0 || s > 10) return;
     // Nach oben langsam (einzelne Ausreißer, etwa ein langes Bild beim Laden), nach unten schnell.
-    if (rtt_ < 0) rtt_ = s;
-    else if (s < rtt_) rtt_ = rtt_ * 0.5 + s * 0.5;
-    else rtt_ = rtt_ * 0.875 + s * 0.125;
+    if (rtt_ < 0)
+        rtt_ = s;
+    else if (s < rtt_)
+        rtt_ = rtt_ * 0.5 + s * 0.5;
+    else
+        rtt_ = rtt_ * 0.875 + s * 0.125;
 }
 
 void Connection::deliver(MsgType type, std::vector<uint8_t> body, std::vector<Delivered>* out) {
@@ -61,7 +66,8 @@ void Connection::deliver(MsgType type, std::vector<uint8_t> body, std::vector<De
     out->push_back(std::move(d));
 }
 
-void Connection::receive(const PacketHeader& h, const uint8_t* body, size_t n, double now, std::vector<Delivered>* out) {
+void Connection::receive(const PacketHeader& h, const uint8_t* body, size_t n, double now,
+                         std::vector<Delivered>* out) {
     last_recv_ = now;
     ++stats_.received;
     // Bestätigung der Gegenseite: alles bis h.ack ist angekommen.
@@ -136,8 +142,10 @@ void Connection::poll(double now, std::vector<std::vector<uint8_t>>* out) {
         if (budget <= 0) break;
         if (p.sends > 0 && now - p.last_send < wait * (p.sends > 4 ? 2.0 : 1.0)) continue;
         out->push_back(make(p.type, true, p.seq, p.body));
-        if (p.sends == 0) p.first_send = now;
-        else ++stats_.resent;
+        if (p.sends == 0)
+            p.first_send = now;
+        else
+            ++stats_.resent;
         p.last_send = now;
         ++p.sends;
         ++stats_.sent;

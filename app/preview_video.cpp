@@ -43,8 +43,10 @@ std::vector<std::string> resolve_movies(const Vfs& vfs, const std::string& which
     const int number = std::atoi(which.c_str());
     if (number >= 1 && number <= 13) return movie_paths(static_cast<MovieCue>(number), find);
     std::string name = which;
-    if (const ShippedMovie* m = find_shipped_movie(which)) name = m->file;
-    else if (name.size() < 4 || _stricmp(name.c_str() + name.size() - 4, ".wmv") != 0) name += ".wmv";
+    if (const ShippedMovie* m = find_shipped_movie(which))
+        name = m->file;
+    else if (name.size() < 4 || _stricmp(name.c_str() + name.size() - 4, ".wmv") != 0)
+        name += ".wmv";
     const std::string path = vfs.find("movie/" + name);
     if (path.empty()) return {};
     return {path};
@@ -123,7 +125,8 @@ int movie_preview(const Options& opt, const Vfs& vfs) {
 
 }  // namespace
 
-SACRED_PREVIEW("movie", "Filme aus movie/*.wmv über DirectShow (-movie <name>|start|all|1..13, -at, -mute, -frame/-out)",
+SACRED_PREVIEW("movie",
+               "Filme aus movie/*.wmv über DirectShow (-movie <name>|start|all|1..13, -at, -mute, -frame/-out)",
                movie_preview);
 
 }  // namespace sacred

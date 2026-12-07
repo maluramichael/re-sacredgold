@@ -40,7 +40,9 @@ std::vector<uint8_t> marker_tags(const Record& r) {
     return tags;
 }
 
-int key_of(int sx, int sy) { return sy * 100 + sx; }
+int key_of(int sx, int sy) {
+    return sy * 100 + sx;
+}
 
 }  // namespace
 
@@ -178,8 +180,12 @@ void GameScriptHost::npc_goto(const std::string& who, const ScriptPosition& to, 
     c->goto_y = to.world_point ? std::fabs(double(to.y)) : cell_center_units(to.y);
 }
 
-void GameScriptHost::give_experience(int32_t amount, const CallContext&) { experience_ += amount; }
-void GameScriptHost::give_gold(int32_t amount, const CallContext&) { gold_ += amount; }
+void GameScriptHost::give_experience(int32_t amount, const CallContext&) {
+    experience_ += amount;
+}
+void GameScriptHost::give_gold(int32_t amount, const CallContext&) {
+    gold_ += amount;
+}
 
 void GameScriptHost::play_sound(const std::string& name, const CallContext& ctx) {
     ++stats_.sounds;
@@ -205,7 +211,9 @@ void GameScriptHost::quest_event(int32_t quest, script::QuestEvent ev) {
     if (hooks_) hooks_->hook_quest_event(quest, ev);
 }
 
-void GameScriptHost::dialog_text(const std::string& key, const CallContext& ctx) { dialog_text_append(key, false, ctx); }
+void GameScriptHost::dialog_text(const std::string& key, const CallContext& ctx) {
+    dialog_text_append(key, false, ctx);
+}
 
 void GameScriptHost::dialog_text_append(const std::string& key, bool append, const CallContext& ctx) {
     ++stats_.dialogs;
@@ -285,68 +293,88 @@ void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
     ++stats_.world_ops[r.op];
     bool handled = true;
     switch (r.op) {
-    case 100: {  // SpawnValues: 0B Dichte, 0B niedrigste, 0B höchste Stufe
-        if (sx_ < 0) {
-            handled = false;
+        case 100: {  // SpawnValues: 0B Dichte, 0B niedrigste, 0B höchste Stufe
+            if (sx_ < 0) {
+                handled = false;
+                break;
+            }
+            SpawnValues v;
+            int k = 0;
+            for (const Operand& o : r.operands)
+                if (o.tag == 0x0B) {
+                    if (k == 0)
+                        v.density = o.v[0];
+                    else if (k == 1)
+                        v.lowest = o.v[0];
+                    else if (k == 2)
+                        v.highest = o.v[0];
+                    ++k;
+                }
+            v.set = true;
+            spawn_values_[key_of(sx_, sy_)] = v;
             break;
         }
-        SpawnValues v;
-        int k = 0;
-        for (const Operand& o : r.operands)
-            if (o.tag == 0x0B) {
-                if (k == 0) v.density = o.v[0];
-                else if (k == 1) v.lowest = o.v[0];
-                else if (k == 2) v.highest = o.v[0];
-                ++k;
-            }
-        v.set = true;
-        spawn_values_[key_of(sx_, sy_)] = v;
-        break;
-    }
-    case 51: fill_sector(r); break;
-    case 115: make_group(r); break;
-    case 3: set_npc_state(r); break;
-    case 7: {  // EquipNPC: 01 Kreatur, 02 Gegenstand
-        const Operand* n = r.find(0x01);
-        const Operand* it = r.find(0x02);
-        Creature* c = n ? pop_.find_creature(n->s) : nullptr;
-        if (c && it) c->equipment.push_back(it->v[0]);
-        else handled = false;
-        break;
-    }
-    case 127:    // PlayMusic: 01 Name, 0B
-    case 128: {  // PlayJingle: 01 Name
-        MusicRequest m;
-        m.jingle = r.op == 128;
-        if (const Operand* n = r.find(0x01)) {
-            m.name = n->s;
-            if (istarts(m.name, "SOUND_FX_")) m.name = m.name.substr(9);
+        case 51:
+            fill_sector(r);
+            break;
+        case 115:
+            make_group(r);
+            break;
+        case 3:
+            set_npc_state(r);
+            break;
+        case 7: {  // EquipNPC: 01 Kreatur, 02 Gegenstand
+            const Operand* n = r.find(0x01);
+            const Operand* it = r.find(0x02);
+            Creature* c = n ? pop_.find_creature(n->s) : nullptr;
+            if (c && it)
+                c->equipment.push_back(it->v[0]);
+            else
+                handled = false;
+            break;
         }
-        if (const Operand* n = r.find(0x0B)) m.id = uint32_t(n->v[0]);
-        music_.push_back(m);
-        if (!m.jingle && (!m.name.empty() || m.id)) playing_ = m;
-        break;
-    }
-    case 129: {  // SetScriptSoundControle: 0B, die letzte Zahl zählt (unteres Wort), ohne Zahl 0 (0x6791C0)
-        MusicRequest m;
-        const Operand* n = r.find_last(0x0B);
-        m.control = n && (n->v[0] & 0xFFFF) ? 1 : 0;
-        music_.push_back(m);
-        break;
-    }
-    case 132: {  // InfoPlayer: 0B Art. Filme laut OpenSacred (docs/module-video.md): 23 Intro, 24/25 Underworld,
-                 // 100 bis 103 Akte 1 bis 4.
-        const Operand* m = r.find(0x0B);
-        const int mode = m ? m->v[0] : -1;
-        if (mode == 23) movies_.push_back(1);
-        else if (mode == 24) movies_.push_back(12);
-        else if (mode == 25) movies_.push_back(11);
-        else if (mode >= 100 && mode <= 103) movies_.push_back(3 + mode - 100);
-        else handled = false;
-        break;
-    }
-    case 120: movies_.push_back(2); break;  // GameEnd: Abspannfilm
-    default: handled = false; break;
+        case 127:    // PlayMusic: 01 Name, 0B
+        case 128: {  // PlayJingle: 01 Name
+            MusicRequest m;
+            m.jingle = r.op == 128;
+            if (const Operand* n = r.find(0x01)) {
+                m.name = n->s;
+                if (istarts(m.name, "SOUND_FX_")) m.name = m.name.substr(9);
+            }
+            if (const Operand* n = r.find(0x0B)) m.id = uint32_t(n->v[0]);
+            music_.push_back(m);
+            if (!m.jingle && (!m.name.empty() || m.id)) playing_ = m;
+            break;
+        }
+        case 129: {  // SetScriptSoundControle: 0B, die letzte Zahl zählt (unteres Wort), ohne Zahl 0 (0x6791C0)
+            MusicRequest m;
+            const Operand* n = r.find_last(0x0B);
+            m.control = n && (n->v[0] & 0xFFFF) ? 1 : 0;
+            music_.push_back(m);
+            break;
+        }
+        case 132: {  // InfoPlayer: 0B Art. Filme laut OpenSacred (docs/module-video.md): 23 Intro, 24/25 Underworld,
+                     // 100 bis 103 Akte 1 bis 4.
+            const Operand* m = r.find(0x0B);
+            const int mode = m ? m->v[0] : -1;
+            if (mode == 23)
+                movies_.push_back(1);
+            else if (mode == 24)
+                movies_.push_back(12);
+            else if (mode == 25)
+                movies_.push_back(11);
+            else if (mode >= 100 && mode <= 103)
+                movies_.push_back(3 + mode - 100);
+            else
+                handled = false;
+            break;
+        }
+        case 120:
+            movies_.push_back(2);
+            break;  // GameEnd: Abspannfilm
+        default:
+            handled = false;
+            break;
     }
     // Erweiterung Paket interact: alles, was der Host selbst nicht umsetzt, darf der Empfänger nehmen
     // (Auslöser, Behälter, Dialogtabellen, Meldungen); InfoPlayer mit Textmodus geht zusätzlich hin.
@@ -367,8 +395,7 @@ void GameScriptHost::set_npc_state(const Record& r) {
     const uint32_t f = creature_mode_flags(tags, &hostile);
     bool mode = false;
     for (uint8_t t : tags)
-        if ((t >= 0x12 && t <= 0x14) || t == 0x2B || (t >= 0x2E && t <= 0x32) || (t >= 0x42 && t <= 0x46) ||
-            t == 0x4C)
+        if ((t >= 0x12 && t <= 0x14) || t == 0x2B || (t >= 0x2E && t <= 0x32) || (t >= 0x42 && t <= 0x46) || t == 0x4C)
             mode = true;
     if (mode) {
         c->flags = f;
@@ -381,18 +408,25 @@ void GameScriptHost::make_group(const Record& r) {
     GroupRule g;
     for (const Operand& o : r.operands) {
         switch (o.tag) {
-        case 0x02: g.types.push_back(o.v[0]); break;
-        case 0x87:
-        case 0x88:
-        case 0x89:
-            g.pool[o.tag - 0x87] = o.v[0];
-            g.chance[o.tag - 0x87] = o.v[1];
-            break;
-        case 0x1D:
-        case 0x1E:
-        case 0x16: g.name = o.s.empty() ? std::to_string(o.v[0]) : o.s; break;
-        case 0x67: g.spells.push_back(o.s); break;
-        default: break;
+            case 0x02:
+                g.types.push_back(o.v[0]);
+                break;
+            case 0x87:
+            case 0x88:
+            case 0x89:
+                g.pool[o.tag - 0x87] = o.v[0];
+                g.chance[o.tag - 0x87] = o.v[1];
+                break;
+            case 0x1D:
+            case 0x1E:
+            case 0x16:
+                g.name = o.s.empty() ? std::to_string(o.v[0]) : o.s;
+                break;
+            case 0x67:
+                g.spells.push_back(o.s);
+                break;
+            default:
+                break;
         }
     }
     rules_.push_back(std::move(g));
@@ -434,19 +468,26 @@ void GameScriptHost::fill_sector(const Record& r) {
     int side = -1;
     for (const Operand& o : r.operands) {
         switch (o.tag) {
-        case 0x35:
-            a = o.v[0];
-            b = o.v[1];
-            area = o.v[2] > 0 ? o.v[2] : 4096;
-            break;
-        case 0x34:
-            sx = o.v[0];
-            sy = o.v[1];
-            break;
-        case 0x19: lines.push_back(Line{o.v[0], o.v[1], o.v[2]}); break;
-        case 0x08: side = 1; break;
-        case 0x0E: side = 0; break;
-        default: break;
+            case 0x35:
+                a = o.v[0];
+                b = o.v[1];
+                area = o.v[2] > 0 ? o.v[2] : 4096;
+                break;
+            case 0x34:
+                sx = o.v[0];
+                sy = o.v[1];
+                break;
+            case 0x19:
+                lines.push_back(Line{o.v[0], o.v[1], o.v[2]});
+                break;
+            case 0x08:
+                side = 1;
+                break;
+            case 0x0E:
+                side = 0;
+                break;
+            default:
+                break;
         }
     }
     if (lines.empty() || sx < 0 || sy < 0) return;
@@ -483,8 +524,10 @@ void GameScriptHost::fill_sector(const Record& r) {
         }
         int32_t type = pick->type;
         // 8. Varianten: ein Viertel der Hasen 516 wird 592 oder 593, ein Neuntel der Krähen 513 wird 589 oder 590.
-        if (type == 516 && random() % 4 == 0) type = (random() & 1) ? 593 : 592;
-        else if (type == 513 && random() % 9 == 0) type = (random() & 1) ? 590 : 589;
+        if (type == 516 && random() % 4 == 0)
+            type = (random() & 1) ? 593 : 592;
+        else if (type == 513 && random() % 9 == 0)
+            type = (random() & 1) ? 590 : 589;
         int cx = 0, cy = 0;
         if (!fill_cell(sx, sy, cx, cy)) continue;
         Creature c;

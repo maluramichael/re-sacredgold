@@ -23,13 +23,13 @@ namespace sacred {
 struct MotionParams {
     static constexpr size_t kSize = 198;
 
-    uint16_t index = 0;        // +0x00
-    uint16_t word_02 = 0;      // +0x02
-    uint16_t index2 = 0;       // +0x04
-    uint16_t value_06 = 0;     // +0x06
-    float floats_46[4] = {};   // +0x46 = MotionDesc +0x80 (Gehen/Laufen nutzen [0], [1])
-    float floats_62[9] = {};   // +0x62 = MotionDesc +0x9C
-    uint16_t word_be = 0;      // +0xBE
+    uint16_t index = 0;       // +0x00
+    uint16_t word_02 = 0;     // +0x02
+    uint16_t index2 = 0;      // +0x04
+    uint16_t value_06 = 0;    // +0x06
+    float floats_46[4] = {};  // +0x46 = MotionDesc +0x80 (Gehen/Laufen nutzen [0], [1])
+    float floats_62[9] = {};  // +0x62 = MotionDesc +0x9C
+    uint16_t word_be = 0;     // +0xBE
 
     std::array<uint8_t, kSize> raw{};
 

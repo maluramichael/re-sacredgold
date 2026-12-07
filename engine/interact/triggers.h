@@ -36,9 +36,9 @@ struct InteractionSaver;  // Spielstand (interact_save.h)
 
 struct ScriptTrigger {
     std::string name;
-    uint8_t kind = 0;      // 28
-    uint16_t state = 0;    // Bit 0 offen, Bit 15 gesperrt
-    bool created = false;  // durch CreateTrigger angelegt
+    uint8_t kind = 0;                  // 28
+    uint16_t state = 0;                // Bit 0 offen, Bit 15 gesperrt
+    bool created = false;              // durch CreateTrigger angelegt
     std::vector<game::CellPos> cells;  // TriggerPatch
     bool open() const { return (state & 1) != 0; }
     bool barred() const { return (state & 0x8000) != 0; }
@@ -53,7 +53,7 @@ struct TriggerBox {
 struct TriggerStats {
     uint64_t created = 0, patched_cells = 0, state_changes = 0;
     uint64_t boxes = 0, boxes_removed = 0, bindings = 0;
-    uint64_t fired = 0;          // Flächen, die beim Laufen ausgelöst haben
+    uint64_t fired = 0;  // Flächen, die beim Laufen ausgelöst haben
 };
 
 class TriggerSet final : public game::DoorQuery {
@@ -98,9 +98,9 @@ private:
     static std::string lower(const std::string& s);
 
     std::vector<ScriptTrigger> triggers_;
-    std::unordered_map<std::string, size_t> by_name_;    // kleingeschrieben
-    std::unordered_map<uint64_t, size_t> cells_;          // Zelle -> Auslöser
-    std::map<int, std::vector<TriggerBox>> boxes_;        // Sektor -> Flächen in Reihenfolge
+    std::unordered_map<std::string, size_t> by_name_;          // kleingeschrieben
+    std::unordered_map<uint64_t, size_t> cells_;               // Zelle -> Auslöser
+    std::map<int, std::vector<TriggerBox>> boxes_;             // Sektor -> Flächen in Reihenfolge
     std::unordered_map<std::string, std::vector<int>> bound_;  // kleingeschriebener Name -> Funktionen
     TriggerStats stats_;
 };

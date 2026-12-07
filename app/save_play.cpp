@@ -65,8 +65,8 @@ void SavePlay::save(int slot, const std::string& name, const game::GameSession* 
     d.picture = picture_.image();
     d.state = interact::save_game(*s, *in);
     const bool ok = store_.write(d);
-    log_line("Spielstand: Platz %d \"%s\" %s (%zu Byte)", slot, d.name.c_str(), ok ? "geschrieben" : "NICHT geschrieben",
-             d.state.size());
+    log_line("Spielstand: Platz %d \"%s\" %s (%zu Byte)", slot, d.name.c_str(),
+             ok ? "geschrieben" : "NICHT geschrieben", d.state.size());
 }
 
 void SavePlay::erase(int slot) {
@@ -103,8 +103,10 @@ bool SavePlay::apply_pending(game::GameSession& s, interact::Interaction& in) {
     std::string err;
     const bool ok = interact::load_game(s, in, ByteView(pending_.data(), pending_.size()), &err);
     pending_.clear();
-    if (!ok) log_line("Spielstand: Laden fehlgeschlagen: %s", err.c_str());
-    else log_line("Spielstand: geladen, Spielzeit %.1f s", s.time());
+    if (!ok)
+        log_line("Spielstand: Laden fehlgeschlagen: %s", err.c_str());
+    else
+        log_line("Spielstand: geladen, Spielzeit %.1f s", s.time());
     return ok;
 }
 

@@ -45,10 +45,10 @@ struct GroupRule {
 };
 
 struct MusicRequest {
-    std::string name;   // Datei unter mp3/ ohne Endung, leer: Kennung
-    uint32_t id = 0;    // Musik-Kennung (6500 bis 6717), 0 unbekannt
+    std::string name;  // Datei unter mp3/ ohne Endung, leer: Kennung
+    uint32_t id = 0;   // Musik-Kennung (6500 bis 6717), 0 unbekannt
     bool jingle = false;
-    int control = -1;   // SetScriptSoundControle: 1 Skript hält den Ton, 0 gibt ihn zurück; -1: kein solcher Befehl
+    int control = -1;  // SetScriptSoundControle: 1 Skript hält den Ton, 0 gibt ihn zurück; -1: kein solcher Befehl
 };
 
 // Veränderlicher Zustand des Hosts für Spielstände (savegame.h): Zufall, Startposition, Zähler, Questlog,
@@ -68,8 +68,8 @@ struct HostSnapshot {
 };
 
 struct HostStats {
-    std::map<uint16_t, uint64_t> world_ops;     // an world_record übergebene Typen
-    std::map<uint16_t, uint64_t> handled_ops;   // davon mit Wirkung umgesetzt
+    std::map<uint16_t, uint64_t> world_ops;    // an world_record übergebene Typen
+    std::map<uint16_t, uint64_t> handled_ops;  // davon mit Wirkung umgesetzt
     uint64_t npcs = 0, npcs_unresolved = 0;
     uint64_t objects = 0, objects_unresolved = 0, objects_to_hero = 0;
     uint64_t fills = 0, fill_creatures = 0;
@@ -123,7 +123,7 @@ public:
     std::vector<MusicRequest> take_music();
     // Das letzte PlayMusic, auch wenn der Auftrag schon abgeholt ist (steht im Spielstand).
     const MusicRequest& music() const { return playing_; }
-    std::vector<int> take_movies();            // Nummern wie MovieCue (engine/video/movie_table.h)
+    std::vector<int> take_movies();  // Nummern wie MovieCue (engine/video/movie_table.h)
     std::vector<std::string> take_sounds();
     bool take_hero_teleport(CellPos& out);
     const std::map<int32_t, std::vector<std::pair<int32_t, std::string>>>& quest_log() const { return log_; }

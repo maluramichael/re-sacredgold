@@ -17,7 +17,9 @@
 namespace sacred {
 namespace {
 
-bool parse_pair(const char* s, int& a, int& b) { return s && std::sscanf(s, "%d,%d", &a, &b) == 2; }
+bool parse_pair(const char* s, int& a, int& b) {
+    return s && std::sscanf(s, "%d,%d", &a, &b) == 2;
+}
 
 int preview_world(const Options& opt, const Vfs& vfs) {
     WorldData world(vfs);

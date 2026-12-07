@@ -8,8 +8,8 @@ namespace sacred {
 namespace {
 
 constexpr uint32_t kWhite = 0xffffffffu;
-constexpr uint32_t kLit = 0xffffff80u;      // (255, 255, 128), menus.md "The choice of the hero"
-constexpr uint32_t kGrey = 0xff7f7f7fu;     // (127, 127, 127)
+constexpr uint32_t kLit = 0xffffff80u;   // (255, 255, 128), menus.md "The choice of the hero"
+constexpr uint32_t kGrey = 0xff7f7f7fu;  // (127, 127, 127)
 constexpr uint32_t kListYellow = 0xffffff00u;
 
 }  // namespace
@@ -48,8 +48,10 @@ WidgetResult button_behavior(Ui& ui, int id, const RectF& v, bool enabled) {
         ui.use_click();
     }
     if (ui.active() == id && in.mouse_released && over) r.clicked = true;
-    if (ui.active() == id && in.mouse_down && over) r.state = WidgetState::Pressed;
-    else if (over) r.state = WidgetState::Hover;
+    if (ui.active() == id && in.mouse_down && over)
+        r.state = WidgetState::Pressed;
+    else if (over)
+        r.state = WidgetState::Hover;
     return r;
 }
 
@@ -181,14 +183,20 @@ bool slider(Ui& ui, int id, const RectF& v, int positions, float* value) {
     if (ui.hover(v) && in.mouse_pressed && !ui.blocked() && !ui.click_used()) {
         ui.use_click();
         ui.set_active(id);
-        if (ui.hover(minus)) *value -= step;
-        else if (ui.hover(plus)) *value += step;
-        else *value = (ui.mouse_vx() - inner_x) / inner_w;
+        if (ui.hover(minus))
+            *value -= step;
+        else if (ui.hover(plus))
+            *value += step;
+        else
+            *value = (ui.mouse_vx() - inner_x) / inner_w;
     } else if (ui.active() == id && in.mouse_down && ui.mouse_known()) {
         // Gehaltene Maus: "-" und "+" drücken in jedem Bild erneut (Exe 0x752670), sonst ziehen.
-        if (ui.hover(minus)) *value -= step;
-        else if (ui.hover(plus)) *value += step;
-        else *value = (ui.mouse_vx() - inner_x) / inner_w;
+        if (ui.hover(minus))
+            *value -= step;
+        else if (ui.hover(plus))
+            *value += step;
+        else
+            *value = (ui.mouse_vx() - inner_x) / inner_w;
     }
     if (*value < 0) *value = 0;
     if (*value > 1) *value = 1;
@@ -264,8 +272,8 @@ TextStyle style_menu_item() {
 void draw_menu_item(Ui& ui, const std::string& text, float cx, float cy, const MenuItemLook& look, TextureId glow) {
     TextStyle st = style_menu_item();
     if (look.lit && look.enabled) {
-        st.color = 0xffffffffu;        // (255, 255, 255)
-        st.color_bottom = 0xfffff7c5u; // (255, 247, 197)
+        st.color = 0xffffffffu;         // (255, 255, 255)
+        st.color_bottom = 0xfffff7c5u;  // (255, 247, 197)
         const float w = ui.text_width(text, st);
         if (glow) ui.image(glow, RectI{0, 0, 64, 32}, RectF{cx - w / 2 - 28, cy - 22, w + 56, 44}, 0x70fff4d8u);
     } else if (!look.enabled) {

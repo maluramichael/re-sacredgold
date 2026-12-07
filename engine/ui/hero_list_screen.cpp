@@ -32,15 +32,23 @@ constexpr uint32_t kMinLevel = 25;
 // Farbe des Namensschilds je Klasse (Exe 0x43C250, Sprungtabelle 0x43C2AC, selbst gelesen).
 uint32_t class_color(uint32_t hero_class) {
     switch (hero_class) {
-    case 1: return 0xff87cefau;
-    case 2: return 0xffe38217u;
-    case 3: return 0xff6c4ce5u;
-    case 4: return 0xffa020f0u;
-    case 5: return 0xff228b22u;
-    case 6:
-    case 7: return 0xffb75555u;
-    case 8: return 0xff00ffffu;
-    case 9: return 0xffff6c00u;
+        case 1:
+            return 0xff87cefau;
+        case 2:
+            return 0xffe38217u;
+        case 3:
+            return 0xff6c4ce5u;
+        case 4:
+            return 0xffa020f0u;
+        case 5:
+            return 0xff228b22u;
+        case 6:
+        case 7:
+            return 0xffb75555u;
+        case 8:
+            return 0xff00ffffu;
+        case 9:
+            return 0xffff6c00u;
     }
     return 0xff000000u;
 }
@@ -177,8 +185,7 @@ void Frontend::frame_hero_list(Ui& ui) {
         for (int d = 0; d < hero_save_difficulties(h->summary); ++d) diffs.push_back(text(kKeys[d]));
         // Rotes Kreuz zum Löschen: im Original fragt es und löscht die Datei. Hier nur gezeigt; die Engine
         // schreibt und löscht keine Heldendateien (docs/abweichungen.md).
-        if (assets_)
-            ui.image(assets_->texture("GUI_MAIN_01.TGA"), RectI{165, 172, 16, 16}, RectF{680, 578, 16, 16});
+        if (assets_) ui.image(assets_->texture("GUI_MAIN_01.TGA"), RectI{165, 172, 16, 16}, RectF{680, 578, 16, 16});
         combo(ui, kIdListDifficulty, diff_bar, diffs, difficulty_);
     }
     const WidgetResult back = button(ui, kIdListBack, hero_back_rect(), text("UI_NET_BACK"));

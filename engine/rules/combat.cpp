@@ -15,7 +15,9 @@ float curve_exponent(float p, float c) {
     return static_cast<float>(-std::log(1.0 - double(p)) / std::log(1.0 + double(c)));
 }
 
-float level_share(int levels_above) { return (1.0f + float(levels_above) / 100.0f) / 2.0f; }
+float level_share(int levels_above) {
+    return (1.0f + float(levels_above) / 100.0f) / 2.0f;
+}
 
 float combat_curve(float x, float y, float c, float p, float* share) {
     const double k = curve_exponent(p, c);
@@ -32,7 +34,9 @@ float hit_chance(float attack, float defense) {
     return w;
 }
 
-bool roll_hit(Random& r, float chance) { return double(r.below(1001)) * double(0.001f) <= double(chance); }
+bool roll_hit(Random& r, float chance) {
+    return double(r.below(1001)) * double(0.001f) <= double(chance);
+}
 
 int hit_chance_percent(float attack, float defense) {
     return static_cast<int>(std::min(100.0f, 100.0f * hit_chance(attack, defense)));
@@ -95,10 +99,14 @@ float level_weighting(const Balance& b, int e, int h) {
     const float t = knee(b, h);
     const float lower = b.f(bal::UnterExpVoll), upper = b.f(bal::ObereEXPVoll);
     float f;
-    if (r <= t) f = 0.04f;
-    else if (r < lower) f = (r - t) / (lower - t);
-    else if (r <= upper) f = 1.0f;
-    else f = upper / r;
+    if (r <= t)
+        f = 0.04f;
+    else if (r < lower)
+        f = (r - t) / (lower - t);
+    else if (r <= upper)
+        f = 1.0f;
+    else
+        f = upper / r;
     return std::max(0.04f, f);
 }
 
@@ -146,10 +154,14 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
             for (float& v : resist) v *= 2.0f;
     }
     // 6. Boss, Champion.
-    if (atk.boss) A *= b.f(bal::AWFakBoss);
-    else if (atk.champion) A *= b.f(bal::AWFakChamp);
-    if (def.boss) D *= b.f(bal::VWFakBoss);
-    else if (def.champion) D *= b.f(bal::VWFakChamp);
+    if (atk.boss)
+        A *= b.f(bal::AWFakBoss);
+    else if (atk.champion)
+        A *= b.f(bal::AWFakChamp);
+    if (def.boss)
+        D *= b.f(bal::VWFakBoss);
+    else if (def.champion)
+        D *= b.f(bal::VWFakChamp);
     // 7. Schwierigkeit, nur zwischen Spieler und Kreatur.
     const bool npc_to_player = !ctx.attacker_player && ctx.defender_player;
     const bool player_to_npc = ctx.attacker_player && !ctx.defender_player;
@@ -218,9 +230,13 @@ float rare_effect_chance(float v, float a, float bb, float c) {
     return std::clamp(ch, 0.0f, c);
 }
 
-bool roll_rare_effect(Random& r, float chance) { return float(r.below(101)) < chance; }
+bool roll_rare_effect(Random& r, float chance) {
+    return float(r.below(101)) < chance;
+}
 
-float critical_chance(float v) { return rare_effect_chance(v, 100, 100, 98); }
+float critical_chance(float v) {
+    return rare_effect_chance(v, 100, 100, 98);
+}
 
 int critical_damage(Random& r, int damage) {
     const int m = r.below(11) + 15;
@@ -231,8 +247,10 @@ PoisonEffect apply_poison(Random& r, float p, float q) {
     PoisonEffect e;
     if (!(p > q)) return e;
     const float through = p - q;
-    if (through > 99.0f) e.applied = true;
-    else e.applied = through > float(r.below(100) + 1);
+    if (through > 99.0f)
+        e.applied = true;
+    else
+        e.applied = through > float(r.below(100) + 1);
     if (!e.applied) return e;
     e.value = through * 0.1f;
     e.seconds = q > 0 ? p / q : 0;
@@ -260,8 +278,10 @@ bool knockdown(Random& r, int attacker_level, int own_level, int damage, int hea
     int d = health - health / 9;
     if (d >= health) d = health - 1;
     new_damage = std::max(0, d);
-    if (!s.first) s.first = true;
-    else s.second = true;
+    if (!s.first)
+        s.first = true;
+    else
+        s.second = true;
     return true;
 }
 
@@ -299,8 +319,10 @@ uint32_t kill_experience(const Balance& b, const KillContext& k) {
     x += base * k.bonus_percent / 100.0f;
     if (k.blue_potion) x += 0.5f * base;
     x += 0.07f * float(k.team_members) * base;
-    if (k.boss) x *= 2.0f;
-    else if (k.champion) x *= 1.5f;
+    if (k.boss)
+        x *= 2.0f;
+    else if (k.champion)
+        x *= 1.5f;
     x *= level_weighting(b, e, h);
     x *= experience_decay(h);
     if (d <= 3) {
@@ -317,9 +339,12 @@ int spawn_level(const Balance& b, Random& r, int hero_level, int sector_lo, int 
     int level = hero_level;
     if (sector_lo > 0 && sector_hi > 0) {
         const int lo = sector_lo + dr.off_level, hi = sector_hi + dr.level_kap;
-        if (level < lo) level = lo;
-        else if (level <= hi) level += r.below(2);
-        else level = hi;
+        if (level < lo)
+            level = lo;
+        else if (level <= hi)
+            level += r.below(2);
+        else
+            level = hi;
     }
     level = scale_level(level, dr.off_level_proz, dr.base_off_level);
     if (sector_lo > 0 && sector_hi > 0) level = std::min(level, sector_hi + dr.level_kap);
@@ -339,10 +364,14 @@ int fill_level(const Balance& b, Random& r, int hero_level, int sector_lo, int s
         const int second = r.below(n);
         return (first + second) / 2;
     };
-    if (level < 6) level += r.below(2);
-    else if (level < 30) level += spread(4) - 1;
-    else if (level < 90) level += spread(6) - 2;
-    else if (level < 250) level += spread(10) - 3;
+    if (level < 6)
+        level += r.below(2);
+    else if (level < 30)
+        level += spread(4) - 1;
+    else if (level < 90)
+        level += spread(6) - 2;
+    else if (level < 250)
+        level += spread(10) - 3;
     level = std::min(scale_level(level, dr.off_level_proz, dr.base_off_level), 300);
     if (bounded) level = std::min(level, sector_hi + dr.level_kap);
     return level;
@@ -357,6 +386,8 @@ int champion_level(const Balance& b, int opponent_level, int sector_lo, int sect
     return scale_level(level, dr.off_level_proz, dr.base_off_level);
 }
 
-bool roll_champion(const Balance& b, Random& r) { return float(r.below(1001)) < b.f(bal::HarteSau); }
+bool roll_champion(const Balance& b, Random& r) {
+    return float(r.below(1001)) < b.f(bal::HarteSau);
+}
 
 }  // namespace sacred::rules

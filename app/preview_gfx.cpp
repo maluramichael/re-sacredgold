@@ -8,9 +8,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <stdexcept>
 #include <cstring>
 #include <exception>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -297,10 +297,10 @@ int preview_gfx(const Options& opt, const Vfs& vfs) {
             for (int i = std::atoi(f); uint32_t(i) < tex.count() && sc.sprites.size() < 12; i += 7)
                 if (const TextureId id = load(i)) sc.sprites.push_back(id);
         } else {
-            const char* names[] = {"GUI_PORTRAIT01.TGA",       "GUI_HERO_SERA1.TGA",     "AMULETT_SONNE_EDELSTEIN.TGA",
-                                   "GUI_PORTRAIT05.TGA",       "RUNESHIELD4.TGA",        "ELEMENTSTEIN01.TGA",
-                                   "GUI_PORTRAIT09.TGA",       "HQ_FIREELEMENT.TGA",     "GUI_SPELL_FLEISCHSTEIN.TGA",
-                                   "GUI_PORTRAIT13.TGA",       "GUI_MAIN_ORNAMENT1.TGA", "GUI_MAIN_ICONS.TGA"};
+            const char* names[] = {"GUI_PORTRAIT01.TGA", "GUI_HERO_SERA1.TGA",     "AMULETT_SONNE_EDELSTEIN.TGA",
+                                   "GUI_PORTRAIT05.TGA", "RUNESHIELD4.TGA",        "ELEMENTSTEIN01.TGA",
+                                   "GUI_PORTRAIT09.TGA", "HQ_FIREELEMENT.TGA",     "GUI_SPELL_FLEISCHSTEIN.TGA",
+                                   "GUI_PORTRAIT13.TGA", "GUI_MAIN_ORNAMENT1.TGA", "GUI_MAIN_ICONS.TGA"};
             for (const char* n : names)
                 if (const TextureId id = load(tex.find(n))) sc.sprites.push_back(id);
             sc.ground = load(tex.find("B_WATER04.TGA"));
@@ -355,8 +355,10 @@ int preview_gfx(const Options& opt, const Vfs& vfs) {
         Image shot;
         r->end_frame(want_shot ? &shot : nullptr);
         if (want_shot) {
-            if (shot.empty()) log_line("gfx: Bild ließ sich nicht auslesen");
-            else save_bmp(opt.shot_path, shot);
+            if (shot.empty())
+                log_line("gfx: Bild ließ sich nicht auslesen");
+            else
+                save_bmp(opt.shot_path, shot);
             log_line("Bild gespeichert: %s (%dx%d, %s)", opt.shot_path.c_str(), shot.width, shot.height, r->name());
             shot_done = true;
             if (opt.quit_after <= 0) break;

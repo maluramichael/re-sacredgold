@@ -79,7 +79,8 @@ struct Fixture {
             for (int k = 0; k < 8; ++k) {
                 const int cx = h.cell_x() + dx[k] * r, cy = h.cell_y() + dy[k] * r;
                 if (!t.walkable(cx, cy, 0)) continue;
-                if (sight && !game::straight_line(t, game::CellPos{cx, cy, 0}, game::CellPos{h.cell_x(), h.cell_y(), -1}, nullptr))
+                if (sight && !game::straight_line(t, game::CellPos{cx, cy, 0},
+                                                  game::CellPos{h.cell_x(), h.cell_y(), -1}, nullptr))
                     continue;
                 game::Creature c;
                 c.type = type;
@@ -211,9 +212,10 @@ SACRED_TEST_DATA(combat_motions) {
             ++desc_empty_pak_set;
         }
     }
-    std::printf("     MOTIONS.PAK: Feld +0x00 = Satz bei %d von %zu; MotionDesc +0xA0 gefüllt bei %d (davon gleich %d), "
-                "leer bei gesetztem Satz %d\n",
-                index_ok, gd.motions.size(), filled, filled_same, desc_empty_pak_set);
+    std::printf(
+        "     MOTIONS.PAK: Feld +0x00 = Satz bei %d von %zu; MotionDesc +0xA0 gefüllt bei %d (davon gleich %d), "
+        "leer bei gesetztem Satz %d\n",
+        index_ok, gd.motions.size(), filled, filled_same, desc_empty_pak_set);
     check(index_ok == int(gd.motions.size()), "MOTIONS.PAK Satz o hat die Kennung o");
     check(filled_same == filled && desc_empty_pak_set > 500,
           "Trefferzeitpunkt: MotionDesc leer oder gleich MOTIONS.PAK, die Werte stehen in MOTIONS.PAK");
@@ -225,10 +227,11 @@ SACRED_TEST_DATA(combat_motions) {
     const game::MotionTiming die = am.fight_timing("SERAPHIM", game::FightMotion::Death, 0, 174);
     const game::MotionTiming run = am.fight_timing("SERAPHIM", game::FightMotion::Run, 0, 0);
     const int slot = am.fight_slot(pak.entry(uint32_t(sera)), game::FightMotion::Attack, 1, 0);
-    std::printf("     Seraphim: Angriff Platz %d %.3f s Treffer %.3f/%.3f Faktor %.3f; Treffer %.3f s; Tod %.3f s; "
-                "Laufen %.3f s Füße %.3f/%.3f\n",
-                slot, atk.duration, atk.hit, atk.hit2, atk.speed, hit.duration, die.duration, run.duration, run.feet[0],
-                run.feet[1]);
+    std::printf(
+        "     Seraphim: Angriff Platz %d %.3f s Treffer %.3f/%.3f Faktor %.3f; Treffer %.3f s; Tod %.3f s; "
+        "Laufen %.3f s Füße %.3f/%.3f\n",
+        slot, atk.duration, atk.hit, atk.hit2, atk.speed, hit.duration, die.duration, run.duration, run.feet[0],
+        run.feet[1]);
     check(slot == 84 || slot == 89 || slot == 79, fmt("Angriffsplatz der Klasse 1: 84 oder Rückfall (%d)", slot));
     check(atk.valid && atk.duration > 0.3 && atk.hit > 0.05f && atk.hit < 0.95f,
           "Angriffsbewegung der Seraphim mit Trefferzeitpunkt aus MOTIONS.PAK (+0x66 = MotionDesc +0xA0)");
@@ -244,9 +247,10 @@ SACRED_TEST_DATA(combat_hero_kills) {
     game::Combat& cb = f.combat();
     const game::HeroFight& hf = cb.hero();
     const rules::CombatBlock& hb = f.ch().block();
-    std::printf("     Seraphim: Stufe %d, Leben %d, A %.2f D %.2f, phys %.2f-%.2f, Tempo %d, Waffe %u Klasse %d Profil %u\n",
-                f.ch().level(), f.ch().health(), hb.attack, hb.defense, hb.damage_min[0], hb.damage_max[0],
-                hb.attack_speed, hf.weapon_type, hf.weapon_class, hf.weapon_profile);
+    std::printf(
+        "     Seraphim: Stufe %d, Leben %d, A %.2f D %.2f, phys %.2f-%.2f, Tempo %d, Waffe %u Klasse %d Profil %u\n",
+        f.ch().level(), f.ch().health(), hb.attack, hb.defense, hb.damage_min[0], hb.damage_max[0], hb.attack_speed,
+        hf.weapon_type, hf.weapon_class, hf.weapon_profile);
     check(f.ch().health() == 119 && hb.attack_speed == 154 && hf.weapon_type == 7901,
           "Heldin über HeroCharacter: Leben 119, Tempo 154, Bastardschwert 7901 in der Hand (rules_heroes)");
     // Wolf, der festgehalten wird: der Test zählt die Schläge und rechnet mit den Regeln nach (ohne Gegenschläge
@@ -314,18 +318,20 @@ SACRED_TEST_DATA(combat_creature_attacks) {
         if (cb.stats().creature_hits >= 3) break;
     }
     const game::CreatureFight* wf = cb.fight(wolf);
-    std::printf("     Wolf: Stufe %d, Leben %d, A %.2f, bemerkt nach %.2f s, erster Biss nach %.2f s, %llu Bisse, %llu "
-                "Treffer, Schaden %lld, Heldin %d -> %d\n",
-                wf ? wf->level : 0, wf ? wf->health : 0, wf ? wf->block.attack : 0.0f, engaged_at, first_strike,
-                (unsigned long long)cb.stats().creature_strikes, (unsigned long long)cb.stats().creature_hits,
-                (long long)cb.stats().damage_taken, h0, f.ch().health());
+    std::printf(
+        "     Wolf: Stufe %d, Leben %d, A %.2f, bemerkt nach %.2f s, erster Biss nach %.2f s, %llu Bisse, %llu "
+        "Treffer, Schaden %lld, Heldin %d -> %d\n",
+        wf ? wf->level : 0, wf ? wf->health : 0, wf ? wf->block.attack : 0.0f, engaged_at, first_strike,
+        (unsigned long long)cb.stats().creature_strikes, (unsigned long long)cb.stats().creature_hits,
+        (long long)cb.stats().damage_taken, h0, f.ch().health());
     check(engaged_at >= 0 && engaged_at < 0.5, "der Wolf bemerkt die Heldin beim Umsehen (alle 0,3 s, bis 800)");
     check(first_strike > 0 && cb.stats().creature_strikes >= 3, "er kommt heran und beißt");
     check(cb.stats().creature_hits >= 1 && f.ch().health() < h0, "Bisse ziehen der Heldin Leben ab (HeroCharacter)");
     check(f.creature(wolf) && f.creature(wolf)->fighting, "die KI des Wolfs ruht, der Kampf führt");
     const game::Creature* wc = f.creature(wolf);
     const double d = std::hypot(wc->x - f.hero().x, wc->y - f.hero().y);
-    check(d <= cb.reach_to(wolf) + 15.0 + 1.0, fmt("er steht im Band R + 15 (Abstand %.0f, R %d)", d, cb.reach_to(wolf)));
+    check(d <= cb.reach_to(wolf) + 15.0 + 1.0,
+          fmt("er steht im Band R + 15 (Abstand %.0f, R %d)", d, cb.reach_to(wolf)));
     t = f.kill(wolf, 30);
     check(!cb.hero_dead() && !f.alive(wolf), fmt("die Heldin tötet den Wolf in %.1f s (Leben %d)", t, f.ch().health()));
     // Die KI eines Wildtiers bleibt: ein Hase flieht vor der Heldin wie bisher (actor_ai), der Kampf greift nicht ein.
@@ -351,8 +357,8 @@ SACRED_TEST_DATA(combat_experience_loot) {
     k.exp_b = f.s->data().creatures.find(76)->exp_b;
     const uint32_t expect_xp = rules::kill_experience(cb.balance(), k);
     f.kill(gob);
-    std::printf("     Goblinkrieger Stufe %d: Erfahrung %u (Regeln %u), Heldin Leben %d\n", gf->level, f.ch().experience(),
-                expect_xp, f.ch().health());
+    std::printf("     Goblinkrieger Stufe %d: Erfahrung %u (Regeln %u), Heldin Leben %d\n", gf->level,
+                f.ch().experience(), expect_xp, f.ch().health());
     check(!f.alive(gob) && f.ch().experience() == expect_xp && expect_xp > 0,
           fmt("Erfahrung nach rules::kill_experience in HeroCharacter: %u", f.ch().experience()));
     // Stufenaufstieg: knapp unter die Grenze von Stufe 1, dann eine Tötung.
@@ -364,7 +370,8 @@ SACRED_TEST_DATA(combat_experience_loot) {
                 f.ch().experience(), max0, f.ch().max_health(), f.ch().health(), f.ch().attribute_points(),
                 f.ch().skill_points());
     check(f.ch().level() == 2 && cb.stats().level_ups == 1, "Stufe 2 nach der Tötung");
-    check(f.ch().max_health() > max0 && f.ch().health() == f.ch().max_health(), "Höchstleben steigt, Leben voll (0x564D60)");
+    check(f.ch().max_health() > max0 && f.ch().health() == f.ch().max_health(),
+          "Höchstleben steigt, Leben voll (0x564D60)");
     check(f.ch().attribute_points() == 1 && f.ch().skill_points() >= 1, "ein Attributpunkt, Fertigkeitspunkte");
     // Beute: Goblins nacheinander, bis drei Gegenstände am Boden liegen (0,35 je gewöhnlicher Kreatur).
     int kills = 2;
@@ -388,13 +395,15 @@ SACRED_TEST_DATA(combat_experience_loot) {
     const std::vector<interact::GroundItem>& gi = f.in->ground_items();
     int gold = 0, items = 0, near = 0;
     for (const interact::GroundItem& g : gi) {
-        if (g.item.gold > 0) ++gold;
-        else ++items;
+        if (g.item.gold > 0)
+            ++gold;
+        else
+            ++items;
         for (const game::WorldObject& o : f.s->population().objects())
             if (o.id == g.object && !o.gone && std::hypot(o.px - f.hero().x, o.py - f.hero().y) < 400) ++near;
     }
-    std::printf("     %d Tötungen, %llu Beutestücke, %zu am Boden (Gold %d, Gegenstände %d), %d nahe, Stufe %d\n", kills,
-                (unsigned long long)cb.stats().drops, gi.size(), gold, items, near, f.ch().level());
+    std::printf("     %d Tötungen, %llu Beutestücke, %zu am Boden (Gold %d, Gegenstände %d), %d nahe, Stufe %d\n",
+                kills, (unsigned long long)cb.stats().drops, gi.size(), gold, items, near, f.ch().level());
     check(cb.stats().drops >= 3 && gi.size() == cb.stats().drops && cb.drops().empty(),
           "Beute (rules::roll_drops) legt die Interaktion vollständig als Bodengegenstände ab");
     check(near == int(gi.size()), "jedes Stück liegt bei seiner Leiche");
@@ -449,17 +458,19 @@ SACRED_TEST_DATA(combat_regeneration) {
     const int h = f.ch().health();
     const int value = 2 * f.ch().block().attributes[rules::kPhysRegen];
     const double per_s = double(value) * 128.0 / 4096.0;
-    std::printf("     Regeneration ohne Feind: 60 -> %d in 10 s (Wert %d, Rate 128: etwa %.2f je Sekunde)\n", h, value, per_s);
+    std::printf("     Regeneration ohne Feind: 60 -> %d in 10 s (Wert %d, Rate 128: etwa %.2f je Sekunde)\n", h, value,
+                per_s);
     check(h > 60 && std::fabs(double(h - 60) - per_s * 10.0) <= 2.0, "Leben steigt mit RegNoEnemy");
     // Mit einem wachen Feind in der Nähe (RegEnemyNear 48) langsamer.
     f.ch().set_health(60);
     const uint32_t gob = f.spawn(76, true, 16, false);  // etwa 860 bis 1.000 Einheiten: über der Weckweite 800
     check(gob != 0, "Goblin in 16 Zellen");
     if (!gob) return;
-    f.creature(gob)->fighting = true;            // KI fest, er greift nicht an
+    f.creature(gob)->fighting = true;  // KI fest, er greift nicht an
     f.run(10.0);
     const int h2 = f.ch().health();
-    std::printf("     mit Feind bis 1.000: 60 -> %d in 10 s (Rate 48: etwa %.2f je Sekunde)\n", h2, value * 48.0 / 4096.0);
+    std::printf("     mit Feind bis 1.000: 60 -> %d in 10 s (Rate 48: etwa %.2f je Sekunde)\n", h2,
+                value * 48.0 / 4096.0);
     check(h2 > 60 && h2 - 60 < h - 60, "RegEnemyNear langsamer als RegNoEnemy");
     (void)cb;
 }
@@ -524,7 +535,8 @@ SACRED_TEST_DATA(combat_hit_reach) {
           "Heldin: Ziel bei 2 R wird nicht getroffen");
     f.creature(gob)->gone = true;
     const uint32_t gob2 = f.spawn(76, true, 2);
-    for (int i = 0; i < 600 && (!cb.fight(gob2) || cb.fight(gob2)->phase != game::CreatureFight::Phase::Strike); ++i) f.step();
+    for (int i = 0; i < 600 && (!cb.fight(gob2) || cb.fight(gob2)->phase != game::CreatureFight::Phase::Strike); ++i)
+        f.step();
     check(cb.fight(gob2) && cb.fight(gob2)->phase == game::CreatureFight::Phase::Strike, "der Goblin schlägt zu");
     f.creature(gob2)->x = f.hero().x + 2.0 * cb.reach_to(gob2);
     f.creature(gob2)->y = f.hero().y;
@@ -599,7 +611,8 @@ SACRED_TEST_DATA(combat_champion_and_flight) {
         for (int k = 0; k < 8 && c; ++k) {
             const game::CellPos near_cell{hx + 2 * dx[k], hy + 2 * dy[k], 0};
             const game::CellPos far_cell{hx + 15 * dx[k], hy + 15 * dy[k], -1};
-            if (!t.walkable(near_cell.x, near_cell.y, 0) || !game::straight_line(t, near_cell, far_cell, nullptr)) continue;
+            if (!t.walkable(near_cell.x, near_cell.y, 0) || !game::straight_line(t, near_cell, far_cell, nullptr))
+                continue;
             c->x = c->home_x = game::cell_center_units(near_cell.x);
             c->y = c->home_y = game::cell_center_units(near_cell.y);
             break;
@@ -616,6 +629,6 @@ SACRED_TEST_DATA(combat_champion_and_flight) {
         return cb.stats().flights - before;
     };
     const uint64_t goblin = flights(76), skeleton = flights(undead);
-    check(goblin >= 1 && skeleton == 0,
-          fmt("Flucht: Goblin %llu, Untoter Typ %d %llu", (unsigned long long)goblin, undead, (unsigned long long)skeleton));
+    check(goblin >= 1 && skeleton == 0, fmt("Flucht: Goblin %llu, Untoter Typ %d %llu", (unsigned long long)goblin,
+                                            undead, (unsigned long long)skeleton));
 }

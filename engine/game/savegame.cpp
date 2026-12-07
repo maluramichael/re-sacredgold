@@ -29,7 +29,9 @@ constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 constexpr size_t kNameLimit = 256;
 constexpr size_t kTrailer = 12;  // Abschnitt CRC0: Kennung, Länge 4, Prüfsumme
 
-[[noreturn]] void bad(const std::string& m) { throw std::runtime_error(m); }
+[[noreturn]] void bad(const std::string& m) {
+    throw std::runtime_error(m);
+}
 
 // ---- Aufzählungen prüfen ---------------------------------------------------------------------------------
 
@@ -1050,7 +1052,8 @@ bool load_session_state(GameSession& s, ByteView data, std::string* error, std::
             }
             pos += 8 + size_t(len);
         }
-        for (uint32_t t : {kTagTime, kTagHero, kTagChar, kTagPop, kTagCombat, kTagScript, kTagHost, kTagBrain, kTagRunner})
+        for (uint32_t t :
+             {kTagTime, kTagHero, kTagChar, kTagPop, kTagCombat, kTagScript, kTagHost, kTagBrain, kTagRunner})
             if (!seen[t]) bad("Pflichtabschnitt fehlt im Spielstand");
         // Passung zum Skriptbaum der Sitzung.
         if (st.script.quest_flags.size() != s.interpreter().quest_count() ||

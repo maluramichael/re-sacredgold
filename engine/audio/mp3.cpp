@@ -45,7 +45,9 @@ void fill_formats(const Mp3Header& h, MPEGLAYER3WAVEFORMAT& in, WAVEFORMATEX& ou
     out.nAvgBytesPerSec = h.rate * out.nBlockAlign;
 }
 
-bool header_matches(const Mp3Header& a, const Mp3Header& b) { return a.rate == b.rate && a.channels == b.channels; }
+bool header_matches(const Mp3Header& a, const Mp3Header& b) {
+    return a.rate == b.rate && a.channels == b.channels;
+}
 
 }  // namespace
 
@@ -111,7 +113,9 @@ bool acm_mp3_available() {
 
 Mp3Decoder::Mp3Decoder() = default;
 
-Mp3Decoder::~Mp3Decoder() { close(); }
+Mp3Decoder::~Mp3Decoder() {
+    close();
+}
 
 void Mp3Decoder::close() {
     if (stream_) acmStreamClose(static_cast<HACMSTREAM>(stream_), 0);
@@ -142,7 +146,9 @@ bool Mp3Decoder::open(const Mp3Header& first) {
     return true;
 }
 
-bool Mp3Decoder::reset() { return open(header_); }
+bool Mp3Decoder::reset() {
+    return open(header_);
+}
 
 size_t Mp3Decoder::decode(const uint8_t* src, size_t n, bool end, std::vector<int16_t>& out) {
     if (!stream_) return n;  // ohne Codec alles verwerfen

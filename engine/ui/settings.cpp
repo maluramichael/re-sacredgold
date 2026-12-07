@@ -28,28 +28,38 @@ bool parse_int(const std::string& v, int* out) {
 
 struct OptKey {
     const char* name;
-    int GameOptions::*field;
+    int GameOptions::* field;
     int lo, hi;
 };
 
 // Reihenfolge der Datei; Grenzen wie im Optionsfenster des Originals.
 const OptKey kOptKeys[] = {
-    {"detail_level", &GameOptions::detail_level, 0, 2},   {"map_alpha", &GameOptions::map_alpha, 0, 254},
-    {"sfx_volume", &GameOptions::sfx_volume, 0, 125},     {"voice_volume", &GameOptions::voice_volume, 0, 125},
-    {"pickup_anim", &GameOptions::pickup_anim, 0, 1},     {"pickup_auto", &GameOptions::pickup_auto, 0, 2},
-    {"sound", &GameOptions::sound, 0, 1},                 {"sound_quality", &GameOptions::sound_quality, 0, 2},
-    {"auto_track", &GameOptions::auto_track, 0, 1},       {"autosave", &GameOptions::autosave, 0, 1},
-    {"explore_map", &GameOptions::explore_map, 0, 1},     {"violence", &GameOptions::violence, 0, 1},
-    {"fsaa", &GameOptions::fsaa, 0, 1},                   {"net_speed", &GameOptions::net_speed, 1, 2},
+    {"detail_level", &GameOptions::detail_level, 0, 2},
+    {"map_alpha", &GameOptions::map_alpha, 0, 254},
+    {"sfx_volume", &GameOptions::sfx_volume, 0, 125},
+    {"voice_volume", &GameOptions::voice_volume, 0, 125},
+    {"pickup_anim", &GameOptions::pickup_anim, 0, 1},
+    {"pickup_auto", &GameOptions::pickup_auto, 0, 2},
+    {"sound", &GameOptions::sound, 0, 1},
+    {"sound_quality", &GameOptions::sound_quality, 0, 2},
+    {"auto_track", &GameOptions::auto_track, 0, 1},
+    {"autosave", &GameOptions::autosave, 0, 1},
+    {"explore_map", &GameOptions::explore_map, 0, 1},
+    {"violence", &GameOptions::violence, 0, 1},
+    {"fsaa", &GameOptions::fsaa, 0, 1},
+    {"net_speed", &GameOptions::net_speed, 1, 2},
 };
 
 }  // namespace
 
 const char* window_mode_key(WindowMode m) {
     switch (m) {
-    case WindowMode::Windowed: return "windowed";
-    case WindowMode::Borderless: return "borderless";
-    case WindowMode::Exclusive: return "exclusive";
+        case WindowMode::Windowed:
+            return "windowed";
+        case WindowMode::Borderless:
+            return "borderless";
+        case WindowMode::Exclusive:
+            return "exclusive";
     }
     return "windowed";
 }
@@ -57,26 +67,30 @@ const char* window_mode_key(WindowMode m) {
 std::string format_settings(const UiSettings& s) {
     char buf[1024];
     char scale[32];
-    if (s.ui_scale > 0) std::snprintf(scale, sizeof(scale), "%g", double(s.ui_scale));
-    else std::snprintf(scale, sizeof(scale), "auto");
-    std::snprintf(buf, sizeof(buf),
-                  "# re-sacredgold: Einstellungen (vom Optionsmenü geschrieben)\n"
-                  "resolution = %dx%d\n"
-                  "window = %s\n"
-                  "vsync = %d\n"
-                  "ui_scale = %s\n"
-                  "ui_integer = %d\n"
-                  "music_volume = %d\n"
-                  "skip_intro = %d\n"
-                  "original_mode = %d\n"
-                  "renderer = %s\n"
-                  "# Mehrspieler: Master-Server der Spielsuche als host:port. Noch festzulegen: leer lassen, dann gibt\n"
-                  "# es nur \"Direkt verbinden\" (Option -master host:port geht vor).\n"
-                  "master_server = %s\n"
-                  "player_name = %s\n"
-                  "net_port = %d\n",
-                  s.width, s.height, window_mode_key(s.mode), s.vsync ? 1 : 0, scale, s.ui_integer ? 1 : 0,
-                  s.music_volume, s.skip_intro ? 1 : 0, s.original_mode ? 1 : 0, s.renderer.c_str(), s.master_server.c_str(), s.player_name.c_str(), s.net_port);
+    if (s.ui_scale > 0)
+        std::snprintf(scale, sizeof(scale), "%g", double(s.ui_scale));
+    else
+        std::snprintf(scale, sizeof(scale), "auto");
+    std::snprintf(
+        buf, sizeof(buf),
+        "# re-sacredgold: Einstellungen (vom Optionsmenü geschrieben)\n"
+        "resolution = %dx%d\n"
+        "window = %s\n"
+        "vsync = %d\n"
+        "ui_scale = %s\n"
+        "ui_integer = %d\n"
+        "music_volume = %d\n"
+        "skip_intro = %d\n"
+        "original_mode = %d\n"
+        "renderer = %s\n"
+        "# Mehrspieler: Master-Server der Spielsuche als host:port. Noch festzulegen: leer lassen, dann gibt\n"
+        "# es nur \"Direkt verbinden\" (Option -master host:port geht vor).\n"
+        "master_server = %s\n"
+        "player_name = %s\n"
+        "net_port = %d\n",
+        s.width, s.height, window_mode_key(s.mode), s.vsync ? 1 : 0, scale, s.ui_integer ? 1 : 0, s.music_volume,
+        s.skip_intro ? 1 : 0, s.original_mode ? 1 : 0, s.renderer.c_str(), s.master_server.c_str(),
+        s.player_name.c_str(), s.net_port);
     std::string out = buf;
     for (const OptKey& k : kOptKeys) out += std::string(k.name) + " = " + std::to_string(s.opt.*k.field) + "\n";
     return out;
@@ -105,9 +119,12 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
                 s.height = h;
             }
         } else if (key == "window") {
-            if (value == "windowed") s.mode = WindowMode::Windowed;
-            else if (value == "borderless") s.mode = WindowMode::Borderless;
-            else if (value == "exclusive") s.mode = WindowMode::Exclusive;
+            if (value == "windowed")
+                s.mode = WindowMode::Windowed;
+            else if (value == "borderless")
+                s.mode = WindowMode::Borderless;
+            else if (value == "exclusive")
+                s.mode = WindowMode::Exclusive;
         } else if (key == "vsync") {
             if (parse_int(value, &n) && (n == 0 || n == 1)) s.vsync = n != 0;
         } else if (key == "ui_scale") {
@@ -168,6 +185,8 @@ bool save_settings(const std::string& path, const UiSettings& s) {
     }
 }
 
-std::string default_settings_path() { return path_join(exe_directory(), "sacred.ini"); }
+std::string default_settings_path() {
+    return path_join(exe_directory(), "sacred.ini");
+}
 
 }  // namespace sacred

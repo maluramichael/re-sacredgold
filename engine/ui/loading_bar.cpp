@@ -9,8 +9,10 @@ namespace sacred {
 int loading_bar_fill(float percent) {
     // 0x6468B9: Wert <= 0,0001 wird 0, >= 100,0001 wird 100; dann ftol (abschneiden) von Prozent * -7.67f.
     double p = percent;
-    if (!(p > 0.0001)) p = 0;
-    else if (!(p < 100.0001)) p = 100;
+    if (!(p > 0.0001))
+        p = 0;
+    else if (!(p < 100.0001))
+        p = 100;
     const double scaled = p * double(-7.67f);
     return 23 - int(scaled);  // int() schneidet zur Null hin ab wie ftol mit Rundungsart "abschneiden"
 }

@@ -15,7 +15,7 @@ namespace sacred::net {
 struct BrowserEntry {
     ListingEntry listing;
     NetAddress address;
-    double ping_ms = -1;  // < 0: noch keine Antwort
+    double ping_ms = -1;     // < 0: noch keine Antwort
     bool compatible = true;  // gleicher Engine-Stand und gleiche Mods
 };
 

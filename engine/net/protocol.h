@@ -24,21 +24,21 @@ constexpr size_t kMaxDatagram = 1200;
 constexpr int kDefaultMaxPlayers = 4;
 // Das Original kennt Spieler 1 bis 16 (OpenSacred docs/re/fight.md, Teambonus "the players 1 to 16 of that team").
 constexpr int kMaxPlayersLimit = 16;
-constexpr size_t kMaxNameBytes = 24;       // Spielername
+constexpr size_t kMaxNameBytes = 24;  // Spielername
 constexpr size_t kMaxSessionNameBytes = 32;
 constexpr size_t kMaxChatBytes = 120;
 
 // --- Spielprotokoll "RSGN" ---
 
 enum class MsgType : uint8_t {
-    Hello = 1,       // Spieler -> Host: beitreten (wiederholt, bis Welcome oder Refuse kommt)
-    Welcome = 2,     // Host -> Spieler: angenommen, Spielernummer, Sitzung
-    Refuse = 3,      // Host -> Spieler: abgewiesen (Grund)
-    Ack = 4,         // nur Bestätigung (leer)
-    Ping = 5,        // Lebenszeichen und Laufzeit; Host beantwortet auch Pings ohne Sitzung (Spielsuche)
+    Hello = 1,    // Spieler -> Host: beitreten (wiederholt, bis Welcome oder Refuse kommt)
+    Welcome = 2,  // Host -> Spieler: angenommen, Spielernummer, Sitzung
+    Refuse = 3,   // Host -> Spieler: abgewiesen (Grund)
+    Ack = 4,      // nur Bestätigung (leer)
+    Ping = 5,     // Lebenszeichen und Laufzeit; Host beantwortet auch Pings ohne Sitzung (Spielsuche)
     Pong = 6,
-    Disconnect = 7,  // Verbindung beenden (Grund), dreimal geschickt
-    Punch = 8,       // öffnet NAT-Zuordnungen, wird beim Empfang verworfen
+    Disconnect = 7,     // Verbindung beenden (Grund), dreimal geschickt
+    Punch = 8,          // öffnet NAT-Zuordnungen, wird beim Empfang verworfen
     PlayerJoined = 16,  // zuverlässig: Spieler (Nummer, Klasse, Name)
     PlayerLeft = 17,    // zuverlässig: Spieler weg (Nummer, Grund)
     PlayerStates = 18,  // Host -> Spieler, unzuverlässig: Lagen aller anderen Helden
@@ -70,7 +70,9 @@ bool is_game_packet(const uint8_t* p, size_t n);
 bool is_master_packet(const uint8_t* p, size_t n);
 
 // Abstand zweier 16-Bit-Nummern mit Überlauf: > 0, wenn a nach b kommt.
-inline int seq_diff(uint16_t a, uint16_t b) { return int(int16_t(uint16_t(a - b))); }
+inline int seq_diff(uint16_t a, uint16_t b) {
+    return int(int16_t(uint16_t(a - b)));
+}
 
 enum class RefuseReason : uint8_t { Full = 1, Version = 2, Mods = 3, Closed = 4, Banned = 5 };
 const char* refuse_reason_text(RefuseReason r);
@@ -87,10 +89,10 @@ struct SessionSettings {
 };
 
 struct HelloMsg {
-    uint32_t nonce = 0;          // zufällig je Beitritt, Welcome trägt sie zurück
+    uint32_t nonce = 0;  // zufällig je Beitritt, Welcome trägt sie zurück
     uint32_t engine_version = kEngineNetVersion;
     uint32_t mod_hash = 0;
-    uint32_t rejoin_token = 0;   // 0 beim ersten Mal, sonst aus Welcome (Wiederverbinden)
+    uint32_t rejoin_token = 0;  // 0 beim ersten Mal, sonst aus Welcome (Wiederverbinden)
     uint8_t hero_class = 1;
     std::string name;
 };

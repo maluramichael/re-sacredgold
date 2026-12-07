@@ -26,8 +26,10 @@ bool RateLimiter::allow(uint32_t ip, double now) {
 
 void RateLimiter::prune(double now) {
     for (auto it = buckets_.begin(); it != buckets_.end();) {
-        if (it->second.tokens + (now - it->second.last) * rate_ >= burst_) it = buckets_.erase(it);
-        else ++it;
+        if (it->second.tokens + (now - it->second.last) * rate_ >= burst_)
+            it = buckets_.erase(it);
+        else
+            ++it;
     }
 }
 
@@ -70,121 +72,122 @@ void MasterRegistry::handle(const NetAddress& from, const uint8_t* data, size_t 
         return;
     }
     switch (h.type) {
-    case MasterMsg::Register: {
-        RegisterMsg m;
-        if (!decode_register(r, &m)) {
-            ++stats_.malformed;
-            return;
-        }
-        MasterSession* s = find_key(m.key);
-        if (s && s->host.ip != from.ip) {
-            ++stats_.refused;
-            reply(from, encode_master_refused(h.nonce, MasterRefuse::BadRequest), out);
-            return;
-        }
-        if (!s) {
-            size_t same = 0;
-            for (const MasterSession& o : sessions_) same += o.host.ip == from.ip ? 1 : 0;
-            if (same >= cfg_.max_per_address || sessions_.size() >= cfg_.max_sessions) {
-                ++stats_.refused;
-                reply(from, encode_master_refused(h.nonce, same >= cfg_.max_per_address ? MasterRefuse::PerAddress
-                                                                                         : MasterRefuse::Full),
-                      out);
+        case MasterMsg::Register: {
+            RegisterMsg m;
+            if (!decode_register(r, &m)) {
+                ++stats_.malformed;
                 return;
             }
-            MasterSession ns;
-            ns.id = next_id_++;
-            if (next_id_ == 0) next_id_ = 1;
-            ns.created = now;
-            sessions_.push_back(ns);
-            s = &sessions_.back();
-            ++stats_.registered;
-        } else {
-            ++stats_.refreshed;
-        }
-        if (m.name.empty()) m.name = "Sacred";
-        s->info = m;
-        s->host = from;  // Adresse, wie der Master sie sieht (hinter NAT die öffentliche)
-        s->last_seen = now;
-        RegisteredMsg a;
-        a.id = s->id;
-        a.refresh_seconds = cfg_.refresh_seconds;
-        a.seen_ip = from.ip;
-        a.seen_port = from.port;
-        reply(from, encode_registered(h.nonce, a), out);
-        return;
-    }
-    case MasterMsg::Unregister: {
-        const uint64_t key = r.u64();
-        if (!r.ok()) {
-            ++stats_.malformed;
-            return;
-        }
-        for (size_t i = 0; i < sessions_.size(); ++i)
-            if (sessions_[i].info.key == key && sessions_[i].host.ip == from.ip) {
-                sessions_.erase(sessions_.begin() + std::ptrdiff_t(i));
-                ++stats_.unregistered;
-                break;
+            MasterSession* s = find_key(m.key);
+            if (s && s->host.ip != from.ip) {
+                ++stats_.refused;
+                reply(from, encode_master_refused(h.nonce, MasterRefuse::BadRequest), out);
+                return;
             }
-        return;
-    }
-    case MasterMsg::List: {
-        const uint16_t page = r.u16();
-        if (!r.ok() || n < kListRequestBytes) {
-            ++stats_.malformed;
+            if (!s) {
+                size_t same = 0;
+                for (const MasterSession& o : sessions_) same += o.host.ip == from.ip ? 1 : 0;
+                if (same >= cfg_.max_per_address || sessions_.size() >= cfg_.max_sessions) {
+                    ++stats_.refused;
+                    reply(from,
+                          encode_master_refused(
+                              h.nonce, same >= cfg_.max_per_address ? MasterRefuse::PerAddress : MasterRefuse::Full),
+                          out);
+                    return;
+                }
+                MasterSession ns;
+                ns.id = next_id_++;
+                if (next_id_ == 0) next_id_ = 1;
+                ns.created = now;
+                sessions_.push_back(ns);
+                s = &sessions_.back();
+                ++stats_.registered;
+            } else {
+                ++stats_.refreshed;
+            }
+            if (m.name.empty()) m.name = "Sacred";
+            s->info = m;
+            s->host = from;  // Adresse, wie der Master sie sieht (hinter NAT die öffentliche)
+            s->last_seen = now;
+            RegisteredMsg a;
+            a.id = s->id;
+            a.refresh_seconds = cfg_.refresh_seconds;
+            a.seen_ip = from.ip;
+            a.seen_port = from.port;
+            reply(from, encode_registered(h.nonce, a), out);
             return;
         }
-        ++stats_.lists;
-        ListingMsg m;
-        const size_t total = sessions_.size();
-        m.total = uint16_t((std::min)(total, size_t(65535)));
-        m.pages = uint16_t((total + kListPageSize - 1) / kListPageSize);
-        if (m.pages == 0) m.pages = 1;
-        m.page = page;
-        const size_t first = size_t(page) * kListPageSize;
-        for (size_t i = first; i < total && i < first + kListPageSize; ++i) {
-            const MasterSession& s = sessions_[i];
-            ListingEntry e;
-            e.id = s.id;
-            e.ip = s.host.ip;
-            e.port = s.host.port;
-            e.players = s.info.players;
-            e.max_players = s.info.max_players;
-            e.campaign = s.info.campaign;
-            e.difficulty = s.info.difficulty;
-            e.world_class = s.info.world_class;
-            e.engine_version = s.info.engine_version;
-            e.mod_hash = s.info.mod_hash;
-            const double age = now - s.created;
-            e.age_seconds = uint16_t(age < 0 ? 0 : (age > 65535 ? 65535 : age));
-            e.name = s.info.name;
-            m.entries.push_back(e);
-        }
-        reply(from, encode_listing(h.nonce, m), out);
-        return;
-    }
-    case MasterMsg::Join: {
-        const uint32_t id = r.u32();
-        if (!r.ok()) {
-            ++stats_.malformed;
+        case MasterMsg::Unregister: {
+            const uint64_t key = r.u64();
+            if (!r.ok()) {
+                ++stats_.malformed;
+                return;
+            }
+            for (size_t i = 0; i < sessions_.size(); ++i)
+                if (sessions_[i].info.key == key && sessions_[i].host.ip == from.ip) {
+                    sessions_.erase(sessions_.begin() + std::ptrdiff_t(i));
+                    ++stats_.unregistered;
+                    break;
+                }
             return;
         }
-        ++stats_.joins;
-        const MasterSession* s = nullptr;
-        for (const MasterSession& o : sessions_)
-            if (o.id == id) s = &o;
-        if (!s) {
-            reply(from, encode_address_msg(MasterMsg::JoinInfo, h.nonce, id, 0, 0), out);
+        case MasterMsg::List: {
+            const uint16_t page = r.u16();
+            if (!r.ok() || n < kListRequestBytes) {
+                ++stats_.malformed;
+                return;
+            }
+            ++stats_.lists;
+            ListingMsg m;
+            const size_t total = sessions_.size();
+            m.total = uint16_t((std::min)(total, size_t(65535)));
+            m.pages = uint16_t((total + kListPageSize - 1) / kListPageSize);
+            if (m.pages == 0) m.pages = 1;
+            m.page = page;
+            const size_t first = size_t(page) * kListPageSize;
+            for (size_t i = first; i < total && i < first + kListPageSize; ++i) {
+                const MasterSession& s = sessions_[i];
+                ListingEntry e;
+                e.id = s.id;
+                e.ip = s.host.ip;
+                e.port = s.host.port;
+                e.players = s.info.players;
+                e.max_players = s.info.max_players;
+                e.campaign = s.info.campaign;
+                e.difficulty = s.info.difficulty;
+                e.world_class = s.info.world_class;
+                e.engine_version = s.info.engine_version;
+                e.mod_hash = s.info.mod_hash;
+                const double age = now - s.created;
+                e.age_seconds = uint16_t(age < 0 ? 0 : (age > 65535 ? 65535 : age));
+                e.name = s.info.name;
+                m.entries.push_back(e);
+            }
+            reply(from, encode_listing(h.nonce, m), out);
             return;
         }
-        reply(from, encode_address_msg(MasterMsg::JoinInfo, h.nonce, id, s->host.ip, s->host.port), out);
-        // Der Host schickt dem Spieler daraufhin Punch-Pakete und öffnet so seine NAT-Zuordnung.
-        reply(s->host, encode_address_msg(MasterMsg::Introduce, 0, id, from.ip, from.port), out);
-        return;
-    }
-    default:
-        ++stats_.malformed;  // Antworttypen oder Unbekanntes kommen nicht von Clients
-        return;
+        case MasterMsg::Join: {
+            const uint32_t id = r.u32();
+            if (!r.ok()) {
+                ++stats_.malformed;
+                return;
+            }
+            ++stats_.joins;
+            const MasterSession* s = nullptr;
+            for (const MasterSession& o : sessions_)
+                if (o.id == id) s = &o;
+            if (!s) {
+                reply(from, encode_address_msg(MasterMsg::JoinInfo, h.nonce, id, 0, 0), out);
+                return;
+            }
+            reply(from, encode_address_msg(MasterMsg::JoinInfo, h.nonce, id, s->host.ip, s->host.port), out);
+            // Der Host schickt dem Spieler daraufhin Punch-Pakete und öffnet so seine NAT-Zuordnung.
+            reply(s->host, encode_address_msg(MasterMsg::Introduce, 0, id, from.ip, from.port), out);
+            return;
+        }
+        default:
+            ++stats_.malformed;  // Antworttypen oder Unbekanntes kommen nicht von Clients
+            return;
     }
 }
 

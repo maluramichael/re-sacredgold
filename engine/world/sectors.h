@@ -26,16 +26,16 @@
 
 namespace sacred {
 
-constexpr int kSectorGrid = 100;       // 100 x 100 Sektoren (keyx-Kopf)
-constexpr int kSectorCells = 64;       // 64 x 64 Zellen je Sektor
+constexpr int kSectorGrid = 100;  // 100 x 100 Sektoren (keyx-Kopf)
+constexpr int kSectorCells = 64;  // 64 x 64 Zellen je Sektor
 constexpr int kCellBytes = 32;
 
 struct SectorKey {
-    uint32_t record = 0;      // Datensatz in sectors.keyx
-    int x = 0, y = 0;         // Sektor im 100er-Raster
-    uint32_t id = 0;          // Sektorkennung (+0x24)
+    uint32_t record = 0;  // Datensatz in sectors.keyx
+    int x = 0, y = 0;     // Sektor im 100er-Raster
+    uint32_t id = 0;      // Sektorkennung (+0x24)
     std::array<uint16_t, 8> neighbours{};
-    uint32_t layer_count = 0; // +0x6C
+    uint32_t layer_count = 0;  // +0x6C
     uint32_t wldx_offset = 0, packed_size = 0, unpacked_size = 0;
     uint8_t nature = 0, area = 0;
     uint32_t music = 0;
@@ -44,16 +44,16 @@ struct SectorKey {
 
 // Eine Zelle (32 Byte), Felder nach OpenSacred docs/02 §5.2.
 struct Cell {
-    uint32_t tile = 0;          // +0x00 Index in tiles.pak
-    uint32_t first_static = 0;  // +0x04 Kopf der Kette in Static.PAK, 0 keine
-    uint32_t dynamic = 0;       // +0x08 in allen Zellen 0
-    uint32_t first_floor = 0;   // +0x0C Kopf der Kette in Floor.PAK, 0 keine
-    int8_t height[4] = {};      // +0x10 Eckhöhen links, oben, rechts, unten (1 Einheit = 1 Pixel)
-    uint8_t light[4] = {};      // +0x14 Ecklicht links, oben, rechts, unten
-    int8_t height2[4] = {};     // +0x18 zweite Eckhöhen (worauf Figuren stehen)
+    uint32_t tile = 0;                    // +0x00 Index in tiles.pak
+    uint32_t first_static = 0;            // +0x04 Kopf der Kette in Static.PAK, 0 keine
+    uint32_t dynamic = 0;                 // +0x08 in allen Zellen 0
+    uint32_t first_floor = 0;             // +0x0C Kopf der Kette in Floor.PAK, 0 keine
+    int8_t height[4] = {};                // +0x10 Eckhöhen links, oben, rechts, unten (1 Einheit = 1 Pixel)
+    uint8_t light[4] = {};                // +0x14 Ecklicht links, oben, rechts, unten
+    int8_t height2[4] = {};               // +0x18 zweite Eckhöhen (worauf Figuren stehen)
     int8_t anchor_dx = 0, anchor_dy = 0;  // +0x1C, +0x1D Versatz zur Ankerzelle des Gebäudes
-    uint8_t flags = 0;          // +0x1E Bit 0 Gebäude, Bit 1 Siedlung, Bit 2 Tür
-    uint8_t ground = 0;         // +0x1F oberes Halbbyte Natur, unteres Begehbarkeit/Lagenwechsel
+    uint8_t flags = 0;                    // +0x1E Bit 0 Gebäude, Bit 1 Siedlung, Bit 2 Tür
+    uint8_t ground = 0;                   // +0x1F oberes Halbbyte Natur, unteres Begehbarkeit/Lagenwechsel
 
     uint8_t nature() const { return uint8_t(ground & 0xF0); }
     bool is_liquid() const { return nature() == 0x90 || nature() == 0xA0; }
@@ -62,7 +62,7 @@ struct Cell {
 Cell parse_cell(const uint8_t* p);
 
 struct SectorLayer {
-    uint32_t x = 0, y = 0;      // globale Zelle der ersten Zelle
+    uint32_t x = 0, y = 0;  // globale Zelle der ersten Zelle
     uint16_t width = 0, height = 0;
     uint32_t kind = 0;
     uint32_t offset = 0, size = 0;  // im entpackten Block
@@ -71,9 +71,9 @@ struct SectorLayer {
 struct Sector {
     SectorKey key;
     std::string name;
-    std::vector<Cell> cells;           // 4.096
-    std::vector<SectorLayer> layers;   // erster Kopf ist der Boden selbst (Größe 0)
-    std::vector<uint8_t> raw;          // ganzer entpackter Block (Lagenzellen über SectorLayer::offset)
+    std::vector<Cell> cells;          // 4.096
+    std::vector<SectorLayer> layers;  // erster Kopf ist der Boden selbst (Größe 0)
+    std::vector<uint8_t> raw;         // ganzer entpackter Block (Lagenzellen über SectorLayer::offset)
 
     const Cell& cell(int c, int r) const { return cells[size_t(r) * kSectorCells + size_t(c)]; }
 };

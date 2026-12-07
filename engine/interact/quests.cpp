@@ -17,26 +17,32 @@ QuestRecord& QuestJournal::get(int32_t quest) {
 void QuestJournal::log(int32_t quest, int32_t kind, const std::string& key) {
     if (quest <= 0) return;
     QuestRecord& q = get(quest);
-    if (kind == 0) q.title_key = key;
-    else q.line_keys.push_back(key);
+    if (kind == 0)
+        q.title_key = key;
+    else
+        q.line_keys.push_back(key);
 }
 
 void QuestJournal::event(int32_t quest, script::QuestEvent ev) {
     if (quest <= 0) return;
     QuestRecord& q = get(quest);
     switch (ev) {
-    case script::QuestEvent::Entered:
-        if (q.order < 0) q.order = next_order_++;
-        q.state = QuestState::Open;
-        break;
-    case script::QuestEvent::Finished: q.state = QuestState::Finished; break;
-    case script::QuestEvent::Lost: q.state = QuestState::Lost; break;
-    case script::QuestEvent::Untriggered:
-        // UnTriggerQuest nimmt das Betreten und den Logeintrag zurück (docs/module-script.md, Typ 77).
-        q.order = -1;
-        q.state = QuestState::Open;
-        q.line_keys.clear();
-        break;
+        case script::QuestEvent::Entered:
+            if (q.order < 0) q.order = next_order_++;
+            q.state = QuestState::Open;
+            break;
+        case script::QuestEvent::Finished:
+            q.state = QuestState::Finished;
+            break;
+        case script::QuestEvent::Lost:
+            q.state = QuestState::Lost;
+            break;
+        case script::QuestEvent::Untriggered:
+            // UnTriggerQuest nimmt das Betreten und den Logeintrag zurück (docs/module-script.md, Typ 77).
+            q.order = -1;
+            q.state = QuestState::Open;
+            q.line_keys.clear();
+            break;
     }
 }
 

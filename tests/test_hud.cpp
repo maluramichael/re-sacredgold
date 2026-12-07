@@ -113,7 +113,8 @@ SACRED_TEST(hud_layout_clicks) {
             }
         }
     }
-    check(bad == 0, fmt("Ausrüstungsplätze aller Klassen: im Fenster, ohne Überlappung, wie class_has_slot (%g Fehler)", bad));
+    check(bad == 0,
+          fmt("Ausrüstungsplätze aller Klassen: im Fenster, ohne Überlappung, wie class_has_slot (%g Fehler)", bad));
     // Klickpunkte in fünf Auflösungen.
     int miss = 0, outside = 0;
     for (const auto& res : kRes) {
@@ -150,9 +151,10 @@ SACRED_TEST(hud_layout_clicks) {
         panel_center(us, Panel::Column, kPortrait, px, py);
         if (!(px > float(res[0]) - 100 * us.scale && py < 120 * us.scale)) ++miss;
     }
-    check(miss == 0 && outside == 0,
-          fmt("fünf Auflösungen: Ziele auf dem Schirm (%g außerhalb), Zellen und Plätze treffen sich selbst (%g Fehler)",
-              outside, miss));
+    check(
+        miss == 0 && outside == 0,
+        fmt("fünf Auflösungen: Ziele auf dem Schirm (%g außerhalb), Zellen und Plätze treffen sich selbst (%g Fehler)",
+            outside, miss));
     float ox = 0, oy = 0;
     check(!Hud::target("cell:20:0", make_ui_scale(1920, 1080), 1, 1, ox, oy) &&
               !Hud::target("slot:4", make_ui_scale(1920, 1080), 1, 1, ox, oy) &&
@@ -176,14 +178,16 @@ SACRED_TEST(hud_inventory_logic) {
     // Zeiger: aufnehmen, ablegen frei, Tausch mit genau einem, gesperrt bei zweien.
     check(inv.pick_up(p1) == InventoryResult::Ok && inv.held() == p1 && inv.at_cell(0, 0) == 0, "Trank an den Zeiger");
     check(inv.pick_up(p2) == InventoryResult::HandFull, "zweiter Gegenstand: Zeiger belegt");
-    check(inv.drop_at(5, 5) == InventoryResult::Ok && inv.held() == 0 && inv.at_cell(5, 5) == p1, "frei abgelegt bei (5,5)");
+    check(inv.drop_at(5, 5) == InventoryResult::Ok && inv.held() == 0 && inv.at_cell(5, 5) == p1,
+          "frei abgelegt bei (5,5)");
     check(inv.pick_up(sword) == InventoryResult::Ok, "Schwert an den Zeiger");
     uint32_t swap = 0;
     check(inv.test_drop(5, 3, &swap) == InventoryResult::Ok && swap == p1, "Schwert über dem Trank: Tausch angezeigt");
     check(inv.drop_at(5, 3) == InventoryResult::Ok && inv.held() == p1 && inv.at_cell(5, 4) == sword,
           "Tausch: Schwert liegt, Trank am Zeiger");
     check(inv.drop_at(19, 7) == InventoryResult::Ok && inv.held() == 0, "Trank in die letzte Zelle");
-    check(inv.pick_up(p2) == InventoryResult::Ok && inv.test_drop(19, 7) == InventoryResult::Ok, "über einem: Tausch möglich");
+    check(inv.pick_up(p2) == InventoryResult::Ok && inv.test_drop(19, 7) == InventoryResult::Ok,
+          "über einem: Tausch möglich");
     inv.drop_at(0, 1);
     game::InventoryItem big = thing(4004, rules::cat::Armour, 2, 3);
     const uint32_t armour = inv.add_item_at(big, 6, 3);
@@ -219,7 +223,8 @@ SACRED_TEST(hud_inventory_logic) {
     game::InventoryItem other = thing(3006, rules::cat::Helmet, 2, 2);
     other.values.flags = 0x2;  // nur Gladiator
     const uint32_t h2 = inv.add_item(other);
-    check(inv.equip_from_backpack(h2, seraphim(5)) == InventoryResult::WrongClass, "Helm des Gladiators: falsche Klasse");
+    check(inv.equip_from_backpack(h2, seraphim(5)) == InventoryResult::WrongClass,
+          "Helm des Gladiators: falsche Klasse");
     other.values.flags = 0;
     other.values.required[0] = 99;
     const uint32_t h3 = inv.add_item(other);
@@ -235,8 +240,9 @@ SACRED_TEST(hud_inventory_logic) {
               inv.place_of(h4) == game::ItemPlace::Backpack,
           "Rechtsklick auf getragenen Helm: zurück in den Rucksack");
     // Hände: Schild links, zweihändige Waffe macht die linke Hand frei.
-    check(inv.equip_from_backpack(shield, seraphim()) == InventoryResult::Ok && inv.equipped(rules::kLeftHand) == shield,
-          "Schild in die linke Hand");
+    check(
+        inv.equip_from_backpack(shield, seraphim()) == InventoryResult::Ok && inv.equipped(rules::kLeftHand) == shield,
+        "Schild in die linke Hand");
     const uint32_t two = inv.add_item(thing(1726, rules::cat::Weapon, 1, 4, 2));
     check(inv.equip_from_backpack(two, seraphim()) == InventoryResult::Ok && inv.equipped(rules::kRightHand) == two &&
               inv.equipped(rules::kLeftHand) == 0 && inv.place_of(shield) == game::ItemPlace::Backpack,
@@ -258,7 +264,8 @@ SACRED_TEST(hud_inventory_logic) {
     game::HeroInventory full(1);
     int n = 0;
     while (full.add_item(thing(5171, rules::cat::Potion, 1, 1))) ++n;
-    check(n == 160 && full.add_item(thing(5171, rules::cat::Potion, 1, 1)) == 0, "20 x 8 = 160 Tränke, dann kein Platz");
+    check(n == 160 && full.add_item(thing(5171, rules::cat::Potion, 1, 1)) == 0,
+          "20 x 8 = 160 Tränke, dann kein Platz");
 }
 
 // Held aus der Vorlage: Gegenstände und Werte gleich engine/rules, Ablage der Interaktion, Tooltip-Preise.
@@ -271,25 +278,28 @@ SACRED_TEST_DATA(hud_hero_template) {
         for (const HeroTemplate& h : g.heroes)
             if (h.stats.hero_class == cls) t = &h;
         const rules::CharacterSheet sheet = rules::sheet_from_template(*t, *g.creatures.find(cls));
-        const rules::CombatBlock want = rules::compute_hero_block(rules::Balance(g.balance), *g.creatures.find(cls),
-                                                                  rules::hero_input(sheet));
+        const rules::CombatBlock want =
+            rules::compute_hero_block(rules::Balance(g.balance), *g.creatures.find(cls), rules::hero_input(sheet));
         const rules::CombatBlock& got = hero.block();
-        const bool same = got.max_health == want.max_health && got.attack == want.attack && got.defense == want.defense &&
-                          got.damage_min[0] == want.damage_min[0] && got.damage_max[0] == want.damage_max[0] &&
-                          got.resistance == want.resistance && hero.health() == want.max_health;
+        const bool same = got.max_health == want.max_health && got.attack == want.attack &&
+                          got.defense == want.defense && got.damage_min[0] == want.damage_min[0] &&
+                          got.damage_max[0] == want.damage_max[0] && got.resistance == want.resistance &&
+                          hero.health() == want.max_health;
         const hud::StatsView v = hud::stats_view(hero);
         const bool view = v.max_health == want.max_health && v.attack == int(want.attack) &&
                           v.defense == int(want.defense) && v.gold == 5000 && v.level == 1 && v.next_level == 300 &&
                           v.to_next == 300 && int(v.skills.size()) == int(sheet.skills.size());
         size_t backpack = hero.inventory().backpack().items().size(), worn = hero.inventory().worn_values().size();
-        std::printf("     Klasse %u: Leben %d, A %d, D %d, Waffe %d-%d, Widerstand %d, Rucksack %zu, getragen %zu, "
-                    "Künste %zu\n",
-                    cls, v.max_health, v.attack, v.defense, v.damage_min, v.damage_max, v.resist_sum, backpack, worn,
-                    hero.arts().size());
+        std::printf(
+            "     Klasse %u: Leben %d, A %d, D %d, Waffe %d-%d, Widerstand %d, Rucksack %zu, getragen %zu, "
+            "Künste %zu\n",
+            cls, v.max_health, v.attack, v.defense, v.damage_min, v.damage_max, v.resist_sum, backpack, worn,
+            hero.arts().size());
         if (same && view && backpack == t->backpack.cells.size() && worn == sheet.equipped.size()) ++ok_classes;
     }
     check(ok_classes == 8, fmt("8 Klassen: Rucksack und Ausrüstung aus der Vorlage, Werte und Statistik gleich "
-                               "compute_hero_block (%g gleich)", ok_classes));
+                               "compute_hero_block (%g gleich)",
+                               ok_classes));
     game::HeroCharacter sera(g, 1);
     const game::HeroInventory& inv = sera.inventory();
     const game::InventoryItem* blade = inv.item(inv.equipped(rules::kRightHand));
@@ -309,7 +319,8 @@ SACRED_TEST_DATA(hud_hero_template) {
     const std::vector<hud::TipLine> tip = hud::item_tooltip(g, *blade, sera);
     const std::vector<hud::TipLine> ptip = hud::item_tooltip(g, *inv.item(c0), sera);
     check(tip.size() >= 4 && !tip[0].text.empty() && ptip.size() >= 3 && !hud::item_name(g, *inv.item(torch)).empty(),
-          fmt("Tooltips: Klinge %g Zeilen, Trank %g Zeilen, Namen aus global.res", double(tip.size()), double(ptip.size())));
+          fmt("Tooltips: Klinge %g Zeilen, Trank %g Zeilen, Namen aus global.res", double(tip.size()),
+              double(ptip.size())));
     // Ausrüsten ändert die Werte (refresh), Leben bleibt.
     sera.set_health(100);
     game::HeroInventory& minv = sera.inventory();
@@ -340,9 +351,9 @@ SACRED_TEST_DATA(hud_hero_template) {
     li.values = g.weapons.find(5171)->values;
     interact::LootItem gold;
     gold.gold = 37;
-    check(sink.take_item(li) && sink.take_item(gold) &&
-              s.character().inventory().backpack().items().size() == before + 1,
-          "Kiste: Trank landet im Rucksack, Goldhaufen in der Börse");
+    check(
+        sink.take_item(li) && sink.take_item(gold) && s.character().inventory().backpack().items().size() == before + 1,
+        "Kiste: Trank landet im Rucksack, Goldhaufen in der Börse");
     sink.take_gold(13);
     check(s.character().inventory().gold() == 5000 + 37 + 13, "Gold der Skripte (AddGold) in der Börse");
 }

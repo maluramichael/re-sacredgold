@@ -27,7 +27,9 @@ namespace {
 
 volatile std::sig_atomic_t g_stop = 0;
 
-void on_signal(int) { g_stop = 1; }
+void on_signal(int) {
+    g_stop = 1;
+}
 
 double clock_seconds() {
     using namespace std::chrono;
@@ -168,11 +170,12 @@ int main(int argc, char** argv) {
             known = reg.sessions().size();
             const MasterStats& s = reg.stats();
             char buf[256];
-            std::snprintf(buf, sizeof(buf),
-                          "%zu Sitzungen, Anfragen %llu, Listen %llu, Beitritte %llu, verworfen %llu (Rate) %llu (kaputt)",
-                          reg.sessions().size(), static_cast<unsigned long long>(s.requests),
-                          static_cast<unsigned long long>(s.lists), static_cast<unsigned long long>(s.joins),
-                          static_cast<unsigned long long>(s.rate_limited), static_cast<unsigned long long>(s.malformed));
+            std::snprintf(
+                buf, sizeof(buf),
+                "%zu Sitzungen, Anfragen %llu, Listen %llu, Beitritte %llu, verworfen %llu (Rate) %llu (kaputt)",
+                reg.sessions().size(), static_cast<unsigned long long>(s.requests),
+                static_cast<unsigned long long>(s.lists), static_cast<unsigned long long>(s.joins),
+                static_cast<unsigned long long>(s.rate_limited), static_cast<unsigned long long>(s.malformed));
             log_line(std::string("Stand: ") + buf);
         }
     }

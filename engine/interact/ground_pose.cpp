@@ -11,7 +11,9 @@ constexpr double kStep = 1.0 / 60.0;  // Bildzeit, mit der der erste Schritt ger
 
 }  // namespace
 
-bool lies_upright(uint32_t type) { return (type >= 5120 && type <= 5135) || (type >= 5375 && type <= 5631); }
+bool lies_upright(uint32_t type) {
+    return (type >= 5120 && type <= 5135) || (type >= 5375 && type <= 5631);
+}
 
 double throw_seconds(double ground_height) {
     if (ground_height >= kRises * kStep) return kStep;

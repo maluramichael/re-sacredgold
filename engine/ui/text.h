@@ -45,8 +45,8 @@ struct TextWord {
 
 struct TextLine {
     std::vector<TextWord> words;
-    float width = 0;          // Wörter mit einfachen Leerzeichen
-    bool justify = false;     // umbrochen (nicht letzte Zeile des Absatzes)
+    float width = 0;       // Wörter mit einfachen Leerzeichen
+    bool justify = false;  // umbrochen (nicht letzte Zeile des Absatzes)
 };
 
 class TextPainter {

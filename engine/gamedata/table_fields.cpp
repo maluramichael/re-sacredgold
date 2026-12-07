@@ -22,10 +22,13 @@ std::string lower(std::string s) {
 uint8_t type_size(FieldType t) {
     switch (t) {
         case FieldType::U8:
-        case FieldType::I8: return 1;
+        case FieldType::I8:
+            return 1;
         case FieldType::U16:
-        case FieldType::I16: return 2;
-        default: return 4;
+        case FieldType::I16:
+            return 2;
+        default:
+            return 4;
     }
 }
 
@@ -40,7 +43,8 @@ void add(std::vector<TableField>& v, const char* name, uint16_t off, FieldType t
 
 void add_array(std::vector<TableField>& v, const char* name, uint16_t off, FieldType t, int count, int stride = 0) {
     const int step = stride ? stride : type_size(t);
-    for (int i = 0; i < count; ++i) add(v, (std::string(name) + "_" + std::to_string(i)).c_str(), uint16_t(off + i * step), t);
+    for (int i = 0; i < count; ++i)
+        add(v, (std::string(name) + "_" + std::to_string(i)).c_str(), uint16_t(off + i * step), t);
 }
 
 void add_text(std::vector<TableField>& v, const char* name, uint16_t off, uint8_t size) {
@@ -173,7 +177,8 @@ size_t apply_rows(const char* table, size_t rec_size, int protected_off, Find&& 
                 continue;
             }
             if (protected_off >= 0 && int(f.offset) < protected_off + 4 && int(f.offset + f.size) > protected_off) {
-                log_line("Mod-Tabelle %s %u: Spalte %s überschreibt die Nummer, übergangen", table, row.id, cell.column.c_str());
+                log_line("Mod-Tabelle %s %u: Spalte %s überschreibt die Nummer, übergangen", table, row.id,
+                         cell.column.c_str());
                 continue;
             }
             if (!write_table_field(rec, f, cell.value, &err)) {
@@ -222,14 +227,16 @@ bool resolve_table_field(const std::string& table, const std::string& column, si
         TableField f;
         int64_t off = 0;
         if (!parse_type(c.substr(0, at), &f.type) || !parse_mod_int(c.substr(at + 1), &off) || off < 0) {
-            if (error) *error = "Spalte " + column + ": erwartet <typ>@<offset> mit typ u8, i8, u16, i16, u32, i32, f32";
+            if (error)
+                *error = "Spalte " + column + ": erwartet <typ>@<offset> mit typ u8, i8, u16, i16, u32, i32, f32";
             return false;
         }
         f.name = column;
         f.offset = uint16_t(off);
         f.size = type_size(f.type);
         if (uint64_t(off) + f.size > rec_size) {
-            if (error) *error = "Spalte " + column + " liegt hinter dem Satzende (" + std::to_string(rec_size) + " Byte)";
+            if (error)
+                *error = "Spalte " + column + " liegt hinter dem Satzende (" + std::to_string(rec_size) + " Byte)";
             return false;
         }
         *out = f;
@@ -268,12 +275,27 @@ bool write_table_field(uint8_t* rec, const TableField& f, const std::string& val
     }
     int64_t lo = 0, hi = 0;
     switch (f.type) {
-        case FieldType::U8: hi = 0xFF; break;
-        case FieldType::I8: lo = -128; hi = 127; break;
-        case FieldType::U16: hi = 0xFFFF; break;
-        case FieldType::I16: lo = -32768; hi = 32767; break;
-        case FieldType::U32: hi = 0xFFFFFFFFll; break;
-        default: lo = -2147483648ll; hi = 2147483647ll; break;
+        case FieldType::U8:
+            hi = 0xFF;
+            break;
+        case FieldType::I8:
+            lo = -128;
+            hi = 127;
+            break;
+        case FieldType::U16:
+            hi = 0xFFFF;
+            break;
+        case FieldType::I16:
+            lo = -32768;
+            hi = 32767;
+            break;
+        case FieldType::U32:
+            hi = 0xFFFFFFFFll;
+            break;
+        default:
+            lo = -2147483648ll;
+            hi = 2147483647ll;
+            break;
     }
     if (v < lo || v > hi) {
         if (error) *error = value + " außerhalb von " + std::to_string(lo) + ".." + std::to_string(hi);

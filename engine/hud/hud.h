@@ -34,10 +34,10 @@ struct HudInput {
     float mouse_x = -1, mouse_y = -1;  // Bildschirmpixel, < 0 unbekannt
     bool left_pressed = false;         // Flanken
     bool right_pressed = false;
-    bool key_inventory = false;        // I
-    bool key_character = false;        // C
+    bool key_inventory = false;  // I
+    bool key_character = false;  // C
     bool key_escape = false;
-    bool key_potion = false;           // Leertaste
+    bool key_potion = false;  // Leertaste
     double dt = 0;
 };
 

@@ -73,9 +73,9 @@ WeaponTable WeaponTable::parse(ByteView file) {
     t.records_.reserve(h.count);
     const size_t reserve_base = 0x100 + size_t(h.count) * WeaponRecord::kSize;
     for (uint32_t i = 0; i < h.count; ++i) {
-        t.records_.push_back(WeaponRecord::parse(file.sub(0x100 + size_t(i) * WeaponRecord::kSize, WeaponRecord::kSize),
-                                                 file.sub(reserve_base + size_t(i) * WeaponRecord::kReserveSize,
-                                                          WeaponRecord::kReserveSize)));
+        t.records_.push_back(WeaponRecord::parse(
+            file.sub(0x100 + size_t(i) * WeaponRecord::kSize, WeaponRecord::kSize),
+            file.sub(reserve_base + size_t(i) * WeaponRecord::kReserveSize, WeaponRecord::kReserveSize)));
         t.by_id_.emplace(t.records_.back().id(), static_cast<int>(i));
     }
     return t;

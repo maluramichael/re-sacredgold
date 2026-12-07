@@ -6,8 +6,8 @@
 #include <cstring>
 
 #include "core/log.h"
-#include "gamedata/gamedata.h"
 #include "game/start.h"
+#include "gamedata/gamedata.h"
 #include "interact/ground_pose.h"
 #include "script/interpreter.h"
 #include "script/script_tree.h"
@@ -112,8 +112,10 @@ std::vector<Interaction::TextRun> Interaction::display_runs(const std::string& k
             const size_t e = s.find('>', i);
             if (e != std::string::npos) {
                 const std::string tag = lower(s.substr(i + 1, e - i - 1));
-                if (tag == "n" || tag == "br") runs.back().text += '\n';
-                else if (tag.compare(0, 7, "colorw=") == 0) runs.back().text += s.substr(i, e - i + 1);
+                if (tag == "n" || tag == "br")
+                    runs.back().text += '\n';
+                else if (tag.compare(0, 7, "colorw=") == 0)
+                    runs.back().text += s.substr(i, e - i + 1);
                 else if (tag.compare(0, 6, "color=") == 0) {
                     runs.push_back(TextRun{std::string(), uint32_t(std::strtoul(tag.c_str() + 6, nullptr, 16))});
                 }
@@ -323,21 +325,27 @@ void Interaction::hook_play_sound(const std::string& name, const CallContext&) {
     if (collecting_) collect_.sounds.push_back(name);
 }
 
-void Interaction::hook_quest_log(int32_t quest, int32_t kind, const std::string& key) { journal_.log(quest, kind, key); }
-void Interaction::hook_quest_event(int32_t quest, script::QuestEvent ev) { journal_.event(quest, ev); }
+void Interaction::hook_quest_log(int32_t quest, int32_t kind, const std::string& key) {
+    journal_.log(quest, kind, key);
+}
+void Interaction::hook_quest_event(int32_t quest, script::QuestEvent ev) {
+    journal_.event(quest, ev);
+}
 
 int Interaction::hook_condition(const Operand& op, const CallContext&) {
     switch (op.tag) {
-    case 0x52: {
-        // 52 nennt den Skriptbaum der Heldenklasse ("TYPE_NPC_ELVE"), belegt an Dialog:Pre_Tutorial aller Bäume.
-        const std::string mine = game::hero_tree_name(s_.config().hero.hero_class);
-        std::string want = op.s;
-        const size_t slash = want.find_last_of("/\\");
-        if (slash != std::string::npos) want = want.substr(slash + 1);
-        return lower(want) == lower(mine) ? 1 : 0;
-    }
-    case 0x40: return 0;  // Gefolge: der Held hat noch keine Begleiter
-    default: return -1;
+        case 0x52: {
+            // 52 nennt den Skriptbaum der Heldenklasse ("TYPE_NPC_ELVE"), belegt an Dialog:Pre_Tutorial aller Bäume.
+            const std::string mine = game::hero_tree_name(s_.config().hero.hero_class);
+            std::string want = op.s;
+            const size_t slash = want.find_last_of("/\\");
+            if (slash != std::string::npos) want = want.substr(slash + 1);
+            return lower(want) == lower(mine) ? 1 : 0;
+        }
+        case 0x40:
+            return 0;  // Gefolge: der Held hat noch keine Begleiter
+        default:
+            return -1;
     }
 }
 
@@ -350,25 +358,30 @@ void Interaction::set_object_state(const Record& r) {
     const std::string trig = o && !o->trigger.empty() ? o->trigger : n->s;
     for (const Operand& op : r.operands) {
         switch (op.tag) {
-        case 0x06: triggers_.set_barred(trig, true); break;
-        case 0x07: triggers_.set_barred(trig, false); break;
-        case 0x0F:
-            triggers_.ensure(trig);
-            triggers_.set_open(trig, true);
-            if (o) {
-                o->pose = 170;
-                o->pose_time = s_.time();
-            }
-            break;
-        case 0x10:
-            triggers_.ensure(trig);
-            triggers_.set_open(trig, false);
-            if (o) {
-                o->pose = 171;
-                o->pose_time = s_.time();
-            }
-            break;
-        default: break;
+            case 0x06:
+                triggers_.set_barred(trig, true);
+                break;
+            case 0x07:
+                triggers_.set_barred(trig, false);
+                break;
+            case 0x0F:
+                triggers_.ensure(trig);
+                triggers_.set_open(trig, true);
+                if (o) {
+                    o->pose = 170;
+                    o->pose_time = s_.time();
+                }
+                break;
+            case 0x10:
+                triggers_.ensure(trig);
+                triggers_.set_open(trig, false);
+                if (o) {
+                    o->pose = 171;
+                    o->pose_time = s_.time();
+                }
+                break;
+            default:
+                break;
         }
     }
 }
@@ -376,169 +389,178 @@ void Interaction::set_object_state(const Record& r) {
 bool Interaction::hook_world_record(const Record& r, const CallContext& ctx) {
     script::Interpreter& it = s_.interpreter();
     switch (r.op) {
-    case 48: triggers_.create(r); return true;
-    case 50: triggers_.patch(r); return true;
-    case 49: {
-        uint16_t word = 0;
-        game::CellPos cell;
-        if (!triggers_.set_state(r, &word, &cell)) {
-            const game::BuildingRef b = s_.terrain().building(cell.x, cell.y);
-            if (!b.valid) return false;
-            s_.game().set_building_state(b.index, word);
-        }
-        return true;
-    }
-    case 2: set_object_state(r); return true;
-    case 93: {  // ActObj: Auslöser eines Objekts umschalten (mit Bewegung), leert nichts
-        const Operand* n = r.find(0x01);
-        game::WorldObject* o = n ? s_.population().find_object(n->s) : nullptr;
-        if (!o) return false;
-        const std::string trig = o->trigger.empty() ? o->name : o->trigger;
-        const bool open = !triggers_.ensure(trig).open();
-        triggers_.set_open(trig, open);
-        o->pose = open ? 170 : 171;
-        o->pose_time = s_.time();
-        return true;
-    }
-    case 4: {  // SetBaseTrigger: 01, Ecke 0C oder 04, zweite Ecke 0D
-        const Operand* n = r.find(0x01);
-        if (!n) return false;
-        script::ScriptPosition a, b;
-        bool has_b = false;
-        for (const Operand& o : r.operands) {
-            if (o.tag == 0x0C || o.tag == 0x04) a = it.position(o);
-            else if (o.tag == 0x0D) {
-                b = it.position(o);
-                has_b = true;
+        case 48:
+            triggers_.create(r);
+            return true;
+        case 50:
+            triggers_.patch(r);
+            return true;
+        case 49: {
+            uint16_t word = 0;
+            game::CellPos cell;
+            if (!triggers_.set_state(r, &word, &cell)) {
+                const game::BuildingRef b = s_.terrain().building(cell.x, cell.y);
+                if (!b.valid) return false;
+                s_.game().set_building_state(b.index, word);
             }
+            return true;
         }
-        triggers_.add_box(it.expand(n->s), a, b, has_b);
-        return a.valid;
-    }
-    case 5: {  // DelBaseTrigger
-        const Operand* n = r.find(0x01);
-        if (!n) return false;
-        const Operand* c = r.find(0x0C);
-        if (!c) c = r.find(0x04);
-        if (c) {
-            const script::ScriptPosition p = it.position(*c);
-            triggers_.remove_boxes(it.expand(n->s), true, p.x, p.y);
-        } else {
-            triggers_.remove_boxes(it.expand(n->s), false, 0, 0);
+        case 2:
+            set_object_state(r);
+            return true;
+        case 93: {  // ActObj: Auslöser eines Objekts umschalten (mit Bewegung), leert nichts
+            const Operand* n = r.find(0x01);
+            game::WorldObject* o = n ? s_.population().find_object(n->s) : nullptr;
+            if (!o) return false;
+            const std::string trig = o->trigger.empty() ? o->name : o->trigger;
+            const bool open = !triggers_.ensure(trig).open();
+            triggers_.set_open(trig, open);
+            o->pose = open ? 170 : 171;
+            o->pose_time = s_.time();
+            return true;
         }
-        return true;
-    }
-    case 39: {  // TriggerId: Funktion 0B für den Namen 01
-        const Operand* n = r.find(0x01);
-        const Operand* f = r.find(0x0B);
-        if (!n || !f) return false;
-        triggers_.bind(n->s, it.number(*f));
-        return true;
-    }
-    case 78: {  // FillChest: nur während eine Take:-Funktion für einen Behälter läuft
-        ++stats_.fill_records;
-        if (!filling_) return false;
-        FillOrder o;
-        // Der Zuschlag des Werts wird beim Öffnen mit dem Zufall des Behälters gewürfelt (siehe open_container);
-        // hier nur die rohen Operanden.
-        for (const Operand& op : r.operands) {
-            if (op.tag == 0x53) {
-                o.has_value = true;
-                o.value = it.number(op);
-            } else if (op.tag == 0x02) {
-                o.types.push_back(uint32_t(op.v[0]));
-            } else if (op.tag == 0x57) {
-                o.random_items += it.number(op);
-            } else if (op.tag == 0x86) {
-                o.books += it.number(op);
-            } else if (op.tag == 0x9E) {
-                o.key15 = true;
+        case 4: {  // SetBaseTrigger: 01, Ecke 0C oder 04, zweite Ecke 0D
+            const Operand* n = r.find(0x01);
+            if (!n) return false;
+            script::ScriptPosition a, b;
+            bool has_b = false;
+            for (const Operand& o : r.operands) {
+                if (o.tag == 0x0C || o.tag == 0x04)
+                    a = it.position(o);
+                else if (o.tag == 0x0D) {
+                    b = it.position(o);
+                    has_b = true;
+                }
             }
+            triggers_.add_box(it.expand(n->s), a, b, has_b);
+            return a.valid;
         }
-        orders_.push_back(o);
-        return true;
-    }
-    case 107: {  // BalanceSpawnItem: acht 0B
-        int k = 0;
-        for (const Operand& op : r.operands)
-            if (op.tag == 0x0B && k < 8) spawn_balance_.b[k++] = it.number(op);
-        return k > 0;
-    }
-    case 71: {  // NPC_TalkTo: erstes 01 bekommt den Dialog 09 und spricht mit dem zweiten (HERO)
-        const Operand* d = r.find(0x09);
-        std::string a, b;
-        int k = 0;
-        for (const Operand& op : r.operands)
-            if (op.tag == 0x01) (k++ == 0 ? a : b) = it.expand(op.s);
-        game::Creature* c = a.empty() ? nullptr : s_.population().find_creature(a);
-        if (!c || !d || !dialog_entry(d->s)) return false;
-        c->dialog = true;
-        c->dialog_name = d->s;
-        if (lower(b) == "hero") talks_.push_back(c->id);
-        return true;
-    }
-    case 106: {  // SetRgnDialog: 02 Typ, 09 Dialog, 0B Region
-        const Operand* t = r.find(0x02);
-        const Operand* d = r.find(0x09);
-        const Operand* g = r.find(0x0B);
-        if (!t || !d) return false;
-        if (g && g->v[0] != 0) return false;  // Regionen: Tabelle Gebiet -> Region fehlt
-        region_dialogs_[t->v[0]] = d->s;
-        return true;
-    }
-    case 86: {  // SetIcon: 01 Dialog (sonst der laufende), 0B Bild
-        const Operand* n = r.find(0x01);
-        const Operand* v = r.find(0x0B);
-        if (!v) return false;
-        const std::string name = n ? n->s : (collecting_ ? collect_.dialog : std::string());
-        if (name.empty()) return false;
-        icons_[lower(name)] = it.number(*v);
-        return true;
-    }
-    case 131: {  // GameActive: 0 hält die Spielzeit an, jeder andere Wert lässt sie laufen
-        const Operand* v = r.find(0x0B);
-        paused_ = (v ? it.number(*v) : 1) == 0;
-        return true;
-    }
-    case 132: {  // InfoPlayer: Modi 0 bis 3 zeigen ihren Text als Meldungszeile (OpenSacred "Other records")
-        std::vector<std::string> keys;
-        int mode = -1;
-        for (const Operand& op : r.operands) {
-            if (op.tag == 0x0B && mode < 0) mode = it.number(op);
-            else if ((op.tag == 0x01 || op.tag == 0x16 || op.tag == 0x1D || op.tag == 0x1E) && !op.s.empty())
-                keys.push_back(it.expand(op.s));
+        case 5: {  // DelBaseTrigger
+            const Operand* n = r.find(0x01);
+            if (!n) return false;
+            const Operand* c = r.find(0x0C);
+            if (!c) c = r.find(0x04);
+            if (c) {
+                const script::ScriptPosition p = it.position(*c);
+                triggers_.remove_boxes(it.expand(n->s), true, p.x, p.y);
+            } else {
+                triggers_.remove_boxes(it.expand(n->s), false, 0, 0);
+            }
+            return true;
         }
-        if (mode < 0 || mode > 3 || keys.empty()) return false;
-        InfoLine l;
-        l.key = keys[0];
-        l.until = s_.time() + kInfoSeconds;
-        l.creature = 0;  // Meldungszeile; kein Datensatz zeigt Text über einem Kopf (docs/module-interact.md)
-        info_.push_back(l);
-        while (info_.size() > 6) info_.pop_front();
-        return true;
-    }
-    case 63: {  // QuestKompassPos: 0B x, 0B y, 0B Halbmesser
-        int v[3] = {0, 0, 0};
-        int k = 0;
-        for (const Operand& op : r.operands)
-            if (op.tag == 0x0B && k < 3) v[k++] = it.number(op);
-        if (k < 2) return false;
-        journal_.compass_cell(ctx.quest, v[0], v[1], v[2]);
-        return true;
-    }
-    case 64: {  // QuestKompassObj: 01 Name
-        const Operand* n = r.find(0x01);
-        if (!n) return false;
-        journal_.compass_object(ctx.quest, it.expand(n->s));
-        return true;
-    }
-    case 130: {  // Teleporter: 0B Kennung freigeschaltet (nur Zustand, die Teleporterkarte fehlt)
-        const Operand* v = r.find(0x0B);
-        if (!v) return false;
-        teleporters_.insert(it.number(*v));
-        return true;
-    }
-    default: return false;
+        case 39: {  // TriggerId: Funktion 0B für den Namen 01
+            const Operand* n = r.find(0x01);
+            const Operand* f = r.find(0x0B);
+            if (!n || !f) return false;
+            triggers_.bind(n->s, it.number(*f));
+            return true;
+        }
+        case 78: {  // FillChest: nur während eine Take:-Funktion für einen Behälter läuft
+            ++stats_.fill_records;
+            if (!filling_) return false;
+            FillOrder o;
+            // Der Zuschlag des Werts wird beim Öffnen mit dem Zufall des Behälters gewürfelt (siehe open_container);
+            // hier nur die rohen Operanden.
+            for (const Operand& op : r.operands) {
+                if (op.tag == 0x53) {
+                    o.has_value = true;
+                    o.value = it.number(op);
+                } else if (op.tag == 0x02) {
+                    o.types.push_back(uint32_t(op.v[0]));
+                } else if (op.tag == 0x57) {
+                    o.random_items += it.number(op);
+                } else if (op.tag == 0x86) {
+                    o.books += it.number(op);
+                } else if (op.tag == 0x9E) {
+                    o.key15 = true;
+                }
+            }
+            orders_.push_back(o);
+            return true;
+        }
+        case 107: {  // BalanceSpawnItem: acht 0B
+            int k = 0;
+            for (const Operand& op : r.operands)
+                if (op.tag == 0x0B && k < 8) spawn_balance_.b[k++] = it.number(op);
+            return k > 0;
+        }
+        case 71: {  // NPC_TalkTo: erstes 01 bekommt den Dialog 09 und spricht mit dem zweiten (HERO)
+            const Operand* d = r.find(0x09);
+            std::string a, b;
+            int k = 0;
+            for (const Operand& op : r.operands)
+                if (op.tag == 0x01) (k++ == 0 ? a : b) = it.expand(op.s);
+            game::Creature* c = a.empty() ? nullptr : s_.population().find_creature(a);
+            if (!c || !d || !dialog_entry(d->s)) return false;
+            c->dialog = true;
+            c->dialog_name = d->s;
+            if (lower(b) == "hero") talks_.push_back(c->id);
+            return true;
+        }
+        case 106: {  // SetRgnDialog: 02 Typ, 09 Dialog, 0B Region
+            const Operand* t = r.find(0x02);
+            const Operand* d = r.find(0x09);
+            const Operand* g = r.find(0x0B);
+            if (!t || !d) return false;
+            if (g && g->v[0] != 0) return false;  // Regionen: Tabelle Gebiet -> Region fehlt
+            region_dialogs_[t->v[0]] = d->s;
+            return true;
+        }
+        case 86: {  // SetIcon: 01 Dialog (sonst der laufende), 0B Bild
+            const Operand* n = r.find(0x01);
+            const Operand* v = r.find(0x0B);
+            if (!v) return false;
+            const std::string name = n ? n->s : (collecting_ ? collect_.dialog : std::string());
+            if (name.empty()) return false;
+            icons_[lower(name)] = it.number(*v);
+            return true;
+        }
+        case 131: {  // GameActive: 0 hält die Spielzeit an, jeder andere Wert lässt sie laufen
+            const Operand* v = r.find(0x0B);
+            paused_ = (v ? it.number(*v) : 1) == 0;
+            return true;
+        }
+        case 132: {  // InfoPlayer: Modi 0 bis 3 zeigen ihren Text als Meldungszeile (OpenSacred "Other records")
+            std::vector<std::string> keys;
+            int mode = -1;
+            for (const Operand& op : r.operands) {
+                if (op.tag == 0x0B && mode < 0)
+                    mode = it.number(op);
+                else if ((op.tag == 0x01 || op.tag == 0x16 || op.tag == 0x1D || op.tag == 0x1E) && !op.s.empty())
+                    keys.push_back(it.expand(op.s));
+            }
+            if (mode < 0 || mode > 3 || keys.empty()) return false;
+            InfoLine l;
+            l.key = keys[0];
+            l.until = s_.time() + kInfoSeconds;
+            l.creature = 0;  // Meldungszeile; kein Datensatz zeigt Text über einem Kopf (docs/module-interact.md)
+            info_.push_back(l);
+            while (info_.size() > 6) info_.pop_front();
+            return true;
+        }
+        case 63: {  // QuestKompassPos: 0B x, 0B y, 0B Halbmesser
+            int v[3] = {0, 0, 0};
+            int k = 0;
+            for (const Operand& op : r.operands)
+                if (op.tag == 0x0B && k < 3) v[k++] = it.number(op);
+            if (k < 2) return false;
+            journal_.compass_cell(ctx.quest, v[0], v[1], v[2]);
+            return true;
+        }
+        case 64: {  // QuestKompassObj: 01 Name
+            const Operand* n = r.find(0x01);
+            if (!n) return false;
+            journal_.compass_object(ctx.quest, it.expand(n->s));
+            return true;
+        }
+        case 130: {  // Teleporter: 0B Kennung freigeschaltet (nur Zustand, die Teleporterkarte fehlt)
+            const Operand* v = r.find(0x0B);
+            if (!v) return false;
+            teleporters_.insert(it.number(*v));
+            return true;
+        }
+        default:
+            return false;
     }
 }
 
@@ -567,7 +589,9 @@ std::string Interaction::container_key(const game::WorldObject& o) const {
            std::to_string(o.floor);
 }
 
-bool Interaction::container_emptied(const game::WorldObject& o) const { return emptied_.count(container_key(o)) > 0; }
+bool Interaction::container_emptied(const game::WorldObject& o) const {
+    return emptied_.count(container_key(o)) > 0;
+}
 
 const GroundItem* Interaction::ground_item(uint32_t object_id) const {
     auto it = ground_index_.find(object_id);
@@ -857,8 +881,10 @@ bool Interaction::click_cell(const game::CellPos& c) {
 
 void Interaction::act(ActionKind k, uint32_t target) {
     action_ = ActionKind::None;
-    if (k == ActionKind::Talk) talk_now(target);
-    else if (k == ActionKind::Use || k == ActionKind::PickUp) use_now(target);
+    if (k == ActionKind::Talk)
+        talk_now(target);
+    else if (k == ActionKind::Use || k == ActionKind::PickUp)
+        use_now(target);
 }
 
 // ---- Bild für Bild --------------------------------------------------------------------------------------
@@ -936,8 +962,10 @@ void Interaction::update(double dt) {
                     act(action_, target_);
                 } else if (!walking) {
                     const double limit = action_ == ActionKind::PickUp ? kTalkStart : kUseRange;
-                    if (hero_distance(o->x, o->y) <= limit || d <= limit) act(action_, target_);
-                    else if (!continue_walk()) action_ = ActionKind::None;
+                    if (hero_distance(o->x, o->y) <= limit || d <= limit)
+                        act(action_, target_);
+                    else if (!continue_walk())
+                        action_ = ActionKind::None;
                 }
             }
         }
@@ -957,7 +985,8 @@ void Interaction::update(double dt) {
         const uint32_t id = talks_.front();
         talks_.pop_front();
         if (game::Creature* c = creature(id)) {
-            if (!walk_near(c->x, c->y, c->floor) || hero_distance(c->x, c->y) <= kTalkStart) talk_now(id);
+            if (!walk_near(c->x, c->y, c->floor) || hero_distance(c->x, c->y) <= kTalkStart)
+                talk_now(id);
             else {
                 action_ = ActionKind::Talk;
                 target_ = id;

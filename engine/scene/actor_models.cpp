@@ -143,28 +143,29 @@ int ActorModels::fight_slot(const MdlEntry& e, game::FightMotion kind, int weapo
     int c = weapon_class == 14 ? 12 : weapon_class;
     if (c < 0 || c > 13) c = 0;
     switch (kind) {
-    case game::FightMotion::Stance: {
-        const int s = c == 13 ? 236 : 14 + c;
-        if (has(s)) return s;
-        return has(14) ? 14 : -1;
-    }
-    case game::FightMotion::Attack: {
-        const int s = c == 13 ? 241 : 79 + 5 * c;
-        for (int t : {s, 89, 84, 79})
-            if (has(t)) return t;
-        return -1;
-    }
-    case game::FightMotion::Hit: return has(175) ? 175 : -1;
-    case game::FightMotion::Death:
-        if (has(variant)) return variant;
-        if (variant == 228) return -1;  // 228 nur, wenn das Modell sie hat
-        for (int t : {174, 173})
-            if (has(t)) return t;
-        return -1;
-    case game::FightMotion::Run:
-        for (int t : kRun)
-            if (has(t)) return t;
-        return -1;
+        case game::FightMotion::Stance: {
+            const int s = c == 13 ? 236 : 14 + c;
+            if (has(s)) return s;
+            return has(14) ? 14 : -1;
+        }
+        case game::FightMotion::Attack: {
+            const int s = c == 13 ? 241 : 79 + 5 * c;
+            for (int t : {s, 89, 84, 79})
+                if (has(t)) return t;
+            return -1;
+        }
+        case game::FightMotion::Hit:
+            return has(175) ? 175 : -1;
+        case game::FightMotion::Death:
+            if (has(variant)) return variant;
+            if (variant == 228) return -1;  // 228 nur, wenn das Modell sie hat
+            for (int t : {174, 173})
+                if (has(t)) return t;
+            return -1;
+        case game::FightMotion::Run:
+            for (int t : kRun)
+                if (has(t)) return t;
+            return -1;
     }
     return -1;
 }
@@ -186,8 +187,8 @@ std::shared_ptr<const GrnFile> ActorModels::fight_motion(ActorModel& am, game::F
 
 game::MotionTiming ActorModels::fight_timing(const std::string& model, game::FightMotion kind, int weapon_class,
                                              int variant) {
-    const std::string key = key_of(model) + "/" + std::to_string(int(kind)) + "/" + std::to_string(weapon_class) +
-                            "/" + std::to_string(variant);
+    const std::string key = key_of(model) + "/" + std::to_string(int(kind)) + "/" + std::to_string(weapon_class) + "/" +
+                            std::to_string(variant);
     auto it = timings_.find(key);
     if (it != timings_.end()) return it->second;
     game::MotionTiming t;

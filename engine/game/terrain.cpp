@@ -99,8 +99,8 @@ double Terrain::interpolate(const int8_t h[4], double fx, double fy, double scal
     // Rautenmitte bei fx = fy = 0,5; dx in Einheiten von 48 Pixeln (rechts positiv), dy von 24 (unten positiv).
     const double dx = fx - fy, dy = fx + fy - 1.0;
     const double c = (double(h[0]) + h[1] + h[2] + h[3]) * 0.25;
-    const double side = dx >= 0 ? h[2] : h[0];   // rechts oder links
-    const double vert = dy >= 0 ? h[3] : h[1];   // unten oder oben
+    const double side = dx >= 0 ? h[2] : h[0];  // rechts oder links
+    const double vert = dy >= 0 ? h[3] : h[1];  // unten oder oben
     return (c + std::fabs(dx) * (side - c) + std::fabs(dy) * (vert - c)) * scale;
 }
 

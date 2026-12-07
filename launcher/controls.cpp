@@ -8,10 +8,14 @@
 namespace sacred::launcher {
 namespace {
 
-#define INI(key, field, id) \
-    IniControl { key, Field::field, id, #id }
-#define SW(name, field, id) \
-    SwitchControl { name, Field::field, id, #id }
+#define INI(key, field, id)        \
+    IniControl {                   \
+        key, Field::field, id, #id \
+    }
+#define SW(name, field, id)         \
+    SwitchControl {                 \
+        name, Field::field, id, #id \
+    }
 
 IniControl number(IniControl c, int lo, int hi) {
     c.lo = lo, c.hi = hi;
@@ -131,7 +135,8 @@ const std::vector<SwitchControl>& switch_controls() {
         SW("-join", Text, IDC_DEV_JOIN),
         SW("-session", Text, IDC_DEV_SESSION),
         range(SW("-max-players", Number, IDC_DEV_MAX_PLAYERS), 2, 16),
-        choices(SW("-difficulty", Choice, IDC_DEV_DIFFICULTY), {{"", L"(default)"}, {"0", L"Bronze"}, {"1", L"Silver"}}),
+        choices(SW("-difficulty", Choice, IDC_DEV_DIFFICULTY),
+                {{"", L"(default)"}, {"0", L"Bronze"}, {"1", L"Silver"}}),
         SW("-bind", Text, IDC_DEV_BIND),
         // Testläufe
         SW("-script", OpenFile, IDC_DEV_SCRIPT),
@@ -142,7 +147,8 @@ const std::vector<SwitchControl>& switch_controls() {
         range(SW("-quit", Decimal, IDC_DEV_QUIT), 0, 0),
         SW("-background", Check, IDC_DEV_BACKGROUND),
         // Darstellung und Speicher
-        not_original(choices(SW("-look", Choice, IDC_DEV_LOOK), {{"", L"Add-on (as 2.28)"}, {"sacred", L"First game"}})),
+        not_original(
+            choices(SW("-look", Choice, IDC_DEV_LOOK), {{"", L"Add-on (as 2.28)"}, {"sacred", L"First game"}})),
         range(SW("-slots", Number, IDC_DEV_SLOTS), 1, 65535),
     };
     return list;
@@ -150,10 +156,10 @@ const std::vector<SwitchControl>& switch_controls() {
 
 const std::vector<SwitchAlias>& switch_aliases() {
     static const std::vector<SwitchAlias> list = {
-        {"-data", "IDC_GAME"},          {"-mods", "IDC_MODS_DIR"},      {"-res", "IDC_RES"},
-        {"-fullscreen", "IDC_MODE"},    {"-exclusive", "IDC_MODE"},     {"-vsync", "IDC_VSYNC"},
-        {"-renderer", "IDC_RENDERER"},  {"-original", "IDC_ORIGINAL"},  {"-skipintro", "IDC_SKIP_INTRO"},
-        {"-master", "IDC_MASTER"},      {"-name", "IDC_PLAYER"},        {"-port", "IDC_NETPORT"},
+        {"-data", "IDC_GAME"},         {"-mods", "IDC_MODS_DIR"},     {"-res", "IDC_RES"},
+        {"-fullscreen", "IDC_MODE"},   {"-exclusive", "IDC_MODE"},    {"-vsync", "IDC_VSYNC"},
+        {"-renderer", "IDC_RENDERER"}, {"-original", "IDC_ORIGINAL"}, {"-skipintro", "IDC_SKIP_INTRO"},
+        {"-master", "IDC_MASTER"},     {"-name", "IDC_PLAYER"},       {"-port", "IDC_NETPORT"},
     };
     return list;
 }
@@ -194,50 +200,50 @@ bool check_switch_value(const SwitchControl& c, const std::string& in, std::stri
     if (v.find_first_of("\"\r\n") != std::string::npos) return fail("Quotation marks are not allowed.");
     const std::string name = c.name;
     switch (c.field) {
-    case Field::Check:
-        if (v != "1") return fail(name + " is a checkbox.");
-        break;
-    case Field::Choice: {
-        bool known = false;
-        for (const FieldChoice& f : c.choices) known = known || v == f.value;
-        if (!known) return fail(name + " does not offer \"" + v + "\".");
-        break;
-    }
-    case Field::Number: {
-        long n = 0;
-        if (!whole(v, &n) || n < long(c.lo) || n > long(c.hi))
-            return fail(name + " needs a number from " + std::to_string(long(c.lo)) + " to " +
-                        std::to_string(long(c.hi)) + ".");
-        break;
-    }
-    case Field::Decimal: {
-        char* end = nullptr;
-        const double d = std::strtod(v.c_str(), &end);
-        if (v.find_first_not_of("0123456789.") != std::string::npos || !end || *end != 0 || d < c.lo) {
-            char least[32];
-            std::snprintf(least, sizeof(least), "%g", c.lo);
-            return fail(name + " needs a number of at least " + least + " (with a dot, e.g. 1.5).");
+        case Field::Check:
+            if (v != "1") return fail(name + " is a checkbox.");
+            break;
+        case Field::Choice: {
+            bool known = false;
+            for (const FieldChoice& f : c.choices) known = known || v == f.value;
+            if (!known) return fail(name + " does not offer \"" + v + "\".");
+            break;
         }
-        break;
-    }
-    case Field::Cell: {
-        std::string list;
-        size_t pos = 0;
-        int parts = 0;
-        while (pos <= v.size()) {
-            size_t comma = v.find(',', pos);
-            if (comma == std::string::npos) comma = v.size();
+        case Field::Number: {
             long n = 0;
-            if (!whole(trim(v.substr(pos, comma - pos)), &n)) return fail(name + " needs CX,CY or CX,CY,E.");
-            list += (parts++ ? "," : "") + std::to_string(n);
-            pos = comma + 1;
+            if (!whole(v, &n) || n < long(c.lo) || n > long(c.hi))
+                return fail(name + " needs a number from " + std::to_string(long(c.lo)) + " to " +
+                            std::to_string(long(c.hi)) + ".");
+            break;
         }
-        if (parts < 2 || parts > 3) return fail(name + " needs CX,CY or CX,CY,E.");
-        *out = list;
-        return true;
-    }
-    default:
-        break;
+        case Field::Decimal: {
+            char* end = nullptr;
+            const double d = std::strtod(v.c_str(), &end);
+            if (v.find_first_not_of("0123456789.") != std::string::npos || !end || *end != 0 || d < c.lo) {
+                char least[32];
+                std::snprintf(least, sizeof(least), "%g", c.lo);
+                return fail(name + " needs a number of at least " + least + " (with a dot, e.g. 1.5).");
+            }
+            break;
+        }
+        case Field::Cell: {
+            std::string list;
+            size_t pos = 0;
+            int parts = 0;
+            while (pos <= v.size()) {
+                size_t comma = v.find(',', pos);
+                if (comma == std::string::npos) comma = v.size();
+                long n = 0;
+                if (!whole(trim(v.substr(pos, comma - pos)), &n)) return fail(name + " needs CX,CY or CX,CY,E.");
+                list += (parts++ ? "," : "") + std::to_string(n);
+                pos = comma + 1;
+            }
+            if (parts < 2 || parts > 3) return fail(name + " needs CX,CY or CX,CY,E.");
+            *out = list;
+            return true;
+        }
+        default:
+            break;
     }
     *out = v;
     return true;

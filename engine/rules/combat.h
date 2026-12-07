@@ -62,7 +62,7 @@ bool creature_engages(const Balance& b, int creature_level_bronze, int hero_leve
 // ---- Der Schlag ------------------------------------------------------------------------------------------
 struct StrikeContext {
     Difficulty difficulty = Difficulty::Bronze;
-    bool attacker_player = false;   // Kennung <= 16
+    bool attacker_player = false;  // Kennung <= 16
     bool defender_player = false;
     bool defender_defending = false;  // Abwehrbewegung (Plätze 53..65)
     float event_factor = 1.0f;        // +0x1C: 0,5 bei zwei Waffen oder Faktor der Kunst
@@ -76,10 +76,10 @@ struct StrikeContext {
 struct StrikeResult {
     bool hit = false;
     float chance = 0;
-    PerKind rolled{};   // gewürfelt, nach ProzDmg
-    PerKind dealt{};    // nach Widerstand und Dämpfung
-    float total = 0;    // Summe vor Rundung (nach WaffenAll und Grenze)
-    int damage = 0;     // abgezogenes Leben
+    PerKind rolled{};  // gewürfelt, nach ProzDmg
+    PerKind dealt{};   // nach Widerstand und Dämpfung
+    float total = 0;   // Summe vor Rundung (nach WaffenAll und Grenze)
+    int damage = 0;    // abgezogenes Leben
 };
 
 // Reihenfolge der Würfe wie im Original (selbst gelesen): zuerst die Werte des Getroffenen (0x568D70 bei
@@ -104,7 +104,7 @@ int critical_damage(Random& r, int damage);
 // Gift (0x56DFB3, 0x582D50): nur bei p > q; wirkt, wenn p - q > 99 oder > rand() % 100 + 1 (nur dann gewürfelt).
 struct PoisonEffect {
     bool applied = false;
-    float value = 0;     // je Sekunde
+    float value = 0;  // je Sekunde
     float seconds = 0;
 };
 PoisonEffect apply_poison(Random& r, float poison, float resistance);
@@ -136,9 +136,9 @@ struct KillContext {
     uint16_t exp_a = 0, exp_b = 0;  // Creature.pak +0x08, +0x0A
     Difficulty difficulty = Difficulty::Bronze;
     bool boss = false, champion = false;
-    float bonus_percent = 0;        // 843 in Prozent der Basis
-    bool blue_potion = false;       // + 0,5 Basis
-    int team_members = 0;           // + 0,07 Basis je Mitglied
+    float bonus_percent = 0;   // 843 in Prozent der Basis
+    bool blue_potion = false;  // + 0,5 Basis
+    int team_members = 0;      // + 0,07 Basis je Mitglied
 };
 // Schritte: a + E b; * ProzExp; (LevelKap / H)^2 über LevelKap (nur Bronze bis Gold); Boni; Boss * 2,
 // Champion * 1,5; * Gewichtung; * Abklingen über 99; * Ausblenden nach StartLevMulti; mindestens 1.

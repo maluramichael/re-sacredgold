@@ -89,7 +89,8 @@ bool utf8_to_ansi(const std::string& s, std::string* out) {
         return s.empty();
     }
     BOOL lossy = FALSE;
-    const int n = WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w.data(), int(w.size()), nullptr, 0, nullptr, &lossy);
+    const int n =
+        WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w.data(), int(w.size()), nullptr, 0, nullptr, &lossy);
     std::string a(size_t(n), '\0');
     WideCharToMultiByte(CP_ACP, WC_NO_BEST_FIT_CHARS, w.data(), int(w.size()), &a[0], n, nullptr, &lossy);
     *out = a;
@@ -108,14 +109,17 @@ bool write_file_w(const std::wstring& path, const std::vector<uint8_t>& data) {
     HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) return false;
     DWORD written = 0;
-    const bool ok = data.empty() || (WriteFile(f, data.data(), DWORD(data.size()), &written, nullptr) && written == data.size());
+    const bool ok =
+        data.empty() || (WriteFile(f, data.data(), DWORD(data.size()), &written, nullptr) && written == data.size());
     CloseHandle(f);
     return ok;
 }
 
 }  // namespace
 
-bool LauncherMod::too_new() const { return !min_engine.empty() && compare_versions(min_engine, kEngineVersion) > 0; }
+bool LauncherMod::too_new() const {
+    return !min_engine.empty() && compare_versions(min_engine, kEngineVersion) > 0;
+}
 
 std::vector<LauncherMod> scan_mods(const std::string& mods_dir) {
     std::vector<LauncherMod> out;
@@ -159,7 +163,8 @@ std::vector<LauncherMod> scan_mods(const std::string& mods_dir) {
         } while (FindNextFileA(h, &fd));
         FindClose(h);
     }
-    std::sort(extra.begin(), extra.end(), [](const std::string& a, const std::string& b) { return lower(a) < lower(b); });
+    std::sort(extra.begin(), extra.end(),
+              [](const std::string& a, const std::string& b) { return lower(a) < lower(b); });
     for (const std::string& name : extra) {
         const std::string dir = path_join(mods_dir, name);
         if (!listed(dir)) out.push_back(make_mod(name, dir, false));
@@ -172,8 +177,10 @@ std::string format_load_order(const std::vector<LauncherMod>& mods) {
         "# re-sacredgold load order, written by the launcher. One mod folder per line, the top line wins.\n"
         "# The engine skips lines starting with '#'; \"# <folder>\" is a mod that is switched off in the launcher.\n";
     for (const LauncherMod& m : mods) {
-        if (m.active) text += m.folder + "\n";
-        else if (m.exists) text += "# " + m.folder + "\n";
+        if (m.active)
+            text += m.folder + "\n";
+        else if (m.exists)
+            text += "# " + m.folder + "\n";
     }
     return text;
 }
@@ -269,8 +276,10 @@ InstallResult install_mod_zip(const std::string& zip_path, const std::string& mo
                 break;
             }
             const std::string t = it.path.substr(0, s);
-            if (top.empty()) top = t;
-            else if (lower(t) != lower(top)) common = false;
+            if (top.empty())
+                top = t;
+            else if (lower(t) != lower(top))
+                common = false;
         }
         std::string folder8;
         if (common && !top.empty()) {
@@ -367,13 +376,22 @@ std::string format_launcher_config(const LauncherConfig& c) {
     auto kept = [](const std::string& v) {
         return v.size() >= 2 && v.front() == '"' && v.back() == '"' ? "\"" + v + "\"" : v;
     };
-    std::string text = "# re-sacredgold launcher settings\n"
-                       "game_dir = " + kept(c.game_dir) + "\n"
-                       "close_on_play = " + std::string(c.close_on_play ? "1" : "0") + "\n"
-                       "mods_dir = " + kept(c.mods_dir) + "\n"
-                       "args = " + kept(c.args) + "\n";
+    std::string text =
+        "# re-sacredgold launcher settings\n"
+        "game_dir = " +
+        kept(c.game_dir) +
+        "\n"
+        "close_on_play = " +
+        std::string(c.close_on_play ? "1" : "0") +
+        "\n"
+        "mods_dir = " +
+        kept(c.mods_dir) +
+        "\n"
+        "args = " +
+        kept(c.args) + "\n";
     for (const auto& s : c.switches)
-        if (s.first.size() > 1 && !s.second.empty()) text += "switch." + s.first.substr(1) + " = " + kept(s.second) + "\n";
+        if (s.first.size() > 1 && !s.second.empty())
+            text += "switch." + s.first.substr(1) + " = " + kept(s.second) + "\n";
     return text;
 }
 

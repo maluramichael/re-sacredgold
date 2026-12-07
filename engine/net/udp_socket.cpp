@@ -27,7 +27,9 @@ namespace {
 
 constexpr intptr_t kNoSocket = -1;
 
-NativeSocket native(intptr_t s) { return static_cast<NativeSocket>(s); }
+NativeSocket native(intptr_t s) {
+    return static_cast<NativeSocket>(s);
+}
 
 #ifdef _WIN32
 int g_wsa_users = 0;
@@ -65,7 +67,9 @@ std::string NetAddress::ip_string() const {
     return buf;
 }
 
-std::string NetAddress::to_string() const { return ip_string() + ":" + std::to_string(port); }
+std::string NetAddress::to_string() const {
+    return ip_string() + ":" + std::to_string(port);
+}
 
 bool parse_ipv4(const std::string& text, uint32_t* out) {
     // Eigene Zerlegung statt inet_addr: inet_addr nimmt auch "1.2" oder Oktalzahlen und meldet 255.255.255.255
@@ -124,8 +128,8 @@ bool parse_address(const std::string& text, uint16_t default_port, NetAddress* o
         return true;
     }
     for (char c : host) {
-        const bool okc = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' ||
-                         c == '.';
+        const bool okc =
+            (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '.';
         if (!okc) return fail("ungültiger Rechnername \"" + host + "\"");
     }
     if (!net_startup()) return fail("Winsock nicht verfügbar");
@@ -177,9 +181,13 @@ void net_shutdown() {
 
 UdpSocket::UdpSocket() : sock_(kNoSocket) {}
 
-UdpSocket::~UdpSocket() { close(); }
+UdpSocket::~UdpSocket() {
+    close();
+}
 
-bool UdpSocket::is_open() const { return sock_ != kNoSocket; }
+bool UdpSocket::is_open() const {
+    return sock_ != kNoSocket;
+}
 
 bool UdpSocket::open(const NetAddress& bind_to, std::string* error) {
     close();
@@ -205,7 +213,8 @@ bool UdpSocket::open(const NetAddress& bind_to, std::string* error) {
     sock_ = s;
 #endif
     const sockaddr_in sa = to_sockaddr(bind_to);
-    if (::bind(native(sock_), reinterpret_cast<const sockaddr*>(&sa), sizeof(sa)) != 0) return fail("bind fehlgeschlagen");
+    if (::bind(native(sock_), reinterpret_cast<const sockaddr*>(&sa), sizeof(sa)) != 0)
+        return fail("bind fehlgeschlagen");
 #ifdef _WIN32
     u_long nb = 1;
     if (ioctlsocket(native(sock_), FIONBIO, &nb) != 0) return fail("ioctlsocket fehlgeschlagen");
@@ -216,7 +225,8 @@ bool UdpSocket::open(const NetAddress& bind_to, std::string* error) {
     sockaddr_in got;
     SockLen len = sizeof(got);
     std::memset(&got, 0, sizeof(got));
-    if (getsockname(native(sock_), reinterpret_cast<sockaddr*>(&got), &len) != 0) return fail("getsockname fehlgeschlagen");
+    if (getsockname(native(sock_), reinterpret_cast<sockaddr*>(&got), &len) != 0)
+        return fail("getsockname fehlgeschlagen");
     local_ = from_sockaddr(got);
     if (local_.ip == 0) local_.ip = bind_to.ip;
     return true;

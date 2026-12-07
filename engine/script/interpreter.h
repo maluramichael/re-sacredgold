@@ -20,42 +20,42 @@ namespace sacred::script {
 
 // Aufrufzusammenhang: laufende Funktion, ihre Quest, die sprechende oder auslösende Kreatur (0 = keine).
 struct CallContext {
-    int function = -1;     // Index in Vectoren, -1 für StartCode/QuestCode
-    int32_t quest = -1;    // Questkennung der Funktion, -1 keine
-    uint32_t creature = 0; // vom Host vergebene Kennung
+    int function = -1;      // Index in Vectoren, -1 für StartCode/QuestCode
+    int32_t quest = -1;     // Questkennung der Funktion, -1 keine
+    uint32_t creature = 0;  // vom Host vergebene Kennung
     int depth = 0;
 };
 
 // Eine aufgelöste Position. Zellen in Weltzellen, Ebene 0..16.
 struct ScriptPosition {
     bool valid = false;
-    std::string name;      // Name aus dem Datensatz (DefPos oder "CPOS:..."), leer bei einer Zelle
+    std::string name;  // Name aus dem Datensatz (DefPos oder "CPOS:..."), leer bei einer Zelle
     bool from_defpos = false;
-    bool world_point = false; // Tag 20: Punkt in Welteinheiten statt Zelle
+    bool world_point = false;  // Tag 20: Punkt in Welteinheiten statt Zelle
     int32_t x = 0, y = 0, layer = 0;
-    int32_t radius = 0;    // DefPos: Zellen um den Ort, aus denen der Host würfelt (0x474528)
+    int32_t radius = 0;  // DefPos: Zellen um den Ort, aus denen der Host würfelt (0x474528)
 };
 
 struct NpcSpawn {
-    std::string name;                 // 01: Kennung, meist "res:<n>"
-    int32_t creature_type = -1;       // erstes 02: Kreaturtyp (= Slot in Items.pak)
-    std::vector<int32_t> equipment;   // weitere 02
-    ScriptPosition position;          // 04, sonst 20
-    int32_t heading = -1;             // 03 in Grad, -1 ohne (Original würfelt rand() % 361)
-    int32_t group = 0;                // 11
-    const Record* record = nullptr;   // alle übrigen Operanden (Marken, Dialog, Stufe ...)
+    std::string name;                // 01: Kennung, meist "res:<n>"
+    int32_t creature_type = -1;      // erstes 02: Kreaturtyp (= Slot in Items.pak)
+    std::vector<int32_t> equipment;  // weitere 02
+    ScriptPosition position;         // 04, sonst 20
+    int32_t heading = -1;            // 03 in Grad, -1 ohne (Original würfelt rand() % 361)
+    int32_t group = 0;               // 11
+    const Record* record = nullptr;  // alle übrigen Operanden (Marken, Dialog, Stufe ...)
 };
 
 struct ObjectSpawn {
-    std::string name;                 // 01
-    int32_t object_type = -1;         // 02
-    ScriptPosition position;          // 04
-    ScriptPosition world;             // 20, wenn vorhanden
-    int32_t heading = -1;             // 03
-    std::string trigger;              // 29
-    std::string contents;             // 41: Funktion, die den Inhalt füllt oder beim Aufheben läuft
-    bool to_hero = false;             // 61 oder 62 ohne 8E: Gegenstand direkt in die Questliste des Helden
-    bool quest_item = false;          // 8E
+    std::string name;          // 01
+    int32_t object_type = -1;  // 02
+    ScriptPosition position;   // 04
+    ScriptPosition world;      // 20, wenn vorhanden
+    int32_t heading = -1;      // 03
+    std::string trigger;       // 29
+    std::string contents;      // 41: Funktion, die den Inhalt füllt oder beim Aufheben läuft
+    bool to_hero = false;      // 61 oder 62 ohne 8E: Gegenstand direkt in die Questliste des Helden
+    bool quest_item = false;   // 8E
     const Record* record = nullptr;
 };
 
@@ -70,18 +70,18 @@ public:
     // Welt verändern
     virtual void create_npc(const NpcSpawn& spawn, const CallContext& ctx) = 0;
     virtual void create_object(const ObjectSpawn& spawn, const CallContext& ctx) = 0;
-    virtual void remove_object(const std::string& name, const CallContext& ctx) = 0;                   // 55
+    virtual void remove_object(const std::string& name, const CallContext& ctx) = 0;                      // 55
     virtual void teleport(const std::string& who, const ScriptPosition& to, const CallContext& ctx) = 0;  // 46
     virtual void npc_goto(const std::string& who, const ScriptPosition& to, const CallContext& ctx) = 0;  // 72
-    virtual void give_experience(int32_t amount, const CallContext& ctx) = 0;                          // 17
-    virtual void give_gold(int32_t amount, const CallContext& ctx) = 0;                                // 18
-    virtual void play_sound(const std::string& name, const CallContext& ctx) = 0;                      // 104
-    virtual void set_start_position(int32_t x, int32_t y, int32_t layer) = 0;                          // 45
+    virtual void give_experience(int32_t amount, const CallContext& ctx) = 0;                             // 17
+    virtual void give_gold(int32_t amount, const CallContext& ctx) = 0;                                   // 18
+    virtual void play_sound(const std::string& name, const CallContext& ctx) = 0;                         // 104
+    virtual void set_start_position(int32_t x, int32_t y, int32_t layer) = 0;                             // 45
 
     // Quests und Dialoge
-    virtual void quest_log(int32_t quest, int32_t kind, const std::string& text_key) = 0;              // 53
+    virtual void quest_log(int32_t quest, int32_t kind, const std::string& text_key) = 0;  // 53
     virtual void quest_event(int32_t quest, QuestEvent ev) = 0;
-    virtual void dialog_text(const std::string& text_key, const CallContext& ctx) = 0;                 // 26
+    virtual void dialog_text(const std::string& text_key, const CallContext& ctx) = 0;  // 26
     // Erweiterung Paket interact: Text (26) mit der Marke 7C, die anfügt statt zu ersetzen (OpenSacred
     // docs/re/netscript.md "The dialogue's run"). Vorgabe: dialog_text ohne die Marke, bestehende Hosts bleiben.
     virtual void dialog_text_append(const std::string& text_key, bool append, const CallContext& ctx) {
@@ -89,18 +89,18 @@ public:
         dialog_text(text_key, ctx);
     }
     virtual void dialog_button(const std::string& text_key, const std::string& function,
-                               const CallContext& ctx) = 0;                                            // 60
-    virtual void open_dialog(const std::string& name, const CallContext& ctx) = 0;                     // 95
-    virtual void remove_dialog(const CallContext& ctx) = 0;                                            // 44
+                               const CallContext& ctx) = 0;                         // 60
+    virtual void open_dialog(const std::string& name, const CallContext& ctx) = 0;  // 95
+    virtual void remove_dialog(const CallContext& ctx) = 0;                         // 44
 
     // Abfragen
-    virtual bool group_is_dead(int32_t group) = 0;                                                     // 24
+    virtual bool group_is_dead(int32_t group) = 0;  // 24
     // 41: gilt das Questbit 1 << (selector - 1) der Kreatur? (OpenSacred: Questtabelle +0x31C, Flags +0x10)
     virtual bool block_selected(int selector, const CallContext& ctx) = 0;
     // Bedingungs-Tags, die keine Variablen sind (7D Kreaturklasse, 52, 8F, 47, 40 Gefolge, 3A Questgegenstand,
     // 48 mit LOC_RG-Namen ...).
     virtual bool test_condition(const Operand& op, const CallContext& ctx) = 0;
-    virtual bool network_game() = 0;                                                                   // 91, A0
+    virtual bool network_game() = 0;  // 91, A0
     // "CPOS:hero" und "CPOS:RES:<n>": Zelle und Ebene einer Kreatur (0x474222). false, wenn es sie nicht gibt.
     virtual bool creature_position(const std::string& cpos, ScriptPosition& out) = 0;
     // Zufallszahl wie rand() der C-Bibliothek (0..32767), für RndVar.
@@ -119,17 +119,17 @@ struct ScriptVariable {
 };
 
 struct InterpreterStats {
-    uint64_t records = 0;             // ausgeführte Datensätze
+    uint64_t records = 0;  // ausgeführte Datensätze
     uint64_t per_op[256] = {};
-    uint64_t unknown_ops = 0;         // Typen über 140
-    uint64_t no_case = 0;             // Typen ohne Fall im Original, übersprungen
-    uint64_t host_records = 0;        // an world_record übergeben
-    uint64_t host_conditions = 0;     // Bedingungstags an test_condition übergeben
-    uint64_t open_if = 0;             // IF/ELSEIF ohne Ende
-    uint64_t step_limit = 0;          // Läufe, die am Schrittlimit abbrachen
-    uint64_t depth_limit = 0;         // Aufrufe über der Tiefengrenze
-    uint64_t refused = 0;             // abgelehnte Funktionen (dynamische Quests, erledigt, Quest nicht eingerichtet)
-    uint64_t missing_function = 0;    // CallFunktion auf einen unbekannten Namen
+    uint64_t unknown_ops = 0;       // Typen über 140
+    uint64_t no_case = 0;           // Typen ohne Fall im Original, übersprungen
+    uint64_t host_records = 0;      // an world_record übergeben
+    uint64_t host_conditions = 0;   // Bedingungstags an test_condition übergeben
+    uint64_t open_if = 0;           // IF/ELSEIF ohne Ende
+    uint64_t step_limit = 0;        // Läufe, die am Schrittlimit abbrachen
+    uint64_t depth_limit = 0;       // Aufrufe über der Tiefengrenze
+    uint64_t refused = 0;           // abgelehnte Funktionen (dynamische Quests, erledigt, Quest nicht eingerichtet)
+    uint64_t missing_function = 0;  // CallFunktion auf einen unbekannten Namen
     std::map<uint16_t, uint64_t> unknown_detail;
 };
 
@@ -168,7 +168,7 @@ public:
         std::string name;
         int32_t v[4] = {0, 0, 0, 0};  // x, y, Radius, Ebene
         int count = 0;
-        std::string alias;            // Form "01 01": zweiter Name (Bedeutung vermutet)
+        std::string alias;  // Form "01 01": zweiter Name (Bedeutung vermutet)
     };
     const std::vector<DefPosEntry>& defpos() const { return defpos_; }
     const DefPosEntry* find_defpos(const std::string& name) const;
@@ -232,9 +232,9 @@ private:
     std::vector<ScriptVariable> vars_;
     std::unordered_map<std::string, size_t> var_index_;     // kleingeschriebener Name -> Index
     std::unordered_map<std::string, size_t> defpos_index_;  // kleingeschriebener Name -> Index
-    std::vector<uint32_t> quest_flags_;          // parallel zu Vectoren::quests
+    std::vector<uint32_t> quest_flags_;                     // parallel zu Vectoren::quests
     std::unordered_map<int32_t, int> quest_by_id_;
-    std::vector<uint8_t> done_;                  // je Funktion: erledigt (+0x50)
+    std::vector<uint8_t> done_;  // je Funktion: erledigt (+0x50)
     std::vector<DefPosEntry> defpos_;
     std::vector<std::vector<uint8_t>> dialogs_;  // 80-Byte-Einträge, Index 0 doppelt (OpenSacred "Quests")
     InterpreterStats stats_;

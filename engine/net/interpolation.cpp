@@ -24,8 +24,10 @@ void StateBuffer::push(uint32_t sender_ms, const HeroNetState& s, double now) {
         sender_s_ += double(d) / 1000.0;
         const double off = now - sender_s_;
         // Kürzere Laufzeit sofort übernehmen, längere langsam (2 ms je Probe).
-        if (off < offset_) offset_ = off;
-        else offset_ += (std::min)(off - offset_, 0.002);
+        if (off < offset_)
+            offset_ = off;
+        else
+            offset_ += (std::min)(off - offset_, 0.002);
     }
     last_recv_ = now;
     samples_.push_back(Sample{sender_s_, s});

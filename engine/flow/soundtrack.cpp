@@ -118,8 +118,10 @@ void Soundtrack::update(double dt, const SectorKey* sector) {
             nature_ = sector->nature;
             if (area_holds_ambient(area_)) ambient_ = true;
             if (control_ <= 0) {  // 0x6824A2 bis 0x68252B
-                if (ambient_) to_ambient();
-                else if (!fading() && !(out_ && jingle_ && out_->playing(jingle_))) to_area_music();
+                if (ambient_)
+                    to_ambient();
+                else if (!fading() && !(out_ && jingle_ && out_->playing(jingle_)))
+                    to_area_music();
             }
         }
     }
@@ -144,8 +146,10 @@ void Soundtrack::update(double dt, const SectorKey* sector) {
     }
     if (!before_.track.empty()) {
         before_.level -= target(before_.track) * step;
-        if (before_.level <= 0) close(before_);
-        else if (out_ && before_.handle) out_->set_volume(before_.handle, before_.level);
+        if (before_.level <= 0)
+            close(before_);
+        else if (out_ && before_.handle)
+            out_->set_volume(before_.handle, before_.level);
     }
 }
 
@@ -189,8 +193,10 @@ void Soundtrack::request(const game::MusicRequest& m) {
         if (m.control) {
             if (!ambient_) timer_ = kPeaceTurnNow;
         } else if (area_) {
-            if (ambient_) to_ambient();
-            else to_area_music();
+            if (ambient_)
+                to_ambient();
+            else
+                to_area_music();
         }
         return;
     }
@@ -244,40 +250,40 @@ void Soundtrack::reset() {
 
 void Soundtrack::follow(const FlowRequest& r) {
     switch (r.kind) {
-    case FlowRequest::Kind::StartLoading: {
-        // Was aus dem alten Spiel klingt, verstummt; die Menümusik klingt über dem Ladebildschirm weiter.
-        const bool from_game = in_game_;
-        for (SoundHandle h : sounds_) stop(h);
-        sounds_.clear();
-        stop(jingle_);
-        jingle_ = 0;
-        if (from_game) {
-            close(before_);
-            close(now_);
+        case FlowRequest::Kind::StartLoading: {
+            // Was aus dem alten Spiel klingt, verstummt; die Menümusik klingt über dem Ladebildschirm weiter.
+            const bool from_game = in_game_;
+            for (SoundHandle h : sounds_) stop(h);
+            sounds_.clear();
+            stop(jingle_);
+            jingle_ = 0;
+            if (from_game) {
+                close(before_);
+                close(now_);
+            }
+            reset();
+            break;
         }
-        reset();
-        break;
-    }
-    case FlowRequest::Kind::EnterGame:
-        log_line("Sprung: Spiel");
-        if (!in_game_) {  // neues Spiel oder geladen: der Strom beginnt leer, das erste Bild blendet ein
+        case FlowRequest::Kind::EnterGame:
+            log_line("Sprung: Spiel");
+            if (!in_game_) {  // neues Spiel oder geladen: der Strom beginnt leer, das erste Bild blendet ein
+                silence();
+                now_ = Stream();
+                in_game_ = true;
+            } else if (!now_.track.empty() && !now_.handle) {  // nach einem Film im Spiel
+                open(now_, now_.level);                        // eine angefangene Blende geht weiter
+            }
+            break;
+        case FlowRequest::Kind::PlayMovies:  // der Film bringt seinen Ton mit
+            silence();
+            if (!in_game_) now_ = Stream();
+            break;
+        case FlowRequest::Kind::LeaveGame:  // die Menümusik fordert danach das Menü an
+        case FlowRequest::Kind::Quit:
             silence();
             now_ = Stream();
-            in_game_ = true;
-        } else if (!now_.track.empty() && !now_.handle) {  // nach einem Film im Spiel
-            open(now_, now_.level);  // eine angefangene Blende geht weiter
-        }
-        break;
-    case FlowRequest::Kind::PlayMovies:  // der Film bringt seinen Ton mit
-        silence();
-        if (!in_game_) now_ = Stream();
-        break;
-    case FlowRequest::Kind::LeaveGame:  // die Menümusik fordert danach das Menü an
-    case FlowRequest::Kind::Quit:
-        silence();
-        now_ = Stream();
-        reset();
-        break;
+            reset();
+            break;
     }
 }
 

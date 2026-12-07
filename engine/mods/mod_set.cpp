@@ -85,7 +85,8 @@ void list_files(const std::string& dir, const std::string& rel, std::vector<std:
 }
 
 bool is_absolute(const std::string& p) {
-    return (p.size() >= 2 && p[1] == ':') || (p.size() >= 2 && (p[0] == '\\' || p[0] == '/') && (p[1] == '\\' || p[1] == '/'));
+    return (p.size() >= 2 && p[1] == ':') ||
+           (p.size() >= 2 && (p[0] == '\\' || p[0] == '/') && (p[1] == '\\' || p[1] == '/'));
 }
 
 // "textures/foo.png" -> ("textures", "foo.png")
@@ -111,9 +112,21 @@ std::string unescape(const std::string& s) {
     for (size_t i = 0; i < s.size(); ++i) {
         if (s[i] == '\\' && i + 1 < s.size()) {
             const char n = s[i + 1];
-            if (n == 'n') { out += '\n'; ++i; continue; }
-            if (n == 't') { out += '\t'; ++i; continue; }
-            if (n == '\\') { out += '\\'; ++i; continue; }
+            if (n == 'n') {
+                out += '\n';
+                ++i;
+                continue;
+            }
+            if (n == 't') {
+                out += '\t';
+                ++i;
+                continue;
+            }
+            if (n == '\\') {
+                out += '\\';
+                ++i;
+                continue;
+            }
         }
         out += s[i];
     }
@@ -177,9 +190,11 @@ std::map<std::string, std::string> parse_mod_ini(const std::string& text) {
     return out;
 }
 
-std::vector<std::pair<std::string, std::string>> parse_mod_texts(const std::string& text, std::vector<std::string>* errors) {
+std::vector<std::pair<std::string, std::string>> parse_mod_texts(const std::string& text,
+                                                                 std::vector<std::string>* errors) {
     std::vector<std::pair<std::string, std::string>> out;
-    const bool bom = text.size() >= 3 && uint8_t(text[0]) == 0xEF && uint8_t(text[1]) == 0xBB && uint8_t(text[2]) == 0xBF;
+    const bool bom =
+        text.size() >= 3 && uint8_t(text[0]) == 0xEF && uint8_t(text[1]) == 0xBB && uint8_t(text[2]) == 0xBF;
     const std::vector<std::string> lines = split_lines(bom ? text.substr(3) : text);
     for (size_t n = 0; n < lines.size(); ++n) {
         const std::string line = trim(lines[n]);
@@ -258,14 +273,16 @@ bool parse_mod_int(const std::string& s0, int64_t* out) {
     if (s.empty()) return false;
     char* end = nullptr;
     const bool hex = s.size() > 2 && s[0] == '0' && (s[1] == 'x' || s[1] == 'X');
-    const long long v = hex ? static_cast<long long>(std::strtoull(s.c_str() + 2, &end, 16)) : std::strtoll(s.c_str(), &end, 10);
+    const long long v =
+        hex ? static_cast<long long>(std::strtoull(s.c_str() + 2, &end, 16)) : std::strtoll(s.c_str(), &end, 10);
     if (!end || *end != 0 || (hex && s.size() == 2)) return false;
     *out = v;
     return true;
 }
 
 void ModSet::add_conflict(const std::string& what, int winner, int loser) {
-    const std::string line = what + ": \"" + mods_[size_t(winner)].name + "\" gewinnt vor \"" + mods_[size_t(loser)].name + "\"";
+    const std::string line =
+        what + ": \"" + mods_[size_t(winner)].name + "\" gewinnt vor \"" + mods_[size_t(loser)].name + "\"";
     conflicts_.push_back(line);
     conflict_list_.push_back({what, winner, loser});
 }
@@ -341,8 +358,10 @@ void ModSet::scan_mod(int index) {
             }
             const std::string key = upper(stem_of(f.first.substr(f.first.find('/') + 1)));
             auto it = models_.find(key);
-            if (it == models_.end()) models_[key] = {full, index};
-            else if (it->second.mod != index) add_conflict("models/" + key, it->second.mod, index);
+            if (it == models_.end())
+                models_[key] = {full, index};
+            else if (it->second.mod != index)
+                add_conflict("models/" + key, it->second.mod, index);
             continue;
         }
         if (top == "sounds" && direct) {
@@ -353,8 +372,10 @@ void ModSet::scan_mod(int index) {
                 continue;
             }
             auto it = sounds_.find(uint32_t(id));
-            if (it == sounds_.end()) sounds_[uint32_t(id)] = {ModFile{full, index}, ext == "mp3"};
-            else if (it->second.first.mod != index) add_conflict("sounds/" + std::to_string(id), it->second.first.mod, index);
+            if (it == sounds_.end())
+                sounds_[uint32_t(id)] = {ModFile{full, index}, ext == "mp3"};
+            else if (it->second.first.mod != index)
+                add_conflict("sounds/" + std::to_string(id), it->second.first.mod, index);
             continue;
         }
         if (top == "text" && direct) {
@@ -367,7 +388,8 @@ void ModSet::scan_mod(int index) {
             } catch (const std::exception& e) {
                 errors.push_back(e.what());
             }
-            for (const std::string& e : errors) log_line("Mod \"%s\": %s: %s", mod.name.c_str(), f.first.c_str(), e.c_str());
+            for (const std::string& e : errors)
+                log_line("Mod \"%s\": %s: %s", mod.name.c_str(), f.first.c_str(), e.c_str());
             std::map<std::string, ModText>& table = texts_[lang];
             for (const auto& kv : entries) {
                 const std::string key = upper(kv.first);
@@ -405,8 +427,10 @@ void ModSet::scan_mod(int index) {
             for (size_t r = 1; r < rows.size(); ++r) {
                 const std::vector<std::string>& row = rows[r];
                 int64_t id = 0;
-                if (size_t(id_col) >= row.size() || !parse_mod_int(row[size_t(id_col)], &id) || id < 0 || id > 0xFFFFFFFFll) {
-                    log_line("Mod \"%s\": %s Zeile %zu: keine gültige id, übergangen", mod.name.c_str(), f.first.c_str(), r + 1);
+                if (size_t(id_col) >= row.size() || !parse_mod_int(row[size_t(id_col)], &id) || id < 0 ||
+                    id > 0xFFFFFFFFll) {
+                    log_line("Mod \"%s\": %s Zeile %zu: keine gültige id, übergangen", mod.name.c_str(),
+                             f.first.c_str(), r + 1);
                     continue;
                 }
                 auto& cells = table[uint32_t(id)];
@@ -414,9 +438,13 @@ void ModSet::scan_mod(int index) {
                     if (int(c) == id_col || row[c].empty() || head[c].empty()) continue;
                     const std::string col = lower(head[c]);
                     auto it = cells.find(col);
-                    if (it == cells.end()) cells[col] = {head[c], row[c], index};
-                    else if (it->second.mod == index) it->second.value = row[c];
-                    else add_conflict("tables/" + name + " " + std::to_string(id) + "." + head[c], it->second.mod, index);
+                    if (it == cells.end())
+                        cells[col] = {head[c], row[c], index};
+                    else if (it->second.mod == index)
+                        it->second.value = row[c];
+                    else
+                        add_conflict("tables/" + name + " " + std::to_string(id) + "." + head[c], it->second.mod,
+                                     index);
                 }
             }
             continue;
@@ -429,8 +457,10 @@ void ModSet::scan_mod(int index) {
             continue;
         }
         auto it = files_.find(rel);
-        if (it == files_.end()) files_[rel] = index;
-        else if (it->second != index) add_conflict(f.first, it->second, index);
+        if (it == files_.end())
+            files_[rel] = index;
+        else if (it->second != index)
+            add_conflict(f.first, it->second, index);
     }
 }
 
@@ -470,7 +500,8 @@ std::shared_ptr<const ModSet> ModSet::load_lines(const std::string& game_dir, co
         }
         const ModInfo info = read_mod_info(line, dir);
         if (!info.min_engine.empty() && compare_versions(info.min_engine, kEngineVersion) > 0) {
-            set->skipped_.push_back(info.name + ": braucht Engine " + info.min_engine + ", diese ist " + kEngineVersion);
+            set->skipped_.push_back(info.name + ": braucht Engine " + info.min_engine + ", diese ist " +
+                                    kEngineVersion);
             continue;
         }
         set->mods_.push_back(info);
@@ -576,8 +607,10 @@ std::string ModSet::describe() const {
     for (const auto& kv : tables_) rows += kv.second.size();
     for (const auto& kv : scripts_) scripts += kv.second.size();
     char buf[256];
-    std::snprintf(buf, sizeof(buf), "%zu Mods: %zu Texturen, %zu Modelle, %zu Töne, %zu Texte, %zu Tabellenzeilen, %zu Skriptdateien, %zu Dateien",
-                  mods_.size(), textures_.size(), models_.size(), sounds_.size(), texts, rows, scripts, files_.size());
+    std::snprintf(
+        buf, sizeof(buf),
+        "%zu Mods: %zu Texturen, %zu Modelle, %zu Töne, %zu Texte, %zu Tabellenzeilen, %zu Skriptdateien, %zu Dateien",
+        mods_.size(), textures_.size(), models_.size(), sounds_.size(), texts, rows, scripts, files_.size());
     return buf;
 }
 

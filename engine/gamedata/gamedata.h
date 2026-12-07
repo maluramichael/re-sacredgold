@@ -26,7 +26,7 @@ class Vfs;
 struct GameData {
     TextTable texts;
     ItemTable items;
-    size_t item_overlays = 0;         // übernommene Überlagerungssätze
+    size_t item_overlays = 0;  // übernommene Überlagerungssätze
     InheritanceStats inheritance;
     CreatureTable creatures;
     WeaponTable weapons;

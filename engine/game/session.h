@@ -19,8 +19,8 @@
 #include "game/combat.h"
 #include "game/game.h"
 #include "game/script_host.h"
-#include "game/session_data.h"
 #include "game/sector_store.h"
+#include "game/session_data.h"
 #include "game/start.h"
 #include "game/terrain.h"
 
@@ -30,7 +30,7 @@ struct GameData;
 namespace script {
 class ScriptTree;
 class Interpreter;
-}
+}  // namespace script
 }  // namespace sacred
 
 namespace sacred::game {

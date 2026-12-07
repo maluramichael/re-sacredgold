@@ -10,21 +10,25 @@
 namespace sacred::game {
 namespace {
 
-constexpr double kTick = 0.1;         // Takt der Welt (docs/re/ai.md "The world's tick")
-constexpr double kLook = 0.3;         // Umsehen des Helden (0x547070)
-constexpr double kAwakeX = 1500.0;    // wach bis 1.500 entlang x und 1.000 entlang y ("Dormant and awake")
+constexpr double kTick = 0.1;       // Takt der Welt (docs/re/ai.md "The world's tick")
+constexpr double kLook = 0.3;       // Umsehen des Helden (0x547070)
+constexpr double kAwakeX = 1500.0;  // wach bis 1.500 entlang x und 1.000 entlang y ("Dormant and awake")
 constexpr double kAwakeY = 1000.0;
-constexpr double kLookRange = 1875.0; // Reichweite des Umsehens
+constexpr double kLookRange = 1875.0;  // Reichweite des Umsehens
 constexpr double kPi = 3.14159265358979323846;
 
-bool is_hostile_mode(const Creature& c) { return c.hostile || (c.flags & 1u) != 0; }
+bool is_hostile_mode(const Creature& c) {
+    return c.hostile || (c.flags & 1u) != 0;
+}
 
 }  // namespace
 
 CreatureBrain::CreatureBrain(Terrain& terrain, ActorTypes& types, uint32_t seed)
     : terrain_(terrain), types_(types), seed_(seed) {}
 
-double CreatureBrain::rnd_range(double lo, double hi) { return lo + (hi - lo) * (double(random()) / 32767.0); }
+double CreatureBrain::rnd_range(double lo, double hi) {
+    return lo + (hi - lo) * (double(random()) / 32767.0);
+}
 
 bool CreatureBrain::sector_loaded(double ux, double uy) const {
     const int cx = unit_to_cell(ux), cy = unit_to_cell(uy);
@@ -140,10 +144,14 @@ void CreatureBrain::decide(Creature& c, const Hero& hero, bool look) {
     if (!c.flags_set) {
         c.flags_set = true;
         if (c.flags == 0 && (c.origin == Origin::Enter || c.origin == Origin::Fill) && !c.dialog) {
-            if (c.hostile) c.flags = 1;
-            else if (t.creature_class == 6) c.flags = 0x20;
-            else if (c.type == 78 || c.type == 79 || c.type == 82 || c.type == 104) c.flags = 0x10000000;
-            else c.flags = 8;
+            if (c.hostile)
+                c.flags = 1;
+            else if (t.creature_class == 6)
+                c.flags = 0x20;
+            else if (c.type == 78 || c.type == 79 || c.type == 82 || c.type == 104)
+                c.flags = 0x10000000;
+            else
+                c.flags = 8;
         }
     }
     if (c.dialog) return;

@@ -21,17 +21,17 @@ struct InteractionSaver;  // Spielstand (interact_save.h)
 enum class QuestState : uint8_t { Open, Finished, Lost };
 
 struct QuestGoal {
-    bool cell = false;          // Kompass auf eine Zelle
+    bool cell = false;  // Kompass auf eine Zelle
     int x = 0, y = 0, radius = 0;
-    std::string object;         // Kompass auf ein benanntes Objekt (Kreatur), leer ohne
+    std::string object;  // Kompass auf ein benanntes Objekt (Kreatur), leer ohne
 };
 
 struct QuestRecord {
     int32_t id = 0;
-    int order = 0;                      // Reihenfolge des Betretens (0, 1, 2 ...), -1 noch nicht betreten
+    int order = 0;  // Reihenfolge des Betretens (0, 1, 2 ...), -1 noch nicht betreten
     QuestState state = QuestState::Open;
-    std::string title_key;              // QuestBook Art 0
-    std::vector<std::string> line_keys; // QuestBook Art 1 in Reihenfolge
+    std::string title_key;               // QuestBook Art 0
+    std::vector<std::string> line_keys;  // QuestBook Art 1 in Reihenfolge
     QuestGoal goal;
     bool entered() const { return order >= 0; }
 };

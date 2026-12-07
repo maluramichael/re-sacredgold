@@ -30,7 +30,9 @@ std::string fmt(const char* f, ...) {
     return buf;
 }
 
-int sgn(int v) { return v > 0 ? 1 : (v < 0 ? -1 : 0); }
+int sgn(int v) {
+    return v > 0 ? 1 : (v < 0 ? -1 : 0);
+}
 
 // Jeder Schritt führt auf eine Nachbarzelle (auch schräg), jede Zelle ist auf ihrer Ebene begehbar, ein Schrägschritt
 // hat begehbare Eckzellen.
@@ -40,7 +42,8 @@ bool valid_way(game::Terrain& t, const game::CellPos& start, const game::Path& p
         if (cur.floor == c.floor) {
             if (std::abs(c.x - cur.x) > 1 || std::abs(c.y - cur.y) > 1 || (c.x == cur.x && c.y == cur.y)) return false;
             if (!t.walkable(c.x, c.y, c.floor)) return false;
-            if (c.x != cur.x && c.y != cur.y && (!t.walkable(c.x, cur.y, cur.floor) || !t.walkable(cur.x, c.y, cur.floor)))
+            if (c.x != cur.x && c.y != cur.y &&
+                (!t.walkable(c.x, cur.y, cur.floor) || !t.walkable(cur.x, c.y, cur.floor)))
                 return false;
         }
         cur = c;
@@ -160,13 +163,16 @@ SACRED_TEST_DATA(path_exe_open_field) {
         const bool good = p.found && !p.partial && !p.straight && !p.cells.empty() && p.cells.back().x == goal.x &&
                           p.cells.back().y == goal.y && valid_way(t, c, p) && p.cost == ref && ref == manhattan &&
                           int(p.cells.size()) == manhattan - diag && int(p.cells.size()) >= cheb;
-        if (good) ++ok;
+        if (good)
+            ++ok;
         else
-            check(false, fmt("offenes Feld (%d,%d): found=%d Zellen=%zu Kosten=%d Dijkstra=%d Manhattan=%d Schräg=%d", o[0],
-                             o[1], p.found, p.cells.size(), p.cost, ref, manhattan, diag));
+            check(false, fmt("offenes Feld (%d,%d): found=%d Zellen=%zu Kosten=%d Dijkstra=%d Manhattan=%d Schräg=%d",
+                             o[0], o[1], p.found, p.cells.size(), p.cost, ref, manhattan, diag));
     }
-    check(ok == total, fmt("offenes Feld: %d von %d Wegen enden am Ziel, Kosten = Dijkstra = Manhattan, Zellen = Manhattan "
-                           "- Schrägschritte (%d Schrägschritte)", ok, total, diagonals));
+    check(ok == total,
+          fmt("offenes Feld: %d von %d Wegen enden am Ziel, Kosten = Dijkstra = Manhattan, Zellen = Manhattan "
+              "- Schrägschritte (%d Schrägschritte)",
+              ok, total, diagonals));
     check(diagonals > 0, "offenes Feld: der Rückweg macht aus L-Ecken Schrägschritte");
 }
 
@@ -175,7 +181,8 @@ SACRED_TEST_DATA(path_exe_gap) {
     game::SectorStore store(vfs);
     game::Terrain t(store);
     // docs/re/movement.md "Seen" (#3069): westlich des Klosters ein Zaun der Zeile 2511 von 3201 bis 3212, eine freie
-    // Zelle 3213,2511 zwischen seinem Ende und der Masse des Klosters; von 3208,2515 nach 3208,2507 geht es durch die Lücke.
+    // Zelle 3213,2511 zwischen seinem Ende und der Masse des Klosters; von 3208,2515 nach 3208,2507 geht es durch die
+    // Lücke.
     int fence = 0;
     for (int x = 3201; x <= 3212; ++x)
         if (!t.walkable(x, 2511, 0)) ++fence;
@@ -188,8 +195,8 @@ SACRED_TEST_DATA(path_exe_gap) {
     bool via_gap = false;
     for (const game::CellPos& q : p.cells)
         if (q.x == 3213 && q.y == 2511) via_gap = true;
-    check(p.found && !p.partial && !p.straight && valid_way(t, a, p) && !p.cells.empty() && p.cells.back().x == goal.x &&
-              p.cells.back().y == goal.y,
+    check(p.found && !p.partial && !p.straight && valid_way(t, a, p) && !p.cells.empty() &&
+              p.cells.back().x == goal.x && p.cells.back().y == goal.y,
           fmt("Zaun: Weg gefunden, %zu Zellen, Kosten %d, %d Zellen erreicht", p.cells.size(), p.cost, p.expanded));
     check(via_gap, "Zaun: der Weg führt durch die Lücke 3213,2511");
     bool all_walkable = true;
@@ -253,9 +260,10 @@ SACRED_TEST_DATA(path_exe_no_way) {
         const bool good = p.found && p.partial && !p.cells.empty() && p.cells.size() <= 14 + 4 && p.goal.x == last.x &&
                           p.goal.y == last.y && p.cells.back().x == last.x && p.cells.back().y == last.y &&
                           valid_way(t, s, p);
-        check(good, fmt("Ziel %d,%d von %d,%d aus nicht erreichbar: Teilweg zur letzten Zelle der Linie %d,%d, "
-                        "found=%d partial=%d Zellen=%zu Ziel %d,%d", goal.x, goal.y, s.x, s.y, last.x, last.y, p.found,
-                        p.partial, p.cells.size(), p.goal.x, p.goal.y));
+        check(good,
+              fmt("Ziel %d,%d von %d,%d aus nicht erreichbar: Teilweg zur letzten Zelle der Linie %d,%d, "
+                  "found=%d partial=%d Zellen=%zu Ziel %d,%d",
+                  goal.x, goal.y, s.x, s.y, last.x, last.y, p.found, p.partial, p.cells.size(), p.goal.x, p.goal.y));
         tested = true;
         break;
     }
@@ -298,16 +306,19 @@ SACRED_TEST_DATA(path_exe_measured) {
     // hält auf das Teilziel 3255,2493 auf dem Boden zu (k = 27, d = 1026, Schritt (+19, -18)).
     const game::CellPos s{3236, 2511, 1};
     const game::Path p = game::find_path(t, s, game::CellPos{3986, 1813, 0}, on);
-    check(p.leg && p.goal.x == 3255 && p.goal.y == 2493, fmt("Teilziel der Seraphim: %d,%d (erwartet 3255,2493)", p.goal.x, p.goal.y));
+    check(p.leg && p.goal.x == 3255 && p.goal.y == 2493,
+          fmt("Teilziel der Seraphim: %d,%d (erwartet 3255,2493)", p.goal.x, p.goal.y));
     bool west_exit = false;
     for (const game::CellPos& q : p.cells)
         if (q.x == 3227 && q.y == 2517) west_exit = true;
-    std::printf("     Weg der Seraphim zum Teilziel: found=%d partial=%d %zu Zellen, endet bei %d,%d Ebene %d, über den Westausgang 3227,2517: %s\n",
-                p.found, p.partial, p.cells.size(), p.cells.empty() ? 0 : p.cells.back().x,
-                p.cells.empty() ? 0 : p.cells.back().y, p.cells.empty() ? -1 : p.cells.back().floor,
-                west_exit ? "ja" : "nein");
-    // Der Westausgang ist keine Erwartung: das Original sucht bei jedem Tick neu (docs/re/movement.md "Searching again"),
-    // der Einzelweg muss nicht dort entlangführen. Geprüft wird nur, dass die Suche den Weg zum Teilziel findet.
+    std::printf(
+        "     Weg der Seraphim zum Teilziel: found=%d partial=%d %zu Zellen, endet bei %d,%d Ebene %d, über den "
+        "Westausgang 3227,2517: %s\n",
+        p.found, p.partial, p.cells.size(), p.cells.empty() ? 0 : p.cells.back().x,
+        p.cells.empty() ? 0 : p.cells.back().y, p.cells.empty() ? -1 : p.cells.back().floor, west_exit ? "ja" : "nein");
+    // Der Westausgang ist keine Erwartung: das Original sucht bei jedem Tick neu (docs/re/movement.md "Searching
+    // again"), der Einzelweg muss nicht dort entlangführen. Geprüft wird nur, dass die Suche den Weg zum Teilziel
+    // findet.
     check(p.found && !p.partial && !p.cells.empty() && p.cells.back().x == 3255 && p.cells.back().y == 2493 &&
               p.cells.back().floor == 0 && valid_way(t, s, p),
           "Weg der Seraphim aus der Kapelle erreicht das Teilziel 3255,2493 auf dem Boden");

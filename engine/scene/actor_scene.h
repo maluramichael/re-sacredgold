@@ -25,9 +25,9 @@ class TextureLookup;
 namespace sacred::scene {
 
 struct ActorSceneStats {
-    int creatures = 0, objects = 0;     // gezeichnet
-    int missing_models = 0;             // ohne Modell (fehlend oder noch nicht geladen)
-    int culled = 0;                     // außerhalb des Bildes oder in ungeladenen Sektoren
+    int creatures = 0, objects = 0;  // gezeichnet
+    int missing_models = 0;          // ohne Modell (fehlend oder noch nicht geladen)
+    int culled = 0;                  // außerhalb des Bildes oder in ungeladenen Sektoren
 };
 
 // Erweiterung Paket interact: Bildschirmrahmen eines gezeichneten Modells (Treffertest für den Mauszeiger), aus
@@ -36,7 +36,7 @@ struct ActorHit {
     enum Kind : uint8_t { Hero = 0, Creature = 1, Object = 2 } kind = Hero;
     uint32_t id = 0;
     float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
-    float head_x = 0, head_y = 0;  // Kopfknochen auf dem Bildschirm, ohne ihn die Mitte der Oberkante
+    float head_x = 0, head_y = 0;   // Kopfknochen auf dem Bildschirm, ohne ihn die Mitte der Oberkante
     double foot_x = 0, foot_y = 0;  // Fußpunkt in Weltpixeln (Höhe 0)
 };
 

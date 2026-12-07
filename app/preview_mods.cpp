@@ -34,7 +34,8 @@ int preview_mods(const Options&, const Vfs& vfs) {
     std::string text = "; " + std::string(tree_arg) + ", aus sacred.exe -preview mods\n";
     const std::string fn = fn_arg;
     if (fn == "*") {
-        for (size_t i = 1; i < tree.vectoren().functions.size(); ++i) text += script::disassemble_function(tree, int(i)) + "\n";
+        for (size_t i = 1; i < tree.vectoren().functions.size(); ++i)
+            text += script::disassemble_function(tree, int(i)) + "\n";
     } else {
         const int idx = tree.vectoren().find_function(fn);
         if (idx <= 0) {
@@ -44,7 +45,8 @@ int preview_mods(const Options&, const Vfs& vfs) {
         text += script::disassemble_function(tree, idx);
     }
     const char* out_arg = arg_value("-out");
-    const std::string out = out_arg ? std::string(out_arg) : path_join(exe_directory(), (fn == "*" ? "alle" : fn) + ".nsa");
+    const std::string out =
+        out_arg ? std::string(out_arg) : path_join(exe_directory(), (fn == "*" ? "alle" : fn) + ".nsa");
     write_file(out, std::vector<uint8_t>(text.begin(), text.end()));
     log_line("Mod-Werkzeug: %s geschrieben", out.c_str());
     return 0;
@@ -52,7 +54,8 @@ int preview_mods(const Options&, const Vfs& vfs) {
 
 }  // namespace
 
-SACRED_PREVIEW("mods", "aktive Mods ins Log; -tree <verzeichnis> -function <name>|* [-out <datei>] schreibt NetScript als Text",
+SACRED_PREVIEW("mods",
+               "aktive Mods ins Log; -tree <verzeichnis> -function <name>|* [-out <datei>] schreibt NetScript als Text",
                preview_mods);
 
 }  // namespace sacred

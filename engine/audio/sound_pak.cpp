@@ -26,7 +26,8 @@ SoundPak::SoundPak(const std::string& path) : pak_(path) {
             continue;
         }
         loose_[id] = {f->path, mp3};
-        if (!std::binary_search(ids_.begin(), ids_.end(), id)) ids_.insert(std::lower_bound(ids_.begin(), ids_.end(), id), id);
+        if (!std::binary_search(ids_.begin(), ids_.end(), id))
+            ids_.insert(std::lower_bound(ids_.begin(), ids_.end(), id), id);
     }
     if (!loose_.empty()) log_line("Mods: %zu Töne in %s ersetzt", loose_.size(), path.c_str());
 }

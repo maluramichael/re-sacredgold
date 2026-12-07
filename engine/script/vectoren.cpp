@@ -34,8 +34,7 @@ void Vectoren::build_index() const {
     index_.reserve(functions.size());
     for (size_t i = 0; i < functions.size(); ++i) index_.emplace_back(ascii_lower(functions[i].name), int(i));
     // stabil sortieren: bei gleichen Namen gewinnt der erste Eintrag (wie die lineare Suche 0x460590)
-    std::stable_sort(index_.begin(), index_.end(),
-                     [](const auto& a, const auto& b) { return a.first < b.first; });
+    std::stable_sort(index_.begin(), index_.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
 }
 
 int Vectoren::find_function(const std::string& name) const {

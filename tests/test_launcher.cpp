@@ -64,22 +64,26 @@ void remove_tree(const std::string& dir) {
             const std::string n = fd.cFileName;
             if (n == "." || n == "..") continue;
             const std::string p = path_join(dir, n);
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(p);
-            else DeleteFileA(p.c_str());
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+                remove_tree(p);
+            else
+                DeleteFileA(p.c_str());
         } while (FindNextFileA(h, &fd));
         FindClose(h);
     }
     RemoveDirectoryA(dir.c_str());
 }
 
-std::string repo_dir() { return path_join(exe_directory(), "..\\.."); }
+std::string repo_dir() {
+    return path_join(exe_directory(), "..\\..");
+}
 
 // Kleiner ZIP-Schreiber nur für die Tests (APPNOTE 4.3.7, 4.3.12, 4.3.16): Einträge gespeichert oder mit einem
 // fertigen Deflate-Strom.
 struct TestEntry {
     std::string name;
-    std::vector<uint8_t> data;       // unverpackt (für CRC und Größe)
-    std::vector<uint8_t> deflated;   // leer: gespeichert (Methode 0)
+    std::vector<uint8_t> data;      // unverpackt (für CRC und Größe)
+    std::vector<uint8_t> deflated;  // leer: gespeichert (Methode 0)
     bool bad_crc = false;
 };
 
@@ -157,16 +161,18 @@ const uint8_t kHelloDeflate[] = {0xf3, 0x48, 0xcd, 0xc9, 0xc9, 0x57, 0xc8, 0xcd,
                                  0xc0, 0xcb, 0xce, 0x49, 0x2c, 0xcd, 0x4b, 0xce, 0x48, 0x2d, 0xd2, 0x03, 0x00};
 
 // Ein Mod-Ordner mit mod.ini und Inhalt für die Konfliktprüfung.
-void write_mod(const std::string& mods, const std::string& folder, const std::string& name, const std::string& min_engine,
-               const std::string& price, const std::string& text) {
+void write_mod(const std::string& mods, const std::string& folder, const std::string& name,
+               const std::string& min_engine, const std::string& price, const std::string& text) {
     const std::string dir = path_join(mods, folder);
-    write_text(path_join(dir, "mod.ini"), "[mod]\nname = " + name + "\nversion = 1.0\nauthor = Test\ndescription = " + name +
-                                              " description\n" + (min_engine.empty() ? "" : "min_engine = " + min_engine + "\n"));
+    write_text(path_join(dir, "mod.ini"),
+               "[mod]\nname = " + name + "\nversion = 1.0\nauthor = Test\ndescription = " + name + " description\n" +
+                   (min_engine.empty() ? "" : "min_engine = " + min_engine + "\n"));
     make_dirs(path_join(dir, "textures"));
     write_file(path_join(dir, "textures\\UI_MAIN_SKY.tga"), encode_tga(Image(2, 2, 0xff112233u)));
     write_text(path_join(dir, "tables\\Weapon.csv"), "id,price\n7901," + price + "\n");
     write_text(path_join(dir, "text\\us.txt"), "UI_OK=" + text + "\n");
-    write_text(path_join(dir, "netscript\\bin\\NetScript\\f.nsa"), "funktion \"Launcher_Test\"\n  IncVar 01:\"LauncherZaehler\" 0B:1\nende\n");
+    write_text(path_join(dir, "netscript\\bin\\NetScript\\f.nsa"),
+               "funktion \"Launcher_Test\"\n  IncVar 01:\"LauncherZaehler\" 0B:1\nende\n");
 }
 
 bool has_conflict(const std::vector<LauncherConflict>& list, const std::string& what, const std::string& winner,
@@ -192,7 +198,8 @@ std::vector<std::string> app_sources() {
 std::set<std::string> switches_in(const std::string& source) {
     static const std::regex pattern("(?:arg_value\\(|arg_flag\\(|\\ba ==)\\s*\"(-[A-Za-z0-9_-]+)\"");
     std::set<std::string> out;
-    for (std::sregex_iterator it(source.begin(), source.end(), pattern), end; it != end; ++it) out.insert((*it)[1].str());
+    for (std::sregex_iterator it(source.begin(), source.end(), pattern), end; it != end; ++it)
+        out.insert((*it)[1].str());
     return out;
 }
 
@@ -226,7 +233,9 @@ std::string joined(const std::vector<std::string>& list) {
 }
 
 // Hat launcher.rc ein Element mit diesem Namen?
-bool in_dialog(const std::string& rc, const std::string& control) { return rc.find(" " + control + ",") != std::string::npos; }
+bool in_dialog(const std::string& rc, const std::string& control) {
+    return rc.find(" " + control + ",") != std::string::npos;
+}
 
 std::wstring wide(const std::string& s) {
     wchar_t buf[2048] = {};
@@ -263,14 +272,30 @@ std::map<std::string, std::string> all_switches() {
     std::map<std::string, std::string> v;
     for (const SwitchControl& c : switch_controls()) {
         switch (c.field) {
-        case Field::Check: v[c.name] = "1"; break;
-        case Field::Choice: v[c.name] = c.choices.back().value; break;
-        case Field::Number: v[c.name] = std::to_string(long(c.hi)); break;
-        case Field::Decimal: v[c.name] = "1.5"; break;
-        case Field::OpenFile: v[c.name] = "C:\\Test Ordner\\lauf.txt"; break;
-        case Field::SaveFile: v[c.name] = "C:\\Bilder\\a.bmp"; break;
-        case Field::Cell: v[c.name] = "3000,2900,1"; break;
-        default: v[c.name] = "wert"; break;
+            case Field::Check:
+                v[c.name] = "1";
+                break;
+            case Field::Choice:
+                v[c.name] = c.choices.back().value;
+                break;
+            case Field::Number:
+                v[c.name] = std::to_string(long(c.hi));
+                break;
+            case Field::Decimal:
+                v[c.name] = "1.5";
+                break;
+            case Field::OpenFile:
+                v[c.name] = "C:\\Test Ordner\\lauf.txt";
+                break;
+            case Field::SaveFile:
+                v[c.name] = "C:\\Bilder\\a.bmp";
+                break;
+            case Field::Cell:
+                v[c.name] = "3000,2900,1";
+                break;
+            default:
+                v[c.name] = "wert";
+                break;
         }
     }
     v["-session"] = "Runde mit Backslash \\";
@@ -296,8 +321,8 @@ SACRED_TEST(launcher_switch_controls) {
     check(missing.empty(), "jeder Engine-Schalter hat ein Bedienelement im Launcher, ohne:" + joined(missing));
 
     // Gegenprobe: erfundene Schalter fallen auf, ein vorhandener nicht.
-    const std::vector<std::string> invented = without_control(
-        switches_in("if (arg_flag(\"-gibtsnicht\")) x(); else if (a == \"-auchnicht\") y(); v = arg_value(\"-load\");"));
+    const std::vector<std::string> invented = without_control(switches_in(
+        "if (arg_flag(\"-gibtsnicht\")) x(); else if (a == \"-auchnicht\") y(); v = arg_value(\"-load\");"));
     check(invented == std::vector<std::string>({"-auchnicht", "-gibtsnicht"}),
           "Gegenprobe: erfundene Schalter werden gemeldet:" + joined(invented));
 
@@ -334,7 +359,8 @@ SACRED_TEST(launcher_ini_controls) {
     std::set<std::string> keys;
     const std::string written = format_settings(UiSettings{});
     const std::regex line("(?:^|\\n)([a-z_]+) =");
-    for (std::sregex_iterator it(written.begin(), written.end(), line), end; it != end; ++it) keys.insert((*it)[1].str());
+    for (std::sregex_iterator it(written.begin(), written.end(), line), end; it != end; ++it)
+        keys.insert((*it)[1].str());
     const std::string source = read_text(path_join(repo_dir(), "engine\\ui\\settings.cpp"));
     const std::regex read("key == \"([a-z_]+)\"|\\{\"([a-z_]+)\",\\s*&GameOptions");
     for (std::sregex_iterator it(source.begin(), source.end(), read), end; it != end; ++it)
@@ -351,9 +377,8 @@ SACRED_TEST(launcher_ini_controls) {
             UiSettings s;
             return set_ini_value(&s, c.key, v);
         };
-        if (c.field == Field::Number &&
-            !(takes(std::to_string(c.lo)) && takes(std::to_string(c.hi)) && !takes(std::to_string(c.lo - 1)) &&
-              !takes(std::to_string(c.hi + 1))))
+        if (c.field == Field::Number && !(takes(std::to_string(c.lo)) && takes(std::to_string(c.hi)) &&
+                                          !takes(std::to_string(c.lo - 1)) && !takes(std::to_string(c.hi + 1))))
             wrong.push_back(c.key);
         if (c.field == Field::Check && !(takes("0") && takes("1") && !takes("2"))) wrong.push_back(c.key);
         if (c.field == Field::Choice) {
@@ -365,7 +390,8 @@ SACRED_TEST(launcher_ini_controls) {
     for (const std::string& k : keys)
         if (!table.count(k)) missing.push_back(k);
     check(missing.empty(), "jeder Schlüssel der sacred.ini hat ein Bedienelement, ohne:" + joined(missing));
-    check(unknown.empty() && table.size() == ini_controls().size(), "Tabelle ohne fremde oder doppelte Schlüssel:" + joined(unknown));
+    check(unknown.empty() && table.size() == ini_controls().size(),
+          "Tabelle ohne fremde oder doppelte Schlüssel:" + joined(unknown));
     check(wrong.empty(), "Werte und Grenzen wie beim Lesen der Engine:" + joined(wrong));
 }
 
@@ -388,7 +414,8 @@ SACRED_TEST(launcher_command_line) {
 
     std::vector<std::string> alias;
     for (const SwitchAlias& a : switch_aliases())
-        if (std::string(a.name) != "-data" && std::string(a.name) != "-mods" && has_flag(argv, a.name)) alias.push_back(a.name);
+        if (std::string(a.name) != "-data" && std::string(a.name) != "-mods" && has_flag(argv, a.name))
+            alias.push_back(a.name);
     check(alias.empty(), "Einstellungen gehen über die sacred.ini, nie als Schalter:" + joined(alias));
 
     const std::vector<std::string> original = split_command_line(developer_arguments(values, true));
@@ -398,7 +425,8 @@ SACRED_TEST(launcher_command_line) {
 
     std::map<std::string, std::string> empty;
     for (const SwitchControl& c : switch_controls()) empty[c.name] = c.field == Field::Check ? "0" : "";
-    check(developer_arguments({}, false).empty() && developer_arguments(empty, false).empty(), "leere Felder: kein Schalter");
+    check(developer_arguments({}, false).empty() && developer_arguments(empty, false).empty(),
+          "leere Felder: kein Schalter");
 
     auto accepts = [](const char* name, const std::string& in, const std::string& out) {
         for (const SwitchControl& c : switch_controls())
@@ -419,8 +447,8 @@ SACRED_TEST(launcher_command_line) {
     check(accepts("-tp", " 3000, 2900 ", "3000,2900") && accepts("-tp", "1,2,0", "1,2,0") && refuses("-tp", "1") &&
               refuses("-tp", "a,b") && refuses("-tp", "1,2,3,4") && refuses("-tp", "1,2,"),
           "-tp: CX,CY[,E]");
-    check(accepts("-load", "0", "0") && accepts("-load", "99", "99") && refuses("-load", "100") && refuses("-load", "-1") &&
-              refuses("-turbo", "3") && accepts("-turbo", "16", "16"),
+    check(accepts("-load", "0", "0") && accepts("-load", "99", "99") && refuses("-load", "100") &&
+              refuses("-load", "-1") && refuses("-turbo", "3") && accepts("-turbo", "16", "16"),
           "-load 0 bis 99, -turbo nur 4, 8, 16");
     check(refuses("-zoom", "0.1") && refuses("-zoom", "1,5") && accepts("-quit", "30", "30") &&
               refuses("-session", "a\"b"),
@@ -500,8 +528,10 @@ SACRED_TEST(launcher_window_roundtrip) {
         PROCESS_INFORMATION pi = {};
         DWORD code = 99;
         if (CreateProcessA(exe.c_str(), &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si, &pi)) {
-            if (WaitForSingleObject(pi.hProcess, 30000) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &code);
-            else TerminateProcess(pi.hProcess, 98);
+            if (WaitForSingleObject(pi.hProcess, 30000) == WAIT_OBJECT_0)
+                GetExitCodeProcess(pi.hProcess, &code);
+            else
+                TerminateProcess(pi.hProcess, 98);
             WaitForSingleObject(pi.hProcess, 5000);
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);
@@ -519,9 +549,11 @@ SACRED_TEST(launcher_window_roundtrip) {
         load_launcher_config(cfg, &kept);
         for (const auto& s : config.switches)
             if (kept.switches[s.first] != s.second) lost.push_back(s.first);
-        check(lost.empty() && kept.args == config.args, run + "launcher.ini behält alle Entwickler-Felder:" + joined(lost));
-        const std::string expected = engine_arguments(
-            game, path_join(dir, "mods"), developer_arguments(config.switches, settings.original_mode) + " " + config.args);
+        check(lost.empty() && kept.args == config.args,
+              run + "launcher.ini behält alle Entwickler-Felder:" + joined(lost));
+        const std::string expected =
+            engine_arguments(game, path_join(dir, "mods"),
+                             developer_arguments(config.switches, settings.original_mode) + " " + config.args);
         check(file_exists(dump) && read_text(dump) == expected, run + "Argumente von \"Play\"");
     }
     remove_tree(dir);
@@ -568,10 +600,21 @@ SACRED_TEST(launcher_zip_reader) {
 
     std::string clean;
     check(safe_zip_path("mod/textures/A.png", &clean) && clean == "mod/textures/A.png", "Pfad: normaler Name bleibt");
-    check(safe_zip_path("mod\\./sub//b.txt", &clean) && clean == "mod/sub/b.txt", "Pfad: Backslash, ./ und // bereinigt");
-    const char* const bad_names[] = {"../evil.txt", "mod/../../evil.txt", "/etc/passwd", "\\\\server\\share\\x",
-                                     "C:/Windows/x.dll", "C:x.txt", "mod/a.txt:stream", "mod/...", "mod/.. /x",
-                                     "mod/NUL.txt", "mod/com1", "", "./"};
+    check(safe_zip_path("mod\\./sub//b.txt", &clean) && clean == "mod/sub/b.txt",
+          "Pfad: Backslash, ./ und // bereinigt");
+    const char* const bad_names[] = {"../evil.txt",
+                                     "mod/../../evil.txt",
+                                     "/etc/passwd",
+                                     "\\\\server\\share\\x",
+                                     "C:/Windows/x.dll",
+                                     "C:x.txt",
+                                     "mod/a.txt:stream",
+                                     "mod/...",
+                                     "mod/.. /x",
+                                     "mod/NUL.txt",
+                                     "mod/com1",
+                                     "",
+                                     "./"};
     bool all_refused = true;
     for (const char* n : bad_names)
         if (safe_zip_path(n, &clean)) {
@@ -592,9 +635,11 @@ SACRED_TEST(launcher_install_zip) {
     // Gemeinsamer oberster Ordner wird der Mod-Ordner.
     const std::string zip1 = path_join(base, "irgendwas.zip");
     write_file(zip1, make_zip({text_entry("nightsky/mod.ini", "name = Night Sky\nversion = 2.0\n"),
-                               text_entry("nightsky/text/us.txt", "UI_OK=Fine\n"), text_entry("__MACOSX/nightsky/._mod.ini", "x")}));
+                               text_entry("nightsky/text/us.txt", "UI_OK=Fine\n"),
+                               text_entry("__MACOSX/nightsky/._mod.ini", "x")}));
     InstallResult r = install_mod_zip(zip1, mods, false);
-    check(r.ok && r.folder == "nightsky" && r.files == 2, "Installieren: Ordner aus dem Archiv, __MACOSX übergangen (" + r.error + ")");
+    check(r.ok && r.folder == "nightsky" && r.files == 2,
+          "Installieren: Ordner aus dem Archiv, __MACOSX übergangen (" + r.error + ")");
     check(file_exists(path_join(mods, "nightsky\\text\\us.txt")), "Installieren: Datei im Unterordner geschrieben");
     r = install_mod_zip(zip1, mods, false);
     check(!r.ok && r.exists, "Installieren: vorhandener Ordner wird gemeldet, nicht überschrieben");
@@ -613,7 +658,8 @@ SACRED_TEST(launcher_install_zip) {
 
     // Unsichere Pfade: nichts wird geschrieben, auch nicht die harmlosen Einträge davor.
     const std::string zip3 = path_join(base, "evil.zip");
-    write_file(zip3, make_zip({text_entry("evil/mod.ini", "name = Evil\n"), text_entry("evil/../../escaped.txt", "x")}));
+    write_file(zip3,
+               make_zip({text_entry("evil/mod.ini", "name = Evil\n"), text_entry("evil/../../escaped.txt", "x")}));
     r = install_mod_zip(zip3, mods, false);
     check(!r.ok && !directory_exists(path_join(mods, "evil")) && !file_exists(path_join(base, "escaped.txt")),
           "Installieren: \"..\" lehnt das ganze Archiv ab, nichts geschrieben");
@@ -627,7 +673,8 @@ SACRED_TEST(launcher_install_zip) {
     broken.bad_crc = true;
     write_file(zip3, make_zip({text_entry("broken/a.txt", "ok"), broken}));
     r = install_mod_zip(zip3, mods, false);
-    check(!r.ok && !directory_exists(path_join(mods, "broken")), "Installieren: falsche CRC-32 lässt keinen halben Mod zurück");
+    check(!r.ok && !directory_exists(path_join(mods, "broken")),
+          "Installieren: falsche CRC-32 lässt keinen halben Mod zurück");
 
     // Der Beispiel-Mod aus dem Repository als .zip: installiert, in die Liste aufgenommen, lädt in der Engine.
     const std::string ex = path_join(repo_dir(), "mods-example\\beispiel");
@@ -649,7 +696,8 @@ SACRED_TEST(launcher_install_zip) {
     check(r.ok && r.folder == "beispiel" && r.files == 5, "Beispiel-Mod aus .zip installiert");
     std::vector<LauncherMod> list = scan_mods(mods);
     const size_t row = add_installed(list, mods, "beispiel");
-    check(row < list.size() && list[row].active && list[row].name == "Beispiel-Mod: Abendhimmel" && list[row].version == "1.0",
+    check(row < list.size() && list[row].active && list[row].name == "Beispiel-Mod: Abendhimmel" &&
+              list[row].version == "1.0",
           "Beispiel-Mod aktiv in der Liste, Name und Version aus mod.ini");
     std::string err;
     check(save_load_order(mods, list, &err), "load_order.txt gespeichert");
@@ -664,7 +712,8 @@ SACRED_TEST(launcher_mod_list) {
     const std::string mods = temp_dir("sacred_launcher_list");
     remove_tree(mods);
     make_dirs(mods);
-    write_text(path_join(mods, "alpha\\mod.ini"), "name = Alpha\nversion = 1.2\nautor = Jemand\nbeschreibung = Erster\n");
+    write_text(path_join(mods, "alpha\\mod.ini"),
+               "name = Alpha\nversion = 1.2\nautor = Jemand\nbeschreibung = Erster\n");
     write_text(path_join(mods, "charlie\\text\\us.txt"), "UI_OK=C\n");
     write_text(path_join(mods, "bravo\\mod.ini"), "name = Bravo\nmin_engine = 99.0\n");
     write_text(path_join(mods, "delta\\mod.ini"), "name = Delta\n");
@@ -679,7 +728,8 @@ SACRED_TEST(launcher_mod_list) {
               "Liste: aktiver Mod mit mod.ini (deutsche Schlüssel)");
         check(list[1].folder == "charlie" && !list[1].active && !list[1].has_ini && list[1].name == "charlie",
               "Liste: \"# charlie\" ist ausgeschaltet, Name = Ordner");
-        check(list[2].folder == "missing" && list[2].active && !list[2].exists, "Liste: fehlender Ordner bleibt sichtbar");
+        check(list[2].folder == "missing" && list[2].active && !list[2].exists,
+              "Liste: fehlender Ordner bleibt sichtbar");
         check(list[3].folder == "bravo" && !list[3].active && list[3].too_new() && !list[0].too_new(),
               "Liste: nicht eingetragene Ordner hinten, zu hohe min_engine erkannt");
         check(list[4].folder == "delta", "Liste: übrige Ordner nach Namen, \".hidden\" fehlt, doppelte Zeile einmal");
@@ -690,8 +740,8 @@ SACRED_TEST(launcher_mod_list) {
     check(move_mod(list, 3, +1) == 4 && list[4].folder == "bravo", "Runter: bravo ans Ende");
     check(move_mod(list, 4, +1) == 4, "Runter am Ende: bleibt");
     check(move_mod(list, 1, -1) == 0 && list[0].folder == "charlie", "Hoch: charlie nach oben");
-    list[0].active = true;   // charlie
-    list[3].active = true;   // delta
+    list[0].active = true;  // charlie
+    list[3].active = true;  // delta
     std::string err;
     check(save_load_order(mods, list, &err), "load_order.txt geschrieben");
     const std::string text = read_text(path_join(mods, "load_order.txt"));
@@ -699,7 +749,8 @@ SACRED_TEST(launcher_mod_list) {
           "load_order.txt: aktive in Reihenfolge, ausgeschaltete als \"# ordner\"");
     const std::vector<LauncherMod> again = scan_mods(mods);
     bool same = again.size() == list.size();
-    for (size_t i = 0; same && i < list.size(); ++i) same = again[i].folder == list[i].folder && again[i].active == list[i].active;
+    for (size_t i = 0; same && i < list.size(); ++i)
+        same = again[i].folder == list[i].folder && again[i].active == list[i].active;
     check(same, "load_order.txt: neu gelesen gleiche Liste und Schalter");
     const std::shared_ptr<const ModSet> set = ModSet::load("", mods);
     check(set->mods().size() == 3 && set->mods()[0].folder == "charlie" && set->mods()[2].folder == "delta",
@@ -709,7 +760,8 @@ SACRED_TEST(launcher_mod_list) {
     check(list[pos].folder == "bravo" && list[pos].active, "add_installed: vorhandener Eintrag wird eingeschaltet");
     write_text(path_join(mods, "echo\\mod.ini"), "name = Echo\n");
     const size_t epos = add_installed(list, mods, "echo");
-    check(epos == list.size() - 1 && list[epos].active && list[epos].name == "Echo", "add_installed: neuer Mod hinter dem letzten aktiven");
+    check(epos == list.size() - 1 && list[epos].active && list[epos].name == "Echo",
+          "add_installed: neuer Mod hinter dem letzten aktiven");
     check(scan_mods(path_join(mods, "gibtsnicht")).empty(), "Fehlender Mods-Ordner: leere Liste");
     remove_tree(mods);
 }
@@ -728,7 +780,8 @@ SACRED_TEST(launcher_conflicts) {
     check(has_conflict(c, "textures/UI_MAIN_SKY", "Mod One", "Mod Two"), "Konflikt Textur: oberer Mod gewinnt");
     check(has_conflict(c, "tables/weapon 7901.price", "Mod One", "Mod Two"), "Konflikt Tabellenzelle");
     check(has_conflict(c, "text/us: UI_OK", "Mod One", "Mod Two"), "Konflikt Text");
-    check(has_conflict(c, "netscript bin/netscript: Launcher_Test", "Mod One", "Mod Two"), "Konflikt NetScript-Funktion");
+    check(has_conflict(c, "netscript bin/netscript: Launcher_Test", "Mod One", "Mod Two"),
+          "Konflikt NetScript-Funktion");
     bool future = false;
     for (const LauncherConflict& x : c) future = future || x.winner == "Mod Future" || x.loser == "Mod Future";
     check(!future, "Mod mit zu hoher min_engine nimmt nicht teil (die Engine überspringt ihn)");
@@ -747,10 +800,12 @@ SACRED_TEST(launcher_settings) {
     const std::string dir = temp_dir("sacred_launcher_settings");
     // sacred.ini im Format der Engine (engine/ui/settings.h).
     const std::string ini = path_join(dir, "sacred.ini");
-    write_text(ini, "# von Hand\nresolution = 2560x1080\nwindow = borderless\nvsync = 0\nui_scale = 1.25\nmusic_volume = 40\n");
+    write_text(
+        ini,
+        "# von Hand\nresolution = 2560x1080\nwindow = borderless\nvsync = 0\nui_scale = 1.25\nmusic_volume = 40\n");
     UiSettings s;
-    check(load_settings(ini, &s) && s.width == 2560 && s.height == 1080 && s.mode == WindowMode::Borderless && !s.vsync &&
-              s.ui_scale == 1.25f && s.music_volume == 40 && s.renderer == "auto",
+    check(load_settings(ini, &s) && s.width == 2560 && s.height == 1080 && s.mode == WindowMode::Borderless &&
+              !s.vsync && s.ui_scale == 1.25f && s.music_volume == 40 && s.renderer == "auto",
           "sacred.ini gelesen (Werte von Hand)");
     s.width = 3840;
     s.height = 2160;
@@ -776,8 +831,8 @@ SACRED_TEST(launcher_settings) {
     check(parse_resolution("1920 x 1080", &w, &h) && w == 1920 && h == 1080, "Auflösung \"1920 x 1080\"");
     check(parse_resolution("2560x1080", &w, &h) && w == 2560, "Auflösung \"2560x1080\"");
     check(parse_resolution(" 800*600 ", &w, &h) && w == 800 && h == 600, "Auflösung \"800*600\"");
-    check(!parse_resolution("100x100", &w, &h) && !parse_resolution("1920x", &w, &h) && !parse_resolution("abc", &w, &h) &&
-              !parse_resolution("1920x1080x32", &w, &h),
+    check(!parse_resolution("100x100", &w, &h) && !parse_resolution("1920x", &w, &h) &&
+              !parse_resolution("abc", &w, &h) && !parse_resolution("1920x1080x32", &w, &h),
           "Auflösung: zu klein, unvollständig und Müll abgelehnt");
     check(engine_arguments("C:\\Sacred\\", "C:\\x\\mods", "-preview menu") ==
               "-data \"C:\\Sacred\\.\" -mods \"C:\\x\\mods\" -preview menu",

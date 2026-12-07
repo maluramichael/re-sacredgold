@@ -10,7 +10,9 @@ namespace sacred {
 
 namespace {
 
-std::vector<uint8_t> read_rel(const Vfs& vfs, const std::string& rel) { return read_file(vfs.require(rel)); }
+std::vector<uint8_t> read_rel(const Vfs& vfs, const std::string& rel) {
+    return read_file(vfs.require(rel));
+}
 
 template <typename T>
 T parse_rel(const Vfs& vfs, const std::string& rel) {

@@ -5,7 +5,9 @@
 namespace sacred::net {
 namespace {
 
-uint32_t ms_of(double now, double start) { return uint32_t(int64_t(std::floor((now - start) * 1000.0)) & 0xffffffff); }
+uint32_t ms_of(double now, double start) {
+    return uint32_t(int64_t(std::floor((now - start) * 1000.0)) & 0xffffffff);
+}
 
 }  // namespace
 
@@ -16,11 +18,16 @@ SessionBrowser::SessionBrowser(DatagramTransport& t, const NetAddress& master, u
 
 std::string SessionBrowser::status_text() const {
     switch (status_) {
-    case Status::Idle: return "bereit";
-    case Status::NoMaster: return "kein Master-Server festgelegt";
-    case Status::Waiting: return "frage den Master-Server";
-    case Status::Done: return std::to_string(entries_.size()) + (entries_.size() == 1 ? " Sitzung" : " Sitzungen");
-    case Status::NoAnswer: return "Master-Server antwortet nicht";
+        case Status::Idle:
+            return "bereit";
+        case Status::NoMaster:
+            return "kein Master-Server festgelegt";
+        case Status::Waiting:
+            return "frage den Master-Server";
+        case Status::Done:
+            return std::to_string(entries_.size()) + (entries_.size() == 1 ? " Sitzung" : " Sitzungen");
+        case Status::NoAnswer:
+            return "Master-Server antwortet nicht";
     }
     return "";
 }

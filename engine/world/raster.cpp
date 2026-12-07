@@ -84,7 +84,8 @@ void raster_triangle(Image& dst, const RasterVertex& a0, const RasterVertex& b0,
     };
     auto make = [&](float va, float vb, float vc) { return Attr{va, vb, vc, (va * e0x + vb * e1x + vc * e2x) * inv}; };
     const Attr au = make(a->u, b->u, c->u), av = make(a->v, b->v, c->v), as = make(a->shade, b->shade, c->shade);
-    const Attr aa = make(a->alpha, b->alpha, c->alpha), au2 = make(a->u2, b->u2, c->u2), av2 = make(a->v2, b->v2, c->v2);
+    const Attr aa = make(a->alpha, b->alpha, c->alpha), au2 = make(a->u2, b->u2, c->u2),
+               av2 = make(a->v2, b->v2, c->v2);
     auto at = [&](const Attr& t, float w0, float w1, float w2) { return (t.da * w0 + t.db * w1 + t.dc * w2) * inv; };
 
     const Image& tex = *st.texture;

@@ -129,8 +129,10 @@ void InteractView::draw_window(Ui& ui, interact::Interaction& in, game::GameSess
         }
     }
     while (!body.empty() && (body.front().text.empty() || body.front().text.front() == '\n')) {
-        if (body.front().text.empty()) body.erase(body.begin());
-        else body.front().text.erase(0, 1);
+        if (body.front().text.empty())
+            body.erase(body.begin());
+        else
+            body.front().text.erase(0, 1);
     }
     std::string name;
     if (w.speaker) {
@@ -165,7 +167,8 @@ void InteractView::draw_window(Ui& ui, interact::Interaction& in, game::GameSess
     float sum = 0;
     for (float x : widths) sum += 32.0f + x;
     const int rows = labels.empty() ? 0 : int(sum / kWindowW) + 1;
-    // Abstände am Orakel (slice1a p06) gemessen: erste Zeile 17 Pixel tiefer, Knopfzeile 16 tiefer, Unterkante 13 näher.
+    // Abstände am Orakel (slice1a p06) gemessen: erste Zeile 17 Pixel tiefer, Knopfzeile 16 tiefer, Unterkante 13
+    // näher.
     const float text_h = float(line_count) * kLine + 28.0f;
     const float h = 25.0f + name_h + text_h + float(rows) * (kLine + 4.0f) + 5.0f;
     const RectF box{512.0f - kWindowW * 0.5f, 384.0f - h * 0.5f + 2.0f, kWindowW, h};  // Oberkante gemessen: 2 tiefer

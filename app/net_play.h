@@ -59,7 +59,8 @@ public:
     // Je Durchlauf der Hauptschleife (alle Zustände): Pakete annehmen und senden.
     void update(double now);
     // Nach dem Laden: Figuren anlegen, Spieler stellen sich neben den Startpunkt.
-    void enter_game(game::GameSession& s, scene::ActorModels& models, TextureLookup& lookup, scene::TexturePages& pages);
+    void enter_game(game::GameSession& s, scene::ActorModels& models, TextureLookup& lookup,
+                    scene::TexturePages& pages);
     // Je Spielbild: eigene Lage senden, die anderen als Objekte der Welt anfügen. now: Wanduhr des Netzes,
     // cache_time: Alter für den Modell-Cache (läuft über Sitzungen weiter).
     void game_frame(game::GameSession& s, double now, double cache_time, double dt, const game::View& v,

@@ -22,7 +22,9 @@ uint32_t sacred_hash(const std::string& name) {
     return static_cast<uint32_t>(h) & 0x7fffffffu;
 }
 
-uint32_t sacred_hash_number(uint32_t number) { return sacred_hash(std::to_string(number)); }
+uint32_t sacred_hash_number(uint32_t number) {
+    return sacred_hash(std::to_string(number));
+}
 
 namespace {
 
@@ -197,7 +199,9 @@ const TextEntry* TextTable::find(uint32_t id) const {
     return it != entries_.end() && it->id == id ? &*it : nullptr;
 }
 
-ByteView TextTable::utf16(const TextEntry& e) const { return {data_.data() + e.offset + 4, e.length}; }
+ByteView TextTable::utf16(const TextEntry& e) const {
+    return {data_.data() + e.offset + 4, e.length};
+}
 
 std::string TextTable::utf8(const TextEntry& e) const {
     ByteView b = utf16(e);

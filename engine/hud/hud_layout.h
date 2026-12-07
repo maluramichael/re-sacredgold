@@ -45,8 +45,8 @@ int potion_image(int k, bool filled);
 // Fläche, die die Maus von der Welt fernhält: x 384 - 80 n bis 640 + 80 n, y 676 bis 768.
 RectF bar_mouse_area(int n);
 constexpr float kDiscX = 513, kDiscY = 710.5f, kDiscW = 110, kDiscH = 55;  // Tag-und-Nacht-Scheibe
-constexpr float kCompassX = 512, kCompassY = 710;                            // Nadel 101 dreht hier
-const RectF kHousing{397, 680, 231, 87};                                     // Bild 11
+constexpr float kCompassX = 512, kCompassY = 710;                          // Nadel 101 dreht hier
+const RectF kHousing{397, 680, 231, 87};                                   // Bild 11
 // Schiene: Enden 5 bei (362 - 66 n, 747) und 8 bei (570 + 64 n, 747), Mittelstücke dazwischen.
 struct RailPiece {
     int image;
@@ -94,7 +94,7 @@ const RectF kStatsClose{898, 10, 34, 33};  // (242, 10) im Fenster, Bild 132
 // Zeilen (Grundlinien im Fenster): Name 24, Liste ab 67/69 in 19er-Schritten, Erfahrung 181, nächste Stufe 200,
 // Leben 222, bis zur Stufe 241, A 264, D 283, Waffe 306, Künste 325, Widerstand 344, Gold 365.
 constexpr float kStatsRowName = 24, kStatsRowList = 67, kStatsStep = 19, kStatsRowXp = 181, kStatsRowNext = 200,
-                kStatsRowHealth = 222, kStatsRowToNext = 241, kStatsRowA = 264, kStatsRowD = 283,
-                kStatsRowWeapon = 306, kStatsRowArts = 325, kStatsRowResist = 344, kStatsRowGold = 365;
+                kStatsRowHealth = 222, kStatsRowToNext = 241, kStatsRowA = 264, kStatsRowD = 283, kStatsRowWeapon = 306,
+                kStatsRowArts = 325, kStatsRowResist = 344, kStatsRowGold = 365;
 
 }  // namespace sacred::hud

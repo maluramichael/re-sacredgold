@@ -15,9 +15,12 @@ InventoryItem make_inventory_item(const GameData& gd, uint32_t type, const ItemV
     const WeaponRecord* w = gd.weapons.find(type);
     it.weapon_kind = w ? w->weapon_kind : 0;
     it.size = rules::item_footprint(type, it.category, w);
-    if (values) it.values = *values;
-    else if (w) it.values = w->values;
-    else it.values.type = type;
+    if (values)
+        it.values = *values;
+    else if (w)
+        it.values = w->values;
+    else
+        it.values.type = type;
     return it;
 }
 
@@ -39,8 +42,7 @@ HeroCharacter::HeroCharacter(const GameData& gd, const HeroTemplate& saved, std:
 
 void HeroCharacter::load(const HeroTemplate& t, uint32_t hero_class, bool other_weapon_sets) {
     class_record_ = gd_.creatures.find(hero_class);
-    if (!class_record_)
-        throw std::runtime_error("Kein Creature.pak-Satz für Klasse " + std::to_string(hero_class));
+    if (!class_record_) throw std::runtime_error("Kein Creature.pak-Satz für Klasse " + std::to_string(hero_class));
     sheet_ = rules::sheet_from_template(t, *class_record_);
     sheet_.hero_class = int(hero_class);
     arts_ = t.stats.arts;
@@ -104,7 +106,9 @@ bool HeroCharacter::refresh() {
     return true;
 }
 
-void HeroCharacter::set_health(int h) { health_ = std::clamp(h, 0, block_.max_health); }
+void HeroCharacter::set_health(int h) {
+    health_ = std::clamp(h, 0, block_.max_health);
+}
 
 void HeroCharacter::add_experience(uint32_t xp) {
     const int old = sheet_.level;

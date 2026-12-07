@@ -45,8 +45,7 @@ SACRED_TEST(item_effect_math) {
           "Art 1: Effekt t/16384 und Glanz t/32767 in u und v (0x4065e3)");
     check(!two.glow && two.u == 0 && two.v == 0.5f && three.u == 0.5f && three.v == 0 && four.u == 1.0f && four.v == 0,
           "Arten 2 bis 4: nur der Effekt, entlang v, u und u doppelt so schnell");
-    check(effect_clock(0.0) == 0 && effect_clock(1.5) == 1500 && effect_clock(65.536) == 0 &&
-              effect_clock(66.0) == 464,
+    check(effect_clock(0.0) == 0 && effect_clock(1.5) == 1500 && effect_clock(65.536) == 0 && effect_clock(66.0) == 464,
           "Uhr: Millisekunden mod 65.536 (0x406592)");
 
     // Unterlage: linke Hälfte der Effekttextur (10, 20, 200), rechte (30, 40, 50), Glanz gleichmäßig 100.
@@ -149,9 +148,8 @@ SACRED_TEST_DATA(item_effect_seraphim) {
             same_depth += plain.depth[i] == shine.depth[i] ? 1 : 0;
         }
     // Ohne Rückseiten bleibt die vorderste Fläche dieselbe: so ist die Richtung der Vorderseiten geprüft.
-    check(both > 500 && same_depth * 10 > both * 9,
-          "Vorderseiten des Gürtels: " + std::to_string(same_depth) + " von " + std::to_string(both) +
-              " Pixeln in gleicher Tiefe");
+    check(both > 500 && same_depth * 10 > both * 9, "Vorderseiten des Gürtels: " + std::to_string(same_depth) +
+                                                        " von " + std::to_string(both) + " Pixeln in gleicher Tiefe");
     check(differing(plain.color, shine.color) > 20,
           "Steinfassung zeigt die Unterlage: " + std::to_string(differing(plain.color, shine.color)) + " Pixel anders");
 

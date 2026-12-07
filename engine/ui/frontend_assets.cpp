@@ -21,13 +21,27 @@ std::vector<std::string> background_tiles(int which) {
     char buf[64];
     for (int i = 0; i < 12; ++i) {
         switch (which) {
-        case kBgMainSacred: std::snprintf(buf, sizeof(buf), "GUI_OPTION%d.TGA", i + 1); break;
-        case kBgMainUw: std::snprintf(buf, sizeof(buf), "GUI_UW_OPTION%d.TGA", i + 1); break;
-        case kBgCharSacred: std::snprintf(buf, sizeof(buf), "GUI_CHAR_%02d.TGA", i + 1); break;
-        case kBgCharUw: std::snprintf(buf, sizeof(buf), "GUI_UW_CHAR_%02d.TGA", i + 1); break;
-        case kBgOptionsSacred: std::snprintf(buf, sizeof(buf), "GUI_OPTION_BACKGROUND%d%d.TGA", i / 4, i % 4); break;
-        case kBgSavesUw: std::snprintf(buf, sizeof(buf), "UW_OPTION_%02d.TGA", i + 1); break;
-        default: std::snprintf(buf, sizeof(buf), "UW_OPTION_1_%02d.TGA", i + 1); break;
+            case kBgMainSacred:
+                std::snprintf(buf, sizeof(buf), "GUI_OPTION%d.TGA", i + 1);
+                break;
+            case kBgMainUw:
+                std::snprintf(buf, sizeof(buf), "GUI_UW_OPTION%d.TGA", i + 1);
+                break;
+            case kBgCharSacred:
+                std::snprintf(buf, sizeof(buf), "GUI_CHAR_%02d.TGA", i + 1);
+                break;
+            case kBgCharUw:
+                std::snprintf(buf, sizeof(buf), "GUI_UW_CHAR_%02d.TGA", i + 1);
+                break;
+            case kBgOptionsSacred:
+                std::snprintf(buf, sizeof(buf), "GUI_OPTION_BACKGROUND%d%d.TGA", i / 4, i % 4);
+                break;
+            case kBgSavesUw:
+                std::snprintf(buf, sizeof(buf), "UW_OPTION_%02d.TGA", i + 1);
+                break;
+            default:
+                std::snprintf(buf, sizeof(buf), "UW_OPTION_1_%02d.TGA", i + 1);
+                break;
         }
         out.push_back(buf);
     }
@@ -93,8 +107,7 @@ RectF backdrop_rect(const UiScale& us) {
                  768 * cover};
 }
 
-FrontendAssets::FrontendAssets(const Vfs& vfs, Renderer& r, const TextureArchive& tex)
-    : vfs_(vfs), r_(r), tex_(tex) {
+FrontendAssets::FrontendAssets(const Vfs& vfs, Renderer& r, const TextureArchive& tex) : vfs_(vfs), r_(r), tex_(tex) {
     if (!images_.load(tex_, r_)) log_line("Menü: Interface-Atlanten fehlen teilweise");
     glow_ = r_.create_texture(make_soft_rect(64, 32, 0.9f));
     // Schatten am Rand des 4:3-Bildes: waagerechter Verlauf von voll (links) nach durchsichtig (rechts).
@@ -134,9 +147,12 @@ const FrontendAssets::Picture& FrontendAssets::loading(bool underworld, int inde
     auto it = loading_.find(key);
     if (it != loading_.end()) return it->second;
     char name[64];
-    if (index == 2) std::snprintf(name, sizeof(name), "PAK/loadgame.bmp");
-    else if (underworld) std::snprintf(name, sizeof(name), "PAK/LoadingUW%02d.bmp", index & 1);
-    else std::snprintf(name, sizeof(name), "PAK/loading%d.bmp", index & 1);
+    if (index == 2)
+        std::snprintf(name, sizeof(name), "PAK/loadgame.bmp");
+    else if (underworld)
+        std::snprintf(name, sizeof(name), "PAK/LoadingUW%02d.bmp", index & 1);
+    else
+        std::snprintf(name, sizeof(name), "PAK/loading%d.bmp", index & 1);
     Picture p;
     try {
         p = upload(load_bmp(vfs_.require(name)));
@@ -229,8 +245,10 @@ void FrontendAssets::render(HeroFigures& f, double seconds, const std::vector<bo
     rt_.clear(0);
     f.update(seconds);
     f.render(rt_, lit);
-    if (!figures_tex_) figures_tex_ = r_.create_texture(rt_.color);
-    else r_.update_texture(figures_tex_, rt_.color);
+    if (!figures_tex_)
+        figures_tex_ = r_.create_texture(rt_.color);
+    else
+        r_.update_texture(figures_tex_, rt_.color);
     *tex = figures_tex_;
     *tex_w = w;
     *tex_h = h;

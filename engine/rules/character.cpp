@@ -35,7 +35,9 @@ uint32_t clamp_experience(uint64_t experience) {
     return static_cast<uint32_t>(std::min(experience, cap));
 }
 
-int skill_points_for_level(int skills_held) { return (std::max(0, skills_held) + 1) / 2; }
+int skill_points_for_level(int skills_held) {
+    return (std::max(0, skills_held) + 1) / 2;
+}
 
 int skills_opened(const Balance& b, int from_level, int to_level) {
     int n = 0;
@@ -135,9 +137,12 @@ int regeneration_value(int a3, float constitution_factor, Difficulty d, bool hos
 
 int regeneration_rate(const Balance& b, RegenSituation s) {
     switch (s) {
-        case RegenSituation::InFight: return b.i(bal::RegInFight);
-        case RegenSituation::EnemyNear: return b.i(bal::RegEnemyNear);
-        default: return b.i(bal::RegNoEnemy);
+        case RegenSituation::InFight:
+            return b.i(bal::RegInFight);
+        case RegenSituation::EnemyNear:
+            return b.i(bal::RegEnemyNear);
+        default:
+            return b.i(bal::RegNoEnemy);
     }
 }
 
@@ -164,10 +169,10 @@ std::array<int, kAttributes> attributes_of(const StatInput& in) {
 PerKind resistances(const Balance& b, const StatInput& in, const std::array<int, kAttributes>& a, const PerKind& flat,
                     float armor_skill) {
     const float F = level_factor(b.f(bal::BalStatOff), in.level);
-    const float raw[kDamageKinds] = {float(a[kPhysRegen] + a[kEndurance]), float(a[kDexterity]),
-                                     float(a[kMagRegen]), float(a[kCharisma] + a[kEndurance])};
-    const float endurance_part = F * float(in.base[kEndurance]) / 10.0f + float(in.spent[kEndurance]) +
-                                 float(in.item_attr[kEndurance]);
+    const float raw[kDamageKinds] = {float(a[kPhysRegen] + a[kEndurance]), float(a[kDexterity]), float(a[kMagRegen]),
+                                     float(a[kCharisma] + a[kEndurance])};
+    const float endurance_part =
+        F * float(in.base[kEndurance]) / 10.0f + float(in.spent[kEndurance]) + float(in.item_attr[kEndurance]);
     PerKind r{};
     for (int k = 0; k < kDamageKinds; ++k) {
         const float base = raw[k] / b.f(bal::BalanceResPh, k) + flat[k];
@@ -204,7 +209,9 @@ float base_defense(const std::array<int, kAttributes>& a) {
     return (float(a[kStrength]) * 20.0f + float(a[kDexterity]) * 80.0f) / 100.0f;
 }
 
-float scaled_bonus(int value, int attribute) { return float(value * attribute) * 0.01f; }
+float scaled_bonus(int value, int attribute) {
+    return float(value * attribute) * 0.01f;
+}
 
 // ---- Fertigkeiten im Block --------------------------------------------------------------------------------
 
@@ -212,7 +219,9 @@ namespace {
 
 // m += v * 0,01 mit dem float 0,01 der Exe (0x890CB0, knapp unter 0,01): das Produkt bleibt auf dem x87, nur
 // die Summe wird als float gespeichert (0x566070; belegt an Typ 51: 200 * 4,2599998 = 851).
-void add_pct(float& m, float v) { m = static_cast<float>(double(m) + double(v) * double(0.01f)); }
+void add_pct(float& m, float v) {
+    m = static_cast<float>(double(m) + double(v) * double(0.01f));
+}
 
 bool is_weapon_skill(int id) {
     return id == 3 || id == 4 || id == 5 || id == 6 || id == 7 || id == 13 || id == 24;
@@ -221,29 +230,50 @@ bool is_weapon_skill(int id) {
 // Kurven der Waffenfertigkeiten (AW, SP).
 void weapon_skill_curves(int id, uint32_t& aw, uint32_t& sp) {
     switch (id) {
-        case 3: aw = bal::STK_AW; sp = bal::STK_SP; break;
-        case 4: aw = bal::SK_AW; sp = bal::SK_SP; break;
-        case 5: aw = bal::AK_AW; sp = bal::AK_SP; break;
-        case 6: aw = bal::BK_AW; sp = bal::BK_SP; break;
-        case 7: aw = bal::FEK_AW; sp = bal::FEK_SP; break;
-        case 13: aw = bal::KK_AW; sp = bal::KK_SP; break;
-        default: aw = bal::FK_AW; sp = bal::FK_SP; break;
+        case 3:
+            aw = bal::STK_AW;
+            sp = bal::STK_SP;
+            break;
+        case 4:
+            aw = bal::SK_AW;
+            sp = bal::SK_SP;
+            break;
+        case 5:
+            aw = bal::AK_AW;
+            sp = bal::AK_SP;
+            break;
+        case 6:
+            aw = bal::BK_AW;
+            sp = bal::BK_SP;
+            break;
+        case 7:
+            aw = bal::FEK_AW;
+            sp = bal::FEK_SP;
+            break;
+        case 13:
+            aw = bal::KK_AW;
+            sp = bal::KK_SP;
+            break;
+        default:
+            aw = bal::FK_AW;
+            sp = bal::FK_SP;
+            break;
     }
 }
 
 struct SkillEffects {
-    float damage = 0;       // +0xA6, alle Arten (Fertigkeit 2)
-    float attack = 0;       // +0xE6
-    float defense = 0;      // +0xEA
-    float speed = 0;        // Angriffstempo
+    float damage = 0;   // +0xA6, alle Arten (Fertigkeit 2)
+    float attack = 0;   // +0xE6
+    float defense = 0;  // +0xEA
+    float speed = 0;    // Angriffstempo
     float armor[kDamageKinds] = {};
     int constitution = 0;
 };
 
 // Fertigkeiten wie 0x566070: jede Kurve addiert v/100 zu ihrem Faktor (belegt an den Kreaturen 51, 200, 32:
 // Summe, nicht Produkt). Waffenfertigkeiten nur, wenn active_weapon_skill passt.
-SkillEffects apply_skills(const Balance& b, const std::vector<SkillSlot>& skills, int active_weapon_skill,
-                          bool shield, float attack0 = 1.0f, float defense0 = 1.0f) {
+SkillEffects apply_skills(const Balance& b, const std::vector<SkillSlot>& skills, int active_weapon_skill, bool shield,
+                          float attack0 = 1.0f, float defense0 = 1.0f) {
     SkillEffects e;
     e.attack = attack0;  // Faktoren starten bei 1 (+ Items) und nehmen jede Fertigkeit einzeln als float auf
     e.defense = defense0;
@@ -258,19 +288,26 @@ SkillEffects apply_skills(const Balance& b, const std::vector<SkillSlot>& skills
             continue;
         }
         switch (s.id) {
-            case 2: add_pct(e.damage, skill_curve(b.curve(bal::WK), s.level)); break;
+            case 2:
+                add_pct(e.damage, skill_curve(b.curve(bal::WK), s.level));
+                break;
             case 8:
                 add_pct(e.attack, skill_curve(b.curve(bal::W_AW), s.level));
                 add_pct(e.defense, skill_curve(b.curve(bal::W_VW), s.level));
                 break;
-            case 9: add_pct(e.defense, skill_curve(b.curve(shield ? bal::PS : bal::P), s.level)); break;
-            case 10: e.constitution = s.level; break;
+            case 9:
+                add_pct(e.defense, skill_curve(b.curve(shield ? bal::PS : bal::P), s.level));
+                break;
+            case 10:
+                e.constitution = s.level;
+                break;
             case 11: {
                 const uint32_t k[4] = {bal::R_Ph, bal::R_Fe, bal::R_Ma, bal::R_Gi};
                 for (int i = 0; i < kDamageKinds; ++i) e.armor[i] = skill_curve(b.curve(k[i]), s.level);
                 break;
             }
-            default: break;
+            default:
+                break;
         }
     }
     return e;
@@ -306,8 +343,8 @@ CombatBlock compute_creature_block(const Balance& b, const CreatureRecord& c, in
     for (int j = 0; j < 6; ++j) {
         const int kind = c.bonus_kind[j], target = c.bonus_target[j];
         if (kind < 1 || kind > 7 || target < 1 || target > 8 || c.bonus_class[j] != 0) continue;
-        const int src[7] = {a[kStrength], a[kEndurance], a[kPhysRegen], a[kMagRegen], a[kDexterity], a[kCharisma],
-                            k.level};
+        const int src[7] = {a[kStrength],  a[kEndurance], a[kPhysRegen], a[kMagRegen],
+                            a[kDexterity], a[kCharisma],  k.level};
         const float x = float(c.bonus_value[j]) * float(src[kind - 1]) / 100.0f;
         if (target <= 4) {
             k.damage_max[target - 1] += x;
@@ -385,13 +422,20 @@ bool bonus_counts(uint16_t condition, int hero_class) {
 
 int attribute_by_byte(const std::array<int, kAttributes>& a, int byte) {
     switch (byte) {
-        case 1: return a[kStrength];
-        case 2: return a[kDexterity];
-        case 3: return a[kEndurance];
-        case 4: return a[kPhysRegen];
-        case 5: return a[kMagRegen];
-        case 6: return a[kCharisma];
-        default: return 0;
+        case 1:
+            return a[kStrength];
+        case 2:
+            return a[kDexterity];
+        case 3:
+            return a[kEndurance];
+        case 4:
+            return a[kPhysRegen];
+        case 5:
+            return a[kMagRegen];
+        case 6:
+            return a[kCharisma];
+        default:
+            return 0;
     }
 }
 
@@ -430,11 +474,12 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
             const int scale = int((v->bonus_effect[s] >> 16) & 0xFF);
             if (effect == 0 || !bonus_counts(v->bonus_condition[s], in.hero_class)) continue;
             const uint16_t cond = v->bonus_condition[s];
-            const float value = scale ? scaled_bonus(v->bonus_value[s], attribute_by_byte(a0, scale))
-                                      : float(v->bonus_value[s]);
+            const float value =
+                scale ? scaled_bonus(v->bonus_value[s], attribute_by_byte(a0, scale)) : float(v->bonus_value[s]);
             if (effect >= 801 && effect <= 804) {
                 const int kind = int(effect - 801);
-                if (cond & 0x8000) flat_res[kind] += value;
+                if (cond & 0x8000)
+                    flat_res[kind] += value;
                 else {
                     dmg_min[kind] += value;
                     dmg_max[kind] += value;

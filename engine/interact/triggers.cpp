@@ -45,12 +45,23 @@ void TriggerSet::create(const script::Record& r) {
     t.state = 0;
     for (const script::Operand& o : r.operands) {
         switch (o.tag) {
-        case 0x28: t.kind = uint8_t(o.v[0]); break;
-        case 0x26: t.state |= 1; break;
-        case 0x27: t.state &= uint16_t(0xFFFEu); break;
-        case 0x2C: t.state = uint16_t((t.state & 0xFFFEu) | 0x8000u); break;
-        case 0x2D: t.state &= uint16_t(0x7FFFu); break;
-        default: break;
+            case 0x28:
+                t.kind = uint8_t(o.v[0]);
+                break;
+            case 0x26:
+                t.state |= 1;
+                break;
+            case 0x27:
+                t.state &= uint16_t(0xFFFEu);
+                break;
+            case 0x2C:
+                t.state = uint16_t((t.state & 0xFFFEu) | 0x8000u);
+                break;
+            case 0x2D:
+                t.state &= uint16_t(0x7FFFu);
+                break;
+            default:
+                break;
         }
     }
     ++stats_.created;
@@ -74,16 +85,27 @@ bool TriggerSet::set_state(const script::Record& r, uint16_t* building_word, gam
     uint16_t w = 0;
     for (const script::Operand& o : r.operands) {
         switch (o.tag) {
-        case 0x06:
-        case 0x2C: w = uint16_t((w | 0x8000u) & 0xFFFEu); break;
-        case 0x07:
-        case 0x2D: w &= uint16_t(0x7FFFu); break;
-        case 0x0F:
-        case 0x26: w |= 1; break;
-        case 0x10:
-        case 0x27: w &= uint16_t(0xFFFEu); break;
-        case 0x0B: w = uint16_t(o.v[0]); break;
-        default: break;
+            case 0x06:
+            case 0x2C:
+                w = uint16_t((w | 0x8000u) & 0xFFFEu);
+                break;
+            case 0x07:
+            case 0x2D:
+                w &= uint16_t(0x7FFFu);
+                break;
+            case 0x0F:
+            case 0x26:
+                w |= 1;
+                break;
+            case 0x10:
+            case 0x27:
+                w &= uint16_t(0xFFFEu);
+                break;
+            case 0x0B:
+                w = uint16_t(o.v[0]);
+                break;
+            default:
+                break;
         }
     }
     if (const script::Operand* p = r.find(0x04)) {
@@ -115,8 +137,10 @@ bool TriggerSet::set_open(const std::string& name, bool open) {
 
 void TriggerSet::set_barred(const std::string& name, bool barred) {
     ScriptTrigger& t = ensure(name);
-    if (barred) t.state |= 0x8000;
-    else t.state &= uint16_t(0x7FFFu);
+    if (barred)
+        t.state |= 0x8000;
+    else
+        t.state &= uint16_t(0x7FFFu);
     ++stats_.state_changes;
 }
 

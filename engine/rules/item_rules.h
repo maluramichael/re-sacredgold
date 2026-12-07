@@ -69,9 +69,25 @@ RequirementResult check_requirements(const ItemValues& v, const RequirementInput
 
 // ---- Ausrüstung (0x43EFC0, Tabelle inventory.md §4) ----------------------------------------------------------
 enum EquipSlot : int {
-    kHelmet = 0, kArmour = 1, kBelt = 2, kBoots = 3, kGloves = 4, kArms = 5, kAmulet1 = 6, kAmulet2 = 7, kRing1 = 8,
-    kRing2 = 9, kRing3 = 10, kRing4 = 11, kLeftHand = 12, kRightHand = 13, kCannon = 14, kShoulder = 15,
-    kGreaves = 16, kWings = 17, kHorse = 18
+    kHelmet = 0,
+    kArmour = 1,
+    kBelt = 2,
+    kBoots = 3,
+    kGloves = 4,
+    kArms = 5,
+    kAmulet1 = 6,
+    kAmulet2 = 7,
+    kRing1 = 8,
+    kRing2 = 9,
+    kRing3 = 10,
+    kRing4 = 11,
+    kLeftHand = 12,
+    kRightHand = 13,
+    kCannon = 14,
+    kShoulder = 15,
+    kGreaves = 16,
+    kWings = 17,
+    kHorse = 18
 };
 constexpr int kEquipSlots = 19;
 // Hat die Klasse diesen Platz (Fenster der Ausrüstung)?

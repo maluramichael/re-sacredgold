@@ -91,7 +91,8 @@ SACRED_TEST_DATA(assets_textures_all) {
             check(tex.find("cab.tga") < 0, "CAB.TGA steht nicht in texture.pak");
             // Eintrag 0 ist leer (Offset 0), Index 0 heißt "keine Textur"; Eintrag 1 ist AJ_TEST.TGA.
             check(tex.pak().entry(0).offset == 0 && tex.info(0).name.empty(), "Eintrag 0 ist leer");
-            check(tex.info(1).name == "AJ_TEST.TGA" && tex.info(1).width == 256, "Eintrag 1 ist AJ_TEST.TGA, 256 breit");
+            check(tex.info(1).name == "AJ_TEST.TGA" && tex.info(1).width == 256,
+                  "Eintrag 1 ist AJ_TEST.TGA, 256 breit");
         } else {
             check(tex.find("cab.tga") >= 0 && tex.find("KROMBACHER.TGA") >= 0,
                   "texture03.pak enthält CAB.TGA und KROMBACHER.TGA");

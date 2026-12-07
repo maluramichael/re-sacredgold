@@ -246,7 +246,8 @@ SACRED_TEST(script_flow_synthetic) {
         it.run_start_script();
         return std::make_pair(var(it, "r"), var(it, "after"));
     };
-    check(branch(1) == std::make_pair(1, 1), "IF wahr: Zweig läuft, ELSEIF im Fluss springt hinter ELSE und einen Datensatz");
+    check(branch(1) == std::make_pair(1, 1),
+          "IF wahr: Zweig läuft, ELSEIF im Fluss springt hinter ELSE und einen Datensatz");
     check(branch(2) == std::make_pair(2, 1), "IF falsch, ELSEIF wahr: sein Zweig, dann hinter ELSE");
     check(branch(5) == std::make_pair(3, 1), "IF und ELSEIF falsch: der eine Datensatz nach ELSE");
 
@@ -290,13 +291,17 @@ SACRED_TEST(script_calls_quests_synthetic) {
         {"einmal", code({Rec(75).str(0x01, "einmal").i32(0x0B, 1), Rec(14)}), -1},
         {"QIS_Trigger7", {}, 7},
         {"QIS_OnSetUp7", code({Rec(67).str(0x01, "setup7").i32(0x0B, 1)}), 7},
-        {"QIS_OnEnter7", code({Rec(67).str(0x01, "enter7").i32(0x0B, 1), Rec(53).i32(0x0B, 7).i32(0x0B, 0).str(0x01, "k")}), 7},
+        {"QIS_OnEnter7",
+         code({Rec(67).str(0x01, "enter7").i32(0x0B, 1), Rec(53).i32(0x0B, 7).i32(0x0B, 0).str(0x01, "k")}), 7},
         {"QIS_OnExit7", code({Rec(67).str(0x01, "exit7").i32(0x0B, 1)}), 7},
         {"beende7", code({Rec(15)}), 7},
-        {"block", code({Rec(41).u16_body(2), Rec(67).str(0x01, "b2").i32(0x0B, 1), Rec(42),
-                        Rec(41).u16_body(1), Rec(67).str(0x01, "b1").i32(0x0B, 1), Rec(42)}), -1},
-        {"neustart", code({Rec(75).str(0x01, "runden").i32(0x0B, 1), Rec(58).expr(0x6E, 3, "runden"), Rec(111),
-                           Rec(59), Rec(62)}), -1},
+        {"block",
+         code({Rec(41).u16_body(2), Rec(67).str(0x01, "b2").i32(0x0B, 1), Rec(42), Rec(41).u16_body(1),
+               Rec(67).str(0x01, "b1").i32(0x0B, 1), Rec(42)}),
+         -1},
+        {"neustart",
+         code({Rec(75).str(0x01, "runden").i32(0x0B, 1), Rec(58).expr(0x6E, 3, "runden"), Rec(111), Rec(59), Rec(62)}),
+         -1},
     };
     const std::vector<uint8_t> start = code({
         Rec(67).str(0x01, "nr").i32(0x0B, 2),
@@ -370,12 +375,11 @@ SACRED_TEST_DATA(script_parse_all) {
     check(total.truncated == 11 && trunc_other == 0, "11 abgeschnittene Operanden, alle in Typ 50 (TriggerPatch)");
     // Zählungen je Typ über alle 20 Verzeichnisse (docs/re/netscript.md "Operand signatures", "Control flow")
     const std::pair<int, uint32_t> expect[] = {
-        {115, 455240}, {100, 229960}, {8, 170401}, {51, 106180}, {1, 99560},  {50, 77586}, {67, 67037},
-        {48, 64890},   {66, 60624},   {26, 51253}, {53, 51041},  {108, 45231}, {60, 40307}, {23, 38774},
-        {78, 37329},   {94, 35208},   {3, 33167},  {58, 31463},  {59, 31256},  {62, 29734}, {22, 28551},
-        {63, 23606},   {114, 18120},  {86, 18082}, {64, 17564},  {20, 16978},  {118, 16830}, {31, 16830},
-        {122, 16830},  {32, 16830},   {40, 16460}, {41, 4950},   {42, 4950},   {43, 4981},  {24, 915},
-        {44, 566},     {14, 352},     {111, 1125}, {39, 12146},
+        {115, 455240}, {100, 229960}, {8, 170401},  {51, 106180}, {1, 99560},   {50, 77586}, {67, 67037},  {48, 64890},
+        {66, 60624},   {26, 51253},   {53, 51041},  {108, 45231}, {60, 40307},  {23, 38774}, {78, 37329},  {94, 35208},
+        {3, 33167},    {58, 31463},   {59, 31256},  {62, 29734},  {22, 28551},  {63, 23606}, {114, 18120}, {86, 18082},
+        {64, 17564},   {20, 16978},   {118, 16830}, {31, 16830},  {122, 16830}, {32, 16830}, {40, 16460},  {41, 4950},
+        {42, 4950},    {43, 4981},    {24, 915},    {44, 566},    {14, 352},    {111, 1125}, {39, 12146},
     };
     int ok = 0;
     for (const auto& e : expect) {
@@ -458,10 +462,9 @@ SACRED_TEST_DATA(script_vectoren) {
         const size_t want_rg = k == TreeKind::Ancaria ? 22 : 0;
         // Gladiator und NetScriptCamp sind die vollen Ancaria-Bäume (23.520 Funktionen, 603 Quests); die anderen
         // sieben Klassen haben 23.478-23.495 Funktionen und 601-602 Quests (belegt 05.12.2026).
-        const bool count_ok = k == TreeKind::Ancaria
-                                  ? v.functions.size() <= want_fn && v.functions.size() >= 23478 &&
-                                        v.quests.size() <= want_q && v.quests.size() >= 601
-                                  : v.functions.size() == want_fn && v.quests.size() == want_q;
+        const bool count_ok = k == TreeKind::Ancaria ? v.functions.size() <= want_fn && v.functions.size() >= 23478 &&
+                                                           v.quests.size() <= want_q && v.quests.size() >= 601
+                                                     : v.functions.size() == want_fn && v.quests.size() == want_q;
         // Questabschnitte: values[2..6] = Index der ersten Funktion "QIS_<Abschnitt><n>", 0 wenn es keine gibt.
         size_t sec_bad = 0, sec_all = 0, zero_bad = 0;
         static const char* kSec[5] = {"QIS_Trigger", "QIS_OnEnter", "QIS_OnSetUp", "QIS_OnExit", "QIS_OnLose"};
@@ -488,14 +491,16 @@ SACRED_TEST_DATA(script_vectoren) {
             });
         }
         const bool good = v.rest == 0 && gaps == 0 && pos == int64_t(t.funk().size) && bad_blocks == 0 &&
-                          bad_quest == 0 && first_empty && count_ok && v.regions.size() == want_rg && zero_bad == 0 && sec_bad <= 1;
+                          bad_quest == 0 && first_empty && count_ok && v.regions.size() == want_rg && zero_bad == 0 &&
+                          sec_bad <= 1;
         if (good) {
             ++ok_dirs;
         } else {
-            std::printf("     %s: Rest %zu, Lücken %zu, Ende %lld/%zu, Blöcke %zu, Quest %zu, %zu Funktionen, %zu Quests,"
-                        " %zu Regionen, Abschnitte %zu/%zu falsch\n",
-                        rel.c_str(), v.rest, gaps, static_cast<long long>(pos), t.funk().size, bad_blocks, bad_quest,
-                        v.functions.size(), v.quests.size(), v.regions.size(), sec_bad, sec_all);
+            std::printf(
+                "     %s: Rest %zu, Lücken %zu, Ende %lld/%zu, Blöcke %zu, Quest %zu, %zu Funktionen, %zu Quests,"
+                " %zu Regionen, Abschnitte %zu/%zu falsch\n",
+                rel.c_str(), v.rest, gaps, static_cast<long long>(pos), t.funk().size, bad_blocks, bad_quest,
+                v.functions.size(), v.quests.size(), v.regions.size(), sec_bad, sec_all);
         }
     }
     check(ok_dirs == 20,
@@ -515,8 +520,8 @@ SACRED_TEST_DATA(script_defpos) {
         for (const auto& p : f.positions)
             if (!p.padding_ok) pad = false;
         // Underworld: 618 Dialogeinträge je Baum, die Tabelle wuchs je Neuaufbau um eine Kopie (docs/02 §7.1)
-        const bool uw_ok = kind_of(rel) != TreeKind::Underworld ||
-                           (f.dialog_entries.size() % 618 == 1 && f.dialog_entries.size() > 1);
+        const bool uw_ok =
+            kind_of(rel) != TreeKind::Underworld || (f.dialog_entries.size() % 618 == 1 && f.dialog_entries.size() > 1);
         if (!f.client_cache && f.rest == 0 && pad && uw_ok && !f.positions.empty()) ++ok;
     }
     check(ok == 20, "DefPos.bin: 20 Dateien ohne Kennung 0x4D2, ohne Rest, Füllbytes 0xCC, Underworld 1 + 618 k");
@@ -534,18 +539,20 @@ SACRED_TEST_DATA(script_interpreter) {
         if (std::string(rel) == "bin/TYPE_NPC_SERAPHIM") {
             // OpenSacred docs/re/netscript.md "Quests": Startzelle (3236, 2511, 1); Quest 1 eingerichtet und
             // betreten, ihr OnEnter erzeugt Kreatur 679 und schickt sie nach (3237, 2514).
-            check(h.start_x == 3236 && h.start_y == 2511 && h.start_layer == 1, "Seraphim: StartPosition (3236, 2511, 1)");
+            check(h.start_x == 3236 && h.start_y == 2511 && h.start_layer == 1,
+                  "Seraphim: StartPosition (3236, 2511, 1)");
             check((it.quest_flags(1) & (kQuestSetUp | kQuestEntered)) == (kQuestSetUp | kQuestEntered),
                   "Seraphim: Startskript richtet Quest 1 ein und betritt sie");
             const bool novice = std::find(h.npc_types.begin(), h.npc_types.end(), 679) != h.npc_types.end();
             const bool walk = std::find(h.gotos.begin(), h.gotos.end(), std::make_pair(3237, 2514)) != h.gotos.end();
             check(novice && walk, "Seraphim: QIS_OnEnter1 erzeugt Kreatur 679 und schickt sie nach (3237, 2514)");
-            check(h.unresolved_positions == 0, fmt("Seraphim: alle %d CreateNPC-Positionen des Startskripts aufgelöst",
-                                                   h.calls["create_npc"]));
-            std::printf("     Seraphim-Start: %d Kreaturen, %d Objekte, %zu Variablen, %zu DefPos, %zu Dialoge, "
-                        "%llu Datensätze\n",
-                        h.calls["create_npc"], h.calls["create_object"], it.variables().size(), it.defpos().size(),
-                        it.dialogs().size(), static_cast<unsigned long long>(it.stats().records));
+            check(h.unresolved_positions == 0,
+                  fmt("Seraphim: alle %d CreateNPC-Positionen des Startskripts aufgelöst", h.calls["create_npc"]));
+            std::printf(
+                "     Seraphim-Start: %d Kreaturen, %d Objekte, %zu Variablen, %zu DefPos, %zu Dialoge, "
+                "%llu Datensätze\n",
+                h.calls["create_npc"], h.calls["create_object"], it.variables().size(), it.defpos().size(),
+                it.dialogs().size(), static_cast<unsigned long long>(it.stats().records));
         }
         // Alle Quests einrichten und betreten, dann jeden Funktionsblock einmal ausführen (die Attrappe beantwortet
         // Weltbedingungen mit "falsch", Gruppen gelten als tot).
@@ -560,15 +567,16 @@ SACRED_TEST_DATA(script_interpreter) {
         unknown += s.unknown_ops;
         step_limit += s.step_limit;
         records += s.records;
-        std::printf("     %s: %llu Datensätze, %llu an world_record, %llu Weltbedingungen, %llu ohne Fall, "
-                    "%llu offene IF, %llu Schrittlimit, %llu abgelehnt, %llu unbekannte Namen, %llu unbekannte Typen\n",
-                    rel, static_cast<unsigned long long>(s.records), static_cast<unsigned long long>(s.host_records),
-                    static_cast<unsigned long long>(s.host_conditions), static_cast<unsigned long long>(s.no_case),
-                    static_cast<unsigned long long>(s.open_if), static_cast<unsigned long long>(s.step_limit),
-                    static_cast<unsigned long long>(s.refused), static_cast<unsigned long long>(s.missing_function),
-                    static_cast<unsigned long long>(s.unknown_ops));
-        for (const auto& u : s.unknown_detail) std::printf("       unbekannter Typ %u: %llu\n", u.first,
-                                                            static_cast<unsigned long long>(u.second));
+        std::printf(
+            "     %s: %llu Datensätze, %llu an world_record, %llu Weltbedingungen, %llu ohne Fall, "
+            "%llu offene IF, %llu Schrittlimit, %llu abgelehnt, %llu unbekannte Namen, %llu unbekannte Typen\n",
+            rel, static_cast<unsigned long long>(s.records), static_cast<unsigned long long>(s.host_records),
+            static_cast<unsigned long long>(s.host_conditions), static_cast<unsigned long long>(s.no_case),
+            static_cast<unsigned long long>(s.open_if), static_cast<unsigned long long>(s.step_limit),
+            static_cast<unsigned long long>(s.refused), static_cast<unsigned long long>(s.missing_function),
+            static_cast<unsigned long long>(s.unknown_ops));
+        for (const auto& u : s.unknown_detail)
+            std::printf("       unbekannter Typ %u: %llu\n", u.first, static_cast<unsigned long long>(u.second));
     }
     const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::printf("     zusammen %llu Datensätze ausgeführt, %llu Funktionen bis zum Ende, %.1f s\n",
@@ -583,10 +591,10 @@ SACRED_TEST_DATA(script_dump) {
     for (const std::string& rel : script_directories()) {
         ScriptTree t = ScriptTree::load_dir(dir_of(game_dir, rel));
         const CodeScan f = scan_code(t.funk()), s = scan_code(t.start()), q = scan_code(t.quest());
-        std::printf("     %-28s Funk %7u Start %6u Quest %u | %5zu Funktionen, %3zu Quests, %2zu Regionen, DefPos %zu/%zu\n",
-                    rel.c_str(), f.records, s.records, q.records, t.vectoren().functions.size(),
-                    t.vectoren().quests.size(), t.vectoren().regions.size(), t.defpos().positions.size(),
-                    t.defpos().dialog_entries.size());
+        std::printf(
+            "     %-28s Funk %7u Start %6u Quest %u | %5zu Funktionen, %3zu Quests, %2zu Regionen, DefPos %zu/%zu\n",
+            rel.c_str(), f.records, s.records, q.records, t.vectoren().functions.size(), t.vectoren().quests.size(),
+            t.vectoren().regions.size(), t.defpos().positions.size(), t.defpos().dialog_entries.size());
     }
     ScriptTree t = ScriptTree::load_dir(dir_of(game_dir, "bin/TYPE_NPC_SERAPHIM"));
     const int idx = t.vectoren().find_function("QIS_OnEnter1");

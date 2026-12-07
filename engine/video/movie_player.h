@@ -33,12 +33,12 @@ struct MovieOpenOptions {
 };
 
 struct MovieInfo {
-    double duration = 0;     // Sekunden (IMediaSeeking::GetDuration)
-    int width = 0;           // Bildgröße nach dem Decoder
+    double duration = 0;  // Sekunden (IMediaSeeking::GetDuration)
+    int width = 0;        // Bildgröße nach dem Decoder
     int height = 0;
-    double fps = 0;          // aus AvgTimePerFrame des Videostroms, 0 wenn unbekannt
-    bool audio = false;      // Tonstrom verbunden (Device oder Decode)
-    int audio_rate = 0;      // nur bei MovieAudio::Decode: Abtastrate und Kanäle des PCM nach dem Decoder
+    double fps = 0;      // aus AvgTimePerFrame des Videostroms, 0 wenn unbekannt
+    bool audio = false;  // Tonstrom verbunden (Device oder Decode)
+    int audio_rate = 0;  // nur bei MovieAudio::Decode: Abtastrate und Kanäle des PCM nach dem Decoder
     int audio_channels = 0;
     std::string audio_note;  // warum kein Ton (leer, wenn verbunden oder Off)
 };

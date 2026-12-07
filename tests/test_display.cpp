@@ -1,6 +1,7 @@
 // Anzeige und Steuerung ohne Handtest: Fenstermodi, Skalierungsgrenzen, unscharfe Ränder (offscreen gezeichnet) und
 // Eingaben über Fensternachrichten an ein eigenes Fenster. Läuft im Hintergrundmodus (SACRED_BACKGROUND=1, minimiert,
-// ohne Fokus); nichts davon greift auf Maus, Tastatur oder Bildschirm des Benutzers zu (kein SendInput, kein ClipCursor).
+// ohne Fokus); nichts davon greift auf Maus, Tastatur oder Bildschirm des Benutzers zu (kein SendInput, kein
+// ClipCursor).
 #include <windows.h>
 
 #include <algorithm>
@@ -28,7 +29,9 @@ using sacred::test::check;
 
 namespace {
 
-std::string res_tag(int w, int h) { return std::to_string(w) + "x" + std::to_string(h); }
+std::string res_tag(int w, int h) {
+    return std::to_string(w) + "x" + std::to_string(h);
+}
 
 // Mittlere Helligkeit (0..255) einer senkrechten Spalte des Bildes.
 double column_luma(const Image& img, int x) {
@@ -55,8 +58,8 @@ void pump(Window& w) {
 
 }  // namespace
 
-// Fenster, randlos und Popup am minimierten Fenster des Hintergrundmodus: die Zeichenfläche folgt dem gewünschten Modus,
-// ohne dass das Fenster hochkommt (Window::place, SetWindowPlacement-Zweig).
+// Fenster, randlos und Popup am minimierten Fenster des Hintergrundmodus: die Zeichenfläche folgt dem gewünschten
+// Modus, ohne dass das Fenster hochkommt (Window::place, SetWindowPlacement-Zweig).
 SACRED_TEST(display_window_modes) {
     if (!background_mode()) {
         check(true, "nur im Hintergrundmodus (sonst würde das Fenster sichtbar umschalten): übersprungen");
@@ -64,7 +67,8 @@ SACRED_TEST(display_window_modes) {
     }
     const HWND before = GetForegroundWindow();
     Window w("sacred_test display", 640, 480, true);
-    check(IsIconic(w.handle()) != FALSE && GetForegroundWindow() != w.handle(), "Hintergrundmodus: minimiert, ohne Fokus");
+    check(IsIconic(w.handle()) != FALSE && GetForegroundWindow() != w.handle(),
+          "Hintergrundmodus: minimiert, ohne Fokus");
     check(!w.minimized(), "minimized() meldet false, damit weitergezeichnet wird");
     check(w.width() == 640 && w.height() == 480, "Start: Zeichenfläche 640x480");
     int mw = 0, mh = 0;
@@ -78,11 +82,13 @@ SACRED_TEST(display_window_modes) {
     check(w.width() == 800 && w.height() == 600, "Popup vor exklusivem Vollbild: 800x600");
     w.set_windowed(1280, 720);
     pump(w);
-    check(IsIconic(w.handle()) != FALSE && GetForegroundWindow() != w.handle(), "nach allen Wechseln weiter minimiert, ohne Fokus");
+    check(IsIconic(w.handle()) != FALSE && GetForegroundWindow() != w.handle(),
+          "nach allen Wechseln weiter minimiert, ohne Fokus");
     check(GetForegroundWindow() == before, "Vordergrundfenster des Benutzers unverändert");
 }
 
-// Fenster und randlos am unsichtbaren Fenster (visible = false, also auch ohne Hintergrundmodus harmlos): Stil und Lage.
+// Fenster und randlos am unsichtbaren Fenster (visible = false, also auch ohne Hintergrundmodus harmlos): Stil und
+// Lage.
 SACRED_TEST(display_window_style) {
     const HWND before = GetForegroundWindow();
     Window w("sacred_test style", 640, 480, false);
@@ -108,7 +114,8 @@ SACRED_TEST(display_window_style) {
     RECT cr = {};
     GetClientRect(h, &cr);
     check((style_w & WS_CAPTION) && !(style_w & WS_POPUP), "Fenster: mit Titelleiste, ohne WS_POPUP");
-    check(cr.right == 800 && cr.bottom == 600 && w.width() == 800 && w.height() == 600, "zurück im Fenster: Zeichenfläche 800x600");
+    check(cr.right == 800 && cr.bottom == 600 && w.width() == 800 && w.height() == 600,
+          "zurück im Fenster: Zeichenfläche 800x600");
     check(IsWindowVisible(h) == FALSE && GetForegroundWindow() == before, "bleibt unsichtbar, Vordergrund unverändert");
 }
 
@@ -119,9 +126,9 @@ SACRED_TEST(display_scale_table) {
         int w, h;
         float s640, s1024;
     };
-    const Row rows[] = {{800, 600, 1.0f, 0.78125f},    {1280, 720, 1.5f, 0.9375f},   {1366, 768, 1.6f, 1.0f},
-                        {1600, 900, 2.0f, 1.0f},       {1920, 1080, 2.0f, 1.40625f}, {2000, 855, 1.78125f, 1.0f},
-                        {2560, 1080, 2.0f, 1.40625f},  {2560, 1440, 3.0f, 2.0f},     {3440, 1440, 3.0f, 2.0f},
+    const Row rows[] = {{800, 600, 1.0f, 0.78125f},   {1280, 720, 1.5f, 0.9375f},   {1366, 768, 1.6f, 1.0f},
+                        {1600, 900, 2.0f, 1.0f},      {1920, 1080, 2.0f, 1.40625f}, {2000, 855, 1.78125f, 1.0f},
+                        {2560, 1080, 2.0f, 1.40625f}, {2560, 1440, 3.0f, 2.0f},     {3440, 1440, 3.0f, 2.0f},
                         {3840, 2160, 4.0f, 3.0f}};
     int bad = 0;
     std::string detail;
@@ -165,7 +172,8 @@ SACRED_TEST(display_mouse_capture) {
         const bool allowed = m & 1, armed = m & 2, fg = m & 4, mini = m & 8, bg = m & 16;
         if (mouse_capture_wanted(allowed, armed, fg, mini, bg) != (allowed && armed && fg && !mini && !bg)) ++bad;
     }
-    check(bad == 0 && mouse_capture_wanted(true, true, true, false, false), "Entscheidung: nur erlaubt, scharf, vorne, nicht minimiert, kein Hintergrundmodus");
+    check(bad == 0 && mouse_capture_wanted(true, true, true, false, false),
+          "Entscheidung: nur erlaubt, scharf, vorne, nicht minimiert, kein Hintergrundmodus");
     check(!mouse_capture_wanted(false, true, true, false, false), "im Menü (nicht erlaubt): frei");
 
     Window w("sacred_test capture", 320, 240, false);
@@ -210,8 +218,8 @@ SACRED_TEST(display_backdrop) {
         lo = (std::min)(lo, int((p >> 8) & 255));
         hi = (std::max)(hi, int((p >> 8) & 255));
     }
-    check(bd.width == 32 && bd.height == 24 && lo > 90 && hi < 165, "Schachbrett wird gleichmäßig grau (" +
-                                                                         std::to_string(lo) + " bis " + std::to_string(hi) + ")");
+    check(bd.width == 32 && bd.height == 24 && lo > 90 && hi < 165,
+          "Schachbrett wird gleichmäßig grau (" + std::to_string(lo) + " bis " + std::to_string(hi) + ")");
     Image clear(64, 48);
     const uint32_t c = make_backdrop(clear).at(5, 5);
     check(c == 0xff101820u, "durchsichtig wird dunkles Blaugrau 16,24,32");
@@ -220,9 +228,11 @@ SACRED_TEST(display_backdrop) {
     for (const auto& r : res) {
         const UiScale us = make_ui_scale(r[0], r[1]);
         const RectF f = backdrop_rect(us);
-        const bool covers = f.x <= 0.01f && f.y <= 0.01f && f.x + f.w >= float(r[0]) - 0.01f && f.y + f.h >= float(r[1]) - 0.01f;
+        const bool covers =
+            f.x <= 0.01f && f.y <= 0.01f && f.x + f.w >= float(r[0]) - 0.01f && f.y + f.h >= float(r[1]) - 0.01f;
         const bool aspect = std::fabs(f.w * 3 - f.h * 4) < 0.5f;
-        const bool centered = std::fabs(f.x * 2 + f.w - float(r[0])) < 0.5f && std::fabs(f.y * 2 + f.h - float(r[1])) < 0.5f;
+        const bool centered =
+            std::fabs(f.x * 2 + f.w - float(r[0])) < 0.5f && std::fabs(f.y * 2 + f.h - float(r[1])) < 0.5f;
         const RectF area = us.place(RectF{0, 0, 1024, 768});
         const bool edge = std::fabs(area.x - us.off_x) < 0.01f && std::fabs(area.y - us.off_y) < 0.01f;
         if (!(covers && aspect && centered && edge)) ++bad;
@@ -237,7 +247,8 @@ SACRED_TEST(display_input_messages) {
     PostMessageA(h, WM_MOUSEMOVE, 0, MAKELPARAM(123, 45));
     PostMessageA(h, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(123, 45));
     pump(w);
-    check(w.mouse_seen() && w.mouse_x() == 123 && w.mouse_y() == 45 && w.mouse_left(), "Maus: Lage 123,45 und linke Taste");
+    check(w.mouse_seen() && w.mouse_x() == 123 && w.mouse_y() == 45 && w.mouse_left(),
+          "Maus: Lage 123,45 und linke Taste");
     PostMessageA(h, WM_LBUTTONUP, 0, MAKELPARAM(123, 45));
     PostMessageA(h, WM_RBUTTONDOWN, MK_RBUTTON, MAKELPARAM(10, 20));
     pump(w);
@@ -267,7 +278,8 @@ SACRED_TEST(display_input_messages) {
     pump(w);
     check(w.take_fullscreen_toggle() && !w.key_down(VK_RETURN) && w.key_down(VK_ESCAPE) && w.pump_messages(),
           "Alt+Enter schaltet um, Enter nicht gedrückt; Esc ist Taste, Fenster bleibt offen");
-    check(SendMessageA(h, WM_SYSCHAR, VK_RETURN, LPARAM(1) << 29) == 0, "WM_SYSCHAR für Alt+Enter verschluckt (kein Warnton)");
+    check(SendMessageA(h, WM_SYSCHAR, VK_RETURN, LPARAM(1) << 29) == 0,
+          "WM_SYSCHAR für Alt+Enter verschluckt (kein Warnton)");
     PostMessageA(h, WM_SYSKEYDOWN, VK_RETURN, (LPARAM(1) << 29) | (LPARAM(1) << 30));
     pump(w);
     check(!w.take_fullscreen_toggle(), "Alt+Enter gehalten: kein zweites Umschalten");
@@ -285,17 +297,18 @@ SACRED_TEST(display_input_messages) {
     pump(w);
     check(w.key_down(VK_MENU), "Alt gedrückt");
     SendMessageA(h, WM_KILLFOCUS, 0, 0);
-    check(!w.key_down(VK_ESCAPE) && !w.key_down(VK_MENU) && !w.key_down(VK_RETURN) && !w.mouse_left() && !w.mouse_right(),
-          "Fokusverlust: alle Tasten los, auch Alt");
+    check(
+        !w.key_down(VK_ESCAPE) && !w.key_down(VK_MENU) && !w.key_down(VK_RETURN) && !w.mouse_left() && !w.mouse_right(),
+        "Fokusverlust: alle Tasten los, auch Alt");
 }
 
 // Skalierung über viele Auflösungen: ganzzahlig nur, wenn es höchstens 10 % übersteht und höchstens 25 % verkleinert,
 // sonst der gebrochene Einpassfaktor; die Fläche sitzt immer mittig.
 SACRED_TEST(display_scale_limits) {
-    const int res[][2] = {{800, 600},   {1024, 768},  {1280, 720},  {1280, 960},  {1366, 768},  {1600, 900},
-                          {1600, 1200}, {1920, 1080}, {1920, 1200}, {2560, 1080}, {2560, 1440}, {2560, 1600},
-                          {3440, 1440}, {3840, 1600}, {3840, 2160}, {5120, 1440}, {5120, 2880}, {7680, 4320},
-                          {1080, 1920}, {1440, 2560}};
+    const int res[][2] = {{800, 600},   {1024, 768},  {1280, 720},  {1280, 960},  {1366, 768},
+                          {1600, 900},  {1600, 1200}, {1920, 1080}, {1920, 1200}, {2560, 1080},
+                          {2560, 1440}, {2560, 1600}, {3440, 1440}, {3840, 1600}, {3840, 2160},
+                          {5120, 1440}, {5120, 2880}, {7680, 4320}, {1080, 1920}, {1440, 2560}};
     int bad = 0;
     std::string detail;
     for (const auto& r : res) {
@@ -307,10 +320,14 @@ SACRED_TEST(display_scale_limits) {
         const bool overflow_ok = 1024 * s <= float(w) * 1.1f + 0.5f && 768 * s <= float(h) * 1.1f + 0.5f;
         bool ok = overflow_ok;
         if (fit.scale >= 1) {
-            if (whole) ok = ok && s >= fit.scale * 0.75f - 1e-4f;                                   // höchstens 25 % kleiner
-            else ok = ok && std::fabs(s - fit.scale) < 1e-4f && std::floor(fit.scale) < fit.scale * 0.75f;  // sonst gebrochen
+            if (whole)
+                ok = ok && s >= fit.scale * 0.75f - 1e-4f;  // höchstens 25 % kleiner
+            else
+                ok = ok && std::fabs(s - fit.scale) < 1e-4f &&
+                     std::floor(fit.scale) < fit.scale * 0.75f;  // sonst gebrochen
         }
-        const bool centered = std::fabs(in.off_x * 2 + 1024 * s - float(w)) < 1 && std::fabs(in.off_y * 2 + 768 * s - float(h)) < 1;
+        const bool centered =
+            std::fabs(in.off_x * 2 + 1024 * s - float(w)) < 1 && std::fabs(in.off_y * 2 + 768 * s - float(h)) < 1;
         if (!(ok && centered)) {
             ++bad;
             char b[96];

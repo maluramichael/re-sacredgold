@@ -53,7 +53,7 @@ private:
 };
 
 struct SpritePiece {
-    uint32_t texture = 0;     // texture.pak-Eintrag des Atlas
+    uint32_t texture = 0;                    // texture.pak-Eintrag des Atlas
     int16_t x0 = 0, y0 = 0, x1 = 0, y1 = 0;  // im Sprite
     float u0 = 0, v0 = 0, u1 = 0, v1 = 0;    // im Atlas, Bruchteile
 };
@@ -88,15 +88,15 @@ enum ItemTypeFlags : uint32_t {
 
 struct StaticItemType {
     bool used = false;
-    uint32_t flags = 0;          // +0x00 als u32
-    uint8_t kind = 0;            // +0x00 als u8
-    uint32_t mini_atlas = 0;     // +0x04
-    uint32_t sprite = 0;         // +0x10
-    uint16_t shadow_cell = 0;    // +0x5B
+    uint32_t flags = 0;                    // +0x00 als u32
+    uint8_t kind = 0;                      // +0x00 als u8
+    uint32_t mini_atlas = 0;               // +0x04
+    uint32_t sprite = 0;                   // +0x10
+    uint16_t shadow_cell = 0;              // +0x5B
     int16_t shadow_dx = 0, shadow_dy = 0;  // +0x5D, +0x5F (Hälften)
-    uint8_t shadow_shape = 0;    // +0x63
-    uint16_t shadow_size = 0;    // +0x64
-    std::string name;            // +0x37
+    uint8_t shadow_shape = 0;              // +0x63
+    uint16_t shadow_size = 0;              // +0x64
+    std::string name;                      // +0x37
 };
 
 class ItemTypes {

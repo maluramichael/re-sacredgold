@@ -11,8 +11,8 @@
 // loading0/1.bmp), Look::Underworld die des Addons (GUI_UW_OPTION1..12, GUI_UW_CHAR_01..12, LoadingUW00/01.bmp),
 // die das Original 2.28 immer zeigt (menus.md "The main menu").
 #include <cstdint>
-#include <memory>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -48,9 +48,9 @@ struct SessionRow {
     int players = 0, max_players = 0;
     bool underworld = false;
     int difficulty = 0;
-    int ping_ms = -1;          // < 0: unbekannt
-    bool compatible = true;    // gleicher Engine-Stand und gleiche Mods
-    uint32_t listing_id = 0;   // Kennung beim Master (Vermittlung beim Beitreten)
+    int ping_ms = -1;         // < 0: unbekannt
+    bool compatible = true;   // gleicher Engine-Stand und gleiche Mods
+    uint32_t listing_id = 0;  // Kennung beim Master (Vermittlung beim Beitreten)
 };
 
 // Mehrspieler-Wahl, die mit StartGame kommt.
@@ -66,30 +66,30 @@ struct MultiplayerChoice {
 
 // Ein Spielstand in der Liste (Fenster der Spielstände, saves_screen.cpp); von der Anwendung gefüllt.
 struct SaveInfo {
-    int slot = 0;              // 0 Schnellspeicher, 1.. Spielstände der Liste
+    int slot = 0;  // 0 Schnellspeicher, 1.. Spielstände der Liste
     std::string name, file, date;
-    Image picture;             // 128 x 96, leer: keins
+    Image picture;  // 128 x 96, leer: keins
 };
 
 struct FrontendEvent {
     enum class Kind : uint8_t {
-        Quit,           // Programm beenden
-        PlaySound,      // id aus sound.pak, pan -1..1
-        StopVoice,      // Vorstellung der Heldenwahl beenden
-        PlayMusic,      // name: Datei unter mp3/ ohne Endung
-        MusicVolume,    // value 0..1
-        ApplySettings,  // settings übernehmen (Optionen, OK) und speichern
-        StartGame,      // hero_class, difficulty, name, multiplayer
+        Quit,             // Programm beenden
+        PlaySound,        // id aus sound.pak, pan -1..1
+        StopVoice,        // Vorstellung der Heldenwahl beenden
+        PlayMusic,        // name: Datei unter mp3/ ohne Endung
+        MusicVolume,      // value 0..1
+        ApplySettings,    // settings übernehmen (Optionen, OK) und speichern
+        StartGame,        // hero_class, difficulty, name, multiplayer
         RefreshSessions,  // Spielsuche: Liste beim Master neu anfordern
-        PlayMovie,      // id: Film wie MovieCue (Extras: 1 Intro, 12 Unterwelt-Intro)
-        SaveGame,       // Fenster der Spielstände: id = Platz (0 Schnellspeicher, 1.. Liste, -1 erster freier), name
-        LoadGame,       // id = Platz
-        DeleteSave,     // id = Platz
-        RefreshSaves,   // Liste der Spielstände neu lesen
-        ToMainMenu,     // Menü im Spiel: Abfrage bestätigt, zurück ins Hauptmenü
-        EscOptions,     // Menü im Spiel: Optionen
-        EscSave,        // Menü im Spiel: Spiel speichern
-        EscContinue,    // Menü im Spiel: weiter
+        PlayMovie,        // id: Film wie MovieCue (Extras: 1 Intro, 12 Unterwelt-Intro)
+        SaveGame,         // Fenster der Spielstände: id = Platz (0 Schnellspeicher, 1.. Liste, -1 erster freier), name
+        LoadGame,         // id = Platz
+        DeleteSave,       // id = Platz
+        RefreshSaves,     // Liste der Spielstände neu lesen
+        ToMainMenu,       // Menü im Spiel: Abfrage bestätigt, zurück ins Hauptmenü
+        EscOptions,       // Menü im Spiel: Optionen
+        EscSave,          // Menü im Spiel: Spiel speichern
+        EscContinue,      // Menü im Spiel: weiter
     };
     Kind kind = Kind::Quit;
     uint32_t id = 0;
@@ -206,8 +206,8 @@ public:
     static RectF options_ok_rect() { return RectF{804, 644, 95, 37}; }
     static RectF options_cancel_rect() { return RectF{604, 644, 95, 37}; }
     static RectF credits_cancel_rect() { return RectF{844, 704, 76, 37}; }
-    // Abfrage (0x7208F0, Art 3): erster Knopf ab x + 64 des Fensters (320, 320) 384 x 128, zweiter endet bei x + w - 64,
-    // Zeile y + h - 24; Breite 76 und Höhe 37 aus dem Mittelstück 281. Mitten (422, 442) und (602, 442).
+    // Abfrage (0x7208F0, Art 3): erster Knopf ab x + 64 des Fensters (320, 320) 384 x 128, zweiter endet bei x + w -
+    // 64, Zeile y + h - 24; Breite 76 und Höhe 37 aus dem Mittelstück 281. Mitten (422, 442) und (602, 442).
     static RectF quit_ok_rect() { return RectF{384, 424, 76, 37}; }
     static RectF quit_cancel_rect() { return RectF{564, 424, 76, 37}; }
     // Optionen: Steuerelemente (für Tests).
@@ -296,13 +296,13 @@ private:
     std::vector<FrontendEvent> events_;
     double clock_ = 0;
     double screen_since_ = 0;
-    int selected_ = -1;          // Tastaturwahl im Menü
-    MenuFx fx_;                  // Effekt-Texturen der Einträge (cUI_StaticText64FX, ui/menu_fx.h)
+    int selected_ = -1;  // Tastaturwahl im Menü
+    MenuFx fx_;          // Effekt-Texturen der Einträge (cUI_StaticText64FX, ui/menu_fx.h)
     bool fx_loaded_ = false;
-    bool kb_sel_ = false;        // Wahl zuletzt mit den Pfeiltasten
-    std::vector<float> fx_glow_; // Wert g je Eintrag (Durchgang 4)
+    bool kb_sel_ = false;         // Wahl zuletzt mit den Pfeiltasten
+    std::vector<float> fx_glow_;  // Wert g je Eintrag (Durchgang 4)
     bool quit_dialog_ = false;
-    bool quit_fresh_ = false;    // Abfrage in diesem Bild geöffnet (Esc nicht doppelt auswerten)
+    bool quit_fresh_ = false;  // Abfrage in diesem Bild geöffnet (Esc nicht doppelt auswerten)
     int quit_question_ = 1;
     uint32_t rng_ = 0x5ac7ed;
     float last_scale_ = 0;
@@ -330,23 +330,23 @@ private:
     std::string bar_step_;
     // Optionen
     int combo_res_ = 0, combo_mode_ = 0, combo_scale_ = 0;
-    bool opt_display_ = false;     // Seite "Anzeige" statt der sechs Kästen des Originals
-    bool original_mode_ = false;   // blendet die eigenen Ergänzungen aus (docs/plan.md, Original-Modus)
+    bool opt_display_ = false;    // Seite "Anzeige" statt der sechs Kästen des Originals
+    bool original_mode_ = false;  // blendet die eigenen Ergänzungen aus (docs/plan.md, Original-Modus)
     void frame_options_boxes(Ui& ui);
     void frame_saves(Ui& ui);
     void ensure_fx(Ui& ui);
     enum class BusyAction : uint8_t { Quit, ToMainMenu, SaveOverwrite, LoadSure, EraseSave };
     void open_busy(BusyAction a, const std::string& key, int slot = 0);
     BusyAction busy_action_ = BusyAction::Quit;
-    std::string busy_key_;       // Textschlüssel der Frage, leer: eine der acht Beenden-Fragen
+    std::string busy_key_;  // Textschlüssel der Frage, leer: eine der acht Beenden-Fragen
     int busy_slot_ = 0;
-    std::string busy_name_;      // SaveOverwrite: Name des Spielstands
+    std::string busy_name_;  // SaveOverwrite: Name des Spielstands
     // Fenster der Spielstände
     std::vector<SaveInfo> saves_;
     bool saves_in_game_ = false;
-    int saves_sel_ = 1;          // 0 Schnellspeicher, 1..3 Zeile der Liste (auf dem Schirm)
-    int saves_scroll_ = 0;       // erste sichtbare Zeile der Liste
-    std::string save_edit_[4];   // Namensfelder der Zeilen 1..3 im Spiel (0 unbenutzt)
+    int saves_sel_ = 1;               // 0 Schnellspeicher, 1..3 Zeile der Liste (auf dem Schirm)
+    int saves_scroll_ = 0;            // erste sichtbare Zeile der Liste
+    std::string save_edit_[4];        // Namensfelder der Zeilen 1..3 im Spiel (0 unbenutzt)
     bool save_edit_refresh_ = false;  // Druck oder Rollen: die gewählte Zeile holt ihren Namen neu
     std::map<int, TextureId> save_pics_;
     void frame_options_display(Ui& ui);

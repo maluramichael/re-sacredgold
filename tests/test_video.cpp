@@ -43,7 +43,8 @@ struct LumaStats {
 LumaStats luma_stats(const Image& img) {
     double sum = 0, sq = 0;
     for (uint32_t p : img.pixels) {
-        const double y = (double((p >> 16) & 0xff) * 299 + double((p >> 8) & 0xff) * 587 + double(p & 0xff) * 114) / 1000;
+        const double y =
+            (double((p >> 16) & 0xff) * 299 + double((p >> 8) & 0xff) * 587 + double(p & 0xff) * 114) / 1000;
         sum += y;
         sq += y * y;
     }
@@ -62,7 +63,8 @@ SACRED_TEST(video_skip_intro_cues) {
     // Abspänne bleiben.
     check(without_intro_cues({13}).empty(), "video: Logos fallen weg");
     check(without_intro_cues({1}).empty() && without_intro_cues({12}).empty(), "video: beide Intros fallen weg");
-    check(without_intro_cues({1, 3, 2, 11, 12}) == std::vector<int>({3, 2, 11}), "video: Kapitelfilme und Abspänne bleiben");
+    check(without_intro_cues({1, 3, 2, 11, 12}) == std::vector<int>({3, 2, 11}),
+          "video: Kapitelfilme und Abspänne bleiben");
 }
 
 SACRED_TEST_DATA(video_table) {
@@ -81,8 +83,10 @@ SACRED_TEST_DATA(video_table) {
         return file_exists(p) ? p : std::string();
     };
     const std::vector<std::string> start = movie_paths(MovieCue::Startup, find);
-    check(start.size() == 2 && start[0].find("ASCARON") != std::string::npos && start[1].find("OEM") != std::string::npos,
-          "video: Startfolge der GOG-Fassung = ASCARON, OEM (Verleger fehlt), " + std::to_string(start.size()) + " Filme");
+    check(
+        start.size() == 2 && start[0].find("ASCARON") != std::string::npos && start[1].find("OEM") != std::string::npos,
+        "video: Startfolge der GOG-Fassung = ASCARON, OEM (Verleger fehlt), " + std::to_string(start.size()) +
+            " Filme");
     check(movie_paths(MovieCue::Act5, find).empty(), "video: act5 fehlt in der GOG-Fassung und fällt still weg");
     int present = 0;
     for (const ShippedMovie& m : shipped_movies()) present += file_exists(movie_file(game_dir, m.file)) ? 1 : 0;
@@ -142,9 +146,9 @@ SACRED_TEST(video_frames) {
         double ref_mean;
     };
     const Probe probes[] = {
-        {"Intro.wmv", 30, 61.3},   {"Intro.wmv", 90, 69.3},   {"Extro.wmv", 60, 125.0}, {"act1.wmv", 3, 63.9},
-        {"act2.wmv", 5, 66.3},     {"act3.wmv", 13, 75.2},    {"act4.wmv", 13, 74.7},   {"ascaron.wmv", 10, 165.6},
-        {"oem.wmv", 4, 67.1},      {"introuw.wmv", 35, 82.9}, {"extrouw.wmv", 17, 60.8},
+        {"Intro.wmv", 30, 61.3}, {"Intro.wmv", 90, 69.3},   {"Extro.wmv", 60, 125.0},  {"act1.wmv", 3, 63.9},
+        {"act2.wmv", 5, 66.3},   {"act3.wmv", 13, 75.2},    {"act4.wmv", 13, 74.7},    {"ascaron.wmv", 10, 165.6},
+        {"oem.wmv", 4, 67.1},    {"introuw.wmv", 35, 82.9}, {"extrouw.wmv", 17, 60.8},
     };
     const DWORD t0 = GetTickCount();
     std::string last_file;
@@ -176,8 +180,9 @@ SACRED_TEST(video_frames) {
             continue;
         }
         const LumaStats s = luma_stats(img);
-        std::snprintf(buf, sizeof(buf), "video: %s Bild bei %.3f s (gesucht %.1f), Helligkeit %.1f (ffmpeg %.1f), Streuung %.1f",
-                      pr.file, ft, pr.t, s.mean, pr.ref_mean, s.sd);
+        std::snprintf(buf, sizeof(buf),
+                      "video: %s Bild bei %.3f s (gesucht %.1f), Helligkeit %.1f (ffmpeg %.1f), Streuung %.1f", pr.file,
+                      ft, pr.t, s.mean, pr.ref_mean, s.sd);
         check(img.width == 640 && img.height == 480 && std::fabs(ft - pr.t) < 0.05 && s.mean > 15 && s.sd > 10 &&
                   std::fabs(s.mean - pr.ref_mean) < 3,
               buf);
@@ -234,7 +239,8 @@ SACRED_TEST(video_realtime) {
         const double pos = p.position();
         p.close();
         char buf[200];
-        std::snprintf(buf, sizeof(buf), "video: %s %s: nach %.2f s Uhr Film bei %.2f s, %d Bilder, letztes %.2f s, %d nicht synchron",
+        std::snprintf(buf, sizeof(buf),
+                      "video: %s %s: nach %.2f s Uhr Film bei %.2f s, %d Bilder, letztes %.2f s, %d nicht synchron",
                       file, with_audio ? "mit Ton" : "ohne Ton", wall, pos, frames, last_t, off_sync);
         // 3 s Wanduhr; der Anlauf des Graphen kostet ohne Ton 0,1 s, mit Ton 0,4 bis 0,6 s (gemessen). Bilder:
         // 25 je Filmsekunde, die ersten 0,8 s dürfen im Anlauf fehlen.

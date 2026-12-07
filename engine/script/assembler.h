@@ -32,8 +32,8 @@ struct AsmFunction {
     bool has_region = false;
     int32_t region = 0;
     std::vector<uint8_t> code;
-    int line = 0;     // Zeile der Kopfzeile
-    bool ok = true;   // false, wenn ein Datensatz nicht übersetzt werden konnte
+    int line = 0;    // Zeile der Kopfzeile
+    bool ok = true;  // false, wenn ein Datensatz nicht übersetzt werden konnte
 };
 
 struct AsmResult {

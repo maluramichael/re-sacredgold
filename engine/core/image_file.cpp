@@ -13,10 +13,14 @@ namespace {
     throw std::runtime_error(detail.empty() ? std::string(what) : std::string(what) + ": " + detail);
 }
 
-uint32_t argb(uint32_t a, uint32_t r, uint32_t g, uint32_t b) { return a << 24 | r << 16 | g << 8 | b; }
+uint32_t argb(uint32_t a, uint32_t r, uint32_t g, uint32_t b) {
+    return a << 24 | r << 16 | g << 8 | b;
+}
 
 // 5 Bit nach 8 Bit (Wert x 255 / 31, gerundet).
-uint32_t five_to_eight(uint32_t v) { return (v * 255 + 15) / 31; }
+uint32_t five_to_eight(uint32_t v) {
+    return (v * 255 + 15) / 31;
+}
 
 // --- TGA ---------------------------------------------------------------------------------------------
 
@@ -47,15 +51,18 @@ TgaHeader read_tga_header(ByteView f) {
 // Ein Pixel aus bytes Bytes (little-endian) nach 0xAARRGGBB.
 uint32_t tga_color(const uint8_t* p, int bits, int alpha_bits) {
     switch (bits) {
-        case 32: return argb(p[3], p[2], p[1], p[0]);
-        case 24: return argb(255, p[2], p[1], p[0]);
+        case 32:
+            return argb(p[3], p[2], p[1], p[0]);
+        case 24:
+            return argb(255, p[2], p[1], p[0]);
         case 15:
         case 16: {
             const uint32_t v = uint32_t(p[0]) | uint32_t(p[1]) << 8;
             const uint32_t a = (bits == 16 && alpha_bits == 1) ? ((v & 0x8000) ? 255u : 0u) : 255u;
             return argb(a, five_to_eight((v >> 10) & 31), five_to_eight((v >> 5) & 31), five_to_eight(v & 31));
         }
-        default: return 0;
+        default:
+            return 0;
     }
 }
 
@@ -118,7 +125,8 @@ Image decode_tga(ByteView f) {
                 for (size_t k = 0; k < n && px.size() < count; ++k) px.push_back(c);
             } else {
                 if (pos + n * size_t(pixel_bytes) > f.size) fail("TGA", "RLE-Daten enden zu früh");
-                for (size_t k = 0; k < n && px.size() < count; ++k) px.push_back(convert(f.data + pos + k * size_t(pixel_bytes)));
+                for (size_t k = 0; k < n && px.size() < count; ++k)
+                    px.push_back(convert(f.data + pos + k * size_t(pixel_bytes)));
                 pos += n * size_t(pixel_bytes);
             }
         }
@@ -171,19 +179,31 @@ namespace {
 
 const uint8_t kPngSignature[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
 
-uint32_t be32(const uint8_t* p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
-uint16_t be16(const uint8_t* p) { return uint16_t(uint32_t(p[0]) << 8 | p[1]); }
+uint32_t be32(const uint8_t* p) {
+    return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3];
+}
+uint16_t be16(const uint8_t* p) {
+    return uint16_t(uint32_t(p[0]) << 8 | p[1]);
+}
 
-bool is_png(ByteView f) { return f.size >= 8 && std::memcmp(f.data, kPngSignature, 8) == 0; }
+bool is_png(ByteView f) {
+    return f.size >= 8 && std::memcmp(f.data, kPngSignature, 8) == 0;
+}
 
 int png_channels(int color_type) {
     switch (color_type) {
-        case 0: return 1;
-        case 2: return 3;
-        case 3: return 1;
-        case 4: return 2;
-        case 6: return 4;
-        default: return 0;
+        case 0:
+            return 1;
+        case 2:
+            return 3;
+        case 3:
+            return 1;
+        case 4:
+            return 2;
+        case 6:
+            return 4;
+        default:
+            return 0;
     }
 }
 
@@ -206,7 +226,8 @@ void unfilter(uint8_t* data, size_t rows, size_t stride, size_t bpp) {
         const uint8_t filter = row[0];
         uint8_t* cur = row + 1;
         switch (filter) {
-            case 0: break;
+            case 0:
+                break;
             case 1:
                 for (size_t i = bpp; i < stride; ++i) cur[i] = uint8_t(cur[i] + cur[i - bpp]);
                 break;
@@ -226,7 +247,8 @@ void unfilter(uint8_t* data, size_t rows, size_t stride, size_t bpp) {
                     cur[i] = uint8_t(cur[i] + paeth(left, prev[i], up_left));
                 }
                 break;
-            default: fail("PNG", "unbekannter Zeilenfilter " + std::to_string(filter));
+            default:
+                fail("PNG", "unbekannter Zeilenfilter " + std::to_string(filter));
         }
         prev = cur;
     }
@@ -235,9 +257,9 @@ void unfilter(uint8_t* data, size_t rows, size_t stride, size_t bpp) {
 struct PngInfo {
     uint32_t width = 0, height = 0;
     int depth = 0, color_type = 0, interlace = 0, channels = 0;
-    std::vector<uint32_t> palette;   // 0xAARRGGBB
-    bool has_key = false;            // tRNS bei Farbtyp 0 oder 2
-    uint32_t key[3] = {0, 0, 0};     // Grau bzw. R, G, B in voller Tiefe
+    std::vector<uint32_t> palette;  // 0xAARRGGBB
+    bool has_key = false;           // tRNS bei Farbtyp 0 oder 2
+    uint32_t key[3] = {0, 0, 0};    // Grau bzw. R, G, B in voller Tiefe
 };
 
 // Rohwert einer Probe in voller Tiefe.
@@ -287,12 +309,16 @@ uint32_t png_pixel(const uint8_t* row, uint32_t x, const PngInfo& info) {
 
 bool valid_depth(int color_type, int depth) {
     switch (color_type) {
-        case 0: return depth == 1 || depth == 2 || depth == 4 || depth == 8 || depth == 16;
-        case 3: return depth == 1 || depth == 2 || depth == 4 || depth == 8;
+        case 0:
+            return depth == 1 || depth == 2 || depth == 4 || depth == 8 || depth == 16;
+        case 3:
+            return depth == 1 || depth == 2 || depth == 4 || depth == 8;
         case 2:
         case 4:
-        case 6: return depth == 8 || depth == 16;
-        default: return false;
+        case 6:
+            return depth == 8 || depth == 16;
+        default:
+            return false;
     }
 }
 
@@ -378,7 +404,8 @@ Image decode_png(ByteView f) {
     }
     std::vector<uint8_t> raw = zlib_decompress(ByteView(idat.data(), idat.size()), expected);
     if (raw.size() < expected)
-        fail("PNG", "Bilddaten zu kurz (" + std::to_string(raw.size()) + " statt " + std::to_string(expected) + " Byte)");
+        fail("PNG",
+             "Bilddaten zu kurz (" + std::to_string(raw.size()) + " statt " + std::to_string(expected) + " Byte)");
 
     Image img(int(info.width), int(info.height));
     size_t offset = 0;
@@ -399,7 +426,9 @@ Image decode_png(ByteView f) {
     return img;
 }
 
-Image decode_image_file(ByteView f) { return is_png(f) ? decode_png(f) : decode_tga(f); }
+Image decode_image_file(ByteView f) {
+    return is_png(f) ? decode_png(f) : decode_tga(f);
+}
 
 Image load_image_file(const std::string& path) {
     const std::vector<uint8_t> data = read_file(path);
@@ -517,11 +546,20 @@ std::vector<uint8_t> encode_png(const Image& img) {
             const int a = i >= 4 ? cur[i - 4] : 0, b = prev[i], c = i >= 4 ? prev[i - 4] : 0;
             int pred = 0;
             switch (filter) {
-                case 1: pred = a; break;
-                case 2: pred = b; break;
-                case 3: pred = (a + b) >> 1; break;
-                case 4: pred = paeth(a, b, c); break;
-                default: break;
+                case 1:
+                    pred = a;
+                    break;
+                case 2:
+                    pred = b;
+                    break;
+                case 3:
+                    pred = (a + b) >> 1;
+                    break;
+                case 4:
+                    pred = paeth(a, b, c);
+                    break;
+                default:
+                    break;
             }
             raw.push_back(uint8_t(cur[i] - pred));
         }

@@ -23,15 +23,15 @@ class Renderer;
 class TextureArchive;
 
 struct UiInput {
-    float mouse_x = -1, mouse_y = -1;  // Bildschirmpixel; < 0: unbekannt
-    bool mouse_down = false;           // linke Taste gehalten
-    bool mouse_pressed = false;        // in diesem Bild gedrückt
-    bool mouse_released = false;       // in diesem Bild losgelassen
+    float mouse_x = -1, mouse_y = -1;                                            // Bildschirmpixel; < 0: unbekannt
+    bool mouse_down = false;                                                     // linke Taste gehalten
+    bool mouse_pressed = false;                                                  // in diesem Bild gedrückt
+    bool mouse_released = false;                                                 // in diesem Bild losgelassen
     bool key_up = false, key_down = false, key_left = false, key_right = false;  // Flanken
     bool key_enter = false, key_escape = false;
     bool key_backspace = false, key_delete = false;  // Flanken mit Tastenwiederholung (Eingabefelder)
-    std::string typed;                 // in diesem Bild getippte Zeichen, UTF-8 (Eingabefelder, Chat)
-    double dt = 0;                     // Sekunden seit dem letzten Bild
+    std::string typed;                               // in diesem Bild getippte Zeichen, UTF-8 (Eingabefelder, Chat)
+    double dt = 0;                                   // Sekunden seit dem letzten Bild
 };
 
 // Ein Stück der Interface-Bildtabelle des Originals (VA 0x9ECEB0, Einträge zu 0x54 Byte: u32 Nummer, u32 Art,
@@ -98,8 +98,8 @@ public:
 
     // Zeichnen (ohne Renderer wirkungslos).
     void fill(const RectF& v, uint32_t color, Anchor a = Anchor::Center, BlendMode blend = BlendMode::Alpha);
-    void image(TextureId tex, const RectI& src, const RectF& v, uint32_t color = 0xffffffffu,
-               Anchor a = Anchor::Center, BlendMode blend = BlendMode::Alpha);
+    void image(TextureId tex, const RectI& src, const RectF& v, uint32_t color = 0xffffffffu, Anchor a = Anchor::Center,
+               BlendMode blend = BlendMode::Alpha);
     // Stück der Bildtabelle an (x, y), Größe w x h (0: natürliche Größe), gespiegelt wie die Tabelle sagt.
     void piece(int index, float x, float y, float w = 0, float h = 0, uint32_t color = 0xffffffffu,
                BlendMode blend = BlendMode::Alpha);

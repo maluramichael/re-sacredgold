@@ -27,19 +27,19 @@
 #include <vector>
 
 #include "gamedata/weapons.h"
-#include "script/netscript.h"
 #include "rules/loot.h"
 #include "rules/random.h"
+#include "script/netscript.h"
 
 namespace sacred::interact {
 
 struct FillOrder {
     std::vector<uint32_t> types;  // 02
     bool has_value = false;
-    int value = 0;                // 53, schon mit R(0, v/10 + 1)
-    int random_items = 0;         // 57
-    int books = 0;                // 86
-    bool key15 = false;           // 9E
+    int value = 0;         // 53, schon mit R(0, v/10 + 1)
+    int random_items = 0;  // 57
+    int books = 0;         // 86
+    bool key15 = false;    // 9E
 };
 
 struct SpawnItemBalance {
@@ -51,7 +51,7 @@ struct ChestContext {
     int hero_level = 1;
     uint32_t hero_id = 1;
     int64_t hero_experience = 0;
-    double x = 0, y = 0;     // Lage des Behälters in Welteinheiten
+    double x = 0, y = 0;  // Lage des Behälters in Welteinheiten
     uint32_t chest_id = 0;
     rules::Difficulty difficulty = rules::Difficulty::Bronze;
 };
@@ -60,9 +60,9 @@ struct ChestContext {
 struct LootItem {
     uint32_t type = 0;
     int category = 0;
-    int gold = 0;                 // > 0: Goldhaufen mit dieser Menge
+    int gold = 0;  // > 0: Goldhaufen mit dieser Menge
     int level = 0;
-    bool made = false;            // über die Vorlage erzeugt
+    bool made = false;  // über die Vorlage erzeugt
     ItemValues values;
 };
 

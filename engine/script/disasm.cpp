@@ -115,8 +115,7 @@ std::string disassemble_function(const ScriptTree& tree, int index) {
     if (index < 0 || size_t(index) >= v.functions.size()) return "Funktion " + std::to_string(index) + " fehlt\n";
     const FunctionBlock& f = v.functions[size_t(index)];
     char head[160];
-    std::snprintf(head, sizeof(head), "#%d @%d +%d quest=%d region=%d ", index, f.offset, f.length, f.quest,
-                  f.region);
+    std::snprintf(head, sizeof(head), "#%d @%d +%d quest=%d region=%d ", index, f.offset, f.length, f.quest, f.region);
     std::string out = head;
     append_quoted(out, f.name);
     out += '\n';

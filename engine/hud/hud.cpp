@@ -42,7 +42,9 @@ TextStyle font1(uint32_t color = 0xffffffffu) {
     return s;
 }
 
-std::string two(int a, int b) { return std::to_string(a) + "/" + std::to_string(b); }
+std::string two(int a, int b) {
+    return std::to_string(a) + "/" + std::to_string(b);
+}
 
 // Erste Kunst der Vorlage für den gewählten Kunstplatz: Waffenkunst vor Zauber (vermutet; das Original liest
 // die Plätze aus 0xCA hinter dem Raster, docs/02 §9, hier nicht gelesen).
@@ -91,8 +93,8 @@ void Hud::drink(game::HeroCharacter& hero, int kind, HudFrame& out) {
     }
     const rules::Balance b(hero.data().balance);
     bool used = false;
-    const int h = rules::drink_healing(b, static_cast<rules::PotionSize>(size), rules::Difficulty::Bronze, hero.health(),
-                                       hero.max_health(), &used);
+    const int h = rules::drink_healing(b, static_cast<rules::PotionSize>(size), rules::Difficulty::Bronze,
+                                       hero.health(), hero.max_health(), &used);
     if (!used) {
         out.message = "Leben schon voll";
         return;
@@ -128,7 +130,8 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
     // Wo die Maus die Welt nicht erreicht.
     bool over_ui = over(Panel::Bar, bar_mouse_area(n)) || over(Panel::Column, kRing);
     for (int k = 0; k < 5; ++k) over_ui = over_ui || over(Panel::Bar, potion_slot(k));
-    if (inventory_) over_ui = over_ui || over(Panel::Backpack, kBackpackWindow) || over(Panel::Equipment, kEquipmentWindow);
+    if (inventory_)
+        over_ui = over_ui || over(Panel::Backpack, kBackpackWindow) || over(Panel::Equipment, kEquipmentWindow);
     if (stats_) over_ui = over_ui || over(Panel::Stats, kStatsWindow);
     out.over_ui = over_ui;
 
@@ -146,7 +149,8 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
             if (over(Panel::Stats, kStatsClose)) {
                 set_inventory_open(false, &hero);
                 stats_ = false;
-            } else if (over(Panel::Stats, kStatsHeader)) show_attributes_ = !show_attributes_;
+            } else if (over(Panel::Stats, kStatsHeader))
+                show_attributes_ = !show_attributes_;
         }
         used = press;
     }
@@ -168,8 +172,10 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
                 tip_anchor_ = kEqA;
             }
             if (in.left_pressed) {
-                if (inv.held()) result("anlegen", inv.equip_held(s, who));
-                else if (id) result("abnehmen", inv.pick_up(id));
+                if (inv.held())
+                    result("anlegen", inv.equip_held(s, who));
+                else if (id)
+                    result("abnehmen", inv.pick_up(id));
             } else if (in.right_pressed && id && !inv.held()) {
                 result("in den Rucksack", inv.unequip_to_backpack(s));
             }
@@ -198,8 +204,10 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
                     tip_x_ = kGridX + kCell * float(g->x + g->size.width) + 16;
                     tip_y_ = kGridY + kCell * float(g->y) + 16;
                     tip_anchor_ = kBagA;
-                    if (in.left_pressed) result("aufnehmen", inv.pick_up(id));
-                    else if (in.right_pressed) result("anlegen", inv.equip_from_backpack(id, who));
+                    if (in.left_pressed)
+                        result("aufnehmen", inv.pick_up(id));
+                    else if (in.right_pressed)
+                        result("anlegen", inv.equip_from_backpack(id, who));
                 }
             }
         }
@@ -217,9 +225,15 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
             if (in.left_pressed) {
                 used = true;
                 switch (BarButton(b)) {
-                case BarButton::Inventory: set_inventory_open(!inventory_, &hero); break;
-                case BarButton::Options: out.open_options = true; break;
-                default: out.message = "Fenster fehlt noch (Karte, Questbuch, Einsammeln)"; break;
+                    case BarButton::Inventory:
+                        set_inventory_open(!inventory_, &hero);
+                        break;
+                    case BarButton::Options:
+                        out.open_options = true;
+                        break;
+                    default:
+                        out.message = "Fenster fehlt noch (Karte, Questbuch, Einsammeln)";
+                        break;
                 }
             }
         }
@@ -261,8 +275,8 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
     }
     // Bildnisspalte: Leben und Erfahrung (Texte 9960, 9961 mit den Zahlen, interface.md).
     if (!used && over(Panel::Column, kExpFrame)) {
-        tip_text_ = res_text(hero.data(), 9961) + ": " +
-                    std::to_string(hero.experience()) + "/" + std::to_string(rules::experience_for_level(hero.level()));
+        tip_text_ = res_text(hero.data(), 9961) + ": " + std::to_string(hero.experience()) + "/" +
+                    std::to_string(rules::experience_for_level(hero.level()));
         tip_x_ = kExpFrame.x - 24;
         tip_y_ = kExpFrame.y;
         tip_anchor_ = kColA;
@@ -361,8 +375,10 @@ void Hud::draw_bar(Ui& ui, game::HeroCharacter& hero, double day_minutes) {
     for (int i = 0; i < n; ++i) {
         const RectF r = art_slot(i);
         const ArtImages ai = art ? art_images(art->kind, art->id) : ArtImages{};
-        if (i == 0 && ai.vivid) draw_piece(ui, img, ai.vivid, r, kBarA);
-        else draw_piece(ui, img, i == 0 ? 479 : 635, r, kBarA);
+        if (i == 0 && ai.vivid)
+            draw_piece(ui, img, ai.vivid, r, kBarA);
+        else
+            draw_piece(ui, img, i == 0 ? 479 : 635, r, kBarA);
         draw_piece(ui, img, i == 0 ? 103 : 102, r, kBarA);
     }
     // 4. Waffenplätze links: Satz 1 gewählt (Hände 12 und 13), darin die Modelle der beiden Gegenstände (0x6E29E0).
@@ -412,8 +428,8 @@ void Hud::draw_column(Ui& ui, game::HeroCharacter& hero) {
     const float f = hero.max_health() > 0 ? float(hero.health()) / float(hero.max_health()) : 0.0f;
     const int g = ring_grey_rows(f);
     draw_piece_part(ui, img, 42, 0, 0, 96, float(g), RectF{kRing.x, kRing.y, 96, float(g)}, kColA);
-    draw_piece_part(ui, img, 41, 0, float(g), 96, float(108 - g), RectF{kRing.x, kRing.y + float(g), 96, float(108 - g)},
-                    kColA);
+    draw_piece_part(ui, img, 41, 0, float(g), 96, float(108 - g),
+                    RectF{kRing.x, kRing.y + float(g), 96, float(108 - g)}, kColA);
     // Unter einem Viertel pulsiert der rote Teil (Schein 0x732220, hier vereinfacht als hellere Kopie).
     if (f < 0.25f && f > 0) {
         draw_piece_part(ui, img, 41, 0, float(g), 96, float(108 - g),
@@ -442,8 +458,8 @@ void Hud::draw_backpack(Ui& ui, game::HeroCharacter& hero) {
         const RectF r{tx, kBackpackWindow.y - 36, tw, 43};
         tx += tw;
         draw_piece(ui, img, 108, r, kBagA, t == 0 ? 0xffffffffu : 0xb0909090u);
-        ui.text(res_text(hero.data(), uint32_t(1155 + t)), font1(t == 0 ? kYellowish : 0xffb0b0b0u),
-                r.x + r.w * 0.5f, r.y + 27, TextAlign::Center, 1.0f, kBagA);
+        ui.text(res_text(hero.data(), uint32_t(1155 + t)), font1(t == 0 ? kYellowish : 0xffb0b0b0u), r.x + r.w * 0.5f,
+                r.y + 27, TextAlign::Center, 1.0f, kBagA);
     }
     // Zellen: Grund 165 je Zelle, dann die Tönung.
     const game::InventoryItem* held = inv.held_item();
@@ -486,7 +502,9 @@ void Hud::draw_backpack(Ui& ui, game::HeroCharacter& hero) {
         const HudPiece* t = hud_piece(top[i]);
         const HudPiece* b = hud_piece(bottom[i]);
         if (t) draw_piece(ui, img, top[i], RectF{64.0f * float(i), kBackpackWindow.y + 6 - t->height(), 64, 0}, kBagA);
-        if (b) draw_piece(ui, img, bottom[i], RectF{64.0f * float(i), kBackpackWindow.y + kBackpackWindow.h - 6, 64, 0}, kBagA);
+        if (b)
+            draw_piece(ui, img, bottom[i], RectF{64.0f * float(i), kBackpackWindow.y + kBackpackWindow.h - 6, 64, 0},
+                       kBagA);
     }
     float ry = kBackpackWindow.y + 4;
     static const int side[9] = {32, 28, 29, 30, 31, 28, 30, 29, 33};
@@ -610,7 +628,8 @@ void Hud::draw_tooltip(Ui& ui, game::HeroCharacter& hero) {
     std::vector<TipLine> lines;
     bool centered = false;
     if (tip_item_) {
-        if (const game::InventoryItem* it = hero.inventory().item(tip_item_)) lines = item_tooltip(hero.data(), *it, hero);
+        if (const game::InventoryItem* it = hero.inventory().item(tip_item_))
+            lines = item_tooltip(hero.data(), *it, hero);
     } else if (!tip_text_.empty()) {
         lines.push_back({tip_text_, 0xffffffffu});
         centered = true;  // Stil 0x209: Punkt ist die Mitte

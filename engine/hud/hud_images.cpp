@@ -17,41 +17,41 @@ namespace {
 // inventory.md, character.md.
 const HudPiece kPieces[] = {
     // Leiste (interface.md "The bar")
-    {5, "GUI_main_03.TGA", 0, 56, 102, 75},     // Schiene links, Ende
-    {6, "GUI_main_03.TGA", 0, 76, 99, 93},      // Schiene links, Mitte A
-    {7, "GUI_main_03.TGA", 0, 94, 99, 110},     // Schiene links, Mitte B
-    {8, "GUI_main_03.TGA", 0, 111, 104, 130},   // Schiene rechts, Ende
-    {9, "GUI_main_03.TGA", 0, 131, 99, 149},    // Schiene rechts, Mitte A
-    {10, "GUI_main_03.TGA", 0, 150, 99, 168},   // Schiene rechts, Mitte B
-    {11, "GUI_main_03.TGA", 0, 169, 230, 255},  // Gehäuse der Scheibe
-    {101, "GUI_main_01.TGA", 0, 169, 17, 226},  // Kompassnadel
+    {5, "GUI_main_03.TGA", 0, 56, 102, 75},       // Schiene links, Ende
+    {6, "GUI_main_03.TGA", 0, 76, 99, 93},        // Schiene links, Mitte A
+    {7, "GUI_main_03.TGA", 0, 94, 99, 110},       // Schiene links, Mitte B
+    {8, "GUI_main_03.TGA", 0, 111, 104, 130},     // Schiene rechts, Ende
+    {9, "GUI_main_03.TGA", 0, 131, 99, 149},      // Schiene rechts, Mitte A
+    {10, "GUI_main_03.TGA", 0, 150, 99, 168},     // Schiene rechts, Mitte B
+    {11, "GUI_main_03.TGA", 0, 169, 230, 255},    // Gehäuse der Scheibe
+    {101, "GUI_main_01.TGA", 0, 169, 17, 226},    // Kompassnadel
     {102, "GUI_main_01.TGA", 19, 169, 82, 232},   // Ring dunkel
     {103, "GUI_main_01.TGA", 83, 169, 146, 232},  // Ring gold (gewählt)
-    {87, "GUI_main_01.TGA", 102, 0, 135, 33},   // Inventar
-    {88, "GUI_main_01.TGA", 102, 34, 135, 67},  // Inventar gedrückt
-    {89, "GUI_main_01.TGA", 136, 0, 169, 33},   // Optionen
+    {87, "GUI_main_01.TGA", 102, 0, 135, 33},     // Inventar
+    {88, "GUI_main_01.TGA", 102, 34, 135, 67},    // Inventar gedrückt
+    {89, "GUI_main_01.TGA", 136, 0, 169, 33},     // Optionen
     {90, "GUI_main_01.TGA", 136, 34, 169, 67},
-    {91, "GUI_main_01.TGA", 170, 0, 203, 33},   // Karte
+    {91, "GUI_main_01.TGA", 170, 0, 203, 33},  // Karte
     {92, "GUI_main_01.TGA", 170, 34, 203, 67},
-    {93, "GUI_main_01.TGA", 204, 0, 237, 33},   // Buch
+    {93, "GUI_main_01.TGA", 204, 0, 237, 33},  // Buch
     {94, "GUI_main_01.TGA", 204, 34, 237, 67},
     {134, "GUI_main_01.TGA", 184, 230, 219, 255},  // Einsammeln
     {135, "GUI_main_01.TGA", 220, 230, 255, 255},
-    {81, "GUI_main_01.TGA", 0, 0, 33, 33},      // Punkte "+"
-    {110, "GUI_main_01.TGA", 240, 0, 255, 15},  // kleines "+"
+    {81, "GUI_main_01.TGA", 0, 0, 33, 33},         // Punkte "+"
+    {110, "GUI_main_01.TGA", 240, 0, 255, 15},     // kleines "+"
     {132, "GUI_main_01.TGA", 222, 151, 255, 183},  // Schließen (Statistik)
-    {108, "GUI_main_01.TGA", 0, 126, 94, 168},  // Reiter
-    {175, "GUI_main_05.TGA", 195, 65, 226, 96},   // Gürtel: leere Flasche
-    {176, "GUI_main_05.TGA", 129, 65, 160, 96},   // rot
-    {177, "GUI_main_05.TGA", 129, 98, 160, 129},  // blau
-    {178, "GUI_main_05.TGA", 129, 131, 160, 162}, // grün
-    {179, "GUI_main_05.TGA", 129, 164, 160, 195}, // lila
-    {180, "GUI_main_05.TGA", 129, 197, 160, 228}, // gelb
-    {205, "GUI_main_06.TGA", 192, 240, 208, 255}, // Schadensarten: physisch, Feuer, Magie, Gift
+    {108, "GUI_main_01.TGA", 0, 126, 94, 168},     // Reiter
+    {175, "GUI_main_05.TGA", 195, 65, 226, 96},    // Gürtel: leere Flasche
+    {176, "GUI_main_05.TGA", 129, 65, 160, 96},    // rot
+    {177, "GUI_main_05.TGA", 129, 98, 160, 129},   // blau
+    {178, "GUI_main_05.TGA", 129, 131, 160, 162},  // grün
+    {179, "GUI_main_05.TGA", 129, 164, 160, 195},  // lila
+    {180, "GUI_main_05.TGA", 129, 197, 160, 228},  // gelb
+    {205, "GUI_main_06.TGA", 192, 240, 208, 255},  // Schadensarten: physisch, Feuer, Magie, Gift
     {206, "GUI_main_06.TGA", 208, 240, 224, 255},
     {207, "GUI_main_06.TGA", 224, 240, 240, 255},
     {208, "GUI_main_06.TGA", 240, 240, 255, 255},
-    {209, "GUI_main_06.TGA", 192, 204, 208, 219}, // dieselben gerahmt (Widerstände)
+    {209, "GUI_main_06.TGA", 192, 204, 208, 219},  // dieselben gerahmt (Widerstände)
     {210, "GUI_main_06.TGA", 208, 204, 224, 219},
     {211, "GUI_main_06.TGA", 224, 204, 240, 219},
     {212, "GUI_main_06.TGA", 240, 204, 255, 219},
@@ -60,10 +60,10 @@ const HudPiece kPieces[] = {
     {533, "GUI_spell04.TGA", 192, 192, 255, 255},  // grün (Zeiger hält Kunst)
     {635, "GUI_spell10.TGA", 192, 192, 255, 255},  // Platz nicht gewählt
     // Bildnisspalte (interface.md "The portraits' column")
-    {41, "GUI_main_02.TGA", 0, 0, 95, 107},     // Ring rot (Leben)
-    {42, "GUI_main_02.TGA", 96, 0, 191, 107},   // Ring grau
-    {66, "GUI_main_02.TGA", 74, 123, 146, 132}, // Erfahrung: Rahmen
-    {67, "GUI_main_02.TGA", 0, 119, 73, 125},   // Erfahrung: Füllung
+    {41, "GUI_main_02.TGA", 0, 0, 95, 107},      // Ring rot (Leben)
+    {42, "GUI_main_02.TGA", 96, 0, 191, 107},    // Ring grau
+    {66, "GUI_main_02.TGA", 74, 123, 146, 132},  // Erfahrung: Rahmen
+    {67, "GUI_main_02.TGA", 0, 119, 73, 125},    // Erfahrung: Füllung
     {1255, "GUI_PORTRAIT00.TGA", 0, 0, 63, 70},
     {1256, "GUI_PORTRAIT00.TGA", 64, 0, 127, 70},
     {1257, "GUI_PORTRAIT00.TGA", 128, 0, 191, 70},
@@ -102,23 +102,23 @@ const HudPiece kPieces[] = {
     {55, "GUI_main_02.TGA", 114, 180, 151, 197},
     {71, "GUI_main_02.TGA", 188, 124, 221, 157},  // Sortieren
     // Inventar und Ausrüstung (inventory.md §3, §4)
-    {165, "GUI_main_04.TGA", 64, 192, 95, 223},   // Grund einer Zelle
-    {146, "GUI_main_04.TGA", 64, 0, 127, 63},     // Helm
-    {147, "GUI_main_04.TGA", 64, 64, 127, 159},   // Rüstung
-    {148, "GUI_main_04.TGA", 128, 96, 191, 159},  // Gürtel 64 x 64
-    {149, "GUI_main_04.TGA", 192, 0, 255, 31},    // Gürtel 64 x 32
-    {150, "GUI_main_04.TGA", 0, 192, 63, 255},    // Stiefel
-    {151, "GUI_main_04.TGA", 64, 160, 127, 191},  // Handschuhe
-    {152, "GUI_main_04.TGA", 0, 64, 63, 127},     // Arme
-    {153, "GUI_main_04.TGA", 160, 64, 191, 95},   // Amulett
-    {155, "GUI_main_04.TGA", 128, 64, 159, 95},   // Ring
-    {162, "GUI_main_04.TGA", 128, 0, 191, 63},    // Schulter
-    {163, "GUI_main_04.TGA", 0, 128, 63, 191},    // Beinschienen
-    {164, "GUI_main_04.TGA", 160, 160, 255, 255}, // Flügel
-    {1611, "GUI_main_17.TGA", 1, 1, 64, 96},      // Kanone des Zwergs
+    {165, "GUI_main_04.TGA", 64, 192, 95, 223},    // Grund einer Zelle
+    {146, "GUI_main_04.TGA", 64, 0, 127, 63},      // Helm
+    {147, "GUI_main_04.TGA", 64, 64, 127, 159},    // Rüstung
+    {148, "GUI_main_04.TGA", 128, 96, 191, 159},   // Gürtel 64 x 64
+    {149, "GUI_main_04.TGA", 192, 0, 255, 31},     // Gürtel 64 x 32
+    {150, "GUI_main_04.TGA", 0, 192, 63, 255},     // Stiefel
+    {151, "GUI_main_04.TGA", 64, 160, 127, 191},   // Handschuhe
+    {152, "GUI_main_04.TGA", 0, 64, 63, 127},      // Arme
+    {153, "GUI_main_04.TGA", 160, 64, 191, 95},    // Amulett
+    {155, "GUI_main_04.TGA", 128, 64, 159, 95},    // Ring
+    {162, "GUI_main_04.TGA", 128, 0, 191, 63},     // Schulter
+    {163, "GUI_main_04.TGA", 0, 128, 63, 191},     // Beinschienen
+    {164, "GUI_main_04.TGA", 160, 160, 255, 255},  // Flügel
+    {1611, "GUI_main_17.TGA", 1, 1, 64, 96},       // Kanone des Zwergs
     {376, "GUI_main_ornament.TGA", 0, 0, 255, 255},
     {380, "GUI_main_ornament1.TGA", 0, 0, 255, 255},
-    {393, "GUI_main_icons.TGA", 1, 35, 8, 42},    // Sockel leer: Bronze, Silber, Gold
+    {393, "GUI_main_icons.TGA", 1, 35, 8, 42},  // Sockel leer: Bronze, Silber, Gold
     {394, "GUI_main_icons.TGA", 10, 35, 17, 42},
     {395, "GUI_main_icons.TGA", 19, 35, 26, 42},
     {1604, "GUI_main_11.TGA", 0, 234, 202, 254},  // Kopfleiste Attribute
@@ -250,16 +250,25 @@ ArtImages art_images(uint32_t kind, uint32_t id) {
 
 int portrait_image(int hero_class) {
     switch (hero_class) {
-    case 1: return 1255;
-    case 2: return 1257;
-    case 3: return 1256;
-    case 4: return 1260;
-    case 5: return 1261;
-    case 6:
-    case 7: return 1259;
-    case 8: return 1438;
-    case 9: return 1437;
-    default: return 0;
+        case 1:
+            return 1255;
+        case 2:
+            return 1257;
+        case 3:
+            return 1256;
+        case 4:
+            return 1260;
+        case 5:
+            return 1261;
+        case 6:
+        case 7:
+            return 1259;
+        case 8:
+            return 1438;
+        case 9:
+            return 1437;
+        default:
+            return 0;
     }
 }
 
@@ -267,19 +276,31 @@ TalkIconImage talk_icon_image(int icon) {
     constexpr uint32_t kYellow = 0xFFFFFF00u, kDark = 0xFF3F3F3Fu, kRed = 0xFFFF0000u;
     if (icon < 0 || icon == 8 || icon == 13 || icon == 126 || (icon >= 0x40 && icon <= 0x83)) return {};
     switch (icon) {
-    case 0: return {"NPC_DIALOG_01.TGA", kYellow};  // "?!"
-    case 1: return {"NPC_DIALOG_02.TGA", kYellow};  // "!"
-    case 4: return {"NPC_DIALOG_05.TGA", kYellow};
-    case 5: return {"NPC_DIALOG_07.TGA", kYellow};
-    case 10: return {"NPC_DIALOG_01.TGA", kDark};
-    case 11: return {"NPC_DIALOG_02.TGA", kDark};
-    case 14: return {"NPC_DIALOG_05.TGA", kDark};
-    case 15: return {"NPC_DIALOG_07.TGA", kDark};
-    case 0x20: return {"NPC_DIALOG_SMITH.TGA", kYellow};
-    case 0x21:
-    case 0x23: return {"NPC_DIALOG_TRADER.TGA", kYellow};
-    case 0x22: return {"NPC_DIALOG_COMBO.TGA", kYellow};
-    default: return {"NPC_DIALOG_02.TGA", kRed};
+        case 0:
+            return {"NPC_DIALOG_01.TGA", kYellow};  // "?!"
+        case 1:
+            return {"NPC_DIALOG_02.TGA", kYellow};  // "!"
+        case 4:
+            return {"NPC_DIALOG_05.TGA", kYellow};
+        case 5:
+            return {"NPC_DIALOG_07.TGA", kYellow};
+        case 10:
+            return {"NPC_DIALOG_01.TGA", kDark};
+        case 11:
+            return {"NPC_DIALOG_02.TGA", kDark};
+        case 14:
+            return {"NPC_DIALOG_05.TGA", kDark};
+        case 15:
+            return {"NPC_DIALOG_07.TGA", kDark};
+        case 0x20:
+            return {"NPC_DIALOG_SMITH.TGA", kYellow};
+        case 0x21:
+        case 0x23:
+            return {"NPC_DIALOG_TRADER.TGA", kYellow};
+        case 0x22:
+            return {"NPC_DIALOG_COMBO.TGA", kYellow};
+        default:
+            return {"NPC_DIALOG_02.TGA", kRed};
     }
 }
 

@@ -23,8 +23,8 @@ public:
     size_t size() const { return samples_.size(); }
     void clear();
 
-    double delay = 0.10;        // Sekunden hinter der neuesten Probe
-    double snap_distance = 800; // größerer Sprung zwischen zwei Proben: sofort springen (Teleport)
+    double delay = 0.10;         // Sekunden hinter der neuesten Probe
+    double snap_distance = 800;  // größerer Sprung zwischen zwei Proben: sofort springen (Teleport)
 
 private:
     struct Sample {

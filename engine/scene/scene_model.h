@@ -56,8 +56,8 @@ public:
     // Schatten der Gestalt in der letzten Pose wie cGranny::renderShadow (0x406FF0): ein Punkt h über dem Boden wandert
     // um h/2 nach rechts und h/2 vom Betrachter weg auf die Standhöhe, schwarz mit Alpha 170, jedes Pixel nur einmal je
     // Bild (DepthMode::Once statt Schablone).
-    void draw_shadow(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units, double dir_a,
-                     double dir_b);
+    void draw_shadow(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units,
+                     double dir_a, double dir_b);
     // Die fünf weichen Punkte (SHADOWDOT) unter Wurzel und Füßen wie 0x407960, die das Original auf einem Stockwerk
     // statt des Schattens der Gestalt zeichnet. size: Items.pak +0x14 des Typs.
     void draw_shadow_dots(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units,
@@ -99,7 +99,7 @@ private:
     AnimationBinding binding_;
     std::vector<Mat34> inverse_bind_, bind_world_, world_;
     std::vector<SkinnedMesh> skinned_;
-    std::vector<int> texture_index_;              // je Durchgang texture.pak-Eintrag, -1 keine, -2 offen
+    std::vector<int> texture_index_;  // je Durchgang texture.pak-Eintrag, -1 keine, -2 offen
     std::vector<Vertex> verts_, under_;
 };
 

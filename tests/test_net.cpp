@@ -119,8 +119,8 @@ SACRED_TEST(net_wire) {
     w.str("Grüße", 32);
     w.str("abcdef", 3);
     PacketReader r(w.data());
-    const bool vals = r.u8() == 0xab && r.u16() == 0x1234 && r.u32() == 0xdeadbeef && r.u64() == 0x0102030405060708ull &&
-                      r.f32() == -1.5f;
+    const bool vals = r.u8() == 0xab && r.u16() == 0x1234 && r.u32() == 0xdeadbeef &&
+                      r.u64() == 0x0102030405060708ull && r.f32() == -1.5f;
     const std::string s1 = r.str(32), s2 = r.str(32);
     check(vals && s1 == "Grüße" && s2 == "abc" && r.ok() && r.remaining() == 0, "Schreiben und Lesen, Text gekürzt");
     check(w.data()[1] == 0x34 && w.data()[2] == 0x12, "little-endian");
@@ -128,7 +128,9 @@ SACRED_TEST(net_wire) {
     check(!r.ok(), "Lesen hinter dem Ende setzt ok() auf false");
     // UTF-8 nicht mitten im Zeichen kürzen ("ü" = 2 Byte).
     check(utf8_truncate("aü", 2) == "a" && utf8_truncate("aü", 3) == "aü", "UTF-8 an Zeichengrenze gekürzt");
-    check(clean_text("  Hal\x01lo\x7f  ", 24) == "Hallo" && clean_text("a\xff" "b", 24) == "a?b",
+    check(clean_text("  Hal\x01lo\x7f  ", 24) == "Hallo" && clean_text("a\xff"
+                                                                       "b",
+                                                                       24) == "a?b",
           "Text gesäubert: Steuerzeichen weg, kaputtes UTF-8 als ?");
     // Zu langer Text beim Lesen ist ein Fehler.
     PacketWriter w2;
@@ -139,8 +141,7 @@ SACRED_TEST(net_wire) {
 
     NetAddress a;
     std::string err;
-    check(parse_address("127.0.0.1:26180", 1, &a, &err) && a.ip == 0x7f000001u && a.port == 26180,
-          "Adresse mit Port");
+    check(parse_address("127.0.0.1:26180", 1, &a, &err) && a.ip == 0x7f000001u && a.port == 26180, "Adresse mit Port");
     check(parse_address(" 203.0.113.3 ", 26180, &a, &err) && a.port == 26180 && a.to_string() == "203.0.113.3:26180",
           "Adresse ohne Port nimmt die Vorgabe");
     uint32_t ip = 0;
@@ -211,8 +212,8 @@ SACRED_TEST(net_protocol) {
     check(decode_player_states(sr, &t, &l2) && t == 1234 && l2.size() == 2 && l2[0].state.x == 100.5f &&
               l2[0].state.floor == 1 && l2[0].state.gait == 2 && l2[0].state.heading == 16384 && l2[1].id == 2,
           "Lagen aller Spieler hin und zurück");
-    check(kHeaderSize + sb.size() < 64, "Lagen zweier Spieler in einem kleinen Paket (" +
-                                            std::to_string(kHeaderSize + sb.size()) + " Byte)");
+    check(kHeaderSize + sb.size() < 64,
+          "Lagen zweier Spieler in einem kleinen Paket (" + std::to_string(kHeaderSize + sb.size()) + " Byte)");
     HeroNetState nan_state;
     nan_state.x = std::nanf("");
     HeroNetState far_state;
@@ -299,8 +300,8 @@ SACRED_TEST(net_reliability) {
         }
     };
     double t = 0;
-    for (int step = 0; step < 3000 && (got_b.size() < size_t(N) || got_a.size() < size_t(N) || ca.pending() ||
-                                       cb.pending());
+    for (int step = 0;
+         step < 3000 && (got_b.size() < size_t(N) || got_a.size() < size_t(N) || ca.pending() || cb.pending());
          ++step) {
         t += 0.01;
         net.advance(t);
@@ -319,13 +320,15 @@ SACRED_TEST(net_reliability) {
     bool order_b = got_b.size() == size_t(N), order_a = got_a.size() == size_t(N);
     for (int i = 0; order_b && i < N; ++i) order_b = got_b[size_t(i)] == uint32_t(i);
     for (int i = 0; order_a && i < N; ++i) order_a = got_a[size_t(i)] == uint32_t(10000 + i);
-    std::printf("     %zu und %zu von %d zuverlässigen Nachrichten in %.1f s, %llu Pakete, %llu verloren, "
-                "%llu neu gesendet, %llu doppelt, %llu vorausgeeilt, Laufzeit %.0f ms\n",
-                got_b.size(), got_a.size(), N, t, static_cast<unsigned long long>(net.sent),
-                static_cast<unsigned long long>(net.lost), static_cast<unsigned long long>(ca.stats().resent),
-                static_cast<unsigned long long>(cb.stats().duplicates),
-                static_cast<unsigned long long>(cb.stats().out_of_order), ca.rtt() * 1000.0);
-    check(order_b && order_a, "300 zuverlässige Nachrichten je Richtung genau einmal und in Reihenfolge trotz 30 % Verlust");
+    std::printf(
+        "     %zu und %zu von %d zuverlässigen Nachrichten in %.1f s, %llu Pakete, %llu verloren, "
+        "%llu neu gesendet, %llu doppelt, %llu vorausgeeilt, Laufzeit %.0f ms\n",
+        got_b.size(), got_a.size(), N, t, static_cast<unsigned long long>(net.sent),
+        static_cast<unsigned long long>(net.lost), static_cast<unsigned long long>(ca.stats().resent),
+        static_cast<unsigned long long>(cb.stats().duplicates),
+        static_cast<unsigned long long>(cb.stats().out_of_order), ca.rtt() * 1000.0);
+    check(order_b && order_a,
+          "300 zuverlässige Nachrichten je Richtung genau einmal und in Reihenfolge trotz 30 % Verlust");
     check(ca.pending() == 0 && cb.pending() == 0, "Sendepuffer leer (alles bestätigt)");
     check(cb.stats().duplicates > 0 && cb.stats().out_of_order > 0 && ca.stats().resent > 0,
           "Verdopplung, Vertauschung und Neusenden kamen im Lauf wirklich vor");
@@ -429,8 +432,8 @@ SACRED_TEST(net_master_logic) {
     const uint32_t first_id = ra.id;
     now += 5;
     reg(h1, 1001, "Erste umbenannt", 3);
-    check(m.sessions().size() == 1 && m.sessions()[0].info.players == 3 && m.sessions()[0].info.name == "Erste umbenannt" &&
-              m.sessions()[0].id == first_id,
+    check(m.sessions().size() == 1 && m.sessions()[0].info.players == 3 &&
+              m.sessions()[0].info.name == "Erste umbenannt" && m.sessions()[0].id == first_id,
           "Lebenszeichen frischt auf (gleiche Kennung, neue Spielerzahl)");
     reg(h2, 1001, "Klau", 1);
     check(m.sessions()[0].info.name == "Erste umbenannt" && out.size() == 1,
@@ -681,8 +684,8 @@ SACRED_TEST(net_loopback) {
     const bool opened = ms.open(any_local, &err) && hs.open(any_local, &err) && cs.open(any_local, &err);
     check(opened, "drei Sockets auf 127.0.0.1 " + err);
     if (!opened) return;
-    check(ms.local_address().ip == 0x7f000001u && ms.local_address().port != 0, "Master auf " +
-                                                                                   ms.local_address().to_string());
+    check(ms.local_address().ip == 0x7f000001u && ms.local_address().port != 0,
+          "Master auf " + ms.local_address().to_string());
     MasterRegistry master;
     SessionSettings ss;
     ss.name = "Loopback";
@@ -762,8 +765,9 @@ SACRED_TEST(net_loopback) {
         }
         hs.wait(1);
     }
-    std::printf("     angemeldet %s, in der Liste nach %.0f ms (Ping %.1f ms), beigetreten nach %.0f ms, Lage nach %.0f ms\n",
-                registered ? "ja" : "nein", listed_at * 1000, entry.ping_ms, joined_at * 1000, pos_at * 1000);
+    std::printf(
+        "     angemeldet %s, in der Liste nach %.0f ms (Ping %.1f ms), beigetreten nach %.0f ms, Lage nach %.0f ms\n",
+        registered ? "ja" : "nein", listed_at * 1000, entry.ping_ms, joined_at * 1000, pos_at * 1000);
     check(registered, "Host beim Master angemeldet");
     check(listed, "Sitzung erscheint in der Liste der Spielsuche mit Ping");
     check(joined && host.player_count() == 2, "Spieler tritt über die Liste bei");
@@ -772,8 +776,8 @@ SACRED_TEST(net_loopback) {
     bool host_sees = false;
     for (const RemotePlayer& p : host.players()) {
         HeroNetState s;
-        host_sees = host_sees || (p.name == "Gast" && p.hero_class == 2 && p.states.sample(wall_seconds(), &s) &&
-                                  s.x == 176750.0f);
+        host_sees = host_sees ||
+                    (p.name == "Gast" && p.hero_class == 2 && p.states.sample(wall_seconds(), &s) && s.x == 176750.0f);
     }
     check(host_sees, "Lage und Klasse des Spielers kommen beim Host an");
     check(master.stats().joins >= 1, "Beitritt über den Master vermittelt (Lochstanzen)");

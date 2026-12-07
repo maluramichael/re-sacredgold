@@ -37,8 +37,8 @@ using sacred::test::check;
 
 SACRED_TEST_DATA(scene_chapel_vs_oracle) {
     const char* env = std::getenv("SACRED_ORACLE");
-    const std::string oracle = path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"),
-                                         "s6-gog/p09-kapelle.png");
+    const std::string oracle =
+        path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"), "s6-gog/p09-kapelle.png");
     if (!file_exists(oracle)) {
         std::printf("     übersprungen, Orakelbild fehlt: %s\n", oracle.c_str());
         return;
@@ -60,8 +60,8 @@ SACRED_TEST_DATA(scene_chapel_vs_oracle) {
     check(!in.window_open(), "Startfenster geschlossen");
     double tx = 0, ty = 0;
     check(in.compass_target(tx, ty), "die erste Hauptquest hat ein Kompassziel");
-    // Die Novizin (Typ 679) steht am Prüfpunkt im Original bei (173796, 135156), aus dem Speicher gelesen; bei uns läuft
-    // sie noch an ein anderes Ziel. Für die Kompassnadel (neueste Hauptquest) wird sie dorthin gesetzt.
+    // Die Novizin (Typ 679) steht am Prüfpunkt im Original bei (173796, 135156), aus dem Speicher gelesen; bei uns
+    // läuft sie noch an ein anderes Ziel. Für die Kompassnadel (neueste Hauptquest) wird sie dorthin gesetzt.
     bool novice = false;
     for (game::Creature& c : s.population().creatures())
         if (c.type == 679) {
@@ -135,16 +135,22 @@ SACRED_TEST_DATA(scene_chapel_vs_oracle) {
     struct Area {
         const char* name;
         int x0, y0, x1, y1;
-        int limit;  // Promille
+        int limit;      // Promille
         int step = 24;  // ab diesem Unterschied in einem Kanal zählt ein Pixel
     };
     const Area areas[] = {
-        {"Regale links", 0, 0, 280, 200, 10},          {"Rückwand", 300, 40, 700, 140, 20},
-        {"Boden vor der Rückwand", 380, 270, 470, 360, 5}, {"Bänke unten", 360, 470, 640, 640, 15},
-        {"Pflaster rechts", 975, 150, 1024, 640, 30},  {"Held mit Schattenpunkten", 475, 245, 550, 400, 120},
-        {"Bildnis", 930, 20, 1015, 135, 80},           {"Trankgürtel", 468, 652, 560, 678, 30},
-        {"Knopf Inventar", 400, 708, 428, 734, 80},    {"Kunstplatz", 645, 695, 695, 745, 30},
-        {"Waffenplatz", 330, 690, 392, 756, 90},       {"Kompassnadel", 494, 686, 530, 734, 150, 64},
+        {"Regale links", 0, 0, 280, 200, 10},
+        {"Rückwand", 300, 40, 700, 140, 20},
+        {"Boden vor der Rückwand", 380, 270, 470, 360, 5},
+        {"Bänke unten", 360, 470, 640, 640, 15},
+        {"Pflaster rechts", 975, 150, 1024, 640, 30},
+        {"Held mit Schattenpunkten", 475, 245, 550, 400, 120},
+        {"Bildnis", 930, 20, 1015, 135, 80},
+        {"Trankgürtel", 468, 652, 560, 678, 30},
+        {"Knopf Inventar", 400, 708, 428, 734, 80},
+        {"Kunstplatz", 645, 695, 695, 745, 30},
+        {"Waffenplatz", 330, 690, 392, 756, 90},
+        {"Kompassnadel", 494, 686, 530, 734, 150, 64},
     };
     for (const Area& a : areas) {
         int bad = 0, total = 0;
@@ -152,13 +158,14 @@ SACRED_TEST_DATA(scene_chapel_vs_oracle) {
             for (int x = a.x0; x < a.x1; ++x) {
                 const uint32_t p = got.at(x, y), q = want.at(x, y);
                 int d = 0;
-                for (int k = 0; k < 24; k += 8) d = (std::max)(d, std::abs(int((p >> k) & 0xff) - int((q >> k) & 0xff)));
+                for (int k = 0; k < 24; k += 8)
+                    d = (std::max)(d, std::abs(int((p >> k) & 0xff) - int((q >> k) & 0xff)));
                 ++total;
                 bad += d > a.step ? 1 : 0;
             }
         const int permille = bad * 1000 / total;
-        check(permille <= a.limit, std::string(a.name) + ": " + std::to_string(permille) + " von 1000 Pixeln weichen ab (höchstens " +
-                                       std::to_string(a.limit) + ")");
+        check(permille <= a.limit, std::string(a.name) + ": " + std::to_string(permille) +
+                                       " von 1000 Pixeln weichen ab (höchstens " + std::to_string(a.limit) + ")");
     }
     int bad = 0;
     for (size_t i = 0; i < got.pixels.size(); ++i) {

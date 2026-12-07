@@ -36,21 +36,21 @@ struct ItemType {
     uint8_t kind() const { return raw[0x00]; }        // Art: 2 Figuren/Ausrüstung, 9 Statics, 25 Bäume/Mauern ...
     uint8_t item_class() const { return raw[0x01]; }  // für Figuren 1 Held/NPC, 5 Ausrüstung
     uint8_t subclass() const { return raw[0x02]; }
-    uint32_t mini_atlas() const { return view().read<uint32_t>(0x04); }   // texture.pak-Atlas der Miniaturen
-    uint32_t texture() const { return view().read<uint32_t>(0x08); }      // texture.pak-Satz des Modells, 0 keiner
-    uint32_t color() const { return view().read<uint32_t>(0x0C); }        // Aytackydln: ARGB (vermutet)
-    uint32_t sprite() const { return view().read<uint32_t>(0x10); }       // mixed.pak-Satz, 0 keiner
-    uint32_t hit_size() const { return view().read<uint32_t>(0x14); }     // Größe für Pfeiltreffer (0 heißt 50)
-    uint16_t weapon_index() const { return view().read<uint16_t>(0x18); } // Zeile in Weapon.pak (vom Lader gesetzt)
+    uint32_t mini_atlas() const { return view().read<uint32_t>(0x04); }      // texture.pak-Atlas der Miniaturen
+    uint32_t texture() const { return view().read<uint32_t>(0x08); }         // texture.pak-Satz des Modells, 0 keiner
+    uint32_t color() const { return view().read<uint32_t>(0x0C); }           // Aytackydln: ARGB (vermutet)
+    uint32_t sprite() const { return view().read<uint32_t>(0x10); }          // mixed.pak-Satz, 0 keiner
+    uint32_t hit_size() const { return view().read<uint32_t>(0x14); }        // Größe für Pfeiltreffer (0 heißt 50)
+    uint16_t weapon_index() const { return view().read<uint16_t>(0x18); }    // Zeile in Weapon.pak (vom Lader gesetzt)
     uint16_t creature_index() const { return view().read<uint16_t>(0x1A); }  // Zeile in Creature.pak (vom Lader)
-    uint32_t book_text() const { return view().read<uint32_t>(0x1C); }    // Aytackydln: Buchtext
-    uint32_t resource_id() const { return view().read<uint32_t>(0x20); }  // eigene Kennung, Name = Text(Zahl)
-    uint32_t sound_profile() const { return view().read<uint32_t>(0x24); }  // sndProfiles.pak-Platz
-    uint8_t category() const { return raw[0x2E]; }    // 3 Kreaturen, 5 Waffen, 6 Rüstung, 8 Ringe, 9 Tränke ...
+    uint32_t book_text() const { return view().read<uint32_t>(0x1C); }       // Aytackydln: Buchtext
+    uint32_t resource_id() const { return view().read<uint32_t>(0x20); }     // eigene Kennung, Name = Text(Zahl)
+    uint32_t sound_profile() const { return view().read<uint32_t>(0x24); }   // sndProfiles.pak-Platz
+    uint8_t category() const { return raw[0x2E]; }  // 3 Kreaturen, 5 Waffen, 6 Rüstung, 8 Ringe, 9 Tränke ...
     uint16_t light_radius() const { return view().read<uint16_t>(0x32); }  // bei Flag 0x20000: Lichtradius
-    std::string name() const { return view().read_string(0x37, 32); }    // Modell- oder Editorname, Latin-1
-    float angle() const { return view().read<float>(0x57); }             // Blickwinkel in Grad beim Erzeugen
-    uint16_t shadow_cell() const { return view().read<uint16_t>(0x5B); }  // Zelle in SHADOW_TREE00
+    std::string name() const { return view().read_string(0x37, 32); }      // Modell- oder Editorname, Latin-1
+    float angle() const { return view().read<float>(0x57); }               // Blickwinkel in Grad beim Erzeugen
+    uint16_t shadow_cell() const { return view().read<uint16_t>(0x5B); }   // Zelle in SHADOW_TREE00
     int16_t shadow_x() const { return view().read<int16_t>(0x5D); }
     int16_t shadow_y() const { return view().read<int16_t>(0x5F); }
     uint8_t shadow_shape() const { return raw[0x63]; }  // 0 Rechteck, sonst schräg
@@ -58,8 +58,8 @@ struct ItemType {
     uint32_t effect_texture() const { return view().read<uint32_t>(0x66); }
     // Art der Zusatzschichten (model/item_effect.h), nur mit Flag 0x100000 (0x426450, 0x426520), sonst 0.
     uint8_t effect_kind() const { return (flags_word() & 0x100000u) ? raw[0x6E] : uint8_t(0); }
-    uint8_t gib_set() const { return raw[0x6F]; }       // Blutfarbe/Teile beim Zerplatzen
-    uint32_t model_index() const { return view().read<uint32_t>(0x70); }  // Zwischenspeicher Models.tmp
+    uint8_t gib_set() const { return raw[0x6F]; }                          // Blutfarbe/Teile beim Zerplatzen
+    uint32_t model_index() const { return view().read<uint32_t>(0x70); }   // Zwischenspeicher Models.tmp
     uint16_t overlay_slot() const { return view().read<uint16_t>(0x76); }  // Zielplatz in Überlagerungen
 
     void set_u16(size_t off, uint16_t v);

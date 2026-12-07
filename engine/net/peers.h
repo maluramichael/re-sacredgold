@@ -29,23 +29,23 @@ struct RemotePlayer {
     uint8_t id = 0;
     uint32_t hero_class = 1;
     std::string name;
-    StateBuffer states;   // geglättete Lage
+    StateBuffer states;  // geglättete Lage
     bool has_state = false;
-    double rtt = -1;      // Laufzeit (nur beim Host je Spieler bekannt)
+    double rtt = -1;  // Laufzeit (nur beim Host je Spieler bekannt)
 };
 
 struct NetEvent {
     enum class Kind : uint8_t {
-        Connected,        // Spieler: angenommen (Welcome)
-        Refused,          // Spieler: abgewiesen (text: Grund)
-        Failed,           // Spieler: Host nicht erreichbar oder Verbindung endgültig verloren
-        ConnectionLost,   // Spieler: Zeitüberschreitung, versucht wiederzuverbinden
+        Connected,       // Spieler: angenommen (Welcome)
+        Refused,         // Spieler: abgewiesen (text: Grund)
+        Failed,          // Spieler: Host nicht erreichbar oder Verbindung endgültig verloren
+        ConnectionLost,  // Spieler: Zeitüberschreitung, versucht wiederzuverbinden
         Reconnected,
-        Joined,           // jemand ist da (player, text: Name)
-        Left,             // jemand ist weg (player, text: Grund)
-        Chat,             // player, text
-        MasterRegistered, // Host: beim Master angemeldet (text: Kennung)
-        MasterRefused,    // Host: Master lehnt ab (text: Grund)
+        Joined,            // jemand ist da (player, text: Name)
+        Left,              // jemand ist weg (player, text: Grund)
+        Chat,              // player, text
+        MasterRegistered,  // Host: beim Master angemeldet (text: Kennung)
+        MasterRefused,     // Host: Master lehnt ab (text: Grund)
     };
     Kind kind = Kind::Chat;
     uint8_t player = 0;
@@ -198,7 +198,7 @@ private:
     std::vector<NetEvent> events_;
     HeroNetState local_;
     bool have_local_ = false;
-    double phase_start_ = -1;   // Beginn des Verbindens bzw. Wiederverbindens
+    double phase_start_ = -1;  // Beginn des Verbindens bzw. Wiederverbindens
     double last_hello_ = -1e9, last_join_ = -1e9, last_states_ = -1e9;
     double start_ = -1;
     NetAddress master_;

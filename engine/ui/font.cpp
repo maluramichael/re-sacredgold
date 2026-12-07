@@ -17,7 +17,9 @@ constexpr int kPageSize = 1024;
 
 }  // namespace
 
-const char* font_face_name(FontFace f) { return f == FontFace::Carolingia ? "Carolingia" : "AntiquaSSK"; }
+const char* font_face_name(FontFace f) {
+    return f == FontFace::Carolingia ? "Carolingia" : "AntiquaSSK";
+}
 const char* font_face_file(FontFace f) {
     return f == FontFace::Carolingia ? "font/CAROLING.TTF" : "font/ANTQS__.TTF";
 }
@@ -50,9 +52,9 @@ GlyphFont::GlyphFont(FontFace face, int pixel_em) : face_(face), em_(pixel_em < 
     if (!dc) throw std::runtime_error("Schrift: CreateCompatibleDC fehlgeschlagen");
     dc_ = dc;
     // Wie cFontTTF (0x64B506): Höhe -MulDiv(Punkt, 96, 72), Gewicht 500, ANTIALIASED_QUALITY (Schalter AA).
-    HFONT font = CreateFontA(-em_, 0, 0, 0, FW_MEDIUM, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS,
-                             CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
-                             font_face_name(face));
+    HFONT font =
+        CreateFontA(-em_, 0, 0, 0, FW_MEDIUM, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                    ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, font_face_name(face));
     if (!font) throw std::runtime_error(std::string("Schrift: CreateFont fehlgeschlagen: ") + font_face_name(face));
     font_ = font;
     old_font_ = SelectObject(dc, font);
@@ -214,8 +216,8 @@ void GlyphFont::rasterize(uint32_t cp, Glyph* g) {
     pages_[size_t(page)].dirty = true;
     g->page = page;
     g->src = RectI{ppx, ppy, glyph_img.width, glyph_img.height};
-    g->off_x = 0;            // Quad beginnt am Stift
-    g->off_y = -ascent_;     // Oberkante der Zelle = Oberkante der Zeile
+    g->off_x = 0;         // Quad beginnt am Stift
+    g->off_y = -ascent_;  // Oberkante der Zelle = Oberkante der Zeile
 }
 
 TextureId GlyphFont::texture(Renderer& r, int page) {

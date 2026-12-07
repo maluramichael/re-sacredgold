@@ -8,20 +8,24 @@
 #include <string>
 
 #include "check.h"
+#include "core/background.h"
 #include "core/image.h"
 #include "gfx/renderer.h"
 #include "gfx/soft_renderer.h"
 #include "gfx/viewport.h"
 #include "platform/window.h"
-#include "core/background.h"
 
 using namespace sacred;
 using sacred::test::check;
 
 namespace {
 
-bool same_rect(const RectI& r, int x, int y, int w, int h) { return r.x == x && r.y == y && r.w == w && r.h == h; }
-bool approx(float a, float b) { return std::fabs(a - b) < 0.01f; }
+bool same_rect(const RectI& r, int x, int y, int w, int h) {
+    return r.x == x && r.y == y && r.w == w && r.h == h;
+}
+bool approx(float a, float b) {
+    return std::fabs(a - b) < 0.01f;
+}
 int max_channel_diff(uint32_t a, uint32_t b) {
     int m = 0;
     for (int s = 0; s < 24; s += 8) {
@@ -88,9 +92,11 @@ SACRED_TEST(gfx_letterbox) {
 
 SACRED_TEST(gfx_ui_scale) {
     const UiScale a = make_ui_scale(1920, 1080);
-    check(approx(a.scale, 1.40625f) && approx(a.off_x, 240) && approx(a.off_y, 0), "1024x768 auf 1080p: Faktor 1,40625");
+    check(approx(a.scale, 1.40625f) && approx(a.off_x, 240) && approx(a.off_y, 0),
+          "1024x768 auf 1080p: Faktor 1,40625");
     const RectF full = a.place(RectF{0, 0, 1024, 768});
-    check(approx(full.x, 240) && approx(full.y, 0) && approx(full.w, 1440) && approx(full.h, 1080), "Mitte: 4:3-Feld mittig");
+    check(approx(full.x, 240) && approx(full.y, 0) && approx(full.w, 1440) && approx(full.h, 1080),
+          "Mitte: 4:3-Feld mittig");
     const UiScale w = make_ui_scale(2560, 1080);
     const RectF bar = w.place(RectF{112, 672, 800, 96}, Anchor::Bottom);
     check(approx(bar.x, 717.5f) && approx(bar.y + bar.h, 1080), "21:9: Leiste unten mittig am unteren Rand");
@@ -147,8 +153,10 @@ SACRED_TEST(gfx_soft_coverage) {
     r.fill_rect(RectF{3, 4, 17, 13}, 0x80ffffffu, BlendMode::Alpha);
     int half = 0, other = 0;
     for (uint32_t p : r.target().pixels) {
-        if (p == 0xff808080u) ++half;
-        else if (p != 0xff000000u) ++other;
+        if (p == 0xff808080u)
+            ++half;
+        else if (p != 0xff000000u)
+            ++other;
     }
     check(half == 17 * 13 && other == 0, "Rechteck 17x13: jedes Pixel genau einmal");
     // Fächer aus 13 Dreiecken um eine Mitte (schräge gemeinsame Kanten): keine Lücke, nichts doppelt.
@@ -215,8 +223,8 @@ SACRED_TEST(gfx_soft_depth) {
     SoftRenderer r(32, 32);
     r.begin_frame(0xff000000u);
     auto quad = [&](float x, float y, float s, float z, uint32_t c, DepthMode d, BlendMode b) {
-        const Vertex v[6] = {vtx(x, y, z, 0, 0, c),         vtx(x + s, y, z, 0, 0, c), vtx(x + s, y + s, z, 0, 0, c),
-                             vtx(x, y, z, 0, 0, c),         vtx(x + s, y + s, z, 0, 0, c), vtx(x, y + s, z, 0, 0, c)};
+        const Vertex v[6] = {vtx(x, y, z, 0, 0, c), vtx(x + s, y, z, 0, 0, c),     vtx(x + s, y + s, z, 0, 0, c),
+                             vtx(x, y, z, 0, 0, c), vtx(x + s, y + s, z, 0, 0, c), vtx(x, y + s, z, 0, 0, c)};
         r.draw_triangles(0, v, 6, b, d);
     };
     quad(0, 0, 32, 0.8f, 0xffff0000u, DepthMode::TestWrite, BlendMode::Opaque);
@@ -261,7 +269,7 @@ static Image draw_below_zero(Renderer& r, bool wrap) {
     r.begin_frame(0xff202020u);
     r.set_filter(TextureFilter::Point);
     r.set_wrap(wrap);
-    const Vertex v[6] = {{0, 0, 0, 0, -1, 0xffffffffu}, {64, 0, 0, 1, -1, 0xffffffffu}, {0, 64, 0, 0, 0, 0xffffffffu},
+    const Vertex v[6] = {{0, 0, 0, 0, -1, 0xffffffffu},  {64, 0, 0, 1, -1, 0xffffffffu}, {0, 64, 0, 0, 0, 0xffffffffu},
                          {64, 0, 0, 1, -1, 0xffffffffu}, {64, 64, 0, 1, 0, 0xffffffffu}, {0, 64, 0, 0, 0, 0xffffffffu}};
     r.draw_triangles(t, v, 6, BlendMode::Opaque, DepthMode::Off);
     r.end_frame(&cap);
@@ -320,8 +328,8 @@ SACRED_TEST(gfx_d3d9_readback) {
     check(max_channel_diff(cap_d3d.at(40, 30), 0xffe0a090u) <= 2, "D3D9: Alpha-Mischung");
     check(max_channel_diff(cap_d3d.at(70, 28), 0xffe0c0a0u) <= 2, "D3D9: additive Mischung");
     check(cap_d3d.at(100, 10) == 0xffff0000u && cap_d3d.at(127, 39) == 0xffffffffu, "D3D9: Sprite mit Point-Filter");
-    check(cap_d3d.at(99, 59) == 0xff202020u && cap_d3d.at(100, 60) == 0xff2080ffu && cap_d3d.at(139, 99) == 0xff2080ffu &&
-              cap_d3d.at(140, 100) == 0xff202020u,
+    check(cap_d3d.at(99, 59) == 0xff202020u && cap_d3d.at(100, 60) == 0xff2080ffu &&
+              cap_d3d.at(139, 99) == 0xff2080ffu && cap_d3d.at(140, 100) == 0xff202020u,
           "D3D9: Clipping (Scissor)");
     const Image wd = draw_below_zero(*d3d, true), ws = draw_below_zero(soft, true);
     check(wd.at(16, 16) == ws.at(16, 16) && wd.at(16, 48) == ws.at(16, 48), "D3D9: Texturen wiederholen wie Software");
@@ -344,7 +352,8 @@ SACRED_TEST(window_alt_enter_and_capture) {
     Window window("sacred_test window", 160, 120, false);
     const LPARAM alt = LPARAM(1) << 29;
     SendMessageA(window.handle(), WM_SYSKEYDOWN, VK_RETURN, alt);
-    check(window.take_fullscreen_toggle() && !window.key_down(VK_RETURN), "Alt+Enter: Umschalten, Enter nicht gedrückt");
+    check(window.take_fullscreen_toggle() && !window.key_down(VK_RETURN),
+          "Alt+Enter: Umschalten, Enter nicht gedrückt");
     SendMessageA(window.handle(), WM_SYSKEYDOWN, VK_RETURN, alt | (LPARAM(1) << 30));
     check(!window.take_fullscreen_toggle(), "Alt+Enter gehalten: kein zweites Umschalten");
     SendMessageA(window.handle(), WM_KEYDOWN, VK_RETURN, 0);
@@ -356,7 +365,8 @@ SACRED_TEST(window_alt_enter_and_capture) {
     screen.right = screen.left + GetSystemMetrics(SM_CXVIRTUALSCREEN);
     screen.bottom = screen.top + GetSystemMetrics(SM_CYVIRTUALSCREEN);
     GetClipCursor(&clip);
-    const bool free = clip.right - clip.left >= screen.right - screen.left && clip.bottom - clip.top >= screen.bottom - screen.top;
+    const bool free =
+        clip.right - clip.left >= screen.right - screen.left && clip.bottom - clip.top >= screen.bottom - screen.top;
     check(!background_mode() || free, "Hintergrundmodus: Maus bleibt frei");
     window.set_mouse_capture(false);
 }

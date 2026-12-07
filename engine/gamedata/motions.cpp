@@ -30,7 +30,8 @@ MotionTable MotionTable::parse(ByteView file) {
     MotionTable t;
     t.records_.reserve(h.count);
     for (uint32_t i = 0; i < h.count; ++i)
-        t.records_.push_back(MotionParams::parse(file.sub(0x100 + size_t(i) * MotionParams::kSize, MotionParams::kSize)));
+        t.records_.push_back(
+            MotionParams::parse(file.sub(0x100 + size_t(i) * MotionParams::kSize, MotionParams::kSize)));
     return t;
 }
 

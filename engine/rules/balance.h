@@ -33,10 +33,10 @@ constexpr uint32_t P = 0x1A8, PS = 0x1B4, R_Ph = 0x1C0, R_Fe = 0x1CC, R_Ma = 0x1
 constexpr uint32_t HOM = 0x127C, WT = 0x1288, WT_AW = 0x1294, WT_SP = 0x12A0;
 // Gegenstände
 constexpr uint32_t SpawnWeaponMin = 0x1FC, SpawnWeaponMax = 0x200;  // 25, 275: f = 25 + 2,5 Stufe
-constexpr uint32_t PriceDmg = 0x204;    // f32[3] c0, c1, c2: 300, 10, 0,4
-constexpr uint32_t PriceRes = 0x210;    // f32[3] 450, 21, 0,9
-constexpr uint32_t PriceBoni = 0x21C;   // f32[5] 100, 90, 40, 20, 7
-constexpr uint32_t PriceAwVw = 0x268;   // f32[6] A: c0, c1, c2; D: c0, c1, c2
+constexpr uint32_t PriceDmg = 0x204;                                // f32[3] c0, c1, c2: 300, 10, 0,4
+constexpr uint32_t PriceRes = 0x210;                                // f32[3] 450, 21, 0,9
+constexpr uint32_t PriceBoni = 0x21C;                               // f32[5] 100, 90, 40, 20, 7
+constexpr uint32_t PriceAwVw = 0x268;                               // f32[6] A: c0, c1, c2; D: c0, c1, c2
 constexpr uint32_t PriceDFe = 0x280, PriceRFe = 0x28C, PriceDMa = 0x298, PriceRMa = 0x2A4;
 constexpr uint32_t PriceDGi = 0x2B0, PriceRGi = 0x2BC, PriceDPh = 0x2C8, PriceRPh = 0x2D4;
 // Lebenskurve: (s, w) x 5 ab 0x2E0
@@ -49,7 +49,7 @@ constexpr uint32_t ProzAW = 0x710, ProzHP = 0x728, ProzDmg = 0x740, ProzRes = 0x
 constexpr uint32_t OffLevel = 0x788;  // i32
 constexpr uint32_t RegFakHero = 0x7B4;
 constexpr uint32_t WaffenAll = 0x7AC, FernAll = 0x7C0, RuestAll = 0x7D4, MagieAll = 0x7E8;  // f32[5] nach Band
-constexpr uint32_t AllOverLv = 0x7FC;                                                    // i32[5]
+constexpr uint32_t AllOverLv = 0x7FC;                                                       // i32[5]
 constexpr uint32_t RunenProLevel = 0x810;  // f32[8] G, S, E, D, M, V, T, Z
 constexpr uint32_t DropWaffe = 0x89C, DropRuestung = 0x8A0, DropGold = 0x8A4, DropSonst = 0x8A8;
 constexpr uint32_t GoldProLevelA = 0x8AC, GoldProLevelB = 0x8B0, DropSaft = 0x8B4;

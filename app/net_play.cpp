@@ -22,8 +22,8 @@
 namespace sacred {
 namespace {
 
-constexpr double kBubbleSeconds = 7.0;   // Chat über dem Kopf
-constexpr double kChatSeconds = 20.0;    // Zeilen im Verlauf unten links
+constexpr double kBubbleSeconds = 7.0;  // Chat über dem Kopf
+constexpr double kChatSeconds = 20.0;   // Zeilen im Verlauf unten links
 constexpr size_t kChatLines = 7;
 
 void remove_last_utf8(std::string* s) {
@@ -57,7 +57,9 @@ NetPlay::NetPlay(const Vfs& vfs, const UiSettings& settings) {
              bind_.ip_string().c_str(), unsigned(port_), mods.size(), mod_hash_);
 }
 
-NetPlay::~NetPlay() { leave(now_); }
+NetPlay::~NetPlay() {
+    leave(now_);
+}
 
 uint32_t NetPlay::seed() {
     LARGE_INTEGER c;
@@ -231,29 +233,46 @@ void NetPlay::handle_events(std::vector<net::NetEvent> events, double now) {
     for (const net::NetEvent& e : events) {
         using K = net::NetEvent::Kind;
         switch (e.kind) {
-        case K::Connected: system_line("Verbunden mit der Sitzung \"" + e.text + "\" als Spieler " +
-                                           std::to_string(e.player), now);
-            break;
-        case K::Refused: system_line("Abgewiesen: " + e.text, now); break;
-        case K::Failed: system_line("Verbindung: " + e.text, now); break;
-        case K::ConnectionLost: system_line("Verbindung unterbrochen: " + e.text, now); break;
-        case K::Reconnected: system_line("Wieder verbunden", now); break;
-        case K::Joined: system_line(e.name + " ist dabei", now); break;
-        case K::Left: system_line((e.name.empty() ? "Ein Spieler" : e.name) + ": " + e.text, now); break;
-        case K::MasterRegistered: system_line("Beim Master-Server angemeldet (Kennung " + e.text + ")", now); break;
-        case K::MasterRefused: system_line("Master-Server lehnt ab: " + e.text, now); break;
-        case K::Chat: {
-            ChatLine l;
-            l.who = e.name;
-            l.text = e.text;
-            l.at = now;
-            l.player = e.player;
-            chat_.push_back(l);
-            while (chat_.size() > 32) chat_.pop_front();
-            bubbles_[e.player] = l;
-            log_line("Chat %s: %s", e.name.c_str(), e.text.c_str());
-            break;
-        }
+            case K::Connected:
+                system_line("Verbunden mit der Sitzung \"" + e.text + "\" als Spieler " + std::to_string(e.player),
+                            now);
+                break;
+            case K::Refused:
+                system_line("Abgewiesen: " + e.text, now);
+                break;
+            case K::Failed:
+                system_line("Verbindung: " + e.text, now);
+                break;
+            case K::ConnectionLost:
+                system_line("Verbindung unterbrochen: " + e.text, now);
+                break;
+            case K::Reconnected:
+                system_line("Wieder verbunden", now);
+                break;
+            case K::Joined:
+                system_line(e.name + " ist dabei", now);
+                break;
+            case K::Left:
+                system_line((e.name.empty() ? "Ein Spieler" : e.name) + ": " + e.text, now);
+                break;
+            case K::MasterRegistered:
+                system_line("Beim Master-Server angemeldet (Kennung " + e.text + ")", now);
+                break;
+            case K::MasterRefused:
+                system_line("Master-Server lehnt ab: " + e.text, now);
+                break;
+            case K::Chat: {
+                ChatLine l;
+                l.who = e.name;
+                l.text = e.text;
+                l.at = now;
+                l.player = e.player;
+                chat_.push_back(l);
+                while (chat_.size() > 32) chat_.pop_front();
+                bubbles_[e.player] = l;
+                log_line("Chat %s: %s", e.name.c_str(), e.text.c_str());
+                break;
+            }
         }
     }
 }
@@ -445,8 +464,10 @@ bool NetPlay::chat_input(const UiInput& in) {
 }
 
 void NetPlay::say(const std::string& text) {
-    if (host_) host_->send_chat(text);
-    else if (client_) client_->send_chat(text);
+    if (host_)
+        host_->send_chat(text);
+    else if (client_)
+        client_->send_chat(text);
 }
 
 void NetPlay::leave(double now) {

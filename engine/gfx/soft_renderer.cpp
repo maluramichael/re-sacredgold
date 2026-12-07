@@ -29,7 +29,9 @@ inline bool top_left(const FixedPoint& a, const FixedPoint& b) {
     return (dy == 0 && dx > 0) || dy < 0;
 }
 
-inline uint32_t channel(uint32_t c, int shift) { return (c >> shift) & 255u; }
+inline uint32_t channel(uint32_t c, int shift) {
+    return (c >> shift) & 255u;
+}
 
 // Texelnummer in die Textur holen: am Rand festhalten oder wiederholen.
 inline int address(int i, int size, bool wrap) {
@@ -78,24 +80,24 @@ uint32_t modulate(uint32_t t, uint32_t c) {
 uint32_t blend_pixel(uint32_t d, uint32_t s, BlendMode mode) {
     const uint32_t a = s >> 24;
     switch (mode) {
-    case BlendMode::Opaque:
-        return s | 0xff000000u;
-    case BlendMode::Alpha: {
-        if (a == 255) return s | 0xff000000u;
-        if (a == 0) return d | 0xff000000u;
-        uint32_t out = 0xff000000u;
-        for (int sh = 0; sh < 24; sh += 8)
-            out |= ((channel(s, sh) * a + channel(d, sh) * (255u - a) + 127u) / 255u) << sh;
-        return out;
-    }
-    case BlendMode::Additive: {
-        uint32_t out = 0xff000000u;
-        for (int sh = 0; sh < 24; sh += 8) {
-            const uint32_t v = channel(d, sh) + (channel(s, sh) * a + 127u) / 255u;
-            out |= (v > 255 ? 255u : v) << sh;
+        case BlendMode::Opaque:
+            return s | 0xff000000u;
+        case BlendMode::Alpha: {
+            if (a == 255) return s | 0xff000000u;
+            if (a == 0) return d | 0xff000000u;
+            uint32_t out = 0xff000000u;
+            for (int sh = 0; sh < 24; sh += 8)
+                out |= ((channel(s, sh) * a + channel(d, sh) * (255u - a) + 127u) / 255u) << sh;
+            return out;
         }
-        return out;
-    }
+        case BlendMode::Additive: {
+            uint32_t out = 0xff000000u;
+            for (int sh = 0; sh < 24; sh += 8) {
+                const uint32_t v = channel(d, sh) + (channel(s, sh) * a + 127u) / 255u;
+                out |= (v > 255 ? 255u : v) << sh;
+            }
+            return out;
+        }
     }
     return s;
 }
@@ -133,8 +135,10 @@ bool SoftRenderer::apply_display(const DisplaySettings& s) {
         log_line("GDI: kein exklusiver Vollbildmodus, stattdessen randlos");
         d.mode = WindowMode::Borderless;
     }
-    if (d.mode == WindowMode::Windowed) window_->set_windowed(d.width, d.height);
-    else window_->set_borderless();
+    if (d.mode == WindowMode::Windowed)
+        window_->set_windowed(d.width, d.height);
+    else
+        window_->set_borderless();
     if (d.vsync) d.vsync = false;  // GDI kennt keine Bildsynchronisation
     display_ = d;
     resize_target(window_->width(), window_->height());

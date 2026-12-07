@@ -34,11 +34,10 @@ bool parse_num(const std::string& s, double& out) {
 }
 
 const char* const kStates[] = {"logos", "startup", "menu", "loading", "movie", "game", "gamemenu", "quit"};
-const char* const kTargets[] = {"campaign", "underworld", "options", "extras",  "exit",   "start",  "back",
-                                "resume",   "yes",    "menu",       "quit",    "multiplayer", "refresh", "join", "create",
-                                "direct",   "ok",         "cancel"};
-const char* const kKeys[] = {"esc",   "enter", "space", "up",        "down",  "left",
-                             "right", "i",     "c",     "backspace", "delete"};
+const char* const kTargets[] = {"campaign", "underworld", "options", "extras", "exit", "start",
+                                "back",     "resume",     "yes",     "menu",   "quit", "multiplayer",
+                                "refresh",  "join",       "create",  "direct", "ok",   "cancel"};
+const char* const kKeys[] = {"esc", "enter", "space", "up", "down", "left", "right", "i", "c", "backspace", "delete"};
 
 template <size_t N>
 bool one_of(const std::string& s, const char* const (&list)[N]) {
@@ -95,19 +94,22 @@ std::vector<ScriptStep> parse_script(const std::string& text) {
         };
         auto numbers = [&]() {
             for (size_t i = 0; i < args.size() && i < 3; ++i)
-                if (!parse_num(args[i], step.v[i])) throw std::runtime_error(where + ": \"" + args[i] + "\" ist keine Zahl");
+                if (!parse_num(args[i], step.v[i]))
+                    throw std::runtime_error(where + ": \"" + args[i] + "\" ist keine Zahl");
             step.count = int(args.size());
         };
         if (name == "await") {
             need(1, 1);
-            if (!one_of(args[0], kStates)) throw std::runtime_error(where + ": unbekannter Zustand \"" + args[0] + "\"");
+            if (!one_of(args[0], kStates))
+                throw std::runtime_error(where + ": unbekannter Zustand \"" + args[0] + "\"");
             step.kind = ScriptStep::Kind::Await;
             step.text = args[0];
         } else if (name == "click") {
             need(1, 2);
             if (args.size() == 1) {
                 // "hud:NAME" sind Ziele der Spieloberfläche (engine/hud, Hud::target), geprüft beim Klick.
-                if (!one_of(args[0], kTargets) && args[0].compare(0, 4, "hud:") != 0) throw std::runtime_error(where + ": unbekanntes Ziel \"" + args[0] + "\"");
+                if (!one_of(args[0], kTargets) && args[0].compare(0, 4, "hud:") != 0)
+                    throw std::runtime_error(where + ": unbekanntes Ziel \"" + args[0] + "\"");
                 step.kind = ScriptStep::Kind::Target;
                 step.text = args[0];
             } else {
@@ -208,54 +210,57 @@ void ScriptPlayer::expand(const ScriptStep& s) {
     Micro m;
     m.step = s;
     switch (s.kind) {
-    case ScriptStep::Kind::Click: click_states(float(s.v[0]), float(s.v[1]), queue_); break;
-    case ScriptStep::Kind::Move: {
-        Micro mv;
-        mv.has_pointer = true;
-        mv.x = float(s.v[0]);
-        mv.y = float(s.v[1]);
-        queue_.push_back(mv);
-        break;
-    }
-    case ScriptStep::Kind::Target:
-    case ScriptStep::Kind::VClick:
-    case ScriptStep::Kind::Hero:
-    case ScriptStep::Kind::Cell:
-        m.op = Micro::Op::Locate;
-        queue_.push_back(m);
-        break;
-    case ScriptStep::Kind::Key:
-        m.key = s.text;
-        queue_.push_back(m);
-        m.key.clear();
-        queue_.push_back(m);
-        break;
-    case ScriptStep::Kind::Walk:
-    case ScriptStep::Kind::Camera:
-    case ScriptStep::Kind::Follow:
-    case ScriptStep::Kind::Zoom:
-    case ScriptStep::Kind::Say:
-    case ScriptStep::Kind::Attack:
-    case ScriptStep::Kind::Spawn:
-    case ScriptStep::Kind::Teleport:
-    case ScriptStep::Kind::Save:
-    case ScriptStep::Kind::Load:
-        m.op = Micro::Op::Game;
-        queue_.push_back(m);
-        break;
-    case ScriptStep::Kind::Type:
-        m.typed = s.text;
-        queue_.push_back(m);
-        break;
-    case ScriptStep::Kind::Shot:
-        m.op = Micro::Op::Shot;
-        queue_.push_back(m);
-        break;
-    case ScriptStep::Kind::Quit:
-        m.op = Micro::Op::Quit;
-        queue_.push_back(m);
-        break;
-    case ScriptStep::Kind::Await: break;
+        case ScriptStep::Kind::Click:
+            click_states(float(s.v[0]), float(s.v[1]), queue_);
+            break;
+        case ScriptStep::Kind::Move: {
+            Micro mv;
+            mv.has_pointer = true;
+            mv.x = float(s.v[0]);
+            mv.y = float(s.v[1]);
+            queue_.push_back(mv);
+            break;
+        }
+        case ScriptStep::Kind::Target:
+        case ScriptStep::Kind::VClick:
+        case ScriptStep::Kind::Hero:
+        case ScriptStep::Kind::Cell:
+            m.op = Micro::Op::Locate;
+            queue_.push_back(m);
+            break;
+        case ScriptStep::Kind::Key:
+            m.key = s.text;
+            queue_.push_back(m);
+            m.key.clear();
+            queue_.push_back(m);
+            break;
+        case ScriptStep::Kind::Walk:
+        case ScriptStep::Kind::Camera:
+        case ScriptStep::Kind::Follow:
+        case ScriptStep::Kind::Zoom:
+        case ScriptStep::Kind::Say:
+        case ScriptStep::Kind::Attack:
+        case ScriptStep::Kind::Spawn:
+        case ScriptStep::Kind::Teleport:
+        case ScriptStep::Kind::Save:
+        case ScriptStep::Kind::Load:
+            m.op = Micro::Op::Game;
+            queue_.push_back(m);
+            break;
+        case ScriptStep::Kind::Type:
+            m.typed = s.text;
+            queue_.push_back(m);
+            break;
+        case ScriptStep::Kind::Shot:
+            m.op = Micro::Op::Shot;
+            queue_.push_back(m);
+            break;
+        case ScriptStep::Kind::Quit:
+            m.op = Micro::Op::Quit;
+            queue_.push_back(m);
+            break;
+        case ScriptStep::Kind::Await:
+            break;
     }
 }
 
@@ -302,17 +307,28 @@ ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const 
             }
             left_ = m.left;
             f.typed += m.typed;
-            if (m.key == "esc") f.esc = true;
-            else if (m.key == "enter") f.enter = true;
-            else if (m.key == "space") f.space = true;
-            else if (m.key == "up") f.up = true;
-            else if (m.key == "down") f.down = true;
-            else if (m.key == "left") f.left_key = true;
-            else if (m.key == "right") f.right_key = true;
-            else if (m.key == "i") f.key_i = true;
-            else if (m.key == "c") f.key_c = true;
-            else if (m.key == "backspace") f.backspace = true;
-            else if (m.key == "delete") f.del = true;
+            if (m.key == "esc")
+                f.esc = true;
+            else if (m.key == "enter")
+                f.enter = true;
+            else if (m.key == "space")
+                f.space = true;
+            else if (m.key == "up")
+                f.up = true;
+            else if (m.key == "down")
+                f.down = true;
+            else if (m.key == "left")
+                f.left_key = true;
+            else if (m.key == "right")
+                f.right_key = true;
+            else if (m.key == "i")
+                f.key_i = true;
+            else if (m.key == "c")
+                f.key_c = true;
+            else if (m.key == "backspace")
+                f.backspace = true;
+            else if (m.key == "delete")
+                f.del = true;
         } else if (m.op == Micro::Op::Game) {
             f.game.push_back(m.step);
             continue;  // Spielbefehle brauchen kein eigenes Bild

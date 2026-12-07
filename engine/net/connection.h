@@ -24,12 +24,12 @@
 namespace sacred::net {
 
 struct ConnectionConfig {
-    double timeout = 10.0;      // Sekunden ohne Paket bis "verloren"
-    double keepalive = 1.0;     // Ping, wenn so lange nichts gesendet wurde
+    double timeout = 10.0;   // Sekunden ohne Paket bis "verloren"
+    double keepalive = 1.0;  // Ping, wenn so lange nichts gesendet wurde
     double resend_min = 0.10;
     double resend_max = 1.00;
     double resend_initial = 0.25;
-    size_t max_pending = 512;   // zuverlässige Nachrichten im Sendepuffer
+    size_t max_pending = 512;  // zuverlässige Nachrichten im Sendepuffer
 };
 
 struct ConnectionStats {
@@ -53,7 +53,8 @@ public:
     // Zuverlässig: in den Sendepuffer, geht beim nächsten poll() hinaus. false, wenn der Puffer voll ist.
     bool send_reliable(MsgType type, const std::vector<uint8_t>& body);
     // Unzuverlässig: sofort als Paket nach out.
-    void send_unreliable(MsgType type, const std::vector<uint8_t>& body, double now, std::vector<std::vector<uint8_t>>* out);
+    void send_unreliable(MsgType type, const std::vector<uint8_t>& body, double now,
+                         std::vector<std::vector<uint8_t>>* out);
 
     // Ein Paket mit gelesenem Kopf (Sitzung schon geprüft); fertige Nachrichten nach out (Ping beantwortet die
     // Verbindung selbst, Ack und Pong werden nicht geliefert).
@@ -83,8 +84,8 @@ private:
 
     uint32_t session_;
     ConnectionConfig cfg_;
-    uint16_t next_rel_ = 1;      // nächste eigene zuverlässige Nummer
-    uint16_t recv_next_ = 1;     // erwartete zuverlässige Nummer der Gegenseite
+    uint16_t next_rel_ = 1;   // nächste eigene zuverlässige Nummer
+    uint16_t recv_next_ = 1;  // erwartete zuverlässige Nummer der Gegenseite
     uint16_t next_unrel_ = 1;
     uint16_t last_unrel_ = 0;
     bool have_unrel_ = false;

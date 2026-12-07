@@ -35,7 +35,7 @@ struct ModelRasterState {
     float near_z = 1;                // Nahebene (positiv)
     const Image* texture = nullptr;  // nullptr: flat_color
     uint32_t flat_color = 0xffb0b0b0u;
-    uint8_t alpha_ref = 0x40;        // Texel mit Alpha <= alpha_ref fallen weg
+    uint8_t alpha_ref = 0x40;  // Texel mit Alpha <= alpha_ref fallen weg
     bool bilinear = true;
     bool alpha_test = true;   // false: jeder Texel wird gemischt und schreibt die Tiefe, auch Alpha 0
     bool depth_write = true;  // false: nur Tiefentest (Unterlagen, model/item_effect.h)

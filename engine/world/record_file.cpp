@@ -9,7 +9,8 @@ RecordFile::RecordFile(const std::string& path, const char* magic, size_t stride
     : file_(std::make_unique<RandomAccessFile>(path)), stride_(stride) {
     if (file_->size() < 0x100) throw std::runtime_error("PAK zu klein: " + path);
     std::vector<uint8_t> h = file_->read_at(0, 0x100);
-    if (std::memcmp(h.data(), magic, 3) != 0) throw std::runtime_error(std::string("keine ") + magic + "-Datei: " + path);
+    if (std::memcmp(h.data(), magic, 3) != 0)
+        throw std::runtime_error(std::string("keine ") + magic + "-Datei: " + path);
     ByteView v(h.data(), h.size());
     version_ = v.read<uint8_t>(3);
     count_ = v.read<uint32_t>(4);

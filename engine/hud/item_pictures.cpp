@@ -121,16 +121,19 @@ bool ItemPictures::render_slot(uint32_t type, float px_per_unit, Image& out) con
         ModelInstance inst(parse_grn(ByteView(data.data(), data.size())), e.scale[0]);
         inst.update(0);
         const WeaponRecord* w = gd_.weapons.find(type);
-        // 0x434270: Maßstab +0x00, Drehungen, Verschiebung +0x10 (x) und +0x18 (z); Maßstab 0 lässt das Modell, wie es ist.
+        // 0x434270: Maßstab +0x00, Drehungen, Verschiebung +0x10 (x) und +0x18 (z); Maßstab 0 lässt das Modell, wie es
+        // ist.
         const bool turned = w && w->preview_scale != 0;
         // Der Rahmen der Modelle spiegelt die y-Achse der Dateien: die Drehungen um X und Z laufen fürs Bild
         // andersherum, und der Betrachter steht bei -Y (X nach rechts, ohne Spiegeln). Belegt am Schwert der Seraphim
         // im Orakel (Spitze oben).
-        const Rot rot = turned ? preview_rotation(-w->preview_rotation[0], w->preview_rotation[1], -w->preview_rotation[2])
-                               : preview_rotation(0, 0, 0);
+        const Rot rot = turned
+                            ? preview_rotation(-w->preview_rotation[0], w->preview_rotation[1], -w->preview_rotation[2])
+                            : preview_rotation(0, 0, 0);
         const float scale = turned ? w->preview_scale : 1.0f;
         const float tx = turned ? w->preview_offset[0] : 0.0f, tz = turned ? w->preview_offset[2] : 0.0f;
-        const int width = int(float(kSlotWidth) * px_per_unit + 0.5f), height = int(float(kSlotHeight) * px_per_unit + 0.5f);
+        const int width = int(float(kSlotWidth) * px_per_unit + 0.5f),
+                  height = int(float(kSlotHeight) * px_per_unit + 0.5f);
         // Bildmitte = Ursprung. Gesucht ist der Punkt des gedrehten Modells, der in der Bildmitte liegt.
         const Vec3 center{-tx / scale, 0.0f, -tz / scale};
         const float half = float(kSlotHeight) * 0.5f / scale;

@@ -257,10 +257,9 @@ struct MoviePlayer::Impl : public ISampleGrabberCB {
         return false;
     }
 
-    bool add_filter(const CLSID& clsid, const wchar_t* name, IBaseFilter** out, std::string* err,
-                    const char* what) {
-        HRESULT hr = CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER, IID_IBaseFilter,
-                                      reinterpret_cast<void**>(out));
+    bool add_filter(const CLSID& clsid, const wchar_t* name, IBaseFilter** out, std::string* err, const char* what) {
+        HRESULT hr =
+            CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER, IID_IBaseFilter, reinterpret_cast<void**>(out));
         if (FAILED(hr)) return fail(err, std::string(what) + " fehlt (CoCreateInstance, " + hr_text(hr) + ")");
         hr = graph->AddFilter(*out, name);
         if (FAILED(hr)) return fail(err, std::string(what) + ": AddFilter " + hr_text(hr));
@@ -311,8 +310,8 @@ bool MoviePlayer::Impl::build(const std::string& path, const MovieOpenOptions& r
     finished = false;
     error.clear();
 
-    HRESULT hr = CoCreateInstance(CLSID_FilterGraph, nullptr, CLSCTX_INPROC_SERVER, IID_IGraphBuilder,
-                                  graph.put_void());
+    HRESULT hr =
+        CoCreateInstance(CLSID_FilterGraph, nullptr, CLSCTX_INPROC_SERVER, IID_IGraphBuilder, graph.put_void());
     if (FAILED(hr)) return fail(err, "DirectShow fehlt (Filter Graph, " + hr_text(hr) + ")");
 
     // Quelle: WM ASF Reader ausdrücklich (Windows 11 trägt .wmv nicht unter "Media Type\Extensions" ein),
@@ -336,7 +335,8 @@ bool MoviePlayer::Impl::build(const std::string& path, const MovieOpenOptions& r
     }
     if (!source) {
         hr = graph->AddSourceFilter(wpath.c_str(), L"Quelle", source.put());
-        if (FAILED(hr)) return fail(err, "kein Leser für " + path + " (Windows Media Format fehlt?, " + hr_text(hr) + ")");
+        if (FAILED(hr))
+            return fail(err, "kein Leser für " + path + " (Windows Media Format fehlt?, " + hr_text(hr) + ")");
     }
 
     // Ausgänge der Quelle nach Haupttyp.
@@ -368,7 +368,8 @@ bool MoviePlayer::Impl::build(const std::string& path, const MovieOpenOptions& r
 
     // Video: Sample Grabber (RGB32) und Null Renderer.
     Com<IBaseFilter> grabber_filter, null_filter;
-    if (!add_filter(dshow::kClsidSampleGrabber, L"Bildabgriff", grabber_filter.put(), err, "Sample Grabber (qedit.dll)"))
+    if (!add_filter(dshow::kClsidSampleGrabber, L"Bildabgriff", grabber_filter.put(), err,
+                    "Sample Grabber (qedit.dll)"))
         return false;
     hr = grabber_filter->QueryInterface(dshow::kIidSampleGrabber, grabber.put_void());
     if (FAILED(hr)) return fail(err, "ISampleGrabber fehlt (" + hr_text(hr) + ")");
@@ -509,13 +510,25 @@ bool MoviePlayer::open(const std::string& path, const MovieOpenOptions& opt, std
     return impl_->build(path, opt, error);
 }
 
-void MoviePlayer::close() { impl_->teardown(); }
-bool MoviePlayer::is_open() const { return impl_->open; }
-const MovieInfo& MoviePlayer::info() const { return impl_->info; }
-const std::string& MoviePlayer::error() const { return impl_->error; }
+void MoviePlayer::close() {
+    impl_->teardown();
+}
+bool MoviePlayer::is_open() const {
+    return impl_->open;
+}
+const MovieInfo& MoviePlayer::info() const {
+    return impl_->info;
+}
+const std::string& MoviePlayer::error() const {
+    return impl_->error;
+}
 
-bool MoviePlayer::play() { return impl_->open && SUCCEEDED(impl_->control->Run()); }
-bool MoviePlayer::pause() { return impl_->open && SUCCEEDED(impl_->control->Pause()); }
+bool MoviePlayer::play() {
+    return impl_->open && SUCCEEDED(impl_->control->Run());
+}
+bool MoviePlayer::pause() {
+    return impl_->open && SUCCEEDED(impl_->control->Pause());
+}
 
 bool MoviePlayer::seek(double seconds) {
     if (!impl_->open) return false;
@@ -621,8 +634,8 @@ bool directshow_available(std::string* why) {
     };
     for (const Probe& p : probes) {
         IUnknown* u = nullptr;
-        const HRESULT hr = CoCreateInstance(*p.clsid, nullptr, CLSCTX_INPROC_SERVER, IID_IUnknown,
-                                            reinterpret_cast<void**>(&u));
+        const HRESULT hr =
+            CoCreateInstance(*p.clsid, nullptr, CLSCTX_INPROC_SERVER, IID_IUnknown, reinterpret_cast<void**>(&u));
         if (FAILED(hr)) {
             if (why) *why = std::string(p.name) + " fehlt (" + hr_text(hr) + ")";
             return false;

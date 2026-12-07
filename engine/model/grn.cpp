@@ -18,7 +18,9 @@ struct Section {
     std::vector<Node> nodes;
 };
 
-[[noreturn]] void fail(const std::string& what) { throw std::runtime_error("GRN: " + what); }
+[[noreturn]] void fail(const std::string& what) {
+    throw std::runtime_error("GRN: " + what);
+}
 
 std::string hex_tag(uint32_t tag) {
     char buf[16];
@@ -45,9 +47,15 @@ uint32_t need_child(const std::vector<Node>& nodes, uint32_t i, uint32_t tag) {
     return c;
 }
 
-uint32_t u32_at(const ByteView& v, size_t off) { return v.read<uint32_t>(off); }
-float f32_at(const ByteView& v, size_t off) { return v.read<float>(off); }
-Vec3 vec3_at(const ByteView& v, size_t off) { return {f32_at(v, off), f32_at(v, off + 4), f32_at(v, off + 8)}; }
+uint32_t u32_at(const ByteView& v, size_t off) {
+    return v.read<uint32_t>(off);
+}
+float f32_at(const ByteView& v, size_t off) {
+    return v.read<float>(off);
+}
+Vec3 vec3_at(const ByteView& v, size_t off) {
+    return {f32_at(v, off), f32_at(v, off + 4), f32_at(v, off + 8)};
+}
 
 Section parse_section(ByteView file, uint32_t tag, uint32_t start, uint32_t end) {
     if (start > end || end > file.size || end - start < 16) fail("Sektion " + hex_tag(tag) + " außerhalb der Datei");
@@ -76,7 +84,8 @@ Section parse_section(ByteView file, uint32_t tag, uint32_t start, uint32_t end)
     std::vector<uint32_t> stack;
     for (uint32_t i = 0; i < n; ++i) {
         while (!stack.empty() && stack.back() <= i) stack.pop_back();
-        if (!stack.empty() && sec.nodes[i].end > stack.back()) fail("Sektion " + hex_tag(tag) + ": Teilbäume überlappen");
+        if (!stack.empty() && sec.nodes[i].end > stack.back())
+            fail("Sektion " + hex_tag(tag) + ": Teilbäume überlappen");
         stack.push_back(sec.nodes[i].end);
     }
     if (sec.nodes[n - 1].tag != kGrnEnd) fail("Sektion " + hex_tag(tag) + " ohne Abschluss CA5EFFFF");
@@ -86,9 +95,9 @@ Section parse_section(ByteView file, uint32_t tag, uint32_t start, uint32_t end)
 struct Parser {
     GrnFile& out;
     const std::vector<Node>& nodes;
-    std::vector<uint32_t> form_meshes;      // Formnetz -> Netznummer ab 1
+    std::vector<uint32_t> form_meshes;  // Formnetz -> Netznummer ab 1
     std::vector<std::vector<GrnBoneBinding>> form_bindings;
-    std::vector<uint32_t> bone_channels;    // Knochen -> Kanal ab 1
+    std::vector<uint32_t> bone_channels;  // Knochen -> Kanal ab 1
 
     const std::string& str(uint32_t i) const {
         if (i >= out.strings.size()) fail("Zeichenkette " + std::to_string(i) + " fehlt");
@@ -132,8 +141,10 @@ struct Parser {
                     const uint32_t v = child(nodes, vals, kGrnValue);
                     if (v == UINT32_MAX) return;
                     const std::string& value = str(u32_at(nodes[v].data, 4));
-                    if (key == "__ObjectName") obj.name = value;
-                    else if (key == "__FileName") obj.file_name = value;
+                    if (key == "__ObjectName")
+                        obj.name = value;
+                    else if (key == "__FileName")
+                        obj.file_name = value;
                 });
             });
             out.objects.push_back(obj);
@@ -227,8 +238,10 @@ struct Parser {
             if (vd != UINT32_MAX) {
                 const uint32_t vs = need_child(nodes, vd, kGrnVertexSet);
                 for_children(nodes, vs, [&](uint32_t a) {
-                    if (nodes[a].tag == kGrnPositions) mesh.positions = vec3_list(nodes[a].data, "Positionen");
-                    else if (nodes[a].tag == kGrnNormals) mesh.normals = vec3_list(nodes[a].data, "Normalen");
+                    if (nodes[a].tag == kGrnPositions)
+                        mesh.positions = vec3_list(nodes[a].data, "Positionen");
+                    else if (nodes[a].tag == kGrnNormals)
+                        mesh.normals = vec3_list(nodes[a].data, "Normalen");
                     else if (nodes[a].tag == kGrnTexCoordSets) {
                         for_children(nodes, a, [&](uint32_t t) {
                             if (nodes[t].tag != kGrnTexCoords) return;
@@ -315,7 +328,8 @@ struct Parser {
             const uint32_t tx = child(nodes, m, kGrnMaterialTexture);
             if (tx != UINT32_MAX) {
                 const uint32_t ref = u32_at(nodes[tx].data, 4);
-                if (ref == 0 || ref > out.textures.size()) fail("Material: Textur " + std::to_string(ref) + " außerhalb");
+                if (ref == 0 || ref > out.textures.size())
+                    fail("Material: Textur " + std::to_string(ref) + " außerhalb");
                 mat.texture = int(ref - 1);
             }
             const uint32_t col = child(nodes, m, kGrnMaterialColor);
@@ -338,9 +352,11 @@ struct Parser {
                 const uint32_t fm = u32_at(nodes[p].data, 0), mat = u32_at(nodes[p].data, 4);
                 if (fm >= form_meshes.size()) fail("Durchgang: Formnetz " + std::to_string(fm) + " außerhalb");
                 const uint32_t mesh = form_meshes[fm];
-                if (mesh == 0 || mesh > out.meshes.size()) fail("Formnetz: Netz " + std::to_string(mesh) + " außerhalb");
+                if (mesh == 0 || mesh > out.meshes.size())
+                    fail("Formnetz: Netz " + std::to_string(mesh) + " außerhalb");
                 pass.mesh = mesh - 1;
-                if (mat == 0 || mat > out.materials.size()) fail("Durchgang: Material " + std::to_string(mat) + " außerhalb");
+                if (mat == 0 || mat > out.materials.size())
+                    fail("Durchgang: Material " + std::to_string(mat) + " außerhalb");
                 pass.material = int(mat - 1);
                 // Zwei Quellen in fester Folge: Farbe, dann Texturkoordinaten (OpenSacred docs/02 §4.2).
                 const uint32_t src = need_child(nodes, p, kGrnPassSources);
@@ -438,7 +454,8 @@ struct Parser {
                     fail("Spur mit unbekannter Anordnung " + std::to_string(layout));
                 }
                 for (const GrnCurve* c : {&tr.translation, &tr.rotation, &tr.scale_shear})
-                    if (!c->times.empty() && c->times.back() > out.animation.duration) out.animation.duration = c->times.back();
+                    if (!c->times.empty() && c->times.back() > out.animation.duration)
+                        out.animation.duration = c->times.back();
                 out.animation.tracks.push_back(std::move(tr));
             });
         });
@@ -483,12 +500,14 @@ struct Parser {
         }
         for (const GrnPass& p : out.passes) {
             const GrnMesh& mesh = out.meshes[p.mesh];
-            const size_t ncolor = p.color.constant ? 0 : (p.color.set < mesh.tex_coord_sets.size()
-                                                              ? mesh.tex_coord_sets[p.color.set].size()
-                                                              : SIZE_MAX);
-            const size_t nuv = p.uv.constant ? 0 : (p.uv.set < mesh.tex_coord_sets.size()
-                                                        ? mesh.tex_coord_sets[p.uv.set].size()
-                                                        : SIZE_MAX);
+            const size_t ncolor =
+                p.color.constant
+                    ? 0
+                    : (p.color.set < mesh.tex_coord_sets.size() ? mesh.tex_coord_sets[p.color.set].size() : SIZE_MAX);
+            const size_t nuv =
+                p.uv.constant
+                    ? 0
+                    : (p.uv.set < mesh.tex_coord_sets.size() ? mesh.tex_coord_sets[p.uv.set].size() : SIZE_MAX);
             if (ncolor == SIZE_MAX || nuv == SIZE_MAX) fail("Durchgang: Koordinatensatz fehlt");
             for (const GrnPassTriangle& t : p.triangles) {
                 if (t.triangle >= mesh.triangles.size()) fail("Durchgang: Dreieck außerhalb");

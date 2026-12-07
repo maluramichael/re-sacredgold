@@ -38,10 +38,10 @@ class ItemTable;
 class RenderTarget;
 
 struct FigureDef {
-    uint32_t hero_class = 0;   // Kreatur- und Items.pak-Nummer der Klasse (1 Seraphim ... 9 Dämonin)
-    Vec3 position;             // Welt des Originals (X rechts, Y zur Kamera, Z oben)
+    uint32_t hero_class = 0;  // Kreatur- und Items.pak-Nummer der Klasse (1 Seraphim ... 9 Dämonin)
+    Vec3 position;            // Welt des Originals (X rechts, Y zur Kamera, Z oben)
     float turn_deg = 0;
-    RectF window;              // Trefferfenster in virtuellen Pixeln
+    RectF window;  // Trefferfenster in virtuellen Pixeln
     int motion_slot = 1;
     std::array<uint32_t, 8> items{};  // Item-Typen der Tabelle (+0x04..+0x20), 0 = leer
     // Gespeicherter Held (Charakterliste): die ganze Ausrüstung je Platz statt der acht Typen der Tabelle.
@@ -80,8 +80,7 @@ class HeroFigures {
 public:
     // Lädt die Modelle der Klassen (Items.pak-Satz der Klasse nennt das GRN) und ihre Standbewegung.
     // Fehlende Modelle werden übersprungen (Log).
-    HeroFigures(const ModelPak& models, TextureLookup& textures, const ItemTable& items,
-                std::vector<FigureDef> defs);
+    HeroFigures(const ModelPak& models, TextureLookup& textures, const ItemTable& items, std::vector<FigureDef> defs);
     ~HeroFigures();
     void load_pieces(const ItemTable& items);
 

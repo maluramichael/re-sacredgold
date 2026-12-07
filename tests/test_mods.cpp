@@ -66,8 +66,10 @@ void remove_tree(const std::string& dir) {
             const std::string n = fd.cFileName;
             if (n == "." || n == "..") continue;
             const std::string p = path_join(dir, n);
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) remove_tree(p);
-            else DeleteFileA(p.c_str());
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+                remove_tree(p);
+            else
+                DeleteFileA(p.c_str());
         } while (FindNextFileA(h, &fd));
         FindClose(h);
     }
@@ -112,7 +114,8 @@ std::vector<uint8_t> make_png(uint32_t w, uint32_t h, int depth, int ctype, bool
         uint32_t x0, y0, dx, dy;
     };
     const Pass none[1] = {{0, 0, 1, 1}};
-    const Pass adam[7] = {{0, 0, 8, 8}, {4, 0, 8, 8}, {0, 4, 4, 8}, {2, 0, 4, 4}, {0, 2, 2, 4}, {1, 0, 2, 2}, {0, 1, 1, 2}};
+    const Pass adam[7] = {{0, 0, 8, 8}, {4, 0, 8, 8}, {0, 4, 4, 8}, {2, 0, 4, 4},
+                          {0, 2, 2, 4}, {1, 0, 2, 2}, {0, 1, 1, 2}};
     const Pass* passes = interlace ? adam : none;
     std::vector<uint8_t> raw;
     for (int p = 0; p < (interlace ? 7 : 1); ++p) {
@@ -145,7 +148,12 @@ std::vector<uint8_t> make_png(uint32_t w, uint32_t h, int depth, int ctype, bool
             raw.insert(raw.end(), row.begin(), row.end());
         }
     }
-    std::vector<uint8_t> z = {0x78, 0x01, 0x01, uint8_t(raw.size()), uint8_t(raw.size() >> 8), uint8_t(~raw.size()),
+    std::vector<uint8_t> z = {0x78,
+                              0x01,
+                              0x01,
+                              uint8_t(raw.size()),
+                              uint8_t(raw.size() >> 8),
+                              uint8_t(~raw.size()),
                               uint8_t(~raw.size() >> 8)};
     z.insert(z.end(), raw.begin(), raw.end());
     uint32_t a = 1, b = 0;
@@ -171,9 +179,13 @@ std::vector<uint8_t> make_png(uint32_t w, uint32_t h, int depth, int ctype, bool
     return out;
 }
 
-bool same(const Image& a, const Image& b) { return a.width == b.width && a.height == b.height && a.pixels == b.pixels; }
+bool same(const Image& a, const Image& b) {
+    return a.width == b.width && a.height == b.height && a.pixels == b.pixels;
+}
 
-std::string repo_dir() { return path_join(exe_directory(), "..\\.."); }
+std::string repo_dir() {
+    return path_join(exe_directory(), "..\\..");
+}
 
 }  // namespace
 
@@ -235,18 +247,17 @@ SACRED_TEST(mods_image_png) {
 
     // Farbtabelle 2 Bit mit tRNS: Index 0 durchsichtig.
     const std::vector<uint8_t> plte = {255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30};
-    const std::vector<uint8_t> pal = make_png(5, 3, 2, 3, false, [](uint32_t x, uint32_t y) {
-        return std::vector<uint32_t>{(x + y) % 4};
-    }, plte, {0});
+    const std::vector<uint8_t> pal = make_png(
+        5, 3, 2, 3, false, [](uint32_t x, uint32_t y) { return std::vector<uint32_t>{(x + y) % 4}; }, plte, {0});
     const Image pi = decode_png({pal.data(), pal.size()});
     check(pi.width == 5 && pi.at(0, 0) == 0x00ff0000u && pi.at(1, 0) == 0xff00ff00u && pi.at(3, 0) == 0xff0a141eu &&
               pi.at(4, 2) == 0xff0000ffu,
           "PNG Farbtabelle 2 Bit mit tRNS");
 
     // Grau 16 Bit mit Farbschlüssel: Wert 1000 ist durchsichtig.
-    const std::vector<uint8_t> gray = make_png(3, 2, 16, 0, false, [](uint32_t x, uint32_t y) {
-        return std::vector<uint32_t>{x * 1000 + y * 30000};
-    }, {}, {0x03, 0xE8});
+    const std::vector<uint8_t> gray =
+        make_png(3, 2, 16, 0, false, [](uint32_t x, uint32_t y) { return std::vector<uint32_t>{x * 1000 + y * 30000}; },
+                 {}, {0x03, 0xE8});
     const Image gi = decode_png({gray.data(), gray.size()});
     check(gi.at(0, 0) == 0xff000000u && (gi.at(1, 0) >> 24) == 0 && gi.at(2, 1) == 0xff7d7d7du,
           "PNG Grau 16 Bit mit Farbschlüssel, auf 8 Bit gekürzt");
@@ -262,9 +273,8 @@ SACRED_TEST(mods_image_png) {
     check(ok, "PNG RGB mit Adam7-Zeilensprung");
 
     // Grau mit Alpha.
-    const std::vector<uint8_t> ga = make_png(2, 1, 8, 4, false, [](uint32_t x, uint32_t) {
-        return std::vector<uint32_t>{x ? 200u : 50u, x ? 255u : 0u};
-    });
+    const std::vector<uint8_t> ga = make_png(
+        2, 1, 8, 4, false, [](uint32_t x, uint32_t) { return std::vector<uint32_t>{x ? 200u : 50u, x ? 255u : 0u}; });
     const Image gai = decode_png({ga.data(), ga.size()});
     check(gai.at(0, 0) == 0x00323232u && gai.at(1, 0) == 0xffc8c8c8u, "PNG Grau mit Alpha");
 
@@ -293,13 +303,15 @@ SACRED_TEST(mods_formats) {
               compare_versions("1.0", "0.99") > 0 && compare_versions("0.15-beta", "0.15") == 0,
           "Versionsvergleich");
     const auto ini = parse_mod_ini("; Kommentar\n[mod]\nName = \"Mein Mod\"\nVERSION=1.2\nname=zweiter\n");
-    check(ini.at("name") == "Mein Mod" && ini.at("version") == "1.2", "mod.ini: Anführungszeichen, erster Treffer gilt");
+    check(ini.at("name") == "Mein Mod" && ini.at("version") == "1.2",
+          "mod.ini: Anführungszeichen, erster Treffer gilt");
     std::vector<std::string> errors;
     const auto texts = parse_mod_texts("\xEF\xBB\xBF# x\nUI_OK = Jawohl\n1043=Zeile\\nzwei\nkaputt\n", &errors);
-    check(texts.size() == 2 && texts[0].first == "UI_OK" && texts[0].second == "Jawohl" && texts[1].second == "Zeile\nzwei" &&
-              errors.size() == 1,
+    check(texts.size() == 2 && texts[0].first == "UI_OK" && texts[0].second == "Jawohl" &&
+              texts[1].second == "Zeile\nzwei" && errors.size() == 1,
           "Textdatei: BOM, Escapes, Fehlerzeile gemeldet");
-    const auto csv = parse_csv("# Kommentar\nid;name;damage_min_0\n7901;\"Schwert; scharf\";40\n\n7902;\"Sag \"\"hallo\"\"\";\n");
+    const auto csv =
+        parse_csv("# Kommentar\nid;name;damage_min_0\n7901;\"Schwert; scharf\";40\n\n7902;\"Sag \"\"hallo\"\"\";\n");
     check(csv.size() == 3 && csv[1][1] == "Schwert; scharf" && csv[2][1] == "Sag \"hallo\"" && csv[2][2].empty(),
           "CSV mit Semikolon, Anführungszeichen und leerer Zelle");
     int64_t v = 0;
@@ -315,11 +327,12 @@ SACRED_TEST(mods_formats) {
           "Weapon damage_min_0 liegt bei 0x9C");
     check(write_table_field(rec, f, "300", &err) && rec[0x9C] == 0x2C && rec[0x9D] == 1, "u16 geschrieben");
     check(!write_table_field(rec, f, "70000", &err), "u16 außerhalb des Bereichs abgelehnt");
-    check(resolve_table_field("Weapon", "I16@0x30", sizeof(rec), &f, &err) && f.offset == 0x30 && write_table_field(rec, f, "-2", &err) &&
-              rec[0x30] == 0xFE && rec[0x31] == 0xFF,
+    check(resolve_table_field("Weapon", "I16@0x30", sizeof(rec), &f, &err) && f.offset == 0x30 &&
+              write_table_field(rec, f, "-2", &err) && rec[0x30] == 0xFE && rec[0x31] == 0xFF,
           "Form <typ>@<offset>");
     check(!resolve_table_field("Weapon", "gibtsnicht", sizeof(rec), &f, &err), "unbekannte Spalte abgelehnt");
-    check(resolve_table_field("Creature", "damping_2_4", 86, &f, &err) && f.offset == 0x42 + 14, "Creature damping_2_4");
+    check(resolve_table_field("Creature", "damping_2_4", 86, &f, &err) && f.offset == 0x42 + 14,
+          "Creature damping_2_4");
     check(resolve_table_field("Items", "name", 128, &f, &err) && write_table_field(rec, f, "Neu", &err) &&
               std::memcmp(rec + 0x37, "Neu", 4) == 0,
           "Items name als Text");
@@ -332,7 +345,8 @@ SACRED_TEST(mods_load_order_and_conflicts) {
     const std::string game = path_join(base, "game"), mods = path_join(base, "mods");
     write_text(path_join(game, "bin\\Balance.bin"), "orig");
     const std::string a = path_join(mods, "mod_a"), b = path_join(mods, "mod_b"), c = path_join(mods, "mod_c");
-    write_text(path_join(a, "mod.ini"), "name=Mod A\nversion=1.0\nauthor=Tester\ndescription=Erster\nmin_engine=0.15\n");
+    write_text(path_join(a, "mod.ini"),
+               "name=Mod A\nversion=1.0\nauthor=Tester\ndescription=Erster\nmin_engine=0.15\n");
     write_text(path_join(b, "mod.ini"), "[mod]\nName=Mod B\nAutor=Jemand\n");
     write_text(path_join(c, "mod.ini"), "name=Mod C\nmin_engine=99.0\n");
     const Image img = test_image(4, 4);
@@ -359,15 +373,17 @@ SACRED_TEST(mods_load_order_and_conflicts) {
         check(m.mods()[0].version == "1.0" && m.mods()[0].author == "Tester" && m.mods()[0].description == "Erster" &&
                   m.mods()[1].author == "Jemand",
               "mod.ini: Version, Autor (auch deutsch \"Autor\"), Beschreibung");
-        check(m.skipped().size() == 3 && contains(m.skipped(), "fehlt: Ordner fehlt") && contains(m.skipped(), "braucht Engine 99.0") &&
-                  contains(m.skipped(), "doppelt"),
+        check(m.skipped().size() == 3 && contains(m.skipped(), "fehlt: Ordner fehlt") &&
+                  contains(m.skipped(), "braucht Engine 99.0") && contains(m.skipped(), "doppelt"),
               "übersprungen: fehlender Ordner, zu neue Mindestversion, doppelte Zeile");
         check(vfs.roots().size() == 3, "Wurzeln: zwei Mods und das Spielverzeichnis");
-        check(read_file(vfs.require("bin/Balance.bin")) == std::vector<uint8_t>{'a'}, "ganze Datei: oberster Mod gewinnt");
+        check(read_file(vfs.require("bin/Balance.bin")) == std::vector<uint8_t>{'a'},
+              "ganze Datei: oberster Mod gewinnt");
         const ModFile* foo = m.texture("FOO.TGA");
         check(foo && foo->mod == 0 && foo->path.find("FOO.png") != std::string::npos, "Textur FOO: Mod A gewinnt");
         check(m.texture("bar.tga") && m.texture("BAR.444"), "Textur nach Namen ohne Endung, Groß/klein egal");
-        check(m.texture("BAZ.TGA") && m.texture("BAZ.TGA")->path.find(".png") != std::string::npos, "PNG vor TGA im selben Mod");
+        check(m.texture("BAZ.TGA") && m.texture("BAZ.TGA")->path.find(".png") != std::string::npos,
+              "PNG vor TGA im selben Mod");
         check(m.texture("FEHLT.TGA") == nullptr, "fehlende Textur: kein Ersatz");
         bool mp3 = true;
         check(m.sound(12, &mp3) && !mp3 && m.model("HELD.GRN") && m.model("held"), "Ton und Modell gefunden");
@@ -377,7 +393,8 @@ SACRED_TEST(mods_load_order_and_conflicts) {
             if (e.key == "UI_OK") ok_text = e.text;
             if (e.key == "UI_CANCEL") cancel = e.text;
         }
-        check(t.size() == 3 && ok_text == "von A" && cancel == "Abbruch B", "Texte zusammengeführt, Mod A gewinnt bei UI_OK");
+        check(t.size() == 3 && ok_text == "von A" && cancel == "Abbruch B",
+              "Texte zusammengeführt, Mod A gewinnt bei UI_OK");
         const std::vector<ModTableRow> rows = m.table("Weapon");
         std::string dmin, dmax;
         for (const ModTableCell& cell : rows.empty() ? std::vector<ModTableCell>() : rows[0].cells) {
@@ -399,7 +416,8 @@ SACRED_TEST(mods_load_order_and_conflicts) {
     write_text(path_join(mods, "load_order.txt"), b + "\n");
     {
         Vfs vfs(game, mods);
-        check(vfs.mods().mods().size() == 1 && vfs.mods().mods()[0].name == "Mod B", "absoluter Pfad in load_order.txt");
+        check(vfs.mods().mods().size() == 1 && vfs.mods().mods()[0].name == "Mod B",
+              "absoluter Pfad in load_order.txt");
     }
     Vfs none(game, "");
     check(active_mods()->empty(), "Vfs ohne Mods setzt ein leeres ModSet");
@@ -431,8 +449,10 @@ SACRED_TEST_DATA(mods_archive_entries) {
             const std::string& n = mp.entry(i).name;
             const bool grn = n.size() > 4 && to_upper_ascii(n.substr(n.size() - 4)) == ".GRN";
             if (!grn) continue;
-            if (a < 0) a = int(i);
-            else if (n != mp.entry(uint32_t(a)).name) b = int(i);
+            if (a < 0)
+                a = int(i);
+            else if (n != mp.entry(uint32_t(a)).name)
+                b = int(i);
         }
         model0 = mp.entry(uint32_t(a)).name;
         model1 = mp.entry(uint32_t(b)).name;
@@ -450,16 +470,20 @@ SACRED_TEST_DATA(mods_archive_entries) {
     Vfs vfs(game_dir, mods);
     TextureArchive tex(vfs.require("PAK/texture.pak"));
     const int si = tex.find("UI_MAIN_SKY.TGA"), oi = tex.find("GUI_OPTION1.TGA");
-    check(si >= 0 && tex.replaced(uint32_t(si)) && same(tex.decode(uint32_t(si)), sky), "texture.pak: UI_MAIN_SKY durch PNG ersetzt");
-    check(oi >= 0 && tex.replaced(uint32_t(oi)) && tex.info(uint32_t(oi)).width == 8 && tex.info(uint32_t(oi)).height == 4 &&
-              tex.info(uint32_t(oi)).format == kTexArgb8888 && same(tex.decode(uint32_t(oi)), small),
+    check(si >= 0 && tex.replaced(uint32_t(si)) && same(tex.decode(uint32_t(si)), sky),
+          "texture.pak: UI_MAIN_SKY durch PNG ersetzt");
+    check(oi >= 0 && tex.replaced(uint32_t(oi)) && tex.info(uint32_t(oi)).width == 8 &&
+              tex.info(uint32_t(oi)).height == 4 && tex.info(uint32_t(oi)).format == kTexArgb8888 &&
+              same(tex.decode(uint32_t(oi)), small),
           "texture.pak: GUI_OPTION1 durch kleineres TGA ersetzt, info() nennt dessen Größe");
     const int other = tex.find("GUI_OPTION2.TGA");
-    check(other >= 0 && !tex.replaced(uint32_t(other)) && tex.decode(uint32_t(other)).width == 256, "andere Einträge unverändert");
+    check(other >= 0 && !tex.replaced(uint32_t(other)) && tex.decode(uint32_t(other)).width == 256,
+          "andere Einträge unverändert");
 
     ModelPak mp(vfs.require("PAK/models.pak"));
     const int mi = mp.find(model1);
-    check(mi >= 0 && mp.replaced(uint32_t(mi)) && mp.read_grn(uint32_t(mi)) == grn0, "models.pak: " + model1 + " ersetzt");
+    check(mi >= 0 && mp.replaced(uint32_t(mi)) && mp.read_grn(uint32_t(mi)) == grn0,
+          "models.pak: " + model1 + " ersetzt");
     const std::vector<uint8_t> g = mp.read_grn(uint32_t(mi));
     bool parsed = false;
     try {
@@ -473,7 +497,8 @@ SACRED_TEST_DATA(mods_archive_entries) {
     SoundPak sp(vfs.require("PAK/sound.pak"));
     check(sp.replaced(7015) && sp.kind(7015) == SoundKind::Wave, "sound.pak: 7015 ersetzt");
     const std::shared_ptr<SoundClip> clip = sp.decode(7015);
-    check(clip && clip->rate == 22050 && clip->frames() == pcm.size() && clip->samples[10] == pcm[10], "ersetzter Ton dekodiert");
+    check(clip && clip->rate == 22050 && clip->frames() == pcm.size() && clip->samples[10] == pcm[10],
+          "ersetzter Ton dekodiert");
     check(sp.kind(1) == SoundKind::Wave && !sp.ids().empty() && sp.ids()[0] == 1, "leerer Platz 1 bekommt einen Ton");
 
     Vfs none(game_dir, "");
@@ -487,11 +512,13 @@ SACRED_TEST_DATA(mods_text_and_tables) {
     const std::string mods = path_join(base, "mods"), mod = path_join(mods, "m");
     write_text(path_join(mods, "load_order.txt"), "m\n");
     write_text(path_join(mod, "text\\us.txt"),
-               "1043=Optionen (Mod)\nUI_MAINMENU_CAMPAIGN_SACRED=Kampagne mit \xC3\x9Cmlaut\nMOD_NEUER_TEXT=ganz neu\n0x7FFFFFF0=roh\n");
+               "1043=Optionen (Mod)\nUI_MAINMENU_CAMPAIGN_SACRED=Kampagne mit \xC3\x9Cmlaut\nMOD_NEUER_TEXT=ganz "
+               "neu\n0x7FFFFFF0=roh\n");
     write_text(path_join(mod, "text\\de.txt"), "1043=gilt nicht\n");
     write_text(path_join(mod, "tables\\Weapon.csv"),
                "id,damage_min_0,damage_max_0,name,u8@0x1e,unbekannt\n7901,40,48,Modklinge,,1\n99999,1\n");
-    write_text(path_join(mod, "tables\\Creature.csv"), "id;speed_walk;base_0\n" + std::string("CREATURE_ID") + ";333;77\n");
+    write_text(path_join(mod, "tables\\Creature.csv"),
+               "id;speed_walk;base_0\n" + std::string("CREATURE_ID") + ";333;77\n");
     write_text(path_join(mod, "tables\\Items.csv"), "id,hit_size,name\n7901,77,MODITEM\n");
 
     // Eine echte Kreaturkennung.
@@ -511,7 +538,8 @@ SACRED_TEST_DATA(mods_text_and_tables) {
     Vfs vfs(game_dir, mods);
     const GameData gd = GameData::load(vfs);
     check(gd.texts.text_by_number(1043) == "Optionen (Mod)", "Text 1043 (Menü Optionen) ersetzt");
-    check(gd.texts.text_by_name("UI_MAINMENU_CAMPAIGN_SACRED") == "Kampagne mit \xC3\x9Cmlaut", "Text nach Namen ersetzt, UTF-8 bleibt");
+    check(gd.texts.text_by_name("UI_MAINMENU_CAMPAIGN_SACRED") == "Kampagne mit \xC3\x9Cmlaut",
+          "Text nach Namen ersetzt, UTF-8 bleibt");
     check(gd.texts.text_by_name("MOD_NEUER_TEXT") == "ganz neu", "neuer Text angelegt");
     check(gd.texts.text(0x7FFFFFF0u) == "roh", "Text nach roher Kennung 0x...");
     check(gd.texts.text_by_name("UI_OK") == "OK" || !gd.texts.text_by_name("UI_OK").empty(), "andere Texte bleiben");
@@ -526,7 +554,8 @@ SACRED_TEST_DATA(mods_text_and_tables) {
     check(w && w->raw[0x9C] == 40, "Rohsatz passt zu den Feldern");
     const CreatureRecord* c = gd.creatures.find(cid);
     check(c && c->speed_walk == 333 && c->base[0] == 77 && walk != 333, "Creature.pak: Gehtempo und Stärke ersetzt");
-    check(gd.items[7901].hit_size() == 77 && gd.items[7901].name() == "MODITEM", "Items.pak 7901 nach Vererbung ersetzt");
+    check(gd.items[7901].hit_size() == 77 && gd.items[7901].name() == "MODITEM",
+          "Items.pak 7901 nach Vererbung ersetzt");
 
     Vfs plain(game_dir, "");
     const GameData orig = GameData::load(plain);
@@ -556,7 +585,8 @@ SACRED_TEST_DATA(mods_netscript) {
             ++same_count;
         } else {
             ++differ;
-            if (first_diff.empty()) first_diff = tree.vectoren().functions[i].name + (r.errors.empty() ? "" : ": " + r.errors[0]);
+            if (first_diff.empty())
+                first_diff = tree.vectoren().functions[i].name + (r.errors.empty() ? "" : ": " + r.errors[0]);
         }
     }
     std::printf("NetScript-Rundreise: %zu gleich, %zu übersprungen, %zu verschieden\n", same_count, skipped, differ);
@@ -569,11 +599,12 @@ SACRED_TEST_DATA(mods_netscript) {
     check(!assemble_record("GibtsNicht 01:\"X\"", rec, &err), "Fehler: unbekannter Typ");
     check(!assemble_record("IF 48:-1,\"X\" 01:\"Y\"", rec, &err), "Fehler: negativer Ausdruck vor weiterem Operanden");
     rec.clear();
-    check(assemble_record("DefPos 01:\"Ort\" 0B:10 0B:$\"Var\" 04:@\"Platz\" 04:(1,2,3)", rec, &err), "Positionen und Namen");
+    check(assemble_record("DefPos 01:\"Ort\" 0B:10 0B:$\"Var\" 04:@\"Platz\" 04:(1,2,3)", rec, &err),
+          "Positionen und Namen");
     Record parsed;
     decode_record({rec.data(), rec.size()}, 0, parsed);
-    check(parsed.operands.size() == 5 && parsed.operands[2].named && parsed.operands[2].s == "Var" && parsed.operands[3].named &&
-              parsed.operands[4].v[2] == 3 && !parsed.truncated && !parsed.error_tag,
+    check(parsed.operands.size() == 5 && parsed.operands[2].named && parsed.operands[2].s == "Var" &&
+              parsed.operands[3].named && parsed.operands[4].v[2] == 3 && !parsed.truncated && !parsed.error_tag,
           "Leser liest den übersetzten Datensatz zurück");
 
     // Mod: eine Funktion mit Quest ersetzen, eine neue anlegen; zweiter Mod streitet um die neue.
@@ -589,8 +620,9 @@ SACRED_TEST_DATA(mods_netscript) {
     const std::string mods = path_join(base, "mods");
     write_text(path_join(mods, "load_order.txt"), "oben\nunten\n");
     write_text(path_join(mods, "oben\\netscript\\bin\\NetScript\\a.nsa"),
-               "; Ersatz\nfunktion \"" + orig.name + "\"\n  SetVar 01:\"ModVar\" 0B:7\nende\n"
-               "funktion \"ModNeu\" region=3\n  IncVar 01:\"ModVar\" 0B:1\nende\n");
+               "; Ersatz\nfunktion \"" + orig.name +
+                   "\"\n  SetVar 01:\"ModVar\" 0B:7\nende\n"
+                   "funktion \"ModNeu\" region=3\n  IncVar 01:\"ModVar\" 0B:1\nende\n");
     write_text(path_join(mods, "unten\\netscript\\bin\\NetScript\\b.nsa"),
                "funktion \"ModNeu\"\n  SetVar 01:\"Verlierer\" 0B:1\nende\nfunktion \"Kaputt\"\n  SetVar 01:\n");
     Vfs vfs(game_dir, mods);
@@ -626,19 +658,22 @@ SACRED_TEST_DATA(mods_example) {
     check(m.mods().size() == 1 && m.conflicts().empty(), "Beispiel-Mod aktiv, ohne Konflikte");
     if (m.mods().empty()) return;
     const ModInfo& info = m.mods()[0];
-    check(info.has_ini && !info.name.empty() && !info.version.empty() && !info.author.empty() && !info.description.empty() &&
-              compare_versions(info.min_engine, kEngineVersion) <= 0,
+    check(info.has_ini && !info.name.empty() && !info.version.empty() && !info.author.empty() &&
+              !info.description.empty() && compare_versions(info.min_engine, kEngineVersion) <= 0,
           "mod.ini vollständig: " + info.name + " " + info.version);
     TextureArchive tex(vfs.require("PAK/texture.pak"));
     const int si = tex.find("UI_MAIN_SKY.TGA");
     const Image sky = si >= 0 ? tex.decode(uint32_t(si)) : Image();
-    check(si >= 0 && tex.replaced(uint32_t(si)) && sky.width == 1024 && sky.height == 256, "Himmel des Hauptmenüs ersetzt, 1024x256");
+    check(si >= 0 && tex.replaced(uint32_t(si)) && sky.width == 1024 && sky.height == 256,
+          "Himmel des Hauptmenüs ersetzt, 1024x256");
     const GameData gd = GameData::load(vfs);
     check(gd.texts.text_by_name("UI_MAINMENU_CAMPAIGN_SACRED") != "Ancaria Campaign" &&
               !gd.texts.text_by_name("UI_MAINMENU_CAMPAIGN_SACRED").empty(),
           "Menüeintrag ersetzt: " + gd.texts.text_by_name("UI_MAINMENU_CAMPAIGN_SACRED"));
     const WeaponRecord* w = gd.weapons.find(7901);
-    check(w && w->values.damage_min[0] > 21, "Klinge der Hast (7901) mit mehr Schaden: " +
-                                                 (w ? std::to_string(w->values.damage_min[0]) + "-" + std::to_string(w->values.damage_max[0]) : std::string("fehlt")));
+    check(w && w->values.damage_min[0] > 21,
+          "Klinge der Hast (7901) mit mehr Schaden: " +
+              (w ? std::to_string(w->values.damage_min[0]) + "-" + std::to_string(w->values.damage_max[0])
+                 : std::string("fehlt")));
     Vfs none(game_dir, "");
 }

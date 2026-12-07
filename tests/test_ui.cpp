@@ -17,8 +17,8 @@
 #include "check.h"
 #include "core/file.h"
 #include "core/image_file.h"
-#include "gfx/soft_renderer.h"
 #include "gamedata/gamedata.h"
+#include "gfx/soft_renderer.h"
 #include "ui/bmp.h"
 #include "ui/font.h"
 #include "ui/frontend.h"
@@ -100,7 +100,8 @@ bool has_event(const std::vector<FrontendEvent>& ev, FrontendEvent::Kind k) {
 }  // namespace
 
 SACRED_TEST(ui_glyph_like_original) {
-    // Sacred.exe 0x64BAE0: Weiß 15, Schwarz 0, sonst abgeschnittener Mittelwert der 4-Bit-Kanäle, mindestens 1 bei Summe > 1.
+    // Sacred.exe 0x64BAE0: Weiß 15, Schwarz 0, sonst abgeschnittener Mittelwert der 4-Bit-Kanäle, mindestens 1 bei
+    // Summe > 1.
     check(glyph_alpha4(0xffffffu) == 15 && glyph_alpha4(0) == 0, "Weiß 15, Schwarz 0");
     check(glyph_alpha4(0x808080u) == 8 && glyph_alpha4(0x101000u) == 1 && glyph_alpha4(0x100000u) == 0,
           "Mittelwert, Untergrenze 1 erst ab Summe 2");
@@ -121,7 +122,8 @@ SACRED_TEST(ui_menu_fx) {
     menu_fx_shift_base(0, &du, &dv);
     check(du == 0 && dv == 0, "t = 0: keine Verschiebung");
     menu_fx_shift_glow(100, &du, &dv);
-    check(std::fabs(du - std::sin(3.3)) < 1e-12 && std::fabs(dv - std::sin(5.8)) < 1e-12, "Schimmer: sin(0,033 t), sin(0,058 t)");
+    check(std::fabs(du - std::sin(3.3)) < 1e-12 && std::fabs(dv - std::sin(5.8)) < 1e-12,
+          "Schimmer: sin(0,033 t), sin(0,058 t)");
     Image tex(4, 4, 0xff000000u);
     tex.at(1, 2) = 0xffff8040u;
     check(sample_wrap(tex, 1.375, 2.625) == 0xffff8040u, "Texelmitte trifft genau, Wiederholung über 1 hinaus");
@@ -132,7 +134,8 @@ SACRED_TEST(ui_menu_fx) {
     mask.at(1, 0) = 0x80ffffffu;
     UiScale us;
     const Image layer = menu_fx_layer(mask, 0, 0, us, tex, 0, 0);
-    check(layer.at(0, 0) == 0 && (layer.at(1, 0) >> 24) == 0x80, "Alpha kommt aus der Maske, ungedeckte Pixel bleiben leer");
+    check(layer.at(0, 0) == 0 && (layer.at(1, 0) >> 24) == 0x80,
+          "Alpha kommt aus der Maske, ungedeckte Pixel bleiben leer");
 }
 
 SACRED_TEST(ui_loading_bar_fill) {
@@ -180,8 +183,8 @@ SACRED_TEST_DATA(ui_loading_bar_exe) {
 // die Engine zeichnet wie die Exe mit Times New Roman; dessen Pixel warten auf einen Lauf auf XP-Testrechner.
 SACRED_TEST_DATA(ui_startup_loading_vs_oracle) {
     const char* env = std::getenv("SACRED_ORACLE");
-    const std::string oracle = path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"),
-                                         "slice1a/p01-start-031.png");
+    const std::string oracle =
+        path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"), "slice1a/p01-start-031.png");
     check(file_exists(oracle), "Orakel-Bild vorhanden: " + oracle);
     const Image want = load_image_file(oracle);
     fonts_registered(game_dir);
@@ -211,18 +214,22 @@ SACRED_TEST_DATA(ui_startup_loading_vs_oracle) {
             int d = 0;
             for (int k = 0; k < 24; k += 8) d = (std::max)(d, std::abs(int((a >> k) & 0xff) - int((b >> k) & 0xff)));
             if (d <= 24) continue;
-            if (x >= 412 && x < 612 && y >= 700 && y < 735) ++text_bad;  // Schriftzug "Ready", mittig im Balken
-            else ++bad;
+            if (x >= 412 && x < 612 && y >= 700 && y < 735)
+                ++text_bad;  // Schriftzug "Ready", mittig im Balken
+            else
+                ++bad;
         }
-    check(bad == 0, "außerhalb des Schriftzugs gleich dem Orakel (" + std::to_string(bad) + " Pixel weichen ab, im "
-                        "Schriftzug " + std::to_string(text_bad) + ")");
+    check(bad == 0, "außerhalb des Schriftzugs gleich dem Orakel (" + std::to_string(bad) +
+                        " Pixel weichen ab, im "
+                        "Schriftzug " +
+                        std::to_string(text_bad) + ")");
 }
 
 SACRED_TEST_DATA(ui_newgame_loading_vs_oracle) {
     // Ladebild beim neuen Spiel gegen das Orakel (slice1a p05-laden-002: Schritt "Scripts", Füllung 754 Pixel).
     const char* env = std::getenv("SACRED_ORACLE");
-    const std::string oracle = path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"),
-                                         "slice1a/p05-laden-002.png");
+    const std::string oracle =
+        path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"), "slice1a/p05-laden-002.png");
     check(file_exists(oracle), "Orakel-Bild vorhanden: " + oracle);
     if (!file_exists(oracle)) return;
     const Image want = load_image_file(oracle);
@@ -252,8 +259,10 @@ SACRED_TEST_DATA(ui_newgame_loading_vs_oracle) {
             int d = 0;
             for (int k = 0; k < 24; k += 8) d = (std::max)(d, std::abs(int((a >> k) & 0xff) - int((b >> k) & 0xff)));
             if (d <= 24) continue;
-            if (x >= 412 && x < 612 && y >= 700 && y < 735) ++text_bad;  // Schriftzug im Balken
-            else ++bad;
+            if (x >= 412 && x < 612 && y >= 700 && y < 735)
+                ++text_bad;  // Schriftzug im Balken
+            else
+                ++bad;
         }
     check(bad == 0, "Ladebild des neuen Spiels außerhalb des Schriftzugs gleich dem Orakel (" + std::to_string(bad) +
                         " Pixel weichen ab, im Schriftzug " + std::to_string(text_bad) + ")");
@@ -263,8 +272,8 @@ SACRED_TEST_DATA(ui_hero_frame_vs_oracle) {
     // Rahmen der Tafel der Heldenwahl gegen das Orakel (slice1a p04, Seraphim gewählt, 1024 x 768): die Stücke
     // der Randstreifen liegen auf den Pixeln des Originals (Wasser dahinter bewegt sich, daher Anteil statt 0).
     const char* env = std::getenv("SACRED_ORACLE");
-    const std::string oracle = path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"),
-                                         "slice1a/p04-seraphim.png");
+    const std::string oracle =
+        path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"), "slice1a/p04-seraphim.png");
     check(file_exists(oracle), "Orakel-Bild vorhanden: " + oracle);
     if (!file_exists(oracle)) return;
     const Image want = load_image_file(oracle);
@@ -296,15 +305,18 @@ SACRED_TEST_DATA(ui_hero_frame_vs_oracle) {
         int x0, y0, x1, y1;
     };
     // Die Randstreifen mit den gespiegelten Stücken (rechts, unten) und ihre Gegenseiten.
-    const Strip strips[] = {{"links", 283, 560, 300, 720}, {"rechts", 725, 560, 742, 720},
-                            {"oben", 300, 538, 720, 556}, {"unten", 300, 725, 720, 750}};
+    const Strip strips[] = {{"links", 283, 560, 300, 720},
+                            {"rechts", 725, 560, 742, 720},
+                            {"oben", 300, 538, 720, 556},
+                            {"unten", 300, 725, 720, 750}};
     for (const Strip& s : strips) {
         int bad = 0, total = 0;
         for (int y = s.y0; y < s.y1; ++y)
             for (int x = s.x0; x < s.x1; ++x) {
                 const uint32_t a = got.at(x, y), b = want.at(x, y);
                 int d = 0;
-                for (int k = 0; k < 24; k += 8) d = (std::max)(d, std::abs(int((a >> k) & 0xff) - int((b >> k) & 0xff)));
+                for (int k = 0; k < 24; k += 8)
+                    d = (std::max)(d, std::abs(int((a >> k) & 0xff) - int((b >> k) & 0xff)));
                 ++total;
                 bad += d > 40 ? 1 : 0;
             }
@@ -315,7 +327,7 @@ SACRED_TEST_DATA(ui_hero_frame_vs_oracle) {
 
 SACRED_TEST_DATA(ui_bmp_loading) {
     // OpenSacred docs/02 §11: 1024x768, 24 Bit, Zeilen von unten.
-    const char* files[] = {"PAK/loading0.bmp", "PAK/loading1.bmp", "PAK/LoadingUW00.bmp",
+    const char* files[] = {"PAK/loading0.bmp",    "PAK/loading1.bmp", "PAK/LoadingUW00.bmp",
                            "PAK/LoadingUW01.bmp", "PAK/loadgame.bmp", "PAK/savegame.bmp"};
     for (const char* f : files) {
         const std::string p = path_join(game_dir, f);
@@ -338,12 +350,17 @@ SACRED_TEST_DATA(ui_bmp_loading) {
     b[1] = 'M';
     b[10] = 54;
     b[14] = 40;
-    b[18] = 2;                  // Breite 2
-    b[22] = 0xff; b[23] = 0xff; b[24] = 0xff; b[25] = 0xff;  // Höhe -1
+    b[18] = 2;  // Breite 2
+    b[22] = 0xff;
+    b[23] = 0xff;
+    b[24] = 0xff;
+    b[25] = 0xff;  // Höhe -1
     b[26] = 1;
     b[28] = 16;
-    b[54] = 0x00; b[55] = 0x7c;  // rot voll
-    b[56] = 0x1f; b[57] = 0x00;  // blau voll
+    b[54] = 0x00;
+    b[55] = 0x7c;  // rot voll
+    b[56] = 0x1f;
+    b[57] = 0x00;  // blau voll
     const Image t = decode_bmp(ByteView(b.data(), b.size()));
     check(t.width == 2 && t.height == 1 && t.pixels[0] == 0xffff0000u && t.pixels[1] == 0xff0000ffu,
           "BMP 16 Bit 5-5-5, Zeilen von oben");
@@ -372,7 +389,8 @@ SACRED_TEST_DATA(ui_font_textures) {
         for (uint32_t p : img.pixels) uniform = uniform && p == 0xffccccccu;
         placeholders += uniform ? 1 : 0;
     }
-    check(placeholders == 32, "FONT_TTF01..32 sind 32 einfarbige Platzhalter (0xFCCC): " + std::to_string(placeholders));
+    check(placeholders == 32,
+          "FONT_TTF01..32 sind 32 einfarbige Platzhalter (0xFCCC): " + std::to_string(placeholders));
     const Image s = tex.decode(uint32_t(sys));
     int opaque = 0, clear = 0;
     for (uint32_t p : s.pixels) {
@@ -393,8 +411,8 @@ SACRED_TEST_DATA(ui_fonts_raster) {
     GlyphFont& ant = cache.get(FontFace::Antiqua, 17);
     GlyphFont& car = cache.get(FontFace::Carolingia, 29);
     check(ant.face_found() && car.face_found(), "GDI findet AntiquaSSK und Carolingia");
-    check(ant.line_height() == 20, "AntiquaSSK 17 Pixel: tmHeight 20 wie das Original (" +
-                                       std::to_string(ant.line_height()) + ")");
+    check(ant.line_height() == 20,
+          "AntiquaSSK 17 Pixel: tmHeight 20 wie das Original (" + std::to_string(ant.line_height()) + ")");
     check(ant.space_width() == 5, "Leerzeichen tmHeight/4 = 5");
     const Glyph& a = ant.glyph('A');
     check(a.page >= 0 && a.src.w > 4 && a.src.h > 8 && a.advance > 6, "Glyphe A gerastert");
@@ -460,7 +478,7 @@ SACRED_TEST_DATA(ui_scale_clicks) {
         us.to_virtual(p.x, p.y, vx, vy);
         check(std::fabs(vx - 512) < 0.01f && std::fabs(vy - 383) < 0.01f, tag + ": Punkt hin und zurück");
         // Jeder Eintrag des Hauptmenüs, an seiner Mitte geklickt, löst seine eigene Wirkung aus.
-        const Screen expect[7] = {Screen::Hero, Screen::Hero, Screen::MpMenu, Screen::Options,
+        const Screen expect[7] = {Screen::Hero,  Screen::Hero,   Screen::MpMenu, Screen::Options,
                                   Screen::Saves, Screen::Extras, Screen::Main};
         bool all = true;
         std::string detail;
@@ -513,7 +531,8 @@ SACRED_TEST_DATA(ui_scale_clicks) {
         s.ui_scale = 1;
         fe.set_settings(s);
         const UiScale us = fe.ui_scale(3840, 2160);
-        check(std::fabs(us.scale - 1) < 1e-4f && std::fabs(us.off_x - 1408) < 0.5f, "Höchstfaktor 1 in 4K: mittig, 1:1");
+        check(std::fabs(us.scale - 1) < 1e-4f && std::fabs(us.off_x - 1408) < 0.5f,
+              "Höchstfaktor 1 in 4K: mittig, 1:1");
         click_virtual(fe, 3840, 2160, Frontend::menu_entry_rect(fe.menu_entries(Screen::Main)[3]));
         check(fe.screen() == Screen::Options, "4K mit Höchstfaktor 1: Optionen getroffen");
     }
@@ -530,7 +549,8 @@ SACRED_TEST_DATA(ui_menu_flow) {
     Frontend fe(Look::Sacred, cache, data);
     std::vector<FrontendEvent> ev = fe.take_events();
     bool music = false;
-    for (const FrontendEvent& e : ev) music = music || (e.kind == FrontendEvent::Kind::PlayMusic && e.name == "MUSIC_MENU");
+    for (const FrontendEvent& e : ev)
+        music = music || (e.kind == FrontendEvent::Kind::PlayMusic && e.name == "MUSIC_MENU");
     check(music && fe.screen() == Screen::Main, "Start im Hauptmenü mit Menümusik");
     {
         Frontend uw(Look::Underworld, cache, data);
@@ -566,24 +586,26 @@ SACRED_TEST_DATA(ui_menu_flow) {
     // Zeile 7 der Liste (2560x1080): Grundlinie bar.y + 46 + 22 * 7.
     const RectF bar = Frontend::options_resolution_bar();
     click_virtual(fe, W, H, RectF{bar.x, bar.y + 46 + 22 * 7 - 12, bar.w, 4});
-    check(fe.options_edit().width == 2560 && fe.options_edit().height == 1080, "Klappliste wählt 2560x1080 (" +
-          std::to_string(fe.options_edit().width) + "x" + std::to_string(fe.options_edit().height) + ")");
+    check(fe.options_edit().width == 2560 && fe.options_edit().height == 1080,
+          "Klappliste wählt 2560x1080 (" + std::to_string(fe.options_edit().width) + "x" +
+              std::to_string(fe.options_edit().height) + ")");
     click_virtual(fe, W, H, Frontend::options_ok_rect());
     ev = fe.take_events();
     bool applied = false;
     for (const FrontendEvent& e : ev)
         if (e.kind == FrontendEvent::Kind::ApplySettings && e.settings.width == 2560 && e.settings.vsync != vs)
             applied = true;
-    check(applied && fe.screen() == Screen::Main && fe.settings().width == 2560, "OK übernimmt und meldet die Einstellungen");
+    check(applied && fe.screen() == Screen::Main && fe.settings().width == 2560,
+          "OK übernimmt und meldet die Einstellungen");
     // Abbrechen verwirft.
     click_virtual(fe, W, H, Frontend::menu_entry_rect(fe.menu_entries(Screen::Main)[3]));
     click_virtual(fe, W, H, Frontend::options_display_rect());
     click_virtual(fe, W, H, Frontend::options_vsync_tick());
     click_virtual(fe, W, H, Frontend::options_cancel_rect());
     ev = fe.take_events();
-    check(fe.screen() == Screen::Main && !has_event(ev, FrontendEvent::Kind::ApplySettings) &&
-              fe.settings().vsync != vs,
-          "Abbrechen verwirft die Änderung");
+    check(
+        fe.screen() == Screen::Main && !has_event(ev, FrontendEvent::Kind::ApplySettings) && fe.settings().vsync != vs,
+        "Abbrechen verwirft die Änderung");
     // Extras -> Abspann -> Esc -> Extras -> Zurück.
     click_virtual(fe, W, H, Frontend::menu_entry_rect(fe.menu_entries(Screen::Main)[5]));
     check(fe.screen() == Screen::Extras, "Extras geöffnet");
@@ -638,8 +660,9 @@ SACRED_TEST(ui_settings_file) {
     s.renderer = "gdi";
     const UiSettings back = parse_settings(format_settings(s));
     check(back == s, "Einstellungen: schreiben und lesen ergibt dasselbe");
-    const UiSettings junk = parse_settings("# x\nresolution = 12x9\nwindow = fliegend\nvsync = 2\nui_scale = auto\n"
-                                           "music_volume = 101\nunbekannt = 1\nresolution=800x600\n");
+    const UiSettings junk = parse_settings(
+        "# x\nresolution = 12x9\nwindow = fliegend\nvsync = 2\nui_scale = auto\n"
+        "music_volume = 101\nunbekannt = 1\nresolution=800x600\n");
     check(junk.width == 800 && junk.height == 600 && junk.mode == WindowMode::Windowed && junk.vsync &&
               junk.ui_scale == 0 && junk.music_volume == 80,
           "kaputte Werte und unbekannte Schlüssel werden übergangen");
@@ -721,7 +744,8 @@ SACRED_TEST_DATA(ui_figures) {
                 ++counted;
                 gear = gear && t < gd.items.size() && !gd.items[t].name().empty();
             }
-    check(gear && counted == 29, "Schauausrüstung: 29 Item-Typen der Tabelle, jeder mit Modellnamen (" + std::to_string(counted) + ")");
+    check(gear && counted == 29,
+          "Schauausrüstung: 29 Item-Typen der Tabelle, jeder mit Modellnamen (" + std::to_string(counted) + ")");
     bool tmpl = true;
     for (const FigureDef& d : gold) {
         bool found = false;
@@ -751,21 +775,25 @@ SACRED_TEST_DATA(ui_background_tiles) {
     int fixed = 0;
     for (int y = 512; y < 768; ++y)
         for (int x = 768; x < 1024; ++x) fixed += (bg.at(x, y) >> 24) == 255 ? 1 : 0;
-    check(t12 == 347 && faint > 30000 && fixed > 39000,
-          "GUI_UW_OPTION12 (Satz 347) durchscheinend (" + std::to_string(faint) + "), nach der Korrektur deckend (" +
-              std::to_string(fixed) + ")");
+    check(t12 == 347 && faint > 30000 && fixed > 39000, "GUI_UW_OPTION12 (Satz 347) durchscheinend (" +
+                                                            std::to_string(faint) + "), nach der Korrektur deckend (" +
+                                                            std::to_string(fixed) + ")");
 }
 
 // Ganzzahliger UI-Maßstab rundet auf den nächsten Faktor, solange höchstens rund 10 % über den Bildschirm ragen.
 SACRED_TEST(ui_integer_scale_rounding) {
-    check(make_ui_scale(2560, 1440, 1024, 768, true, 0).scale == 2.0f, "2560x1440 ganzzahlig: Faktor 2 (1,875 gerundet)");
-    check(make_ui_scale(2518, 1416, 1024, 768, true, 0).scale == 2.0f, "2518x1416 ganzzahlig: Faktor 2 (1,84 gerundet)");
+    check(make_ui_scale(2560, 1440, 1024, 768, true, 0).scale == 2.0f,
+          "2560x1440 ganzzahlig: Faktor 2 (1,875 gerundet)");
+    check(make_ui_scale(2518, 1416, 1024, 768, true, 0).scale == 2.0f,
+          "2518x1416 ganzzahlig: Faktor 2 (1,84 gerundet)");
     check(std::fabs(make_ui_scale(1920, 1080, 1024, 768, true, 0).scale - 1.40625f) < 1e-4f,
           "1920x1080 ganzzahlig: 1,41 bleibt, weil Faktor 1 das Bild um 29 % verkleinern würde");
     check(std::fabs(make_ui_scale(1600, 1200, 1024, 768, true, 0).scale - 1.5625f) < 1e-4f,
           "1600x1200 ganzzahlig: 2 ragt 28 % über, 1 verkleinert um 36 %: 1,56 bleibt");
-    check(make_ui_scale(1280, 960, 1024, 768, true, 0).scale == 1.0f, "1280x960 ganzzahlig: Faktor 1 (1,25, nur 20 % kleiner)");
-    check(make_ui_scale(3840, 2160, 1024, 768, true, 0).scale == 3.0f, "3840x2160 ganzzahlig: Faktor 3 (2,81 gerundet)");
+    check(make_ui_scale(1280, 960, 1024, 768, true, 0).scale == 1.0f,
+          "1280x960 ganzzahlig: Faktor 1 (1,25, nur 20 % kleiner)");
+    check(make_ui_scale(3840, 2160, 1024, 768, true, 0).scale == 3.0f,
+          "3840x2160 ganzzahlig: Faktor 3 (2,81 gerundet)");
     check(std::fabs(make_ui_scale(2560, 1440, 1024, 768, false, 0).scale - 1.875f) < 1e-4f, "ohne ganzzahlig: 1,875");
 }
 
@@ -797,7 +825,8 @@ SACRED_TEST_DATA(ui_hero_name_edit) {
 }
 
 SACRED_TEST(ui_options_game_settings) {
-    // Optionsfenster des Originals: die Werte überstehen sacred.ini, Fremdwerte außerhalb der Grenzen werden übergangen.
+    // Optionsfenster des Originals: die Werte überstehen sacred.ini, Fremdwerte außerhalb der Grenzen werden
+    // übergangen.
     UiSettings a;
     a.opt.detail_level = 0;
     a.opt.map_alpha = 200;

@@ -6,8 +6,9 @@
 // Bauweise nach re-silver engine/game/shell_flow (eigenes Projekt).
 //
 // Abfolge im Original (docs/module-video.md, an der Exe belegt): beim Programmstart nur die Logos (MovieCue 13:
-// ASCARON, Verleger, OEM), danach das Ladebild mit den Schritten TypeManager bis Ready (docs/module-ui.md), das Intro (MovieCue 1) erst beim neuen Spiel, laut OpenSacred aus dem Startskript
-// (InfoPlayer Modus 23); der Unterwelt-Feldzug hat sein eigenes Intro (MovieCue 12, Modus 24).
+// ASCARON, Verleger, OEM), danach das Ladebild mit den Schritten TypeManager bis Ready (docs/module-ui.md), das Intro
+// (MovieCue 1) erst beim neuen Spiel, laut OpenSacred aus dem Startskript (InfoPlayer Modus 23); der Unterwelt-Feldzug
+// hat sein eigenes Intro (MovieCue 12, Modus 24).
 #include <string>
 #include <vector>
 
@@ -16,13 +17,13 @@
 namespace sacred::flow {
 
 enum class State {
-    Logos,      // Firmenlogos laufen
-    Startup,    // Ladebild des Programmstarts nach den Logos (initApp: TypeManager bis Ready, 0x816E4F bis 0x8170E2)
-    Menu,       // Hauptmenü, Untermenüs, Heldenwahl, Optionen (engine/ui Frontend)
-    Loading,    // Ladebildschirm, GameSession lädt in Schritten
-    Movie,      // Film im Spiel (Intro beim neuen Spiel, Kapitelfilme aus Skripten)
-    Playing,    // Spiel läuft
-    GameMenu,   // Esc im Spiel: Spiel angehalten, Menü darüber
+    Logos,     // Firmenlogos laufen
+    Startup,   // Ladebild des Programmstarts nach den Logos (initApp: TypeManager bis Ready, 0x816E4F bis 0x8170E2)
+    Menu,      // Hauptmenü, Untermenüs, Heldenwahl, Optionen (engine/ui Frontend)
+    Loading,   // Ladebildschirm, GameSession lädt in Schritten
+    Movie,     // Film im Spiel (Intro beim neuen Spiel, Kapitelfilme aus Skripten)
+    Playing,   // Spiel läuft
+    GameMenu,  // Esc im Spiel: Spiel angehalten, Menü darüber
     Quit,
 };
 const char* state_name(State s);
@@ -45,24 +46,25 @@ struct FlowRequest {
 class SessionFlow {
 public:
     State state() const { return state_; }
-    bool in_game() const { return state_ == State::Playing || state_ == State::GameMenu ||
-                                  (state_ == State::Movie && have_game_); }
+    bool in_game() const {
+        return state_ == State::Playing || state_ == State::GameMenu || (state_ == State::Movie && have_game_);
+    }
     // Spielzeit läuft nur in Playing.
     bool game_running() const { return state_ == State::Playing; }
     std::vector<FlowRequest> take_requests();
 
     // Ereignisse
-    void start(bool logos);                     // Programmstart: Logos oder gleich das Menü
-    void movies_finished();                     // Film(e) zu Ende oder übersprungen; nach den Logos: Startup
-    void startup_done();                        // Ladebild des Programmstarts fertig: Hauptmenü
-    void start_game(const game::HeroChoice& h); // Heldenwahl: Spiel starten
+    void start(bool logos);                      // Programmstart: Logos oder gleich das Menü
+    void movies_finished();                      // Film(e) zu Ende oder übersprungen; nach den Logos: Startup
+    void startup_done();                         // Ladebild des Programmstarts fertig: Hauptmenü
+    void start_game(const game::HeroChoice& h);  // Heldenwahl: Spiel starten
     // Laden fertig. cues: Filme, die das Startskript verlangt hat (InfoPlayer); leer: das Intro des Feldzugs.
     void loading_done(const std::vector<int>& cues, bool play_intro = true);
-    void loading_failed();                      // zurück ins Hauptmenü
-    void escape();                              // Esc: Spiel <-> Esc-Menü
-    void resume();                              // Esc-Menü: weiter
-    void main_menu();                           // Esc-Menü: zurück zum Hauptmenü
-    void quit();                                // beenden
+    void loading_failed();                           // zurück ins Hauptmenü
+    void escape();                                   // Esc: Spiel <-> Esc-Menü
+    void resume();                                   // Esc-Menü: weiter
+    void main_menu();                                // Esc-Menü: zurück zum Hauptmenü
+    void quit();                                     // beenden
     void game_movies(const std::vector<int>& cues);  // Playing: Filme aus Skripten; Menu: Filme der Extras
 
     const game::HeroChoice& hero() const { return hero_; }

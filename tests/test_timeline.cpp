@@ -1,8 +1,8 @@
 // Eine Zeitquelle, eine Stelle für Sprünge (re-playbook HANDBUCH.md Abschnitt 28, Karte 3475): der Ablauf
 // (flow::SessionFlow), die Bildzeit (flow::frame_dt) und der Ton (flow::Soundtrack) wie in app/game_shell.cpp, ohne
-// Gerät (Spieldaten braucht nur der letzte Fall, die Sektormusik). Das Ton-Doppel läuft nach seiner eigenen Uhr wie die Tonkarte und meldet, was an welcher
-// Stelle steht. Fünf Pflichtfälle: Ton und Bild an derselben Stelle nach dem Überspringen, nach dem Laden, nach einem
-// Szenenwechsel, bei 50 und 60 Hz und im Zeitraffer.
+// Gerät (Spieldaten braucht nur der letzte Fall, die Sektormusik). Das Ton-Doppel läuft nach seiner eigenen Uhr wie die
+// Tonkarte und meldet, was an welcher Stelle steht. Fünf Pflichtfälle: Ton und Bild an derselben Stelle nach dem
+// Überspringen, nach dem Laden, nach einem Szenenwechsel, bei 50 und 60 Hz und im Zeitraffer.
 #include <cmath>
 #include <map>
 #include <string>
@@ -134,7 +134,9 @@ struct Stage {
     }
 };
 
-bool close_to(double a, double b, double tolerance = 1e-6) { return std::fabs(a - b) <= tolerance; }
+bool close_to(double a, double b, double tolerance = 1e-6) {
+    return std::fabs(a - b) <= tolerance;
+}
 
 }  // namespace
 
@@ -153,7 +155,7 @@ SACRED_TEST(timeline_area_music) {
     check(s.out.heard() == "ATMO_WOOD", "vor 180 s kein Wechsel");
     s.run(0.2);
     check(s.out.heard() == "ATMO_WOOD MUSIC_WOOD01" && !s.sound.ambient_phase(), "nach 180 s Blende auf die Musik");
-    s.run(3.4);  // 3,5 s nach dem Wechsel
+    s.run(3.4);                     // 3,5 s nach dem Wechsel
     const double top = 0.8 * 0.85;  // Regler der Musik mal Faktor von MUSIC_WOOD01
     check(close_to(s.out.volume("ATMO_WOOD"), 0.25, 0.005) && close_to(s.out.volume("MUSIC_WOOD01"), top / 2, 0.005),
           "Blende linear, beide halb");
@@ -208,7 +210,8 @@ SACRED_TEST(timeline_script_music) {
     s.run(8);
     s.at = kDesert;
     s.run(0.05);
-    check(s.out.heard() == "MUSIC_FIGHT01", "unter Skriptsteuerung bleibt das Stück des Skripts, auch beim Sektorwechsel");
+    check(s.out.heard() == "MUSIC_FIGHT01",
+          "unter Skriptsteuerung bleibt das Stück des Skripts, auch beim Sektorwechsel");
     s.at = kChapel;
     s.run(0.05);
     s.sound.request(release);
@@ -362,8 +365,10 @@ SACRED_TEST_DATA(timeline_sector_music_data) {
         ++kinds[k.music];
         if (!music_name(k.music)) ++unknown;
         const uint32_t loop = flow::ambient_loop(k.music, k.nature);
-        if (!loop) ++no_loop;
-        else if (!music_name(loop)) ++no_file;
+        if (!loop)
+            ++no_loop;
+        else if (!music_name(loop))
+            ++no_file;
     }
     check(unknown == 1 && kinds[0xFFFFFFFFu] == 1, "unbekannt ist nur der eine Sektor mit 0xFFFFFFFF");
     check(no_file == 0, "jede Atmosphäre steht in der Musiktabelle");

@@ -15,7 +15,9 @@ const int kJewelCats[] = {7, 8, 9, 15, 16, 20, 29, 30, 31};
 constexpr int kWeaponCat = 5;
 constexpr int kRuneCat = 28;
 
-int category_of(const GameData& g, uint32_t type) { return type < g.items.size() ? int(g.items[type].category()) : 0; }
+int category_of(const GameData& g, uint32_t type) {
+    return type < g.items.size() ? int(g.items[type].category()) : 0;
+}
 
 uint32_t pick_candidate(const rules::LootTables& t, rules::Random& r, int category, int level) {
     const auto& list = t.candidates(category);
@@ -38,22 +40,33 @@ int roll_run_category(rules::Random& r, const SpawnItemBalance& b) {
 
 }  // namespace
 
-bool is_gold_type(uint32_t type) { return type >= 5132 && type <= 5135; }
+bool is_gold_type(uint32_t type) {
+    return type >= 5132 && type <= 5135;
+}
 
 void read_fill_record(const script::Record& rec, rules::Random& r, FillOrder& o) {
     for (const script::Operand& op : rec.operands) {
         switch (op.tag) {
-        case 0x02: o.types.push_back(uint32_t(op.v[0])); break;
-        case 0x53: {
-            const int v = op.v[0];
-            o.has_value = true;
-            o.value = v + r.roll(0, v / 10 + 1);
-            break;
-        }
-        case 0x57: o.random_items += op.v[0]; break;
-        case 0x86: o.books += op.v[0]; break;
-        case 0x9E: o.key15 = true; break;
-        default: break;
+            case 0x02:
+                o.types.push_back(uint32_t(op.v[0]));
+                break;
+            case 0x53: {
+                const int v = op.v[0];
+                o.has_value = true;
+                o.value = v + r.roll(0, v / 10 + 1);
+                break;
+            }
+            case 0x57:
+                o.random_items += op.v[0];
+                break;
+            case 0x86:
+                o.books += op.v[0];
+                break;
+            case 0x9E:
+                o.key15 = true;
+                break;
+            default:
+                break;
         }
     }
 }

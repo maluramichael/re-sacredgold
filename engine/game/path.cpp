@@ -29,7 +29,9 @@ bool step_to(Terrain& t, const CellPos& from, int nx, int ny, CellPos& out) {
     return true;
 }
 
-int sign(int v) { return v > 0 ? 1 : (v < 0 ? -1 : 0); }
+int sign(int v) {
+    return v > 0 ? 1 : (v < 0 ? -1 : 0);
+}
 
 int octile(int dx, int dy) {
     dx = std::abs(dx);
@@ -124,9 +126,8 @@ bool exe_search(Terrain& t, const CellPos& start, const CellPos& goal, int targe
             link[size_t(e.idx)] = e.from;
             ++r.reached;
             const CellPos c = pos(e.idx);
-            if (c.floor == target_floor &&
-                ((c.x == goal.x && c.y == goal.y) ||
-                 (near_end && std::abs(c.x - goal.x) <= 1 && std::abs(c.y - goal.y) <= 1))) {
+            if (c.floor == target_floor && ((c.x == goal.x && c.y == goal.y) ||
+                                            (near_end && std::abs(c.x - goal.x) <= 1 && std::abs(c.y - goal.y) <= 1))) {
                 end = e.idx;
                 r.cost = g;
                 break;
@@ -140,8 +141,7 @@ bool exe_search(Terrain& t, const CellPos& start, const CellPos& goal, int targe
                 } else {
                     if (!step_to(t, c, nx, ny, n)) continue;
                     if (n.floor != c.floor &&
-                        (n.floor == start.floor ||
-                         std::abs(n.floor - target_floor) > std::abs(c.floor - target_floor)))
+                        (n.floor == start.floor || std::abs(n.floor - target_floor) > std::abs(c.floor - target_floor)))
                         continue;
                 }
                 const int ni = index(n.x, n.y, n.floor);
@@ -186,8 +186,8 @@ bool exe_search(Terrain& t, const CellPos& start, const CellPos& goal, int targe
 
 // 0x4FABE0 nach der Linie: erst das Ziel (0x4F8560), ohne Weg die Linie bis 14 Zellen und die Suche zur letzten
 // Zelle, die passierte (0x4FB44A).
-void exe_find(Terrain& t, const CellPos& start, const CellPos& goal, const CellPos& goal_in,
-              const PathOptions& opt, Path& p) {
+void exe_find(Terrain& t, const CellPos& start, const CellPos& goal, const CellPos& goal_in, const PathOptions& opt,
+              Path& p) {
     const int tf = goal.floor < 0 ? start.floor : goal.floor;
     const bool enterable = t.walkable(goal.x, goal.y, tf);
     ExeResult r;
@@ -254,8 +254,7 @@ bool straight_line(Terrain& t, const CellPos& start, const CellPos& goal, std::v
             if (carry) nx += sx;
         }
         // Schrägschritt: auch die beiden Zellen an der Ecke (docs/re/movement.md "The way", #981).
-        if (nx != cur.x && ny != cur.y &&
-            (!t.walkable(nx, cur.y, cur.floor) || !t.walkable(cur.x, ny, cur.floor)))
+        if (nx != cur.x && ny != cur.y && (!t.walkable(nx, cur.y, cur.floor) || !t.walkable(cur.x, ny, cur.floor)))
             return false;
         CellPos next;
         if (!step_to(t, cur, nx, ny, next)) return false;
@@ -274,8 +273,8 @@ Path find_path(Terrain& t, const CellPos& start, const CellPos& goal_in, const P
     if ((std::max)(std::abs(gdx), std::abs(gdy)) > opt.far_limit) {
         const int d = int(std::lround(std::sqrt(double(gdx) * gdx + double(gdy) * gdy))) + 1;
         // Die Quelle schreibt ⌊span * k / d⌋; die Messung #1344 ("Probed": Schritt (+19, -18) bei span (750, -698),
-        // d 1026, k 27) ergibt -18 und nicht -19: im Original-Modus (exe_search) gilt vermutet die Ganzzahldivision, die
-        // gegen null abschneidet. Sonst bleibt es beim Abrunden.
+        // d 1026, k 27) ergibt -18 und nicht -19: im Original-Modus (exe_search) gilt vermutet die Ganzzahldivision,
+        // die gegen null abschneidet. Sonst bleibt es beim Abrunden.
         auto along = [&](int span, int k) {
             const double v = double(span) * k / d;
             return int(opt.exe_search ? v : std::floor(v));

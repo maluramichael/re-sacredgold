@@ -41,8 +41,10 @@ void draw_gallery(Image& screen, const TextureArchive& tex, int start, int tile,
             const Image& img = it->second;
             if (img.empty()) continue;
             int w = tile, h = tile;  // Seitenverhältnis halten
-            if (img.width > img.height) h = tile * img.height / img.width;
-            else w = tile * img.width / img.height;
+            if (img.width > img.height)
+                h = tile * img.height / img.width;
+            else
+                w = tile * img.width / img.height;
             blit_scaled_alpha(screen, img, x + (tile - w) / 2, y + (tile - h) / 2, w, h);
         }
     }
@@ -59,7 +61,8 @@ int preview_textures(const Options& opt, const Vfs& vfs) {
     int drawn = -1;
     bool prev_next = false, prev_back = false;
     return run_image_view(opt, "Sacred Gold (re-sacredgold): Texturen", [&](Image& screen, Window& window, double) {
-        const int page = (std::max)(1, (screen.width - 4) / (tile + 4)) * (std::max)(1, (screen.height - 4) / (tile + 4));
+        const int page =
+            (std::max)(1, (screen.width - 4) / (tile + 4)) * (std::max)(1, (screen.height - 4) / (tile + 4));
         const bool next = window.key_down(VK_NEXT), back = window.key_down(VK_PRIOR);
         if (next && !prev_next) start = (std::min)(int(tex.count()) - 1, start + page);
         if (back && !prev_back) start = (std::max)(0, start - page);

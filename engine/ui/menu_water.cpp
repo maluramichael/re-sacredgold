@@ -14,8 +14,12 @@ constexpr float kDegToRad = 3.14159265f / 180.0f;
 struct V3 {
     float x, y, z;
 };
-V3 sub(V3 a, V3 b) { return {a.x - b.x, a.y - b.y, a.z - b.z}; }
-float dot3(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+V3 sub(V3 a, V3 b) {
+    return {a.x - b.x, a.y - b.y, a.z - b.z};
+}
+float dot3(V3 a, V3 b) {
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
 V3 norm3(V3 a) {
     const float l = std::sqrt(dot3(a, a));
     return l > 0 ? V3{a.x / l, a.y / l, a.z / l} : V3{0, 1, 0};
@@ -23,8 +27,12 @@ V3 norm3(V3 a) {
 
 }  // namespace
 
-WaterCamera water_camera_main() { return WaterCamera{45.0f, 1.43f, 77.5f, 14.4f}; }
-WaterCamera water_camera_choice() { return WaterCamera{69.7f, 1.63f, 47.9f, 12.4f}; }
+WaterCamera water_camera_main() {
+    return WaterCamera{45.0f, 1.43f, 77.5f, 14.4f};
+}
+WaterCamera water_camera_choice() {
+    return WaterCamera{69.7f, 1.63f, 47.9f, 12.4f};
+}
 
 MenuWater::MenuWater(uint32_t seed) : h_(size_t(N) * N, 0.0f), v_(size_t(N) * N, 0.0f), rng_(seed ? seed : 1) {}
 
@@ -172,8 +180,8 @@ void MenuWater::draw(Ui& ui, TextureId bed, TextureId ref) const {
         }
     std::vector<Vertex> tris;
     tris.reserve(size_t(N - 1) * (N - 1) * 6);
-    auto quad = [&](const float* xs, const float* ys, const float* us_, const float* vs_, const uint32_t* cols,
-                    int rr, int c) {
+    auto quad = [&](const float* xs, const float* ys, const float* us_, const float* vs_, const uint32_t* cols, int rr,
+                    int c) {
         const size_t i00 = size_t(rr) * N + size_t(c), i01 = i00 + 1, i10 = i00 + N, i11 = i10 + 1;
         const size_t idx[6] = {i00, i01, i11, i00, i11, i10};
         for (size_t k : idx) {

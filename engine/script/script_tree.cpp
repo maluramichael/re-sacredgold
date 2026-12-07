@@ -84,7 +84,8 @@ void apply_mod_scripts(ScriptTree& t, const std::string& dir) {
             log_line("Mod \"%s\": %s", mod_name.c_str(), e.what());
             continue;
         }
-        for (const std::string& e : r.errors) log_line("Mod \"%s\": %s: %s", mod_name.c_str(), file.path.c_str(), e.c_str());
+        for (const std::string& e : r.errors)
+            log_line("Mod \"%s\": %s: %s", mod_name.c_str(), file.path.c_str(), e.c_str());
         for (const AsmFunction& f : r.functions) {
             if (!f.ok) {
                 log_line("Mod \"%s\": Funktion \"%s\" hat Fehler und bleibt weg", mod_name.c_str(), f.name.c_str());
@@ -105,8 +106,10 @@ void apply_mod_scripts(ScriptTree& t, const std::string& dir) {
                 }
             if (!known) {
                 owner.emplace_back(key, file.mod);
-                if (was) ++replaced_count;
-                else ++added;
+                if (was)
+                    ++replaced_count;
+                else
+                    ++added;
             }
         }
     }

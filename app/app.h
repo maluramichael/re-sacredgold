@@ -11,8 +11,8 @@ struct Image;
 class Window;
 
 struct Options {
-    std::string data_dir;  // Spielverzeichnis (PAK/, World/, bin/); leer: neben der Exe oder .local/game
-    std::string mods_dir;  // Ordner mit load_order.txt; leer: "mods" neben der Exe
+    std::string data_dir;              // Spielverzeichnis (PAK/, World/, bin/); leer: neben der Exe oder .local/game
+    std::string mods_dir;              // Ordner mit load_order.txt; leer: "mods" neben der Exe
     std::string preview = "textures";  // -preview <name>, siehe preview.h
     int width = 1280, height = 720;
     double quit_after = 0;  // 0 = nie

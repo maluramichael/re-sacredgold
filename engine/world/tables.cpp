@@ -107,6 +107,8 @@ ItemTypes::ItemTypes(const std::string& path) {
     }
 }
 
-const StaticItemType& ItemTypes::type(uint32_t i) const { return i < types_.size() ? types_[i] : empty_; }
+const StaticItemType& ItemTypes::type(uint32_t i) const {
+    return i < types_.size() ? types_[i] : empty_;
+}
 
 }  // namespace sacred

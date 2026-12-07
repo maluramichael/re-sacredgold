@@ -79,8 +79,8 @@ TextureId upload(Renderer& r, TextureId& id, const Image& img, int& w, int& h) {
 
 }  // namespace
 
-bool MenuFx::draw(Ui& ui, int key, const std::string& text, const TextStyle& st, float vx, float vbaseline,
-                  double t, float glow, float alpha) {
+bool MenuFx::draw(Ui& ui, int key, const std::string& text, const TextStyle& st, float vx, float vbaseline, double t,
+                  float glow, float alpha) {
     Renderer* r = ui.renderer();
     if (!r || !ready()) return false;
     const UiScale& us = ui.scale();
@@ -124,14 +124,16 @@ bool MenuFx::draw(Ui& ui, int key, const std::string& text, const TextStyle& st,
         std::vector<uint32_t> acc(size_t(sum.width) * size_t(sum.height) * 3, 0);
         for (int dy : kOff)
             for (int dx : kOff) {
-                const int sx = int(std::floor(float(dx) * us.scale + 0.5f)), sy = int(std::floor(float(dy) * us.scale + 0.5f));
+                const int sx = int(std::floor(float(dx) * us.scale + 0.5f)),
+                          sy = int(std::floor(float(dy) * us.scale + 0.5f));
                 const Image layer = menu_fx_layer(mask, ox + sx, oy + sy, us, glow2_, gu, gv);
                 for (int y = 0; y < layer.height; ++y)
                     for (int x = 0; x < layer.width; ++x) {
                         const uint32_t c = layer.at(x, y), al = (c >> 24) * a8 / 255;
                         if (!al) continue;
                         uint32_t* d = &acc[(size_t(y + m + sy) * size_t(sum.width) + size_t(x + m + sx)) * 3];
-                        for (int k = 0; k < 3; ++k) d[k] += ((c >> (16 - 8 * k)) & 0xff) * uint32_t(gray) / 255 * al / 255;
+                        for (int k = 0; k < 3; ++k)
+                            d[k] += ((c >> (16 - 8 * k)) & 0xff) * uint32_t(gray) / 255 * al / 255;
                     }
             }
         for (size_t i = 0; i < sum.pixels.size(); ++i) {

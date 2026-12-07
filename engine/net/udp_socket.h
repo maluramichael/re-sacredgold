@@ -21,8 +21,8 @@ struct NetAddress {
     bool operator==(const NetAddress& o) const { return ip == o.ip && port == o.port; }
     bool operator!=(const NetAddress& o) const { return !(*this == o); }
     bool operator<(const NetAddress& o) const { return ip != o.ip ? ip < o.ip : port < o.port; }
-    std::string to_string() const;      // "a.b.c.d:port"
-    std::string ip_string() const;      // "a.b.c.d"
+    std::string to_string() const;  // "a.b.c.d:port"
+    std::string ip_string() const;  // "a.b.c.d"
 };
 
 inline NetAddress make_address(uint8_t a, uint8_t b, uint8_t c, uint8_t d, uint16_t port) {

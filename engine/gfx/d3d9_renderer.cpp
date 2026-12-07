@@ -50,15 +50,24 @@ void release(T*& p) {
 
 const char* hr_name(HRESULT hr) {
     switch (hr) {
-    case D3D_OK: return "D3D_OK";
-    case D3DERR_DEVICELOST: return "D3DERR_DEVICELOST";
-    case D3DERR_DEVICENOTRESET: return "D3DERR_DEVICENOTRESET";
-    case D3DERR_INVALIDCALL: return "D3DERR_INVALIDCALL";
-    case D3DERR_NOTAVAILABLE: return "D3DERR_NOTAVAILABLE";
-    case D3DERR_OUTOFVIDEOMEMORY: return "D3DERR_OUTOFVIDEOMEMORY";
-    case D3DERR_DRIVERINTERNALERROR: return "D3DERR_DRIVERINTERNALERROR";
-    case E_OUTOFMEMORY: return "E_OUTOFMEMORY";
-    default: return "unbekannt";
+        case D3D_OK:
+            return "D3D_OK";
+        case D3DERR_DEVICELOST:
+            return "D3DERR_DEVICELOST";
+        case D3DERR_DEVICENOTRESET:
+            return "D3DERR_DEVICENOTRESET";
+        case D3DERR_INVALIDCALL:
+            return "D3DERR_INVALIDCALL";
+        case D3DERR_NOTAVAILABLE:
+            return "D3DERR_NOTAVAILABLE";
+        case D3DERR_OUTOFVIDEOMEMORY:
+            return "D3DERR_OUTOFVIDEOMEMORY";
+        case D3DERR_DRIVERINTERNALERROR:
+            return "D3DERR_DRIVERINTERNALERROR";
+        case E_OUTOFMEMORY:
+            return "E_OUTOFMEMORY";
+        default:
+            return "unbekannt";
     }
 }
 
@@ -220,7 +229,8 @@ bool D3D9Renderer::init(const DisplaySettings& s, std::string* error) {
 
     // Texturen mit beliebiger Größe: ohne POW2-Bit frei, mit POW2 und NONPOW2CONDITIONAL unter unseren
     // Bedingungen (Clamp, keine Mipmaps) auch. Sonst auf Zweierpotenzen auffüllen.
-    pow2_only_ = (caps_.TextureCaps & D3DPTEXTURECAPS_POW2) && !(caps_.TextureCaps & D3DPTEXTURECAPS_NONPOW2CONDITIONAL);
+    pow2_only_ =
+        (caps_.TextureCaps & D3DPTEXTURECAPS_POW2) && !(caps_.TextureCaps & D3DPTEXTURECAPS_NONPOW2CONDITIONAL);
     square_only_ = (caps_.TextureCaps & D3DPTEXTURECAPS_SQUAREONLY) != 0;
     max_tex_ = int((std::min)(caps_.MaxTextureWidth, caps_.MaxTextureHeight));
     if (max_tex_ <= 0) max_tex_ = 256;
@@ -232,8 +242,10 @@ bool D3D9Renderer::init(const DisplaySettings& s, std::string* error) {
     if (!has_two_stages_) log_line("Direct3D 9: nur eine Texturstufe, Masken werden ohne Maske gezeichnet");
 
     DisplaySettings d = s;
-    if (d.mode == WindowMode::Windowed) window_.set_windowed(d.width, d.height);
-    else if (d.mode == WindowMode::Borderless) window_.set_borderless();
+    if (d.mode == WindowMode::Windowed)
+        window_.set_windowed(d.width, d.height);
+    else if (d.mode == WindowMode::Borderless)
+        window_.set_borderless();
     D3DDISPLAYMODE mode = {};
     if (d.mode == WindowMode::Exclusive) {
         if (!choose_mode(d.width, d.height, mode)) return fail("kein Vollbildmodus in X8R8G8B8");
@@ -269,9 +281,9 @@ bool D3D9Renderer::init(const DisplaySettings& s, std::string* error) {
     display_ = d;
     apply_states();
     log_line("Direct3D 9: %s, Treiber %s, %s %ux%u, Format %d, VSync %s, Texturen bis %d, %s%s", id.Description,
-             id.Driver, window_mode_name(d.mode), pp_.BackBufferWidth, pp_.BackBufferHeight,
-             int(pp_.BackBufferFormat), d.vsync ? "an" : "aus", max_tex_,
-             pow2_only_ ? "nur Zweierpotenzen" : "beliebige Größen", has_4444_ ? ", A4R4G4B4" : "");
+             id.Driver, window_mode_name(d.mode), pp_.BackBufferWidth, pp_.BackBufferHeight, int(pp_.BackBufferFormat),
+             d.vsync ? "an" : "aus", max_tex_, pow2_only_ ? "nur Zweierpotenzen" : "beliebige Größen",
+             has_4444_ ? ", A4R4G4B4" : "");
     return true;
 }
 
@@ -324,8 +336,8 @@ void D3D9Renderer::fill_params(const DisplaySettings& s, D3DPRESENT_PARAMETERS& 
     for (D3DFORMAT f : depth_try) {
         if (SUCCEEDED(d3d_->CheckDeviceFormat(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, adapter_fmt, D3DUSAGE_DEPTHSTENCIL,
                                               D3DRTYPE_SURFACE, f)) &&
-            SUCCEEDED(d3d_->CheckDepthStencilMatch(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, adapter_fmt,
-                                                   pp.BackBufferFormat, f))) {
+            SUCCEEDED(d3d_->CheckDepthStencilMatch(D3DADAPTER_DEFAULT, D3DDEVTYPE_HAL, adapter_fmt, pp.BackBufferFormat,
+                                                   f))) {
             pp.AutoDepthStencilFormat = f;
             break;
         }
@@ -439,8 +451,10 @@ bool D3D9Renderer::apply_display(const DisplaySettings& s) {
         // Zurück zum alten Zustand (z. B. Vollbildmodus vom Treiber abgelehnt).
         log_line("Direct3D 9: %s %dx%d abgelehnt, bleibe bei %s", window_mode_name(d.mode), d.width, d.height,
                  window_mode_name(old.mode));
-        if (old.mode == WindowMode::Windowed) window_.set_windowed(old.width, old.height);
-        else window_.set_borderless();
+        if (old.mode == WindowMode::Windowed)
+            window_.set_windowed(old.width, old.height);
+        else
+            window_.set_borderless();
         DisplaySettings back = old;
         if (back.mode == WindowMode::Exclusive) back.mode = WindowMode::Borderless;
         fill_params(back, pp, nullptr);
@@ -612,8 +626,8 @@ bool D3D9Renderer::read_back(Image& out) {
         readback_->GetDesc(&rd);
         if (rd.Width != desc.Width || rd.Height != desc.Height || rd.Format != desc.Format) release(readback_);
     }
-    if (!readback_ && FAILED(dev_->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format,
-                                                               D3DPOOL_SYSTEMMEM, &readback_, nullptr))) {
+    if (!readback_ && FAILED(dev_->CreateOffscreenPlainSurface(desc.Width, desc.Height, desc.Format, D3DPOOL_SYSTEMMEM,
+                                                               &readback_, nullptr))) {
         release(bb);
         return false;
     }
@@ -674,8 +688,8 @@ void D3D9Renderer::set_filter(TextureFilter f) {
 
 void D3D9Renderer::batch_state(TextureId t, BlendMode blend, DepthMode depth) {
     if ((batch_masked_ && !batch2_.empty()) ||
-        (!batch_.empty() && (t != batch_tex_ || blend != batch_blend_ || depth != batch_depth_ ||
-                             batch_.size() >= kBatchVertices)))
+        (!batch_.empty() &&
+         (t != batch_tex_ || blend != batch_blend_ || depth != batch_depth_ || batch_.size() >= kBatchVertices)))
         flush();
     batch_masked_ = false;
     batch_tex_ = t;
@@ -706,19 +720,19 @@ void D3D9Renderer::flush() {
         dev_->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_SELECTARG2);
         dev_->SetTextureStageState(1, D3DTSS_ALPHAOP, m ? D3DTOP_MODULATE : D3DTOP_SELECTARG2);
         switch (batch_blend_) {
-        case BlendMode::Opaque:
-            dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-            break;
-        case BlendMode::Alpha:
-            dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-            dev_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-            dev_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-            break;
-        case BlendMode::Additive:
-            dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-            dev_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-            dev_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
-            break;
+            case BlendMode::Opaque:
+                dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+                break;
+            case BlendMode::Alpha:
+                dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+                dev_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+                dev_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+                break;
+            case BlendMode::Additive:
+                dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+                dev_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+                dev_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+                break;
         }
         dev_->SetRenderState(D3DRS_ZENABLE, batch_depth_ == DepthMode::Off ? D3DZB_FALSE : D3DZB_TRUE);
         dev_->SetRenderState(D3DRS_ZWRITEENABLE,
@@ -744,23 +758,22 @@ void D3D9Renderer::flush() {
         dev_->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG2);
     }
     switch (batch_blend_) {
-    case BlendMode::Opaque:
-        dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
-        break;
-    case BlendMode::Alpha:
-        dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-        dev_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-        dev_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-        break;
-    case BlendMode::Additive:
-        dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
-        dev_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
-        dev_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
-        break;
+        case BlendMode::Opaque:
+            dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, FALSE);
+            break;
+        case BlendMode::Alpha:
+            dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+            dev_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+            dev_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+            break;
+        case BlendMode::Additive:
+            dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+            dev_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+            dev_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+            break;
     }
     dev_->SetRenderState(D3DRS_ZENABLE, batch_depth_ == DepthMode::Off ? D3DZB_FALSE : D3DZB_TRUE);
-    dev_->SetRenderState(D3DRS_ZWRITEENABLE,
-                         batch_depth_ == DepthMode::TestWrite || batch_depth_ == DepthMode::Once);
+    dev_->SetRenderState(D3DRS_ZWRITEENABLE, batch_depth_ == DepthMode::TestWrite || batch_depth_ == DepthMode::Once);
     dev_->SetRenderState(D3DRS_ZFUNC, batch_depth_ == DepthMode::Once ? D3DCMP_LESS : D3DCMP_LESSEQUAL);
     dev_->DrawPrimitiveUP(D3DPT_TRIANGLELIST, UINT(batch_.size() / 3), batch_.data(), sizeof(D3DVertex));
     batch_.clear();
@@ -877,8 +890,8 @@ void D3D9Renderer::present_image(const Image& img) {
         tile_size_ = ts;
         for (int y = 0; y < img.height; y += ts)
             for (int x = 0; x < img.width; x += ts)
-                tiles_.push_back(create_blank((std::min)(ts, img.width - x), (std::min)(ts, img.height - y),
-                                              TexelFormat::Argb8888));
+                tiles_.push_back(
+                    create_blank((std::min)(ts, img.width - x), (std::min)(ts, img.height - y), TexelFormat::Argb8888));
     }
     const RectI r = fit_letterbox(img.width, img.height, width(), height());
     const float sx = float(r.w) / float(img.width), sy = float(r.h) / float(img.height);
@@ -891,9 +904,10 @@ void D3D9Renderer::present_image(const Image& img) {
             if (!t) continue;
             flush();
             upload(*t, img, x, y);
-            draw_sprite(tiles_[i], RectI{0, 0, t->w, t->h},
-                        RectF{float(r.x) + float(x) * sx, float(r.y) + float(y) * sy, float(t->w) * sx, float(t->h) * sy},
-                        0xffffffffu, BlendMode::Opaque);
+            draw_sprite(
+                tiles_[i], RectI{0, 0, t->w, t->h},
+                RectF{float(r.x) + float(x) * sx, float(r.y) + float(y) * sy, float(t->w) * sx, float(t->h) * sy},
+                0xffffffffu, BlendMode::Opaque);
         }
     }
     flush();

@@ -54,18 +54,18 @@ SACRED_TEST_DATA(progress_script_host) {
         const script::Handling h = script::opcode_info(uint16_t(op)).handling;
         bool ok = false;
         switch (h) {
-        case script::Handling::Flow:
-        case script::Handling::Variable:
-        case script::Handling::Call:
-        case script::Handling::Table:
-        case script::Handling::Template:
-        case script::Handling::NoCase:
-            ok = true;
-            break;
-        case script::Handling::Quest:
-        case script::Handling::Host:
-            ok = hs.handled_ops.count(uint16_t(op)) > 0;
-            break;
+            case script::Handling::Flow:
+            case script::Handling::Variable:
+            case script::Handling::Call:
+            case script::Handling::Table:
+            case script::Handling::Template:
+            case script::Handling::NoCase:
+                ok = true;
+                break;
+            case script::Handling::Quest:
+            case script::Handling::Host:
+                ok = hs.handled_ops.count(uint16_t(op)) > 0;
+                break;
         }
         if (ok) {
             done += per_op[op];

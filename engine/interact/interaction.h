@@ -64,16 +64,16 @@ struct DialogButton {
 // Reihenfolge, bis zu fünf Knöpfe (gezeigt die ersten vier), Töne des Fensters.
 struct DialogWindow {
     bool open = false;
-    uint32_t speaker = 0;          // Kreatur, 0 = der Held selbst (Popup, Fenster ohne Namen)
-    std::string speaker_key;       // CreateNPC 01, z. B. "res:17442"
+    uint32_t speaker = 0;     // Kreatur, 0 = der Held selbst (Popup, Fenster ohne Namen)
+    std::string speaker_key;  // CreateNPC 01, z. B. "res:17442"
     int32_t speaker_type = -1;
-    std::string dialog;            // Name des Dialogeintrags
-    int image = 0;                 // Bild des Eintrags (+0x48)
+    std::string dialog;  // Name des Dialogeintrags
+    int image = 0;       // Bild des Eintrags (+0x48)
     std::vector<std::string> text_keys;
     std::vector<DialogButton> buttons;
     std::vector<std::string> sounds;
-    uint32_t serial = 0;           // wächst mit jedem Fenster
-    bool removed = false;          // DelDlg lief
+    uint32_t serial = 0;   // wächst mit jedem Fenster
+    bool removed = false;  // DelDlg lief
 };
 
 // Meldungszeile (InfoPlayer 0 bis 3) oder Sprechblase über einer Kreatur.
@@ -234,9 +234,9 @@ private:
     bool collecting_ = false;
     uint32_t serial_ = 0;
     std::deque<std::string> popups_;
-    std::deque<uint32_t> talks_;     // NPC_TalkTo mit dem Helden
-    std::map<std::string, int> icons_;                 // SetIcon je Dialogname (klein)
-    std::map<int32_t, std::string> region_dialogs_;    // SetRgnDialog: Typ -> Dialog (Region 0)
+    std::deque<uint32_t> talks_;                     // NPC_TalkTo mit dem Helden
+    std::map<std::string, int> icons_;               // SetIcon je Dialogname (klein)
+    std::map<int32_t, std::string> region_dialogs_;  // SetRgnDialog: Typ -> Dialog (Region 0)
     std::vector<DialogEntry> entries_;
     size_t entries_from_ = 0;  // so viele Einträge der Tabelle sind gelesen
 

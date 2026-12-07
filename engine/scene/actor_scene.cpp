@@ -60,14 +60,14 @@ struct Placement {
     Vec3 tilt;
     float t = 0;
     double fx = 0, fy = 0, height = 0, a = 1, b = 0;
-    int texture = -1;    // Items.pak +0x08 als Rückfall
+    int texture = -1;                                       // Items.pak +0x08 als Rückfall
     std::shared_ptr<const std::vector<ScenePiece>> pieces;  // Zubehör (Held)
-    double seconds = 0;  // Bildzeit der bewegten Zusatzschichten des Zubehörs
+    double seconds = 0;                                     // Bildzeit der bewegten Zusatzschichten des Zubehörs
     Shadow shadow = Shadow::None;
     float shadow_size = 50;
     float ambient_share = SceneModel::kShareThing;
     int cx = 0, cy = 0;
-    ActorHit hit;        // Paket interact: Art und Kennung für den Treffertest
+    ActorHit hit;  // Paket interact: Art und Kennung für den Treffertest
 };
 
 SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* lookup, TexturePages* pages,
@@ -98,8 +98,8 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
             m.pose(p.t);
             p.am->static_posed = false;
         }
-        // Ein liegender Gegenstand zeigt die Textur seines Typs, auch wenn das Modell eine eigene nennt (Tränke gleicher
-        // Form in anderer Farbe).
+        // Ein liegender Gegenstand zeigt die Textur seines Typs, auch wenn das Modell eine eigene nennt (Tränke
+        // gleicher Form in anderer Farbe).
         m.texture_fallback = p.texture;
         m.texture_override = p.lying ? p.texture : -1;
         m.ambient_share = p.ambient_share;
@@ -133,9 +133,12 @@ void apply_fight_pose(ActorModels& models, ActorModel& am, const game::FightPose
     using A = game::FightPose::Action;
     if (fp.action == A::None) return;
     game::FightMotion kind = game::FightMotion::Stance;
-    if (fp.action == A::Attack) kind = game::FightMotion::Attack;
-    else if (fp.action == A::Hit) kind = game::FightMotion::Hit;
-    else if (fp.action == A::Dying || fp.action == A::Dead) kind = game::FightMotion::Death;
+    if (fp.action == A::Attack)
+        kind = game::FightMotion::Attack;
+    else if (fp.action == A::Hit)
+        kind = game::FightMotion::Hit;
+    else if (fp.action == A::Dying || fp.action == A::Dead)
+        kind = game::FightMotion::Death;
     std::shared_ptr<const GrnFile> m = models.fight_motion(am, kind, fp.weapon_class, fp.variant);
     if (!m) return;
     p.motion = m;

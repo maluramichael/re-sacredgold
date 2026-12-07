@@ -60,8 +60,10 @@ bool Game::walk_to(double ux, double uy, int floor) {
         }
     }
     if (way.empty()) {
-        if (exact) way.push_back(WayPoint{ux, uy});
-        else return false;
+        if (exact)
+            way.push_back(WayPoint{ux, uy});
+        else
+            return false;
     }
     hero_.way = std::move(way);
     hero_.next = 0;
@@ -130,9 +132,13 @@ uint16_t Game::building_state(uint32_t building) const {
     return it == states_.end() ? uint16_t(1) : it->second;
 }
 
-double Game::hero_height() { return terrain_.stand_height(hero_.x, hero_.y, hero_.floor); }
+double Game::hero_height() {
+    return terrain_.stand_height(hero_.x, hero_.y, hero_.floor);
+}
 
-double default_zoom(int height) { return (std::max)(1.0, std::floor(double(height) / 1000.0)); }
+double default_zoom(int height) {
+    return (std::max)(1.0, std::floor(double(height) / 1000.0));
+}
 
 void cell_to_screen(Terrain& t, const View& v, int cx, int cy, double& sx, double& sy) {
     const double X = cell_world_x(cx, cy), Y = cell_world_y(cx, cy) - t.cell_ground_px(cx, cy);
@@ -195,8 +201,10 @@ bool screen_to_cell(Terrain& t, const View& v, double sx, double sy, int hero_fl
             }
         }
     }
-    if (have) out = best;
-    else if (have_near) out = near_cell;
+    if (have)
+        out = best;
+    else if (have_near)
+        out = near_cell;
     return have || have_near;
 }
 

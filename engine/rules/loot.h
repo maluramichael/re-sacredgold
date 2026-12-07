@@ -22,9 +22,9 @@ namespace sacred::rules {
 // Wort 38 nicht -1 ist, ohne 5120-5131, 5632, 5633.
 struct LootCandidate {
     uint32_t type = 0;
-    int min_level = 0;      // Wort 39
-    int drop_quality = 0;   // Wort 40
-    int required_level = 0; // Weapon.pak +0x94
+    int min_level = 0;       // Wort 39
+    int drop_quality = 0;    // Wort 40
+    int required_level = 0;  // Weapon.pak +0x94
     uint32_t class_bits = 0;
 };
 
@@ -45,8 +45,8 @@ private:
 
 // ---- Item-Erzeugung (0x5D5080) ---------------------------------------------------------------------------
 struct MadeItem {
-    bool made = false;      // false: Satz unverändert (keine Vorlage, Buch, Rune, Wort 38 = 29)
-    int make_level = 0;     // Stufe der Erzeugung (nach Mindeststufe)
+    bool made = false;   // false: Satz unverändert (keine Vorlage, Buch, Rune, Wort 38 = 29)
+    int make_level = 0;  // Stufe der Erzeugung (nach Mindeststufe)
     ItemValues values;
 };
 // Erzeugt den Wertesatz eines Typs auf Stufe level: Schaden und Widerstände nach Budget f = 25 + 2,5 L und
@@ -65,15 +65,15 @@ DamageSplit roll_template_damage(Random& r, const WeaponModTemplate& t, float bu
 struct DropContext {
     uint32_t creature_type = 0;
     int creature_class = 2;
-    int creature_level = 1;   // eigene Stufe (Gold, Itemstufe)
+    int creature_level = 1;  // eigene Stufe (Gold, Itemstufe)
     int hero_level = 1;
     int hero_class = kSeraphim;
-    uint16_t exp_b = 0;       // Creature.pak +0x0A
+    uint16_t exp_b = 0;  // Creature.pak +0x0A
     bool boss = false, champion = false;
     Difficulty difficulty = Difficulty::Bronze;
-    int luck = 0;             // Wirkung 840
-    int fight_minutes = 0;    // Minuten in Kampfhaltung seit dem letzten Tod
-    int greed = 0;            // Zwerg, Kunst 55
+    int luck = 0;           // Wirkung 840
+    int fight_minutes = 0;  // Minuten in Kampfhaltung seit dem letzten Tod
+    int greed = 0;          // Zwerg, Kunst 55
     bool player_kill = true;
 };
 

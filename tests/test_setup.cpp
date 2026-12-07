@@ -29,7 +29,9 @@ void write(const std::wstring& path, const char* text) {
     std::fclose(f);
 }
 
-bool present(const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; }
+bool present(const std::wstring& path) {
+    return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
+}
 
 // Nachgebaute Installation in einem eigenen Temp-Ordner, Verknüpfungen eingeschlossen.
 struct FakeInstall {
@@ -50,9 +52,12 @@ struct FakeInstall {
         for (const std::wstring& f : files()) write(f, "x");
     }
     std::vector<std::wstring> files() const {
-        return {paths.dir + L"\\" + kExeName,         paths.dir + L"\\" + kLauncherName,
-                paths.dir + L"\\" + kSetupName,       paths.dir + L"\\sacred.log",
-                paths.start_menu + L"\\" + kLinkName, paths.start_menu + L"\\" + kDirectLinkName,
+        return {paths.dir + L"\\" + kExeName,
+                paths.dir + L"\\" + kLauncherName,
+                paths.dir + L"\\" + kSetupName,
+                paths.dir + L"\\sacred.log",
+                paths.start_menu + L"\\" + kLinkName,
+                paths.start_menu + L"\\" + kDirectLinkName,
                 paths.desktop_link};
     }
     ~FakeInstall() {
@@ -153,7 +158,8 @@ SACRED_TEST_DATA(setup_game_check) {
           "SHA256 von \"abc\" stimmt");
 
     GameCheck c = check_game_dir(dir);
-    check(c.state == GameState::Missing && c.missing == L"PAK\\texture.pak", "Ordner ohne Spieldaten: fehlt PAK\\texture.pak");
+    check(c.state == GameState::Missing && c.missing == L"PAK\\texture.pak",
+          "Ordner ohne Spieldaten: fehlt PAK\\texture.pak");
 
     const wchar_t* sub[] = {L"\\PAK", L"\\World", L"\\scripts", L"\\scripts\\us"};
     for (const wchar_t* s : sub) CreateDirectoryW((dir + s).c_str(), nullptr);

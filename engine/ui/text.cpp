@@ -126,15 +126,17 @@ void TextPainter::draw_run(Renderer& r, GlyphFont& f, const std::string& s, cons
     (void)st;
 }
 
-void TextPainter::draw(Renderer* r, const std::string& utf8, const TextStyle& st, float scale, float x,
-                       float baseline, TextAlign align, float alpha) {
+void TextPainter::draw(Renderer* r, const std::string& utf8, const TextStyle& st, float scale, float x, float baseline,
+                       TextAlign align, float alpha) {
     if (!r || utf8.empty()) return;
     GlyphFont& f = font(st, scale);
     const float spacing = st.letter_spacing * scale;
     const std::string plain = st.literal ? utf8 : strip_tags(utf8);
     const float w = word_width(f, plain, spacing);
-    if (align == TextAlign::Center) x -= w * 0.5f;
-    else if (align == TextAlign::Right) x -= w;
+    if (align == TextAlign::Center)
+        x -= w * 0.5f;
+    else if (align == TextAlign::Right)
+        x -= w;
     x = std::floor(x + 0.5f);
     if (st.outline) {
         const float o = (std::max)(1.0f, st.outline_width * scale);
@@ -178,8 +180,10 @@ Image TextPainter::mask(const std::string& utf8, const TextStyle& st, float scal
     const float spacing = st.letter_spacing * scale;
     const std::string plain = st.literal ? utf8 : strip_tags(utf8);
     const float w = word_width(f, plain, spacing);
-    if (align == TextAlign::Center) x -= w * 0.5f;
-    else if (align == TextAlign::Right) x -= w;
+    if (align == TextAlign::Center)
+        x -= w * 0.5f;
+    else if (align == TextAlign::Right)
+        x -= w;
     x = std::floor(x + 0.5f);
     struct Placed {
         const Glyph* g;
@@ -195,7 +199,8 @@ Image TextPainter::mask(const std::string& utf8, const TextStyle& st, float scal
         }
         const Glyph& g = f.glyph(cp);
         if (g.page >= 0)  // wie draw_run: auf ganze Pixel gesetzt
-            placed.push_back({&g, int(std::floor(pen + float(g.off_x) + 0.5f)), int(std::floor(baseline + float(g.off_y) + 0.5f))});
+            placed.push_back(
+                {&g, int(std::floor(pen + float(g.off_x) + 0.5f)), int(std::floor(baseline + float(g.off_y) + 0.5f))});
         pen += float(g.advance) + spacing;
     }
     if (placed.empty()) return Image();
@@ -278,9 +283,8 @@ std::vector<TextLine> TextPainter::wrap(const std::string& utf8, const TextStyle
     return lines;
 }
 
-void TextPainter::draw_lines(Renderer* r, const std::vector<TextLine>& lines, const TextStyle& st, float scale,
-                             float x, float first_baseline, float line_step, float max_width, bool justify,
-                             float alpha) {
+void TextPainter::draw_lines(Renderer* r, const std::vector<TextLine>& lines, const TextStyle& st, float scale, float x,
+                             float first_baseline, float line_step, float max_width, bool justify, float alpha) {
     if (!r) return;
     GlyphFont& f = font(st, scale);
     const float spacing = st.letter_spacing * scale;

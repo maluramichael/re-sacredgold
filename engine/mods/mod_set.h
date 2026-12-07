@@ -34,10 +34,10 @@ constexpr const char* kEngineVersion = "0.15";
 int compare_versions(const std::string& a, const std::string& b);
 
 struct ModInfo {
-    std::string folder;       // Zeile aus load_order.txt
-    std::string dir;          // voller Pfad
+    std::string folder;  // Zeile aus load_order.txt
+    std::string dir;     // voller Pfad
     bool has_ini = false;
-    std::string name;         // aus mod.ini, sonst der Ordnername
+    std::string name;  // aus mod.ini, sonst der Ordnername
     std::string version;
     std::string author;
     std::string description;
@@ -132,9 +132,9 @@ private:
     std::vector<ModInfo> mods_;
     std::vector<std::string> conflicts_, skipped_;
     std::vector<ModConflict> conflict_list_;
-    std::map<std::string, ModFile> textures_;  // Name ohne Endung, groß
-    std::map<std::string, ModFile> models_;    // Name ohne .GRN, groß
-    std::map<uint32_t, std::pair<ModFile, bool>> sounds_;  // Nummer -> Datei, MP3
+    std::map<std::string, ModFile> textures_;                      // Name ohne Endung, groß
+    std::map<std::string, ModFile> models_;                        // Name ohne .GRN, groß
+    std::map<uint32_t, std::pair<ModFile, bool>> sounds_;          // Nummer -> Datei, MP3
     std::map<std::string, std::map<std::string, ModText>> texts_;  // Sprache klein -> Schlüssel groß -> Text
     // Tabelle klein -> Nummer -> Spalte klein -> Zelle
     std::map<std::string, std::map<uint32_t, std::map<std::string, ModTableCell>>> tables_;
@@ -158,7 +158,8 @@ ModInfo read_mod_info(const std::string& folder, const std::string& dir);
 // ohne Rücksicht auf Groß-/Kleinschreibung, der erste Treffer gilt, umschließende Anführungszeichen fallen weg.
 std::map<std::string, std::string> parse_mod_ini(const std::string& text);
 // text/<sprache>.txt: UTF-8 (BOM erlaubt), "schlüssel=text", Kommentare mit # oder ; am Zeilenanfang.
-std::vector<std::pair<std::string, std::string>> parse_mod_texts(const std::string& text, std::vector<std::string>* errors);
+std::vector<std::pair<std::string, std::string>> parse_mod_texts(const std::string& text,
+                                                                 std::vector<std::string>* errors);
 // CSV mit Kopfzeile, Trennzeichen ',' oder ';' (aus der Kopfzeile erkannt), Felder in "..." mit "" als
 // Anführungszeichen. Leere Zeilen und Zeilen mit # am Anfang zählen nicht.
 std::vector<std::vector<std::string>> parse_csv(const std::string& text);

@@ -4,21 +4,29 @@ namespace sacred::flow {
 
 const char* state_name(State s) {
     switch (s) {
-    case State::Logos: return "logos";
-    case State::Startup: return "startup";
-    case State::Menu: return "menu";
-    case State::Loading: return "loading";
-    case State::Movie: return "movie";
-    case State::Playing: return "game";
-    case State::GameMenu: return "gamemenu";
-    case State::Quit: return "quit";
+        case State::Logos:
+            return "logos";
+        case State::Startup:
+            return "startup";
+        case State::Menu:
+            return "menu";
+        case State::Loading:
+            return "loading";
+        case State::Movie:
+            return "movie";
+        case State::Playing:
+            return "game";
+        case State::GameMenu:
+            return "gamemenu";
+        case State::Quit:
+            return "quit";
     }
     return "?";
 }
 
 bool parse_state(const std::string& s, State* out) {
-    for (State st : {State::Logos, State::Startup, State::Menu, State::Loading, State::Movie, State::Playing, State::GameMenu,
-                     State::Quit})
+    for (State st : {State::Logos, State::Startup, State::Menu, State::Loading, State::Movie, State::Playing,
+                     State::GameMenu, State::Quit})
         if (s == state_name(st)) {
             *out = st;
             return true;
@@ -26,7 +34,9 @@ bool parse_state(const std::string& s, State* out) {
     return false;
 }
 
-int intro_cue(bool underworld) { return underworld ? 12 : 1; }
+int intro_cue(bool underworld) {
+    return underworld ? 12 : 1;
+}
 
 std::vector<FlowRequest> SessionFlow::take_requests() {
     std::vector<FlowRequest> r;
@@ -104,8 +114,10 @@ void SessionFlow::loading_failed() {
 }
 
 void SessionFlow::escape() {
-    if (state_ == State::Playing) state_ = State::GameMenu;
-    else if (state_ == State::GameMenu) state_ = State::Playing;
+    if (state_ == State::Playing)
+        state_ = State::GameMenu;
+    else if (state_ == State::GameMenu)
+        state_ = State::Playing;
 }
 
 void SessionFlow::resume() {

@@ -27,8 +27,15 @@ constexpr int kAttributes = 6;
 // Heldenklassen = Kreaturtyp der Vorlage (docs/module-gamedata.md): 1 Seraphim, 2 Gladiator, 3 Magier,
 // 4 Dunkelelf, 5 Waldelfe, 6/7 Vampirin Tag/Nacht, 8 Zwerg, 9 Dämon (OpenSacred arts.md "Hero type numbers").
 enum HeroClass : int {
-    kSeraphim = 1, kGladiator = 2, kMage = 3, kDarkElf = 4, kWoodElf = 5, kVampiressDay = 6, kVampiressNight = 7,
-    kDwarf = 8, kDaemon = 9
+    kSeraphim = 1,
+    kGladiator = 2,
+    kMage = 3,
+    kDarkElf = 4,
+    kWoodElf = 5,
+    kVampiressDay = 6,
+    kVampiressNight = 7,
+    kDwarf = 8,
+    kDaemon = 9
 };
 
 // Klassenbit in ItemValues::flags (+0x04) und den Kunst-Tabellen (OpenSacred items.md, arts.md).

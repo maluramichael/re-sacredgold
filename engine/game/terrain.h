@@ -49,10 +49,10 @@ public:
 
 // Was beim Betreten einer Zelle geschieht.
 struct LevelChange {
-    int floor = 0;           // neue Ebene
-    int dx = 0, dy = 0;      // Versatz in Zellen (Treppen)
+    int floor = 0;       // neue Ebene
+    int dx = 0, dy = 0;  // Versatz in Zellen (Treppen)
     bool changed = false;
-    BuildingRef building;    // Gebäude der neuen Ebene (bei floor > 0)
+    BuildingRef building;  // Gebäude der neuen Ebene (bei floor > 0)
 };
 
 class Terrain {

@@ -217,7 +217,9 @@ bool Mixer::mix_stream(Voice& v, size_t frames) {
     return stream_ensure(v, size_t(v.pos >> 32));
 }
 
-bool Mixer::mix_voice(Voice& v, size_t frames) { return v.stream ? mix_stream(v, frames) : mix_clip(v, frames); }
+bool Mixer::mix_voice(Voice& v, size_t frames) {
+    return v.stream ? mix_stream(v, frames) : mix_clip(v, frames);
+}
 
 void Mixer::render(int16_t* out, size_t frames) {
     std::vector<Voice> finished;  // Ströme außerhalb der Sperre freigeben

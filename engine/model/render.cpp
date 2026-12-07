@@ -230,7 +230,8 @@ DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup
         rs.texture = nullptr;
         rs.flat_color = 0xffc8c8c8u;
         if (textured) {
-            rs.texture = texture_override_ ? texture_override_ : textures.get(model_.textures[size_t(mat->texture)].name);
+            rs.texture =
+                texture_override_ ? texture_override_ : textures.get(model_.textures[size_t(mat->texture)].name);
             if (!rs.texture) rs.texture = texture_image_;  // Items.pak +0x08 als Rückfall (wie scene_model)
             if (!rs.texture) ++st.missing_textures;
         } else if (mat && mat->has_color) {
@@ -261,10 +262,10 @@ DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup
                         v[c].v = (*uvs)[pt.uv_index[c]].y;
                     }
                     if (opt.lighting && layer == 1) {
-                        Vec3 n = tri.normal[c] < mesh.normals.size()
-                                     ? normalize(sm.matrices[tri.position[c]].transform_vector(
-                                           mesh.normals[tri.normal[c]]))
-                                     : Vec3{};
+                        Vec3 n =
+                            tri.normal[c] < mesh.normals.size()
+                                ? normalize(sm.matrices[tri.position[c]].transform_vector(mesh.normals[tri.normal[c]]))
+                                : Vec3{};
                         if (length(n) < 0.5f) n = face;  // Normale der Länge 0 (868 im Spiel): Dreiecksnormale
                         const Vec3 nv = normalize(view.transform_vector(n));
                         v[c].light = vertex_light(opt, nv);

@@ -70,22 +70,31 @@ void quad_uv(Renderer* r, TextureId tex, const RectF& s, float u0, float v0, flo
 
 const char* screen_name(Screen s) {
     switch (s) {
-    case Screen::Main: return "main";
-    case Screen::Multiplayer: return "multiplayer";
-    case Screen::Extras: return "extras";
-    case Screen::Hero: return "hero";
-    case Screen::Loading: return "loading";
-    case Screen::Options: return "options";
-    case Screen::Credits: return "credits";
-    case Screen::MpMenu: return "mpmenu";
-    case Screen::Saves: return "saves";
+        case Screen::Main:
+            return "main";
+        case Screen::Multiplayer:
+            return "multiplayer";
+        case Screen::Extras:
+            return "extras";
+        case Screen::Hero:
+            return "hero";
+        case Screen::Loading:
+            return "loading";
+        case Screen::Options:
+            return "options";
+        case Screen::Credits:
+            return "credits";
+        case Screen::MpMenu:
+            return "mpmenu";
+        case Screen::Saves:
+            return "saves";
     }
     return "?";
 }
 
 bool parse_screen(const std::string& s, Screen* out) {
-    const Screen all[] = {Screen::Main,    Screen::Multiplayer, Screen::Extras, Screen::Hero,
-                          Screen::Loading, Screen::Options,     Screen::Credits, Screen::MpMenu, Screen::Saves};
+    const Screen all[] = {Screen::Main,    Screen::Multiplayer, Screen::Extras, Screen::Hero, Screen::Loading,
+                          Screen::Options, Screen::Credits,     Screen::MpMenu, Screen::Saves};
     for (Screen x : all)
         if (s == screen_name(x)) {
             *out = x;
@@ -95,9 +104,9 @@ bool parse_screen(const std::string& s, Screen* out) {
 }
 
 const std::vector<std::pair<int, int>>& option_resolutions() {
-    static const std::vector<std::pair<int, int>> r = {
-        {1024, 768}, {1280, 720}, {1280, 1024}, {1366, 768}, {1600, 900},  {1920, 1080},
-        {1920, 1200}, {2560, 1080}, {2560, 1440}, {3440, 1440}, {3840, 2160}};
+    static const std::vector<std::pair<int, int>> r = {{1024, 768},  {1280, 720},  {1280, 1024}, {1366, 768},
+                                                       {1600, 900},  {1920, 1080}, {1920, 1200}, {2560, 1080},
+                                                       {2560, 1440}, {3440, 1440}, {3840, 2160}};
     return r;
 }
 
@@ -122,20 +131,25 @@ Frontend::Frontend(Look look, FontCache& fonts, const FrontendData& data)
     // Hauptmenü (OpenSacred menus.md "The main menu"): Spalte um 512, Zeilenmitten 287 bis 511 im Abstand 32,
     // Zeile 479 leer. Spielstand laden ist im Original auch ohne Spielstände wählbar (Orakel slice1a/p02-menu); das
     // Fenster der Spielstände kommt mit S7 (docs/plan.md), bis dahin bewirkt der Klick nichts.
-    main_ = {{"UI_MAINMENU_CAMPAIGN_SACRED", 287, true}, {"UI_MAINMENU_CAMPAIGN_ADDON", 319, true},
-             {"1042", 351, true},  // Mehrspieler
-             {"1043", 383, true},  // Optionen
-             {"1045", 415, true},  // Spiel laden
-             {"1044", 447, true},  // Extras
-             {"1046", 511, true}}; // Beenden
+    main_ = {{"UI_MAINMENU_CAMPAIGN_SACRED", 287, true},
+             {"UI_MAINMENU_CAMPAIGN_ADDON", 319, true},
+             {"1042", 351, true},   // Mehrspieler
+             {"1043", 383, true},   // Optionen
+             {"1045", 415, true},   // Spiel laden
+             {"1044", 447, true},   // Extras
+             {"1046", 511, true}};  // Beenden
     // Untermenü Extras: Zeilenoberkanten 276, 309, 340, 405 (menus.md), Mitte = Oberkante + 16.
     // Die beiden Filme spielt die Sitzung (FrontendEvent::PlayMovie), danach geht es hierher zurück (menus.md: "Each
     // movie's row plays it"). Das Untermenü Mehrspieler des Originals (LAN, geschlossenes und offenes
     // Internet, menus.md) ersetzt die eigene Spielsuche (Paket net, engine/ui/net_screens.cpp).
-    extras_ = {{"UI_MAIN_CREDITS", 292, true}, {"UI_MAIN_INTRO", 325, true}, {"UI_MAIN_INTRO_UW", 356, true},
+    extras_ = {{"UI_MAIN_CREDITS", 292, true},
+               {"UI_MAIN_INTRO", 325, true},
+               {"UI_MAIN_INTRO_UW", 356, true},
                {"UI_NET_BACK", 421, true}};
     // Untermenü Mehrspieler: Zeilenoberkanten 309, 341, 372 und 437 (menus.md), Mitte = Oberkante + 16.
-    mp_menu_ = {{"UI_MAIN_LAN2", 325, true}, {"UI_MAIN_INET_CLOSED", 357, true}, {"UI_NET_OPENNET", 388, true},
+    mp_menu_ = {{"UI_MAIN_LAN2", 325, true},
+                {"UI_MAIN_INET_CLOSED", 357, true},
+                {"UI_NET_OPENNET", 388, true},
                 {"UI_NET_BACK", 453, true}};
     build_credits();
     // Menümusik: das Original spielt SOUND_FX_MENU_ADDON (6700, mp3/MENU_ADDON.mp3) in Schleife; MUSIC_MENU
@@ -168,7 +182,9 @@ UiScale Frontend::ui_scale(int w, int h) const {
     return make_ui_scale(w, h, 1024, 768, settings_.ui_integer, settings_.ui_scale);
 }
 
-const std::vector<FigureDef>& Frontend::figures() const { return hero_uw_ ? figures_gold_ : figures_sacred_; }
+const std::vector<FigureDef>& Frontend::figures() const {
+    return hero_uw_ ? figures_gold_ : figures_sacred_;
+}
 
 void Frontend::choose_hero(int index) {
     chosen_ = (index >= 0 && size_t(index) < figures().size()) ? index : -1;
@@ -330,15 +346,29 @@ void Frontend::frame(Renderer* r, int screen_w, int screen_h, const UiInput& in)
     ui_->begin(r, us, screen_in);
     if (r) r->set_filter(TextureFilter::Linear);
     switch (screen_) {
-    case Screen::Main:
-    case Screen::Extras:
-    case Screen::MpMenu: frame_menu(*ui_, screen_); break;
-    case Screen::Multiplayer: frame_multiplayer(*ui_); break;
-    case Screen::Hero: frame_hero(*ui_); break;
-    case Screen::Loading: frame_loading(*ui_); break;
-    case Screen::Options: frame_options(*ui_); break;
-    case Screen::Credits: frame_credits(*ui_); break;
-    case Screen::Saves: frame_saves(*ui_); break;
+        case Screen::Main:
+        case Screen::Extras:
+        case Screen::MpMenu:
+            frame_menu(*ui_, screen_);
+            break;
+        case Screen::Multiplayer:
+            frame_multiplayer(*ui_);
+            break;
+        case Screen::Hero:
+            frame_hero(*ui_);
+            break;
+        case Screen::Loading:
+            frame_loading(*ui_);
+            break;
+        case Screen::Options:
+            frame_options(*ui_);
+            break;
+        case Screen::Credits:
+            frame_credits(*ui_);
+            break;
+        case Screen::Saves:
+            frame_saves(*ui_);
+            break;
     }
     if (quit_dialog_) {
         UiInput dlg_in = in;
@@ -359,34 +389,51 @@ void Frontend::request_music() {
 void Frontend::activate(Screen s, size_t index) {
     if (s == Screen::Main) {
         switch (index) {
-        case 0: open_hero(look_ == Look::Underworld, true); break;  // Ancaria-Feldzug
-        case 1: open_hero_list(); break;                              // Unterwelt-Feldzug: gespeicherte Helden
-        case 2: open(Screen::MpMenu); break;
-        case 3: open(Screen::Options); break;
-        case 4: open_saves(false); break;  // Load Game: Fenster der Spielstände, nur Laden
-        case 5: open(Screen::Extras); break;
-        case 6: {
-            // Beenden fragt nicht (menus.md: "the game closes at once, asking nothing").
-            FrontendEvent e;
-            e.kind = FrontendEvent::Kind::Quit;
-            emit(e);
-            break;
-        }
-        default: break;
+            case 0:
+                open_hero(look_ == Look::Underworld, true);
+                break;  // Ancaria-Feldzug
+            case 1:
+                open_hero_list();
+                break;  // Unterwelt-Feldzug: gespeicherte Helden
+            case 2:
+                open(Screen::MpMenu);
+                break;
+            case 3:
+                open(Screen::Options);
+                break;
+            case 4:
+                open_saves(false);
+                break;  // Load Game: Fenster der Spielstände, nur Laden
+            case 5:
+                open(Screen::Extras);
+                break;
+            case 6: {
+                // Beenden fragt nicht (menus.md: "the game closes at once, asking nothing").
+                FrontendEvent e;
+                e.kind = FrontendEvent::Kind::Quit;
+                emit(e);
+                break;
+            }
+            default:
+                break;
         }
     } else if (s == Screen::MpMenu) {
         // Das Original öffnet hier sein Netz-Fenster je Art (LAN, geschlossenes, offenes Internet); die Engine hat
         // eine eigene Spielsuche (Paket net), die alle drei Zeilen öffnen (docs/abweichungen.md).
-        if (index <= 2) open(Screen::Multiplayer);
-        else open(Screen::Main);
+        if (index <= 2)
+            open(Screen::Multiplayer);
+        else
+            open(Screen::Main);
     } else if (s == Screen::Extras) {
-        if (index == 0) open(Screen::Credits);
+        if (index == 0)
+            open(Screen::Credits);
         else if (index == 1 || index == 2) {
             FrontendEvent e;
             e.kind = FrontendEvent::Kind::PlayMovie;
             e.id = index == 1 ? 1 : 12;  // MovieCue::Intro, MovieCue::UnderworldIntro
             emit(e);
-        } else if (index == 3) open(Screen::Main);
+        } else if (index == 3)
+            open(Screen::Main);
     }
 }
 
@@ -530,11 +577,21 @@ void Frontend::frame_quit_dialog(Ui& ui) {
         e.id = uint32_t(busy_slot_);
         e.name = busy_name_;
         switch (busy_action_) {
-        case BusyAction::Quit: e.kind = FrontendEvent::Kind::Quit; break;
-        case BusyAction::ToMainMenu: e.kind = FrontendEvent::Kind::ToMainMenu; break;
-        case BusyAction::SaveOverwrite: e.kind = FrontendEvent::Kind::SaveGame; break;
-        case BusyAction::LoadSure: e.kind = FrontendEvent::Kind::LoadGame; break;
-        case BusyAction::EraseSave: e.kind = FrontendEvent::Kind::DeleteSave; break;
+            case BusyAction::Quit:
+                e.kind = FrontendEvent::Kind::Quit;
+                break;
+            case BusyAction::ToMainMenu:
+                e.kind = FrontendEvent::Kind::ToMainMenu;
+                break;
+            case BusyAction::SaveOverwrite:
+                e.kind = FrontendEvent::Kind::SaveGame;
+                break;
+            case BusyAction::LoadSure:
+                e.kind = FrontendEvent::Kind::LoadGame;
+                break;
+            case BusyAction::EraseSave:
+                e.kind = FrontendEvent::Kind::DeleteSave;
+                break;
         }
         emit(e);
         if (busy_action_ == BusyAction::SaveOverwrite) open(Screen::Main);  // wie bei der leeren Zeile
@@ -600,8 +657,7 @@ void Frontend::draw_choice_background(Ui& ui) {
     draw_background(ui, bg);
     // Wasser der Heldenwahl: Grund ui_char_center, Spiegel ui_char_ref beim Ancaria-Feldzug, keiner beim
     // Unterwelt-Feldzug (menus.md "The water").
-    water_choice_.draw(ui, assets_->texture("UI_CHAR_CENTER.TGA"),
-                       hero_ref_ ? assets_->texture("UI_CHAR_REF.TGA") : 0);
+    water_choice_.draw(ui, assets_->texture("UI_CHAR_CENTER.TGA"), hero_ref_ ? assets_->texture("UI_CHAR_REF.TGA") : 0);
     ui.image(assets_->background(bg).tex, RectI{0, 0, 1024, 768}, RectF{0, 0, 1024, 768});
 }
 
@@ -680,8 +736,7 @@ void Frontend::frame_hero(Ui& ui) {
             TextStyle st = style_font1();
             st.color = 0xffc6cabbu;
             const float sc = ui.scale().scale;
-            const std::string desc =
-                text(std::to_string(class_description_number(figs[size_t(hovered)].hero_class)));
+            const std::string desc = text(std::to_string(class_description_number(figs[size_t(hovered)].hero_class)));
             TextPainter& tp = ui.painter();
             const std::vector<TextLine> lines = tp.wrap(desc, st, sc, 390 * sc);
             const RectF o = ui.screen(RectF{316, 580, 0, 0});
@@ -698,8 +753,9 @@ void Frontend::frame_hero(Ui& ui) {
             draw_field(ui, RectF{380, 575, 264, 24}, nm, caret);
             TextStyle st = style_font1();
             st.color = 0xffe8e0c8u;
-            ui.text(mp_pending_.mode == MultiplayerChoice::Mode::Host ? "Mehrspieler: Sitzung " + mp_pending_.session_name
-                                                                      : "Mehrspieler: beitreten",
+            ui.text(mp_pending_.mode == MultiplayerChoice::Mode::Host
+                        ? "Mehrspieler: Sitzung " + mp_pending_.session_name
+                        : "Mehrspieler: beitreten",
                     st, 512, 634, TextAlign::Center);
         } else if (chosen_ >= 0) {
             // Namensfeld (380..643, 575..598) mit dem Vorgabenamen der Klasse, Einfügemarke 0,3 s an, 0,3 s aus.
@@ -735,8 +791,8 @@ void Frontend::frame_hero(Ui& ui) {
         open(Screen::Loading);
         return;
     }
-    if (back.clicked || in.key_escape) open(mp_pending_.mode != MultiplayerChoice::Mode::None ? Screen::Multiplayer
-                                                                                              : Screen::Main);
+    if (back.clicked || in.key_escape)
+        open(mp_pending_.mode != MultiplayerChoice::Mode::None ? Screen::Multiplayer : Screen::Main);
 }
 
 void Frontend::frame_loading(Ui& ui) {
@@ -746,8 +802,8 @@ void Frontend::frame_loading(Ui& ui) {
         const FrontendAssets::Picture& p = assets_->loading(false, loading_image_);
         const UiScale& us = ui.scale();
         const float cover = (std::max)(float(us.screen_w) / 1024.0f, float(us.screen_h) / 768.0f);
-        const RectF full{(float(us.screen_w) - 1024 * cover) / 2, (float(us.screen_h) - 768 * cover) / 2,
-                         1024 * cover, 768 * cover};
+        const RectF full{(float(us.screen_w) - 1024 * cover) / 2, (float(us.screen_h) - 768 * cover) / 2, 1024 * cover,
+                         768 * cover};
         if (p.backdrop) r->draw_sprite(p.backdrop, RectI{0, 0, 32, 24}, full, 0xff5a5a5au, BlendMode::Opaque);
         const RectF area = us.place(RectF{0, 0, 1024, 768});
         const float sw = 64 * us.scale;
@@ -755,8 +811,9 @@ void Frontend::frame_loading(Ui& ui) {
             quad_uv(r, assets_->edge(), RectF{area.x - sw, area.y, sw, area.h}, 1, 0, 0, 1, 0xd0ffffffu);
             quad_uv(r, assets_->edge(), RectF{area.x + area.w, area.y, sw, area.h}, 0, 0, 1, 1, 0xd0ffffffu);
         }
-        if (p.tex) ui.image(p.tex, RectI{0, 0, p.w, p.h}, RectF{0, 0, 1024, 768}, 0xffffffffu, Anchor::Center,
-                            BlendMode::Opaque);
+        if (p.tex)
+            ui.image(p.tex, RectI{0, 0, p.w, p.h}, RectF{0, 0, 1024, 768}, 0xffffffffu, Anchor::Center,
+                     BlendMode::Opaque);
     }
     // Balken und Schrittname wie dxDriver7_drawLoadingScreen (0x6468A0): Bilder 113 und 112 aus Sacred.exe, Text
     // per GDI (ui/loading_bar.h). Neu gezeichnet nur, wenn sich Füllung oder Text ändern, wie das Original.
@@ -764,8 +821,8 @@ void Frontend::frame_loading(Ui& ui) {
     if (r && assets_) {
         const int fill = loading_bar_fill(p * 100.0f);
         if (!bar_tex_ || fill != bar_fill_ || loading_step_ != bar_step_) {
-            const Image img = compose_loading_bar(assets_->loading_bar(true), assets_->loading_bar(false), p * 100.0f,
-                                                  loading_step_);
+            const Image img =
+                compose_loading_bar(assets_->loading_bar(true), assets_->loading_bar(false), p * 100.0f, loading_step_);
             if (!bar_tex_ || !r->update_texture(bar_tex_, img)) bar_tex_ = r->create_texture(img);
             bar_fill_ = fill;
             bar_step_ = loading_step_;
@@ -785,16 +842,18 @@ void Frontend::frame_options(Ui& ui) {
         draw_background(ui, kBgOptionsUw);
         ui.image(assets_->background(kBgOptionsUw).tex, RectI{0, 0, 1024, 768}, RectF{0, 0, 1024, 768});
     }
-    if (opt_display_) frame_options_display(ui);
-    else frame_options_boxes(ui);
+    if (opt_display_)
+        frame_options_display(ui);
+    else
+        frame_options_boxes(ui);
 
     // Linker Knopf: das Original 2.28 (deutsch) schreibt dort "Zurück" wie in der Heldenwahl, nicht "Abbrechen"
     // (Video VRN2OlSrp4s, docs/module-ui.md); Kennung UI_NET_BACK wie dort vermutet. Wirkung: verwerfen.
     const WidgetResult cancel = button(ui, kIdOptCancel, options_cancel_rect(), text("UI_NET_BACK"), true, -3);
     const WidgetResult ok = button(ui, kIdOptOk, options_ok_rect(), text("UI_OK"), true, -3);
     if (!original_mode_) {
-        const WidgetResult page = button(ui, kIdOptDisplay, options_display_rect(),
-                                         opt_display_ ? "Optionen" : "Anzeige", true, -3);
+        const WidgetResult page =
+            button(ui, kIdOptDisplay, options_display_rect(), opt_display_ ? "Optionen" : "Anzeige", true, -3);
         if (page.clicked) opt_display_ = !opt_display_;
     }
     // Klapplisten zuletzt (über allem).
@@ -809,7 +868,8 @@ void Frontend::frame_options(Ui& ui) {
             edit_.width = option_resolutions()[size_t(combo_res_)].first;
             edit_.height = option_resolutions()[size_t(combo_res_)].second;
         }
-        if (combo_popup(ui, kIdOptMode, options_mode_bar(), mode_items, &combo_mode_)) edit_.mode = WindowMode(combo_mode_);
+        if (combo_popup(ui, kIdOptMode, options_mode_bar(), mode_items, &combo_mode_))
+            edit_.mode = WindowMode(combo_mode_);
         if (combo_popup(ui, kIdOptScale, options_scale_bar(), scale_items, &combo_scale_)) {
             edit_.ui_scale = option_ui_scales()[size_t(combo_scale_)].max_scale;
             edit_.ui_integer = option_ui_scales()[size_t(combo_scale_)].integer;
@@ -837,8 +897,8 @@ void Frontend::frame_options(Ui& ui) {
 // Sechs Kästen des Optionsfensters nach der Exe (docs/module-ui.md "Optionsfenster").
 void Frontend::frame_options_boxes(Ui& ui) {
     struct Box {
-        RectF box;          // Kasten (Rahmen)
-        RectF fill;         // Füllung
+        RectF box;   // Kasten (Rahmen)
+        RectF fill;  // Füllung
         float title_x, title_y;
         const char* title;
     };
@@ -886,14 +946,16 @@ void Frontend::frame_options_boxes(Ui& ui) {
         const char* names[3] = {"UI_CFG_SFX", "UI_CFG_SPEECH", "UI_CFG_SOUND"};
         for (int i = 0; i < 3; ++i) {
             label(names[i], 504, ys[i] + 4, 128, true);
-            const float cur = i == 0 ? float(o.sfx_volume) / 126.0f
+            const float cur = i == 0   ? float(o.sfx_volume) / 126.0f
                               : i == 1 ? float(o.voice_volume) / 126.0f
                                        : float(edit_.music_volume) / 100.0f;
             float v = cur;
             if (slider(ui, id(), RectF{648, ys[i], 288, 32}, 126, &v)) {
                 const int p = std::min(125, int(std::floor(v * 126.0f + 0.5f)));
-                if (i == 0) o.sfx_volume = p;
-                else if (i == 1) o.voice_volume = p;
+                if (i == 0)
+                    o.sfx_volume = p;
+                else if (i == 1)
+                    o.voice_volume = p;
                 else {
                     edit_.music_volume = int(std::lround(v * 100.0f));
                     FrontendEvent e;
@@ -970,7 +1032,8 @@ void Frontend::frame_options_display(Ui& ui) {
     ui.text("Intro-Filme überspringen", label, 80, 250, TextAlign::Left);
 
     std::vector<std::string> res_items;
-    for (const auto& rr : option_resolutions()) res_items.push_back(std::to_string(rr.first) + "x" + std::to_string(rr.second));
+    for (const auto& rr : option_resolutions())
+        res_items.push_back(std::to_string(rr.first) + "x" + std::to_string(rr.second));
     const std::vector<std::string> mode_items = {"Fenster", "Randlos", "Exklusiv"};
     std::vector<std::string> scale_items;
     for (const UiScaleChoice& c : option_ui_scales()) scale_items.push_back(c.label);

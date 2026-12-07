@@ -41,7 +41,7 @@ struct MotionTiming {
     bool valid = false;
     double duration = 1.0;
     float hit = 0.5f;
-    float hit2 = 0;     // zweiter Trefferzeitpunkt (MotionDesc +0xA4), 0 keiner
+    float hit2 = 0;  // zweiter Trefferzeitpunkt (MotionDesc +0xA4), 0 keiner
     float speed = 1.0f;
     float feet[2] = {0, 0.5f};
 };
@@ -52,9 +52,9 @@ using MotionLookup = std::function<MotionTiming(int32_t type, FightMotion kind, 
 // Was die Darstellung für eine Figur spielt.
 struct FightPose {
     enum class Action : uint8_t { None, Stance, Attack, Hit, Dying, Dead } action = Action::None;
-    double time = 0;        // Zeit in der Bewegung (schon mit Tempo), Tod: auf das Ende gehalten
-    int weapon_class = 0;   // Klasse dessen, was die Figur hält (0x546F80): Plätze 14 + c, 79 + 5c
-    int variant = 0;        // Tod: Platz 173, 174 oder 228
+    double time = 0;       // Zeit in der Bewegung (schon mit Tempo), Tod: auf das Ende gehalten
+    int weapon_class = 0;  // Klasse dessen, was die Figur hält (0x546F80): Plätze 14 + c, 79 + 5c
+    int variant = 0;       // Tod: Platz 173, 174 oder 228
 };
 
 // Ereignis für Töne und Anzeige; die Sitzung holt sie je Bild mit take_events().
@@ -85,8 +85,8 @@ struct CombatEvent {
 // Schadenszahl über dem Kopf (fight.md "A strike's resolution", im Original gesehen): gelb, was der Held anrichtet,
 // rot, was er nimmt; etwa 0,7 s voll, steigt etwa 30 Pixel je Sekunde bei Zoom 1, nach 1,5 bis 2,2 s weg.
 struct DamageNumber {
-    double x = 0, y = 0;     // Welteinheiten des Getroffenen
-    double height = 0;       // Standhöhe (Modelleinheiten)
+    double x = 0, y = 0;  // Welteinheiten des Getroffenen
+    double height = 0;    // Standhöhe (Modelleinheiten)
     int floor = 0;
     int value = 0;
     bool by_hero = true;
@@ -107,53 +107,53 @@ struct CreatureFight {
     double strike_rate = 1.0;  // Tempo der Schlagbewegung
     double hit_at = 0.5;       // Sekunden bis zum Treffer
     bool hit_done = false;
-    bool chained = false;      // Kettenschlag (ohne Stimme ATTACK)
-    double hit_clip = -1;      // Trefferbewegung seit (Sekunden), < 0 keine
+    bool chained = false;  // Kettenschlag (ohne Stimme ATTACK)
+    double hit_clip = -1;  // Trefferbewegung seit (Sekunden), < 0 keine
     int death_slot = 174;
-    double death_len = 1.5;    // Dauer der Todesbewegung (Sekunden)
-    bool fled = false;         // einmal je Kampf geflohen
-    bool attackable = false;   // feindlich mit Creature.pak-Satz
-    bool hostile = false;      // greift selbst an
+    double death_len = 1.5;           // Dauer der Todesbewegung (Sekunden)
+    bool fled = false;                // einmal je Kampf geflohen
+    bool attackable = false;          // feindlich mit Creature.pak-Satz
+    bool hostile = false;             // greift selbst an
     double order_x = 0, order_y = 0;  // letztes Laufziel
-    double ring = 0;           // Lebensring sichtbar bis (Spielzeit)
+    double ring = 0;                  // Lebensring sichtbar bis (Spielzeit)
     rules::RegenAccumulator regen;
-    uint32_t voice = 0;        // Tonprofil der Stimme (0 keins)
-    int size = 130;            // Größe des Typs für die Reichweite (0x4DBC60)
+    uint32_t voice = 0;  // Tonprofil der Stimme (0 keins)
+    int size = 130;      // Größe des Typs für die Reichweite (0x4DBC60)
 };
 
 // Ein Gegenstand, den eine Kreatur beim Tod fallen lässt; das Paket interact legt ihn als Bodengegenstand ab
 // (Interaction::drop_loot, docs/module-combat.md "Beute").
 struct LootDrop {
     rules::DropItem item;
-    double x = 0, y = 0;         // Ort der Leiche (Welteinheiten)
+    double x = 0, y = 0;  // Ort der Leiche (Welteinheiten)
     int floor = 0;
     uint32_t from_creature = 0;
-    double time = 0;             // Spielzeit des Todes
+    double time = 0;  // Spielzeit des Todes
 };
 
 // Der Held im Kampf (Ablauf). Seine Werte (Leben, Erfahrung, Stufe, Kampfwerte, Gold) stehen in HeroCharacter.
 struct HeroFight {
     enum class Phase : uint8_t { Idle, Approach, Strike, Dying, Dead };
-    uint32_t weapon_type = 0;  // Typ in der rechten (sonst linken) Hand, 0 unbewaffnet
-    int weapon_class = 0;      // Waffenart (Weapon.pak +0x1E), 14 zählt als 12
+    uint32_t weapon_type = 0;       // Typ in der rechten (sonst linken) Hand, 0 unbewaffnet
+    int weapon_class = 0;           // Waffenart (Weapon.pak +0x1E), 14 zählt als 12
     uint32_t weapon_profile = 502;  // Items.pak +0x24 der Waffe, Fäuste 502
-    uint32_t voice = 0;        // Heldenstimme (1008 Seraphim ...)
+    uint32_t voice = 0;             // Heldenstimme (1008 Seraphim ...)
     Phase phase = Phase::Idle;
     double phase_time = 0;
-    uint32_t target = 0;       // angegriffene Kreatur
-    bool held = false;         // Taste gehalten: weiter zuschlagen
-    bool until_dead = false;   // Testskript: zuschlagen, bis das Ziel tot ist
-    int strikes_left = 0;      // Schläge, die ein Klick noch gibt
+    uint32_t target = 0;      // angegriffene Kreatur
+    bool held = false;        // Taste gehalten: weiter zuschlagen
+    bool until_dead = false;  // Testskript: zuschlagen, bis das Ziel tot ist
+    int strikes_left = 0;     // Schläge, die ein Klick noch gibt
     double strike_len = 1.0, strike_rate = 1.0, hit_at = 0.5, second_hit_at = -1;
     int hits_done = 0;
-    double repath = 0;         // nächste Neuberechnung des Wegs zum Ziel
+    double repath = 0;  // nächste Neuberechnung des Wegs zum Ziel
     double hit_clip = -1;
     int death_slot = 174;
     double death_len = 1.5;
-    double fight_until = 0;    // Kampfhaltung bis (Spielzeit): Regeneration RegInFight
+    double fight_until = 0;  // Kampfhaltung bis (Spielzeit): Regeneration RegInFight
     rules::RegenAccumulator regen;
     rules::KnockdownState knockdown;
-    double step_phase = 0;     // Lage in der Laufbewegung für die Schritte
+    double step_phase = 0;  // Lage in der Laufbewegung für die Schritte
     int deaths = 0;
 };
 

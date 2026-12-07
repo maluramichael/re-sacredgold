@@ -28,8 +28,10 @@ public:
     void take_gold(int64_t amount) override {
         if (!session_.has_character()) return;
         game::HeroInventory& inv = session_.character().inventory();
-        if (amount >= 0) inv.add_gold(uint32_t(amount > 0xFFFFFFFFll ? 0xFFFFFFFFll : amount));
-        else if (!inv.spend_gold(uint32_t(-amount))) inv.set_gold(0);
+        if (amount >= 0)
+            inv.add_gold(uint32_t(amount > 0xFFFFFFFFll ? 0xFFFFFFFFll : amount));
+        else if (!inv.spend_gold(uint32_t(-amount)))
+            inv.set_gold(0);
     }
 
 private:

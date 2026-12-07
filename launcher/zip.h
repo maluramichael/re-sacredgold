@@ -21,8 +21,8 @@ class RandomAccessFile;
 namespace sacred::launcher {
 
 struct ZipEntry {
-    std::string name;        // wie im Archiv, Trenner '/', in UTF-8
-    uint16_t method = 0;     // 0 gespeichert, 8 Deflate
+    std::string name;     // wie im Archiv, Trenner '/', in UTF-8
+    uint16_t method = 0;  // 0 gespeichert, 8 Deflate
     uint16_t flags = 0;
     uint32_t crc = 0;
     uint32_t packed_size = 0;

@@ -32,10 +32,10 @@ namespace sacred::game {
 
 // Ein Gegenstand im Besitz des Helden.
 struct InventoryItem {
-    uint32_t id = 0;     // Objektkennung (0: noch keine, add_item vergibt eine)
-    uint32_t type = 0;   // Items.pak-Platz
-    int category = 0;    // Items.pak +0x2E (rules::cat)
-    int weapon_kind = 0; // Weapon.pak +0x1E
+    uint32_t id = 0;      // Objektkennung (0: noch keine, add_item vergibt eine)
+    uint32_t type = 0;    // Items.pak-Platz
+    int category = 0;     // Items.pak +0x2E (rules::cat)
+    int weapon_kind = 0;  // Weapon.pak +0x1E
     rules::ItemFootprint size;
     ItemValues values;                 // Wertesatz (Schaden, Anforderungen, Boni)
     std::vector<ItemValues> socketed;  // gesockelte Gegenstände
@@ -44,16 +44,16 @@ struct InventoryItem {
 
 enum class InventoryResult {
     Ok,
-    NotFound,      // Kennung unbekannt oder nicht am erwarteten Ort
-    HandFull,      // am Zeiger hängt schon ein Gegenstand
-    HandEmpty,     // nichts am Zeiger
-    NoRoom,        // kein Platz im Rucksack
-    Blocked,       // Zielfläche deckt zwei oder mehr Gegenstände oder ragt hinaus
-    WrongSlot,     // der Platz nimmt diese Kategorie nicht oder die Klasse hat ihn nicht
-    WrongClass,    // rules::RequirementResult::WrongClass (Klassenbits, Waffenart)
-    Level,         // verlangte Stufe
-    Attribute,     // verlangtes Attribut
-    Skill          // verlangte Fertigkeit
+    NotFound,    // Kennung unbekannt oder nicht am erwarteten Ort
+    HandFull,    // am Zeiger hängt schon ein Gegenstand
+    HandEmpty,   // nichts am Zeiger
+    NoRoom,      // kein Platz im Rucksack
+    Blocked,     // Zielfläche deckt zwei oder mehr Gegenstände oder ragt hinaus
+    WrongSlot,   // der Platz nimmt diese Kategorie nicht oder die Klasse hat ihn nicht
+    WrongClass,  // rules::RequirementResult::WrongClass (Klassenbits, Waffenart)
+    Level,       // verlangte Stufe
+    Attribute,   // verlangtes Attribut
+    Skill        // verlangte Fertigkeit
 };
 const char* inventory_result_name(InventoryResult r);
 

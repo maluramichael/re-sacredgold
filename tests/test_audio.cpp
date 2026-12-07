@@ -8,11 +8,11 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdarg>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <cmath>
-#include <cstdio>
 #include <map>
 #include <set>
 #include <string>
@@ -215,8 +215,8 @@ SACRED_TEST_DATA(audio_wav_all) {
             const bool is_pcm = w.format == kWaveFormatPcm;
             (is_pcm ? pcm : adpcm)++;
             if (!is_pcm && w.channels == 1 && w.rate == 44100 && w.block_align == 1024) ++adpcm_1024_mono44;
-            ++formats[fmt("%s %u Bit %s %u Hz", is_pcm ? "PCM" : "IMA-ADPCM", w.bits, w.channels == 1 ? "mono" : "stereo",
-                          w.rate)];
+            ++formats[fmt("%s %u Bit %s %u Hz", is_pcm ? "PCM" : "IMA-ADPCM", w.bits,
+                          w.channels == 1 ? "mono" : "stereo", w.rate)];
             if (clip->frames() != w.frames() || clip->channels != w.channels || clip->rate != w.rate) ++frames_mismatch;
             const double s = clip->seconds();
             const bool rate_ok = w.rate == 11025 || w.rate == 16000 || w.rate == 22050 || w.rate == 44100;
@@ -295,7 +295,8 @@ SACRED_TEST_DATA(audio_mp3_acm) {
         if ((nth++ % 50) == 0 || head[0] == 0) sample.push_back(id);
     }
     // Belegt: diese 8 MP3 sind bytegleich (10.008 Bytes, 417 Nullbytes, dann 23 Rahmen LAME 3.92 mit
-    // aufgefülltem Hauptteil) und dekodieren zu reiner Stille. Alle 8 haben Nullbytes vorn, sind also in der Stichprobe.
+    // aufgefülltem Hauptteil) und dekodieren zu reiner Stille. Alle 8 haben Nullbytes vorn, sind also in der
+    // Stichprobe.
     const uint32_t kSilentMp3[] = {17550, 17964, 19000, 19078, 19079, 19162, 19353, 20549};
     uint32_t ok = 0, silent = 0, silent_known = 0, failed = 0;
     int64_t min_diff = INT64_MAX, max_diff = INT64_MIN;
@@ -318,8 +319,10 @@ SACRED_TEST_DATA(audio_mp3_acm) {
             decoded_secs += clip->seconds();
             if (peak_of(clip->samples) < 64) {
                 ++silent;
-                if (std::find(std::begin(kSilentMp3), std::end(kSilentMp3), id) != std::end(kSilentMp3)) ++silent_known;
-                else std::printf("     Ton %u: still (Spitze %d)\n", id, peak_of(clip->samples));
+                if (std::find(std::begin(kSilentMp3), std::end(kSilentMp3), id) != std::end(kSilentMp3))
+                    ++silent_known;
+                else
+                    std::printf("     Ton %u: still (Spitze %d)\n", id, peak_of(clip->samples));
             }
             if (std::abs(diff) <= int64_t(2 * Mp3Header::kSamplesPerFrame)) ++ok;
         } catch (const std::exception& e) {
@@ -330,7 +333,8 @@ SACRED_TEST_DATA(audio_mp3_acm) {
     const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     std::printf("     %zu MP3 dekodiert (%.0f s Ton in %.2f s); Länge minus Rahmen x 1.152: %lld bis %lld; %u still\n",
                 sample.size(), decoded_secs, secs, (long long)min_diff, (long long)max_diff, silent);
-    check(failed == 0, fmt("Stichprobe von %zu MP3 über ACM dekodiert, mono 44.100 Hz (%u Fehler)", sample.size(), failed));
+    check(failed == 0,
+          fmt("Stichprobe von %zu MP3 über ACM dekodiert, mono 44.100 Hz (%u Fehler)", sample.size(), failed));
     check(ok == sample.size(), "Länge je MP3 = Rahmen x 1.152 Zeitpunkte, höchstens 2 Rahmen Abweichung");
     check(silent == 8 && silent_known == 8,
           "still sind nur die 8 bytegleichen Platzhalter (LAME 3.92, 23 Rahmen digitale Stille), alle übrigen hörbar");
@@ -358,25 +362,29 @@ SACRED_TEST_DATA(audio_music_files) {
         }
         Mp3Header h;
         parse_mp3_header(raw.data() + first, raw.size() - size_t(first), h);
-        if (first == 0) ++direct;
+        if (first == 0)
+            ++direct;
         else if (std::all_of(raw.begin(), raw.begin() + first, [](uint8_t b) { return b == 0; }) &&
                  uint32_t(first) == h.frame_bytes)
             ++lead_zero_frame;
-        else ++lead_other;
+        else
+            ++lead_other;
         size_t trailing = 0;
         const uint32_t frames = count_mp3_frames(v, size_t(first), &trailing);
         if (trailing) ++tail_nonzero;
         total += double(frames) * Mp3Header::kSamplesPerFrame / h.rate;
         if (music_id(name)) ++in_table;
     }
-    std::printf("     %zu Dateien, %.0f s: %u direkt, %u mit einem Rahmen Nullen, %u mit anderem Vorspann, %u mit Rest am "
-                "Ende\n",
-                files.size(), total, direct, lead_zero_frame, lead_other, tail_nonzero);
+    std::printf(
+        "     %zu Dateien, %.0f s: %u direkt, %u mit einem Rahmen Nullen, %u mit anderem Vorspann, %u mit Rest am "
+        "Ende\n",
+        files.size(), total, direct, lead_zero_frame, lead_other, tail_nonzero);
     check(files.size() == 173 && broken == 0, "173 Musikdateien, alle mit gültigem ersten Rahmen");
     check(direct == 19 && lead_zero_frame == 152 && lead_other == 2,
           "19 beginnen mit dem Sync-Wort, 152 mit einem Rahmen voller Nullen, 2 mit anderem Vorspann");
-    check(in_table == 171 && music_table_size() == 171, "171 Dateien in der Musiktabelle (ohne ATMOSPOT_WATERFALL, "
-                                                        "ATMO_VILLAGE_SIEGE_MILITARY)");
+    check(in_table == 171 && music_table_size() == 171,
+          "171 Dateien in der Musiktabelle (ohne ATMOSPOT_WATERFALL, "
+          "ATMO_VILLAGE_SIEGE_MILITARY)");
     uint32_t table_files = 0;
     for (uint32_t id = kFirstMusicId; id <= kLastMusicId; ++id)
         if (music_name(id) && file_exists(path_join(game_dir, music_path(id)))) ++table_files;
@@ -499,8 +507,7 @@ SACRED_TEST_DATA(audio_profiles) {
     }
     const SoundProfile* steps = prof.find("footsteps_hero_male");
     check(steps && steps->index == 102 && steps->pick(1, 0) == 1020 && steps->pick(1, 3) == 1020 &&
-              steps->pick(1, 9) == 1021 &&
-              std::string(profile_group_name(profile_kind(102), 1)) == "FOOTSTEP_GRASS",
+              steps->pick(1, 9) == 1021 && std::string(profile_group_name(profile_kind(102), 1)) == "FOOTSTEP_GRASS",
           "footsteps_hero_male (102): FOOTSTEP_GRASS, Platz rand & 7 wählt 1020/1021/1022");
 }
 
@@ -607,7 +614,8 @@ SACRED_TEST_DATA(audio_mixer) {
         check(ok && m.playing(h) && s->rewinds == 2, "Strom in Schleife: nahtlos zurückgespult (2 Durchläufe)");
     }
     {
-        const ChannelGains mid = miles_gains(1.0f, 0.5f), half = miles_gains(0.5f, 0.5f), left = miles_gains(1.0f, 0.0f);
+        const ChannelGains mid = miles_gains(1.0f, 0.5f), half = miles_gains(0.5f, 0.5f),
+                           left = miles_gains(1.0f, 0.0f);
         check(std::fabs(mid.left - 0.8122522f) < 1e-4f && std::fabs(mid.right - mid.left) < 1e-6f &&
                   std::fabs(half.left - 0.2559f) < 1e-3f && left.left == 1.0f && left.right == 0.0f,
               "Miles-Pegel: Mitte 0,8122, Lautstärke 0,5 in der Mitte 0,256, ganz links 1/0");
@@ -620,7 +628,8 @@ SACRED_TEST_DATA(audio_mixer) {
         m.play(clip);
         const auto out = render(m, clip->frames());
         bool same = clip->channels == 1 && clip->rate == 44100;
-        for (size_t i = 0; same && i < clip->frames(); ++i) same = out[i * 2] == clip->samples[i] && out[i * 2 + 1] == clip->samples[i];
+        for (size_t i = 0; same && i < clip->frames(); ++i)
+            same = out[i * 2] == clip->samples[i] && out[i * 2 + 1] == clip->samples[i];
         check(same, fmt("Ton 1020 (%.2f s) unverändert durch den Mischer", clip->seconds()));
     }
     // Gerät ohne Ausgabe: der Faden mischt im Takt der Uhr weiter, Töne enden.

@@ -27,11 +27,16 @@ T* by_id(std::vector<T>& v, uint32_t id) {
 
 const char* origin_name(Origin o) {
     switch (o) {
-    case Origin::Start: return "Startskript";
-    case Origin::Init: return "Init";
-    case Origin::Enter: return "Enter";
-    case Origin::Fill: return "FillSector";
-    case Origin::Script: return "Skript";
+        case Origin::Start:
+            return "Startskript";
+        case Origin::Init:
+            return "Init";
+        case Origin::Enter:
+            return "Enter";
+        case Origin::Fill:
+            return "FillSector";
+        case Origin::Script:
+            return "Skript";
     }
     return "?";
 }
@@ -71,40 +76,73 @@ uint32_t creature_mode_flags(const std::vector<uint8_t>& tags, int* hostile) {
     for (uint8_t t : tags) {
         uint32_t m = 0xFFFFFFFFu;
         switch (t) {
-        case 0x12: m = 0x1; break;
-        case 0x13: m = 0x2; break;
-        case 0x14: m = 0x0; break;
-        case 0x2B: m = 0x8; break;
-        case 0x2E: m = 0x10; break;
-        case 0x30: m = 0x20; break;
-        case 0x2F:
-        case 0x31: m = 0x40; break;
-        case 0x32: m = 0x80; break;
-        case 0x42: m = 0x400; break;
-        case 0x43: m = 0x800; break;
-        case 0x44: m = 0x1000; break;
-        case 0x46: m = 0x4000; break;
-        case 0x4C: m = 0x8000; break;
-        case 0x45: extra |= 0x2000; break;
-        case 0x50: extra |= 0x10000; break;
-        case 0x74: extra |= 0x8000000; break;
-        case 0x85:
-            mode = 0;
-            have_mode = false;
-            extra |= 0x2000000;
-            break;
-        case 0x8A:
-            mode = 0;
-            have_mode = false;
-            extra |= 0x10000000;
-            break;
-        case 0x08:
-            if (hostile) *hostile = 1;
-            break;
-        case 0x0E:
-            if (hostile) *hostile = 0;
-            break;
-        default: break;
+            case 0x12:
+                m = 0x1;
+                break;
+            case 0x13:
+                m = 0x2;
+                break;
+            case 0x14:
+                m = 0x0;
+                break;
+            case 0x2B:
+                m = 0x8;
+                break;
+            case 0x2E:
+                m = 0x10;
+                break;
+            case 0x30:
+                m = 0x20;
+                break;
+            case 0x2F:
+            case 0x31:
+                m = 0x40;
+                break;
+            case 0x32:
+                m = 0x80;
+                break;
+            case 0x42:
+                m = 0x400;
+                break;
+            case 0x43:
+                m = 0x800;
+                break;
+            case 0x44:
+                m = 0x1000;
+                break;
+            case 0x46:
+                m = 0x4000;
+                break;
+            case 0x4C:
+                m = 0x8000;
+                break;
+            case 0x45:
+                extra |= 0x2000;
+                break;
+            case 0x50:
+                extra |= 0x10000;
+                break;
+            case 0x74:
+                extra |= 0x8000000;
+                break;
+            case 0x85:
+                mode = 0;
+                have_mode = false;
+                extra |= 0x2000000;
+                break;
+            case 0x8A:
+                mode = 0;
+                have_mode = false;
+                extra |= 0x10000000;
+                break;
+            case 0x08:
+                if (hostile) *hostile = 1;
+                break;
+            case 0x0E:
+                if (hostile) *hostile = 0;
+                break;
+            default:
+                break;
         }
         if (m != 0xFFFFFFFFu) {
             mode = m;  // die letzte Modusmarke gilt
@@ -122,8 +160,7 @@ uint32_t fill_animal_flags(int32_t t) {
         (t >= 594 && t <= 596) || t == 516 || (t >= 530 && t <= 533) || (t >= 536 && t <= 538) || t == 540 ||
         t == 541 || t == 543 || t == 545)
         return 0x40;
-    if ((t >= 520 && t <= 528) || t == 544 || (t >= 550 && t <= 558) || (t >= 560 && t <= 563) || t == 565 ||
-        t == 566)
+    if ((t >= 520 && t <= 528) || t == 544 || (t >= 550 && t <= 558) || (t >= 560 && t <= 563) || t == 565 || t == 566)
         return 0x10;
     return 0;
 }

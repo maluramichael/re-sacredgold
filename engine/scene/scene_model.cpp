@@ -148,8 +148,12 @@ void SceneModel::draw_shadow_dots(Renderer& r, const game::View& v, double foot_
         for (int c = 0; c < 4; ++c) {
             const float cx = (c & 1) ? 1.0f : -1.0f, cy = (c & 2) ? 1.0f : -1.0f;
             const float x = d[0] + cx * d[2], y = d[1] + cy * d[2];
-            q[c] = Vertex{ox + s * x, oy - s * (-vs * y + vc * h), kShadowZ, tr->map_u(cx * 0.5f + 0.5f),
-                          tr->map_v(cy * 0.5f + 0.5f), 0x50000000u};
+            q[c] = Vertex{ox + s * x,
+                          oy - s * (-vs * y + vc * h),
+                          kShadowZ,
+                          tr->map_u(cx * 0.5f + 0.5f),
+                          tr->map_v(cy * 0.5f + 0.5f),
+                          0x50000000u};
         }
         for (int c : {0, 1, 2, 1, 2, 3}) quads.push_back(q[c]);
     }

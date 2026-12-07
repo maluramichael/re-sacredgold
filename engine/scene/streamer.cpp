@@ -176,7 +176,9 @@ size_t Streamer::pending_textures() const {
     return impl_->texture_queue.size();
 }
 
-bool Streamer::ready() const { return impl_->opened != 0; }
+bool Streamer::ready() const {
+    return impl_->opened != 0;
+}
 
 uint64_t Streamer::sectors_loaded() const {
     ScopedLock lock(impl_->cs);

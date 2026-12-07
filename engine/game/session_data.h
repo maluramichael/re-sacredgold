@@ -7,7 +7,7 @@
 namespace sacred {
 class Vfs;
 struct GameData;
-}
+}  // namespace sacred
 
 namespace sacred::game {
 

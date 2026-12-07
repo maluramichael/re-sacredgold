@@ -188,7 +188,8 @@ SACRED_TEST_DATA(savegame_music) {
                     p.s->host().music().id);
         script_music(*p.s, "MUSIC_WOOD02");
         script_music(*p.s, "JINGLE_DANGER01", 128);
-        check(p.s->host().music().name == "MUSIC_WOOD02", "PlayMusic ist die laufende Musik, PlayJingle ändert sie nicht");
+        check(p.s->host().music().name == "MUSIC_WOOD02",
+              "PlayMusic ist die laufende Musik, PlayJingle ändert sie nicht");
         p.s->host().take_music();
         check(p.s->host().music().name == "MUSIC_WOOD02", "auch nachdem der Auftrag abgeholt ist");
         buf = game::save_session(*p.s);
@@ -237,7 +238,8 @@ SACRED_TEST(savegame_header_rejects) {
               ok.name == "Anna" && ok.seed == 5 && !ok.underworld,
           "gültiger Kopf: Klasse, Schwierigkeit, Stufe, Spielzeit, Name");
     bool all_cut = true;
-    for (size_t n = 0; n < w.size(); ++n) all_cut = all_cut && !game::read_save_header(ByteView(w.data().data(), n)).valid;
+    for (size_t n = 0; n < w.size(); ++n)
+        all_cut = all_cut && !game::read_save_header(ByteView(w.data().data(), n)).valid;
     check(all_cut, "jeder abgeschnittene Kopf (0 bis " + std::to_string(w.size() - 1) + " Byte) wird abgewiesen");
     std::vector<uint8_t> v2 = w.data();
     v2[4] = 9;
@@ -352,10 +354,12 @@ SACRED_TEST_DATA(savegame_roundtrip) {
         ex.ground = p.in->ground_items().size();
         ex.trigger_barred = p.in->triggers().find("SaveTestDoor") && p.in->triggers().find("SaveTestDoor")->barred();
         ex.quests = p.in->journal().all().size();
-        std::printf("     gespeichert: Stufe %d, %zu Kreaturen, %zu Objekte, %zu Variablen, %zu Bodengegenstände, Kampfzustände %zu, "
-                    "Läufer aktiv %zu, Init gelaufen %zu\n",
-                    ex.level, ex.creatures.size(), ex.objects.size(), ex.vars.size(), ex.ground, ex.combat.fights.size(),
-                    ex.runner.active.size(), ex.runner.init_done.size());
+        std::printf(
+            "     gespeichert: Stufe %d, %zu Kreaturen, %zu Objekte, %zu Variablen, %zu Bodengegenstände, "
+            "Kampfzustände %zu, "
+            "Läufer aktiv %zu, Init gelaufen %zu\n",
+            ex.level, ex.creatures.size(), ex.objects.size(), ex.vars.size(), ex.ground, ex.combat.fights.size(),
+            ex.runner.active.size(), ex.runner.init_done.size());
         check(ex.ground >= 1 && ex.trigger_barred && ex.quests >= 1, "Interaktion hat Zustand zum Speichern");
         buf = interact::save_game(s, *p.in);
         std::printf("     Spielstand: %zu Byte\n", buf.size());
@@ -363,8 +367,8 @@ SACRED_TEST_DATA(savegame_roundtrip) {
     check(buf.size() > 1000, "Spielstand ist nicht leer");
 
     const game::SaveHeader hd = game::read_save_header(ByteView(buf.data(), buf.size()));
-    check(hd.valid && hd.hero_class == 1 && hd.name == "Testheldin" && hd.level == ex.level && hd.play_time == ex.time &&
-              hd.seed == kSeed && !hd.underworld && hd.difficulty == 0,
+    check(hd.valid && hd.hero_class == 1 && hd.name == "Testheldin" && hd.level == ex.level &&
+              hd.play_time == ex.time && hd.seed == kSeed && !hd.underworld && hd.difficulty == 0,
           "Kopf: Klasse, Name, Stufe, Spielzeit, Startwert");
 
     Play q(game_dir);
@@ -379,8 +383,23 @@ SACRED_TEST_DATA(savegame_roundtrip) {
         check(game::save_session(s) == before, std::string("Sitzung unverändert nach: ") + what);
     };
     {
-        const size_t lens[] = {0, 1, 3, 4, 7, 8, 31, 32, 40, 100, 1000, buf.size() / 2, buf.size() - 13, buf.size() - 12,
-                               buf.size() - 8, buf.size() - 4, buf.size() - 1};
+        const size_t lens[] = {0,
+                               1,
+                               3,
+                               4,
+                               7,
+                               8,
+                               31,
+                               32,
+                               40,
+                               100,
+                               1000,
+                               buf.size() / 2,
+                               buf.size() - 13,
+                               buf.size() - 12,
+                               buf.size() - 8,
+                               buf.size() - 4,
+                               buf.size() - 1};
         int rejected = 0;
         for (size_t n : lens) {
             err.clear();
@@ -436,10 +455,12 @@ SACRED_TEST_DATA(savegame_roundtrip) {
                 if (game::save_session(s) != ref) ++changed;
             }
         }
-        std::printf("     verfälschte Puffer mit Prüfsumme: %d abgelehnt, %d als gültiger Wert gelesen\n", failed, accepted);
+        std::printf("     verfälschte Puffer mit Prüfsumme: %d abgelehnt, %d als gültiger Wert gelesen\n", failed,
+                    accepted);
         check(failed > 0, "verfälschte Längen und Aufzählungen werden abgelehnt");
         check(no_message == 0 && changed == 0 && reload_failed == 0,
-              fmt("abgelehnte Puffer: immer mit Meldung (%d ohne), Sitzung unverändert (%d verändert), Original lädt wieder (%d Fehler)",
+              fmt("abgelehnte Puffer: immer mit Meldung (%d ohne), Sitzung unverändert (%d verändert), Original lädt "
+                  "wieder (%d Fehler)",
                   no_message, changed, reload_failed));
         // Original wieder in den Ausgangszustand bringen: die Sitzung ist jetzt auf dem Stand des Originals.
         check(game::load_session_state(s, ByteView(buf.data(), buf.size()), &err), "Original lädt: " + err);
@@ -450,7 +471,8 @@ SACRED_TEST_DATA(savegame_roundtrip) {
         b[8] = 2;
         fix_crc(b);
         err.clear();
-        check(!game::load_session_state(s, ByteView(b.data(), b.size()), &err) && err.find("Heldenwahl") != std::string::npos,
+        check(!game::load_session_state(s, ByteView(b.data(), b.size()), &err) &&
+                  err.find("Heldenwahl") != std::string::npos,
               "Spielstand einer anderen Klasse wird abgelehnt");
     }
 
@@ -475,8 +497,9 @@ SACRED_TEST_DATA(savegame_roundtrip) {
               ch.attribute_points() == ex.attribute_points && ch.skill_points() == ex.skill_points,
           "Charakter: Stufe, Erfahrung, Leben, Punkte gleich");
     const game::InventorySnapshot inv = ch.inventory().snapshot();
-    bool items_ok = inv.gold == ex.inv.gold && inv.next_id == ex.inv.next_id && inv.backpack.size() == ex.inv.backpack.size() &&
-                    inv.worn.size() == ex.inv.worn.size() && inv.has_held == ex.inv.has_held;
+    bool items_ok = inv.gold == ex.inv.gold && inv.next_id == ex.inv.next_id &&
+                    inv.backpack.size() == ex.inv.backpack.size() && inv.worn.size() == ex.inv.worn.size() &&
+                    inv.has_held == ex.inv.has_held;
     for (size_t i = 0; items_ok && i < inv.backpack.size(); ++i)
         items_ok = inv.backpack[i].x == ex.inv.backpack[i].x && inv.backpack[i].y == ex.inv.backpack[i].y &&
                    same_item(inv.backpack[i].item, ex.inv.backpack[i].item);
@@ -488,8 +511,9 @@ SACRED_TEST_DATA(savegame_roundtrip) {
     check(ch.inventory().held() != 0 && ch.max_health() > 0, "Gegenstand am Zeiger, Kampfwerte neu gerechnet");
     bool found_socket = false;
     for (const auto& pi : inv.backpack)
-        if (pi.item.name_key == 0x80000123u && pi.item.socketed.size() == 1 && pi.item.socketed[0].bonus_value[0] == 12 &&
-            pi.item.values.bonus_value[2] == -5 && pi.item.values.price == 777)
+        if (pi.item.name_key == 0x80000123u && pi.item.socketed.size() == 1 &&
+            pi.item.socketed[0].bonus_value[0] == 12 && pi.item.values.bonus_value[2] == -5 &&
+            pi.item.values.price == 777)
             found_socket = true;
     check(found_socket, "Schwert mit Sockel, Namensschlüssel und Bonus kommt unverändert zurück");
 
@@ -500,7 +524,8 @@ SACRED_TEST_DATA(savegame_roundtrip) {
           fmt("Population: %zu Kreaturen und %zu Objekte (frische Sitzung hatte %zu Kreaturen)", pop.creatures().size(),
               pop.objects().size(), fresh_creatures));
     bool pop_ok = pop.creatures().size() == ex.creatures.size();
-    for (size_t i = 0; pop_ok && i < ex.creatures.size(); ++i) pop_ok = same_creature(pop.creatures()[i], ex.creatures[i]);
+    for (size_t i = 0; pop_ok && i < ex.creatures.size(); ++i)
+        pop_ok = same_creature(pop.creatures()[i], ex.creatures[i]);
     check(pop_ok, "alle Kreaturen Feld für Feld gleich (Kennung, Lage, Ziel, Weg, Zustand)");
     bool obj_ok = pop.objects().size() == ex.objects.size();
     for (size_t i = 0; obj_ok && i < ex.objects.size(); ++i) obj_ok = same_object(pop.objects()[i], ex.objects[i]);
@@ -510,9 +535,10 @@ SACRED_TEST_DATA(savegame_roundtrip) {
     // Kampf
     const game::CombatSnapshot cs = s.combat().snapshot();
     check(cs.fights.size() == ex.combat.fights.size() && cs.random_state == ex.combat.random_state &&
-              cs.time == ex.combat.time && cs.hero.phase == ex.combat.hero.phase && cs.hero.deaths == ex.combat.hero.deaths &&
-              cs.hero.weapon_type == ex.combat.hero.weapon_type && cs.stats.kills == ex.combat.stats.kills &&
-              cs.stats.hero_hits == ex.combat.stats.hero_hits && cs.stats.damage_dealt == ex.combat.stats.damage_dealt,
+              cs.time == ex.combat.time && cs.hero.phase == ex.combat.hero.phase &&
+              cs.hero.deaths == ex.combat.hero.deaths && cs.hero.weapon_type == ex.combat.hero.weapon_type &&
+              cs.stats.kills == ex.combat.stats.kills && cs.stats.hero_hits == ex.combat.stats.hero_hits &&
+              cs.stats.damage_dealt == ex.combat.stats.damage_dealt,
           "Kampf: Zufall, Zeit, Zähler, Ablauf des Helden gleich");
     bool fights_ok = cs.fights.size() == ex.combat.fights.size();
     for (size_t i = 0; fights_ok && i < cs.fights.size(); ++i) {
@@ -540,8 +566,9 @@ SACRED_TEST_DATA(savegame_roundtrip) {
         vars_ok = vars[i].name == ex.vars[i].name && vars[i].value == ex.vars[i].value;
     check(vars_ok && !vars.empty(), fmt("Skriptvariablen gleich (%zu)", vars.size()));
     int32_t v = 0;
-    check(s.interpreter().get_var("savetestvar", v) && v == 4242 && s.interpreter().get_var("SaveTestZwei", v) && v == -7,
-          "eigene Skriptvariablen mit Namen abfragbar");
+    check(
+        s.interpreter().get_var("savetestvar", v) && v == 4242 && s.interpreter().get_var("SaveTestZwei", v) && v == -7,
+        "eigene Skriptvariablen mit Namen abfragbar");
     const game::HostSnapshot hs = s.host().snapshot();
     check(hs.seed == ex.host.seed && hs.gold == ex.host.gold && hs.experience == ex.host.experience &&
               hs.log == ex.host.log && hs.quest_states == ex.host.quest_states &&
@@ -603,5 +630,6 @@ SACRED_TEST_DATA(savegame_roundtrip) {
     check(!dup, "nach dem Laden und Weiterspielen keine doppelte Kennung");
     check(s.population().next_id() == next_before && s.population().living_creatures() <= living,
           fmt("Weiterspielen erzeugt nichts Neues (Kreaturen %zu -> %zu)", living, s.population().living_creatures()));
-    check(s.sectors().snapshot().init_done == ex.runner.init_done, "Init-Funktionen laufen nach dem Laden nicht noch einmal");
+    check(s.sectors().snapshot().init_done == ex.runner.init_done,
+          "Init-Funktionen laufen nach dem Laden nicht noch einmal");
 }

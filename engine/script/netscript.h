@@ -17,20 +17,21 @@ namespace sacred::script {
 
 // Breite der Nutzlast eines Tags (eigene Namen, Einteilung nach docs/re/netscript.md "Handlers").
 enum class TagKind : uint8_t {
-    Error,     // 00, 17, 18, 21, 22, 76, 94, A2-FF: der Leser bricht den Datensatz ab (kommt nicht vor)
-    Marker,    // ohne Nutzlast (66 Tags und 71)
-    U8,        // 28, 8B
-    U16,       // 03 0A 6B 6C 9B 9C 93
-    U16x2,     // 84
-    U16x4,     // 15
-    I32,       // 02 11 36 75 1C 53-57 86 1D 3B 73 7E 7F 8C 90
-    I32x2,     // 33 87 88 89 34 79
-    I32x3,     // 19 20 2A 4D 35
-    I32x4,     // 3D
-    Str,       // nullterminierte Zeichenkette
-    Str2,      // zwei Zeichenketten (3A, 92)
-    I32Str,    // i32 und Zeichenkette (6F, 7A)
-    Expr,      // i32, Zeichenkette, bei negativem i32 und folgendem Nicht-Null-Byte ein zweiter Ausdruck (48-4A, 5D, 5E, 6D, 6E)
+    Error,   // 00, 17, 18, 21, 22, 76, 94, A2-FF: der Leser bricht den Datensatz ab (kommt nicht vor)
+    Marker,  // ohne Nutzlast (66 Tags und 71)
+    U8,      // 28, 8B
+    U16,     // 03 0A 6B 6C 9B 9C 93
+    U16x2,   // 84
+    U16x4,   // 15
+    I32,     // 02 11 36 75 1C 53-57 86 1D 3B 73 7E 7F 8C 90
+    I32x2,   // 33 87 88 89 34 79
+    I32x3,   // 19 20 2A 4D 35
+    I32x4,   // 3D
+    Str,     // nullterminierte Zeichenkette
+    Str2,    // zwei Zeichenketten (3A, 92)
+    I32Str,  // i32 und Zeichenkette (6F, 7A)
+    Expr,    // i32, Zeichenkette, bei negativem i32 und folgendem Nicht-Null-Byte ein zweiter Ausdruck (48-4A, 5D, 5E,
+             // 6D, 6E)
     Position,  // drei i32 oder 0xFFFFFFFE und ein Positionsname (04 0C 0D 3C)
     VarNum,    // i32 oder 0xFFED2979 und ein Variablenname (0B 38 5F)
     U8OptStr,  // u8, bei 1 eine Zeichenkette (37 4B)
@@ -48,10 +49,10 @@ constexpr uint32_t kVariableNameSentinel = 0xFFED2979u;
 struct Operand {
     uint8_t tag = 0;
     TagKind kind = TagKind::Marker;
-    uint8_t count = 0;        // Anzahl gültiger Zahlen in v
-    bool named = false;       // Position oder Zahl als Name statt Wert (Wächter oder Verweis)
-    bool has_s2 = false;      // zweite Zeichenkette vorhanden
-    bool truncated = false;   // Nutzlast endete hinter dem Datensatz (11 Fälle von Typ 50, Tag 2A)
+    uint8_t count = 0;       // Anzahl gültiger Zahlen in v
+    bool named = false;      // Position oder Zahl als Name statt Wert (Wächter oder Verweis)
+    bool has_s2 = false;     // zweite Zeichenkette vorhanden
+    bool truncated = false;  // Nutzlast endete hinter dem Datensatz (11 Fälle von Typ 50, Tag 2A)
     int32_t v[4] = {0, 0, 0, 0};
     std::string s;
     std::string s2;
@@ -63,10 +64,10 @@ struct Record {
     uint16_t length = 0;
     uint32_t offset = 0;
     std::vector<Operand> operands;
-    ByteView body;            // Nutzbytes ohne Kopf
-    bool raw = false;         // Typen 40 und 41: kein Tag-Strom, Rumpf in body
-    bool truncated = false;   // ein Operand reichte über das Ende hinaus
-    bool error_tag = false;   // ein Fehler-Tag beendete den Strom vor dem Ende
+    ByteView body;           // Nutzbytes ohne Kopf
+    bool raw = false;        // Typen 40 und 41: kein Tag-Strom, Rumpf in body
+    bool truncated = false;  // ein Operand reichte über das Ende hinaus
+    bool error_tag = false;  // ein Fehler-Tag beendete den Strom vor dem Ende
 
     // Erster Operand mit diesem Tag, sonst nullptr.
     const Operand* find(uint8_t tag) const;

@@ -55,7 +55,8 @@ std::vector<SetBonus> set_bonus_rows(int set) {
             return {{SetBonus::AttackSpeed, 3, 0, 20, true},
                     {SetBonus::Skill, 5, 25, 3, true},
                     {SetBonus::AttackFactor, 5, 0, 0.15f, false}};
-        default: return {};
+        default:
+            return {};
     }
 }
 

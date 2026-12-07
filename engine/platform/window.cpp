@@ -167,7 +167,9 @@ void Window::monitor_size(int& w, int& h) const {
 }
 
 // Im Hintergrundmodus ist das Fenster absichtlich minimiert und wird trotzdem gezeichnet.
-bool Window::minimized() const { return IsIconic(hwnd_) != FALSE && !background_mode(); }
+bool Window::minimized() const {
+    return IsIconic(hwnd_) != FALSE && !background_mode();
+}
 
 bool mouse_capture_wanted(bool allowed, bool armed, bool foreground, bool minimized, bool background) {
     return allowed && armed && foreground && !minimized && !background;
@@ -244,94 +246,95 @@ LRESULT CALLBACK Window::window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
 
 LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
-    case WM_CLOSE:
-        closed_ = true;
-        return 0;
-    case WM_SIZE:
-        if (LOWORD(lp) > 0 && HIWORD(lp) > 0) {
-            if (LOWORD(lp) != width_ || HIWORD(lp) != height_) resized_ = true;
-            width_ = LOWORD(lp);
-            height_ = HIWORD(lp);
-        }
-        if (mouse_clipped_) update_clip();  // neue Größe oder Lage: Rahmen nachziehen
-        return 0;
-    case WM_MOVE:
-        if (mouse_clipped_) update_clip();
-        break;
-    case WM_ACTIVATE:
-        if (LOWORD(wp) == WA_INACTIVE) disarm_capture();
-        break;
-    case WM_ENTERSIZEMOVE:  // Fenster ziehen oder Größe ändern: Maus frei, sonst ließe sich der Rahmen nicht greifen
-        disarm_capture();
-        break;
-    case WM_MOUSEWHEEL:
-        wheel_ += GET_WHEEL_DELTA_WPARAM(wp);
-        return 0;
-    case WM_KEYDOWN:
-    case WM_SYSKEYDOWN:
-        // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung). Nicht an DefWindowProc, sonst Menümodus. Enter
-        // gilt dann nicht als gedrückt, sonst löste es im Menü zugleich die gewählte Schaltfläche aus.
-        if (msg == WM_SYSKEYDOWN && wp == VK_RETURN && (lp & (1 << 29))) {
-            if (!(lp & (1 << 30))) toggle_requested_ = true;
+        case WM_CLOSE:
+            closed_ = true;
+            return 0;
+        case WM_SIZE:
+            if (LOWORD(lp) > 0 && HIWORD(lp) > 0) {
+                if (LOWORD(lp) != width_ || HIWORD(lp) != height_) resized_ = true;
+                width_ = LOWORD(lp);
+                height_ = HIWORD(lp);
+            }
+            if (mouse_clipped_) update_clip();  // neue Größe oder Lage: Rahmen nachziehen
+            return 0;
+        case WM_MOVE:
+            if (mouse_clipped_) update_clip();
+            break;
+        case WM_ACTIVATE:
+            if (LOWORD(wp) == WA_INACTIVE) disarm_capture();
+            break;
+        case WM_ENTERSIZEMOVE:  // Fenster ziehen oder Größe ändern: Maus frei, sonst ließe sich der Rahmen nicht
+                                // greifen
+            disarm_capture();
+            break;
+        case WM_MOUSEWHEEL:
+            wheel_ += GET_WHEEL_DELTA_WPARAM(wp);
+            return 0;
+        case WM_KEYDOWN:
+        case WM_SYSKEYDOWN:
+            // Alt+Enter (Bit 29: Alt gedrückt, Bit 30: Wiederholung). Nicht an DefWindowProc, sonst Menümodus. Enter
+            // gilt dann nicht als gedrückt, sonst löste es im Menü zugleich die gewählte Schaltfläche aus.
+            if (msg == WM_SYSKEYDOWN && wp == VK_RETURN && (lp & (1 << 29))) {
+                if (!(lp & (1 << 30))) toggle_requested_ = true;
+                return 0;
+            }
+            keys_[wp & 0xff] = true;
+            if (wp == VK_ESCAPE && escape_closes_) closed_ = true;
+            break;
+        case WM_SYSCHAR:
+            if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter
+            break;
+        case WM_CHAR: {
+            // Das Fenster ist ein ANSI-Fenster: das Zeichen kommt in der Codepage des Systems und wird nach UTF-8
+            // umgesetzt (MultiByteToWideChar und WideCharToMultiByte gibt es auf XP). Steuerzeichen (Eingabe,
+            // Rücktaste, Esc) bleiben Tasten.
+            const unsigned char c = static_cast<unsigned char>(wp & 0xff);
+            if (c < 0x20 || c == 0x7f) return 0;
+            const char in = static_cast<char>(c);
+            wchar_t w[2] = {};
+            char out[8] = {};
+            if (MultiByteToWideChar(CP_ACP, 0, &in, 1, w, 1) == 1) {
+                const int n = WideCharToMultiByte(CP_UTF8, 0, w, 1, out, int(sizeof(out)), nullptr, nullptr);
+                if (n > 0 && typed_.size() < 256) typed_.append(out, size_t(n));
+            }
             return 0;
         }
-        keys_[wp & 0xff] = true;
-        if (wp == VK_ESCAPE && escape_closes_) closed_ = true;
-        break;
-    case WM_SYSCHAR:
-        if (wp == VK_RETURN) return 0;  // kein Warnton bei Alt+Enter
-        break;
-    case WM_CHAR: {
-        // Das Fenster ist ein ANSI-Fenster: das Zeichen kommt in der Codepage des Systems und wird nach UTF-8
-        // umgesetzt (MultiByteToWideChar und WideCharToMultiByte gibt es auf XP). Steuerzeichen (Eingabe,
-        // Rücktaste, Esc) bleiben Tasten.
-        const unsigned char c = static_cast<unsigned char>(wp & 0xff);
-        if (c < 0x20 || c == 0x7f) return 0;
-        const char in = static_cast<char>(c);
-        wchar_t w[2] = {};
-        char out[8] = {};
-        if (MultiByteToWideChar(CP_ACP, 0, &in, 1, w, 1) == 1) {
-            const int n = WideCharToMultiByte(CP_UTF8, 0, w, 1, out, int(sizeof(out)), nullptr, nullptr);
-            if (n > 0 && typed_.size() < 256) typed_.append(out, size_t(n));
-        }
-        return 0;
-    }
-    case WM_KEYUP:
-    case WM_SYSKEYUP:
-        keys_[wp & 0xff] = false;
-        break;
-    case WM_KILLFOCUS:
-        disarm_capture();
-        for (bool& k : keys_) k = false;
-        mouse_left_ = mouse_right_ = false;
-        break;
-    case WM_MOUSEMOVE:
-        mouse_x_ = GET_X_LPARAM(lp);
-        mouse_y_ = GET_Y_LPARAM(lp);
-        mouse_seen_ = true;
-        return 0;
-    case WM_LBUTTONDOWN:
-        mouse_left_ = true;
-        SetCapture(hwnd_);
-        if (capture_allowed_) capture_armed_ = true;
-        update_clip();
-        return 0;
-    case WM_LBUTTONUP:
-        mouse_left_ = false;
-        ReleaseCapture();
-        return 0;
-    case WM_RBUTTONDOWN:
-        mouse_right_ = true;
-        if (capture_allowed_) capture_armed_ = true;
-        update_clip();
-        return 0;
-    case WM_RBUTTONUP:
-        mouse_right_ = false;
-        return 0;
-    case WM_ERASEBKGND:
-        return 1;
-    default:
-        break;
+        case WM_KEYUP:
+        case WM_SYSKEYUP:
+            keys_[wp & 0xff] = false;
+            break;
+        case WM_KILLFOCUS:
+            disarm_capture();
+            for (bool& k : keys_) k = false;
+            mouse_left_ = mouse_right_ = false;
+            break;
+        case WM_MOUSEMOVE:
+            mouse_x_ = GET_X_LPARAM(lp);
+            mouse_y_ = GET_Y_LPARAM(lp);
+            mouse_seen_ = true;
+            return 0;
+        case WM_LBUTTONDOWN:
+            mouse_left_ = true;
+            SetCapture(hwnd_);
+            if (capture_allowed_) capture_armed_ = true;
+            update_clip();
+            return 0;
+        case WM_LBUTTONUP:
+            mouse_left_ = false;
+            ReleaseCapture();
+            return 0;
+        case WM_RBUTTONDOWN:
+            mouse_right_ = true;
+            if (capture_allowed_) capture_armed_ = true;
+            update_clip();
+            return 0;
+        case WM_RBUTTONUP:
+            mouse_right_ = false;
+            return 0;
+        case WM_ERASEBKGND:
+            return 1;
+        default:
+            break;
     }
     return DefWindowProcA(hwnd_, msg, wp, lp);
 }

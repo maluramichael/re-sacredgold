@@ -8,7 +8,7 @@
 namespace sacred {
 class Vfs;
 struct GameData;
-}
+}  // namespace sacred
 
 namespace sacred::game {
 
@@ -26,11 +26,11 @@ StartPosition read_start_position(const std::string& tree_dir);
 // Bewegung (game.h, HeroConfig).
 struct HeroSetup {
     bool ok = false;
-    uint32_t hero_class = 0;       // 1 Seraphim
-    uint32_t run_table = 0;        // Creature.pak +0x28
-    double game_speed = 1.25;      // Balance.bin GameSpeed
-    double pace = 132;             // Takt (130 plus Itemwirkung 812 der Startklinge, docs/re/movement.md)
-    double run_speed = 297;        // Welteinheiten je Sekunde
+    uint32_t hero_class = 0;   // 1 Seraphim
+    uint32_t run_table = 0;    // Creature.pak +0x28
+    double game_speed = 1.25;  // Balance.bin GameSpeed
+    double pace = 132;         // Takt (130 plus Itemwirkung 812 der Startklinge, docs/re/movement.md)
+    double run_speed = 297;    // Welteinheiten je Sekunde
     double clip_rate = 1.65;
     std::string model = "SERAPHIM";  // Granny-Modell in models.pak
     std::string script_tree = "bin/TYPE_NPC_SERAPHIM";

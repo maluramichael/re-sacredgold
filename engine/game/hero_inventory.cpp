@@ -9,11 +9,16 @@ constexpr uint32_t kOutside = 0xFFFFFFFFu;
 
 InventoryResult from_requirement(rules::RequirementResult r) {
     switch (r) {
-    case rules::RequirementResult::Ok: return InventoryResult::Ok;
-    case rules::RequirementResult::WrongClass: return InventoryResult::WrongClass;
-    case rules::RequirementResult::Level: return InventoryResult::Level;
-    case rules::RequirementResult::Attribute: return InventoryResult::Attribute;
-    case rules::RequirementResult::Skill: return InventoryResult::Skill;
+        case rules::RequirementResult::Ok:
+            return InventoryResult::Ok;
+        case rules::RequirementResult::WrongClass:
+            return InventoryResult::WrongClass;
+        case rules::RequirementResult::Level:
+            return InventoryResult::Level;
+        case rules::RequirementResult::Attribute:
+            return InventoryResult::Attribute;
+        case rules::RequirementResult::Skill:
+            return InventoryResult::Skill;
     }
     return InventoryResult::WrongClass;
 }
@@ -21,17 +26,28 @@ InventoryResult from_requirement(rules::RequirementResult r) {
 
 const char* inventory_result_name(InventoryResult r) {
     switch (r) {
-    case InventoryResult::Ok: return "ok";
-    case InventoryResult::NotFound: return "nicht gefunden";
-    case InventoryResult::HandFull: return "Zeiger belegt";
-    case InventoryResult::HandEmpty: return "Zeiger leer";
-    case InventoryResult::NoRoom: return "kein Platz";
-    case InventoryResult::Blocked: return "Fläche belegt";
-    case InventoryResult::WrongSlot: return "falscher Platz";
-    case InventoryResult::WrongClass: return "falsche Klasse";
-    case InventoryResult::Level: return "Stufe zu niedrig";
-    case InventoryResult::Attribute: return "Attribut zu niedrig";
-    case InventoryResult::Skill: return "Fertigkeit fehlt";
+        case InventoryResult::Ok:
+            return "ok";
+        case InventoryResult::NotFound:
+            return "nicht gefunden";
+        case InventoryResult::HandFull:
+            return "Zeiger belegt";
+        case InventoryResult::HandEmpty:
+            return "Zeiger leer";
+        case InventoryResult::NoRoom:
+            return "kein Platz";
+        case InventoryResult::Blocked:
+            return "Fläche belegt";
+        case InventoryResult::WrongSlot:
+            return "falscher Platz";
+        case InventoryResult::WrongClass:
+            return "falsche Klasse";
+        case InventoryResult::Level:
+            return "Stufe zu niedrig";
+        case InventoryResult::Attribute:
+            return "Attribut zu niedrig";
+        case InventoryResult::Skill:
+            return "Fertigkeit fehlt";
     }
     return "?";
 }
@@ -165,7 +181,8 @@ bool HeroInventory::restore(const InventorySnapshot& s) {
     for (const InventorySnapshot::Worn& w : s.worn)
         if (w.item.id == 0 || add_equipped(w.item, w.slot) != w.item.id) ok = false;
     if (s.has_held) {
-        if (s.held.id == 0 || items_.count(s.held.id)) ok = false;
+        if (s.held.id == 0 || items_.count(s.held.id))
+            ok = false;
         else {
             items_[s.held.id] = s.held;
             held_ = s.held.id;

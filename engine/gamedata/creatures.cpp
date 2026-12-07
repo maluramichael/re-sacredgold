@@ -48,8 +48,8 @@ CreatureTable CreatureTable::parse(ByteView file) {
     CreatureTable t;
     t.records_.reserve(h.count);
     for (uint32_t i = 0; i < h.count; ++i) {
-        t.records_.push_back(CreatureRecord::parse(file.sub(0x100 + size_t(i) * CreatureRecord::kSize,
-                                                            CreatureRecord::kSize)));
+        t.records_.push_back(
+            CreatureRecord::parse(file.sub(0x100 + size_t(i) * CreatureRecord::kSize, CreatureRecord::kSize)));
         t.by_id_.emplace(t.records_.back().id, size_t(i));
     }
     return t;

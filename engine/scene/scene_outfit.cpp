@@ -31,8 +31,8 @@ void draw_pieces(Renderer& r, const SceneModel& host, const std::vector<ScenePie
     Image layer;
     for (const ScenePiece& p : pieces) {
         SceneModel& m = *p.am->model;
-        const std::vector<Mat34> world = mounted_world(p.mount, m.model().skeleton, m.bind_world(),
-                                                       host.model().skeleton, host.world());
+        const std::vector<Mat34> world =
+            mounted_world(p.mount, m.model().skeleton, m.bind_world(), host.model().skeleton, host.world());
         if (world.empty()) continue;
         m.pose_from_world(world);
         p.am->static_posed = false;  // das Modell wird geteilt (z. B. dieselbe Waffe am Boden)

@@ -14,11 +14,12 @@ namespace sacred::script {
 // Eintrag der Funktionstabelle, 84 Byte: Name[64], Stelle, Länge, Quest, Region, 0.
 struct FunctionBlock {
     std::string name;
-    int32_t offset = 0;   // Stelle in FunkCode.bin
+    int32_t offset = 0;  // Stelle in FunkCode.bin
     int32_t length = 0;
-    int32_t quest = -1;   // -1 oder Kennung einer Quest der Tabelle 2 (belegt: jede kommt dort vor)
-    int32_t region = 0;   // 0, 1..23 in den Ancaria-Kampagnen; Belohnung:/Strafe:-Funktionen: Wert mit Bit 31 (Bedeutung offen)
-    int32_t reserved = 0; // in den Dateien immer 0; im Original +0x50 "erledigt"
+    int32_t quest = -1;  // -1 oder Kennung einer Quest der Tabelle 2 (belegt: jede kommt dort vor)
+    int32_t region =
+        0;  // 0, 1..23 in den Ancaria-Kampagnen; Belohnung:/Strafe:-Funktionen: Wert mit Bit 31 (Bedeutung offen)
+    int32_t reserved = 0;  // in den Dateien immer 0; im Original +0x50 "erledigt"
 };
 
 // Eintrag der Questtabelle, 292 Byte: Kennung, Name[64], 192 Nullbytes, acht i32.
@@ -28,7 +29,7 @@ struct FunctionBlock {
 struct QuestEntry {
     uint32_t id = 0;
     std::string name;
-    bool zero_ok = true;   // die 192 Bytes sind 0
+    bool zero_ok = true;  // die 192 Bytes sind 0
     int32_t values[8] = {};
 
     int32_t trigger_fn() const { return values[2]; }
@@ -56,7 +57,7 @@ struct Vectoren {
     std::vector<FunctionBlock> functions;  // Index 0 ist leer (ohne Namen und Länge)
     std::vector<QuestEntry> quests;        // Index 0 ist leer (Kennung 0)
     std::vector<RegionEntry> regions;
-    size_t rest = 0;                       // Bytes hinter der dritten Tabelle
+    size_t rest = 0;  // Bytes hinter der dritten Tabelle
 
     // Index der ersten Funktion mit diesem Namen (Groß- und Kleinschreibung egal), sonst -1.
     int find_function(const std::string& name) const;
