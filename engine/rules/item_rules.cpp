@@ -344,15 +344,11 @@ int gold_amount(const Balance& b, Random& r, int creature_level) {
 }
 
 uint32_t gold_pile_type(Random& r, int level) {
-    uint32_t t = 5132;
-    if (level > 4 && r.below(13) == 0) {
-        t = 5133;
-        if (level > 9 && r.below(7) == 0) {
-            t = 5134;
-            if (level > 19 && r.below(4) == 0) t = 5135;
-        }
-    }
-    return t;
+    // 0x55A764..0x55A7D0: jeder Wurf fällt vor der Stufenprüfung.
+    if (r.below(13) != 0 || level < 5) return 5132;
+    if (r.below(7) != 0 || level < 10) return 5133;
+    if (r.below(4) != 0 || level < 20) return 5134;
+    return 5135;
 }
 
 // ---- Tränke -----------------------------------------------------------------------------------------------

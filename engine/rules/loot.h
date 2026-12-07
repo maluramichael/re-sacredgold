@@ -62,6 +62,12 @@ struct DamageSplit {
 DamageSplit roll_template_damage(Random& r, const WeaponModTemplate& t, float budget_f, Difficulty d);
 
 // ---- Beute (0x533BA8, 0x559BF0) --------------------------------------------------------------------------
+// Wer zuletzt eine Rune und wer zuletzt ein Schmuckstück gemacht hat (0xAD3FFC, 0xAD4000): dieselbe Kreatur macht
+// keine zweite Rune, und statt eines zweiten Schmucks den Dolch 1712. Über Tötungen hinweg, nie gelöscht.
+struct DropMemory {
+    uint32_t last_rune = 0, last_jewel = 0;
+};
+
 struct DropContext {
     uint32_t creature_type = 0;
     int creature_class = 2;
@@ -75,7 +81,16 @@ struct DropContext {
     int fight_minutes = 0;  // Minuten in Kampfhaltung seit dem letzten Tod
     int greed = 0;          // Zwerg, Kunst 55
     bool player_kill = true;
+    uint32_t creature_id = 0;
+    DropMemory* memory = nullptr;  // ohne: jede Tötung für sich
+    int runes_carried = 0;         // Runen (Kategorie 28), die der Held trägt
+    int art_levels = 0;            // Summe der dauerhaften Stufen seiner Kampfkünste
 };
+
+// Faktor r der Runenchance (0x5598B0): x = Stufe * RunenProLevel der Klasse / (Runen / RuneInventoryFactor +
+// Kunststufen); x^5 bei x > 1 oder Boss und Champion, sonst x^4 mal Gewichtung der Kreaturstufe; in 0,01 bis
+// RuneChanceFactorMax, für Boss und Champion mal RunesPerBoss. Eine Rune kommt bei rand() % 1000 < r * UpgradeDrop.
+float rune_factor(const Balance& b, const DropContext& c);
 
 struct DropItem {
     enum Kind { Item, Gold, Potion, Rune } kind = Item;

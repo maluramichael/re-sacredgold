@@ -104,14 +104,28 @@ Trefferchance A / (A + D), Schaden nach Widerstand und Dämpfung, Faktoren der S
 
 Würfe je Schlag (oben), Treffer bei Wurf gleich Chance, Schadensenden doppelt genau abgeschnitten (3,33f gibt 332 Hundertstel), `WaffenAll` nach der Stufe des Angreifers ohne Umrechnung auf Bronze, Gift ohne Wurf bei p <= q, Reichweite der Trefferprobe (war vertauscht), Kette nach Marke, Lauf oder Gang, Flucht ohne Klasse 1 und 5, Todesbewegung, Beute vor Erfahrung, Hasen und andere friedliche Tiere nicht angreifbar, `CreateNPC`-Stufe beim Höchsten des Sektors gehalten, Stufe der Füllungen, Champions nur aus Füllungen, Typwahl der Beute nach der Stufe der Kreatur vor der Itemstufe, "mindestens 1" der Itemstufe mit zweitem Wurf.
 
+### Beute: Arten und Würfe
+
+Selbst gelesen (`0x55A391`..`0x55A7D0`, `0x5598B0`), je Durchgang nach dem Qualitätsschlüssel:
+
+| Nr | Art | Wurf |
+|---|---|---|
+| 1 | Trank | `rand() % 1000 < DropSaft` |
+| 2 | Rune, nicht für Tiere (Klasse 6) und nicht, wenn diese Kreatur die letzte Rune gemacht hat (`0xAD3FFC`) | `rand() % 1000 < r * UpgradeDrop`, dann `rand() % 123` aus der Tabelle `0x9565A0`; die Kreaturtypen 516, 592, 593 und eine Rune ohne Kunst (Items.pak `+0x6A`) geben einen Trank |
+| 3 | Gold | `rand() % 1000 < DropGold`, Tiere immer; sonst ein zweiter Wurf, den nur Geister (Klasse 11) lesen: `< 600` |
+| 4 | Waffe | `rand() % 1000 < DropWaffe` (auch für Geister gezogen, die keine bekommen), dann `rand() % 3` (ungleich 0: ohne Prüfung der Satzstufe) und `rand() & 1` (0: nur Teile der Heldenklasse) |
+| 5 | Rüstung | `rand() % 1000 < DropRuestung`, dann `rand() % 3`, `rand() % 11` (Zaumzeug einmal neu), `rand() & 1` |
+| 6 | Schmuck, sonst Dolch 1712 | hat diese Kreatur den letzten Schmuck gemacht (`0xAD4000`): Dolch ohne Wurf; sonst `rand() % 3` (1 Amulett, sonst Ring), `rand() & 1` |
+
+r (`rules::rune_factor`): x = Heldenstufe mal `RunenProLevel` der Klasse (Sprungtabelle `0x559BC8`) durch (getragene Runen / 3 + Summe der Kunststufen); x^5 bei x > 1 oder Boss und Champion, sonst x^4 mal der Gewichtung der Kreaturstufe; in 0,01 bis 2, für Boss und Champion mal 1,5. Gold: der Haufen würfelt `rand() % 13` auch unter Stufe 5. Belegt (`rules_runes`): ohne Runen und Künste 8,3 % der Beute Runen, je Kreatur höchstens eine Rune und ein Schmuck. Nicht gezählt: Runen im Lager (die Engine hat keins). Offen bleibt die Typwahl selbst (`0x5C7FA0`), ihre Würfe weichen ab.
+
 ### Offen, für den Ausgang des ersten Kampfs wichtig
 
 - **Waffen der Füllungen:** die Goblinkrieger von 51,39 halten nichts (übernommen, `items.md` "Example: a goblin's dagger"), bewaffnete Goblins kommen erst aus Füllungen mit `MakeGroup`; deren Waffenpools werden noch nicht ausgeteilt. Dazu Fernkampf und die Haltung bewaffneter Kreaturen (oben, "Waffen der Kreaturen").
 - **Abwehr der Kreaturen** (`0x4E4ECF`): der Wurf `rand() & 3` am Anfang jedes Schlags ohne Kette wird gezogen. Nicht gebaut ist die Folge: bei 1, kämpfendem Helden und Platz 53 + c im Modell schlägt die Kreatur nicht, spielt die Abwehr und hat D mal 2 (braucht die Plätze des Modells aus der Szene). Für die ersten Gegner und den Wolf ändert das nichts (belegt an `models.pak`: Goblinkrieger und Wolf ohne Platz 53, die Diebe haben nur 53 und 54 und brauchen mit Dolch den fehlenden 58), dort ist der Wurf allein genau. Ebenso die Abwehr des Helden mit Umschalt.
-- **Runen** in der Beute: nach dem Trank würfelt das Original für jede Kreatur außer den Tieren eine Rune (`rand() % 1000` gegen `UpgradeDrop` mal r, die Höhe hängt an Runen und Kampfkünsten des Helden); die 123 Typen stehen nur in der Exe. Verteilung der übrigen Arten und Zufallsfolge weichen darum ab.
 - **Klick des Helden:** im Original beginnt der Schlag zwei Takte nach dem Klick (`ai.md`, gemessen), hier im nächsten.
 - **Zeitpunkt der Stufe:** im Original beim Erzeugen, bei Füllungen eine Stufe je Lauf; hier je Kreatur beim ersten Kampfkontakt. Die Stufenmarke `1F` von `CreateNPC` wird nicht gespeichert (am Start trägt sie kein Gegner). Ein Sektor ohne Spawnwerte gibt im Original Stufe 0.
-- **Beute im Kleinen:** letzter Schmuck und letzte Rune derselben Kreatur (dann Dolch), `SetDrop` der Skripte, keine Beute von den Typen 71 und 75, Satzstufen-Prüfung in zwei von drei Fällen und letzter Zug der Typwahl, Zaumzeug neu gezogen, Unikate und Setteile.
+- **Beute im Kleinen:** `SetDrop` der Skripte, keine Beute von den Typen 71 und 75, das Zittern je Typ und der letzte Zug der Typwahl (`0x5C7FA0`), Unikate und Setteile.
 - **KI im Kleinen:** der zweite Wurf beim Herankommen fällt im Original erst am nächsten Takt und nur, solange die Kreatur läuft (hier zusammen mit dem ersten), Zurückweichen näher als R - 15 und Wegschieben durch den Helden, Plätze für den zweiten bis vierten Gegner, Leine bei 2.500, Flucht nur auf gerader Linie (ist sie verbaut, bleibt die Kreatur und kämpft weiter), große Typen mit 0,357 der Trefferweite (`0x4EA281`), Todesplätze 229 bis 233, Modelle ohne Platz 174 (dort ohne den Wurf für 228), ein weiterer Wurf der Typen 140 bis 146.
 - **Trefferbewegung:** im Original auch bei Fehlschlägen und über dem eigenen Schlag, beim Helden nur im Stand; mit Gewicht über der laufenden Bewegung.
 

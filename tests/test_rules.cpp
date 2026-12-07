@@ -375,8 +375,8 @@ SACRED_TEST_DATA(rules_hit_and_damage) {
     check(
         band && std::isinf(level_band_factor(b, 0)),
         "WaffenAll-Faktor (Teilung): 0,65 / 0,625 / 0,6125 / 0,75 / 0,667 / 0,85 / 0,76 / 0,95 / 0,855, L0 unendlich");
-    check(int(player_damage_cap(1, Difficulty::Bronze) + 0.5f) == 75 &&
-              int(player_damage_cap(1, Difficulty::Niobium) + 0.5f) == 150 &&
+    check(std::lround(player_damage_cap(1, Difficulty::Bronze)) == 75 &&
+              std::lround(player_damage_cap(1, Difficulty::Niobium)) == 150 &&
               near(player_damage_cap(60, Difficulty::Bronze), 1358, 1.0),
           "Schadensgrenze: 75 (L1 Bronze), 150 (L1 Niob), etwa 1.358 (L60) (OS fight.md)");
     check(near(level_weighting(b, 5, 20), 0.04, 1e-6) && near(level_weighting(b, 18, 20), 0.54023, 1e-4) &&
@@ -835,6 +835,7 @@ SACRED_TEST_DATA(rules_loot) {
     c.hero_level = 10;
     c.exp_b = 0;
     c.player_kill = false;
+    c.art_levels = 100000;  // praktisch keine Runen: die Mischung der Quelle zählt ohne sie (rules_runes)
     Random rd(2024);
     std::map<int, int> kinds;
     int items = 0, weapons = 0, armour = 0, jewels = 0;
@@ -867,6 +868,78 @@ SACRED_TEST_DATA(rules_loot) {
     for (int i = 0; i < 5000; ++i) boss_items += int(roll_drops(lt, rb, c).size());
     check(double(boss_items) / 5000 > 1.5,
           "Boss: mehr Würfe (N + R(1, 4), P * 2): " + fmt("%.2f", double(boss_items) / 5000));
+}
+
+SACRED_TEST_DATA(rules_runes) {
+    const GameData& g = data(game_dir);
+    const Balance b(g.balance);
+    const LootTables lt(g);
+    check(b.f(bal::UpgradeDrop) == 50.0f && b.f(bal::RuneInventoryFactor) == 3.0f && b.f(bal::RunesPerBoss) == 1.5f &&
+              b.f(bal::RuneChanceFactorMax) == 2.0f,
+          "Balance: UpgradeDrop 50, RuneInventoryFactor 3, RunesPerBoss 1,5, RuneChanceFactorMax 2");
+    DropContext c;
+    c.creature_type = 76;
+    c.creature_class = 2;
+    c.hero_class = kSeraphim;
+    const float most = rune_factor(b, c);
+    c.champion = true;
+    check(most == 2.0f && rune_factor(b, c) == 3.0f, "ohne Runen und Künste r = 2, Champion 3 (0x5598B0)");
+    c.champion = false;
+    c.hero_level = c.creature_level = 10;
+    c.art_levels = 20;
+    c.runes_carried = 6;  // Nenner 6 / 3 + 20 = 22
+    const double x = double(b.f(bal::RunenProLevel, 1)) * 10.0 / 22.0;
+    const double want =
+        std::min(2.0, std::max(0.01, x > 1 ? x * x * x * x * x : x * x * x * x * level_weighting(b, 10, 10)));
+    check(near(rune_factor(b, c), want, 1e-4), "x = Stufe * RunenProLevel der Seraphim / (Runen / 3 + Stufen)");
+    // Anteil, Typen und Gedächtnis: bei r = 2 eine Rune in 100 von 1000 Durchgängen, die keinen Trank geben.
+    c = DropContext();
+    c.creature_type = 76;
+    c.creature_class = 2;
+    c.player_kill = false;
+    Random r(31);
+    int items = 0, runes = 0, wrong = 0;
+    for (int i = 0; i < 40000; ++i)
+        for (const DropItem& d : roll_drops(lt, r, c)) {
+            ++items;
+            if (d.kind != DropItem::Rune) continue;
+            ++runes;
+            if (d.category != cat::Rune || d.values.type != d.type || g.items[d.type].rune() == 0) ++wrong;
+        }
+    const double share = double(runes) / items;
+    check(near(share, 0.082, 0.008) && wrong == 0, "Runen: " + fmt("%.3f", share) + " der Beute (erwartet 0,082)");
+    c.boss = true;
+    c.creature_id = 5;
+    DropMemory memory;
+    c.memory = &memory;
+    int most_runes = 0, most_jewels = 0, total = 0;
+    for (int i = 0; i < 3000; ++i) {
+        c.creature_id = uint32_t(100 + i);
+        int n = 0, j = 0;
+        for (const DropItem& d : roll_drops(lt, r, c)) {
+            n += d.kind == DropItem::Rune ? 1 : 0;
+            j += d.rolled_category == cat::Ring || d.rolled_category == cat::Amulet ? 1 : 0;
+        }
+        most_runes = std::max(most_runes, n);
+        most_jewels = std::max(most_jewels, j);
+        total += n;
+    }
+    check(most_runes == 1 && most_jewels == 1 && total > 300,
+          "je Kreatur höchstens eine Rune und ein Schmuck (0xAD3FFC, 0xAD4000)");
+    c.memory = nullptr;
+    c.creature_class = 6;
+    int animal = 0;
+    for (int i = 0; i < 3000; ++i)
+        for (const DropItem& d : roll_drops(lt, r, c)) animal += d.kind == DropItem::Rune ? 1 : 0;
+    c.creature_class = 2;
+    c.creature_type = 592;
+    for (int i = 0; i < 3000; ++i)
+        for (const DropItem& d : roll_drops(lt, r, c)) animal += d.kind == DropItem::Rune ? 1 : 0;
+    check(animal == 0, "Tiere (Klasse 6) und die Typen 516, 592, 593 lassen keine Rune fallen");
+    // Goldhaufen: jeder Wurf fällt vor der Stufenprüfung.
+    Random p(9), q(9);
+    check(gold_pile_type(p, 1) == 5132 && q.next() >= 0 && p.state() == q.state(),
+          "Goldhaufen auf Stufe 1: ein Wurf rand() % 13 (0x55A764)");
 }
 
 SACRED_TEST_DATA(rules_arts) {

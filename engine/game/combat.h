@@ -281,6 +281,7 @@ private:
     GameSession& s_;
     rules::Balance balance_;
     rules::LootTables loot_;
+    rules::DropMemory drop_memory_;  // wie die Globalen der Exe: nicht im Spielstand
     rules::Random random_;
     rules::Difficulty difficulty_ = rules::Difficulty::Bronze;
     MotionLookup motions_;

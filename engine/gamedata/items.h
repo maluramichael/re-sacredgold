@@ -59,6 +59,7 @@ struct ItemType {
     // Art der Zusatzschichten (model/item_effect.h), nur mit Flag 0x100000 (0x426450, 0x426520), sonst 0.
     uint8_t effect_kind() const { return (flags_word() & 0x100000u) ? raw[0x6E] : uint8_t(0); }
     uint8_t gib_set() const { return raw[0x6F]; }                          // Blutfarbe/Teile beim Zerplatzen
+    uint16_t rune() const { return view().read<uint16_t>(0x6A); }          // Rune: Kampfkunst, 0 keine
     uint32_t model_index() const { return view().read<uint32_t>(0x70); }   // Zwischenspeicher Models.tmp
     uint16_t overlay_slot() const { return view().read<uint16_t>(0x76); }  // Zielplatz in Überlagerungen
 

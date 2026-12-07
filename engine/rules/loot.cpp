@@ -14,6 +14,16 @@ namespace {
 constexpr int kCategories = 64;
 const std::vector<LootCandidate> kNoCandidates;
 
+// Runentypen der Beute (Tabelle der Exe bei 0x9565A0, Dateibyte 0x5565A0; Wahl rand() % 123).
+const uint16_t kRunes[123] = {
+    5375, 5376, 5377, 5378, 5379, 5381, 5385, 5387, 5391, 5392, 5393, 5394, 5395, 5396, 5397, 5398, 5399, 5400,
+    5401, 5402, 5403, 5404, 5405, 5406, 5407, 5408, 5409, 5410, 5411, 5412, 5413, 5414, 5415, 5416, 5417, 5418,
+    5553, 5554, 5555, 5556, 5557, 5558, 5559, 5560, 5561, 5562, 5563, 5565, 5566, 5567, 5568, 5569, 5570, 5571,
+    5572, 5573, 5576, 5577, 5578, 5579, 5580, 5581, 5582, 5583, 5584, 5585, 5586, 5587, 5592, 5593, 5594, 5595,
+    5596, 5597, 5598, 5600, 5602, 5604, 5606, 5609, 5611, 5612, 5613, 5614, 5615, 5616, 5617, 5618, 5619, 5621,
+    5623, 5624, 5625, 5626, 5627, 5628, 5634, 5636, 5637, 5638, 5639, 5640, 5641, 5642, 5643, 5644, 5645, 5646,
+    5767, 5768, 5769, 5770, 5771, 5772, 5773, 5774, 5775, 5777, 5778, 5779, 5780, 5781, 5782};
+
 bool excluded_type(uint32_t t) {
     return (t >= 5120 && t <= 5131) || t == 5632 || t == 5633;
 }
@@ -278,6 +288,7 @@ int roll_quality_key(const Balance& b, Random& r, int bonus, float weighting) {
         uint32_t w = 0;
         for (const BalancePair& p : b.table().quality_weights)
             if (int(p.key) == k) w = p.value;
+        // NOLINTNEXTLINE(bugprone-incorrect-roundings): floor(w m g + 0,5) wie die Exe, nie negativ.
         sum += static_cast<int>(float(w) * (k == 16 ? 1.0f : m) * g + 0.5f);
         if (u < sum) return k;
     }
@@ -317,19 +328,20 @@ float survival_curve(int minutes, float s, float w) {
     return w * (1.0f - 1.0f / (1.0f + float(minutes - 1) / s));
 }
 
-uint32_t pick_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class) {
+// want_class und skip_record_levels hat der Aufrufer schon gewürfelt (0x55A54C..0x55A6C6, 0x55A70A..0x55A754).
+uint32_t pick_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class,
+                   bool want_class, bool skip_record_levels) {
     const auto& list = t.candidates(category);
     std::vector<uint32_t> ok;
     const int jitter =
         level > 5 ? std::min(3, r.roll(1, std::max(1, level / 3)) * r.roll(1, std::max(1, level / 3))) : 1;
-    const bool want_class = r.below(2) == 0;
     const uint32_t bit = hero_class_bit(hero_class);
     // level ist die Stufe der toten Kreatur: Wort 39 höchstens die bei 28 gehaltene Stufe plus Zittern und
     // höchstens die Stufe selbst (items.md "A pass: what it makes", 0x5C7FA0).
     const int held = std::min(level, 28);
     for (const LootCandidate& c : list) {
         if (c.min_level > held + jitter || c.min_level > level || c.drop_quality > quality) continue;
-        if (c.required_level >= held + jitter && category != cat::Weapon && category != cat::Armour) continue;
+        if (!skip_record_levels && c.required_level >= held + jitter) continue;
         if (want_class && c.class_bits != 0 && !(c.class_bits & bit)) continue;
         ok.push_back(c.type);
     }
@@ -337,7 +349,40 @@ uint32_t pick_type(const LootTables& t, Random& r, int category, int level, int 
     return ok[size_t(r.below(int(ok.size())))];
 }
 
+// Trank oder Rune: nicht weiter gemacht, mit dem Wertesatz ihres Typs.
+DropItem plain_item(const LootTables& t, DropItem::Kind kind, uint32_t type, int category) {
+    DropItem d;
+    d.kind = kind;
+    d.type = type;
+    d.category = category;
+    if (const WeaponRecord* w = t.data().weapons.find(type))
+        d.values = w->values;
+    else
+        d.values.type = type;
+    return d;
+}
+
 }  // namespace
+
+float rune_factor(const Balance& b, const DropContext& c) {
+    // Platz von RunenProLevel je Heldentyp (Sprungtabelle 0x559BC8): Reihenfolge G, S, E, D, M, V, T, Z.
+    static const int key[9] = {1, 0, 4, 3, 2, 5, 5, 7, 6};
+    const bool strong = c.boss || c.champion;
+    const float most = b.f(bal::RuneChanceFactorMax);
+    const float carried = float(c.runes_carried) / b.f(bal::RuneInventoryFactor) + float(c.art_levels);
+    float r = most;
+    if (carried > 0 && c.hero_class >= 1 && c.hero_class <= 9) {
+        const double x = double(b.f(bal::RunenProLevel, key[c.hero_class - 1])) * double(std::max(1, c.hero_level)) /
+                         double(carried);
+        double v = x * x * x * x;
+        if (x > 1 || strong)
+            v *= x;
+        else
+            v *= double(level_weighting(b, c.creature_level, c.hero_level));
+        r = float(std::min(std::max(v, double(0.01f)), double(most)));
+    }
+    return strong ? r * b.f(bal::RunesPerBoss) : r;
+}
 
 std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropContext& c) {
     std::vector<DropItem> out;
@@ -374,18 +419,31 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
             if (c.creature_type > 16 && c.exp_b != 0)
                 bonus = static_cast<int>(float(bonus) * std::sqrt(40.0f * float(c.exp_b)) / 40.0f);
             int key = roll_quality_key(b, r, bonus, quality_g);
-            DropItem d;
-            // Art des Gegenstands (0x43ADC0).
+            // Art des Gegenstands (selbst gelesen, 0x55A391..0x55A75F); die Würfe fallen auch dort, wo die Klasse
+            // der Kreatur ihr Ergebnis verwirft.
             if (r.below(1000) < b.i(bal::DropSaft)) {
-                d.kind = DropItem::Potion;
-                d.type = roll_potion(r, c.difficulty);
-                d.category = cat::Potion;
-                out.push_back(d);
+                out.push_back(plain_item(t, DropItem::Potion, roll_potion(r, c.difficulty), cat::Potion));
                 continue;
             }
             const bool ghost = c.creature_class == 11;
-            const bool gold =
-                c.creature_class == 6 || r.below(1000) < b.i(bal::DropGold) || (ghost && r.below(1000) < 600);
+            if (c.creature_class != 6 && !(c.memory && c.memory->last_rune == c.creature_id)) {
+                const int roll = r.below(1000);
+                if (double(roll) < double(rune_factor(b, c)) * double(b.f(bal::UpgradeDrop))) {
+                    if (c.memory) c.memory->last_rune = c.creature_id;
+                    const uint32_t rune = kRunes[r.below(123)];
+                    const GameData& g = t.data();
+                    // Hasen (516), 592, 593 und eine Rune ohne Kampfkunst geben stattdessen einen Trank.
+                    if (c.creature_type == 516 || c.creature_type == 592 || c.creature_type == 593 ||
+                        rune >= g.items.size() || g.items[rune].rune() == 0)
+                        out.push_back(plain_item(t, DropItem::Potion, roll_potion(r, c.difficulty), cat::Potion));
+                    else
+                        out.push_back(plain_item(t, DropItem::Rune, rune, g.items[rune].category()));
+                    continue;
+                }
+            }
+            bool gold = r.below(1000) < b.i(bal::DropGold) || c.creature_class == 6;
+            if (!gold) gold = r.below(1000) < 600 && ghost;
+            DropItem d;
             if (gold) {
                 d.kind = DropItem::Gold;
                 d.type = gold_pile_type(r, c.creature_level);
@@ -393,20 +451,30 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
                 out.push_back(d);
                 continue;
             }
-            int category;
-            if (!ghost && r.below(1000) < b.i(bal::DropWaffe))
+            int category = 0;
+            bool want_class = false, skip_record_levels = false;
+            if (r.below(1000) < b.i(bal::DropWaffe) && !ghost) {
                 category = cat::Weapon;
-            else if (!ghost && r.below(1000) < b.i(bal::DropRuestung)) {
+                skip_record_levels = r.below(3) != 0;
+                want_class = r.below(2) == 0;
+            } else if (r.below(1000) < b.i(bal::DropRuestung) && !ghost) {
                 static const int armour[11] = {6, 13, 17, 18, 19, 21, 22, 23, 24, 25, 29};
+                skip_record_levels = r.below(3) != 0;
                 category = armour[r.below(11)];
-            } else {
-                category = r.below(3) < 2 ? cat::Ring : cat::Amulet;
+                if (category == 29) category = armour[r.below(11)];  // Zaumzeug wird neu gezogen
+                want_class = r.below(2) == 0;
+            } else if (!(c.memory && c.memory->last_jewel == c.creature_id)) {
+                if (c.memory) c.memory->last_jewel = c.creature_id;
+                category = r.below(3) == 1 ? cat::Amulet : cat::Ring;
+                want_class = r.below(2) == 0;
             }
             d.rolled_category = category;
             if (key < 2) key = 2;  // Unikate und Setteile: Listen der Exe fehlen, Rückfall wie im Original
             const int q_type = key >= 2 && key <= 15 ? 16 - key : 0;
             // Erst der Typ nach der Stufe der Kreatur, dann die Itemstufe nach dem Schlüssel.
-            uint32_t type = pick_type(t, r, category, c.creature_level, q_type, c.hero_class);
+            uint32_t type = category ? pick_type(t, r, category, c.creature_level, q_type, c.hero_class, want_class,
+                                                 skip_record_levels)
+                                     : 0;
             if (type == 0) {
                 type = 1712;
                 category = cat::Weapon;

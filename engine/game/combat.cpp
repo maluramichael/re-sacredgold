@@ -939,6 +939,11 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
     dc.champion = f.block.champion;
     dc.difficulty = difficulty_;
     dc.player_kill = true;
+    dc.creature_id = c.id;
+    dc.memory = &drop_memory_;
+    for (const auto& kv : s_.character().inventory().items())
+        if (kv.second.category == rules::cat::Rune) ++dc.runes_carried;  // 0x5599B8
+    for (const HeroArt& art : s_.character().arts()) dc.art_levels += art.level;
     for (const rules::DropItem& d : rules::roll_drops(loot_, random_, dc)) {
         // Ort: die Leiche (items.md "On the ground": durch einen Fehler des Originals landet die Beute etwa eine
         // Einheit neben ihr); den Wurf auf den Boden macht das Paket interact.
