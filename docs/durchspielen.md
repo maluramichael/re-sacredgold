@@ -55,7 +55,7 @@ Derselbe Lauf sichtbar. Das Fenster liegt genau auf der Kachel, nimmt keinen Fok
 
 ### Klicks auf Brücken treffen die falsche Zelle
 
-Die Engine rechnet die Zelle unter dem Zeiger mit der gezeichneten Bodenhöhe (`Terrain::cell_ground_px`, erste Eckhöhen), unter einer Brücke also mit der des Flussbetts. Die Figuren stehen mit den zweiten Eckhöhen auf der Fahrbahn. An der Steinbrücke östlich der Garnison (Zellen 3396 bis 3411, 2527 bis 2531) ist die Bodenhöhe 0 bis -10, die Standhöhe bis 145 Modelleinheiten: die Nachbarzelle der Heldin liegt im Treffertest gut 250 Pixel tiefer als ihre Fahrbahn im Bild, Klicks auf die Brücke gehen ins Wasser oder auf eine entfernte Zelle. Die Exe rechnet beim Zeiger mit der Standhöhe (`0x616DCF` ruft `0x636520`). Nicht geändert; der Treffertest betrifft jeden Klick auf den Boden und braucht den Vergleich mit dem Original.
+Die Engine rechnet die Zelle unter dem Zeiger mit der gezeichneten Bodenhöhe (`Terrain::cell_ground_px`, erste Eckhöhen), unter einer Brücke also mit der des Flussbetts. Die Figuren stehen mit den zweiten Eckhöhen auf der Fahrbahn. An der Steinbrücke östlich der Garnison (Zellen 3396 bis 3411, 2527 bis 2531) ist die Bodenhöhe 0 bis -10, die Standhöhe bis 145 Modelleinheiten: die Nachbarzelle der Heldin liegt im Treffertest gut 250 Pixel tiefer als ihre Fahrbahn im Bild. Nachgerechnet: an den Bildpunkten, an denen die Fahrbahn auf Standhöhe liegt (Zellen 3398 bis 3408 in Reihe 2529), findet der Treffertest gar keine Zelle, ein Klick dorthin bewirkt nichts. Die Exe rechnet beim Zeiger mit der Standhöhe (`0x616DCF` ruft `0x636520`). Nicht geändert; der Treffertest betrifft jeden Klick auf den Boden und braucht den Vergleich mit dem Original.
 
 ### Auf dem Weg gesehen, noch ohne Folgen im Lauf
 

@@ -3,6 +3,7 @@
 // Spieldaten, der ganze Lauf mit sacred.exe neben diesem Testprogramm.
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <set>
@@ -171,7 +172,8 @@ SACRED_TEST_DATA(autopilot_playthrough) {
         }
         int reached = 0;
         while (passed.count(reached + 1)) ++reached;
-        sacred::test::progress("autopilot_step", reached, 10);
+        // Der Plan zählt bis S10; was danach kommt (S11), steht in docs/durchspielen.md.
+        sacred::test::progress("autopilot_step", (std::min)(reached, 10), 10);
         const size_t at = text.rfind("Ende: ");
         if (at != std::string::npos) last = text.substr(at, text.find('\n', at) - at);
     }

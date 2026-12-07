@@ -26,5 +26,5 @@ Der Weg, den der Autopilot geht (`docs/durchspielen.md`, `tests/playthrough/*.ro
 | 8 | Inventar öffnen, einen Fund anlegen | gefahren |
 | 9 | Speichern im Menü im Spiel, zurück ins Hauptmenü, "Load Game", laden | gefahren |
 | 10 | Zurück zur Novizin, Sieg melden, nächsten Auftrag annehmen (Quest 11) | gefahren, Skript (`tot1`, `Dialog:auftrag09`, `extquest09`) |
-| 11 | Kommandant Romata (`res:17085`) in der Garnison südwestlich: die Straße entlang, über die Holzbrücke mit den zwei Wachen | gefahren, Lösung, Skript (`QIS_OnEnter11`: Kompass auf `res:17085`; `exit11` beginnt Quest 22) |
+| 11 | Kommandant Romata (`res:17085`, 3349,2534) in der Garnison östlich der Abtei | gefahren, Lösung, Skript (`QIS_OnEnter11`: Kompass auf `res:17085`; `exit11` beginnt Quest 22) |
 | 12 | Sergeant Treville (`Res:18101`, 2654,3051) in Porto Vallum; vorher den Wegpunkt nordöstlich der Garnison freischalten | Lösung, Skript (`posSegeantTreville`); in der Engine an der ersten Brücke offen, siehe `docs/durchspielen.md` |
