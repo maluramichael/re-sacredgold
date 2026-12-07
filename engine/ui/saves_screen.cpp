@@ -149,7 +149,10 @@ void Frontend::frame_saves(Ui& ui) {
         return i >= 0 && size_t(i) < list.size() ? list[size_t(i)] : nullptr;
     };
     const std::string empty = text("UI_SAVE_EMPTY");
-    auto row_name = [&](int g) { return row_save(g) ? row_save(g)->name : empty; };
+    auto row_name = [&](int g) {
+        const SaveInfo* s = row_save(g);
+        return s ? s->name : empty;
+    };
 
     // Flächen, Rahmen, Titel, Trennleisten.
     ui.fill(RectF{44, 44, 680, 136}, 0x9f000000u);
@@ -242,10 +245,11 @@ void Frontend::frame_saves(Ui& ui) {
         }
         if (is_sel) {
             const RectF r = saves_group_rect(g);
-            ui.piece(276, r.x, r.y, 32, 32);
-            ui.piece(278, r.x + r.w - 32, r.y, 32, 32);
-            ui.piece(277, r.x, r.y + r.h - 32, 32, 32);
-            ui.piece(279, r.x + r.w - 32, r.y + r.h - 32, 32, 32);
+            // Reihenfolge 278, 276, 279, 277 (menus.md, 0x71C360; im Orakel menus/m07 die Rücken außen).
+            ui.piece(278, r.x, r.y, 32, 32);
+            ui.piece(276, r.x + r.w - 32, r.y, 32, 32);
+            ui.piece(279, r.x, r.y + r.h - 32, 32, 32);
+            ui.piece(277, r.x + r.w - 32, r.y + r.h - 32, 32, 32);
         }
     }
 
