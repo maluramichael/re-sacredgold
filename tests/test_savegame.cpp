@@ -63,7 +63,7 @@ struct Play {
         in->update(kDt);
     }
     void run(double seconds) {
-        for (int i = 0, n = int(seconds / kDt + 0.5); i < n; ++i) step();
+        for (long i = 0, n = std::lround(seconds / kDt); i < n; ++i) step();
     }
     uint32_t spawn_wolf() {
         const game::Hero& h = s->game().hero();

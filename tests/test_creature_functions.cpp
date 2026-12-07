@@ -43,7 +43,7 @@ struct Abbey {
         s->combat().set_hero_protected(true);
     }
     void run(double seconds) {
-        for (int i = 0, n = int(seconds / kDt + 0.5); i < n; ++i) {
+        for (long i = 0, n = std::lround(seconds / kDt); i < n; ++i) {
             s->update(kDt);
             in->update(kDt);
         }
