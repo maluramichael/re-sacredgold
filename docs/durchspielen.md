@@ -71,9 +71,9 @@ Geprüft sind die Tempologik (`autopilot_showcase_speed`) und die Tasten als Fen
 
 Zurzeit hält keine Zeile `gap` den Lauf auf: er endet nach `17_wilburs_tod` mit offener Quest 51. Der nächste Abschnitt (zum Brückenwächter, `Dialog:DlgBrückenwächter51`) ist noch nicht geschrieben.
 
-### Keine Auferstehungssteine und kein Wegpunkt
+### Auferstehung und Wegpunkte im Lauf noch ungenutzt
 
-Ein gefallener Held steht wieder an der Startzelle in der Kapelle, und die Teleportersteine sind nicht umgesetzt. Nach einem Tod auf dem Weg nach Süden ist der Lauf deshalb verloren; auch das hält die Zahl der Hilfen hoch. Für später: die Lösung macht vor Romata Nebenaufgaben um Bellevue, die Seraphim ginge dann mit höherer Stufe als jetzt (3 bis 5) auf die Straße.
+Seit Karte 3606 steht ein gefallener Held am Heimatpunkt auf, den die Skripte versetzen (`module-combat.md` "Auferstehungspunkt"), und die Wegpunkte lassen sich benutzen (`module-interact.md` "Wegpunkte"). Die Routen sind damit noch nicht neu gefahren: keine nutzt ein Tor, und tritt der Autopilot auf eines, schließt er die Liste. Für später: die Lösung macht vor Romata Nebenaufgaben um Bellevue, die Seraphim ginge dann mit höherer Stufe als jetzt (3 bis 5) auf die Straße.
 
 ### Auf dem Weg gesehen, noch ohne Folgen im Lauf
 

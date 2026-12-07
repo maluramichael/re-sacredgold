@@ -441,6 +441,13 @@ void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
 
 void GameScriptHost::set_npc_state(const Record& r) {
     const Operand* n = r.find(0x01);
+    if (n && iequal(n->s, "hero")) {
+        // 4D (0x46174E): der Heimatpunkt, an dem der Held nach dem Tod aufsteht (docs/module-combat.md).
+        const Operand* h = r.find_last(0x4D);
+        if (h && !h->named && h->count >= 2 && hero_home_)
+            *hero_home_ = CellPos{h->v[0], h->v[1], (std::max)(0, h->v[2])};
+        return;
+    }
     Creature* c = n ? pop_.find_creature(n->s) : nullptr;
     if (!c) return;
     if (const Operand* d = r.find(0x09)) {

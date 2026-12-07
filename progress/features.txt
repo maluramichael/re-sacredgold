@@ -55,7 +55,7 @@ Game | Blacksmith | -
 Game | Quest state (accepted quests, log, compass goal) | interact_dialog
 Game | Doors, chests and triggers | interact_chest,interact_door
 Game | Teleports into caves and dungeons | interact_cave
-Game | Teleporter stones (travel between them) | -
+Game | Teleporter stones (travel between them) | waypoint_travel
 Game | Horses | -
 Game | Save and load | -
 Game | Autopilot plays from program start into the first quest | autopilot_playthrough

@@ -37,4 +37,4 @@ Der Weg, den der Autopilot geht (`docs/durchspielen.md`, `tests/playthrough/*.ro
 | 19 | Den Hauptmann ansprechen: er greift an, Wilbur soll fallen | gefahren (mit Unverwundbarkeit), Skript (`Dialog:DlgDeMordreysHauptmann`, `AttackHero45`, `CheckWilbursTot45`) |
 | 20 | Wilbur ansprechen, Film des zweiten Akts, erneut ansprechen: Quest 45 endet, Quest 51 beginnt | gefahren (mit Unverwundbarkeit), Skript (`Dialog:DlgWillbur45`, `Cutscene1`, `Init51`) |
 
-Der Wegpunkt (Teleporterstein) nordöstlich der Garnison, den die Lösung vor Porto Vallum empfiehlt, ist in der Engine noch nicht umgesetzt; der Lauf geht zu Fuß.
+Der Wegpunkt (Teleporterstein) nordöstlich der Garnison, den die Lösung vor Porto Vallum empfiehlt, nutzt der Lauf noch nicht; er geht zu Fuß.

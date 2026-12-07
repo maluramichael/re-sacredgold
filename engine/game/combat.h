@@ -200,6 +200,8 @@ public:
     bool attack_until_dead(uint32_t creature_id);
     // Klick auf den Boden: Angriff aufgeben (das Laufen befiehlt die Sitzung).
     void cancel();
+    // Heimatpunkt (+0x2B9): hier steht der gefallene Held auf. Startzelle, bis ein Skript ihn versetzt.
+    CellPos& home() { return home_; }
     // Nächste angreifbare lebende Kreatur bis radius Einheiten um den Helden, 0 wenn keine.
     uint32_t nearest_enemy(double radius) const;
 

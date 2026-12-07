@@ -27,13 +27,15 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 | Versionszeile unten rechts im Hauptmenü | "2.28 ASE" | "re-sacredgold" (Entscheidung 06.12.2026); im Original-Modus beim Vergleich per Maske ausgenommen | module-ui |
 | Zeitgeber der Skripte | Moment aus dem Kalender mit Monaten zu 30 Tagen, über Monats- und Jahresende laufen sie falsch (OpenSacred) | vollendete Spielminuten seit dem neuen Spiel | module-script |
 | Schilder liegender Gegenstände | nur mit Alt, klickbar erst, wenn sonst nichts getroffen ist | immer sichtbar, Trefferfläche mit dem Rang des Gegenstands (Gegner geht vor, außer mit Alt) | module-interact |
+| Auswahl der Wegpunkte | Textliste im Fenster `DEFAULT_BUSYDLG` | dieselben Zeilen und Farben; Lage, Rahmen, Zeilenabstand und die Zeile zum Schließen (`UI_CANCEL`) sind eigene; Esc, ein Klick in die Welt und jede Bewegung schließen sie; die Insel des Netzwerkspiels fehlt | module-interact |
+| Tor eines Wegpunkts | Effekt `FX_STARGATE` mit Kartenbild und Wirbeln | flaches violettblaues Oval; ein Klick schickt den Helden auf das Tor, auf dem Tor öffnet er die Liste (das Verhalten der Exe beim Klick ist nicht gelesen) | module-interact |
 
 ## 2. Selbst als falsch oder fehlend aufgefallen
 
 **Grundspiel, fehlt ganz**
 - Speichern und Laden (Meilenstein 13), damit auch kein "Spiel laden" im Menü.
 - Kampfkünste im Kampf, Zauber, Fernkampf, Abwehr; Seiten Kampfkünste und Kombos im HUD.
-- Händler, Schmied, Questbuch, Karte, Teleportersteine.
+- Händler, Schmied, Questbuch, Karte.
 - Tag und Nacht, Licht; es ist immer Tag.
 
 **Sieht anders aus als im Original**
@@ -68,7 +70,7 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 - Reichweite zum Sprechen 100 Einheiten, Enter wählt den ersten Dialogknopf.
 - Alle Kreaturen ketten Schläge in einem von vier Fällen; Wildtiere sind angreifbar.
 - Stimme der Kreaturen aus Items.pak +0x24; Bodenart der Schritte (Gras draußen, Holz drinnen).
-- Beute liegt 5 bis 25 Einheiten um die Leiche; Heimatpunkt ist die Startzelle.
+- Beute liegt 5 bis 25 Einheiten um die Leiche.
 - Behälterinhalt: Kategorie, Typ und Stufe der Gegenstände.
 - Takt 132 der Startklinge für alle Klassen; Bewegung der Klasse 0.
 - Höhenrichtung des Bodens.

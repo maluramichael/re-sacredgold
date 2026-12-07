@@ -843,6 +843,13 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
         return true;
     }
     if (in->window_open()) return false;
+    // Die Liste der Wegpunkte, auf deren Tor er tritt, schließt er: ein Klick zum Laufen soll keine Zeile treffen.
+    if (in->portal_menu().open && in_world) {
+        say("Wegpunkte unterwegs: schließen");
+        key("esc");
+        cooldown_ = 30;
+        return true;
+    }
     if (session->combat().hero_dead()) return in_world;  // liegt und steht von selbst wieder auf
     const game::HeroCharacter& hero = session->character();
     if (in_world && hero.health() * 100 < hero.max_health() * 40 && healing_potion(hero.inventory())) {

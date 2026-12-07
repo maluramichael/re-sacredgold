@@ -25,6 +25,7 @@
 #include "game/script_hooks.h"
 #include "game/session.h"
 #include "interact/chest_fill.h"
+#include "interact/portals.h"
 #include "interact/quests.h"
 #include "interact/triggers.h"
 
@@ -124,6 +125,12 @@ public:
     // Knopf des offenen Fensters (0..3) oder Fenster ohne Knöpfe schließen.
     void choose(int button);
     void dismiss();
+    // Wegpunkte (portals.h): Zeile des Auswahlfensters wählen (false: kein Fenster, Ziel fehlt oder ist nicht
+    // freigeschaltet), Fenster schließen, Klick auf ein Tor (hingehen; steht er darauf, die Liste öffnen).
+    bool use_portal(int id);
+    void close_portals() { portals_.open = false; }
+    bool click_gate(uint32_t object);
+    const PortalMenu& portal_menu() const { return portals_; }
 
     // ---- Zustand für Darstellung und Tests ----
     const DialogWindow& window() const { return window_; }
@@ -286,6 +293,10 @@ private:
 
     std::deque<InfoLine> info_;
     std::set<int32_t> teleporters_;
+    PortalMenu portals_;
+    bool teleporter_record(const script::Record& r);  // Befehl 130
+    void open_portals(bool underworld);
+    void update_portals();
     std::vector<std::string> fired_;
     int64_t last_gold_ = 0;
     double sync_timer_ = 0;

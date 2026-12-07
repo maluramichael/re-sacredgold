@@ -17,8 +17,11 @@ Belegt (`interact_cave`): Der Eingang der Höhle bei den Elfenstarts ist ein Bil
 | `engine/interact/chest_fill.h/.cpp` | Inhalt aus FillChest mit eigenem Zufall, Gegenstände über `rules::make_item` |
 | `engine/interact/quests.h/.cpp` | `QuestJournal`: angenommene Quests, Titel und Logbuchzeilen, Ende, Kompassziel |
 | `engine/game/script_hooks.h` | Erweiterungspunkt des Skript-Hosts (leere Vorgaben) |
+| `engine/interact/portals.h/.cpp` | Wegpunkte: Ziele, Befehl 130, Auswahlfenster, Reisen, Klick auf ein Tor |
+| `app/portal_view.h/.cpp` | Tore und Auswahlliste |
 | `app/interact_view.h/.cpp` | Treffertest, Namen unter dem Zeiger, Dialogsymbol, Schilder liegender Gegenstände, Dialogfenster mit Knöpfen, Meldungszeilen, Zeile mit Gold, Gegenständen und offenen Quests |
 | `tests/test_interact.cpp` | 4 Fälle: `interact_chest`, `interact_dialog`, `interact_cave`, `interact_door` |
+| `tests/test_waypoint.cpp` | `waypoint_travel`, `waypoint_resurrection` |
 
 `engine/interact` hängt nur an `game`, `script`, `gamedata`, `rules`; ohne Windows-Header, alle Fälle laufen ohne Fenster.
 
@@ -95,7 +98,35 @@ Offen: die Liste der Questgegenstände im Questbuch (`0x5D8280`) und ihr Fehler 
 - SetTriggerState (49) mit Zelle setzt den Gebäudezustand (neu `Game::set_building_state`), mit Namen den Auslöser; SetObjState (2) und ActObj (93) wie im Kopf.
 - Auslöseflächen: SetBaseTrigger und DelBaseTrigger je Sektor, TriggerId je Name; beim Betreten jeder Zelle im Laufen (neu `Game::take_entered_cells`) läuft die Fläche der Zelle; ein Teleport löst nichts aus. Teleport (46) ohne Namen trifft den Helden.
 - treppe.bin: ein Klick auf eine gespeicherte Zelle schickt den Helden auf ihre Zielzelle (Höhleneingänge, Treppen).
-- Teleporter (130): freigeschaltete Kennungen als Zustand (`Interaction::teleporters`); das Reisen zwischen Teleportersteinen (Karte) ist offen.
+- Teleporter (130): siehe "Wegpunkte".
+
+## Wegpunkte
+
+Karte 3606, an der GOG-Exe gelesen und an den Skripten geprüft (`waypoint_travel`).
+
+- Ein Tor ist eine Auslösefläche (`SetBaseTrigger` `Wegpunkte_*` im Startskript, an Schönblick und Kernland aus genau einer Zelle) mit einer Funktion `OMO-1Wegpunkte_*`: `Teleporter n`, beim ersten Mal dazu `CreateObj` des Tors (Typ 802, im Addon auch 1180).
+- Der Befehl `Teleporter` (130, `0x4AE040`) setzt je Zahl das Bit n im Wort des Helden (die Exe liest es bei `+0x578`), hält den Helden an (`0x4AE0F8`) und öffnet selbst das Auswahlfenster: Betriebsart 5, bei einer letzten Zahl über 13 die Betriebsart 6 (Unterwelt). Das Fenster geht also beim Betreten des Tors auf, nicht erst auf einen Klick.
+- Das Fenster ist eine Textliste im Fenster `DEFAULT_BUSYDLG` (`0x7208F0` Betriebsart, `0x721ECE` Zeichnen, `0x7218DD` Klick), keine Karte: Titel `UI_PORTAL_TITLE`, dreizehn Zeilen `UI_PORTAL_*` (im Netzwerkspiel eine vierzehnte, die Insel), in der Unterwelt sieben Zeilen `UI_PORTAL_UW_01` bis `07`. Freigeschaltet weiß, unter dem Zeiger `0xFFFFFF80`, sonst `0xFF3F3F3F` und ohne Wirkung.
+- Ein Klick auf eine Zeile schickt das Ereignis 22 mit der Kennung (`0x720E3B`), die Exe setzt den Helden dann auf die Zelle am Boden (`EE_USEPORTAL`, `0x6195D1`, Sprungtabelle `0x619B0C`):
+
+| Kennung | Zelle | Kennung | Zelle |
+|---|---|---|---|
+| 0 Schönblick | 3357, 2459 | 10 östliche Moore | 3291, 1397 |
+| 1 Kernland | 2642, 3057 | 11 Magierenklave | 4062, 2508 |
+| 2 nördliche Grenzen | 1343, 2239 | 12 Shaddar-Nur | 4625, 2489 |
+| 3 Lindwurmpass | 2383, 4160 | 14 | 1778, 1463 |
+| 4 westliche Wälder | 1393, 2832 | 15 | 1027, 996 |
+| 5 westliches Kernland | 1860, 3496 | 16 | 578, 904 |
+| 6 Orkhauptstadt | 3500, 3590 | 17 | 3188, 4537 |
+| 7 Königsstadt | 2455, 2010 | 18 | 2098, 552 |
+| 8 Kloster der Seraphim | 1395, 1508 | 19 | 1234, 263 |
+| 9 östliches Kernland | 3132, 2220 | 20 | 142, 2257 |
+
+Die Kennungen 13 und 27 (Insel, 3251, 2857) gibt es nur im Netzwerkspiel, 21 bis 26 sind leer.
+
+Umsetzung: `interact/portals` hält Ziele und Fenster, `app/portal_view` zeichnet. Die freigeschalteten Kennungen stehen wie bisher im Abschnitt `INTR` des Spielstands. Esc, die Zeile `UI_CANCEL`, ein Klick in die Welt und jede Bewegung des Helden schließen die Liste. Ein Klick auf ein Tor schickt den Helden auf seine Zelle; steht er schon darauf, öffnet er die Liste. Eigene Festlegungen stehen in `abweichungen.md`.
+
+Offen: was die Exe bei einem Klick auf das Tor selbst tut und ob ihr Fenster die Welt sperrt; der Effekt des Tors; die Symbole der Wegpunkte auf der Weltkarte.
 
 ## Quests
 
@@ -124,7 +155,7 @@ Belegt (`progress_script_host`, Seraphim-Sitzung mit angehängtem `Interaction`)
 | 95 | `Popup` | Gespräch des Helden | übernommen, belegt |
 | 104 | `PlaySound` | im Fenster gemerkt (Ton offen) | übernommen |
 | 106 | `SetRgnDialog` | Dialog nach Typ (Region 0) | übernommen |
-| 130 | `Teleporter` | Zustand | übernommen |
+| 130 | `Teleporter` | freischalten und Auswahlfenster | belegt (`waypoint_travel`) |
 | 131 | `GameActive` | Spielzeit an und aus | übernommen, belegt |
 | 132 | `InfoPlayer` 0 bis 3 | Meldungszeile | übernommen |
 
@@ -159,7 +190,7 @@ sacred.exe -res 1920x1080 -vsync 0 -mute -class 5 -no-logos -no-intro -script "a
 
 - Sprachausgabe der Dialoge (Namenstabelle der Exe), Bildnis im Fenster, Randbilder 21, 34, 55, Bilder der Dialogsymbole.
 - Flugbahn des Wurfs und Funkeln liegender Gegenstände; "alles aufheben".
-- Händler und Schmiede (Handelsfenster), Teleportersteine mit Karte, Verstecke (`MachVersteck` 140) und Klickflächen (`MouseEvent` 94), Zeitgeber (56), Animationsmodus und Warteschlangen (88 bis 91), Dialoge zwischen zwei Kreaturen, Questbits der Kreaturen für Blockwähler 41, Regionen bei SetRgnDialog.
+- Händler und Schmiede (Handelsfenster), Verstecke (`MachVersteck` 140) und Klickflächen (`MouseEvent` 94), Zeitgeber (56), Animationsmodus und Warteschlangen (88 bis 91), Dialoge zwischen zwei Kreaturen, Questbits der Kreaturen für Blockwähler 41, Regionen bei SetRgnDialog.
 - Speichern der Auslöser, geleerten Behälter, liegenden Gegenstände und des Questzustands (Meilenstein 13).
 - Im Mehrspieler öffnet Enter zuerst den Chat (Paket net); ein Dialogfenster schließt dort nur die Maus.
 - Türen werden von Kreaturen nicht geöffnet (docs/re/fight.md "Doors in the way": nur Türen, die ein Held bedient hat).

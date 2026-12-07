@@ -570,12 +570,8 @@ bool Interaction::hook_world_record(const Record& r, const CallContext& ctx) {
             journal_.compass_object(ctx.quest, it.expand(n->s));
             return true;
         }
-        case 130: {  // Teleporter: 0B Kennung freigeschaltet (nur Zustand, die Teleporterkarte fehlt)
-            const Operand* v = r.find(0x0B);
-            if (!v) return false;
-            teleporters_.insert(it.number(*v));
-            return true;
-        }
+        case 130:  // Teleporter: Kennungen freischalten, Auswahlfenster öffnen (portals.cpp)
+            return teleporter_record(r);
         default:
             return false;
     }
@@ -866,6 +862,7 @@ bool Interaction::click_creature(uint32_t id) {
     game::Creature* c = creature(id);
     if (!c) return false;
     if (talk_of(*c).empty()) return false;
+    close_portals();
     action_ = ActionKind::None;
     if (hero_distance(c->x, c->y) <= kTalkStart) {
         s_.game().stop();
@@ -882,6 +879,7 @@ bool Interaction::click_object(uint32_t id) {
     if (window_.open) return false;
     game::WorldObject* o = object(id);
     if (!o || !usable_object(*o)) return false;
+    close_portals();
     action_ = ActionKind::None;
     const double ox = o->has_point ? o->px : o->x, oy = o->has_point ? o->py : o->y;
     const bool item = ground_item(id) != nullptr;
@@ -927,6 +925,7 @@ bool Interaction::stair_target(const game::CellPos& c, game::CellPos& out) const
 
 bool Interaction::click_cell(const game::CellPos& c, const game::WayPoint* point, game::Gait gait) {
     if (window_.open) return false;
+    close_portals();
     action_ = ActionKind::None;
     // treppe.bin: ein Klick auf eine Zelle vor einer Treppe oder um den Auslöser eines Höhleneingangs schickt
     // den Helden auf die gespeicherte Zelle (0x617030, OpenSacred docs/re/movement.md "The cursor's point").
@@ -974,6 +973,7 @@ void Interaction::sync_poses() {
 void Interaction::update(double dt) {
     (void)dt;
     if (!s_.loaded()) return;
+    update_portals();
     const game::Hero& h = s_.game().hero();
     // Beute des Kampfs (Paket combat) auf den Boden.
     if (s_.has_combat()) {

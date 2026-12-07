@@ -153,6 +153,8 @@ public:
     std::vector<int> take_movies();  // Nummern wie MovieCue (engine/video/movie_table.h)
     std::vector<std::string> take_sounds();
     bool take_hero_teleport(CellPos& out);
+    // Heimatpunkt des Helden, den SetNPCState "HERO" mit 4D setzt (gehört dem Kampf und steht in dessen Stand).
+    void set_hero_home(CellPos* home) { hero_home_ = home; }
     // Seit dem letzten Abholen an den Helden gegebene Gegenstände (interact legt sie ab).
     std::vector<GivenItem> take_given_items();
     const std::map<int32_t, std::vector<std::pair<int32_t, std::string>>>& quest_log() const { return log_; }
@@ -192,6 +194,7 @@ private:
     bool start_found_ = false;
     CellPos start_;
     bool hero_teleport_ = false;
+    CellPos* hero_home_ = nullptr;
     std::vector<GivenItem> given_;
     CellPos hero_target_;
     std::vector<MusicRequest> music_;

@@ -48,6 +48,7 @@
 #include "model/render.h"
 #include "net_play.h"
 #include "platform/window.h"
+#include "portal_view.h"
 #include "save_play.h"
 #include "scene/actor_models.h"
 #include "scene/actor_scene.h"
@@ -189,6 +190,7 @@ private:
     std::unique_ptr<interact::Interaction> interact_;
     std::unique_ptr<hud::HeroItemSink> item_sink_;  // Ablage der Interaktion im Inventar des Helden
     InteractView interact_view_;
+    PortalView portal_view_;  // Wegpunkte: Tore und Auswahlliste
     game::OriginalCamera original_camera_;
     CombatView combat_view_;     // Kampf: Klick auf Gegner, Töne, Schadenszahlen (docs/module-combat.md)
     bool attack_press_ = false;  // der laufende Druck hat einen Angriff begonnen (gehalten: weiter zuschlagen)
@@ -792,7 +794,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         const bool have_cell = game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c);
         if (interact_) {
             // Ein Fenster offen: der Held handelt auf keinen Klick in die Welt (OpenSacred, im Original gesehen).
-            if (interact_->blocks_world()) return false;
+            if (interact_->blocks_world() || portal_view_.over(*interact_, float(mx), float(my))) return false;
             const uint32_t foe = combat_view_.pick_drawn(s, actors_->hits(), float(mx), float(my));
             const InteractHover h = interact_view_.pick(*interact_, s, actors_->hits(), float(mx), float(my),
                                                         have_cell ? &c : nullptr, foe, items_first);
@@ -802,6 +804,10 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                 return true;
             }
             if (combat_click(mx, my)) return true;
+            if (const uint32_t gate = portal_view_.pick_gate(float(mx), float(my))) {
+                press_on_ui_ = true;  // gehalten nicht in Richtung des Zeigers weiterlaufen: er steht über dem Tor
+                return interact_->click_gate(gate);
+            }
             if (!have_cell) return false;
             const game::WayPoint to = target(mx, my, c);
             const bool ok = interact_->click_cell(c, &to, gait);
@@ -933,7 +939,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             reorder_ = 0;
             attack_press_ = false;
             walk_press_ = false;
-            press_on_ui_ = hf.over_ui || hf.click_used;
+            press_on_ui_ = hf.over_ui || hf.click_used ||
+                           (interact_ && portal_view_.over(*interact_, float(in.mouse_x), float(in.mouse_y)));
             if (!press_on_ui_) click_at(in.mouse_x, in.mouse_y);
         } else if (left && !press_on_ui_ && game_time_ - press_time_ > 0.4 &&
                    !(interact_ && (interact_->pending() != interact::ActionKind::None || interact_->blocks_world()))) {
@@ -968,7 +975,10 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             if (window_->key_down('F')) follow_ = true;
         }
         if (in.key_escape && !chat_used) {
-            if (!hf.escape_used) flow_.escape();  // Esc schließt erst die Fenster der Oberfläche, dann das Esc-Menü
+            if (interact_ && interact_->portal_menu().open)
+                interact_->close_portals();
+            else if (!hf.escape_used)
+                flow_.escape();  // Esc schließt erst die Fenster der Oberfläche, dann das Esc-Menü
             esc_used = true;
         }
         // Enter: erster Knopf des Dialogfensters bzw. Fenster ohne Knöpfe schließen (vermutet, OpenSacred: zwei
@@ -1047,6 +1057,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             } else {
                 hover_ = InteractHover();
             }
+            portal_view_.frame(ui, *interact_, s, view_, in);
             interact_view_.frame(ui, *interact_, s, view_, actors_->hits(), hover_, in);
         }
         saves_.picture().begin_frame(

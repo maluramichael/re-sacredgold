@@ -159,7 +159,7 @@ Dazu die Welt nach der Tabelle oben: getötete und bewegte Kreaturen, Dialoge, g
 
 - Leichen (ein Toter verschwindet), Wunden der Kreaturen (sie stehen mit vollem Leben da), ihr laufendes Verhalten und ihr Weg, Gefolge als Gefolge. Verwandlungen und Seitenwechsel durch Skripte nach dem Start bei den gepaarten Kreaturen.
 - Füllungen verlassener Sektoren, die das Original noch 300 s behält: sie werden neu gewürfelt.
-- Teleporter: welche freigeschaltet sind, ist im Stand nicht gefunden; die Engine kann ohnehin noch nicht reisen.
+- Teleporter und Heimatpunkt des Helden: der Import liest beides nicht. Die Exe führt die Freischaltungen als Wort am Helden (`portals[%x]` in den Meldungen zu `saveHero` und `loadHero`, `0x95D81C` und `0x95DA34`); die Stelle im Stand ist nicht gesucht.
 - Auslöser ohne Objekt (Tore, die nur Skripte schalten), Gebäudezustände, Auslöseflächen, die ein Skript nachträglich gesetzt oder entfernt hat (außer durch die `Init`s), Verstecke und Klickflächen.
 - Die Drehung liegender Gegenstände (sie liegen flach). Behälter, die erst später entstehen und deren Zelle in der Engine anders liegt als im Original.
 - DefPos, Zeitgeber der Skripte.

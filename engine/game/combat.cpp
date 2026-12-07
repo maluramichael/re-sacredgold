@@ -1058,8 +1058,7 @@ void Combat::hero_dies() {
 }
 
 void Combat::respawn() {
-    // fight.md "The hero's death": an den Heimatpunkt (+0x2B9..+0x2C5, ohne Auferstehungssteine hier die Startzelle)
-    // mit vollem Leben; Stufe, Erfahrung und Gegenstände bleiben.
+    // An den Heimatpunkt (+0x2B9, Sprung bei 0x5413ED) mit vollem Leben; Stufe, Erfahrung und Gegenstände bleiben.
     s_.game().place_hero(home_);
     hero_.phase = HeroFight::Phase::Idle;
     hero_.phase_time = 0;
