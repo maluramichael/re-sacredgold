@@ -22,6 +22,8 @@ Object_SaveBase 0x449AA0 f
 Object_DrawModelByType 0x44A8C0 f
 Object3D_Draw 0x44B230 f
 Object3D_Save 0x44FC50 f
+NetScript_ApplyNpcState 0x461540 f
+NetScript_HireAsCompanion 0x462A99 l
 Script_RemoveObjectFunctions 0x464330 f
 Quest_Save 0x465690 f
 NetScript_RunFunction 0x46BA90 f
@@ -29,6 +31,9 @@ NetScript_RunByName 0x46BF40 f
 NetScript_WalkerDefault 0x4784B3 l
 NetScript_WalkerJumpTable 0x4784C0 l
 NetScript_CreateNPC 0x482510 f
+NetScript_SetNPCState 0x48BB40 f
+NetScript_Condition 0x4987B0 f
+NetScript_ConditionFollower 0x4989B8 l
 NetScript_SetVar 0x49B2B0 f
 NetScript_DecVar 0x49CEC0 f
 Script_FindObjectFunction 0x4A71F0 f
@@ -51,6 +56,7 @@ Creature_AttackSlot 0x5467A0 f
 Creature_WeaponClass 0x546F80 f
 Creature_IsAlive 0x549080 f
 Creature_Save 0x54B3D0 f
+Creature_Hire 0x54CF70 f
 Drop_RuneFactor 0x5598B0 f
 Drop_OneCall 0x559BF0 f
 Stats_AttackRecord 0x568D70 f

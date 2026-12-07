@@ -242,7 +242,7 @@ Quellen: die acht Shop-Bilder von Steam (https://store.steampowered.com/app/1232
 - Obere Stockwerke mit Tiefe (Typbit `0x200`, `+0x33`, "Depth") und Treppen sind im Code, aber nicht an einem Gebäude mit zwei Stockwerken geprüft; das Kloster hat nur eines.
 - Skript-Auslöser für Türen (`TriggerPatch`) und `bin/treppe.bin` für Klicks vor Treppen.
 - Gebäudezustand nur für den Helden; NPC und Objekte auf Stockwerken kommen mit dem Host des Pakets script.
-- Ghidra: alle Adressen hier stammen aus OpenSacred, keine selbst gelesen; deshalb kein Vorschlag für `symbols.txt`.
+- Ghidra: außer im Abschnitt "Gefolge" stammen alle Adressen hier aus OpenSacred und sind nicht selbst gelesen; deshalb kein Vorschlag für `symbols.txt`.
 
 ## Integration
 

@@ -72,7 +72,7 @@ Ein gefallener Held steht wieder an der Startzelle in der Kapelle, und die Telep
 
 - `GroupGoto` (74) und `SetTimer` (56) sind nicht umgesetzt: nach dem Tod der Magierin laufen die übrigen Räuber nicht ins Lager, der Hinweis zum Kompass nach Quest 9 kommt nicht.
 - Eine Todesfunktion, die ihrer Kreatur Leben gibt (`SetHP`), stellt sie nicht wieder auf.
-- Ob die Funktion 41 eines direkt gegebenen Gegenstands läuft, ist offen (`module-interact.md`).
+- Die Funktion 41 eines direkt gegebenen Gegenstands läuft nicht, im Original läuft sie (`module-interact.md`).
 - Wer mit einem Spielstand von vor Karte 3592 schon Räuber getötet hat, kann Quest 9 dort nicht mehr abschließen: deren Todesfunktionen liefen nie.
 - Wer mit einem Spielstand von vor Karte 3605 schon mit Wilbur gesprochen hat, bleibt vor Prinz Valor stehen: `Exit43` lief, ohne ihn anzuwerben, und Wilbur hat keinen Dialog mehr.
 - Die Wege der Abschnitte 12 und 13 stammen aus einer groben Wegsuche über die ganze Karte, nicht aus der Komplettlösung.
