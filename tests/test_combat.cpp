@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <functional>
 #include <map>
 #include <memory>
 #include <string>
@@ -14,6 +15,7 @@
 #include "assets/vfs.h"
 #include "check.h"
 #include "game/combat.h"
+#include "game/fill_packs.h"
 #include "game/hero_character.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
@@ -145,6 +147,71 @@ std::map<game::CombatEvent::Kind, int> count_events(const std::vector<game::Comb
 
 // ---------------------------------------------------------------------------------------------------------------
 // Ohne Spieldaten
+
+// Rudel der Füllungen (selbst gelesen, 0x47D755..0x47DD6B).
+SACRED_TEST(combat_pack_slots) {
+    rules::Random r(7);
+    const std::function<int32_t()> rand = [&r] { return int32_t(r.next()); };
+    game::PackCounters c;
+    bool order = true;
+    for (int pack = 0; pack < 200; ++pack) {
+        const int slots = game::pack_slots(c, 76, 8, rand);
+        order = order && (slots == 4 || slots == 5);
+        for (int i = 0; i < slots; ++i) order = order && game::pack_slots(c, i % 2 ? 76 : 118, 8, rand) == 0;
+    }
+    check(order, "Goblinkrieger: einer führt, die nächsten 4 oder 5 folgen, dann führt wieder einer");
+    game::PackCounters shared;
+    const int lead = game::pack_slots(shared, 76, 8, rand);
+    check(lead > 0 && game::pack_slots(shared, 319, 0, rand) == 0 && game::pack_slots(shared, 313, 0, rand) > 0 &&
+              game::pack_slots(shared, 512, 6, rand) > 0,
+          "Goblins und Dunkelelfen teilen einen Zähler, Diebe und Wölfe haben eigene");
+    bool never = true, always = true, bands = true;
+    for (int i = 0; i < 300; ++i) {
+        game::PackCounters fresh;
+        never = never && game::pack_slots(c, 128, 8, rand) == 0 && game::pack_slots(c, 38, 8, rand) == 0;
+        const int always_slots = game::pack_slots(c, 67, 8, rand);
+        always = always && always_slots >= 3 && always_slots <= 6;
+        const int band = game::pack_slots(fresh, 280, 14, rand);
+        bands = bands && (band == 3 || band == 4);
+    }
+    check(never && always && bands, "Typen 128 und 38 führen nie, 67 immer (3 bis 6), Klasse 14 mit 3 oder 4 Plätzen");
+}
+
+// Ein Lauf stellt nur seinen ersten Anführer auf (0x47DEE5) und rückt dessen Rudel zu ihm (0x47E14E). Gezählt an den
+// neun Sektoren der Goblinlager an der Straße nach Porto Vallum (45 bis 47, 42 bis 44): im laufenden Original standen
+// dort 130 feindliche Kreaturen, ohne den Ausfall der Anführer macht die Engine 147.
+SACRED_TEST_DATA(combat_fill_packs) {
+    Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 1;
+    cfg.seed = 11;
+    cfg.sync_sectors = true;
+    game::GameSession s(vfs, cfg);
+    s.load_all();
+    s.game().place_hero(game::CellPos{46 * 64 + 32, 43 * 64 + 32, 0});
+    for (int i = 0; i < 120; ++i) s.update(kDt);
+    int total = 0, packed = 0;
+    std::map<int, std::vector<const game::Creature*>> sectors;
+    for (const game::Creature& c : s.population().creatures()) {
+        if (c.origin != game::Origin::Fill || !c.hostile) continue;
+        if (c.origin_sx < 45 || c.origin_sx > 47 || c.origin_sy < 42 || c.origin_sy > 44) continue;
+        sectors[c.origin_sy * 100 + c.origin_sx].push_back(&c);
+        ++total;
+    }
+    for (const auto& kv : sectors) {
+        int best = 0;
+        for (const game::Creature* a : kv.second) {
+            int near_a = 0;
+            for (const game::Creature* b : kv.second)
+                if (std::abs(a->cell_x() - b->cell_x()) <= 2 && std::abs(a->cell_y() - b->cell_y()) <= 2) ++near_a;
+            best = (std::max)(best, near_a);
+        }
+        packed += best >= 4;
+    }
+    check(sectors.size() == 9 && total >= 115 && total <= 140,
+          fmt("Füllungen der neun Sektoren: %d feindliche Kreaturen (Original 130)", total));
+    check(packed >= 6, fmt("Rudel: in %d von %zu Sektoren stehen mindestens vier beieinander", packed, sectors.size()));
+}
 
 SACRED_TEST(combat_exe_rolls) {
     check(game::Combat::chain_marked(76) && game::Combat::chain_marked(512) && !game::Combat::chain_marked(313) &&

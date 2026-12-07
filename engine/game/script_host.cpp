@@ -4,7 +4,9 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 
+#include "game/fill_packs.h"
 #include "game/sector_store.h"
 #include "game/terrain.h"
 
@@ -487,7 +489,7 @@ bool GameScriptHost::fill_cell(int sx, int sy, int& cx, int& cy) {
 
 void GameScriptHost::fill_sector(const Record& r) {
     // docs/re/spawning.md "FillSector" (0x47C610), vereinfacht: Dichte, Faktor, Zahl, Typ nach Gewicht, Zelle,
-    // Varianten der Hasen und Krähen, Seite, Richtung. Rudel und Stufen fehlen (Kampfpaket).
+    // Rudel, Varianten der Hasen und Krähen, Seite, Richtung. Die Stufe eines Laufs und die Waffen fehlen.
     struct Line {
         int32_t type, weight;
         int hostile;
@@ -538,6 +540,12 @@ void GameScriptHost::fill_sector(const Record& r) {
     const int count = (std::max)(1, int(4096.0 * density / double(area)));
     int32_t sum = 0;
     for (const Line& l : lines) sum += l.weight;
+    // 5. Rudel (fill_packs.h): ein Lauf stellt nur seinen ersten Anführer auf, jeder weitere fällt weg.
+    PackCounters counters;
+    const std::function<int32_t()> roll = [this] { return random(); };
+    std::vector<Creature> made;
+    size_t leader = SIZE_MAX;
+    int slots = 0;
     for (int i = 0; i < count; ++i) {
         // 4. Typ nach Gewicht: r unter der Summe, die erste Zeile, deren Gewichte bis dahin r erreichen.
         const Line* pick = &lines[0];
@@ -553,6 +561,8 @@ void GameScriptHost::fill_sector(const Record& r) {
             }
         }
         int32_t type = pick->type;
+        const int own = pack_slots(counters, type, types_.get(type).creature_class, roll);
+        if (own > 0 && leader != SIZE_MAX) continue;
         // 8. Varianten: ein Viertel der Hasen 516 wird 592 oder 593, ein Neuntel der Krähen 513 wird 589 oder 590.
         if (type == 516 && random() % 4 == 0)
             type = (random() & 1) ? 593 : 592;
@@ -575,6 +585,28 @@ void GameScriptHost::fill_sector(const Record& r) {
         c.home_y = c.y;
         heading_to_grid(double(random() % 361), c.dir_x, c.dir_y);
         c.clip_phase = double(random() % 1000) / 100.0;
+        if (own > 0) leader = made.size(), slots = own;
+        made.push_back(std::move(c));
+    }
+    // 7. Solange der Anführer Plätze hat, rückt wer seine Klasse teilt auf eine begehbare Zelle höchstens zwei
+    //    Zellen neben ihm (50 Versuche, 0x47E14E..0x47E3C7); die anderen bleiben, wo sie stehen.
+    if (leader != SIZE_MAX) {
+        const int lx = made[leader].cell_x(), ly = made[leader].cell_y();
+        const uint8_t pack_class = types_.get(made[leader].type).creature_class;
+        for (size_t i = 0; i < made.size() && slots > 0; ++i) {
+            Creature& c = made[i];
+            if (i == leader || types_.get(c.type).creature_class != pack_class) continue;
+            for (int tries = 0; tries < 50; ++tries) {
+                const int x = lx + random() % 5 - 2, y = ly + random() % 5 - 2;
+                if (!terrain_.walkable(x, y, 0)) continue;
+                c.x = c.home_x = cell_center_units(x);
+                c.y = c.home_y = cell_center_units(y);
+                --slots;
+                break;
+            }
+        }
+    }
+    for (Creature& c : made) {
         pop_.add_creature(std::move(c));
         ++stats_.fill_creatures;
     }

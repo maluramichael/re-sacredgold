@@ -129,6 +129,35 @@ r (`rules::rune_factor`): x = Heldenstufe mal `RunenProLevel` der Klasse (Sprung
 - **KI im Kleinen:** der zweite Wurf beim Herankommen fällt im Original erst am nächsten Takt und nur, solange die Kreatur läuft (hier zusammen mit dem ersten), Zurückweichen näher als R - 15 und Wegschieben durch den Helden, Plätze für den zweiten bis vierten Gegner, Leine bei 2.500, Flucht nur auf gerader Linie (ist sie verbaut, bleibt die Kreatur und kämpft weiter), große Typen mit 0,357 der Trefferweite (`0x4EA281`), Todesplätze 229 bis 233, Modelle ohne Platz 174 (dort ohne den Wurf für 228), ein weiterer Wurf der Typen 140 bis 146.
 - **Trefferbewegung:** im Original auch bei Fehlschlägen und über dem eigenen Schlag, beim Helden nur im Stand; mit Gewicht über der laufenden Bewegung.
 
+## Ist der Kampf zu hart? Gemessen gegen das laufende Original
+
+Karte 3608, 07.12.2026, Seraphim auf Bronze, Orakel unter Wine (`docs/slice.md`). Die Heldin wurde per Maus von der Kapelle über die Straße bis in die Festung der Orks gefahren, das Leben bei Bedarf im Speicher aufgefüllt, gelesen wurde aus `/proc/<pid>/mem`: Objekttabelle bei `[0xAD5C40]`, Kreaturen mit der vtable `0x891184`, Typ `+0x10`, Lage `+0x1C`/`+0x20`, KI-Zustand `+0xFC`, Ziel `+0x104`, Aktion `+0x150`, Seite `+0x1F0`, Gruppe `+0x249`, Stufe `+0x3FE`, A `+0x402`, D `+0x406`, physischer Schaden `+0x42E` bis `+0x41E` mal Faktor `+0x43E` plus `+0x44E`, Faktoren für A und D `+0x48E`, `+0x492`, Leben `+0x4D8` von `+0x4D4`.
+
+**Ergebnis: die Zahlen des Kampfs sind nicht härter als im Original.**
+
+| Größe | Original | Engine |
+|---|---|---|
+| Heldin Stufe 1: Leben, A, D, Waffe | 119, 28, 26, 30 bis 33 | 119, 28,5, 26,4, 29,8 bis 32,6 |
+| Goblinkrieger 76 (Stufen 1 bis 6), 128 (5), Ork 38 (5, 6): Leben, A, D, Schaden unbewaffnet | wie die Engine, A und D als Grundwert mal Faktor abgeschnitten | z. B. 76 Stufe 4: 82, 25, 29, 15,1 bis 27,9 |
+| bewaffnete Orks der Festung (Stufe 6) | Schaden 45 bis 134 | 45 bis 121 |
+| Treffer der Heldin an Goblins Stufe 1 | 24 bis 27 | 25 bis 27 |
+| Treffer der Goblins an der Heldin Stufe 1 | 7 bis 11 | 7 bis 10 |
+| Schläge eines Goblins neben der Heldin | etwa alle 1,5 s | alle 1,3 bis 1,4 s |
+| Regeneration ohne Feind (Stufe 1) | 1 Leben je 0,73 s | 1,38 je Sekunde |
+| kleiner Heiltrank, Zahl am Start | füllt von 20 auf 174 von 174, 3 Stück | voll, 3 Stück |
+| gleichzeitige Angreifer | bis 14 hinter der laufenden Heldin | bis 5 |
+| feindliche Kreaturen in 9 Sektoren der Goblinlager | 130 | 147, nach den Rudeln 135 |
+
+Auf demselben Stück (3303,2545 bis 3207,2770) nahm die Heldin im Original 1.478 Schaden, in der Engine (schon ab der Kapelle gezählt) 568, bei etwa gleich vielen eigenen Treffern (71 und 69). Der Fahrer des Orakels wehrt sich schlechter als der Autopilot; die Zahl sagt nur, dass das Original dort nicht leichter ist.
+
+Geändert: die Rudel der Füllungen (`module-flow.md` "FillSector"), die größte belegte Abweichung zu Lasten der Heldin.
+
+Offen:
+
+- Ein Schlag ohne Kette kommt im Original einen Takt später als hier (OpenSacred `fight.md`: 89 bis 93 statt 77 bis 82 Bilder, nicht selbst nachgelesen).
+- Zu Gunsten der Heldin weicht ab: Füllungen sind unbewaffnet (im Original 10 von 36 Goblins der Stufen 3 bis 7 bewaffnet), die Dichte nimmt immer die niedrigste.
+- Vermutet, nicht gemessen: der leichte Anfang eines Spielers kommt aus dem, was der Autopilot nicht tut: Beute anlegen, Heiltränke sammeln, Punkte verteilen, Kampfkünste, Auferstehungssteine.
+
 ## Bewegungen und Zeitpunkte
 
 Plätze (übernommen, `motions.md` "The slots of the actions"): Kampfhaltung 14 + c (Klasse 13: 236), Abwehr 53 + c, Angriff 79 + 5c (Klasse 13: 241), Treffer 175, Tod 173, 174, 228 bis 233. `ActorModels::fight_slot` wählt sie mit den Rückfällen oben. Belegt (`combat_motions`): die Seraphim mit dem Bastardschwert (Klasse 1) nimmt Platz 84, Dauer 1,90 s, Treffer bei 0,392; der Wolf 1,58 s, Treffer bei 0,323.

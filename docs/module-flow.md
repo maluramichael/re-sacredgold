@@ -85,7 +85,9 @@ Weltbedingungen (`test_condition`) antworten wie ein frisches Spiel mit "falsch"
 
 Nach OpenSacred `docs/re/spawning.md` "FillSector" (0x47C610): Dichte `a` je `area` Zellen, um die Dichte des Sektors erhöht (50 %, bei `a = b` 25 %); der Held hat Stufe 1, nimmt also die niedrigste. Faktor 0,8 (`SpawnAnimalsSP`), wenn die erste Zeile Klasse 3, 4 oder 6 hat, sonst 1,2 (`SpawnEnemysSP`; Werte laut OpenSacred, die Stellen in `Balance.bin` sind hier nicht gelesen). Zahl `4096 * Dichte / area`, mindestens 1. Typ nach Gewicht (`rand() % Summe`, erste Zeile, deren Gewichte bis dahin die Zahl erreichen). Zelle: bis zu 50 Versuche, begehbar mit drei weiteren in Folge entlang einer Achse (hier nur innerhalb des Sektors). Varianten: ein Viertel der Hasen wird 592 oder 593, ein Neuntel der Krähen 589 oder 590. Feindlich setzt Bit 0, friedliche Tiere bekommen 0x40 oder 0x10 nach ihrer Liste.
 
-Abweichungen (eigene Festlegung): keine Rudel und Anführer, keine Stufen, Champions und Bosse, keine behaltenen Kreaturen und keine Respawn-Sperre (jedes Betreten füllt neu), keine Krabben und Fische in den Gewässern, kein `ReplaceSpawn`.
+Rudel (selbst gelesen, Karte 3608, `engine/game/fill_packs`): drei Zähler je Lauf bestimmen, wer anführt (`0x47D755` bis `0x47DD6B`; Goblinkrieger 4 oder 5 Plätze, Diebe 3 oder 4, Wölfe 2 bis 4, Dunkel- und Eiselfen 4 bis 8, einige Typen führen immer). Ein Anführer verlangt 2.000 Zellen Abstand zu jedem früheren (`0x47DEE5`, verglichen werden Zellen), also stellt ein Lauf nur den ersten auf und lässt jeden weiteren fallen. Danach rückt, wer die Klasse des Anführers teilt, auf eine begehbare Zelle höchstens zwei neben ihn, bis die Plätze voll sind (`0x47E14E` bis `0x47E3C7`). Belegt (`combat_pack_slots`, `combat_fill_packs`): in den neun Sektoren 45 bis 47, 42 bis 44 standen im laufenden Original 130 feindliche Kreaturen, in den meisten Sektoren ein Rudel von fünf oder sechs beieinander; die Engine macht 135 (vorher 147). Offen: in Verliesen halbiert das Original die Plätze; die Gruppennummer des Rudels (Alarm) fehlt.
+
+Abweichungen (eigene Festlegung): keine Stufen, Champions und Bosse, keine behaltenen Kreaturen und keine Respawn-Sperre (jedes Betreten füllt neu), keine Krabben und Fische in den Gewässern, kein `ReplaceSpawn`.
 
 ### Sektorfunktionen (übernommen, angepasst)
 
@@ -162,7 +164,7 @@ Unter `docs/images/`, aufgenommen mit dem Testskript oben im Hintergrundmodus ü
 
 - Kampf, Stufen, Gegenstände der Kreaturen (MakeGroup, Waffenpools), Beute: Paket rules. Die Ausrüstung der Kreaturen wird gemerkt, aber nicht gezeichnet.
 - Dialoge, Questbuch, Kompass, Auslöser (Türen öffnen, `TriggerPatch`), Zeitgeber, Tonnamen von `PlaySound`, Kino-Modus.
-- FillSector vollständig (Rudel, Respawn, behaltene Kreaturen), Krabben und Fische, `ReplaceSpawn`, `RegionChange`, `FillRegion`, Region-Init.
+- FillSector vollständig (Heldenstufe in der Dichte, eine Stufe je Lauf, Respawn, behaltene Kreaturen), Krabben und Fische, `ReplaceSpawn`, `RegionChange`, `FillRegion`, Region-Init.
 - KI der Bürger (Häuser, Partner, Tageszeiten), Gesten, Gruppenschritte, Ausweichen, Gedränge.
 - Speichern des Sitzungszustands (Meilenstein 13), Namenseingabe in der Heldenwahl (Name ist der Vorgabename der Klasse).
 - Modelle: Häutung auf der CPU je Kreatur und Bild; bei vielen Kreaturen im Bild (Städte) wäre eine Pose je Modell und Bewegungsbild oder Häutung auf der Grafikkarte besser.

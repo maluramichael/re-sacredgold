@@ -28,7 +28,7 @@ Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build
 
 Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. Heiltränke trinkt er mit der Leertaste wie ein Spieler (drei im jetzigen Lauf).
 
-**Zurzeit 50 Hilfen**: 24 auf der Straße nach Porto Vallum (`09_porto`), 14 in `10_wilbur`, 12 in `11_valor`. Ziel bleibt null. Ohne Hilfe überlebt die Seraphim die Straße nicht verlässlich: mit Jagen Rudel für Rudel (`hunt`, `loot`) kam sie höchstens bis 2900,2811 und fiel dabei siebenmal, und jede kleine Änderung an der Route warf den Kampfverlauf um. Wer weit draußen fällt, steht wieder in der Kapelle (die Engine hat keine Auferstehungssteine) und findet mit den Wegmarken nicht zurück.
+**Zurzeit 43 Hilfen**: 14 auf der Straße nach Porto Vallum (`09_porto`), 22 in `10_wilbur`, 7 in `11_valor` (vor den Rudeln der Füllungen, Karte 3608: 24, 14, 12). Ziel bleibt null. Die Zahlen des Kampfs sind gegen das Original gemessen und nicht härter (`module-combat.md` "Ist der Kampf zu hart?"); jede Änderung am Zufall verschiebt die Zahl der Hilfen. Ohne Hilfe überlebt die Seraphim die Straße nicht verlässlich: mit Jagen Rudel für Rudel (`hunt`, `loot`) kam sie höchstens bis 2900,2811 und fiel dabei siebenmal, und jede kleine Änderung an der Route warf den Kampfverlauf um. Wer weit draußen fällt, steht wieder in der Kapelle (die Engine hat keine Auferstehungssteine) und findet mit den Wegmarken nicht zurück.
 
 ## Schaufenster
 
@@ -51,9 +51,9 @@ Derselbe Lauf sichtbar. Das Fenster liegt genau auf der Kachel, nimmt keinen Fok
 | `06_speichern` | S7 | Menü im Spiel, speichern, Hauptmenü, "Load Game", laden, Zustand gleich | läuft |
 | `07_quest` | nach S10 (S11) | zurück zur Novizin, Sieg melden, Quest 11 | läuft |
 | `08_romata` | S11 | in die Garnison zu Kommandant Romata, Quest 11 abgeben, Quest 22 mit 2.300 Gold | läuft |
-| `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft, 24 Hilfen |
-| `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft, 14 Hilfen |
-| `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | **Lücke der Engine** vor Prinz Valor, 12 Hilfen |
+| `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft, 14 Hilfen |
+| `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft, 22 Hilfen |
+| `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | **Lücke der Engine** vor Prinz Valor, 7 Hilfen |
 
 ## Lücken
 
