@@ -64,6 +64,6 @@ Die Engine rechnet die Zelle unter dem Zeiger mit der gezeichneten Bodenhöhe (`
 - Eine Todesfunktion, die ihrer Kreatur Leben gibt (`SetHP`), stellt sie nicht wieder auf.
 - Wer mit einem Spielstand von vor Karte 3592 schon Räuber getötet hat, kann Quest 9 dort nicht mehr abschließen: deren Todesfunktionen liefen nie.
 
-### Verdacht: Weg der Exe-Suche aus der Kapelle läuft in die falsche Richtung
+## Erledigt
 
-Nicht Teil des Wegs und nicht am Original geprüft. Der Held steht in der Kapelle bei 173666,134888 (Zelle 3236,2513, Stockwerk 1). Ein Klick auf die Zelle 3237,2523 vor der Tür, die der Treffertest als Stockwerk 1 liefert (Ziel 173742,135425), schickt ihn mit der Wegsuche der Exe (Original-Modus) nach Westen; er bleibt bei 173263,135156 stehen. A* läuft vom selben Punkt gerade zum Ziel. Gefunden in einem hohen Fenster (1258x1344), wo solche Zellen im Bild liegen: Klicks im Abstand von 0,5 s abwechselnd darauf und auf 3237,2521 (Boden) hielten den Helden 138 s lang auf der Stelle. Seit der Autopilot den Gang abwartet, kommt er in allen geprüften Fenstergrößen hinaus.
+- Weg aus der Kapelle in die falsche Richtung (Karte 3593): nicht die Wegsuche, sondern der Treffertest. Er gab einem Klick vor die Tür das Stockwerk der Kapelle, das Original nimmt den Boden (`docs/module-game.md` "Zelle unter dem Mauszeiger").

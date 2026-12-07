@@ -127,6 +127,31 @@ SACRED_TEST_DATA(walk_ways_of_the_original) {
           "erneute Suche wie im Original durch die geschlossene Zelle 3256,2531: " + cells_of(again.cells, 6));
 }
 
+// Karte 3593 (Orakellauf s3593): aus der Kapelle ein Klick vor die Tür. Das Original gibt ihm den Boden als Ziel
+// (Befehl +0x160 = 0) und läuft durch die Tür; mit Stockwerk 1 führte die Suche außen herum nach Westen ins Leere.
+SACRED_TEST_DATA(walk_click_out_of_the_chapel) {
+    Walker w(game_dir);
+    game::View v;
+    v.width = 1024;
+    v.height = 768;
+    // Neben dem Start in der Kapelle bleibt ein Klick auf dem Stockwerk (wie im Original, +0x160 = 1).
+    w.at(173688, 134781, 1);
+    v.center_on_units(w.g.hero().x, w.g.hero().y);
+    game::CellPos c;
+    bool hit = game::screen_to_cell(w.terrain, v, 397, 422, 1, c);
+    check(hit && c.x == 3236 && c.y == 2513 && c.floor == 1,
+          fmt("Klick in der Kapelle: %d,%d Stockwerk %d", c.x, c.y, c.floor));
+    w.at(173688, 134888, 1);
+    v.center_on_units(w.g.hero().x, w.g.hero().y);
+    hit = game::screen_to_cell(w.terrain, v, 80, 650, 1, c);
+    check(hit && c.x == 3237 && c.y == 2523 && c.floor == 0,
+          fmt("Klick vor die Tür: %d,%d Stockwerk %d", c.x, c.y, c.floor));
+    const bool ok = w.g.walk_to(game::cell_center_units(c.x), game::cell_center_units(c.y), c.floor);
+    const double t = w.run(10);
+    const bool there = ok && w.g.hero().floor == 0 && off(w.g.hero(), 173742, 135425) < 1;
+    check(there, fmt("durch die Tür ans Ziel wie das Original: %.2f s, %.0f,%.0f", t, w.g.hero().x, w.g.hero().y));
+}
+
 SACRED_TEST_DATA(walk_times_and_places) {
     Walker w(game_dir);
     check(w.cfg.run_speed == 296 && w.cfg.walk_speed == 115,

@@ -358,11 +358,11 @@ bool screen_to_cell(Terrain& t, const View& v, double sx, double sy, int hero_fl
             const int cx = c0x + step + o[0], cy = c0y + step + o[1];
             const Cell* g = t.ground(cx, cy);
             if (!g) continue;
-            // Ebenen: die des Helden, der Boden, Stockwerk 1 (von draußen erreicht ein Klick das Erdgeschoss).
-            int levels[3] = {hero_floor, 0, 1};
-            int nlev = 1;
-            if (hero_floor != 0) levels[nlev++] = 0;
-            if (hero_floor != 1) levels[nlev++] = 1;
+            // Ebenen aufsteigend wie die Exe (0x616C6B bis 0x616F82): der Boden, Stockwerk 1, ein höheres nur als das
+            // des Helden. Bei gleicher Höhe bleibt der erste Treffer, ein späterer muss höher liegen (0x616ED2): vor
+            // der Kapellentür gilt so der Boden und nicht das Stockwerk, auf dem der Held noch steht (Karte 3593).
+            const int levels[3] = {0, 1, hero_floor};
+            const int nlev = hero_floor > 1 ? 3 : 2;
             for (int li = 0; li < nlev; ++li) {
                 const int f = levels[li];
                 const Cell* c = t.level_cell(cx, cy, f);
