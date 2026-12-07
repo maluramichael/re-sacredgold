@@ -46,6 +46,8 @@ ArtImages art_images(uint32_t kind, uint32_t id);
 // Bildnis der Klasse (0x435D30 laut interface.md "The portraits' column"): 1 Seraphim 1255, 2 Gladiator 1257,
 // 3 Kampfmagier 1256, 4 Dunkelelf 1260, 5 Waldelfe 1261, 6/7 Vampirin 1259, 8 Zwerg 1438, 9 Dämonin 1437.
 int portrait_image(int hero_class);
+// Bildnis eines Händlers nach dem Typ seiner Kreatur (0x4345C0).
+int merchant_portrait(int creature_type);
 
 // Zeichen über einer Kreatur mit Gespräch: Bild und Färbung zum Symbol ihres Dialogs (0x4090D0, Sprungtabelle
 // 0x409BC8). texture nullptr: nichts (8, 13, 126 und die Zeichen der Stadtleute ab 0x40, die es nur mit Alt gibt).

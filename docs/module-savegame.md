@@ -59,6 +59,8 @@ Danach Abschnitte: Kennung `u32` (vier Buchstaben), Länge `u32`, Nutzlast. Unbe
 
 Erweiterung der Interaktion (`interact/interact_save.h`), Abschnitt `INTR`: Bodengegenstände (Objektkennung, Typ, Kategorie, Gold, Stufe, Wertesatz), geleerte Behälter (Schlüssel), Dialogsymbole, Gebietsdialoge, Teleporter, Zähler des Gold-Abgleichs, Questbuch (Reihenfolge, Zustand, Titel, Zeilen, Kompassziel), alle Auslöser mit Zustand und Zellen, ihre Zellzuordnung, die Auslöseflächen je Sektor und die gebundenen Funktionen, am Ende die Lage jedes Bodengegenstands (drei Winkel; fehlt der Anhang, liegt alles ungedreht). Der Abschnitt wird vor dem Zurückspielen der Sitzung gelesen und geprüft, damit ein Fehler nichts verändert; Bodengegenstände, deren Objekt es in der gespeicherten Population nicht gibt, fallen beim Laden weg.
 
+Händler (`interact/trade.h`), Abschnitt `TRAD`: Kennung des letzten Händlers (u64) und seine Stufe, Zustand des Würfels, je Ware Seite, Zelle, Kennung, Typ, Kategorie, Name, Wertesatz und gesockelte Werte, dann je Kreatur mit Diensten (Schmied, Händler, Kampfmeister) Kennung und Bits. Kein Pflichtabschnitt: ein älterer Stand lädt mit leerem Sortiment, seine schon angelegten Kreaturen sind erst nach dem Neuanlegen ihres Sektors wieder Händler. Spielstände des Originals bringen die Dienste nicht mit.
+
 ## Beim Laden zusätzlich
 
 - Die Sektoren um den Helden werden geladen (`SectorStore::get`), ihre Skripte laufen nicht noch einmal: der Läufer bekommt seine betretenen und initialisierten Sektoren zurück, Enter-Kreaturen stehen schon in der Population.

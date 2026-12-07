@@ -35,7 +35,7 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 **Grundspiel, fehlt ganz**
 - Speichern und Laden (Meilenstein 13), damit auch kein "Spiel laden" im Menü.
 - Kampfkünste im Kampf, Zauber, Fernkampf, Abwehr; Seiten Kampfkünste und Kombos im HUD.
-- Händler, Schmied, Questbuch, Karte.
+- Schmied, Questbuch, Karte.
 - Tag und Nacht, Licht; es ist immer Tag.
 
 **Sieht anders aus als im Original**

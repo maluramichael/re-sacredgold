@@ -50,6 +50,12 @@ uint32_t follow_bits(const Record& r) {
     return b;
 }
 
+// Marken 23 Schmied, 24 Händler, 25 Kampfmeister von CreateNPC und SetNPCState (game/actors.h).
+uint32_t service_bits(const Record& r) {
+    return (r.find(0x23) ? kServiceSmith : 0) | (r.find(0x24) ? kServiceTrader : 0) |
+           (r.find(0x25) ? kServiceMaster : 0);
+}
+
 std::vector<uint8_t> marker_tags(const Record& r) {
     std::vector<uint8_t> tags;
     for (const Operand& o : r.operands)
@@ -93,6 +99,7 @@ void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
     int hostile = -1;
     if (s.record) {
         c.flags = creature_mode_flags(marker_tags(*s.record), &hostile);
+        c.services = service_bits(*s.record);
         c.dialog = s.record->find(0x09) != nullptr;
         if (const Operand* d = s.record->find(0x09)) c.dialog_name = d->s;
     }
@@ -466,6 +473,7 @@ void GameScriptHost::set_npc_state(const Record& r) {
         c->flags_set = true;
     }
     if (hostile >= 0) c->hostile = hostile == 1;
+    c->services |= service_bits(r);
     // 05 nimmt erst die Funktionen für Tod und Sicht heraus (0x461FBC), außer denen mit "wegw" am Anfang
     // (0x464330), und trägt dann die neue ein; 60 kommt dazu und setzt Bit 0x400000 (0x46204B). Von mehreren
     // Einträgen läuft immer der erste (0x4A71F0).

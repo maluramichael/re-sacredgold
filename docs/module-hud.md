@@ -114,6 +114,16 @@ Jeder Gegenstand wird aus seinem Modell gerendert (`Items.pak +0x37` in `models.
 
 **Waffenplatz der Leiste** (06.12.2026, Karte 3413): wie das Original (`0x6E29E0` über `0x40E9C0`) orthografisch im Maßstab des Satzes, unbeleuchtet (`0x40EFEC`), der Ursprung des Modells bei Ecke des Platzes + (Zellen · 16 − Byte `+0x14`/`+0x15` + 2 bzw. 5) (`0x434480`), zwei Waffen 8 Pixel auseinander. Der Rahmen der Modelle spiegelt die y-Achse der Dateien: die Drehungen um X und Z laufen fürs Bild andersherum, Blick von -Y. Belegt am Schwert der Seraphim im Orakel (`s6-gog`). Die Bilder im Rucksack laufen noch den alten Weg und dürften deshalb kopfstehen (S10, ungeprüft).
 
+## Händlerfenster
+
+`engine/hud/merchant_window.h/.cpp` (Fenster), `engine/hud/trade_screen.h/.cpp` (Verbindung zu Interaktion und Inventar), Tests in `tests/test_trade.cpp`.
+
+- Ansprechen öffnet Inventar, Ausrüstung, Statistik und das Händlerfenster; schließt das Inventar (I, Esc, Knopf), endet der Handel. Ein Klick in die Welt beendet ihn auch (eigene Festlegung).
+- Lage in virtuellen Pixeln, oben links verankert: Fenster 640 x 336 (`0x6DB9B0`, belegt), drei Reiter (Texte 1057 bis 1059, Bild 108), Seite 16 x 9 Zellen zu 32 ab (0, 52), rechts die Leiste mit Bildnis und Text 1197. Lage der Rahmenstücke und des Bildnisses angenähert (vermutet).
+- Zellen wie im Rucksack blau, rot für Unbenutzbares, gelb für das, was mehr kostet als das Gold. Tooltip einer Ware mit dem Kaufpreis.
+- Linksklick auf Ware: Rückfrage (Texte 1000, 1055, 1004, Knöpfe 1034 und 1035) oder Hinweis zu Gold (1002) bzw. Platz (1190); Rechtsklick kauft sofort. Gegenstand am Zeiger auf die Seite: Rückfrage zum Verkauf (1001), Nein lässt ihn am Zeiger. Umschalt und Linksklick im Rucksack verkauft sofort. Solange gefragt wird, nimmt nichts anderes Eingaben an; Esc antwortet Nein (eigene Festlegung).
+- Töne: 7109 beim Zeigen, 7100 bei Kauf und Verkauf (Nummern nicht an der Exe nachgeprüft, vermutet). Ebenso nicht nachgeprüft: Umschalt-Klick im Rucksack.
+
 ## Tests (`tests/test_hud.cpp`)
 
 | Fall | Prüft |
@@ -179,7 +189,7 @@ Quellen, nur angesehen, nicht im Repo: das deutsche Let's Play https://www.youtu
 
 - Seiten Kampfkünste und Kombos, Waffensätze 2 bis 5 mit Tasten 1 bis 0, Kunstplätze aus `0xCA` lesen, Bearbeitungsmodus der Leiste.
 - Punkte verteilen ("+" im Statistikfenster und an der Leiste), Trefferchance, Schaden der Kunst, Bonusliste.
-- Questbuch, Karte, Einsammeln, Händler und Schmied (Fenster fehlen).
+- Questbuch, Karte, Einsammeln und Schmied (Fenster fehlen).
 - Gegenstände in die Welt werfen (`0x611620`), sobald das Paket interact abgelegte Gegenstände ohne Kiste anbietet (`drop_loot`).
 - Wahl des Heiltranks nach fehlendem Leben, Wirkung der übrigen Tränke.
 - Tooltip vollständig (Set, Bonuszeilen, Sockel, Verlangsamung), Sockelsymbole im Raster.

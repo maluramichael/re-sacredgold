@@ -158,3 +158,16 @@ Calendar_Advance 0x416F00 f
 WorldView_PickObject 0x626C50 f
 g_pick_order 0x95F934 l
 g_pick_order_alt 0x95F944 l
+Items_CategoryWeight 0x43B060 f
+Items_PotionType 0x43B1A0 f
+Creature_PortraitImage 0x4345C0 f
+Creature_Talk 0x52AB70 f
+Creature_TalkOpensMerchant 0x52B164 l
+UI_Merchandise_Clear 0x6D9B90 f
+UI_Merchandise_AddItem 0x6D9DE0 f
+UI_Merchandise_AddPotions 0x6DA110 f
+UI_Merchandise_Fill 0x6DA320 f
+UI_Merchandise_Event 0x6DAD90 f
+UI_Merchant_Construct 0x6DB9B0 f
+Items_CategoryWeights 0x890B60 l
+Rand_UnitFactor 0x890718 l

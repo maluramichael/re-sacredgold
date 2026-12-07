@@ -337,6 +337,7 @@ void InteractionSaver::reset(Interaction& in) {
     in.legs_ = 0;
     in.info_.clear();
     in.paused_ = false;
+    in.trade_ = TradeState();
 }
 
 void drop_pending(Interaction& in) {
@@ -355,7 +356,7 @@ game::SaveSection save_interaction(const Interaction& in) {
 }
 
 std::vector<uint8_t> save_game(const game::GameSession& s, const Interaction& in) {
-    return game::save_session(s, {save_interaction(in)});
+    return game::save_session(s, {save_interaction(in), save_trade(s, in)});
 }
 
 bool load_game(game::GameSession& s, Interaction& in, ByteView data, std::string* error) {
@@ -368,8 +369,10 @@ bool load_game(game::GameSession& s, Interaction& in, ByteView data, std::string
             st = InteractionSaver::read(r);
             r.expect_end();
         }
+        TradeStage trade = read_trade(game::find_save_section(data, kTradeSaveTag));
         if (!game::load_session_state(s, data, error)) return false;
         if (have) InteractionSaver::apply(in, std::move(st));
+        apply_trade(s, in, std::move(trade));
         return true;
     } catch (const std::exception& e) {
         if (error) *error = e.what();

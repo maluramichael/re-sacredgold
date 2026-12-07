@@ -52,7 +52,12 @@ struct MadeItem {
 // Erzeugt den Wertesatz eines Typs auf Stufe level: Schaden und Widerstände nach Budget f = 25 + 2,5 L und
 // Wort 6/7, A und D, Dreiergruppen (Klassen, Fertigkeit), ein magischer Bonus, Sockel, Stufe und Preis.
 // Nicht nachgebaut: Qualitätsdurchgang (Verteilung der Bonusstufen), Klassen aus Modellnamen, Listenboni.
-MadeItem make_item(const LootTables& t, Random& r, uint32_t type, int level, Difficulty d);
+// merchant: mit dem Händlerbonus auf den ersten Sockel (0x6D9F56).
+MadeItem make_item(const LootTables& t, Random& r, uint32_t type, int level, Difficulty d, bool merchant = false);
+
+// Typwahl der Beute (0x5C7FA0) für eine Kategorie auf Stufe level mit höchstem Qualitätsschlüssel; hero_class 0
+// nimmt jede Klasse. 0, wenn kein Typ passt.
+uint32_t choose_item_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class);
 
 // Schaden je Art aus Vorlage und Budget (0x5D0280): Rückgabe min/max je Art.
 struct DamageSplit {
@@ -117,7 +122,8 @@ int roll_quality_key(const Balance& b, Random& r, int bonus, float weighting);
 // Stufe des Items nach Schlüssel: 2..15 R(lo, hi), 16 lo, 17 R(lo / 2, lo); lo auf Bronze-Maßstab,
 // hi = floor(1,05 lo + 0,5).
 int drop_item_level(Random& r, int key, int creature_level, int off_level_proz, int base_off_level);
-// Trank (0x43B1A0): Zeile 5 (Heilung) in 601 von 1000, sonst R(0, 4); Spalte nach Schwierigkeit.
-uint32_t roll_potion(Random& r, Difficulty d);
+// Trank (0x43B1A0): Zeile 5 (Heilung) in 601 von 1000, sonst R(first_row, 4) (Beute 0, Händler 2); Spalte nach
+// Schwierigkeit.
+uint32_t roll_potion(Random& r, Difficulty d, int first_row = 0);
 
 }  // namespace sacred::rules

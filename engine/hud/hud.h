@@ -14,6 +14,7 @@
 // (Gürtelart 1).
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "gfx/types.h"
 #include "gfx/viewport.h"
@@ -29,6 +30,15 @@ namespace sacred::hud {
 
 class HudImages;
 class ItemPictures;
+struct TipLine;
+
+// Auch für die anderen Fenster der Oberfläche (merchant_window.h):
+// Gegenstandsbild in das Rechteck dst eingepasst; budget begrenzt neu gerechnete Bilder je Bild.
+void draw_item_picture(Ui& ui, ItemPictures* pictures, uint32_t type, int cw, int ch, const RectF& dst, Anchor a,
+                       int* budget, uint32_t tint = 0xffffffffu);
+// Tooltip-Kasten mit Rand (ohne bei centered) am Punkt (x, y) der Gruppe, in den Schirm geschoben.
+void draw_tip_box(Ui& ui, const HudImages& img, const std::vector<TipLine>& lines, float x, float y, Anchor a,
+                  bool centered);
 
 struct HudInput {
     float mouse_x = -1, mouse_y = -1;  // Bildschirmpixel, < 0 unbekannt
@@ -38,6 +48,7 @@ struct HudInput {
     bool key_character = false;  // C
     bool key_escape = false;
     bool key_potion = false;  // Leertaste
+    bool shift = false;       // Umschalt gehalten (sofort verkaufen)
     double dt = 0;
 };
 

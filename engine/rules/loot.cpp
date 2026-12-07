@@ -207,7 +207,7 @@ void roll_magic_bonus(const Balance& b, Random& r, const WeaponModTemplate& t, i
 
 // ---- Item-Erzeugung ---------------------------------------------------------------------------------------
 
-MadeItem make_item(const LootTables& tables, Random& r, uint32_t type, int level, Difficulty d) {
+MadeItem make_item(const LootTables& tables, Random& r, uint32_t type, int level, Difficulty d, bool merchant) {
     const GameData& g = tables.data();
     const Balance b = tables.balance();
     MadeItem out;
@@ -264,7 +264,8 @@ MadeItem make_item(const LootTables& tables, Random& r, uint32_t type, int level
     }
     v.flags |= 0x10000000u | (uint32_t(0x11 + int(d)) << 24);
     roll_magic_bonus(b, r, *tm, item_level, d, v);
-    const std::vector<int> sockets = roll_sockets(b, r, family_max_sockets(b, int(tm->words[38] & 0xFF)), category, d);
+    const std::vector<int> sockets =
+        roll_sockets(b, r, family_max_sockets(b, int(tm->words[38] & 0xFF)), category, d, merchant);
     for (size_t i = 0; i < sockets.size() && i < 8; ++i) v.sockets[i] = uint8_t(sockets[i]);
     // Stufe und verlangte Stufe aus den Werten (0x5D3AB0), Preis.
     const int est = estimate_item_level(v, int(tm->words[6]));
@@ -307,10 +308,10 @@ int drop_item_level(Random& r, int key, int creature_level, int off_level_proz, 
     return at_least_one(lo / 2, lo);
 }
 
-uint32_t roll_potion(Random& r, Difficulty d) {
+uint32_t roll_potion(Random& r, Difficulty d, int first_row) {
     static const uint32_t rows[6][3] = {{5169, 5143, 5138}, {5169, 5143, 5138}, {5168, 5142, 5137},
                                         {5170, 5144, 5139}, {5172, 5146, 5141}, {5171, 5145, 5140}};
-    const int row = r.below(1000) < 601 ? 5 : r.roll(0, 4);
+    const int row = r.below(1000) < 601 ? 5 : r.roll(first_row, 4);
     int col = 2;
     if (d == Difficulty::Bronze)
         col = 0;
@@ -363,6 +364,10 @@ DropItem plain_item(const LootTables& t, DropItem::Kind kind, uint32_t type, int
 }
 
 }  // namespace
+
+uint32_t choose_item_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class) {
+    return pick_type(t, r, category, level, quality, hero_class, hero_class != 0, false);
+}
 
 const std::vector<uint32_t>& rune_types() {
     static const std::vector<uint32_t> v(std::begin(kRunes), std::end(kRunes));

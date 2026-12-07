@@ -27,6 +27,7 @@
 #include "interact/chest_fill.h"
 #include "interact/portals.h"
 #include "interact/quests.h"
+#include "interact/trade.h"
 #include "interact/triggers.h"
 
 namespace sacred::interact {
@@ -132,6 +133,15 @@ public:
     bool click_gate(uint32_t object);
     const PortalMenu& portal_menu() const { return portals_; }
 
+    // ---- Händler (interact/trade.cpp) ----
+    // Kreatur, die ohne Gespräch gleich Inventar und Händlerfenster öffnet.
+    bool is_trader(const game::Creature& c) const;
+    bool trading() const { return trade_.creature != 0; }
+    void end_trade() { trade_.creature = 0; }
+    TradeState& trade() { return trade_; }
+    const TradeState& trade() const { return trade_; }
+    const rules::LootTables& loot_tables() { return loot(); }
+
     // ---- Zustand für Darstellung und Tests ----
     const DialogWindow& window() const { return window_; }
     bool window_open() const { return window_.open; }
@@ -233,6 +243,9 @@ private:
     const DialogEntry* dialog_entry(const std::string& name);
     int dialog_function(const std::string& name);
     bool run_talk(uint32_t creature, const std::string& dialog);
+    bool open_trade(uint32_t creature);
+    // Schließt den Handel, wenn der Händler fort ist oder ein Dialogfenster kam.
+    void check_trade();
     void fire_box(const TriggerBox& b);
     void act(ActionKind k, uint32_t target);
     bool open_container(game::WorldObject& o);
@@ -262,6 +275,7 @@ private:
     ItemBag bag_;
     ItemSink* sink_ = &bag_;
     std::unique_ptr<rules::LootTables> loot_;
+    TradeState trade_;
 
     // Dialog
     DialogWindow window_;

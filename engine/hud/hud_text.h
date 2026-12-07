@@ -31,11 +31,13 @@ std::string item_name(const GameData& gd, const game::InventoryItem& it);
 // Farbe des Namens (OpenSacred docs/re/inventory.md §9, 0x5C13C0): nach Qualität (Bits 16-19 von +0x04) 0..4
 // 0xFFEFEFEF, 5..11 0xFFA0A0FF, 12..14 0xFFF0E040, 15 0xFFC19A33.
 uint32_t item_name_color(const game::InventoryItem& it);
-// Verkaufspreis, wie die Zeile "Preis" ihn zeigt (0x43C350, rules::sell_price ohne Handelsfertigkeit).
-uint32_t item_shown_price(const GameData& gd, const game::InventoryItem& it, int charisma, int hero_level);
+// Verkaufspreis, wie die Zeile "Preis" ihn zeigt (0x43C350, rules::sell_price).
+uint32_t item_shown_price(const GameData& gd, const game::InventoryItem& it, int charisma, int hero_level,
+                          int trading_level = 0);
 // Zeilen des Tooltips (Reihenfolge nach inventory.md §9, vereinfacht): Name, falsche Klasse, Preis, Schaden bzw.
 // Schutz, Stufe, A, D, Schaden je Art, Anforderungen (rot, wenn nicht erfüllt), Widerstände, Hinweis zur Benutzung.
-std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem& it, const game::HeroCharacter& hero);
+std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem& it, const game::HeroCharacter& hero,
+                                  const uint32_t* price = nullptr);
 
 // Werte des Statistikfensters (OpenSacred docs/re/character.md "The window"), alle aus engine/rules.
 struct StatsView {

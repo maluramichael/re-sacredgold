@@ -313,9 +313,14 @@ void Hud::draw(Ui& ui, game::HeroCharacter& hero, double day_minutes) {
 }
 
 void Hud::draw_item(Ui& ui, uint32_t type, int cw, int ch, const RectF& dst, Anchor a, uint32_t tint) {
-    if (!pictures_ || !ui.renderer()) return;
+    draw_item_picture(ui, pictures_, type, cw, ch, dst, a, &picture_budget_, tint);
+}
+
+void draw_item_picture(Ui& ui, ItemPictures* pictures, uint32_t type, int cw, int ch, const RectF& dst, Anchor a,
+                       int* budget, uint32_t tint) {
+    if (!pictures || !ui.renderer()) return;
     const float s = ui.scale().scale;
-    const TextureId tex = pictures_->get(*ui.renderer(), type, cw, ch, kCell * s, &picture_budget_);
+    const TextureId tex = pictures->get(*ui.renderer(), type, cw, ch, kCell * s, budget);
     if (!tex) return;
     // In dst einpassen, Seitenverhältnis der Zellen gehalten, mittig.
     const float k = std::min(dst.w / (kCell * float(cw)), dst.h / (kCell * float(ch)));
@@ -634,6 +639,11 @@ void Hud::draw_tooltip(Ui& ui, game::HeroCharacter& hero) {
         lines.push_back({tip_text_, 0xffffffffu});
         centered = true;  // Stil 0x209: Punkt ist die Mitte
     }
+    draw_tip_box(ui, *images_, lines, tip_x_, tip_y_, tip_anchor_, centered);
+}
+
+void draw_tip_box(Ui& ui, const HudImages& img, const std::vector<TipLine>& lines, float x, float y, Anchor a,
+                  bool centered) {
     if (lines.empty()) return;
     const UiScale& us = ui.scale();
     const TextStyle st = font1();
@@ -642,7 +652,7 @@ void Hud::draw_tooltip(Ui& ui, game::HeroCharacter& hero) {
     w += 8;
     const float h = 20.0f * float(lines.size()) + 4;
     // Lage auf dem Schirm, 16 virtuelle Pixel innerhalb des Schirms (Stilbit 8).
-    const RectF anchor = us.place(RectF{tip_x_, tip_y_, 0, 0}, tip_anchor_);
+    const RectF anchor = us.place(RectF{x, y, 0, 0}, a);
     float sx = anchor.x / us.scale, sy = anchor.y / us.scale;
     if (centered) {
         sx -= w * 0.5f;
@@ -656,7 +666,6 @@ void Hud::draw_tooltip(Ui& ui, game::HeroCharacter& hero) {
     // Rand: 21 oben und unten, 34 an den Seiten, 55 an den Ecken (interface.md "The tooltip"). Der Stil 0x209 der
     // Leistenknöpfe (Punkt ist die Mitte) hat Bit 0x200 und damit keinen Rand: im Orakel (slice1a p06, "Log book [L]")
     // steht dort nur die dunkle Fläche.
-    const HudImages& img = *images_;
     if (!centered) {
         draw_piece(ui, img, 21, RectF{sx + 4, sy - 4, w - 4, 0}, tl);
         draw_piece(ui, img, 21, RectF{sx + 4, sy + h - 3, w - 4, 0}, tl);

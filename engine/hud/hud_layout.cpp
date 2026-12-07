@@ -16,6 +16,8 @@ Anchor panel_anchor(Panel p) {
             return Anchor::BottomRight;
         case Panel::Stats:
             return Anchor::TopRight;
+        case Panel::Merchant:
+            return Anchor::TopLeft;
     }
     return Anchor::Center;
 }

@@ -170,6 +170,21 @@ Vermutet: der Sell-Term 15 L (s + 20) ist GoldXLev 300/20 (OS nennt GoldXLev und
 
 Vereinfacht oder offen (vermutet): Typwahl nur über Mindeststufe, Qualität und Klassenbit (OS `0x5C7FA0` hat Zittern, Datensatzstufen und drei Ziehungen); Unikate und Setteile (Schlüssel 0 und 1) fallen auf Schlüssel 2 zurück, weil ihre Listen in der Exe liegen (`0xAD4428`); Listenboni (34 Listen bei `0x5E2310`) fehlen; der Qualitätsdurchgang (Verteilung der Bonusstufen, `0x5D2E40`), Klassen aus Modellnamen (`0x440560`), Bossschalter `0x533E2E`, Schätze `0x5516B0` und der Trank für Wirkung 868 sind nicht nachgebaut.
 
+## Händler
+
+`engine/rules/shop.h/.cpp` (Sortiment), `engine/game/trade.h/.cpp` (Kaufen und Verkaufen). Alles Folgende ist an der GOG-Exe 2.28 selbst nachgelesen (belegt), wo nichts anderes steht.
+
+- **Wer handelt:** die Marke 24 von `CreateNPC` und `SetNPCState` (Fälle `0x482CC5`, `0x48BF8E`) setzt Bit `0x2000` im Flagwort `+0x200` (`0x484361`); Marke 23 ist der Schmied (`0x1000`), 25 der Kampfmeister (`0x4000`). Die Marke 45 im Flagwort `+0x1F4` ist etwas anderes. Das Gespräch (`0x52AB70`) führt mit Dialog diesen; ohne Dialog öffnet `0x2000` Inventar und `UI_WND_MERCHANT` (`0x52B164`) und schickt dem Fenster Stufe (`+0x3FE`) und Kennung des Händlers.
+- **Seiten** (je 16 x 9, `0x6DB988`): Waffen mit Kategorie 5; Rüstungen mit 6, 13, 17, 19, 21, 25, 23, 18, 22, 24, 29, 33; Verschiedenes mit 8, 16, 28, 20, 9, 9, 9, 8, 30 (`0x6DC747`). Gewicht je Eintrag aus der Tabelle `0x890B60`.
+- **Ein Sortiment für alle Händler.** Ein anderer Händler: Seite leeren, füllen, Tränke. Derselbe: in einem von zwei Fällen floor(5r) Zellen treffen und die Ware dort entfernen (`0x6D9B90`), bei k entfernten Stücken mit R(1, 2k) Versuchen nachfüllen; dann Tränke (`0x6DAD90`). r = `rand()` mal `0x890718` (knapp unter 1/32767).
+- **Füllen** (`0x6DA320`): floor(10 + r (floor(10 + 10r') + 10 t)) Versuche mit t = min(Händlerstufe / 20, 5). Qualitätsschlüssel aus der Handelsfertigkeit 21: x = 10,5 s / (L + 1), kleinster floor((x + 2) / 4), größter floor(min(x, 10) + 2). Zuerst fällt ein Kategorienwurf; trifft er 5, kommt eine Waffe aus der Liste der höchsten Waffenfertigkeit (`0xAD57EC`, hier `Balance.bin` Tabelle 6, Zuordnung vermutet; Gleichstand per Münze, der Zwerg bekommt aus der Liste 7 nur Schusswaffen). Je Versuch: Kategorie (28 macht nichts), Schlüssel, in einem von zwei Fällen die Klasse des Helden, Stufe floor(L + r (L/3 + 6)), Typwahl der Beute (`0x5C7FA0`); Gold und schon vorhandene Typen fallen weg; nach fünf vergeblichen Versuchen ist Schluss.
+- **Hinzufügen** (`0x6D9DE0`): erste freie Stelle spaltenweise. Tränke und die Kategorien 28, 26, 30, 31 bleiben, wie sie sind, und zählen als vergeblich. Sonst macht der Itemmacher den Gegenstand auf Stufe L oder R(floor(0,98 L), floor(1,1 L)), mit dem Händlerbonus auf den ersten Sockel.
+- **Tränke** (`0x6DA110`): hat die Seite Tränke und weniger als 8, kommen floor(4 + 12r) dazu; Heiltrank in 601 von 1000, sonst R(2, 4) (`0x43B1A0`).
+- **Preise:** `buy_price` und `sell_price` (siehe "Gegenstände") mit Handelsfertigkeit und Charisma. Auch die Zeile "Preis" im Rucksack rechnet jetzt mit der Handelsfertigkeit.
+- **Kaufen** prüft erst den Platz im Rucksack, dann das Gold. **Verkaufen** legt den Gegenstand auf die Seite seiner Kategorie (die dritte nimmt auch 28, 7 und 15, `0x6DB4A5`); ohne Platz oder Seite verschwindet er.
+
+Nicht nachgebaut: der Qualitätsdurchgang (der Schlüssel wirkt nur auf die Typwahl), eigene Waren aus `EquipNPC` (`0x6DA1A0`, im Release vermutlich leer), der Wechsel auf die Klassenvariante beim Zeigen. Goldhaufen werden an den Typen 5132 bis 5135 erkannt statt über `0x43AF50` (vermutet gleichwertig).
+
 ## Sets
 
 `SetIndex` aus sets.bin (Teil → Set, Teilezahl), Zählung verschiedener getragener Typen über die 19 Plätze, Set 23 (5101..5106) auch im Rucksack (OS `0x5711F0`). Belegt (Test): 65 Sets, Zählung. Boni sind eine Verzweigung über 65 Sets in der Exe (`0x571710`, Sprungtabelle `0x578DC0`, OS sets.md §3); hier nur Set 2 (3 Teile a1 und a3 + floor(10 D), 4 Teile Fertigkeiten 9 und 11 + floor(3 D), 5 Teile Fertigkeit 10 + floor(2 D)) und Set 7 (3 Teile Tempo + floor(20 D), 5 Teile Fertigkeit 25 + floor(3 D), A-Faktor + 0,15 D). Die übrigen 63 Sets sind offen.
@@ -202,7 +217,7 @@ Mehrere Vektoren treffen nur, wenn die Rechnung wie auf dem x87 läuft (Steuerwo
 
 - Teile der Typwahl (`docs/module-combat.md`, "S9").
 - Waffenart → Waffenfertigkeit; Fertigkeit 11 auf Widerstände; Gift-Wert; Leben 204 auf Stufe 5 (OS) nicht erreicht.
-- Unikate, Setteile, Listenboni, Qualitätsdurchgang, Bossbeute, Händlerware, Schmied (Preise und Füllen sind in OS blacksmith.md beschrieben, nicht gebaut).
+- Unikate, Setteile, Listenboni, Qualitätsdurchgang, Bossbeute, Schmied.
 - Setboni außer Set 2 und 7; Kunst-Tabellen; Handkorrekturen `0x4293B0`/`0x429950` außer der Kennung.
 - Mehrspieler-Erfahrung, Gruppenteilung, Reittiere, Pferdewerte (HorseData), Wirkungen 840..869 außer 859/862 im Schlag.
 - Zittern und Datensatzprüfung der Typwahl, Klassen aus Modellnamen.
@@ -238,7 +253,7 @@ Aufrufe aus der Spiellogik, je an einem Ereignis:
 | Welttakt 0,1 s | `RegenAccumulator::tick`, `PoisonTicker::tick`, `tick_arts` |
 | Kreatur stirbt | `kill_experience(...)` auf die Erfahrung, `level_for_experience` für Stufenaufstieg, `roll_drops(loot, random, ctx)` legt Beute in die Welt |
 | Aufheben | `item_footprint` + `InventoryGrid::add` (Gold geht in die Börse), `first_free_slot` beim Anlegen, `check_requirements` |
-| Händler | `item_worth`, `buy_price`, `sell_price` |
+| Händler | `ShopStock`, `item_worth`, `buy_price`, `sell_price`, `game::buy`, `game::sell` |
 | Trank, Kunst benutzen | `drink_healing`, `use_art`, `ArtSlot::ready` |
 
 Für Spielstände (Meilenstein 13): `Random::state()` und die Sammler sind einfache Werte und lassen sich mitschreiben; das Original schreibt den Zufallszustand nicht (OS saves.md).

@@ -42,6 +42,7 @@
 #include "hud/hud.h"
 #include "hud/hud_images.h"
 #include "hud/item_pictures.h"
+#include "hud/trade_screen.h"
 #include "interact/interaction.h"
 #include "interact_view.h"
 #include "model/mdl.h"
@@ -159,6 +160,7 @@ private:
     std::unique_ptr<hud::HudImages> hud_images_;
     std::unique_ptr<hud::ItemPictures> item_pictures_;
     hud::Hud hud_;
+    hud::TradeScreen trade_;  // Händlerfenster
     bool prev_right_ = false, press_on_ui_ = false, game_cursor_ = false;
     void set_game_cursor(bool on);
 
@@ -327,6 +329,8 @@ void GameShell::open_frontend() {
     hud_.set_images(hud_images_.get());
     interact_view_.set_images(hud_images_.get());
     hud_.set_pictures(item_pictures_.get());
+    trade_.window().set_images(hud_images_.get());
+    trade_.window().set_pictures(item_pictures_.get());
     soundtrack_.set_music_volume(float(settings_.music_volume) / 100.0f);
     soundtrack_.set_effects_volume(float(settings_.opt.sfx_volume) / 128.0f);  // Regler / 128 wie beim Start (0x817230)
 }
@@ -925,8 +929,19 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         hi.key_potion = sf_.space || (manual && k_space);
         hi.key_escape = in.key_escape && !chat_open;
         hi.dt = dt;
+        hi.shift = manual && window_->key_down(VK_SHIFT);
         game_ui_->begin(nullptr, fe_->ui_scale(r_->width(), r_->height()), in);
+        hud::MerchantFrame mf;
+        if (interact_) {
+            mf = trade_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
+            for (uint32_t id : mf.sounds)
+                if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
+            if (!mf.message.empty()) log_line("Handel: %s", mf.message.c_str());
+        }
         hf = hud_.frame(*game_ui_, hi, s.character(), day_minutes);
+        hf.over_ui = hf.over_ui || mf.over_ui;
+        hf.click_used = hf.click_used || mf.click_used;
+        hf.escape_used = hf.escape_used || mf.escape_used;
         if (!hf.message.empty()) log_line("Oberfläche: %s", hf.message.c_str());
         if (hf.open_options) flow_.escape();
     }
@@ -943,7 +958,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                            (interact_ && portal_view_.over(*interact_, float(in.mouse_x), float(in.mouse_y)));
             if (!press_on_ui_) click_at(in.mouse_x, in.mouse_y);
         } else if (left && !press_on_ui_ && game_time_ - press_time_ > 0.4 &&
-                   !(interact_ && (interact_->pending() != interact::ActionKind::None || interact_->blocks_world()))) {
+                   !(interact_ && (interact_->pending() != interact::ActionKind::None || interact_->blocks_world() ||
+                                   interact_->trading()))) {
             reorder_ -= dt;
             if (reorder_ <= 0) {
                 reorder_ = 0.1;
@@ -1042,7 +1058,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                 hud_.set_compass(gx - hero.x, gy - hero.y);
             else
                 hud_.set_compass(0, 0);
+            if (interact_) trade_.window().draw(*game_ui_, s.character(), interact_->trade().stock);
             hud_.draw(*game_ui_, s.character(), day_minutes);
+            if (interact_) trade_.window().draw_overlay(*game_ui_, s.character(), interact_->trade().stock);
         }
         if (interact_ && flow_.state() == State::Playing) {
             Ui& ui = *game_ui_;
@@ -1082,7 +1100,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         if (s.has_character()) {
             game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
-            hud_.draw_cursor(*game_ui_, &s.character(), in.mouse_x, in.mouse_y);
+            // Beim Verkaufsangebot ist der Zeiger leer, bis die Rückfrage beantwortet ist.
+            hud_.draw_cursor(*game_ui_, trade_.window().offering() ? nullptr : &s.character(), in.mouse_x, in.mouse_y);
         }
         draw_overlay(in);
         const Clock tp;
@@ -1183,7 +1202,8 @@ bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
             if (t.compare(0, 4, "hud:") == 0) {
                 if (!session_ || !session_->loaded() || !session_->has_character()) return false;
                 const game::HeroCharacter& h = session_->character();
-                return hud::Hud::target(t.substr(4), us, h.hero_class(), h.level(), x, y);
+                return hud::MerchantWindow::target(t.substr(4), us, x, y) ||
+                       hud::Hud::target(t.substr(4), us, h.hero_class(), h.level(), x, y);
             }
             if (t.compare(0, 5, "hero:") == 0) {
                 flow::ScriptStep h;

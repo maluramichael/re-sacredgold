@@ -90,6 +90,9 @@ enum class Stride : uint8_t { Stand = 0, Walk = 1, Run = 2 };
 constexpr uint32_t kFollowCompanion = 0x4;
 constexpr uint32_t kFollowFighter = 0x100;
 constexpr uint32_t kFollowMask = kFollowCompanion | kFollowFighter;
+// Dienste im Flagwort +0x200 (Marken 23, 24, 25 von CreateNPC und SetNPCState, Fälle 0x482CE0, 0x482CC5, 0x482CD4
+// und 0x48BFB8, 0x48BF8E, 0x48BFA3).
+constexpr uint32_t kServiceSmith = 0x1000, kServiceTrader = 0x2000, kServiceMaster = 0x4000;
 
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Bedeutung geordnet, wenige hundert Stück.
 struct Creature {
@@ -102,6 +105,7 @@ struct Creature {
     bool hostile = false;
     uint32_t flags = 0;      // Flagwort +0x1F4 (Verhalten)
     bool flags_set = false;  // Flagwort schon festgelegt (Enter-Kreaturen ohne Marken bekommen es beim ersten Takt)
+    uint32_t services = 0;   // Dienste (kService..., +0x200); im Spielstand im Abschnitt TRAD (interact/trade.h)
     int32_t group = 0;
     bool dialog = false;  // hat einen Dialog (SetNPCState 09): steht still (docs/re/ai.md)
     // Erweiterung Paket interact: Name des Dialogs (09 von CreateNPC und SetNPCState, NPC_TalkTo), leer ohne;

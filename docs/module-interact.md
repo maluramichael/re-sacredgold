@@ -89,6 +89,10 @@ Offen: die Liste der Questgegenstände im Questbuch (`0x5D8280`) und ihr Fehler 
 - Sprachausgabe: offen. Die Namen der Sprachaufnahmen (`SOUND_FX_<Schlüssel>`) stehen nur in der Namenstabelle der Exe (`0x964870`, docs/module-audio.md); ohne diese Zuordnung spielt die Engine nichts. Das Fenster merkt sich die Namen (`DialogWindow::sounds`).
 - Sprechblasen: kein Datensatz zeigt Text über einem Kopf (übernommen: InfoPlayer 0 bis 3 gehen an die Meldungszeilen, "The info lines"); über den Köpfen stehen im Original nur die Dialogsymbole. Die Meldungen stehen als Zeilen oben im Bild (8 s, eigene Festlegung).
 
+## Händler
+
+`engine/interact/trade.cpp`. Eine friedliche Kreatur mit der Händlermarke (`Creature::services`, Bit `0x2000`) und ohne Dialog (`talk_of` leer) ist ein Händler (`is_trader`). Klick: hingehen wie beim Gespräch, dann Handel statt Dialogfenster. Das Sortiment (`TradeState`) bekommt als Händlerstufe die Kampfstufe der Kreatur; als Merkmal des Händlers dienen Typ und Zelle seines Zuhauses, damit er auch nach dem Neuanlegen seines Sektors derselbe bleibt (eigene Festlegung). Regeln in docs/module-rules.md, Fenster in docs/module-hud.md.
+
 ## Auslöser, Türen, Höhlen
 
 Übernommen (netscript.md "Base triggers", "Order traps"; movement.md "Which cells may be walked on"), Regeln im Kopf von `triggers.h`:
@@ -190,7 +194,7 @@ sacred.exe -res 1920x1080 -vsync 0 -mute -class 5 -no-logos -no-intro -script "a
 
 - Sprachausgabe der Dialoge (Namenstabelle der Exe), Bildnis im Fenster, Randbilder 21, 34, 55, Bilder der Dialogsymbole.
 - Flugbahn des Wurfs und Funkeln liegender Gegenstände; "alles aufheben".
-- Händler und Schmiede (Handelsfenster), Verstecke (`MachVersteck` 140) und Klickflächen (`MouseEvent` 94), Zeitgeber (56), Animationsmodus und Warteschlangen (88 bis 91), Dialoge zwischen zwei Kreaturen, Questbits der Kreaturen für Blockwähler 41, Regionen bei SetRgnDialog.
+- Schmiede (Fenster), Verstecke (`MachVersteck` 140) und Klickflächen (`MouseEvent` 94), Zeitgeber (56), Animationsmodus und Warteschlangen (88 bis 91), Dialoge zwischen zwei Kreaturen, Questbits der Kreaturen für Blockwähler 41, Regionen bei SetRgnDialog.
 - Speichern der Auslöser, geleerten Behälter, liegenden Gegenstände und des Questzustands (Meilenstein 13).
 - Im Mehrspieler öffnet Enter zuerst den Chat (Paket net); ein Dialogfenster schließt dort nur die Maus.
 - Türen werden von Kreaturen nicht geöffnet (docs/re/fight.md "Doors in the way": nur Türen, die ein Held bedient hat).

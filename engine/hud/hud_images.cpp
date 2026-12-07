@@ -41,6 +41,18 @@ const HudPiece kPieces[] = {
     {110, "GUI_main_01.TGA", 240, 0, 255, 15},     // kleines "+"
     {132, "GUI_main_01.TGA", 222, 151, 255, 183},  // Schließen (Statistik)
     {108, "GUI_main_01.TGA", 0, 126, 94, 168},     // Reiter
+    {57, "GUI_main_02.TGA", 218, 0, 255, 36},      // Ecke des Händlerfensters
+    // Bildnisse der Händler (96 x 128) und das Ersatzbild 900
+    {838, "GUI_portraitX02.TGA", 96, 128, 191, 255},
+    {900, "GUI_portraitX18.TGA", 96, 0, 191, 127},
+    {935, "GUI_portraitX27.TGA", 0, 0, 95, 127},
+    {981, "GUI_portraitX38.TGA", 0, 128, 95, 255},
+    {1026, "GUI_portraitX49.TGA", 96, 128, 191, 255},
+    {1059, "GUI_portraitX58.TGA", 0, 0, 95, 127},
+    {1621, "GUI_portrait_UW_X01.TGA", 96, 128, 191, 255},
+    {1659, "GUI_portrait_UW_X11.TGA", 96, 0, 191, 127},
+    {1666, "GUI_portrait_UW_X13.TGA", 0, 0, 95, 127},
+    {1684, "GUI_portrait_UW_X17.TGA", 0, 128, 95, 255},
     {175, "GUI_main_05.TGA", 195, 65, 226, 96},    // Gürtel: leere Flasche
     {176, "GUI_main_05.TGA", 129, 65, 160, 96},    // rot
     {177, "GUI_main_05.TGA", 129, 98, 160, 129},   // blau
@@ -269,6 +281,32 @@ int portrait_image(int hero_class) {
             return 1437;
         default:
             return 0;
+    }
+}
+
+int merchant_portrait(int creature_type) {
+    // Fälle von 0x4345C0 für die Typen, die in den Skripten die Händlermarke tragen; 900 ist der Rückfall.
+    switch (creature_type) {
+        case 87:
+            return 1059;
+        case 177:
+            return 1621;
+        case 227:
+            return 1666;
+        case 239:
+            return 1659;
+        case 242:
+            return 1684;
+        case 321:
+            return 981;
+        case 645:
+            return 838;
+        case 658:
+            return 935;
+        case 692:
+            return 1026;
+        default:
+            return 900;
     }
 }
 

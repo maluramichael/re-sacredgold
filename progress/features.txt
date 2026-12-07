@@ -50,7 +50,7 @@ Game | Script host places creatures and objects | flow_session_seraphim,flow_cla
 Game | Creatures walk and idle | flow_scene_actors
 Game | Creature AI and attacks | combat_creature_attacks,combat_hero_death
 Game | NPC dialogs | interact_dialog
-Game | Traders | -
+Game | Traders | trade_script_marks,trade_merchants_and_stock,trade_buy_and_sell,trade_save_keeps_stock
 Game | Blacksmith | -
 Game | Quest state (accepted quests, log, compass goal) | interact_dialog
 Game | Doors, chests and triggers | interact_chest,interact_door
@@ -83,7 +83,7 @@ Interface | Inventory window | hud_inventory_logic,hud_hero_template,hud_frame_f
 Interface | Character window | hud_hero_template,hud_frame_flow
 Interface | Quest book | -
 Interface | Maps (mini map, world map) | -
-Interface | Trade window | -
+Interface | Trade window | trade_window_flow
 Interface | Game mouse cursor | hud_images_table,hud_frame_flow
 
 Sound | Mixer and DirectSound output | audio_mixer

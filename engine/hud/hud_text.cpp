@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "game/hero_character.h"
+#include "game/trade.h"
 #include "gamedata/gamedata.h"
 #include "rules/balance.h"
 #include "rules/character.h"
@@ -50,13 +51,15 @@ uint32_t item_name_color(const game::InventoryItem& it) {
     return 0xffefefefu;
 }
 
-uint32_t item_shown_price(const GameData& gd, const game::InventoryItem& it, int charisma, int hero_level) {
+uint32_t item_shown_price(const GameData& gd, const game::InventoryItem& it, int charisma, int hero_level,
+                          int trading_level) {
     const rules::Balance b(gd.balance);
     const uint32_t base = rules::item_worth(b, it.values, it.category);
-    return rules::sell_price(b, base, 0, charisma, hero_level);
+    return rules::sell_price(b, base, trading_level, charisma, hero_level);
 }
 
-std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem& it, const game::HeroCharacter& hero) {
+std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem& it, const game::HeroCharacter& hero,
+                                  const uint32_t* price) {
     std::vector<TipLine> out;
     const ItemValues& v = it.values;
     const rules::RequirementInput who = hero.requirements();
@@ -65,9 +68,11 @@ std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem&
     if (rules::check_requirements(v, who) == rules::RequirementResult::WrongClass ||
         (it.category == rules::cat::Weapon && !rules::class_may_wield(who.hero_class, it.weapon_kind, it.type)))
         out.push_back({gd.texts.text_by_name("UI_ITEM_CANTUSE"), kRed});
-    out.push_back({label(res_text(gd, 1055),
-                         std::to_string(item_shown_price(gd, it, blk.attributes[rules::kCharisma], hero.level()))),
-                   kWhite});
+    const uint32_t shown =
+        price ? *price
+              : item_shown_price(gd, it, blk.attributes[rules::kCharisma], hero.level(),
+                                 game::shop_hero(hero, rules::Difficulty::Bronze).skill(rules::kSkillTrading));
+    out.push_back({label(res_text(gd, 1055), std::to_string(shown)), kWhite});
     // Schaden (1176) mit den Faktoren des Helden, Schutz (1177) als Summe der Widerstände.
     int lo = 0, hi = 0, prot = 0;
     for (int k = 0; k < 4; ++k) {
