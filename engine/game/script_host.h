@@ -51,6 +51,14 @@ struct MusicRequest {
     int control = -1;  // SetScriptSoundControle: 1 Skript hält den Ton, 0 gibt ihn zurück; -1: kein solcher Befehl
 };
 
+// Zeitgeber eines Skripts (SetTimer 56, 0x4982D0; Eintrag 0x4C Byte: Kennung, Zeit, Moment, Funktion).
+struct ScriptTimer {
+    int32_t id = 0;
+    int32_t minutes = 0;  // 38: Spielminuten
+    int64_t set_at = 0;   // gestellt in dieser Spielminute (clock.h game_minutes)
+    std::string function;
+};
+
 // Veränderlicher Zustand des Hosts für Spielstände (savegame.h): Zufall, Startposition, Zähler, Questlog,
 // SpawnValues je Sektor, MakeGroup-Regeln und der Zusammenhang der laufenden Funktion.
 struct HostSnapshot {
@@ -65,6 +73,7 @@ struct HostSnapshot {
     std::map<int, SpawnValues> spawn_values;
     std::vector<GroupRule> rules;
     MusicRequest music;  // letztes PlayMusic; der Ton liest es nach dem Laden nicht (flow/soundtrack.h)
+    std::vector<ScriptTimer> timers;
 };
 
 // Gegenstand, den ein Skript dem Helden direkt gibt (CreateObj mit 61 oder 62 ohne 8E). Die Exe erzeugt das Objekt
@@ -97,6 +106,14 @@ public:
     Origin origin() const { return origin_; }
     // Lage des Helden für "CPOS:hero" und die Füllungen (Stufe 1 bis zum Kampfpaket).
     void set_hero(const Hero* hero) { hero_ = hero; }
+    // Spielzeit der Sitzung in Sekunden, für den Moment der Zeitgeber.
+    void set_clock(const double* seconds) { clock_ = seconds; }
+
+    // Zeitgeber (0x416F00): der erste, dessen Zeit um ist. Nach seinem Lauf gehen alle mit seiner Kennung, auch ein
+    // von ihm selbst neu gestellter.
+    bool due_timer(int64_t now, ScriptTimer& out) const;
+    void remove_timers(int32_t id);
+    const std::vector<ScriptTimer>& timers() const { return timers_; }
     // Erweiterung Paket interact: Empfänger für Dialoge, Auslöser, Behälter und Quests (script_hooks.h).
     void set_hooks(ScriptHooks* hooks) { hooks_ = hooks; }
     ScriptHooks* hooks() const { return hooks_; }
@@ -157,6 +174,8 @@ private:
     void fill_sector(const script::Record& r);
     void set_npc_state(const script::Record& r);
     void make_group(const script::Record& r);
+    void set_timer(const script::Record& r);
+    void delete_timer(const script::Record& r);
     bool fill_cell(int sx, int sy, int& cx, int& cy);
 
     Population& pop_;
@@ -164,6 +183,8 @@ private:
     CreatureBrain& brain_;
     Terrain& terrain_;
     const Hero* hero_ = nullptr;
+    const double* clock_ = nullptr;
+    std::vector<ScriptTimer> timers_;
     ScriptHooks* hooks_ = nullptr;
     Origin origin_ = Origin::Start;
     int sx_ = -1, sy_ = -1;

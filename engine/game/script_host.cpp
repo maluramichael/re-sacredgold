@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <functional>
 
+#include "game/clock.h"
 #include "game/fill_packs.h"
 #include "game/sector_store.h"
 #include "game/terrain.h"
@@ -373,6 +374,12 @@ void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
         case 3:
             set_npc_state(r);
             break;
+        case 56:
+            set_timer(r);
+            break;
+        case 57:
+            delete_timer(r);
+            break;
         case 7: {  // EquipNPC: 01 Kreatur, 02 Gegenstand
             const Operand* n = r.find(0x01);
             const Operand* it = r.find(0x02);
@@ -472,6 +479,52 @@ void GameScriptHost::set_npc_state(const Record& r) {
         hire(*c, (b & 0x200) != 0);
     else if (b & 0x400)
         dismiss(*c);
+}
+
+void GameScriptHost::set_timer(const Record& r) {
+    // 0x4982D0: von 01, 0B und 38 gilt jeweils das letzte; ohne Namen, mit Kennung unter 0 oder Zeit bis 0 (ein
+    // Datensatz ohne 38) entsteht nichts. Ein Zeitgeber gleicher Kennung wird an seiner Stelle ersetzt (0x417710).
+    const Operand* name = r.find_last(0x01);
+    const Operand* id = r.find_last(0x0B);
+    const Operand* time = r.find_last(0x38);
+    if (!name || name->s.empty() || !id || id->v[0] < 0 || !time || time->v[0] <= 0) return;
+    ScriptTimer t;
+    t.id = id->v[0];
+    t.minutes = time->v[0];
+    t.set_at = clock_ ? game_minutes(*clock_) : 0;
+    t.function = name->s;
+    for (ScriptTimer& old : timers_)
+        if (old.id == t.id) {
+            old = std::move(t);
+            return;
+        }
+    timers_.push_back(std::move(t));
+}
+
+void GameScriptHost::delete_timer(const Record& r) {
+    // DelTimer (57, 0x4985E0, 0x4177E0): der erste mit der Kennung, der letzte rückt an seine Stelle.
+    const Operand* id = r.find_last(0x0B);
+    if (!id) return;
+    for (ScriptTimer& t : timers_)
+        if (t.id == id->v[0]) {
+            t = timers_.back();
+            timers_.pop_back();
+            return;
+        }
+}
+
+bool GameScriptHost::due_timer(int64_t now, ScriptTimer& out) const {
+    for (const ScriptTimer& t : timers_)
+        if (now - t.set_at >= t.minutes) {
+            out = t;
+            return true;
+        }
+    return false;
+}
+
+void GameScriptHost::remove_timers(int32_t id) {
+    timers_.erase(std::remove_if(timers_.begin(), timers_.end(), [id](const ScriptTimer& t) { return t.id == id; }),
+                  timers_.end());
 }
 
 void GameScriptHost::make_group(const Record& r) {
@@ -698,6 +751,7 @@ HostSnapshot GameScriptHost::snapshot() const {
     h.spawn_values = spawn_values_;
     h.rules = rules_;
     h.music = playing_;
+    h.timers = timers_;
     return h;
 }
 
@@ -715,6 +769,7 @@ void GameScriptHost::restore(HostSnapshot s) {
     spawn_values_ = std::move(s.spawn_values);
     rules_ = std::move(s.rules);
     playing_ = std::move(s.music);
+    timers_ = std::move(s.timers);
     music_.clear();
     movies_.clear();
     sounds_.clear();

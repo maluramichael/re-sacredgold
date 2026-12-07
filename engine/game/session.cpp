@@ -88,6 +88,7 @@ bool GameSession::load_step() {
             hc.exe_path_search = cfg_.exe_path_search;
             game_ = std::make_unique<Game>(terrain_, hc);
             host_->set_hero(&game_->hero());
+            host_->set_clock(&time_);
             interp_ = std::make_unique<script::Interpreter>(*tree_, *host_);
             interp_->set_step_limit(cfg_.step_limit);
             host_->begin(Origin::Start);
@@ -165,6 +166,28 @@ void GameSession::update(double dt) {
             ctx.creature = call.creature;
             interp_->run_function(call.function, ctx);
         }
+    }
+    run_timers();
+}
+
+void GameSession::run_timers() {
+    // Die Exe sieht die Zeitgeber an jeder vollendeten Minute der Uhr an (0x416F00), außer an der, mit der ein Tag
+    // endet (0x416FD3 kehrt vorher zurück).
+    const int64_t now = game_minutes(time_);
+    if (now == timer_minute_) return;
+    timer_minute_ = now;
+    if ((kNewClockMinutes + now) % kMinutesPerDay == 0) return;
+    ScriptTimer t;
+    while (host_->due_timer(now, t)) {
+        // Die Funktion läuft nicht, wenn ihre Quest erledigt ist (0x417151); der Zeitgeber geht trotzdem.
+        const script::Vectoren& v = tree_->vectoren();
+        const int f = v.find_function(interp_->expand(t.function));
+        const int32_t quest = f > 0 ? v.functions[size_t(f)].quest : -1;
+        if (f > 0 && !(quest >= 0 && (interp_->quest_flags(quest) & script::kQuestFinished))) {
+            host_->begin(Origin::Script);
+            interp_->run_function(f);
+        }
+        host_->remove_timers(t.id);
     }
 }
 

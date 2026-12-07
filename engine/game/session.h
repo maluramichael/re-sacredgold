@@ -16,6 +16,7 @@
 
 #include "game/actor_ai.h"
 #include "game/actors.h"
+#include "game/clock.h"
 #include "game/combat.h"
 #include "game/game.h"
 #include "game/script_host.h"
@@ -113,7 +114,10 @@ public:
     const script::ScriptTree& tree() const { return *tree_; }
     double time() const { return time_; }
     // Spielstand laden (game/savegame.h): setzt die Spielzeit.
-    void restore_time(double t) { time_ = t; }
+    void restore_time(double t) {
+        time_ = t;
+        timer_minute_ = game_minutes(t);
+    }
     // Der Held mit Werten, Inventar und Ausrüstung (hero_character.h, Paket hud), ab Ladeschritt 1.
     HeroCharacter& character() { return *character_; }
     const HeroCharacter& character() const { return *character_; }
@@ -147,6 +151,8 @@ private:
     size_t start_creatures_ = 0, start_objects_ = 0;
     size_t sectors_total_ = 0;
     double time_ = 0;
+    int64_t timer_minute_ = 0;  // zuletzt geprüfte Spielminute der Zeitgeber
+    void run_timers();
     ScriptHooks* hooks_ = nullptr;
 };
 

@@ -29,6 +29,7 @@ constexpr uint32_t kTagMusic = save_tag('M', 'U', 'S', 'I');  // seit Karte 3475
 constexpr uint32_t kTagWalk = save_tag('W', 'A', 'L', 'K');
 // Todes- und Sichtfunktionen der Kreaturen (Karte 3592). Fehlt er, gelten die der frisch geladenen Sitzung.
 constexpr uint32_t kTagFunctions = save_tag('C', 'F', 'U', 'N');
+constexpr uint32_t kTagTimers = save_tag('T', 'M', 'R', 'S');  // Zeitgeber der Skripte, seit Karte 3612
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 
 constexpr size_t kNameLimit = 256;
@@ -919,6 +920,7 @@ struct Staged {
     std::vector<ScriptWalk> script_walks;
     bool has_functions = false;
     std::vector<CreatureFunctions> functions;
+    std::vector<ScriptTimer> timers;
 };
 
 void append_section(SaveWriter& out, uint32_t tag, const SaveWriter& body) {
@@ -969,6 +971,15 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
         st.has_music = true;
         st.music.name = r.str();
         st.music.id = r.u32();
+    } else if (tag == kTagTimers) {
+        const size_t n = r.count(4 + 4 + 8 + 4);
+        st.timers.resize(n);
+        for (ScriptTimer& t : st.timers) {
+            t.id = r.i32();
+            t.minutes = r.i32();
+            t.set_at = r.i64();
+            t.function = r.str();
+        }
     } else if (tag == kTagWalk) {
         st.has_walk = true;
         read_walk(r, st.walk, st.script_walks);
@@ -981,7 +992,8 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
 
 bool is_core_tag(uint32_t t) {
     return t == kTagTime || t == kTagHero || t == kTagChar || t == kTagPop || t == kTagCombat || t == kTagScript ||
-           t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk || t == kTagFunctions;
+           t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
+           t == kTagFunctions || t == kTagTimers;
 }
 
 void apply(GameSession& s, Staged& st) {
@@ -1054,6 +1066,7 @@ void apply(GameSession& s, Staged& st) {
     s.interpreter().restore(std::move(st.script));
     // Ältere Stände kennen ihre Musik nicht: dann gilt die, die Startskript und Sektoren beim Laden verlangt haben.
     st.host.music = st.has_music ? st.music : s.host().music();
+    st.host.timers = std::move(st.timers);  // ältere Stände haben keine
     s.host().restore(std::move(st.host));
     s.brain().restore(st.brain);
     s.sectors().restore(st.runner);
@@ -1186,6 +1199,18 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         write_runner(w, s.sectors().snapshot());
         append_section(out, kTagRunner, w);
+    }
+    {
+        SaveWriter w;
+        const std::vector<ScriptTimer>& timers = s.host().timers();
+        w.count(timers.size());
+        for (const ScriptTimer& t : timers) {
+            w.i32(t.id);
+            w.i32(t.minutes);
+            w.i64(t.set_at);
+            w.str(t.function);
+        }
+        append_section(out, kTagTimers, w);
     }
     for (const SaveSection& e : extra) {
         if (is_core_tag(e.tag) || e.tag == kTagCrc) bad("Kennung eines Zusatzabschnitts gehört dem Kern");

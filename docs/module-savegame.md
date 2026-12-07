@@ -53,6 +53,7 @@ Danach Abschnitte: Kennung `u32` (vier Buchstaben), Länge `u32`, Nutzlast. Unbe
 | `BRAN` | `CreatureBrain`: Zufallszustand und die beiden Takte |
 | `WALK` | Gang des Helden (Stelle auf dem Weg, Ziel, erneute Suche, gehaltene Taste) und je Kreatur mit `NPC_Goto` Ebene und erneute Suche. Kein Pflichtabschnitt (ältere Stände: der gespeicherte Weg läuft ohne erneute Suche weiter) |
 | `CFUN` | je Kreatur mit Funktion: Kennung, Todesfunktion, Sichtfunktion (str), Sicht steht aus (Karte 3592). Kein Pflichtabschnitt: ältere Stände nehmen die Funktionen derselben Kreatur der frisch geladenen Sitzung (Kennung, Typ, Name, Herkunft). Was in so einem Stand schon tot ist, hat seine Funktion nie ausgeführt: waren Räuber getötet, bleibt Quest 9 dort offen. Ob eine Kreatur tot ist, folgt aus `COMB` |
+| `TMRS` | Zeitgeber der Skripte (`SetTimer`, Karte 3612): Anzahl, je Kennung (i32), Zeit in Spielminuten (i32), gestellt in Spielminute (i64), Funktion (str). Kein Pflichtabschnitt: ältere Stände haben keine. Zeitgeber aus Spielständen des Originals werden nicht gelesen |
 | `SECT` | `SectorRunner`: Mittelsektor, betretene, ausstehende und initialisierte Sektoren (y * 100 + x) |
 | `MUSI` | letztes `PlayMusic` (`GameScriptHost::music`): Name (str), Kennung (u32); leer: keine. Kein Pflichtabschnitt. Der Ton liest ihn nicht mehr: das Original speichert keinen Tonzustand und setzt den Tonmanager beim Laden zurück (`0x61B89C`, `module-audio.md` "Gebietsmusik") |
 

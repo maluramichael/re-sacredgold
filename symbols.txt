@@ -138,3 +138,6 @@ World_BuildingFloor 0x635440 f
 World_BuildingAt 0x6354D0 f
 World_FloorWalkable 0x636890 f
 World_CellWalkable 0x636C10 f
+NetScript_SetTimer 0x4982D0 f
+Calendar_AddTimer 0x417710 f
+Calendar_Advance 0x416F00 f

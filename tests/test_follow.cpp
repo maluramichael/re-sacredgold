@@ -120,6 +120,41 @@ SACRED_TEST_DATA(follow_wilbur) {
     check(!loaded.creature(kWilbur).follows(), "39 entlässt ihn");
 }
 
+// Karte 3612: SetTimer an Quest 45. Das erste Gespräch mit Wilbur stellt nur den Zeitgeber, nach 2 Spielminuten
+// (5 s) läuft Cutscene1 mit dem Film des zweiten Akts; der Zeitgeber steht im Spielstand.
+SACRED_TEST_DATA(follow_timer_cutscene) {
+    Camp c(game_dir);
+    c.s->interpreter().trigger_quest(45);
+    c.s->interpreter().set_var("Cutscene", 2);
+    c.call("Dialog:DlgWillbur45");
+    c.s->interpreter().set_var("Cutscene", 2);
+    c.call("Dialog:DlgWillbur45");  // gleiche Kennung: ersetzt, nicht verdoppelt
+    const std::vector<game::ScriptTimer>& t = c.s->host().timers();
+    check(t.size() == 1 && t[0].id == 550 && t[0].minutes == 2 && t[0].function == "Cutscene1", "Zeitgeber 550");
+
+    const std::vector<uint8_t> data = game::save_session(*c.s);
+    Camp loaded(game_dir);
+    std::string error;
+    check(game::load_session_state(*loaded.s, ByteView(data.data(), data.size()), &error), error);
+    check(loaded.s->host().timers().size() == 1, "steht im Spielstand");
+    loaded.s->host().take_movies();
+    loaded.run(4.8);
+    check(loaded.s->host().timers().size() == 1, "noch nicht fällig");
+    loaded.run(0.4);
+    check(loaded.s->host().timers().empty(), "gelaufen und entfernt");
+    int32_t bits = 0;
+    check(loaded.s->interpreter().get_var("45", bits) && (bits & (1 << 5)), "Cutscene1 setzt Bit 5");
+    const std::vector<int> films = loaded.s->host().take_movies();
+    // Davor kann der Film des ersten Akts (3) aus der Begrüßung der frischen Sitzung stehen.
+    check(!films.empty() && films.back() == 4, "Film des zweiten Akts");
+
+    // AttackHero45 stellt den Zeitgeber 45, Wilburs Tod nimmt ihn weg (DelTimer).
+    loaded.call("AttackHero45");
+    check(loaded.s->host().timers().size() == 1 && loaded.s->host().timers()[0].id == 45, "Zeitgeber 45");
+    loaded.call("WillbursTot45");
+    check(loaded.s->host().timers().empty(), "DelTimer");
+}
+
 // Karte 3611: Baron DeMordrey entsteht im Startskript auf Stockwerk 0, seine Zelle ist am Boden Mauerwerk seines
 // Hauses. Wie beim Gehen gehört er auf Stockwerk 1 (0x5FCCB0), auch aus einem älteren Spielstand.
 SACRED_TEST_DATA(follow_demordrey_upstairs) {

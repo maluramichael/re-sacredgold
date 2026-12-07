@@ -281,6 +281,17 @@ Schutz: Schrittlimit je Lauf von außen (Standard 2 Millionen Datensätze, wegen
 
 Seraphim-Baum: das Startskript (16.386 Datensätze) setzt die Startzelle (3236, 2511, Ebene 1), erzeugt 464 Kreaturen und 2.005 Objekte, legt 687 Variablen, 1.434 DefPos-Einträge und 1.022 Dialogeinträge an, richtet Quest 1 ein und betritt sie; deren `QIS_OnEnter1` erzeugt Kreatur 679 an der DefPos-Stelle und schickt sie nach (3237, 2514), wie OpenSacred es beschreibt [D]. Alle 464 Positionen lösen auf. Danach werden in drei Bäumen (Seraphim, Underworld-Seraphim, NetScript) alle Quests eingerichtet und betreten und jeder Funktionsblock einmal ausgeführt: 429.879 Datensätze in 0,1 s, 59.246 Funktionen laufen bis zum Ende, **0 unbekannte Typen**, 0 offene IF. Je Baum gehen 53-56 % der ausgeführten Datensätze an `world_record`, 1-2 Läufe enden am Schrittlimit (ToBegin-Schleifen mit festen Antworten der Attrappe), 3-121 Aufrufe nennen eine Funktion, die es nicht gibt (OpenSacred kennt falsch geschriebene Namen, "Misspelt function names").
 
+## Zeitgeber (`SetTimer` 56, `DelTimer` 57)
+
+Karte 3612, selbst an der Exe gelesen; die Einordnung der Felder deckt sich mit OpenSacred `docs/re/netscript.md` "`SetTimer`'s minutes and the calendar".
+
+- `SetTimer` (`0x4982D0`) liest `01` Funktion, `0B` Kennung, `38` Zeit in Spielminuten; von jedem gilt das letzte. Kennung beginnt bei -1, Zeit bei 0, und ohne Namen, mit Kennung unter 0 oder Zeit bis 0 entsteht nichts (`0x49839A` bis `0x4983BB`). Anders als OpenSacred liest die Engine daraus, dass ein Datensatz ohne `38` keinen Zeitgeber stellt (die Zeit ist an `0x498315` mit 0 vorbelegt).
+- Gespeichert werden Kennung, Zeit, Moment und Funktion (`0x417710`, 0x4C Byte); gleiche Kennung wird an ihrer Stelle ersetzt. Der Moment ist `((((Jahr*12 + Monat)*30 + Tag)*24 + Stunde)*60 + Minute)` der Uhr.
+- Die Uhr (`0x416F00`) sieht die Liste an jeder vollendeten Minute an, außer an der, mit der ein Tag endet (`0x416FD3` kehrt vorher zurück). Der erste Eintrag, dessen Zeit um ist, läuft, wenn die Quest seiner Funktion nicht erledigt ist (Flag 2, `0x417151`); danach gehen alle Einträge seiner Kennung (`0x4171D5`) und die Suche beginnt von vorn.
+- `DelTimer` (`0x4985E0`) nimmt den ersten Eintrag der Kennung heraus, der letzte rückt nach.
+
+Umsetzung: `GameScriptHost` führt die Liste, `GameSession::run_timers` lässt sie laufen, die Minute kommt aus der Spielzeit der Sitzung (`game/clock.h`), der Spielstand hat den Abschnitt `TMRS`. Nicht umgesetzt: Kennungen ab `0x10000000`, die im Original eine Kreatur als Zusammenhang nennen (`0x41715F`). Belegt an den Daten (`follow_timer_cutscene`): das erste Gespräch mit dem sterbenden Wilbur stellt Zeitgeber 550 auf 2 Minuten, danach läuft `Cutscene1` mit dem Film des zweiten Akts.
+
 ## Funktionen der Kreaturen (05 und 60)
 
 Stand 07.12.2026, Karte 3592. Selbst an der GOG-Exe gelesen (capstone), den Weg dorthin zeigte OpenSacred `docs/re/netscript.md` "The deaths' functions" und `ai.md` "Dormant and awake".
