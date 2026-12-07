@@ -2,6 +2,7 @@ Model_InitGlowTexture 0x401239 l
 Model_Render 0x405C90 f
 Model_RenderLayered 0x406510 f
 Model_RenderLayeredKindTable 0x406FC0 l
+Icon_Draw 0x4090D0 f
 TypeManager_LoadTypes 0x4257A0 f
 Items_EffectTexture 0x4262D0 f
 Items_HasModelEffect 0x426450 f
@@ -10,6 +11,8 @@ Items_LoadPak 0x429190 f
 Items_ClientChanges 0x4293B0 f
 Items_ClientChanges2 0x429950 f
 TypeManager_LoadWeaponInfo 0x434100 f
+UI_HeroClassColor 0x43C250 f
+UI_HeroClassColorJumpTable 0x43C2AC l
 Object_DrawModelByType 0x44A8C0 f
 NetScript_WalkerDefault 0x4784B3 l
 NetScript_WalkerJumpTable 0x4784C0 l
@@ -24,6 +27,13 @@ Load_SavegameImage 0x61BB89 l
 World_PostRegionMusic 0x6263B0 f
 Sector_CellData 0x634C50 f
 Render_SetStateFlag 0x643430 f
+Sound_Reset 0x676E00 f
+Sound_ScriptControl 0x6791C0 f
+Sound_Event 0x67A7A0 f
+Sound_RequestTurn 0x691310 f
+cMSS_playMusic 0x694510 f
+Sound_AmbientLoop 0x696A90 f
+Sound_VolumeFactors 0x69AA80 f
 Movie_OpenStream 0x6A0D80 f
 Movie_PlayLoop 0x6A0EA0 f
 Movie_GetPlayer 0x6A1660 f
