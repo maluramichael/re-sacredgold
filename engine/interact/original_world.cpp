@@ -92,6 +92,13 @@ void apply_original_world(game::GameSession& s, Interaction& in, const OriginalS
         li.values = g.item.values;
         li.name_key = g.item.name_key;
         li.socketed = g.item.socketed;
+        // Was die Skripte der frischen Sitzung selbst hingelegt haben, liegt schon da.
+        bool there = false;
+        for (const GroundItem& have : in.ground_items())
+            for (const game::WorldObject& o : s.population().objects())
+                there = there || (o.id == have.object && have.scripted && have.item.type == li.type &&
+                                  o.cx == game::unit_to_cell(g.object.x) && o.cy == game::unit_to_cell(g.object.y));
+        if (there) continue;
         in.restore_ground_item(li, g.object.x, g.object.y, g.object.floor);
         ++ground;
     }

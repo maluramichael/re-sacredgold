@@ -88,6 +88,10 @@ enum class ActionKind : uint8_t { None, Talk, Use, PickUp };
 struct GroundItem {
     uint32_t object = 0;  // WorldObject in der Population (gezeichnet über das Modell des Typs)
     LootItem item;
+    // scripted: von einem Skript gelegt (CreateObj), mit Name 01, Funktion 41 beim Aufheben und 8E Questgegenstand.
+    bool scripted = false;
+    std::string name, take;
+    bool quest = false;
 };
 
 struct InteractStats {
@@ -206,6 +210,9 @@ public:
     void hook_play_sound(const std::string& name, const script::CallContext& ctx) override;
     void hook_quest_log(int32_t quest, int32_t kind, const std::string& text_key) override;
     void hook_quest_event(int32_t quest, script::QuestEvent ev) override;
+    void hook_object_placed(uint32_t object, const std::string& name, const std::string& function,
+                            bool quest_item) override;
+    void hook_remove_object(const std::string& name) override;
     bool hook_world_record(const script::Record& r, const script::CallContext& ctx) override;
     int hook_condition(const script::Operand& op, const script::CallContext& ctx) override;
 
@@ -224,6 +231,9 @@ private:
     bool open_container(game::WorldObject& o);
     bool toggle_door(game::WorldObject& o);
     bool pick_up(uint32_t object);
+    // Ein Objekt der Welt, das ein Gegenstand ist, als liegend führen (sonst nichts).
+    void adopt_item(game::WorldObject& o, const std::string& name, const std::string& function, bool quest_item);
+    LootItem plain_item(int32_t type);
     // Gegenstand eines Skripts an die Ablage, ohne Platz auf den Boden.
     void receive(const game::GivenItem& given);
     void drop_items(const std::vector<LootItem>& items, double from_x, double from_y);
@@ -265,6 +275,7 @@ private:
     std::set<std::string> emptied_;
     std::vector<GroundItem> ground_;
     std::unordered_map<uint32_t, size_t> ground_index_;
+    std::set<std::string> held_;  // Namen (klein) der aufgehobenen und erhaltenen Skriptgegenstände, Bedingung 3A
 
     // Handlung
     ActionKind action_ = ActionKind::None;

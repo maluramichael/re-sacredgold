@@ -141,6 +141,7 @@ void GameScriptHost::create_object(const script::ObjectSpawn& s, const CallConte
         g.x = s.position.world_point ? std::fabs(double(s.position.x)) : cell_center_units(s.position.x);
         g.y = s.position.world_point ? std::fabs(double(s.position.y)) : cell_center_units(s.position.y);
         g.floor = (std::max)(0, s.position.layer);
+        g.name = s.name;
         given_.push_back(g);
         ++stats_.objects_to_hero;
         return;
@@ -179,12 +180,14 @@ void GameScriptHost::create_object(const script::ObjectSpawn& s, const CallConte
     o.y = cell_center_units(o.cy);
     // Richtung nur über 0, sonst der Winkel des Typs (Items.pak +0x57, docs/02 §7.3, 0x485C10).
     o.heading = s.heading > 0 ? double(s.heading) : double(types_.get(o.type).angle);
-    pop_.add_object(std::move(o));
+    const uint32_t id = pop_.add_object(std::move(o)).id;
     ++stats_.objects;
+    if (hooks_) hooks_->hook_object_placed(id, s.name, s.contents, s.quest_item);
 }
 
 void GameScriptHost::remove_object(const std::string& name, const CallContext&) {
     stats_.removed += uint64_t(pop_.remove_named(name));
+    if (hooks_) hooks_->hook_remove_object(name);
 }
 
 void GameScriptHost::teleport(const std::string& who, const ScriptPosition& to, const CallContext&) {

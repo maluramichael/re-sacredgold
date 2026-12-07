@@ -34,6 +34,13 @@ public:
         (void)quest, (void)kind, (void)text_key;
     }
     virtual void hook_quest_event(int32_t quest, script::QuestEvent ev) { (void)quest, (void)ev; }
+    // CreateObj hat ein Objekt in die Welt gelegt (ohne 61/62 oder mit 8E): Name 01, Funktion 41, 8E.
+    virtual void hook_object_placed(uint32_t object, const std::string& name, const std::string& function,
+                                    bool quest_item) {
+        (void)object, (void)name, (void)function, (void)quest_item;
+    }
+    // DelNPC/DelOBJ nach Namen.
+    virtual void hook_remove_object(const std::string& name) { (void)name; }
     // Übrige Weltdatensätze; true, wenn der Empfänger den Datensatz mit Wirkung umgesetzt hat.
     virtual bool hook_world_record(const script::Record& r, const script::CallContext& ctx) {
         (void)r, (void)ctx;

@@ -7,12 +7,14 @@
 #include <cstdio>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "assets/vfs.h"
 #include "check.h"
 #include "game/path.h"
 #include "game/session.h"
 #include "hud/hero_item_sink.h"
+#include "interact/interact_save.h"
 #include "interact/interaction.h"
 #include "script/interpreter.h"
 
@@ -28,6 +30,14 @@ std::string fmt(const char* f, ...) {
     std::vsnprintf(buf, sizeof(buf), f, ap);
     va_end(ap);
     return buf;
+}
+
+// Beute am Boden ohne die Gegenstände, die Skripte selbst hingelegt haben (das Startskript legt zwei in die Welt).
+std::vector<interact::GroundItem> loot_on_ground(const interact::Interaction& in) {
+    std::vector<interact::GroundItem> out;
+    for (const interact::GroundItem& g : in.ground_items())
+        if (!g.scripted) out.push_back(g);
+    return out;
 }
 
 struct Play {
@@ -106,7 +116,7 @@ SACRED_TEST_DATA(interact_chest) {
         check(opened, fmt("Truhe geöffnet, Held bei (%d, %d)", h.cell_x(), h.cell_y()));
         const game::WorldObject* c2 = p.object_at(5201, 3434, 2695);
         check(c2 && c2->pose == 170 && p.in->container_emptied(*c2), "Deckel auf (Bewegung 170), Truhe geleert");
-        const auto& items = p.in->ground_items();
+        const std::vector<interact::GroundItem> items = loot_on_ground(*p.in);
         bool t5418 = false, t7907 = false;
         for (const interact::GroundItem& g : items) {
             t5418 |= g.item.type == 5418;
@@ -122,17 +132,17 @@ SACRED_TEST_DATA(interact_chest) {
               fmt("Inhalt: die Typen 5418 und 7907 liegen am Boden (%zu)", items.size()));
         check(!p.in->click_object(id), "zweiter Klick auf die geleerte Truhe tut nichts");
         // Aufheben per Klick.
-        while (!p.in->ground_items().empty()) {
-            const uint32_t gi = p.in->ground_items().front().object;
+        while (!loot_on_ground(*p.in).empty()) {
+            const uint32_t gi = loot_on_ground(*p.in).front().object;
             p.close_windows(4);  // Tipp der Truhe (Auslösefläche TT_Kiste)
-            const size_t before = p.in->ground_items().size();
+            const size_t before = loot_on_ground(*p.in).size();
             const bool ok = p.in->click_object(gi);
             std::printf("     Klick auf Gegenstand %u: %d, Held (%.0f, %.0f)\n", gi, ok, p.s->game().hero().x,
                         p.s->game().hero().y);
-            p.run_until(5, [&] { return p.in->ground_items().size() < before; });
-            if (p.in->ground_items().size() >= before) break;
+            p.run_until(5, [&] { return loot_on_ground(*p.in).size() < before; });
+            if (loot_on_ground(*p.in).size() >= before) break;
         }
-        check(p.in->bag().items().size() == 2 && p.in->ground_items().empty(),
+        check(p.in->bag().items().size() == 2 && loot_on_ground(*p.in).empty(),
               fmt("beide Gegenstände aufgehoben und in der Ablage (%zu)", p.in->bag().items().size()));
     }
     {
@@ -304,7 +314,7 @@ SACRED_TEST_DATA(interact_given_item) {
     check(p.s->interpreter().run_function("QIS_OnEnter22"), "QIS_OnEnter22 gibt es");
     p.step(0.2);
     const int n = letters(p.s->character().inventory());
-    check(n == 1 && p.in->ground_items().empty(), fmt("Brief im Rucksack: %d", n));
+    check(n == 1 && loot_on_ground(*p.in).empty(), fmt("Brief im Rucksack: %d", n));
 
     struct Full final : interact::ItemSink {
         bool take_item(const interact::LootItem&) override { return false; }
@@ -313,6 +323,45 @@ SACRED_TEST_DATA(interact_given_item) {
     p.in->set_sink(&full);
     p.s->interpreter().run_function("QIS_OnEnter22");
     p.step(0.2);
-    check(p.in->ground_items().size() == 1 && p.in->ground_items().front().item.type == 6100,
-          fmt("ohne Platz liegt er am Boden (%zu)", p.in->ground_items().size()));
+    const std::vector<interact::GroundItem> left = loot_on_ground(*p.in);
+    check(left.size() == 1 && left.front().item.type == 6100, fmt("ohne Platz liegt er am Boden (%zu)", left.size()));
+}
+
+// Karte 3607: was ein Skript mit CreateObj in die Welt legt, lässt sich aufheben. Die Rune nach Quest 44 trägt ihren
+// Namen (Bedingung 3A) und ihre Funktion 41; mit beidem entstehen die Tore zwischen Lager und Festung.
+SACRED_TEST_DATA(interact_script_item) {
+    const auto rune = [](const interact::Interaction& in) {
+        uint32_t id = 0;
+        for (const interact::GroundItem& g : in.ground_items())
+            if (g.item.type == 6023) id = g.object;
+        return id;
+    };
+    const auto gates = [](const game::GameSession& s) {
+        int n = 0;
+        for (const game::WorldObject& o : s.population().objects()) n += !o.gone && o.type == 802;
+        return n;
+    };
+    Play p(game_dir, 1);
+    p.close_windows(8);
+    check(p.s->interpreter().run_function("Init44"), "Init44 gibt es");
+    p.step(0.2);
+    check(rune(*p.in) != 0, "die Rune liegt");
+
+    const std::vector<uint8_t> lying = interact::save_game(*p.s, *p.in);
+    Play q(game_dir, 1);
+    std::string error;
+    check(interact::load_game(*q.s, *q.in, ByteView(lying.data(), lying.size()), &error), error);
+    check(rune(*q.in) != 0 && q.in->use_now(rune(*q.in)), "nach dem Laden aufheben");
+    check(rune(*q.in) == 0 && q.in->bag().items().size() == 1, "sie ist im Rucksack");
+
+    const std::vector<uint8_t> held = interact::save_game(*q.s, *q.in);
+    Play r(game_dir, 1);
+    check(interact::load_game(*r.s, *r.in, ByteView(held.data(), held.size()), &error), error);
+    const int before = gates(*r.s);
+    r.close_windows(8);
+    r.s->game().place_hero(game::CellPos{2873, 3165, 0});
+    r.step(0.3);
+    check(r.s->game().walk_to_cell(game::CellPos{2869, 3165, 0}), "über die Linie");
+    r.step(2.0);
+    check(gates(*r.s) == before + 2, fmt("zwei Tore (%d statt %d)", gates(*r.s), before + 2));
 }

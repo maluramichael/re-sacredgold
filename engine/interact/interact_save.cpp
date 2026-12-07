@@ -14,7 +14,9 @@ namespace sacred::interact {
 struct InteractionSaver {
     struct Stage {
         std::vector<GroundItem> ground;
-        std::vector<Vec3> tilts;  // Lage je Eintrag von ground, leer in Ständen ohne sie
+        std::vector<Vec3> tilts;    // Lage je Eintrag von ground, leer in Ständen ohne sie
+        bool has_scripted = false;  // dritter Anhang vorhanden
+        std::set<std::string> held;
         std::set<std::string> emptied;
         std::map<std::string, int> icons;
         std::map<int32_t, std::string> region_dialogs;
@@ -143,6 +145,15 @@ void InteractionSaver::write(game::SaveWriter& w, const Interaction& in) {
         w.count(g.item.socketed.size());
         for (const ItemValues& v : g.item.socketed) game::write_values(w, v);
     }
+    // Dritter Anhang (Karte 3607): Skriptgegenstände am Boden und die Namen beim Helden.
+    for (const GroundItem& g : in.ground_) {
+        w.boolean(g.scripted);
+        w.str(g.name);
+        w.str(g.take);
+        w.boolean(g.quest);
+    }
+    w.count(in.held_.size());
+    for (const std::string& k : in.held_) w.str(k);
 }
 
 InteractionSaver::Stage InteractionSaver::read(game::SaveReader& r) {
@@ -255,6 +266,17 @@ InteractionSaver::Stage InteractionSaver::read(game::SaveReader& r) {
             for (ItemValues& v : g.item.socketed) v = game::read_values(r);
         }
     }
+    if (r.remaining()) {
+        st.has_scripted = true;
+        for (GroundItem& g : st.ground) {
+            g.scripted = r.boolean();
+            g.name = r.str();
+            g.take = r.str();
+            g.quest = r.boolean();
+        }
+        const size_t n = r.count(4);
+        for (size_t i = 0; i < n; ++i) st.held.insert(r.str());
+    }
     return st;
 }
 
@@ -271,6 +293,10 @@ void InteractionSaver::apply(Interaction& in, Stage st) {
     in.ground_ = std::move(ground);
     in.ground_index_.clear();
     for (size_t i = 0; i < in.ground_.size(); ++i) in.ground_index_[in.ground_[i].object] = i;
+    in.held_ = std::move(st.held);
+    // Ältere Stände: was Skripte in die Welt gelegt haben, stand nur als Objekt da und wird jetzt liegend.
+    if (!st.has_scripted)
+        for (game::WorldObject& o : in.s_.population().objects()) in.adopt_item(o, o.name, o.contents, false);
     in.emptied_ = std::move(st.emptied);
     in.icons_ = std::move(st.icons);
     in.region_dialogs_ = std::move(st.region_dialogs);

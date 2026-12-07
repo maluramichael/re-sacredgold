@@ -77,6 +77,13 @@ size_t count_creatures(const game::GameSession& s, game::Origin origin, int32_t 
     return n;
 }
 
+// Am Boden ohne das, was die Skripte der frischen Sitzung selbst hingelegt haben.
+size_t loose(const interact::Interaction& in) {
+    size_t n = 0;
+    for (const interact::GroundItem& g : in.ground_items()) n += !g.scripted;
+    return n;
+}
+
 // Lebende Kreatur dieses Typs nahe der Zelle, nullptr ohne.
 const game::Creature* creature_near(const game::GameSession& s, int32_t type, int cx, int cy, int radius = 1) {
     for (const game::Creature& c : s.population().creatures())
@@ -96,14 +103,14 @@ SACRED_TEST_DATA(original_world_ground) {
     };
     {
         const Loaded l = load(vfs, game_dir, "GAME01.PAK");
-        if (l) check(l.in->ground_items().empty(), "am Spielbeginn liegt nichts");
+        if (l) check(loose(*l.in) == 0, "am Spielbeginn liegt nichts");
     }
     {
         // Truhe geöffnet, nichts aufgehoben: Flügel und Rune.
         const Loaded l = load(vfs, game_dir, "GAME00-boden.PAK");
         if (!l) return;
         const interact::GroundItem* wings = lies(l, 2149);
-        check(l.in->ground_items().size() == 2 && wings && lies(l, 5394), "Flügel und Rune am Boden");
+        check(loose(*l.in) == 2 && wings && lies(l, 5394), "Flügel und Rune am Boden");
         if (!wings) return;
         const uint32_t object = wings->object;
         hud::HeroItemSink sink(*l.s);
@@ -119,14 +126,14 @@ SACRED_TEST_DATA(original_world_ground) {
     const Loaded l = load(vfs, game_dir, "GAME00-gold.PAK");
     if (!l) return;
     const interact::GroundItem* pile = lies(l, 5132);
-    check(l.in->ground_items().size() == 3 && lies(l, 5171) && lies(l, 5394), "Trank, Rune und Gold");
+    check(loose(*l.in) == 3 && lies(l, 5171) && lies(l, 5394), "Trank, Rune und Gold");
     check(pile && pile->item.gold == 52, "52 Gold");
     if (!pile) return;
     // Im eigenen Format gespeichert und geladen bleibt es liegen.
     const std::vector<uint8_t> own = interact::save_game(*l.s, *l.in);
     std::string error;
     check(interact::load_game(*l.s, *l.in, ByteView(own.data(), own.size()), &error), "eigener Stand: " + error);
-    check(l.in->ground_items().size() == 3 && interact::save_game(*l.s, *l.in) == own, "Byte für Byte derselbe");
+    check(loose(*l.in) == 3 && interact::save_game(*l.s, *l.in) == own, "Byte für Byte derselbe");
 }
 
 SACRED_TEST_DATA(original_world_doors) {

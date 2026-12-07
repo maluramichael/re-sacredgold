@@ -9,6 +9,7 @@
 #include "game/start.h"
 #include "gamedata/gamedata.h"
 #include "interact/ground_pose.h"
+#include "rules/item_rules.h"
 #include "script/interpreter.h"
 #include "script/script_tree.h"
 #include "script/vectoren.h"
@@ -348,9 +349,21 @@ int Interaction::hook_condition(const Operand& op, const CallContext&) {
             if (slash != std::string::npos) want = want.substr(slash + 1);
             return lower(want) == lower(mine) ? 1 : 0;
         }
+        case 0x3A:
+            // Gegenstand dieses Namens beim Helden (0x4987B0); andere Kreaturen tragen hier nichts.
+            return lower(op.s) == "hero" && held_.count(lower(op.s2)) ? 1 : 0;
         default:
             return -1;
     }
+}
+
+void Interaction::hook_object_placed(uint32_t object_id, const std::string& name, const std::string& function,
+                                     bool quest_item) {
+    if (game::WorldObject* o = object(object_id)) adopt_item(*o, name, function, quest_item);
+}
+
+void Interaction::hook_remove_object(const std::string& name) {
+    held_.erase(lower(name));
 }
 
 void Interaction::set_object_state(const Record& r) {
@@ -763,10 +776,13 @@ bool Interaction::toggle_door(game::WorldObject& o) {
 bool Interaction::pick_up(uint32_t object_id) {
     auto it = ground_index_.find(object_id);
     if (it == ground_index_.end()) return false;
-    const LootItem item = ground_[it->second].item;
+    const GroundItem found = ground_[it->second];
+    const LootItem& item = found.item;
+    // Ein Questgegenstand (8E) geht in die Liste der Questgegenstände, nicht in den Rucksack (0x558080). Die Menge
+    // eines Goldhaufens aus einem Skript ist nicht gelesen, er bringt nichts.
     if (item.gold > 0) {
         sink_->take_gold(item.gold);
-    } else if (!sink_->take_item(item)) {
+    } else if (!found.quest && !is_gold_type(item.type) && !sink_->take_item(item)) {
         return false;
     }
     if (game::WorldObject* o = object(object_id)) o->gone = true;
@@ -775,17 +791,48 @@ bool Interaction::pick_up(uint32_t object_id) {
     ground_index_.clear();
     for (size_t i = 0; i < ground_.size(); ++i) ground_index_[ground_[i].object] = i;
     ++stats_.picked;
+    if (!found.name.empty()) held_.insert(lower(found.name));
+    if (!found.take.empty()) s_.interpreter().run_function(found.take);  // Take: (0x4A71F0)
     return true;
 }
 
-void Interaction::receive(const game::GivenItem& given) {
+LootItem Interaction::plain_item(int32_t type) {
     // Ein schlichter Gegenstand des Typs ohne gewürfelte Eigenschaften (eigene Festlegung).
     LootItem item;
-    item.type = uint32_t(given.type);
-    item.category = s_.types().get(given.type).category;
+    item.type = uint32_t(type);
+    item.category = s_.types().get(type).category;
     if (const WeaponRecord* w = s_.data().weapons.find(item.type)) item.values = w->values;
     item.values.type = item.type;
-    if (!sink_->take_item(item)) add_ground_item(item, given.x, given.y, given.floor, Vec3{});
+    return item;
+}
+
+void Interaction::receive(const game::GivenItem& given) {
+    const LootItem item = plain_item(given.type);
+    if (!sink_->take_item(item))
+        add_ground_item(item, given.x, given.y, given.floor, Vec3{});
+    else if (!given.name.empty())
+        held_.insert(lower(given.name));
+}
+
+void Interaction::adopt_item(game::WorldObject& o, const std::string& name, const std::string& function,
+                             bool quest_item) {
+    // Aufheben lässt sich, was ein Gegenstand ist; Wegweiser (erstes Wort Bit 22, 0x43F650) nicht.
+    const ItemTable& items = s_.data().items;
+    if (o.gone || o.type <= 0 || size_t(o.type) >= items.size() || ground_index_.count(o.id)) return;
+    const int c = s_.types().get(o.type).category;
+    const bool carried = (c >= rules::cat::Weapon && c <= 9) || c == rules::cat::Shield || c == 15 ||
+                         (c >= rules::cat::Book && c <= rules::cat::Upgrade) || c == rules::cat::Rune;
+    if (!carried || (items[size_t(o.type)].flags_word() & 0x400000u)) return;
+    o.lying = true;
+    GroundItem g;
+    g.object = o.id;
+    g.item = plain_item(o.type);
+    g.scripted = true;
+    g.name = name;
+    g.take = function;
+    g.quest = quest_item;
+    ground_index_[g.object] = ground_.size();
+    ground_.push_back(g);
 }
 
 bool Interaction::use_now(uint32_t object_id) {

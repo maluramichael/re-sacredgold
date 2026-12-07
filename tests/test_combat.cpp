@@ -529,7 +529,9 @@ SACRED_TEST_DATA(combat_experience_loot) {
         f.run(0.5);
         if (f.ch().health() < f.ch().max_health() / 2) f.run(40);  // erholen
     }
-    const std::vector<interact::GroundItem>& gi = f.in->ground_items();
+    std::vector<interact::GroundItem> gi;  // ohne die Gegenstände, die Skripte selbst hingelegt haben
+    for (const interact::GroundItem& g : f.in->ground_items())
+        if (!g.scripted) gi.push_back(g);
     int gold = 0, items = 0, near = 0;
     for (const interact::GroundItem& g : gi) {
         if (g.item.gold > 0)

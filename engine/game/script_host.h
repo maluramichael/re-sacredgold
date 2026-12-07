@@ -74,6 +74,7 @@ struct GivenItem {
     int32_t type = 0;
     double x = 0, y = 0;  // Stelle des Datensatzes
     int floor = 0;
+    std::string name;  // 01: Bedingung 3A fragt danach
 };
 
 struct HostStats {
