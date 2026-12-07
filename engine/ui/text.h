@@ -32,7 +32,7 @@ struct TextStyle {
     uint32_t outline = 0;          // != 0: Kontur in dieser Farbe
     float outline_width = 1.5f;    // virtuelle Pixel
     float letter_spacing = 1;      // zusätzlicher Vorschub je Buchstabe in virtuellen Pixeln
-    bool literal = false;          // "<" ist ein Zeichen, keine Farbmarke (Eingaben, "<empty>")
+    bool literal = false;          // "<...>" ist Text, keine Farbmarke (Namen der Spielstände, "<empty>")
 };
 
 enum class TextAlign : uint8_t { Left, Center, Right };

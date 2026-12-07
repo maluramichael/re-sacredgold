@@ -29,6 +29,7 @@ enum Background : int {
     kBgCharUw,       // GUI_UW_CHAR_01..12
     kBgOptionsSacred,  // GUI_OPTION_BACKGROUND00..23 (Zeile, Spalte)
     kBgOptionsUw,    // UW_OPTION_1_01..12
+    kBgSavesUw,      // UW_OPTION_01..12 (Fenster der Spielstände)
     kBgCount
 };
 

@@ -165,9 +165,25 @@ Start Game meldet `StartGame` mit der Datei (`hero_file`); die Sitzung baut den 
 ## Ladebildschirm
 
 - `PAK/loading0.bmp`, `loading1.bmp` (erstes Spiel), `PAK/LoadingUW00.bmp`, `LoadingUW01.bmp` (Addon): belegt 1024x768, 24 Bit (Test `ui_bmp_loading`, auch `loadgame.bmp`, `savegame.bmp`). Das Ladebild trägt seinen Schriftzug selbst (am Bild gesehen), die Engine schreibt keinen.
-- Welches Bild: belegt an der Exe (06.12.2026) und im Orakel (`docs/slice.md`). Beim Programmstart nach den Logos nimmt das Original den Einstellungsschlüssel `GFXSTARTUP`, beim neuen Spiel `GFXLOADING`; beide mit der Vorgabe `PAK\LOADING0.BMP` (Elfe mit Bogen, Logo, "Loading ..."), bei mehreren Einträgen zufällig einen (`0x81884B`, `0x818977`). `PAK\LOADGAME.BMP` (Medaillon) zeigt es nur beim Laden eines Spielstands (`0x61BB89`); die früheren Videos zeigten also das Laden eines Spielstands. Die Engine nimmt `loading0.bmp` als Vorgabe (`-loading 0`) unabhängig vom Feldzug; `-loading 1` und `2` zeigen die übrigen.
+- Welches Bild: belegt an der Exe (06.12.2026) und im Orakel (`docs/slice.md`). Beim Programmstart nach den Logos nimmt das Original den Einstellungsschlüssel `GFXSTARTUP`, beim neuen Spiel `GFXLOADING`; beide mit der Vorgabe `PAK\LOADING0.BMP` (Elfe mit Bogen, Logo, "Loading ..."), bei mehreren Einträgen zufällig einen (`0x81884B`, `0x818977`). `PAK\LOADGAME.BMP` (Medaillon) zeigt es nur beim Laden eines Spielstands aus dem laufenden Spiel (`0x61BB89`; Orakel `saves-run/s10`), dort ohne Schrittnamen mit einem durchlaufenden Balken (Füllungen 106 bis 658 Pixel). Beim Laden aus dem Hauptmenü zeigt es dagegen `loading0.bmp` mit den Schritten "Mixloader", "Initgame" und "Loading savegame" bei Füllungen von 44, 67 und 751 Pixeln, also rund 3, 6 und 94,9 Prozent (`saves-run/s16`, `s7-live/loading-*`); die früheren Videos zeigten also das Laden aus dem Spiel. Die Engine nimmt `loading0.bmp` als Vorgabe (`-loading 0`) unabhängig vom Feldzug; `-loading 1` und `2` zeigen die übrigen.
 - Balken und Schrittname (`ui/loading_bar.h`), belegt an `dxDriver7_drawLoadingScreen` (`0x6468A0`, GDI): bei (105, 700), 813 x 35, links der gefüllte Teil aus RT_BITMAP 113 der Exe (rot), rechts RT_BITMAP 112 (leer); gefüllte Breite 23 - ftol(Prozent * -7,67), also 23 bis 790 Pixel. Text mit DrawTextA zentriert in (105, 700, 919, 735), Times New Roman, lfHeight 20, Gewicht 400, erst schwarz um (2, 2) versetzt, dann in R 248, G 232, B 165. Die Engine liest die beiden Bilder aus `Sacred.exe` als Daten (`assets/pe_resource.h`) und zeichnet den Text mit denselben GDI-Aufrufen. Schritte beim Programmstart (`0x816E4F` bis `0x8170E2`): leer 0, TypeManager 30, TextureLoader 50, still TextureManager 60, Fonts 70, Balancing 80, Ready 100 (Zustand `startup` im Ablauf). Gegen das Orakel: außerhalb des Schriftzugs 0 abweichende Pixel (`ui_startup_loading_vs_oracle`); den Schriftzug zeichnet Wine mit einer Ersatzschrift, dieser Vergleich wartet auf XP-Testrechner.
 - Ränder breiter Schirme wie bei den Menüs (unscharfes Abbild).
+
+## Spielstände und Menü im Spiel
+
+`engine/ui/saves_screen.cpp`. Aufbau nach OpenSacred menus.md ("The saves' window", "The menu over a game (Esc)"), am 06.12.2026 gegen Bilder des Originals 2.28 bei 1024x768 gemessen (Orakel `saves-run`, `s7-live`) und an den genannten Stellen selbst in der Exe gelesen. Vergleichspaare unter `~/.claude/screenshots/re-sacredgold/3414`.
+
+- Hintergrund des Fensters: `UW_option_01..12.tga` (Namen ab `0x9E4784`), nicht die Kacheln der Optionen (`UW_option_1_*`).
+- Immer drei Zeilen. Eine Zeile ohne Spielstand zeigt dreimal `UI_SAVE_EMPTY` ("<empty>") und ein graues Bild: das Original füllt es mit `0x5555` in A4R4G4B4 (`0x71DF61`), in der Engine `0x55555555`. Die Textausgabe liest dort `<` nicht als Farbmarke (`TextStyle::literal`). Im Spiel rollt die Liste höchstens bis Länge minus 2, im Hauptmenü bis Länge minus 3.
+- Felder: linkes Ende links vor x 264, Mitte 384 breit, rechtes Ende dahinter, so breit wie die Mitte (`0x7382F0`); sichtbar von x 236 bis 677. Schrift 1 ab (269, Feld + 19).
+- Namensfeld (`0x71E1AA`, Druck `0x71DBE9`, Rollen `0x71E59A`): nur die Namensfelder der Listenzeilen im Spiel nehmen Eingaben. Jede nicht gewählte Zeile zeigt ihren Namen oder den Platzhalter. Das Feld der gewählten behält seinen Inhalt, bis man in eine Zeile drückt oder rollt: beim ersten Öffnen einer Sitzung ist es leer, auch über einem Spielstand, beim nächsten steht das Getippte noch darin. Enter speichert, wenn das Feld vom Namen der Zeile abweicht, sonst lädt es (`0x71CE0B`).
+- Der Platzhalter wird nicht Teil des Namens (Vorgabe der Karte 3481). Offen: OpenSacred liest, ein nie betippter neuer Spielstand heiße wie der Platzhalter; im Speicherpfad `0x71CFF1` wird der Feldtext unverändert genommen, was danach damit geschieht, ist nicht gelesen.
+- Datumszeile: `"%s %s - %s %02d:%02d"` mit `UI_DATE_DATE`, Datum in der kurzen Form des Rechners, `UI_DATE_TIME` und Uhrzeit (`0x71E814`, Format ab `0x9E490C`).
+- Vorschaubild: das letzte Spielbild ohne Menü darüber (`flow/save_store.h`, `SavePicture`), samt Oberfläche, höchstens eine Sekunde alt. Das Original nimmt es, wenn das Menü aufgeht.
+- Menü im Spiel: Fenster (380, 284) 264 x 200, die Welt scheint darin mit 0,57 der Helligkeit durch (`0x6E000000`), außerhalb bleibt sie unverändert. Einträge flach in (230, 215, 173) mit dunklem Schatten, unter der Maus (249, 249, 249).
+- Abfragen (`cUI_BusyDlg`): Schirm und Kasten (288, 288) 448 x 192 je `0xAF000000` (`0x722585`, `0x7229E0`; gemessen bleiben außen 0,28 bis 0,31), Frage in Schrift 1 mit der Grundlinie 373, Knöpfe 76 x 37 ab (384, 424) und (564, 424) (`0x7208F0`: erster ab x + 64, zweiter endet bei x + w - 64, Zeile y + h - 24).
+
+Offen: das Fenster "Export" (`s12-export`) ist nicht gebaut, der Eintrag steht ohne Wirkung im Menü; die Dateien heißen `GAMEnn.RSG` (eigenes Format); während des Speicherns zeigt das Original `PAK\SAVEGAME.BMP`.
 
 ## Optionen und Einstellungsdatei
 
@@ -211,7 +227,8 @@ Maus und Tastatur (Pfeile, Eingabe, Esc). `-hover` hält die Maus auf einem virt
 | `ui_settings_file` | schreiben und lesen, kaputte Werte, Datei, fehlende Datei |
 | `ui_water` | Projektion (Zeilen 619 und 499), Scheibe, Ausbreitung, Abklingen, Tropfenhäufigkeit |
 | `ui_figures` | Projektion und Umkehrung, Reihenfolge der Klassen, Füße unter den Fenstern, Fußpunkte des ersten Spiels, Texte, Modelle und Vorlagen je Klasse |
-| `ui_background_tiles` | alle 72 Kacheln der sechs Hintergründe, `GUI_OPTION1` Satz 332 Format 6, Kachel 347 durchscheinend und nach der Korrektur deckend |
+| `ui_background_tiles` | alle 84 Kacheln der sieben Hintergründe, `GUI_OPTION1` Satz 332 Format 6, Kachel 347 durchscheinend und nach der Korrektur deckend |
+| `ui_saves_window` | drei Zeilen, Namensfeld über Öffnen, Druck und neue Sitzung, Platzhalter nie im Namen, Enter, Rollen, Menüansicht ohne Spielstand |
 
 ## Bilder
 

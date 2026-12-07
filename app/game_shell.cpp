@@ -115,6 +115,7 @@ private:
     int esc_sub_ = 0;  // Menü im Spiel: 0 das Menü, 1 Optionen, 2 Fenster der Spielstände
     SavePlay saves_;  // Spielstände (save_play.h)
     void begin_load(int slot);
+    bool load_from_game_ = false;  // der laufende Ladevorgang eines Spielstands kam aus dem Spiel, nicht aus dem Menü
     void frame_loading();
     void frame_startup();
     void frame_game(const UiInput& in, double dt);
@@ -492,7 +493,8 @@ void GameShell::begin_load(int slot) {
     game::HeroChoice hc;
     if (!saves_.begin_load(slot, &hc)) return;
     esc_sub_ = 0;
-    if (flow_.state() == State::GameMenu || flow_.state() == State::Playing) flow_.main_menu();
+    load_from_game_ = flow_.state() == State::GameMenu || flow_.state() == State::Playing;
+    if (load_from_game_) flow_.main_menu();
     flow_.start_game(hc);
 }
 
@@ -606,9 +608,22 @@ void GameShell::frame_loading() {
     int step = 0;
     for (int k = 0; k < 8; ++k)
         if (p * 100.0f + 0.001f >= kLoadSteps[k].percent) step = k;
-    fe_->set_loading_step(kLoadSteps[step].name);
-    p = kLoadSteps[step].percent / 100.0f;
-    fe_->set_loading_progress(p);
+    const char* step_name = kLoadSteps[step].name;
+    float shown = kLoadSteps[step].percent / 100.0f;
+    // Spielstand (Orakel saves-run, s10 und s16): aus dem Spiel ein Balken ohne Schrittnamen, der durchläuft; aus dem
+    // Hauptmenü die Schritte Mixloader, Initgame und "Loading savegame" bei 3, 6 und 94,9 Prozent (Füllungen 44, 67
+    // und 751 Pixel).
+    if (saves_.pending()) {
+        if (load_from_game_) {
+            step_name = "";
+            shown = p;
+        } else {
+            step_name = p < 0.30f ? "Mixloader" : (p < 0.90f ? "Initgame" : "Loading savegame");
+            shown = p < 0.30f ? 0.03f : (p < 0.90f ? 0.06f : 0.949f);
+        }
+    }
+    fe_->set_loading_step(step_name);
+    fe_->set_loading_progress(shown);
     Image capture;
     if (r_->begin_frame(0xff000000u)) {
         fe_->frame(r_.get(), r_->width(), r_->height(), UiInput());  // keine Eingabe: Laden läuft durch
@@ -970,7 +985,9 @@ void GameShell::handle_requests() {
             cfg.hero = rq.hero;
             cfg.exe_path_search = original_;  // Original-Modus: Wegsuche der Exe (S8)
             if (saves_.pending()) cfg.seed = saves_.pending_seed();
-            fe_->set_loading_image(saves_.pending() ? 2 : 0);  // loadgame.bmp nur beim Laden (0x61BB89)
+            // loadgame.bmp nur beim Laden aus dem Spiel (0x61BB89); aus dem Hauptmenü zeigt das Original loading0.bmp.
+            fe_->set_loading_image(saves_.pending() && load_from_game_ ? 2 : 0);
+            fe_->new_game_session();
             session_ = std::make_unique<game::GameSession>(vfs_, cfg);
             interact_ = std::make_unique<interact::Interaction>(*session_);  // vor dem Laden: sieht das Startskript
             item_sink_ = std::make_unique<hud::HeroItemSink>(*session_);

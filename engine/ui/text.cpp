@@ -254,7 +254,7 @@ std::vector<TextLine> TextPainter::wrap(const std::string& utf8, const TextStyle
     };
     for (size_t i = 0; i < utf8.size();) {
         const char c = utf8[i];
-        if (c == '<') {
+        if (c == '<' && !st.literal) {
             add_word();
             pending = parse_tag(utf8, i);
             continue;

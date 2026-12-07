@@ -26,6 +26,7 @@ std::vector<std::string> background_tiles(int which) {
         case kBgCharSacred: std::snprintf(buf, sizeof(buf), "GUI_CHAR_%02d.TGA", i + 1); break;
         case kBgCharUw: std::snprintf(buf, sizeof(buf), "GUI_UW_CHAR_%02d.TGA", i + 1); break;
         case kBgOptionsSacred: std::snprintf(buf, sizeof(buf), "GUI_OPTION_BACKGROUND%d%d.TGA", i / 4, i % 4); break;
+        case kBgSavesUw: std::snprintf(buf, sizeof(buf), "UW_OPTION_%02d.TGA", i + 1); break;
         default: std::snprintf(buf, sizeof(buf), "UW_OPTION_1_%02d.TGA", i + 1); break;
         }
         out.push_back(buf);

@@ -142,6 +142,15 @@ public:
     void open_saves(bool in_game);
     void set_saves(std::vector<SaveInfo> saves);
     bool saves_in_game() const { return saves_in_game_; }
+    // Neue Spielsitzung: die Namensfelder des Fensters beginnen leer (das Original legt das Fenster neu an).
+    void new_game_session();
+    // Inhalt des Namensfelds der Zeile 1..3 im Spiel (für Tests).
+    const std::string& save_name_field(int row) const { return save_edit_[row >= 1 && row <= 3 ? row : 0]; }
+    // Gruppe des Fensters: 0 Schnellspeicher, 1..3 Zeile der Liste (für Tests und Testskripte).
+    static RectF saves_group_rect(int g) {
+        return g <= 0 ? RectF{48, 48, 672, 128} : RectF{48, g == 1 ? 304.0f : (g == 2 ? 439.0f : 575.0f), 672, 112};
+    }
+    static RectF saves_save_rect() { return RectF{820, 352, 92, 32}; }
     // Menü im Spiel (Esc, menus.md "The menu over a game"): Fenster (380, 284) 264 x 200 mit fünf Zeilen; save_enabled
     // false: "Spiel speichern" rot. Zeichnet über die Welt; Wahl kommt als Ereignis (EscOptions, EscSave, EscContinue,
     // ToMainMenu nach der Abfrage).
@@ -197,8 +206,10 @@ public:
     static RectF options_ok_rect() { return RectF{804, 644, 95, 37}; }
     static RectF options_cancel_rect() { return RectF{604, 644, 95, 37}; }
     static RectF credits_cancel_rect() { return RectF{844, 704, 76, 37}; }
-    static RectF quit_ok_rect() { return RectF{352, 437, 95, 37}; }
-    static RectF quit_cancel_rect() { return RectF{577, 437, 95, 37}; }
+    // Abfrage (0x7208F0, Art 3): erster Knopf ab x + 64 des Fensters (320, 320) 384 x 128, zweiter endet bei x + w - 64,
+    // Zeile y + h - 24; Breite 76 und Höhe 37 aus dem Mittelstück 281. Mitten (422, 442) und (602, 442).
+    static RectF quit_ok_rect() { return RectF{384, 424, 76, 37}; }
+    static RectF quit_cancel_rect() { return RectF{564, 424, 76, 37}; }
     // Optionen: Steuerelemente (für Tests).
     static RectF options_resolution_bar() { return RectF{300, 66, 110, 37}; }
     static RectF options_mode_bar() { return RectF{300, 106, 110, 37}; }
@@ -335,10 +346,9 @@ private:
     bool saves_in_game_ = false;
     int saves_sel_ = 1;          // 0 Schnellspeicher, 1..3 Zeile der Liste (auf dem Schirm)
     int saves_scroll_ = 0;       // erste sichtbare Zeile der Liste
-    std::string save_edit_;      // Name im Feld der gewählten Zeile
-    bool save_edit_dirty_ = false;
+    std::string save_edit_[4];   // Namensfelder der Zeilen 1..3 im Spiel (0 unbenutzt)
+    bool save_edit_refresh_ = false;  // Druck oder Rollen: die gewählte Zeile holt ihren Namen neu
     std::map<int, TextureId> save_pics_;
-    std::vector<float> esc_glow_;
     void frame_options_display(Ui& ui);
     // Abspann
     struct CreditLine {

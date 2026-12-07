@@ -13,7 +13,8 @@
 namespace sacred {
 namespace {
 
-// Datum und Zeit wie die Liste der Spielstände (menus.md: UI_DATE_DATE, Datum des Rechners, " - ", UI_DATE_TIME, hh:mm).
+// Datum und Zeit wie die Liste der Spielstände: "%s %s - %s %02d:%02d" mit UI_DATE_DATE, Datum des Rechners,
+// UI_DATE_TIME und Uhrzeit (0x71E814, Formatzeichenkette ab 0x9E490C).
 std::string date_line(int64_t t, const std::string& date_label, const std::string& time_label) {
     const time_t tt = time_t(t);
     tm lt = {};
@@ -26,7 +27,7 @@ std::string date_line(int64_t t, const std::string& date_label, const std::strin
     GetDateFormatA(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, nullptr, d, int(sizeof(d)));
     char hm[16];
     std::snprintf(hm, sizeof(hm), "%02d:%02d", lt.tm_hour, lt.tm_min);
-    return date_label + d + " - " + time_label + hm;
+    return date_label + " " + d + " - " + time_label + " " + hm;
 }
 
 }  // namespace
@@ -59,7 +60,7 @@ void SavePlay::save(int slot, const std::string& name, const game::GameSession* 
     }
     SaveFileData d;
     d.slot = slot;
-    d.name = name.empty() ? "QUICKSAVE" : name;
+    d.name = name;  // leer erlaubt: ein neuer Spielstand ohne getippten Namen
     d.time = int64_t(std::time(nullptr));
     d.picture = picture_.image();
     d.state = interact::save_game(*s, *in);

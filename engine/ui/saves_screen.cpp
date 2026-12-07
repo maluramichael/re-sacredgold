@@ -1,8 +1,9 @@
 // Fenster der Spielstände (UI_WND_SAVEGAME) und Menü im Spiel (UI_WND_ESCMENU), Teil von Frontend (frontend.h).
 //
 // Herkunft: OpenSacred docs/re/menus.md "The saves' window" und "The menu over a game (Esc)", dort am Code der GOG-Exe
-// belegt (0x71EFE0 Aufbau, 0x71C360 Wahl, 0x71CC90 Aktionen, 0x6BBBD0 Menü im Spiel); Lagen und Größen unverändert
-// übernommen, also nicht an Bildern des Originals geprüft (kein Orakelbild dieser Fenster, wartet auf XP-Testrechner).
+// belegt (0x71EFE0 Aufbau, 0x71C360 Wahl, 0x71CC90 Aktionen, 0x6BBBD0 Menü im Spiel); an Bildern des Originals 2.28
+// nachgemessen (06.12.2026, Karte 3481, docs/module-ui.md "Spielstände und Menü im Spiel"). Namensfeld, graues
+// Ersatzbild und Reihenfolge der Zeilen selbst an der Exe gelesen (0x71DE70, 0x71E1AA, 0x71DBE9).
 #include <algorithm>
 #include <cmath>
 
@@ -27,8 +28,13 @@ enum SavesWidgetId : int {
 
 constexpr uint32_t kLit = 0xffffff80u;
 constexpr uint32_t kRed = 0xffff3333u;
+// Menü im Spiel: flache Schrift ohne die Effekte des Hauptmenüs, am Bild gemessen (saves-run/s02-escmenu); unter der
+// Maus fast weiß (OpenSacred menus.md, gesehen).
+constexpr uint32_t kIvory = 0xffe6d7adu;   // (230, 215, 173)
+constexpr uint32_t kIvoryLit = 0xfff9f9f9u;
+// Leere Zeile und Spielstand ohne Bild: das Original füllt sein Bild mit 0x5555 in A4R4G4B4 (0x71DF61).
+constexpr uint32_t kNoPicture = 0x55555555u;
 
-const RectF kGroupRect[4] = {{48, 48, 672, 128}, {48, 304, 672, 112}, {48, 439, 672, 112}, {48, 575, 672, 112}};
 const float kPicX = 72;
 const float kPicY[4] = {64, 312, 447, 583};
 
@@ -38,8 +44,7 @@ void Frontend::open_saves(bool in_game) {
     saves_in_game_ = in_game;
     saves_sel_ = 1;
     saves_scroll_ = 0;
-    save_edit_dirty_ = false;
-    save_edit_.clear();
+    save_edit_refresh_ = false;
     FrontendEvent e;
     e.kind = FrontendEvent::Kind::RefreshSaves;
     emit(e);
@@ -53,7 +58,11 @@ void Frontend::set_saves(std::vector<SaveInfo> saves) {
         for (auto& kv : save_pics_)
             if (kv.second) ui_->renderer()->destroy_texture(kv.second);
     save_pics_.clear();
-    save_edit_dirty_ = false;
+}
+
+void Frontend::new_game_session() {
+    for (std::string& s : save_edit_) s.clear();
+    save_edit_refresh_ = false;
 }
 
 void Frontend::frame_esc_menu(Renderer* r, int screen_w, int screen_h, const UiInput& in, bool save_enabled) {
@@ -67,39 +76,29 @@ void Frontend::frame_esc_menu(Renderer* r, int screen_w, int screen_h, const UiI
     ui_->begin(r, us, screen_in);
     if (r) r->set_filter(TextureFilter::Linear);
     Ui& ui = *ui_;
-    // Fenster (380, 284) 264 x 200, dunkel und durchscheinend, der Rahmen der Heldentafel um (400, 304) 224 x 160.
-    ui.fill(RectF{380, 284, 264, 200}, 0xa0000000u);
+    // Fenster (380, 284) 264 x 200, dunkel und durchscheinend, der Rahmen der Heldentafel um (400, 304) 224 x 160. Die
+    // Welt scheint darin mit 0,57 ihrer Helligkeit durch, außerhalb bleibt sie unverändert (gemessen, s01 gegen s02).
+    ui.fill(RectF{380, 284, 264, 200}, 0x6e000000u);
     draw_frame(ui, RectF{400, 304, 224, 160});
-    ensure_fx(ui);
     // Fünf Zeilen zu 32 Höhe bei 8, 44, 80, 116 und 152 im Fenster; Texte 1050, 1051, 1049, 1052, 1053.
     static const char* kKeys[5] = {"1050", "1051", "1049", "1052", "1053"};
-    if (esc_glow_.size() != 5) esc_glow_.assign(5, 0.0f);
     int clicked = -1;
     for (int k = 0; k < 5; ++k) {
         const float top = 284.0f + 8.0f + 36.0f * float(k);
         const bool enabled = !(k == 2);  // Export (Fenster des Helden) ist noch nicht gebaut
         const WidgetResult res = button_behavior(ui, kIdEsc + k, RectF{380, top, 264, 32}, enabled);
         const bool lit = res.state == WidgetState::Hover || res.state == WidgetState::Pressed;
-        float& g = esc_glow_[size_t(k)];
-        g = lit ? 1.0f : (std::max)(0.0f, g - 2.0f * float(in.dt));
         if (res.clicked) clicked = k;
         const std::string label = text(kKeys[k]);
-        const float cy = top + 16.0f;
-        if (k == 1 && !save_enabled) {
-            TextStyle st = style_menu_item();
-            st.color = kRed;
-            st.color_bottom = kRed;
-            const float cap = ui.cap_height(st);
-            ui.text(label, st, 512, std::floor(cy + cap / 2 + 0.5f) - 2.0f, TextAlign::Center);
-        } else if (fx_.ready()) {
-            const float cap = ui.cap_height(style_menu_item());
-            fx_.draw(ui, 200 + k, label, style_menu_item(), 512, std::floor(cy + cap / 2 + 0.5f) - 2.0f, clock_, g, 1.0f);
-        } else {
-            MenuItemLook look;
-            look.lit = lit;
-            look.enabled = enabled;
-            draw_menu_item(ui, label, 512, cy, look, assets_ ? assets_->glow() : 0);
-        }
+        TextStyle st = style_menu_item();
+        st.color = (k == 1 && !save_enabled) ? kRed : (lit && enabled ? kIvoryLit : kIvory);
+        st.color_bottom = 0;
+        st.outline = 0;
+        const float baseline = std::floor(top + 16.0f + ui.cap_height(st) / 2 + 0.5f) - 2.0f;
+        TextStyle shadow = st;  // dunkler Schatten zwei Pixel rechts unten (am Bild gesehen)
+        shadow.color = 0xc0000000u;
+        ui.text(label, shadow, 514, baseline + 2, TextAlign::Center);
+        ui.text(label, st, 512, baseline, TextAlign::Center);
     }
     FrontendEvent e;
     if (!quit_dialog_) {
@@ -122,11 +121,10 @@ void Frontend::frame_esc_menu(Renderer* r, int screen_w, int screen_h, const UiI
 }
 
 void Frontend::frame_saves(Ui& ui) {
-    const bool uw = look_ == Look::Underworld;
-    (void)uw;
     if (ui.renderer() && assets_) {
-        draw_background(ui, kBgOptionsUw);
-        ui.image(assets_->background(kBgOptionsUw).tex, RectI{0, 0, 1024, 768}, RectF{0, 0, 1024, 768});
+        // Zwölf Kacheln UW_option_01..12 (Namen in der Exe ab 0x9E4784), nicht die der Optionen (UW_option_1_*).
+        draw_background(ui, kBgSavesUw);
+        ui.image(assets_->background(kBgSavesUw).tex, RectI{0, 0, 1024, 768}, RectF{0, 0, 1024, 768});
     }
     const UiInput& in = ui.input();
     // Der Schnellspeicher (Platz 0) steht für sich, die Liste hat die übrigen.
@@ -136,14 +134,15 @@ void Frontend::frame_saves(Ui& ui) {
         if (s.slot == 0) quick = &s;
         else list.push_back(&s);
     }
-    const int rows = int(list.size()) + (saves_in_game_ ? 1 : 0);  // im Spiel endet die Liste mit einer leeren Zeile
-    const int max_scroll = (std::max)(0, rows - (saves_in_game_ ? 2 : 3));
+    // Immer drei Zeilen; im Spiel endet die Liste mit einer leeren, im Menü mit dem letzten Spielstand.
+    const int max_scroll = (std::max)(0, int(list.size()) - (saves_in_game_ ? 2 : 3));
     saves_scroll_ = (std::min)((std::max)(saves_scroll_, 0), max_scroll);
     auto row_save = [&](int g) -> const SaveInfo* {  // g = 1..3
         const int i = saves_scroll_ + g - 1;
         return i >= 0 && size_t(i) < list.size() ? list[size_t(i)] : nullptr;
     };
-    auto row_exists = [&](int g) { return saves_scroll_ + g - 1 < rows; };
+    const std::string empty = text("UI_SAVE_EMPTY");
+    auto row_name = [&](int g) { return row_save(g) ? row_save(g)->name : empty; };
 
     // Flächen, Rahmen, Titel, Trennleisten.
     ui.fill(RectF{44, 44, 680, 136}, 0x9f000000u);
@@ -160,50 +159,48 @@ void Frontend::frame_saves(Ui& ui) {
         ui.piece(1513, 560, 48);
     }
 
-    // Wahl: ein Druck in die Gruppe wählt sie.
+    // Wahl: ein Druck in die Gruppe wählt sie und holt ihren Namen ins Feld (auch ein Druck in die gewählte).
     for (int g = 0; g < 4; ++g) {
         if (g == 0 && !quick) continue;
-        if (g > 0 && !row_exists(g)) continue;
-        if (ui.hover(kGroupRect[g]) && in.mouse_pressed && !ui.blocked() && !ui.click_used()) {
+        if (ui.hover(saves_group_rect(g)) && in.mouse_pressed && !ui.blocked() && !ui.click_used()) {
             ui.use_click();
-            if (saves_sel_ != g) save_edit_dirty_ = false;
             saves_sel_ = g;
+            save_edit_refresh_ = true;
         }
     }
-    if (saves_sel_ > 0 && !row_exists(saves_sel_)) saves_sel_ = 1;
+    if (saves_sel_ == 0 && !quick) saves_sel_ = 1;
     const SaveInfo* sel = saves_sel_ == 0 ? quick : row_save(saves_sel_);
 
-    // Name im Feld der gewählten Zeile im Spiel: Vorgabe der Zeile, getippt hängt sich an (OpenSacred: "the typing
-    // goes after what it showed").
+    // Namensfelder im Spiel (0x71E1AA): jede nicht gewählte Zeile zeigt ihren Namen bzw. <empty>. Das Feld der
+    // gewählten behält seinen Inhalt, bis man hineindrückt oder rollt: beim ersten Öffnen einer Sitzung ist es leer,
+    // beim nächsten steht noch das Getippte darin.
     const bool editing = saves_in_game_ && saves_sel_ > 0;
-    std::string shown_edit;
+    if (saves_in_game_) {
+        for (int g = 1; g <= 3; ++g)
+            if (g != saves_sel_ || save_edit_refresh_) save_edit_[g] = row_name(g);
+        if (editing) save_edit_refresh_ = false;
+    }
     if (editing) {
-        if (!save_edit_dirty_) save_edit_ = sel ? sel->name : text("UI_SAVE_EMPTY");
-        if (!in.typed.empty() || in.key_backspace) {
-            save_edit_dirty_ = true;
-            auto cut = [](std::string& s) {
-                if (s.empty()) return;
-                size_t c = s.size() - 1;
-                while (c > 0 && (static_cast<unsigned char>(s[c]) & 0xC0) == 0x80) --c;
-                s.resize(c);
-            };
-            if (in.key_backspace) cut(save_edit_);
-            for (size_t i = 0; i < in.typed.size();) {
-                const unsigned char ch = static_cast<unsigned char>(in.typed[i]);
-                const size_t len = ch < 0x80 ? 1 : (ch >= 0xF0 ? 4 : (ch >= 0xE0 ? 3 : 2));
-                if (ch >= 0x20 && save_edit_.size() + len <= 40) save_edit_ += in.typed.substr(i, len);
-                i += len;
-            }
+        std::string& edit = save_edit_[saves_sel_];
+        auto cut = [](std::string& s) {
+            if (s.empty()) return;
+            size_t c = s.size() - 1;
+            while (c > 0 && (static_cast<unsigned char>(s[c]) & 0xC0) == 0x80) --c;
+            s.resize(c);
+        };
+        if (in.key_backspace) cut(edit);
+        for (size_t i = 0; i < in.typed.size();) {
+            const unsigned char ch = static_cast<unsigned char>(in.typed[i]);
+            const size_t len = ch < 0x80 ? 1 : (ch >= 0xF0 ? 4 : (ch >= 0xE0 ? 3 : 2));
+            if (ch >= 0x20 && edit.size() + len <= 40) edit += in.typed.substr(i, len);
+            i += len;
         }
-        shown_edit = save_edit_;
-        if (std::fmod(clock_, 0.6) < 0.3) shown_edit += "_";
     }
 
-    // Gruppen: Bild, drei Felder (Name, Datei, Datum).
+    // Gruppen: Bild, drei Felder (Name, Datei, Datum); eine leere Zeile zeigt dreimal <empty>.
     TextStyle f1 = style_font1();
+    f1.literal = true;  // "<empty>" und getippte Namen: "<" ist hier keine Farbmarke
     for (int g = 0; g < 4; ++g) {
-        const bool present = g == 0 ? true : row_exists(g);
-        if (!present) continue;
         if (g == 0 && !quick) continue;
         const SaveInfo* s = g == 0 ? quick : row_save(g);
         const bool is_sel = saves_sel_ == g;
@@ -213,29 +210,28 @@ void Frontend::frame_saves(Ui& ui) {
             if (!tex) tex = ui.renderer()->create_texture(s->picture);
             if (tex) ui.image(tex, RectI{0, 0, s->picture.width, s->picture.height}, RectF{kPicX, py, 128, 96});
         } else {
-            ui.fill(RectF{kPicX, py, 128, 96}, s ? 0xff303030u : 0x40808080u);  // leere Zeile: durchscheinendes Grau
+            ui.fill(RectF{kPicX, py, 128, 96}, kNoPicture);
         }
         for (int f = 0; f < 3; ++f) {
             const float fy = py + (f == 0 ? 0.0f : (f == 1 ? 34.0f : 68.0f));
             const bool name_field = f == 0 && g > 0 && saves_in_game_;
-            ui.piece(name_field ? 331 : 332, 264, fy);
+            // 0x7382F0: linkes Ende links vor dem Feld, Mitte darüber gestreckt, rechtes Ende dahinter, so breit wie
+            // die Mitte; sichtbar von x 236 bis 677 (Bild saves-run/s06).
+            ui.piece(name_field ? 331 : 332, 264 - 31, fy, 31);
             ui.piece(333, 264, fy, 384, 26);
-            ui.piece(334, 264 + 384 - 31, fy);
+            ui.piece(334, 264 + 384, fy, 31);
             std::string value;
-            if (f == 0) value = s ? s->name : (g > 0 ? text("UI_SAVE_EMPTY") : "");
-            else if (f == 1) value = s ? s->file : "";
-            else value = s ? s->date : "";
-            if (name_field && is_sel) value = shown_edit;
+            if (f == 0) value = name_field ? save_edit_[g] : (s ? s->name : empty);
+            else if (f == 1) value = s ? s->file : empty;
+            else value = s ? s->date : empty;
+            if (name_field && is_sel && std::fmod(clock_, 0.6) < 0.3) value += "_";
             TextStyle st = f1;
             st.color = is_sel ? kLit : 0xffffffffu;
-            // Die Textausgabe liest "<" als Farbmarke; Namen wie "<empty>" erscheinen sonst leer.
-            for (char& ch : value)
-                if (ch == '<') ch = '(';
-                else if (ch == '>') ch = ')';
-            ui.text(value, st, 264 + 4, fy + 1 + 16, TextAlign::Left);
+            // Schrift ab (269, y + 19), an den Bildern saves-run/s06 gemessen (Textrechteck x + 4, y + 2, 0x73831C).
+            ui.text(value, st, 264 + 5, fy + 19, TextAlign::Left);
         }
         if (is_sel) {
-            const RectF& r = kGroupRect[g];
+            const RectF r = saves_group_rect(g);
             ui.piece(276, r.x, r.y, 32, 32);
             ui.piece(278, r.x + r.w - 32, r.y, 32, 32);
             ui.piece(277, r.x, r.y + r.h - 32, 32, 32);
@@ -248,26 +244,29 @@ void Frontend::frame_saves(Ui& ui) {
     ui.piece(287, 720, 336);
     ui.piece(289, 720, 635);
     {
-        const float span = float((std::max)(1, rows - 1));
+        // Die Bahn rechnet mit der Länge der Liste (im Spiel samt der leeren Zeile) minus 1.
+        const float span = float((std::max)(1, int(list.size()) + (saves_in_game_ ? 1 : 0) - 1));
         const float t = (std::min)(1.0f, float(saves_scroll_) / span);
         ui.piece(286, 720, 357 + t * (635 - 30 - 357));
     }
     const WidgetResult up = button_behavior(ui, kIdSvUp, RectF{720, 336, 28, 32}, true);
     const WidgetResult down = button_behavior(ui, kIdSvDown, RectF{720, 635, 28, 36}, true);
-    // Nach dem Rollen steht ein anderer Spielstand in der gewählten Zeile: ein getippter Name gehört nicht zu ihm.
-    if (up.clicked && saves_scroll_ > 0) --saves_scroll_, save_edit_dirty_ = false;
-    if (down.clicked && saves_scroll_ < max_scroll) ++saves_scroll_, save_edit_dirty_ = false;
+    // Nach dem Rollen steht ein anderer Spielstand in der gewählten Zeile: sein Name kommt ins Feld (0x71E59A).
+    if (up.clicked && saves_scroll_ > 0) --saves_scroll_, save_edit_refresh_ = true;
+    if (down.clicked && saves_scroll_ < max_scroll) ++saves_scroll_, save_edit_refresh_ = true;
 
     // Knöpfe bei x 820, 92 x 32: Laden, Speichern, Löschen, Zurück.
     const bool can_load = sel != nullptr;
     const bool can_save = saves_in_game_ && saves_sel_ > 0;
     const WidgetResult load = button(ui, kIdSvLoad, RectF{820, 288, 92, 32}, text("UI_SAVE_LOAD"), can_load, -4);
-    const WidgetResult save = button(ui, kIdSvSave, RectF{820, 352, 92, 32}, text("UI_SAVE_SAVE"), can_save, -4);
+    const WidgetResult save = button(ui, kIdSvSave, saves_save_rect(), text("UI_SAVE_SAVE"), can_save, -4);
     const WidgetResult erase = button(ui, kIdSvDelete, RectF{820, 416, 92, 32}, text("UI_SAVE_ERASE"), can_load, -4);
     const WidgetResult back = button(ui, kIdSvBack, RectF{820, 672, 92, 32}, text("UI_NET_BACK"), true, -4);
 
     auto do_save = [&]() {
-        const std::string name = save_edit_dirty_ ? save_edit_ : (sel ? sel->name : text("UI_SAVE_EMPTY"));
+        std::string name = save_edit_[saves_sel_];
+        // Der Platzhalter gehört nicht zum Namen.
+        if (!empty.empty() && name.compare(0, empty.size(), empty) == 0) name.erase(0, empty.size());
         busy_name_ = name;
         if (sel) {
             open_busy(BusyAction::SaveOverwrite, "UI_BUSY_SAVE_OVERWRITE", sel->slot);
@@ -284,7 +283,8 @@ void Frontend::frame_saves(Ui& ui) {
     else if (save.clicked && can_save) do_save();
     else if (erase.clicked && sel) open_busy(BusyAction::EraseSave, "UI_BUSY_SAVE_ERASE", sel->slot);
     else if (in.key_enter && !quit_dialog_) {
-        if (can_save && save_edit_dirty_) do_save();
+        // Enter speichert eine Zeile mit geändertem Namen und lädt sonst (0x71CE0B).
+        if (can_save && save_edit_[saves_sel_] != row_name(saves_sel_)) do_save();
         else if (sel) open_busy(BusyAction::LoadSure, "UI_BUSY_LOAD_SURE", sel->slot);
     }
     if (back.clicked || (in.key_escape && !quit_dialog_)) open(Screen::Main);

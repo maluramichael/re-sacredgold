@@ -424,6 +424,10 @@ SACRED_TEST_DATA(ui_fonts_raster) {
     TextStyle f1;
     check(tp.width("Strength", f1, 1) < tp.width("Strength Endurance", f1, 1), "längerer Text breiter");
     check(std::fabs(tp.width("a<colorw=FFFFFF80>b", f1, 1) - tp.width("ab", f1, 1)) < 0.01f, "Farbmarken ohne Breite");
+    TextStyle literal = f1;
+    literal.literal = true;
+    check(tp.width("<empty>", f1, 1) == 0 && tp.width("<empty>", literal, 1) > tp.width("empty", literal, 1) + 8,
+          "literal: spitze Klammern sind Text");
     check(strip_tags("x<colorw=FFFFFF80>y z") == "xy z", "strip_tags");
     // Umbruch und Blocksatz an einer Klassenbeschreibung (res:1061).
     const GameData& gd = game_data(game_dir);
@@ -735,7 +739,7 @@ SACRED_TEST_DATA(ui_background_tiles) {
             const int i = tex.find(n);
             all = all && i >= 0 && tex.info(uint32_t(i)).width == 256 && tex.info(uint32_t(i)).height == 256;
         }
-    check(all, "alle 72 Kacheln der sechs Hintergründe vorhanden, je 256x256");
+    check(all, "alle 84 Kacheln der sieben Hintergründe vorhanden, je 256x256");
     // GUI_OPTION1..12 gibt es in der GOG 2.28 (Sätze 332 bis 343, Format 6), anders als OpenSacred menus.md sagt.
     const int o1 = tex.find("GUI_OPTION1.TGA");
     check(o1 == 332 && tex.info(332).format == kTexArgb8888, "GUI_OPTION1.TGA ist Satz 332, Format 6");
@@ -825,4 +829,90 @@ SACRED_TEST(ui_options_game_settings) {
     check(fe.options_edit().opt.detail_level != before, "Auswahlknopf der Detailstufe wählt");
     click_virtual(fe, 1024, 768, Frontend::options_ok_rect());
     check(fe.settings().opt.detail_level != before, "OK übernimmt die Detailstufe");
+}
+
+SACRED_TEST(ui_saves_window) {
+    // Fenster der Spielstände (Karte 3481): immer drei Zeilen, Namensfeld wie 0x71E1AA, Platzhalter nie im Namen.
+    // Ohne global.res ist der Platzhalter die Kennung selbst.
+    const std::string empty = "UI_SAVE_EMPTY";
+    FontCache cache;
+    FrontendData data;
+    Frontend fe(Look::Underworld, cache, data);
+    auto frame = [&](const std::string& typed) {
+        UiInput in;
+        in.dt = 0.02;
+        in.typed = typed;
+        fe.frame(nullptr, 1024, 768, in);
+    };
+    auto press = [&](const RectF& r) { click_virtual(fe, 1024, 768, r); };
+    auto saved = [&](std::string* name, uint32_t* slot) {
+        for (const FrontendEvent& e : fe.take_events())
+            if (e.kind == FrontendEvent::Kind::SaveGame) {
+                *name = e.name;
+                *slot = e.id;
+                return true;
+            }
+        return false;
+    };
+    auto stand = [](int slot, const char* name) {
+        SaveInfo s;
+        s.slot = slot;
+        s.name = name;
+        return s;
+    };
+    std::string name;
+    uint32_t slot = 0;
+
+    fe.open_saves(true);
+    frame("");
+    check(fe.save_name_field(1).empty() && fe.save_name_field(2) == empty && fe.save_name_field(3) == empty,
+          "leere Liste: gewähltes Feld leer, die anderen mit Platzhalter");
+    frame("Chapel");
+    press(Frontend::saves_save_rect());
+    check(saved(&name, &slot) && name == "Chapel" && slot == uint32_t(-1) && fe.screen() == Screen::Main,
+          "Getipptes wird in den ersten freien Platz gespeichert");
+
+    fe.open_saves(true);
+    fe.set_saves({stand(1, "Alt")});
+    frame("");
+    check(fe.save_name_field(1) == "Chapel", "beim nächsten Öffnen steht das Getippte noch im Feld");
+
+    press(Frontend::saves_group_rect(2));
+    check(fe.save_name_field(2) == empty && fe.save_name_field(1) == "Alt",
+          "Druck auf die leere Zeile holt den Platzhalter, die verlassene zeigt wieder ihren Namen");
+    frame("x");
+    press(Frontend::saves_save_rect());
+    check(saved(&name, &slot) && name == "x", "der Platzhalter gehört nicht zum Namen (" + name + ")");
+
+    fe.open_saves(true);
+    frame("");
+    press(Frontend::saves_group_rect(3));
+    press(Frontend::saves_save_rect());
+    check(saved(&name, &slot) && name.empty(), "dritte Zeile wählbar, ohne Tippen bleibt der Name leer");
+
+    fe.new_game_session();
+    fe.open_saves(true);
+    frame("");
+    check(fe.save_name_field(1).empty(), "neue Sitzung: Feld leer, auch über einem Spielstand");
+    press(Frontend::saves_group_rect(1));
+    check(fe.save_name_field(1) == "Alt", "Druck in die Zeile holt ihren Namen");
+    key(fe, false, true);
+    check(fe.quit_dialog_open(), "Enter über unverändertem Namen fragt das Laden");
+    press(Frontend::quit_ok_rect());
+    check(has_event(fe.take_events(), FrontendEvent::Kind::LoadGame), "OK der Abfrage lädt");
+
+    // Rollen: im Spiel höchstens Länge - 2 (am Ende eine leere Zeile).
+    fe.open_saves(true);
+    fe.set_saves({stand(1, "A"), stand(2, "B"), stand(3, "C")});
+    frame("");
+    press(RectF{720, 635, 28, 36});
+    press(RectF{720, 635, 28, 36});
+    check(fe.save_name_field(1) == "B" && fe.save_name_field(2) == "C" && fe.save_name_field(3) == empty,
+          "gerollt bis zur leeren Zeile am Ende");
+
+    fe.open_saves(false);
+    fe.set_saves({});
+    frame("");
+    press(RectF{820, 288, 92, 32});
+    check(!fe.quit_dialog_open(), "Laden aus dem Menü ohne Spielstand tut nichts");
 }

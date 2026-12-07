@@ -498,14 +498,14 @@ void Frontend::ensure_fx(Ui& ui) {
 
 void Frontend::frame_quit_dialog(Ui& ui) {
     // Abfrage (cUI_BusyDlg, menus.md "The menu over a game", "The busy dialog"): Schirm abgedunkelt, Kasten
-    // (288, 288)-(736, 480), Rahmen um (320, 320)-(704, 448), Frage weiß in der Mitte, Modus 3: erster Knopf
-    // ab x + 64, zweiter endet bei x + w - 64 (Lage der Knopfzeile geschätzt).
-    ui.fill(RectF{-2000, -2000, 5024, 4768}, 0x80000000u);
-    ui.fill(RectF{288, 288, 448, 192}, 0xd8000000u);  // dunkler Kasten (Deckung geschätzt)
+    // (288, 288)-(736, 480), Rahmen um (320, 320)-(704, 448), Frage weiß in der Mitte, Knöpfe bei quit_ok_rect().
+    // Beide Flächen 0xAF000000 (0x722585, 0x7229E0); im Bild bleiben außen 0,28 bis 0,31 der Helligkeit.
+    ui.fill(RectF{-2000, -2000, 5024, 4768}, 0xaf000000u);
+    ui.fill(RectF{288, 288, 448, 192}, 0xaf000000u);
     draw_frame(ui, RectF{320, 320, 384, 128});
     char key[32];
     std::snprintf(key, sizeof(key), "UI_BUSY_REALLY_QUIT%d", quit_question_);
-    TextStyle st = style_font3();
+    TextStyle st = style_font1();
     const std::string q = text(busy_key_.empty() ? std::string(key) : busy_key_);
     if (ui.renderer()) {
         TextPainter& tp = ui.painter();
@@ -513,7 +513,8 @@ void Frontend::frame_quit_dialog(Ui& ui) {
         std::vector<TextLine> lines = tp.wrap(q, st, sc, 360 * sc);
         const float step = 25 * sc;
         const RectF origin = ui.screen(RectF{512, 384, 0, 0});
-        float y = origin.y - step * float(lines.size()) / 2 + 18 * sc - 12 * sc;
+        // Eine Zeile steht mit der Grundlinie auf 373 (Bilder saves-run/s07 und s13).
+        float y = origin.y - step * float(lines.size()) / 2 + (373 - 384) * sc + step / 2;
         for (const TextLine& l : lines) {
             std::string s;
             for (size_t i = 0; i < l.words.size(); ++i) s += (i ? " " : "") + l.words[i].text;
