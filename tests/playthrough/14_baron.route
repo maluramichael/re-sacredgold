@@ -2,7 +2,6 @@
 step S11
 limit 40
 expect quest 44 open
-gap DeMordrey steht auf der Mauerzelle seines Hauses am Boden statt auf Stockwerk 1 (docs/durchspielen.md)
 talk res:18106         # Baron DeMordrey
 shot 27-demordrey
 close                  # sein Knopf nimmt den Auftrag an

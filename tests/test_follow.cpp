@@ -119,3 +119,21 @@ SACRED_TEST_DATA(follow_wilbur) {
     loaded.call("kap44");
     check(!loaded.creature(kWilbur).follows(), "39 entlässt ihn");
 }
+
+// Karte 3611: Baron DeMordrey entsteht im Startskript auf Stockwerk 0, seine Zelle ist am Boden Mauerwerk seines
+// Hauses. Wie beim Gehen gehört er auf Stockwerk 1 (0x5FCCB0), auch aus einem älteren Spielstand.
+SACRED_TEST_DATA(follow_demordrey_upstairs) {
+    Camp c(game_dir);
+    c.hero_to(1673, 2358);
+    game::Creature& d = c.creature("res:18106");
+    check(d.cell_x() == 1676 && d.cell_y() == 2352, "seine Zelle");
+    check(!c.s->terrain().walkable(1676, 2352, 0) && c.s->terrain().walkable(1676, 2352, 1), "Mauerwerk am Boden");
+    check(d.floor == 1 && d.home_floor == 1, "Stockwerk 1: " + std::to_string(d.floor));
+    d.floor = d.home_floor = 0;  // wie ein Spielstand von vorher
+    const std::vector<uint8_t> data = game::save_session(*c.s);
+    Camp loaded(game_dir);
+    std::string error;
+    check(game::load_session_state(*loaded.s, ByteView(data.data(), data.size()), &error), error);
+    loaded.run(0.5);
+    check(loaded.creature("res:18106").floor == 1, "nach dem Laden auf Stockwerk 1");
+}

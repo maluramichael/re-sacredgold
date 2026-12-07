@@ -132,3 +132,9 @@ g_object_manager 0xAD5C40 l
 g_frame_counter 0xCD7A50 l
 Movie_Player 0x17E9FC8 l
 Settings_DetailLevel 0x182EE78 l
+ObjectManager_Move 0x5FCCB0 f
+Object_Create 0x5FBA40 f
+World_BuildingFloor 0x635440 f
+World_BuildingAt 0x6354D0 f
+World_FloorWalkable 0x636890 f
+World_CellWalkable 0x636C10 f

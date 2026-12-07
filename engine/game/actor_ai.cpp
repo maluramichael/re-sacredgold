@@ -55,6 +55,20 @@ void CreatureBrain::place(Creature& c, double ux, double uy, int floor) {
     c.way_floor.clear();
     c.next = 0;
     c.stride = Stride::Stand;
+    c.settled = false;
+    settle(c);
+}
+
+void CreatureBrain::settle(Creature& c) {
+    if (c.settled || !sector_loaded(c.x, c.y)) return;
+    c.settled = true;
+    // Das Original führt jede Kreatur schon beim Erzeugen durch die Bewegung seines Objektverwalters (sdk_CREATE
+    // 0x5FBB61, CreateNPC 0x483302, beide 0x5FCCB0); die Typen 0x300 bis 0x39C sind Effekte und nimmt sie aus.
+    if (c.floor != 0 || (c.type >= 0x300 && c.type <= 0x39C)) return;
+    if (!terrain_.belongs_upstairs(c.cell_x(), c.cell_y())) return;
+    c.floor = 1;
+    if (unit_to_cell(c.home_x) == c.cell_x() && unit_to_cell(c.home_y) == c.cell_y()) c.home_floor = 1;
+    if (c.goto_pending && c.goto_floor == 0) c.goto_floor = 1;
 }
 
 bool CreatureBrain::order_walk(Creature& c, double ux, double uy, Stride stride, bool search, int floor) {
@@ -366,6 +380,7 @@ void CreatureBrain::update(Population& pop, const Hero& hero, double dt) {
                                 std::hypot(c.x - hero.x, c.y - hero.y) < kDanger);
     for (Creature& c : pop.creatures()) {
         if (c.gone) continue;
+        settle(c);
         // Fern und entladen: friert ein; das Gefolge wird unten zum Helden geholt.
         const bool frozen = c.moving() && !sector_loaded(c.x, c.y);
         if (frozen && !c.follows()) continue;

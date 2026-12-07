@@ -83,6 +83,10 @@ public:
     // auf Brücken ist die die des Flussbetts.
     double cell_stand_px(int cx, int cy, int floor);
 
+    // Wer auf dem Boden im Mauerwerk (Halbbyte 1 oder 2) einer Gebäudezelle steht, gehört auf Stockwerk 1, wenn die
+    // Zelle dort begehbar ist (0x5FCEE9 bis 0x5FCF4E: 0x6354D0 Gebäude, 0x636890 Begehbarkeit auf Stockwerk 1).
+    bool belongs_upstairs(int cx, int cy);
+
     // Ebenenwechsel beim Betreten der Zelle (cx, cy) von Ebene floor aus. on_stairs: der Läufer kam von einer
     // Treppe (Flag 0x100 des Originals, verhindert erneutes Wechseln); wird aktualisiert.
     LevelChange enter_cell(int cx, int cy, int floor, bool& on_stairs);

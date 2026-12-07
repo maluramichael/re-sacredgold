@@ -125,7 +125,9 @@ void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
     const int heading = s.heading >= 0 ? s.heading : random() % 361;
     heading_to_grid(double(heading), c.dir_x, c.dir_y);
     c.clip_phase = double(random() % 1000) / 100.0;
-    pop_.add_creature(std::move(c));
+    // Bei geladenem Sektor gleich, damit ein folgender Befehl (NPC_Goto) das Stockwerk schon sieht; sonst holt es
+    // die KI nach, wenn der Sektor da ist.
+    brain_.settle(pop_.add_creature(std::move(c)));
     ++stats_.npcs;
 }
 

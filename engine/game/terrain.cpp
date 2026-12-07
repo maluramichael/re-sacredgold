@@ -126,6 +126,16 @@ double Terrain::cell_stand_px(int cx, int cy, int floor) {
     return stand_height(cell_center_units(cx), cell_center_units(cy), floor) * kModelPixels * kViewCos;
 }
 
+bool Terrain::belongs_upstairs(int cx, int cy) {
+    const Cell* g = ground(cx, cy);
+    if (!g || !(g->flags & 1)) return false;
+    const int nib = g->ground & 0x0F;
+    if (nib != 1 && nib != 2) return false;
+    bool has = false;
+    floor_cell(building(cx, cy), 1, cx, cy, &has);
+    return has && walkable(cx, cy, 1);
+}
+
 LevelChange Terrain::enter_cell(int cx, int cy, int floor, bool& on_stairs) {
     LevelChange r;
     r.floor = floor;
@@ -168,12 +178,9 @@ LevelChange Terrain::enter_cell(int cx, int cy, int floor, bool& on_stairs) {
     } else if (nib == 10 && floor > 0) {
         r.floor = 0;
         r.changed = true;
-    } else if ((nib == 1 || nib == 2) && floor == 0 && building_cell && b.valid) {
-        bool has = false;
-        if (cell_walkable(floor_cell(b, 1, cx, cy, &has)) && has) {
-            r.floor = 1;
-            r.changed = true;
-        }
+    } else if (floor == 0 && belongs_upstairs(cx, cy)) {
+        r.floor = 1;
+        r.changed = true;
     }
     if (r.floor > 0) r.building = b;
     return r;

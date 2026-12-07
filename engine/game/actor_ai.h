@@ -61,6 +61,9 @@ public:
     void set_exe_search(bool on) { exe_search_ = on; }
     // Sofort an einen Ort setzen (Teleport).
     void place(Creature& c, double ux, double uy, int floor);
+    // Stockwerk einer Kreatur, die neu an eine Stelle gekommen ist: vom Mauerwerk eines Gebäudes auf dessen
+    // Stockwerk 1 (Terrain::belongs_upstairs). Einmal je Creature::settled, erst bei geladenem Sektor.
+    void settle(Creature& c);
 
     const BrainStats& stats() const { return stats_; }
     // Spielstand (savegame.h): Zufallszustand und die beiden Takte.
