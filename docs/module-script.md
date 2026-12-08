@@ -134,7 +134,7 @@ Namen: Schlüsselwörter des im Original eingebauten Skriptübersetzers. "S" hei
 | 33 | `HideTmpToDo` | S (OS) | 16.830 | Vorlage | Questvorlage, Abschnitt 'HideTmpToDo:' [OS] |
 | 34 | `Schatzsuche` | S (OS) | 0 | kein Fall | Questdirektive, kein Fall im Original [OS][E] |
 | 35 | `FillRegion` | S | 29 | Host | füllt ein Gebiet mit Kreaturen, Fall gemeinsam mit 51 [OH][E] |
-| 36 | `AddHandel` | S | 11 | Host | Handelswert (01 HERO, 0B) [OH] |
+| 36 | `AddHandel` | S | 11 | Host | ohne Wirkung im Original (0x48E4D0) [E] |
 | 37 | `SetRG` | S | 60 | Host | Regionswerte (vier 0B, 01) [OH] |
 | 38 | `UnsetRG` | S | 0 | Host | Gegenstück zu 37 [V] |
 | 39 | `TriggerId` | eigen | 12.146 | Host | bindet eine Zahl 0B an einen Auslösernamen 01 [OS][OH] |
@@ -201,7 +201,7 @@ Namen: Schlüsselwörter des im Original eingebauten Skriptübersetzers. "S" hei
 | 100 | `SpawnValues` | S | 229.960 | Host | Dichte und Stufen eines Sektors: drei 0B [OS] |
 | 101 | `Toete_NPC` | S (OS) | 0 | kein Fall | Questdirektive, kein Fall im Original [OS][E] |
 | 102 | `Begleite` | S (OS) | 0 | kein Fall | Questdirektive, kein Fall im Original [OS][E] |
-| 103 | `SetCV` | S | 1.934 | Host | Wert am Helden (01 Text, 0B, 0B) [OS] |
+| 103 | `SetCV` | S | 1.934 | Host | Grundwert einer Kreatur (01 Name, 0B Nummer, 0B Wert) [OS] |
 | 104 | `PlaySound` | S | 14.994 | Host | Ton nach Namen (01) [OS] |
 | 105 | `RndVar` | S | 3.298 | Variable | Variable = rand() % (hoch - tief + 1) + tief [OS] |
 | 106 | `SetRgnDialog` | S | 2.560 | Host | Tabelle Dialognummer zu Name (02, 09) [OH] |
