@@ -7,6 +7,7 @@
 #include "assets/texture.h"
 #include "core/log.h"
 #include "gfx/renderer.h"
+#include "rules/arts.h"
 #include "ui/ui.h"
 
 namespace sacred::hud {
@@ -135,49 +136,7 @@ const HudPiece kPieces[] = {
     {395, "GUI_main_icons.TGA", 19, 35, 26, 42},
     {1604, "GUI_main_11.TGA", 0, 234, 202, 254},  // Kopfleiste Attribute
     {1605, "GUI_main_11.TGA", 0, 211, 202, 231},  // Kopfleiste Fertigkeiten
-    // Bilder der Kampfkünste der Heldenvorlagen (art_images)
-    {462, "GUI_spell01.TGA", 0, 128, 63, 191},
-    {463, "GUI_spell01.TGA", 0, 64, 63, 127},
-    {464, "GUI_spell01.TGA", 0, 0, 63, 63},
-    {528, "GUI_spell04.TGA", 128, 192, 191, 255},
-    {529, "GUI_spell04.TGA", 64, 192, 127, 255},
-    {530, "GUI_spell04.TGA", 0, 192, 63, 255},  // Tabelle: unten 256, auf den Atlas begrenzt
-    {558, "GUI_spell06.TGA", 128, 128, 191, 191},
-    {559, "GUI_spell06.TGA", 128, 64, 191, 127},
-    {560, "GUI_spell06.TGA", 128, 0, 191, 63},
-    {618, "GUI_spell10.TGA", 0, 128, 63, 191},
-    {619, "GUI_spell10.TGA", 0, 64, 63, 127},
-    {620, "GUI_spell10.TGA", 0, 0, 63, 63},
-    {621, "GUI_spell10.TGA", 64, 128, 127, 191},
-    {622, "GUI_spell10.TGA", 64, 64, 127, 127},
-    {623, "GUI_spell10.TGA", 64, 0, 127, 63},
-    {624, "GUI_spell10.TGA", 128, 128, 191, 191},
-    {625, "GUI_spell10.TGA", 128, 64, 191, 127},
-    {626, "GUI_spell10.TGA", 128, 0, 191, 63},
-    {684, "GUI_spell14.TGA", 64, 128, 127, 191},
-    {685, "GUI_spell14.TGA", 64, 64, 127, 127},
-    {686, "GUI_spell14.TGA", 64, 0, 127, 63},
-    {699, "GUI_spell15.TGA", 64, 128, 127, 191},
-    {700, "GUI_spell15.TGA", 64, 64, 127, 127},
-    {701, "GUI_spell15.TGA", 64, 0, 127, 63},
-    {732, "GUI_spell17.TGA", 128, 128, 191, 191},
-    {733, "GUI_spell17.TGA", 128, 64, 191, 127},
-    {734, "GUI_spell17.TGA", 128, 0, 191, 63},
-    {741, "GUI_spell18.TGA", 0, 128, 63, 191},
-    {742, "GUI_spell18.TGA", 0, 64, 63, 127},
-    {743, "GUI_spell18.TGA", 0, 0, 63, 63},
-    {783, "GUI_spell20.TGA", 128, 192, 191, 255},
-    {784, "GUI_spell20.TGA", 64, 192, 127, 255},
-    {785, "GUI_spell20.TGA", 0, 192, 63, 255},
-    {1514, "GUI_spell0_1.TGA", 0, 128, 63, 191},
-    {1515, "GUI_spell0_1.TGA", 0, 64, 63, 127},
-    {1516, "GUI_spell0_1.TGA", 0, 0, 63, 63},
-    {1550, "GUI_spell0_3.TGA", 128, 128, 191, 191},
-    {1551, "GUI_spell0_3.TGA", 128, 64, 191, 127},
-    {1552, "GUI_spell0_3.TGA", 128, 0, 191, 63},
-    {1565, "GUI_spell0_4.TGA", 128, 128, 191, 191},
-    {1566, "GUI_spell0_4.TGA", 128, 64, 191, 127},
-    {1567, "GUI_spell0_4.TGA", 128, 0, 191, 63},
+#include "hud/art_pieces.inc"
     // Questbuch (quest_book.cpp), am 08.12.2026 an der GOG-Exe gelesen: Schließen, Zierleiste, Pfeile, Zeichen der
     // Einträge, Lesezeichen, Pergament und Reiter.
     {359, "GUI_main_15.TGA", 1, 149, 34, 182},
@@ -226,23 +185,6 @@ const HudPiece kPieces[] = {
     {1470, "GUI_BOOK_TABS.TGA", 192, 153, 255, 255},
     {1472, "GUI_BOOK_TABS2.TGA", 64, 0, 127, 101},
     {1473, "GUI_BOOK_TABS2.TGA", 128, 0, 191, 101},
-};
-
-// Künste der acht Heldenvorlagen (Templates/Hero0*.ptx, 0xC7 ab 1227) und ihre drei Bilder, gelesen am
-// 05.12.2026 aus den Tabellen der Exe (Zauber 0x952A38 zu 0x94 Byte, Waffenkünste 0x94FDB0 zu 0x78 Byte,
-// Kennung bei +0x00, Bilder bei +0x30, +0x34, +0x38).
-struct ArtRow {
-    uint32_t kind, id;
-    ArtImages img;
-};
-const ArtRow kArts[] = {
-    {1, 5, {462, 463, 464}},       {1, 18, {558, 559, 560}},      {1, 32, {528, 529, 530}},
-    {1, 42, {684, 685, 686}},      {1, 55, {1565, 1566, 1567}},   {1, 66, {1550, 1551, 1552}},
-    {2, 1022, {741, 742, 743}},    {2, 1023, {732, 733, 734}},    {2, 1039, {699, 700, 701}},
-    {2, 1051, {783, 784, 785}},    {2, 1057, {624, 625, 626}},    {2, 1059, {618, 619, 620}},
-    {2, 1062, {621, 622, 623}},    {2, 1066, {621, 622, 623}},    {2, 1071, {618, 619, 620}},
-    {2, 1074, {621, 622, 623}},    {2, 1075, {618, 619, 620}},    {2, 1080, {618, 619, 620}},
-    {2, 1092, {1514, 1515, 1516}}, {2, 1097, {1514, 1515, 1516}},
 };
 
 std::string upper(std::string s) {
@@ -303,8 +245,14 @@ const HudPiece* hud_pieces(size_t* count) {
 }
 
 ArtImages art_images(uint32_t kind, uint32_t id) {
-    for (const ArtRow& a : kArts)
-        if (a.kind == kind && a.id == id) return a.img;
+    // Die Bildnummern stehen in den beiden Tabellen der Kunst (rules/arts.h).
+    if (kind == 1) {
+        if (const rules::SpellRecord* r = rules::known_spell(int(id)))
+            return {r->images[0], r->images[1], r->images[2]};
+    } else if (kind == 2) {
+        if (const rules::WeaponArtRecord* r = rules::known_weapon_art(int(id)))
+            return {r->images[0], r->images[1], r->images[2]};
+    }
     return {};
 }
 

@@ -9,21 +9,7 @@ namespace sacred::rules {
 
 namespace {
 
-// Sätze, die OpenSacred arts.md mit Zahlen nennt (Beispiele, kein vollständiger Auszug der Exe-Tabellen).
-const SpellRecord kSpells[] = {
-    {18, 15, 9, {14, 0, 0}, {1, 0, 0}, {30, 0, 0}, 0x1},  // IRRITATION: 15 + 9 L, Wert 0 14 + L bis 30
-    {2, 40, 24, {44, 0, 0}, {1, 0, 0}, {120, 0, 0}, 0},   // STEINHAUT: 40 + 24 L, dauert 44 + L bis 120
-};
-const WeaponArtRecord kArts[] = {
-    {1071, 10, 5, 0.75f, 0.05f, 130, 0x1},
-    {1059, 10, 5, 0.75f, 0.05f, 0, 0x2},
-    {1057, 5, 3, 0.8f, 0.1f, 0, 0x2},
-    {1070, 5, 3, 0, 0, 0, 0x1},  // nur 8 s auf Stufe 1 belegt (Kombo 24 s = 1 + 15 + 8); 5 + 3 L vermutet
-    {1002, 10, 6, 0.80f, 0.05f, 0, 0},
-    {1001, 5, 3, 1.80f, 0.20f, 0, 0},
-    {1000, 5, 3, 0.80f, 0.10f, 0, 0},
-    {1022, 18, 12, 24.0f, 6.0f, 0, 0x20},
-};
+#include "rules/art_tables.inc"
 
 bool in(int id, int lo, int hi) {
     return id >= lo && id <= hi;
@@ -41,6 +27,11 @@ const WeaponArtRecord* known_weapon_art(int id) {
     for (const WeaponArtRecord& a : kArts)
         if (a.id == id) return &a;
     return nullptr;
+}
+
+int spell_pair(const SpellRecord& s, int pair, int level) {
+    if (pair < 0 || pair > 12) return 0;
+    return int(s.pairs[pair][0]) + int(s.pairs[pair][1]) * level;
 }
 
 bool is_weapon_art(int id) {

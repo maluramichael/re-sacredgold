@@ -2,8 +2,8 @@
 // Kampfkünste und Zauber als Daten und Formeln (ohne Darstellung). Nach OpenSacred docs/re/arts.md: zwei
 // Tabellen in der Exe (Zauber 0x952A38, Sätze zu 0x94 Byte; Waffenkünste 0x94FDB0, 0x78 Byte), Regeneration
 // 0x4D25C0/0x4D1C00/0x571080, Verkürzung durch Fertigkeiten 0x565DC0, Benutzen 0x562470, Takt 0x562730.
-// Die Tabellen stehen nicht in den Spieldaten, sondern in der Exe; hier nur die in den Quellen genannten
-// Sätze als Beispiele (known_spell, known_weapon_art), der Rest ist offen (docs/module-rules.md "Kampfkünste").
+// Die Tabellen stehen nicht in den Spieldaten, sondern in der Exe; ihre Zahlen für die Helden liegen in
+// rules/art_tables.inc (docs/module-rules.md "Kampfkünste").
 #include <cstdint>
 #include <vector>
 
@@ -15,21 +15,47 @@ namespace sacred::rules {
 // Zauber (Tabelle 1): Regeneration in ganzen Sekunden L [+0x40] + [+0x3E].
 struct SpellRecord {
     uint16_t id = 0;
+    uint16_t name = 0;          // +0x04: Textnummer des Namens (global.res, Name = die Zahl)
+    uint16_t images[3] = {};    // +0x30 grau, +0x34 blass, +0x38 kräftig (Bildtabelle der Oberfläche)
+    uint8_t launch = 0;         // +0x3C Startart (Launch)
     uint16_t regen_base = 0, regen_step = 0;
+    uint16_t pairs[13][2] = {};  // +0x42: Basis und Schritt je Stufe (Pair)
     uint16_t value_base[3] = {}, value_step[3] = {}, value_cap[3] = {};  // +0x76.., Grenze +0x82 (0 keine)
     uint32_t classes = 0;
+    uint8_t flags = 0;  // +0x90: 1 nicht zu Pferd, 2 zu Pferd nur mit Bogen, 4 nur zweihändig
 };
 // Waffenkunst (Tabelle 2): Regeneration L [+0x44] + [+0x40] als float, Schadensfaktor L [+0x54] + [+0x50].
 struct WeaponArtRecord {
     uint16_t id = 0;
+    uint16_t name = 0;
+    uint16_t images[3] = {};
+    uint8_t launch = 0;  // +0x4C
     float regen_base = 0, regen_step = 0;
-    float factor_base = 0, factor_step = 0;
-    int distance = 0;
+    float factor_base = 0, factor_step = 0;  // +0x50, +0x54
+    float b_base = 0, b_step = 0;            // +0x58, +0x5C: je Kunst ein zweiter Wert
+    int c_base = 0, c_step = 0;              // +0x60, +0x64: je Kunst eine ganze Zahl
+    int distance = 0;                        // +0x48: 100..250 Reichweite, 0 am Ort, unter 0 Sprung
     uint32_t classes = 0;
+    uint8_t flags = 0;  // +0x74 wie +0x90 der Zauber
+};
+// Startart (0x43D190, 0x51D840): worauf eine Kunst geht.
+enum Launch : uint8_t { kLaunchAny = 0, kLaunchEnemy = 1, kLaunchFriend = 2, kLaunchPoint = 3, kLaunchDead = 4,
+                        kLaunchSelf = 5 };
+// Wirkungspaare eines Zaubers (SpellRecord::pairs, +0x42 + 4k).
+enum Pair : int {
+    kPairPhysical = 0,  // Schäden 0..3 in der Reihenfolge der Schadensarten
+    kPairAttack = 4,
+    kPairDefense = 5,
+    kPairResist = 6,  // 6..9
+    kPairSpeed = 10,
+    kPairMentalRegen = 11,
+    kPairPhysicalRegen = 12
 };
 
-const SpellRecord* known_spell(int id);
+const SpellRecord* known_spell(int id);  // alle Zauber der Helden, dazu 8 und 51 (Geschosse der Seraphim)
 const WeaponArtRecord* known_weapon_art(int id);
+// Basis + Schritt * Stufe eines Wirkungspaars.
+int spell_pair(const SpellRecord& s, int pair, int level);
 bool is_weapon_art(int id);  // 1000..1103
 
 // Regenerationszeit auf Stufe L (vor Fertigkeiten).

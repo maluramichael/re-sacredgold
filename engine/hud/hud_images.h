@@ -37,7 +37,7 @@ const HudPiece* hud_pieces(size_t* count);
 
 // Drei Bilder einer Kampfkunst oder eines Zaubers (Satz +0x30 grau, +0x34 blass, +0x38 kräftig; OpenSacred
 // docs/re/arts.md, Tabellen der Exe 0x952A38 Zauber, 0x94FDB0 Waffenkünste, die Bildnummern selbst gelesen) für
-// die Künste der acht Heldenvorlagen. kind 1 Zauber, 2 Waffenkunst (HeroArt::kind). {0, 0, 0}: unbekannt.
+// alle Künste der Helden (rules/arts.h). kind 1 Zauber, 2 Waffenkunst (HeroArt::kind). {0, 0, 0}: unbekannt.
 struct ArtImages {
     int grey = 0, pale = 0, vivid = 0;
 };

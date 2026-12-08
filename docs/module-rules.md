@@ -33,7 +33,7 @@ Spieltexte stehen in keiner Datei des Moduls.
 | `inventory.h/.cpp` | `InventoryGrid`: Zellraster, Platzsuche spaltenweise, Ablegen, Entfernen |
 | `loot.h/.cpp` | `LootTables` (Kandidaten je Kategorie), `make_item` (Erzeugung aus Vorlage), `roll_drops` (Beute), Qualitätsschlüssel, Itemstufe der Beute, Tränke |
 | `item_sets.h/.cpp` | `SetIndex` aus sets.bin, Zählung getragener Teile, Setbonus-Zeilen (nur Beispiele) |
-| `arts.h/.cpp` | Kampfkünste und Zauber: Regeneration, Verkürzung durch Fertigkeiten, Tempo, Benutzen, Takt, Kombos, NPC-Stufe; bekannte Sätze als Beispiele |
+| `arts.h/.cpp` | Kampfkünste und Zauber: Regeneration, Verkürzung durch Fertigkeiten, Tempo, Benutzen, Takt, Kombos, NPC-Stufe; die Sätze beider Tabellen (`art_tables.inc`) |
 
 ## Kennungskorrektur beim Vererben (offener Punkt aus docs/module-gamedata.md)
 
@@ -204,7 +204,7 @@ Nicht nachgebaut: der Qualitätsdurchgang (der Schlüssel wirkt nur auf die Typw
 - Kombo (`0x5813D0`): 1 + Σ Schrittzeiten, Tempo 1 + Mittel der Attribute/100. Belegt: 24 s und 1,22; (1 + 79)/1,37 = 58,4 s.
 - NPC-Stufe: floor(L/5) + 1, Boss · 1,4, Champion · 1,2 (`0x580A10`).
 
-Offen: die beiden Tabellen (Zauber `0x952A38`, 70 Sätze; Waffenkünste `0x94FDB0`, 94 Sätze) liegen nur in der Exe. `known_spell`/`known_weapon_art` halten die zehn Sätze, die die Quellen mit Zahlen nennen (1070 nur mit seiner Zeit 8 s auf Stufe 1 aus der Kombo 1071 + 1070; die Aufteilung 5 + 3 L ist vermutet). Für die übrigen braucht es eine eigene Datentabelle (aus den Quellen abgeschrieben ist kein Code, aber Werte einer Exe-Tabelle; Entscheidung offen).
+Die Zahlen beider Tabellen (Zauber `0x952A38`, Waffenkünste `0x94FDB0`) liegen nur in der Exe. Sie sind am 08.12.2026 selbst daraus gelesen und stehen in `rules/art_tables.inc` (Entscheidung zu #3708: Zahlen, kein Code): alle 94 Waffenkünste, die Zauber der Helden und die Sätze 8 und 51 für die Geschosse der Seraphim. Damit ist auch 1070 belegt (5 + 3 L, Faktor 1,8 + 0,2 L).
 
 ## Gleitkomma wie im Original
 
