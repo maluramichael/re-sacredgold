@@ -14,6 +14,9 @@ namespace {
 constexpr double kReachUp = 2100, kReachDown = 900, kReachLeft = 1200, kReachRight = 1150;
 constexpr double kHeightReach = 130;
 constexpr int kWorldCells = kSectorGrid * kSectorCells;
+constexpr uint32_t kTypeFadesBeforeFigures = 0x10;  // Items.pak +0x00, geprüft bei 0x63061D
+constexpr size_t kFadePoints = 99;                  // 0x631665
+constexpr float kFadeShareMax = 0.8f;               // 0x890820
 
 struct UV {
     float u, v;
@@ -45,6 +48,11 @@ uint32_t gray(uint8_t l) {
 }
 
 }  // namespace
+
+uint32_t tree_fade_alpha(float distance, float reach, float at_point, float k) {
+    const float t = (std::min)(1.0f, distance / reach);
+    return (std::min)(255u, uint32_t((1.0f - k) * at_point + (255.0f - at_point) * t));
+}
 
 WorldScene::WorldScene(Renderer& r, const WorldData& world, game::SectorStore& store, TexturePages& pages,
                        Streamer* streamer)
@@ -321,11 +329,28 @@ void WorldScene::draw_liquid(const CellRef& ref, double time_s) {
     ++stats_.liquid_cells;
 }
 
+uint32_t WorldScene::faded_color(float x, float y) {
+    // 0x630626 bis 0x6307BB: Kasten halboffen, Abstand ganzzahlig gerundet, Alpha abgeschnitten.
+    const float reach = fade_radius * float(zoom_);
+    const int box = int(reach);
+    uint32_t alpha = 255;
+    for (FadePoint& p : fade_points_) {
+        if (!(float(p.x - box) < x && float(p.x + box) >= x && float(p.y - box) < y && float(p.y + box) > y)) continue;
+        const int dx = int(x) - p.x, dy = int(y) - p.y;
+        const float d = float(std::lround(std::sqrt(double(dx) * dx + double(dy) * dy)));
+        alpha = tree_fade_alpha(d, reach, fade_alpha, p.k);
+        ++p.corners;
+        ++stats_.faded_corners;
+    }
+    return (alpha << 24) | 0xFFFFFFu;
+}
+
 void WorldScene::draw_sprite(const StaticObject& s, const StaticItemType& type) {
     // Ecke (0, 0) auf der Lage des Statics, Stücke eins zu eins aus den MIX-Atlanten, Alphatest > 0x40, dann
     // gemischt (OpenSacred docs/02 §3.3, §6.1, docs/re/drawing.md "Blending").
     const Sprite& sp = world_.sprites.sprite(type.sprite);
     bool drawn = false;
+    const bool fades = (type.flags & kTypeFadesBeforeFigures) != 0 && !fade_points_.empty();
     for (uint32_t k = 0; k < sp.piece_count; ++k) {
         const SpritePiece& p = world_.sprites.piece(sp.first_piece + k);
         const float x0 = sx(double(s.x) + p.x0), y0 = sy(double(s.y) + p.y0);
@@ -340,8 +365,10 @@ void WorldScene::draw_sprite(const StaticObject& s, const StaticItemType& type) 
         const TexRef* tr = tex_draw(p.texture);
         if (!tr) continue;
         const float u0 = tr->map_u(p.u0), v0 = tr->map_v(p.v0), u1 = tr->map_u(p.u1), v1 = tr->map_v(p.v1);
-        const Vertex tl{x0, y0, 0, u0, v0, 0xFFFFFFFFu}, tr_{x1, y0, 0, u1, v0, 0xFFFFFFFFu};
-        const Vertex bl{x0, y1, 0, u0, v1, 0xFFFFFFFFu}, br{x1, y1, 0, u1, v1, 0xFFFFFFFFu};
+        Vertex tl{x0, y0, 0, u0, v0, 0xFFFFFFFFu}, tr_{x1, y0, 0, u1, v0, 0xFFFFFFFFu};
+        Vertex bl{x0, y1, 0, u0, v1, 0xFFFFFFFFu}, br{x1, y1, 0, u1, v1, 0xFFFFFFFFu};
+        if (fades)
+            for (Vertex* v : {&tl, &tr_, &bl, &br}) v->color = faded_color(v->x, v->y);
         const Vertex tri[6] = {tl, tr_, bl, tr_, bl, br};
         set_filter(TextureFilter::Point);
         set_alpha(true);
@@ -349,6 +376,10 @@ void WorldScene::draw_sprite(const StaticObject& s, const StaticItemType& type) 
         drawn = true;
     }
     if (drawn) ++stats_.sprites;
+    // Nach jedem Sprite, auch ohne Flag (0x6309B5 bis 0x630A28).
+    for (FadePoint& p : fade_points_)
+        if (p.corners && sp.piece_count)
+            p.k = (std::min)(kFadeShareMax, p.k + float(p.corners) / float(sp.piece_count * 4));
 }
 
 void WorldScene::draw_miniature(const StaticObject& s, const StaticItemType& type) {
@@ -443,6 +474,8 @@ void WorldScene::draw_entry(const Entry& e, const std::vector<SceneObject>& obje
                 r_.set_alpha_test(alpha_, 0x40);
             }
             ++stats_.objects;
+            if (fade_trees && o.fades && fade_points_.size() < kFadePoints)
+                fade_points_.push_back({int(o.fade_x), int(o.fade_y), 0, 0.0f});
             break;
         }
         default:
@@ -457,6 +490,7 @@ void WorldScene::render(const game::View& v, double time_s, const std::vector<Sc
     stats_.uploads = uploads;
     stats_.requested_sectors = requested;
     pages_.begin_frame();
+    fade_points_.clear();
     last_sector_id_ = -1;
     last_sector_ = nullptr;
     cam_x_ = v.cam_x;

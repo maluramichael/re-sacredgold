@@ -45,6 +45,11 @@ Shadow creature_shadow(const game::ActorType& t, int floor) {
     return floor > 0 ? Shadow::Dots : Shadow::Shape;
 }
 
+// Punkt einer Figur für durchsichtige Bäume: Mitte ihres Rahmens (0x44CF20, 0x6315F0). Für die Größe 20 x 170 der
+// meisten Typen liegt sie 0,859 * (170 - 170 / 6) / 2 = 60,8 Pixel über den Füßen (Zoom 1); die Typen mit eigener
+// Größe (Tabelle in 0x428850) nehmen hier denselben Wert (offen).
+constexpr double kFadePointUp = 60.8;
+
 // Fußpunkt in Weltpixeln (Höhe 0). Die Lage der Kreaturen ist im Original in ganzen Welteinheiten (game/coords.h).
 void foot_point(double ux, double uy, double& fx, double& fy) {
     fx = game::units_to_px_x(std::floor(ux), std::floor(uy));
@@ -68,6 +73,7 @@ struct Placement {
     Shadow shadow = Shadow::None;
     float shadow_size = 50;
     float ambient_share = SceneModel::kShareThing;
+    bool fades = false;  // Bäume davor werden um die Figur durchsichtig
     int cx = 0, cy = 0;
     ActorHit hit;  // Paket interact: Art und Kennung für den Treffertest
 };
@@ -77,6 +83,11 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
     SceneObject o;
     o.cx = p.cx;
     o.cy = p.cy;
+    if (p.fades) {
+        o.fades = true;
+        o.fade_x = float(v.screen_x(p.fx));
+        o.fade_y = float(v.screen_y(p.fy) - (p.height * game::kModelPixels * game::kViewCos + kFadePointUp) * v.zoom);
+    }
     o.draw = [p, v, lookup, pages, hits](Renderer& r) {
         SceneModel& m = *p.am->model;
         double height = p.height;
@@ -224,6 +235,7 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.cx = h.cell_x();
             p.cy = h.cell_y();
             p.hit.kind = ActorHit::Hero;
+            p.fades = true;
             update_hero_outfit();
             p.pieces = std::make_shared<const std::vector<ScenePiece>>(load_pieces(models_, hero_pieces_, now));
             // Mit Absicht die über Sitzungen laufende Zeit statt der Bildzeit: auch der Zähler des Originals beginnt
@@ -265,6 +277,14 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
                     p.t = float(c.scripted_clip_time);
                     p.from.reset();
                 }
+            // Außer dem Helden: seine Begleiter und wer kämpft (0x631485 bis 0x6315EA). Der Fall "feindlich mit
+            // Fernwaffe, ohne schon zu kämpfen" fehlt.
+            if (s_.has_combat()) {
+                using A = game::FightPose::Action;
+                const A a = s_.combat().pose(c.id).action;
+                p.fades = a == A::Stance || a == A::Attack || a == A::Hit;
+            }
+            if (c.follows()) p.fades = true;
             if (!c.equipment.empty()) {
                 const std::vector<OutfitPiece> held = weapons_of(c);
                 if (!held.empty())

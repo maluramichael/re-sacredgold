@@ -139,6 +139,26 @@ Offen: Sprites tastet das Original genau auf Texelgrenzen ab. Welcher Texel dort
 - Ziel: Punkt des Helden samt Standhöhe, auf ganze Pixel abgeschnitten, in der Bildmitte. Die Lage des Helden ist im Original ganzzahlig. Belegt durch Lesen des Speichers im Orakel: Held `(173688, 134781)` (Objekt `+0x1C`, `+0x20`), Standhöhe `+0xF0` = 0, Punkt der Weltansicht (Objekt mit der vtable `0x8920F8`, `+0x14`, `+0x18`) `(34799, 137951)`.
 - Folge (übernommen, `0x610380`, OpenSacred `docs/re/drawing.md` "The view's point"): je Bild den halben Weg, zur Null hin abgeschnitten, über 256 Pixel sofort. Nach zwei Gängen im Orakel stand die Ansicht je ein Pixel vor dem Ziel, auf der Seite, von der sie kam.
 
+## Durchsichtige Bäume (08.12.2026, Karte 3714)
+
+`scene::WorldScene`, nicht `world::WorldRenderer`.
+
+Belegt an `Sacred.exe` (mit capstone gelesen):
+
+- Betroffen sind Sprites, deren Typ das Bit `0x10` im ersten Wort von `Items.pak` trägt (`0x63061D`): Bäume, auch die Mauern mancher Gebäudehüllen (OpenSacred `docs/re/drawing.md` "The trees about the heroes").
+- Das Bild führt eine Liste von Punkten (Renderer `+0x96B3C`, je x, y, Zähler, Anteil k), leer zu Beginn (`0x6325CE`), höchstens 99 (`0x631665`). Der Punkt ist die Mitte des Rahmens der Figur (`0x6315F0` bis `0x63162E`).
+- Je Ecke eines Stücks im Kasten `r = TransSize / Zoom des Originals` um einen Punkt (`0x630626` bis `0x6306C6`): Abstand ganzzahlig gerundet, `t = min(d / r, 1)`, Alpha `TransValu * (1 - k) + (255 - TransValu) * t`, abgeschnitten (`0x630761` bis `0x6307AE`). Der letzte Treffer gilt, jeder zählt den Zähler hoch (`0x6307BA`).
+- Nach jedem Sprite, gleich welchen Typs: `k += Zähler / (4 * Stücke)`, höchstens 0,8 (`0x6309B5` bis `0x630A16`, Konstante `0x890820`). Der Zähler wird im Bild nicht zurückgesetzt.
+- `TransSize` 190 und `TransValu` 50 stehen in `Balance.bin` (Abbild `+0x960`, `+0x964`).
+
+Der Alphatest der Sprites (> `0x40`) läuft auf Texel mal Eckalpha: nah am Punkt fallen Texel ganz weg, weiter außen bleibt die Krone als Schleier.
+
+Wessen Punkt zählt (OpenSacred, dort am Code `0x631485` bis `0x6315EA`; hier nicht selbst gelesen): der eigene Held, sein Pferd, seine Begleiter, Feinde mit Fernwaffe, solange er lebt, und wer kämpft. Umgesetzt sind Held, Begleiter (`Creature::follows`) und Kreaturen in Kampfhaltung, Angriff oder Treffer.
+
+Eigene Festlegungen und Lücken: der Punkt liegt 60,8 Pixel über den Füßen, das ist die Rahmenmitte für die Größe 20 x 170 (`0x44CF20`, OpenSacred `docs/re/cursor.md`); die Typen mit eigener Größe (`0x428850`) nehmen denselben Wert. Pferde und der Fall "Feind mit Fernwaffe, der noch nicht kämpft" fehlen. Der Weg der Flüssigkeitszellen (`0x62E410`) bleibt außen vor.
+
+Test `sacred_test <spiel> game_tree`: Alphawerte wie am laufenden Original abgelesen, Held hinter Fichten bei 3470,2790 ohne Durchsicht zu 19 %, mit ihr zu 99 % sichtbar. Zum Ansehen: `pwsh -File tools/try.ps1 baeume`.
+
 ## Prüfansicht
 
 `sacred.exe -preview world [-sector X,Y] [-cell x,y] [-zoom z]`. Ohne Angabe steht die Kamera bei Zelle 3237,2520 vor der Kapelle des Klosters im Startsektor 50,39, dem Start des Seraphim (docs/re/drawing.md "An object's layer": die Stufen der Kapelle bei 3237,2522, der Novize der ersten Quest dort). Pfeiltasten oder WASD scrollen (Umschalt schneller), Bild auf/ab zoomt (0,1 bis 2), F1 bis F4 schalten Bodenauflagen, Statics, Schatten und Flüssigkeiten. Der Fenstertitel zeigt Sektor, Zelle, Zoom und Zähler.

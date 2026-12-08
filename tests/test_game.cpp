@@ -609,3 +609,82 @@ SACRED_TEST_DATA(game_occlusion) {
                 tried);
     check(best < 0.6, fmt("Held hinter einem Gebäude bei %d,%d: nur %.0f %% sichtbar", found.x, found.y, best * 100));
 }
+
+// Durchsichtige Bäume: ohne Spieldaten die Alphawerte, wie sie am laufenden Original abgelesen sind (OpenSacred
+// docs/re/drawing.md "The trees about the heroes": TransSize 190, TransValu 50).
+SACRED_TEST(game_tree_fade_math) {
+    const auto at = [](float d, float k) { return scene::tree_fade_alpha(d, 190, 50, k); };
+    check(at(0, 0) == 50 && at(22, 0) == 73 && at(34, 0) == 86 && at(59, 0) == 113 && at(190, 0) == 255 &&
+              at(400, 0) == 255,
+          "k = 0: 50 am Punkt, 73 bei 22 Pixeln, 86 bei 34, 113 bei 59, ganz ab 190");
+    check(at(0, 0.8f) == 9 && at(190, 0.8f) >= 214 && at(190, 0.8f) <= 215, "k = 0,8: 9 am Punkt, 214 am Rand");
+}
+
+// Ein Held hinter Fichten (3476, 2784): ohne Durchsicht verdeckt, mit ihr zu sehen.
+SACRED_TEST_DATA(game_tree_fade) {
+    const Vfs vfs(game_dir, "");
+    WorldData world(vfs);
+    game::SectorStore store(vfs);
+    game::Terrain t(store);
+    HeroFixture hero(vfs, world.textures, 1);
+    const int w = 400, h = 400;
+    SoftRenderer soft(w, h);
+    scene::TexturePages pages(soft, world.textures, 512);
+    struct Look {
+        Image with, without;
+        double visible = 0;  // Anteil der Heldenpixel, durch die er das Bild ändert
+        int pixels = 0;
+    };
+    auto look = [&](const game::CellPos& c, bool fade) {
+        game::View v;
+        v.width = w;
+        v.height = h;
+        v.center_on_units(game::cell_center_units(c.x), game::cell_center_units(c.y));
+        v.cam_y -= 80;
+        scene::SceneObject o = hero_object(hero, t, v, c, pages);
+        const double ux = game::cell_center_units(c.x), uy = game::cell_center_units(c.y);
+        o.fades = fade;
+        o.fade_x = float(v.screen_x(game::units_to_px_x(ux, uy)));
+        o.fade_y = float(v.screen_y(game::units_to_px_y(ux, uy)) -
+                         (t.stand_height(ux, uy, 0) * game::kModelPixels * game::kViewCos + 60.8) * v.zoom);
+        scene::SceneObject empty = o;  // derselbe Punkt ohne Figur: der Baum ist auch hier durchsichtig
+        empty.draw = [](Renderer&) {};
+        Look l;
+        l.with = render_scene(soft, world, store, v, {o}, &pages);
+        l.without = render_scene(soft, world, store, v, {empty}, &pages);
+        Image alone;
+        soft.begin_frame(0xff000000u);
+        o.draw(soft);
+        soft.end_frame(&alone);
+        int shown = 0;
+        for (size_t i = 0; i < alone.pixels.size(); ++i) {
+            if ((alone.pixels[i] & 0xffffff) == 0) continue;
+            ++l.pixels;
+            if (max_channel_diff(l.with.pixels[i], l.without.pixels[i]) > 12) ++shown;
+        }
+        l.visible = l.pixels ? double(shown) / l.pixels : 0.0;
+        return l;
+    };
+    // Die am stärksten verdeckte begehbare Zelle um die Fichten.
+    game::CellPos found{0, 0, 0};
+    double hidden = 1;
+    for (int cy = 2776; cy <= 2796 && hidden > 0.1; cy += 2)
+        for (int cx = 3468; cx <= 3488 && hidden > 0.1; cx += 2) {
+            if (!t.walkable(cx, cy, 0)) continue;
+            const Look l = look(game::CellPos{cx, cy, 0}, false);
+            if (l.pixels > 500 && l.visible < hidden) {
+                hidden = l.visible;
+                found = game::CellPos{cx, cy, 0};
+            }
+        }
+    check(hidden < 0.5,
+          fmt("Held hinter Fichten bei %d,%d: ohne Durchsicht %.0f %% sichtbar", found.x, found.y, hidden * 100));
+    if (found.x == 0) return;
+    const Look solid = look(found, false), faded = look(found, true);
+    check(faded.visible > solid.visible + 0.3 && faded.visible > 0.7,
+          fmt("mit Durchsicht %.0f %% sichtbar (ohne %.0f %%)", faded.visible * 100, solid.visible * 100));
+    if (const char* out = std::getenv("SACRED_TEST_SHOTS")) {
+        save_bmp(path_join(out, "game-tree-solid.bmp"), solid.with);
+        save_bmp(path_join(out, "game-tree-faded.bmp"), faded.with);
+    }
+}

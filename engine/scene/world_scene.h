@@ -16,6 +16,9 @@
 //      sofort geladen (zählt in den Statistiken, sollte beim Laufen selten sein).
 // Filter (docs/re/drawing.md "Blending"): Sprites mit Punktfilter und Alphatest > 0x40; Boden, Auflagen,
 // Flüssigkeiten und Miniaturen im Original über Zoom 1,2 linear, hier über linear_above (Vorgabe nie).
+// Bäume vor Figuren (0x62FF60, Typflag 0x10, docs/module-world.md "Durchsichtige Bäume"): jede Ecke eines Stücks im
+// Kasten TransSize um den Punkt einer vorher gezeichneten Figur bekommt Alpha TransValu * (1 - k) +
+// (255 - TransValu) * min(d / TransSize, 1); k wächst nach jedem Sprite um getroffene Ecken / (4 * Stücke) bis 0,8.
 #include <cstdint>
 #include <functional>
 #include <vector>
@@ -34,11 +37,19 @@ class Streamer;
 struct SceneObject {
     int cx = 0, cy = 0;
     std::function<void(Renderer&)> draw;
+    // Danach gezeichnete Bäume werden um diesen Bildschirmpunkt durchsichtig (Mitte der Figur, Held und Kämpfende).
+    bool fades = false;
+    float fade_x = 0, fade_y = 0;
 };
+
+// Alpha einer Baumecke im Abstand distance (Bildpixel) von einem Punkt (0x630761 bis 0x6307AE): reach = TransSize
+// mal Zoom, at_point = TransValu, k der bisher aufgelaufene Anteil (0 bis 0,8). Abgeschnitten wie _ftol.
+uint32_t tree_fade_alpha(float distance, float reach, float at_point, float k);
 
 struct SceneStats {
     int ground_cells = 0, floor_patches = 0, liquid_cells = 0;
     int sprites = 0, miniatures = 0, shadows = 0, objects = 0;
+    int faded_corners = 0;  // durchsichtig gemachte Ecken von Baumstücken
     int list_counts[5] = {};
     int missing_sprites = 0;
     int cells_walked = 0;
@@ -58,6 +69,10 @@ public:
     std::function<uint16_t(uint32_t)> building_state;
 
     bool draw_floors = true, draw_statics = true, draw_shadows = true, draw_liquids = true;
+    bool fade_trees = true;
+    // Balance.bin TransSize und TransValu (BalanceTable::kTransSize, kTransValu): Reichweite in Pixeln bei Zoom 1
+    // und Alpha am Punkt.
+    float fade_radius = 190, fade_alpha = 50;
     double prefetch_margin = 0.35;  // Vorlaufrand als Anteil der Bildgröße (0: nur das Bild)
     int max_uploads = 48;           // Texturen aus dem Hintergrund je Bild
     int sector_margin = 1;          // Sektoren um den Zeichenbereich, die im Hintergrund geladen werden
@@ -106,6 +121,8 @@ private:
     void draw_liquid(const CellRef& ref, double time_s);
     void draw_entry(const Entry& e, const std::vector<SceneObject>& objects);
     void draw_sprite(const StaticObject& s, const StaticItemType& type);
+    // Alpha der Ecke eines Baumstücks nach allen Punkten (der letzte Treffer gilt, jeder zählt mit).
+    uint32_t faded_color(float x, float y);
     void draw_miniature(const StaticObject& s, const StaticItemType& type);
     void draw_shadow(const StaticObject& s, const StaticItemType& type);
 
@@ -126,6 +143,12 @@ private:
     int last_sector_id_ = -1;
     const game::SectorData* last_sector_ = nullptr;
     SceneStats stats_;
+    struct FadePoint {
+        int x, y;
+        uint32_t corners;  // bisher getroffene Ecken
+        float k;
+    };
+    std::vector<FadePoint> fade_points_;  // höchstens 99 je Bild (0x631665)
 };
 
 }  // namespace sacred::scene

@@ -244,7 +244,7 @@ private:
     KeyEdges keys_;
     bool prev_mouse_ = false;
     flow::ScriptFrame sf_;
-    const char* start_tp_ = nullptr;  // -tp CX,CY[,E]: einmal nach dem ersten Laden
+    const char* start_tp_ = nullptr;    // -tp CX,CY[,E]: einmal nach dem ersten Laden
     const char* start_wear_ = nullptr;  // -wear TYP,TYP,...: einmal nach dem ersten Laden anlegen
     // Uhrzeit der neuen Uhr in Minuten. -daytime HH:MM verstellt nur, was zu sehen und zu hören ist (Leiste, Weltfarbe,
     // Musik), nicht die Spielzeit; für Bilder und zum Ausprobieren.
@@ -626,6 +626,8 @@ bool GameShell::loading_step() {
                 scene_ = std::make_unique<scene::WorldScene>(*r_, *world_, session_->store(), *pages_, streamer_.get());
                 game::GameSession* s = session_.get();
                 scene_->building_state = [s](uint32_t bi) { return s->game().building_state(bi); };
+                scene_->fade_radius = session_->data().balance.f32(BalanceTable::kTransSize);
+                scene_->fade_alpha = session_->data().balance.f32(BalanceTable::kTransValu);
                 actor_models_->set_motion_table(&session_->data().motions);
                 session_->combat().set_motion_lookup(scene::fight_motion_lookup(*actor_models_, session_->types()));
                 session_->host().set_clip_lookup([m = actor_models_.get(), ses = session_.get()](int32_t t, int slot) {

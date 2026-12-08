@@ -34,7 +34,7 @@ Graphics | Stream sectors while moving | game_streaming
 Graphics | Draw skinned, animated models | model_heroes
 Graphics | Hero sorted between statics (occlusion) | game_occlusion
 Graphics | Model shadows | -
-Graphics | Fade trees in front of the hero | -
+Graphics | Fade trees in front of the hero | game_tree_fade_math,game_tree_fade
 Graphics | Day and night | game_daylight
 Graphics | Light sources and dungeon darkness | -
 Graphics | Weather | -
