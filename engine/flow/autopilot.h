@@ -22,6 +22,7 @@
 //   march <cx> <cy> [r]     weit entferntes Ziel: Weg über die ganze Karte planen (flow/autopilot_march.h) und ihn
 //   march <Name> [r]        wie "walk" abklicken, bis r Zellen vor der Zelle bzw. der Figur (Vorgabe 3 bzw. 4)
 //   gate <cx> <cy> <zx> <zy>  auf die Zelle eines Tors klicken, bis der Held bei der Zielstelle steht
+//   gate <Name> <zx> <zy>   dasselbe für ein benanntes Objekt (Teleporter eines Skripts)
 //   hunt <cx> <cy> <r>      hingehen und jede angreifbare Kreatur bis r Zellen um die Stelle bekämpfen
 //   loot <r>                liegende Gegenstände bis r Zellen um den Helden anklicken
 //   equip                   Inventar öffnen und einen Gegenstand aus dem Rucksack anlegen (schließen: key i)

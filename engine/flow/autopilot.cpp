@@ -33,7 +33,7 @@ struct Verb {
 };
 const Verb kVerbs[] = {{"step", 1, -1},    {"limit", 1, 1},   {"await", 1, 2},  {"click", 1, 1}, {"hero", 1, 1},
                        {"key", 1, 1},      {"type", 1, -1},   {"answer", 1, 1}, {"close", 0, 0}, {"talk", 1, 1},
-                       {"touch", 1, 1},    {"open", 2, 2},    {"walk", 2, 3},   {"gate", 4, 4},  {"hunt", 3, 3},
+                       {"touch", 1, 1},    {"open", 2, 2},    {"walk", 2, 3},   {"gate", 3, 4},  {"hunt", 3, 3},
                        {"loot", 1, 1},     {"equip", 0, 0},   {"wait", 1, 1},   {"shot", 1, 1},  {"protect", 1, 1},
                        {"remember", 0, 0}, {"compare", 0, 0}, {"expect", 2, 4}, {"gap", 1, -1},  {"march", 1, 3}};
 
@@ -496,8 +496,20 @@ Autopilot::Step Autopilot::step_gate(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     if (!session || v.state() != State::Playing) return Step::Busy;
     const game::Hero& h = session->game().hero();
-    if (cells(h.cell_x(), h.cell_y(), number(s, 2), number(s, 3)) <= 5) return Step::Done;
-    walk_click(v, number(s, 0), number(s, 1));
+    // "gate <Name> <zx> <zy>": das Tor ist ein benanntes Objekt (ein Teleporter, den ein Skript aufstellt).
+    const bool named = s.args.size() == 3;
+    const size_t to = named ? 1 : 2;
+    if (cells(h.cell_x(), h.cell_y(), number(s, to), number(s, to + 1)) <= 5) return Step::Done;
+    int gx = 0, gy = 0;
+    if (!named) {
+        gx = number(s, 0), gy = number(s, 1);
+    } else if (const game::WorldObject* o = session->population().find_object(s.args[0])) {
+        gx = o->cx, gy = o->cy;
+    } else {
+        fail("kein Objekt mit dem Namen " + s.args[0]);
+        return Step::Failed;
+    }
+    walk_click(v, gx, gy);
     cooldown_ = 10;
     return Step::Busy;
 }
