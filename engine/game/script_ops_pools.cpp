@@ -223,7 +223,7 @@ bool GameScriptHost::fill_region(const Record& r) {
         c.floor = c.home_floor = floor;
         heading_to_grid(double(random() % 361), c.dir_x, c.dir_y);
         c.clip_phase = double(random() % 1000) / 100.0;
-        c.equipment = fill_items(c.type);
+        c.equipment = fill_items(c.type, c.level);
         brain_.settle(pop_.add_creature(std::move(c)));
         ++stats_.fill_creatures;
         any = true;
