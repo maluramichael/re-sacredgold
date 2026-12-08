@@ -166,9 +166,8 @@ Im Spiel (`scene::WorldScene`, `scene::ActorScene`, `game::Terrain`); `world::Wo
 - Der Zustand eines Gebäudes ist ein Bit: 1 draußen mit Dach und Hülle, `1 << n` auf Stockwerk n. Teile mit passender Maske werden gezeichnet (`building_admits`), Objekte und Kreaturen eines Stockwerks nur, wenn der Zustand es zeigt oder das Gebäude offen ist (Flag `0x400`), die der Ebene 0 immer (OpenSacred `docs/re/drawing.md` "Buildings: masks and layers").
 - Eingang, Ausgang und Treppen wechseln Ebene und Zustand (Zellen mit den Halbbytes 9, 10 und 5 bis 8).
 - Ab dem zweiten Stockwerk steht eine Figur um `Static.PAK +0x33` des Stockwerks mal 28 Einheiten höher.
-- Wird der Held versetzt (Teleport), bekommt das verlassene Gebäude den Zustand 1 zurück (angenommen, im Original nicht gelesen).
 
-Offen: die Tiefe der Bodensprites oberer Stockwerke (Typbit `0x200`, 220 Objekte in der Welt), durch die das Original verdeckt, was unter ihnen steht; hier sieht man dort Figuren der Ebene 0 durch den Boden.
+Offen: die Tiefe der Bodensprites oberer Stockwerke (Typbit `0x200`, 220 Objekte in der Welt), durch die das Original verdeckt, was unter ihnen steht; hier sieht man dort Figuren der Ebene 0 durch den Boden. Offen auch: wird der Held aus einem Gebäude versetzt (`Game::place_hero`, Teleport, `-tp`), behält es seinen Zustand und bleibt ohne Dach, bis er es wieder betritt und verlässt; was das Original dabei tut, ist nicht gelesen.
 
 Test `sacred_test <spiel> game_floors`: Haus bei 3334,2530 (Treppe hinauf und hinunter, Objekte nur im gezeigten Stockwerk), Turm bei 3342,2507 mit drei Stockwerken (Höhen 224 und 448).
 

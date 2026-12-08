@@ -459,8 +459,8 @@ SACRED_TEST_DATA(game_floors) {
     // Turm mit drei Stockwerken: Standhöhen aus Static.PAK +0x33 mal 28.
     const game::BuildingRef tower = t.building(3342, 2507);
     check(tower.valid && t.floor_count(tower) == 3, "Gebäude bei 3342,2507 mit drei Stockwerken");
+    g.set_building_state(house.index, 1);  // place_hero lässt den Zustand eines verlassenen Gebäudes stehen
     g.place_hero(game::CellPos{3342, 2507, 2});
-    check(g.building_state(house.index) == 1, "versetzt: das verlassene Haus ist wieder zu (Zustand 1)");
     const double second = g.hero_height();
     check(g.building_state(tower.index) == 4, "zweites Stockwerk: Zustand 4");
     const Image two = render("floors-tower-2.bmp");
