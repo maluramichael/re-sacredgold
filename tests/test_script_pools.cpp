@@ -39,6 +39,10 @@ struct Code {
         for (int i = 0; i < 4; ++i) body.push_back(uint8_t(uint32_t(v) >> (8 * i)));
         return *this;
     }
+    Code& mark(uint8_t tag) {
+        body.push_back(tag);
+        return *this;
+    }
     Code& str(uint8_t tag, const std::string& s) {
         body.push_back(tag);
         body.insert(body.end(), s.begin(), s.end());
@@ -142,10 +146,15 @@ SACRED_TEST_DATA(script_pools_regions) {
     const uint32_t stays = pop.add_creature(elsewhere).id;
     it.run_function("GoodToBad");
     for (const game::Creature& cr : pop.creatures()) {
-        if (cr.id == turned) check(cr.type == 276 && cr.hostile, "RegionChange: neuer Typ, feindlich");
+        if (cr.id == turned) check(cr.type == 276 && cr.hostile && cr.flags == 1, "RegionChange: Typ, Seite, Flagwort");
         if (cr.id == stays) check(cr.type == 279 && !cr.hostile, "RegionChange: nur im Gebiet");
     }
-    check(!host.script_world().replacements.empty(), "ReplaceSpawn merkt sich die Paare");
+    const std::vector<game::SpawnReplacement>& swaps = host.script_world().replacements;
+    check(!swaps.empty() && swaps[0].flags == 1 && swaps[0].side == 1, "ReplaceSpawn merkt sich die Paare (08 12)");
+    Code guard;  // 08 46: feindlich im Wachmodus; ein Gebiet, das es nicht gibt
+    guard.str(0x69, "250").num(0x02, 1).num(0x02, 2).mark(0x08).mark(0x46).op(96);
+    it.run_stream({guard.bytes.data(), guard.bytes.size()}, {});
+    check(swaps.back().flags == 0x4000 && swaps.back().side == 1, "ReplaceSpawn: Flagwort 0x4000 von 46");
 
     // ... und die nächste Füllung eines Enter im Gebiet nimmt statt 279 die 276; FillRegion füllt ein Rechteck.
     bool filled = false, region = false;

@@ -24,14 +24,6 @@ uint32_t flag_word(const Record& r) {
         if (o.kind != script::TagKind::Marker) continue;
         if (o.tag == 0x14)
             word &= 0xFFFF0000u;
-        else if (o.tag == 0x50)
-            word |= 0x10000u;
-        else if (o.tag == 0x85)
-            word |= 0x2000000u;
-        else if (o.tag == 0x45)
-            word |= 0x2000u;
-        else if (o.tag == 0x74)
-            word |= 0x8000000u;
         else
             word |= creature_mode_flags({o.tag}, nullptr);
     }

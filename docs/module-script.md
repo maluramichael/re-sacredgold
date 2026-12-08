@@ -123,7 +123,7 @@ Namen: Schlüsselwörter des im Original eingebauten Skriptübersetzers. "S" hei
 | 22 | `CallFunktion` | S | 28.551 | Aufruf | ruft eine Funktion nach Namen auf (01, mit +Var()-Ersetzung) [OS] |
 | 23 | `DefPos` | S | 38.774 | Tabelle | benannte Position: 01 Name, bis zu vier 0B (x, y, Radius, Stufe); gleicher Name ersetzt [OS] |
 | 24 | `GroupIsDead` | S | 915 | Ablauf | Wächter: beendet die Funktion, solange ein Mitglied der Gruppe 0B lebt [OS] |
-| 25 | `CheckForQuestPool` | S | 198 | Host | steht immer hinter IF, Zahl 0B [OH] |
+| 25 | `CheckForQuestPool` | S | 198 | Host | dynamische Quests: ohne Vorlagen wirkungslos (`0x490A30`) [OS][E] |
 | 26 | `Text` | S | 51.253 | Host | Dialogtext (1E Textschlüssel), zugleich Questabschnitt 'Text:' [OS][OH] |
 | 27 | `MaxOffen` | S (OS) | 0 | kein Fall | Questdirektive, kein Fall im Original [OS][E] |
 | 28 | `Delay` | S (OS) | 0 | kein Fall | Questdirektive, kein Fall im Original [OS][E] |
@@ -133,10 +133,10 @@ Namen: Schlüsselwörter des im Original eingebauten Skriptübersetzers. "S" hei
 | 32 | `Belohnungen` | S (OS) | 16.830 | Vorlage | Questvorlage, Abschnitt 'Belohnungen:' (1C 0B 0B) [OS] |
 | 33 | `HideTmpToDo` | S (OS) | 16.830 | Vorlage | Questvorlage, Abschnitt 'HideTmpToDo:' [OS] |
 | 34 | `Schatzsuche` | S (OS) | 0 | kein Fall | Questdirektive, kein Fall im Original [OS][E] |
-| 35 | `FillRegion` | S | 29 | Host | füllt ein Gebiet mit Kreaturen, Fall gemeinsam mit 51 [OH][E] |
+| 35 | `FillRegion` | S | 29 | Host | füllt das Rechteck 0C-0D, Fall gemeinsam mit 51 [OS][E] |
 | 36 | `AddHandel` | S | 11 | Host | ohne Wirkung im Original (0x48E4D0) [E] |
-| 37 | `SetRG` | S | 60 | Host | Regionswerte (vier 0B, 01) [OH] |
-| 38 | `UnsetRG` | S | 0 | Host | Gegenstück zu 37 [V] |
+| 37 | `SetRG` | S | 60 | Host | benanntes Rechteck (vier 0B, 01) [E] |
+| 38 | `UnsetRG` | S | 0 | Host | nimmt das Rechteck zurück, Funktion wie 37 (`0x48F330`) [E] |
 | 39 | `TriggerId` | eigen | 12.146 | Host | bindet eine Zahl 0B an einen Auslösernamen 01 [OS][OH] |
 | 40 | `DialogEintrag` | eigen | 16.460 | Tabelle | 80-Byte-Eintrag der Dialogtabelle {-1, Name[64], Funktionsindex, Bild, 0} [OS][D] |
 | 41 | `BlockWahl` | eigen | 4.950 | Ablauf | Blockwähler 1..5 (u16): überspringt bis 42, wenn das Questbit der Kreatur fehlt [OS] |
@@ -194,7 +194,7 @@ Namen: Schlüsselwörter des im Original eingebauten Skriptübersetzers. "S" hei
 | 93 | `ActObj` | S | 11 | Host | Objekt betätigen (01, 01) [OH] |
 | 94 | `MouseEvent` | S | 35.208 | Host | Klickfläche: 1E Text, 04 Zelle, 41 Funktion [OS] |
 | 95 | `Popup` | S | 5.092 | Host | öffnet einen Dialog nach Namen (01) [OS] |
-| 96 | `ReplaceSpawn` | S | 3.321 | Host | ersetzt Füllungen eines Gebiets [OS] |
+| 96 | `ReplaceSpawn` | S | 3.321 | Host | ersetzt Typen späterer Füllungen eines Gebiets (69, 02 02) [OS] |
 | 97 | `SetMapIcon` | S | 7.595 | Host | Kartensymbol (0B 0B 0B) [OH] |
 | 98 | `SecInfo` | S | 0 | Host | kommt nicht vor [OH] |
 | 99 | `Partikel` | S | 2.294 | Host | Partikeleffekt oder Bildschirmtext mit Farbe [OH] |
@@ -206,32 +206,32 @@ Namen: Schlüsselwörter des im Original eingebauten Skriptübersetzers. "S" hei
 | 105 | `RndVar` | S | 3.298 | Variable | Variable = rand() % (hoch - tief + 1) + tief [OS] |
 | 106 | `SetRgnDialog` | S | 2.560 | Host | Tabelle Dialognummer zu Name (02, 09) [OH] |
 | 107 | `BalanceSpawnItem` | S | 20 | Host | acht 0B [OH] |
-| 108 | `AddPoolPos` | S | 45.231 | Host | Zelle in einen benannten Pool (01, 0B, 0B) [OS] |
-| 109 | `GetPoolPos` | S | 3.001 | Host | Zelle aus einem Pool (01) [OH] |
+| 108 | `AddPoolPos` | S | 45.231 | Host | Zelle in einen benannten Pool (01, 0B, 0B) [OS][E] |
+| 109 | `GetPoolPos` | S | 3.001 | Host | Zelle aus einem Pool als DefPos (01 Pool, 01 Ziel) [E] |
 | 110 | `RenPos` | S | 0 | Host | kommt nicht vor [OH] |
 | 111 | `ToBegin` | S (OS) | 1.125 | Ablauf | Dialogbefehl: startet die Funktion von vorn [OS] |
-| 112 | `AddPoolRgn` | S | 792 | Host | Rechteck eines Pools (01, sechs 0B) [OH] |
-| 113 | `GetPoolRgn` | S | 990 | Host | Pool nach Namen (01) [OH] |
+| 112 | `AddPoolRgn` | S | 792 | Host | Fläche in einen Pool (01, sechs 0B) [E] |
+| 113 | `GetPoolRgn` | S | 990 | Host | Fläche aus einem Pool (01 Pool, bis zu drei Ziele) [E] |
 | 114 | `Waffenpool` | S | 18.120 | Host | Gegenstand in einen Waffenpool (0B Pool, 02 Gegenstand) [OS] |
 | 115 | `MakeGroup` | S | 455.240 | Host | Ausrüstungsregel für FillSector-Kreaturen [OS] |
-| 116 | `RegionChange` | S | 360 | Host | Kreaturen eines Gebiets ändern [OS] |
-| 117 | `ActivateQuest` | S | 106 | Host | (0B) [OH] |
+| 116 | `RegionChange` | S | 360 | Host | Kreaturen und Objekte eines Gebiets tauschen den Typ [OS] |
+| 117 | `ActivateQuest` | S | 106 | Host | aktive Quest für den Kompass (0B) [E] |
 | 118 | `SetClientVars` | S | 16.830 | Vorlage | Questvorlage, Beginn der Kette [OS][OH] |
-| 119 | `GetClientVars` | S | 990 | Host | (01 01 01) [OH] |
+| 119 | `GetClientVars` | S | 990 | Host | Werte einer dynamischen Quest, wirkungslos [OS][E] |
 | 120 | `GameEnd` | S | 9 | Host | Spielende, Film (0B) [OH] |
 | 121 | `AutoSave` | S | 428 | Host | automatisches Speichern (1D) [OH] |
 | 122 | `SolveTime` | S (OS) | 16.830 | Vorlage | Questvorlage, Abschnitt 'SolveTime:' (1C, 38 Minuten) [OS][D] |
 | 123 | `Strafen` | S (OS) | 16.830 | Vorlage | Questvorlage, Abschnitt 'Strafen:' (1C 0B 0B) [OS][D] |
-| 124 | `RegionFrei` | S | 264 | Host | steht immer hinter IF (0B) [OH] |
+| 124 | `RegionFrei` | S | 264 | Host | Gebiet 0B ist befriedet [OS][E] |
 | 125 | `Gewinn` | S | 5.666 | Host | Belohnung (drei 0B) [OS] |
-| 126 | `RejectQuest` | S | 40 | Host | Ablehnung (0B) [OH] |
+| 126 | `RejectQuest` | S | 40 | Host | Spruch des Helden beim Ablehnen [OS][E] |
 | 127 | `PlayMusic` | S | 204 | Host | Musik (01, 0B) [OS] |
 | 128 | `PlayJingle` | S | 99 | Host | kurze Musik (01) [OH] |
 | 129 | `SetScriptSoundControle` | S | 329 | Host | Tonsteuerung (0B) [OH] |
 | 130 | `Teleporter` | S | 597 | Host | Teleporter freischalten (0B) [OH] |
 | 131 | `GameActive` | S | 27 | Host | Simulation anhalten (0) oder fortsetzen (1) [OH] |
 | 132 | `InfoPlayer` | S | 5.936 | Host | Meldung an den Spieler (0B Art, 01 Text) [OH] |
-| 133 | `GetPoolPosition` | S | 396 | Host | (01, 04, 92) [OH] |
+| 133 | `GetPoolPosition` | S | 396 | Host | Orte aus Pools je Richtung (01, 04, 92) [E] |
 | 134 | `SetCinemaMode` | S | 104 | Host | Kinobalken [OH] |
 | 135 | `SetOnKill` | S | 271 | Host | Funktion beim Tod einer Kreatur (02, 0B, 05) [OS] |
 | 136 | `SetOnCollect` | S | 439 | Host | Funktion beim Aufheben (02, 0B, 41) [OS] |
@@ -471,7 +471,7 @@ Karte 3705, an der GOG-Exe gelesen (capstone). Umsetzung `engine/script/pools.cp
 - `GetPoolRgn` (113, `0x47B770`): wie 109 für Flächen, mit bis zu drei Zielen (erste Ecke, zweite Ecke, Punkt mit drittem Wert).
 - `GetPoolPosition` (133, `0x47A0C0`): Pools, deren Name den ersten Namen enthält, die Zahl danach ist die Richtung. Mit `04` (kleinste, größte Richtung) würfelt jedes `92` eine noch nicht gezogene Richtung und schreibt sie in seine erste Variable, sonst nennt diese die Richtung; der Ort kommt unter den zweiten Namen. Die Pools bleiben. `PoolEmpty` wird 1, wenn nichts mehr da war.
 - `ConstructVar` (`0x460720`) streicht auch jedes `+`, dem kein `VAR(` folgt; die Poolbefehle tun das, `Interpreter::expand` sonst nicht.
-- In 2.28 lebt davon: das Startskript füllt die Pools `Versteck_<Gebiet>`, die Funktion `SetzeVersteck` zieht daraus `MaxVerstecke_r<n>` Stellen (kein Skript ruft sie nach Namen, vermutlich tut es `MachVersteck` 140). Alle übrigen Pools gehören zu den dynamischen Quests, die nie laufen.
+- In 2.28 lebt davon: das Startskript füllt die Pools `Versteck_<Gebiet>` [D]. Aus ihnen zieht `MachVersteck` (140, `0x4B0C00`) selbst: es sucht Einträge der Art 2 (`0x4B0ECC`) und nimmt sie heraus (`0x4B0FD8`) [E]. Die Skriptfunktion `SetzeVersteck` tut dasselbe, aber weder ein Skript des Seraphim-Baums noch eine Zeichenkette der Exe nennt sie [D][E]. Die übrigen Pools gehören zu den dynamischen Quests, die nie laufen.
 
 ### Eigene Festlegungen und Offen
 
@@ -486,12 +486,12 @@ Karte 3705. Umsetzung `engine/game/script_ops_pools.cpp`; "Gebiet" ist das Sekto
 ### Belegt
 
 - `RegionChange` (116, `0x4ABB60`, `0x4ABFE0`, OpenSacred `netscript.md`): Paare `02` (alt, neu), Gebiet aus der Zeichenkette `69`. Alles im Gebiet nimmt den neuen Typ, Kreaturen auch Flagwort (außer `0x2000`), Seite (`08`, `0E`) und die getauschte Ausrüstung. Händler und Kreaturen mit `CreateNPC` `6B` über 0 bleiben. Solche Kreaturen mit einem ersetzten Typ gibt es in den Daten (`CreateNPC` mit `6B` 1), der Host merkt sie sich.
-- `ReplaceSpawn` (96, `0x4A79D0`, Leser `0x47CF39`): zwei `02` ohne `19` sind ein Paar. Die Einträge wirken auf Füllungen eines `Enter` im Gebiet; ein geänderter Lauf bekommt Seite und Flagwort des Eintrags.
-- `FillRegion` (35) teilt Fall und Funktion mit `FillSector` (`0x47C610`), Gebiet ist das Rechteck `0C`/`0D`.
-- `SetRG` (37, `0x48F330`, dieselbe Funktion ohne Eintragen: `UnsetRG` 38) legt ein Rechteck mit Namen ab (`0x462CA0`, Skriptmanager `+0x348`). Jeder Datensatz der Fassung nennt `RES:1` (Acker); gelesen wird das nur von einem toten Zweig der KI (OpenSacred `ai.md`).
-- `RegionFrei` (124, `0x475C70`): setzt Byte `+2` des Eintrags der Gebietstabelle (`0x61D450`, 256 zu 24 Byte) auf 100 (`0x61D540`) und meldet `REGIONPACIFIED` an den Ton.
-- `ActivateQuest` (117, `0x48D930`): macht eine Quest, die schon im Logbuch steht, zur aktiven (Hauptquests `+0x3A4`, andere `+0x3A8` je Spieler). Das Betreten einer Quest setzt denselben Platz (`0x46C316`, `0x46C34F`); die Kompassnadel liest `+0x3A4` (`0x4A5A2F`).
-- Die Tabelle Gebiet nach Region liegt bei `0x95CBFC` (ein Byte je Gebiet, Leser `0x602250`): ab Gebiet 0 `0 1 2 3 4 7 10 9 8 111 6 5 0 25 26 24 24 24 24 0 15 12 13 0 110`.
+- `ReplaceSpawn` (96, `0x4A79D0`, Leser `0x47CF39`): zwei `02` ohne `19` sind ein Paar. Die Einträge wirken auf Füllungen eines `Enter` im Gebiet; ein geänderter Lauf bekommt Seite und Flagwort des Eintrags [OS].
+- `FillRegion` (35) teilt Fall und Funktion mit `FillSector` (`0x47C610`), Gebiet ist das Rechteck `0C`/`0D` [OS][E].
+- `SetRG` (37, `0x48F330`, dieselbe Funktion ohne Eintragen: `UnsetRG` 38) legt ein Rechteck mit Namen ab (`0x462CA0`, Skriptmanager `+0x348`) [E]. Jeder Datensatz der Fassung nennt `RES:1` (Acker) [D]; gelesen wird das nur von einem toten Zweig der KI [OS] (`ai.md`).
+- `RegionFrei` (124, `0x475C70`): setzt Byte `+2` des Eintrags der Gebietstabelle (`0x61D450`, 256 zu 24 Byte) auf 100 (`0x61D540`) und meldet `REGIONPACIFIED` an den Ton [OS][E].
+- `ActivateQuest` (117, `0x48D930`): macht eine Quest, die schon im Logbuch steht, zur aktiven (Hauptquests `+0x3A4`, andere `+0x3A8` je Spieler). Das Betreten einer Quest setzt denselben Platz (`0x46C316`, `0x46C34F`); die Kompassnadel liest `+0x3A4` (`0x4A5A2F`) [E].
+- Die Tabelle Gebiet nach Region liegt bei `0x95CBFC` (ein Byte je Gebiet, Leser `0x602250`): ab Gebiet 0 `0 1 2 3 4 7 10 9 8 111 6 5 0 25 26 24 24 24 24 0 15 12 13 0 110` [E].
 
 ### Ohne Wirkung
 
