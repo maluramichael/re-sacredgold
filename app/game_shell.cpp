@@ -1182,11 +1182,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     if (r_->begin_frame(0xff000000u)) {
         const Clock tr;
         scene_->render(view_, game_time_, objects);
-        // Tag und Nacht: einmal über die fertige Welt; alles Spätere (Namen, Schadenszahlen, Oberfläche, Menüs) bleibt
-        // hell.
-        const uint32_t light = game::world_light(day_minutes);
-        if (light != 0xffffffffu)
-            r_->fill_rect(RectF{0, 0, float(r_->width()), float(r_->height())}, light, BlendMode::Multiply);
+        // Nacht und Verliesdunkel mit den Lichtquellen: einmal über die fertige Welt; alles Spätere (Namen,
+        // Schadenszahlen, Oberfläche, Menüs) bleibt hell.
+        scene::draw_world_light(*r_, view_, s, scene_->lights(), int(day_minutes) % game::kMinutesPerDay);
         t_render_ += tr.seconds() * 1000.0;
         r_->set_filter(TextureFilter::Linear);
         net_->draw_overlay(*r_, *game_ui_, fe_->ui_scale(r_->width(), r_->height()), s, view_, now_);

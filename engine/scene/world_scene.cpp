@@ -487,6 +487,7 @@ void WorldScene::draw_entry(const Entry& e, const std::vector<SceneObject>& obje
 void WorldScene::render(const game::View& v, double time_s, const std::vector<SceneObject>& objects) {
     const int uploads = stats_.uploads, requested = stats_.requested_sectors;
     stats_ = SceneStats{};
+    lights_.clear();
     stats_.uploads = uploads;
     stats_.requested_sectors = requested;
     pages_.begin_frame();
@@ -536,6 +537,8 @@ void WorldScene::render(const game::View& v, double time_s, const std::vector<Sc
                 if (list < 0) continue;
                 if (static_shadow_in_list1(s, type)) lists[1].push_back({&s, &type, 8, -1});
                 if (!building_admits(ref, s, type)) continue;
+                if ((type.flags & kTypeLight) && type.light_radius > 10)
+                    lights_.push_back({double(s.x), double(s.y), type.light_radius});
                 const bool mini = (s.flags & kStaticMiniature) != 0;
                 if (!mini && (!world_.sprites.valid(type.sprite) || type.sprite == 0 ||
                               world_.sprites.sprite(type.sprite).piece_count == 0)) {

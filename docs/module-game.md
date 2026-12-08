@@ -156,7 +156,7 @@ Noch abweichend: wir prüfen den Punkt gegen die angehobene Raute im Bild, das O
 - Miniaturen, Schatten, Flüssigkeiten wie `engine/world`.
 - Bewegliche Objekte (der Held) als Eintrag in Liste 3 nach den Statics ihrer Zelle (übernommen, "The models": "a model is drawn after every sprite of an earlier row and of an earlier cell of its row, and after its cell's statics"). Statics zeichnen ohne Tiefe; was danach kommt, liegt über dem Helden. So verdecken Häuser und Bäume späterer Zeilen den Helden, ganz wie im Original. Belegt (`game_occlusion`): auf freiem Platz (3237, 2527) 100 % von 2.589 Heldenpixeln sichtbar, hinter den Birken bei 3264,2520 nur 22 %.
 - Modell (`SceneModel`): Pose und Skinning mit `pose_world` und `blend_matrix` aus `engine/model`, Projektion wie oben, Z = 0,5 − (Abstand zum Betrachter) / 4000 nur gegen sich selbst, Alphatest 0x40, Alphamischung, linearer Filter, keine Rückseitenentfernung (übernommen, "The models"; `docs/module-model.md`). Texturen der Modelle als Einzeltexturen (Bilinearfilter ohne Nähte zu Nachbarplätzen).
-- Licht der Modelle (belegt, `0x62478C` bis `0x624825` und `0x631B59` bis `0x631C42`): ein weißes Richtungslicht entlang (1, −1, −3)/√11 im Rahmen der Modelle, je Ecke min(1, 0,7 s + max(0, N·L)) mit s = 0,3 für Typen der Kategorie 3 (`Items.pak +0x2E`) und 0,8 für alles andere. Bei Tag ist die Farbe weiß; die Nacht liegt über dem ganzen Weltbild ("Tag und Nacht"), Verliese fehlen.
+- Licht der Modelle (belegt, `0x62478C` bis `0x624825` und `0x631B59` bis `0x631C42`): ein weißes Richtungslicht entlang (1, −1, −3)/√11 im Rahmen der Modelle, je Ecke min(1, 0,7 s + max(0, N·L)) mit s = 0,3 für Typen der Kategorie 3 (`Items.pak +0x2E`) und 0,8 für alles andere. Bei Tag ist die Farbe weiß; Nacht und Verlies liegen über dem ganzen Weltbild ("Lichtquellen und Verliesdunkel").
 - Schatten der Modelle (belegt, `0x44B230`, `0x406FF0`, `0x407960`, `0x5C97B0`): Kreaturen auf dem Boden werfen den Schatten ihrer Gestalt samt Waffen (Punkt h über dem Boden wandert um h/2 nach rechts und h/2 nach hinten, schwarz mit Alpha 170, jedes Pixel einmal je Bild über `DepthMode::Once` statt Schablone). Auf einem Stockwerk eines Gebäudes (Objekt `+0x2C` gesetzt) stattdessen fünf weiche Punkte `SHADOWDOT.TGA` unter Wurzel und Füßen (halbe Seite 0,6 · `Items.pak +0x14`, Farbe `0x50000000`). Behälter der Kategorie 4 werfen immer den Schatten ihrer Gestalt. Kreaturen mit dem Flag NOSHADOW keinen. Im Orakel: Punkte unter der Seraphim in der Kapelle, Gestalt draußen und an der Truhe. Auch die Helden anderer Spieler werfen ihn (`scene::PlayerFigures`, Punkte mit der Vorgabegröße 50). Der Schatten bleibt bei Nacht gleich dunkel (OpenSacred `docs/re/drawing.md` "The models' shadows"). Offen: Schatten fliegender Wesen auf dem Boden unter ihnen, und die Einstellung `DETAILLEVEL` 0 (Punkte überall). Test `sacred_test <spiel> game_model_shadow`: auf dem Boden Grund 150 zu 50 an jedem getroffenen Pixel, Wurf nach rechts oben, auf dem Stockwerk die weichen Punkte.
 - Filter: das Original filtert Boden und Miniaturen über Zoom 1,2 linear. Vergrößert zeigt das Nähte zwischen den Rauten (Nachbartexel im Blatt und in der Seite); Vorgabe deshalb überall Punktfilter (gleich dem Software-Bild), `-linear 1.2` stellt das Original ein.
 
@@ -259,10 +259,33 @@ Quellen: die acht Shop-Bilder von Steam (https://store.steampowered.com/app/1232
 - Türen gelten als offen, solange die Skript-Auslöser fehlen.
 - Takt 132 aus OpenSacreds Angabe zur Startklinge, nicht aus den Item-Sätzen gerechnet.
 
+## Lichtquellen und Verliesdunkel
+
+Code: `engine/scene/lighting.h`, Tests `game_lights` und `game_dungeon_light` (#3713). Der Durchgang aus "Tag und Nacht" ist seitdem ein Gitter (24 Weltpixel) aus Dreiecken, deren Eckfarben das Licht an der Stelle tragen, weiter multiplizierend über dem fertigen Weltbild, in beiden Renderern.
+
+Selbst gelesen (GOG 2.28):
+
+- Farbe eines Punkts (`0x41B510`): im Verlies (`+0x9E0C`) zu jeder Uhrzeit, sonst mit Nachtbit. Die Lichtstufe beginnt bei 32 (`0x41B5E7`, `0x41B7BE`), jede Quelle, deren y höchstens ihren Radius entfernt ist, gibt Radius minus Abstand dazu, höchstens 223, die Summe endet bei 255 (`0x41D860`, `0x41B627` bis `0x41B69E`).
+- Verliesrampe (`0x41890C` bis `0x418939`, Tabellen `+0x10A18` bis `+0x11218`): grau, Stufe · 0,75 + 64, also 88 fern jeder Quelle und weiß im vollen Licht. OpenSacred `docs/re/daynight.md` nennt (Blaurampe) · 0,75 + 64; das passt nicht zum x87-Stapel an dieser Stelle (multipliziert wird die Stufe, nicht der gerundete Blauwert).
+
+Aus OpenSacred `docs/re/daynight.md` übernommen (dort am Code gelesen):
+
+- Quellen der Welt: Statics der Zeichenlisten, deren Typ das Flag `0x20000` hat, an ihrer Lage mit dem Radius aus `Items.pak +0x32` (`0x41B170`), nur Radien über 10. Die Radien 220, 300, 450 und 600 der vier `SimpleLight`-Typen sind an den Daten geprüft.
+- Licht des Helden (`0x54A7B0`): im Verlies 200, mit Fackel (Typen `0x1600`, `0x1601`) 300; draußen nachts 1000 − N · 700 / 255, doppelt für Waldelfe und Vampirin bei Nacht, mit Fackel halb mehr.
+- Verlies ist der Sektor des Helden mit einem Anhangeintrag der Art 4 (`0x622E20`, `Sector::dungeon`).
+
+Eigene Festlegungen (Annahmen):
+
+- Der Abstand wird in Weltpixeln gemessen (Bildschirmpixel bei Zoom 1), mit `sqrt` statt der schnellen Kehrwurzel des Originals.
+- Das Original gibt die Farbe den Ecken seiner Weltflächen mit; hier liegt sie als Gitter über dem Bild.
+- Das Licht des Helden sitzt an seinem Fußpunkt auf Standhöhe. Als Fackel zählt jeder getragene Gegenstand der beiden Typen, auch im nicht gewählten Waffensatz.
+
+Offen: Scheine über den Lampen (`PARTICLE_GLOW01`), Licht der Feuer aus den Skripten (Partikelobjekte 884 bis 886) und der Zauber, Licht der Begleiter und anderer Spieler, Gegenstandseffekt 865.
+
 ## Offene Punkte
 
 - Ausblenden der Bäume um den Helden (`docs/re/drawing.md` "The trees about the heroes"), Fußspuren ("The footprints") fehlen. Ein Held direkt hinter einem Haus ist deshalb ganz verdeckt.
-- Verliese und die Lichtquellen der Welt ("Tag und Nacht"), die Partikel der Feuerschalen.
+- Die Partikel der Feuerschalen und ihr Licht ("Lichtquellen und Verliesdunkel").
 - Kreaturen blenden noch nicht über und stehen in der Haltung ohne Waffenklasse; die erneute Suche läuft nur für Skriptwege, nicht für Verfolger.
 - Obere Stockwerke mit Tiefe (Typbit `0x200`, `+0x33`, "Depth") und Treppen sind im Code, aber nicht an einem Gebäude mit zwei Stockwerken geprüft; das Kloster hat nur eines.
 - Skript-Auslöser für Türen (`TriggerPatch`) und `bin/treppe.bin` für Klicks vor Treppen.

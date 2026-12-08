@@ -199,7 +199,7 @@ Bilder unter dem Bilderordner, aufgenommen mit `-shot <datei.bmp> -shot-at 3`, m
 
 ## Offene Punkte
 
-- Nacht und Licht: Schattenalpha `255 - N` und Lichtradien der Typen mit 0x20000 (docs/re/daynight.md) fehlen. `WorldRenderer` zeichnet Tag; die Weltfarbe der Nacht legt die Sitzung über das Bild (`module-game.md` "Tag und Nacht").
+- Nacht und Licht: Schattenalpha `255 - N` fehlt. `WorldRenderer` zeichnet Tag; Nacht, Verlies und die Lichtradien der Typen mit 0x20000 legt die Sitzung über das Bild (`module-game.md` "Lichtquellen und Verliesdunkel").
 - Zweite Lage der klaren Wasser (`DETAILLEVEL` 2), Übergänge des Bodens (`0x62D3C0` laut docs/re/drawing.md) über die Auflagen hinaus sind nicht untersucht.
 - `WorldRenderer` kennt nur den Gebäudezustand 1; Innenräume zeigt das Spiel (oben "Innenräume und Stockwerke"). Die Tiefe der oberen Stockwerke (Typbit 0x200, `+0x33`) fehlt.
 - Bewegliche Objekte, Figuren und Skriptobjekte (Türen sind Skriptobjekte, docs/02 §5.7) kommen mit den Modellen (Meilenstein 4) und Skripten.

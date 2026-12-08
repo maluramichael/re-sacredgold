@@ -92,6 +92,7 @@ struct StaticItemType {
     uint8_t kind = 0;                      // +0x00 als u8
     uint32_t mini_atlas = 0;               // +0x04
     uint32_t sprite = 0;                   // +0x10
+    uint16_t light_radius = 0;             // +0x32, nur mit kTypeLight
     uint16_t shadow_cell = 0;              // +0x5B
     int16_t shadow_dx = 0, shadow_dy = 0;  // +0x5D, +0x5F (Hälften)
     uint8_t shadow_shape = 0;              // +0x63

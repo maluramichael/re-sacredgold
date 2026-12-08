@@ -36,7 +36,7 @@ Graphics | Hero sorted between statics (occlusion) | game_occlusion
 Graphics | Model shadows | game_model_shadow
 Graphics | Fade trees in front of the hero | game_tree_fade_math,game_tree_fade
 Graphics | Day and night | game_daylight
-Graphics | Light sources and dungeon darkness | -
+Graphics | Light sources and dungeon darkness | game_lights,game_dungeon_light
 Graphics | Weather | -
 Graphics | Spell and particle effects | -
 Graphics | Interiors with several floors | game_walk,game_floors

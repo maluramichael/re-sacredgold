@@ -98,6 +98,7 @@ ItemTypes::ItemTypes(const std::string& path) {
         t.kind = r.read<uint8_t>(0x00);
         t.mini_atlas = r.read<uint32_t>(0x04);
         t.sprite = r.read<uint32_t>(0x10);
+        t.light_radius = r.read<uint16_t>(0x32);
         t.name = r.read_string(0x37, 32);
         t.shadow_cell = r.read<uint16_t>(0x5B);
         t.shadow_dx = r.read<int16_t>(0x5D);

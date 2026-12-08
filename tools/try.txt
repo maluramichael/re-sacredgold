@@ -6,6 +6,7 @@ fenster|Schilder und Zeichen liegen unter dem Inventar (Taste I)||+900:key i
 questbuch|Questbuch (Taste L)||+900:key l
 karte|Weltkarte (Taste M, linke Taste halten: Lupe); Tab halten: Übersichtskarte||+900:key m
 nacht|Nacht vor der Kapelle|-daytime 23:30|
+dunkel|Verliesdunkel: grau, heller um den Helden und an Lampen, ein paar Schritte laufen|-tp 4826,385 -cheat-god|
 haendler|Händler im Dorf: anklicken zum Handeln|-tp 3429,2556|
 goblins|Goblinlager: bewaffnete Füllungen, Rudel, Schlagtakt|-tp 2976,2784|
 verlies|Verlies: halb so große Rudel|-tp 4824,389|

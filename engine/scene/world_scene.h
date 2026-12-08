@@ -26,6 +26,7 @@
 #include "game/game.h"
 #include "game/sector_store.h"
 #include "gfx/renderer.h"
+#include "scene/lighting.h"
 #include "scene/texture_pages.h"
 #include "world/world.h"
 
@@ -87,6 +88,8 @@ public:
     void render(const game::View& v, double time_s, const std::vector<SceneObject>& objects);
 
     const SceneStats& stats() const { return stats_; }
+    // Lichtquellen der Statics der letzten render() (Typflag 0x20000, Radius über 10, wie 0x41B170).
+    const std::vector<LightSource>& lights() const { return lights_; }
 
 private:
     struct CellRef {
@@ -143,6 +146,7 @@ private:
     int last_sector_id_ = -1;
     const game::SectorData* last_sector_ = nullptr;
     SceneStats stats_;
+    std::vector<LightSource> lights_;
     struct FadePoint {
         int x, y;
         uint32_t corners;  // bisher getroffene Ecken
