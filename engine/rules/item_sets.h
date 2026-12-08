@@ -68,8 +68,7 @@ enum class SetField : uint8_t {
 };
 
 // Eine Zeile der Setboni: gilt ab "pieces" getragenen Teilen.
-// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder in der Reihenfolge der Tabelle der Exe, wenige
-// hundert Stück
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Reihenfolge der Exe
 struct SetBonus {
     uint8_t set = 0;
     uint8_t pieces = 0;

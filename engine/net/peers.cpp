@@ -632,8 +632,7 @@ void NetClient::update(double now) {
         if (state_ != State::Connected || h.session != conn_.session()) continue;
         if (h.type == MsgType::Disconnect) {
             const uint8_t why = r.u8();
-            // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): 0 heißt kein Grund und kommt so aus dem
-            // Paket
+            // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): 0 = keiner
             fail(std::string("Host: ") + leave_reason_text(LeaveReason(r.ok() ? why : 0)));
             state_ = State::Closed;
             return;
