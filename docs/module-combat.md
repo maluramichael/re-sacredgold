@@ -257,7 +257,7 @@ Namen wie die Bilddateien der Tabellen.
 |---|---|---|
 | 1071 ATTACKE | sieben Schläge, nächster Gegner, wenn das Ziel weg ist | Bogenschüsse |
 | 1070 HARDHIT | ein Schlag am Trefferzeitpunkt | Bogenschüsse |
-| 1069 RUNDUM | je Takt die Kreatur an der Klinge, nie zweimal nacheinander | Klinge als Kreisbahn statt Waffenknochen; Bogenschüsse |
+| 1069 RUNDUM | je Takt die der Klinge nächste, nie zweimal nacheinander (eine einzelne also nur einmal) | Klinge als Kreisbahn statt Waffenknochen; Bogenschüsse |
 | 1072 KICK | Schlag und Rückstoß (400 je Sekunde, 3 s still) | Funken |
 | 1020 WIRBELSCHLAG | Drehung 1.000 Grad je Sekunde, Rundum mit Rückstoß | Klinge genähert, Drehsinn vermutet |
 | 1054 SCHLEUDERKLINGEN | die Klinge trifft, was sie berührt | Bahn genähert (zweimal 200 hinaus und zurück) |
@@ -270,7 +270,7 @@ Namen wie die Bilddateien der Tabellen.
 | 18 IRRITATION | Ziel steht still, Dauer nach Stufe (3 s bei Goblin Stufe 5) | im Original läuft es dabei umher |
 | 19 BEKEHRUNG | Ziel greift andere Gegner an, Stufengrenze, keine großen Typen | Wahl der Gegner vermutet (nächster bis 1.000) |
 | 20 LICHT | Fläche 200 um die Heldin gegen Untote, Dämonen, Geister | Licht bei Nacht |
-| 21 GLAUBENSSTAERKE | nach 1,6 s A plus 75 Prozent (28,5 auf 49) | Glühen |
+| 21 GLAUBENSSTAERKE | nach 1,6 s A plus 75 Prozent des Faktors (28,5 auf 49,9; die Quelle nennt 49, die Rechnung dahinter ist nicht geprüft) | Glühen |
 | 22 LICHTSCHILD | lenkt Treffer von Fernkämpfern mit der Chance des Originals ab | Kreaturen schießen noch keine Pfeile |
 
 ### Andere Klassen
@@ -281,9 +281,11 @@ Namen wie die Bilddateien der Tabellen.
 | Kampfmagier | 2, 5, 7, 32 | 24, 27, 28, 30, 31 (Wirkungspaare), 33 (ohne Kette) | 1, 4, 11, 16, 23, 25, 26, 29, 34, 35 |
 | Dunkelelf | 1065 bis 1068 | | 1042 bis 1053 |
 | Waldelfe | 1061 bis 1064 (im Nahbereich) | 37, 42 | 3, 36, 38 bis 41, 1004 bis 1008, Pfeile |
-| Vampirin | 1038 bis 1041, 1073 bis 1076 | | 1022 bis 1037, Nachtform |
+| Vampirin | 1073 bis 1076; 1038 bis 1041 (Nachtkünste, hier auch am Tag, das Original lehnt sie dann ab, `0x51D840`) | | 1022 bis 1037, Nachtform |
 | Zwerg | 1078 bis 1080 | 58, 59 | 55 bis 57, 1082 bis 1087, 1089, Schusswaffen |
 | Dämonin | 1092 | 63 | 60, 62, 64 bis 67, 1091, 1094, 1097 bis 1103 |
+
+Nicht am Bild geprüft: mit `-cheat-arts` auf Stufe 1 liegen fünf Kunstplätze über der Schiene für einen.
 
 Noch offen für alle: Zauberseite und Kombos, Runen lesen, Bonusstufen und Regenerationsboni (813, 814) aus Gegenständen, Künste der Kreaturen, Reiten. Eine neue Seraphim kennt hier auch Zauber 18 aus der Vorlage, im Original nur 1071 (OpenSacred `arts.md` "The heroes' starting arts").
 

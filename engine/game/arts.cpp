@@ -875,14 +875,15 @@ void HeroArts::sweep(double angle, double reach_percent, bool knocks) {
     const Hero& h = s_.game().hero();
     const double bx = h.x + std::cos(angle) * 80.0, by = h.y + std::sin(angle) * 80.0;
     const rules::WeaponArtRecord* wa = rules::known_weapon_art(action_.id);
-    for (const uint32_t id : foes_within(h.x, h.y, 600.0, false)) {
+    // Nur die der Klinge nächste zählt: war sie die letzte, trifft dieser Takt nichts (arts.md "A Rundum's run").
+    for (const uint32_t id : foes_within(bx, by, 1000.0, false)) {
         const Creature* cr = c_.creature(id);
-        const double radius = std::floor(c_.reach_to(id) * reach_percent * 0.01);
-        if (dist(cr->x, cr->y, bx, by) >= radius || dist(cr->x, cr->y, h.x, h.y) >= radius) continue;
-        if (id == action_.last_struck) continue;
-        action_.last_struck = id;
-        strike(id, rules::weapon_art_damage_factor(*wa, action_.level));
-        if (knocks) knock(id, wa->b_base + wa->b_step * action_.level, action_.level, false);
+        if (dist(cr->x, cr->y, bx, by) >= std::floor(c_.reach_to(id) * reach_percent * 0.01)) continue;
+        if (id != action_.last_struck) {
+            action_.last_struck = id;
+            strike(id, rules::weapon_art_damage_factor(*wa, action_.level));
+            if (knocks) knock(id, wa->b_base + wa->b_step * action_.level, action_.level, false);
+        }
         return;
     }
 }

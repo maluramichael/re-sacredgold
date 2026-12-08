@@ -214,24 +214,37 @@ SACRED_TEST_DATA(combat_arts_seraphim) {
     const uint32_t gob2 = f.goblin(2, 1);
     check(gob && gob2, "zwei Goblins");
 
-    check(started(f.make(1070, gob)) && f.arts().strikes() == 1, "1070: ein Schlag");
-    check(started(f.make(1072, gob)) && f.arts().strikes() == 1, "1072: ein Tritt");
+    game::ArtOrder o = f.make(1070, gob);
+    check(started(o) && f.arts().strikes() == 1, "1070: ein Schlag");
+    o = f.make(1072, gob);
+    check(started(o) && f.arts().strikes() == 1, "1072: ein Tritt");
     f.run(4);  // Rückstoß vorbei
-    check(started(f.make(1069, gob)) && f.arts().strikes() >= 1,
-          "1069: Rundum trifft, Schläge " + std::to_string(f.arts().strikes()));
-    check(started(f.make(1020, gob)) && f.arts().strikes() >= 1,
-          "1020: Wirbelschlag trifft, Schläge " + std::to_string(f.arts().strikes()));
+    o = f.make(1069, gob);
+    int n = f.arts().strikes();
+    check(started(o) && n >= 1, "1069: Rundum trifft zwei Goblins, Schläge " + std::to_string(n));
+    o = f.make(1020, gob);
+    n = f.arts().strikes();
+    check(started(o) && n >= 1, "1020: Wirbelschlag trifft, Schläge " + std::to_string(n));
     f.run(5);
     f.home();
-    check(started(f.make(1054, gob)) && f.arts().strikes() >= 1,
-          "1054: Schleuderklingen treffen, Schläge " + std::to_string(f.arts().strikes()));
+    o = f.make(1054, gob);
+    n = f.arts().strikes();
+    check(started(o) && n >= 1, "1054: Schleuderklingen treffen, Schläge " + std::to_string(n));
+
+    f.home();
+    f.clear();
+    const uint32_t lone = f.goblin(2);
+    o = f.make(1069, lone);
+    n = f.arts().strikes();
+    check(started(o) && n == 1, "1069: eine einzelne Kreatur trifft der Rundum einmal, Schläge " + std::to_string(n));
 
     f.home();
     f.clear();
     const uint32_t far = f.goblin(4);
     const game::Creature* t = f.creature(far);
     const double before = std::hypot(t->x - f.hero().x, t->y - f.hero().y);
-    check(started(f.make(1017, far)) && f.arts().strikes() == 1, "1017: Sprung mit einem Schlag");
+    o = f.make(1017, far);
+    check(started(o) && f.arts().strikes() == 1, "1017: Sprung mit einem Schlag");
     t = f.creature(far);
     const double after = std::hypot(t->x - f.hero().x, t->y - f.hero().y);
     check(after < before - 80, "1017: der Held landet beim Ziel (" + num(before) + " -> " + num(after) + ")");
@@ -305,7 +318,8 @@ SACRED_TEST_DATA(combat_arts_seraphim) {
     for (int i = 0; i < 200; ++i) turned += f.arts().turns_arrow(5) ? 1 : 0;
     check(turned > 100 && turned < 160, "22: lenkt etwa 2(5L+9)/(L'+9+c) ab, " + std::to_string(turned) + " von 200");
 
-    check(started(f.make(1019, 0)) && f.arts().effect_left(1019) > 28, "1019: 29,5 + 0,5 L Sekunden");
+    o = f.make(1019, 0);
+    check(started(o) && f.arts().effect_left(1019) > 28, "1019: 29,5 + 0,5 L Sekunden");
     const uint32_t shot = f.goblin(5);
     check(f.arts().shoots(260), "1019: jeder Angriff ist ein Schuss");
     f.combat().attack(shot);
