@@ -236,6 +236,13 @@ SACRED_TEST_DATA(interact_dialog) {
 
 // Höhleneingang bei den Elfen (3431, 2697): Klick auf die Zelle daneben lenkt treppe.bin auf die Auslöserzelle, der
 // Schritt darauf löst tprein2HQ_HE_3_3_1 aus, dessen Funktion den Helden in die Höhle teleportiert.
+// Zwei 0C ohne 0D sind die beiden Ecken (teleportTrigger12_rg1 aus dem Startskript, so auch im Stand des Originals).
+SACRED_TEST_DATA(interact_box_corners) {
+    Play p(game_dir, 1);
+    const interact::TriggerBox* box = p.in->triggers().box_at(4824, 387, 0);
+    check(box && box->name == "teleportTrigger12_rg1" && box->x1 == 4825, "Fläche über beide Zellen");
+}
+
 SACRED_TEST_DATA(interact_cave) {
     Play p(game_dir, 5);
     p.close_windows(8);

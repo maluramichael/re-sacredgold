@@ -438,15 +438,15 @@ bool Interaction::hook_world_record(const Record& r, const CallContext& ctx) {
             o->pose_time = s_.time();
             return true;
         }
-        case 4: {  // SetBaseTrigger: 01, Ecke 0C oder 04, zweite Ecke 0D
+        case 4: {  // SetBaseTrigger: 01, Ecke 0C oder 04, zweite Ecke 0D oder ein zweites 0C
             const Operand* n = r.find(0x01);
             if (!n) return false;
             script::ScriptPosition a, b;
             bool has_b = false;
             for (const Operand& o : r.operands) {
-                if (o.tag == 0x0C || o.tag == 0x04)
+                if ((o.tag == 0x0C || o.tag == 0x04) && !a.valid)
                     a = it.position(o);
-                else if (o.tag == 0x0D) {
+                else if (o.tag == 0x0C || o.tag == 0x04 || o.tag == 0x0D) {
                     b = it.position(o);
                     has_b = true;
                 }
