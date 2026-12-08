@@ -213,7 +213,8 @@ SACRED_TEST_DATA(creature_functions_saved) {
 SACRED_TEST_DATA(creature_functions_group_goto) {
     const double gx = game::cell_center_units(3202), gy = game::cell_center_units(2475);
     {
-        // Die Ziele: das erste Mitglied am Ort, die anderen höchstens (60, 60) gedreht daneben.
+        // Die Ziele: das erste Mitglied am Ort, die anderen (20, 20) bzw. (40, 40) gedreht daneben, die Koordinaten
+        // danach abgeschnitten (bis 1,4 weiter).
         Abbey a(game_dir);
         a.accept();
         a.s->interpreter().run_function("tot1_1");
@@ -222,8 +223,8 @@ SACRED_TEST_DATA(creature_functions_group_goto) {
             const game::Creature* c = a.creature(ids[i]);
             const double off = std::hypot(c->goto_x - gx, c->goto_y - gy);
             check(c->goto_pending && off <= (i == 0  ? 0.01
-                                             : i < 5 ? 29.0
-                                                     : 57.0),
+                                             : i < 5 ? 30.0
+                                                     : 58.0),
                   "Ziel von Mitglied " + std::to_string(i) + ": " + std::to_string(off));
         }
     }
