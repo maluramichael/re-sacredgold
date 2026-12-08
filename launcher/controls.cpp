@@ -153,6 +153,7 @@ const std::vector<SwitchControl>& switch_controls() {
         range(SW("-quit", Decimal, IDC_DEV_QUIT), 0, 0),
         SW("-background", Check, IDC_DEV_BACKGROUND),
         SW("-daytime", Text, IDC_DEV_DAYTIME),
+        not_original(SW("-wear", Text, IDC_DEV_WEAR)),
         // Darstellung und Speicher
         not_original(
             choices(SW("-look", Choice, IDC_DEV_LOOK), {{"", L"Add-on (as 2.28)"}, {"sacred", L"First game"}})),

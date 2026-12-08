@@ -204,6 +204,8 @@ BEGIN
     LTEXT           "Jump to something freshly built (new game as Seraphim, mouse and keys stay yours):", -1, 6, 42, 408, 10
     LISTBOX         IDC_TRY_LIST, 6, 54, 408, 160, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP
     PUSHBUTTON      "Try it", IDC_TRY_PLAY, 6, 219, 80, 16
+    LTEXT           "Wear items (type numbers)", -1, 130, 223, 90, 10
+    EDITTEXT        IDC_DEV_WEAR, 224, 220, 190, 14, ES_AUTOHSCROLL
 END
 
 IDD_PAGE_AUTOPILOT DIALOGEX 0, 0, 420, 240
