@@ -522,17 +522,21 @@ Interpreter::Step Interpreter::step(Frame& f, const Record& r) {
             return ok ? Step::Continue : Step::Stop;
         }
         case 15:
+            host_.typed_done(r.op);
             op_end_quests(r, false, ctx);
             return Step::Continue;
         case 54:
+            host_.typed_done(r.op);
             op_end_quests(r, true, ctx);
             return Step::Continue;
         case 20: {
+            host_.typed_done(r.op);
             const Operand* q = r.find(0x0B);
             if (q) trigger_quest(number(*q), ctx);
             return Step::Continue;
         }
         case 21: {
+            host_.typed_done(r.op);
             const Operand* q = r.find(0x0B);
             if (q) set_up_quest(number(*q), ctx);
             return Step::Continue;
@@ -587,7 +591,9 @@ Interpreter::Step Interpreter::step(Frame& f, const Record& r) {
         ++stats_.no_case;
         return Step::Continue;
     }
-    if (!host_typed(r, ctx)) {
+    if (host_typed(r, ctx)) {
+        host_.typed_done(r.op);
+    } else {
         ++stats_.host_records;
         host_.world_record(r, ctx);
     }

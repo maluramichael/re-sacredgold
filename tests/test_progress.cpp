@@ -4,7 +4,8 @@
 // Gewicht je Typ = Zahl seiner Datensätze in allen FunkCode/StartCode/QuestCode-Dateien. Als ausgeführt zählen
 // Typen, die der Interpreter selbst erledigt (Ablauf, Variablen, Aufrufe, Tabellen), Typen, die auch das Original
 // nie ausführt (Questvorlagen, Typen ohne Fall in der Sprungtabelle), und Welt- und Questtypen nur dann, wenn der
-// Skript-Host sie beim Start einer Seraphim-Sitzung mit Wirkung umgesetzt hat (HostStats::handled_ops).
+// Skript-Host sie in einer Seraphim-Sitzung (Start, dann alle Funktionen einmal) mit Wirkung umgesetzt hat
+// (HostStats::handled_ops).
 #include <algorithm>
 #include <cstdio>
 #include <string>
@@ -44,6 +45,13 @@ SACRED_TEST_DATA(progress_script_host) {
     interact::Interaction interaction(session);
     while (!session.load_step()) {
     }
+    // Beim Start läuft nur ein kleiner Teil der Typen. Danach jede Funktion des Baums einmal, mit den echten Operanden:
+    // ein Typ zählt, wenn er dabei mindestens einmal Wirkung hatte (und nebenbei darf nichts abstürzen).
+    const int functions = int(session.tree().vectoren().functions.size());
+    for (int i = 1; i < functions; ++i) {
+        session.host().begin(game::Origin::Script, 40, 40);
+        session.interpreter().run_function(i);
+    }
     const game::HostStats& hs = session.host().stats();
 
     uint64_t done = 0;
@@ -67,6 +75,9 @@ SACRED_TEST_DATA(progress_script_host) {
                 ok = hs.handled_ops.count(uint16_t(op)) > 0;
                 break;
         }
+        if (!ok)
+            std::printf("     fehlt %3d %-24s %7llu" "\n", op, script::opcode_name(uint16_t(op)),
+                        (unsigned long long)per_op[op]);
         if (ok) {
             done += per_op[op];
             ++types_done;

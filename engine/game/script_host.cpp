@@ -417,6 +417,11 @@ bool GameScriptHost::creature_position(const std::string& cpos, ScriptPosition& 
     return false;
 }
 
+void GameScriptHost::typed_done(uint16_t op) {
+    // 26, 44, 53, 60 und 95 zählen ihre Methoden selbst (nur mit Empfänger); 104 hat noch keinen Ton zur Folge.
+    if (op != 26 && op != 44 && op != 53 && op != 60 && op != 95 && op != 104) ++stats_.handled_ops[op];
+}
+
 void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
     ++stats_.world_ops[r.op];
     bool handled = true;

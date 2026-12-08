@@ -114,6 +114,8 @@ public:
 
     // Alle übrigen Datensätze, die die Welt betreffen (Auslöser, Spawns, Zustände, Kompass, Musik ...).
     virtual void world_record(const Record& rec, const CallContext& ctx) = 0;
+    // Ein Typ mit eigener Methode oben (oder ein Questbefehl) wurde ausgeführt: nur für die Zählung (docs/progress.md).
+    virtual void typed_done(uint16_t op) { (void)op; }
 };
 
 // Questflags wie im Original (+0x120 des Questeintrags, docs/re/netscript.md "Quests").

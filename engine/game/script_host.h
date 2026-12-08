@@ -149,6 +149,7 @@ public:
     bool creature_position(const std::string& cpos, script::ScriptPosition& out) override;
     int32_t random() override;
     void world_record(const script::Record& rec, const script::CallContext& ctx) override;
+    void typed_done(uint16_t op) override;
 
     // Ergebnisse
     bool has_start() const { return start_found_; }
