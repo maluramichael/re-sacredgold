@@ -276,6 +276,7 @@ Bytes book_part() {
     set32(e, 0, 3), set32(e, 4, 100), set32(e, 8, 42), set32(e, 12, 3201);
     set32(e, 20, 3201), set32(e, 24, 2473), set32(e, 28, 1200);
     set32(e, 32, 0x80000011u), set32(e, 36, 0x80000022u);
+    set32(e, 0x168, 2);  // Kapitel
     append(v, e);
     return v;
 }
@@ -404,7 +405,7 @@ SACRED_TEST(original_save_synthetic) {
     check(w.init_sectors.size() == 2 && w.active_sectors.size() == 1 && w.active_sectors[0] == 1, "Sektoren");
     check(s.quests.book_valid && s.quests.book.size() == 1 && s.quests.book[0].quest == 42 &&
               s.quests.book[0].state == 100 && !s.quests.book[0].on_object && s.quests.book[0].x == 3201 &&
-              s.quests.book[0].title == 0x11 && s.quests.book[0].lines.size() == 1,
+              s.quests.book[0].title == 0x11 && s.quests.book[0].lines.size() == 1 && s.quests.book[0].chapter == 2,
           "Questbuch");
 }
 

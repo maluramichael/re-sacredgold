@@ -456,7 +456,7 @@ void read_book(Walk w, OriginalQuestState& q) {
         e.title = w.v.read<uint32_t>(r + 32) & 0x7FFFFFFFu;
         for (size_t line = 0; line < 10; ++line)
             if (const uint32_t key = w.v.read<uint32_t>(r + 36 + 4 * line)) e.lines.push_back(key & 0x7FFFFFFFu);
-        e.chapter = w.v.read<uint16_t>(r + 0x16C);
+        e.chapter = w.v.read<uint16_t>(r + 0x168);  // im Speicher +0x16C: vor dem Titel fehlen vier Byte
         q.book.push_back(std::move(e));
     }
     q.book_valid = true;

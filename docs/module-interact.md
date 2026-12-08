@@ -73,7 +73,7 @@ Selbst an der Exe gelesen (08.12.2026, Karte 3681):
 
 - `0x5D8280` nimmt Typ und Schlüssel und hängt das Paar an die Liste, wenn kein Eintrag denselben Typ hat und keiner den Schlüssel 0 trägt (`0x5D8402` bis `0x5D840F`, `ebx` ist seit `0x5D82A4` null). Sonst schreibt es nur eine Zeile ins Log.
 - Der Schlüssel eines `CreateObj` ist die Zahl, die der Parser aus dem Namen 01 macht (`0x485ED8`; bei `res:` die Textnummer, `0x472D83`); ohne sie entsteht eine vorläufige Ressource (`0x465070`), und 0 oder -1 wird 0 (`0x4868DB`).
-- Auch das Aufheben trägt ein (`0x558267`), wenn das Bit `0x4000` des Objekts frei ist und `0x4AAAE0` den Typ als Questgegenstand erkennt (`0x558170`), mit dem Namensschlüssel des Objekts oder seines Typs (`0x44A1C0`).
+- Auch das Aufheben trägt ein (`0x558267`), wenn das Bit `0x4000` des Objekts frei ist und `0x4AAAE0` für den Typ nicht 0 liefert (`0x558170`; diese Funktion ist nicht gelesen), mit dem Namensschlüssel des Objekts oder seines Typs (`0x44A1C0`).
 
 Die Engine (`QuestJournal::add_item`) merkt Typ und den Namen 01 als Textschlüssel, je Typ einmal. Die Sperre durch den Schlüssel 0 baut sie nicht nach (eigene Festlegung). Beim Aufheben trägt sie die Gegenstände mit 8E ein; dass `0x4AAAE0` dieselben meint, ist vermutet. Im eigenen Spielstand steht die Liste im vierten Anhang des Abschnitts `INTR` (Kapitel je Quest, Anzahl, je Eintrag Typ und Schlüssel); ältere Stände laden mit leerer Liste. Aus Ständen des Originals wird die Liste nicht gelesen. Tests `interact_given_item`, `interact_quest_chapter`.
 
@@ -148,7 +148,7 @@ Offen: was die Exe bei einem Klick auf das Tor selbst tut und ob ihr Fenster die
 
 `QuestJournal` (belegt `interact_dialog`): QuestBook (53) Art 0 Titel, Art 1 Zeile; Questereignisse des Interpreters (betreten, erledigt, verloren, zurückgenommen); QuestKompassPos (63) und QuestKompassObj (64) als Ziel der laufenden Quest. `accepted()` liefert die betretenen Quests in der Reihenfolge ihres Betretens: Waldelfe nach dem ersten Gespräch Quest 1 (erledigt, Titel und vier Zeilen, Kompass auf den Dunkelelfen) und Quest 10 (offen). Das Questbuch-Fenster steht im Paket hud (`module-hud.md` "Questbuch").
 
-Kapitel (selbst gelesen): `SetQuestInfo` (87, `0x4A6EA0`) schreibt sein letztes 0B in `+0x16C` des Eintrags der laufenden Quest (`0x4A6F83`); der Aufbau des Buchs legt Kapitel c + 1 ins Kapitel c und 0 ins erste (`0x6B089C` bis `0x6B08BE`). Dass ein neuer Eintrag das Kapitel der neuesten Hauptquest bekommt (`0x46C160`), ist aus OpenSacred `docs/re/netscript.md` übernommen. Aus Ständen des Originals kommt das Kapitel mit.
+Kapitel (selbst gelesen): `SetQuestInfo` (87, `0x4A6EA0`) schreibt sein letztes 0B in `+0x16C` des Eintrags der laufenden Quest (`0x4A6F83`); der Aufbau des Buchs legt Kapitel c + 1 ins Kapitel c und 0 ins erste (`0x6B089C` bis `0x6B08BE`). Dass ein neuer Eintrag das Kapitel der neuesten Hauptquest bekommt (`0x46C160`), ist aus OpenSacred `docs/re/netscript.md` übernommen. Aus Ständen des Originals kommt das Kapitel mit: es steht im Eintrag bei `+0x168` (an den Testständen: Quest 1 Kapitel 0, Quest 9 Kapitel 1).
 
 ## Umgesetzte Skriptbefehle (ergänzt die Tabelle in docs/module-flow.md)
 
