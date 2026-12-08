@@ -12,7 +12,7 @@ A from-scratch engine for Sacred Gold, the action RPG by Ascaron (2004/2005, Sac
 ## Status
 
 <!-- status:start -->
-**Features: 80 of 97 (82 %). Script records with an effect in the game: 70 % (44 of 113 command types).** Data 15/15, Graphics 10/18, Controls 3/3, Game 14/17, Rules 9/11, Interface 11/13, Sound 3/4, Movies 2/2, Extras 7/7, Multiplayer 6/7. As of 2026-12-07 22:13, details in [docs/progress.md](docs/progress.md).
+**Features: 82 of 98 (84 %). Script records with an effect in the game: 70 % (44 of 113 command types).** Data 15/15, Graphics 11/19, Controls 3/3, Game 14/17, Rules 9/11, Interface 12/13, Sound 3/4, Movies 2/2, Extras 7/7, Multiplayer 6/7. As of 2026-12-08 20:22, details in [docs/progress.md](docs/progress.md).
 
 The autopilot gets to step S10 of the plan (docs/plan.md, S0 to S10) in one run from program start, with player input only ([how](docs/durchspielen.md)).
 
@@ -50,7 +50,7 @@ Work started on 5 December 2026. Every major file format is read and checked aga
 
 - **Original mode and oracle:** the settings `original_mode` (launcher tick box, `-original`) switches off the engine's own additions: 1024x768, the original's movies and menus. The original itself runs unseen in a container under Wine with fixed inputs; its frames (start, menu, hero choice, loading, first scene) are the targets that the engine's frames are compared against pixel by pixel in the tests. Steps and state: [docs/plan.md](docs/plan.md) (German).
 
-Next: health rings and combat arts, the map windows. Saving and loading work (F9, F8 and the saves window), in the engine's own format. Saves of the original 2.28 (`Save/GAMEnn.PAK` in the game folder) appear in the saves window too and load the hero with level, experience, gold, attributes, skills, backpack, equipment, position, quest flags and script variables, plus the state of the world: killed creatures, emptied chests, items and gold on the ground, doors, the quest log and its compass target. Weather, the explored map and statistics are not read, and the engine never writes to those files. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess. How the code is layered and where things live: [docs/architecture.md](docs/architecture.md).
+The world follows the game clock from daylight into a dark night. Next: health rings and combat arts, light sources, the map windows. Saving and loading work (F9, F8 and the saves window), in the engine's own format. Saves of the original 2.28 (`Save/GAMEnn.PAK` in the game folder) appear in the saves window too and load the hero with level, experience, gold, attributes, skills, backpack, equipment, position, quest flags and script variables, plus the state of the world: killed creatures, emptied chests, items and gold on the ground, doors, the quest log and its compass target. Weather, the explored map and statistics are not read, and the engine never writes to those files. Plan with 17 milestones and the current state: [docs/xp-build.md](docs/xp-build.md) (German). Each subsystem has its own notes in `docs/module-*.md`, with what is verified on the data and what is still a guess. How the code is layered and where things live: [docs/architecture.md](docs/architecture.md).
 
 ## Screenshots
 
@@ -68,6 +68,8 @@ All images are rendered by this engine from the original game files.
 | The bar, portrait and health ring over the world | The Dwarf at 2560x1080: backpack anchored left, equipment and statistics right, bar centred at the bottom |
 | ![Bar at 4K](docs/images/hud-bar-3840x2160-crop.png) | ![Dark Elf inventory at 1024x768](docs/images/hud-inventory-darkelf-1024x768.png) |
 | A crop of the bar at 3840x2160, scaled from the original graphics | The Dark Elf's inventory at the original's 1024x768, laid out as in the original |
+| ![Quest book](docs/images/hud-quest-book.png) | ![A camp at night](docs/images/game-night.png) |
+| The quest book with the first quest of the Seraphim | DeMordrey's camp at night: the world follows the game clock, the interface stays bright |
 | ![Village with creatures](docs/images/game-session-village.png) | ![Novices on the square](docs/images/game-session-novices.png) |
 | A village near the start, filled by its sector's script: farmers, a pig, chickens and a citizen walking about | The square in front of the chapel with the novices placed by the start script |
 | ![Hero choice from the main menu](docs/images/game-session-hero-choice.png) | ![Loading](docs/images/game-session-loading.png) |

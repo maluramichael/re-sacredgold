@@ -35,7 +35,8 @@ Graphics | Draw skinned, animated models | model_heroes
 Graphics | Hero sorted between statics (occlusion) | game_occlusion
 Graphics | Model shadows | -
 Graphics | Fade trees in front of the hero | -
-Graphics | Day and night, lighting | -
+Graphics | Day and night | game_daylight
+Graphics | Light sources and dungeon darkness | -
 Graphics | Weather | -
 Graphics | Spell and particle effects | -
 Graphics | Interiors with several floors | -
