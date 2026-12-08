@@ -86,6 +86,10 @@ public:
     // Größte Texturkante, die create_texture annimmt.
     virtual int max_texture_size() const { return 2048; }
 
+    // Aus: Zeichenaufrufe bleiben ohne Wirkung, der Bildspeicher behält seinen Stand. Für den kopflosen Lauf, der nur
+    // die gespeicherten Bilder braucht. Nur der Software-Pfad beachtet es.
+    virtual void set_raster(bool on) { (void)on; }
+
     // Bequemlichkeit, auf den beiden obigen aufgebaut.
     void fill_rect(const RectF& dst, uint32_t color, BlendMode blend = BlendMode::Alpha);
     void draw_texture(TextureId tex, float x, float y, uint32_t color = 0xffffffffu,

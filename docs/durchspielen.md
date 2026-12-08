@@ -21,6 +21,7 @@ Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build
 
 - Original-Modus mit den Vorgaben, nicht die Einstellungen des Spielers.
 - Die Sektorfunktionen laden ihren Sektor selbst (`SessionConfig::sync_sectors`), statt auf den Lader der Darstellung im Hintergrund zu warten. Sie laufen dadurch ein paar Bilder früher oder später als bei einem normalen Start, dafür hängt der Lauf nicht an der Uhr.
+- Kopflos zeichnet er immer in Software und rastert nur die Bilder, die er speichert (`Renderer::set_raster`). Oberfläche und Klicks laufen trotzdem in jedem gezeichneten Bild. So braucht der volle Lauf rund 3,5 Minuten auch bei gesperrtem oder ausgeschaltetem Bildschirm, wo es kein Direct3D-Gerät gibt (Karte 3704; mit Rastern waren es dort rund 65 Minuten). Die Prüfsummen der Abschnitte sind dieselben wie beim Zeichnen mit Direct3D 9 (08.12.2026). `-renderer d3d9` erzwingt den alten Weg.
 - Er speichert und lädt einmal über die Menüs (`06_speichern`), nicht nach jedem Abschnitt, und hat kein `PLAY_FROM` (anders als Handbuch Abschnitt 30): das Laden von Zwischenständen als Abkürzung ist ausgeschlossen.
 - Nach einem Klick zum Laufen wartet er, solange der Held läuft (höchstens 2 s), wie ein Spieler, der zusieht.
 

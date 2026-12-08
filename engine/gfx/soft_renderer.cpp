@@ -51,6 +51,8 @@ inline uint32_t sample_point(const Image& img, float u, float v, bool wrap = fal
 inline uint32_t sample_linear(const Image& img, float u, float v, bool wrap = false) {
     const float fx = u * float(img.width) - 0.5f, fy = v * float(img.height) - 0.5f;
     const float flx = std::floor(fx), fly = std::floor(fy);
+    // Nie negativ; lround wäre in der Pixelschleife zu teuer.
+    // NOLINTNEXTLINE(bugprone-incorrect-roundings)
     const int wx = int((fx - flx) * 256.0f + 0.5f), wy = int((fy - fly) * 256.0f + 0.5f);
     int x0 = int(flx), y0 = int(fly), x1 = x0 + 1, y1 = y0 + 1;
     x0 = address(x0, img.width, wrap);
@@ -119,7 +121,7 @@ SoftRenderer::SoftRenderer(int width, int height) {
 
 SoftRenderer::SoftRenderer(Window& window, const DisplaySettings& s) : window_(&window) {
     display_ = s;
-    apply_display(s);
+    SoftRenderer::apply_display(s);
     resize_target(window.width(), window.height());
 }
 
@@ -208,8 +210,10 @@ bool SoftRenderer::begin_frame(uint32_t clear_color) {
         }
         resize_target(window_->width(), window_->height());
     }
-    std::fill(target_.pixels.begin(), target_.pixels.end(), clear_color | 0xff000000u);
-    std::fill(depth_.begin(), depth_.end(), 1.0f);
+    if (raster_) {
+        std::fill(target_.pixels.begin(), target_.pixels.end(), clear_color | 0xff000000u);
+        std::fill(depth_.begin(), depth_.end(), 1.0f);
+    }
     clip_ = RectI{0, 0, target_.width, target_.height};
     filter_ = TextureFilter::Linear;
     alpha_test_ = false;
@@ -231,7 +235,7 @@ bool SoftRenderer::update_texture_region(TextureId id, int x, int y, const Image
 
 void SoftRenderer::end_frame(Image* capture) {
     if (capture) *capture = target_;
-    if (window_) window_->present(target_);
+    if (window_ && raster_) window_->present(target_);
 }
 
 void SoftRenderer::set_clip(const RectI* r) {
@@ -274,6 +278,7 @@ void SoftRenderer::draw_triangles_masked(TextureId id, TextureId mask_id, const 
 
 void SoftRenderer::triangle(const Vertex2& va, const Vertex2& vb0, const Vertex2& vc0, const Tex* t, const Tex* mask,
                             BlendMode blend, DepthMode depth) {
+    if (!raster_) return;
     const Vertex2* pa = &va;
     const Vertex2* pb = &vb0;
     const Vertex2* pc = &vc0;
@@ -358,6 +363,7 @@ void SoftRenderer::triangle(const Vertex2& va, const Vertex2& vb0, const Vertex2
 }
 
 void SoftRenderer::present_image(const Image& img) {
+    if (!raster_) return;
     if (img.empty()) return;
     const RectI r = fit_letterbox(img.width, img.height, target_.width, target_.height);
     const RectI c = intersect(r, clip_);

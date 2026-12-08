@@ -273,6 +273,10 @@ void GameShell::open_window() {
     }
     display_->set_initial(ds);
     if (!arg_value("-renderer")) display_->set_kind(parse_renderer_kind(settings_.renderer.c_str()));
+    // Der kopflose Autopilot zeichnet in Software und rastert nur, was er speichert: gleich schnell mit und ohne
+    // Direct3D (bei gesperrtem Bildschirm gibt es kein Gerät).
+    const bool headless = auto_.on && !auto_.showcase;
+    if (headless && !arg_value("-renderer")) display_->set_kind(RendererKind::Gdi);
     settings_.width = original_ ? user_w : ds.width;
     settings_.height = original_ ? user_h : ds.height;
     settings_.mode = ds.mode;
@@ -1044,6 +1048,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     scene_->pump(view_);
     t_collect_ += tc.seconds() * 1000.0;
     Image capture;
+    const bool want_picture = saves_.picture().wants(now_);
+    if (want_picture) r_->set_raster(true);
     if (r_->begin_frame(0xff000000u)) {
         const Clock tr;
         scene_->render(view_, game_time_, objects);
@@ -1111,7 +1117,6 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         draw_overlay(in);
         const Clock tp;
-        const bool want_picture = saves_.picture().wants(now_);
         r_->end_frame(shots_.empty() && !want_picture ? nullptr : &capture);
         if (want_picture) saves_.picture().take(now_, capture);
         t_present_ += tp.seconds() * 1000.0;
@@ -1499,6 +1504,7 @@ int GameShell::run() {
             draw_ = turbo_ <= 1 || st != State::Playing || input || sf_.look || !shots_.empty() ||
                     turbo_frame_++ % uint32_t(turbo_) == 0;
         }
+        if (auto_.on && !auto_.showcase) r_->set_raster(!shots_.empty());
         if (st != State::Playing) total_frames_ = 0;                    // Messfenster nur über Spielbilder
         window_->set_mouse_capture(st == State::Playing && !auto_.on);  // nur im laufenden Spiel, nicht in Menüs
         switch (st) {

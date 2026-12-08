@@ -125,6 +125,19 @@ SACRED_TEST(gfx_soft_blend) {
     check(q.at(0, 0) == 0x11335577u, "Rundung auf A4R4G4B4");
 }
 
+// Kopfloser Autopilot (#3704): ohne Rastern bleibt der Bildspeicher stehen.
+SACRED_TEST(gfx_soft_raster_off) {
+    SoftRenderer r(8, 8);
+    r.begin_frame(0xff000000u);
+    r.set_raster(false);
+    r.begin_frame(0xff0000ffu);
+    r.fill_rect(RectF{0, 0, 8, 8}, 0xffff0000u, BlendMode::Opaque);
+    check(r.target().at(4, 4) == 0xff000000u, "aus: weder Löschen noch Zeichnen");
+    r.set_raster(true);
+    r.fill_rect(RectF{0, 0, 8, 8}, 0xffff0000u, BlendMode::Opaque);
+    check(r.target().at(4, 4) == 0xffff0000u, "an: wieder gezeichnet");
+}
+
 SACRED_TEST(gfx_soft_clip) {
     SoftRenderer r(64, 48);
     r.begin_frame(0xff000000u);

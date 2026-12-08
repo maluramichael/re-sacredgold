@@ -45,6 +45,7 @@ public:
                         DepthMode depth = DepthMode::TestWrite) override;
     void present_image(const Image& img) override;
     void set_wrap(bool on) override { wrap_ = on; }
+    void set_raster(bool on) override { raster_ = on; }
     void set_alpha_test(bool on, uint8_t ref = 0x40) override {
         alpha_test_ = on;
         alpha_ref_ = ref;
@@ -77,6 +78,7 @@ private:
     RectI clip_;
     TextureFilter filter_ = TextureFilter::Linear;
     bool alpha_test_ = false;
+    bool raster_ = true;
     bool wrap_ = false;
     uint8_t alpha_ref_ = 0x40;
 };
