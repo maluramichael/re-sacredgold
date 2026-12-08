@@ -53,4 +53,21 @@ int fill_density(int a, int b, int d, int hero_level, int lowest, int highest, c
     return from == to ? from : from + rand() % (to - from + 1);
 }
 
+std::vector<int32_t> rule_items(const int32_t (&pool)[3], const int32_t (&chance)[3],
+                                const std::vector<std::vector<uint32_t>>& pools,
+                                const std::function<bool(uint32_t)>& takes_second,
+                                const std::function<int32_t()>& rand) {
+    uint32_t made[3] = {0, 0, 0};
+    for (int slot = 0; slot < 3; ++slot) {
+        if (rand() % 100 >= chance[slot] || pool[slot] < 0 || size_t(pool[slot]) >= pools.size()) continue;
+        const std::vector<uint32_t>& items = pools[size_t(pool[slot])];
+        if (!items.empty()) made[slot] = items.size() == 1 ? items[0] : items[size_t(rand()) % items.size()];
+    }
+    std::vector<int32_t> out;
+    if (!made[0]) return out;
+    out.push_back(int32_t(made[0]));
+    if (made[1] && takes_second(made[0])) out.push_back(int32_t(made[1]));
+    return out;
+}
+
 }  // namespace sacred::game

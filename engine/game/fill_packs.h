@@ -4,6 +4,7 @@
 // Zellen Abstand, die es in einem Sektor nicht gibt). Ohne Windows-Header.
 #include <cstdint>
 #include <functional>
+#include <vector>
 
 namespace sacred::game {
 
@@ -23,5 +24,15 @@ int pack_slots(PackCounters& counters, int32_t type, int creature_class, const s
 // d / 2), ganzzahlig. Ein Held höchstens auf der niedrigsten Stufe des Sektors bekommt den unteren Wert, ab der
 // höchsten den oberen, dazwischen würfelt rand.
 int fill_density(int a, int b, int d, int hero_level, int lowest, int highest, const std::function<int32_t()>& rand);
+
+// Gegenstände einer Füllkreatur nach ihrer MakeGroup-Regel (0x47F8E0, Würfe 0x47FA86..0x47FC0A): je Platz
+// rand() % 100 unter der Chance, dann ein Eintrag des Waffenpools (bei nur einem ohne Wurf). Den zweiten gibt es nur
+// nach einem ersten, zu dem takes_second ja sagt.
+// ponytail: der dritte Platz (Rüstung über die Tabelle aus Rust.bin), die eigenen Listen der Oger, Trolle und
+// Wachen (0x4805E0..0x480787) und der allgemeine Macher für Typen ohne Regel fehlen.
+std::vector<int32_t> rule_items(const int32_t (&pool)[3], const int32_t (&chance)[3],
+                                const std::vector<std::vector<uint32_t>>& pools,
+                                const std::function<bool(uint32_t)>& takes_second,
+                                const std::function<int32_t()>& rand);
 
 }  // namespace sacred::game

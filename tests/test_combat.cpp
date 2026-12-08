@@ -163,6 +163,22 @@ SACRED_TEST(combat_fill_density) {
 }
 
 // Rudel der Füllungen (selbst gelesen, 0x47D755..0x47DD6B).
+SACRED_TEST(combat_rule_items) {
+    const std::vector<std::vector<uint32_t>> pools = {{}, {100}, {200, 201}};
+    const int32_t pool[3] = {1, 2, -1}, always[3] = {100, 100, 0}, never[3] = {0, 100, 0};
+    int rolls = 0;
+    const auto rand = [&rolls] {
+        ++rolls;
+        return 0;
+    };
+    const auto yes = [](uint32_t) { return true; };
+    const auto no = [](uint32_t) { return false; };
+    check(game::rule_items(pool, always, pools, yes, rand) == std::vector<int32_t>({100, 200}) && rolls == 4,
+          "beide Plätze: drei Würfe auf die Chancen, einer im Pool mit zwei Einträgen");
+    check(game::rule_items(pool, always, pools, no, rand) == std::vector<int32_t>({100}), "kein zweiter danach");
+    check(game::rule_items(pool, never, pools, yes, rand).empty(), "ohne ersten gibt es nichts");
+}
+
 SACRED_TEST(combat_pack_slots) {
     rules::Random r(7);
     const std::function<int32_t()> rand = [&r] { return int32_t(r.next()); };
@@ -235,6 +251,17 @@ SACRED_TEST_DATA(combat_fill_packs) {
         most = (std::max)(most, levels.size());
     }
     check(levelled && most <= 3, fmt("Stufen der Läufe: höchstens %zu verschiedene je Sektor", most));
+    // Waffen nach MakeGroup: die Regel dieser neun Sektoren gibt jedem Goblinkrieger zu 100 % eine aus Pool 71.
+    const std::vector<uint32_t>& pool = s.data().wea.lists.at(71);
+    int goblins = 0, armed = 0;
+    for (const auto& kv : sectors)
+        for (const game::Creature* c : kv.second)
+            if (c->type == 76) {
+                ++goblins;
+                armed += !c->equipment.empty() &&
+                         std::find(pool.begin(), pool.end(), uint32_t(c->equipment[0])) != pool.end();
+            }
+    check(goblins > 10 && armed == goblins, fmt("Goblinkrieger mit Waffe aus ihrem Pool: %d von %d", armed, goblins));
 }
 
 SACRED_TEST(combat_exe_rolls) {

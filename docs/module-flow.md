@@ -87,7 +87,7 @@ Nach OpenSacred `docs/re/spawning.md` "FillSector" (0x47C610), die Dichte selbst
 
 Rudel (selbst gelesen, Karte 3608, `engine/game/fill_packs`): drei Zähler je Lauf bestimmen, wer anführt (`0x47D755` bis `0x47DD6B`; Goblinkrieger 4 oder 5 Plätze, Diebe 3 oder 4, Wölfe 2 bis 4, Dunkel- und Eiselfen 4 bis 8, einige Typen führen immer). Ein Anführer verlangt 2.000 Zellen Abstand zu jedem früheren (`0x47DEE5`, verglichen werden Zellen), also stellt ein Lauf nur den ersten auf und lässt jeden weiteren fallen. Danach rückt, wer die Klasse des Anführers teilt, auf eine begehbare Zelle höchstens zwei neben ihn, bis die Plätze voll sind (`0x47E14E` bis `0x47E3C7`). Belegt (`combat_pack_slots`, `combat_fill_packs`): in den neun Sektoren 45 bis 47, 42 bis 44 standen im laufenden Original mindestens 130 feindliche Kreaturen (in dreien hatte die Heldin vor der Zählung gekämpft), in den meisten Sektoren ein Rudel von fünf oder sechs beieinander; die Engine macht 135 (vorher 147). Offen: in Verliesen halbiert das Original die Plätze; die Gruppennummer des Rudels (Alarm) fehlt.
 
-Abweichungen (eigene Festlegung): keine Stufen, Champions und Bosse, keine behaltenen Kreaturen und keine Respawn-Sperre (jedes Betreten füllt neu), keine Krabben und Fische in den Gewässern, kein `ReplaceSpawn`.
+Stufe und Waffen: `module-combat.md`. Abweichungen (eigene Festlegung): keine Champions und Bosse beim Füllen, keine behaltenen Kreaturen und keine Respawn-Sperre (jedes Betreten füllt neu), keine Krabben und Fische in den Gewässern, kein `ReplaceSpawn`.
 
 ### Sektorfunktionen (übernommen, angepasst)
 

@@ -1,4 +1,5 @@
 #include "game/script_host.h"
+#include "gamedata/gamedata.h"
 
 #include <algorithm>
 #include <cctype>
@@ -688,6 +689,24 @@ void GameScriptHost::remove_timers(int32_t id) {
                   timers_.end());
 }
 
+// Die erste Regel des laufenden Enter, die den Typ nennt, gilt (0x47F8E0).
+std::vector<int32_t> GameScriptHost::fill_items(int32_t type) {
+    if (!combat_) return {};
+    const GameData& data = combat_->data();
+    for (const GroupRule& g : rules_) {
+        if (std::find(g.types.begin(), g.types.end(), type) == g.types.end()) continue;
+        return rule_items(
+            g.pool, g.chance, data.wea.lists,
+            [&data](uint32_t first) {
+                const WeaponRecord* w = data.weapons.find(first);
+                const int kind = w ? w->weapon_kind : 0;  // nach Schilden und zweihändigen Arten nichts
+                return w && kind != 2 && kind != 3 && kind != 4 && kind != 7 && kind != 12;
+            },
+            [this] { return random(); });
+    }
+    return {};
+}
+
 void GameScriptHost::make_group(const Record& r) {
     GroupRule g;
     for (const Operand& o : r.operands) {
@@ -741,7 +760,7 @@ bool GameScriptHost::fill_cell(int sx, int sy, int& cx, int& cy) {
 
 void GameScriptHost::fill_sector(const Record& r) {
     // docs/re/spawning.md "FillSector" (0x47C610), vereinfacht: Dichte, Faktor, Zahl, Typ nach Gewicht, Zelle,
-    // Rudel, Varianten der Hasen und Krähen, Seite, Richtung. Die Waffen fehlen.
+    // Rudel, Varianten der Hasen und Krähen, Seite, Richtung, Waffen nach MakeGroup.
     struct Line {
         int32_t type, weight;
         int hostile;
@@ -812,6 +831,8 @@ void GameScriptHost::fill_sector(const Record& r) {
             }
         }
         int32_t type = pick->type;
+        // Die Ausrüstung kommt gleich nach der Typwahl, auch für einen Anführer, der danach wegfällt (0x47D625).
+        std::vector<int32_t> items = fill_items(type);
         const int own = pack_slots(counters, type, types_.get(type).creature_class, roll);
         if (own > 0 && leader != SIZE_MAX) continue;
         // 8. Varianten: ein Viertel der Hasen 516 wird 592 oder 593, ein Neuntel der Krähen 513 wird 589 oder 590.
@@ -838,6 +859,7 @@ void GameScriptHost::fill_sector(const Record& r) {
         heading_to_grid(double(random() % 361), c.dir_x, c.dir_y);
         c.clip_phase = double(random() % 1000) / 100.0;
         if (own > 0) leader = made.size(), slots = own;
+        c.equipment = std::move(items);
         made.push_back(std::move(c));
     }
     // 7. Solange der Anführer Plätze hat, rückt wer seine Klasse teilt auf eine begehbare Zelle höchstens zwei

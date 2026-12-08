@@ -37,7 +37,7 @@ struct SpawnValues {
 };
 
 // MakeGroup (Typ 115): Ausrüstungsregel für die Kreaturen der Füllungen eines Enter (docs/re/spawning.md
-// "MakeGroup"). Hier nur gesammelt; Gegenstände vergibt später das Paket rules.
+// "MakeGroup"). FillSector gibt danach die Waffen (fill_items).
 struct GroupRule {
     std::vector<int32_t> types;
     int32_t pool[3] = {-1, 0, -1}, chance[3] = {0, 0, 0};
@@ -195,6 +195,7 @@ private:
     };
     void order(const FightOrder& o);
     void make_group(const script::Record& r);
+    std::vector<int32_t> fill_items(int32_t type);
     void set_timer(const script::Record& r);
     void delete_timer(const script::Record& r);
     bool fill_cell(int sx, int sy, int& cx, int& cy);

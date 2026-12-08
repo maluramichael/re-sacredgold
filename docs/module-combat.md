@@ -53,7 +53,7 @@ Takt (übernommen, `ai.md` "The world's tick", dort an der laufenden Exe gemesse
 - Kampfblock (selbst gelesen, `0x5796C7`..`0x5796F7`, `0x57B8F6`): bewaffnet ist, wessen Waffenklasse nicht 0 ist oder wer etwas rechts hält; dann zählen die Schadensboni aus `Creature.pak` und der waffenlose Schaden nicht, die Widerstandsboni weiter. Dazu Schaden, Widerstand, A, D und Boni der Gegenstände (wie beim Helden), mit Fernwaffe die Geschicklichkeit im physischen Faktor, die Fertigkeit zur Waffe (`rules::weapon_skill_for`, übernommen `0x578ED0`) und das Tempo gesenkt, wenn die Waffe mehr Stufe verlangt (übernommen, `0x57C6BB`).
 - Gezeichnet in der Hand wie beim Helden (`ActorScene::weapons_of`), Töne mit dem Profil der Waffe, Reichweite mit der Größe "bewaffnet" (Dunkelelfen).
 - Belegt (`combat_thief_weapons`): die Diebe aus `Sector50040Init` halten verschiedenes, 314 den Dolch 1712 (`DAGGER.GRN`, Klasse 5, rechts), 313 den **kurzen Bogen** 1732 (`BOW_SHORT.GRN`, Klasse 7, links). Dolch auf Stufe 1: physisch 28,9 bis 32,5 statt 10,2 bis 18,1 waffenlos, A 30,5 statt 22,5. Im Bild gesehen: Dolch in der Hand, der Bogen beim Schuss.
-- Offen: der Bogenschütze schießt nicht, er kommt heran und trifft aus der Nähe (Fernkampf fehlt); im Stehen und Gehen spielen bewaffnete Kreaturen noch die Haltung ohne Waffe (Plätze 1 + c, 27 + c, 40 + c), dadurch liegt der Bogen schief in der Hand; Waffen der Füllungen (`MakeGroup`, Pools).
+- Offen: der Bogenschütze schießt nicht, er kommt heran und trifft aus der Nähe (Fernkampf fehlt); im Stehen und Gehen spielen bewaffnete Kreaturen noch die Haltung ohne Waffe (Plätze 1 + c, 27 + c, 40 + c), dadurch liegt der Bogen schief in der Hand; Füllungen haben nur die Waffen ihrer `MakeGroup`-Regel (unten).
 
 ### Treffer, Tod und Leichen
 
@@ -138,7 +138,7 @@ r (`rules::rune_factor`): x = Heldenstufe mal `RunenProLevel` der Klasse (Sprung
 
 ### Offen, für den Ausgang des ersten Kampfs wichtig
 
-- **Waffen der Füllungen:** die Goblinkrieger von 51,39 halten nichts (übernommen, `items.md` "Example: a goblin's dagger"), bewaffnete Goblins kommen erst aus Füllungen mit `MakeGroup`; deren Waffenpools werden noch nicht ausgeteilt. Dazu Fernkampf und die Haltung bewaffneter Kreaturen (oben, "Waffen der Kreaturen").
+- **Waffen der Füllungen:** die Goblinkrieger von 51,39 halten nichts (übernommen, `items.md` "Example: a goblin's dagger"). Füllkreaturen bekommen ihre Gegenstände aus der ersten `MakeGroup`-Regel des laufenden `Enter`, die ihren Typ nennt (selbst gelesen: Aufruf je Kreatur gleich nach der Typwahl bei `0x47D625`, in `0x47F8E0` je Platz `rand() % 100` unter der Chance und ein Eintrag des Pools aus `wea.bin`, `0x47FA86` bis `0x47FC0A`; zweiter Gegenstand nur nach einer Waffe, die nicht von den Arten 2, 3, 4, 7, 12 ist, übernommen; `combat_rule_items`, `combat_fill_packs`). Offen: der dritte Platz (Rüstung über `Rust.bin`), die eigenen Listen der Oger, Trolle und Wachen (`0x4805E0` bis `0x480787`), der Tausch der Armbrüste, Name und Zauber der Regel und der allgemeine Macher für Typen ohne Regel (`0x47FD20` bis `0x4807D6`). Dazu Fernkampf und die Haltung bewaffneter Kreaturen (oben, "Waffen der Kreaturen").
 - **Abwehr der Kreaturen** (`0x4E4ECF`): der Wurf `rand() & 3` am Anfang jedes Schlags ohne Kette wird gezogen. Nicht gebaut ist die Folge: bei 1, kämpfendem Helden und Platz 53 + c im Modell schlägt die Kreatur nicht, spielt die Abwehr und hat D mal 2 (braucht die Plätze des Modells aus der Szene). Für die ersten Gegner und den Wolf ändert das nichts (belegt an `models.pak`: Goblinkrieger und Wolf ohne Platz 53, die Diebe haben nur 53 und 54 und brauchen mit Dolch den fehlenden 58), dort ist der Wurf allein genau. Ebenso die Abwehr des Helden mit Umschalt.
 - **Klick des Helden:** im Original beginnt der Schlag zwei Takte nach dem Klick (`ai.md`, gemessen), hier im nächsten.
 - **Zeitpunkt der Stufe:** im Original beim Erzeugen, bei Füllungen eine Stufe je Lauf; hier je Kreatur beim ersten Kampfkontakt. Die Stufenmarke `1F` von `CreateNPC` wird nicht gespeichert (am Start trägt sie kein Gegner). Ein Sektor ohne Spawnwerte gibt im Original Stufe 0.
@@ -171,7 +171,7 @@ Geändert: die Rudel der Füllungen (`module-flow.md` "FillSector"), die größt
 
 Offen:
 
-- Zu Gunsten der Heldin weicht ab: Füllungen sind unbewaffnet (im Original 10 von 36 Goblins der Stufen 3 bis 7 bewaffnet), die Dichte nimmt immer die niedrigste.
+- Widerspruch: im laufenden Original trugen 10 von 36 gezählten Goblinkriegern der Stufen 3 bis 7 eine Waffe, die Regel der Lagersektoren gibt aber jedem eine. Welche Sektoren in der Zählung waren, ist nicht festgehalten; Typen ohne Regel und Kreaturen aus `CreateNPC` sind unbewaffnet oder nur zum Teil bewaffnet. Neu am Orakel zählen.
 - Vermutet, nicht gemessen: der leichte Anfang eines Spielers kommt aus dem, was der Autopilot nicht tut: Beute anlegen, Heiltränke sammeln, Punkte verteilen, Kampfkünste.
 
 ## Bewegungen und Zeitpunkte
@@ -258,7 +258,7 @@ Unter `docs/images/`, aufgenommen mit dem Testskript im Hintergrundmodus über D
 
 - Lebensringe am Boden, Seelenfunken, Blutlache, Musik beim Tod.
 - Abwehr (Platz 53 + c, Parade der NPCs in einem von vier Fällen), Fernkampf, Kampfkünste im Kampf, Zauber.
-- Waffen der Füllungen, Haltung bewaffneter Kreaturen; Tabelle der Stimmen `0x68BBD0`; Wartezeiten der Stimmen.
+- Rüstung und der allgemeine Waffenmacher der Füllungen, Haltung bewaffneter Kreaturen; Tabelle der Stimmen `0x68BBD0`; Wartezeiten der Stimmen.
 - Mitkämpfende NPCs, Kreaturen gegeneinander, Gefolge, Mehrspieler-Treffer.
 - Leine bei 2.500, Ausweichen um andere Kreaturen (Plätze rund um das Ziel), Türen im Weg.
 - Detailstufe für die Leichenzeit, Flugbahn der Beute, Goldmaßstab 0,33.

@@ -238,6 +238,10 @@ int Combat::roll_fill_level(int lowest, int highest) {
     return (std::max)(1, rules::fill_level(balance_, random_, hero_level(), lowest, highest, difficulty_));
 }
 
+const GameData& Combat::data() const {
+    return s_.data();
+}
+
 int Combat::hero_level() const {
     return s_.character().level();
 }

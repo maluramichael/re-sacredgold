@@ -227,6 +227,7 @@ public:
     int hero_level() const;
     // Die eine Stufe eines FillSector-Laufs (0x47D1AF) aus den Sektorstufen und der Heldenstufe.
     int roll_fill_level(int lowest, int highest);
+    const GameData& data() const;  // Tabellen der Sitzung, für die Ausrüstung der Füllungen
     bool hero_dead() const { return hero_.phase == HeroFight::Phase::Dying || hero_.phase == HeroFight::Phase::Dead; }
     const CreatureFight* fight(uint32_t id) const;
     // Kampfzustand einer Kreatur (legt ihn bei Bedarf an); nullptr, wenn es die Kreatur nicht gibt.
