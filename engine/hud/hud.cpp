@@ -272,7 +272,9 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
                     tip_anchor_ = kBagA;
                     if (in.left_pressed)
                         result("aufnehmen", inv.pick_up(id));
-                    else if (in.right_pressed)
+                    else if (in.right_pressed && inv.item(id)->category == rules::cat::Rune) {
+                        if (hero.read_rune(id)) tip_item_ = 0;
+                    } else if (in.right_pressed)
                         result("anlegen", inv.equip_from_backpack(id, who));
                 }
             }

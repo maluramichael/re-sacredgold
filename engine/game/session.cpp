@@ -1,5 +1,6 @@
 #include "game/session.h"
 
+#include <algorithm>
 #include <chrono>
 #include <stdexcept>
 
@@ -71,6 +72,7 @@ bool GameSession::load_step() {
                     throw std::runtime_error("Heldendatei mit anderer Klasse: " + cfg_.hero.hero_file);
                 character_ = std::make_unique<HeroCharacter>(*data_, saved, cfg_.hero.name);
             }
+            character_->set_difficulty(rules::Difficulty(std::clamp(cfg_.hero.difficulty, 0, 4)));  // Setboni
             ++stage_;
             break;
         }

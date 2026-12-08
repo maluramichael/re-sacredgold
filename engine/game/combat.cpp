@@ -1085,6 +1085,10 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art) {
     ctx.attacker_weapon = holds_weapon(hero_.weapon_type);
     if (art) ctx = *art;
     rules::StrikeResult res = rules::resolve_strike(balance_, random_, hero_block(), f->block, ctx);
+    // Kritischer Treffer 859 aus Items und Sets (gewürfelt nur, wenn der Held die Wirkung hat; Zauber ohne).
+    if (res.hit && !spell && hero_block().critical > 0 &&
+        rules::roll_rare_effect(random_, rules::critical_chance(hero_block().critical)))
+        res.damage = rules::critical_damage(random_, res.damage);
     if (cheat_kill_) {
         res.hit = true;
         res.damage = (std::max)(res.damage, f->health);
@@ -1194,6 +1198,9 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
     for (const auto& kv : s_.character().inventory().items())
         if (kv.second.category == rules::cat::Rune) ++dc.runes_carried;  // 0x5599B8
     for (const HeroArt& art : s_.character().arts()) dc.art_levels += art.level;
+    dc.luck = hero_block().luck;  // 840
+    for (uint32_t t : s_.character().inventory().worn_types())
+        if (t) dc.worn.push_back(t);
     if (const ScriptDrop* sd = s_.host().drop_of(c.type)) {  // SetDrop (0x4B06D0)
         dc.script_item = uint32_t(sd->item);
         dc.script_chance = sd->chance;
@@ -1222,7 +1229,8 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
     k.difficulty = difficulty_;
     k.boss = f.block.boss;
     k.champion = f.block.champion;
-    const uint32_t xp = rules::kill_experience(balance_, k);
+    k.bonus_percent = hero_block().experience_percent;  // 843
+    const uint32_t xp = uint32_t(float(rules::kill_experience(balance_, k)) * hero_block().experience_factor);
     const Hero& h = s_.game().hero();
     emit(CombatEvent::Kind::Experience, 0, c.id, int(xp), h.x, h.y, h.floor);
     add_experience(xp);

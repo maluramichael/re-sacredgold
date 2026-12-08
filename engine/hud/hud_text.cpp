@@ -9,6 +9,7 @@
 #include "gamedata/gamedata.h"
 #include "rules/balance.h"
 #include "rules/character.h"
+#include "rules/item_sets.h"
 
 namespace sacred::hud {
 namespace {
@@ -43,7 +44,16 @@ std::string item_name(const GameData& gd, const game::InventoryItem& it) {
     return s;
 }
 
-uint32_t item_name_color(const game::InventoryItem& it) {
+uint32_t item_name_color(const game::InventoryItem& it, bool set_piece) {
+    if (set_piece) return 0xff15ff25u;
+    if (it.category == rules::cat::Rune) {
+        // Farbe der letzten Klasse (0x43C250).
+        static const std::pair<uint32_t, uint32_t> cls[] = {
+            {0x800000, 0xffff6c00u}, {0x400000, 0xff00ffffu}, {0x20, 0xffb75555u}, {0x10, 0xff228b22u},
+            {0x8, 0xffa020f0u},      {0x4, 0xff6c4ce5u},      {0x2, 0xffe38217u},  {0x1, 0xff87cefau}};
+        for (const auto& c : cls)
+            if (it.values.flags & c.first) return c.second;
+    }
     const uint32_t q = (it.values.flags >> 16) & 0xF;
     if (q >= 15) return 0xffc19a33u;
     if (q >= 12) return 0xfff0e040u;
@@ -64,7 +74,9 @@ std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem&
     const ItemValues& v = it.values;
     const rules::RequirementInput who = hero.requirements();
     const rules::CombatBlock& blk = hero.block();
-    out.push_back({item_name(gd, it), item_name_color(it)});
+    const int set = rules::SetIndex(gd.sets).set_of(it.type);
+    out.push_back({item_name(gd, it), item_name_color(it, set != 0)});
+    if (set) out.push_back({gd.texts.text_by_name("SetName" + std::to_string(set)), 0xffffd070u});
     if (rules::check_requirements(v, who) == rules::RequirementResult::WrongClass ||
         (it.category == rules::cat::Weapon && !rules::class_may_wield(who.hero_class, it.weapon_kind, it.type)))
         out.push_back({gd.texts.text_by_name("UI_ITEM_CANTUSE"), kRed});
@@ -113,6 +125,9 @@ std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem&
             if (v.resist[k]) s += " " + std::to_string(v.resist[k]);
         out.push_back({s, 0xff007700u});
     }
+    add_bonus_lines(gd, v, out);
+    if (it.category == rules::cat::Rune) out.push_back({res_text(gd, 1010), kGrey});
+    if (set) add_set_lines(gd, it.type, hero, out);
     if (it.category == rules::cat::Potion) {
         const int size = rules::healing_potion_size(it.type);
         if (size >= 0) {

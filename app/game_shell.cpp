@@ -797,7 +797,8 @@ void GameShell::apply_start_wear() {
         if (!type || type >= session_->data().items.size()) continue;
         const game::InventoryItem it = game::make_inventory_item(session_->data(), type);
         const int slot = rules::first_free_slot(hero_class, inv.worn(), it.category, type, it.weapon_kind);
-        const bool ok = slot >= 0 && inv.add_equipped(it, slot) != 0;
+        // Was keinen Platz hat (Runen) oder dessen Platz schon voll ist, kommt in den Rucksack.
+        const bool ok = slot >= 0 ? inv.add_equipped(it, slot) != 0 : inv.add_item(it) != 0;
         log_line("wear %u: Platz %d%s", type, slot, ok ? "" : " (nicht angelegt)");
     }
     start_wear_ = nullptr;

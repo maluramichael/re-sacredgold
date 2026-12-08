@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "game/hero_inventory.h"
@@ -69,6 +70,13 @@ public:
     void learn_art(uint32_t kind, uint16_t id, uint8_t level);
     ArtBar& art_bar() { return art_bar_; }
     const ArtBar& art_bar() const { return art_bar_; }
+    // Rune aus dem Rucksack lesen (rules/runes.h): lernt oder hebt ihre Kunst und verbraucht sie; false, wenn der
+    // Held sie nicht benutzen darf (sie bleibt dann).
+    bool read_rune(uint32_t item_id);
+    // Getragene Teile je Set; die Boni der Sets wachsen mit der Schwierigkeit (setzt die Sitzung).
+    const std::unordered_map<int, int>& set_counts() const { return set_counts_; }
+    rules::Difficulty difficulty() const { return difficulty_; }
+    void set_difficulty(rules::Difficulty d);
     // Werte laufender Künste; rechnet die Kampfwerte neu, wenn sie sich ändern.
     void set_boost(const HeroBoost& b);
     const HeroBoost& boost() const { return boost_; }
@@ -122,7 +130,10 @@ public:
 private:
     void load(const HeroTemplate& t, uint32_t hero_class, bool other_weapon_sets);
     void recompute();
+    rules::SetSums count_sets();
 
+    rules::Difficulty difficulty_ = rules::Difficulty::Bronze;
+    std::unordered_map<int, int> set_counts_;
     const GameData& gd_;
     std::string name_;
     const CreatureRecord* class_record_ = nullptr;

@@ -9,6 +9,7 @@
 
 #include "gamedata/weapons.h"
 #include "rules/balance.h"
+#include "rules/item_sets.h"
 #include "rules/random.h"
 #include "rules/types.h"
 
@@ -33,6 +34,13 @@ struct LootCandidate {
     bool left_out = false;  // Setteil, Bit 0x100000 oder Unikat der Vorlage 29
 };
 
+// Ein einzigartiger Gegenstand der Beute (0x55B598): Qualität 15, kein Setteil, nicht 7911-7930.
+struct UniqueCandidate {
+    uint32_t type = 0;
+    int family = 0;          // Wort 38 seiner Vorlage
+    int required_level = 0;  // nach record_values
+};
+
 class LootTables {
 public:
     LootTables() = default;
@@ -42,11 +50,33 @@ public:
     Balance balance() const;
     const std::vector<LootCandidate>& candidates(int category) const;
     size_t candidate_count() const;
+    const std::vector<UniqueCandidate>& uniques() const { return uniques_; }
+    const SetIndex& sets() const { return sets_; }
 
 private:
     const GameData* g_ = nullptr;
     std::vector<std::vector<LootCandidate>> by_category_;  // Index Kategorie 0..63
+    std::vector<UniqueCandidate> uniques_;                 // in der Reihenfolge von Weapon.pak
+    SetIndex sets_;
 };
+
+// Wertesatz eines Typs ohne eigene Werte, wie der Client ihn nach dem Laden hält (0x425AEB, 0x5D3AB0): der Satz aus
+// Weapon.pak mit Stufe und verlangter Stufe nach den Werten und der Skala der Vorlage; Tränke, Bücher und Gold
+// behalten die Datei, Runen haben 1 und 1.
+ItemValues record_values(const GameData& g, uint32_t type);
+
+// Einzigartige und Setteile fallen nicht mit ihrem Satz, sondern angehoben (0x5C29A0, 0x5C2210): bleibt lo unter der
+// Stufe l des Satzes, gilt l, sonst l + n d mit d = max(l / 2, 15); Schaden, Widerstände, A, D und die Boni wachsen
+// mit, die Stufe wird neu gerechnet. Ohne Vorlage und für Runen der Satz.
+ItemValues raised_item(const LootTables& t, uint32_t type, int lo, Difficulty d);
+
+// Setteil für den Schlüssel 1 (0x55A8E7): Set und Teil gewürfelt, getragene Teile nur halb so oft; 0, wenn keins
+// passt oder der Held unter 4/5 der Stufe des Teils ist.
+uint32_t roll_set_piece(const LootTables& t, Random& r, int hero_class, int hero_level,
+                        const std::vector<uint32_t>& worn);
+// Einzigartiger für den Schlüssel 0 aus der Familie des gewählten Typs: in 30 von 100 Fällen einer der passenden;
+// sonst 0.
+uint32_t roll_unique(const LootTables& t, Random& r, uint32_t chosen_type, int hero_level);
 
 // ---- Item-Erzeugung (0x5D5080) ---------------------------------------------------------------------------
 struct MadeItem {
@@ -101,6 +131,7 @@ struct DropContext {
     int art_levels = 0;            // Summe der dauerhaften Stufen seiner Kampfkünste
     uint32_t script_item = 0;      // SetDrop für den Typ: je Aufruf statt der gewürfelten Beute
     int script_chance = 0;         // in Prozent
+    std::vector<uint32_t> worn;    // Typen der getragenen Gegenstände (Wahl der Setteile)
 };
 
 // Die Runentypen, aus denen die Beute wählt (Tabelle der Exe 0x9565A0).
@@ -130,6 +161,8 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
 // Einzelteile, auch für Tests:
 // Qualitätsschlüssel 0..17 (0x5C... "One pass: quality key"): u = R(1, 10000), Summe floor(w_k m g + 0,5).
 int roll_quality_key(const Balance& b, Random& r, int bonus, float weighting);
+// lo: die Stufe der Kreatur auf Bronze-Maßstab (Grundlage der Itemstufe).
+int drop_lo_level(int creature_level, int off_level_proz, int base_off_level);
 // Stufe des Items nach Schlüssel: 2..15 R(lo, hi), 16 lo, 17 R(lo / 2, lo); lo auf Bronze-Maßstab,
 // hi = floor(1,05 lo + 0,5).
 int drop_item_level(Random& r, int key, int creature_level, int off_level_proz, int base_off_level);

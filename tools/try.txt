@@ -19,3 +19,4 @@ schatten|Schatten der Figuren: draußen die Gestalt, in der Kapelle weiche Punkt
 blenden|Überblenden zwischen Stehen, Laufen, Schlag und Treffer im Goblinlager|-tp 2976,2784 -cheat-god|
 stockwerke|Haus mit Treppe: auf die Stufen klicken, oben Betten und Truhe|-tp 3334,2533,1|
 regionen|Quest 301: Bauer und Tochter mit ihren Kühen stehen jetzt da (Region3Init)|-tp 2665,3222|
+sets|Drei Teile eines Sets am Helden (Tooltips zeigen Teile und Boni) und zwei Runen im Rucksack: rechte Taste liest sie|-tp 3237,2527 -wear 4088,4077,4090,5570,5569|+900:key i

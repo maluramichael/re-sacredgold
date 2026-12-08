@@ -193,7 +193,7 @@ std::array<int, kAttributes> attributes_of(const StatInput& in) {
 }
 
 PerKind resistances(const Balance& b, const StatInput& in, const std::array<int, kAttributes>& a, const PerKind& flat,
-                    float armor_skill) {
+                    float armor_skill, const PerKind& factor_add) {
     const float F = level_factor(b.f(bal::BalStatOff), in.level);
     const float raw[kDamageKinds] = {float(a[kPhysRegen] + a[kEndurance]), float(a[kDexterity]), float(a[kMagRegen]),
                                      float(a[kCharisma] + a[kEndurance])};
@@ -202,7 +202,7 @@ PerKind resistances(const Balance& b, const StatInput& in, const std::array<int,
     PerKind r{};
     for (int k = 0; k < kDamageKinds; ++k) {
         const float base = raw[k] / b.f(bal::BalanceResPh, k) + flat[k];
-        const float factor = 1.0f + endurance_part / b.f(bal::BalCharR, k) + armor_skill / 100.0f;
+        const float factor = 1.0f + endurance_part / b.f(bal::BalCharR, k) + armor_skill / 100.0f + factor_add[k];
         r[k] = std::max(0.0f, base * factor);
     }
     return r;
@@ -349,12 +349,13 @@ float times_factor(float v, float f) {
 
 namespace {
 
-// Bonus zählt allgemein: Gegnerklasse 0 oder 13, Heldentyp in Bits 8-11 0, 7 oder der eigene (0x568B30).
+// Bonus zählt allgemein: Gegnerklasse 0 oder 13; Heldentyp in Bits 8-11 0 oder 7 bis 15 (alle, 0x568B30 hat nur
+// Fälle für 1 bis 6) oder der eigene, die Vampirin mit 6 für beide Gestalten.
 bool bonus_counts(uint16_t condition, int hero_class) {
     const int opp = condition & 0xFF;
     if (opp != 0 && opp != 13) return false;
     const int ht = (condition >> 8) & 0xF;
-    return ht == 0 || ht == 7 || ht == hero_class;
+    return ht == 0 || ht >= 7 || ht == (hero_class == kVampiressNight ? int(kVampiressDay) : hero_class);
 }
 
 int attribute_by_byte(const std::array<int, kAttributes>& a, int byte) {
@@ -378,11 +379,36 @@ int attribute_by_byte(const std::array<int, kAttributes>& a, int byte) {
 
 // Was die Gegenstände einer Figur beitragen (0x5796A0, Schleife über die Ausrüstung).
 struct ItemSums {
-    PerKind damage_min{}, damage_max{}, resist{}, mult{};
+    PerKind damage_min{}, damage_max{}, resist{};
+    // 805..808 je nach Bedingungsbit: mult Waffen und Zauber (+0x96), 0x4000 nur Waffen (+0xA6), 0x2000 nur Zauber
+    // (+0xB6), 0x8000 auf den Faktor des Widerstands (+0xD6).
+    PerKind mult{}, weapon_mult{}, spell_mult{}, resist_mult{};
     float attack = 0, defense = 0, attack_mult = 0, defense_mult = 0;
     int speed = 0, pace = 0;
     std::array<int, kAttributes> attributes{};
+    float spell_regen = 0, art_regen = 0;          // 813, 814 in Prozent
+    float luck = 0, experience = 0, critical = 0;  // 840, 843, 859
+    std::map<int, int> arts;                       // Wirkung unter 200 oder ab 1000: Bonusstufen der Kunst
 };
+
+// Übergewicht einer Art (0x5711F0): mehr als 7 Stücke, bei denen der physische Schaden (oder Widerstand) die drei
+// anderen übertrifft, bei den anderen Arten mehr als 5, geben 15 % auf den Faktor dieses Widerstands.
+PerKind dominance_bonus(const std::vector<const ItemValues*>& items) {
+    int count[kDamageKinds] = {};
+    for (const ItemValues* v : items) {
+        if (!v) continue;
+        for (int pass = 0; pass < 2; ++pass) {
+            int x[kDamageKinds];
+            for (int i = 0; i < kDamageKinds; ++i) x[i] = pass ? int(v->resist[i]) : int(int16_t(v->damage_max[i]));
+            for (int i = 0; i < kDamageKinds; ++i)
+                if (x[i] != 0 && x[i] > x[(i + 1) % 4] && x[i] > x[(i + 2) % 4] && x[i] > x[(i + 3) % 4]) ++count[i];
+        }
+    }
+    PerKind out{};
+    for (int i = 0; i < kDamageKinds; ++i)
+        if (count[i] > (i == kPhysical ? 7 : 5)) out[i] = 0.15f;
+    return out;
+}
 
 // a0: Attribute ohne Itemboni (die Skalierung der Boni liest sie). skills nehmen die Stufen der Gegenstände auf.
 ItemSums sum_items(const std::vector<const ItemValues*>& items, int hero_class, const std::array<int, kAttributes>& a0,
@@ -415,7 +441,23 @@ ItemSums sum_items(const std::vector<const ItemValues*>& items, int hero_class, 
                     n.damage_max[kind] += value;
                 }
             } else if (effect >= 805 && effect <= 808) {
-                n.mult[effect - 805] += value / 100.0f;  // Bits 13..15 (Zauber, +0xA6, Widerstand) hier zusammen
+                PerKind& m = (cond & 0x8000)   ? n.resist_mult
+                             : (cond & 0x4000) ? n.weapon_mult
+                             : (cond & 0x2000) ? n.spell_mult
+                                               : n.mult;
+                m[effect - 805] += value / 100.0f;
+            } else if (effect == 813) {
+                n.spell_regen += value;
+            } else if (effect == 814) {
+                n.art_regen += value;
+            } else if (effect == 840) {
+                n.luck += value;
+            } else if (effect == 843) {
+                n.experience += value;
+            } else if (effect == 859) {
+                n.critical += value;
+            } else if (effect < 200 || (effect >= 1000 && effect <= 1200)) {
+                n.arts[int(effect)] += int(value);  // 0x57AC6E
             } else if (effect == 809) {
                 n.attack_mult += value / 100.0f;
             } else if (effect == 810) {
@@ -503,14 +545,14 @@ CombatBlock compute_creature_block(const Balance& b, const CreatureRecord& c, in
 
     const PerKind parts = attribute_damage_parts(b, in, gear.ranged);
     for (int i = 0; i < kDamageKinds; ++i) {
-        k.damage_factor[i] = 1.0f + items.mult[i] + parts[i] + e.damage;
+        k.damage_factor[i] = 1.0f + items.mult[i] + items.weapon_mult[i] + parts[i] + e.damage;
         k.damage_min[i] = (k.damage_min[i] + items.damage_min[i]) * k.damage_factor[i];
         k.damage_max[i] = (k.damage_max[i] + items.damage_max[i]) * k.damage_factor[i];
         flat_res[i] += items.resist[i];
     }
     float armor = 0;
     for (float v : e.armor) armor = std::max(armor, v);  // vermutet: eine Kurve je Art, hier gleich behandelt
-    k.resistance = resistances(b, in, a, flat_res, 0);
+    k.resistance = resistances(b, in, a, flat_res, 0, items.resist_mult);
     if (armor > 0)
         for (int i = 0; i < kDamageKinds; ++i) k.resistance[i] *= 1.0f + e.armor[i] / 100.0f;
     k.attack_factor = e.attack;
@@ -565,33 +607,71 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
     const std::array<int, kAttributes> a0 = attributes_of(plain);
 
     std::vector<SkillSlot> skills = in.skills;
-    const ItemSums items = sum_items(in.equipped, in.hero_class, a0, skills);
-    for (int i = 0; i < kAttributes; ++i) st.item_attr[size_t(i)] += items.attributes[size_t(i)];
+    ItemSums items = sum_items(in.equipped, in.hero_class, a0, skills);
+    // Sets nach den Items (0x5711F0 nach der Item-Schleife): Attribute zählen in alles Folgende, Fertigkeiten in die
+    // Kurven (nur auf belegte Plätze, 0x5827E0).
+    const SetSums& sets = in.sets;
+    for (int i = 0; i < kAttributes; ++i)
+        st.item_attr[size_t(i)] += items.attributes[size_t(i)] + sets.attributes[size_t(i)];
+    for (const auto& bonus : sets.skills)
+        for (SkillSlot& sk : skills)
+            if (sk.id == bonus.first) sk.level = std::min(255, sk.level + bonus.second);
     k.attributes = attributes_of(st);
     k.skills = skills;
     const auto& a = k.attributes;
-    const SkillEffects e =
-        apply_skills(b, skills, in.weapon_skill, in.shield, 1.0f + items.attack_mult, 1.0f + items.defense_mult);
+    PerKind resist_factor{};
+    const PerKind dominant = dominance_bonus(in.equipped);
+    for (int i = 0; i < kDamageKinds; ++i) {
+        resist_factor[i] = items.resist_mult[i] + sets.resist_factor[i] + dominant[i];
+        items.resist[i] += sets.resist[i];
+    }
+    if (sets.strength_damage) {  // Set 24
+        const float add = float(a[kStrength] * sets.strength_damage / 100);
+        items.damage_min[kPhysical] += add;
+        items.damage_max[kPhysical] += add;
+    }
+    if (sets.equalize) {  // Sets 33..38 ersetzen, was die Items gaben (0x575CA3)
+        for (int i = 0; i < kDamageKinds; ++i) {
+            items.damage_min[i] = float(a[kStrength] / 2);
+            items.damage_max[i] = float(a[kStrength]);
+            items.resist[i] = float(a[kEndurance]);
+        }
+    }
+    const SkillEffects e = apply_skills(b, skills, in.weapon_skill, in.shield, 1.0f + items.attack_mult + sets.attack,
+                                        1.0f + items.defense_mult + sets.defense);
     const PerKind parts = attribute_damage_parts(b, st, in.ranged);
     for (int i = 0; i < kDamageKinds; ++i) {
-        k.damage_factor[i] = 1.0f + items.mult[i] + parts[i] + e.damage;
+        k.damage_factor[i] =
+            1.0f + items.mult[i] + items.weapon_mult[i] + sets.damage[i] + sets.weapon[i] + parts[i] + e.damage;
         k.damage_min[i] = items.damage_min[i] * k.damage_factor[i];
         k.damage_max[i] = items.damage_max[i] * k.damage_factor[i];
     }
     // Zauber (0x57B3FE, 0x566479): Items, der Magieanteil der Attribute und Magiekunde (14) für jede Art, ohne
-    // Waffenkunde. Die Bedingungsbits der Itemboni (0x2000 nur Zauber) trennt sum_items nicht.
+    // Waffenkunde.
     float lore = 0;
     for (const SkillSlot& s : skills)
         if (s.id == 14 && s.level > 0) lore = skill_curve(b.curve(bal::MK), s.level) * 0.01f;
-    for (int i = 0; i < kDamageKinds; ++i) k.spell_factor[i] = 1.0f + items.mult[i] + parts[kMagic] + lore;
-    k.resistance = resistances(b, st, a, items.resist, 0);
+    for (int i = 0; i < kDamageKinds; ++i)
+        k.spell_factor[i] =
+            1.0f + items.mult[i] + items.spell_mult[i] + sets.damage[i] + sets.spell + parts[kMagic] + lore;
+    k.resistance = resistances(b, st, a, items.resist, 0, resist_factor);
     for (int i = 0; i < kDamageKinds; ++i) k.resistance[i] *= 1.0f + e.armor[i] / 100.0f;
     k.attack_factor = e.attack;
     k.defense_factor = e.defense;
     k.attack = times_factor(base_attack(a) + items.attack, k.attack_factor);
     k.defense = times_factor(base_defense(a) + items.defense, k.defense_factor);
-    k.attack_speed = std::clamp(140 + items.speed + int(e.speed), 100, 220);
+    k.attack_speed = std::clamp(140 + items.speed + sets.attack_speed + int(e.speed), 100, 220);
     k.pace = 130 + items.pace;
+    if (sets.pace_factor > 0) k.pace = static_cast<int>(float(k.pace) * sets.pace_factor);
+    k.art_bonus = std::move(items.arts);
+    k.set_art_bonus = sets.arts;
+    k.all_art_bonus = sets.all_arts;
+    k.spell_regen_bonus = items.spell_regen + sets.spell_regen * 100.0f;
+    k.art_regen_bonus = items.art_regen;
+    k.luck = static_cast<int>(items.luck * (1.0f + sets.luck) + 0.5f);
+    k.experience_percent = items.experience;
+    k.experience_factor = 1.0f + sets.experience;
+    k.critical = items.critical + sets.critical;
     HealthInput h;
     h.b0 = class_record.base[kStrength];
     h.b3 = class_record.base[kPhysRegen];
@@ -601,6 +681,7 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
     h.constitution = e.constitution;
     h.hero = true;
     k.max_health = max_health(b, h);
+    if (sets.health_percent > 0) k.max_health = k.max_health * (100 + int(sets.health_percent)) / 100;
     return k;
 }
 

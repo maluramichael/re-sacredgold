@@ -32,9 +32,14 @@ bool excluded_type(uint32_t t) {
 
 // ---- Tabellen ---------------------------------------------------------------------------------------------
 
-LootTables::LootTables(const GameData& g) : g_(&g), by_category_(kCategories) {
-    const SetIndex sets(g.sets);
+LootTables::LootTables(const GameData& g) : g_(&g), by_category_(kCategories), sets_(g.sets) {
+    const SetIndex& sets = sets_;
     for (const WeaponRecord& w : g.weapons.records()) {
+        // Einzigartige (0x5D4AC0, 0x55B598): jeder Typ mit Vorlage und Qualität 15.
+        if ((w.values.flags & 0xF0000u) == 0xF0000u && (w.id() < 7911 || w.id() > 7930) && w.id() < g.items.size() &&
+            !sets.set_of(w.id()))
+            if (const WeaponModTemplate* tm = find_template_for_item(g.wpmod, g.weapons, w.id()))
+                uniques_.push_back({w.id(), int(tm->words[38]), record_values(g, w.id()).required_level});
         const uint32_t type = w.id();
         if (type == 0 || type >= 8191 || type >= g.items.size() || excluded_type(type)) continue;
         const ItemType& it = g.items[type];
@@ -69,6 +74,155 @@ size_t LootTables::candidate_count() const {
     size_t n = 0;
     for (const auto& v : by_category_) n += v.size();
     return n;
+}
+
+// ---- Einzigartige und Setteile ----------------------------------------------------------------------------
+
+ItemValues record_values(const GameData& g, uint32_t type) {
+    ItemValues v{};
+    const WeaponRecord* w = g.weapons.find(type);
+    if (w) v = w->values;
+    v.type = type;
+    const int category = type < g.items.size() ? g.items[type].category() : 0;
+    if (!w || category == cat::Potion || category == cat::Book || (type >= 5132 && type <= 5135)) return v;
+    if (category == cat::Rune) {
+        v.level = 1;
+        v.required_level = 1;
+        return v;
+    }
+    const WeaponModTemplate* tm = find_template_for_item(g.wpmod, g.weapons, type);
+    const int level = estimate_item_level(v, tm ? int(tm->words[6]) : 0);
+    v.level = uint8_t(level);
+    v.required_level = uint8_t(required_level_for(level));
+    for (auto& a : v.required) a = 0;
+    return v;
+}
+
+ItemValues raised_item(const LootTables& t, uint32_t type, int lo, Difficulty d) {
+    const GameData& g = t.data();
+    ItemValues v = record_values(g, type);
+    const int category = type < g.items.size() ? g.items[type].category() : 0;
+    const WeaponModTemplate* tm = find_template_for_item(g.wpmod, g.weapons, type);
+    if (!tm || category == cat::Rune) return v;
+    const Balance b = t.balance();
+    const int old_level = v.level;
+    const int step = old_level / 2 >= 15 ? old_level / 2 : 15;
+    const int steps = static_cast<int>(float(std::max(lo, old_level) - old_level) / float(step) + 0.5f);
+    const int level = old_level + steps * step;
+
+    v.flags |= 0x20000000u;
+    // Ein Verhältnis für alles: das Budget S f 0,01 zur eigenen Summe (Mittel der Schäden plus Widerstände).
+    const auto damage_sum = [&v] {
+        float s = 0;
+        for (int k = 0; k < kDamageKinds; ++k) s += float(int16_t(v.damage_min[k])) + float(int16_t(v.damage_max[k]));
+        return s * 0.5f;
+    };
+    const auto resist_sum = [&v] {
+        float s = 0;
+        for (int k = 0; k < kDamageKinds; ++k) s += float(v.resist[k]);
+        return s;
+    };
+    const float own = damage_sum() + resist_sum();
+    const float f =
+        b.f(bal::SpawnWeaponMin) + (b.f(bal::SpawnWeaponMax) - b.f(bal::SpawnWeaponMin)) * float(level) * 0.01f;
+    const float budget = float(tm->words[6]) * f * 0.01f;
+    const float ratio = own > 1.1920929e-7f ? budget / own : 1.0f;
+    const auto grow = [ratio](int x) { return static_cast<int>(float(x) * ratio + 0.5f); };
+    for (int k = 0; k < kDamageKinds; ++k) {
+        v.damage_min[k] = uint16_t(grow(v.damage_min[k]));
+        v.damage_max[k] = uint16_t(grow(v.damage_max[k]));
+        v.resist[k] = int16_t(grow(v.resist[k]));
+    }
+    v.attack = int16_t(grow(v.attack));
+    v.defense = int16_t(grow(v.defense));
+    // Fehlt am Budget etwas, bekommt es der erste Höchstschaden, sonst der erste Widerstand.
+    const float damage = damage_sum(), sum = damage + resist_sum();
+    if (sum + 0.5f < budget) {
+        const int rest = static_cast<int>(budget - sum + 0.5f);
+        for (int k = 0; k < kDamageKinds; ++k) {
+            if (damage != 0 && v.damage_max[k]) {
+                v.damage_max[k] = uint16_t(v.damage_max[k] + rest);
+                break;
+            }
+            if (damage == 0 && v.resist[k]) {
+                v.resist[k] = int16_t(v.resist[k] + rest);
+                break;
+            }
+        }
+    }
+    const int new_level = std::max(1, estimate_item_level(v, int(tm->words[6])));
+    v.level = uint8_t(new_level);
+    v.required_level = uint8_t(required_level_for(new_level));
+    v.flags |= uint32_t(int(d) + 1) << 24;
+    static const float factor[kDifficulties] = {1.0f, 1.33f, 1.66f, 2.0f, 2.33f};
+    const float df = factor[int(d)];
+    for (int s = 0; s < 8; ++s) {
+        const uint32_t effect = v.bonus_effect[s] & 0xFFFF;
+        const int value = int(v.bonus_value[s]);
+        const float per_level = effect ? b.effect_record(effect, 2) : 0.0f;
+        if (!effect || (v.bonus_effect[s] & 0xFF0000u) || per_level < 1e-5f) {
+            v.bonus_value[s] = int16_t(static_cast<int>(float(value) * df + 0.5f));
+            continue;
+        }
+        const float per_step = b.effect_record(effect, 4);
+        const int k = per_step > 0 ? static_cast<int>(float(value) / (float(old_level + 9) * per_step) + 0.5f) : 0;
+        const float x = std::min(float(new_level + 9) * per_level, float(new_level + 9) * float(k) * per_step) * df;
+        const int grown = static_cast<int>(std::max(x, 1.0f));
+        if (uint32_t(grown) > uint32_t(value))  // ein negativer Wert ändert sich nie
+            v.bonus_value[s] = int16_t(grown);
+    }
+    v.price = item_worth(b, v, category, d);
+    return v;
+}
+
+uint32_t roll_set_piece(const LootTables& t, Random& r, int hero_class, int hero_level,
+                        const std::vector<uint32_t>& worn) {
+    const GameData& g = t.data();
+    const SetIndex& sets = t.sets();
+    const auto has_template = [&g](uint32_t type) {
+        const WeaponModTemplate* tm = find_template_for_item(g.wpmod, g.weapons, type);
+        return tm && int32_t(tm->words[38]) != -1;
+    };
+    const bool by_class = r.below(100) < 60;
+    const uint32_t bit = hero_class >= 1 && hero_class <= 9 ? hero_class_bit(hero_class) : kAllHeroesMask;
+    std::vector<int> open;
+    for (int s : sets.sets()) {
+        const std::vector<uint32_t>& pieces = sets.pieces(s);
+        if (pieces.empty()) continue;
+        if (by_class) {
+            const uint32_t first = pieces.front();
+            const WeaponRecord* w = g.weapons.find(first);
+            if (!w || !(w->values.flags & bit) || (first >= 5101 && first <= 5106) || !has_template(first) ||
+                record_values(g, first).required_level > hero_level)
+                continue;
+        } else if (std::none_of(pieces.begin(), pieces.end(), has_template)) {
+            continue;
+        }
+        open.push_back(s);
+    }
+    if (open.empty()) return 0;
+    const int set = open.size() == 1 ? open[0] : open[size_t(r.below(int(open.size())))];
+    std::vector<uint32_t> ok;
+    for (uint32_t type : sets.pieces(set)) {
+        if (!has_template(type)) continue;
+        if (std::find(worn.begin(), worn.end(), type) != worn.end() && r.below(100) >= 50) continue;
+        ok.push_back(type);
+    }
+    if (ok.empty()) return 0;
+    const uint32_t type = ok.size() == 1 ? ok[0] : ok[size_t(r.below(int(ok.size())))];
+    const int level = record_values(g, type).level;
+    return hero_level > 4 * level / 5 ? type : 0;
+}
+
+uint32_t roll_unique(const LootTables& t, Random& r, uint32_t chosen_type, int hero_level) {
+    const GameData& g = t.data();
+    const WeaponModTemplate* tm = find_template_for_item(g.wpmod, g.weapons, chosen_type);
+    if (!tm) return 0;
+    std::vector<uint32_t> ok;
+    for (const UniqueCandidate& u : t.uniques())
+        if (u.family == int(tm->words[38]) && u.required_level <= hero_level) ok.push_back(u.type);
+    if (ok.empty() || r.below(100) >= 30) return 0;
+    return ok.size() == 1 ? ok[0] : ok[size_t(r.below(int(ok.size())))];
 }
 
 // ---- Schaden aus der Vorlage ------------------------------------------------------------------------------
@@ -301,9 +455,13 @@ int roll_quality_key(const Balance& b, Random& r, int bonus, float weighting) {
     return 17;
 }
 
+int drop_lo_level(int creature_level, int off_level_proz, int base_off_level) {
+    return static_cast<int>(
+        std::floor(float(creature_level - base_off_level) / (1.0f + float(off_level_proz) / 100.0f)));
+}
+
 int drop_item_level(Random& r, int key, int creature_level, int off_level_proz, int base_off_level) {
-    const int lo =
-        static_cast<int>(std::floor(float(creature_level - base_off_level) / (1.0f + float(off_level_proz) / 100.0f)));
+    const int lo = drop_lo_level(creature_level, off_level_proz, base_off_level);
     const int hi = static_cast<int>(std::floor(double(1.05f) * double(lo) + 0.5));  // x87: 1,05f knapp darunter
     // "Mindestens 1" würfelt im Original zweimal (items.md "A pass: making the item"): ist der erste Wurf unter 1,
     // wird es 1, sonst gilt ein zweiter Wurf, auch wenn der unter 1 liegt.
@@ -455,9 +613,16 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
         if (c.script_item && r.below(100) + 1 <= c.script_chance) {
             const GameData& g = t.data();
             if (c.script_item < g.items.size()) {
-                for (; p > 0; p -= 1000)
-                    out.push_back(
-                        plain_item(t, DropItem::Item, c.script_item, g.items[size_t(c.script_item)].category()));
+                for (; p > 0; p -= 1000) {
+                    DropItem forced =
+                        plain_item(t, DropItem::Item, c.script_item, g.items[size_t(c.script_item)].category());
+                    // Ein erzwungener Einzigartiger oder ein Setteil kommt angehoben.
+                    if (t.sets().set_of(c.script_item) || (forced.values.flags & 0xF0000u) == 0xF0000u)
+                        forced.values = raised_item(
+                            t, c.script_item, drop_lo_level(c.creature_level, dr.off_level_proz, dr.base_off_level),
+                            c.difficulty);
+                    out.push_back(forced);
+                }
             }
         }
         while (p > 0) {
@@ -517,7 +682,6 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
                 want_class = r.below(2) == 0;
             }
             d.rolled_category = category;
-            if (key < 2) key = 2;  // Unikate und Setteile: Listen der Exe fehlen, Rückfall wie im Original
             const int q_type = key >= 2 && key <= 15 ? 16 - key : 0;
             // Erst der Typ nach der Stufe der Kreatur, dann die Itemstufe nach dem Schlüssel.
             RequirementInput who;
@@ -531,8 +695,28 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
                 type = 1712;
                 category = cat::Weapon;
             }
-            const int level = drop_item_level(r, key, c.creature_level, dr.off_level_proz, dr.base_off_level);
             d.kind = DropItem::Item;
+            // Schlüssel 1 ein Setteil (vor dem Machen gewählt), Schlüssel 0 ein Einzigartiger der Familie; beide nur
+            // angehoben. Sonst gilt Schlüssel 2: R(lo, hi) und der Macher mit dem Schlüssel 14.
+            uint32_t special = 0;
+            if (key == 1) {
+                special = roll_set_piece(t, r, c.hero_class, c.hero_level, c.worn);
+                if (!special) key = 2;
+            } else if (key == 0) {
+                special = roll_unique(t, r, type, c.hero_level);
+                if (!special) key = 2;
+            }
+            if (special) {
+                const int lo = drop_lo_level(c.creature_level, dr.off_level_proz, dr.base_off_level);
+                d.type = special;
+                d.category = t.data().items[special].category();
+                d.quality_key = key;
+                d.values = raised_item(t, special, lo, c.difficulty);
+                d.level = d.values.level;
+                out.push_back(d);
+                continue;
+            }
+            const int level = drop_item_level(r, key, c.creature_level, dr.off_level_proz, dr.base_off_level);
             d.type = type;
             d.category = category;
             d.quality_key = key;

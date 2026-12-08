@@ -5,9 +5,11 @@
 // engine/combat-formulas.md (Linux-Port, gleiche Balance.bin). Herkunft je Formel in docs/module-rules.md.
 #include <array>
 #include <cstdint>
+#include <map>
 #include <vector>
 
 #include "rules/balance.h"
+#include "rules/item_sets.h"
 #include "rules/types.h"
 
 namespace sacred {
@@ -103,9 +105,10 @@ struct StatInput {
 std::array<int, kAttributes> attributes_of(const StatInput& in);
 
 // Widerstand je Art vor Fertigkeit 11: physisch (a3 + a1) / 22, Feuer a2 / 17, Magie a4 / 17, Gift (a5 + a1) / 25,
-// plus flat (Items, Kreaturboni), mal 1 + (F b1 / 10 + e1 + g1) / BalChar{P,F,M,G}R (+ armor_skill / 100, vermutet).
+// plus flat (Items, Kreaturboni), mal 1 + (F b1 / 10 + e1 + g1) / BalChar{P,F,M,G}R (+ armor_skill / 100, vermutet)
+// + factor_add (Itemboni 805..808 mit Bit 15, Sets; +0xD6).
 PerKind resistances(const Balance& b, const StatInput& in, const std::array<int, kAttributes>& a,
-                    const PerKind& flat = {}, float armor_skill = 0);
+                    const PerKind& flat = {}, float armor_skill = 0, const PerKind& factor_add = {});
 // Attributanteile des Schadensfaktors +0xA6 (ohne Fertigkeiten): physisch (F b0 / 10 + e0 + g0) / BalCharPD,
 // beim Fernkampf mit b2/e2/g2; Feuer (F (b0 + b2) / 10 + 2 (e0 + e2) + g0 + g2) / FD; Magie (F b4/10 + e4 + g4) / MD;
 // Gift (F (b1 + b5) / 10 + 2 (e1 + e5) + g1 + g5) / GD.
@@ -141,6 +144,14 @@ struct CombatBlock {
     std::array<uint8_t, kDamageKinds * kDifficulties> damping{};  // Creature.pak +0x42 [Art][Schwierigkeit]
     bool boss = false, champion = false;
     std::vector<SkillSlot> skills;  // Held: mit dem Anteil der Items, Reihenfolge wie HeroInput::skills
+    // Held, aus Items und Sets (rules/runes.h legt die Boni auf die Künste):
+    std::map<int, int> art_bonus;                         // Items: Wirkung (Kunst) -> Stufen
+    std::map<int, int> set_art_bonus;                     // Sets: Kunst -> Stufen
+    int all_art_bonus = 0;                                // Sets: jede Kunst
+    float spell_regen_bonus = 0, art_regen_bonus = 0;     // Prozent (813, 814, Sets)
+    int luck = 0;                                         // 840
+    float experience_percent = 0, experience_factor = 1;  // 843, Set 19
+    float critical = 0;                                   // 859
 };
 
 // Was eine Kreatur in den Händen hält; leer: unbewaffnet.
@@ -173,8 +184,9 @@ struct HeroInput {
     // Waffenfertigkeit, die zur Waffe in der Hand gehört (3, 4, 5, 6, 7, 13; 24 unbewaffnet). Die Zuordnung
     // Waffenart -> Fertigkeit ist in den Quellen nicht ausgeschrieben (offen); der Aufrufer legt sie fest.
     int weapon_skill = 0;
+    SetSums sets;  // getragene Sets (rules::set_sums); Kreaturen haben keine
 };
-// Held: Items zuerst (801..820), dann Fertigkeiten; Kurven nach Balance.bin.
+// Held: Items zuerst (801..820), dann Sets, dann Fertigkeiten; Kurven nach Balance.bin.
 CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_record, const HeroInput& in);
 
 // Attributwert eines Bonus: Wert * Attribut ganzzahlig, dann * 0,01 (0x568C40).

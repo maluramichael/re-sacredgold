@@ -512,8 +512,8 @@ void HeroArts::regenerate(float dt) {
     float boost = 0;
     for (const Effect& e : effects_)
         if (e.from <= now_ && now_ < e.until) boost += e.arts_regen;
-    const float art = rules::art_regen_speed(b.attributes[rules::kPhysRegen], boost * 100.0f);
-    float spell = rules::spell_regen_speed(b.attributes[rules::kMagRegen], boost * 100.0f);
+    const float art = rules::art_regen_speed(b.attributes[rules::kPhysRegen], boost * 100.0f + b.art_regen_bonus);
+    float spell = rules::spell_regen_speed(b.attributes[rules::kMagRegen], boost * 100.0f + b.spell_regen_bonus);
     if (hero().hero_class() == rules::kDwarf) spell = art;  // 0x5796A0
     std::vector<HeroArt>& arts = hero().mutable_arts();
     std::vector<rules::ArtSlot> slots = to_slots(arts);

@@ -5,6 +5,8 @@
 
 #include "core/log.h"
 #include "gamedata/gamedata.h"
+#include "rules/loot.h"
+#include "rules/runes.h"
 
 namespace sacred::game {
 
@@ -15,12 +17,8 @@ InventoryItem make_inventory_item(const GameData& gd, uint32_t type, const ItemV
     const WeaponRecord* w = gd.weapons.find(type);
     it.weapon_kind = w ? w->weapon_kind : 0;
     it.size = rules::item_footprint(type, it.category, w);
-    if (values)
-        it.values = *values;
-    else if (w)
-        it.values = w->values;
-    else
-        it.values.type = type;
+    // Ohne eigene Werte der Satz, mit der Stufe nach den Werten wie im Original (rules::record_values).
+    it.values = values ? *values : rules::record_values(gd, type);
     return it;
 }
 
@@ -115,7 +113,10 @@ void HeroCharacter::recompute() {
     sheet_.equipment_types = inv_.worn_types();
     sheet_.gold = inv_.gold();
     const rules::Balance b(gd_.balance);
-    block_ = rules::compute_hero_block(b, *class_record_, hero_input_with_hands(sheet_, inv_));
+    rules::HeroInput in = hero_input_with_hands(sheet_, inv_);
+    in.sets = count_sets();
+    block_ = rules::compute_hero_block(b, *class_record_, in);
+    rules::apply_art_bonuses(arts_, sheet_.hero_class, block_.art_bonus, block_.set_art_bonus, block_.all_art_bonus);
     // Wirkungen laufender Kampfkünste: auf die Faktoren von A und D, die Widerstände und das Tempo.
     if (block_.attack_factor > 0) block_.attack *= (block_.attack_factor + boost_.attack) / block_.attack_factor;
     if (block_.defense_factor > 0) block_.defense *= (block_.defense_factor + boost_.defense) / block_.defense_factor;
@@ -125,6 +126,46 @@ void HeroCharacter::recompute() {
         block_.pace = int(float(block_.pace) * (1.0f + boost_.speed));
     }
     seen_revision_ = inv_.revision();
+}
+
+// Getragene Teile je Set und was sie geben (0x5711F0, 0x571710).
+rules::SetSums HeroCharacter::count_sets() {
+    const rules::SetIndex sets(gd_.sets);
+    std::vector<uint32_t> backpack, socketed;
+    std::vector<int> full;  // Sets 60..65: drei Teile desselben Sets in den Sockeln eines seiner Teile
+    for (const auto& kv : inv_.items()) {
+        const InventoryItem& it = kv.second;
+        const ItemPlace place = inv_.place_of(kv.first);
+        if (place == ItemPlace::Backpack) backpack.push_back(it.type);
+        if (place != ItemPlace::Equipped) continue;
+        const int set = sets.set_of(it.type);
+        int same = 0;
+        for (size_t k = 0; k < it.socketed.size(); ++k) {
+            socketed.push_back(it.socketed[k].type);
+            if (set && k < 3 && sets.set_of(it.socketed[k].type) == set) ++same;
+        }
+        if (same == 3) full.push_back(set);
+    }
+    set_counts_ = sets.count_worn(sheet_.equipment_types, backpack, socketed);
+    return rules::set_sums(set_counts_, difficulty_, full);
+}
+
+void HeroCharacter::set_difficulty(rules::Difficulty d) {
+    if (d == difficulty_) return;
+    difficulty_ = d;
+    recompute();
+    health_ = std::min(health_, block_.max_health);
+}
+
+bool HeroCharacter::read_rune(uint32_t item_id) {
+    const InventoryItem* it = inv_.item(item_id);
+    if (!it || it->category != rules::cat::Rune || inv_.place_of(item_id) != ItemPlace::Backpack) return false;
+    if (rules::check_requirements(it->values, requirements()) != rules::RequirementResult::Ok) return false;
+    const int art = it->type < gd_.items.size() ? gd_.items[it->type].rune() : 0;
+    if (!rules::read_rune(arts_, art, sheet_.hero_class)) return false;
+    inv_.remove(item_id);
+    recompute();
+    return true;
 }
 
 bool HeroBoost::operator==(const HeroBoost& o) const {

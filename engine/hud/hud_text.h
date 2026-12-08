@@ -12,7 +12,8 @@
 
 namespace sacred {
 struct GameData;
-}
+struct ItemValues;
+}  // namespace sacred
 namespace sacred::game {
 struct InventoryItem;
 class HeroCharacter;
@@ -28,9 +29,13 @@ struct TipLine {
 // Name des Gegenstands: Namensschlüssel der Vorlage, sonst Text der Typnummer (OpenSacred docs/02 §6.2), sonst der
 // Modellname aus Items.pak.
 std::string item_name(const GameData& gd, const game::InventoryItem& it);
-// Farbe des Namens (OpenSacred docs/re/inventory.md §9, 0x5C13C0): nach Qualität (Bits 16-19 von +0x04) 0..4
-// 0xFFEFEFEF, 5..11 0xFFA0A0FF, 12..14 0xFFF0E040, 15 0xFFC19A33.
-uint32_t item_name_color(const game::InventoryItem& it);
+// Farbe des Namens (OpenSacred docs/re/inventory.md §9, 0x5C13C0): Setteile 0xFF15FF25, Runen nach der Klasse,
+// sonst nach Qualität (Bits 16-19 von +0x04) 0..4 0xFFEFEFEF, 5..11 0xFFA0A0FF, 12..14 0xFFF0E040, 15 0xFFC19A33.
+uint32_t item_name_color(const game::InventoryItem& it, bool set_piece = false);
+// Zeilen der Bonusplätze (0x5C4450) und, für ein Setteil, die Teile des Sets (getragen grün, sonst rot) mit den
+// Boni, die gerade wirken (item_tip_bonus.cpp).
+void add_bonus_lines(const GameData& gd, const ItemValues& v, std::vector<TipLine>& out);
+void add_set_lines(const GameData& gd, uint32_t type, const game::HeroCharacter& hero, std::vector<TipLine>& out);
 // Verkaufspreis, wie die Zeile "Preis" ihn zeigt (0x43C350, rules::sell_price).
 uint32_t item_shown_price(const GameData& gd, const game::InventoryItem& it, int charisma, int hero_level,
                           int trading_level = 0);

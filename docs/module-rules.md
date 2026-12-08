@@ -171,7 +171,7 @@ Vermutet: der Sell-Term 15 L (s + 20) ist GoldXLev 300/20 (OS nennt GoldXLev und
 
 **Typwahl** (`0x5C7FA0`, `pick_type`, 08.12.2026, an der Exe gelesen): jeder Kandidat würfelt sein Zittern neu (`0x5C81ED`): bis Stufe 5 ist es 1, darüber R(1, k) mal R(1, k) mit k = min(3, h / 3), h = min(L, 28), das Produkt ohne Grenze (bis 9). Wort 39 höchstens h plus Zittern und höchstens L, Wort 40 höchstens der Schlüssel, `Weapon.pak +0x94` und `+0x99` unter h plus Zittern (nicht für die Kategorien 30 und 31 und nicht, wenn der Aufrufer sie überspringt). Die Untergrenze floor(h / 2 - 15) für `+0x99` (`0x5C8161`) ist bei h bis 28 immer 0 und wirkt nie. Nicht gewählt werden Setteile, Sätze mit Bit `0x100000` und Unikate (Bits 16 bis 19 alle gesetzt) der Vorlage 29 (`0x5C84B1` bis `0x5C85FE`). Letzter Zug: mit gefragter Klasse in einem von zwei Fällen einer der Kandidaten; sonst in einem von zwei Fällen bis zu drei Würfe, bis der Held am Rechner das Stück benutzen kann (`0x54ABE0`), der dritte gilt immer. Nicht nachgebaut: die Würfe, deren Ergebnis die Exe verwirft, und die Klassen aus Modellnamen (`0x440560`). Test `rules_first_levels`.
 
-Vereinfacht oder offen (vermutet): Unikate und Setteile (Schlüssel 0 und 1) fallen auf Schlüssel 2 zurück, weil ihre Listen in der Exe liegen (`0xAD4428`); Listenboni (34 Listen bei `0x5E2310`) fehlen; der Qualitätsdurchgang (Verteilung der Bonusstufen, `0x5D2E40`), Klassen aus Modellnamen (`0x440560`), Bossschalter `0x533E2E`, Schätze `0x5516B0` und der Trank für Wirkung 868 sind nicht nachgebaut.
+Vereinfacht oder offen (vermutet): Einzigartige und Setteile (Schlüssel 0 und 1) siehe Abschnitt "Sets"; Listenboni (34 Listen bei `0x5E2310`) fehlen; der Qualitätsdurchgang (Verteilung der Bonusstufen, `0x5D2E40`), Klassen aus Modellnamen (`0x440560`), Bossschalter `0x533E2E`, Schätze `0x5516B0` und der Trank für Wirkung 868 sind nicht nachgebaut.
 
 ## Händler
 
@@ -190,7 +190,15 @@ Nicht nachgebaut: der Qualitätsdurchgang (der Schlüssel wirkt nur auf die Typw
 
 ## Sets
 
-`SetIndex` aus sets.bin (Teil → Set, Teilezahl), Zählung verschiedener getragener Typen über die 19 Plätze, Set 23 (5101..5106) auch im Rucksack (OS `0x5711F0`). Belegt (Test): 65 Sets, Zählung. Boni sind eine Verzweigung über 65 Sets in der Exe (`0x571710`, Sprungtabelle `0x578DC0`, OS sets.md §3); hier nur Set 2 (3 Teile a1 und a3 + floor(10 D), 4 Teile Fertigkeiten 9 und 11 + floor(3 D), 5 Teile Fertigkeit 10 + floor(2 D)) und Set 7 (3 Teile Tempo + floor(20 D), 5 Teile Fertigkeit 25 + floor(3 D), A-Faktor + 0,15 D). Die übrigen 63 Sets sind offen.
+`SetIndex` aus sets.bin (Teil → Set), Zählung verschiedener Typen über die 19 Plätze und die Sockel, Set 23 (5101..5106) auch im Rucksack (OS `0x5711F0`). Die Boni sind eine Verzweigung über die Sets in der Exe (`0x571710`, Sprungtabelle `0x578DC0`); die Zeilen stehen in `rules/item_sets.cpp`, übernommen aus OS sets.md §3, dazu von den Lesern der Zählung (§4) kritischer Treffer (`0x56E8CC`), Glück (`0x564A60`) und Erfahrung (`0x57DDE3`). D ist 1,0 / 1,34 / 1,67 / 2,0 / 2,34. Nur der Held bekommt sie (`HeroCharacter::count_sets`, `compute_hero_block`); Reihenfolge: Items, Sets, Fertigkeiten. Dazu das Übergewicht einer Art (`0x5711F0`): mehr als 7 (physisch) bzw. 5 Stücke geben 15 % auf den Faktor des Widerstands.
+
+Offen (wirkt nicht und wird im Tooltip nicht gezeigt): Schaden gegen Gegnerklassen (Sets 1, 5, 54, 58), D gegen Fernkämpfer (28), Überlebensbonus, offene Wunden, Betäubung, Magieabwehr, die Wirkungen 842, 856, 863, 866, 867, die Merker in `+0x148` (Sets 3, 39 bis 65), die Fertigkeitskurven der Sets 46 und 48, das Aussehen (23, 26). Vermutet: Set 42 hebt nur 1030 bis 1037 (der andere Zweig hängt am Bit `0x2000` der Kreatur), die Sets 33 bis 38 rechnen mit den Attributen nach Items und Sets.
+
+Itemboni (`sum_items`, OS items.md "The bonus slots in the values"): 805 bis 808 getrennt nach den Bedingungsbits `0x2000` (Zauber), `0x4000` (Waffen), `0x8000` (Widerstand); 813/814 auf die Regeneration der Künste, 840 Glück, 843 Erfahrung, 859 kritischer Treffer, Wirkungen unter 200 und ab 1000 als Bonusstufen der Kunst (`0x57AC6E`, `HeroArt::temp_level`). Offen: Boni gegen Gegnerklassen, die übrigen Wirkungen 840 bis 869, Bonusplätze gesockelter Gegenstände.
+
+Runen (`rules/runes.cpp`, OS arts.md "The runes", `0x5CD100`): Anforderungen, Klasse in den Kunsttabellen, Kunst auf Stufe 0 anlegen und um 1 heben (`0x580750`, `0x581F80`), Partnerkunst der Vampirin und des Dämons (`0x891154`). Belegt (Test `rules_rune_reading`): 5570 lehrt 1070, 5569 hebt 1071 auf 2, 5553 bleibt der Seraphim. Offen: die Wartezeit einer neu gelernten Kunst (im Original so lang wie der Zuwachs von Stufe 0 auf 1).
+
+Einzigartige und Setteile in der Beute (`rules/loot.cpp`, OS items.md "A pass: making the item"): Schlüssel 1 ein Setteil (`0x55A8E7`), Schlüssel 0 in 30 % ein Einzigartiger der Familie (`0x55B598`), sonst Schlüssel 2. Beide kommen angehoben (`0x5C2210`; an der Exe nachgelesen: `V0` ist die halbe Summe der Schäden plus die Widerstände, die Boni nehmen die Gleitwerte 2 und 4 ihres Wirkungssatzes). Nicht nachgebaut: die verworfenen Würfe des Rückfalls. Tooltip (`hud/item_tip_bonus.cpp`, `0x5C4450`): Bonuszeilen, Setname; die Teileliste mit den wirkenden Boni steht hier am Setteil selbst, im Original am Setzeichen des Ausrüstungsfensters (Abweichung).
 
 ## Kampfkünste
 
@@ -219,8 +227,8 @@ Mehrere Vektoren treffen nur, wenn die Rechnung wie auf dem x87 läuft (Steuerwo
 ## Offene Punkte
 
 - Waffenart → Waffenfertigkeit; Fertigkeit 11 auf Widerstände; Gift-Wert; Leben 204 auf Stufe 5 (OS) nicht erreicht.
-- Unikate, Setteile, Listenboni, Qualitätsdurchgang, Bossbeute, Schmied.
-- Setboni außer Set 2 und 7; Kunst-Tabellen; Handkorrekturen `0x4293B0`/`0x429950` außer der Kennung.
+- Listenboni, Qualitätsdurchgang, Bossbeute, Schmied.
+- Rest der Setwirkungen (Abschnitt Sets); Handkorrekturen `0x4293B0`/`0x429950` außer der Kennung.
 - Mehrspieler-Erfahrung, Gruppenteilung, Reittiere, Pferdewerte (HorseData), Wirkungen 840..869 außer 859/862 im Schlag.
 - Klassen aus Modellnamen (Typwahl).
 
