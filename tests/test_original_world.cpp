@@ -296,6 +296,23 @@ SACRED_TEST_DATA(original_take_restored) {
     check(!interact::take_restored(t, "ot_Brief_10254"), "erschafft eine Kreatur: bleibt liegen");
 }
 
+// Die Rune, die erst droprune21 fallen lässt (res:17570, Typ 6023): aus dem Stand mit ihrer Funktion 41.
+SACRED_TEST_DATA(original_world_dropped_rune) {
+    Vfs vfs(game_dir, "");
+    const Loaded l = load(vfs, game_dir, "GAME00-boden.PAK", [](OriginalSave& s) {
+        OriginalGroundItem rune = s.world.ground.front();
+        rune.object.id = 0x7FFFFFF0u;
+        rune.object.type = rune.item.type = 6023;
+        rune.object.name_key = 17570;
+        s.world.ground.push_back(rune);
+    });
+    if (!l) return;
+    bool taken = false;
+    for (const interact::GroundItem& g : l.in->ground_items())
+        taken = taken || (g.item.type == 6023 && g.scripted && g.take == "droprune21" && g.name == "res:17570");
+    check(taken, "die liegende Rune hat Name und Funktion 41 ihres Datensatzes");
+}
+
 SACRED_TEST_DATA(original_world_picked) {
     Vfs vfs(game_dir, "");
     const Loaded full = load(vfs, game_dir, "GAME00-boden.PAK");

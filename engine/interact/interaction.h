@@ -213,6 +213,16 @@ public:
     void restore_ground_item(const LootItem& item, double px, double py, int floor) {
         add_ground_item(item, px, py, floor, Vec3{});
     }
+    // Dasselbe für einen, den ein Skript gelegt hat: Name 01, Funktion 41 und 8E seines Datensatzes.
+    void restore_ground_item(const LootItem& item, double px, double py, int floor, const std::string& name,
+                             const std::string& take, bool quest_item) {
+        add_ground_item(item, px, py, floor, Vec3{});
+        GroundItem& g = ground_.back();
+        g.scripted = true;
+        g.name = name;
+        g.take = take;
+        g.quest = quest_item;
+    }
     // Ein Skriptgegenstand, den ein Spielstand des Originals schon aufgehoben hat: er geht ohne Funktion 41, sein
     // Name bleibt für die Bedingung 3A.
     void restore_picked(uint32_t object_id);

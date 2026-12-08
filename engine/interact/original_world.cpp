@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <set>
 
+#include "game/original_creatures.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
 #include "interact/interaction.h"
@@ -93,6 +94,28 @@ std::set<uint32_t> match_scripted(game::GameSession& s, Interaction& in, const O
     return theirs;
 }
 
+// Ein Gegenstand, den erst eine Funktion in die Welt gelegt hat, liegt in der frischen Sitzung nicht. Seine
+// Funktion 41 steht im Datensatz CreateObj mit demselben Namen und Typ.
+struct ScriptSource {
+    std::string name, take;
+    bool quest = false;
+};
+
+ScriptSource script_source(const game::GameSession& s, uint32_t type, uint32_t name_key) {
+    ScriptSource found;
+    for (int i = 1; name_key && found.take.empty() && i < int(s.interpreter().function_count()); ++i)
+        script::for_each_record(s.tree().function_code(i), [&](const script::Record& r) {
+            const script::Operand* take = r.find(0x41);
+            const script::Operand* name = r.find(0x01);
+            const script::Operand* kind = r.find(0x02);
+            if (!take || !name || !kind || uint32_t(kind->v[0]) != type) return;
+            if (std::string(script::opcode_info(r.op).name) != "CreateObj") return;
+            if (name->s.size() > 4 && name->s.compare(1, 3, "es:") == 0 && game::same_name(name->s, name_key))
+                found = {name->s, take->s, r.find(0x8E) != nullptr};
+        });
+    return found;
+}
+
 // Questbuch und Kompass, dazu die Bilder über den Kreaturen mit Dialog.
 void apply_book(game::GameSession& s, Interaction& in, const OriginalQuestState& q, std::vector<std::string>& notes) {
     if (!q.valid) return;
@@ -174,7 +197,11 @@ void apply_original_world(game::GameSession& s, Interaction& in, const OriginalS
         li.name_key = g.item.name_key;
         li.socketed = g.item.socketed;
         if (there.count(g.object.id)) continue;  // das hat schon ein Skript der frischen Sitzung hingelegt
-        in.restore_ground_item(li, g.object.x, g.object.y, g.object.floor);
+        const ScriptSource from = script_source(s, g.item.type, g.object.name_key);
+        if (from.take.empty())
+            in.restore_ground_item(li, g.object.x, g.object.y, g.object.floor);
+        else
+            in.restore_ground_item(li, g.object.x, g.object.y, g.object.floor, from.name, from.take, from.quest);
         ++ground;
     }
     notes.push_back("Welt: " + std::to_string(emptied) + " geleerte Behälter, " + std::to_string(ground) +

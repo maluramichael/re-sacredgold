@@ -164,7 +164,7 @@ Dazu die Welt nach der Tabelle oben: getötete und bewegte Kreaturen, Dialoge, g
 - Füllungen verlassener Sektoren, die das Original noch 300 s behält: sie werden neu gewürfelt.
 - Teleporter und Heimatpunkt des Helden: der Import liest beides nicht. Die Exe führt die Freischaltungen als Wort am Helden (`portals[%x]` in den Meldungen zu `saveHero` und `loadHero`, `0x95D81C` und `0x95DA34`); die Stelle im Stand ist nicht gesucht.
 - Auslöser ohne Objekt (Tore, die nur Skripte schalten; der Stand führt sie nur mit Nummern, die Namensschlüssel sind 0), Gebäudezustände, Verstecke und Klickflächen.
-- Die Funktion 41 liegender Gegenstände, die erst eine andere Funktion in die Welt gelegt hat (etwa eine fallen gelassene Rune): sie kommen aus dem Stand ohne Funktion.
+- Liegende Gegenstände, die erst eine andere Funktion in die Welt gelegt hat (etwa eine fallen gelassene Rune), bekommen Name und Funktion 41 aus dem ersten `CreateObj` mit demselben Namensschlüssel und Typ (`original_world_dropped_rune`). Ohne Namen bleibt ein solcher Gegenstand ohne Funktion.
 - Die Drehung liegender Gegenstände (sie liegen flach). Behälter, die erst später entstehen und deren Zelle in der Engine anders liegt als im Original.
 - DefPos, Zeitgeber der Skripte.
 - Karte, Statistik (getötete Gegner, Spielzeit, Siege), Wetter, Tag des Kalenders, Partikel.

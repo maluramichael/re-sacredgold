@@ -12,6 +12,17 @@
 #include "gamedata/text.h"
 
 namespace sacred::game {
+// Namensschlüssel zum Namen aus CreateNPC 01: "res:<Zahl>" ist die Zahl, "res:<Name>" dessen Hash (Bit 31 beliebig),
+// kein Name 0. Andere Namen sagen nichts.
+bool same_name(const std::string& name, uint32_t key) {
+    if (name.empty() || name == "NON_UNIQUE") return key == 0;
+    if (name.size() <= 4 || (name[0] != 'r' && name[0] != 'R') || name.compare(1, 3, "es:") != 0) return true;
+    const std::string rest = name.substr(4);
+    if (rest.find_first_not_of("0123456789") == std::string::npos)
+        return key == uint32_t(std::strtoul(rest.c_str(), nullptr, 10));
+    return (key & 0x7FFFFFFFu) == sacred_hash(rest);
+}
+
 namespace {
 
 constexpr uint32_t kSightBit = 0x400000;  // Sichtfunktion steht aus (CreateNPC 60, 0x4839E2)
@@ -23,17 +34,6 @@ constexpr uint32_t kRunningModeBits = 0x480000;
 // Feindliche Seiten, abgelesen an denselben 464 Paaren (2 Ausnahmen); die Tabelle der Seiten (0x9A) ist ungelesen.
 bool hostile_side(uint32_t side) {
     return side == 2 || side == 8 || side == 9 || side == 10 || side == 12 || side == 14;
-}
-
-// Namensschlüssel zum Namen aus CreateNPC 01: "res:<Zahl>" ist die Zahl, "res:<Name>" dessen Hash (Bit 31 beliebig),
-// kein Name 0. Andere Namen sagen nichts.
-bool same_name(const std::string& name, uint32_t key) {
-    if (name.empty() || name == "NON_UNIQUE") return key == 0;
-    if (name.size() <= 4 || (name[0] != 'r' && name[0] != 'R') || name.compare(1, 3, "es:") != 0) return true;
-    const std::string rest = name.substr(4);
-    if (rest.find_first_not_of("0123456789") == std::string::npos)
-        return key == uint32_t(std::strtoul(rest.c_str(), nullptr, 10));
-    return (key & 0x7FFFFFFFu) == sacred_hash(rest);
 }
 
 bool pairs_with(const Creature& c, const OriginalCreature& o) {
