@@ -1,8 +1,9 @@
 # Der sterbende Wilbur: das erste Ansprechen stellt nur den Zeitgeber, nach 2 Spielminuten läuft der Film des
 # zweiten Akts, das zweite Gespräch gibt Quest 51 (docs/loesungsweg.md 20).
 step S11
-limit 400
+limit 900
 protect on
+hunt 1313 2245 10      # erst die Sharuka um die Leiche, sonst kommt kein Klick durch (#3688)
 touch res:18103        # Wilbur
 await movie
 await game skip
