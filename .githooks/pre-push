@@ -19,7 +19,8 @@ cd "$(git rev-parse --show-toplevel)" || exit 1
 if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   # Git startet den Hook je Push-Adresse neu: ein sauberer, schon geprüfter Baum wird nicht noch einmal geprüft.
   tree=""
-  [ -z "$(git status --porcelain)" ] && tree=$(git rev-parse 'HEAD^{tree}')
+  # Inhalt vergleichen, nicht den Status: mit core.autocrlf meldet status frisch geschriebene Dateien als geändert.
+  git diff --quiet HEAD && [ -z "$(git ls-files --others --exclude-standard)" ] && tree=$(git rev-parse 'HEAD^{tree}')
   if [ -n "$tree" ] && [ "$(cat .local/check-passed.txt 2>/dev/null)" = "$tree" ]; then
     echo "pre-push: dieser Stand ist schon geprüft" >&2
   else
