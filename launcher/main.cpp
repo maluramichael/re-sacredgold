@@ -94,11 +94,11 @@ std::wstring trimmed(std::wstring s) {
 
 // ---------- Zustand ----------
 
-constexpr int kTabCount = 6;
+constexpr int kTabCount = 7;
 constexpr int kTabMods = 3, kTabDeveloper = 4;
-const wchar_t* const kTabTitles[kTabCount] = {L"Game", L"Graphics", L"Controls", L"Mods", L"Developer", L"Autopilot"};
+const wchar_t* const kTabTitles[kTabCount] = {L"Game", L"Graphics", L"Controls", L"Mods", L"Developer", L"Autopilot", L"Try"};
 const int kPageIds[kTabCount] = {IDD_PAGE_GAME, IDD_PAGE_GRAPHICS,  IDD_PAGE_CONTROLS,
-                                 IDD_PAGE_MODS, IDD_PAGE_DEVELOPER, IDD_PAGE_AUTOPILOT};
+                                 IDD_PAGE_MODS, IDD_PAGE_DEVELOPER, IDD_PAGE_AUTOPILOT, IDD_PAGE_TRY};
 
 struct Args {
     std::string data, mods, install, shot, dump;
@@ -123,6 +123,7 @@ struct State {
     HWND dlg = nullptr;
     HWND pages[kTabCount] = {};
     std::map<int, std::vector<std::string>> combo_values;  // Werte der Auswahllisten in ihrer Reihenfolge
+    std::vector<TryPreset> presets;                        // Reiter Try
 };
 State g;
 
@@ -772,7 +773,8 @@ std::string play_arguments() {
     return engine_arguments(g.game_dir, g.mods_dir, extra);
 }
 
-void play(HWND dlg) {
+// Mit preset: statt der Entwickler-Felder die Schalter der Stelle, dazu die angehakten Cheats.
+void play(HWND dlg, const TryPreset* preset = nullptr) {
     if (!g.game_ok) return;
     const std::string exe = engine_exe();
     if (exe.empty()) {
@@ -780,7 +782,15 @@ void play(HWND dlg) {
         return;
     }
     if (!save_all(dlg)) return;
-    const std::string cmd = "\"" + exe + "\" " + play_arguments();
+    std::string args = play_arguments();
+    if (preset) {
+        std::map<std::string, std::string> cheats;
+        for (const auto& kv : g.config.switches)
+            if (kv.first.compare(0, 7, "-cheat-") == 0) cheats.insert(kv);
+        args = engine_arguments(g.game_dir, g.mods_dir,
+                                try_arguments(*preset) + " " + developer_arguments(cheats, g.settings.original_mode));
+    }
+    const std::string cmd = "\"" + exe + "\" " + args;
     STARTUPINFOA si = {};
     si.cb = sizeof(si);
     if (quiet()) {
@@ -799,6 +809,23 @@ void play(HWND dlg) {
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     if (g.config.close_on_play) DestroyWindow(dlg);
+}
+
+void play_preset(HWND dlg) {
+    const LRESULT i = SendMessageW(ctl(IDC_TRY_LIST), LB_GETCURSEL, 0, 0);
+    if (i >= 0 && size_t(i) < g.presets.size()) play(dlg, &g.presets[size_t(i)]);
+}
+
+void fill_presets() {
+    const std::string file = path_join(g.exe_dir, "try.txt");
+    if (!file_exists(file)) return;  // Installation ohne Entwicklerstellen
+    const std::vector<uint8_t> bytes = read_file(file);
+    g.presets = parse_try_list(std::string(bytes.begin(), bytes.end()));
+    for (const TryPreset& p : g.presets) {
+        const std::wstring line = from_utf8(p.name + "   " + p.label);
+        SendMessageW(ctl(IDC_TRY_LIST), LB_ADDSTRING, 0, LPARAM(line.c_str()));
+    }
+    SendMessageW(ctl(IDC_TRY_LIST), LB_SETCURSEL, 0, 0);
 }
 
 void on_exit(HWND dlg) {
@@ -952,6 +979,7 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
             g.filling = true;
             show_settings();
             show_switches();
+            fill_presets();
             set_checked(IDC_CLOSE_ON_PLAY, g.config.close_on_play);
             set_text(IDC_GAME, default_game_dir());
             set_text(IDC_MODS_DIR, from_ansi(g.args.mods.empty() ? g.config.mods_dir : g.args.mods));
@@ -1053,6 +1081,12 @@ INT_PTR CALLBACK dialog_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
                     return TRUE;
                 case IDC_DEV_SHOT_BROWSE:
                     pick_file(dlg, IDC_DEV_SHOT, true);
+                    return TRUE;
+                case IDC_TRY_PLAY:
+                    play_preset(dlg);
+                    return TRUE;
+                case IDC_TRY_LIST:
+                    if (code == LBN_DBLCLK) play_preset(dlg);
                     return TRUE;
                 case IDC_UP:
                     move_selected(-1);

@@ -1011,7 +1011,11 @@ void Combat::hero_land_hit(Creature& c) {
     ctx.difficulty = difficulty_;
     ctx.attacker_player = true;
     ctx.attacker_weapon = holds_weapon(hero_.weapon_type);
-    const rules::StrikeResult res = rules::resolve_strike(balance_, random_, hero_block(), f->block, ctx);
+    rules::StrikeResult res = rules::resolve_strike(balance_, random_, hero_block(), f->block, ctx);
+    if (cheat_kill_) {
+        res.hit = true;
+        res.damage = (std::max)(res.damage, f->health);
+    }
     f->ring = time_ + kRingShow;
     hero_.fight_until = time_ + 2.0;
     if (f->hostile) f->target = 0;  // wer eine Kreatur angreift, wendet sich dem Helden zu (eigene Festlegung)

@@ -252,6 +252,9 @@ public:
     // Unverwundbarkeit, die einzige Hilfe des Autopiloten (flow/autopilot.h): ein Treffer, der den Helden töten
     // würde, füllt stattdessen sein Leben und wird gezählt. Gehört nicht zum Spielstand.
     void set_hero_protected(bool on) { protected_ = on; }
+    // Cheat (-cheat-kill): jeder Schlag des Helden trifft und tötet. Läuft über den normalen Treffer, also mit
+    // Erfahrung, Beute und den Auslösern der Skripte. Gehört nicht zum Spielstand.
+    void set_cheat_kill(bool on) { cheat_kill_ = on; }
     int take_hero_saves() {
         const int n = saves_;
         saves_ = 0;
@@ -337,6 +340,7 @@ private:
     std::vector<LootDrop> drops_;
     CombatStats stats_;
     bool protected_ = false;
+    bool cheat_kill_ = false;
     int saves_ = 0;
     double time_ = 0, tick_acc_ = 0, look_acc_ = 0;
     CellPos home_;

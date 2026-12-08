@@ -81,9 +81,9 @@ bool GameSession::load_step() {
             host_ = std::make_unique<GameScriptHost>(pop_, *types_, *brain_, terrain_);
             host_->set_hooks(hooks_);
             HeroConfig hc;
-            hc.run_speed = setup_.run_speed;
-            hc.walk_speed = setup_.walk_speed;
-            hc.clip_rate = setup_.clip_rate;
+            hc.run_speed = setup_.run_speed * cfg_.hero_speed;
+            hc.walk_speed = setup_.walk_speed * cfg_.hero_speed;
+            hc.clip_rate = setup_.clip_rate * cfg_.hero_speed;
             hc.stand_rate = setup_.game_speed;
             hc.exe_path_search = cfg_.exe_path_search;
             game_ = std::make_unique<Game>(terrain_, hc);

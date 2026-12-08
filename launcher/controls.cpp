@@ -130,6 +130,11 @@ const std::vector<SwitchControl>& switch_controls() {
         not_original(SW("-no-logos", Check, IDC_DEV_NO_LOGOS)),
         not_original(SW("-no-intro", Check, IDC_DEV_NO_INTRO)),
         SW("-mute", Check, IDC_DEV_MUTE),
+        // Cheats (Reiter Try)
+        not_original(SW("-cheat-kill", Check, IDC_DEV_CHEAT_KILL)),
+        not_original(SW("-cheat-god", Check, IDC_DEV_CHEAT_GOD)),
+        not_original(choices(SW("-cheat-speed", Choice, IDC_DEV_CHEAT_SPEED),
+                             {{"", L"1x"}, {"2", L"2x"}, {"3", L"3x"}, {"5", L"5x"}})),
         // Mehrspieler ohne Menü
         SW("-host", Check, IDC_DEV_HOST),
         SW("-join", Text, IDC_DEV_JOIN),

@@ -29,6 +29,7 @@
 #include "core/image.h"
 #include "core/log.h"
 #include "display.h"
+#include "flow/cheats.h"
 #include "flow/flow.h"
 #include "flow/script.h"
 #include "flow/showcase.h"
@@ -177,6 +178,7 @@ private:
     std::unique_ptr<MovieScreen> movie_;
     std::deque<std::string> movie_queue_;
     bool original_ = false;  // Original-Modus (docs/plan.md)
+    Cheats cheats_;
     int turbo_ = 1;          // -turbo N: gezeichnet wird jedes N-te Spielbild
     uint32_t turbo_frame_ = 0;
     bool draw_ = true;
@@ -255,6 +257,14 @@ void GameShell::open_window() {
     // Original-Modus (-original oder Einstellung original_mode): 1024x768 wie das Original, keine eigenen Ergänzungen
     // (docs/plan.md "Original-Modus"); die gespeicherte Auflösung bleibt unverändert in der Datei.
     original_ = auto_.on || arg_flag("-original") || settings_.original_mode;
+    // Im Original-Modus keine Cheats. Der Autopilot läuft zwar im Original-Modus, nimmt sie aber, wenn man sie ihm
+    // ausdrücklich mitgibt (Erkundungslauf, kein Beweislauf).
+    if (auto_.on || !original_) {
+        cheats_ = parse_cheats(arg_flag("-cheat-kill"), arg_flag("-cheat-god"), arg_value("-cheat-speed"));
+        if (cheats_.any())
+            log_line("Cheats: töten %d, unverwundbar %d, Tempo %.1f%s", int(cheats_.kill), int(cheats_.god),
+                     cheats_.speed, auto_.on ? " (kein Beweislauf)" : "");
+    }
     const int user_w = settings_.width, user_h = settings_.height;
     DisplaySettings ds = display_->initial();
     if (!arg_value("-res")) {
@@ -608,6 +618,8 @@ bool GameShell::loading_step() {
                 scene_->building_state = [s](uint32_t bi) { return s->game().building_state(bi); };
                 actor_models_->set_motion_table(&session_->data().motions);
                 session_->combat().set_motion_lookup(scene::fight_motion_lookup(*actor_models_, session_->types()));
+                session_->combat().set_hero_protected(cheats_.god);
+                session_->combat().set_cheat_kill(cheats_.kill);
                 actors_ = std::make_unique<scene::ActorScene>(*session_, *actor_models_, *lookup_, *pages_);
                 const game::CellPos st = session_->start_cell();
                 const int n = actors_->preload_around(st.x, st.y, 96, cache_time_);
@@ -1175,6 +1187,7 @@ void GameShell::handle_requests() {
                 cfg.exe_path_search = original_;  // Original-Modus: Wegsuche der Exe (S8)
                 cfg.sync_sectors = auto_.on;
                 if (auto_.on) cfg.seed = auto_.seed;
+                cfg.hero_speed = cheats_.speed;
                 if (saves_.pending()) cfg.seed = saves_.pending_seed();
                 // loadgame.bmp nur beim Laden aus dem Spiel (0x61BB89); aus dem Hauptmenü zeigt das Original
                 // loading0.bmp.

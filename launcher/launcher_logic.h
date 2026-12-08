@@ -77,6 +77,15 @@ InstallResult install_mod_zip(const std::string& zip_path, const std::string& mo
 // behalten ihren Vorrang). Steht er schon in der Liste, wird er nur eingeschaltet und neu gelesen. Index des Eintrags.
 size_t add_installed(std::vector<LauncherMod>& mods, const std::string& mods_dir, const std::string& folder);
 
+// Eine Stelle zum Anspielen frisch gebauter Dinge (try.txt neben dem Launcher, im Repository tools/try.txt).
+struct TryPreset {
+    std::string name, label, args, script;
+};
+// Zeilen "name|Beschreibung|Schalter|Eingaben", '#' leitet Kommentare ein.
+std::vector<TryPreset> parse_try_list(const std::string& text);
+// Schalter für die Engine: ohne Menü und Intro ins Spiel, Film und Hilfefenster wegdrücken, Maus und Tasten bleiben.
+std::string try_arguments(const TryPreset& p);
+
 // Einstellungen des Launchers selbst (launcher.ini neben dem Launcher), "schlüssel = wert" wie mod.ini.
 struct LauncherConfig {
     std::string game_dir;       // leer: Vorgabe (Apps-Eintrag SacredDir, GOG-Registry, Ordner der Exe)

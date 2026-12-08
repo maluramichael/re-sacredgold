@@ -841,3 +841,21 @@ SACRED_TEST(launcher_settings) {
     DeleteFileA(cfg.c_str());
     RemoveDirectoryA(dir.c_str());
 }
+
+// Reiter Try und tools/try.ps1: jede Zeile von tools/try.txt lässt sich lesen und nennt nur Schalter, die es gibt.
+SACRED_TEST(launcher_try_list) {
+    const std::vector<TryPreset> list = parse_try_list(read_text(path_join(repo_dir(), "tools/try.txt")));
+    check(list.size() >= 5, "Stellen in tools/try.txt: " + std::to_string(list.size()));
+    std::set<std::string> known;
+    for (const SwitchControl& c : switch_controls()) known.insert(c.name);
+    for (const TryPreset& p : list) {
+        for (const std::string& a : split_command_line("x " + p.args))
+            if (a.size() > 1 && a[0] == '-') check(known.count(a) > 0, p.name + ": unbekannter Schalter " + a);
+        const std::string args = try_arguments(p);
+        check(args.find("-script-input") != std::string::npos && args.find(p.script) != std::string::npos,
+              p.name + ": Eingaben bleiben live und stehen im Skript");
+    }
+    const std::vector<TryPreset> one = parse_try_list("# x\n a | Text |-tp 1,2| key i; key l \nkaputt\n");
+    check(one.size() == 1 && one[0].name == "a" && one[0].args == "-tp 1,2" && one[0].script == "key i; key l",
+          "Zerlegung mit Kommentar und unvollständiger Zeile");
+}

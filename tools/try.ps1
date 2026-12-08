@@ -6,17 +6,18 @@
 #   pwsh -File tools/try.ps1 alle             alle Stellen gleichzeitig, jede in ihrem Fenster
 #   pwsh -File tools/try.ps1 zuschauen [-Count 4] [-Speed 4]   so viele Autopiloten nebeneinander als Kacheln, jeder
 #                                             mit eigenem Startwert, ohne Fokus und Ton; Esc oder X beendet einen
-# Neues Merkmal gebaut: hier eine Zeile dazu.
-param([string]$Name = "", [switch]$Shot, [int]$Count = 4, [string]$Speed = "4")
+# Neues Merkmal gebaut: eine Zeile in tools/try.txt dazu.
+param([string]$Name = "", [switch]$Shot, [int]$Count = 4, [string]$Speed = "4", [string]$Card = "")
 $ErrorActionPreference = "Stop"
 # "close": den Film zum ersten Akt, die Begrüßung und die Hilfefenster zum Spielbeginn wegdrücken.
 $close = "await movie; +700:skip; await game; +1500:key enter; +900:key enter; +900:key enter; +900:key enter"
-$presets = [ordered]@{
-	questbuch = @{ text = "Questbuch (Taste L)"; args = @(); script = "$close; +900:key l" }
-	nacht     = @{ text = "Nacht vor der Kapelle"; args = @("-daytime", "23:30"); script = $close }
-	haendler  = @{ text = "Händler im Dorf: anklicken zum Handeln"; args = @("-tp", "3429,2556"); script = $close }
-	goblins   = @{ text = "Goblinlager: bewaffnete Füllungen, Rudel, Schlagtakt"; args = @("-tp", "2976,2784"); script = $close }
-	verlies   = @{ text = "Verlies: halb so große Rudel"; args = @("-tp", "4824,389"); script = $close }
+# Die Stellen stehen in tools/try.txt, das auch der Launcher liest.
+$presets = [ordered]@{}
+foreach ($line in Get-Content -Encoding utf8 (Join-Path $PSScriptRoot "try.txt")) {
+	if (-not $line.Trim() -or $line.StartsWith("#")) { continue }
+	$n, $text, $extra, $more = $line.Split("|")
+	$presets[$n] = @{ text = $text; args = @($extra.Split(" ", [StringSplitOptions]::RemoveEmptyEntries))
+		script = $(if ($more) { "$close; $more" } else { $close }) }
 }
 if (-not $Name) {
 	$i = 0
@@ -45,6 +46,11 @@ function Start-Spot($spot) {
 	if ($Shot) {
 		if (-not $proc.WaitForExit(120000)) { $proc.Kill(); throw "try: nach 120 s abgebrochen" }
 		Write-Host "Bild: $file (Code $($proc.ExitCode))"
+		if ($Card) {  # Belege je Karte aufheben
+			$keep = Join-Path $HOME ".claude/screenshots/re-sacredgold/$Card"
+			New-Item -ItemType Directory -Force $keep | Out-Null
+			Copy-Item $file $keep -Force
+		}
 	}
 }
 if ($Name -eq "zuschauen") {

@@ -1,0 +1,10 @@
+# Frisch Gebautes direkt anspielen: tools/try.ps1 und der Launcher (Reiter Try).
+# name|Beschreibung|Schalter der Engine|Eingaben nach dem Spielbeginn (engine/flow/script.h, darf leer sein)
+# Neues Merkmal gebaut: hier eine Zeile dazu.
+cheats|Goblinlager mit Cheats: ein Schlag tötet, dreifaches Tempo|-tp 2976,2784 -cheat-kill -cheat-god -cheat-speed 3|
+fenster|Schilder und Zeichen liegen unter dem Inventar (Taste I)||+900:key i
+questbuch|Questbuch (Taste L)||+900:key l
+nacht|Nacht vor der Kapelle|-daytime 23:30|
+haendler|Händler im Dorf: anklicken zum Handeln|-tp 3429,2556|
+goblins|Goblinlager: bewaffnete Füllungen, Rudel, Schlagtakt|-tp 2976,2784|
+verlies|Verlies: halb so große Rudel|-tp 4824,389|

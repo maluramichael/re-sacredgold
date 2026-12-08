@@ -41,6 +41,7 @@ foreach ($exe in "app/Release/sacred.exe", "tests/Release/sacred_test.exe", "set
 	try { Copy-Item (Join-Path $build $exe) $bin -Force }
 	catch { throw "$(Split-Path -Leaf $exe) läuft gerade und ist gesperrt: Launcher und Spiel schließen, dann neu bauen" }
 }
+Copy-Item (Join-Path $PSScriptRoot "try.txt") $bin -Force  # Reiter Try des Launchers
 Write-Host "gebaut: $bin/sacred.exe, $bin/sacred_test.exe, $bin/re-sacredgold-setup.exe, $bin/re-sacredgold-launcher.exe"
 
 if (-not $NoTest) {

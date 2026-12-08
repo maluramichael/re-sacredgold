@@ -446,4 +446,35 @@ std::string engine_arguments(const std::string& game_dir, const std::string& mod
     return a;
 }
 
+std::vector<TryPreset> parse_try_list(const std::string& text) {
+    std::vector<TryPreset> out;
+    size_t pos = 0;
+    while (pos < text.size()) {
+        size_t end = text.find('\n', pos);
+        if (end == std::string::npos) end = text.size();
+        const std::string line = trim(text.substr(pos, end - pos));
+        pos = end + 1;
+        if (line.empty() || line[0] == '#') continue;
+        std::string part[4];
+        size_t from = 0;
+        for (int i = 0; i < 4 && from <= line.size(); ++i) {
+            size_t bar = line.find('|', from);
+            if (bar == std::string::npos || i == 3) bar = line.size();
+            part[i] = trim(line.substr(from, bar - from));
+            from = bar + 1;
+        }
+        if (!part[0].empty() && !part[1].empty()) out.push_back(TryPreset{part[0], part[1], part[2], part[3]});
+    }
+    return out;
+}
+
+std::string try_arguments(const TryPreset& p) {
+    std::string script =
+        "await movie; +700:skip; await game; +1500:key enter; +900:key enter; +900:key enter; +900:key enter";
+    if (!p.script.empty()) script += "; " + p.script;
+    std::string a = "-class 1 -skipintro -script \"" + script + "\" -script-input -realtime";
+    if (!p.args.empty()) a += " " + p.args;
+    return a;
+}
+
 }  // namespace sacred::launcher

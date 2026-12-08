@@ -59,6 +59,7 @@ struct SessionConfig {
     // Ablauf nur an Befehlen und Seed, nicht an der Uhr (Autopilot, flow/autopilot.h).
     bool sync_sectors = false;
     uint64_t step_limit = 2000000;
+    double hero_speed = 1.0;  // Cheat (-cheat-speed): Faktor auf Lauf, Gang und deren Bewegung
 };
 
 class GameSession {

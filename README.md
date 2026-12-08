@@ -146,6 +146,12 @@ sacred.exe -data "<path to Sacred Gold>" -preview game
 
 Viewers: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]` (the hero in the world, left click walks, mouse wheel zooms), `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <name>]`, `textures [-gallery <n>]`, `audio [-sound <n>] [-music <file>]`, `movie [-movie <name>]`, `gfx`, `help` lists them all. Common options: `-res 1920x1080`, `-renderer d3d9|gdi`, `-fullscreen`, `-vsync 0|1`, `-shot out.bmp -shot-at 2`, `-background` (window behind all others, no focus, no sound).
 
+## Try what is new
+
+The launcher has a Try tab: pick a spot and start playing right there, without menu and intro. `pwsh -File tools/try.ps1` does the same from a shell. The spots are listed in `tools/try.txt`.
+
+The same tab has cheats for getting further while testing: one hit kills, invulnerable, walk speed up to 5x (`-cheat-kill`, `-cheat-god`, `-cheat-speed`). They are off in original mode, and the autopilot's proof run does not use them.
+
 ## Autopilot
 
 `sacred.exe -autopilot` plays the start of the game in one run, with nothing but what a player has: clicks, keys and menus. It goes through the logos and the main menu, picks the Seraphim, accepts the novice's task in the chapel, opens the chest, kills the seven robbers behind the abbey, picks up their loot, equips an item, saves, returns to the main menu and loads, walks back to report, goes on to the commander in the garrison, crosses the stone bridge, walks to Porto Vallum with the commander's letter and frees Wilbur from the orc fort. It reads the game state and the drawn models only to find what to click. The route is in `tests/playthrough/*.route`, the walkthroughs it follows in [docs/loesungsweg.md](docs/loesungsweg.md) (German).

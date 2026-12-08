@@ -191,6 +191,20 @@ BEGIN
     LTEXT           "These fields are kept in launcher.ini; sacred.ini is not touched and empty fields add nothing. In original mode, zoom, menu art and the two skip boxes are left out.", -1, 6, 219, 408, 20
 END
 
+IDD_PAGE_TRY DIALOGEX 0, 0, 420, 240
+STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
+FONT 9, "Segoe UI", 400, 0, 1
+BEGIN
+    GROUPBOX        "Cheats (off in original mode)", -1, 4, 2, 412, 34
+    AUTOCHECKBOX    "One hit kills", IDC_DEV_CHEAT_KILL, 10, 17, 80, 12
+    AUTOCHECKBOX    "Invulnerable", IDC_DEV_CHEAT_GOD, 100, 17, 80, 12
+    LTEXT           "Walk speed", -1, 196, 18, 44, 10
+    COMBOBOX        IDC_DEV_CHEAT_SPEED, 242, 16, 48, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Jump to something freshly built (new game as Seraphim, mouse and keys stay yours):", -1, 6, 42, 408, 10
+    LISTBOX         IDC_TRY_LIST, 6, 54, 408, 160, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+    PUSHBUTTON      "Try it", IDC_TRY_PLAY, 6, 219, 80, 16
+END
+
 IDD_PAGE_AUTOPILOT DIALOGEX 0, 0, 420, 240
 STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
 FONT 9, "Segoe UI", 400, 0, 1
