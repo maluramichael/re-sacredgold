@@ -169,6 +169,7 @@ const std::vector<SwitchControl>& switch_controls() {
         SW("-showcase-hold", Check, IDC_DEV_SHOWCASE_HOLD),
         SW("-routes", Text, IDC_DEV_ROUTES),
         SW("-autopilot-out", Text, IDC_DEV_AUTOPILOT_OUT),
+        SW("-autopilot-seed", Text, IDC_DEV_AUTOPILOT_SEED),
     };
     return list;
 }

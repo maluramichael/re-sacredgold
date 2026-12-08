@@ -76,6 +76,7 @@ AutopilotOptions autopilot_options() {
     const char* out = arg_value("-autopilot-out");
     // Eigener Ordner fürs Schaufenster: jeder Lauf leert seinen, und nebenher kann der Test laufen (Pre-Push).
     o.out = out ? std::string(out) : path_join(exe, o.showcase ? "..\\showcase" : "..\\autopilot");
+    if (const char* s = arg_value("-autopilot-seed")) o.seed = uint32_t(std::strtoul(s, nullptr, 10));
     return o;
 }
 

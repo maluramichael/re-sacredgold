@@ -9,6 +9,7 @@
 //   -showcase-hold                Fenster am Ende offen lassen (sonst nach 10 s Ende)
 //   -routes <ordner>              Routen (Vorgabe tests/playthrough des Repos, sonst playthrough neben der Exe)
 //   -autopilot-out <ordner>       Bericht, Log, Spielstände, Bilder (Vorgabe ../autopilot, im Schaufenster ../showcase)
+//   -autopilot-seed <n>           Startwert des Zufalls (Vorgabe 1), um die Routen gegen anderes Würfeln zu prüfen
 //   SACRED_PLAY_TO=<abschnitt>    nach diesem Abschnitt aufhören
 // Beide lesen und schreiben keine sacred.ini, sehen keine Spielstände des Originals und schreiben in einen eigenen
 // Ordner, der bei jedem Lauf geleert wird.
@@ -45,6 +46,7 @@ struct AutopilotOptions {
     bool tiled = false;
     RECT tile = {};
     std::string routes, out;
+    uint32_t seed = 1;  // Startwert des Zufalls der Sitzung (SessionConfig::seed)
 };
 // Liest die Kommandozeile; wirft std::runtime_error bei einem falschen Wert.
 AutopilotOptions autopilot_options();

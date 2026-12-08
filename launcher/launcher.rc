@@ -195,6 +195,8 @@ FONT 9, "Segoe UI", 400, 0, 1
 BEGIN
     GROUPBOX        "Autopilot", -1, 4, 2, 412, 70
     AUTOCHECKBOX    "Play the start of the game headless (no window to see, no sound)", IDC_DEV_AUTOPILOT, 10, 15, 300, 12
+    LTEXT           "Random seed", -1, 316, 16, 50, 10
+    EDITTEXT        IDC_DEV_AUTOPILOT_SEED, 370, 14, 40, 14, ES_AUTOHSCROLL
     LTEXT           "Route folder", -1, 10, 34, 70, 10
     EDITTEXT        IDC_DEV_ROUTES, 90, 32, 320, 14, ES_AUTOHSCROLL
     LTEXT           "Output folder", -1, 10, 52, 70, 10

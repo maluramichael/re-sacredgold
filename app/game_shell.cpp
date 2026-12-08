@@ -1143,6 +1143,7 @@ void GameShell::handle_requests() {
                 cfg.hero = rq.hero;
                 cfg.exe_path_search = original_;  // Original-Modus: Wegsuche der Exe (S8)
                 cfg.sync_sectors = auto_.on;
+                if (auto_.on) cfg.seed = auto_.seed;
                 if (saves_.pending()) cfg.seed = saves_.pending_seed();
                 // loadgame.bmp nur beim Laden aus dem Spiel (0x61BB89); aus dem Hauptmenü zeigt das Original
                 // loading0.bmp.

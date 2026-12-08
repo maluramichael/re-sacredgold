@@ -3,10 +3,11 @@
 #   pwsh -File tools/autopilot.ps1                       Lauf mit dem gebauten .local/bin/sacred.exe
 #   pwsh -File tools/autopilot.ps1 -Build                vorher bauen (so ruft ihn der Pre-Push)
 #   pwsh -File tools/autopilot.ps1 -To 02_kapelle        nach diesem Abschnitt aufhören
+#   pwsh -File tools/autopilot.ps1 -Seed 2               anderer Startwert des Zufalls (die Routen sind für 1 geschrieben)
 #   pwsh -File tools/autopilot.ps1 -Png <ordner>         Bilder der Wegmarken zusätzlich als PNG dorthin
 #   -IfData: ohne Spieldaten still überspringen (Exitcode 0).
 # Exitcode 0: der Lauf kommt so weit wie vermerkt (durch, oder bis zur Zeile "gap" der Routen); sonst der des Spiels.
-param([switch]$Build, [switch]$IfData, [string]$To = "", [string]$Out = "", [string]$Png = "", [int]$TimeoutSec = 900)
+param([switch]$Build, [switch]$IfData, [string]$To = "", [string]$Out = "", [string]$Png = "", [int]$TimeoutSec = 900, [int]$Seed = 1)
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $game = Join-Path $repo ".local/game"
@@ -39,6 +40,7 @@ $bin = Join-Path $repo ".local/bin"
 $env:SACRED_BACKGROUND = "1"
 if ($To) { $env:SACRED_PLAY_TO = $To } else { Remove-Item env:SACRED_PLAY_TO -ErrorAction SilentlyContinue }
 $a = @("-autopilot", "-data", "`"$game`"", "-routes", "`"$(Join-Path $repo 'tests/playthrough')`"", "-autopilot-out", "`"$Out`"")
+if ($Seed -ne 1) { $a += @("-autopilot-seed", "$Seed") }
 $time = [Diagnostics.Stopwatch]::StartNew()
 $p = Start-Process -FilePath (Join-Path $bin "sacred.exe") -ArgumentList $a -WorkingDirectory $bin -PassThru -WindowStyle Hidden
 $p.PriorityClass = 'BelowNormal'
@@ -59,7 +61,7 @@ if ($timedOut) { throw "autopilot: nach $TimeoutSec s abgebrochen" }
 Write-Host ("autopilot: Ende mit Code {0} nach {1:n0} s" -f $p.ExitCode, $time.Elapsed.TotalSeconds)
 $gap = [bool](Select-String -Path (Join-Path $repo "tests/playthrough/*.route") -Pattern '^\s*gap\s' -Quiet)
 if ($p.ExitCode -eq 0 -or ($gap -and $p.ExitCode -eq 3)) {
-	if ($Build -and -not $To -and $tree) { Set-Content $stamp $tree }
+	if ($Build -and -not $To -and $Seed -eq 1 -and $tree) { Set-Content $stamp $tree }
 	exit 0
 }
 exit $(if ($p.ExitCode) { $p.ExitCode } else { 1 })

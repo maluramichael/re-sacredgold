@@ -5,8 +5,8 @@ Stand 07.12.2026, Karten 3543, 3592, 3601, 3602, 3605, 3607, 3611, 3612 und 3613
 ## Aufruf
 
 ```
-pwsh -File tools/autopilot.ps1 [-Build] [-To 02_kapelle] [-Png <ordner>]
-sacred.exe -autopilot [-data <spiel>] [-routes <ordner>] [-autopilot-out <ordner>]
+pwsh -File tools/autopilot.ps1 [-Build] [-To 02_kapelle] [-Png <ordner>] [-Seed 2]
+sacred.exe -autopilot [-data <spiel>] [-routes <ordner>] [-autopilot-out <ordner>] [-autopilot-seed <n>]
 ```
 
 Die Abkürzungen der Engine (`-tp`, `-load`, `-class`, `-script`, `-host`, `-join`) lehnt er ab.
