@@ -40,7 +40,7 @@ Graphics | Light sources and dungeon darkness | -
 Graphics | Weather | -
 Graphics | Spell and particle effects | -
 Graphics | Interiors with several floors | -
-Graphics | Weapons and armour drawn on the hero | -
+Graphics | Weapons and armour drawn on the hero | outfit_rules,outfit_hero_world
 Graphics | Blend between animations | -
 
 Game | Hero placed at the start cell | game_start

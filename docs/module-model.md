@@ -142,9 +142,11 @@ Regeln in `engine/model/outfit.h` (Herkunft OpenSacred `docs/re/equipment.md`, d
 
 In der Welt hält `scene::ActorScene` die Teile des eigenen Helden nach seiner Ausrüstung (`HeroInventory::worn_types`, Wechsel wirkt im nächsten Bild) und `scene/scene_outfit` zeichnet sie nach dem Körper in dessen Pose. Die Texturnummern zählen über alle Archive hintereinander (`assets/texture_set.h`, gemeinsam für `TextureLookup` und `scene::TexturePages`); über `texture.pak` hinaus liegt in 2.28 nur `texture03.pak` (Items03, Typ 3999).
 
-Test `sacred_test <spiel> outfit`: Regeln, Sitz von Schwert und Haar auf den Trägerknochen, Inventarwechsel, Pixelunterschied in der Welt, Textur 25536.
+Test `sacred_test <spiel> outfit`: Regeln, Sitz von Schwert und Haar auf den Trägerknochen, Inventarwechsel, Pixelunterschied in der Welt mit Waffe und mit Rüstungsteilen an Kopf, Rumpf, Armen und Beinen, Textur 25536. Zum Ansehen legt `sacred.exe -wear TYP,TYP,...` Gegenstände beim Start ohne Prüfung der Anforderungen an.
 
-Nicht nachgebaut: die Wanderung einer linken Waffe ohne `Bone_weapon_02` in die rechte Hand (`0x5555F3`), die Standbewegung je Waffenklasse (der Held steht auch mit Schwert in Platz 1 der Bewegungen), Zubehör anderer Spieler und der Kreaturen.
+Kreaturen halten ihre Waffen und Schilde (`ActorScene::weapons_of`), Stehen, Gehen und Laufen des Helden folgen der Waffenklasse (`ActorModels::gait_motion`).
+
+Nicht nachgebaut: die Wanderung einer linken Waffe ohne `Bone_weapon_02` in die rechte Hand (`0x5555F3`), Zubehör anderer Spieler im Mehrspieler (`scene::PlayerFigures` zeichnet nur den Körper).
 
 ## Zusatzschichten: der Glanz der Teile mit Flag `0x100000` (07.12.2026, Karte 3484)
 

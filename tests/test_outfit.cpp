@@ -1,8 +1,10 @@
 // Zubehör des Helden: Plätze und Knochen (model/outfit.h), Sitz am Skelett, Inventarwechsel, Texturnummern über
 // mehrere Archive, Zeichnen in der Welt.
+#include <cctype>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <set>
 #include <string>
 #include <vector>
@@ -10,6 +12,8 @@
 #include "assets/texture.h"
 #include "assets/vfs.h"
 #include "check.h"
+#include "core/file.h"
+#include "core/image.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
 #include "gfx/soft_renderer.h"
@@ -174,6 +178,53 @@ SACRED_TEST_DATA(outfit_hero_world) {
           fmt("Welt: ohne Schwert %zu statt %zu Teile, %d Pixel anders", actors.hero_pieces().size(), armed_pieces,
               differing(armed, unarmed)));
     hero.inventory().stow_held();
+    check(hero.inventory().equip_from_backpack(sword_id, hero.requirements()) == game::InventoryResult::Ok,
+          "Schwert erneut angelegt");
+
+    // Rüstung: je Platz das erste Seraphim-Teil der Tabellen, auf dem Platz vor der Kapelle, mit und ohne.
+    s.game().place_hero(game::CellPos{3237, 2527, 0});
+    v.cam_x = game::units_to_px_x(h.x, h.y);
+    v.cam_y = game::units_to_px_y(h.x, h.y) - (s.game().hero_height() + 50.0) * game::kModelPixels * game::kViewCos;
+    game::SectorStore store(vfs);
+    scene::WorldScene ground(soft, world, store, pages, nullptr);
+    ground.prefetch_margin = 0;
+    auto in_world = [&]() {
+        std::vector<scene::SceneObject> objs;
+        actors.collect(v, 1.0, objs);
+        Image img;
+        soft.begin_frame(0xff000000u);
+        ground.render(v, 0.0, objs);
+        soft.end_frame(&img);
+        return img;
+    };
+    const Image bare = in_world();
+    const size_t bare_pieces = actors.hero_pieces().size();
+    std::vector<uint32_t> armour;
+    std::string worn_names;
+    for (const int slot : {0, 1, 3, 4, 5, 6, 7, 14, 15, 16}) {
+        for (uint32_t type = 1; type < items.size(); ++type) {
+            std::string name = items[type].name();
+            for (char& c : name) c = char(std::toupper(static_cast<unsigned char>(c)));
+            if (name.rfind("SERA", 0) != 0 || type == 4007 || !cache.preload(items[type].name(), 0)) continue;
+            const game::InventoryItem it = game::make_inventory_item(s.data(), type);
+            if (!rules::slot_accepts(slot, it.category, type, it.weapon_kind) || !rules::class_has_slot(1, slot))
+                continue;
+            const uint32_t id = hero.inventory().add_equipped(it, slot);
+            if (!id) continue;
+            armour.push_back(id);
+            worn_names += fmt(" %d:%u", slot, type);
+            break;
+        }
+    }
+    const Image armoured = in_world();
+    check(armour.size() >= 4 && actors.hero_pieces().size() >= bare_pieces + 3 && differing(bare, armoured) > 500,
+          fmt("Welt: %zu Rüstungsteile angelegt (%s), %zu statt %zu Teile gezeichnet, %d Pixel anders", armour.size(),
+              worn_names.c_str(), actors.hero_pieces().size(), bare_pieces, differing(bare, armoured)));
+    if (const char* out = std::getenv("SACRED_TEST_SHOTS")) {
+        save_bmp(path_join(out, "outfit-world-bare.bmp"), bare);
+        save_bmp(path_join(out, "outfit-world-armour.bmp"), armoured);
+    }
+    for (const uint32_t id : armour) hero.inventory().remove(id);
 
     // Texturnummern über texture.pak hinaus (Überlagerung Items03.pak, Typ 3999).
     const uint32_t above = items[3999].texture();

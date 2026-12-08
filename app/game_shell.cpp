@@ -12,6 +12,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <deque>
 #include <exception>
 #include <memory>
@@ -54,6 +55,7 @@
 #include "net_play.h"
 #include "platform/window.h"
 #include "portal_view.h"
+#include "rules/item_rules.h"
 #include "save_play.h"
 #include "scene/actor_models.h"
 #include "scene/actor_scene.h"
@@ -134,6 +136,7 @@ private:
     void leave_game();
     bool loading_step();
     void apply_start_teleport();
+    void apply_start_wear();
     bool locate(const flow::ScriptStep& s, float& x, float& y);
     void save_shots(const Image& capture);
     void log_fps(double now, double frame_ms);
@@ -242,6 +245,7 @@ private:
     bool prev_mouse_ = false;
     flow::ScriptFrame sf_;
     const char* start_tp_ = nullptr;  // -tp CX,CY[,E]: einmal nach dem ersten Laden
+    const char* start_wear_ = nullptr;  // -wear TYP,TYP,...: einmal nach dem ersten Laden anlegen
     // Uhrzeit der neuen Uhr in Minuten. -daytime HH:MM verstellt nur, was zu sehen und zu hören ist (Leiste, Weltfarbe,
     // Musik), nicht die Spielzeit; für Bilder und zum Ausprobieren.
     int day_start_ = game::kNewClockMinutes;
@@ -765,6 +769,7 @@ void GameShell::frame_loading() {
         return;
     }
     apply_start_teleport();
+    apply_start_wear();
     flow_.loading_done(cues, !arg_flag("-no-intro"));
 }
 
@@ -774,6 +779,23 @@ void GameShell::apply_start_teleport() {
     game::CellPos c{0, 0, 0};
     if (std::sscanf(start_tp_, "%d,%d,%d", &c.x, &c.y, &c.floor) >= 2) teleport(c);
     start_tp_ = nullptr;
+}
+
+void GameShell::apply_start_wear() {
+    // -wear TYP,TYP,...: Gegenstände ohne Prüfung der Anforderungen in freie Plätze legen (zum Ausprobieren, was am
+    // Helden zu sehen ist); nur beim Start.
+    if (!start_wear_ || !session_ || !session_->has_character()) return;
+    game::HeroInventory& inv = session_->character().inventory();
+    const int hero_class = int(session_->hero_setup().hero_class);
+    for (const char* p = start_wear_; p && *p; p = std::strchr(p, ','), p = p ? p + 1 : nullptr) {
+        const uint32_t type = uint32_t(std::atoi(p));
+        if (!type || type >= session_->data().items.size()) continue;
+        const game::InventoryItem it = game::make_inventory_item(session_->data(), type);
+        const int slot = rules::first_free_slot(hero_class, inv.worn(), it.category, type, it.weapon_kind);
+        const bool ok = slot >= 0 && inv.add_equipped(it, slot) != 0;
+        log_line("wear %u: Platz %d%s", type, slot, ok ? "" : " (nicht angelegt)");
+    }
+    start_wear_ = nullptr;
 }
 
 void GameShell::teleport(const game::CellPos& c) {
@@ -1471,6 +1493,7 @@ int GameShell::run() {
     script_input_ = arg_flag("-script-input");
     if (const char* t = arg_value("-turbo")) turbo_ = (std::max)(1, std::atoi(t));
     start_tp_ = arg_value("-tp");
+    start_wear_ = arg_value("-wear");
     if (const char* d = arg_value("-daytime")) {
         int h = 0, m = 0;
         if (std::sscanf(d, "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60) day_start_ = h * 60 + m;
