@@ -110,7 +110,7 @@ struct Stage {
         }
     }
     void run(double seconds, double hz = 60) {
-        for (int i = 0, n = int(seconds * hz + 0.5); i < n; ++i) {
+        for (long i = 0, n = std::lround(seconds * hz); i < n; ++i) {
             const double next = now + 1.0 / hz;
             const double dt = flow::frame_dt(next, now, false);
             now = next;

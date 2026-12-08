@@ -1081,6 +1081,7 @@ SACRED_TEST_DATA(combat_music_survey) {
     play(1.0);
     const std::string calm = sound.music();
     std::vector<uint32_t> horde;
+    horde.reserve(10);
     for (int i = 0; i < 10; ++i) horde.push_back(f.spawn(76, true, 2 + i % 3));
     play(12.0);
     std::printf("     Horde: %d beteiligt, %s -> %s\n", flow::survey_foes(*f.s).engaged, calm.c_str(),
