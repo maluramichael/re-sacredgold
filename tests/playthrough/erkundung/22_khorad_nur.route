@@ -1,7 +1,7 @@
 # Quest 55: durch das Tor in die Wüste nach Khorad-Nur und den Orkschamanen besiegen (docs/loesungsweg.md 25).
 # Das Dämonenhorn nimmt der Lauf noch nicht: Quest 55 bleibt offen.
 step S11
-limit 1200
+limit 4000
 protect on
 gate res:17568 3409 3330
 march 3484 3658 2

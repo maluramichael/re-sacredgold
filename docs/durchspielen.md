@@ -5,17 +5,25 @@ Stand 07.12.2026, Karten 3543, 3592, 3601, 3602, 3605, 3607, 3611, 3612 und 3613
 ## Aufruf
 
 ```
-pwsh -File tools/autopilot.ps1 [-Build] [-To 02_kapelle] [-Png <ordner>] [-Seed 2]
+pwsh -File tools/autopilot.ps1 [-Build] [-To 02_kapelle] [-Png <ordner>] [-Seed 2] [-Explore]
 sacred.exe -autopilot [-data <spiel>] [-routes <ordner>] [-autopilot-out <ordner>] [-autopilot-seed <n>]
 ```
 
 Die Abkürzungen der Engine (`-tp`, `-load`, `-class`, `-script`, `-host`, `-join`) lehnt er ab.
 
-Kopflos: Fenster im Hintergrundmodus, kein Ton, feste Schritte von 1/60 s, gezeichnet wird jedes 30. Bild und jedes, auf dem er hinsieht. Der ganze Lauf dauert auf dem Arbeitsrechner gut fünf Minuten (318 s am 07.12.2026). Original-Modus (1024x768, Wegsuche der Exe), Vorgaben statt `sacred.ini`, eigener Ordner für Spielstände (`.local/autopilot/save`), keine Spielstände des Originals.
+Kopflos: Fenster im Hintergrundmodus, kein Ton, feste Schritte von 1/60 s, gezeichnet wird jedes 30. Bild und jedes, auf dem er hinsieht. Der ganze Lauf dauert auf dem Arbeitsrechner sechs Minuten (360 s am 08.12.2026). Original-Modus (1024x768, Wegsuche der Exe), Vorgaben statt `sacred.ini`, eigener Ordner für Spielstände (`.local/autopilot/save`), keine Spielstände des Originals.
 
 Ausgaben unter `.local/autopilot/` (Schaufenster: `.local/showcase/`): `autopilot.txt` (Bericht), `sacred.log`, `shots/` (Bilder der Wegmarken). Exitcode 0 durch, 2 Hänger, 3 an einer vermerkten Lücke beendet, 4 eine vermerkte Lücke ist geschlossen (Zeile `gap` entfernen). Bei einem Hänger stehen Lage, Fenster, Quests mit Ziel, Figuren in der Nähe und Besitz im Bericht, dazu `shots/haenger.bmp`.
 
 Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build.ps1`; nicht unter ASan und Debug-Heap) und im Pre-Push (`tools/autopilot.ps1 -Build -IfData`). Ohne Spieldaten, also in der CI, wird er übersprungen; die Fälle `autopilot_routes_only_player_commands`, `autopilot_ends` und `autopilot_showcase_window` laufen auch dort.
+
+## Weite Wege
+
+`march <cx> <cy> [r]` und `march <Name> [r]` planen den Weg über die ganze Karte (`engine/flow/autopilot_march.cpp`, A* auf Zellen mit Stockwerken, Aufschlag neben Hindernissen) und klicken ihn dann ab wie `walk` (Karte 3706). Die Planung liest eigene Sektoren aus den Spieldaten, lädt also in der Sitzung nichts, und fragt dieselben Auslöser der Skripte ab wie das Spiel. Türen, die ein Klick öffnet, plant er ein und klickt sie auf dem Weg an. Bleibt er hängen, plant er neu und meidet die Stelle. Gibt es keinen Weg, stehen die Zellen um das Ziel im Bericht. Ein Teleporter oder Verlieseingang verbindet für `march` nichts: dafür bleibt `gate` (auch mit dem Namen des Objekts).
+
+## Erkundungslauf
+
+`-Explore` fährt mit Cheats (ein Treffer tötet, Tempo 3x) und zusätzlich die Abschnitte unter `tests/playthrough/erkundung/`. Er beweist nichts, zeigt aber, ob Skripte und Wege tragen. Am 08.12.2026 läuft er durch alle 22 Abschnitte (160 s).
 
 ## Wo er von einem normalen Start abweicht
 
@@ -24,13 +32,13 @@ Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build
 - Kopflos zeichnet er mit Direct3D 9 in sein Fenster außerhalb des Bildschirms; die Vorschau in der Taskleiste zeigt den Lauf. Ohne Direct3D-Gerät (Bildschirm gesperrt oder aus) rastert der Software-Rückfall nur die Bilder, die er speichert (`Renderer::set_raster`): so braucht der volle Lauf auch dann rund 3,5 statt 65 Minuten (Karte 3704). Die Prüfsummen der Abschnitte sind in beiden Fällen dieselben (08.12.2026).
 - Er speichert und lädt einmal über die Menüs (`06_speichern`), nicht nach jedem Abschnitt, und hat kein `PLAY_FROM` (anders als Handbuch Abschnitt 30): das Laden von Zwischenständen als Abkürzung ist ausgeschlossen.
 - Nach einem Klick zum Laufen wartet er, solange der Held läuft (höchstens 2 s), wie ein Spieler, der zusieht.
-- Punkte eines Aufstiegs verteilt er von sich aus, nur mit der Maus (Karte 3717): in `walk`, `gate`, `loot`, `open` und `touch`, wenn kein Gegner in 8 Zellen kämpft. "+" neben der Bildnisspalte, Attribute reihum Stärke, Geschick, Stärke, körperliche Regeneration, die niedrigste Fertigkeit, bei offener Wahl die erste angebotene (eigene Festlegung), dann Fenster zu. Test `levelup_pilot`; der volle Lauf ist damit noch nicht neu gemessen, die Zahlen unter "Hilfen" und die Prüfsummen ändern sich.
+- Punkte eines Aufstiegs verteilt er von sich aus, nur mit der Maus (Karte 3717): in `walk`, `march`, `gate`, `loot`, `open` und `touch`, wenn kein Gegner in 8 Zellen kämpft. "+" neben der Bildnisspalte, Attribute reihum Stärke, Geschick, Stärke, körperliche Regeneration, die niedrigste Fertigkeit, bei offener Wahl die erste angebotene (eigene Festlegung), dann Fenster zu. Test `levelup_pilot`.
 
 ## Hilfen
 
-Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. Heiltränke trinkt er mit der Leertaste wie ein Spieler (drei im jetzigen Lauf).
+Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. Heiltränke trinkt er mit der Leertaste wie ein Spieler (vier im jetzigen Lauf).
 
-**Zurzeit 477 Hilfen** (08.12.2026, Startwert 1): 45 auf der Straße nach Porto Vallum (`09_porto`), 25 in `10_wilbur`, 28 in `11_valor`, 129 auf dem Weg nach Westen (`12_krahfels`), 26 in `13_demordrey`, 57 auf dem Weg zum Hauptmann (`15_hauptmann`), 9 beim Verrat und 158 in `17_wilburs_tod`. Der Sprung kommt von den Waffen der Füllungen (Karte 3615); die Zahlen sind von vor der Rüstung der Füllungen, die den mittleren physischen Widerstand der feindlichen Füllungen am Weg von 19,1 auf 24,7 hebt (242 von 983 tragen ein Stück); in diesem Lauf verteilte die Heldin noch keine Punkte und legte keine Beute an. Die Startwerte 1 bis 3 laufen durch (477, 265 und 303 Hilfen, 0 Tode). Zum früheren Anstieg in `12_krahfels` (Karte 3688): er kam mit der Änderung zu `GroupGoto` und Wiederaufstehen (`9a42624`), ein Mechanismus dafür ist nicht belegt. Ziel bleibt null. Die Zahlen des Kampfs sind gegen das Original gemessen und nicht härter (`module-combat.md` "Ist der Kampf zu hart?"). Die Zahl der Hilfen schwankt mit jeder Änderung am Zufall um ein Dutzend je Abschnitt. Ohne Hilfe überlebt die Seraphim die Straße nicht verlässlich: mit Jagen Rudel für Rudel (`hunt`, `loot`) kam sie höchstens bis 2900,2811 und fiel dabei siebenmal, und jede kleine Änderung an der Route warf den Kampfverlauf um. Wer weit draußen fällt, steht wieder in der Kapelle (der Heimatpunkt, den die Skripte versetzen, ist von dort aus zu weit weg für die Wegmarken) und findet mit den Wegmarken nicht zurück.
+**Zurzeit 238 Hilfen** (08.12.2026, Startwert 1, mit verteilten Punkten): 33 auf der Straße nach Porto Vallum (`09_porto`), 20 in `10_wilbur`, 26 in `11_valor`, 87 auf dem Weg nach Westen (`12_krahfels`), 16 in `13_demordrey`, 17 auf dem Weg zum Hauptmann (`15_hauptmann`), 3 beim Verrat und 36 in `17_wilburs_tod`. Beute legt sie weiterhin nicht an. Die Startwerte 2 und 3 sind mit diesem Stand nicht neu gefahren. Zum früheren Anstieg in `12_krahfels` (Karte 3688): er kam mit der Änderung zu `GroupGoto` und Wiederaufstehen (`9a42624`), ein Mechanismus dafür ist nicht belegt. Ziel bleibt null. Die Zahlen des Kampfs sind gegen das Original gemessen und nicht härter (`module-combat.md` "Ist der Kampf zu hart?"). Die Zahl der Hilfen schwankt mit jeder Änderung am Zufall um ein Dutzend je Abschnitt. Ohne Hilfe überlebt die Seraphim die Straße nicht verlässlich: mit Jagen Rudel für Rudel (`hunt`, `loot`) kam sie höchstens bis 2900,2811 und fiel dabei siebenmal, und jede kleine Änderung an der Route warf den Kampfverlauf um. Wer weit draußen fällt, steht wieder in der Kapelle (der Heimatpunkt, den die Skripte versetzen, ist von dort aus zu weit weg für die Wegmarken) und findet mit den Wegmarken nicht zurück.
 
 ## Frisch Gebautes ausprobieren
 
@@ -65,19 +73,32 @@ Geprüft sind die Tempologik (`autopilot_showcase_speed`) und die Tasten als Fen
 | `06_speichern` | S7 | Menü im Spiel, speichern, Hauptmenü, "Load Game", laden, Zustand gleich | läuft |
 | `07_quest` | nach S10 (S11) | zurück zur Novizin, Sieg melden, Quest 11 | läuft |
 | `08_romata` | S11 | in die Garnison zu Kommandant Romata, Quest 11 abgeben, Quest 22 mit 2.300 Gold | läuft |
-| `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft, 45 Hilfen |
-| `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft, 25 Hilfen |
-| `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | läuft, 28 Hilfen |
-| `12_krahfels` | S11 | die Rune bei Valor aufheben, durch das Tor zur Festung, die Straße rund 1.070 Zellen nach Westen bis vor Krähenfels | läuft, 129 Hilfen |
-| `13_demordrey` | S11 | rund 720 Zellen nach Norden bis in den Hof von Baron DeMordrey | läuft, 26 Hilfen |
+| `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft, 33 Hilfen |
+| `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft, 20 Hilfen |
+| `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | läuft, 26 Hilfen |
+| `12_krahfels` | S11 | die Rune bei Valor aufheben, durch das Tor zur Festung, die Straße rund 1.070 Zellen nach Westen bis vor Krähenfels | läuft, 87 Hilfen |
+| `13_demordrey` | S11 | rund 720 Zellen nach Norden bis in den Hof von Baron DeMordrey | läuft, 16 Hilfen |
 | `14_baron` | S11 | Quest 44 abgeben, Quest 45 | läuft |
-| `15_hauptmann` | S11 | rund 950 Zellen zu DeMordreys Hauptmann | läuft, 57 Hilfen |
-| `16_verrat` | S11 | der Hauptmann greift an, Wilbur fällt | läuft, 9 Hilfen |
-| `17_wilburs_tod` | S11 | Wilbur ansprechen (`touch`), Film des zweiten Akts, Quest 45 abgeben, Quest 51 | läuft, 158 Hilfen |
+| `15_hauptmann` | S11 | rund 950 Zellen zu DeMordreys Hauptmann | läuft, 17 Hilfen |
+| `16_verrat` | S11 | der Hauptmann greift an, Wilbur fällt | läuft, 3 Hilfen |
+| `17_wilburs_tod` | S11 | Wilbur ansprechen (`touch`), Film des zweiten Akts, Quest 45 abgeben, Quest 51 | läuft, 36 Hilfen |
+
+### Erkundung (noch nicht im Beweislauf)
+
+| Abschnitt | Inhalt | Stand |
+|---|---|---|
+| `18_lindwurmpass` | Quest 51 am Brückenwächter, weiter zum sterbenden Soldaten (rund 2.200 Zellen) | Erkundung läuft |
+| `19_wasser` | Wasser holen, Quest 52 abgeben, Quest 53 | Erkundung läuft |
+| `20_vilya` | Vilya aus ihrem Haus holen, Quest 54, den Hauptmann am Westtor besiegen | Erkundung läuft |
+| `21_waldfeste` | zur Waldfeste, Quest 55, das Tor in die Wüste | Erkundung läuft |
+| `22_khorad_nur` | Torwächter und Orkschamane von Khorad-Nur | Erkundung läuft, Quest 55 bleibt offen |
 
 ## Lücken
 
-Zurzeit hält keine Zeile `gap` den Lauf auf: er endet nach `17_wilburs_tod` mit offener Quest 51. Der nächste Abschnitt (zum Brückenwächter, `Dialog:DlgBrückenwächter51`) ist noch nicht geschrieben.
+Zurzeit hält keine Zeile `gap` den Lauf auf: er endet nach `17_wilburs_tod` mit offener Quest 51.
+
+- Die Abschnitte ab 18 passen nicht in den Beweislauf: ohne Cheats ist die Heldin dort viel zu schwach. `18_lindwurmpass` lief am 08.12.2026 ohne Cheats durch, brauchte aber rund 7.700 s Spielzeit, `19_wasser` riss danach seine Zeitgrenze; zusammen über 900 Hilfen und eine Laufzeit über den 900 s von Testfall und Skript. Nächster Schritt: die Heldin Beute anlegen und Kampfkünste nutzen lassen (oder Wegpunkte), dann die Abschnitte wieder hochziehen.
+- Nach dem Orkschamanen steht das Dämonenhorn als Kreatur `res:18238` da; sein Dialog `Cinematic2` beginnt Quest 56 und entfernt sie. `talk` meldet dann "keine Kreatur mit dem Namen": der Befehl muss das Verschwinden nach dem Klick als Erfolg nehmen (`Autopilot::step_talk`).
 
 ### Auferstehung und Wegpunkte im Lauf noch ungenutzt
 

@@ -5,7 +5,8 @@
 #   pwsh -File tools/autopilot.ps1 -To 02_kapelle        nach diesem Abschnitt aufhören
 #   pwsh -File tools/autopilot.ps1 -Seed 2               anderer Startwert des Zufalls (die Routen sind für 1 geschrieben)
 #   pwsh -File tools/autopilot.ps1 -Png <ordner>         Bilder der Wegmarken zusätzlich als PNG dorthin
-#   pwsh -File tools/autopilot.ps1 -Explore              Erkundungslauf mit Cheats (töten, Tempo 3x), kein Beweis
+#   pwsh -File tools/autopilot.ps1 -Explore              Erkundungslauf mit Cheats (töten, Tempo 3x), kein Beweis;
+#                                                        fährt auch tests/playthrough/erkundung
 #   -IfData: ohne Spieldaten still überspringen (Exitcode 0).
 # Exitcode 0: der Lauf kommt so weit wie vermerkt (durch, oder bis zur Zeile "gap" der Routen); sonst der des Spiels.
 param([switch]$Build, [switch]$IfData, [string]$To = "", [string]$Out = "", [string]$Png = "", [int]$TimeoutSec = 900, [int]$Seed = 1, [switch]$Explore)
@@ -40,7 +41,17 @@ $Out = [IO.Path]::GetFullPath($Out)
 $bin = Join-Path $repo ".local/bin"
 $env:SACRED_BACKGROUND = "1"
 if ($To) { $env:SACRED_PLAY_TO = $To } else { Remove-Item env:SACRED_PLAY_TO -ErrorAction SilentlyContinue }
-$a = @("-autopilot", "-data", "`"$game`"", "-routes", "`"$(Join-Path $repo 'tests/playthrough')`"", "-autopilot-out", "`"$Out`"")
+$routes = Join-Path $repo "tests/playthrough"
+if ($Explore) {
+	# Dazu die Abschnitte, die der Beweislauf noch nicht trägt (tests/playthrough/erkundung): ihre Namen setzen die
+	# Zählung fort, im Erkundungslauf laufen sie hinter den anderen.
+	$all = Join-Path $Out "routes"
+	New-Item -ItemType Directory -Force $all | Out-Null
+	Remove-Item (Join-Path $all "*.route")
+	Copy-Item (Join-Path $routes "*.route"), (Join-Path $routes "erkundung/*.route") $all
+	$routes = $all
+}
+$a = @("-autopilot", "-data", "`"$game`"", "-routes", "`"$routes`"", "-autopilot-out", "`"$Out`"")
 if ($Seed -ne 1) { $a += @("-autopilot-seed", "$Seed") }
 if ($Explore) { $a += @("-cheat-kill", "-cheat-speed", "3") }
 $time = [Diagnostics.Stopwatch]::StartNew()

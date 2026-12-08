@@ -36,5 +36,11 @@ Der Weg, den der Autopilot geht (`docs/durchspielen.md`, `tests/playthrough/*.ro
 | 18 | Zu DeMordreys Hauptmann (`Res:18107`, 1317,2240): erst nach Süden aus Krähenfels, dann nach Nordwesten | gefahren (mit Unverwundbarkeit), Skript (`QIS_OnEnter45`: Kompass) |
 | 19 | Den Hauptmann ansprechen: er greift an, Wilbur soll fallen | gefahren (mit Unverwundbarkeit), Skript (`Dialog:DlgDeMordreysHauptmann`, `AttackHero45`, `CheckWilbursTot45`) |
 | 20 | Wilbur ansprechen, Film des zweiten Akts, erneut ansprechen: Quest 45 endet, Quest 51 beginnt | gefahren (mit Unverwundbarkeit), Skript (`Dialog:DlgWillbur45`, `Cutscene1`, `Init51`) |
+| 21 | Zum Wächter an der Brücke vor dem Lindwurmpass (`Res:18200`): er öffnet den Pass und greift an | gefahren (mit Unverwundbarkeit), Skript (`Dialog:DlgBrückenwächter51`, `extquest51`) |
+| 22 | Der sterbende Soldat (`Res:18203`) will Wasser: Flasche bei 2775,4295 holen und zurückbringen, Quest 52 und 53 | gefahren (mit Unverwundbarkeit), Skript (`Init52`, `OMO52ZombiesBeiSterbSoldat`, `NimmtWasserflasche52`, `Init53`) |
+| 23 | Baronin Vilya (`Res:18221`) in ihrem Haus in Mascarell ansprechen (Haustür anklicken), Quest 54, ein zweites Gespräch nimmt sie mit | gefahren (mit Unverwundbarkeit), Skript (`Umkleidung54`, `ZurWaldfeste54`) |
+| 24 | Den Hauptmann am Westtor besiegen (`res:17668`, 1714,3409), durch die Wälder zur Waldfeste; die Auslösefläche x 1275 holt Prinz Valor dorthin; von ihm Quest 55 | gefahren (mit Unverwundbarkeit), Skript (`dropkey53`, `OMO54MeetShareefa`, `Init55`) |
+| 25 | Shareefa (`Res:18237`) öffnet das Tor in die Wüste, in Khorad-Nur den Auftrag des Torwächters (`res:17500`) ablehnen, ihn besiegen, den Schlüssel nehmen, den Orkschamanen besiegen | gefahren (mit Unverwundbarkeit), Skript (`NachOrkland55`, `Dialog:auftrag_wueste`, `OrkSchamaneTot`) |
+| 26 | Das Dämonenhorn beim Schamanen ansprechen (`res:18238`), Quest 56; in Braverock Lara Aisha (`Res:18239`) und ihr Verbindungsmann (`Res:18243`) | Skript (`Dialog:Cinematic2`, `NimmtDaemonenhorn`, `exit56`, `Init57`), nicht im Lauf |
 
 Der Wegpunkt (Teleporterstein) nordöstlich der Garnison, den die Lösung vor Porto Vallum empfiehlt, nutzt der Lauf noch nicht; er geht zu Fuß.
