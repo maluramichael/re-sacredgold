@@ -43,12 +43,16 @@ public:
     // Klick auf das Ziel; false, wenn es nichts zu tun gab.
     bool click(interact::Interaction& in, const InteractHover& h) const;
 
-    // Zeichnet die Überlagerung und bedient das Dialogfenster (Knöpfe). Gibt true zurück, wenn ein Druck auf das
-    // Fenster fiel.
+    // Was zur Welt gehört (Schilder der Gegenstände, Zeichen über den Köpfen, Name unter dem Zeiger): vor der
+    // Spieloberfläche aufrufen, damit Inventar, Händler und Questbuch darüber liegen.
     // Liegende Gegenstände tragen ihren Namen am Boden (eigene Festlegung, wie das Original mit gehaltener Alt-Taste);
     // die Schilder sind zugleich Trefferflächen der Gegenstände (Rang wie der Gegenstand selbst).
-    bool frame(Ui& ui, interact::Interaction& in, game::GameSession& s, const game::View& view,
+    void world(Ui& ui, interact::Interaction& in, game::GameSession& s, const game::View& view,
                const std::vector<scene::ActorHit>& hits, const InteractHover& hover, const UiInput& input);
+    // Über der Oberfläche: Meldungen, Sprechblasen und das Dialogfenster mit seinen Knöpfen. Gibt true zurück, wenn
+    // ein Druck auf das Fenster fiel.
+    bool frame(Ui& ui, interact::Interaction& in, game::GameSession& s, const std::vector<scene::ActorHit>& hits,
+               const UiInput& input);
     // Bildpunkte des zuletzt Gezeichneten (Autopilot): Mitte des Knopfs (ohne Knöpfe: des Fensters) und Mitte des
     // Schilds eines liegenden Gegenstands.
     bool dialog_point(int button, float& x, float& y) const;

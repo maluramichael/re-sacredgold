@@ -255,14 +255,11 @@ void InteractView::draw_window(Ui& ui, interact::Interaction& in, game::GameSess
     if (input.mouse_pressed && ui.hover(box)) *used = true;
 }
 
-bool InteractView::frame(Ui& ui, interact::Interaction& in, game::GameSession& s, const game::View& view,
+void InteractView::world(Ui& ui, interact::Interaction& in, game::GameSession& s, const game::View& view,
                          const std::vector<scene::ActorHit>& hits, const InteractHover& hover, const UiInput& input) {
-    bool used = false;
     const float sc = ui.scale().scale;
     // Schilder der liegenden Gegenstände.
     labels_.clear();
-    buttons_.clear();
-    window_box_ = RectF{};
     for (const scene::ActorHit& h : hits) {
         if (h.kind != scene::ActorHit::Object) continue;
         const interact::GroundItem* g = in.ground_item(h.id);
@@ -312,6 +309,14 @@ bool InteractView::frame(Ui& ui, interact::Interaction& in, game::GameSession& s
         }
         draw_label(ui, name, (hover.x0 + hover.x1) * 0.5f, hover.y0 - 22.0f * sc, 0xFFFFFFFFu, 17);
     }
+}
+
+bool InteractView::frame(Ui& ui, interact::Interaction& in, game::GameSession& s,
+                         const std::vector<scene::ActorHit>& hits, const UiInput& input) {
+    bool used = false;
+    const float sc = ui.scale().scale;
+    buttons_.clear();
+    window_box_ = RectF{};
     // Meldungszeilen (InfoPlayer 0 bis 3) oben, Sprechblasen über ihrer Kreatur.
     float line_y = 120.0f;
     for (const interact::InfoLine& l : in.info_lines()) {

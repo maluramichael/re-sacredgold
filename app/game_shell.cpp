@@ -1075,6 +1075,22 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             r_->set_filter(TextureFilter::Linear);
             combat_view_.draw(*game_ui_, s, view_);
         }
+        // Schilder und Zeichen gehören zur Welt und liegen unter der Oberfläche.
+        if (interact_ && flow_.state() == State::Playing) {
+            Ui& ui = *game_ui_;
+            ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+            r_->set_filter(TextureFilter::Linear);
+            if (in.mouse_x >= 0 && !interact_->window_open() && !hf.over_ui) {
+                game::CellPos hc;
+                const bool hc_ok = game::screen_to_cell(s.terrain(), view_, in.mouse_x, in.mouse_y, g.hero().floor, hc);
+                const uint32_t foe = combat_view_.pick_drawn(s, actors_->hits(), in.mouse_x, in.mouse_y);
+                hover_ = interact_view_.pick(*interact_, s, actors_->hits(), in.mouse_x, in.mouse_y,
+                                             hc_ok ? &hc : nullptr, foe, manual() && window_->key_down(VK_MENU));
+            } else {
+                hover_ = InteractHover();
+            }
+            interact_view_.world(ui, *interact_, s, view_, actors_->hits(), hover_, in);
+        }
         // Spieloberfläche über der Welt, unter den Dialogfenstern der Interaktion.
         if (s.has_character()) {
             game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
@@ -1092,17 +1108,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             Ui& ui = *game_ui_;
             ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
             r_->set_filter(TextureFilter::Linear);
-            if (in.mouse_x >= 0 && !interact_->window_open() && !hf.over_ui) {
-                game::CellPos hc;
-                const bool hc_ok = game::screen_to_cell(s.terrain(), view_, in.mouse_x, in.mouse_y, g.hero().floor, hc);
-                const uint32_t foe = combat_view_.pick_drawn(s, actors_->hits(), in.mouse_x, in.mouse_y);
-                hover_ = interact_view_.pick(*interact_, s, actors_->hits(), in.mouse_x, in.mouse_y,
-                                             hc_ok ? &hc : nullptr, foe, manual() && window_->key_down(VK_MENU));
-            } else {
-                hover_ = InteractHover();
-            }
             portal_view_.frame(ui, *interact_, s, view_, in);
-            interact_view_.frame(ui, *interact_, s, view_, actors_->hits(), hover_, in);
+            interact_view_.frame(ui, *interact_, s, actors_->hits(), in);
         }
         // Questbuch über den Zeichen der Welt; solange ein Dialogfenster offen ist, ruht es dahinter.
         if (s.has_character() && !(interact_ && interact_->window_open())) {
