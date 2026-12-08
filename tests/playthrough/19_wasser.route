@@ -1,0 +1,21 @@
+# Quest 52: Wasser für den sterbenden Soldaten (docs/loesungsweg.md 22). Das Wasser liegt auf dem zweiten
+# Schlachtfeld bei 2775,4295. Unverwundbarkeit wie zuvor (gezählt).
+step S11
+limit 600
+protect on
+talk res:18203         # der sterbende Soldat
+shot 33-soldat
+close                  # sein Knopf: Init52
+expect quest 51 done
+expect quest 52 open
+march 2775 4295 4
+hunt 2775 4295 12
+march res:18261 3
+loot 5                 # die Wasserflasche (NimmtWasserflasche52)
+shot 34-wasser
+march res:18203 4
+talk res:18203
+close                  # Init53
+expect quest 52 done
+expect quest 53 open
+protect off

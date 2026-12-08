@@ -1,0 +1,18 @@
+# Quest 53 und 54: Baronin Vilya in Mascarell aus ihrem Haus holen, am Westtor den Hauptmann mit dem Schlüssel
+# besiegen und durch die Wälder zur Waldfeste (docs/loesungsweg.md 23 und 24).
+step S11
+limit 1200
+protect on
+march res:18221 4
+shot 35-vilya
+talk res:18221
+close                  # Umkleidung54: Quest 53 abgegeben, Quest 54
+expect quest 53 done
+expect quest 54 open
+wait 3
+talk res:18221
+close                  # ZurWaldfeste54: sie kommt mit
+march res:17668 6      # der Hauptmann am Westtor
+hunt 1714 3409 10      # sein Tod öffnet das Tor
+shot 36-westtor
+protect off
