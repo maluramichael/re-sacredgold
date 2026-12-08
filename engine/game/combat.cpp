@@ -246,7 +246,9 @@ const GameData& Combat::data() const {
 
 bool Combat::model_has_motion(int32_t type, int slot) {
     if (!model_pak_) model_pak_ = std::make_shared<ModelPak>(s_.vfs().require("PAK/models.pak"));
-    const int e = model_pak_->find(s_.types().get(type).model);
+    auto it = model_of_.find(type);
+    if (it == model_of_.end()) it = model_of_.emplace(type, model_pak_->find(s_.types().get(type).model)).first;
+    const int e = it->second;
     if (e < 0) return false;
     const MdlEntry& m = model_pak_->entry(uint32_t(e));
     return size_t(slot) < m.slots.size() && m.slots[size_t(slot)] != 0;

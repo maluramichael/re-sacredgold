@@ -342,6 +342,7 @@ private:
     rules::Difficulty difficulty_ = rules::Difficulty::Bronze;
     MotionLookup motions_;
     std::shared_ptr<const ModelPak> model_pak_;  // nur für model_has_motion
+    std::unordered_map<int32_t, int> model_of_;  // Typ -> Eintrag: die Namenssuche läuft über das ganze Archiv
     HeroFight hero_;
     std::unordered_map<uint32_t, CreatureFight> fights_;
     mutable std::unordered_map<uint32_t, size_t> index_;  // Kennung -> Platz in Population::creatures()
