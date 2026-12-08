@@ -18,4 +18,10 @@ struct PackCounters {
 // rand: rand() des Laufs. In Verliesen halbiert das Original die Plätze (nicht nachgebaut).
 int pack_slots(PackCounters& counters, int32_t type, int creature_class, const std::function<int32_t()>& rand);
 
+// Dichte eines Laufs je Gebietsfläche (0x47CDF5..0x47CECF, Wahl bei 0x47D3D4): die Werte a und b des Datensatzes,
+// um die Dichte d des Sektors in Prozent geändert (bei a = b zählt für den größeren bzw. kleineren der beiden nur
+// d / 2), ganzzahlig. Ein Held höchstens auf der niedrigsten Stufe des Sektors bekommt den unteren Wert, ab der
+// höchsten den oberen, dazwischen würfelt rand.
+int fill_density(int a, int b, int d, int hero_level, int lowest, int highest, const std::function<int32_t()>& rand);
+
 }  // namespace sacred::game

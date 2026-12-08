@@ -741,7 +741,7 @@ bool GameScriptHost::fill_cell(int sx, int sy, int& cx, int& cy) {
 
 void GameScriptHost::fill_sector(const Record& r) {
     // docs/re/spawning.md "FillSector" (0x47C610), vereinfacht: Dichte, Faktor, Zahl, Typ nach Gewicht, Zelle,
-    // Rudel, Varianten der Hasen und Krähen, Seite, Richtung. Die Stufe eines Laufs und die Waffen fehlen.
+    // Rudel, Varianten der Hasen und Krähen, Seite, Richtung. Die eine Stufe je Lauf (0x47D1AF) und die Waffen fehlen.
     struct Line {
         int32_t type, weight;
         int hostile;
@@ -777,13 +777,10 @@ void GameScriptHost::fill_sector(const Record& r) {
     if (lines.empty() || sx < 0 || sy < 0) return;
     ++stats_.fills;
     const SpawnValues& sv = spawn_values_[key_of(sx, sy)];
-    // 1. Dichte: a bis b je area Zellen, je um die Dichte des Sektors erhöht (50 %, 25 % für die niedrigste bei
-    //    a = b); ein Held auf oder unter der niedrigsten Stufe des Sektors bekommt die niedrigste. Der Held hat
-    //    hier immer Stufe 1 (Stufen kommen mit dem Paket rules).
-    const double d = double(sv.set ? sv.density : 50);
-    const double lo = a * (1.0 + (a == b ? d * 0.5 : d) / 100.0);
-    double density = lo;
-    (void)b;
+    // 1. Dichte nach der Stufe des Helden (fill_density); ohne SpawnValues 50 % und der untere Wert.
+    const int hero = combat_ ? combat_->hero_level() : 1;
+    double density = fill_density(a, b, sv.set ? sv.density : 50, hero, sv.set ? sv.lowest : hero,
+                                  sv.set ? sv.highest : hero, [this] { return random(); });
     // 2. SpawnAnimalsSP 0,8 bei Klasse 3, 4, 6 der ersten Zeile, sonst SpawnEnemysSP 1,2 (Werte laut OpenSacred,
     //    die Stellen in Balance.bin sind hier nicht gelesen).
     const uint8_t cls = types_.get(lines[0].type).creature_class;

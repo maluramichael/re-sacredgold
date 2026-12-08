@@ -148,6 +148,19 @@ std::map<game::CombatEvent::Kind, int> count_events(const std::vector<game::Comb
 // ---------------------------------------------------------------------------------------------------------------
 // Ohne Spieldaten
 
+// Dichte eines Füllungslaufs (0x47CDF5, 0x47D3D4).
+SACRED_TEST(combat_fill_density) {
+    const std::function<int32_t()> top = [] { return int32_t(32767); };
+    check(game::fill_density(10, 20, 50, 1, 5, 9, top) == 15, "auf oder unter der niedrigsten Stufe der untere Wert");
+    check(game::fill_density(10, 20, 50, 9, 5, 9, top) == 30, "ab der höchsten der obere");
+    const int mid = game::fill_density(10, 20, 50, 7, 5, 9, top);
+    check(mid >= 15 && mid <= 30, "dazwischen ein Wurf");
+    check(game::fill_density(8, 8, 50, 1, 5, 9, top) == 10 && game::fill_density(8, 8, 50, 9, 5, 9, top) == 12,
+          "bei a = b zählt unten nur die halbe Dichte");
+    check(game::fill_density(8, 8, -50, 1, 5, 9, top) == 4 && game::fill_density(8, 8, -50, 9, 5, 9, top) == 6,
+          "bei negativer Dichte oben");
+}
+
 // Rudel der Füllungen (selbst gelesen, 0x47D755..0x47DD6B).
 SACRED_TEST(combat_pack_slots) {
     rules::Random r(7);

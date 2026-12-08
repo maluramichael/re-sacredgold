@@ -38,4 +38,19 @@ int pack_slots(PackCounters& counters, int32_t type, int creature_class, const s
     return slots;
 }
 
+int fill_density(int a, int b, int d, int hero_level, int lowest, int highest, const std::function<int32_t()>& rand) {
+    const int lo = a * (100 + (a == b && d > 0 ? d / 2 : d)) / 100;
+    const int hi = b * (100 + (a == b && d < 0 ? d / 2 : d)) / 100;
+    if (hero_level <= lowest) return lo;
+    if (hero_level >= highest) return hi;
+    if (lo == hi) return lo;
+    int from = lo < 0 ? 0 : lo, to = hi < 0 ? 1 : hi;
+    if (from > to) {
+        const int t = from;
+        from = to;
+        to = t;
+    }
+    return from == to ? from : from + rand() % (to - from + 1);
+}
+
 }  // namespace sacred::game
