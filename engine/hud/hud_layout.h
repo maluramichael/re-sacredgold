@@ -17,7 +17,7 @@
 
 namespace sacred::hud {
 
-enum class Panel : uint8_t { Bar, Column, Backpack, Equipment, Stats, Merchant };
+enum class Panel : uint8_t { Bar, Column, Backpack, Equipment, Stats, Merchant, Book };
 Anchor panel_anchor(Panel p);
 
 // Bildschirmpunkt (Maus) in virtuelle Koordinaten der Gruppe (Umkehrung von UiScale::place mit ihrem Anker).

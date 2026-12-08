@@ -37,7 +37,8 @@ const char* const kStates[] = {"logos", "startup", "menu", "loading", "movie", "
 const char* const kTargets[] = {"campaign", "underworld", "options", "extras", "exit", "start",
                                 "back",     "resume",     "yes",     "menu",   "quit", "multiplayer",
                                 "refresh",  "join",       "create",  "direct", "ok",   "cancel"};
-const char* const kKeys[] = {"esc", "enter", "space", "up", "down", "left", "right", "i", "c", "backspace", "delete"};
+const char* const kKeys[] = {"esc",   "enter", "space", "up", "down",      "left",
+                             "right", "i",     "c",     "l",  "backspace", "delete"};
 
 template <size_t N>
 bool one_of(const std::string& s, const char* const (&list)[N]) {
@@ -369,6 +370,8 @@ ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const 
                 f.key_i = true;
             else if (m.key == "c")
                 f.key_c = true;
+            else if (m.key == "l")
+                f.key_l = true;
             else if (m.key == "backspace")
                 f.backspace = true;
             else if (m.key == "delete")

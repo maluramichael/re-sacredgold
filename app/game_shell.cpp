@@ -42,6 +42,7 @@
 #include "hud/hud.h"
 #include "hud/hud_images.h"
 #include "hud/item_pictures.h"
+#include "hud/quest_book.h"
 #include "hud/trade_screen.h"
 #include "interact/interaction.h"
 #include "interact_view.h"
@@ -161,6 +162,7 @@ private:
     std::unique_ptr<hud::ItemPictures> item_pictures_;
     hud::Hud hud_;
     hud::TradeScreen trade_;  // Händlerfenster
+    hud::QuestBookWindow book_;
     bool prev_right_ = false, press_on_ui_ = false, game_cursor_ = false;
     void set_game_cursor(bool on);
 
@@ -344,6 +346,8 @@ void GameShell::open_frontend() {
     hud_.set_pictures(item_pictures_.get());
     trade_.window().set_images(hud_images_.get());
     trade_.window().set_pictures(item_pictures_.get());
+    book_.set_images(hud_images_.get());
+    book_.set_pictures(item_pictures_.get());
     soundtrack_.set_music_volume(float(settings_.music_volume) / 100.0f);
     soundtrack_.set_effects_volume(float(settings_.opt.sfx_volume) / 128.0f);  // Regler / 128 wie beim Start (0x817230)
 }
@@ -764,6 +768,7 @@ void GameShell::teleport(const game::CellPos& c) {
 void GameShell::leave_game() {
     set_game_cursor(false);
     hud_.set_inventory_open(false);
+    book_.reset();
     actors_.reset();
     scene_.reset();
     interact_.reset();  // hängt an der Sitzung
@@ -932,7 +937,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         hi.right_pressed = right && !prev_right_;
         prev_right_ = right;
         const bool k_i = keys_.edge(*window_, 'I'), k_c = keys_.edge(*window_, 'C');
-        const bool k_space = keys_.edge(*window_, VK_SPACE);
+        const bool k_space = keys_.edge(*window_, VK_SPACE), k_l = keys_.edge(*window_, 'L');
         // Schnellspeichern F9 (Platz 0, QUICKSAVE) und Schnellladen F8, wie im Original (saves.md "Seen").
         if (manual && keys_.edge(*window_, VK_F9) && !interact_->window_open())
             saves_.save(0, "QUICKSAVE", session_.get(), interact_.get());
@@ -940,21 +945,26 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         hi.key_inventory = sf_.key_i || (manual && k_i);
         hi.key_character = sf_.key_c || (manual && k_c);
         hi.key_potion = sf_.space || (manual && k_space);
+        hi.key_book = sf_.key_l || (manual && k_l);
         hi.key_escape = in.key_escape && !chat_open;
         hi.dt = dt;
         hi.shift = manual && window_->key_down(VK_SHIFT);
         game_ui_->begin(nullptr, fe_->ui_scale(r_->width(), r_->height()), in);
         hud::MerchantFrame mf;
+        hud::QuestBookFrame bf;
         if (interact_) {
             mf = trade_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
             for (uint32_t id : mf.sounds)
                 if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
             if (!mf.message.empty()) log_line("Handel: %s", mf.message.c_str());
+            bf = book_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
+            for (uint32_t id : bf.sounds)
+                if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
         }
         hf = hud_.frame(*game_ui_, hi, s.character(), day_minutes);
-        hf.over_ui = hf.over_ui || mf.over_ui;
-        hf.click_used = hf.click_used || mf.click_used;
-        hf.escape_used = hf.escape_used || mf.escape_used;
+        hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui;
+        hf.click_used = hf.click_used || mf.click_used || bf.click_used;
+        hf.escape_used = hf.escape_used || mf.escape_used || bf.escape_used;
         if (!hf.message.empty()) log_line("Oberfläche: %s", hf.message.c_str());
         if (hf.open_options) flow_.escape();
     }
@@ -1098,6 +1108,11 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             portal_view_.frame(ui, *interact_, s, view_, in);
             interact_view_.frame(ui, *interact_, s, view_, actors_->hits(), hover_, in);
         }
+        // Questbuch über den Zeichen der Welt; solange ein Dialogfenster offen ist, ruht es dahinter.
+        if (s.has_character() && !(interact_ && interact_->window_open())) {
+            game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+            book_.draw(*game_ui_, s.character());
+        }
         saves_.picture().begin_frame(
             flow_.state());  // vor den Menüs: sie können noch in diesem Bild ins Spiel schalten
         if (flow_.state() == State::GameMenu) {
@@ -1222,7 +1237,7 @@ bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
             if (t.compare(0, 4, "hud:") == 0) {
                 if (!session_ || !session_->loaded() || !session_->has_character()) return false;
                 const game::HeroCharacter& h = session_->character();
-                return hud::MerchantWindow::target(t.substr(4), us, x, y) ||
+                return book_.target(t.substr(4), us, x, y) || hud::MerchantWindow::target(t.substr(4), us, x, y) ||
                        hud::Hud::target(t.substr(4), us, h.hero_class(), h.level(), x, y);
             }
             if (t.compare(0, 5, "hero:") == 0) {

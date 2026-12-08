@@ -11,7 +11,7 @@
 // Tasten (OpenSacred docs/re/interface.md, inventory.md): I öffnet und schließt Inventar, Ausrüstung und
 // Statistik zusammen (wie das Original); C nur das Statistikfenster (eigene Ergänzung, das Original hat keine
 // eigene Taste dafür); Esc schließt zuerst offene Fenster, erst dann das Esc-Menü; Leertaste trinkt einen Heiltrank
-// (Gürtelart 1).
+// (Gürtelart 1). L und der Knopf Buch gehören dem Questbuch (quest_book.h).
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -48,6 +48,7 @@ struct HudInput {
     bool key_character = false;  // C
     bool key_escape = false;
     bool key_potion = false;  // Leertaste
+    bool key_book = false;    // L (Questbuch, quest_book.h)
     bool shift = false;       // Umschalt gehalten (sofort verkaufen)
     double dt = 0;
 };

@@ -231,8 +231,10 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
                     case BarButton::Options:
                         out.open_options = true;
                         break;
+                    case BarButton::Book:
+                        break;  // QuestBookWindow::before_hud nimmt den Klick vorher
                     default:
-                        out.message = "Fenster fehlt noch (Karte, Questbuch, Einsammeln)";
+                        out.message = "Fenster fehlt noch (Karte, Einsammeln)";
                         break;
                 }
             }

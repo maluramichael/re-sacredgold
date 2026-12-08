@@ -18,6 +18,8 @@ Anchor panel_anchor(Panel p) {
             return Anchor::TopRight;
         case Panel::Merchant:
             return Anchor::TopLeft;
+        case Panel::Book:
+            return Anchor::Center;
     }
     return Anchor::Center;
 }

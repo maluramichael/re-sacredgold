@@ -178,6 +178,54 @@ const HudPiece kPieces[] = {
     {1565, "GUI_spell0_4.TGA", 128, 128, 191, 191},
     {1566, "GUI_spell0_4.TGA", 128, 64, 191, 127},
     {1567, "GUI_spell0_4.TGA", 128, 0, 191, 63},
+    // Questbuch (quest_book.cpp), am 08.12.2026 an der GOG-Exe gelesen: Schließen, Zierleiste, Pfeile, Zeichen der
+    // Einträge, Lesezeichen, Pergament und Reiter.
+    {359, "GUI_main_15.TGA", 1, 149, 34, 182},
+    {238, "GUI_main_08.TGA", 0, 0, 150, 24},
+    {239, "GUI_main_08.TGA", 0, 28, 150, 51},
+    {1170, "GUI_book_x3.TGA", 0, 192, 31, 223},
+    {1171, "GUI_book_x3.TGA", 0, 224, 31, 255},
+    {1172, "GUI_book_x3.TGA", 32, 192, 63, 223},
+    {1173, "GUI_book_x3.TGA", 32, 224, 63, 255},
+    {1174, "GUI_book_x3.TGA", 80, 192, 95, 207},
+    {1175, "GUI_book_x3.TGA", 80, 208, 95, 223},
+    {1176, "GUI_book_x3.TGA", 80, 224, 95, 239},
+    {1178, "GUI_book_x3.TGA", 64, 208, 79, 223},
+    {1179, "GUI_book_x3.TGA", 64, 224, 79, 239},
+    {1180, "GUI_book_x3.TGA", 64, 240, 79, 255},
+    {1181, "GUI_book_x4.TGA", 0, 0, 63, 63},
+    {1182, "GUI_book_x4.TGA", 64, 0, 127, 63},
+    {1183, "GUI_book_x4.TGA", 128, 0, 191, 63},
+    {1184, "GUI_book_x4.TGA", 192, 0, 255, 63},
+    {1185, "GUI_book_x4.TGA", 0, 64, 63, 127},
+    {1186, "GUI_book_x4.TGA", 64, 64, 127, 127},
+    {1187, "GUI_book_x4.TGA", 128, 64, 191, 127},
+    {1188, "GUI_book_x4.TGA", 192, 64, 255, 127},
+    {1189, "GUI_book_x4.TGA", 0, 128, 63, 191},
+    {1190, "GUI_book_x4.TGA", 64, 128, 127, 191},
+    {1196, "GUI_book_x4.TGA", 192, 192, 255, 255},
+    {1212, "GUI_book_x5.TGA", 192, 192, 255, 255},
+    {1229, "GUI_book_x7.TGA", 0, 0, 63, 63},
+    {1230, "GUI_book_x7.TGA", 64, 0, 127, 63},
+    {1233, "GUI_book_x7.TGA", 0, 64, 63, 127},
+    {1234, "GUI_book_x7.TGA", 64, 64, 127, 127},
+    {1447, "GUI_BOOK_SHEET1A.TGA", 0, 0, 255, 255},
+    {1448, "GUI_BOOK_SHEET1B.TGA", 0, 0, 255, 255},
+    {1449, "GUI_BOOK_SHEET1C.TGA", 0, 0, 127, 255},
+    {1450, "GUI_BOOK_SHEET1C.TGA", 128, 0, 255, 255},
+    {1451, "GUI_BOOK_SHEET2A.TGA", 0, 0, 255, 255},
+    {1452, "GUI_BOOK_SHEET2B.TGA", 0, 0, 255, 255},
+    {1453, "GUI_BOOK_SHEET2C.TGA", 0, 0, 127, 255},
+    {1454, "GUI_BOOK_SHEET2C.TGA", 128, 0, 255, 255},
+    {1463, "GUI_BOOK_TABS.TGA", 0, 0, 63, 101},
+    {1464, "GUI_BOOK_TABS.TGA", 64, 0, 127, 101},
+    {1465, "GUI_BOOK_TABS.TGA", 128, 0, 191, 101},
+    {1466, "GUI_BOOK_TABS.TGA", 192, 0, 255, 101},
+    {1467, "GUI_BOOK_TABS.TGA", 0, 153, 63, 255},
+    {1469, "GUI_BOOK_TABS.TGA", 128, 153, 191, 255},
+    {1470, "GUI_BOOK_TABS.TGA", 192, 153, 255, 255},
+    {1472, "GUI_BOOK_TABS2.TGA", 64, 0, 127, 101},
+    {1473, "GUI_BOOK_TABS2.TGA", 128, 0, 191, 101},
 };
 
 // Künste der acht Heldenvorlagen (Templates/Hero0*.ptx, 0xC7 ab 1227) und ihre drei Bilder, gelesen am
@@ -364,6 +412,8 @@ void HudImages::load(const TextureArchive& tex, Renderer& r) {
     for (const HudPiece& p : kPieces) add(p.atlas);
     for (int icon = 0; icon < 0x24; ++icon)
         if (const char* t = talk_icon_image(icon).texture) add(t);
+    for (int i = 1; i <= 6; ++i) add("GUI_BOOK_BASE" + std::to_string(i) + ".TGA");
+    add("GUI_BOOK_CIRCLE.TGA");
     add(kDayNightDisc);
     add(kDayNightAlpha);
     add(kMouseMain);

@@ -22,7 +22,7 @@
 //                      tools/oracle/walk.pl; "trace off" beendet
 //   hero N             Linksklick auf Figur N der Heldenwahl (0 = links)
 //   click hud:NAME     Ziel der Spieloberfläche (engine/hud/hud.h Hud::target: hud:inventory, hud:cell:X:Y, hud:slot:N)
-//   key NAME           Taste drücken und loslassen: esc, enter, space, up, down, left, right, i, c, backspace,
+//   key NAME           Taste drücken und loslassen: esc, enter, space, up, down, left, right, i, c, l, backspace,
 //                      delete (Eingabefelder)
 //   skip               Film überspringen (wie esc)
 //   type TEXT          Text tippen (Eingabefelder; Rest der Zeile, Kommas werden zu Leerzeichen)
@@ -101,6 +101,7 @@ struct ScriptFrame {
     bool shift = false;  // Umschalt gehalten
     bool esc = false, enter = false, space = false, up = false, down = false, left_key = false, right_key = false;
     bool key_i = false, key_c = false;    // Inventar, Charakterfenster (engine/hud)
+    bool key_l = false;                   // Questbuch
     bool backspace = false, del = false;  // Eingabefelder
     std::string typed;                    // getippter Text (type)
     std::vector<ScriptStep> game;         // walk, cam, follow, zoom, say, attack, spawn, tp, save, load

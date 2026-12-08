@@ -29,13 +29,15 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 | Schilder liegender Gegenstände | nur mit Alt, klickbar erst, wenn sonst nichts getroffen ist | immer sichtbar, Trefferfläche mit dem Rang des Gegenstands (Gegner geht vor, außer mit Alt) | module-interact |
 | Auswahl der Wegpunkte | Textliste im Fenster `DEFAULT_BUSYDLG` | dieselben Zeilen und Farben; Lage, Rahmen, Zeilenabstand und die Zeile zum Schließen (`UI_CANCEL`) sind eigene; Esc, ein Klick in die Welt und jede Bewegung schließen sie; die Insel des Netzwerkspiels fehlt | module-interact |
 | Tor eines Wegpunkts | Effekt `FX_STARGATE` mit Kartenbild und Wirbeln | flaches violettblaues Oval; ein Klick schickt den Helden auf das Tor, auf dem Tor öffnet er die Liste (das Verhalten der Exe beim Klick ist nicht gelesen) | module-interact |
+| Questbuch | vier Reiter, Pergament und Lesezeichen gewürfelt, Stand des Logs vom Öffnen, Bild des Kompassziels, schaukelnder Gegenstand | Reiter Quests und Held (nur Hauptquest-Gegenstände), Pergament fest, immer der laufende Stand, ohne Zielbild, Gegenstand ruht | module-hud |
+| Liste der Hauptquest-Gegenstände | ein Eintrag mit Schlüssel 0 sperrt jeden weiteren (`0x5D8406`) | je Typ ein Eintrag, ohne Sperre | module-interact |
 
 ## 2. Selbst als falsch oder fehlend aufgefallen
 
 **Grundspiel, fehlt ganz**
 - Speichern und Laden (Meilenstein 13), damit auch kein "Spiel laden" im Menü.
 - Kampfkünste im Kampf, Zauber, Fernkampf, Abwehr; Seiten Kampfkünste und Kombos im HUD.
-- Schmied, Questbuch, Karte.
+- Schmied, Karte.
 - Licht: Tag und Nacht färben die Welt seit 08.12.2026 (module-game), Lichtquellen, das Licht des Helden und Verliese fehlen.
 
 **Sieht anders aus als im Original**

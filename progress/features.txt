@@ -81,7 +81,7 @@ Interface | From the menu into the game | flow_states,flow_script
 Interface | Bottom bar (health ring, experience, arts, potion belt) | hud_layout_clicks,hud_images_table,hud_frame_flow
 Interface | Inventory window | hud_inventory_logic,hud_hero_template,hud_frame_flow,hud_item_pictures
 Interface | Character window | hud_hero_template,hud_frame_flow
-Interface | Quest book | -
+Interface | Quest book | quest_book_window,interact_given_item,interact_quest_chapter
 Interface | Maps (mini map, world map) | -
 Interface | Trade window | trade_window_flow
 Interface | Game mouse cursor | hud_images_table,hud_frame_flow

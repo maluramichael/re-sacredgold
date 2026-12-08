@@ -1,6 +1,6 @@
 # Paket hud: Spieloberfläche, Inventar und Werte des Helden (Meilenstein 10, zweiter Teil)
 
-Stand 05.12.2026. Paket `engine/hud/` mit dem Zustand des Helden in `engine/game/hero_inventory.*` und `engine/game/hero_character.*`, Test `tests/test_hud.cpp`. Umfang: Leiste unten wie im Original (Tag-und-Nacht-Scheibe, Kompassnadel, Schiene, Waffen- und Kunstplätze, fünf Knöpfe, Trankgürtel), Bildnisspalte mit Lebensring, Bildnis und Erfahrungsbalken, Inventar (Rucksack 20 x 8 mit Reitern), Ausrüstung mit den Plätzen je Klasse, Statistikfenster, Tooltips, Mauszeiger des Spiels, Ziehen und Ablegen, Anlegen mit den Anforderungen aus `engine/rules`, Heiltränke. Nicht enthalten: Kampfkünste- und Kombo-Seite, Questbuch, Karten, Händler, Schmied, Waffensätze 2 bis 5, Punkte verteilen.
+Stand 05.12.2026. Paket `engine/hud/` mit dem Zustand des Helden in `engine/game/hero_inventory.*` und `engine/game/hero_character.*`, Test `tests/test_hud.cpp`. Umfang: Leiste unten wie im Original (Tag-und-Nacht-Scheibe, Kompassnadel, Schiene, Waffen- und Kunstplätze, fünf Knöpfe, Trankgürtel), Bildnisspalte mit Lebensring, Bildnis und Erfahrungsbalken, Inventar (Rucksack 20 x 8 mit Reitern), Ausrüstung mit den Plätzen je Klasse, Statistikfenster, Tooltips, Mauszeiger des Spiels, Ziehen und Ablegen, Anlegen mit den Anforderungen aus `engine/rules`, Heiltränke. Nicht enthalten: Kampfkünste- und Kombo-Seite, Karten, Händler, Schmied, Waffensätze 2 bis 5, Punkte verteilen.
 
 ## Quellen und Kennzeichnung
 
@@ -23,6 +23,7 @@ Stand 05.12.2026. Paket `engine/hud/` mit dem Zustand des Helden in `engine/game
 | `engine/hud/hud_text.h/.cpp` | Name, Farbe, Preis und Tooltip eines Gegenstands, Werte des Statistikfensters (`StatsView`) |
 | `engine/hud/item_pictures.h/.cpp` | Bilder der Gegenstände aus ihren Modellen (Software-Rasterer, je Typ und Pixelgröße einmal) |
 | `engine/hud/hud.h/.cpp` | `hud::Hud`: Eingabe und Zeichnen je Bild, Ziele für das Testskript, Mauszeiger |
+| `engine/hud/quest_book.h/.cpp` | `hud::QuestBookWindow`: das Questbuch (unten) |
 | `engine/hud/hero_item_sink.h` | `hud::HeroItemSink`: Ablage der Interaktion (`interact::ItemSink`) im Inventar |
 | `tests/test_hud.cpp` | 6 Fälle, siehe unten |
 
@@ -106,7 +107,7 @@ Alle Lagen in virtuellen Pixeln der 1024 x 768-Fläche, dort deckungsgleich mit 
 | Tooltip | Grund schwarz Alpha 0,5, Rand 21/34/55, Zeilen zu 20 Pixeln ab 4 Pixel innen, 16 Pixel vom Schirmrand; Gegenstand rechts neben seinem Rechteck, Knopftexte mittig 20 über dem Knopf | interface.md "The tooltip" |
 | Mauszeiger | `MOUSE_MAIN.TGA` 64 x 64 bei Maßstab 1, Spitze am Punkt; mit gehaltenem Gegenstand dessen Bild mittig am Zeiger, ohne Pfeil | cursor.md, inventory.md §6; Windows-Zeiger im Spiel ausgeblendet |
 
-Tasten: I öffnet und schließt Inventar, Ausrüstung und Statistik zusammen (inventory.md §1); C nur die Statistik (eigene Ergänzung, das Original hat keine Taste dafür); Esc schließt zuerst offene Fenster, erst dann öffnet es das Esc-Menü (eigene Festlegung nach der Reihenfolge des Originals für das Hilfefenster, interface.md "The help screen"); Leertaste trinkt einen Heiltrank (inventory.md §7). Der Knopf Optionen öffnet das Esc-Menü; Karte, Buch und Einsammeln melden nur, dass ihr Fenster fehlt.
+Tasten: I öffnet und schließt Inventar, Ausrüstung und Statistik zusammen (inventory.md §1); C nur die Statistik (eigene Ergänzung, das Original hat keine Taste dafür); Esc schließt zuerst offene Fenster, erst dann öffnet es das Esc-Menü (eigene Festlegung nach der Reihenfolge des Originals für das Hilfefenster, interface.md "The help screen"); Leertaste trinkt einen Heiltrank (inventory.md §7). Der Knopf Optionen öffnet das Esc-Menü; Der Knopf Buch öffnet das Questbuch; Karte und Einsammeln melden nur, dass ihr Fenster fehlt.
 
 ## Bilder der Gegenstände
 
@@ -126,6 +127,25 @@ Jeder Gegenstand wird aus seinem Modell gerendert (`Items.pak +0x37` in `models.
 - Linksklick auf Ware: Rückfrage (Texte 1000, 1055, 1004, Knöpfe 1034 und 1035) oder Hinweis zu Gold (1002) bzw. Platz (1190); Rechtsklick kauft sofort. Gegenstand am Zeiger auf die Seite: Rückfrage zum Verkauf (1001), Nein lässt ihn am Zeiger. Umschalt und Linksklick im Rucksack verkauft sofort. Solange gefragt wird, nimmt nichts anderes Eingaben an; Esc antwortet Nein (eigene Festlegung).
 - Töne: 7109 beim Zeigen, 7100 bei Kauf und Verkauf (Nummern nicht an der Exe nachgeprüft, vermutet). Ebenso nicht nachgeprüft: Umschalt-Klick im Rucksack.
 
+## Questbuch
+
+`engine/hud/quest_book.h/.cpp` (Karte 3681), Zustand in `interact::QuestJournal`, Test `quest_book_window` in `tests/test_quest_book.cpp`.
+
+Beleg:
+
+- **Selbst an der GOG-Exe gelesen** (08.12.2026): die Einträge der Bildtabelle `0x9ECEB0` für Schließen (359), Zierleiste (238, 239), Pfeile (1170 bis 1173), Zeichen der Einträge (1174 bis 1180), Lesezeichen (1181 bis 1234), Pergament (1447 bis 1454) und Reiter (1463 bis 1473); die Paare der Lesezeichen (`0x9E075C`) und die Titel der Kapitel (`0x9E07CC`: 9000 bis 9004); die Texturen `GUI_BOOK_BASE1` bis `6` und `GUI_BOOK_CIRCLE` stehen in der Exe und in `texture.pak`; Einträge nach Kapitel (`0x6B07E0`, `0x6B089C`), Hauptquest an der Art 3 (`0x6B090F`).
+- **Übernommen** aus OpenSacred `docs/re/questbook.md` (dort am Code belegt und an Bildern gemessen, hier nicht nachgeprüft): alle Lagen und Maße, Farben, Schriften 1, 5 und 6, Zeilenabstand, Seitenumbruch der Liste (334 unter dem Anfang), höchstens neun Logbuchzeilen ohne Wiederholung, Titel 9033 und Aufbau des Kapitels der Gegenstände, Bild des Reiters je Held, Taste L (`0x757840`), Esc, gegenseitiges Schließen mit dem Inventar, Töne 7104 und 7106.
+
+Inhalt:
+
+- Reiter Quests: je Kapitel ein Lesezeichen, sichtbar, solange es Einträge hat; links die angenommenen Quests in der Reihenfolge ihres Betretens mit Zeichen für läuft, gewonnen und verloren, Hauptquests größer, Nebenquests eingerückt; rechts Titel und Logbuchzeilen im Blocksatz, mit Pfeilen geblättert. Ein Klick auf die erste Textzeile eines Eintrags wählt ihn, ohne Wahl steht der erste da.
+- Reiter des Helden: nur das Kapitel der Hauptquest-Gegenstände. Zeile und Titel sind der Text des Schlüssels, ohne ihn der Name des Typs; rechts das Modell des Typs im Kreis.
+- L oder der Knopf der Leiste öffnet und schließt, Esc und das Kreuz schließen. Das Buch schließt das Inventar, das Inventar das Buch. Die Welt läuft weiter.
+
+Abweichungen (eigene Festlegung): Pergament links Satz 1, rechts Satz 2 statt gewürfelt, Lesezeichen ohne Versatz; das Buch zeigt den laufenden Stand statt des Stands vom Öffnen; der Gegenstand ruht; ein Schlüssel, den `global.res` nicht kennt, zeigt den Namen des Typs; Hauptquest ist wie beim Kompass eine Nummer unter 100.
+
+Offen: die Reiter für Informationen und Statistik und die übrigen Kapitel des Helden; Tooltips der Reiter; das Bild des Kompassziels auf der rechten Seite (gehört zu den Karten); eine Nebenquest für den Kompass wählen; das Rot neuer Einträge; die Beschreibung eines Gegenstands ohne Schlüssel; die Liste der Gegenstände aus Ständen des Originals. Mit einem Bild des Originals ist das Fenster noch nicht verglichen.
+
 ## Tests (`tests/test_hud.cpp`)
 
 | Fall | Prüft |
@@ -135,7 +155,7 @@ Jeder Gegenstand wird aus seinem Modell gerendert (`Items.pak +0x37` in `models.
 | `hud_hero_template` | acht Klassen aus ihrer Vorlage gleich `compute_hero_block`, Statistik der Seraphim, Rucksack der Vorlage, Preise 125 und 200, Tooltips, Ab- und Anlegen ändert die Werte, Stufenaufstieg, Ablage der Interaktion (Gegenstand, Goldhaufen, AddGold) |
 | `hud_frame_flow` | `Hud::frame` ohne Fenster in fünf Auflösungen: I, Ziehen und Ablegen per Klick, Rechtsklick legt die Fackel in die linke Hand, Knopf Inventar schließt, Esc ohne Fenster nicht genommen, C, Esc schließt und wird genommen, gehaltener Gegenstand bei Esc zurück, Klick in die Welt frei, Trank vom Gürtel |
 | `hud_item_pictures` | fünf Gegenstände als Bild (mit `SACRED_HUD_DUMP=<ordner>` als PNG) |
-| `hud_images_table` | alle 145 Stücke im Atlas, alle Atlanten und `GUI_DAYNIGHTDISC`, `GUI_DAYNIGHTALPHA`, `MOUSE_MAIN` in `texture.pak`, Bilder für alle 19 Künste der Vorlagen, Bildnis je Klasse |
+| `hud_images_table` | alle Stücke im Atlas, alle Atlanten und `GUI_DAYNIGHTDISC`, `GUI_DAYNIGHTALPHA`, `MOUSE_MAIN` in `texture.pak`, Bilder für alle 19 Künste der Vorlagen, Bildnis je Klasse |
 
 Die Fälle mit Spieldaten sind mit `SACRED_TEST_DATA` angelegt und werden ohne `texture.pak` übersprungen.
 
@@ -191,7 +211,7 @@ Quellen, nur angesehen, nicht im Repo: das deutsche Let's Play https://www.youtu
 
 - Seiten Kampfkünste und Kombos, Waffensätze 2 bis 5 mit Tasten 1 bis 0, Kunstplätze aus `0xCA` lesen, Bearbeitungsmodus der Leiste.
 - Punkte verteilen ("+" im Statistikfenster und an der Leiste), Trefferchance, Schaden der Kunst, Bonusliste.
-- Questbuch, Karte, Einsammeln und Schmied (Fenster fehlen).
+- Karte, Einsammeln und Schmied (Fenster fehlen).
 - Gegenstände in die Welt werfen (`0x611620`), sobald das Paket interact abgelegte Gegenstände ohne Kiste anbietet (`drop_loot`).
 - Wahl des Heiltranks nach fehlendem Leben, Wirkung der übrigen Tränke.
 - Tooltip vollständig (Set, Bonuszeilen, Sockel, Verlangsamung), Sockelsymbole im Raster.
