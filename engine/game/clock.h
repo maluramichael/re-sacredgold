@@ -24,6 +24,17 @@ inline int night_level(int minute) {
     return 0;
 }
 
+// Tageszeit mit den Nummern, die der Tonmanager führt (+0xA34): Tag 320 < t < 1220 (0x41BA60), Abend 1220 bis 1340
+// (0x41BB50), Nacht t < 200 oder t > 1340 (0x41BAB0), Morgen 200 bis 320 (0x41BB00).
+enum class DayPhase : uint8_t { Day = 0, Dusk = 1, Night = 2, Dawn = 3 };
+
+inline DayPhase day_phase(int minute) {
+    if (minute < 200 || minute > 1340) return DayPhase::Night;
+    if (minute <= 320) return DayPhase::Dawn;
+    if (minute >= 1220) return DayPhase::Dusk;
+    return DayPhase::Day;
+}
+
 // Farbe (0xFFRRGGBB), mit der die Welt zu dieser Uhrzeit multipliziert wird; weiß am Tag. Fern jeder Lichtquelle:
 // die Nachtfarbe (104, 104, 106) der Rampe bei Lichtstufe 32 und NIGHT_DARKNESS 50 (0x418884), dazu 255 minus Stufe
 // der Nacht, höchstens 255 (0x41B8FA).

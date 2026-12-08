@@ -15,6 +15,7 @@
 
 #include "assets/vfs.h"
 #include "check.h"
+#include "flow/soundtrack.h"
 #include "game/combat.h"
 #include "game/fill_packs.h"
 #include "game/hero_character.h"
@@ -26,6 +27,9 @@
 #include "rules/character.h"
 #include "rules/combat.h"
 #include "scene/actor_models.h"
+#include "world/sectors.h"
+#undef near  // der Mischer (flow/soundtrack.h) bringt windows.h mit
+#undef far
 
 using namespace sacred;
 using sacred::test::check;
@@ -1035,4 +1039,56 @@ SACRED_TEST_DATA(combat_champion_and_flight) {
     const uint64_t goblin = flights(76), skeleton = flights(undead);
     check(goblin >= 1 && skeleton == 0, fmt("Flucht: Goblin %llu, Untoter Typ %d %llu", (unsigned long long)goblin,
                                             undead, (unsigned long long)skeleton));
+}
+
+// Was die Musik vom Kampf sieht (flow::survey_foes): ein Goblin neben dem Helden zählt als beteiligt, sobald er
+// angreift; die Erhebung legt selbst keine Kampfzustände an und würfelt nicht.
+SACRED_TEST_DATA(combat_music_survey) {
+    Fixture f(game_dir, 3);
+    f.clear_around(3000);
+    flow::FoeSurvey foes = flow::survey_foes(*f.s);
+    check(foes.engaged == 0 && !foes.threat && foes.hero_level == 1, "ohne Kreaturen kein Kampf");
+    const uint32_t gob = f.spawn(76, true, 3);
+    check(gob != 0, "Goblin in 3 Zellen");
+    if (!gob) return;
+    const uint32_t before = f.combat().random().state();
+    foes = flow::survey_foes(*f.s);
+    check(foes.threat && !f.combat().fight(gob) && f.combat().random().state() == before,
+          "ein Feind in der Nähe: bedrohlich, ohne Kampfzustand und ohne Wurf");
+    f.combat().set_hero_protected(true);
+    f.run(2.0);
+    foes = flow::survey_foes(*f.s);
+    check(foes.engaged == 1 && foes.highest >= 1,
+          fmt("er greift an: beteiligt %d, Stufe %d", foes.engaged, foes.highest));
+    f.creature(gob)->gone = true;
+    f.s->population().compact();
+    foes = flow::survey_foes(*f.s);
+    check(foes.engaged == 0 && !foes.threat, "fort: wieder Ruhe");
+    // Der ganze Weg wie in der Hauptschleife, ohne Gerät: eine Horde bringt die Kampfmusik, ist sie fort, endet sie.
+    flow::Soundtrack sound;
+    flow::FlowRequest enter;
+    enter.kind = flow::FlowRequest::Kind::EnterGame;
+    sound.follow(enter);
+    const auto play = [&](double seconds) {
+        for (long i = 0, n = std::lround(seconds / kDt); i < n; ++i) {
+            f.step();
+            sound.combat(f.combat().take_events());
+            const SectorKey* sector =
+                f.s->store().archive().find(f.hero().cell_x() / kSectorCells, f.hero().cell_y() / kSectorCells);
+            sound.update(kDt, sector, {12 * 60, flow::survey_foes(*f.s)});
+        }
+    };
+    play(1.0);
+    const std::string calm = sound.music();
+    std::vector<uint32_t> horde;
+    for (int i = 0; i < 10; ++i) horde.push_back(f.spawn(76, true, 2 + i % 3));
+    play(12.0);
+    std::printf("     Horde: %d beteiligt, %s -> %s\n", flow::survey_foes(*f.s).engaged, calm.c_str(),
+                sound.music().c_str());
+    check(sound.fighting() && sound.music().compare(0, 11, "MUSIC_FIGHT") == 0, "Kampfmusik bei der Horde");
+    for (uint32_t id : horde)
+        if (game::Creature* c = f.creature(id)) c->gone = true;
+    f.s->population().compact();
+    play(1.0);
+    check(!sound.fighting() && sound.music() == calm, "ohne Gegner zurück zur Atmosphäre (" + sound.music() + ")");
 }

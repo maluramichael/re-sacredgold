@@ -5,23 +5,29 @@
 // Szenenwechsel, jedes Laden und Überspringen kommt dort vorbei. Im Zeitraffer ist alles stumm, danach läuft wieder
 // die Musik der Szene. Filme spielt DirectShow mit eigener Uhr und gehört nicht dazu (video/movie_screen.h).
 //
-// Im Spiel führt sie den Friedensstrom des Originals (docs/module-audio.md "Gebietsmusik"): Atmosphäre und Gebietsmusik
-// wechseln sich ab, übergeblendet; ein neues Spiel und jedes Laden beginnen mit der Atmosphäre. Der Zustand läuft auch
-// ohne Gerät (-mute) und im Zeitraffer weiter, mit dem dt der Logik.
-// tests/test_timeline.cpp prüft sie mit einem Ton-Doppel.
+// Im Spiel führt sie die Musik des Originals (docs/module-audio.md "Gebietsmusik"): Atmosphäre und Gebietsmusik
+// wechseln sich ab, übergeblendet, nachts bleibt es bei der Atmosphäre; Friedhof und Außenarena legen ihre Schleife
+// darüber; im Kampf kommen Jingles und Kampfmusik (fight_music.cpp), beim Tod MUSIC_DEATH. Ein neues Spiel und jedes
+// Laden beginnen mit der Atmosphäre. Der Zustand läuft auch ohne Gerät (-mute) und im Zeitraffer weiter, mit dem dt
+// der Logik. tests/test_timeline.cpp prüft sie mit einem Ton-Doppel.
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include "audio/mixer.h"
+#include "flow/fight_music.h"
 #include "flow/flow.h"
 #include "game/script_host.h"
+#include "rules/random.h"
 
 namespace sacred {
 class AudioDevice;
 class SoundBank;
 struct SectorKey;
+namespace game {
+struct CombatEvent;
+}
 }  // namespace sacred
 
 namespace sacred::flow {
@@ -55,8 +61,12 @@ public:
     // Wunsch eines Skripts: PlayMusic blendet auf das Stück, PlayJingle spielt einmal darüber,
     // SetScriptSoundControle hält die Gebietsmusik an bzw. gibt den Strom zurück.
     void request(const game::MusicRequest& m);
-    // Ein Spielbild: Sektor des Helden (nullptr: keiner) und die Zeit der Logik.
-    void update(double dt, const SectorKey* sector);
+    // Ein Spielbild: Sektor des Helden (nullptr: keiner), die Zeit der Logik, Tageszeit und Kampflage.
+    void update(double dt, const SectorKey* sector, const MusicScene& scene = MusicScene());
+    // Was der Kampf in diesem Bild getan hat: ein Treffer nimmt die Ruhe, der Tod des Helden bringt MUSIC_DEATH.
+    void combat(const std::vector<game::CombatEvent>& events);
+    void strike() { calm_ = false; }
+    void hero_death();
     // Stimme oder Geräusch, einmal. 0, wenn nichts klingt.
     SoundHandle sound(uint32_t id, float volume, float pan = 0.0f);
     void stop(SoundHandle h);
@@ -69,6 +79,7 @@ public:
     // Das Stück, auf das der Strom steht, auch wenn er gerade stumm ist.
     const std::string& music() const { return now_.track; }
     bool ambient_phase() const { return ambient_; }
+    bool fighting() const { return fight_; }
 
 private:
     struct Stream {
@@ -81,27 +92,59 @@ private:
     void open(Stream& s, float level);
     void close(Stream& s);
     void crossfade(const std::string& track);
+    void cut(const std::string& track);
     bool to_area_music();
     bool to_ambient();
+    bool night() const;
+    void place_spot();
+    void fade_spot(float step);
     void apply_volumes();
     void silence();
+    void resume();
     void reset();
     SoundHandle keep(SoundHandle h);
 
+    // fight_music.cpp
+    bool once_playing();
+    void once(const std::string& track, bool forced, bool passes_control);
+    bool jingle_free();
+    void jingle(uint32_t first, double& timer, double seconds);
+    void make_way_for_danger(double again);
+    void weigh(double dt, const FoeSurvey& foes);
+    void weigh_numbers(const FoeSurvey& foes);
+    void level_test(const FoeSurvey& foes);
+    void start_fight(int kind);
+    void end_fight();
+
     SoundOutput* out_ = nullptr;
     Stream now_, before_;  // laufendes Stück und das, das gerade ausblendet
-    SoundHandle jingle_ = 0;
+    Stream spot_;          // Dauerschleife von Friedhof und Außenarena, +0x628
+    bool spot_leaving_ = false;
+    SoundHandle jingle_ = 0;           // Einmal-Strom +0x60C: Jingles und MUSIC_DEATH
     std::vector<SoundHandle> sounds_;  // Stimmen und Geräusche
     float music_volume_ = 0.8f, effects_volume_ = 0.5f;
     bool fast_ = false;
     // Friedensstrom, nur im Spiel.
     bool in_game_ = false;
     bool ambient_ = true;  // Phase: Atmosphäre oder Gebietsmusik
-    double timer_ = 0;     // 0xB7B8
+    double timer_ = 0;     // +0xB7B8
     double control_ = 0;   // Rest der Skriptsteuerung in Sekunden, 0: keine
     int sector_ = -1;      // zuletzt gemeldeter Sektor (y * 100 + x), -1: noch keiner
     uint32_t area_ = 0;    // Musik und Natur des letzten Sektors mit Musik
     uint8_t nature_ = 0;
+    game::DayPhase day_ = game::DayPhase::Day;  // +0xA34
+    // Kampf (fight_music.cpp), Felder des Tonmanagers.
+    bool fight_ = false;                         // Kampfmusik läuft, +0xAF4A
+    bool held_ = false;                          // sie wurde hart eingesetzt: kein Wechsel (+0xAF28 = 0)
+    bool ending_ = false;                        // Blende nach dem Kampf, +0x6A4
+    bool calm_ = true;                           // seit dem letzten Verlassen des Kampfs kein Schlag, +0xAF24
+    bool watch_ = false;                         // nach der Gefahr in der Musikphase, +0xAF80
+    double watch_timer_ = 0;                     // +0xAF78
+    double danger_ = 0, normal_ = 0, hard_ = 0;  // Sperren der Jingles, +0xAF58, +0xAF60, +0xAF68
+    double hold_off_ = 0;                        // Sperre der Kampfmusik, +0xAF70
+    double quiet_ = 0;                           // Zeit ohne beteiligte Gegner, +0xB7C0
+    double weigh_ = 0;                           // Takt der Wägung, +0xD68
+    rules::Random random_{1};                    // eigener Zufall, der Kampf behält seine Folge
 };
 
 }  // namespace sacred::flow

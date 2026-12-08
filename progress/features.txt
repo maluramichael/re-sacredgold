@@ -89,7 +89,7 @@ Interface | Game mouse cursor | hud_images_table,hud_frame_flow
 
 Sound | Mixer and DirectSound output | audio_mixer
 Sound | Sound profiles | audio_profiles
-Sound | Music in the game | -
+Sound | Music in the game | timeline_area_music,timeline_sector_change,timeline_script_music,timeline_sector_music_data,timeline_load,timeline_night,timeline_cemetery,timeline_hero_death,timeline_fight_music,timeline_fight_jingles,combat_music_survey
 Sound | Sounds in the game (steps, combat) | combat_sound_events
 
 Movies | Play movies with sound | video_frames,video_realtime

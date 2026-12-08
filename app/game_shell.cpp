@@ -241,8 +241,8 @@ private:
     bool prev_mouse_ = false;
     flow::ScriptFrame sf_;
     const char* start_tp_ = nullptr;  // -tp CX,CY[,E]: einmal nach dem ersten Laden
-    // Uhrzeit der neuen Uhr in Minuten. -daytime HH:MM verstellt nur, was zu sehen ist (Leiste und Weltfarbe), nicht
-    // die Spielzeit; für Bilder.
+    // Uhrzeit der neuen Uhr in Minuten. -daytime HH:MM verstellt nur, was zu sehen und zu hören ist (Leiste, Weltfarbe,
+    // Musik), nicht die Spielzeit; für Bilder und zum Ausprobieren.
     int day_start_ = game::kNewClockMinutes;
 
     // Messung
@@ -1050,10 +1050,15 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (!interact_ || !interact_->paused()) s.update(dt);
         if (interact_) interact_->update(dt);
         t_update_ += tu.seconds() * 1000.0;
-        if (s.has_combat()) combat_view_.play(s, s.combat().take_events(), view_, soundtrack_, bank_.get());
+        if (s.has_combat()) {
+            const std::vector<game::CombatEvent> events = s.combat().take_events();
+            soundtrack_.combat(events);
+            combat_view_.play(s, events, view_, soundtrack_, bank_.get());
+        }
         for (const game::MusicRequest& m : s.host().take_music()) soundtrack_.request(m);
-        soundtrack_.update(
-            dt, s.store().archive().find(g.hero().cell_x() / kSectorCells, g.hero().cell_y() / kSectorCells));
+        soundtrack_.update(dt,
+                           s.store().archive().find(g.hero().cell_x() / kSectorCells, g.hero().cell_y() / kSectorCells),
+                           {int(day_minutes) % game::kMinutesPerDay, flow::survey_foes(s)});
         // PlaySound: eine Zeile zur Zeit, die neue löst die alte ab, das Schließen des Fensters beendet sie (0x693FB0).
         uint32_t line = 0;
         for (const std::string& snd : s.host().take_sounds())

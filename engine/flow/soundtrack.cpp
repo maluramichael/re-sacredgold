@@ -79,6 +79,7 @@ void Soundtrack::close(Stream& s) {
 // Wer gerade ausblendet, kommt zurück, ohne neu zu beginnen (0x69C8A6).
 void Soundtrack::crossfade(const std::string& track) {
     if (track.empty() || track == now_.track) return;
+    held_ = false;  // jede Blende gibt den Wechsel wieder frei (0x69C66C)
     if (track == before_.track) {
         std::swap(now_, before_);
     } else {
@@ -91,6 +92,20 @@ void Soundtrack::crossfade(const std::string& track) {
     log_line("Musik: %s (Gebiet %u, Natur 0x%02X)", track.c_str(), area_, nature_);
 }
 
+// playMusic mit Schnitt (Kampfmusik): was läuft, verstummt sofort, das neue steht gleich auf seinem Regler.
+void Soundtrack::cut(const std::string& track) {
+    close(before_);
+    close(now_);
+    now_.track = track;
+    open(now_, target(track));
+    held_ = true;
+    log_line("Musik: %s hart (Gebiet %u)", track.c_str(), area_);
+}
+
+bool Soundtrack::night() const {
+    return day_ == game::DayPhase::Dusk || day_ == game::DayPhase::Night;
+}
+
 bool Soundtrack::to_area_music() {
     const std::string music = track_of(area_);
     if (music.empty()) return false;  // Sektor 47,63 trägt 0xFFFFFFFF: kein Stück, der Wechsel wartet
@@ -99,15 +114,53 @@ bool Soundtrack::to_area_music() {
 }
 
 bool Soundtrack::to_ambient() {
-    const std::string loop = track_of(ambient_loop(area_, nature_));
+    const std::string loop = track_of(ambient_loop(area_, nature_, night()));
     if (loop.empty()) return false;  // der Ort hat keine: was läuft, läuft weiter
     crossfade(loop);
     return true;
 }
 
-void Soundtrack::update(double dt, const SectorKey* sector) {
+// Friedhof und Außenarena: die Schleife des Gebiets über der Atmosphäre, auf eigenem Strom, ein- und ausgeblendet.
+void Soundtrack::place_spot() {
+    const std::string track = track_of(spot_loop(area_));
+    if (area_holds_ambient(area_)) {
+        if (!ambient_) timer_ = kPeaceTurnNow;
+        ambient_ = true;
+    }
+    if (track.empty()) {
+        if (spot_.track.empty()) return;
+        spot_leaving_ = true;
+        ambient_ = true;  // 0x6824BD: solange der eigene Strom noch klingt, gilt die Atmosphäre
+        return;
+    }
+    spot_leaving_ = false;
+    if (spot_.track == track) return;  // das Original öffnet sie je Sektor neu; hier läuft sie weiter
+    close(spot_);
+    spot_.track = track;
+    open(spot_, 0.0f);
+    log_line("Musik: %s darüber", track.c_str());
+}
+
+// 0x69BF10 bis 0x69C148: Schritt wie bei der Blende des Friedensstroms.
+void Soundtrack::fade_spot(float step) {
+    if (spot_.track.empty()) return;
+    const float to = target(spot_.track);
+    spot_.level = spot_leaving_ ? spot_.level - to * step : (std::min)(to, spot_.level + to * step);
+    if (spot_.level <= 0 && spot_leaving_)
+        close(spot_);
+    else if (out_ && spot_.handle)
+        out_->set_volume(spot_.handle, spot_.level);
+}
+
+void Soundtrack::update(double dt, const SectorKey* sector, const MusicScene& scene) {
     if (!in_game_) return;
     if (control_ > 0) control_ = (std::max)(0.0, control_ - dt);
+    // Ereignis (3, Tageszeit): Abend und Nacht verlangen die Atmosphäre (0x682580, 0x682599).
+    const game::DayPhase day = game::day_phase(scene.day_minute % game::kMinutesPerDay);
+    if (day != day_) {
+        day_ = day;
+        if (night() && !ambient_) timer_ = kPeaceTurnNow;
+    }
     // Das Weltbild meldet den Sektor nur, wenn er wechselt (0x62AC15), und nur mit Musik (0x62691D): ohne bleibt der
     // letzte Stand. Was in diesem Augenblick nicht geht (Blende, Jingle), wird nicht nachgeholt.
     const int at = sector ? sector->y * kSectorGrid + sector->x : -1;
@@ -116,8 +169,8 @@ void Soundtrack::update(double dt, const SectorKey* sector) {
         if (sector && sector->music) {
             area_ = sector->music;
             nature_ = sector->nature;
-            if (area_holds_ambient(area_)) ambient_ = true;
-            if (control_ <= 0) {  // 0x6824A2 bis 0x68252B
+            if (!fight_) place_spot();       // unter Kampfmusik merkt sich der Tonmanager nur den Ort (0x6822A2)
+            if (!fight_ && control_ <= 0) {  // 0x6824A2 bis 0x68252B
                 if (ambient_)
                     to_ambient();
                 else if (!fading() && !(out_ && jingle_ && out_->playing(jingle_)))
@@ -125,10 +178,11 @@ void Soundtrack::update(double dt, const SectorKey* sector) {
             }
         }
     }
-    // Wechsel zwischen Atmosphäre und Gebietsmusik (0x69BD00 bis 0x69BDF4). Die Uhr steht im Original in der
-    // Dämmerung und bei Nacht; die gibt es hier noch nicht.
-    timer_ += dt;
-    if (area_ && !area_holds_ambient(area_)) {
+    weigh(dt, scene.foes);
+    if (ending_ && !fading()) ending_ = false;  // 0x69BCE0
+    // Wechsel zwischen Atmosphäre und Gebietsmusik (0x69BCF6 bis 0x69BDF4). Am Abend und in der Nacht steht die Uhr.
+    if (!night()) timer_ += dt;
+    if (area_ && !held_ && spot_.track.empty() && !area_holds_ambient(area_)) {
         if (timer_ > kPeaceTurnSeconds && fading()) timer_ -= kPeaceTurnInFade;
         if (timer_ > kPeaceTurnSeconds && control_ <= 0) {
             if (ambient_ ? to_area_music() : to_ambient()) {  // gelingt er nicht, im nächsten Bild noch einmal
@@ -139,6 +193,7 @@ void Soundtrack::update(double dt, const SectorKey* sector) {
     }
     // Blende, linear über 7 s (0x69C4BB bis 0x69C974).
     const float step = float(dt / kCrossfadeSeconds);
+    fade_spot(step);
     if (!now_.track.empty()) {
         const float to = target(now_.track);
         now_.level = (std::min)(to, now_.level + to * step);
@@ -154,6 +209,10 @@ void Soundtrack::update(double dt, const SectorKey* sector) {
 }
 
 void Soundtrack::apply_volumes() {
+    if (!spot_.track.empty() && !spot_leaving_) {
+        spot_.level = (std::min)(spot_.level, target(spot_.track));
+        if (out_ && spot_.handle) out_->set_volume(spot_.handle, spot_.level);
+    }
     // Während einer Blende liest diese die Regler selbst (docs/module-audio.md).
     if (now_.track.empty() || !before_.track.empty()) return;
     now_.level = target(now_.track);
@@ -174,6 +233,7 @@ void Soundtrack::play_music(const std::string& track) {
     in_game_ = false;
     close(before_);
     close(now_);
+    close(spot_);
     now_.track = track;
     open(now_, target(track));
 }
@@ -189,6 +249,7 @@ SoundHandle Soundtrack::keep(SoundHandle h) {
 void Soundtrack::request(const game::MusicRequest& m) {
     if (m.control >= 0) {  // SetScriptSoundControle (0x6791C0)
         log_line("Skript: Tonsteuerung %d", m.control);
+        if (m.control && area_ != kMusicArenaIndoor) end_fight();  // 0x679229
         control_ = m.control ? kScriptControlSeconds : 0;
         if (m.control) {
             if (!ambient_) timer_ = kPeaceTurnNow;
@@ -211,10 +272,7 @@ void Soundtrack::request(const game::MusicRequest& m) {
         return;
     }
     // PlayJingle (0x694FE0): einmal, über dem Strom; läuft dort gerade Musik, weicht sie der Atmosphäre.
-    if (!ambient_) timer_ = kPeaceTurnNow;
-    if (!out_ || fast_) return;
-    if (jingle_) out_->stop(jingle_);
-    jingle_ = out_->music(track, target(track), false);
+    once(track, true, true);
 }
 
 SoundHandle Soundtrack::sound(uint32_t id, float volume, float pan) {
@@ -235,6 +293,14 @@ void Soundtrack::silence() {
     close(before_);
     stop(now_.handle);
     now_.handle = 0;
+    stop(spot_.handle);
+    spot_.handle = 0;
+}
+
+// Nach Film oder Zeitraffer: dieselben Stücke wieder.
+void Soundtrack::resume() {
+    if (!now_.track.empty() && !now_.handle) open(now_, now_.level);
+    if (!spot_.track.empty() && !spot_.handle) open(spot_, spot_.level);
 }
 
 // Zurücksetzen wie 0x676E00: Atmosphäre, Uhr 0, kein Gebiet, keine Skriptsteuerung.
@@ -246,6 +312,10 @@ void Soundtrack::reset() {
     sector_ = -1;
     area_ = 0;
     nature_ = 0;
+    day_ = game::DayPhase::Day;
+    fight_ = held_ = ending_ = watch_ = spot_leaving_ = false;
+    calm_ = true;
+    watch_timer_ = danger_ = normal_ = hard_ = hold_off_ = quiet_ = weigh_ = 0;
 }
 
 void Soundtrack::follow(const FlowRequest& r) {
@@ -260,6 +330,7 @@ void Soundtrack::follow(const FlowRequest& r) {
             if (from_game) {
                 close(before_);
                 close(now_);
+                close(spot_);
             }
             reset();
             break;
@@ -268,20 +339,20 @@ void Soundtrack::follow(const FlowRequest& r) {
             log_line("Sprung: Spiel");
             if (!in_game_) {  // neues Spiel oder geladen: der Strom beginnt leer, das erste Bild blendet ein
                 silence();
-                now_ = Stream();
+                now_ = spot_ = Stream();
                 in_game_ = true;
-            } else if (!now_.track.empty() && !now_.handle) {  // nach einem Film im Spiel
-                open(now_, now_.level);                        // eine angefangene Blende geht weiter
+            } else {
+                resume();  // nach einem Film im Spiel: eine angefangene Blende geht weiter
             }
             break;
         case FlowRequest::Kind::PlayMovies:  // der Film bringt seinen Ton mit
             silence();
-            if (!in_game_) now_ = Stream();
+            if (!in_game_) now_ = spot_ = Stream();
             break;
         case FlowRequest::Kind::LeaveGame:  // die Menümusik fordert danach das Menü an
         case FlowRequest::Kind::Quit:
             silence();
-            now_ = Stream();
+            now_ = spot_ = Stream();
             reset();
             break;
     }
@@ -292,8 +363,9 @@ void Soundtrack::set_fast(bool fast) {
     fast_ = fast;
     if (fast_) {
         silence();
-    } else if (!now_.track.empty()) {
-        open(now_, target(now_.track));
+    } else {
+        if (!now_.track.empty()) open(now_, target(now_.track));
+        if (!spot_.track.empty()) open(spot_, spot_.level);
     }
 }
 

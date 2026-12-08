@@ -9,11 +9,13 @@
 
 #include "assets/vfs.h"
 #include "audio/music_table.h"
+#include "audio/sound_profiles.h"
 #include "check.h"
 #include "core/log.h"
 #include "flow/area_music.h"
 #include "flow/flow.h"
 #include "flow/soundtrack.h"
+#include "game/combat.h"
 #include "world/sectors.h"
 
 using namespace sacred;
@@ -94,6 +96,7 @@ struct Stage {
     SectorKey at = kChapel;
     double now = 0;
     double scene = 0;  // Spielzeit seit dem Betreten der Szene
+    flow::MusicScene world;
 
     Stage() {
         sound.set_output(&out);
@@ -113,7 +116,7 @@ struct Stage {
             now = next;
             if (flow.game_running()) {
                 scene += dt;
-                sound.update(dt, &at);
+                sound.update(dt, &at, world);
             }
             out.run(1.0 / hz);
         }
@@ -351,6 +354,174 @@ SACRED_TEST(timeline_fast_forward) {
     check(s.sound.ambient_phase() == (s.out.heard() == "ATMO_WOOD"), "und zwar das der Phase, die inzwischen gilt");
 }
 
+namespace {
+
+// Kampflage um die Heldin, wie flow::survey_foes sie meldet.
+flow::FoeSurvey foes(int engaged, double lead = 0, int difficulty = 0) {
+    flow::FoeSurvey f;
+    f.engaged = engaged;
+    f.threat = engaged > 0;
+    f.hero_level = 10;
+    f.highest = 10 + int(lead);
+    f.lead = lead;
+    f.difficulty = difficulty;
+    return f;
+}
+
+bool has(const FakeSound& out, const std::string& part) {
+    return out.heard().find(part) != std::string::npos;
+}
+
+}  // namespace
+
+// Tageszeit: nachts die Nachtschleife und keine Gebietsmusik, der Abend holt die Atmosphäre sofort, ab dem Morgen läuft
+// die Uhr wieder.
+SACRED_TEST(timeline_night) {
+    check(game::day_phase(320) == game::DayPhase::Dawn && game::day_phase(321) == game::DayPhase::Day &&
+              game::day_phase(1220) == game::DayPhase::Dusk && game::day_phase(1341) == game::DayPhase::Night &&
+              game::day_phase(199) == game::DayPhase::Night,
+          "Grenzen der Tageszeiten");
+    Stage n;
+    n.world.day_minute = 23 * 60 + 30;
+    n.into_game();
+    n.run(8);
+    check(n.out.heard() == "ATMO_WOOD_NIGHT", "neues Spiel in der Nacht (" + n.out.heard() + ")");
+    n.run(400);
+    check(n.sound.ambient_phase() && n.out.heard() == "ATMO_WOOD_NIGHT", "die Uhr steht, keine Gebietsmusik");
+    Stage s;
+    s.into_game();
+    s.run(188);
+    check(s.sound.music() == "MUSIC_WOOD01", "Musikphase am Tag");
+    s.world.day_minute = 1220;
+    s.run(0.05);
+    check(s.sound.ambient_phase() && s.out.heard() == "MUSIC_WOOD01 ATMO_WOOD_NIGHT", "Abend: Blende in die Nacht");
+    s.run(400);
+    check(s.sound.ambient_phase(), "am Abend kein Wechsel zurück");
+    s.world.day_minute = 250;
+    s.run(181);
+    check(s.sound.music() == "MUSIC_WOOD01", "ab dem Morgen nach 180 s wieder Musik");
+}
+
+// Friedhof: seine Schleife auf eigenem Strom über der Atmosphäre, ein- und ausgeblendet, kein Wechsel.
+SACRED_TEST(timeline_cemetery) {
+    Stage s;
+    s.at = place(5, 6504, 0x40);
+    s.into_game();
+    s.run(3.5);
+    check(s.out.heard() == "ATMOSPOT_CEMETERY ATMO_WOOD", "Atmosphäre und Friedhof (" + s.out.heard() + ")");
+    check(close_to(s.out.volume("ATMOSPOT_CEMETERY"), 0.15, 0.005), "halb eingeblendet");
+    s.run(400);
+    check(s.sound.ambient_phase() && close_to(s.out.volume("ATMOSPOT_CEMETERY"), 0.5 * 0.6),
+          "bleibt, am Regler der Geräusche mal 0,6");
+    s.at = kDesert;
+    s.run(3.5);
+    check(close_to(s.out.volume("ATMOSPOT_CEMETERY"), 0.15, 0.005) && s.sound.music() == "ATMO_DESERT",
+          "beim Verlassen ausgeblendet");
+    s.run(4);
+    check(!has(s.out, "CEMETERY"), "und dann fort");
+}
+
+SACRED_TEST(timeline_hero_death) {
+    Stage s;
+    s.into_game();
+    s.run(188);
+    game::CombatEvent death;
+    death.kind = game::CombatEvent::Kind::HeroDeath;
+    s.sound.combat({death});
+    s.run(0.05);
+    check(s.out.heard() == "MUSIC_WOOD01 MUSIC_DEATH ATMO_WOOD" && s.sound.ambient_phase(),
+          "Tod: MUSIC_DEATH, die Gebietsmusik weicht (" + s.out.heard() + ")");
+    check(close_to(s.out.volume("MUSIC_DEATH"), 0.8), "am Regler der Musik");
+}
+
+// Viele Gegner: Kampfmusik setzt hart ein, der Wechsel ruht; ist der Kampf vorbei, blendet die Gebietsmusik zurück.
+SACRED_TEST(timeline_fight_music) {
+    Stage s;
+    s.into_game();
+    s.run(188);
+    s.world.foes = foes(8);
+    s.run(1.2);
+    const std::string track = s.sound.music();
+    check(s.sound.fighting() && (track == "MUSIC_FIGHT02" || track == "MUSIC_FIGHT03"), "Kampfmusik (" + track + ")");
+    check(s.out.heard() == track && s.out.volume(track) > 0.5, "hart eingesetzt, volle Lautstärke");
+    s.at = kDesert;
+    s.run(200);
+    check(s.sound.music() == track, "weder Sektor noch Uhr wechseln im Kampf");
+    s.world.foes = foes(0);
+    s.run(0.05);
+    check(!s.sound.fighting() && s.out.heard() == track + " MUSIC_DESERT01",
+          "Kampfende: Blende zur Gebietsmusik (" + s.out.heard() + ")");
+    s.world.foes = foes(8);
+    s.run(9);
+    check(!s.sound.fighting(), "10 s nach dem Kampf keine neue Kampfmusik");
+    s.run(3);
+    check(s.sound.fighting(), "danach wieder");
+    // Nach langem Kampf wechselt die Musik schon 60 s nach seinem Ende.
+    s.run(200);
+    s.world.foes = foes(0);
+    s.run(59);
+    check(!s.sound.ambient_phase(), "nach langem Kampf noch Musik");
+    s.run(2);
+    check(s.sound.ambient_phase(), "nach 60 s statt 180 s weicht sie");
+    // Nachts endet der Kampf in der Atmosphäre.
+    Stage n;
+    n.world.day_minute = 0;
+    n.into_game();
+    n.run(8);
+    n.world.foes = foes(8);
+    n.run(1.2);
+    check(n.sound.fighting(), "Kampfmusik auch nachts");
+    n.world.foes = foes(0);
+    n.run(0.05);
+    check(!n.sound.fighting() && n.sound.music() == "ATMO_WOOD_NIGHT", "nachts zurück zur Atmosphäre");
+    // Weit überlegene Gegner: auf Bronze ab mehr als 10 Stufen das eigene Stück, auf Silber noch Kampfmusik.
+    Stage w;
+    w.into_game();
+    w.run(8);
+    w.world.foes = foes(1, 12);
+    w.run(1.2);
+    check(w.sound.fighting() && w.sound.music() == "MUSIC_WRONGLEVEL", "MUSIC_WRONGLEVEL (" + w.sound.music() + ")");
+    Stage v;
+    v.into_game();
+    v.run(8);
+    v.world.foes = foes(1, 12, 1);
+    v.run(1.2);
+    check(v.sound.fighting() && v.sound.music() != "MUSIC_WRONGLEVEL", "auf Silber Kampfmusik");
+    // Unter Skriptsteuerung weder Kampfmusik noch Jingles.
+    Stage c;
+    c.into_game();
+    c.run(62);
+    game::MusicRequest hold;
+    hold.control = 1;
+    c.sound.request(hold);
+    c.world.foes = foes(8);
+    c.run(5);
+    check(!c.sound.fighting() && c.out.heard() == "ATMO_WOOD", "Skriptsteuerung (" + c.out.heard() + ")");
+}
+
+// Wenige Gegner: Jingles über der Atmosphäre; in der Musikphase weicht erst die Musik und kommt nach dem Kampf wieder.
+SACRED_TEST(timeline_fight_jingles) {
+    Stage s;
+    s.into_game();
+    s.run(62);
+    s.world.foes = foes(1);
+    s.run(0.05);
+    check(has(s.out, "ATMO_WOOD JINGLE_FIGHT_EASY") && !s.sound.fighting(),
+          "erster Gegner nach einer Minute Ruhe (" + s.out.heard() + ")");
+    Stage m;
+    m.into_game();
+    m.run(188);
+    m.world.foes = foes(3);
+    m.run(1.2);
+    check(m.sound.ambient_phase() && !has(m.out, "JINGLE"),
+          "Musikphase: erst weicht die Musik (" + m.out.heard() + ")");
+    m.run(8);
+    check(has(m.out, "JINGLE_FIGHT_NORMAL"), "dann der Jingle über der Atmosphäre (" + m.out.heard() + ")");
+    m.world.foes = foes(0);
+    m.run(25);
+    check(!m.sound.ambient_phase() && m.sound.music() == "MUSIC_WOOD01", "Kampf vorbei: die Musik kommt zurück");
+}
+
 // Tabellen gegen die Daten: die Musikfelder sind bekannte Kennungen (bis auf einen Sektor mit 0xFFFFFFFF), der
 // Startsektor ist Wald mit MUSIC_WOOD01.
 SACRED_TEST_DATA(timeline_sector_music_data) {
@@ -379,4 +550,19 @@ SACRED_TEST_DATA(timeline_sector_music_data) {
     const SectorKey* start = sectors.find(50, 39);
     check(start && start->music == 6560 && start->nature == 0x40, "Startsektor 50,39: MUSIC_WOOD01 auf Natur 0x40");
     check(start && flow::ambient_loop(start->music, start->nature) == 6503, "dort ATMO_WOOD");
+    check(start && flow::ambient_loop(start->music, start->nature, true) == 6515, "nachts ATMO_WOOD_NIGHT");
+    const SectorKey* cemetery = sectors.find(50, 40);
+    check(cemetery && cemetery->music == 6504 && flow::spot_loop(cemetery->music) == 6504, "Sektor 50,40: Friedhof");
+    // Die Kampfjingles: Profil 1 trägt die Varianten 01 bis 08, Profil 2 die von 09 bis 16.
+    const SoundProfiles profiles(vfs.require("PAK/sndProfiles.pak"));
+    const std::pair<int, uint32_t> groups[] = {
+        {3, flow::kJingleDanger}, {4, flow::kJingleNormal}, {5, flow::kJingleHard}, {7, flow::kJingleEasy}};
+    for (uint32_t profile = 1; profile <= 2; ++profile) {
+        const SoundProfile* p = profiles.at(profile);
+        for (const auto& g : groups) {
+            const std::vector<uint16_t> ids = p ? p->variants(g.first) : std::vector<uint16_t>();
+            check(ids.size() == 8 && ids.front() == g.second + 8 * (profile - 1) && ids.back() == ids.front() + 7,
+                  "Profil " + std::to_string(profile) + " Gruppe " + std::to_string(g.first));
+        }
+    }
 }

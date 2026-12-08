@@ -154,26 +154,70 @@ An der GOG-Exe 2.28 mit capstone gelesen (07.12.2026), Daten gegen `World/sector
 
 - Ein Streampaar trägt Atmosphäre und Gebietsmusik (`cMSS::playMusic`, `0x694510`). Beide klingen nur in der Blende gleichzeitig. Phase `+0x698`: 2 Atmosphäre, 3 Musik.
 - Der Tonmanager wird je Spiel zurückgesetzt (`0x676E00`, vom Aufbau der Engine bei `0x60AC5A` und beim Laden bei `0x61B89C`): Phase 2, Uhr 0. Neues Spiel und Laden beginnen also mit der Atmosphäre. `0x6822E5` würfelt `rand() & 1`, wenn die Phase 0 ist; Phase 0 setzen die Ereignisse (12,2) und (12,5), und ob eines davon nach dem Zurücksetzen noch kommt, ist nicht belegt (angenommen: nein).
-- Wechsel nach 180 s (`0x8961F0`), die Uhr zählt nur außerhalb von Dämmerung und Nacht (`0x69BCF6`). Läuft gerade eine Blende, gehen 20 s ab (`0x896220`). Gelingt der Wechsel nicht (der Ort hat keine Atmosphäre), wird er im nächsten Bild wiederholt.
+- Wechsel nach 180 s (`0x8961F0`), die Uhr zählt nur außerhalb von Abend und Nacht (`0x69BCF6`, "Tageszeit"). Läuft gerade eine Blende, gehen 20 s ab (`0x896220`). Gelingt der Wechsel nicht (der Ort hat keine Atmosphäre), wird er im nächsten Bild wiederholt.
 - Meldet das Weltbild einen anderen Sektor: in der Atmosphäre wird die Schleife neu gewählt, in der Musikphase auf die Musik des Sektors geblendet. Läuft gerade eine Blende, verfällt der Wechsel in der Musikphase (`0x6824E6` bis `0x68252B`), er wird nicht nachgeholt. Ein Stück eines Skripts ohne Steuerung bleibt aus demselben Grund bis zum nächsten Sektorwechsel oder Wechsel nach 180 s.
 - Blende linear über 7 s: das neue Stück steigt je Bild um Ziel mal dt mal 2,857142925 mal 0,05, das alte fällt mit seinem Ziel (`0x69C5D6` bis `0x69C6A0`). Dasselbe Stück bleibt unberührt; wer gerade ausblendet, kommt ohne Neubeginn zurück (`0x69C8A6`).
 - Ziel ist der Regler (Atmosphären `ATMO...`: Geräusche, sonst Musik; `0x69C572`) mal Faktor des Stücks (Tabelle, die `0x69AA80` füllt, `flow/area_music.cpp`; `MUSIC_WOOD01` 0,85).
 - Atmosphäre zu Natur und Gebiet: `0x696A90`, Tagesspalte aus den Tabellen `0x696F50`/`0x696F38` (Natur) und `0x697058`/`0x697034` (Gebiet). Wald, Gras (`0x30` bis `0x50`) geben `ATMO_WOOD`.
-- Friedhof (6504) und Arenen (6508, 6509): es bleibt bei der Atmosphäre, kein Wechsel (`0x682449` bis `0x6824CD`, `0x69BD48`).
+- Friedhof (6504) und Arenen (6508, 6509): es bleibt bei der Atmosphäre, kein Wechsel (`0x682449` bis `0x6824CD`, `0x69BD48`, "Friedhof und Außenarena").
 - Skripte: `PlayMusic` blendet auf demselben Streampaar, die Phase bleibt (`0x4ADD38`). `PlayJingle` spielt einmal darüber; in der Musikphase setzt es die Uhr auf 200 s, die Musik weicht (`0x6952FF`). `SetScriptSoundControle` 1 hält Sektorwechsel und Wechsel an, setzt in der Musikphase die Uhr auf 200 s und verfällt nach 300 s; 0 gibt den Strom an Gebiet bzw. Atmosphäre zurück (`0x6791C0`).
+
+### Tageszeit (Karte 3712)
+
+- Der Tonmanager führt die Tageszeit in `+0xA34` (Ereignisse (3,1) bis (3,4), `0x682572` bis `0x6825BB`): 0 Tag (320 < t < 1220 Minuten, `0x41BA60`), 1 Abend (1220 bis 1340, `0x41BB50`), 2 Nacht (t < 200 oder t > 1340, `0x41BAB0`), 3 Morgen (200 bis 320, `0x41BB00`).
+- Abend und Nacht verlangen die Atmosphäre: in der Musikphase steht die Uhr sofort auf 200 s (`0x682580`, `0x682599`, `0x691310`), und sie zählt in beiden nicht (`0x69BCF6`). Der Morgen lässt sie wieder laufen.
+- Die Schleife wählt `0x696A90` dann aus der Nachtspalte: erst die Natur (`0x696E54`/`0x696E40`, Verlies nimmt `ATMO_WOOD_NIGHT`), sonst das Gebiet (`0x697148`/`0x69712C`). Läuft beim Wechsel der Tageszeit schon eine Atmosphäre, bleibt sie bis zum nächsten Sektorwechsel.
+- Die Engine nimmt dieselbe Minute wie die Weltfarbe, also auch `-daytime`.
+
+### Friedhof und Außenarena
+
+- Sektoren mit 6504 oder 6509 legen diese Schleife auf einen eigenen Strom über die Atmosphäre (`0x682449` bis `0x68249D`, `0x695400`), eingeblendet ab 0 mit demselben Schritt wie die Blende, am Regler der Geräusche (`0x69BF10` bis `0x69C148`). Ein Sektor mit anderer Musik blendet sie aus (`0x682486`), solange gilt die Atmosphäre (`0x6824BD`) und der Wechsel ruht (`0x69BD34`).
+- Das Original öffnet den Strom bei jedem Sektorwechsel auf dem Friedhof neu; die Engine lässt ihn weiterlaufen (eigene Festlegung).
+
+### Einmal-Strom und Tod
+
+- `0x694FE0(Stück, gezwungen, an der Skriptsteuerung vorbei)` spielt einmal über allem, am Regler der Musik. Er weist ab: unter Skriptsteuerung ohne Durchlass, in der Innenarena, bei Musikregler 0, und ungezwungen auch, solange dort etwas klingt, Kampfmusik läuft oder der Friedensstrom in der Musikphase ist (`0x695258`, `0x6952C1`). Gezwungen beendet er die Kampfmusik und schickt die Musik in die Atmosphäre (`0x6952CE` bis `0x695318`).
+- Tod des Helden: Kampfmusik beenden, in der Musikphase Uhr 200, `MUSIC_DEATH` gezwungen (`0x6853DD` bis `0x68541B`).
+
+### Kampf
+
+Die Wägung `0x68BEA0` läuft je Bild (`0x69BCCA`).
+
+- Beteiligte Gegner (`0x68CB29` bis `0x68CBAA`): Champions und Bosse immer; sonst Feinde näher als 450, höchstens zwei Stufen unter dem Helden, die gehen (Anteil über 50 %), laufen (über 30 %) oder schlagen (über 20 %). Außer Kampf ist der Held ohne beteiligte Gegner und ohne Feind näher als 800 oder im Angriff (`0x678F80`).
+- Erste Gegner nach mehr als 60 s Ruhe, in der Atmosphäre: einer `JINGLE_FIGHT_EASY` (Sperre 30 s), zwei oder drei `_NORMAL` (45 s), mehr `_HARD` (60 s) (`0x68CC73` bis `0x68CE06`). Jede Variante kommt aus Tonprofil 1 (01 bis 08) oder 2 (09 bis 16), je zur Hälfte.
+- Einmal je Sekunde ohne Kampfmusik (`0x68CE1A` bis `0x68D56B`), nach Zahl n und Vorsprung m (mittlere Stufe bis 700 weniger die des Helden):
+
+| n | m | was kommt |
+|---|---|---|
+| 1, 2 | -1 bis 1 | `JINGLE_DANGER` in Ruhe, sonst `_EASY` (Sperre 45 s), nur über der Atmosphäre |
+| 1 bis 7 | über 10 | Prüfung der Überlegenheit (unten) |
+| 3 bis 5 | bis 2 | Wurf: bei 4 oder 5 halb Kampfmusik Art 0, sonst `_NORMAL` (60 s) |
+| 3 bis 5 | 2 bis 10 | halb Kampfmusik Art 1, sonst `_NORMAL` |
+| 6, 7 | bis 10 | halb Kampfmusik Art 1, sonst `_HARD` (60 s), in der Musikphase Art 2 |
+| ab 8 | jedes | Kampfmusik Art 2 |
+
+- Steht in der Musikphase ein Jingle an, würde ihn der Einmal-Strom abweisen: die Musik weicht (Uhr 200), die Sperre steht auf 4 bis 5 s, und alle 10 s wird gefragt, ob der Kampf vorbei ist; dann kommt die Musik zurück (`0x68CBF6`, `0x68D02F`, `0x68D294`).
+- Dazu bei Feinden ab vier Stufen über dem Helden (`0x68CE5B` bis `0x68D0D5`): stehende oder gehende bringen in der Atmosphäre `_DANGER`, laufende oder schlagende `_HARD`; ist die Ruhe durch einen Treffer weg (Ereignis (1,2), `0x68225A`), kommt bei einem näher als 500 und mehr als fünf Stufen darüber Kampfmusik Art 2.
+- Überlegenheit (`0x68D497` bis `0x68D54F`): liegt m über 10 plus 5 je Schwierigkeit, `MUSIC_WRONGLEVEL` per Blende, sonst Kampfmusik Art 2. Dass `0x182EE44` bei 0 mit Bronze beginnt, ist vermutet.
+- Kampfmusik (`0x695E70`): setzt hart in voller Lautstärke ein. Wüste `MUSIC_FIGHT05` bis `10`, Nuk-Nuk und Karibik ihr eigenes Stück, sonst nach Art und `rand() % 9` (Tabelle `0x9DF15C`): Art 0 `01`/`05`, 1 `04`/`06`, 2 `02`/`03`. Solange sie läuft, ruht der Wechsel (`+0xAF28`), und ein Sektorwechsel merkt sich nur den Ort (`0x6822A2`).
+- Ende (`0x697710`), sobald der Held außer Kampf ist: tagsüber in der Musikphase Blende zur Gebietsmusik, sonst zur Atmosphäre; 10 s Sperre für die nächste. Stand die Uhr über 180 s, geht sie auf 120 (`0x679018`).
+- Die Exe fordert dabei `JINGLE_FIGHT_OVER` an, er erklingt aber nie: die Marke der Kampfmusik (`+0xAF4A`) fällt erst danach (`0x69780F`), und der Einmal-Strom weist so lange ab (`0x6952C1`). Die Engine spielt ihn darum nicht (OpenSacred `docs/re/sound.md` nennt ihn).
+
+Die Engine erhebt die Kampflage aus dem Zustand des Augenblicks (`flow::survey_foes`): Kampfphase und Gang statt der Anteile über 16 Takte, Abstände in Bildpunkten bei Zoom 1, Stufen nur von Kreaturen, die eine haben (vermutet gleichwertig, nicht am laufenden Original verglichen). Gewürfelt wird mit eigenem Zufall, damit der Kampf seine Folge behält.
 
 ### In der Engine
 
-`flow::Soundtrack::update(dt, Sektor des Helden)` je Spielbild, mit dem dt der Logik; ohne Gerät und im Zeitraffer läuft der Zustand weiter, nach dem Zeitraffer beginnt das Stück ohne Blende. Das Log nennt jeden Wechsel (`Musik: ATMO_WOOD (Gebiet 6560, Natur 0x40)`). Im Esc-Menü steht der Zustand (das Original hat dafür ein eigenes Ereignis (12,1); wann es kommt, ist nicht belegt). Tests `timeline_*`.
+`flow::Soundtrack::update(dt, Sektor des Helden, Tageszeit und Kampflage)` je Spielbild, mit dem dt der Logik; ohne Gerät und im Zeitraffer läuft der Zustand weiter, nach dem Zeitraffer beginnt das Stück ohne Blende. Das Log nennt jeden Wechsel (`Musik: ATMO_WOOD (Gebiet 6560, Natur 0x40)`). Im Esc-Menü steht der Zustand (das Original hat dafür ein eigenes Ereignis (12,1); wann es kommt, ist nicht belegt). Tests `timeline_*` und `combat_music_survey`.
 
 Eigene Festlegung: der Regler der Atmosphäre ist `sfx_volume / 128` wie beim Start des Originals (Faktor 1/128 bei `0x8906F8`), der der Musik wie bisher `music_volume / 100`. Die Pegel gehen linear in den Mischer, ohne die Kurve von Miles.
 
 ### Offen
 
-- Kampfmusik und Kampf-Jingles (`0x68BEA0`, `0x695E70`), `MUSIC_WRONGLEVEL`, Todesmusik, Fanfaren am Questende.
-- Dämmerung und Nacht (Nachtspalte, Uhr steht), Kneipe und belagerte Dörfer (`MUSIC_PUB`, `RegionChange`, `Globalchange1`).
-- Dauerschleife von Friedhof und Arenen auf eigenem Stream (`0x695400`), Wasserfälle.
-- Die gemerkten Stellen der Stücke (das Original setzt ein verlassenes Stück beim Einblenden dort fort); Stücke beginnen hier von vorn.
+- Fanfaren am Ende einer Nebenquest (`JINGLE_FANFARE01`/`02`, Ereignis (9, `0x42`); die Musik sackt dabei kurz ab).
+- Kneipe und belagerte Dörfer (`MUSIC_PUB`, die Questvariablen `RegionChange` und `Globalchange1`).
+- Die Innenarena (6508): `MUSIC_DUNGEON04` auf dem eigenen Strom, der Friedensstrom blendet aus (`0x682457`); das Sonderstück `MUSIC_ARENA01` der Außenarena (`0x695093`).
+- Wasserfälle.
+- Die gemerkten Stellen der Stücke (das Original setzt ein in Ruhe verlassenes Stück beim Einblenden dort fort, nach OpenSacred `0x69498E` und `0x694F28`, nicht selbst gelesen); Stücke beginnen hier von vorn.
 
 ## Prüfansicht
 
@@ -188,7 +232,7 @@ Eigene Festlegung: der Regler der Atmosphäre ist `sfx_volume / 128` wie beim St
 
 - **Hörprobe steht aus**: auf dem Entwicklungsrechner lief die Ausgabe ohne Aussetzer, gehört hat niemand. Ebenso der Lauf auf dem XP-Testrechner: ob dort der MP3-Codec (`l3codeca.acm`, kommt auf XP mit dem Windows Media Player) gefunden wird, ist vermutet, nicht geprüft.
 - Verzögerung des MP3-Dekoders: der Codec von Windows 11 liefert genau Rahmen x 1.152 Zeitpunkte. Ob darin Stille der Dekoderverzögerung (529 Werte) am Anfang steckt und ob Miles sie abschneidet, ist nicht verglichen; bei Musikschleifen kann eine kurze Lücke an der Nahtstelle entstehen.
-- Von der Tonlogik des Originals ist nur der Friedensstrom gebaut (Abschnitt "Gebietsmusik", dort die offenen Teile). Lautstärken der Effekte und der Sprache, die Pegelkurve (`miles_gains`) und der Raumklang fehlen.
+- Von der Musik des Originals fehlen die im Abschnitt "Gebietsmusik" genannten Teile. Lautstärken der Effekte und der Sprache, die Pegelkurve (`miles_gains`) und der Raumklang fehlen.
 - Art der Profile 1000 bis 1016 (Heldenstimmen): welcher Gruppensatz gilt, ist nicht belegt (hier: Kreaturen).
 - Musikstrom liest im Tonfaden von der Platte (32 KB je rund 1 s bei 256 kbit/s). Auf langsamen Platten kann das Aussetzer geben; dann ein Vorlesefaden.
 - Raumklang (Pegel nach Abstand und Lage zur Kamera, OpenSacred "A sound's place") macht die Spiellogik mit `set_gains`.
@@ -198,5 +242,5 @@ Eigene Festlegung: der Regler der Atmosphäre ist `sfx_volume / 128` wie beim St
 - Geänderte bestehende Datei: nur `engine/CMakeLists.txt`, am Ende eine Zeile mit Kommentar: `target_link_libraries(sacred_engine PUBLIC dsound msacm32)`. `dxguid` ist nicht nötig (`DirectSoundCreate8` liefert `IDirectSound8` direkt).
 - Neu: `engine/audio/*`, `app/preview_audio.cpp` (registriert sich mit `SACRED_PREVIEW`), `tests/test_audio.cpp`, diese Datei. `app/main.cpp`, `app/CMakeLists.txt`, `tests/CMakeLists.txt` sind unverändert (Glob).
 - `docs/xp-build.md` nicht angefasst; beim Zusammenführen dort nachtragen: Meilenstein 11 unter "Stand", `engine/audio/` in der Tabelle "Aufbau", und in "Technik/Ton" die 73 Nullbyte-Einträge (genau eine Rahmenlänge, werden übersprungen), die 8 stillen Platzhalter und die Musik (173 MP3, gestreamt).
-- Für das Spiel: `SoundBank` einmal nach dem Vfs anlegen, `AudioDevice` nach dem Fenster (Fenstergriff für `SetCooperativeLevel`). Schritte über das Schrittprofil der Figur (`footsteps_*`, Gruppe nach Bodenart), Waffen über 500 bis 516, Kreaturen über ihr Profil (Gruppe nach Ereignis), Musik nach dem Sektor (`flow/soundtrack.h`, Abschnitt "Gebietsmusik"; Profil 1 `music` liefert die Kampfstücke und Jingles, nicht die Grundmusik).
+- Für das Spiel: `SoundBank` einmal nach dem Vfs anlegen, `AudioDevice` nach dem Fenster (Fenstergriff für `SetCooperativeLevel`). Schritte über das Schrittprofil der Figur (`footsteps_*`, Gruppe nach Bodenart), Waffen über 500 bis 516, Kreaturen über ihr Profil (Gruppe nach Ereignis), Musik nach dem Sektor (`flow/soundtrack.h`, Abschnitt "Gebietsmusik"; Profile 1 und 2 liefern die Kampfjingles, nicht die Grundmusik).
 - `SoundPak` und `SoundBank` brauchen keine Fenster und lassen sich in Tests ohne Gerät benutzen; `AudioDevice(nullptr, 44100, true)` öffnet gar kein Gerät.
