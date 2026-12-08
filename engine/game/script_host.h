@@ -180,6 +180,10 @@ public:
     void restore(HostSnapshot s);
 
 private:
+    // Weitere Befehlsgruppen, je eine Datei (script_ops_*.cpp). true: mit Wirkung umgesetzt.
+    bool ops_pools(const script::Record& r, const script::CallContext& ctx);   // Pools, Regionen, Quests
+    bool ops_actors(const script::Record& r, const script::CallContext& ctx);  // Verhalten, Animation, Ton, Szene
+    bool ops_items(const script::Record& r, const script::CallContext& ctx);   // Gegenstände, Belohnungen, Karte
     void fill_sector(const script::Record& r);
     // SetNPCState (3) für die genannte Kreatur, SetGroupState (73) für jedes lebende Mitglied der Gruppe.
     void set_npc_state(const script::Record& r);

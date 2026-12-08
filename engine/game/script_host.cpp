@@ -521,7 +521,7 @@ void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
             movies_.push_back(2);
             break;  // GameEnd: Abspannfilm
         default:
-            handled = false;
+            handled = ops_pools(r, ctx) || ops_actors(r, ctx) || ops_items(r, ctx);
             break;
     }
     // Erweiterung Paket interact: alles, was der Host selbst nicht umsetzt, darf der Empfänger nehmen
