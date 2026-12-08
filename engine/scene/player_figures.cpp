@@ -68,10 +68,11 @@ void PlayerFigures::collect(const game::View& v, double now, const std::vector<R
         const double height = s_.terrain().stand_height(f.x, f.y, f.floor);
         const float t = float(f.clip_time);
         const int texture = f.texture;
+        const bool upstairs = f.floor > 0;
         SceneObject o;
         o.cx = game::unit_to_cell(f.x);
         o.cy = game::unit_to_cell(f.y);
-        o.draw = [am, motion, t, v, fx, fy, height, a, b, texture, lookup, pages](Renderer& r) {
+        o.draw = [am, motion, t, v, fx, fy, height, a, b, texture, upstairs, lookup, pages](Renderer& r) {
             SceneModel& m = *am->model;
             m.set_motion(motion);
             m.pose(t);
@@ -79,6 +80,11 @@ void PlayerFigures::collect(const game::View& v, double now, const std::vector<R
             m.texture_fallback = texture;
             m.texture_override = -1;  // das Modell wird mit der Welt geteilt
             m.ambient_share = SceneModel::kShareFigure;
+            // Schatten wie bei Kreaturen (scene/actor_scene.cpp); die Größe der Punkte ist die Vorgabe 50.
+            if (upstairs)
+                m.draw_shadow_dots(r, v, fx, fy, height, a, b, 50, *lookup, *pages);
+            else
+                m.draw_shadow(r, v, fx, fy, height, a, b);
             m.draw(r, v, fx, fy, height, a, b, *lookup, *pages);
         };
         out.push_back(std::move(o));

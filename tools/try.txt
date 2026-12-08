@@ -13,3 +13,4 @@ kampfmusik|Ton an: Goblinlager am Abend, Nachtgeräusche, Jingles und Kampfmusik
 kuenste|Goblinlager mit allen Kampfkünsten: rechte Taste führt aus, 6 bis 0 wählt den Platz, rechte Taste auf einem Platz legt die nächste Kunst darauf|-tp 2976,2784 -cheat-arts -cheat-god|
 ruestung|Rüstung und Schild am Helden, im Inventar (I) zu sehen|-tp 3237,2527 -wear 1841,2158,2156,4776,2146,1246|
 baeume|Fichten werden vor dem Helden durchsichtig|-tp 3470,2790|
+schatten|Schatten der Figuren: draußen die Gestalt, in der Kapelle weiche Punkte|-tp 3237,2527|

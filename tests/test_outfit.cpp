@@ -232,3 +232,74 @@ SACRED_TEST_DATA(outfit_hero_world) {
           fmt("Textur %u des Typs 3999 liegt hinter texture.pak (%u Einträge) und wird geladen", above,
               world.textures.count()));
 }
+
+// Schatten der Figuren (0x406FF0, 0x407960): auf dem Boden die Gestalt, schwarz mit Alpha 170, jedes Pixel einmal,
+// nach rechts oben geworfen; auf einem Stockwerk die weichen Punkte.
+SACRED_TEST_DATA(game_model_shadow) {
+    Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;  // Seraphim, Start auf Stockwerk 1 der Kapelle
+    game::GameSession s(vfs, cfg);
+    s.load_all();
+    ModelPak models(vfs.require("PAK/models.pak"));
+    scene::ActorModels cache(models);
+    cache.set_load_per_frame(1000);
+    WorldData world(vfs);
+    SoftRenderer soft(400, 400);
+    scene::TexturePages pages(soft, world.textures, 512);
+    TextureLookup lookup;
+    lookup.add_archive(&world.textures);
+    scene::ActorScene actors(s, cache, lookup, pages);
+    actors.draw_creatures = actors.draw_objects = false;
+    constexpr uint32_t kGround = 0xff969696u, kShade = 0xff323232u;  // 150 * (255 - 170) / 255 = 50
+    game::View v;
+    v.width = v.height = 400;
+    v.zoom = 2;
+    struct Shot {
+        Image img;
+        int shade = 0, soft_dark = 0;  // genau die Schattenfarbe; dazwischen (Punkte)
+        double dx = 0, dy = 0;         // Schwerpunkt der Schattenfarbe gegen den Fußpunkt
+    };
+    auto shoot = [&](const game::CellPos& c) {
+        s.game().place_hero(c);
+        const game::Hero& h = s.game().hero();
+        v.cam_x = game::units_to_px_x(h.x, h.y);
+        v.cam_y = game::units_to_px_y(h.x, h.y) - s.game().hero_height() * game::kModelPixels * game::kViewCos - 40;
+        std::vector<scene::SceneObject> objs;
+        actors.collect(v, 1.0, objs);
+        Shot r;
+        soft.begin_frame(kGround);
+        pages.begin_frame();
+        for (const scene::SceneObject& o : objs) o.draw(soft);
+        soft.end_frame(&r.img);
+        const double foot_x = 200, foot_y = 200 + 40 * v.zoom;
+        for (int y = 0; y < r.img.height; ++y)
+            for (int x = 0; x < r.img.width; ++x) {
+                const uint32_t p = r.img.pixels[size_t(y) * size_t(r.img.width) + size_t(x)];
+                const int red = int((p >> 16) & 255), green = int((p >> 8) & 255), blue = int(p & 255);
+                if (p == kShade) {
+                    ++r.shade;
+                    r.dx += x - foot_x;
+                    r.dy += y - foot_y;
+                } else if (red == green && green == blue && red > 52 && red < 148) {
+                    ++r.soft_dark;
+                }
+            }
+        if (r.shade) {
+            r.dx /= r.shade;
+            r.dy /= r.shade;
+        }
+        return r;
+    };
+    const Shot ground = shoot(game::CellPos{3237, 2527, 0});
+    check(ground.shade > 800 && ground.dx > 25 && ground.dy < -5,
+          fmt("Boden: %d Pixel genau im Schatten (Grund 150 -> 50), Schwerpunkt %.0f rechts und %.0f über den Füßen",
+              ground.shade, ground.dx, -ground.dy));
+    const Shot upstairs = shoot(game::CellPos{3236, 2511, 1});
+    check(s.game().hero().floor == 1 && upstairs.shade * 10 < ground.shade && upstairs.soft_dark > 200,
+          fmt("Stockwerk: weiche Punkte (%d Zwischentöne) statt der Gestalt (%d Pixel in Schattenfarbe)",
+              upstairs.soft_dark, upstairs.shade));
+    if (const char* out = std::getenv("SACRED_TEST_SHOTS")) {
+        save_bmp(path_join(out, "shadow-ground.bmp"), ground.img);
+        save_bmp(path_join(out, "shadow-floor.bmp"), upstairs.img);
+    }
+}
