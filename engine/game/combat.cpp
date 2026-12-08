@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 
+#include "assets/vfs.h"
 #include "game/actor_ai.h"
 #include "game/actors.h"
 #include "game/game.h"
@@ -11,7 +12,6 @@
 #include "game/path.h"
 #include "game/session.h"
 #include "game/terrain.h"
-#include "assets/vfs.h"
 #include "gamedata/gamedata.h"
 #include "model/mdl.h"
 #include "model/outfit.h"

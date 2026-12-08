@@ -354,8 +354,7 @@ SACRED_TEST_DATA(combat_fill_armour) {
     game::GameSession s(vfs, cfg);
     s.load_all();
     const GameData& g = s.data();
-    for (const uint32_t t : g.wea.lists.at(71))
-        check(g.items[t].category() == 5, fmt("Pool 71: %u ist eine Waffe", t));
+    for (const uint32_t t : g.wea.lists.at(71)) check(g.items[t].category() == 5, fmt("Pool 71: %u ist eine Waffe", t));
     // Pool 19 (dritter Platz der Goblinregel): der Wechsel gibt dem Goblin sein Stück oder nichts.
     int kept = 0, changed = 0, dropped = 0;
     bool stable = true;

@@ -94,8 +94,7 @@ struct World {
     void kill(uint32_t id) {
         const game::Creature* c = creature(id);
         if (!c) return;
-        s->game().place_hero(
-            game::CellPos{game::unit_to_cell(c->x) + 2, game::unit_to_cell(c->y), 0});
+        s->game().place_hero(game::CellPos{game::unit_to_cell(c->x) + 2, game::unit_to_cell(c->y), 0});
         s->run_pending_sectors();
         s->combat().attack_until_dead(id);
         for (int i = 0; i < 90 * 60; ++i) {
@@ -191,7 +190,8 @@ SACRED_TEST_DATA(script_items) {
     before = w.var("09gruppe");
     check(loot != 0 && w.in->use_now(loot), "Questgegenstand aufgehoben");
     check(items.on_collect.empty() && w.var("09gruppe") == before + 1, "SetOnCollect läuft");
-    check(w.s->character().inventory().items().size() == carried, "ein gezählter Gegenstand geht nicht in den Rucksack");
+    check(w.s->character().inventory().items().size() == carried,
+          "ein gezählter Gegenstand geht nicht in den Rucksack");
 
     // Klickfläche an der Zelle des Helden, einmal.
     const game::Hero& h = w.s->game().hero();

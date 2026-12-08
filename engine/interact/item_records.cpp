@@ -256,8 +256,8 @@ bool Interaction::reward(int flags, int value, int step) {
     for (int i = 0; i < 4; ++i) {
         if (!(flags & (4 << i))) continue;
         const int category = kCategories[i][size_t(rnd.below(int(kCategories[i].size())))];
-        const uint32_t t = rules::choose_item_type(loot(), rnd, category, value + rnd.roll(0, 3), 15,
-                                                   s_.character().hero_class());
+        const uint32_t t =
+            rules::choose_item_type(loot(), rnd, category, value + rnd.roll(0, 3), 15, s_.character().hero_class());
         if (t) type = t;
     }
     // 0x40 oder kein Typ: eine Rune (Klassenliste 0x45F410 nicht gelesen, hier die der Beute).
@@ -285,9 +285,10 @@ void Interaction::show_count_notices() {
     for (const game::CountNotice& n : s_.host().take_count_notices()) {
         InfoLine l;
         if (n.done < n.asked) {
-            const std::string name = n.item ? s_.data().weapon_name(uint32_t(n.type))
-                                            : s_.data().creature_name(uint32_t(n.type));
-            l.literal = name + ":" + std::to_string(n.done) + " " + text("COUNT_MIDDLE") + " " + std::to_string(n.asked);
+            const std::string name =
+                n.item ? s_.data().weapon_name(uint32_t(n.type)) : s_.data().creature_name(uint32_t(n.type));
+            l.literal =
+                name + ":" + std::to_string(n.done) + " " + text("COUNT_MIDDLE") + " " + std::to_string(n.asked);
         } else {
             l.key = n.item ? "res:17643" : "res:17631";
         }

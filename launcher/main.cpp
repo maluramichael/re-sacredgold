@@ -96,9 +96,10 @@ std::wstring trimmed(std::wstring s) {
 
 constexpr int kTabCount = 7;
 constexpr int kTabMods = 3, kTabDeveloper = 4;
-const wchar_t* const kTabTitles[kTabCount] = {L"Game", L"Graphics", L"Controls", L"Mods", L"Developer", L"Autopilot", L"Try"};
-const int kPageIds[kTabCount] = {IDD_PAGE_GAME, IDD_PAGE_GRAPHICS,  IDD_PAGE_CONTROLS,
-                                 IDD_PAGE_MODS, IDD_PAGE_DEVELOPER, IDD_PAGE_AUTOPILOT, IDD_PAGE_TRY};
+const wchar_t* const kTabTitles[kTabCount] = {L"Game",      L"Graphics",  L"Controls", L"Mods",
+                                              L"Developer", L"Autopilot", L"Try"};
+const int kPageIds[kTabCount] = {IDD_PAGE_GAME,      IDD_PAGE_GRAPHICS,  IDD_PAGE_CONTROLS, IDD_PAGE_MODS,
+                                 IDD_PAGE_DEVELOPER, IDD_PAGE_AUTOPILOT, IDD_PAGE_TRY};
 
 struct Args {
     std::string data, mods, install, shot, dump;

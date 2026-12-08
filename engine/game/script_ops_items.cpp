@@ -106,8 +106,8 @@ bool GameScriptHost::ops_items(const script::Record& r, const script::CallContex
                 !is_creature_category(types_.get(type[0]).category))
                 std::swap(type[0], type[1]);
             std::vector<ScriptDrop>& list = items_.drops;
-            const auto it = std::find_if(list.begin(), list.end(),
-                                         [&type](const ScriptDrop& d) { return d.creature == type[0]; });
+            const auto it =
+                std::find_if(list.begin(), list.end(), [&type](const ScriptDrop& d) { return d.creature == type[0]; });
             if (it != list.end()) {
                 if (chance->v[0] == 0) {
                     *it = list.back();  // 0x4B0262: der letzte rückt an seine Stelle

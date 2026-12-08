@@ -20,8 +20,8 @@
 
 #include "game/actor_ai.h"
 #include "game/actors.h"
-#include "game/script_items.h"
 #include "game/script_hooks.h"
+#include "game/script_items.h"
 #include "game/script_scene.h"
 #include "script/interpreter.h"
 

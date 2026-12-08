@@ -1083,7 +1083,8 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
 bool is_core_tag(uint32_t t) {
     return t == kTagTime || t == kTagHero || t == kTagChar || t == kTagPop || t == kTagCombat || t == kTagScript ||
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
-           t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene || t == kTagLearn;
+           t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
+           t == kTagLearn;
 }
 
 void apply(GameSession& s, Staged& st) {

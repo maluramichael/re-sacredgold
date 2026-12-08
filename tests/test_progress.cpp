@@ -83,8 +83,10 @@ SACRED_TEST_DATA(progress_script_host) {
                 break;
         }
         if (!ok)
-            std::printf("     fehlt %3d %-24s %7llu" "\n", op, script::opcode_name(uint16_t(op)),
-                        (unsigned long long)per_op[op]);
+            std::printf(
+                "     fehlt %3d %-24s %7llu"
+                "\n",
+                op, script::opcode_name(uint16_t(op)), (unsigned long long)per_op[op]);
         if (ok) {
             done += per_op[op];
             ++types_done;
