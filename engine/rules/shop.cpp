@@ -226,13 +226,18 @@ void ShopStock::fill(int page, int tries, const LootTables& tables, Random& r, c
 
     if (roll_category(r, list) == cat::Weapon) best_weapon(page, tables, r, hero, keys);
 
+    RequirementInput who;
+    who.hero_class = hero.hero_class;
+    who.level = hero.level;
+    who.skills = hero.skills;
+
     for (int i = 0, failed = 0; i < tries && failed < kFailedTries; ++i) {
         const int category = roll_category(r, list);
         if (category == cat::Rune) continue;
         const int key = r.roll(keys.first, keys.second);
         const int klass = coin(r) ? 0 : hero.hero_class;
         const int item_level = int(unit(r) * double(top - level) + double(level));
-        const uint32_t type = choose_item_type(tables, r, category, item_level, key, klass);
+        const uint32_t type = choose_item_type(tables, r, category, item_level, key, klass, &who);
         if (gold_pile(type) || (type && holds_type(pages_[page], type))) continue;
         if (!stock(page, type, tables, r, hero)) ++failed;
     }

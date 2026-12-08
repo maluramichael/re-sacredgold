@@ -616,6 +616,30 @@ SACRED_TEST_DATA(rules_first_levels) {
         }
     check(items > 500 && above == 0,
           "Beute einer Kreatur der Stufe 1: Mindeststufe höchstens 1 (" + num(items) + " Teile)");
+    // Typwahl 0x5C7FA0 (Karte 3684): keine Setteile; mit dem Helden am Rechner kommt öfter etwas, das er führen kann;
+    // das Zittern reicht über 3 hinaus, also auch Stücke mit Satzstufe 15 bis 20 auf Stufe 12.
+    const SetIndex sets(g.sets);
+    RequirementInput who;
+    who.hero_class = kSeraphim;
+    who.level = 12;
+    const auto record = [&g](uint32_t type) { return g.weapons.find(type); };
+    int set_pieces = 0, plain = 0, with_hero = 0, beyond = 0;
+    Random one(11), two(11);
+    for (int i = 0; i < 4000; ++i) {
+        for (const bool hero : {false, true}) {
+            const uint32_t type = choose_item_type(t, hero ? two : one, cat::Weapon, 12, 16, 0, hero ? &who : nullptr);
+            const WeaponRecord* w = type ? record(type) : nullptr;
+            if (!w) continue;
+            if (sets.set_of(type)) ++set_pieces;
+            if (std::max(w->values.level, w->values.required_level) >= 15) ++beyond;
+            if (class_may_wield(kSeraphim, w->weapon_kind, type) &&
+                check_requirements(w->values, who) == RequirementResult::Ok)
+                ++(hero ? with_hero : plain);
+        }
+    }
+    check(set_pieces == 0, "keine Setteile in der Beute: " + num(set_pieces));
+    check(with_hero > plain + 200, "öfter tragbar: " + num(with_hero) + " statt " + num(plain));
+    check(beyond > 0, "Satzstufe über Stufe + 3 kommt vor: " + num(beyond));
 }
 
 // ----- Gegenstände -----------------------------------------------------------------------------------------

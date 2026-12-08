@@ -7,6 +7,7 @@
 #include "rules/character.h"
 #include "rules/combat.h"
 #include "rules/item_rules.h"
+#include "rules/item_sets.h"
 
 namespace sacred::rules {
 
@@ -32,6 +33,7 @@ bool excluded_type(uint32_t t) {
 // ---- Tabellen ---------------------------------------------------------------------------------------------
 
 LootTables::LootTables(const GameData& g) : g_(&g), by_category_(kCategories) {
+    const SetIndex sets(g.sets);
     for (const WeaponRecord& w : g.weapons.records()) {
         const uint32_t type = w.id();
         if (type == 0 || type >= 8191 || type >= g.items.size() || excluded_type(type)) continue;
@@ -46,7 +48,10 @@ LootTables::LootTables(const GameData& g) : g_(&g), by_category_(kCategories) {
         c.min_level = int(tm->words[39]);
         c.drop_quality = int(tm->words[40]);
         c.required_level = w.values.required_level;
+        c.record_level = w.values.level;
         c.class_bits = w.values.flags & kAllHeroesMask;
+        c.left_out = sets.set_of(type) != 0 || (w.values.flags & 0x100000u) != 0 ||
+                     ((w.values.flags & 0xF0000u) == 0xF0000u && tm->words[38] == 29);
         by_category_[size_t(category)].push_back(c);
     }
 }
@@ -329,25 +334,44 @@ float survival_curve(int minutes, float s, float w) {
     return w * (1.0f - 1.0f / (1.0f + float(minutes - 1) / s));
 }
 
+// Kann der Held das Stück eines Typs benutzen (0x54ABE0)?
+bool wearable(const LootTables& t, int category, uint32_t type, const RequirementInput& who) {
+    const WeaponRecord* w = t.data().weapons.find(type);
+    if (!w) return false;
+    if (category == cat::Weapon && !class_may_wield(who.hero_class, w->weapon_kind, type)) return false;
+    return check_requirements(w->values, who) == RequirementResult::Ok;
+}
+
 // want_class und skip_record_levels hat der Aufrufer schon gewürfelt (0x55A54C..0x55A6C6, 0x55A70A..0x55A754).
 uint32_t pick_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class,
-                   bool want_class, bool skip_record_levels) {
-    const auto& list = t.candidates(category);
+                   bool want_class, bool skip_record_levels, const RequirementInput* wearer) {
     std::vector<uint32_t> ok;
-    const int jitter =
-        level > 5 ? std::min(3, r.roll(1, std::max(1, level / 3)) * r.roll(1, std::max(1, level / 3))) : 1;
     const uint32_t bit = hero_class_bit(hero_class);
-    // level ist die Stufe der toten Kreatur: Wort 39 höchstens die bei 28 gehaltene Stufe plus Zittern und
-    // höchstens die Stufe selbst (items.md "A pass: what it makes", 0x5C7FA0).
+    // level ist die Stufe der toten Kreatur: Wort 39 höchstens die bei 28 gehaltene Stufe plus Zittern und höchstens
+    // die Stufe selbst. Das Zittern würfelt jeder Kandidat neu (0x5C81ED): zwei Würfe bis zu einem Drittel der
+    // gehaltenen Stufe, höchstens je 3, das Produkt bleibt ungedeckelt. Die Untergrenze der Exe für +0x99,
+    // floor(h / 2 - 15), ist bei h bis 28 immer 0 und fehlt hier.
     const int held = std::min(level, 28);
-    for (const LootCandidate& c : list) {
-        if (c.min_level > held + jitter || c.min_level > level || c.drop_quality > quality) continue;
-        if (!skip_record_levels && c.required_level >= held + jitter) continue;
+    const int third = std::min(3, held / 3);
+    const bool any_level = skip_record_levels || category == 30 || category == 31;
+    for (const LootCandidate& c : t.candidates(category)) {
+        const int most = held + (held > 5 ? r.roll(1, third) * r.roll(1, third) : 1);
+        if (c.left_out || c.min_level > most || c.min_level > level || c.drop_quality > quality) continue;
+        if (!any_level && (c.required_level >= most || c.record_level >= most)) continue;
         if (want_class && c.class_bits != 0 && !(c.class_bits & bit)) continue;
         ok.push_back(c.type);
     }
     if (ok.empty()) return 0;
-    return ok[size_t(r.below(int(ok.size())))];
+    const auto draw = [&ok, &r] { return ok[size_t(r.below(int(ok.size())))]; };
+    // Letzter Zug (0x5C867D..0x5C8930): mit gefragter Klasse in einem von zwei Fällen sofort; sonst in einem von zwei
+    // Fällen bis zu drei Würfe, bis der Held das Stück benutzen kann, der dritte gilt in jedem Fall.
+    if ((r.below(2) != 0 && want_class) || r.below(2) == 0 || !wearer) return draw();
+    uint32_t type = 0;
+    for (int i = 0; i < 3; ++i) {
+        type = draw();
+        if (wearable(t, category, type, *wearer)) break;
+    }
+    return type;
 }
 
 // Trank oder Rune: nicht weiter gemacht, mit dem Wertesatz ihres Typs.
@@ -365,8 +389,9 @@ DropItem plain_item(const LootTables& t, DropItem::Kind kind, uint32_t type, int
 
 }  // namespace
 
-uint32_t choose_item_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class) {
-    return pick_type(t, r, category, level, quality, hero_class, hero_class != 0, false);
+uint32_t choose_item_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class,
+                          const RequirementInput* wearer) {
+    return pick_type(t, r, category, level, quality, hero_class, hero_class != 0, false, wearer);
 }
 
 const std::vector<uint32_t>& rune_types() {
@@ -482,8 +507,12 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
             if (key < 2) key = 2;  // Unikate und Setteile: Listen der Exe fehlen, Rückfall wie im Original
             const int q_type = key >= 2 && key <= 15 ? 16 - key : 0;
             // Erst der Typ nach der Stufe der Kreatur, dann die Itemstufe nach dem Schlüssel.
+            RequirementInput who;
+            who.hero_class = c.hero_class;
+            who.level = c.hero_level;
+            who.skills = c.hero_skills;
             uint32_t type = category ? pick_type(t, r, category, c.creature_level, q_type, c.hero_class, want_class,
-                                                 skip_record_levels)
+                                                 skip_record_levels, &who)
                                      : 0;
             if (type == 0) {
                 type = 1712;

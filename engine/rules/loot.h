@@ -4,6 +4,7 @@
 // 2.28, dort "confirmed by code"); Gewichte und Schwellen aus Balance.bin. Herkunft je Schritt und was fehlt
 // (Unikate, Setteile, statische Listen der Exe) in docs/module-rules.md "Beute".
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "gamedata/weapons.h"
@@ -18,6 +19,8 @@ struct WeaponModTemplate;
 
 namespace sacred::rules {
 
+struct RequirementInput;
+
 // Kandidaten je Kategorie für die Typwahl (0x5C7FA0): Typen unter 8191 mit Weapon.pak-Satz und Vorlage, deren
 // Wort 38 nicht -1 ist, ohne 5120-5131, 5632, 5633.
 struct LootCandidate {
@@ -25,7 +28,9 @@ struct LootCandidate {
     int min_level = 0;       // Wort 39
     int drop_quality = 0;    // Wort 40
     int required_level = 0;  // Weapon.pak +0x94
+    int record_level = 0;    // Weapon.pak +0x99
     uint32_t class_bits = 0;
+    bool left_out = false;  // Setteil, Bit 0x100000 oder Unikat der Vorlage 29
 };
 
 class LootTables {
@@ -56,8 +61,10 @@ struct MadeItem {
 MadeItem make_item(const LootTables& t, Random& r, uint32_t type, int level, Difficulty d, bool merchant = false);
 
 // Typwahl der Beute (0x5C7FA0) für eine Kategorie auf Stufe level mit höchstem Qualitätsschlüssel; hero_class 0
-// nimmt jede Klasse. 0, wenn kein Typ passt.
-uint32_t choose_item_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class);
+// nimmt jede Klasse. wearer ist der Held am Rechner: in einem Teil der Fälle gewinnt, was er tragen kann. 0, wenn kein
+// Typ passt.
+uint32_t choose_item_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class,
+                          const RequirementInput* wearer = nullptr);
 
 // Schaden je Art aus Vorlage und Budget (0x5D0280): Rückgabe min/max je Art.
 struct DamageSplit {
@@ -79,7 +86,8 @@ struct DropContext {
     int creature_level = 1;  // eigene Stufe (Gold, Itemstufe)
     int hero_level = 1;
     int hero_class = kSeraphim;
-    uint16_t exp_b = 0;  // Creature.pak +0x0A
+    std::vector<std::pair<int, int>> hero_skills;  // für den Zug nach Tragbarem (Typwahl)
+    uint16_t exp_b = 0;                            // Creature.pak +0x0A
     bool boss = false, champion = false;
     Difficulty difficulty = Difficulty::Bronze;
     int luck = 0;           // Wirkung 840

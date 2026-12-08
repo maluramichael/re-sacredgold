@@ -1085,6 +1085,7 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
     dc.creature_level = f.level;
     dc.hero_level = hero_level();
     dc.hero_class = s_.character().hero_class();
+    dc.hero_skills = s_.character().requirements().skills;
     dc.exp_b = rec.exp_b;
     dc.boss = f.block.boss;
     dc.champion = f.block.champion;

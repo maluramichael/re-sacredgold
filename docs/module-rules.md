@@ -168,7 +168,9 @@ Vermutet: der Sell-Term 15 L (s + 20) ist GoldXLev 300/20 (OS nennt GoldXLev und
 
 `roll_drops` (OS `0x533BA8`, `0x559BF0`, übernommen): N = WurfAnzahl + R(1, 3) für Champions (B 35), + R(1, 4) für Bosse (B + 50), außer "zu schwach"; Spielertötung B + 0,5 Überlebenskurve + √(100 · Glück); je Aufruf P = 350 (Boss/Champion · 2, Gier); je Durchgang rand() % 1000 < P, dann P − 1000; Qualitätsschlüssel aus den 18 Gewichten mit m = 1 + min(B, 700)/100 und g = 10 (0,85 f + 0,15); Art: Trank 180, Rune (`rune_factor`), Gold 300 (Klasse 6 immer, Geister 600), Waffe 330, Rüstung 880 aus 11 Kategorien, sonst Ring (2 von 3) oder Amulett, kein Typ: Dolch 1712 (Würfe und Reihenfolge in `module-combat.md`, "Beute: Arten und Würfe"); Stufe nach Schlüssel (2..15 R(lo, hi), 16 lo, 17 R(lo/2, lo), hi = floor(1,05 lo + 0,5) mit 1,05f auf dem x87). Belegt: 0,35 Gegenstände je gewöhnlicher Kreatur, Mischung ohne Runen 18 % Tränke, 25 % Gold, 18 % Waffen, 34 % Rüstung, 4,4 % Schmuck (OS: 18/25/19/34/5), mit r = 2 sind 8,3 % Runen, Boss über 1,5 je Kill, hi 10/31/52 bei lo 10/30/50. Die Typwahl nimmt die Stufe der Kreatur (Wort 39 höchstens min(L, 28) plus Zittern und höchstens L) und läuft vor dem Wurf der Itemstufe; "mindestens 1" würfelt zweimal (OS items.md "A pass"; Test `rules_first_levels`).
 
-Vereinfacht oder offen (vermutet): Typwahl nur über Mindeststufe, Qualität und Klassenbit (OS `0x5C7FA0` hat Zittern, Datensatzstufen und drei Ziehungen); Unikate und Setteile (Schlüssel 0 und 1) fallen auf Schlüssel 2 zurück, weil ihre Listen in der Exe liegen (`0xAD4428`); Listenboni (34 Listen bei `0x5E2310`) fehlen; der Qualitätsdurchgang (Verteilung der Bonusstufen, `0x5D2E40`), Klassen aus Modellnamen (`0x440560`), Bossschalter `0x533E2E`, Schätze `0x5516B0` und der Trank für Wirkung 868 sind nicht nachgebaut.
+**Typwahl** (`0x5C7FA0`, `pick_type`, 08.12.2026, an der Exe gelesen): jeder Kandidat würfelt sein Zittern neu (`0x5C81ED`): bis Stufe 5 ist es 1, darüber R(1, k) mal R(1, k) mit k = min(3, h / 3), h = min(L, 28), das Produkt ohne Grenze (bis 9). Wort 39 höchstens h plus Zittern und höchstens L, Wort 40 höchstens der Schlüssel, `Weapon.pak +0x94` und `+0x99` unter h plus Zittern (nicht für die Kategorien 30 und 31 und nicht, wenn der Aufrufer sie überspringt). Die Untergrenze floor(h / 2 - 15) für `+0x99` (`0x5C8161`) ist bei h bis 28 immer 0 und wirkt nie. Nicht gewählt werden Setteile, Sätze mit Bit `0x100000` und Unikate (Bits 16 bis 19 alle gesetzt) der Vorlage 29 (`0x5C84B1` bis `0x5C85FE`). Letzter Zug: mit gefragter Klasse in einem von zwei Fällen einer der Kandidaten; sonst in einem von zwei Fällen bis zu drei Würfe, bis der Held am Rechner das Stück benutzen kann (`0x54ABE0`), der dritte gilt immer. Nicht nachgebaut: die Würfe, deren Ergebnis die Exe verwirft, und die Klassen aus Modellnamen (`0x440560`). Test `rules_first_levels`.
+
+Vereinfacht oder offen (vermutet): Unikate und Setteile (Schlüssel 0 und 1) fallen auf Schlüssel 2 zurück, weil ihre Listen in der Exe liegen (`0xAD4428`); Listenboni (34 Listen bei `0x5E2310`) fehlen; der Qualitätsdurchgang (Verteilung der Bonusstufen, `0x5D2E40`), Klassen aus Modellnamen (`0x440560`), Bossschalter `0x533E2E`, Schätze `0x5516B0` und der Trank für Wirkung 868 sind nicht nachgebaut.
 
 ## Händler
 
@@ -183,7 +185,7 @@ Vereinfacht oder offen (vermutet): Typwahl nur über Mindeststufe, Qualität und
 - **Preise:** `buy_price` und `sell_price` (siehe "Gegenstände") mit Handelsfertigkeit und Charisma; der Preisweg des Händlers (`0x5DEE60`) übergibt die Fertigkeit 21 an `0x43C350`. Auch die Zeile "Preis" im Rucksack rechnet jetzt damit (dass sie denselben Weg nimmt, ist vermutet). `0x43C350` bekommt dort außerdem einen Gleitkommawert (`0x61DB50`), den die Preisformeln nicht kennen (offen).
 - **Kaufen** prüft erst den Platz im Rucksack, dann das Gold. **Verkaufen** legt den Gegenstand auf die Seite seiner Kategorie (die dritte nimmt auch 28, 7 und 15, `0x6DB4A5`); ohne Platz oder Seite verschwindet er.
 
-Nicht nachgebaut: der Qualitätsdurchgang (der Schlüssel wirkt nur auf die Typwahl), eigene Waren aus `EquipNPC` (`0x6DA1A0`, im Release vermutlich leer), der Wechsel auf die Klassenvariante beim Zeigen. Goldhaufen werden an den Typen 5132 bis 5135 erkannt statt über `0x43AF50` (vermutet gleichwertig). Die Typwahl ist die der Beute (`pick_type`) und teilt ihre Näherungen: `0x5C7FA0` würfelt das Zittern je Kandidat (zwei Würfe R(1, min(3, L / 3)), L höchstens 28, ohne Grenze auf dem Produkt) und verlangt auch eine Untergrenze der Satzstufe (`+0x99`); `pick_type` würfelt einmal, begrenzt auf 3 und hat keine Untergrenze.
+Nicht nachgebaut: der Qualitätsdurchgang (der Schlüssel wirkt nur auf die Typwahl), eigene Waren aus `EquipNPC` (`0x6DA1A0`, im Release vermutlich leer), der Wechsel auf die Klassenvariante beim Zeigen. Goldhaufen werden an den Typen 5132 bis 5135 erkannt statt über `0x43AF50` (vermutet gleichwertig). Die Typwahl ist die der Beute (`pick_type`).
 
 ## Sets
 
@@ -215,12 +217,11 @@ Mehrere Vektoren treffen nur, wenn die Rechnung wie auf dem x87 läuft (Steuerwo
 
 ## Offene Punkte
 
-- Teile der Typwahl (`docs/module-combat.md`, "S9").
 - Waffenart → Waffenfertigkeit; Fertigkeit 11 auf Widerstände; Gift-Wert; Leben 204 auf Stufe 5 (OS) nicht erreicht.
 - Unikate, Setteile, Listenboni, Qualitätsdurchgang, Bossbeute, Schmied.
 - Setboni außer Set 2 und 7; Kunst-Tabellen; Handkorrekturen `0x4293B0`/`0x429950` außer der Kennung.
 - Mehrspieler-Erfahrung, Gruppenteilung, Reittiere, Pferdewerte (HorseData), Wirkungen 840..869 außer 859/862 im Schlag.
-- Zittern und Datensatzprüfung der Typwahl, Klassen aus Modellnamen.
+- Klassen aus Modellnamen (Typwahl).
 
 ## Integration
 
