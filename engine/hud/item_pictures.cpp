@@ -141,8 +141,8 @@ bool ItemPictures::render_slot(uint32_t type, float px_per_unit, Image& out) con
                             : preview_rotation(0, 0, 0);
         const float scale = turned ? w->preview_scale : 1.0f;
         const float tx = turned ? w->preview_offset[0] : 0.0f, tz = turned ? w->preview_offset[2] : 0.0f;
-        const int width = int(float(kSlotWidth) * px_per_unit + 0.5f),
-                  height = int(float(kSlotHeight) * px_per_unit + 0.5f);
+        const int width = int(std::lround(float(kSlotWidth) * px_per_unit)),
+                  height = int(std::lround(float(kSlotHeight) * px_per_unit));
         // Bildmitte = Ursprung. Gesucht ist der Punkt des gedrehten Modells, der in der Bildmitte liegt.
         const Vec3 center{-tx / scale, 0.0f, -tz / scale};
         const float half = float(kSlotHeight) * 0.5f / scale;
@@ -167,7 +167,7 @@ bool ItemPictures::render_slot(uint32_t type, float px_per_unit, Image& out) con
 }
 
 TextureId ItemPictures::slot(Renderer& r, uint32_t type, float px_per_unit, int* budget) {
-    const auto key = std::make_pair(type, int(px_per_unit * 100.0f + 0.5f));
+    const auto key = std::make_pair(type, int(std::lround(px_per_unit * 100.0f)));
     auto it = slots_.find(key);
     if (it != slots_.end()) return it->second;
     if (budget && *budget <= 0) return 0;
@@ -180,7 +180,7 @@ TextureId ItemPictures::slot(Renderer& r, uint32_t type, float px_per_unit, int*
 }
 
 TextureId ItemPictures::get(Renderer& r, uint32_t type, int cells_w, int cells_h, float cell_px, int* budget) {
-    const int px = std::clamp(int(cell_px + 0.5f), 8, 96);
+    const int px = std::clamp(int(std::lround(cell_px)), 8, 96);
     const auto key = std::make_pair(type, px);
     auto it = cache_.find(key);
     if (it != cache_.end()) return it->second;
