@@ -126,6 +126,9 @@ struct World {
 
 SACRED_TEST_DATA(script_items) {
     World w(game_dir);
+    const uint32_t xp = w.s->character().experience();
+    w.exec(Rec(17).str(0x01, "HERO").num(0x0B, 50));
+    check(w.s->character().experience() == xp + 50, "AddExp kommt beim Helden an");
     const game::ItemScripts& items = w.s->host().item_scripts();
     check(!items.map_icons.empty(), "SetMapIcon: das Startskript hat Kartenzeichen angelegt");
     size_t stashes = 0;

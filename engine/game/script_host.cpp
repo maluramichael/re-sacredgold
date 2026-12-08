@@ -305,6 +305,9 @@ void GameScriptHost::group_goto(int32_t group, const ScriptPosition& to, bool ju
 
 void GameScriptHost::give_experience(int32_t amount, const CallContext&) {
     experience_ += amount;
+    // 0x48D480: addExperience ohne Faktor der Schwierigkeit. Ohne Namen gilt die Kreatur der Funktion; hier immer der
+    // Held (Annahme: Abgabefunktionen laufen für den, der spricht).
+    if (combat_ && amount > 0) combat_->add_experience(uint32_t(amount));
 }
 void GameScriptHost::give_gold(int32_t amount, const CallContext&) {
     gold_ += amount;
