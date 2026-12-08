@@ -83,8 +83,6 @@ struct HostSnapshot {
 // (docs/module-interact.md).
 struct GivenItem {
     int32_t type = 0;
-    double x = 0, y = 0;  // Stelle des Datensatzes
-    int floor = 0;
     std::string name;       // 01: Bedingung 3A fragt danach
     std::string function;   // 41
     uint32_t creature = 0;  // Kreatur der Funktion, die ihn gab

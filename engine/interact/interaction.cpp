@@ -806,9 +806,9 @@ LootItem Interaction::plain_item(int32_t type) {
 }
 
 void Interaction::receive(const game::GivenItem& given) {
-    const LootItem item = plain_item(given.type);
-    if (!sink_->take_item(item)) add_ground_item(item, given.x, given.y, given.floor, Vec3{});
-    if (!given.name.empty()) held_.insert(lower(given.name));  // 3A: die Exe trägt ihn in jedem Fall in ihre Liste ein
+    // Weder Rucksack noch Boden: die Exe trägt ihn nur in die Liste der Hauptquest-Gegenstände des Questbuchs ein
+    // (0x4868F6, 0x5D8280). Der Name bleibt für die Bedingung 3A.
+    if (!given.name.empty()) held_.insert(lower(given.name));
     if (given.function.empty()) return;
     CallContext ctx;
     ctx.creature = given.creature;

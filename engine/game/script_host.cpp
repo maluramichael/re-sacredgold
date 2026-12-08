@@ -167,16 +167,13 @@ void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
 
 void GameScriptHost::create_object(const script::ObjectSpawn& s, const CallContext& ctx) {
     if (s.to_hero) {
-        // Ohne Ort gibt die Engine ihn nicht (alle Datensätze mit 41 nennen einen).
-        if (s.object_type <= 0 || !s.position.valid) {
+        // Kein Objekt, also braucht es keinen Ort (0x4866D0).
+        if (s.object_type <= 0) {
             ++stats_.objects_unresolved;
             return;
         }
         GivenItem g;
         g.type = s.object_type;
-        g.x = s.position.world_point ? std::fabs(double(s.position.x)) : cell_center_units(s.position.x);
-        g.y = s.position.world_point ? std::fabs(double(s.position.y)) : cell_center_units(s.position.y);
-        g.floor = (std::max)(0, s.position.layer);
         g.name = s.name;
         g.function = s.contents;
         g.creature = ctx.creature;

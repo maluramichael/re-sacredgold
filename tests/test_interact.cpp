@@ -297,34 +297,19 @@ SACRED_TEST_DATA(interact_door) {
           "zweiter Klick schließt die Tür (171), Zelle wieder zu");
 }
 
-// Karte 3602: CreateObj mit 61 oder 62 gibt den Gegenstand dem Helden. Romatas Brief an Treville (Typ 6100) aus
-// QIS_OnEnter22 landet im Rucksack, ohne Platz (eine Ablage, die ablehnt) am Boden.
+// Karten 3602 und 3689: CreateObj mit 61 oder 62 legt kein Objekt an. Romatas Brief an Treville (Typ 6100) aus
+// QIS_OnEnter22 kommt weder in den Rucksack noch auf den Boden, die Exe führt ihn nur im Questbuch (0x5D8280).
 SACRED_TEST_DATA(interact_given_item) {
-    const auto letters = [](const game::HeroInventory& inv) {
-        int n = 0;
-        for (const auto& kv : inv.items())
-            n += kv.second.type == 6100 && inv.place_of(kv.first) == game::ItemPlace::Backpack;
-        return n;
-    };
     Play p(game_dir, 1);
     hud::HeroItemSink sink(*p.s);
     p.in->set_sink(&sink);
     p.close_windows(8);
-    check(p.s->has_character() && letters(p.s->character().inventory()) == 0, "ohne Auftrag kein Brief");
+    const size_t before = p.s->character().inventory().items().size();
     check(p.s->interpreter().run_function("QIS_OnEnter22"), "QIS_OnEnter22 gibt es");
     p.step(0.2);
-    const int n = letters(p.s->character().inventory());
-    check(n == 1 && loot_on_ground(*p.in).empty(), fmt("Brief im Rucksack: %d", n));
-
-    struct Full final : interact::ItemSink {
-        bool take_item(const interact::LootItem&) override { return false; }
-        void take_gold(int64_t) override {}
-    } full;
-    p.in->set_sink(&full);
-    p.s->interpreter().run_function("QIS_OnEnter22");
-    p.step(0.2);
-    const std::vector<interact::GroundItem> left = loot_on_ground(*p.in);
-    check(left.size() == 1 && left.front().item.type == 6100, fmt("ohne Platz liegt er am Boden (%zu)", left.size()));
+    const size_t after = p.s->character().inventory().items().size();
+    check(after == before && loot_on_ground(*p.in).empty() && p.s->host().stats().objects_to_hero > 0,
+          fmt("Brief gegeben, aber nicht im Rucksack und nicht am Boden (%zu Stücke)", after));
 }
 
 // Karte 3607: was ein Skript mit CreateObj in die Welt legt, lässt sich aufheben. Die Rune nach Quest 44 trägt ihren
@@ -385,12 +370,12 @@ SACRED_TEST_DATA(interact_given_function) {
     check(it.get_var("2301", bits) && !(bits & (1 << 31)), "take2301 noch nicht gelaufen");
     p.step(0.2);
     check(it.get_var("2301", bits) && (bits & (1 << 31)), "take2301 ist gelaufen");
-    check(p.in->bag().items().size() == 1 && lies(*p.in) == 0, "der Gegenstand ist beim Helden");
+    check(p.in->bag().items().empty() && lies(*p.in) == 0, "kein Stück im Rucksack und keins in der Welt");
 
     it.set_var("2301", 1 << 1);
     check(it.run_function("take2301"), "take2301");
     p.step(0.2);
-    check(p.in->bag().items().size() == 1 && lies(*p.in) == 1, "in der eigenen Funktion liegt er in der Welt");
+    check(p.in->bag().items().empty() && lies(*p.in) == 1, "in der eigenen Funktion liegt er in der Welt");
 }
 
 // Karte 3614: ein Goldhaufen aus einem Skript bringt den Preis seines Datensatzes.
