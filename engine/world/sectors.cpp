@@ -83,6 +83,11 @@ Sector SectorArchive::load(const SectorKey& key) const {
     Sector s;
     s.key = key;
     s.raw = inflate(key);
+    if (s.raw.size() >= 256) {  // Anhang (sectors.h)
+        const uint8_t* a = s.raw.data() + s.raw.size() - 256;
+        for (int k = 0; k < 4; ++k)
+            if ((a[4] & (1u << k)) && a[5 + 28 * k] == 4 && a[6 + 28 * k] == 0) s.dungeon = true;
+    }
     const std::string where = "Sektor " + std::to_string(key.x) + "," + std::to_string(key.y);
     constexpr size_t kCellsAt = 0x20, kLayersAt = 0x20 + size_t(kSectorCells) * kSectorCells * kCellBytes;
     if (s.raw.size() < kLayersAt + size_t(key.layer_count) * 36) throw std::runtime_error(where + ": Block zu kurz");

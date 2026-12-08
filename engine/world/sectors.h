@@ -14,7 +14,8 @@
 // Entpackter Sektor: 0x00 char[32] Name ("Sector x,y", Rest 0xCD), 0x20 4.096 Zellen zu 32 Byte (Zeile für
 // Zeile, Zellindex = r * 64 + c, c entlang x, r entlang y), 0x20020 Lagenköpfe zu 36 Byte
 // (u32 x, u32 y globale Zelle, u16 Breite, u16 Höhe, u32 Art, u32 Offset ab Blockanfang, u32 Größe,
-// 12 Nullbytes), dann die Zellen der Lagen (Innenräume), zuletzt 256 Byte unbekannter Bedeutung.
+// 12 Nullbytes), dann die Zellen der Lagen (Innenräume), zuletzt 256 Byte Anhang (Zeiger +0x17C des Sektors,
+// 0x638081): +4 u8 Maske der belegten der vier Einträge, ab +5 je 28 Byte, u16 Art zuerst. Art 4: Verlies.
 #include <array>
 #include <cstdint>
 #include <map>
@@ -76,6 +77,7 @@ struct Sector {
     std::vector<uint8_t> raw;         // ganzer entpackter Block (Lagenzellen über SectorLayer::offset)
 
     const Cell& cell(int c, int r) const { return cells[size_t(r) * kSectorCells + size_t(c)]; }
+    bool dungeon = false;  // wie 0x622E20: ein belegter Eintrag des Anhangs hat die Art 4
 };
 
 class SectorArchive {

@@ -812,6 +812,8 @@ void GameScriptHost::fill_sector(const Record& r) {
     for (const Line& l : lines) sum += l.weight;
     // 5. Rudel (fill_packs.h): ein Lauf stellt nur seinen ersten Anführer auf, jeder weitere fällt weg.
     PackCounters counters;
+    const SectorData* sector = terrain_.store().get(sx, sy);
+    const bool dungeon = sector && sector->ls.sector.dungeon;
     const std::function<int32_t()> roll = [this] { return random(); };
     std::vector<Creature> made;
     size_t leader = SIZE_MAX;
@@ -833,7 +835,7 @@ void GameScriptHost::fill_sector(const Record& r) {
         int32_t type = pick->type;
         // Die Ausrüstung kommt gleich nach der Typwahl, auch für einen Anführer, der danach wegfällt (0x47D625).
         std::vector<int32_t> items = fill_items(type);
-        const int own = pack_slots(counters, type, types_.get(type).creature_class, roll);
+        const int own = pack_slots(counters, type, types_.get(type).creature_class, roll, dungeon);
         if (own > 0 && leader != SIZE_MAX) continue;
         // 8. Varianten: ein Viertel der Hasen 516 wird 592 oder 593, ein Neuntel der Krähen 513 wird 589 oder 590.
         if (type == 516 && random() % 4 == 0)

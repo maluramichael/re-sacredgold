@@ -179,6 +179,23 @@ SACRED_TEST(combat_rule_items) {
     check(game::rule_items(pool, never, pools, yes, rand).empty(), "ohne ersten gibt es nichts");
 }
 
+// Verlies nach dem Anhang des Sektors: der Teleportsektor 75,6 ist eins, Startgebiet und Goblinlager nicht.
+SACRED_TEST_DATA(combat_dungeon_packs) {
+    Vfs vfs(game_dir, "");
+    game::WorldArchives archives(vfs);
+    const auto dungeon = [&archives](int sx, int sy) {
+        const SectorKey* key = archives.sectors.find(sx, sy);
+        return key &&
+               game::load_sector_data(archives.sectors, archives.statics, archives.floors, *key)->ls.sector.dungeon;
+    };
+    check(dungeon(75, 6) && !dungeon(50, 39) && !dungeon(46, 43), "Verlies am Anhang erkannt");
+    const auto zero = [] { return 0; };
+    game::PackCounters open, deep;
+    const int full = game::pack_slots(open, 76, 0, zero);
+    const int half = game::pack_slots(deep, 76, 0, zero, true);
+    check(full == 4 && half == 2 && deep.tribes == 2, "Goblinrudel im Verlies: halbe Plätze, auch im Zähler");
+}
+
 SACRED_TEST(combat_pack_slots) {
     rules::Random r(7);
     const std::function<int32_t()> rand = [&r] { return int32_t(r.next()); };

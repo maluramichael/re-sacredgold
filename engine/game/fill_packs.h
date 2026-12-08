@@ -16,8 +16,9 @@ struct PackCounters {
 };
 
 // Plätze im Rudel, wenn diese Kreatur eines anführt, sonst 0. creature_class: Klasse aus Creature.pak (0x43ADC0),
-// rand: rand() des Laufs. In Verliesen halbiert das Original die Plätze (nicht nachgebaut).
-int pack_slots(PackCounters& counters, int32_t type, int creature_class, const std::function<int32_t()>& rand);
+// rand: rand() des Laufs. In Verliesen (dungeon) sind es halb so viele Plätze, auch im Zähler (0x47DD6B).
+int pack_slots(PackCounters& counters, int32_t type, int creature_class, const std::function<int32_t()>& rand,
+               bool dungeon = false);
 
 // Dichte eines Laufs je Gebietsfläche (0x47CDF5..0x47CECF, Wahl bei 0x47D3D4): die Werte a und b des Datensatzes,
 // um die Dichte d des Sektors in Prozent geändert (bei a = b zählt für den größeren bzw. kleineren der beiden nur
