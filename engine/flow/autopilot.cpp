@@ -836,6 +836,17 @@ bool Autopilot::train(AutopilotView& v) {
     const bool learn = !hero.learnable_skills().empty();
     const bool work = hero.attribute_points() > 0 || raise >= 0 || learn;
     const bool open = v.inventory_open();
+    // Kommt dabei ein Gegner, macht er das Fenster zu und wehrt sich; weiter geht es später.
+    if (training_ && attacker(*session, 3)) {
+        float x = 0, y = 0;
+        if (open && v.target("hud:close", x, y)) {
+            click_at(x, y);
+            cooldown_ = 10;
+            return true;
+        }
+        training_ = false;
+        return false;
+    }
     if (!training_) {
         // Nur in Ruhe, und nicht in ein Fenster hinein, das die Route offen hat.
         if (!work || open || hero.level() == training_given_up_ || attacker(*session, 8)) return false;

@@ -114,8 +114,8 @@ SACRED_TEST_DATA(levelup_hud) {
         sc.click(h, "plus:0");
         sc.click(h, "plus:0");  // nur zwei Punkte frei
         const bool spent = h.sheet().stats.spent[rules::kStrength] == 2 && h.attribute_points() == 0 &&
-                           h.block().attributes[rules::kStrength] == strength + 2 && h.max_health() > most &&
-                           h.health() == 100;
+                           h.block().attributes[rules::kStrength] == strength + 2 && most == 155 &&
+                           h.max_health() == 161 && h.health() == 100;
         sc.click(h, "close");
         check(opened && capped && learning && learnt && spent && !sc.hud.character_open(),
               std::to_string(r[0]) + "x" + std::to_string(r[1]) +

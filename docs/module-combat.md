@@ -186,7 +186,7 @@ Geändert: die Rudel der Füllungen (`module-flow.md` "FillSector"), die größt
 Offen:
 
 - Gezählt waren am laufenden Original 10 bewaffnete von 36 Goblinkriegern der Stufen 3 bis 7. Das widerspricht dem Code nicht, wenn die Gezählten aus `CreateNPC` kamen: eine Füllung der Lager gibt jedem Goblinkrieger eine Waffe (Regel mit 100 % auf Pool 71, Anlegen oben, kein weiterer Weg, der sie nimmt, in `0x47C610`, `0x47F8E0` und `0x480D40`). Die Sektoren des befahrenen Stücks haben aber keine Goblinfüllung (erst Spalte 49 westlich davon): im Skriptbaum der Seraphim hat kein `FillSector` der Spalten 50 bis 52 (Zeilen 38 bis 45) den Typ 76, dort stehen die 44 Goblinkrieger der `Init`-Funktionen (Sektoren 50 bis 52, Zeilen 39 bis 42), von denen nur 20 einen Gegenstand haben (45 %). Vermutet, nicht bewiesen: Ort und Herkunft der Gezählten sind nicht festgehalten. Entscheiden würde eine Zählung, die je Goblin die Lage `+0x1C`/`+0x20`, die Füllmarke Bit `0x80` von `+0x2B8` (setzt nur der Kreaturenmacher der Füllungen, `0x4811B7`) und beide Handplätze liest, `+0x1D4` (Schild, Bogen) und `+0x1D8` (übrige Waffen): tragen alle mit Marke eine Waffe, stimmt die Erklärung.
-- Vermutet, nicht gemessen: der leichte Anfang eines Spielers kommt aus dem, was der Autopilot nicht tut: Beute anlegen, Heiltränke sammeln, Punkte verteilen, Kampfkünste.
+- Vermutet, nicht gemessen: der leichte Anfang eines Spielers kommt aus dem, was der Autopilot nicht tut: Beute anlegen, Heiltränke sammeln, Kampfkünste (und bis Karte 3717 Punkte verteilen).
 
 ## Bewegungen und Zeitpunkte
 
