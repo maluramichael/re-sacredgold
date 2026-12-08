@@ -111,6 +111,7 @@ struct CreatureFight {
     double hit_at = 0.5;       // Sekunden bis zum Treffer
     bool hit_done = false;
     bool chained = false;  // Kettenschlag (ohne Stimme ATTACK)
+    bool pause = false;    // nach einem Schlag ohne Kette ein Takt ohne Entscheidung (nicht im Spielstand)
     double hit_clip = -1;  // Trefferbewegung seit (Sekunden), < 0 keine
     int death_slot = 174;
     double death_len = 1.5;           // Dauer der Todesbewegung (Sekunden)

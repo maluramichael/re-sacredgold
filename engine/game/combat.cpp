@@ -1246,6 +1246,8 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
             if (chain)
                 creature_start_strike(c, f, true);
             else {
+                // Die KI braucht danach zwei Takte (Zustand 4: Unterzustand 6, dann 2; übernommen, fight.md).
+                f.pause = true;
                 f.phase = CreatureFight::Phase::Engaged;
                 f.phase_time = 0;
             }
@@ -1261,6 +1263,10 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
     }
     // Engaged: Entscheidungen auf dem Takt der Welt.
     if (!tick) return;
+    if (f.pause) {
+        f.pause = false;
+        return;
+    }
     // Der Befehl eines Skripts gegen eine Kreatur hält keine Leine zur Heimat (eigene Festlegung).
     const double home = f.target ? 0.0 : dist(c.x, c.y, c.home_x, c.home_y);
     if (lost || d > kGiveUp || home > kLeash || c.floor != tfloor) {

@@ -732,6 +732,33 @@ SACRED_TEST_DATA(combat_thief_chains) {
           fmt("%llu Schläge, davon %d gekettet", (unsigned long long)seen, chained));
 }
 
+// Ein Schlag über die KI kommt zwei Takte nach dem Ende des vorigen, ein geketteter sofort: im Original 89 bis 93
+// gegen 77 bis 82 Bilder zwischen den Anfängen.
+SACRED_TEST_DATA(combat_unchained_pause) {
+    Fixture f(game_dir, 31);
+    f.clear_around(1500);
+    game::Combat& cb = f.combat();
+    const uint32_t gob = f.spawn(76, true, 2);  // mit Marke: kettet in einem von vier Fällen
+    uint64_t seen = 0;
+    int last = -1, chained_max = 0, fresh_min = 100000;
+    for (int i = 0; i < 90 * 60 && seen < 20; ++i) {
+        f.step();
+        f.ch().set_health(f.ch().max_health());
+        const game::CreatureFight* g = cb.fight(gob);
+        if (cb.stats().creature_strikes == seen || !g) continue;
+        seen = cb.stats().creature_strikes;
+        if (last >= 0 && i - last < 150) {  // längere Lücken: er musste erst wieder herankommen
+            if (g->chained)
+                chained_max = (std::max)(chained_max, i - last);
+            else
+                fresh_min = (std::min)(fresh_min, i - last);
+        }
+        last = i;
+    }
+    check(chained_max > 0 && fresh_min - chained_max >= 11,
+          fmt("Schlagabstand: gekettet höchstens %d, über die KI mindestens %d Bilder", chained_max, fresh_min));
+}
+
 // Die zwei Diebe aus Sector50040Init: 314 hält den Dolch 1712, 313 den kurzen Bogen 1732. Schaden, A und Bewegung
 // kommen von der Waffe, die waffenlosen Boni aus Creature.pak fallen weg.
 SACRED_TEST_DATA(combat_thief_weapons) {
