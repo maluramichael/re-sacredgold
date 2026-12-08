@@ -175,6 +175,7 @@ constexpr uint32_t kDestroyed = 0x10;  // +0x14: zerstört, steht noch in der Ta
 // +0x14 eines Items: Bits 0x2, 0x200, 0x400 trägt ein getragenes, 0x1 und 0x200 ein vom Skript als Zierde gesetztes;
 // aus einem Behälter geworfen oder abgelegt hat es keins davon (an den Testständen, docs/module-savegame.md).
 constexpr uint32_t kNotLoose = 0x603;
+constexpr uint32_t kCarried = 0x402;
 
 // Richtungsvektor +0x70 (0x44FC50) auf Länge 1; seine Länge im Stand ist beliebig.
 void read_direction(ByteView v, size_t m, double& out_x, double& out_y) {
@@ -254,9 +255,10 @@ OriginalWorld read_world(ByteView objects, const std::map<uint32_t, size_t>& ind
         const ByteView c = creature_stream(objects, m);
         if (!c.empty()) {
             if (id != hero && id != controlled) w.creatures.push_back(read_creature(objects, index, o, m, c));
-        } else if (!(o.flags & kNotLoose)) {
+        } else {
+            if (!(o.flags & kCarried)) w.lying.push_back(o);
             OriginalGroundItem g{o, HeroItem()};
-            if (read_hero_item(objects, m, g.item)) w.ground.push_back(std::move(g));
+            if (!(o.flags & kNotLoose) && read_hero_item(objects, m, g.item)) w.ground.push_back(std::move(g));
         }
     }
     read_sectors(sectors, w);

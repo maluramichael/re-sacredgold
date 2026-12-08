@@ -40,7 +40,7 @@ struct Loaded {
     explicit operator bool() const { return s != nullptr; }
 };
 
-Loaded load(const Vfs& vfs, const std::string& game_dir, const char* file) {
+Loaded load(const Vfs& vfs, const std::string& game_dir, const char* file, void (*edit)(OriginalSave&) = nullptr) {
     Loaded l;
     const std::string path = world_save(game_dir, file);
     if (!file_exists(path)) {
@@ -49,6 +49,7 @@ Loaded load(const Vfs& vfs, const std::string& game_dir, const char* file) {
     }
     const std::vector<uint8_t> data = read_file(path);
     l.save = read_original_save(ByteView(data.data(), data.size()));
+    if (edit) edit(l.save);
     game::SessionConfig cfg;
     cfg.hero.hero_class = l.save.info.hero_class;
     cfg.hero.name = l.save.info.summary.name;
@@ -282,4 +283,23 @@ SACRED_TEST_DATA(original_world_containers) {
     const size_t before = l.in->ground_items().size();
     check(!l.in->use_now(chest->id) && !l.in->use_now(barrel->id), "keine Beute ein zweites Mal");
     check(l.in->ground_items().size() == before, "nichts Neues am Boden");
+}
+
+// Karte 3687: was ein Skript gelegt hat und der Stand nicht mehr hat, ist aufgehoben und liegt nicht wieder da
+// (außer mit Funktion 41).
+SACRED_TEST_DATA(original_world_picked) {
+    Vfs vfs(game_dir, "");
+    const Loaded full = load(vfs, game_dir, "GAME00-boden.PAK");
+    if (!full) return;
+    const Loaded empty = load(vfs, game_dir, "GAME00-boden.PAK", [](OriginalSave& s) { s.world.lying.clear(); });
+    size_t before = 0, plain = 0, after = 0;
+    for (const interact::GroundItem& g : full.in->ground_items()) {
+        before += g.scripted;
+        plain += g.scripted && g.take.empty();
+    }
+    for (const interact::GroundItem& g : empty.in->ground_items()) after += g.scripted;
+    std::printf("     Skriptgegenstände: %zu, davon ohne Funktion 41 %zu, ohne Gegenstücke %zu\n", before, plain,
+                after);
+    check(before > 0 && plain > 0, "die frische Sitzung hat Skriptgegenstände liegen");
+    check(after == before - plain, "ohne Gegenstück im Stand bleiben nur die mit Funktion 41");
 }

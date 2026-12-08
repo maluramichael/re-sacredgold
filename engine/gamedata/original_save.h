@@ -132,6 +132,7 @@ struct OriginalWorld {
     std::vector<OriginalCreature> creatures;  // in der Reihenfolge der Objektkennungen
     std::vector<OriginalObject> containers;   // Objekte der Kategorie 4
     std::vector<OriginalGroundItem> ground;
+    std::vector<OriginalObject> lying;  // alles übrige Ungetragene in der Welt, auch Zierde aus Skripten
     std::vector<OriginalObject> doors;  // Objekte der Kategorie 10
     // Zustandswort (+0x0A) je Auslösernummer: Bit 0 offen, Bit 15 gesperrt.
     std::vector<uint16_t> trigger_states;

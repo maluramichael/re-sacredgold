@@ -784,13 +784,8 @@ bool Interaction::pick_up(uint32_t object_id) {
     } else if (!found.quest && !is_gold_type(item.type) && !sink_->take_item(item)) {
         return false;
     }
-    if (game::WorldObject* o = object(object_id)) o->gone = true;
-    // Aus der Liste nehmen und den Index neu bauen.
-    ground_.erase(ground_.begin() + std::ptrdiff_t(it->second));
-    ground_index_.clear();
-    for (size_t i = 0; i < ground_.size(); ++i) ground_index_[ground_[i].object] = i;
+    restore_picked(object_id);
     ++stats_.picked;
-    if (!found.name.empty()) held_.insert(lower(found.name));
     if (!found.take.empty()) s_.interpreter().run_function(found.take);  // Take: (0x4A71F0)
     return true;
 }
@@ -803,6 +798,17 @@ LootItem Interaction::plain_item(int32_t type) {
     if (const WeaponRecord* w = s_.data().weapons.find(item.type)) item.values = w->values;
     item.values.type = item.type;
     return item;
+}
+
+void Interaction::restore_picked(uint32_t object_id) {
+    const auto it = ground_index_.find(object_id);
+    if (it == ground_index_.end()) return;
+    if (!ground_[it->second].name.empty()) held_.insert(lower(ground_[it->second].name));
+    if (game::WorldObject* o = object(object_id)) o->gone = true;
+    // Aus der Liste nehmen und den Index neu bauen.
+    ground_.erase(ground_.begin() + std::ptrdiff_t(it->second));
+    ground_index_.clear();
+    for (size_t i = 0; i < ground_.size(); ++i) ground_index_[ground_[i].object] = i;
 }
 
 void Interaction::receive(const game::GivenItem& given) {

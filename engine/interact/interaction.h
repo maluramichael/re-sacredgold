@@ -213,6 +213,9 @@ public:
     void restore_ground_item(const LootItem& item, double px, double py, int floor) {
         add_ground_item(item, px, py, floor, Vec3{});
     }
+    // Ein Skriptgegenstand, den ein Spielstand des Originals schon aufgehoben hat: er geht ohne Funktion 41, sein
+    // Name bleibt für die Bedingung 3A.
+    void restore_picked(uint32_t object_id);
 
     // Beute einer Kreatur (Paket combat, docs/module-combat.md "Beute"): legt die Gegenstände als Bodengegenstände
     // um (x, y) ab. update() holt die Beute des Kampfs (Combat::take_drops) selbst ab.

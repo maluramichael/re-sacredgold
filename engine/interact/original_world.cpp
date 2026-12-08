@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <set>
 
 #include "game/session.h"
 #include "gamedata/gamedata.h"
@@ -35,6 +37,42 @@ size_t apply_doors(game::GameSession& s, Interaction& in, const OriginalWorld& w
             }
         }
     return changed;
+}
+
+// Skriptgegenstände der frischen Sitzung und ihre Gegenstücke im Stand: gleicher Typ, die nächsten Paare zuerst,
+// höchstens eine Sektorbreite auseinander (ein DefPos mit Umkreis würfelt die Zelle auf jeder Seite neu). Was keins
+// hat, ist im Original aufgehoben und geht. Mit einer Funktion 41 bleibt es liegen: was sie baut (Tore), bringt der
+// Stand nicht zurück, erneutes Aufheben schon. Liefert die Kennungen der vergebenen Gegenstücke.
+std::set<uint32_t> match_scripted(game::GameSession& s, Interaction& in, const OriginalWorld& w, size_t& taken) {
+    struct Pair {
+        int distance;
+        uint32_t mine, theirs;
+    };
+    std::vector<Pair> pairs;
+    for (const GroundItem& have : in.ground_items()) {
+        if (!have.scripted) continue;
+        for (const game::WorldObject& o : s.population().objects()) {
+            if (o.id != have.object) continue;
+            for (const OriginalObject& t : w.lying) {
+                const int d =
+                    std::max(std::abs(o.cx - game::unit_to_cell(t.x)), std::abs(o.cy - game::unit_to_cell(t.y)));
+                if (t.type == have.item.type && d <= 64) pairs.push_back({d, have.object, t.id});
+            }
+        }
+    }
+    std::sort(pairs.begin(), pairs.end(), [](const Pair& a, const Pair& b) { return a.distance < b.distance; });
+    std::set<uint32_t> mine, theirs;
+    for (const Pair& p : pairs) {
+        if (mine.count(p.mine) || theirs.count(p.theirs)) continue;
+        mine.insert(p.mine);
+        theirs.insert(p.theirs);
+    }
+    std::vector<uint32_t> gone;
+    for (const GroundItem& have : in.ground_items())
+        if (have.scripted && have.take.empty() && !mine.count(have.object)) gone.push_back(have.object);
+    for (const uint32_t id : gone) in.restore_picked(id);
+    taken = gone.size();
+    return theirs;
 }
 
 // Questbuch und Kompass, dazu die Bilder über den Kreaturen mit Dialog.
@@ -81,7 +119,8 @@ void apply_original_world(game::GameSession& s, Interaction& in, const OriginalS
     const size_t doors = apply_doors(s, in, w);
     in.sync_poses();
     const ItemTable& items = s.data().items;
-    size_t ground = 0;
+    size_t ground = 0, taken = 0;
+    const std::set<uint32_t> there = match_scripted(s, in, w, taken);
     for (const OriginalGroundItem& g : w.ground) {
         if (g.item.type >= items.size() || !s.types().get(int32_t(g.item.type)).used) continue;
         LootItem li;
@@ -92,18 +131,13 @@ void apply_original_world(game::GameSession& s, Interaction& in, const OriginalS
         li.values = g.item.values;
         li.name_key = g.item.name_key;
         li.socketed = g.item.socketed;
-        // Was die Skripte der frischen Sitzung selbst hingelegt haben, liegt schon da.
-        bool there = false;
-        for (const GroundItem& have : in.ground_items())
-            for (const game::WorldObject& o : s.population().objects())
-                there = there || (o.id == have.object && have.scripted && have.item.type == li.type &&
-                                  o.cx == game::unit_to_cell(g.object.x) && o.cy == game::unit_to_cell(g.object.y));
-        if (there) continue;
+        if (there.count(g.object.id)) continue;  // das hat schon ein Skript der frischen Sitzung hingelegt
         in.restore_ground_item(li, g.object.x, g.object.y, g.object.floor);
         ++ground;
     }
     notes.push_back("Welt: " + std::to_string(emptied) + " geleerte Behälter, " + std::to_string(ground) +
-                    " Gegenstände am Boden, " + std::to_string(doors) + " Auslöser umgestellt");
+                    " Gegenstände am Boden, " + std::to_string(doors) + " Auslöser umgestellt, " +
+                    std::to_string(taken) + " Skriptgegenstände schon aufgehoben");
 }
 
 }  // namespace sacred::interact
