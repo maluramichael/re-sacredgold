@@ -173,7 +173,9 @@ BEGIN
     LTEXT           "Quit after", -1, 314, 87, 34, 10
     EDITTEXT        IDC_DEV_QUIT, 350, 85, 30, 14, ES_AUTOHSCROLL
     LTEXT           "s", -1, 383, 87, 8, 10
-    AUTOCHECKBOX    "Background: no focus, no sound", IDC_DEV_BACKGROUND, 222, 106, 188, 12
+    AUTOCHECKBOX    "Background: no focus, no sound", IDC_DEV_BACKGROUND, 222, 106, 120, 12
+    LTEXT           "Daytime", -1, 346, 108, 28, 10
+    EDITTEXT        IDC_DEV_DAYTIME, 376, 105, 34, 14, ES_AUTOHSCROLL
 
     GROUPBOX        "Engine", -1, 216, 128, 200, 58
     LTEXT           "Menu art", -1, 222, 140, 48, 10
