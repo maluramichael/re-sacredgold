@@ -172,15 +172,16 @@ SACRED_TEST(combat_arts_tables) {
 SACRED_TEST_DATA(combat_arts_flurry) {
     ArtFixture f(game_dir, 1);
     const game::MotionTiming m = f.models->fight_timing(f.s->types().get(1).model, game::FightMotion::Slot, 1, 211);
-    check(m.valid && m.n_points == 7 && std::fabs(m.points[0] - 0.137f) < 0.002 && std::fabs(m.points[6] - 0.747f) < 0.002,
+    check(m.valid && m.n_points == 7 && std::fabs(m.points[0] - 0.137f) < 0.002 &&
+              std::fabs(m.points[6] - 0.747f) < 0.002,
           "Bewegung 211: sieben Trefferzeitpunkte 0,137 bis 0,747, gefunden " + std::to_string(m.n_points));
     const uint32_t gob = f.goblin(2);
     check(gob != 0, "Goblin gesetzt");
     check(f.ch().arts().size() >= 1 && f.arts().ready(1071), "Vorlage kennt 1071, bereit");
     const game::Creature* t = f.creature(gob);
     const game::ArtOrder o = f.arts().order(gob, t->x, t->y, 0);  // rechte Taste, gewählter Platz
-    check(started(o) && f.arts().current() == 1071, std::string("rechte Taste führt 1071 aus: ") +
-                                                        game::art_order_name(o));
+    check(started(o) && f.arts().current() == 1071,
+          std::string("rechte Taste führt 1071 aus: ") + game::art_order_name(o));
     bool posed = false;
     for (double d = 0; d < 12 && f.arts().busy(); d += kDt) {
         f.run(kDt);
@@ -331,7 +332,8 @@ SACRED_TEST_DATA(combat_arts_seraphim) {
 
     f.home();
     f.clear();
-    check(started(f.make(1018, 0)) && f.arts().effect_left(1018) > 24, "1018: BFG, 30 s ab der Tat in der Mitte der Bewegung");
+    check(started(f.make(1018, 0)) && f.arts().effect_left(1018) > 24,
+          "1018: BFG, 30 s ab der Tat in der Mitte der Bewegung");
     check(f.arts().shoots(260) && !f.arts().shoots(150), "1018: schießt ab 200");
     const uint32_t bfg = f.goblin(5);
     f.combat().attack(bfg);
@@ -362,9 +364,9 @@ SACRED_TEST_DATA(combat_arts_classes) {
             ++made;
             hits += f.lost(gob) > 0 ? 1 : 0;
         }
-        check(made >= 2 && failed.empty() && hits >= 1,
-              "Klasse " + std::to_string(cls) + ": " + std::to_string(made) + " Künste, " + std::to_string(hits) +
-                  " mit Schaden" + failed);
+        check(made >= 2 && failed.empty() && hits >= 1, "Klasse " + std::to_string(cls) + ": " + std::to_string(made) +
+                                                            " Künste, " + std::to_string(hits) + " mit Schaden" +
+                                                            failed);
     }
 }
 

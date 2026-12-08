@@ -433,8 +433,8 @@ int art_name_text(int id) {
 }
 
 const char* art_order_name(ArtOrder o) {
-    static const char* const names[] = {"beginnt",         "geht heran",   "noch nicht bereit", "kein Ziel",
-                                        "wirkt noch",      "Held beschäftigt", "noch nicht umgesetzt", "geht nicht"};
+    static const char* const names[] = {"beginnt",    "geht heran",       "noch nicht bereit",    "kein Ziel",
+                                        "wirkt noch", "Held beschäftigt", "noch nicht umgesetzt", "geht nicht"};
     return names[size_t(o)];
 }
 
@@ -501,8 +501,7 @@ void HeroArts::update_times() {
 namespace {
 std::vector<rules::ArtSlot> to_slots(const std::vector<HeroArt>& arts) {
     std::vector<rules::ArtSlot> out;
-    for (const HeroArt& a : arts)
-        out.push_back({a.id, a.level, a.temp_level, a.regeneration, a.remaining, a.factor});
+    for (const HeroArt& a : arts) out.push_back({a.id, a.level, a.temp_level, a.regeneration, a.remaining, a.factor});
     return out;
 }
 }  // namespace
@@ -535,7 +534,8 @@ void HeroArts::start_regen() {
 
 bool HeroArts::alive(uint32_t id) const {
     const CreatureFight* f = c_.fight(id);
-    return c_.creature(id) && (!f || (f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead));
+    return c_.creature(id) &&
+           (!f || (f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead));
 }
 
 double HeroArts::effect_left(uint16_t key) const {
@@ -665,10 +665,9 @@ ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int fl
         if (need > 0.4 * c_.hero_level() + 5.0 * level) return ArtOrder::Refused;
         t = c_.creature(target);
     }
-    if (style == ArtStyle::Jump &&
-        (!t || t->floor != h.floor ||
-         !straight_line(s_.terrain(), CellPos{h.cell_x(), h.cell_y(), h.floor}, CellPos{t->cell_x(), t->cell_y(), -1},
-                        nullptr)))
+    if (style == ArtStyle::Jump && (!t || t->floor != h.floor ||
+                                    !straight_line(s_.terrain(), CellPos{h.cell_x(), h.cell_y(), h.floor},
+                                                   CellPos{t->cell_x(), t->cell_y(), -1}, nullptr)))
         return ArtOrder::Refused;
 
     c_.cancel();
@@ -954,8 +953,8 @@ void HeroArts::begin_shot(Creature& target) {
     g.face(target.x - g.hero().x, target.y - g.hero().y);
     action_.weapon_class = c_.hero_.weapon_class;
     action_.slot = bolts == 17 ? 164 : 145;
-    const MotionTiming m = c_.timing(int32_t(s_.hero_setup().hero_class), FightMotion::Slot, action_.weapon_class,
-                                     action_.slot);
+    const MotionTiming m =
+        c_.timing(int32_t(s_.hero_setup().hero_class), FightMotion::Slot, action_.weapon_class, action_.slot);
     action_.rate = rules::attack_clip_rate(c_.balance(), bolts == 17 ? 100 : hero().block().attack_speed,
                                            bolts == 17 ? 1.0f : 1.5f, m.speed > 0 ? m.speed : 1.0f);
     if (action_.rate <= 0.01) action_.rate = 1.0;
@@ -985,9 +984,9 @@ void HeroArts::cast() {
         a.next = now_;
         std::copy(std::begin(damage), std::end(damage), std::begin(a.damage));
         a.only_undead = id == 20;
-        areas_.erase(std::remove_if(areas_.begin(), areas_.end(),
-                                    [&](const Area& o) { return o.key == a.key && o.follows; }),
-                     areas_.end());
+        areas_.erase(
+            std::remove_if(areas_.begin(), areas_.end(), [&](const Area& o) { return o.key == a.key && o.follows; }),
+            areas_.end());
         areas_.push_back(a);
         burst(x, y, h.floor, color, radius, 0.6);
     };
@@ -1346,9 +1345,10 @@ void HeroArts::tick(double dt, bool world_tick) {
 
     // Anzeige: kurze Funken altern, Flächen und Geschosse stehen, solange es sie gibt.
     for (ArtVisual& v : visuals_) v.age += dt;
-    visuals_.erase(std::remove_if(visuals_.begin(), visuals_.end(),
-                                  [](const ArtVisual& v) { return v.kind != ArtVisual::Kind::Burst || v.age >= v.life; }),
-                   visuals_.end());
+    visuals_.erase(
+        std::remove_if(visuals_.begin(), visuals_.end(),
+                       [](const ArtVisual& v) { return v.kind != ArtVisual::Kind::Burst || v.age >= v.life; }),
+        visuals_.end());
     for (const Area& a : areas_) {
         ArtVisual v;
         v.kind = ArtVisual::Kind::Ring;

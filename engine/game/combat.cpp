@@ -565,7 +565,8 @@ uint32_t Combat::enemy_at(const View& v, double sx, double sy) {
 bool Combat::attack(uint32_t id) {
     if (hero_dead()) return false;
     CreatureFight* f = ensure(id);
-    if (!f || !f->attackable || arts_->converted(id) || f->phase == CreatureFight::Phase::Dying || f->phase == CreatureFight::Phase::Dead)
+    if (!f || !f->attackable || arts_->converted(id) || f->phase == CreatureFight::Phase::Dying ||
+        f->phase == CreatureFight::Phase::Dead)
         return false;
     // fight.md "The hero's attack": ein Klick gibt einen Schlag, gehalten schlägt der Held weiter; ein Klick während
     // eines Schlags wartet ihn ab.
@@ -845,9 +846,9 @@ void Combat::update(double dt) {
             }
             // Wecken beim Umsehen des Helden: feindlich, wach, nah, Kampftest, Sichtlinie.
             const bool wake = look && !hero_dead() && !c.scripted && !c.goto_pending && hostile_mode(c) &&
-                              !arts_->holds(c.id) && !arts_->converted(c.id) &&
-                              c.floor == h.floor && std::fabs(c.x - h.x) <= kAwakeX &&
-                              std::fabs(c.y - h.y) <= kAwakeY && s_.store().loaded(c.sector_x(), c.sector_y()) &&
+                              !arts_->holds(c.id) && !arts_->converted(c.id) && c.floor == h.floor &&
+                              std::fabs(c.x - h.x) <= kAwakeX && std::fabs(c.y - h.y) <= kAwakeY &&
+                              s_.store().loaded(c.sector_x(), c.sector_y()) &&
                               dist(c.x, c.y, h.x, h.y) <= (hero_moving ? kWakeMoving : kWake) &&
                               s_.data().creatures.find(uint32_t(c.type)) != nullptr;
             if (wake) {

@@ -460,8 +460,8 @@ void Hud::draw_bar(Ui& ui, game::HeroCharacter& hero, double day_minutes) {
             const float done = art->regeneration > 0 ? 1.0f - art->remaining / art->regeneration : 0.0f;
             const float rows = std::floor(64.0f * std::clamp(done, 0.0f, 1.0f));
             if (rows > 0)
-                draw_piece_part(ui, img, ai.vivid, 0, 64 - rows, 64, rows, RectF{r.x, r.y + 64 - rows, 64, rows},
-                                kBarA, 0x90ffffffu);
+                draw_piece_part(ui, img, ai.vivid, 0, 64 - rows, 64, rows, RectF{r.x, r.y + 64 - rows, 64, rows}, kBarA,
+                                0x90ffffffu);
         }
         draw_piece(ui, img, chosen ? 103 : 102, r, kBarA);
     }

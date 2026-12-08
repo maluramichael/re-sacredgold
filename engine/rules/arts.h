@@ -15,11 +15,11 @@ namespace sacred::rules {
 // Zauber (Tabelle 1): Regeneration in ganzen Sekunden L [+0x40] + [+0x3E].
 struct SpellRecord {
     uint16_t id = 0;
-    uint16_t name = 0;          // +0x04: Textnummer des Namens (global.res, Name = die Zahl)
-    uint16_t images[3] = {};    // +0x30 grau, +0x34 blass, +0x38 kräftig (Bildtabelle der Oberfläche)
-    uint8_t launch = 0;         // +0x3C Startart (Launch)
+    uint16_t name = 0;        // +0x04: Textnummer des Namens (global.res, Name = die Zahl)
+    uint16_t images[3] = {};  // +0x30 grau, +0x34 blass, +0x38 kräftig (Bildtabelle der Oberfläche)
+    uint8_t launch = 0;       // +0x3C Startart (Launch)
     uint16_t regen_base = 0, regen_step = 0;
-    uint16_t pairs[13][2] = {};  // +0x42: Basis und Schritt je Stufe (Pair)
+    uint16_t pairs[13][2] = {};                                          // +0x42: Basis und Schritt je Stufe (Pair)
     uint16_t value_base[3] = {}, value_step[3] = {}, value_cap[3] = {};  // +0x76.., Grenze +0x82 (0 keine)
     uint32_t classes = 0;
     uint8_t flags = 0;  // +0x90: 1 nicht zu Pferd, 2 zu Pferd nur mit Bogen, 4 nur zweihändig
@@ -39,8 +39,14 @@ struct WeaponArtRecord {
     uint8_t flags = 0;  // +0x74 wie +0x90 der Zauber
 };
 // Startart (0x43D190, 0x51D840): worauf eine Kunst geht.
-enum Launch : uint8_t { kLaunchAny = 0, kLaunchEnemy = 1, kLaunchFriend = 2, kLaunchPoint = 3, kLaunchDead = 4,
-                        kLaunchSelf = 5 };
+enum Launch : uint8_t {
+    kLaunchAny = 0,
+    kLaunchEnemy = 1,
+    kLaunchFriend = 2,
+    kLaunchPoint = 3,
+    kLaunchDead = 4,
+    kLaunchSelf = 5
+};
 // Wirkungspaare eines Zaubers (SpellRecord::pairs, +0x42 + 4k).
 enum Pair : int {
     kPairPhysical = 0,  // Schäden 0..3 in der Reihenfolge der Schadensarten

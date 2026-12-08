@@ -25,17 +25,17 @@ struct FightPose;
 // Wie eine Kunst abläuft (0: noch nicht umgesetzt).
 enum class ArtStyle : uint8_t {
     None,
-    Hardhit,  // ein Schlag am Trefferzeitpunkt
-    Flurry,   // ein Schlag je Trefferzeitpunkt der Bewegung (Attacke)
-    Sweep,    // Rundum: je Takt die Kreatur an der Klinge, nie zweimal nacheinander
-    Whirl,    // Wirbelschlag der Seraphim: Rundum mit Drehung und Rückstoß
-    Kick,     // Tritt mit Rückstoß
+    Hardhit,   // ein Schlag am Trefferzeitpunkt
+    Flurry,    // ein Schlag je Trefferzeitpunkt der Bewegung (Attacke)
+    Sweep,     // Rundum: je Takt die Kreatur an der Klinge, nie zweimal nacheinander
+    Whirl,     // Wirbelschlag der Seraphim: Rundum mit Drehung und Rückstoß
+    Kick,      // Tritt mit Rückstoß
     ClipOnly,  // nur die Bewegung (Tritt der Waldelfe und der allgemeine, 0x50AC00, 0x50CD10)
-    Jump,     // Sprung aufs Ziel
-    Blades,   // Schleuderklingen
-    Boon,     // Waffe auf Zeit (1018, 1019)
-    Spell,    // Zauber
-    Shot      // Schuss unter 1018 oder 1019 (kein Eintrag der Tabellen)
+    Jump,      // Sprung aufs Ziel
+    Blades,    // Schleuderklingen
+    Boon,      // Waffe auf Zeit (1018, 1019)
+    Spell,     // Zauber
+    Shot       // Schuss unter 1018 oder 1019 (kein Eintrag der Tabellen)
 };
 ArtStyle art_style(int id);
 // Die Kunst wirkt hier wie gelesen, nicht nur nach Vermutung (docs/module-combat.md).
