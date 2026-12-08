@@ -9,6 +9,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -225,6 +226,15 @@ SACRED_TEST_DATA(combat_fill_packs) {
     check(sectors.size() == 9 && total >= 115 && total <= 140,
           fmt("Füllungen der neun Sektoren: %d feindliche Kreaturen (Original 130)", total));
     check(packed >= 6, fmt("Rudel: in %d von %zu Sektoren stehen mindestens vier beieinander", packed, sectors.size()));
+    // Eine Stufe je Lauf (0x47D1AF): ein Sektor hat höchstens so viele Stufen wie Läufe, nicht eine je Kreatur.
+    size_t most = 0;
+    bool levelled = true;
+    for (const auto& kv : sectors) {
+        std::set<int> levels;
+        for (const game::Creature* c : kv.second) levels.insert(c->level), levelled = levelled && c->level > 0;
+        most = (std::max)(most, levels.size());
+    }
+    check(levelled && most <= 3, fmt("Stufen der Läufe: höchstens %zu verschiedene je Sektor", most));
 }
 
 SACRED_TEST(combat_exe_rolls) {

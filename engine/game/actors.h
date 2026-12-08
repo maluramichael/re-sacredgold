@@ -100,6 +100,7 @@ struct Creature {
     std::string name;  // 01 des CreateNPC ("res:<n>"), leer bei Füllungen
     int32_t type = -1;
     std::vector<int32_t> equipment;
+    int level = 0;  // FillSector gibt seinem ganzen Lauf eine Stufe (0x47D1AF); 0: beim ersten Kampfkontakt würfeln
     Origin origin = Origin::Start;
     int origin_sx = -1, origin_sy = -1;  // Sektor der erzeugenden Sektorfunktion
     bool hostile = false;

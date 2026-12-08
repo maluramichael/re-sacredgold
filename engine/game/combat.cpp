@@ -234,6 +234,10 @@ int Combat::hero_health() const {
 int Combat::hero_max_health() const {
     return s_.character().max_health();
 }
+int Combat::roll_fill_level(int lowest, int highest) {
+    return (std::max)(1, rules::fill_level(balance_, random_, hero_level(), lowest, highest, difficulty_));
+}
+
 int Combat::hero_level() const {
     return s_.character().level();
 }
@@ -392,9 +396,13 @@ CreatureFight* Combat::ensure(uint32_t id) {
     if (v != sv.end() && v->second.set && v->second.highest > 0) {
         lowest = v->second.lowest;
         highest = v->second.highest;
-        f.level = filled ? rules::fill_level(balance_, random_, hero_level(), lowest, highest, difficulty_)
-                         : rules::spawn_level(balance_, random_, hero_level(), lowest, highest, difficulty_);
+        // Füllungen bringen die Stufe ihres Laufs mit; ältere Stände haben keine.
+        if (!filled)
+            f.level = rules::spawn_level(balance_, random_, hero_level(), lowest, highest, difficulty_);
+        else if (c->level <= 0)
+            f.level = roll_fill_level(lowest, highest);
     }
+    if (filled && c->level > 0) f.level = c->level;
     f.level = (std::max)(1, f.level);
     // Champions macht nur FillSector (0x47E6B7), CreateNPC nie; ihre Stufe richtet sich nach dem Gegner (0x550E50).
     const bool champion = filled && f.hostile && rec && rules::roll_champion(balance_, random_);

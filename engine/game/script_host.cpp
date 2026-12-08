@@ -741,7 +741,7 @@ bool GameScriptHost::fill_cell(int sx, int sy, int& cx, int& cy) {
 
 void GameScriptHost::fill_sector(const Record& r) {
     // docs/re/spawning.md "FillSector" (0x47C610), vereinfacht: Dichte, Faktor, Zahl, Typ nach Gewicht, Zelle,
-    // Rudel, Varianten der Hasen und Krähen, Seite, Richtung. Die eine Stufe je Lauf (0x47D1AF) und die Waffen fehlen.
+    // Rudel, Varianten der Hasen und Krähen, Seite, Richtung. Die Waffen fehlen.
     struct Line {
         int32_t type, weight;
         int hostile;
@@ -781,6 +781,8 @@ void GameScriptHost::fill_sector(const Record& r) {
     const int hero = combat_ ? combat_->hero_level() : 1;
     double density = fill_density(a, b, sv.set ? sv.density : 50, hero, sv.set ? sv.lowest : hero,
                                   sv.set ? sv.highest : hero, [this] { return random(); });
+    // Eine Stufe für den ganzen Lauf (0x47D1AF).
+    const int level = combat_ && sv.set && sv.highest > 0 ? combat_->roll_fill_level(sv.lowest, sv.highest) : 0;
     // 2. SpawnAnimalsSP 0,8 bei Klasse 3, 4, 6 der ersten Zeile, sonst SpawnEnemysSP 1,2 (Werte laut OpenSacred,
     //    die Stellen in Balance.bin sind hier nicht gelesen).
     const uint8_t cls = types_.get(lines[0].type).creature_class;
@@ -822,6 +824,7 @@ void GameScriptHost::fill_sector(const Record& r) {
         Creature c;
         c.type = type;
         c.origin = Origin::Fill;
+        c.level = level;
         c.origin_sx = sx;
         c.origin_sy = sy;
         c.hostile = side >= 0 ? side == 1 : pick->hostile != 0;
