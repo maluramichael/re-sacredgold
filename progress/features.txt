@@ -41,7 +41,7 @@ Graphics | Weather | -
 Graphics | Spell and particle effects | -
 Graphics | Interiors with several floors | -
 Graphics | Weapons and armour drawn on the hero | outfit_rules,outfit_hero_world
-Graphics | Blend between animations | -
+Graphics | Blend between animations | game_motion_fade,game_motion_blend
 
 Game | Hero placed at the start cell | game_start
 Game | Screen to world and back | game_coords,game_view

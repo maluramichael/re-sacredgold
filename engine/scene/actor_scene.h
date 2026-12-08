@@ -11,6 +11,7 @@
 // in Grad (0x44DDC0). Türen stehen in ihrer Ruhelage (geschlossen), Effekte (Kategorie 12) haben kein Modell.
 #include <cstdint>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 #include "game/session.h"
@@ -40,6 +41,34 @@ struct ActorHit {
     double foot_x = 0, foot_y = 0;  // Fußpunkt in Weltpixeln (Höhe 0)
 };
 
+// Überblenden beim Wechsel der Bewegung einer Figur wie der Clip-Spieler des Originals (0x593320): die neue
+// Bewegung steigt über die Dauer von 0 auf 1 über die alte, die dabei weiterläuft (docs/module-model.md
+// "Überblenden"). Ein Stand je Figur, now in Sekunden der Sitzung.
+class MotionFade {
+public:
+    struct Clip {
+        std::shared_ptr<const GrnFile> motion;
+        float t = 0;
+        bool loops = true;  // sonst einmal und am Ende gehalten
+    };
+    struct Mix {
+        Clip from;         // ohne Bewegung: nichts zu blenden
+        float weight = 1;  // Anteil der neuen Bewegung
+    };
+    // Meldet die Bewegung dieses Bildes. Wechselt sie (andere Bewegung, oder eine einmalige beginnt neu), blendet
+    // length Sekunden lang die vorige aus. Nach mehr als einer halben Sekunde ohne Meldung gibt es kein Überblenden.
+    Mix play(const Clip& c, double now, double length);
+    // Die laufende Bewegung auf now fortgeschrieben, ohne zu wechseln (Unterlage der Trefferbewegung).
+    Clip advance(double now);
+    bool playing_once() const { return cur_.motion && !cur_.loops; }
+    double seen() const { return seen_; }
+
+private:
+    Clip cur_, old_;
+    float rate_ = 1, old_rate_ = 1;  // Sekunden der Bewegung je Sekunde der Sitzung
+    double seen_ = 0, start_ = 0, length_ = 0;
+};
+
 class ActorScene {
 public:
     ActorScene(game::GameSession& session, ActorModels& models, TextureLookup& lookup, TexturePages& pages);
@@ -50,6 +79,7 @@ public:
     int preload_around(int cx, int cy, int radius, double now);
     const ActorSceneStats& stats() const { return stats_; }
     bool draw_objects = true, draw_creatures = true;
+    bool blend_motions = true;  // Überblenden beim Wechsel der Bewegung
     // Rahmen der Modelle des zuletzt gezeichneten Bildes in Zeichenreihenfolge (Paket interact).
     const std::vector<ActorHit>& hits() const { return *hits_; }
     // Zubehör des Helden, wie es das letzte collect oder preload_around aus dem Inventar gebaut hat.
@@ -61,6 +91,8 @@ private:
     // Baut das Zubehör neu, wenn sich die Belegung der Plätze geändert hat.
     void update_hero_outfit();
 
+    MotionFade hero_fade_;
+    std::unordered_map<uint32_t, MotionFade> fades_;  // je Kreatur
     OutfitSlots hero_slots_{};
     std::vector<OutfitPiece> hero_pieces_;
     bool hero_dressed_ = false;

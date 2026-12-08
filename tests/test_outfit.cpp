@@ -303,3 +303,88 @@ SACRED_TEST_DATA(game_model_shadow) {
         save_bmp(path_join(out, "shadow-floor.bmp"), upstairs.img);
     }
 }
+
+// Überblenden beim Wechsel der Bewegung (scene::MotionFade, Dauern nach dem Clip-Spieler 0x593320).
+SACRED_TEST(game_motion_fade) {
+    auto clip = [](float seconds) {
+        auto g = std::make_shared<GrnFile>();
+        g->animation.duration = seconds;
+        return std::shared_ptr<const GrnFile>(g);
+    };
+    const std::shared_ptr<const GrnFile> stand = clip(2.0f), run = clip(0.6f), strike = clip(1.0f);
+    scene::MotionFade f;
+    scene::MotionFade::Mix m = f.play({stand, 0.5f, true}, 10.0, 0.15);
+    check(!m.from.motion, "erste Bewegung ohne Überblenden");
+    m = f.play({stand, 0.6f, true}, 10.1, 0.15);
+    check(!m.from.motion, "gleiche Bewegung ohne Überblenden");
+    m = f.play({run, 0.0f, true}, 10.2, 0.2);
+    check(m.from.motion == stand && m.weight == 0.0f && std::fabs(m.from.t - 0.7f) < 1e-4f,
+          "Wechsel: Gewicht 0, die alte läuft weiter");
+    m = f.play({run, 0.1f, true}, 10.3, 0.2);
+    check(m.from.motion == stand && std::fabs(m.weight - 0.5f) < 1e-4f && std::fabs(m.from.t - 0.8f) < 1e-4f,
+          "nach der halben Dauer Gewicht 0,5");
+    m = f.play({run, 0.25f, true}, 10.45, 0.2);
+    check(!m.from.motion, "nach der Dauer nur noch die neue");
+    // Ein Angriff nach dem anderen mit derselben Bewegung: die einmalige beginnt neu und blendet vom Ende.
+    f.play({strike, 0.9f, false}, 10.5, 0.25);
+    m = f.play({strike, 0.0f, false}, 10.9, 0.25);
+    check(m.from.motion == strike && m.from.t <= 0.996f && m.from.t > 0.9f,
+          "neu begonnene einmalige Bewegung: von der alten, am Ende gehalten");
+    m = f.play({stand, 0.0f, true}, 20.0, 0.15);
+    check(!m.from.motion, "lange nicht gezeichnet: kein Überblenden");
+}
+
+// Im Spiel: vom Stehen ins Laufen springen die Knochen des Helden ohne Überblenden, mit ihm gleiten sie.
+SACRED_TEST_DATA(game_motion_blend) {
+    Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    ModelPak models(vfs.require("PAK/models.pak"));
+    scene::ActorModels cache(models);
+    cache.set_load_per_frame(1000);
+    WorldData world(vfs);
+    SoftRenderer soft(400, 400);
+    const char* shots = std::getenv("SACRED_TEST_SHOTS");
+    soft.set_raster(shots != nullptr);  // Bilder nur auf Wunsch
+    scene::TexturePages pages(soft, world.textures, 512);
+    TextureLookup lookup;
+    lookup.add_archive(&world.textures);
+    auto largest_step = [&](bool blend) {
+        game::GameSession s(vfs, cfg);
+        s.load_all();
+        s.game().place_hero(game::CellPos{3237, 2527, 0});
+        scene::ActorScene actors(s, cache, lookup, pages);
+        actors.draw_creatures = actors.draw_objects = false;
+        actors.blend_motions = blend;
+        game::View v;
+        v.width = v.height = 400;
+        v.center_on_units(s.game().hero().x, s.game().hero().y);
+        std::vector<Mat34> last;
+        float worst = 0;
+        Image strip(6 * 160, 240);  // Bilder 19 bis 29, jedes zweite
+        for (int i = 0; i < 40; ++i) {
+            if (i == 20) s.game().walk_to_cell(game::CellPos{3237, 2536, 0});
+            s.update(1.0 / 60.0);
+            std::vector<scene::SceneObject> objs;
+            actors.collect(v, 1.0, objs);
+            soft.begin_frame(0xff000000u);
+            for (const scene::SceneObject& o : objs) o.draw(soft);
+            Image frame;
+            soft.end_frame(shots ? &frame : nullptr);
+            if (shots && i >= 19 && i <= 29 && i % 2 == 1)
+                for (int y = 0; y < 240; ++y)
+                    for (int x = 0; x < 160; ++x)
+                        strip.pixels[size_t(y) * size_t(strip.width) + size_t((i - 19) / 2 * 160 + x)] =
+                            frame.pixels[size_t(y + 40) * size_t(frame.width) + size_t(x + 120)];
+            const std::vector<Mat34>& bones = cache.get(s.hero_setup().model, 0)->model->world();
+            // Nur die Bilder um das Loslaufen.
+            for (size_t b = 0; i >= 20 && i < 24 && b < last.size() && b < bones.size(); ++b)
+                worst = (std::max)(worst, distance(last[b], bones[b]));
+            last = bones;
+        }
+        if (shots) save_bmp(path_join(shots, blend ? "blend-with.bmp" : "blend-without.bmp"), strip);
+        return worst;
+    };
+    const float snapped = largest_step(false), blended = largest_step(true);
+    check(snapped > 5.0f && blended < snapped * 0.6f,
+          fmt("Loslaufen: größter Sprung eines Knochens je Bild %.1f ohne und %.1f mit Überblenden", snapped, blended));
+}

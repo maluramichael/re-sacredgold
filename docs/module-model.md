@@ -99,7 +99,26 @@ Vermutet: verschränkte Bilder werden linear gemischt (OpenSacred §4.5 macht es
 - Knochen ohne Spur stehen in der Ruhelage des Modells (OpenSacred §4.5, Verhalten von Granny; vermutet).
 - Maßstab: `ModelInstance` multipliziert Positionen und alle Verschiebungen (Ruhelage und Spuren) mit dem Eigenmaßstab, wie OpenSacred §4.1 es für `GrannyTransformModel`/`GrannyTransformAnimation` beschreibt.
 - Skinning auf der CPU: Matrix je lokalem Knochen = Welt(Knochen) * Ruhelage(Knochen)^-1, je Position die gewichtete Summe. Normalen haben eigene Indizes und keine Gewichte; sie folgen der Mischmatrix ihrer Position (die Ecke gehört zu einer Position). Belegt: in der Ruhelage verschiebt das Skinning keine Position der Seraphim (Fehler 9e-6).
-- Der Mischer des Originals (Hüllkurven, Überblenden, Wurzelbewegung, `AddControlledPose`) ist nicht umgesetzt: die Prüfansicht spielt eine Bewegung in Schleife.
+- Vom Mischer des Originals ist im Spiel das Überblenden umgesetzt (unten); Wurzelbewegung und `AddControlledPose` fehlen. Die Prüfansicht spielt eine Bewegung in Schleife.
+
+### Überblenden (08.12.2026, Karte 3714)
+
+`scene::MotionFade` und `anim.h` `blend_world`, in `scene::ActorScene` für den Helden und jede Kreatur.
+
+Herkunft OpenSacred `docs/re/motions.md` "A clip over the clip in play" (dort in `granny.dll` und `Sacred.exe` gelesen und am laufenden Spiel gesehen): Der Clip-Spieler `0x593320` legt die neue Bewegung über die laufende und lässt ihr Gewicht über die Blendzeit linear von 0 auf 1 steigen; die alte läuft darunter weiter und wird danach entfernt. Knochenlagen mischen linear, Drehungen sphärisch.
+
+| Wechsel | Dauer | Beleg |
+|---|---|---|
+| ins Stehen | 0,15 s | `0x4F717C`, `0x5453F6` |
+| ins Gehen und Laufen | 0,125 s durch Tempo, höchstens 0,2 s | `0x4F552F`, `0x593343` (`game::Hero::fade_len`); bei Kreaturen 0,125 s |
+| in den Angriff und aus ihm heraus | 0,25 s | OpenSacred `docs/re/fight.md` |
+| in den Tod | 0,25 s | angenommen |
+
+Die Trefferbewegung (Platz 175) ersetzt nichts: `0x593770` legt sie mit dem Gewicht `w + (1 - w) * e / 10` (`e` Sekunden seit Beginn, `w` 0,25, beim Helden 0,1) über die laufende Bewegung.
+
+Eigene Festlegungen: wechselt die Bewegung während eines Überblendens noch einmal, fällt die älteste Schicht weg (das Original behält alle). Eine Figur, die länger als eine halbe Sekunde nicht gezeichnet wurde, beginnt ohne Überblenden. Nicht umgesetzt: der Treffer über einem laufenden Angriff (`game::FightPose` nennt dann nur den Angriff), die 0,2 s verketteter Schläge, Überblenden bei den Figuren anderer Spieler.
+
+Test `sacred_test <spiel> game_motion`: Gewichte und Zeiten von `MotionFade`, im Spiel beim Loslaufen größter Sprung eines Knochens je Bild 23,2 Einheiten ohne und 7,0 mit Überblenden.
 
 ## Darstellung
 
@@ -188,7 +207,7 @@ Offen: die Arten 5, 8 und 9; ein siebtes Argument von `0x406510`: ist es nicht 0
 ## Offene Punkte
 
 - VTex (eingebettete Bink-1-Bilder, Format 4 und 5) wird nicht entpackt. Betroffen sind die 26 Texturen ohne Gegenstück in `texture.pak`, z. B. der Körper von `ZOMBIE.GRN`, `CITIZEN_FEM.GRN`, `FARMER_MAL.GRN`; sie erscheinen ungefärbt. Was das Spiel dort zeigt, ist unbekannt (OpenSacred §4.2).
-- Animationsmischer des Originals (Überblenden, Hüllkurven, Wurzelbewegung, Posen für Kopf und Arme, `WearSequence`/`AttachSequence` für Ausrüstung) fehlt.
+- Vom Animationsmischer des Originals fehlen Wurzelbewegung und die Posen für Kopf und Arme; Überblenden siehe "Animation", Ausrüstung siehe "Zubehör des Helden".
 - Interpolation Art 2 und die Bindung nach Namen sind nicht gegen das Original geprüft (Ghidra/Oracle).
 - Spiegelung durch den negierten Maßstab der zweiten Achse ist nicht nachgebaut; OpenSacred berichtet, dass sie auf dem Bildschirm nicht sichtbar wird.
 - Bewegungsplätze aus `CUSTOMMOTION.TXT`/`Models.tmp` (z. B. `KROMBACHER.GRN` 169/170) werden nicht ausgewertet.

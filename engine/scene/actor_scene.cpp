@@ -1,6 +1,8 @@
 #include "scene/actor_scene.h"
 
+#include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <set>
 #include <string>
 
@@ -141,27 +143,104 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
     return o;
 }
 
-// Kampfbewegung statt Stehen, Gehen, Laufen (game/combat.h FightPose, docs/module-combat.md).
-void apply_fight_pose(ActorModels& models, ActorModel& am, const game::FightPose& fp, Placement& p) {
+// Dauer des Überblendens nach den Aufrufern des Clip-Spielers (docs/module-model.md "Überblenden").
+constexpr double kFadeStand = 0.15;   // Stehen (0x4F717C, 0x5453F6)
+constexpr double kFadeMove = 0.125;   // Gehen und Laufen (0x4F552F)
+constexpr double kFadeStrike = 0.25;  // Angriff und was auf ihn folgt (OpenSacred fight.md); Tod: angenommen
+// Trefferbewegung (0x593770): über der laufenden Bewegung mit dem Gewicht w + (1 - w) * e / 10, e Sekunden seit
+// Beginn, bei Tempo 3 (FightPose::time zählt in der Bewegung).
+constexpr float kHitWeight = 0.25f, kHitWeightHero = 0.1f;
+constexpr float kHitRise = 10.0f, kHitRate = 3.0f;
+
+// Stehen, Gehen oder Laufen stehen schon in p; hier kommt die Kampfbewegung darüber (game/combat.h FightPose,
+// docs/module-combat.md) und das Überblenden vom Bild davor. fade nullptr: ohne Überblenden.
+void animate(ActorModels& models, ActorModel& am, const game::FightPose& fp, bool hero, bool moving, double move_length,
+             MotionFade* fade, double now, Placement& p) {
     using A = game::FightPose::Action;
-    if (fp.action == A::None) return;
-    game::FightMotion kind = game::FightMotion::Stance;
-    if (fp.action == A::Attack)
-        kind = game::FightMotion::Attack;
-    else if (fp.action == A::Hit)
-        kind = game::FightMotion::Hit;
-    else if (fp.action == A::Dying || fp.action == A::Dead)
-        kind = game::FightMotion::Death;
-    else if (fp.action == A::Art)
-        kind = fp.variant ? game::FightMotion::Slot : game::FightMotion::Attack;
-    std::shared_ptr<const GrnFile> m = models.fight_motion(am, kind, fp.weapon_class, fp.variant);
-    if (!m) return;
-    p.motion = m;
-    p.t = float(fp.time);
-    p.from.reset();
+    bool loops = true;
+    double length = moving ? move_length : kFadeStand;
+    if (fade && !moving && fade->playing_once()) length = kFadeStrike;
+    if (fp.action != A::None) {
+        game::FightMotion kind = game::FightMotion::Stance;
+        if (fp.action == A::Attack)
+            kind = game::FightMotion::Attack;
+        else if (fp.action == A::Hit)
+            kind = game::FightMotion::Hit;
+        else if (fp.action == A::Dying || fp.action == A::Dead)
+            kind = game::FightMotion::Death;
+        else if (fp.action == A::Art)
+            kind = fp.variant ? game::FightMotion::Slot : game::FightMotion::Attack;
+        std::shared_ptr<const GrnFile> m = models.fight_motion(am, kind, fp.weapon_class, fp.variant);
+        if (m) {
+            if (fp.action == A::Hit && fade) {
+                const MotionFade::Clip under = fade->advance(now);
+                if (under.motion) {
+                    const float w = hero ? kHitWeightHero : kHitWeight;
+                    p.from = under.motion;
+                    p.from_t = under.t;
+                    p.motion = m;
+                    p.t = float(fp.time);
+                    p.weight = (std::min)(1.0f, w + (1.0f - w) * float(fp.time) / kHitRate / kHitRise);
+                    return;
+                }
+            }
+            p.motion = m;
+            p.t = float(fp.time);
+            loops = fp.action == A::Stance;
+            if (!loops) length = kFadeStrike;
+        }
+    }
+    if (!fade || !p.motion) return;
+    const MotionFade::Mix mix = fade->play({p.motion, p.t, loops}, now, length);
+    if (!mix.from.motion) return;
+    p.from = mix.from.motion;
+    p.from_t = mix.from.t;
+    p.weight = mix.weight;
+}
+
+// Zeit in der Bewegung: eine einmalige bleibt am Ende stehen.
+float clip_time_at(const MotionFade::Clip& c, double t) {
+    if (c.loops || !c.motion) return float(t);
+    return float((std::max)(0.0, (std::min)(t, double(c.motion->animation.duration) - 0.005)));
 }
 
 }  // namespace
+
+MotionFade::Mix MotionFade::play(const Clip& c, double now, double length) {
+    if (cur_.motion && (now < seen_ || now - seen_ > 0.5)) *this = MotionFade();
+    if (cur_.motion && (c.motion != cur_.motion || (!c.loops && c.t < cur_.t - 0.05f))) {
+        old_ = cur_;
+        old_.t = clip_time_at(cur_, cur_.t + (now - seen_) * rate_);
+        old_rate_ = rate_;
+        rate_ = 1;
+        start_ = now;
+        length_ = length;
+    } else if (cur_.motion && now > seen_) {
+        const float rate = float((c.t - cur_.t) / (now - seen_));
+        if (rate > 0 && rate < 8) rate_ = rate;
+    }
+    cur_ = c;
+    seen_ = now;
+    Mix m;
+    if (!old_.motion) return m;
+    const double e = now - start_;
+    if (e >= length_) {
+        old_ = Clip();
+        return m;
+    }
+    m.from = old_;
+    m.from.t = clip_time_at(old_, old_.t + e * old_rate_);
+    m.weight = float(e / length_);
+    return m;
+}
+
+MotionFade::Clip MotionFade::advance(double now) {
+    if (cur_.motion && now > seen_) {
+        cur_.t = clip_time_at(cur_, cur_.t + (now - seen_) * rate_);
+        seen_ = now;
+    }
+    return cur_;
+}
 
 ActorScene::ActorScene(game::GameSession& session, ActorModels& models, TextureLookup& lookup, TexturePages& pages)
     : s_(session), models_(models), lookup_(lookup), pages_(pages) {}
@@ -221,12 +300,10 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             const int wc = s_.has_combat() ? s_.combat().hero_pose().weapon_class : 0;
             p.motion = models_.gait_motion(*p.am, h.anim, wc);
             p.t = float(h.clip_time);
-            if (h.fade_left > 0) {
-                p.from = models_.gait_motion(*p.am, h.fade, wc);
-                p.from_t = float(h.fade_time);
-                p.weight = float(h.blend_weight());
-            }
-            if (s_.has_combat()) apply_fight_pose(models_, *p.am, s_.combat().hero_pose(), p);
+            const game::FightPose pose = s_.has_combat() ? s_.combat().hero_pose() : game::FightPose();
+            // Die Dauer beim Loslaufen hängt am Tempo des Helden (game::Hero::fade_len).
+            animate(models_, *p.am, pose, true, h.anim != game::Gait::Stand, h.fade_left > 0 ? h.fade_len : kFadeMove,
+                    blend_motions ? &hero_fade_ : nullptr, s_.time(), p);
             const game::ActorType& ht = s_.types().get(int32_t(s_.hero_setup().hero_class));
             p.texture = tex_of(ht);
             p.shadow = creature_shadow(ht, h.floor);
@@ -269,7 +346,9 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.height = terrain.stand_height(c.x, c.y, c.floor);
             game::grid_dir_to_model(c.dir_x, c.dir_y, p.a, p.b);
             p.t = float(c.clip_time + (c.stride == game::Stride::Stand ? c.clip_phase : 0.0));
-            if (s_.has_combat()) apply_fight_pose(models_, am, s_.combat().pose(c.id), p);
+            const game::FightPose pose = s_.has_combat() ? s_.combat().pose(c.id) : game::FightPose();
+            animate(models_, am, pose, false, c.stride != game::Stride::Stand, kFadeMove,
+                    blend_motions ? &fades_[c.id] : nullptr, s_.time(), p);
             // PlayAnim der Skripte geht vor, auch vor dem Liegen eines Toten.
             if (c.scripted_clip)
                 if (const std::shared_ptr<const GrnFile> m = models_.slot_motion(am, c.scripted_clip)) {
@@ -279,12 +358,8 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
                 }
             // Außer dem Helden: seine Begleiter und wer kämpft (0x631485 bis 0x6315EA). Der Fall "feindlich mit
             // Fernwaffe, ohne schon zu kämpfen" fehlt.
-            if (s_.has_combat()) {
-                using A = game::FightPose::Action;
-                const A a = s_.combat().pose(c.id).action;
-                p.fades = a == A::Stance || a == A::Attack || a == A::Hit;
-            }
-            if (c.follows()) p.fades = true;
+            using A = game::FightPose::Action;
+            p.fades = c.follows() || pose.action == A::Stance || pose.action == A::Attack || pose.action == A::Hit;
             if (!c.equipment.empty()) {
                 const std::vector<OutfitPiece> held = weapons_of(c);
                 if (!held.empty())
@@ -303,6 +378,10 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             ++stats_.creatures;
         }
     }
+
+    // Stände längst nicht mehr gezeichneter Kreaturen vergessen.
+    for (auto it = fades_.begin(); it != fades_.end();)
+        it = s_.time() - it->second.seen() > 2.0 ? fades_.erase(it) : std::next(it);
 
     if (draw_objects) {
         for (const game::WorldObject& ob : s_.population().objects()) {
