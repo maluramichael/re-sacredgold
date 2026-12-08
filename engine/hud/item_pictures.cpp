@@ -45,6 +45,13 @@ Rot preview_rotation(float a, float b, float c) {
     return mul(rz, mul(ry, rx));
 }
 
+// Die Textur des Typs (Items.pak +0x08) ersetzt die des Modells in jedem Durchgang; nur ohne sie bleibt die des
+// Modells (0x40F0A7 bis 0x40F0FA über 0x4262B0).
+const Image* type_texture(TextureLookup& textures, const GameData& gd, uint32_t type) {
+    const uint32_t t = gd.items[type].texture();
+    return t ? textures.get_by_index(t) : nullptr;
+}
+
 }  // namespace
 
 ItemPictures::ItemPictures(const ModelPak& models, TextureLookup& textures, const GameData& gd)
@@ -62,6 +69,7 @@ bool ItemPictures::render(uint32_t type, int width, int height, Image& out) cons
         const std::vector<uint8_t> data = models_.read_grn(uint32_t(entry));
         if (data.empty()) return false;
         ModelInstance inst(parse_grn(ByteView(data.data(), data.size())), e.scale[0]);
+        inst.set_texture_override(type_texture(textures_, gd_, type));
         inst.update(0);
         Vec3 mn, mx;
         if (!inst.posed_bounds(&mn, &mx)) {
@@ -119,6 +127,7 @@ bool ItemPictures::render_slot(uint32_t type, float px_per_unit, Image& out) con
         const std::vector<uint8_t> data = models_.read_grn(uint32_t(entry));
         if (data.empty()) return false;
         ModelInstance inst(parse_grn(ByteView(data.data(), data.size())), e.scale[0]);
+        inst.set_texture_override(type_texture(textures_, gd_, type));
         inst.update(0);
         const WeaponRecord* w = gd_.weapons.find(type);
         // 0x434270: Maßstab +0x00, Drehungen, Verschiebung +0x10 (x) und +0x18 (z); Maßstab 0 lässt das Modell, wie es

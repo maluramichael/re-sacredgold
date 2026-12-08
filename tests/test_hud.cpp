@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <memory>
 #include <string>
 
@@ -489,6 +490,25 @@ SACRED_TEST_DATA(hud_item_pictures) {
         if (ok && dump) write_file(std::string(dump) + "/item_" + std::to_string(type) + ".png", encode_png(img));
     }
     check(good == 5, fmt("5 Gegenstände als Bild aus ihrem Modell, sichtbar und nicht schwarz (%g)", good));
+
+    // Das Bild nimmt die Textur des Typs (0x40F0A7): zwei Typen mit demselben Modell und anderer Textur sehen
+    // verschieden aus. Ohne sie blieben Waren weiß, deren Modell einen fehlenden Texturnamen nennt (Karte 3682).
+    std::map<std::string, uint32_t> first;
+    int pairs = 0, different = 0;
+    for (uint32_t type = 1; type < g.items.size() && pairs < 8; ++type) {
+        if (!g.weapons.find(type) || !g.items[type].texture()) continue;
+        const std::string name = g.items[type].name();
+        if (name.empty() || models.find(name) < 0) continue;
+        const auto it = first.emplace(name, type).first;
+        if (g.items[it->second].texture() == g.items[type].texture()) continue;
+        Image a, b;
+        if (!pics.render(it->second, 64, 128, a) || !pics.render(type, 64, 128, b)) continue;
+        ++pairs;
+        if (a.pixels != b.pixels) ++different;
+        if (dump) write_file(std::string(dump) + "/skin_" + std::to_string(type) + ".png", encode_png(b));
+        first.erase(it);
+    }
+    check(pairs > 0 && different == pairs, fmt("Paare mit anderer Textur sehen verschieden aus (%g)", different));
 }
 
 // Alle Stücke der Bildtabelle liegen in ihrem Atlas (256 x 256) und die Atlanten stehen in texture.pak.
