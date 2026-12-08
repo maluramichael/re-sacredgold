@@ -388,3 +388,93 @@ SACRED_TEST_DATA(game_motion_blend) {
     check(snapped > 5.0f && blended < snapped * 0.6f,
           fmt("Loslaufen: größter Sprung eines Knochens je Bild %.1f ohne und %.1f mit Überblenden", snapped, blended));
 }
+
+// Innenräume mit mehreren Stockwerken (OpenSacred docs/re/drawing.md "Buildings: masks and layers"): Teile und
+// Objekte nach dem Gebäudezustand, Treppen, Standhöhen.
+SACRED_TEST_DATA(game_floors) {
+    Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    game::GameSession s(vfs, cfg);
+    s.load_all();
+    game::Terrain& t = s.terrain();
+    game::Game& g = s.game();
+    ModelPak models(vfs.require("PAK/models.pak"));
+    scene::ActorModels cache(models);
+    cache.set_load_per_frame(1000);
+    WorldData world(vfs);
+    SoftRenderer soft(640, 480);
+    scene::TexturePages pages(soft, world.textures, 512);
+    TextureLookup lookup;
+    lookup.add_archive(&world.textures);
+    scene::ActorScene actors(s, cache, lookup, pages);
+    game::SectorStore store(vfs);
+    scene::WorldScene sc(soft, world, store, pages, nullptr);
+    sc.prefetch_margin = 0;
+    sc.building_state = [&g](uint32_t bi) { return g.building_state(bi); };
+    const char* shots = std::getenv("SACRED_TEST_SHOTS");
+    // Bild um den Helden; name: zum Ablegen.
+    auto render = [&](const char* name) {
+        const game::Hero& h = g.hero();
+        game::View v;
+        v.width = 640;
+        v.height = 480;
+        v.cam_x = game::units_to_px_x(h.x, h.y);
+        v.cam_y = game::units_to_px_y(h.x, h.y) - g.hero_height() * game::kModelPixels * game::kViewCos - 40;
+        std::vector<scene::SceneObject> objs;
+        actors.collect(v, 1.0, objs);
+        Image img;
+        soft.begin_frame(0xff000000u);
+        sc.render(v, 0.0, objs);
+        soft.end_frame(&img);
+        if (shots && name) save_bmp(path_join(shots, name), img);
+        return img;
+    };
+    auto share_differing = [](const Image& a, const Image& b) {
+        size_t n = 0;
+        for (size_t i = 0; i < a.pixels.size(); ++i) n += a.pixels[i] != b.pixels[i] ? 1 : 0;
+        return double(n) / double(a.pixels.size());
+    };
+    auto walk = [&](const game::CellPos& to) {
+        g.walk_to_cell(to);
+        for (int i = 0; i < 900; ++i) g.update(1.0 / 60.0);
+    };
+
+    // Haus mit zwei Stockwerken bei 3334,2530: die Treppe führt hinauf und hinunter.
+    const game::BuildingRef house = t.building(3334, 2530);
+    check(house.valid && t.floor_count(house) == 2, "Haus bei 3334,2530 mit zwei Stockwerken");
+    g.place_hero(game::CellPos{3334, 2533, 1});
+    check(g.building_state(house.index) == 2, "im Erdgeschoss: Zustand 2");
+    const Image below = render("floors-house-1.bmp");
+    walk(game::CellPos{3334, 2526, 2});
+    check(g.hero().floor == 2 && g.building_state(house.index) == 4,
+          fmt("Treppe hinauf: Ebene %d, Zustand %u", g.hero().floor, g.building_state(house.index)));
+    const Image above = render("floors-house-2.bmp");
+    check(share_differing(below, above) > 0.5,
+          fmt("Obergeschoss zeigt andere Teile (%.0f %% der Pixel anders)", share_differing(below, above) * 100));
+    // Objekte des Obergeschosses nur, wenn der Zustand es zeigt (gleiche Kamera).
+    const int shown_upstairs = actors.stats().objects;
+    g.set_building_state(house.index, 1);
+    const Image outside = render("floors-house-outside.bmp");
+    const int shown_outside = actors.stats().objects;
+    g.set_building_state(house.index, 4);
+    check(shown_upstairs > shown_outside && share_differing(above, outside) > 0.3,
+          fmt("Zustand 1: Dach und Hülle, %d statt %d Objekte", shown_outside, shown_upstairs));
+    walk(game::CellPos{3334, 2533, 1});
+    check(g.hero().floor == 1 && g.building_state(house.index) == 2,
+          fmt("Treppe hinunter: Ebene %d, Zustand %u", g.hero().floor, g.building_state(house.index)));
+
+    // Turm mit drei Stockwerken: Standhöhen aus Static.PAK +0x33 mal 28.
+    const game::BuildingRef tower = t.building(3342, 2507);
+    check(tower.valid && t.floor_count(tower) == 3, "Gebäude bei 3342,2507 mit drei Stockwerken");
+    g.place_hero(game::CellPos{3342, 2507, 2});
+    check(g.building_state(house.index) == 1, "versetzt: das verlassene Haus ist wieder zu (Zustand 1)");
+    const double second = g.hero_height();
+    check(g.building_state(tower.index) == 4, "zweites Stockwerk: Zustand 4");
+    const Image two = render("floors-tower-2.bmp");
+    g.place_hero(game::CellPos{3347, 2515, 3});
+    check(g.building_state(tower.index) == 8 && std::fabs(g.hero_height() - second - 224.0) < 30,
+          fmt("drittes Stockwerk: Zustand %u, Höhe %.0f über %.0f im zweiten", g.building_state(tower.index),
+              g.hero_height(), second));
+    const Image three = render("floors-tower-3.bmp");
+    check(share_differing(two, three) > 0.3, "zweites und drittes Stockwerk sehen verschieden aus");
+}

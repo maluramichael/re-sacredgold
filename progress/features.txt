@@ -39,7 +39,7 @@ Graphics | Day and night | game_daylight
 Graphics | Light sources and dungeon darkness | -
 Graphics | Weather | -
 Graphics | Spell and particle effects | -
-Graphics | Interiors with several floors | -
+Graphics | Interiors with several floors | game_walk,game_floors
 Graphics | Weapons and armour drawn on the hero | outfit_rules,outfit_hero_world
 Graphics | Blend between animations | game_motion_fade,game_motion_blend
 

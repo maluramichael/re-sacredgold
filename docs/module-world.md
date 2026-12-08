@@ -159,6 +159,19 @@ Eigene Festlegungen und Lücken: der Punkt liegt 60,8 Pixel über den Füßen, d
 
 Test `sacred_test <spiel> game_tree`: Alphawerte wie am laufenden Original abgelesen, Held hinter Fichten bei 3470,2790 ohne Durchsicht zu 19 %, mit ihr zu 99 % sichtbar. Zum Ansehen: `pwsh -File tools/try.ps1 baeume`.
 
+## Innenräume und Stockwerke (08.12.2026, Karte 3714)
+
+Im Spiel (`scene::WorldScene`, `scene::ActorScene`, `game::Terrain`); `world::WorldRenderer` bleibt beim Zustand 1.
+
+- Der Zustand eines Gebäudes ist ein Bit: 1 draußen mit Dach und Hülle, `1 << n` auf Stockwerk n. Teile mit passender Maske werden gezeichnet (`building_admits`), Objekte und Kreaturen eines Stockwerks nur, wenn der Zustand es zeigt oder das Gebäude offen ist (Flag `0x400`), die der Ebene 0 immer (OpenSacred `docs/re/drawing.md` "Buildings: masks and layers").
+- Eingang, Ausgang und Treppen wechseln Ebene und Zustand (Zellen mit den Halbbytes 9, 10 und 5 bis 8).
+- Ab dem zweiten Stockwerk steht eine Figur um `Static.PAK +0x33` des Stockwerks mal 28 Einheiten höher.
+- Wird der Held versetzt (Teleport), bekommt das verlassene Gebäude den Zustand 1 zurück (angenommen, im Original nicht gelesen).
+
+Offen: die Tiefe der Bodensprites oberer Stockwerke (Typbit `0x200`, 220 Objekte in der Welt), durch die das Original verdeckt, was unter ihnen steht; hier sieht man dort Figuren der Ebene 0 durch den Boden.
+
+Test `sacred_test <spiel> game_floors`: Haus bei 3334,2530 (Treppe hinauf und hinunter, Objekte nur im gezeigten Stockwerk), Turm bei 3342,2507 mit drei Stockwerken (Höhen 224 und 448).
+
 ## Prüfansicht
 
 `sacred.exe -preview world [-sector X,Y] [-cell x,y] [-zoom z]`. Ohne Angabe steht die Kamera bei Zelle 3237,2520 vor der Kapelle des Klosters im Startsektor 50,39, dem Start des Seraphim (docs/re/drawing.md "An object's layer": die Stufen der Kapelle bei 3237,2522, der Novize der ersten Quest dort). Pfeiltasten oder WASD scrollen (Umschalt schneller), Bild auf/ab zoomt (0,1 bis 2), F1 bis F4 schalten Bodenauflagen, Statics, Schatten und Flüssigkeiten. Der Fenstertitel zeigt Sektor, Zelle, Zoom und Zähler.
@@ -189,7 +202,7 @@ Bilder unter dem Bilderordner, aufgenommen mit `-shot <datei.bmp> -shot-at 3`, m
 
 - Nacht und Licht: Schattenalpha `255 - N` und Lichtradien der Typen mit 0x20000 (docs/re/daynight.md) fehlen. `WorldRenderer` zeichnet Tag; die Weltfarbe der Nacht legt die Sitzung über das Bild (`module-game.md` "Tag und Nacht").
 - Zweite Lage der klaren Wasser (`DETAILLEVEL` 2), Übergänge des Bodens (`0x62D3C0` laut docs/re/drawing.md) über die Auflagen hinaus sind nicht untersucht.
-- Gebäudezustände ≠ 1 (Innenräume, Stockwerke, offene Gebäude mit Flag 0x400) und Tiefe der oberen Stockwerke (Typbit 0x200, `+0x33`) brauchen Meilenstein 6 (Held im Haus).
+- `WorldRenderer` kennt nur den Gebäudezustand 1; Innenräume zeigt das Spiel (oben "Innenräume und Stockwerke"). Die Tiefe der oberen Stockwerke (Typbit 0x200, `+0x33`) fehlt.
 - Bewegliche Objekte, Figuren und Skriptobjekte (Türen sind Skriptobjekte, docs/02 §5.7) kommen mit den Modellen (Meilenstein 4) und Skripten.
 - Die 27 Gebäudezellen ohne Gebäude im Anker und die 372 Sprites, deren `dx, dy` nicht zur kleinsten Stückecke passt, sind nicht erklärt.
 - Leistung: 0,06 s je Bild in 720p reicht für die Prüfansicht; flüssig wird es mit dem D3D9-Renderer (Meilenstein 3).

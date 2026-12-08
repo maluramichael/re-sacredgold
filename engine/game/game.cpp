@@ -9,6 +9,9 @@
 namespace sacred::game {
 
 void Game::place_hero(const CellPos& c) {
+    // Wer versetzt wird, verlässt sein Gebäude: es zeigt wieder die Hülle mit Dach (angenommen; im Original setzt der
+    // Ausgang den Zustand 1, was ein Teleport tut, ist nicht gelesen).
+    if (hero_.floor > 0 && hero_.building) states_[hero_.building] = 1;
     hero_ = Hero{};
     hero_.x = cell_center_units(c.x);
     hero_.y = cell_center_units(c.y);
