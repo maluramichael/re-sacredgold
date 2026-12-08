@@ -1,0 +1,13 @@
+# Quest 51: zum Wächter an der Brücke vor dem Lindwurmpass; er öffnet den Pass und greift mit seinen Männern an
+# (docs/loesungsweg.md 21). Unverwundbarkeit wie zuvor (gezählt).
+step S11
+limit 2400
+expect quest 51 open
+protect on
+march res:18200 6
+shot 31-brueckenwaechter
+talk res:18200
+close                  # sein Knopf: extquest51
+march res:18203 6      # der sterbende Soldat auf dem Schlachtfeld dahinter
+shot 32-schlachtfeld
+protect off
