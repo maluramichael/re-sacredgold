@@ -27,6 +27,7 @@
 #include "interact/chest_fill.h"
 #include "interact/portals.h"
 #include "interact/quests.h"
+#include "interact/smith.h"
 #include "interact/trade.h"
 #include "interact/triggers.h"
 
@@ -165,6 +166,17 @@ public:
     const TradeState& trade() const { return trade_; }
     const rules::LootTables& loot_tables() { return loot(); }
 
+    // ---- Schmied (interact/smith.cpp) ----
+    bool is_smith(const game::Creature& c) const;
+    bool smithing() const { return smith_.open; }
+    // Der Zwerg als sein eigener Schmied (Knopf im Ausrüstungsfenster).
+    bool open_own_smithy();
+    // Fenster zu: Werkbank zurück in den Rucksack, der Rest auf den Boden.
+    void end_smith();
+    void drop_smith_items(const std::vector<game::InventoryItem>& items);
+    SmithState& smith() { return smith_; }
+    const SmithState& smith() const { return smith_; }
+
     // ---- Zustand für Darstellung und Tests ----
     const DialogWindow& window() const { return window_; }
     bool window_open() const { return window_.open; }
@@ -282,6 +294,8 @@ private:
     bool open_trade(uint32_t creature);
     // Schließt den Handel, wenn der Händler fort ist oder ein Dialogfenster kam.
     void check_trade();
+    bool open_smith(uint32_t creature);
+    void check_smith();
     void fire_box(const TriggerBox& b);
     void act(ActionKind k, uint32_t target);
     bool open_container(game::WorldObject& o);
@@ -318,6 +332,7 @@ private:
     ItemBag bag_;
     ItemSink* sink_ = &bag_;
     std::unique_ptr<rules::LootTables> loot_;
+    SmithState smith_;
     TradeState trade_;
 
     // Dialog

@@ -21,3 +21,4 @@ blenden|Überblenden zwischen Stehen, Laufen, Schlag und Treffer im Goblinlager|
 stockwerke|Haus mit Treppe: auf die Stufen klicken, oben Betten und Truhe|-tp 3334,2533,1|
 regionen|Quest 301: Bauer und Tochter mit ihren Kühen stehen jetzt da (Region3Init)|-tp 2665,3222|
 sets|Drei Teile eines Sets am Helden (Tooltips zeigen Teile und Boni) und zwei Runen im Rucksack: rechte Taste liest sie|-tp 3237,2527 -wear 4088,4077,4090,5570,5569|+900:key i
+schmied|Schmied anklicken, Rüstung ins Raster, runder Knopf oder Ring in einen Sockel, Hammer|-tp 3255,2869 -gold 100000 -wear 3081,4864|

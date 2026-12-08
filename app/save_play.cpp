@@ -12,6 +12,7 @@
 #include "game/original_load.h"
 #include "game/savegame.h"
 #include "interact/interact_save.h"
+#include "interact/interaction.h"
 #include "interact/original_world.h"
 
 namespace sacred {
@@ -75,7 +76,7 @@ std::vector<SaveInfo> SavePlay::list(const Frontend& fe) const {
     return out;
 }
 
-void SavePlay::save(int slot, const std::string& name, const game::GameSession* s, const interact::Interaction* in) {
+void SavePlay::save(int slot, const std::string& name, const game::GameSession* s, interact::Interaction* in) {
     if (!s || !in || !s->loaded()) {
         log_line("Spielstand: keine laufende Sitzung");
         return;
@@ -90,6 +91,7 @@ void SavePlay::save(int slot, const std::string& name, const game::GameSession* 
     d.name = name;  // leer erlaubt: ein neuer Spielstand ohne getippten Namen
     d.time = int64_t(std::time(nullptr));
     d.picture = picture_.image();
+    in->end_smith();  // Gegenstände auf der Werkbank des Schmieds zurück in den Rucksack
     d.state = interact::save_game(*s, *in);
     const bool ok = store_.write(d);
     log_line("Spielstand: Platz %d \"%s\" %s (%zu Byte)", slot, d.name.c_str(),

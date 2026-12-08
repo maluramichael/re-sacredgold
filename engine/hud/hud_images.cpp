@@ -43,6 +43,30 @@ const HudPiece kPieces[] = {
     {132, "GUI_main_01.TGA", 222, 151, 255, 183},  // Schließen (Statistik)
     {108, "GUI_main_01.TGA", 0, 126, 94, 168},     // Reiter
     {57, "GUI_main_02.TGA", 218, 0, 255, 36},      // Ecke des Händlerfensters
+    // Schmiedefenster (0x6A4F30) und Knopf des Zwergs (0x6BAC80)
+    {14, "GUI_main_03.TGA", 192, 0, 223, 4},
+    {56, "GUI_main_02.TGA", 218, 37, 255, 73},
+    {169, "GUI_main_05.TGA", 0, 0, 95, 159},
+    {249, "GUI_main_10.TGA", 60, 190, 120, 249},
+    {250, "GUI_main_10.TGA", 124, 190, 184, 249},
+    {251, "GUI_main_10.TGA", 222, 1, 234, 21},
+    {256, "GUI_main_11.TGA", 0, 0, 60, 59},
+    {258, "GUI_main_11.TGA", 122, 0, 182, 59},
+    {259, "GUI_main_11.TGA", 0, 120, 60, 179},
+    {260, "GUI_main_11.TGA", 61, 120, 121, 179},
+    {261, "GUI_main_11.TGA", 122, 120, 182, 179},
+    {1606, "GUI_main_11.TGA", 183, 120, 243, 179},
+    {1607, "GUI_main_11.TGA", 224, 191, 255, 221},
+    {1608, "GUI_main_11.TGA", 224, 224, 255, 255},
+    {1609, "GUI_main_11.TGA", 191, 74, 222, 105},
+    {839, "GUI_portraitX03.TGA", 0, 0, 95, 127},  // Bildnisse der Schmiede
+    {896, "GUI_portraitX17.TGA", 96, 0, 191, 127},
+    {1058, "GUI_portraitX57.TGA", 96, 128, 191, 255},
+    {1120, "GUI_portraitX73.TGA", 96, 0, 191, 127},
+    {1656, "GUI_portrait_UW_X10.TGA", 0, 128, 95, 255},
+    {1672, "GUI_portrait_UW_X14.TGA", 0, 128, 95, 255},
+    {1683, "GUI_portrait_UW_X17.TGA", 96, 0, 191, 127},
+    {1739, "GUI_portrait_UW_X31.TGA", 96, 0, 191, 127},
     // Bildnisse der Händler (96 x 128) und das Ersatzbild 900
     {838, "GUI_portraitX02.TGA", 96, 128, 191, 255},
     {900, "GUI_portraitX18.TGA", 96, 0, 191, 127},

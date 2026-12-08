@@ -360,6 +360,7 @@ void InteractionSaver::reset(Interaction& in) {
     in.info_.clear();
     in.paused_ = false;
     in.trade_ = TradeState();
+    in.smith_ = SmithState();  // die Werkbank gehört zum verworfenen Stand
 }
 
 void drop_pending(Interaction& in) {

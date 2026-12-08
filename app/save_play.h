@@ -34,7 +34,7 @@ public:
     SavePicture& picture() { return picture_; }
     // slot -1: erster freier Platz. Ohne geladene Sitzung passiert nichts. Stände des Originals werden nie
     // geschrieben oder gelöscht.
-    void save(int slot, const std::string& name, const game::GameSession* s, const interact::Interaction* in);
+    void save(int slot, const std::string& name, const game::GameSession* s, interact::Interaction* in);
     void erase(int slot);
     // Liest den Spielstand und merkt ihn zum Zurückspielen; hero bekommt die Wahl, mit der die Sitzung zu laden ist.
     bool begin_load(int slot, game::HeroChoice* hero);

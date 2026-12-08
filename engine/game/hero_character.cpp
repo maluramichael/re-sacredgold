@@ -7,6 +7,7 @@
 #include "gamedata/gamedata.h"
 #include "rules/loot.h"
 #include "rules/runes.h"
+#include "rules/smith.h"
 
 namespace sacred::game {
 
@@ -110,6 +111,14 @@ rules::HeroInput hero_input_with_hands(const rules::CharacterSheet& sheet, const
 
 void HeroCharacter::recompute() {
     sheet_.equipped = inv_.worn_values();
+    // Die Teile in den Sockeln zählen nur mit ihren Bonusplätzen: Schaden, Widerstände, A und D stecken schon im Wert
+    // des Gegenstands (0x579DFF, 0x57A19C, docs/module-smith.md).
+    for (uint32_t id : inv_.worn()) {
+        const InventoryItem* it = inv_.item(id);
+        if (!it) continue;
+        for (size_t i = 0; i < it->socketed.size() && i < 8; ++i)
+            if (it->values.sockets[i]) sheet_.equipped.push_back(rules::bonuses_only(it->socketed[i]));
+    }
     sheet_.equipment_types = inv_.worn_types();
     sheet_.gold = inv_.gold();
     const rules::Balance b(gd_.balance);

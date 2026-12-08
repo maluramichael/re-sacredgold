@@ -118,6 +118,8 @@ public:
     uint32_t add_equipped(InventoryItem it, int slot);
     // Nimmt den Gegenstand ganz heraus (wo immer er ist); false, wenn es ihn nicht gibt.
     bool remove(uint32_t id, InventoryItem* out = nullptr);
+    // Gegenstand von außen an den Zeiger (aus dem Raster oder einem Sockel des Schmieds); 0, wenn er schon voll ist.
+    uint32_t hold_item(InventoryItem it);
 
     // ---- Spielstand ----
     InventorySnapshot snapshot() const;

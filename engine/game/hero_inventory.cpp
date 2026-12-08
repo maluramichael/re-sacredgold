@@ -153,6 +153,15 @@ bool HeroInventory::remove(uint32_t id, InventoryItem* out) {
     return true;
 }
 
+uint32_t HeroInventory::hold_item(InventoryItem it) {
+    if (held_) return 0;
+    if (it.id == 0 || items_.count(it.id)) it.id = new_id();
+    held_ = it.id;
+    items_[held_] = std::move(it);
+    touch();
+    return held_;
+}
+
 InventorySnapshot HeroInventory::snapshot() const {
     InventorySnapshot s;
     s.gold = gold_;

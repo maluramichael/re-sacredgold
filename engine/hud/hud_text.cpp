@@ -10,6 +10,7 @@
 #include "rules/balance.h"
 #include "rules/character.h"
 #include "rules/item_sets.h"
+#include "rules/smith.h"
 
 namespace sacred::hud {
 namespace {
@@ -64,7 +65,7 @@ uint32_t item_name_color(const game::InventoryItem& it, bool set_piece) {
 uint32_t item_shown_price(const GameData& gd, const game::InventoryItem& it, int charisma, int hero_level,
                           int trading_level) {
     const rules::Balance b(gd.balance);
-    const uint32_t base = rules::item_worth(b, it.values, it.category);
+    const uint32_t base = rules::trade_worth(b, it.values, it.category, it.socketed);
     return rules::sell_price(b, base, trading_level, charisma, hero_level);
 }
 

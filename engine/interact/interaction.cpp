@@ -259,8 +259,8 @@ bool Interaction::talk_now(uint32_t creature_id) {
     game::Creature* c = creature(creature_id);
     if (!c || window_.open) return false;
     const std::string d = talk_of(*c);
-    const bool trader = is_trader(*c);
-    if (d.empty() && !trader) return false;
+    const bool smith = is_smith(*c), trader = !smith && is_trader(*c);
+    if (d.empty() && !trader && !smith) return false;
     // Beide wenden sich einander zu (OpenSacred "The talk's start").
     const game::Hero& h = s_.game().hero();
     const double dx = c->x - h.x, dy = c->y - h.y, l = std::hypot(dx, dy);
@@ -268,6 +268,7 @@ bool Interaction::talk_now(uint32_t creature_id) {
         c->dir_x = -dx / l;
         c->dir_y = -dy / l;
     }
+    if (smith) return open_smith(creature_id);
     return trader ? open_trade(creature_id) : run_talk(creature_id, d);
 }
 
@@ -887,10 +888,11 @@ bool Interaction::click_creature(uint32_t id) {
     if (window_.open) return false;
     game::Creature* c = creature(id);
     if (!c) return false;
-    if (talk_of(*c).empty() && !is_trader(*c)) return false;
+    if (talk_of(*c).empty() && !is_trader(*c) && !is_smith(*c)) return false;
     close_portals();
     action_ = ActionKind::None;
     end_trade();
+    end_smith();
     if (hero_distance(c->x, c->y) <= kTalkStart) {
         s_.game().stop();
         return talk_now(id);
@@ -909,6 +911,7 @@ bool Interaction::click_object(uint32_t id) {
     close_portals();
     action_ = ActionKind::None;
     end_trade();
+    end_smith();
     const double ox = o->has_point ? o->px : o->x, oy = o->has_point ? o->py : o->y;
     const bool item = ground_item(id) != nullptr;
     const game::ActorType& t = s_.types().get(o->type);
@@ -956,6 +959,7 @@ bool Interaction::click_cell(const game::CellPos& c, const game::WayPoint* point
     close_portals();
     action_ = ActionKind::None;
     end_trade();
+    end_smith();
     // treppe.bin: ein Klick auf eine Zelle vor einer Treppe oder um den Auslöser eines Höhleneingangs schickt
     // den Helden auf die gespeicherte Zelle (0x617030, OpenSacred docs/re/movement.md "The cursor's point").
     game::CellPos goal = c;
@@ -1090,6 +1094,7 @@ void Interaction::update(double dt) {
         }
     }
     check_trade();
+    check_smith();
     show_count_notices();
     for (const game::GivenItem& g : s_.host().take_given_items()) receive(g);
     // Gold der Skripte (AddGold) an die Ablage.

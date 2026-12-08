@@ -52,7 +52,7 @@ Game | Creatures walk and idle | flow_scene_actors
 Game | Creature AI and attacks | combat_creature_attacks,combat_hero_death
 Game | NPC dialogs | interact_dialog
 Game | Traders | trade_script_marks,trade_merchants_and_stock,trade_buy_and_sell,trade_save_keeps_stock
-Game | Blacksmith | -
+Game | Blacksmith | smith_price_and_shares,smith_fill_and_empty,smith_upgrades_in_tables,smith_work_on_blade,smith_window_flow,smith_dwarf_own
 Game | Quest state (accepted quests, log, compass goal) | interact_dialog
 Game | Doors, chests and triggers | interact_chest,interact_door
 Game | Teleports into caves and dungeons | interact_cave

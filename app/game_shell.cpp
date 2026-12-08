@@ -48,6 +48,7 @@
 #include "hud/item_pictures.h"
 #include "hud/map_screens.h"
 #include "hud/quest_book.h"
+#include "hud/smith_window.h"
 #include "hud/trade_screen.h"
 #include "interact/interaction.h"
 #include "interact_view.h"
@@ -169,6 +170,7 @@ private:
     std::unique_ptr<hud::ItemPictures> item_pictures_;
     hud::Hud hud_;
     hud::TradeScreen trade_;  // Händlerfenster
+    hud::SmithWindow smith_;  // Schmiedefenster
     hud::QuestBookWindow book_;
     hud::MapScreens maps_;  // Weltkarte und Übersichtskarte
     bool prev_right_ = false, press_on_ui_ = false, game_cursor_ = false;
@@ -248,6 +250,7 @@ private:
     flow::ScriptFrame sf_;
     const char* start_tp_ = nullptr;    // -tp CX,CY[,E]: einmal nach dem ersten Laden
     const char* start_wear_ = nullptr;  // -wear TYP,TYP,...: einmal nach dem ersten Laden anlegen
+    bool gold_given_ = false;           // -gold N: einmal
     // Uhrzeit der neuen Uhr in Minuten. -daytime HH:MM verstellt nur, was zu sehen und zu hören ist (Leiste, Weltfarbe,
     // Musik), nicht die Spielzeit; für Bilder und zum Ausprobieren.
     int day_start_ = game::kNewClockMinutes;
@@ -364,6 +367,8 @@ void GameShell::open_frontend() {
     hud_.set_pictures(item_pictures_.get());
     trade_.window().set_images(hud_images_.get());
     trade_.window().set_pictures(item_pictures_.get());
+    smith_.set_images(hud_images_.get());
+    smith_.set_pictures(item_pictures_.get());
     book_.set_images(hud_images_.get());
     book_.set_pictures(item_pictures_.get());
     maps_.set_assets(hud_images_.get(), tex_.get());
@@ -779,6 +784,11 @@ void GameShell::frame_loading() {
 }
 
 void GameShell::apply_start_teleport() {
+    // -gold N: Gold zum Ausprobieren von Schmied und Pferdehändler, einmal und wie die Cheats nicht im Original-Modus.
+    if (!gold_given_ && !original_ && session_ && session_->has_character())
+        if (const char* g = arg_value("-gold"))
+            session_->character().inventory().add_gold(uint32_t((std::max)(0, std::atoi(g))));
+    gold_given_ = true;
     // -tp CX,CY[,E]: gleich an den Ort, an dem gearbeitet wird; nur beim Start, nicht bei späterem Laden.
     if (!start_tp_) return;
     game::CellPos c{0, 0, 0};
@@ -1012,10 +1022,16 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         mi.key_m = sf_.key_m || (manual && k_m);
         mi.overview_held = sf_.tab || (manual && (window_->key_down(VK_TAB) || window_->mouse_middle()));
         const bool map_blocked =
-            s.host().cinema() || (interact_ && (interact_->trading() || interact_->portal_menu().open));
+            s.host().cinema() ||
+            (interact_ && (interact_->trading() || interact_->smithing() || interact_->portal_menu().open));
         const hud::MapFrame wf = maps_.before_hud(*game_ui_, hi, mi, hud_, s, map_blocked);
         if (wf.opened) book_.hide();
+        hud::SmithFrame sm;
         if (interact_) {
+            sm = smith_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
+            for (uint32_t id : sm.sounds)
+                if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
+            if (!sm.message.empty()) log_line("Schmied: %s", sm.message.c_str());
             mf = trade_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
             for (uint32_t id : mf.sounds)
                 if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
@@ -1026,8 +1042,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         art_click = hi.right_pressed;
         hf = hud_.frame(*game_ui_, hi, s.character(), day_minutes);
-        hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui || wf.over_ui;
-        hf.click_used = hf.click_used || mf.click_used || bf.click_used || wf.click_used;
+        hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui || wf.over_ui || sm.over_ui;
+        hf.click_used = hf.click_used || mf.click_used || bf.click_used || wf.click_used || sm.click_used;
         hf.escape_used = hf.escape_used || mf.escape_used || bf.escape_used || wf.escape_used;
         if (!hf.message.empty()) log_line("Oberfläche: %s", hf.message.c_str());
         if (hf.open_options) flow_.escape();
@@ -1048,7 +1064,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             if (!press_on_ui_) click_at(in.mouse_x, in.mouse_y);
         } else if (left && !press_on_ui_ && game_time_ - press_time_ > 0.4 &&
                    !(interact_ && (interact_->pending() != interact::ActionKind::None || interact_->blocks_world() ||
-                                   interact_->trading()))) {
+                                   interact_->trading() || interact_->smithing()))) {
             reorder_ -= dt;
             if (reorder_ <= 0) {
                 reorder_ = 0.1;
@@ -1074,7 +1090,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (s.has_combat()) s.combat().set_held(left && attack_press_ && !press_on_ui_);
         // Rechte Taste: die gewählte Kampfkunst auf die Kreatur unter dem Zeiger und den Punkt (game/arts.h).
         if (art_click && s.has_combat() && !hf.over_ui && !hf.click_used && in.mouse_x >= 0 &&
-            !(interact_ && (interact_->blocks_world() || interact_->trading()))) {
+            !(interact_ && (interact_->blocks_world() || interact_->trading() || interact_->smithing()))) {
             const uint32_t foe = combat_view_.pick(s, actors_->hits(), view_, float(in.mouse_x), float(in.mouse_y));
             game::CellPos c;
             double x = g.hero().x, y = g.hero().y;
@@ -1220,8 +1236,10 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                 hud_.set_compass(0, 0);
             maps_.set_compass(hud_, s, interact_.get());
             if (interact_) trade_.window().draw(*game_ui_, s.character(), interact_->trade().stock);
+            if (interact_) smith_.draw(*game_ui_, *interact_, s.character());
             if (cinema_bars_ <= 0) hud_.draw(*game_ui_, s.character(), day_minutes);
             if (interact_) trade_.window().draw_overlay(*game_ui_, s.character(), interact_->trade().stock);
+            if (interact_ && cinema_bars_ <= 0) smith_.draw_overlay(*game_ui_, hud_, *interact_, s.character());
         }
         if (cinema_bars_ > 0) {
             const float w = float(r_->width()), h = cinema_bars_ * float(r_->height()) / 768.0f;
@@ -1271,7 +1289,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (s.has_character()) {
             game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
             // Beim Verkaufsangebot ist der Zeiger leer, bis die Rückfrage beantwortet ist.
-            if (!maps_.draw_cursor(*game_ui_, in.mouse_x, in.mouse_y))
+            // Ein Upgrade des Schmieds zeigt er selbst am Zeiger.
+            if (!maps_.draw_cursor(*game_ui_, in.mouse_x, in.mouse_y) &&
+                !(interact_ && smith_.holding_upgrade(*interact_)))
                 hud_.draw_cursor(*game_ui_, trade_.window().offering() ? nullptr : &s.character(), in.mouse_x,
                                  in.mouse_y);
         }
@@ -1375,7 +1395,8 @@ bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
             if (t.compare(0, 4, "hud:") == 0) {
                 if (!session_ || !session_->loaded() || !session_->has_character()) return false;
                 const game::HeroCharacter& h = session_->character();
-                return book_.target(t.substr(4), us, x, y) || hud::MerchantWindow::target(t.substr(4), us, x, y) ||
+                return book_.target(t.substr(4), us, x, y) || hud::SmithWindow::target(t.substr(4), us, x, y) ||
+                       hud::MerchantWindow::target(t.substr(4), us, x, y) ||
                        hud::WorldMapWindow::target(t.substr(4), us, x, y) ||
                        hud::Hud::target(t.substr(4), us, h.hero_class(), h.level(), x, y);
             }

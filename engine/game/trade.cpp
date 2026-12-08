@@ -3,12 +3,13 @@
 #include "gamedata/gamedata.h"
 #include "rules/balance.h"
 #include "rules/item_rules.h"
+#include "rules/smith.h"
 
 namespace sacred::game {
 namespace {
 
 uint32_t worth(const HeroCharacter& hero, const InventoryItem& item) {
-    return rules::item_worth(rules::Balance(hero.data().balance), item.values, item.category);
+    return rules::trade_worth(rules::Balance(hero.data().balance), item.values, item.category, item.socketed);
 }
 
 }  // namespace
