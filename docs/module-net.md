@@ -208,7 +208,28 @@ Eingabefelder brauchten getippte Zeichen: `Window::take_typed` (WM_CHAR im ANSI-
 - Fremde Helden: Modell der Klasse aus `ActorModels`, Laufen bei Gangart 2 oder mehr als 40 Einheiten je Sekunde zwischen zwei Proben, Standhöhe ihrer Zelle auf ihrer Ebene, Richtung aus dem Winkel, in Liste 3 ihrer Zelle wie Kreaturen; im Stockwerk eines Gebäudes nur, wenn der eigene Held die Ebene sieht.
 - Namen über allen Helden (auch dem eigenen), die letzte Chatzeile 7 s über dem Kopf des Sprechers, unten links der Verlauf (20 s, mit Meldungen der Engine), oben links der Zustand (Sitzung, Spieler, Ping).
 - Chat: Enter öffnet die Eingabe ("Sagen:"), Enter sendet, Esc schließt; solange sie offen ist, gehören Tasten ihr (Esc öffnet dann nicht das Esc-Menü). Der Host reicht Chat weiter und begrenzt ihn auf eine Zeile je Sekunde (fünf auf einmal).
-- Kreaturen erzeugt jede Engine selbst (deterministisch aus den Skripten, gleicher Startwert); ihre KI läuft aber getrennt und weicht ab, sobald die Helden unterschiedlich stehen. Ein Spieler sieht also seine eigenen Kreaturen, nicht die des Hosts.
+- Feindliche Kreaturen gehören dem Host (nächster Abschnitt). Friedliche Figuren, Gegenstände, Dialoge und Quests erzeugt jede Engine weiter selbst.
+
+## Gemeinsame Kreaturen (eigene Festlegung)
+
+`engine/coop/net_world.h/.cpp` (`HostWorld`, `ClientWorld`), `engine/game/combat_remote.cpp`. Die Netzschicht reicht dafür nur Bytes durch (Typ 32 `App`, `NetHost::send_app`, `NetClient::send_app`); `kEngineNetVersion` ist 2.
+
+| Erstes Byte | Richtung | Art | Inhalt |
+|---|---|---|---|
+| 1 Reset | Host → Spieler | zuverlässig | alle Abbilder weg, der ganze Stand folgt |
+| 2 Spawn | Host → Spieler | zuverlässig | je Kreatur: Kennung beim Host, Typ, Ausrüstung, Name |
+| 3 Remove | Host → Spieler | zuverlässig | Kennungen |
+| 4 States | Host → Spieler | unzuverlässig, 10 je Sekunde | je Kreatur: Lage, Gang, Kampfphase, Stufe, Leben, Zeiten, Todesbewegung |
+| 16 Ready | Spieler → Host | unzuverlässig, 2 je Sekunde | Epoche, Ort des Helden |
+| 17 Strike | Spieler → Host | zuverlässig | Kennung, Kampfwerte des Helden, Schlag (auch Kampfkünste und Zauber) |
+
+- Der Host schickt die feindlichen Kreaturen bis 3.500 Einheiten um den Helden des Spielers (weg ab 4.200), in Stapeln bis 1.100 Byte.
+- Der Spieler entfernt seine eigenen feindlichen Kreaturen (nicht das Gefolge) und führt Abbilder (`Creature::remote`), die weder KI noch Kampf-KI bewegen.
+- Treffer, Schaden und Tod rechnet der Host mit den mitgeschickten Kampfwerten (`Combat::remote_strike`); er verwirft Schläge auf Ziele weiter als 1.500 vom Spieler. Die Kampfwerte glaubt er dem Spieler (Schummeln möglich).
+- Beim Tod bekommt der Host Beute und Erfahrung wie bei einem eigenen Schlag, jeder Spieler bis 2.000 Einheiten die volle Erfahrung nach seiner Stufe. Die Teilung des Originals (OpenSacred `fight.md`: `Teambonus^min(n-1,3)`, Anteil `(L+9)²`) ist nicht gebaut.
+- Eine neue Epoche (Beitritt mitten im Spiel, Wiederverbinden, Spielstand geladen) bringt Reset und den ganzen Stand.
+- Belegt (`net_world_shared_kill`, zwei Spielsitzungen in einem Prozess): Abbild mit gleicher Art am gleichen Ort, keine eigenen Feinde beim Spieler, ein schon Gefallener liegt auch beim Neuen, Angriff des Spielers tötet beim Host und bei ihm, Erfahrung, Entfernen.
+- Ausprobieren allein: `pwsh -File tools/try.ps1 koop` (Host und Gast in zwei Fenstern, nur 127.0.0.1). In `sacred.exe` selbst noch nicht gelaufen.
 
 ## Testläufe ohne Maus
 
@@ -267,7 +288,14 @@ Unter `docs/images/`, aufgenommen mit den Testläufen oben (Hintergrundmodus, Di
 
 ## Offen
 
-Was für Kampf und Beute im Mehrspieler nötig ist (Host-Autorität):
+Gemeinsame Kreaturen und Tötungen stehen (oben). Es fehlt:
+
+- **Kreaturen greifen nur den Helden des Hosts an**, die anderen Spieler sind für sie unsichtbar und unverwundbar.
+- **Beute** liegt nur beim Host; Spieler sehen und heben sie nicht auf.
+- **Sektoren** hält der Host nur um den eigenen Helden: wer weit weg läuft, sieht keine Feinde.
+- Rückstoß, Verwirrung und Bekehrung der Kampfkünste wirken nicht beim Host; Todesfunktionen und Questzähler laufen nur dort.
+
+Ziel für den Rest:
 
 - **Eine Welt beim Host:** Kreaturen und Objekte nur beim Host simulieren (KI, Wege, Sektorfunktionen um alle Helden, nicht nur um den eigenen); Spieler erzeugen keine eigenen, sondern bekommen sie vom Host: Erzeugen und Entfernen zuverlässig (Kennung, Typ, Lage, Ausrüstung), Lagen und Gangarten unzuverlässig nach Sichtbarkeit (nur Kreaturen um den jeweiligen Helden, mit Rangfolge nach Nähe, mehrere je Datagramm).
 - **Sektorfunktionen und Skripte:** laufen nur beim Host; der Host muss die Sektoren um jeden Helden geladen halten (heute nur um den eigenen) und Filme, Musik und Questereignisse an die betroffenen Spieler schicken. Das Original hat für den Mehrspieler eigene Skriptbäume (`bin/NetScript`, 48 Startpunkte in `MultiStart.bin`); diese Stufe nimmt den Baum der Host-Klasse.

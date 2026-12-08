@@ -109,4 +109,5 @@ Multiplayer | Session browser | net_session_browser_ui,net_settings,net_loopback
 Multiplayer | Join and see other players | net_host_client_memory,net_interpolation,net_loopback
 Multiplayer | Chat | net_host_client_memory,net_loopback
 Multiplayer | Time-out and reconnect | net_reliability,net_host_client_memory
-Multiplayer | Shared creatures, combat and loot (host authority) | -
+Multiplayer | Shared creatures and kills (host authority) | net_world_strike_wire,net_world_shared_kill
+Multiplayer | Creatures attack other players, shared loot, party experience | -

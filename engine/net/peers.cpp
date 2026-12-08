@@ -324,6 +324,9 @@ void NetHost::handle_delivered(Client& c, const Delivered& msg, double now) {
             event(NetEvent::Kind::Chat, c.id, c.name, m.text);
             return;
         }
+        case MsgType::App:
+            app_.push_back(AppMessage{c.id, msg.body});
+            return;
         default:
             return;
     }
@@ -371,6 +374,7 @@ void NetHost::handle_game(const Datagram& d, double now) {
 
 void NetHost::update(double now) {
     if (start_ < 0) start_ = now;
+    now_ = now;
     Datagram d;
     int budget = 512;
     while (budget-- > 0 && t_.receive(&d)) {
@@ -420,6 +424,25 @@ void NetHost::send_chat(const std::string& text) {
     if (m.text.empty()) return;
     broadcast_reliable(MsgType::Chat, encode_chat(m), 0xff);
     event(NetEvent::Kind::Chat, 0, me_.name, m.text);
+}
+
+void NetHost::send_app(uint8_t player, const std::vector<uint8_t>& body, bool reliable) {
+    for (auto& c : clients_) {
+        if (c->id != player) continue;
+        if (reliable) {
+            c->conn.send_reliable(MsgType::App, body);
+            return;
+        }
+        std::vector<std::vector<uint8_t>> out;
+        c->conn.send_unreliable(MsgType::App, body, now_, &out);
+        for (const auto& p : out) t_.send(c->addr, p);
+    }
+}
+
+size_t NetHost::pending(uint8_t player) const {
+    for (const auto& c : clients_)
+        if (c->id == player) return c->conn.pending();
+    return 0;
 }
 
 void NetHost::close(double now) {
@@ -563,6 +586,9 @@ void NetClient::handle_delivered(const Delivered& msg, double now) {
             event(NetEvent::Kind::Chat, m.from, name, m.text);
             return;
         }
+        case MsgType::App:
+            app_.push_back(AppMessage{0, msg.body});
+            return;
         default:
             return;
     }
@@ -570,6 +596,7 @@ void NetClient::handle_delivered(const Delivered& msg, double now) {
 
 void NetClient::update(double now) {
     if (start_ < 0) start_ = now;
+    now_ = now;
     if (phase_start_ < 0) phase_start_ = now;
     Datagram d;
     int budget = 512;
@@ -653,6 +680,17 @@ void NetClient::send_chat(const std::string& text) {
     if (m.text.empty()) return;
     conn_.send_reliable(MsgType::Chat, encode_chat(m));
     event(NetEvent::Kind::Chat, id_, me_.name, m.text);  // eigene Zeile sofort zeigen
+}
+
+void NetClient::send_app(const std::vector<uint8_t>& body, bool reliable) {
+    if (state_ != State::Connected) return;
+    if (reliable) {
+        conn_.send_reliable(MsgType::App, body);
+        return;
+    }
+    std::vector<std::vector<uint8_t>> out;
+    conn_.send_unreliable(MsgType::App, body, now_, &out);
+    for (const auto& p : out) t_.send(host_, p);
 }
 
 void NetClient::disconnect(double now) {

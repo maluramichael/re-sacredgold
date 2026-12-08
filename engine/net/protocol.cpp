@@ -57,6 +57,8 @@ const char* msg_type_name(MsgType t) {
             return "OwnState";
         case MsgType::Chat:
             return "Chat";
+        case MsgType::App:
+            return "App";
     }
     return "?";
 }

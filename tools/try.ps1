@@ -3,6 +3,7 @@
 #   pwsh -File tools/try.ps1                  Liste, Nummer eingeben
 #   pwsh -File tools/try.ps1 questbuch        direkt starten
 #   pwsh -File tools/try.ps1 nacht -Shot      unsichtbar: nach ein paar Sekunden ein Bild unter .local/shots, dann Ende
+#   pwsh -File tools/try.ps1 koop             Mehrspieler allein: Host und Gast in zwei Fenstern am Goblinlager
 #   pwsh -File tools/try.ps1 alle             alle Stellen gleichzeitig, jede in ihrem Fenster
 #   pwsh -File tools/try.ps1 zuschauen [-Count 4] [-Speed 4]   so viele Autopiloten nebeneinander als Kacheln, jeder
 #                                             mit eigenem Startwert, ohne Fokus und Ton; Esc oder X beendet einen
@@ -22,6 +23,7 @@ foreach ($line in Get-Content -Encoding utf8 (Join-Path $PSScriptRoot "try.txt")
 if (-not $Name) {
 	$i = 0
 	foreach ($k in $presets.Keys) { $i++; Write-Host ("{0}  {1,-10} {2}" -f $i, $k, $presets[$k].text) }
+	Write-Host "   koop       Mehrspieler: Host und Gast in zwei Fenstern"
 	Write-Host "   alle       alle gleichzeitig"
 	Write-Host "   zuschauen  vier Autopiloten nebeneinander"
 	$pick = Read-Host "Nummer oder Name"
@@ -53,6 +55,23 @@ function Start-Spot($spot) {
 		}
 	}
 }
+if ($Name -eq "koop") {
+	# Je Prozess eine eigene Kopie, sonst teilen sich beide sacred.ini und sacred.log. Nur 127.0.0.1, ohne Master.
+	Remove-Item env:SACRED_BACKGROUND -ErrorAction SilentlyContinue
+	$seats = @{ host = @("-host", "-class", "1", "-name", "Gastgeber", "-cheat-god")
+		gast = @("-join", "127.0.0.1:26180", "-class", "2", "-name", "Gast") }
+	foreach ($seat in "host", "gast") {
+		$dir = Join-Path $repo ".local/koop/$seat"
+		New-Item -ItemType Directory -Force $dir | Out-Null
+		Copy-Item (Join-Path $bin "sacred.exe") $dir -Force
+		Set-Content -Encoding utf8NoBOM (Join-Path $dir "sacred.ini") "window = windowed`nmaster_server ="
+		$a = $seats[$seat] + @("-bind", "127.0.0.1", "-res", "960x720", "-skipintro", "-no-logos", "-tp", "2976,2784",
+			"-data", "`"$game`"")
+		Start-Process -FilePath (Join-Path $dir "sacred.exe") -ArgumentList $a -WorkingDirectory $dir
+		if ($seat -eq "host") { Start-Sleep -Seconds 3 }  # der Port muss offen sein
+	}
+	return
+}
 if ($Name -eq "zuschauen") {
 	# Kacheln in echten Pixeln über den Hauptbildschirm, die Taskleiste bleibt frei.
 	$card = Get-CimInstance Win32_VideoController | Where-Object CurrentHorizontalResolution | Select-Object -First 1
@@ -72,5 +91,5 @@ if ($Name -eq "zuschauen") {
 }
 foreach ($k in @($presets.Keys)) { $presets[$k].name = $k }
 if ($Name -eq "alle") { foreach ($k in $presets.Keys) { Start-Spot $presets[$k] }; return }
-if (-not $presets.Contains($Name)) { throw "unbekannt: $Name (es gibt: $($presets.Keys -join ', '), alle, zuschauen)" }
+if (-not $presets.Contains($Name)) { throw "unbekannt: $Name (es gibt: $($presets.Keys -join ', '), koop, alle, zuschauen)" }
 Start-Spot $presets[$Name]

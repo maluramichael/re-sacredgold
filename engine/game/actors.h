@@ -148,6 +148,7 @@ struct Creature {
     bool searched = false;
     bool scripted = false;  // läuft einen Skriptweg: eigene Entscheidungen ruhen bis zum Ziel
     bool fighting = false;  // im Kampf oder tot (game/combat.h): Entscheidungen der KI ruhen, der Kampf führt
+    bool remote = false;    // Mehrspieler: Abbild einer Kreatur des Hosts (coop/net_world.h), ohne KI
     // Stockwerk an der Stelle schon geprüft (CreatureBrain::settle); nicht im Spielstand, nach dem Laden neu.
     bool settled = false;
 

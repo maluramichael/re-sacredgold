@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "coop/net_world.h"
 #include "game/session.h"
 #include "net/browser.h"
 #include "net/peers.h"
@@ -61,6 +62,8 @@ public:
     // Nach dem Laden: Figuren anlegen, Spieler stellen sich neben den Startpunkt.
     void enter_game(game::GameSession& s, scene::ActorModels& models, TextureLookup& lookup,
                     scene::TexturePages& pages);
+    // Je Spielbild nach GameSession::update, vor dem Zeichnen: gemeinsame Kreaturen (coop/net_world.h).
+    void world_frame(game::GameSession& s, double now, double dt);
     // Je Spielbild: eigene Lage senden, die anderen als Objekte der Welt anfügen. now: Wanduhr des Netzes,
     // cache_time: Alter für den Modell-Cache (läuft über Sitzungen weiter).
     void game_frame(game::GameSession& s, double now, double cache_time, double dt, const game::View& v,
@@ -73,6 +76,8 @@ public:
     void say(const std::string& text);
     // Sitzung verlassen (Host beendet sie, Spieler trennt).
     void leave(double now);
+    // Vor dem Ende der GameSession: die gemeinsamen Kreaturen hängen an ihr.
+    void drop_world();
 
 private:
     struct ChatLine {
@@ -103,6 +108,8 @@ private:
     std::unique_ptr<net::NetClient> client_;
     std::unique_ptr<net::SessionBrowser> browser_;
     std::unique_ptr<scene::PlayerFigures> figures_;
+    std::unique_ptr<coop::HostWorld> host_world_;
+    std::unique_ptr<coop::ClientWorld> client_world_;
     bool joining_ = false;
     game::HeroChoice join_hero_;
     bool underworld_ = false;

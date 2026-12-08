@@ -830,7 +830,7 @@ void Combat::update(double dt) {
     const bool hero_moving = h.gait != Gait::Stand;
     std::vector<Creature>& cs = s_.population().creatures();
     for (Creature& c : cs) {
-        if (c.gone) continue;
+        if (c.gone || c.remote) continue;  // Abbilder führt der Host (coop/net_world.h)
         auto it = fights_.find(c.id);
         CreatureFight* f = it == fights_.end() ? nullptr : &it->second;
         if (f) {
@@ -1084,6 +1084,13 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art) {
     ctx.attacker_player = true;
     ctx.attacker_weapon = holds_weapon(hero_.weapon_type);
     if (art) ctx = *art;
+    if (c.remote && strike_hook_) {  // Mehrspieler: der Host rechnet
+        if (cheat_kill_) ctx.fixed_damage[0] = 60000.0f;
+        f->ring = time_ + kRingShow;
+        hero_.fight_until = time_ + 2.0;
+        strike_hook_(c.id, ctx);
+        return;
+    }
     rules::StrikeResult res = rules::resolve_strike(balance_, random_, hero_block(), f->block, ctx);
     // Kritischer Treffer 859 aus Items und Sets (gewürfelt nur, wenn der Held die Wirkung hat; Zauber ohne).
     if (res.hit && !spell && hero_block().critical > 0 &&

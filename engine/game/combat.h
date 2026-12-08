@@ -218,6 +218,14 @@ public:
     bool attack_until_dead(uint32_t creature_id);
     // Klick auf den Boden: Angriff aufgeben (das Laufen befiehlt die Sitzung).
     void cancel();
+    // ---- Mehrspieler (combat_remote.cpp, coop/net_world.h) -----------------------------------------------------
+    // Spieler: Schläge gegen Abbilder (Creature::remote) rechnet der Host; der Haken bekommt Kreatur und Schlag.
+    using StrikeHook = std::function<void(uint32_t creature, const rules::StrikeContext& ctx)>;
+    void set_strike_hook(StrikeHook f) { strike_hook_ = std::move(f); }
+    // Host: Schlag eines anderen Spielers mit dessen Kampfwerten. false, wenn die Kreatur nicht angreifbar ist.
+    bool remote_strike(uint32_t creature_id, const rules::CombatBlock& attacker, rules::StrikeContext ctx);
+    // Spieler: das Abbild hat damage Leben verloren (Zahl, Ton); died: es ist gefallen, dann Erfahrung, wenn nah.
+    void remote_result(uint32_t creature_id, int damage, bool died);
     // Heimatpunkt (+0x2B9): hier steht der gefallene Held auf. Startzelle, bis ein Skript ihn versetzt.
     CellPos& home() { return home_; }
     // Nächste angreifbare lebende Kreatur bis radius Einheiten um den Helden, 0 wenn keine.
@@ -359,6 +367,7 @@ private:
     rules::Random random_;
     rules::Difficulty difficulty_ = rules::Difficulty::Bronze;
     MotionLookup motions_;
+    StrikeHook strike_hook_;
     std::shared_ptr<const ModelPak> model_pak_;  // nur für model_has_motion
     std::unordered_map<int32_t, int> model_of_;  // Typ -> Eintrag: die Namenssuche läuft über das ganze Archiv
     std::unique_ptr<HeroArts> arts_;

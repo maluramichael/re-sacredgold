@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "net/connection.h"
@@ -53,6 +54,12 @@ struct NetEvent {
     std::string text;
 };
 
+// Daten der Anwendung (MsgType::App); player ist beim Host der Absender, beim Spieler 0 (der Host).
+struct AppMessage {
+    uint8_t player = 0;
+    std::vector<uint8_t> body;
+};
+
 // Wer diese Engine ist.
 struct NetIdentity {
     uint32_t hero_class = 1;
@@ -87,6 +94,10 @@ public:
         have_local_ = true;
     }
     void send_chat(const std::string& text);
+    // Daten der Anwendung an einen Spieler; body höchstens kMaxDatagram - kHeaderSize.
+    void send_app(uint8_t player, const std::vector<uint8_t>& body, bool reliable);
+    std::vector<AppMessage> take_app() { return std::exchange(app_, {}); }
+    size_t pending(uint8_t player) const;  // unbestätigte zuverlässige Nachrichten an ihn
     // Sitzung beenden: Disconnect an alle Spieler, beim Master abmelden.
     void close(double now);
 
@@ -128,6 +139,8 @@ private:
     std::vector<RemotePlayer> players_;
     std::vector<Reserved> reserved_;
     std::vector<NetEvent> events_;
+    std::vector<AppMessage> app_;
+    double now_ = 0;
     HeroNetState local_;
     bool have_local_ = false;
     double last_states_ = -1e9;
@@ -157,6 +170,8 @@ public:
         have_local_ = true;
     }
     void send_chat(const std::string& text);
+    void send_app(const std::vector<uint8_t>& body, bool reliable);
+    std::vector<AppMessage> take_app() { return std::exchange(app_, {}); }
     void disconnect(double now);
 
     State state() const { return state_; }
@@ -196,6 +211,8 @@ private:
     SessionSettings session_;
     std::vector<RemotePlayer> players_;
     std::vector<NetEvent> events_;
+    std::vector<AppMessage> app_;
+    double now_ = 0;
     HeroNetState local_;
     bool have_local_ = false;
     double phase_start_ = -1;  // Beginn des Verbindens bzw. Wiederverbindens

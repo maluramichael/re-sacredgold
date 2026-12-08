@@ -58,7 +58,15 @@ NetPlay::NetPlay(const Vfs& vfs, const UiSettings& settings) {
 }
 
 NetPlay::~NetPlay() {
+    host_world_.reset();
+    client_world_.reset();  // ohne detach: die GameSession kann schon weg sein
     leave(now_);
+}
+
+void NetPlay::drop_world() {
+    if (client_world_) client_world_->detach();
+    client_world_.reset();
+    host_world_.reset();
 }
 
 uint32_t NetPlay::seed() {
@@ -318,6 +326,17 @@ void NetPlay::enter_game(game::GameSession& s, scene::ActorModels& models, Textu
     }
 }
 
+void NetPlay::world_frame(game::GameSession& s, double now, double dt) {
+    if (!s.has_combat()) return;
+    if (host_) {
+        if (!host_world_) host_world_ = std::make_unique<coop::HostWorld>(*host_, s);
+        host_world_->frame(now);
+    } else if (client_) {
+        if (!client_world_ && client_->connected()) client_world_ = std::make_unique<coop::ClientWorld>(*client_, s);
+        if (client_world_) client_world_->frame(now, dt);
+    }
+}
+
 void NetPlay::game_frame(game::GameSession& s, double now, double cache_time, double dt, const game::View& v,
                          std::vector<scene::SceneObject>& objects) {
     if (!host_ && !client_) return;
@@ -472,6 +491,7 @@ void NetPlay::say(const std::string& text) {
 }
 
 void NetPlay::leave(double now) {
+    drop_world();
     if (host_) {
         host_->close(now);
         system_line("Sitzung beendet", now);

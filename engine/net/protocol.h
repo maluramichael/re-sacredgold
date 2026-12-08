@@ -17,7 +17,7 @@ namespace sacred::net {
 constexpr uint16_t kProtocolVersion = 1;
 // Stand der Spielregeln im Netz: muss bei Host und Spieler gleich sein (Spieler mit anderem Stand werden
 // abgewiesen). Erhöhen, sobald sich übertragene Werte oder die Welt-Erzeugung ändern.
-constexpr uint32_t kEngineNetVersion = 1;
+constexpr uint32_t kEngineNetVersion = 2;
 constexpr uint16_t kDefaultGamePort = 26180;
 constexpr uint16_t kDefaultMasterPort = 26181;
 constexpr size_t kMaxDatagram = 1200;
@@ -44,6 +44,7 @@ enum class MsgType : uint8_t {
     PlayerStates = 18,  // Host -> Spieler, unzuverlässig: Lagen aller anderen Helden
     OwnState = 19,      // Spieler -> Host, unzuverlässig: Lage des eigenen Helden
     Chat = 20,          // zuverlässig: Chatzeile
+    App = 32,           // Daten der Anwendung (coop/net_world.h); die Netzschicht liest sie nicht
 };
 const char* msg_type_name(MsgType t);
 

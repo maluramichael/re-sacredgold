@@ -41,6 +41,7 @@ base         core, platform, gfx, audio, video, net
 | `audio` | DirectSound mixer, streams, sound bank |
 | `video` | movies through DirectShow, movie table of the original |
 | `net` | own UDP protocol, session list client (no dependency on the rest) |
+| `coop` | shared creatures between host and joining players, on top of `game` and `net` |
 
 ### Data
 

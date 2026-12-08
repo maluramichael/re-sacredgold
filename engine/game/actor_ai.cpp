@@ -379,7 +379,7 @@ void CreatureBrain::update(Population& pop, const Hero& hero, double dt) {
             danger = danger || (!c.gone && !c.dead && c.floor == hero.floor && is_hostile_mode(c) &&
                                 std::hypot(c.x - hero.x, c.y - hero.y) < kDanger);
     for (Creature& c : pop.creatures()) {
-        if (c.gone) continue;
+        if (c.gone || c.remote) continue;
         settle(c);
         // Fern und entladen: friert ein; das Gefolge wird unten zum Helden geholt.
         const bool frozen = c.moving() && !sector_loaded(c.x, c.y);
