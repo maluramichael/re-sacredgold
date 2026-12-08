@@ -57,6 +57,10 @@ struct GameOptions {
     }
 };
 
+// Zeigt das Original die Zeile "Gewaltdarstellung"? Nur, wenn seine Settings.cfg VIOLENCE nennt und nicht als 2
+// (0x81A180). settings_cfg ist deren Inhalt.
+bool original_shows_violence(const std::string& settings_cfg);
+
 struct UiSettings {
     GameOptions opt;
     int width = 1280;

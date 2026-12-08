@@ -246,10 +246,13 @@ void Frontend::frame_saves(Ui& ui) {
         if (is_sel) {
             const RectF r = saves_group_rect(g);
             // Reihenfolge 278, 276, 279, 277 (menus.md, 0x71C360; im Orakel menus/m07 die Rücken außen).
+            // Verkleinert ohne Filter, wie am Orakelbild gesehen.
+            if (ui.renderer()) ui.renderer()->set_filter(TextureFilter::Point);
             ui.piece(278, r.x, r.y, 32, 32);
             ui.piece(276, r.x + r.w - 32, r.y, 32, 32);
             ui.piece(279, r.x, r.y + r.h - 32, 32, 32);
             ui.piece(277, r.x + r.w - 32, r.y + r.h - 32, 32, 32);
+            if (ui.renderer()) ui.renderer()->set_filter(TextureFilter::Linear);
         }
     }
 

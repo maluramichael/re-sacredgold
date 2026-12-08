@@ -113,7 +113,8 @@ struct FrontendData {
     const std::vector<HeroSave>* hero_saves = nullptr;  // Helden der Charakterliste (gamedata/hero_save.h)
     const WeaponTable* weapons = nullptr;               // für deren Haltung (Waffenart), mit items
     const ItemTable* items = nullptr;
-    std::string credits;  // Inhalt von credits2.txt
+    std::string credits;       // Inhalt von credits2.txt
+    bool violence_row = true;  // original_shows_violence der Settings.cfg im Spielordner
 };
 
 // Ein Eintrag eines Text-Menüs (Hauptmenü, Untermenüs).

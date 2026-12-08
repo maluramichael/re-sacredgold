@@ -138,6 +138,14 @@ SACRED_TEST(ui_menu_fx) {
           "Alpha kommt aus der Maske, ungedeckte Pixel bleiben leer");
 }
 
+// Zeile Gewaltdarstellung wie 0x81A180: nur mit VIOLENCE in der Settings.cfg und nicht 2.
+SACRED_TEST(ui_violence_row) {
+    check(original_shows_violence("SOUND : 1\r\nVIOLENCE : 0\r\n"), "0: die Zeile steht da");
+    check(original_shows_violence("VIOLENCE : 1"), "1: auch");
+    check(!original_shows_violence("VIOLENCE : 2"), "2 nimmt sie weg");
+    check(!original_shows_violence("SOUND : 1\nNOVIOLENCE : 0\n"), "ohne Schlüssel fehlt sie");
+}
+
 SACRED_TEST(ui_loading_bar_fill) {
     // Sacred.exe 0x6468B9: 23 - ftol(Prozent * -7.67f), Prozent auf 0 bis 100 begrenzt.
     check(loading_bar_fill(0) == 23 && loading_bar_fill(-5) == 23, "0 %: nur das linke Zierstück (23 Pixel)");
@@ -527,9 +535,8 @@ SACRED_TEST_DATA(ui_load_empty_vs_oracle) {
     const int tops[9] = {312, 346, 380, 447, 481, 515, 583, 617, 651};
     for (int y : tops) rows.push_back({"<empty>", {250, y, 120, 28}, Edge::Left});
     check_words(got, want, rows, 190, 60);
-    // Die vier Ecken der gewählten Zeile (48, 304) 672 x 112. Im Orakel wirken sie ungefiltert verkleinert (am Bild
-    // gesehen, in der Exe nicht gelesen), die Engine filtert (15 bis 22 % abweichende Pixel); seitenverkehrt wären es
-    // 46 bis 49 %.
+    // Die vier Ecken der gewählten Zeile (48, 304) 672 x 112, ungefiltert verkleinert wie im Orakel (am Bild gesehen,
+    // in der Exe nicht gelesen); seitenverkehrt wären es 46 bis 49 %.
     for (const RectI& r :
          {RectI{48, 304, 32, 32}, RectI{688, 304, 32, 32}, RectI{48, 384, 32, 32}, RectI{688, 384, 32, 32}}) {
         const int off = percent_off(got, want, r);

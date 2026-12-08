@@ -1003,6 +1003,7 @@ void Frontend::frame_options_boxes(Ui& ui) {
         const float ys[5] = {507, 544, 581, 618, 655};
         int* fields[5] = {&o.auto_track, &o.autosave, &o.explore_map, &o.violence, &o.fsaa};
         for (int i = 0; i < 5; ++i) {
+            if (fields[i] == &o.violence && !data_.violence_row) continue;
             bool on = *fields[i] != 0;
             label(names[i], 80, ys[i] + 4, 320, false);
             tick(ui, id(), 416, ys[i], &on);

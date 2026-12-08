@@ -306,6 +306,12 @@ void GameShell::open_frontend() {
     fe_data_.hero_saves = &hero_saves_;
     fe_data_.weapons = &gd_->weapons;
     fe_data_.items = &gd_->items;
+    // Ohne Settings.cfg bleibt die Zeile: die GOG-Fassung 2.28 liefert VIOLENCE : 0 mit.
+    const std::string cfg = vfs_.find("Settings.cfg");
+    if (!cfg.empty()) {
+        const std::vector<uint8_t> c = read_file(cfg);
+        fe_data_.violence_row = original_shows_violence(std::string(c.begin(), c.end()));
+    }
     const std::string credits = vfs_.find("credits2.txt");
     if (!credits.empty()) {
         const std::vector<uint8_t> c = read_file(credits);

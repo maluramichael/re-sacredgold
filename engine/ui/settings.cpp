@@ -189,4 +189,15 @@ std::string default_settings_path() {
     return path_join(exe_directory(), "sacred.ini");
 }
 
+bool original_shows_violence(const std::string& settings_cfg) {
+    // Zeilen "SCHLÜSSEL : Wert".
+    for (size_t at = settings_cfg.find("VIOLENCE"); at != std::string::npos;
+         at = settings_cfg.find("VIOLENCE", at + 1)) {
+        if (at != 0 && settings_cfg[at - 1] != '\n') continue;
+        const size_t colon = settings_cfg.find(':', at);
+        return colon != std::string::npos && std::atoi(settings_cfg.c_str() + colon + 1) != 2;
+    }
+    return false;
+}
+
 }  // namespace sacred
