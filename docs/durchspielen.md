@@ -28,7 +28,7 @@ Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build
 
 Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. Heiltränke trinkt er mit der Leertaste wie ein Spieler (drei im jetzigen Lauf).
 
-**Zurzeit 178 Hilfen**: 17 auf der Straße nach Porto Vallum (`09_porto`), 13 in `10_wilbur`, 12 in `11_valor`, 64 auf dem Weg nach Westen (`12_krahfels`), 23 in `13_demordrey`, 28 auf dem Weg zum Hauptmann (`15_hauptmann`), 3 beim Verrat und 18 in `17_wilburs_tod`. Nach #3606 allein waren es noch 114; der Anstieg kam mit den Händler- und Skriptänderungen derselben Welle, die Ursache ist offen (#3688). Ziel bleibt null. Die Zahlen des Kampfs sind gegen das Original gemessen und nicht härter (`module-combat.md` "Ist der Kampf zu hart?"). Die Zahl der Hilfen schwankt mit jeder Änderung am Zufall um ein Dutzend je Abschnitt. Ohne Hilfe überlebt die Seraphim die Straße nicht verlässlich: mit Jagen Rudel für Rudel (`hunt`, `loot`) kam sie höchstens bis 2900,2811 und fiel dabei siebenmal, und jede kleine Änderung an der Route warf den Kampfverlauf um. Wer weit draußen fällt, steht wieder in der Kapelle (der Heimatpunkt, den die Skripte versetzen, ist von dort aus zu weit weg für die Wegmarken) und findet mit den Wegmarken nicht zurück.
+**Zurzeit 220 Hilfen** (08.12.2026): 24 auf der Straße nach Porto Vallum (`09_porto`), 20 in `10_wilbur`, 16 in `11_valor`, 52 auf dem Weg nach Westen (`12_krahfels`), 28 in `13_demordrey`, 12 auf dem Weg zum Hauptmann (`15_hauptmann`), 3 beim Verrat und 65 in `17_wilburs_tod`, wo er seit heute erst die Gegner um Wilbur besiegt. Zum Anstieg in `12_krahfels` (Karte 3688): er kam mit der Änderung zu `GroupGoto` und Wiederaufstehen (`9a42624`); mit drei Startwerten des Zufalls lag der Abschnitt davor bei 27 und 26, danach bei 64, 125 und 59. Das Wiederaufstehen tritt im Lauf bis dahin nie ein, die Weckbedingung und der Abbruch des Skriptwegs beim Treffer sind als Ursache ausgeschlossen; übrig bleibt, dass die Räuber des Anfangs jetzt per `GroupGoto` ins Lager laufen und damit der Zufall danach anders fällt, ein Mechanismus dafür ist nicht belegt. Mit anderen Startwerten kommt der Lauf nicht immer durch. Ziel bleibt null. Die Zahlen des Kampfs sind gegen das Original gemessen und nicht härter (`module-combat.md` "Ist der Kampf zu hart?"). Die Zahl der Hilfen schwankt mit jeder Änderung am Zufall um ein Dutzend je Abschnitt. Ohne Hilfe überlebt die Seraphim die Straße nicht verlässlich: mit Jagen Rudel für Rudel (`hunt`, `loot`) kam sie höchstens bis 2900,2811 und fiel dabei siebenmal, und jede kleine Änderung an der Route warf den Kampfverlauf um. Wer weit draußen fällt, steht wieder in der Kapelle (der Heimatpunkt, den die Skripte versetzen, ist von dort aus zu weit weg für die Wegmarken) und findet mit den Wegmarken nicht zurück.
 
 ## Schaufenster
 
@@ -57,15 +57,15 @@ Geprüft sind die Tempologik (`autopilot_showcase_speed`) und die Tasten als Fen
 | `06_speichern` | S7 | Menü im Spiel, speichern, Hauptmenü, "Load Game", laden, Zustand gleich | läuft |
 | `07_quest` | nach S10 (S11) | zurück zur Novizin, Sieg melden, Quest 11 | läuft |
 | `08_romata` | S11 | in die Garnison zu Kommandant Romata, Quest 11 abgeben, Quest 22 mit 2.300 Gold | läuft |
-| `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft, 17 Hilfen |
-| `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft, 13 Hilfen |
-| `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | läuft, 12 Hilfen |
-| `12_krahfels` | S11 | die Rune bei Valor aufheben, durch das Tor zur Festung, die Straße rund 1.070 Zellen nach Westen bis vor Krähenfels | läuft, 64 Hilfen |
-| `13_demordrey` | S11 | rund 720 Zellen nach Norden bis in den Hof von Baron DeMordrey | läuft, 23 Hilfen |
+| `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft, 24 Hilfen |
+| `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft, 20 Hilfen |
+| `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | läuft, 16 Hilfen |
+| `12_krahfels` | S11 | die Rune bei Valor aufheben, durch das Tor zur Festung, die Straße rund 1.070 Zellen nach Westen bis vor Krähenfels | läuft, 52 Hilfen |
+| `13_demordrey` | S11 | rund 720 Zellen nach Norden bis in den Hof von Baron DeMordrey | läuft, 28 Hilfen |
 | `14_baron` | S11 | Quest 44 abgeben, Quest 45 | läuft |
-| `15_hauptmann` | S11 | rund 950 Zellen zu DeMordreys Hauptmann | läuft, 28 Hilfen |
+| `15_hauptmann` | S11 | rund 950 Zellen zu DeMordreys Hauptmann | läuft, 12 Hilfen |
 | `16_verrat` | S11 | der Hauptmann greift an, Wilbur fällt | läuft, 3 Hilfen |
-| `17_wilburs_tod` | S11 | Wilbur ansprechen (`touch`), Film des zweiten Akts, Quest 45 abgeben, Quest 51 | läuft, 18 Hilfen |
+| `17_wilburs_tod` | S11 | Wilbur ansprechen (`touch`), Film des zweiten Akts, Quest 45 abgeben, Quest 51 | läuft, 65 Hilfen |
 
 ## Lücken
 

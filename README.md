@@ -153,7 +153,7 @@ pwsh -File tools/autopilot.ps1 -Build
 sacred.exe -showcase [-showcase-window x,y,w,h] [-showcase-speed 1..128|max] [-showcase-sound] [-showcase-hold]
 ```
 
-The first line runs it headless in about four minutes, the second shows the same run in a window that does not take the focus. Click into it, then `+` and `-` double or halve the speed (1x to 128x, then unlimited) and Esc closes it. Sound is only available at 1x. The only help it may use is invulnerability, switched on per route and counted each time it prevents a death; the routes beyond the garrison use it and the run counts 178 helps at the moment, the goal is zero. Where it ends today: after Wilbur's death and the film of the second act, with quest 51 open; the next route section is not written yet (details in [docs/durchspielen.md](docs/durchspielen.md), German). The same run is a test case, executed locally before a push and skipped on GitHub, which has no game data.
+The first line runs it headless in about four minutes, the second shows the same run in a window that does not take the focus. Click into it, then `+` and `-` double or halve the speed (1x to 128x, then unlimited) and Esc closes it. Sound is only available at 1x. The only help it may use is invulnerability, switched on per route and counted each time it prevents a death; the routes beyond the garrison use it and the run counts 220 helps at the moment, the goal is zero. Where it ends today: after Wilbur's death and the film of the second act, with quest 51 open; the next route section is not written yet (details in [docs/durchspielen.md](docs/durchspielen.md), German). The same run is a test case, executed locally before a push and skipped on GitHub, which has no game data.
 
 ## Launcher and mod manager
 
