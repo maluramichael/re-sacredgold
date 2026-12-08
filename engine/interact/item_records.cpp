@@ -158,17 +158,6 @@ bool Interaction::item_record(const Record& r, const CallContext& ctx) {
             add_mouse_event(std::move(e));
             return events_.size() > before;
         }
-        case 108: {  // AddPoolPos: nur die Plätze der Verstecke merken, die Pools führt der Host
-            const Operand* n = r.find(0x01);
-            if (!n || lower(n->s).compare(0, 8, "versteck") != 0) return false;
-            int v[3] = {0, 0, 0};
-            int k = 0;
-            for (const Operand& o : r.operands)
-                if (o.tag == 0x0B && k < 3) v[k++] = it.number(o);
-            if (k < 2) return false;
-            stash_places_[lower(n->s)].push_back(game::CellPos{v[0], v[1], v[2]});
-            return false;  // Wirkung hat erst MachVersteck
-        }
         case 140: {  // MachVersteck (0x4B0C00): Text, Pool, Funktion, Zählervariable; 0B Zahl statt der Variable
             std::vector<std::string> names;
             for (const Operand& o : r.operands)
@@ -179,23 +168,35 @@ bool Interaction::item_record(const Record& r, const CallContext& ctx) {
                 count = it.number(*n);
             else if (names.size() > 3)
                 it.get_var(names[3], count);
-            std::vector<game::CellPos>& pool = stash_places_[lower(names[1])];
+            // Die Orte liegen in den Pools des Interpreters (AddPoolPos, script/pools.cpp); ein Zug nimmt den Ort
+            // heraus.
+            std::vector<script::Interpreter::PoolEntry> pools = it.pools();
+            const std::string wanted = lower(names[1]);
+            std::vector<size_t> found;
+            for (size_t i = 0; i < pools.size(); ++i)
+                if (pools[i].kind == 2 && lower(pools[i].name) == wanted) found.push_back(i);
             bool made = false;
             // Eigener Zufall aus Startwert und Zahl der Flächen, damit der des Hosts (Blickrichtungen, Füllungen)
             // nicht verschoben wird.
             rules::Random rnd(s_.config().seed * 7919u + uint32_t(events_.size()) + 1u);
-            for (; count > 0 && !pool.empty(); --count) {
-                const size_t i = size_t(rnd.below(int(std::min(pool.size(), size_t(100)))));
+            std::vector<size_t> taken;
+            for (; count > 0 && !found.empty(); --count) {
+                const size_t k = size_t(rnd.below(int(std::min(found.size(), size_t(100)))));
+                const script::Interpreter::PoolEntry& place = pools[found[k]];
                 MouseEventEntry e;
-                e.cell = pool[i];
+                e.cell = game::CellPos{place.v[0], place.v[1], std::max(0, place.v[2])};
                 e.text = names[0];
                 e.function = names[2];
                 e.flags = 2;
                 e.uses = 1;
-                pool.erase(pool.begin() + std::ptrdiff_t(i));
+                taken.push_back(found[k]);
+                found.erase(found.begin() + std::ptrdiff_t(k));
                 add_mouse_event(std::move(e));
                 made = true;
             }
+            std::sort(taken.begin(), taken.end());
+            for (size_t i = taken.size(); i-- > 0;) pools.erase(pools.begin() + std::ptrdiff_t(taken[i]));
+            if (made) it.set_pools(std::move(pools));
             return made;
         }
         case 125: {  // Gewinn (0x4AC940): bis zu drei Zahlen (0B, 9F) Art, Wert, Stufe 0..5

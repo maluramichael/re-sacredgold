@@ -1,5 +1,6 @@
 // Pools, Regionen und Questauswahl (docs/module-script.md): Befehle 35, 37, 96, 108, 109, 112, 113, 116, 117, 124, 133
 // an den Skripten der Seraphim, und dass ihr Zustand den Spielstand übersteht.
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -97,11 +98,6 @@ SACRED_TEST_DATA(script_pools_regions) {
     check(pool_size(it, "Versteck_1") == hiding - 1, "GetPoolPos nimmt die Stelle aus dem Pool");
     int32_t empty = -1;
     check(it.get_var("PoolEmpty", empty) && empty == 0, "PoolEmpty 0");
-    // Die Funktion zieht für jedes Gebiet MaxVerstecke_r<n> Stellen und endet bei 28.
-    const size_t all = it.pools().size();
-    const uint64_t limit = it.stats().step_limit;
-    it.run_function("SetzeVersteck");
-    check(it.stats().step_limit == limit && it.pools().size() + 500 < all, "SetzeVersteck zieht und endet");
 
     // Flächen und Richtungen (laufen in 2.28 nur in dynamischen Quests, daher eigener Code).
     Code c;

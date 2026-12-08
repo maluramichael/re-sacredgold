@@ -342,7 +342,6 @@ private:
     std::set<std::string> held_;  // Namen (klein) der aufgehobenen und erhaltenen Skriptgegenstände, Bedingung 3A
 
     std::map<uint64_t, MouseEventEntry> events_;
-    std::map<std::string, std::vector<game::CellPos>> stash_places_;  // AddPoolPos "Versteck..."
     uint64_t event_target_ = 0;
 
     // Handlung
