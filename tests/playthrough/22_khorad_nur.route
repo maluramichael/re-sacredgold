@@ -1,0 +1,15 @@
+# Quest 55: durch das Tor in die Wüste nach Khorad-Nur und den Orkschamanen besiegen (docs/loesungsweg.md 25).
+# Das Dämonenhorn nimmt der Lauf noch nicht: Quest 55 bleibt offen.
+step S11
+limit 1200
+protect on
+gate res:17568 3409 3330
+march 3484 3658 2
+talk res:17500         # der Torwächter von Khorad-Nur
+answer 1               # seinen Auftrag ablehnen: er greift an
+hunt 3483 3656 6
+loot 6                 # sein Schlüssel entsperrt das Tor
+march res:18244 6      # der Orkschamane, durch das Tor: Untote gegen Orks
+hunt 3515 3608 12
+shot 39-khorad-nur
+protect off

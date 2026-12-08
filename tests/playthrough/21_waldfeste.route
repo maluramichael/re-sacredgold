@@ -1,0 +1,17 @@
+# Quest 54 und 55: mit Vilya durch die Wälder zur Waldfeste zu Prinz Valor, von Shareefa den Auftrag in die Wüste
+# (docs/loesungsweg.md 24 und 25). Die Auslösefläche x 1275 holt Valor in die Feste: er läuft darüber hinweg.
+step S11
+limit 1200
+protect on
+march 1270 3342 1
+march res:18104 4
+shot 37-waldfeste
+talk res:18104         # Prinz Valor
+close                  # Init55
+expect quest 54 done
+expect quest 55 open
+talk res:18237         # Shareefa
+close                  # NachOrkland55: das Tor in die Wüste
+march res:17568 6
+shot 38-wuestentor
+protect off
