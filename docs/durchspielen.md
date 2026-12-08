@@ -21,7 +21,7 @@ Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build
 
 - Original-Modus mit den Vorgaben, nicht die Einstellungen des Spielers.
 - Die Sektorfunktionen laden ihren Sektor selbst (`SessionConfig::sync_sectors`), statt auf den Lader der Darstellung im Hintergrund zu warten. Sie laufen dadurch ein paar Bilder früher oder später als bei einem normalen Start, dafür hängt der Lauf nicht an der Uhr.
-- Kopflos zeichnet er immer in Software und rastert nur die Bilder, die er speichert (`Renderer::set_raster`). Oberfläche und Klicks laufen trotzdem in jedem gezeichneten Bild. So braucht der volle Lauf rund 3,5 Minuten auch bei gesperrtem oder ausgeschaltetem Bildschirm, wo es kein Direct3D-Gerät gibt (Karte 3704; mit Rastern waren es dort rund 65 Minuten). Die Prüfsummen der Abschnitte sind dieselben wie beim Zeichnen mit Direct3D 9 (08.12.2026). `-renderer d3d9` erzwingt den alten Weg.
+- Kopflos zeichnet er mit Direct3D 9 in sein Fenster außerhalb des Bildschirms; die Vorschau in der Taskleiste zeigt den Lauf. Ohne Direct3D-Gerät (Bildschirm gesperrt oder aus) rastert der Software-Rückfall nur die Bilder, die er speichert (`Renderer::set_raster`): so braucht der volle Lauf auch dann rund 3,5 statt 65 Minuten (Karte 3704). Die Prüfsummen der Abschnitte sind in beiden Fällen dieselben (08.12.2026).
 - Er speichert und lädt einmal über die Menüs (`06_speichern`), nicht nach jedem Abschnitt, und hat kein `PLAY_FROM` (anders als Handbuch Abschnitt 30): das Laden von Zwischenständen als Abkürzung ist ausgeschlossen.
 - Nach einem Klick zum Laufen wartet er, solange der Held läuft (höchstens 2 s), wie ein Spieler, der zusieht.
 
@@ -30,6 +30,12 @@ Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build
 Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. Heiltränke trinkt er mit der Leertaste wie ein Spieler (drei im jetzigen Lauf).
 
 **Zurzeit 477 Hilfen** (08.12.2026, Startwert 1): 45 auf der Straße nach Porto Vallum (`09_porto`), 25 in `10_wilbur`, 28 in `11_valor`, 129 auf dem Weg nach Westen (`12_krahfels`), 26 in `13_demordrey`, 57 auf dem Weg zum Hauptmann (`15_hauptmann`), 9 beim Verrat und 158 in `17_wilburs_tod`. Der Sprung kommt von den Waffen der Füllungen (Karte 3615); die Heldin legt selbst weder Beute an noch verteilt sie Punkte. Die Startwerte 1 bis 3 laufen durch (477, 265 und 303 Hilfen, 0 Tode). Zum früheren Anstieg in `12_krahfels` (Karte 3688): er kam mit der Änderung zu `GroupGoto` und Wiederaufstehen (`9a42624`), ein Mechanismus dafür ist nicht belegt. Ziel bleibt null. Die Zahlen des Kampfs sind gegen das Original gemessen und nicht härter (`module-combat.md` "Ist der Kampf zu hart?"). Die Zahl der Hilfen schwankt mit jeder Änderung am Zufall um ein Dutzend je Abschnitt. Ohne Hilfe überlebt die Seraphim die Straße nicht verlässlich: mit Jagen Rudel für Rudel (`hunt`, `loot`) kam sie höchstens bis 2900,2811 und fiel dabei siebenmal, und jede kleine Änderung an der Route warf den Kampfverlauf um. Wer weit draußen fällt, steht wieder in der Kapelle (der Heimatpunkt, den die Skripte versetzen, ist von dort aus zu weit weg für die Wegmarken) und findet mit den Wegmarken nicht zurück.
+
+## Frisch Gebautes ausprobieren
+
+`pwsh -File tools/try.ps1` zeigt eine Liste und startet das Spiel direkt an der Stelle, um die es geht (Questbuch, Nacht, Händler, Goblinlager, Verlies), mit echter Maus und Tastatur. `alle` öffnet jede Stelle in einem eigenen Fenster, `zuschauen` stellt mehrere Autopiloten mit verschiedenen Startwerten als Kacheln nebeneinander. Mit `-Shot` läuft eine Stelle unsichtbar und legt ein Bild ab. Wer etwas Neues baut, ergänzt dort eine Zeile.
+
+Läuft ein Test oder der Autopilot im Hintergrund, holt ein Klick auf sein Symbol in der Taskleiste das Fenster auf den Bildschirm; Schließen schickt es wieder weg, der Lauf geht weiter.
 
 ## Schaufenster
 

@@ -271,7 +271,32 @@ LRESULT CALLBACK Window::window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) 
     return DefWindowProcA(hwnd, msg, wp, lp);
 }
 
+// Hintergrundfenster auf den Hauptbildschirm holen (show) oder wieder hinaus. Ohne den Fokus selbst zu nehmen.
+void Window::reveal(bool show) {
+    revealed_ = show;
+    offscreen_ = !show;
+    int x = re::kBackgroundPos, y = re::kBackgroundPos;
+    RECT area{}, outer{};
+    if (show && SystemParametersInfoA(SPI_GETWORKAREA, 0, &area, 0) && GetWindowRect(hwnd_, &outer)) {
+        x = (std::max)(area.left, area.left + (area.right - area.left - (outer.right - outer.left)) / 2);
+        y = (std::max)(area.top, area.top + (area.bottom - area.top - (outer.bottom - outer.top)) / 2);
+    }
+    SetWindowPos(hwnd_, show ? HWND_TOP : HWND_BOTTOM, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
 LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
+    // Wer das Hintergrundfenster in der Taskleiste anklickt, will zusehen. Schließen schickt es wieder weg, statt den
+    // Lauf abzubrechen.
+    const bool clicked = (msg == WM_ACTIVATE && LOWORD(wp) != WA_INACTIVE) ||
+                         (msg == WM_SYSCOMMAND && ((wp & 0xFFF0) == SC_MINIMIZE || (wp & 0xFFF0) == SC_RESTORE));
+    if (offscreen_ && hwnd_ && clicked) {
+        reveal(true);
+        return 0;
+    }
+    if (revealed_ && msg == WM_CLOSE) {
+        reveal(false);
+        return 0;
+    }
     switch (msg) {
         case WM_CLOSE:
             closed_ = true;

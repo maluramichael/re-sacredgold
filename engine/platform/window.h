@@ -79,6 +79,7 @@ public:
 private:
     static LRESULT CALLBACK window_proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle_message(UINT, WPARAM, LPARAM);
+    void reveal(bool show);
     void place(DWORD style, int x, int y, int w, int h);
     void update_clip();
     void disarm_capture();
@@ -95,6 +96,7 @@ private:
     bool mouse_seen_ = false;
     bool escape_closes_ = true;
     bool offscreen_ = false;  // Hintergrundmodus: außerhalb aller Bildschirme
+    bool revealed_ = false;   // vom Benutzer über die Taskleiste geholt
     bool tiled_ = false;
     bool toggle_requested_ = false;
     bool resized_ = false;

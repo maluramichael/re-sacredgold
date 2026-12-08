@@ -278,10 +278,6 @@ void GameShell::open_window() {
     }
     display_->set_initial(ds);
     if (!arg_value("-renderer")) display_->set_kind(parse_renderer_kind(settings_.renderer.c_str()));
-    // Der kopflose Autopilot zeichnet in Software und rastert nur, was er speichert: gleich schnell mit und ohne
-    // Direct3D (bei gesperrtem Bildschirm gibt es kein Gerät).
-    const bool headless = auto_.on && !auto_.showcase;
-    if (headless && !arg_value("-renderer")) display_->set_kind(RendererKind::Gdi);
     settings_.width = original_ ? user_w : ds.width;
     settings_.height = original_ ? user_h : ds.height;
     settings_.mode = ds.mode;
@@ -1531,6 +1527,8 @@ int GameShell::run() {
             draw_ = turbo_ <= 1 || st != State::Playing || input || sf_.look || !shots_.empty() ||
                     turbo_frame_++ % uint32_t(turbo_) == 0;
         }
+        // Kopflos ohne Direct3D (Bildschirm aus oder gesperrt) rastert der Software-Rückfall nur die gespeicherten
+        // Bilder; mit Direct3D wirkt das nicht, das Fenster zeigt den Lauf (Vorschau der Taskleiste).
         if (auto_.on && !auto_.showcase) r_->set_raster(!shots_.empty());
         if (st != State::Playing) total_frames_ = 0;                    // Messfenster nur über Spielbilder
         window_->set_mouse_capture(st == State::Playing && !auto_.on);  // nur im laufenden Spiel, nicht in Menüs
