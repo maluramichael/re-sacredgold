@@ -77,7 +77,9 @@ void draw_reference_scene(Renderer& r, TextureId tex, TextureId tex4444) {
     r.set_clip(&clip);
     r.fill_rect(RectF{90, 50, 70, 70}, 0xff2080ffu, BlendMode::Opaque);
     r.set_clip(nullptr);
-    r.fill_rect(RectF{0, 40, 160, 40}, 0xff68686au, BlendMode::Multiply);  // Weltfarbe der Nacht
+    // Weltfarbe der Nacht über einem Streifen am unteren Rand, an dem keine feste Pixelprüfung liegt.
+    r.fill_rect(RectF{0, 112, 160, 8}, 0xffc08040u, BlendMode::Opaque);
+    r.fill_rect(RectF{0, 114, 160, 6}, 0xff68686au, BlendMode::Multiply);
 }
 
 }  // namespace

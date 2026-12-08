@@ -197,7 +197,7 @@ Eigene Festlegungen:
 - `NIGHT_DARKNESS` fest 50, die `Settings.cfg` wird dafür nicht gelesen.
 - `-daytime HH:MM` lässt die neue Uhr für die Darstellung bei dieser Zeit beginnen (Leiste und Weltfarbe), Spielzeit und Zeitgeber bleiben. Für Bilder.
 
-Offen: Lichtquellen (Laternen, Feuer, Zauber und das Licht des Helden, das im Original bei Nacht den Umkreis aufhellt, `0x54A7B0` laut OpenSacred), ihre Leuchtscheiben, Verliese, Wetter, die Gegenstandseffekte 850 und 851 auf den Gang der Uhr.
+Offen: Lichtquellen (Laternen, Feuer, Zauber und das Licht des Helden, das im Original bei Nacht den Umkreis aufhellt, `0x54A7B0` laut OpenSacred), ihre Leuchtscheiben, Verliese, Wetter, die Gegenstandseffekte 850 und 851 auf den Gang der Uhr, das Verblassen der Schatten der Statics mit 255 − N (`module-world.md`, nicht selbst gelesen; bei uns werden sie nur mit der Welt dunkler).
 
 ## Leistung
 
