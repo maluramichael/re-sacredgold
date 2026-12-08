@@ -635,6 +635,8 @@ SACRED_TEST_DATA(game_tree_fade) {
         double visible = 0;  // Anteil der Heldenpixel, durch die er das Bild ändert
         int pixels = 0;
     };
+    game::View found_view;  // Blick und Punkt des letzten Aufrufs
+    float found_fade_x = 0, found_fade_y = 0;
     auto look = [&](const game::CellPos& c, bool fade) {
         game::View v;
         v.width = w;
@@ -647,6 +649,9 @@ SACRED_TEST_DATA(game_tree_fade) {
         o.fade_x = float(v.screen_x(game::units_to_px_x(ux, uy)));
         o.fade_y = float(v.screen_y(game::units_to_px_y(ux, uy)) -
                          (t.stand_height(ux, uy, 0) * game::kModelPixels * game::kViewCos + 60.8) * v.zoom);
+        found_view = v;
+        found_fade_x = o.fade_x;
+        found_fade_y = o.fade_y;
         scene::SceneObject empty = o;  // derselbe Punkt ohne Figur: der Baum ist auch hier durchsichtig
         empty.draw = [](Renderer&) {};
         Look l;
@@ -687,4 +692,34 @@ SACRED_TEST_DATA(game_tree_fade) {
         save_bmp(path_join(out, "game-tree-solid.bmp"), solid.with);
         save_bmp(path_join(out, "game-tree-faded.bmp"), faded.with);
     }
+    // Das Spiel zeichnet über Direct3D 9: Eckalpha und Alphatest müssen dort dasselbe ergeben.
+    if (!d3d9_available()) {
+        check(true, "Direct3D 9 fehlt: Vergleich übersprungen");
+        return;
+    }
+    Window window("sacred_test tree", w, h, false);
+    DisplaySettings ds;
+    ds.width = w;
+    ds.height = h;
+    ds.vsync = false;
+    std::string why;
+    std::unique_ptr<Renderer> d3d = create_d3d9_renderer(window, ds, &why);
+    if (!d3d) {
+        check(true, "kein D3D9-Gerät (" + why + "): Vergleich übersprungen");
+        return;
+    }
+    scene::TexturePages d3d_pages(*d3d, world.textures, 512);
+    scene::SceneObject o = hero_object(hero, t, found_view, found, d3d_pages);
+    o.fades = true;
+    o.fade_x = found_fade_x;
+    o.fade_y = found_fade_y;
+    const Image hw = render_scene(*d3d, world, store, found_view, {o}, &d3d_pages);
+    check(hw.width == w && hw.height == h, "Direct3D-Bild ausgelesen");
+    if (hw.width != w || hw.height != h) return;
+    size_t off = 0;
+    for (size_t i = 0; i < hw.pixels.size(); ++i) off += max_channel_diff(hw.pixels[i], faded.with.pixels[i]) > 8;
+    check(off * 1000 < hw.pixels.size() * 5,
+          fmt("Direct3D 9 gegen Software mit Durchsicht: %zu von %zu Pixeln weichen um mehr als 8 ab", off,
+              hw.pixels.size()));
+    if (const char* out = std::getenv("SACRED_TEST_SHOTS")) save_bmp(path_join(out, "game-tree-d3d9.bmp"), hw);
 }

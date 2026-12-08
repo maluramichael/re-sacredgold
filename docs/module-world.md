@@ -157,7 +157,7 @@ Wessen Punkt zählt (OpenSacred, dort am Code `0x631485` bis `0x6315EA`; hier ni
 
 Eigene Festlegungen und Lücken: der Punkt liegt 60,8 Pixel über den Füßen, das ist die Rahmenmitte für die Größe 20 x 170 (`0x44CF20`, OpenSacred `docs/re/cursor.md`); die Typen mit eigener Größe (`0x428850`) nehmen denselben Wert. Pferde und der Fall "Feind mit Fernwaffe, der noch nicht kämpft" fehlen. Der Weg der Flüssigkeitszellen (`0x62E410`) bleibt außen vor.
 
-Test `sacred_test <spiel> game_tree`: Alphawerte wie am laufenden Original abgelesen, Held hinter Fichten bei 3470,2790 ohne Durchsicht zu 19 %, mit ihr zu 99 % sichtbar. Zum Ansehen: `pwsh -File tools/try.ps1 baeume`.
+Test `sacred_test <spiel> game_tree`: Alphawerte wie am laufenden Original abgelesen, Held hinter Fichten bei 3470,2790 ohne Durchsicht zu 19 %, mit ihr zu 99 % sichtbar, Direct3D 9 gegen Software dabei gleich (68 von 160.000 Pixeln um mehr als 8 verschieden). Zum Ansehen: `pwsh -File tools/try.ps1 baeume`.
 
 ## Innenräume und Stockwerke (08.12.2026, Karte 3714)
 
