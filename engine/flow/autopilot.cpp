@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -11,6 +12,7 @@
 
 #include "core/file.h"
 #include "core/log.h"
+#include "flow/autopilot_march.h"
 #include "game/hero_character.h"
 #include "game/path.h"
 #include "game/session.h"
@@ -33,7 +35,7 @@ const Verb kVerbs[] = {{"step", 1, -1},    {"limit", 1, 1},   {"await", 1, 2},  
                        {"key", 1, 1},      {"type", 1, -1},   {"answer", 1, 1}, {"close", 0, 0}, {"talk", 1, 1},
                        {"touch", 1, 1},    {"open", 2, 2},    {"walk", 2, 3},   {"gate", 4, 4},  {"hunt", 3, 3},
                        {"loot", 1, 1},     {"equip", 0, 0},   {"wait", 1, 1},   {"shot", 1, 1},  {"protect", 1, 1},
-                       {"remember", 0, 0}, {"compare", 0, 0}, {"expect", 2, 4}, {"gap", 1, -1}};
+                       {"remember", 0, 0}, {"compare", 0, 0}, {"expect", 2, 4}, {"gap", 1, -1},  {"march", 1, 3}};
 
 std::string format(const char* f, ...) {
     char buf[512];
@@ -500,6 +502,78 @@ Autopilot::Step Autopilot::step_gate(AutopilotView& v, const RouteStep& s) {
     return Step::Busy;
 }
 
+Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
+    game::GameSession* session = v.session();
+    if (!session || v.state() != State::Playing) return Step::Busy;
+    const game::Hero& h = session->game().hero();
+    int gx = 0, gy = 0, radius = 3;
+    if (std::isdigit(uint8_t(s.args[0][0]))) {
+        if (s.args.size() < 2) {
+            fail("march braucht zwei Zellkoordinaten oder einen Namen");
+            return Step::Failed;
+        }
+        gx = number(s, 0), gy = number(s, 1);
+        if (s.args.size() > 2) radius = number(s, 2);
+    } else {
+        radius = s.args.size() > 1 ? number(s, 1) : 4;
+        if (const game::Creature* c = session->population().find_creature(s.args[0])) {
+            gx = c->cell_x(), gy = c->cell_y();
+        } else if (const game::WorldObject* o = session->population().find_object(s.args[0])) {
+            gx = o->cx, gy = o->cy;
+        } else {
+            fail("nichts mit dem Namen " + s.args[0]);
+            return Step::Failed;
+        }
+    }
+    if (cells(h.cell_x(), h.cell_y(), gx, gy) <= radius) return Step::Done;
+
+    // Wie weit er auf dem Weg ist: die nächste Zelle ab der bisherigen Stelle.
+    size_t at = st_.along;
+    int off = 1 << 30;
+    for (size_t i = st_.along; i < st_.way.size() && i < st_.along + 60; ++i) {
+        const int d = cells(h.cell_x(), h.cell_y(), st_.way[i].x, st_.way[i].y);
+        if (d <= off && st_.way[i].floor == h.floor) off = d, at = i;
+    }
+    const bool fighting = session->has_combat() && session->combat().hero().phase != game::HeroFight::Phase::Idle;
+    if (at > st_.along)
+        st_.along = at, st_.quiet = 0;
+    else if (!fighting)
+        ++st_.quiet;
+
+    const bool lost = off > 24, moved = cells(gx, gy, st_.goal_x, st_.goal_y) > 8, stalled = st_.quiet > 40;
+    if (st_.way.empty() || lost || moved || stalled) {
+        if (stalled) {
+            // Ab dem zweiten Mal an derselben Stelle die Zellen vor ihm meiden.
+            if (++st_.tries > 1)
+                for (size_t i = st_.along + 1; i < st_.way.size() && i < st_.along + 6; ++i)
+                    for (int dy = -1; dy <= 1; ++dy)
+                        for (int dx = -1; dx <= 1; ++dx)
+                            st_.avoid.insert((st_.way[i].y + dy) * game::kWorldCells + st_.way[i].x + dx);
+            say(format("march: hängt bei %d,%d, plant neu (%d)", h.cell_x(), h.cell_y(), st_.tries));
+        }
+        if (st_.tries > 12) {
+            fail(format("march kommt bei %d,%d nicht weiter", h.cell_x(), h.cell_y()));
+            return Step::Failed;
+        }
+        const MarchPlan plan = plan_march(session->vfs(), session->terrain().door_query(), h.cell(), gx, gy,
+                                          (std::max)(0, radius - 1), st_.avoid);
+        say(format("march %d,%d: %zu Zellen ab %d,%d%s", gx, gy, plan.cells.size(), h.cell_x(), h.cell_y(),
+                   plan.reached ? "" : format(", nur bis %d,%d", plan.end.x, plan.end.y).c_str()));
+        if (plan.cells.empty() || (!plan.reached && cells(h.cell_x(), h.cell_y(), plan.end.x, plan.end.y) <= 4)) {
+            fail(format("kein Weg nach %d,%d, nur bis %d,%d", gx, gy, plan.end.x, plan.end.y));
+            return Step::Failed;
+        }
+        st_.way = plan.cells;
+        st_.along = 0;
+        st_.quiet = 0;
+        st_.goal_x = gx, st_.goal_y = gy;
+    }
+    const game::CellPos& next = st_.way[(std::min)(st_.along + 12, st_.way.size() - 1)];
+    walk_click(v, next.x, next.y);
+    cooldown_ = 10;
+    return Step::Busy;
+}
+
 Autopilot::Step Autopilot::step_talk(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     const interact::Interaction* in = v.interaction();
@@ -786,6 +860,7 @@ Autopilot::Step Autopilot::run_step(AutopilotView& v, const RouteStep& s) {
     if (verb == "open") return step_open(v, s);
     if (verb == "walk") return step_walk(v, number(s, 0), number(s, 1), s.args.size() > 2 ? number(s, 2) : 1);
     if (verb == "gate") return step_gate(v, s);
+    if (verb == "march") return step_march(v, s);
     if (verb == "hunt") return step_hunt(v, s);
     if (verb == "loot") return step_loot(v, s);
     if (verb == "equip") return step_equip(v);
@@ -901,8 +976,9 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     const interact::Interaction* in = v.interaction();
     if (!session || !in || v.state() != State::Playing || !session->has_combat()) return false;
-    const bool in_world = s.verb == "walk" || s.verb == "gate" || s.verb == "loot" || s.verb == "open" ||
-                          s.verb == "talk" || s.verb == "touch" || s.verb == "hunt" || s.verb == "equip";
+    const bool moving = s.verb == "walk" || s.verb == "march" || s.verb == "gate" || s.verb == "loot" ||
+                        s.verb == "open" || s.verb == "talk" || s.verb == "touch";
+    const bool in_world = moving || s.verb == "hunt" || s.verb == "equip";
     // Hilfetexte, die unterwegs aufgehen, schließt er mit ihrem ersten Knopf.
     if (in->window_open() && in_world && s.verb != "talk") {
         say("Fenster unterwegs: " + in->window().dialog);
@@ -928,11 +1004,8 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
         return true;
     }
     // Punkte eines Aufstiegs; nicht beim Jagen, Anlegen und Ansprechen.
-    if ((s.verb == "walk" || s.verb == "gate" || s.verb == "loot" || s.verb == "open" || s.verb == "touch") &&
-        !in->trading() && train(v))
-        return true;
-    if (s.verb == "walk" || s.verb == "gate" || s.verb == "loot" || s.verb == "open" || s.verb == "talk" ||
-        s.verb == "touch") {
+    if (moving && s.verb != "talk" && !in->trading() && train(v)) return true;
+    if (moving) {
         if (const uint32_t enemy = attacker(*session, 3)) {
             const game::HeroFight& hf = session->combat().hero();
             if (hf.target != enemy || hf.phase == game::HeroFight::Phase::Idle) attack_click(v, enemy);

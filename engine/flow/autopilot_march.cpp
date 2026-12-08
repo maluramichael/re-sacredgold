@@ -1,0 +1,154 @@
+#include "flow/autopilot_march.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdlib>
+#include <map>
+#include <memory>
+#include <queue>
+
+#include "game/sector_store.h"
+#include "game/terrain.h"
+
+namespace sacred::flow {
+namespace {
+
+constexpr int kFloors = 4;
+constexpr int kBlock = 64;  // Zellen je Block, wie ein Sektor
+constexpr size_t kMaxExpanded = 6000000;
+constexpr int kNearWall = 8;  // Aufschlag neben Hindernissen: dort bleibt man beim Klicken leicht hängen
+constexpr int kAvoid = 400;   // Aufschlag auf Zellen, an denen er schon hing
+
+struct Node {
+    int32_t g = -1;
+    int32_t parent = -1;
+    uint8_t closed = 0;
+    uint8_t walk = 0;  // 0 ungeprüft, 1 begehbar, 2 nicht
+};
+
+// Knoten blockweise, erst beim ersten Zugriff. Schlüssel eines Knotens: Block und Stelle im Block.
+class Grid {
+public:
+    explicit Grid(game::Terrain& t) : t_(t) {}
+
+    // -1 außerhalb der Karte oder der Stockwerke.
+    int32_t key(int x, int y, int floor) {
+        if (x < 0 || y < 0 || x >= game::kWorldCells || y >= game::kWorldCells || floor < 0 || floor >= kFloors)
+            return -1;
+        const int block = (floor * 100 + y / kBlock) * 100 + x / kBlock;
+        const auto it = index_.find(block);
+        int32_t n;
+        if (it != index_.end()) {
+            n = it->second;
+        } else {
+            n = int32_t(blocks_.size());
+            index_.emplace(block, n);
+            blocks_.emplace_back(new Node[kBlock * kBlock]);
+            ids_.push_back(block);
+        }
+        return n * kBlock * kBlock + (y % kBlock) * kBlock + x % kBlock;
+    }
+    Node& at(int32_t k) { return blocks_[size_t(k / (kBlock * kBlock))][k % (kBlock * kBlock)]; }
+    game::CellPos pos(int32_t k) const {
+        const int block = ids_[size_t(k / (kBlock * kBlock))];
+        const int cell = k % (kBlock * kBlock);
+        game::CellPos c;
+        c.floor = block / 10000;
+        c.y = (block / 100 % 100) * kBlock + cell / kBlock;
+        c.x = (block % 100) * kBlock + cell % kBlock;
+        return c;
+    }
+    bool walkable(int x, int y, int floor) {
+        const int32_t k = key(x, y, floor);
+        if (k < 0) return false;
+        Node& n = at(k);
+        if (!n.walk) n.walk = t_.walkable(x, y, floor) ? 1 : 2;
+        return n.walk == 1;
+    }
+
+private:
+    game::Terrain& t_;
+    std::map<int, int32_t> index_;
+    std::vector<std::unique_ptr<Node[]>> blocks_;
+    std::vector<int> ids_;
+};
+
+bool is_stair(const Cell* c) {
+    if (!c) return false;
+    const int nib = c->ground & 0x0F;
+    return nib >= 5 && nib <= 8;
+}
+
+int octile(int dx, int dy) {
+    dx = std::abs(dx);
+    dy = std::abs(dy);
+    return 10 * (std::max)(dx, dy) + 4 * (std::min)(dx, dy);
+}
+
+}  // namespace
+
+MarchPlan plan_march(const Vfs& vfs, const game::DoorQuery* doors, const game::CellPos& start, int goal_x, int goal_y,
+                     int radius, const std::set<int>& avoid) {
+    MarchPlan out;
+    out.end = start;
+    game::SectorStore store(vfs);
+    game::Terrain terrain(store);
+    terrain.set_door_query(doors);
+    Grid grid(terrain);
+
+    const int32_t first = grid.key(start.x, start.y, start.floor);
+    if (first < 0) return out;
+    using Item = std::pair<int, int32_t>;  // (f, Knoten), kleinstes f zuerst
+    std::priority_queue<Item, std::vector<Item>, std::greater<Item>> open;
+    grid.at(first).g = 0;
+    open.push({octile(goal_x - start.x, goal_y - start.y), first});
+    int32_t best = first, reached = -1;
+    int best_h = octile(goal_x - start.x, goal_y - start.y);
+    static const int kDx[8] = {1, -1, 0, 0, 1, 1, -1, -1};
+    static const int kDy[8] = {0, 0, 1, -1, 1, -1, 1, -1};
+    while (!open.empty() && out.expanded < kMaxExpanded) {
+        const int32_t cur = open.top().second;
+        open.pop();
+        if (grid.at(cur).closed) continue;
+        grid.at(cur).closed = 1;
+        ++out.expanded;
+        const game::CellPos c = grid.pos(cur);
+        const int h = octile(goal_x - c.x, goal_y - c.y);
+        if (h < best_h) best_h = h, best = cur;
+        if ((std::max)(std::abs(goal_x - c.x), std::abs(goal_y - c.y)) <= radius) {
+            reached = cur;
+            break;
+        }
+        const int base = grid.at(cur).g;
+        const bool stairs_here = is_stair(terrain.level_cell(c.x, c.y, c.floor));
+        for (int k = 0; k < 8; ++k) {
+            const int nx = c.x + kDx[k], ny = c.y + kDy[k];
+            if (k >= 4 && (!grid.walkable(nx, c.y, c.floor) || !grid.walkable(c.x, ny, c.floor))) continue;
+            if (!grid.walkable(nx, ny, c.floor)) continue;
+            bool stairs = stairs_here;
+            const game::LevelChange lc = terrain.enter_cell(nx, ny, c.floor, stairs);
+            const int32_t next = grid.key(nx + lc.dx, ny + lc.dy, lc.floor);
+            if (next < 0 || grid.at(next).closed) continue;
+            int cost = k >= 4 ? 14 : 10;
+            for (int w = 0; w < 4; ++w)
+                if (!grid.walkable(nx + 2 * kDx[w], ny + 2 * kDy[w], lc.floor)) {
+                    cost += kNearWall;
+                    break;
+                }
+            if (!avoid.empty() && avoid.count(ny * game::kWorldCells + nx)) cost += kAvoid;
+            const int g = base + cost;
+            if (grid.at(next).g >= 0 && grid.at(next).g <= g) continue;
+            grid.at(next).g = g;
+            grid.at(next).parent = cur;
+            open.push({g + octile(goal_x - nx, goal_y - ny), next});
+        }
+    }
+    out.reached = reached >= 0;
+    const int32_t end = out.reached ? reached : best;
+    for (int32_t i = end; i != first && i >= 0; i = grid.at(i).parent) out.cells.push_back(grid.pos(i));
+    std::reverse(out.cells.begin(), out.cells.end());
+    out.end = grid.pos(end);
+    return out;
+}
+
+}  // namespace sacred::flow
