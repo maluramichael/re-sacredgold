@@ -415,6 +415,51 @@ Karte 3705. "Exe" heißt selbst an der GOG-Exe 2.28 gelesen (capstone), [OS] hei
 - Zeiger, Mouseover-Text und Blinken der Klickflächen; Zeichnen der Kartenzeichen (Weltkarte).
 - `Gewinn`: Setteil nach Questzähler, Abfall der Erfahrung hoher Helden (`0x57E050`), Rune nach Nebenquests.
 
+## Verhalten, Animation, Ton und Szene
+
+`engine/game/script_ops_actors.cpp`, Zustand in `script_scene.h`, Tests `script_actors_sounds`, `script_actors_scene` und `script_actors_novice`.
+
+### Belegt
+
+Aus OpenSacred `docs/re/netscript.md` ("The anim mode and the creatures' queues", "The other kinds, the waits and the cinema"), `sound.md` und `saves.md`, dort am Code der GOG-Exe gelesen und hier übernommen, soweit nichts anderes steht:
+
+- `SetAnimMode` (88, `0x47738B`) setzt ein Bit; solange es steht, warten Datensätze, die eine Kreatur nennen, in deren Schlange (`+0x588`). Je Welttakt (0,1 s) geht höchstens ein Eintrag, eine Schlange über 500 wird geleert. Solange sie nicht leer ist, ruht das eigene Verhalten der Kreatur.
+- `SetCinemaMode` (134, `0x47740E`) setzt dazu das Kinobit: der Held hält an, die Welt nimmt keine Maus an (`0x6172ED`), die Oberfläche weicht zwei schwarzen Balken, die mit 30 Zeilen je Sekunde bis 64 von 768 wachsen (`0x758ED0`).
+- `SetPlayMode` (89, `0x4A4040`) nimmt beide Bits sofort zurück. Keiner der 1.160 Datensätze nennt eine Kreatur.
+- `Wait` (90, `0x59CAA5`): nur im Modus. `58` solange der Modus steht, `59` bis `5C` solange die andere kämpft, lebt, steht beziehungsweise bis sie steht, `5F` Sekunden (negativ Hundertstel) ab dem Datensatz. In den Daten kommen nur `58`, `5C` und `5F` vor.
+- `PlayAnim` (91, `0x4A2550`): im Modus eingereiht (wartet, solange ein Skriptclip läuft, spielt einmal), außerhalb nimmt ihn nur Shaddar (Typ 700, `0x52E8AB`).
+- `ActObj` (93, `0x4A4310`): erstes `01` Kreatur oder Held, zweites Objekt; die Marken `07 0F 26 2D` öffnen (Vorgabe), `06 10 27 2C` schließen.
+- `Morph` (79, `0x4A15A0`): dasselbe Objekt mit neuem Typ; Name, Ort, Gruppe, Dialog, Funktionen und Ausrüstung bleiben, die Werte entstehen neu.
+- `PlaySound` (104, `0x4A9730`): spielt sofort als eine Zeile zur Zeit; ohne `SOUND_FX` am Anfang kommt `SOUND_FX_` davor, ein unbekannter Name bleibt stumm, das Schließen des Fensters beendet die Zeile (`0x693FB0`). Mit zweitem `01` im Modus wartet der Ton in der Schlange dieser Kreatur.
+- Die Namen stehen nur in der Exe (Tabelle `0x964870`). `engine/audio/sound_names.cpp` führt Kennung und Name der Töne, die die ausgelieferten Skripte nennen (selbst ausgelesen): von 1.059 Namen haben 843 einen Ton, alle Kennungen liegen in `sound.pak`, nur `JINGLE_WATER` (6528) ist eine Musikdatei.
+- `AutoSave` (121, `0x4AC740`, selbst gelesen): nur die Tags `16`, `1D`, `1E` geben die Nummer (`0x4AC781`); die 88 Datensätze mit `01` speichern also nicht. Gespeichert wird in den ersten freien Platz, benannt nach dem Text.
+- `SetFocus` (70, `0x49DAF0`, selbst gelesen): Ereignis 1 der Engine mit der Kennung, die Engine merkt sie als ihre geführte Kreatur (`+0x13C`, `0x619055`); `hero` ist der eigene Held.
+- `Partikel` (99, `0x4A8BB0`): bis zu fünf Zahlen (Zelle, Farbe, Variante, Stockwerk) und Namen.
+
+### Umsetzung und eigene Festlegungen
+
+- Eingereiht werden `NPC_Goto`, `Teleport`, `Wait`, `PlayAnim`, `ActObj`, `Morph` und `PlaySound`. Modi, Blickpunkt und Schlangen stehen im Spielstand (Abschnitt `SCEN`), laufende Clips nicht.
+- Der Held hat keine Schlange: seine Datensätze wirken sofort oder, bei `Wait` und `PlayAnim`, gar nicht.
+- `CallFunktion` mit Kreatur läuft weiter sofort (im Original eingereiht, Art 12), damit kein Questschritt an einer Schlange hängt. Folge: in `QIS_OnEnter56` kehrt die Kamera schon vor der Szene zum Helden zurück.
+- `Attack` wirkt auch im Modus sofort. Im Original wartet er und kämpft ohne `67` gar nicht (`0x59E3D6`).
+- Ein eingereihter Weg ohne Ebene nimmt die beim Losgehen, nicht die beim Datensatz. So kommt die erste Novizin wie bisher an der Treppe (3237, 2524) an (`script_actors_novice`).
+- Ein Weg in nicht geladene Sektoren gilt für die Schlange als erledigt, die KI holt ihn nach.
+- Ein eingereihtes `Morph` setzt die Werte neu wie das sofortige (im Original behält es Stufe und Leben).
+- Wartezeiten laufen mit der Spielzeit statt mit der Uhr des Rechners.
+- `AutoSave` richtet sich nach der Option "autosave" und speichert nicht im Mehrspieler und nicht unter dem Autopiloten.
+- `SetFocus` führt nur die Kamera, Klicks gehen weiter an den Helden.
+- Clips laufen mit Tempo 1; ohne Darstellung (Tests) dauern sie 1,5 s.
+- `ActObj` geht als `SetObjState` an die Interaktion und spielt die Bewegung auch an einer schon offenen Tür.
+- `Partikel` wird nur gesammelt (`take_particles`) und zählt deshalb nicht als umgesetzt.
+
+### Offen
+
+- Zeichnen der Partikel, dazu die Kraftquelle der Statuen (`statue_ok`: zwei Zahlen ohne Namen, heilt den Helden).
+- `PlayAnim` 255 (Vilya tragen) und das Festhalten von Shaddars Clip 163.
+- `PlaySound` mit Tag `16` (Name aus dem Interpreter, 11 Datensätze) und `JINGLE_WATER`.
+- Nicht gehört und nicht im Fenster gesehen: Zeilen, Balken, Kamera, Clips.
+- `progress_script_host` führt nur den Baum der Seraphim aus; dort hat kein `SetFocus`, `Wait` oder `ActObj` ein vorhandenes Ziel, die drei Typen stehen darum weiter als fehlend in der Liste.
+
 ## Widersprüche der Quellen und wie sie entschieden sind
 
 | Frage | OpenSacred | openheilig | Entscheidung |

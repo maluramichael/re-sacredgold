@@ -404,7 +404,8 @@ void CreatureBrain::update(Population& pop, const Hero& hero, double dt) {
                 c.scripted = script_walk(c, !c.searched);
             }
         }
-        if (c.scripted || c.fighting) continue;  // Kampf (game/combat.h) entscheidet selbst
+        // Kampf (game/combat.h) entscheidet selbst; eine Warteschlange der Skripte lässt eigenes Verhalten ruhen.
+        if (c.scripted || c.fighting || c.queued) continue;
         if (c.follows()) {
             follow(c, hero, danger);  // schläft nie und folgt auch mit Dialog
             continue;

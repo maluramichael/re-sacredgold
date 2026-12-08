@@ -12,6 +12,7 @@
 // füllt neu; die Init-Funktionen der Regionen (Region<n>Init) fehlen, weil die Tabelle Gebiet -> Region
 // (0x95CBFC) nicht gelesen ist.
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <set>
 #include <string>
@@ -21,6 +22,7 @@
 #include "game/actors.h"
 #include "game/script_items.h"
 #include "game/script_hooks.h"
+#include "game/script_scene.h"
 #include "script/interpreter.h"
 
 namespace sacred::game {
@@ -76,6 +78,7 @@ struct HostSnapshot {
     std::vector<GroupRule> rules;
     MusicRequest music;  // letztes PlayMusic; der Ton liest es nach dem Laden nicht (flow/soundtrack.h)
     std::vector<ScriptTimer> timers;
+    SceneState scene;  // Modi, Blickpunkt und Warteschlangen (script_scene.h)
 };
 
 // Gegenstand, den ein Skript dem Helden direkt gibt (CreateObj mit 61 oder 62 ohne 8E). Hier kommt er in den
@@ -134,6 +137,7 @@ public:
     void give_experience(int32_t amount, const script::CallContext& ctx) override;
     void give_gold(int32_t amount, const script::CallContext& ctx) override;
     void play_sound(const std::string& name, const script::CallContext& ctx) override;
+    bool queue_sound(const std::string& name, const std::string& who, const script::CallContext& ctx) override;
     void set_start_position(int32_t x, int32_t y, int32_t layer) override;
     void quest_log(int32_t quest, int32_t kind, const std::string& text_key) override;
     void quest_event(int32_t quest, script::QuestEvent ev) override;
@@ -151,6 +155,18 @@ public:
     int32_t random() override;
     void world_record(const script::Record& rec, const script::CallContext& ctx) override;
     void typed_done(uint16_t op) override;
+
+    // Szene (script_ops_actors.cpp): ein Bild Warteschlangen und Skriptbewegungen, vor der KI.
+    void tick_scene(double dt);
+    const SceneState& scene() const { return scene_; }
+    bool cinema() const { return scene_.cinema; }
+    // Kreatur der Kamera (SetFocus), nullptr: der Held.
+    const Creature* focus_creature() const;
+    // Dauer der Bewegung eines Platzes für den Typ in Sekunden, 0: das Modell hat ihn nicht.
+    void set_clip_lookup(std::function<double(int32_t, int)> f) { clip_lookup_ = std::move(f); }
+    std::vector<ParticleRequest> take_particles();
+    std::vector<AutoSaveRequest> take_autosaves();
+    bool take_hero_stop();  // SetCinemaMode hält den Helden an
 
     // Ergebnisse
     bool has_start() const { return start_found_; }
@@ -195,6 +211,11 @@ private:
     bool ops_pools(const script::Record& r, const script::CallContext& ctx);   // Pools, Regionen, Quests
     bool ops_actors(const script::Record& r, const script::CallContext& ctx);  // Verhalten, Animation, Ton, Szene
     bool ops_items(const script::Record& r, const script::CallContext& ctx);   // Gegenstände, Belohnungen, Karte
+    void enqueue(Creature& c, SceneStep step);
+    bool step_done(Creature& c, SceneStep& step);
+    void start_clip(Creature& c, int slot, int count);
+    void morph(Creature& c, int32_t type);
+    bool act_obj(const std::string& object, bool open);
     void fill_sector(const script::Record& r);
     // SetNPCState (3) für die genannte Kreatur, SetGroupState (73) für jedes lebende Mitglied der Gruppe.
     void set_npc_state(const script::Record& r);
@@ -204,7 +225,7 @@ private:
     bool attack(const script::Record& r);
     // Befehl an den Kampf: SetHP (percent), Attack (target) oder Abbruch für einen Laufbefehl; Kennung 0 ist der Held.
     struct FightOrder {
-        enum class Kind : uint8_t { Health, Attack, BreakOff };
+        enum class Kind : uint8_t { Health, Attack, BreakOff, Morph };
         Kind kind = Kind::Health;
         uint32_t creature = 0, target = 0;
         int percent = 0;
@@ -239,6 +260,12 @@ private:
     MusicRequest playing_;
     std::vector<int> movies_;
     std::vector<std::string> sounds_;
+    SceneState scene_;
+    double scene_tick_ = 0;
+    bool hero_stop_ = false;
+    std::function<double(int32_t, int)> clip_lookup_;
+    std::vector<ParticleRequest> particles_;
+    std::vector<AutoSaveRequest> autosaves_;
     std::map<int32_t, std::vector<std::pair<int32_t, std::string>>> log_;
     std::map<int32_t, script::QuestEvent> quest_states_;
     std::map<int, SpawnValues> spawn_values_;  // y * 100 + x

@@ -82,7 +82,12 @@ public:
     virtual void give_experience(int32_t amount, const CallContext& ctx) = 0;      // 17
     virtual void give_gold(int32_t amount, const CallContext& ctx) = 0;            // 18
     virtual void play_sound(const std::string& name, const CallContext& ctx) = 0;  // 104
-    virtual void set_start_position(int32_t x, int32_t y, int32_t layer) = 0;      // 45
+    // 104 mit zweitem 01: true, wenn der Ton in der Warteschlange dieser Kreatur wartet (Anim-Modus).
+    virtual bool queue_sound(const std::string& name, const std::string& who, const CallContext& ctx) {
+        (void)name, (void)who, (void)ctx;
+        return false;
+    }
+    virtual void set_start_position(int32_t x, int32_t y, int32_t layer) = 0;  // 45
 
     // Quests und Dialoge
     virtual void quest_log(int32_t quest, int32_t kind, const std::string& text_key) = 0;  // 53

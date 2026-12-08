@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <functional>
 
+#include "audio/sound_names.h"
 #include "game/clock.h"
 #include "game/combat.h"
 #include "game/fill_packs.h"
@@ -95,6 +96,9 @@ void GameScriptHost::order(const FightOrder& o) {
             break;
         case FightOrder::Kind::BreakOff:
             combat_->script_break_off(o.creature);
+            break;
+        case FightOrder::Kind::Morph:
+            combat_->script_morph(o.creature);
             break;
     }
 }
@@ -240,8 +244,17 @@ void GameScriptHost::teleport(const std::string& who, const ScriptPosition& to, 
         return;
     }
     if (Creature* c = pop_.find_creature(who)) {
-        brain_.place(*c, ux, uy, (std::max)(0, to.layer));
-        c->goto_pending = false;
+        if (scene_.anim) {  // wartet in der Schlange (Art 9)
+            SceneStep s;
+            s.kind = SceneStep::Kind::Teleport;
+            s.x = ux;
+            s.y = uy;
+            s.floor = (std::max)(0, to.layer);
+            enqueue(*c, s);
+        } else {
+            brain_.place(*c, ux, uy, (std::max)(0, to.layer));
+            c->goto_pending = false;
+        }
         ++stats_.handled_ops[46];
     }
 }
@@ -251,7 +264,16 @@ void GameScriptHost::npc_goto(const std::string& who, const ScriptPosition& to, 
     Creature* c = pop_.find_creature(who);
     if (!c) return;
     ++stats_.gotos;
+    if (scene_.anim) {  // wartet in der Schlange (Art 1)
+        SceneStep s;
+        s.x = to.world_point ? std::fabs(double(to.x)) : cell_center_units(to.x);
+        s.y = to.world_point ? std::fabs(double(to.y)) : cell_center_units(to.y);
+        s.floor = to.layer > 0 ? to.layer : -1;  // -1: die beim Losgehen
+        enqueue(*c, s);
+        return;
+    }
     // Erst im nächsten Takt mit geladenen Sektoren (Startskript läuft vor dem Laden der Welt).
+    c->scripted_clip = 0;  // ein Laufbefehl bricht die Skriptbewegung ab
     c->goto_pending = true;
     c->goto_x = to.world_point ? std::fabs(double(to.x)) : cell_center_units(to.x);
     c->goto_y = to.world_point ? std::fabs(double(to.y)) : cell_center_units(to.y);
@@ -316,6 +338,7 @@ void GameScriptHost::give_gold(int32_t amount, const CallContext&) {
 void GameScriptHost::play_sound(const std::string& name, const CallContext& ctx) {
     ++stats_.sounds;
     sounds_.push_back(name);
+    if (script_sound_id(name)) ++stats_.handled_ops[104];  // ein unbekannter Name bleibt stumm
     if (hooks_) hooks_->hook_play_sound(name, ctx);
 }
 
@@ -421,7 +444,7 @@ bool GameScriptHost::creature_position(const std::string& cpos, ScriptPosition& 
 }
 
 void GameScriptHost::typed_done(uint16_t op) {
-    // 26, 44, 53, 60 und 95 zählen ihre Methoden selbst (nur mit Empfänger); 104 hat noch keinen Ton zur Folge.
+    // 26, 44, 53, 60 und 95 zählen ihre Methoden selbst (nur mit Empfänger), 104 nur mit bekanntem Tonnamen.
     if (op != 26 && op != 44 && op != 53 && op != 60 && op != 95 && op != 104) ++stats_.handled_ops[op];
 }
 
@@ -951,6 +974,7 @@ HostSnapshot GameScriptHost::snapshot() const {
     h.rules = rules_;
     h.music = playing_;
     h.timers = timers_;
+    h.scene = scene_;
     return h;
 }
 
@@ -969,6 +993,11 @@ void GameScriptHost::restore(HostSnapshot s) {
     rules_ = std::move(s.rules);
     playing_ = std::move(s.music);
     timers_ = std::move(s.timers);
+    scene_ = std::move(s.scene);
+    for (Creature& cr : pop_.creatures()) cr.queued = scene_.queues.count(cr.id) != 0;
+    hero_stop_ = false;
+    particles_.clear();
+    autosaves_.clear();
     music_.clear();
     movies_.clear();
     sounds_.clear();

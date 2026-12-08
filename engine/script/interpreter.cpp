@@ -895,7 +895,7 @@ bool Interpreter::host_typed(const Record& r, const CallContext& ctx) {
             host_.open_dialog(str(0x01), ctx);
             return true;
         case 104:
-            host_.play_sound(str(0x01), ctx);
+            if (r.count(0x01) < 2 || !host_.queue_sound(str(0x01), str(0x01, 1), ctx)) host_.play_sound(str(0x01), ctx);
             return true;
         default:
             return false;

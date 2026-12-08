@@ -222,6 +222,29 @@ std::shared_ptr<const GrnFile> ActorModels::fight_motion(ActorModel& am, game::F
     return m;
 }
 
+std::shared_ptr<const GrnFile> ActorModels::slot_motion(ActorModel& am, int slot) {
+    if (am.entry < 0 || slot <= 0) return nullptr;
+    auto it = am.fight.find(slot);
+    if (it != am.fight.end()) return it->second;
+    const int one[] = {slot};
+    std::shared_ptr<const GrnFile> m = motion(pak_.entry(uint32_t(am.entry)), one, 1);
+    am.fight[slot] = m;
+    if (m) am.bytes += size_t(m->animation.tracks.size()) * 4096;
+    return m;
+}
+
+double ActorModels::slot_duration(const std::string& model, int slot) {
+    const int mi = pak_.find(model);
+    if (mi < 0 || slot <= 0) return 0;
+    const int one[] = {slot};
+    try {
+        const std::shared_ptr<const GrnFile> m = motion(pak_.entry(uint32_t(mi)), one, 1);
+        return m ? double(m->animation.duration) : 0.0;
+    } catch (const std::exception&) {
+        return 0;
+    }
+}
+
 game::MotionTiming ActorModels::fight_timing(const std::string& model, game::FightMotion kind, int weapon_class,
                                              int variant) {
     const std::string key = key_of(model) + "/" + std::to_string(int(kind)) + "/" + std::to_string(weapon_class) + "/" +

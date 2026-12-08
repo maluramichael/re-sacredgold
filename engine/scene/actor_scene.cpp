@@ -256,6 +256,13 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             game::grid_dir_to_model(c.dir_x, c.dir_y, p.a, p.b);
             p.t = float(c.clip_time + (c.stride == game::Stride::Stand ? c.clip_phase : 0.0));
             if (s_.has_combat()) apply_fight_pose(models_, am, s_.combat().pose(c.id), p);
+            // PlayAnim der Skripte geht vor, auch vor dem Liegen eines Toten.
+            if (c.scripted_clip)
+                if (const std::shared_ptr<const GrnFile> m = models_.slot_motion(am, c.scripted_clip)) {
+                    p.motion = m;
+                    p.t = float(c.scripted_clip_time);
+                    p.from.reset();
+                }
             if (!c.equipment.empty()) {
                 const std::vector<OutfitPiece> held = weapons_of(c);
                 if (!held.empty())

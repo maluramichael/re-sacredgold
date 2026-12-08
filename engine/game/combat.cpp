@@ -663,6 +663,14 @@ void Combat::finish_death(uint32_t id) {
     it->second.health = it->second.block.max_health;
 }
 
+void Combat::script_morph(uint32_t id) {
+    auto it = fights_.find(id);
+    Creature* c = creature(id);
+    if (it == fights_.end() || !c || is_down(it->second)) return;  // eine Leiche bleibt, wie sie ist
+    stand_down(*c, it->second);
+    fights_.erase(it);
+}
+
 void Combat::script_break_off(uint32_t id) {
     auto it = fights_.find(id);
     Creature* c = creature(id);

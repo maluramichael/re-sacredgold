@@ -120,6 +120,10 @@ struct Creature {
     std::string sight_function;
     bool sight_pending = false;
     bool dead = false;  // getötet (Leiche oder Todesbewegung); steht nicht im Stand, folgt aus dem Kampfzustand
+    // Skriptbewegung (PlayAnim): Platz (0 keine), Zeit und Dauer; nicht im Spielstand.
+    int scripted_clip = 0;
+    double scripted_clip_time = 0, scripted_clip_length = 0;
+    bool queued = false;  // hat eine Warteschlange (script_scene.h): eigene Entscheidungen ruhen
 
     double x = 0, y = 0;  // Welteinheiten
     int floor = 0;

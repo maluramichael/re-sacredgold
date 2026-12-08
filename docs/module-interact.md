@@ -170,9 +170,9 @@ Belegt (`progress_script_host`, Seraphim-Sitzung mit angehängtem `Interaction`)
 | 71 | `NPC_TalkTo` | Dialog, mit HERO spricht der Held hin | übernommen |
 | 78, 107 | `FillChest`, `BalanceSpawnItem` | Inhalt der Behälter | übernommen, belegt |
 | 86 | `SetIcon` | Bild des Dialogeintrags | übernommen |
-| 93 | `ActObj` | Auslöser mit Bewegung umschalten | übernommen |
+| 93 | `ActObj` | der Host schickt es als `SetObjState` hierher (`module-script.md`) | übernommen |
 | 95 | `Popup` | Gespräch des Helden | übernommen, belegt |
-| 104 | `PlaySound` | im Fenster gemerkt (Ton offen) | übernommen |
+| 104 | `PlaySound` | im Fenster gemerkt; den Ton spielt die Anwendung (`module-script.md`) | übernommen |
 | 106 | `SetRgnDialog` | Dialog nach Typ (Region 0) | übernommen |
 | 130 | `Teleporter` | freischalten und Auswahlfenster | belegt (`waypoint_travel`) |
 | 131 | `GameActive` | Spielzeit an und aus | übernommen, belegt |

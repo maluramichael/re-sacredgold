@@ -23,6 +23,7 @@
 #include "assets/vfs.h"
 #include "audio/audio_device.h"
 #include "audio/sound_bank.h"
+#include "audio/sound_names.h"
 #include "autopilot_host.h"
 #include "combat_view.h"
 #include "core/file.h"
@@ -173,13 +174,16 @@ private:
     std::unique_ptr<flow::SoundOutput> output_;
     flow::Soundtrack soundtrack_;
     SoundHandle voice_ = 0;
+    SoundHandle script_voice_ = 0;  // Zeile von PlaySound: eine zur Zeit (0x693FE0)
+    bool script_talk_ = false;      // Dialogfenster offen im letzten Bild
+    float cinema_bars_ = 0;         // Höhe der Kinobalken bei 768 Bildzeilen
 
     // Filme
     std::unique_ptr<MovieScreen> movie_;
     std::deque<std::string> movie_queue_;
     bool original_ = false;  // Original-Modus (docs/plan.md)
     Cheats cheats_;
-    int turbo_ = 1;          // -turbo N: gezeichnet wird jedes N-te Spielbild
+    int turbo_ = 1;  // -turbo N: gezeichnet wird jedes N-te Spielbild
     uint32_t turbo_frame_ = 0;
     bool draw_ = true;
     bool extras_movie_ = false;  // Film im Menü Extras gewählt: spielt immer, auch bei "Intro-Filme überspringen"
@@ -618,6 +622,9 @@ bool GameShell::loading_step() {
                 scene_->building_state = [s](uint32_t bi) { return s->game().building_state(bi); };
                 actor_models_->set_motion_table(&session_->data().motions);
                 session_->combat().set_motion_lookup(scene::fight_motion_lookup(*actor_models_, session_->types()));
+                session_->host().set_clip_lookup([m = actor_models_.get(), ses = session_.get()](int32_t t, int slot) {
+                    return m->slot_duration(ses->types().get(t).model, slot);
+                });
                 session_->combat().set_hero_protected(cheats_.god);
                 session_->combat().set_cheat_kill(cheats_.kill);
                 actors_ = std::make_unique<scene::ActorScene>(*session_, *actor_models_, *lookup_, *pages_);
@@ -783,6 +790,7 @@ void GameShell::leave_game() {
     item_sink_.reset();
     session_.reset();
     load_phase_ = 0;
+    cinema_bars_ = 0;
 }
 
 void GameShell::frame_game(const UiInput& in, double dt) {
@@ -989,6 +997,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             walk_press_ = false;
             press_on_ui_ = hf.over_ui || hf.click_used ||
                            (interact_ && portal_view_.over(*interact_, float(in.mouse_x), float(in.mouse_y)));
+            // Im Kinomodus nimmt die Welt keine Maus an (0x6172ED).
+            if (this->manual() && s.host().cinema()) press_on_ui_ = true;
             if (!press_on_ui_) click_at(in.mouse_x, in.mouse_y);
         } else if (left && !press_on_ui_ && game_time_ - press_time_ > 0.4 &&
                    !(interact_ && (interact_->pending() != interact::ActionKind::None || interact_->blocks_world() ||
@@ -1044,7 +1054,28 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         for (const game::MusicRequest& m : s.host().take_music()) soundtrack_.request(m);
         soundtrack_.update(
             dt, s.store().archive().find(g.hero().cell_x() / kSectorCells, g.hero().cell_y() / kSectorCells));
-        for (const std::string& snd : s.host().take_sounds()) (void)snd;  // Töne nach Namen: Tabelle offen
+        // PlaySound: eine Zeile zur Zeit, die neue löst die alte ab, das Schließen des Fensters beendet sie (0x693FB0).
+        uint32_t line = 0;
+        for (const std::string& snd : s.host().take_sounds())
+            if (const uint32_t id = script_sound_id(snd)) line = id;
+        const bool talking = interact_ && interact_->window_open();
+        if (script_voice_ && (line || (script_talk_ && !talking))) {
+            soundtrack_.stop(script_voice_);
+            script_voice_ = 0;
+        }
+        script_talk_ = talking;
+        if (line && bank_) script_voice_ = soundtrack_.sound(line, 1.0f);
+        // AutoSave (121): in den ersten freien Platz, benannt nach dem Text des Auftrags. Nicht unter dem Autopiloten,
+        // dessen Route die Zeilen des Speicherfensters zählt.
+        for (const game::AutoSaveRequest& a : s.host().take_autosaves())
+            if (settings_.opt.autosave && !pilot_ && !net_->in_session() && interact_)
+                saves_.save(
+                    -1,
+                    a.key.empty() ? s.data().texts.text_by_number(uint32_t(a.number)) : interact_->display_text(a.key),
+                    &s, interact_.get());
+        s.host().take_particles();  // Partikel zeichnet noch niemand
+        // Kinobalken: 30 Bildzeilen je Sekunde bis 64, danach ebenso zurück (0x758ED0).
+        cinema_bars_ = std::clamp(cinema_bars_ + float(s.host().cinema() ? 30.0 : -30.0) * float(dt), 0.0f, 64.0f);
         const std::vector<int> films = s.host().take_movies();
         if (!films.empty()) flow_.game_movies(films);
     }
@@ -1058,6 +1089,11 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             original_camera_.follow(hero.x, hero.y, g.hero_height());
             view_.cam_x = original_camera_.x;
             view_.cam_y = original_camera_.y;
+        }
+        if (const game::Creature* f = s.host().focus_creature()) {  // SetFocus: die Kamera bei einer Kreatur
+            view_.cam_x = game::units_to_px_x(f->x, f->y);
+            view_.cam_y = game::units_to_px_y(f->x, f->y) -
+                          (s.terrain().stand_height(f->x, f->y, f->floor) + 50.0) * game::kModelPixels * game::kViewCos;
         }
     }
     if (trace_.on())
@@ -1115,8 +1151,13 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             else
                 hud_.set_compass(0, 0);
             if (interact_) trade_.window().draw(*game_ui_, s.character(), interact_->trade().stock);
-            hud_.draw(*game_ui_, s.character(), day_minutes);
+            if (cinema_bars_ <= 0) hud_.draw(*game_ui_, s.character(), day_minutes);
             if (interact_) trade_.window().draw_overlay(*game_ui_, s.character(), interact_->trade().stock);
+        }
+        if (cinema_bars_ > 0) {
+            const float w = float(r_->width()), h = cinema_bars_ * float(r_->height()) / 768.0f;
+            r_->fill_rect(RectF{0, 0, w, h}, 0xff000000u);
+            r_->fill_rect(RectF{0, float(r_->height()) - h, w, h}, 0xff000000u);
         }
         if (interact_ && flow_.state() == State::Playing) {
             Ui& ui = *game_ui_;

@@ -65,6 +65,10 @@ public:
     // (OpenSacred docs/re/motions.md "Where the model lacks the slot"; der Held des Orakels hält mit seiner Klinge
     // die Plätze 2, 28 und 41). nullptr ohne Modell.
     std::shared_ptr<const GrnFile> gait_motion(ActorModel& am, game::Gait gait, int weapon_class);
+    // Bewegung eines Platzes (PlayAnim der Skripte), nullptr wenn das Modell ihn nicht hat.
+    std::shared_ptr<const GrnFile> slot_motion(ActorModel& am, int slot);
+    // Ihre Dauer in Sekunden nach Modellnamen (lädt nur die Bewegung), 0 ohne.
+    double slot_duration(const std::string& model, int slot);
     // Dauer und Zeitpunkte einer Kampfbewegung für ein Modell (lädt nur die Bewegung, nicht das Modell):
     // Dauer aus der Granny-Datei, Trefferzeitpunkte, Eigenfaktor und Fußzeitpunkte aus MOTIONS.PAK (Satz =
     // Ordinalzahl, Felder der MotionDesc +0x80..+0xA4), ohne Tabelle aus der MotionDesc in models.pak (dort bei den

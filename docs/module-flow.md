@@ -66,7 +66,7 @@ Belegt: Seraphim in 14 Schritten, 0,14 bis 0,20 s für die Sitzung; 26 Modelle u
 | 132 | `InfoPlayer` | Modus 23 Intro, 24/25 Unterwelt, 100 bis 103 Akte 1 bis 4: Filmauftrag an den Ablauf | übernommen, docs/module-video.md |
 | 120 | `GameEnd` | Abspannfilm | übernommen |
 | 17, 18 | `AddExp`, `AddGold` | nur Zustand (Summen) | |
-| 104 | `PlaySound` | Auftrag gesammelt, noch nicht gespielt (Tonnamen offen) | |
+| 104 | `PlaySound` | Ton nach Namen, eine Zeile zur Zeit (`module-script.md` "Verhalten, Animation, Ton und Szene") | übernommen |
 | 53, Quests | `QuestBook`, Questereignisse | Logbuchzeilen und Questzustand als Zustand; Variablen, Questflags, DefPos und Dialogtabelle führt der Interpreter | |
 | 24 | `GroupIsDead` | wahr, solange keine lebende Kreatur die Gruppe trägt | |
 | 41 | Blockwähler | Block 1 gilt (Anfangszustand jedes Dialogs) | vermutet |
@@ -163,7 +163,7 @@ Unter `docs/images/`, aufgenommen mit dem Testskript oben im Hintergrundmodus ü
 ## Offene Punkte
 
 - Kampf, Stufen, Gegenstände der Kreaturen (MakeGroup, Waffenpools), Beute: Paket rules. Die Ausrüstung der Kreaturen wird gemerkt, aber nicht gezeichnet.
-- Dialoge, Questbuch, Kompass, Auslöser (Türen öffnen, `TriggerPatch`), Zeitgeber, Tonnamen von `PlaySound`, Kino-Modus.
+- Dialoge, Questbuch, Kompass, Auslöser (Türen öffnen, `TriggerPatch`), Zeitgeber.
 - FillSector vollständig (eine Stufe je Lauf (`0x47D1AF`: die Heldenstufe zwischen niedrigster und höchster gehalten), Waffen aus `MakeGroup`, halbe Rudelplätze in Verliesen, Respawn, behaltene Kreaturen), Krabben und Fische, `ReplaceSpawn`, `RegionChange`, `FillRegion`, Region-Init.
 - KI der Bürger (Häuser, Partner, Tageszeiten), Gesten, Gruppenschritte, Ausweichen, Gedränge.
 - Speichern des Sitzungszustands (Meilenstein 13), Namenseingabe in der Heldenwahl (Name ist der Vorgabename der Klasse).

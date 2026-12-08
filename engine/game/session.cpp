@@ -157,6 +157,9 @@ void GameSession::update(double dt) {
         // Sektorfunktionen erst für geladene Sektoren, höchstens zwei je Bild (keine Ruckler beim Laufen).
         runner_->pump(2, cfg_.sync_sectors);
     }
+    // Warteschlangen der Skripte vor der KI (0x5396CC vor 0x53993D).
+    host_->tick_scene(dt);
+    if (host_->take_hero_stop()) game_->stop();
     brain_->update(pop_, h, dt);
     if (combat_) {
         combat_->update(dt);

@@ -32,6 +32,7 @@ constexpr uint32_t kTagFunctions = save_tag('C', 'F', 'U', 'N');
 constexpr uint32_t kTagTimers = save_tag('T', 'M', 'R', 'S');   // Zeitgeber der Skripte, seit Karte 3612
 constexpr uint32_t kTagTargets = save_tag('C', 'T', 'G', 'T');  // Gegner der Kreaturen im Kampf (Attack 92)
 constexpr uint32_t kTagLevels = save_tag('C', 'L', 'V', 'L');   // Stufen der Füllkreaturen (Karte 3615)
+constexpr uint32_t kTagScene = save_tag('S', 'C', 'E', 'N');    // Modi und Warteschlangen der Skripte (#3705)
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 
 constexpr size_t kNameLimit = 256;
@@ -912,6 +913,59 @@ size_t parse_header(ByteView data, SaveHeader& h) {
 
 // ---- Zusammenstellen und Anwenden --------------------------------------------------------------------------
 
+// Ein Schritt braucht mindestens so viele Bytes (zur Prüfung der Anzahl).
+constexpr size_t kStepMin = 1 + 4 + 4 + 8 + 8 + 4 + 4 + 8 + 8 + 4;
+
+void write_scene(SaveWriter& w, const SceneState& s) {
+    w.u8(s.anim ? 1 : 0);
+    w.u8(s.cinema ? 1 : 0);
+    w.u32(s.focus);
+    w.f64(s.time);
+    w.count(s.queues.size());
+    for (const auto& q : s.queues) {
+        w.u32(q.first);
+        w.count(q.second.size());
+        for (const SceneStep& p : q.second) {
+            w.u8(uint8_t(p.kind));
+            w.i32(p.value);
+            w.u32(p.other);
+            w.f64(p.x);
+            w.f64(p.y);
+            w.i32(p.floor);
+            w.i32(p.tries);
+            w.f64(p.from_x);
+            w.f64(p.from_y);
+            w.str(p.text);
+        }
+    }
+}
+
+SceneState read_scene(SaveReader& r) {
+    SceneState s;
+    s.anim = r.u8() != 0;
+    s.cinema = r.u8() != 0;
+    s.focus = r.u32();
+    s.time = r.f64();
+    const size_t n = r.count(4 + 4);
+    for (size_t i = 0; i < n; ++i) {
+        std::vector<SceneStep>& q = s.queues[r.u32()];
+        q.resize(r.count(kStepMin));
+        for (SceneStep& p : q) {
+            p.kind = SceneStep::Kind(r.u8());
+            p.value = r.i32();
+            p.other = r.u32();
+            p.x = r.f64();
+            p.y = r.f64();
+            p.floor = r.i32();
+            p.tries = r.i32();
+            p.from_x = r.f64();
+            p.from_y = r.f64();
+            p.text = r.str();
+        }
+    }
+    return s;
+}
+
 struct Staged {
     double time = 0;
     Hero hero;
@@ -934,6 +988,7 @@ struct Staged {
     std::vector<std::pair<uint32_t, int>> levels;  // Kennung, Stufe
     std::vector<CreatureFunctions> functions;
     std::vector<ScriptTimer> timers;
+    SceneState scene;
     std::vector<std::pair<uint32_t, uint32_t>> targets;  // Kreatur, Gegner
 };
 
@@ -994,6 +1049,8 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
             t.set_at = r.i64();
             t.function = r.str();
         }
+    } else if (tag == kTagScene) {
+        st.scene = read_scene(r);
     } else if (tag == kTagTargets) {
         st.targets.resize(r.count(8));
         for (auto& t : st.targets) {
@@ -1019,7 +1076,7 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
 bool is_core_tag(uint32_t t) {
     return t == kTagTime || t == kTagHero || t == kTagChar || t == kTagPop || t == kTagCombat || t == kTagScript ||
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
-           t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels;
+           t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene;
 }
 
 void apply(GameSession& s, Staged& st) {
@@ -1096,6 +1153,7 @@ void apply(GameSession& s, Staged& st) {
     // Ältere Stände kennen ihre Musik nicht: dann gilt die, die Startskript und Sektoren beim Laden verlangt haben.
     st.host.music = st.has_music ? st.music : s.host().music();
     st.host.timers = std::move(st.timers);  // ältere Stände haben keine
+    st.host.scene = std::move(st.scene);    // ebenso
     s.host().restore(std::move(st.host));
     s.brain().restore(st.brain);
     s.sectors().restore(st.runner);
@@ -1258,6 +1316,11 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
             w.str(t.function);
         }
         append_section(out, kTagTimers, w);
+    }
+    {
+        SaveWriter w;
+        write_scene(w, s.host().scene());
+        append_section(out, kTagScene, w);
     }
     for (const SaveSection& e : extra) {
         if (is_core_tag(e.tag) || e.tag == kTagCrc) bad("Kennung eines Zusatzabschnitts gehört dem Kern");

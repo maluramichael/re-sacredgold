@@ -427,17 +427,6 @@ bool Interaction::hook_world_record(const Record& r, const CallContext& ctx) {
         case 2:
             set_object_state(r);
             return true;
-        case 93: {  // ActObj: Auslöser eines Objekts umschalten (mit Bewegung), leert nichts
-            const Operand* n = r.find(0x01);
-            game::WorldObject* o = n ? s_.population().find_object(n->s) : nullptr;
-            if (!o) return false;
-            const std::string trig = o->trigger.empty() ? o->name : o->trigger;
-            const bool open = !triggers_.ensure(trig).open();
-            triggers_.set_open(trig, open);
-            o->pose = open ? 170 : 171;
-            o->pose_time = s_.time();
-            return true;
-        }
         case 4: {  // SetBaseTrigger: 01, Ecke 0C oder 04, zweite Ecke 0D oder ein zweites 0C
             const Operand* n = r.find(0x01);
             if (!n) return false;

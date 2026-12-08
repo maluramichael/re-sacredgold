@@ -222,6 +222,8 @@ public:
     void script_break_off(uint32_t creature_id);
     // SetCV (103): Kampfwerte aus den neuen Grundwerten, das Leben behält seinen Anteil (0x48E0B9).
     void refresh_block(uint32_t creature_id);
+    // Morph (79, 0x4A15A0): der Typ ist neu, Kampfwerte und Leben entstehen beim nächsten Gebrauch neu.
+    void script_morph(uint32_t creature_id);
     // Nach der Todesfunktion: hat die Kreatur wieder Leben, steht sie mit vollem auf (0x53E915, 0x53E460).
     void finish_death(uint32_t creature_id);
 
