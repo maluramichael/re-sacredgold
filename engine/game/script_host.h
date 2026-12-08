@@ -6,11 +6,11 @@
 //
 // Dazu SectorRunner: führt die Sektorfunktionen Sector<x><yyy>Init (einmal) und ...Enter (bei jedem Betreten)
 // für die 3 x 3 Sektoren um den Sektor des Helden aus und entfernt beim Verlassen die Objekte der Enter-
-// Funktionen und Füllungen (OpenSacred docs/re/spawning.md "The sectors' functions", dort am Code gelesen).
+// Funktionen und Füllungen (OpenSacred docs/re/spawning.md "The sectors' functions", dort am Code gelesen). Die
+// Regionsfunktionen Region<n>Init, ...Enter und ...Exit gehören dazu (region_runner.cpp).
 // Abweichungen (eigene Festlegung): die Funktionen laufen erst, wenn der Sektor geladen ist (kein Laden im
 // Vordergrund); behaltene Füllkreaturen ("kept creatures", Respawn-Sperre) gibt es nicht, jedes Betreten
-// füllt neu; die Init-Funktionen der Regionen (Region<n>Init) fehlen, weil die Tabelle Gebiet -> Region
-// (0x95CBFC) nicht gelesen ist.
+// füllt neu.
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -291,11 +291,13 @@ private:
 struct RunnerSnapshot {
     int cx = -1000, cy = -1000;
     std::vector<int> active, pending, init_done;
+    std::map<int, bool> regions;  // Regionen, deren Init gelaufen ist -> betreten (eigener Abschnitt REGN)
 };
 
 struct RunnerStats {
     uint64_t inits = 0, enters = 0, exits = 0, missing = 0;
     uint64_t removed = 0;
+    uint64_t region_inits = 0, region_enters = 0, region_exits = 0;  // ausgeführte Funktionen
 };
 
 class SectorRunner {
@@ -305,11 +307,15 @@ public:
 
     // Sektor des Helden: die 3 x 3 darum gelten als betreten, Sektoren, die herausfallen, als verlassen.
     void set_center(int sx, int sy);
+    // Region eines Gebiets (Sektorbyte keyx +0x2C0, Tabelle 0x95CBFC), -1 außerhalb der Tabelle.
+    static int region_of_area(int area);
+    // Regionen, deren Init gelaufen ist, mit dem Zeichen "betreten" (Baum des Originals bei +0x350).
+    const std::map<int, bool>& regions() const { return regions_; }
     // Führt anstehende Funktionen für geladene Sektoren aus (höchstens max je Aufruf, < 0 alle).
     // force: auch ungeladene (lädt sie über den SectorStore). Zahl der ausgeführten Sektoren.
     int pump(int max = -1, bool force = false);
-    // Nur die Init-Funktion eines Sektors, falls sie noch nicht lief (Spielstand des Originals: dort schon gelaufene
-    // Sektoren bekommen ihre Kreaturen, Türen und Flächen, ohne betreten zu werden).
+    // Nur die Init-Funktionen eines Sektors und seiner Region, falls sie noch nicht liefen (Spielstand des Originals:
+    // dort schon gelaufene Sektoren bekommen ihre Kreaturen, Türen und Flächen, ohne betreten zu werden).
     void run_init(int sx, int sy);
     bool idle() const { return pending_.empty(); }
     size_t pending() const { return pending_.size(); }
@@ -321,6 +327,13 @@ public:
     void restore(const RunnerSnapshot& s);
 
 private:
+    // region_runner.cpp
+    int region_at(int sx, int sy) const;  // -1 ohne Sektor
+    void region_init(int sx, int sy);
+    void region_enter();
+    void region_exit();
+    int run_region(int region, const char* what, Origin origin);
+
     script::Interpreter& it_;
     const script::ScriptTree& tree_;
     GameScriptHost& host_;
@@ -330,6 +343,8 @@ private:
     std::set<int> active_;      // y * 100 + x
     std::vector<int> pending_;  // betreten, Funktionen stehen aus
     std::set<int> init_done_;
+    std::map<int, bool> regions_;
+    int region_ = -1;  // laufende Region (0x94E088), nicht im Spielstand
     RunnerStats stats_;
 };
 

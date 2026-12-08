@@ -505,7 +505,20 @@ Karte 3705. Umsetzung `engine/game/script_ops_pools.cpp`; "Gebiet" ist das Sekto
 - `RegionChange` lässt das Gefolge des Helden aus und führt die Typliste je Gebiet für spätere `CreateNPC` mit `6B` 0 nicht: der einzige solche Datensatz (`Help11`, Typ 700) steht in keinem Paar.
 - Kompass: nur Hauptquests; die verfolgte Nebenquest (`+0x3A8`) hat noch keine Anzeige.
 - Befriedete Gebiete werden gespeichert, aber weder auf der Karte gezeigt noch angesagt.
-- `Region<n>Init` läuft weiterhin nicht (die Tabelle oben ist jetzt gelesen); dort entstehen unter anderem Figuren von Nebenquests und das einzige `FillRegion` mit Zahlen.
+- `Region<n>Init`, `Enter` und `Exit` laufen (siehe unten); dort entstehen unter anderem Figuren von Nebenquests und das einzige `FillRegion` mit Zahlen.
+
+### Regionsfunktionen Region<n>Init, Enter und Exit (#3756)
+
+Gebaut in `engine/game/region_runner.cpp`, geprüft in `tests/test_regions.cpp`.
+
+- Region eines Sektors: sein Gebiet (keyx `+0x2C0`, im Speicher Byte `+0xD7` der Sektorinformation, `0x622D50`) durch die Tabelle `0x95CBFC` (`0x602250`) [E].
+- `Region<n>Init` (`0x492880`) läuft vor dem Init eines Sektors (Aufruf `0x4936A7`), im Einzelspiel einmal je Region. Gelaufene Regionen stehen im Baum bei `+0x350` des Interpreters; auch eine Region ohne Funktion wird eingetragen (`0x492BF3` springt nur beim Index 0, die erfolglose Suche gibt -1) [E].
+- `Region<n>Enter` (`0x492C90`) läuft am Anfang jedes Sektor-Enter (`0x493A27`) für die Region des Heldensektors, solange deren Zeichen "betreten" fehlt. Gibt es noch keine laufende Region (`0x94E088` < 0), wird es die erste schon betretene [E].
+- `Region<n>Exit` (`0x493040`) läuft beim Verlassen eines Sektors (`0x4954E2`), wenn die laufende Region nicht die des Helden ist: Exit der laufenden, ihr Zeichen "betreten" fällt, laufend wird die des Helden [E].
+- Doppelte Namen (der Baum hat viele): die Exe merkt sich den ersten und den letzten Index (`0x46A68F`) und führt erst den letzten, dann den ersten aus; ein mittlerer läuft nie [E].
+- Was diese Funktionen erzeugen, bleibt stehen: die Marke für das Entfernen setzt `CreateNPC` nur während eines Sektor-Enter (`0x484FE8`, Byte `+0x12`), das Regions-Enter setzt nur `+0x10` [E].
+- Der Spielstand des Originals hält den Baum mit beiden Zeichen (Schreiben `0x4670B9`, Lesen `0x469FB8`), nicht die laufende Region [E]. Unser Stand hat dafür den Abschnitt `REGN`; ältere Stände holen die Inits beim nächsten Sektorwechsel nach.
+- Eigene Festlegung: das Original wechselt je Nachbarplatz zwischen Enter und Exit, hier erst Enter, dann Exit. Beim Laden eines Originalstands laufen die Regionsfunktionen mit den Sektorfunktionen neu, der gespeicherte Baum wird nicht gelesen.
 
 ## Widersprüche der Quellen und wie sie entschieden sind
 

@@ -1050,6 +1050,7 @@ RunnerSnapshot SectorRunner::snapshot() const {
     r.active.assign(active_.begin(), active_.end());
     r.pending = pending_;
     r.init_done.assign(init_done_.begin(), init_done_.end());
+    r.regions = regions_;
     return r;
 }
 
@@ -1059,9 +1060,12 @@ void SectorRunner::restore(const RunnerSnapshot& s) {
     active_ = std::set<int>(s.active.begin(), s.active.end());
     pending_ = s.pending;
     init_done_ = std::set<int>(s.init_done.begin(), s.init_done.end());
+    regions_ = s.regions;
+    region_ = -1;
 }
 
 void SectorRunner::run_init(int sx, int sy) {
+    region_init(sx, sy);
     if (!init_done_.insert(key_of(sx, sy)).second) return;
     const int f = tree_.vectoren().find_function(function_name(sx, sy, "Init"));
     if (f <= 0) {
@@ -1087,6 +1091,9 @@ int SectorRunner::pump(int max, bool force) {
         pending_.erase(pending_.begin() + std::ptrdiff_t(i));
         const script::Vectoren& v = tree_.vectoren();
         run_init(sx, sy);
+        // Vor dem Enter des Sektors (0x493A27), auch wenn der keines hat; das Verlassen (0x4954E2) danach.
+        region_enter();
+        region_exit();
         const int f = v.find_function(function_name(sx, sy, "Enter"));
         if (f > 0) {
             // Vor jedem Enter werden die MakeGroup-Regeln geleert (docs/re/spawning.md).

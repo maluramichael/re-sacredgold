@@ -200,3 +200,12 @@ WorldMap_PortalJumpTable 0x6C92C0 l
 StampMask_Night 0x891328 l
 StampMask_Dungeon 0x891409 l
 StampMask_Day 0x8915CC l
+Script_RegionInit 0x492880 f
+Script_RegionEnter 0x492C90 f
+Script_RegionExit 0x493040 f
+Script_SectorInit 0x493680 f
+Script_SectorEnter 0x4939F0 f
+Script_SectorExit 0x4954C0 f
+Area_ToRegion 0x602250 f
+Area_RegionTable 0x95CBFC l
+Script_CurrentRegion 0x94E088 l

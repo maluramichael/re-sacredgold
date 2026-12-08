@@ -15,6 +15,7 @@
 #include "game/path.h"
 #include "game/save_io.h"
 #include "game/savegame.h"
+#include "game/sector_store.h"
 #include "game/session.h"
 #include "interact/interaction.h"
 #include "script/interpreter.h"
@@ -266,7 +267,13 @@ SACRED_TEST_DATA(creature_functions_group_goto) {
 // Außerhalb einer Todesfunktion hebt SetHP eine Leiche auf seinen Anteil.
 SACRED_TEST_DATA(creature_functions_rise) {
     Abbey a(game_dir);
-    a.s->interpreter().run_function("Region22Init");
+    // Region22Init über den Sektorläufer, damit es am Ziel nicht ein zweites Mal läuft (Karte 3756).
+    const SectorArchive& arc = a.s->store().archive();
+    for (uint32_t i = 0; i < arc.count(); ++i)
+        if (game::SectorRunner::region_of_area(arc.key(i).area) == 22) {
+            a.s->sectors().run_init(arc.key(i).x, arc.key(i).y);
+            break;
+        }
     a.s->interpreter().trigger_quest(2203);
     a.s->interpreter().set_var("2203", 1);
     game::Creature* t = a.s->population().find_creature("res:17260");

@@ -91,7 +91,7 @@ Stufe und Waffen: `module-combat.md`. Abweichungen (eigene Festlegung): keine Ch
 
 ### Sektorfunktionen (übernommen, angepasst)
 
-`Sector%d%03dInit` einmal, `...Enter` bei jedem Betreten, für die 3 x 3 Sektoren um den Sektor des Helden; beim Verlassen gehen die Kreaturen und Objekte der Enter-Funktionen und Füllungen des Sektors (docs/re/spawning.md "The sectors' functions"). Abweichung: die Funktionen laufen erst, wenn der Sektor geladen ist (der Hintergrundfaden lädt ihn ohnehin für die Ansicht), höchstens zwei Sektoren je Bild; beim Laden der Sitzung sofort. Die Init-Funktionen der Regionen (`Region<n>Init`) fehlen, weil die Tabelle Gebiet zu Region (0x95CBFC) nicht gelesen ist.
+`Sector%d%03dInit` einmal, `...Enter` bei jedem Betreten, für die 3 x 3 Sektoren um den Sektor des Helden; beim Verlassen gehen die Kreaturen und Objekte der Enter-Funktionen und Füllungen des Sektors (docs/re/spawning.md "The sectors' functions"). Abweichung: die Funktionen laufen erst, wenn der Sektor geladen ist (der Hintergrundfaden lädt ihn ohnehin für die Ansicht), höchstens zwei Sektoren je Bild; beim Laden der Sitzung sofort. Die Regionsfunktionen (`Region<n>Init`, `Enter`, `Exit`) laufen mit (docs/module-script.md "Regionsfunktionen").
 
 ## Kreaturen
 
@@ -164,7 +164,7 @@ Unter `docs/images/`, aufgenommen mit dem Testskript oben im Hintergrundmodus ü
 
 - Kampf, Stufen, Gegenstände der Kreaturen (MakeGroup, Waffenpools), Beute: Paket rules. Die Ausrüstung der Kreaturen wird gemerkt, aber nicht gezeichnet.
 - Dialoge, Questbuch, Kompass, Auslöser (Türen öffnen, `TriggerPatch`), Zeitgeber.
-- FillSector vollständig (eine Stufe je Lauf (`0x47D1AF`: die Heldenstufe zwischen niedrigster und höchster gehalten), Waffen aus `MakeGroup`, halbe Rudelplätze in Verliesen, Respawn, behaltene Kreaturen), Krabben und Fische, `ReplaceSpawn`, `RegionChange`, `FillRegion`, Region-Init.
+- FillSector vollständig (eine Stufe je Lauf (`0x47D1AF`: die Heldenstufe zwischen niedrigster und höchster gehalten), Waffen aus `MakeGroup`, halbe Rudelplätze in Verliesen, Respawn, behaltene Kreaturen), Krabben und Fische, `ReplaceSpawn`, `RegionChange`, `FillRegion`.
 - KI der Bürger (Häuser, Partner, Tageszeiten), Gesten, Gruppenschritte, Ausweichen, Gedränge.
 - Speichern des Sitzungszustands (Meilenstein 13), Namenseingabe in der Heldenwahl (Name ist der Vorgabename der Klasse).
 - Modelle: Häutung auf der CPU je Kreatur und Bild; bei vielen Kreaturen im Bild (Städte) wäre eine Pose je Modell und Bewegungsbild oder Häutung auf der Grafikkarte besser.

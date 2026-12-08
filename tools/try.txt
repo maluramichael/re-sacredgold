@@ -18,3 +18,4 @@ baeume|Fichten werden vor dem Helden durchsichtig|-tp 3470,2790|
 schatten|Schatten der Figuren: draußen die Gestalt, in der Kapelle weiche Punkte|-tp 3237,2527|
 blenden|Überblenden zwischen Stehen, Laufen, Schlag und Treffer im Goblinlager|-tp 2976,2784 -cheat-god|
 stockwerke|Haus mit Treppe: auf die Stufen klicken, oben Betten und Truhe|-tp 3334,2533,1|
+regionen|Quest 301: Bauer und Tochter mit ihren Kühen stehen jetzt da (Region3Init)|-tp 2665,3222|

@@ -39,6 +39,7 @@ constexpr uint32_t kTagLearn = save_tag('L', 'E', 'R', 'N');
 constexpr uint32_t kTagMap = save_tag('M', 'A', 'P', 'S');  // aufgedeckte Karte (Karte 3711)
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 constexpr uint32_t kTagScriptWorld = save_tag('S', 'W', 'L', 'D');  // Pools und Regionen (script_world.h)
+constexpr uint32_t kTagRegions = save_tag('R', 'E', 'G', 'N');      // gelaufene Region<n>Init (#3756)
 
 constexpr size_t kNameLimit = 256;
 constexpr size_t kTrailer = 12;  // Abschnitt CRC0: Kennung, Länge 4, Prüfsumme
@@ -1000,6 +1001,7 @@ struct Staged {
     std::vector<script::Interpreter::PoolEntry> pools;
     bool has_map = false;
     ExploredMap map;
+    std::map<int, bool> regions;  // fehlt in älteren Ständen: dort lief keine Regionsfunktion
 };
 
 void append_section(SaveWriter& out, uint32_t tag, const SaveWriter& body) {
@@ -1049,6 +1051,11 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
     } else if (tag == kTagMap) {
         st.has_map = true;
         st.map = ExploredMap::load(r);
+    } else if (tag == kTagRegions) {
+        for (size_t i = r.count(5); i > 0; --i) {
+            const int region = r.i32();
+            st.regions[region] = r.boolean();
+        }
     } else if (tag == kTagMusic) {
         st.has_music = true;
         st.music.name = r.str();
@@ -1097,7 +1104,7 @@ bool is_core_tag(uint32_t t) {
     return t == kTagTime || t == kTagHero || t == kTagChar || t == kTagPop || t == kTagCombat || t == kTagScript ||
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
-           t == kTagLearn || t == kTagScriptWorld || t == kTagMap;
+           t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions;
 }
 
 void apply(GameSession& s, Staged& st) {
@@ -1182,6 +1189,7 @@ void apply(GameSession& s, Staged& st) {
         s.interpreter().set_pools(std::move(st.pools));
     }
     s.brain().restore(st.brain);
+    st.runner.regions = std::move(st.regions);
     s.sectors().restore(st.runner);
     for (const auto& t : st.targets)
         for (CreatureFight& f : st.combat.fights)
@@ -1335,6 +1343,16 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         write_runner(w, s.sectors().snapshot());
         append_section(out, kTagRunner, w);
+    }
+    {
+        SaveWriter w;
+        const std::map<int, bool>& regions = s.sectors().regions();
+        w.count(regions.size());
+        for (const auto& [region, entered] : regions) {
+            w.i32(region);
+            w.boolean(entered);
+        }
+        append_section(out, kTagRegions, w);
     }
     {
         SaveWriter w;
