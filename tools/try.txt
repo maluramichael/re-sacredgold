@@ -12,6 +12,7 @@ stufe|Punkte verteilen: der Held kämpft sich auf Stufe 3, dann das + oben recht
 kampfmusik|Ton an: Goblinlager am Abend, Nachtgeräusche, Jingles und Kampfmusik, nach dem Weglaufen wieder Ruhe|-tp 2976,2784 -daytime 21:00 -cheat-god|
 kuenste|Goblinlager mit allen Kampfkünsten: rechte Taste führt aus, 6 bis 0 wählt den Platz, rechte Taste auf einem Platz legt die nächste Kunst darauf|-tp 2976,2784 -cheat-arts -cheat-god|
 ruestung|Rüstung und Schild am Helden, im Inventar (I) zu sehen|-tp 3237,2527 -wear 1841,2158,2156,4776,2146,1246|
+ruestung|Rüstung und Schild am Helden, im Inventar (I) zu sehen|-tp 3237,2527 -wear 2157,2147,2146,2156,2158,2148,2149,4017|
 baeume|Fichten werden vor dem Helden durchsichtig|-tp 3470,2790|
 schatten|Schatten der Figuren: draußen die Gestalt, in der Kapelle weiche Punkte|-tp 3237,2527|
 blenden|Überblenden zwischen Stehen, Laufen, Schlag und Treffer im Goblinlager|-tp 2976,2784 -cheat-god|

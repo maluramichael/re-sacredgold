@@ -1,6 +1,5 @@
 // Zubehör des Helden: Plätze und Knochen (model/outfit.h), Sitz am Skelett, Inventarwechsel, Texturnummern über
 // mehrere Archive, Zeichnen in der Welt.
-#include <cctype>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -181,7 +180,8 @@ SACRED_TEST_DATA(outfit_hero_world) {
     check(hero.inventory().equip_from_backpack(sword_id, hero.requirements()) == game::InventoryResult::Ok,
           "Schwert erneut angelegt");
 
-    // Rüstung: je Platz das erste Seraphim-Teil der Tabellen, auf dem Platz vor der Kapelle, mit und ohne.
+    // Rüstung der Seraphim (Helm, Rüstung, Schulter, Handschuhe, Stiefel, Gürtel, Flügel, Schild) auf dem Platz vor
+    // der Kapelle, mit und ohne.
     s.game().place_hero(game::CellPos{3237, 2527, 0});
     v.cam_x = game::units_to_px_x(h.x, h.y);
     v.cam_y = game::units_to_px_y(h.x, h.y) - (s.game().hero_height() + 50.0) * game::kModelPixels * game::kViewCos;
@@ -201,23 +201,16 @@ SACRED_TEST_DATA(outfit_hero_world) {
     const size_t bare_pieces = actors.hero_pieces().size();
     std::vector<uint32_t> armour;
     std::string worn_names;
-    for (const int slot : {0, 1, 3, 4, 5, 6, 7, 14, 15, 16}) {
-        for (uint32_t type = 1; type < items.size(); ++type) {
-            std::string name = items[type].name();
-            for (char& c : name) c = char(std::toupper(static_cast<unsigned char>(c)));
-            if (name.rfind("SERA", 0) != 0 || type == 4007 || !cache.preload(items[type].name(), 0)) continue;
-            const game::InventoryItem it = game::make_inventory_item(s.data(), type);
-            if (!rules::slot_accepts(slot, it.category, type, it.weapon_kind) || !rules::class_has_slot(1, slot))
-                continue;
-            const uint32_t id = hero.inventory().add_equipped(it, slot);
-            if (!id) continue;
-            armour.push_back(id);
-            worn_names += fmt(" %d:%u", slot, type);
-            break;
-        }
+    for (const uint32_t type : {2157u, 2147u, 2146u, 2156u, 2158u, 2148u, 2149u, 4017u}) {
+        const game::InventoryItem it = game::make_inventory_item(s.data(), type);
+        const int slot = rules::first_free_slot(1, hero.inventory().worn(), it.category, type, it.weapon_kind);
+        const uint32_t id = slot >= 0 ? hero.inventory().add_equipped(it, slot) : 0;
+        if (!id) continue;
+        armour.push_back(id);
+        worn_names += fmt(" %d:%u", slot, type);
     }
     const Image armoured = in_world();
-    check(armour.size() >= 4 && actors.hero_pieces().size() >= bare_pieces + 3 && differing(bare, armoured) > 500,
+    check(armour.size() == 8 && actors.hero_pieces().size() >= bare_pieces + 7 && differing(bare, armoured) > 500,
           fmt("Welt: %zu Rüstungsteile angelegt (%s), %zu statt %zu Teile gezeichnet, %d Pixel anders", armour.size(),
               worn_names.c_str(), actors.hero_pieces().size(), bare_pieces, differing(bare, armoured)));
     if (const char* out = std::getenv("SACRED_TEST_SHOTS")) {
