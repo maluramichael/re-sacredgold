@@ -451,6 +451,15 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
         if (c.boss || c.champion) p = static_cast<int>(float(p) * b.f(bal::WurfBoss));
         const float greed = c.greed >= 1 ? 10.0f + 180.0f * (1.0f - 1.0f / (1.0f + float(c.greed - 1) / 100.0f)) : 0.0f;
         p = static_cast<int>(float(p) * (100.0f + greed) / 100.0f);
+        // SetDrop (0x4B06D0): trifft rand() % 100 + 1 die Chance, macht jeder Durchgang dieses Aufrufs den Gegenstand.
+        if (c.script_item && r.below(100) + 1 <= c.script_chance) {
+            const GameData& g = t.data();
+            if (c.script_item < g.items.size()) {
+                for (; p > 0; p -= 1000)
+                    out.push_back(
+                        plain_item(t, DropItem::Item, c.script_item, g.items[size_t(c.script_item)].category()));
+            }
+        }
         while (p > 0) {
             const bool makes = r.below(1000) < p;
             p -= 1000;

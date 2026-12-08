@@ -526,7 +526,7 @@ void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
     }
     // Erweiterung Paket interact: alles, was der Host selbst nicht umsetzt, darf der Empfänger nehmen
     // (Auslöser, Behälter, Dialogtabellen, Meldungen); InfoPlayer mit Textmodus geht zusätzlich hin.
-    if (hooks_ && (!handled || r.op == 132) && hooks_->hook_world_record(r, ctx)) handled = true;
+    if (hooks_ && (!handled || r.op == 132 || r.op == 108) && hooks_->hook_world_record(r, ctx)) handled = true;
     if (handled) ++stats_.handled_ops[r.op];
 }
 
@@ -972,6 +972,7 @@ void GameScriptHost::restore(HostSnapshot s) {
     given_.clear();
     orders_.clear();
     hero_teleport_ = false;
+    notices_.clear();
 }
 
 SectorRunner::SectorRunner(script::Interpreter& it, const script::ScriptTree& tree, GameScriptHost& host,

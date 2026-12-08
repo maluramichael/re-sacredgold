@@ -47,6 +47,13 @@ SACRED_TEST_DATA(progress_script_host) {
     }
     // Beim Start läuft nur ein kleiner Teil der Typen. Danach jede Funktion des Baums einmal, mit den echten Operanden:
     // ein Typ zählt, wenn er dabei mindestens einmal Wirkung hatte (und nebenbei darf nichts abstürzen).
+    // FillChest wirkt nur, während ein Behälter geöffnet wird (seine Funktion hat sonst kein Objekt): erst eine Truhe
+    // auf dem normalen Weg öffnen, vor dem Durchlauf, der Funktionen als erledigt zurücklassen kann.
+    for (const game::WorldObject& o : session.population().objects()) {
+        if (o.gone || o.contents.find("ill") == std::string::npos) continue;
+        interaction.use_now(o.id);
+        if (session.host().stats().handled_ops.count(78)) break;
+    }
     const int functions = int(session.tree().vectoren().functions.size());
     for (int i = 1; i < functions; ++i) {
         session.host().begin(game::Origin::Script, 40, 40);

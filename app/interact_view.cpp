@@ -320,7 +320,7 @@ bool InteractView::frame(Ui& ui, interact::Interaction& in, game::GameSession& s
     // Meldungszeilen (InfoPlayer 0 bis 3) oben, Sprechblasen über ihrer Kreatur.
     float line_y = 120.0f;
     for (const interact::InfoLine& l : in.info_lines()) {
-        const std::string t = in.display_text(l.key);
+        const std::string t = l.literal.empty() ? in.display_text(l.key) : l.literal;
         bool over = false;
         if (l.creature) {
             for (const scene::ActorHit& h : hits)

@@ -559,10 +559,8 @@ bool Interaction::hook_world_record(const Record& r, const CallContext& ctx) {
             if (mode < 0 || mode > 3 || keys.empty()) return false;
             InfoLine l;
             l.key = keys[0];
-            l.until = s_.time() + kInfoSeconds;
             l.creature = 0;  // Meldungszeile; kein Datensatz zeigt Text über einem Kopf (docs/module-interact.md)
-            info_.push_back(l);
-            while (info_.size() > 6) info_.pop_front();
+            push_info(std::move(l));
             return true;
         }
         case 63: {  // QuestKompassPos: 0B x, 0B y, 0B Halbmesser
@@ -583,8 +581,14 @@ bool Interaction::hook_world_record(const Record& r, const CallContext& ctx) {
         case 130:  // Teleporter: Kennungen freischalten, Auswahlfenster öffnen (portals.cpp)
             return teleporter_record(r);
         default:
-            return false;
+            return item_record(r, ctx);
     }
+}
+
+void Interaction::push_info(InfoLine l) {
+    l.until = s_.time() + kInfoSeconds;
+    info_.push_back(std::move(l));
+    while (info_.size() > 6) info_.pop_front();
 }
 
 // ---- Auslöseflächen --------------------------------------------------------------------------------------
@@ -787,15 +791,22 @@ bool Interaction::pick_up(uint32_t object_id) {
     // Ein Questgegenstand (8E) geht in die Liste der Questgegenstände, nicht in den Rucksack (0x558080). Ein Haufen
     // ohne Menge (Stand von früher) ist den Preis seines Datensatzes wert (0x5D3BDF).
     const int64_t gold = item.gold > 0 || !is_gold_type(item.type) ? item.gold : int64_t(item.values.price);
+    // SetOnCollect (0x558175): ein gezählter Gegenstand geht unter die Questgegenstände statt in den Rucksack.
+    std::string counted_function;
+    const bool counted = !is_gold_type(item.type) && s_.host().count_collect(int32_t(item.type), counted_function);
     if (gold > 0) {
         sink_->take_gold(gold);
-    } else if (!found.quest && !is_gold_type(item.type) && !sink_->take_item(item)) {
+    } else if (!counted && !found.quest && !is_gold_type(item.type) && !sink_->take_item(item)) {
         return false;
     }
-    if (found.quest && !is_gold_type(item.type)) journal_.add_item(int32_t(item.type), found.name);
+    if ((counted || found.quest) && !is_gold_type(item.type)) journal_.add_item(int32_t(item.type), found.name);
     restore_picked(object_id);
     ++stats_.picked;
     if (!found.take.empty()) s_.interpreter().run_function(found.take);  // Take: (0x4A71F0)
+    if (!counted_function.empty()) {
+        show_count_notices();  // die Zeile steht vor denen der Funktion
+        s_.interpreter().run_function(counted_function);
+    }
     return true;
 }
 
@@ -961,6 +972,9 @@ bool Interaction::click_cell(const game::CellPos& c, const game::WayPoint* point
         point = nullptr;  // die gespeicherte Zelle gilt mit ihrer Mitte
         ++stats_.stairs_redirects;
     }
+    // Klickfläche eines Skripts an der Zelle unter dem Zeiger, auf der Ebene des Helden (0x617A5B).
+    const game::CellPos pointed{c.x, c.y, s_.game().hero().floor};
+    if (event_at(pointed)) return click_event(pointed);
     if (point) return s_.game().walk_to(point->x, point->y, goal.floor, gait);
     return s_.game().walk_to_cell(goal, gait);
 }
@@ -1021,7 +1035,9 @@ void Interaction::update(double dt) {
         }
     }
     // Anstehende Handlung.
-    if (action_ != ActionKind::None) {
+    if (action_ == ActionKind::Event) {
+        walk_to_event();
+    } else if (action_ != ActionKind::None) {
         const bool walking = h.gait != game::Gait::Stand;
         if (action_ == ActionKind::Talk) {
             game::Creature* c = creature(target_);
@@ -1081,6 +1097,7 @@ void Interaction::update(double dt) {
         }
     }
     check_trade();
+    show_count_notices();
     for (const game::GivenItem& g : s_.host().take_given_items()) receive(g);
     // Gold der Skripte (AddGold) an die Ablage.
     const int64_t gold = s_.host().gold();

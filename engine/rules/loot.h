@@ -99,6 +99,8 @@ struct DropContext {
     DropMemory* memory = nullptr;  // ohne: jede Tötung für sich
     int runes_carried = 0;         // Runen (Kategorie 28), die der Held trägt
     int art_levels = 0;            // Summe der dauerhaften Stufen seiner Kampfkünste
+    uint32_t script_item = 0;      // SetDrop für den Typ: je Aufruf statt der gewürfelten Beute
+    int script_chance = 0;         // in Prozent
 };
 
 // Die Runentypen, aus denen die Beute wählt (Tabelle der Exe 0x9565A0).

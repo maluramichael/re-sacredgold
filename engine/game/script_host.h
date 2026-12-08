@@ -19,6 +19,7 @@
 
 #include "game/actor_ai.h"
 #include "game/actors.h"
+#include "game/script_items.h"
 #include "game/script_hooks.h"
 #include "script/interpreter.h"
 
@@ -179,6 +180,16 @@ public:
     HostSnapshot snapshot() const;
     void restore(HostSnapshot s);
 
+    // Zähler, Beute und Karte der Skripte (script_ops_items.cpp).
+    ItemScripts& item_scripts() { return items_; }
+    const ItemScripts& item_scripts() const { return items_; }
+    // Ein Tod mit Töter zählt den Kreaturtyp (0x4AA630); die Funktion, wenn der Zähler damit voll ist, sonst leer.
+    std::string count_kill(int32_t type);
+    // Ein aufgehobener Gegenstand (0x4AAAE0): true, wenn ein Zähler ihn nimmt; function wie oben.
+    bool count_collect(int32_t item, std::string& function);
+    const ScriptDrop* drop_of(int32_t creature_type) const;
+    std::vector<CountNotice> take_count_notices();
+
 private:
     // Weitere Befehlsgruppen, je eine Datei (script_ops_*.cpp). true: mit Wirkung umgesetzt.
     bool ops_pools(const script::Record& r, const script::CallContext& ctx);   // Pools, Regionen, Quests
@@ -234,6 +245,8 @@ private:
     std::vector<GroupRule> rules_;
     int64_t gold_ = 0, experience_ = 0;
     HostStats stats_;
+    ItemScripts items_;
+    std::vector<CountNotice> notices_;
 };
 
 // Zustand des Sektorläufers für Spielstände (savegame.h): Mittelsektor, betretene und noch anstehende Sektoren

@@ -372,8 +372,125 @@ game::SaveSection save_interaction(const Interaction& in) {
     return s;
 }
 
+namespace {
+
+// Abschnitt ITEM: Zähler, Beute, Karte und Grundwerte der Skripte (game/script_items.h) und die Klickflächen.
+constexpr uint32_t kItemSaveTag = game::save_tag('I', 'T', 'E', 'M');
+
+struct ItemStage {
+    bool present = false;  // ältere Stände: es bleibt, was das Startskript angelegt hat
+    game::ItemScripts items;
+    std::vector<MouseEventEntry> events;
+};
+
+game::SaveSection save_items(const game::GameSession& s, const Interaction& in) {
+    const game::ItemScripts& items = s.host().item_scripts();
+    game::SaveWriter w;
+    for (const std::vector<game::CountEntry>* list : {&items.on_kill, &items.on_collect}) {
+        w.count(list->size());
+        for (const game::CountEntry& e : *list) {
+            w.i32(e.type);
+            w.i32(e.left);
+            w.i32(e.asked);
+            w.str(e.function);
+        }
+    }
+    w.count(items.drops.size());
+    for (const game::ScriptDrop& d : items.drops) {
+        w.i32(d.creature);
+        w.i32(d.item);
+        w.i32(d.chance);
+    }
+    w.count(items.map_icons.size());
+    for (const game::MapIcon& m : items.map_icons) {
+        w.i32(m.x);
+        w.i32(m.y);
+        w.i32(m.a);
+        w.i32(m.b);
+        w.str(m.text);
+    }
+    w.count(items.base_values.size());
+    for (const auto& kv : items.base_values) {
+        w.u32(kv.first);
+        for (int16_t v : kv.second) w.i16(v);
+    }
+    w.count(in.mouse_events().size());
+    for (const auto& kv : in.mouse_events()) {
+        const MouseEventEntry& e = kv.second;
+        w.i32(e.cell.x);
+        w.i32(e.cell.y);
+        w.i32(e.cell.floor);
+        w.i32(e.uses);
+        for (int v : e.box) w.i32(v);
+        w.i32(e.flags);
+        w.str(e.text);
+        w.str(e.function);
+    }
+    game::SaveSection out;
+    out.tag = kItemSaveTag;
+    out.data = w.take();
+    return out;
+}
+
+ItemStage read_items(ByteView body) {
+    ItemStage st;
+    if (!body.data) return st;
+    st.present = true;
+    game::SaveReader r(body);
+    for (std::vector<game::CountEntry>* list : {&st.items.on_kill, &st.items.on_collect}) {
+        list->resize(r.count(16));
+        for (game::CountEntry& e : *list) {
+            e.type = r.i32();
+            e.left = r.i32();
+            e.asked = r.i32();
+            e.function = r.str();
+        }
+    }
+    st.items.drops.resize(r.count(12));
+    for (game::ScriptDrop& d : st.items.drops) {
+        d.creature = r.i32();
+        d.item = r.i32();
+        d.chance = r.i32();
+    }
+    st.items.map_icons.resize(r.count(20));
+    for (game::MapIcon& m : st.items.map_icons) {
+        m.x = r.i32();
+        m.y = r.i32();
+        m.a = r.i32();
+        m.b = r.i32();
+        m.text = r.str();
+    }
+    const size_t nb = r.count(16);
+    for (size_t i = 0; i < nb; ++i) {
+        const uint32_t id = r.u32();
+        for (int16_t& v : st.items.base_values[id]) v = r.i16();
+    }
+    st.events.resize(r.count(44));
+    for (MouseEventEntry& e : st.events) {
+        e.cell.x = r.i32();
+        e.cell.y = r.i32();
+        e.cell.floor = r.i32();
+        e.uses = r.i32();
+        for (int& v : e.box) v = r.i32();
+        e.flags = r.i32();
+        e.text = r.str();
+        e.function = r.str();
+    }
+    r.expect_end();
+    return st;
+}
+
+void apply_items(game::GameSession& s, Interaction& in, ItemStage st) {
+    if (!st.present) return;
+    s.host().item_scripts() = std::move(st.items);
+    in.clear_mouse_events();
+    for (MouseEventEntry& e : st.events) in.add_mouse_event(std::move(e));
+}
+
+}  // namespace
+
 std::vector<uint8_t> save_game(const game::GameSession& s, const Interaction& in) {
-    return game::save_session(s, {save_interaction(in), save_trade(s, in)});
+    return game::save_session(s, {save_interaction(in), save_trade(s, in), save_items(s, in)});
 }
 
 bool load_game(game::GameSession& s, Interaction& in, ByteView data, std::string* error) {
@@ -387,9 +504,11 @@ bool load_game(game::GameSession& s, Interaction& in, ByteView data, std::string
             r.expect_end();
         }
         TradeStage trade = read_trade(game::find_save_section(data, kTradeSaveTag));
+        ItemStage items = read_items(game::find_save_section(data, kItemSaveTag));
         if (!game::load_session_state(s, data, error)) return false;
         if (have) InteractionSaver::apply(in, std::move(st));
         apply_trade(s, in, std::move(trade));
+        apply_items(s, in, std::move(items));
         return true;
     } catch (const std::exception& e) {
         if (error) *error = e.what();

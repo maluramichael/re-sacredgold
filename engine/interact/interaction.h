@@ -83,9 +83,19 @@ struct InfoLine {
     std::string key;
     double until = 0;
     uint32_t creature = 0;  // != 0: über dieser Kreatur
+    std::string literal;    // fertiger Text statt key (Zählzeilen von SetOnKill und SetOnCollect)
 };
 
-enum class ActionKind : uint8_t { None, Talk, Use, PickUp };
+// Klickfläche eines Skripts (MouseEvent 94, MachVersteck 140; Eintrag 0x58 Byte bei +0x370).
+struct MouseEventEntry {
+    game::CellPos cell;
+    int uses = 0;               // 1 mit 66 und bei Verstecken, sonst 16.000 (zählt dann nicht)
+    int box[4] = {0, 0, 0, 0};  // Rechteck in Weltpixeln um den Punkt der Zelle, alle 0: die Zelle selbst
+    int flags = -1;             // 1 (10) blinkt nicht, 2 (0F) Versteck
+    std::string text, function;
+};
+
+enum class ActionKind : uint8_t { None, Talk, Use, PickUp, Event };
 
 struct GroundItem {
     uint32_t object = 0;  // WorldObject in der Population (gezeichnet über das Modell des Typs)
@@ -101,6 +111,7 @@ struct InteractStats {
     uint64_t opened = 0, items_dropped = 0, picked = 0;
     uint64_t doors = 0, base_fired = 0, stairs_redirects = 0;
     uint64_t fill_records = 0;
+    uint64_t events = 0;  // ausgelöste Klickflächen
 };
 
 class Interaction final : public game::ScriptHooks {
@@ -132,6 +143,18 @@ public:
     void close_portals() { portals_.open = false; }
     bool click_gate(uint32_t object);
     const PortalMenu& portal_menu() const { return portals_; }
+
+    // ---- Klickflächen der Skripte (item_records.cpp) ----
+    const std::map<uint64_t, MouseEventEntry>& mouse_events() const { return events_; }
+    // Ohne Rechteck an dieser Zelle bzw. mit Rechteck unter dem Bildpunkt, sonst nullptr.
+    const MouseEventEntry* event_at(const game::CellPos& cell) const;
+    const MouseEventEntry* boxed_event_at(const game::View& v, double sx, double sy) const;
+    // Hingehen und die Funktion ausführen. false: dort liegt nichts. click_event_at nimmt erst ein Rechteck unter dem
+    // Bildpunkt, sonst die Fläche der Zelle unter dem Zeiger (nullptr: keine) auf der Ebene des Helden.
+    bool click_event(const game::CellPos& cell);
+    bool click_event_at(const game::View& v, double sx, double sy, const game::CellPos* cell);
+    void add_mouse_event(MouseEventEntry e);
+    void clear_mouse_events() { events_.clear(); }
 
     // ---- Händler (interact/trade.cpp) ----
     // Kreatur, die ohne Gespräch gleich Inventar und Händlerfenster öffnet.
@@ -273,6 +296,13 @@ private:
     // Legt einen Gegenstand als liegendes Objekt am Punkt (px, py) ab, gedreht um tilt.
     void add_ground_item(const LootItem& item, double px, double py, int floor, Vec3 tilt);
     void set_object_state(const script::Record& r);
+    static uint64_t event_key(const game::CellPos& cell);
+    bool item_record(const script::Record& r, const script::CallContext& ctx);
+    bool reward(int flags, int value, int step);  // Gewinn (125)
+    void walk_to_event();
+    void run_event(uint64_t key);
+    void show_count_notices();
+    void push_info(InfoLine l);
     game::Creature* creature(uint32_t id);
     game::WorldObject* object(uint32_t id);
     bool walk_near(double ux, double uy, int floor);
@@ -310,6 +340,10 @@ private:
     std::vector<GroundItem> ground_;
     std::unordered_map<uint32_t, size_t> ground_index_;
     std::set<std::string> held_;  // Namen (klein) der aufgehobenen und erhaltenen Skriptgegenstände, Bedingung 3A
+
+    std::map<uint64_t, MouseEventEntry> events_;
+    std::map<std::string, std::vector<game::CellPos>> stash_places_;  // AddPoolPos "Versteck..."
+    uint64_t event_target_ = 0;
 
     // Handlung
     ActionKind action_ = ActionKind::None;

@@ -316,7 +316,6 @@ Stand 07.12.2026, Karte 3592. Selbst an der GOG-Exe gelesen (capstone), den Weg 
 
 ### Offen
 
-- `05` an `SetOnKill` (135): der Typ ist nicht umgesetzt.
 - Die übrigen Wecker von `0x59F580` (Erzeugen, `SetNPCState`, Gruppenalarm, Anwerben): bei uns weckt nur das Umsehen.
 
 ## SetHP, Attack und SetGroupState
@@ -369,6 +368,52 @@ Karte 3603, an der GOG-Exe gelesen (capstone).
 ### Offen
 
 - Der Effekt von `8A`.
+
+## Gegenstände, Belohnungen und Karte
+
+Karte 3705. "Exe" heißt selbst an der GOG-Exe 2.28 gelesen (capstone), [OS] heißt aus OpenSacred `docs/re/` übernommen (`netscript.md`, `containers.md`, `items.md`, `maps.md`) und nicht nachgeprüft. Zahlen der Datensätze am Baum der Seraphim gezählt [D].
+
+### Belegt (Exe)
+
+- Fälle des Läufers: 135 `0x475DE5` ruft `0x4AF190`, 136 `0x4AF8C0`, 137 `0x4AFFF0`, 138 `0x4B0790`, 139 `0x4B0970`, 140 `0x4B0C00`.
+- `SetDrop` (`0x4AFFF0`): zwei `02` und ein `0B`. Ist nur der zweite Typ eine Kreatur, werden sie getauscht. Kreatur heißt Items.pak-Kategorie 2, 3 oder 32 (`0x426610`). Chance 0 nimmt den vorhandenen Eintrag der Kreatur heraus (der letzte rückt nach, `0x4B0262`); ein neuer Eintrag entsteht mit beiden Typen, auch mit Chance 0 (`0x4B01D7`).
+- Wurf (`0x4B06D0`): erster Eintrag des Typs, `rand() % 100 + 1 <= Chance`.
+- Aufheben (`0x4AAAE0`): zuerst bekommt jeder Eintrag von `SetOnCollect`, dessen Typ eine Kreatur ist, den Gegenstand aus ihrem `SetDrop` (`0x4AAB2D` bis `0x4AABC1`); dann zählt der Eintrag des Gegenstandstyps herunter.
+- `GiveStat` (`0x4B0790`): letztes `0B`, größer 0: so oft `0x580E90(7)`, ein freier Attributpunkt (`+0x23`) des Helden.
+- `GiveSkill` (`0x4B0970`): letztes `0B`, größer 0: zum Wort `+0x3EA` des Helden (freie Fertigkeitspunkte).
+- `AddHandel` (`0x48E4D0`): liest den Namen, sucht die Kreatur und schreibt nichts. Ohne Wirkung, wird darum nicht als umgesetzt gezählt.
+
+### Übernommen [OS]
+
+- `SetOnKill` und `SetOnCollect`: erstes `02`, erstes `0B`, Funktion aus `05` oder `41`. Ein vorhandener Typ bekommt die neue Zahl (0 entfernt) und den neuen Namen, ein neuer braucht einen Namen.
+- Tötungen zählen, gleich wer tötet, nach der Beute und vor der Todesfunktion (`0x534795`), nicht beim Tod ohne Töter (`SetHP` 0) und nicht bei Klasse 5 (`0x5337AB`).
+- Jeder Schritt zeigt `<Typname>:<erreicht> <COUNT_MIDDLE> <verlangt>`, der letzte den Text 17631 (Töten) oder 17643 (Aufheben) und führt die Funktion aus. Ein gezählter Gegenstand geht unter die Questgegenstände statt in den Rucksack.
+- Je Aufruf der Beute ersetzt der Gegenstand aus `SetDrop` die gewürfelte.
+- `Gewinn` (125, `0x4AC940`): bis zu drei Zahlen (`0B`, `9F`) Art, Wert, Stufe 0 bis 5, nicht in der Funktion einer erledigten Quest. Art 1 Gold `(G[s] * v + 100) * (H / 2 + 1)`, Art 2 Erfahrung `(m + 2) * (E[s] * v + 100) / 2` mal Schwierigkeit (1, 2, 10, 20, 30), Arten 4, 8, 16, 32 je eine Kategorienliste (höchstens ein Gegenstand), 64 oder kein Typ eine Rune; der Gegenstand liegt 40 Einheiten vor dem Helden.
+- `SetCV` (103, `0x48DF30`): Kreatur nach Namen, Grundwert 0 bis 5, Wert auf 0 bis 100; Kampfwerte neu, das Leben behält seinen Anteil.
+- `MouseEvent` (94, `0x4A6950`): `04` Zelle, `1D`/`1E` Text, `41` Funktion, `0C`/`0D` Rechteck, `10`/`0F` Art, `66` einmal. Je Zelle und Ebene bleibt der erste Eintrag. Mit Rechteck wird nur das Rechteck getroffen, sonst die Zelle auf der Ebene des Helden. Der Held geht hin (näher als zwei Zellen sofort), dann läuft die Funktion.
+- `MachVersteck` (140): Text, Pool, Funktion, Zählervariable; so viele Plätze zufällig aus dem Pool, je eine einmalige Klickfläche.
+- `SetMapIcon` (97, `0x4A81F0`): mit Text und vier Zahlen ein Ortsname (Zelle, Krümmung, Winkel), sonst ein Ort der Lupe (Zelle, Art).
+
+### Umsetzung
+
+- Zähler, Beute, Karte und `SetCV` im Host (`script_ops_items.cpp`, `game/script_items.h`), Klickflächen, `Gewinn`, `GiveStat` und `GiveSkill` in der Interaktion (`interact/item_records.cpp`). Spielstandabschnitt `ITEM`; ältere Stände behalten, was das Startskript angelegt hat.
+- Die Plätze der Verstecke liest die Interaktion selbst aus `AddPoolPos`, nur Pools mit "Versteck" am Anfang.
+- `FillChest` war schon umgesetzt; `progress_script` hatte nie einen Behälter geöffnet und öffnet jetzt vorher einen.
+
+### Vermutet (eigene Festlegung)
+
+- Funktion eines vollen Zählers ohne Kreatur als Zusammenhang.
+- `Gewinn`: Typwahl mit Qualität 15, Gegenstand ohne den Qualitätswurf der Exe, Rune aus der Liste der Beute statt der Klassenliste (`0x45F410`), Sektorstufen aus `SpawnValues`, Stufe des Gegenstands höchstens die niedrigste des Sektors ohne die Zuschläge der Schwierigkeit.
+- Klickfläche: statt des geraden Wegs zum Punkt genügen 300 Einheiten; Zufall der Verstecke aus dem Startwert der Sitzung.
+
+### Offen
+
+- `Waffenpool` (114): alle 906 Datensätze stehen im Startskript [D], danach ersetzt `bin\wea.bin` jeden Pool (`0x470B20` [OS]). Die Engine liest `wea.bin`; der Datensatz hat keine beobachtbare Wirkung und wird nicht gezählt.
+- `GiveStat`, `GiveSkill`: der einzige Datensatz je Baum steht hinter einer Bedingung der Kopfgeldbelohnung, `progress_script` erreicht ihn nicht (Test `script_items`).
+- Die Funktion `VERSTECK` legt ihren Fund mit `CreateObj` ohne Typ (Zufallsgegenstand, `0x4863D4` [OS]); das kann `CreateObj` noch nicht, ein Versteck gibt also nichts her.
+- Zeiger, Mouseover-Text und Blinken der Klickflächen; Zeichnen der Kartenzeichen (Weltkarte).
+- `Gewinn`: Setteil nach Questzähler, Abfall der Erfahrung hoher Helden (`0x57E050`), Rune nach Nebenquests.
 
 ## Widersprüche der Quellen und wie sie entschieden sind
 

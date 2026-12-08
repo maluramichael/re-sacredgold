@@ -61,6 +61,8 @@ Erweiterung der Interaktion (`interact/interact_save.h`), Abschnitt `INTR`: Bode
 
 Händler (`interact/trade.h`), Abschnitt `TRAD`: Kennung des letzten Händlers (u64) und seine Stufe, Zustand des Würfels, je Ware Seite, Zelle, Kennung, Typ, Kategorie, Name, Wertesatz und gesockelte Werte, dann je Kreatur mit Diensten (Schmied, Händler, Kampfmeister) Kennung und Bits. Kein Pflichtabschnitt: ein älterer Stand lädt mit leerem Sortiment, seine schon angelegten Kreaturen sind erst nach dem Neuanlegen ihres Sektors wieder Händler. Spielstände des Originals bringen die Dienste nicht mit.
 
+Abschnitt `ITEM` (`interact/interact_save.cpp`, Karte 3705): Zähler von `SetOnKill` und `SetOnCollect` (Typ, offen, verlangt, Funktion), Beute von `SetDrop`, Kartenzeichen, mit `SetCV` gesetzte Grundwerte und die Klickflächen (Zelle, Zahl der Nutzungen, Rechteck, Art, Text, Funktion). Kein Pflichtabschnitt: ältere Stände behalten, was das Startskript angelegt hat.
+
 ## Beim Laden zusätzlich
 
 - Die Sektoren um den Helden werden geladen (`SectorStore::get`), ihre Skripte laufen nicht noch einmal: der Läufer bekommt seine betretenen und initialisierten Sektoren zurück, Enter-Kreaturen stehen schon in der Population.

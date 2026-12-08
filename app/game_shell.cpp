@@ -838,6 +838,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                 press_on_ui_ = true;  // gehalten nicht in Richtung des Zeigers weiterlaufen: er steht über dem Tor
                 return interact_->click_gate(gate);
             }
+            // Klickflächen der Skripte; ohne walk_press_, sonst liefe die Funktion beim Loslassen noch einmal.
+            if (interact_->click_event_at(view_, mx, my, have_cell ? &c : nullptr)) return true;
             if (!have_cell) return false;
             const game::WayPoint to = target(mx, my, c);
             const bool ok = interact_->click_cell(c, &to, gait);

@@ -64,6 +64,11 @@ public:
     void set_health(int h);
     // Erfahrung dazu; über eine Stufengrenze: Stufe neu, Leben voll, Punkte (rules::skill_points_for_level).
     void add_experience(uint32_t xp);
+    // GiveStat und GiveSkill (138, 139): freie Punkte dazu.
+    void add_points(int attribute, int skill) {
+        attribute_points_ += attribute;
+        skill_points_ += skill;
+    }
     // Spielstand (game/savegame.h): Bogen (Stufe, Erfahrung, verteilte Punkte, Fertigkeiten), Kampfkünste, Punkte,
     // Leben und das ganze Inventar. Abgeleitetes (Kampfwerte, Ausrüstungswerte, Gold im Bogen) rechnet restore neu.
     struct Restore {

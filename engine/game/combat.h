@@ -220,6 +220,8 @@ public:
     void script_attack(uint32_t attacker, uint32_t target);
     // Ein Laufbefehl (GroupGoto) beendet den Kampf der Kreatur.
     void script_break_off(uint32_t creature_id);
+    // SetCV (103): Kampfwerte aus den neuen Grundwerten, das Leben behält seinen Anteil (0x48E0B9).
+    void refresh_block(uint32_t creature_id);
     // Nach der Todesfunktion: hat die Kreatur wieder Leben, steht sie mit vollem auf (0x53E915, 0x53E460).
     void finish_death(uint32_t creature_id);
 
@@ -309,7 +311,8 @@ private:
     void stand_down(Creature& c, CreatureFight& f);
     // Eine Leiche mit Leben steht auf, wo sie liegt.
     void rise(Creature& c, CreatureFight& f);
-    void kill(Creature& c, CreatureFight& f, bool by_hero);
+    // killer false: Tod ohne Töter (SetHP 0), den SetOnKill nicht zählt (0x534F60).
+    void kill(Creature& c, CreatureFight& f, bool by_hero, bool killer = true);
     void reward(Creature& c, const CreatureFight& f, const CreatureRecord& rec);
     bool holds_weapon(uint32_t type) const;
     // Waffe in der Hand einer Kreatur (Typ, 0 keine) und ihre Waffenklasse (14 zählt als 12).

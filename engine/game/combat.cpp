@@ -327,6 +327,12 @@ void Combat::make_creature_block(const Creature& c, const CreatureRecord& rec, C
         const int level = rules::bronze_level(f.level, dr.off_level_proz, dr.base_off_level);
         made.push_back(rules::make_item(loot_, random_, uint32_t(t), level, difficulty_).values);
     }
+    CreatureRecord own = rec;  // SetCV: eigene Grundwerte der Kreatur
+    const auto& changed = s_.host().item_scripts().base_values;
+    const auto base = changed.find(c.id);
+    if (base != changed.end())
+        for (size_t i = 0; i < 6; ++i)
+            if (base->second[i] >= 0) own.base[i] = uint8_t(base->second[i]);
     rules::CreatureGear gear;
     for (const ItemValues& v : made) gear.items.push_back(&v);
     const OutfitSlots hands = creature_hands(g.items, g.weapons, c.equipment);
@@ -339,7 +345,7 @@ void Combat::make_creature_block(const Creature& c, const CreatureRecord& rec, C
         if (w && v.type == w->id()) family = int((v.flags >> 8) & 0xFF);
     gear.weapon_skill = rules::weapon_skill_for(
         kind, family, holds_weapon(hands[rules::kRightHand]) && holds_weapon(hands[rules::kLeftHand]));
-    f.block = rules::compute_creature_block(balance_, rec, f.level, difficulty_, false, champion, gear);
+    f.block = rules::compute_creature_block(balance_, own, f.level, difficulty_, false, champion, gear);
 }
 
 // Mit dem Start der Todesbewegung (0x53F38F): rand() % 101 für die Blutfontäne. Gezeichnet wird sie nicht (im
@@ -624,10 +630,23 @@ void Combat::script_health(uint32_t id, int percent) {
     if (f->block.max_health < 1) f->block.max_health = (f->level + 1) * 100;
     f->health = int(int64_t(f->block.max_health) * percent / 100);
     if (!is_down(*f)) {
-        if (f->health <= 0) kill(*c, *f, false);
+        if (f->health <= 0) kill(*c, *f, false, false);
     } else if (f->health >= 2) {
         rise(*c, *f);  // ab 2 Leben, darunter tut der Halt nichts (0x54E6D0)
     }
+}
+
+void Combat::refresh_block(uint32_t id) {
+    auto it = fights_.find(id);
+    Creature* c = creature(id);
+    if (it == fights_.end() || !c) return;
+    const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c->type));
+    if (!rec) return;
+    CreatureFight& f = it->second;
+    const int share = f.block.max_health > 0 ? int(int64_t(f.health) * 100 / f.block.max_health) : 0;
+    make_creature_block(*c, *rec, f, f.block.champion);
+    // Wer lebt, behält mindestens 1 (wie ensure bei einem Höchstwert unter 1).
+    if (f.health > 0) f.health = (std::max)(1, int(int64_t(f.block.max_health) * share / 100));
 }
 
 void Combat::rise(Creature& c, CreatureFight& f) {
@@ -1072,7 +1091,7 @@ void Combat::hero_land_hit(Creature& c) {
     if (f->phase != CreatureFight::Phase::Strike) f->hit_clip = 0;
 }
 
-void Combat::kill(Creature& c, CreatureFight& f, bool by_hero) {
+void Combat::kill(Creature& c, CreatureFight& f, bool by_hero, bool killer) {
     f.health = 0;
     f.target = 0;
     f.phase = CreatureFight::Phase::Dying;
@@ -1100,6 +1119,15 @@ void Combat::kill(Creature& c, CreatureFight& f, bool by_hero) {
     f.death_slot = death_clip_slot(random_, timing(c.type, FightMotion::Death, 0, 228).valid);
     f.death_len = timing(c.type, FightMotion::Death, 0, f.death_slot).duration;
     roll_blood(c.type);
+    // SetOnKill zählt nach der Beute und vor der Todesfunktion, gleich wer tötet (0x534795), außer Untoten der
+    // Klasse 5, die wieder aufstehen (0x5337AB).
+    if (killer) {
+        const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type));
+        if (!rec || rec->creature_class != 5) {
+            const std::string counted = s_.host().count_kill(c.type);
+            if (!counted.empty()) calls_.push_back({0, counted, false});
+        }
+    }
     // Todesfunktion nach Beute und Erfahrung (0x53E915, 0x52F769): der erste Eintrag der Kreatur (0x4A71F0), vorher
     // gehen ihre Einträge für Tod und Sicht aus der Liste (0x464330), außer denen mit "wegw".
     c.dead = true;
@@ -1132,6 +1160,10 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
     for (const auto& kv : s_.character().inventory().items())
         if (kv.second.category == rules::cat::Rune) ++dc.runes_carried;  // 0x5599B8
     for (const HeroArt& art : s_.character().arts()) dc.art_levels += art.level;
+    if (const ScriptDrop* sd = s_.host().drop_of(c.type)) {  // SetDrop (0x4B06D0)
+        dc.script_item = uint32_t(sd->item);
+        dc.script_chance = sd->chance;
+    }
     for (const rules::DropItem& d : rules::roll_drops(loot_, random_, dc)) {
         // Ort: die Leiche (items.md "On the ground": durch einen Fehler des Originals landet die Beute etwa eine
         // Einheit neben ihr); den Wurf auf den Boden macht das Paket interact.
