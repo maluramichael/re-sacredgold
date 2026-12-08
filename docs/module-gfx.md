@@ -32,7 +32,7 @@ apply_display(DisplaySettings)                     Modus, Größe, VSync zur Lau
 Gemeinsame Regeln beider Pfade (Kopf von `soft_renderer.h`):
 - Pixelmitte bei (x + 0,5, y + 0,5). Direct3D 9 legt Pixelmitten auf ganze Zahlen, der D3D9-Pfad verschiebt die Ecken deshalb um einen halben Pixel (`d3d9_renderer.cpp`, `draw_sprite`/`draw_triangles`).
 - Abdeckung nach Top-Left-Regel wie Direct3D, im Software-Pfad mit ganzzahligen Kantenfunktionen auf 1/16 Pixel: gemeinsame Kanten werden genau einmal gezeichnet (Test `gfx_soft_coverage`, Fächer aus 13 Dreiecken ohne Lücke und ohne Doppelung).
-- Farbe = Texel x Eckfarbe; Alpha: q·a + z·(1 − a); additiv: z + q·a, gesättigt; Bildspeicher-Alpha immer 255.
+- Farbe = Texel x Eckfarbe; Alpha: q·a + z·(1 − a); additiv: z + q·a, gesättigt; multiplizierend: z·q ohne Alpha (D3D9: `SRCBLEND` `ZERO`, `DESTBLEND` `SRCCOLOR`; Weltfarbe von Tag und Nacht, `module-game.md`); Bildspeicher-Alpha immer 255. Der Vergleich der Pfade (`gfx_d3d9_readback`) enthält den Modus, ist mit ihm aber noch nicht auf einem D3D9-Gerät gelaufen.
 - Texturen mit Clamp, Point oder Linear, keine Mipmaps.
 - `Vertex` hat kein 1/w: Sacred zeigt die Welt in fester Schrägansicht ohne Perspektive (`docs/xp-build.md`, Technik), affine Interpolation ist dafür genau. Die Granny-Modelle werden vor dem Zeichnen auf den Bildschirm projiziert (Meilenstein 4), ebenfalls orthografisch.
 

@@ -77,6 +77,7 @@ void draw_reference_scene(Renderer& r, TextureId tex, TextureId tex4444) {
     r.set_clip(&clip);
     r.fill_rect(RectF{90, 50, 70, 70}, 0xff2080ffu, BlendMode::Opaque);
     r.set_clip(nullptr);
+    r.fill_rect(RectF{0, 40, 160, 40}, 0xff68686au, BlendMode::Multiply);  // Weltfarbe der Nacht
 }
 
 }  // namespace
@@ -119,6 +120,8 @@ SACRED_TEST(gfx_soft_blend) {
     check(blend_pixel(0xffc0c0c0u, 0xff808080u, BlendMode::Additive) == 0xffffffffu, "additiv sättigt bei 255");
     check(blend_pixel(0xff101010u, 0x80202020u, BlendMode::Additive) == 0xff202020u, "additiv mit Alpha gewichtet");
     check(blend_pixel(0xff123456u, 0x00abcdefu, BlendMode::Opaque) == 0xffabcdefu, "deckend ersetzt, Alpha egal");
+    check(blend_pixel(0xffff8040u, 0xff68686au, BlendMode::Multiply) == 0xff68341bu,
+          "multiplizierend: Ziel mal Quelle");
     check(modulate(0xff808080u, 0x80ffffffu) == 0x80808080u, "Texel mal Farbe");
     Image q(1, 1, 0x12345678u);
     quantize_4444(q);

@@ -90,7 +90,7 @@ Alle Lagen in virtuellen Pixeln der 1024 x 768-Fläche, dort deckungsgleich mit 
 | Kunstplatz i | (640 + 66 i, 691); Platz 0 mit dem kräftigen Bild der ersten Kunst der Vorlage (Waffenkunst vor Zauber), sonst 479 bzw. 635 | interface.md; welche Kunst im Platz liegt, ist vermutet (die Plätze stehen in `0xCA` hinter dem Raster, nicht gelesen) |
 | Schiene | Enden 5 bei (362 - 66 n, 747) und 8 bei (570 + 64 n, 747), Mittelstücke 6/7 links bis 397, 9/10 rechts ab 570 + 64 n - 64 | interface.md; Wahl der Mittelstücke mit eigenem Zufall statt `rand()` |
 | Gehäuse 11 | (397, 680), 231 x 87 | interface.md, gemessen |
-| Scheibe | Viereck ±27,5 gedreht um Minuten · 0,004363323, als Ellipse 110 x 55 um (513, 710,5), Runenring darüber ungedreht | interface.md; Uhr: Start 12:00, 24 Spielsekunden je Sekunde (eigene Festlegung, eine Spieluhr gibt es noch nicht) |
+| Scheibe | Viereck ±27,5 gedreht um Minuten · 0,004363323, als Ellipse 110 x 55 um (513, 710,5), Runenring darüber ungedreht | interface.md; Uhr: `game/clock.h`, Start 08:00, 24 Spielsekunden je Sekunde (übernommen, daynight.md) |
 | Knöpfe | Inventar (399, 705), Optionen (434, 729), Karte (558, 729), Buch (594, 705) zu 34 x 34; Einsammeln (496, 743) 36 x 26; gedrückt das Bild darunter | interface.md, gemessen |
 | Gürtel | (435, 667), (465, 653), (497, 649), (530, 653), (560, 667), 32 x 32 | interface.md, gemessen |
 | Kompassnadel 101 | dreht um (512, 710) zur neuesten offenen Hauptquest: φ = atan2(dx − dy, −(dx + dy)) mit der Richtung vom Helden zum Ziel in Welteinheiten | interface.md "The compass" (`0x6E3F70`), am Start gegen das Orakel (Novizin, Nadel deckungsgleich) |

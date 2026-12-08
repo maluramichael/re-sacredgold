@@ -216,6 +216,7 @@ bool D3D9Renderer::init(const DisplaySettings& s, std::string* error) {
     };
     dll_ = LoadLibraryA("d3d9.dll");
     if (!dll_) return fail("d3d9.dll fehlt");
+    // NOLINTNEXTLINE(bugprone-casting-through-void): GetProcAddress liefert FARPROC, der Umweg meidet C4191.
     auto create = reinterpret_cast<Direct3DCreate9Fn>(reinterpret_cast<void*>(GetProcAddress(dll_, "Direct3DCreate9")));
     if (!create) return fail("Direct3DCreate9 fehlt in d3d9.dll");
     d3d_ = create(D3D_SDK_VERSION);
@@ -733,6 +734,11 @@ void D3D9Renderer::flush() {
                 dev_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
                 dev_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
                 break;
+            case BlendMode::Multiply:
+                dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+                dev_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ZERO);
+                dev_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_SRCCOLOR);
+                break;
         }
         dev_->SetRenderState(D3DRS_ZENABLE, batch_depth_ == DepthMode::Off ? D3DZB_FALSE : D3DZB_TRUE);
         dev_->SetRenderState(D3DRS_ZWRITEENABLE,
@@ -770,6 +776,11 @@ void D3D9Renderer::flush() {
             dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
             dev_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
             dev_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+            break;
+        case BlendMode::Multiply:
+            dev_->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE);
+            dev_->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ZERO);
+            dev_->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_SRCCOLOR);
             break;
     }
     dev_->SetRenderState(D3DRS_ZENABLE, batch_depth_ == DepthMode::Off ? D3DZB_FALSE : D3DZB_TRUE);
@@ -926,6 +937,7 @@ bool d3d9_available() {
     HMODULE dll = LoadLibraryA("d3d9.dll");
     if (!dll) return false;
     bool ok = false;
+    // NOLINTNEXTLINE(bugprone-casting-through-void): GetProcAddress liefert FARPROC, der Umweg meidet C4191.
     auto create = reinterpret_cast<Direct3DCreate9Fn>(reinterpret_cast<void*>(GetProcAddress(dll, "Direct3DCreate9")));
     if (create) {
         IDirect3D9* d3d = create(D3D_SDK_VERSION);

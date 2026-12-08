@@ -49,8 +49,9 @@ struct Vertex2 {
     uint32_t color = 0xffffffffu;
 };
 
-// Mischung mit dem Ziel. Opaque: Quelle ersetzt. Alpha: q * a + z * (1 - a). Additive: z + q * a.
-enum class BlendMode : uint8_t { Opaque, Alpha, Additive };
+// Mischung mit dem Ziel. Opaque: Quelle ersetzt. Alpha: q * a + z * (1 - a). Additive: z + q * a. Multiply: z * q (ohne
+// Alpha, für die Weltfarbe von Tag und Nacht).
+enum class BlendMode : uint8_t { Opaque, Alpha, Additive, Multiply };
 
 // Z-Puffer: aus, prüfen (kleiner-gleich) und schreiben, nur prüfen (für durchsichtige Flächen), echt kleiner
 // prüfen und schreiben (Once: bei gleichem z trifft jedes Pixel nur einmal, wie die Schablone der Schatten).

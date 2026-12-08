@@ -156,7 +156,7 @@ Noch abweichend: wir prüfen den Punkt gegen die angehobene Raute im Bild, das O
 - Miniaturen, Schatten, Flüssigkeiten wie `engine/world`.
 - Bewegliche Objekte (der Held) als Eintrag in Liste 3 nach den Statics ihrer Zelle (übernommen, "The models": "a model is drawn after every sprite of an earlier row and of an earlier cell of its row, and after its cell's statics"). Statics zeichnen ohne Tiefe; was danach kommt, liegt über dem Helden. So verdecken Häuser und Bäume späterer Zeilen den Helden, ganz wie im Original. Belegt (`game_occlusion`): auf freiem Platz (3237, 2527) 100 % von 2.589 Heldenpixeln sichtbar, hinter den Birken bei 3264,2520 nur 22 %.
 - Modell (`SceneModel`): Pose und Skinning mit `pose_world` und `blend_matrix` aus `engine/model`, Projektion wie oben, Z = 0,5 − (Abstand zum Betrachter) / 4000 nur gegen sich selbst, Alphatest 0x40, Alphamischung, linearer Filter, keine Rückseitenentfernung (übernommen, "The models"; `docs/module-model.md`). Texturen der Modelle als Einzeltexturen (Bilinearfilter ohne Nähte zu Nachbarplätzen).
-- Licht der Modelle (belegt, `0x62478C` bis `0x624825` und `0x631B59` bis `0x631C42`): ein weißes Richtungslicht entlang (1, −1, −3)/√11 im Rahmen der Modelle, je Ecke min(1, 0,7 s + max(0, N·L)) mit s = 0,3 für Typen der Kategorie 3 (`Items.pak +0x2E`) und 0,8 für alles andere. Bei Tag ist die Farbe weiß; Nacht und Verliese fehlen.
+- Licht der Modelle (belegt, `0x62478C` bis `0x624825` und `0x631B59` bis `0x631C42`): ein weißes Richtungslicht entlang (1, −1, −3)/√11 im Rahmen der Modelle, je Ecke min(1, 0,7 s + max(0, N·L)) mit s = 0,3 für Typen der Kategorie 3 (`Items.pak +0x2E`) und 0,8 für alles andere. Bei Tag ist die Farbe weiß; die Nacht liegt über dem ganzen Weltbild ("Tag und Nacht"), Verliese fehlen.
 - Schatten der Modelle (belegt, `0x44B230`, `0x406FF0`, `0x407960`, `0x5C97B0`): Kreaturen auf dem Boden werfen den Schatten ihrer Gestalt samt Waffen (Punkt h über dem Boden wandert um h/2 nach rechts und h/2 nach hinten, schwarz mit Alpha 170, jedes Pixel einmal je Bild über `DepthMode::Once` statt Schablone). Auf einem Stockwerk eines Gebäudes (Objekt `+0x2C` gesetzt) stattdessen fünf weiche Punkte `SHADOWDOT.TGA` unter Wurzel und Füßen (halbe Seite 0,6 · `Items.pak +0x14`, Farbe `0x50000000`). Behälter der Kategorie 4 werfen immer den Schatten ihrer Gestalt. Kreaturen mit dem Flag NOSHADOW keinen. Im Orakel: Punkte unter der Seraphim in der Kapelle, Gestalt draußen und an der Truhe.
 - Filter: das Original filtert Boden und Miniaturen über Zoom 1,2 linear. Vergrößert zeigt das Nähte zwischen den Rauten (Nachbartexel im Blatt und in der Seite); Vorgabe deshalb überall Punktfilter (gleich dem Software-Bild), `-linear 1.2` stellt das Original ein.
 
@@ -174,6 +174,30 @@ Noch abweichend: wir prüfen den Punkt gegen die angehobene Raute im Bild, das O
 ## Auflösungsmodus
 
 Die Welt wird in voller Ausgabeauflösung gerastert; ein größeres Bild zeigt mehr Welt bei festem Maßstab wie das Original bei 1024 x 768. Vorgabezoom ganzzahlig, damit der Punktfilter scharf bleibt: `max(1, ⌊Höhe / 1000⌋)`, also 1 bis 1440p und 2 bei 2160p (4K zeigt dann so viel Welt wie 1080p, statt winzig). Mausrad und Bild auf/ab ändern den Zoom stufenlos (0,25 bis 4), `0` stellt zurück, `-zoom z` setzt ihn fest. Eigene Festlegung nach dem Plan in `docs/module-gfx.md`.
+
+## Tag und Nacht
+
+Die Welt folgt der Spieluhr (`game/clock.h`, dieselbe Zeit wie die Scheibe der Leiste). `world_light` gibt je Uhrzeit eine Farbe, die Sitzung multipliziert damit einmal das fertige Weltbild (`app/game_shell.cpp`, nach `WorldScene::render`, `BlendMode::Multiply` in beiden Renderern). Boden, Sprites, Schatten und Modelle liegen darunter; Namen, Schadenszahlen, Gesprächszeichen, Torovale, Oberfläche und Menüs kommen später und bleiben hell. Am Tag ist die Farbe weiß, dann entfällt der Durchgang. Der Spielzustand und der Zufall bleiben unberührt.
+
+Selbst gelesen (GOG 2.28):
+
+- Der Aufbau des Zeichners schreibt vier Minuten des Tages: 200 (03:20), 320 (05:20), 1220 (20:20), 1340 (22:20) (`0x417F21` bis `0x417F3C`).
+- Stufe der Nacht N zur Minute t (`0x41C2D0`): 255 vor 200 und nach 1340; (320 − t) · 2,125 von 200 bis 320; (t − 1220) · 2,125 von 1220 bis 1340; sonst 0, und nur dann ist das Nachtbit (`0x20`) aus. 2,125 steht bei `0x8909AC`, `0x84A1F4` schneidet ab.
+- Nachtrampe über die Lichtstufe 0 bis 255 (`0x418884` bis `0x41894D`, Tabellen `+0xFE18`, `+0x10218`, `+0x10618`): Rot und Grün 64 + 64 d + Stufe · 0,25, Blau 64 + 64 d + Stufe · 0,33333334, abgeschnitten. d ist `NIGHT_DARKNESS` aus `Settings.cfg` mal 0,01 (`0x81D7A0`, Faktor `0x890CB0`); ein Wert außerhalb von 0 bis 1 gilt als 0.
+- Farbe eines Punkts (`0x41B510`): ohne Nachtbit weiß. Sonst beginnt die Lichtstufe bei 32 (`0x41B7BE`), Lichtquellen in Reichweite heben sie; auf jeden Kanal der Rampe kommt 255 − N, höchstens 255 (`0x41B8FA` bis `0x41B981`).
+- Die Verliesfarbe ist ein Grau 64 + 0,75 · Stufe ohne d (`0x41890C` rechnet mit der Stufe, die nach dem `_ftol` bei `0x418907` oben auf dem x87-Stapel liegt). Nicht gebaut.
+
+Daraus mit `NIGHT_DARKNESS` 50 (Wert der `Settings.cfg` der GOG-Installation): fern jeder Lichtquelle ist die Nacht (104, 104, 106), die hellste Rampe (159, 159, 181). OpenSacred `docs/re/daynight.md` nennt 107 und 160; die Exe schneidet ab. Übernommen von dort: eine neue Uhr zeigt 08:00 und läuft mit 24 Spielsekunden je Sekunde.
+
+Sichtbar wird die Dämmerung erst ab N 105, weil darunter alle Kanäle bei 255 sättigen: abends ab 21:10, morgens bis 04:31 (`game_daylight`).
+
+Eigene Festlegungen:
+
+- Ein Durchgang über das Bild statt einer Farbe je Ecke. Für deckend und per Alpha gemischt Gezeichnetes ist das bis auf Rundung dasselbe. Die Exe rechnet bei beleuchteten Modellen die Farbe vor dem Begrenzen ins Licht (übernommen, OpenSacred "The models' light"), helle Modellteile können bei uns deshalb etwas dunkler sein.
+- `NIGHT_DARKNESS` fest 50, die `Settings.cfg` wird dafür nicht gelesen.
+- `-daytime HH:MM` lässt die neue Uhr für die Darstellung bei dieser Zeit beginnen (Leiste und Weltfarbe), Spielzeit und Zeitgeber bleiben. Für Bilder.
+
+Offen: Lichtquellen (Laternen, Feuer, Zauber und das Licht des Helden, das im Original bei Nacht den Umkreis aufhellt, `0x54A7B0` laut OpenSacred), ihre Leuchtscheiben, Verliese, Wetter, die Gegenstandseffekte 850 und 851 auf den Gang der Uhr.
 
 ## Leistung
 
@@ -238,7 +262,7 @@ Quellen: die acht Shop-Bilder von Steam (https://store.steampowered.com/app/1232
 ## Offene Punkte
 
 - Ausblenden der Bäume um den Helden (`docs/re/drawing.md` "The trees about the heroes"), Fußspuren ("The footprints") fehlen. Ein Held direkt hinter einem Haus ist deshalb ganz verdeckt.
-- Nacht, Verliese und die Lichtquellen der Welt (`docs/re/daynight.md`), die Partikel der Feuerschalen.
+- Verliese und die Lichtquellen der Welt ("Tag und Nacht"), die Partikel der Feuerschalen.
 - Kreaturen blenden noch nicht über und stehen in der Haltung ohne Waffenklasse; die erneute Suche läuft nur für Skriptwege, nicht für Verfolger.
 - Obere Stockwerke mit Tiefe (Typbit `0x200`, `+0x33`, "Depth") und Treppen sind im Code, aber nicht an einem Gebäude mit zwei Stockwerken geprüft; das Kloster hat nur eines.
 - Skript-Auslöser für Türen (`TriggerPatch`) und `bin/treppe.bin` für Klicks vor Treppen.

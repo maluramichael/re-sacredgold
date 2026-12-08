@@ -100,6 +100,8 @@ uint32_t blend_pixel(uint32_t d, uint32_t s, BlendMode mode) {
             }
             return out;
         }
+        case BlendMode::Multiply:
+            return modulate(d, s) | 0xff000000u;
     }
     return s;
 }

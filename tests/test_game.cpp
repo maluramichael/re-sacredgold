@@ -16,6 +16,7 @@
 #include "assets/vfs.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/clock.h"
 #include "game/game.h"
 #include "game/path.h"
 #include "game/start.h"
@@ -131,6 +132,25 @@ Image render_scene(Renderer& r, const WorldData& world, game::SectorStore& store
 }  // namespace
 
 // Ohne Spieldaten: Umrechnungen, Zoom, Testskript.
+// Weltfarbe je Uhrzeit (game/clock.h, docs/module-game.md "Tag und Nacht").
+SACRED_TEST(game_daylight) {
+    using game::night_level;
+    using game::world_light;
+    const auto at = [](int h, int m) { return world_light(h * 60 + m); };
+    check(night_level(199) == 255 && night_level(200) == 255 && night_level(320) == 0, "Morgen 03:20 bis 05:20");
+    check(night_level(1220) == 0 && night_level(1340) == 255 && night_level(1341) == 255, "Abend 20:20 bis 22:20");
+    check(night_level(201) == 252 && night_level(1221) == 2 && night_level(1305) == 180,
+          "2,125 je Minute, abgeschnitten");
+    check(at(8, 0) == 0xffffffffu && at(12, 0) == 0xffffffffu && at(5, 20) == 0xffffffffu, "Tag weiß");
+    check(at(21, 0) == 0xffffffffu, "früher Abend noch weiß: Nachtfarbe plus 255 - 85 gesättigt");
+    check(at(21, 45) == 0xffb3b3b5u, "21:45: (179, 179, 181)");
+    check(at(23, 30) == 0xff68686au && at(0, 0) == 0xff68686au && at(3, 19) == 0xff68686au, "Nacht (104, 104, 106)");
+    check(at(4, 0) == 0xffbdbdbfu, "04:00: Stufe 170, (189, 189, 191)");
+    check(world_light(game::kMinutesPerDay + 12 * 60 + 0.5) == 0xffffffffu &&
+              world_light(2.0 * game::kMinutesPerDay + 23 * 60) == 0xff68686au,
+          "über mehrere Tage");
+}
+
 SACRED_TEST(game_coords) {
     int bad = 0;
     for (int i = 0; i < 1000; ++i) {

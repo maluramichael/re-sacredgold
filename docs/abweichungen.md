@@ -36,7 +36,7 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 - Speichern und Laden (Meilenstein 13), damit auch kein "Spiel laden" im Menü.
 - Kampfkünste im Kampf, Zauber, Fernkampf, Abwehr; Seiten Kampfkünste und Kombos im HUD.
 - Schmied, Questbuch, Karte.
-- Tag und Nacht, Licht; es ist immer Tag.
+- Licht: Tag und Nacht färben die Welt seit 08.12.2026 (module-game), Lichtquellen, das Licht des Helden und Verliese fehlen.
 
 **Sieht anders aus als im Original**
 - Der Held trägt seine Ausrüstung seit 06.12.2026 (module-model), steht und läuft seit 07.12.2026 in der Haltung seiner Waffenklasse; Kreaturen und andere Spieler tragen nichts. In der Heldenwahl sind die dunklen Farben noch zu schwach.

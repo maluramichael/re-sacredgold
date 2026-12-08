@@ -233,6 +233,9 @@ private:
     bool prev_mouse_ = false;
     flow::ScriptFrame sf_;
     const char* start_tp_ = nullptr;  // -tp CX,CY[,E]: einmal nach dem ersten Laden
+    // Uhrzeit der neuen Uhr in Minuten. -daytime HH:MM verstellt nur, was zu sehen ist (Leiste und Weltfarbe), nicht
+    // die Spielzeit; für Bilder.
+    int day_start_ = game::kNewClockMinutes;
 
     // Messung
     int frames_ = 0, total_frames_ = 0;
@@ -914,7 +917,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     // Spieloberfläche (engine/hud): erst die Logik, gezeichnet wird nach der Welt. Sie nimmt Klicks über Leiste
     // und Fenstern, die Tasten I, C, Leertaste und Esc, solange ein Fenster offen ist.
     hud::HudFrame hf;
-    const double day_minutes = game::kNewClockMinutes + s.time() * game::kGameSecondsPerSecond / 60.0;
+    const double day_minutes = day_start_ + s.time() * game::kGameSecondsPerSecond / 60.0;
     set_game_cursor(true);
     // Chat im Mehrspieler: Enter öffnet die Eingabe; solange sie offen ist, gehören Tasten ihr.
     const bool chat_used = running && net_->chat_input(in);
@@ -1053,6 +1056,11 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     if (r_->begin_frame(0xff000000u)) {
         const Clock tr;
         scene_->render(view_, game_time_, objects);
+        // Tag und Nacht: einmal über die fertige Welt; alles Spätere (Namen, Schadenszahlen, Oberfläche, Menüs) bleibt
+        // hell.
+        const uint32_t light = game::world_light(day_minutes);
+        if (light != 0xffffffffu)
+            r_->fill_rect(RectF{0, 0, float(r_->width()), float(r_->height())}, light, BlendMode::Multiply);
         t_render_ += tr.seconds() * 1000.0;
         r_->set_filter(TextureFilter::Linear);
         net_->draw_overlay(*r_, *game_ui_, fe_->ui_scale(r_->width(), r_->height()), s, view_, now_);
@@ -1361,6 +1369,10 @@ int GameShell::run() {
     script_input_ = arg_flag("-script-input");
     if (const char* t = arg_value("-turbo")) turbo_ = (std::max)(1, std::atoi(t));
     start_tp_ = arg_value("-tp");
+    if (const char* d = arg_value("-daytime")) {
+        int h = 0, m = 0;
+        if (std::sscanf(d, "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60) day_start_ = h * 60 + m;
+    }
     if (auto_.on) turbo_ = auto_.showcase ? 1 : 30;  // kopflos nur jedes 30. Bild und wo er hinsieht
     const bool fixed = auto_.on || turbo_ > 1 || (script_ && !arg_flag("-realtime"));
     tempo_ = flow::ShowcaseTempo(auto_.speed, auto_.sound);
