@@ -62,9 +62,10 @@ MadeItem make_item(const LootTables& t, Random& r, uint32_t type, int level, Dif
 
 // Typwahl der Beute (0x5C7FA0) für eine Kategorie auf Stufe level mit höchstem Qualitätsschlüssel; hero_class 0
 // nimmt jede Klasse. wearer ist der Held am Rechner: in einem Teil der Fälle gewinnt, was er tragen kann. 0, wenn kein
-// Typ passt.
+// Typ passt. weapon_kind >= 0 lässt nur Waffen dieser Art zu (die Waffen der Füllungen); das Zittern würfelt trotzdem
+// jeder Kandidat der Kategorie (0x5C81ED vor 0x5C82D7).
 uint32_t choose_item_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class,
-                          const RequirementInput* wearer = nullptr);
+                          const RequirementInput* wearer = nullptr, int weapon_kind = -1);
 
 // Schaden je Art aus Vorlage und Budget (0x5D0280): Rückgabe min/max je Art.
 struct DamageSplit {

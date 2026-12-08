@@ -92,6 +92,7 @@ public:
     double load_seconds() const { return load_seconds_; }
 
     const GameData& data() const { return *data_; }
+    const Vfs& vfs() const { return vfs_; }
     SectorStore& store() { return store_; }
     Terrain& terrain() { return terrain_; }
     Game& game() { return *game_; }

@@ -694,22 +694,28 @@ void GameScriptHost::remove_timers(int32_t id) {
                   timers_.end());
 }
 
-// Die erste Regel des laufenden Enter, die den Typ nennt, gilt (0x47F8E0).
-std::vector<int32_t> GameScriptHost::fill_items(int32_t type) {
+// Die erste Regel des laufenden Enter, die den Typ nennt, gilt, auch wenn sie nichts gibt; ohne Regel der allgemeine
+// Macher (0x47F8E0). level: die Stufe des Laufs, höchstens 300.
+std::vector<int32_t> GameScriptHost::fill_items(int32_t type, int level) {
     if (!combat_) return {};
     const GameData& data = combat_->data();
+    level = (std::min)((std::max)(level, 1), 300);
+    ItemMaker maker;
+    maker.rand = [this] { return random(); };
+    maker.motion = [this, type](int slot) { return combat_->model_has_motion(type, slot); };
+    maker.pick = [this, level](int category, int kind) {
+        return combat_->pick_fill_item(category, kind, level, seed_);
+    };
+    maker.weapon_kind = [&data](uint32_t item) {
+        const WeaponRecord* w = data.weapons.find(item);
+        return w ? int(w->weapon_kind) : -1;
+    };
+    maker.worn = [&data, type](uint32_t item) { return armour_switch(data, type, item); };
     for (const GroupRule& g : rules_) {
         if (std::find(g.types.begin(), g.types.end(), type) == g.types.end()) continue;
-        return rule_items(
-            g.pool, g.chance, data.wea.lists,
-            [&data](uint32_t first) {
-                const WeaponRecord* w = data.weapons.find(first);
-                const int kind = w ? w->weapon_kind : 0;  // nach Schilden und zweihändigen Arten nichts
-                return w && kind != 2 && kind != 3 && kind != 4 && kind != 7 && kind != 12;
-            },
-            [this] { return random(); });
+        return rule_items(type, g.pool, g.chance, data.wea.lists, maker);
     }
-    return {};
+    return general_items(type, level < combat_->hero_level(), maker);
 }
 
 void GameScriptHost::make_group(const Record& r) {
@@ -765,7 +771,7 @@ bool GameScriptHost::fill_cell(int sx, int sy, int& cx, int& cy) {
 
 void GameScriptHost::fill_sector(const Record& r) {
     // docs/re/spawning.md "FillSector" (0x47C610), vereinfacht: Dichte, Faktor, Zahl, Typ nach Gewicht, Zelle,
-    // Rudel, Varianten der Hasen und Krähen, Seite, Richtung, Waffen nach MakeGroup.
+    // Rudel, Varianten der Hasen und Krähen, Seite, Richtung, Waffen und Rüstung (fill_items).
     struct Line {
         int32_t type, weight;
         int hostile;
@@ -839,7 +845,7 @@ void GameScriptHost::fill_sector(const Record& r) {
         }
         int32_t type = pick->type;
         // Die Ausrüstung kommt gleich nach der Typwahl, auch für einen Anführer, der danach wegfällt (0x47D625).
-        std::vector<int32_t> items = fill_items(type);
+        std::vector<int32_t> items = fill_items(type, level);
         const int own = pack_slots(counters, type, types_.get(type).creature_class, roll, dungeon);
         if (own > 0 && leader != SIZE_MAX) continue;
         // 8. Varianten: ein Viertel der Hasen 516 wird 592 oder 593, ein Neuntel der Krähen 513 wird 589 oder 590.

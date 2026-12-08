@@ -14,6 +14,7 @@
 // Adressen und Zahlen stehen an den Konstanten in combat.cpp, belegt und vermutet in docs/module-combat.md.
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -24,6 +25,10 @@
 #include "rules/combat.h"
 #include "rules/loot.h"
 #include "rules/random.h"
+
+namespace sacred {
+class ModelPak;
+}
 
 namespace sacred::game {
 
@@ -228,6 +233,11 @@ public:
     // Die eine Stufe eines FillSector-Laufs (0x47D1AF) aus den Sektorstufen und der Heldenstufe.
     int roll_fill_level(int lowest, int highest);
     const GameData& data() const;  // Tabellen der Sitzung, für die Ausrüstung der Füllungen
+    // Hat das Modell des Typs den Bewegungsplatz (0x4117B0)? Liest models.pak beim ersten Mal.
+    bool model_has_motion(int32_t type, int slot);
+    // Typwahl 0x5C7FA0 für eine Füllkreatur (Qualität 14, jede Klasse, der Held als Träger); seed ist der Zufall
+    // des Aufrufers (derselbe Generator).
+    uint32_t pick_fill_item(int category, int weapon_kind, int level, uint32_t& seed) const;
     bool hero_dead() const { return hero_.phase == HeroFight::Phase::Dying || hero_.phase == HeroFight::Phase::Dead; }
     const CreatureFight* fight(uint32_t id) const;
     // Kampfzustand einer Kreatur (legt ihn bei Bedarf an); nullptr, wenn es die Kreatur nicht gibt.
@@ -331,6 +341,7 @@ private:
     rules::Random random_;
     rules::Difficulty difficulty_ = rules::Difficulty::Bronze;
     MotionLookup motions_;
+    std::shared_ptr<const ModelPak> model_pak_;  // nur für model_has_motion
     HeroFight hero_;
     std::unordered_map<uint32_t, CreatureFight> fights_;
     mutable std::unordered_map<uint32_t, size_t> index_;  // Kennung -> Platz in Population::creatures()

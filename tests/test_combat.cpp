@@ -162,21 +162,79 @@ SACRED_TEST(combat_fill_density) {
           "bei negativer Dichte oben");
 }
 
-// Rudel der Füllungen (selbst gelesen, 0x47D755..0x47DD6B).
+// Gegenstände der Füllungen (selbst gelesen, 0x47F8E0).
+namespace {
+
+// Macher ohne Spieldaten: jeder Wurf ist value, Waffen 100 bis 199 haben die Art kind, das getragene Stück bleibt.
+struct FakeMaker {
+    int value = 0, rolls = 0, kind = 1;
+    std::set<int> motions;
+    std::vector<std::pair<int, int>> picks;
+    game::ItemMaker maker;
+    FakeMaker() {
+        maker.rand = [this] {
+            ++rolls;
+            return value;
+        };
+        maker.motion = [this](int slot) { return motions.count(slot) != 0; };
+        maker.pick = [this](int category, int weapon_kind) {
+            picks.emplace_back(category, weapon_kind);
+            return uint32_t(category == 13 ? 200 : 100);
+        };
+        maker.weapon_kind = [this](uint32_t) { return kind; };
+        maker.worn = [](uint32_t item) { return item; };
+    }
+};
+
+}  // namespace
+
 SACRED_TEST(combat_rule_items) {
-    const std::vector<std::vector<uint32_t>> pools = {{}, {100}, {200, 201}};
+    const std::vector<std::vector<uint32_t>> pools = {{}, {100}, {200, 201}, {1801}, {300}};
     const int32_t pool[3] = {1, 2, -1}, always[3] = {100, 100, 0}, never[3] = {0, 100, 0};
-    int rolls = 0;
-    const auto rand = [&rolls] {
-        ++rolls;
-        return 0;
-    };
-    const auto yes = [](uint32_t) { return true; };
-    const auto no = [](uint32_t) { return false; };
-    check(game::rule_items(pool, always, pools, yes, rand) == std::vector<int32_t>({100, 200}) && rolls == 4,
+    FakeMaker f;
+    check(game::rule_items(76, pool, always, pools, f.maker) == std::vector<int32_t>({100, 200}) && f.rolls == 4,
           "beide Plätze: drei Würfe auf die Chancen, einer im Pool mit zwei Einträgen");
-    check(game::rule_items(pool, always, pools, no, rand) == std::vector<int32_t>({100}), "kein zweiter danach");
-    check(game::rule_items(pool, never, pools, yes, rand).empty(), "ohne ersten gibt es nichts");
+    f.kind = 7;
+    check(game::rule_items(76, pool, always, pools, f.maker) == std::vector<int32_t>({100}), "kein zweiter nach Bogen");
+    f.kind = 1;
+    check(game::rule_items(76, pool, never, pools, f.maker).empty(), "ohne ersten gibt es keinen zweiten");
+    const int32_t worn[3] = {-1, 0, 4}, third[3] = {0, 0, 100};
+    check(game::rule_items(76, worn, third, pools, f.maker) == std::vector<int32_t>({300}),
+          "das getragene Stück kommt auch ohne Waffe");
+    const int32_t club[3] = {3, 0, -1}, first[3] = {100, 0, 0};
+    f.value = 3;
+    check(game::rule_items(76, club, first, pools, f.maker) == std::vector<int32_t>({1801}) &&
+              game::rule_items(38, club, first, pools, f.maker) == std::vector<int32_t>({1720}) &&
+              game::rule_items(39, club, first, pools, f.maker) == std::vector<int32_t>({1803}) &&
+              game::rule_items(49, club, first, pools, f.maker) == std::vector<int32_t>({1801}),
+          "Ogerwaffen: Goblins behalten sie, andere tauschen, Oger und Trolle würfeln aus ihrer Liste");
+}
+
+SACRED_TEST(combat_general_items) {
+    FakeMaker none;
+    check(game::general_items(516, true, none.maker).empty() && none.rolls == 0,
+          "ohne Angriffsbewegung und ohne Liste nichts und kein Wurf");
+    FakeMaker sword;
+    sword.motions = {0x54};
+    sword.value = 2;  // rand() % 5 == 2: einhändige Waffe, rand() & 3 == 2: kein Schild aus dem ersten Wurf
+    check(game::general_items(274, false, sword.maker) == std::vector<int32_t>({100}) && sword.rolls == 2 &&
+              sword.picks == std::vector<std::pair<int, int>>({{5, 1}}),
+          "einhändige Waffe nach der Bewegung 0x54");
+    sword.value = 17;  // 17 % 5 == 2, 17 & 3 == 1: Schild
+    check(game::general_items(274, false, sword.maker) == std::vector<int32_t>({100, 200}), "mit Schild");
+    FakeMaker goblin;
+    goblin.value = 2;
+    check(game::general_items(76, false, goblin.maker) == std::vector<int32_t>({3091}) && goblin.rolls == 1,
+          "Goblin ohne Regel: nur ein Stück seiner Liste");
+    goblin.value = 6;
+    check(game::general_items(76, false, goblin.maker).empty(), "über die Liste hinaus nichts (rand() % 21)");
+    FakeMaker elf;
+    elf.motions = {0x72};
+    elf.value = 1;
+    elf.kind = 7;
+    check(game::general_items(319, false, elf.maker).front() == 100 &&
+              elf.picks == std::vector<std::pair<int, int>>({{5, 7}}),
+          "Elf mit Bogenbewegung: bei ungeradem Wurf ein Bogen");
 }
 
 // Verlies nach dem Anhang des Sektors: der Teleportsektor 75,6 ist eins, Startgebiet und Goblinlager nicht.
@@ -279,6 +337,66 @@ SACRED_TEST_DATA(combat_fill_packs) {
                          std::find(pool.begin(), pool.end(), uint32_t(c->equipment[0])) != pool.end();
             }
     check(goblins > 10 && armed == goblins, fmt("Goblinkrieger mit Waffe aus ihrem Pool: %d von %d", armed, goblins));
+}
+
+// Waffen und Rüstung der Füllungen an den echten Daten: der Rüstungswechsel aus Rust.bin, die Bewegungen aus
+// models.pak und die Typwahl nach Waffenart.
+SACRED_TEST_DATA(combat_fill_armour) {
+    Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 1;
+    cfg.seed = 11;
+    cfg.sync_sectors = true;
+    game::GameSession s(vfs, cfg);
+    s.load_all();
+    const GameData& g = s.data();
+    for (const uint32_t t : g.wea.lists.at(71))
+        check(g.items[t].category() == 5, fmt("Pool 71: %u ist eine Waffe", t));
+    // Pool 19 (dritter Platz der Goblinregel): der Wechsel gibt dem Goblin sein Stück oder nichts.
+    int kept = 0, changed = 0, dropped = 0;
+    bool stable = true;
+    for (const uint32_t t : g.wea.lists.at(19)) {
+        const uint32_t piece = game::armour_switch(g, 76, t);
+        piece == 0 ? ++dropped : piece == t ? ++kept : ++changed;
+        stable = stable && (!piece || g.weapons.find(piece)) && piece == game::armour_switch(g, 128, t);
+    }
+    std::printf("     Pool 19 für Goblins: %d behalten, %d getauscht, %d nichts\n", kept, changed, dropped);
+    check(stable && kept + changed > 0, "Goblins tragen Stücke aus Pool 19, 128 wie 76");
+    int own = 0;
+    for (uint32_t t = 3089; t <= 3094; ++t) own += game::armour_switch(g, 76, t) != 0;
+    check(own == 6, fmt("die eigene Liste der Goblins besteht den Wechsel: %d von 6", own));
+    game::Combat& c = s.combat();
+    check(c.model_has_motion(76, 0x54) && !c.model_has_motion(516, 0x54) && !c.model_has_motion(516, 0x72),
+          "Goblinkrieger schlägt einhändig, der Hase nicht");
+    uint32_t seed = 5;
+    bool kinds = true;
+    for (int i = 0; i < 40; ++i) {
+        const uint32_t t = c.pick_fill_item(5, i % 2 ? 7 : 1, 5, seed);
+        const WeaponRecord* w = g.weapons.find(t);
+        kinds = kinds && w && w->weapon_kind == (i % 2 ? 7 : 1);
+    }
+    check(kinds, "Typwahl hält die Waffenart");
+    // Die Goblinlager: jeder Goblinkrieger bewaffnet, ein Teil mit Rüstung.
+    s.game().place_hero(game::CellPos{46 * 64 + 32, 43 * 64 + 32, 0});
+    for (int i = 0; i < 120; ++i) s.update(kDt);
+    int goblins = 0, worn = 0;
+    std::map<int, std::pair<int, int>> by_type;  // Typ -> (Kreaturen, mit Gegenstand)
+    for (const game::Creature& m : s.population().creatures()) {
+        if (m.origin != game::Origin::Fill || !m.hostile) continue;
+        ++by_type[m.type].first;
+        by_type[m.type].second += !m.equipment.empty();
+        if (m.type != 76) continue;
+        ++goblins;
+        for (const int32_t t : m.equipment)
+            if (g.items[size_t(t)].category() != 5 && g.items[size_t(t)].category() != 13) {
+                ++worn;
+                break;
+            }
+    }
+    for (const auto& kv : by_type)
+        std::printf("     Füllung Typ %d: %d, davon mit Gegenstand %d\n", kv.first, kv.second.first, kv.second.second);
+    check(goblins > 20 && worn > 0 && worn < goblins / 2,
+          fmt("Rüstung der Goblinkrieger (Chance 25 %%): %d von %d", worn, goblins));
 }
 
 SACRED_TEST(combat_exe_rolls) {

@@ -11,7 +11,9 @@
 #include "game/path.h"
 #include "game/session.h"
 #include "game/terrain.h"
+#include "assets/vfs.h"
 #include "gamedata/gamedata.h"
+#include "model/mdl.h"
 #include "model/outfit.h"
 #include "rules/item_rules.h"
 
@@ -240,6 +242,22 @@ int Combat::roll_fill_level(int lowest, int highest) {
 
 const GameData& Combat::data() const {
     return s_.data();
+}
+
+bool Combat::model_has_motion(int32_t type, int slot) {
+    if (!model_pak_) model_pak_ = std::make_shared<ModelPak>(s_.vfs().require("PAK/models.pak"));
+    const int e = model_pak_->find(s_.types().get(type).model);
+    if (e < 0) return false;
+    const MdlEntry& m = model_pak_->entry(uint32_t(e));
+    return size_t(slot) < m.slots.size() && m.slots[size_t(slot)] != 0;
+}
+
+uint32_t Combat::pick_fill_item(int category, int weapon_kind, int level, uint32_t& seed) const {
+    const rules::RequirementInput hero = s_.character().requirements();
+    rules::Random r(seed);
+    const uint32_t type = rules::choose_item_type(loot_, r, category, level, 14, 0, &hero, weapon_kind);
+    seed = r.state();
+    return type;
 }
 
 int Combat::hero_level() const {

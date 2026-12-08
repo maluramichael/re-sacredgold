@@ -139,7 +139,7 @@ Jeder Leser verbraucht die Datei genau bis zum Ende (sonst Ausnahme); das ist f�
 | `static10_18.bin` | `"map\0"`, u32 2.574, Nullen bis `0x100`, 2.574 x u32[4] | 8 Zeilen ohne zweites Paar (`0xCCCCCCCC`) |
 | `merc.bin`, `Addon/merc.bin` | 117 x (0, x, y, Art) | beide gleich; 46 Händler, 28 Schmiede, 23 Kampfmeister, 20 Pferdehändler (Zuordnung der Arten nach OpenSacred) |
 | `MultiStart.bin` | 48 x (0, x, y, 0) | 48 Punkte |
-| `Rust.bin` | u32 85, je Eintrag u32 k, k x (u32, u32) | 85 Einträge, 506 Paare; Bedeutung offen |
+| `Rust.bin` | u32 85, je Eintrag u32 k, k x (u32, u32) | 85 Einträge, 506 Paare; Rüstungswechsel: Eintrag = Items.pak `+0x74`, Paare (Kreaturtyp, Gegenstand), `0x43CA20` (`module-combat.md`) |
 
 Bei `Balance.bin` sind nur die oben genannten Schlüssel benannt (`BalanceTable::k*`); alle anderen Wörter liest `f32(offset)`/`i32(offset)` roh. OpenSacred kennt 357 Schlüssel mit Offsets (`opensacred_formats::bin_tables::BALANCE_KEYS`); die Liste ist nicht übernommen.
 
@@ -171,7 +171,7 @@ Vermutet: der Name eines Item-Typs ist der Text zu `sacred_hash_number(resource_
 - **Einzelkorrekturen des Clients**: OpenSacred §6.1 "The client's changes" listet rund hundert Änderungen, die `0x4293B0` und `0x429950` beim Laden an Items-Sätzen vornehmen (Winkel der Helden, Flags, Handschuhe, Tonprofile, Kategorien 163 bis 166 ...). Nicht nachgebaut; gehört zu Meilenstein 7 (Kampf und Items) mit eigener Prüfung in Ghidra.
 - **Setnummer nach Weapon.pak +0x23**: der Client schreibt sie beim Laden von sets.bin (OpenSacred §6.3); nicht nachgebaut.
 - `Balance.bin`: nur 16 Schlüssel benannt; die übrigen 341 aus OpenSacreds Liste brauchen eine eigene, an der Exe geprüfte Tabelle (Ghidra, Parser um `0x5EAC70`).
-- Bedeutung offen: `global.res` flags, Items `+0x0C` und `+0x1C`, Weapon.pak `+0x68..+0x7F` und `+0x1F..+0x22`, ItemValues `+0x30` und `+0x7A`, Rust.bin, World.bin, World2.bin, MOTIONS.PAK außer den drei ersten Floats.
+- Bedeutung offen: `global.res` flags, Items `+0x0C` und `+0x1C`, Weapon.pak `+0x68..+0x7F` und `+0x1F..+0x22`, ItemValues `+0x30` und `+0x7A`, World.bin, World2.bin, MOTIONS.PAK außer den drei ersten Floats.
 - Hash für Bytes ab `0x80` (vorzeichenerweitert nach openheilig) ist an keinem Namen geprüft.
 - Der AMH-Behälter und der der Spielstände (AMS) haben einen gemeinsamen Leser, `gamedata/am_container.h`; die Leser für Kreatur, Behälter und Item sind einzeln nutzbar (`hero_template.h`), `gamedata/original_save.h` setzt sie auf die Spielstände an (`docs/module-savegame.md`).
 - `HeroTemplate` liest auch die Heldendateien `save/heroNN.pax`: belegt an `__support/save/save/hero06.pax` und `hero07.pax` (Zwerg und Dämonin, Stufe 29; `tests/test_hero_save.cpp`). Hinter dem Raster des Rucksacks `0xCA` fünf Waffensätze zu zwei Hälften von 12 Byte (`HeroContainer::weapon_sets`). Die Fertigkeiten stehen als Basis (`@1025`) und Anteil der Items (`@1033`) getrennt; die Engine nimmt die Basis und rechnet die Items selbst.

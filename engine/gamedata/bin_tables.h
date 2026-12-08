@@ -186,7 +186,7 @@ struct PointsBin {
     static PointsBin parse(ByteView file);
 };
 
-// Rust.bin: u32 85, je Eintrag u32 k und k x (u32, u32): Rüstungswechsel (OpenSacred §6.3, Bedeutung offen).
+// Rust.bin: u32 85, je Eintrag u32 k und k x (u32, u32): Rüstungswechsel je Kreaturtyp (0x43CA20, game/fill_packs.h).
 struct RustEntry {
     std::vector<std::pair<uint32_t, uint32_t>> pairs;
 };

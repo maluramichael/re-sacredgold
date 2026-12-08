@@ -344,7 +344,7 @@ bool wearable(const LootTables& t, int category, uint32_t type, const Requiremen
 
 // want_class und skip_record_levels hat der Aufrufer schon gewürfelt (0x55A54C..0x55A6C6, 0x55A70A..0x55A754).
 uint32_t pick_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class,
-                   bool want_class, bool skip_record_levels, const RequirementInput* wearer) {
+                   bool want_class, bool skip_record_levels, const RequirementInput* wearer, int weapon_kind = -1) {
     std::vector<uint32_t> ok;
     const uint32_t bit = hero_class_bit(hero_class);
     // level ist die Stufe der toten Kreatur: Wort 39 höchstens die bei 28 gehaltene Stufe plus Zittern und höchstens
@@ -356,6 +356,10 @@ uint32_t pick_type(const LootTables& t, Random& r, int category, int level, int 
     const bool any_level = skip_record_levels || category == 30 || category == 31;
     for (const LootCandidate& c : t.candidates(category)) {
         const int most = held + (held > 5 ? r.roll(1, third) * r.roll(1, third) : 1);
+        if (weapon_kind >= 0) {
+            const WeaponRecord* w = t.data().weapons.find(c.type);
+            if (!w || w->weapon_kind != weapon_kind) continue;
+        }
         if (c.left_out || c.min_level > most || c.min_level > level || c.drop_quality > quality) continue;
         if (!any_level && (c.required_level >= most || c.record_level >= most)) continue;
         if (want_class && c.class_bits != 0 && !(c.class_bits & bit)) continue;
@@ -390,8 +394,8 @@ DropItem plain_item(const LootTables& t, DropItem::Kind kind, uint32_t type, int
 }  // namespace
 
 uint32_t choose_item_type(const LootTables& t, Random& r, int category, int level, int quality, int hero_class,
-                          const RequirementInput* wearer) {
-    return pick_type(t, r, category, level, quality, hero_class, hero_class != 0, false, wearer);
+                          const RequirementInput* wearer, int weapon_kind) {
+    return pick_type(t, r, category, level, quality, hero_class, hero_class != 0, false, wearer, weapon_kind);
 }
 
 const std::vector<uint32_t>& rune_types() {

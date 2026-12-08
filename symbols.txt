@@ -183,3 +183,11 @@ UI_Merchandise_Event 0x6DAD90 f
 UI_Merchant_Construct 0x6DB9B0 f
 Items_CategoryWeights 0x890B60 l
 Rand_UnitFactor 0x890718 l
+NetScript_FillSector 0x47C610 f
+Fill_MakeItems 0x47F8E0 f
+Fill_MakeCreature 0x480D40 f
+Items_SwitchArmour 0x43CA20 f
+Items_ChooseType 0x5C7FA0 f
+Creature_EquipItem 0x54B130 f
+Creature_SlotOfItem 0x54ACC0 f
+Models_HasMotion 0x4117B0 f
