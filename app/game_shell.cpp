@@ -46,6 +46,7 @@
 #include "hud/hud.h"
 #include "hud/hud_images.h"
 #include "hud/item_pictures.h"
+#include "hud/map_screens.h"
 #include "hud/quest_book.h"
 #include "hud/trade_screen.h"
 #include "interact/interaction.h"
@@ -169,6 +170,7 @@ private:
     hud::Hud hud_;
     hud::TradeScreen trade_;  // Händlerfenster
     hud::QuestBookWindow book_;
+    hud::MapScreens maps_;  // Weltkarte und Übersichtskarte
     bool prev_right_ = false, press_on_ui_ = false, game_cursor_ = false;
     void set_game_cursor(bool on);
 
@@ -364,6 +366,7 @@ void GameShell::open_frontend() {
     trade_.window().set_pictures(item_pictures_.get());
     book_.set_images(hud_images_.get());
     book_.set_pictures(item_pictures_.get());
+    maps_.set_assets(hud_images_.get(), tex_.get());
     soundtrack_.set_music_volume(float(settings_.music_volume) / 100.0f);
     soundtrack_.set_effects_volume(float(settings_.opt.sfx_volume) / 128.0f);  // Regler / 128 wie beim Start (0x817230)
 }
@@ -811,6 +814,7 @@ void GameShell::leave_game() {
     set_game_cursor(false);
     hud_.set_inventory_open(false);
     book_.reset();
+    maps_.reset();
     actors_.reset();
     scene_.reset();
     interact_.reset();  // hängt an der Sitzung
@@ -999,6 +1003,17 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         game_ui_->begin(nullptr, fe_->ui_scale(r_->width(), r_->height()), in);
         hud::MerchantFrame mf;
         hud::QuestBookFrame bf;
+        // Karten zuerst: M, Knopf Karte, Esc; die offene Weltkarte nimmt die Eingabe (map_screens.h).
+        hud::MapInput mi;
+        mi.left_down = in.mouse_down;
+        mi.right_down = right;
+        const bool k_m = keys_.edge(*window_, 'M');
+        mi.key_m = sf_.key_m || (manual && k_m);
+        mi.overview_held = sf_.tab || (manual && (window_->key_down(VK_TAB) || window_->mouse_middle()));
+        const bool map_blocked =
+            s.host().cinema() || (interact_ && (interact_->trading() || interact_->portal_menu().open));
+        const hud::MapFrame wf = maps_.before_hud(*game_ui_, hi, mi, hud_, s, map_blocked);
+        if (wf.opened) book_.hide();
         if (interact_) {
             mf = trade_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
             for (uint32_t id : mf.sounds)
@@ -1010,9 +1025,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         art_click = hi.right_pressed;
         hf = hud_.frame(*game_ui_, hi, s.character(), day_minutes);
-        hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui;
-        hf.click_used = hf.click_used || mf.click_used || bf.click_used;
-        hf.escape_used = hf.escape_used || mf.escape_used || bf.escape_used;
+        hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui || wf.over_ui;
+        hf.click_used = hf.click_used || mf.click_used || bf.click_used || wf.click_used;
+        hf.escape_used = hf.escape_used || mf.escape_used || bf.escape_used || wf.escape_used;
         if (!hf.message.empty()) log_line("Oberfläche: %s", hf.message.c_str());
         if (hf.open_options) flow_.escape();
     }
@@ -1094,8 +1109,10 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         game_time_ += dt;
         cache_time_ += dt;
         const Clock tu;
-        if (!interact_ || !interact_->paused()) s.update(dt);
-        if (interact_) interact_->update(dt);
+        // Die Weltkarte hält ein Spiel allein an (0x6C7BB0).
+        const bool map_pause = maps_.world_open() && !net_->in_session();
+        if (!map_pause && (!interact_ || !interact_->paused())) s.update(dt);
+        if (!map_pause && interact_) interact_->update(dt);
         t_update_ += tu.seconds() * 1000.0;
         if (s.has_combat()) {
             const std::vector<game::CombatEvent> events = s.combat().take_events();
@@ -1202,6 +1219,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                 hud_.set_compass(gx - hero.x, gy - hero.y);
             else
                 hud_.set_compass(0, 0);
+            maps_.set_compass(hud_, s, interact_.get());
             if (interact_) trade_.window().draw(*game_ui_, s.character(), interact_->trade().stock);
             if (cinema_bars_ <= 0) hud_.draw(*game_ui_, s.character(), day_minutes);
             if (interact_) trade_.window().draw_overlay(*game_ui_, s.character(), interact_->trade().stock);
@@ -1218,10 +1236,18 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             portal_view_.frame(ui, *interact_, s, view_, in);
             interact_view_.frame(ui, *interact_, s, actors_->hits(), in);
         }
+        // Übersichtskarte über der Oberfläche, unter dem Questbuch.
+        if (s.has_character() && flow_.state() == State::Playing && cinema_bars_ <= 0 &&
+            !(interact_ && interact_->window_open())) {
+            game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+            maps_.draw_overview(*game_ui_, s, interact_.get(), day_minutes, settings_.opt.map_alpha,
+                                settings_.opt.explore_map != 0);
+        }
         // Questbuch über den Zeichen der Welt; solange ein Dialogfenster offen ist, ruht es dahinter.
         if (s.has_character() && !(interact_ && interact_->window_open())) {
             game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
             book_.draw(*game_ui_, s.character());
+            maps_.draw_world(*game_ui_, s, interact_.get(), day_minutes);
         }
         saves_.picture().begin_frame(
             flow_.state());  // vor den Menüs: sie können noch in diesem Bild ins Spiel schalten
@@ -1246,7 +1272,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (s.has_character()) {
             game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
             // Beim Verkaufsangebot ist der Zeiger leer, bis die Rückfrage beantwortet ist.
-            hud_.draw_cursor(*game_ui_, trade_.window().offering() ? nullptr : &s.character(), in.mouse_x, in.mouse_y);
+            if (!maps_.draw_cursor(*game_ui_, in.mouse_x, in.mouse_y))
+                hud_.draw_cursor(*game_ui_, trade_.window().offering() ? nullptr : &s.character(), in.mouse_x,
+                                 in.mouse_y);
         }
         draw_overlay(in);
         const Clock tp;
@@ -1349,6 +1377,7 @@ bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
                 if (!session_ || !session_->loaded() || !session_->has_character()) return false;
                 const game::HeroCharacter& h = session_->character();
                 return book_.target(t.substr(4), us, x, y) || hud::MerchantWindow::target(t.substr(4), us, x, y) ||
+                       hud::WorldMapWindow::target(t.substr(4), us, x, y) ||
                        hud::Hud::target(t.substr(4), us, h.hero_class(), h.level(), x, y);
             }
             if (t.compare(0, 5, "hero:") == 0) {

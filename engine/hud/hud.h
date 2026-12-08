@@ -69,6 +69,12 @@ public:
     void set_pictures(ItemPictures* p) { pictures_ = p; }
     // Richtung zum Questziel in Welteinheiten (Ziel minus Held); ohne Ziel (0, 0): die Nadel zeigt nach oben.
     void set_compass(double dx, double dy) { compass_dx_ = dx, compass_dy_ = dy; }
+    // Kompassnadeln der anderen Marken wie set_compass: innen die Nebenquest, außen die Nadel der Weltkarte.
+    void set_compass_pins(double ix, double iy, double ox, double oy) {
+        pin_inner_x_ = ix, pin_inner_y_ = iy, pin_outer_x_ = ox, pin_outer_y_ = oy;
+    }
+    // Weltkarte offen (map_screens.h): ihr Knopf steht gedrückt.
+    void set_map_open(bool on) { map_open_ = on; }
 
     bool inventory_open() const { return inventory_; }
     bool character_open() const { return stats_; }
@@ -110,6 +116,8 @@ private:
 
     const HudImages* images_ = nullptr;
     double compass_dx_ = 0, compass_dy_ = 0;
+    double pin_inner_x_ = 0, pin_inner_y_ = 0, pin_outer_x_ = 0, pin_outer_y_ = 0;
+    bool map_open_ = false;
     ItemPictures* pictures_ = nullptr;
     bool inventory_ = false;
     bool stats_ = false;

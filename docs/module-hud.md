@@ -1,6 +1,6 @@
 # Paket hud: Spieloberfläche, Inventar und Werte des Helden (Meilenstein 10, zweiter Teil)
 
-Stand 05.12.2026. Paket `engine/hud/` mit dem Zustand des Helden in `engine/game/hero_inventory.*` und `engine/game/hero_character.*`, Test `tests/test_hud.cpp`. Umfang: Leiste unten wie im Original (Tag-und-Nacht-Scheibe, Kompassnadel, Schiene, Waffen- und Kunstplätze, fünf Knöpfe, Trankgürtel), Bildnisspalte mit Lebensring, Bildnis und Erfahrungsbalken, Inventar (Rucksack 20 x 8 mit Reitern), Ausrüstung mit den Plätzen je Klasse, Statistikfenster, Tooltips, Mauszeiger des Spiels, Ziehen und Ablegen, Anlegen mit den Anforderungen aus `engine/rules`, Heiltränke. Nicht enthalten: Kampfkünste- und Kombo-Seite, Karten, Händler, Schmied, Waffensätze 2 bis 5. Das Verteilen der Punkte beschreibt der Abschnitt "Punkte verteilen" (Karte 3717).
+Stand 05.12.2026. Paket `engine/hud/` mit dem Zustand des Helden in `engine/game/hero_inventory.*` und `engine/game/hero_character.*`, Test `tests/test_hud.cpp`. Umfang: Leiste unten wie im Original (Tag-und-Nacht-Scheibe, Kompassnadel, Schiene, Waffen- und Kunstplätze, fünf Knöpfe, Trankgürtel), Bildnisspalte mit Lebensring, Bildnis und Erfahrungsbalken, Inventar (Rucksack 20 x 8 mit Reitern), Ausrüstung mit den Plätzen je Klasse, Statistikfenster, Tooltips, Mauszeiger des Spiels, Ziehen und Ablegen, Anlegen mit den Anforderungen aus `engine/rules`, Heiltränke. Nicht enthalten: Kampfkünste- und Kombo-Seite, Händler, Schmied, Waffensätze 2 bis 5. Das Verteilen der Punkte beschreibt der Abschnitt "Punkte verteilen" (Karte 3717).
 
 ## Quellen und Kennzeichnung
 
@@ -146,6 +146,45 @@ Abweichungen (eigene Festlegung): Pergament links Satz 1, rechts Satz 2 statt ge
 
 Offen: die Reiter für Informationen und Statistik und die übrigen Kapitel des Helden; Tooltips der Reiter; das Bild des Kompassziels auf der rechten Seite (gehört zu den Karten); eine Nebenquest für den Kompass wählen; das Rot neuer Einträge; die Beschreibung eines Gegenstands ohne Schlüssel; die Liste der Gegenstände aus Ständen des Originals. Mit einem Bild des Originals ist das Fenster noch nicht verglichen.
 
+## Karten
+
+Karte 3711. `engine/game/explored_map.*` (Zustand), `engine/world/map_data.h` (Abbildungen, Bildnamen), `engine/hud/map_view.*` (Lupe, Texturen), `world_map.*`, `overview_map.*`, `map_screens.*` (Anschluss), Test `tests/test_map.cpp`.
+
+Das Original hat keine ständig sichtbare Minikarte in der Leiste: die kleine Karte ist die Übersichtskarte, die erscheint, solange Tab gehalten ist. Der Hilfetext 9914 der Spieldaten nennt Tab dafür.
+
+### Belegt (selbst an der GOG-Exe 2.28 oder an den Daten, 08.12.2026)
+
+- Aufgedeckt: je Sektor 128 Byte ab `+0x180`, ein Bit je 2 x 2 Zellen, Byte `(dy / 2) * 4 + dx / 16`, Bit `(dx / 2) & 7` (`0x622B10` setzt, `0x622C80` liest). Der Spielstand schreibt sie hinter den Flags `+0x30` (`0x623240`). Nur Zellen unter 8192 (`0x638E00`).
+- Stempel um den Helden bei jedem Zellenwechsel (`0x5997C0`): Tag 29 x 29 (`0x8915CC`), Nacht 15 x 15 (`0x891328`), Verlies 15 x 15 (`0x891409`). Gegenprobe `savegame_map_original`: in `GAME01.PAK`, am Start gespeichert, sind genau die 169 Bits der Tagmaske gesetzt, kein Bit mehr.
+- Weltkarte: 2048 x 2816 aus 88 Bildern, Zeilen 0 bis 2 `UI_WORLDMAPUW<z><s>`, 3 bis 10 `UI_WORLDMAPX<z-3><s>` (alle in `texture.pak`). Abbildung (`0x6CB3B0`): Schrägebene (`0x622620`) mal 0,007446 bzw. 0,014914 plus (1018,74994, -186,94739) (`0x8966B8` bis `0x8966C4`).
+- Teleporter der Weltkarte: die Zellen der Fälle 0 bis 12 der Sprungtabelle `0x6C92C0`; die Schleife der Karte endet nach 13 (`0x6C923D`), weitere Fälle der Tabelle zeichnet sie nicht. Alle 13 liegen in vorhandenen Sektoren.
+- M bei offener Weltkarte schließt sie (`0x7586A6`).
+- Bildtabelle `0x9ECEB0`: 125, 126 (Orte), 136, 137 (Kompassnadeln), 138, 139 (Questzeichen), 228 bis 233 (Ornament und Knöpfe), 234 bis 237 (Randpfeile), 310 bis 313 und 318 bis 321 (Rahmen).
+- Übersichtskarte: ein Bild `MINIMAP<x><y>` (256 x 256) je Sektor, 6046 Stück in `texture.pak`.
+
+### Übernommen (OpenSacred `docs/re/maps.md`, dort am Code belegt und an Bildern gemessen, hier nicht nachgeprüft)
+
+- Wann welche Maske gilt (Nacht 22:20 bis 03:20, Verlies unabhängig von der Uhr).
+- Weltkarte: M und Knopf der Leiste öffnen, Esc und Kreuz schließen, sie hält ein Spiel allein an und schließt Inventar und Buch; Mitte auf dem Helden; Rand schiebt 4 Pixel je Bild, rechte Taste zieht; Lupe (700 x 525, 0,2 s) beim Halten der linken Taste; Nadelmodus; Held als weißes Kreuz; Questzeichen an der Zelle des Kompasses mit Farbe nach Zustand; Grenze des betretenen Lands als rote Punkte; Rahmen, schwarzer Rand, Lage von Ornament und Knöpfen.
+- Übersichtskarte: Fenster (162, 120) 700 x 525, Boden mit Alpha `255 - MINIMAP_ALPHA` (mindestens 96), Nebel nach `EXPLOREMAP`, Pfeile der Kompassmarken 0 bis 2 am Rand (gelb, blau, rot), Schwierigkeit oben links, auch mittlere Maustaste.
+- Lupe: Boden je Sektor lückenlos versetzt, Nebel je Raute, Kreaturen als Punkte (Farbe nach Feind, Gespräch, Händler, Gefolge, tot), Sichtweite 650, nachts 350, im Verlies 300.
+- Kompass der Leiste: Nebenquest als Nadel auf der inneren Ellipse, Nadel der Weltkarte auf der äußeren.
+
+### Eigene Festlegungen
+
+- Freie Auflösung: die Weltkarte füllt den ganzen Schirm, Ausschnitt und Rahmen wachsen mit; die Übersichtskarte bleibt mittig in der 4:3-Fläche.
+- Die Übersichtskarte liegt um den Helden, nicht um den Punkt der Kamera.
+- Der Nadelmodus bleibt nach dem Setzen, bis ein rechter Druck daneben ihn beendet (vermutet).
+- Nadel und aufgedeckte Karte stehen im Spielstand im Abschnitt `MAPS`.
+
+### Marken der Skripte
+
+Die Karten lesen, was `SetMapIcon` (97) im Skript-Host abgelegt hat (`script_items.h`, `ItemScripts::map_icons`, im Spielstand im Abschnitt `ITEM`): mit Text ein Ortsname, gezeigt auf der Weltkarte, sobald sein Sektor gesehen ist, ohne Text ein Zeichen der Art 1 bis 4 auf der Lupe, nur auf Aufgedecktem.
+
+### Offen
+
+Zeichen der Händler, Schmiede, Meister und Pferdehändler aus `bin/merc.bin` und befriedete Gebiete auf der Weltkarte; Ortsnamen auf ihrem Bogen mit der Wolkentextur; Randverlauf der Sektorbilder an Küsten; versteckte Sektoren schwarz in der Lupe der Weltkarte; Auseinanderrücken überlappender Questzeichen; Zeile der Region mit Zähler; Randzeiger beim Schieben; Weg über Verlieseingänge für Ziele in Verliesen; blinkende Kompassnadel (`GroupIsDead`). Mit einem Bild des Originals sind die Fenster noch nicht verglichen.
+
 ## Tests (`tests/test_hud.cpp`)
 
 | Fall | Prüft |
@@ -220,7 +259,7 @@ Nebenbei behoben: der Schließknopf des Statistikfensters ragt über dessen rech
 - Waffensätze: nur Satz 1, er hält die Hände 12 und 13.
 - Gegenstandsbilder im Rucksack und in der Ausrüstung eingepasst, nicht im Maßstab des Originals.
 - Kunstplätze: gewählt und bereit das kräftige Bild, sonst das blasse, während der Regeneration das graue, das sich von unten füllt (welches Bild wann ist vermutet), ohne Brennen. Belegung und Rechtsklick: `module-combat.md` "Kampfkünste im Spiel".
-- Kompass nur mit der Nadel: keine Pins der Nebenquests, kein Sonar, nicht der Weg über Verlieseingänge.
+- Kompass ohne Sonar, ohne blinkende Nadel und nicht mit dem Weg über Verlieseingänge.
 - Kein Schein unter der Maus (49 additive Kopien), kein Funkeln, kein Alarm bei niedrigem Leben (nur ein hellerer roter Teil unter einem Viertel).
 - Verankerung je Gruppe an den Schirmrändern (eigene Festlegung für breite Schirme; das Original kennt nur 1024 x 768).
 - Der erste freie Fertigkeitsplatz behält sein "+", solange eine Wahl offen ist. Das Original zeigt die "+" nur, solange Punkte warten oder der Lernmodus läuft (`0x6AA572` bis `0x6AA58C`): wer alle Punkte ausgegeben hat, kommt dort erst nach dem nächsten Aufstieg an seine Wahl.
@@ -229,7 +268,7 @@ Nebenbei behoben: der Schließknopf des Statistikfensters ragt über dessen rech
 
 - Seiten Kampfkünste und Kombos, Waffensätze 2 bis 5 mit Tasten 1 bis 5, Kunstplätze aus `0xCA` lesen, Bearbeitungsmodus der Leiste.
 - Trefferchance, Schaden der Kunst, Bonusliste; Beschreibung einer Fertigkeit oder eines Attributs unter dem Zeiger; Pulsieren des "+" nach dem Aufstieg.
-- Karte, Einsammeln und Schmied (Fenster fehlen).
+- Einsammeln und Schmied (Fenster fehlen).
 - Gegenstände in die Welt werfen (`0x611620`), sobald das Paket interact abgelegte Gegenstände ohne Kiste anbietet (`drop_loot`).
 - Wahl des Heiltranks nach fehlendem Leben, Wirkung der übrigen Tränke.
 - Tooltip vollständig (Set, Bonuszeilen, Sockel, Verlangsamung), Sockelsymbole im Raster.

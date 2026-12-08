@@ -1,6 +1,7 @@
 #include "game/original_load.h"
 
 #include <exception>
+#include <map>
 #include <set>
 
 #include "game/hero_character.h"
@@ -92,6 +93,24 @@ void run_saved_inits(GameSession& s, const OriginalWorld& w) {
     }
 }
 
+// Aufgedeckte Karte und betretene Sektoren des Stands.
+void apply_map(GameSession& s, const OriginalWorld& w) {
+    if (!w.valid) return;
+    std::map<uint32_t, const OriginalSectorMap*> ids;
+    for (const OriginalSectorMap& m : w.maps) ids[m.id] = &m;
+    s.explored().clear_sectors();
+    const SectorArchive& archive = s.store().archive();
+    for (uint32_t r = 0; r < archive.count(); ++r) {
+        const SectorKey& k = archive.key(r);
+        const auto it = ids.find(k.id);
+        if (it == ids.end()) continue;
+        ExploredMap::Sector sector;
+        sector.bits = it->second->bits;
+        sector.entered = it->second->entered;
+        s.explored().set_sector(k.x, k.y, sector);
+    }
+}
+
 }  // namespace
 
 bool apply_original_save(GameSession& s, const OriginalSave& save, std::vector<std::string>& notes,
@@ -113,6 +132,7 @@ bool apply_original_save(GameSession& s, const OriginalSave& save, std::vector<s
         return fail(e.what());
     }
     s.character().restore(std::move(character));
+    apply_map(s, save.world);
     if (s.character().max_health() != h.max_health)
         notes.push_back("Höchstes Leben " + std::to_string(s.character().max_health()) + " statt " +
                         std::to_string(h.max_health) + " wie im Original");

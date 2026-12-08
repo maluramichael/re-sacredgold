@@ -191,3 +191,12 @@ Items_ChooseType 0x5C7FA0 f
 Creature_EquipItem 0x54B130 f
 Creature_SlotOfItem 0x54ACC0 f
 Models_HasMotion 0x4117B0 f
+Hero_StampExplored 0x5997C0 f
+Sector_SetExplored 0x622B10 f
+Sector_IsExplored 0x622C80 f
+World_SetExplored 0x638E00 f
+WorldMap_Project 0x6CB3B0 f
+WorldMap_PortalJumpTable 0x6C92C0 l
+StampMask_Night 0x891328 l
+StampMask_Dungeon 0x891409 l
+StampMask_Day 0x8915CC l

@@ -120,6 +120,7 @@ bool GameSession::load_step() {
             break;
         case 5:
             pop_.compact();
+            explore();
             ++stage_;
             break;
         default:
@@ -152,6 +153,7 @@ void GameSession::update(double dt) {
     CellPos tp;
     if (host_->take_hero_teleport(tp)) game_->place_hero(tp);
     const Hero& h = game_->hero();
+    explore();
     if (cfg_.sector_functions) {
         runner_->set_center(h.cell_x() >> 6, h.cell_y() >> 6);
         // Sektorfunktionen erst für geladene Sektoren, höchstens zwei je Bild (keine Ruckler beim Laufen).
@@ -174,6 +176,15 @@ void GameSession::update(double dt) {
         }
     }
     run_timers();
+}
+
+void GameSession::explore() {
+    const Hero& h = game_->hero();
+    const SectorData* sector = store_.peek(h.cell_x() >> 6, h.cell_y() >> 6);
+    const int minute = int((kNewClockMinutes + game_minutes(time_)) % kMinutesPerDay);
+    StampKind kind = minute < 200 || minute > 1340 ? StampKind::Night : StampKind::Day;  // 22:20 bis 03:20
+    if (sector && sector->ls.sector.dungeon) kind = StampKind::Dungeon;
+    explored_.visit(h.cell_x(), h.cell_y(), kind);
 }
 
 void GameSession::run_timers() {

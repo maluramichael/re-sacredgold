@@ -412,7 +412,7 @@ Karte 3705. "Exe" heißt selbst an der GOG-Exe 2.28 gelesen (capstone), [OS] hei
 - `Waffenpool` (114): alle 906 Datensätze stehen im Startskript [D], danach ersetzt `bin\wea.bin` jeden Pool (`0x470B20` [OS]). Die Engine liest `wea.bin`; der Datensatz hat keine beobachtbare Wirkung und wird nicht gezählt.
 - `GiveStat`, `GiveSkill`: der einzige Datensatz je Baum steht hinter einer Bedingung der Kopfgeldbelohnung, `progress_script` erreicht ihn nicht (Test `script_items`).
 - Die Funktion `VERSTECK` legt ihren Fund mit `CreateObj` ohne Typ (Zufallsgegenstand, `0x4863D4` [OS]); das kann `CreateObj` noch nicht, ein Versteck gibt also nichts her.
-- Zeiger, Mouseover-Text und Blinken der Klickflächen; Zeichnen der Kartenzeichen (Weltkarte).
+- Zeiger, Mouseover-Text und Blinken der Klickflächen (die Kartenzeichen zeichnen die Karten, `module-hud.md` "Karten").
 - `Gewinn`: Setteil nach Questzähler, Abfall der Erfahrung hoher Helden (`0x57E050`), Rune nach Nebenquests.
 
 ## Verhalten, Animation, Ton und Szene

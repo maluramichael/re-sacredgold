@@ -18,6 +18,7 @@
 #include "game/actors.h"
 #include "game/clock.h"
 #include "game/combat.h"
+#include "game/explored_map.h"
 #include "game/game.h"
 #include "game/script_host.h"
 #include "game/sector_store.h"
@@ -124,6 +125,9 @@ public:
     HeroCharacter& character() { return *character_; }
     const HeroCharacter& character() const { return *character_; }
     bool has_character() const { return character_ != nullptr; }
+    // Aufgedeckte Karte, Nadel und Marken (explored_map.h); update() deckt um den Helden auf.
+    ExploredMap& explored() { return explored_; }
+    const ExploredMap& explored() const { return explored_; }
 
     // Anzahl der Objekte des Startskripts nach dem Laden (für Tests und Log).
     size_t start_creatures() const { return start_creatures_; }
@@ -155,6 +159,8 @@ private:
     double time_ = 0;
     int64_t timer_minute_ = 0;  // zuletzt geprüfte Spielminute der Zeitgeber
     void run_timers();
+    ExploredMap explored_;
+    void explore();
     ScriptHooks* hooks_ = nullptr;
 };
 

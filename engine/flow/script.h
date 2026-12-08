@@ -18,11 +18,12 @@
 //   press X Y          Maus auf (X, Y) und die linke Taste halten, bis release
 //   release            linke Taste loslassen
 //   shift on|off       Umschalt gehalten (Held geht)
+//   tab on|off         Tabulator gehalten (Übersichtskarte)
 //   trace DATEI [TYP]  Lage des Helden (und der Kreaturen des Typs) je Änderung protokollieren, im Format von
 //                      tools/oracle/walk.pl; "trace off" beendet
 //   hero N             Linksklick auf Figur N der Heldenwahl (0 = links)
 //   click hud:NAME     Ziel der Spieloberfläche (engine/hud/hud.h Hud::target: hud:inventory, hud:cell:X:Y, hud:slot:N)
-//   key NAME           Taste drücken und loslassen: esc, enter, space, up, down, left, right, i, c, l, backspace,
+//   key NAME           Taste drücken und loslassen: esc, enter, space, up, down, left, right, i, c, l, m, backspace,
 //                      delete (Eingabefelder)
 //   skip               Film überspringen (wie esc)
 //   type TEXT          Text tippen (Eingabefelder; Rest der Zeile, Kommas werden zu Leerzeichen)
@@ -77,7 +78,8 @@ struct ScriptStep {
         Press,
         Release,
         Shift,
-        Trace
+        Trace,
+        Tab
     };
     int32_t time_ms = 0;  // absolute Zeit ("t=") oder Verzug nach dem vorigen Schritt
     bool absolute = false;
@@ -99,6 +101,8 @@ struct ScriptFrame {
     float mouse_x = -1, mouse_y = -1;
     bool left = false;   // linke Taste gehalten
     bool shift = false;  // Umschalt gehalten
+    bool tab = false;    // Tabulator gehalten
+    bool key_m = false;  // Weltkarte
     bool esc = false, enter = false, space = false, up = false, down = false, left_key = false, right_key = false;
     bool key_i = false, key_c = false;    // Inventar, Charakterfenster (engine/hud)
     bool key_l = false;                   // Questbuch
@@ -133,6 +137,7 @@ private:
         float x = -1, y = -1;
         bool left = false;
         int shift = -1;  // -1 unverändert, 0 los, 1 gehalten
+        int tab = -1;    // wie shift
         std::string key;
         std::string typed;
         ScriptStep step;
@@ -148,6 +153,7 @@ private:
     float mx_ = -1, my_ = -1;
     bool left_ = false;
     bool shift_ = false;
+    bool tab_ = false;
     std::string waiting_;
 };
 

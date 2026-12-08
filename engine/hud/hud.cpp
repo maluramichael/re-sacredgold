@@ -299,8 +299,10 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
                         break;
                     case BarButton::Book:
                         break;  // QuestBookWindow::before_hud nimmt den Klick vorher
+                    case BarButton::Map:
+                        break;  // WorldMapWindow::before_hud ebenso
                     default:
-                        out.message = "Fenster fehlt noch (Karte, Einsammeln)";
+                        out.message = "Fenster fehlt noch (Einsammeln)";
                         break;
                 }
             }
@@ -493,14 +495,23 @@ void Hud::draw_bar(Ui& ui, game::HeroCharacter& hero, double day_minutes) {
     // 6. Gehäuse und Knöpfe
     draw_piece(ui, img, 11, kHousing, kBarA);
     for (int b = 0; b < int(BarButton::Count); ++b) {
-        const bool down = BarButton(b) == BarButton::Inventory && inventory_;
+        const bool down =
+            (BarButton(b) == BarButton::Inventory && inventory_) || (BarButton(b) == BarButton::Map && map_open_);
         draw_piece(ui, img, bar_button_image(BarButton(b), down), bar_button(BarButton(b)), kBarA);
     }
     // 7. Kompassnadel zur neuesten Hauptquest (0x6E3F70): Richtung zum Ziel um 45 Grad auf die Achsen der Ansicht
-    // gedreht. Die Nadeln der anderen Marken fehlen noch.
+    // gedreht. Die blinkende Nadel von GroupIsDead fehlt noch.
     const bool target = compass_dx_ != 0 || compass_dy_ != 0;
     const float phi = target ? float(std::atan2(compass_dx_ - compass_dy_, -(compass_dx_ + compass_dy_))) : 0.0f;
     draw_piece_rotated(ui, img, 101, kCompassX, kCompassY, phi, kBarA);
+    // Nebenquest auf der inneren Ellipse (30 x 15), Nadel der Weltkarte auf der äußeren (58 x 29).
+    const auto pin = [&](double dx, double dy, int image, float rx, float ry) {
+        if (dx == 0 && dy == 0) return;
+        const float a = float(std::atan2(dx - dy, -(dx + dy)));
+        draw_piece_rotated(ui, img, image, kCompassX + rx * std::sin(a), kCompassY - ry * std::cos(a), a, kBarA);
+    };
+    pin(pin_inner_x_, pin_inner_y_, 136, 30, 15);
+    pin(pin_outer_x_, pin_outer_y_, 137, 58, 29);
     // 8. Gürtel: Flasche k zeigt ihre Farbe, solange ein Trank der Art im Rucksack liegt.
     for (int k = 0; k < 5; ++k)
         draw_piece(ui, img, potion_image(k, potion_of_kind(inv, k + 1) != 0), potion_slot(k), kBarA);

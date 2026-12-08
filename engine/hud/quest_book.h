@@ -54,7 +54,8 @@ public:
     void set_pictures(ItemPictures* p) { pictures_ = p; }
 
     bool is_open() const { return open_; }
-    void reset();  // neues Spiel oder Laden: zu, erste Seite
+    void reset();                   // neues Spiel oder Laden: zu, erste Seite
+    void hide() { open_ = false; }  // die Weltkarte schließt das Buch
     // Vor Hud::frame: Taste L, Knopf der Leiste, Esc und Klicks; was das Buch nimmt, fehlt danach in in.
     QuestBookFrame before_hud(Ui& ui, HudInput& in, Hud& hud, const interact::Interaction& interaction,
                               game::HeroCharacter& hero);

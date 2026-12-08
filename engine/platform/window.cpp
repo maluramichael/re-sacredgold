@@ -367,7 +367,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_KILLFOCUS:
             disarm_capture();
             for (bool& k : keys_) k = false;
-            mouse_left_ = mouse_right_ = false;
+            mouse_left_ = mouse_right_ = mouse_middle_ = false;
             break;
         case WM_MOUSEMOVE:
             mouse_x_ = GET_X_LPARAM(lp);
@@ -396,6 +396,12 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         case WM_RBUTTONUP:
             mouse_right_ = false;
+            return 0;
+        case WM_MBUTTONDOWN:
+            mouse_middle_ = true;
+            return 0;
+        case WM_MBUTTONUP:
+            mouse_middle_ = false;
             return 0;
         case WM_ERASEBKGND:
             return 1;

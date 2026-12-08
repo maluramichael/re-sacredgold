@@ -4,6 +4,7 @@
 cheats|Goblinlager mit Cheats: ein Schlag tötet, dreifaches Tempo|-tp 2976,2784 -cheat-kill -cheat-god -cheat-speed 3|
 fenster|Schilder und Zeichen liegen unter dem Inventar (Taste I)||+900:key i
 questbuch|Questbuch (Taste L)||+900:key l
+karte|Weltkarte (Taste M, linke Taste halten: Lupe); Tab halten: Übersichtskarte||+900:key m
 nacht|Nacht vor der Kapelle|-daytime 23:30|
 haendler|Händler im Dorf: anklicken zum Handeln|-tp 3429,2556|
 goblins|Goblinlager: bewaffnete Füllungen, Rudel, Schlagtakt|-tp 2976,2784|

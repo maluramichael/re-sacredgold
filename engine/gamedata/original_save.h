@@ -4,8 +4,9 @@
 //
 // Gelesen wird, was an der Exe (Schreiber cEngine::save 0x619BF0 und die Funktionen dahinter) oder an Ständen mit
 // bekanntem Zustand belegt ist; Aufbau und Belege in docs/module-savegame.md "Spielstände des Originals". Wetter,
-// Partikel, Statistik und Karte werden übersprungen.
+// Partikel und Statistik werden übersprungen; von der Karte die aufgedeckten Bits je Sektor gelesen.
 // Alle Längen werden geprüft; beschädigte Dateien werfen std::runtime_error (oder std::out_of_range).
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -128,6 +129,13 @@ struct OriginalGroundItem {
     HeroItem item;
 };
 
+// Karte eines Sektors: seine 128 Byte +0x180 (game/explored_map.h) und Flag 0x20000 (betreten).
+struct OriginalSectorMap {
+    uint32_t id = 0;  // Sektorkennung (sectors.keyx +0x24)
+    bool entered = false;
+    std::array<uint8_t, 128> bits{};
+};
+
 // Eine Auslösefläche (SetBaseTrigger) aus der Liste ihres Sektors.
 struct OriginalBox {
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0, layer = 0;  // Zellen, einschließlich
@@ -145,7 +153,8 @@ struct OriginalWorld {
     std::vector<uint16_t> trigger_states;
     // Sektorkennungen aus Abschnitt 0x81 (+0x30 des Sektors): Init gelaufen (Bit 0x400), um den Helden (Bit 0x800).
     std::vector<uint32_t> init_sectors, active_sectors;
-    std::vector<OriginalBox> boxes;  // alle Auslöseflächen, je Sektor in seiner Reihenfolge
+    std::vector<OriginalBox> boxes;       // alle Auslöseflächen, je Sektor in seiner Reihenfolge
+    std::vector<OriginalSectorMap> maps;  // nur Sektoren mit Aufgedecktem oder betretene
 };
 
 struct OriginalSave {

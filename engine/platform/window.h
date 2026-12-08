@@ -42,6 +42,7 @@ public:
     int mouse_y() const { return mouse_y_; }
     bool mouse_left() const { return mouse_left_; }
     bool mouse_right() const { return mouse_right_; }
+    bool mouse_middle() const { return mouse_middle_; }  // Übersichtskarte wie Tab
     // true, sobald die Maus einmal über dem Fenster bewegt wurde (vorher ist die Position unbekannt).
     bool mouse_seen() const { return mouse_seen_; }
     // Esc schließt das Fenster (Vorgabe). Das Menü (Frontend) braucht Esc als Taste "zurück".
@@ -93,6 +94,7 @@ private:
     int mouse_y_ = 0;
     bool mouse_left_ = false;
     bool mouse_right_ = false;
+    bool mouse_middle_ = false;
     bool mouse_seen_ = false;
     bool escape_closes_ = true;
     bool offscreen_ = false;  // Hintergrundmodus: außerhalb aller Bildschirme

@@ -36,6 +36,7 @@ constexpr uint32_t kTagLevels = save_tag('C', 'L', 'V', 'L');   // Stufen der F�
 constexpr uint32_t kTagScene = save_tag('S', 'C', 'E', 'N');    // Modi und Warteschlangen der Skripte (#3705)
 // Noch zu lernende Fertigkeiten (Karte 3717). Fehlt er, folgen sie aus Stufe und gehaltenen Fertigkeiten.
 constexpr uint32_t kTagLearn = save_tag('L', 'E', 'R', 'N');
+constexpr uint32_t kTagMap = save_tag('M', 'A', 'P', 'S');  // aufgedeckte Karte (Karte 3711)
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 constexpr uint32_t kTagScriptWorld = save_tag('S', 'W', 'L', 'D');  // Pools und Regionen (script_world.h)
 
@@ -997,6 +998,8 @@ struct Staged {
     bool has_script_world = false;
     ScriptWorld script_world;
     std::vector<script::Interpreter::PoolEntry> pools;
+    bool has_map = false;
+    ExploredMap map;
 };
 
 void append_section(SaveWriter& out, uint32_t tag, const SaveWriter& body) {
@@ -1043,6 +1046,9 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
         st.brain.look_acc = r.f64();
     } else if (tag == kTagRunner) {
         st.runner = read_runner(r);
+    } else if (tag == kTagMap) {
+        st.has_map = true;
+        st.map = ExploredMap::load(r);
     } else if (tag == kTagMusic) {
         st.has_music = true;
         st.music.name = r.str();
@@ -1091,11 +1097,12 @@ bool is_core_tag(uint32_t t) {
     return t == kTagTime || t == kTagHero || t == kTagChar || t == kTagPop || t == kTagCombat || t == kTagScript ||
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
-           t == kTagLearn || t == kTagScriptWorld;
+           t == kTagLearn || t == kTagScriptWorld || t == kTagMap;
 }
 
 void apply(GameSession& s, Staged& st) {
     s.restore_time(st.time);
+    if (st.has_map) s.explored() = std::move(st.map);  // ältere Stände: nur was neu aufgedeckt wird
     if (st.has_walk) {
         const Hero& w = st.walk;
         Hero& h = st.hero;
@@ -1350,6 +1357,11 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         write_script_world(w, s.host().script_world(), s.interpreter().pools());
         append_section(out, kTagScriptWorld, w);
+    }
+    {
+        SaveWriter w;
+        s.explored().save(w);
+        append_section(out, kTagMap, w);
     }
     for (const SaveSection& e : extra) {
         if (is_core_tag(e.tag) || e.tag == kTagCrc) bad("Kennung eines Zusatzabschnitts gehört dem Kern");

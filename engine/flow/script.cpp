@@ -37,8 +37,8 @@ const char* const kStates[] = {"logos", "startup", "menu", "loading", "movie", "
 const char* const kTargets[] = {"campaign", "underworld", "options", "extras", "exit", "start",
                                 "back",     "resume",     "yes",     "menu",   "quit", "multiplayer",
                                 "refresh",  "join",       "create",  "direct", "ok",   "cancel"};
-const char* const kKeys[] = {"esc",   "enter", "space", "up", "down",      "left",
-                             "right", "i",     "c",     "l",  "backspace", "delete"};
+const char* const kKeys[] = {"esc", "enter", "space", "up",        "down",   "left", "right",
+                             "i",   "c",     "l",     "backspace", "delete", "m"};
 
 template <size_t N>
 bool one_of(const std::string& s, const char* const (&list)[N]) {
@@ -129,6 +129,11 @@ std::vector<ScriptStep> parse_script(const std::string& text) {
             if (args[0] != "on" && args[0] != "off")
                 throw std::runtime_error(where + ": \"shift\" erwartet on oder off");
             step.kind = ScriptStep::Kind::Shift;
+            step.v[0] = args[0] == "on" ? 1 : 0;
+        } else if (name == "tab") {
+            need(1, 1);
+            if (args[0] != "on" && args[0] != "off") throw std::runtime_error(where + ": \"tab\" erwartet on oder off");
+            step.kind = ScriptStep::Kind::Tab;
             step.v[0] = args[0] == "on" ? 1 : 0;
         } else if (name == "trace") {
             need(1, 2);
@@ -264,6 +269,13 @@ void ScriptPlayer::expand(const ScriptStep& s) {
             queue_.push_back(sm);
             break;
         }
+        case ScriptStep::Kind::Tab: {
+            Micro tm;
+            tm.tab = int(s.v[0]);
+            tm.left = left_;
+            queue_.push_back(tm);
+            break;
+        }
         case ScriptStep::Kind::Target:
         case ScriptStep::Kind::VClick:
         case ScriptStep::Kind::Hero:
@@ -351,6 +363,7 @@ ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const 
             }
             left_ = m.left;
             if (m.shift >= 0) shift_ = m.shift != 0;
+            if (m.tab >= 0) tab_ = m.tab != 0;
             f.typed += m.typed;
             if (m.key == "esc")
                 f.esc = true;
@@ -372,6 +385,8 @@ ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const 
                 f.key_c = true;
             else if (m.key == "l")
                 f.key_l = true;
+            else if (m.key == "m")
+                f.key_m = true;
             else if (m.key == "backspace")
                 f.backspace = true;
             else if (m.key == "delete")
@@ -392,6 +407,7 @@ ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const 
     f.mouse_y = my_;
     f.left = left_;
     f.shift = shift_;
+    f.tab = tab_;
     return f;
 }
 

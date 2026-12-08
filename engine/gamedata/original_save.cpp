@@ -226,6 +226,15 @@ void read_sectors(ByteView v, OriginalWorld& w) {
     for (uint32_t id = 1; id < sectors; ++id) {
         const uint32_t flags = v.read<uint32_t>(p);
         const uint32_t n = v.read<uint32_t>(p + 136);
+        OriginalSectorMap map;
+        map.id = id;
+        map.entered = (flags & 0x20000) != 0;
+        bool any = map.entered;
+        for (size_t k = 0; k < map.bits.size(); ++k) {
+            map.bits[k] = v.read<uint8_t>(p + 4 + k);
+            any = any || map.bits[k] != 0;
+        }
+        if (any) w.maps.push_back(map);
         p += 140;
         if (n > (v.size - p) / 76) throw std::runtime_error("Sektor zu lang");
         // Die n Sätze sind die Auslöseflächen: u16 x, y, Ebene der unteren Ecke, u16 x, y der oberen (dahinter 2

@@ -136,6 +136,32 @@ const HudPiece kPieces[] = {
     {395, "GUI_main_icons.TGA", 19, 35, 26, 42},
     {1604, "GUI_main_11.TGA", 0, 234, 202, 254},  // Kopfleiste Attribute
     {1605, "GUI_main_11.TGA", 0, 211, 202, 231},  // Kopfleiste Fertigkeiten
+    // Karten (maps.md; am 08.12.2026 an der Exe gelesen): Orte, Kompassnadeln, Questzeichen, Ornament, Knöpfe,
+    // Randpfeile und Rahmen der Weltkarte
+    {125, "GUI_main_01.TGA", 97, 89, 127, 120},
+    {126, "GUI_main_01.TGA", 99, 123, 122, 147},
+    {136, "GUI_main_01.TGA", 133, 137, 149, 152},
+    {137, "GUI_main_01.TGA", 133, 121, 149, 136},
+    {138, "GUI_main_01.TGA", 191, 156, 212, 173},
+    {139, "GUI_main_01.TGA", 195, 179, 208, 189},
+    {228, "GUI_main_07.TGA", 176, 91, 255, 155},
+    {229, "GUI_main_07.TGA", 176, 191, 255, 255},
+    {230, "GUI_main_07.TGA", 176, 56, 209, 89},
+    {231, "GUI_main_07.TGA", 210, 56, 243, 89},
+    {232, "GUI_main_07.TGA", 188, 156, 221, 189},
+    {233, "GUI_main_07.TGA", 222, 156, 255, 189},
+    {234, "GUI_main_07.TGA", 128, 0, 140, 26},
+    {235, "GUI_main_07.TGA", 142, 0, 154, 26},
+    {236, "GUI_main_07.TGA", 159, 0, 184, 13},
+    {237, "GUI_main_07.TGA", 186, 0, 211, 13},
+    {310, "GUI_main_12.TGA", 148, 223, 188, 254},
+    {311, "GUI_main_12.TGA", 190, 178, 221, 221},
+    {312, "GUI_main_12.TGA", 173, 223, 148, 254},
+    {313, "GUI_main_12.TGA", 190, 209, 221, 178},
+    {318, "GUI_main_12.TGA", 148, 178, 188, 221},
+    {319, "GUI_main_12.TGA", 188, 178, 148, 221},
+    {320, "GUI_main_12.TGA", 148, 221, 188, 178},
+    {321, "GUI_main_12.TGA", 188, 221, 148, 178},
 #include "hud/art_pieces.inc"
     // Questbuch (quest_book.cpp), am 08.12.2026 an der GOG-Exe gelesen: Schließen, Zierleiste, Pfeile, Zeichen der
     // Einträge, Lesezeichen, Pergament und Reiter.
