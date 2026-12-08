@@ -81,7 +81,8 @@ Sechserzeilen nach Schwierigkeit halten [Silber, Gold, Platin, Niob, global, Bro
 |---|---|---|
 | Erfahrung Ende Stufe L | floor((L⁴ + 40 L³ + 150 L² + 200 L − 90) / 100) · 100, 64 Bit | OS `0x57F6E0`, OH live; belegt (Test `rules_experience`): 300, 1.200, 3.000, 5.900, 10.200, 16.400, 24.700, 35.600, 49.500, X(216) = 2.586.931.600, 13 → 14: 30.600 |
 | Stufe aus Erfahrung | erste L mit Erfahrung < X(L), höchstens 216; Erfahrung unter X(216) | OS `0x57F8D0`, `0x57E160` |
-| Punkte je Stufe | 1 Attributpunkt; ceil(n/2) Fertigkeitspunkte bei n Fertigkeiten; jede überschrittene Stufe aus skilllearn1..6 (3, 6, 12, 20, 30, 50) öffnet eine Fertigkeit | OS `0x57E160`; belegt (Test `rules_curves`) |
+| Punkte je Stufe | 1 Attributpunkt; je erreichter Stufe p ceil(n/2) Fertigkeitspunkte, n = gehaltene Fertigkeiten + noch zu lernende + die seit dem Aufstieg überschrittenen skilllearn-Stufen bis p; jede überschrittene Stufe aus skilllearn1..6 (3, 6, 12, 20, 30, 50) öffnet eine Wahl | OS, an der Exe gelesen (08.12.2026): Attributpunkt `0x57ED5D` (`0x580E90(7)`, Stats `+0x23`), n `0x57ED8C` bis `0x57EDD0` (Plätze `+0x24`, offen `+0x44`, Schwellen `0xAD4798` bis `0xAD47AC`), n · 0,5 + 0,5 abgeschnitten `0x57EDDE` (Konstante `0x890670`), Wahlen `0x57F3B1` bis `0x57F3D7`; Test `levelup_points` |
+| Fertigkeiten zur Wahl | die 16 Bytes ab `Creature.pak +0x16` der Klasse ohne die gehaltenen, die ersten acht | `0x581070`; belegt (Test `levelup_points`, Seraphim 12, 25, 1, 3, 4, 10, 9, 22) |
 | Fertigkeitskurve | v(s) = off + 2 (w − off)(1 − 1/(1 + (s − 1)/S)), 0 unter 1 | OS `0x566070`, OH; belegt: Waffenkunde 7 +52 %, 8 +58 %, Magiekunde 5 +39 %, 6 +46 %, HP..VW 50 128,73, BK..AW 50 198,10 |
 | Stufenfaktor | F = (156 − BalStatOff) L / 156 + BalStatOff + 9 | OS `0x5796A0`; belegt: 29,87 (1), 37,72 (10), 165 (156) |
 | Attribute | a = e + b + floor(b (L − 1)/10) + Itemboni, ≥ 0 | OS `0x5796A0`; belegt: 255 auf 130 = 3.544 (OH) |

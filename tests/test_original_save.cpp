@@ -138,7 +138,10 @@ Bytes hero_record() {
     set32(c, 973, 77);     // Leben
     set32(c, 989, 1);      // Klasse
     set32(c, 993, 450);    // Erfahrung
+    c[1009] = 2;           // verteilte Punkte auf Stärke
+    c[1016] = 3;           // freie Attributpunkte
     set16(c, 1047, 2);     // Fertigkeitspunkte
+    set16(c, 1049, 1);     // noch zu lernende Fertigkeiten
     set32(c, 1051, 1234);  // Gold
     set16(c, 1067, 2);     // Stufe
     Bytes r;
@@ -383,6 +386,9 @@ SACRED_TEST(original_save_synthetic) {
     check(h.data.stats.level == 2 && h.data.stats.experience == 450 && h.data.stats.gold == 1234 &&
               h.data.stats.skill_points == 2,
           "Werte");
+    check(
+        h.data.stats.attribute_spent[0] == 2 && h.data.stats.attribute_points == 3 && h.data.stats.skills_to_learn == 1,
+        "verteilte und freie Punkte, offene Wahl");
     check(worn_type(h, 13) == 7901 && cell_type(h, 6, 3) == 5171, "Ausrüstung und Rucksack");
     check(h.held == 20 && h.data.items.size() == 3, "Gegenstand am Zeiger, nur die Items des Helden");
     check(s.quests.valid && s.quests.function_count == 2 && s.quests.done.size() == 1 &&

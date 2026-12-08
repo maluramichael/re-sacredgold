@@ -30,6 +30,8 @@
 //   expect quest <n> open|done
 //   expect kills <n>        Tötungen in dieser Sitzung
 //   expect clear <cx> <cy> <r>   keine angreifbare Kreatur mehr um die Stelle
+// Von sich aus, wie ein Spieler nebenbei: Punkte eines Stufenaufstiegs verteilen (in walk, gate, loot, open, touch,
+// wenn kein Gegner nahe ist): "+" neben der Bildnisspalte, dann die "+" des Statistikfensters, dann schließen.
 //   gap <Text>              ab hier ist ein Scheitern der bekannte Fehler der Engine (Ende mit Code 3); läuft der
 //                           Abschnitt doch durch, endet der Lauf mit Code 4, damit die Zeile entfernt wird
 #include <cstdint>
@@ -101,6 +103,9 @@ public:
     virtual bool item_label(uint32_t object, float& x, float& y) = 0;
     virtual bool dialog_point(int button, float& x, float& y) = 0;  // Fenster ohne Knöpfe: das Fenster selbst
     virtual bool inventory_open() const = 0;
+    // Statistikfenster: Attribute statt Fertigkeiten oben; Liste der Fertigkeiten zur Wahl.
+    virtual bool showing_attributes() const { return false; }
+    virtual bool learning_skill() const { return false; }
 };
 
 enum class AutopilotResult { Running = -1, Done = 0, Stuck = 2, KnownGap = 3, GapClosed = 4 };
@@ -149,6 +154,8 @@ private:
 
     // Handgriffe, die jederzeit dazwischenkommen: Hilfetexte schließen, Heiltrank, Angreifer abwehren.
     bool interrupt(AutopilotView& v, const RouteStep& s);
+    // Ein Handgriff beim Verteilen der Punkte; false, wenn nichts (mehr) zu tun ist.
+    bool train(AutopilotView& v);
     // Ein Klick auf den Boden Richtung Zelle; solange der Held noch läuft, wartet er ihn ab (höchstens 2 s).
     void walk_click(AutopilotView& v, int cx, int cy);
     void attack_click(AutopilotView& v, uint32_t enemy);
@@ -201,6 +208,10 @@ private:
         std::set<uint32_t> refused;
     };
     StepState st_;
+    // Verteilen der Punkte, über Schritte hinweg.
+    bool training_ = false;
+    int training_clicks_ = 0;
+    int training_given_up_ = 0;  // Stufe, auf der es nicht voranging
     std::map<std::string, std::string> remembered_;
 };
 

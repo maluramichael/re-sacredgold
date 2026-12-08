@@ -36,8 +36,8 @@ uint32_t clamp_experience(uint64_t experience) {
     return static_cast<uint32_t>(std::min(experience, cap));
 }
 
-int skill_points_for_level(int skills_held) {
-    return (std::max(0, skills_held) + 1) / 2;
+int skill_points_for_level(int n) {
+    return (std::max(0, n) + 1) / 2;  // das Original rechnet n * 0,5 + 0,5 und schneidet ab (0x57EDDE)
 }
 
 int skills_opened(const Balance& b, int from_level, int to_level) {
@@ -47,6 +47,31 @@ int skills_opened(const Balance& b, int from_level, int to_level) {
         if (at > from_level && at <= to_level) ++n;
     }
     return n;
+}
+
+LevelPoints points_for_levels(const Balance& b, int from_level, int to_level, int held, int to_learn) {
+    LevelPoints p;
+    for (int level = from_level + 1; level <= to_level; ++level) {
+        p.attribute += 1;
+        p.skill += skill_points_for_level(held + to_learn + skills_opened(b, from_level, level));
+    }
+    p.to_learn = skills_opened(b, from_level, to_level);
+    return p;
+}
+
+std::vector<int> learnable_skills(const CreatureRecord& class_record, const std::vector<SkillSlot>& held) {
+    std::array<int, 16> list{};
+    for (size_t i = 0; i < list.size(); ++i) list[i] = class_record.skills_extra[i];
+    for (const SkillSlot& s : held)
+        for (int& id : list)
+            if (id == s.id) {
+                id = 0;
+                break;
+            }
+    std::vector<int> out;
+    for (int id : list)
+        if (id && int(out.size()) < kSkillSlots) out.push_back(id);
+    return out;
 }
 
 // ---- Fertigkeitskurve ---------------------------------------------------------------------------------------

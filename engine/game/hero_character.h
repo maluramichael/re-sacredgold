@@ -48,6 +48,16 @@ public:
     const std::vector<HeroArt>& arts() const { return arts_; }
     int attribute_points() const { return attribute_points_; }
     int skill_points() const { return skill_points_; }
+    int skills_to_learn() const { return skills_to_learn_; }
+    bool has_points() const { return attribute_points_ > 0 || skill_points_ > 0 || skills_to_learn_ > 0; }
+
+    // Punkte verteilen (0x6A6110); false, wenn es nicht geht. Die Werte werden neu gerechnet, das Leben bleibt.
+    bool spend_attribute(int attribute);  // 0x580E90: ein freier Attributpunkt
+    // Platz mit Fertigkeit, ein freier Punkt und Grundstufe unter der Heldenstufe (0x6A63AF, 0x5824A0).
+    bool can_raise_skill(int slot) const;
+    bool raise_skill(int slot);
+    std::vector<int> learnable_skills() const;  // leer ohne offene Wahl oder freien Platz
+    bool learn_skill(int skill);                // 0x581120: auf Grundstufe 1 in den ersten freien Platz
 
     HeroInventory& inventory() { return inv_; }
     const HeroInventory& inventory() const { return inv_; }
@@ -62,7 +72,7 @@ public:
     // Rechnet Bogen und Kampfwerte neu, wenn sich das Inventar geändert hat; true, wenn neu gerechnet wurde.
     bool refresh();
     void set_health(int h);
-    // Erfahrung dazu; über eine Stufengrenze: Stufe neu, Leben voll, Punkte (rules::skill_points_for_level).
+    // Erfahrung dazu; über eine Stufengrenze: Stufe neu, Leben voll, Punkte (rules::points_for_levels).
     void add_experience(uint32_t xp);
     // GiveStat und GiveSkill (138, 139): freie Punkte dazu.
     void add_points(int attribute, int skill) {
@@ -76,6 +86,7 @@ public:
         std::vector<HeroArt> arts;
         int attribute_points = 0, skill_points = 0, health = 0;
         HeroInventory inventory;
+        int skills_to_learn = 0;
     };
     void restore(Restore r);
 
@@ -94,7 +105,7 @@ private:
     HeroInventory inv_;
     std::vector<HeroArt> arts_;
     int health_ = 0;
-    int attribute_points_ = 0, skill_points_ = 0;
+    int attribute_points_ = 0, skill_points_ = 0, skills_to_learn_ = 0;
     uint32_t seen_revision_ = 0xFFFFFFFFu;
 };
 

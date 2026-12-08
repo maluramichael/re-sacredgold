@@ -9,6 +9,7 @@
 #include "game/hero_character.h"
 #include "game/save_io.h"
 #include "game/session.h"
+#include "gamedata/gamedata.h"
 #include "script/interpreter.h"
 
 namespace sacred::game {
@@ -33,6 +34,8 @@ constexpr uint32_t kTagTimers = save_tag('T', 'M', 'R', 'S');   // Zeitgeber der
 constexpr uint32_t kTagTargets = save_tag('C', 'T', 'G', 'T');  // Gegner der Kreaturen im Kampf (Attack 92)
 constexpr uint32_t kTagLevels = save_tag('C', 'L', 'V', 'L');   // Stufen der Füllkreaturen (Karte 3615)
 constexpr uint32_t kTagScene = save_tag('S', 'C', 'E', 'N');    // Modi und Warteschlangen der Skripte (#3705)
+// Noch zu lernende Fertigkeiten (Karte 3717). Fehlt er, folgen sie aus Stufe und gehaltenen Fertigkeiten.
+constexpr uint32_t kTagLearn = save_tag('L', 'E', 'R', 'N');
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 
 constexpr size_t kNameLimit = 256;
@@ -1063,6 +1066,10 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
     } else if (tag == kTagFunctions) {
         st.has_functions = true;
         st.functions = read_functions(r);
+    } else if (tag == kTagLearn) {
+        st.character.skills_to_learn = r.i32();
+        if (st.character.skills_to_learn < 0 || st.character.skills_to_learn > 6)
+            bad("Ungültige Zahl noch zu lernender Fertigkeiten");
     } else if (tag == kTagLevels) {
         st.levels.resize(r.count(8));
         for (auto& l : st.levels) {
@@ -1076,7 +1083,7 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
 bool is_core_tag(uint32_t t) {
     return t == kTagTime || t == kTagHero || t == kTagChar || t == kTagPop || t == kTagCombat || t == kTagScript ||
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
-           t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene;
+           t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene || t == kTagLearn;
 }
 
 void apply(GameSession& s, Staged& st) {
@@ -1253,6 +1260,11 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
     }
     {
         SaveWriter w;
+        w.i32(s.character().skills_to_learn());
+        append_section(out, kTagLearn, w);
+    }
+    {
+        SaveWriter w;
         const Population& p = s.population();
         w.u32(p.next_id());
         w.count(p.creatures().size());
@@ -1378,6 +1390,13 @@ bool load_session_state(GameSession& s, ByteView data, std::string* error, std::
             st.script.done.size() != s.interpreter().function_count())
             bad("Der Skriptzustand passt nicht zum Skriptbaum der Sitzung (andere Spieldaten?)");
         if (st.character.sheet.hero_class != int(cfg.hero.hero_class)) bad("Heldenklasse im Charakter passt nicht");
+
+        // Älterer Stand ohne LERN: jede erreichte skilllearn-Stufe hat eine Wahl geöffnet, die Vorlagen beginnen mit
+        // zwei Fertigkeiten.
+        if (!seen[kTagLearn])
+            st.character.skills_to_learn =
+                std::max(0, rules::skills_opened(rules::Balance(s.data().balance), 1, st.character.sheet.level) -
+                                (int(st.character.sheet.skills.size()) - 2));
 
         apply(s, st);
         if (extra) *extra = std::move(unknown);

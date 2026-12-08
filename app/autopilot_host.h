@@ -93,6 +93,8 @@ public:
     bool item_label(uint32_t object, float& x, float& y) override;
     bool dialog_point(int button, float& x, float& y) override;
     bool inventory_open() const override;
+    bool showing_attributes() const override;
+    bool learning_skill() const override;
 
 private:
     AutopilotOptions opt_;

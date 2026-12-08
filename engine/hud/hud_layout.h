@@ -96,5 +96,10 @@ const RectF kStatsClose{898, 10, 34, 33};  // (242, 10) im Fenster, Bild 132
 constexpr float kStatsRowName = 24, kStatsRowList = 67, kStatsStep = 19, kStatsRowXp = 181, kStatsRowNext = 200,
                 kStatsRowHealth = 222, kStatsRowToNext = 241, kStatsRowA = 264, kStatsRowD = 283, kStatsRowWeapon = 306,
                 kStatsRowArts = 325, kStatsRowResist = 344, kStatsRowGold = 365;
+// Die acht "+" der Liste bei (232, 72 + 19 i) im Fenster, 16 x 16, Bild 110 (0x6AC470, 0x6AC310).
+constexpr int kStatsPlusCount = 8;
+inline RectF stats_plus(int i) {
+    return RectF{kStatsWindow.x + 232, 72 + kStatsStep * float(i), 16, 16};
+}
 
 }  // namespace sacred::hud

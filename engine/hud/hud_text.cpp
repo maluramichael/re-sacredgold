@@ -162,10 +162,11 @@ StatsView stats_view(const game::HeroCharacter& hero) {
     }
     for (size_t i = 0; i < sh.skills.size(); ++i) {
         const int level = i < b.skills.size() ? b.skills[i].level : sh.skills[i].level;
-        s.skills.push_back({sh.skills[i].id, level, level > sh.skills[i].level});
+        s.skills.push_back({sh.skills[i].id, level, level > sh.skills[i].level, sh.skills[i].level >= sh.level});
     }
     s.attribute_points = hero.attribute_points();
     s.skill_points = hero.skill_points();
+    s.skills_to_learn = hero.skills_to_learn();
     return s;
 }
 

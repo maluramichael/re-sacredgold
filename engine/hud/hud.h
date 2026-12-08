@@ -78,6 +78,8 @@ public:
     void set_character_open(bool on) { stats_ = on; }
     // Fertigkeiten (Vorgabe) oder Attribute im oberen Teil des Statistikfensters.
     bool showing_attributes() const { return show_attributes_; }
+    // Lernmodus: die Liste zeigt die Fertigkeiten zur Wahl (docs/module-hud.md "Punkte verteilen").
+    bool learning_skill() const { return learning_; }
 
     // Ein Bild: Eingabe auswerten und zeichnen. day_minutes: Uhrzeit für die Scheibe (0..1440).
     // Ohne Renderer in ui nur die Logik; dann später draw() mit Renderer (gleicher Zustand, gleiche Tooltips).
@@ -88,7 +90,8 @@ public:
     void draw_cursor(Ui& ui, const game::HeroCharacter* hero, float mouse_x, float mouse_y);
 
     // Bildpunkt eines benannten Ziels (Testskript "click hud:NAME"): inventory, options, map, book, collect,
-    // weapon, art, close, potion:K, cell:X:Y, slot:N (rules::EquipSlot). false, wenn es das Ziel nicht gibt.
+    // weapon, art, close, header, points ("+" neben der Bildnisspalte), plus:N (Statistikfenster), potion:K,
+    // cell:X:Y, slot:N (rules::EquipSlot). false, wenn es das Ziel nicht gibt.
     static bool target(const std::string& name, const UiScale& us, int hero_class, int level, float& sx, float& sy);
 
 private:
@@ -102,6 +105,8 @@ private:
     // Gegenstand im Waffenplatz der Leiste, im Maßstab des Originals über den Rand hinaus; shift in x.
     void draw_slot_item(Ui& ui, const game::HeroCharacter& hero, uint32_t type, const RectF& slot, float shift);
     void drink(game::HeroCharacter& hero, int kind, HudFrame& out);
+    bool plus_shown(const game::HeroCharacter& hero, int i) const;
+    void press_plus(game::HeroCharacter& hero, int i, HudFrame& out);
 
     const HudImages* images_ = nullptr;
     double compass_dx_ = 0, compass_dy_ = 0;
@@ -109,6 +114,7 @@ private:
     bool inventory_ = false;
     bool stats_ = false;
     bool show_attributes_ = false;
+    bool learning_ = false;
     int picture_budget_ = 0;
     uint32_t rail_seed_ = 0x5ac7ed;
     // Tooltip dieses Bilds: Gegenstand (Kennung) oder Text, Lage in virtuellen Pixeln der Gruppe.

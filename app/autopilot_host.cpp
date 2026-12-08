@@ -184,4 +184,12 @@ bool AutopilotHost::inventory_open() const {
     return parts_.hud->inventory_open();
 }
 
+bool AutopilotHost::showing_attributes() const {
+    return parts_.hud->showing_attributes();
+}
+
+bool AutopilotHost::learning_skill() const {
+    return parts_.hud->learning_skill();
+}
+
 }  // namespace sacred

@@ -52,6 +52,7 @@ void HeroCharacter::load(const HeroTemplate& t, uint32_t hero_class, bool other_
     arts_ = t.stats.arts;
     attribute_points_ = t.stats.attribute_points;
     skill_points_ = t.stats.skill_points;
+    skills_to_learn_ = t.stats.skills_to_learn;
     inv_.set_gold(t.stats.gold);
 
     auto find_item = [&](uint32_t obj) -> const HeroItem* {
@@ -134,10 +135,11 @@ void HeroCharacter::add_experience(uint32_t xp) {
     sheet_.experience = rules::clamp_experience(uint64_t(sheet_.experience) + xp);
     const int now = rules::level_for_experience(sheet_.experience);
     if (now <= old) return;
-    for (int l = old; l < now; ++l) {
-        attribute_points_ += 1;
-        skill_points_ += rules::skill_points_for_level(int(sheet_.skills.size()));
-    }
+    const rules::LevelPoints p =
+        rules::points_for_levels(rules::Balance(gd_.balance), old, now, int(sheet_.skills.size()), skills_to_learn_);
+    attribute_points_ += p.attribute;
+    skill_points_ += p.skill;
+    skills_to_learn_ += p.to_learn;
     sheet_.level = now;
     sheet_.stats.level = now;
     recompute();
@@ -149,9 +151,51 @@ void HeroCharacter::restore(Restore r) {
     arts_ = std::move(r.arts);
     attribute_points_ = r.attribute_points;
     skill_points_ = r.skill_points;
+    skills_to_learn_ = r.skills_to_learn;
     inv_ = std::move(r.inventory);
     recompute();
     health_ = std::clamp(r.health, 0, block_.max_health);
+}
+
+bool HeroCharacter::spend_attribute(int attribute) {
+    if (attribute < 0 || attribute >= rules::kAttributes || attribute_points_ <= 0 ||
+        sheet_.stats.spent[size_t(attribute)] >= 255)
+        return false;
+    ++sheet_.stats.spent[size_t(attribute)];
+    --attribute_points_;
+    recompute();
+    health_ = std::min(health_, block_.max_health);
+    return true;
+}
+
+bool HeroCharacter::can_raise_skill(int slot) const {
+    if (slot < 0 || slot >= int(sheet_.skills.size()) || skill_points_ <= 0) return false;
+    const int base = sheet_.skills[size_t(slot)].level;
+    return base < sheet_.level && base < rules::kSkillBaseCap;
+}
+
+bool HeroCharacter::raise_skill(int slot) {
+    if (!can_raise_skill(slot)) return false;
+    ++sheet_.skills[size_t(slot)].level;
+    --skill_points_;
+    recompute();
+    health_ = std::min(health_, block_.max_health);
+    return true;
+}
+
+std::vector<int> HeroCharacter::learnable_skills() const {
+    if (skills_to_learn_ <= 0 || int(sheet_.skills.size()) >= rules::kSkillSlots) return {};
+    return rules::learnable_skills(*class_record_, sheet_.skills);
+}
+
+bool HeroCharacter::learn_skill(int skill) {
+    const std::vector<int> open = learnable_skills();
+    if (std::find(open.begin(), open.end(), skill) == open.end()) return false;
+    sheet_.skills.push_back({skill, 1});
+    --skills_to_learn_;
+    recompute();
+    health_ = std::min(health_, block_.max_health);
+    return true;
 }
 
 uint32_t HeroCharacter::give_item(uint32_t type, const ItemValues* values) {

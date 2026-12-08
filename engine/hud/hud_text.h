@@ -59,9 +59,10 @@ struct StatsView {
     struct Skill {
         int id = 0, level = 0;  // mit dem Anteil der Items
         bool raised = false;    // Items erhöhen sie (blau)
+        bool capped = false;    // Grundstufe an der Heldenstufe, kein Punkt mehr (rot)
     };
     std::vector<Skill> skills;
-    int attribute_points = 0, skill_points = 0;
+    int attribute_points = 0, skill_points = 0, skills_to_learn = 0;
 };
 StatsView stats_view(const game::HeroCharacter& hero);
 

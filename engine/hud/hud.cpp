@@ -34,7 +34,8 @@ const RectF kStatsHeader{kStatsWindow.x + 9, 49, 203, 21};
 constexpr uint32_t kTintItem = 0x403d59abu, kTintFree = 0x403d9140u, kTintSwap = 0x4091219eu, kTintBad = 0x40ff0000u;
 // Rahmen der Ausrüstung (inventory.md §4): weiß, grün (passt), rot (passt nicht), Alpha 0xAF.
 constexpr uint32_t kSlotWhite = 0xafffffffu, kSlotGreen = 0xaf00ff00u, kSlotRed = 0xafff0000u;
-constexpr uint32_t kYellowish = 0xffffff80u, kStatsGreen = 0xff00ef00u, kBlue = 0xff41a4ffu, kSepColor = 0xffac8a67u;
+constexpr uint32_t kYellowish = 0xffffff80u, kStatsGreen = 0xff00ef00u, kBlue = 0xff41a4ffu, kSepColor = 0xffac8a67u,
+                   kTomato = 0xffff6347u;
 
 TextStyle font1(uint32_t color = 0xffffffffu) {
     TextStyle s = style_font1();
@@ -73,6 +74,7 @@ uint32_t potion_of_kind(const game::HeroInventory& inv, int kind) {
 void Hud::set_inventory_open(bool on, game::HeroCharacter* hero) {
     inventory_ = on;
     stats_ = on;
+    learning_ = false;  // das Fenster beginnt ohne Lernmodus (0x6A5FA0)
     // Beim Schließen bleibt ein Gegenstand am Zeiger im Original (inventory.md §1); hier zurück in den Rucksack,
     // solange es keine Gegenstände in der Welt gibt (eigene Festlegung).
     if (!on && hero) hero->inventory().stow_held();
@@ -104,6 +106,40 @@ void Hud::drink(game::HeroCharacter& hero, int kind, HudFrame& out) {
     out.message = "Heiltrank getrunken: Leben " + std::to_string(h);
 }
 
+// Welche "+" zu sehen und anklickbar sind (0x6AA554..0x6AA594, Listen 0x6A8DF0, 0x6A9790): bei den Attributen die
+// sechs, solange Attributpunkte warten; bei den Fertigkeiten jeder belegte Platz, solange Fertigkeitspunkte warten,
+// und der erste freie, solange eine Wahl offen ist; im Lernmodus jede Fertigkeit zur Wahl. Abweichung: der freie
+// Platz behält sein "+" auch ohne freie Punkte (docs/abweichungen.md).
+bool Hud::plus_shown(const game::HeroCharacter& hero, int i) const {
+    if (show_attributes_) return i < rules::kAttributes && hero.attribute_points() > 0;
+    if (learning_) return i < int(hero.learnable_skills().size());
+    const int held = int(hero.sheet().skills.size());
+    if (i < held) return hero.skill_points() > 0;
+    return i == held && !hero.learnable_skills().empty();
+}
+
+// Klick auf ein sichtbares "+" (0x6A6110).
+void Hud::press_plus(game::HeroCharacter& hero, int i, HudFrame& out) {
+    if (show_attributes_) {
+        if (hero.spend_attribute(i)) out.message = "Attributpunkt auf Attribut " + std::to_string(i);
+        return;
+    }
+    if (learning_) {
+        const std::vector<int> open = hero.learnable_skills();
+        if (i < int(open.size()) && hero.learn_skill(open[size_t(i)]))
+            out.message = "Fertigkeit " + std::to_string(open[size_t(i)]) + " gelernt";
+        learning_ = false;
+        return;
+    }
+    if (i < int(hero.sheet().skills.size())) {
+        const int id = hero.sheet().skills[size_t(i)].id;
+        out.message = hero.raise_skill(i) ? "Fertigkeitspunkt auf Fertigkeit " + std::to_string(id)
+                                          : "Fertigkeit schon auf der Heldenstufe";
+        return;
+    }
+    learning_ = true;
+}
+
 HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, double day_minutes) {
     HudFrame out;
     hero.refresh();
@@ -119,7 +155,10 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
 
     // Tasten
     if (in.key_inventory) set_inventory_open(!inventory_, &hero);
-    if (in.key_character) stats_ = !stats_;
+    if (in.key_character) {
+        stats_ = !stats_;
+        learning_ = false;
+    }
     if (in.key_escape && any_window_open()) {
         set_inventory_open(false, &hero);
         stats_ = false;
@@ -132,7 +171,11 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
     for (int k = 0; k < 5; ++k) over_ui = over_ui || over(Panel::Bar, potion_slot(k));
     if (inventory_)
         over_ui = over_ui || over(Panel::Backpack, kBackpackWindow) || over(Panel::Equipment, kEquipmentWindow);
-    if (stats_) over_ui = over_ui || over(Panel::Stats, kStatsWindow);
+    // Der Schließknopf ragt über den rechten Rand des Fensters hinaus (898 + 34 gegen 656 + 256).
+    const bool over_stats = stats_ && (over(Panel::Stats, kStatsWindow) || over(Panel::Stats, kStatsClose));
+    over_ui = over_ui || over_stats;
+    const bool over_points = !stats_ && hero.has_points() && over(Panel::Column, kPointsPlus);
+    over_ui = over_ui || over_points;
     out.over_ui = over_ui;
 
     tip_item_ = 0;
@@ -143,14 +186,25 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
         out.message = std::string(what) + ": " + game::inventory_result_name(r);
     };
 
-    // Statistikfenster
-    if (stats_ && over(Panel::Stats, kStatsWindow)) {
+    // "+" neben der Bildnisspalte öffnet das Inventar (0x6E1BC0). Sonst Statistikfenster.
+    if (over_points) {
+        if (in.left_pressed) set_inventory_open(true, &hero);
+        used = press;
+    } else if (over_stats) {
         if (in.left_pressed) {
             if (over(Panel::Stats, kStatsClose)) {
                 set_inventory_open(false, &hero);
                 stats_ = false;
-            } else if (over(Panel::Stats, kStatsHeader))
+            } else if (over(Panel::Stats, kStatsHeader)) {
                 show_attributes_ = !show_attributes_;
+                learning_ = false;
+            } else {
+                for (int i = 0; i < kStatsPlusCount; ++i)
+                    if (over(Panel::Stats, stats_plus(i)) && plus_shown(hero, i)) {
+                        press_plus(hero, i, out);
+                        break;
+                    }
+            }
         }
         used = press;
     }
@@ -450,7 +504,7 @@ void Hud::draw_column(Ui& ui, game::HeroCharacter& hero) {
     draw_piece(ui, img, 66, kExpFrame, kColA);
     const int w = exp_fill_width(sv.level_share);
     if (w > 0) draw_piece_part(ui, img, 67, 0, 0, float(w), 6, RectF{kExpFill.x, kExpFill.y, float(w), 6}, kColA);
-    if (hero.attribute_points() > 0 || hero.skill_points() > 0) draw_piece(ui, img, 81, kPointsPlus, kColA);
+    if (hero.has_points()) draw_piece(ui, img, 81, kPointsPlus, kColA);
 }
 
 void Hud::draw_backpack(Ui& ui, game::HeroCharacter& hero) {
@@ -570,12 +624,16 @@ void Hud::draw_stats(Ui& ui, game::HeroCharacter& hero) {
     text(res_text(gd, 1070), 196, kStatsRowName, TextAlign::Right, 0xffffffffu);
     text(std::to_string(v.level), 228, kStatsRowName, TextAlign::Right, 0xffffffffu);
     for (float y : {48.0f, 222.0f, 263.0f, 305.0f, 365.0f}) sep(y);
-    // Kopfleiste: Fertigkeiten (1605, Text 1096) oder Attribute (1604, Text 1145).
-    draw_piece(ui, img, show_attributes_ ? 1604 : 1605, kStatsHeader, kStA);
-    ui.text(res_text(gd, show_attributes_ ? 1145 : 1096), font1(kYellowish), x0 + 26 + 90, 64, TextAlign::Center, 1.0f,
-            kStA);
-    const int points = show_attributes_ ? v.attribute_points : v.skill_points;
-    if (points > 0) text(std::to_string(points), 244, 48, TextAlign::Right, kYellowish);
+    // Kopfleiste: Fertigkeiten (1605, Text 1096) oder Attribute (1604, Text 1145); im Lernmodus Text 1099.
+    if (learning_) {
+        text(res_text(gd, 1099), 8, 48, TextAlign::Left, 0xffffff00u);
+    } else {
+        draw_piece(ui, img, show_attributes_ ? 1604 : 1605, kStatsHeader, kStA);
+        ui.text(res_text(gd, show_attributes_ ? 1145 : 1096), font1(kYellowish), x0 + 26 + 90, 64, TextAlign::Center,
+                1.0f, kStA);
+        const int points = show_attributes_ ? v.attribute_points : v.skill_points;
+        if (points > 0) text(std::to_string(points), 244, 48, TextAlign::Right, kYellowish);
+    }
     if (show_attributes_) {
         for (int k = 0; k < 6; ++k) {
             const float y = kStatsRowList + kStatsStep * float(k);
@@ -587,13 +645,27 @@ void Hud::draw_stats(Ui& ui, game::HeroCharacter& hero) {
         text(std::to_string(v.experience), 228, kStatsRowXp, TextAlign::Right, 0xffffffffu);
         text(res_text(gd, 1072), 8, kStatsRowNext, TextAlign::Left, 0xffffffffu);
         text(std::to_string(v.next_level), 228, kStatsRowNext, TextAlign::Right, 0xffffffffu);
+    } else if (learning_) {
+        const std::vector<int> open = hero.learnable_skills();
+        for (size_t i = 0; i < open.size(); ++i)
+            text(res_text(gd, uint32_t(9399 + open[i])), 8, kStatsRowList + kStatsStep * float(i), TextAlign::Left,
+                 0xffffffffu);
     } else {
         for (size_t i = 0; i < v.skills.size() && i < 8; ++i) {
             const float y = 69 + kStatsStep * float(i);
             text(res_text(gd, uint32_t(9399 + v.skills[i].id)), 8, y, TextAlign::Left, 0xffffffffu);
-            text(std::to_string(v.skills[i].level), 228, y, TextAlign::Right, v.skills[i].raised ? kBlue : 0xffffffffu);
+            text(std::to_string(v.skills[i].level), 228, y, TextAlign::Right,
+                 v.skills[i].capped ? kTomato : (v.skills[i].raised ? kBlue : 0xffffffffu));
+        }
+        // Der erste freie Platz, solange eine Wahl offen ist (0x6A9790).
+        if (v.skills_to_learn > 0 && v.skills.size() < 8) {
+            const float y = 69 + kStatsStep * float(v.skills.size());
+            text(res_text(gd, 1099), 8, y, TextAlign::Left, 0xffffff00u);
+            text(std::to_string(v.skills_to_learn), 228, y, TextAlign::Right, 0xffffff00u);
         }
     }
+    for (int i = 0; i < kStatsPlusCount; ++i)
+        if (plus_shown(hero, i)) draw_piece(ui, img, 110, stats_plus(i), kStA);
     // Unterer Teil
     text(res_text(gd, 1073), 8, kStatsRowHealth, TextAlign::Left, 0xffffffffu);
     text(two(v.health, v.max_health), 248, kStatsRowHealth, TextAlign::Right, 0xffffffffu);
@@ -717,6 +789,16 @@ bool Hud::target(const std::string& name, const UiScale& us, int hero_class, int
     }
     if (name == "header") {
         panel_center(us, Panel::Stats, kStatsHeader, sx, sy);
+        return true;
+    }
+    if (name == "points") {
+        panel_center(us, Panel::Column, kPointsPlus, sx, sy);
+        return true;
+    }
+    int plus = 0;
+    if (std::sscanf(name.c_str(), "plus:%d", &plus) == 1) {
+        if (plus < 0 || plus >= kStatsPlusCount) return false;
+        panel_center(us, Panel::Stats, stats_plus(plus), sx, sy);
         return true;
     }
     if (name == "portrait") {

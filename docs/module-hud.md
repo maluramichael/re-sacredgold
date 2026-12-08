@@ -1,6 +1,6 @@
 # Paket hud: Spieloberfläche, Inventar und Werte des Helden (Meilenstein 10, zweiter Teil)
 
-Stand 05.12.2026. Paket `engine/hud/` mit dem Zustand des Helden in `engine/game/hero_inventory.*` und `engine/game/hero_character.*`, Test `tests/test_hud.cpp`. Umfang: Leiste unten wie im Original (Tag-und-Nacht-Scheibe, Kompassnadel, Schiene, Waffen- und Kunstplätze, fünf Knöpfe, Trankgürtel), Bildnisspalte mit Lebensring, Bildnis und Erfahrungsbalken, Inventar (Rucksack 20 x 8 mit Reitern), Ausrüstung mit den Plätzen je Klasse, Statistikfenster, Tooltips, Mauszeiger des Spiels, Ziehen und Ablegen, Anlegen mit den Anforderungen aus `engine/rules`, Heiltränke. Nicht enthalten: Kampfkünste- und Kombo-Seite, Karten, Händler, Schmied, Waffensätze 2 bis 5, Punkte verteilen.
+Stand 05.12.2026. Paket `engine/hud/` mit dem Zustand des Helden in `engine/game/hero_inventory.*` und `engine/game/hero_character.*`, Test `tests/test_hud.cpp`. Umfang: Leiste unten wie im Original (Tag-und-Nacht-Scheibe, Kompassnadel, Schiene, Waffen- und Kunstplätze, fünf Knöpfe, Trankgürtel), Bildnisspalte mit Lebensring, Bildnis und Erfahrungsbalken, Inventar (Rucksack 20 x 8 mit Reitern), Ausrüstung mit den Plätzen je Klasse, Statistikfenster, Tooltips, Mauszeiger des Spiels, Ziehen und Ablegen, Anlegen mit den Anforderungen aus `engine/rules`, Heiltränke. Nicht enthalten: Kampfkünste- und Kombo-Seite, Karten, Händler, Schmied, Waffensätze 2 bis 5. Das Verteilen der Punkte beschreibt der Abschnitt "Punkte verteilen" (Karte 3717).
 
 ## Quellen und Kennzeichnung
 
@@ -195,6 +195,23 @@ Quellen, nur angesehen, nicht im Repo: das deutsche Let's Play https://www.youtu
 | Bildnis und Ring | belegt: Lage gleich |
 | Sicht | Abweichung: das Original verschiebt die Kamera beim Öffnen der Ausrüstung um (100, 40) (Ereignis `0xD`, inventory.md §1), die Engine nicht |
 
+## Punkte verteilen (Karte 3717)
+
+Nach einem Stufenaufstieg (Punkte je Stufe: `module-rules.md`) steht das "+" (Bild 81) neben der Bildnisspalte, solange Attributpunkte, Fertigkeitspunkte oder eine Wahl offen sind. Ein Klick darauf öffnet das Inventar (OpenSacred character.md, `0x6E1BC0`, übernommen). Das Statistikfenster hat acht "+" bei (232, 72 + 19 i), Bild 110 (`0x6AC470`, übernommen). Eingabe `0x6A6110`, selbst gelesen:
+
+| Liste | Klick auf "+" i | Beleg |
+|---|---|---|
+| Attribute, Attributpunkte frei, i bis 5 | ein Punkt auf Attribut i, Werte neu, das Leben bleibt, das höchste steigt | `0x6A6343` bis `0x6A6362`, `0x580E90` |
+| Fertigkeiten, Platz belegt, Punkte frei | Grundstufe + 1, wenn sie unter der Heldenstufe liegt, sonst nichts | `0x6A63AF` bis `0x6A63E4`, `0x582400`, `0x5824A0` (höchstens 255) |
+| Fertigkeiten, Platz leer oder keine Punkte, Wahl offen | Lernmodus: die Liste zeigt die Fertigkeiten zur Wahl | `0x6A63FD` |
+| Lernmodus | die i-te angebotene Fertigkeit auf Grundstufe 1 in den ersten freien Platz | `0x6A640D` bis `0x6A643E`, `0x581070`, `0x581120` |
+
+Sichtbar sind die "+" der Attribute, solange Attributpunkte warten, die der belegten Plätze, solange Fertigkeitspunkte warten, und im Lernmodus die der Angebote (`0x6AA554` bis `0x6AA594`, Listen `0x6A8DF0` und `0x6A9790`). Eine Fertigkeit an der Heldenstufe steht rot (`0xFFFF6347`, übernommen). Die Kopfleiste schaltet zwischen den Listen und beendet hier auch den Lernmodus (vermutet). Das Fenster beginnt ohne Lernmodus (`0x6A5FA0`, übernommen). Töne spielt das Original dabei keine (OpenSacred). Das Pulsieren und Funkeln des "+" fehlt.
+
+Am Original gesehen (OpenSacred): zwei Punkte auf Stärke heben das höchste Leben der Seraphim auf Stufe 3 von 155 auf 161. Die Engine rechnet dasselbe (Test `levelup_hud`).
+
+Nebenbei behoben: der Schließknopf des Statistikfensters ragt über dessen rechten Rand, seine Mitte nahm keine Klicks an.
+
 ## Abweichungen vom Original
 
 - Keine Lebens- und Manakugel: Sacred hat kein Mana, das Leben zeigt der Ring um das Bildnis (interface.md). Die Engine folgt dem Original.
@@ -206,11 +223,12 @@ Quellen, nur angesehen, nicht im Repo: das deutsche Let's Play https://www.youtu
 - Kompass nur mit der Nadel: keine Pins der Nebenquests, kein Sonar, nicht der Weg über Verlieseingänge.
 - Kein Schein unter der Maus (49 additive Kopien), kein Funkeln, kein Alarm bei niedrigem Leben (nur ein hellerer roter Teil unter einem Viertel).
 - Verankerung je Gruppe an den Schirmrändern (eigene Festlegung für breite Schirme; das Original kennt nur 1024 x 768).
+- Der erste freie Fertigkeitsplatz behält sein "+", solange eine Wahl offen ist. Das Original zeigt die "+" nur, solange Punkte warten oder der Lernmodus läuft (`0x6AA572` bis `0x6AA58C`): wer alle Punkte ausgegeben hat, kommt dort erst nach dem nächsten Aufstieg an seine Wahl.
 
 ## Offene Punkte
 
 - Seiten Kampfkünste und Kombos, Waffensätze 2 bis 5 mit Tasten 1 bis 0, Kunstplätze aus `0xCA` lesen, Bearbeitungsmodus der Leiste.
-- Punkte verteilen ("+" im Statistikfenster und an der Leiste), Trefferchance, Schaden der Kunst, Bonusliste.
+- Trefferchance, Schaden der Kunst, Bonusliste; Beschreibung einer Fertigkeit oder eines Attributs unter dem Zeiger; Pulsieren des "+" nach dem Aufstieg.
 - Karte, Einsammeln und Schmied (Fenster fehlen).
 - Gegenstände in die Welt werfen (`0x611620`), sobald das Paket interact abgelegte Gegenstände ohne Kiste anbietet (`drop_loot`).
 - Wahl des Heiltranks nach fehlendem Leben, Wirkung der übrigen Tränke.

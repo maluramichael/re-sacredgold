@@ -30,10 +30,22 @@ uint32_t experience_to_next_level(uint32_t experience);
 // Erfahrung bleibt unter X(216) (0x57E160).
 uint32_t clamp_experience(uint64_t experience);
 
-// Punkte je Stufe (0x57E160): ein Attributpunkt; ceil(n/2) Fertigkeitspunkte mit n gehaltenen Fertigkeiten;
-// jede überschrittene Stufe aus skilllearn1..6 (3, 6, 12, 20, 30, 50) öffnet eine weitere Fertigkeit.
-int skill_points_for_level(int skills_held);
+// Punkte je Stufe (0x57E160): ein Attributpunkt; ceil(n/2) Fertigkeitspunkte; jede überschrittene Stufe aus
+// skilllearn1..6 (3, 6, 12, 20, 30, 50) öffnet eine weitere Fertigkeit.
+// n (0x57ED8C..0x57EDD0): gehaltene Fertigkeiten, noch zu lernende und die seit dem Aufstieg überschrittenen
+// skilllearn-Stufen bis zur erreichten.
+int skill_points_for_level(int n);
 int skills_opened(const Balance& b, int from_level, int to_level);
+
+// Was ein Aufstieg von Stufe from auf to bringt (0x57ED1E..0x57F3D7). held: belegte Fertigkeitsplätze, to_learn:
+// vorher noch zu lernende.
+struct LevelPoints {
+    int attribute = 0, skill = 0, to_learn = 0;
+};
+LevelPoints points_for_levels(const Balance& b, int from_level, int to_level, int held, int to_learn);
+
+constexpr int kSkillSlots = 8;
+constexpr int kSkillBaseCap = 255;  // Byte (0x5824A0)
 
 // ---- Fertigkeitskurve (0x566070) ---------------------------------------------------------------------------
 // v(s) = off + 2 (w - off) (1 - 1 / (1 + (s - 1) / S)), 0 unter Stufe 1; Prozent.
@@ -184,6 +196,10 @@ int survival_bonus(int minutes);
 uint32_t death_gold_toll(uint32_t gold, Difficulty d);
 
 // ---- Heldenvorlagen ---------------------------------------------------------------------------------------
+// Fertigkeiten, die der Held jetzt lernen kann (0x581070): die 16 Bytes ab Creature.pak +0x16 der Klasse ohne die
+// gehaltenen, die ersten acht.
+std::vector<int> learnable_skills(const CreatureRecord& class_record, const std::vector<SkillSlot>& held);
+
 // Startwerte aus einer Vorlage Templates/Hero0*.ptx: Klasse, Stufe, Erfahrung, Gold, Grundwerte, verteilte Punkte,
 // Fertigkeiten, angelegte Items (Wertesätze aus dem Inventar 0xC8 über die Objektkennungen der Ausrüstung).
 struct CharacterSheet {

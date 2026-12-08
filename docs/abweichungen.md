@@ -13,6 +13,7 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 | Fenster, randlos, Alt+Enter, Mausfang | Vollbild | drei Modi, Alt+Enter wird gespeichert, Maus nur im Spiel nach Klick gefangen | module-gfx |
 | HUD auf breiten Schirmen | nur 1024x768 | Gruppen an den Schirmrändern verankert | module-hud |
 | Taste C | kein Statistikfenster allein | C öffnet die Werte | module-hud |
+| "+" für eine neue Fertigkeit | nur sichtbar, solange Punkte warten (`0x6AA572`) | auch ohne freie Punkte, solange eine Wahl offen ist | module-hud |
 | Hauptmenü | nimmt erst nach einigen Sekunden Klicks an | sofort | module-ui |
 | Werteband und gesperrte Einträge in der Heldenwahl, Anzeige-Einstellungen | gibt es nicht | eigene Ergänzung | module-ui |
 | Ansicht des ersten Spiels (Sacred-Look) | 2.28 zeigt nur die Addon-Ansicht | beide Ansichten; die Sacred-Heldenwahl mit sechs Felsen ist geraten (kein Bild gefunden) | module-ui |

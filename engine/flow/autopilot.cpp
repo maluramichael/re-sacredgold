@@ -823,6 +823,63 @@ Autopilot::Step Autopilot::run_step(AutopilotView& v, const RouteStep& s) {
     return Step::Failed;
 }
 
+bool Autopilot::train(AutopilotView& v) {
+    game::GameSession* session = v.session();
+    const game::HeroCharacter& hero = session->character();
+    // Was er will: Attribute reihum Stärke, Geschick, Stärke, körperliche Regeneration; die niedrigste Fertigkeit
+    // unter der Heldenstufe; bei offener Wahl die erste angebotene (eigene Festlegung).
+    int raise = -1;
+    for (int i = 0; i < int(hero.sheet().skills.size()); ++i)
+        if (hero.can_raise_skill(i) &&
+            (raise < 0 || hero.sheet().skills[size_t(i)].level < hero.sheet().skills[size_t(raise)].level))
+            raise = i;
+    const bool learn = !hero.learnable_skills().empty();
+    const bool work = hero.attribute_points() > 0 || raise >= 0 || learn;
+    const bool open = v.inventory_open();
+    if (!training_) {
+        // Nur in Ruhe, und nicht in ein Fenster hinein, das die Route offen hat.
+        if (!work || open || hero.level() == training_given_up_ || attacker(*session, 8)) return false;
+        training_ = true;
+        training_clicks_ = 0;
+        say(format("Punkte verteilen auf Stufe %d: Attribute %d, Fertigkeiten %d, Wahl %d", hero.level(),
+                   hero.attribute_points(), hero.skill_points(), hero.skills_to_learn()));
+    }
+    const bool give_up = ++training_clicks_ > 80;
+    if (give_up && training_given_up_ != hero.level()) {
+        training_given_up_ = hero.level();
+        say("Punkte verteilen kommt nicht voran");
+    }
+    std::string target;
+    if (!work || give_up) {
+        if (!open) {
+            training_ = false;
+            say(format("Punkte verteilt, frei bleiben: Attribute %d, Fertigkeiten %d", hero.attribute_points(),
+                       hero.skill_points()));
+            return false;
+        }
+        target = "hud:close";
+    } else if (!open) {
+        target = "hud:points";
+    } else if (v.showing_attributes() != (hero.attribute_points() > 0)) {
+        target = "hud:header";
+    } else if (hero.attribute_points() > 0) {
+        static const int order[4] = {rules::kStrength, rules::kDexterity, rules::kStrength, rules::kPhysRegen};
+        int spent = 0;
+        for (const int n : hero.sheet().stats.spent) spent += n;
+        target = format("hud:plus:%d", order[spent % 4]);
+    } else if (v.learning_skill()) {
+        target = "hud:plus:0";
+    } else if (raise >= 0) {
+        target = format("hud:plus:%d", raise);
+    } else {
+        target = format("hud:plus:%d", int(hero.sheet().skills.size()));
+    }
+    float x = 0, y = 0;
+    if (v.target(target, x, y)) click_at(x, y);
+    cooldown_ = 20;
+    return true;
+}
+
 bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     // Filme mitten im Spiel (Kapitelfilme der Skripte) überspringt er mit Esc.
     if (v.state() == State::Movie && s.verb != "await") {
@@ -859,6 +916,10 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
         cooldown_ = 30;
         return true;
     }
+    // Punkte eines Aufstiegs; nicht beim Jagen, Anlegen und Ansprechen.
+    if ((s.verb == "walk" || s.verb == "gate" || s.verb == "loot" || s.verb == "open" || s.verb == "touch") &&
+        !in->trading() && train(v))
+        return true;
     if (s.verb == "walk" || s.verb == "gate" || s.verb == "loot" || s.verb == "open" || s.verb == "talk" ||
         s.verb == "touch") {
         if (const uint32_t enemy = attacker(*session, 3)) {

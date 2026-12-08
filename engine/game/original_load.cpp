@@ -21,6 +21,7 @@ HeroCharacter::Restore make_character(const GameData& gd, const OriginalHero& h,
     r.arts = made.arts();
     r.attribute_points = made.attribute_points();
     r.skill_points = made.skill_points();
+    r.skills_to_learn = made.skills_to_learn();
     r.health = h.health;
     r.inventory = made.inventory();
     if (h.held && !r.inventory.item(h.held)) {
