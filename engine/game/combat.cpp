@@ -7,6 +7,7 @@
 #include "assets/vfs.h"
 #include "game/actor_ai.h"
 #include "game/actors.h"
+#include "game/arts.h"
 #include "game/game.h"
 #include "game/hero_character.h"
 #include "game/path.h"
@@ -186,7 +187,10 @@ Combat::Combat(GameSession& s, uint32_t seed) : s_(s), random_(seed) {
     home_ = s_.start_cell();
     hero_.voice = hero_voice(int(s_.hero_setup().hero_class));
     update_weapon();
+    arts_ = std::make_unique<HeroArts>(*this, s_);
 }
+
+Combat::~Combat() = default;
 
 CombatSnapshot Combat::snapshot() const {
     CombatSnapshot s;
@@ -225,6 +229,7 @@ void Combat::restore(CombatSnapshot s) {
     tick_acc_ = s.tick_acc;
     look_acc_ = s.look_acc;
     home_ = s.home;
+    arts_->reset();
 }
 
 const rules::CombatBlock& Combat::hero_block() const {
@@ -560,7 +565,7 @@ uint32_t Combat::enemy_at(const View& v, double sx, double sy) {
 bool Combat::attack(uint32_t id) {
     if (hero_dead()) return false;
     CreatureFight* f = ensure(id);
-    if (!f || !f->attackable || f->phase == CreatureFight::Phase::Dying || f->phase == CreatureFight::Phase::Dead)
+    if (!f || !f->attackable || arts_->converted(id) || f->phase == CreatureFight::Phase::Dying || f->phase == CreatureFight::Phase::Dead)
         return false;
     // fight.md "The hero's attack": ein Klick gibt einen Schlag, gehalten schlägt der Held weiter; ein Klick während
     // eines Schlags wartet ihn ab.
@@ -577,7 +582,7 @@ bool Combat::attack(uint32_t id) {
 
 bool Combat::attackable(uint32_t id) {
     const Creature* c = creature(id);
-    if (!c || !hostile_mode(*c)) return false;
+    if (!c || !hostile_mode(*c) || arts_->converted(id)) return false;
     if (s_.data().creatures.find(uint32_t(c->type)) == nullptr) return false;
     const CreatureFight* f = fight(id);
     return !f || (f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead);
@@ -591,6 +596,7 @@ bool Combat::attack_until_dead(uint32_t id) {
 
 void Combat::cancel() {
     if (hero_dead()) return;
+    arts_->cancel_order();
     hero_.target = 0;
     hero_.strikes_left = 0;
     hero_.until_dead = false;
@@ -740,6 +746,7 @@ std::vector<LootDrop> Combat::take_drops() {
 FightPose Combat::hero_pose() const {
     FightPose p;
     p.weapon_class = hero_.weapon_class;
+    if (!hero_dead() && arts_->playing()) return arts_->pose();
     switch (hero_.phase) {
         case HeroFight::Phase::Strike:
             p.action = FightPose::Action::Attack;
@@ -815,6 +822,7 @@ void Combat::update(double dt) {
     const bool look = look_acc_ >= kLook;
     if (look) look_acc_ = std::fmod(look_acc_, kLook);
 
+    arts_->tick(dt, tick);
     update_hero(dt, tick);
 
     const Hero& h = s_.game().hero();
@@ -837,6 +845,7 @@ void Combat::update(double dt) {
             }
             // Wecken beim Umsehen des Helden: feindlich, wach, nah, Kampftest, Sichtlinie.
             const bool wake = look && !hero_dead() && !c.scripted && !c.goto_pending && hostile_mode(c) &&
+                              !arts_->holds(c.id) && !arts_->converted(c.id) &&
                               c.floor == h.floor && std::fabs(c.x - h.x) <= kAwakeX &&
                               std::fabs(c.y - h.y) <= kAwakeY && s_.store().loaded(c.sector_x(), c.sector_y()) &&
                               dist(c.x, c.y, h.x, h.y) <= (hero_moving ? kWakeMoving : kWake) &&
@@ -907,6 +916,7 @@ void Combat::world_tick() {
         for (const rules::SkillSlot& sk : s_.character().sheet().skills)
             if (sk.id == 10 && sk.level > 0)
                 factor = 1.0f + rules::skill_curve(balance_.curve(rules::bal::HP_VW), sk.level) * 0.01f;
+        factor *= arts_->health_regen_factor();
         const int value = rules::regeneration_value(hero_block().attributes[rules::kPhysRegen], factor);
         const int gain = hero_.regen.tick(value, rules::regeneration_rate(balance_, sit), float(kTick), hero_health(),
                                           hero_max_health());
@@ -946,6 +956,7 @@ void Combat::update_hero(double dt, bool tick) {
         if (hero_.phase_time >= kHeroLie) respawn();  // phase_time zählt ab dem Tod
         return;
     }
+    if (arts_->act(dt, tick)) return;
     if (!hero_.target) {
         if (hero_.phase != HeroFight::Phase::Strike) hero_.phase = HeroFight::Phase::Idle;
     }
@@ -1000,6 +1011,16 @@ void Combat::update_hero(double dt, bool tick) {
     }
     // Herankommen: Band bis R + 45 (fight.md "The hero's attack").
     const double d = dist(t->x, t->y, h.x, h.y);
+    // Unter 1018 und 1019 schießt der Held (game/arts.h).
+    if (d < 600.0 && t->floor == h.floor && arts_->shoots(d) && sees_cell(*t, h.cell_x(), h.cell_y())) {
+        if (tick) {
+            g.stop();
+            arts_->begin_shot(*t);
+            hero_.phase = HeroFight::Phase::Idle;
+            if (hero_.strikes_left > 0) --hero_.strikes_left;
+        }
+        return;
+    }
     const double band = reach_to(t->id) + 45.0;
     if (d > band || t->floor != h.floor) {
         hero_.repath -= dt;
@@ -1045,19 +1066,23 @@ void Combat::hero_start_strike(Creature& target) {
     emit(CombatEvent::Kind::Swing, 0, target.id, 0, h.x, h.y, h.floor);
 }
 
-void Combat::hero_land_hit(Creature& c) {
+void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art) {
     CreatureFight* f = ensure(c.id);
     if (!f) return;
     const Hero& h = s_.game().hero();
     const double d = dist(c.x, c.y, h.x, h.y);
     const int r = reach_to(c.id);
-    if (d > kHitReachPlayer * r) return;  // außer Reichweite: dieser Schlag trifft nichts
-    emit(CombatEvent::Kind::Woosh, 0, c.id, 0, c.x, c.y, c.floor, uint32_t(weapon_woosh_profile(hero_.weapon_class)),
-         5);
+    if (!art && d > kHitReachPlayer * r) return;  // außer Reichweite: dieser Schlag trifft nichts
+    const bool spell = art && art->spell;
+    const uint32_t weapon_profile = spell ? 0 : hero_.weapon_profile;
+    if (!spell)
+        emit(CombatEvent::Kind::Woosh, 0, c.id, 0, c.x, c.y, c.floor,
+             uint32_t(weapon_woosh_profile(hero_.weapon_class)), 5);
     rules::StrikeContext ctx;
     ctx.difficulty = difficulty_;
     ctx.attacker_player = true;
     ctx.attacker_weapon = holds_weapon(hero_.weapon_type);
+    if (art) ctx = *art;
     rules::StrikeResult res = rules::resolve_strike(balance_, random_, hero_block(), f->block, ctx);
     if (cheat_kill_) {
         res.hit = true;
@@ -1075,7 +1100,7 @@ void Combat::hero_land_hit(Creature& c) {
         ++stats_.engagements;
     }
     if (!res.hit) {
-        emit(CombatEvent::Kind::Parade, 0, c.id, 0, c.x, c.y, c.floor, hero_.weapon_profile, 2);
+        emit(CombatEvent::Kind::Parade, 0, c.id, 0, c.x, c.y, c.floor, weapon_profile, 2);
         return;
     }
     ++stats_.hero_hits;
@@ -1089,7 +1114,7 @@ void Combat::hero_land_hit(Creature& c) {
     n.value = res.damage;
     n.by_hero = true;
     numbers_.push_back(n);
-    emit(CombatEvent::Kind::Hit, 0, c.id, res.damage, c.x, c.y, c.floor, hero_.weapon_profile, 1);
+    emit(CombatEvent::Kind::Hit, 0, c.id, res.damage, c.x, c.y, c.floor, weapon_profile, 1);
     if (f->health <= 0) {
         kill(c, *f, true);
         return;
@@ -1217,6 +1242,7 @@ void Combat::hero_dies() {
     hero_.death_len = timing(ht, FightMotion::Death, 0, hero_.death_slot).duration;
     roll_blood(ht);
     s_.game().stop();
+    arts_->reset();
     // Goldverlust (0x53E4A8): 1/20 Bronze .. 1/2 Niob.
     HeroInventory& inv = s_.character().inventory();
     inv.set_gold(inv.gold() - rules::death_gold_toll(inv.gold(), difficulty_));
@@ -1272,6 +1298,18 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
             return;
         default:
             break;
+    }
+    // Verwirrt oder zurückgestoßen (game/arts.h): kein Weg, keine Entscheidung, ein Schlag bricht ab.
+    if (arts_->holds(c.id)) {
+        c.way.clear();
+        c.way_floor.clear();
+        c.next = 0;
+        c.stride = Stride::Stand;
+        if (f.phase == CreatureFight::Phase::Strike || f.phase == CreatureFight::Phase::Flee) {
+            f.phase = CreatureFight::Phase::Engaged;
+            f.phase_time = 0;
+        }
+        return;
     }
     const Hero& h = s_.game().hero();
     // Ort und Zustand des Gegners: der Held oder die Kreatur eines Attack.
@@ -1444,6 +1482,9 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
     const double d = dist(c.x, c.y, h.x, h.y);
     const int r = reach_to(c.id);
     if (d > kHitReachCreature * r) return;
+    if (arts_->spares_hero()) return;
+    const int kind = creature_weapon_class(c);
+    if ((kind == 7 || kind == 12 || kind == 13) && arts_->turns_arrow(f.level)) return;
     emit(CombatEvent::Kind::Woosh, c.id, 0, 0, h.x, h.y, h.floor,
          uint32_t(weapon_woosh_profile(creature_weapon_class(c))), 5);
     rules::StrikeContext ctx;

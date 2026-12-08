@@ -1,0 +1,217 @@
+#pragma once
+// Kampfkünste und Zauber im Spiel (#3708, docs/module-combat.md "Kampfkünste im Spiel"): die rechte Maustaste führt
+// die Kunst des gewählten Platzes aus, der Held geht in ihren Abstand, spielt ihre Bewegung, trifft oder zaubert zu
+// den Zeitpunkten des Originals, und die Regeneration läuft wie dort (Zahlen in rules/art_tables.inc, Formeln in
+// rules/arts.h). Ablauf nach OpenSacred docs/re/arts.md ("An art in a strike", "The arts' clips", "The Seraphim's",
+// "The spells' executor", "The Seraphim's spells"; dort am Code der GOG-Exe 2.28 gelesen, hier übernommen, kein
+// Code), Töne nach docs/re/sound.md "Spells and arts". Die Figur HeroArts gehört dem Kampf (game/combat.h) und
+// benutzt dessen Treffer, Kreaturen und Ereignisse. Gelernte Künste, Stufen und Restzeiten stehen in
+// HeroCharacter::arts() und damit im Spielstand; laufende Wirkungen, Geschosse und die Belegung der Plätze nicht.
+#include <cstdint>
+#include <map>
+#include <vector>
+
+#include "gamedata/hero_template.h"
+#include "rules/arts.h"
+
+namespace sacred::game {
+
+class Combat;
+class GameSession;
+class HeroCharacter;
+struct Creature;
+struct FightPose;
+
+// Wie eine Kunst abläuft (0: noch nicht umgesetzt).
+enum class ArtStyle : uint8_t {
+    None,
+    Hardhit,  // ein Schlag am Trefferzeitpunkt
+    Flurry,   // ein Schlag je Trefferzeitpunkt der Bewegung (Attacke)
+    Sweep,    // Rundum: je Takt die Kreatur an der Klinge, nie zweimal nacheinander
+    Whirl,    // Wirbelschlag der Seraphim: Rundum mit Drehung und Rückstoß
+    Kick,     // Tritt mit Rückstoß
+    ClipOnly,  // nur die Bewegung (Tritt der Waldelfe und der allgemeine, 0x50AC00, 0x50CD10)
+    Jump,     // Sprung aufs Ziel
+    Blades,   // Schleuderklingen
+    Boon,     // Waffe auf Zeit (1018, 1019)
+    Spell,    // Zauber
+    Shot      // Schuss unter 1018 oder 1019 (kein Eintrag der Tabellen)
+};
+ArtStyle art_style(int id);
+// Die Kunst wirkt hier wie gelesen, nicht nur nach Vermutung (docs/module-combat.md).
+bool art_assumed(int id);
+
+// ---- Plätze der Leiste (HeroCharacter::art_bar) ----
+// Zahl der Plätze: nach der Stufe (0x57F890), mit -cheat-arts fünf.
+int art_slot_count(const HeroCharacter& hero);
+// Behält belegte Plätze mit bekannten Künsten und füllt leere: erst Waffenkünste, dann Zauber (eigene Festlegung,
+// das Original belegt sie über die Zauberseite).
+void fill_art_bar(HeroCharacter& hero);
+// Nächste bekannte Kunst auf diesen Platz (rechte Taste auf dem Platz, eigene Festlegung).
+void cycle_art_slot(HeroCharacter& hero, int slot);
+const HeroArt* find_art(const HeroCharacter& hero, uint16_t id);
+// Textnummer des Namens (global.res), 0 unbekannt.
+int art_name_text(int id);
+
+// Was die Darstellung von Effekten zeichnet, einfach gehalten.
+struct ArtVisual {
+    enum class Kind : uint8_t { Ring, Bolt, Burst };
+    Kind kind = Kind::Burst;
+    double x = 0, y = 0;  // Welteinheiten
+    int floor = 0;
+    double radius = 0;
+    double height = 0;  // Standhöhe (Modelleinheiten)
+    uint32_t color = 0xffffffffu;
+    double age = 0, life = 0.4;
+};
+
+enum class ArtOrder : uint8_t {
+    Started,     // die Kunst läuft
+    Walking,     // der Held geht in ihren Abstand
+    Recharging,  // noch nicht bereit (mit Ziel läuft er hin)
+    NoTarget,    // braucht eine feindliche Kreatur oder einen begehbaren Punkt
+    Locked,      // ihre Wirkung hält noch
+    Busy,        // eine Kunst vor ihrer Tat
+    Missing,     // noch nicht umgesetzt
+    Refused      // geht hier nicht (tot, Stufe des Ziels, kein gerader Weg)
+};
+const char* art_order_name(ArtOrder o);
+
+class HeroArts {
+public:
+    HeroArts(Combat& combat, GameSession& session);
+
+    // Rechte Maustaste: die Kunst des gewählten Platzes auf die Kreatur (0 keine) und den Punkt darunter.
+    ArtOrder order(uint32_t target, double x, double y, int floor);
+    ArtOrder make(uint16_t id, uint32_t target, double x, double y, int floor);
+    // Alle umgesetzten Künste der Klasse auf Stufe 1, bereit (-cheat-arts zum Ausprobieren).
+    void learn_all();
+    bool ready(uint16_t id) const;
+
+    // ---- Anschluss an den Kampf ----
+    // Regeneration (auf dem Takt der Welt), Wirkungen, Flächen, Geschosse, Rückstöße.
+    void tick(double dt, bool world_tick);
+    // true, solange der Held mit einer Kunst beschäftigt ist; der Kampf tut dann selbst nichts.
+    bool act(double dt, bool world_tick);
+    // Ein Klick auf den Boden gibt eine Kunst auf, zu der der Held noch läuft.
+    void cancel_order();
+    // Tod des Helden, Spielstand: alles Laufende weg.
+    void reset();
+    bool busy() const { return action_.id != 0; }
+    bool playing() const { return action_.id != 0 && !action_.approaching; }
+    uint16_t current() const { return action_.id; }
+    // Sprünge, 1018 und 1019: Schläge gehen am Helden vorbei (0x503AF9, Bit 0x10).
+    bool spares_hero() const;
+    FightPose pose() const;
+    // Die Kreatur tut nichts (verwirrt, zurückgestoßen).
+    bool holds(uint32_t creature_id) const;
+    // Bekehrt (Wirkung 14): sie ist dem Helden nicht feind.
+    bool converted(uint32_t creature_id) const;
+    // Lichtschild (Wirkung 0x19): lenkt er den Pfeil eines Schützen dieser Stufe ab? Würfelt nur, wenn er hält.
+    bool turns_arrow(int shooter_level);
+    // Wirkung 12 auf die Lebensregeneration.
+    float health_regen_factor() const;
+    // Unter 1018 (Ziel weiter als 200) oder 1019 ist der Angriff ein Schuss.
+    bool shoots(double distance) const;
+    void begin_shot(Creature& target);
+
+    const std::vector<ArtVisual>& visuals() const { return visuals_; }
+    // Restzeit der Wirkung mit diesem Schlüssel am Helden, 0 keine.
+    double effect_left(uint16_t key) const;
+    // Schläge, die die laufende oder letzte Kunst gegeben hat.
+    int strikes() const { return strikes_; }
+    // Restzeit, die eine Kreatur noch stillhält.
+    double held_left(uint32_t creature_id) const;
+
+private:
+    struct Action {
+        uint16_t id = 0;  // 0: keine
+        ArtStyle style = ArtStyle::None;
+        bool approaching = false;
+        uint32_t target = 0;
+        double px = 0, py = 0;  // Punkt der Order
+        int level = 1;
+        double distance = 0;  // Abstand, aus dem die Kunst beginnt
+        double repath = 0;
+        double t = 0, len = 1.0, rate = 1.0;
+        int slot = 0;  // Bewegungsplatz, 0 ein Angriffsschlag
+        int weapon_class = 0;
+        float points[8] = {};
+        int n_points = 0, next_point = 0;
+        bool acted = false, started_regen = false;
+        uint32_t last_struck = 0;
+        double face_x = 1, face_y = 0;
+        double from_x = 0, from_y = 0, to_x = 0, to_y = 0;  // Sprung
+        double fly = -1;                                    // Sekunden im Flug, < 0 nicht
+    };
+    struct Effect {
+        uint16_t key = 0;
+        double until = 0;
+        double from = 0;  // wirkt ab (Steinhaut, Glaubensstärke: 1,6 s nach der Tat)
+        float attack = 0, defense = 0, resist[4] = {}, speed = 0;
+        float arts_regen = 0, health_regen = 0;  // Anteile
+        int level = 1;
+        int bolts = 0;  // 16 (1018) oder 17 (1019)
+        int deflect = 0;
+    };
+    struct Held {
+        double calm_until = 0, convert_until = 0, hold_until = 0;
+        double slide = 0, dx = 0, dy = 0;  // Rückstoß: Restweg und Richtung
+    };
+    struct Area {
+        uint16_t key = 0;
+        double x = 0, y = 0;
+        int floor = 0;
+        bool follows = false;
+        double radius = 0, until = 0, next = 0;
+        float damage[4] = {};
+        bool only_undead = false;  // Creature.pak-Klassen 5, 9, 11 (Licht)
+    };
+    struct Bolt {
+        double x = 0, y = 0, dx = 0, dy = 0, speed = 0, until = 0;
+        int floor = 0;
+        float damage[4] = {};
+        bool pierces = false, spent = false;
+        uint16_t hit_sound = 0;
+        uint32_t color = 0xffffffffu;
+    };
+
+    HeroCharacter& hero() const;
+    int level_of(const HeroArt& a) const;
+    HeroArt* entry(uint16_t id);
+    void update_times();
+    void regenerate(float dt);
+    void start_regen();
+    void begin();
+    void finish() { action_.id = 0; }
+    void run(double dt, bool world_tick);
+    void cast();
+    void walk_to_action(double dt);
+    bool alive(uint32_t id) const;
+    // Angreifbare lebende Kreaturen auf der Ebene des Helden, nah bei (x, y), nach Entfernung.
+    std::vector<uint32_t> foes_within(double x, double y, double radius, bool plus_size) const;
+    bool strike(uint32_t id, float factor);
+    void sure_strike(uint32_t id, const float (&damage)[4]);
+    void spell_damage(int spell, int level, float (&damage)[4]) const;
+    void knock(uint32_t id, double distance, double chance_level, bool scaled);
+    void sweep(double angle, double reach_percent, bool knocks);
+    void shoot_bolt(double tx, double ty, double speed, double life, const float (&damage)[4], bool pierces,
+                    uint32_t color, uint16_t hit_sound);
+    void add_effect(const Effect& e);
+    void apply_boost();
+    void sound(uint16_t id, double x, double y, int floor);
+    void burst(double x, double y, int floor, uint32_t color, double radius = 40, double life = 0.4);
+
+    Combat& c_;
+    GameSession& s_;
+    Action action_;
+    std::vector<Effect> effects_;
+    std::map<uint32_t, Held> held_;
+    std::vector<Area> areas_;
+    std::vector<Bolt> bolts_;
+    std::vector<ArtVisual> visuals_;
+    double now_ = 0;
+    int strikes_ = 0;
+};
+
+}  // namespace sacred::game

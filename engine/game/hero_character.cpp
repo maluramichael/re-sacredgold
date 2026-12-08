@@ -116,7 +116,39 @@ void HeroCharacter::recompute() {
     sheet_.gold = inv_.gold();
     const rules::Balance b(gd_.balance);
     block_ = rules::compute_hero_block(b, *class_record_, hero_input_with_hands(sheet_, inv_));
+    // Wirkungen laufender Kampfkünste: auf die Faktoren von A und D, die Widerstände und das Tempo.
+    if (block_.attack_factor > 0) block_.attack *= (block_.attack_factor + boost_.attack) / block_.attack_factor;
+    if (block_.defense_factor > 0) block_.defense *= (block_.defense_factor + boost_.defense) / block_.defense_factor;
+    for (int i = 0; i < 4; ++i) block_.resistance[i] += boost_.resist[i];
+    if (boost_.speed != 0) {
+        block_.attack_speed = std::clamp(int(float(block_.attack_speed) * (1.0f + boost_.speed)), 100, 220);
+        block_.pace = int(float(block_.pace) * (1.0f + boost_.speed));
+    }
     seen_revision_ = inv_.revision();
+}
+
+bool HeroBoost::operator==(const HeroBoost& o) const {
+    return attack == o.attack && defense == o.defense && speed == o.speed && resist[0] == o.resist[0] &&
+           resist[1] == o.resist[1] && resist[2] == o.resist[2] && resist[3] == o.resist[3];
+}
+
+void HeroCharacter::set_boost(const HeroBoost& b) {
+    if (b == boost_) return;
+    boost_ = b;
+    recompute();
+    health_ = std::min(health_, block_.max_health);
+}
+
+void HeroCharacter::learn_art(uint32_t kind, uint16_t id, uint8_t level) {
+    for (const HeroArt& a : arts_)
+        if (a.id == id) return;
+    HeroArt a;
+    a.kind = kind;
+    a.id = id;
+    a.level = level;
+    a.flags = 1;
+    a.factor = 1.0f;
+    arts_.push_back(a);
 }
 
 bool HeroCharacter::refresh() {
@@ -149,6 +181,7 @@ void HeroCharacter::add_experience(uint32_t xp) {
 void HeroCharacter::restore(Restore r) {
     sheet_ = std::move(r.sheet);
     arts_ = std::move(r.arts);
+    boost_ = HeroBoost();
     attribute_points_ = r.attribute_points;
     skill_points_ = r.skill_points;
     skills_to_learn_ = r.skills_to_learn;

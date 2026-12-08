@@ -105,6 +105,11 @@ public:
     void steer(double ux, double uy, Gait gait = Gait::Run);
     void release();
     void stop();
+    // Den Helden während eines Sprungs einer Kampfkunst versetzen (ohne Auslöser, wie 0x44DED0).
+    void move_hero(double ux, double uy) {
+        hero_.x = ux;
+        hero_.y = uy;
+    }
     // Blickrichtung im Raster setzen (Kampf: der Held wendet sich seinem Ziel zu, docs/module-combat.md).
     void face(double dx, double dy);
     void update(double dt);

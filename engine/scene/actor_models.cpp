@@ -170,6 +170,13 @@ int ActorModels::fight_slot(const MdlEntry& e, game::FightMotion kind, int weapo
             for (int t : {174, 173})
                 if (has(t)) return t;
             return -1;
+        case game::FightMotion::Slot:
+            // Platz einer Kampfkunst; ein fehlender Zauberplatz ist die 154 (0x522030), sonst ein Angriffsschlag.
+            if (has(variant)) return variant;
+            if (variant >= 155 && variant <= 164 && has(154)) return 154;
+            for (int t : {attack_base(weapon_class), 89, 84, 79})
+                if (has(t)) return t;
+            return -1;
         case game::FightMotion::Run:
             if (has(40 + c)) return 40 + c;
             for (int t : kRun)
@@ -294,6 +301,14 @@ game::MotionTiming ActorModels::fight_timing(const std::string& model, game::Fig
             t.speed = d[7] > 0 ? d[7] : 1.0f;
             t.hit = d[8] > 0 ? d[8] : 0.5f;
             t.hit2 = d[9] > 0 ? d[9] : 0.0f;
+            // Die Reihe aller Trefferzeitpunkte (nur MOTIONS.PAK): die Attacke liest den n-ten bis zum ersten
+            // ohne Wert (0x4135D0).
+            if (motion_table_ && ordinal < motion_table_->size())
+                for (int i = 0; i < 8; ++i) {
+                    const float p = (*motion_table_)[ordinal].floats_62[1 + i];
+                    if (!(p > 0 && p <= 1.0f)) break;
+                    t.points[t.n_points++] = p;
+                }
         }
     }
     timings_[key] = t;

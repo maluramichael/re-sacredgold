@@ -20,6 +20,23 @@ struct GameData;
 
 namespace sacred::game {
 
+// Kunstplätze der Leiste rechts (game/arts.h): welche Kunst auf welchem Platz liegt und welcher gewählt ist.
+// 0 leer. min_slots > 0 zeigt mehr Plätze, als die Stufe gibt (-cheat-arts). Gehört nicht zum Spielstand.
+struct ArtBar {
+    uint16_t ids[5] = {};
+    int selected = 0;
+    int min_slots = 0;
+};
+
+// Was laufende Kampfkünste auf die Werte des Helden legen (Wirkungen 1, 2, 7 bis 10, 28; OpenSacred
+// docs/re/arts.md "The objects' actions"). Gehört nicht zum Spielstand.
+struct HeroBoost {
+    float attack = 0, defense = 0;  // zum Faktor auf A und D
+    float resist[4] = {};           // zu den Widerständen
+    float speed = 0;                // Anteil auf Angriffstempo und Gang
+    bool operator==(const HeroBoost& o) const;
+};
+
 // Gegenstand eines Typs aus den Tabellen: Kategorie (Items.pak +0x2E), Waffenart (Weapon.pak +0x1E), Größe im
 // Raster (rules::item_footprint, 0x428D60), Werte aus values oder dem Weapon.pak-Satz des Typs. id bleibt 0.
 InventoryItem make_inventory_item(const GameData& gd, uint32_t type, const ItemValues* values = nullptr);
@@ -46,6 +63,15 @@ public:
     int health() const { return health_; }
     int max_health() const { return block_.max_health; }
     const std::vector<HeroArt>& arts() const { return arts_; }
+    // Kampfkünste für game::HeroArts: Zeiten, Restzeiten, gelernte Stufen.
+    std::vector<HeroArt>& mutable_arts() { return arts_; }
+    // Eine Kunst dazu (kind 1 Zauber, 2 Waffenkunst); hat er sie schon, bleibt sie, wie sie ist.
+    void learn_art(uint32_t kind, uint16_t id, uint8_t level);
+    ArtBar& art_bar() { return art_bar_; }
+    const ArtBar& art_bar() const { return art_bar_; }
+    // Werte laufender Künste; rechnet die Kampfwerte neu, wenn sie sich ändern.
+    void set_boost(const HeroBoost& b);
+    const HeroBoost& boost() const { return boost_; }
     int attribute_points() const { return attribute_points_; }
     int skill_points() const { return skill_points_; }
     int skills_to_learn() const { return skills_to_learn_; }
@@ -104,6 +130,8 @@ private:
     rules::CombatBlock block_;
     HeroInventory inv_;
     std::vector<HeroArt> arts_;
+    ArtBar art_bar_;
+    HeroBoost boost_;
     int health_ = 0;
     int attribute_points_ = 0, skill_points_ = 0, skills_to_learn_ = 0;
     uint32_t seen_revision_ = 0xFFFFFFFFu;

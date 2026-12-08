@@ -131,6 +131,7 @@ struct CombatBlock {
     std::array<int, kAttributes> attributes{};
     PerKind damage_min{}, damage_max{};
     PerKind damage_factor{1, 1, 1, 1};  // +0x96 + +0xA6
+    PerKind spell_factor{1, 1, 1, 1};   // +0x96 + +0xB6: Schäden der Zauber (nur Held)
     PerKind resistance{};
     float attack = 0, defense = 0;
     float attack_factor = 1, defense_factor = 1;  // +0xE6, +0xEA

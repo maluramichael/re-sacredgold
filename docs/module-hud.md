@@ -219,7 +219,7 @@ Nebenbei behoben: der Schließknopf des Statistikfensters ragt über dessen rech
 - Gehaltener Gegenstand geht beim Schließen und beim Klick in die Welt zurück in den Rucksack (bis es abgelegte Gegenstände gibt).
 - Waffensätze: nur Satz 1, er hält die Hände 12 und 13.
 - Gegenstandsbilder im Rucksack und in der Ausrüstung eingepasst, nicht im Maßstab des Originals.
-- Kunstplatz zeigt die erste Kunst der Vorlage, ohne Regeneration und ohne Brennen.
+- Kunstplätze: gewählt und bereit das kräftige Bild, sonst das blasse, während der Regeneration das graue, das sich von unten füllt (welches Bild wann ist vermutet), ohne Brennen. Belegung und Rechtsklick: `module-combat.md` "Kampfkünste im Spiel".
 - Kompass nur mit der Nadel: keine Pins der Nebenquests, kein Sonar, nicht der Weg über Verlieseingänge.
 - Kein Schein unter der Maus (49 additive Kopien), kein Funkeln, kein Alarm bei niedrigem Leben (nur ein hellerer roter Teil unter einem Viertel).
 - Verankerung je Gruppe an den Schirmrändern (eigene Festlegung für breite Schirme; das Original kennt nur 1024 x 768).
@@ -227,7 +227,7 @@ Nebenbei behoben: der Schließknopf des Statistikfensters ragt über dessen rech
 
 ## Offene Punkte
 
-- Seiten Kampfkünste und Kombos, Waffensätze 2 bis 5 mit Tasten 1 bis 0, Kunstplätze aus `0xCA` lesen, Bearbeitungsmodus der Leiste.
+- Seiten Kampfkünste und Kombos, Waffensätze 2 bis 5 mit Tasten 1 bis 5, Kunstplätze aus `0xCA` lesen, Bearbeitungsmodus der Leiste.
 - Trefferchance, Schaden der Kunst, Bonusliste; Beschreibung einer Fertigkeit oder eines Attributs unter dem Zeiger; Pulsieren des "+" nach dem Aufstieg.
 - Karte, Einsammeln und Schmied (Fenster fehlen).
 - Gegenstände in die Welt werfen (`0x611620`), sobald das Paket interact abgelegte Gegenstände ohne Kiste anbietet (`drop_loot`).

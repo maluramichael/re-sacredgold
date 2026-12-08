@@ -6,8 +6,10 @@
 
 #include "audio/sound_bank.h"
 #include "flow/soundtrack.h"
+#include "game/arts.h"
 #include "game/coords.h"
 #include "game/session.h"
+#include "hud/hud_images.h"
 #include "ui/ui.h"
 #include "ui/widgets.h"
 
@@ -56,8 +58,8 @@ void CombatView::play(game::GameSession& s, const std::vector<game::CombatEvent>
     if (!bank) return;  // ohne Ton (-mute); im Hintergrundmodus ist das Gerät stumm (core/background.h)
     const game::Hero& h = s.game().hero();
     for (const game::CombatEvent& e : events) {
-        if (!e.profile || e.group < 0) continue;
-        const uint16_t id = bank->pick(e.profile, e.group, uint32_t(rand()));
+        if (!e.sound && (!e.profile || e.group < 0)) continue;
+        const uint16_t id = e.sound ? e.sound : bank->pick(e.profile, e.group, uint32_t(rand()));
         if (!id) continue;
         const double d = std::hypot(e.x - h.x, e.y - h.y);
         if (d > kHearing) continue;
@@ -71,6 +73,34 @@ void CombatView::play(game::GameSession& s, const std::vector<game::CombatEvent>
 void CombatView::draw(Ui& ui, const game::GameSession& s, const game::View& v) const {
     if (!s.has_combat()) return;
     const int floor = s.game().hero().floor;
+    // Effekte der Kampfkünste, einfach gehalten: Ringe aus Punkten, Geschosse und kurze Funken.
+    for (const game::ArtVisual& a : s.combat().arts().visuals()) {
+        if (a.floor != floor) continue;
+        const double z = a.height * game::kModelPixels * game::kViewCos;
+        auto dot = [&](double ux, double uy, double up, float size, uint32_t color) {
+            const double sx = v.screen_x(game::units_to_px_x(ux, uy));
+            const double sy = v.screen_y(game::units_to_px_y(ux, uy) - z - up);
+            float vx = 0, vy = 0;
+            ui.scale().to_virtual(float(sx), float(sy), vx, vy);
+            hud::fill_rect(ui, RectF{vx - size * 0.5f, vy - size * 0.5f, size, size}, Anchor::TopLeft, color);
+        };
+        const uint32_t rgb = a.color & 0x00ffffffu;
+        if (a.kind == game::ArtVisual::Kind::Bolt) {
+            dot(a.x, a.y, 80, 14, 0x60000000u | rgb);
+            dot(a.x, a.y, 80, 6, 0xff000000u | rgb);
+            continue;
+        }
+        const bool ring = a.kind == game::ArtVisual::Kind::Ring;
+        const double t = ring ? 1.0 : std::clamp(a.age / a.life, 0.0, 1.0);
+        const double radius = ring ? a.radius : a.radius * (0.3 + 0.7 * t);
+        const uint32_t alpha = ring ? 0xa0u : uint32_t(230.0 * (1.0 - t));
+        const int n = 20;
+        for (int i = 0; i < n; ++i) {
+            const double w = 6.283185307 * i / n + (ring ? a.age : 0.0);
+            dot(a.x + std::cos(w) * radius, a.y + std::sin(w) * radius, ring ? 4 : 30 + 80 * t, 5, alpha << 24 | rgb);
+        }
+    }
+
     TextStyle st = style_font3();
     st.outline = 0xff000000u;
     for (const game::DamageNumber& n : s.combat().numbers()) {

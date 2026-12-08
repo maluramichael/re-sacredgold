@@ -200,6 +200,7 @@ BEGIN
     AUTOCHECKBOX    "Invulnerable", IDC_DEV_CHEAT_GOD, 100, 17, 80, 12
     LTEXT           "Walk speed", -1, 196, 18, 44, 10
     COMBOBOX        IDC_DEV_CHEAT_SPEED, 242, 16, 48, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    AUTOCHECKBOX    "All combat arts", IDC_DEV_CHEAT_ARTS, 304, 17, 100, 12
     LTEXT           "Jump to something freshly built (new game as Seraphim, mouse and keys stay yours):", -1, 6, 42, 408, 10
     LISTBOX         IDC_TRY_LIST, 6, 54, 408, 160, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP
     PUSHBUTTON      "Try it", IDC_TRY_PLAY, 6, 219, 80, 16

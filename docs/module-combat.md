@@ -85,7 +85,7 @@ Nicht gebaut: Name und Zauber der Regel; die Regeln für `CreateNPC` mit Operand
 
 `rules::RegenAccumulator` je Takt der Welt (übernommen, `fight.md` "Health", `0x562730`): Wert 2 a3 mal Faktor der Fertigkeit 10 (Kurve HP_VW wie beim Leben, vermutet); der Held mit RegInFight, solange ein Feind bis 350 steht oder er in den letzten 2 s geschlagen hat oder getroffen wurde, RegEnemyNear mit einem wachen Feind bis 1.000, sonst RegNoEnemy; Kreaturen immer RegInFight. Belegt (`combat_regeneration`): ohne Feind 60 → 73 Leben in 10 s (Wert 44, 1,38 je Sekunde), mit einem Feind in 16 Zellen 60 → 65.
 
-Sacred hat kein Mana; die zweite Regeneration des Originals ist die der Kampfkünste (`rules::tick_arts`), sie gehört zum Paket der Kampfkünste. Den Heiltrank auf der Leertaste trinkt das Paket hud (`Hud::drink` über `HeroCharacter::set_health`). Hinweis für hud: das Original nimmt den Trank mit der kleinsten Schwelle über dem fehlenden Leben in Prozent (übernommen, `inventory.md` §7, `0x618090`).
+Sacred hat kein Mana; die zweite Regeneration des Originals ist die der Kampfkünste (`rules::tick_arts`), sie läuft in "Kampfkünste im Spiel". Den Heiltrank auf der Leertaste trinkt das Paket hud (`Hud::drink` über `HeroCharacter::set_health`). Hinweis für hud: das Original nimmt den Trank mit der kleinsten Schwelle über dem fehlenden Leben in Prozent (übernommen, `inventory.md` §7, `0x618090`).
 
 ### Tod und Rückkehr des Helden
 
@@ -226,6 +226,67 @@ Geteilt mit dem Paket interact, schmal gehalten: `app/game_shell.cpp` fragt zuer
 | `Combat::pose(id)`, `hero_pose()` | `ActorScene` |
 | `HeroCharacter::health/set_health/add_experience/block/inventory().gold()` | Combat (Werte des Helden) |
 
+## Kampfkünste im Spiel (#3708)
+
+`engine/game/arts.h/.cpp` (`HeroArts`, gehört dem Kampf: `Combat::arts()`), Tests `tests/test_arts.cpp` (`combat_arts_*`). Ablauf, Zeitpunkte und Wirkungen sind aus OpenSacred `docs/re/arts.md`, `effects.md` und `sound.md` übernommen (dort am Code der GOG-Exe 2.28 gelesen, teils im Original gesehen; hier nicht selbst nachgeprüft, kein Code übernommen). Selbst an der Exe gelesen sind die Zahlen beider Kunsttabellen und die Bildnummern (`rules/art_tables.inc`, `hud/art_pieces.inc`).
+
+### Bedienung
+
+- Rechte Taste in die Welt: die Kunst des gewählten Platzes auf die Kreatur unter dem Zeiger oder auf den Punkt (`0x6172C0`). Ist sie nicht bereit und steht eine Kreatur unter dem Zeiger, geht der Held hin.
+- Tasten 6 bis 0 oder Linksklick wählen den Kunstplatz. Die Zoom-Rückstellung liegt dafür jetzt auf Pos1.
+- Rechte Taste auf einem Platz legt die nächste bekannte Kunst darauf (eigene Festlegung, die Zauberseite mit F1 bis F6 fehlt). Anfangs liegen erst die Waffenkünste, dann die Zauber auf den Plätzen. Die Belegung steht nicht im Spielstand.
+- Zum Ausprobieren: Schalter `-cheat-arts` (alle umgesetzten Künste der Klasse auf Stufe 1, fünf Plätze), im Launcher "All combat arts", Stelle `kuenste` in `tools/try.txt`.
+
+### Ablauf
+
+- Abstand (`0x4FD0F0`): 100 bis 250 in der Tabelle heißt Reichweite der beiden; liegt der Held mehr als 10 darüber, geht er heran und beginnt ab 30 darüber. Das Zurücktreten bei zu nahem Ziel (`0x4FDB8A`) fehlt.
+- Bewegung: Platz nach Kunst und Waffenklasse, Tempo Angriffstempo oder 1, Zauber 1,2, alles mal GameSpeed. Die Attacke schlägt an jedem Trefferzeitpunkt aus MOTIONS.PAK (`0x4135D0`; Seraphim, Platz 211: sieben, 0,137 bis 0,747, Test `combat_arts_flurry`).
+- Schlag einer Waffenkunst: A (1,3 + 0,125 L), Schaden mal Faktor, mit zwei Waffen oder Waffenart 8 halb. Zauber und Geschosse treffen sicher, Schaden (Basis + Schritt L) mal Faktor der Zauber (`CombatBlock::spell_factor`; neue Seraphim 1,4187 wie im Original, Test `combat_arts_seraphim`).
+- Regeneration: einmal je Ausführung auf alle Künste der Art (`0x562470`), Takt 0,1 s mit 1 + a3/100 bzw. 1 + a4/100, bereit bei höchstens 0,01. Zeiten und Reste stehen in `HeroCharacter::arts()` und damit im Spielstand.
+- Zauber mit anhaltender Wirkung sind gesperrt, solange sie hält (`0x51D840`).
+- Töne: Wirken (`0x51E110`) und Tat (`0x522480`) nach Kennung, Waffenkünste klingen wie ihre Schläge. Die Schlachtrufe fehlen.
+- Effekte: nur Ringe, Punkte und Funken (`CombatView::draw`).
+- Laufende Wirkungen, Flächen und Geschosse stehen nicht im Spielstand; Tod und Laden beenden sie.
+- Ein Klick während einer Kunst: Laufen geht verloren, ein Angriff wartet bis zum Ende der Bewegung (das Original nimmt ihn ab der Tat an).
+
+### Seraphim
+
+Namen wie die Bilddateien der Tabellen.
+
+| Kunst | Umgesetzt | Fehlt oder genähert |
+|---|---|---|
+| 1071 ATTACKE | sieben Schläge, nächster Gegner, wenn das Ziel weg ist | Bogenschüsse |
+| 1070 HARDHIT | ein Schlag am Trefferzeitpunkt | Bogenschüsse |
+| 1069 RUNDUM | je Takt die Kreatur an der Klinge, nie zweimal nacheinander | Klinge als Kreisbahn statt Waffenknochen; Bogenschüsse |
+| 1072 KICK | Schlag und Rückstoß (400 je Sekunde, 3 s still) | Funken |
+| 1020 WIRBELSCHLAG | Drehung 1.000 Grad je Sekunde, Rundum mit Rückstoß | Klinge genähert, Drehsinn vermutet |
+| 1054 SCHLEUDERKLINGEN | die Klinge trifft, was sie berührt | Bahn genähert (zweimal 200 hinaus und zurück) |
+| 1017 KAMPFSPRUNG | Flug zum Ziel, ein Schlag, unverwundbar | Flughöhe, Abbruch an Hindernissen |
+| 1018 BFG | 29,5 + 0,5 L s, ab 200 Abstand Geschoss (Satz 8), fliegt weiter | der Stab 3809 mit seinen Werten: im Nahkampf bleibt die eigene Waffe |
+| 1019 ENERGIEBLITZE | 29,5 + 0,5 L s, jeder Angriff zwei Geschosse (Satz 51) | die Hände werden nicht leer |
+| 13 BLITZ_SERA | sicherer Treffer auf das Ziel | |
+| 15 HIMMELSLEUCHTEN | Fläche 150 am Punkt, jede Sekunde | |
+| 17 LICHTKLINGEN | Fläche 110 um die Heldin | |
+| 18 IRRITATION | Ziel steht still, Dauer nach Stufe (3 s bei Goblin Stufe 5) | im Original läuft es dabei umher |
+| 19 BEKEHRUNG | Ziel greift andere Gegner an, Stufengrenze, keine großen Typen | Wahl der Gegner vermutet (nächster bis 1.000) |
+| 20 LICHT | Fläche 200 um die Heldin gegen Untote, Dämonen, Geister | Licht bei Nacht |
+| 21 GLAUBENSSTAERKE | nach 1,6 s A plus 75 Prozent (28,5 auf 49) | Glühen |
+| 22 LICHTSCHILD | lenkt Treffer von Fernkämpfern mit der Chance des Originals ab | Kreaturen schießen noch keine Pfeile |
+
+### Andere Klassen
+
+| Klasse | Belegt umgesetzt | Vermutet umgesetzt | Fehlt |
+|---|---|---|---|
+| Gladiator | 1057, 1058, 1059, 1060, 1003, 1013 | 1012 (ein Schlag mit Faktor) | 1010, 1014, 1015, 1016 |
+| Kampfmagier | 2, 5, 7, 32 | 24, 27, 28, 30, 31 (Wirkungspaare), 33 (ohne Kette) | 1, 4, 11, 16, 23, 25, 26, 29, 34, 35 |
+| Dunkelelf | 1065 bis 1068 | | 1042 bis 1053 |
+| Waldelfe | 1061 bis 1064 (im Nahbereich) | 37, 42 | 3, 36, 38 bis 41, 1004 bis 1008, Pfeile |
+| Vampirin | 1038 bis 1041, 1073 bis 1076 | | 1022 bis 1037, Nachtform |
+| Zwerg | 1078 bis 1080 | 58, 59 | 55 bis 57, 1082 bis 1087, 1089, Schusswaffen |
+| Dämonin | 1092 | 63 | 60, 62, 64 bis 67, 1091, 1094, 1097 bis 1103 |
+
+Noch offen für alle: Zauberseite und Kombos, Runen lesen, Bonusstufen und Regenerationsboni (813, 814) aus Gegenständen, Künste der Kreaturen, Reiten. Eine neue Seraphim kennt hier auch Zauber 18 aus der Vorlage, im Original nur 1071 (OpenSacred `arts.md` "The heroes' starting arts").
+
 ## Testskript
 
 Neu (nur für Tests und Bilder): `attack [R]` greift die nächste angreifbare Kreatur bis R Einheiten an, bis sie tot ist; `spawn TYP CX CY [N]` setzt N feindliche Kreaturen um die Zelle.
@@ -271,7 +332,7 @@ Unter `docs/images/`, aufgenommen mit dem Testskript im Hintergrundmodus über D
 ## Offene Punkte
 
 - Lebensringe am Boden, Seelenfunken, Blutlache, Musik beim Tod.
-- Abwehr (Platz 53 + c, Parade der NPCs in einem von vier Fällen), Fernkampf, Kampfkünste im Kampf, Zauber.
+- Abwehr (Platz 53 + c, Parade der NPCs in einem von vier Fällen), Fernkampf, die Lücken unter "Kampfkünste im Spiel".
 - Gezeichnete Rüstung der Kreaturen, Haltung bewaffneter Kreaturen; Tabelle der Stimmen `0x68BBD0`; Wartezeiten der Stimmen.
 - Mitkämpfende NPCs, Kreaturen gegeneinander, Gefolge, Mehrspieler-Treffer.
 - Leine bei 2.500, Ausweichen um andere Kreaturen (Plätze rund um das Ziel), Türen im Weg.

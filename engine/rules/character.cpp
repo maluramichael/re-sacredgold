@@ -578,6 +578,12 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
         k.damage_min[i] = items.damage_min[i] * k.damage_factor[i];
         k.damage_max[i] = items.damage_max[i] * k.damage_factor[i];
     }
+    // Zauber (0x57B3FE, 0x566479): Items, der Magieanteil der Attribute und Magiekunde (14) für jede Art, ohne
+    // Waffenkunde. Die Bedingungsbits der Itemboni (0x2000 nur Zauber) trennt sum_items nicht.
+    float lore = 0;
+    for (const SkillSlot& s : skills)
+        if (s.id == 14 && s.level > 0) lore = skill_curve(b.curve(bal::MK), s.level) * 0.01f;
+    for (int i = 0; i < kDamageKinds; ++i) k.spell_factor[i] = 1.0f + items.mult[i] + parts[kMagic] + lore;
     k.resistance = resistances(b, st, a, items.resist, 0);
     for (int i = 0; i < kDamageKinds; ++i) k.resistance[i] *= 1.0f + e.armor[i] / 100.0f;
     k.attack_factor = e.attack;

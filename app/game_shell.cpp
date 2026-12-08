@@ -31,6 +31,7 @@
 #include "core/log.h"
 #include "display.h"
 #include "flow/cheats.h"
+#include "game/arts.h"
 #include "flow/flow.h"
 #include "flow/script.h"
 #include "flow/showcase.h"
@@ -265,6 +266,7 @@ void GameShell::open_window() {
     // ausdrücklich mitgibt (Erkundungslauf, kein Beweislauf).
     if (auto_.on || !original_) {
         cheats_ = parse_cheats(arg_flag("-cheat-kill"), arg_flag("-cheat-god"), arg_value("-cheat-speed"));
+        cheats_.arts = arg_flag("-cheat-arts");
         if (cheats_.any())
             log_line("Cheats: töten %d, unverwundbar %d, Tempo %.1f%s", int(cheats_.kill), int(cheats_.god),
                      cheats_.speed, auto_.on ? " (kein Beweislauf)" : "");
@@ -627,6 +629,7 @@ bool GameShell::loading_step() {
                 });
                 session_->combat().set_hero_protected(cheats_.god);
                 session_->combat().set_cheat_kill(cheats_.kill);
+                if (cheats_.arts) session_->combat().arts().learn_all();
                 actors_ = std::make_unique<scene::ActorScene>(*session_, *actor_models_, *lookup_, *pages_);
                 const game::CellPos st = session_->start_cell();
                 const int n = actors_->preload_around(st.x, st.y, 96, cache_time_);
@@ -828,6 +831,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         return to;
     };
     auto click_at = [&](double mx, double my) {
+        if (s.has_combat()) s.combat().arts().cancel_order();  // ein Linksklick gibt eine wartende Kunst auf
         game::CellPos c;
         const bool have_cell = game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c);
         if (interact_) {
@@ -940,6 +944,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     // Spieloberfläche (engine/hud): erst die Logik, gezeichnet wird nach der Welt. Sie nimmt Klicks über Leiste
     // und Fenstern, die Tasten I, C, Leertaste und Esc, solange ein Fenster offen ist.
     hud::HudFrame hf;
+    bool art_click = false;  // rechte Taste in die Welt: Kampfkunst
     const double day_minutes = day_start_ + s.time() * game::kGameSecondsPerSecond / 60.0;
     set_game_cursor(true);
     // Chat im Mehrspieler: Enter öffnet die Eingabe; solange sie offen ist, gehören Tasten ihr.
@@ -979,6 +984,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             for (uint32_t id : bf.sounds)
                 if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
         }
+        art_click = hi.right_pressed;
         hf = hud_.frame(*game_ui_, hi, s.character(), day_minutes);
         hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui;
         hf.click_used = hf.click_used || mf.click_used || bf.click_used;
@@ -1026,11 +1032,28 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         prev_left_ = left;
         if (s.has_combat()) s.combat().set_held(left && attack_press_ && !press_on_ui_);
+        // Rechte Taste: die gewählte Kampfkunst auf die Kreatur unter dem Zeiger und den Punkt (game/arts.h).
+        if (art_click && s.has_combat() && !hf.over_ui && !hf.click_used && in.mouse_x >= 0 &&
+            !(interact_ && (interact_->blocks_world() || interact_->trading()))) {
+            const uint32_t foe = combat_view_.pick(s, actors_->hits(), view_, float(in.mouse_x), float(in.mouse_y));
+            game::CellPos c;
+            double x = g.hero().x, y = g.hero().y;
+            if (game::screen_to_cell(s.terrain(), view_, in.mouse_x, in.mouse_y, g.hero().floor, c)) {
+                x = game::cell_center_units(c.x);
+                y = game::cell_center_units(c.y);
+            }
+            const game::ArtOrder o = s.combat().arts().order(foe, x, y, g.hero().floor);
+            log_line("Kampfkunst auf %u: %s", foe, game::art_order_name(o));
+        }
         const bool manual = this->manual();
         if (manual && !chat_used && !net_->chat_open()) {
             if (keys_.edge(*window_, VK_PRIOR)) view_.zoom = (std::min)(4.0, view_.zoom * 1.25);
             if (keys_.edge(*window_, VK_NEXT)) view_.zoom = (std::max)(0.25, view_.zoom / 1.25);
-            if (window_->key_down('0')) view_.zoom = zoom_base_;
+            if (window_->key_down(VK_HOME)) view_.zoom = zoom_base_;
+            // 6 bis 0 wählen die Kunstplätze, wie im Original.
+            for (int i = 0; i < 5 && s.has_character(); ++i)
+                if (keys_.edge(*window_, "67890"[i]) && i < game::art_slot_count(s.character()))
+                    s.character().art_bar().selected = i;
             if (window_->key_down('F')) follow_ = true;
         }
         if (in.key_escape && !chat_used) {

@@ -9,7 +9,8 @@ struct Cheats {
     bool kill = false;   // jeder Schlag des Helden tötet
     bool god = false;    // der Held stirbt nicht
     double speed = 1.0;  // Faktor auf das Lauftempo, 1 bis 10
-    bool any() const { return kill || god || speed != 1.0; }
+    bool arts = false;  // alle Kampfkünste der Klasse auf Stufe 1 (game/arts.h)
+    bool any() const { return kill || god || arts || speed != 1.0; }
 };
 
 inline Cheats parse_cheats(bool kill, bool god, const char* speed) {

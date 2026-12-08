@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 
+#include "game/arts.h"
 #include "game/hero_character.h"
 #include "gamedata/gamedata.h"
 #include "gfx/renderer.h"
@@ -45,15 +46,6 @@ TextStyle font1(uint32_t color = 0xffffffffu) {
 
 std::string two(int a, int b) {
     return std::to_string(a) + "/" + std::to_string(b);
-}
-
-// Erste Kunst der Vorlage für den gewählten Kunstplatz: Waffenkunst vor Zauber (vermutet; das Original liest
-// die Plätze aus 0xCA hinter dem Raster, docs/02 §9, hier nicht gelesen).
-const HeroArt* first_art(const game::HeroCharacter& hero) {
-    const HeroArt* best = nullptr;
-    for (const HeroArt& a : hero.arts())
-        if (!best || (a.kind == 2 && best->kind != 2)) best = &a;
-    return best;
 }
 
 // Erster Trank der Gürtelart (1..5) im Raster, Zeile für Zeile (0x5DA8C0), 0 wenn keiner.
@@ -169,6 +161,8 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
     // Wo die Maus die Welt nicht erreicht.
     bool over_ui = over(Panel::Bar, bar_mouse_area(n)) || over(Panel::Column, kRing);
     for (int k = 0; k < 5; ++k) over_ui = over_ui || over(Panel::Bar, potion_slot(k));
+    game::fill_art_bar(hero);
+    for (int i = 0; i < game::art_slot_count(hero); ++i) over_ui = over_ui || over(Panel::Bar, art_slot(i));
     if (inventory_)
         over_ui = over_ui || over(Panel::Backpack, kBackpackWindow) || over(Panel::Equipment, kEquipmentWindow);
     // Der Schließknopf ragt über den rechten Rand des Fensters hinaus (898 + 34 gegen 656 + 256).
@@ -185,6 +179,24 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
     auto result = [&](const char* what, game::InventoryResult r) {
         out.message = std::string(what) + ": " + game::inventory_result_name(r);
     };
+
+    // Kunstplätze: links wählt, rechts legt die nächste bekannte Kunst darauf (eigene Festlegung). Tooltip: Name
+    // und Restzeit.
+    for (int i = 0; !used && i < game::art_slot_count(hero); ++i) {
+        if (!over(Panel::Bar, art_slot(i))) continue;
+        if (in.left_pressed)
+            hero.art_bar().selected = i;
+        else if (in.right_pressed)
+            game::cycle_art_slot(hero, i);
+        if (const HeroArt* a = game::find_art(hero, hero.art_bar().ids[i])) {
+            tip_text_ = hero.data().texts.text_by_name(std::to_string(game::art_name_text(a->id)));
+            if (a->remaining > 0.01f) tip_text_ += " (" + std::to_string(int(std::ceil(a->remaining))) + " s)";
+            tip_x_ = art_slot(i).x + 32;
+            tip_y_ = art_slot(i).y - 20;
+            tip_anchor_ = kBarA;
+        }
+        used = press;
+    }
 
     // "+" neben der Bildnisspalte öffnet das Inventar (0x6E1BC0). Sonst Statistikfenster.
     if (over_points) {
@@ -431,16 +443,27 @@ void Hud::draw_bar(Ui& ui, game::HeroCharacter& hero, double day_minutes) {
     RailPiece rail[16];
     const int count = std::min(16, rail_pieces(n, rail_seed_, rail, 16));
     for (int i = 0; i < count; ++i) draw_piece(ui, img, rail[i].image, RectF{rail[i].x, rail[i].y, 0, 0}, kBarA);
-    // 3. Kunstplätze rechts: Platz 0 mit der ersten Kunst (bereit und gewählt: kräftiges Bild), sonst leer.
-    const HeroArt* art = first_art(hero);
-    for (int i = 0; i < n; ++i) {
+    // 3. Kunstplätze rechts: gewählt und bereit das kräftige Bild, sonst bereit das blasse; während der
+    // Regeneration das graue, das sich von unten mit dem kräftigen füllt (vermutet, welches Bild wann).
+    game::fill_art_bar(hero);
+    for (int i = 0; i < game::art_slot_count(hero); ++i) {
         const RectF r = art_slot(i);
+        const bool chosen = hero.art_bar().selected == i;
+        const HeroArt* art = game::find_art(hero, hero.art_bar().ids[i]);
         const ArtImages ai = art ? art_images(art->kind, art->id) : ArtImages{};
-        if (i == 0 && ai.vivid)
-            draw_piece(ui, img, ai.vivid, r, kBarA);
-        else
-            draw_piece(ui, img, i == 0 ? 479 : 635, r, kBarA);
-        draw_piece(ui, img, i == 0 ? 103 : 102, r, kBarA);
+        if (!ai.vivid) {
+            draw_piece(ui, img, chosen ? 479 : 635, r, kBarA);
+        } else if (art->remaining <= 0.01f) {
+            draw_piece(ui, img, chosen ? ai.vivid : ai.pale, r, kBarA);
+        } else {
+            draw_piece(ui, img, ai.grey, r, kBarA);
+            const float done = art->regeneration > 0 ? 1.0f - art->remaining / art->regeneration : 0.0f;
+            const float rows = std::floor(64.0f * std::clamp(done, 0.0f, 1.0f));
+            if (rows > 0)
+                draw_piece_part(ui, img, ai.vivid, 0, 64 - rows, 64, rows, RectF{r.x, r.y + 64 - rows, 64, rows},
+                                kBarA, 0x90ffffffu);
+        }
+        draw_piece(ui, img, chosen ? 103 : 102, r, kBarA);
     }
     // 4. Waffenplätze links: Satz 1 gewählt (Hände 12 und 13), darin die Modelle der beiden Gegenstände (0x6E29E0).
     for (int i = 0; i < n; ++i) {

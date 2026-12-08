@@ -141,6 +141,8 @@ void apply_fight_pose(ActorModels& models, ActorModel& am, const game::FightPose
         kind = game::FightMotion::Hit;
     else if (fp.action == A::Dying || fp.action == A::Dead)
         kind = game::FightMotion::Death;
+    else if (fp.action == A::Art)
+        kind = fp.variant ? game::FightMotion::Slot : game::FightMotion::Attack;
     std::shared_ptr<const GrnFile> m = models.fight_motion(am, kind, fp.weapon_class, fp.variant);
     if (!m) return;
     p.motion = m;

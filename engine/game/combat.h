@@ -33,12 +33,13 @@ class ModelPak;
 namespace sacred::game {
 
 class GameSession;
+class HeroArts;
 struct Creature;
 struct View;
 
 // Bewegungen, die der Kampf von einem Modell braucht (Plätze nach motions.md "The slots of the actions").
-// Run: Laufbewegung (nur für die Fußzeitpunkte der Schritte).
-enum class FightMotion : uint8_t { Stance, Attack, Hit, Death, Run, Walk };
+// Run: Laufbewegung (nur für die Fußzeitpunkte der Schritte). Slot: ein Bewegungsplatz als Variante (Kampfkünste).
+enum class FightMotion : uint8_t { Stance, Attack, Hit, Death, Run, Walk, Slot };
 
 // Dauer und Zeitpunkte einer Bewegung: Dauer in Sekunden der Bewegung (letzte Schlüsselzeit), Trefferzeitpunkt
 // als Anteil (MOTIONS.PAK +0x66 = MotionDesc +0xA0, 0 heißt 0,5), Eigenfaktor (+0x62 = MotionDesc +0x9C),
@@ -51,6 +52,9 @@ struct MotionTiming {
     float speed = 1.0f;
     float feet[2] = {0, 0.5f};
     int variants = 1;  // Angriff: belegte Plätze ab 79 + 5c am Stück, höchstens fünf (0x546B22..0x546B5B)
+    // Alle Trefferzeitpunkte bis zum ersten ohne Wert (MotionDesc +0xA0..+0xBC), für die Attacke der Künste.
+    float points[8] = {};
+    int n_points = 0;
 };
 // Abfrage für Kreaturtyp (Items.pak-Platz des Modells), Bewegung, Waffenklasse und Variante (Tod: Platz 173,
 // 174 oder 228; Angriff: 0 bis 4 ab dem ersten Platz der Klasse). Ohne Abfrage gelten feste Vorgaben (vermutet: Angriff
@@ -59,7 +63,8 @@ using MotionLookup = std::function<MotionTiming(int32_t type, FightMotion kind, 
 
 // Was die Darstellung für eine Figur spielt.
 struct FightPose {
-    enum class Action : uint8_t { None, Stance, Attack, Hit, Dying, Dead } action = Action::None;
+    // Art: Bewegung einer Kampfkunst, variant ist ihr Platz (0 ein Angriffsschlag).
+    enum class Action : uint8_t { None, Stance, Attack, Hit, Dying, Dead, Art } action = Action::None;
     double time = 0;       // Zeit in der Bewegung (schon mit Tempo), Tod: auf das Ende gehalten
     int weapon_class = 0;  // Klasse dessen, was die Figur hält (0x546F80): Plätze 14 + c, 79 + 5c
     int variant = 0;       // Tod: Platz 173, 174 oder 228; Angriff: 0 bis 4
@@ -78,7 +83,8 @@ struct CombatEvent {
         LevelUp,     // Stufenaufstieg (amount = neue Stufe)
         Experience,  // Erfahrung für eine Tötung (amount)
         Loot,        // Gegenstand fällt (amount = Platz in drops())
-        Footstep     // Schritt des Helden
+        Footstep,    // Schritt des Helden
+        Art          // Ton einer Kampfkunst (sound), amount = Kunst
     };
     Kind kind = Kind::Hit;
     uint32_t actor = 0;   // Kreatur, 0 = Held
@@ -88,6 +94,7 @@ struct CombatEvent {
     int floor = 0;
     uint32_t profile = 0;  // Tonprofil (sndProfiles.pak), 0 ohne Ton
     int group = -1;        // Gruppe 0..7 des Profils
+    uint16_t sound = 0;    // feste Kennung in sound.pak statt eines Profils
 };
 
 // Schadenszahl über dem Kopf (fight.md "A strike's resolution", im Original gesehen): gelb, was der Held anrichtet,
@@ -189,6 +196,10 @@ class Combat {
 public:
     // Nach GameSession::character() anlegen (Ladeschritt 3).
     Combat(GameSession& s, uint32_t seed = 1);
+    ~Combat();
+    // Kampfkünste und Zauber des Helden (game/arts.h).
+    HeroArts& arts() { return *arts_; }
+    const HeroArts& arts() const { return *arts_; }
 
     void set_motion_lookup(MotionLookup f) { motions_ = std::move(f); }
 
@@ -296,6 +307,7 @@ public:
     static bool bleeds(int32_t type, int creature_class, int gib_set);
 
 private:
+    friend class HeroArts;
     Creature* creature(uint32_t id);
     const Creature* creature(uint32_t id) const;
     void index_creatures() const;
@@ -305,7 +317,8 @@ private:
     void update_hero(double dt, bool tick);
     void update_creature(Creature& c, CreatureFight& f, double dt, bool tick, bool look);
     void hero_start_strike(Creature& target);
-    void hero_land_hit(Creature& target);
+    // art: Treffer einer Kampfkunst oder eines Zaubers (spell: ohne Waffentöne), ohne Reichweitenprobe.
+    void hero_land_hit(Creature& target, const rules::StrikeContext* art = nullptr);
     void creature_start_strike(Creature& c, CreatureFight& f, bool chained);
     void creature_land_hit(Creature& c, CreatureFight& f);
     void strike_creature(Creature& c, CreatureFight& f);
@@ -348,6 +361,7 @@ private:
     MotionLookup motions_;
     std::shared_ptr<const ModelPak> model_pak_;  // nur für model_has_motion
     std::unordered_map<int32_t, int> model_of_;  // Typ -> Eintrag: die Namenssuche läuft über das ganze Archiv
+    std::unique_ptr<HeroArts> arts_;
     HeroFight hero_;
     std::unordered_map<uint32_t, CreatureFight> fights_;
     mutable std::unordered_map<uint32_t, size_t> index_;  // Kennung -> Platz in Population::creatures()
