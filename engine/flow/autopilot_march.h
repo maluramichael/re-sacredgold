@@ -2,19 +2,41 @@
 // Weg über die ganze Karte für den Routenbefehl "march" (docs/durchspielen.md): was ein Spieler auf der Karte sieht,
 // nur zum Zielen. Gelaufen wird mit Klicks und der Wegsuche der Sitzung. Er liest eigene Sektoren aus den
 // Spieldaten, damit die Planung in der Sitzung nichts lädt, und fragt dieselben Türen und Tore der Skripte ab.
+#include <cstdint>
+#include <map>
 #include <set>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "game/coords.h"
+#include "game/terrain.h"
 
 namespace sacred {
 class Vfs;
 }
 namespace sacred::game {
-class DoorQuery;
+class GameSession;
+}
+namespace sacred::interact {
+class Interaction;
 }
 
 namespace sacred::flow {
+
+// Die Türen für die Planung: wie das Spiel, nur dass eine geschlossene Tür, die der Held mit einem Klick öffnen
+// kann (Objekt mit Auslöser, nicht gesperrt), kein Hindernis ist.
+class MarchDoors final : public game::DoorQuery {
+public:
+    MarchDoors(const game::GameSession& s, const interact::Interaction& in);
+    int door_state(int cx, int cy, int floor) const override;
+    // Kennung der noch geschlossenen Tür, deren Auslöser diese Zelle hält, 0 ohne.
+    uint32_t closed_door(int cx, int cy) const;
+
+private:
+    const game::DoorQuery* base_;
+    std::map<std::pair<int, int>, uint32_t> openable_;
+};
 
 struct MarchPlan {
     std::vector<game::CellPos> cells;  // vom Nachbarn des Starts bis zur erreichten Zelle
@@ -27,5 +49,9 @@ struct MarchPlan {
 // weil der Held dort hängen blieb.
 MarchPlan plan_march(const Vfs& vfs, const game::DoorQuery* doors, const game::CellPos& start, int goal_x, int goal_y,
                      int radius, const std::set<int>& avoid);
+
+// Zellen um die Stelle für den Bericht eines Hängers, Boden und Stockwerk 1: '#' nicht begehbar, 'D' geschlossener
+// Auslöser, 'o' offener, 5 bis 8 Treppen, 9 Eingang, 0 Ausgang, 'Z' Ziel, 'H' Held.
+std::vector<std::string> march_map(game::GameSession& s, int cx, int cy);
 
 }  // namespace sacred::flow

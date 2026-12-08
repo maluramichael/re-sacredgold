@@ -2,13 +2,16 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <memory>
 #include <queue>
 
 #include "game/sector_store.h"
+#include "game/session.h"
 #include "game/terrain.h"
+#include "interact/interaction.h"
 
 namespace sacred::flow {
 namespace {
@@ -87,6 +90,27 @@ int octile(int dx, int dy) {
 
 }  // namespace
 
+MarchDoors::MarchDoors(const game::GameSession& s, const interact::Interaction& in) : base_(&in.triggers()) {
+    for (const game::WorldObject& o : s.population().objects()) {
+        if (o.gone || o.trigger.empty()) continue;
+        const interact::ScriptTrigger* t = in.triggers().find(o.trigger);
+        if (!t || t->open() || t->barred()) continue;
+        // Nur Türen (Kategorie 10) bewegt ein Klick; Truhen patchen ihre Zellen auch (game/terrain.h).
+        if (const_cast<game::GameSession&>(s).types().get(o.type).category != 10) continue;
+        for (const game::CellPos& c : t->cells) openable_[{c.x, c.y}] = o.id;
+    }
+}
+
+int MarchDoors::door_state(int cx, int cy, int floor) const {
+    const int state = base_->door_state(cx, cy, floor);
+    return state == 0 && openable_.count({cx, cy}) ? 1 : state;
+}
+
+uint32_t MarchDoors::closed_door(int cx, int cy) const {
+    const auto it = openable_.find({cx, cy});
+    return it != openable_.end() && base_->door_state(cx, cy, 0) == 0 ? it->second : 0;
+}
+
 MarchPlan plan_march(const Vfs& vfs, const game::DoorQuery* doors, const game::CellPos& start, int goal_x, int goal_y,
                      int radius, const std::set<int>& avoid) {
     MarchPlan out;
@@ -148,6 +172,32 @@ MarchPlan plan_march(const Vfs& vfs, const game::DoorQuery* doors, const game::C
     for (int32_t i = end; i != first && i >= 0; i = grid.at(i).parent) out.cells.push_back(grid.pos(i));
     std::reverse(out.cells.begin(), out.cells.end());
     out.end = grid.pos(end);
+    return out;
+}
+
+std::vector<std::string> march_map(game::GameSession& s, int cx, int cy) {
+    std::vector<std::string> out;
+    const game::Hero& h = s.game().hero();
+    const game::DoorQuery* doors = s.terrain().door_query();
+    for (int floor = 0; floor < 2; ++floor)
+        for (int y = cy - 14; y <= cy + 14; ++y) {
+            char head[16];
+            std::snprintf(head, sizeof(head), "E%d %4d ", floor, y);
+            std::string row = head;
+            for (int x = cx - 20; x <= cx + 20; ++x) {
+                const Cell* c = s.terrain().level_cell(x, y, floor);
+                const int nib = c ? c->ground & 0x0F : 0;
+                const int door = doors ? doors->door_state(x, y, floor) : -1;
+                char ch = game::Terrain::cell_walkable(c) ? '.' : '#';
+                if (nib >= 5 && nib <= 10) ch = char('0' + nib % 10);
+                if (door == 0) ch = 'D';
+                if (door == 1) ch = 'o';
+                if (x == cx && y == cy) ch = 'Z';
+                if (x == h.cell_x() && y == h.cell_y()) ch = 'H';
+                row += ch;
+            }
+            out.push_back(row);
+        }
     return out;
 }
 

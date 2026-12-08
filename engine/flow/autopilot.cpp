@@ -527,6 +527,9 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
     }
     if (cells(h.cell_x(), h.cell_y(), gx, gy) <= radius) return Step::Done;
 
+    const interact::Interaction* in = v.interaction();
+    if (!in) return Step::Busy;
+    const MarchDoors doors(*session, *in);
     // Wie weit er auf dem Weg ist: die nächste Zelle ab der bisherigen Stelle.
     size_t at = st_.along;
     int off = 1 << 30;
@@ -555,11 +558,12 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
             fail(format("march kommt bei %d,%d nicht weiter", h.cell_x(), h.cell_y()));
             return Step::Failed;
         }
-        const MarchPlan plan = plan_march(session->vfs(), session->terrain().door_query(), h.cell(), gx, gy,
-                                          (std::max)(0, radius - 1), st_.avoid);
+        const MarchPlan plan =
+            plan_march(session->vfs(), &doors, h.cell(), gx, gy, (std::max)(0, radius - 1), st_.avoid);
         say(format("march %d,%d: %zu Zellen ab %d,%d%s", gx, gy, plan.cells.size(), h.cell_x(), h.cell_y(),
                    plan.reached ? "" : format(", nur bis %d,%d", plan.end.x, plan.end.y).c_str()));
         if (plan.cells.empty() || (!plan.reached && cells(h.cell_x(), h.cell_y(), plan.end.x, plan.end.y) <= 4)) {
+            for (const std::string& row : march_map(*session, gx, gy)) say(row);
             fail(format("kein Weg nach %d,%d, nur bis %d,%d", gx, gy, plan.end.x, plan.end.y));
             return Step::Failed;
         }
@@ -567,6 +571,15 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
         st_.along = 0;
         st_.quiet = 0;
         st_.goal_x = gx, st_.goal_y = gy;
+    }
+    // Eine geschlossene Tür auf dem Weg vor ihm öffnet er mit einem Klick.
+    for (size_t i = st_.along; i < st_.way.size() && i < st_.along + 8; ++i) {
+        const uint32_t door = doors.closed_door(st_.way[i].x, st_.way[i].y);
+        if (!door || cells(h.cell_x(), h.cell_y(), st_.way[i].x, st_.way[i].y) > 7) continue;
+        say(format("march: Tür bei %d,%d öffnen", st_.way[i].x, st_.way[i].y));
+        use_click(v, door, false);
+        cooldown_ = 120;
+        return Step::Busy;
     }
     const game::CellPos& next = st_.way[(std::min)(st_.along + 12, st_.way.size() - 1)];
     walk_click(v, next.x, next.y);
