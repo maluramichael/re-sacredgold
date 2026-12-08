@@ -71,6 +71,7 @@ struct OriginalQuestState {
         int x = 0, y = 0, radius = 0;
         uint32_t title = 0;  // 0 keiner
         std::vector<uint32_t> lines;
+        int chapter = 0;  // +0x16C, 0 wie das erste (0x6B089C)
     };
     std::vector<BookEntry> book;
     bool book_valid = false;

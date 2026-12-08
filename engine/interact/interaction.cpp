@@ -474,6 +474,14 @@ bool Interaction::hook_world_record(const Record& r, const CallContext& ctx) {
             triggers_.bind(n->s, it.number(*f));
             return true;
         }
+        case 87: {  // SetQuestInfo: das letzte 0B ist das Kapitel der laufenden Quest im Questbuch (0x4A6EA0)
+            const Operand* k = nullptr;
+            for (const Operand& op : r.operands)
+                if (op.tag == 0x0B) k = &op;
+            if (!k || ctx.quest <= 0) return false;
+            journal_.set_chapter(ctx.quest, it.number(*k));
+            return true;
+        }
         case 78: {  // FillChest: nur während eine Take:-Funktion für einen Behälter läuft
             ++stats_.fill_records;
             if (!filling_) return false;
@@ -784,6 +792,7 @@ bool Interaction::pick_up(uint32_t object_id) {
     } else if (!found.quest && !is_gold_type(item.type) && !sink_->take_item(item)) {
         return false;
     }
+    if (found.quest && !is_gold_type(item.type)) journal_.add_item(int32_t(item.type), found.name);
     restore_picked(object_id);
     ++stats_.picked;
     if (!found.take.empty()) s_.interpreter().run_function(found.take);  // Take: (0x4A71F0)
@@ -814,6 +823,7 @@ void Interaction::restore_picked(uint32_t object_id) {
 void Interaction::receive(const game::GivenItem& given) {
     // Weder Rucksack noch Boden: die Exe trägt ihn nur in die Liste der Hauptquest-Gegenstände des Questbuchs ein
     // (0x4868F6, 0x5D8280). Der Name bleibt für die Bedingung 3A.
+    journal_.add_item(given.type, given.name);
     if (!given.name.empty()) held_.insert(lower(given.name));
     if (given.function.empty()) return;
     CallContext ctx;

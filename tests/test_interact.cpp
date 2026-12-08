@@ -317,6 +317,49 @@ SACRED_TEST_DATA(interact_given_item) {
     const size_t after = p.s->character().inventory().items().size();
     check(after == before && loot_on_ground(*p.in).empty() && p.s->host().stats().objects_to_hero > 0,
           fmt("Brief gegeben, aber nicht im Rucksack und nicht am Boden (%zu Stücke)", after));
+
+    // Karte 3681: er steht mit Typ und Namensschlüssel in der Liste des Questbuchs, je Typ nur einmal.
+    const std::vector<interact::QuestItem>& items = p.in->journal().items();
+    check(items.size() == 1 && items[0].type == 6100 && !items[0].key.empty(),
+          fmt("Liste der Hauptquest-Gegenstände: %zu", items.size()));
+    if (items.size() != 1) return;
+    std::printf("     Schlüssel %s: %s\n", items[0].key.c_str(), p.in->display_text(items[0].key).c_str());
+    p.s->interpreter().run_function("QIS_OnEnter22");
+    p.step(0.2);
+    check(items.size() == 1, "zweimal gegeben steht er einmal da");
+
+    const std::vector<uint8_t> saved = interact::save_game(*p.s, *p.in);
+    Play q(game_dir, 1);
+    std::string error;
+    check(interact::load_game(*q.s, *q.in, ByteView(saved.data(), saved.size()), &error), error);
+    check(q.in->journal().items().size() == 1 && q.in->journal().items()[0].type == 6100 &&
+              q.in->journal().items()[0].key == items[0].key,
+          "nach dem Laden steht er wieder da");
+
+    // Stand von früher: ohne den vierten Anhang (je Quest vier Byte Kapitel, Anzahl, Typ und Schlüssel).
+    game::SaveSection old = interact::save_interaction(*p.in);
+    old.data.resize(old.data.size() - (4 * p.in->journal().all().size() + 4 + 4 + 4 + items[0].key.size()));
+    const std::vector<uint8_t> older = game::save_session(*p.s, {old});
+    check(interact::load_game(*q.s, *q.in, ByteView(older.data(), older.size()), &error), error);
+    check(q.in->journal().items().empty() && q.in->journal().all().size() == p.in->journal().all().size(),
+          "ein älterer Stand lädt, die Liste ist leer");
+}
+
+// Kapitel (SetQuestInfo) und Liste: ein neuer Eintrag übernimmt das Kapitel der neuesten Hauptquest.
+SACRED_TEST(interact_quest_chapter) {
+    interact::QuestJournal j;
+    j.event(1, script::QuestEvent::Entered);
+    j.set_chapter(1, 2);
+    j.event(500, script::QuestEvent::Entered);
+    j.event(2, script::QuestEvent::Entered);
+    j.set_chapter(2, 3);
+    j.event(501, script::QuestEvent::Entered);
+    check(j.find(500)->chapter == 2 && j.find(501)->chapter == 3, "Kapitel der neuesten Hauptquest");
+    j.add_item(6100, "res:1");
+    j.add_item(6100, "res:2");
+    j.add_item(6101, "");
+    j.add_item(6102, "res:3");
+    check(j.items().size() == 3 && j.items()[0].key == "res:1", "je Typ der erste Eintrag");
 }
 
 // Karte 3607: was ein Skript mit CreateObj in die Welt legt, lässt sich aufheben. Die Rune nach Quest 44 trägt ihren

@@ -137,6 +137,7 @@ void apply_book(game::GameSession& s, Interaction& in, const OriginalQuestState&
         r.goal.x = e.x;
         r.goal.y = e.y;
         r.goal.radius = e.radius;
+        r.chapter = e.chapter;
         accepted.push_back(std::move(r));
     }
     in.restore_journal(accepted);

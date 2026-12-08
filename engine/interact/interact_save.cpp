@@ -22,6 +22,7 @@ struct InteractionSaver {
         std::map<int32_t, std::string> region_dialogs;
         std::set<int32_t> teleporters;
         std::vector<QuestRecord> quests;
+        std::vector<QuestItem> quest_items;
         int next_order = 0;
         std::vector<ScriptTrigger> triggers;
         std::vector<std::pair<uint64_t, uint32_t>> trigger_cells;
@@ -154,6 +155,13 @@ void InteractionSaver::write(game::SaveWriter& w, const Interaction& in) {
     }
     w.count(in.held_.size());
     for (const std::string& k : in.held_) w.str(k);
+    // Vierter Anhang (Karte 3681): Kapitel je Quest in der Reihenfolge von oben, dann die Hauptquest-Gegenstände.
+    for (const QuestRecord& q : in.journal_.quests_) w.i32(q.chapter);
+    w.count(in.journal_.items_.size());
+    for (const QuestItem& i : in.journal_.items_) {
+        w.i32(i.type);
+        w.str(i.key);
+    }
 }
 
 InteractionSaver::Stage InteractionSaver::read(game::SaveReader& r) {
@@ -277,6 +285,14 @@ InteractionSaver::Stage InteractionSaver::read(game::SaveReader& r) {
         const size_t n = r.count(4);
         for (size_t i = 0; i < n; ++i) st.held.insert(r.str());
     }
+    if (r.remaining()) {
+        for (QuestRecord& q : st.quests) q.chapter = r.i32();
+        st.quest_items.resize(r.count(8));
+        for (QuestItem& i : st.quest_items) {
+            i.type = r.i32();
+            i.key = r.str();
+        }
+    }
     return st;
 }
 
@@ -304,6 +320,7 @@ void InteractionSaver::apply(Interaction& in, Stage st) {
     in.last_gold_ = st.last_gold;
 
     in.journal_.quests_ = std::move(st.quests);
+    in.journal_.items_ = std::move(st.quest_items);
     in.journal_.next_order_ = st.next_order;
 
     TriggerSet& t = in.triggers_;

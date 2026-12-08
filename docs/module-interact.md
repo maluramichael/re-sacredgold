@@ -65,7 +65,17 @@ Herkunft: OpenSacred `docs/re/items.md` "On the ground" und `containers.md` "The
 
 `CreateObj` mit der Marke 61 oder 62, ohne 8E und mit Typ legt kein Objekt an (Karten 3602, 3614, 3689). Der Zweig (`0x4866D0`) sendet ein `cEvent_engine` der Art 6 (`0x486849` bis `0x4868B4`), trägt Typ und Namensschlüssel in die Liste der Hauptquest-Gegenstände ein (`0x4868F6`, `cInventoryEntry::addMainQuestItem` `0x5D8280`), führt die Funktion 41 aus (`0x48691E`, `0x46BA90`) und endet bei `0x486932`. Eine Stelle im Rucksack sucht er nicht, und er prüft keinen Ort. Der Gegenstand steht damit nur im Questbuch (Kapitel der Hauptquest-Gegenstände), etwa Romatas Brief an Treville (Typ 6100, `QIS_OnEnter22`). Läuft der Datensatz in der Funktion 41 selbst (`0x48680B`), entsteht stattdessen das Objekt in der Welt.
 
-Die Engine macht es so (`Interaction::receive`): kein Gegenstand, der Name bleibt für die Bedingung 3A, die Funktion läuft im nächsten Schritt statt mitten im gebenden Skript (eigene Festlegung). Das Questbuch gibt es noch nicht, der Gegenstand ist deshalb nirgends zu sehen; mit ihm muss die Liste aus Typ und Schlüssel dazukommen und in den Spielstand. Offen: aufgehobene Quest-Gegenstände aus der Welt gehen im Original ebenfalls nur in diese Liste (vermutet nach `0x558080`, noch nicht selbst gelesen), hier noch in den Rucksack. Tests `interact_given_item`, `interact_given_function`.
+Die Engine macht es so (`Interaction::receive`): kein Gegenstand, Typ und Name gehen in die Liste des Questbuchs, der Name bleibt außerdem für die Bedingung 3A, die Funktion läuft im nächsten Schritt statt mitten im gebenden Skript (eigene Festlegung). Tests `interact_given_item`, `interact_given_function`.
+
+#### Liste der Hauptquest-Gegenstände
+
+Selbst an der Exe gelesen (08.12.2026, Karte 3681):
+
+- `0x5D8280` nimmt Typ und Schlüssel und hängt das Paar an die Liste, wenn kein Eintrag denselben Typ hat und keiner den Schlüssel 0 trägt (`0x5D8402` bis `0x5D840F`, `ebx` ist seit `0x5D82A4` null). Sonst schreibt es nur eine Zeile ins Log.
+- Der Schlüssel eines `CreateObj` ist die Zahl, die der Parser aus dem Namen 01 macht (`0x485ED8`; bei `res:` die Textnummer, `0x472D83`); ohne sie entsteht eine vorläufige Ressource (`0x465070`), und 0 oder -1 wird 0 (`0x4868DB`).
+- Auch das Aufheben trägt ein (`0x558267`), wenn das Bit `0x4000` des Objekts frei ist und `0x4AAAE0` den Typ als Questgegenstand erkennt (`0x558170`), mit dem Namensschlüssel des Objekts oder seines Typs (`0x44A1C0`).
+
+Die Engine (`QuestJournal::add_item`) merkt Typ und den Namen 01 als Textschlüssel, je Typ einmal. Die Sperre durch den Schlüssel 0 baut sie nicht nach (eigene Festlegung). Beim Aufheben trägt sie die Gegenstände mit 8E ein; dass `0x4AAAE0` dieselben meint, ist vermutet. Im eigenen Spielstand steht die Liste im vierten Anhang des Abschnitts `INTR` (Kapitel je Quest, Anzahl, je Eintrag Typ und Schlüssel); ältere Stände laden mit leerer Liste. Aus Ständen des Originals wird die Liste nicht gelesen. Tests `interact_given_item`, `interact_quest_chapter`.
 
 Offen: ein Datensatz nennt seine Stelle nur mit der Marke 3C (`fillchest_chestQJ_03`), die die Engine nicht liest.
 
@@ -73,7 +83,7 @@ Offen: ein Datensatz nennt seine Stelle nur mit der Marke 3C (`fillchest_chestQJ
 
 Karte 3607. Ein `CreateObj` ohne 61 und 62 oder mit 8E, dessen Typ ein Gegenstand ist (Kategorie in `Items.pak`), liegt als Bodengegenstand (`Interaction::adopt_item`); Wegweiser mit Bit 22 im ersten Wort des Typs hebt niemand auf (übernommen, `0x43F650`). Er behält den Namen (01) und die Funktion 41, die beim Aufheben läuft (übernommen, `0x558080`, `Take:`). Mit 8E ist er ein Questgegenstand und geht nicht in den Rucksack. Die Bedingung 3A (`hero`, Name) gilt, sobald ein Gegenstand dieses Namens aufgehoben oder erhalten wurde, bis ein `DelNPC` den Namen nimmt. Beleg an den Daten: die Rune `res:17531` nach Quest 44 trägt weder 8E noch 61 und öffnet mit `TeleporterRune43` und 3A die Tore zwischen Lager und Festung. Ein Goldhaufen (5132 bis 5135) bringt beim Aufheben den Preis seines Datensatzes, in den Spieldaten 600 (Wertfunktion der Exe ab `0x5D3BDF`, die nur bei Preis 0 würfelt). Tests `interact_script_item`, `interact_script_gold`. Ältere Spielstände bekommen ihre schon gelegten Gegenstände beim Laden als liegend.
 
-Offen: die Liste der Questgegenstände im Questbuch (`0x5D8280`) und ihr Fehler mit dem Schlüssel 0; ein weggelegter oder verkaufter Gegenstand zählt für 3A weiter, und `DelNPC` nimmt ihn nicht aus dem Rucksack; die Funktion 83 (`Use:`) läuft nicht; die Sammelzählung `SetOnCollect` fehlt. Beim Laden eines Stands des Originals geht ein dort schon aufgehobener Skriptgegenstand auch in der Sitzung (`module-savegame.md` "Die Welt").
+Offen: ein weggelegter oder verkaufter Gegenstand zählt für 3A weiter, und `DelNPC` nimmt ihn nicht aus dem Rucksack; die Funktion 83 (`Use:`) läuft nicht; die Sammelzählung `SetOnCollect` fehlt. Beim Laden eines Stands des Originals geht ein dort schon aufgehobener Skriptgegenstand auch in der Sitzung (`module-savegame.md` "Die Welt").
 
 ## Dialoge
 
@@ -136,11 +146,13 @@ Offen: was die Exe bei einem Klick auf das Tor selbst tut und ob ihr Fenster die
 
 ## Quests
 
-`QuestJournal` (belegt `interact_dialog`): QuestBook (53) Art 0 Titel, Art 1 Zeile; Questereignisse des Interpreters (betreten, erledigt, verloren, zurückgenommen); QuestKompassPos (63) und QuestKompassObj (64) als Ziel der laufenden Quest. `accepted()` liefert die betretenen Quests in der Reihenfolge ihres Betretens: Waldelfe nach dem ersten Gespräch Quest 1 (erledigt, Titel und vier Zeilen, Kompass auf den Dunkelelfen) und Quest 10 (offen). Das Questbuch-Fenster baut das Paket hud.
+`QuestJournal` (belegt `interact_dialog`): QuestBook (53) Art 0 Titel, Art 1 Zeile; Questereignisse des Interpreters (betreten, erledigt, verloren, zurückgenommen); QuestKompassPos (63) und QuestKompassObj (64) als Ziel der laufenden Quest. `accepted()` liefert die betretenen Quests in der Reihenfolge ihres Betretens: Waldelfe nach dem ersten Gespräch Quest 1 (erledigt, Titel und vier Zeilen, Kompass auf den Dunkelelfen) und Quest 10 (offen). Das Questbuch-Fenster steht im Paket hud (`module-hud.md` "Questbuch").
+
+Kapitel (selbst gelesen): `SetQuestInfo` (87, `0x4A6EA0`) schreibt sein letztes 0B in `+0x16C` des Eintrags der laufenden Quest (`0x4A6F83`); der Aufbau des Buchs legt Kapitel c + 1 ins Kapitel c und 0 ins erste (`0x6B089C` bis `0x6B08BE`). Dass ein neuer Eintrag das Kapitel der neuesten Hauptquest bekommt (`0x46C160`), ist aus OpenSacred `docs/re/netscript.md` übernommen. Aus Ständen des Originals kommt das Kapitel mit.
 
 ## Umgesetzte Skriptbefehle (ergänzt die Tabelle in docs/module-flow.md)
 
-Belegt (`progress_script_host`, Seraphim-Sitzung mit angehängtem `Interaction`): 43 von 113 Befehlsarten mit Wirkung, 1.534.114 von 2.203.278 Datensätzen (70 %, vorher 33 Arten und 58 %).
+Belegt (`progress_script_host`, Seraphim-Sitzung mit angehängtem `Interaction`): 44 von 113 Befehlsarten mit Wirkung, 1.535.092 von 2.203.278 Datensätzen (70 %, vorher 33 Arten und 58 %).
 
 | Typ | Befehl | Umsetzung | Herkunft |
 |---|---|---|---|
@@ -152,6 +164,7 @@ Belegt (`progress_script_host`, Seraphim-Sitzung mit angehängtem `Interaction`)
 | 46 | `Teleport` | ohne Namen der Held | übernommen, belegt (Höhle) |
 | 48, 49, 50 | `CreateTrigger`, `SetTriggerState`, `TriggerPatch` | Auslöser und Türzellen, Gebäudezustand | übernommen, belegt (Tür) |
 | 53 | `QuestBook` | Questzustand | belegt |
+| 87 | `SetQuestInfo` | Kapitel der laufenden Quest im Questbuch | selbst gelesen |
 | 60 | `SetButton` | Knöpfe | übernommen, belegt |
 | 63, 64 | `QuestKompassPos`, `QuestKompassObj` | Questziel | übernommen, belegt |
 | 71 | `NPC_TalkTo` | Dialog, mit HERO spricht der Held hin | übernommen |

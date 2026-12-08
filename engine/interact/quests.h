@@ -1,7 +1,8 @@
 #pragma once
-// Questzustand für das spätere Questbuch (Paket interact, docs/module-interact.md): angenommene Quests in der
-// Reihenfolge ihres Betretens, Titel und Logbuchzeilen (QuestBook 53), Ende (erledigt oder verloren) und das
-// Ziel des Questkompasses (QuestKompassPos 63, QuestKompassObj 64). Ohne Windows-Header, ohne Fenster.
+// Questzustand für das Questbuch (Paket interact, docs/module-interact.md): angenommene Quests in der
+// Reihenfolge ihres Betretens, Titel und Logbuchzeilen (QuestBook 53), Kapitel (SetQuestInfo 87), Ende (erledigt
+// oder verloren), das Ziel des Questkompasses (QuestKompassPos 63, QuestKompassObj 64) und die Liste der
+// Hauptquest-Gegenstände. Ohne Windows-Header, ohne Fenster (das Fenster: engine/hud/quest_book.h).
 //
 // Herkunft: Questflags und Abschnitte führt der Interpreter (engine/script, OpenSacred docs/re/netscript.md
 // "Quests"); QuestBook mit 0B Quest, 0B Art (0 Titel, 1 Zeile), 01 Textschlüssel (openheilig, docs/module-
@@ -33,7 +34,18 @@ struct QuestRecord {
     std::string title_key;               // QuestBook Art 0
     std::vector<std::string> line_keys;  // QuestBook Art 1 in Reihenfolge
     QuestGoal goal;
+    int chapter = 0;  // Kapitel des Buchs 1 bis 7, 0 wie 1 (SetQuestInfo, 0x4A6F83)
     bool entered() const { return order >= 0; }
+    // Hauptquest: Nummer unter 100, wie die Kompassnadel sie sucht. Die Exe unterscheidet nach der Art ihres
+    // Eintrags (+0 gleich 3, 0x6B090F); wer die setzt, ist nicht gelesen.
+    bool main_quest() const { return id > 0 && id < 100; }
+};
+
+// Eintrag der Liste der Hauptquest-Gegenstände (cInventoryEntry, 0x5D8280): Typ und Namensschlüssel (01 des
+// Datensatzes, wie ein Textschlüssel aufgelöst), leer ohne.
+struct QuestItem {
+    int32_t type = 0;
+    std::string key;
 };
 
 class QuestJournal {
@@ -42,6 +54,10 @@ public:
     void event(int32_t quest, script::QuestEvent ev);
     void compass_cell(int32_t quest, int x, int y, int radius);
     void compass_object(int32_t quest, const std::string& name);
+    void set_chapter(int32_t quest, int chapter);
+    // Je Typ nur der erste Eintrag (0x5D8402).
+    void add_item(int32_t type, const std::string& key);
+    const std::vector<QuestItem>& items() const { return items_; }
     // Spielstand des Originals: genau diese Quests sind angenommen, in dieser Reihenfolge, mit Zustand, Titel, Zeilen
     // und Ziel (order wird neu vergeben). Nur eingerichtete Quests der Sitzung bleiben daneben stehen.
     void restore_accepted(const std::vector<QuestRecord>& accepted);
@@ -57,6 +73,7 @@ private:
     friend struct InteractionSaver;
     QuestRecord& get(int32_t quest);
     std::vector<QuestRecord> quests_;
+    std::vector<QuestItem> items_;
     int next_order_ = 0;
 };
 

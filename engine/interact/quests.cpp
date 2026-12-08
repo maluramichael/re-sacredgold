@@ -28,7 +28,15 @@ void QuestJournal::event(int32_t quest, script::QuestEvent ev) {
     QuestRecord& q = get(quest);
     switch (ev) {
         case script::QuestEvent::Entered:
-            if (q.order < 0) q.order = next_order_++;
+            if (q.order < 0) {
+                // Ein neuer Eintrag übernimmt das Kapitel der neuesten Hauptquest (0x46C160, übernommen).
+                if (q.chapter == 0) {
+                    int newest = -1;
+                    for (const QuestRecord& m : quests_)
+                        if (m.main_quest() && m.order > newest) newest = m.order, q.chapter = m.chapter;
+                }
+                q.order = next_order_++;
+            }
             q.state = QuestState::Open;
             break;
         case script::QuestEvent::Finished:
@@ -42,8 +50,19 @@ void QuestJournal::event(int32_t quest, script::QuestEvent ev) {
             q.order = -1;
             q.state = QuestState::Open;
             q.line_keys.clear();
+            q.chapter = 0;
             break;
     }
+}
+
+void QuestJournal::set_chapter(int32_t quest, int chapter) {
+    if (quest > 0) get(quest).chapter = chapter;
+}
+
+void QuestJournal::add_item(int32_t type, const std::string& key) {
+    for (const QuestItem& i : items_)
+        if (i.type == type) return;
+    items_.push_back(QuestItem{type, key});
 }
 
 void QuestJournal::compass_cell(int32_t quest, int x, int y, int radius) {
