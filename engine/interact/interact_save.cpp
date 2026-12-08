@@ -24,6 +24,7 @@ struct InteractionSaver {
         std::vector<QuestRecord> quests;
         std::vector<QuestItem> quest_items;
         int next_order = 0;
+        int32_t active_main = 0;
         std::vector<ScriptTrigger> triggers;
         std::vector<std::pair<uint64_t, uint32_t>> trigger_cells;
         std::map<int, std::vector<TriggerBox>> boxes;
@@ -162,6 +163,8 @@ void InteractionSaver::write(game::SaveWriter& w, const Interaction& in) {
         w.i32(i.type);
         w.str(i.key);
     }
+    // Fünfter Anhang (Karte 3705): die aktive Hauptquest (ActivateQuest).
+    w.i32(in.journal_.active_main_);
 }
 
 InteractionSaver::Stage InteractionSaver::read(game::SaveReader& r) {
@@ -293,6 +296,7 @@ InteractionSaver::Stage InteractionSaver::read(game::SaveReader& r) {
             i.key = r.str();
         }
     }
+    if (r.remaining()) st.active_main = r.i32();
     return st;
 }
 
@@ -322,6 +326,7 @@ void InteractionSaver::apply(Interaction& in, Stage st) {
     in.journal_.quests_ = std::move(st.quests);
     in.journal_.items_ = std::move(st.quest_items);
     in.journal_.next_order_ = st.next_order;
+    in.journal_.active_main_ = st.active_main;
 
     TriggerSet& t = in.triggers_;
     t.triggers_ = std::move(st.triggers);

@@ -55,6 +55,10 @@ public:
     void compass_cell(int32_t quest, int x, int y, int radius);
     void compass_object(int32_t quest, const std::string& name);
     void set_chapter(int32_t quest, int chapter);
+    // Aktive Hauptquest, der die Kompassnadel folgt (Skriptmanager +0x3A4): beim Betreten die neue (0x46C316), mit
+    // ActivateQuest eine schon angenommene (0x48D930). false, wenn die Quest nicht im Buch steht. 0: die neueste.
+    bool activate(int32_t quest);
+    int32_t active_main() const { return active_main_; }
     // Je Typ nur der erste Eintrag (0x5D8402).
     void add_item(int32_t type, const std::string& key);
     const std::vector<QuestItem>& items() const { return items_; }
@@ -75,6 +79,7 @@ private:
     std::vector<QuestRecord> quests_;
     std::vector<QuestItem> items_;
     int next_order_ = 0;
+    int32_t active_main_ = 0;
 };
 
 }  // namespace sacred::interact

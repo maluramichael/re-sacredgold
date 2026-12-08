@@ -166,6 +166,7 @@ void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
     c.clip_phase = double(random() % 1000) / 100.0;
     // Bei geladenem Sektor gleich, damit ein folgender Befehl (NPC_Goto) das Stockwerk schon sieht; sonst holt es
     // die KI nach, wenn der Sektor da ist.
+    if (s.record) note_keep_type(*s.record, pop_.next_id());
     brain_.settle(pop_.add_creature(std::move(c)));
     ++stats_.npcs;
 }
@@ -474,7 +475,7 @@ void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
             break;
         }
         case 51:
-            fill_sector(r);
+            fill_replaced(r);
             break;
         case 115:
             make_group(r);

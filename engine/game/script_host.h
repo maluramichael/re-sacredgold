@@ -23,6 +23,7 @@
 #include "game/script_hooks.h"
 #include "game/script_items.h"
 #include "game/script_scene.h"
+#include "game/script_world.h"
 #include "script/interpreter.h"
 
 namespace sacred::game {
@@ -205,8 +206,17 @@ public:
     bool count_collect(int32_t item, std::string& function);
     const ScriptDrop* drop_of(int32_t creature_type) const;
     std::vector<CountNotice> take_count_notices();
+    // Pools und Regionen (script_world.h), eigener Spielstandabschnitt neben HostSnapshot.
+    const ScriptWorld& script_world() const { return world_; }
+    void restore_script_world(ScriptWorld w) { world_ = std::move(w); }
 
 private:
+    ScriptWorld world_;
+    void note_keep_type(const script::Record& r, uint32_t id);
+    bool replace_spawn(const script::Record& r);
+    void fill_replaced(const script::Record& r);
+    bool fill_region(const script::Record& r);
+    bool region_change(const script::Record& r);
     // Weitere Befehlsgruppen, je eine Datei (script_ops_*.cpp). true: mit Wirkung umgesetzt.
     bool ops_pools(const script::Record& r, const script::CallContext& ctx);   // Pools, Regionen, Quests
     bool ops_actors(const script::Record& r, const script::CallContext& ctx);  // Verhalten, Animation, Ton, Szene

@@ -186,6 +186,15 @@ public:
     const std::vector<DefPosEntry>& defpos() const { return defpos_; }
     const DefPosEntry* find_defpos(const std::string& name) const;
     const std::vector<std::vector<uint8_t>>& dialogs() const { return dialogs_; }
+    // Pools (AddPoolPos 108, AddPoolRgn 112; pools.cpp): im Original Einträge der Art 2 (Ort) und 3 (Fläche) in
+    // derselben Liste wie DefPos. Spielstand: eigener Abschnitt (game/script_world.h), nicht Teil von StateSnapshot.
+    struct PoolEntry {
+        int32_t kind = 2;
+        std::string name;
+        int32_t v[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
+    };
+    const std::vector<PoolEntry>& pools() const { return pools_; }
+    void set_pools(std::vector<PoolEntry> p) { pools_ = std::move(p); }
     bool function_done(int index) const;
 
     // Spielstand (game/savegame.h): Variablen, Questflags, erledigte Funktionen, DefPos- und Dialogtabelle. Das
@@ -231,6 +240,10 @@ private:
     void op_inc_dec_var(const Record& r, bool dec);
     void op_rnd_var(const Record& r);
     void op_defpos(const Record& r);
+    // Poolbefehle 108, 109, 112, 113, 133 (pools.cpp); true, wenn der Datensatz etwas geändert hat.
+    bool op_pool(const Record& r);
+    // DefPos-Eintrag dieses Namens mit zwei Nullen, neu oder geleert (Ziel eines Pools).
+    DefPosEntry& pool_target(const std::string& name);
     void op_end_quests(const Record& r, bool lost, const CallContext& ctx);
     void op_create_npc(const Record& r, const CallContext& ctx);
     void op_create_obj(const Record& r, const CallContext& ctx);
@@ -249,6 +262,7 @@ private:
     std::unordered_map<int32_t, int> quest_by_id_;
     std::vector<uint8_t> done_;  // je Funktion: erledigt (+0x50)
     std::vector<DefPosEntry> defpos_;
+    std::vector<PoolEntry> pools_;
     std::vector<std::vector<uint8_t>> dialogs_;  // 80-Byte-Einträge, Index 0 doppelt (OpenSacred "Quests")
     InterpreterStats stats_;
     uint64_t step_limit_ = 2000000;

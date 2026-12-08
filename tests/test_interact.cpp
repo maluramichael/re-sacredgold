@@ -336,9 +336,10 @@ SACRED_TEST_DATA(interact_given_item) {
               q.in->journal().items()[0].key == items[0].key,
           "nach dem Laden steht er wieder da");
 
-    // Stand von früher: ohne den vierten Anhang (je Quest vier Byte Kapitel, Anzahl, Typ und Schlüssel).
+    // Stand von früher: ohne den vierten (je Quest vier Byte Kapitel, Anzahl, Typ und Schlüssel) und den fünften Anhang
+    // (aktive Hauptquest).
     game::SaveSection old = interact::save_interaction(*p.in);
-    old.data.resize(old.data.size() - (4 * p.in->journal().all().size() + 4 + 4 + 4 + items[0].key.size()));
+    old.data.resize(old.data.size() - (4 * p.in->journal().all().size() + 4 + 4 + 4 + items[0].key.size() + 4));
     const std::vector<uint8_t> older = game::save_session(*p.s, {old});
     check(interact::load_game(*q.s, *q.in, ByteView(older.data(), older.size()), &error), error);
     check(q.in->journal().items().empty() && q.in->journal().all().size() == p.in->journal().all().size(),

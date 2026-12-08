@@ -567,6 +567,10 @@ bool Interaction::hook_world_record(const Record& r, const CallContext& ctx) {
             journal_.compass_object(ctx.quest, it.expand(n->s));
             return true;
         }
+        case 117: {  // ActivateQuest (0x48D930): das letzte 0B
+            const Operand* n = r.find_last(0x0B);
+            return n && journal_.activate(it.number(*n));
+        }
         case 130:  // Teleporter: Kennungen freischalten, Auswahlfenster öffnen (portals.cpp)
             return teleporter_record(r);
         default:
@@ -1104,9 +1108,10 @@ void Interaction::update(double dt) {
 }
 
 bool Interaction::compass_target(double& ux, double& uy) const {
-    const QuestRecord* main = nullptr;
-    for (const QuestRecord* q : journal_.accepted())
-        if (q->id > 0 && q->id < 100) main = q;
+    const QuestRecord* main = journal_.find(journal_.active_main());
+    if (!main)  // Stände ohne aktive Quest: die neueste
+        for (const QuestRecord* q : journal_.accepted())
+            if (q->main_quest()) main = q;
     if (!main || main->state != QuestState::Open) return false;
     if (main->goal.cell) {
         ux = game::cell_center_units(main->goal.x);

@@ -554,6 +554,27 @@ Interpreter::Step Interpreter::step(Frame& f, const Record& r) {
         case 23:
             op_defpos(r);
             return Step::Continue;
+        case 35: {  // FillRegion: benannte Ecken kennt nur der Interpreter, der Host bekommt Zellen
+            Record cells = r;
+            for (Operand& o : cells.operands) {
+                if ((o.tag != 0x0C && o.tag != 0x0D) || !o.named) continue;
+                const ScriptPosition p = position(o);
+                if (!p.valid) continue;
+                o.named = false;
+                o.count = 3;
+                o.v[0] = p.x, o.v[1] = p.y, o.v[2] = p.layer;
+            }
+            ++stats_.host_records;
+            host_.world_record(cells, ctx);
+            return Step::Continue;
+        }
+        case 108:
+        case 109:
+        case 112:
+        case 113:
+        case 133:
+            if (op_pool(r)) host_.typed_done(r.op);
+            return Step::Continue;
         case kOpDialogEntry: {
             std::vector<uint8_t> e(r.body.begin(), r.body.end());
             if (dialogs_.empty()) dialogs_.push_back(e);

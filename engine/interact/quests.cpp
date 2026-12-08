@@ -36,6 +36,7 @@ void QuestJournal::event(int32_t quest, script::QuestEvent ev) {
                         if (m.main_quest() && m.order > newest) newest = m.order, q.chapter = m.chapter;
                 }
                 q.order = next_order_++;
+                if (q.main_quest()) active_main_ = quest;
             }
             q.state = QuestState::Open;
             break;
@@ -51,8 +52,16 @@ void QuestJournal::event(int32_t quest, script::QuestEvent ev) {
             q.state = QuestState::Open;
             q.line_keys.clear();
             q.chapter = 0;
+            if (active_main_ == quest) active_main_ = 0;
             break;
     }
+}
+
+bool QuestJournal::activate(int32_t quest) {
+    const QuestRecord* q = find(quest);
+    if (!q || !q->entered() || !q->main_quest()) return false;
+    active_main_ = quest;
+    return true;
 }
 
 void QuestJournal::set_chapter(int32_t quest, int chapter) {
@@ -85,6 +94,7 @@ void QuestJournal::compass_object(int32_t quest, const std::string& name) {
 void QuestJournal::restore_accepted(const std::vector<QuestRecord>& accepted) {
     for (QuestRecord& q : quests_) q.order = -1;
     next_order_ = 0;
+    active_main_ = 0;
     for (const QuestRecord& from : accepted) {
         if (from.id <= 0) continue;
         QuestRecord& q = get(from.id);

@@ -460,6 +460,53 @@ Aus OpenSacred `docs/re/netscript.md` ("The anim mode and the creatures' queues"
 - Nicht gehört und nicht im Fenster gesehen: Zeilen, Balken, Kamera, Clips.
 - `progress_script_host` führt nur den Baum der Seraphim aus; dort hat kein `SetFocus`, `Wait` oder `ActObj` ein vorhandenes Ziel, die drei Typen stehen darum weiter als fehlend in der Liste.
 
+## Pools
+
+Karte 3705, an der GOG-Exe gelesen (capstone). Umsetzung `engine/script/pools.cpp`.
+
+### Belegt
+
+- `AddPoolPos` (108, `0x4790C0`) und `AddPoolRgn` (112, `0x47B480`) hängen Einträge zu 100 Byte an die DefPos-Liste des Skriptmanagers (`+0x334`): Art 2 oder 3 bei `+0`, Name bei `+4`, bis zu vier oder acht Zahlen ab `+0x44`. Ohne Namen oder ohne die ersten zwei (Ort) oder sechs (Fläche) Zahlen entsteht nichts; -1 gilt als fehlend.
+- `GetPoolPos` (109, `0x4793D0`): nur mit Namen werden alle Orte des Pools gelöscht. Mit Ziel wird die DefPos des Ziels angelegt oder genullt, ein Ort gewürfelt (nur bei mehr als einem), hineinkopiert und aus dem Pool genommen; die Variable `PoolEmpty` wird 1, wenn keiner da war, sonst 0. Heißt das Ziel `PoolEmpty`, wird nur die Variable auf 0 gesetzt (`0x479839`).
+- `GetPoolRgn` (113, `0x47B770`): wie 109 für Flächen, mit bis zu drei Zielen (erste Ecke, zweite Ecke, Punkt mit drittem Wert).
+- `GetPoolPosition` (133, `0x47A0C0`): Pools, deren Name den ersten Namen enthält, die Zahl danach ist die Richtung. Mit `04` (kleinste, größte Richtung) würfelt jedes `92` eine noch nicht gezogene Richtung und schreibt sie in seine erste Variable, sonst nennt diese die Richtung; der Ort kommt unter den zweiten Namen. Die Pools bleiben. `PoolEmpty` wird 1, wenn nichts mehr da war.
+- `ConstructVar` (`0x460720`) streicht auch jedes `+`, dem kein `VAR(` folgt; die Poolbefehle tun das, `Interpreter::expand` sonst nicht.
+- In 2.28 lebt davon: das Startskript füllt die Pools `Versteck_<Gebiet>`, die Funktion `SetzeVersteck` zieht daraus `MaxVerstecke_r<n>` Stellen (kein Skript ruft sie nach Namen, vermutlich tut es `MachVersteck` 140). Alle übrigen Pools gehören zu den dynamischen Quests, die nie laufen.
+
+### Eigene Festlegungen und Offen
+
+- Die Pools stehen in einer eigenen Liste neben den DefPos (Spielstand `SWLD`).
+- Ist bei 133 die verlangte Richtung leer, meldet die Engine `PoolEmpty`; das Original würfelt dort endlos.
+- Die Bedingung `47` ("PoolEmpty") und `48` mit `LOC_RG`-Namen sind nicht umgesetzt. `SetzeVersteck` fragt dagegen mit `4A` die Variable `PoolEmpty` ab, das geht.
+
+## Regionen und Questauswahl
+
+Karte 3705. Umsetzung `engine/game/script_ops_pools.cpp`; "Gebiet" ist das Sektorbyte `+0x2C0` der `sectors.keyx`.
+
+### Belegt
+
+- `RegionChange` (116, `0x4ABB60`, `0x4ABFE0`, OpenSacred `netscript.md`): Paare `02` (alt, neu), Gebiet aus der Zeichenkette `69`. Alles im Gebiet nimmt den neuen Typ, Kreaturen auch Flagwort (außer `0x2000`), Seite (`08`, `0E`) und die getauschte Ausrüstung. Händler und Kreaturen mit `CreateNPC` `6B` über 0 bleiben. Solche Kreaturen mit einem ersetzten Typ gibt es in den Daten (`CreateNPC` mit `6B` 1), der Host merkt sie sich.
+- `ReplaceSpawn` (96, `0x4A79D0`, Leser `0x47CF39`): zwei `02` ohne `19` sind ein Paar. Die Einträge wirken auf Füllungen eines `Enter` im Gebiet; ein geänderter Lauf bekommt Seite und Flagwort des Eintrags.
+- `FillRegion` (35) teilt Fall und Funktion mit `FillSector` (`0x47C610`), Gebiet ist das Rechteck `0C`/`0D`.
+- `SetRG` (37, `0x48F330`, dieselbe Funktion ohne Eintragen: `UnsetRG` 38) legt ein Rechteck mit Namen ab (`0x462CA0`, Skriptmanager `+0x348`). Jeder Datensatz der Fassung nennt `RES:1` (Acker); gelesen wird das nur von einem toten Zweig der KI (OpenSacred `ai.md`).
+- `RegionFrei` (124, `0x475C70`): setzt Byte `+2` des Eintrags der Gebietstabelle (`0x61D450`, 256 zu 24 Byte) auf 100 (`0x61D540`) und meldet `REGIONPACIFIED` an den Ton.
+- `ActivateQuest` (117, `0x48D930`): macht eine Quest, die schon im Logbuch steht, zur aktiven (Hauptquests `+0x3A4`, andere `+0x3A8` je Spieler). Das Betreten einer Quest setzt denselben Platz (`0x46C316`, `0x46C34F`); die Kompassnadel liest `+0x3A4` (`0x4A5A2F`).
+- Die Tabelle Gebiet nach Region liegt bei `0x95CBFC` (ein Byte je Gebiet, Leser `0x602250`): ab Gebiet 0 `0 1 2 3 4 7 10 9 8 111 6 5 0 25 26 24 24 24 24 0 15 12 13 0 110`.
+
+### Ohne Wirkung
+
+- `CheckForQuestPool` (25, `0x490A30`): sucht eine Vorlage in `0xAAC738`; alle `QuestPoolCode.bin` sind leer.
+- `GetClientVars` (119, `0x490500`): liest nur für Kreaturen einer dynamischen Quest (`+0x94` nicht -1), die es nicht gibt.
+- `RejectQuest` (126, `0x47603D`, `0x696060`): nur ein Spruch des Helden (`SOUND_FX_REJECTNQ<KLASSE>01` bis `11`). Offen, bis Töne nach Namen spielen.
+
+### Eigene Festlegungen und Offen
+
+- `FillRegion` ohne Rudel und Typvarianten.
+- `RegionChange` lässt das Gefolge des Helden aus und führt die Typliste je Gebiet für spätere `CreateNPC` mit `6B` 0 nicht: der einzige solche Datensatz (`Help11`, Typ 700) steht in keinem Paar.
+- Kompass: nur Hauptquests; die verfolgte Nebenquest (`+0x3A8`) hat noch keine Anzeige.
+- Befriedete Gebiete werden gespeichert, aber weder auf der Karte gezeigt noch angesagt.
+- `Region<n>Init` läuft weiterhin nicht (die Tabelle oben ist jetzt gelesen); dort entstehen unter anderem Figuren von Nebenquests und das einzige `FillRegion` mit Zahlen.
+
 ## Widersprüche der Quellen und wie sie entschieden sind
 
 | Frage | OpenSacred | openheilig | Entscheidung |

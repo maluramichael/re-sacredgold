@@ -37,6 +37,7 @@ constexpr uint32_t kTagScene = save_tag('S', 'C', 'E', 'N');    // Modi und Wart
 // Noch zu lernende Fertigkeiten (Karte 3717). Fehlt er, folgen sie aus Stufe und gehaltenen Fertigkeiten.
 constexpr uint32_t kTagLearn = save_tag('L', 'E', 'R', 'N');
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
+constexpr uint32_t kTagScriptWorld = save_tag('S', 'W', 'L', 'D');  // Pools und Regionen (script_world.h)
 
 constexpr size_t kNameLimit = 256;
 constexpr size_t kTrailer = 12;  // Abschnitt CRC0: Kennung, Länge 4, Prüfsumme
@@ -993,6 +994,9 @@ struct Staged {
     std::vector<ScriptTimer> timers;
     SceneState scene;
     std::vector<std::pair<uint32_t, uint32_t>> targets;  // Kreatur, Gegner
+    bool has_script_world = false;
+    ScriptWorld script_world;
+    std::vector<script::Interpreter::PoolEntry> pools;
 };
 
 void append_section(SaveWriter& out, uint32_t tag, const SaveWriter& body) {
@@ -1054,6 +1058,9 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
         }
     } else if (tag == kTagScene) {
         st.scene = read_scene(r);
+    } else if (tag == kTagScriptWorld) {
+        st.has_script_world = true;
+        read_script_world(r, st.script_world, st.pools);
     } else if (tag == kTagTargets) {
         st.targets.resize(r.count(8));
         for (auto& t : st.targets) {
@@ -1084,7 +1091,7 @@ bool is_core_tag(uint32_t t) {
     return t == kTagTime || t == kTagHero || t == kTagChar || t == kTagPop || t == kTagCombat || t == kTagScript ||
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
-           t == kTagLearn;
+           t == kTagLearn || t == kTagScriptWorld;
 }
 
 void apply(GameSession& s, Staged& st) {
@@ -1163,6 +1170,10 @@ void apply(GameSession& s, Staged& st) {
     st.host.timers = std::move(st.timers);  // ältere Stände haben keine
     st.host.scene = std::move(st.scene);    // ebenso
     s.host().restore(std::move(st.host));
+    if (st.has_script_world) {
+        s.host().restore_script_world(std::move(st.script_world));
+        s.interpreter().set_pools(std::move(st.pools));
+    }
     s.brain().restore(st.brain);
     s.sectors().restore(st.runner);
     for (const auto& t : st.targets)
@@ -1334,6 +1345,11 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         write_scene(w, s.host().scene());
         append_section(out, kTagScene, w);
+    }
+    {
+        SaveWriter w;
+        write_script_world(w, s.host().script_world(), s.interpreter().pools());
+        append_section(out, kTagScriptWorld, w);
     }
     for (const SaveSection& e : extra) {
         if (is_core_tag(e.tag) || e.tag == kTagCrc) bad("Kennung eines Zusatzabschnitts gehört dem Kern");
