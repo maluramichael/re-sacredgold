@@ -91,6 +91,7 @@ std::string set_line(const GameData& gd, const rules::SetBonus& b, rules::Diffic
     using F = rules::SetField;
     const auto num = [&gd](uint32_t n) { return res_text(gd, n); };
     const float value = rules::set_bonus_value(b, d);
+    // NOLINTNEXTLINE(bugprone-incorrect-roundings): wie die Exe: 0,5 addieren und abschneiden
     const int v = int(value), pct = int(value * 100.0f + 0.5f);
     const size_t k = b.param < 4 ? b.param : 0;
     switch (b.field) {

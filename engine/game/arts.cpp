@@ -501,6 +501,7 @@ void HeroArts::update_times() {
 namespace {
 std::vector<rules::ArtSlot> to_slots(const std::vector<HeroArt>& arts) {
     std::vector<rules::ArtSlot> out;
+    out.reserve(out.size() + arts.size());
     for (const HeroArt& a : arts) out.push_back({a.id, a.level, a.temp_level, a.regeneration, a.remaining, a.factor});
     return out;
 }
@@ -799,6 +800,7 @@ std::vector<uint32_t> HeroArts::foes_within(double x, double y, double radius, b
     }
     std::sort(found.begin(), found.end());
     std::vector<uint32_t> out;
+    out.reserve(out.size() + found.size());
     for (const auto& f : found) out.push_back(f.second);
     return out;
 }
@@ -1094,6 +1096,8 @@ void HeroArts::run(double dt, bool world_tick) {
     const Hero& h = g.hero();
     const rules::WeaponArtRecord* wa = rules::known_weapon_art(a.id);
     const float factor = wa ? rules::weapon_art_damage_factor(*wa, a.level) : 1.0f;
+    static const rules::WeaponArtRecord kNoArt = {};
+    const rules::WeaponArtRecord& w = wa ? *wa : kNoArt;  // Zauber haben keinen Satz
     switch (a.style) {
         case ArtStyle::Hardhit:
             if (!a.acted && u >= a.points[0]) {
@@ -1133,12 +1137,12 @@ void HeroArts::run(double dt, bool world_tick) {
             if (a.id == 1057 && u < 0.3) break;
             start_regen();
             const double angle = std::atan2(a.face_y, a.face_x) + u * 4.0 * kPi;
-            sweep(angle, wa->c_base + wa->c_step * a.level, false);
+            sweep(angle, w.c_base + w.c_step * a.level, false);
             a.acted = end;
             break;
         }
         case ArtStyle::Whirl:
-            sweep(std::atan2(a.face_y, a.face_x) + a.t * 1000.0 * kPi / 180.0, wa->c_base + wa->c_step * a.level, true);
+            sweep(std::atan2(a.face_y, a.face_x) + a.t * 1000.0 * kPi / 180.0, w.c_base + w.c_step * a.level, true);
             a.acted = end;
             break;
         case ArtStyle::Kick: {
@@ -1148,7 +1152,7 @@ void HeroArts::run(double dt, bool world_tick) {
             if (!a.acted && u > 1.0 - left) {
                 a.acted = true;
                 if (a.target && alive(a.target)) {
-                    knock(a.target, wa->c_base, a.level, true);
+                    knock(a.target, w.c_base, a.level, true);
                     strike(a.target, factor);
                 }
                 start_regen();
@@ -1175,7 +1179,7 @@ void HeroArts::run(double dt, bool world_tick) {
                     if (a.target) strike(a.target, factor);
                 } else {  // 1003: im Umkreis 190 + 10 L mit dem Faktor des zweiten Werts
                     for (const uint32_t id : foes_within(h.x, h.y, factor, false))
-                        strike(id, wa->b_base + wa->b_step * a.level);
+                        strike(id, w.b_base + w.b_step * a.level);
                 }
                 burst(h.x, h.y, h.floor, 0xffd0c090u, 90, 0.4);
                 finish();
@@ -1208,7 +1212,7 @@ void HeroArts::run(double dt, bool world_tick) {
                 e.level = a.level;
                 e.bolts = a.id == 1018 ? 16 : 17;
                 e.from = now_;
-                e.until = now_ + wa->b_base + wa->b_step * a.level;  // 29,5 + 0,5 L
+                e.until = now_ + w.b_base + w.b_step * a.level;  // 29,5 + 0,5 L
                 add_effect(e);
                 start_regen();
                 sound(act_sound(a.id), h.x, h.y, h.floor);

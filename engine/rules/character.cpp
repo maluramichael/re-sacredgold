@@ -626,12 +626,14 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
         items.resist[i] += sets.resist[i];
     }
     if (sets.strength_damage) {  // Set 24
+        // NOLINTNEXTLINE(bugprone-integer-division): ganzzahlig geteilt wie die Exe
         const float add = float(a[kStrength] * sets.strength_damage / 100);
         items.damage_min[kPhysical] += add;
         items.damage_max[kPhysical] += add;
     }
     if (sets.equalize) {  // Sets 33..38 ersetzen, was die Items gaben (0x575CA3)
         for (int i = 0; i < kDamageKinds; ++i) {
+            // NOLINTNEXTLINE(bugprone-integer-division): ganzzahlig geteilt wie die Exe
             items.damage_min[i] = float(a[kStrength] / 2);
             items.damage_max[i] = float(a[kStrength]);
             items.resist[i] = float(a[kEndurance]);
@@ -668,6 +670,7 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
     k.all_art_bonus = sets.all_arts;
     k.spell_regen_bonus = items.spell_regen + sets.spell_regen * 100.0f;
     k.art_regen_bonus = items.art_regen;
+    // NOLINTNEXTLINE(bugprone-incorrect-roundings): wie die Exe: 0,5 addieren und abschneiden
     k.luck = static_cast<int>(items.luck * (1.0f + sets.luck) + 0.5f);
     k.experience_percent = items.experience;
     k.experience_factor = 1.0f + sets.experience;

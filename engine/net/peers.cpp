@@ -168,7 +168,9 @@ void NetHost::handle_hello(const NetAddress& from, const HelloMsg& m, double now
     else if (m.mod_hash != me_.mod_hash)
         refuse.reason = RefuseReason::Mods;
     else
+        // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): 0 heißt kein Grund und kommt so aus dem Paket
         refuse.reason = RefuseReason(0);
+    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): 0 heißt kein Grund und kommt so aus dem Paket
     if (refuse.reason != RefuseReason(0)) {
         send_raw(from, MsgType::Refuse, 0, encode_refuse(refuse));
         return;
@@ -630,6 +632,8 @@ void NetClient::update(double now) {
         if (state_ != State::Connected || h.session != conn_.session()) continue;
         if (h.type == MsgType::Disconnect) {
             const uint8_t why = r.u8();
+            // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): 0 heißt kein Grund und kommt so aus dem
+            // Paket
             fail(std::string("Host: ") + leave_reason_text(LeaveReason(r.ok() ? why : 0)));
             state_ = State::Closed;
             return;

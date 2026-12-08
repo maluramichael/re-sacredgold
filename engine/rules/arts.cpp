@@ -66,6 +66,7 @@ float weapon_art_attack_factor(int level) {
 }
 
 int art_percent(float factor) {
+    // NOLINTNEXTLINE(bugprone-incorrect-roundings): wie die Exe: 0,5 addieren und abschneiden
     return static_cast<int>(100.0 * double(factor) - 100.0 + 0.5);
 }
 

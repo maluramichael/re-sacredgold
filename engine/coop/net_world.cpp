@@ -294,6 +294,7 @@ void ClientWorld::apply(net::PacketReader& r, double now) {
         n.remote = n.settled = n.fighting = true;
         n.x = n.home_x = st.x;
         n.y = n.home_y = st.y;
+        // NOLINTNEXTLINE(bugprone-signed-char-misuse): Stockwerk ist eine kleine Zahl mit Vorzeichen
         n.floor = n.home_floor = st.floor;
         c = &s_.population().add_creature(n);
         m.local = c->id;
@@ -383,6 +384,7 @@ void ClientWorld::frame(double now, double dt) {
         if (kv.second.path.sample(now, &st, &speed)) {
             c->x = st.x;
             c->y = st.y;
+            // NOLINTNEXTLINE(bugprone-signed-char-misuse): Stockwerk ist eine kleine Zahl mit Vorzeichen
             c->floor = st.floor;
             net::dir_from_heading(st.heading, &c->dir_x, &c->dir_y);
             const auto stride = game::Stride(st.gait <= 2 ? st.gait : 0);
@@ -392,7 +394,10 @@ void ClientWorld::frame(double now, double dt) {
         c->clip_time += dt * (c->stride == game::Stride::Stand ? s_.types().game_speed() : rate);
         if (game::CreatureFight* f = s_.combat().ensure(c->id)) {
             f->phase_time += dt;
-            if (f->hit_clip >= 0 && (f->hit_clip += dt) > 0.5) f->hit_clip = -1;
+            if (f->hit_clip >= 0) {
+                f->hit_clip += dt;
+                if (f->hit_clip > 0.5) f->hit_clip = -1;
+            }
         }
     }
     if (now - last_ready_ >= kReadyEvery) {

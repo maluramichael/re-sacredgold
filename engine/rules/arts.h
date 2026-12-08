@@ -13,6 +13,8 @@
 namespace sacred::rules {
 
 // Zauber (Tabelle 1): Regeneration in ganzen Sekunden L [+0x40] + [+0x3E].
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder in der Reihenfolge der Tabelle der Exe, wenige
+// hundert Stück
 struct SpellRecord {
     uint16_t id = 0;
     uint16_t name = 0;        // +0x04: Textnummer des Namens (global.res, Name = die Zahl)
@@ -25,6 +27,8 @@ struct SpellRecord {
     uint8_t flags = 0;  // +0x90: 1 nicht zu Pferd, 2 zu Pferd nur mit Bogen, 4 nur zweihändig
 };
 // Waffenkunst (Tabelle 2): Regeneration L [+0x44] + [+0x40] als float, Schadensfaktor L [+0x54] + [+0x50].
+// NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder in der Reihenfolge der Tabelle der Exe, wenige
+// hundert Stück
 struct WeaponArtRecord {
     uint16_t id = 0;
     uint16_t name = 0;

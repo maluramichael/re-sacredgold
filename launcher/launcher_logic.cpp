@@ -134,6 +134,7 @@ std::vector<LauncherMod> scan_mods(const std::string& mods_dir) {
         std::vector<std::string> lines;
         try {
             lines = split_lines(read_text(order));
+            // NOLINTNEXTLINE(bugprone-empty-catch): unlesbare Datei gilt als leer
         } catch (const std::exception&) {
         }
         for (const std::string& raw : lines) {
@@ -164,6 +165,7 @@ std::vector<LauncherMod> scan_mods(const std::string& mods_dir) {
         FindClose(h);
     }
     std::sort(extra.begin(), extra.end(),
+              // NOLINTNEXTLINE(clang-analyzer-cplusplus.Move): kein Verschieben, Fehlalarm im Vergleich
               [](const std::string& a, const std::string& b) { return lower(a) < lower(b); });
     for (const std::string& name : extra) {
         const std::string dir = path_join(mods_dir, name);

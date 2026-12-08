@@ -107,6 +107,7 @@ ItemValues raised_item(const LootTables& t, uint32_t type, int lo, Difficulty d)
     const Balance b = t.balance();
     const int old_level = v.level;
     const int step = old_level / 2 >= 15 ? old_level / 2 : 15;
+    // NOLINTNEXTLINE(bugprone-incorrect-roundings): wie die Exe: 0,5 addieren und abschneiden
     const int steps = static_cast<int>(float(std::max(lo, old_level) - old_level) / float(step) + 0.5f);
     const int level = old_level + steps * step;
 
@@ -127,6 +128,7 @@ ItemValues raised_item(const LootTables& t, uint32_t type, int lo, Difficulty d)
         b.f(bal::SpawnWeaponMin) + (b.f(bal::SpawnWeaponMax) - b.f(bal::SpawnWeaponMin)) * float(level) * 0.01f;
     const float budget = float(tm->words[6]) * f * 0.01f;
     const float ratio = own > 1.1920929e-7f ? budget / own : 1.0f;
+    // NOLINTNEXTLINE(bugprone-incorrect-roundings): wie die Exe: 0,5 addieren und abschneiden
     const auto grow = [ratio](int x) { return static_cast<int>(float(x) * ratio + 0.5f); };
     for (int k = 0; k < kDamageKinds; ++k) {
         v.damage_min[k] = uint16_t(grow(v.damage_min[k]));
@@ -138,6 +140,7 @@ ItemValues raised_item(const LootTables& t, uint32_t type, int lo, Difficulty d)
     // Fehlt am Budget etwas, bekommt es der erste Höchstschaden, sonst der erste Widerstand.
     const float damage = damage_sum(), sum = damage + resist_sum();
     if (sum + 0.5f < budget) {
+        // NOLINTNEXTLINE(bugprone-incorrect-roundings): wie die Exe: 0,5 addieren und abschneiden
         const int rest = static_cast<int>(budget - sum + 0.5f);
         for (int k = 0; k < kDamageKinds; ++k) {
             if (damage != 0 && v.damage_max[k]) {
@@ -161,10 +164,12 @@ ItemValues raised_item(const LootTables& t, uint32_t type, int lo, Difficulty d)
         const int value = int(v.bonus_value[s]);
         const float per_level = effect ? b.effect_record(effect, 2) : 0.0f;
         if (!effect || (v.bonus_effect[s] & 0xFF0000u) || per_level < 1e-5f) {
+            // NOLINTNEXTLINE(bugprone-incorrect-roundings): wie die Exe: 0,5 addieren und abschneiden
             v.bonus_value[s] = int16_t(static_cast<int>(float(value) * df + 0.5f));
             continue;
         }
         const float per_step = b.effect_record(effect, 4);
+        // NOLINTNEXTLINE(bugprone-incorrect-roundings): wie die Exe: 0,5 addieren und abschneiden
         const int k = per_step > 0 ? static_cast<int>(float(value) / (float(old_level + 9) * per_step) + 0.5f) : 0;
         const float x = std::min(float(new_level + 9) * per_level, float(new_level + 9) * float(k) * per_step) * df;
         const int grown = static_cast<int>(std::max(x, 1.0f));

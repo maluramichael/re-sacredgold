@@ -440,6 +440,7 @@ void WorldScene::draw_shadow(const StaticObject& s, const StaticItemType& type) 
     }
     const TexRef* tr = tex_draw(uint32_t(world_.shadow_atlas));
     if (!tr) return;
+    // NOLINTNEXTLINE(bugprone-integer-division): die Zeile im Raster der Schattenbilder
     const float u0 = float(type.shadow_cell % 16) / 16.0f, v0 = float(type.shadow_cell / 16) / 16.0f;
     const float u1 = u0 + 1.0f / 16.0f, v1 = v0 + 1.0f / 16.0f;
     const Vertex tl{xs[0], ys[0], 0, tr->map_u(u0), tr->map_v(v0), 0xFFFFFFFFu};

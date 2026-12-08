@@ -48,7 +48,7 @@ void run(game::GameSession& s, uint16_t op, std::initializer_list<script::Operan
 }
 
 void advance(game::GameSession& s, double seconds) {
-    for (int i = 0; i < int(seconds / 0.05 + 0.5); ++i) s.update(0.05);
+    for (int i = 0; i < int(std::lround(seconds / 0.05)); ++i) s.update(0.05);
 }
 
 script::ScriptPosition cell(int x, int y, int layer) {

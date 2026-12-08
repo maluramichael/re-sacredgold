@@ -232,6 +232,7 @@ void SmithWindow::draw(Ui& ui, const interact::Interaction& interaction, game::H
         if (i + 1 < sockets) draw_piece(ui, img, 251, RectF{88 + 88.0f * float(i), 250, 0, 0}, kA);
         const RectF in{cell.x + 8, cell.y + 8, cell.w - 16, cell.h - 16};
         if (filled) {
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access): work ist hier gesetzt, oben geprüft
             const game::InventoryItem part = game::make_inventory_item(gd, b.work->socketed[size_t(i)].type);
             draw_item_picture(ui, pictures_, part.type, part.size.width, part.size.height, in, kA, &budget);
         } else if (const auto& w = b.waiting[size_t(i)]) {
@@ -252,6 +253,7 @@ void SmithWindow::draw(Ui& ui, const interact::Interaction& interaction, game::H
         if (!w) continue;
         const std::vector<TipLine> lines = upgrade_lines(hero, *w);
         for (size_t i = 1; i < lines.size(); ++i, ++line)
+            // NOLINTNEXTLINE(bugprone-integer-division): Spalte zu je sieben Zeilen
             ui.text(lines[i].text, font1(lines[i].color), 124 + 180.0f * float(line / 7), 78 + 20.0f * float(line % 7),
                     TextAlign::Left, 1.0f, kA);
     }
@@ -296,6 +298,7 @@ void SmithWindow::draw_overlay(Ui& ui, const Hud& hud, const interact::Interacti
         if (!at(smith_socket(i))) continue;
         const float x = smith_socket(i).x + 48, y = smith_socket(i).y + 16;
         if (i < b.filled()) {
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access): work ist hier gesetzt, oben geprüft
             const ItemValues& v = b.work->socketed[size_t(i)];
             tip(upgrade_lines(hero, game::make_inventory_item(gd, v.type, &v)), x, y);
         } else if (const auto& w = b.waiting[size_t(i)]) {

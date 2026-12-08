@@ -112,7 +112,10 @@ void Interaction::run_event(uint64_t key) {
     const auto it = events_.find(key);
     if (it == events_.end()) return;
     const std::string function = it->second.function;
-    if (it->second.uses < kEventUses && --it->second.uses <= 0) events_.erase(it);
+    if (it->second.uses < kEventUses) {
+        --it->second.uses;
+        if (it->second.uses <= 0) events_.erase(it);
+    }
     ++stats_.events;
     if (!function.empty()) s_.interpreter().run_function(function);
 }
