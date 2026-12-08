@@ -88,9 +88,9 @@ walk 2668 3021 3
 walk 2658 3027 3
 walk 2658 3039 3
 walk 2657 3050 3
-protect off
 shot 20-porto-vallum
 talk Res:18101         # Sergeant Treville
 shot 21-treville
 close
 expect quest 22 done
+protect off
