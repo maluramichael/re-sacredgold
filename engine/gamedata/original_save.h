@@ -127,6 +127,12 @@ struct OriginalGroundItem {
     HeroItem item;
 };
 
+// Eine Auslösefläche (SetBaseTrigger) aus der Liste ihres Sektors.
+struct OriginalBox {
+    int x0 = 0, y0 = 0, x1 = 0, y1 = 0, layer = 0;  // Zellen, einschließlich
+    std::string name;                               // Rohbytes wie in den Skripten
+};
+
 struct OriginalWorld {
     bool valid = false;                       // false: nicht verstanden, die Listen sind leer
     std::vector<OriginalCreature> creatures;  // in der Reihenfolge der Objektkennungen
@@ -138,6 +144,7 @@ struct OriginalWorld {
     std::vector<uint16_t> trigger_states;
     // Sektorkennungen aus Abschnitt 0x81 (+0x30 des Sektors): Init gelaufen (Bit 0x400), um den Helden (Bit 0x800).
     std::vector<uint32_t> init_sectors, active_sectors;
+    std::vector<OriginalBox> boxes;  // alle Auslöseflächen, je Sektor in seiner Reihenfolge
 };
 
 struct OriginalSave {

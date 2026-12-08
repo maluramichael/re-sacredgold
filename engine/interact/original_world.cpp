@@ -9,6 +9,9 @@
 #include "gamedata/gamedata.h"
 #include "interact/interaction.h"
 #include "script/interpreter.h"
+#include "script/netscript.h"
+#include "script/opcodes.h"
+#include "script/script_tree.h"
 
 namespace sacred::interact {
 namespace {
@@ -39,10 +42,24 @@ size_t apply_doors(game::GameSession& s, Interaction& in, const OriginalWorld& w
     return changed;
 }
 
+// Die Auslöseflächen des Stands ersetzen die der Sitzung: darin steckt, was Skripte nach dem Start gesetzt und
+// entfernt haben (etwa die Teleporter einer aufgehobenen Rune).
+void apply_boxes(Interaction& in, const OriginalWorld& w) {
+    if (w.boxes.empty()) return;
+    in.triggers().clear_boxes();
+    for (const OriginalBox& b : w.boxes) {
+        script::ScriptPosition from, to;
+        from.valid = to.valid = true;
+        from.x = b.x0, from.y = b.y0, from.layer = b.layer;
+        to.x = b.x1, to.y = b.y1, to.layer = b.layer;
+        in.triggers().add_box(b.name, from, to, true);
+    }
+}
+
 // Skriptgegenstände der frischen Sitzung und ihre Gegenstücke im Stand: gleicher Typ, die nächsten Paare zuerst,
 // höchstens eine Sektorbreite auseinander (ein DefPos mit Umkreis würfelt die Zelle auf jeder Seite neu). Was keins
-// hat, ist im Original aufgehoben und geht. Mit einer Funktion 41 bleibt es liegen: was sie baut (Tore), bringt der
-// Stand nicht zurück, erneutes Aufheben schon. Liefert die Kennungen der vergebenen Gegenstücke.
+// hat, ist im Original aufgehoben und geht. Bringt der Stand nicht alles zurück, was seine Funktion 41 tut
+// (take_restored), bleibt es liegen: erneutes Aufheben holt es nach. Liefert die Kennungen der Gegenstücke.
 std::set<uint32_t> match_scripted(game::GameSession& s, Interaction& in, const OriginalWorld& w, size_t& taken) {
     struct Pair {
         int distance;
@@ -69,7 +86,8 @@ std::set<uint32_t> match_scripted(game::GameSession& s, Interaction& in, const O
     }
     std::vector<uint32_t> gone;
     for (const GroundItem& have : in.ground_items())
-        if (have.scripted && have.take.empty() && !mine.count(have.object)) gone.push_back(have.object);
+        if (have.scripted && !mine.count(have.object) && take_restored(s.tree(), have.take))
+            gone.push_back(have.object);
     for (const uint32_t id : gone) in.restore_picked(id);
     taken = gone.size();
     return theirs;
@@ -104,6 +122,29 @@ void apply_book(game::GameSession& s, Interaction& in, const OriginalQuestState&
 
 }  // namespace
 
+bool take_restored(const script::ScriptTree& tree, const std::string& function, int depth) {
+    const int index = function.empty() ? 0 : tree.vectoren().find_function(function.c_str());
+    if (index <= 0) return true;
+    if (depth > 8) return false;
+    // Variablen, Questbuch, Kompass, Zeichen und Auslöseflächen kommen aus dem Stand, Meldung und Ton sind
+    // flüchtig. Alles übrige (Kreaturen, Behälter, Türen, Auslöser, Quests) gilt als nicht zurückgebracht.
+    static const std::set<std::string> kept = {"NOP",           "QuestBook", "QuestKompassObj", "QuestKompassPos",
+                                               "SetIcon",       "PlaySound", "InfoPlayer",      "SetBaseTrigger",
+                                               "DelBaseTrigger"};
+    bool all = true;
+    script::for_each_record(tree.function_code(index), [&](const script::Record& r) {
+        const script::OpcodeInfo& info = script::opcode_info(r.op);
+        if (info.handling == script::Handling::Flow || info.handling == script::Handling::Variable) return;
+        if (info.handling == script::Handling::Call) {
+            const script::Operand* n = r.find(0x01);
+            all = all && n && take_restored(tree, n->s, depth + 1);
+        } else if (!kept.count(info.name)) {
+            all = false;
+        }
+    });
+    return all;
+}
+
 void apply_original_world(game::GameSession& s, Interaction& in, const OriginalSave& save,
                           std::vector<std::string>& notes) {
     if (!s.loaded()) return;
@@ -116,6 +157,7 @@ void apply_original_world(game::GameSession& s, Interaction& in, const OriginalS
         in.restore_emptied(int32_t(o.type), game::unit_to_cell(o.x), game::unit_to_cell(o.y), o.floor);
         ++emptied;
     }
+    apply_boxes(in, w);
     const size_t doors = apply_doors(s, in, w);
     in.sync_poses();
     const ItemTable& items = s.data().items;

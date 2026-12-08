@@ -20,6 +20,7 @@
 #include "interact/interact_save.h"
 #include "interact/interaction.h"
 #include "interact/original_world.h"
+#include "script/script_tree.h"
 
 using namespace sacred;
 using sacred::test::check;
@@ -287,11 +288,21 @@ SACRED_TEST_DATA(original_world_containers) {
 
 // Karte 3687: was ein Skript gelegt hat und der Stand nicht mehr hat, ist aufgehoben und liegt nicht wieder da
 // (außer mit Funktion 41).
+SACRED_TEST_DATA(original_take_restored) {
+    const script::ScriptTree t = script::ScriptTree::load_dir(path_join(game_dir, "bin/TYPE_NPC_SERAPHIM"));
+    check(t.vectoren().find_function("TeleporterRune43") > 0 && interact::take_restored(t, "TeleporterRune43"),
+          "Teleporterrune: nur Flächen, die der Stand führt");
+    check(!interact::take_restored(t, "SwitchPump65"), "schaltet Auslöser: bleibt liegen");
+    check(!interact::take_restored(t, "ot_Brief_10254"), "erschafft eine Kreatur: bleibt liegen");
+}
+
 SACRED_TEST_DATA(original_world_picked) {
     Vfs vfs(game_dir, "");
     const Loaded full = load(vfs, game_dir, "GAME00-boden.PAK");
     if (!full) return;
     const Loaded empty = load(vfs, game_dir, "GAME00-boden.PAK", [](OriginalSave& s) { s.world.lying.clear(); });
+    check(full.save.world.boxes.size() > 500 && full.in->triggers().box_count() == full.save.world.boxes.size(),
+          "die Auslöseflächen sind die des Stands");
     size_t before = 0, plain = 0, after = 0;
     for (const interact::GroundItem& g : full.in->ground_items()) {
         before += g.scripted;
@@ -301,5 +312,5 @@ SACRED_TEST_DATA(original_world_picked) {
     std::printf("     Skriptgegenstände: %zu, davon ohne Funktion 41 %zu, ohne Gegenstücke %zu\n", before, plain,
                 after);
     check(before > 0 && plain > 0, "die frische Sitzung hat Skriptgegenstände liegen");
-    check(after == before - plain, "ohne Gegenstück im Stand bleiben nur die mit Funktion 41");
+    check(after <= before - plain, "ohne Gegenstück im Stand bleiben höchstens die mit Funktion 41");
 }

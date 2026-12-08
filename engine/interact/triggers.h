@@ -67,6 +67,7 @@ public:
     void add_box(const std::string& name, const script::ScriptPosition& a, const script::ScriptPosition& b, bool has_b);
     void remove_boxes(const std::string& name, bool around, int cx, int cy);
     void bind(const std::string& name, int function);
+    void clear_boxes() { boxes_.clear(); }  // ein Spielstand des Originals bringt alle Flächen mit
 
     // Auslöser nach Namen (ohne Rücksicht auf Groß- und Kleinschreibung); ensure legt einen geschlossenen an.
     ScriptTrigger* find(const std::string& name);

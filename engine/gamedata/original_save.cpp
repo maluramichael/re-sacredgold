@@ -228,7 +228,18 @@ void read_sectors(ByteView v, OriginalWorld& w) {
         const uint32_t n = v.read<uint32_t>(p + 136);
         p += 140;
         if (n > (v.size - p) / 76) throw std::runtime_error("Sektor zu lang");
-        p += 76 * size_t(n);
+        // Die n Sätze sind die Auslöseflächen: u16 x, y, Ebene der unteren Ecke, u16 x, y der oberen (dahinter 2
+        // Byte ohne Bedeutung), char[64] Name.
+        for (uint32_t i = 0; i < n; ++i, p += 76) {
+            OriginalBox b;
+            b.x0 = v.read<uint16_t>(p);
+            b.y0 = v.read<uint16_t>(p + 2);
+            b.layer = v.read<uint16_t>(p + 4);
+            b.x1 = v.read<uint16_t>(p + 6);
+            b.y1 = v.read<uint16_t>(p + 8);
+            for (size_t k = 12; k < 76 && v.read<uint8_t>(p + k); ++k) b.name += char(v.read<uint8_t>(p + k));
+            w.boxes.push_back(std::move(b));
+        }
         if (p + 12 <= v.size && v.read<uint32_t>(p) == kKeptMarker) {
             const uint32_t k = v.read<uint32_t>(p + 8);
             p += 12;
