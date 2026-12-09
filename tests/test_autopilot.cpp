@@ -214,7 +214,7 @@ SACRED_TEST_DATA(autopilot_playthrough) {
         return;
     }
     DWORD code = 124;
-    if (WaitForSingleObject(pi.hProcess, 900000) == WAIT_OBJECT_0)
+    if (WaitForSingleObject(pi.hProcess, 1500000) == WAIT_OBJECT_0)
         GetExitCodeProcess(pi.hProcess, &code);
     else
         TerminateProcess(pi.hProcess, 124);

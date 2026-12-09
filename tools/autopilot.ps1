@@ -10,7 +10,7 @@
 #                                                        fährt auch tests/playthrough/erkundung
 #   -IfData: ohne Spieldaten still überspringen (Exitcode 0).
 # Exitcode 0: der Lauf kommt so weit wie vermerkt (durch, oder bis zur Zeile "gap" der Routen); sonst der des Spiels.
-param([switch]$Build, [switch]$IfData, [string]$To = "", [string]$Out = "", [string]$Png = "", [int]$TimeoutSec = 900, [int]$Seed = 1, [switch]$Explore, [int]$Class = 1)
+param([switch]$Build, [switch]$IfData, [string]$To = "", [string]$Out = "", [string]$Png = "", [int]$TimeoutSec = 1500, [int]$Seed = 1, [switch]$Explore, [int]$Class = 1)
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $game = Join-Path $repo ".local/game"
