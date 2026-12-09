@@ -58,7 +58,7 @@ Game | Doors, chests and triggers | interact_chest,interact_door
 Game | Teleports into caves and dungeons | interact_cave
 Game | Teleporter stones (travel between them) | waypoint_travel
 Game | Horses | -
-Game | Save and load | -
+Game | Save and load | savegame_roundtrip,savegame_header_rejects,savegame_music,savegame_map,save_store_roundtrip,original_save_synthetic,original_save_rejects_damage,original_save_files,original_save_into_session,original_save_write_identity,original_save_write_patch,original_save_write_rejects,original_save_write_files,original_save_export_session,deflate_roundtrip
 Game | Autopilot plays from program start into the first quest | autopilot_playthrough
 
 Rules | Character values and levels | rules_balance,rules_curves,rules_health,rules_heroes

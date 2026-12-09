@@ -9,8 +9,10 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "game/hero_character.h"
+#include "game/original_export.h"
 #include "game/original_load.h"
 #include "game/savegame.h"
+#include "gamedata/original_save_write.h"
 #include "interact/interact_save.h"
 #include "interact/interaction.h"
 #include "interact/original_world.h"
@@ -96,6 +98,34 @@ void SavePlay::save(int slot, const std::string& name, const game::GameSession* 
     const bool ok = store_.write(d);
     log_line("Spielstand: Platz %d \"%s\" %s (%zu Byte)", slot, d.name.c_str(),
              ok ? "geschrieben" : "NICHT geschrieben", d.state.size());
+    if (ok) export_original(slot, d.name, d.time, *s);
+}
+
+std::string SavePlay::export_dir() const {
+    return path_join(store_.dir(), "original");
+}
+
+void SavePlay::export_original(int slot, const std::string& name, int64_t time, const game::GameSession& s) {
+    if (!export_ || base_.empty() || slot < 0 || slot >= kOriginalSaveCount) return;
+    try {
+        const ByteView base(base_.data(), base_.size());
+        const OriginalSaveEdit edit = game::make_original_edit(s, base, name, time, picture_.image());
+        std::vector<std::string> notes;
+        const std::vector<uint8_t> file = write_original_save(base, edit, &notes);
+        CreateDirectoryA(store_.dir().c_str(), nullptr);
+        CreateDirectoryA(export_dir().c_str(), nullptr);
+        const std::string path = path_join(export_dir(), original_save_name(slot));
+        write_file(path + ".tmp", file);
+        if (!MoveFileExA((path + ".tmp").c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))
+            throw std::runtime_error("Umbenennen fehlgeschlagen");
+        log_line("Spielstand im Format des Originals: %s (%zu Byte, %zu Meldungen)", path.c_str(), file.size(),
+                 notes.size());
+        // Die ersten Meldungen sind meist Variablen, die nur die Engine führt; mehr als wenige helfen nicht.
+        for (size_t i = 0; i < notes.size() && i < 5; ++i)
+            log_line("Spielstand im Format des Originals: %s", notes[i].c_str());
+    } catch (const std::exception& e) {
+        log_line("Spielstand im Format des Originals nicht geschrieben: %s", e.what());
+    }
 }
 
 void SavePlay::erase(int slot) {
@@ -106,7 +136,7 @@ void SavePlay::erase(int slot) {
 bool SavePlay::begin_load_original(int number, game::HeroChoice* hero) {
     const std::string path = path_join(original_dir_, original_save_name(number));
     try {
-        const std::vector<uint8_t> file = read_file(path);
+        std::vector<uint8_t> file = read_file(path);
         auto save = std::make_unique<OriginalSave>(read_original_save(ByteView(file.data(), file.size())));
         if (save->info.difficulty > 4) throw std::runtime_error("unbekannte Schwierigkeit");
         hero->hero_class = save->info.hero_class;
@@ -116,6 +146,7 @@ bool SavePlay::begin_load_original(int number, game::HeroChoice* hero) {
         hero->name = save->info.summary.name;
         hero->hero_file.clear();
         pending_.clear();
+        base_ = std::move(file);  // der Grundstand für Spielstände im Format des Originals (export_original)
         original_ = std::move(save);
         seed_ = 1;  // das Original speichert seinen Zufall nicht
         log_line("Spielstand: %s laden (Klasse %u, %s)", path.c_str(), hero->hero_class,
@@ -152,6 +183,7 @@ bool SavePlay::begin_load(int slot, game::HeroChoice* hero) {
     hero->difficulty = h.difficulty;
     hero->name = h.name;
     original_.reset();
+    base_.clear();
     pending_ = std::move(f.state);
     seed_ = h.seed;
     log_line("Spielstand: Platz %d laden (Klasse %u, %s)", slot, hero->hero_class,

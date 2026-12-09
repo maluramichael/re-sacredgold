@@ -492,6 +492,7 @@ SACRED_TEST(launcher_window_roundtrip) {
     other.master_server = "beispiel.invalid:1234";
     other.player_name = "Jörg";
     other.net_port = 4000;
+    other.export_original_saves = false;
     other.opt.detail_level = 0;
     other.opt.map_alpha = 5;
     other.opt.sfx_volume = 7;

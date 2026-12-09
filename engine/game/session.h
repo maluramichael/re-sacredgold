@@ -95,6 +95,7 @@ public:
     const GameData& data() const { return *data_; }
     const Vfs& vfs() const { return vfs_; }
     SectorStore& store() { return store_; }
+    const SectorStore& store() const { return store_; }
     Terrain& terrain() { return terrain_; }
     Game& game() { return *game_; }
     const Game& game() const { return *game_; }

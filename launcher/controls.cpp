@@ -71,6 +71,7 @@ const std::vector<IniControl>& ini_controls() {
         INI("skip_intro", Check, IDC_SKIP_INTRO),
         INI("original_mode", Check, IDC_ORIGINAL),
         INI("autosave", Check, IDC_AUTOSAVE),
+        INI("export_original_saves", Check, IDC_EXPORT_ORIGINAL_SAVES),
         INI("explore_map", Check, IDC_EXPLORE_MAP),
         INI("violence", Check, IDC_VIOLENCE),
         INI("sound", Check, IDC_SOUND),

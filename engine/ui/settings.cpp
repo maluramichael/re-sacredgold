@@ -87,10 +87,11 @@ std::string format_settings(const UiSettings& s) {
         "# es nur \"Direkt verbinden\" (Option -master host:port geht vor).\n"
         "master_server = %s\n"
         "player_name = %s\n"
-        "net_port = %d\n",
+        "net_port = %d\n"
+        "export_original_saves = %d\n",
         s.width, s.height, window_mode_key(s.mode), s.vsync ? 1 : 0, scale, s.ui_integer ? 1 : 0, s.music_volume,
         s.skip_intro ? 1 : 0, s.original_mode ? 1 : 0, s.renderer.c_str(), s.master_server.c_str(),
-        s.player_name.c_str(), s.net_port);
+        s.player_name.c_str(), s.net_port, s.export_original_saves ? 1 : 0);
     std::string out = buf;
     for (const OptKey& k : kOptKeys) out += std::string(k.name) + " = " + std::to_string(s.opt.*k.field) + "\n";
     return out;
@@ -156,6 +157,8 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
             if (value.size() <= 24) s.player_name = value;
         } else if (key == "net_port") {
             if (parse_int(value, &n) && n >= 1 && n <= 65535) s.net_port = n;
+        } else if (key == "export_original_saves") {
+            if (parse_int(value, &n) && (n == 0 || n == 1)) s.export_original_saves = n != 0;
         } else {
             for (const OptKey& k : kOptKeys)
                 if (key == k.name && parse_int(value, &n) && n >= k.lo && n <= k.hi) s.opt.*k.field = n;

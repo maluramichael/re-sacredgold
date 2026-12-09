@@ -56,6 +56,7 @@
 #define IDC_PICKUP_AUTO 1123
 #define IDC_PICKUP_ANIM 1124
 #define IDC_AUTO_TRACK 1125
+#define IDC_EXPORT_ORIGINAL_SAVES 1126
 
 // Entwickler-Schalter (launcher.ini und Kommandozeile)
 #define IDC_DEV_CLASS 1200

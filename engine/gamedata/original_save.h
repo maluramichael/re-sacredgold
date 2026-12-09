@@ -84,6 +84,9 @@ struct OriginalQuestState {
     };
     std::vector<Function> functions;
     bool functions_valid = false;
+    // Stellen im entpackten Abschnitt 0xA1 für den Schreiber (gamedata/original_save_write.h): erster Satz der
+    // Funktionen (zu 84 Byte), der Quests (zu 292) und der Variablen (zu 36). 0: nicht gelesen.
+    size_t functions_at = 0, quests_at = 0, variables_at = 0;
 };
 
 struct OriginalHero {
@@ -96,6 +99,9 @@ struct OriginalHero {
     HeroTemplate data;
     uint32_t held = 0;  // Objektkennung des Gegenstands am Mauszeiger (steht in data.items), 0 keiner
     bool riding = false;
+    // Stellen der Marke 0xFEEDF00D im entpackten Abschnitt 0xA0 für den Schreiber: des Helden und des gesteuerten
+    // Objekts (beritten das Pferd, sonst dieselbe Stelle).
+    size_t marker = 0, control_marker = 0;
 };
 
 // Grunddaten eines Objekts der Welt (cObject 0x449AA0, docs/module-savegame.md "Die Welt").
@@ -155,6 +161,9 @@ struct OriginalWorld {
     std::vector<uint32_t> init_sectors, active_sectors;
     std::vector<OriginalBox> boxes;       // alle Auslöseflächen, je Sektor in seiner Reihenfolge
     std::vector<OriginalSectorMap> maps;  // nur Sektoren mit Aufgedecktem oder betretene
+    // Stelle des Satzes jedes Sektors (sein Flagwort) im entpackten Abschnitt 0x81 für den Schreiber, je Sektorkennung;
+    // Platz 0 und nicht gelesene Sektoren stehen auf 0.
+    std::vector<size_t> sector_at;
 };
 
 struct OriginalSave {

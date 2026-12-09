@@ -223,7 +223,9 @@ void read_sectors(ByteView v, OriginalWorld& w) {
     const uint32_t sectors = v.read<uint32_t>(p + 4);
     p += 8;
     if (!sectors || sectors - 1 > (v.size - p) / 140) throw std::runtime_error("zu viele Sektoren");
+    w.sector_at.assign(size_t(sectors), size_t(0));
     for (uint32_t id = 1; id < sectors; ++id) {
+        w.sector_at[id] = p;
         const uint32_t flags = v.read<uint32_t>(p);
         const uint32_t n = v.read<uint32_t>(p + 136);
         OriginalSectorMap map;
@@ -314,6 +316,8 @@ void read_hero(ByteView file, const AmDirectory& dir, ByteView objects, const st
         h.riding = true;
     }
     h.object_id = objects.read<uint32_t>(marker + 10);
+    h.marker = marker;
+    h.control_marker = it->second;
     // Lage vom gesteuerten Objekt (beritten: vom Pferd).
     const size_t at = index.at(controlled);
     h.x = objects.read<int32_t>(at + 24);
@@ -488,6 +492,7 @@ bool read_variables(ByteView v, size_t at, OriginalQuestState& q) {
     size_t start = 0;
     const uint32_t n = w.table(36, &start);
     if (!w.ok) return false;
+    q.variables_at = start;
     for (uint32_t i = 0; i < n; ++i) {
         const size_t r = start + 36 * size_t(i);
         q.variables.push_back({v.read_string(r, 32), v.read<int32_t>(r + 32)});
@@ -527,6 +532,8 @@ OriginalQuestState read_original_quest_state(ByteView v) {
     }
     if (!q.valid) return q;
     q.function_count = nf;
+    q.functions_at = functions;
+    q.quests_at = quests;
     for (uint32_t i = 0; i < nf; ++i) {
         const size_t r = functions + 84 * size_t(i);
         if (v.read<uint32_t>(r + 80)) q.done.push_back({i, v.read_string(r, 64)});

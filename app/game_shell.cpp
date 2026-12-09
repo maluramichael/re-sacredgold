@@ -316,6 +316,7 @@ void GameShell::open_frontend() {
     // Spielstände des Originals: Save im Spielordner (cEngine::save schreibt .\Save), für Läufe auch ein anderer.
     const char* originals = arg_value("-original-saves");
     saves_.set_original_dir(originals ? originals : path_join(vfs_.game_dir(), "Save"));
+    saves_.set_export(settings_.export_original_saves);
     tex_ = std::make_unique<TextureArchive>(vfs_.require("PAK/texture.pak"));
     if (!vfs_.find("PAK/texture03.pak").empty())
         tex03_ = std::make_unique<TextureArchive>(vfs_.find("PAK/texture03.pak"));
@@ -1326,6 +1327,7 @@ void GameShell::handle_requests() {
             case FlowRequest::Kind::StartLoading: {
                 leave_game();
                 saves_.picture().forget();
+                saves_.leave_session();
                 game::SessionConfig cfg;
                 cfg.hero = rq.hero;
                 cfg.exe_path_search = original_;  // Original-Modus: Wegsuche der Exe (S8)

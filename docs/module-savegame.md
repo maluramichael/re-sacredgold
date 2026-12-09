@@ -1,6 +1,6 @@
 # Spielstand der Sitzung (Schritt S7, Grundlage)
 
-Stand 06.12.2026, GOG 2.28. `engine/game/savegame.h/.cpp` schreibt den veränderlichen Zustand einer laufenden `game::GameSession` in einen Byte-Puffer und spielt ihn in eine frisch geladene Sitzung derselben Heldenwahl zurück. Das Format ist ein eigenes (`RSG1`), kein Format des Originals; geschrieben wird nur dieses. Die Spielstände des Originals (`Save/GAMEnn.PAK`) liest die Engine seit dem 07.12.2026 (Karte 3414), siehe "Spielstände des Originals" am Ende.
+Stand 06.12.2026, GOG 2.28. `engine/game/savegame.h/.cpp` schreibt den veränderlichen Zustand einer laufenden `game::GameSession` in einen Byte-Puffer und spielt ihn in eine frisch geladene Sitzung derselben Heldenwahl zurück. Das Format ist ein eigenes (`RSG1`), kein Format des Originals; geschrieben wird immer dieses. Die Spielstände des Originals (`Save/GAMEnn.PAK`) liest die Engine seit dem 07.12.2026 (Karte 3414), siehe "Spielstände des Originals" am Ende. Seit dem 09.12.2026 (Karte 3707) schreibt sie dazu auf Wunsch eine Kopie im Format des Originals, siehe "Spielstände des Originals schreiben".
 
 Für das eigene Format heißt "belegt": im Test `savegame_roundtrip` (`tests/test_savegame.cpp`) mit den echten Spieldaten nachgeprüft. Alles andere ist Entwurf und steht dabei.
 
@@ -116,6 +116,7 @@ Kopf nach dem Schreiber `cEngine::save` (`0x619BF0`, Felder `0x61A495` bis `0x61
 | `0x5C` bis `0x78` | Uhr des Rechners: Jahr, Monat, Tag, Wochentag, Stunde, Minute, Sekunde, Millisekunde |
 | `0x7C` | Marke `0xBAADF00D` |
 | `0x84` | Schwierigkeit (0 Bronze) |
+| `0xE8` bis `0xFC` | Summen über die Bytes ab `0x100`, siehe "Spielstände des Originals schreiben" |
 
 ### Gelesene Abschnitte
 
@@ -189,3 +190,46 @@ Gegenprobe: Von 686 Variablen und 602 Questflags des Stands stimmen 684 und 596 
 Nicht an einem Spielstand geprüft: Stufen über 1, Erfahrung, Gold und verteilte Attribute (derselbe Kreaturstrom ist an `hero06.pax` und `hero07.pax` belegt), Leben unter dem Höchstwert (nur die Stellen aus der Exe), Unterwelt, Silber und höher, erledigte Funktionen (in allen Ständen keine).
 
 Das neue Spiel des Originals hat 0 Gold (Statistikfenster im Orakel und alle vier Stände, `original_save_files`), obwohl die Heldenvorlagen 5.000 tragen (Feld `cCreature +0x3EE`, `0xC7` @1051; Setzer `0x57FD80` addieren, `0x580110` setzen). Die Engine gibt einem neuen Helden darum kein Gold; Heldendateien und Spielstände behalten ihres. Nicht gefunden: die Stelle der Exe, die das Gold der Vorlage verwirft. Belegt nur für die Seraphim in der Kampagne, für andere Klassen und den Mehrspieler übernommen.
+
+## Spielstände des Originals schreiben
+
+Stand 09.12.2026, Karte 3707. `gamedata/original_save_write.h` baut aus den Bytes eines Spielstands des Originals (dem Grundstand) einen neuen: die bekannten Felder werden an ihrer Stelle ersetzt, alles andere bleibt Byte für Byte. `game/original_export.h` füllt die Änderung aus einer laufenden Sitzung, `app/save_play` ruft beides nach jedem eigenen Speichern (F9, Fenster der Spielstände, `AutoSave`).
+
+Warum nur über einen Grundstand: der Objektabschnitt `0x8E` (gepackt `0xA0`) führt jede Kreatur und jedes Ding der Welt mit Zustand von KI, Modell, Weg, Skriptwarteschlange und Folgern (OpenSacred `saves.md`, "A creature's record": Satz von `cCreature` `0x54B3D0` mit rund 1.200 Byte und mehr), dazu kommen Partikel (`0x96`), Blut (`0x94`), Ansichten (`0x82`), Wetter (`0x92`) und Statistik (`0x9B`). Die Engine führt davon nur einen Teil; ein Stand von Grund auf wäre in den Teilen, die sie nicht kennt, erfunden. Die Engine schreibt deshalb nur, solange die Sitzung aus einem Stand des Originals geladen wurde (`SavePlay` merkt sich dessen Bytes); bei einem neuen Spiel oder aus einem eigenen Stand (`RSG`) geladen entsteht keine Datei. Offen: ein Grundstand aus den Heldenvorlagen und dem Startskript, wenn jemand die fehlenden Teile belegt.
+
+Ziel ist `save/original/GAMEnn.PAK` neben der Exe, `nn` der Platz des eigenen Stands. In den Ordner `Save` des Spiels schreibt die Engine nie (Einstellung `export_original_saves` in `sacred.ini`, Vorgabe 1, im Launcher auf der Seite Game; 0 schreibt keine Kopie). Wer eine Kopie im Original laden will, kopiert sie von Hand.
+
+### Belegt
+
+| Was | Beleg |
+|---|---|
+| Abschnitte liegen lückenlos ab `0x400` in Platzreihenfolge, das Verzeichnis führt Offset und Größe | alle 9 Teststände; der Schreiber erzeugt aus dem Leseergebnis ohne Änderung dieselbe Datei Byte für Byte (`original_save_write_files`) |
+| Kopfsummen `0xE8` bis `0xFC` über die Bytes ab `0x100` | Schreiber `0x61B2D8` bis `0x61B37D`; an allen 9 Ständen nachgerechnet: `0xE8` Xor der vierfach wiederholten Bytes ab `0xABCD1234`, `0xEC` Xor der Bytes, `0xF0` Summe ab `0x1234ABCD`, `0xF4` = `0xEC` xor `0xF0`, `0xFC` = `0xF8` xor `0xEC`. `0xF8` ist eine Zahl aus einem Aufruf von `0x849B40` mit Gleitkommarechnung (`0x61B34B`, vermutlich `rand()`) und bleibt, wie der Grundstand sie hat |
+| Der Lader prüft die Summen nicht | `0x61B7E9` bis `0x61B81B` rechnet sie über die Bytes ab `0x100`, danach überschreibt `0x61B81B` das Xor (`edi`) und `0x61BBDF` die Summe (`ebp`), nie ein Vergleich (Disassemblat von `0x61B6F0` bis `0x61CA78` durchsucht). Gilt nur, solange die Rechnung Teil der Datei ist; die Summen werden trotzdem neu gerechnet |
+| Gepackte Abschnitte: `0xBAADC0DE`, gepackte Länge, 24 Nullbytes, zlib-Strom, im Verzeichnis die entpackte Länge | Packer `0x607520` (`compress2` mit Stufe 9 bei `0x6075C3`, Kopf aus 7 Worten bei `0x607581`), Entpacker `0x607640` (Aufruf von `0x66E160` mit Ziel, Länge, Quelle und gepackter Länge, vermutlich zlib `uncompress`, nicht weiter gelesen); Köpfe von `0xA0`, `0xA1` und `0xA2` in drei Ständen mit 24 Nullbytes |
+| Klartext `0x95` (256 Byte UTF-16): `Date[%2d/%2d/%4d] Time[%2d.%2d]` und Zeilenvorschub | Formatzeichenkette `0x95F550` bei `0x61A89A`, Inhalt in `GAME01.PAK` ("Date[14/ 2/1370] Time[ 8.30]") |
+| Kalender `0x8B` (34 Byte): u32 `0x38`, f32 24,0, u32 Jahr, u16 Monat, Tag, Stunde, Minute, Sekunde, f32, u32 0, `0xDEADC0DE` | `0x417850`; Jahr, Monat, Tag, Stunde, Minute stehen in `GAME01.PAK` wie im Kopf (14.2.1370, 08:30). Die beiden Gleitkommazahlen sind nicht gedeutet und bleiben |
+
+### Was geschrieben wird
+
+Nur an festen Stellen, die der Leser schon belegt hat (Satzlängen und Kennungen ändern sich nie):
+
+- Kopf: Spielkalender (`0x48` bis `0x58`), Uhr des Rechners (`0x5C` bis `0x78`, Wochentag bei `0x68`), Name `0x83`, Beschreibung `0x95`, Kalender `0x8B`, Bild `0x93` (128 x 96, A4R4G4B4), Übersicht `0xC3` (Stufe).
+- Held im Objektabschnitt (Strom ab 16 Byte vor der Marke, Stellen wie `parse_hero_stats`): höchstes Leben 969, Leben 973, Erfahrung 993, verteilte Punkte 1009, freie Attributpunkte 1016, Fertigkeitspunkte 1047, noch zu lernende Fertigkeiten 1049, Gold 1051, Stufe 1067; Lage am Helden und am gesteuerten Objekt (beritten das Pferd): Sektorkennung `+22`, x `+24`, y `+28`, Ebene `+32`, Richtung `+79` (Länge des gespeicherten Vektors bleibt).
+- Queststand `0xA1`: Variablen nach Namen (nur bereits geführte), Questflags `+0x120`, erledigte Funktionen `+0x50` (nur setzen).
+- Sektoren `0x81`: aufgedeckte Karte (128 Byte) und Bit `0x20000` "betreten".
+
+### Was fehlt
+
+- Gegenstände (Inventar `0x8D`, Sätze in `0xA0`), Fertigkeiten und Künste, gesockelte Werte: eine neue Reihenfolge oder Anzahl ändert die Satzlängen. Ein Held, der im Spiel Gegenstände gewechselt hat, hat in der Datei weiter die des Grundstands.
+- Kreaturen (Lage, Leben, tot), Truhen, Türen, Auslöser, Gegenstände am Boden, Questbuch, Dialoge, Zeitgeber, Pferd, Wetter, Statistik, Partikel: die Engine ordnet ihre Kreaturen den Kennungen des Originals nur beim Laden zu (`game/original_creatures`), die Gegenrichtung gibt es nicht. Im geschriebenen Stand steht die Welt des Grundstands, der Held aber an seiner neuen Stelle.
+- Ein Held, der im Grundstand mitten im Weg oder im Schlag stand, behält Ziel und Aktion (Block `+0x150` bis `+0x1A3`, Weg `+0x2ED`); er läuft dort nach dem Laden im Original weiter (Annahme).
+- Tag, Monat und Jahr des Kalenders zählen nicht weiter (die Sitzung kennt nur die Uhrzeit).
+
+### Nicht verifiziert
+
+Dass das Original diese Dateien lädt, ist nicht verifiziert (Annahme). Das Original wurde dafür nicht gestartet. Was sich belegen ließ: der Grundstand wird ohne Änderung Byte für Byte wiedergegeben, der Leser der Engine liest jede geschriebene Datei, zlib entpackt jeden gepackten Abschnitt wieder auf die Eingabe (die Engine bringt ein eigenes Packen mit festen Huffman-Codes mit, `core/deflate.h`, gültig nach RFC 1951, schwächer als zlib: 2,84 MB statt 2,64 MB je Datei, 0,25 s zum Schreiben im Release-Bau), die Prüfsummen stimmen mit der Formel des Schreibers überein.
+
+### Tests
+
+`deflate_roundtrip` (Packer gegen den Entpacker), `original_save_write_identity` (künstlicher Stand ohne Spieldaten: ohne Änderung dieselbe Datei bis auf die Kopfsummen), `original_save_write_patch` (jedes Feld geändert, Leser gibt es zurück, im Objektabschnitt weicht nur der Strom des Helden ab, höchstens 12 Byte im Queststand), `original_save_write_rejects` (kaputter Grundstand, falsches Bild, unbekannte Namen), `original_save_write_files` (alle 9 Teststände des Originals: Kopfsummen wie im Original, ohne Änderung dieselbe Datei, zwei davon mit jedem Feld geändert, alle übrigen Abschnitte unverändert) und `original_save_export_session` (Stand des Originals in eine Sitzung laden, spielen, mit `make_original_edit` schreiben, wieder lesen und auf eine zweite Sitzung anwenden: Gold, Erfahrung, Stufe, Lage, Uhr und Variable stimmen). Die Fälle mit Spieldaten brauchen die Teststände unter `.local/oracle/saves` und überspringen sonst mit einer Meldung.
