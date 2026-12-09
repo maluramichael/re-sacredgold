@@ -282,7 +282,7 @@ Namen wie die Bilddateien der Tabellen.
 | Dunkelelf | 1042, 1043, 1044 (Seelen heilen 2 s nach dem Tod, das Vergehen der Leichen ist nicht nachgebildet), 1045, 1046 (nur die Frist, Kreaturen wirken noch keine Zauber), 1047 (A), 1048 (D und Regeneration als Faktor vermutet), 1049 bis 1053, 1065 bis 1068 | Faktor der Fallen ohne Fertigkeit 26 (Annahme), Wurfbahn der Kugel (fliegt nicht, 2/3 s Verzögerung) | Gift der Wirkung 1047 (Wirkung 6), Töne der Wirkungen |
 | Waldelfe | 1061 bis 1064 (im Nahbereich), 1004, 1007, 1008 (der Pfeil fliegt als Geschoss der Kunst, nur mit Bogen oder Armbrust in der Hand), 1005 (nur die Frist, es gibt keine gewöhnlichen Schüsse), 38, 39, 40, 41 | 36 (die Kreaturen stehen still, statt zu Tieren zu werden), 37, 42 | 3 und 1006 (brauchen Gefolge), Pfeile der Waffenkünste, Fächer des Multipfeils |
 | Vampirin | 1073 bis 1076; 1038 bis 1041 (Nachtkünste, hier auch am Tag, das Original lehnt sie dann ab, `0x51D840`) | | 1022 bis 1037, Nachtform |
-| Zwerg | 1078 bis 1080 | 58, 59 | 55 bis 57, 1082 bis 1087, 1089, Schusswaffen |
+| Zwerg | 1078 bis 1080, 1082 (Wutanfall: Schaden mal 1 + p / 100 (1 - H / M), das Angriffstempo fehlt), 1083, 1084 (nur mit Zweihandwaffe), 1085 bis 1087 (nur mit Kanone im Platz 14, -cheat-arts legt eine an), 1089 (ohne Gefolge), 55 (Beute der Kills fehlt), 56, 57 | 58, 59; 1083: Flug als Rückstoß, ohne Umwerfen anderer; 1085: Brenndauer 2 + L vermutet; Mörser, Kanone ohne Flugbahn | Schusswaffen (Pistole, Muskete) bei 1078 bis 1080 |
 | Dämonin | 1092 | 63 | 60, 62, 64 bis 67, 1091, 1094, 1097 bis 1103 |
 
 Nicht am Bild geprüft: mit `-cheat-arts` auf Stufe 1 liegen fünf Kunstplätze über der Schiene für einen.

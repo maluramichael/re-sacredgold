@@ -112,6 +112,8 @@ public:
     bool turns_arrow(int shooter_level);
     // Unter der Wasserform (Zauber 4) nimmt keine Kreatur den Helden zum Ziel.
     bool unseen() const;
+    // Wutanfall des Zwergs (1082): Schadensfaktor 1 + p / 100 (1 - H / M), sonst 1.
+    float berserk_factor() const;
     // Wirkung 12 auf die Lebensregeneration.
     float health_regen_factor() const;
     // Unter 1018 (Ziel weiter als 200) oder 1019 ist der Angriff ein Schuss.
@@ -209,6 +211,12 @@ private:
         int arg = 0;  // Stufe
         int key = 0;  // Kunst
     };
+    // Brand, Gift und andere Wirkungen auf Kreaturen, je Sekunde ein sicherer Treffer.
+    struct Dot {
+        uint32_t id = 0;
+        double until = 0, next = 0;
+        float damage[4] = {};
+    };
     // Zonen der Zauber (Bannkreis): wer hinein läuft, läuft hinaus.
     struct Zone {
         double x = 0, y = 0, radius = 0, until = 0;
@@ -254,6 +262,11 @@ private:
     bool kick_roll(uint32_t id, double chance_level);
     // Lenkpfeil: nächstes Ziel nach einem Treffer, die nächste Kreatur beim getroffenen im Umkreis 316.
     uint32_t next_home(uint32_t struck, uint32_t current);
+    bool run_dwarf(double u, bool end);
+    ArtOrder may_make_dwarf(uint16_t id, const Creature* t) const;
+    bool cast_dwarf();
+    void tick_dwarf();
+    void add_dot(uint32_t id, double seconds, const float (&damage)[4]);
     bool run_wood_elf(double u, bool end);
     ArtOrder may_make_wood_elf(uint16_t id, const Creature* t) const;
     bool cast_wood_elf();
@@ -279,6 +292,7 @@ private:
     std::vector<Area> areas_;
     std::vector<Bolt> bolts_;
     std::vector<Later> later_;
+    std::vector<Dot> dots_;
     std::vector<uint32_t> souls_seen_;  // Seelenfänger: Kreaturen, deren Tod schon eine Seele schickte
     std::vector<Zone> zones_;
     std::vector<ArtVisual> visuals_;

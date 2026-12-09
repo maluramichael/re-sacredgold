@@ -1087,6 +1087,7 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art) {
     ctx.attacker_player = true;
     ctx.attacker_weapon = holds_weapon(hero_.weapon_type);
     if (art) ctx = *art;
+    ctx.event_factor *= arts_->berserk_factor();
     if (c.remote && strike_hook_) {  // Mehrspieler: der Host rechnet
         if (cheat_kill_) ctx.fixed_damage[0] = 60000.0f;
         f->ring = time_ + kRingShow;

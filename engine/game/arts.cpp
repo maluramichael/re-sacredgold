@@ -483,6 +483,9 @@ void HeroArts::learn_all() {
         const uint32_t classes = sp ? sp->classes : wa ? wa->classes : 0;
         if ((classes & bit) && art_style(id) != ArtStyle::None) h.learn_art(sp ? 1 : 2, uint16_t(id), 1);
     }
+    // Der Zwerg bekommt zum Ausprobieren eine Kanone in den Platz 14, ohne sie gehen 1085 bis 1087 nicht.
+    if (h.hero_class() == rules::kDwarf && !h.inventory().equipped(14))
+        h.inventory().add_equipped(make_inventory_item(s_.data(), 3015), 14);
     h.art_bar() = ArtBar();
     h.art_bar().min_slots = 5;
     update_times();
@@ -735,6 +738,7 @@ void HeroArts::reset() {
     bolts_.clear();
     later_.clear();
     zones_.clear();
+    dots_.clear();
     visuals_.clear();
     if (s_.has_character()) apply_boost();
 }
