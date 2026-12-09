@@ -12,7 +12,7 @@ struct KeyName {
 };
 
 // Codes wie winuser.h (VK_*); die Namen sind die der Einstellungsdatei.
-const KeyName kKeys[] = {
+constexpr KeyName kKeys[] = {
     {0x08, "Backspace"}, {0x09, "Tab"},    {0x0D, "Enter"},    {0x13, "Pause"},      {0x1B, "Esc"},
     {0x20, "Space"},     {0x21, "PageUp"}, {0x22, "PageDown"}, {0x23, "End"},        {0x24, "Home"},
     {0x25, "Left"},      {0x26, "Up"},     {0x27, "Right"},    {0x28, "Down"},       {0x2D, "Insert"},

@@ -33,6 +33,8 @@
 //                                     ui/key_names.h, erlaubt sind F1 bis F7, F10 bis F12, Insert, Delete, Home, End,
 //                                     Pause, ScrollLock, Backquote; Option -menukey geht vor
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "gfx/types.h"
 
@@ -111,6 +113,9 @@ struct UiSettings {
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };
+
+// Die Zeilen "schlüssel = wert" eines Textes der Reihe nach (Kommentare und Zeilen ohne "=" entfallen).
+std::vector<std::pair<std::string, std::string>> settings_lines(const std::string& text);
 
 // Text der Datei.
 std::string format_settings(const UiSettings& s);

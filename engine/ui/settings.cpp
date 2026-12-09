@@ -100,8 +100,8 @@ std::string format_settings(const UiSettings& s) {
     return out;
 }
 
-UiSettings parse_settings(const std::string& text, const UiSettings& base) {
-    UiSettings s = base;
+std::vector<std::pair<std::string, std::string>> settings_lines(const std::string& text) {
+    std::vector<std::pair<std::string, std::string>> out;
     size_t pos = 0;
     while (pos < text.size()) {
         size_t end = text.find('\n', pos);
@@ -111,8 +111,16 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
         const size_t hash = line.find_first_of("#;");  // Kommentar wie silver.ini (re-silver)
         if (hash != std::string::npos) line.resize(hash);
         const size_t eq = line.find('=');
-        if (eq == std::string::npos) continue;
-        const std::string key = trim(line.substr(0, eq)), value = trim(line.substr(eq + 1));
+        if (eq != std::string::npos) out.emplace_back(trim(line.substr(0, eq)), trim(line.substr(eq + 1)));
+    }
+    return out;
+}
+
+UiSettings parse_settings(const std::string& text, const UiSettings& base) {
+    UiSettings s = base;
+    for (const auto& line : settings_lines(text)) {
+        const std::string& key = line.first;
+        const std::string& value = line.second;
         int n = 0;
         if (key == "resolution") {
             int w = 0, h = 0;

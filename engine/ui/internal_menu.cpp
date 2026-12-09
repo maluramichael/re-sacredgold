@@ -18,9 +18,9 @@ using re::menu::Nav;
 
 // Namen der Auswahllisten: die der Einstellungsdatei (ui_scale) bzw. des Schalters (Entwickler), zugleich der
 // Schlüssel für die Beschriftung.
-const char* const kScaleNames[] = {"auto", "1", "1.5", "2", "2.5", "3", "4"};  // wie die Liste des Launchers
-const char* const kWeatherNames[] = {"sectors", "rain", "fog", "snow", "none"};
-const char* const kTurboNames[] = {"off", "4", "8", "16"};
+constexpr const char* kScaleNames[] = {"auto", "1", "1.5", "2", "2.5", "3", "4"};  // wie die Liste des Launchers
+constexpr const char* kWeatherNames[] = {"sectors", "rain", "fog", "snow", "none"};
+constexpr const char* kTurboNames[] = {"off", "4", "8", "16"};
 
 // Persistierte Zeilen: Schlüssel der sacred.ini ist die Kennung, der Abschnitt bleibt leer (die Datei kennt keine).
 Entry ini_entry(const char* id, const char* tab, Kind kind, int def) {
@@ -33,9 +33,12 @@ Entry ini_entry(const char* id, const char* tab, Kind kind, int def) {
 Entry ini_toggle(const char* id, const char* tab, int def) {
     return ini_entry(id, tab, Kind::Toggle, def);
 }
-Entry ini_number(const char* id, const char* tab, int def, int lo, int hi, int step) {
+struct Range {
+    int lo, hi, step;
+};
+Entry ini_number(const char* id, const char* tab, int def, Range r) {
     Entry e = ini_entry(id, tab, Kind::Number, def);
-    e.min = lo, e.max = hi, e.step = step;
+    e.min = r.lo, e.max = r.hi, e.step = r.step;
     return e;
 }
 // Zeilen der Entwickler-Reiter: nicht gespeichert (kein Abschnitt).
@@ -45,9 +48,9 @@ Entry dev(const char* id, const char* tab, Kind kind, int def = 0) {
     e.developer = true;
     return e;
 }
-Entry dev_number(const char* id, const char* tab, int def, int lo, int hi) {
+Entry dev_number(const char* id, const char* tab, int def, Range r) {
     Entry e = dev(id, tab, Kind::Number, def);
-    e.min = lo, e.max = hi;
+    e.min = r.lo, e.max = r.hi;
     return e;
 }
 Entry dev_choice(const char* id, const char* tab, const char* const* names, int count) {
@@ -62,7 +65,7 @@ struct Spot {
     int x, y, floor;
 };
 // Ziele des Reiters Teleporter: die Stellen der -tp-Zeilen in tools/try.txt (Zellen der Hauptwelt).
-const Spot kSpots[] = {
+constexpr Spot kSpots[] = {
     {"tp_chapel", 3237, 2527, 0}, {"tp_village", 3429, 2556, 0}, {"tp_smith", 3255, 2869, 0},
     {"tp_stable", 3358, 2516, 0}, {"tp_goblins", 2976, 2784, 0}, {"tp_dungeon", 4824, 389, 0},
     {"tp_stone1", 3355, 2460, 0}, {"tp_stone2", 2642, 3060, 0},
@@ -70,7 +73,7 @@ const Spot kSpots[] = {
 
 // Zeilen, deren Wert das Menü nicht selbst hält: Zustand der Cheats (die Wirkung bleibt bei flow::apply_cheat) und
 // Schalter der Entwickler. Reihenfolge wie snapshot_.
-const char* const kTracked[] = {"god", "kill", "unseen", "speed", "dev_weather", "dev_turbo", "dev_daytime"};
+constexpr const char* kTracked[] = {"god", "kill", "unseen", "speed", "dev_weather", "dev_turbo", "dev_daytime"};
 constexpr size_t kTrackedCheats = 4;  // die ersten vier sind Cheats
 
 struct Text {
@@ -79,7 +82,7 @@ struct Text {
     const char* de;
 };
 
-const Text kLabels[] = {
+constexpr Text kLabels[] = {
     // Reiter
     {"ui", "Interface", "Oberfläche"},
     {"graphics", "Graphics", "Grafik"},
@@ -153,7 +156,7 @@ const Text kLabels[] = {
 };
 
 // Was eine Zeile bedeutet, wenn der Name nicht reicht.
-const Text kHints[] = {
+constexpr Text kHints[] = {
     {"pickup_auto", "0 everything, 1 gold and unique items, 2 gold only.",
      "0 alles, 1 Gold und Einzigartiges, 2 Gold."},
     {"detail_level", "0 low, 1 medium, 2 high.", "0 niedrig, 1 mittel, 2 hoch."},
@@ -167,9 +170,9 @@ const Text kHints[] = {
 
 // Zeilen, die erst nach einem Neustart wirken bzw. die das Spiel noch nicht auswertet (wie die Zeilen des
 // Optionsfensters des Originals: gespeichert, ohne Wirkung; docs/launcher.md Reiter Controls).
-const char* const kRestart[] = {"vsync"};
-const char* const kNoEffect[] = {"detail_level", "fsaa",        "voice_volume", "sound",
-                                 "pickup_anim",  "pickup_auto", "auto_track"};
+constexpr const char* kRestart[] = {"vsync"};
+constexpr const char* kNoEffect[] = {"detail_level", "fsaa",        "voice_volume", "sound",
+                                     "pickup_anim",  "pickup_auto", "auto_track"};
 
 template <size_t N>
 bool listed(const char* const (&list)[N], const std::string& id) {
@@ -212,23 +215,8 @@ TextStyle small_style() {
 
 IniMap ini_lines(const std::string& text) {
     IniMap m;
-    size_t pos = 0;
-    while (pos < text.size()) {
-        size_t end = text.find('\n', pos);
-        if (end == std::string::npos) end = text.size();
-        std::string line = text.substr(pos, end - pos);
-        pos = end + 1;
-        const size_t hash = line.find_first_of("#;");
-        if (hash != std::string::npos) line.resize(hash);
-        const size_t eq = line.find('=');
-        if (eq == std::string::npos) continue;
-        const auto trim = [](const std::string& s) {
-            const size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
-            return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
-        };
-        const std::string key = trim(line.substr(0, eq));
-        if (!key.empty()) m[key] = trim(line.substr(eq + 1));
-    }
+    for (const auto& line : settings_lines(text))
+        if (!line.first.empty()) m[line.first] = line.second;
     return m;
 }
 
@@ -260,13 +248,13 @@ const std::vector<Entry>& InternalMenu::entries() {
         v.push_back(ini_toggle("ui_integer", "ui", 0));
         // Grafik
         v.push_back(ini_toggle("vsync", "graphics", 1));
-        v.push_back(ini_number("detail_level", "graphics", 2, 0, 2, 1));
+        v.push_back(ini_number("detail_level", "graphics", 2, {0, 2, 1}));
         v.push_back(ini_toggle("fsaa", "graphics", 0));
-        v.push_back(ini_number("map_alpha", "graphics", 127, 0, 254, 10));
+        v.push_back(ini_number("map_alpha", "graphics", 127, {0, 254, 10}));
         // Ton
-        v.push_back(ini_number("music_volume", "sound", 51, 0, 100, 5));
-        v.push_back(ini_number("sfx_volume", "sound", 64, 0, 125, 5));
-        v.push_back(ini_number("voice_volume", "sound", 64, 0, 125, 5));
+        v.push_back(ini_number("music_volume", "sound", 51, {0, 100, 5}));
+        v.push_back(ini_number("sfx_volume", "sound", 64, {0, 125, 5}));
+        v.push_back(ini_number("voice_volume", "sound", 64, {0, 125, 5}));
         v.push_back(ini_toggle("sound", "sound", 1));
         // Steuerung
         v.push_back(ini_entry("menu_key", "controls", Kind::Key, 0x79));
@@ -274,13 +262,13 @@ const std::vector<Entry>& InternalMenu::entries() {
         v.push_back(ini_toggle("autosave", "game", 1));
         v.push_back(ini_toggle("explore_map", "game", 1));
         v.push_back(ini_toggle("pickup_anim", "game", 1));
-        v.push_back(ini_number("pickup_auto", "game", 0, 0, 2, 1));
+        v.push_back(ini_number("pickup_auto", "game", 0, {0, 2, 1}));
         v.push_back(ini_toggle("auto_track", "game", 1));
         // Cheats
         v.push_back(dev("god", "cheats", Kind::Toggle));
         v.push_back(dev("kill", "cheats", Kind::Toggle));
         v.push_back(dev("unseen", "cheats", Kind::Toggle));
-        v.push_back(dev_number("speed", "cheats", 1, 1, 10));
+        v.push_back(dev_number("speed", "cheats", 1, {1, 10, 1}));
         v.push_back(dev("heal", "cheats", Kind::Action));
         v.push_back(dev("killall", "cheats", Kind::Action));
         v.push_back(dev("level", "cheats", Kind::Action));
@@ -289,14 +277,14 @@ const std::vector<Entry>& InternalMenu::entries() {
         v.push_back(dev("gold1", "cheats", Kind::Action));
         v.push_back(dev("gold2", "cheats", Kind::Action));
         v.push_back(dev("arts", "cheats", Kind::Action));
-        v.push_back(dev_number("item_type", "cheats", 3015, 0, 999999));
+        v.push_back(dev_number("item_type", "cheats", 3015, {0, 999999, 1}));
         v.push_back(dev("item_give", "cheats", Kind::Action));
         // Teleporter
         for (const Spot& s : kSpots) v.push_back(dev(s.id, "teleport", Kind::Action));
         // Entwickler
         v.push_back(dev_choice("dev_weather", "developer", kWeatherNames, int(std::size(kWeatherNames))));
         v.push_back(dev_choice("dev_turbo", "developer", kTurboNames, int(std::size(kTurboNames))));
-        v.push_back(dev_number("dev_daytime", "developer", 12, 0, 23));
+        v.push_back(dev_number("dev_daytime", "developer", 12, {0, 23, 1}));
         return v;
     }();
     return list;
