@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/bytes.h"
+#include "game/hero_inventory.h"
 #include "gamedata/weapons.h"
 
 namespace sacred::game {
@@ -178,6 +179,42 @@ inline ItemValues read_values(SaveReader& r) {
     for (uint8_t& x : v.legacy) x = r.u8();
     v.smith_level = r.u8();
     return v;
+}
+
+// Ein Gegenstand des Inventars (game/hero_inventory.h) Feld für Feld; auch in der Datei der gemeinsamen Truhe
+// (game/shared_chest.h).
+inline void write_item(SaveWriter& w, const InventoryItem& it) {
+    w.u32(it.id);
+    w.u32(it.type);
+    w.i32(it.category);
+    w.i32(it.weapon_kind);
+    w.u8(it.size.width);
+    w.u8(it.size.height);
+    write_values(w, it.values);
+    w.count(it.socketed.size());
+    for (const ItemValues& v : it.socketed) write_values(w, v);
+    w.u32(it.name_key);
+}
+
+// Kleinste Größe eines geschriebenen Gegenstands (ohne gesockelte).
+constexpr size_t kItemMin = 4 + 4 + 4 + 4 + 1 + 1 + kValuesBytes + 4 + 4;
+
+inline InventoryItem read_item(SaveReader& r) {
+    InventoryItem it;
+    it.id = r.u32();
+    it.type = r.u32();
+    it.category = r.i32();
+    it.weapon_kind = r.i32();
+    it.size.width = r.u8();
+    it.size.height = r.u8();
+    if (it.size.width < 1 || it.size.width > 8 || it.size.height < 1 || it.size.height > 8)
+        throw std::runtime_error("Ungültige Größe eines Gegenstands");
+    it.values = read_values(r);
+    const size_t n = r.count(kValuesBytes);
+    it.socketed.reserve(n);
+    for (size_t i = 0; i < n; ++i) it.socketed.push_back(read_values(r));
+    it.name_key = r.u32();
+    return it;
 }
 
 // CRC-32 (IEEE 802.3, wie zlib) über einen Bereich.

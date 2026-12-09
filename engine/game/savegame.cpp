@@ -56,40 +56,7 @@ uint8_t enum_u8(SaveReader& r, uint8_t max, const char* what) {
     return v;
 }
 
-// ---- Gegenstände -----------------------------------------------------------------------------------------
-
-void write_item(SaveWriter& w, const InventoryItem& it) {
-    w.u32(it.id);
-    w.u32(it.type);
-    w.i32(it.category);
-    w.i32(it.weapon_kind);
-    w.u8(it.size.width);
-    w.u8(it.size.height);
-    write_values(w, it.values);
-    w.count(it.socketed.size());
-    for (const ItemValues& v : it.socketed) write_values(w, v);
-    w.u32(it.name_key);
-}
-
-constexpr size_t kItemMin = 4 + 4 + 4 + 4 + 1 + 1 + kValuesBytes + 4 + 4;
-
-InventoryItem read_item(SaveReader& r) {
-    InventoryItem it;
-    it.id = r.u32();
-    it.type = r.u32();
-    it.category = r.i32();
-    it.weapon_kind = r.i32();
-    it.size.width = r.u8();
-    it.size.height = r.u8();
-    if (it.size.width < 1 || it.size.width > 8 || it.size.height < 1 || it.size.height > 8)
-        bad("Ungültige Größe eines Gegenstands");
-    it.values = read_values(r);
-    const size_t n = r.count(kValuesBytes);
-    it.socketed.reserve(n);
-    for (size_t i = 0; i < n; ++i) it.socketed.push_back(read_values(r));
-    it.name_key = r.u32();
-    return it;
-}
+// Gegenstände schreiben und lesen write_item und read_item (game/save_io.h), auch für die gemeinsame Truhe.
 
 // ---- Held ------------------------------------------------------------------------------------------------
 
