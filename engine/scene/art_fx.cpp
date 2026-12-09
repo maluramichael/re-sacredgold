@@ -91,7 +91,7 @@ const FxPreset kPresets[size_t(Fx::Count)] = {
     {L::Glow03, S::Column, false, 20, 6, 0, 50, 0, 2, 20, 6, -10, 4, 5, 1, -2.5f, -150, 0, 0xE0E0E0},
     // FearColumn: Höllenfurcht 1012 (effects.md "The fear"): eine goldene Lichtsäule (GLOW01 in 255, 162, 102) über
     // orangem Glühen, hier als Säule aus Teilchen (eigene Festlegung der Form)
-    {L::Glow01, S::Column, true, 12, 8, 0, 120, 0, 2, 26, 8, -10, 4, 9, 2, -2, -90, 0, 0xFFA266},
+    {L::Glow01, S::Column, false, 6, 8, 0, 120, 0, 2, 26, 8, -10, 4, 9, 2, -2, -90, 0, 0xFFA266},
     // AuraRise, ImpactBurst, ZoneGlow, BoltGlow: allgemein, in der Farbe des Ereignisses
     {L::Sparks06, S::Ring, false, 60, 22, 0, 10, 0, 2, 22, 8, -25, 8, 4.5f, 1, -2, -150, 0, 0},
     {L::Sparks06, S::Burst, false, 50, 6, 20, 20, 0, 60, 50, 40, 120, 30, 4, 1, -3, -200, 0, 0},

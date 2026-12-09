@@ -13,6 +13,15 @@ SACRED_TEST_DATA(combat_arts_wood_elf) {
               game::art_style(3) == game::ArtStyle::Spell && game::art_style(1006) == game::ArtStyle::Special,
           "3 (Einhorn) und 1006 (Spinnenpfeil) sind gelernt und umgesetzt");
 
+    // Die gerufenen Typen haben Satz und Modell (sie werden gezeichnet).
+    for (const int type : {71, 72, 588, 594, 595, 596}) {
+        const game::ActorType& at = f.s->types().get(type);
+        std::printf("     Typ %d: Modell \"%s\", Satz %d, Textur %u, Größe %u\n", type, at.model.c_str(),
+                    at.has_record ? 1 : 0, at.texture, at.hit_size);
+        check(at.used && !at.model.empty() && at.has_record, "Typ " + std::to_string(type) + " hat Modell und Satz");
+        check(f.models->preload(at.model, 0.0), "Typ " + std::to_string(type) + ": das Modell " + at.model + " lädt");
+    }
+
     const int wc = f.combat().hero().weapon_class;
     const bool bow = wc == 7 || wc == 12;
     std::printf("     Waffenklasse in der Hand: %d\n", wc);
