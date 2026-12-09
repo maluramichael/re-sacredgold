@@ -128,7 +128,7 @@ SACRED_TEST(shared_chest_damaged) {
 
     // Beschädigte Datei: wird zur Seite gelegt, nie überschrieben.
     const std::string path = chest_file("damaged.rsc");
-    std::vector<uint8_t> cut(bytes.begin(), bytes.begin() + 60);
+    const std::vector<uint8_t> cut(bytes.begin(), bytes.begin() + 60);
     write_file(path, cut);
     game::SharedChest b = filled();
     check(!b.load(path, &err) && !err.empty() && b.items().empty() && !file_exists(path) &&
@@ -149,14 +149,15 @@ SACRED_TEST(shared_chest_full_and_gate) {
     check(c.take(c.at_cell(3, 4)) && c.has_room(thing(1, 1, 1)) && !c.has_room(thing(1, 1, 2)),
           "eine freie Zelle nimmt 1 x 1, nicht 1 x 2");
 
+    constexpr bool kOn = true, kOff = false;
     game::ChestGate g;
-    check(game::shared_chest_active(true, g) && !game::shared_chest_active(false, g), "Einstellung entscheidet");
+    check(game::shared_chest_active(kOn, g) && !game::shared_chest_active(kOff, g), "Einstellung entscheidet");
     g.original_mode = true;
-    check(!game::shared_chest_active(true, g), "Original-Modus: nie");
+    check(!game::shared_chest_active(kOn, g), "Original-Modus: nie");
     g = game::ChestGate();
     g.autopilot = true;
-    check(!game::shared_chest_active(true, g), "Autopilot: nie");
+    check(!game::shared_chest_active(kOn, g), "Autopilot: nie");
     g = game::ChestGate();
     g.multiplayer_guest = true;
-    check(!game::shared_chest_active(true, g), "Gast im Mehrspieler: nie");
+    check(!game::shared_chest_active(kOn, g), "Gast im Mehrspieler: nie");
 }

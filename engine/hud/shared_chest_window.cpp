@@ -15,8 +15,8 @@
 namespace sacred::hud {
 namespace {
 
-const Anchor kChestA = Anchor::TopLeft;
-const RectF kGrid{0, kChestGridY, kCell* game::kChestWidth, kCell* game::kChestHeight};
+constexpr Anchor kChestA = Anchor::TopLeft;
+constexpr RectF kGrid{0, kChestGridY, kCell* game::kChestWidth, kCell* game::kChestHeight};
 // Zellen wie im Händlerfenster: blau, rot für Unbenutzbares.
 constexpr uint32_t kTintItem = 0x403d59abu, kTintBad = 0x40ff0000u;
 constexpr uint32_t kYellowish = 0xffffff80u, kNoteColor = 0xffff8080u;
@@ -42,8 +42,9 @@ RectF chest_cell(int x, int y) {
     return RectF{kCell * float(x), kChestGridY + kCell * float(y), kCell, kCell};
 }
 
-void SharedChestWindow::report(game::ChestMove r, bool deposit, ChestFrame& out) {
+void SharedChestWindow::report(game::ChestMove r, Act act, ChestFrame& out) {
     const bool de = german(compare_);
+    const bool deposit = act == Act::Deposit;
     const char* text = nullptr;
     switch (r) {
         case game::ChestMove::Ok:
@@ -70,27 +71,29 @@ void SharedChestWindow::report(game::ChestMove r, bool deposit, ChestFrame& out)
 void SharedChestWindow::click_chest(float vx, float vy, Env& e) {
     game::HeroInventory& inv = e.hero.inventory();
     if (inv.held()) {  // Gegenstand am Zeiger: einlegen
-        report(game::chest_deposit(inv, e.chest, inv.held(), e.io), true, e.out);
+        report(game::chest_deposit(inv, e.chest, inv.held(), e.io), Act::Deposit, e.out);
         return;
     }
     const uint32_t serial = e.chest.at_cell(int(std::floor(vx / kCell)), int(std::floor((vy - kChestGridY) / kCell)));
-    if (serial) report(game::chest_withdraw(inv, e.chest, serial, e.io), false, e.out);
+    if (serial) report(game::chest_withdraw(inv, e.chest, serial, e.io), Act::Withdraw, e.out);
 }
 
 void SharedChestWindow::click_backpack(float vx, float vy, Env& e) {
     game::HeroInventory& inv = e.hero.inventory();
     int cx = 0, cy = 0;
     if (inv.held() || !grid_cell_at(vx, vy, cx, cy)) return;
-    if (const uint32_t id = inv.at_cell(cx, cy)) report(game::chest_deposit(inv, e.chest, id, e.io), true, e.out);
+    if (const uint32_t id = inv.at_cell(cx, cy))
+        report(game::chest_deposit(inv, e.chest, id, e.io), Act::Deposit, e.out);
 }
 
-ChestFrame SharedChestWindow::before_hud(Ui& ui, HudInput& in, Hud& hud, game::HeroCharacter& hero,
-                                         game::SharedChest& chest, const game::ChestIo& io) {
+ChestFrame SharedChestWindow::before_hud(Ui& ui, HudInput& in, Hud& hud, const ChestSession& session) {
     ChestFrame out;
     if (!open_) return out;
+    game::HeroCharacter& hero = session.hero;
     if (announce_) {
         announce_ = false;
-        hud.set_inventory_open(true, &hero);
+        constexpr bool kShow = true;
+        hud.set_inventory_open(kShow, &hero);
     } else if (!hud.inventory_open()) {
         close();  // das Inventar ist zu (I, Esc): die Truhe auch
         return out;
@@ -100,7 +103,7 @@ ChestFrame SharedChestWindow::before_hud(Ui& ui, HudInput& in, Hud& hud, game::H
     mouse_y_ = in.mouse_y;
     hover_ = 0;
     const UiScale& us = ui.scale();
-    Env env{hero, chest, io, out};
+    Env env{hero, session.chest, session.io, out};
     const bool inside = over(us, kChestWindow, in.mouse_x, in.mouse_y);
     float vx = 0, vy = 0;
     to_panel(us, Panel::Merchant, in.mouse_x, in.mouse_y, vx, vy);
@@ -108,7 +111,7 @@ ChestFrame SharedChestWindow::before_hud(Ui& ui, HudInput& in, Hud& hud, game::H
         out.over_ui = true;
         out.click_used = in.left_pressed || in.right_pressed;
         if (over(us, kGrid, in.mouse_x, in.mouse_y)) {
-            hover_ = chest.at_cell(int(std::floor(vx / kCell)), int(std::floor((vy - kChestGridY) / kCell)));
+            hover_ = session.chest.at_cell(int(std::floor(vx / kCell)), int(std::floor((vy - kChestGridY) / kCell)));
             if (in.left_pressed) click_chest(vx, vy, env);
         }
     } else if (in.left_pressed && in.mouse_x >= 0) {

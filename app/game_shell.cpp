@@ -1368,7 +1368,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             for (uint32_t id : mf.sounds)
                 if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
             if (!mf.message.empty()) log_line("Handel: %s", mf.message.c_str());
-            cf = chest_play_.before_hud(*game_ui_, hi, hud_, saves_, s, *interact_, settings_.autosave_slots);
+            cf = chest_play_.before_hud(*game_ui_, hi, hud_,
+                                        ChestWorld{saves_, s, *interact_, settings_.autosave_slots});
             bf = book_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
             for (uint32_t id : bf.sounds)
                 if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);

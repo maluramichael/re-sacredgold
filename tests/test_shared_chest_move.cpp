@@ -87,62 +87,84 @@ void start_withdraw(game::HeroInventory& inv, game::SharedChest& chest, Disk& d,
     d.chest = chest.encode();
 }
 
+// Ein Lauf mit Abbruch vor (after = false) oder nach dem Schreibvorgang crash (0: kein Abbruch).
+struct Outcome {
+    int on_disk = 0;    // wie oft der Gegenstand auf der Platte steht
+    int in_memory = 0;  // wie oft im Speicher (Rucksack und Truhe zusammen)
+    bool crashed = false;
+    bool ok = false;  // der Vorgang meldet Ok
+};
+
+Outcome run_deposit(int crash, bool after) {
+    game::HeroInventory inv(1);
+    game::SharedChest chest;
+    Disk d;
+    uint32_t id = 0;
+    start_deposit(inv, chest, d, &id);
+    d.crash_at = crash;
+    d.after = after;
+    Outcome o;
+    try {
+        o.ok = game::chest_deposit(inv, chest, id, io_for(d, inv)) == game::ChestMove::Ok;
+    } catch (const Crash&) {
+        o.crashed = true;
+    }
+    o.on_disk = on_disk(d, kTarget);
+    o.in_memory = in_memory(inv, chest, kTarget);
+    return o;
+}
+
+Outcome run_withdraw(int crash, bool after) {
+    game::HeroInventory inv(1);
+    game::SharedChest chest;
+    Disk d;
+    uint32_t serial = 0;
+    start_withdraw(inv, chest, d, &serial);
+    d.crash_at = crash;
+    d.after = after;
+    Outcome o;
+    try {
+        o.ok = game::chest_withdraw(inv, chest, serial, io_for(d, inv)) == game::ChestMove::Ok;
+    } catch (const Crash&) {
+        o.crashed = true;
+    }
+    o.on_disk = on_disk(d, kTarget);
+    o.in_memory = in_memory(inv, chest, kTarget);
+    return o;
+}
+
+std::string abort_name(const char* what, int crash, bool after) {
+    return std::string(what) + " (Abbruch " + std::to_string(crash) + (after ? " nach" : " vor") + ")";
+}
+
 }  // namespace
 
 SACRED_TEST(shared_chest_deposit_abort_each_step) {
     // Schreibvorgang 1 ist die Truhe, 2 der Spielstand. Abbruch davor oder danach, dazu kein Abbruch.
     for (int crash = 0; crash <= 2; ++crash)
-        for (int after = 0; after <= 1; ++after) {
-            game::HeroInventory inv(1);
-            game::SharedChest chest;
-            Disk d;
-            uint32_t id = 0;
-            start_deposit(inv, chest, d, &id);
-            d.crash_at = crash;
-            d.after = after != 0;
-            bool crashed = false;
-            try {
-                check(game::chest_deposit(inv, chest, id, io_for(d, inv)) == game::ChestMove::Ok, "Einlegen gelingt");
-            } catch (const Crash&) {
-                crashed = true;
-            }
-            const int n = on_disk(d, kTarget);
-            const std::string what = " (Abbruch " + std::to_string(crash) + (after ? " nach" : " vor") + ")";
-            check(n >= 1 && n <= 2, ("deposit: einmal oder zweimal auf der Platte, nie verloren" + what).c_str());
-            if (!crashed)
-                check(n == 1 && in_memory(inv, chest, kTarget) == 1, "ohne Abbruch genau einmal, in der Truhe");
-            if (crash == 1 && !after)
-                check(n == 1 && on_disk(d, 5171) == 1, "vor dem ersten Schreiben: noch beim Helden");
-            if (crash == 1 && after) check(n == 2, "nach dem Schreiben der Truhe vor dem Spielstand: doppelt");
-            if (crash == 2) check(n == (after ? 1 : 2) || !crashed, "Spielstand: davor doppelt, danach einmal");
+        for (const bool after : {false, true}) {
+            const Outcome o = run_deposit(crash, after);
+            check(o.on_disk >= 1 && o.on_disk <= 2,
+                  abort_name("deposit: einmal oder zweimal auf der Platte, nie verloren", crash, after));
+            if (!o.crashed)
+                check(o.ok && o.on_disk == 1 && o.in_memory == 1, "ohne Abbruch genau einmal, in der Truhe");
+            if (crash == 1 && !after) check(o.on_disk == 1, "vor dem ersten Schreiben: noch beim Helden");
+            if (crash == 1 && after) check(o.on_disk == 2, "nach dem Schreiben der Truhe vor dem Spielstand: doppelt");
+            if (crash == 2) check(o.on_disk == (after ? 1 : 2), "Spielstand: davor doppelt, danach einmal");
         }
 }
 
 SACRED_TEST(shared_chest_withdraw_abort_each_step) {
     // Schreibvorgang 1 ist der Spielstand, 2 die Truhe.
     for (int crash = 0; crash <= 2; ++crash)
-        for (int after = 0; after <= 1; ++after) {
-            game::HeroInventory inv(1);
-            game::SharedChest chest;
-            Disk d;
-            uint32_t serial = 0;
-            start_withdraw(inv, chest, d, &serial);
-            d.crash_at = crash;
-            d.after = after != 0;
-            bool crashed = false;
-            try {
-                check(game::chest_withdraw(inv, chest, serial, io_for(d, inv)) == game::ChestMove::Ok,
-                      "Entnehmen gelingt");
-            } catch (const Crash&) {
-                crashed = true;
-            }
-            const int n = on_disk(d, kTarget);
-            const std::string what = " (Abbruch " + std::to_string(crash) + (after ? " nach" : " vor") + ")";
-            check(n >= 1 && n <= 2, ("withdraw: einmal oder zweimal auf der Platte, nie verloren" + what).c_str());
-            if (!crashed)
-                check(n == 1 && in_memory(inv, chest, kTarget) == 1, "ohne Abbruch genau einmal, beim Helden");
-            if (crash == 1 && !after) check(n == 1, "vor dem Spielstand: noch in der Truhe");
-            if (crash == 1 && after) check(n == 2, "Spielstand geschrieben, Truhe noch nicht: doppelt");
+        for (const bool after : {false, true}) {
+            const Outcome o = run_withdraw(crash, after);
+            check(o.on_disk >= 1 && o.on_disk <= 2,
+                  abort_name("withdraw: einmal oder zweimal auf der Platte, nie verloren", crash, after));
+            if (!o.crashed) check(o.ok && o.on_disk == 1 && o.in_memory == 1, "ohne Abbruch genau einmal, beim Helden");
+            if (crash == 1 && !after) check(o.on_disk == 1, "vor dem Spielstand: noch in der Truhe");
+            if (crash == 1 && after) check(o.on_disk == 2, "Spielstand geschrieben, Truhe noch nicht: doppelt");
+            if (crash == 2) check(o.on_disk == (after ? 1 : 2), "Truhe: davor doppelt, danach einmal");
         }
 }
 

@@ -33,9 +33,16 @@ class ItemPictures;
 struct HudInput;
 
 // Fenster 640 x 312: Kopf mit dem Titel, Raster 20 x 8 Zellen ab (0, 52). Die Reiter des Rucksacks beginnen bei 352.
-const RectF kChestWindow{0, 0, 640, 312};
+constexpr RectF kChestWindow{0, 0, 640, 312};
 constexpr float kChestGridY = 52;
 RectF chest_cell(int x, int y);
+
+// Was das Fenster je Bild braucht: Held, Truhe und die zwei Schreibvorgänge (game/shared_chest_move.h).
+struct ChestSession {
+    game::HeroCharacter& hero;
+    game::SharedChest& chest;
+    const game::ChestIo& io;
+};
 
 struct ChestFrame {
     bool over_ui = false;     // Maus über dem Fenster: kein Laufen
@@ -54,8 +61,7 @@ public:
     bool is_open() const { return open_; }
 
     // Vor Hud::frame: Fenster öffnen, Eingabe auswerten und aus `in` nehmen, was ihm gehört.
-    ChestFrame before_hud(Ui& ui, HudInput& in, Hud& hud, game::HeroCharacter& hero, game::SharedChest& chest,
-                          const game::ChestIo& io);
+    ChestFrame before_hud(Ui& ui, HudInput& in, Hud& hud, const ChestSession& session);
     // Fenster und Inhalt vor Hud::draw, Tooltip und Meldung danach.
     void draw(Ui& ui, game::HeroCharacter& hero, const game::SharedChest& chest);
     void draw_overlay(Ui& ui, game::HeroCharacter& hero, const game::SharedChest& chest);
@@ -73,7 +79,8 @@ private:
     };
     void click_chest(float vx, float vy, Env& e);
     void click_backpack(float vx, float vy, Env& e);
-    void report(game::ChestMove r, bool deposit, ChestFrame& out);
+    enum class Act : uint8_t { Deposit, Withdraw };
+    void report(game::ChestMove r, Act act, ChestFrame& out);
     void draw_frame(Ui& ui);
 
     const HudImages* images_ = nullptr;

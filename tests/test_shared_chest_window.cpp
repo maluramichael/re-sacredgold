@@ -24,7 +24,7 @@ namespace {
 const GameData& window_game_data(const std::string& game_dir) {
     static std::unique_ptr<GameData> g;
     if (!g) {
-        Vfs vfs(game_dir, "");
+        const Vfs vfs(game_dir, "");
         g = std::make_unique<GameData>(GameData::load(vfs));
     }
     return *g;
@@ -49,7 +49,7 @@ struct Rig {
     // Ein Bild: Fenster vor der Oberfläche, wie GameShell es fährt.
     hud::HudInput step(hud::HudInput in) {
         ui.begin(nullptr, us, UiInput());
-        last = window.before_hud(ui, in, hud, hero, chest, io);
+        last = window.before_hud(ui, in, hud, hud::ChestSession{hero, chest, io});
         hud.frame(ui, in, hero, 720);
         return in;
     }

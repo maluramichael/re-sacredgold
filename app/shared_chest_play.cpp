@@ -39,18 +39,17 @@ std::string SharedChestPlay::open(const game::GameSession& s, bool german, bool 
     return std::string();
 }
 
-hud::ChestFrame SharedChestPlay::before_hud(Ui& ui, hud::HudInput& in, hud::Hud& hud, SavePlay& saves,
-                                            game::GameSession& s, interact::Interaction& interaction,
-                                            int rotation_slots) {
+hud::ChestFrame SharedChestPlay::before_hud(Ui& ui, hud::HudInput& in, hud::Hud& hud, const ChestWorld& world) {
     if (!window_.is_open()) return {};
     game::ChestIo io;
     io.write_chest = [this](game::SharedChest& c) { return c.save(path_); };
     // Der Spielstand des Helden in den nächsten Platz des Auto-Saves (Rotation), nie in einen manuellen.
-    io.save_hero = [&]() {
-        const int slot = flow::Autosave::pick_slot(saves.heads(), rotation_slots);
-        return saves.save(slot, flow::Autosave::name_at(int64_t(std::time(nullptr))), &s, &interaction);
+    io.save_hero = [&world]() {
+        const int slot = flow::Autosave::pick_slot(world.saves.heads(), world.rotation_slots);
+        return world.saves.save(slot, flow::Autosave::name_at(int64_t(std::time(nullptr))), &world.session,
+                                &world.interaction);
     };
-    const hud::ChestFrame f = window_.before_hud(ui, in, hud, s.character(), chest_, io);
+    const hud::ChestFrame f = window_.before_hud(ui, in, hud, hud::ChestSession{world.session.character(), chest_, io});
     if (!f.message.empty()) log_line("Gemeinsame Truhe: %s", f.message.c_str());
     return f;
 }

@@ -24,6 +24,14 @@ namespace interact {
 class Interaction;
 }
 
+// Was die Truhe in der Sitzung braucht, um den Spielstand des Helden zu schreiben.
+struct ChestWorld {
+    SavePlay& saves;
+    game::GameSession& session;
+    interact::Interaction& interaction;
+    int rotation_slots;  // Zahl der Plätze des Auto-Saves (UiSettings::autosave_slots)
+};
+
 class SharedChestPlay {
 public:
     // Einstellung und Lauf übernehmen (je Bild); ini_path: die sacred.ini, neben der die Datei der Truhe liegt.
@@ -36,9 +44,8 @@ public:
     // other_window: ein Dialog, Händler, Schmied oder eine Karte ist offen.
     std::string open(const game::GameSession& s, bool german, bool other_window);
     void close() { window_.close(); }
-    // Vor Hud::frame; rotation_slots: Zahl der Plätze des Auto-Saves (UiSettings::autosave_slots).
-    hud::ChestFrame before_hud(Ui& ui, hud::HudInput& in, hud::Hud& hud, SavePlay& saves, game::GameSession& s,
-                               interact::Interaction& interaction, int rotation_slots);
+    // Vor Hud::frame.
+    hud::ChestFrame before_hud(Ui& ui, hud::HudInput& in, hud::Hud& hud, const ChestWorld& world);
 
 private:
     game::SharedChest chest_;
