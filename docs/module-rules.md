@@ -142,7 +142,9 @@ Weitere Regeln (übernommen, Vektoren belegt in `rules_effects`):
 
 `kill_experience` nach OS `0x57D860` (übernommen): a + E b (Creature.pak `+0x08`, `+0x0A`, E auf Bronze-Maßstab); · ProzExp; auf Bronze bis Gold · (LevelKap/H)² über LevelKap (LevelKap roh nach Index d: 50, 120, 190); Boni als Summe (843 in % der Basis, blauer Trank + 0,5, Team + 0,07 je Mitglied); Boss · 2, sonst Champion · 1,5; · Gewichtung (0,04 bis t, (r − t)/(1 − t), 1 bis ObereEXPVoll 1,1, dann 1,1/r); · Abklingen 0,985^(H − 99) ab 100, 0,98^(H − 99) ab 125, 0,975^(H − 109) ab 150 (OH `sub_8213ED6`); · Ausblenden ab StartLevMulti[d + 1] + 10 bis [d + 2]; mindestens 1. Belegt (Test `rules_kill_experience`): Goblin (9 + 18 L) L2 an L2 45, mit blauem Trank 67, L4 an L1 68, an L2 75, L1 an L1 27; Gewichtung L80 an L92 0,2.
 
-Nicht nachgebaut: Mehrspielerbonus, Teilung in der Gruppe (Teambonus^min(n − 1, 3) (L + 9)²/Σ, übernommen, nur beschrieben), Gefolge und Reittiere.
+Teilung in der Gruppe (`rules/party.h`, OS `fight.md`: "In a party the kill is shared by Teambonus^min(n − 1, 3) and each member's (L + 9)² over their sum", übernommen): der Topf wächst mit Teambonus^min(n − 1, 3) (Balance.bin `0x1118`, belegt `net_world_party_split`: 1,33 in der GOG-Fassung 2.28), dann bekommt jedes Mitglied `Topf (L + 9)² / Σ (L + 9)²`, mindestens 1. Ob "shared by" den Topf vergrößert (hier angenommen) oder teilt, ist aus der Quelle nicht zu entscheiden (Annahme); die Gruppe im Mehrspieler: docs/module-net.md "Erfahrung in der Gruppe".
+
+Nicht nachgebaut: der "multiplayer bonus" in der Reihenfolge der Quelle (dort genannt, ohne Wert), Gefolge und Reittiere.
 
 ## Gegenstände
 

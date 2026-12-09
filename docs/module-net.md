@@ -1,6 +1,6 @@
 # Paket net: Mehrspieler, Master-Server und Spielsuche (Meilenstein 17, erste Stufe)
 
-Stand 05.12.2026. Zwei oder mehr Engines spielen zusammen: einer erstellt eine Sitzung und ist Host, die anderen finden sie in der Spielsuche (Liste vom Master-Server) oder verbinden sich direkt mit IP und Port. Alle starten am Startpunkt des Host-Feldzugs, sehen die anderen Helden als animierte Modelle mit Namen darüber, die Lagen werden übertragen und geglättet, und es gibt einen Chat. Kreaturen erzeugt in dieser Stufe jede Engine selbst aus den Skripten; synchron sind nur die Spieler.
+Stand 05.12.2026. Zwei oder mehr Engines spielen zusammen: einer erstellt eine Sitzung und ist Host, die anderen finden sie in der Spielsuche (Liste vom Master-Server) oder verbinden sich direkt mit IP und Port. Alle starten am Startpunkt des Host-Feldzugs, sehen die anderen Helden als animierte Modelle mit Namen darüber, die Lagen werden übertragen und geglättet, und es gibt einen Chat. Feindliche Kreaturen, Kämpfe, Beute und Erfahrung gehören dem Host und gelten für alle (Abschnitte "Gemeinsame Kreaturen" bis "Was der Host dem Spieler glaubt"); friedliche Figuren, Dialoge und Quests erzeugt jede Engine selbst aus den Skripten.
 
 Kein Ziel ist die Verträglichkeit mit dem Original (`tincat2.dll`, Lobby und Protokoll von Ascaron): das Protokoll gilt nur zwischen Engines von re-sacredgold.
 
@@ -39,7 +39,7 @@ Die Netzschicht des Originals (`tincat2.dll`, TCP-Strom zum `gameserver.exe`) is
 
 ## Protokoll
 
-Zwei Protokolle teilen sich einen UDP-Port, unterschieden an den ersten vier Bytes: `RSGN` (Spiel) und `RSGM` (Master). Alle Zahlen little-endian, Datagramme höchstens 1.200 Byte, nur IPv4. Version 1 (`kProtocolVersion`); Pakete anderer Version werden verworfen. Dazu `kEngineNetVersion` (1): Stand der Spielregeln im Netz, muss bei Host und Spieler gleich sein.
+Zwei Protokolle teilen sich einen UDP-Port, unterschieden an den ersten vier Bytes: `RSGN` (Spiel) und `RSGM` (Master). Alle Zahlen little-endian, Datagramme höchstens 1.200 Byte, nur IPv4. Version 1 (`kProtocolVersion`); Pakete anderer Version werden verworfen. Dazu `kEngineNetVersion` (3): Stand der Spielregeln im Netz, muss bei Host und Spieler gleich sein.
 
 ### Spiel (`RSGN`)
 
@@ -208,28 +208,88 @@ Eingabefelder brauchten getippte Zeichen: `Window::take_typed` (WM_CHAR im ANSI-
 - Fremde Helden: Modell der Klasse aus `ActorModels`, Laufen bei Gangart 2 oder mehr als 40 Einheiten je Sekunde zwischen zwei Proben, Standhöhe ihrer Zelle auf ihrer Ebene, Richtung aus dem Winkel, in Liste 3 ihrer Zelle wie Kreaturen; im Stockwerk eines Gebäudes nur, wenn der eigene Held die Ebene sieht.
 - Namen über allen Helden (auch dem eigenen), die letzte Chatzeile 7 s über dem Kopf des Sprechers, unten links der Verlauf (20 s, mit Meldungen der Engine), oben links der Zustand (Sitzung, Spieler, Ping).
 - Chat: Enter öffnet die Eingabe ("Sagen:"), Enter sendet, Esc schließt; solange sie offen ist, gehören Tasten ihr (Esc öffnet dann nicht das Esc-Menü). Der Host reicht Chat weiter und begrenzt ihn auf eine Zeile je Sekunde (fünf auf einmal).
-- Feindliche Kreaturen gehören dem Host (nächster Abschnitt). Friedliche Figuren, Gegenstände, Dialoge und Quests erzeugt jede Engine weiter selbst.
+- Feindliche Kreaturen gehören dem Host (nächster Abschnitt), die Beute der Kämpfe liegt für alle da. Friedliche Figuren, Skriptgegenstände, Dialoge und Quests erzeugt jede Engine weiter selbst.
 
 ## Gemeinsame Kreaturen (eigene Festlegung)
 
-`engine/coop/net_world.h/.cpp` (`HostWorld`, `ClientWorld`), `engine/game/combat_remote.cpp`. Die Netzschicht reicht dafür nur Bytes durch (Typ 32 `App`, `NetHost::send_app`, `NetClient::send_app`); `kEngineNetVersion` ist 2.
+`engine/coop/net_world.h/.cpp` (`HostWorld`, `ClientWorld`), `engine/game/combat_remote.cpp`. Die Netzschicht reicht dafür nur Bytes durch (Typ 32 `App`, `NetHost::send_app`, `NetClient::send_app`); `kEngineNetVersion` ist 3 (seit Kreaturen Spieler angreifen, Beute geteilt wird und der Host Schläge, Wirkungen und Ansprüche prüft).
 
 | Erstes Byte | Richtung | Art | Inhalt |
 |---|---|---|---|
-| 1 Reset | Host → Spieler | zuverlässig | alle Abbilder weg, der ganze Stand folgt |
+| 1 Reset | Host → Spieler | zuverlässig | alle Abbilder und Beute des Hosts weg, der ganze Stand folgt |
 | 2 Spawn | Host → Spieler | zuverlässig | je Kreatur: Kennung beim Host, Typ, Ausrüstung, Name |
 | 3 Remove | Host → Spieler | zuverlässig | Kennungen |
 | 4 States | Host → Spieler | unzuverlässig, 10 je Sekunde | je Kreatur: Lage, Gang, Kampfphase, Stufe, Leben, Zeiten, Todesbewegung |
+| 5 Hit | Host → Spieler | zuverlässig | eine Kreatur hat seinen Helden getroffen: Kennung der Kreatur, Schaden, Stufe, Waffenklasse, Tonprofil |
+| 6 Experience | Host → Spieler | zuverlässig | sein Anteil der Erfahrung einer Tötung, Kennung der Kreatur |
+| 7 LootSpawn | Host → Spieler | zuverlässig, 5 je Sekunde nach Änderung | je Gegenstand: Kennung beim Host, Ort, Ebene, Typ, Menge, Werte (130 Byte) |
+| 8 LootRemove | Host → Spieler | zuverlässig | Kennungen |
+| 9 ClaimResult | Host → Spieler | zuverlässig | Antwort auf einen Anspruch: 0 weg, 1 gewährt (mit dem Gegenstand), 2 abgelehnt (liegt noch) |
 | 16 Ready | Spieler → Host | unzuverlässig, 2 je Sekunde | Epoche, Ort des Helden |
 | 17 Strike | Spieler → Host | zuverlässig | Kennung, Kampfwerte des Helden, Schlag (auch Kampfkünste und Zauber) |
+| 18 Block | Spieler → Host | zuverlässig, bei Änderung und alle 3 s | Kampfwerte des Helden mit Verteidigung, Glück, Erfahrungsboni (unter 600 Byte, `net_world_block_wire_and_limits`) |
+| 19 Vitals | Spieler → Host | unzuverlässig, 4 je Sekunde | Leben, höchstes Leben, gefallen |
+| 20 Effect | Spieler → Host | zuverlässig | Wirkung einer Kampfkunst auf ein Abbild: Kennung, Art (1 Rückstoß, 2 Verwirrung, 3 Bekehrung), Maß, Richtung |
+| 21 Pickup | Spieler → Host | zuverlässig | Anspruch auf einen liegenden Gegenstand |
 
 - Der Host schickt die feindlichen Kreaturen bis 3.500 Einheiten um den Helden des Spielers (weg ab 4.200), in Stapeln bis 1.100 Byte.
 - Der Spieler entfernt seine eigenen feindlichen Kreaturen (nicht das Gefolge) und führt Abbilder (`Creature::remote`), die weder KI noch Kampf-KI bewegen.
-- Treffer, Schaden und Tod rechnet der Host mit den mitgeschickten Kampfwerten (`Combat::remote_strike`); er verwirft Schläge auf Ziele weiter als 1.500 vom Spieler. Die Kampfwerte glaubt er dem Spieler (Schummeln möglich).
-- Beim Tod bekommt der Host Beute und Erfahrung wie bei einem eigenen Schlag, jeder Spieler bis 2.000 Einheiten die volle Erfahrung nach seiner Stufe. Die Teilung des Originals (OpenSacred `fight.md`: `Teambonus^min(n-1,3)`, Anteil `(L+9)²`) ist nicht gebaut.
+- Treffer, Schaden und Tod rechnet der Host mit den mitgeschickten Kampfwerten (`Combat::remote_strike`); er prüft sie vorher (Abschnitt "Was der Host dem Spieler glaubt"). Wer eine Kreatur schlägt, wird ihr Gegner (wie beim eigenen Helden), wenn der Host seine Kampfwerte kennt.
+- Beim Tod bekommt der Host Beute (gewürfelt mit Stufe, Klasse und Glück des Schlägers) und Erfahrung, geteilt wie unten.
 - Eine neue Epoche (Beitritt mitten im Spiel, Wiederverbinden, Spielstand geladen) bringt Reset und den ganzen Stand.
 - Belegt (`net_world_shared_kill`, zwei Spielsitzungen in einem Prozess): Abbild mit gleicher Art am gleichen Ort, keine eigenen Feinde beim Spieler, ein schon Gefallener liegt auch beim Neuen, Angriff des Spielers tötet beim Host und bei ihm, Erfahrung, Entfernen.
-- Ausprobieren allein: `pwsh -File tools/try.ps1 koop` (Host und Gast in zwei Fenstern, nur 127.0.0.1). In `sacred.exe` selbst noch nicht gelaufen.
+- Ausprobieren allein: `pwsh -File tools/try.ps1 koop` (Host und Gast in zwei Fenstern, nur 127.0.0.1). In `sacred.exe` selbst noch nicht gelaufen, die neuen Teile (Angriffe auf Spieler, Beute, Sektoren) laufen bisher nur in den Tests mit zwei Sitzungen in einem Prozess.
+
+## Kreaturen greifen Spieler an (eigene Festlegung)
+
+`Combat::RemoteHero`, `combat_remote.cpp`. Der Host kennt den Helden jedes Spielers: Lage und Ebene aus den Lagen des Netzes (20 je Sekunde, sonst `Ready`), Kampfwerte aus `Block`, Leben und "gefallen" aus `Vitals`. Im Kampfzustand einer Kreatur steht als Gegner `kRemoteHeroBase + Spielernummer` (ab `0x80000000`, Kreaturen haben kleinere Kennungen).
+
+- **Wecken und Wahl des Gegners:** beim Umsehen (alle 0,3 s) weckt ein Spieler eine feindliche Kreatur unter denselben Bedingungen wie der eigene Held (bis 800 Einheiten, laufend 400, Sichtlinie, Kampfwurf `creature_engages` mit der Stufe des Spielers; `Combat::wake_for_remote`). Wer mehrere Helden um sich hat, hält sich an den nächsten und wechselt erst, wenn ein anderer mehr als 150 Einheiten näher ist (`pick_player_target`, auf dem Takt der Welt, nicht mitten im Schlag; die 150 sind eigene Festlegung). Fällt der Gegner, lässt die Kreatur ab (`stand_down`). Wer eine Kreatur schlägt, wird ihr Gegner.
+- **Wach:** `CreatureBrain::set_extra_awake` macht Kreaturen nah (1.500 x 1.000) bei einem Spieler wach, auch wenn der Held des Hosts weit weg steht.
+- **Treffer:** die Kreatur schlägt zu den Zeitpunkten ihrer Bewegung zu wie gegen den Host-Helden (Reichweite 3 R, `strike_remote_hero`); der Host würfelt mit `rules::resolve_strike` gegen die Kampfwerte des Spielers und schickt Schaden, Stufe, Waffenklasse und Tonprofil (`Hit`). Das Leben des Spielers führt er nicht: der Spieler wendet den Treffer an (`Combat::apply_remote_hit`): Sprung (`spares_hero`) und Lichtschild (`turns_arrow`) wirken bei ihm, dann Niederschlag, Leben, Schadenszahl, Ton, Tod und Rückkehr wie bei einem Treffer des eigenen Kampfs (`hero_takes_damage`, aus `creature_land_hit` herausgelöst). Der Spieler sieht sein Leben sinken, ohne dass der Host es setzt.
+- **Belegt** (`net_world_creature_attacks_guest`): der Spieler steht 1.340 Einheiten vom Host-Helden weg, nur er kann das Ziel sein; die Kreatur greift ihn an, sein Leben sinkt, der Held des Hosts bleibt unberührt, der Treffer kommt als Ereignis an, fällt der Spieler, lässt die Kreatur ab.
+- **Grenzen:** Fertigkeiten, Runen und getragene Teile des Spielers kennt der Host nicht (sie gehen nicht in die Beute ein); Flucht bei wenig Leben gibt es nur vor dem Host-Helden; Kreaturen im Gefolge des Spielers sind weiter je Rechner eigen.
+
+## Beute (eigene Festlegung)
+
+`Interaction` (`interaction_remote.cpp`, `GroundItem::remote`), `HostWorld::send_loot`, `ClientWorld`. Der Host legt Beute wie bisher auf den Boden (`Interaction::drop_loot`). Alle Gegenstände, die kein Skript gelegt hat und die keine Questgegenstände sind, schickt er jedem Spieler in 3.500 Einheiten Umkreis (`LootSpawn`, weg ab 4.200 oder wenn jemand sie nimmt, `LootRemove`); beim Spieler liegen sie als Abbilder mit der Kennung des Hosts, ungedreht. Ein Klick auf ein Abbild geht wie ein Aufheben, aber als Anspruch an den Host (`Pickup`); er entscheidet:
+
+- Wer zuerst kommt: nur wenn der Gegenstand noch liegt, dem Spieler bekannt ist und höchstens 400 Einheiten von seinem Helden entfernt liegt, gewährt der Host (`ClaimResult` 1, mit den Werten) und nimmt ihn vom Boden; sonst 0 (weg) oder 2 (liegt noch, zu weit weg).
+- Gold und Gegenstände gehören dem, der sie aufhebt: sie gehen in dessen Ablage (Gold, Rucksack), nicht in die des Hosts. Hat der Spieler keinen Platz, bleibt der Gegenstand als eigener liegen.
+- Skriptgegenstände, Questgegenstände und Truhen bleiben je Rechner eigen (der Host legt sie, der Spieler sieht sie nicht; öffnet der Spieler eine eigene Truhe, liegt ihr Inhalt nur bei ihm).
+- Belegt (`net_world_shared_loot`, `net_world_loot_from_guest_kill`): drei Gegenstände des Hosts liegen auch beim Spieler, Gold des Spielers geht in seine Ablage und fehlt dem Host, ein Schwert beim Host verschwindet beim Spieler, ein zu weit entfernter Anspruch wird abgelehnt; zwölf Tötungen durch den Spieler lassen Beute fallen, die bei beiden liegt.
+
+## Erfahrung in der Gruppe
+
+`Combat::share_experience`, `rules/party.h`. Jede Tötung rechnet der Host einmal (Stufe, Boni und Erfahrungsfaktor des Schlägers; beim Schlag eines Spielers aus dessen Kampfwerten) und teilt sie (OpenSacred `fight.md`: "In a party the kill is shared by Teambonus^min(n - 1, 3) and each member's (L + 9)² over their sum", Zeile zu `0x57D860`, übernommen):
+
+- Mitglieder: der Schläger und jeder lebende Held bis 2.000 Einheiten von der Leiche (eigene Festlegung: alle Spieler einer Sitzung sind eine Gruppe).
+- Topf = Erfahrung des Schlägers mal Teambonus^min(n - 1, 3), `Teambonus` aus Balance.bin `0x1118` (belegt: 1,33), Anteil je Mitglied `Topf (L + 9)² / Σ (L + 9)²`, abgeschnitten, mindestens 1 (eigene Festlegung). Ob der Teambonus den Topf vergrößert (so gebaut) oder verkleinert, steht in der Quelle nicht (Annahme).
+- Der Host bekommt seinen Anteil sofort, jeder Spieler seinen als `Experience` (zuverlässig); der Spieler rechnet nichts mehr selbst (vorher bekam er die volle Erfahrung nach seiner Stufe).
+- Belegt (`net_world_party_split`, `net_world_party_experience`): Topf und Anteile, gleiche Stufe gleicher Anteil (29 und 29 für einen Goblinkrieger), Schlag des Hosts gibt auch dem Spieler etwas, wer über 2.000 Einheiten weg steht, geht leer aus.
+
+## Sektoren um jeden Helden
+
+`SectorRunner::set_extra_centers`, `HostWorld::update_heroes`. Der Host betritt die 3 x 3 Sektoren um jeden Spieler zusätzlich zu denen um seinen Helden (ihre Init- und Enter-Funktionen laufen, Kreaturen und Objekte entstehen); ein Sektor gilt als verlassen, wenn er in keinem der Blöcke mehr liegt. Weil die Darstellung nur um die Kamera des Hosts lädt, lädt der Host die Sektoren um ferne Spieler selbst (höchstens drei je Bild, ein Zugriff je Bild hält sie als zuletzt benutzt). Die Region und ihre Enter-Funktion folgen weiter nur dem Helden des Hosts. Belegt (`net_world_far_player_sectors`, mit `sync_sectors` aus wie im Spiel): der Spieler steht drei Sektoren weit weg, der Host hat dort Sektoren betreten, geladen und Kreaturen erzeugt, der Spieler sieht 7 von 7 Feinden im Umkreis, geht er zurück, gelten sie als verlassen.
+
+## Kampfkünste: Rückstoß, Verwirrung, Bekehrung
+
+Schläge und Zauber eines Spielers gegen Abbilder gehen schon über `Strike`. Rückstoß, Verwirrung (Wirkung 13) und Bekehrung (Wirkung 14) setzen bei der Kreatur des Hosts an: `HeroArts` meldet sie statt sie lokal zu setzen (`Combat::report_art_effect`, `Effect`), der Host prüft und führt sie mit `HeroArts::apply_remote_effect` aus (die Kreatur steht still, rutscht, kämpft für alle Helden gegen andere Kreaturen). Die Würfe (Chance des Rückstoßes, Dauer) macht der Spieler, der Host prüft nur Maße. Bekehrung bindet die Kreatur an keinen Helden (eigene Festlegung); Bosse und Champions lassen sich nicht verwirren oder bekehren. Belegt: `net_world_art_effects`.
+
+## Was nur beim Host läuft
+
+Todesfunktionen der Kreaturen, Sichtfunktionen, SetOnKill-Zähler und Questzustand (`script_host`, `Interaction`, Questbuch): sie laufen nur beim Host, wenn dessen Kampf eine Kreatur tötet oder sieht. Der Spieler hat von seinen eigenen Skripten nur das, was seine Engine selbst erzeugt (friedliche Figuren, Dialoge, Truhen, Questgegenstände seiner Welt). Eine Quest des Spielers, die an einem Tod hängt, den der Host zählt, rückt nicht vor (offen: Ereignisse an den betroffenen Spieler schicken). Teleporter, Filme und Musik der Skripte des Hosts erreichen den Spieler nicht.
+
+## Was der Host dem Spieler glaubt
+
+Der Held des Spielers lebt bei ihm (Inventar, Leben, Erfahrung), also kennt der Host dessen Werte nur aus seinen Meldungen. Geprüft wird (`coop::plausible_block`, `plausible_strike`, Zähler in `HostWorld::stats`; die Grenzen sind eigene, großzügige Annahmen, nicht aus den Daten abgeleitet):
+
+- **Kampfwerte** (`Block` und im `Strike`): endliche Zahlen, Stufe 1 bis 255, Attribute 0 bis 20.000, Schaden 0 bis 200.000 je Art (kleinster nicht über dem größten), Faktoren 0 bis 100, Widerstände -1.000 bis 1.000, A und D bis 1.000.000, Leben bis 5.000.000, höchstens 64 Fertigkeiten bis Stufe 400, Erfahrungsfaktor bis 10; sonst verworfen und gezählt, der Host behält die letzten gültigen.
+- **Schlag:** feste Schäden (Zauber) je Art höchstens 65.535 (mehr rechnet kein Zauber, `HeroArts::spell_damage`), Faktoren 0 bis 10, die Kreatur muss höchstens 1.500 Einheiten vom Helden des Spielers stehen, und je Spieler höchstens 6 Schläge je Sekunde (Eimer mit 12 auf einmal; ein Wirbel mit mehreren Treffern kommt durch). Belegt (`net_world_validation`): gefälschte Werte, Zauber über dem Maß und fremde Kennungen treffen nicht, von 200 Schlägen auf einmal kommen 12 durch.
+- **Wirkung einer Kunst:** Art 1 bis 3, Rückstoß bis 800 Einheiten, Verwirrung und Bekehrung bis 120 s, Richtung endlich, Kreatur in 1.500 Einheiten, 2 je Sekunde (Eimer mit 6); Belegt: `net_world_art_effects`.
+- **Anspruch auf Beute:** nur auf Gegenstände, die der Host dem Spieler gezeigt hat, bis 400 Einheiten Abstand, 2 je Sekunde (Eimer mit 8).
+
+Nicht geprüft, also geglaubt: ob die Werte zur Ausrüstung und Stufe des Helden passen (der Host kennt weder Inventar noch Erfahrungskurve des Spielers), die Würfe der Künste, das Leben des Spielers (er kann sich Treffer ersparen), seine Lage über das hinaus, was `hero_state_sane` und die Sprungregel der Glättung prüfen. Ein Spieler mit gefälschtem Block innerhalb der Grenzen richtet mehr Schaden an als ein ehrlicher; ein ehrlicher Weg wäre, den Held beim Host zu führen (Inventar und Erfahrung dort speichern, Meilenstein 13), das ist nicht gebaut.
 
 ## Testläufe ohne Maus
 
@@ -260,6 +320,14 @@ Belegt im Lauf vom 05.12.2026 (Entwicklungsrechner, 1920 x 1080, Direct3D 9): Ho
 | `net_loopback` | echte Sockets auf 127.0.0.1, Master, Host und Spieler im selben Prozess: Sitzung in der Liste mit Ping, Beitritt über die Liste (vermittelt), Lage und Klasse in beide Richtungen, Chat, Abmelden beim Beenden. Gemessen: in der Liste nach 25 ms, beigetreten nach 40 ms, Lage nach 55 ms |
 | `net_session_browser_ui` | Spielsuche im Frontend ohne Renderer: Liste anfordern, gesperrte Sitzung, Auswahl beim Auffrischen, Beitreten mit Name, Heldenwahl, StartGame mit Adresse und Kennung; Sitzung erstellen mit getipptem Namen und drei Klapplisten; Direkt verbinden; Zurück und Esc |
 | `net_settings` | `master_server`, `player_name`, `net_port` in `sacred.ini`, kaputte Werte, leerer Master |
+| `net_world_strike_wire`, `net_world_block_wire_and_limits` | Schlag und Kampfwerte auf der Leitung, Grenzen für gemeldete Werte |
+| `net_world_shared_kill` | Abbilder, Tod beim Host, Erfahrung beim Spieler, Entfernen |
+| `net_world_creature_attacks_guest` | Kreatur greift den fernen Spieler an, Leben sinkt beim Spieler, Gefallener wird verlassen |
+| `net_world_far_player_sectors` | Sektoren um einen fernen Spieler betreten, geladen, Feinde dort sichtbar, wieder verlassen |
+| `net_world_party_split`, `net_world_party_experience` | Topf und Anteile der Gruppe, Erfahrung für Spieler und Host, Entfernung |
+| `net_world_shared_loot`, `net_world_loot_from_guest_kill` | Beute liegt bei allen, Anspruch beim Host, Gold je Spieler, zu weit, Beute einer Tötung durch den Spieler |
+| `net_world_art_effects` | Rückstoß und Verwirrung beim Host, Unsinn und Takt abgelehnt |
+| `net_world_validation` | gefälschte Kampfwerte, Schläge und Zauber, Schlagtakt, gefälschter Block |
 
 ## Bilder
 
@@ -288,20 +356,18 @@ Unter `docs/images/`, aufgenommen mit den Testläufen oben (Hintergrundmodus, Di
 
 ## Offen
 
-Gemeinsame Kreaturen und Tötungen stehen (oben). Es fehlt:
+Gemeinsame Kreaturen, Tötungen, Angriffe auf Spieler, Beute, Erfahrung in der Gruppe, Sektoren um jeden Helden und die Wirkungen der Kampfkünste stehen (oben, belegt in den Tests mit zwei Sitzungen in einem Prozess; im laufenden `sacred.exe` noch nicht gesehen). Es fehlt:
 
-- **Kreaturen greifen nur den Helden des Hosts an**, die anderen Spieler sind für sie unsichtbar und unverwundbar.
-- **Beute** liegt nur beim Host; Spieler sehen und heben sie nicht auf.
-- **Sektoren** hält der Host nur um den eigenen Helden: wer weit weg läuft, sieht keine Feinde.
-- Rückstoß, Verwirrung und Bekehrung der Kampfkünste wirken nicht beim Host; Todesfunktionen und Questzähler laufen nur dort.
+- **Quest- und Todesfunktionen** laufen nur beim Host (Abschnitt "Was nur beim Host läuft"): Ereignisse an die betroffenen Spieler schicken, Filme und Musik.
+- **Der Held des Spielers lebt bei ihm**, der Host glaubt seinen Werten innerhalb von Grenzen (Abschnitt "Was der Host dem Spieler glaubt"); ein Host, der Inventar und Erfahrung führt, wäre fälschungssicher.
+- **Beute:** Truhen und Skriptgegenstände je Rechner, Gegenstände, die der Spieler fallen lässt, sieht der Host nicht; die Lage der Gegenstände geht ungedreht über die Leitung.
+- **Gefolge** (Begleiter, Reittiere) und Kreaturen, die dem Spieler gehören, sind je Rechner eigen.
 
-Ziel für den Rest:
+Ziel für den Rest (der erste Teil ist mit den Abschnitten oben erreicht, der Rest bleibt):
 
-- **Eine Welt beim Host:** Kreaturen und Objekte nur beim Host simulieren (KI, Wege, Sektorfunktionen um alle Helden, nicht nur um den eigenen); Spieler erzeugen keine eigenen, sondern bekommen sie vom Host: Erzeugen und Entfernen zuverlässig (Kennung, Typ, Lage, Ausrüstung), Lagen und Gangarten unzuverlässig nach Sichtbarkeit (nur Kreaturen um den jeweiligen Helden, mit Rangfolge nach Nähe, mehrere je Datagramm).
-- **Sektorfunktionen und Skripte:** laufen nur beim Host; der Host muss die Sektoren um jeden Helden geladen halten (heute nur um den eigenen) und Filme, Musik und Questereignisse an die betroffenen Spieler schicken. Das Original hat für den Mehrspieler eigene Skriptbäume (`bin/NetScript`, 48 Startpunkte in `MultiStart.bin`); diese Stufe nimmt den Baum der Host-Klasse.
-- **Kampf:** Spieler schicken Absichten (Angriff auf Kennung, Kampfkunst, Ziel), nicht Ergebnisse; der Host rechnet Treffer, Schaden und Tod mit `sacred::rules` und dem Zufall des Originals und meldet sie zurück (zuverlässig für Tod und Treffer mit Wirkung). Lebenspunkte und Zustände der Helden führt der Host.
-- **Beute:** der Host würfelt die Beute (`rules::loot`), legt sie mit Kennung in die Welt und entscheidet beim Aufheben (wer zuerst kommt, oder Beute je Spieler); Inventar und Gold der Helden beim Host oder signiert gespeichert, sonst lässt sich schummeln.
-- **Erfahrung:** Mehrspielerbonus und Teambonus (OpenSacred `fight.md`) beim Host.
+- **Skripte:** Filme, Musik und Questereignisse des Hosts an die betroffenen Spieler schicken. Das Original hat für den Mehrspieler eigene Skriptbäume (`bin/NetScript`, 48 Startpunkte in `MultiStart.bin`); diese Stufe nimmt den Baum der Host-Klasse.
+- **Held beim Host:** Lebenspunkte, Inventar und Erfahrung der Helden beim Host führen oder signiert speichern, dann ist nichts mehr zu fälschen (heute Grenzen und Takt, siehe oben).
+- **Mehrspielerbonus** der Erfahrung (in `fight.md` genannt, ohne Wert) und die Frage, ob Gruppen im Original Teams mit Namen sind (hier: alle Spieler einer Sitzung).
 - **Mehr Bandbreite:** mehrere Nachrichten je Datagramm, Lagen als Ganzzahlen (Zelle plus Bruchteil), Kompression; Sichtbarkeitsbereiche.
 - **Sicherheit:** Cookie beim Master gegen gefälschte Absender, Passwort für private Sitzungen, Bann je Adresse, IPv6.
 - **Spielstände:** wessen Held in die Sitzung geht (eigener Spielstand des Spielers, Meilenstein 13), Speichern beim Verlassen.
@@ -323,6 +389,8 @@ Geänderte bestehende Dateien (nur erweitert, keine Schnittstelle gebrochen; all
 - `app/game_shell.h/.cpp`: `NetPlay` eingebunden (Spielsuche füllen, Beitritt abwarten, `-host`, `-join`, Lagen, Figuren, Namen, Chat, Testskript-Ziele); `-class` gilt weiter, wenn weder `-host` noch `-join` gesetzt ist.
 - `progress/features.txt`: Bereich "Multiplayer" mit sieben Funktionen statt "Extras | Multiplayer | -"; `docs/progress.md`, `docs/progress.svg`, `progress/verlauf.csv` und der Statusblock im README neu gemessen.
 - `README.md`: Abschnitt "Multiplayer", Bilder, Aufbau.
+
+Erweiterungen für Kämpfe, Beute und Erfahrung der Spieler (#3715, alle additiv): `Combat` (`RemoteHero`, `HeroHit`, `ArtEffect` und ihre Haken, `hero_takes_damage` aus `creature_land_hit` herausgelöst, kleine Stellen in `update` und `update_creature`; Rest in `combat_remote.cpp`), `HeroArts::apply_remote_effect` und drei Meldestellen in `arts.cpp` (Rückstoß, Verwirrung, Bekehrung), `SectorRunner::set_extra_centers` und `is_active`, `CreatureBrain::set_extra_awake`, `Interaction` (`GroundItem::remote`, Ort im Eintrag, Anspruchs-Haken; Rest in `interaction_remote.cpp`), `engine/rules/party.*`, `kEngineNetVersion` 3, `NetPlay::world_frame` bekommt die `Interaction`.
 
 Neue Dateien: `engine/net/*`, `engine/ui/net_screens.cpp`, `engine/scene/player_figures.*`, `app/net_play.*`, `master_server/*`, `tests/test_net.cpp`, `tests/test_net_ui.cpp`, diese Datei, drei Bilder `docs/images/multiplayer-*.png`. Keine Fremdbibliothek, keine Windows-API über XP SP3 hinaus.
 
