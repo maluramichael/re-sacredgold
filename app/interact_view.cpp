@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <cmath>
 
+#include "gamedata/gamedata.h"
 #include "gfx/renderer.h"
+#include "rules/balance.h"
+#include "rules/item_rules.h"
 #include "ui/widgets.h"
 
 namespace sacred {
@@ -26,6 +29,13 @@ TextStyle window_style() {
 RectF to_virtual(const Ui& ui, float x0, float y0, float x1, float y1) {
     const UiScale& s = ui.scale();
     return RectF{(x0 - s.off_x) / s.scale, (y0 - s.off_y) / s.scale, (x1 - x0) / s.scale, (y1 - y0) / s.scale};
+}
+
+// Deckkraft eines abgedunkelten Schilds (Karte 3348, 40 Prozent) und der Farbwert mit diesem Anteil seines Alphas.
+constexpr float kDimAlpha = 0.4f;
+uint32_t faded(uint32_t color, float k) {
+    const uint32_t a = uint32_t(std::lround(double(color >> 24) * double(k)));
+    return (a << 24) | (color & 0x00FFFFFFu);
 }
 
 }  // namespace
@@ -256,6 +266,22 @@ void InteractView::draw_window(Ui& ui, interact::Interaction& in, game::GameSess
     if (input.mouse_pressed && ui.hover(box)) *used = true;
 }
 
+rules::LootShow InteractView::loot_show(const interact::GroundItem& g, game::GameSession& s) {
+    if (!loot_.active() || !s.loaded()) return rules::LootShow::Normal;
+    const GameData& gd = s.data();
+    if (sets_data_ != &gd) {
+        sets_ = rules::SetIndex(gd.sets);
+        sets_data_ = &gd;
+    }
+    rules::LootItemInfo info;
+    info.gold = g.item.gold > 0;
+    info.quest = g.quest || g.scripted;
+    info.cls = rules::loot_class_of(g.item.category);
+    info.tier = rules::loot_tier_of(g.item.values, sets_.set_of(g.item.type) != 0);
+    if (loot_.needs_worth()) info.worth = rules::item_worth(rules::Balance(gd.balance), g.item.values, g.item.category);
+    return loot_.decide(info);
+}
+
 void InteractView::world(Ui& ui, interact::Interaction& in, game::GameSession& s, const game::View& view,
                          const std::vector<scene::ActorHit>& hits, const InteractHover& hover, const UiInput& input) {
     const float sc = ui.scale().scale;
@@ -275,8 +301,15 @@ void InteractView::world(Ui& ui, interact::Interaction& in, game::GameSession& s
         const RectF v = to_virtual(ui, sx, h.y0, sx, h.y0);
         const RectF box{v.x - wv * 0.5f, v.y - 20.0f, wv, 18.0f};
         const bool lit = hover.kind == scene::ActorHit::Object && hover.id == h.id;
-        ui.fill(box, lit ? 0xD0303030u : 0xA0000000u);
-        ui.text(name, st, v.x, v.y - 6.0f, TextAlign::Center);
+        // Lootfilter (Karte 3348): nur die Anzeige. Die Fläche bleibt Trefferfläche (Aufheben, Autopilot), auch
+        // verdeckt; unter dem Zeiger erscheint der Name in voller Stärke.
+        const rules::LootShow show = lit ? rules::LootShow::Normal : loot_show(*g, s);
+        if (show != rules::LootShow::Hidden) {
+            const float k = show == rules::LootShow::Dim ? kDimAlpha : 1.0f;
+            st.color = faded(st.color, k);
+            ui.fill(box, faded(lit ? 0xD0303030u : 0xA0000000u, k));
+            ui.text(name, st, v.x, v.y - 6.0f, TextAlign::Center);
+        }
         const RectF scr = ui.screen(box);
         labels_.push_back(ItemLabel{h.id, scr.x, scr.y, scr.x + scr.w, scr.y + scr.h});
     }

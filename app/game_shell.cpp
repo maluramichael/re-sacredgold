@@ -244,6 +244,11 @@ private:
     hud::TipCompare tip_compare_;
     hud::TipLanguage tip_language_ = hud::TipLanguage::English;
     void apply_tip_compare();
+    // Lootfilter der Schilder am Boden (Karte 3348): Einstellungen loot_*, nie im Original-Modus, gehaltene Taste
+    // loot_key zeigt alle Namen; gilt nur für die eigene Anzeige (auch im Mehrspieler). -loot-filter off|dim|hide für
+    // diesen Lauf.
+    void apply_loot_filter();
+    void read_loot_arg();
     PortalView portal_view_;  // Wegpunkte: Tore und Auswahlliste
     game::OriginalCamera original_camera_;
     CombatView combat_view_;     // Kampf: Klick auf Gegner, Töne, Schadenszahlen (docs/module-combat.md)
@@ -326,6 +331,7 @@ void GameShell::open_window() {
                      cheats_.speed, auto_.on ? " (kein Beweislauf)" : "");
     }
     read_menu_key_arg();
+    read_loot_arg();
     const int user_w = settings_.width, user_h = settings_.height;
     DisplaySettings ds = display_->initial();
     if (!arg_value("-res")) {
@@ -917,6 +923,21 @@ void GameShell::apply_tip_compare() {
     tip_compare_.language = tip_language_;
     hud_.set_compare(tip_compare_);
     trade_.window().set_compare(tip_compare_);
+}
+
+void GameShell::apply_loot_filter() {
+    rules::LootFilterState st;
+    st.config = settings_.loot;
+    st.original_mode = original_;
+    st.reveal = manual() && settings_.loot_key != settings_.menu_key && window_->key_down(settings_.loot_key);
+    interact_view_.set_loot_filter(st);
+}
+
+void GameShell::read_loot_arg() {
+    const char* m = arg_value("-loot-filter");
+    if (m && !rules::parse_loot_mode(m, &settings_.loot.mode))
+        log_line("Sitzung: -loot-filter %s ist nicht off, dim oder hide, es bleibt %s", m,
+                 rules::loot_mode_name(settings_.loot.mode));
 }
 
 void GameShell::apply_menu_settings(const UiSettings& changed) {
@@ -1526,6 +1547,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             } else {
                 hover_ = InteractHover();
             }
+            apply_loot_filter();
             interact_view_.world(ui, *interact_, s, view_, actors_->hits(), hover_, in);
         }
         // Spieloberfläche über der Welt, unter den Dialogfenstern der Interaktion.

@@ -16,6 +16,8 @@
 #include "game/game.h"
 #include "hud/hud_images.h"
 #include "interact/interaction.h"
+#include "rules/item_sets.h"
+#include "rules/loot_filter.h"
 #include "scene/actor_scene.h"
 #include "ui/ui.h"
 
@@ -53,6 +55,9 @@ public:
     // ein Druck auf das Fenster fiel.
     bool frame(Ui& ui, interact::Interaction& in, game::GameSession& s, const std::vector<scene::ActorHit>& hits,
                const UiInput& input);
+    // Lootfilter für die Schilder (Karte 3348, rules/loot_filter.h): in jedem Bild vor world() setzen. Er ändert nur,
+    // wie die Schilder aussehen, nie, was sie treffen.
+    void set_loot_filter(const rules::LootFilterState& s) { loot_ = rules::LootFilter(s); }
     // Bildpunkte des zuletzt Gezeichneten (Autopilot): Mitte des Knopfs (ohne Knöpfe: des Fensters) und Mitte des
     // Schilds eines liegenden Gegenstands.
     bool dialog_point(int button, float& x, float& y) const;
@@ -68,6 +73,10 @@ private:
     RectF window_box_{};          // das Fenster selbst, w = 0 ohne
     const hud::HudImages* images_ = nullptr;
     double time_ = 0;  // Takt des Pulsierens
+    rules::LootFilter loot_;
+    rules::SetIndex sets_;                 // Setteile für die Stufe im Lootfilter, einmal je Spieldaten gebaut
+    const GameData* sets_data_ = nullptr;  // die Daten, aus denen sets_ stammt
+    rules::LootShow loot_show(const interact::GroundItem& g, game::GameSession& s);
     void draw_window(Ui& ui, interact::Interaction& in, game::GameSession& s, const UiInput& input, bool* used);
     void draw_label(Ui& ui, const std::string& s, float sx, float sy, uint32_t color, float size);
 };
