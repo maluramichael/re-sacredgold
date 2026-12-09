@@ -182,6 +182,14 @@ const std::vector<SwitchControl>& switch_controls() {
         SW("-routes", Text, IDC_DEV_ROUTES),
         SW("-autopilot-out", Text, IDC_DEV_AUTOPILOT_OUT),
         SW("-autopilot-seed", Text, IDC_DEV_AUTOPILOT_SEED),
+        choices(SW("-autopilot-class", Choice, IDC_DEV_AUTOPILOT_CLASS), {{"", L"Seraphim"},
+                                                                          {"2", L"Gladiator"},
+                                                                          {"3", L"Battle Mage"},
+                                                                          {"4", L"Dark Elf"},
+                                                                          {"5", L"Wood Elf"},
+                                                                          {"6", L"Vampiress"},
+                                                                          {"8", L"Dwarf"},
+                                                                          {"9", L"Daemon"}}),
     };
     return list;
 }

@@ -77,6 +77,11 @@ AutopilotOptions autopilot_options() {
     // Eigener Ordner fürs Schaufenster: jeder Lauf leert seinen, und nebenher kann der Test laufen (Pre-Push).
     o.out = out ? std::string(out) : path_join(exe, o.showcase ? "..\\showcase" : "..\\autopilot");
     if (const char* s = arg_value("-autopilot-seed")) o.seed = uint32_t(std::strtoul(s, nullptr, 10));
+    if (const char* c = arg_value("-autopilot-class")) {
+        o.hero_class = std::atoi(c);
+        if (flow::hero_figure_index(o.hero_class) < 0)
+            throw std::runtime_error(std::string("-autopilot-class braucht 1 bis 6, 8 oder 9: ") + c);
+    }
     return o;
 }
 
@@ -91,12 +96,13 @@ AutopilotHost::AutopilotHost(const AutopilotOptions& opt, ShellParts parts) : op
     remove_files(path_join(opt_.out, "shots"), "*.bmp");
     log_open(path_join(opt_.out, "sacred.log"));
     report_ = std::fopen(path_join(opt_.out, "autopilot.txt").c_str(), "wb");
-    pilot_ = std::make_unique<flow::Autopilot>(flow::load_routes(opt_.routes), path_join(opt_.out, "shots"),
-                                               [this](const std::string& line) {
+    pilot_ = std::make_unique<flow::Autopilot>(flow::load_routes(opt_.routes, opt_.hero_class),
+                                               path_join(opt_.out, "shots"), [this](const std::string& line) {
                                                    if (!report_) return;
                                                    std::fprintf(report_, "%s\n", line.c_str());
                                                    std::fflush(report_);
                                                });
+    pilot_->set_hero_class(opt_.hero_class);
     if (const char* to = std::getenv("SACRED_PLAY_TO")) pilot_->stop_after(to);
 }
 

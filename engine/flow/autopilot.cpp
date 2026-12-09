@@ -13,6 +13,8 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "flow/autopilot_march.h"
+#include "game/arts.h"
+#include "game/combat.h"
 #include "game/hero_character.h"
 #include "game/path.h"
 #include "game/session.h"
@@ -98,6 +100,37 @@ uint32_t healing_potion(const game::HeroInventory& inv) {
     return 0;
 }
 
+// Wert eines Gegenstands zum Vergleichen mit dem, was er trägt: Schaden, Angriff, Verteidigung und Widerstände.
+int item_power(const ItemValues& v) {
+    int p = v.attack + v.defense;
+    for (int i = 0; i < 4; ++i) p += (v.damage_min[i] + v.damage_max[i]) / 2 + v.resist[i];
+    return p;
+}
+
+// Würde ein Spieler den Gegenstand anlegen: Er darf ihn tragen, und sein Platz ist frei oder trägt Schwächeres. Waffen
+// nur gegen die Waffe der rechten Hand derselben Art (kein Wechsel zum Bogen), links nur Schilde.
+bool is_upgrade(const game::HeroCharacter& hero, const game::InventoryItem& it) {
+    namespace cat = rules::cat;
+    const int c = it.category;
+    if (c != cat::Weapon && c != cat::Armour && c != cat::Ring && c != cat::Shield && c != cat::Helmet &&
+        c != cat::Boots && c != cat::Belt && c != cat::Amulet && c != cat::Shoulder && c != cat::Arms &&
+        c != cat::Greaves && c != cat::Gloves)
+        return false;
+    const game::HeroInventory& inv = hero.inventory();
+    if (game::HeroInventory::may_use(it, hero.requirements()) != game::InventoryResult::Ok) return false;
+    const int slot = inv.slot_for(it);
+    if (slot < 0) return false;
+    const uint32_t worn = inv.equipped(slot);
+    const game::InventoryItem* now = worn ? inv.item(worn) : nullptr;
+    if (c == cat::Weapon) {
+        if (slot != rules::kRightHand || it.weapon_kind == 7 || it.weapon_kind == 12 || it.weapon_kind == 14)
+            return false;
+        if (now && now->weapon_kind != it.weapon_kind) return false;
+    }
+    if (slot == rules::kLeftHand && c != cat::Shield) return false;
+    return item_power(it.values) > (now ? item_power(now->values) : 0);
+}
+
 uint32_t fnv(const std::string& s) {
     uint32_t h = 2166136261u;
     for (const char c : s) h = (h ^ uint8_t(c)) * 16777619u;
@@ -147,7 +180,8 @@ bool parse_tile(const std::string& text, Tile& out) {
     return true;
 }
 
-std::vector<RouteSection> load_routes(const std::string& dir) {
+namespace {
+std::vector<std::string> route_names(const std::string& dir) {
     std::vector<std::string> names;
     WIN32_FIND_DATAA fd;
     const HANDLE h = FindFirstFileA(path_join(dir, "*.route").c_str(), &fd);
@@ -156,13 +190,55 @@ std::vector<RouteSection> load_routes(const std::string& dir) {
         while (FindNextFileA(h, &fd));
         FindClose(h);
     }
-    if (names.empty()) throw std::runtime_error("keine Routen in " + dir);
     std::sort(names.begin(), names.end());
-    std::vector<RouteSection> out;
-    for (const std::string& n : names) {
-        const std::vector<uint8_t> bytes = read_file(path_join(dir, n));
-        out.push_back(parse_route(n.substr(0, n.size() - 6), std::string(bytes.begin(), bytes.end())));
+    return names;
+}
+}  // namespace
+
+int hero_figure_index(int hero_class) {
+    // Reihenfolge der Figuren in der Heldenwahl (ui/hero_figures.cpp figures_gold).
+    switch (hero_class) {
+        case 2:
+            return 0;  // Gladiator
+        case 1:
+            return 1;  // Seraphim
+        case 9:
+            return 2;  // Dämonin
+        case 8:
+            return 3;  // Zwerg
+        case 5:
+            return 4;  // Waldelfe
+        case 3:
+            return 5;  // Kampfmagier
+        case 4:
+            return 6;  // Dunkelelfe
+        case 6:
+            return 7;  // Vampirin
+        default:
+            return -1;
     }
+}
+
+std::vector<RouteSection> load_routes(const std::string& dir, int hero_class) {
+    std::vector<RouteSection> out;
+    const auto add = [&out](const std::string& from, const std::string& n) {
+        const std::vector<uint8_t> bytes = read_file(path_join(from, n));
+        out.push_back(parse_route(n.substr(0, n.size() - 6), std::string(bytes.begin(), bytes.end())));
+    };
+    if (hero_class == 1) {
+        const std::vector<std::string> names = route_names(dir);
+        if (names.empty()) throw std::runtime_error("keine Routen in " + dir);
+        for (const std::string& n : names) add(dir, n);
+        return out;
+    }
+    // Andere Klassen: der gemeinsame Programmstart (01_start) und dann ihr eigener Weg aus klasse<n>.
+    if (hero_figure_index(hero_class) < 0)
+        throw std::runtime_error("keine Klasse " + std::to_string(hero_class) + " (1 bis 6, 8, 9)");
+    const std::string own = path_join(dir, "klasse" + std::to_string(hero_class));
+    const std::vector<std::string> names = route_names(own);
+    if (names.empty()) throw std::runtime_error("keine Routen für Klasse " + std::to_string(hero_class) + " in " + own);
+    add(dir, "01_start.route");
+    for (const std::string& n : names) add(own, n);
     return out;
 }
 
@@ -192,8 +268,8 @@ void Autopilot::finish(AutopilotResult r) {
                        : r == AutopilotResult::KnownGap  ? "an der bekannten Lücke beendet"
                        : r == AutopilotResult::GapClosed ? "durchgelaufen, obwohl eine Lücke vermerkt ist"
                                                          : "hängt";
-    say(format("Ende: %s bei Schritt %s, Hilfen: %d, Tode %d, Heiltränke %d", what, step_.c_str(), helps_, deaths_,
-               potions_));
+    say(format("Ende: %s bei Schritt %s, Hilfen: %d, Tode %d, Heiltränke %d, Kampfkünste %d, Beute geholt %d", what,
+               step_.c_str(), helps_, deaths_, potions_, arts_used_, scavenged_));
 }
 
 bool Autopilot::fail(const std::string& why) {
@@ -210,6 +286,18 @@ void Autopilot::click_at(float x, float y) {
     m.op = Micro::Op::Press;
     queue_.push_back(m);
     m.op = Micro::Op::Release;
+    queue_.push_back(m);
+}
+
+void Autopilot::right_click_at(float x, float y) {
+    Micro m;
+    m.x = x;
+    m.y = y;
+    m.op = Micro::Op::Move;
+    queue_.push_back(m);
+    m.op = Micro::Op::PressRight;
+    queue_.push_back(m);
+    m.op = Micro::Op::ReleaseRight;
     queue_.push_back(m);
 }
 
@@ -318,10 +406,11 @@ void Autopilot::use_click(AutopilotView& v, uint32_t id, bool creature) {
     queue_.push_back(m);
 }
 
-void Autopilot::attack_click(AutopilotView& v, uint32_t enemy) {
+void Autopilot::attack_click(AutopilotView& v, uint32_t enemy, bool right) {
     queue_.push_back(Micro());
     Micro m;
     m.op = Micro::Op::Aim;
+    m.right = right;
     m.aim = [&v, enemy](float& x, float& y) {
         float any_x = -1, any_y = -1;
         // Erst die Mittelachse, dann die ganze Figur.
@@ -441,7 +530,9 @@ Autopilot::Step Autopilot::step_await(AutopilotView& v, const RouteStep& s) {
 }
 
 Autopilot::Step Autopilot::step_click(AutopilotView& v, const RouteStep& s) {
-    const std::string target = s.verb == "hero" ? "hero:" + s.args[0] : s.args[0];
+    const std::string target =
+        s.verb == "hero" ? "hero:" + (s.args[0] == "class" ? std::to_string(hero_figure_index(hero_class_)) : s.args[0])
+                         : s.args[0];
     float x = 0, y = 0;
     if (++st_.quiet < 20 || !v.target(target, x, y)) return Step::Busy;
     click_at(x, y);
@@ -605,6 +696,9 @@ Autopilot::Step Autopilot::step_talk(AutopilotView& v, const RouteStep& s) {
     if (!session || !in || v.state() != State::Playing) return Step::Busy;
     const game::Creature* c = session->population().find_creature(s.args[0]);
     if (!c) {
+        // Was er angeklickt hat und danach weg ist, hat sich durch sein eigenes Gespräch entfernt (das Dämonenhorn
+        // 18238: Cinematic2 beginnt Quest 56 und nimmt die Kreatur fort): der Klick zählt.
+        if (st_.tries > 0) return Step::Done;
         fail("keine Kreatur mit dem Namen " + s.args[0]);
         return Step::Failed;
     }
@@ -614,6 +708,8 @@ Autopilot::Step Autopilot::step_talk(AutopilotView& v, const RouteStep& s) {
         click_dialog(v, 0);
         return Step::Busy;
     }
+    // Ein Klick während einer Kampfkunst ginge verloren (module-combat.md "Kampfkünste im Spiel").
+    if (session->has_combat() && session->combat().arts().busy()) return Step::Busy;
     const game::Hero& h = session->game().hero();
     if (c->floor != h.floor || cells(c->cell_x(), c->cell_y(), h.cell_x(), h.cell_y()) > 4) {
         walk_click(v, c->cell_x(), c->cell_y());
@@ -680,6 +776,12 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
         st_.quiet = 0;
         const game::Creature* c = creature_by_id(*session, target);
         const game::HeroFight& hf = session->combat().hero();
+        const bool close_by = cells(c->cell_x(), c->cell_y(), h.cell_x(), h.cell_y()) <= 6;
+        if (session->combat().arts().busy() && close_by) {  // eine Kunst läuft: nichts dazwischen klicken
+            cooldown_ = 10;
+            return Step::Busy;
+        }
+        if (close_by && !session->combat().hero_dead() && use_art(v, target)) return Step::Busy;
         if (hf.target == target && hf.phase != game::HeroFight::Phase::Idle) {
             cooldown_ = 15;
             return Step::Busy;
@@ -702,6 +804,7 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
         cooldown_ = 30;
         return Step::Busy;
     }
+    if (session->combat().arts().busy()) return Step::Busy;  // die letzte Kunst erst ausspielen
     return ++st_.quiet > 90 ? Step::Done : Step::Busy;
 }
 
@@ -1032,13 +1135,142 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     if (moving && s.verb != "talk" && !in->trading() && train(v)) return true;
     if (moving) {
         if (const uint32_t enemy = attacker(*session, 3)) {
+            if (session->combat().arts().busy()) {  // eine Kunst läuft: nichts dazwischen klicken
+                cooldown_ = 10;
+                return true;
+            }
+            if (use_art(v, enemy)) return true;
             const game::HeroFight& hf = session->combat().hero();
             if (hf.target != enemy || hf.phase == game::HeroFight::Phase::Idle) attack_click(v, enemy);
             cooldown_ = 20;
             return true;
         }
     }
+    // In Ruhe, wie ein Spieler nebenbei: Beute, die sich lohnt, einsammeln und Besseres anlegen.
+    const bool roam = s.verb == "walk" || s.verb == "march" || s.verb == "gate" || s.verb == "open";
+    if (tidy_open_ && !roam && v.inventory_open()) {  // ein Schritt, der das Fenster nicht will
+        key("i");
+        tidy_open_ = false;
+        cooldown_ = 20;
+        return true;
+    }
+    if (roam && !in->trading() && !attacker(*session, 8) && !training_ && (scavenge(v) || tidy(v))) return true;
     return false;
+}
+
+bool Autopilot::use_art(AutopilotView& v, uint32_t enemy) {
+    game::GameSession* session = v.session();
+    if (!session || !session->has_combat() || !session->has_character() || session->combat().hero_dead()) return false;
+    const game::HeroCharacter& hero = session->character();
+    const game::HeroArts& arts = session->combat().arts();
+    const int n = (std::min)(5, game::art_slot_count(hero));
+    // Der gewählte Platz zuerst, dann die übrigen: so wechselt er den Platz nur, wenn dort eine Kunst wartet.
+    for (int k = 0; k < n; ++k) {
+        const int i = (hero.art_bar().selected + k) % n;
+        const int id = hero.art_bar().ids[i];
+        if (!id || game::art_style(id) == game::ArtStyle::None || !arts.ready(uint16_t(id))) continue;
+        const auto rest = art_rest_.find(id);
+        if (rest != art_rest_.end() && frames_ < rest->second) continue;
+        if (hero.art_bar().selected != i) {
+            float x = 0, y = 0;
+            if (!v.target(format("hud:art:%d", i), x, y)) continue;
+            click_at(x, y);
+            cooldown_ = 10;
+            return true;
+        }
+        art_rest_[id] = frames_ + 3 * kHz;  // ein Versuch alle 3 s, auch wenn der Befehl abgelehnt wird
+        ++arts_used_;
+        attack_click(v, enemy, true);
+        cooldown_ = 20;
+        return true;
+    }
+    return false;
+}
+
+bool Autopilot::scavenge(AutopilotView& v) {
+    game::GameSession* session = v.session();
+    const interact::Interaction* in = v.interaction();
+    if (!session || !in) return false;
+    const game::Hero& h = session->game().hero();
+    if (scav_target_) {
+        if (!in->ground_item(scav_target_)) {  // aufgehoben
+            scav_target_ = 0;
+            return false;
+        }
+        if (frames_ - scav_since_ < 3 * uint64_t(kHz)) {  // er ist noch unterwegs dorthin
+            cooldown_ = 20;
+            return true;
+        }
+        scav_target_ = 0;
+    }
+    uint32_t target = 0;
+    int best = 7;
+    for (const interact::GroundItem& g : in->ground_items()) {
+        if (g.scripted || g.quest || scav_tries_[g.object] >= 3) continue;
+        const game::WorldObject* o = object_by_id(*session, g.object);
+        if (!o || o->floor != h.floor) continue;
+        const int d = cells(o->cx, o->cy, h.cell_x(), h.cell_y());
+        if (d >= best) continue;
+        bool worth = g.item.gold > 0 || g.item.category == rules::cat::Rune ||
+                     (g.item.category == rules::cat::Potion && rules::belt_kind(g.item.type) == 1 &&
+                      rules::healing_potion_size(g.item.type) >= 0);
+        if (!worth) {
+            const game::InventoryItem it = game::make_inventory_item(session->data(), g.item.type, &g.item.values);
+            worth = is_upgrade(session->character(), it);
+        }
+        if (worth) best = d, target = g.object;
+    }
+    if (!target) return false;
+    ++scav_tries_[target];
+    scav_target_ = target;
+    scav_since_ = frames_;
+    ++scavenged_;
+    use_click(v, target, false);
+    cooldown_ = 30;
+    return true;
+}
+
+bool Autopilot::tidy(AutopilotView& v) {
+    game::GameSession* session = v.session();
+    if (!session || !session->has_character()) return false;
+    const game::HeroCharacter& hero = session->character();
+    const game::HeroInventory& inv = hero.inventory();
+    const bool open = v.inventory_open();
+    if (open && !tidy_open_) return false;  // das Fenster gehört der Route
+    uint32_t pick = 0;
+    for (const auto& kv : inv.items()) {
+        const game::InventoryItem& it = kv.second;
+        if (inv.place_of(kv.first) != game::ItemPlace::Backpack || tidy_tries_[kv.first] >= 3) continue;
+        const bool rune = it.category == rules::cat::Rune;
+        if (rune ? game::HeroInventory::may_use(it, hero.requirements()) == game::InventoryResult::Ok
+                 : is_upgrade(hero, it))
+            pick = kv.first;
+    }
+    float x = 0, y = 0;
+    if (!pick) {
+        if (!open) return false;
+        key("i");  // fertig: das Fenster wieder zu
+        tidy_open_ = false;
+        cooldown_ = 20;
+        return true;
+    }
+    if (!open) {
+        key("i");
+        tidy_open_ = true;
+        cooldown_ = 30;
+        return true;
+    }
+    const rules::GridItem* g = inv.backpack().find(pick);
+    if (!g || !v.target(format("hud:cell:%d:%d", g->x, g->y), x, y)) {
+        tidy_tries_[pick] = 3;
+        return true;
+    }
+    const bool rune = inv.item(pick)->category == rules::cat::Rune;
+    say(format("%s: Typ %u", rune ? "Rune lesen" : "anlegen", inv.item(pick)->type));
+    ++tidy_tries_[pick];
+    right_click_at(x, y);
+    cooldown_ = 30;
+    return true;
 }
 
 ScriptFrame Autopilot::frame(AutopilotView& v) {
@@ -1072,6 +1304,7 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
         out_.mouse_x = mx_;
         out_.mouse_y = my_;
         out_.left = left_;
+        out_.right = right_;
         return out_;
     };
 
@@ -1099,6 +1332,12 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
                 case Micro::Op::Release:
                     left_ = false;
                     break;
+                case Micro::Op::PressRight:
+                    right_ = true;
+                    break;
+                case Micro::Op::ReleaseRight:
+                    right_ = false;
+                    break;
                 case Micro::Op::Key:
                     out_.esc = m.text == "esc";
                     out_.enter = m.text == "enter";
@@ -1112,10 +1351,10 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
                 case Micro::Op::Aim: {
                     float x = 0, y = 0;
                     if (m.aim(x, y)) {
-                        mx_ = x, my_ = y, left_ = false;
+                        mx_ = x, my_ = y, left_ = false, right_ = false;
                         Micro press, release;
-                        press.op = Micro::Op::Press;
-                        release.op = Micro::Op::Release;
+                        press.op = m.right ? Micro::Op::PressRight : Micro::Op::Press;
+                        release.op = m.right ? Micro::Op::ReleaseRight : Micro::Op::Release;
                         queue_.push_front(release);
                         queue_.push_front(press);
                     }

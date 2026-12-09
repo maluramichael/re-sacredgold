@@ -10,7 +10,8 @@
 //   limit <s>               Zeitgrenze des Abschnitts (Ablaufzeit in Sekunden, Vorgabe 300)
 //   await <Zustand> [skip]  warten auf logos, menu, loading, movie, game, gamemenu; skip: Filme mit Esc überspringen
 //   click <Ziel>            Linksklick auf ein Ziel der Oberfläche (app/game_shell.cpp locate)
-//   hero <n>                Linksklick auf Figur n der Heldenwahl
+//   hero <n>                Linksklick auf Figur n der Heldenwahl; "hero class": die Figur der gewählten Klasse
+//                           (-autopilot-class)
 //   key <Taste>             esc, enter, space, i, c
 //   type <Text>             Text tippen
 //   answer <n>              Knopf n des offenen Fensters anklicken
@@ -74,8 +75,11 @@ struct RouteSection {
 
 // Wirft std::runtime_error (Abschnitt, Zeile, Grund) bei unbekanntem Befehl oder falscher Zahl der Werte.
 RouteSection parse_route(const std::string& name, const std::string& text);
-// Alle *.route des Ordners nach Namen; wirft, wenn keine da ist.
-std::vector<RouteSection> load_routes(const std::string& dir);
+// Alle *.route des Ordners nach Namen; wirft, wenn keine da ist. Mit einer anderen Klasse als 1 (Seraphim, Nummern wie
+// bei -class): der gemeinsame Programmstart 01_start und danach die Routen aus dem Unterordner klasse<n>.
+std::vector<RouteSection> load_routes(const std::string& dir, int hero_class = 1);
+// Platz der Klasse in der Heldenwahl (Figur 0 bis 7), -1 für eine Klasse, die es nicht gibt.
+int hero_figure_index(int hero_class);
 
 // Kachel des Schaufensters (-showcase-window): Außenmaß in echten Pixeln.
 struct Tile {
@@ -129,14 +133,17 @@ public:
     std::string overlay() const;
     // Nur Abschnitte bis zu diesem Namen (SACRED_PLAY_TO), leer: alle.
     void stop_after(std::string section) { stop_after_ = std::move(section); }
+    // Klasse für "hero class" (Nummern wie bei -class, Vorgabe 1 Seraphim).
+    void set_hero_class(int hero_class) { hero_class_ = hero_class; }
 
 private:
     struct Micro {
-        enum class Op { Look, Move, Press, Release, Key, Type, Aim, Shot };
+        enum class Op { Look, Move, Press, Release, PressRight, ReleaseRight, Key, Type, Aim, Shot };
         Op op = Op::Look;
         float x = 0, y = 0;
         std::string text;
         std::function<bool(float&, float&)> aim;
+        bool right = false;  // Aim: mit der rechten Taste klicken
     };
 
     // Ergebnis eines Schritts in diesem Bild.
@@ -163,9 +170,17 @@ private:
     bool train(AutopilotView& v);
     // Ein Klick auf den Boden Richtung Zelle; solange der Held noch läuft, wartet er ihn ab (höchstens 2 s).
     void walk_click(AutopilotView& v, int cx, int cy);
-    void attack_click(AutopilotView& v, uint32_t enemy);
+    void attack_click(AutopilotView& v, uint32_t enemy, bool right = false);
     void use_click(AutopilotView& v, uint32_t id, bool creature);
     void click_at(float x, float y);
+    void right_click_at(float x, float y);
+    // Kampfkunst (Plätze der Leiste, game/arts.h): wählt den Platz mit einer bereiten Kunst mit der linken Taste und
+    // klickt dann mit der rechten auf den Gegner; false, wenn keine Kunst bereit ist.
+    bool use_art(AutopilotView& v, uint32_t enemy);
+    // Wie ein Spieler nebenbei: Beute einsammeln, die sich lohnt; Besseres anlegen und Runen lesen (Rechtsklick im
+    // Rucksack). Beide nur in Ruhe, false, wenn nichts zu tun ist.
+    bool scavenge(AutopilotView& v);
+    bool tidy(AutopilotView& v);
     void click_dialog(AutopilotView& v, int button);
     void key(const std::string& name);
     bool fail(const std::string& why);
@@ -178,12 +193,13 @@ private:
     std::string shot_dir_;
     std::function<void(const std::string&)> report_;
     std::string stop_after_;
+    int hero_class_ = 1;
 
     size_t section_ = 0, index_ = 0;
     std::deque<Micro> queue_;
     ScriptFrame out_;
     float mx_ = -1, my_ = -1;
-    bool left_ = false;
+    bool left_ = false, right_ = false;
     int cooldown_ = 0;
     uint64_t frames_ = 0;
     uint64_t section_start_ = 0, step_start_ = 0;
@@ -222,6 +238,15 @@ private:
     bool training_ = false;
     int training_clicks_ = 0;
     int training_given_up_ = 0;  // Stufe, auf der es nicht voranging
+    // Kampfkünste: bis zu welchem Bild eine Kunst nach einem Versuch ruht.
+    std::map<int, uint64_t> art_rest_;
+    int arts_used_ = 0, scavenged_ = 0;  // für den Bericht
+    // Beute und Rucksack, über Schritte hinweg.
+    uint32_t scav_target_ = 0;
+    uint64_t scav_since_ = 0;
+    std::map<uint32_t, int> scav_tries_;
+    bool tidy_open_ = false;  // das Inventar hat er selbst geöffnet
+    std::map<uint32_t, int> tidy_tries_;
     std::map<std::string, std::string> remembered_;
 };
 

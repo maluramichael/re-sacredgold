@@ -105,6 +105,7 @@ struct ScriptFrame {
     bool pointer = false;  // Mauslage vom Skript
     float mouse_x = -1, mouse_y = -1;
     bool left = false;   // linke Taste gehalten
+    bool right = false;  // rechte Taste gehalten (Kampfkunst, Anlegen und Runen im Rucksack)
     bool shift = false;  // Umschalt gehalten
     bool tab = false;    // Tabulator gehalten
     bool key_m = false;  // Weltkarte

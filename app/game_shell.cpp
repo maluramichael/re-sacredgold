@@ -1056,7 +1056,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         hi.mouse_x = in.mouse_x;
         hi.mouse_y = in.mouse_y;
         hi.left_pressed = in.mouse_pressed;
-        const bool right = manual && window_->mouse_right();
+        const bool right = sf_.right || (manual && window_->mouse_right());
         hi.right_pressed = right && !prev_right_;
         prev_right_ = right;
         const bool k_i = keys_.edge(*window_, 'I'), k_c = keys_.edge(*window_, 'C');

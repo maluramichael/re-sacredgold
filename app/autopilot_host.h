@@ -10,6 +10,8 @@
 //   -routes <ordner>              Routen (Vorgabe tests/playthrough des Repos, sonst playthrough neben der Exe)
 //   -autopilot-out <ordner>       Bericht, Log, Spielstände, Bilder (Vorgabe ../autopilot, im Schaufenster ../showcase)
 //   -autopilot-seed <n>           Startwert des Zufalls (Vorgabe 1), um die Routen gegen anderes Würfeln zu prüfen
+//   -autopilot-class <n>          Klasse des Helden (1 Seraphim, 2 Gladiator, 3 Kampfmagier, 4 Dunkelelfe, 5 Waldelfe,
+//                                 6 Vampirin, 8 Zwerg, 9 Dämonin; Vorgabe 1), Routen aus tests/playthrough/klasse<n>
 //   SACRED_PLAY_TO=<abschnitt>    nach diesem Abschnitt aufhören
 // Beide lesen und schreiben keine sacred.ini, sehen keine Spielstände des Originals und schreiben in einen eigenen
 // Ordner, der bei jedem Lauf geleert wird.
@@ -46,7 +48,8 @@ struct AutopilotOptions {
     bool tiled = false;
     RECT tile = {};
     std::string routes, out;
-    uint32_t seed = 1;  // Startwert des Zufalls der Sitzung (SessionConfig::seed)
+    uint32_t seed = 1;   // Startwert des Zufalls der Sitzung (SessionConfig::seed)
+    int hero_class = 1;  // Klasse des Helden (Nummern wie -class), bestimmt Heldenwahl und Routen (flow::load_routes)
 };
 // Liest die Kommandozeile; wirft std::runtime_error bei einem falschen Wert.
 AutopilotOptions autopilot_options();

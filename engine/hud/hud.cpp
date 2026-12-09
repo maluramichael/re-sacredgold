@@ -843,6 +843,7 @@ bool Hud::target(const std::string& name, const UiScale& us, int hero_class, int
     }
     int a = 0, b = 0;
     if (std::sscanf(name.c_str(), "potion:%d", &a) == 1) return a >= 0 && a < 5 && bar(potion_slot(a));
+    if (std::sscanf(name.c_str(), "art:%d", &a) == 1) return a >= 0 && a < 5 && bar(art_slot(a));
     if (std::sscanf(name.c_str(), "cell:%d:%d", &a, &b) == 2) {
         if (a < 0 || a >= 20 || b < 0 || b >= 8) return false;
         panel_center(us, Panel::Backpack, grid_cell(a, b), sx, sy);

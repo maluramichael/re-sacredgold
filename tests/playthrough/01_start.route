@@ -12,7 +12,7 @@ click options:cancel
 step S3
 click campaign         # Feldzug Ancaria
 step S4
-hero 1                 # Seraphim
+hero class             # Seraphim (Vorgabe), mit -autopilot-class die gewählte Klasse
 wait 1
 shot 04-heldenwahl
 click start

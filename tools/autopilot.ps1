@@ -4,12 +4,13 @@
 #   pwsh -File tools/autopilot.ps1 -Build                vorher bauen (so ruft ihn der Pre-Push)
 #   pwsh -File tools/autopilot.ps1 -To 02_kapelle        nach diesem Abschnitt aufhören
 #   pwsh -File tools/autopilot.ps1 -Seed 2               anderer Startwert des Zufalls (die Routen sind für 1 geschrieben)
+#   pwsh -File tools/autopilot.ps1 -Class 2              andere Heldenklasse (Nummern wie -class, Routen aus tests/playthrough/klasse2)
 #   pwsh -File tools/autopilot.ps1 -Png <ordner>         Bilder der Wegmarken zusätzlich als PNG dorthin
 #   pwsh -File tools/autopilot.ps1 -Explore              Erkundungslauf mit Cheats (töten, Tempo 3x), kein Beweis;
 #                                                        fährt auch tests/playthrough/erkundung
 #   -IfData: ohne Spieldaten still überspringen (Exitcode 0).
 # Exitcode 0: der Lauf kommt so weit wie vermerkt (durch, oder bis zur Zeile "gap" der Routen); sonst der des Spiels.
-param([switch]$Build, [switch]$IfData, [string]$To = "", [string]$Out = "", [string]$Png = "", [int]$TimeoutSec = 900, [int]$Seed = 1, [switch]$Explore)
+param([switch]$Build, [switch]$IfData, [string]$To = "", [string]$Out = "", [string]$Png = "", [int]$TimeoutSec = 900, [int]$Seed = 1, [switch]$Explore, [int]$Class = 1)
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $game = Join-Path $repo ".local/game"
@@ -42,7 +43,7 @@ $bin = Join-Path $repo ".local/bin"
 $env:SACRED_BACKGROUND = "1"
 if ($To) { $env:SACRED_PLAY_TO = $To } else { Remove-Item env:SACRED_PLAY_TO -ErrorAction SilentlyContinue }
 $routes = Join-Path $repo "tests/playthrough"
-if ($Explore) {
+if ($Explore -and $Class -eq 1) {
 	# Dazu die Abschnitte, die der Beweislauf noch nicht trägt (tests/playthrough/erkundung): ihre Namen setzen die
 	# Zählung fort, im Erkundungslauf laufen sie hinter den anderen.
 	$all = Join-Path $Out "routes"
@@ -53,6 +54,7 @@ if ($Explore) {
 }
 $a = @("-autopilot", "-data", "`"$game`"", "-routes", "`"$routes`"", "-autopilot-out", "`"$Out`"")
 if ($Seed -ne 1) { $a += @("-autopilot-seed", "$Seed") }
+if ($Class -ne 1) { $a += @("-autopilot-class", "$Class") }
 if ($Explore) { $a += @("-cheat-kill", "-cheat-speed", "3") }
 $time = [Diagnostics.Stopwatch]::StartNew()
 $p = Start-Process -FilePath (Join-Path $bin "sacred.exe") -ArgumentList $a -WorkingDirectory $bin -PassThru -WindowStyle Hidden
@@ -72,9 +74,9 @@ if ($Png) {
 }
 if ($timedOut) { throw "autopilot: nach $TimeoutSec s abgebrochen" }
 Write-Host ("autopilot: Ende mit Code {0} nach {1:n0} s" -f $p.ExitCode, $time.Elapsed.TotalSeconds)
-$gap = [bool](Select-String -Path (Join-Path $repo "tests/playthrough/*.route") -Pattern '^\s*gap\s' -Quiet)
+$gap = [bool](Select-String -Path (Join-Path $repo $(if ($Class -ne 1) { "tests/playthrough/klasse$Class/*.route" } else { "tests/playthrough/*.route" })) -Pattern '^\s*gap\s' -Quiet)
 if ($p.ExitCode -eq 0 -or ($gap -and $p.ExitCode -eq 3)) {
-	if ($Build -and -not $To -and -not $Explore -and $Seed -eq 1 -and $tree) { Set-Content $stamp $tree }
+	if ($Build -and -not $To -and -not $Explore -and $Seed -eq 1 -and $Class -eq 1 -and $tree) { Set-Content $stamp $tree }
 	exit 0
 }
 exit $(if ($p.ExitCode) { $p.ExitCode } else { 1 })
