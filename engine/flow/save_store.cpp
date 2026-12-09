@@ -121,7 +121,7 @@ std::vector<SaveFileData> SaveStore::list() const {
 }
 
 int SaveStore::free_slot() const {
-    for (int slot = 1; slot < 100; ++slot)
+    for (int slot = 1; slot < kAutoSaveFirstSlot; ++slot)
         if (!file_exists(path_join(dir_, file_name(slot)))) return slot;
     return -1;
 }
@@ -149,7 +149,10 @@ bool SaveStore::write(const SaveFileData& s) const {
         const std::string path = path_join(dir_, file_name(s.slot));
         const std::string tmp = path + ".tmp";
         write_file(tmp, d);
-        return MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+        // WRITE_THROUGH: erst zurück, wenn die Umbenennung auf der Platte steht.
+        if (MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+        DeleteFileA(tmp.c_str());
+        return false;
     } catch (const std::exception&) {
         return false;
     }

@@ -19,6 +19,11 @@ namespace sacred {
 constexpr int kOriginalSaveSlots = 1000;
 constexpr int kOriginalSaveCount = 512;
 
+// Eigene Plätze 0 bis 99. Platz 0 ist der Schnellspeicher, 90 bis 99 gehören dem Auto-Save (flow/autosave.h), manuelle
+// Stände und der erste freie Platz (free_slot) liegen in 1 bis 89.
+constexpr int kAutoSaveFirstSlot = 90;
+constexpr int kAutoSaveMaxSlots = 10;  // 90 bis 99
+
 std::string original_save_name(int number);  // "GAME05.PAK"
 // Nummern der vorhandenen GAMEnn.PAK im Ordner, aufsteigend.
 std::vector<int> original_save_numbers(const std::string& dir);
@@ -39,7 +44,7 @@ public:
     static std::string file_name(int slot);  // "GAME05.RSG"
     // Alle lesbaren Dateien (Zustand nicht geladen, nur Kopf), nach Platz sortiert.
     std::vector<SaveFileData> list() const;
-    // Erster freier Platz ab 1, -1 wenn keiner.
+    // Erster freier Platz ab 1 unterhalb der Plätze des Auto-Saves (kAutoSaveFirstSlot), -1 wenn keiner.
     int free_slot() const;
     bool write(const SaveFileData& s) const;
     bool read(int slot, SaveFileData* out) const;
