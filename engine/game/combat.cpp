@@ -1539,6 +1539,7 @@ void Combat::strike_creature(Creature& c, CreatureFight& f) {
         emit(CombatEvent::Kind::Parade, c.id, t->id, 0, t->x, t->y, t->floor, creature_weapon_profile(c), 2);
         return;
     }
+    arts_->on_creature_strike(c.id, (std::min)(res.damage, (std::max)(0, tf->health)));
     tf->health -= res.damage;
     emit(CombatEvent::Kind::Hit, c.id, t->id, res.damage, t->x, t->y, t->floor, creature_weapon_profile(c), 1);
     if (tf->health <= 0) {

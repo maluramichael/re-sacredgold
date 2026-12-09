@@ -143,6 +143,9 @@ public:
     void begin_shot(Creature& target);
 
     const std::vector<ArtVisual>& visuals() const { return visuals_; }
+    // Ein Schlag einer Kreatur gegen eine Kreatur (damage nach dem Deckel durch das Leben des Ziels): die
+    // Blutfledermaus (1035) gibt dem Helden die Hälfte zurück (0x56F9B0 nach OpenSacred "The bats").
+    void on_creature_strike(uint32_t attacker, int damage);
     // Die Ereignisse seit dem letzten Aufruf (höchstens 128 liegen bereit, ältere fallen weg).
     std::vector<ArtFx> take_fx();
     // Restzeit der Wirkung mit diesem Schlüssel am Helden, 0 keine.
@@ -330,6 +333,12 @@ private:
                       double delay, uint32_t goal = 0);
     uint32_t make_summon(const Later& l);
     int spiders(uint32_t target, int level);
+    // Erweckung 1034: die Leiche steht als Gefolge auf (Stufe level, lebt seconds); false, wenn es keine Leiche ist.
+    bool raise_dead(uint32_t id, int level, double seconds);
+    // Stufe einer gerufenen Fledermaus: die größere von Heldenstufe und Mitte der Stufen des Sektors (hire, 0x54CFFB).
+    int bat_level() const;
+    // Die nächste Leiche bis radius um den Punkt (Erweckung), 0 keine.
+    uint32_t corpse_near(double x, double y, double radius) const;
     // Tötet die Kreaturen dieser Kunst (Leben 0, 0x549480), bis keep übrig sind (die ältesten zuerst).
     void end_summons(uint16_t art, int keep);
     int summon_count(uint16_t art) const;

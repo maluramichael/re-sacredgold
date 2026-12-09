@@ -695,6 +695,12 @@ ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int fl
     const Hero& h = g.hero();
     if (target && !c_.attackable(target)) target = 0;
     if (launch == rules::kLaunchFriend || launch == rules::kLaunchSelf) target = 0;  // auf den Helden selbst
+    // Auf eine Leiche (Erweckung): die nächste beim Punkt der Order, bis 100 (eigene Festlegung, die Oberfläche kennt
+    // keine Leichen unter dem Zeiger).
+    if (launch == rules::kLaunchDead) {
+        target = corpse_near(x, y, 100.0);
+        if (!target) return ArtOrder::NoTarget;
+    }
     const Creature* t = target ? c_.creature(target) : nullptr;
     if (launch == rules::kLaunchEnemy && !t) return ArtOrder::NoTarget;
     if (launch == rules::kLaunchPoint && !s_.terrain().walkable(unit_to_cell(x), unit_to_cell(y), floor))

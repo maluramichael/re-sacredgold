@@ -119,6 +119,71 @@ uint32_t HeroArts::make_summon(const Later& l) {
     return id;
 }
 
+void HeroArts::on_creature_strike(uint32_t attacker, int damage) {
+    if (damage <= 0 || c_.hero_dead()) return;
+    for (const Summon& s : summons_)
+        if (s.id == attacker && s.art == 1035) {
+            c_.set_hero_health((std::min)(c_.hero_max_health(), hero().health() + damage / 2));
+            return;
+        }
+}
+
+uint32_t HeroArts::corpse_near(double x, double y, double radius) const {
+    uint32_t best = 0;
+    double best_d = radius;
+    const int floor = s_.game().hero().floor;
+    for (const Creature& cr : s_.population().creatures()) {
+        if (cr.gone || cr.floor != floor) continue;
+        const CreatureFight* f = c_.fight(cr.id);
+        if (!f || (f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead)) continue;
+        const double d = std::hypot(cr.x - x, cr.y - y);
+        if (d < best_d) {
+            best_d = d;
+            best = cr.id;
+        }
+    }
+    return best;
+}
+
+// Erweckung (OpenSacred "1034"): sdk_HIRE, Leben voll, Stufe ⌊3 L + 0,4 l⌋, Seite des Helden, die Wirkung 29 für
+// 2 (27 + 3 L) s, nach der sie stirbt. Die Kette (Opfer der Erweckten stehen wieder auf), Haut und Boss-Regeln fehlen.
+bool HeroArts::raise_dead(uint32_t id, int level, double seconds) {
+    Creature* c = c_.creature(id);
+    CreatureFight* f = c ? c_.ensure(id) : nullptr;
+    const CreatureRecord* rec = c ? s_.data().creatures.find(uint32_t(c->type)) : nullptr;
+    if (!c || !f || !rec || (f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead))
+        return false;
+    c_.rise(*c, *f);
+    hire(*c, true);
+    f->level = std::clamp(level, 1, 250);
+    f->block.boss = false;
+    c_.make_creature_block(*c, *rec, *f, f->block.champion);
+    f->health = (std::max)(1, f->block.max_health);
+    f->hostile = f->attackable = false;
+    f->phase = CreatureFight::Phase::Idle;
+    f->target = 0;
+    f->hit_clip = -1;
+    Summon s;
+    s.id = id;
+    s.art = 1034;
+    s.until = now_ + seconds;
+    s.follower = true;
+    summons_.push_back(s);
+    burst(c->x, c->y, c->floor, 0xffa040c0u, 60, 1.2);
+    return true;
+}
+
+// hire (0x54CFFB): die größere von Heldenstufe und Mitte der Stufen des Sektors, ab oberer Grenze 3 (sonst 1).
+int HeroArts::bat_level() const {
+    const Hero& h = s_.game().hero();
+    int middle = 1;
+    const auto& sv = s_.host().spawn_values();
+    const auto v = sv.find(h.cell_y() / 64 * 100 + h.cell_x() / 64);
+    if (v != sv.end() && v->second.set && v->second.highest > 2)
+        middle = v->second.lowest + (v->second.highest - v->second.lowest) / 2;
+    return (std::max)(c_.hero_level(), middle);
+}
+
 // Wen eine gerufene Kreatur angreift: Spinnen das Ziel des Pfeils, dann den nächsten Feind bei sich; Gefolge einen
 // Feind, der den Helden angreift, sonst das Ziel des Helden (vermutet vereinfacht).
 uint32_t HeroArts::summon_foe(const Summon& s) const {

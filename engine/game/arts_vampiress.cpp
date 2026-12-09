@@ -2,7 +2,7 @@
 // 1030, Meisterbiss 1031, Klauensprung 1032 und Todeskuss 1033, dazu die Regel von Tag und Nacht. Quelle OpenSacred
 // docs/re/arts.md "The Vampiress's" (Exe 0x50E6C0, dort gelesen). Die Nachtform ist hier nur die Wirkung 22 (oder die
 // Klasse 7): Modell, Werte und Waffen wechseln nicht, und die Tageszeit der Uhr wird nicht gelesen. Wolfsruf 1026
-// und 1027, Erweckung 1034 und 1035 bis 1037 fehlen (Gefolge, Leichen, nicht gelesen).
+// und 1027, Erweckung 1034 und die Fledermäuse 1035 bis 1037 rufen Kreaturen (game/arts_summons.cpp).
 #include <algorithm>
 #include <cmath>
 
@@ -36,6 +36,20 @@ bool vampiress_motion(int id, int /*weapon_class*/, ArtMotion& m) {
             m.rate = 5.0f;
             m.start_sound = 2081;  // SPELL_TURBOBOOST
             break;
+        case 1026:  // Wolfsruf (0x513C6D: Platz 147, Ton 0x820)
+        case 1027:
+            m.slot = 147;
+            m.start_sound = 2080;
+            break;
+        case 1034:  // Erweckung (0x513868: Platz 150, Ton 0x81E)
+            m.slot = 150;
+            m.start_sound = 2078;
+            break;
+        case 1035:  // Fledermäuse (Platz 145)
+        case 1036:
+        case 1037:
+            m.slot = 145;
+            break;
         case 1030:
             m.slot = 144;
             m.start_sound = 2076;  // VAMP_BLUTBISS
@@ -63,20 +77,34 @@ bool HeroArts::night_form() const {
     return hero().hero_class() == rules::kVampiressNight || effect_left(1022) > 0;
 }
 
-ArtOrder HeroArts::may_make_vampiress(uint16_t id, const Creature* /*t*/) const {
+ArtOrder HeroArts::may_make_vampiress(uint16_t id, const Creature* t) const {
     const bool night = night_form();
     switch (id) {
         case 1022:  // die Tagesformen nur am Tag, die Nachtformen und die Künste der Klauen nur bei Nacht (0x51327F)
         case 1024:
+        case 1026:
         case 1028:
             return night ? ArtOrder::Refused : ArtOrder::Started;
+        case 1034: {  // Erweckung: eine Leiche (Kennung über 16) ohne Meister, Dialog, Klasse 10, Typ 55, bis 400 weit
+            if (!night) return ArtOrder::Refused;
+            const CreatureRecord* rec = t ? s_.data().creatures.find(uint32_t(t->type)) : nullptr;
+            const Hero& h = s_.game().hero();
+            if (!t || !rec || rec->creature_class == 10 || t->type == 55 || t->dialog || !t->dialog_name.empty() ||
+                t->follows() || t->floor != h.floor || std::hypot(t->x - h.x, t->y - h.y) > 400.0)
+                return ArtOrder::Refused;
+            return ArtOrder::Started;
+        }
         case 1023:
         case 1025:
+        case 1027:
         case 1029:
         case 1030:
         case 1031:
         case 1032:
         case 1033:
+        case 1035:
+        case 1036:
+        case 1037:
         case 1038:
         case 1039:
         case 1040:
@@ -133,6 +161,50 @@ bool HeroArts::run_vampiress(double u, bool end) {
                     burst(t->x, t->y, t->floor, 0xff8030a0u, 50, 1.0);
                 }
                 start_regen();
+            }
+            return true;
+        case 1026:  // Wolfsruf: unter 0,6 übrig der erste Punkt (20 bis 200 in Schritten von 20) um den Punkt der
+                    // Order, den eine gerade Linie erreicht; 1,5 s danach steht dort ein Wolf (Typ 588) der Stufe ⌊0,4
+                    // l + ⌊k L⌋⌋ (k 2,5 am Tag, 3,0 bei Nacht); ohne Punkt entsteht keiner, die Wartezeit läuft doch
+        case 1027:
+            if (!a.acted && u > 0.4) {
+                a.acted = true;
+                start_regen();
+                for (int r = 20; r <= 200; r += 20) {
+                    const double x = a.px - r / 2.0 + double(c_.random().next() % unsigned(r + 1));
+                    const double y = a.py - r / 2.0 + double(c_.random().next() % unsigned(r + 1));
+                    if (!s_.terrain().walkable(unit_to_cell(x), unit_to_cell(y), h.floor) ||
+                        !straight_line(s_.terrain(), CellPos{h.cell_x(), h.cell_y(), h.floor},
+                                       CellPos{unit_to_cell(x), unit_to_cell(y), -1}, nullptr))
+                        continue;
+                    const double k = a.id == 1027 ? 3.0 : 2.5;
+                    const int level = int((std::min)(250.0, std::floor(0.4 * c_.hero_level() + std::floor(k * L))));
+                    queue_summon(a.id, 588, x, y, h.floor, level, 0, true, 1.5);
+                    burst(x, y, h.floor, 0xffff4848u, 60, 1.5);
+                    break;
+                }
+            }
+            return true;
+        case 1034:  // Erweckung: unter 0,6 übrig steht die Leiche als Gefolge auf, Stufe ⌊3 L + 0,4 l⌋, 2 (27 + 3 L) s
+            if (!a.acted && u > 0.4) {
+                a.acted = true;
+                start_regen();
+                raise_dead(a.target, int(std::floor(3.0 * L + 0.4 * c_.hero_level())), 2.0 * (27.0 + 3.0 * L));
+            }
+            return true;
+        case 1035:  // Fledermäuse: unter 0,87 übrig eine Fledermaus (594, 595, 596) neben ihr, ältere der Art über die
+                    // Zahl hinaus sterben; Zahl 5 L (1035) oder ⌊(34 L + 8) / (7 L + 35)⌋ (1036, 1037)
+        case 1036:
+        case 1037:
+            if (!a.acted && u > 0.13) {
+                a.acted = true;
+                start_regen();
+                const int most = a.id == 1035 ? int(w->factor_base + w->factor_step * L)
+                                              : int(std::floor((34.0 * L + 8.0) / (7.0 * L + 35.0)));
+                end_summons(a.id, (std::max)(0, most - 1));
+                const double x = h.x + double(int(c_.random().next() % 101) - 50);
+                const double y = h.y + double(int(c_.random().next() % 101) - 50);
+                queue_summon(a.id, 594 + (a.id - 1035), x, y, h.floor, bat_level(), 0, true, 0.0);
             }
             return true;
         case 1028:  // Sturm: bei 0,2 der Bewegung auf der Linie zum Punkt, höchstens 400 + 25 L, 500 + 50 L weit

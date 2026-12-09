@@ -210,7 +210,7 @@ SACRED_TEST_DATA(combat_arts_classes) {
             if (game::art_style(a.id) == game::ArtStyle::None) continue;
             if (cls == 8 && (a.id == 1083 || a.id == 1084)) continue;  // brauchen eine Zweihandwaffe
             if (cls == 9 && (a.id == 1091 || a.id >= 1101)) continue;  // brauchen die Gestalt oder eine Form
-            if (cls == 6 && (a.id == 1025 || (a.id >= 1029 && a.id <= 1041))) continue;  // Nachtkünste
+            if (cls == 6 && (a.id == 1025 || a.id == 1027 || (a.id >= 1029 && a.id <= 1041))) continue;  // Nachtkünste
             f.home();
             f.clear();
             const uint32_t gob = f.goblin(2);
