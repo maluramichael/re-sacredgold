@@ -245,7 +245,7 @@ Geteilt mit dem Paket interact, schmal gehalten: `app/game_shell.cpp` fragt zuer
 - Regeneration: einmal je Ausführung auf alle Künste der Art (`0x562470`), Takt 0,1 s mit 1 + a3/100 bzw. 1 + a4/100, bereit bei höchstens 0,01. Zeiten und Reste stehen in `HeroCharacter::arts()` und damit im Spielstand.
 - Zauber mit anhaltender Wirkung sind gesperrt, solange sie hält (`0x51D840`).
 - Töne: Wirken (`0x51E110`) und Tat (`0x522480`) nach Kennung, Waffenkünste klingen wie ihre Schläge. Die Schlachtrufe fehlen.
-- Effekte: nur Ringe, Punkte und Funken (`CombatView::draw`).
+- Effekte: Teilchensysteme nach einer Tabelle je Kunst (Treffer aller Klassen, die Zauber und Stäbe der Seraphim, Feuerball und weitere des Magiers, allgemeine Sätze für die übrigen), siehe `module-game.md` "Wirkungen der Künste" (#3713); wo die Tabelle nichts hat, bleiben Ringe, Punkte und Funken (`CombatView::draw`).
 - Laufende Wirkungen, Flächen und Geschosse stehen nicht im Spielstand; Tod und Laden beenden sie.
 - Ein Klick während einer Kunst: Laufen geht verloren, ein Angriff wartet bis zum Ende der Bewegung (das Original nimmt ihn ab der Tat an).
 

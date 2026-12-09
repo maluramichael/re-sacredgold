@@ -64,6 +64,24 @@ struct ArtVisual {
     double height = 0;  // Standhöhe (Modelleinheiten)
     uint32_t color = 0xffffffffu;
     double age = 0, life = 0.4;
+    uint16_t art = 0;  // die Kunst, zu der es gehört (0 unbekannt): sie wählt in scene/art_fx die Wirkung
+};
+
+// Ein Ereignis für die Darstellung der Wirkungen (scene/art_fx.h, docs/module-game.md "Wirkungen der Künste"): was an
+// einem Ort geschieht, einmal. Daueranzeigen (Flächen, Geschosse) stehen in visuals().
+struct ArtFx {
+    enum class Role : uint8_t {
+        Self,   // die Kunst wirkt auf den Helden (Zauber auf sich, Beginn der Waffenkünste)
+        There,  // an einem Ort (Zielpunkt, Einschlag, Landung)
+        Hit     // ein Schlag oder Treffer auf eine Kreatur
+    };
+    uint16_t art = 0;
+    Role role = Role::There;
+    double x = 0, y = 0;  // Welteinheiten
+    double height = 0;    // Standhöhe (Modelleinheiten)
+    int floor = 0;
+    double radius = 0;
+    uint32_t color = 0xffffffffu;
 };
 
 enum class ArtOrder : uint8_t {
@@ -125,6 +143,8 @@ public:
     void begin_shot(Creature& target);
 
     const std::vector<ArtVisual>& visuals() const { return visuals_; }
+    // Die Ereignisse seit dem letzten Aufruf (höchstens 128 liegen bereit, ältere fallen weg).
+    std::vector<ArtFx> take_fx();
     // Restzeit der Wirkung mit diesem Schlüssel am Helden, 0 keine.
     double effect_left(uint16_t key) const;
     // Schläge, die die laufende oder letzte Kunst gegeben hat.
@@ -208,6 +228,7 @@ private:
         // Pfeile der Waldelfe: Schlag mit Faktor statt Zaubertreffer, Lenkpfeil (home: Ziel, Wendung je Sekunde).
         float strike_factor = 0;
         uint32_t home = 0;
+        uint16_t art = 0;  // die Kunst, die es schoss
     };
     // Verzögerte Taten der Klassen (Phasen: der Held steht nach 2,8 s am Ziel).
     struct Later {
@@ -298,6 +319,10 @@ private:
     void tick_gladiator();
     void sound(uint16_t id, double x, double y, int floor);
     void burst(double x, double y, int floor, uint32_t color, double radius = 40, double life = 0.4);
+    // Ereignis für die Darstellung; art 0 nimmt die laufende Kunst (oder die der Fläche oder des Geschosses, das gerade
+    // trifft, fx_art_).
+    void fx(ArtFx::Role role, double x, double y, int floor, double radius, uint32_t color, uint16_t art = 0);
+    uint16_t fx_art() const { return fx_art_ ? fx_art_ : action_.id; }
 
     Combat& c_;
     GameSession& s_;
@@ -312,6 +337,8 @@ private:
     std::vector<uint32_t> souls_seen_;  // Seelenfänger: Kreaturen, deren Tod schon eine Seele schickte
     std::vector<Zone> zones_;
     std::vector<ArtVisual> visuals_;
+    std::vector<ArtFx> fx_;
+    uint16_t fx_art_ = 0;  // gesetzt, solange eine Fläche oder ein Geschoss trifft (Takt), sonst 0
     double now_ = 0;
     int strikes_ = 0;
 };

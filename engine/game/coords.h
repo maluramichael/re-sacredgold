@@ -25,6 +25,11 @@ constexpr double kModelPixels = 768.0 / 400.0;    // Pixel je Modelleinheit bei 
 constexpr double kViewSin = 0.44721359549995793;  // sin(atan 1/2) = 1 / sqrt(5)
 constexpr double kViewCos = 0.89442719099991586;  // cos(atan 1/2) = 2 / sqrt(5)
 constexpr int kWorldCells = 6400;                 // 100 x 64 Zellen je Achse
+// Ein Kreis vom Halbmesser R Welteinheiten wird zur Ellipse mit den Halbachsen 1,265 R und 0,632 R Pixeln (48 und 24
+// je Zelle mal sqrt 2); im Modellrahmen (1,92 Pixel je Einheit waagerecht, 0,859 zum Betrachter) sind das diese
+// Halbmesser je Welteinheit.
+constexpr double kWorldToModelX = 1.41421356237 * 48.0 / 53.66563 / (768.0 / 400.0);
+constexpr double kWorldToModelY = 1.41421356237 * 24.0 / 53.66563 / (768.0 / 400.0 * 0.44721359549995793);
 
 struct CellPos {
     int x = 0, y = 0;

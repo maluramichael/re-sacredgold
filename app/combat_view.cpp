@@ -10,6 +10,7 @@
 #include "game/coords.h"
 #include "game/session.h"
 #include "hud/hud_images.h"
+#include "scene/art_fx.h"
 #include "ui/ui.h"
 #include "ui/widgets.h"
 
@@ -75,7 +76,7 @@ void CombatView::draw(Ui& ui, const game::GameSession& s, const game::View& v) c
     const int floor = s.game().hero().floor;
     // Effekte der Kampfkünste, einfach gehalten: Ringe aus Punkten, Geschosse und kurze Funken.
     for (const game::ArtVisual& a : s.combat().arts().visuals()) {
-        if (a.floor != floor) continue;
+        if (a.floor != floor || scene::art_draws_fx(a.art, a.kind)) continue;  // Teilchen zeichnen sie schon
         const double z = a.height * game::kModelPixels * game::kViewCos;
         auto dot = [&](double ux, double uy, double up, float size, uint32_t color) {
             const double sx = v.screen_x(game::units_to_px_x(ux, uy));

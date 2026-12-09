@@ -64,6 +64,7 @@
 #include "save_play.h"
 #include "scene/actor_models.h"
 #include "scene/actor_scene.h"
+#include "scene/art_fx.h"
 #include "scene/particles.h"
 #include "scene/streamer.h"
 #include "scene/texture_pages.h"
@@ -215,6 +216,7 @@ private:
     game::Weather weather_;
     std::unique_ptr<scene::WeatherView> weather_view_;
     scene::Particles particles_;
+    scene::ArtEffects art_fx_;  // Wirkungen der Künste und Zauber als Teilchen (scene/art_fx.h)
     SoundHandle rain_voice_ = 0;
     double weather_dt_ = 0;              // Zeit der Logik seit dem letzten gezeichneten Bild (Schneeflocken)
     const char* weather_arg_ = nullptr;  // -weather rain|fog|snow|none[:Stärke]
@@ -1235,6 +1237,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         // Partikel der Skripte (Befehl 99) und das Wetter des Sektors, den die Kamera zeigt (#3713).
         for (const uint32_t id : scene::emit_script_particles(particles_, s, s.host().take_particles()))
             if (bank_) soundtrack_.sound(id, 1.0f);
+        art_fx_.update(particles_, s, dt);
         particles_.update(dt);
         if (!map_pause) {
             // Der Sektor, den die Kamera zeigt (0x625290 nimmt den der Ansicht): folgt sie dem Helden, ist es seiner,

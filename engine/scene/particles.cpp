@@ -12,7 +12,7 @@ namespace sacred::scene {
 namespace {
 
 constexpr float kPi = 3.14159265f;
-constexpr size_t kMaxSystems = 96;
+constexpr size_t kMaxSystems = 192;
 constexpr uint32_t kSoundStatue = 7002;  // 0x4A9637: 0x6770E0(0x1B5A), die Kennung 7002
 
 bool iequal_hero(const std::string& s) {
@@ -35,6 +35,69 @@ float smoke_alpha(float life) {
 
 bool particle_variant_supported(int variant) {
     return variant == 1 || variant == 2 || variant == 4 || variant == 10;
+}
+
+const char* particle_texture(ParticleLook look) {
+    static const char* const kNames[size_t(ParticleLook::Count)] = {
+        "PARTICLE_SPARK02", "PARTICLE_SPARK06", "PARTICLE_SMOKE04", "PARTICLE_SPARK07",
+        "PARTICLE_GLOW01",  "PARTICLE_GLOW03",  "PARTICLE_CLOUD01"};
+    return kNames[size_t(look)];
+}
+
+// Weiß mit Alphamaske (Rauch, Wolke) mischt nach Alpha, Farbe auf Schwarz (Funken, Glühen) addiert.
+bool particle_additive(ParticleLook look) {
+    return look != ParticleLook::Smoke04 && look != ParticleLook::Cloud01;
+}
+
+bool Particles::emit_preset(const FxPreset& p, uint32_t event_rgb, double ux, double uy, double base, double radius) {
+    if (p.count <= 0) return false;
+    ParticleSystem sys;
+    sys.variant = 0;
+    sys.look = p.look;
+    sys.rgb = (p.rgb ? p.rgb : event_rgb) & 0xFFFFFFu;
+    sys.ux = ux;
+    sys.uy = uy;
+    sys.base = float(base);
+    // Ein Halbmesser in Welteinheiten auf dem Bildschirm: waagerecht 1,265 Pixel je Einheit, senkrecht 0,632
+    // (game/coords.h), im Modellrahmen durch 1,92 und 0,859 Pixel je Einheit.
+    const float rx = p.scale_radius ? float(radius * game::kWorldToModelX) * p.radius : p.radius;
+    const float ry = p.scale_radius ? float(radius * game::kWorldToModelY) * p.radius : p.radius;
+    sys.particles.resize(size_t(p.count));
+    for (Particle& q : sys.particles) {
+        const float a = roll() * 2.0f * kPi;
+        const float ca = std::cos(a), sa = std::sin(a);
+        switch (p.shape) {
+            case FxShape::Ring:
+                q.x = rx * ca;
+                q.y = ry * sa;
+                break;
+            case FxShape::Disc:
+            case FxShape::Column: {
+                const float r = std::sqrt(roll());
+                q.x = rx * r * ca;
+                q.y = ry * r * sa;
+                break;
+            }
+            case FxShape::Burst:
+            default:
+                q.x = spread(rx);
+                q.y = spread(ry);
+                break;
+        }
+        q.z = p.z0 + roll() * p.z_spread;
+        q.vx = spread(p.vxy) + p.push * ca;
+        q.vy = spread(p.vxy) + p.push * sa;
+        q.vz = p.vz + spread(p.vz_spread);
+        q.buoyancy = p.g + spread(p.g_spread);
+        q.size = (std::max)(0.5f, p.size + spread(p.size_spread));
+        q.size_rate = p.size_rate;
+        q.life_rate = p.life_rate;
+        q.angle = roll() * 2.0f * kPi;
+        q.angle_rate = spread(p.spin);
+    }
+    if (systems_.size() >= kMaxSystems) systems_.erase(systems_.begin());
+    systems_.push_back(std::move(sys));
+    return true;
 }
 
 float Particles::roll() {
@@ -148,8 +211,7 @@ void Particles::draw(Renderer& r, const game::View& v, TexturePages& pages, Text
     const float vs = float(game::kViewSin), vc = float(game::kViewCos);
     r.set_alpha_test(false);
     r.set_filter(TextureFilter::Linear);
-    static const char* const kNames[3] = {"PARTICLE_SPARK02", "PARTICLE_SPARK06", "PARTICLE_SMOKE04"};
-    for (int pass = 0; pass < 3; ++pass) {
+    for (int pass = 0; pass < int(ParticleLook::Count); ++pass) {
         const ParticleLook look = ParticleLook(pass);
         uint32_t index = 0;
         std::vector<Vertex> tri;
@@ -180,7 +242,7 @@ void Particles::draw(Renderer& r, const game::View& v, TexturePages& pages, Text
                 for (int k : {0, 1, 2, 1, 3, 2}) tri.push_back(q[k]);
             }
         }
-        if (tri.empty() || !lookup.locate_index(kNames[pass], &index)) continue;
+        if (tri.empty() || !lookup.locate_index(particle_texture(look), &index)) continue;
         const TexRef* tex = pages.get(index, false);
         if (!tex) continue;
         for (Vertex& p : tri) {
@@ -188,7 +250,7 @@ void Particles::draw(Renderer& r, const game::View& v, TexturePages& pages, Text
             p.v = tex->map_v(p.v);
         }
         r.draw_triangles(tex->id, tri.data(), int(tri.size()),
-                         look == ParticleLook::Smoke04 ? BlendMode::Alpha : BlendMode::Additive, DepthMode::Off);
+                         particle_additive(look) ? BlendMode::Additive : BlendMode::Alpha, DepthMode::Off);
     }
     r.set_filter(TextureFilter::Point);
 }

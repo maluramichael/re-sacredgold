@@ -334,6 +334,44 @@ Eigene Festlegungen (Annahmen):
 
 Offen: Wirkung 33 der Statue samt Niederknien, Licht der Systeme (Variante 1: 150, 4: 100), Wind für den Rauch (`k` mal Vektor im Auftrieb), Teilchen mit Tiefe zwischen den Figuren, Vergleich der Ringe mit dem laufenden Original, Varianten 3, 5 und 6 bis 12.
 
+## Wirkungen der Künste
+
+Code: `engine/scene/art_fx.h` und `art_fx.cpp` (Sätze und Tabelle, `ArtEffects`), `Particles::emit_preset` in `engine/scene/particles.cpp`, Ereignisse `ArtFx` und `HeroArts::take_fx` in `engine/game/arts.h`, Anschluss in `app/game_shell.cpp` (ein Aufruf je Bild) und `app/combat_view.cpp`. Tests `art_fx_table`, `art_fx_systems`, `art_fx_draw`, `art_fx_session` (#3713). Ausprobieren: Stelle `kuenste-wirkungen` in `tools/try.txt`.
+
+Aufbau: Die Spiellogik (`HeroArts`) kennt nur die Kunst und den Ort. Sie meldet Ereignisse (`ArtFx`: `Self` am Helden, `There` an einem Ort, `Hit` bei einem Schlag oder Treffer einer Kunst) aus `burst`, `strike` und `sure_strike` und führt Daueranzeigen (`ArtVisual` mit der Kunst: Flächen als `Ring`, Geschosse als `Bolt`). `scene::ArtEffects` macht daraus Teilchensysteme: Ereignisse einmal, Flächen und Geschosse alle 0,08 s eine Welle (`zone`, `trail`). Welcher Satz (`FxPreset`: Bild, Form, Anzahl, Geschwindigkeit, Schwerkraft, Größe, Lebensrate, Farbe) zu welcher Kunst und Rolle läuft, steht allein in der Tabelle `kSpecs` (je Kunst oder Bereich von Kennungen fünf Rollen mit je bis zu zwei Sätzen, besondere Einträge vor den allgemeinen). Eine neue Wirkung ist eine Zeile dort und gegebenenfalls ein Satz, kein Code je Kunst. Wo die Tabelle für eine Kunst und Rolle etwas hat, lässt die Oberfläche die alten Punkte (`CombatView`) weg; wo nicht, bleiben sie.
+
+Bilder und Mischung: Funken und Glühen (`PARTICLE_SPARK02`, `SPARK06`, `SPARK07`, `GLOW01`, `GLOW03`) additiv, Wolke (`CLOUD01`) und Rauch nach Alpha, alle ohne Tiefenprüfung nach dem Licht der Welt, wie die Funken der Skripte (Abschnitt Partikel). Das Alpha folgt dem Leben, die Farbe ist die des Satzes oder die des Ereignisses. Das gilt für Direct3D 9 wie für den Softwarerenderer (derselbe Weg über `draw_triangles`).
+
+Aus der Exe gelesen und mit dem Code von OpenSacred `docs/re/effects.md` ("The hit sparks") verglichen: der Standardzweig des Starts der fünf Trefferklassen (`0x78F180`, Zweig ab `0x78F26C`, selbst nachgelesen): Auftrieb 180 ± 40 (die Teilchen fallen), Größe 6 ± 1, die um 4 je Sekunde fällt, Geschwindigkeit (0, 0, 60) ± 40, Ort ± 10, Lebensrate -200 (1,275 s), nicht gedreht. Anzahl und Farbe je Klasse sind aus OpenSacred übernommen und hier nicht nachgeprüft: 843 (Seraphim) 151 blaue (127, 127, 255), 842 (Gladiator, Zwerg, Dämonin, Tritt der Vampirin) 600 grüne, 860 (Waldelfe, Angriff des Magiers) 152 grüne, 862 (Vampirin) 250 rote aus `PARTICLE_GLOW07`, 864 (Dunkelelfe) 153 gelbe. Auch übernommen: die Funken der Seraphim bei 1018 (844: `PARTICLE_SPARK07`, Größe 3 ± 0,3, Geschwindigkeit ± 45, Lebensrate -300) und 1019 (200 Funken der Größe 2,5, ± 60, Lebensrate -400) und welche FX-Typen und Bilder die Zauber im Original nehmen (Tabelle in OpenSacred `arts.md` "The spells' executor", `effects.md` Katalog).
+
+Umgesetzt (Spalte der Rollen in `kSpecs`):
+
+| Klasse | Kunst | Wirkung |
+|---|---|---|
+| Seraphim, Treffer | 1069 bis 1072, 1020, 1054, 1017, 1003 | `HitSera`, die blauen Funken des Originals |
+| Seraphim, Waffe | 1017 und 1003 Landung | `DustRing`, ein Staubring (eigene Festlegung) |
+| Seraphim, Stab | 1018 Ladung, Geschoss mit Spur und Einschlag; 1019 Funken an der Heldin, Spur der Schienengeschosse, Einschlag | `ChargeSera`, `TrailBfg`, `BoltsSera`, `TrailRail`, `ImpactBlue` |
+| Seraphim, Zauber | 13 und 33 Blitz | `LightningColumn` und `LightningFlash` am Ziel |
+| | 15 Himmelsleuchten | `HolyGround` am Punkt, `HolyZone` solange die Fläche steht |
+| | 17 Lichtklingen, 20 Licht | `BladesZone` und `LightZone` auf der Fläche um die Heldin |
+| | 18 Irritation, 19 Bekehrung | `StirUp`, `ConvertColumn` am Ziel |
+| | 21 Glaubensstärke, 22 Lichtschild, 2 Steinhaut | `FaithColumn`, `ShieldRing`, `StoneSkin` an der Heldin |
+| | 7, 42, 32 Heilkraft und Reiki, 31 Aue | `HealRise`, `ManaRise` |
+| Magier | 5 Feuerball (Spur und Einschlag), 29 und 34 (Spuren der Geschosse), 11 und 23 (Flammen), 35 (Frostring), 1 und 4, 16, 25 | `FireTrail`, `FireImpact`, `WindTrail`, `IceTrail`, `FireZone`, `FrostZone`, `PhaseColumn`, `WaterAura`, `RuneColumn`, `StoneHold` |
+| alle anderen | Treffer der Angriffe, Hardhit und Rundum aller Klassen (842, 860, 862, 864 wie oben) | `HitGreenBig`, `HitGreen`, `HitVamp`, `HitDark` |
+| | alle übrigen Zauber (1 bis 72) und Künste (1004 bis 1008, 1010 bis 1016, 1022 bis 1033, 1042 bis 1053, 1082 bis 1089, 1094 bis 1103) | allgemeine Sätze `AuraRise`, `ImpactBurst`, `ZoneGlow`, `BoltGlow` in der Farbe, die die Kunst für ihre Punkte hatte |
+
+Eigene Festlegungen (Annahmen, nicht aus der Exe):
+
+- Die Sätze der Zauber und der allgemeinen Wirkungen nehmen vom Original nur den FX-Typ und die Bilder (Katalog in OpenSacred `effects.md`); Form, Anzahl, Größe, Geschwindigkeit und Farbe sind geschätzt, in den Farben der alten Punkte der Kunst oder der Zauberfarbe der Klasse. Das Original zeichnet vieles davon mit eigener Geometrie (Wendeln, Lichtschläge, Bodenzeichen, Eisberge, Modelle), die hier fehlt.
+- Die Treffer sitzen 35 ± 10 Einheiten über dem Boden der Kreatur (das Original nimmt den Knochen `Bip01 Neck`), die Tritte funken am Ziel, nicht am Fuß des Treters, und `PARTICLE_GLOW07` der Vampirin ist durch `GLOW03` ersetzt (das Bild ist nicht gewandelt).
+- Die Treffer des Originals kommen bei jedem Schlag, auch beim Fehlschlag (OpenSacred, `0x4EA3F0`); hier funkt jeder Schlag, den `strike` oder `sure_strike` ausführt, also auch jeder Treffer einer Fläche oder eines Geschosses der Zauber (Rolle `hit` der Kunst, meist leer).
+- Die Töne der Künste bleiben die der Kampfereignisse (`CombatEvent::sound`); die Töne der Systeme des Originals (zum Beispiel 2065 bei der Ladung) sind nicht ergänzt.
+- Höchstens 192 Systeme laufen zugleich (`kMaxSystems`, das älteste fällt weg), von den Ereignissen liegen höchstens 128 bereit.
+- Der Halbmesser einer Fläche in Welteinheiten wird mit 0,659 (waagerecht) und 0,736 (zum Betrachter) in den Modellrahmen umgerechnet (`game/coords.h`, `kWorldToModelX` und `kWorldToModelY`).
+
+Offen: Wirkungen von Dunkelelfe, Waldelfe, Vampirin, Zwerg, Dämonin und Gladiator über die Treffer und die allgemeinen Sätze hinaus (Fallen, Pfeile, Gestalten, Kanone, Scheibe der Hölle, Ringe des Gladiators 842 mit 1015 und 1016), Lichter der Systeme in der Nacht (`Lights` in `effects.md`), Töne, Systeme mit Modellen, Rampen der Farben (hier Alpha nach dem Leben), Vergleich mit Bildern des laufenden Originals.
+
 ## Offene Punkte
 
 - Ausblenden der Bäume um den Helden (`docs/re/drawing.md` "The trees about the heroes"), Fußspuren ("The footprints") fehlen. Ein Held direkt hinter einem Haus ist deshalb ganz verdeckt.

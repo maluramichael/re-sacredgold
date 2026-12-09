@@ -32,6 +32,10 @@ constexpr double kLateBoon = 1.6;
 constexpr double kStaffShot = 200.0;
 // Treffergröße eines Geschosses (items.pak +0x14, 0 heißt 50).
 constexpr double kBoltSize = 50.0;
+// Wirkungen für die Darstellung: ein Ort näher als das am Helden ist "bei ihm", höchstens so viele Ereignisse liegen
+// bereit.
+constexpr double kSelfReach = 30.0;
+constexpr size_t kMaxFx = 128;
 // Töne (docs/re/sound.md "Spells and arts", Kennungen in sound.pak).
 constexpr uint16_t kSoundLightning = 2041, kSoundFireballHit = 2001, kSoundPlasma = 2072, kSoundBfg = 2073;
 
@@ -638,7 +642,31 @@ void HeroArts::burst(double x, double y, int floor, uint32_t color, double radiu
     v.color = color;
     v.radius = radius;
     v.life = life;
+    v.art = fx_art();
     visuals_.push_back(v);
+    const Hero& h = s_.game().hero();
+    fx(dist(x, y, h.x, h.y) < kSelfReach ? ArtFx::Role::Self : ArtFx::Role::There, x, y, floor, radius, color);
+}
+
+void HeroArts::fx(ArtFx::Role role, double x, double y, int floor, double radius, uint32_t color, uint16_t art) {
+    ArtFx e;
+    e.art = art ? art : fx_art();
+    if (!e.art) return;
+    e.role = role;
+    e.x = x;
+    e.y = y;
+    e.floor = floor;
+    e.radius = radius;
+    e.color = color;
+    e.height = s_.terrain().stand_height(x, y, floor);
+    if (fx_.size() >= kMaxFx) fx_.erase(fx_.begin());
+    fx_.push_back(e);
+}
+
+std::vector<ArtFx> HeroArts::take_fx() {
+    std::vector<ArtFx> out;
+    out.swap(fx_);
+    return out;
 }
 
 // ---- Befehl ----------------------------------------------------------------------------------------------------
@@ -741,6 +769,8 @@ void HeroArts::reset() {
     zones_.clear();
     dots_.clear();
     visuals_.clear();
+    fx_.clear();
+    fx_art_ = 0;
     if (s_.has_character()) apply_boost();
 }
 
@@ -861,8 +891,11 @@ bool HeroArts::strike(uint32_t id, float factor) {
     ctx.attacker_weapon = c_.holds_weapon(c_.hero_.weapon_type);
     ctx.event_factor = halved ? factor * 0.5f : factor;
     ctx.attack_factor = rules::weapon_art_attack_factor(action_.level);
+    const double tx = t->x, ty = t->y;
+    const int tfloor = t->floor;
     c_.hero_land_hit(*t, &ctx);
     ++strikes_;
+    fx(ArtFx::Role::Hit, tx, ty, tfloor, 0, 0xffffffffu);
     return true;
 }
 
@@ -874,8 +907,12 @@ void HeroArts::sure_strike(uint32_t id, const float (&damage)[4]) {
     ctx.attacker_player = true;
     ctx.spell = true;
     for (int k = 0; k < 4; ++k) ctx.fixed_damage[size_t(k)] = damage[k];
-    c_.hero_land_hit(*c_.creature(id), &ctx);
+    Creature* t = c_.creature(id);
+    const double tx = t->x, ty = t->y;
+    const int tfloor = t->floor;
+    c_.hero_land_hit(*t, &ctx);
     ++strikes_;
+    fx(ArtFx::Role::Hit, tx, ty, tfloor, 0, 0xffffffffu);
 }
 
 // Schäden eines Zaubers (0x5ABD80): Basis + Schritt L je Art mal Faktor der Zauber, abgeschnitten, höchstens 65534.
@@ -985,6 +1022,7 @@ void HeroArts::shoot_bolt(double tx, double ty, double speed, double life, const
     b.pierces = pierces;
     b.color = color;
     b.hit_sound = hit_sound;
+    b.art = action_.id;
     std::copy(std::begin(damage), std::end(damage), std::begin(b.damage));
     bolts_.push_back(b);
 }
@@ -1399,6 +1437,7 @@ void HeroArts::tick(double dt, bool world_tick) {
             a.floor = h.floor;
         }
         if (now_ < a.next || c_.hero_dead()) continue;
+        fx_art_ = a.key;
         bool any = false;
         for (const uint32_t id : foes_within(a.x, a.y, a.radius, true)) {
             if (a.sudden > 0) {  // Pentagramm: bis zu dieser Stufe ein sofortiger Tod
@@ -1420,6 +1459,7 @@ void HeroArts::tick(double dt, bool world_tick) {
         }
         if (any) a.next = now_ + 1.0;
         if (any && a.once) a.until = now_;
+        fx_art_ = 0;
     }
     areas_.erase(std::remove_if(areas_.begin(), areas_.end(), [&](const Area& a) { return now_ >= a.until; }),
                  areas_.end());
@@ -1434,6 +1474,7 @@ void HeroArts::tick(double dt, bool world_tick) {
         if ((b.spent && b.rehit <= 0) || now_ < b.next) continue;
         const std::vector<uint32_t> found = foes_within(b.x, b.y, b.radius > 0 ? b.radius : kBoltSize, true);
         if (found.empty()) continue;
+        fx_art_ = b.art;
         sound(b.hit_sound, b.x, b.y, b.floor);
         burst(b.x, b.y, b.floor, b.color, 40, 0.3);
         for (const uint32_t id : found) {
@@ -1447,6 +1488,7 @@ void HeroArts::tick(double dt, bool world_tick) {
             else
                 sure_strike(id, b.damage);
         }
+        fx_art_ = 0;
         if (b.home) b.home = next_home(found.front(), b.home);
         if (b.rehit > 0) {
             b.next = now_ + b.rehit;
@@ -1473,6 +1515,7 @@ void HeroArts::tick(double dt, bool world_tick) {
         v.radius = a.radius;
         v.color = a.color ? a.color : a.key == 17 ? 0xffa8c8ffu : a.key == 20 ? 0xffffffd0u : 0xfffff2a0u;
         v.age = now_;
+        v.art = a.key;
         visuals_.push_back(v);
     }
     for (const Bolt& b : bolts_) {
@@ -1483,6 +1526,7 @@ void HeroArts::tick(double dt, bool world_tick) {
         v.floor = b.floor;
         v.color = b.color;
         v.radius = 10;
+        v.art = b.art;
         visuals_.push_back(v);
     }
     for (ArtVisual& v : visuals_) v.height = s_.terrain().stand_height(v.x, v.y, v.floor);

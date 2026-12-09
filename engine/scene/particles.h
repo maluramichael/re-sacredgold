@@ -40,7 +40,38 @@ struct Particle {
     bool alive() const { return life > 0.0f && size > 0.0f; }
 };
 
-enum class ParticleLook : uint8_t { Sparks02, Sparks06, Smoke04 };
+// Die Bilder (texture.pak, PARTICLE_*): Funken und Glühen malen additiv, Rauch und Wolke nach Alpha.
+enum class ParticleLook : uint8_t { Sparks02, Sparks06, Smoke04, Sparks07, Glow01, Glow03, Cloud01, Count };
+const char* particle_texture(ParticleLook look);
+bool particle_additive(ParticleLook look);
+
+// Wo die Teilchen eines Satzes entstehen (Einheiten des Modellrahmens um den Ort, bei radius_scale mal dem Halbmesser
+// des Ereignisses in Welteinheiten, umgerechnet).
+enum class FxShape : uint8_t {
+    Burst,  // ein Würfel von +-radius um den Punkt
+    Ring,   // auf dem Kreis radius
+    Disc,   // in der Scheibe radius
+    Column  // über der Scheibe radius, Höhe z0 bis z0 + z_spread
+};
+
+// Beschreibung einer Wirkung aus Teilchen (scene/art_fx.h hat die Sätze und die Tabelle der Künste). Felder wie die
+// Blöcke und Schichten des Originals (OpenSacred effects.md "The emission"): Größe, Spreizung, Geschwindigkeit,
+// Schwerkraft g (positiv fällt, negativ steigt), Lebenssprünge je Sekunde (Leben 255 bis 0).
+struct FxPreset {
+    ParticleLook look;
+    FxShape shape;
+    bool scale_radius;  // radius gilt mal dem Halbmesser des Ereignisses (Welteinheiten, umgerechnet)
+    int count;
+    float radius;        // Modelleinheiten
+    float z0, z_spread;  // Höhe über dem Boden, Spreizung (bei Column die Höhe der Säule)
+    float push;          // Geschwindigkeit aus der Mitte (Ring, Disc), negativ nach innen
+    float vxy, vz, vz_spread;
+    float g, g_spread;
+    float size, size_spread, size_rate;
+    float life_rate;  // je Sekunde, negativ
+    float spin;       // Drehung des Bildes je Sekunde
+    uint32_t rgb;     // 0: die Farbe des Ereignisses
+};
 
 struct ParticleSystem {
     int variant = 0;
@@ -60,6 +91,9 @@ public:
     // Macht ein System der Variante am Ort (ux, uy) auf Höhe base. body: Höhe des Körpers für die Variante 2 (die
     // Funken liegen im Körper des Helden). false, wenn die Variante fehlt.
     bool emit(int variant, uint32_t rgb, double ux, double uy, double base, double body = 0.0);
+    // Macht ein System nach einem Satz (Wirkungen der Künste); event_rgb gilt bei rgb 0, radius in Welteinheiten.
+    // false bei count 0.
+    bool emit_preset(const FxPreset& p, uint32_t event_rgb, double ux, double uy, double base, double radius = 0.0);
 
     void update(double dt);
 
