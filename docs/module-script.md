@@ -446,7 +446,7 @@ Aus OpenSacred `docs/re/netscript.md` ("The anim mode and the creatures' queues"
 - Ein Weg in nicht geladene Sektoren gilt für die Schlange als erledigt, die KI holt ihn nach.
 - Ein eingereihtes `Morph` setzt die Werte neu wie das sofortige (im Original behält es Stufe und Leben).
 - Wartezeiten laufen mit der Spielzeit statt mit der Uhr des Rechners.
-- `AutoSave` richtet sich nach der Option "autosave" und speichert nicht im Mehrspieler und nicht unter dem Autopiloten.
+- `AutoSave` richtet sich nach der Option "autosave" und speichert nicht im Mehrspieler und nicht unter dem Autopiloten. Der Auto-Save der Engine (Karte 3343, `docs/module-savegame.md` "Auto-Save der Engine") ist ein anderes Ding mit eigenen Schlüsseln; am Befehl hat sich nichts geändert, nur sucht "der erste freie Platz" jetzt in 1 bis 89, weil 90 bis 99 dem Auto-Save gehören.
 - `SetFocus` führt nur die Kamera, Klicks gehen weiter an den Helden.
 - Clips laufen mit Tempo 1; ohne Darstellung (Tests) dauern sie 1,5 s.
 - `ActObj` geht als `SetObjState` an die Interaktion und spielt die Bewegung auch an einer schon offenen Tür.
