@@ -102,7 +102,7 @@ bool HeroArts::run_dark_elf(double u, bool end) {
                 const Creature* t = a.target && alive(a.target) ? c_.creature(a.target) : nullptr;
                 const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;
                 const double seconds = w->b_base + w->b_step * L;
-                std::vector<uint32_t> ids = foes_within(tx, ty, w->factor_base + w->factor_step * L, false);
+                std::vector<uint32_t> ids = foes_within(tx, ty, w->factor_base + w->factor_step * L, FoeReach::Center);
                 if (t && std::find(ids.begin(), ids.end(), a.target) == ids.end()) ids.push_back(a.target);
                 for (const uint32_t id : ids) {
                     if (!kick_roll(id, L)) continue;
@@ -325,7 +325,7 @@ void HeroArts::tick_dark_elf() {
         if (a.mode != 4 && a.mode != 5) continue;
         if (a.mode == 4 && now_ < a.speed) continue;
         if (a.mode == 4) a.speed = now_ + 1.0;
-        for (const uint32_t id : foes_within(a.x, a.y, a.radius, true)) {
+        for (const uint32_t id : foes_within(a.x, a.y, a.radius, FoeReach::Body)) {
             CreatureFight* f = c_.ensure(id);
             Creature* cr = c_.creature(id);
             if (!f || !cr || f->block.boss || f->block.champion) continue;

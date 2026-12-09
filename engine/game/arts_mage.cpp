@@ -249,7 +249,7 @@ void HeroArts::tick_mage(double dt) {
             a.y = a.cy - kAcross * 0.70711 * fx + kUp * 0.70711 * fy;
         } else if (a.mode == 2) {  // Fegefeuer
             double gx = h.x, gy = h.y;
-            const std::vector<uint32_t> near = foes_within(a.x, a.y, 316.0, false);
+            const std::vector<uint32_t> near = foes_within(a.x, a.y, 316.0, FoeReach::Center);
             if (!near.empty()) {
                 const Creature* t = c_.creature(near.front());
                 gx = t->x;
@@ -270,7 +270,7 @@ void HeroArts::tick_mage(double dt) {
     }
     for (Zone& z : zones_) {
         if (z.kind != 2 || now_ >= z.until) continue;
-        for (const uint32_t id : foes_within(z.x, z.y, z.radius, false)) {
+        for (const uint32_t id : foes_within(z.x, z.y, z.radius, FoeReach::Center)) {
             CreatureFight* f = c_.ensure(id);
             Creature* cr = c_.creature(id);
             if (!f || !cr || f->block.boss || f->level > 5 * z.level + 3) continue;

@@ -123,7 +123,7 @@ bool HeroArts::run_daemon(double u, bool end) {
                 if (a.target) strike(a.target, factor);
                 // Druckwelle um ihn: R = 150 + 2 L (höchstens 400), nach drei Vierteln R am Ende; je Gegner einmal.
                 const double R = (std::min)(400.0, double(w->b_base + w->b_step * L));
-                for (const uint32_t id : foes_within(h.x, h.y, R * 0.75, true)) {
+                for (const uint32_t id : foes_within(h.x, h.y, R * 0.75, FoeReach::Body)) {
                     const Creature* cr = c_.creature(id);
                     const double d = std::hypot(cr->x - h.x, cr->y - h.y);
                     if (id != a.target) strike(id, float((R - d) / R * (std::max)(1.0f, factor / 2.0f)));
@@ -188,7 +188,7 @@ bool HeroArts::run_daemon(double u, bool end) {
                 a.acted = true;
                 start_regen();
                 float damage[4] = {0, 0, 0, float(std::floor((10.0 + 10.0 * L) * poison))};
-                for (const uint32_t id : foes_within(h.x, h.y, 350.0, true)) add_dot(id, 2.0 + L, damage);
+                for (const uint32_t id : foes_within(h.x, h.y, 350.0, FoeReach::Body)) add_dot(id, 2.0 + L, damage);
                 burst(h.x, h.y, h.floor, 0xff60c040u, 350, 1.0);
             }
             return true;
@@ -294,7 +294,7 @@ bool HeroArts::cast_daemon() {
         }
         case 66: {  // Chor: die ersten 20 Gegner im Umkreis 179 leiden je Sekunde (die Verlangsamung fehlt)
             int n = 0;
-            for (const uint32_t cid : foes_within(h.x, h.y, 179.0, false)) {
+            for (const uint32_t cid : foes_within(h.x, h.y, 179.0, FoeReach::Center)) {
                 const Creature* cr = c_.creature(cid);
                 const CreatureRecord* rec = cr ? s_.data().creatures.find(uint32_t(cr->type)) : nullptr;
                 if (!rec || (rec->flags & CreatureRecord::kBig) || n >= 20) continue;
@@ -376,7 +376,7 @@ void HeroArts::tick_daemon(double dt) {
     for (Zone& z : zones_) {
         if (z.kind != 64 || now_ < z.next || now_ >= z.until - 2.0 || c_.hero_dead()) continue;
         z.next = now_ + 1.0;
-        const std::vector<uint32_t> near = foes_within(h.x, h.y, z.radius, false);
+        const std::vector<uint32_t> near = foes_within(h.x, h.y, z.radius, FoeReach::Center);
         if (near.empty()) continue;
         const uint32_t pick = near[c_.random().next() % near.size()];
         const Creature* cr = c_.creature(pick);

@@ -25,21 +25,20 @@ constexpr double kSpiderSeek = 600.0;    // Spinnen suchen den nächsten Feind i
 constexpr double kFollowerSeek = 800.0;  // Gefolge hilft gegen Feinde in diesem Umkreis des Helden (vermutet)
 }  // namespace
 
-bool HeroArts::queue_summon(uint16_t art, int type, double x, double y, int floor, int level, double life,
-                            bool follower, double delay, uint32_t goal) {
-    if (!s_.data().creatures.find(uint32_t(type))) return false;
+bool HeroArts::queue_summon(const SummonOrder& order) {
+    if (!s_.data().creatures.find(uint32_t(order.type))) return false;
     Later l;
     l.kind = 5;
-    l.at = now_ + delay;
-    l.key = art;
-    l.type = type;
-    l.x = x;
-    l.y = y;
-    l.floor = floor;
-    l.arg = level;
-    l.life = life;
-    l.follower = follower;
-    l.goal = goal;
+    l.at = now_ + order.delay;
+    l.key = order.art;
+    l.type = order.type;
+    l.x = order.x;
+    l.y = order.y;
+    l.floor = order.floor;
+    l.arg = order.level;
+    l.life = order.life;
+    l.follower = order.bond == SummonBond::Follower;
+    l.goal = order.goal;
     later_.push_back(l);
     return true;
 }
@@ -53,10 +52,19 @@ int HeroArts::spiders(uint32_t target, int level) {
     const int n = int(std::floor((10.0 + 130.0 * level) / (50.0 + 20.0 * level)));
     const int spider_level = (std::min)(5 * level, (std::max)(1, c_.hero_level()));
     int made = 0;
+    SummonOrder order;
+    order.art = 1006;
+    order.type = 71;
+    order.floor = t->floor;
+    order.level = spider_level;
+    order.life = 15.0;
+    order.bond = SummonBond::Aside;
+    order.goal = target;
     for (int i = 0; i < n; ++i) {
         const double ang = 6.283185307179586 * i / (std::max)(1, n);
-        const double x = t->x + 70.0 * std::cos(ang), y = t->y + 70.0 * std::sin(ang);
-        if (queue_summon(1006, 71, x, y, t->floor, spider_level, 15.0, false, 0.0, target)) ++made;
+        order.x = t->x + 70.0 * std::cos(ang);
+        order.y = t->y + 70.0 * std::sin(ang);
+        if (queue_summon(order)) ++made;
     }
     return made;
 }
@@ -98,13 +106,13 @@ uint32_t HeroArts::make_summon(const Later& l) {
     c.dir_x = h.dir_x;
     c.dir_y = h.dir_y;
     c.awake = true;
-    if (l.follower) hire(c, true);
+    if (l.follower) hire(c, Follow::Fighter);
     const uint32_t id = s_.population().add_creature(c).id;  // kann die Liste umbauen: danach nur über die Kennung
     CreatureFight* f = c_.ensure(id);
     Creature* cr = c_.creature(id);
     if (!f || !cr) return 0;
     f->level = std::clamp(l.arg, 1, 250);
-    c_.make_creature_block(*cr, *rec, *f, false);
+    c_.make_creature_block(*cr, *rec, *f);
     f->health = (std::max)(1, f->block.max_health);
     f->hostile = f->attackable = false;
     Summon s;
@@ -154,7 +162,7 @@ bool HeroArts::raise_dead(uint32_t id, int level, double seconds) {
     if (!c || !f || !rec || (f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead))
         return false;
     c_.rise(*c, *f);
-    hire(*c, true);
+    hire(*c, Follow::Fighter);
     f->level = std::clamp(level, 1, 250);
     f->block.boss = false;
     c_.make_creature_block(*c, *rec, *f, f->block.champion);
@@ -191,13 +199,13 @@ uint32_t HeroArts::summon_foe(const Summon& s) const {
     if (!me) return 0;
     if (s.goal && alive(s.goal) && c_.attackable(s.goal)) return s.goal;
     if (!s.follower) {
-        const std::vector<uint32_t> near = foes_within(me->x, me->y, kSpiderSeek, false);
+        const std::vector<uint32_t> near = foes_within(me->x, me->y, kSpiderSeek, FoeReach::Center);
         return near.empty() ? 0 : near.front();
     }
     const Hero& h = s_.game().hero();
     uint32_t best = 0;
     double best_d = 1e18;
-    for (const uint32_t id : foes_within(h.x, h.y, kFollowerSeek, false)) {
+    for (const uint32_t id : foes_within(h.x, h.y, kFollowerSeek, FoeReach::Center)) {
         const CreatureFight* f = c_.fight(id);
         const Creature* cr = c_.creature(id);
         if (!f || !cr || f->target != 0 ||
@@ -214,7 +222,8 @@ uint32_t HeroArts::summon_foe(const Summon& s) const {
     return c_.hero_.phase != HeroFight::Phase::Idle && t && alive(t) && c_.attackable(t) ? t : 0;
 }
 
-void HeroArts::tick_summons() {
+// Was nach Ablauf der Wartezeit gerufen werden soll, entsteht jetzt.
+void HeroArts::start_due_summons() {
     for (size_t i = 0; i < later_.size();) {  // make_summon legt Kreaturen an, hier hält niemand einen Zeiger
         if (later_[i].kind != 5 || now_ < later_[i].at) {
             ++i;
@@ -231,8 +240,12 @@ void HeroArts::tick_summons() {
         }
         make_summon(l);
     }
+}
+
+// Die Gerufenen: Tote und Abgelaufene (Wirkung 29) gehen aus der Liste, Untätige gehen auf einen Feind los.
+void HeroArts::tend_summons() {
     for (auto it = summons_.begin(); it != summons_.end();) {
-        Summon& s = *it;
+        const Summon& s = *it;
         if (!alive(s.id)) {
             it = summons_.erase(it);
             continue;
@@ -249,6 +262,11 @@ void HeroArts::tick_summons() {
             if (const uint32_t foe = summon_foe(s)) c_.script_attack(s.id, foe);
         ++it;
     }
+}
+
+void HeroArts::tick_summons() {
+    start_due_summons();
+    tend_summons();
 }
 
 }  // namespace sacred::game

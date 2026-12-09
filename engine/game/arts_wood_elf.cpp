@@ -143,7 +143,7 @@ bool HeroArts::run_wood_elf(double u, bool end) {
 uint32_t HeroArts::next_home(uint32_t struck, uint32_t current) {
     const Creature* s = c_.creature(struck);
     if (!s) return current;
-    for (const uint32_t id : foes_within(s->x, s->y, kSoulsReach, false))
+    for (const uint32_t id : foes_within(s->x, s->y, kSoulsReach, FoeReach::Center))
         if (id != struck && id != current) return id;
     return current;
 }
@@ -176,7 +176,15 @@ bool HeroArts::cast_wood_elf() {
         case 3: {  // Einhorn rufen: 1,5 s nach der Tat steht am Punkt ein Einhorn (Typ 72) der Stufe v0 (5 L, höchstens
                    // 250) als ihr Gefolge; eines zugleich, ein neues lässt das alte sterben
             const int level = int((std::min)(250.0, std::floor(raw(0))));
-            queue_summon(3, 72, tx, ty, h.floor, level, 0, true, 1.5);
+            SummonOrder unicorn;
+            unicorn.art = 3;
+            unicorn.type = 72;
+            unicorn.x = tx;
+            unicorn.y = ty;
+            unicorn.floor = h.floor;
+            unicorn.level = level;
+            unicorn.delay = 1.5;
+            queue_summon(unicorn);
             burst(tx, ty, h.floor, 0xff48ff48u, 60, 1.5);
             return true;
         }
@@ -184,7 +192,7 @@ bool HeroArts::cast_wood_elf() {
                     // bei Bossen)
             const double seconds = rules::spell_value(*s, 0, L);
             int n = 0;
-            for (const uint32_t cid : foes_within(h.x, h.y, 179.0, false)) {
+            for (const uint32_t cid : foes_within(h.x, h.y, 179.0, FoeReach::Center)) {
                 CreatureFight* f = c_.ensure(cid);
                 const Creature* cr = c_.creature(cid);
                 const CreatureRecord* rec = cr ? s_.data().creatures.find(uint32_t(cr->type)) : nullptr;

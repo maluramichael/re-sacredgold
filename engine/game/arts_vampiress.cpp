@@ -179,7 +179,15 @@ bool HeroArts::run_vampiress(double u, bool end) {
                         continue;
                     const double k = a.id == 1027 ? 3.0 : 2.5;
                     const int level = int((std::min)(250.0, std::floor(0.4 * c_.hero_level() + std::floor(k * L))));
-                    queue_summon(a.id, 588, x, y, h.floor, level, 0, true, 1.5);
+                    SummonOrder wolf;
+                    wolf.art = a.id;
+                    wolf.type = 588;
+                    wolf.x = x;
+                    wolf.y = y;
+                    wolf.floor = h.floor;
+                    wolf.level = level;
+                    wolf.delay = 1.5;
+                    queue_summon(wolf);
                     burst(x, y, h.floor, 0xffff4848u, 60, 1.5);
                     break;
                 }
@@ -202,9 +210,16 @@ bool HeroArts::run_vampiress(double u, bool end) {
                 const int most = a.id == 1035 ? int(w->factor_base + w->factor_step * L)
                                               : int(std::floor((34.0 * L + 8.0) / (7.0 * L + 35.0)));
                 end_summons(a.id, (std::max)(0, most - 1));
-                const double x = h.x + double(int(c_.random().next() % 101) - 50);
-                const double y = h.y + double(int(c_.random().next() % 101) - 50);
-                queue_summon(a.id, 594 + (a.id - 1035), x, y, h.floor, bat_level(), 0, true, 0.0);
+                const double x = h.x + double(c_.random().next() % 101 - 50);
+                const double y = h.y + double(c_.random().next() % 101 - 50);
+                SummonOrder bat;
+                bat.art = a.id;
+                bat.type = 594 + (a.id - 1035);
+                bat.x = x;
+                bat.y = y;
+                bat.floor = h.floor;
+                bat.level = bat_level();
+                queue_summon(bat);
             }
             return true;
         case 1028:  // Sturm: bei 0,2 der Bewegung auf der Linie zum Punkt, höchstens 400 + 25 L, 500 + 50 L weit
@@ -280,7 +295,7 @@ bool HeroArts::run_vampiress(double u, bool end) {
                 if (a.fly >= 0) s_.game().move_hero(a.to_x, a.to_y);
                 const double radius = w->factor_base + w->factor_step * L;
                 const float value = float(w->b_base + w->b_step * L);
-                for (const uint32_t id : foes_within(h.x, h.y, radius, true)) {
+                for (const uint32_t id : foes_within(h.x, h.y, radius, FoeReach::Body)) {
                     if (kick_roll(id, L)) held_[id].hold_until = (std::max)(held_[id].hold_until, now_ + 3.0);
                     const float damage[4] = {value, 0, 0, 0};
                     sure_strike(id, damage);
@@ -296,7 +311,7 @@ bool HeroArts::run_vampiress(double u, bool end) {
                 const float damage[4] = {value, 0, 0, 0};
                 std::vector<uint32_t> ids;
                 if (t) ids.push_back(a.target);
-                for (const uint32_t id : foes_within(t ? t->x : a.px, t ? t->y : a.py, 1000.0, false))
+                for (const uint32_t id : foes_within(t ? t->x : a.px, t ? t->y : a.py, 1000.0, FoeReach::Center))
                     if (ids.size() < 3 && std::find(ids.begin(), ids.end(), id) == ids.end()) ids.push_back(id);
                 for (const uint32_t id : ids) {
                     add_dot(id, 5.0, damage);

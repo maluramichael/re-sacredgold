@@ -96,6 +96,25 @@ enum class ArtOrder : uint8_t {
 };
 const char* art_order_name(ArtOrder o);
 
+// Wie nah eine Kreatur an einem Punkt sein muss, um zu zählen (foes_within): der Mittelpunkt in den Halbmesser, oder
+// schon ihr Körper (Halbmesser plus Trefferausdehnung des Typs).
+enum class FoeReach : uint8_t { Center, Body };
+// Gerufene Kreatur: Gefolge des Helden (hire) oder nur auf seiner Seite (Spinnen).
+enum class SummonBond : uint8_t { Aside, Follower };
+// Auftrag an HeroArts::queue_summon: Kreatur vom Typ type für die Kunst art, delay Sekunden später am Punkt (x, y)
+// auf der Ebene floor, Stufe level, lebt life Sekunden (0: unbegrenzt). goal: Spinnen, die getroffene Kreatur.
+struct SummonOrder {
+    uint16_t art = 0;
+    int type = 0;
+    double x = 0, y = 0;
+    int floor = 0;
+    int level = 1;
+    double life = 0;
+    SummonBond bond = SummonBond::Follower;
+    double delay = 0;
+    uint32_t goal = 0;
+};
+
 class HeroArts {
 public:
     HeroArts(Combat& combat, GameSession& session);
@@ -293,7 +312,7 @@ private:
     void walk_to_action(double dt);
     bool alive(uint32_t id) const;
     // Angreifbare lebende Kreaturen auf der Ebene des Helden, nah bei (x, y), nach Entfernung.
-    std::vector<uint32_t> foes_within(double x, double y, double radius, bool plus_size) const;
+    std::vector<uint32_t> foes_within(double x, double y, double radius, FoeReach reach) const;
     bool strike(uint32_t id, float factor);
     void sure_strike(uint32_t id, const float (&damage)[4]);
     void spell_damage(int spell, int level, float (&damage)[4]) const;
@@ -339,10 +358,8 @@ private:
     bool cast_wood_elf();
     void tick_wood_elf(double dt);
     // ---- Gerufene Kreaturen (arts_summons.cpp) ----
-    // Ruft nach delay Sekunden eine Kreatur dieses Typs für die Kunst (0 nie gerufen: der Typ fehlt in Creature.pak).
-    // follower: wird Gefolge des Helden (hire), sonst steht sie nur auf seiner Seite (Spinnen). life 0: unbegrenzt.
-    bool queue_summon(uint16_t art, int type, double x, double y, int floor, int level, double life, bool follower,
-                      double delay, uint32_t goal = 0);
+    // Ruft nach order.delay Sekunden eine Kreatur für die Kunst (false: der Typ fehlt in Creature.pak, nie gerufen).
+    bool queue_summon(const SummonOrder& order);
     uint32_t make_summon(const Later& l);
     int spiders(uint32_t target, int level);
     // Erweckung 1034: die Leiche steht als Gefolge auf (Stufe level, lebt seconds); false, wenn es keine Leiche ist.
@@ -355,6 +372,8 @@ private:
     void end_summons(uint16_t art, int keep);
     int summon_count(uint16_t art) const;
     void tick_summons();
+    void start_due_summons();
+    void tend_summons();
     uint32_t summon_foe(const Summon& s) const;
     bool run_dark_elf(double u, bool end);
     ArtOrder may_make_dark_elf(uint16_t id, const Creature* t) const;

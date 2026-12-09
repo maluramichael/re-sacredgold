@@ -116,7 +116,7 @@ bool HeroArts::run_gladiator(double u, bool end) {
                 const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;
                 const double reach = a.target ? c_.reach_to(a.target) : 150.0;
                 if (t) strike(a.target, factor);
-                for (const uint32_t id : foes_within(tx, ty, reach, false))
+                for (const uint32_t id : foes_within(tx, ty, reach, FoeReach::Center))
                     if (id != a.target) strike(id, factor);
                 burst(tx, ty, h.floor, 0xffd0c090u, reach, 0.4);
                 start_regen();
@@ -128,7 +128,8 @@ bool HeroArts::run_gladiator(double u, bool end) {
                 const double radius = std::floor(w->factor_base + w->factor_step * L);
                 const double value = 52.0 + 4.0 * L;  // 0x4FFB75: [+0x60] + [+0x68] - [+0x6C] + ([+0x64] + 1) L
                 const double hold = w->b_base + w->b_step * L;
-                for (const uint32_t id : foes_within(h.x, h.y, radius, false)) knock(id, value, L, false, hold);
+                for (const uint32_t id : foes_within(h.x, h.y, radius, FoeReach::Center))
+                    knock(id, value, L, false, hold);
                 burst(h.x, h.y, h.floor, 0xffd0c090u, radius, 0.6);
                 start_regen();
             }
@@ -173,7 +174,7 @@ void HeroArts::tick_gladiator() {
     const Hero& h = s_.game().hero();
     for (Effect& e : effects_) {
         if (e.strike_value <= 0 || now_ < e.next_strike || now_ >= e.until) continue;
-        const std::vector<uint32_t> near = foes_within(h.x, h.y, (c_.hero_level() + 20) * 10.0, false);
+        const std::vector<uint32_t> near = foes_within(h.x, h.y, (c_.hero_level() + 20) * 10.0, FoeReach::Center);
         if (near.empty()) continue;
         e.next_strike = now_ + 1.0;
         uint32_t pick = near.front();

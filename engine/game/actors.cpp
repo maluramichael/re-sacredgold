@@ -187,8 +187,8 @@ double screen_angle_between(double ax, double ay, double bx, double by) {
     return std::acos((std::max)(-1.0, (std::min)(1.0, (sax * sbx + say * sby) / (la * lb))));
 }
 
-void hire(Creature& c, bool fighter) {
-    c.flags = (c.flags & 0xEFF62000u) | (fighter ? kFollowFighter : kFollowCompanion);
+void hire(Creature& c, Follow kind) {
+    c.flags = (c.flags & 0xEFF62000u) | (kind == Follow::Fighter ? kFollowFighter : kFollowCompanion);
     c.flags_set = true;
     c.hostile = false;
 }

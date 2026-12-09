@@ -54,6 +54,11 @@ uint32_t follow_bits(const Record& r) {
     return b;
 }
 
+// Die Art des Gefolges beim Anwerben: 0x200 im Zustandswort heißt mitkämpfend.
+Follow follow_kind(uint32_t bits) {
+    return (bits & 0x200) != 0 ? Follow::Fighter : Follow::Companion;
+}
+
 // Marken 23 Schmied, 24 Händler, 25 Kampfmeister von CreateNPC und SetNPCState (game/actors.h).
 uint32_t service_bits(const Record& r) {
     return (r.find(0x23) ? kServiceSmith : 0) | (r.find(0x24) ? kServiceTrader : 0) |
@@ -147,7 +152,7 @@ void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
         // CreateNPC (0x484774): 4B wirbt wie SetNPCState an, 37 und 71 setzen nur die 4 dazu (Ereignis 0x10B).
         const uint32_t b = follow_bits(*s.record);
         if (b & 0x200)
-            hire(c, true);
+            hire(c, Follow::Fighter);
         else if (b & 0x100)
             c.flags |= kFollowCompanion;
     }
@@ -685,7 +690,7 @@ void GameScriptHost::apply_state(Creature& creature, const Record& r, bool one) 
     // Zuletzt Anwerben oder Entlassen (0x462A1F); die Nummer 0 der Tags meint den Helden des Spielers.
     const uint32_t b = one ? follow_bits(r) : 0;
     if (b & 0x100)
-        hire(*c, (b & 0x200) != 0);
+        hire(*c, follow_kind(b));
     else if (b & 0x400)
         dismiss(*c);
 }

@@ -188,7 +188,7 @@ bool HeroArts::run_dwarf(double u, bool end) {
                 const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;
                 const float factor = rules::weapon_art_damage_factor(*w, L);
                 if (t) strike(a.target, factor);
-                for (const uint32_t id : foes_within(tx, ty, std::sqrt(26000.0), false))
+                for (const uint32_t id : foes_within(tx, ty, std::sqrt(26000.0), FoeReach::Center))
                     if (id != a.target) strike(id, factor * float(w->b_step));
                 burst(tx, ty, h.floor, 0xffd04020u, 160, 0.5);
                 start_regen();
@@ -202,7 +202,7 @@ bool HeroArts::run_dwarf(double u, bool end) {
                 const double ex = h.x + fx / fl * 300.0, ey = h.y + fy / fl * 300.0;
                 float damage[4] = {0, gun_damage(rules::kFire, w->b_base, w->b_step), 0, 0};
                 const double seconds = (std::max)(2.0, 2.0 + L);  // 3 s auf Stufe 1 (die Formel ist nicht gelesen)
-                for (const uint32_t id : foes_within(h.x, h.y, 360.0, true)) {
+                for (const uint32_t id : foes_within(h.x, h.y, 360.0, FoeReach::Body)) {
                     const Creature* cr = c_.creature(id);
                     if (segment_distance(cr->x, cr->y, h.x, h.y, ex, ey) <= 50.0 + s_.types().get(cr->type).hit_size)
                         add_dot(id, seconds, damage);
@@ -256,7 +256,7 @@ bool HeroArts::run_dwarf(double u, bool end) {
                     ey = ny;
                 }
                 const float phys = gun_damage(rules::kPhysical, w->factor_base, w->factor_step);
-                for (const uint32_t id : foes_within(h.x, h.y, 1100.0, true)) {
+                for (const uint32_t id : foes_within(h.x, h.y, 1100.0, FoeReach::Body)) {
                     const Creature* cr = c_.creature(id);
                     if (segment_distance(cr->x, cr->y, h.x, h.y, ex, ey) > 50.0 + s_.types().get(cr->type).hit_size)
                         continue;

@@ -418,7 +418,7 @@ private:
     int creature_weapon_class(const Creature& c) const;
     uint32_t creature_weapon_profile(const Creature& c) const;
     // Macht die Gegenstände einer Kreatur auf ihrer Stufe und rechnet ihren Kampfblock.
-    void make_creature_block(const Creature& c, const CreatureRecord& rec, CreatureFight& f, bool champion);
+    void make_creature_block(const Creature& c, const CreatureRecord& rec, CreatureFight& f, bool champion = false);
     void roll_blood(int32_t type);
     void hero_dies();
     void respawn();

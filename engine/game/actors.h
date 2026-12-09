@@ -90,6 +90,8 @@ enum class Stride : uint8_t { Stand = 0, Walk = 1, Run = 2 };
 constexpr uint32_t kFollowCompanion = 0x4;
 constexpr uint32_t kFollowFighter = 0x100;
 constexpr uint32_t kFollowMask = kFollowCompanion | kFollowFighter;
+// Art des Gefolges beim Anwerben (hire).
+enum class Follow : uint8_t { Companion, Fighter };
 // Dienste im Flagwort +0x200 (Marken 23, 24, 25 von CreateNPC und SetNPCState, Fälle 0x482CE0, 0x482CC5, 0x482CD4
 // und 0x48BFB8, 0x48BF8E, 0x48BFA3).
 constexpr uint32_t kServiceSmith = 0x1000, kServiceTrader = 0x2000, kServiceMaster = 0x4000;
@@ -164,9 +166,9 @@ struct Creature {
     bool follows() const { return (flags & kFollowMask) != 0 && !gone && !dead; }
 };
 
-// Anwerben durch den Helden (0x54CF70): alle Verhaltensmarken weg, friedlich. fighter: die Bits des Tags 4B, sonst
+// Anwerben durch den Helden (0x54CF70): alle Verhaltensmarken weg, friedlich. Fighter: die Bits des Tags 4B, sonst
 // wird aus 0x100 die 4 (0x462A99).
-void hire(Creature& c, bool fighter);
+void hire(Creature& c, Follow kind);
 // Entlassen (0x54D380): nur für ein Mitglied des Gefolges; es bleibt stehen, weit von zu Hause zieht die Heimat mit.
 void dismiss(Creature& c);
 

@@ -867,14 +867,14 @@ bool HeroArts::act(double dt, bool world_tick) {
 
 // ---- Schläge und Wirkungen -------------------------------------------------------------------------------------
 
-std::vector<uint32_t> HeroArts::foes_within(double x, double y, double radius, bool plus_size) const {
+std::vector<uint32_t> HeroArts::foes_within(double x, double y, double radius, FoeReach reach) const {
     std::vector<std::pair<double, uint32_t>> found;
     const int floor = s_.game().hero().floor;
     for (const Creature& cr : s_.population().creatures()) {
         if (cr.gone || cr.floor != floor) continue;
         const double d = dist(cr.x, cr.y, x, y);
         if (d >= radius + 200.0) continue;  // größte Körper, bevor die Tabellen gefragt werden
-        const double limit = radius + (plus_size ? double(s_.types().get(cr.type).hit_size) : 0.0);
+        const double limit = radius + (reach == FoeReach::Body ? double(s_.types().get(cr.type).hit_size) : 0.0);
         if (d < limit && c_.attackable(cr.id)) found.push_back({d, cr.id});
     }
     std::sort(found.begin(), found.end());
@@ -997,7 +997,7 @@ void HeroArts::sweep(double angle, double reach_percent, bool knocks) {
     const double bx = h.x + std::cos(angle) * 80.0, by = h.y + std::sin(angle) * 80.0;
     const rules::WeaponArtRecord* wa = rules::known_weapon_art(action_.id);
     // Nur die der Klinge nächste zählt: war sie die letzte, trifft dieser Takt nichts (arts.md "A Rundum's run").
-    for (const uint32_t id : foes_within(bx, by, 1000.0, false)) {
+    for (const uint32_t id : foes_within(bx, by, 1000.0, FoeReach::Center)) {
         const Creature* cr = c_.creature(id);
         if (dist(cr->x, cr->y, bx, by) >= std::floor(c_.reach_to(id) * reach_percent * 0.01)) continue;
         if (id != action_.last_struck) {
@@ -1242,7 +1242,7 @@ void HeroArts::run(double dt, bool world_tick) {
                 const Creature* cr = t && alive(t) ? c_.creature(t) : nullptr;
                 if (!cr || dist(cr->x, cr->y, h.x, h.y) > c_.reach_to(t) + kFlurryReach) {
                     t = 0;
-                    for (const uint32_t id : foes_within(h.x, h.y, 600.0, false)) {
+                    for (const uint32_t id : foes_within(h.x, h.y, 600.0, FoeReach::Center)) {
                         const Creature* n = c_.creature(id);
                         if (dist(n->x, n->y, h.x, h.y) <= c_.reach_to(id) + kFlurryReach) {
                             t = id;
@@ -1307,7 +1307,7 @@ void HeroArts::run(double dt, bool world_tick) {
                 if (a.id == 1017) {
                     if (a.target) strike(a.target, factor);
                 } else {  // 1003: im Umkreis 190 + 10 L mit dem Faktor des zweiten Werts
-                    for (const uint32_t id : foes_within(h.x, h.y, factor, false))
+                    for (const uint32_t id : foes_within(h.x, h.y, factor, FoeReach::Center))
                         strike(id, w.b_base + w.b_step * a.level);
                 }
                 burst(h.x, h.y, h.floor, 0xffd0c090u, 90, 0.4);
@@ -1324,7 +1324,7 @@ void HeroArts::run(double dt, bool world_tick) {
             const double bx = h.x + std::cos(angle) * out, by = h.y + std::sin(angle) * out;
             burst(bx, by, h.floor, 0xffe0e8ffu, 8, 0.15);
             // Nur die nächste; die zuletzt getroffene zählt nicht.
-            const auto nearest = foes_within(bx, by, kBoltSize, true);
+            const auto nearest = foes_within(bx, by, kBoltSize, FoeReach::Body);
             if (!nearest.empty() && nearest.front() != a.last_struck) {
                 a.last_struck = nearest.front();
                 strike(nearest.front(), factor);
@@ -1422,7 +1422,7 @@ void HeroArts::tick(double dt, bool world_tick) {
         if (held.convert_until > 0 && now_ < held.convert_until && f && world_tick && !holds(it->first)) {
             // Bekehrt: sie nimmt sich eine andere feindliche Kreatur zum Gegner.
             if (!f->target || !alive(f->target)) {
-                for (const uint32_t other : foes_within(cr->x, cr->y, 1000.0, false)) {
+                for (const uint32_t other : foes_within(cr->x, cr->y, 1000.0, FoeReach::Center)) {
                     if (other == it->first) continue;
                     c_.script_attack(it->first, other);
                     break;
@@ -1447,7 +1447,7 @@ void HeroArts::tick(double dt, bool world_tick) {
         if (now_ < a.next || c_.hero_dead()) continue;
         fx_art_ = a.key;
         bool any = false;
-        for (const uint32_t id : foes_within(a.x, a.y, a.radius, true)) {
+        for (const uint32_t id : foes_within(a.x, a.y, a.radius, FoeReach::Body)) {
             if (a.weaken != 0) {  // Höllenfurcht: A und D der Kreatur für 1 s gesenkt, nur wer die Wirkung nicht trägt
                 weaken(id, a.key, a.weaken, 1.0);
                 any = true;
@@ -1485,7 +1485,7 @@ void HeroArts::tick(double dt, bool world_tick) {
             continue;
         }
         if ((b.spent && b.rehit <= 0) || now_ < b.next) continue;
-        const std::vector<uint32_t> found = foes_within(b.x, b.y, b.radius > 0 ? b.radius : kBoltSize, true);
+        const std::vector<uint32_t> found = foes_within(b.x, b.y, b.radius > 0 ? b.radius : kBoltSize, FoeReach::Body);
         if (found.empty()) continue;
         fx_art_ = b.art;
         sound(b.hit_sound, b.x, b.y, b.floor);
