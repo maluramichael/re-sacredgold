@@ -144,4 +144,18 @@ bool started(game::ArtOrder o) {
     return o == game::ArtOrder::Started || o == game::ArtOrder::Walking;
 }
 
+// Flächen der Künste, die als Ringe stehen.
+int rings(ArtFixture& f) {
+    int n = 0;
+    for (const game::ArtVisual& v : f.arts().visuals()) n += v.kind == game::ArtVisual::Kind::Ring ? 1 : 0;
+    return n;
+}
+
+// Alles Laufende weg, der Held zurück auf den Platz, keine Kreaturen.
+void again(ArtFixture& f) {
+    f.arts().reset();
+    f.home();
+    f.clear();
+}
+
 }  // namespace

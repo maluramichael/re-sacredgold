@@ -595,6 +595,12 @@ bool HeroArts::turns_arrow(int shooter_level) {
     return false;
 }
 
+bool HeroArts::unseen() const {
+    for (const Effect& e : effects_)
+        if ((e.flags & kEffectUnseen) && e.from <= now_ && now_ < e.until) return true;
+    return false;
+}
+
 bool HeroArts::shoots(double distance) const {
     for (const Effect& e : effects_)
         if (now_ < e.until && (e.bolts == 17 || (e.bolts == 16 && distance > kStaffShot))) return true;
@@ -727,6 +733,8 @@ void HeroArts::reset() {
     held_.clear();
     areas_.clear();
     bolts_.clear();
+    later_.clear();
+    zones_.clear();
     visuals_.clear();
     if (s_.has_character()) apply_boost();
 }
@@ -1400,12 +1408,23 @@ void HeroArts::tick(double dt, bool world_tick) {
             b.until = now_;
             continue;
         }
-        if (b.spent) continue;
-        const std::vector<uint32_t> found = foes_within(b.x, b.y, kBoltSize, true);
+        if ((b.spent && b.rehit <= 0) || now_ < b.next) continue;
+        const std::vector<uint32_t> found = foes_within(b.x, b.y, b.radius > 0 ? b.radius : kBoltSize, true);
         if (found.empty()) continue;
         sound(b.hit_sound, b.x, b.y, b.floor);
         burst(b.x, b.y, b.floor, b.color, 40, 0.3);
-        for (const uint32_t id : found) sure_strike(id, b.damage);
+        for (const uint32_t id : found) {
+            if (b.knock > 0) {
+                const CreatureFight* f = c_.ensure(id);
+                if (f && f->level * (f->block.boss ? 1.3 : 1.0) < 5.0 * b.level + 0.4 * c_.hero_level())
+                    knock(id, b.knock, b.level, false);
+            }
+            sure_strike(id, b.damage);
+        }
+        if (b.rehit > 0) {
+            b.next = now_ + b.rehit;
+            continue;
+        }
         b.spent = true;
         if (!b.pierces) b.until = now_;
     }
@@ -1425,7 +1444,7 @@ void HeroArts::tick(double dt, bool world_tick) {
         v.y = a.y;
         v.floor = a.floor;
         v.radius = a.radius;
-        v.color = a.key == 17 ? 0xffa8c8ffu : a.key == 20 ? 0xffffffd0u : 0xfffff2a0u;
+        v.color = a.color ? a.color : a.key == 17 ? 0xffa8c8ffu : a.key == 20 ? 0xffffffd0u : 0xfffff2a0u;
         v.age = now_;
         visuals_.push_back(v);
     }

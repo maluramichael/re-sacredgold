@@ -9,6 +9,9 @@
 
 namespace sacred::game {
 
+// Marke einer Wirkung (HeroArts::Effect::flags): der Held ist für Kreaturen unsichtbar (Wasserform, Zauber 4).
+constexpr uint32_t kEffectUnseen = 1;
+
 struct ArtMotion {
     ArtStyle style = ArtStyle::None;
     int slot = 0;               // Bewegungsplatz (0 ein Angriffsschlag)

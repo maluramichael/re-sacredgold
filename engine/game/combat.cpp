@@ -847,9 +847,9 @@ void Combat::update(double dt) {
             }
             // Wecken beim Umsehen des Helden: feindlich, wach, nah, Kampftest, Sichtlinie.
             const bool wake = look && !hero_dead() && !c.scripted && !c.goto_pending && hostile_mode(c) &&
-                              !arts_->holds(c.id) && !arts_->converted(c.id) && c.floor == h.floor &&
-                              std::fabs(c.x - h.x) <= kAwakeX && std::fabs(c.y - h.y) <= kAwakeY &&
-                              s_.store().loaded(c.sector_x(), c.sector_y()) &&
+                              !arts_->holds(c.id) && !arts_->unseen() && !arts_->converted(c.id) &&
+                              c.floor == h.floor && std::fabs(c.x - h.x) <= kAwakeX &&
+                              std::fabs(c.y - h.y) <= kAwakeY && s_.store().loaded(c.sector_x(), c.sector_y()) &&
                               dist(c.x, c.y, h.x, h.y) <= (hero_moving ? kWakeMoving : kWake) &&
                               s_.data().creatures.find(uint32_t(c.type)) != nullptr;
             if (wake) {
@@ -1323,7 +1323,7 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
             break;
     }
     // Verwirrt oder zurückgestoßen (game/arts.h): kein Weg, keine Entscheidung, ein Schlag bricht ab.
-    if (arts_->holds(c.id)) {
+    if (arts_->holds(c.id) || (arts_->unseen() && !f.target)) {
         c.way.clear();
         c.way_floor.clear();
         c.next = 0;

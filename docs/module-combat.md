@@ -278,7 +278,7 @@ Namen wie die Bilddateien der Tabellen.
 | Klasse | Belegt umgesetzt | Vermutet umgesetzt | Fehlt |
 |---|---|---|---|
 | Gladiator | 1057, 1058, 1059, 1060, 1003, 1013, 1012 (Ziel und Gegner im Umkreis der Reichweite, 0,65 der Bewegung), 1014 (Rückstoß mit Halten 3 + 0,35 L), 1015 (A und D 0,5 + 0,2 L), 1016 (Wirkung 18, Schlag je Sekunde) | 1010 (genähert: das Ziel steht still statt am Hals zu hängen, der Wurf ist eine Strecke vom Helden weg) | Schlachtrufe |
-| Kampfmagier | 2, 5, 7, 32 | 24, 27, 28, 30, 31 (Wirkungspaare), 33 (ohne Kette) | 1, 4, 11, 16, 23, 25, 26, 29, 34, 35 |
+| Kampfmagier | 1 (nach 2,8 s am Ziel), 2, 4 (Kreaturen nehmen den Helden nicht zum Ziel), 5, 7, 11, 16 (Zone 5 Zellen, Flucht als Rückstoß 700), 23, 25, 26, 29, 32, 34, 35 | 24, 27, 28, 30, 31 (Wirkungspaare), 33 (ohne Kette) | Verlangsamung im Frostring (Wirkung 15 der Kreaturen), Ketten des Blitzschlags, Entwaffnen der Windböe, Wirkungen 28 (Katarakt) |
 | Dunkelelf | 1065 bis 1068 | | 1042 bis 1053 |
 | Waldelfe | 1061 bis 1064 (im Nahbereich) | 37, 42 | 3, 36, 38 bis 41, 1004 bis 1008, Pfeile |
 | Vampirin | 1073 bis 1076; 1038 bis 1041 (Nachtkünste, hier auch am Tag, das Original lehnt sie dann ab, `0x51D840`) | | 1022 bis 1037, Nachtform |

@@ -110,6 +110,8 @@ public:
     bool converted(uint32_t creature_id) const;
     // Lichtschild (Wirkung 0x19): lenkt er den Pfeil eines Schützen dieser Stufe ab? Würfelt nur, wenn er hält.
     bool turns_arrow(int shooter_level);
+    // Unter der Wasserform (Zauber 4) nimmt keine Kreatur den Helden zum Ziel.
+    bool unseen() const;
     // Wirkung 12 auf die Lebensregeneration.
     float health_regen_factor() const;
     // Unter 1018 (Ziel weiter als 200) oder 1019 ist der Angriff ein Schuss.
@@ -176,6 +178,10 @@ private:
         double radius = 0, until = 0, next = 0;
         float damage[4] = {};
         bool only_undead = false;  // Creature.pak-Klassen 5, 9, 11 (Licht)
+        // Bewegte Flächen der Klassen (arts_<klasse>.cpp): 2 sucht den nächsten Gegner, 3 kreist (Feuerspirale).
+        int mode = 0, index = 0;
+        double speed = 0, born = 0, cx = 0, cy = 0;
+        uint32_t color = 0;  // 0: Farbe nach dem Schlüssel
     };
     struct Bolt {
         double x = 0, y = 0, dx = 0, dy = 0, speed = 0, until = 0;
@@ -184,6 +190,22 @@ private:
         bool pierces = false, spent = false;
         uint16_t hit_sound = 0;
         uint32_t color = 0xffffffffu;
+        // Geschosse, die weiterfliegen und jede Sekunde wieder treffen (Wirbelwind, Eissplitter): Takt, Reichweite,
+        // Rückstoß (nur Ziele unter 5 L + 0,4 Heldenstufe).
+        double rehit = 0, next = 0, radius = 0, knock = 0;
+        int level = 1;
+    };
+    // Verzögerte Taten der Klassen (Phasen: der Held steht nach 2,8 s am Ziel).
+    struct Later {
+        double at = 0;
+        int kind = 0;  // 1 Held versetzen
+        double x = 0, y = 0;
+        int floor = 0;
+    };
+    // Zonen der Zauber (Bannkreis): wer hinein läuft, läuft hinaus.
+    struct Zone {
+        double x = 0, y = 0, radius = 0, until = 0;
+        int floor = 0, level = 1, kind = 0;  // 2 Bannkreis
     };
 
     HeroCharacter& hero() const;
@@ -219,6 +241,9 @@ private:
     // Wirkungen mit eigenem Takt (Klingenblick), Bewegung der Sonderflächen.
     void tick_special(double dt, bool world_tick);
     bool run_gladiator(double u, bool end);
+    bool cast_mage();
+    ArtOrder may_make_mage(uint16_t id, const Creature* t) const;
+    void tick_mage(double dt);
     ArtOrder may_make_gladiator(uint16_t id, const Creature* t) const;
     void tick_gladiator();
     void sound(uint16_t id, double x, double y, int floor);
@@ -231,6 +256,8 @@ private:
     std::map<uint32_t, Held> held_;
     std::vector<Area> areas_;
     std::vector<Bolt> bolts_;
+    std::vector<Later> later_;
+    std::vector<Zone> zones_;
     std::vector<ArtVisual> visuals_;
     double now_ = 0;
     int strikes_ = 0;
