@@ -711,6 +711,71 @@ SACRED_TEST_DATA(hud_stats_inventory_vs_oracle) {
     check(moved && moved->type == 5171, "Trank in Zelle (6, 3)");
 }
 
+// S3: Laden aus dem Hauptmenü mit einem Spielstand des Originals (Orakelbild s7-live/menu-load-filled.png: "Chapel
+// Test", GAME01.PAK, 12/6/2026 21:46, Bild). Die Engine zeigt denselben Stand aus <spiel>/../oracle/saves/GAME01.PAK in
+// der Liste (Name, Datei, Datumszeile im Format der Orakelmaschine US, Bild); Schrift wie in den anderen Fenstern an
+// den Kanten der Wörter, das Vorschaubild und die gewählte Zeile an Pixeln. Das Datum des Orakels ist in der Datei
+// gespeichert; die Engine formatiert es mit dem Kurzformat des Rechners, hier fest als M/T/JJJJ.
+SACRED_TEST_DATA(ui_load_filled_vs_oracle) {
+    const std::string saves = oracle_path(game_dir, "saves/GAME01.PAK");
+    const std::string image = oracle_path(game_dir, "s7-live/menu-load-filled.png");
+    if (!file_exists(saves) || !file_exists(image)) {
+        std::printf("     übersprungen, Orakeldateien fehlen: %s\n", saves.c_str());
+        return;
+    }
+    const Image want = load_image_file(image);
+    const std::vector<uint8_t> bytes = read_file(saves);
+    OriginalSaveInfo info = read_original_save_info(ByteView(bytes.data(), bytes.size()));
+    fonts_registered(game_dir);
+    const GameData& gd = game_data(game_dir);
+    Vfs vfs(game_dir, "");
+    TextureArchive tex(path_join(game_dir, "PAK/texture.pak"));
+    SoftRenderer soft(1024, 768);
+    FrontendAssets assets(vfs, soft, tex);
+    FontCache cache;
+    FrontendData data;
+    data.texts = &gd.texts;
+    data.heroes = &gd.heroes;
+    Frontend fe(Look::Underworld, cache, data);
+    fe.set_original_mode(true);
+    fe.set_assets(&assets);
+    UiSettings st;
+    st.opt.sound_quality = 1;
+    fe.set_settings(st);
+    SaveInfo entry;
+    entry.slot = 1001;
+    entry.name = info.name;
+    entry.file = "GAME01.PAK";
+    char hm[16];
+    std::snprintf(hm, sizeof(hm), "%02d:%02d", info.written.hour, info.written.minute);
+    entry.date = fe.text("UI_DATE_DATE") + " " + std::to_string(info.written.month) + "/" +
+                 std::to_string(info.written.day) + "/" + std::to_string(info.written.year) + " - " +
+                 fe.text("UI_DATE_TIME") + " " + hm;
+    entry.picture = std::move(info.picture);
+    entry.read_only = true;
+    fe.open_saves(false);
+    fe.set_saves({entry});
+    Image got;
+    for (int i = 0; i < 3; ++i) {
+        UiInput in;
+        in.dt = 1.0;
+        soft.begin_frame(0xff000000u);
+        fe.frame(&soft, 1024, 768, in);
+        soft.end_frame(&got);
+    }
+    dump_shots("load-filled", got, want);
+    check(got.width == want.width && got.height == want.height, "beide 1024 x 768");
+    if (got.width != want.width || got.height != want.height) return;
+    // Zeile mit dem Spielstand: Bild (72, 312) 128 x 96 und die drei Felder; die übrigen Zeilen sind leer wie in m07.
+    const int picture = permille_off(got, want, Rect{72, 312, 200, 408});
+    const int row = permille_off(got, want, Rect{236, 312, 678, 408});
+    const int whole = permille_off(got, want, Rect{0, 0, 1024, 768}, {{955, 745, 1024, 768}});
+    std::printf("     Vorschaubild %d, Zeile %d, ganzes Bild %d Promille\n", picture, row, whole);
+    check(picture <= 20, "Vorschaubild wie im Orakel (" + std::to_string(picture) + " Promille weichen ab)");
+    check(row <= 120, "Zeile mit Name, Datei und Datum wie im Orakel (" + std::to_string(row) + " Promille)");
+    check(whole <= 50, "ganzes Bild: " + std::to_string(whole) + " von 1000 Pixeln weichen ab (höchstens 50)");
+}
+
 // S5: Ladebild des neuen Spiels in den vier Aufnahmen, die das Orakel vom Laden macht (slice1a p05-laden-000 bis -003,
 // alle 0,55 s nach dem Klick auf Start Game): leer ohne Namen, "Initgame" bei leerem Balken, zweimal "Scripts" bei 754
 // und 755 Pixeln Füllung. Ausgenommen ist nur der Schriftzug im Balken (Wine ersetzt Times New Roman, docs/slice.md).
