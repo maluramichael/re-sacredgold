@@ -99,6 +99,8 @@ All images are rendered by this engine from the original game files.
 | The Underworld main menu at 2560x1080 | Options: resolution, window mode, VSync, UI scale and music volume, applied without restart |
 | ![Inside the chapel](docs/images/game-chapel.png) | ![Occlusion](docs/images/game-occlusion-tree.png) |
 | The game starts inside the chapel, where the start script puts the hero; roof and outer walls are hidden inside | The hero sorted between the statics: a tree crown hides the body |
+| ![Riding](docs/images/game-horse-ride.png) | ![Horse window](docs/images/hud-horse-window.png) |
+| The hero on a bought horse: the horse runs, the rider sits on its `horse_bone` and plays the riding animation | The horse trader's window with the hero's own horse: class, level, pace, riding skill, healing and selling price |
 | ![Start area](docs/images/world-start-area.png) | ![Monastery](docs/images/world-monastery.png) |
 | The Seraphim's start area: monastery, pond with pavilion and bridge, fields and garden | The monastery chapel, sprites assembled from atlas pieces, with shadows |
 | ![Harbour](docs/images/world-harbour.png) | ![Pond](docs/images/world-pond.png) |

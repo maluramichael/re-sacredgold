@@ -618,6 +618,29 @@ SACRED_TEST_DATA(horse_ride_picture) {
     int differing = 0;
     for (size_t i = 0; i < standing.pixels.size(); ++i) differing += standing.pixels[i] != running.pixels[i] ? 1 : 0;
     check(differing > 300, "im Lauf anderes Bild (" + num(differing) + " Pixel)");
+    // Angriff im Sattel: ein Goblin neben dem Reiter, der Reiter schlägt mit der Bewegung 194.
+    const game::Hero& hero = p.s->game().hero();
+    game::Creature gob;
+    gob.type = 76;
+    gob.hostile = true;
+    gob.flags = 1;
+    gob.flags_set = true;
+    gob.origin = game::Origin::Script;
+    gob.x = gob.home_x = hero.x + 80;
+    gob.y = gob.home_y = hero.y + 80;
+    gob.floor = gob.home_floor = hero.floor;
+    const uint32_t gob_id = p.s->population().add_creature(gob).id;
+    check(p.s->combat().attack(gob_id), "der Reiter greift an");
+    Image striking = running;
+    for (int i = 0; i < 400; ++i) {
+        p.run(1);
+        if (p.s->combat().hero().phase == game::HeroFight::Phase::Strike) {
+            striking = render();
+            break;
+        }
+    }
+    check(p.s->combat().hero().phase == game::HeroFight::Phase::Strike || p.creature(gob_id)->dead,
+          "der Reiter schlägt zu");
     // Zu Fuß ohne Pferd zeichnet der Held allein und sitzt tiefer.
     hs.dismount();
     p.run(2);
@@ -626,6 +649,7 @@ SACRED_TEST_DATA(horse_ride_picture) {
     if (const char* out = std::getenv("SACRED_TEST_SHOTS")) {
         save_bmp(path_join(out, "horse-ride-stand.bmp"), standing);
         save_bmp(path_join(out, "horse-ride-run.bmp"), running);
+        save_bmp(path_join(out, "horse-ride-strike.bmp"), striking);
         save_bmp(path_join(out, "horse-foot.bmp"), on_foot);
     }
 }

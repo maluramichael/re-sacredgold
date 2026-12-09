@@ -10,7 +10,7 @@ bool Interaction::is_horse_target(const game::Creature& c) const {
     if (!s_.has_horses() || c.gone || c.dead) return false;
     const game::Horses& hs = s_.horses();
     if (hs.is_trader(c)) return talk_of(c).empty();
-    return hs.is_horse(c) && c.id != hs.mount();
+    return hs.is_horse(c) && !c.hostile && c.id != hs.mount();
 }
 
 bool Interaction::open_horse(uint32_t creature_id) {

@@ -94,7 +94,9 @@ void Horses::note_state(Creature& c, const script::Record& r) {
     if (!t) return;
     i.trader = t->id;
     i.stamp = (t->flags & 0x4000u) ? kStampStableGuard : kStampStable;
-    // Der Stall: wo das Pferd steht und was nach einem Kauf an seinen Platz kommt (0x5375C0).
+    // Der Stall: wo das Pferd steht und was nach einem Kauf an seinen Platz kommt (0x5375C0). Ein Pferd der Sektor- und
+    // Füllfunktionen kommt mit seinem Sektor wieder und braucht keinen Nachschub.
+    if (c.origin == Origin::Enter || c.origin == Origin::Fill) return;
     for (Stall& st : stalls_)
         if (st.horse == c.id) return;
     Stall st;
