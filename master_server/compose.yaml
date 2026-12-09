@@ -4,6 +4,7 @@
 # unversionierten Datei .env neben dieser. Ohne Angabe gelten die Vorgaben des Servers.
 # Das gemeinsame Basisimage der Spiel-Master (Karte #3792) ist noch nicht festgelegt: RUNTIME_BASE=<name:tag> setzt es,
 # ohne Angabe läuft der Server auf "scratch".
+name: re-sacredgold  # eigener Projektname, damit kein anderer Lobby-Container im selben Projekt landet
 services:
   master:
     build:
