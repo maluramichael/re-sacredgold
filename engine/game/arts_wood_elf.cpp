@@ -1,7 +1,8 @@
-// Künste der Waldelfe (#3708): die Pfeile 1004, 1007 und 1008, der Multipfeil 1005 und die Zauber Verwandlung 36,
-// Tarnung 38, Dornen 39, Pflanzenkäfig 40 und Verlorene Seelen 41. Quelle OpenSacred docs/re/arts.md "The Wood
-// Elf's" und "The Wood Elf's spells" (Exe 0x50AC00, 0x525C8C bis 0x5268E5, dort gelesen). Die Pfeile fliegen hier
-// als Geschosse der Kunst (es gibt noch keinen Fernkampf); Spinnenpfeil 1006 und Zauber 3 brauchen Gefolge und fehlen.
+// Künste der Waldelfe (#3708): die Pfeile 1004, 1006, 1007 und 1008, der Multipfeil 1005 und die Zauber Einhorn 3,
+// Verwandlung 36, Tarnung 38, Dornen 39, Pflanzenkäfig 40 und Verlorene Seelen 41. Quelle OpenSacred docs/re/arts.md
+// "The Wood Elf's" und "The Wood Elf's spells" (Exe 0x50AC00, 0x525C8C bis 0x5268E5, dort gelesen). Die Pfeile fliegen
+// hier als Geschosse der Kunst (es gibt noch keinen Fernkampf); Spinnenpfeil 1006 und Einhorn 3 rufen Kreaturen
+// (game/arts_summons.cpp).
 #include <algorithm>
 #include <cmath>
 
@@ -29,8 +30,10 @@ bool ranged(int weapon_class) {
 }  // namespace
 
 bool wood_elf_motion(int id, int /*weapon_class*/, ArtMotion& m) {
+    m.assumed = id == 1006 || id == 3;  // was die Gerufenen tun, ist vermutet (arts_summons.cpp)
     switch (id) {
         case 1004:  // Pfeile: der Schuss spielt die Bewegung des Angriffs
+        case 1006:
         case 1007:
         case 1008:
             m.slot = 0;
@@ -41,6 +44,7 @@ bool wood_elf_motion(int id, int /*weapon_class*/, ArtMotion& m) {
             m.slot = -1;
             m.style = ArtStyle::Special;
             return true;
+        case 3:  // Einhorn rufen (Platz 160, Anteil 0,9 in arts_classes.cpp)
         case 36:
             m.cast_sound = 2059;  // HELF_CAST
             break;
@@ -64,7 +68,7 @@ bool wood_elf_motion(int id, int /*weapon_class*/, ArtMotion& m) {
 }
 
 ArtOrder HeroArts::may_make_wood_elf(uint16_t id, const Creature* t) const {
-    if (id == 1004 || id == 1007 || id == 1008)
+    if (id == 1004 || id == 1006 || id == 1007 || id == 1008)
         return ranged(c_.hero_.weapon_class) ? ArtOrder::Started : ArtOrder::Refused;
     if (id == 1005) return effect_left(id) > 0 ? ArtOrder::Locked : ArtOrder::Started;
     if (id != 40) return ArtOrder::Started;
@@ -85,6 +89,7 @@ bool HeroArts::run_wood_elf(double u, bool end) {
     const int L = a.level;
     switch (a.id) {
         case 1004:
+        case 1006:
         case 1007:
         case 1008:
             if (!a.acted && u >= a.points[0]) {
@@ -98,6 +103,10 @@ bool HeroArts::run_wood_elf(double u, bool end) {
                 Bolt& b = bolts_.back();
                 b.level = L;
                 if (a.id == 1004) b.strike_factor = rules::weapon_art_damage_factor(*w, L);  // 2,35 + 0,35 L
+                if (a.id == 1006) {  // Spinnenpfeil: endet am ersten Treffer ohne Schlag, dort die Spinnen (tick)
+                    b.strike_factor = 0;
+                    b.speed = 600.0;
+                }
                 if (a.id == 1007) {
                     b.strike_factor = 1.0f;  // ein gewöhnlicher Schuss, davor der Rückstoß 15
                     b.knock = w->c_base > 0 ? w->c_base : 15.0;
@@ -164,6 +173,13 @@ bool HeroArts::cast_wood_elf() {
         return areas_.back();
     };
     switch (id) {
+        case 3: {  // Einhorn rufen: 1,5 s nach der Tat steht am Punkt ein Einhorn (Typ 72) der Stufe v0 (5 L, höchstens
+                   // 250) als ihr Gefolge; eines zugleich, ein neues lässt das alte sterben
+            const int level = int((std::min)(250.0, std::floor(raw(0))));
+            queue_summon(3, 72, tx, ty, h.floor, level, 0, true, 1.5);
+            burst(tx, ty, h.floor, 0xff48ff48u, 60, 1.5);
+            return true;
+        }
         case 36: {  // Verwandlung: die ersten 20 Gegner im Umkreis 179 bis Stufe 0,4 l + 5 L stehen v0 s (ein Drittel
                     // bei Bossen)
             const double seconds = rules::spell_value(*s, 0, L);

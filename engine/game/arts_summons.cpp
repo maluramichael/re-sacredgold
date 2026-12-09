@@ -1,0 +1,189 @@
+// Gerufene Kreaturen der Künste (#3708): Spinnenpfeil 1006, Einhorn 3, Wolf 1026 und 1027, Fledermäuse 1035 bis 1037,
+// Erweckung 1034. Die Kreatur entsteht als Kreatur der Welt (Population), steht dem Helden bei (nicht feindlich, nicht
+// angreifbar) und greift Feinde mit den Schlägen der Kreaturen an (Combat::script_attack). Quelle OpenSacred docs/re/
+// arts.md ("The special arrows", "The Wood Elf's spells", "The Vampiress's", dort an der Exe gelesen, hier nicht selbst
+// nachgeprüft): eine Kreatur je Wolf und Einhorn, Spinnen mit der Wirkung 29 (15 s, dann Leben 0). Was Gefolge ohne
+// Befehl tun, steht dort ("by the alert of a creature coming at her, by the tail of a strike at her, and by her own
+// fight"); hier vermutet vereinfacht: ein Feind, der den Helden angreift, sonst das Ziel des Helden. Die Seite 3 und
+// das Bit 0 des Flagworts (feindlich zu den Feinden) gibt es hier nicht: gerufene Kreaturen haben kein Bit 0.
+#include <algorithm>
+#include <cmath>
+
+#include "game/actors.h"
+#include "game/arts.h"
+#include "game/combat.h"
+#include "game/coords.h"
+#include "game/game.h"
+#include "game/hero_character.h"
+#include "game/session.h"
+#include "game/terrain.h"
+#include "gamedata/gamedata.h"
+
+namespace sacred::game {
+namespace {
+constexpr double kSpiderSeek = 600.0;    // Spinnen suchen den nächsten Feind in diesem Umkreis (vermutet)
+constexpr double kFollowerSeek = 800.0;  // Gefolge hilft gegen Feinde in diesem Umkreis des Helden (vermutet)
+}  // namespace
+
+bool HeroArts::queue_summon(uint16_t art, int type, double x, double y, int floor, int level, double life,
+                            bool follower, double delay, uint32_t goal) {
+    if (!s_.data().creatures.find(uint32_t(type))) return false;
+    Later l;
+    l.kind = 5;
+    l.at = now_ + delay;
+    l.key = art;
+    l.type = type;
+    l.x = x;
+    l.y = y;
+    l.floor = floor;
+    l.arg = level;
+    l.life = life;
+    l.follower = follower;
+    l.goal = goal;
+    later_.push_back(l);
+    return true;
+}
+
+// Spinnenpfeil 1006 (OpenSacred "The special arrows"): am getroffenen Ziel ⌊(10 + 130 L) / (50 + 20 L)⌋ Kreaturen vom
+// Typ 71 (2 auf Stufe 1, 4 auf 5, 5 auf 10, 6 ab 29), jede der Stufe min(5 L, M) (M Stufe des Helden), auf der Seite
+// des Helden und 15 s lang (Wirkung 29). Dass sie das Ziel angreifen, ist dort als Vermutung vermerkt ("hypothesis").
+int HeroArts::spiders(uint32_t target, int level) {
+    const Creature* t = c_.creature(target);
+    if (!t) return 0;
+    const int n = int(std::floor((10.0 + 130.0 * level) / (50.0 + 20.0 * level)));
+    const int spider_level = (std::min)(5 * level, (std::max)(1, c_.hero_level()));
+    int made = 0;
+    for (int i = 0; i < n; ++i) {
+        const double ang = 6.283185307179586 * i / (std::max)(1, n);
+        const double x = t->x + 70.0 * std::cos(ang), y = t->y + 70.0 * std::sin(ang);
+        if (queue_summon(1006, 71, x, y, t->floor, spider_level, 15.0, false, 0.0, target)) ++made;
+    }
+    return made;
+}
+
+std::vector<uint32_t> HeroArts::summoned(uint16_t art) const {
+    std::vector<uint32_t> out;
+    for (const Summon& s : summons_)
+        if (s.art == art && alive(s.id)) out.push_back(s.id);
+    return out;
+}
+
+int HeroArts::summon_count(uint16_t art) const {
+    return int(summoned(art).size());
+}
+
+void HeroArts::end_summons(uint16_t art, int keep) {
+    std::vector<uint32_t> mine = summoned(art);
+    for (size_t i = 0; i + size_t((std::max)(0, keep)) < mine.size(); ++i) c_.script_health(mine[i], 0);
+}
+
+uint32_t HeroArts::make_summon(const Later& l) {
+    const Hero& h = s_.game().hero();
+    const CreatureRecord* rec = s_.data().creatures.find(uint32_t(l.type));
+    if (!rec) return 0;
+    Creature c;
+    c.type = l.type;
+    c.origin = Origin::Script;
+    c.floor = c.home_floor = h.floor;
+    c.x = c.home_x = l.x;
+    c.y = c.home_y = l.y;
+    if (!s_.terrain().walkable(unit_to_cell(c.x), unit_to_cell(c.y), c.floor)) {  // sonst neben den Helden
+        c.x = c.home_x = h.x + 60.0;
+        c.y = c.home_y = h.y;
+        if (!s_.terrain().walkable(unit_to_cell(c.x), unit_to_cell(c.y), c.floor)) c.x = c.home_x = h.x;
+    }
+    c.hostile = false;
+    c.flags = 0;
+    c.flags_set = true;
+    c.dir_x = h.dir_x;
+    c.dir_y = h.dir_y;
+    c.awake = true;
+    if (l.follower) hire(c, true);
+    const uint32_t id = s_.population().add_creature(c).id;  // kann die Liste umbauen: danach nur über die Kennung
+    CreatureFight* f = c_.ensure(id);
+    Creature* cr = c_.creature(id);
+    if (!f || !cr) return 0;
+    f->level = std::clamp(l.arg, 1, 250);
+    c_.make_creature_block(*cr, *rec, *f, false);
+    f->health = (std::max)(1, f->block.max_health);
+    f->hostile = f->attackable = false;
+    Summon s;
+    s.id = id;
+    s.art = uint16_t(l.key);
+    s.until = l.life > 0 ? now_ + l.life : 0;
+    s.follower = l.follower;
+    s.goal = l.goal;
+    summons_.push_back(s);
+    burst(cr->x, cr->y, cr->floor, 0xff48ff48u, 50, 0.8);
+    fx(ArtFx::Role::There, cr->x, cr->y, cr->floor, 0, 0xff48ff48u, uint16_t(l.key));
+    return id;
+}
+
+// Wen eine gerufene Kreatur angreift: Spinnen das Ziel des Pfeils, dann den nächsten Feind bei sich; Gefolge einen
+// Feind, der den Helden angreift, sonst das Ziel des Helden (vermutet vereinfacht).
+uint32_t HeroArts::summon_foe(const Summon& s) const {
+    const Creature* me = c_.creature(s.id);
+    if (!me) return 0;
+    if (s.goal && alive(s.goal) && c_.attackable(s.goal)) return s.goal;
+    if (!s.follower) {
+        const std::vector<uint32_t> near = foes_within(me->x, me->y, kSpiderSeek, false);
+        return near.empty() ? 0 : near.front();
+    }
+    const Hero& h = s_.game().hero();
+    uint32_t best = 0;
+    double best_d = 1e18;
+    for (const uint32_t id : foes_within(h.x, h.y, kFollowerSeek, false)) {
+        const CreatureFight* f = c_.fight(id);
+        const Creature* cr = c_.creature(id);
+        if (!f || !cr || f->target != 0 ||
+            (f->phase != CreatureFight::Phase::Engaged && f->phase != CreatureFight::Phase::Strike))
+            continue;
+        const double d = std::hypot(cr->x - me->x, cr->y - me->y);
+        if (d < best_d) {
+            best_d = d;
+            best = id;
+        }
+    }
+    if (best) return best;
+    const uint32_t t = c_.hero_.target;
+    return c_.hero_.phase != HeroFight::Phase::Idle && t && alive(t) && c_.attackable(t) ? t : 0;
+}
+
+void HeroArts::tick_summons() {
+    for (size_t i = 0; i < later_.size();) {  // make_summon legt Kreaturen an, hier hält niemand einen Zeiger
+        if (later_[i].kind != 5 || now_ < later_[i].at) {
+            ++i;
+            continue;
+        }
+        const Later l = later_[i];
+        later_.erase(later_.begin() + std::ptrdiff_t(i));
+        if (c_.hero_dead()) continue;
+        // Einhorn und Wolf: eines zugleich, das alte stirbt (Leben 0, 0x5B2600); der Wolf ist der von 1026 und 1027.
+        if (l.key == 3) end_summons(3, 0);
+        if (l.key == 1026 || l.key == 1027) {
+            end_summons(1026, 0);
+            end_summons(1027, 0);
+        }
+        make_summon(l);
+    }
+    for (auto it = summons_.begin(); it != summons_.end();) {
+        Summon& s = *it;
+        if (!alive(s.id)) {
+            it = summons_.erase(it);
+            continue;
+        }
+        if (s.until > 0 && now_ >= s.until) {  // Wirkung 29: nach der Zeit sinkt das Leben auf 0 (0x586D80)
+            c_.script_health(s.id, 0);
+            it = summons_.erase(it);
+            continue;
+        }
+        const CreatureFight* f = c_.fight(s.id);
+        const bool idle = !f || (f->phase == CreatureFight::Phase::Idle) ||
+                          (f->target != 0 && (!alive(f->target) || !c_.creature(f->target)));
+        if (idle && !c_.hero_dead())
+            if (const uint32_t foe = summon_foe(s)) c_.script_attack(s.id, foe);
+        ++it;
+    }
+}
+
+}  // namespace sacred::game

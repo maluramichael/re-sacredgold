@@ -164,7 +164,7 @@ const ArtFxSpec kSpecs[] = {
     {1, 72, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},
     {1004, 1008, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},
     {1010, 1016, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},
-    {1022, 1033, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},
+    {1022, 1037, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},
     {1042, 1053, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},
     {1082, 1089, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},
     {1094, 1103, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},

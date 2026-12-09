@@ -91,6 +91,7 @@ void HeroArts::tick_special(double dt, bool /*world_tick*/) {
     tick_wood_elf(dt);
     tick_dwarf();
     tick_daemon(dt);
+    tick_summons();
 }
 
 }  // namespace sacred::game

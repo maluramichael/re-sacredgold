@@ -765,6 +765,7 @@ void HeroArts::reset() {
     areas_.clear();
     bolts_.clear();
     later_.clear();
+    summons_.clear();
     kills_seen_.clear();
     zones_.clear();
     dots_.clear();
@@ -1477,6 +1478,13 @@ void HeroArts::tick(double dt, bool world_tick) {
         fx_art_ = b.art;
         sound(b.hit_sound, b.x, b.y, b.floor);
         burst(b.x, b.y, b.floor, b.color, 40, 0.3);
+        if (b.art == 1006) {  // Spinnenpfeil: kein Schlag, ⌊(10 + 130 L) / (50 + 20 L)⌋ Spinnen um das Ziel (15 s)
+            spiders(found.front(), b.level);
+            fx_art_ = 0;
+            b.spent = true;
+            b.until = now_;
+            continue;
+        }
         for (const uint32_t id : found) {
             if (b.knock > 0) {
                 const CreatureFight* f = c_.ensure(id);

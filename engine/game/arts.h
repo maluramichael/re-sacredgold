@@ -151,6 +151,8 @@ public:
     int strikes() const { return strikes_; }
     // Restzeit, die eine Kreatur noch stillhält.
     double held_left(uint32_t creature_id) const;
+    // Die lebenden Kreaturen, die diese Kunst gerufen hat (Kennungen), für Darstellung und Tests.
+    std::vector<uint32_t> summoned(uint16_t art) const;
     // Mehrspieler, Host: Wirkung der Kunst eines Spielers auf eine Kreatur (kind wie Combat::ArtEffect::Kind: 1
     // Rückstoß um amount Einheiten in Richtung (dx, dy), 2 Verwirrung und 3 Bekehrung für amount Sekunden). Geprüft hat
     // der Aufrufer.
@@ -233,11 +235,25 @@ private:
     // Verzögerte Taten der Klassen (Phasen: der Held steht nach 2,8 s am Ziel).
     struct Later {
         double at = 0;
-        int kind = 0;  // 1 Held versetzen, 2 Seele heilt, 3 Falle landet
+        int kind = 0;  // 1 Held versetzen, 2 Seele heilt, 3 Falle landet, 4 Zwerg, 5 Kreatur rufen
         double x = 0, y = 0;
         int floor = 0;
         int arg = 0;  // Stufe
         int key = 0;  // Kunst
+        // Gerufene Kreaturen (kind 5, arts_summons.cpp): Typ, Lebenszeit, Gefolge, Ziel (0 keins).
+        int type = 0;
+        double life = 0;
+        bool follower = false;
+        uint32_t goal = 0;
+    };
+    // Eine Kreatur, die eine Kunst gerufen hat (Spinnen, Einhorn, Wolf, Fledermäuse, Erweckte); sie kämpft für den
+    // Helden. Nicht im Spielstand.
+    struct Summon {
+        uint32_t id = 0;
+        uint16_t art = 0;
+        double until = 0;  // 0: lebt, bis sie stirbt
+        bool follower = false;
+        uint32_t goal = 0;  // Spinnen: die getroffene Kreatur, auf die sie zuerst gehen
     };
     // Brand, Gift und andere Wirkungen auf Kreaturen, je Sekunde ein sicherer Treffer.
     struct Dot {
@@ -307,6 +323,18 @@ private:
     ArtOrder may_make_wood_elf(uint16_t id, const Creature* t) const;
     bool cast_wood_elf();
     void tick_wood_elf(double dt);
+    // ---- Gerufene Kreaturen (arts_summons.cpp) ----
+    // Ruft nach delay Sekunden eine Kreatur dieses Typs für die Kunst (0 nie gerufen: der Typ fehlt in Creature.pak).
+    // follower: wird Gefolge des Helden (hire), sonst steht sie nur auf seiner Seite (Spinnen). life 0: unbegrenzt.
+    bool queue_summon(uint16_t art, int type, double x, double y, int floor, int level, double life, bool follower,
+                      double delay, uint32_t goal = 0);
+    uint32_t make_summon(const Later& l);
+    int spiders(uint32_t target, int level);
+    // Tötet die Kreaturen dieser Kunst (Leben 0, 0x549480), bis keep übrig sind (die ältesten zuerst).
+    void end_summons(uint16_t art, int keep);
+    int summon_count(uint16_t art) const;
+    void tick_summons();
+    uint32_t summon_foe(const Summon& s) const;
     bool run_dark_elf(double u, bool end);
     ArtOrder may_make_dark_elf(uint16_t id, const Creature* t) const;
     void tick_dark_elf();
@@ -332,6 +360,7 @@ private:
     std::vector<Area> areas_;
     std::vector<Bolt> bolts_;
     std::vector<Later> later_;
+    std::vector<Summon> summons_;
     std::vector<Dot> dots_;
     std::vector<uint32_t> kills_seen_;  // Tentakel: Kreaturen, deren Tod schon ein Tentakel aufrichtete
     std::vector<uint32_t> souls_seen_;  // Seelenfänger: Kreaturen, deren Tod schon eine Seele schickte
