@@ -172,6 +172,20 @@ SACRED_TEST(flow_script) {
     }
 
     {
+        const std::vector<ScriptStep> rp = flow::parse_script("rpress 640 360; +100:rrelease");
+        flow::ScriptPlayer rpl(rp);
+        const auto none = [](const ScriptStep&, float&, float&) { return false; };
+        bool held = false, ended_left = true;
+        for (int t = 0; t < 40; ++t) {
+            const flow::ScriptFrame rf = rpl.frame(t * 16, "game", none);
+            held = held || (rf.right && !rf.left && rf.mouse_x == 640 && rf.mouse_y == 360);
+            ended_left = rf.right;
+        }
+        check(rp.size() == 2 && held && !ended_left,
+              "rpress hält die rechte Taste an der Stelle, rrelease lässt sie los");
+    }
+
+    {
         const std::vector<ScriptStep> f =
             flow::parse_script(flow::script_from_lines("# Kopf\ntp 10 20 1   # Ort\n\nsave 3; load 3\n"));
         check(f.size() == 3 && f[0].kind == ScriptStep::Kind::Teleport && f[0].v[2] == 1 &&

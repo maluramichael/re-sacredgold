@@ -17,6 +17,8 @@
 //   move X Y           Maus auf Bildpixel (X, Y) fahren, ohne Klick (für Bilder mit dem Zeiger wie im Orakel)
 //   press X Y          Maus auf (X, Y) und die linke Taste halten, bis release
 //   release            linke Taste loslassen
+//   rpress X Y         Maus auf Bildpixel (X, Y) und die rechte Taste halten (Kampfkunst), bis rrelease
+//   rrelease           rechte Taste loslassen
 //   shift on|off       Umschalt gehalten (Held geht)
 //   tab on|off         Tabulator gehalten (Übersichtskarte)
 //   trace DATEI [TYP]  Lage des Helden (und der Kreaturen des Typs) je Änderung protokollieren, im Format von
@@ -82,6 +84,8 @@ struct ScriptStep {
         Load,
         Press,
         Release,
+        RPress,
+        RRelease,
         Shift,
         Trace,
         Tab
@@ -143,6 +147,7 @@ private:
         bool has_pointer = false;
         float x = -1, y = -1;
         bool left = false;
+        bool right = false;
         int shift = -1;  // -1 unverändert, 0 los, 1 gehalten
         int tab = -1;    // wie shift
         std::string key;
@@ -159,6 +164,7 @@ private:
     std::deque<Micro> queue_;
     float mx_ = -1, my_ = -1;
     bool left_ = false;
+    bool right_ = false;
     bool shift_ = false;
     bool tab_ = false;
     std::string waiting_;

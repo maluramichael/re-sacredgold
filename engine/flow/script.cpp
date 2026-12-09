@@ -124,6 +124,13 @@ std::vector<ScriptStep> parse_script(const std::string& text) {
         } else if (name == "release") {
             need(0, 0);
             step.kind = ScriptStep::Kind::Release;
+        } else if (name == "rpress") {
+            need(2, 2);
+            step.kind = ScriptStep::Kind::RPress;
+            numbers();
+        } else if (name == "rrelease") {
+            need(0, 0);
+            step.kind = ScriptStep::Kind::RRelease;
         } else if (name == "shift") {
             need(1, 1);
             if (args[0] != "on" && args[0] != "off")
@@ -280,10 +287,24 @@ void ScriptPlayer::expand(const ScriptStep& s) {
         case ScriptStep::Kind::Release:
             queue_.push_back(Micro());
             break;
+        case ScriptStep::Kind::RPress: {
+            Micro mv;
+            mv.has_pointer = true;
+            mv.x = float(s.v[0]);
+            mv.y = float(s.v[1]);
+            queue_.push_back(mv);
+            mv.right = true;
+            queue_.push_back(mv);
+            break;
+        }
+        case ScriptStep::Kind::RRelease:
+            queue_.push_back(Micro());
+            break;
         case ScriptStep::Kind::Shift: {
             Micro sm;
             sm.shift = int(s.v[0]);
             sm.left = left_;
+            sm.right = right_;
             queue_.push_back(sm);
             break;
         }
@@ -291,6 +312,7 @@ void ScriptPlayer::expand(const ScriptStep& s) {
             Micro tm;
             tm.tab = int(s.v[0]);
             tm.left = left_;
+            tm.right = right_;
             queue_.push_back(tm);
             break;
         }
@@ -382,6 +404,7 @@ ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const 
                 my_ = m.y;
             }
             left_ = m.left;
+            right_ = m.right;
             if (m.shift >= 0) shift_ = m.shift != 0;
             if (m.tab >= 0) tab_ = m.tab != 0;
             f.typed += m.typed;
@@ -428,6 +451,7 @@ ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const 
     f.mouse_x = mx_;
     f.mouse_y = my_;
     f.left = left_;
+    f.right = right_;
     f.shift = shift_;
     f.tab = tab_;
     return f;
