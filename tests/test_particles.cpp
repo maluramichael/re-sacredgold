@@ -284,7 +284,7 @@ SACRED_TEST_DATA(script_partikel_world) {
                 if (o.tag == 0x01 && ++names == 2) named2 = true;
                 if (o.tag == 0x0B && !o.named && count < 5) n[count++] = o.v[0];
             }
-            const bool statue = count == 2 && !named2;
+            const bool statue = count == 2 && names == 0;
             if (statue || (count >= 3 && !named2 && n[0] != -2 && (n[3] == 1 || n[3] == 4 || n[3] == 10))) {
                 wanted = true;
                 variant = statue ? 2 : n[3];

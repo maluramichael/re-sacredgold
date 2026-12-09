@@ -69,7 +69,8 @@ struct SectorLayer {
     uint32_t offset = 0, size = 0;  // im entpackten Block
 };
 
-// Wettereintrag aus dem Anhang eines Sektors (28 Byte, 0x625290): Art 0 Regen, 1 Nebel, 2 Schnee; vier Zeiten in
+// Wettereintrag aus dem Anhang eines Sektors (28 Byte, gelesen von 0x625290 nach OpenSacred): Art 0 Regen, 1 Nebel, 2
+// Schnee; vier Zeiten in
 // Sekunden (kürzeste und längste Zeit aus, kürzeste und längste Zeit an), dann kleinste und größte Stärke. Gelesen
 // an allen 6.050 Sektoren (tests/test_weather.cpp): 307 Regen, 1.031 Nebel, 46 Schnee.
 struct WeatherEntry {

@@ -450,7 +450,7 @@ Aus OpenSacred `docs/re/netscript.md` ("The anim mode and the creatures' queues"
 - `SetFocus` führt nur die Kamera, Klicks gehen weiter an den Helden.
 - Clips laufen mit Tempo 1; ohne Darstellung (Tests) dauern sie 1,5 s.
 - `ActObj` geht als `SetObjState` an die Interaktion und spielt die Bewegung auch an einer schon offenen Tür.
-- `Partikel` wird gesammelt (`take_particles`) und in `scene/particles.h` gezeichnet (docs/module-game.md "Partikel"). Es zählt als umgesetzt für die Varianten 1, 2, 4, 10 und die Statuen-Form (zwei Zahlen, kein zweiter Name: heilt den Helden ganz, hält ihn an, goldene Funken, Ton 7002); Variante 0, 3, 5, `n0` -2 und ein zweiter Name nicht.
+- `Partikel` wird gesammelt (`take_particles`) und in `scene/particles.h` gezeichnet (docs/module-game.md "Partikel"). Es zählt als umgesetzt für die Varianten 1, 2, 4, 10 und die Statuen-Form (zwei Zahlen, kein Name: heilt den Helden ganz, hält ihn an, goldene Funken, Ton 7002); Variante 0, 3, 5, `n0` -2 und ein zweiter Name nicht.
 
 ### Offen
 

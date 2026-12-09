@@ -1214,7 +1214,12 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             if (bank_) soundtrack_.sound(id, 1.0f);
         particles_.update(dt);
         if (!map_pause) {
-            const int hx = g.hero().cell_x() / kSectorCells, hy = g.hero().cell_y() / kSectorCells;
+            // Der Sektor, den die Kamera zeigt (0x625290 nimmt den der Ansicht): folgt sie dem Helden, ist es seiner,
+            // sonst der Punkt der freien Kamera auf Höhe 0 (eigene Festlegung).
+            double cux = g.hero().x, cuy = g.hero().y;
+            if (!follow_ || s.host().focus_creature()) game::px_to_units(view_.cam_x, view_.cam_y, cux, cuy);
+            const int hx = (std::max)(0, game::unit_to_cell(cux)) / kSectorCells;
+            const int hy = (std::max)(0, game::unit_to_cell(cuy)) / kSectorCells;
             if (const game::SectorData* sd = s.store().peek(hx, hy)) {
                 if (weather_.sector() != hy * 100 + hx)
                     weather_.enter_sector(hy * 100 + hx, sd->ls.sector.weather, sd->ls.sector.dungeon);

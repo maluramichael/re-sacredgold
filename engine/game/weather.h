@@ -3,10 +3,11 @@
 // Sektors, den die Kamera zeigt. Nur Regeln und Zustand, gezeichnet wird in scene/weather_view.h. Kein Wert des
 // Spiels liest das Wetter (OpenSacred docs/re/weather.md "The weather is drawn and heard only").
 //
-// Selbst gelesen (GOG 2.28): 0x625290 liest den Anhang (Maske +4, Einträge ab +5 zu 28 Byte, Art 0 Regen, 1 Nebel,
-// 2 Schnee, tests/test_weather.cpp zählt sie an allen Sektoren); die Zeitfaktoren 1,0 und 1000,0 stehen bei
-// 0x89066C und 0x890B54, die Nebelfarbe bei 0x890940 (0,2734375) und 0x890944 (0,5078125).
-// Aus OpenSacred docs/re/weather.md übernommen (dort am Code gelesen, hier nicht nachgeprüft): ein Zeitgeber je Art,
+// An den Daten belegt (GOG 2.28, tests/test_weather.cpp zählt an allen Sektoren): der Anhang (Maske +4, Einträge ab +5
+// zu 28 Byte, Art 0 Regen, 1 Nebel, 2 Schnee). In der Exe gelesen: die Zahlen 1,0 und 1000,0 bei 0x89066C und
+// 0x890B54 und die Zahlen 0,2734375 und 0,5078125 bei 0x890940 und 0x890944.
+// Aus OpenSacred docs/re/weather.md übernommen (Adressen wie 0x625290 für den Anhang, dort am Code gelesen, hier
+// nicht nachgeprüft, auch wohin die Zahlen gehören): ein Zeitgeber je Art,
 // geteilt von allen Sektoren, in echter Zeit; Anlauf mit dem ersten Sektor der Art; Stärke lowest + b % (highest -
 // lowest + 1); Ereignis 1 beim Wechsel des Sektors setzt alle Wunschwerte auf 0; Stufen etwa 3 je Sekunde (Regen 10
 // Tropfen, Schnee 20 Flocken, Nebel 1 Alpha je Schritt); Regen 30 Tropfen, Schnee 30 Flocken (höchstens 3.000) und

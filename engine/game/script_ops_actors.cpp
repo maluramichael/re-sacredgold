@@ -165,10 +165,11 @@ bool GameScriptHost::ops_actors(const Record& r, const script::CallContext& ctx)
             if (names.size() > 1) p.second = *names[1];
             for (size_t i = 0; i < numbers.size() && i < 5; ++i) p.n[i] = numbers[i];
             p.count = int(numbers.size());
-            // Kraftquelle der Statuen (0x4A9502 bis 0x4A9645): genau zwei Zahlen und kein zweiter Name. Der Held steht
+            // Kraftquelle der Statuen (0x4A9502 bis 0x4A9645): genau zwei Zahlen und kein erster Name ([esp+0x78], der
+            // Platz der Kennung des ersten Namens, bleibt -1; mit Namen laufen die anderen Zweige). Der Held steht
             // still (0x54E6D0) und ist wieder ganz bei Kräften; die Wirkung 33 des Originals (n0, n1 Sekunden) braucht
             // die Werte der Kampfkünste und bleibt offen (docs/module-game.md "Partikel").
-            p.statue = p.count == 2 && p.second.empty();
+            p.statue = p.count == 2 && p.name.empty() && p.second.empty();
             // Gebaut sind die Statuen und die Varianten 1, 2, 4 und 10 mit mindestens drei Zahlen; -2 an erster Stelle
             // (Zauberblick), die Namen am zweiten Platz und die übrigen Varianten bleiben offen.
             const int variant = p.count >= 3 ? p.n[3] : 0;
