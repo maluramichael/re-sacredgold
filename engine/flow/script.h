@@ -15,6 +15,7 @@
 //                      multiplayer (Hauptmenü), refresh, join, create, direct, ok, cancel (Spielsuche, Paket net)
 //   vclick X Y         Linksklick auf einen Punkt der virtuellen Menüfläche 1024x768
 //   move X Y           Maus auf Bildpixel (X, Y) fahren, ohne Klick (für Bilder mit dem Zeiger wie im Orakel)
+//   move hud:NAME      Maus auf ein Ziel der Spieloberfläche fahren (wie click hud:NAME, ohne Klick; Tooltips)
 //   press X Y          Maus auf (X, Y) und die linke Taste halten, bis release
 //   release            linke Taste loslassen
 //   rpress X Y         Maus auf Bildpixel (X, Y) und die rechte Taste halten (Kampfkunst), bis rrelease

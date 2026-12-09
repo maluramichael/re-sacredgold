@@ -150,9 +150,18 @@ std::vector<ScriptStep> parse_script(const std::string& text) {
                 throw std::runtime_error(where + ": \"" + args[1] + "\" ist keine Zahl");
             step.count = int(args.size()) - 1;
         } else if (name == "move") {
-            need(2, 2);
-            step.kind = ScriptStep::Kind::Move;
-            numbers();
+            need(1, 2);
+            if (args.size() == 1) {
+                // "move hud:NAME": Maus auf ein Ziel der Spieloberfläche fahren, ohne Klick (Tooltips, Karte 3346).
+                if (args[0].compare(0, 4, "hud:") != 0)
+                    throw std::runtime_error(where + ": \"move\" erwartet X Y oder hud:NAME");
+                step.kind = ScriptStep::Kind::Target;
+                step.text = args[0];
+                step.v[2] = 1;  // nur hinfahren
+            } else {
+                step.kind = ScriptStep::Kind::Move;
+                numbers();
+            }
         } else if (name == "vclick") {
             need(2, 2);
             step.kind = ScriptStep::Kind::VClick;
@@ -394,7 +403,14 @@ ScriptFrame ScriptPlayer::frame(int32_t now_ms, const std::string& state, const 
                 continue;
             }
             std::deque<Micro> clicks;
-            click_states(x, y, clicks);
+            if (m.step.kind == ScriptStep::Kind::Target && m.step.v[2] > 0) {  // move hud:NAME: nur hinfahren
+                Micro mv;
+                mv.has_pointer = true;
+                mv.x = x, mv.y = y;
+                clicks.push_back(mv);
+            } else {
+                click_states(x, y, clicks);
+            }
             queue_.insert(queue_.begin(), clicks.begin(), clicks.end());
             continue;
         }
