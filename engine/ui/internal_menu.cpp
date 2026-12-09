@@ -86,6 +86,8 @@ void add_game_entries(std::vector<Entry>& v) {
     v.push_back(ini_choice("loot_min_quality", "game", kLootQualityNames, 1));
     v.push_back(ini_toggle("achievements", "game", 1));
     v.push_back(Entry{"achievements_list", "game", Kind::Action});
+    v.push_back(ini_toggle("shared_chest", "game", 1));
+    v.push_back(Entry{"shared_chest_open", "game", Kind::Action});
 }
 
 struct Spot {
@@ -171,6 +173,8 @@ constexpr Text kLabels[] = {
     {"achievements_list", "Show achievements", "Erfolge anzeigen"},
     {"achievements_title", "Achievements", "Erfolge"},
     {"achievements_close", "Close", "Schließen"},
+    {"shared_chest", "Shared chest for all heroes", "Gemeinsame Truhe aller Helden"},
+    {"shared_chest_open", "Open the shared chest", "Gemeinsame Truhe öffnen"},
     // Cheats
     {"god", "Invulnerable", "Unverwundbar"},
     {"kill", "One hit kills", "Ein Schlag tötet"},
@@ -231,6 +235,11 @@ constexpr Text kHints[] = {
      "Extra der Engine, nie im Original-Modus. Zählt je Held, auch in achievements.json."},
     {"achievements_list", "Read-only list with progress. Esc or Enter goes back.",
      "Nur lesende Liste mit Fortschritt. Esc oder Enter geht zurück."},
+    {"shared_chest",
+     "Extra of the engine, never in original mode. One chest file shared by all heroes of this account.",
+     "Extra der Engine, nie im Original-Modus. Eine Truhendatei, die alle Helden dieses Kontos teilen."},
+    {"shared_chest_open", "Click a backpack item to put it in, click a chest item to take it out. Not in a fight.",
+     "Gegenstand im Rucksack anklicken legt ihn ein, in der Truhe anklicken nimmt ihn heraus. Nicht im Kampf."},
     {"item_type", "Type digits, then Enter or Give the item.", "Ziffern tippen, dann Enter oder Gegenstand geben."},
     {"speed", "1 to 10, type digits and Enter for an exact value.",
      "1 bis 10, Ziffern und Enter für einen genauen Wert."},
@@ -519,6 +528,8 @@ void InternalMenu::act(const char* id) {
     }
     if (s == "autosave_now")
         c.kind = MenuCommand::Kind::SaveNow;
+    else if (s == "shared_chest_open")
+        c.kind = MenuCommand::Kind::OpenChest;
     else if (s == "heal")
         c.cheat = CheatCommand{CheatKind::Heal, 0};
     else if (s == "killall")

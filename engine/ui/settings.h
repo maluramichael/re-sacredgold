@@ -55,6 +55,9 @@
 //                                     nie im Original-Modus. Stand je Held im Spielstand, kontoweit in
 //                                     achievements.json neben dieser Datei; Definitionen aus achievements.ini
 //                                     (Spielordner und Mods)
+//   shared_chest = 1|0                gemeinsame Truhe aller Helden (Datei shared_chest.rsc neben der sacred.ini, im
+//                                     internen Menü Reiter Spiel "Gemeinsame Truhe öffnen"; Vorgabe 1); im
+//                                     Original-Modus, unter dem Autopiloten und als Gast im Mehrspieler ohne Wirkung
 //   menu_key     = F10               Taste des internen Menüs im Spiel (ui/internal_menu.h): Name wie in
 //                                     ui/key_names.h, erlaubt sind F1 bis F7, F10 bis F12, Insert, Delete, Home, End,
 //                                     Pause, ScrollLock, Backquote; Option -menukey geht vor
@@ -136,6 +139,8 @@ struct UiSettings {
     int loot_key = 'X';  // gehaltene Taste zeigt alle Namen (Windows-Tastencode)
     // Erfolge (game/achievements.h): gilt nie im Original-Modus (game::achievements_active)
     bool achievements = true;
+    // Gemeinsame Truhe (game/shared_chest.h, Karte 3349); gilt nie im Original-Modus (game::shared_chest_active)
+    bool shared_chest = true;
 
     DisplaySettings display() const {
         DisplaySettings d;
@@ -154,7 +159,8 @@ struct UiSettings {
                menu_key == o.menu_key && modern_autosave == o.modern_autosave &&
                autosave_minutes == o.autosave_minutes && autosave_slots == o.autosave_slots &&
                autosave_wait_combat == o.autosave_wait_combat && compare_tooltip == o.compare_tooltip &&
-               loot == o.loot && loot_key == o.loot_key && achievements == o.achievements && opt == o.opt;
+               loot == o.loot && loot_key == o.loot_key && achievements == o.achievements &&
+               shared_chest == o.shared_chest && opt == o.opt;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };

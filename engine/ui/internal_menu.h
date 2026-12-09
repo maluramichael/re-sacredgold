@@ -37,10 +37,11 @@ re::menu::Store ini_store(IniMap& m);
 
 struct MenuCommand {
     enum class Kind : uint8_t {
-        Cheat,     // cheat: flow::apply_cheat
-        Teleport,  // Held auf die Zelle (x, y), Ebene floor
-        Set,       // Schalter des Reiters Entwickler: id und value (dev_weather, dev_turbo, dev_daytime)
-        SaveNow,   // Zeile "Jetzt speichern" im Reiter Spiel (Auto-Save, flow/autosave.h)
+        Cheat,      // cheat: flow::apply_cheat
+        Teleport,   // Held auf die Zelle (x, y), Ebene floor
+        Set,        // Schalter des Reiters Entwickler: id und value (dev_weather, dev_turbo, dev_daytime)
+        SaveNow,    // Zeile "Jetzt speichern" im Reiter Spiel (Auto-Save, flow/autosave.h)
+        OpenChest,  // Zeile "Gemeinsame Truhe öffnen" im Reiter Spiel (game/shared_chest.h)
     };
     Kind kind = Kind::Cheat;
     CheatCommand cheat;

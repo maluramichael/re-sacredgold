@@ -139,6 +139,7 @@ const std::vector<IniControl>& ini_controls() {
         choices(INI("loot_min_quality", Choice, IDC_LOOT_QUALITY),
                 {{"normal", L"Normal"}, {"magic", L"Magic"}, {"rare", L"Rare"}, {"unique", L"Unique"}}),
         INI("achievements", Check, IDC_ACHIEVEMENTS),
+        INI("shared_chest", Check, IDC_SHARED_CHEST),
         // Taste des internen Menüs im Spiel
         choices(INI("menu_key", Choice, IDC_MENU_KEY), menu_key_choices()),
     };
