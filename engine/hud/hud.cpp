@@ -744,7 +744,7 @@ void Hud::draw_tooltip(Ui& ui, game::HeroCharacter& hero) {
     bool centered = false;
     if (tip_item_) {
         if (const game::InventoryItem* it = hero.inventory().item(tip_item_))
-            lines = item_tooltip(hero.data(), *it, hero);
+            lines = item_tooltip_compared(hero.data(), *it, hero, compare_);
     } else if (!tip_text_.empty()) {
         lines.push_back({tip_text_, 0xffffffffu});
         centered = true;  // Stil 0x209: Punkt ist die Mitte

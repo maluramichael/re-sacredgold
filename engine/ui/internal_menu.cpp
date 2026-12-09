@@ -130,6 +130,7 @@ constexpr Text kLabels[] = {
     {"pickup_anim", "Pick-up animation", "Aufheb-Animation"},
     {"pickup_auto", "Pick up automatically", "Automatisch aufheben"},
     {"auto_track", "Track the attacked enemy", "Angegriffenen Gegner verfolgen"},
+    {"compare_tooltip", "Item tooltip compares with worn", "Tooltip vergleicht mit Getragenem"},
     // Cheats
     {"god", "Invulnerable", "Unverwundbar"},
     {"kill", "One hit kills", "Ein Schlag tötet"},
@@ -177,6 +178,8 @@ constexpr Text kHints[] = {
      "Speichert 3 Sekunden nach dem Kampf, spätestens nach 180 Sekunden."},
     {"autosave_now", "Same as F6. Saves into the next auto-save slot, also during a fight.",
      "Wie F6. Speichert in den nächsten Platz des Auto-Saves, auch im Kampf."},
+    {"compare_tooltip", "Shows what is better or worse than the worn item. No effect in original mode.",
+     "Zeigt, was besser oder schlechter ist als das Getragene. Im Original-Modus ohne Wirkung."},
     {"item_type", "Type digits, then Enter or Give the item.", "Ziffern tippen, dann Enter oder Gegenstand geben."},
     {"speed", "1 to 10, type digits and Enter for an exact value.",
      "1 bis 10, Ziffern und Enter für einen genauen Wert."},
@@ -286,6 +289,7 @@ const std::vector<Entry>& InternalMenu::entries() {
         v.push_back(ini_toggle("pickup_anim", "game", 1));
         v.push_back(ini_number("pickup_auto", "game", 0, {0, 2, 1}));
         v.push_back(ini_toggle("auto_track", "game", 1));
+        v.push_back(ini_toggle("compare_tooltip", "game", 1));
         // Cheats
         v.push_back(dev("god", "cheats", Kind::Toggle));
         v.push_back(dev("kill", "cheats", Kind::Toggle));

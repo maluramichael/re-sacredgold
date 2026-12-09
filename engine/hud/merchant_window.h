@@ -10,6 +10,7 @@
 
 #include "gfx/types.h"
 #include "gfx/viewport.h"
+#include "hud/hud_text.h"
 
 namespace sacred {
 class Ui;
@@ -58,6 +59,8 @@ class MerchantWindow {
 public:
     void set_images(const HudImages* img) { images_ = img; }
     void set_pictures(ItemPictures* p) { pictures_ = p; }
+    // Gegenstandsvergleich im Tooltip der Waren (hud_text.h, Karte 3346), vom Spiel in jedem Bild gesetzt.
+    void set_compare(const TipCompare& c) { compare_ = c; }
 
     // Ein Händler wurde angesprochen (portrait: Typ der Kreatur).
     void open(int merchant_type);
@@ -86,6 +89,7 @@ private:
 
     const HudImages* images_ = nullptr;
     ItemPictures* pictures_ = nullptr;
+    TipCompare compare_;
     bool open_ = false, announce_ = false;
     int page_ = 0;
     int merchant_type_ = 0;

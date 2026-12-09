@@ -44,6 +44,23 @@ uint32_t item_shown_price(const GameData& gd, const game::InventoryItem& it, int
 std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem& it, const game::HeroCharacter& hero,
                                   const uint32_t* price = nullptr);
 
+// Gegenstandsvergleich im Tooltip (Karte 3346, modernes Extra, rules/item_compare.h): Zeilen unter denen des
+// Tooltips, je Wert der Unterschied zum Gegenstand im Platz, in den er käme (besser grün, schlechter rot, gleich
+// grau). Die Wörter der Werte kommen aus global.res wie im Tooltip, nur die Überschrift ist eigener Text.
+enum class TipLanguage : uint8_t { English, German };
+struct TipCompare {
+    bool on = false;  // Einstellung compare_tooltip und nicht im Original-Modus (rules::compare_tooltip_active)
+    TipLanguage language = TipLanguage::English;
+};
+// Leer, wenn es nichts zu vergleichen gibt: Vergleich aus, Gegenstand schon getragen, nicht für den Helden (falsche
+// Klasse), Gegenstand ohne Platz (Tränke, Runen) oder der Platz ist frei.
+std::vector<TipLine> compare_lines(const GameData& gd, const game::InventoryItem& it, const game::HeroCharacter& hero,
+                                   const TipCompare& mode);
+// Der Tooltip des Gegenstands (item_tooltip) mit den Zeilen des Vergleichs darunter.
+std::vector<TipLine> item_tooltip_compared(const GameData& gd, const game::InventoryItem& it,
+                                           const game::HeroCharacter& hero, const TipCompare& mode,
+                                           const uint32_t* price = nullptr);
+
 // Werte des Statistikfensters (OpenSacred docs/re/character.md "The window"), alle aus engine/rules.
 struct StatsView {
     std::string name;

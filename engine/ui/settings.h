@@ -35,6 +35,8 @@
 //   waypoint_map = 0|1                Teleportersteine: Ziel auf der Weltkarte wählen statt in der Liste (Vorgabe 0:
 //   Liste
 //                                     wie im Original); im Original-Modus ohne Wirkung
+//   compare_tooltip = 1|0             Tooltip eines Gegenstands vergleicht mit dem Getragenen im selben Platz (besser
+//                                     grün, schlechter rot; Vorgabe 1); im Original-Modus ohne Wirkung
 //   menu_key     = F10                Taste des internen Menüs im Spiel (ui/internal_menu.h): Name wie in
 //                                     ui/key_names.h, erlaubt sind F1 bis F7, F10 bis F12, Insert, Delete, Home, End,
 //                                     Pause, ScrollLock, Backquote; Option -menukey geht vor
@@ -105,6 +107,9 @@ struct UiSettings {
     int autosave_minutes = 5;
     int autosave_slots = 3;
     bool autosave_wait_combat = true;
+    // Tooltip mit Vergleich zum Getragenen (hud/item_tip_compare.cpp); gilt nie im Original-Modus
+    // (rules::compare_tooltip_active)
+    bool compare_tooltip = true;
 
     DisplaySettings display() const {
         DisplaySettings d;
@@ -122,7 +127,8 @@ struct UiSettings {
                export_original_saves == o.export_original_saves && waypoint_map == o.waypoint_map &&
                menu_key == o.menu_key && modern_autosave == o.modern_autosave &&
                autosave_minutes == o.autosave_minutes && autosave_slots == o.autosave_slots &&
-               autosave_wait_combat == o.autosave_wait_combat && opt == o.opt;
+               autosave_wait_combat == o.autosave_wait_combat && compare_tooltip == o.compare_tooltip &&
+               opt == o.opt;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };
