@@ -112,6 +112,8 @@ public:
     bool turns_arrow(int shooter_level);
     // Unter der Wasserform (Zauber 4) nimmt keine Kreatur den Helden zum Ziel.
     bool unseen() const;
+    // Die Vampirin ist in der Nachtform (Klasse 7 oder Wirkung 22 von 1022); Nachtkünste gehen nur dann.
+    bool night_form() const;
     // Wutanfall des Zwergs (1082): Schadensfaktor 1 + p / 100 (1 - H / M), sonst 1.
     float berserk_factor() const;
     // Ruf des Todes des Dämons (Spruch 62): Schadensfaktor der Wirkung 46.
@@ -269,6 +271,8 @@ private:
     bool kick_roll(uint32_t id, double chance_level);
     // Lenkpfeil: nächstes Ziel nach einem Treffer, die nächste Kreatur beim getroffenen im Umkreis 316.
     uint32_t next_home(uint32_t struck, uint32_t current);
+    bool run_vampiress(double u, bool end);
+    ArtOrder may_make_vampiress(uint16_t id, const Creature* t) const;
     bool run_daemon(double u, bool end);
     ArtOrder may_make_daemon(uint16_t id, const Creature* t) const;
     bool cast_daemon();

@@ -275,19 +275,21 @@ Namen wie die Bilddateien der Tabellen.
 
 ### Andere Klassen
 
+Aufbau (#3708): jede Klasse hat ihre Datei `engine/game/arts_<klasse>.cpp` (gladiator, mage, dark_elf, wood_elf, dwarf, daemon, vampiress) mit ihrer Bewegungstabelle (`<klasse>_motion`) und Teilen von `HeroArts` (`run_<klasse>`, `cast_<klasse>`, `may_make_<klasse>`, `tick_<klasse>`); `arts_classes.cpp` verteilt und führt die Plätze und Anteile der Zauber (Quelle `arts.md` "The spells' cast"). Beim Ändern einer Kunst nur die Datei der Klasse anfassen. Quelle aller Angaben unten ist OpenSacred `arts.md` (dort an der Exe gelesen), hier nicht selbst nachgeprüft; Wirkungen sind einfach (Ringe, Funken, Flächen, Geschosse der Kunst).
+
 | Klasse | Belegt umgesetzt | Vermutet umgesetzt | Fehlt |
 |---|---|---|---|
 | Gladiator | 1057, 1058, 1059, 1060, 1003, 1013, 1012 (Ziel und Gegner im Umkreis der Reichweite, 0,65 der Bewegung), 1014 (Rückstoß mit Halten 3 + 0,35 L), 1015 (A und D 0,5 + 0,2 L), 1016 (Wirkung 18, Schlag je Sekunde) | 1010 (genähert: das Ziel steht still statt am Hals zu hängen, der Wurf ist eine Strecke vom Helden weg) | Schlachtrufe |
 | Kampfmagier | 1 (nach 2,8 s am Ziel), 2, 4 (Kreaturen nehmen den Helden nicht zum Ziel), 5, 7, 11, 16 (Zone 5 Zellen, Flucht als Rückstoß 700), 23, 25, 26, 29, 32, 34, 35 | 24, 27, 28, 30, 31 (Wirkungspaare), 33 (ohne Kette) | Verlangsamung im Frostring (Wirkung 15 der Kreaturen), Ketten des Blitzschlags, Entwaffnen der Windböe, Wirkungen 28 (Katarakt) |
 | Dunkelelf | 1042, 1043, 1044 (Seelen heilen 2 s nach dem Tod, das Vergehen der Leichen ist nicht nachgebildet), 1045, 1046 (nur die Frist, Kreaturen wirken noch keine Zauber), 1047 (A), 1048 (D und Regeneration als Faktor vermutet), 1049 bis 1053, 1065 bis 1068 | Faktor der Fallen ohne Fertigkeit 26 (Annahme), Wurfbahn der Kugel (fliegt nicht, 2/3 s Verzögerung) | Gift der Wirkung 1047 (Wirkung 6), Töne der Wirkungen |
 | Waldelfe | 1061 bis 1064 (im Nahbereich), 1004, 1007, 1008 (der Pfeil fliegt als Geschoss der Kunst, nur mit Bogen oder Armbrust in der Hand), 1005 (nur die Frist, es gibt keine gewöhnlichen Schüsse), 38, 39, 40, 41 | 36 (die Kreaturen stehen still, statt zu Tieren zu werden), 37, 42 | 3 und 1006 (brauchen Gefolge), Pfeile der Waffenkünste, Fächer des Multipfeils |
-| Vampirin | 1073 bis 1076; 1038 bis 1041 (Nachtkünste, hier auch am Tag, das Original lehnt sie dann ab, `0x51D840`) | | 1022 bis 1037, Nachtform |
+| Vampirin | 1073 bis 1076, 1022, 1023 (Nachtform nur als Wirkung 22, Klasse 6 oder 7 am Start, kein Modell- und Wertewechsel), 1024, 1025, 1028, 1029, 1030, 1031, 1032, 1033; Regel von Tag und Nacht: 1022, 1024, 1028 nur in der Tagesform, 1025, 1029, 1030 bis 1033 und 1038 bis 1041 nur in der Nachtform (`0x51D840`, `0x51327F`) | 1033 als Blutung auf bis zu drei Gegner ohne Schädel und ohne die Wirkungen 1, 2; 1028 und 1029 ohne die Linie bis zur Reichweite jenseits | 1026, 1027 (Wolf, Gefolge), 1034 (Erweckung), 1035 bis 1037 (nicht gelesen), Tageszeit der Uhr, Blutrausch, Nachtmodell |
 | Zwerg | 1078 bis 1080, 1082 (Wutanfall: Schaden mal 1 + p / 100 (1 - H / M), das Angriffstempo fehlt), 1083, 1084 (nur mit Zweihandwaffe), 1085 bis 1087 (nur mit Kanone im Platz 14, -cheat-arts legt eine an), 1089 (ohne Gefolge), 55 (Beute der Kills fehlt), 56, 57 | 58, 59; 1083: Flug als Rückstoß, ohne Umwerfen anderer; 1085: Brenndauer 2 + L vermutet; Mörser, Kanone ohne Flugbahn | Schusswaffen (Pistole, Muskete) bei 1078 bis 1080 |
 | Dämonin | 1092, 1091 (nur in der Gestalt 1094), 1094, 1097 bis 1100 (Widerstände und Wirkungen ohne Umwandlung des Schadens, Wirkung 53), 1101 bis 1103 (nur in der passenden Form), 60, 62, 64, 65, 66 | 63; 1102 ohne Feuerlinien am Ende, 1103 mit n = 1 + L / 5, 1101 und 1102 mit Brenndauer 2 + L, 66 ohne Verlangsamung, 62 mit Wert aus Toden und Zeit | 67 (Höllenfurcht senkt A und D der Kreaturen), Beute der Tode |
 
 Nicht am Bild geprüft: mit `-cheat-arts` auf Stufe 1 liegen fünf Kunstplätze über der Schiene für einen.
 
-Noch offen für alle: Zauberseite und Kombos, Runen lesen, Bonusstufen und Regenerationsboni (813, 814) aus Gegenständen, Künste der Kreaturen, Reiten. Eine neue Seraphim kennt hier auch Zauber 18 aus der Vorlage, im Original nur 1071 (OpenSacred `arts.md` "The heroes' starting arts").
+Noch offen für alle: Zauberseite und Kombos, Runen lesen, Bonusstufen und Regenerationsboni (813, 814) aus Gegenständen, Künste der Kreaturen, Reiten. Neue Helden beginnen nur mit den Künsten der Vorlage, deren Bit 0 frei ist (`HeroCharacter`, OpenSacred `arts.md` "The heroes' starting arts"): die Seraphim also nur mit 1071, nicht mehr mit Zauber 18. Die angenäherten Stellen der Seraphim (Klinge als Kreisbahn, Flughöhe, Stab 3809) sind nicht überarbeitet.
 
 ## Testskript
 
