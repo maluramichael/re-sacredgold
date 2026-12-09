@@ -24,7 +24,7 @@
 //   hero N             Linksklick auf Figur N der Heldenwahl (0 = links)
 //   click hud:NAME     Ziel der Spieloberfläche (engine/hud/hud.h Hud::target: hud:inventory, hud:cell:X:Y, hud:slot:N)
 //   key NAME           Taste drücken und loslassen: esc, enter, space, up, down, left, right, i, c, l, m, backspace,
-//                      delete (Eingabefelder)
+//                      delete (Eingabefelder), f10 (Cheat-Menü, hud/cheat_menu.h)
 //   skip               Film überspringen (wie esc)
 //   type TEXT          Text tippen (Eingabefelder; Rest der Zeile, Kommas werden zu Leerzeichen)
 //   say TEXT           Chatzeile senden (Mehrspieler, Rest der Zeile)

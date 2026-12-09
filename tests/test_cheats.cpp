@@ -212,6 +212,13 @@ SACRED_TEST_DATA(cheat_actions_session) {
           "unbekannter Typ: Meldung, keine Marke");
     check(!flow::apply_cheat(s, cheats, CheatCommand{CheatKind::Item, 0}).empty() && !s.cheated(),
           "Typ 0: keine Marke");
+    // Kreaturen (76 Goblinkrieger) und Tore (802) sind keine Gegenstände für den Rucksack.
+    const size_t before = hero.inventory().items().size();
+    const std::string goblin = flow::apply_cheat(s, cheats, CheatCommand{CheatKind::Item, 76});
+    const std::string gate = flow::apply_cheat(s, cheats, CheatCommand{CheatKind::Item, 802});
+    check(goblin.find("not an item") != std::string::npos && gate.find("not an item") != std::string::npos &&
+              hero.inventory().items().size() == before && !s.cheated(),
+          "Typ 76 und 802: kein Gegenstand, nichts im Rucksack, keine Marke");
     check(!flow::apply_cheat(s, cheats, CheatCommand{CheatKind::Gold, 0}).empty() && !s.cheated(),
           "Gold 0: keine Marke");
     check(!flow::apply_cheat(s, cheats, CheatCommand{CheatKind::KillInSight, 0}).empty() && !s.cheated(),

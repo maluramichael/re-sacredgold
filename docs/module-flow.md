@@ -110,7 +110,7 @@ KI ohne Gegner (`CreatureBrain`, übernommen aus `docs/re/ai.md`, vereinfacht): 
 
 ## Testskript
 
-`sacred.exe -script "..."` (Schreibweise im Kopf von `engine/flow/script.h`): `await ZUSTAND`, `click X Y`, `click campaign|underworld|options|extras|exit|start|back|resume|menu|quit`, `vclick X Y` (virtuelle 1024 x 768), `hero N`, `key esc|enter|space|up|down|left|right`, `skip`, `walk CX CY [E]`, `cell CX CY`, `cam CX CY`, `follow`, `zoom Z`, `shot DATEI`, `quit`; Zeiten `+ms:` nach dem vorigen Schritt oder `t=ms:` ab Beginn. Mit Skript läuft die Zeit in festen Schritten von 1/60 s und Eingaben von Hand zählen nicht (`-realtime` und `-script-input` heben das auf). Weitere Optionen: `-no-logos`, `-no-intro`, `-class N` (gleich ins Spiel), `-uw` (Unterwelt-Feldzug mit `-class`), `-look sacred`, `-mute`, `-zoom z`.
+`sacred.exe -script "..."` (Schreibweise im Kopf von `engine/flow/script.h`): `await ZUSTAND`, `click X Y`, `click campaign|underworld|options|extras|exit|start|back|resume|menu|quit`, `vclick X Y` (virtuelle 1024 x 768), `hero N`, `key esc|enter|space|up|down|left|right|i|c|l|m|backspace|delete|f10`, `skip`, `walk CX CY [E]`, `cell CX CY`, `cam CX CY`, `follow`, `zoom Z`, `shot DATEI`, `quit`; Zeiten `+ms:` nach dem vorigen Schritt oder `t=ms:` ab Beginn. Mit Skript läuft die Zeit in festen Schritten von 1/60 s und Eingaben von Hand zählen nicht (`-realtime` und `-script-input` heben das auf). Weitere Optionen: `-no-logos`, `-no-intro`, `-class N` (gleich ins Spiel), `-uw` (Unterwelt-Feldzug mit `-class`), `-look sacred`, `-mute`, `-zoom z`.
 
 Beispiel (Bilder unten):
 

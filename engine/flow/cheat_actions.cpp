@@ -9,6 +9,7 @@
 #include "game/session.h"
 #include "gamedata/gamedata.h"
 #include "rules/character.h"
+#include "rules/item_rules.h"
 
 namespace sacred::flow {
 namespace {
@@ -17,6 +18,16 @@ std::string fmt(const char* f, long long a = 0, long long b = 0) {
     char buf[200];
     std::snprintf(buf, sizeof(buf), f, a, b);
     return buf;
+}
+
+// Was ein Held tragen kann: dieselbe Auswahl wie beim Aufheben (Interaction::adopt_item); Kreaturen, Behälter, Tore und
+// Wegweiser (erstes Wort Bit 22) gehören nicht in den Rucksack.
+bool carried_type(const GameData& gd, uint32_t type) {
+    if (type == 0 || type >= gd.items.size()) return false;
+    const int c = gd.items[type].category();
+    const bool carried = (c >= rules::cat::Weapon && c <= 9) || c == rules::cat::Shield || c == 15 ||
+                         (c >= rules::cat::Book && c <= rules::cat::Upgrade) || c == rules::cat::Rune;
+    return carried && (gd.items[type].flags_word() & 0x400000u) == 0;
 }
 
 }  // namespace
@@ -82,8 +93,7 @@ std::string apply_cheat(game::GameSession& s, Cheats& c, const CheatCommand& cmd
         case CheatKind::Item: {
             const GameData& gd = s.data();
             const uint32_t type = uint32_t(std::max<int64_t>(0, std::min<int64_t>(cmd.value, 0x7FFFFFFFll)));
-            if (type == 0 || type >= gd.items.size() || gd.items[type].category() <= 0)
-                return fmt("Type %lld is not an item", cmd.value);
+            if (!carried_type(gd, type)) return fmt("Type %lld is not an item", cmd.value);
             if (hero.give_item(type) == 0) return fmt("Type %lld: backpack is full", cmd.value);
             out = fmt("Item %lld is in the backpack", cmd.value);
             break;

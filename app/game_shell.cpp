@@ -1069,10 +1069,12 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     const bool chat_used = running && net_->chat_input(in);
     // Cheat-Menü (#3747): F10 öffnet und schließt, solange es offen ist, gehören ihm die Tasten wie dem Chat.
     const bool k_f10 = keys_.edge(*window_, VK_F10);
-    if (running && cheats_.menu && !net_->in_session() && !(interact_ && interact_->window_open()) &&
+    // Weltkarte und Questbuch zeichnen über dem Menü: bei ihnen gibt es keines.
+    const bool covered = maps_.world_open() || book_.is_open();
+    if (running && cheats_.menu && !net_->in_session() && !covered && !(interact_ && interact_->window_open()) &&
         (sf_.key_f10 || (this->manual() && !chat_used && k_f10)))
         cheat_menu_.toggle();
-    if (!running || !cheats_.menu || net_->in_session()) cheat_menu_.close();
+    if (!running || !cheats_.menu || net_->in_session() || covered) cheat_menu_.close();
     const bool menu_typing = cheat_menu_.is_open();
     portal_view_.set_map_mode(stone_map_wanted());
     const bool chat_open = chat_used || net_->chat_open() || menu_typing;
