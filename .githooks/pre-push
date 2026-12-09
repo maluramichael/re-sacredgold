@@ -14,8 +14,27 @@ fi
 # trotzdem. Geprüft wird der Arbeitsbaum, in dem gepusht wird, also auch Uncommittetes.
 # Einschalten je Klon, mit dem absoluten Pfad des Hauptarbeitsbaums, damit auch Worktrees auf altem Stand die Hooks
 # haben:  git config core.hooksPath "<hauptbaum>/.githooks"
-# Vorlage: re-playbook/templates/.githooks/pre-push (ohne die Schritte für Fortschritt und Galerie).
+# Vorlage: re-playbook/templates/.githooks/pre-push (HANDBUCH.md Abschnitte 16 und 21, ohne ihr Ende: Autopilot unten).
 cd "$(git rev-parse --show-toplevel)" || exit 1
+# Fortschritt (Handbuch 16): Gibt es einen vollen Testlauf mit Spieldaten (.local/bin/test-results.json ohne übersprungene
+# Fälle), übernimmt tools/progress.py --record ihn nach progress/results.json und progress/verlauf.csv; danach werden
+# Chart, docs/progress.md und der README-Block neu geschrieben. Hat sich etwas geändert, hält der Hook den Push an.
+if [ -f tools/progress.py ] && grep -q -- '--record' tools/progress.py; then
+  uv run --no-project python -I tools/progress.py --record < /dev/null > /dev/null 2>&1 || uv run --no-project python -I tools/progress.py < /dev/null > /dev/null
+  files="README.md docs/progress.md docs/progress.svg progress/results.json progress/verlauf.csv"
+  # Inhalt vergleichen, nicht den Status: mit core.autocrlf=true meldet status frisch geschriebene LF-Dateien als
+  # geändert, auch wenn der Inhalt gleich ist.
+  if ! git diff --quiet -- $files; then
+    echo "pre-push: Fortschritt veraltet. tools/progress.py ist gelaufen, bitte committen und erneut pushen:" >&2
+    git status --short -- $files >&2
+    exit 1
+  fi
+fi
+# Galerie (Handbuch 21): Galerie im README passt zu docs/images/shots.txt, alle Bilder da. Die Bilder selbst erzeugt
+# tools/shots.ps1 (braucht Spieldaten), das gehört zum Ende jeder Welle, die etwas Sichtbares ändert.
+if [ -f tools/shots.ps1 ] && [ -f docs/images/shots.txt ]; then
+  pwsh -NoProfile -File tools/shots.ps1 -Check < /dev/null >&2 || { echo "pre-push: Galerie veraltet (pwsh -File tools/shots.ps1)" >&2; exit 1; }
+fi
 if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   # Git startet den Hook je Push-Adresse neu: ein sauberer, schon geprüfter Baum wird nicht noch einmal geprüft.
   tree=""
