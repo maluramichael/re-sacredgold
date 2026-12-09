@@ -25,9 +25,12 @@
 namespace sacred::flow {
 namespace {
 
-constexpr int kHz = 60;          // Bilder je Sekunde Ablaufzeit (flow::frame_dt mit festem Schritt)
-constexpr int kReadWindow = 60;  // so lange steht ein Fenster, bevor er antwortet (er liest es)
-constexpr int kLookAhead = 10;   // so viele Zellen des Wegs voraus klickt er höchstens
+constexpr int kHz = 60;           // Bilder je Sekunde Ablaufzeit (flow::frame_dt mit festem Schritt)
+constexpr int kReadWindow = 60;   // so lange steht ein Fenster, bevor er antwortet (er liest es)
+constexpr int kLookAhead = 10;    // so viele Zellen des Wegs voraus klickt er höchstens
+constexpr int kHealBelow = 50;    // unter so viel Prozent Leben trinkt er einen Heiltrank
+constexpr int kPotionReach = 12;  // so weit läuft er für einen Heiltrank, für anderes Lohnendes nur kLootReach
+constexpr int kLootReach = 7;
 
 struct Verb {
     const char* name;
@@ -116,6 +119,16 @@ uint32_t healing_potion(const game::HeroInventory& inv) {
     return 0;
 }
 
+// Heiltränke im Rucksack, für den Bericht einer Hilfe.
+int healing_potions(const game::HeroInventory& inv) {
+    int n = 0;
+    for (const auto& kv : inv.items())
+        if (kv.second.category == rules::cat::Potion && rules::belt_kind(kv.second.type) == 1 &&
+            rules::healing_potion_size(kv.second.type) >= 0 && inv.place_of(kv.first) == game::ItemPlace::Backpack)
+            ++n;
+    return n;
+}
+
 // Wert eines Gegenstands zum Vergleichen mit dem, was er trägt: Schaden, Angriff, Verteidigung und Widerstände.
 int item_power(const ItemValues& v) {
     int p = v.attack + v.defense;
@@ -145,6 +158,18 @@ bool is_upgrade(const game::HeroCharacter& hero, const game::InventoryItem& it) 
     }
     if (slot == rules::kLeftHand && c != cat::Shield) return false;
     return item_power(it.values) > (now ? item_power(now->values) : 0);
+}
+
+// Ein Heiltrank am Boden.
+bool is_healing_item(const interact::LootItem& item) {
+    return item.category == rules::cat::Potion && rules::belt_kind(item.type) == 1 &&
+           rules::healing_potion_size(item.type) >= 0;
+}
+
+// Beute, die sich lohnt: Gold, Runen oder Besseres, als er trägt.
+bool worth_taking(game::GameSession& s, const interact::LootItem& item) {
+    if (item.gold > 0 || item.category == rules::cat::Rune) return true;
+    return is_upgrade(s.character(), game::make_inventory_item(s.data(), item.type, &item.values));
 }
 
 uint32_t fnv(const std::string& s) {
@@ -1166,7 +1191,7 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     }
     if (session->combat().hero_dead()) return in_world;  // liegt und steht von selbst wieder auf
     const game::HeroCharacter& hero = session->character();
-    if (in_world && hero.health() * 100 < hero.max_health() * 40 && healing_potion(hero.inventory())) {
+    if (in_world && hero.health() * 100 < hero.max_health() * kHealBelow && healing_potion(hero.inventory())) {
         ++potions_;
         say(format("Heiltrank bei Leben %d von %d", hero.health(), hero.max_health()));
         key("space");
@@ -1265,21 +1290,16 @@ bool Autopilot::scavenge(AutopilotView& v) {
         scav_target_ = 0;
     }
     uint32_t target = 0;
-    int best = 7;
+    int best = kPotionReach;
     for (const interact::GroundItem& g : in->ground_items()) {
         if (g.scripted || g.quest || scav_tries_[g.object] >= 3) continue;
         const game::WorldObject* o = object_by_id(*session, g.object);
         if (!o || o->floor != h.floor) continue;
         const int d = cells(o->cx, o->cy, h.cell_x(), h.cell_y());
         if (d >= best) continue;
-        bool worth = g.item.gold > 0 || g.item.category == rules::cat::Rune ||
-                     (g.item.category == rules::cat::Potion && rules::belt_kind(g.item.type) == 1 &&
-                      rules::healing_potion_size(g.item.type) >= 0);
-        if (!worth) {
-            const game::InventoryItem it = game::make_inventory_item(session->data(), g.item.type, &g.item.values);
-            worth = is_upgrade(session->character(), it);
-        }
-        if (worth) best = d, target = g.object;
+        const bool potion = is_healing_item(g.item);
+        if (!potion && d >= kLootReach) continue;
+        if (potion || worth_taking(*session, g.item)) best = d, target = g.object;
     }
     if (!target) return false;
     ++scav_tries_[target];
@@ -1347,7 +1367,8 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
         session->combat().set_hero_protected(protect_);
         if (const int n = session->combat().take_hero_saves()) {
             helps_ += n;
-            say(format("Hilfe: Unverwundbarkeit hat den Tod verhindert (%d)", helps_));
+            say(format("Hilfe: Unverwundbarkeit hat den Tod verhindert (%d), Heiltränke im Rucksack: %d", helps_,
+                       session->has_character() ? healing_potions(session->character().inventory()) : 0));
         }
         const bool dead = session->combat().hero_dead();
         if (dead && !dead_seen_) {
