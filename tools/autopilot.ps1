@@ -49,7 +49,8 @@ if ($Explore -and $Class -eq 1) {
 	$all = Join-Path $Out "routes"
 	New-Item -ItemType Directory -Force $all | Out-Null
 	Remove-Item (Join-Path $all "*.route")
-	Copy-Item (Join-Path $routes "*.route"), (Join-Path $routes "erkundung/*.route") $all
+	Copy-Item (Join-Path $routes "*.route") $all
+	if (Test-Path (Join-Path $routes "erkundung")) { Copy-Item (Join-Path $routes "erkundung/*.route") $all -ErrorAction SilentlyContinue }
 	$routes = $all
 }
 $a = @("-autopilot", "-data", "`"$game`"", "-routes", "`"$routes`"", "-autopilot-out", "`"$Out`"")
