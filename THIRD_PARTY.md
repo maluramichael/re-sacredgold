@@ -1,0 +1,21 @@
+# Third-party code
+
+The engine itself is original code (see `LICENSE` and `NOTICE`). The following third-party source is embedded.
+
+## Lua 5.4.9
+
+| | |
+|---|---|
+| Used for | Lua scripts of mods (`engine/lua_host`, `engine/mods/mod_scripts`, [docs/module-mods.md](docs/module-mods.md)) |
+| Version | 5.4.9 (the last release of Lua 5.4, no further 5.4 releases are planned) |
+| Source | `https://www.lua.org/ftp/lua-5.4.9.tar.gz`, official source tarball from lua.org |
+| SHA-256 | `2335b6c582a52654f94612bf10d2f4672805d05329aa6568b1d8cd9e5c6fb8e6`, equal to the checksum published at `https://www.lua.org/ftp/` (checked when it was embedded) |
+| License | MIT, Copyright (C) 1994-2026 Lua.org, PUC-Rio. Full text in `third_party/lua/LICENSE` and at the end of `third_party/lua/lua.h` |
+| Location | `third_party/lua/` |
+
+The Lua sources are byte-identical to the tarball's `src/` directory. Nothing in them is edited. What differs from a stock build:
+
+- **Files left out:** `lua.c`, `luac.c` (programs), `linit.c` (the host opens its own set of libraries), `liolib.c`, `loslib.c`, `loadlib.c`, `ldblib.c`, `lua.hpp`. The `io`, `os`, `package` and `debug` libraries are not even linked, so a mod cannot reach them.
+- **Configuration without editing:** `third_party/lua/re_lua_user.h`, included through `LUA_USER_H`, fixes two sources of randomness (the string hash seed in `lstate.c` and the pivot of `table.sort` in `ltablib.c`) so that a mod behaves the same on every run.
+- **Warnings:** the project builds with `/W4 /WX`. Lua is compiled without warnings (`/w`, in `third_party/lua/CMakeLists.txt`) and only Lua: with `/W4` the stock 5.4.9 sources report C4244, C4701, C4310 and C4702 (unreachable code, which `/WX` of a newer MSVC turns into an error). The engine's own code, including the host in `engine/lua_host`, stays at `/W4 /WX`. `third_party/` is outside the folders that `tools/check.ps1` formats and lints.
+- **Build:** pure C, built by the same CMake project as the engine with the toolset `v141_xp` (static runtime, 32 bit). It adds no imports to `sacred.exe` beyond the C runtime that is linked statically.
