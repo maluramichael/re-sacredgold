@@ -4,10 +4,13 @@
 // Gewicht je Typ = Zahl seiner Datensätze in allen FunkCode/StartCode/QuestCode-Dateien. Als ausgeführt zählen
 // Typen, die der Interpreter selbst erledigt (Ablauf, Variablen, Aufrufe, Tabellen), Typen, die auch das Original
 // nie ausführt (Questvorlagen, Typen ohne Fall in der Sprungtabelle), und Welt- und Questtypen nur dann, wenn der
-// Skript-Host sie in einer Seraphim-Sitzung (Start, dann alle Funktionen einmal) mit Wirkung umgesetzt hat
-// (HostStats::handled_ops).
+// Skript-Host sie in zwei Seraphim-Sitzungen (Grundspiel und Add-on) mit Wirkung umgesetzt hat
+// (HostStats::handled_ops): Start, jede Funktion einmal, jede Quest eingerichtet und betreten, jede Funktion noch
+// einmal, dazu der Stand "20 Kopfgelder" und die Ströme von DQStartRegion<n>, die der Interpreter wie das Original
+// ablehnt.
 #include <algorithm>
 #include <cstdio>
+#include <set>
 #include <string>
 
 #include "assets/vfs.h"
@@ -38,28 +41,66 @@ SACRED_TEST_DATA(progress_script_host) {
     }
 
     Vfs vfs(game_dir, "");
-    game::SessionConfig cfg;
-    cfg.hero.hero_class = 1;
-    game::GameSession session(vfs, cfg);
-    // Paket interact: Auslöser, Dialogtabellen und Meldungen des Startskripts zählen mit, wenn sie Wirkung haben.
-    interact::Interaction interaction(session);
-    while (!session.load_step()) {
-    }
-    // Beim Start läuft nur ein kleiner Teil der Typen. Danach jede Funktion des Baums einmal, mit den echten Operanden:
-    // ein Typ zählt, wenn er dabei mindestens einmal Wirkung hatte (und nebenbei darf nichts abstürzen).
-    // FillChest wirkt nur, während ein Behälter geöffnet wird (seine Funktion hat sonst kein Objekt): erst eine Truhe
-    // auf dem normalen Weg öffnen, vor dem Durchlauf, der Funktionen als erledigt zurücklassen kann.
-    for (const game::WorldObject& o : session.population().objects()) {
-        if (o.gone || o.contents.find("ill") == std::string::npos) continue;
-        interaction.use_now(o.id);
-        if (session.host().stats().handled_ops.count(78)) break;
-    }
-    const int functions = int(session.tree().vectoren().functions.size());
-    for (int i = 1; i < functions; ++i) {
+    // Ein Durchlauf einer Sitzung (Grundspiel oder Add-on, je mit dem Baum der Seraphim). Er liefert die Typen, die der
+    // Host mit Wirkung umgesetzt hat. Zwei Sitzungen, weil SetFocus nur in den Bäumen des Add-ons, der Gladiatorin und
+    // der gemeinsamen Bäume vorkommt, nicht im Grundbaum der Seraphim.
+    const auto walk = [&](bool underworld) {
+        game::SessionConfig cfg;
+        cfg.hero.hero_class = 1;
+        cfg.hero.underworld = underworld;
+        game::GameSession session(vfs, cfg);
+        // Paket interact: Auslöser, Dialogtabellen und Meldungen des Startskripts zählen mit, wenn sie Wirkung haben.
+        interact::Interaction interaction(session);
+        while (!session.load_step()) {
+        }
+        // Beim Start läuft nur ein kleiner Teil der Typen. Danach jede Funktion des Baums einmal, mit den echten
+        // Operanden: ein Typ zählt, wenn er dabei mindestens einmal Wirkung hatte (und nebenbei darf nichts abstürzen).
+        // FillChest wirkt nur, während ein Behälter geöffnet wird (seine Funktion hat sonst kein Objekt): erst eine
+        // Truhe auf dem normalen Weg öffnen, vor dem Durchlauf, der Funktionen als erledigt zurücklassen kann.
+        for (const game::WorldObject& o : session.population().objects()) {
+            if (o.gone || o.contents.find("ill") == std::string::npos) continue;
+            interaction.use_now(o.id);
+            if (session.host().stats().handled_ops.count(78)) break;
+        }
+        const script::Vectoren& vec = session.tree().vectoren();
+        const int functions = int(vec.functions.size());
+        const auto run_all = [&] {
+            for (int i = 1; i < functions; ++i) {
+                session.host().begin(game::Origin::Script, 40, 40);
+                session.interpreter().run_function(i);
+            }
+        };
+        run_all();
+        // Zweiter Durchlauf wie ein Spiel, das alle Quests aufgenommen hat: jede Quest eingerichtet und betreten (ihre
+        // Figuren und Objekte stehen), dann jede Funktion noch einmal. Ohne das lehnt der Interpreter alle Funktionen
+        // der Quests ab (sie sind nicht eingerichtet), und kein Befehl findet seine Kreatur oder sein Objekt.
+        for (size_t q = 1; q < vec.quests.size(); ++q) session.interpreter().set_up_quest(int32_t(vec.quests[q].id));
+        for (size_t q = 1; q < vec.quests.size(); ++q) {
+            session.host().begin(game::Origin::Script, 40, 40);
+            session.interpreter().trigger_quest(int32_t(vec.quests[q].id));
+        }
+        run_all();
+        // Kopfgeldbelohnung: der Knopf zählt Kopfgeld5 hoch und gibt bei 21 (und noch nicht gesetztem Questbit 7)
+        // Attribut- und Fertigkeitspunkte. Der Stand "20 Kopfgelder erledigt" bringt ihn dorthin.
+        session.interpreter().set_var("Kopfgeld5", 20);
         session.host().begin(game::Origin::Script, 40, 40);
-        session.interpreter().run_function(i);
-    }
-    const game::HostStats& hs = session.host().stats();
+        session.interpreter().run_function("btn_Kopfgeldbelohnung");
+        // DQStartRegion<n> (CheckForQuestPool) lehnt das Original schon am Namen ab (0x46BB72), der Interpreter auch.
+        // Hier läuft ihr Strom trotzdem, damit der Befehl seine (leere) Vorlagenliste durchsucht.
+        for (int i = 1; i < functions; ++i) {
+            if (vec.functions[size_t(i)].name.compare(0, 13, "DQStartRegion") != 0) continue;
+            session.host().begin(game::Origin::Script, 40, 40);
+            script::CallContext ctx;
+            ctx.function = i;
+            session.interpreter().run_stream(session.tree().function_code(i), ctx);
+        }
+        std::set<uint16_t> ops;
+        for (const auto& e : session.host().stats().handled_ops) ops.insert(e.first);
+        return ops;
+    };
+    std::set<uint16_t> handled = walk(false);
+    const std::set<uint16_t> addon = walk(true);
+    handled.insert(addon.begin(), addon.end());
 
     uint64_t done = 0;
     int types_done = 0, types_used = 0;
@@ -79,7 +120,7 @@ SACRED_TEST_DATA(progress_script_host) {
                 break;
             case script::Handling::Quest:
             case script::Handling::Host:
-                ok = hs.handled_ops.count(uint16_t(op)) > 0;
+                ok = handled.count(uint16_t(op)) > 0;
                 break;
         }
         if (!ok)
