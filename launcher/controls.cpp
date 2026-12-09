@@ -108,6 +108,24 @@ const std::vector<IniControl>& ini_controls() {
         INI("pickup_anim", Check, IDC_PICKUP_ANIM),
         INI("auto_track", Check, IDC_AUTO_TRACK),
         INI("waypoint_map", Check, IDC_WAYPOINT_MAP),
+        // Taste des internen Menüs im Spiel (ui/key_names.h menu_key_allowed)
+        choices(INI("menu_key", Choice, IDC_MENU_KEY), {{"F10", L"F10"},
+                                                        {"F1", L"F1"},
+                                                        {"F2", L"F2"},
+                                                        {"F3", L"F3"},
+                                                        {"F4", L"F4"},
+                                                        {"F5", L"F5"},
+                                                        {"F6", L"F6"},
+                                                        {"F7", L"F7"},
+                                                        {"F11", L"F11"},
+                                                        {"F12", L"F12"},
+                                                        {"Insert", L"Insert"},
+                                                        {"Delete", L"Delete"},
+                                                        {"Home", L"Home"},
+                                                        {"End", L"End"},
+                                                        {"Pause", L"Pause"},
+                                                        {"ScrollLock", L"Scroll Lock"},
+                                                        {"Backquote", L"` (left of 1)"}}),
     };
     return list;
 }

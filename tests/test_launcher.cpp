@@ -494,6 +494,7 @@ SACRED_TEST(launcher_window_roundtrip) {
     other.net_port = 4000;
     other.export_original_saves = false;
     other.waypoint_map = true;
+    other.menu_key = 0x7A;  // F11
     other.opt.detail_level = 0;
     other.opt.map_alpha = 5;
     other.opt.sfx_volume = 7;

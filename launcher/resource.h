@@ -59,6 +59,7 @@
 #define IDC_AUTO_TRACK 1125
 #define IDC_EXPORT_ORIGINAL_SAVES 1126
 #define IDC_WAYPOINT_MAP 1127
+#define IDC_MENU_KEY 1128
 
 // Entwickler-Schalter (launcher.ini und Kommandozeile)
 #define IDC_DEV_CLASS 1200

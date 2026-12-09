@@ -29,6 +29,9 @@
 //   waypoint_map = 0|1                Teleportersteine: Ziel auf der Weltkarte wählen statt in der Liste (Vorgabe 0:
 //   Liste
 //                                     wie im Original); im Original-Modus ohne Wirkung
+//   menu_key     = F10                Taste des internen Menüs im Spiel (ui/internal_menu.h): Name wie in
+//                                     ui/key_names.h, erlaubt sind F1 bis F7, F10 bis F12, Insert, Delete, Home, End,
+//                                     Pause, ScrollLock, Backquote; Option -menukey geht vor
 #include <string>
 
 #include "gfx/types.h"
@@ -87,7 +90,8 @@ struct UiSettings {
     int net_port = 26180;
     bool export_original_saves = true;
     bool waypoint_map =
-        false;  // Teleportersteine: Ziel auf der Weltkarte wählen statt in der Liste (nie im Original-Modus)
+        false;            // Teleportersteine: Ziel auf der Weltkarte wählen statt in der Liste (nie im Original-Modus)
+    int menu_key = 0x79;  // Taste des internen Menüs, Windows-Tastencode (VK_F10)
 
     DisplaySettings display() const {
         DisplaySettings d;
@@ -102,7 +106,8 @@ struct UiSettings {
                ui_integer == o.ui_integer && music_volume == o.music_volume && skip_intro == o.skip_intro &&
                original_mode == o.original_mode && renderer == o.renderer && master_server == o.master_server &&
                player_name == o.player_name && net_port == o.net_port &&
-               export_original_saves == o.export_original_saves && waypoint_map == o.waypoint_map && opt == o.opt;
+               export_original_saves == o.export_original_saves && waypoint_map == o.waypoint_map &&
+               menu_key == o.menu_key && opt == o.opt;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };

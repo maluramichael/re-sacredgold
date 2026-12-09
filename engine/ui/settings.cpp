@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/file.h"
+#include "ui/key_names.h"
 
 namespace sacred {
 namespace {
@@ -94,6 +95,7 @@ std::string format_settings(const UiSettings& s) {
         s.skip_intro ? 1 : 0, s.original_mode ? 1 : 0, s.renderer.c_str(), s.master_server.c_str(),
         s.player_name.c_str(), s.net_port, s.export_original_saves ? 1 : 0, s.waypoint_map ? 1 : 0);
     std::string out = buf;
+    out += "menu_key = " + key_name(s.menu_key) + "\n";
     for (const OptKey& k : kOptKeys) out += std::string(k.name) + " = " + std::to_string(s.opt.*k.field) + "\n";
     return out;
 }
@@ -162,6 +164,9 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
             if (parse_int(value, &n) && (n == 0 || n == 1)) s.waypoint_map = n != 0;
         } else if (key == "export_original_saves") {
             if (parse_int(value, &n) && (n == 0 || n == 1)) s.export_original_saves = n != 0;
+        } else if (key == "menu_key") {
+            const int vk = key_code(value);
+            if (menu_key_allowed(vk)) s.menu_key = vk;
         } else {
             for (const OptKey& k : kOptKeys)
                 if (key == k.name && parse_int(value, &n) && n >= k.lo && n <= k.hi) s.opt.*k.field = n;
