@@ -525,11 +525,13 @@ void Autopilot::dump(AutopilotView& v) {
                h.walk_x, h.walk_y, h.target_x, h.target_y, h.target_floor, h.way.size()));
     if (s->has_combat()) {
         const game::HeroFight& hf = s->combat().hero();
-        say(format(
-            "  Kampf: Phase %d, Ziel %u, Gang %d, Angreifer %u; Inventar %s (selbst geöffnet: %s), Kunst läuft: %s, "
-            "Klicks auf einen Gegner ohne Treffer: %d",
-            int(hf.phase), hf.target, int(h.gait), attacker(*s, 3), v.inventory_open() ? "offen" : "zu",
-            tidy_open_ ? "ja" : "nein", s->combat().arts().busy() ? "ja" : "nein", aim_misses_));
+        say(
+            format("  Kampf: Phase %d, Ziel %u, Gang %d, Angreifer %u; Inventar %s (selbst geöffnet: %s), Kunst läuft: "
+                   "%s (%u), "
+                   "Klicks auf einen Gegner ohne Treffer: %d",
+                   int(hf.phase), hf.target, int(h.gait), attacker(*s, 3), v.inventory_open() ? "offen" : "zu",
+                   tidy_open_ ? "ja" : "nein", s->combat().arts().busy() ? "ja" : "nein",
+                   unsigned(s->combat().arts().current()), aim_misses_));
         for (const std::string& c : clicks_) say("  letzter Klick: " + c);
         say(format(
             "  Schlag: seit %.2f s von %.2f s, Tempo %.2f, Waffenart %d, Treffer %d, Schläge übrig %d, gehalten %d",
@@ -1270,7 +1272,9 @@ bool Autopilot::use_art(AutopilotView& v, uint32_t enemy) {
     for (int k = 0; k < n; ++k) {
         const int i = (hero.art_bar().selected + k) % n;
         const int id = hero.art_bar().ids[i];
-        if (!id || game::art_style(id) == game::ArtStyle::None || !arts.ready(uint16_t(id))) continue;
+        // Die Wandlung der Vampirin (1022 in die Nacht-, 1023 in die Tagesform) greift niemanden an.
+        if (!id || id == 1022 || id == 1023 || game::art_style(id) == game::ArtStyle::None || !arts.ready(uint16_t(id)))
+            continue;
         const auto rest = art_rest_.find(id);
         if (rest != art_rest_.end() && frames_ < rest->second) continue;
         if (hero.art_bar().selected != i) {
