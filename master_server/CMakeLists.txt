@@ -22,8 +22,9 @@ add_executable(re-sacredgold-master
   ${SACRED_NET_DIR}/net/master.cpp
   ${SACRED_NET_DIR}/net/protocol.cpp
   ${SACRED_NET_DIR}/net/udp_socket.cpp
-  ${SACRED_NET_DIR}/net/wire.cpp)
-target_include_directories(re-sacredgold-master PRIVATE ${SACRED_NET_DIR})
+  ${SACRED_NET_DIR}/net/wire.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/../common/src/lobby_server.cpp)
+target_include_directories(re-sacredgold-master PRIVATE ${SACRED_NET_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../common/include)
 
 if(WIN32)
   # ws2_32: Winsock 2, auf jedem XP vorhanden.

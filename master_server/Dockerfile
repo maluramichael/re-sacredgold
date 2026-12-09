@@ -1,5 +1,5 @@
 # re-sacredgold-master als Container (docs/module-net.md "Als Container"). Baukontext ist die Wurzel des Repos
-# (Dockerfile im Repo, Dienst und Grenzen in der compose.yaml des Game-Master-Servers), gebraucht werden nur master_server/ und engine/net/.
+# (Dockerfile im Repo, Dienst und Grenzen in der compose.yaml des Game-Master-Servers), gebraucht werden nur master_server/, engine/net/ und common/ (Lobby-Kern).
 #
 # Laufstufe: das gemeinsame Basisimage der Spiel-Master (Projekt game-master-server, Vertrag im Playbook, Abschnitt 40):
 # game-master-base:1 ist FROM scratch mit Benutzer 65534. Der ARG heißt genau BASE. Bauen und Starten macht der Server
@@ -12,6 +12,7 @@ FROM alpine:3.21 AS build
 RUN apk add --no-cache g++ make
 WORKDIR /src
 COPY engine/net engine/net
+COPY common common
 COPY master_server master_server
 RUN make -C master_server CXXFLAGS="-Os -ffunction-sections -fdata-sections" LDFLAGS="-static -Wl,--gc-sections -s" \
  && ./master_server/re-sacredgold-master -help > /dev/null
