@@ -250,7 +250,7 @@ Umgesetzt in `engine/script/interpreter.cpp` nach OpenSacred "Control flow" (Wal
 - **Funktion ausführen** (`run_function`): nicht für Index 0, negativ oder außerhalb; nicht für erledigte; für eine Funktion mit Quest nur, wenn die Quest eingerichtet ist (Flag 1); nie für die Funktionen der dynamischen Quests (`InitRg...Pools`, `InitRg...(DQ_Quest)`, `DQTrgRegion...`, `DQStartRegion...`). Antwort: lief bis zum Ende [OS].
 - **IF (58)**: Bedingung wahr, der nächste Datensatz läuft. Falsch: nach Längen weiter bis zum ersten ELSEIF (66), dessen Bedingung gilt, oder bis zum ersten ELSE (59); innere IF zählen nicht. Typ 0, Typ über 140 oder das Ende vorher: "IF mit offenem Ende", die Funktion endet [OS].
 - **ELSEIF im Fluss**: weiter bis zum nächsten ELSE und hinter den einen Datensatz danach; ohne ELSE Ende [OS]. **ELSE im Fluss** überspringt genau einen Datensatz [OS].
-- **Bedingungen** (`0x4987B0`): alle Tags eines IF/ELSEIF müssen gelten. 48 Variable gleich Zahl (Name mit `LOC_RG` in einer anderen Tabelle: an den Host), 49 Bit gesetzt, 4A Bit gelöscht, 6D größer, 6E kleiner, fehlende Variable immer falsch; A0 Einzelspieler, 91 Netzspiel; der Ausdruck nach negativem i32 ersetzt die Zahl durch den Wert der Variable, deren Name er nach `+Var()`-Ersetzung nennt [OS]. Alle anderen Tags (7D, 52, 8F, 47, 40, 3A, 7A, 93, 95-9A, 9C, 78) gehen an `ScriptHost::test_condition`.
+- **Bedingungen** (`0x4987B0`): alle Tags eines IF/ELSEIF müssen gelten. 48 Variable gleich Zahl (Name mit `LOC_RG` in einer anderen Tabelle: an den Host), 49 Bit gesetzt, 4A Bit gelöscht, 6D größer, 6E kleiner, fehlende Variable immer falsch; A0 Einzelspieler, 91 Netzspiel; der Ausdruck nach negativem i32 ersetzt die Zahl durch den Wert der Variable, deren Name er nach `+Var()`-Ersetzung nennt [OS]. Alle anderen Tags (7D, 52, 8F, 47, 40, 3A, 7A, 93, 95-9A, 9B, 9C, 78) gehen an `ScriptHost::test_condition`; 9B und 9C (Questbit des Helden gesetzt oder nicht) beantwortet der Host selbst, siehe "Questauswahl, Händler, Questbits und Waffenpools".
 - **Blöcke 41/42**: 41 schaltet Überspringen ein, außer das Questbit 1 << (Wähler - 1) der Kreatur gilt (`ScriptHost::block_selected`); 42 schaltet es aus [OS].
 - **Wächter**: GroupIsDead (24) beendet die Funktion, solange ein Mitglied lebt; ExitDlg (43) und Typ 0 beenden sie; DelDlg (44) nimmt der Kreatur den Dialog und beendet sie; DeleteFunktionBlock (14) markiert benannte Funktionen (01) oder mit 0B die laufende als erledigt und beendet, ohne solchen Operanden antwortet er 2; ToBegin (111) antwortet 3 [OS].
 - **Quests**: Flags 1 eingerichtet, 4 betreten, 2 beendet, 8 während des Einrichtens. SetUpQuest (21) einmalig: Flags 1 und 8, OnSetUp, Trigger (Antwort ohne Bedeutung), Flag 8 weg. TriggerQuest (20) braucht Flag 1, führt den Trigger aus und betritt die Quest, wenn er durchläuft (Logbuch, Flag 4, OnEnter), außer sie ist schon betreten. ExitQuest (15) und LoseQuest (54) brauchen Flag 4 ohne 2, führen OnExit oder OnLose aus und setzen 2; ihre Operanden nennen Quests per Nummer oder Namen, ohne Treffer gilt die Quest der laufenden Funktion. UnTriggerQuest (77) nimmt Flag 4 und den Logeintrag zurück [OS]. Abschnittsfunktionen werden wie im Lader `0x465690` nach Namen gesucht [OS].
@@ -381,7 +381,7 @@ Karte 3705. "Exe" heißt selbst an der GOG-Exe 2.28 gelesen (capstone), [OS] hei
 - Aufheben (`0x4AAAE0`): zuerst bekommt jeder Eintrag von `SetOnCollect`, dessen Typ eine Kreatur ist, den Gegenstand aus ihrem `SetDrop` (`0x4AAB2D` bis `0x4AABC1`); dann zählt der Eintrag des Gegenstandstyps herunter.
 - `GiveStat` (`0x4B0790`): letztes `0B`, größer 0: so oft `0x580E90(7)`, ein freier Attributpunkt (`+0x23`) des Helden.
 - `GiveSkill` (`0x4B0970`): letztes `0B`, größer 0: zum Wort `+0x3EA` des Helden (freie Fertigkeitspunkte).
-- `AddHandel` (`0x48E4D0`): liest den Namen, sucht die Kreatur und schreibt nichts. Ohne Wirkung, wird darum nicht als umgesetzt gezählt.
+- `AddHandel` (`0x48E4D0`): liest den Namen, sucht die Kreatur und schreibt nichts. Die Engine tut dasselbe (siehe "Questauswahl, Händler, Questbits und Waffenpools") und zählt den Befehl als umgesetzt, wenn der Name auf den Helden oder eine Kreatur trifft.
 
 ### Übernommen [OS]
 
@@ -409,8 +409,8 @@ Karte 3705. "Exe" heißt selbst an der GOG-Exe 2.28 gelesen (capstone), [OS] hei
 
 ### Offen
 
-- `Waffenpool` (114): alle 906 Datensätze stehen im Startskript [D], danach ersetzt `bin\wea.bin` jeden Pool (`0x470B20` [OS]). Die Engine liest `wea.bin`; der Datensatz hat keine beobachtbare Wirkung und wird nicht gezählt.
-- `GiveStat`, `GiveSkill`: der einzige Datensatz je Baum steht hinter einer Bedingung der Kopfgeldbelohnung, `progress_script` erreicht ihn nicht (Test `script_items`).
+- `Waffenpool` (114): alle 906 Datensätze stehen im Startskript [D], danach ersetzt `bin\wea.bin` jeden Pool (`0x470B20` [OS]). Seit #3705 führt der Host die Pools mit (siehe "Questauswahl, Händler, Questbits und Waffenpools").
+- `GiveStat`, `GiveSkill`: der einzige Datensatz je Baum steht in der Kopfgeldbelohnung hinter der Bedingung `9C:7`; seit #3705 gilt sie (Questbits des Helden), der Fortschrittslauf erreicht sie mit dem Stand "20 Kopfgelder erledigt" (Test `script_quest_bits`).
 - Die Funktion `VERSTECK` legt ihren Fund mit `CreateObj` ohne Typ (Zufallsgegenstand, `0x4863D4` [OS]); das kann `CreateObj` noch nicht, ein Versteck gibt also nichts her.
 - Zeiger, Mouseover-Text und Blinken der Klickflächen (die Kartenzeichen zeichnen die Karten, `module-hud.md` "Karten").
 - `Gewinn`: Setteil nach Questzähler, Abfall der Erfahrung hoher Helden (`0x57E050`), Rune nach Nebenquests.
@@ -458,7 +458,7 @@ Aus OpenSacred `docs/re/netscript.md` ("The anim mode and the creatures' queues"
 - `PlayAnim` 255 (Vilya tragen) und das Festhalten von Shaddars Clip 163.
 - `PlaySound` mit Tag `16` (Name aus dem Interpreter, 11 Datensätze) und `JINGLE_WATER`.
 - Nicht gehört und nicht im Fenster gesehen: Zeilen, Balken, Kamera, Clips.
-- `progress_script_host` führt nur den Baum der Seraphim aus; dort hat kein `SetFocus`, `Wait` oder `ActObj` ein vorhandenes Ziel, die drei Typen stehen darum weiter als fehlend in der Liste.
+- `progress_script_host` (`tests/test_progress.cpp`) läuft in zwei Sitzungen (Grundspiel und Add-on, je mit dem Baum der Seraphim). Je Sitzung: Start, jede Funktion einmal, dann jede Quest eingerichtet und betreten und jede Funktion noch einmal. Erst dann stehen die Kreaturen und Objekte, die `SetFocus`, `Wait` und `ActObj` nennen (`SetFocus` kommt im Grundbaum der Seraphim nicht vor, nur im Add-on, bei der Gladiatorin und in den gemeinsamen Bäumen).
 
 ## Pools
 
@@ -493,11 +493,12 @@ Karte 3705. Umsetzung `engine/game/script_ops_pools.cpp`; "Gebiet" ist das Sekto
 - `ActivateQuest` (117, `0x48D930`): macht eine Quest, die schon im Logbuch steht, zur aktiven (Hauptquests `+0x3A4`, andere `+0x3A8` je Spieler). Das Betreten einer Quest setzt denselben Platz (`0x46C316`, `0x46C34F`); die Kompassnadel liest `+0x3A4` (`0x4A5A2F`) [E].
 - Die Tabelle Gebiet nach Region liegt bei `0x95CBFC` (ein Byte je Gebiet, Leser `0x602250`): ab Gebiet 0 `0 1 2 3 4 7 10 9 8 111 6 5 0 25 26 24 24 24 24 0 15 12 13 0 110` [E].
 
-### Ohne Wirkung
+### Ohne Wirkung im Original
 
 - `CheckForQuestPool` (25, `0x490A30`): sucht eine Vorlage in `0xAAC738`; alle `QuestPoolCode.bin` sind leer.
 - `GetClientVars` (119, `0x490500`): liest nur für Kreaturen einer dynamischen Quest (`+0x94` nicht -1), die es nicht gibt.
-- `RejectQuest` (126, `0x47603D`, `0x696060`): nur ein Spruch des Helden (`SOUND_FX_REJECTNQ<KLASSE>01` bis `11`). Offen, bis Töne nach Namen spielen.
+- `RejectQuest` (126, `0x47603D`, `0x696060`): ein Spruch des Helden (`SOUND_FX_REJECTNQ<KLASSE>01` bis `11`), umgesetzt in `script_ops_quests.cpp`.
+- Alle drei stehen im Abschnitt "Questauswahl, Händler, Questbits und Waffenpools" unten.
 
 ### Eigene Festlegungen und Offen
 
@@ -519,6 +520,35 @@ Gebaut in `engine/game/region_runner.cpp`, geprüft in `tests/test_regions.cpp`.
 - Was diese Funktionen erzeugen, bleibt stehen: die Marke für das Entfernen setzt `CreateNPC` nur während eines Sektor-Enter (`0x484FE8`, Byte `+0x12`), das Regions-Enter setzt nur `+0x10` [E].
 - Der Spielstand des Originals hält den Baum mit beiden Zeichen (Schreiben `0x4670B9`, Lesen `0x469FB8`), nicht die laufende Region [E]. Unser Stand hat dafür den Abschnitt `REGN`; ältere Stände holen die Inits beim nächsten Sektorwechsel nach.
 - Eigene Festlegung: das Original wechselt je Nachbarplatz zwischen Enter und Exit, hier erst Enter, dann Exit. Beim Laden eines Originalstands laufen die Regionsfunktionen mit den Sektorfunktionen neu, der gespeicherte Baum wird nicht gelesen.
+
+## Questauswahl, Händler, Questbits und Waffenpools
+
+Karte 3705 (Rest). Umsetzung `engine/game/script_ops_quests.cpp` (25, 36, 68 und 69 mit `HeroQBit`, 119, 126) und `script_ops_items.cpp` (114), Tests `script_quest_bits`, `script_reject_quest`, `script_quest_inert` und `script_weapon_pools`. "Exe" heißt selbst an der GOG-Exe 2.28 gelesen (capstone), [OS] aus OpenSacred `docs/re/` übernommen, [D] an den Daten gezählt.
+
+### Belegt
+
+- Bedingung `9C` (Fall der Sprungtabelle `0x499B2C`/`0x499AAC` zu `0x498BDB`, [Exe]): ruft `0x424D50(Schwierigkeit, Bit)`; ist das Bit gesetzt, ist die Bedingung falsch, sonst wahr (ein Bit ab 160 gilt als nicht gesetzt). `9B` ist laut OpenSacred `docs/re/fight.md` die Gegenseite (gesetzt = wahr) [OS], die Fälle nebenan habe ich nicht einzeln gelesen. Das Bit liegt je Schwierigkeit in 5 mal 160 Bits (`+0x5724` des Helden, 0x424D50 nimmt `[Schwierigkeit * 5 + Bit / 32]`); `SetVarBit` mit dem Namen `HeroQBit` setzt es (`0x424DA0`), `UnsetVarBit` löscht es (`0x49C160`) [OS].
+- Die Daten fragen sie als "einmalige Belohnung" ab: `IF 9C:n`, Belohnung, `SetVarBit "HeroQBit" 0B:n` [D]. Die Kopfgeldbelohnung der Seraphim (`btn_Kopfgeldbelohnung`) gibt so beim 21. Kopfgeld `GiveStat 2`, `GiveSkill 2` und `Gewinn`, danach nur noch den kleineren `Gewinn` im ELSE. Im Grundbaum der Seraphim fragen 10 Datensätze `9C` ab (Bits 6, 7 und 8), im Add-on 18 `9C` und 5 `9B` (Bits 0 bis 4, 6 bis 9, 11, 101 bis 106) [D]; die Bäume der Klassen gleichen sich darin.
+- `AddHandel` (36, `0x48E4D0`): liest sein `01`, die Kreatur dieses Namens oder der Held bei `hero`, schreibt nichts [OS][E]. Der einzige Datensatz je Baum (`lose901`) nennt den Helden.
+- `GetClientVars` (119, `0x490500`): schreibt die Werte der dynamischen Quest der Kreatur in die genannten Variablen, nur wenn die Kreatur eine hat (`+0x94` nicht -1) [OS][E]. Die Auftraggeber macht allein `DQTrgRegion<n>`, die das Original schon am Namen ablehnt (`0x46BB72`), also gibt es keine solche Kreatur [OS][D].
+- `CheckForQuestPool` (25, `0x490A30`): nennt eine Vorlage nach `01` oder `0B` und ruft `0x46EDD0`; ohne Vorlage (alle `QuestPoolCode.bin` sind leer) findet es nichts. Die 198 Datensätze sind 22 je Baum in 9 Bäumen und stehen in `DQStartRegion<n>` (Stichprobe `DQStartRegion1` und `2`), die das Original ablehnt: in der Praxis läuft der Befehl nie [OS][D].
+- `RejectQuest` (126, `0x47603D`): liest die Operanden und ignoriert sie, ruft `0x696060`: `rand() % 11` über `REJECTNQ<KLASSE>01` bis `11` für die Klassen mit Zeilen im Ton, Zwerg und Dämonin sagen nichts (ihre Zeilen stehen in der Tabelle) [OS]. Die 66 Namen und Kennungen der sechs Klassen sind aus der Tabelle der Exe (`0x964870`) gelesen und in `audio/sound_names.cpp`: SERA ab 18339, GLAD ab 17206, MAGE ab 17952, DELF ab 16815, HELF ab 17575, VAMP ab 18716 [Exe].
+- `Waffenpool` (114, `0x475F1A` [OS]): der letzte `02` kommt in den Pool `0B` (0 bis 254) des Interpreters, Doppelte bleiben. Nach dem Startskript liest der Start `wea.bin` über die Pools (`0x470B20`): jede Liste wird der ganze Pool, eine leere leert ihn [OS]. Die 906 Datensätze stehen im Startskript [D].
+
+### Umsetzung
+
+- `hero_qbit`, `set_difficulty` und `set_hero_class` am Host. Die Bits stehen in `ScriptWorld::hero_qbits` (Schlüssel Schwierigkeit mal 160 plus Bit) und im Spielstandabschnitt `SWLD` als Zählung am Ende; ältere Stände ohne sie laden ohne Bits.
+- Der Host führt `weapon_pools()`; `set_combat` ersetzt sie nach dem Start durch `wea.bin` je Liste, `fill_items` liest von dort (vorher direkt aus `wea.bin`, gleiches Ergebnis).
+- `RejectQuest` legt den Tonnamen in die Töne des Hosts (`take_sounds`, `last_reject`); gespielt wird er wie jeder Skriptton.
+- `CheckForQuestPool` zählt als umgesetzt (`HostStats::quest_pool_checks`), wenn es keine Vorlagen gibt; `GetClientVars` (`client_var_reads`) und `AddHandel` zählen, weil das Original genau das tut: nachsehen und nichts ändern.
+- Fortschrittslauf (`tests/test_progress.cpp`): zwei Sitzungen, alle Quests eingerichtet und betreten, `Kopfgeld5` auf 20 gesetzt (der Stand nach 20 Kopfgeldern) und die Ströme von `DQStartRegion<n>` direkt ausgeführt, die der Interpreter wie das Original ablehnt. `CheckForQuestPool` zählt nur dank dieses letzten Schritts.
+
+### Vermutet (eigene Festlegung)
+
+- Die Questbits liegen im Weltzustand des Skripthosts statt am Helden (Original `+0x5724`). Spielstände des Originals bringen sie nicht mit: nach dem Laden eines Originalstands kann eine einmalige Belohnung noch einmal fallen.
+- Sprachqualität (`SOUNDQUALITY`, `+0x82`): die Engine kennt keine, der Spruch spielt immer. Der Zufall von `RejectQuest` ist der Zufall des Hosts (`random()`), ein Test mit festem Startwert verschiebt sich dadurch, wenn davor ein Befehl mehr würfelt.
+- `CheckForQuestPool` mit Vorlagen (nur ein Mod kann `QuestPoolCode.bin` füllen): nicht umgesetzt, der Befehl zählt dann nicht.
+- `9B` und die Bits 101 bis 106 des Add-ons (Quest "Baur", Kette 11101 bis 11110) sind an den Daten gelesen, nicht im Spiel gesehen.
 
 ## Widersprüche der Quellen und wie sie entschieden sind
 

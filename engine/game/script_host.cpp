@@ -78,6 +78,13 @@ GameScriptHost::GameScriptHost(Population& pop, ActorTypes& types, CreatureBrain
 
 void GameScriptHost::set_combat(Combat* combat) {
     combat_ = combat;
+    // Nach dem Startskript liest der Start des Originals wea.bin über die Pools (0x470B20): jede der 256 Listen wird
+    // der ganze Pool, eine leere leert ihn (docs/module-script.md "Waffenpools").
+    if (combat_) {
+        const std::vector<std::vector<uint32_t>>& lists = combat_->data().wea.lists;
+        if (weapon_pools_.size() < lists.size()) weapon_pools_.resize(lists.size());
+        for (size_t i = 0; i < lists.size(); ++i) weapon_pools_[i] = lists[i];
+    }
     std::vector<FightOrder> waiting;
     waiting.swap(orders_);
     for (const FightOrder& o : waiting) order(o);
@@ -420,6 +427,10 @@ bool GameScriptHost::test_condition(const Operand& op, const CallContext& ctx) {
         const int v = hooks_->hook_condition(op, ctx);
         if (v >= 0) return v == 1;
     }
+    if (op.tag == 0x9B || op.tag == 0x9C) {
+        // Questbit des Helden in der aktuellen Schwierigkeit gesetzt (9B) oder nicht gesetzt (9C), 0x4987B0, 0x424D50.
+        return hero_qbit(op.v[0]) == (op.tag == 0x9B);
+    }
     if (op.tag == 0x40) {
         // Die genannte Kreatur ist im Gefolge des Helden (0x4989B8); Reittiere gibt es noch nicht.
         const Creature* c = pop_.find_creature(op.s);
@@ -551,7 +562,7 @@ void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
             movies_.push_back(2);
             break;  // GameEnd: Abspannfilm
         default:
-            handled = ops_pools(r, ctx) || ops_actors(r, ctx) || ops_items(r, ctx);
+            handled = ops_pools(r, ctx) || ops_actors(r, ctx) || ops_items(r, ctx) || ops_quests(r, ctx);
             break;
     }
     // Erweiterung Paket interact: alles, was der Host selbst nicht umsetzt, darf der Empfänger nehmen
@@ -744,7 +755,7 @@ std::vector<int32_t> GameScriptHost::fill_items(int32_t type, int level) {
     maker.worn = [&data, type](uint32_t item) { return armour_switch(data, type, item); };
     for (const GroupRule& g : rules_) {
         if (std::find(g.types.begin(), g.types.end(), type) == g.types.end()) continue;
-        return rule_items(type, g.pool, g.chance, data.wea.lists, maker);
+        return rule_items(type, g.pool, g.chance, weapon_pools_, maker);
     }
     return general_items(type, level < combat_->hero_level(), maker);
 }

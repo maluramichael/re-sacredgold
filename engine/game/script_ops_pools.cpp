@@ -311,6 +311,8 @@ void write_script_world(SaveWriter& w, const ScriptWorld& s, const std::vector<s
         w.str(p.name);
         for (int32_t v : p.v) w.i32(v);
     }
+    w.count(s.hero_qbits.size());  // Ende des Abschnitts, in älteren Ständen nicht da
+    for (int32_t b : s.hero_qbits) w.i32(b);
 }
 
 void read_script_world(SaveReader& r, ScriptWorld& s, std::vector<script::Interpreter::PoolEntry>& pools) {
@@ -337,6 +339,8 @@ void read_script_world(SaveReader& r, ScriptWorld& s, std::vector<script::Interp
         p.name = r.str();
         for (int32_t& v : p.v) v = r.i32();
     }
+    if (r.remaining() >= 4)
+        for (size_t i = r.count(4); i > 0; --i) s.hero_qbits.insert(r.i32());
 }
 
 }  // namespace sacred::game

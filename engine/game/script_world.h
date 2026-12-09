@@ -37,6 +37,7 @@ struct ScriptWorld {
     std::set<int32_t> pacified;  // RegionFrei (124): Nummern der befriedeten Gebiete
     std::vector<SpawnReplacement> replacements;
     std::set<uint32_t> keep_type;  // Kreaturen mit CreateNPC 6B über 0: RegionChange lässt sie (+0x2B7 Bit 8)
+    std::set<int32_t> hero_qbits;  // Questbits des Helden (HeroQBit): Schwierigkeit * 160 + Bit, im Spielstand am Ende
 };
 
 void write_script_world(SaveWriter& w, const ScriptWorld& s, const std::vector<script::Interpreter::PoolEntry>& pools);

@@ -11,6 +11,7 @@
 // Abweichungen (eigene Festlegung): die Funktionen laufen erst, wenn der Sektor geladen ist (kein Laden im
 // Vordergrund); behaltene Füllkreaturen ("kept creatures", Respawn-Sperre) gibt es nicht, jedes Betreten
 // füllt neu.
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -102,6 +103,9 @@ struct HostStats {
     uint64_t fills = 0, fill_creatures = 0;
     uint64_t gotos = 0, teleports = 0, removed = 0;
     uint64_t sounds = 0, dialogs = 0;
+    uint64_t quest_pool_checks = 0;  // CheckForQuestPool (25): Suchen in der Liste der Vorlagen
+    uint64_t client_var_reads = 0;   // GetClientVars (119): Lesungen der Werte einer dynamischen Quest
+    uint64_t rejects = 0;            // RejectQuest (126): Sprüche des Helden
 };
 
 class GameScriptHost final : public script::ScriptHost {
@@ -120,6 +124,17 @@ public:
     void set_horses(Horses* h) { horses_ = h; }
     // Spielzeit der Sitzung in Sekunden, für den Moment der Zeitgeber.
     void set_clock(const double* seconds) { clock_ = seconds; }
+    // Klasse (1 Seraphim ... 9 Dämonin) und Schwierigkeit (0 Bronze ...) des eigenen Helden: RejectQuest spricht mit
+    // seiner Stimme, die Questbits (HeroQBit, Bedingungen 9B und 9C) gelten je Schwierigkeit.
+    void set_hero_class(uint32_t hero_class) { hero_class_ = hero_class; }
+    void set_difficulty(int difficulty) { difficulty_ = (std::min)((std::max)(difficulty, 0), 4); }
+    // Zahl der Vorlagen der dynamischen Quests (Beginn jeder Kette SetClientVars in QuestPoolCode.bin, in allen
+    // ausgelieferten Bäumen 0), gegen die CheckForQuestPool sucht.
+    void set_quest_templates(size_t count) { quest_templates_ = count; }
+    // Questbit des Helden in der aktuellen Schwierigkeit (HeroQBit, 0x424D50): 0 bis 159, sonst nie gesetzt.
+    bool hero_qbit(int bit) const;
+    // Waffenpools des Interpreters (Waffenpool 114): vom Startskript gefüllt, danach von wea.bin ersetzt (set_combat).
+    const std::vector<std::vector<uint32_t>>& weapon_pools() const { return weapon_pools_; }
 
     // Zeitgeber (0x416F00): der erste, dessen Zeit um ist. Nach seinem Lauf gehen alle mit seiner Kennung, auch ein
     // von ihm selbst neu gestellter.
@@ -193,6 +208,8 @@ public:
     const std::vector<GroupRule>& group_rules() const { return rules_; }
     void clear_group_rules() { rules_.clear(); }
     const HostStats& stats() const { return stats_; }
+    // RejectQuest (126): der Spruch, den der Held zuletzt gesagt hat (Tonname), leer: keiner.
+    const std::string& last_reject() const { return last_reject_; }
 
     // Spielstand (savegame.h): Zustand lesen und zurückspielen; Aufträge für Musik, Filme, Töne, Gegenstände und ein
     // anstehender Teleport des Helden gehören nicht dazu und werden verworfen. Die laufende Musik (music) gehört zum
@@ -224,6 +241,9 @@ private:
     bool ops_pools(const script::Record& r, const script::CallContext& ctx);   // Pools, Regionen, Quests
     bool ops_actors(const script::Record& r, const script::CallContext& ctx);  // Verhalten, Animation, Ton, Szene
     bool ops_items(const script::Record& r, const script::CallContext& ctx);   // Gegenstände, Belohnungen, Karte
+    bool ops_quests(const script::Record& r, const script::CallContext& ctx);  // Questauswahl, Händler, Questbits
+    bool hero_qbit_record(const script::Record& r);
+    bool reject_quest();
     void enqueue(Creature& c, SceneStep step);
     bool step_done(Creature& c, SceneStep& step);
     void start_clip(Creature& c, int slot, int count);
@@ -288,6 +308,11 @@ private:
     HostStats stats_;
     ItemScripts items_;
     std::vector<CountNotice> notices_;
+    uint32_t hero_class_ = 1;
+    int difficulty_ = 0;
+    size_t quest_templates_ = 0;
+    std::vector<std::vector<uint32_t>> weapon_pools_;  // Pool 0 bis 254 (wea.bin hat 256 Listen)
+    std::string last_reject_;
 };
 
 // Zustand des Sektorläufers für Spielstände (savegame.h): Mittelsektor, betretene und noch anstehende Sektoren

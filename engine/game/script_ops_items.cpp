@@ -91,6 +91,15 @@ std::vector<CountNotice> GameScriptHost::take_count_notices() {
 bool GameScriptHost::ops_items(const script::Record& r, const script::CallContext& ctx) {
     (void)ctx;
     switch (r.op) {
+        case 114: {  // Waffenpool (0x475F1A): der letzte Gegenstand (02) kommt in den Pool 0 bis 254 (0B), Doppelte
+                     // bleiben
+            const script::Operand* pool = r.find(0x0B);
+            const script::Operand* item = r.find_last(0x02);
+            if (!pool || pool->named || !item || pool->v[0] < 0 || pool->v[0] > 254) return false;
+            if (weapon_pools_.size() <= size_t(pool->v[0])) weapon_pools_.resize(size_t(pool->v[0]) + 1);
+            weapon_pools_[size_t(pool->v[0])].push_back(uint32_t(item->v[0]));
+            return true;
+        }
         case 135:
             return set_counter(items_.on_kill, r);
         case 136:

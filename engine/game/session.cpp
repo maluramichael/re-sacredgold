@@ -101,6 +101,9 @@ bool GameSession::load_step() {
             horses_ = std::make_unique<Horses>(*this);
             host_->set_horses(horses_.get());
             host_->set_clock(&time_);
+            host_->set_hero_class(cfg_.hero.hero_class);
+            host_->set_difficulty(cfg_.hero.difficulty);
+            host_->set_quest_templates(script::scan_code(tree_->quest_pool()).per_op[118]);
             interp_ = std::make_unique<script::Interpreter>(*tree_, *host_);
             interp_->set_step_limit(cfg_.step_limit);
             host_->begin(Origin::Start);

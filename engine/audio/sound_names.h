@@ -4,7 +4,8 @@
 // 0x964870, wie bei music_table.h. Übernommen sind nur Kennung und Name der Töne, die PlaySound in den
 // ausgelieferten 20 Skriptverzeichnissen nennt (Daten, kein Code): 1.059 verschiedene Namen, davon haben 843 (837
 // ohne Rücksicht auf Groß und klein) einen Ton. Die übrigen bleiben auch im Original stumm (0x676170 findet sie
-// nicht). Ein Mod kann so nur diese Namen nennen.
+// nicht). Dazu die 66 Zeilen von RejectQuest (REJECTNQ<SERA|GLAD|MAGE|DELF|HELF|VAMP>01 bis 11, aus derselben Tabelle).
+// Ein Mod kann so nur diese Namen nennen.
 #include <cstddef>
 #include <cstdint>
 #include <string>

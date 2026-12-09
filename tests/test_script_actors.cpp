@@ -88,7 +88,8 @@ SACRED_TEST_DATA(script_actors_sounds) {
     }
     std::printf("     PlaySound: %zu Namen mit Ton, %zu ohne, Tabelle %zu\n", known.size(), unknown.size(),
                 script_sound_count());
-    check(known.size() == 843 && unknown.size() == 216 && script_sound_count() == 837, "843 von 1.059 Namen mit Ton");
+    check(known.size() == 843 && unknown.size() == 216 && script_sound_count() == 837 + 66,
+          "843 von 1.059 Namen mit Ton");
     // Einzige Ausnahme: SOUND_FX_JINGLE_WATER (6528) ist eine Musikdatei.
     check(empty == 0, "jede Kennung ist in sound.pak belegt oder eine Musik");
 }
