@@ -114,6 +114,8 @@ public:
     bool unseen() const;
     // Wutanfall des Zwergs (1082): Schadensfaktor 1 + p / 100 (1 - H / M), sonst 1.
     float berserk_factor() const;
+    // Ruf des Todes des Dämons (Spruch 62): Schadensfaktor der Wirkung 46.
+    float death_call_factor() const;
     // Wirkung 12 auf die Lebensregeneration.
     float health_regen_factor() const;
     // Unter 1018 (Ziel weiter als 200) oder 1019 ist der Angriff ein Schuss.
@@ -167,6 +169,9 @@ private:
         int strike_value = 0;  // Wirkung 18 (1016): ganzer Wert, den die Klinge je Sekunde auf einen Gegner gibt
         double next_strike = 0;
         uint32_t flags = 0;  // Marken der Sonderkünste der Klassen (arts_<klasse>.cpp)
+        // Ruf des Todes (62): der Schadensfaktor steigt mit jedem Tod und fällt wieder.
+        double kvalue = 1.0, klast = 0, kword = 0, kfall = 0;
+        uint64_t kills0 = 0;
     };
     struct Held {
         double calm_until = 0, convert_until = 0, hold_until = 0;
@@ -220,7 +225,9 @@ private:
     // Zonen der Zauber (Bannkreis): wer hinein läuft, läuft hinaus.
     struct Zone {
         double x = 0, y = 0, radius = 0, until = 0;
-        int floor = 0, level = 1, kind = 0;  // 2 Bannkreis
+        int floor = 0, level = 1, kind = 0;  // 2 Bannkreis, 64 Höllenfeuer
+        double next = 0;
+        float damage[4] = {};
     };
 
     HeroCharacter& hero() const;
@@ -262,6 +269,10 @@ private:
     bool kick_roll(uint32_t id, double chance_level);
     // Lenkpfeil: nächstes Ziel nach einem Treffer, die nächste Kreatur beim getroffenen im Umkreis 316.
     uint32_t next_home(uint32_t struck, uint32_t current);
+    bool run_daemon(double u, bool end);
+    ArtOrder may_make_daemon(uint16_t id, const Creature* t) const;
+    bool cast_daemon();
+    void tick_daemon(double dt);
     bool run_dwarf(double u, bool end);
     ArtOrder may_make_dwarf(uint16_t id, const Creature* t) const;
     bool cast_dwarf();
@@ -293,6 +304,7 @@ private:
     std::vector<Bolt> bolts_;
     std::vector<Later> later_;
     std::vector<Dot> dots_;
+    std::vector<uint32_t> kills_seen_;  // Tentakel: Kreaturen, deren Tod schon ein Tentakel aufrichtete
     std::vector<uint32_t> souls_seen_;  // Seelenfänger: Kreaturen, deren Tod schon eine Seele schickte
     std::vector<Zone> zones_;
     std::vector<ArtVisual> visuals_;

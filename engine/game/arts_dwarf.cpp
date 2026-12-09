@@ -116,6 +116,13 @@ float HeroArts::berserk_factor() const {
     return 1.0f;
 }
 
+// Ruf des Todes (62): Wert der Wirkung 46, den die Tode und die Zeit verändern (tick_daemon).
+float HeroArts::death_call_factor() const {
+    for (const Effect& e : effects_)
+        if (e.key == 62 && now_ < e.until) return float(e.kvalue);
+    return 1.0f;
+}
+
 void HeroArts::add_dot(uint32_t id, double seconds, const float (&damage)[4]) {
     dots_.erase(std::remove_if(dots_.begin(), dots_.end(), [&](const Dot& d) { return d.id == id; }), dots_.end());
     Dot d;

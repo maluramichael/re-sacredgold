@@ -737,6 +737,7 @@ void HeroArts::reset() {
     areas_.clear();
     bolts_.clear();
     later_.clear();
+    kills_seen_.clear();
     zones_.clear();
     dots_.clear();
     visuals_.clear();

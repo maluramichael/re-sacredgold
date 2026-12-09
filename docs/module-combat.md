@@ -283,7 +283,7 @@ Namen wie die Bilddateien der Tabellen.
 | Waldelfe | 1061 bis 1064 (im Nahbereich), 1004, 1007, 1008 (der Pfeil fliegt als Geschoss der Kunst, nur mit Bogen oder Armbrust in der Hand), 1005 (nur die Frist, es gibt keine gewöhnlichen Schüsse), 38, 39, 40, 41 | 36 (die Kreaturen stehen still, statt zu Tieren zu werden), 37, 42 | 3 und 1006 (brauchen Gefolge), Pfeile der Waffenkünste, Fächer des Multipfeils |
 | Vampirin | 1073 bis 1076; 1038 bis 1041 (Nachtkünste, hier auch am Tag, das Original lehnt sie dann ab, `0x51D840`) | | 1022 bis 1037, Nachtform |
 | Zwerg | 1078 bis 1080, 1082 (Wutanfall: Schaden mal 1 + p / 100 (1 - H / M), das Angriffstempo fehlt), 1083, 1084 (nur mit Zweihandwaffe), 1085 bis 1087 (nur mit Kanone im Platz 14, -cheat-arts legt eine an), 1089 (ohne Gefolge), 55 (Beute der Kills fehlt), 56, 57 | 58, 59; 1083: Flug als Rückstoß, ohne Umwerfen anderer; 1085: Brenndauer 2 + L vermutet; Mörser, Kanone ohne Flugbahn | Schusswaffen (Pistole, Muskete) bei 1078 bis 1080 |
-| Dämonin | 1092 | 63 | 60, 62, 64 bis 67, 1091, 1094, 1097 bis 1103 |
+| Dämonin | 1092, 1091 (nur in der Gestalt 1094), 1094, 1097 bis 1100 (Widerstände und Wirkungen ohne Umwandlung des Schadens, Wirkung 53), 1101 bis 1103 (nur in der passenden Form), 60, 62, 64, 65, 66 | 63; 1102 ohne Feuerlinien am Ende, 1103 mit n = 1 + L / 5, 1101 und 1102 mit Brenndauer 2 + L, 66 ohne Verlangsamung, 62 mit Wert aus Toden und Zeit | 67 (Höllenfurcht senkt A und D der Kreaturen), Beute der Tode |
 
 Nicht am Bild geprüft: mit `-cheat-arts` auf Stufe 1 liegen fünf Kunstplätze über der Schiene für einen.
 

@@ -56,7 +56,7 @@ bool class_motion(int id, int weapon_class, ArtMotion& m) {
     m = ArtMotion();
     const bool known = gladiator_motion(id, weapon_class, m) || mage_motion(id, weapon_class, m) ||
                        dark_elf_motion(id, weapon_class, m) || wood_elf_motion(id, weapon_class, m) ||
-                       dwarf_motion(id, weapon_class, m);
+                       dwarf_motion(id, weapon_class, m) || daemon_motion(id, weapon_class, m);
     if (known && m.style == ArtStyle::Spell) {
         m.slot = spell_clip_slot(id);
         m.share = spell_clip_share(id);
@@ -66,18 +66,20 @@ bool class_motion(int id, int weapon_class, ArtMotion& m) {
 
 ArtOrder HeroArts::may_make_special(uint16_t id, const Creature* t) const {
     for (const ArtOrder o : {may_make_gladiator(id, t), may_make_mage(id, t), may_make_dark_elf(id, t),
-                             may_make_wood_elf(id, t), may_make_dwarf(id, t)})
+                             may_make_wood_elf(id, t), may_make_dwarf(id, t), may_make_daemon(id, t)})
         if (o != ArtOrder::Started) return o;
     return ArtOrder::Started;
 }
 
 void HeroArts::run_special(double u, bool end) {
-    if (run_gladiator(u, end) || run_dark_elf(u, end) || run_wood_elf(u, end) || run_dwarf(u, end)) return;
+    if (run_gladiator(u, end) || run_dark_elf(u, end) || run_wood_elf(u, end) || run_dwarf(u, end) ||
+        run_daemon(u, end))
+        return;
     action_.acted = end;  // unbekannte Kunst: nur die Bewegung
 }
 
 bool HeroArts::cast_special() {
-    return cast_mage() || cast_wood_elf() || cast_dwarf();
+    return cast_mage() || cast_wood_elf() || cast_dwarf() || cast_daemon();
 }
 
 void HeroArts::tick_special(double dt, bool /*world_tick*/) {
@@ -86,6 +88,7 @@ void HeroArts::tick_special(double dt, bool /*world_tick*/) {
     tick_dark_elf();
     tick_wood_elf(dt);
     tick_dwarf();
+    tick_daemon(dt);
 }
 
 }  // namespace sacred::game
