@@ -7,8 +7,10 @@
 #include <string>
 
 #include "game/coords.h"
+#include "game/horses.h"
 #include "gamedata/gamedata.h"
 #include "model/render.h"
+#include "scene/riding.h"
 
 namespace sacred::scene {
 namespace {
@@ -71,6 +73,7 @@ struct Placement {
     double fx = 0, fy = 0, height = 0, a = 1, b = 0;
     int texture = -1;                                       // Items.pak +0x08 als Rückfall
     std::shared_ptr<const std::vector<ScenePiece>> pieces;  // Zubehör (Held)
+    std::shared_ptr<const RiderPose> rider;                 // der Reiter, wenn der Körper ein Pferd ist
     double seconds = 0;                                     // Bildzeit der bewegten Zusatzschichten des Zubehörs
     Shadow shadow = Shadow::None;
     float shadow_size = 50;
@@ -123,14 +126,28 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
         if (p.shadow == Shadow::Dots)
             m.draw_shadow_dots(r, v, p.fx, p.fy, height, p.a, p.b, p.shadow_size, *lookup, *pages);
         m.draw(r, v, p.fx, p.fy, height, p.a, p.b, *lookup, *pages);
+        float rx0 = m.last_x0, ry0 = m.last_y0, rx1 = m.last_x1, ry1 = m.last_y1;
+        if (p.rider) {
+            // Der Reiter sitzt auf dem Knochen des Pferdes; die Trefferfläche umfasst beide.
+            draw_rider(r, m, *p.rider, v, p.fx, p.fy, height, p.a, p.b, *lookup, *pages, p.seconds);
+            const SceneModel& rm = *p.rider->am->model;
+            if (rm.last_x1 > rm.last_x0) {
+                rx0 = (std::min)(rx0, rm.last_x0);
+                ry0 = (std::min)(ry0, rm.last_y0);
+                rx1 = (std::max)(rx1, rm.last_x1);
+                ry1 = (std::max)(ry1, rm.last_y1);
+            }
+        }
         if (hits && m.last_x1 > m.last_x0) {
             ActorHit h = p.hit;
-            h.x0 = m.last_x0;
-            h.y0 = m.last_y0;
-            h.x1 = m.last_x1;
-            h.y1 = m.last_y1;
-            h.head_x = m.last_has_head ? m.last_head_x : (h.x0 + h.x1) * 0.5f;
-            h.head_y = m.last_has_head ? m.last_head_y : h.y0;
+            h.x0 = rx0;
+            h.y0 = ry0;
+            h.x1 = rx1;
+            h.y1 = ry1;
+            // Ein Reiter trägt den Kopf, über den Zeichen und Namen stehen.
+            const SceneModel& head = p.rider ? *p.rider->am->model : m;
+            h.head_x = head.last_has_head ? head.last_head_x : (h.x0 + h.x1) * 0.5f;
+            h.head_y = head.last_has_head ? head.last_head_y : h.y0;
             h.foot_x = p.fx;
             h.foot_y = p.fy;
             hits->push_back(h);
@@ -245,6 +262,21 @@ MotionFade::Clip MotionFade::advance(double now) {
 ActorScene::ActorScene(game::GameSession& session, ActorModels& models, TextureLookup& lookup, TexturePages& pages)
     : s_(session), models_(models), lookup_(lookup), pages_(pages) {}
 
+std::shared_ptr<const RiderPose> ActorScene::build_rider(double now) {
+    auto rp = std::make_shared<RiderPose>();
+    rp->am = models_.get(s_.hero_setup().model, now);
+    if (!rp->am || !rp->am->model) return nullptr;
+    const game::FightPose pose = s_.has_combat() ? s_.combat().hero_pose() : game::FightPose();
+    const int slot = rider_slot(models_, *rp->am, pose);
+    rp->motion = slot ? models_.slot_motion(*rp->am, slot) : nullptr;
+    using A = game::FightPose::Action;
+    rp->t = pose.action == A::Attack || pose.action == A::Art ? float(pose.time) : float(s_.time());
+    const game::ActorType& ht = s_.types().get(int32_t(s_.hero_setup().hero_class));
+    rp->texture = ht.texture ? int(ht.texture) : -1;
+    rp->pieces = load_pieces(models_, hero_pieces_, now);
+    return rp;
+}
+
 void ActorScene::update_hero_outfit() {
     if (!s_.has_character()) return;
     const OutfitSlots slots = worn_slots(s_.character().inventory());
@@ -291,20 +323,23 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
     // Held: Modell der Klasse, Stehen und Laufen (erste belegte Plätze der Reihen, wie -preview game 1 und 40).
     {
         const game::Hero& h = s_.game().hero();
+        // Im Sattel ist der Körper das Pferd, der Held sitzt als Reiter darauf (scene/riding.h).
+        const game::Creature* mount = s_.has_horses() ? s_.horses().mounted() : nullptr;
         Placement p;
-        p.am = models_.get(s_.hero_setup().model, now);
+        p.am = models_.get(mount ? s_.types().get(mount->type).model : s_.hero_setup().model, now);
         if (p.am && p.am->model) {
             foot_point(h.x, h.y, p.fx, p.fy);
             p.height = s_.game().hero_height();
             game::grid_dir_to_model(h.dir_x, h.dir_y, p.a, p.b);
-            const int wc = s_.has_combat() ? s_.combat().hero_pose().weapon_class : 0;
+            const int wc = s_.has_combat() && !mount ? s_.combat().hero_pose().weapon_class : 0;
             p.motion = models_.gait_motion(*p.am, h.anim, wc);
             p.t = float(h.clip_time);
-            const game::FightPose pose = s_.has_combat() ? s_.combat().hero_pose() : game::FightPose();
+            const game::FightPose pose =
+                s_.has_combat() && !mount ? s_.combat().hero_pose() : game::FightPose();  // das Pferd kämpft nie
             // Die Dauer beim Loslaufen hängt am Tempo des Helden (game::Hero::fade_len).
             animate(models_, *p.am, pose, true, h.anim != game::Gait::Stand, h.fade_left > 0 ? h.fade_len : kFadeMove,
                     blend_motions ? &hero_fade_ : nullptr, s_.time(), p);
-            const game::ActorType& ht = s_.types().get(int32_t(s_.hero_setup().hero_class));
+            const game::ActorType& ht = s_.types().get(mount ? mount->type : int32_t(s_.hero_setup().hero_class));
             p.texture = tex_of(ht);
             p.shadow = creature_shadow(ht, h.floor);
             p.shadow_size = float(ht.hit_size);
@@ -314,7 +349,10 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.hit.kind = ActorHit::Hero;
             p.fades = true;
             update_hero_outfit();
-            p.pieces = std::make_shared<const std::vector<ScenePiece>>(load_pieces(models_, hero_pieces_, now));
+            if (mount)
+                p.rider = build_rider(now);
+            else
+                p.pieces = std::make_shared<const std::vector<ScenePiece>>(load_pieces(models_, hero_pieces_, now));
             // Mit Absicht die über Sitzungen laufende Zeit statt der Bildzeit: auch der Zähler des Originals beginnt
             // beim Laden nicht neu (0x406592).
             p.seconds = now;
@@ -323,8 +361,9 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
     }
 
     if (draw_creatures) {
+        const uint32_t ridden = s_.has_horses() ? s_.horses().mount() : 0;
         for (const game::Creature& c : s_.population().creatures()) {
-            if (c.gone) continue;
+            if (c.gone || c.id == ridden) continue;  // das Pferd unter dem Reiter zeichnet der Held-Block
             Placement p;
             foot_point(c.x, c.y, p.fx, p.fy);
             if (!on_screen(v, p.fx, p.fy, margin) || !store.loaded(c.sector_x(), c.sector_y()) ||

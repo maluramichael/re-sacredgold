@@ -93,6 +93,9 @@ constexpr uint32_t kFollowMask = kFollowCompanion | kFollowFighter;
 // Dienste im Flagwort +0x200 (Marken 23, 24, 25 von CreateNPC und SetNPCState, Fälle 0x482CE0, 0x482CC5, 0x482CD4
 // und 0x48BFB8, 0x48BF8E, 0x48BFA3).
 constexpr uint32_t kServiceSmith = 0x1000, kServiceTrader = 0x2000, kServiceMaster = 0x4000;
+// Pferdehändler: Marke 64 (HorseMerchant) von CreateNPC und SetNPCState setzt Bit 0x4000000 des Flagworts +0x200
+// (docs/module-horses.md).
+constexpr uint32_t kServiceHorseTrader = 0x4000000;
 
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Bedeutung geordnet, wenige hundert Stück.
 struct Creature {

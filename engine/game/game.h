@@ -91,6 +91,14 @@ public:
 
     Terrain& terrain() { return terrain_; }
     const HeroConfig& config() const { return cfg_; }
+    // Tempo und Takt der Bewegung ändern (im Sattel gelten die des Pferdes, game/horses.h).
+    void set_speeds(double run, double walk, double clip_rate) {
+        cfg_.run_speed = run;
+        cfg_.walk_speed = walk;
+        cfg_.clip_rate = clip_rate;
+    }
+    // Im Sattel: das Pferd betritt weder Teleporte noch Treppen noch Eingänge (Terrain::mount_blocked).
+    void set_mounted(bool on) { mounted_ = on; }
     const Hero& hero() const { return hero_; }
 
     // Held an die Mitte der Zelle setzen (Ebene aus der Startposition), Gebäudezustand wie beim Betreten.
@@ -155,6 +163,7 @@ private:
     Terrain& terrain_;
     HeroConfig cfg_;
     Hero hero_;
+    bool mounted_ = false;
     Path last_path_;
     std::map<uint32_t, uint16_t> states_;
     std::vector<CellPos> entered_cells_;

@@ -28,3 +28,4 @@ regennacht|Regen bei Nacht: Tropfen dunkel, hell nur im Licht des Helden und der
 nebel|Nebel: zwei Schichten, die mit der Kamera ziehen, nachts blaugrau|-tp 3237,2527 -weather fog|
 schnee|Schnee: Funken fallen, schwanken und treiben mit dem Wind der Uhrzeit|-tp 3237,2527 -weather snow|
 funken|Partikel der Skripte am Helden nacheinander: Gold der Statue (Variante 2), roter Ring mit Ton (4), roter Ring (1), Rauch (10)|-tp 3237,2527|+1500:fx 2; +3000:fx 4; +3000:fx 1; +3500:fx 10
+pferd|Pferd kaufen und reiten: das Pferd am Stall anklicken, Kaufen, noch einmal anklicken zum Aufsitzen, laufen; H ruft, besteigt und steigt ab (Umschalt und Klick auf das Pferd auch); den Händler anklicken: Verkaufen und Heilen|-tp 3358,2516 -gold 5000|

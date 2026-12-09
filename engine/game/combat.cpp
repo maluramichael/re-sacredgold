@@ -10,6 +10,7 @@
 #include "game/arts.h"
 #include "game/game.h"
 #include "game/hero_character.h"
+#include "game/horses.h"
 #include "game/path.h"
 #include "game/session.h"
 #include "game/terrain.h"
@@ -1549,6 +1550,8 @@ void Combat::hero_takes_damage(uint32_t attacker, int attacker_level, int damage
     int knocked = damage;
     if (rules::knockdown(random_, attacker_level, hero_level(), damage, hero_health(), hero_.knockdown, knocked))
         damage = knocked;
+    // Ein tödlicher Schlag auf den Reiter lässt ihm 1 Leben und tötet das Pferd (0x56F8DB, docs/module-horses.md).
+    if (s_.has_horses()) s_.horses().absorb_lethal(damage, hero_health());
     if (protected_ && damage >= hero_health()) {
         ++saves_;
         set_hero_health(hero_max_health());

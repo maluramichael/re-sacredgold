@@ -31,6 +31,7 @@ namespace sacred::game {
 class Terrain;
 class SectorStore;
 class Combat;
+class Horses;
 
 // Werte von SpawnValues (Typ 100) je Sektor: Dichte in Prozent, niedrigste und höchste Stufe
 // (docs/re/spawning.md "The sector's level").
@@ -115,6 +116,8 @@ public:
     void set_hero(const Hero* hero) { hero_ = hero; }
     // Kampf für SetHP und Attack. Das Startskript läuft vor ihm: seine Befehle warten, bis er da ist.
     void set_combat(Combat* combat);
+    // Pferde (game/horses.h): CreateNPC und SetNPCState melden ihre Marken 90, 1F und 63 dorthin.
+    void set_horses(Horses* h) { horses_ = h; }
     // Spielzeit der Sitzung in Sekunden, für den Moment der Zeitgeber.
     void set_clock(const double* seconds) { clock_ = seconds; }
 
@@ -256,6 +259,7 @@ private:
     std::vector<ScriptTimer> timers_;
     ScriptHooks* hooks_ = nullptr;
     Combat* combat_ = nullptr;
+    Horses* horses_ = nullptr;
     std::vector<FightOrder> orders_;
     Origin origin_ = Origin::Start;
     int sx_ = -1, sy_ = -1;

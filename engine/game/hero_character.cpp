@@ -125,6 +125,8 @@ void HeroCharacter::recompute() {
     rules::HeroInput in = hero_input_with_hands(sheet_, inv_);
     in.sets = count_sets();
     block_ = rules::compute_hero_block(b, *class_record_, in);
+    rules::apply_rider(b, rider_,
+                       block_);  // im Sattel: Reitfaktor auf A, Lebensanteil des Pferdes (docs/module-horses.md)
     rules::apply_art_bonuses(arts_, sheet_.hero_class, block_.art_bonus, block_.set_art_bonus, block_.all_art_bonus);
     // Wirkungen laufender Kampfkünste: auf die Faktoren von A und D, die Widerstände und das Tempo.
     if (block_.attack_factor > 0) block_.attack *= (block_.attack_factor + boost_.attack) / block_.attack_factor;
@@ -187,6 +189,13 @@ void HeroCharacter::set_boost(const HeroBoost& b) {
     boost_ = b;
     recompute();
     health_ = std::min(health_, block_.max_health);
+}
+
+void HeroCharacter::set_rider(const rules::RiderBonus& r) {
+    if (r.on == rider_.on && r.cls == rider_.cls && r.horse_level == rider_.horse_level) return;
+    rider_ = r;
+    recompute();
+    health_ = std::min(health_, block_.max_health);  // das Leben bleibt, gehalten am Höchstwert (0x5658F0)
 }
 
 void HeroCharacter::learn_art(uint32_t kind, uint16_t id, uint8_t level) {

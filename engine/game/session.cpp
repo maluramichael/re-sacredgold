@@ -6,6 +6,7 @@
 
 #include "assets/vfs.h"
 #include "game/hero_character.h"
+#include "game/horses.h"
 
 #include "script/interpreter.h"
 #include "script/script_tree.h"
@@ -90,6 +91,8 @@ bool GameSession::load_step() {
             hc.exe_path_search = cfg_.exe_path_search;
             game_ = std::make_unique<Game>(terrain_, hc);
             host_->set_hero(&game_->hero());
+            horses_ = std::make_unique<Horses>(*this);
+            host_->set_horses(horses_.get());
             host_->set_clock(&time_);
             interp_ = std::make_unique<script::Interpreter>(*tree_, *host_);
             interp_->set_step_limit(cfg_.step_limit);
@@ -177,6 +180,7 @@ void GameSession::update(double dt) {
             if (call.death) combat_->finish_death(call.creature);
         }
     }
+    horses_->update(dt);  // das Pferd unter dem Reiter, der Stall
     run_timers();
 }
 

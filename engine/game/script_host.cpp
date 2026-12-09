@@ -11,6 +11,7 @@
 #include "game/clock.h"
 #include "game/combat.h"
 #include "game/fill_packs.h"
+#include "game/horses.h"
 #include "game/sector_store.h"
 #include "game/terrain.h"
 
@@ -56,7 +57,7 @@ uint32_t follow_bits(const Record& r) {
 // Marken 23 Schmied, 24 Händler, 25 Kampfmeister von CreateNPC und SetNPCState (game/actors.h).
 uint32_t service_bits(const Record& r) {
     return (r.find(0x23) ? kServiceSmith : 0) | (r.find(0x24) ? kServiceTrader : 0) |
-           (r.find(0x25) ? kServiceMaster : 0);
+           (r.find(0x25) ? kServiceMaster : 0) | (r.find(0x64) ? kServiceHorseTrader : 0);
 }
 
 std::vector<uint8_t> marker_tags(const Record& r) {
@@ -167,7 +168,9 @@ void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
     // Bei geladenem Sektor gleich, damit ein folgender Befehl (NPC_Goto) das Stockwerk schon sieht; sonst holt es
     // die KI nach, wenn der Sektor da ist.
     if (s.record) note_keep_type(*s.record, pop_.next_id());
-    brain_.settle(pop_.add_creature(std::move(c)));
+    Creature& added = pop_.add_creature(std::move(c));
+    if (horses_ && s.record) horses_->note_state(added, *s.record);  // Pferdeklasse, Stufe und Händler (game/horses.h)
+    brain_.settle(added);
     ++stats_.npcs;
 }
 
@@ -630,6 +633,7 @@ bool GameScriptHost::attack(const Record& r) {
 
 void GameScriptHost::apply_state(Creature& creature, const Record& r, bool one) {
     Creature* c = &creature;
+    if (horses_) horses_->note_state(creature, r);
     if (const Operand* d = r.find(0x09)) {
         c->dialog = true;
         c->dialog_name = d->s;

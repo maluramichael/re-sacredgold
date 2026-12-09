@@ -320,6 +320,7 @@ void read_hero(ByteView file, const AmDirectory& dir, ByteView objects, const st
     h.control_marker = it->second;
     // Lage vom gesteuerten Objekt (beritten: vom Pferd).
     const size_t at = index.at(controlled);
+    if (h.riding) h.horse_type = objects.read<uint32_t>(at + 14);  // wie der Typ des Helden bei marker + 14
     h.x = objects.read<int32_t>(at + 24);
     h.y = objects.read<int32_t>(at + 28);
     h.floor = objects.read<uint8_t>(at + 32);

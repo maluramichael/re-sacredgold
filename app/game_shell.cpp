@@ -38,11 +38,13 @@
 #include "flow/soundtrack.h"
 #include "game/arts.h"
 #include "game/hero_character.h"
+#include "game/horses.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
 #include "gamedata/hero_save.h"
 #include "gfx/renderer.h"
 #include "hud/hero_item_sink.h"
+#include "hud/horse_window.h"
 #include "hud/hud.h"
 #include "hud/hud_images.h"
 #include "hud/item_pictures.h"
@@ -174,6 +176,7 @@ private:
     hud::Hud hud_;
     hud::TradeScreen trade_;  // Händlerfenster
     hud::SmithWindow smith_;  // Schmiedefenster
+    hud::HorseWindow horse_;  // Pferdefenster
     hud::QuestBookWindow book_;
     hud::MapScreens maps_;  // Weltkarte und Übersichtskarte
     bool prev_right_ = false, press_on_ui_ = false, game_cursor_ = false;
@@ -382,6 +385,7 @@ void GameShell::open_frontend() {
     trade_.window().set_pictures(item_pictures_.get());
     smith_.set_images(hud_images_.get());
     smith_.set_pictures(item_pictures_.get());
+    horse_.set_images(hud_images_.get());
     book_.set_images(hud_images_.get());
     book_.set_pictures(item_pictures_.get());
     maps_.set_assets(hud_images_.get(), tex_.get());
@@ -904,6 +908,13 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     };
     auto click_at = [&](double mx, double my) {
         if (s.has_combat()) s.combat().arts().cancel_order();  // ein Linksklick gibt eine wartende Kunst auf
+        // Umschalt und Klick auf das eigene, stehende Pferd: absteigen (0x6172C0, docs/module-horses.md).
+        if (shift_ && s.has_horses() && s.horses().riding() && g.hero().anim == game::Gait::Stand)
+            for (const scene::ActorHit& h : actors_->hits())
+                if (h.kind == scene::ActorHit::Hero && mx >= h.x0 && mx <= h.x1 && my >= h.y0 && my <= h.y1) {
+                    log_line("Klick %.0f,%.0f -> absteigen", mx, my);
+                    return s.horses().dismount();
+                }
         game::CellPos c;
         const bool have_cell = game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c);
         if (interact_) {
@@ -1072,13 +1083,18 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         mi.key_m = sf_.key_m || (manual && k_m);
         mi.overview_held = sf_.tab || (manual && (window_->key_down(VK_TAB) || window_->mouse_middle()));
         const bool map_blocked =
-            s.host().cinema() ||
-            (interact_ && (interact_->trading() || interact_->smithing() || interact_->portal_menu().open));
+            s.host().cinema() || (interact_ && (interact_->trading() || interact_->smithing() ||
+                                                interact_->horse_window_open() || interact_->portal_menu().open));
         const hud::MapFrame wf = maps_.before_hud(*game_ui_, hi, mi, hud_, s, map_blocked);
         if (wf.opened) book_.hide();
         hud::SmithFrame sm;
+        hud::HorseFrame hz;
         if (interact_) {
             sm = smith_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
+            hz = horse_.before_hud(*game_ui_, hi, *interact_, s);
+            for (uint32_t id : hz.sounds)
+                if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
+            if (!hz.message.empty()) log_line("Pferd: %s", hz.message.c_str());
             for (uint32_t id : sm.sounds)
                 if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
             if (!sm.message.empty()) log_line("Schmied: %s", sm.message.c_str());
@@ -1092,9 +1108,10 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         art_click = hi.right_pressed;
         hf = hud_.frame(*game_ui_, hi, s.character(), day_minutes);
-        hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui || wf.over_ui || sm.over_ui;
-        hf.click_used = hf.click_used || mf.click_used || bf.click_used || wf.click_used || sm.click_used;
-        hf.escape_used = hf.escape_used || mf.escape_used || bf.escape_used || wf.escape_used;
+        hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui || wf.over_ui || sm.over_ui || hz.over_ui;
+        hf.click_used =
+            hf.click_used || mf.click_used || bf.click_used || wf.click_used || sm.click_used || hz.click_used;
+        hf.escape_used = hf.escape_used || mf.escape_used || bf.escape_used || wf.escape_used || hz.escape_used;
         if (!hf.message.empty()) log_line("Oberfläche: %s", hf.message.c_str());
         if (hf.open_options) flow_.escape();
     }
@@ -1161,6 +1178,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                 if (keys_.edge(*window_, "67890"[i]) && i < game::art_slot_count(s.character()))
                     s.character().art_bar().selected = i;
             if (window_->key_down('F')) follow_ = true;
+            // H: das eigene Pferd rufen, besteigen oder absteigen (Knopf der Bildnisspalte im Original).
+            if (keys_.edge(*window_, 'H') && interact_ && interact_->horse_key()) log_line("Pferdetaste");
         }
         if (in.key_escape && !chat_used) {
             if (interact_ && interact_->portal_menu().open)
@@ -1316,6 +1335,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             maps_.set_compass(hud_, s, interact_.get());
             if (interact_) trade_.window().draw(*game_ui_, s.character(), interact_->trade().stock);
             if (interact_) smith_.draw(*game_ui_, *interact_, s.character());
+            if (interact_) horse_.draw(*game_ui_, *interact_, s);
             if (cinema_bars_ <= 0) hud_.draw(*game_ui_, s.character(), day_minutes);
             if (interact_) trade_.window().draw_overlay(*game_ui_, s.character(), interact_->trade().stock);
             if (interact_ && cinema_bars_ <= 0) smith_.draw_overlay(*game_ui_, hud_, *interact_, s.character());
@@ -1479,7 +1499,9 @@ bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
                 if (!session_ || !session_->loaded() || !session_->has_character()) return false;
                 const game::HeroCharacter& h = session_->character();
                 return book_.target(t.substr(4), us, x, y) || hud::SmithWindow::target(t.substr(4), us, x, y) ||
+                       hud::HorseWindow::target(t.substr(4), us, x, y) ||
                        hud::MerchantWindow::target(t.substr(4), us, x, y) ||
+                       hud::HorseWindow::target(t.substr(4), us, x, y) ||
                        hud::WorldMapWindow::target(t.substr(4), us, x, y) ||
                        hud::Hud::target(t.substr(4), us, h.hero_class(), h.level(), x, y);
             }

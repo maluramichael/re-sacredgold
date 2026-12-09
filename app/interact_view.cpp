@@ -38,7 +38,8 @@ InteractHover InteractView::pick(const interact::Interaction& in, game::GameSess
     auto wanted = [&](const scene::ActorHit& h) {
         if (h.kind == scene::ActorHit::Creature) {
             for (const game::Creature& c : s.population().creatures())
-                if (c.id == h.id) return !c.gone && (!in.talk_of(c).empty() || in.is_trader(c));
+                if (c.id == h.id)
+                    return !c.gone && (!in.talk_of(c).empty() || in.is_trader(c) || in.is_horse_target(c));
             return false;
         }
         if (h.kind == scene::ActorHit::Object) {

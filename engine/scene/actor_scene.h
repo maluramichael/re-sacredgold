@@ -16,6 +16,7 @@
 
 #include "game/session.h"
 #include "scene/actor_models.h"
+#include "scene/riding.h"
 #include "scene/scene_outfit.h"
 #include "scene/world_scene.h"
 
@@ -90,6 +91,8 @@ public:
 private:
     // Baut das Zubehör neu, wenn sich die Belegung der Plätze geändert hat.
     void update_hero_outfit();
+    // Der Reiter auf dem Pferd unter dem Helden (scene/riding.h).
+    std::shared_ptr<const RiderPose> build_rider(double now);
 
     MotionFade hero_fade_;
     std::unordered_map<uint32_t, MotionFade> fades_;  // je Kreatur

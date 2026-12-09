@@ -70,6 +70,10 @@ public:
     // Zelle für die Wegsuche auf Ebene floor (siehe oben).
     const Cell* level_cell(int cx, int cy, int floor);
     bool walkable(int cx, int cy, int floor);
+    // Ein Reiter betritt keine Zelle der Halbbytes 3 (Teleport) und 5 bis 8 (Treppen), 0x4F7E10 (Sprungtabelle an
+    // 0x4F83F0 gelesen); den Eingang (9) lässt das Pferd draußen (0x5FCCB0), hier gleich gesperrt
+    // (docs/module-horses.md).
+    bool mount_blocked(int cx, int cy, int floor);
     static bool cell_walkable(const Cell* c);
     // Erweiterung Paket interact: Türen und andere Zellen der Skript-Auslöser (siehe DoorQuery). nullptr: wie bisher
     // (Türen gelten als offen).

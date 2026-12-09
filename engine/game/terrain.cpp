@@ -95,6 +95,13 @@ bool Terrain::walkable(int cx, int cy, int floor) {
     return true;
 }
 
+bool Terrain::mount_blocked(int cx, int cy, int floor) {
+    const Cell* c = level_cell(cx, cy, floor);
+    if (!c) return false;
+    const int nib = c->ground & 0x0F;
+    return nib == 3 || (nib >= 5 && nib <= 9);
+}
+
 double Terrain::interpolate(const int8_t h[4], double fx, double fy, double scale) {
     // Rautenmitte bei fx = fy = 0,5; dx in Einheiten von 48 Pixeln (rechts positiv), dy von 24 (unten positiv).
     const double dx = fx - fy, dy = fx + fy - 1.0;

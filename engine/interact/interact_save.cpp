@@ -4,6 +4,7 @@
 #include <map>
 #include <stdexcept>
 
+#include "game/horses.h"
 #include "game/save_io.h"
 #include "game/session.h"
 #include "interact/interaction.h"
@@ -361,6 +362,7 @@ void InteractionSaver::reset(Interaction& in) {
     in.paused_ = false;
     in.trade_ = TradeState();
     in.smith_ = SmithState();  // die Werkbank gehört zum verworfenen Stand
+    in.horse_ = HorseWindowState();
 }
 
 void drop_pending(Interaction& in) {
@@ -496,7 +498,7 @@ void apply_items(game::GameSession& s, Interaction& in, ItemStage st) {
 }  // namespace
 
 std::vector<uint8_t> save_game(const game::GameSession& s, const Interaction& in) {
-    return game::save_session(s, {save_interaction(in), save_trade(s, in), save_items(s, in)});
+    return game::save_session(s, {save_interaction(in), save_trade(s, in), save_items(s, in), s.horses().save()});
 }
 
 bool load_game(game::GameSession& s, Interaction& in, ByteView data, std::string* error) {
@@ -511,10 +513,12 @@ bool load_game(game::GameSession& s, Interaction& in, ByteView data, std::string
         }
         TradeStage trade = read_trade(game::find_save_section(data, kTradeSaveTag));
         ItemStage items = read_items(game::find_save_section(data, kItemSaveTag));
+        game::Horses::Stage horses = game::Horses::read(game::find_save_section(data, game::kHorseSaveTag));
         if (!game::load_session_state(s, data, error)) return false;
         if (have) InteractionSaver::apply(in, std::move(st));
         apply_trade(s, in, std::move(trade));
         apply_items(s, in, std::move(items));
+        s.horses().apply(std::move(horses));
         return true;
     } catch (const std::exception& e) {
         if (error) *error = e.what();

@@ -102,6 +102,8 @@ struct OriginalHero {
     // Stellen der Marke 0xFEEDF00D im entpackten Abschnitt 0xA0 für den Schreiber: des Helden und des gesteuerten
     // Objekts (beritten das Pferd, sonst dieselbe Stelle).
     size_t marker = 0, control_marker = 0;
+    uint32_t horse_type =
+        0;  // Typ des Pferdes, das der Held reitet (nur mit riding); Klasse und Stufe sind nicht gelesen
 };
 
 // Grunddaten eines Objekts der Welt (cObject 0x449AA0, docs/module-savegame.md "Die Welt").

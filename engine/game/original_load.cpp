@@ -5,6 +5,7 @@
 #include <set>
 
 #include "game/hero_character.h"
+#include "game/horses.h"
 #include "game/original_creatures.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
@@ -163,7 +164,16 @@ bool apply_original_save(GameSession& s, const OriginalSave& save, std::vector<s
         s.host().take_movies();
         s.host().take_sounds();
     }
-    if (h.riding) notes.push_back("Das Pferd fehlt: der Held steht zu Fuß");
+    s.horses().reset();
+    if (h.riding) {
+        // Der Held ritt: das Original steuert das Pferd. Es entsteht neu unter ihm (Klasse und Stufe sind im Stand
+        // nicht gelesen, docs/module-horses.md).
+        if (s.horses().restore_original_mount(int32_t(h.horse_type)))
+            notes.push_back(
+                "Das Pferd entsteht neu unter dem Helden (Klasse 1, Stufe 1): sein Stand ist nicht gelesen");
+        else
+            notes.push_back("Das Pferd fehlt: der Held steht zu Fuß");
+    }
 
     // Uhr: die Sitzung beginnt um 08:00 und zählt 24 Spielsekunden je Sekunde (app, docs/re/daynight.md).
     const int minutes = save.info.calendar.hour * 60 + save.info.calendar.minute;

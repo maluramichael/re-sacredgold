@@ -78,6 +78,14 @@ const HudPiece kPieces[] = {
     {1659, "GUI_portrait_UW_X11.TGA", 96, 0, 191, 127},
     {1666, "GUI_portrait_UW_X13.TGA", 0, 0, 95, 127},
     {1684, "GUI_portrait_UW_X17.TGA", 0, 128, 95, 255},
+    // Bildnisse der Pferdehändler (Typen 652 bis 656, 279, 288; docs/module-horses.md): je vier 96 x 128 in einem Bild
+    // GUI_portraitXnn, Nummer 839 + 4 (nn - 3) + Viertel (links oben, rechts oben, links unten, rechts unten).
+    {843, "GUI_portraitX04.TGA", 0, 0, 95, 127},
+    {848, "GUI_portraitX05.TGA", 96, 0, 191, 127},
+    {849, "GUI_portraitX05.TGA", 0, 128, 95, 255},
+    {850, "GUI_portraitX05.TGA", 96, 128, 191, 255},
+    {917, "GUI_portraitX22.TGA", 0, 128, 95, 255},
+    {921, "GUI_portraitX23.TGA", 0, 128, 95, 255},
     {175, "GUI_main_05.TGA", 195, 65, 226, 96},    // Gürtel: leere Flasche
     {176, "GUI_main_05.TGA", 129, 65, 160, 96},    // rot
     {177, "GUI_main_05.TGA", 129, 98, 160, 129},   // blau

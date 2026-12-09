@@ -38,6 +38,7 @@ class Interpreter;
 namespace sacred::game {
 
 class HeroCharacter;
+class Horses;
 
 struct HeroChoice {
     uint32_t hero_class = 1;  // 1 Seraphim ... 9 Dämonin (Creature.pak-Kennung)
@@ -126,6 +127,10 @@ public:
     HeroCharacter& character() { return *character_; }
     const HeroCharacter& character() const { return *character_; }
     bool has_character() const { return character_ != nullptr; }
+    // Pferde des Helden (horses.h), ab Ladeschritt 2.
+    Horses& horses() { return *horses_; }
+    const Horses& horses() const { return *horses_; }
+    bool has_horses() const { return horses_ != nullptr; }
     // Aufgedeckte Karte, Nadel und Marken (explored_map.h); update() deckt um den Helden auf.
     ExploredMap& explored() { return explored_; }
     const ExploredMap& explored() const { return explored_; }
@@ -154,6 +159,7 @@ private:
     std::unique_ptr<Game> game_;
     std::unique_ptr<HeroCharacter> character_;
     std::unique_ptr<Combat> combat_;  // nach character_: wird vor ihm freigegeben
+    std::unique_ptr<Horses> horses_;
     CellPos start_{3236, 2511, 1};
     size_t start_creatures_ = 0, start_objects_ = 0;
     size_t sectors_total_ = 0;

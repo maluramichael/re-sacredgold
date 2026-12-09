@@ -18,6 +18,12 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 | Taste 0 | fünfter Kunstplatz | ebenso; die eigene Zoom-Rückstellung liegt auf Pos1 | module-combat |
 | Wartende Teile beim Leeren eines Sockels | gehen verloren (`0x6A27B0`) | zurück in den Rucksack | module-smith |
 | Speichern mit offenem Schmiedefenster | nicht möglich | das Fenster schließt vorher, die Werkbank geht in den Rucksack | module-smith |
+| Pferd im Sattel | das Pferd wird gesteuert, der Reiter sitzt auf seinem Knochen (`0x4F4770`) | der Held wird gesteuert, das Pferd folgt jedes Bild seiner Stelle | module-horses |
+| Eingang, Treppe und Teleport für Reiter | Treppen und Teleporte sperrt der Schritt, der Eingang nimmt das Pferd nicht auf | alle vier Arten sperren die Zelle | module-horses |
+| Pferd rufen, besteigen, absteigen | Knopf des Pferdes in der Bildnisspalte | Taste H, Umschalt und Klick auf das Pferd | module-horses |
+| Aufsitzen und Absteigen | spielen die Bewegungen 165 und 167 | sofort | module-horses |
+| Stufe eines nachgestellten Pferdes im Stall | nach den Stufen des Sektors (`0x537270`) | Stufe des Helden | module-horses |
+| Spielstand des Originals mit Reiter | das Pferd mit Klasse, Stufe und Leben | ein neues Pferd der Klasse 1 und Stufe 1 unter dem Helden | module-horses, module-savegame |
 | Hauptmenü | nimmt erst nach einigen Sekunden Klicks an | sofort | module-ui |
 | Werteband und gesperrte Einträge in der Heldenwahl, Anzeige-Einstellungen | gibt es nicht | eigene Ergänzung | module-ui |
 | Ansicht des ersten Spiels (Sacred-Look) | 2.28 zeigt nur die Addon-Ansicht | beide Ansichten; die Sacred-Heldenwahl mit sechs Felsen ist geraten (kein Bild gefunden) | module-ui |

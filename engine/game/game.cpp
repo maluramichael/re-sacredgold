@@ -164,7 +164,7 @@ void Game::steer(double ux, double uy, Gait gait) {
         const double x = hero_.x + lx * at, y = hero_.y + ly * at;
         const int nx = unit_to_cell(x), ny = unit_to_cell(y);
         if (nx != cx || ny != cy) {
-            if (!terrain_.walkable(nx, ny, floor)) {
+            if (!terrain_.walkable(nx, ny, floor) || (mounted_ && terrain_.mount_blocked(nx, ny, floor))) {
                 // Um die Zelle herum: eine der beiden Zellen neben dem Schritt, deren Richtung am ehesten zum Ziel
                 // führt (0x4FB7E0; die drei Schwellen der Exe sind hier zum besten Wert über -0,6 vereinfacht).
                 const int sx = nx - cx, sy = ny - cy;
@@ -232,7 +232,9 @@ void Game::advance(double dt) {
         // Eine Zelle, die den Schritt abweist, lässt den Helden an seinem Platz (0x593CE0); der Gang läuft weiter.
         const CellPos prev = hero_.cell();
         const int nx = unit_to_cell(hero_.walk_x), ny = unit_to_cell(hero_.walk_y);
-        if ((nx != prev.x || ny != prev.y) && !terrain_.walkable(nx, ny, hero_.floor)) continue;
+        if ((nx != prev.x || ny != prev.y) &&
+            (!terrain_.walkable(nx, ny, hero_.floor) || (mounted_ && terrain_.mount_blocked(nx, ny, hero_.floor))))
+            continue;
         const double mx = hero_.walk_x - hero_.x, my = hero_.walk_y - hero_.y;
         hero_.distance += std::sqrt(mx * mx + my * my);
         hero_.x = hero_.walk_x;

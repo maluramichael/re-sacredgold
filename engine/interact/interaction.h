@@ -26,6 +26,7 @@
 #include "game/script_hooks.h"
 #include "game/session.h"
 #include "interact/chest_fill.h"
+#include "interact/horse.h"
 #include "interact/portals.h"
 #include "interact/quests.h"
 #include "interact/smith.h"
@@ -183,11 +184,28 @@ public:
     SmithState& smith() { return smith_; }
     const SmithState& smith() const { return smith_; }
 
+    // ---- Pferde (interact/horse.cpp) ----
+    // Pferdehändler, feiles oder frei zu reitendes Pferd: ein Klick darauf hat eine Folge.
+    bool is_horse_target(const game::Creature& c) const;
+    bool horse_window_open() const { return horse_.open; }
+    const HorseWindowState& horse_window() const { return horse_; }
+    void end_horse() { horse_.open = false; }
+    // Der Knopf Kaufen (auf einem Pferd) oder Verkaufen (auf dem Händler) und der Knopf Heilen; das Fenster schließt
+    // nach dem Handel.
+    bool horse_deal();
+    bool horse_heal();
+    // Das Pferd unter dem Zeiger besteigen oder, wer reitet, absteigen (Umschalt und Klick auf das Pferd).
+    bool mount_horse_now(uint32_t horse);
+    game::MountResult last_mount() const { return last_mount_; }
+    // Pferdetaste (H, an Stelle des Knopfs der Bildnisspalte 0x6D6C70): im Sattel absteigen (im Stehen), sonst das
+    // eigene Pferd besteigen, wenn es näher als 250 steht, sonst rufen (0x530D68).
+    bool horse_key();
+
     // ---- Zustand für Darstellung und Tests ----
     const DialogWindow& window() const { return window_; }
     bool window_open() const { return window_.open; }
     // Solange ein Fenster offen ist, handelt der Held auf keinen Klick in die Welt (OpenSacred, gesehen).
-    bool blocks_world() const { return window_.open; }
+    bool blocks_world() const { return window_.open || horse_.open; }
     ActionKind pending() const { return action_; }
     uint32_t pending_target() const { return target_; }
 
@@ -323,6 +341,8 @@ private:
     void check_trade();
     bool open_smith(uint32_t creature);
     void check_smith();
+    bool open_horse(uint32_t creature);
+    void check_horse();
     void fire_box(const TriggerBox& b);
     void act(ActionKind k, uint32_t target);
     bool open_container(game::WorldObject& o);
@@ -360,6 +380,8 @@ private:
     ItemSink* sink_ = &bag_;
     std::unique_ptr<rules::LootTables> loot_;
     SmithState smith_;
+    HorseWindowState horse_;
+    game::MountResult last_mount_ = game::MountResult::Ok;
     TradeState trade_;
 
     // Dialog

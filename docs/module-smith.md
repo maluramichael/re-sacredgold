@@ -1,6 +1,6 @@
 # Schmied
 
-Sockeln und Schmieden wie im Original (#3710). Code: `engine/rules/smith.*` (Rechnung), `engine/game/smith.*` (Werkbank), `engine/interact/smith.cpp` (wer schmiedet), `engine/hud/smith_window.*` (Fenster), Test `tests/test_smith.cpp`. Pferde sind nicht Teil dieses Stands.
+Sockeln und Schmieden wie im Original (#3710). Code: `engine/rules/smith.*` (Rechnung), `engine/game/smith.*` (Werkbank), `engine/interact/smith.cpp` (wer schmiedet), `engine/hud/smith_window.*` (Fenster), Test `tests/test_smith.cpp`. Pferde stehen in `docs/module-horses.md`.
 
 Herkunft: **belegt** heißt an der GOG-Exe 2.28 selbst disassembliert oder an den Spieldaten im Test geprüft. **Übernommen** heißt aus OpenSacred `docs/re/blacksmith.md` (dort am Code belegt), hier nicht nachgelesen.
 

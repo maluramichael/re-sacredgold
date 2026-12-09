@@ -14,6 +14,7 @@
 #include "game/hero_inventory.h"
 #include "gamedata/hero_template.h"
 #include "rules/character.h"
+#include "rules/horses.h"
 
 namespace sacred {
 struct GameData;
@@ -77,6 +78,9 @@ public:
     const std::unordered_map<int, int>& set_counts() const { return set_counts_; }
     rules::Difficulty difficulty() const { return difficulty_; }
     void set_difficulty(rules::Difficulty d);
+    // Im Sattel (game/horses.h): Reitfaktor auf A und Lebensanteil des Pferdes; rechnet neu, das Leben bleibt.
+    void set_rider(const rules::RiderBonus& r);
+    const rules::RiderBonus& rider() const { return rider_; }
     // Werte laufender Künste; rechnet die Kampfwerte neu, wenn sie sich ändern.
     void set_boost(const HeroBoost& b);
     const HeroBoost& boost() const { return boost_; }
@@ -143,6 +147,7 @@ private:
     std::vector<HeroArt> arts_;
     ArtBar art_bar_;
     HeroBoost boost_;
+    rules::RiderBonus rider_;
     int health_ = 0;
     int attribute_points_ = 0, skill_points_ = 0, skills_to_learn_ = 0;
     uint32_t seen_revision_ = 0xFFFFFFFFu;

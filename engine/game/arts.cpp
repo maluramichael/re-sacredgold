@@ -7,6 +7,7 @@
 #include "game/combat.h"
 #include "game/game.h"
 #include "game/hero_character.h"
+#include "game/horses.h"
 #include "game/path.h"
 #include "game/session.h"
 #include "game/terrain.h"
@@ -649,6 +650,10 @@ ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int fl
         return ArtOrder::NoTarget;
     const int wc = c_.hero_.weapon_class;
     if ((id == 1020 || style == ArtStyle::Blades) && (wc == 7 || wc == 12)) return ArtOrder::Refused;
+    // Im Sattel gilt das Flagbyte der Kunst (0x4D1BE0, 0x4D25A0, docs/module-horses.md).
+    if (s_.has_horses() && s_.horses().riding() &&
+        !rules::art_on_horseback(sp ? sp->flags : wa->flags, wc == 7 || wc == 12 || wc == 13 || wc == 14))
+        return ArtOrder::Refused;
     if (e->remaining > 0.01f) {
         if (t) {  // nicht bereit: der Held geht hin (0x6172C0)
             c_.cancel();
