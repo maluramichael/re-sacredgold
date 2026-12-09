@@ -5,7 +5,7 @@
 # Vorlage: re-playbook/templates/tools/shots.ps1 (nach re-nfsu tools/shots.ps1; HANDBUCH.md Abschnitt 21).
 # Im Projekt nur den Block "Projekt" anpassen und docs/images/shots.txt schreiben.
 # Abweichungen von der Vorlage in re-sacredgold (Spielsitzung per -script, Bilder schon da, siehe .inbox des Playbooks):
-#   Endung der Bilder ($Ext, hier png), ein Aufruf mit {shot} im Argument nimmt das Bild selbst auf ({repo} steht für
+#   Endung der Bilder ($Ext, hier jpg), ein Aufruf mit {shot} im Argument nimmt das Bild selbst auf ({repo} steht für
 #   den Repo-Ordner), Anführungszeichen in den Argumenten, vierte Spalte mit Bemerkung, Argumente "-" für Bilder, deren
 #   Aufruf sich nicht belegen lässt (-Check prüft sie, die Aufnahme überspringt sie), -Out für einen anderen Ordner.
 #
@@ -25,9 +25,9 @@ $Exe = "sacred.exe"                      # in .local/bin
 $BackgroundEnv = "SACRED_BACKGROUND"     # Hintergrundmodus (HANDBUCH.md Abschnitt 18)
 $Fixed = @("-res", "1280x720", "-mute")  # gilt für jede Aufnahme, ein eigenes -res der Zeile ersetzt das Vorgegebene
 $ShotAt = "-shot"                        # Schalter für die Bilddatei (BMP), entfällt bei Argumenten mit {shot}
-$Ext = "png"                             # Endung der Bilder im Repo (jpg: JPEG wie die Vorlage, png: PNG)
+$Ext = "jpg"                             # Endung der Bilder im Repo (jpg: JPEG wie die Vorlage, png: PNG)
 $Limit = 120                             # Sekunden je Aufnahme
-$Width = 1280                            # Breite der Bilder im Repo (die Docs nennen 1280 für die PNGs)
+$Width = 1280                            # Breite der Bilder im Repo (die Docs nennen 1280)
 $Pixel = $false                          # Pixelgrafik (SNES, kleine 2D-Auflösung): nächster Nachbar statt bikubisch
 
 $repo = Split-Path -Parent $PSScriptRoot
@@ -83,7 +83,7 @@ Set-Item "Env:$BackgroundEnv" "1"
 $jpeg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq "image/jpeg" }
 if ($Out) { New-Item -ItemType Directory -Force $Out | Out-Null; $images = (Resolve-Path $Out).Path }
 $quality = [System.Drawing.Imaging.EncoderParameters]::new(1)
-$quality.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, [long]88)
+$quality.Param[0] = [System.Drawing.Imaging.EncoderParameter]::new([System.Drawing.Imaging.Encoder]::Quality, [long]85)
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $failed = @()
 foreach ($s in $shots) {

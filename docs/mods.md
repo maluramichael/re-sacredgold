@@ -21,7 +21,7 @@ Ausprobieren mit dem Beispiel-Mod aus dem Repository (Abendhimmel im Hauptmenü,
 sacred.exe -mods <repo>/mods-example -preview menu
 ```
 
-![Hauptmenü mit Beispiel-Mod](images/mod-example.png)
+![Hauptmenü mit Beispiel-Mod](images/mod-example.jpg)
 
 ## Ladereihenfolge: `load_order.txt`
 

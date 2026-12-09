@@ -142,13 +142,13 @@ Unter `docs/images/`, aufgenommen mit dem Testskript oben im Hintergrundmodus ü
 
 | Bild | Zu sehen |
 |---|---|
-| `game-session-hero-choice.png` | Heldenwahl aus dem Hauptmenü per Testskript, Seraphim gewählt |
-| `game-session-loading.png` | Ladebildschirm mit dem Balken bei etwa der Hälfte (echter Fortschritt der Sitzung) |
-| `game-session-chapel-start.png` | Start in der Kapelle (Ebene 1, Zustand 2), eine Novizin auf der Treppe, Truhen mit der Textur aus Items.pak `+0x08` |
-| `game-session-novices.png` | nach dem Lauf auf den Platz: Novizinnen aus Startskript und Enter-Funktion |
-| `game-session-village.png` | Dorf in 50,40: Bauern, Schwein, Hühner, Bürger der Enter-Funktion |
-| `game-session-esc-menu.png` | Esc-Menü im Spiel |
-| `game-session-dwarf-start.png` | zurück ins Hauptmenü und zweites Spiel mit dem Zwerg an seiner Startzelle (3470, 2779) beim abgestürzten Luftschiff |
+| `game-session-hero-choice.jpg` | Heldenwahl aus dem Hauptmenü per Testskript, Seraphim gewählt |
+| `game-session-loading.jpg` | Ladebildschirm mit dem Balken bei etwa der Hälfte (echter Fortschritt der Sitzung) |
+| `game-session-chapel-start.jpg` | Start in der Kapelle (Ebene 1, Zustand 2), eine Novizin auf der Treppe, Truhen mit der Textur aus Items.pak `+0x08` |
+| `game-session-novices.jpg` | nach dem Lauf auf den Platz: Novizinnen aus Startskript und Enter-Funktion |
+| `game-session-village.jpg` | Dorf in 50,40: Bauern, Schwein, Hühner, Bürger der Enter-Funktion |
+| `game-session-esc-menu.jpg` | Esc-Menü im Spiel |
+| `game-session-dwarf-start.jpg` | zurück ins Hauptmenü und zweites Spiel mit dem Zwerg an seiner Startzelle (3470, 2779) beim abgestürzten Luftschiff |
 
 ## Vermutet
 
@@ -180,7 +180,7 @@ Geänderte bestehende Dateien (nur erweitert, keine Schnittstelle gebrochen):
 - `engine/ui/frontend.h/.cpp`: `FrontendEvent::underworld_campaign` (Feldzug beim Ereignis `StartGame`).
 - `README.md`: Stand, Bilder, Aufruf ohne `-preview`.
 
-Neue Dateien: `engine/flow/*`, `engine/game/actors.*`, `actor_ai.*`, `script_host.*`, `session.*`, `session_data.*`, `engine/scene/actor_models.*`, `actor_scene.*`, `app/game_shell.*`, `tests/test_flow.cpp`, diese Datei, sieben Bilder `docs/images/game-session-*.png`. Keine neue Bibliothek, keine Windows-API über XP SP3 hinaus.
+Neue Dateien: `engine/flow/*`, `engine/game/actors.*`, `actor_ai.*`, `script_host.*`, `session.*`, `session_data.*`, `engine/scene/actor_models.*`, `actor_scene.*`, `app/game_shell.*`, `tests/test_flow.cpp`, diese Datei, sieben Bilder `docs/images/game-session-*.jpg`. Keine neue Bibliothek, keine Windows-API über XP SP3 hinaus.
 
 Für den Integrations-Agenten:
 - `docs/xp-build.md`, Tabelle "Aufbau": Zeile `engine/flow/` (Ablauf der Sitzung, Testskript, `docs/module-flow.md`); bei `engine/game/` und `engine/scene/` Skript-Host, Spielobjekte, KI, Modellzwischenspeicher nennen; bei `app/` den Start ohne `-preview` und `-script`; Testliste um `test_flow`.

@@ -377,9 +377,9 @@ Unter `docs/images/`, aufgenommen mit den Testläufen oben (Hintergrundmodus, Di
 
 | Bild | Zu sehen |
 |---|---|
-| `multiplayer-session-browser.png` | Spielsuche mit der Sitzung "Abendrunde" (2 von 4 Spielern, Ancaria, Bronze, Ping 5 ms) vom lokalen Master-Server |
-| `multiplayer-create-session.png` | Kasten "Sitzung erstellen" über der Spielsuche |
-| `multiplayer-two-heroes.png` | Bild des Spielers: sein Gladiator "Gast" und der laufende Kampfmagier "Gastgeber" des Hosts am Startpunkt des Kampfmagiers, Namen über den Köpfen, Chatzeile über dem Gladiator und im Verlauf |
+| `multiplayer-session-browser.jpg` | Spielsuche mit der Sitzung "Abendrunde" (2 von 4 Spielern, Ancaria, Bronze, Ping 5 ms) vom lokalen Master-Server |
+| `multiplayer-create-session.jpg` | Kasten "Sitzung erstellen" über der Spielsuche |
+| `multiplayer-two-heroes.jpg` | Bild des Spielers: sein Gladiator "Gast" und der laufende Kampfmagier "Gastgeber" des Hosts am Startpunkt des Kampfmagiers, Namen über den Köpfen, Chatzeile über dem Gladiator und im Verlauf |
 
 ## Entscheidungen
 
@@ -434,7 +434,7 @@ Geänderte bestehende Dateien (nur erweitert, keine Schnittstelle gebrochen; all
 
 Erweiterungen für Kämpfe, Beute und Erfahrung der Spieler (#3715, alle additiv): `Combat` (`RemoteHero`, `HeroHit`, `ArtEffect` und ihre Haken, `hero_takes_damage` aus `creature_land_hit` herausgelöst, kleine Stellen in `update` und `update_creature`; Rest in `combat_remote.cpp`), `HeroArts::apply_remote_effect` und drei Meldestellen in `arts.cpp` (Rückstoß, Verwirrung, Bekehrung), `SectorRunner::set_extra_centers` und `is_active`, `CreatureBrain::set_extra_awake`, `Interaction` (`GroundItem::remote`, Ort im Eintrag, Anspruchs-Haken; Rest in `interaction_remote.cpp`), `engine/rules/party.*`, `kEngineNetVersion` 3, `NetPlay::world_frame` bekommt die `Interaction`.
 
-Neue Dateien: `engine/net/*`, `engine/ui/net_screens.cpp`, `engine/scene/player_figures.*`, `app/net_play.*`, `master_server/*`, `tests/test_net.cpp`, `tests/test_net_ui.cpp`, diese Datei, drei Bilder `docs/images/multiplayer-*.png`. Keine Fremdbibliothek, keine Windows-API über XP SP3 hinaus.
+Neue Dateien: `engine/net/*`, `engine/ui/net_screens.cpp`, `engine/scene/player_figures.*`, `app/net_play.*`, `master_server/*`, `tests/test_net.cpp`, `tests/test_net_ui.cpp`, diese Datei, drei Bilder `docs/images/multiplayer-*.jpg`. Keine Fremdbibliothek, keine Windows-API über XP SP3 hinaus.
 
 Für den Integrations-Agenten:
 

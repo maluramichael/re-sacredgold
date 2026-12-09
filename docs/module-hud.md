@@ -216,17 +216,17 @@ Unter `docs/images/`, Hintergrundmodus, Direct3D 9, mit ffmpeg nach PNG (1920 un
 
 | Bild | Zu sehen |
 |---|---|
-| `hud-bar-1920x1080.png` | Seraphim in der Kapelle: Leiste, Bildnis mit Lebensring und Erfahrungsbalken |
-| `hud-inventory-1920x1080.png` | Inventar, Ausrüstung und Statistik offen, ein Trank per Klick von (0, 2) nach (6, 2) gelegt, sein Tooltip unter dem Zeiger des Spiels |
-| `hud-character-1920x1080.png` | nur das Statistikfenster (C), Kopfleiste auf Attribute umgeschaltet |
-| `hud-inventory-darkelf-1024x768.png` | Dunkelelf in der Auflösung des Originals mit offenem Inventar (Vergleichsbild zum Abgleich) |
-| `hud-dwarf-2560x1080.png`, `hud-dwarf-3840x2160.png` | Zwerg in 21:9 und 4K, Gruppen an ihren Rändern, Tooltip des leeren Helmplatzes |
-| `hud-bar-3840x2160-crop.png` | Ausschnitt der Leiste in 4K |
-| `hud-vergleich-besser.png`, `hud-vergleich-schlechter.png` | Tooltip mit Gegenstandsvergleich (Karte 3346): Streithammer grün, Wurfdolch rot gegen die Klinge in der rechten Hand, 1280 x 720 |
+| `hud-bar-1920x1080.jpg` | Seraphim in der Kapelle: Leiste, Bildnis mit Lebensring und Erfahrungsbalken |
+| `hud-inventory-1920x1080.jpg` | Inventar, Ausrüstung und Statistik offen, ein Trank per Klick von (0, 2) nach (6, 2) gelegt, sein Tooltip unter dem Zeiger des Spiels |
+| `hud-character-1920x1080.jpg` | nur das Statistikfenster (C), Kopfleiste auf Attribute umgeschaltet |
+| `hud-inventory-darkelf-1024x768.jpg` | Dunkelelf in der Auflösung des Originals mit offenem Inventar (Vergleichsbild zum Abgleich) |
+| `hud-dwarf-2560x1080.jpg`, `hud-dwarf-3840x2160.jpg` | Zwerg in 21:9 und 4K, Gruppen an ihren Rändern, Tooltip des leeren Helmplatzes |
+| `hud-bar-3840x2160-crop.jpg` | Ausschnitt der Leiste in 4K |
+| `hud-vergleich-besser.jpg`, `hud-vergleich-schlechter.jpg` | Tooltip mit Gegenstandsvergleich (Karte 3346): Streithammer grün, Wurfdolch rot gegen die Klinge in der rechten Hand, 1280 x 720 |
 
 ## Abgleich mit Bildern des Originals (05.12.2026)
 
-Quellen, nur angesehen, nicht im Repo: das deutsche Let's Play https://www.youtube.com/watch?v=VRN2OlSrp4s bei 3:50 (Dunkelelf auf Stufe 2 mit offenem Inventar, 960 x 720 im 1280 x 720-Bild ab Spalte 160, auf 1024 x 768 zurückgerechnet) und das Steam-Bild https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/12320/0000003573.1920x1080.jpg (1024 x 768, Leiste auf Stufe 1). Engine-Bild dazu `hud-inventory-darkelf-1024x768.png` (Dunkelelf, Stufe 1).
+Quellen, nur angesehen, nicht im Repo: das deutsche Let's Play https://www.youtube.com/watch?v=VRN2OlSrp4s bei 3:50 (Dunkelelf auf Stufe 2 mit offenem Inventar, 960 x 720 im 1280 x 720-Bild ab Spalte 160, auf 1024 x 768 zurückgerechnet) und das Steam-Bild https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/12320/0000003573.1920x1080.jpg (1024 x 768, Leiste auf Stufe 1). Engine-Bild dazu `hud-inventory-darkelf-1024x768.jpg` (Dunkelelf, Stufe 1).
 
 | Teil | Ergebnis |
 |---|---|
@@ -272,7 +272,7 @@ Modernes Extra, kein Verhalten des Originals: unter den Zeilen des Tooltips eine
 
 **Tests** (`tests/test_item_compare.cpp`): `item_compare_stats` (besser, schlechter, gleich je Wertart, Faktor 1,5 des Schadens), `item_compare_rounding_and_kinds` (Rundung, Schaden je Art), `item_compare_ring_slots` (erster freier Platz, schwächerer Platz, Gleichstand, Magier mit vier Plätzen, Klasse ohne Platz), `item_compare_hand_slots` (Zweihänder nimmt die Hand mit, Schild gegen Zweihänder), `item_compare_original_mode` (nie im Original-Modus), `item_compare_setting` (Datei, Vorgabe, Fremdwerte), `item_compare_menu_row` (Zeile im internen Menü), `item_compare_script_hover` (Skriptzeile `move hud:NAME`) und `item_compare_tooltip` (mit Spieldaten: Seraphim mit der Klinge 7901 gegen Streithammer 1720 grün und Wurfdolch 1735 rot, Überschrift deutsch und englisch, getragener Gegenstand, falsche Klasse, Trank, Ringe frei und belegt). Der Boden ist nur von Hand gesehen, nicht im Test.
 
-**Ausprobieren.** `pwsh -File tools/try.ps1 vergleich` (Zeile in `tools/try.txt`): Seraphim im Goblinlager mit zwei Ringen am Finger, einem dritten Ring, einem Streithammer und einem Wurfdolch im Rucksack, Inventar offen, Zeiger auf dem Hammer. Dazu Zeiger auf die anderen Gegenstände fahren. Bilder `docs/images/hud-vergleich-besser.png` (Streithammer 1720 gegen die Klinge: Schaden +102, A +17, D +7, Feuer +30, alle grün) und `docs/images/hud-vergleich-schlechter.png` (Wurfdolch 1735: Schaden -13, A -2, D -2, rot), beide 1280 x 720, Direct3D 9, mit `tools/shots.ps1` aus den Zeilen von `docs/images/shots.txt` aufgenommen. Das Skript der Zeile (`move hud:cell:1:0`) ist die neue Skriptzeile "move hud:NAME" (fährt die Maus auf ein Ziel der Oberfläche, ohne zu klicken).
+**Ausprobieren.** `pwsh -File tools/try.ps1 vergleich` (Zeile in `tools/try.txt`): Seraphim im Goblinlager mit zwei Ringen am Finger, einem dritten Ring, einem Streithammer und einem Wurfdolch im Rucksack, Inventar offen, Zeiger auf dem Hammer. Dazu Zeiger auf die anderen Gegenstände fahren. Bilder `docs/images/hud-vergleich-besser.jpg` (Streithammer 1720 gegen die Klinge: Schaden +102, A +17, D +7, Feuer +30, alle grün) und `docs/images/hud-vergleich-schlechter.jpg` (Wurfdolch 1735: Schaden -13, A -2, D -2, rot), beide 1280 x 720, Direct3D 9, mit `tools/shots.ps1` aus den Zeilen von `docs/images/shots.txt` aufgenommen. Das Skript der Zeile (`move hud:cell:1:0`) ist die neue Skriptzeile "move hud:NAME" (fährt die Maus auf ein Ziel der Oberfläche, ohne zu klicken).
 
 **Offen.** Der Vergleich der Bonusplätze (Boni mit eigener Wirkung wie "+4 Waffenfertigkeit") fehlt; der Boden-Tooltip zeigt keine Werte des Gegenstands; die Überschrift folgt der Menüsprache, nicht der Sprache der Spieldaten (die Spieldaten haben eine feste Sprache).
 
@@ -302,7 +302,7 @@ Kaputte Werte lassen den bisherigen Wert stehen (eine Liste mit einem unbekannte
 
 **Tests** (`tests/test_loot_filter.cpp`): `loot_filter_off_shows_everything`, `loot_filter_min_quality`, `loot_filter_hide_types`, `loot_filter_min_value` (je Regel einzeln), `loot_filter_exceptions` (Gold, Einzigartiges, Sets, Quest nie), `loot_filter_original_mode_and_reveal`, `loot_filter_tiers` (Schwellen des Tooltips, Bonusplatz), `loot_filter_classes`, `loot_filter_parse_names` und `loot_filter_settings(_broken_values)` (Datei lesen und schreiben, kaputte Werte), `loot_filter_key_allowed`, `loot_filter_menu_rows` (Zeilen im internen Menü) und `loot_filter_real_drops` (mit Spieldaten: Stufen echter Beute). Der Boden ist nur von Hand gesehen, nicht im Test.
 
-**Ausprobieren.** `pwsh -File tools/try.ps1 lootfilter` (Zeile in `tools/try.txt`): 30 Kreaturen fallen im Goblinlager, danach liegt ihre Beute mit Namen am Boden, Weißes abgedunkelt; X halten zeigt alle Namen, ein Schild unter dem Zeiger leuchtet auf. Mit `hide` statt `dim` (Menü F10, Reiter Spiel, "Names of unwanted loot") verschwinden die Schilder. Bild: `docs/images/hud-lootfilter-dim.png`.
+**Ausprobieren.** `pwsh -File tools/try.ps1 lootfilter` (Zeile in `tools/try.txt`): 30 Kreaturen fallen im Goblinlager, danach liegt ihre Beute mit Namen am Boden, Weißes abgedunkelt; X halten zeigt alle Namen, ein Schild unter dem Zeiger leuchtet auf. Mit `hide` statt `dim` (Menü F10, Reiter Spiel, "Names of unwanted loot") verschwinden die Schilder. Bild: `docs/images/hud-lootfilter-dim.jpg`.
 
 **Offen.** Keine Regel nach Klasse des Helden (Gegenstände, die er nicht tragen kann), keine nach dem Vergleich zum Getragenen (`item_compare`), keine Listen von Typnummern. Hover-Hervorhebung und Taste wirken nur im Spiel, der Autopilot und das Skript halten keine Taste. Der Boden-Tooltip des Vergleichs (Karte 3346) hängt wie bisher am Schild unter dem Zeiger, auch bei einem versteckten.
 
@@ -318,9 +318,9 @@ Modernes Extra, kein Fenster des Originals (das Original hat keine Truhe, die al
 
 **Skript.** `click hud:chest:X:Y` und `move hud:chest:X:Y` (`SharedChestWindow::target`) fahren auf eine Zelle der Truhe; der Rucksack ist wie bisher `hud:cell:X:Y`.
 
-**Belegt und vermutet.** Belegt (selbst gesehen, 09.12.2026, Direct3D 9, 1280 x 720): Das Fenster öffnet über die Menüzeile, zeigt eingelegte Gegenstände samt Bild, Tooltip und Vergleich, die Zahl im Kopf stimmt (`docs/images/hud-truhe.png`); drei Klicks legen drei Gegenstände ein, drei Klicks nehmen sie wieder heraus, jedes Mal mit einem Stand in den Plätzen des Auto-Saves (Log "Gemeinsame Truhe: einlegen: Ok"); im Original-Modus bleibt die Datei aus und die Statuszeile des Menüs nennt den Grund. Vermutet oder eigene Festlegung: Gestaltung und Größe des Fensters (kein Fenster des Originals als Vorbild), die Klickbedienung, der Ort in der Menüzeile. Getestet ohne Renderer (`tests/test_shared_chest_window.cpp`, mit Spieldaten, bei 1024 x 768 und 1920 x 1080): Klick auf den Rucksack legt ein, Klick auf die Truhe nimmt heraus, leere Zellen tun nichts, Gegenstand am Zeiger wird eingelegt, ein Klick im Rucksack mit gehaltenem Gegenstand legt dort ab, Schließen des Inventars schließt das Fenster; das Zeichnen ist nur gesehen (Bilder), nicht getestet.
+**Belegt und vermutet.** Belegt (selbst gesehen, 09.12.2026, Direct3D 9, 1280 x 720): Das Fenster öffnet über die Menüzeile, zeigt eingelegte Gegenstände samt Bild, Tooltip und Vergleich, die Zahl im Kopf stimmt (`docs/images/hud-truhe.jpg`); drei Klicks legen drei Gegenstände ein, drei Klicks nehmen sie wieder heraus, jedes Mal mit einem Stand in den Plätzen des Auto-Saves (Log "Gemeinsame Truhe: einlegen: Ok"); im Original-Modus bleibt die Datei aus und die Statuszeile des Menüs nennt den Grund. Vermutet oder eigene Festlegung: Gestaltung und Größe des Fensters (kein Fenster des Originals als Vorbild), die Klickbedienung, der Ort in der Menüzeile. Getestet ohne Renderer (`tests/test_shared_chest_window.cpp`, mit Spieldaten, bei 1024 x 768 und 1920 x 1080): Klick auf den Rucksack legt ein, Klick auf die Truhe nimmt heraus, leere Zellen tun nichts, Gegenstand am Zeiger wird eingelegt, ein Klick im Rucksack mit gehaltenem Gegenstand legt dort ab, Schließen des Inventars schließt das Fenster; das Zeichnen ist nur gesehen (Bilder), nicht getestet.
 
-**Ausprobieren.** `pwsh -File tools/try.ps1 gemeinsame-truhe` (Zeile in `tools/try.txt`): öffnet das Menü, die Truhe, legt drei Gegenstände ein und zeigt den Tooltip des Tranks; Bild `docs/images/hud-truhe.png` mit `tools/shots.ps1` aus der Zeile `hud-truhe` von `docs/images/shots.txt`.
+**Ausprobieren.** `pwsh -File tools/try.ps1 gemeinsame-truhe` (Zeile in `tools/try.txt`): öffnet das Menü, die Truhe, legt drei Gegenstände ein und zeigt den Tooltip des Tranks; Bild `docs/images/hud-truhe.jpg` mit `tools/shots.ps1` aus der Zeile `hud-truhe` von `docs/images/shots.txt`.
 
 **Offen.** Ziehen in eine bestimmte Zelle der Truhe und Sortieren; Gold in der Truhe; Tonrückmeldung; die Truhe als Objekt in der Stadt (der Behälter 0xCB und das Truhenfenster des Originals sind nicht gelesen).
 
@@ -399,6 +399,6 @@ Geänderte bestehende Dateien:
 - `progress/features.txt`: "Bottom bar (health ring, experience, arts, potion belt)" (statt "health, mana, arts", Sacred hat kein Mana), "Inventory window", "Character window", "Game mouse cursor" mit den Fällen oben.
 - `README.md`: Stand, Bilder; `docs/xp-build.md`: Aufbau, Stand Meilenstein 10.
 
-Neue Dateien: `engine/hud/*`, `engine/game/hero_inventory.*`, `engine/game/hero_character.*`, `tests/test_hud.cpp`, diese Datei, sieben Bilder `docs/images/hud-*.png`. Keine neue Bibliothek, keine Windows-API über XP SP3 hinaus (`SetClassLongPtrA` ist auf Win32 `SetClassLongA`).
+Neue Dateien: `engine/hud/*`, `engine/game/hero_inventory.*`, `engine/game/hero_character.*`, `tests/test_hud.cpp`, diese Datei, sieben Bilder `docs/images/hud-*.jpg`. Keine neue Bibliothek, keine Windows-API über XP SP3 hinaus (`SetClassLongPtrA` ist auf Win32 `SetClassLongA`).
 
 Für die Pakete combat und Speichern: Leben über `HeroCharacter::set_health`, Erfahrung über `add_experience`, Kampfwerte aus `block()`; Beute über `give_item`; alles für den Spielstand über `HeroInventory::items()`, `backpack().items()`, `worn()`, `gold()` und `HeroCharacter::sheet()`.

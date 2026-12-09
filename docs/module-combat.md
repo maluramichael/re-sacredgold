@@ -327,10 +327,10 @@ Unter `docs/images/`, aufgenommen mit dem Testskript im Hintergrundmodus über D
 
 | Bild | Zu sehen |
 |---|---|
-| `combat-wolves.png` | drei Wölfe kommen auf die Seraphim zu |
-| `combat-fight.png` | die Seraphim kämpft mit den Wölfen, Schadenszahlen gelb (ihre Treffer) und rot (Bisse) |
-| `combat-loot.png` | Leiche am Ende der Todesbewegung, ihr Gold mit Namensschild (Paket interact) |
-| `combat-levelup.png` | nach drei Wölfen und acht Goblinkriegern Stufe 2 im Statistikfenster (Leben 102 von 137), ein magischer Zweihänder als Beute am Boden |
+| `combat-wolves.jpg` | drei Wölfe kommen auf die Seraphim zu |
+| `combat-fight.jpg` | die Seraphim kämpft mit den Wölfen, Schadenszahlen gelb (ihre Treffer) und rot (Bisse) |
+| `combat-loot.jpg` | Leiche am Ende der Todesbewegung, ihr Gold mit Namensschild (Paket interact) |
+| `combat-levelup.jpg` | nach drei Wölfen und acht Goblinkriegern Stufe 2 im Statistikfenster (Leben 102 von 137), ein magischer Zweihänder als Beute am Boden |
 
 ## Vermutet
 
@@ -362,6 +362,6 @@ Geänderte bestehende Dateien (nur ergänzt):
 - `progress/features.txt`: "Creature AI and attacks", "Combat in the game", "Sounds in the game (steps, combat)".
 - `README.md`: Stand, Bilder.
 
-Neue Dateien: `engine/game/combat.*`, `app/combat_view.*`, `tests/test_combat.cpp`, diese Datei, Bilder `docs/images/combat-*.png`. Keine neue Bibliothek, keine Windows-API über XP SP3 hinaus.
+Neue Dateien: `engine/game/combat.*`, `app/combat_view.*`, `tests/test_combat.cpp`, diese Datei, Bilder `docs/images/combat-*.jpg`. Keine neue Bibliothek, keine Windows-API über XP SP3 hinaus.
 
 Für den Integrations-Agenten: `docs/xp-build.md` Tabelle "Aufbau" bei `engine/game/` den Kampf nennen, Testliste um `test_combat`, Stand Meilenstein 7 und 8 (erster Gegner besiegt, Gegner greifen an).

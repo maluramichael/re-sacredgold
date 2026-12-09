@@ -148,7 +148,7 @@ Selbst geprüft an der Engine (`waypoint_travel`): Steine werden beim ersten Bet
 
 Einstellung `waypoint_map` (`sacred.ini`, Launcher Reiter Controls "Choose the destination on the world map instead of the list", Vorgabe aus). Mit ihr öffnet das Betreten eines Tors statt der Liste die Weltkarte (`hud::MapScreens::open_stones`, `WorldMapWindow::open_travel`): die freigeschalteten Steine der Hauptwelt stehen mit ihrem Namen (`UI_PORTAL_*`) und dem Zeichen der Weltkarte (Bild 125, größer, unter dem Zeiger gelb) darauf, noch gesperrte blass ohne Namen, oben der Titel `UI_PORTAL_TITLE`. Ein Klick auf einen freigeschalteten Stein reist wie die Zeile der Liste (`Interaction::use_portal`) und schließt die Karte; Esc, das Kreuz und M schließen Karte und Liste ohne Reise. Die Karte lässt sich wie sonst verschieben, die Lupe der linken Taste gibt es weiter, solange der Klick keinen Stein trifft. Die Welt steht, solange die Karte offen ist (wie bei M). Im Original-Modus ist die Einstellung ohne Wirkung, es bleibt bei der Liste des Originals. In der Unterwelt bleibt es bei der Liste: die Zellen der sieben Ziele 14 bis 20 sind Zellen der Unterwelt, die die Abbildung der Weltkarte (`world_map_pixel`) zum Teil in die Bildzeilen der Hauptwelt setzt (gerechnet, nicht am Bild geprüft: Kennung 14 bei Pixel y 973, Kennung 17 bei 2578, die Unterweltzeilen enden bei 768), die Unterweltkarte ist nicht geprüft; offen. Die Steine auf der Karte stehen an der Ankunftszelle der Liste (Tabelle oben), nicht an der Zelle des Tors (wenige Zellen daneben).
 
-Test `waypoint_map_list` (zwei Steine frei: Klick auf einen gesperrten tut nichts, Klick auf Schönblick meldet 0 und reist, Esc schließt ohne Reise, die gewöhnliche Karte wählt nichts), Bild `docs/images/hud-weltkarte-steine.png` (`hud_world_map_window` mit `SACRED_HUD_DUMP`). Zum Ausprobieren `tools/try.txt` "wegsteine" (die Skriptzeiten, Laufen, Esc, Teleport, Laufen, sind nicht in einem Fenster ausprobiert, nur das Lesen der Zeile ist geprüft). Die Karte wurde nur im Test mit dem Software-Rasterer gezeichnet, nicht im Spielfenster.
+Test `waypoint_map_list` (zwei Steine frei: Klick auf einen gesperrten tut nichts, Klick auf Schönblick meldet 0 und reist, Esc schließt ohne Reise, die gewöhnliche Karte wählt nichts), Bild `docs/images/hud-weltkarte-steine.jpg` (`hud_world_map_window` mit `SACRED_HUD_DUMP`). Zum Ausprobieren `tools/try.txt` "wegsteine" (die Skriptzeiten, Laufen, Esc, Teleport, Laufen, sind nicht in einem Fenster ausprobiert, nur das Lesen der Zeile ist geprüft). Die Karte wurde nur im Test mit dem Software-Rasterer gezeichnet, nicht im Spielfenster.
 
 Offen: was die Exe bei einem Klick auf das Tor selbst tut und ob ihr Fenster die Welt sperrt; der Effekt des Tors; die Reise-Karte der Unterwelt; Schnellreise ohne Tor (die Exe kennt sie nicht, die Engine bietet sie nicht an).
 
@@ -200,9 +200,9 @@ sacred.exe -res 1920x1080 -vsync 0 -mute -class 5 -no-logos -no-intro -script "a
 
 | Bild | Zu sehen |
 |---|---|
-| `interact-dialog-elf.png` | Waldelfe am Start: Klick auf den Dunkelelfen, sein Dialog aus dem Skript mit Name, Text und Knopf |
-| `interact-chest-loot.png` | die Truhe am Start offen (Bewegung 170), ihre zwei Gegenstände mit Schildern am Boden, darüber die Meldungszeile des Akttitels |
-| `interact-cave.png` | nach dem Klick auf den Höhleneingang: die Heldin in der Höhle (5859, 3851) |
+| `interact-dialog-elf.jpg` | Waldelfe am Start: Klick auf den Dunkelelfen, sein Dialog aus dem Skript mit Name, Text und Knopf |
+| `interact-chest-loot.jpg` | die Truhe am Start offen (Bewegung 170), ihre zwei Gegenstände mit Schildern am Boden, darüber die Meldungszeile des Akttitels |
+| `interact-cave.jpg` | nach dem Klick auf den Höhleneingang: die Heldin in der Höhle (5859, 3851) |
 
 ## Vermutet
 

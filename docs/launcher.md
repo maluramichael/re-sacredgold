@@ -2,7 +2,7 @@
 
 `re-sacredgold-launcher.exe` (Quellen in `launcher/`) ist das Fenster, das Spieler vor dem Spiel sehen: Spielordner wählen, jede Einstellung und jeden Startschalter der Engine auf den Reitern Game, Graphics, Controls, Mods und Developer setzen, Mods ein- und ausschalten, ordnen und installieren, "Play". Gehört zu Meilenstein 15 (Mods) und 16 (Installer). Gebaut wie Engine und Setup: Win32-Dialog, C++17, v141_xp, statische Runtime, Subsystem 5.01, Manifest `asInvoker` mit Common Controls 6, keine Fremdbibliothek. Aufbau und Kopfzeile nach dem Launcher des STTA Community Patch und dem Setup von re-silver (beide vom selben Autor, Code durfte übernommen werden).
 
-![Launcher mit dem Beispiel-Mod und zwei Test-Mods](images/launcher.png)
+![Launcher mit dem Beispiel-Mod und zwei Test-Mods](images/launcher.jpg)
 
 Das Bild ist der Fensterinhalt (Reiter Mods), aufgenommen vom Launcher selbst per `PrintWindow` (`-shot`), im Hintergrundmodus ohne Fokus. Mods-Ordner: der Beispiel-Mod aus `mods-example/` als .zip über `-install` installiert, dazu zwei Test-Mods im Temp-Ordner: "Blade Tweak" ändert dieselbe Waffe und denselben Text (vier Konflikte, Blade Tweak steht oben und gewinnt), "HD Sounds" verlangt Engine 99.0 und ist rot markiert. Der Spielordner wurde für das Bild über ein kurzzeitiges Laufwerk `S:` angegeben.
 
@@ -114,7 +114,7 @@ Von Hand geprüft (Entwicklungsrechner, Windows 11, alles im Hintergrundmodus):
 
 ## Integration
 
-Neue Dateien: `launcher/` (`main.cpp`, `launcher_logic.h/.cpp`, `zip.h/.cpp`, `launcher.rc`, `resource.h`, `launcher.manifest`, `CMakeLists.txt`), `tests/test_launcher.cpp`, `docs/launcher.md`, `docs/images/launcher.png`. Die Typen liegen in `sacred::launcher`, außerhalb von `engine/` (von `tools/check-names.ps1` nicht erfasst, Namen trotzdem eindeutig).
+Neue Dateien: `launcher/` (`main.cpp`, `launcher_logic.h/.cpp`, `zip.h/.cpp`, `launcher.rc`, `resource.h`, `launcher.manifest`, `CMakeLists.txt`), `tests/test_launcher.cpp`, `docs/launcher.md`, `docs/images/launcher.jpg`. Die Typen liegen in `sacred::launcher`, außerhalb von `engine/` (von `tools/check-names.ps1` nicht erfasst, Namen trotzdem eindeutig).
 
 Geänderte bestehende Dateien:
 
