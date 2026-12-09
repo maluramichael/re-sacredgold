@@ -16,7 +16,7 @@ A from-scratch engine for Sacred Gold, the action RPG by Ascaron (2004/2005, Sac
 <!-- status:start -->
 **Features: 100 of 100 (100 %). Script records with an effect: 2,203,278 of 2,203,278 (100 %). Script command types: 113 of 113.** Data 15/15, Graphics 20/20, Controls 3/3, Game 17/17, Rules 11/11, Interface 13/13, Sound 4/4, Movies 2/2, Extras 7/7, Multiplayer 8/8. As of 2026-12-09 19:45, details in [docs/progress.md](docs/progress.md).
 
-The autopilot gets to step S10 of the plan (docs/plan.md, S0 to S10) in one run from program start, with player input only ([how](docs/durchspielen.md)).
+The autopilot plays the main quest from program start to the rebel camp below the capital (quest 59 begins) in one run, with player input only and 129 invulnerability helps counted along the way ([how](docs/durchspielen.md)).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
@@ -140,14 +140,14 @@ The shared chest is another extra, never active in original mode: one chest of 2
 
 ## Autopilot
 
-`sacred.exe -autopilot` plays the start of the game in one run, with nothing but what a player has: clicks, keys and menus. It goes through the logos and the main menu, picks the Seraphim, accepts the novice's task in the chapel, opens the chest, kills the seven robbers behind the abbey, picks up their loot, equips an item, saves, returns to the main menu and loads, walks back to report, goes on to the commander in the garrison, crosses the stone bridge, walks to Porto Vallum with the commander's letter and frees Wilbur from the orc fort. It reads the game state and the drawn models only to find what to click. The route is in `tests/playthrough/*.route`, the walkthroughs it follows in [docs/loesungsweg.md](docs/loesungsweg.md) (German).
+`sacred.exe -autopilot` plays the start of the game in one run, with nothing but what a player has: clicks, keys and menus. It goes through the logos and the main menu, picks the Seraphim, accepts the novice's task in the chapel, opens the chest, kills the seven robbers behind the abbey, picks up their loot, equips an item, saves, returns to the main menu and loads, walks back to report, goes on to the commander in the garrison, crosses the stone bridge, walks to Porto Vallum with the commander's letter, frees Wilbur from the orc fort and follows the main quest through Prince Valor, the road to Krähenfels, Baron DeMordrey, the Lindworm pass, Mascarell, the forest fortress, the desert fort Khorad-Nur and Braverock down into the sewers below the capital and the rebel camp. It reads the game state and the drawn models only to find what to click. The route is in `tests/playthrough/*.route`, the walkthroughs it follows in [docs/loesungsweg.md](docs/loesungsweg.md) (German).
 
 ```
 pwsh -File tools/autopilot.ps1 -Build
 sacred.exe -showcase [-showcase-window x,y,w,h] [-showcase-speed 1..128|max] [-showcase-sound] [-showcase-hold]
 ```
 
-The first line runs it headless in about four minutes, the second shows the same run in a window that does not take the focus. Click into it, then `+` and `-` double or halve the speed (1x to 128x, then unlimited) and Esc closes it. Sound is only available at 1x. The only help it may use is invulnerability, switched on per route and counted each time it prevents a death; the routes beyond the garrison use it and the run counts 477 helps at the moment, the goal is zero. Where it ends today: after Wilbur's death and the film of the second act, with quest 51 open; the next route section is not written yet (details in [docs/durchspielen.md](docs/durchspielen.md), German). The same run is a test case, executed locally before a push and skipped on GitHub, which has no game data.
+The first line runs it headless in about a quarter of an hour, the second shows the same run in a window that does not take the focus. Click into it, then `+` and `-` double or halve the speed (1x to 128x, then unlimited) and Esc closes it. Sound is only available at 1x. The only help it may use is invulnerability, switched on per route and counted each time it prevents a death; the routes beyond the garrison use it and the run counts 129 helps at the moment (almost all where no healing potion was left; the list per section is in the German notes), the goal is zero. Where it ends today: in the rebel camp with quest 59 open; the run with cheats goes on to the library of the elders (quest 50), the rest of the main quest up to the credits is not played yet (details in [docs/durchspielen.md](docs/durchspielen.md), German). The same run is a test case, executed locally before a push and skipped on GitHub, which has no game data.
 
 ## Launcher and mod manager
 
