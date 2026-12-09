@@ -709,7 +709,7 @@ Autopilot::Step Autopilot::step_talk(AutopilotView& v, const RouteStep& s) {
         return Step::Busy;
     }
     // Ein Klick während einer Kampfkunst ginge verloren (module-combat.md "Kampfkünste im Spiel").
-    if (session->has_combat() && session->combat().arts().busy()) return Step::Busy;
+    if (session->has_combat() && session->combat().arts().playing()) return Step::Busy;
     const game::Hero& h = session->game().hero();
     if (c->floor != h.floor || cells(c->cell_x(), c->cell_y(), h.cell_x(), h.cell_y()) > 4) {
         walk_click(v, c->cell_x(), c->cell_y());
@@ -777,7 +777,8 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
         const game::Creature* c = creature_by_id(*session, target);
         const game::HeroFight& hf = session->combat().hero();
         const bool close_by = cells(c->cell_x(), c->cell_y(), h.cell_x(), h.cell_y()) <= 6;
-        if (session->combat().arts().busy() && close_by) {  // eine Kunst läuft: nichts dazwischen klicken
+        if (session->combat().arts().playing() && close_by) {  // eine Kunst wird gespielt: nichts dazwischen klicken
+                                                               // (geht er noch hin, gibt ein Klick sie auf)
             cooldown_ = 10;
             return Step::Busy;
         }
@@ -804,7 +805,7 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
         cooldown_ = 30;
         return Step::Busy;
     }
-    if (session->combat().arts().busy()) return Step::Busy;  // die letzte Kunst erst ausspielen
+    if (session->combat().arts().playing()) return Step::Busy;  // die letzte Kunst erst ausspielen
     return ++st_.quiet > 90 ? Step::Done : Step::Busy;
 }
 
@@ -1135,7 +1136,8 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     if (moving && s.verb != "talk" && !in->trading() && train(v)) return true;
     if (moving) {
         if (const uint32_t enemy = attacker(*session, 3)) {
-            if (session->combat().arts().busy()) {  // eine Kunst läuft: nichts dazwischen klicken
+            if (session->combat().arts().playing()) {  // eine Kunst wird gespielt: nichts dazwischen klicken (geht er
+                                                       // noch hin, gibt ein Klick sie auf)
                 cooldown_ = 10;
                 return true;
             }
@@ -1403,6 +1405,18 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
             continue;
         }
         const RouteStep& s = sec.steps[index_];
+        // Steht der Held 40 s still, obwohl der Schritt ihn bewegen soll: Lage in den Bericht (zur Fehlersuche).
+        if (session && session->has_character() && v.state() == State::Playing) {
+            const game::Hero& h = session->game().hero();
+            const bool travels = s.verb == "walk" || s.verb == "march" || s.verb == "gate" || s.verb == "open";
+            if (h.cell_x() != still_x_ || h.cell_y() != still_y_ || !travels) {
+                still_x_ = h.cell_x(), still_y_ = h.cell_y(), still_since_ = frames_;
+            } else if (frames_ - still_since_ >= 40 * uint64_t(kHz)) {
+                still_since_ = frames_;
+                say("Stillstand bei Schritt \"" + s.text() + "\"");
+                dump(v);
+            }
+        }
         if (interrupt(v, s)) return emit();
         const Step r = run_step(v, s);
         if (r == Step::Busy) return emit();

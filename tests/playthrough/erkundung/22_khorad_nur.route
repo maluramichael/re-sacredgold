@@ -1,5 +1,5 @@
-# Quest 55: durch das Tor in die Wüste nach Khorad-Nur und den Orkschamanen besiegen (docs/loesungsweg.md 25).
-# Das Dämonenhorn nimmt der Lauf noch nicht: Quest 55 bleibt offen.
+# Quest 55: durch das Tor in die Wüste nach Khorad-Nur und den Orkschamanen besiegen, das Dämonenhorn nehmen, das
+# Quest 56 beginnt (docs/loesungsweg.md 25 und 26).
 step S11
 limit 4000
 protect on
@@ -12,4 +12,10 @@ loot 6                 # sein Schlüssel entsperrt das Tor
 march res:18244 6      # der Orkschamane, durch das Tor: Untote gegen Orks
 hunt 3515 3608 12
 shot 39-khorad-nur
+march res:18238 3      # das Dämonenhorn erscheint, wo der Schamane fiel
+talk res:18238         # Cinematic2: Quest 56, die Kreatur verschwindet
+close
+expect quest 55 done
+expect quest 56 open
+shot 40-daemonenhorn
 protect off

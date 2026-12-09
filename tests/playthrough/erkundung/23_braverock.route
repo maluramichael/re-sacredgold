@@ -1,0 +1,10 @@
+# Quest 56: in Braverock zu Lara Aisha (res:18239), dann zu ihrem Verbindungsmann (res:18243) (docs/loesungsweg.md 26).
+step S11
+limit 6000
+protect on
+march res:18239 6
+shot 41-lara-aisha
+talk res:18239
+close
+shot 42-nach-lara
+protect off

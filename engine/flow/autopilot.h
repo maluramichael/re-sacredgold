@@ -241,6 +241,8 @@ private:
     // Kampfkünste: bis zu welchem Bild eine Kunst nach einem Versuch ruht.
     std::map<int, uint64_t> art_rest_;
     int arts_used_ = 0, scavenged_ = 0;  // für den Bericht
+    int still_x_ = -1, still_y_ = -1;
+    uint64_t still_since_ = 0;  // seit wann der Held auf derselben Zelle steht
     // Beute und Rucksack, über Schritte hinweg.
     uint32_t scav_target_ = 0;
     uint64_t scav_since_ = 0;
