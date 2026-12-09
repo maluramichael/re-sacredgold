@@ -507,6 +507,7 @@ SACRED_TEST(launcher_window_roundtrip) {
     other.compare_tooltip = false;                   // Vorgabe 1
     other.loot.mode = rules::LootMode::Hide;         // Vorgabe off
     other.loot.min_quality = rules::LootTier::Rare;  // Vorgabe normal
+    other.achievements = false;                      // Vorgabe 1
     other.opt.detail_level = 0;
     other.opt.map_alpha = 5;
     other.opt.sfx_volume = 7;
