@@ -511,6 +511,14 @@ void Autopilot::dump(AutopilotView& v) {
             hf.phase_time, hf.strike_len, hf.strike_rate, hf.weapon_class, hf.hits_done, hf.strikes_left,
             int(hf.held)));
     }
+    if (in) {
+        std::string fired;
+        const auto& names = in->fired();
+        for (size_t i = names.size() > 8 ? names.size() - 8 : 0; i < names.size(); ++i) fired += names[i] + " ";
+        const interact::TriggerBox* box = in->triggers().box_at(h.cell_x(), h.cell_y(), h.floor);
+        say("  Auslöseflächen: zuletzt " + (fired.empty() ? std::string("keine") : fired) + ", unter dem Helden " +
+            (box ? box->name : std::string("keine")));
+    }
     if (in && in->window_open()) {
         const interact::DialogWindow& w = in->window();
         say(format("  Fenster: Dialog %s, Sprecher %u, %zu Knöpfe", w.dialog.c_str(), w.speaker, w.buttons.size()));
@@ -815,6 +823,12 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
             return Step::Busy;
         }
         if (cells(c->cell_x(), c->cell_y(), h.cell_x(), h.cell_y()) > 7) {
+            // Kommt er in einer Minute nicht hin (hinter Mauern, auf einem anderen Stockwerk), lässt er sie.
+            if (++st_.attempts[target] > 120) {
+                st_.refused.insert(target);
+                say(format("Kreatur %u (Typ %d) bei %d,%d ist nicht zu erreichen", target, c->type, c->cell_x(),
+                           c->cell_y()));
+            }
             walk_click(v, c->cell_x(), c->cell_y());
             cooldown_ = 30;
             return Step::Busy;
