@@ -367,7 +367,8 @@ SACRED_TEST(net_interpolation) {
     // Abgefragt in 10-ms-Schritten: die Lage folgt der wahren Bahn (um die Verzögerung versetzt) ohne Sprünge.
     double prev = -1;
     bool monotonic = true;
-    for (double now = 0.6; now < 2.0; now += 0.01) {
+    for (int tick = 0; tick < 140; ++tick) {
+        const double now = 0.6 + 0.01 * tick;
         HeroNetState o;
         double speed = 0;
         b.sample(now, &o, &speed);
@@ -668,7 +669,8 @@ SACRED_TEST(net_host_client_memory) {
     NetIdentity nid;
     NetClient nobody(lonely, make_address(10, 0, 0, 99, 26180), nid, 5, cc);
     nobody.connect_timeout = 2.0;
-    for (double u = t; u < t + 3.0; u += 0.05) {
+    for (int step = 0; step < 60; ++step) {
+        const double u = t + 0.05 * step;
         net.advance(u);
         nobody.update(u);
     }
