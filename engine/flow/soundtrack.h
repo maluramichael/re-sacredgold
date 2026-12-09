@@ -69,6 +69,10 @@ public:
     void hero_death();
     // Stimme oder Geräusch, einmal. 0, wenn nichts klingt.
     SoundHandle sound(uint32_t id, float volume, float pan = 0.0f);
+    // Ein Geräusch als Dauerton mit veränderlicher Lautstärke (der Regen, #3713): läuft es noch, wird nur die
+    // Lautstärke gesetzt, sonst beginnt es von vorn; volume 0 hält es an. Gibt die Kennung für den nächsten Aufruf
+    // zurück.
+    SoundHandle loop_sound(SoundHandle current, uint32_t id, float volume);
     void stop(SoundHandle h);
 
     // Der eine Anschluss an den Ablauf.

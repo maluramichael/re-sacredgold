@@ -69,8 +69,18 @@ struct SectorLayer {
     uint32_t offset = 0, size = 0;  // im entpackten Block
 };
 
+// Wettereintrag aus dem Anhang eines Sektors (28 Byte, 0x625290): Art 0 Regen, 1 Nebel, 2 Schnee; vier Zeiten in
+// Sekunden (kürzeste und längste Zeit aus, kürzeste und längste Zeit an), dann kleinste und größte Stärke. Gelesen
+// an allen 6.050 Sektoren (tests/test_weather.cpp): 307 Regen, 1.031 Nebel, 46 Schnee.
+struct WeatherEntry {
+    uint16_t type = 0;
+    uint32_t off_min = 0, off_max = 0, on_min = 0, on_max = 0;
+    uint8_t lowest = 0, highest = 0;
+};
+
 struct Sector {
     SectorKey key;
+    std::vector<WeatherEntry> weather;  // belegte Einträge der Arten 0 bis 2 (Wetter), in der Reihenfolge des Anhangs
     std::string name;
     std::vector<Cell> cells;          // 4.096
     std::vector<SectorLayer> layers;  // erster Kopf ist der Boden selbst (Größe 0)

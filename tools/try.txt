@@ -23,3 +23,8 @@ regionen|Quest 301: Bauer und Tochter mit ihren Kühen stehen jetzt da (Region3I
 sets|Drei Teile eines Sets am Helden (Tooltips zeigen Teile und Boni) und zwei Runen im Rucksack: rechte Taste liest sie|-tp 3237,2527 -wear 4088,4077,4090,5570,5569|+900:key i
 schmied|Schmied anklicken, Rüstung ins Raster, runder Knopf oder Ring in einen Sockel, Hammer|-tp 3255,2869 -gold 100000 -wear 3081,4864|
 speichern-original|Stand des Originals laden und sichern: danach liegt save/original/GAME07.PAK neben der Exe (im Spielordner Save passiert nichts); braucht die Teststände in .local/oracle/saves des Hauptbaums|-original-saves ../oracle/saves -load 1001|+6000:save 7
+regen|Regen mit Ton (Stärke 60): helle Striche, geneigt nach der Uhrzeit|-tp 3237,2527 -weather rain|
+regennacht|Regen bei Nacht: Tropfen dunkel, hell nur im Licht des Helden und der Lampen|-tp 3237,2527 -weather rain -daytime 23:30|
+nebel|Nebel: zwei Schichten, die mit der Kamera ziehen, nachts blaugrau|-tp 3237,2527 -weather fog|
+schnee|Schnee: Funken fallen, schwanken und treiben mit dem Wind der Uhrzeit|-tp 3237,2527 -weather snow|
+funken|Partikel der Skripte am Helden nacheinander: Gold der Statue (Variante 2), roter Ring mit Ton (4), roter Ring (1), Rauch (10)|-tp 3237,2527|+1500:fx 2; +3000:fx 4; +3000:fx 1; +3500:fx 10

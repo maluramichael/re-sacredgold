@@ -36,6 +36,11 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 | Tor eines Wegpunkts | Effekt `FX_STARGATE` mit Kartenbild und Wirbeln | flaches violettblaues Oval; ein Klick schickt den Helden auf das Tor, auf dem Tor öffnet er die Liste (das Verhalten der Exe beim Klick ist nicht gelesen) | module-interact |
 | Questbuch | vier Reiter, Pergament und Lesezeichen gewürfelt, Stand des Logs vom Öffnen, Bild des Kompassziels, schaukelnder Gegenstand | Reiter Quests und Held (nur Hauptquest-Gegenstände), Pergament fest, immer der laufende Stand, ohne Zielbild, Gegenstand ruht | module-hud |
 | Liste der Hauptquest-Gegenstände | ein Eintrag mit Schlüssel 0 sperrt jeden weiteren (`0x5D8406`) | je Typ ein Eintrag, ohne Sperre | module-interact |
+| Zufall und Zeiten des Wetters | Tabelle von 256 Byte bei `0x95FA84`; ein Wurf 0 macht die Zeit unendlich (die Art bleibt für den Rest des Laufs, wie sie ist) | eigener Zufallserzeuger, Wurf 1 bis 255, nie unendlich (die Zeit ist trotzdem fast immer die kürzeste, wie im Original) | module-game "Wetter" |
+| Schnee im Wetter | der Schnee gilt als an, solange das Flag des Regens gesetzt ist: in einem Sektor mit Schnee beginnt er nach jeder Zeit aus neu und endet nie (OpenSacred, nicht selbst nachgeprüft) | eigener Schalter "an", der Schnee endet nach seiner Zeit | module-game "Wetter" |
+| Reihenfolge von Regen, Schnee, Nebel und Licht | Tropfen und Flocken werden an ihrer Stelle vom Licht gefärbt, der Nebel liegt über dem Schnee | Regen und Schnee liegen vor dem Lichtdurchgang der Welt und werden damit gefärbt, der Nebel danach mit eigener Nachtfarbe | module-game "Wetter" |
+| Funken, Ringe und Rauch der Skripte | Teilchen in den Zellketten der Welt, mit Tiefe zwischen Statics und Modellen | Funken und Ringe über der fertigen Welt ohne Tiefenprüfung, der Rauch unter dem Licht | module-game "Partikel" |
+| Fest eingestelltes Wetter (`-weather`, Skriptbefehl `weather`) | nur über die Konsole (`setrain`, `setfog`, `setsnow`) | Schalter und Launcher-Feld auf dem Reiter Try | module-game "Wetter" |
 
 ## 2. Selbst als falsch oder fehlend aufgefallen
 
@@ -43,7 +48,7 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 - Speichern und Laden (Meilenstein 13), damit auch kein "Spiel laden" im Menü.
 - Fernkampf, Abwehr, ein Teil der Kampfkünste und Zauber (module-combat "Kampfkünste im Spiel"); Seiten Kampfkünste und Kombos im HUD.
 - Schmied, Karte.
-- Licht: Tag, Nacht, Verliese, Lampen und das Licht des Helden seit 08.12.2026 (module-game "Lichtquellen und Verliesdunkel"); die Scheine über den Lampen, Feuer aus den Skripten, Wetter und Partikel fehlen.
+- Licht: Tag, Nacht, Verliese, Lampen und das Licht des Helden seit 08.12.2026 (module-game "Lichtquellen und Verliesdunkel"); die Scheine über den Lampen und Feuer aus den Skripten fehlen. Wetter (Regen, Nebel, Schnee) und die Partikel der Skripte (Varianten 1, 2, 4, 10 und die Kraftquelle der Statuen) seit 09.12.2026 (module-game "Wetter" und "Partikel"); Zauberbilder, Gewitter, Erdbeben, Schmetterlinge und Krähen fehlen.
 
 **Sieht anders aus als im Original**
 - Der Held trägt seine Ausrüstung seit 06.12.2026 (module-model), steht und läuft seit 07.12.2026 in der Haltung seiner Waffenklasse; Kreaturen und andere Spieler tragen nichts. In der Heldenwahl sind die dunklen Farben noch zu schwach.

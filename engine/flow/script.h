@@ -31,6 +31,9 @@
 //   attack [R]         Held greift die nächste angreifbare Kreatur bis R Einheiten (Vorgabe 1.500) an, bis sie tot
 //                      ist (Paket combat, docs/module-combat.md)
 //   spawn TYP CX CY [N] N feindliche Kreaturen des Typs um die Zelle setzen (nur Testskript, für Bilder)
+//   weather ART [N]    Wetter fest: rain, fog, snow mit Stärke N (Vorgabe 60), none (keines), release (wieder nach den
+//                      Sektoren)
+//   fx V [RRGGBB]      Partikel der Skripte am Helden: Variante 1, 2 (Gold der Statue), 4 oder 10, Farbe in hex
 //   walk CX CY [E]     Held läuft zur Zelle (Ebene E)
 //   cell CX CY         Linksklick auf die Mitte der Zelle (CX, CY)
 //   cam CX CY          Kamera auf die Zelle, Folgen aus
@@ -71,6 +74,8 @@ struct ScriptStep {
         Say,
         Attack,
         Spawn,
+        Weather,
+        Effect,
         Move,
         Teleport,
         Save,

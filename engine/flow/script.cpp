@@ -210,6 +210,24 @@ std::vector<ScriptStep> parse_script(const std::string& text) {
             step.kind = ScriptStep::Kind::Spawn;
             numbers();
             step.text = args.size() > 3 ? args[3] : std::string("1");  // Zahl der Kreaturen
+        } else if (name == "weather") {
+            // weather rain|fog|snow [STÄRKE] oder none; "release" gibt es wieder an die Sektoren (#3713)
+            need(1, 2);
+            if (args[0] != "rain" && args[0] != "fog" && args[0] != "snow" && args[0] != "none" && args[0] != "release")
+                throw std::runtime_error(where + ": \"weather\" erwartet rain, fog, snow, none oder release");
+            step.kind = ScriptStep::Kind::Weather;
+            step.text = args[0];
+            step.v[0] = 60;
+            if (args.size() > 1 && !parse_num(args[1], step.v[0]))
+                throw std::runtime_error(where + ": \"" + args[1] + "\" ist keine Zahl");
+        } else if (name == "fx") {
+            // fx VARIANTE [RRGGBB]: Funken, Ringe oder Rauch des Partikelbefehls am Helden (#3713); Farbe in hex
+            need(1, 2);
+            step.kind = ScriptStep::Kind::Effect;
+            if (!parse_num(args[0], step.v[0]))
+                throw std::runtime_error(where + ": \"" + args[0] + "\" ist keine Zahl");
+            step.v[1] = 0xFF2020;
+            if (args.size() > 1) step.v[1] = double(std::strtoul(args[1].c_str(), nullptr, 16));
         } else if (name == "type" || name == "say") {
             if (args.empty()) throw std::runtime_error(where + ": \"" + name + "\" erwartet einen Text");
             step.kind = name == "type" ? ScriptStep::Kind::Type : ScriptStep::Kind::Say;
@@ -296,6 +314,8 @@ void ScriptPlayer::expand(const ScriptStep& s) {
         case ScriptStep::Kind::Say:
         case ScriptStep::Kind::Attack:
         case ScriptStep::Kind::Spawn:
+        case ScriptStep::Kind::Weather:
+        case ScriptStep::Kind::Effect:
         case ScriptStep::Kind::Teleport:
         case ScriptStep::Kind::Save:
         case ScriptStep::Kind::Load:

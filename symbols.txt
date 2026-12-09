@@ -209,3 +209,5 @@ Script_SectorExit 0x4954C0 f
 Area_ToRegion 0x602250 f
 Area_RegionTable 0x95CBFC l
 Script_CurrentRegion 0x94E088 l
+NetScript_Partikel 0x4A8BB0 f
+NetScript_PartikelStatue 0x4A9502 l

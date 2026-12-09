@@ -159,14 +159,32 @@ bool GameScriptHost::ops_actors(const Record& r, const script::CallContext& ctx)
             }
             return act_obj(*names[1], open);
         }
-        case 99: {  // Partikel: nur gesammelt, darum ohne Wirkung gezählt
+        case 99: {  // Partikel (0x4A8BB0): gesammelt, gezeichnet wird in scene/particles.h
             ParticleRequest p;
             if (!names.empty()) p.name = *names[0];
             if (names.size() > 1) p.second = *names[1];
             for (size_t i = 0; i < numbers.size() && i < 5; ++i) p.n[i] = numbers[i];
+            p.count = int(numbers.size());
+            // Kraftquelle der Statuen (0x4A9502 bis 0x4A9645): genau zwei Zahlen und kein zweiter Name. Der Held steht
+            // still (0x54E6D0) und ist wieder ganz bei Kräften; die Wirkung 33 des Originals (n0, n1 Sekunden) braucht
+            // die Werte der Kampfkünste und bleibt offen (docs/module-game.md "Partikel").
+            p.statue = p.count == 2 && p.second.empty();
+            // Gebaut sind die Statuen und die Varianten 1, 2, 4 und 10 mit mindestens drei Zahlen; -2 an erster Stelle
+            // (Zauberblick), die Namen am zweiten Platz und die übrigen Varianten bleiben offen.
+            const int variant = p.count >= 3 ? p.n[3] : 0;
+            const bool made = p.statue || (p.count >= 3 && p.second.empty() && p.n[0] != -2 &&
+                                           (variant == 1 || variant == 2 || variant == 4 || variant == 10));
+            if (p.statue) {
+                FightOrder heal;
+                heal.kind = FightOrder::Kind::Health;
+                heal.creature = 0;
+                heal.percent = 100;
+                order(heal);
+                hero_stop_ = true;
+            }
             if (particles_.size() >= 256) particles_.erase(particles_.begin());
             particles_.push_back(std::move(p));
-            return false;
+            return made;
         }
         case 121: {  // AutoSave: das letzte 16, 1D oder 1E; ein 01 zählt nicht (0x4AC781)
             AutoSaveRequest a;

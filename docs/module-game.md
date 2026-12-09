@@ -197,7 +197,7 @@ Eigene Festlegungen:
 - `NIGHT_DARKNESS` fest 50, die `Settings.cfg` wird dafür nicht gelesen.
 - `-daytime HH:MM` lässt die neue Uhr für die Darstellung bei dieser Zeit beginnen (Leiste und Weltfarbe), Spielzeit und Zeitgeber bleiben. Für Bilder.
 
-Offen: Lichtquellen (Laternen, Feuer, Zauber und das Licht des Helden, das im Original bei Nacht den Umkreis aufhellt, `0x54A7B0` laut OpenSacred), ihre Leuchtscheiben, Verliese, Wetter, die Gegenstandseffekte 850 und 851 auf den Gang der Uhr, das Verblassen der Schatten der Statics mit 255 − N (`module-world.md`, nicht selbst gelesen; bei uns werden sie nur mit der Welt dunkler).
+Offen: Lichtquellen (Laternen, Feuer, Zauber und das Licht des Helden, das im Original bei Nacht den Umkreis aufhellt, `0x54A7B0` laut OpenSacred), ihre Leuchtscheiben, Verliese (gebaut, "Lichtquellen und Verliesdunkel"), Wetter (gebaut, "Wetter"), die Gegenstandseffekte 850 und 851 auf den Gang der Uhr, das Verblassen der Schatten der Statics mit 255 − N (`module-world.md`, nicht selbst gelesen; bei uns werden sie nur mit der Welt dunkler).
 
 ## Leistung
 
@@ -281,6 +281,57 @@ Eigene Festlegungen (Annahmen):
 - Das Licht des Helden sitzt an seinem Fußpunkt auf Standhöhe. Als Fackel zählt jeder getragene Gegenstand der beiden Typen, auch im nicht gewählten Waffensatz.
 
 Offen: Scheine über den Lampen (`PARTICLE_GLOW01`), Licht der Feuer aus den Skripten (Partikelobjekte 884 bis 886) und der Zauber, Licht der Begleiter und anderer Spieler, Gegenstandseffekt 865.
+
+## Wetter
+
+Code: `engine/game/weather.h` (Regeln, ohne Fenster), `engine/scene/weather_view.h` (Zeichnen), `engine/world/sectors.h` (`WeatherEntry`). Tests `game_weather_wind`, `game_weather_rules`, `game_weather_script`, `game_weather_sectors`, `game_weather_draw` (#3713). Bilder: `SACRED_TEST_SHOTS=<ordner> sacred_test <spiel> game_weather_draw`.
+
+Selbst gelesen (GOG 2.28):
+
+- Anhang des Sektors (`0x625290`, `+0x17C` des Sektors, die letzten 256 Byte des entpackten Blocks): `+4` Maske der belegten Einträge, ab `+5` vier Einträge zu 28 Byte: `u16` Art (0 Regen, 1 Nebel, 2 Schnee, 4 Verlies, 5 Schmetterlinge), vier `u32` in Sekunden bei `+2` (kürzeste und längste Zeit aus, kürzeste und längste Zeit an), `u8` kleinste und größte Stärke bei `+18` und `+19`. An allen 6.050 Sektoren gezählt (`game_weather_sectors`): 307 Regen, 1.031 Nebel, 46 Schnee, 2.428 Verlies, 37 Schmetterlinge, 10 der Art 3 (nicht gelesen); fast alle Regen, Nebel und Schnee mit 480 bis 600 s aus, 480 bis 600 s an, Stärke 20 bis 40. Der Startsektor 50,39 hat Nebel, 51,43 und 52,43 Regen, 51,19 Nebel und den einen raschen Schnee (5 bis 15 s, 10 bis 30 s, Stärke 15 bis 25).
+- Die Zeitfaktoren 1,0 und 1000,0 (`0x89066C`, `0x890B54`) und die Nebelfarbe (`0x890944` 0,5078125, `0x890940` 0,2734375). Damit sind Rot und Grün des Nebels `255 - 0,5078125 N` und Blau `255 - 0,2734375 N` (bei Nacht, N Stufe der Nacht), wie OpenSacred sie aus gerundeten Werten nennt.
+- Die Texturen (aus `texture.pak`, selbst entpackt): `WEATHER_FOG01` 64 x 64 weiß mit Alpha 85 bis 255 (Mittel 178), `PARTICLE_SPARK03` 32 x 32 mit Alpha gleich Rot (Mittel 4,7 von 255, Spitze 238), `PARTICLE_SPARK02` 32 x 32 und `PARTICLE_SPARK06` 64 x 64 deckend, `PARTICLE_SMOKE04` 128 x 128 weiß mit Alpha bis 153.
+
+Aus OpenSacred `docs/re/weather.md` übernommen (dort am Code gelesen, hier nicht nachgeprüft):
+
+- Ein Zeitgeber je Art, geteilt von allen Sektoren, in echter Zeit; er beginnt, wenn der erste Sektor der Art zum ersten Mal gezeigt wird, mit einer Zeit aus. Läuft er bei ausgeschalteter Art ab, beginnt sie mit der Stärke `kleinste + b % (größte - kleinste + 1)` und er nimmt eine Zeit an; läuft er bei eingeschalteter ab, endet sie. Zeit = kürzeste + (längste - kürzeste) / b.
+- Beim Wechsel des Sektors, den die Kamera zeigt, setzt Ereignis 1 alle Wunschwerte auf 0: das Wetter blendet aus und kommt erst wieder, wenn ein Zeitgeber des neuen Sektors abläuft.
+- Wunschwerte: Regen 30 Tropfen, Schnee 30 Flocken (höchstens 3.000), Nebel Alpha 2 je Stärke. Die Stufen laufen etwa 3 Schritte je Sekunde (Regen 10 Tropfen, Schnee 20 Flocken, Nebel 1 Alpha je Schritt).
+- Wind der Uhrzeit (`0x41A4F0`): `(cos θ, sin θ) · k`, `θ = 0,0043641417 m`, `k = 2 |m / 1439 - 0,5| + 0,2`; Regen und Schnee nehmen `k cos θ`.
+- Regen: Striche ohne Textur, jedes Bild jeder Tropfen neu an einer zufälligen Stelle, 5 bis 20 Pixel lang, Alpha 0 oben und 255 unten, nach Alpha gemischt, unter der Oberfläche; Ton: Schleife der Probe 205 mit der Lautstärke Tropfen / 3.000 (auch im Verlies, wo nichts gezeichnet wird). Schnee: `PARTICLE_SPARK03`, Vierecke der Größe 2 bis 10, fallen mit 10 · Größe Pixel je Sekunde, schwanken mit `cos(0,1 y) · dt · Größe · 5`, treiben je Bild um `k cos θ`; additiv (`ONE`, `ONE`). Nebel: `WEATHER_FOG01` in zwei Schichten, mit der Kamera und mit (0,045, 0,028) und (0,079, 0,061) je Sekunde bewegt, nach Alpha gemischt; nichts davon im Verlies.
+
+Eigene Festlegungen (Annahmen, wo nichts gelesen ist):
+
+- Zufall des Wetters: eigener Erzeuger (`rules::Random`), der den Zufall des Spiels nicht berührt, statt der Tabelle bei `0x95FA84`; Wurf 1 bis 255, ein Wurf 0 (im Original eine unendliche Zeit) gibt es nicht. Der Schnee hat einen eigenen Schalter "an" statt des Flags des Regens (`docs/abweichungen.md`).
+- Reihenfolge im Bild (`app/game_shell.cpp`): Welt, Regen, Schnee, Rauch der Skripte, Licht von Nacht und Verlies, Funken der Skripte, Nebel, Oberfläche. Regen und Schnee werden damit vom Licht an ihrer Stelle gefärbt (nachts dunkel, hell an Lampen), der Nebel hat seine eigene Nachtfarbe und liegt über dem Schnee.
+- Größen für ein Bild von 768 Zeilen, sie wachsen mit der Bildhöhe. Die Tropfen sind Vierecke von einem Pixel Breite; die Neigung (Kopf links vom Fuß bei negativem `k cos θ`, also mittags nach links, um Mitternacht stark nach rechts) ist geraten. Flocken fallen zweimal durch das Bild (zweimal die Höhe, `0x3FF`-Wickeln des Originals), dann entstehen sie neu an einer zufälligen Stelle.
+- Nebel: Kachelgröße 1.024 und 768 Pixel (bei 768 Zeilen), Mitführung der Kamera zu 0,5 und 0,75 und das Kacheln mit Vierecken statt einer Textur mit Wiederholung sind geschätzt. Die Textur steht nicht in einer Seite mit Wiederholung, darum Kacheln.
+- `SPARK03` hat Alpha gleich Rot, das Original addiert ohne Alpha. Die Flocken laden eine eigene Kopie der Textur mit Alpha 255 (`TexturePages::upload` unter dem Schlüssel `0xFFFF0003`), damit `BlendMode::Additive` dasselbe rechnet.
+- Der Ton des Regens läuft über `Soundtrack::loop_sound` (Probe 205, Lautstärke Tropfen / 3.000 mal 0,8), ein Neuanlauf nach dem Ende der Probe.
+- Fest eingestellt: `-weather rain|fog|snow|none` mit `:Stärke` (Vorgabe 60), im Launcher auf dem Reiter Try (Feld "Weather"), und der Skriptbefehl `weather ART [N]` (`engine/flow/script.h`). Festes Wetter steht sofort und hält über Sektorwechsel.
+
+Offen: Gewitter (Regen über 75, Blitz und Donner 200 bis 204, kein Eintrag der Daten erreicht es), Erdbeben und Rucken des Bildes (Ereignisse 7 und 12), Schmetterlinge (Art 5, Typ 873), Krähen und Fledermäuse über der Kamera, Wetter im Mehrspieler (Ereignis über das Netz), Stufe `DETAILLEVEL` 0 (kein Wetter), Geräusche des Gewitters, Vergleich mit dem laufenden Original (Neigung, Kachelgrößen des Nebels), Ereignis 5 des Satzes 39 (Schnee beim Anlegen).
+
+## Partikel
+
+Code: `engine/scene/particles.h`, Auftrag `ParticleRequest` in `engine/game/script_scene.h`, Befehl in `engine/game/script_ops_actors.cpp`. Tests `game_particles_systems`, `game_particles_draw`, `script_partikel`, `script_partikel_world` (#3713).
+
+Selbst gelesen (`0x4A8BB0`, `0x4A9440` bis `0x4A9645`): der Befehl liest den ersten Namen, den zweiten und fünf Zahlen mit den Vorgaben -1, -1, -1, 0, 0 (Zelle x, Zelle y, Farbe, Variante, Stockwerk). Der Zweig der Statuen (`0x4A9502`) gilt bei genau zwei Zahlen und leerem zweiten Namen: die Wirkung 33 am Helden (`0x582D50` mit `n0` und `n1` als Sekunden), der Held bleibt stehen (`0x54E6D0`, Bewegungsplatz 172), ein System des Typs 856 (`0x358`) am Helden mit der Farbe `0xFFD0A527` und der Variante 2, der Ton 7002 (`0x1B5A`).
+
+Aus OpenSacred `docs/re/effects.md` und `docs/re/netscript.md` übernommen (am Code von `0x796E10` gelesen, hier nicht nachgeprüft): Variante 1: 150 Teilchen von `PARTICLE_SPARK02` auf einem Ring vom Halbmesser 25, steigen mit 2 und dem Auftrieb -(10 + 80 U), Größe 20, die um 8 je Sekunde fällt, drehen mit 3 je Sekunde, tot nach 2,45 s. Variante 4: 500 auf einem Ring von 10, steigen mit 1, Größe 7, tot nach 0,875 s, mit Ton 2050 (`SOUND_FX_SPAWN`). Variante 2: 500 Funken von `PARTICLE_SPARK06` am Körper, Größe 7 ± 3, die um 5 je Sekunde fällt, still. Variante 10: 25 Wolken von `PARTICLE_SMOKE04` in der Farbe, Auftrieb -60 ± 10, Größe 8 ± 1, wächst mit 10 je Sekunde, 1,275 s, Alpha von 0,996 über 0,39 (nach 60 Einträgen) auf 0; vom Licht gefärbt.
+
+Gebaut: die Varianten 1, 2, 4, 10 und die Statuen-Form. Der Befehl zählt nur dann als umgesetzt (`progress_script`), wenn der Datensatz eine dieser Formen hat; Variante 0, 3 (goldene Pfeile der Quest 30), 5 und die übrigen, `n0` -2 (Zauberblicke, FX 791) und ein zweiter Name (Warteschlange, Löschen nach Name) bleiben offen. Die Statuen-Form heilt den Helden ganz (`FightOrder::Health` 100), hält ihn an und spielt die Funken mit dem Ton 7002. Der Lauf der 34 Funktionen des Baums der Seraphim mit solchen Befehlen (`script_partikel_world`: 31 Ringe, 2 Rauch, `statue_ok`) macht aus 45 Aufträgen 36 Systeme.
+
+Eigene Festlegungen (Annahmen):
+
+- Die Teilchen leben im Rahmen der Modelle (x rechts, y zum Betrachter, z oben, 1,92 Pixel je Einheit bei Zoom 1, halbe Seite = Größe mal 1,92 mal Zoom, zur Kamera gedreht) und bleiben am Ort des Auftrags stehen, auch wenn der Held weitergeht.
+- Die Funken der Statue liegen in einem Zylinder (Halbmesser 16, Höhe 60) um den Helden, das Original nimmt die Ecken des Modells. Bei Kreaturen als Ort 50 Einheiten Höhe, das Original rechnet die Größe des Typs.
+- Das Alpha der Funken von Variante 1 und 4 folgt linear dem Leben (die Rampe ist nicht gelesen); die der Statue bleiben hell, nur ihre Größe fällt.
+- Zeichnen: Funken und Ringe nach dem Licht der Welt, ohne Tiefenprüfung (Nacht tönt sie nicht, wie im Original, aber sie liegen über Statics und Figuren statt zwischen ihnen); der Rauch vor dem Licht (Nacht dunkelt ihn), sonst gleich. Additiv ist `SRCALPHA, ONE`, was für die deckenden Funkentexturen das `ONE, ONE` des Originals ist.
+- Die Wirkung 33 der Statue (Werte `n0`, `n1` Sekunden, der Summierer wandelt sie in 0,5) und das Bereitmachen der Kampfkünste sind nicht gebaut (Kampfkünste gehören dem Paket combat), ebenso der Bewegungsplatz 172 (Niederknien).
+- Der Testskriptbefehl `fx V [RRGGBB]` (`engine/flow/script.h`) macht ein System am Helden für Bilder und `tools/try.txt`.
+
+Offen: Wirkung 33 der Statue samt Niederknien, Licht der Systeme (Variante 1: 150, 4: 100), Wind für den Rauch (`k` mal Vektor im Auftrieb), Teilchen mit Tiefe zwischen den Figuren, Vergleich der Ringe mit dem laufenden Original, Varianten 3, 5 und 6 bis 12.
 
 ## Offene Punkte
 

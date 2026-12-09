@@ -85,8 +85,25 @@ Sector SectorArchive::load(const SectorKey& key) const {
     s.raw = inflate(key);
     if (s.raw.size() >= 256) {  // Anhang (sectors.h)
         const uint8_t* a = s.raw.data() + s.raw.size() - 256;
-        for (int k = 0; k < 4; ++k)
-            if ((a[4] & (1u << k)) && a[5 + 28 * k] == 4 && a[6 + 28 * k] == 0) s.dungeon = true;
+        for (int k = 0; k < 4; ++k) {
+            if (!(a[4] & (1u << k))) continue;
+            const uint8_t* e = a + 5 + 28 * k;
+            if (e[0] == 4 && e[1] == 0) s.dungeon = true;
+            if (e[1] != 0 || e[0] > 2) continue;
+            const auto word = [e](int at) {
+                return uint32_t(e[at]) | uint32_t(e[at + 1]) << 8 | uint32_t(e[at + 2]) << 16 |
+                       uint32_t(e[at + 3]) << 24;
+            };
+            WeatherEntry w;
+            w.type = e[0];
+            w.off_min = word(2);
+            w.off_max = word(6);
+            w.on_min = word(10);
+            w.on_max = word(14);
+            w.lowest = e[18];
+            w.highest = e[19];
+            s.weather.push_back(w);
+        }
     }
     const std::string where = "Sektor " + std::to_string(key.x) + "," + std::to_string(key.y);
     constexpr size_t kCellsAt = 0x20, kLayersAt = 0x20 + size_t(kSectorCells) * kSectorCells * kCellBytes;

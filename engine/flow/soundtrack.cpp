@@ -280,6 +280,19 @@ SoundHandle Soundtrack::sound(uint32_t id, float volume, float pan) {
     return keep(out_->sound(id, volume, pan));
 }
 
+SoundHandle Soundtrack::loop_sound(SoundHandle current, uint32_t id, float volume) {
+    if (!out_) return 0;
+    if (volume <= 0.0f || fast_) {
+        stop(current);
+        return 0;
+    }
+    if (current && out_->playing(current)) {
+        out_->set_volume(current, volume);
+        return current;
+    }
+    return sound(id, volume);
+}
+
 void Soundtrack::stop(SoundHandle h) {
     if (out_ && h) out_->stop(h);
 }

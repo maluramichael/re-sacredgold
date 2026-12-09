@@ -30,10 +30,13 @@ struct SceneState {
     std::map<uint32_t, std::vector<SceneStep>> queues;  // je Kreaturkennung
 };
 
-// Partikel (99, 0x4A8BB0): Namen (01) und bis zu fünf Zahlen (0B) wie im Datensatz. Gezeichnet wird noch nichts.
+// Partikel (99, 0x4A8BB0): Namen (01) und bis zu fünf Zahlen (0B) wie im Datensatz. Gezeichnet wird in
+// scene/particles.h (#3713).
 struct ParticleRequest {
     std::string name, second;
     int32_t n[5] = {-1, -1, -1, 0, 0};  // Zelle x, y, Farbe 0x00RRGGBB, Variante, Stockwerk
+    int count = 0;                      // wie viele Zahlen der Datensatz hat (die Form der Statuen hat zwei)
+    bool statue = false;                // Kraftquelle der Statuen (0x4A9502): Funken der Variante 2 am Helden
 };
 
 // AutoSave (121, 0x4AC740): Name des Spielstands als Textschlüssel (1E) oder Textnummer (1D).

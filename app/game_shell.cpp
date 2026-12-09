@@ -62,8 +62,10 @@
 #include "save_play.h"
 #include "scene/actor_models.h"
 #include "scene/actor_scene.h"
+#include "scene/particles.h"
 #include "scene/streamer.h"
 #include "scene/texture_pages.h"
+#include "scene/weather_view.h"
 #include "scene/world_scene.h"
 #include "ui/font.h"
 #include "ui/frontend.h"
@@ -206,6 +208,14 @@ private:
     std::unique_ptr<game::GameSession> session_;
     std::unique_ptr<scene::WorldScene> scene_;
     std::unique_ptr<scene::ActorScene> actors_;
+    // Wetter und Partikel der Skripte (#3713): Zustand, Darstellung, laufende Systeme, Ton des Regens.
+    game::Weather weather_;
+    std::unique_ptr<scene::WeatherView> weather_view_;
+    scene::Particles particles_;
+    SoundHandle rain_voice_ = 0;
+    double weather_dt_ = 0;              // Zeit der Logik seit dem letzten gezeichneten Bild (Schneeflocken)
+    const char* weather_arg_ = nullptr;  // -weather rain|fog|snow|none[:Stärke]
+    void set_weather(const std::string& kind, int value);  // -weather und der Skriptbefehl weather
     // Paket interact: Klicks auf Kreaturen und Objekte, Dialoge, Auslöser, Behälter (docs/module-interact.md).
     std::unique_ptr<interact::Interaction> interact_;
     std::unique_ptr<hud::HeroItemSink> item_sink_;  // Ablage der Interaktion im Inventar des Helden
@@ -611,6 +621,14 @@ void GameShell::handle_save_event(const FrontendEvent& e) {
         saves_.erase(slot);
 }
 
+void GameShell::set_weather(const std::string& kind, int value) {
+    if (kind == "rain") weather_.force(game::WeatherKind::Rain, value);
+    if (kind == "fog") weather_.force(game::WeatherKind::Fog, value);
+    if (kind == "snow") weather_.force(game::WeatherKind::Snow, value);
+    if (kind == "none" || kind == "off") weather_.force_none();
+    if (kind == "release") weather_.release();
+}
+
 bool GameShell::loading_step() {
     // Phase 0: Welt (einmal für alle Sitzungen), 1: Sitzung in Schritten, 2: Darstellung und Modelle.
     const Clock budget;
@@ -648,6 +666,15 @@ bool GameShell::loading_step() {
                 session_->combat().set_cheat_kill(cheats_.kill);
                 if (cheats_.arts) session_->combat().arts().learn_all();
                 actors_ = std::make_unique<scene::ActorScene>(*session_, *actor_models_, *lookup_, *pages_);
+                weather_view_ = std::make_unique<scene::WeatherView>(*pages_, *lookup_);
+                weather_ = game::Weather();
+                particles_.clear();
+                rain_voice_ = 0;
+                if (weather_arg_) {  // -weather rain|fog|snow|none, mit :Stärke (Vorgabe 60)
+                    const std::string w = weather_arg_;
+                    const size_t colon = w.find(':');
+                    set_weather(w.substr(0, colon), colon == std::string::npos ? 60 : std::atoi(w.c_str() + colon + 1));
+                }
                 const game::CellPos st = session_->start_cell();
                 const int n = actors_->preload_around(st.x, st.y, 96, cache_time_);
                 log_line("Sitzung: %d Modelle um den Start vorgeladen (%.0f ms)", n, actor_models_->stats().load_ms);
@@ -966,6 +993,23 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                 log_line("spawn %d x Typ %d um %d,%d", made, int(st.v[0]), int(st.v[1]), int(st.v[2]));
                 break;
             }
+            case flow::ScriptStep::Kind::Weather:
+                set_weather(st.text, int(st.v[0]));
+                log_line("weather %s %d", st.text.c_str(), int(st.v[0]));
+                break;
+            case flow::ScriptStep::Kind::Effect: {
+                // Testskript: ein System des Partikelbefehls am Helden (für Bilder und zum Ausprobieren).
+                game::ParticleRequest q;
+                q.name = "hero";
+                q.n[2] = int32_t(uint32_t(st.v[1]) & 0xFFFFFFu);
+                q.n[3] = int32_t(st.v[0]);
+                q.count = 4;
+                q.statue = int(st.v[0]) == 2;
+                for (const uint32_t id : scene::emit_script_particles(particles_, s, {q}))
+                    if (bank_) soundtrack_.sound(id, 1.0f);
+                log_line("fx %d: %zu Systeme", int(st.v[0]), particles_.systems());
+                break;
+            }
             case flow::ScriptStep::Kind::Teleport:
                 teleport(game::CellPos{int(st.v[0]), int(st.v[1]), st.count > 2 ? int(st.v[2]) : 0});
                 break;
@@ -1165,7 +1209,20 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                     -1,
                     a.key.empty() ? s.data().texts.text_by_number(uint32_t(a.number)) : interact_->display_text(a.key),
                     &s, interact_.get());
-        s.host().take_particles();  // Partikel zeichnet noch niemand
+        // Partikel der Skripte (Befehl 99) und das Wetter des Sektors, den die Kamera zeigt (#3713).
+        for (const uint32_t id : scene::emit_script_particles(particles_, s, s.host().take_particles()))
+            if (bank_) soundtrack_.sound(id, 1.0f);
+        particles_.update(dt);
+        if (!map_pause) {
+            const int hx = g.hero().cell_x() / kSectorCells, hy = g.hero().cell_y() / kSectorCells;
+            if (const game::SectorData* sd = s.store().peek(hx, hy)) {
+                if (weather_.sector() != hy * 100 + hx)
+                    weather_.enter_sector(hy * 100 + hx, sd->ls.sector.weather, sd->ls.sector.dungeon);
+            }
+            weather_.update(dt);
+            weather_dt_ += dt;
+            if (bank_) rain_voice_ = soundtrack_.loop_sound(rain_voice_, 205, weather_.rain_volume() * 0.8f);
+        }
         // Kinobalken: 30 Bildzeilen je Sekunde bis 64, danach ebenso zurück (0x758ED0).
         cinema_bars_ = std::clamp(cinema_bars_ + float(s.host().cinema() ? 30.0 : -30.0) * float(dt), 0.0f, 64.0f);
         const std::vector<int> films = s.host().take_movies();
@@ -1207,7 +1264,17 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         scene_->render(view_, game_time_, objects);
         // Nacht und Verliesdunkel mit den Lichtquellen: einmal über die fertige Welt; alles Spätere (Namen,
         // Schadenszahlen, Oberfläche, Menüs) bleibt hell.
-        scene::draw_world_light(*r_, view_, s, scene_->lights(), int(day_minutes) % game::kMinutesPerDay);
+        // Regen, Schnee und der Rauch der Skripte liegen vor dem Licht und werden mit der Welt dunkel; die Funken der
+        // Skripte und der Nebel kommen danach (#3713, docs/module-game.md "Wetter" und "Partikel").
+        const int minute_of_day = int(day_minutes) % game::kMinutesPerDay;
+        if (weather_view_) {
+            weather_view_->draw_precipitation(*r_, view_, weather_, minute_of_day, weather_dt_);
+            weather_dt_ = 0;
+        }
+        particles_.draw(*r_, view_, *pages_, *lookup_, true);
+        scene::draw_world_light(*r_, view_, s, scene_->lights(), minute_of_day);
+        particles_.draw(*r_, view_, *pages_, *lookup_, false);
+        if (weather_view_) weather_view_->draw_fog(*r_, view_, weather_, minute_of_day, game_time_);
         t_render_ += tr.seconds() * 1000.0;
         r_->set_filter(TextureFilter::Linear);
         net_->draw_overlay(*r_, *game_ui_, fe_->ui_scale(r_->width(), r_->height()), s, view_, now_);
@@ -1556,6 +1623,7 @@ int GameShell::run() {
     if (const char* t = arg_value("-turbo")) turbo_ = (std::max)(1, std::atoi(t));
     start_tp_ = arg_value("-tp");
     start_wear_ = arg_value("-wear");
+    weather_arg_ = arg_value("-weather");
     if (const char* d = arg_value("-daytime")) {
         int h = 0, m = 0;
         if (std::sscanf(d, "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60) day_start_ = h * 60 + m;

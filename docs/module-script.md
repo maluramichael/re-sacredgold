@@ -450,11 +450,11 @@ Aus OpenSacred `docs/re/netscript.md` ("The anim mode and the creatures' queues"
 - `SetFocus` führt nur die Kamera, Klicks gehen weiter an den Helden.
 - Clips laufen mit Tempo 1; ohne Darstellung (Tests) dauern sie 1,5 s.
 - `ActObj` geht als `SetObjState` an die Interaktion und spielt die Bewegung auch an einer schon offenen Tür.
-- `Partikel` wird nur gesammelt (`take_particles`) und zählt deshalb nicht als umgesetzt.
+- `Partikel` wird gesammelt (`take_particles`) und in `scene/particles.h` gezeichnet (docs/module-game.md "Partikel"). Es zählt als umgesetzt für die Varianten 1, 2, 4, 10 und die Statuen-Form (zwei Zahlen, kein zweiter Name: heilt den Helden ganz, hält ihn an, goldene Funken, Ton 7002); Variante 0, 3, 5, `n0` -2 und ein zweiter Name nicht.
 
 ### Offen
 
-- Zeichnen der Partikel, dazu die Kraftquelle der Statuen (`statue_ok`: zwei Zahlen ohne Namen, heilt den Helden).
+- Partikel: die Wirkung 33 der Statuen (`statue_ok`) samt Niederknien, die Varianten 0, 3, 5 und 6 bis 12, Zauberblicke (`n0` -2), die Warteschlange und das Löschen nach Name.
 - `PlayAnim` 255 (Vilya tragen) und das Festhalten von Shaddars Clip 163.
 - `PlaySound` mit Tag `16` (Name aus dem Interpreter, 11 Datensätze) und `JINGLE_WATER`.
 - Nicht gehört und nicht im Fenster gesehen: Zeilen, Balken, Kamera, Clips.

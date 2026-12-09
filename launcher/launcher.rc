@@ -203,12 +203,15 @@ BEGIN
     COMBOBOX        IDC_DEV_CHEAT_SPEED, 242, 16, 48, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     AUTOCHECKBOX    "All combat arts", IDC_DEV_CHEAT_ARTS, 304, 17, 100, 12
     LTEXT           "Jump to something freshly built (new game as Seraphim, mouse and keys stay yours):", -1, 6, 42, 408, 10
-    LISTBOX         IDC_TRY_LIST, 6, 54, 408, 160, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP
-    PUSHBUTTON      "Try it", IDC_TRY_PLAY, 6, 219, 80, 16
-    LTEXT           "Wear items (type numbers)", -1, 130, 223, 90, 10
-    EDITTEXT        IDC_DEV_WEAR, 224, 220, 120, 14, ES_AUTOHSCROLL
-    LTEXT           "Gold", -1, 350, 223, 20, 10
-    EDITTEXT        IDC_DEV_GOLD, 372, 220, 42, 14, ES_NUMBER
+    LISTBOX         IDC_TRY_LIST, 6, 54, 408, 144, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+    PUSHBUTTON      "Try it", IDC_TRY_PLAY, 6, 203, 80, 16
+    LTEXT           "Wear items (type numbers)", -1, 130, 207, 90, 10
+    EDITTEXT        IDC_DEV_WEAR, 224, 204, 120, 14, ES_AUTOHSCROLL
+    LTEXT           "Gold", -1, 350, 207, 20, 10
+    EDITTEXT        IDC_DEV_GOLD, 372, 204, 42, 14, ES_NUMBER
+    LTEXT           "Weather", -1, 6, 225, 40, 10
+    COMBOBOX        IDC_DEV_WEATHER, 48, 223, 100, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "Forces rain, fog or snow at strength 60 (-weather rain:80 sets another); empty: from the sectors.", -1, 154, 225, 260, 10
 END
 
 IDD_PAGE_AUTOPILOT DIALOGEX 0, 0, 420, 240
