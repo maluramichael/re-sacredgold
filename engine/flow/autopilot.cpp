@@ -92,6 +92,22 @@ uint32_t attacker(game::GameSession& s, int radius) {
     return best;
 }
 
+// Nächster Feind in der Nähe, der noch nicht kämpft (schläft, wacht, bewacht): ein Spieler greift ihn an, wenn er ihm
+// den Weg verstellt, statt weiter neben ihm zu klicken. Ohne die Kreaturen in refused.
+uint32_t blocker(game::GameSession& s, int radius, const std::set<uint32_t>& refused) {
+    const game::Hero& h = s.game().hero();
+    uint32_t best = 0;
+    double best_d = 1e18;
+    for (const game::Creature& c : s.population().creatures()) {
+        if (c.gone || !c.hostile || c.floor != h.floor || refused.count(c.id) ||
+            cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) > radius || !s.combat().attackable(c.id))
+            continue;
+        const double d = std::hypot(c.x - h.x, c.y - h.y);
+        if (d < best_d) best_d = d, best = c.id;
+    }
+    return best;
+}
+
 uint32_t healing_potion(const game::HeroInventory& inv) {
     for (const auto& kv : inv.items())
         if (kv.second.category == rules::cat::Potion && rules::belt_kind(kv.second.type) == 1 &&
@@ -411,7 +427,7 @@ void Autopilot::attack_click(AutopilotView& v, uint32_t enemy, bool right) {
     Micro m;
     m.op = Micro::Op::Aim;
     m.right = right;
-    m.aim = [&v, enemy](float& x, float& y) {
+    m.aim = [this, &v, enemy](float& x, float& y) {
         float any_x = -1, any_y = -1;
         // Erst die Mittelachse, dann die ganze Figur.
         for (const float side : {0.5f, 0.25f, 0.75f, 0.1f, 0.9f}) {
@@ -430,6 +446,7 @@ void Autopilot::attack_click(AutopilotView& v, uint32_t enemy, bool right) {
         }
         x = any_x;
         y = any_y;
+        if (any_x < 0) ++aim_misses_;
         return any_x >= 0;
     };
     queue_.push_back(m);
@@ -483,8 +500,16 @@ void Autopilot::dump(AutopilotView& v) {
                h.walk_x, h.walk_y, h.target_x, h.target_y, h.target_floor, h.way.size()));
     if (s->has_combat()) {
         const game::HeroFight& hf = s->combat().hero();
-        say(format("  Kampf: Phase %d, Ziel %u, Gang %d, Angreifer %u", int(hf.phase), hf.target, int(h.gait),
-                   attacker(*s, 3)));
+        say(format(
+            "  Kampf: Phase %d, Ziel %u, Gang %d, Angreifer %u; Inventar %s (selbst geöffnet: %s), Kunst läuft: %s, "
+            "Klicks auf einen Gegner ohne Treffer: %d",
+            int(hf.phase), hf.target, int(h.gait), attacker(*s, 3), v.inventory_open() ? "offen" : "zu",
+            tidy_open_ ? "ja" : "nein", s->combat().arts().busy() ? "ja" : "nein", aim_misses_));
+        for (const std::string& c : clicks_) say("  letzter Klick: " + c);
+        say(format(
+            "  Schlag: seit %.2f s von %.2f s, Tempo %.2f, Waffenart %d, Treffer %d, Schläge übrig %d, gehalten %d",
+            hf.phase_time, hf.strike_len, hf.strike_rate, hf.weapon_class, hf.hits_done, hf.strikes_left,
+            int(hf.held)));
     }
     if (in && in->window_open()) {
         const interact::DialogWindow& w = in->window();
@@ -623,6 +648,8 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
             gx = c->cell_x(), gy = c->cell_y();
         } else if (const game::WorldObject* o = session->population().find_object(s.args[0])) {
             gx = o->cx, gy = o->cy;
+        } else if (!st_.way.empty()) {  // das Ziel ist unterwegs gefallen oder gegangen: zur Stelle, wo es stand
+            gx = st_.goal_x, gy = st_.goal_y;
         } else {
             fail("nichts mit dem Namen " + s.args[0]);
             return Step::Failed;
@@ -1134,8 +1161,26 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     }
     // Punkte eines Aufstiegs; nicht beim Jagen, Anlegen und Ansprechen.
     if (moving && s.verb != "talk" && !in->trading() && train(v)) return true;
+    // Das Inventar, das er selbst zum Anlegen geöffnet hat, deckt die Welt zu: kommt ein Gegner, geht es zuerst zu.
+    if (moving && tidy_open_ && v.inventory_open() && attacker(*session, 8)) {
+        say("Gegner nah: das Inventar geht zu");
+        key("i");
+        tidy_open_ = false;
+        cooldown_ = 20;
+        return true;
+    }
     if (moving) {
-        if (const uint32_t enemy = attacker(*session, 3)) {
+        uint32_t enemy = attacker(*session, 3);
+        // Kommt er nicht voran und ein Feind steht in der Nähe, der ihn nicht angreift: der verstellt den Weg.
+        if (!enemy && st_.stuck >= 3 && s.verb != "talk" && s.verb != "touch") {
+            enemy = blocker(*session, 5, st_.refused);
+            if (enemy && ++st_.attempts[enemy] > 60) {
+                st_.refused.insert(enemy);
+                say(format("Kreatur %u verstellt den Weg und ließ sich nicht besiegen", enemy));
+                enemy = 0;
+            }
+        }
+        if (enemy) {
             if (session->combat().arts().playing()) {  // eine Kunst wird gespielt: nichts dazwischen klicken (geht er
                                                        // noch hin, gibt ein Klick sie auf)
                 cooldown_ = 10;
@@ -1354,6 +1399,11 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
                     float x = 0, y = 0;
                     if (m.aim(x, y)) {
                         mx_ = x, my_ = y, left_ = false, right_ = false;
+                        const AutopilotPick k = v.pick(x, y);
+                        clicks_.push_back(format("Bild %llu: %s auf %.0f,%.0f (Kreatur %u, Objekt %u, Gegner %u)",
+                                                 static_cast<unsigned long long>(frames_), m.right ? "rechts" : "links",
+                                                 x, y, k.creature, k.object, k.enemy));
+                        if (clicks_.size() > 8) clicks_.pop_front();
                         Micro press, release;
                         press.op = m.right ? Micro::Op::PressRight : Micro::Op::Press;
                         release.op = m.right ? Micro::Op::ReleaseRight : Micro::Op::Release;
