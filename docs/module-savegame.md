@@ -108,6 +108,49 @@ Stand 09.12.2026, Karte 3343. Ein modernes Extra, das es im Original nicht gibt;
 - **Nicht dasselbe wie die Option "Autosave" des Originals:** sie heißt in der `sacred.ini` `autosave` (Optionsfenster, `AUTOSAVE` der `Settings.cfg`) und schaltet nur den Befehl 121 `AutoSave` der Quests (`docs/module-script.md`), der in den ersten freien Platz speichert. Das bleibt unverändert; im Launcher und im Menü heißt sie jetzt "Quest save points (original Autosave)". Der Auto-Save der Engine hat eigene Schlüssel: `modern_autosave`, `autosave_minutes`, `autosave_slots`, `autosave_wait_combat`.
 - **Nicht gebaut:** Meldung am Bildschirm (nur Log und die Statuszeile des Menüs), Schreiben im Hintergrund (der Zustand wird im Hauptfaden geschrieben), die Zeit bis zum nächsten Auto-Save zeigt das Menü nur nach "Jetzt speichern". Beim Speichern mit offenem Schmied legt `SavePlay::save` die Gegenstände von der Werkbank zurück in den Rucksack (`end_smith`); deshalb speichert der Auto-Save bei offenem Fenster nie.
 
+## Gemeinsame Truhe aller Helden (Karte 3349)
+
+Stand 09.12.2026. Ein modernes Extra, das es im Original nicht gibt (dort hat nur jeder Held seine Truhe im Spielstand); es gilt **nie im Original-Modus**, nie unter dem Autopiloten (der keine `sacred.ini` liest) und nie als Gast im Mehrspieler (`game::shared_chest_active`, getestet). Code: `engine/game/shared_chest.h/.cpp` (Datei und Inhalt, ohne Fenster und Sitzung), `engine/game/shared_chest_move.h/.cpp` (Verschieben), `engine/hud/shared_chest_window.h/.cpp` (Fenster, `docs/module-hud.md`), `app/shared_chest_play.h/.cpp` (Anschluss an Sitzung und Spielstände). Tests (alle ohne Spieldaten außer dem Fenster): `shared_chest_format_roundtrip`, `shared_chest_file_roundtrip`, `shared_chest_damaged` (jede abgeschnittene Fassung, gekipptes Bit, überzähliges Byte, Datei zur Seite gelegt), `shared_chest_full_and_gate` (Raster voll, Original-Modus, Autopilot und Gast nie) in `tests/test_shared_chest.cpp`; `shared_chest_deposit_abort_each_step`, `shared_chest_withdraw_abort_each_step`, `shared_chest_failed_writes`, `shared_chest_move_rules` in `tests/test_shared_chest_move.cpp`; `shared_chest_setting_and_menu` in `tests/test_shared_chest_setting.cpp`; `shared_chest_window_flow` (mit Spieldaten) in `tests/test_shared_chest_window.cpp`.
+
+### Datei `shared_chest.rsc`
+
+Liegt im Ordner der `sacred.ini` (`-ini` gilt also mit). Eigenes Format, kein Format des Originals (eigene Festlegung): little-endian, Schreiber und Leser von `game/save_io.h`.
+
+| Feld | Inhalt |
+|---|---|
+| Kennung, Version | `RSCH`, u32 1 |
+| Raster | u32 Breite 20, u32 Höhe 8 (wie der Rucksack, `rules::InventoryGrid::kBackpack*`: so passt das Fenster über den Rucksack, dessen Reiter bei 352 beginnen; ein Gegenstand belegt Breite x Höhe Zellen wie dort. Der zweite Behälter der Heldenvorlagen, 20 x 10, hätte nicht darüber gepasst) |
+| nächste Seriennummer, Zahl | u32, u32 |
+| je Gegenstand | u32 Seriennummer, i32 x, i32 y (obere linke Zelle), der Gegenstand wie im Spielstand (`write_item`, Kennung 0, gesockelte Wertesätze, Namensschlüssel) |
+| Prüfsumme | u32 CRC-32 über alles davor (`save_crc32`) |
+
+`write_item`, `read_item` und `kItemMin` stehen dafür jetzt in `game/save_io.h` (vorher privat in `game/savegame.cpp`); der Spielstand schreibt unverändert dieselben Bytes. Der Leser prüft Kennung, Version, Raster, Prüfsumme, jede Länge gegen die Restbytes, doppelte oder fehlende Seriennummern, Überlappung und Lage im Raster, und Bytes über das Ende; jede abgeschnittene Fassung wird abgelehnt (Test `shared_chest_damaged`).
+
+**Seriennummer.** Jeder eingelegte Gegenstand bekommt beim Einlegen die nächste Nummer der Datei (ab 1) und behält sie, bis er entnommen wird; sie wird nie wiederverwendet. Die Kennung im Rucksack (`InventoryItem::id`) gehört dem Helden und zählt in der Truhe nicht (Wert 0); bei der Entnahme vergibt der Rucksack eine neue (`restore` lehnt doppelte Kennungen ab).
+
+**Schreiben** wie `SaveStore::write`: Hilfsdatei `.tmp`, dann `MoveFileEx` mit `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH`; scheitert es, bleibt die alte Datei. **Beschädigte Datei** (abgeschnitten, Prüfsumme, fremde Version): sie wird nie überschrieben, sondern nach `shared_chest.rsc.defekt` umbenannt, die Truhe ist leer, das Menü meldet es.
+
+### Verschieben ohne Verlust (Reihenfolge)
+
+Quelle: Issue 9 von kirides/sacred-bild (nur gelesen, kein Code übernommen): die Entnahme muss atomar sein, damit ein Absturz zwischen Entnehmen und Speichern keinen Gegenstand verdoppelt oder verliert. Die Platte kennt hier zwei Dateien (die Truhe und den Spielstand des Helden), die sich nicht in einem Schritt schreiben lassen. Die Reihenfolge in `chest_deposit` und `chest_withdraw` ist deshalb so gewählt, dass nach einem Abbruch an jeder Stelle der Gegenstand **mindestens einmal** auf der Platte steht; zweimal ist möglich, null Mal nicht. Verlust ist für ein Einzelspiel schlimmer als Verdoppelung, deshalb schreibt zuerst, wer den Gegenstand aufnimmt:
+
+| Vorgang | Schritt 1 | Schritt 2 | Schritt 3 |
+|---|---|---|---|
+| Einlegen (Held in Truhe) | Truhendatei mit dem Gegenstand schreiben | aus dem Rucksack nehmen (nur im Speicher) | Spielstand des Helden schreiben |
+| Entnehmen (Truhe in Held) | in den Rucksack legen (nur im Speicher) | Spielstand des Helden schreiben | Truhendatei ohne den Gegenstand schreiben |
+
+Abbruch vor dem ersten Schreiben: alles beim Alten. Abbruch zwischen den beiden Schreibvorgängen: der Gegenstand steht in der Truhe und im Stand des Helden, also doppelt, nie verloren. Nach dem zweiten Schreiben ist er einmal da. Scheitert ein Schreiben ohne Absturz: Einlegen Schritt 1 gescheitert gibt `ChestNotWritten` und ändert nichts; Einlegen Schritt 3 gescheitert gibt `HeroNotSaved` (der Gegenstand ist schon in der Truhe, der Held soll von Hand speichern; bis dahin steht er im alten Stand noch im Rucksack, also doppelt); Entnehmen Schritt 2 gescheitert legt den Gegenstand wieder aus dem Rucksack, die Truhe wurde noch nicht angefasst (`HeroNotSaved`); Entnehmen Schritt 3 gescheitert gibt `ChestNotWritten`, der Gegenstand ist beim Helden und im gespeicherten Stand, die Truhe merkt sich die Änderung (`dirty()`) und schreibt beim nächsten Vorgang und beim nächsten Öffnen erneut. Die Tests brechen nach jedem Schreibvorgang und davor ab und zählen die Platte (`shared_chest_deposit_abort_each_step`, `shared_chest_withdraw_abort_each_step`, `shared_chest_failed_writes`); jedes Mal steht der Gegenstand 1- oder 2-mal da.
+
+**Der Spielstand des Helden** ist hier ein Stand der Sitzung im Format `GAMEnn.RSG` (die Engine kennt keine eigene Heldendatei, jeder Stand ist ein Schnappschuss der ganzen Sitzung). Er geht in den nächsten Platz der Rotation des Auto-Saves (`flow::Autosave::pick_slot`, Plätze 90 bis 99, Name `Autosave HH:MM`), nie in einen manuellen Platz oder den Schnellspeicher: die Stände des Spielers bleiben, wie sie sind. Preis: jeder Klick in die Truhe schreibt einen vollständigen Stand (wie F6).
+
+### Offen und Grenzen
+
+- **Seriennummer im Spielstand und Bereinigung nach einem Absturz: nicht gebaut.** Die Karte wünscht eine Zeile "in Bewegung" im Spielstand, mit der ein Doppel beim nächsten Laden erkannt und bereinigt wird. Sie ist nicht klein: der Stand, der die Zeile tragen müsste, ist beim Einlegen gerade der, der beim Absturz nicht geschrieben wurde; es bräuchte einen dritten Schreibvorgang vor dem Verschieben, dazu ein Feld an `InventoryItem` samt neuer Version des Spielstandformats. Heute bleibt es beim Doppel, das der Spieler selbst entfernt.
+- **Ältere Stände.** Die Truhe gehört dem Konto, die Stände den Plätzen. Wer nach dem Einlegen einen älteren Stand lädt, in dem der Gegenstand noch im Rucksack liegt, hat ihn doppelt; wer nach dem Entnehmen einen älteren Stand lädt, in dem er noch in der Truhe lag, hat ihn **verloren** (die Truhe hat ihn nicht mehr, der alte Stand auch nicht). Das ist keine Frage der Reihenfolge, sondern der Trennung von Truhe und Stand; gelöst nur mit dem Eintrag der Seriennummer im Stand (siehe oben).
+- Zwei laufende Spiele gleichzeitig: jedes liest die Datei beim Öffnen und schreibt den ganzen Inhalt; wer zuletzt schreibt, gewinnt (kein Sperren der Datei).
+- Nur Gegenstände aus dem Rucksack oder vom Zeiger; getragene bleiben am Helden. Das Gold bleibt beim Helden.
+- Gegenstände mit eigenem Zustand außerhalb von `InventoryItem` gibt es in der Engine nicht (Wertesatz, gesockelte Wertesätze und Namensschlüssel sind der ganze Gegenstand).
+
 ## Spielstände des Originals
 
 Stand 07.12.2026, Karte 3414. `gamedata/original_save.h` liest `Save/GAMEnn.PAK` (Version 27, GOG 2.28), `game/original_load.h` wendet den Stand auf eine frisch geladene Sitzung derselben Heldenklasse an. Die Dateien werden nur gelesen: nie überschrieben, nie gelöscht. Abschnittsnamen und Hinweise zum Aufbau stammen zuerst aus OpenSacred `docs/re/saves.md`; was hier als belegt steht, ist an der Exe (capstone) oder an den Testständen nachgeprüft.
