@@ -7,5 +7,7 @@ protect on
 hunt 1348 1649 25
 shot 57-eisriesen-tot
 march 1328 1630 3
+gate 1328 1630 0 0        # der Teleport in die Bibliothek (OMO-1tprein1_HQ_5.7)
+wait 3
 shot 58-bibliothek
 expect quest 50 open

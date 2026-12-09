@@ -11,7 +11,7 @@ sacred.exe -autopilot [-data <spiel>] [-routes <ordner>] [-autopilot-out <ordner
 
 Die Abkürzungen der Engine (`-tp`, `-load`, `-class`, `-script`, `-host`, `-join`) lehnt er ab.
 
-Kopflos: Fenster im Hintergrundmodus, kein Ton, feste Schritte von 1/60 s, gezeichnet wird jedes 30. Bild und jedes, auf dem er hinsieht. Der ganze Lauf dauert auf dem Arbeitsrechner gut 15 Minuten (1.001 s am 09.12.2026 bis `24_kanalisation`, mit anderer Last nebenher; 876 s bis `23_braverock`, 636 s bis `22_khorad_nur`, bis `17_wilburs_tod` 245 s). Original-Modus (1024x768, Wegsuche der Exe), Vorgaben statt `sacred.ini`, eigener Ordner für Spielstände (`.local/autopilot/save`), keine Spielstände des Originals.
+Kopflos: Fenster im Hintergrundmodus, kein Ton, feste Schritte von 1/60 s, gezeichnet wird jedes 30. Bild und jedes, auf dem er hinsieht. Der ganze Lauf dauert auf dem Arbeitsrechner gut 15 Minuten (900 s am 09.12.2026 bis `24_kanalisation`, nach dem Rebase auf den Stand vom Abend wiederholt mit denselben Prüfsummen und Hilfen; 1.001 s bei Last nebenher; 876 s bis `23_braverock`, 636 s bis `22_khorad_nur`, bis `17_wilburs_tod` 245 s). Original-Modus (1024x768, Wegsuche der Exe), Vorgaben statt `sacred.ini`, eigener Ordner für Spielstände (`.local/autopilot/save`), keine Spielstände des Originals.
 
 Ausgaben unter `.local/autopilot/` (Schaufenster: `.local/showcase/`): `autopilot.txt` (Bericht), `sacred.log`, `shots/` (Bilder der Wegmarken). Exitcode 0 durch, 2 Hänger, 3 an einer vermerkten Lücke beendet, 4 eine vermerkte Lücke ist geschlossen (Zeile `gap` entfernen). Bei einem Hänger stehen Lage, Fenster, Quests mit Ziel, Figuren in der Nähe und Besitz im Bericht, dazu `shots/haenger.bmp`.
 
@@ -118,7 +118,7 @@ Geprüft sind die Tempologik (`autopilot_showcase_speed`) und die Tasten als Fen
 | Abschnitt | Inhalt | Stand |
 |---|---|---|
 | `25_klosterfeste` | der Teleporter im Lager (152,4298) in die Hauptstadt, rund 2.150 Zellen zur Klosterfeste, die Oberin (`res:18245`): Quest 59 endet, Quest 50 beginnt | Erkundung läuft (mit Cheats); im Beweislauf nicht gefahren |
-| `26_bibliothek` | die Eisriesen der Klosterfeste, dann zum Eingang der Bibliothek der Ahnen (1328,1630, drinnen um 5536,2277) | Erkundung läuft bis dorthin; Hologramm und Buch (Quest 50) nicht gefahren |
+| `26_bibliothek` | die Eisriesen der Klosterfeste, dann zum Eingang der Bibliothek der Ahnen (1328,1630, drinnen um 5536,2277) | Erkundung läuft bis in die Bibliothek (Ankunft 5533,2276); Hologramm und Buch (Quest 50) nicht gefahren: der Kompass zeigt dort 5623,2257, der geplante Weg dorthin (90 Zellen) läuft aber über den Ausgang der Bibliothek und setzt den Helden wieder bei 1361,1604 vor der Klosterfeste ab (zweimal gefahren, auch mit Halbmesser 1). Vermutet: die Wegplanung meidet Auslöseflächen von Teleportern nicht (`tpraus*`); sie müsste sie bis auf das Ziel teuer rechnen (`TriggerSet` hat keinen Zugriff auf die Flächen von außen) |
 
 ## Lücken
 
