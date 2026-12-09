@@ -310,8 +310,8 @@ SACRED_TEST_DATA(scene_start_state_vs_oracle) {
         for (const HeroArt& a : st.arts) known = known || (a.kind == b.kind && a.id == b.id);
         if (!known) extra.push_back(b.id);
     }
-    check(extra.size() == 1 && extra[0] == 18, "einzige Abweichung: die Engine kennt zusätzlich den Zauber 18 (" +
-                                                   std::to_string(extra.size()) + " zusätzliche Künste)");
+    check(extra.empty(), "keine Kunst mehr als im Original, auch nicht der Zauber 18 (" + std::to_string(extra.size()) +
+                             " zusätzliche)");
     // Ausrüstung je Platz (Typ) und Rucksack je Zelle (Typ), der Zeiger leer.
     const std::array<uint32_t, rules::kEquipSlots> worn = c.inventory().worn_types();
     for (int slot = 0; slot < 19; ++slot) {
