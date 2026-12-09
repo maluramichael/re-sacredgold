@@ -1,0 +1,36 @@
+# Quest 57: von der Taverne der Hauptstadt hinter Pry her in die Kanalisation (OMO-1tpreinHQ_5.6.2a bringt in die
+# Taverne, OMO57Follow1_57 bei 5087..5094,626 schickt Pry zur Tür, OMO57Follow2_57 bei 5065,584..589 in den Keller,
+# docs/loesungsweg.md 27 und 28): Quest 57 endet bei Prinz Valor, Quest 58 bei Shareefa, Quest 59 beginnt.
+step S11
+limit 1500
+protect on
+gate 2506 2194 5084 632   # Eingang der Taverne: Teleport nach innen
+shot 46-taverne-innen
+march 5090 626 1
+wait 3
+march 5065 587 1
+wait 5
+shot 47-taverne-keller
+gate 5057 581 258 4659    # die Treppe hinab: der Kompass nach Follow2 (OMO-1tpreinHQ_5.6.2b setzt ihn bei 258,4659 ab)
+wait 3
+shot 48-keller-2
+march 200 4549 4          # Kompass der zweiten Ebene, dort OMO-1tpreinHQ_5.6.2c
+gate 200 4549 0 0
+wait 3
+shot 49-keller-3
+march 513 4386 4          # Kompass der dritten Ebene, dort OMO-1tpreinHQ_5.6.2d
+gate 513 4386 0 0
+wait 3
+shot 50-keller-4
+march res:18104 4         # Prinz Valor
+shot 51-valor
+talk res:18104            # DlgPrinzValor58: Init58 beendet Quest 57 und beginnt Quest 58
+shot 52-valor-dialog
+close
+expect quest 57 done
+expect quest 58 open
+talk res:18237            # Shareefa: DlgMagierShareef59, Init59 beginnt Quest 59
+shot 53-shareefa-dialog
+close
+expect quest 58 done
+expect quest 59 open

@@ -1,0 +1,11 @@
+# Quest 50: Eisriesen greifen die Klosterfeste an (Init50, ScriptAni50, TotEisriesen), danach führt der Kompass zur Bibliothek
+# der Ahnen (1328,1630, Eingang tpreinHQ_5.7, drinnen um 5536,2277); dort folgen das Hologramm (DlgHologram50) und
+# das Buch (NimmtBuch50), im Lauf noch nicht gefahren.
+step S11
+limit 3000
+protect on
+hunt 1348 1649 25
+shot 57-eisriesen-tot
+march 1328 1630 3
+shot 58-bibliothek
+expect quest 50 open
