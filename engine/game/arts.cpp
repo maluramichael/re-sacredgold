@@ -613,7 +613,7 @@ bool HeroArts::spares_hero() const {
 
 FightPose HeroArts::pose() const {
     FightPose p;
-    if (!playing()) return p;
+    if (!playing() || action_.slot < 0) return p;
     p.action = FightPose::Action::Art;
     p.time = action_.t * action_.rate;
     p.variant = action_.slot;
@@ -761,6 +761,13 @@ void HeroArts::begin() {
     const bool spell = a.style == ArtStyle::Spell;
     const Clip clip = spell ? Clip{spell_slot(a.id), 1.0f, false} : art_clip(a.id, a.weapon_class);
     a.slot = a.style == ArtStyle::Special ? special_slot(clip.slot) : clip.slot;
+    if (a.slot < 0) {  // Kunst ohne Bewegung (Multipfeil): sofort
+        a.rate = 1.0;
+        a.len = 0.05;
+        a.points[0] = 0;
+        a.n_points = 1;
+        return;
+    }
     const int32_t type = int32_t(s_.hero_setup().hero_class);
     const MotionTiming m = a.slot ? c_.timing(type, FightMotion::Slot, a.weapon_class, a.slot)
                                   : c_.timing(type, FightMotion::Attack, a.weapon_class, 0);
@@ -1430,8 +1437,12 @@ void HeroArts::tick(double dt, bool world_tick) {
                 if (f && f->level * (f->block.boss ? 1.3 : 1.0) < 5.0 * b.level + 0.4 * c_.hero_level())
                     knock(id, b.knock, b.level, false);
             }
-            sure_strike(id, b.damage);
+            if (b.strike_factor > 0)
+                strike(id, b.strike_factor);
+            else
+                sure_strike(id, b.damage);
         }
+        if (b.home) b.home = next_home(found.front(), b.home);
         if (b.rehit > 0) {
             b.next = now_ + b.rehit;
             continue;

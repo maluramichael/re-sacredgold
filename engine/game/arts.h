@@ -196,6 +196,9 @@ private:
         // Rückstoß (nur Ziele unter 5 L + 0,4 Heldenstufe).
         double rehit = 0, next = 0, radius = 0, knock = 0;
         int level = 1;
+        // Pfeile der Waldelfe: Schlag mit Faktor statt Zaubertreffer, Lenkpfeil (home: Ziel, Wendung je Sekunde).
+        float strike_factor = 0;
+        uint32_t home = 0;
     };
     // Verzögerte Taten der Klassen (Phasen: der Held steht nach 2,8 s am Ziel).
     struct Later {
@@ -249,6 +252,12 @@ private:
     int special_slot(int slot) const;
     // Wurf des Rückstoßes oder Haltens (0x4FC9D0): Chance 100 * 5 L / M Prozent, Boss * 0,769, große Typen * 0,833.
     bool kick_roll(uint32_t id, double chance_level);
+    // Lenkpfeil: nächstes Ziel nach einem Treffer, die nächste Kreatur beim getroffenen im Umkreis 316.
+    uint32_t next_home(uint32_t struck, uint32_t current);
+    bool run_wood_elf(double u, bool end);
+    ArtOrder may_make_wood_elf(uint16_t id, const Creature* t) const;
+    bool cast_wood_elf();
+    void tick_wood_elf(double dt);
     bool run_dark_elf(double u, bool end);
     ArtOrder may_make_dark_elf(uint16_t id, const Creature* t) const;
     void tick_dark_elf();
