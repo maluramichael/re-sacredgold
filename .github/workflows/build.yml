@@ -35,6 +35,14 @@ jobs:
         with:
           fetch-depth: 0  # check.ps1 vergleicht mit dem Stand vor dem Push
 
+      # Chart und Galerie müssen zum eingecheckten Stand passen (HANDBUCH.md Abschnitte 16 und 21). Beide Prüfungen
+      # brauchen keine Spieldaten; die Bilder selbst entstehen lokal am Ende einer Welle.
+      - name: Fortschritt und Galerie prüfen
+        shell: pwsh
+        run: |
+          if ((Test-Path tools/progress.py) -and (Select-String -Quiet -SimpleMatch -- "--check" tools/progress.py)) { python -I tools/progress.py --check; if ($LASTEXITCODE -ne 0) { throw "Fortschritt veraltet" } }
+          if ((Test-Path tools/shots.ps1) -and (Test-Path docs/images/shots.txt)) { pwsh -NoProfile -File tools/shots.ps1 -Check; if ($LASTEXITCODE -ne 0) { throw "Galerie veraltet" } }
+
       # Format, Lint der geänderten Dateien, Tests mit AddressSanitizer und Leckprüfung (HANDBUCH.md Abschnitt 26).
       # Läuft mit v143 und Ninja, braucht v141_xp nicht.
       - name: Code prüfen
