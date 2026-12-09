@@ -1,0 +1,13 @@
+# Gladiator: Kommandant Romata (res:17085) in der Garnison. Sein Dialog auftrag22 beginnt Quest 31; QIS_OnEnter31 ruft
+# win30 selbst auf und beendet so Quest 30 (docs/durchspielen.md "Andere Heldenklassen").
+step S11
+limit 1500
+protect on
+march res:17085 3
+shot 14-romata
+talk res:17085
+shot 15-romata-dialog
+close
+expect quest 31 open
+expect quest 30 done
+protect off
