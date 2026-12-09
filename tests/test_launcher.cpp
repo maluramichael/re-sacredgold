@@ -389,8 +389,11 @@ SACRED_TEST(launcher_ini_controls) {
             if (takes("unsinn")) wrong.push_back(c.key);
         }
     }
+    // Nur in der sacred.ini, bewusst (Karte 3348, der Launcher bleibt klein): Liste der Typklassen, Mindestwert und
+    // Taste des Lootfilters; Modus und Mindestqualität haben ihre Auswahlfelder.
+    const std::set<std::string> file_only = {"loot_hide_types", "loot_min_value", "loot_key"};
     for (const std::string& k : keys)
-        if (!table.count(k)) missing.push_back(k);
+        if (!table.count(k) && !file_only.count(k)) missing.push_back(k);
     check(missing.empty(), "jeder Schlüssel der sacred.ini hat ein Bedienelement, ohne:" + joined(missing));
     check(unknown.empty() && table.size() == ini_controls().size(),
           "Tabelle ohne fremde oder doppelte Schlüssel:" + joined(unknown));
@@ -501,7 +504,9 @@ SACRED_TEST(launcher_window_roundtrip) {
     other.autosave_minutes = 17;
     other.autosave_slots = 6;
     other.autosave_wait_combat = false;
-    other.compare_tooltip = false;  // Vorgabe 1
+    other.compare_tooltip = false;                   // Vorgabe 1
+    other.loot.mode = rules::LootMode::Hide;         // Vorgabe off
+    other.loot.min_quality = rules::LootTier::Rare;  // Vorgabe normal
     other.opt.detail_level = 0;
     other.opt.map_alpha = 5;
     other.opt.sfx_volume = 7;
@@ -858,6 +863,7 @@ SACRED_TEST(launcher_try_list) {
     check(list.size() >= 5, "Stellen in tools/try.txt: " + std::to_string(list.size()));
     std::set<std::string> known;
     for (const SwitchControl& c : switch_controls()) known.insert(c.name);
+    for (const SwitchAlias& a : switch_aliases()) known.insert(a.name);  // Schalter, die ein Einstellungsfeld trägt
     for (const TryPreset& p : list) {
         for (const std::string& a : split_command_line("x " + p.args))
             if (a.size() > 1 && a[0] == '-') check(known.count(a) > 0, p.name + ": unbekannter Schalter " + a);

@@ -134,6 +134,10 @@ const std::vector<IniControl>& ini_controls() {
         INI("auto_track", Check, IDC_AUTO_TRACK),
         INI("waypoint_map", Check, IDC_WAYPOINT_MAP),
         INI("compare_tooltip", Check, IDC_COMPARE_TOOLTIP),
+        // Lootfilter (Karte 3348): Namen ungewollter Beute am Boden; die Namen der Werte sind die der sacred.ini
+        choices(INI("loot_filter", Choice, IDC_LOOT_MODE), {{"off", L"Off"}, {"dim", L"Dimmed"}, {"hide", L"Hidden"}}),
+        choices(INI("loot_min_quality", Choice, IDC_LOOT_QUALITY),
+                {{"normal", L"Normal"}, {"magic", L"Magic"}, {"rare", L"Rare"}, {"unique", L"Unique"}}),
         // Taste des internen Menüs im Spiel
         choices(INI("menu_key", Choice, IDC_MENU_KEY), menu_key_choices()),
     };
@@ -228,11 +232,11 @@ const std::vector<SwitchControl>& switch_controls() {
 
 const std::vector<SwitchAlias>& switch_aliases() {
     static const std::vector<SwitchAlias> list = {
-        {"-data", "IDC_GAME"},         {"-mods", "IDC_MODS_DIR"},     {"-res", "IDC_RES"},
-        {"-fullscreen", "IDC_MODE"},   {"-exclusive", "IDC_MODE"},    {"-vsync", "IDC_VSYNC"},
-        {"-renderer", "IDC_RENDERER"}, {"-original", "IDC_ORIGINAL"}, {"-skipintro", "IDC_SKIP_INTRO"},
-        {"-master", "IDC_MASTER"},     {"-name", "IDC_PLAYER"},       {"-port", "IDC_NETPORT"},
-        {"-menukey", "IDC_MENU_KEY"},
+        {"-data", "IDC_GAME"},         {"-mods", "IDC_MODS_DIR"},         {"-res", "IDC_RES"},
+        {"-fullscreen", "IDC_MODE"},   {"-exclusive", "IDC_MODE"},        {"-vsync", "IDC_VSYNC"},
+        {"-renderer", "IDC_RENDERER"}, {"-original", "IDC_ORIGINAL"},     {"-skipintro", "IDC_SKIP_INTRO"},
+        {"-master", "IDC_MASTER"},     {"-name", "IDC_PLAYER"},           {"-port", "IDC_NETPORT"},
+        {"-menukey", "IDC_MENU_KEY"},  {"-loot-filter", "IDC_LOOT_MODE"},
     };
     return list;
 }
