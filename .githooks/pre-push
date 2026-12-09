@@ -25,6 +25,11 @@ if [ -f tools/check.ps1 ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
     echo "pre-push: dieser Stand ist schon geprüft" >&2
   else
     pwsh -NoProfile -File tools/check.ps1 </dev/null >&2 || { echo "pre-push: tools/check.ps1 fehlgeschlagen" >&2; exit 1; }
+    # Sperrklinke (Handbuch 35, code/08-pruefungen.md): keine Datei schlechter als .sauber-basis.json, neue Dateien sauber.
+    # Nur hier, nicht in der CI (Entscheidung vom 08.12.2026); RE_CHECK_SKIP=1 überspringt es mit check.ps1.
+    if [ -f tools/sauber.py ]; then
+      uv run --no-project python -I tools/sauber.py --gate </dev/null >&2 || { echo "pre-push: tools/sauber.py --gate: Funde abbauen (code/06-aufraeumen.md)" >&2; exit 1; }
+    fi
     if [ -n "$tree" ]; then mkdir -p .local && echo "$tree" > .local/check-passed.txt; fi
   fi
 fi
