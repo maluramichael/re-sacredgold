@@ -29,12 +29,27 @@ LootFilterConfig config(LootMode mode) {
     return c;
 }
 
-LootFilter filter(const LootFilterConfig& c, bool original = false, bool reveal = false) {
+constexpr unsigned kOriginal = 1, kReveal = 2;  // Bits für filter_with
+constexpr bool kNoSet = false, kIsSet = true;   // Setteil oder nicht, für loot_tier_of
+
+LootFilter filter_with(const LootFilterConfig& c, unsigned how) {
     LootFilterState s;
     s.config = c;
-    s.original_mode = original;
-    s.reveal = reveal;
+    s.original_mode = (how & kOriginal) != 0;
+    s.reveal = (how & kReveal) != 0;
     return LootFilter(s);
+}
+
+LootFilter filter(const LootFilterConfig& c) {
+    return filter_with(c, 0);
+}
+
+LootTier plain_tier(const ItemValues& v) {
+    return loot_tier_of(v, kNoSet);
+}
+
+LootTier set_tier(const ItemValues& v) {
+    return loot_tier_of(v, kIsSet);
 }
 
 LootItemInfo item(LootClass cls, LootTier tier = LootTier::Normal, uint32_t worth = 100) {
@@ -116,15 +131,16 @@ SACRED_TEST(loot_filter_original_mode_and_reveal) {
     c.hide_types = loot_class_bit(LootClass::Weapon);
     const LootItemInfo w = item(LootClass::Weapon);
     check(filter(c).decide(w) == LootShow::Hidden, "ohne Sonderfall: versteckt");
-    check(!filter(c, true).active() && filter(c, true).decide(w) == LootShow::Normal, "Original-Modus: nie");
-    check(!filter(c, false, true).active() && filter(c, false, true).decide(w) == LootShow::Normal,
+    check(!filter_with(c, kOriginal).active() && filter_with(c, kOriginal).decide(w) == LootShow::Normal,
+          "Original-Modus: nie");
+    check(!filter_with(c, kReveal).active() && filter_with(c, kReveal).decide(w) == LootShow::Normal,
           "gehaltene Taste: alle Namen");
-    check(!filter(c, true, true).needs_worth(), "ein Filter, der nicht wirkt, braucht auch keinen Wert");
+    check(!filter_with(c, kOriginal | kReveal).needs_worth(), "ein Filter, der nicht wirkt, braucht auch keinen Wert");
 }
 
 SACRED_TEST(loot_filter_tiers) {
-    ItemValues v;
-    check(loot_tier_of(v, false) == LootTier::Normal, "Qualität 0: normal");
+    const ItemValues v;
+    check(plain_tier(v) == LootTier::Normal, "Qualität 0: normal");
     // Schwellen des Namens im Tooltip (hud::item_name_color): 5, 12, 15.
     const struct {
         unsigned q;
@@ -134,17 +150,17 @@ SACRED_TEST(loot_filter_tiers) {
     for (const auto& r : rows) {
         ItemValues q;
         q.flags = r.q << 16;
-        check(loot_tier_of(q, false) == r.tier, "Stufe zur Qualität " + std::to_string(r.q));
+        check(plain_tier(q) == r.tier, "Stufe zur Qualität " + std::to_string(r.q));
     }
     ItemValues bonus;
     bonus.bonus_effect[3] = 811;
-    check(loot_tier_of(bonus, false) == LootTier::Magic, "ein gefüllter Bonusplatz macht mindestens magisch");
+    check(plain_tier(bonus) == LootTier::Magic, "ein gefüllter Bonusplatz macht mindestens magisch");
     bonus.flags = 12u << 16;
-    check(loot_tier_of(bonus, false) == LootTier::Rare, "Qualität geht dem Bonus vor");
-    check(loot_tier_of(v, true) == LootTier::Set, "ein Setteil ist Set");
+    check(plain_tier(bonus) == LootTier::Rare, "Qualität geht dem Bonus vor");
+    check(set_tier(v) == LootTier::Set, "ein Setteil ist Set");
     ItemValues other_bits;
     other_bits.flags = 0x10000000u | (0x11u << 24) | 0x2u | (0xFFu << 8);
-    check(loot_tier_of(other_bits, false) == LootTier::Normal, "andere Bits der Flags zählen nicht");
+    check(plain_tier(other_bits) == LootTier::Normal, "andere Bits der Flags zählen nicht");
 }
 
 SACRED_TEST(loot_filter_classes) {

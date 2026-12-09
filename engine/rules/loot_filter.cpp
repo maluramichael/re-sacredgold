@@ -25,7 +25,7 @@ constexpr ClassName kClassNames[] = {
 
 std::string lower(const std::string& s) {
     std::string out;
-    for (char c : s) out += char(std::tolower(static_cast<unsigned char>(c)));
+    for (const char c : s) out += char(std::tolower(static_cast<unsigned char>(c)));
     return out;
 }
 
@@ -37,7 +37,7 @@ bool is_separator(char c) {
 std::vector<std::string> words_of(const std::string& text) {
     std::vector<std::string> out;
     std::string cur;
-    for (char c : text) {
+    for (const char c : text) {
         if (is_separator(c)) {
             if (!cur.empty()) out.push_back(cur);
             cur.clear();
@@ -58,7 +58,7 @@ LootTier tier_of_quality(unsigned q) {
 }
 
 bool has_bonus(const ItemValues& v) {
-    for (uint32_t e : v.bonus_effect)
+    for (const uint32_t e : v.bonus_effect)
         if (e != 0) return true;
     return false;
 }
