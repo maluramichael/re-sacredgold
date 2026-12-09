@@ -16,6 +16,10 @@
 #include "net/udp_socket.h"
 #include "re/lobby.h"
 
+namespace re::lobby {
+struct HostField;  // re/lobby_server.h, nur die Definition kennt master.cpp
+}
+
 namespace sacred::net {
 
 struct MasterProtocol {
@@ -38,6 +42,9 @@ struct MasterProtocol {
     }
     static std::vector<uint8_t> health_request(uint32_t nonce) { return encode_list(nonce, 0); }
     static bool health_reply(const uint8_t* data, size_t n, uint32_t nonce);
+    // Felder eines Hosts für GET /hosts (HTTP-Port des Kerns, HANDBUCH.md Abschnitt 40): nur Öffentliches, nie
+    // Adressen.
+    static void describe(const Info& info, std::vector<re::lobby::HostField>* fields);
 };
 
 // Namen, unter denen Tests und Aufrufer das Protokoll bisher kennen.

@@ -1,5 +1,7 @@
 #include "net/master.h"
 
+#include "re/lobby_server.h"
+
 namespace sacred::net {
 
 re::lobby::Parsed<RegisterMsg> MasterProtocol::parse(const uint8_t* data, size_t n) {
@@ -88,6 +90,14 @@ bool MasterProtocol::health_reply(const uint8_t* data, size_t n, uint32_t nonce)
     PacketReader r(data, n);
     MasterHeader h;
     return read_master_header(r, &h) && h.type == MasterMsg::Listing && h.nonce == nonce;
+}
+
+void MasterProtocol::describe(const RegisterMsg& info, std::vector<re::lobby::HostField>* fields) {
+    fields->push_back(re::lobby::HostField::Text("name", info.name));
+    fields->push_back(re::lobby::HostField::Text("campaign", info.campaign == 0 ? "base" : "underworld"));
+    fields->push_back(re::lobby::HostField::Number("difficulty", info.difficulty));
+    fields->push_back(re::lobby::HostField::Number("players", info.players));
+    fields->push_back(re::lobby::HostField::Number("max_players", info.max_players));
 }
 
 }  // namespace sacred::net
