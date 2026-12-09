@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "display.h"
 #include "platform/window.h"
+#include "ui/settings.h"
 
 namespace sacred {
 
@@ -48,6 +49,14 @@ bool arg_flag(const char* flag) {
     for (int i = 1; i < __argc; ++i)
         if (std::strcmp(__argv[i], flag) == 0) return true;
     return false;
+}
+
+bool original_mode_requested(bool check_ini) {
+    if (arg_flag("-original") || arg_flag("-autopilot") || arg_flag("-showcase")) return true;
+    if (!check_ini) return false;
+    UiSettings s;
+    const char* ini = arg_value("-ini");
+    return load_settings(ini ? ini : default_settings_path(), &s) && s.original_mode;
 }
 
 int run_image_view(const Options& opt, const char* title, const std::function<bool(Image&, Window&, double)>& frame) {

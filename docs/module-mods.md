@@ -32,6 +32,7 @@ Vfs (assets/vfs)  --lädt-->  ModSet (mods/mod_set)  --set_active_mods-->  activ
 
 - **Eine Schicht unter den Lesern, nicht über ihnen.** Die Archive werden an vielen Stellen direkt mit einem Pfad geöffnet (`TextureArchive tex(vfs.require(...))` in ui, scene, world, app; `ModelPak` in ui und app). Damit alle Pakete den Ersatz bekommen, ohne dass sie geändert werden, fragen die Leser selbst das aktive `ModSet`. Es ist nach dem Laden unveränderlich; der Zeiger liegt unter einer Sperre (`CRITICAL_SECTION`), damit der Nachladefaden (`scene/streamer`) ihn sicher liest.
 - **Das zuletzt angelegte `Vfs` bestimmt die aktiven Mods.** `sacred.exe` legt genau eines an (`app/main.cpp`). In den Tests setzt jedes `Vfs(game, "")` ein leeres `ModSet`; so bleibt kein Mod eines Tests in den nächsten hängen.
+- **Original-Modus: keine Mods (Stand 09.12.2026, #3790).** `Vfs(game, mods, original_mode)` legt im Original-Modus ein leeres `ModSet` an, ohne `load_order.txt` zu lesen: keine Wurzeln der Mods, `active_mods()` leer, dazu die Logzeile "Mods: aus im Original-Modus". Die Entscheidung trifft eine Stelle, `original_mode_requested()` (`app/options.cpp`), und `app/main.cpp` ruft sie vor dem Anlegen des `Vfs` auf. Sie ist wahr bei `-original`, bei `-autopilot` und `-showcase` (beide lesen keine `sacred.ini`) und bei `original_mode=1` in der `sacred.ini` (`-ini <datei>` oder die neben der Exe). Das gilt auch, wenn `-mods <ordner>` angegeben ist. Prüfansichten (`-preview`) werten die `sacred.ini` nicht aus, folgen dort nur `-original`. `GameShell` leitet seinen `original_`-Wert wie bisher aus denselben Quellen ab und meldet im Log, falls er je vom `Vfs` abwiche. Die Lua-Skripte (`ModScripts`) laufen im Original-Modus weiterhin nicht. Der Launcher ruft `ModSet::load_lines` nur für die Konfliktanzeige und legt kein `Vfs` an; seine Mod-Liste bleibt im Original-Modus bearbeitbar, ein Hinweis über der Liste sagt, dass nichts geladen wird.
 - **Priorität**: `ModSet::mods()` in der Reihenfolge von `load_order.txt`, Index 0 ist der wichtigste. Beim Durchsuchen gewinnt der erste Eintrag; jeder spätere gleicher Art erzeugt eine Konfliktzeile. Konflikte werden je Einheit gezählt: Textur nach Name, Ton nach Nummer, Text nach Schlüssel, Tabelle nach Zelle (Nummer und Spalte), Skript nach Funktionsname, übrige Dateien nach Pfad.
 - **Ganze Dateien** laufen wie bisher über `Vfs::find` (erste Wurzel gewinnt); `ModSet` merkt sie sich nur für die Konfliktmeldung.
 
@@ -69,6 +70,7 @@ Vfs (assets/vfs)  --lädt-->  ModSet (mods/mod_set)  --set_active_mods-->  activ
 | `mods_image_png` | Rundreise RGBA mit allen fünf Filtern, Farbtabelle 2 Bit mit `tRNS`, Grau 16 Bit mit Farbschlüssel, RGB mit Adam7, Grau mit Alpha, falsche CRC wirft, Größe aus dem Kopf |
 | `mods_formats` | Versionsvergleich, `mod.ini`, Textdatei mit BOM und Escapes, CSV mit `;` und Anführungszeichen, Zahlen, Tabellenfelder und Bereichsprüfung |
 | `mods_load_order_and_conflicts` | drei Mods, fehlender Ordner, doppelte Zeile, zu hohe Mindestversion, absoluter Pfad; Zusammenführung je Art und genau vier Konfliktmeldungen |
+| `mods_original_mode_loads_nothing` | ein Mod mit Datei, Textur und Text: normal geladen und überlagernd; mit `original_mode` kein Mod, nur das Spielverzeichnis als Wurzel, aktives `ModSet` leer (auch nach einem vorher aktiven) |
 | `mods_archive_entries` | `UI_MAIN_SKY` (PNG) und `GUI_OPTION1` (kleineres TGA) in `texture.pak`, ein Modell in `models.pak` (als Granny lesbar), Ton 7015 und leerer Platz 1 in `sound.pak` |
 | `mods_text_and_tables` | Texte nach Zahl, Name, roher Kennung und neu, Verzeichnis sortiert; Weapon 7901, eine Kreatur, Items 7901; ohne Mods wieder Original |
 | `mods_netscript` | Rundreise aller Funktionen, Fehlermeldungen, Ersatz mit Quest, neue Funktion, Konflikt zweier Mods, fehlerhafte Funktion bleibt weg, `load_dir` mit vollem Pfad |
@@ -176,13 +178,12 @@ Ideen, kein Code: Ladereihenfolge mit "oberster gewinnt" und Meldung jedes Konfl
 - Startausrüstung in den Heldenvorlagen ändert sich nicht durch `Weapon.csv` (die Vorlage trägt eigene Werte); ein Format für Heldenvorlagen fehlt.
 - Lua-API über die Ereignisse hinaus: Spielzustand lesen und ändern (Held, Kreaturen, Gegenstände), Oberfläche (Hotbar, Lebensbalken über Gegnern), Eingabe und Steuerung. Jede Funktion kommt als `add_function` des Hosts, mit Werten statt Adressen; sie braucht je eine Zeile in der Tabelle unten und einen Test.
 - `kEngineVersion` ist von Hand gepflegt ("0.16"); bei jeder Erweiterung der Mod-Schnittstelle erhöhen. `kLuaApiVersion` ("1") steigt nur, wenn die Lua-Schnittstelle etwas verliert oder ändert.
-- Der Original-Modus lädt die Daten-Mods bisher noch (der `Vfs` legt das `ModSet` vor dem Lesen der Einstellung an); die Lua-Skripte lädt er nicht. Die Vorgabe "Original-Modus lädt keine Mods" (Playbook Abschnitt 36) ist für die Daten noch nicht erfüllt.
 
 ## Integration
 
 Geänderte bestehende Dateien (Schnittstellen nicht gebrochen, nur ergänzt):
 
-- `engine/assets/vfs.h/.cpp`: Konstruktor lädt `ModSet`, Wurzeln daraus, `set_active_mods`; neu `Vfs::mods()`. `load_order.txt` erlaubt jetzt auch volle Pfade.
+- `engine/assets/vfs.h/.cpp`: Konstruktor lädt `ModSet`, Wurzeln daraus, `set_active_mods`; neu `Vfs::mods()`. `load_order.txt` erlaubt jetzt auch volle Pfade. Dritter Parameter `original_mode` (Vorgabe `false`): leeres `ModSet`, `Vfs::original_mode()`.
 - `engine/assets/texture.h/.cpp`: Ersatz im Konstruktor und in `decode`; neu `replaced()`, `replaced_count()`.
 - `engine/model/mdl.h/.cpp`: Ersatz in `read_grn`; neu `replaced()`, `replaced_count()`.
 - `engine/audio/sound_pak.h/.cpp`: Ersatz in `kind`, `ids`, `read`; neu `replaced()`.

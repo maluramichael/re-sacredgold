@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "core/file.h"
+#include "core/log.h"
 #include "mods/mod_set.h"
 
 namespace sacred {
@@ -18,8 +19,11 @@ std::string native(std::string p) {
 
 }  // namespace
 
-Vfs::Vfs(const std::string& game_dir, const std::string& mods_dir)
-    : game_dir_(game_dir), mods_(ModSet::load(game_dir, mods_dir)) {
+Vfs::Vfs(const std::string& game_dir, const std::string& mods_dir, bool original_mode)
+    : game_dir_(game_dir),
+      original_mode_(original_mode),
+      mods_(original_mode ? ModSet::load_lines(game_dir, mods_dir, {}, "") : ModSet::load(game_dir, mods_dir)) {
+    if (original_mode) log_line("Mods: aus im Original-Modus");
     roots_ = mods_->roots();
     roots_.push_back(game_dir);
     // Die Leser der Archive holen sich Ersatz für einzelne Einträge über active_mods() (mods/mod_set.h).

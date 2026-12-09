@@ -33,7 +33,9 @@ std::string find_game_dir(const Options& opt) {
 int run(const Options& opt) {
     const std::string game = find_game_dir(opt);
     const std::string mods = opt.mods_dir.empty() ? path_join(exe_directory(), "mods") : opt.mods_dir;
-    Vfs vfs(game, mods);
+    // Original-Modus (-original, sacred.ini, Autopilot, Schaufenster): keine Mods, auch nicht mit -mods.
+    const bool original = original_mode_requested(!arg_value("-preview"));
+    Vfs vfs(game, mods, original);
     log_line("Spielverzeichnis: %s", game.c_str());
     for (const std::string& r : vfs.roots()) log_line("Datenwurzel: %s", r.c_str());
     if (!arg_value("-preview")) return run_game_shell(opt, vfs);

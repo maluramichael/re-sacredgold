@@ -19,9 +19,13 @@ class Vfs {
 public:
     // game_dir: Spielverzeichnis mit PAK/, World/, bin/. mods_dir: Ordner mit load_order.txt (darf fehlen).
     // Lädt die Mods (mod.ini, lose Dateien, Konflikte ins Log) und setzt sie als aktive (set_active_mods).
-    Vfs(const std::string& game_dir, const std::string& mods_dir);
+    // original_mode: Original-Modus (-original, Einstellung original_mode, Autopilot und Schaufenster). Dann liegt
+    // keine Überlagerung über den Spieldaten: kein Mod wird gelesen, das aktive ModSet ist leer (Playbook 11, 36).
+    Vfs(const std::string& game_dir, const std::string& mods_dir, bool original_mode = false);
 
     const std::string& game_dir() const { return game_dir_; }
+    // Ob dieses Vfs im Original-Modus angelegt wurde (dann ohne Mods, auch wenn ein Mods-Ordner angegeben war).
+    bool original_mode() const { return original_mode_; }
     // Wurzeln in Suchreihenfolge (Mods zuerst, Spielverzeichnis zuletzt).
     const std::vector<std::string>& roots() const { return roots_; }
     // Die geladenen Mods (leer ohne load_order.txt).
@@ -36,6 +40,7 @@ public:
 
 private:
     std::string game_dir_;
+    bool original_mode_ = false;
     std::vector<std::string> roots_;
     std::shared_ptr<const ModSet> mods_;
 };

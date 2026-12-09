@@ -663,6 +663,9 @@ void apply_original_state() {
     const bool original = checked(IDC_ORIGINAL);
     for (const SwitchControl& c : switch_controls())
         if (c.changes_original) EnableWindow(ctl(c.id), !original);
+    // Im Original-Modus lädt die Engine keine Mods; die Liste bleibt bearbeitbar.
+    set_text(IDC_MODS_LABEL, original ? L"Original mode: no mods are loaded (the list can still be edited):"
+                                      : L"Checked mods are active, the top one wins:");
 }
 
 void show_switches() {

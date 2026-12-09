@@ -28,6 +28,7 @@
 #define IDC_CONFLICT_LABEL 1018
 #define IDC_MODS_DIR 1019
 #define IDC_MODS_DIR_BROWSE 1020
+#define IDC_MODS_LABEL 1021
 
 // Einstellungen der sacred.ini
 #define IDC_SKIP_INTRO 1100

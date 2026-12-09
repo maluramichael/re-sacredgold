@@ -113,7 +113,7 @@ BEGIN
     LTEXT           "Mods folder (empty: ""mods"" next to the launcher):", -1, 6, 4, 330, 10
     EDITTEXT        IDC_MODS_DIR, 6, 15, 340, 14, ES_AUTOHSCROLL
     PUSHBUTTON      "Browse...", IDC_MODS_DIR_BROWSE, 352, 14, 62, 16
-    LTEXT           "Checked mods are active, the top one wins:", -1, 6, 33, 340, 10
+    LTEXT           "Checked mods are active, the top one wins:", IDC_MODS_LABEL, 6, 33, 340, 10
     CONTROL         "", IDC_MODS, "SysListView32", LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER | WS_BORDER | WS_TABSTOP, 6, 44, 340, 90
     PUSHBUTTON      "Move up", IDC_UP, 352, 44, 62, 14
     PUSHBUTTON      "Move down", IDC_DOWN, 352, 60, 62, 14

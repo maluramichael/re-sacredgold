@@ -424,6 +424,46 @@ SACRED_TEST(mods_load_order_and_conflicts) {
     remove_tree(base);
 }
 
+// Original-Modus: keine Überlagerung, auch wenn ein Mods-Ordner mit load_order.txt da ist (Playbook 11, 36).
+SACRED_TEST(mods_original_mode_loads_nothing) {
+    const std::string base = temp_dir("sacred_mods_original");
+    remove_tree(base);
+    make_dirs(base);
+    const std::string game = path_join(base, "game"), mods = path_join(base, "mods"), a = path_join(mods, "mod_a");
+    write_text(path_join(game, "bin\\Balance.bin"), "orig");
+    write_text(path_join(a, "mod.ini"), "name=Mod A\n");
+    write_text(path_join(a, "bin\\Balance.bin"), "mod");
+    write_bytes(path_join(a, "textures\\FOO.png"), encode_png(test_image(4, 4)));
+    write_text(path_join(a, "text\\us.txt"), "UI_OK=von A\n");
+    write_text(path_join(mods, "load_order.txt"), "mod_a\n");
+
+    {
+        Vfs normal(game, mods, false);
+        check(!normal.original_mode() && normal.mods().mods().size() == 1, "normaler Modus: der Mod ist geladen");
+        check(read_file(normal.require("bin/Balance.bin")) == std::vector<uint8_t>{'m', 'o', 'd'} &&
+                  normal.roots().size() == 2,
+              "normaler Modus: die Datei des Mods überlagert das Spiel");
+        check(active_mods()->texture("FOO.TGA") != nullptr && !active_mods()->texts("US").empty(),
+              "normaler Modus: Textur und Text sind aktiv");
+    }
+    {
+        Vfs original(game, mods, true);
+        check(original.original_mode() && original.mods().empty() && original.mods().mods().empty(),
+              "Original-Modus: kein Mod geladen");
+        check(read_file(original.require("bin/Balance.bin")) == std::vector<uint8_t>{'o', 'r', 'i', 'g'} &&
+                  original.roots().size() == 1 && original.roots()[0] == game,
+              "Original-Modus: nur das Spielverzeichnis, die Datei ist die des Spiels");
+        check(active_mods()->empty() && active_mods()->texture("FOO.TGA") == nullptr &&
+                  active_mods()->texts("US").empty() && active_mods()->sound_ids().empty(),
+              "Original-Modus: das aktive ModSet ist leer, ersetzt das vorher aktive");
+        check(original.mods().roots().empty() && original.find_all("bin/Balance.bin").size() == 1,
+              "Original-Modus: keine Wurzeln der Mods");
+    }
+    check(Vfs(game, mods).mods().mods().size() == 1, "ohne Angabe gilt der normale Modus");
+    Vfs none(game, "");
+    remove_tree(base);
+}
+
 // Ersatz in den Archiven der Spieldaten: Textur, Modell, Ton.
 SACRED_TEST_DATA(mods_archive_entries) {
     const std::string base = temp_dir("sacred_mods_archive");

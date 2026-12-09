@@ -285,7 +285,11 @@ void GameShell::open_window() {
     display_ = display_owner_.get();
     // Original-Modus (-original oder Einstellung original_mode): 1024x768 wie das Original, keine eigenen Ergänzungen
     // (docs/plan.md "Original-Modus"); die gespeicherte Auflösung bleibt unverändert in der Datei.
+    // Dieselbe Entscheidung wie beim Anlegen des Vfs (main.cpp): im Original-Modus sind keine Mods geladen.
     original_ = auto_.on || arg_flag("-original") || settings_.original_mode;
+    if (original_ != vfs_.original_mode())
+        log_line("Original-Modus: Sitzung %d, Vfs %d (Mods: %zu)", int(original_), int(vfs_.original_mode()),
+                 vfs_.mods().mods().size());
     // Im Original-Modus keine Cheats. Der Autopilot läuft zwar im Original-Modus, nimmt sie aber, wenn man sie ihm
     // ausdrücklich mitgibt (Erkundungslauf, kein Beweislauf).
     if (auto_.on || !original_) {

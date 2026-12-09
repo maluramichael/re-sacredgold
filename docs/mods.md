@@ -11,6 +11,8 @@ Das Original kennt keine Mods: Mods wie Raven Rock schreiben dort die Pfade in d
 3. In `mods/load_order.txt` den Ordnernamen eintragen.
 4. Starten. `sacred.log` neben der Exe nennt die aktiven Mods, was sie ersetzen und jeden Konflikt.
 
+**Im Original-Modus sind keine Mods geladen.** Der Original-Modus (`-original`, Haken "Original mode" im Launcher oder `original_mode=1` in der `sacred.ini`) und die unbeaufsichtigten Läufe (`-autopilot`, `-showcase`) zeigen das Spiel wie das Original; weder Daten (Texturen, Modelle, Töne, Texte, Tabellen, Dateien, NetScript) noch Lua-Skripte werden geladen, auch nicht mit `-mods <ordner>`. Das Log sagt dann "Mods: aus im Original-Modus". Zum Ausprobieren eines Mods den Original-Modus ausschalten.
+
 Für Spieler geht das bequemer mit dem Launcher (`re-sacredgold-launcher.exe`, `docs/launcher.md`): Mods aus einer .zip installieren, ein- und ausschalten, ordnen und die Konflikte sehen, bevor das Spiel startet. Er schreibt dieselbe `load_order.txt`; ausgeschaltete Mods stehen darin als Kommentar `# <ordner>`.
 
 Ausprobieren mit dem Beispiel-Mod aus dem Repository (Abendhimmel im Hauptmenü, neuer Menütext, stärkere Startwaffe der Seraphim):
@@ -141,7 +143,7 @@ ende
 
 ## Lua-Skripte
 
-Ein Mod kann Logik mit Lua 5.4 mitbringen. In der `mod.ini` stehen `script = main.lua` und `api = 1`; die Datei liegt im Mod-Ordner. Die Engine startet je Mod eine eigene Lua-Maschine und lädt die Datei beim Beginn einer Sitzung. Im Original-Modus (`-original`, Haken im Launcher) und im Autopiloten werden keine Skripte geladen.
+Ein Mod kann Logik mit Lua 5.4 mitbringen. In der `mod.ini` stehen `script = main.lua` und `api = 1`; die Datei liegt im Mod-Ordner. Die Engine startet je Mod eine eigene Lua-Maschine und lädt die Datei beim Beginn einer Sitzung. Im Original-Modus (`-original`, Haken im Launcher) und im Autopiloten werden keine Skripte geladen, ebenso wenig wie die Daten des Mods (siehe Schnellstart).
 
 ```lua
 -- main.lua
