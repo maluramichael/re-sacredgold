@@ -42,11 +42,6 @@ void Interaction::remove_all_remote_items() {
     claims_.clear();
 }
 
-void Interaction::detach_remote_items() {
-    for (GroundItem& g : ground_) g.remote = 0;
-    claims_.clear();
-}
-
 void Interaction::finish_claim(uint32_t remote, bool granted, const LootItem& item) {
     claims_.erase(remote);
     // Gewährt wird auch, wenn der Gegenstand inzwischen nicht mehr bei diesem Spieler liegt.

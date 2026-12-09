@@ -43,8 +43,9 @@ constexpr double kVitalsEvery = 0.25, kBlockCheckEvery = 0.5, kBlockResendEvery 
 constexpr double kShowRange = 3500.0, kDropRange = 4200.0;  // um den Helden des Spielers
 constexpr double kStrikeRange = 1500.0;                     // weiter weg trifft kein Schlag (Zauber eingerechnet)
 constexpr double kPickReach = 400.0;                        // so nah muss ein Spieler beim Gegenstand stehen (Anspruch)
-constexpr double kMaxKnock = 800.0, kMaxHold = 120.0;       // Rückstoß in Einheiten, Verwirrung und Bekehrung in s
-constexpr int kLoadPerFrame = 3;                            // Sektoren für ferne Spieler, die ein Bild nachlädt
+constexpr double kMaxKnock = 2000.0,
+                 kMaxHold = 120.0;  // Rückstoß in Einheiten (der Tritt 1072 gibt 1.000), Verwirrung in s
+constexpr int kLoadPerFrame = 3;    // Sektoren für ferne Spieler, die ein Bild nachlädt
 
 bool is_foe(const game::Creature& c) {
     return c.hostile || (c.flags & 1u) != 0;
@@ -277,6 +278,25 @@ bool HostWorld::Bucket::take(double now) {
     return true;
 }
 
+bool HostWorld::allow(Bucket& total, std::map<uint32_t, Bucket>& at, uint32_t creature, double cap, double rate,
+                      double now) {
+    auto it = at.find(creature);
+    if (it == at.end()) {
+        Bucket b;
+        b.capacity = b.tokens = cap;
+        b.rate = rate;
+        it = at.emplace(creature, b).first;
+    }
+    return it->second.take(now) && total.take(now);
+}
+
+void HostWorld::prune(double now) {
+    for (auto& kv : members_)
+        for (auto* at : {&kv.second.strike_at, &kv.second.effect_at})
+            for (auto it = at->begin(); it != at->end();)
+                it = it->second.last < now - 10.0 ? at->erase(it) : std::next(it);
+}
+
 HostWorld::HostWorld(net::NetHost& host, game::GameSession& s) : host_(host), s_(s) {
     game::Combat& cb = s_.combat();
     cb.set_hero_hit_hook([this](uint8_t player, const game::Combat::HeroHit& hit) {
@@ -340,8 +360,8 @@ void HostWorld::receive(double now) {
             Member& m = it->second;
             const game::Creature* c = find(s_, id);
             // Geprüft: Maße der Werte, Schlagzahl je Sekunde, Abstand zum Helden des Spielers.
-            if (!plausible_block(block) || !plausible_strike(ctx) || !m.strikes.take(now) || !c ||
-                std::hypot(c->x - m.x, c->y - m.y) > kStrikeRange) {
+            if (!plausible_block(block) || !plausible_strike(ctx) || !c ||
+                !allow(m.strikes, m.strike_at, id, 8, 5, now) || std::hypot(c->x - m.x, c->y - m.y) > kStrikeRange) {
                 ++stats_.strikes_refused;
                 continue;
             }
@@ -384,7 +404,8 @@ void HostWorld::receive(double now) {
             const bool sane = what >= 1 && what <= 3 && std::isfinite(e.amount) && std::isfinite(e.dx) &&
                               std::isfinite(e.dy) && e.amount >= 0 && std::fabs(e.dx) <= 2 && std::fabs(e.dy) <= 2 &&
                               e.amount <= (what == 1 ? kMaxKnock : kMaxHold);
-            if (!sane || !c || !m.effects.take(now) || std::hypot(c->x - m.x, c->y - m.y) > kStrikeRange) {
+            if (!sane || !c || !allow(m.effects, m.effect_at, id, 4, 2, now) ||
+                std::hypot(c->x - m.x, c->y - m.y) > kStrikeRange) {
                 ++stats_.effects_refused;
                 continue;
             }
@@ -406,16 +427,17 @@ void HostWorld::on_pickup(uint8_t player, Member& m, uint32_t id, double now) {
     w.u8(uint8_t(Msg::ClaimResult));
     w.u32(id);
     interact::LootItem item;
-    Claim result = Claim::Gone;
+    // Liegt der Gegenstand noch beim Host (Anspruch zu schnell, zu weit weg), bleibt er auch beim Spieler liegen:
+    // "weg" sagt der Host nur, wenn er wirklich weg ist.
+    const bool lies = loot_ && loot_->ground_item(id) != nullptr;
+    Claim result = lies ? Claim::Refused : Claim::Gone;
     if (!loot_ || !m.claims.take(now) || !m.loot_known.count(id)) {
         ++stats_.claims_refused;
     } else if (loot_->hand_over_item(id, m.x, m.y, m.floor, kPickReach, &item)) {
         result = Claim::Granted;
         ++stats_.claims;
     } else {
-        // Der Gegenstand liegt noch (zu weit weg, kein Gegenstand für Mitspieler) oder ist schon weg.
-        result = loot_->ground_item(id) ? Claim::Refused : Claim::Gone;
-        ++stats_.claims_refused;
+        ++stats_.claims_refused;  // zu weit weg, kein Gegenstand für Mitspieler oder schon weg (result)
     }
     w.u8(uint8_t(result));
     if (result == Claim::Granted) {
@@ -588,6 +610,10 @@ void HostWorld::frame(double now) {
         }
     }
     update_heroes(now);
+    if (now - last_prune_ >= 5.0) {
+        last_prune_ = now;
+        prune(now);
+    }
     if (now - last_send_ >= kSendEvery) {
         last_send_ = now;
         for (auto& kv : members_) send(kv.first, kv.second);
@@ -660,7 +686,7 @@ void ClientWorld::detach() {
     s_.combat().set_art_effect_hook(nullptr);
     if (loot_) {
         loot_->set_claim_hook(nullptr);
-        loot_->detach_remote_items();
+        loot_->remove_all_remote_items();  // der Host hält sie, bei ihm bleiben sie, dem Spieler gehören sie nicht
         loot_ = nullptr;
     }
     for (game::Creature& c : s_.population().creatures())

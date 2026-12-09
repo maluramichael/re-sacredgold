@@ -76,7 +76,10 @@ private:
         std::set<uint32_t> loot_known;  // Gegenstände, die bei ihm liegen
         game::Combat::RemoteHero hero;
         bool block_dirty = false;
-        Bucket strikes{12, 6, 12, -1}, effects{6, 2, 6, -1}, claims{8, 2, 8, -1};
+        // Schläge und Wirkungen zählen je Spieler (Eimer groß genug für einen Flächenzauber über ein Rudel) und je
+        // Kreatur (ein Ziel allein bekommt nicht mehr, als ein ehrlicher Spieler schafft).
+        Bucket strikes{40, 30, 40, -1}, effects{20, 15, 20, -1}, claims{16, 4, 16, -1};
+        std::map<uint32_t, Bucket> strike_at, effect_at;
         double loot_sent = -1e9;
     };
     void receive(double now);
@@ -84,12 +87,16 @@ private:
     void send_loot(uint8_t player, Member& m);
     void update_heroes(double now);
     void on_pickup(uint8_t player, Member& m, uint32_t id, double now);
+    // Nimmt je eine Marke aus dem Eimer der Kreatur und dem des Spielers; alte Eimer räumt prune weg.
+    static bool allow(Bucket& total, std::map<uint32_t, Bucket>& at, uint32_t creature, double cap, double rate,
+                      double now);
+    void prune(double now);
 
     net::NetHost& host_;
     game::GameSession& s_;
     interact::Interaction* loot_ = nullptr;
     std::map<uint8_t, Member> members_;
-    double last_send_ = -1e9;
+    double last_send_ = -1e9, last_prune_ = 0;
     size_t extra_sectors_ = 0;
     Stats stats_;
 };

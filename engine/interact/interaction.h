@@ -281,9 +281,9 @@ public:
     bool add_remote_item(uint32_t remote, const LootItem& item, double x, double y, int floor);
     // Spieler: der Host hat ihn weggenommen; false, wenn er nicht lag.
     bool remove_remote_item(uint32_t remote);
+    // Alle Abbilder weg (neue Epoche, Sitzung vorbei): ein Gegenstand des Hosts gehört dem Spieler erst nach dem
+    // Anspruch.
     void remove_all_remote_items();
-    // Sitzung vorbei: die Gegenstände des Hosts bleiben als eigene liegen.
-    void detach_remote_items();
     // Spieler: Antwort des Hosts auf einen Anspruch. Gewährt: der Gegenstand (Gold) geht in die Ablage des Spielers,
     // ohne Platz bleibt er als eigener liegen. Abgelehnt: der Gegenstand geht weg (jemand war schneller).
     void finish_claim(uint32_t remote, bool granted, const LootItem& item);

@@ -428,7 +428,11 @@ SACRED_TEST_DATA(net_world_creature_attacks_guest) {
 
 SACRED_TEST_DATA(net_world_far_player_sectors) {
     Vfs vfs(game_dir, "");
-    Pair p(vfs);
+    Pair p(vfs, true);
+    p.steps(10);
+    p.close_windows();
+    p.hs->host().take_movies();
+    const double hx0 = p.hs->game().hero().x, hy0 = p.hs->game().hero().y;
     // Der Spieler steht drei Sektoren vom Host entfernt; dort sollen Kreaturen leben.
     const int host_sx = 3237 >> 6, host_sy = 2527 >> 6;
     int far_sx = -1, far_sy = -1, gx = 0, gy = 0;
@@ -464,6 +468,12 @@ SACRED_TEST_DATA(net_world_far_player_sectors) {
             if (p.cw->local_of(c.id)) ++mirrors_near;
         }
     check(foes_near > 0 && mirrors_near > 0, fmt("der Spieler sieht Feinde dort (%d von %d)", mirrors_near, foes_near));
+    // Die Skripte der fernen Sektoren laufen beim Host, dürfen aber seinen Helden und sein Fenster nicht anfassen.
+    check(!p.hi->window_open() && p.hs->host().take_movies().empty() && !p.hs->host().focus_creature() &&
+              !p.hs->host().cinema(),
+          "keine Fenster, Filme oder Kamerafahrten beim Host durch die Sektoren des Spielers");
+    check(std::hypot(p.hs->game().hero().x - hx0, p.hs->game().hero().y - hy0) < 1.0,
+          "der Held des Hosts steht, wo er stand");
 
     // Geht der Spieler zurück, räumt der Host die fernen Sektoren wieder.
     p.cs->game().place_hero(game::CellPos{3237, 2527, 0});
@@ -604,6 +614,28 @@ SACRED_TEST_DATA(net_world_shared_loot) {
     for (const interact::GroundItem& g : p.hi->ground_items()) lies = lies || g.object == second;
     for (const interact::GroundItem& g : p.ci->ground_items()) still_shown = still_shown || g.object == mirror2;
     check(lies && still_shown && p.ci->bag().items().empty(), "das Schwert liegt weiter, bei beiden");
+
+    // Zu schnell geklickt: viele Ansprüche auf einmal. Was der Host nicht gewährt, bleibt liegen (nur "weg" löscht).
+    for (int i = 0; i < 30; ++i) p.hi->drop_loot({sword}, p.hs->game().hero().x, p.hs->game().hero().y + 60, 0);
+    p.steps(30);
+    std::vector<uint32_t> piled;
+    for (const interact::GroundItem& g : p.hi->ground_items())
+        if (!g.scripted && !g.remote && g.item.type == 1724) piled.push_back(g.object);
+    check(piled.size() >= 30, "ein Haufen beim Host");
+    const uint64_t claims_before = p.hw->stats().claims + p.hw->stats().claims_refused;
+    for (uint32_t id : piled) {
+        net::PacketWriter w;
+        w.u8(21);
+        w.u32(id);
+        p.client->send_app(w.data(), true);
+    }
+    p.until(90, [&] { return p.hw->stats().claims + p.hw->stats().claims_refused >= claims_before + piled.size(); });
+    p.steps(30);
+    size_t shown = 0;
+    for (const interact::GroundItem& g : p.ci->ground_items())
+        if (g.remote && g.item.type == 1724) ++shown;
+    check(shown == piled.size() && p.ci->bag().items().empty(),
+          fmt("nichts verschwindet beim Spieler (%u von %u)", unsigned(shown), unsigned(piled.size())));
 }
 
 SACRED_TEST_DATA(net_world_loot_from_guest_kill) {
@@ -704,6 +736,49 @@ SACRED_TEST_DATA(net_world_art_effects) {
     check(p.hw->stats().effects < 12, fmt("Takt: von 40 kamen %u durch", unsigned(p.hw->stats().effects - 2)));
 }
 
+// Die echten Künste des Spielers (Tritt mit Rückstoß, Verwirrung, Bekehrung) gegen ein Abbild: sie gehen an den Host,
+// beim Spieler bleibt nichts hängen.
+SACRED_TEST_DATA(net_world_arts_reach_host) {
+    Vfs vfs(game_dir, "");
+    Pair p(vfs);
+    p.hs->combat().set_hero_protected(true);
+    p.cs->combat().set_hero_protected(true);
+    const uint32_t foe = spawn(*p.hs, 76, 3);
+    check(foe != 0, "Goblinkrieger beim Host");
+    game::CreatureFight* hf = p.hs->combat().ensure(foe);
+    hf->level = 5;
+    hf->block.boss = hf->block.champion = false;
+    hf->health = hf->block.max_health = 1000000;
+    p.steps(45);
+    const uint32_t local = p.cw ? p.cw->local_of(foe) : 0;
+    check(local != 0, "Abbild beim Spieler");
+    p.cs->combat().arts().learn_all();
+    const auto cast = [&](int id) {
+        for (HeroArt& a : p.cs->character().mutable_arts()) a.remaining = 0;
+        const game::Creature* t = creature(*p.cs, local);
+        const game::ArtOrder o = p.cs->combat().arts().make(uint16_t(id), local, t->x, t->y, 0);
+        p.steps(2);
+        p.until(1200, [&] { return !p.cs->combat().arts().busy(); });
+        p.steps(10);
+        return o == game::ArtOrder::Started || o == game::ArtOrder::Walking;
+    };
+    uint64_t effects = p.hw->stats().effects;
+    check(cast(1072), "Tritt (1072) befohlen");
+    check(p.hw->stats().effects > effects, "der Rückstoß des Tritts kam beim Host an");
+    check(p.hs->combat().arts().held_left(foe) > 0 || p.hs->combat().arts().holds(foe), "dort steht die Kreatur still");
+    check(!p.cs->combat().arts().holds(local), "beim Spieler gilt nichts (das Abbild gehört dem Host)");
+    effects = p.hw->stats().effects;
+    check(cast(18), "Verwirrung (18) befohlen");
+    check(p.hw->stats().effects > effects, "die Verwirrung kam beim Host an");
+    effects = p.hw->stats().effects;
+    p.steps(60);
+    check(cast(19), "Bekehrung (19) befohlen");
+    check(p.hw->stats().effects > effects, "die Bekehrung kam beim Host an");
+    check(!p.cs->combat().arts().converted(local) && !p.cs->combat().arts().holds(local),
+          "beim Spieler bleibt nichts hängen");
+    check(p.hw->stats().effects_refused == 0, "der Host hat nichts davon abgelehnt");
+}
+
 SACRED_TEST_DATA(net_world_validation) {
     Vfs vfs(game_dir, "");
     Pair p(vfs);
@@ -747,6 +822,25 @@ SACRED_TEST_DATA(net_world_validation) {
     f = p.hs->combat().fight(foe);
     check(f && f->health <= health && f->target == game::Combat::kRemoteHeroBase + p.player(),
           "die Kreatur wendet sich dem Spieler zu");
+
+    // Ein Flächenzauber über ein Rudel: acht Ziele, je dreimal in einem Zug. Das ist ehrliches Spiel und kommt durch.
+    std::vector<uint32_t> pack;
+    pack.reserve(8);
+    for (int i = 0; i < 8; ++i) pack.push_back(spawn(*p.hs, 5, 3));
+    const uint64_t area_before = p.hw->stats().strikes, area_refused = p.hw->stats().strikes_refused;
+    for (int round = 0; round < 3; ++round)
+        for (uint32_t id : pack) {
+            net::PacketWriter w;
+            w.u8(17);
+            w.u32(id);
+            coop::write_strike(w, good, small);
+            p.client->send_app(w.data(), true);
+        }
+    p.until(120,
+            [&] { return p.hw->stats().strikes + p.hw->stats().strikes_refused >= area_before + area_refused + 24; });
+    check(p.hw->stats().strikes == area_before + 24 && p.hw->stats().strikes_refused == area_refused,
+          fmt("Flächenzauber über acht Ziele: %u von 24 Treffern angenommen",
+              unsigned(p.hw->stats().strikes - area_before)));
 
     // Schlagtakt: 200 Schläge auf einmal, nur ein Teil kommt durch.
     const uint64_t accepted = p.hw->stats().strikes;

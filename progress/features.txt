@@ -111,4 +111,4 @@ Multiplayer | Join and see other players | net_host_client_memory,net_interpolat
 Multiplayer | Chat | net_host_client_memory,net_loopback
 Multiplayer | Time-out and reconnect | net_reliability,net_host_client_memory
 Multiplayer | Shared creatures and kills (host authority) | net_world_strike_wire,net_world_shared_kill
-Multiplayer | Creatures attack other players, shared loot, party experience | net_world_block_wire_and_limits,net_world_creature_attacks_guest,net_world_far_player_sectors,net_world_party_split,net_world_party_experience,net_world_shared_loot,net_world_loot_from_guest_kill,net_world_art_effects,net_world_validation
+Multiplayer | Creatures attack other players, shared loot, party experience | net_world_block_wire_and_limits,net_world_creature_attacks_guest,net_world_far_player_sectors,net_world_party_split,net_world_party_experience,net_world_shared_loot,net_world_loot_from_guest_kill,net_world_art_effects,net_world_arts_reach_host,net_world_validation
