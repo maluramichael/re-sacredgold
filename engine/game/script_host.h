@@ -307,6 +307,11 @@ public:
 
     // Sektor des Helden: die 3 x 3 darum gelten als betreten, Sektoren, die herausfallen, als verlassen.
     void set_center(int sx, int sy);
+    // Mehrspieler (Host): weitere Mittelpunkte, die Sektoren der Helden der Spieler. Ein Sektor gilt als betreten,
+    // solange er in einem der 3 x 3 liegt, und als verlassen, wenn er in keinem mehr liegt. Region und Enter der Region
+    // folgen weiter nur dem Mittelpunkt von set_center.
+    void set_extra_centers(std::vector<std::pair<int, int>> centers);
+    bool is_active(int sx, int sy) const;
     // Region eines Gebiets (Sektorbyte keyx +0x2C0, Tabelle 0x95CBFC), -1 außerhalb der Tabelle.
     static int region_of_area(int area);
     // Regionen, deren Init gelaufen ist, mit dem Zeichen "betreten" (Baum des Originals bei +0x350).
@@ -339,9 +344,11 @@ private:
     GameScriptHost& host_;
     Population& pop_;
     SectorStore& store_;
+    void apply_centers();
     int cx_ = -1000, cy_ = -1000;
-    std::set<int> active_;      // y * 100 + x
-    std::vector<int> pending_;  // betreten, Funktionen stehen aus
+    std::vector<std::pair<int, int>> extra_;  // Mehrspieler: Sektoren der anderen Helden
+    std::set<int> active_;                    // y * 100 + x
+    std::vector<int> pending_;                // betreten, Funktionen stehen aus
     std::set<int> init_done_;
     std::map<int, bool> regions_;
     int region_ = -1;  // laufende Region (0x94E088), nicht im Spielstand

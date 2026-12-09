@@ -27,6 +27,9 @@ namespace sacred {
 
 class Vfs;
 class Renderer;
+namespace interact {
+class Interaction;
+}
 class Ui;
 class TextureLookup;
 namespace scene {
@@ -63,7 +66,7 @@ public:
     void enter_game(game::GameSession& s, scene::ActorModels& models, TextureLookup& lookup,
                     scene::TexturePages& pages);
     // Je Spielbild nach GameSession::update, vor dem Zeichnen: gemeinsame Kreaturen (coop/net_world.h).
-    void world_frame(game::GameSession& s, double now, double dt);
+    void world_frame(game::GameSession& s, interact::Interaction* in, double now, double dt);
     // Je Spielbild: eigene Lage senden, die anderen als Objekte der Welt anfügen. now: Wanduhr des Netzes,
     // cache_time: Alter für den Modell-Cache (läuft über Sitzungen weiter).
     void game_frame(game::GameSession& s, double now, double cache_time, double dt, const game::View& v,

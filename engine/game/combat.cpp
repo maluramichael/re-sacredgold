@@ -866,6 +866,8 @@ void Combat::update(double dt) {
                     ++stats_.engagements;
                 }
             }
+            if (look && !remote_.empty() && (!f || f->phase == CreatureFight::Phase::Idle))
+                f = wake_for_remote(c, f);  // Mehrspieler: auch die Helden der Spieler wecken (combat_remote.cpp)
             if (!f) continue;
         }
         update_creature(c, *f, dt, tick, look);
@@ -1192,9 +1194,12 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
     dc.creature_type = uint32_t(c.type);
     dc.creature_class = rec.creature_class;
     dc.creature_level = f.level;
-    dc.hero_level = hero_level();
-    dc.hero_class = s_.character().hero_class();
-    dc.hero_skills = s_.character().requirements().skills;
+    // Schlägt ein Spieler zu (Mehrspieler), würfeln seine Stufe, Klasse und sein Glück die Beute; Fertigkeiten, Runen,
+    // Künste und getragene Teile des Spielers kennt der Host nicht (Annahme: keine).
+    const RemoteHero* killer = killer_player_ ? remote_hero(killer_player_) : nullptr;
+    dc.hero_level = killer ? killer->block.level : hero_level();
+    dc.hero_class = killer ? int(killer->hero_class) : s_.character().hero_class();
+    if (!killer) dc.hero_skills = s_.character().requirements().skills;
     dc.exp_b = rec.exp_b;
     dc.boss = f.block.boss;
     dc.champion = f.block.champion;
@@ -1202,13 +1207,15 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
     dc.player_kill = true;
     dc.creature_id = c.id;
     dc.memory = &drop_memory_;
-    for (const auto& kv : s_.character().inventory().items())
-        if (kv.second.category == rules::cat::Rune) ++dc.runes_carried;  // 0x5599B8
-    for (const HeroArt& art : s_.character().arts()) dc.art_levels += art.level;
-    dc.luck = hero_block().luck;  // 840
-    for (uint32_t t : s_.character().inventory().worn_types())
-        if (t) dc.worn.push_back(t);
-    if (const ScriptDrop* sd = s_.host().drop_of(c.type)) {  // SetDrop (0x4B06D0)
+    if (!killer) {
+        for (const auto& kv : s_.character().inventory().items())
+            if (kv.second.category == rules::cat::Rune) ++dc.runes_carried;  // 0x5599B8
+        for (const HeroArt& art : s_.character().arts()) dc.art_levels += art.level;
+        for (uint32_t t : s_.character().inventory().worn_types())
+            if (t) dc.worn.push_back(t);
+    }
+    dc.luck = killer ? killer->block.luck : hero_block().luck;  // 840
+    if (const ScriptDrop* sd = s_.host().drop_of(c.type)) {     // SetDrop (0x4B06D0)
         dc.script_item = uint32_t(sd->item);
         dc.script_chance = sd->chance;
     }
@@ -1230,17 +1237,16 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
     const rules::DifficultyRules dr = rules::difficulty_rules(balance_, difficulty_);
     rules::KillContext k;
     k.creature_level_bronze = rules::bronze_level(f.level, dr.off_level_proz, dr.base_off_level);
-    k.hero_level = hero_level();
+    k.hero_level = killer ? killer->block.level : hero_level();
     k.exp_a = rec.exp_a;
     k.exp_b = rec.exp_b;
     k.difficulty = difficulty_;
     k.boss = f.block.boss;
     k.champion = f.block.champion;
-    k.bonus_percent = hero_block().experience_percent;  // 843
-    const uint32_t xp = uint32_t(float(rules::kill_experience(balance_, k)) * hero_block().experience_factor);
-    const Hero& h = s_.game().hero();
-    emit(CombatEvent::Kind::Experience, 0, c.id, int(xp), h.x, h.y, h.floor);
-    add_experience(xp);
+    const rules::CombatBlock& kb = killer ? killer->block : hero_block();
+    k.bonus_percent = kb.experience_percent;  // 843
+    const uint32_t xp = uint32_t(float(rules::kill_experience(balance_, k)) * kb.experience_factor);
+    share_experience(c, xp, killer_player_);
 }
 
 void Combat::hero_dies() {
@@ -1328,12 +1334,28 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
         return;
     }
     const Hero& h = s_.game().hero();
-    // Ort und Zustand des Gegners: der Held oder die Kreatur eines Attack.
+    // Mehrspieler: wer einen Helden angreift, hält sich an den nächsten (Wechsel nur zwischen den Takten des Schlags).
+    if (!remote_.empty() && tick && f.phase == CreatureFight::Phase::Engaged &&
+        (f.target == 0 || is_remote_hero_id(f.target)))
+        f.target = pick_player_target(c, f);
+    // Ort und Zustand des Gegners: der Held, ein Held eines Spielers oder die Kreatur eines Attack.
     double tx = h.x, ty = h.y;
     int tcx = h.cell_x(), tcy = h.cell_y(), tfloor = h.floor;
     int r = reach_to(c.id);
     bool lost = hero_dead();
-    if (f.target) {
+    if (is_remote_hero_id(f.target)) {
+        const RemoteHero* rh = remote_hero(uint8_t(f.target - kRemoteHeroBase));
+        lost = !rh || rh->dead || !rh->has_block;
+        if (rh) {
+            tx = rh->x, ty = rh->y;
+            tcx = unit_to_cell(rh->x), tcy = unit_to_cell(rh->y), tfloor = rh->floor;
+            r = (type_size(c.type, creature_weapon(c) != 0) + type_size(int32_t(rh->hero_class), true)) / 2;
+        }
+        if (lost && f.phase != CreatureFight::Phase::Strike) {
+            stand_down(c, f);
+            return;
+        }
+    } else if (f.target) {
         const Creature* t = creature(f.target);
         const CreatureFight* tf = fight(f.target);
         lost = !t || (tf && is_down(*tf));
@@ -1390,7 +1412,7 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
         return;
     }
     // Der Befehl eines Skripts gegen eine Kreatur hält keine Leine zur Heimat (eigene Festlegung).
-    const double home = f.target ? 0.0 : dist(c.x, c.y, c.home_x, c.home_y);
+    const double home = f.target && !is_remote_hero_id(f.target) ? 0.0 : dist(c.x, c.y, c.home_x, c.home_y);
     if (lost || d > kGiveUp || home > kLeash || c.floor != tfloor) {
         stand_down(c, f);
         s_.brain().order_walk(c, c.home_x, c.home_y, Stride::Walk);
@@ -1435,7 +1457,9 @@ void Combat::creature_start_strike(Creature& c, CreatureFight& f, bool chained) 
     c.stride = Stride::Stand;
     const Hero& h = s_.game().hero();
     const Creature* t = f.target ? creature(f.target) : nullptr;
-    const double dx = (t ? t->x : h.x) - c.x, dy = (t ? t->y : h.y) - c.y, l = std::sqrt(dx * dx + dy * dy);
+    double px = t ? t->x : h.x, py = t ? t->y : h.y;
+    if (is_remote_hero_id(f.target)) remote_target_point(f.target, &px, &py);
+    const double dx = px - c.x, dy = py - c.y, l = std::sqrt(dx * dx + dy * dy);
     if (l > 1e-6) {
         c.dir_x = dx / l;
         c.dir_y = dy / l;
@@ -1460,6 +1484,10 @@ void Combat::creature_start_strike(Creature& c, CreatureFight& f, bool chained) 
 
 // Schlag einer Kreatur gegen eine andere: dieselbe Auflösung wie gegen den Helden, ohne Spieler auf einer Seite.
 void Combat::strike_creature(Creature& c, CreatureFight& f) {
+    if (is_remote_hero_id(f.target)) {
+        strike_remote_hero(c, f);
+        return;
+    }
     Creature* t = creature(f.target);
     CreatureFight* tf = t ? ensure(f.target) : nullptr;
     if (!tf || is_down(*tf)) return;
@@ -1513,9 +1541,13 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
         emit(CombatEvent::Kind::Parade, c.id, 0, 0, h.x, h.y, h.floor, creature_weapon_profile(c), 2);
         return;
     }
-    int damage = res.damage;
+    hero_takes_damage(c.id, f.level, res.damage, creature_weapon_profile(c));
+}
+
+void Combat::hero_takes_damage(uint32_t attacker, int attacker_level, int damage, uint32_t profile) {
+    const Hero& h = s_.game().hero();
     int knocked = damage;
-    if (rules::knockdown(random_, f.level, hero_level(), damage, hero_health(), hero_.knockdown, knocked))
+    if (rules::knockdown(random_, attacker_level, hero_level(), damage, hero_health(), hero_.knockdown, knocked))
         damage = knocked;
     if (protected_ && damage >= hero_health()) {
         ++saves_;
@@ -1533,7 +1565,7 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
     n.value = damage;
     n.by_hero = false;
     numbers_.push_back(n);
-    emit(CombatEvent::Kind::Hit, c.id, 0, damage, h.x, h.y, h.floor, creature_weapon_profile(c), 1);
+    emit(CombatEvent::Kind::Hit, attacker, 0, damage, h.x, h.y, h.floor, profile, 1);
     if (hero_health() <= 0) {
         hero_dies();
         return;
@@ -1541,7 +1573,7 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
     // Stimme des Helden beim Treffer (vermutet: in einem von drei Fällen, Gruppe NORMALHIT).
     if (hero_.voice && random_.next() % 3 == 0) {
         const bool low = double(hero_health()) < kCriticalVoice * double(hero_max_health());
-        emit(CombatEvent::Kind::Hit, c.id, 0, 0, h.x, h.y, h.floor, hero_.voice, low ? 3 : 2);
+        emit(CombatEvent::Kind::Hit, attacker, 0, 0, h.x, h.y, h.floor, hero_.voice, low ? 3 : 2);
     }
     if (hero_.phase != HeroFight::Phase::Strike) hero_.hit_clip = 0;
 }

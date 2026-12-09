@@ -412,6 +412,8 @@ void CreatureBrain::update(Population& pop, const Hero& hero, double dt) {
         }
         const double ax = std::fabs(c.x - hero.x), ay = std::fabs(c.y - hero.y);
         c.awake = ax <= kAwakeX && ay <= kAwakeY;
+        for (const auto& p : extra_awake_)
+            c.awake = c.awake || (std::fabs(c.x - p.first) <= kAwakeX && std::fabs(c.y - p.second) <= kAwakeY);
         if (!c.awake || !sector_loaded(c.x, c.y)) continue;
         ++stats_.decisions;
         decide(c, hero, look);

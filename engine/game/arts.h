@@ -122,6 +122,10 @@ public:
     int strikes() const { return strikes_; }
     // Restzeit, die eine Kreatur noch stillhält.
     double held_left(uint32_t creature_id) const;
+    // Mehrspieler, Host: Wirkung der Kunst eines Spielers auf eine Kreatur (kind wie Combat::ArtEffect::Kind: 1
+    // Rückstoß um amount Einheiten in Richtung (dx, dy), 2 Verwirrung und 3 Bekehrung für amount Sekunden). Geprüft hat
+    // der Aufrufer.
+    void apply_remote_effect(uint32_t creature_id, int kind, double amount, double dx, double dy);
 
 private:
     struct Action {

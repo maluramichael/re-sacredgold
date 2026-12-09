@@ -326,14 +326,18 @@ void NetPlay::enter_game(game::GameSession& s, scene::ActorModels& models, Textu
     }
 }
 
-void NetPlay::world_frame(game::GameSession& s, double now, double dt) {
+void NetPlay::world_frame(game::GameSession& s, interact::Interaction* in, double now, double dt) {
     if (!s.has_combat()) return;
     if (host_) {
         if (!host_world_) host_world_ = std::make_unique<coop::HostWorld>(*host_, s);
+        host_world_->set_interaction(in);
         host_world_->frame(now);
     } else if (client_) {
         if (!client_world_ && client_->connected()) client_world_ = std::make_unique<coop::ClientWorld>(*client_, s);
-        if (client_world_) client_world_->frame(now, dt);
+        if (client_world_) {
+            client_world_->set_interaction(in);
+            client_world_->frame(now, dt);
+        }
     }
 }
 

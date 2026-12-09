@@ -1252,7 +1252,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     }
     if (trace_.on())
         trace_.frame(s, trace_ms_, s.has_combat() ? s.combat().hero_pose().weapon_class : 0, view_.cam_x, view_.cam_y);
-    net_->world_frame(s, now_, dt);
+    net_->world_frame(s, interact_.get(), now_, dt);
     if (!draw_) return;  // Zeitraffer
     std::vector<scene::SceneObject> objects;
     const Clock tc;

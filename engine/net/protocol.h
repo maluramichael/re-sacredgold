@@ -17,7 +17,7 @@ namespace sacred::net {
 constexpr uint16_t kProtocolVersion = 1;
 // Stand der Spielregeln im Netz: muss bei Host und Spieler gleich sein (Spieler mit anderem Stand werden
 // abgewiesen). Erhöhen, sobald sich übertragene Werte oder die Welt-Erzeugung ändern.
-constexpr uint32_t kEngineNetVersion = 2;
+constexpr uint32_t kEngineNetVersion = 3;
 constexpr uint16_t kDefaultGamePort = 26180;
 constexpr uint16_t kDefaultMasterPort = 26181;
 constexpr size_t kMaxDatagram = 1200;

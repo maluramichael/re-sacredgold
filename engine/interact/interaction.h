@@ -15,6 +15,7 @@
 // an den Stellen und in docs/module-interact.md.
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <map>
 #include <memory>
 #include <set>
@@ -105,6 +106,11 @@ struct GroundItem {
     bool scripted = false;
     std::string name, take;
     bool quest = false;
+    // Mehrspieler: Kennung des Gegenstands beim Host (nur beim Spieler, der Gegenstand liegt dort und wird beim Host
+    // beansprucht); 0 ein eigener Gegenstand dieser Engine.
+    uint32_t remote = 0;
+    double x = 0, y = 0;  // Ort in Welteinheiten und Ebene (für die Beute der Mitspieler)
+    int floor = 0;
 };
 
 struct InteractStats {
@@ -266,6 +272,27 @@ public:
     // um (x, y) ab. update() holt die Beute des Kampfs (Combat::take_drops) selbst ab.
     void drop_loot(const std::vector<LootItem>& items, double x, double y, int floor);
 
+    // ---- Mehrspieler (interaction_remote.cpp, coop/net_world.h): geteilte Beute mit dem Host als Schiedsrichter ----
+    // Spieler: Klick auf einen Gegenstand, der beim Host liegt, meldet ihn dem Haken (Kennung beim Host) statt ihn zu
+    // nehmen; der Host antwortet mit finish_claim.
+    using ClaimHook = std::function<void(uint32_t remote)>;
+    void set_claim_hook(ClaimHook f) { claim_hook_ = std::move(f); }
+    // Spieler: einen Gegenstand des Hosts hinlegen (ungedreht); false, wenn er schon liegt.
+    bool add_remote_item(uint32_t remote, const LootItem& item, double x, double y, int floor);
+    // Spieler: der Host hat ihn weggenommen; false, wenn er nicht lag.
+    bool remove_remote_item(uint32_t remote);
+    void remove_all_remote_items();
+    // Sitzung vorbei: die Gegenstände des Hosts bleiben als eigene liegen.
+    void detach_remote_items();
+    // Spieler: Antwort des Hosts auf einen Anspruch. Gewährt: der Gegenstand (Gold) geht in die Ablage des Spielers,
+    // ohne Platz bleibt er als eigener liegen. Abgelehnt: der Gegenstand geht weg (jemand war schneller).
+    void finish_claim(uint32_t remote, bool granted, const LootItem& item);
+    // Host: einen liegenden Gegenstand (nicht von einem Skript gelegt, kein Questgegenstand) einem Spieler geben, der
+    // bei (px, py) auf Ebene floor steht und höchstens reach entfernt ist. Er verschwindet vom Boden.
+    bool hand_over_item(uint32_t object, double px, double py, int floor, double reach, LootItem* out);
+    // Der Host hat den Anspruch abgelehnt, der Gegenstand liegt aber noch (zu weit weg): wieder anklickbar.
+    void forget_claim(uint32_t remote) { claims_.erase(remote); }
+
     // ---- game::ScriptHooks ----
     void hook_dialog_text(const std::string& key, bool append, const script::CallContext& ctx) override;
     void hook_dialog_button(const std::string& label, const std::string& function,
@@ -354,6 +381,9 @@ private:
     std::set<std::string> emptied_;
     std::vector<GroundItem> ground_;
     std::unordered_map<uint32_t, size_t> ground_index_;
+    ClaimHook claim_hook_;
+    std::map<uint32_t, double> claims_;  // Anspruch beim Host seit (Spielzeit), gegen Wiederholungen
+    void remove_ground(uint32_t object);
     std::set<std::string> held_;  // Namen (klein) der aufgehobenen und erhaltenen Skriptgegenstände, Bedingung 3A
 
     std::map<uint64_t, MouseEventEntry> events_;

@@ -862,12 +862,46 @@ void HeroArts::knock(uint32_t id, double distance, double chance_level, bool sca
     if (distance <= 10) return;
     const Hero& h = s_.game().hero();
     const double d = (std::max)(1.0, dist(cr->x, cr->y, h.x, h.y));
+    // Mehrspieler: ein Abbild schiebt der Host (er führt die Kreatur), hier nur die Trefferbewegung.
+    Combat::ArtEffect effect;
+    effect.kind = Combat::ArtEffect::Kind::Knock;
+    effect.amount = distance;
+    effect.dx = (cr->x - h.x) / d;
+    effect.dy = (cr->y - h.y) / d;
+    if (c_.report_art_effect(id, effect)) {
+        f->hit_clip = 0;
+        return;
+    }
     Held& held = held_[id];
     held.slide = distance;
     held.dx = (cr->x - h.x) / d;
     held.dy = (cr->y - h.y) / d;
     held.hold_until = now_ + kKnockHold;
     f->hit_clip = 0;
+}
+
+// Mehrspieler, Host: die Wirkung der Kunst eines Spielers (coop/net_world.cpp prüft Reichweite, Maße und Takt).
+// Bekehrt, wirft die Kreatur sich auf andere Feinde; an wen sie gebunden wäre, kennt nur der Host (eigene Festlegung:
+// an keinen, sie kämpft für alle Helden gegen die anderen Kreaturen).
+void HeroArts::apply_remote_effect(uint32_t id, int kind, double amount, double dx, double dy) {
+    CreatureFight* f = c_.ensure(id);
+    Creature* cr = c_.creature(id);
+    if (!f || !cr || !alive(id)) return;
+    Held& held = held_[id];
+    if (kind == int(Combat::ArtEffect::Kind::Knock)) {
+        const double l = (std::max)(1e-6, std::hypot(dx, dy));
+        held.slide = amount;
+        held.dx = dx / l;
+        held.dy = dy / l;
+        held.hold_until = now_ + kKnockHold;
+        f->hit_clip = 0;
+    } else if (kind == int(Combat::ArtEffect::Kind::Calm)) {
+        held.calm_until = now_ + amount;
+    } else if (kind == int(Combat::ArtEffect::Kind::Convert)) {
+        held.convert_until = now_ + amount;
+        if (f->phase == CreatureFight::Phase::Engaged || f->phase == CreatureFight::Phase::Strike)
+            c_.stand_down(*cr, *f);
+    }
 }
 
 // Rundum (0x500CCC, 0x504F37): je Takt die nächste Kreatur an der Klinge, nicht zweimal nacheinander dieselbe. Die
@@ -1028,6 +1062,13 @@ void HeroArts::cast() {
             const double part = (std::min)(1.0, 5.0 * L / M);
             const double v = id == 18 && caster < M ? std::floor(seconds / (M - caster)) : seconds;
             const double t_effect = std::floor(v) * part;
+            Combat::ArtEffect remote;  // Mehrspieler: das Abbild gehört dem Host, der die Wirkung ausführt
+            remote.kind = id == 18 ? Combat::ArtEffect::Kind::Calm : Combat::ArtEffect::Kind::Convert;
+            remote.amount = t_effect;
+            if (c_.report_art_effect(t->id, remote)) {
+                burst(t->x, t->y, t->floor, id == 18 ? 0xffffffffu : 0xffffd040u, 50, 0.8);
+                return;
+            }
             Held& held = held_[t->id];
             if (id == 18) {
                 held.calm_until = now_ + t_effect;

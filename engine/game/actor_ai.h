@@ -59,6 +59,9 @@ public:
     bool script_walk(Creature& c, bool straight);
     // Original-Modus: gesuchte Wege mit der Suche der Exe (path.h PathOptions::exe_search).
     void set_exe_search(bool on) { exe_search_ = on; }
+    // Mehrspieler (Host): Orte der Helden der Spieler. Kreaturen nah bei einem von ihnen sind wach, auch wenn der
+    // eigene Held weit weg steht (sonst stünden die Feinde um einen fernen Spieler still).
+    void set_extra_awake(std::vector<std::pair<double, double>> points) { extra_awake_ = std::move(points); }
     // Sofort an einen Ort setzen (Teleport).
     void place(Creature& c, double ux, double uy, int floor);
     // Stockwerk einer Kreatur, die neu an eine Stelle gekommen ist: vom Mauerwerk eines Gebäudes auf dessen
@@ -96,6 +99,7 @@ private:
     ActorTypes& types_;
     uint32_t seed_;
     bool exe_search_ = false;
+    std::vector<std::pair<double, double>> extra_awake_;
     double tick_acc_ = 0, look_acc_ = 0;
     BrainStats stats_;
 };

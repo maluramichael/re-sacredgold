@@ -222,10 +222,65 @@ public:
     // Spieler: Schläge gegen Abbilder (Creature::remote) rechnet der Host; der Haken bekommt Kreatur und Schlag.
     using StrikeHook = std::function<void(uint32_t creature, const rules::StrikeContext& ctx)>;
     void set_strike_hook(StrikeHook f) { strike_hook_ = std::move(f); }
-    // Host: Schlag eines anderen Spielers mit dessen Kampfwerten. false, wenn die Kreatur nicht angreifbar ist.
-    bool remote_strike(uint32_t creature_id, const rules::CombatBlock& attacker, rules::StrikeContext ctx);
-    // Spieler: das Abbild hat damage Leben verloren (Zahl, Ton); died: es ist gefallen, dann Erfahrung, wenn nah.
+    // Host: Schlag eines anderen Spielers (Nummer player, 0 unbekannt) mit dessen Kampfwerten. Beute und Erfahrung
+    // gelten dem Schläger (Stufe, Glück), die Kreatur wendet sich ihm zu. false, wenn sie nicht angreifbar ist.
+    bool remote_strike(uint32_t creature_id, const rules::CombatBlock& attacker, rules::StrikeContext ctx,
+                       uint8_t player = 0);
+    // Spieler: das Abbild hat damage Leben verloren (Zahl, Ton); died: es ist gefallen (die Erfahrung schickt der
+    // Host).
     void remote_result(uint32_t creature_id, int damage, bool died);
+
+    // ---- Mehrspieler: die Helden der anderen Spieler beim Host ----------------------------------------------------
+    // Kreaturen greifen sie an wie den eigenen Helden. Im Kampfzustand einer Kreatur steht kRemoteHeroBase + Nummer
+    // als Gegner (Kennungen der Kreaturen bleiben darunter). Lage, Leben und Kampfwerte meldet der Spieler (Block,
+    // Vitals), die Lage kommt aus den Lagen des Netzes.
+    static constexpr uint32_t kRemoteHeroBase = 0x80000000u;
+    static bool is_remote_hero_id(uint32_t id) { return id >= kRemoteHeroBase; }
+    struct RemoteHero {
+        uint8_t player = 0;
+        uint32_t hero_class = 1;
+        double x = 0, y = 0;
+        int floor = 0;
+        bool moving = false;
+        bool has_block = false;
+        rules::CombatBlock block;
+        int health = 1, max_health = 1;
+        bool dead = false;
+    };
+    // Legt den Helden an oder aktualisiert ihn (Lage und Zustand, der Block nur, wenn mit_block).
+    void set_remote_hero(const RemoteHero& h, bool with_block);
+    void remove_remote_hero(uint8_t player);
+    const RemoteHero* remote_hero(uint8_t player) const;
+    size_t remote_heroes() const { return remote_.size(); }
+    // Ein Treffer einer Kreatur auf den Helden eines anderen Spielers; der Host rechnet ihn, der Spieler wendet ihn an.
+    struct HeroHit {
+        uint32_t attacker = 0;  // Kennung der Kreatur beim Host
+        int damage = 0;
+        int attacker_level = 1;
+        int weapon_class = 0;
+        uint32_t profile = 0;  // Tonprofil der Waffe
+    };
+    using HeroHitHook = std::function<void(uint8_t player, const HeroHit& hit)>;
+    void set_hero_hit_hook(HeroHitHook f) { hero_hit_hook_ = std::move(f); }
+    // Spieler: ein Treffer vom Host. Prüft die eigenen Abwehr (Sprung, Lichtschild), dann Niederschlag, Leben, Tod.
+    void apply_remote_hit(const HeroHit& hit);
+    // Erfahrung eines Spielers beim Host (Teilung in der Gruppe), der Haken schickt sie ihm.
+    using ExperienceHook = std::function<void(uint8_t player, uint32_t xp, uint32_t creature)>;
+    void set_experience_hook(ExperienceHook f) { experience_hook_ = std::move(f); }
+    // Spieler: Erfahrung vom Host (mit Ereignis, Stufenaufstieg).
+    void apply_remote_experience(uint32_t xp, uint32_t creature_id);
+    // Wirkung einer Kunst auf ein Abbild (Rückstoß, Verwirrung, Bekehrung): der Spieler meldet sie dem Host.
+    struct ArtEffect {
+        enum class Kind : uint8_t { Knock = 1, Calm = 2, Convert = 3 } kind = Kind::Knock;
+        double amount = 0;  // Rückstoß: Weg in Einheiten, sonst Sekunden
+        double dx = 0, dy = 0;
+    };
+    using ArtEffectHook = std::function<void(uint32_t creature, const ArtEffect& e)>;
+    void set_art_effect_hook(ArtEffectHook f) { art_effect_hook_ = std::move(f); }
+    // Meldet die Wirkung dem Host, wenn die Kreatur ein Abbild ist; true dann.
+    bool report_art_effect(uint32_t creature_id, const ArtEffect& e);
+    // Host: Wirkung eines Spielers auf eine seiner Kreaturen (geprüft von coop/net_world.cpp).
+    bool apply_art_effect(uint8_t player, uint32_t creature_id, const ArtEffect& e);
     // Heimatpunkt (+0x2B9): hier steht der gefallene Held auf. Startzelle, bis ein Skript ihn versetzt.
     CellPos& home() { return home_; }
     // Nächste angreifbare lebende Kreatur bis radius Einheiten um den Helden, 0 wenn keine.
@@ -329,7 +384,20 @@ private:
     void hero_land_hit(Creature& target, const rules::StrikeContext* art = nullptr);
     void creature_start_strike(Creature& c, CreatureFight& f, bool chained);
     void creature_land_hit(Creature& c, CreatureFight& f);
+    // Das, was der Held nach einem Treffer erleidet: Niederschlag, Leben, Zahl, Ton, Tod (auch für Treffer vom Host).
+    void hero_takes_damage(uint32_t attacker, int attacker_level, int damage, uint32_t profile);
     void strike_creature(Creature& c, CreatureFight& f);
+    // Mehrspieler (combat_remote.cpp): Schlag einer Kreatur gegen den Helden eines Spielers.
+    void strike_remote_hero(Creature& c, CreatureFight& f);
+    // Gegner suchen: der nächste lebende Held (eigener oder Spieler); 0 der eigene, sonst kRemoteHeroBase + Nummer.
+    uint32_t pick_player_target(const Creature& c, const CreatureFight& f) const;
+    // Wecken durch einen Helden eines Spielers (beim Umsehen); gibt den Kampfzustand zurück (ensure).
+    CreatureFight* wake_for_remote(Creature& c, CreatureFight* f);
+    // Ort des Gegners einer Kreatur, wenn er ein Held eines Spielers ist.
+    bool remote_target_point(uint32_t target, double* x, double* y) const;
+    // Erfahrung einer Tötung unter den Mitgliedern teilen (Held und Helden der Spieler nahe der Leiche).
+    void share_experience(const Creature& c, uint32_t pool, uint8_t killer);
+    RemoteHero* remote_mut(uint32_t target);
     // Gegner aufgeben: die eigene KI übernimmt wieder.
     void stand_down(Creature& c, CreatureFight& f);
     // Eine Leiche mit Leben steht auf, wo sie liegt.
@@ -368,6 +436,11 @@ private:
     rules::Difficulty difficulty_ = rules::Difficulty::Bronze;
     MotionLookup motions_;
     StrikeHook strike_hook_;
+    HeroHitHook hero_hit_hook_;
+    ExperienceHook experience_hook_;
+    ArtEffectHook art_effect_hook_;
+    std::vector<RemoteHero> remote_;  // Helden der Spieler (Host)
+    uint8_t killer_player_ = 0;       // Spieler, dessen Schlag gerade rechnet (Beute und Erfahrung), 0 der eigene Held
     std::shared_ptr<const ModelPak> model_pak_;  // nur für model_has_motion
     std::unordered_map<int32_t, int> model_of_;  // Typ -> Eintrag: die Namenssuche läuft über das ganze Archiv
     std::unique_ptr<HeroArts> arts_;

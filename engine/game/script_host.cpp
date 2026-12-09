@@ -1023,13 +1023,32 @@ void SectorRunner::set_center(int sx, int sy) {
     if (sx == cx_ && sy == cy_) return;
     cx_ = sx;
     cy_ = sy;
+    apply_centers();
+}
+
+void SectorRunner::set_extra_centers(std::vector<std::pair<int, int>> centers) {
+    std::sort(centers.begin(), centers.end());
+    centers.erase(std::unique(centers.begin(), centers.end()), centers.end());
+    if (centers == extra_) return;
+    extra_ = std::move(centers);
+    if (cx_ != -1000) apply_centers();  // vor dem ersten Mittelpunkt gilt noch nichts
+}
+
+bool SectorRunner::is_active(int sx, int sy) const {
+    return active_.count(key_of(sx, sy)) != 0;
+}
+
+void SectorRunner::apply_centers() {
     std::set<int> now;
-    for (int dy = -1; dy <= 1; ++dy)
-        for (int dx = -1; dx <= 1; ++dx) {
-            const int x = sx + dx, y = sy + dy;
-            if (x < 0 || y < 0 || x >= 100 || y >= 100) continue;
-            now.insert(key_of(x, y));
-        }
+    std::vector<std::pair<int, int>> centers = extra_;
+    centers.emplace_back(cx_, cy_);
+    for (const auto& c : centers)
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx) {
+                const int x = c.first + dx, y = c.second + dy;
+                if (x < 0 || y < 0 || x >= 100 || y >= 100) continue;
+                now.insert(key_of(x, y));
+            }
     for (int k : active_) {
         if (now.count(k)) continue;
         // Verlassen (0x4954C0): Objekte der Enter-Funktionen und Füllungen des Sektors gehen.

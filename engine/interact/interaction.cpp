@@ -647,6 +647,9 @@ void Interaction::add_ground_item(const LootItem& item, double px, double py, in
     GroundItem g;
     g.object = added.id;
     g.item = item;
+    g.x = px;
+    g.y = py;
+    g.floor = floor;
     ground_index_[g.object] = ground_.size();
     ground_.push_back(g);
     ++stats_.items_dropped;
@@ -782,6 +785,15 @@ bool Interaction::pick_up(uint32_t object_id) {
     if (it == ground_index_.end()) return false;
     const GroundItem found = ground_[it->second];
     const LootItem& item = found.item;
+    if (found.remote) {  // Mehrspieler: der Host entscheidet, wer den Gegenstand bekommt
+        if (!claim_hook_) return false;
+        const auto last = claims_.find(found.remote);
+        if (last == claims_.end() || s_.time() - last->second > 1.5) {  // nicht bei jedem Klick neu fragen
+            claims_[found.remote] = s_.time();
+            claim_hook_(found.remote);
+        }
+        return true;
+    }
     // Ein Questgegenstand (8E) geht in die Liste der Questgegenstände, nicht in den Rucksack (0x558080). Ein Haufen
     // ohne Menge (Stand von früher) ist den Preis seines Datensatzes wert (0x5D3BDF).
     const int64_t gold = item.gold > 0 || !is_gold_type(item.type) ? item.gold : int64_t(item.values.price);
