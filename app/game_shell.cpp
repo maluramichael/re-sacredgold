@@ -46,6 +46,7 @@
 #include "gamedata/gamedata.h"
 #include "gamedata/hero_save.h"
 #include "gfx/renderer.h"
+#include "ground_tip.h"
 #include "hud/hero_item_sink.h"
 #include "hud/horse_window.h"
 #include "hud/hud.h"
@@ -63,6 +64,7 @@
 #include "net_play.h"
 #include "platform/window.h"
 #include "portal_view.h"
+#include "rules/item_compare.h"
 #include "rules/item_rules.h"
 #include "save_play.h"
 #include "scene/actor_models.h"
@@ -237,6 +239,11 @@ private:
     std::unique_ptr<interact::Interaction> interact_;
     std::unique_ptr<hud::HeroItemSink> item_sink_;  // Ablage der Interaktion im Inventar des Helden
     InteractView interact_view_;
+    // Gegenstandsvergleich im Tooltip (Karte 3346): Einstellung compare_tooltip, nie im Original-Modus; Sprache der
+    // Überschrift wie die des internen Menüs. apply_tip_compare gibt es in jedem Bild an die Fenster weiter.
+    hud::TipCompare tip_compare_;
+    hud::TipLanguage tip_language_ = hud::TipLanguage::English;
+    void apply_tip_compare();
     PortalView portal_view_;  // Wegpunkte: Tore und Auswahlliste
     game::OriginalCamera original_camera_;
     CombatView combat_view_;     // Kampf: Klick auf Gegner, Töne, Schadenszahlen (docs/module-combat.md)
@@ -905,6 +912,13 @@ void GameShell::autosave_frame(double dt, const flow::FoeSurvey& foes) {
 // Einstellungen aus dem internen Menü: gelten sofort, soweit sie live gelten können (Lautstärken, Oberflächengröße,
 // Optionen des Spiels), und gehen in dieselbe sacred.ini wie die des Optionsfensters. Was einen Neustart braucht
 // (vsync), steht danach in der Datei.
+void GameShell::apply_tip_compare() {
+    tip_compare_.on = rules::compare_tooltip_active(settings_.compare_tooltip, original_);
+    tip_compare_.language = tip_language_;
+    hud_.set_compare(tip_compare_);
+    trade_.window().set_compare(tip_compare_);
+}
+
 void GameShell::apply_menu_settings(const UiSettings& changed) {
     UiSettings s = changed;
     s.mode = fe_->settings().mode;  // Alt+Enter ändert den Modus nur dort
@@ -967,6 +981,7 @@ void GameShell::init_menu() {
     const char* lang = arg_value("-menulang");
     const bool german = lang ? std::string(lang) == "de" : PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_GERMAN;
     menu_.set_language(german ? MenuLanguage::German : MenuLanguage::English);
+    tip_language_ = german ? hud::TipLanguage::German : hud::TipLanguage::English;
     // Die Reiter Cheats, Teleporter und Entwickler gibt es nie im Original-Modus und nie im Autopiloten (auch nicht im
     // Erkundungslauf).
     cheats_.developer = !auto_.on && !original_ && arg_flag("-cheat-menu");
@@ -1291,6 +1306,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                 if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
         }
         art_click = hi.right_pressed && !menu_typing;
+        apply_tip_compare();
         hf = hud_.frame(*game_ui_, hi, s.character(), day_minutes);
         hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui || wf.over_ui || sm.over_ui || hz.over_ui;
         hf.click_used =
@@ -1540,6 +1556,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             r_->set_filter(TextureFilter::Linear);
             portal_view_.frame(ui, *interact_, s, view_, in);
             interact_view_.frame(ui, *interact_, s, actors_->hits(), in);
+            if (hud_images_ && !menu_.is_open() && !interact_->window_open())
+                draw_ground_tip(ui, *hud_images_, ground_compare_lines(*interact_, hover_, s, tip_compare_), in.mouse_x,
+                                in.mouse_y);
             if (menu_.is_open()) {
                 menu_.frame(ui, in, menu_keys, cheats_);
                 for (const MenuCommand& cmd : menu_.take_commands()) apply_menu_command(cmd, s);
