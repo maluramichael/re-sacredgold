@@ -1194,12 +1194,11 @@ void HeroArts::run(double dt, bool world_tick) {
             const double angle = std::atan2(a.face_y, a.face_x) + (u - 0.25) * 4.0 * kPi;
             const double bx = h.x + std::cos(angle) * out, by = h.y + std::sin(angle) * out;
             burst(bx, by, h.floor, 0xffe0e8ffu, 8, 0.15);
-            for (const uint32_t id : foes_within(bx, by, kBoltSize, true)) {
-                if (id != a.last_struck) {
-                    a.last_struck = id;
-                    strike(id, factor);
-                }
-                break;  // nur die nächste; die zuletzt getroffene zählt nicht
+            // Nur die nächste; die zuletzt getroffene zählt nicht.
+            const auto nearest = foes_within(bx, by, kBoltSize, true);
+            if (!nearest.empty() && nearest.front() != a.last_struck) {
+                a.last_struck = nearest.front();
+                strike(nearest.front(), factor);
             }
             a.acted = end;
             break;
