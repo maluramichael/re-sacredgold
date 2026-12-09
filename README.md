@@ -199,6 +199,8 @@ net_port = 26180
 
 **Running your own master server:** `re-sacredgold-master` is built with the project on Windows and also builds alone on Linux (`cmake -S master_server -B build-master && cmake --build build-master`, or `make -C master_server`), no libraries needed. Start it with `re-sacredgold-master -port 26181` and open UDP 26181; it keeps no files, sessions expire 30 seconds after their last heartbeat, and requests are rate-limited per address. Protocol, limits and security notes (German): [docs/module-net.md](docs/module-net.md).
 
+**Master server as a container:** the server only lists who is hosting and helps with hole punching; game traffic always goes directly between the players by IP, never through the server. `docker compose -f master_server/compose.yaml up -d --build` builds a static binary into a minimal image (one file, about 0.3 MB on disk, no shell) and opens only UDP 26181. Settings are environment variables (`SACRED_MASTER_PORT`, `SACRED_MASTER_MAX_SESSIONS`, and so on), logs go to stdout, and the image has a built-in health check (`re-sacredgold-master -health`). Details (German): [docs/module-net.md](docs/module-net.md), section "Als Container".
+
 ## Modding
 
 Put a `mods` folder next to `sacred.exe` (or pass `-mods <folder>`), one subfolder per mod, and list the subfolders in `mods/load_order.txt`; the top line wins. A mod folder mirrors the game folder for whole files and takes loose files for single entries:

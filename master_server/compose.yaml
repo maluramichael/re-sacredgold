@@ -1,14 +1,34 @@
 # Master-Server im Container: docker compose -f master_server/compose.yaml up -d --build (aus der Wurzel des Repos
-# oder einer Kopie mit master_server/ und engine/net/). Öffnet nur UDP 26181.
+# oder einer Kopie mit master_server/, engine/net/ und .dockerignore). Öffnet nur UDP 26181. Keine Zugangsdaten:
+# alles Einstellbare sind Umgebungsvariablen (docs/module-net.md "Als Container"), auf dem Server gern in einer
+# unversionierten Datei .env neben dieser. Ohne Angabe gelten die Vorgaben des Servers.
+# Das gemeinsame Basisimage der Spiel-Master (Karte #3792) ist noch nicht festgelegt: RUNTIME_BASE=<name:tag> setzt es,
+# ohne Angabe läuft der Server auf "scratch".
 services:
   master:
     build:
       context: ..
       dockerfile: master_server/Dockerfile
+      args:
+        RUNTIME_BASE: ${RUNTIME_BASE:-scratch}
+    image: re-sacredgold-master
     container_name: re-sacredgold-master
     restart: unless-stopped
     ports:
-      - "26181:26181/udp"
+      - "${SACRED_MASTER_PUBLIC_PORT:-26181}:26181/udp"
+    environment:
+      SACRED_MASTER_EXPIRY: ${SACRED_MASTER_EXPIRY:-30}
+      SACRED_MASTER_MAX_SESSIONS: ${SACRED_MASTER_MAX_SESSIONS:-512}
+      SACRED_MASTER_MAX_PER_ADDRESS: ${SACRED_MASTER_MAX_PER_ADDRESS:-4}
+      SACRED_MASTER_RATE: ${SACRED_MASTER_RATE:-10}
+      SACRED_MASTER_BURST: ${SACRED_MASTER_BURST:-30}
+      SACRED_MASTER_STATUS: ${SACRED_MASTER_STATUS:-300}
+      SACRED_MASTER_LOG_ADDRESSES: ${SACRED_MASTER_LOG_ADDRESSES:-0}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    pids_limit: 32
     logging:
       driver: json-file
       options:

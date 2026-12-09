@@ -1,0 +1,5 @@
+# Baukontext des Master-Servers (master_server/Dockerfile): nur der Quelltext, den das Image braucht. Alles andere,
+# auch .local mit den Spieldaten, bleibt draußen.
+*
+!master_server/
+!engine/net/
