@@ -13,5 +13,8 @@ int key_code(const std::string& name);
 // Taste links von der 1. Frei bleiben Esc und Enter (schließen und bestätigen im Menü), die Spieltasten und F8 und F9
 // (Schnellladen und Schnellspeichern im Spiel).
 bool menu_key_allowed(int vk);
+// Tasten für loot_key (Karte 3348, Taste zeigt alle Namen am Boden): Ctrl, Alt und die Buchstaben, die keine Spieltaste
+// sind (C, F, H, I, L, M sind belegt); nie eine Taste des Menüs, nie Esc und Enter.
+bool loot_key_allowed(int vk);
 
 }  // namespace sacred

@@ -37,7 +37,21 @@
 //                                     wie im Original); im Original-Modus ohne Wirkung
 //   compare_tooltip = 1|0             Tooltip eines Gegenstands vergleicht mit dem Getragenen im selben Platz (besser
 //                                     grün, schlechter rot; Vorgabe 1); im Original-Modus ohne Wirkung
-//   menu_key     = F10                Taste des internen Menüs im Spiel (ui/internal_menu.h): Name wie in
+//   loot_filter  = off|dim|hide       Lootfilter (rules/loot_filter.h, Karte 3348): Namen ungewollter Beute am Boden
+//                                     abdunkeln (dim) oder weglassen (hide); Vorgabe off, im Original-Modus ohne
+//                                     Wirkung; Aufheben, Autoaufheben und die Beute selbst bleiben unberührt; Gold,
+//                                     Einzigartiges, Setteile und Questgegenstände filtert nichts; Option
+//                                     -loot-filter geht vor
+//   loot_min_quality = magic          normal|magic|rare|unique|set: Gegenstände darunter sind ungewollt (Vorgabe
+//                                     magic: Weißes; normal: keine Regel)
+//   loot_hide_types = none            Liste der Typklassen, die ungewollt sind: weapon, shield, armour (auch armor),
+//                                     helmet, boots, belt, shoulder, arms, greaves, gloves, wings, ring, amulet,
+//                                     potion, book, rune, upgrade, other; getrennt mit Komma; "gold" ist erlaubt und
+//                                     ohne Wirkung
+//   loot_min_value = 0                Gegenstände unter diesem Goldwert sind ungewollt (0: keine Regel)
+//   loot_key     = X                  gehaltene Taste zeigt alle Namen ungefiltert: ein Buchstabe, der keine Spieltaste
+//                                     ist (nicht C, F, H, I, L, M), Ctrl oder Alt (ui/key_names.h loot_key_allowed)
+//   menu_key     = F10               Taste des internen Menüs im Spiel (ui/internal_menu.h): Name wie in
 //                                     ui/key_names.h, erlaubt sind F1 bis F7, F10 bis F12, Insert, Delete, Home, End,
 //                                     Pause, ScrollLock, Backquote; Option -menukey geht vor
 #include <string>
@@ -45,8 +59,11 @@
 #include <vector>
 
 #include "gfx/types.h"
+#include "rules/loot_filter.h"
 
 namespace sacred {
+
+constexpr int kLootMaxValue = 100000000;  // Obergrenze von loot_min_value
 
 // Die Werte des Optionsfensters des Originals (docs/module-ui.md "Optionsfenster"), Einheiten wie dort in der
 // Settings.cfg (Schlüssel in Klammern); die Engine schreibt sie klein in sacred.ini.
@@ -110,6 +127,9 @@ struct UiSettings {
     // Tooltip mit Vergleich zum Getragenen (hud/item_tip_compare.cpp); gilt nie im Original-Modus
     // (rules::compare_tooltip_active)
     bool compare_tooltip = true;
+    // Lootfilter für die Namen liegender Gegenstände (rules/loot_filter.h); gilt nie im Original-Modus
+    rules::LootFilterConfig loot;
+    int loot_key = 'X';  // gehaltene Taste zeigt alle Namen (Windows-Tastencode)
 
     DisplaySettings display() const {
         DisplaySettings d;
@@ -127,7 +147,8 @@ struct UiSettings {
                export_original_saves == o.export_original_saves && waypoint_map == o.waypoint_map &&
                menu_key == o.menu_key && modern_autosave == o.modern_autosave &&
                autosave_minutes == o.autosave_minutes && autosave_slots == o.autosave_slots &&
-               autosave_wait_combat == o.autosave_wait_combat && compare_tooltip == o.compare_tooltip && opt == o.opt;
+               autosave_wait_combat == o.autosave_wait_combat && compare_tooltip == o.compare_tooltip &&
+               loot == o.loot && loot_key == o.loot_key && opt == o.opt;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };

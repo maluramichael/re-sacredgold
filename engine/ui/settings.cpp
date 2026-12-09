@@ -52,6 +52,37 @@ const OptKey kOptKeys[] = {
     {"net_speed", &GameOptions::net_speed, 1, 2},
 };
 
+// Die Schlüssel des Lootfilters (loot_*, rules/loot_filter.h). true, wenn der Schlüssel einer davon ist, auch bei
+// einem kaputten Wert (dann bleibt der alte).
+bool parse_loot_setting(const std::string& key, const std::string& value, UiSettings& s) {
+    int n = 0;
+    if (key == "loot_filter") {
+        rules::parse_loot_mode(value, &s.loot.mode);
+    } else if (key == "loot_min_quality") {
+        rules::parse_loot_tier(value, &s.loot.min_quality);
+    } else if (key == "loot_hide_types") {
+        rules::parse_loot_classes(value, &s.loot.hide_types);
+    } else if (key == "loot_min_value") {
+        if (parse_int(value, &n) && n >= 0 && n <= kLootMaxValue) s.loot.min_value = uint32_t(n);
+    } else if (key == "loot_key") {
+        const int vk = key_code(value);
+        if (loot_key_allowed(vk)) s.loot_key = vk;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+std::string format_loot_settings(const UiSettings& s) {
+    std::string out;
+    out += std::string("loot_filter = ") + rules::loot_mode_name(s.loot.mode) + "\n";
+    out += std::string("loot_min_quality = ") + rules::loot_tier_name(s.loot.min_quality) + "\n";
+    out += "loot_hide_types = " + rules::format_loot_classes(s.loot.hide_types) + "\n";
+    out += "loot_min_value = " + std::to_string(s.loot.min_value) + "\n";
+    out += "loot_key = " + key_name(s.loot_key) + "\n";
+    return out;
+}
+
 }  // namespace
 
 const char* window_mode_key(WindowMode m) {
@@ -102,6 +133,8 @@ std::string format_settings(const UiSettings& s) {
     out += "autosave_slots = " + std::to_string(s.autosave_slots) + "\n";
     out += "autosave_wait_combat = " + std::to_string(s.autosave_wait_combat ? 1 : 0) + "\n";
     out += std::string("compare_tooltip = ") + (s.compare_tooltip ? "1" : "0") + "\n";
+    out += format_loot_settings(s);
+    out += format_loot_settings(s);
     for (const OptKey& k : kOptKeys) out += std::string(k.name) + " = " + std::to_string(s.opt.*k.field) + "\n";
     return out;
 }
@@ -191,7 +224,7 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
         } else if (key == "menu_key") {
             const int vk = key_code(value);
             if (menu_key_allowed(vk)) s.menu_key = vk;
-        } else {
+        } else if (!parse_loot_setting(key, value, s)) {
             for (const OptKey& k : kOptKeys)
                 if (key == k.name && parse_int(value, &n) && n >= k.lo && n <= k.hi) s.opt.*k.field = n;
         }

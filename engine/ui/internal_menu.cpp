@@ -21,6 +21,8 @@ using re::menu::Nav;
 constexpr const char* kScaleNames[] = {"auto", "1", "1.5", "2", "2.5", "3", "4"};  // wie die Liste des Launchers
 constexpr const char* kWeatherNames[] = {"sectors", "rain", "fog", "snow", "none"};
 constexpr const char* kTurboNames[] = {"off", "4", "8", "16"};
+constexpr const char* kLootModeNames[] = {"off", "dim", "hide"};                    // wie rules::loot_mode_name
+constexpr const char* kLootQualityNames[] = {"normal", "magic", "rare", "unique"};  // wie rules::loot_tier_name
 
 // Persistierte Zeilen: Schlüssel der sacred.ini ist die Kennung, der Abschnitt bleibt leer (die Datei kennt keine).
 Entry ini_entry(const char* id, const char* tab, Kind kind, int def) {
@@ -41,6 +43,13 @@ Entry ini_number(const char* id, const char* tab, int def, Range r) {
     e.min = r.lo, e.max = r.hi, e.step = r.step;
     return e;
 }
+template <size_t N>
+Entry ini_choice(const char* id, const char* tab, const char* const (&names)[N], int def) {
+    Entry e = ini_entry(id, tab, Kind::Choice, def);
+    e.names = names;
+    e.max = int(N) - 1;
+    return e;
+}
 // Zeilen der Entwickler-Reiter: nicht gespeichert (kein Abschnitt).
 Entry dev(const char* id, const char* tab, Kind kind, int def = 0) {
     Entry e{id, tab, kind};
@@ -58,6 +67,23 @@ Entry dev_choice(const char* id, const char* tab, const char* const* names, int 
     e.names = names;
     e.max = count - 1;
     return e;
+}
+
+// Die Zeilen des Reiters Spiel.
+void add_game_entries(std::vector<Entry>& v) {
+    v.push_back(ini_toggle("autosave", "game", 1));
+    v.push_back(ini_toggle("modern_autosave", "game", 1));
+    v.push_back(ini_number("autosave_minutes", "game", 5, {1, 60, 1}));
+    v.push_back(ini_number("autosave_slots", "game", 3, {1, 10, 1}));
+    v.push_back(ini_toggle("autosave_wait_combat", "game", 1));
+    v.push_back(Entry{"autosave_now", "game", Kind::Action});
+    v.push_back(ini_toggle("explore_map", "game", 1));
+    v.push_back(ini_toggle("pickup_anim", "game", 1));
+    v.push_back(ini_number("pickup_auto", "game", 0, {0, 2, 1}));
+    v.push_back(ini_toggle("auto_track", "game", 1));
+    v.push_back(ini_toggle("compare_tooltip", "game", 1));
+    v.push_back(ini_choice("loot_filter", "game", kLootModeNames, 0));
+    v.push_back(ini_choice("loot_min_quality", "game", kLootQualityNames, 1));
 }
 
 struct Spot {
@@ -109,6 +135,12 @@ constexpr Text kLabels[] = {
     {"fog", "Fog", "Nebel"},
     {"snow", "Snow", "Schnee"},
     {"none", "None", "Keines"},
+    {"dim", "Dimmed", "Abgedunkelt"},
+    {"hide", "Hidden", "Versteckt"},
+    {"normal", "Normal", "Normal"},
+    {"magic", "Magic", "Magisch"},
+    {"rare", "Rare", "Selten"},
+    {"unique", "Unique", "Einzigartig"},
     // Zeilen: Oberfläche, Grafik, Ton, Steuerung, Spiel
     {"ui_scale", "Interface size", "Oberflächengröße"},
     {"ui_integer", "Whole-number size only", "Nur ganzzahlige Größe"},
@@ -131,6 +163,8 @@ constexpr Text kLabels[] = {
     {"pickup_auto", "Pick up automatically", "Automatisch aufheben"},
     {"auto_track", "Track the attacked enemy", "Angegriffenen Gegner verfolgen"},
     {"compare_tooltip", "Item tooltip compares with worn", "Tooltip vergleicht mit Getragenem"},
+    {"loot_filter", "Unwanted loot names on the ground", "Namen ungewollter Beute am Boden"},
+    {"loot_min_quality", "Loot below this quality is unwanted", "Beute unter dieser Qualität ist ungewollt"},
     // Cheats
     {"god", "Invulnerable", "Unverwundbar"},
     {"kill", "One hit kills", "Ein Schlag tötet"},
@@ -180,6 +214,13 @@ constexpr Text kHints[] = {
      "Wie F6. Speichert in den nächsten Platz des Auto-Saves, auch im Kampf."},
     {"compare_tooltip", "Shows what is better or worse than the worn item. No effect in original mode.",
      "Zeigt, was besser oder schlechter ist als das Getragene. Im Original-Modus ohne Wirkung."},
+    {"loot_filter",
+     "Dims or hides the names. Hold the loot key (default X) to see all. Picking up is unaffected. Never in original "
+     "mode.",
+     "Dunkelt Namen ab oder blendet sie aus. Taste loot_key (Vorgabe X) halten zeigt alle. Aufheben bleibt. Nie im "
+     "Original-Modus."},
+    {"loot_min_quality", "More rules in sacred.ini (loot_hide_types, loot_min_value). Gold and unique items stay.",
+     "Weitere Regeln in der sacred.ini (loot_hide_types, loot_min_value). Gold und Einzigartiges bleiben."},
     {"item_type", "Type digits, then Enter or Give the item.", "Ziffern tippen, dann Enter oder Gegenstand geben."},
     {"speed", "1 to 10, type digits and Enter for an exact value.",
      "1 bis 10, Ziffern und Enter für einen genauen Wert."},
@@ -279,17 +320,7 @@ const std::vector<Entry>& InternalMenu::entries() {
         // Steuerung
         v.push_back(ini_entry("menu_key", "controls", Kind::Key, 0x79));
         // Spiel
-        v.push_back(ini_toggle("autosave", "game", 1));
-        v.push_back(ini_toggle("modern_autosave", "game", 1));
-        v.push_back(ini_number("autosave_minutes", "game", 5, {1, 60, 1}));
-        v.push_back(ini_number("autosave_slots", "game", 3, {1, 10, 1}));
-        v.push_back(ini_toggle("autosave_wait_combat", "game", 1));
-        v.push_back(Entry{"autosave_now", "game", Kind::Action});
-        v.push_back(ini_toggle("explore_map", "game", 1));
-        v.push_back(ini_toggle("pickup_anim", "game", 1));
-        v.push_back(ini_number("pickup_auto", "game", 0, {0, 2, 1}));
-        v.push_back(ini_toggle("auto_track", "game", 1));
-        v.push_back(ini_toggle("compare_tooltip", "game", 1));
+        add_game_entries(v);
         // Cheats
         v.push_back(dev("god", "cheats", Kind::Toggle));
         v.push_back(dev("kill", "cheats", Kind::Toggle));
