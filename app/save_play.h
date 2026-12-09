@@ -45,8 +45,12 @@ public:
         if (!original_) base_.clear();
     }
     // slot -1: erster freier Platz. Ohne geladene Sitzung passiert nichts. Stände des Originals werden nie
-    // geschrieben oder gelöscht.
-    void save(int slot, const std::string& name, const game::GameSession* s, interact::Interaction* in);
+    // geschrieben oder gelöscht. true: die Datei steht.
+    bool save(int slot, const std::string& name, const game::GameSession* s, interact::Interaction* in);
+    // Die Dateien der eigenen Plätze (Köpfe), für die Rotation des Auto-Saves (flow/autosave.h).
+    std::vector<SaveFileData> heads() const { return store_.list(); }
+    // Zahl der geschriebenen Stände seit dem Start: der Auto-Save setzt seinen Zeitgeber nach jeder anderen zurück.
+    unsigned writes() const { return writes_; }
     void erase(int slot);
     // Liest den Spielstand und merkt ihn zum Zurückspielen; hero bekommt die Wahl, mit der die Sitzung zu laden ist.
     bool begin_load(int slot, game::HeroChoice* hero);
@@ -60,6 +64,7 @@ private:
     bool begin_load_original(int number, game::HeroChoice* hero);
     void export_original(int slot, const std::string& name, int64_t time, const game::GameSession& s);
 
+    unsigned writes_ = 0;
     bool export_ = true;
     std::vector<uint8_t> base_;  // Datei des Originals, aus der die laufende Sitzung geladen wurde
     SaveStore store_;

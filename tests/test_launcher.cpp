@@ -214,6 +214,8 @@ const NoControl kNoControl[] = {
     {"-ini", "andere Einstellungsdatei für Testläufe; der Launcher schreibt selbst die sacred.ini neben sich"},
     {"-menulang",
      "Sprache des internen Menüs (de oder en) für Bilder und Tests; sonst gilt die der Windows-Oberfläche"},
+    {"-autosave-minutes",
+     "Abstand des Auto-Saves nur für diesen Lauf, auch kürzer als die Einstellung (1 bis 60) erlaubt; Try-Zeilen"},
 };
 
 std::vector<std::string> without_control(const std::set<std::string>& found) {
@@ -497,6 +499,10 @@ SACRED_TEST(launcher_window_roundtrip) {
     other.export_original_saves = false;
     other.waypoint_map = true;
     other.menu_key = 0x7A;  // F11
+    other.modern_autosave = false;
+    other.autosave_minutes = 17;
+    other.autosave_slots = 6;
+    other.autosave_wait_combat = false;
     other.opt.detail_level = 0;
     other.opt.map_alpha = 5;
     other.opt.sfx_volume = 7;

@@ -17,6 +17,12 @@
 //   skip_intro   = 1|0                 Intro-Filme überspringen (Vorgabe 1); im Original-Modus (-original) ohne Wirkung
 //   detail_level, map_alpha, sfx_volume, voice_volume, pickup_anim, pickup_auto, sound, sound_quality, auto_track,
 //   autosave, explore_map, violence, fsaa, net_speed: Optionsfenster des Originals (GameOptions)
+//   modern_autosave = 1|0             Auto-Save der Engine (flow/autosave.h, Vorgabe 1), nie im Original-Modus; nicht
+//   die
+//                                     Option autosave des Optionsfensters (Speicherpunkte der Quests, Befehl 121)
+//   autosave_minutes = 5               Abstand in Minuten aktiver Spielzeit, 1 bis 60
+//   autosave_slots = 3                 rotierende Plätze (GAME99, GAME98, ...), 1 bis 10
+//   autosave_wait_combat = 1|0         im Kampf aufschieben, 3 s nach dem Kampfende (höchstens 180 s) speichern
 //   renderer     = auto|d3d9|gdi
 //   master_server = host:port         Master-Server der Spielsuche (docs/module-net.md); Vorgabe
 //   games.devnetik.de:26181, leer = keiner,
@@ -94,6 +100,11 @@ struct UiSettings {
     bool waypoint_map =
         false;            // Teleportersteine: Ziel auf der Weltkarte wählen statt in der Liste (nie im Original-Modus)
     int menu_key = 0x79;  // Taste des internen Menüs, Windows-Tastencode (VK_F10)
+    // Auto-Save der Engine (flow/autosave.h). Getrennt von opt.autosave, den Speicherpunkten der Quests des Originals.
+    bool modern_autosave = true;
+    int autosave_minutes = 5;
+    int autosave_slots = 3;
+    bool autosave_wait_combat = true;
 
     DisplaySettings display() const {
         DisplaySettings d;
@@ -109,7 +120,9 @@ struct UiSettings {
                original_mode == o.original_mode && renderer == o.renderer && master_server == o.master_server &&
                player_name == o.player_name && net_port == o.net_port &&
                export_original_saves == o.export_original_saves && waypoint_map == o.waypoint_map &&
-               menu_key == o.menu_key && opt == o.opt;
+               menu_key == o.menu_key && modern_autosave == o.modern_autosave &&
+               autosave_minutes == o.autosave_minutes && autosave_slots == o.autosave_slots &&
+               autosave_wait_combat == o.autosave_wait_combat && opt == o.opt;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };

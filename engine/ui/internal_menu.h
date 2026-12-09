@@ -39,6 +39,7 @@ struct MenuCommand {
         Cheat,     // cheat: flow::apply_cheat
         Teleport,  // Held auf die Zelle (x, y), Ebene floor
         Set,       // Schalter des Reiters Entwickler: id und value (dev_weather, dev_turbo, dev_daytime)
+        SaveNow,   // Zeile "Jetzt speichern" im Reiter Spiel (Auto-Save, flow/autosave.h)
     };
     Kind kind = Kind::Cheat;
     CheatCommand cheat;
@@ -64,6 +65,7 @@ public:
     InternalMenu& operator=(InternalMenu&&) = delete;
 
     void set_language(MenuLanguage l) { language_ = l; }
+    MenuLanguage language() const { return language_; }
     // Hintergrundmodus und Autopilot: false, dann öffnet das Menü nie (re::menu::Menu::set_allowed).
     void set_allowed(bool on) { menu_.set_allowed(on); }
     // Reiter Cheats, Teleporter und Entwickler sichtbar (Freischaltung im Launcher, nie im Original-Modus).

@@ -8,6 +8,8 @@
 #include "check.h"
 #include "core/file.h"
 #include "flow/autosave.h"
+#include "ui/internal_menu.h"
+#include "ui/settings.h"
 
 using namespace sacred;
 using sacred::flow::Autosave;
@@ -67,7 +69,7 @@ SACRED_TEST(autosave_timer) {
     // Ein Hänger (ein Bild von 100 s) zählt höchstens eine Sekunde.
     Autosave b;
     b.configure(on_config(1));
-    AutosaveFrame hang = playing(100.0);
+    const AutosaveFrame hang = playing(100.0);
     check(!b.update(hang) && b.seconds_left() > 58.0, "ein einzelnes Bild zählt höchstens 1 s");
     // Ausgeschaltet nie.
     Autosave off;
@@ -150,7 +152,7 @@ SACRED_TEST(autosave_busy_save_now_retry) {
 }
 
 SACRED_TEST(autosave_never_in_original_mode) {
-    AutosaveContext ctx;
+    const AutosaveContext ctx;
     check(flow::effective_config(on_config(), ctx).on, "im gewöhnlichen Modus gilt die Einstellung");
     std::vector<AutosaveContext> banned(4);
     banned[0].original_mode = true;
@@ -199,7 +201,7 @@ std::string temp_dir_for_autosave() {
 
 void clean_store(const SaveStore& st) {
     for (int i = 0; i < 100; ++i) st.remove(i);
-    for (int i : {97, 98, 99}) {
+    for (const int i : {97, 98, 99}) {
         const std::string p = path_join(st.dir(), SaveStore::file_name(i)) + ".tmp";
         RemoveDirectoryA(p.c_str());
         DeleteFileA(p.c_str());
@@ -221,7 +223,7 @@ SaveFileData state_of(int slot, int64_t time, uint8_t fill) {
 // übergeht 90 bis 99.
 SACRED_TEST(autosave_rotation_on_disk) {
     const std::string dir = temp_dir_for_autosave();
-    SaveStore st(dir);
+    const SaveStore st(dir);
     clean_store(st);
     check(st.write(state_of(0, 1000, 0xA0)) && st.write(state_of(1, 1000, 0xA1)) && st.write(state_of(7, 1000, 0xA7)),
           "Schnellspeicher und manuelle Stände geschrieben");
@@ -254,7 +256,7 @@ SACRED_TEST(autosave_rotation_on_disk) {
 // Atomar: ein Abbruch beim Schreiben (Hilfsdatei halb da) lässt den alten Stand ganz.
 SACRED_TEST(autosave_atomic_write) {
     const std::string dir = temp_dir_for_autosave();
-    SaveStore st(dir);
+    const SaveStore st(dir);
     clean_store(st);
     const SaveFileData old_state = state_of(97, 1000, 0x11);
     check(st.write(old_state), "alter Stand geschrieben");
@@ -278,4 +280,52 @@ SACRED_TEST(autosave_atomic_write) {
     RemoveDirectoryA(blocker.c_str());
     clean_store(st);
     RemoveDirectoryA(dir.c_str());
+}
+
+// Einstellungen: eigene Schlüssel, getrennt von der Option autosave des Optionsfensters (Speicherpunkte der Quests).
+SACRED_TEST(autosave_settings_and_menu) {
+    const UiSettings d;
+    check(d.modern_autosave && d.autosave_minutes == 5 && d.autosave_slots == 3 && d.autosave_wait_combat &&
+              d.opt.autosave == 1,
+          "Vorgaben: an, 5 Minuten, 3 Plätze, Kampfaufschub; die Quest-Option bleibt 1");
+    const UiSettings s = parse_settings(
+        "modern_autosave = 0\nautosave_minutes = 20\nautosave_slots = 10\nautosave_wait_combat = 0\n", d);
+    check(!s.modern_autosave && s.autosave_minutes == 20 && s.autosave_slots == 10 && !s.autosave_wait_combat &&
+              s.opt.autosave == 1,
+          "lesen: die vier Schlüssel, opt.autosave unberührt");
+    check(parse_settings(format_settings(s), d) == s && !(s == d), "schreiben und lesen, operator== kennt die Felder");
+    const UiSettings q = parse_settings("autosave = 0\n", d);
+    check(q.opt.autosave == 0 && q.modern_autosave && q.autosave_minutes == 5, "autosave = 0 lässt den Auto-Save an");
+    const UiSettings bad =
+        parse_settings("autosave_minutes = 0\nautosave_slots = 11\nmodern_autosave = 2\nautosave_wait_combat = x\n", d);
+    check(bad == d, "ungültige Werte (0 Minuten, 11 Plätze, 2, Wort) lassen die Vorgabe");
+    check(parse_settings("autosave_minutes = 61\n", d).autosave_minutes == 5 &&
+              parse_settings("autosave_minutes = 60\n", d).autosave_minutes == 60 &&
+              parse_settings("autosave_slots = 1\n", d).autosave_slots == 1,
+          "Grenzen 1 bis 60 Minuten, 1 bis 10 Plätze");
+
+    // Internes Menü: Reiter Spiel, ein Eintrag je Einstellung und die Zeile "Jetzt speichern".
+    InternalMenu menu;
+    menu.load(d);
+    menu.open();
+    const std::vector<std::string> tabs = menu.menu().tabs();
+    int game = 0;
+    for (size_t i = 0; i < tabs.size(); ++i)
+        if (tabs[i] == "game") game = int(i);
+    menu.select_tab(game);
+    menu.set_value("autosave_minutes", 12);
+    menu.set_value("modern_autosave", 0);
+    UiSettings out;
+    check(menu.take_settings(&out) && out.autosave_minutes == 12 && !out.modern_autosave && out.opt.autosave == 1,
+          "Menü ändert die Schlüssel des Auto-Saves, nicht die Option der Quests");
+    int row = -1, i = 0;
+    for (const re::menu::Entry* e : menu.menu().rows()) {
+        if (std::string(e->id) == "autosave_now") row = i;
+        ++i;
+    }
+    menu.select_row(row);
+    menu.press(re::menu::Nav::Activate);
+    const std::vector<MenuCommand> cmds = menu.take_commands();
+    check(row >= 0 && cmds.size() == 1 && cmds[0].kind == MenuCommand::Kind::SaveNow,
+          "Zeile \"Jetzt speichern\" gibt den Befehl");
 }

@@ -120,7 +120,12 @@ constexpr Text kLabels[] = {
     {"sfx_volume", "Effects volume", "Effektlautstärke"},
     {"voice_volume", "Voice volume", "Sprachlautstärke"},
     {"menu_key", "Key of this menu", "Taste dieses Menüs"},
-    {"autosave", "Autosave", "Automatisch speichern"},
+    {"autosave", "Quest save points (original Autosave)", "Speicherpunkte der Quests (Autosave des Originals)"},
+    {"modern_autosave", "Auto-save (engine)", "Auto-Save (Engine)"},
+    {"autosave_minutes", "Auto-save every (minutes)", "Auto-Save alle (Minuten)"},
+    {"autosave_slots", "Auto-save slots", "Plätze des Auto-Saves"},
+    {"autosave_wait_combat", "Auto-save waits for combat to end", "Auto-Save wartet das Kampfende ab"},
+    {"autosave_now", "Save now (F6)", "Jetzt speichern (F6)"},
     {"explore_map", "Map shows explored ground", "Karte zeigt Erkundetes"},
     {"pickup_anim", "Pick-up animation", "Aufheb-Animation"},
     {"pickup_auto", "Pick up automatically", "Automatisch aufheben"},
@@ -160,6 +165,18 @@ constexpr Text kHints[] = {
     {"pickup_auto", "0 everything, 1 gold and unique items, 2 gold only.",
      "0 alles, 1 Gold und Einzigartiges, 2 Gold."},
     {"detail_level", "0 low, 1 medium, 2 high.", "0 niedrig, 1 mittel, 2 hoch."},
+    {"autosave", "The quest scripts save at their save points, as in the original. Not the engine auto-save.",
+     "Die Quests speichern an ihren Speicherpunkten wie im Original. Nicht der Auto-Save der Engine."},
+    {"modern_autosave", "Extra of the engine, never in original mode. Slots 90 to 99 are its own.",
+     "Extra der Engine, nie im Original-Modus. Die Plätze 90 bis 99 gehören ihm."},
+    {"autosave_minutes", "1 to 60, counted in active play time (no window, no menu).",
+     "1 bis 60, gezählt in aktiver Spielzeit (kein Fenster, kein Menü)."},
+    {"autosave_slots", "1 to 10, rotating over the highest of slots 90 to 99; the oldest is replaced.",
+     "1 bis 10, rotiert über die obersten der Plätze 90 bis 99, der älteste wird ersetzt."},
+    {"autosave_wait_combat", "Saves 3 seconds after the fight, after 180 seconds at the latest.",
+     "Speichert 3 Sekunden nach dem Kampf, spätestens nach 180 Sekunden."},
+    {"autosave_now", "Same as F6. Saves into the next auto-save slot, also during a fight.",
+     "Wie F6. Speichert in den nächsten Platz des Auto-Saves, auch im Kampf."},
     {"item_type", "Type digits, then Enter or Give the item.", "Ziffern tippen, dann Enter oder Gegenstand geben."},
     {"speed", "1 to 10, type digits and Enter for an exact value.",
      "1 bis 10, Ziffern und Enter für einen genauen Wert."},
@@ -260,6 +277,11 @@ const std::vector<Entry>& InternalMenu::entries() {
         v.push_back(ini_entry("menu_key", "controls", Kind::Key, 0x79));
         // Spiel
         v.push_back(ini_toggle("autosave", "game", 1));
+        v.push_back(ini_toggle("modern_autosave", "game", 1));
+        v.push_back(ini_number("autosave_minutes", "game", 5, {1, 60, 1}));
+        v.push_back(ini_number("autosave_slots", "game", 3, {1, 10, 1}));
+        v.push_back(ini_toggle("autosave_wait_combat", "game", 1));
+        v.push_back(Entry{"autosave_now", "game", Kind::Action});
         v.push_back(ini_toggle("explore_map", "game", 1));
         v.push_back(ini_toggle("pickup_anim", "game", 1));
         v.push_back(ini_number("pickup_auto", "game", 0, {0, 2, 1}));
@@ -441,7 +463,9 @@ void InternalMenu::act(const char* id) {
             commands_.push_back(c);
             return;
         }
-    if (s == "heal")
+    if (s == "autosave_now")
+        c.kind = MenuCommand::Kind::SaveNow;
+    else if (s == "heal")
         c.cheat = CheatCommand{CheatKind::Heal, 0};
     else if (s == "killall")
         c.cheat = CheatCommand{CheatKind::KillInSight, 0};

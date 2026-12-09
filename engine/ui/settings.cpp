@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/file.h"
+#include "flow/save_store.h"
 #include "ui/key_names.h"
 
 namespace sacred {
@@ -96,6 +97,10 @@ std::string format_settings(const UiSettings& s) {
         s.player_name.c_str(), s.net_port, s.export_original_saves ? 1 : 0, s.waypoint_map ? 1 : 0);
     std::string out = buf;
     out += "menu_key = " + key_name(s.menu_key) + "\n";
+    out += "modern_autosave = " + std::to_string(s.modern_autosave ? 1 : 0) + "\n";
+    out += "autosave_minutes = " + std::to_string(s.autosave_minutes) + "\n";
+    out += "autosave_slots = " + std::to_string(s.autosave_slots) + "\n";
+    out += "autosave_wait_combat = " + std::to_string(s.autosave_wait_combat ? 1 : 0) + "\n";
     for (const OptKey& k : kOptKeys) out += std::string(k.name) + " = " + std::to_string(s.opt.*k.field) + "\n";
     return out;
 }
@@ -172,6 +177,14 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
             if (parse_int(value, &n) && (n == 0 || n == 1)) s.waypoint_map = n != 0;
         } else if (key == "export_original_saves") {
             if (parse_int(value, &n) && (n == 0 || n == 1)) s.export_original_saves = n != 0;
+        } else if (key == "modern_autosave") {
+            if (parse_int(value, &n) && (n == 0 || n == 1)) s.modern_autosave = n != 0;
+        } else if (key == "autosave_minutes") {
+            if (parse_int(value, &n) && n >= 1 && n <= 60) s.autosave_minutes = n;
+        } else if (key == "autosave_slots") {
+            if (parse_int(value, &n) && n >= 1 && n <= kAutoSaveMaxSlots) s.autosave_slots = n;
+        } else if (key == "autosave_wait_combat") {
+            if (parse_int(value, &n) && (n == 0 || n == 1)) s.autosave_wait_combat = n != 0;
         } else if (key == "menu_key") {
             const int vk = key_code(value);
             if (menu_key_allowed(vk)) s.menu_key = vk;

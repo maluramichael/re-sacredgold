@@ -54,7 +54,7 @@ struct AutosaveFrame {
     double dt = 0;
     bool active = false;     // sichtbares Spiel ohne Fenster, Menü, Karte, Film, Ladebild: zählt als Spielzeit
     bool in_combat = false;  // der Held kämpft oder wird angegriffen
-    bool can_save = false;   // Sitzung geladen, Held lebt, nichts wartet auf einen Wechsel
+    bool can_save = false;   // Sitzung geladen, Held lebt, kein Fenster, das Gegenstände hält, kein Wechsel anhängig
     bool save_now = false;   // Taste oder Menüzeile "Jetzt speichern"
 };
 

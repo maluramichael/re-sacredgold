@@ -78,15 +78,15 @@ std::vector<SaveInfo> SavePlay::list(const Frontend& fe) const {
     return out;
 }
 
-void SavePlay::save(int slot, const std::string& name, const game::GameSession* s, interact::Interaction* in) {
+bool SavePlay::save(int slot, const std::string& name, const game::GameSession* s, interact::Interaction* in) {
     if (!s || !in || !s->loaded()) {
         log_line("Spielstand: keine laufende Sitzung");
-        return;
+        return false;
     }
     if (slot < 0 || slot >= kOriginalSaveSlots) slot = store_.free_slot();
     if (slot < 0) {
         log_line("Spielstand: kein freier Platz");
-        return;
+        return false;
     }
     SaveFileData d;
     d.slot = slot;
@@ -98,7 +98,9 @@ void SavePlay::save(int slot, const std::string& name, const game::GameSession* 
     const bool ok = store_.write(d);
     log_line("Spielstand: Platz %d \"%s\" %s (%zu Byte)", slot, d.name.c_str(),
              ok ? "geschrieben" : "NICHT geschrieben", d.state.size());
+    if (ok) ++writes_;
     if (ok) export_original(slot, d.name, d.time, *s);
+    return ok;
 }
 
 std::string SavePlay::export_dir() const {

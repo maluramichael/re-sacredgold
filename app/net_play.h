@@ -46,6 +46,8 @@ public:
     const std::string& player_name() const { return player_name_; }
     bool in_session() const { return host_ || (client_ && client_->connected()); }
     bool joining() const { return joining_; }
+    // Verbunden als Mitspieler eines fremden Hosts (der Auto-Save speichert dann nie, flow/autosave.h).
+    bool is_guest() const { return !host_ && client_ && client_->connected(); }
 
     // Menü: Liste beim Master anfordern, je Bild die Spielsuche füllen.
     void refresh_sessions(double now);

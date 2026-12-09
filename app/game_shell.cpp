@@ -26,6 +26,7 @@
 #include "audio/sound_bank.h"
 #include "audio/sound_names.h"
 #include "autopilot_host.h"
+#include "autosave_play.h"
 #include "combat_view.h"
 #include "core/background.h"
 #include "core/file.h"
@@ -140,8 +141,10 @@ private:
     void apply_menu_command(const MenuCommand& c, game::GameSession& s);
     void refresh_saves();
     void handle_save_event(const FrontendEvent& e);
-    int esc_sub_ = 0;  // Menü im Spiel: 0 das Menü, 1 Optionen, 2 Fenster der Spielstände
-    SavePlay saves_;   // Spielstände (save_play.h)
+    int esc_sub_ = 0;        // Menü im Spiel: 0 das Menü, 1 Optionen, 2 Fenster der Spielstände
+    SavePlay saves_;         // Spielstände (save_play.h)
+    AutosavePlay autosave_;  // Auto-Save der Engine (autosave_play.h), nie im Original-Modus
+    void autosave_frame(double dt, const flow::FoeSurvey& foes);
     void begin_load(int slot);
     bool load_from_game_ = false;  // der laufende Ladevorgang eines Spielstands kam aus dem Spiel, nicht aus dem Menü
     void frame_loading();
@@ -877,6 +880,27 @@ void GameShell::teleport(const game::CellPos& c) {
     log_line("tp %d,%d Ebene %d", c.x, c.y, session_->game().hero().floor);
 }
 
+// Auto-Save (autosave_play.h): die Einstellung gilt nie im Original-Modus, unter dem Autopiloten, im Hintergrund und
+// als Gast im Mehrspieler; -autosave-minutes M schaltet ihn für diesen Lauf an (kürzer als in der Einstellung erlaubt).
+void GameShell::autosave_frame(double dt, const flow::FoeSurvey& foes) {
+    flow::AutosaveContext where;
+    where.original_mode = original_;
+    where.autopilot = auto_.on;
+    where.background = background_mode();
+    where.multiplayer_guest = net_->is_guest();
+    const char* minutes = arg_value("-autosave-minutes");
+    autosave_.configure(settings_, where, minutes ? std::atof(minutes) : 0.0);
+    if (!interact_) return;
+    AutosaveScene scene;
+    scene.dt = dt;
+    scene.running = flow_.game_running();
+    scene.covered = interact_->blocks_world() || hud_.any_window_open() || maps_.world_open() || book_.is_open();
+    scene.menu_open = menu_.is_open();
+    scene.loading = saves_.pending();
+    if (autosave_.frame(scene, foes, saves_, *session_, *interact_) && menu_.is_open())
+        menu_.set_status(autosave_.status(menu_.language() == MenuLanguage::German));
+}
+
 // Einstellungen aus dem internen Menü: gelten sofort, soweit sie live gelten können (Lautstärken, Oberflächengröße,
 // Optionen des Spiels), und gehen in dieselbe sacred.ini wie die des Optionsfensters. Was einen Neustart braucht
 // (vsync), steht danach in der Datei.
@@ -893,6 +917,10 @@ void GameShell::apply_menu_settings(const UiSettings& changed) {
 
 void GameShell::apply_menu_command(const MenuCommand& c, game::GameSession& s) {
     switch (c.kind) {
+        case MenuCommand::Kind::SaveNow:
+            autosave_.request_now();
+            menu_.set_status(autosave_.status(menu_.language() == MenuLanguage::German));
+            break;
         case MenuCommand::Kind::Cheat: {
             const std::string msg = flow::apply_cheat(s, cheats_, c.cheat);
             menu_.set_status(msg);
@@ -958,6 +986,7 @@ void GameShell::init_menu() {
 
 void GameShell::leave_game() {
     set_game_cursor(false);
+    autosave_.reset();
     hud_.set_inventory_open(false);
     book_.reset();
     maps_.reset();
@@ -1200,6 +1229,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (manual && keys_.edge(*window_, VK_F9) && !interact_->window_open())
             saves_.save(0, "QUICKSAVE", session_.get(), interact_.get());
         if (manual && keys_.edge(*window_, VK_F8)) begin_load(0);
+        // F6: jetzt speichern (Auto-Save, nur wenn F6 nicht die Taste des internen Menüs ist).
+        if (manual && settings_.menu_key != VK_F6 && keys_.edge(*window_, VK_F6)) autosave_.request_now();
         hi.key_inventory = sf_.key_i || (manual && k_i);
         hi.key_character = sf_.key_c || (manual && k_c);
         hi.key_potion = sf_.space || (manual && k_space);
@@ -1360,9 +1391,10 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             combat_view_.play(s, events, view_, soundtrack_, bank_.get());
         }
         for (const game::MusicRequest& m : s.host().take_music()) soundtrack_.request(m);
+        const flow::FoeSurvey foes = flow::survey_foes(s);
         soundtrack_.update(dt,
                            s.store().archive().find(g.hero().cell_x() / kSectorCells, g.hero().cell_y() / kSectorCells),
-                           {int(day_minutes) % game::kMinutesPerDay, flow::survey_foes(s)});
+                           {int(day_minutes) % game::kMinutesPerDay, foes});
         // PlaySound: eine Zeile zur Zeit, die neue löst die alte ab, das Schließen des Fensters beendet sie (0x693FB0).
         uint32_t line = 0;
         for (const std::string& snd : s.host().take_sounds())
@@ -1382,6 +1414,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                     -1,
                     a.key.empty() ? s.data().texts.text_by_number(uint32_t(a.number)) : interact_->display_text(a.key),
                     &s, interact_.get());
+        autosave_frame(dt, foes);
         // Partikel der Skripte (Befehl 99) und das Wetter des Sektors, den die Kamera zeigt (#3713).
         for (const uint32_t id : scene::emit_script_particles(particles_, s, s.host().take_particles()))
             if (bank_) soundtrack_.sound(id, 1.0f);

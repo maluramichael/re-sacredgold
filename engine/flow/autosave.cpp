@@ -56,7 +56,7 @@ bool Autosave::update(const AutosaveFrame& f) {
     }
     if (!due_ && elapsed_ >= cfg_.minutes * 60.0) due_ = true;
     // Taste und Menüzeile gelten sofort, auch im Kampf.
-    if (f.save_now && f.active && f.can_save) return true;
+    if (f.save_now && f.can_save) return true;
     if (!due_) return false;
     if (!f.active || !f.can_save || retry_ > 0) {
         wait_ = AutosaveWait::Busy;
