@@ -26,6 +26,9 @@
 //   export_original_saves = 1|0       neben jedem Spielstand einer aus einem Stand des Originals geladenen Sitzung
 //   einen
 //                                     im Format des Originals schreiben (save\original\GAMEnn.PAK, Vorgabe 1)
+//   waypoint_map = 0|1                Teleportersteine: Ziel auf der Weltkarte wählen statt in der Liste (Vorgabe 0:
+//   Liste
+//                                     wie im Original); im Original-Modus ohne Wirkung
 #include <string>
 
 #include "gfx/types.h"
@@ -82,6 +85,8 @@ struct UiSettings {
     std::string player_name;
     int net_port = 26180;
     bool export_original_saves = true;
+    bool waypoint_map =
+        false;  // Teleportersteine: Ziel auf der Weltkarte wählen statt in der Liste (nie im Original-Modus)
 
     DisplaySettings display() const {
         DisplaySettings d;
@@ -96,7 +101,7 @@ struct UiSettings {
                ui_integer == o.ui_integer && music_volume == o.music_volume && skip_intro == o.skip_intro &&
                original_mode == o.original_mode && renderer == o.renderer && master_server == o.master_server &&
                player_name == o.player_name && net_port == o.net_port &&
-               export_original_saves == o.export_original_saves && opt == o.opt;
+               export_original_saves == o.export_original_saves && waypoint_map == o.waypoint_map && opt == o.opt;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };

@@ -64,7 +64,7 @@ void PortalView::draw_gates(Ui& ui, game::GameSession& s, const game::View& view
 void PortalView::draw_list(Ui& ui, interact::Interaction& in, const UiInput& input) {
     window_ = RectF{};
     const interact::PortalMenu& m = in.portal_menu();
-    if (!m.open) return;
+    if (!m.open || map_mode_) return;
     const std::vector<const interact::Portal*> rows = interact::portal_list(m.underworld);
     TextStyle st = style_font3();
     const float h = kLine * float(rows.size() + 2) + 24.0f;

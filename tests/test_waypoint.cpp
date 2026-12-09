@@ -9,12 +9,17 @@
 #include "assets/vfs.h"
 #include "check.h"
 #include "game/combat.h"
+#include "game/coords.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
+#include "gfx/viewport.h"
+#include "hud/hud.h"
+#include "hud/map_screens.h"
 #include "interact/interact_save.h"
 #include "interact/interaction.h"
 #include "rules/character.h"
 #include "script/interpreter.h"
+#include "ui/ui.h"
 
 using namespace sacred;
 using sacred::test::check;
@@ -160,4 +165,57 @@ SACRED_TEST_DATA(waypoint_resurrection) {
     check(!ub.hero_dead() && u.at(3355, 2534, 0), "sie steht am Heimatpunkt wieder auf (" +
                                                       std::to_string(u.s->game().hero().cell_x()) + ", " +
                                                       std::to_string(u.s->game().hero().cell_y()) + ")");
+}
+
+// Reise-Karte (#3748, Einstellung waypoint_map): freigeschaltete Steine auf der Weltkarte wählen statt in der Liste.
+SACRED_TEST_DATA(waypoint_map_list) {
+    Travel t(game_dir);
+    // Zwei Steine freischalten: Schönblick (0) und Kernland (1); der Held steht zuletzt auf dem Tor von Kernland.
+    t.step_onto(3355, 2460, 3355, 2457);
+    t.in->close_portals();
+    t.step_onto(2642, 3060, 2642, 3057);
+    check(t.in->portal_menu().open && t.in->teleporters().size() == 2, "zwei Steine frei, die Liste ist offen");
+
+    FontCache fonts;
+    Ui ui(fonts);
+    const UiScale us = make_ui_scale(1280, 720);
+    ui.begin(nullptr, us, UiInput());
+    hud::Hud hud;
+    hud::MapScreens maps;
+    maps.open_stones(ui, hud, *t.s, *t.in);
+    check(maps.world_open() && maps.world().travel(), "die Reise-Karte ist offen");
+
+    // Bildschirmpunkt eines Steins: dort, wo die Karte seine Zelle zeichnet.
+    const auto point = [&](int id, float& x, float& y) {
+        const interact::Portal* p = interact::portal(id);
+        maps.world().screen_of(us, game::cell_center_units(p->cx), game::cell_center_units(p->cy), x, y);
+    };
+    const auto click = [&](float x, float y, bool escape = false) {
+        hud::HudInput hi;
+        hi.mouse_x = x;
+        hi.mouse_y = y;
+        hi.left_pressed = !escape;
+        hi.key_escape = escape;
+        return maps.before_hud(ui, hi, hud::MapInput(), hud, *t.s, false);
+    };
+    float x = 0, y = 0;
+    point(2, x, y);  // nördliche Grenzen: noch gesperrt
+    check(click(x, y).stone == -1 && maps.world_open(), "ein gesperrter Stein reagiert nicht");
+    point(0, x, y);
+    const hud::MapFrame f = click(x, y);
+    check(f.stone == 0, "ein Klick auf Schönblick meldet die Kennung 0");
+    check(t.in->use_portal(f.stone) && t.at(3357, 2459, 0) && !t.in->portal_menu().open,
+          "die Reise geht wie aus der Liste");
+    maps.world().close();
+    check(!maps.world_open() && !maps.world().travel(), "Karte zu, keine Reise-Karte mehr");
+
+    // Esc schließt ohne Reise; die gewöhnliche Karte (M) kennt keine Steine zur Wahl.
+    t.step_onto(2642, 3060, 2642, 3057);
+    ui.begin(nullptr, us, UiInput());
+    maps.open_stones(ui, hud, *t.s, *t.in);
+    check(click(-1, -1, true).stone == -1 && !maps.world_open(), "Esc schließt die Reise-Karte");
+    maps.world().open(us, 0, 0);
+    check(!maps.world().travel(), "open() öffnet die gewöhnliche Karte");
+    point(0, x, y);
+    check(click(x, y).stone == -1, "auf der gewöhnlichen Karte wählt ein Klick keinen Stein");
 }

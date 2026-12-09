@@ -176,6 +176,7 @@ Das Original hat keine ständig sichtbare Minikarte in der Leiste: die kleine Ka
 - Die Übersichtskarte liegt um den Helden, nicht um den Punkt der Kamera.
 - Der Nadelmodus bleibt nach dem Setzen, bis ein rechter Druck daneben ihn beendet (vermutet).
 - Nadel und aufgedeckte Karte stehen im Spielstand im Abschnitt `MAPS`.
+- Reise-Karte der Teleportersteine (#3748): `WorldMapWindow::open_travel` zeigt statt der Zeichen betretener Sektoren die Steine zur Wahl und meldet den Klick als `MapFrame::stone`; Beschreibung und Test in `module-interact.md` "Stand und Reise-Karte".
 
 ### Marken der Skripte
 

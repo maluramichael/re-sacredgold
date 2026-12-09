@@ -7,6 +7,7 @@
 // Das Original zeigt die Karte über den ganzen Schirm von 1024 x 768. Hier füllt sie die freie Auflösung: Ausschnitt
 // und Rahmen wachsen mit, Ornament und Knöpfe bleiben unten mittig.
 #include <string>
+#include <vector>
 
 #include "gfx/types.h"
 #include "gfx/viewport.h"
@@ -33,7 +34,16 @@ struct MapInput {
     bool overview_held = false;  // Tab oder mittlere Taste
 };
 
+// Teleporterstein zur Wahl auf der Weltkarte (Einstellung waypoint_map, #3748).
+struct MapStone {
+    int id = 0;
+    int cx = 0, cy = 0;     // Zelle des Steins
+    bool unlocked = false;  // nur freigeschaltete lassen sich wählen
+    std::string label;      // Name des Ziels (UI_PORTAL_*)
+};
+
 struct MapFrame {
+    int stone = -1;  // Kennung des Steins, auf den in der Reise-Karte geklickt wurde, sonst -1
     bool over_ui = false;
     bool click_used = false;
     bool escape_used = false;
@@ -47,6 +57,11 @@ public:
     // Öffnet mit dem Helden (Welteinheiten) in der Mitte.
     void open(const UiScale& us, double hero_x, double hero_y);
     void close();
+    // Reise-Karte (#3748): die Weltkarte als Auswahl eines Teleportersteins. Die freigeschalteten Steine stehen mit
+    // Namen auf der Karte, ein Klick darauf meldet MapFrame::stone; die Karte schließt der Aufrufer. Schließen und
+    // Esc wie sonst. Die Zeichen der betretenen Sektoren fehlen dann (die Steine ersetzen sie).
+    void open_travel(const UiScale& us, double hero_x, double hero_y, std::vector<MapStone> stones, std::string title);
+    bool travel() const { return travel_; }
 
     // Vor Hud::frame. blocked: ein Dialog oder Händler ist offen, M öffnet dann nicht. Was die Karte nimmt, fehlt
     // danach in in (die anderen Buchstaben tun bei offener Karte nichts).
@@ -68,8 +83,12 @@ public:
 
 private:
     void clamp(const UiScale& us);
+    int stone_at(const UiScale& us, float mx, float my) const;  // freigeschalteter Stein unter dem Zeiger, sonst -1
 
     bool open_ = false;
+    bool travel_ = false;
+    std::vector<MapStone> stones_;
+    std::string travel_title_;
     bool pin_mode_ = false;
     bool lens_press_ = false;  // der laufende Druck der linken Taste zeigt die Lupe
     bool was_left_ = false;

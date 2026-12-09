@@ -20,6 +20,9 @@ public:
     bool over(const interact::Interaction& in, float mx, float my) const;
     // Tor unter dem Bildschirmpunkt, 0 ohne.
     uint32_t pick_gate(float mx, float my) const;
+    // Die Auswahl läuft auf der Weltkarte (Einstellung waypoint_map, hud/world_map.h Reise-Karte): die Liste bleibt
+    // weg.
+    void set_map_mode(bool on) { map_mode_ = on; }
 
 private:
     struct Gate {
@@ -28,6 +31,7 @@ private:
     };
     std::vector<Gate> gates_;
     RectF window_{};  // Bildschirm, w = 0 ohne
+    bool map_mode_ = false;
     void draw_gates(Ui& ui, game::GameSession& s, const game::View& view);
     void draw_list(Ui& ui, interact::Interaction& in, const UiInput& input);
 };

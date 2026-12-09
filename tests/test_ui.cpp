@@ -1063,6 +1063,12 @@ SACRED_TEST(ui_options_game_settings) {
     off.skip_intro = false;
     check(!parse_settings(format_settings(off)).skip_intro, "skip_intro = 0 übersteht die Datei");
     check(parse_settings("skip_intro = 2\n").skip_intro, "skip_intro mit Fremdwert bleibt bei der Vorgabe");
+    // Teleportersteine auf der Weltkarte wählen (#3748): Vorgabe aus (Liste wie im Original), übersteht die Datei.
+    UiSettings stones;
+    stones.waypoint_map = true;
+    check(!UiSettings().waypoint_map && parse_settings(format_settings(stones)).waypoint_map &&
+              !parse_settings("waypoint_map = 7\n").waypoint_map,
+          "waypoint_map: Vorgabe aus, übersteht die Datei, Fremdwert wird übergangen");
     UiSettings orig;
     orig.original_mode = true;
     check(!UiSettings().original_mode && parse_settings(format_settings(orig)).original_mode,

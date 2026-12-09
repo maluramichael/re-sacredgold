@@ -6,6 +6,7 @@
 #include "hud/hud.h"
 #include "hud/hud_images.h"
 #include "hud/overview_map.h"
+#include "interact/interaction.h"
 #include "ui/ui.h"
 
 namespace sacred::hud {
@@ -19,6 +20,16 @@ MapFrame MapScreens::before_hud(Ui& ui, HudInput& in, const MapInput& map, Hud& 
     hud.set_map_open(world_.is_open());
     overview_ = map.overview_held && !blocked && !world_.is_open();
     return out;
+}
+
+void MapScreens::open_stones(Ui& ui, Hud& hud, game::GameSession& s, interact::Interaction& in) {
+    std::vector<MapStone> stones;
+    for (const interact::Portal* p : interact::portal_list(false))
+        stones.push_back(MapStone{p->id, p->cx, p->cy, in.teleporters().count(p->id) != 0, in.display_text(p->label)});
+    const game::Hero& h = s.game().hero();
+    world_.open_travel(ui.scale(), h.x, h.y, std::move(stones), in.display_text("UI_PORTAL_TITLE"));
+    hud.set_inventory_open(false, s.has_character() ? &s.character() : nullptr);
+    overview_ = false;
 }
 
 void MapScreens::draw_overview(Ui& ui, game::GameSession& s, const interact::Interaction* in, double day_minutes,

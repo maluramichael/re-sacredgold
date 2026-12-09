@@ -104,6 +104,10 @@ BEGIN
     AUTOCHECKBOX    "Track the attacked enemy automatically", IDC_AUTO_TRACK, 12, 56, 192, 12
     LTEXT           "Saved like the in-game options; the engine does not act on these yet.", -1, 12, 72, 396, 10
     LTEXT           "The engine has no changeable key bindings yet.", -1, 12, 94, 396, 10
+
+    GROUPBOX        "Teleporter stones", -1, 4, 112, 412, 52
+    AUTOCHECKBOX    "Choose the destination on the world map instead of the list", IDC_WAYPOINT_MAP, 12, 126, 300, 12
+    LTEXT           "Standing on a stone opens the list of all activated stones as before; with this on, they are marked on the world map and you click one. Off in original mode.", -1, 12, 142, 396, 20
 END
 
 IDD_PAGE_MODS DIALOGEX 0, 0, 420, 240

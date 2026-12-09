@@ -49,6 +49,10 @@ public:
                        bool fog_opaque);
     // Weltkarte über allem Übrigen.
     void draw_world(Ui& ui, game::GameSession& s, const interact::Interaction* in, double day_minutes);
+    // Reise-Karte der Teleportersteine (#3748, Einstellung waypoint_map): öffnet die Weltkarte mit den Steinen der
+    // Hauptwelt zur Wahl (Liste portal_list(false), freigeschaltet nach in.teleporters()). Schließt Inventar und
+    // Übersichtskarte wie das Öffnen mit M. Die Wahl kommt als MapFrame::stone aus before_hud.
+    void open_stones(Ui& ui, Hud& hud, game::GameSession& s, interact::Interaction& in);
     bool draw_cursor(Ui& ui, float mouse_x, float mouse_y) {
         return world_.draw_cursor(ui, textures_, mouse_x, mouse_y);
     }

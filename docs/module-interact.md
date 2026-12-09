@@ -142,7 +142,15 @@ Die Kennungen 13 und 27 (Insel, 3251, 2857) gibt es nur im Netzwerkspiel, 21 bis
 
 Umsetzung: `interact/portals` hält Ziele und Fenster, `app/portal_view` zeichnet. Die freigeschalteten Kennungen stehen wie bisher im Abschnitt `INTR` des Spielstands. Esc, die Zeile `UI_CANCEL`, ein Klick in die Welt und jede Bewegung des Helden schließen die Liste. Ein Klick auf ein Tor schickt den Helden auf seine Zelle; steht er schon darauf, öffnet er die Liste. Eigene Festlegungen stehen in `abweichungen.md`.
 
-Offen: was die Exe bei einem Klick auf das Tor selbst tut und ob ihr Fenster die Welt sperrt; der Effekt des Tors; die Symbole der Wegpunkte auf der Weltkarte.
+### Stand und Reise-Karte (#3748, 09.12.2026)
+
+Selbst geprüft an der Engine (`waypoint_travel`): Steine werden beim ersten Betreten freigeschaltet (`teleporters()`), stehen im Abschnitt `INTR` des Spielstands, die Liste zeigt immer alle freigeschalteten Ziele der Hauptwelt (die der Unterwelt in der Unterwelt), und von jedem Stein aus geht die Reise zu jedem anderen freigeschalteten. Das heißt: "alle freigeschalteten Steine von jedem Stein aus" gab es schon, auch wie im Original (das Fenster öffnet sich beim Betreten des Tors, `0x4AE040`, siehe oben). Neu ist nur die Wahl auf der Weltkarte.
+
+Einstellung `waypoint_map` (`sacred.ini`, Launcher Reiter Controls "Choose the destination on the world map instead of the list", Vorgabe aus). Mit ihr öffnet das Betreten eines Tors statt der Liste die Weltkarte (`hud::MapScreens::open_stones`, `WorldMapWindow::open_travel`): die freigeschalteten Steine der Hauptwelt stehen mit ihrem Namen (`UI_PORTAL_*`) und dem Zeichen der Weltkarte (Bild 125, größer, unter dem Zeiger gelb) darauf, noch gesperrte blass ohne Namen, oben der Titel `UI_PORTAL_TITLE`. Ein Klick auf einen freigeschalteten Stein reist wie die Zeile der Liste (`Interaction::use_portal`) und schließt die Karte; Esc, das Kreuz und M schließen Karte und Liste ohne Reise. Die Karte lässt sich wie sonst verschieben, die Lupe der linken Taste gibt es weiter, solange der Klick keinen Stein trifft. Die Welt steht, solange die Karte offen ist (wie bei M). Im Original-Modus ist die Einstellung ohne Wirkung, es bleibt bei der Liste des Originals. In der Unterwelt bleibt es bei der Liste: die Zellen der sieben Ziele 14 bis 20 sind Zellen der Unterwelt, die die Abbildung der Weltkarte (`world_map_pixel`) zum Teil in die Bildzeilen der Hauptwelt setzt (gerechnet, nicht am Bild geprüft: Kennung 14 bei Pixel y 973, Kennung 17 bei 2578, die Unterweltzeilen enden bei 768), die Unterweltkarte ist nicht geprüft; offen. Die Steine auf der Karte stehen an der Ankunftszelle der Liste (Tabelle oben), nicht an der Zelle des Tors (wenige Zellen daneben).
+
+Test `waypoint_map_list` (zwei Steine frei: Klick auf einen gesperrten tut nichts, Klick auf Schönblick meldet 0 und reist, Esc schließt ohne Reise, die gewöhnliche Karte wählt nichts), Bild `docs/images/hud-weltkarte-steine.png` (`hud_world_map_window` mit `SACRED_HUD_DUMP`). Zum Ausprobieren `tools/try.txt` "wegsteine".
+
+Offen: was die Exe bei einem Klick auf das Tor selbst tut und ob ihr Fenster die Welt sperrt; der Effekt des Tors; die Reise-Karte der Unterwelt; Schnellreise ohne Tor (die Exe kennt sie nicht, die Engine bietet sie nicht an).
 
 ## Quests
 

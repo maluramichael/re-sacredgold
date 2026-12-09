@@ -380,6 +380,20 @@ SACRED_TEST_DATA(hud_world_map_window) {
         frame(at(px, py), idle);
         shot("weltkarte-knopf");
         frame(esc, idle);
+        // Reise-Karte der Teleportersteine (#3748): zwei freigeschaltete Steine mit Namen, die übrigen blass.
+        {
+            std::vector<hud::MapStone> stones;
+            for (const interact::Portal* p : interact::portal_list(false))
+                stones.push_back(hud::MapStone{p->id, p->cx, p->cy, p->id <= 1, in.display_text(p->label)});
+            const interact::Portal* home = interact::portal(0);
+            maps.world().open_travel(us, game::cell_center_units(home->cx), game::cell_center_units(home->cy), stones,
+                                     in.display_text("UI_PORTAL_TITLE"));
+            frame(none, idle);
+            const Image travel = shot("weltkarte-steine");
+            check(travel.at(cx, cy) != world_map.at(cx, cy), "Reise-Karte: der Stein in der Mitte ist gezeichnet");
+            frame(esc, idle);
+            check(!maps.world_open(), "Esc schließt die Reise-Karte");
+        }
         r.destroy_texture(bg);
         maps.release(r);
         images.release(r);

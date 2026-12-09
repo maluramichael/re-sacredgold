@@ -107,6 +107,7 @@ const std::vector<IniControl>& ini_controls() {
                 {{"0", L"Everything"}, {"1", L"Gold and unique items"}, {"2", L"Gold only"}}),
         INI("pickup_anim", Check, IDC_PICKUP_ANIM),
         INI("auto_track", Check, IDC_AUTO_TRACK),
+        INI("waypoint_map", Check, IDC_WAYPOINT_MAP),
     };
     return list;
 }

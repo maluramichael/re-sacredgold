@@ -260,6 +260,11 @@ private:
     flow::ShowcaseTempo tempo_;  // Schaufenster: Warten und Zeichnen (flow/showcase.h)
     void open_autopilot();
     bool manual() const { return !pilot_ && (!script_ || script_input_); }  // Maus und Tasten des Fensters gelten
+    // Teleportersteine (#3748): die Liste der Hauptwelt ist offen und die Einstellung waypoint_map wählt die Karte.
+    bool stone_map_wanted() const {
+        return !original_ && settings_.waypoint_map && interact_ && interact_->portal_menu().open &&
+               !interact_->portal_menu().underworld;
+    }
     void draw_overlay(const UiInput& in);
     std::unique_ptr<flow::ScriptPlayer> script_;
     bool script_input_ = false;
@@ -1069,6 +1074,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         cheat_menu_.toggle();
     if (!running || !cheats_.menu || net_->in_session()) cheat_menu_.close();
     const bool menu_typing = cheat_menu_.is_open();
+    portal_view_.set_map_mode(stone_map_wanted());
     const bool chat_open = chat_used || net_->chat_open() || menu_typing;
     if (running && s.has_character() && !(interact_ && interact_->window_open())) {
         const bool manual = this->manual() && !chat_open;
@@ -1103,11 +1109,28 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         const bool k_m = keys_.edge(*window_, 'M');
         mi.key_m = sf_.key_m || (manual && k_m);
         mi.overview_held = sf_.tab || (manual && (window_->key_down(VK_TAB) || window_->mouse_middle()));
-        const bool map_blocked =
-            s.host().cinema() || (interact_ && (interact_->trading() || interact_->smithing() ||
-                                                interact_->horse_window_open() || interact_->portal_menu().open));
+        // Teleportersteine (#3748): mit waypoint_map wählt die Weltkarte das Ziel statt der Liste (Hauptwelt, nie im
+        // Original-Modus).
+        const bool stone_map = stone_map_wanted();
+        if (stone_map && !maps_.world_open()) {
+            maps_.open_stones(*game_ui_, hud_, s, *interact_);
+            book_.hide();
+        }
+        const bool map_blocked = s.host().cinema() || (interact_ && (interact_->trading() || interact_->smithing() ||
+                                                                     interact_->horse_window_open() ||
+                                                                     (interact_->portal_menu().open && !stone_map)));
+        // Die Reise-Karte gilt nur, solange die Liste offen ist (Tod oder Dialog schließen sie).
+        if (maps_.world().travel() && !(interact_ && interact_->portal_menu().open)) maps_.world().close();
+        const bool was_travel = maps_.world().travel();
         const hud::MapFrame wf = maps_.before_hud(*game_ui_, hi, mi, hud_, s, map_blocked);
         if (wf.opened) book_.hide();
+        if (wf.stone >= 0) {
+            log_line("Teleporterstein %d auf der Weltkarte gewählt: %s", wf.stone,
+                     interact_->use_portal(wf.stone) ? "Reise" : "nicht möglich");
+            maps_.world().close();
+        } else if (was_travel && !maps_.world_open()) {
+            interact_->close_portals();  // Esc, Kreuz oder M auf der Reise-Karte: keine Reise
+        }
         hud::SmithFrame sm;
         hud::HorseFrame hz;
         if (interact_) {

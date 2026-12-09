@@ -67,6 +67,8 @@ void WorldMapWindow::reset() {
 
 void WorldMapWindow::open(const UiScale& us, double hero_x, double hero_y) {
     open_ = true;
+    travel_ = false;
+    stones_.clear();
     pin_mode_ = lens_press_ = false;
     lens_ = 0;
     drag_x_ = drag_y_ = -1;
@@ -77,9 +79,29 @@ void WorldMapWindow::open(const UiScale& us, double hero_x, double hero_y) {
     clamp(us);
 }
 
+void WorldMapWindow::open_travel(const UiScale& us, double hero_x, double hero_y, std::vector<MapStone> stones,
+                                 std::string title) {
+    open(us, hero_x, hero_y);
+    travel_ = true;
+    stones_ = std::move(stones);
+    travel_title_ = std::move(title);
+}
+
 void WorldMapWindow::close() {
-    open_ = pin_mode_ = lens_press_ = false;
+    open_ = pin_mode_ = lens_press_ = travel_ = false;
+    stones_.clear();
     lens_ = 0;
+}
+
+int WorldMapWindow::stone_at(const UiScale& us, float mx, float my) const {
+    if (!travel_ || mx < 0 || my < 0) return -1;
+    for (const MapStone& st : stones_) {
+        if (!st.unlocked) continue;
+        float sx = 0, sy = 0;
+        screen_of(us, game::cell_center_units(st.cx), game::cell_center_units(st.cy), sx, sy);
+        if (std::abs(mx - sx) <= 20 * us.scale && std::abs(my - sy) <= 20 * us.scale) return st.id;
+    }
+    return -1;
 }
 
 void WorldMapWindow::clamp(const UiScale& us) {
@@ -134,7 +156,10 @@ MapFrame WorldMapWindow::before_hud(const UiScale& us, HudInput& in, const MapIn
         const float vx = in.mouse_x / us.scale, vy = in.mouse_y / us.scale;
         const bool on_bar = over(us, kBarStrip, in.mouse_x, in.mouse_y);
         if (in.left_pressed) {
-            if (over(us, kPinButton, in.mouse_x, in.mouse_y))
+            if (travel_ && !on_bar) out.stone = stone_at(us, in.mouse_x, in.mouse_y);
+            if (out.stone >= 0)
+                lens_press_ = false;
+            else if (over(us, kPinButton, in.mouse_x, in.mouse_y))
                 pin_mode_ = true;
             else
                 lens_press_ = !pin_mode_ && !on_bar && known;
@@ -226,14 +251,30 @@ void WorldMapWindow::draw(Ui& ui, const HudImages& img, MapTextures& tex, const 
         at_cell(n.cx, n.cy, x, y);
         ui.text(n.text, font(3, 0xd0100800u), x, y + 6, TextAlign::Center, 1.0f, a);
     }
-    // 3. Teleporter betretener Sektoren.
+    // 3. Teleporter betretener Sektoren; in der Reise-Karte statt dessen die Steine zur Wahl.
     size_t portals = 0;
     const mapdata::CellPoint* p = mapdata::portals(&portals);
-    for (size_t i = 0; i < portals; ++i) {
+    for (size_t i = 0; i < portals && !travel_; ++i) {
         if (!scene.explored->entered(p[i].x >> 6, p[i].y >> 6)) continue;
         float x = 0, y = 0;
         at_cell(p[i].x, p[i].y, x, y);
         draw_piece(ui, img, 125, RectF{x - 16, y - 16, 32, 32}, a);
+    }
+    const float tvx = mouse_x_ / s, tvy = mouse_y_ / s;
+    for (const MapStone& st : stones_) {
+        float x = 0, y = 0;
+        at_cell(st.cx, st.cy, x, y);
+        if (!st.unlocked) {  // noch nicht betreten: blass, ohne Namen
+            draw_piece(ui, img, 125, RectF{x - 12, y - 12, 24, 24}, a, 0x60ffffffu);
+            continue;
+        }
+        const bool hot = mouse_x_ >= 0 && std::abs(tvx - x) <= 20 && std::abs(tvy - y) <= 20;
+        const float side = hot ? 48.0f : 40.0f;
+        draw_piece(ui, img, 125, RectF{x - side * 0.5f, y - side * 0.5f, side, side}, a,
+                   hot ? 0xffffff80u : 0xffffffffu);
+        TextStyle label = font(2, hot ? 0xffffff80u : 0xffffffffu);
+        label.outline = 0xff000000u;
+        ui.text(st.label, label, x, y + 36, TextAlign::Center, 1.0f, a);
     }
     // 4. Grenze des betretenen Lands: rote Punkte an nicht betretenen Sektoren zu jedem betretenen Nachbarn.
     static const struct {
@@ -312,6 +353,11 @@ void WorldMapWindow::draw(Ui& ui, const HudImages& img, MapTextures& tex, const 
     draw_piece(ui, img, 229, kOrnamentRight, Anchor::Bottom);
     draw_piece(ui, img, pin_mode_ ? 231 : 230, kPinButton, Anchor::Bottom);
     draw_piece(ui, img, 232, kCloseButton, Anchor::Bottom);
+    if (travel_ && !travel_title_.empty()) {
+        TextStyle head = font(1, 0xffffff80u);
+        head.outline = 0xff000000u;
+        ui.text(travel_title_, head, w * 0.5f, 34, TextAlign::Center, 1.0f, a);
+    }
     if (!titles.empty()) {
         const TextStyle st = font(2, 0xffffffffu);
         float tw = 0;
