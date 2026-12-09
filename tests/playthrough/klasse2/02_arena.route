@@ -1,0 +1,37 @@
+# Gladiator: Start in der Arena (Quest 1, 10 und 20 der Skripte HQ_3_1_*, docs/durchspielen.md "Andere Heldenklassen").
+# Julius gibt den letzten Kampf frei, hinter dem Gitter (Auslösefläche arenator10) liegt der Kampfplatz in Ancaria mit dem
+# Löwen Kura und dem Orkwürger Aruka, danach wenden sich Julius und die Wächter gegen die Agentin. Unverwundbarkeit
+# wie in den Abschnitten der Seraphim (gezählt).
+step S6
+limit 1500
+wait 2
+shot 05-traum
+close                  # "The Dream", sein erster Knopf
+shot 06-arena
+talk res:17086         # Julius, Meister der Kämpfer
+shot 07-julius
+close                  # exit01: Quest 1 endet, Quest 10 beginnt
+expect quest 1 done
+expect quest 10 open
+protect on
+walk 3794 338 1        # vor das Gitter der Arena (Auslösefläche arenator10)
+wait 3
+gate 3786 331 3300 2715   # durch den Gang: der Teleport setzt ihn auf den Kampfplatz
+shot 08-kampfplatz
+hunt 3296 2718 30      # Kura, dann Aruka (er kommt erst nach Kuras Tod)
+wait 4
+hunt 3296 2718 30
+shot 09-nach-dem-kampf
+expect kills 2
+walk 3290 2715 2       # die Zielstelle der Quest: zurück in die Arena
+wait 3
+talk res:17086         # Julius: Quest 10 endet, Quest 20 beginnt, er und die Wächter greifen an
+close
+expect quest 10 done
+expect quest 20 open
+hunt 3795 349 15
+shot 10-julius-tot
+wait 3
+expect quest 20 done
+expect quest 30 open
+protect off

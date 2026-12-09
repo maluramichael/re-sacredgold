@@ -1,0 +1,16 @@
+# Gladiator: Quest 30, die Agentin Rocheford führt aus der Arena. Hinter dem Gitter im Norden bringt ein Teleport ihn nach
+# Ancaria, von dort geht es zu Fuß rund 150 Zellen zur Auslösefläche win30 an der Garnison (3385,2526). Dort schließt
+# kein Skript die Quest ab: die Funktion win30 ruft nur QIS_OnEnter31 auf, Quest 31 beginnt erst über leave_rg1
+# (docs/durchspielen.md "Andere Heldenklassen").
+step S11
+limit 1500
+protect on
+talk res:17089         # die Agentin: Quest 30, sie geht mit
+shot 11-agentin
+close
+gate 3778 328 3338 2602   # durch den Gang nach Norden: der Teleport setzt ihn nach Ancaria
+shot 12-ancaria
+march 3385 2528 0      # die Auslösefläche win30 an der Garnison
+shot 13-garnison
+expect quest 30 open
+protect off
