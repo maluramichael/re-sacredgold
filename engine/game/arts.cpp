@@ -766,6 +766,7 @@ void HeroArts::cancel_order() {
 
 void HeroArts::reset() {
     finish();
+    release_weak(true);
     effects_.clear();
     held_.clear();
     areas_.clear();
@@ -1447,6 +1448,11 @@ void HeroArts::tick(double dt, bool world_tick) {
         fx_art_ = a.key;
         bool any = false;
         for (const uint32_t id : foes_within(a.x, a.y, a.radius, true)) {
+            if (a.weaken != 0) {  // Höllenfurcht: A und D der Kreatur für 1 s gesenkt, nur wer die Wirkung nicht trägt
+                weaken(id, a.key, a.weaken, 1.0);
+                any = true;
+                continue;
+            }
             if (a.sudden > 0) {  // Pentagramm: bis zu dieser Stufe ein sofortiger Tod
                 const CreatureFight* f = c_.ensure(id);
                 if (f && f->level <= a.sudden) {

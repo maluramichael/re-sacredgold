@@ -89,6 +89,9 @@ const FxPreset kPresets[size_t(Fx::Count)] = {
     {L::Cloud01, S::Burst, false, 16, 14, 10, 40, 0, 6, 4, 4, 0, 0, 8, 2, 8, -200, 1, 0xA0A0A0},
     // RuneColumn: Bannkreis 805 (GROUNDSYMBOL)
     {L::Glow03, S::Column, false, 20, 6, 0, 50, 0, 2, 20, 6, -10, 4, 5, 1, -2.5f, -150, 0, 0xE0E0E0},
+    // FearColumn: Höllenfurcht 1012 (effects.md "The fear"): eine goldene Lichtsäule (GLOW01 in 255, 162, 102) über
+    // orangem Glühen, hier als Säule aus Teilchen (eigene Festlegung der Form)
+    {L::Glow01, S::Column, true, 12, 8, 0, 120, 0, 2, 26, 8, -10, 4, 9, 2, -2, -90, 0, 0xFFA266},
     // AuraRise, ImpactBurst, ZoneGlow, BoltGlow: allgemein, in der Farbe des Ereignisses
     {L::Sparks06, S::Ring, false, 60, 22, 0, 10, 0, 2, 22, 8, -25, 8, 4.5f, 1, -2, -150, 0, 0},
     {L::Sparks06, S::Burst, false, 50, 6, 20, 20, 0, 60, 50, 40, 120, 30, 4, 1, -3, -200, 0, 0},
@@ -97,12 +100,12 @@ const FxPreset kPresets[size_t(Fx::Count)] = {
 };
 
 const char* const kNames[size_t(Fx::Count)] = {
-    "None",      "HitSera",     "HitGreenBig",   "HitGreen",    "HitVamp",   "HitDark",         "ChargeSera",
-    "BoltsSera", "ImpactBlue",  "TrailBfg",      "TrailRail",   "DustRing",  "LightningColumn", "LightningFlash",
-    "HealRise",  "ManaRise",    "ShieldRing",    "FaithColumn", "HolyZone",  "HolyGround",      "BladesZone",
-    "LightZone", "StirUp",      "ConvertColumn", "StoneSkin",   "FireTrail", "FireImpact",      "IceTrail",
-    "WindTrail", "FrostZone",   "FireZone",      "PhaseColumn", "WaterAura", "StoneHold",       "RuneColumn",
-    "AuraRise",  "ImpactBurst", "ZoneGlow",      "BoltGlow"};
+    "None",       "HitSera",    "HitGreenBig",   "HitGreen",    "HitVamp",   "HitDark",         "ChargeSera",
+    "BoltsSera",  "ImpactBlue", "TrailBfg",      "TrailRail",   "DustRing",  "LightningColumn", "LightningFlash",
+    "HealRise",   "ManaRise",   "ShieldRing",    "FaithColumn", "HolyZone",  "HolyGround",      "BladesZone",
+    "LightZone",  "StirUp",     "ConvertColumn", "StoneSkin",   "FireTrail", "FireImpact",      "IceTrail",
+    "WindTrail",  "FrostZone",  "FireZone",      "PhaseColumn", "WaterAura", "StoneHold",       "RuneColumn",
+    "FearColumn", "AuraRise",   "ImpactBurst",   "ZoneGlow",    "BoltGlow"};
 
 constexpr FxPair kNone{};
 
@@ -146,6 +149,8 @@ const ArtFxSpec kSpecs[] = {
     {29, 29, kNone, kNone, kNone, kNone, {Fx::WindTrail}},
     {34, 34, kNone, kNone, kNone, kNone, {Fx::IceTrail}},
     {35, 35, kNone, kNone, kNone, {Fx::FrostZone}, kNone},
+    // ---- Dämonin: Höllenfurcht, fünf Säulen ----
+    {67, 67, {Fx::AuraRise}, kNone, kNone, {Fx::FearColumn, Fx::ZoneGlow}, kNone},
     // ---- Treffer der Klassen (effects.md "The hit sparks"): 842 grün 600, 860 grün 152, 862 rot, 864 gelb ----
     {1057, 1060, kNone, kNone, {Fx::HitGreenBig}, kNone, kNone},
     {1012, 1012, kNone, kNone, {Fx::HitGreenBig}, kNone, kNone},

@@ -218,6 +218,14 @@ private:
         uint32_t color = 0;  // 0: Farbe nach dem Schlüssel
         bool once = false;   // verschwindet nach dem ersten Treffer (Pentagramm, Bombe)
         int sudden = 0;      // Gegner bis zu dieser Stufe sterben sofort (Pentagramm)
+        double weaken = 0;   // Höllenfurcht: Wert der Wirkungen 1 und 2 (negativ) auf A und D der Gegner, kein Schaden
+    };
+    // Wirkungen 1 und 2 auf eine Kreatur (A und D mal (Faktor + Wert) / Faktor), solange sie halten; a0, d0 die Werte
+    // davor, a1, d1 die gesetzten (nur was noch so steht, wird zurückgesetzt, ein neuer Block bleibt).
+    struct Weak {
+        uint16_t key = 0;
+        double until = 0;
+        float a0 = 0, d0 = 0, a1 = 0, d1 = 0;
     };
     struct Bolt {
         double x = 0, y = 0, dx = 0, dy = 0, speed = 0, until = 0;
@@ -317,6 +325,10 @@ private:
     ArtOrder may_make_daemon(uint16_t id, const Creature* t) const;
     bool cast_daemon();
     void tick_daemon(double dt);
+    // Senkt A und D einer Kreatur um den Wert (negativ, Anteil) für seconds; false, wenn sie schon eine Wirkung dieser
+    // Kunst trägt oder nicht gefunden wird.
+    bool weaken(uint32_t id, uint16_t key, double value, double seconds);
+    void release_weak(bool all);
     bool run_dwarf(double u, bool end);
     ArtOrder may_make_dwarf(uint16_t id, const Creature* t) const;
     bool cast_dwarf();
@@ -370,6 +382,7 @@ private:
     std::vector<Bolt> bolts_;
     std::vector<Later> later_;
     std::vector<Summon> summons_;
+    std::map<uint32_t, Weak> weak_;
     std::vector<Dot> dots_;
     std::vector<uint32_t> kills_seen_;  // Tentakel: Kreaturen, deren Tod schon ein Tentakel aufrichtete
     std::vector<uint32_t> souls_seen_;  // Seelenfänger: Kreaturen, deren Tod schon eine Seele schickte

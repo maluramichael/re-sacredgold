@@ -1,8 +1,8 @@
 // Künste der Dämonin (#3708): Höllendiskus 60, Ruf des Todes 62, Höllenfeuer 64, Tentakel 65, Chor 66, Kampfsturm 1091,
 // Dämonengestalt 1094, die Formen 1097 bis 1100 und ihre zweiten Künste 1101 bis 1103. Quelle OpenSacred
 // docs/re/arts.md "The Daemon's" und "The Daemon's spells" (Exe 0x5192E0, 0x527BA9 bis 0x528566, dort gelesen).
-// Der Zauber 67 (Höllenfurcht senkt A und D der Kreaturen) braucht Wirkungen auf Kreaturen und fehlt; die Formen
-// wandeln keinen Schaden um (Wirkung 53), die Flächen sind einfach gehalten.
+// Die Höllenfurcht 67 senkt A und D der Kreaturen für 1 s (HeroArts::weaken, Wirkungen 1 und 2); die Formen wandeln
+// keinen Schaden um (Wirkung 53), die Flächen sind einfach gehalten.
 #include <algorithm>
 #include <cmath>
 
@@ -27,7 +27,8 @@ bool daemon_motion(int id, int /*weapon_class*/, ArtMotion& m) {
         case 62:
         case 64:
         case 65:
-            m.cast_sound = 2122;  // DEMON_CAST
+        case 67:
+            m.cast_sound = 2122;  // DEMON_CAST (62 bis 65 und 67, docs/re/sound.md)
             m.style = ArtStyle::Spell;
             return true;
         case 66:
@@ -303,13 +304,74 @@ bool HeroArts::cast_daemon() {
             }
             return true;
         }
+        case 67: {  // Höllenfurcht: fünf Stellen 160 um ihn (0,733 + k 2 pi / 5), je v0 = 25 s; wer im Umkreis 150
+                    // steht und die Wirkung nicht trägt, verliert für 1 s A und D auf 100 / (110 + 10 L)
+            const double angle0 = 0.733;
+            for (int k = 0; k < 5; ++k) {
+                Area a;
+                a.key = 67;
+                a.x = h.x + 160.0 * std::cos(angle0 + k * 2.0 * 3.14159265358979 / 5.0);
+                a.y = h.y + 160.0 * std::sin(angle0 + k * 2.0 * 3.14159265358979 / 5.0);
+                a.floor = h.floor;
+                a.radius = 150.0;
+                a.until = now_ + seconds;
+                a.next = now_;
+                a.weaken = 100.0 / (110.0 + 10.0 * L) - 1.0;
+                a.color = 0xffff8246u;
+                areas_.push_back(a);
+            }
+            burst(h.x, h.y, h.floor, 0xffff8246u, 160, 1.0);
+            return true;
+        }
         default:
             return false;
     }
 }
 
+// A und D einer Kreatur senken (Wirkungen 1 und 2 der Höllenfurcht, OpenSacred "The Daemon's spells"): mal
+// (Faktor + Wert) / Faktor wie bei den Wirkungen des Helden (HeroCharacter), für seconds; wer die Wirkung schon
+// trägt, bleibt ungeändert.
+bool HeroArts::weaken(uint32_t id, uint16_t key, double value, double seconds) {
+    CreatureFight* f = alive(id) ? c_.ensure(id) : nullptr;
+    if (!f) return false;
+    auto it = weak_.find(id);
+    if (it != weak_.end() && it->second.key == key && now_ < it->second.until) return false;
+    release_weak(false);  // ein abgelaufener Eintrag dieser Kreatur wird zuerst zurückgesetzt
+    Weak w;
+    w.key = key;
+    w.until = now_ + seconds;
+    w.a0 = f->block.attack;
+    w.d0 = f->block.defense;
+    const float fa = f->block.attack_factor > 0 ? f->block.attack_factor : 1.0f;
+    const float fd = f->block.defense_factor > 0 ? f->block.defense_factor : 1.0f;
+    f->block.attack = w.a0 * float((fa + value) / fa);
+    f->block.defense = w.d0 * float((fd + value) / fd);
+    w.a1 = f->block.attack;
+    w.d1 = f->block.defense;
+    weak_[id] = w;
+    return true;
+}
+
+// Setzt A und D der Kreaturen zurück, deren Wirkung vorbei ist (all: alle).
+void HeroArts::release_weak(bool all) {
+    for (auto it = weak_.begin(); it != weak_.end();) {
+        if (!all && now_ < it->second.until && alive(it->first)) {
+            ++it;
+            continue;
+        }
+        const auto fight = c_.fights_.find(it->first);  // nichts neu anlegen (ensure würfelt die Stufe)
+        if (fight != c_.fights_.end()) {
+            CreatureFight& f = fight->second;
+            if (f.block.attack == it->second.a1) f.block.attack = it->second.a0;
+            if (f.block.defense == it->second.d1) f.block.defense = it->second.d0;
+        }
+        it = weak_.erase(it);
+    }
+}
+
 // Zonen des Höllenfeuers, Tentakel, Ruf des Todes.
 void HeroArts::tick_daemon(double dt) {
+    release_weak(false);
     const Hero& h = s_.game().hero();
     for (Zone& z : zones_) {
         if (z.kind != 64 || now_ < z.next || now_ >= z.until - 2.0 || c_.hero_dead()) continue;

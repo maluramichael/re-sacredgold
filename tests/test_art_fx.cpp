@@ -116,6 +116,12 @@ SACRED_TEST(art_fx_table) {
         check(p.rgb != 0 || fx == Fx::TrailBfg || i >= int(Fx::AuraRise),
               fmt("Satz %s hat eine feste Farbe", scene::fx_name(fx)));
     }
+    // Höllenfurcht 67: die Säulen stehen als Fläche (eigene Zeile vor den allgemeinen), die Vampirin 1034 bis 1037 hat
+    // den allgemeinen Satz.
+    const scene::ArtFxSpec* fear = scene::art_fx_spec(67);
+    check(fear && fear->zone.a == Fx::FearColumn, "67: Säulen der Höllenfurcht als Fläche");
+    check(scene::art_fx_spec(1034) && scene::art_fx_spec(1037) && scene::art_fx_spec(1026),
+          "1026 und 1034 bis 1037 haben Sätze (allgemein)");
     // Treffer des Originals (effects.md "The hit sparks"): Anzahl und Farbe je Klasse.
     const struct {
         Fx fx;

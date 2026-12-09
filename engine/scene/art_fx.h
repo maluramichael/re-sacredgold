@@ -60,6 +60,7 @@ enum class Fx : uint8_t {
     WaterAura,
     StoneHold,
     RuneColumn,
+    FearColumn,
     // allgemein, in der Farbe des Ereignisses
     AuraRise,
     ImpactBurst,
