@@ -36,7 +36,7 @@ ROOT = "engine"  # Ordner, unter dem die Schichten liegen
 # tieferen Schichten einbinden. Beispiel evermore:
 # ["core", "codec|rom", "world", "gfx|text", "sprite|save", "scene", "platform"]
 LAYERS: list[str] = [
-    "core|platform|gfx|audio|video|net",
+    "core|platform|gfx|audio|video|net|events",
     "assets|mods|gamedata|world|model|script",
     "rules|game|interact",
     "hud|scene|ui|flow|coop",

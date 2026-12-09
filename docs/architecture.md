@@ -28,7 +28,7 @@ play         interact, game, rules
   |
 data         gamedata, world, script, model, assets, mods
   |
-base         core, platform, gfx, audio, video, net
+base         core, platform, gfx, audio, video, net, events
 ```
 
 ### Base
@@ -41,6 +41,7 @@ base         core, platform, gfx, audio, video, net
 | `audio` | DirectSound mixer, streams, sound bank |
 | `video` | movies through DirectShow, movie table of the original |
 | `net` | own UDP protocol, session list client (no dependency on the rest) |
+| `events` | event bus (`events/events.h`, header only, standard library only): typed events that `game`, `interact` and the script host emit and that achievements listen to (`docs/module-events.md`) |
 | `coop` | shared creatures, combat, loot and party experience between host and joining players, on top of `game`, `interact` and `net` |
 
 ### Data
