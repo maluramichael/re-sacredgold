@@ -51,6 +51,10 @@
 //   loot_min_value = 0                Gegenstände unter diesem Goldwert sind ungewollt (0: keine Regel)
 //   loot_key     = X                  gehaltene Taste zeigt alle Namen ungefiltert: ein Buchstabe, der keine Spieltaste
 //                                     ist (nicht C, F, H, I, L, M), Ctrl oder Alt (ui/key_names.h loot_key_allowed)
+//   achievements = 1|0                Erfolge der Engine (game/achievements.h, Vorgabe 1): Zähler, Toast und Liste;
+//                                     nie im Original-Modus. Stand je Held im Spielstand, kontoweit in
+//                                     achievements.json neben dieser Datei; Definitionen aus achievements.ini
+//                                     (Spielordner und Mods)
 //   menu_key     = F10               Taste des internen Menüs im Spiel (ui/internal_menu.h): Name wie in
 //                                     ui/key_names.h, erlaubt sind F1 bis F7, F10 bis F12, Insert, Delete, Home, End,
 //                                     Pause, ScrollLock, Backquote; Option -menukey geht vor
@@ -130,6 +134,8 @@ struct UiSettings {
     // Lootfilter für die Namen liegender Gegenstände (rules/loot_filter.h); gilt nie im Original-Modus
     rules::LootFilterConfig loot;
     int loot_key = 'X';  // gehaltene Taste zeigt alle Namen (Windows-Tastencode)
+    // Erfolge (game/achievements.h): gilt nie im Original-Modus (game::achievements_active)
+    bool achievements = true;
 
     DisplaySettings display() const {
         DisplaySettings d;
@@ -148,7 +154,7 @@ struct UiSettings {
                menu_key == o.menu_key && modern_autosave == o.modern_autosave &&
                autosave_minutes == o.autosave_minutes && autosave_slots == o.autosave_slots &&
                autosave_wait_combat == o.autosave_wait_combat && compare_tooltip == o.compare_tooltip &&
-               loot == o.loot && loot_key == o.loot_key && opt == o.opt;
+               loot == o.loot && loot_key == o.loot_key && achievements == o.achievements && opt == o.opt;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };

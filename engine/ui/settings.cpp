@@ -134,7 +134,7 @@ std::string format_settings(const UiSettings& s) {
     out += "autosave_wait_combat = " + std::to_string(s.autosave_wait_combat ? 1 : 0) + "\n";
     out += std::string("compare_tooltip = ") + (s.compare_tooltip ? "1" : "0") + "\n";
     out += format_loot_settings(s);
-    out += format_loot_settings(s);
+    out += std::string("achievements = ") + (s.achievements ? "1" : "0") + "\n";
     for (const OptKey& k : kOptKeys) out += std::string(k.name) + " = " + std::to_string(s.opt.*k.field) + "\n";
     return out;
 }
@@ -221,6 +221,8 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
             if (parse_int(value, &n) && (n == 0 || n == 1)) s.autosave_wait_combat = n != 0;
         } else if (key == "compare_tooltip") {
             if (parse_int(value, &n) && (n == 0 || n == 1)) s.compare_tooltip = n != 0;
+        } else if (key == "achievements") {
+            if (parse_int(value, &n) && (n == 0 || n == 1)) s.achievements = n != 0;
         } else if (key == "menu_key") {
             const int vk = key_code(value);
             if (menu_key_allowed(vk)) s.menu_key = vk;

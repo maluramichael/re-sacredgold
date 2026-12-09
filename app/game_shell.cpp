@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 
+#include "achievement_play.h"
 #include "app.h"
 #include "assets/texture.h"
 #include "assets/vfs.h"
@@ -147,6 +148,9 @@ private:
     SavePlay saves_;         // Spielstände (save_play.h)
     AutosavePlay autosave_;  // Auto-Save der Engine (autosave_play.h), nie im Original-Modus
     void autosave_frame(double dt, const flow::FoeSurvey& foes);
+    AchievementPlay achievements_;  // Erfolge (achievement_play.h), nie im Original-Modus
+    void achievements_frame();
+    void start_events();
     void begin_load(int slot);
     bool load_from_game_ = false;  // der laufende Ladevorgang eines Spielstands kam aus dem Spiel, nicht aus dem Menü
     void frame_loading();
@@ -915,6 +919,22 @@ void GameShell::autosave_frame(double dt, const flow::FoeSurvey& foes) {
         menu_.set_status(autosave_.status(menu_.language() == MenuLanguage::German));
 }
 
+// Erfolge (achievement_play.h): die Einstellung gilt nie im Original-Modus (der Autopilot erzwingt ihn) und nicht in
+// einer Mehrspielersitzung; das Konto schreibt es nicht im Hintergrund und nicht unter einem Testskript.
+void GameShell::achievements_frame() {
+    AchievementContext where;
+    where.original_mode = original_;
+    where.multiplayer = net_->in_session();
+    where.persist = !background_mode() && !script_ && !pilot_;
+    where.german = menu_.language() == MenuLanguage::German;
+    achievements_.update(*session_, settings_, where);
+}
+
+// Ab dem Zustand "Spiel läuft" melden Kampf, Quests, Gold und Beute dem Ereignisbus (GameSession::start_events).
+void GameShell::start_events() {
+    if (session_) session_->start_events();
+}
+
 // Einstellungen aus dem internen Menü: gelten sofort, soweit sie live gelten können (Lautstärken, Oberflächengröße,
 // Optionen des Spiels), und gehen in dieselbe sacred.ini wie die des Optionsfensters. Was einen Neustart braucht
 // (vsync), steht danach in der Datei.
@@ -1024,6 +1044,7 @@ void GameShell::init_menu() {
 void GameShell::leave_game() {
     set_game_cursor(false);
     autosave_.reset();
+    achievements_.reset();
     hud_.set_inventory_open(false);
     book_.reset();
     maps_.reset();
@@ -1453,6 +1474,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                     a.key.empty() ? s.data().texts.text_by_number(uint32_t(a.number)) : interact_->display_text(a.key),
                     &s, interact_.get());
         autosave_frame(dt, foes);
+        achievements_frame();
         // Partikel der Skripte (Befehl 99) und das Wetter des Sektors, den die Kamera zeigt (#3713).
         for (const uint32_t id : scene::emit_script_particles(particles_, s, s.host().take_particles()))
             if (bank_) soundtrack_.sound(id, 1.0f);
@@ -1581,11 +1603,13 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             if (hud_images_ && !menu_.is_open() && !interact_->window_open())
                 draw_ground_tip(ui, *hud_images_, ground_compare_lines(*interact_, hover_, s, tip_compare_), in);
             if (menu_.is_open()) {
+                achievements_.feed(menu_, s);
                 menu_.frame(ui, in, menu_keys, cheats_);
                 for (const MenuCommand& cmd : menu_.take_commands()) apply_menu_command(cmd, s);
                 UiSettings changed;
                 if (menu_.take_settings(&changed)) apply_menu_settings(changed);
             }
+            achievements_.draw(ui, dt);
         }
         // Übersichtskarte über der Oberfläche, unter dem Questbuch.
         if (s.has_character() && flow_.state() == State::Playing && cinema_bars_ <= 0 &&
@@ -1671,6 +1695,7 @@ void GameShell::handle_requests() {
                 fe_->set_loading_image(saves_.pending() && load_from_game_ ? 2 : 0);
                 fe_->new_game_session();
                 session_ = std::make_unique<game::GameSession>(vfs_, cfg);
+                achievements_.attach(*session_, vfs_, ini_);
                 // Lua-Skripte der Mods; der Original-Modus lädt keine (Zufall je Mod aus dem Startwert der Sitzung).
                 if (!original_) mod_scripts_ = ModScripts::load(vfs_.mods(), cfg.seed);
                 interact_ = std::make_unique<interact::Interaction>(*session_);  // vor dem Laden: sieht das Startskript
@@ -1682,6 +1707,7 @@ void GameShell::handle_requests() {
             }
             case FlowRequest::Kind::EnterGame:
                 log_line("Sitzung: Spiel läuft");
+                start_events();
                 if (mod_scripts_) mod_scripts_->game_start();
                 break;
             case FlowRequest::Kind::LeaveGame:

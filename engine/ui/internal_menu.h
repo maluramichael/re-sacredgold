@@ -20,6 +20,7 @@
 #include "flow/cheats.h"
 #include "gfx/types.h"
 #include "re/menu.h"
+#include "ui/achievement_page.h"
 #include "ui/settings.h"
 #include "ui/ui.h"
 
@@ -84,6 +85,11 @@ public:
     void load(const UiSettings& s);
     bool take_settings(UiSettings* out);
     std::vector<MenuCommand> take_commands();
+    // Liste der Erfolge (ui/achievement_page.h): die Zeile "Erfolge anzeigen" im Reiter Spiel öffnet sie, solange sie
+    // offen ist (achievements_open), reicht die Anwendung in jedem Bild die Zeilen herein (set_achievements). Esc
+    // (back) und Enter schließen sie, das Menü bleibt offen.
+    bool achievements_open() const { return page_.is_open(); }
+    void set_achievements(std::vector<AchievementRow> rows, std::string note);
     // Zeile unter dem Menü (Antwort auf den letzten Befehl).
     void set_status(std::string text) { status_ = std::move(text); }
     const std::string& status() const { return status_; }
@@ -141,8 +147,10 @@ private:
     void draw_tabs(Ui& ui, const Layout& lay) const;
     void draw_row(Ui& ui, const RectF& r, const re::menu::Entry& e, bool sel) const;
     void draw_foot(Ui& ui, const Layout& lay) const;
+    void frame_page(Ui& ui, const UiInput& in, const MenuKeys& keys);
 
     re::menu::Menu menu_;
+    AchievementPage page_;
     MenuLanguage language_ = MenuLanguage::English;
     UiSettings base_;
     IniMap kv_;  // aktueller Stand als Zeilen der Datei

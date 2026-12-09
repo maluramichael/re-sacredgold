@@ -84,6 +84,8 @@ void add_game_entries(std::vector<Entry>& v) {
     v.push_back(ini_toggle("compare_tooltip", "game", 1));
     v.push_back(ini_choice("loot_filter", "game", kLootModeNames, 0));
     v.push_back(ini_choice("loot_min_quality", "game", kLootQualityNames, 1));
+    v.push_back(ini_toggle("achievements", "game", 1));
+    v.push_back(Entry{"achievements_list", "game", Kind::Action});
 }
 
 struct Spot {
@@ -165,6 +167,10 @@ constexpr Text kLabels[] = {
     {"compare_tooltip", "Item tooltip compares with worn", "Tooltip vergleicht mit Getragenem"},
     {"loot_filter", "Unwanted loot names on the ground", "Namen ungewollter Beute am Boden"},
     {"loot_min_quality", "Loot below this quality is unwanted", "Beute unter dieser Qualität ist ungewollt"},
+    {"achievements", "Achievements (engine)", "Erfolge (Engine)"},
+    {"achievements_list", "Show achievements", "Erfolge anzeigen"},
+    {"achievements_title", "Achievements", "Erfolge"},
+    {"achievements_close", "Close", "Schließen"},
     // Cheats
     {"god", "Invulnerable", "Unverwundbar"},
     {"kill", "One hit kills", "Ein Schlag tötet"},
@@ -221,6 +227,10 @@ constexpr Text kHints[] = {
      "Original-Modus."},
     {"loot_min_quality", "More rules in sacred.ini (loot_hide_types, loot_min_value). Gold and unique items stay.",
      "Weitere Regeln in der sacred.ini (loot_hide_types, loot_min_value). Gold und Einzigartiges bleiben."},
+    {"achievements", "Extra of the engine, never in original mode. Counts per hero, also in achievements.json.",
+     "Extra der Engine, nie im Original-Modus. Zählt je Held, auch in achievements.json."},
+    {"achievements_list", "Read-only list with progress. Esc or Enter goes back.",
+     "Nur lesende Liste mit Fortschritt. Esc oder Enter geht zurück."},
     {"item_type", "Type digits, then Enter or Give the item.", "Ziffern tippen, dann Enter oder Gegenstand geben."},
     {"speed", "1 to 10, type digits and Enter for an exact value.",
      "1 bis 10, Ziffern und Enter für einen genauen Wert."},
@@ -390,11 +400,16 @@ void InternalMenu::set_developer(bool on) {
 
 void InternalMenu::close() {
     menu_.close();
+    page_.close();
     edit_.clear();
 }
 
 bool InternalMenu::back() {
     if (!menu_.is_open()) return false;
+    if (page_.is_open()) {
+        page_.close();
+        return true;
+    }
     if (!edit_.empty())
         edit_.clear();
     else
@@ -498,6 +513,10 @@ void InternalMenu::act(const char* id) {
             commands_.push_back(c);
             return;
         }
+    if (s == "achievements_list") {
+        page_.open();
+        return;
+    }
     if (s == "autosave_now")
         c.kind = MenuCommand::Kind::SaveNow;
     else if (s == "heal")
@@ -693,6 +712,7 @@ void InternalMenu::frame(Ui& ui, const UiInput& in, const MenuKeys& keys, const 
         return;
     }
     sync_cheats(cheats);
+    if (page_.is_open()) return frame_page(ui, in, keys);
     keyboard(in, keys);
     mouse(ui, in, keys, layout(ui));
     const Layout lay = layout(ui);
@@ -704,6 +724,18 @@ void InternalMenu::frame(Ui& ui, const UiInput& in, const MenuKeys& keys, const 
         row_ids_.push_back(rows[i]->id);
     }
     draw(ui, lay);
+}
+
+// Die Liste der Erfolge steht an der Stelle der Reiter (ui/achievement_page.h): sie nimmt Tasten, Rad und Maus.
+void InternalMenu::frame_page(Ui& ui, const UiInput& in, const MenuKeys& keys) {
+    if (page_.input(in, keys.next_tab, keys.prev_tab, keys.wheel)) return;
+    if (in.mouse_pressed && ui.mouse_known() && page_.click(ui.mouse_vx(), ui.mouse_vy())) return;
+    window_ = ui.screen(page_.draw(ui));
+}
+
+void InternalMenu::set_achievements(std::vector<AchievementRow> rows, std::string note) {
+    page_.set_rows(std::move(rows), label_of(language_, "achievements_title"), std::move(note),
+                   label_of(language_, "achievements_close"));
 }
 
 void InternalMenu::draw_tabs(Ui& ui, const Layout& lay) const {
