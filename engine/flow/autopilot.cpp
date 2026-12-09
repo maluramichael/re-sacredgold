@@ -649,6 +649,14 @@ Autopilot::Step Autopilot::step_gate(AutopilotView& v, const RouteStep& s) {
     const bool named = s.args.size() == 3;
     const size_t to = named ? 1 : 2;
     if (cells(h.cell_x(), h.cell_y(), number(s, to), number(s, to + 1)) <= 5) return Step::Done;
+    // Ein Sprung des Helden um mehr als 30 Zellen von einem Bild zum nächsten ist der Teleport durch das Tor, auch wenn
+    // er nicht bei der angegebenen Zielstelle landet (Zielstelle 0 0, wenn sie nicht bekannt ist).
+    const bool jumped = st_.phase > 0 && cells(h.cell_x(), h.cell_y(), st_.jump_x, st_.jump_y) > 30;
+    st_.phase = 1, st_.jump_x = h.cell_x(), st_.jump_y = h.cell_y();
+    if (jumped) {
+        say(format("gate: Teleport nach %d,%d", h.cell_x(), h.cell_y()));
+        return Step::Done;
+    }
     int gx = 0, gy = 0;
     if (!named) {
         gx = number(s, 0), gy = number(s, 1);
@@ -663,32 +671,36 @@ Autopilot::Step Autopilot::step_gate(AutopilotView& v, const RouteStep& s) {
     return Step::Busy;
 }
 
+bool Autopilot::march_goal(AutopilotView& v, const RouteStep& s, MarchGoal& g) {
+    game::GameSession* session = v.session();
+    if (std::isdigit(uint8_t(s.args[0][0]))) {
+        if (s.args.size() < 2) return fail("march braucht zwei Zellkoordinaten oder einen Namen");
+        g.x = number(s, 0), g.y = number(s, 1);
+        if (s.args.size() > 2) g.radius = number(s, 2);
+        return true;
+    }
+    g.radius = s.args.size() > 1 ? number(s, 1) : 4;
+    const bool same_floor = s.args.size() > 2 && s.args[2] == "floor";  // "march <Name> <r> floor": auch das Stockwerk
+    if (const game::Creature* c = session->population().find_creature(s.args[0])) {
+        g.x = c->cell_x(), g.y = c->cell_y(), g.floor = same_floor ? c->floor : -1;
+    } else if (const game::WorldObject* o = session->population().find_object(s.args[0])) {
+        g.x = o->cx, g.y = o->cy, g.floor = same_floor ? o->floor : -1;
+    } else if (!st_.way.empty()) {  // das Ziel ist unterwegs gefallen oder gegangen: zur Stelle, wo es stand
+        g.x = st_.goal_x, g.y = st_.goal_y, g.floor = st_.goal_floor;
+    } else {
+        return fail("nichts mit dem Namen " + s.args[0]);
+    }
+    return true;
+}
+
 Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     if (!session || v.state() != State::Playing) return Step::Busy;
     const game::Hero& h = session->game().hero();
-    int gx = 0, gy = 0, radius = 3;
-    if (std::isdigit(uint8_t(s.args[0][0]))) {
-        if (s.args.size() < 2) {
-            fail("march braucht zwei Zellkoordinaten oder einen Namen");
-            return Step::Failed;
-        }
-        gx = number(s, 0), gy = number(s, 1);
-        if (s.args.size() > 2) radius = number(s, 2);
-    } else {
-        radius = s.args.size() > 1 ? number(s, 1) : 4;
-        if (const game::Creature* c = session->population().find_creature(s.args[0])) {
-            gx = c->cell_x(), gy = c->cell_y();
-        } else if (const game::WorldObject* o = session->population().find_object(s.args[0])) {
-            gx = o->cx, gy = o->cy;
-        } else if (!st_.way.empty()) {  // das Ziel ist unterwegs gefallen oder gegangen: zur Stelle, wo es stand
-            gx = st_.goal_x, gy = st_.goal_y;
-        } else {
-            fail("nichts mit dem Namen " + s.args[0]);
-            return Step::Failed;
-        }
-    }
-    if (cells(h.cell_x(), h.cell_y(), gx, gy) <= radius) return Step::Done;
+    MarchGoal goal;
+    if (!march_goal(v, s, goal)) return Step::Failed;
+    const int gx = goal.x, gy = goal.y, radius = goal.radius;
+    if (cells(h.cell_x(), h.cell_y(), gx, gy) <= radius && (goal.floor < 0 || goal.floor == h.floor)) return Step::Done;
 
     const interact::Interaction* in = v.interaction();
     if (!in) return Step::Busy;
@@ -722,18 +734,22 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
             return Step::Failed;
         }
         const MarchPlan plan =
-            plan_march(session->vfs(), &doors, h.cell(), gx, gy, (std::max)(0, radius - 1), st_.avoid);
+            plan_march(session->vfs(), &doors, h.cell(), gx, gy, (std::max)(0, radius - 1), st_.avoid, goal.floor);
         say(format("march %d,%d: %zu Zellen ab %d,%d%s", gx, gy, plan.cells.size(), h.cell_x(), h.cell_y(),
                    plan.reached ? "" : format(", nur bis %d,%d", plan.end.x, plan.end.y).c_str()));
         if (plan.cells.empty() || (!plan.reached && cells(h.cell_x(), h.cell_y(), plan.end.x, plan.end.y) <= 4)) {
             for (const std::string& row : march_map(*session, gx, gy)) say(row);
+            if (cells(h.cell_x(), h.cell_y(), gx, gy) > 20) {  // auch die Umgebung des Helden: er sitzt vielleicht fest
+                say(format("Umgebung des Helden bei %d,%d:", h.cell_x(), h.cell_y()));
+                for (const std::string& row : march_map(*session, h.cell_x(), h.cell_y())) say(row);
+            }
             fail(format("kein Weg nach %d,%d, nur bis %d,%d", gx, gy, plan.end.x, plan.end.y));
             return Step::Failed;
         }
         st_.way = plan.cells;
         st_.along = 0;
         st_.quiet = 0;
-        st_.goal_x = gx, st_.goal_y = gy;
+        st_.goal_x = gx, st_.goal_y = gy, st_.goal_floor = goal.floor;
     }
     // Eine geschlossene Tür auf dem Weg vor ihm öffnet er mit einem Klick.
     for (size_t i = st_.along; i < st_.way.size() && i < st_.along + 8; ++i) {

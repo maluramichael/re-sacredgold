@@ -112,7 +112,7 @@ uint32_t MarchDoors::closed_door(int cx, int cy) const {
 }
 
 MarchPlan plan_march(const Vfs& vfs, const game::DoorQuery* doors, const game::CellPos& start, int goal_x, int goal_y,
-                     int radius, const std::set<int>& avoid) {
+                     int radius, const std::set<int>& avoid, int goal_floor) {
     MarchPlan out;
     out.end = start;
     game::SectorStore store(vfs);
@@ -139,7 +139,8 @@ MarchPlan plan_march(const Vfs& vfs, const game::DoorQuery* doors, const game::C
         const game::CellPos c = grid.pos(cur);
         const int h = octile(goal_x - c.x, goal_y - c.y);
         if (h < best_h) best_h = h, best = cur;
-        if ((std::max)(std::abs(goal_x - c.x), std::abs(goal_y - c.y)) <= radius) {
+        if ((std::max)(std::abs(goal_x - c.x), std::abs(goal_y - c.y)) <= radius &&
+            (goal_floor < 0 || c.floor == goal_floor)) {
             reached = cur;
             break;
         }

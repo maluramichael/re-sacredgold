@@ -22,7 +22,9 @@
 //   walk <cx> <cy> [r]      auf den Boden klicken, bis der Held höchstens r Zellen entfernt ist (Vorgabe 1)
 //   march <cx> <cy> [r]     weit entferntes Ziel: Weg über die ganze Karte planen (flow/autopilot_march.h) und ihn
 //   march <Name> [r]        wie "walk" abklicken, bis r Zellen vor der Zelle bzw. der Figur (Vorgabe 3 bzw. 4)
-//   gate <cx> <cy> <zx> <zy>  auf die Zelle eines Tors klicken, bis der Held bei der Zielstelle steht
+//   march <Name> <r> floor  dasselbe, aber auch auf dem Stockwerk der Figur (Treppen, Obergeschoss)
+//   gate <cx> <cy> <zx> <zy>  auf die Zelle eines Tors klicken, bis der Held bei der Zielstelle steht oder (Teleport)
+//                           mit einem Sprung um mehr als 30 Zellen woanders ankommt
 //   gate <Name> <zx> <zy>   dasselbe für ein benanntes Objekt (Teleporter eines Skripts)
 //   hunt <cx> <cy> <r>      hingehen und jede angreifbare Kreatur bis r Zellen um die Stelle bekämpfen
 //   loot <r>                liegende Gegenstände bis r Zellen um den Helden anklicken
@@ -158,6 +160,11 @@ private:
     Step step_walk(AutopilotView& v, int cx, int cy, int radius);
     Step step_gate(AutopilotView& v, const RouteStep& s);
     Step step_march(AutopilotView& v, const RouteStep& s);
+    // Ziel von "march": Zelle, Radius und Stockwerk (-1: gleich), aus Zahlen oder dem Namen einer Figur.
+    struct MarchGoal {
+        int x = 0, y = 0, radius = 3, floor = -1;
+    };
+    bool march_goal(AutopilotView& v, const RouteStep& s, MarchGoal& g);
     Step step_hunt(AutopilotView& v, const RouteStep& s);
     Step step_loot(AutopilotView& v, const RouteStep& s);
     Step step_equip(AutopilotView& v);
@@ -224,13 +231,14 @@ private:
         uint32_t target = 0;
         double last_x = 0, last_y = 0;
         int stuck = 0;
-        uint64_t walked = 0;  // Bild des letzten Klicks zum Laufen
+        int jump_x = 0, jump_y = 0;  // "gate": die Zelle des letzten Bildes, ein Sprung ist der Teleport
+        uint64_t walked = 0;         // Bild des letzten Klicks zum Laufen
         std::map<uint32_t, int> attempts;
         std::set<uint32_t> refused;
         // "march": der geplante Weg, wie weit er darauf ist, sein Ziel und die Stellen, an denen er hing.
         std::vector<game::CellPos> way;
         size_t along = 0;
-        int goal_x = 0, goal_y = 0;
+        int goal_x = 0, goal_y = 0, goal_floor = -1;
         std::set<int> avoid;
     };
     StepState st_;

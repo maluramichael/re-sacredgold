@@ -1,0 +1,13 @@
+# Vampirin: Start (Quest 1, Skriptbaum TYPE_NPC_VAMPIRELADY, HQ_3_5_*): die Novizin Itaria (res:17433) spricht sie an.
+# Sie steht auf Stockwerk 2, die Novizin auf 1: der Weg führt über eine Treppe, also "march".
+step S6
+limit 600
+wait 2
+shot 05-traum
+close                  # "The Dream", ihr erster Knopf
+shot 06-start
+march res:17433 3 floor
+talk res:17433         # die Novizin
+shot 07-novizin
+close
+expect quest 1 done
