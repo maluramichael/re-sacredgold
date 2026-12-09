@@ -12,7 +12,7 @@ A from-scratch engine for Sacred Gold, the action RPG by Ascaron (2004/2005, Sac
 ## Status
 
 <!-- status:start -->
-**Features: 94 of 99 (95 %). Script records with an effect in the game: 99 % (102 of 113 command types).** Data 15/15, Graphics 17/19, Controls 3/3, Game 15/17, Rules 11/11, Interface 13/13, Sound 4/4, Movies 2/2, Extras 7/7, Multiplayer 7/8. As of 2026-12-08 23:35, details in [docs/progress.md](docs/progress.md).
+**Features: 99 of 100 (99 %). Script records with an effect in the game: 99 % (103 of 113 command types).** Data 15/15, Graphics 19/20, Controls 3/3, Game 17/17, Rules 11/11, Interface 13/13, Sound 4/4, Movies 2/2, Extras 7/7, Multiplayer 8/8. As of 2026-12-09 12:33, details in [docs/progress.md](docs/progress.md).
 
 The autopilot gets to step S10 of the plan (docs/plan.md, S0 to S10) in one run from program start, with player input only ([how](docs/durchspielen.md)).
 
