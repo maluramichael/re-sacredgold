@@ -193,6 +193,7 @@ const Entry* entry_of(const std::string& id) {
 // Maße in virtuellen Pixeln (1024x768 wie ui/ui.h).
 constexpr float kW = 640.0f, kX = (1024.0f - kW) * 0.5f, kTop = 70.0f;
 constexpr float kPad = 22.0f, kTabH = 26.0f, kRowH = 24.0f, kFootH = 62.0f, kGap = 8.0f, kValW = 200.0f;
+constexpr float kArrowW = 30.0f;  // Breite der Klickfläche der Pfeile links und rechts vom Wert
 constexpr uint32_t kText = 0xFFFFFFFFu, kHover = 0xFFFFFF80u, kOn = 0xFF80FF80u, kDim = 0xFFB0B0B0u;
 constexpr size_t kMaxDigits = 6;
 
@@ -564,10 +565,39 @@ InternalMenu::Layout InternalMenu::layout(Ui& ui) const {
     return lay;
 }
 
+// Klick auf eine Zeile: wählt sie; bei Zahlen und Listen ändern die Pfeile links und rechts vom Wert, sonst löst der
+// Klick die Zeile aus.
+void InternalMenu::click_row(Ui& ui, const Layout& lay, size_t i) {
+    const Entry& e = *menu_.rows()[i];
+    if (menu_.capturing()) menu_.nav(Nav::Back);
+    if (menu_.row() != int(i)) edit_.clear();
+    select_row(int(i));
+    if (e.kind != Kind::Number && e.kind != Kind::Choice) {
+        press(Nav::Activate);
+        return;
+    }
+    const float vx = ui.mouse_vx(), vx0 = lay.rows[i].x + lay.rows[i].w - kValW;
+    if (vx >= vx0 && vx < vx0 + kArrowW)
+        press(Nav::Left);
+    else if (vx >= vx0 + kValW - kArrowW && vx < vx0 + kValW)
+        press(Nav::Right);
+}
+
+// Mausrad über einer Zahl oder Liste ändert sie.
+void InternalMenu::wheel_rows(Ui& ui, const Layout& lay, int wheel) {
+    const std::vector<const Entry*> rows = menu_.rows();
+    const size_t n = std::min(lay.rows.size(), rows.size());
+    for (size_t i = 0; i < n; ++i) {
+        if (!ui.hover(lay.rows[i]) || (rows[i]->kind != Kind::Number && rows[i]->kind != Kind::Choice)) continue;
+        select_row(int(i));
+        for (int step = 0; step < std::abs(wheel); ++step) press(wheel > 0 ? Nav::Right : Nav::Left);
+        return;
+    }
+}
+
 void InternalMenu::mouse(Ui& ui, const UiInput& in, const MenuKeys& keys, const Layout& lay) {
     if (!ui.mouse_known()) return;
-    const std::vector<const Entry*> rows = menu_.rows();
-    const float vx = ui.mouse_vx();
+    const size_t n = std::min(lay.rows.size(), menu_.rows().size());
     if (in.mouse_pressed) {
         for (size_t i = 0; i < lay.tabs.size(); ++i)
             if (ui.hover(lay.tabs[i])) {
@@ -575,32 +605,35 @@ void InternalMenu::mouse(Ui& ui, const UiInput& in, const MenuKeys& keys, const 
                 select_tab(int(i));
                 return;
             }
-        for (size_t i = 0; i < lay.rows.size() && i < rows.size(); ++i)
-            if (ui.hover(lay.rows[i])) {
-                if (menu_.capturing()) menu_.nav(Nav::Back);
-                if (menu_.row() != int(i)) edit_.clear();
-                select_row(int(i));
-                const Kind k = rows[i]->kind;
-                const float vx0 = lay.rows[i].x + lay.rows[i].w - kValW;
-                if (k == Kind::Number || k == Kind::Choice) {
-                    // Zeigt auf die Pfeile links und rechts vom Wert; sonst wählt der Klick nur die Zeile.
-                    if (vx >= vx0 && vx < vx0 + 30)
-                        press(Nav::Left);
-                    else if (vx >= vx0 + kValW - 30 && vx < vx0 + kValW)
-                        press(Nav::Right);
-                } else {
-                    press(Nav::Activate);
-                }
-                return;
-            }
+        for (size_t i = 0; i < n; ++i)
+            if (ui.hover(lay.rows[i])) return click_row(ui, lay, i);
     }
-    if (keys.wheel != 0)
-        for (size_t i = 0; i < lay.rows.size() && i < rows.size(); ++i)
-            if (ui.hover(lay.rows[i]) && (rows[i]->kind == Kind::Number || rows[i]->kind == Kind::Choice)) {
-                select_row(int(i));
-                for (int n = 0; n < std::abs(keys.wheel); ++n) press(keys.wheel > 0 ? Nav::Right : Nav::Left);
-                return;
-            }
+    if (keys.wheel != 0) wheel_rows(ui, lay, keys.wheel);
+}
+
+// Tasten. Die Tastenfangzeile nimmt nur die nächste Taste, Esc bricht sie ab (back).
+void InternalMenu::keyboard(const UiInput& in, const MenuKeys& keys) {
+    if (menu_.capturing()) {
+        if (keys.captured > 0) {
+            menu_.capture(keys.captured);
+            persist();
+        }
+        return;
+    }
+    if (number_row()) {
+        for (const char c : in.typed)
+            if (c >= '0' && c <= '9' && edit_.size() < kMaxDigits) edit_ += c;
+        if (in.key_backspace && !edit_.empty()) edit_.pop_back();
+    }
+    if (in.key_enter && !edit_.empty()) return commit_edit();
+    if (in.key_up || in.key_down || keys.next_tab || keys.prev_tab) edit_.clear();
+    if (in.key_up) press(Nav::Up);
+    if (in.key_down) press(Nav::Down);
+    if (in.key_left) press(Nav::Left);
+    if (in.key_right) press(Nav::Right);
+    if (in.key_enter) press(Nav::Activate);
+    if (keys.next_tab) press(Nav::NextTab);
+    if (keys.prev_tab) press(Nav::PrevTab);
 }
 
 void InternalMenu::frame(Ui& ui, const UiInput& in, const MenuKeys& keys, const Cheats& cheats) {
@@ -613,33 +646,7 @@ void InternalMenu::frame(Ui& ui, const UiInput& in, const MenuKeys& keys, const 
         return;
     }
     sync_cheats(cheats);
-
-    // Tasten. Die Tastenfangzeile nimmt nur die nächste Taste, Esc bricht sie ab (back).
-    if (menu_.capturing()) {
-        if (keys.captured > 0) {
-            menu_.capture(keys.captured);
-            persist();
-        }
-    } else {
-        if (number_row()) {
-            for (const char c : in.typed)
-                if (c >= '0' && c <= '9' && edit_.size() < kMaxDigits) edit_ += c;
-            if (in.key_backspace && !edit_.empty()) edit_.pop_back();
-        }
-        if (in.key_enter && !edit_.empty()) {
-            commit_edit();
-        } else {
-            if (in.key_up || in.key_down || keys.next_tab || keys.prev_tab) edit_.clear();
-            if (in.key_up) press(Nav::Up);
-            if (in.key_down) press(Nav::Down);
-            if (in.key_left) press(Nav::Left);
-            if (in.key_right) press(Nav::Right);
-            if (in.key_enter) press(Nav::Activate);
-            if (keys.next_tab) press(Nav::NextTab);
-            if (keys.prev_tab) press(Nav::PrevTab);
-        }
-    }
-
+    keyboard(in, keys);
     mouse(ui, in, keys, layout(ui));
     const Layout lay = layout(ui);
     window_ = ui.screen(lay.box);
@@ -652,70 +659,59 @@ void InternalMenu::frame(Ui& ui, const UiInput& in, const MenuKeys& keys, const 
     draw(ui, lay);
 }
 
-void InternalMenu::draw(Ui& ui, const Layout& lay) const {
-    const RectF& box = lay.box;
-    ui.fill(box, 0xE0080810u);
-    ui.piece(21, box.x + 4, box.y - 4, box.w - 4, 6);
-    ui.piece(21, box.x + 4, box.y + box.h - 3, box.w - 4, 6);
-    ui.piece(34, box.x - 4, box.y, 6, box.h);
-    ui.piece(34, box.x + box.w, box.y, 6, box.h);
-
-    const TextStyle small = small_style();
+void InternalMenu::draw_tabs(Ui& ui, const Layout& lay) const {
     const std::vector<std::string> tabs = menu_.tabs();
     for (size_t i = 0; i < lay.tabs.size() && i < tabs.size(); ++i) {
         const bool on = int(i) == menu_.tab();
         ui.fill(lay.tabs[i], on ? 0xA0604020u : (ui.hover(lay.tabs[i]) ? 0x70403018u : 0x50201810u));
-        TextStyle st = small;
+        TextStyle st = small_style();
         st.color = on ? kHover : kText;
         const std::string text = label_of(language_, tabs[i]);
         ui.text(text.empty() ? tabs[i] : text, st, lay.tabs[i].x + lay.tabs[i].w * 0.5f, lay.tabs[i].y + 17,
                 TextAlign::Center);
     }
+}
 
+void InternalMenu::draw_row(Ui& ui, const RectF& r, const Entry& e, bool sel) const {
     const TextStyle row = row_style();
-    const float cap = ui.cap_height(row);
-    const std::vector<const Entry*> rows = menu_.rows();
-    for (size_t i = 0; i < lay.rows.size() && i < rows.size(); ++i) {
-        const Entry& e = *rows[i];
-        const RectF& r = lay.rows[i];
-        const bool sel = int(i) == menu_.row();
-        if (sel)
-            ui.fill(r, 0x50806020u);
-        else if (ui.hover(r))
-            ui.fill(r, 0x28604020u);
-        const float base = r.y + (r.h + cap) * 0.5f;
-        TextStyle st = row;
-        st.color = sel ? kHover : kText;
-        const std::string label = label_of(language_, e.id);
-        ui.text(label.empty() ? e.id : label, st, r.x + 8, base);
-        const float vx0 = r.x + r.w - kValW;
-        std::string value = menu_.shown(e);
-        if (sel && !edit_.empty() && e.kind == Kind::Number) value = edit_ + "_";
-        if (e.kind == Kind::Number || e.kind == Kind::Choice) {
-            TextStyle arrow = row;
-            arrow.color = sel ? kHover : kDim;
-            ui.text("<", arrow, vx0 + 15, base, TextAlign::Center);
-            ui.text(">", arrow, vx0 + kValW - 15, base, TextAlign::Center);
-        }
-        if (!value.empty()) {
-            TextStyle vs = row;
-            vs.color = e.kind == Kind::Toggle && menu_.value(e.id) ? kOn : (sel ? kHover : kText);
-            ui.text(value, vs, vx0 + kValW * 0.5f, base, TextAlign::Center);
-        }
+    if (sel)
+        ui.fill(r, 0x50806020u);
+    else if (ui.hover(r))
+        ui.fill(r, 0x28604020u);
+    const float base = r.y + (r.h + ui.cap_height(row)) * 0.5f;
+    TextStyle st = row;
+    st.color = sel ? kHover : kText;
+    const std::string label = label_of(language_, e.id);
+    ui.text(label.empty() ? e.id : label, st, r.x + 8, base);
+    const float vx0 = r.x + r.w - kValW;
+    std::string value = menu_.shown(e);
+    if (sel && !edit_.empty() && e.kind == Kind::Number) value = edit_ + "_";
+    if (e.kind == Kind::Number || e.kind == Kind::Choice) {
+        TextStyle arrow = row;
+        arrow.color = sel ? kHover : kDim;
+        ui.text("<", arrow, vx0 + kArrowW * 0.5f, base, TextAlign::Center);
+        ui.text(">", arrow, vx0 + kValW - kArrowW * 0.5f, base, TextAlign::Center);
     }
+    if (value.empty()) return;
+    TextStyle vs = row;
+    vs.color = e.kind == Kind::Toggle && menu_.value(e.id) ? kOn : (sel ? kHover : kText);
+    ui.text(value, vs, vx0 + kValW * 0.5f, base, TextAlign::Center);
+}
 
-    // Fuß: Antwort auf den letzten Befehl, Hinweis zur Zeile, Bedienung.
-    TextStyle foot = small;
-    const float cx = box.x + box.w * 0.5f;
+// Fuß: Antwort auf den letzten Befehl, Hinweis zur Zeile, Bedienung.
+void InternalMenu::draw_foot(Ui& ui, const Layout& lay) const {
+    TextStyle foot = small_style();
+    const float cx = lay.box.x + lay.box.w * 0.5f;
     float y = lay.foot + 14;
     if (!status_.empty()) {
         foot.color = kHover;
         ui.text(status_, foot, cx, y, TextAlign::Center);
     }
     y += 16;
+    const std::vector<const Entry*> rows = menu_.rows();
+    foot.color = kDim;
     if (menu_.row() < int(rows.size())) {
         const std::string hint = hint_of(language_, rows[size_t(menu_.row())]->id);
-        foot.color = kDim;
         if (!hint.empty()) ui.text(hint, foot, cx, y, TextAlign::Center);
     }
     y += 16;
@@ -724,8 +720,21 @@ void InternalMenu::draw(Ui& ui, const Layout& lay) const {
         language_ == MenuLanguage::German
             ? key + " oder Esc schließt, Pfeile wählen und ändern, Enter führt aus, Tab wechselt den Reiter"
             : key + " or Esc closes, arrows choose and change, Enter acts, Tab switches the tab";
-    foot.color = kDim;
     ui.text(help, foot, cx, y, TextAlign::Center);
+}
+
+void InternalMenu::draw(Ui& ui, const Layout& lay) const {
+    const RectF& box = lay.box;
+    ui.fill(box, 0xE0080810u);
+    ui.piece(21, box.x + 4, box.y - 4, box.w - 4, 6);
+    ui.piece(21, box.x + 4, box.y + box.h - 3, box.w - 4, 6);
+    ui.piece(34, box.x - 4, box.y, 6, box.h);
+    ui.piece(34, box.x + box.w, box.y, 6, box.h);
+    draw_tabs(ui, lay);
+    const std::vector<const Entry*> rows = menu_.rows();
+    for (size_t i = 0; i < lay.rows.size() && i < rows.size(); ++i)
+        draw_row(ui, lay.rows[i], *rows[i], int(i) == menu_.row());
+    draw_foot(ui, lay);
 }
 
 }  // namespace sacred

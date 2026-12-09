@@ -135,7 +135,8 @@ private:
     void handle_frontend_events();
     void teleport(const game::CellPos& c);
     void init_menu();
-    void apply_menu_settings(const UiSettings& s);
+    void read_menu_key_arg();
+    void apply_menu_settings(const UiSettings& changed);
     void apply_menu_command(const MenuCommand& c, game::GameSession& s);
     void refresh_saves();
     void handle_save_event(const FrontendEvent& e);
@@ -314,18 +315,7 @@ void GameShell::open_window() {
             log_line("Cheats: töten %d, unverwundbar %d, Tempo %.1f%s", int(cheats_.kill), int(cheats_.god),
                      cheats_.speed, auto_.on ? " (kein Beweislauf)" : "");
     }
-    // Die Reiter Cheats, Teleporter und Entwickler des internen Menüs gibt es nie im Original-Modus und nie im
-    // Autopiloten (auch nicht im Erkundungslauf).
-    cheats_.developer = !auto_.on && !original_ && arg_flag("-cheat-menu");
-    if (cheats_.developer) log_line("Cheats: Entwickler-Reiter im internen Menü freigeschaltet");
-    if (const char* k = arg_value("-menukey")) {
-        const int vk = key_code(k);
-        if (menu_key_allowed(vk))
-            settings_.menu_key = vk;
-        else
-            log_line("Sitzung: -menukey %s ist keine erlaubte Taste, es bleibt %s", k,
-                     key_name(settings_.menu_key).c_str());
-    }
+    read_menu_key_arg();
     const int user_w = settings_.width, user_h = settings_.height;
     DisplaySettings ds = display_->initial();
     if (!arg_value("-res")) {
@@ -929,6 +919,18 @@ void GameShell::apply_menu_command(const MenuCommand& c, game::GameSession& s) {
     }
 }
 
+// -menukey NAME|ZAHL: Taste des internen Menüs für diesen Lauf (vor dem Frontend, das die Einstellungen übernimmt).
+void GameShell::read_menu_key_arg() {
+    const char* k = arg_value("-menukey");
+    if (!k) return;
+    const int vk = key_code(k);
+    if (menu_key_allowed(vk))
+        settings_.menu_key = vk;
+    else
+        log_line("Sitzung: -menukey %s ist keine erlaubte Taste, es bleibt %s", k,
+                 key_name(settings_.menu_key).c_str());
+}
+
 // Beim Start: Sprache, Erlaubnis (nie im Hintergrundmodus und im Autopiloten), Freischaltung und die Werte der
 // Entwickler-Schalter nach den Startschaltern.
 void GameShell::init_menu() {
@@ -936,6 +938,10 @@ void GameShell::init_menu() {
     const char* lang = arg_value("-menulang");
     const bool german = lang ? std::string(lang) == "de" : PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_GERMAN;
     menu_.set_language(german ? MenuLanguage::German : MenuLanguage::English);
+    // Die Reiter Cheats, Teleporter und Entwickler gibt es nie im Original-Modus und nie im Autopiloten (auch nicht im
+    // Erkundungslauf).
+    cheats_.developer = !auto_.on && !original_ && arg_flag("-cheat-menu");
+    if (cheats_.developer) log_line("Cheats: Entwickler-Reiter im internen Menü freigeschaltet");
     menu_.set_allowed(!auto_.on && !background_mode());
     menu_.set_developer(cheats_.developer);
     menu_.load(fe_->settings());

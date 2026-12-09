@@ -57,8 +57,11 @@ struct MenuKeys {
 class InternalMenu {
 public:
     InternalMenu();
+    ~InternalMenu() = default;
     InternalMenu(const InternalMenu&) = delete;
     InternalMenu& operator=(const InternalMenu&) = delete;
+    InternalMenu(InternalMenu&&) = delete;
+    InternalMenu& operator=(InternalMenu&&) = delete;
 
     void set_language(MenuLanguage l) { language_ = l; }
     // Hintergrundmodus und Autopilot: false, dann öffnet das Menü nie (re::menu::Menu::set_allowed).
@@ -128,8 +131,14 @@ private:
     void persist();
     bool number_row() const;
     void commit_edit();
+    void keyboard(const UiInput& in, const MenuKeys& keys);
     void mouse(Ui& ui, const UiInput& in, const MenuKeys& keys, const Layout& lay);
+    void click_row(Ui& ui, const Layout& lay, size_t i);
+    void wheel_rows(Ui& ui, const Layout& lay, int wheel);
     void draw(Ui& ui, const Layout& lay) const;
+    void draw_tabs(Ui& ui, const Layout& lay) const;
+    void draw_row(Ui& ui, const RectF& r, const re::menu::Entry& e, bool sel) const;
+    void draw_foot(Ui& ui, const Layout& lay) const;
 
     re::menu::Menu menu_;
     MenuLanguage language_ = MenuLanguage::English;

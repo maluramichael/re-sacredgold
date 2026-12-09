@@ -21,6 +21,8 @@ namespace {
 using re::menu::Kind;
 using re::menu::Nav;
 
+enum class Press { No, Yes };
+
 // Ein Bild des Menüs ohne Renderer: Maus an (x, y), optional gedrückt.
 struct MenuRig {
     FontCache fonts;
@@ -28,25 +30,25 @@ struct MenuRig {
     InternalMenu menu;
     Cheats cheats;
     UiScale scale = make_ui_scale(1280, 720);
-    void frame(float x, float y, bool pressed, MenuKeys keys = MenuKeys(), UiInput in = UiInput()) {
+    void frame(float x, float y, Press press, MenuKeys keys = MenuKeys(), UiInput in = UiInput()) {
         in.mouse_x = x;
         in.mouse_y = y;
-        in.mouse_pressed = pressed;
+        in.mouse_pressed = press == Press::Yes;
         ui.begin(nullptr, scale, in);
         menu.frame(ui, in, keys, cheats);
     }
     bool click_row(const char* id) {
-        frame(-1, -1, false);
+        frame(-1, -1, Press::No);
         float x = 0, y = 0;
         if (!menu.row_center(id, &x, &y)) return false;
-        frame(x, y, true);
+        frame(x, y, Press::Yes);
         return true;
     }
     bool click_tab(int tab) {
-        frame(-1, -1, false);
+        frame(-1, -1, Press::No);
         float x = 0, y = 0;
         if (!menu.tab_center(tab, &x, &y)) return false;
-        frame(x, y, true);
+        frame(x, y, Press::Yes);
         return true;
     }
     int tab_of(const std::string& name) const {
@@ -113,7 +115,7 @@ SACRED_TEST(internal_menu_table) {
             const UiSettings t = parse_settings(std::string(e.key) + " = " + std::to_string(v) + "\n", s);
             return format_settings(t).find(std::string(e.key) + " = " + std::to_string(v) + "\n") != std::string::npos;
         };
-        if (!(takes(e.min) && takes(e.max) && !takes(e.min - 1) && !takes(e.max + 1))) bounds.push_back(e.key);
+        if (!takes(e.min) || !takes(e.max) || takes(e.min - 1) || takes(e.max + 1)) bounds.push_back(e.key);
     }
     check(missing.empty(), "jeder gespeicherte Eintrag steht in format_settings");
     check(bounds.empty(), "Zahlengrenzen wie beim Lesen der Datei (parse_settings)");
@@ -131,10 +133,10 @@ SACRED_TEST(internal_menu_keys) {
               !menu_key_allowed(-1),
           "erlaubt: F1 bis F7, F10 bis F12, Einfg und andere; nicht Esc, Enter, F8, F9, Spieltasten");
 
-    UiSettings d;
+    const UiSettings d;
     check(d.menu_key == 0x79 && format_settings(d).find("menu_key = F10\n") != std::string::npos,
           "Vorgabe F10, so geschrieben");
-    UiSettings s = parse_settings("menu_key = F11\n", d);
+    const UiSettings s = parse_settings("menu_key = F11\n", d);
     check(s.menu_key == 0x7A && parse_settings(format_settings(s), d).menu_key == 0x7A, "menu_key lesen und schreiben");
     check(parse_settings("menu_key = 123\n", d).menu_key == 0x7B, "auch als Zahl");
     check(parse_settings("menu_key = Esc\n", s).menu_key == 0x7A &&
@@ -237,7 +239,7 @@ SACRED_TEST(internal_menu_cheats) {
     rig.menu.open();
     rig.cheats.speed = 3.0;
     rig.cheats.god = true;
-    rig.frame(-1, -1, false);
+    rig.frame(-1, -1, Press::No);
     check(rig.menu.value("god") == 1 && rig.menu.value("kill") == 0 && rig.menu.value("speed") == 3,
           "Zeilen zeigen den Zustand der Cheats (Startschalter)");
 
@@ -247,7 +249,7 @@ SACRED_TEST(internal_menu_cheats) {
           "God: Befehl, kein eigener Zustand");
     check(rig.menu.value("god") == 1, "der Wert wartet auf die Wirkung (Zustand bleibt)");
     rig.cheats.god = false;
-    rig.frame(-1, -1, false);
+    rig.frame(-1, -1, Press::No);
     check(rig.menu.value("god") == 0, "und folgt dem Zustand");
 
     rig.trigger("cheats", "kill");
@@ -260,7 +262,7 @@ SACRED_TEST(internal_menu_cheats) {
     rig.menu.press(Nav::Right);
     c = rig.menu.take_commands();
     check(c.size() == 1 && c[0].cheat.kind == CheatKind::Speed && c[0].cheat.value == 4, "Tempo: Pfeil rechts gibt 4");
-    rig.frame(-1, -1, false);
+    rig.frame(-1, -1, Press::No);
     check(rig.menu.value("speed") == 3, "ohne Wirkung bleibt der Wert beim Zustand");
 
     struct Case {
@@ -276,8 +278,8 @@ SACRED_TEST(internal_menu_cheats) {
     for (const Case& a : actions) {
         rig.trigger("cheats", a.id);
         c = rig.menu.take_commands();
-        if (!(c.size() == 1 && c[0].kind == MenuCommand::Kind::Cheat && c[0].cheat.kind == a.kind &&
-              c[0].cheat.value == a.value))
+        if (c.size() != 1 || c[0].kind != MenuCommand::Kind::Cheat || c[0].cheat.kind != a.kind ||
+            c[0].cheat.value != a.value)
             ++wrong;
     }
     check(wrong == 0, "Heilen, alle töten, Stufe, Punkte, Gold, Künste: je ein Befehl mit dem richtigen Wert");
@@ -289,18 +291,18 @@ SACRED_TEST(internal_menu_cheats) {
         if (std::string(rows[i]->id) == "item_type") rig.menu.select_row(int(i));
     UiInput typed;
     typed.typed = "4776";
-    rig.frame(-1, -1, false, MenuKeys(), typed);
+    rig.frame(-1, -1, Press::No, MenuKeys(), typed);
     check(rig.menu.typing() == "4776" && rig.menu.value("item_type") == 3015,
           "Ziffern werden getippt, noch nicht gesetzt");
     UiInput back;
     back.key_backspace = true;
-    rig.frame(-1, -1, false, MenuKeys(), back);
+    rig.frame(-1, -1, Press::No, MenuKeys(), back);
     UiInput more;
     more.typed = "x6";  // Buchstaben zählen nicht
-    rig.frame(-1, -1, false, MenuKeys(), more);
+    rig.frame(-1, -1, Press::No, MenuKeys(), more);
     UiInput enter;
     enter.key_enter = true;
-    rig.frame(-1, -1, false, MenuKeys(), enter);
+    rig.frame(-1, -1, Press::No, MenuKeys(), enter);
     check(rig.menu.typing().empty() && rig.menu.value("item_type") == 4776, "Rücktaste, Buchstaben, Enter: 4776");
     rig.menu.take_commands();
     rig.trigger("cheats", "item_give");
@@ -311,7 +313,7 @@ SACRED_TEST(internal_menu_cheats) {
     for (size_t i = 0; i < rows.size(); ++i)
         if (std::string(rows[i]->id) == "item_type") rig.menu.select_row(int(i));
     typed.typed = "12";
-    rig.frame(-1, -1, false, MenuKeys(), typed);
+    rig.frame(-1, -1, Press::No, MenuKeys(), typed);
     check(rig.menu.back() && rig.menu.typing().empty() && rig.menu.is_open() && rig.menu.value("item_type") == 4776,
           "Esc bricht die Zahleneingabe ab, das Menü bleibt");
 
@@ -339,7 +341,7 @@ SACRED_TEST(internal_menu_mouse) {
     MenuRig rig;
     rig.menu.set_developer(true);
     rig.menu.open();
-    rig.frame(-1, -1, false);
+    rig.frame(-1, -1, Press::No);
     float x = 0, y = 0;
     check(rig.menu.tab_center(0, &x, &y) && rig.menu.over(x, y) && !rig.menu.over(2, 2),
           "Fenster da, Klick darüber gehört ihm");
@@ -358,7 +360,7 @@ SACRED_TEST(internal_menu_mouse) {
     rig.menu.take_settings(&out);
     check(rig.click_row("music_volume") && rig.menu.menu().row() == 0 && rig.menu.value("music_volume") == 51,
           "Klick auf die Beschriftung einer Zahl wählt nur");
-    rig.frame(-1, -1, false);
+    rig.frame(-1, -1, Press::No);
     float rx = 0, ry = 0;
     check(rig.menu.row_center("music_volume", &rx, &ry), "Zeile liegt da");
     const UiScale s = rig.scale;
@@ -370,20 +372,20 @@ SACRED_TEST(internal_menu_mouse) {
         px = right.x;
         py = right.y;
     }
-    rig.frame(px, py, true);
+    rig.frame(px, py, Press::Yes);
     check(rig.menu.value("music_volume") == 56, "Klick auf den rechten Pfeil: +5");
     // Mausrad über der Zeile.
-    rig.frame(-1, -1, false);
+    rig.frame(-1, -1, Press::No);
     MenuKeys wheel;
     wheel.wheel = -2;
-    rig.frame(rx, ry, false, wheel);
+    rig.frame(rx, ry, Press::No, wheel);
     check(rig.menu.value("music_volume") == 46, "Mausrad nach unten: zweimal -5");
     // Klick auf die Taste: Tastenfang.
     rig.click_tab(rig.tab_of("controls"));
     check(rig.click_row("menu_key") && rig.menu.capturing(), "Klick auf die Taste fängt die nächste");
     MenuKeys cap;
     cap.captured = 0x7A;
-    rig.frame(-1, -1, false, cap);
+    rig.frame(-1, -1, Press::No, cap);
     check(!rig.menu.capturing() && rig.menu.value("menu_key") == 0x7A && rig.menu.take_settings(&out) &&
               out.menu_key == 0x7A,
           "Taste F11 gefangen und gespeichert");
@@ -394,19 +396,19 @@ SACRED_TEST(internal_menu_mouse) {
     MenuKeys next;
     next.next_tab = true;
     const int before = rig.menu.menu().tab();
-    rig.frame(-1, -1, false, next);
+    rig.frame(-1, -1, Press::No, next);
     check(rig.menu.menu().tab() == before + 1, "Tabulator: nächster Reiter");
     MenuKeys prev;
     prev.prev_tab = true;
-    rig.frame(-1, -1, false, prev);
+    rig.frame(-1, -1, Press::No, prev);
     check(rig.menu.menu().tab() == before, "Umschalt und Tabulator: voriger Reiter");
     UiInput down;
     down.key_down = true;
-    rig.frame(-1, -1, false, MenuKeys(), down);
+    rig.frame(-1, -1, Press::No, MenuKeys(), down);
     check(rig.menu.menu().row() == 1 || rig.menu.menu().rows().size() == 1, "Pfeil ab wählt die nächste Zeile");
 
     // Zu: kein Fenster, nichts darüber.
     rig.menu.close();
-    rig.frame(-1, -1, false);
+    rig.frame(-1, -1, Press::No);
     check(!rig.menu.over(x, y) && !rig.menu.row_center("sound", &rx, &ry), "zu: kein Fenster, keine Zeilen");
 }
