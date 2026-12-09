@@ -276,6 +276,36 @@ Modernes Extra, kein Verhalten des Originals: unter den Zeilen des Tooltips eine
 
 **Offen.** Der Vergleich der Bonusplätze (Boni mit eigener Wirkung wie "+4 Waffenfertigkeit") fehlt; der Boden-Tooltip zeigt keine Werte des Gegenstands; die Überschrift folgt der Menüsprache, nicht der Sprache der Spieldaten (die Spieldaten haben eine feste Sprache).
 
+## Lootfilter für die Namen am Boden (Karte 3348)
+
+Eigene Ergänzung der Engine, im Original gibt es nichts Vergleichbares (dort stehen die Namen am Boden nur mit gehaltener Alt-Taste, `abweichungen.md`). Ungewollte Beute bekommt ein abgedunkeltes Schild (Alpha 40 Prozent, Kasten und Schrift) oder keines. Der Filter betrifft **nur die Anzeige des Namens**: Aufheben per Klick, Autoaufheben, die Beute und alles, was die Welt tut, kennen ihn nicht. Ein verstecktes Schild bleibt Trefferfläche (`InteractView::labels_`, der Autopilot klickt deren Mitte), und unter dem Zeiger erscheint jedes Schild in voller Stärke.
+
+**Wo.** Reine Regeln in `engine/rules/loot_filter.{h,cpp}` (`LootFilter::decide`: Gegenstand zu `Normal`, `Dim`, `Hidden`, ohne Fenster und ohne Spieldaten), Zeichnen in `InteractView::draw_item_labels` (`app/interact_view.cpp`), Einstellungen in `engine/ui/settings.{h,cpp}`, Zeilen im internen Menü (`engine/ui/internal_menu.cpp`, Reiter Spiel), Auswahlfelder im Launcher (Reiter Controls). `GameShell::apply_loot_filter` reicht in jedem Bild Regeln, Original-Modus und gehaltene Taste weiter.
+
+**Regeln** (`sacred.ini`; Vorgabe: aus). Ungewollt ist ein Gegenstand, wenn eine der Regeln ihn trifft:
+
+| Schlüssel | Werte | Wirkung |
+|---|---|---|
+| `loot_filter` | `off`, `dim`, `hide` | Modus; `off` zeigt alles |
+| `loot_min_quality` | `normal`, `magic`, `rare`, `unique`, `set` | Gegenstände unter dieser Stufe sind ungewollt, Vorgabe `magic` (das Weiße), `normal` schaltet die Regel ab |
+| `loot_hide_types` | `none` oder Liste aus `weapon`, `shield`, `armour` (auch `armor`), `helmet`, `boots`, `belt`, `shoulder`, `arms`, `greaves`, `gloves`, `wings`, `ring`, `amulet`, `potion`, `book`, `rune`, `upgrade`, `other` | Typklassen nach der Kategorie (Items.pak +0x2E, `rules::cat`); `gold` ist erlaubt und ohne Wirkung |
+| `loot_min_value` | ganze Zahl 0 bis 100000000 | Gegenstände unter diesem Wert (`rules::item_worth`, Bronze) sind ungewollt, 0 keine Regel |
+| `loot_key` | Buchstabe außer C, F, H, I, L, M, oder `Ctrl`, `Alt` | gehaltene Taste zeigt alle Namen ungefiltert, Vorgabe `X`; Taste des internen Menüs wird ignoriert |
+
+Kaputte Werte lassen den bisherigen Wert stehen (eine Liste mit einem unbekannten Namen wird ganz verworfen). **Nie gefiltert** werden Gold, Einzigartiges, Setteile und Gegenstände von Skripten (Quest), auch nicht abgedunkelt. Im Original-Modus (`original_mode`, `-original`) gilt der Filter nie. Im Mehrspieler ist er reine Anzeige der eigenen Seite.
+
+**Stufen** (eigene Festlegung, `loot_tier_of`). Die Stufe folgt der Farbe, die der Tooltip dem Namen gibt (`hud::item_name_color`, belegt in `hud_text.cpp`): Setteil (grün), Qualität 15 (Bits 16 bis 19 der Flags, Einzigartige, `LootTables` Konstruktor), 12 bis 14 (gelb, selten), 5 bis 11 (blau, magisch), sonst normal. **Abweichung vom Tooltip**: ein Gegenstand mit gefülltem Bonusplatz (`bonus_effect`) gilt mindestens als magisch. Grund (am Code und im Test `loot_filter_real_drops` belegt): der Qualitätsdurchgang des Originals ist nicht nachgebaut (`module-rules.md`), `make_item` schreibt die Qualitätsbits nie, die Beute trägt aber Bonusplätze. Ohne diese Regel wäre alles außer Einzigartigem und Sets "normal", und `loot_min_quality = magic` würde fast alles abdunkeln; der Tooltip färbt dieselben Gegenstände weiß. Im Lauf des Tests (20000 Tötungen einer Kreatur der Stufe 10) waren von der Beute ohne Gold rund drei Viertel magisch und ein Viertel normal, selten kam nicht vor. Ob die Schwellen 12 bis 14 im Original "selten" heißen, ist vermutet, nicht belegt.
+
+**Taste.** Alt zeigt im Original die Namen am Boden und lässt Gegenstände vor Gegnern klicken (`items_first` in `GameShell`, Exe `0x626F1C`); weil Alt dort schon eine Bedeutung hat, ist die Vorgabe `X` (am Code geprüft: keine Spieltaste, `game_shell.cpp`, `hud`). `loot_key_allowed` (`ui/key_names.cpp`) nimmt Buchstaben außer den belegten (C, F, H, I, L, M), Ctrl und Alt; Alt als `loot_key` wirkt dann zusätzlich als `items_first`.
+
+**Einstellen.** `loot_filter` und `loot_min_quality` im Launcher (Reiter Controls, rechts neben dem Aufheben) und im internen Menü (Reiter Spiel, Auswahl, deutsch und englisch beschriftet). `loot_hide_types`, `loot_min_value` und `loot_key` nur in der `sacred.ini` (der Launcher bleibt klein; `tests/test_launcher.cpp` führt sie als bewusst nur in der Datei auf). Startschalter `-loot-filter off|dim|hide` für einen Lauf (steht danach in der Datei, wenn das Menü etwas speichert, wie `-menukey`).
+
+**Tests** (`tests/test_loot_filter.cpp`): `loot_filter_off_shows_everything`, `loot_filter_min_quality`, `loot_filter_hide_types`, `loot_filter_min_value` (je Regel einzeln), `loot_filter_exceptions` (Gold, Einzigartiges, Sets, Quest nie), `loot_filter_original_mode_and_reveal`, `loot_filter_tiers` (Schwellen des Tooltips, Bonusplatz), `loot_filter_classes`, `loot_filter_parse_names` und `loot_filter_settings(_broken_values)` (Datei lesen und schreiben, kaputte Werte), `loot_filter_key_allowed`, `loot_filter_menu_rows` (Zeilen im internen Menü) und `loot_filter_real_drops` (mit Spieldaten: Stufen echter Beute). Der Boden ist nur von Hand gesehen, nicht im Test.
+
+**Ausprobieren.** `pwsh -File tools/try.ps1 lootfilter` (Zeile in `tools/try.txt`): 30 Kreaturen fallen im Goblinlager, danach liegt ihre Beute mit Namen am Boden, Weißes abgedunkelt; X halten zeigt alle Namen, ein Schild unter dem Zeiger leuchtet auf. Mit `hide` statt `dim` (Menü F10, Reiter Spiel, "Names of unwanted loot") verschwinden die Schilder. Bild: `docs/images/hud-lootfilter-dim.png`.
+
+**Offen.** Keine Regel nach Klasse des Helden (Gegenstände, die er nicht tragen kann), keine nach dem Vergleich zum Getragenen (`item_compare`), keine Listen von Typnummern. Hover-Hervorhebung und Taste wirken nur im Spiel, der Autopilot und das Skript halten keine Taste. Der Boden-Tooltip des Vergleichs (Karte 3346) hängt wie bisher am Schild unter dem Zeiger, auch bei einem versteckten.
+
 ## Cheats im internen Menü (#3747, #3795)
 
 Eigene Ergänzung der Engine, im Original gibt es nichts Vergleichbares. Seit #3795 ist das Cheat-Fenster (`hud/cheat_menu`) kein eigenes Fenster mehr, sondern sind die Reiter Cheats, Teleporter und Entwickler des internen Menüs (`docs/module-ui.md` "Internes Menü"). Dateien: `engine/ui/internal_menu.*` (Zeilen, Zeichnen, Maus), `engine/flow/cheats.h` (Zustand und Befehle), `engine/flow/cheat_actions.*` (Wirkung), `engine/game/cheat_mark.*` (Marke im Spielstand), Tests `tests/test_cheats.cpp` (Wirkung an einer Sitzung) und `tests/test_internal_menu.cpp` (Zeilen und Befehle).
