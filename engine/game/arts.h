@@ -35,7 +35,8 @@ enum class ArtStyle : uint8_t {
     Blades,    // Schleuderklingen
     Boon,      // Waffe auf Zeit (1018, 1019)
     Spell,     // Zauber
-    Shot       // Schuss unter 1018 oder 1019 (kein Eintrag der Tabellen)
+    Shot,      // Schuss unter 1018 oder 1019 (kein Eintrag der Tabellen)
+    Special    // Waffenkunst einer Klasse mit eigenem Ablauf (game/arts_<klasse>.cpp, run_special)
 };
 ArtStyle art_style(int id);
 // Die Kunst wirkt hier wie gelesen, nicht nur nach Vermutung (docs/module-combat.md).
@@ -147,6 +148,8 @@ private:
         double face_x = 1, face_y = 0;
         double from_x = 0, from_y = 0, to_x = 0, to_y = 0;  // Sprung
         double fly = -1;                                    // Sekunden im Flug, < 0 nicht
+        double aux[4] = {};                                 // Platz für die Sonderkünste der Klassen
+        uint32_t aux_id = 0;
     };
     struct Effect {
         uint16_t key = 0;
@@ -157,6 +160,9 @@ private:
         int level = 1;
         int bolts = 0;  // 16 (1018) oder 17 (1019)
         int deflect = 0;
+        int strike_value = 0;  // Wirkung 18 (1016): ganzer Wert, den die Klinge je Sekunde auf einen Gegner gibt
+        double next_strike = 0;
+        uint32_t flags = 0;  // Marken der Sonderkünste der Klassen (arts_<klasse>.cpp)
     };
     struct Held {
         double calm_until = 0, convert_until = 0, hold_until = 0;
@@ -197,12 +203,24 @@ private:
     bool strike(uint32_t id, float factor);
     void sure_strike(uint32_t id, const float (&damage)[4]);
     void spell_damage(int spell, int level, float (&damage)[4]) const;
-    void knock(uint32_t id, double distance, double chance_level, bool scaled);
+    void knock(uint32_t id, double distance, double chance_level, bool scaled, double hold = 3.0);
     void sweep(double angle, double reach_percent, bool knocks);
     void shoot_bolt(double tx, double ty, double speed, double life, const float (&damage)[4], bool pierces,
                     uint32_t color, uint16_t hit_sound);
     void add_effect(const Effect& e);
     void apply_boost();
+    // ---- Sonderkünste der Klassen (arts_classes.cpp verteilt, je Klasse eine Datei arts_<klasse>.cpp) ----
+    // Darf die Kunst auf dieses Ziel gemacht werden (Klassen, Größen, Waffen)? t kann leer sein.
+    ArtOrder may_make_special(uint16_t id, const Creature* t) const;
+    // Ein Bild einer Sonderkunst am Takt der Welt oder am Ende der Bewegung (u: Anteil der Bewegung).
+    void run_special(double u, bool end);
+    // Wirkung eines Zaubers der Klassen; false, wenn der Zauber keiner davon ist.
+    bool cast_special();
+    // Wirkungen mit eigenem Takt (Klingenblick), Bewegung der Sonderflächen.
+    void tick_special(double dt, bool world_tick);
+    bool run_gladiator(double u, bool end);
+    ArtOrder may_make_gladiator(uint16_t id, const Creature* t) const;
+    void tick_gladiator();
     void sound(uint16_t id, double x, double y, int floor);
     void burst(double x, double y, int floor, uint32_t color, double radius = 40, double life = 0.4);
 

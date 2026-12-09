@@ -32,6 +32,10 @@ HeroCharacter::HeroCharacter(const GameData& gd, uint32_t hero_class, std::strin
         if (h.stats.hero_class == tmpl_class) t = &h;
     if (!t) throw std::runtime_error("Keine Heldenvorlage für Klasse " + std::to_string(hero_class));
     load(*t, hero_class, false);
+    // Künste der Vorlage mit gesetztem Bit 0 lehrt eine Rune; ein neues Spiel kennt sie nicht (die Seraphim
+    // beginnt nur mit 1071, nicht mit Zauber 18; OpenSacred arts.md "The heroes' starting arts").
+    arts_.erase(std::remove_if(arts_.begin(), arts_.end(), [](const HeroArt& a) { return (a.flags & 1) != 0; }),
+                arts_.end());
     // Ein neues Spiel beginnt ohne Gold: die Vorlagen tragen 5.000, die Stände eines neuen Spiels des Originals
     // haben 0 (Feld cCreature +0x3EE, 0xC7 @1051; docs/module-savegame.md "Spielstände des Originals").
     inv_.set_gold(0);

@@ -277,7 +277,7 @@ Namen wie die Bilddateien der Tabellen.
 
 | Klasse | Belegt umgesetzt | Vermutet umgesetzt | Fehlt |
 |---|---|---|---|
-| Gladiator | 1057, 1058, 1059, 1060, 1003, 1013 | 1012 (ein Schlag mit Faktor) | 1010, 1014, 1015, 1016 |
+| Gladiator | 1057, 1058, 1059, 1060, 1003, 1013, 1012 (Ziel und Gegner im Umkreis der Reichweite, 0,65 der Bewegung), 1014 (Rückstoß mit Halten 3 + 0,35 L), 1015 (A und D 0,5 + 0,2 L), 1016 (Wirkung 18, Schlag je Sekunde) | 1010 (genähert: das Ziel steht still statt am Hals zu hängen, der Wurf ist eine Strecke vom Helden weg) | Schlachtrufe |
 | Kampfmagier | 2, 5, 7, 32 | 24, 27, 28, 30, 31 (Wirkungspaare), 33 (ohne Kette) | 1, 4, 11, 16, 23, 25, 26, 29, 34, 35 |
 | Dunkelelf | 1065 bis 1068 | | 1042 bis 1053 |
 | Waldelfe | 1061 bis 1064 (im Nahbereich) | 37, 42 | 3, 36, 38 bis 41, 1004 bis 1008, Pfeile |

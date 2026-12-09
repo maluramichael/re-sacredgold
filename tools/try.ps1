@@ -43,7 +43,8 @@ function Start-Spot($spot) {
 	} else {
 		Remove-Item env:SACRED_BACKGROUND -ErrorAction SilentlyContinue
 	}
-	$a = @("-class", "1", "-skipintro", "-data", "`"$game`"", "-script", "`"$script`"", "-script-input", "-realtime") + $spot.args
+	$cls = if ($spot.args -contains "-class") { @() } else { @("-class", "1") }  # eine Zeile mit eigenem -class gewinnt
+	$a = $cls + @("-skipintro", "-data", "`"$game`"", "-script", "`"$script`"", "-script-input", "-realtime") + $spot.args
 	$proc = Start-Process -FilePath (Join-Path $bin "sacred.exe") -ArgumentList $a -WorkingDirectory $bin -PassThru
 	if ($Shot) {
 		if (-not $proc.WaitForExit(120000)) { $proc.Kill(); throw "try: nach 120 s abgebrochen" }

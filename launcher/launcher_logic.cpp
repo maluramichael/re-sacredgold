@@ -484,7 +484,9 @@ std::string try_arguments(const TryPreset& p) {
     std::string script =
         "await movie; +700:skip; await game; +1500:key enter; +900:key enter; +900:key enter; +900:key enter";
     if (!p.script.empty()) script += "; " + p.script;
-    std::string a = "-class 1 -skipintro -script \"" + script + "\" -script-input -realtime";
+    // Eine Zeile mit eigenem -class gewinnt (das erste -class der Kommandozeile zählt).
+    std::string a = (p.args.find("-class ") != std::string::npos ? "" : "-class 1 ") +
+                    std::string("-skipintro -script \"" + script + "\" -script-input -realtime");
     if (!p.args.empty()) a += " " + p.args;
     return a;
 }

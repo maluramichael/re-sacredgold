@@ -71,7 +71,7 @@ Rules | Loot | rules_loot
 Rules | Combat arts (data and formulas) | rules_arts
 Rules | Random numbers like the original | rules_random
 Rules | Combat in the game | combat_motions,combat_hero_kills,combat_experience_loot,combat_regeneration
-Rules | Combat arts in the game | combat_arts_tables,combat_arts_flurry,combat_arts_seraphim,combat_arts_classes,combat_arts_bar
+Rules | Combat arts in the game | combat_arts_tables,combat_arts_flurry,combat_arts_seraphim,combat_arts_classes,combat_arts_bar,combat_arts_gladiator
 Rules | Unique items, sets and runes | rules_set_bonuses,rules_unique_drops,rules_rune_reading,hud_item_tooltip_sets
 
 Interface | Fonts | ui_font_textures,ui_fonts_raster

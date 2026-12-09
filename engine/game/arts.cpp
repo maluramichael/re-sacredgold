@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "game/actors.h"
+#include "game/arts_classes.h"
 #include "game/combat.h"
 #include "game/game.h"
 #include "game/hero_character.h"
@@ -86,8 +87,6 @@ Clip art_clip(int id, int c) {
             return {144, 1.0f, false};
         case 1013:
             return {147, 1.0f, false};
-        case 1012:
-            return {146, 1.0f, false};
         case 1067:
             return {pick(210, 212, 211, 211, 216, 211)};
         case 1066:
@@ -131,13 +130,18 @@ Clip art_clip(int id, int c) {
             return {c == 13 || c == 14 ? 248 : pick(219, 221, 222, 220, 220, 220), 1.0f, false};
         case 1092:
             return {pick(210, 212, 213, 211, 216, 211), 1.0f, false};
-        default:
+        default: {
+            ArtMotion m;
+            if (class_motion(id, c, m) && m.style == ArtStyle::Special) return {m.slot, m.rate, m.attack_speed};
             return {};
+        }
     }
 }
 
 // Bewegungsplatz eines Zaubers (0x522030).
 int spell_slot(int id) {
+    ArtMotion m;
+    if (class_motion(id, 0, m) && m.style == ArtStyle::Spell) return m.slot;
     switch (id) {
         case 2:
         case 18:
@@ -175,6 +179,8 @@ int spell_slot(int id) {
 
 // Anteil der Bewegung, der noch aussteht, wenn der Zauber wirkt (0x521D60, Tabelle 0x521F04).
 double spell_share(int id) {
+    ArtMotion m;
+    if (class_motion(id, 0, m) && m.style == ArtStyle::Spell) return m.share;
     switch (id) {
         case 42:
             return 0.9;
@@ -207,6 +213,8 @@ double spell_share(int id) {
 
 // Ton zu Beginn des Wirkens (0x51E110).
 uint16_t cast_sound(int id) {
+    ArtMotion m;
+    if (class_motion(id, 0, m)) return m.cast_sound;
     switch (id) {
         case 2:
             return 2013;
@@ -249,6 +257,8 @@ uint16_t cast_sound(int id) {
 
 // Ton bei der Tat (0x522480); 1003, 1012, 1018 beim Beginn (Rufe der Künste, 0x6828E0, 0x790CE0).
 uint16_t act_sound(int id) {
+    ArtMotion m;
+    if (class_motion(id, 0, m)) return m.act_sound;
     switch (id) {
         case 13:
             return kSoundLightning;
@@ -270,12 +280,13 @@ uint16_t start_sound(int id) {
     switch (id) {
         case 1003:
             return 2098;
-        case 1012:
-            return 2102;
         case 1018:
             return 2065;
-        default:
+        default: {
+            ArtMotion m;
+            if (class_motion(id, 0, m) && m.style == ArtStyle::Special) return m.start_sound;
             return cast_sound(id);
+        }
     }
 }
 
@@ -292,7 +303,6 @@ bool never_knocked(int t) {
 ArtStyle art_style(int id) {
     switch (id) {
         case 1001:
-        case 1012:
         case 1039:
         case 1058:
         case 1062:
@@ -364,13 +374,17 @@ ArtStyle art_style(int id) {
         case 59:
         case 63:
             return ArtStyle::Spell;
-        default:
-            return ArtStyle::None;
+        default: {
+            ArtMotion m;
+            return class_motion(id, 0, m) ? m.style : ArtStyle::None;
+        }
     }
 }
 
 bool art_assumed(int id) {
-    static const int ids[] = {24, 27, 28, 30, 31, 33, 37, 42, 58, 59, 63, 1012};
+    static const int ids[] = {24, 27, 28, 30, 31, 33, 37, 42, 58, 59, 63};
+    ArtMotion m;
+    if (class_motion(id, 0, m) && m.assumed) return true;
     return std::find(std::begin(ids), std::end(ids), id) != std::end(ids);
 }
 
@@ -675,6 +689,7 @@ ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int fl
                                     !straight_line(s_.terrain(), CellPos{h.cell_x(), h.cell_y(), h.floor},
                                                    CellPos{t->cell_x(), t->cell_y(), -1}, nullptr)))
         return ArtOrder::Refused;
+    if (const ArtOrder special = may_make_special(id, t); special != ArtOrder::Started) return special;
 
     c_.cancel();
     c_.hero_.phase = HeroFight::Phase::Idle;
@@ -853,7 +868,7 @@ void HeroArts::spell_damage(int spell, int level, float (&damage)[4]) const {
 
 // Rückstoß (0x4FC9D0, 0x594D12): Chance 100 * 5L / M Prozent, Boss * 0,769, große Typen * 0,833; Weg bei Tritten
 // mal min(1, 5L / M), über 10 rutscht die Kreatur und hält 3 s still.
-void HeroArts::knock(uint32_t id, double distance, double chance_level, bool scaled) {
+void HeroArts::knock(uint32_t id, double distance, double chance_level, bool scaled, double hold) {
     CreatureFight* f = c_.ensure(id);
     Creature* cr = c_.creature(id);
     if (!f || !cr || !alive(id) || never_knocked(cr->type)) return;
@@ -881,7 +896,7 @@ void HeroArts::knock(uint32_t id, double distance, double chance_level, bool sca
     held.slide = distance;
     held.dx = (cr->x - h.x) / d;
     held.dy = (cr->y - h.y) / d;
-    held.hold_until = now_ + kKnockHold;
+    held.hold_until = now_ + (std::max)(hold, kKnockHold);
     f->hit_clip = 0;
 }
 
@@ -1013,6 +1028,7 @@ void HeroArts::cast() {
     float damage[4];
     spell_damage(id, L, damage);
     sound(act_sound(id), action_.px, action_.py, h.floor);
+    if (cast_special()) return;
     auto area = [&](double x, double y, bool follows, double radius, uint32_t color) {
         Area a;
         a.key = uint16_t(id);
@@ -1271,6 +1287,9 @@ void HeroArts::run(double dt, bool world_tick) {
                 cast();
             }
             break;
+        case ArtStyle::Special:
+            run_special(u, end);
+            break;
         case ArtStyle::Shot:
             if (!a.acted && u >= a.points[0]) {
                 a.acted = true;
@@ -1313,6 +1332,7 @@ void HeroArts::tick(double dt, bool world_tick) {
     effects_.erase(std::remove_if(effects_.begin(), effects_.end(), [&](const Effect& e) { return now_ >= e.until; }),
                    effects_.end());
     if (starts || effects_.size() != before) apply_boost();
+    tick_special(dt, world_tick);
 
     const Hero& h = s_.game().hero();
     for (auto it = held_.begin(); it != held_.end();) {
