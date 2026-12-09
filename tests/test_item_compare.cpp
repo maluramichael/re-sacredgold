@@ -31,13 +31,20 @@ ItemValues values(int dmin, int dmax, int attack = 0, int defense = 0) {
     return v;
 }
 
-CompareItem make(int category, const ItemValues& v, uint32_t worth = 0, int kind = 0, uint32_t type = 5000) {
+CompareItem make(int category, const ItemValues& v, uint32_t worth = 0) {
     CompareItem c;
-    c.type = type;
+    c.type = 5000;
     c.category = category;
-    c.weapon_kind = kind;
     c.values = &v;
     c.worth = worth;
+    return c;
+}
+
+// Waffe mit Art und Typ (die Hände unterscheiden danach).
+CompareItem weapon(const ItemValues& v, uint32_t worth, int kind, uint32_t type) {
+    CompareItem c = make(cat::Weapon, v, worth);
+    c.weapon_kind = kind;
+    c.type = type;
     return c;
 }
 
@@ -49,7 +56,7 @@ const StatDelta* find(const std::vector<StatDelta>& s, CompareStat stat, int kin
 
 std::string joined(const std::vector<int>& v) {
     std::string out;
-    for (int i : v) out += (out.empty() ? "" : ",") + std::to_string(i);
+    for (const int i : v) out += (out.empty() ? "" : ",") + std::to_string(i);
     return out;
 }
 
@@ -122,8 +129,8 @@ SACRED_TEST(item_compare_rounding_and_kinds) {
 
 SACRED_TEST(item_compare_ring_slots) {
     const ItemValues v = values(1, 2);
-    const CompareItem ring = make(cat::Ring, v, 10, 0, 4864);
-    const CompareItem strong = make(cat::Ring, v, 100, 0, 4867), weak = make(cat::Ring, v, 50, 0, 4864);
+    const CompareItem ring = make(cat::Ring, v, 10);
+    const CompareItem strong = make(cat::Ring, v, 100), weak = make(cat::Ring, v, 50);
     WornItems worn{};
     SlotChoice c = compare_slot(kSeraphim, ring, worn);
     check(c.slot == kRing1 && c.free && c.replaced.empty(), "zwei Ringe frei: der erste Platz, frei");
@@ -164,8 +171,8 @@ SACRED_TEST(item_compare_hand_slots) {
                              return s;
                          }(),
                      axe = values(60, 90);
-    const CompareItem one = make(cat::Weapon, blade, 40, 1, 1719), two = make(cat::Weapon, axe, 90, 2, 1725),
-                      guard = make(cat::Shield, shield, 30, 0, 1200);
+    const CompareItem one = weapon(blade, 40, 1, 1719), two = weapon(axe, 90, 2, 1725),
+                      guard = make(cat::Shield, shield, 30);
     // Rechts eine einhändige Waffe, links ein Schild.
     WornItems worn{};
     worn[kRightHand] = &one, worn[kLeftHand] = &guard;
@@ -195,9 +202,10 @@ SACRED_TEST(item_compare_hand_slots) {
 }
 
 SACRED_TEST(item_compare_original_mode) {
-    check(compare_tooltip_active(true, false), "Einstellung an, nicht Original: gilt");
-    check(!compare_tooltip_active(true, true), "Original-Modus: nie, auch bei gesetzter Einstellung");
-    check(!compare_tooltip_active(false, false) && !compare_tooltip_active(false, true), "Einstellung aus: nie");
+    const bool yes = true, no = false;
+    check(compare_tooltip_active(yes, no), "Einstellung an, nicht Original: gilt");
+    check(!compare_tooltip_active(yes, yes), "Original-Modus: nie, auch bei gesetzter Einstellung");
+    check(!compare_tooltip_active(no, no) && !compare_tooltip_active(no, yes), "Einstellung aus: nie");
 }
 
 SACRED_TEST(item_compare_setting) {
@@ -208,7 +216,7 @@ SACRED_TEST(item_compare_setting) {
     off.compare_tooltip = false;
     check(!(off == d) && !parse_settings(format_settings(off)).compare_tooltip,
           "aus übersteht die Datei, operator== kennt es");
-    check(parse_settings("compare_tooltip = 0\n", d).compare_tooltip == false &&
+    check(!parse_settings("compare_tooltip = 0\n", d).compare_tooltip &&
               parse_settings("compare_tooltip = 1\n", off).compare_tooltip,
           "0 und 1 lesen");
     check(!parse_settings("compare_tooltip = 7\n", off).compare_tooltip &&
@@ -263,7 +271,7 @@ namespace {
 const GameData& data(const std::string& game_dir) {
     static std::unique_ptr<GameData> g;
     if (!g) {
-        Vfs vfs(game_dir, "");
+        const Vfs vfs(game_dir, "");
         g = std::make_unique<GameData>(GameData::load(vfs));
     }
     return *g;
@@ -294,7 +302,7 @@ SACRED_TEST_DATA(item_compare_tooltip) {
     const std::string dmg = g.texts.text_by_number(1176) + ": ";
     // Aus: nichts, und der Tooltip bleibt der des Originals.
     check(hud::compare_lines(g, strong, hero, off).empty(), "Vergleich aus: keine Zeilen");
-    check(hud::item_tooltip_compared(g, strong, hero, off).size() == hud::item_tooltip(g, strong, hero).size(),
+    check(hud::item_tooltip_compared(strong, hero, off).size() == hud::item_tooltip(g, strong, hero).size(),
           "Vergleich aus: Tooltip unverändert");
     // An: stärkere Waffe grün, schwächere rot, Überschrift mit dem Namen des Getragenen.
     const std::vector<hud::TipLine> better = hud::compare_lines(g, strong, hero, on);
@@ -306,7 +314,7 @@ SACRED_TEST_DATA(item_compare_tooltip) {
     check(hud::compare_lines(g, strong, hero, de)[0].text.compare(0, 15, "Verglichen mit:") == 0,
           "Überschrift deutsch");
     // Der Tooltip mit Vergleich hängt die Zeilen an.
-    check(hud::item_tooltip_compared(g, strong, hero, on).size() ==
+    check(hud::item_tooltip_compared(strong, hero, on).size() ==
               hud::item_tooltip(g, strong, hero).size() + better.size(),
           "Tooltip plus Vergleich");
     // Getragen, falsche Klasse, ohne Platz (Trank): nichts.

@@ -9,8 +9,8 @@ namespace sacred::hud {
 namespace {
 
 constexpr uint32_t kBetter = 0xff30ff30u, kWorse = 0xffff4040u, kEqual = 0xffafafafu;
-const char* const kResistKey[4] = {"INVENTAR_RES_PHYSICAL", "INVENTAR_RES_FIRE", "INVENTAR_RES_MAGIC",
-                                   "INVENTAR_RES_POISON"};
+constexpr const char* kResistKey[4] = {"INVENTAR_RES_PHYSICAL", "INVENTAR_RES_FIRE", "INVENTAR_RES_MAGIC",
+                                       "INVENTAR_RES_POISON"};
 
 rules::CompareItem compare_item(const rules::Balance& b, const game::InventoryItem& it) {
     rules::CompareItem c;
@@ -60,7 +60,7 @@ std::string heading(const GameData& gd, const game::HeroCharacter& hero, const s
     std::string out = lang == TipLanguage::German ? "Verglichen mit: " : "Compared with: ";
     const game::HeroInventory& inv = hero.inventory();
     bool first = true;
-    for (int s : slots) {
+    for (const int s : slots) {
         const game::InventoryItem* w = inv.item(inv.equipped(s));
         if (!w) continue;
         out += (first ? "" : ", ") + item_name(gd, *w);
@@ -103,11 +103,10 @@ std::vector<TipLine> compare_lines(const GameData& gd, const game::InventoryItem
     return out;
 }
 
-std::vector<TipLine> item_tooltip_compared(const GameData& gd, const game::InventoryItem& it,
-                                           const game::HeroCharacter& hero, const TipCompare& mode,
-                                           const uint32_t* price) {
-    std::vector<TipLine> out = item_tooltip(gd, it, hero, price);
-    const std::vector<TipLine> extra = compare_lines(gd, it, hero, mode);
+std::vector<TipLine> item_tooltip_compared(const game::InventoryItem& it, const game::HeroCharacter& hero,
+                                           const TipCompare& mode, const uint32_t* price) {
+    std::vector<TipLine> out = item_tooltip(hero.data(), it, hero, price);
+    const std::vector<TipLine> extra = compare_lines(hero.data(), it, hero, mode);
     out.insert(out.end(), extra.begin(), extra.end());
     return out;
 }

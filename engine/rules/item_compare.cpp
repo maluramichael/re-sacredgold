@@ -37,13 +37,21 @@ Side sum_side(const std::vector<const CompareItem*>& items, const std::array<flo
     return s;
 }
 
-StatDelta delta(CompareStat stat, int kind, int mine_min, int mine_max, int worn_min, int worn_max) {
+// Spanne eines Werts (bei Werten ohne Spanne lo = hi).
+struct Span {
+    int lo = 0, hi = 0;
+};
+Span one(int v) {
+    return {v, v};
+}
+
+StatDelta delta(CompareStat stat, int kind, Span mine, Span worn) {
     StatDelta d;
     d.stat = stat;
     d.kind = kind;
-    d.mine_min = mine_min, d.mine_max = mine_max;
-    d.worn_min = worn_min, d.worn_max = worn_max;
-    const int exact = (mine_min + mine_max) - (worn_min + worn_max);  // doppelter Unterschied der Mitten
+    d.mine_min = mine.lo, d.mine_max = mine.hi;
+    d.worn_min = worn.lo, d.worn_max = worn.hi;
+    const int exact = (mine.lo + mine.hi) - (worn.lo + worn.hi);  // doppelter Unterschied der Mitten
     d.verdict = exact > 0 ? Verdict::Better : exact < 0 ? Verdict::Worse : Verdict::Equal;
     d.diff = exact > 0 ? (exact + 1) / 2 : -((-exact + 1) / 2);
     return d;
@@ -68,7 +76,7 @@ std::vector<int> vacated(int slot, const CompareItem& item, const WornItems& wor
 
 uint32_t worth_of(const std::vector<int>& slots, const WornItems& worn) {
     uint32_t sum = 0;
-    for (int s : slots) sum += worn[size_t(s)]->worth;
+    for (const int s : slots) sum += worn[size_t(s)]->worth;
     return sum;
 }
 
@@ -81,7 +89,7 @@ SlotChoice compare_slot(int hero_class, const CompareItem& item, const WornItems
         if (s == kHorse || !class_has_slot(hero_class, s) ||
             !slot_accepts(s, item.category, item.type, item.weapon_kind))
             continue;
-        std::vector<int> gone = vacated(s, item, worn);
+        const std::vector<int> gone = vacated(s, item, worn);
         if (gone.empty()) {  // frei: der erste freie Platz gilt (wie HeroInventory::slot_for)
             SlotChoice c;
             c.slot = s, c.free = true;
@@ -101,14 +109,14 @@ std::vector<StatDelta> compare_values(const CompareItem& item, const std::vector
                                       const std::array<float, 4>& damage_factor) {
     const Side a = sum_side({&item}, damage_factor), b = sum_side(worn, damage_factor);
     std::vector<StatDelta> out;
-    add_if_any(out, delta(CompareStat::Damage, 0, a.damage_min, a.damage_max, b.damage_min, b.damage_max));
-    add_if_any(out, delta(CompareStat::Protection, 0, a.protection, a.protection, b.protection, b.protection));
-    add_if_any(out, delta(CompareStat::Attack, 0, a.attack, a.attack, b.attack, b.attack));
-    add_if_any(out, delta(CompareStat::Defense, 0, a.defense, a.defense, b.defense, b.defense));
+    add_if_any(out, delta(CompareStat::Damage, 0, {a.damage_min, a.damage_max}, {b.damage_min, b.damage_max}));
+    add_if_any(out, delta(CompareStat::Protection, 0, one(a.protection), one(b.protection)));
+    add_if_any(out, delta(CompareStat::Attack, 0, one(a.attack), one(b.attack)));
+    add_if_any(out, delta(CompareStat::Defense, 0, one(a.defense), one(b.defense)));
     for (int k = 1; k < 4; ++k)  // die physische Art steckt im Schaden
-        add_if_any(out, delta(CompareStat::DamageKind, k, a.kind_min[k], a.kind_max[k], b.kind_min[k], b.kind_max[k]));
-    for (int k = 0; k < 4; ++k)
-        add_if_any(out, delta(CompareStat::Resist, k, a.resist[k], a.resist[k], b.resist[k], b.resist[k]));
+        add_if_any(out,
+                   delta(CompareStat::DamageKind, k, {a.kind_min[k], a.kind_max[k]}, {b.kind_min[k], b.kind_max[k]}));
+    for (int k = 0; k < 4; ++k) add_if_any(out, delta(CompareStat::Resist, k, one(a.resist[k]), one(b.resist[k])));
     return out;
 }
 
@@ -120,7 +128,7 @@ Comparison compare_to_worn(int hero_class, const CompareItem& item, const WornIt
     if (c.choice.slot < 0 || c.choice.free) return c;
     std::vector<const CompareItem*> set;
     set.reserve(c.choice.replaced.size());
-    for (int s : c.choice.replaced) set.push_back(worn[size_t(s)]);
+    for (const int s : c.choice.replaced) set.push_back(worn[size_t(s)]);
     c.stats = compare_values(item, set, damage_factor);
     c.valid = true;
     return c;

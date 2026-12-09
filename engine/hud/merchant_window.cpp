@@ -255,7 +255,7 @@ void MerchantWindow::draw_overlay(Ui& ui, game::HeroCharacter& hero, const rules
     if (!g) return;
     const game::InventoryItem it = game::shop_inventory_item(hero.data(), *s);
     const uint32_t price = game::trade_buy_price(hero, it);
-    draw_tip_box(ui, *images_, item_tooltip_compared(hero.data(), it, hero, compare_, &price),
+    draw_tip_box(ui, *images_, item_tooltip_compared(it, hero, compare_, &price),
                  kCell * float(g->x + g->size.width) + 16, kShopGridY + kCell * float(g->y) + 16, kShopA, false);
 }
 

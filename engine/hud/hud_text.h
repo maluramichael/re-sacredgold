@@ -57,9 +57,8 @@ struct TipCompare {
 std::vector<TipLine> compare_lines(const GameData& gd, const game::InventoryItem& it, const game::HeroCharacter& hero,
                                    const TipCompare& mode);
 // Der Tooltip des Gegenstands (item_tooltip) mit den Zeilen des Vergleichs darunter.
-std::vector<TipLine> item_tooltip_compared(const GameData& gd, const game::InventoryItem& it,
-                                           const game::HeroCharacter& hero, const TipCompare& mode,
-                                           const uint32_t* price = nullptr);
+std::vector<TipLine> item_tooltip_compared(const game::InventoryItem& it, const game::HeroCharacter& hero,
+                                           const TipCompare& mode, const uint32_t* price = nullptr);
 
 // Werte des Statistikfensters (OpenSacred docs/re/character.md "The window"), alle aus engine/rules.
 struct StatsView {
