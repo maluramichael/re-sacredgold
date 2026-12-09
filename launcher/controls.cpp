@@ -133,6 +133,7 @@ const std::vector<IniControl>& ini_controls() {
         INI("pickup_anim", Check, IDC_PICKUP_ANIM),
         INI("auto_track", Check, IDC_AUTO_TRACK),
         INI("waypoint_map", Check, IDC_WAYPOINT_MAP),
+        INI("compare_tooltip", Check, IDC_COMPARE_TOOLTIP),
         // Taste des internen Menüs im Spiel
         choices(INI("menu_key", Choice, IDC_MENU_KEY), menu_key_choices()),
     };

@@ -99,6 +99,10 @@ BEGIN
     LTEXT           "0 to 254", -1, 310, 124, 60, 10
     AUTOCHECKBOX    "Smoothing filter (FSAA)", IDC_FSAA, 12, 144, 190, 12
     LTEXT           "Saved like the in-game options; the engine does not act on these yet.", -1, 12, 164, 396, 10
+
+    GROUPBOX        "Tooltips", -1, 4, 194, 412, 44
+    AUTOCHECKBOX    "Item tooltips compare with the worn item", IDC_COMPARE_TOOLTIP, 12, 208, 300, 12
+    LTEXT           "An extra of the engine: shows the differences to what you wear in the same slot. Off in original mode.", -1, 12, 224, 396, 10
 END
 
 IDD_PAGE_CONTROLS DIALOGEX 0, 0, 420, 240

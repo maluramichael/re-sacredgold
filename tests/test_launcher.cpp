@@ -501,6 +501,7 @@ SACRED_TEST(launcher_window_roundtrip) {
     other.autosave_minutes = 17;
     other.autosave_slots = 6;
     other.autosave_wait_combat = false;
+    other.compare_tooltip = false;  // Vorgabe 1
     other.opt.detail_level = 0;
     other.opt.map_alpha = 5;
     other.opt.sfx_volume = 7;
