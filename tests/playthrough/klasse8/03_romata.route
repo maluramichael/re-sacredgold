@@ -1,0 +1,12 @@
+# Zwerg: Weston gibt Quest 2, Kommandant Romata (res:17085) beginnt mit seinem Dialog dlg_HQDWARF_Romata03 Quest 3
+# (2.300 Gold, Kompass auf Treville) wie die anderen Klassen.
+step S11
+limit 1500
+protect on
+march res:17085 3
+shot 08-romata
+talk res:17085
+shot 09-romata-dialog
+close
+expect quest 3 open
+protect off

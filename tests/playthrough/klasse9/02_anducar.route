@@ -1,0 +1,18 @@
+# Dämonin: Start (Quest 1, Skriptbaum TYPE_NPC_DAEMONIN, HQ_3_1_*_DEM_*): Anducar (res:Anducar01) verbannt sie
+# (HQANIM_01, nach einer Sekunde setzt HQANIM_02 sie um und stellt Mirrordem, res:Daemonin01, hin); dessen Dialog
+# (trigger02) beendet Quest 1 und beginnt Quest 2.
+step S6
+limit 600
+wait 2
+shot 05-traum
+close                  # "The Dream", ihr erster Knopf
+shot 06-start
+talk res:Anducar01     # Anducar
+shot 07-anducar
+close                  # HQANIM_01: nach kurzer Zeit steht sie am neuen Ort
+wait 3
+talk res:Daemonin01    # Mirrordem
+shot 08-mirrordem
+close                  # trigger02: Quest 1 endet, Quest 2 beginnt
+expect quest 1 done
+expect quest 2 open

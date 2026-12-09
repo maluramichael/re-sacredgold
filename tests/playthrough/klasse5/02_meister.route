@@ -1,0 +1,11 @@
+# Waldelfe: Start (Quest 1, Skriptbaum TYPE_NPC_ELVE, HQ_3_3_*): der Meister (res:17442) spricht ihn an.
+step S6
+limit 600
+wait 2
+shot 05-traum
+close                  # "The Dream", sein erster Knopf
+shot 06-start
+talk res:17442         # der Meister
+shot 07-meister
+close
+expect quest 1 done

@@ -1,0 +1,12 @@
+# Dämonin: Quest 2 führt zu Kommandant Romata (res:17085); sein Dialog dlg_HQRomata03 beginnt Quest 3 (2.300 Gold,
+# Kompass auf Treville) wie bei den anderen Klassen.
+step S11
+limit 1500
+protect on
+march res:17085 3
+shot 09-romata
+talk res:17085
+shot 10-romata-dialog
+close
+expect quest 3 open
+protect off

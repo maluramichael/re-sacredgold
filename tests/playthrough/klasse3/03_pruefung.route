@@ -1,0 +1,15 @@
+# Kampfmagier: Quest 10, die Prüfung. Die Auslösefläche prüfung_beginnen (3280..3310,2496) schließt das Gitter und
+# stellt das Prüfungsmonster hin (res:17310, tot10 beendet die Aufgabe); der Meister (res:17309) schickt ihn danach
+# mit exit10 zu Quest 12 (Romata, res:17085).
+step S6
+limit 900
+protect on
+march 3289 2494 1
+shot 08-pruefung
+hunt 3289 2491 12
+shot 09-nach-der-pruefung
+talk res:17309
+close
+expect quest 10 done
+expect quest 12 open
+protect off

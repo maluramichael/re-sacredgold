@@ -1,0 +1,13 @@
+# Vampirin: Quest 10 führt zu Kommandant Romata (res:17085); sein Dialog auftrag30 beginnt Quest 30 (2.300 Gold,
+# Kompass auf Treville) wie bei den anderen Klassen.
+step S11
+limit 1500
+protect on
+march res:17085 3
+shot 08-romata
+talk res:17085
+shot 09-romata-dialog
+close
+expect quest 10 done
+expect quest 30 open
+protect off

@@ -1,0 +1,13 @@
+# Kampfmagier: Quest 12 führt zu Kommandant Romata (res:17085); sein Dialog ziel12 beendet sie (exit12), sein Dialog
+# auftrag22 beginnt Quest 20 (2.300 Gold, Kompass auf Treville) wie bei den anderen Klassen.
+step S11
+limit 1500
+protect on
+march res:17085 3
+shot 10-romata
+talk res:17085
+shot 11-romata-dialog
+close
+expect quest 12 done
+expect quest 20 open
+protect off
