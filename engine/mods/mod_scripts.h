@@ -7,7 +7,8 @@
 // Ereignisse (Mods melden sich mit engine.register_handler(name, fn) an):
 //   on_game_start()    Die Sitzung beginnt (neues Spiel oder geladener Spielstand, Welt ist da).
 //   on_frame(dt)       Jedes Spielbild, solange das Spiel läuft (nicht im Menü, nicht bei angehaltenem Spiel); dt in
-//                      Sekunden Bildzeit.
+//                      Sekunden Bildzeit wie bei der Spiellogik (flow::frame_dt: gemessen, höchstens 0,1 s, im
+//                      Testskript fest 1/60 s). Die Folge der Aufrufe hängt also von der Bildrate ab.
 // Mods laufen in umgekehrter Ladereihenfolge (der unterste zuerst, der oberste zuletzt), damit der Mod, der bei Daten
 // gewinnt, auch bei den Ereignissen das letzte Wort hat.
 //

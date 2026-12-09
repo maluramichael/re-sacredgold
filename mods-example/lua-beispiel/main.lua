@@ -1,7 +1,7 @@
 -- Beispiel für einen Lua-Mod (docs/module-mods.md, "Lua-API"). Er ändert nichts am Spiel, er zeigt nur den Weg:
 -- Ereignisse anmelden, den Zufall der Engine nutzen, ins Log schreiben (sacred.log, Zeilen "Mod <Name>: ...").
--- Es gibt kein io, os, debug, require und kein math.random: Mods sind abgeschottet und laufen bei gleichem Spielstart
--- immer gleich ab.
+-- Es gibt kein io, os, debug, require und kein math.random: Mods sind abgeschottet, ihr Zufall kommt aus der Engine.
+-- dt ist die Bildzeit der Spiellogik (gemessen), dieser Mod hängt beim Zählen also von der Bildrate ab.
 
 local frames = 0
 local seconds = 0

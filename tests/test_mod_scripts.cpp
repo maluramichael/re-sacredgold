@@ -64,6 +64,15 @@ void make_mod(const std::string& mods, const std::string& folder, const std::str
     if (!script_text.empty()) write_text(path_join(mods, folder + "\\main.lua"), script_text);
 }
 
+// Als erste Variable eines Falls: prüft nach dem Zerstören aller ModScripts des Falls, dass keine Lua-Maschine
+// Speicher behalten hat.
+struct Released {
+    Released() { check(re::LuaHost::total_memory_in_use() == 0, "vor dem Fall ist kein Lua-Speicher belegt"); }
+    ~Released() { check(re::LuaHost::total_memory_in_use() == 0, "alle Lua-Maschinen des Falls sind freigegeben"); }
+    Released(const Released&) = delete;
+    Released& operator=(const Released&) = delete;
+};
+
 bool contains_line(const std::vector<std::string>& lines, const std::string& part) {
     return std::any_of(lines.begin(), lines.end(),
                        [&part](const std::string& l) { return l.find(part) != std::string::npos; });
@@ -73,6 +82,7 @@ bool contains_line(const std::vector<std::string>& lines, const std::string& par
 
 // Der Lua-Beispiel-Mod aus mods-example/: lädt, antwortet auf beide Ereignisse, ist bei gleicher Saat reproduzierbar.
 SACRED_TEST(lua_mod_example) {
+    Released released;
     const std::string mods = path_join(repo_dir(), "mods-example");
     const auto set = ModSet::load("", mods);
     size_t lua_index = set->mods().size();
@@ -102,6 +112,7 @@ SACRED_TEST(lua_mod_example) {
 }
 
 SACRED_TEST(lua_mod_scripts_rules) {
+    Released released;
     const std::string base = temp_dir("sacred_lua_mods");
     remove_tree(base);
     CreateDirectoryA(base.c_str(), nullptr);
@@ -164,6 +175,7 @@ SACRED_TEST(lua_mod_scripts_rules) {
 
 // Launcher: die Liste kennt script und api, markiert zu neue api als nicht ladbar und nennt Probleme.
 SACRED_TEST(lua_mod_launcher_list) {
+    Released released;
     const std::string base = temp_dir("sacred_lua_launcher");
     remove_tree(base);
     CreateDirectoryA(base.c_str(), nullptr);

@@ -88,6 +88,16 @@ local env = {}
 local h = load("x = 5", "=y", "t", env)
 h()
 engine.log("env", env.x, x)
+-- Finalizer laufen ohne Befehlszähler: __gc ist gesperrt (kein Aufruf hier darf hängen).
+local ok1, err1 = pcall(setmetatable, {}, {__gc = function() while true do end end})
+local ok2 = pcall(setmetatable, {}, {__gc = true})
+local flag
+local mt = {}
+setmetatable({}, mt)
+mt.__gc = function() flag = true end
+collectgarbage() collectgarbage()
+local t = setmetatable({}, {__index = function() return 5 end})
+engine.log("gc", ok1, ok2, err1 ~= nil and err1:find("__gc") ~= nil, flag, t.x)
 engine.log("done")
 )");
     check(ok, "Skript der Sandbox läuft");
@@ -95,6 +105,8 @@ engine.log("done")
     checkd(p.has("binary\ttrue\ttrue"), "load lehnt Bytecode ab", p.all());
     checkd(p.has("textmode\t2"), "load mit Modus b lädt trotzdem nur Text", p.all());
     checkd(p.has("env\t5\tnil"), "load mit eigener Umgebung geht weiter", p.all());
+    checkd(p.has("gc\tfalse\tfalse\ttrue\tnil\t5"),
+           "__gc ist gesperrt (nachträglich ergänzt bleibt es ohne Wirkung), setmetatable sonst wie gewohnt", p.all());
     check(p.has("done"), "Skript lief bis zum Ende");
     check(host.usable() && p.reports.empty(), "keine Meldung");
 }

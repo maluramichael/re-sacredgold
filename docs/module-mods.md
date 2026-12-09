@@ -113,6 +113,7 @@ mod.ini (script, api) --> ModSet/ModInfo --> ModScripts::load --> je Mod ein re:
 | `string.dump` | aus `string` entfernt | `lua_sandbox` |
 | `math.random`, `math.randomseed` | entfernt, Ersatz `engine.random` mit dem Zufall der Engine | `lua_sandbox`, `lua_deterministic` |
 | Bytecode | `load` ist durch eine Hülle ersetzt, die den Modus immer auf `"t"` stellt (auch bei `mode = "b"`) | `lua_sandbox` |
+| `__gc` (Finalizer) | `setmetatable` ist durch eine Hülle ersetzt, die eine Metatabelle mit `__gc` ablehnt. Lua ruft Finalizer mit abgeschaltetem Haken auf (`lgc.c`, `GCTM`: `allowhook = 0`), der Befehlszähler griffe dort nicht, und `lua_close` führt am Sitzungsende alle offenen Finalizer aus: eine Endlosschleife darin hielte das Spiel an. Ein erst später ergänztes `__gc` bleibt wirkungslos, weil Lua einen Wert nur im Augenblick von `setmetatable` für die Finalisierung vormerkt (Mods können keine Userdata anlegen). `__close` ist harmlos (läuft als gewöhnlicher Aufruf, mit Zähler) | `lua_sandbox` |
 
 Je Aufruf (`load_script`, `emit`) gelten zwei Grenzen:
 
@@ -124,6 +125,10 @@ Je Aufruf (`load_script`, `emit`) gelten zwei Grenzen:
 
 ### Wiederholbarkeit
 
+Zugesagt ist: gleiche Folge von Aufrufen mit gleichen Argumenten ergibt dasselbe Verhalten der Lua-Maschine. Nicht zugesagt ist, dass das Spiel dieselbe Folge liefert.
+
+- **`dt` ist gemessen.** `on_frame(dt)` bekommt die Bildzeit aus `flow::frame_dt` (`engine/flow/flow.h`): gemessen, höchstens 0,1 s, nur im Testskript und im Zeitraffer fest 1/60 s. Die Spiellogik läuft mit demselben `dt`; ein Mod, der `dt` aufsummiert oder die Aufrufe zählt (das Beispiel tut beides), hängt wie sie von der Bildrate ab. Ein fester Logikschritt für Mods gibt es noch nicht (offen); bis dahin sind Läufe nur mit festem Schritt wiederholbar.
+- Der Zustand eines Mods lebt eine Sitzung (`leave_game` gibt die Maschine frei, es wird nichts gespeichert); nach dem Laden eines Spielstands beginnt der Mod von vorn, mit der Zufallsfolge aus dem Startwert dieses Spielstands.
 - `engine.random` holt je Aufruf eine 32-Bit-Zahl vom Spiel (hier aus drei 15-Bit-Würfen von `rules::Random`); gleicher Startwert und gleiche Mods ergeben dieselben Zahlen.
 - Saat der Zeichenketten-Hashes und Pivot von `table.sort` sind fest. Ohne das änderte sich die Reihenfolge von `pairs()` über Zeichenketten und das Ergebnis von `table.sort` bei Gleichstand von Lauf zu Lauf (Lua mischt `time()` und Adressen ein). `lua_deterministic` vergleicht zwei Maschinen (pairs, sort, random, Speicherstand) und zeigt, dass eine andere Saat nur den Zufall ändert.
 - **Offen:** `pairs()` über Tabellen oder Funktionen als Schlüssel und `tostring(tabelle)` hängen von Adressen ab (ASLR). Dazu kommen Gleitkommaunterschiede zwischen x86 und x64 (`math.sin` u. a.), falls Aufzeichnungen zwischen den Builds getauscht werden. Die Doku für Modder nennt beides.
@@ -132,7 +137,7 @@ Je Aufruf (`load_script`, `emit`) gelten zwei Grenzen:
 
 | Fall | Prüft |
 |---|---|
-| `lua_sandbox` | jede gesperrte Funktion fehlt, die erlaubten sind da, `load` lehnt Bytecode ab und lädt Text auch bei Modus `b`, `load` mit Umgebung |
+| `lua_sandbox` | jede gesperrte Funktion fehlt, die erlaubten sind da, `load` lehnt Bytecode ab und lädt Text auch bei Modus `b`, `load` mit Umgebung, `__gc` ist gesperrt (ein später ergänztes bleibt ohne Wirkung), `setmetatable` sonst wie gewohnt |
 | `lua_events` | Anmeldung, Argumente (Ganzzahl, Kommazahl, Zeichenkette mit NUL, Wahrheitswert, nil) und Ergebnis, Reihenfolge, Ereignis ohne Handler, bekannte Ereignisse, Obergrenze der Handler, ungültige Anmeldungen |
 | `lua_instruction_limit` | sieben feindliche Schleifen (auch mit `pcall`, Coroutinen, Endaufruf, Rekursion) enden mit Meldung und gestopptem Mod, andere Maschinen und die Prüfung laufen weiter; 100 Aufrufe unter der Grenze; Grenze je Aufruf; Handler über der Grenze; Grenze 0 |
 | `lua_memory_limit` | sechs Fälle (`string.rep`, Tabelle, Verdopplung, endlose Tabellen, mit `pcall` gefangen), Spitze bleibt unter der Grenze, 1 KB Speicher stürzt nicht ab |

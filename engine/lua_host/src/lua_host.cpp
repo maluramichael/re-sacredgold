@@ -386,6 +386,24 @@ int sandbox_load(lua_State* L) {
     return lua_gettop(L) - top;
 }
 
+// setmetatable ohne __gc: Lua ruft Finalizer mit abgeschaltetem Haken auf (lgc.c, GCTM setzt allowhook = 0), der
+// Befehlszähler griffe dort nicht, und lua_close (beim Ende der Sitzung) führt alle offenen Finalizer aus. Ein Mod mit
+// `__gc = function() while true do end end` hielte das Spiel an. Lua merkt einen Wert nur im Augenblick von
+// setmetatable für die Finalisierung vor; ohne __gc in diesem Augenblick bleibt ein später ergänztes __gc wirkungslos.
+int sandbox_setmetatable(lua_State* L) {
+    const int top = lua_gettop(L);
+    if (lua_istable(L, 2)) {
+        lua_pushliteral(L, "__gc");
+        lua_rawget(L, 2);
+        if (!lua_isnil(L, -1)) return luaL_error(L, "__gc metamethods are not allowed");
+        lua_pop(L, 1);
+    }
+    lua_pushvalue(L, lua_upvalueindex(1));  // das ursprüngliche setmetatable
+    for (int i = 1; i <= top; ++i) lua_pushvalue(L, i);
+    lua_call(L, top, LUA_MULTRET);
+    return lua_gettop(L) - top;
+}
+
 // ---------- Aufbau und Aufrufe (laufen unter lua_pcall) ----------
 
 void clear_field(lua_State* L, const char* table, const char* field) {
@@ -420,6 +438,9 @@ int setup_cfn(lua_State* L) {
     lua_getglobal(L, "load");
     lua_pushcclosure(L, sandbox_load, 1);
     lua_setglobal(L, "load");
+    lua_getglobal(L, "setmetatable");
+    lua_pushcclosure(L, sandbox_setmetatable, 1);
+    lua_setglobal(L, "setmetatable");
     lua_pushcfunction(L, l_log);
     lua_setglobal(L, "print");
 
