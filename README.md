@@ -16,7 +16,7 @@ A from-scratch engine for Sacred Gold, the action RPG by Ascaron (2004/2005, Sac
 <!-- status:start -->
 **Features: 100 of 100 (100 %). Script records with an effect: 2,203,278 of 2,203,278 (100 %). Script command types: 113 of 113.** Data 15/15, Graphics 20/20, Controls 3/3, Game 17/17, Rules 11/11, Interface 13/13, Sound 4/4, Movies 2/2, Extras 7/7, Multiplayer 8/8. As of 2026-12-09 19:45, details in [docs/progress.md](docs/progress.md).
 
-The autopilot plays the main quest from program start to the rebel camp below the capital (quest 59 begins) in one run, with player input only and 129 invulnerability helps counted along the way ([how](docs/durchspielen.md)).
+The autopilot gets to step S10 of the plan (docs/plan.md, S0 to S10) in one run from program start, with player input only ([how](docs/durchspielen.md)).
 
 ![Progress](docs/progress.svg)
 <!-- status:end -->

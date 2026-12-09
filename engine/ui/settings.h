@@ -51,7 +51,7 @@
 //   loot_min_value = 0                Gegenstände unter diesem Goldwert sind ungewollt (0: keine Regel)
 //   loot_key     = X                  gehaltene Taste zeigt alle Namen ungefiltert: ein Buchstabe, der keine Spieltaste
 //                                     ist (nicht C, F, H, I, L, M), Ctrl oder Alt (ui/key_names.h loot_key_allowed)
-//   achievements = 1|0                Erfolge der Engine (game/achievements.h, Vorgabe 1): Zähler, Toast und Liste;
+//   achievements = 1|0                Erfolge der Engine (game/achievements.h, Vorgabe 1), mit Zähler, Toast und Liste.
 //                                     nie im Original-Modus. Stand je Held im Spielstand, kontoweit in
 //                                     achievements.json neben dieser Datei; Definitionen aus achievements.ini
 //                                     (Spielordner und Mods)
