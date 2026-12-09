@@ -120,7 +120,11 @@ Neue Testfälle, die etwas aus `.local/game` lesen, mit `SACRED_TEST_DATA` anleg
 
 ## Fortschritt
 
-`tools/progress.py` misst nach jedem vollen Testlauf, welche der Spielfunktionen aus `progress/features.txt` einen bestandenen Test haben, und den Anteil der Skript-Datensätze mit Wirkung (Testfall `progress_script_host`). Verlauf in `progress/verlauf.csv`, Kurve `docs/progress.svg`, Übersicht `docs/progress.md`, Statusblock im README. Nach einem vollen Testlauf `uv run --no-project python -I tools/progress.py`, dann committen.
+`tools/progress.py` (Vorlage des Playbooks, Handbuch 16) misst, welche der Spielfunktionen aus `progress/features.txt` einen bestandenen Test haben, und den Anteil der Skript-Datensätze mit Wirkung (Testfall `progress_script_host`); `script_types` und `autopilot_step` zeigt eine kleine Erweiterung im Skript (`sacred_extra`). Die Ausgaben (Kurve `docs/progress.svg`, Übersicht `docs/progress.md`, Statusblock im README direkt unter der Einleitung) entstehen nur aus eingecheckten Dateien: `progress/features.txt`, `progress/results.json` (bestandene Fälle und Fortschrittszahlen des letzten vollen Laufs) und `progress/verlauf.csv`. Also keine Uhr, kein Testlauf beim Schreiben, gleiche Eingaben ergeben dieselben Bytes, auch mit CRLF-Checkout.
+
+- `uv run --no-project python -I tools/progress.py --record`: letzten vollen Lauf (`.local/bin/test-results.json`, ohne übersprungene Fälle) übernehmen, Verlaufszeile anhängen, Ausgaben schreiben. `--run` startet vorher `sacred_test.exe` im Hintergrundmodus, braucht aber `.local/game` im eigenen Baum; aus einem Worktree den Test selbst mit den Spieldaten des Hauptarbeitsbaums starten und danach `--record`.
+- `python -I tools/progress.py --check`: schreibt nichts, Exit 1, wenn Ausgaben veraltet sind. Läuft im Pre-Push-Hook (der `--record` und das Neuschreiben vorher macht und den Push bei Änderungen anhält) und in der CI (Schritt vor dem Bau, ohne uv).
+- Die Spalten `extra` und `extra_gesamt` in `verlauf.csv` sind die Skript-Datensätze (früher `skript`).
 
 ## Parallele Arbeit
 
