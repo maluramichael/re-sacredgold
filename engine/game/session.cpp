@@ -14,7 +14,9 @@
 namespace sacred::game {
 
 GameSession::GameSession(const Vfs& vfs, const SessionConfig& cfg)
-    : vfs_(vfs), cfg_(cfg), store_(vfs), terrain_(store_) {}
+    : vfs_(vfs), cfg_(cfg), store_(vfs), terrain_(store_) {
+    events_.set_paused(true);  // bis start_events()
+}
 
 GameSession::~GameSession() = default;
 
@@ -101,6 +103,7 @@ bool GameSession::load_step() {
             horses_ = std::make_unique<Horses>(*this);
             host_->set_horses(horses_.get());
             host_->set_clock(&time_);
+            host_->set_events(&events_);
             host_->set_hero_class(cfg_.hero.hero_class);
             host_->set_difficulty(cfg_.hero.difficulty);
             host_->set_quest_templates(script::scan_code(tree_->quest_pool()).per_op[118]);
@@ -121,6 +124,7 @@ bool GameSession::load_step() {
             host_->set_hero_home(&combat_->home());
             host_->set_combat(combat_.get());
             runner_ = std::make_unique<SectorRunner>(*interp_, *tree_, *host_, pop_, store_);
+            runner_->set_events(&events_);
             if (cfg_.sector_functions) {
                 runner_->set_center(start_.x >> 6, start_.y >> 6);
                 sectors_total_ = runner_->pending();
@@ -192,6 +196,23 @@ void GameSession::update(double dt) {
     }
     horses_->update(dt);  // das Pferd unter dem Reiter, der Stall
     run_timers();
+    publish_gold();
+}
+
+void GameSession::start_events() {
+    events_.set_paused(false);
+    gold_seen_ = character_ ? character_->inventory().gold() : 0;
+}
+
+// Gold ändert sich an vielen Stellen (Beute, Handel, Skripte, Todesgeld, Cheats): ein Vergleich je Bild meldet jede
+// Quelle, ohne dass das Inventar den Bus kennt.
+void GameSession::publish_gold() {
+    if (events_.paused() || !character_) return;
+    const uint32_t gold = character_->inventory().gold();
+    if (gold == gold_seen_) return;
+    const uint32_t before = gold_seen_;
+    gold_seen_ = gold;
+    events_.emit(events::GoldChanged{before, gold});
 }
 
 void GameSession::explore() {

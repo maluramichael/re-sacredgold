@@ -27,6 +27,10 @@
 #include "game/script_world.h"
 #include "script/interpreter.h"
 
+namespace sacred::events {
+class Bus;
+}
+
 namespace sacred::game {
 
 class Terrain;
@@ -122,6 +126,8 @@ public:
     void set_combat(Combat* combat);
     // Pferde (game/horses.h): CreateNPC und SetNPCState melden ihre Marken 90, 1F und 63 dorthin.
     void set_horses(Horses* h) { horses_ = h; }
+    // Ereignisbus der Sitzung (events/events.h): meldet erledigte Quests.
+    void set_events(events::Bus* b) { events_ = b; }
     // Spielzeit der Sitzung in Sekunden, für den Moment der Zeitgeber.
     void set_clock(const double* seconds) { clock_ = seconds; }
     // Klasse (1 Seraphim ... 9 Dämonin) und Schwierigkeit (0 Bronze ...) des eigenen Helden: RejectQuest spricht mit
@@ -280,6 +286,7 @@ private:
     ScriptHooks* hooks_ = nullptr;
     Combat* combat_ = nullptr;
     Horses* horses_ = nullptr;
+    events::Bus* events_ = nullptr;
     std::vector<FightOrder> orders_;
     Origin origin_ = Origin::Start;
     int sx_ = -1, sy_ = -1;
@@ -341,6 +348,8 @@ public:
     // folgen weiter nur dem Mittelpunkt von set_center.
     void set_extra_centers(std::vector<std::pair<int, int>> centers);
     bool is_active(int sx, int sy) const;
+    // Ereignisbus der Sitzung (events/events.h): meldet das Betreten einer Region.
+    void set_events(events::Bus* b) { events_ = b; }
     // Region eines Gebiets (Sektorbyte keyx +0x2C0, Tabelle 0x95CBFC), -1 außerhalb der Tabelle.
     static int region_of_area(int area);
     // Regionen, deren Init gelaufen ist, mit dem Zeichen "betreten" (Baum des Originals bei +0x350).
@@ -381,6 +390,7 @@ private:
     std::set<int> init_done_;
     std::map<int, bool> regions_;
     int region_ = -1;  // laufende Region (0x94E088), nicht im Spielstand
+    events::Bus* events_ = nullptr;
     RunnerStats stats_;
 };
 

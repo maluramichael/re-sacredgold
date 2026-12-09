@@ -8,6 +8,7 @@
 #include <functional>
 
 #include "audio/sound_names.h"
+#include "events/events.h"
 #include "game/clock.h"
 #include "game/combat.h"
 #include "game/fill_packs.h"
@@ -22,6 +23,11 @@ using script::CallContext;
 using script::Operand;
 using script::Record;
 using script::ScriptPosition;
+
+// Erledigt (nicht verloren) meldet die Quest dem Ereignisbus (Karte #3344).
+void publish_quest(events::Bus* bus, int32_t quest, script::QuestEvent ev) {
+    if (bus && ev == script::QuestEvent::Finished) bus->emit(events::QuestSolved{quest});
+}
 
 bool iequal(const std::string& a, const char* b) {
     size_t i = 0;
@@ -374,6 +380,7 @@ void GameScriptHost::quest_log(int32_t quest, int32_t kind, const std::string& t
 void GameScriptHost::quest_event(int32_t quest, script::QuestEvent ev) {
     quest_states_[quest] = ev;
     if (hooks_) hooks_->hook_quest_event(quest, ev);
+    publish_quest(events_, quest, ev);
 }
 
 void GameScriptHost::dialog_text(const std::string& key, const CallContext& ctx) {

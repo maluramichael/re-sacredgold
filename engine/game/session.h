@@ -14,6 +14,8 @@
 #include <memory>
 #include <string>
 
+#include "events/events.h"
+#include "game/achievements.h"
 #include "game/actor_ai.h"
 #include "game/actors.h"
 #include "game/clock.h"
@@ -143,11 +145,23 @@ public:
     // freiwilliger Abschnitt im Spielstand (interact/interact_save.h) und lässt spätere Erfolge die Partie übergehen.
     bool cheated() const { return cheated_; }
     void mark_cheated() { cheated_ = true; }
+    // Ereignisbus der Sitzung (events/events.h) und die Erfolge darauf (game/achievements.h, Karte #3344). Der Bus
+    // nimmt nichts an, bis start_events() lief: Laden, Startskript und die Sektoren des Starts melden nichts, ein
+    // Spielstand zählt nicht als Zuwachs. Ohne Abonnent tut emit nichts (der Beweislauf des Autopiloten bleibt gleich).
+    events::Bus& events() { return events_; }
+    Achievements& achievements() { return achievements_; }
+    const Achievements& achievements() const { return achievements_; }
+    // Ab jetzt laufen die Ereignisse (nach dem Laden): setzt auch den Goldstand, ab dem Änderungen gemeldet werden.
+    void start_events();
     // Tempofaktor zur Laufzeit (Reiter Cheats des internen Menüs); im Sattel gilt er erst beim nächsten Aufsitzen.
     void set_hero_speed(double factor);
 
 private:
     static constexpr int kStages = 6;
+    events::Bus events_;  // vor achievements_: der Zähler meldet sich dort an
+    Achievements achievements_{events_};
+    uint32_t gold_seen_ = 0;
+    void publish_gold();
     const Vfs& vfs_;
     SessionConfig cfg_;
     int stage_ = 0;

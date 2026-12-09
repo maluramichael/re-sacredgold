@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "assets/vfs.h"
+#include "events/events.h"
 #include "game/actor_ai.h"
 #include "game/actors.h"
 #include "game/arts.h"
@@ -760,6 +761,7 @@ void Combat::add_experience(uint32_t xp) {
     if (ch.level() <= before) return;
     hero_.knockdown = rules::KnockdownState();
     stats_.level_ups += uint64_t(ch.level() - before);
+    s_.events().emit(events::LevelUp{before, ch.level()});
     const Hero& h = s_.game().hero();
     emit(CombatEvent::Kind::LevelUp, 0, 0, ch.level(), h.x, h.y, h.floor);
 }
@@ -1179,6 +1181,7 @@ void Combat::kill(Creature& c, CreatureFight& f, bool by_hero, bool killer) {
     c.next = 0;
     c.stride = Stride::Stand;
     if (by_hero) ++stats_.kills;
+    s_.events().emit(events::Kill{c.type, f.level, by_hero && !killer_player_, f.block.boss, f.block.champion});
     if (f.voice)
         emit(CombatEvent::Kind::Death, 0, c.id, 0, c.x, c.y, c.floor, f.voice, 7);
     else
@@ -1299,6 +1302,7 @@ void Combat::hero_dies() {
     inv.set_gold(inv.gold() - rules::death_gold_toll(inv.gold(), difficulty_));
     ++hero_.deaths;
     ++stats_.hero_deaths;
+    s_.events().emit(events::HeroDeath{hero_level()});
     emit(CombatEvent::Kind::HeroDeath, 0, 0, 0, h.x, h.y, h.floor, hero_.voice, 7);
     // Kreaturen lassen ab.
     for (auto& kv : fights_) {

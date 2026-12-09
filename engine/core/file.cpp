@@ -28,6 +28,21 @@ void write_file(const std::string& path, const std::vector<uint8_t>& data) {
         throw std::runtime_error("Datei unvollständig geschrieben: " + path);
 }
 
+bool write_file_atomic(const std::string& path, const std::vector<uint8_t>& data) {
+    // Erst in eine Hilfsdatei, dann umbenennen: ein Abbruch lässt keine halbe Datei zurück.
+    const std::string tmp = path + ".tmp";
+    try {
+        write_file(tmp, data);
+    } catch (const std::exception&) {
+        DeleteFileA(tmp.c_str());
+        return false;
+    }
+    // WRITE_THROUGH: erst zurück, wenn die Umbenennung auf der Platte steht.
+    if (MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+    DeleteFileA(tmp.c_str());
+    return false;
+}
+
 bool file_exists(const std::string& path) {
     DWORD a = GetFileAttributesA(path.c_str());
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);

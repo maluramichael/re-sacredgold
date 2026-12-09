@@ -10,6 +10,8 @@ namespace sacred {
 // Liest eine ganze Datei. Wirft std::runtime_error mit Pfad, wenn das nicht geht.
 std::vector<uint8_t> read_file(const std::string& path);
 void write_file(const std::string& path, const std::vector<uint8_t>& data);
+// Schreibt in <path>.tmp und benennt um: die Datei ist danach ganz neu oder unverändert. false statt Ausnahme.
+bool write_file_atomic(const std::string& path, const std::vector<uint8_t>& data);
 
 bool file_exists(const std::string& path);
 bool directory_exists(const std::string& path);

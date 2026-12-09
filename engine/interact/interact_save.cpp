@@ -502,6 +502,7 @@ std::vector<uint8_t> save_game(const game::GameSession& s, const Interaction& in
     std::vector<game::SaveSection> extra = {save_interaction(in), save_trade(s, in), save_items(s, in),
                                             s.horses().save()};
     if (s.cheated()) extra.push_back(game::cheat_mark_section());  // freiwillig: nur Stände mit Cheat tragen ihn
+    if (!s.achievements().empty()) extra.push_back(s.achievements().section());  // freiwillig: nur mit Zählern
     return game::save_session(s, extra);
 }
 
@@ -519,8 +520,11 @@ bool load_game(game::GameSession& s, Interaction& in, ByteView data, std::string
         ItemStage items = read_items(game::find_save_section(data, kItemSaveTag));
         game::Horses::Stage horses = game::Horses::read(game::find_save_section(data, game::kHorseSaveTag));
         const bool cheated = game::cheat_mark_in(data);
+        game::Achievements::Stage achieved =
+            game::Achievements::read(game::find_save_section(data, game::kAchievementSaveTag));
         if (!game::load_session_state(s, data, error)) return false;
         if (cheated) s.mark_cheated();
+        s.achievements().apply(std::move(achieved));
         if (have) InteractionSaver::apply(in, std::move(st));
         apply_trade(s, in, std::move(trade));
         apply_items(s, in, std::move(items));

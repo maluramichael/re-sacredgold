@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "core/log.h"
+#include "events/events.h"
 #include "game/start.h"
 #include "gamedata/gamedata.h"
 #include "interact/ground_pose.h"
@@ -48,6 +49,12 @@ constexpr double kTalkEnd = 1500.0;
 constexpr double kUseRange = 300.0;
 constexpr double kPickRange = 80.0;
 constexpr double kInfoSeconds = 8.0;
+
+// Meldet einen aufgehobenen Gegenstand dem Ereignisbus (Karte #3344), außer Gold und was nicht in den Rucksack ging.
+void publish_pickup(game::GameSession& s, const LootItem& item, bool to_backpack) {
+    if (!to_backpack || is_gold_type(item.type)) return;
+    s.events().emit(events::ItemFound{item.type, int((item.values.flags >> 16) & 0xF), item.level});
+}
 
 }  // namespace
 
@@ -811,6 +818,7 @@ bool Interaction::pick_up(uint32_t object_id) {
     if ((counted || found.quest) && !is_gold_type(item.type)) journal_.add_item(int32_t(item.type), found.name);
     restore_picked(object_id);
     ++stats_.picked;
+    publish_pickup(s_, item, gold <= 0 && !counted && !found.quest);
     if (!found.take.empty()) s_.interpreter().run_function(found.take);  // Take: (0x4A71F0)
     if (!counted_function.empty()) {
         show_count_notices();  // die Zeile steht vor denen der Funktion

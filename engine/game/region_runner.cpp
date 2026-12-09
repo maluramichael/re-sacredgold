@@ -11,6 +11,7 @@
 // Das Original ruft Enter und Exit im selben Durchgang je Nachbarplatz abwechselnd; hier erst Enter, dann Exit.
 #include <cstdio>
 
+#include "events/events.h"
 #include "game/script_host.h"
 #include "game/sector_store.h"
 #include "script/script_tree.h"
@@ -77,6 +78,7 @@ void SectorRunner::region_enter() {
     for (auto it = regions_.begin(); region_ < 0 && it != regions_.end(); ++it)
         if (it->second) region_ = it->first;
     regions_[region] = true;
+    if (events_) events_->emit(events::RegionEntered{region});
 }
 
 void SectorRunner::region_exit() {
