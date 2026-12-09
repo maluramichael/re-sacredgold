@@ -214,8 +214,6 @@ const NoControl kNoControl[] = {
     {"-ini", "andere Einstellungsdatei für Testläufe; der Launcher schreibt selbst die sacred.ini neben sich"},
     {"-menulang",
      "Sprache des internen Menüs (de oder en) für Bilder und Tests; sonst gilt die der Windows-Oberfläche"},
-    {"-autosave-minutes",
-     "Abstand des Auto-Saves nur für diesen Lauf, auch kürzer als die Einstellung (1 bis 60) erlaubt; Try-Zeilen"},
 };
 
 std::vector<std::string> without_control(const std::set<std::string>& found) {

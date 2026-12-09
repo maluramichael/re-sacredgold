@@ -27,8 +27,7 @@ void AutosavePlay::reset() {
     now_ = false;
 }
 
-bool AutosavePlay::frame(const AutosaveScene& scene, const flow::FoeSurvey& foes, SavePlay& saves, game::GameSession& s,
-                         interact::Interaction& in) {
+bool AutosavePlay::frame(const AutosaveScene& scene, SavePlay& saves, game::GameSession& s, interact::Interaction& in) {
     if (saves.writes() != seen_writes_) {  // F9, Fenster der Spielstände, AutoSave der Quests
         seen_writes_ = saves.writes();
         logic_.saved();
@@ -42,7 +41,7 @@ bool AutosavePlay::frame(const AutosaveScene& scene, const flow::FoeSurvey& foes
     const bool alive = !s.has_combat() || !s.combat().hero_dead();
     f.can_save = scene.running && !scene.covered && !scene.loading && s.loaded() && alive;
     f.active = f.can_save && !scene.menu_open;
-    f.in_combat = flow::hero_in_combat(s, foes);
+    f.in_combat = flow::hero_in_combat(s, scene.foes);
     f.save_now = now_;
     now_ = false;
     if (!logic_.update(f)) return false;

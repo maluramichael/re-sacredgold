@@ -19,6 +19,7 @@ struct AutosaveScene {
     bool covered = false;    // Fenster mit Gegenständen, Weltkarte oder Questbuch offen
     bool menu_open = false;  // internes Menü offen: zählt nicht als Spielzeit, "Jetzt speichern" geht trotzdem
     bool loading = false;    // ein Stand wird gerade geladen
+    flow::FoeSurvey foes;    // Kampflage um den Helden (flow::survey_foes, einmal je Bild)
 };
 
 class AutosavePlay {
@@ -31,8 +32,7 @@ public:
     void request_now() { now_ = true; }
     void reset();
     // Je Bild im Spiel. true: dieses Bild wurde gespeichert (Platz in last_slot).
-    bool frame(const AutosaveScene& scene, const flow::FoeSurvey& foes, SavePlay& saves, game::GameSession& s,
-               interact::Interaction& in);
+    bool frame(const AutosaveScene& scene, SavePlay& saves, game::GameSession& s, interact::Interaction& in);
     int last_slot() const { return slot_; }
     // Zeile fürs Menü: "Auto-Save: zuletzt Platz 97, nächster in 120 s", oder dass er hier aus ist.
     std::string status(bool german) const;

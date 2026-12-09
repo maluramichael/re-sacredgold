@@ -897,7 +897,8 @@ void GameShell::autosave_frame(double dt, const flow::FoeSurvey& foes) {
     scene.covered = interact_->blocks_world() || hud_.any_window_open() || maps_.world_open() || book_.is_open();
     scene.menu_open = menu_.is_open();
     scene.loading = saves_.pending();
-    if (autosave_.frame(scene, foes, saves_, *session_, *interact_) && menu_.is_open())
+    scene.foes = foes;
+    if (autosave_.frame(scene, saves_, *session_, *interact_) && menu_.is_open())
         menu_.set_status(autosave_.status(menu_.language() == MenuLanguage::German));
 }
 

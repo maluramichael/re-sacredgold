@@ -166,6 +166,8 @@ const std::vector<SwitchControl>& switch_controls() {
         not_original(SW("-cheat-menu", Check, IDC_DEV_CHEAT_MENU)),
         not_original(choices(SW("-cheat-speed", Choice, IDC_DEV_CHEAT_SPEED),
                              {{"", L"1x"}, {"2", L"2x"}, {"3", L"3x"}, {"5", L"5x"}})),
+        // Abstand des Auto-Saves nur für diesen Lauf (Minuten, auch kürzer als die Einstellung erlaubt; Reiter Try)
+        range(SW("-autosave-minutes", Decimal, IDC_DEV_AUTOSAVE_MINUTES), 0.05, 240),
         // Mehrspieler ohne Menü
         SW("-host", Check, IDC_DEV_HOST),
         SW("-join", Text, IDC_DEV_JOIN),

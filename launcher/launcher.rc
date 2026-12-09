@@ -229,7 +229,10 @@ BEGIN
     EDITTEXT        IDC_DEV_GOLD, 372, 204, 42, 14, ES_NUMBER
     LTEXT           "Weather", -1, 6, 225, 40, 10
     COMBOBOX        IDC_DEV_WEATHER, 48, 223, 100, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Forces rain, fog or snow at strength 60 (-weather rain:80 sets another); empty: from the sectors.", -1, 154, 225, 260, 10
+    LTEXT           "empty: by sector", -1, 154, 225, 106, 10
+    LTEXT           "Auto-save (min)", -1, 264, 225, 56, 10
+    EDITTEXT        IDC_DEV_AUTOSAVE_MINUTES, 322, 223, 30, 14, ES_AUTOHSCROLL
+    LTEXT           "0.2 = 12 s", -1, 356, 225, 58, 10
 END
 
 IDD_PAGE_AUTOPILOT DIALOGEX 0, 0, 420, 240
