@@ -1,10 +1,10 @@
 # re-sacredgold-master als Container (docs/module-net.md "Als Container"). Baukontext ist die Wurzel des Repos
-# (siehe compose.yaml), gebraucht werden nur master_server/ und engine/net/.
+# (Dockerfile im Repo, Dienst und Grenzen in der compose.yaml des Game-Master-Servers), gebraucht werden nur master_server/ und engine/net/.
 #
-# Laufstufe: das gemeinsame Basisimage der Spiel-Master (Projekt game-master-server, Karte #3792). Es ist hier noch
-# nicht festgelegt; bis dahin "scratch" (leer, die statische Datei braucht nichts). Mit dem Namen des gemeinsamen
-# Images bauen: docker build --build-arg RUNTIME_BASE=<name:tag> -f master_server/Dockerfile .
-ARG RUNTIME_BASE=scratch
+# Laufstufe: das gemeinsame Basisimage der Spiel-Master (Projekt game-master-server, Vertrag im Playbook, Abschnitt 40):
+# game-master-base:1 ist FROM scratch mit Benutzer 65534. Der ARG heißt genau BASE. Bauen und Starten macht der Server
+# (deploy.sh bzw. der Push-Hook, Dienst in dessen compose.yaml); von Hand: docker build -f master_server/Dockerfile .
+ARG BASE=game-master-base:1
 
 # Baustufe: Alpine (musl), der Master wird vollständig statisch gelinkt (kein libc, kein libstdc++ im Image) und
 # gestrippt. In die Laufstufe kommt nur diese eine Datei.
@@ -16,7 +16,7 @@ COPY master_server master_server
 RUN make -C master_server CXXFLAGS="-Os -ffunction-sections -fdata-sections" LDFLAGS="-static -Wl,--gc-sections -s" \
  && ./master_server/re-sacredgold-master -help > /dev/null
 
-FROM ${RUNTIME_BASE}
+FROM ${BASE}
 COPY --from=build /src/master_server/re-sacredgold-master /re-sacredgold-master
 USER 65534:65534
 EXPOSE 26181/udp

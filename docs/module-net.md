@@ -141,7 +141,7 @@ Der Server hält keinen Zustand auf der Platte; nach einem Neustart melden sich 
 
 Belegt (05.12.2026, WSL Ubuntu 24.04, g++ 13.3): beide Wege bauen mit `-Wall -Wextra -Werror` ohne Warnung; der Linux-Server hörte auf 127.0.0.1, nahm ein Register an und lieferte die Liste mit der Sitzung (Probe mit einem kleinen Python-Skript).
 
-Ausgerollt als Test-Master (05.12.2026): Docker auf malura.de (der Aufbau mit statischem Binary und Gesundheitsprüfung steht unten unter "Als Container"), `master_server/Dockerfile` und `master_server/compose.yaml` (Baukontext Wurzel des Repos, Debian bookworm, läuft als Benutzer 65534, nur UDP 26181 offen, Protokoll auf 3 x 1 MB begrenzt). Aufspielen: `master_server/` und `engine/net/` nach `/opt/re-sacredgold-master` kopieren, dort `docker compose -f master_server/compose.yaml up -d --build`. Belegt von außen mit `tools/master-probe.py games.devnetik.de:26181 --register`: Liste leer, Anmeldung bekommt Kennung 1 und Takt 10 s, Liste zeigt 1 Sitzung, nach der Abmeldung 0; das Protokoll des Containers zeigt Anmeldung und Abmeldung mit unkenntlich gemachter Adresse. Ein echtes Spiel im Hintergrundmodus meldet sich nicht an, weil es dort nur an 127.0.0.1 bindet (`-bind` nötig). Seit dem 09.12.2026 läuft der Master als Container auf dem Game-Master-Server (Abschnitt "Als Container"), die Vorgabe im Spiel ist `games.devnetik.de:26181`; der DNS-Eintrag fehlt noch (Stand 09.12.2026), bis dahin hilft die Angabe der Adresse in `master_server`.
+Ausgerollt als Test-Master (05.12.2026): Docker auf malura.de (der Aufbau mit statischem Binary und Gesundheitsprüfung steht unten unter "Als Container"), `master_server/Dockerfile` und eine eigene `compose.yaml` (inzwischen entfernt, siehe "Als Container"; Baukontext Wurzel des Repos, Debian bookworm, läuft als Benutzer 65534, nur UDP 26181 offen, Protokoll auf 3 x 1 MB begrenzt). Aufspielen: `master_server/` und `engine/net/` nach `/opt/re-sacredgold-master` kopieren, dort `docker compose -f master_server/compose.yaml up -d --build`. Belegt von außen mit `tools/master-probe.py games.devnetik.de:26181 --register`: Liste leer, Anmeldung bekommt Kennung 1 und Takt 10 s, Liste zeigt 1 Sitzung, nach der Abmeldung 0; das Protokoll des Containers zeigt Anmeldung und Abmeldung mit unkenntlich gemachter Adresse. Ein echtes Spiel im Hintergrundmodus meldet sich nicht an, weil es dort nur an 127.0.0.1 bindet (`-bind` nötig). Seit dem 09.12.2026 läuft der Master als Container auf dem Game-Master-Server (Abschnitt "Als Container"), die Vorgabe im Spiel ist `games.devnetik.de:26181`; der DNS-Eintrag fehlt noch (Stand 09.12.2026), bis dahin hilft die Angabe der Adresse in `master_server`.
 
 ### Als Container
 
@@ -150,7 +150,7 @@ Der Server vermittelt nur: Hosts melden Sitzungen an und frischen sie auf, Spiel
 `master_server/Dockerfile` (Baukontext Wurzel des Repos, `.dockerignore` lässt nur `master_server/` und `engine/net/` hinein):
 
 - Baustufe `alpine:3.21` mit `g++` und `make`, Link vollständig statisch (`-static`, musl, `-Os`, `--gc-sections`, gestrippt); ein Probelauf `-help` bricht den Bau ab, wenn die Datei nicht läuft.
-- Laufstufe: nur diese eine Datei, Benutzer 65534, `EXPOSE 26181/udp`. Die Laufstufe ist `ARG RUNTIME_BASE` (Vorgabe `scratch`). Das gemeinsame Basisimage der Spiel-Master (Projekt `game-master-server`, Karte #3792) war beim Bau noch nicht festgelegt und das Projekt lag auf dem Rechner nicht vor; sobald es steht, genügt `RUNTIME_BASE=<name:tag>` (Umgebung für `docker compose` oder `--build-arg`), ohne weitere Änderung.
+- Laufstufe: nur diese eine Datei, Benutzer 65534, `EXPOSE 26181/udp`. Die Laufstufe ist `ARG BASE=game-master-base:1` (Vertrag aus dem Playbook, Abschnitt 40: `FROM scratch` mit Benutzer 65534, 59 Byte). Das Image baut der Game-Master-Server selbst aus den Quellen (`/srv/game-master/build.sh`, per Push auf `master` über den Hook oder `deploy.sh`); Dienst, Port und Grenzen stehen in dessen `compose.yaml`, das Spiel-Repo liefert nur das Dockerfile (`master_server/`, `engine/net/`).
 - Größe (Docker 29 in WSL, belegt 09.12.2026): vorher (`debian:bookworm-slim`, dynamisch gelinkt) 114 MB auf der Platte, 28 MB komprimiert; jetzt 337 kB auf der Platte, 110 kB komprimiert (eine Datei von etwa 340 kB).
 
 **Einstellung per Umgebung** (alles optional; Optionen der Kommandozeile gehen vor; ein ungültiger Wert beendet den Start mit Meldung):
@@ -166,19 +166,13 @@ Der Server vermittelt nur: Hosts melden Sitzungen an und frischen sie auf, Spiel
 | `SACRED_MASTER_STATUS` | `-status` | 300 (s, Standzeile) |
 | `SACRED_MASTER_LOG_ADDRESSES` | `-log-addresses` | 0 (Adressen unkenntlich) |
 
-**Gesundheitsprüfung:** das Image hat keine Shell und kein `curl`, deshalb prüft sich der Master selbst: `re-sacredgold-master -health` schickt eine Listenanfrage (Seite 0) an 127.0.0.1 und beendet sich mit 0, wenn das passende `Listing` binnen 2 s kommt, sonst mit 1. Eingetragen als `HEALTHCHECK` (alle 30 s). **Protokoll:** eine Zeile je Ereignis auf stdout (`docker logs`), in `compose.yaml` auf 3 x 1 MB begrenzt.
+**Gesundheitsprüfung:** das Image hat keine Shell und kein `curl`, deshalb prüft sich der Master selbst: `re-sacredgold-master -health` schickt eine Listenanfrage (Seite 0) an 127.0.0.1 und beendet sich mit 0, wenn das passende `Listing` binnen 2 s kommt, sonst mit 1. Eingetragen als `HEALTHCHECK` (alle 30 s). **Protokoll:** eine Zeile je Ereignis auf stdout (`docker logs`), in der `compose.yaml` des Servers auf 3 x 1 MB begrenzt.
 
-**Aufspielen auf dem Server** (Docker mit Compose; keine Zugangsdaten im Repo, Abweichungen von den Vorgaben in einer unversionierten `.env` neben `compose.yaml`):
+**Aufspielen auf dem Server** (Game-Master-Server, keine Zugangsdaten im Repo): Der Server baut das Image selbst, es gibt keine Registry. Ein Push auf `master` schickt per Hook die Pfade `master_server/` und `engine/net/` an den Server, `/srv/game-master/build.sh re-sacredgold` baut Basis und Image, startet den Dienst `re-sacredgold-master` aus der gemeinsamen `compose.yaml` (`read_only`, `cap_drop: [ALL]`, `no-new-privileges`, 64 MB, 0,25 CPU, 32 Prozesse, UDP 26181) und wartet auf "healthy". Abweichungen von den Vorgaben stehen als Umgebungsvariablen in einer unversionierten `.env` neben der `compose.yaml` des Servers. Von außen prüfen:
 
 ```
-# Quelltext auf den Server bringen: master_server/, engine/net/ und .dockerignore aus dem Repo
-docker compose -f master_server/compose.yaml up -d --build
-docker compose -f master_server/compose.yaml ps        # Zustand "healthy"
-docker compose -f master_server/compose.yaml logs -f   # Protokoll
-uv run --no-project python -I tools/master-probe.py <host>:26181 --register   # von außen prüfen
+uv run --no-project python -I tools/master-probe.py games.devnetik.de:26181 --register
 ```
-
-`compose.yaml` setzt `read_only`, `cap_drop: [ALL]`, `no-new-privileges`, 64 MB Speicher und 32 Prozesse als Grenzen und öffnet nur UDP 26181 (`SACRED_MASTER_PUBLIC_PORT` ändert den äußeren Port). Aktualisieren: Quelltext erneuern, derselbe Befehl. In der Firewall des Servers UDP 26181 eingehend freigeben.
 
 **Belegt (09.12.2026, Docker 29 in WSL):** `docker compose up -d --build` baut und startet das Image, der Zustand wird nach wenigen Sekunden `healthy`; `tools/master-probe.py 127.0.0.1:<Port> --register` über den veröffentlichten Port: Liste leer, Anmeldung bekommt Kennung 1 und Takt 10 s, Liste zeigt 1 Sitzung, nach der Abmeldung 0; das Protokoll zeigt Anmeldung und Abmeldung mit unkenntlich gemachter Adresse; `docker stop` beendet den Master sauber (SIGTERM, "beendet"); `SACRED_MASTER_STATUS=5` ändert die Taktung der Standzeile, `SACRED_MASTER_PORT=abc` bricht mit Meldung ab. Offen: das gemeinsame Basisimage, ein eigener DNS-Name für den neuen Server und ein Lauf auf dem echten Server.
 
