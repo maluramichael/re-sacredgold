@@ -76,6 +76,7 @@
 #include "scene/texture_pages.h"
 #include "scene/weather_view.h"
 #include "scene/world_scene.h"
+#include "shared_chest_play.h"
 #include "ui/font.h"
 #include "ui/frontend.h"
 #include "ui/frontend_assets.h"
@@ -192,8 +193,10 @@ private:
     std::unique_ptr<hud::HudImages> hud_images_;
     std::unique_ptr<hud::ItemPictures> item_pictures_;
     hud::Hud hud_;
-    hud::TradeScreen trade_;  // Händlerfenster
-    hud::SmithWindow smith_;  // Schmiedefenster
+    hud::TradeScreen trade_;      // Händlerfenster
+    hud::SmithWindow smith_;      // Schmiedefenster
+    SharedChestPlay chest_play_;  // gemeinsame Truhe aller Helden (Karte 3349, nie im Original-Modus)
+    bool other_window_open() const;
     hud::HorseWindow horse_;  // Pferdefenster
     hud::QuestBookWindow book_;
     hud::MapScreens maps_;  // Weltkarte und Übersichtskarte
@@ -426,6 +429,8 @@ void GameShell::open_frontend() {
     trade_.window().set_pictures(item_pictures_.get());
     smith_.set_images(hud_images_.get());
     smith_.set_pictures(item_pictures_.get());
+    chest_play_.window().set_images(hud_images_.get());
+    chest_play_.window().set_pictures(item_pictures_.get());
     horse_.set_images(hud_images_.get());
     book_.set_images(hud_images_.get());
     book_.set_pictures(item_pictures_.get());
@@ -943,6 +948,14 @@ void GameShell::apply_tip_compare() {
     tip_compare_.language = tip_language_;
     hud_.set_compare(tip_compare_);
     trade_.window().set_compare(tip_compare_);
+    chest_play_.window().set_compare(tip_compare_);
+}
+
+// Ein Fenster, das die gemeinsame Truhe nicht neben sich duldet: Dialog, Händler, Schmied, Pferd, Teleporter, Karten.
+bool GameShell::other_window_open() const {
+    return (interact_ && (interact_->window_open() || interact_->trading() || interact_->smithing() ||
+                          interact_->horse_window_open() || interact_->portal_menu().open)) ||
+           maps_.world_open() || book_.is_open();
 }
 
 void GameShell::apply_loot_filter() {
@@ -977,6 +990,14 @@ void GameShell::apply_menu_command(const MenuCommand& c, game::GameSession& s) {
             autosave_.request_now();
             menu_.set_status(autosave_.status(menu_.language() == MenuLanguage::German));
             break;
+        case MenuCommand::Kind::OpenChest: {
+            const std::string why = chest_play_.open(s, menu_.language() == MenuLanguage::German, other_window_open());
+            if (why.empty())
+                menu_.close();
+            else
+                menu_.set_status(why);
+            break;
+        }
         case MenuCommand::Kind::Cheat: {
             const std::string msg = flow::apply_cheat(s, cheats_, c.cheat);
             menu_.set_status(msg);
@@ -1045,6 +1066,7 @@ void GameShell::leave_game() {
     set_game_cursor(false);
     autosave_.reset();
     achievements_.reset();
+    chest_play_.close();
     hud_.set_inventory_open(false);
     book_.reset();
     maps_.reset();
@@ -1313,9 +1335,10 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             maps_.open_stones(*game_ui_, hud_, s, *interact_);
             book_.hide();
         }
-        const bool map_blocked = s.host().cinema() || (interact_ && (interact_->trading() || interact_->smithing() ||
-                                                                     interact_->horse_window_open() ||
-                                                                     (interact_->portal_menu().open && !stone_map)));
+        const bool map_blocked =
+            s.host().cinema() || chest_play_.window().is_open() ||
+            (interact_ && (interact_->trading() || interact_->smithing() || interact_->horse_window_open() ||
+                           (interact_->portal_menu().open && !stone_map)));
         // Die Reise-Karte gilt nur, solange die Liste offen ist (Tod oder Dialog schließen sie).
         if (maps_.world().travel() && !(interact_ && interact_->portal_menu().open)) maps_.world().close();
         const bool was_travel = maps_.world().travel();
@@ -1330,6 +1353,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         hud::SmithFrame sm;
         hud::HorseFrame hz;
+        hud::ChestFrame cf;
+        chest_play_.configure(settings_.shared_chest, game::ChestGate{original_, auto_.on, net_->is_guest()}, ini_);
         if (interact_) {
             sm = smith_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
             hz = horse_.before_hud(*game_ui_, hi, *interact_, s);
@@ -1343,6 +1368,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             for (uint32_t id : mf.sounds)
                 if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
             if (!mf.message.empty()) log_line("Handel: %s", mf.message.c_str());
+            cf = chest_play_.before_hud(*game_ui_, hi, hud_, saves_, s, *interact_, settings_.autosave_slots);
             bf = book_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
             for (uint32_t id : bf.sounds)
                 if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
@@ -1350,9 +1376,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         art_click = hi.right_pressed && !menu_typing;
         apply_tip_compare();
         hf = hud_.frame(*game_ui_, hi, s.character(), day_minutes);
-        hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui || wf.over_ui || sm.over_ui || hz.over_ui;
-        hf.click_used =
-            hf.click_used || mf.click_used || bf.click_used || wf.click_used || sm.click_used || hz.click_used;
+        hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui || wf.over_ui || sm.over_ui || hz.over_ui || cf.over_ui;
+        hf.click_used = hf.click_used || mf.click_used || bf.click_used || wf.click_used || sm.click_used ||
+                        hz.click_used || cf.click_used;
         hf.escape_used = hf.escape_used || mf.escape_used || bf.escape_used || wf.escape_used || hz.escape_used;
         if (!hf.message.empty()) log_line("Oberfläche: %s", hf.message.c_str());
         if (hf.open_options) flow_.escape();
@@ -1585,9 +1611,11 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             if (interact_) trade_.window().draw(*game_ui_, s.character(), interact_->trade().stock);
             if (interact_) smith_.draw(*game_ui_, *interact_, s.character());
             if (interact_) horse_.draw(*game_ui_, *interact_, s);
+            chest_play_.window().draw(*game_ui_, s.character(), chest_play_.chest());
             if (cinema_bars_ <= 0) hud_.draw(*game_ui_, s.character(), day_minutes);
             if (interact_) trade_.window().draw_overlay(*game_ui_, s.character(), interact_->trade().stock);
             if (interact_ && cinema_bars_ <= 0) smith_.draw_overlay(*game_ui_, hud_, *interact_, s.character());
+            chest_play_.window().draw_overlay(*game_ui_, s.character(), chest_play_.chest());
         }
         if (cinema_bars_ > 0) {
             const float w = float(r_->width()), h = cinema_bars_ * float(r_->height()) / 768.0f;
@@ -1762,6 +1790,7 @@ bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
                 return book_.target(t.substr(4), us, x, y) || hud::SmithWindow::target(t.substr(4), us, x, y) ||
                        hud::HorseWindow::target(t.substr(4), us, x, y) ||
                        hud::MerchantWindow::target(t.substr(4), us, x, y) ||
+                       hud::SharedChestWindow::target(t.substr(4), us, x, y) ||
                        hud::HorseWindow::target(t.substr(4), us, x, y) ||
                        hud::WorldMapWindow::target(t.substr(4), us, x, y) ||
                        hud::Hud::target(t.substr(4), us, h.hero_class(), h.level(), x, y);
