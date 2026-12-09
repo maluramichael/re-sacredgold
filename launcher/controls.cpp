@@ -220,6 +220,7 @@ const std::vector<SwitchAlias>& switch_aliases() {
         {"-fullscreen", "IDC_MODE"},   {"-exclusive", "IDC_MODE"},    {"-vsync", "IDC_VSYNC"},
         {"-renderer", "IDC_RENDERER"}, {"-original", "IDC_ORIGINAL"}, {"-skipintro", "IDC_SKIP_INTRO"},
         {"-master", "IDC_MASTER"},     {"-name", "IDC_PLAYER"},       {"-port", "IDC_NETPORT"},
+        {"-menukey", "IDC_MENU_KEY"},
     };
     return list;
 }

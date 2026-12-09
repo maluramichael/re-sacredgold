@@ -27,6 +27,7 @@
 #include "audio/sound_names.h"
 #include "autopilot_host.h"
 #include "combat_view.h"
+#include "core/background.h"
 #include "core/file.h"
 #include "core/image.h"
 #include "core/log.h"
@@ -44,7 +45,6 @@
 #include "gamedata/gamedata.h"
 #include "gamedata/hero_save.h"
 #include "gfx/renderer.h"
-#include "hud/cheat_menu.h"
 #include "hud/hero_item_sink.h"
 #include "hud/horse_window.h"
 #include "hud/hud.h"
@@ -75,6 +75,8 @@
 #include "ui/font.h"
 #include "ui/frontend.h"
 #include "ui/frontend_assets.h"
+#include "ui/internal_menu.h"
+#include "ui/key_names.h"
 #include "ui/settings.h"
 #include "ui/widgets.h"
 #include "video/movie_player.h"
@@ -132,6 +134,9 @@ private:
     void frame_menu(const UiInput& in);
     void handle_frontend_events();
     void teleport(const game::CellPos& c);
+    void init_menu();
+    void apply_menu_settings(const UiSettings& s);
+    void apply_menu_command(const MenuCommand& c, game::GameSession& s);
     void refresh_saves();
     void handle_save_event(const FrontendEvent& e);
     int esc_sub_ = 0;  // Menü im Spiel: 0 das Menü, 1 Optionen, 2 Fenster der Spielstände
@@ -201,8 +206,8 @@ private:
     bool original_ = false;                    // Original-Modus (docs/plan.md)
     std::unique_ptr<ModScripts> mod_scripts_;  // Lua-Skripte der aktiven Mods, je Sitzung (nicht im Original-Modus)
     Cheats cheats_;
-    hud::CheatMenu cheat_menu_;  // Cheat-Menü (F10, nur mit -cheat-menu, #3747)
-    int turbo_ = 1;              // -turbo N: gezeichnet wird jedes N-te Spielbild
+    InternalMenu menu_;  // internes Menü (HANDBUCH 37, #3795): Taste menu_key, Standard F10
+    int turbo_ = 1;      // -turbo N: gezeichnet wird jedes N-te Spielbild
     uint32_t turbo_frame_ = 0;
     bool draw_ = true;
     bool extras_movie_ = false;  // Film im Menü Extras gewählt: spielt immer, auch bei "Intro-Filme überspringen"
@@ -309,9 +314,18 @@ void GameShell::open_window() {
             log_line("Cheats: töten %d, unverwundbar %d, Tempo %.1f%s", int(cheats_.kill), int(cheats_.god),
                      cheats_.speed, auto_.on ? " (kein Beweislauf)" : "");
     }
-    // Das Cheat-Menü gibt es nie im Original-Modus und nie im Autopiloten (auch nicht im Erkundungslauf).
-    cheats_.menu = !auto_.on && !original_ && arg_flag("-cheat-menu");
-    if (cheats_.menu) log_line("Cheats: Menü auf F10");
+    // Die Reiter Cheats, Teleporter und Entwickler des internen Menüs gibt es nie im Original-Modus und nie im
+    // Autopiloten (auch nicht im Erkundungslauf).
+    cheats_.developer = !auto_.on && !original_ && arg_flag("-cheat-menu");
+    if (cheats_.developer) log_line("Cheats: Entwickler-Reiter im internen Menü freigeschaltet");
+    if (const char* k = arg_value("-menukey")) {
+        const int vk = key_code(k);
+        if (menu_key_allowed(vk))
+            settings_.menu_key = vk;
+        else
+            log_line("Sitzung: -menukey %s ist keine erlaubte Taste, es bleibt %s", k,
+                     key_name(settings_.menu_key).c_str());
+    }
     const int user_w = settings_.width, user_h = settings_.height;
     DisplaySettings ds = display_->initial();
     if (!arg_value("-res")) {
@@ -873,6 +887,69 @@ void GameShell::teleport(const game::CellPos& c) {
     log_line("tp %d,%d Ebene %d", c.x, c.y, session_->game().hero().floor);
 }
 
+// Einstellungen aus dem internen Menü: gelten sofort, soweit sie live gelten können (Lautstärken, Oberflächengröße,
+// Optionen des Spiels), und gehen in dieselbe sacred.ini wie die des Optionsfensters. Was einen Neustart braucht
+// (vsync), steht danach in der Datei.
+void GameShell::apply_menu_settings(const UiSettings& changed) {
+    UiSettings s = changed;
+    s.mode = fe_->settings().mode;  // Alt+Enter ändert den Modus nur dort
+    settings_ = s;
+    fe_->set_settings(s);
+    soundtrack_.set_music_volume(float(s.music_volume) / 100.0f);
+    soundtrack_.set_effects_volume(float(s.opt.sfx_volume) / 128.0f);
+    const bool saved = !auto_.on && save_settings(ini_, s);
+    log_line("Menü: Einstellungen übernommen, %s", saved ? "gespeichert" : "nicht gespeichert");
+}
+
+void GameShell::apply_menu_command(const MenuCommand& c, game::GameSession& s) {
+    switch (c.kind) {
+        case MenuCommand::Kind::Cheat: {
+            const std::string msg = flow::apply_cheat(s, cheats_, c.cheat);
+            menu_.set_status(msg);
+            log_line("Cheat: %s", msg.c_str());
+            break;
+        }
+        case MenuCommand::Kind::Teleport:
+            teleport(game::CellPos{c.x, c.y, c.floor});
+            menu_.set_status("Teleport " + std::to_string(c.x) + "," + std::to_string(c.y));
+            break;
+        case MenuCommand::Kind::Set:
+            if (c.id == "dev_weather") {
+                set_weather(c.text == "sectors" ? "release" : c.text, 60);
+            } else if (c.id == "dev_turbo") {
+                turbo_ = c.text == "off" ? 1 : (std::max)(1, std::atoi(c.text.c_str()));
+            } else if (c.id == "dev_daytime") {
+                // Stellt Uhr und Licht auf die volle Stunde (die Spielzeit läuft weiter, siehe -daytime).
+                const int elapsed = int(s.time() * game::kGameSecondsPerSecond / 60.0);
+                day_start_ =
+                    ((c.value * 60 - elapsed) % game::kMinutesPerDay + game::kMinutesPerDay) % game::kMinutesPerDay;
+            }
+            log_line("Menü: %s = %s", c.id.c_str(), c.text.empty() ? std::to_string(c.value).c_str() : c.text.c_str());
+            break;
+    }
+}
+
+// Beim Start: Sprache, Erlaubnis (nie im Hintergrundmodus und im Autopiloten), Freischaltung und die Werte der
+// Entwickler-Schalter nach den Startschaltern.
+void GameShell::init_menu() {
+    // Sprache: die der Windows-Oberfläche (die Spieldaten haben eine feste Sprache); -menulang de|en geht vor.
+    const char* lang = arg_value("-menulang");
+    const bool german = lang ? std::string(lang) == "de" : PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_GERMAN;
+    menu_.set_language(german ? MenuLanguage::German : MenuLanguage::English);
+    menu_.set_allowed(!auto_.on && !background_mode());
+    menu_.set_developer(cheats_.developer);
+    menu_.load(fe_->settings());
+    const int turbo = turbo_ >= 16 ? 3 : turbo_ >= 8 ? 2 : turbo_ >= 4 ? 1 : 0;
+    menu_.preset("dev_turbo", turbo);
+    menu_.preset("dev_daytime", (day_start_ / 60) % 24);
+    if (weather_arg_) {
+        const std::string w = weather_arg_;
+        const char* names[] = {"rain", "fog", "snow", "none"};
+        for (int i = 0; i < 4; ++i)
+            if (w.compare(0, std::string(names[i]).size(), names[i]) == 0) menu_.preset("dev_weather", i + 1);
+    }
+}
+
 void GameShell::leave_game() {
     set_game_cursor(false);
     hud_.set_inventory_open(false);
@@ -1067,15 +1144,38 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     set_game_cursor(true);
     // Chat im Mehrspieler: Enter öffnet die Eingabe; solange sie offen ist, gehören Tasten ihr.
     const bool chat_used = running && net_->chat_input(in);
-    // Cheat-Menü (#3747): F10 öffnet und schließt, solange es offen ist, gehören ihm die Tasten wie dem Chat.
-    const bool k_f10 = keys_.edge(*window_, VK_F10);
+    // Internes Menü (#3795, HANDBUCH 37): die Taste menu_key (Vorgabe F10) öffnet und schließt es, solange es offen
+    // ist, gehören ihm die Tasten wie dem Chat. Jede Taste wird hier genau einmal je Bild abgefragt (KeyEdges).
+    const bool manual_keys = this->manual() && !chat_used;
+    const int wheel = this->manual() ? window_->take_wheel() / 120 : 0;  // Rasten; ein Rad außerhalb des Menüs verfällt
+    MenuKeys menu_keys;
+    bool k_menu = false;
+    if (menu_.capturing()) {
+        // Tastenfangzeile: die nächste erlaubte Taste wird die Taste des Menüs (Esc bricht ab, siehe unten).
+        for (int vk = 1; vk < 255; ++vk)
+            if (menu_key_allowed(vk) && keys_.edge(*window_, vk) && manual_keys) menu_keys.captured = vk;
+    } else {
+        k_menu = keys_.edge(*window_, fe_->settings().menu_key);
+    }
     // Weltkarte und Questbuch zeichnen über dem Menü: bei ihnen gibt es keines.
     const bool covered = maps_.world_open() || book_.is_open();
-    if (running && cheats_.menu && !net_->in_session() && !covered && !(interact_ && interact_->window_open()) &&
-        (sf_.key_f10 || (this->manual() && !chat_used && k_f10)))
-        cheat_menu_.toggle();
-    if (!running || !cheats_.menu || net_->in_session() || covered) cheat_menu_.close();
-    const bool menu_typing = cheat_menu_.is_open();
+    if (running && !covered && !(interact_ && interact_->window_open()) && (sf_.key_f10 || (manual_keys && k_menu))) {
+        // Ein Testskript darf es ausdrücklich fordern, auch im Hintergrundmodus (HANDBUCH 18 und 30).
+        if (sf_.key_f10 && script_ && !pilot_) menu_.set_allowed(true);
+        if (!menu_.is_open()) menu_.load(fe_->settings());
+        menu_.toggle();
+    }
+    if (!running || covered) menu_.close();
+    menu_.set_developer(cheats_.developer && !net_->in_session());
+    const bool menu_typing = menu_.is_open();
+    if (menu_typing) {
+        // Tabulator wie die Rad-Tasten: eine Flanke je Bild, mit Umschalt rückwärts.
+        const bool k_tab = keys_.edge(*window_, VK_TAB), k_next = keys_.edge(*window_, VK_NEXT);
+        const bool k_prev = keys_.edge(*window_, VK_PRIOR), shift = this->manual() && window_->key_down(VK_SHIFT);
+        menu_keys.next_tab = sf_.page_down || (manual_keys && (k_next || (k_tab && !shift)));
+        menu_keys.prev_tab = sf_.page_up || (manual_keys && (k_prev || (k_tab && shift)));
+        menu_keys.wheel = wheel;
+    }
     portal_view_.set_map_mode(stone_map_wanted());
     const bool chat_open = chat_used || net_->chat_open() || menu_typing;
     if (running && s.has_character() && !(interact_ && interact_->window_open())) {
@@ -1083,8 +1183,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         hud::HudInput hi;
         hi.mouse_x = in.mouse_x;
         hi.mouse_y = in.mouse_y;
-        // Ein Klick auf das Cheat-Menü gehört nicht der Oberfläche darunter.
-        hi.left_pressed = in.mouse_pressed && !cheat_menu_.over(in.mouse_x, in.mouse_y);
+        // Ein Klick auf das Menü gehört nicht der Oberfläche darunter.
+        hi.left_pressed = in.mouse_pressed && !menu_.over(in.mouse_x, in.mouse_y);
         const bool right = sf_.right || (manual && window_->mouse_right());
         hi.right_pressed = right && !prev_right_;
         prev_right_ = right;
@@ -1170,7 +1270,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             reorder_ = 0;
             attack_press_ = false;
             walk_press_ = false;
-            press_on_ui_ = hf.over_ui || hf.click_used || cheat_menu_.over(in.mouse_x, in.mouse_y) ||
+            press_on_ui_ = hf.over_ui || hf.click_used || menu_.over(in.mouse_x, in.mouse_y) ||
                            (interact_ && portal_view_.over(*interact_, float(in.mouse_x), float(in.mouse_y)));
             // Im Kinomodus nimmt die Welt keine Maus an (0x6172ED).
             if (this->manual() && s.host().cinema()) press_on_ui_ = true;
@@ -1229,7 +1329,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         if (in.key_escape && !chat_used) {
             if (menu_typing)
-                cheat_menu_.close();
+                menu_.back();  // bricht eine Eingabe oder den Tastenfang ab, sonst schließt es
             else if (interact_ && interact_->portal_menu().open)
                 interact_->close_portals();
             else if (!hf.escape_used)
@@ -1400,13 +1500,11 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             r_->set_filter(TextureFilter::Linear);
             portal_view_.frame(ui, *interact_, s, view_, in);
             interact_view_.frame(ui, *interact_, s, actors_->hits(), in);
-            if (cheat_menu_.is_open()) {
-                cheat_menu_.frame(ui, in, cheats_);
-                for (const CheatCommand& cmd : cheat_menu_.take_commands()) {
-                    const std::string msg = flow::apply_cheat(s, cheats_, cmd);
-                    cheat_menu_.set_status(msg);
-                    log_line("Cheat: %s", msg.c_str());
-                }
+            if (menu_.is_open()) {
+                menu_.frame(ui, in, menu_keys, cheats_);
+                for (const MenuCommand& cmd : menu_.take_commands()) apply_menu_command(cmd, s);
+                UiSettings changed;
+                if (menu_.take_settings(&changed)) apply_menu_settings(changed);
             }
         }
         // Übersichtskarte über der Oberfläche, unter dem Questbuch.
@@ -1713,6 +1811,7 @@ int GameShell::run() {
         if (std::sscanf(d, "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60) day_start_ = h * 60 + m;
     }
     if (auto_.on) turbo_ = auto_.showcase ? 1 : 30;  // kopflos nur jedes 30. Bild und wo er hinsieht
+    init_menu();
     const bool fixed = auto_.on || turbo_ > 1 || (script_ && !arg_flag("-realtime"));
     tempo_ = flow::ShowcaseTempo(auto_.speed, auto_.sound);
     if (auto_.showcase && arg_flag("-showcase-sound") && !auto_.sound)
@@ -1845,7 +1944,8 @@ int GameShell::run() {
         }
 
         // Zeitraffer: Bilder mit Eingaben zeichnen immer, Dialogfenster werten Klicks beim Zeichnen aus.
-        const bool input = in.mouse_down || in.mouse_released || in.key_enter || in.key_escape || !in.typed.empty();
+        const bool input =
+            in.mouse_down || in.mouse_released || in.key_enter || in.key_escape || !in.typed.empty() || menu_.is_open();
         if (auto_.showcase) {
             // Menüs und Ladebilder werten Klicks beim Zeichnen aus und bleiben ganz; ausgelassen wird nur in Spiel
             // und Filmen.

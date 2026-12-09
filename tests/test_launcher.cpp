@@ -212,6 +212,8 @@ struct NoControl {
 const NoControl kNoControl[] = {
     {"-preview", "startet eine Prüfansicht der Pakete statt des Spiels"},
     {"-ini", "andere Einstellungsdatei für Testläufe; der Launcher schreibt selbst die sacred.ini neben sich"},
+    {"-menulang",
+     "Sprache des internen Menüs (de oder en) für Bilder und Tests; sonst gilt die der Windows-Oberfläche"},
 };
 
 std::vector<std::string> without_control(const std::set<std::string>& found) {

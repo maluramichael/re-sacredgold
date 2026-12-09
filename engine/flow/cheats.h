@@ -1,8 +1,8 @@
 #pragma once
 // Cheats zum schnellen Weiterkommen beim Ausprobieren (Launcher, Reiter Try). Im Original-Modus aus; der Beweislauf
 // des Autopiloten nutzt sie nicht. Zwei Wege zum selben Zustand: die Schalter beim Start (-cheat-kill, -cheat-god,
-// -cheat-speed, -cheat-arts) und das Cheat-Menü im Spiel (-cheat-menu, hud/cheat_menu.h), das dieselben Felder
-// umschaltet und über CheatCommand Dinge tut (flow/cheat_actions.h).
+// -cheat-speed, -cheat-arts) und die Reiter Cheats und Teleporter des internen Menüs (ui/internal_menu.h, frei mit
+// -cheat-menu), die dieselben Felder umschalten und über CheatCommand Dinge tun (flow/cheat_actions.h).
 #include <cstdint>
 #include <cstdlib>
 
@@ -14,7 +14,9 @@ struct Cheats {
     double speed = 1.0;   // Faktor auf das Lauftempo, 1 bis 10
     bool arts = false;    // alle Kampfkünste der Klasse auf Stufe 1 (game/arts.h)
     bool unseen = false;  // Gegner bemerken den Helden nicht (nur Menü)
-    bool menu = false;    // das Cheat-Menü darf öffnen (-cheat-menu; nie im Original-Modus, nie im Autopiloten)
+    // Die Reiter Cheats, Teleporter und Entwickler des internen Menüs sind frei (-cheat-menu, Launcher; nie im
+    // Original-Modus, nie im Autopiloten).
+    bool developer = false;
     bool any() const { return kill || god || arts || unseen || speed != 1.0; }
 };
 

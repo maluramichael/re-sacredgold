@@ -1,8 +1,8 @@
 #pragma once
-// Was die Cheats in der Sitzung tun (flow/cheats.h, Menü hud/cheat_menu.h). Alles läuft über Wege, die es schon gibt:
-// Combat::set_hero_protected, set_cheat_kill, set_cheat_unseen, HeroArts::learn_all, Combat::script_health,
-// Combat::add_experience, HeroCharacter::give_item. Jede Wirkung setzt die Cheat-Marke der Sitzung
-// (GameSession::mark_cheated), die im Spielstand bleibt.
+// Was die Cheats in der Sitzung tun (flow/cheats.h, Reiter Cheats des internen Menüs ui/internal_menu.h). Alles läuft
+// über Wege, die es schon gibt: Combat::set_hero_protected, set_cheat_kill, set_cheat_unseen, HeroArts::learn_all,
+// Combat::script_health, Combat::add_experience, HeroCharacter::give_item. Jede Wirkung setzt die Cheat-Marke der
+// Sitzung (GameSession::mark_cheated), die im Spielstand bleibt.
 #include <string>
 
 #include "flow/cheats.h"

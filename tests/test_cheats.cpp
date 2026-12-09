@@ -1,6 +1,6 @@
-// Cheat-Menü im Spiel (#3747, engine/hud/cheat_menu, engine/flow/cheat_actions, docs/module-hud.md "Cheat-Menü"):
-// das Fenster als reine Logik (Klicks, Eingabefelder), die Wirkung jedes Befehls auf eine echte Sitzung, die Marke im
-// Spielstand und dass Stände ohne Cheat unberührt bleiben.
+// Cheats im Spiel (#3747, engine/flow/cheat_actions, docs/module-hud.md "Cheats im internen Menü"): die Wirkung jedes
+// Befehls auf eine echte Sitzung, die Marke im Spielstand und dass Stände ohne Cheat unberührt bleiben. Die Zeilen im
+// Menü und ihre Befehle prüft tests/test_internal_menu.cpp.
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -17,47 +17,15 @@
 #include "game/path.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
-#include "gfx/viewport.h"
-#include "hud/cheat_menu.h"
 #include "interact/interact_save.h"
 #include "interact/interaction.h"
 #include "model/mdl.h"
 #include "scene/actor_models.h"
-#include "ui/ui.h"
 
 using namespace sacred;
 using sacred::test::check;
 
 namespace {
-
-// Ein Bild des Fensters ohne Renderer: Maus an (x, y), optional gedrückt, optional getippt.
-struct MenuRig {
-    FontCache fonts;
-    Ui ui{fonts};
-    hud::CheatMenu menu;
-    Cheats state;
-    UiScale scale = make_ui_scale(1280, 720);
-    void frame(float x, float y, bool pressed, const std::string& typed = std::string(), bool enter = false,
-               bool backspace = false) {
-        UiInput in;
-        in.mouse_x = x;
-        in.mouse_y = y;
-        in.mouse_pressed = pressed;
-        in.typed = typed;
-        in.key_enter = enter;
-        in.key_backspace = backspace;
-        ui.begin(nullptr, scale, in);
-        menu.frame(ui, in, state);
-    }
-    // Klick auf den benannten Knopf (zwei Bilder: Lage lernen, drücken).
-    bool click(const std::string& name) {
-        frame(-1, -1, false);
-        float x = 0, y = 0;
-        if (!menu.target(name, x, y)) return false;
-        frame(x, y, true);
-        return true;
-    }
-};
 
 constexpr double kDt = 1.0 / 60.0;
 
@@ -123,75 +91,6 @@ struct Fixture {
 };
 
 }  // namespace
-
-SACRED_TEST(cheat_menu_window) {
-    MenuRig rig;
-    rig.frame(-1, -1, false);
-    check(!rig.menu.is_open() && !rig.menu.over(500, 300), "zu: kein Fenster, nichts darüber");
-    float x = 0, y = 0;
-    check(!rig.menu.target("god", x, y), "zu: keine Knöpfe");
-
-    rig.menu.open();
-    rig.frame(-1, -1, false);
-    check(rig.menu.is_open() && rig.menu.target("god", x, y) && rig.menu.over(x, y), "offen: Knopf und Fenster da");
-
-    const struct {
-        const char* name;
-        CheatKind kind;
-        int64_t value;
-    } kButtons[] = {
-        {"god", CheatKind::God, 0},           {"kill", CheatKind::Kill, 0},     {"unseen", CheatKind::Unseen, 0},
-        {"speed", CheatKind::Speed, 0},       {"heal", CheatKind::Heal, 0},     {"killall", CheatKind::KillInSight, 0},
-        {"level", CheatKind::Level, 0},       {"arts", CheatKind::Arts, 0},     {"attr", CheatKind::AttributePoints, 5},
-        {"skill", CheatKind::SkillPoints, 5}, {"gold1", CheatKind::Gold, 1000}, {"gold2", CheatKind::Gold, 100000}};
-    std::string wrong;
-    for (const auto& b : kButtons) {
-        rig.menu.take_commands();
-        const bool found = rig.click(b.name);
-        const std::vector<CheatCommand> cmds = rig.menu.take_commands();
-        if (!found || cmds.size() != 1 || cmds[0].kind != b.kind || cmds[0].value != b.value)
-            wrong += std::string(" ") + b.name;
-    }
-    check(wrong.empty(), "jeder Knopf gibt genau seinen Befehl:" + wrong);
-
-    // Typnummer eintippen: nur Ziffern, höchstens neun, Rücktaste, Eingabe gibt den Gegenstand.
-    rig.click("item_field");
-    rig.frame(-1, -1, false, "30a1b5x");
-    rig.frame(-1, -1, false, std::string(), false, true);  // Rücktaste: die 5 geht
-    rig.frame(-1, -1, false, "75");
-    rig.frame(-1, -1, false, std::string(), true);
-    std::vector<CheatCommand> cmds = rig.menu.take_commands();
-    check(cmds.size() == 1 && cmds[0].kind == CheatKind::Item && cmds[0].value == 30175,
-          "Typnummer 30175 aus \"30a1b5x\", Rücktaste und \"75\": " +
-              (cmds.empty() ? std::string("kein Befehl") : std::to_string(cmds[0].value)));
-    rig.click("gold_field");
-    rig.frame(-1, -1, false, "12345678901234");
-    rig.click("gold_give");
-    cmds = rig.menu.take_commands();
-    check(cmds.size() == 1 && cmds[0].kind == CheatKind::Gold && cmds[0].value == 123456789,
-          "Gold höchstens neun Ziffern, Knopf gibt");
-    rig.click("item_give");
-    cmds = rig.menu.take_commands();
-    check(cmds.size() == 1 && cmds[0].kind == CheatKind::Item && cmds[0].value == 30175,
-          "der Knopf gibt die getippte Typnummer noch einmal (das Feld bleibt)");
-    MenuRig empty;
-    empty.menu.open();
-    empty.click("item_give");
-    empty.click("gold_give");
-    check(empty.menu.take_commands().empty(), "leere Felder: Geben tut nichts");
-
-    // Ein Klick neben die Felder nimmt den Fokus: Ziffern gehen dann ins Leere.
-    rig.frame(-1, -1, true);
-    rig.frame(-1, -1, false, "9", true);
-    check(rig.menu.take_commands().empty(), "ohne Fokus tippt nichts");
-
-    rig.menu.set_status("Health full");
-    rig.menu.close();
-    rig.frame(-1, -1, false);
-    check(!rig.menu.is_open() && !rig.menu.target("god", x, y) && !rig.menu.over(500, 300) &&
-              rig.menu.status() == "Health full",
-          "zu: wieder nichts, die Antwortzeile bleibt");
-}
 
 SACRED_TEST(cheat_speed_steps) {
     check(flow::next_cheat_speed(1.0) == 2.0 && flow::next_cheat_speed(2.0) == 3.0 &&

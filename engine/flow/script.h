@@ -26,7 +26,8 @@
 //   hero N             Linksklick auf Figur N der Heldenwahl (0 = links)
 //   click hud:NAME     Ziel der Spieloberfläche (engine/hud/hud.h Hud::target: hud:inventory, hud:cell:X:Y, hud:slot:N)
 //   key NAME           Taste drücken und loslassen: esc, enter, space, up, down, left, right, i, c, l, m, backspace,
-//                      delete (Eingabefelder), f10 (Cheat-Menü, hud/cheat_menu.h)
+//                      delete (Eingabefelder), pgup und pgdn (Reiter des internen Menüs), f10 (internes Menü ein- und
+//                      ausschalten, ui/internal_menu.h; öffnet auch im Hintergrundmodus)
 //   skip               Film überspringen (wie esc)
 //   type TEXT          Text tippen (Eingabefelder; Rest der Zeile, Kommas werden zu Leerzeichen)
 //   say TEXT           Chatzeile senden (Mehrspieler, Rest der Zeile)
@@ -114,13 +115,14 @@ struct ScriptFrame {
     bool tab = false;    // Tabulator gehalten
     bool key_m = false;  // Weltkarte
     bool esc = false, enter = false, space = false, up = false, down = false, left_key = false, right_key = false;
-    bool key_i = false, key_c = false;    // Inventar, Charakterfenster (engine/hud)
-    bool key_l = false;                   // Questbuch
-    bool key_f10 = false;                 // Cheat-Menü (hud/cheat_menu.h)
-    bool backspace = false, del = false;  // Eingabefelder
-    std::string typed;                    // getippter Text (type)
-    std::vector<ScriptStep> game;         // walk, cam, follow, zoom, say, attack, spawn, tp, save, load
-    std::vector<std::string> shots;       // nach dem Zeichnen speichern
+    bool key_i = false, key_c = false;        // Inventar, Charakterfenster (engine/hud)
+    bool key_l = false;                       // Questbuch
+    bool key_f10 = false;                     // internes Menü ein- und ausschalten (ui/internal_menu.h)
+    bool page_up = false, page_down = false;  // voriger und nächster Reiter des internen Menüs
+    bool backspace = false, del = false;      // Eingabefelder
+    std::string typed;                        // getippter Text (type)
+    std::vector<ScriptStep> game;             // walk, cam, follow, zoom, say, attack, spawn, tp, save, load
+    std::vector<std::string> shots;           // nach dem Zeichnen speichern
     bool quit = false;
     std::vector<std::string> messages;
     bool look = false;  // dieses Bild zeichnen: der Autopilot liest danach die Rahmen der Modelle
