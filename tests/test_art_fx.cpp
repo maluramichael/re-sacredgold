@@ -102,8 +102,12 @@ bool hue_is(const Lit& m, char hue) {
 
 }  // namespace
 
-SACRED_TEST(art_fx_table) {
-    using scene::Fx;
+namespace {
+
+using scene::Fx;
+
+// Jeder Satz hat Anzahl, Größe, Lebensrate, einen Namen und eine feste Farbe, wo er eine braucht.
+void check_presets() {
     check(scene::fx_preset(Fx::None).count == 0, "Satz None ist leer");
     for (int i = 1; i < int(Fx::Count); ++i) {
         const Fx fx = Fx(i);
@@ -116,8 +120,11 @@ SACRED_TEST(art_fx_table) {
         check(p.rgb != 0 || fx == Fx::TrailBfg || i >= int(Fx::AuraRise),
               fmt("Satz %s hat eine feste Farbe", scene::fx_name(fx)));
     }
-    // Höllenfurcht 67: die Säulen stehen als Fläche (eigene Zeile vor den allgemeinen), die Vampirin 1034 bis 1037 hat
-    // den allgemeinen Satz.
+}
+
+// Höllenfurcht 67: die Säulen stehen als Fläche (eigene Zeile vor den allgemeinen), die Vampirin 1034 bis 1037 hat
+// den allgemeinen Satz; dazu die Treffer des Originals.
+void check_special_presets() {
     const scene::ArtFxSpec* fear = scene::art_fx_spec(67);
     check(fear && fear->zone.a == Fx::FearColumn, "67: Säulen der Höllenfurcht als Fläche");
     check(scene::art_fx_spec(1034) && scene::art_fx_spec(1037) && scene::art_fx_spec(1026),
@@ -138,8 +145,10 @@ SACRED_TEST(art_fx_table) {
                   p.life_rate == -200,
               fmt("%s: %d Funken, g 180, Größe 6 wird um 4 kleiner, Leben 1,275 s", scene::fx_name(h.fx), h.count));
     }
+}
 
-    // Tabelle: Bereiche stimmen, besondere vor allgemeinen, jede Kunst der Seraphim hat etwas.
+// Tabelle: Bereiche stimmen, besondere vor allgemeinen, jede Kunst der Seraphim hat etwas.
+void check_table_entries() {
     for (size_t i = 0; i < scene::art_fx_table_size(); ++i) {
         const scene::ArtFxSpec* s = scene::art_fx_table_at(i);
         check(s && s->first <= s->last &&
@@ -165,6 +174,14 @@ SACRED_TEST(art_fx_table) {
               scene::art_draws_fx(1019, game::ArtVisual::Kind::Bolt) &&
               !scene::art_draws_fx(0, game::ArtVisual::Kind::Burst),
           "die Oberfläche lässt Punkte weg, wo Teilchen laufen");
+}
+
+}  // namespace
+
+SACRED_TEST(art_fx_table) {
+    check_presets();
+    check_special_presets();
+    check_table_entries();
 }
 
 SACRED_TEST(art_fx_systems) {
@@ -311,29 +328,28 @@ SACRED_TEST_DATA(art_fx_draw) {
     if (out) save_bmp(path_join(out, "kunstwirkungen-blatt.bmp"), sheet);
 }
 
-// Künste des Helden in der Sitzung: Ereignisse, Daueranzeigen und die Systeme, die daraus werden.
-SACRED_TEST_DATA(art_fx_session) {
-    ArtFixture f(game_dir, 1);
-    f.arts().learn_all();
-    scene::Particles p(5);
-    scene::ArtEffects fx;
-    const auto step = [&](double seconds) {
-        int made = 0;
-        for (long i = 0, n = std::lround(seconds / kDt); i < n; ++i) {
-            f.run(kDt);
-            made += fx.update(p, *f.s, kDt);
-        }
-        return made;
-    };
-    const auto has = [](const std::vector<game::ArtFx>& all, int art, Role role) {
-        return std::any_of(all.begin(), all.end(),
-                           [&](const game::ArtFx& e) { return e.art == art && e.role == role; });
-    };
+namespace {
 
+bool has(const std::vector<game::ArtFx>& all, int art, Role role) {
+    return std::any_of(all.begin(), all.end(), [&](const game::ArtFx& e) { return e.art == art && e.role == role; });
+}
+
+// Lässt die Sitzung seconds Sekunden laufen und zählt die Systeme, die die Ereignisse der Künste daraus machen.
+int step(ArtFixture& f, scene::Particles& p, scene::ArtEffects& fx, double seconds) {
+    int made = 0;
+    for (long i = 0, n = std::lround(seconds / kDt); i < n; ++i) {
+        f.run(kDt);
+        made += fx.update(p, *f.s, kDt);
+    }
+    return made;
+}
+
+// 1070: der Schlag meldet einen Treffer der Kunst, bei der Kreatur.
+void check_hit_event(ArtFixture& f) {
     const uint32_t gob = f.goblin(2);
     f.arts().take_fx();
     check(started(f.make(1070, gob)), "1070 beginnt");
-    std::vector<game::ArtFx> got = f.arts().take_fx();
+    const std::vector<game::ArtFx> got = f.arts().take_fx();
     check(has(got, 1070, Role::Hit), "1070: der Schlag meldet einen Treffer der Kunst");
     const game::ArtFx* hit = nullptr;
     for (const game::ArtFx& e : got)
@@ -342,42 +358,66 @@ SACRED_TEST_DATA(art_fx_session) {
     check(hit && t && std::fabs(hit->x - t->x) < 200 && std::fabs(hit->y - t->y) < 200 && hit->floor == 0,
           "1070: der Treffer liegt bei der Kreatur");
     check(f.arts().take_fx().empty(), "die Ereignisse sind abgeholt");
+}
 
+// 13: Blitz am Ziel, keine Fläche. Gibt das Ziel zurück.
+uint32_t check_lightning_event(ArtFixture& f) {
     f.home();
     f.clear();
     const uint32_t g3 = f.goblin(3);
     f.arts().take_fx();
     check(started(f.make(13, g3)), "13: Blitz");
-    got = f.arts().take_fx();
+    const std::vector<game::ArtFx> got = f.arts().take_fx();
     check(has(got, 13, Role::There), "13: Einschlag am Ziel");
     check(f.arts().visuals().empty() ||
               std::none_of(f.arts().visuals().begin(), f.arts().visuals().end(),
                            [](const game::ArtVisual& v) { return v.kind == game::ArtVisual::Kind::Ring; }),
           "13: keine Fläche");
+    return g3;
+}
 
-    f.heal(g3);
-    check(started(f.make(15, g3)), "15: Heiliges Licht");
-    got = f.arts().take_fx();
+// 15: Beginn der Fläche am Punkt, die Fläche trägt die Kunst, Wellen von Funken.
+void check_area_event(ArtFixture& f, uint32_t target, scene::Particles& p, scene::ArtEffects& fx) {
+    f.heal(target);
+    check(started(f.make(15, target)), "15: Heiliges Licht");
+    const std::vector<game::ArtFx> got = f.arts().take_fx();
     check(has(got, 15, Role::There), "15: Beginn der Fläche am Punkt");
     bool ring15 = false;
     for (const game::ArtVisual& v : f.arts().visuals())
         ring15 = ring15 || (v.kind == game::ArtVisual::Kind::Ring && v.art == 15);
     check(ring15, "15: die Fläche trägt die Kunst");
     p.clear();
-    const int made = step(1.5);
+    const int made = step(f, p, fx, 1.5);
     check(made >= 10 && p.systems() >= 10, fmt("15: die Fläche macht Wellen von Funken (%d)", made));
+}
 
+// 1019: Beginn bei der Heldin, die Geschosse ziehen Funken hinter sich her.
+void check_rail_event(ArtFixture& f, scene::Particles& p, scene::ArtEffects& fx) {
     f.home();
     f.clear();
     f.arts().reset();
     check(started(f.make(1019, 0)), "1019: Schienenschuss auf sich");
-    got = f.arts().take_fx();
+    const std::vector<game::ArtFx> got = f.arts().take_fx();
     check(has(got, 1019, Role::Self), "1019: Beginn bei der Heldin");
     const uint32_t shot = f.goblin(5);
     f.combat().attack(shot);
     p.clear();
-    step(1.2);
+    step(f, p, fx, 1.2);
     size_t trail = 0;
     for (const scene::ParticleSystem& sys : p.list()) trail += sys.rgb == 0x60A0FFu ? 1 : 0;
     check(trail >= 3, fmt("1019: die Geschosse ziehen Funken hinter sich her (%zu Systeme)", trail));
+}
+
+}  // namespace
+
+// Künste des Helden in der Sitzung: Ereignisse, Daueranzeigen und die Systeme, die daraus werden.
+SACRED_TEST_DATA(art_fx_session) {
+    ArtFixture f(game_dir, 1);
+    f.arts().learn_all();
+    scene::Particles p(5);
+    scene::ArtEffects fx;
+    check_hit_event(f);
+    const uint32_t g3 = check_lightning_event(f);
+    check_area_event(f, g3, p, fx);
+    check_rail_event(f, p, fx);
 }
