@@ -196,14 +196,15 @@ IDD_PAGE_TRY DIALOGEX 0, 0, 420, 240
 STYLE DS_SETFONT | DS_CONTROL | WS_CHILD
 FONT 9, "Segoe UI", 400, 0, 1
 BEGIN
-    GROUPBOX        "Cheats (off in original mode)", -1, 4, 2, 412, 34
+    GROUPBOX        "Cheats (off in original mode)", -1, 4, 2, 412, 48
     AUTOCHECKBOX    "One hit kills", IDC_DEV_CHEAT_KILL, 10, 17, 80, 12
     AUTOCHECKBOX    "Invulnerable", IDC_DEV_CHEAT_GOD, 100, 17, 80, 12
     LTEXT           "Walk speed", -1, 196, 18, 44, 10
     COMBOBOX        IDC_DEV_CHEAT_SPEED, 242, 16, 48, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     AUTOCHECKBOX    "All combat arts", IDC_DEV_CHEAT_ARTS, 304, 17, 100, 12
-    LTEXT           "Jump to something freshly built (new game as Seraphim, mouse and keys stay yours):", -1, 6, 42, 408, 10
-    LISTBOX         IDC_TRY_LIST, 6, 54, 408, 144, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP
+    AUTOCHECKBOX    "Cheat menu in the game (F10): heal, gold, items, level, points, enemies off, kill all in sight", IDC_DEV_CHEAT_MENU, 10, 33, 400, 12
+    LTEXT           "Jump to something freshly built (new game as Seraphim, mouse and keys stay yours):", -1, 6, 54, 408, 10
+    LISTBOX         IDC_TRY_LIST, 6, 66, 408, 132, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP
     PUSHBUTTON      "Try it", IDC_TRY_PLAY, 6, 203, 80, 16
     LTEXT           "Wear items (type numbers)", -1, 130, 207, 90, 10
     EDITTEXT        IDC_DEV_WEAR, 224, 204, 120, 14, ES_AUTOHSCROLL

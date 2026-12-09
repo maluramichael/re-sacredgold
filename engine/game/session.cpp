@@ -49,6 +49,13 @@ float GameSession::progress() const {
     return p;
 }
 
+void GameSession::set_hero_speed(double factor) {
+    cfg_.hero_speed = factor;
+    // Im Sattel gelten die Werte des Pferdes (Horses liest hero_speed beim Aufsitzen); zu Fuß gleich setzen.
+    if (game_ && !(horses_ && horses_->riding()))
+        game_->set_speeds(setup_.run_speed * factor, setup_.walk_speed * factor, setup_.clip_rate * factor);
+}
+
 bool GameSession::load_step() {
     const auto t0 = std::chrono::steady_clock::now();
     switch (stage_) {

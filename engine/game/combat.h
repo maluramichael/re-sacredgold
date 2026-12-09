@@ -343,6 +343,13 @@ public:
     // Cheat (-cheat-kill): jeder Schlag des Helden trifft und tötet. Läuft über den normalen Treffer, also mit
     // Erfahrung, Beute und den Auslösern der Skripte. Gehört nicht zum Spielstand.
     void set_cheat_kill(bool on) { cheat_kill_ = on; }
+    // Cheat (Menü, game/cheat_actions.h): Gegner bemerken den Helden nicht, wie unter der Wirkung von Tarnung
+    // (wecken beim Umsehen und Verfolgen des Helden entfallen). Gehört nicht zum Spielstand.
+    void set_cheat_unseen(bool on) { cheat_unseen_ = on; }
+    bool cheat_unseen() const { return cheat_unseen_; }
+    // Cheat: tötet alle feindlichen Kreaturen im Sichtbereich des Helden (Ebene, geladener Sektor, Sichtweite,
+    // Sichtlinie) wie ein Schlag des Helden (Erfahrung, Beute, SetOnKill, Todesfunktion). Rückgabe: Zahl der Getöteten.
+    int cheat_kill_in_sight();
     int take_hero_saves() {
         const int n = saves_;
         saves_ = 0;
@@ -426,6 +433,7 @@ private:
     bool sees_cell(const Creature& c, int cx, int cy) const;
     // Sieht die Kreatur den Helden so, dass ihre Sichtfunktion läuft (sdk_WAKE 0x59F580)?
     bool catches_sight(const Creature& c) const;
+    bool hero_unseen() const;  // Cheat oder Tarnung: die Gegner bemerken den Helden nicht
     int weapon_woosh_profile(int weapon_class) const;
 
     GameSession& s_;
@@ -454,6 +462,7 @@ private:
     CombatStats stats_;
     bool protected_ = false;
     bool cheat_kill_ = false;
+    bool cheat_unseen_ = false;
     int saves_ = 0;
     double time_ = 0, tick_acc_ = 0, look_acc_ = 0;
     CellPos home_;

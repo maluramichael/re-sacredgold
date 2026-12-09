@@ -251,6 +251,34 @@ Am Original gesehen (OpenSacred): zwei Punkte auf Stärke heben das höchste Leb
 
 Nebenbei behoben: der Schließknopf des Statistikfensters ragt über dessen rechten Rand, seine Mitte nahm keine Klicks an.
 
+## Cheat-Menü (#3747)
+
+Eigene Ergänzung der Engine, im Original gibt es nichts Vergleichbares. Dateien: `engine/hud/cheat_menu.*` (Fenster), `engine/flow/cheats.h` (Zustand und Befehle), `engine/flow/cheat_actions.*` (Wirkung), `engine/game/cheat_mark.*` (Marke im Spielstand), Test `tests/test_cheats.cpp`.
+
+Wann es das Menü gibt (Entwurf, am Code geprüft): nur mit dem Schalter `-cheat-menu` (Launcher, Reiter Try, Kästchen "Cheat menu in the game"), nie im Original-Modus, nie im Autopiloten (auch nicht im Erkundungslauf mit ausdrücklichen `-cheat-*`), nie im Mehrspielerspiel. Das entscheidet `GameShell::open_window` (`cheats_.menu`) und jedes Bild (`net_->in_session()`). F10 öffnet und schließt, Esc schließt zuerst das Menü, dann erst Portalliste und Esc-Menü. F10 kommt als `WM_SYSKEYDOWN`; `window.cpp` schluckt das folgende `SC_KEYMENU`, der Menümodus von Windows startet nicht. Im Testskript öffnet `key f10` es.
+
+Das Fenster tut nichts am Spiel, es sammelt `CheatCommand` (`take_commands`), die `flow::apply_cheat` ausführt. Solange es offen ist, gehören ihm die Tasten (wie dem Chat: keine Hotkeys, kein Auslösen der Kunstplätze 6 bis 0 beim Tippen einer Zahl), ein Klick darüber läuft weder in die Welt noch in die Leiste, und die rechte Taste führt keine Kunst aus. Die Welt läuft weiter.
+
+| Knopf | Befehl und Wirkung |
+|---|---|
+| Invulnerable | `Combat::set_hero_protected` (wie `-cheat-god`) |
+| One hit kills | `Combat::set_cheat_kill` (wie `-cheat-kill`) |
+| Enemies off | `Combat::set_cheat_unseen`: dieselben zwei Stellen wie die Tarnung (`hero_unseen`): das Wecken beim Umsehen entfällt, wer schon kämpft, steht still. Sichtfunktionen der Skripte laufen weiter (sie treiben Quests) |
+| Speed | schaltet 1, 2, 3, 5, 10; `GameSession::set_hero_speed` setzt Lauf, Gang und Takt sofort (im Sattel erst beim nächsten Aufsitzen, `horses.cpp` liest den Faktor dort) |
+| Heal | `Combat::script_health(0, 100)` |
+| Kill all in sight | `Combat::cheat_kill_in_sight`: feindliche, angreifbare Kreaturen der Ebene des Helden im geladenen Sektor, in Sichtweite 600 mal 400 und mit Sichtlinie, getötet wie ein Schlag des Helden (Erfahrung, Beute, `SetOnKill`, Todesfunktion) |
+| Level up | `Combat::add_experience` mit der Erfahrung bis zur nächsten Stufe (Ereignis und Punkte wie im Spiel) |
+| All combat arts | `HeroArts::learn_all` (wie `-cheat-arts`) |
+| +5 attribute / skill points | `HeroCharacter::add_points` |
+| +1000 / +100000 gold, Feld Gold | `HeroInventory::add_gold` |
+| Feld Item type | Typnummer wie bei `-wear`: muss in `Items.pak` liegen und eine Kategorie haben; `give_item` legt in den Rucksack, bei vollem Rucksack Meldung statt Gegenstand |
+
+Marke im Spielstand: `GameSession::cheated()` klebt. Sie wird gesetzt, sobald ein Befehl gewirkt hat (ein Befehl, der nichts tut, setzt sie nicht), außerdem beim Start mit `-cheat-kill`, `-cheat-god`, `-cheat-arts`, `-cheat-speed`, `-gold` und `-wear`. Das Öffnen des Menüs allein zählt nicht. Der Stand bekommt dann einen eigenen, freiwilligen Abschnitt `CHT1` (zwei u32: Version 1, Flags mit Bit 0 "Cheat benutzt"), angehängt von `interact::save_game` wie `HORS`. Stände ohne Cheat bleiben byte-gleich (kein Abschnitt), `kSaveVersion` bleibt 1, ältere Engines überspringen den Abschnitt. Beim Laden setzt der Abschnitt die Marke wieder, sie überlebt jedes weitere Speichern. Spätere Erfolge (#3344) lesen sie mit `game::cheat_mark_in(ByteView)` ohne die Sitzung zu laden. Im Format des Originals gibt es keine Stelle dafür; ein daraus exportierter Stand (`save/original`) trägt die Marke nicht (offen).
+
+Eigene Festlegungen: englische Beschriftung (wie der Launcher), Lage 400 mal rund 360 virtuelle Pixel oben mittig, Eingabefelder nehmen nur Ziffern (höchstens neun), Eingabe im Feld gibt, das Feld behält den Wert. Das Menü liest nichts aus dem Spiel außer dem eigenen Zustand (`Cheats`), der über Sitzungen im Fenster der Anwendung bleibt (ein neues Spiel im selben Lauf beginnt mit den eingeschalteten Cheats und trägt die Marke).
+
+Geprüft (`tests/test_cheats.cpp`): Klick auf jeden Knopf gibt genau seinen Befehl, Eingabefelder (Ziffern, Rücktaste, Eingabe, Grenze), jede Wirkung an einer echten Sitzung (Gold, Gegenstand 3081, Stufe, Punkte, Heilen, Tempo am laufenden Helden, Schalter), Wolf bemerkt die Heldin ohne Cheat und nicht mit "Enemies off" (kein Biss in 10 s), "Kill all in sight" tötet drei Wölfe in Sicht und lässt einen 5000 Einheiten entfernten stehen (Zählung und Erfahrung wie ein Schlag), Marke: sauberer Stand ohne Abschnitt, Stand nach Cheat mit, Laden setzt sie, Speichern behält sie, Stand ohne Abschnitt lädt sauber.
+
 ## Abweichungen vom Original
 
 - Keine Lebens- und Manakugel: Sacred hat kein Mana, das Leben zeigt der Ring um das Bildnis (interface.md). Die Engine folgt dem Original.

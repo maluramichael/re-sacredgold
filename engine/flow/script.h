@@ -112,6 +112,7 @@ struct ScriptFrame {
     bool esc = false, enter = false, space = false, up = false, down = false, left_key = false, right_key = false;
     bool key_i = false, key_c = false;    // Inventar, Charakterfenster (engine/hud)
     bool key_l = false;                   // Questbuch
+    bool key_f10 = false;                 // Cheat-Menü (hud/cheat_menu.h)
     bool backspace = false, del = false;  // Eingabefelder
     std::string typed;                    // getippter Text (type)
     std::vector<ScriptStep> game;         // walk, cam, follow, zoom, say, attack, spawn, tp, save, load

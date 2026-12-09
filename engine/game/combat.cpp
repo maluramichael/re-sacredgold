@@ -467,6 +467,33 @@ bool Combat::sees_cell(const Creature& c, int cx, int cy) const {
     return straight_line(s_.terrain(), CellPos{c.cell_x(), c.cell_y(), c.floor}, CellPos{cx, cy, -1}, nullptr);
 }
 
+bool Combat::hero_unseen() const {
+    return cheat_unseen_ || arts_->unseen();
+}
+
+int Combat::cheat_kill_in_sight() {
+    if (hero_dead()) return 0;
+    const Hero& h = s_.game().hero();
+    std::vector<uint32_t> ids;
+    for (const Creature& c : s_.population().creatures()) {
+        if (c.gone || c.dead || c.remote || c.floor != h.floor || !hostile_mode(c)) continue;
+        if (std::fabs(c.x - h.x) >= kSightX || std::fabs(c.y - h.y) >= kSightY) continue;
+        if (!s_.store().loaded(c.sector_x(), c.sector_y()) || s_.data().creatures.find(uint32_t(c.type)) == nullptr)
+            continue;
+        if (sees(c)) ids.push_back(c.id);
+    }
+    int killed = 0;
+    for (uint32_t id : ids) {
+        Creature* c = creature(id);
+        CreatureFight* f = ensure(id);
+        if (!c || !f || !f->attackable) continue;
+        if (f->phase == CreatureFight::Phase::Dying || f->phase == CreatureFight::Phase::Dead) continue;
+        kill(*c, *f, true);
+        ++killed;
+    }
+    return killed;
+}
+
 bool Combat::catches_sight(const Creature& c) const {
     const Hero& h = s_.game().hero();
     // Wer weckt: das Umsehen des Helden, feindliche mit Bit 0 bis 800 (400, solange er läuft), friedliche, solange er
@@ -847,9 +874,9 @@ void Combat::update(double dt) {
             }
             // Wecken beim Umsehen des Helden: feindlich, wach, nah, Kampftest, Sichtlinie.
             const bool wake = look && !hero_dead() && !c.scripted && !c.goto_pending && hostile_mode(c) &&
-                              !arts_->holds(c.id) && !arts_->unseen() && !arts_->converted(c.id) &&
-                              c.floor == h.floor && std::fabs(c.x - h.x) <= kAwakeX &&
-                              std::fabs(c.y - h.y) <= kAwakeY && s_.store().loaded(c.sector_x(), c.sector_y()) &&
+                              !arts_->holds(c.id) && !hero_unseen() && !arts_->converted(c.id) && c.floor == h.floor &&
+                              std::fabs(c.x - h.x) <= kAwakeX && std::fabs(c.y - h.y) <= kAwakeY &&
+                              s_.store().loaded(c.sector_x(), c.sector_y()) &&
                               dist(c.x, c.y, h.x, h.y) <= (hero_moving ? kWakeMoving : kWake) &&
                               s_.data().creatures.find(uint32_t(c.type)) != nullptr;
             if (wake) {
@@ -1324,7 +1351,7 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
             break;
     }
     // Verwirrt oder zurückgestoßen (game/arts.h): kein Weg, keine Entscheidung, ein Schlag bricht ab.
-    if (arts_->holds(c.id) || (arts_->unseen() && !f.target)) {
+    if (arts_->holds(c.id) || (hero_unseen() && !f.target)) {
         c.way.clear();
         c.way_floor.clear();
         c.next = 0;

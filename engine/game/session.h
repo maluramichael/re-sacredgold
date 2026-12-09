@@ -139,6 +139,13 @@ public:
     size_t start_creatures() const { return start_creatures_; }
     size_t start_objects() const { return start_objects_; }
 
+    // Cheat-Marke (#3747, game/cheat_actions.h): in dieser Sitzung wurde ein Cheat benutzt. Klebt, steht als eigener,
+    // freiwilliger Abschnitt im Spielstand (interact/interact_save.h) und lässt spätere Erfolge die Partie übergehen.
+    bool cheated() const { return cheated_; }
+    void mark_cheated() { cheated_ = true; }
+    // Tempofaktor zur Laufzeit (Cheat-Menü); im Sattel gilt er erst beim nächsten Aufsitzen.
+    void set_hero_speed(double factor);
+
 private:
     static constexpr int kStages = 6;
     const Vfs& vfs_;
@@ -169,6 +176,7 @@ private:
     ExploredMap explored_;
     void explore();
     ScriptHooks* hooks_ = nullptr;
+    bool cheated_ = false;
 };
 
 }  // namespace sacred::game

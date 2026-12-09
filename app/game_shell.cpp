@@ -31,6 +31,7 @@
 #include "core/image.h"
 #include "core/log.h"
 #include "display.h"
+#include "flow/cheat_actions.h"
 #include "flow/cheats.h"
 #include "flow/flow.h"
 #include "flow/script.h"
@@ -43,6 +44,7 @@
 #include "gamedata/gamedata.h"
 #include "gamedata/hero_save.h"
 #include "gfx/renderer.h"
+#include "hud/cheat_menu.h"
 #include "hud/hero_item_sink.h"
 #include "hud/horse_window.h"
 #include "hud/hud.h"
@@ -199,7 +201,8 @@ private:
     bool original_ = false;                    // Original-Modus (docs/plan.md)
     std::unique_ptr<ModScripts> mod_scripts_;  // Lua-Skripte der aktiven Mods, je Sitzung (nicht im Original-Modus)
     Cheats cheats_;
-    int turbo_ = 1;  // -turbo N: gezeichnet wird jedes N-te Spielbild
+    hud::CheatMenu cheat_menu_;  // Cheat-Menü (F10, nur mit -cheat-menu, #3747)
+    int turbo_ = 1;              // -turbo N: gezeichnet wird jedes N-te Spielbild
     uint32_t turbo_frame_ = 0;
     bool draw_ = true;
     bool extras_movie_ = false;  // Film im Menü Extras gewählt: spielt immer, auch bei "Intro-Filme überspringen"
@@ -301,6 +304,9 @@ void GameShell::open_window() {
             log_line("Cheats: töten %d, unverwundbar %d, Tempo %.1f%s", int(cheats_.kill), int(cheats_.god),
                      cheats_.speed, auto_.on ? " (kein Beweislauf)" : "");
     }
+    // Das Cheat-Menü gibt es nie im Original-Modus und nie im Autopiloten (auch nicht im Erkundungslauf).
+    cheats_.menu = !auto_.on && !original_ && arg_flag("-cheat-menu");
+    if (cheats_.menu) log_line("Cheats: Menü auf F10");
     const int user_w = settings_.width, user_h = settings_.height;
     DisplaySettings ds = display_->initial();
     if (!arg_value("-res")) {
@@ -672,9 +678,7 @@ bool GameShell::loading_step() {
                 session_->host().set_clip_lookup([m = actor_models_.get(), ses = session_.get()](int32_t t, int slot) {
                     return m->slot_duration(ses->types().get(t).model, slot);
                 });
-                session_->combat().set_hero_protected(cheats_.god);
-                session_->combat().set_cheat_kill(cheats_.kill);
-                if (cheats_.arts) session_->combat().arts().learn_all();
+                flow::apply_cheat_state(*session_, cheats_);  // god, kill, unseen, arts, Marke im Spielstand
                 actors_ = std::make_unique<scene::ActorScene>(*session_, *actor_models_, *lookup_, *pages_);
                 weather_view_ = std::make_unique<scene::WeatherView>(*pages_, *lookup_);
                 weather_ = game::Weather();
@@ -826,8 +830,10 @@ void GameShell::frame_loading() {
 void GameShell::apply_start_teleport() {
     // -gold N: Gold zum Ausprobieren von Schmied und Pferdehändler, einmal und wie die Cheats nicht im Original-Modus.
     if (!gold_given_ && !original_ && session_ && session_->has_character())
-        if (const char* g = arg_value("-gold"))
+        if (const char* g = arg_value("-gold")) {
             session_->character().inventory().add_gold(uint32_t((std::max)(0, std::atoi(g))));
+            session_->mark_cheated();
+        }
     gold_given_ = true;
     // -tp CX,CY[,E]: gleich an den Ort, an dem gearbeitet wird; nur beim Start, nicht bei späterem Laden.
     if (!start_tp_) return;
@@ -840,6 +846,7 @@ void GameShell::apply_start_wear() {
     // -wear TYP,TYP,...: Gegenstände ohne Prüfung der Anforderungen in freie Plätze legen (zum Ausprobieren, was am
     // Helden zu sehen ist); nur beim Start.
     if (!start_wear_ || !session_ || !session_->has_character()) return;
+    session_->mark_cheated();
     game::HeroInventory& inv = session_->character().inventory();
     const int hero_class = int(session_->hero_setup().hero_class);
     for (const char* p = start_wear_; p && *p; p = std::strchr(p, ','), p = p ? p + 1 : nullptr) {
@@ -1055,13 +1062,21 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     set_game_cursor(true);
     // Chat im Mehrspieler: Enter öffnet die Eingabe; solange sie offen ist, gehören Tasten ihr.
     const bool chat_used = running && net_->chat_input(in);
-    const bool chat_open = chat_used || net_->chat_open();
+    // Cheat-Menü (#3747): F10 öffnet und schließt, solange es offen ist, gehören ihm die Tasten wie dem Chat.
+    const bool k_f10 = keys_.edge(*window_, VK_F10);
+    if (running && cheats_.menu && !net_->in_session() && !(interact_ && interact_->window_open()) &&
+        (sf_.key_f10 || (this->manual() && !chat_used && k_f10)))
+        cheat_menu_.toggle();
+    if (!running || !cheats_.menu || net_->in_session()) cheat_menu_.close();
+    const bool menu_typing = cheat_menu_.is_open();
+    const bool chat_open = chat_used || net_->chat_open() || menu_typing;
     if (running && s.has_character() && !(interact_ && interact_->window_open())) {
         const bool manual = this->manual() && !chat_open;
         hud::HudInput hi;
         hi.mouse_x = in.mouse_x;
         hi.mouse_y = in.mouse_y;
-        hi.left_pressed = in.mouse_pressed;
+        // Ein Klick auf das Cheat-Menü gehört nicht der Oberfläche darunter.
+        hi.left_pressed = in.mouse_pressed && !cheat_menu_.over(in.mouse_x, in.mouse_y);
         const bool right = sf_.right || (manual && window_->mouse_right());
         hi.right_pressed = right && !prev_right_;
         prev_right_ = right;
@@ -1112,7 +1127,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             for (uint32_t id : bf.sounds)
                 if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
         }
-        art_click = hi.right_pressed;
+        art_click = hi.right_pressed && !menu_typing;
         hf = hud_.frame(*game_ui_, hi, s.character(), day_minutes);
         hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui || wf.over_ui || sm.over_ui || hz.over_ui;
         hf.click_used =
@@ -1130,7 +1145,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             reorder_ = 0;
             attack_press_ = false;
             walk_press_ = false;
-            press_on_ui_ = hf.over_ui || hf.click_used ||
+            press_on_ui_ = hf.over_ui || hf.click_used || cheat_menu_.over(in.mouse_x, in.mouse_y) ||
                            (interact_ && portal_view_.over(*interact_, float(in.mouse_x), float(in.mouse_y)));
             // Im Kinomodus nimmt die Welt keine Maus an (0x6172ED).
             if (this->manual() && s.host().cinema()) press_on_ui_ = true;
@@ -1175,7 +1190,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             log_line("Kampfkunst auf %u: %s", foe, game::art_order_name(o));
         }
         const bool manual = this->manual();
-        if (manual && !chat_used && !net_->chat_open()) {
+        if (manual && !chat_used && !net_->chat_open() && !menu_typing) {
             if (keys_.edge(*window_, VK_PRIOR)) view_.zoom = (std::min)(4.0, view_.zoom * 1.25);
             if (keys_.edge(*window_, VK_NEXT)) view_.zoom = (std::max)(0.25, view_.zoom / 1.25);
             if (window_->key_down(VK_HOME)) view_.zoom = zoom_base_;
@@ -1188,7 +1203,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             if (keys_.edge(*window_, 'H') && interact_ && interact_->horse_key()) log_line("Pferdetaste");
         }
         if (in.key_escape && !chat_used) {
-            if (interact_ && interact_->portal_menu().open)
+            if (menu_typing)
+                cheat_menu_.close();
+            else if (interact_ && interact_->portal_menu().open)
                 interact_->close_portals();
             else if (!hf.escape_used)
                 flow_.escape();  // Esc schließt erst die Fenster der Oberfläche, dann das Esc-Menü
@@ -1196,7 +1213,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         // Enter: erster Knopf des Dialogfensters bzw. Fenster ohne Knöpfe schließen (vermutet, OpenSacred: zwei
         // Methoden des Fensters führen den ersten oder zweiten Knopf aus).
-        if (interact_ && interact_->window_open() && in.key_enter && !chat_used && !net_->chat_open())
+        if (interact_ && interact_->window_open() && in.key_enter && !chat_used && !net_->chat_open() && !menu_typing)
             interact_->choose(0);
         game_time_ += dt;
         cache_time_ += dt;
@@ -1358,6 +1375,14 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             r_->set_filter(TextureFilter::Linear);
             portal_view_.frame(ui, *interact_, s, view_, in);
             interact_view_.frame(ui, *interact_, s, actors_->hits(), in);
+            if (cheat_menu_.is_open()) {
+                cheat_menu_.frame(ui, in, cheats_);
+                for (const CheatCommand& cmd : cheat_menu_.take_commands()) {
+                    const std::string msg = flow::apply_cheat(s, cheats_, cmd);
+                    cheat_menu_.set_status(msg);
+                    log_line("Cheat: %s", msg.c_str());
+                }
+            }
         }
         // Übersichtskarte über der Oberfläche, unter dem Questbuch.
         if (s.has_character() && flow_.state() == State::Playing && cinema_bars_ <= 0 &&

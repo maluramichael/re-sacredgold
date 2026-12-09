@@ -152,7 +152,7 @@ Viewers: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]` (t
 
 The launcher has a Try tab: pick a spot and start playing right there, without menu and intro. `pwsh -File tools/try.ps1` does the same from a shell. The spots are listed in `tools/try.txt`.
 
-The same tab has cheats for getting further while testing: one hit kills, invulnerable, walk speed up to 5x (`-cheat-kill`, `-cheat-god`, `-cheat-speed`). They are off in original mode, and the autopilot's proof run does not use them.
+The same tab has cheats for getting further while testing: one hit kills, invulnerable, walk speed up to 5x (`-cheat-kill`, `-cheat-god`, `-cheat-speed`), and an in-game cheat menu on F10 (`-cheat-menu`: heal, gold, items by type number, level and points, all combat arts, enemies off, kill all in sight). They are off in original mode, and the autopilot never uses them. A game where a cheat was used is marked in its save, so later achievements can ignore it.
 
 ## Autopilot
 
