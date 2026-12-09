@@ -252,35 +252,35 @@ Am Original gesehen (OpenSacred): zwei Punkte auf Stärke heben das höchste Leb
 
 Nebenbei behoben: der Schließknopf des Statistikfensters ragt über dessen rechten Rand, seine Mitte nahm keine Klicks an.
 
-## Cheat-Menü (#3747)
+## Cheats im internen Menü (#3747, #3795)
 
-Eigene Ergänzung der Engine, im Original gibt es nichts Vergleichbares. Dateien: `engine/hud/cheat_menu.*` (Fenster), `engine/flow/cheats.h` (Zustand und Befehle), `engine/flow/cheat_actions.*` (Wirkung), `engine/game/cheat_mark.*` (Marke im Spielstand), Test `tests/test_cheats.cpp`.
+Eigene Ergänzung der Engine, im Original gibt es nichts Vergleichbares. Seit #3795 ist das Cheat-Fenster (`hud/cheat_menu`) kein eigenes Fenster mehr, sondern sind die Reiter Cheats, Teleporter und Entwickler des internen Menüs (`docs/module-ui.md` "Internes Menü"). Dateien: `engine/ui/internal_menu.*` (Zeilen, Zeichnen, Maus), `engine/flow/cheats.h` (Zustand und Befehle), `engine/flow/cheat_actions.*` (Wirkung), `engine/game/cheat_mark.*` (Marke im Spielstand), Tests `tests/test_cheats.cpp` (Wirkung an einer Sitzung) und `tests/test_internal_menu.cpp` (Zeilen und Befehle).
 
-Wann es das Menü gibt (Entwurf, am Code geprüft): nur mit dem Schalter `-cheat-menu` (Launcher, Reiter Try, Kästchen "Cheat menu in the game"), nie im Original-Modus, nie im Autopiloten (auch nicht im Erkundungslauf mit ausdrücklichen `-cheat-*`), nie im Mehrspielerspiel. Das entscheidet `GameShell::open_window` (`cheats_.menu`) und jedes Bild (`net_->in_session()`). F10 öffnet und schließt, Esc schließt zuerst das Menü, dann erst Portalliste und Esc-Menü. F10 kommt als `WM_SYSKEYDOWN`; `window.cpp` schluckt das folgende `SC_KEYMENU`, der Menümodus von Windows startet nicht. Im Testskript öffnet `key f10` es.
+Wann es die Reiter gibt (am Code geprüft): nur mit dem Schalter `-cheat-menu` (Launcher, Reiter Try, Kästchen "Unlock cheats, teleporters and developer tabs"), nie im Original-Modus, nie im Autopiloten (auch nicht im Erkundungslauf mit ausdrücklichen `-cheat-*`), nie im Mehrspielerspiel. Das entscheidet `GameShell::open_window` (`cheats_.developer`) und jedes Bild (`net_->in_session()` nimmt `set_developer` zurück). Das Menü selbst öffnet die Taste `menu_key` (Vorgabe F10), Esc schließt zuerst das Menü, dann erst Portalliste und Esc-Menü. F10 kommt als `WM_SYSKEYDOWN`; `window.cpp` schluckt das folgende `SC_KEYMENU`, der Menümodus von Windows startet nicht. Im Testskript schaltet `key f10` es um.
 
-Das Fenster tut nichts am Spiel, es sammelt `CheatCommand` (`take_commands`), die `flow::apply_cheat` ausführt. Solange es offen ist, gehören ihm die Tasten (wie dem Chat: keine Hotkeys, kein Auslösen der Kunstplätze 6 bis 0 beim Tippen einer Zahl), ein Klick darüber läuft weder in die Welt noch in die Leiste, und die rechte Taste führt keine Kunst aus. Die Welt läuft weiter.
+Das Menü tut nichts am Spiel, es sammelt `MenuCommand` (`take_commands`), darunter `CheatCommand`, die `flow::apply_cheat` ausführt. Solange es offen ist, gehören ihm die Tasten (wie dem Chat: keine Hotkeys, kein Auslösen der Kunstplätze 6 bis 0 beim Tippen einer Zahl), ein Klick darüber läuft weder in die Welt noch in die Leiste, und die rechte Taste führt keine Kunst aus. Die Welt läuft weiter.
 
-| Knopf | Befehl und Wirkung |
+| Zeile (Reiter Cheats) | Befehl und Wirkung |
 |---|---|
-| Invulnerable | `Combat::set_hero_protected` (wie `-cheat-god`) |
+| Invulnerable / Unverwundbar | `Combat::set_hero_protected` (wie `-cheat-god`) |
 | One hit kills | `Combat::set_cheat_kill` (wie `-cheat-kill`) |
-| Enemies off | `Combat::set_cheat_unseen`: dieselben zwei Stellen wie die Tarnung (`hero_unseen`): das Wecken beim Umsehen entfällt, wer schon kämpft, steht still. Sichtfunktionen der Skripte laufen weiter (sie treiben Quests) |
-| Speed | schaltet 1, 2, 3, 5, 10; `GameSession::set_hero_speed` setzt Lauf, Gang und Takt sofort (im Sattel erst beim nächsten Aufsitzen, `horses.cpp` liest den Faktor dort) |
+| Enemies ignore the hero | `Combat::set_cheat_unseen`: dieselben zwei Stellen wie die Tarnung (`hero_unseen`): das Wecken beim Umsehen entfällt, wer schon kämpft, steht still. Sichtfunktionen der Skripte laufen weiter (sie treiben Quests) |
+| Walk speed | Zahl 1 bis 10 (Pfeile, Mausrad, oder Ziffern tippen und Enter); `GameSession::set_hero_speed` setzt Lauf, Gang und Takt sofort (im Sattel erst beim nächsten Aufsitzen, `horses.cpp` liest den Faktor dort). Der Befehl `Speed` mit Wert setzt genau diesen Faktor, ohne Wert schaltet er 1, 2, 3, 5, 10 |
 | Heal | `Combat::script_health(0, 100)` |
 | Kill all in sight | `Combat::cheat_kill_in_sight`: feindliche, angreifbare Kreaturen der Ebene des Helden im geladenen Sektor, in Sichtweite 600 mal 400 und mit Sichtlinie, getötet wie ein Schlag des Helden (Erfahrung, Beute, `SetOnKill`, Todesfunktion) |
 | Level up | `Combat::add_experience` mit der Erfahrung bis zur nächsten Stufe (Ereignis und Punkte wie im Spiel) |
-| All combat arts | `HeroArts::learn_all` (wie `-cheat-arts`) |
+| Learn all combat arts | `HeroArts::learn_all` (wie `-cheat-arts`); eine Aktion, kein Schalter, weil sich Künste nicht zurücknehmen lassen |
 | +5 attribute / skill points | `HeroCharacter::add_points` |
-| +1000 / +100000 gold, Feld Gold | `HeroInventory::add_gold` |
-| Feld Item type | Typnummer wie bei `-wear`: muss in `Items.pak` liegen und tragbar sein (dieselbe Auswahl wie beim Aufheben, `Interaction::adopt_item`: Waffen, Rüstung, Ringe, Tränke, Schilde, Bücher bis Aufwertungen, Runen, keine Wegweiser), Kreaturen wie 76 und Tore wie 802 lehnt das Menü ab (`-wear` prüft das nicht); `give_item` legt in den Rucksack, bei vollem Rucksack Meldung statt Gegenstand |
+| +1000 / +10000 gold | `HeroInventory::add_gold` |
+| Item type number, Give the item | Typnummer wie bei `-wear` (Ziffern tippen, Enter nimmt die Zahl, Vorgabe 3015): muss in `Items.pak` liegen und tragbar sein (dieselbe Auswahl wie beim Aufheben, `Interaction::adopt_item`: Waffen, Rüstung, Ringe, Tränke, Schilde, Bücher bis Aufwertungen, Runen, keine Wegweiser), Kreaturen wie 76 und Tore wie 802 lehnt das Menü ab (`-wear` prüft das nicht); `give_item` legt in den Rucksack, bei vollem Rucksack Meldung statt Gegenstand |
 
 Marke im Spielstand: `GameSession::cheated()` klebt. Sie wird gesetzt, sobald ein Befehl gewirkt hat (ein Befehl, der nichts tut, setzt sie nicht), außerdem beim Start mit `-cheat-kill`, `-cheat-god`, `-cheat-arts`, `-cheat-speed`, `-gold` und `-wear`. Das Öffnen des Menüs allein zählt nicht. Der Stand bekommt dann einen eigenen, freiwilligen Abschnitt `CHT1` (zwei u32: Version 1, Flags mit Bit 0 "Cheat benutzt"), angehängt von `interact::save_game` wie `HORS`. Stände ohne Cheat bleiben byte-gleich (kein Abschnitt), `kSaveVersion` bleibt 1, ältere Engines überspringen den Abschnitt. Beim Laden setzt der Abschnitt die Marke wieder, sie überlebt jedes weitere Speichern. Spätere Erfolge (#3344) lesen sie mit `game::cheat_mark_in(ByteView)` ohne die Sitzung zu laden. Im Format des Originals gibt es keine Stelle dafür; ein daraus exportierter Stand (`save/original`) trägt die Marke nicht (offen).
 
-Eigene Festlegungen: englische Beschriftung (wie der Launcher), Lage 400 mal rund 360 virtuelle Pixel oben mittig, Eingabefelder nehmen nur Ziffern (höchstens neun), Eingabe im Feld gibt, das Feld behält den Wert. Das Menü liest nichts aus dem Spiel außer dem eigenen Zustand (`Cheats`), der über Sitzungen im Fenster der Anwendung bleibt (ein neues Spiel im selben Lauf beginnt mit den eingeschalteten Cheats und trägt die Marke).
+Die Zeilen zeigen den Zustand der Cheats (`Cheats`, über Sitzungen im Fenster der Anwendung; ein neues Spiel im selben Lauf beginnt mit den eingeschalteten Cheats und trägt die Marke). Schalten im Menü gibt einen Befehl, der Zustand folgt erst mit der Wirkung (`InternalMenu::sync_cheats` in jedem Bild).
 
-Nicht im Fenster ausprobiert (nur am Code gelesen und im Test ohne Fenster geprüft, 09.12.2026): F10 gegen den Menümodus von Windows (`window.cpp` schluckt `SC_KEYMENU`), das Verhalten der Tasten und Klicks bei offenem Menü in `game_shell.cpp` und das Zeichnen des Fensters im Spiel. Bei offener Weltkarte oder offenem Questbuch (beide zeichnen darüber) gibt es kein Menü: F10 tut dann nichts, ein offenes Menü schließt.
+Bei offener Weltkarte oder offenem Questbuch (beide zeichnen darüber) und bei offenem Dialogfenster gibt es kein Menü: die Taste tut dann nichts, ein offenes Menü schließt.
 
-Geprüft (`tests/test_cheats.cpp`): Klick auf jeden Knopf gibt genau seinen Befehl, Eingabefelder (Ziffern, Rücktaste, Eingabe, Grenze), jede Wirkung an einer echten Sitzung (Gold, Gegenstand 3081, Stufe, Punkte, Heilen, Tempo am laufenden Helden, Schalter), Wolf bemerkt die Heldin ohne Cheat und nicht mit "Enemies off" (kein Biss in 10 s), "Kill all in sight" tötet drei Wölfe in Sicht und lässt einen 5000 Einheiten entfernten stehen (Zählung und Erfahrung wie ein Schlag), Marke: sauberer Stand ohne Abschnitt, Stand nach Cheat mit, Laden setzt sie, Speichern behält sie, Stand ohne Abschnitt lädt sauber.
+Geprüft (`tests/test_cheats.cpp`): jede Wirkung an einer echten Sitzung (Gold, Gegenstand 3081, Stufe, Punkte, Heilen, Tempo am laufenden Helden, Schalter), Wolf bemerkt die Heldin ohne Cheat und nicht mit "Enemies off" (kein Biss in 10 s), "Kill all in sight" tötet drei Wölfe in Sicht und lässt einen 5000 Einheiten entfernten stehen (Zählung und Erfahrung wie ein Schlag), Marke: sauberer Stand ohne Abschnitt, Stand nach Cheat mit, Laden setzt sie, Speichern behält sie, Stand ohne Abschnitt lädt sauber. Die Zeilen und ihre Befehle prüft `tests/test_internal_menu.cpp` (`internal_menu_cheats`); im Bild geprüft am 09.12.2026 (Reiter Cheats mit `-cheat-god`, Heilen, Tempo über die Pfeiltasten, Teleport zum Schmied).
 
 ## Abweichungen vom Original
 

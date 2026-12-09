@@ -143,7 +143,7 @@ public:
     // freiwilliger Abschnitt im Spielstand (interact/interact_save.h) und lässt spätere Erfolge die Partie übergehen.
     bool cheated() const { return cheated_; }
     void mark_cheated() { cheated_ = true; }
-    // Tempofaktor zur Laufzeit (Cheat-Menü); im Sattel gilt er erst beim nächsten Aufsitzen.
+    // Tempofaktor zur Laufzeit (Reiter Cheats des internen Menüs); im Sattel gilt er erst beim nächsten Aufsitzen.
     void set_hero_speed(double factor);
 
 private:

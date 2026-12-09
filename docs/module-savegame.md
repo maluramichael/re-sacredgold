@@ -65,7 +65,7 @@ Erweiterung der Interaktion (`interact/interact_save.h`), Abschnitt `INTR`: Bode
 
 Händler (`interact/trade.h`), Abschnitt `TRAD`: Kennung des letzten Händlers (u64) und seine Stufe, Zustand des Würfels, je Ware Seite, Zelle, Kennung, Typ, Kategorie, Name, Wertesatz und gesockelte Werte, dann je Kreatur mit Diensten (Schmied, Händler, Kampfmeister) Kennung und Bits. Kein Pflichtabschnitt: ein älterer Stand lädt mit leerem Sortiment, seine schon angelegten Kreaturen sind erst nach dem Neuanlegen ihres Sektors wieder Händler. Spielstände des Originals bringen die Dienste nicht mit.
 
-Abschnitt `CHT1` (`game/cheat_mark.h`, #3747, freiwillig): zwei u32, Version 1 und Flags (Bit 0: in dieser Partie wurde ein Cheat benutzt). Nur Stände nach einem Cheat tragen ihn, sonst bleiben sie byte-gleich; `kSaveVersion` bleibt 1. Laden setzt `GameSession::cheated()`, `cheat_mark_in` liest die Marke ohne Sitzung. Siehe `docs/module-hud.md` "Cheat-Menü".
+Abschnitt `CHT1` (`game/cheat_mark.h`, #3747, freiwillig): zwei u32, Version 1 und Flags (Bit 0: in dieser Partie wurde ein Cheat benutzt). Nur Stände nach einem Cheat tragen ihn, sonst bleiben sie byte-gleich; `kSaveVersion` bleibt 1. Laden setzt `GameSession::cheated()`, `cheat_mark_in` liest die Marke ohne Sitzung. Siehe `docs/module-hud.md` "Cheats im internen Menü".
 
 Abschnitt `ITEM` (`interact/interact_save.cpp`, Karte 3705): Zähler von `SetOnKill` und `SetOnCollect` (Typ, offen, verlangt, Funktion), Beute von `SetDrop`, Kartenzeichen, mit `SetCV` gesetzte Grundwerte und die Klickflächen (Zelle, Zahl der Nutzungen, Rechteck, Art, Text, Funktion). Kein Pflichtabschnitt: ältere Stände behalten, was das Startskript angelegt hat.
 

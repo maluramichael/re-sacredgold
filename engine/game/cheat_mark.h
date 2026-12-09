@@ -1,5 +1,5 @@
 #pragma once
-// Cheat-Marke im Spielstand (#3747, docs/module-hud.md "Cheat-Menü"): ein eigener, freiwilliger Abschnitt "CHT1".
+// Cheat-Marke im Spielstand (#3747, docs/module-hud.md "Cheats im internen Menü"): ein eigener, freiwilliger Abschnitt "CHT1".
 // Er steht nur in Ständen einer Partie, in der ein Cheat gewirkt hat (GameSession::cheated). Stände ohne ihn gelten als
 // sauber, die Version des Formats (kSaveVersion) bleibt gleich: ältere Engines überspringen den Abschnitt. Spätere
 // Erfolge (#3344) lesen die Marke mit cheat_mark_in und zählen so eine Partie nicht.
