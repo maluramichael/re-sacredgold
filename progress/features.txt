@@ -58,6 +58,7 @@ Game | Quest state (accepted quests, log, compass goal) | interact_dialog
 Game | Doors, chests and triggers | interact_chest,interact_door
 Game | Teleports into caves and dungeons | interact_cave
 Game | Teleporter stones (travel between them) | waypoint_travel
+Game | Horses | horse_balance_data,horse_prices,horse_riding_rules,horse_stables,horse_buy,horse_ride,horse_blocked_cells,horse_rider_motions,horse_sell_heal,horse_dwarf,horse_window_flow,horse_save
 Game | Save and load | savegame_roundtrip,savegame_header_rejects,savegame_music,savegame_map,save_store_roundtrip,original_save_synthetic,original_save_rejects_damage,original_save_files,original_save_into_session,original_save_write_identity,original_save_write_patch,original_save_write_rejects,original_save_write_files,original_save_export_session,deflate_roundtrip
 Game | Autopilot plays from program start into the first quest | autopilot_playthrough
 
