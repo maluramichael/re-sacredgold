@@ -25,9 +25,10 @@
 using namespace sacred;
 using sacred::test::check;
 
-SACRED_TEST_DATA(progress_script_host) {
-    uint64_t per_op[256] = {};
-    uint64_t total = 0;
+namespace {
+
+// Zählt die Datensätze aller Skriptbäume je Typ.
+void count_records(const std::string& game_dir, uint64_t* per_op, uint64_t* total) {
     for (const std::string& rel : script::script_directories()) {
         std::string d = rel;
         std::replace(d.begin(), d.end(), '/', '\\');
@@ -36,70 +37,98 @@ SACRED_TEST_DATA(progress_script_host) {
             const std::vector<uint8_t> data = read_file(path_join(dir, name));
             const script::CodeScan s = script::scan_code({data.data(), data.size()});
             for (int i = 0; i < 256; ++i) per_op[i] += s.per_op[i];
-            total += s.records;
+            *total += s.records;
         }
     }
+}
 
-    Vfs vfs(game_dir, "");
-    // Ein Durchlauf einer Sitzung (Grundspiel oder Add-on, je mit dem Baum der Seraphim). Er liefert die Typen, die der
-    // Host mit Wirkung umgesetzt hat. Zwei Sitzungen, weil SetFocus nur in den Bäumen des Add-ons, der Gladiatorin und
-    // der gemeinsamen Bäume vorkommt, nicht im Grundbaum der Seraphim.
-    const auto walk = [&](bool underworld) {
-        game::SessionConfig cfg;
-        cfg.hero.hero_class = 1;
-        cfg.hero.underworld = underworld;
-        game::GameSession session(vfs, cfg);
-        // Paket interact: Auslöser, Dialogtabellen und Meldungen des Startskripts zählen mit, wenn sie Wirkung haben.
-        interact::Interaction interaction(session);
-        while (!session.load_step()) {
-        }
-        // Beim Start läuft nur ein kleiner Teil der Typen. Danach jede Funktion des Baums einmal, mit den echten
-        // Operanden: ein Typ zählt, wenn er dabei mindestens einmal Wirkung hatte (und nebenbei darf nichts abstürzen).
-        // FillChest wirkt nur, während ein Behälter geöffnet wird (seine Funktion hat sonst kein Objekt): erst eine
-        // Truhe auf dem normalen Weg öffnen, vor dem Durchlauf, der Funktionen als erledigt zurücklassen kann.
-        for (const game::WorldObject& o : session.population().objects()) {
-            if (o.gone || o.contents.find("ill") == std::string::npos) continue;
-            interaction.use_now(o.id);
-            if (session.host().stats().handled_ops.count(78)) break;
-        }
-        const script::Vectoren& vec = session.tree().vectoren();
-        const int functions = int(vec.functions.size());
-        const auto run_all = [&] {
-            for (int i = 1; i < functions; ++i) {
-                session.host().begin(game::Origin::Script, 40, 40);
-                session.interpreter().run_function(i);
-            }
-        };
-        run_all();
-        // Zweiter Durchlauf wie ein Spiel, das alle Quests aufgenommen hat: jede Quest eingerichtet und betreten (ihre
-        // Figuren und Objekte stehen), dann jede Funktion noch einmal. Ohne das lehnt der Interpreter alle Funktionen
-        // der Quests ab (sie sind nicht eingerichtet), und kein Befehl findet seine Kreatur oder sein Objekt.
-        for (size_t q = 1; q < vec.quests.size(); ++q) session.interpreter().set_up_quest(int32_t(vec.quests[q].id));
-        for (size_t q = 1; q < vec.quests.size(); ++q) {
-            session.host().begin(game::Origin::Script, 40, 40);
-            session.interpreter().trigger_quest(int32_t(vec.quests[q].id));
-        }
-        run_all();
-        // Kopfgeldbelohnung: der Knopf zählt Kopfgeld5 hoch und gibt bei 21 (und noch nicht gesetztem Questbit 7)
-        // Attribut- und Fertigkeitspunkte. Der Stand "20 Kopfgelder erledigt" bringt ihn dorthin.
-        session.interpreter().set_var("Kopfgeld5", 20);
+// FillChest wirkt nur, während ein Behälter geöffnet wird (seine Funktion hat sonst kein Objekt): erst eine Truhe auf
+// dem normalen Weg öffnen, vor dem Durchlauf, der Funktionen als erledigt zurücklassen kann.
+void open_a_chest(game::GameSession& session, interact::Interaction& interaction) {
+    for (const game::WorldObject& o : session.population().objects()) {
+        if (o.gone || o.contents.find("ill") == std::string::npos) continue;
+        interaction.use_now(o.id);
+        if (session.host().stats().handled_ops.count(78)) return;
+    }
+}
+
+void run_all_functions(game::GameSession& session) {
+    const int functions = int(session.tree().vectoren().functions.size());
+    for (int i = 1; i < functions; ++i) {
         session.host().begin(game::Origin::Script, 40, 40);
-        session.interpreter().run_function("btn_Kopfgeldbelohnung");
-        // DQStartRegion<n> (CheckForQuestPool) lehnt das Original schon am Namen ab (0x46BB72), der Interpreter auch.
-        // Hier läuft ihr Strom trotzdem, damit der Befehl seine (leere) Vorlagenliste durchsucht.
-        for (int i = 1; i < functions; ++i) {
-            if (vec.functions[size_t(i)].name.compare(0, 13, "DQStartRegion") != 0) continue;
-            session.host().begin(game::Origin::Script, 40, 40);
-            script::CallContext ctx;
-            ctx.function = i;
-            session.interpreter().run_stream(session.tree().function_code(i), ctx);
-        }
-        std::set<uint16_t> ops;
-        for (const auto& e : session.host().stats().handled_ops) ops.insert(e.first);
-        return ops;
-    };
-    std::set<uint16_t> handled = walk(false);
-    const std::set<uint16_t> addon = walk(true);
+        session.interpreter().run_function(i);
+    }
+}
+
+// Wie ein Spiel, das alle Quests aufgenommen hat: jede Quest eingerichtet und betreten (ihre Figuren und Objekte
+// stehen). Ohne das lehnt der Interpreter alle Funktionen der Quests ab, und kein Befehl findet seine Kreatur.
+void enter_all_quests(game::GameSession& session) {
+    const script::Vectoren& vec = session.tree().vectoren();
+    for (size_t q = 1; q < vec.quests.size(); ++q) session.interpreter().set_up_quest(int32_t(vec.quests[q].id));
+    for (size_t q = 1; q < vec.quests.size(); ++q) {
+        session.host().begin(game::Origin::Script, 40, 40);
+        session.interpreter().trigger_quest(int32_t(vec.quests[q].id));
+    }
+}
+
+// Kopfgeldbelohnung: der Knopf zählt Kopfgeld5 hoch und gibt bei 21 (und noch nicht gesetztem Questbit 7) Attribut- und
+// Fertigkeitspunkte. Der Stand "20 Kopfgelder erledigt" bringt ihn dorthin.
+void claim_bounty(game::GameSession& session) {
+    session.interpreter().set_var("Kopfgeld5", 20);
+    session.host().begin(game::Origin::Script, 40, 40);
+    session.interpreter().run_function("btn_Kopfgeldbelohnung");
+}
+
+// DQStartRegion<n> (CheckForQuestPool) lehnt das Original schon am Namen ab (0x46BB72), der Interpreter auch. Hier
+// läuft ihr Strom trotzdem, damit der Befehl seine (leere) Vorlagenliste durchsucht.
+void run_region_streams(game::GameSession& session) {
+    const script::Vectoren& vec = session.tree().vectoren();
+    const int functions = int(vec.functions.size());
+    for (int i = 1; i < functions; ++i) {
+        if (vec.functions[size_t(i)].name.compare(0, 13, "DQStartRegion") != 0) continue;
+        session.host().begin(game::Origin::Script, 40, 40);
+        script::CallContext ctx;
+        ctx.function = i;
+        session.interpreter().run_stream(session.tree().function_code(i), ctx);
+    }
+}
+
+// Ein Durchlauf einer Sitzung (Grundspiel oder Add-on, je mit dem Baum der Seraphim). Er liefert die Typen, die der
+// Host mit Wirkung umgesetzt hat. Zwei Sitzungen, weil SetFocus nur in den Bäumen des Add-ons, der Gladiatorin und der
+// gemeinsamen Bäume vorkommt, nicht im Grundbaum der Seraphim. Beim Start läuft nur ein kleiner Teil der Typen, danach
+// jede Funktion einmal mit den echten Operanden, nach dem Betreten aller Quests noch einmal.
+enum class Edition { Base, Underworld };
+
+std::set<uint16_t> walk_session(const Vfs& vfs, Edition edition) {
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 1;
+    cfg.hero.underworld = edition == Edition::Underworld;
+    game::GameSession session(vfs, cfg);
+    // Paket interact: Auslöser, Dialogtabellen und Meldungen des Startskripts zählen mit, wenn sie Wirkung haben.
+    interact::Interaction interaction(session);
+    while (!session.load_step()) {
+    }
+    open_a_chest(session, interaction);
+    run_all_functions(session);
+    enter_all_quests(session);
+    run_all_functions(session);
+    claim_bounty(session);
+    run_region_streams(session);
+    std::set<uint16_t> ops;
+    for (const auto& e : session.host().stats().handled_ops) ops.insert(e.first);
+    return ops;
+}
+
+}  // namespace
+
+SACRED_TEST_DATA(progress_script_host) {
+    uint64_t per_op[256] = {};
+    uint64_t total = 0;
+    count_records(game_dir, per_op, &total);
+
+    const Vfs vfs(game_dir, "");
+    std::set<uint16_t> handled = walk_session(vfs, Edition::Base);
+    const std::set<uint16_t> addon = walk_session(vfs, Edition::Underworld);
     handled.insert(addon.begin(), addon.end());
 
     uint64_t done = 0;

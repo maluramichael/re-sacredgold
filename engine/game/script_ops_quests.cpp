@@ -76,10 +76,10 @@ bool GameScriptHost::reject_quest() {
     // 0x696060: rand() % 11 über REJECTNQ<KLASSE>01 bis 11 für die sechs Klassen mit Zeilen im Ton; Zwerg und Dämonin
     // (deren Zeilen in der Tabelle stehen) sagen nichts. Ob die Sprachqualität (+0x82, "SOUNDQUALITY") 0 ist und die
     // Zeile dann ausfällt, kennt die Engine nicht (vermutet: Sprache immer an).
-    static const char* const kVoice[] = {"SERA", "GLAD", "MAGE", "DELF", "HELF", "VAMP"};
+    static const char* const voice[] = {"SERA", "GLAD", "MAGE", "DELF", "HELF", "VAMP"};
     if (hero_class_ < 1 || hero_class_ > 6) return false;
     char name[40];
-    std::snprintf(name, sizeof name, "SOUND_FX_REJECTNQ%s%02d", kVoice[hero_class_ - 1], int(random() % 11) + 1);
+    std::snprintf(name, sizeof name, "SOUND_FX_REJECTNQ%s%02d", voice[hero_class_ - 1], int(random() % 11) + 1);
     last_reject_ = name;
     sounds_.push_back(last_reject_);
     ++stats_.sounds;

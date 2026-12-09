@@ -58,13 +58,13 @@ struct World {
         while (!s->load_step()) {
         }
     }
-    void exec(Rec r) {
+    void exec(Rec r) const {
         r.b[2] = uint8_t(r.b.size());
         r.b[3] = uint8_t(r.b.size() >> 8);
         s->host().begin(game::Origin::Script, 40, 40);
         s->interpreter().run_stream(ByteView(r.b.data(), r.b.size()), script::CallContext());
     }
-    game::GameScriptHost& host() { return s->host(); }
+    game::GameScriptHost& host() const { return s->host(); }
 };
 
 // Wie oft der Host einen Typ mit Wirkung umgesetzt hat.
@@ -78,7 +78,7 @@ uint64_t handled(game::GameScriptHost& host, uint16_t op) {
 // HeroQBit mit den Bedingungen 9B (gesetzt) und 9C (nicht gesetzt), je Schwierigkeit; an der Kopfgeldbelohnung der
 // Seraphim (0x4987B0 Fall 9C, 0x424D50, 0x424DA0): der Knopf gibt beim 21. Kopfgeld einmal je zwei Punkte.
 SACRED_TEST_DATA(script_quest_bits) {
-    World w(game_dir);
+    const World w(game_dir);
     game::GameScriptHost& host = w.host();
     check(!host.hero_qbit(7) && !host.hero_qbit(-1) && !host.hero_qbit(160), "frisches Spiel: kein Questbit gesetzt");
 
@@ -135,10 +135,14 @@ SACRED_TEST_DATA(script_quest_bits) {
     w.exec(Rec(139).num(0x0B, 3));
     check(w.s->character().attribute_points() == attribute + 2 && w.s->character().skill_points() == skill + 3,
           "GiveStat 2 und GiveSkill 3 geben freie Punkte");
+}
 
-    // Spielstand: das Bit bleibt, und ein Stand ohne die Zählung am Ende des Abschnitts SWLD lädt ohne Bits.
+// Spielstand: das Bit bleibt, und ein Stand ohne die Zählung am Ende des Abschnitts SWLD lädt ohne Bits.
+SACRED_TEST_DATA(script_quest_bits_save) {
+    const World w(game_dir);
+    w.exec(Rec(68).str(0x01, "heroqbit").num(0x0B, 7));
     const std::vector<uint8_t> buf = game::save_session(*w.s);
-    World t(game_dir);
+    const World t(game_dir);
     std::string err;
     check(game::load_session_state(*t.s, ByteView(buf.data(), buf.size()), &err), "Spielstand laden: " + err);
     check(t.host().hero_qbit(7) && !t.host().hero_qbit(6), "das Questbit steht im Spielstand");
@@ -156,7 +160,7 @@ SACRED_TEST_DATA(script_quest_bits) {
 
 // RejectQuest: ein Spruch des Helden je Klasse (0x696060); der Zwerg und die Dämonin sagen nichts.
 SACRED_TEST_DATA(script_reject_quest) {
-    World w(game_dir, 1);
+    const World w(game_dir, 1);
     game::GameScriptHost& host = w.host();
     host.take_sounds();
     w.exec(Rec(126).num(0x0B, 0));
@@ -166,7 +170,7 @@ SACRED_TEST_DATA(script_reject_quest) {
     const std::vector<std::string> sounds = host.take_sounds();
     check(sounds.size() == 1 && sounds[0] == said && host.stats().rejects == 1, "der Spruch kommt als Ton");
     // Alle 66 Zeilen liegen in sound.pak (Kennungen aus der Tabelle der Exe).
-    SoundPak pak(path_join(game_dir, "PAK/sound.pak"));
+    const SoundPak pak(path_join(game_dir, "PAK/sound.pak"));
     size_t empty = 0;
     for (const char* cls : {"SERA", "GLAD", "MAGE", "DELF", "HELF", "VAMP"})
         for (int n = 1; n <= 11; ++n) {
@@ -181,7 +185,7 @@ SACRED_TEST_DATA(script_reject_quest) {
     host.set_hero_class(2);
     w.exec(Rec(126));
     check(host.last_reject().compare(0, 21, "SOUND_FX_REJECTNQGLAD") == 0, "Gladiatorin: GLAD");
-    for (uint32_t cls : {8u, 9u}) {
+    for (const uint32_t cls : {8u, 9u}) {
         host.set_hero_class(cls);
         host.take_sounds();
         w.exec(Rec(126));
@@ -197,7 +201,7 @@ SACRED_TEST_DATA(script_reject_quest) {
 // CheckForQuestPool, GetClientVars und AddHandel: im Original ohne sichtbare Wirkung, hier durchlaufen sie ihre Suche
 // und lassen Welt und Variablen, wie sie sind.
 SACRED_TEST_DATA(script_quest_inert) {
-    World w(game_dir);
+    const World w(game_dir);
     game::GameScriptHost& host = w.host();
     const size_t creatures = w.s->population().creatures().size();
     const size_t vars = w.s->interpreter().variables().size();
@@ -233,7 +237,7 @@ SACRED_TEST_DATA(script_quest_inert) {
 // Waffenpool (114): jeder Datensatz fügt den letzten Gegenstand dem Pool an (Doppelte bleiben); nach dem Start ersetzt
 // wea.bin die Pools (0x470B20).
 SACRED_TEST_DATA(script_weapon_pools) {
-    World w(game_dir);
+    const World w(game_dir);
     game::GameScriptHost& host = w.host();
     const GameData gd = GameData::load(w.vfs);
     check(host.weapon_pools().size() >= gd.wea.lists.size(), "256 Pools");
