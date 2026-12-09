@@ -1,10 +1,21 @@
-# Quest 56: in Braverock zu Lara Aisha (res:18239), dann zu ihrem Verbindungsmann (res:18243) (docs/loesungsweg.md 26).
+# Quest 56 und 57: in Braverock zu Lara Aisha (res:18239), dann zu ihrem Verbindungsmann Pry (res:18243), der ihn zum
+# Eingang der Taverne führt (docs/loesungsweg.md 26). Weiter: in die Taverne, Pry folgt der Kanalisation (OMO57Follow*).
 step S11
 limit 6000
 protect on
 march res:18239 6
 shot 41-lara-aisha
 talk res:18239
-close
+close                  # exit56: der Spitzel (res:18243) erscheint in der Hauptstadt
 shot 42-nach-lara
+march res:18243 6
+shot 43-spitzel
+talk res:18243
+shot 44-spitzel-dialog
+close                  # Quest 56 endet, Quest 57 beginnt: Kanalisation, Ziel 2506,2194 an der Taverne
+expect quest 56 done
+expect quest 57 open
+march 2506 2194 3
+shot 45-taverne
+expect quest 57 open
 protect off
