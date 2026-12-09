@@ -29,8 +29,6 @@ include(cmake/ReCheck.cmake)
 
 # Gemeinsamer Code aller Nachbauten (tools/sync-common.ps1, nie hier ändern).
 add_subdirectory(common)
-# Lua 5.4 als Quelltext für Mod-Skripte (engine/lua_host, THIRD_PARTY.md), reines C, ohne Warnungen nur für diesen Fremdcode.
-add_subdirectory(third_party/lua)
 add_subdirectory(engine)
 add_subdirectory(app)
 add_subdirectory(launcher)

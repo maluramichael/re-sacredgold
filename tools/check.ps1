@@ -24,7 +24,7 @@ $BuildTarget = @()                     # nur diese Ziele bauen (z. B. die Testpr
 $TestEnv = @{}                         # ASan mit Spieldaten bräuchte SACRED_TEST_MEM_MB=3072
 $BuildLock = "Global\re-sacredgold-build"   # dieselbe Sperre wie tools/build.ps1
 $AsanOptions = ""                      # z. B. "quarantine_size_mb=32"; nie continue_on_error=1 (endet mit 0)
-$TidySkip = ""                         # Muster für Dateien ohne Lint (Hook-Nachbauten), z. B. "^src/.*/game/"
+$TidySkip = "[\\/]third_party[\\/]"       # Muster für Dateien ohne Lint: Fremdcode (Lua in common/third_party)
 
 $repo = Split-Path -Parent $PSScriptRoot
 Set-Location $repo

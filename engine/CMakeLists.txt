@@ -4,10 +4,8 @@ add_library(sacred_engine STATIC ${SACRED_ENGINE_SOURCES})
 target_include_directories(sacred_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # re_common: gemeinsamer Code (core/background.h leitet dorthin weiter).
 target_link_libraries(sacred_engine PUBLIC re_common)
-# Lua-Host für Mod-Skripte (lua_host/, Bausteingerüst für common/, siehe docs/module-mods.md): Header unter re/, Lua selbst
-# (third_party/lua) bleibt im Host verborgen.
-target_include_directories(sacred_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/lua_host/include)
-target_link_libraries(sacred_engine PRIVATE re_lua)
+# Lua-Host für Mod-Skripte (common/, HANDBUCH.md Abschnitt 36, docs/module-mods.md): Lua selbst liegt in common/third_party/lua.
+target_link_libraries(sacred_engine PUBLIC re_lua_host)
 # gdi32/user32: Fenster und Bildausgabe per StretchDIBits (engine/platform/window.cpp), auf jedem XP vorhanden.
 target_link_libraries(sacred_engine PUBLIC gdi32 user32)
 # dsound/msacm32: Ton über DirectSound 8 und MP3 über den ACM-Codec von Windows (engine/audio/), beide auf jedem XP SP3 vorhanden.

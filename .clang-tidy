@@ -20,5 +20,7 @@ Checks: >
   -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling
 WarningsAsErrors: '*'
 HeaderFilterRegex: '[\\/](engine|app|launcher|setup|master_server|common|tests|src)[\\/]'
+# Fremdcode (common/third_party/lua): Funde in seinen Headern nicht melden (HANDBUCH.md Abschnitt 36).
+ExcludeHeaderFilterRegex: '[\\/]third_party[\\/]'
 # MSVC-Header: offsetof ist sonst für clang in static_assert kein konstanter Ausdruck.
 ExtraArgs: ['-D_CRT_USE_BUILTIN_OFFSETOF']

@@ -1,5 +1,5 @@
 /*
-** re-sacredgold: Konfiguration für Lua 5.4.9 (über LUA_USER_H eingebunden, der Lua-Quelltext bleibt unverändert).
+** re-playbook common/ (aus re-sacredgold): Konfiguration für Lua 5.4.9 (über LUA_USER_H eingebunden, der Lua-Quelltext bleibt unverändert).
 ** Beide Makros entfernen Zufall aus Lua, damit ein Mod bei gleicher Eingabe immer dasselbe tut:
 **   luai_makeseed:    Saat der Zeichenketten-Hashes. Lua mischt sonst time() und Adressen ein (ASLR); die Reihenfolge
 **                     von pairs() über Zeichenketten-Schlüssel änderte sich dann von Lauf zu Lauf.

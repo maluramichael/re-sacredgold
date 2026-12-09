@@ -7,7 +7,7 @@ If you use or redistribute this code, keep this notice and credit Michael Malura
 The files under common/ are a copy of shared code from Michael Malura's
 re-playbook and keep the MIT license named in their headers.
 
-The engine embeds Lua 5.4.9 (third_party/lua, see THIRD_PARTY.md) for mod scripts:
+The engine embeds Lua 5.4.9 (common/third_party/lua, see THIRD_PARTY.md) for mod scripts:
 
 Copyright (C) 1994-2026 Lua.org, PUC-Rio.
 

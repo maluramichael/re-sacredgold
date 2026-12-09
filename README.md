@@ -221,8 +221,8 @@ Put a `mods` folder next to `sacred.exe` (or pass `-mods <folder>`), one subfold
 | `engine/core` | bytes, files, inflate, images (TGA and PNG readers), log |
 | `engine/assets` | PAK container, textures, virtual file system with mod overlay |
 | `engine/mods` | load order, `mod.ini`, loose files replacing single archive entries, texts, table rows and script functions, Lua scripts of mods |
-| `engine/lua_host` | the game-independent Lua host (sandbox, limits, events, manifest), a building block for shared code |
-| `third_party/lua` | Lua 5.4.9 source, unmodified ([THIRD_PARTY.md](THIRD_PARTY.md)) |
+| `common/` (`re_lua_host`) | the game-independent Lua host (sandbox, limits, events, manifest), shared by all re-* projects |
+| `common/third_party/lua` | Lua 5.4.9 source, unmodified ([THIRD_PARTY.md](THIRD_PARTY.md)) |
 | `engine/world` | sectors, floor, statics, tiles, sprites, world drawing |
 | `engine/flow` | the session from the logos through menu and loading into the game, test scripts, the autopilot |
 | `engine/game`, `engine/scene` | game state (hero, walking, path finding, script host, creatures and objects, their behaviour) and drawing the world and its models over the renderer |

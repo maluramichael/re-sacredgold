@@ -1,4 +1,4 @@
-# Lua 5.4.9 als Quelltext (siehe THIRD_PARTY.md im Wurzelordner). Reines C, unverändert aus dem Tarball von lua.org;
+# Lua 5.4.9 als Quelltext (Lizenz: LICENSE hier; jedes Projekt, das re_lua_host linkt, nennt sie in NOTICE oder THIRD_PARTY.md). Reines C, unverändert aus dem Tarball von lua.org;
 # nur der Rumpf der Bibliothek: ohne lua.c, luac.c, linit.c (eigener Aufbau in lua_host.cpp), liolib.c, loslib.c,
 # loadlib.c, ldblib.c. Die gesperrten Bibliotheken (io, os, package, debug) sind damit nicht einmal gelinkt.
 enable_language(C)
