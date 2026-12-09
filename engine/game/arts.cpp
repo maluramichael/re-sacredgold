@@ -760,7 +760,7 @@ void HeroArts::begin() {
 
     const bool spell = a.style == ArtStyle::Spell;
     const Clip clip = spell ? Clip{spell_slot(a.id), 1.0f, false} : art_clip(a.id, a.weapon_class);
-    a.slot = clip.slot;
+    a.slot = a.style == ArtStyle::Special ? special_slot(clip.slot) : clip.slot;
     const int32_t type = int32_t(s_.hero_setup().hero_class);
     const MotionTiming m = a.slot ? c_.timing(type, FightMotion::Slot, a.weapon_class, a.slot)
                                   : c_.timing(type, FightMotion::Attack, a.weapon_class, 0);
@@ -772,6 +772,7 @@ void HeroArts::begin() {
         const double d = dist(a.px, a.py, h.x, h.y);
         factor = float(d < 10 ? 5.0 : d > 500 ? 1.0 : (std::max)(1.0, 5.0 - std::floor(d / 99.0)));
     }
+    if (a.style == ArtStyle::Special) factor = special_rate(factor);
     a.rate = rules::attack_clip_rate(c_.balance(), speed, factor, m.speed > 0 ? m.speed : 1.0f);
     if (a.rate <= 0.01) a.rate = 1.0;
     a.len = m.duration / a.rate;
@@ -1153,7 +1154,7 @@ void HeroArts::run(double dt, bool world_tick) {
     const bool end = a.t >= a.len;
     if (a.fly >= 0) {
         a.fly += dt;
-        const double f = (std::min)(1.0, a.fly / (std::max)(0.05, a.len * 0.25));
+        const double f = (std::min)(1.0, a.fly / (std::max)(0.05, a.len * (a.aux[3] > 0 ? a.aux[3] : 0.25)));
         g.move_hero(a.from_x + (a.to_x - a.from_x) * f, a.from_y + (a.to_y - a.from_y) * f);
     }
     if (a.style == ArtStyle::Whirl) {  // 1.000 Grad je Sekunde (0x594C8F)
@@ -1388,6 +1389,15 @@ void HeroArts::tick(double dt, bool world_tick) {
         if (now_ < a.next || c_.hero_dead()) continue;
         bool any = false;
         for (const uint32_t id : foes_within(a.x, a.y, a.radius, true)) {
+            if (a.sudden > 0) {  // Pentagramm: bis zu dieser Stufe ein sofortiger Tod
+                const CreatureFight* f = c_.ensure(id);
+                if (f && f->level <= a.sudden) {
+                    const float death[4] = {65534.0f, 0, 0, 0};
+                    any = true;
+                    sure_strike(id, death);
+                    continue;
+                }
+            }
             if (a.only_undead) {
                 const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c_.creature(id)->type));
                 if (!rec || (rec->creature_class != 5 && rec->creature_class != 9 && rec->creature_class != 11))
@@ -1397,6 +1407,7 @@ void HeroArts::tick(double dt, bool world_tick) {
             sure_strike(id, a.damage);
         }
         if (any) a.next = now_ + 1.0;
+        if (any && a.once) a.until = now_;
     }
     areas_.erase(std::remove_if(areas_.begin(), areas_.end(), [&](const Area& a) { return now_ >= a.until; }),
                  areas_.end());

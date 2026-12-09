@@ -182,6 +182,8 @@ private:
         int mode = 0, index = 0;
         double speed = 0, born = 0, cx = 0, cy = 0;
         uint32_t color = 0;  // 0: Farbe nach dem Schlüssel
+        bool once = false;   // verschwindet nach dem ersten Treffer (Pentagramm, Bombe)
+        int sudden = 0;      // Gegner bis zu dieser Stufe sterben sofort (Pentagramm)
     };
     struct Bolt {
         double x = 0, y = 0, dx = 0, dy = 0, speed = 0, until = 0;
@@ -198,9 +200,11 @@ private:
     // Verzögerte Taten der Klassen (Phasen: der Held steht nach 2,8 s am Ziel).
     struct Later {
         double at = 0;
-        int kind = 0;  // 1 Held versetzen
+        int kind = 0;  // 1 Held versetzen, 2 Seele heilt, 3 Falle landet
         double x = 0, y = 0;
         int floor = 0;
+        int arg = 0;  // Stufe
+        int key = 0;  // Kunst
     };
     // Zonen der Zauber (Bannkreis): wer hinein läuft, läuft hinaus.
     struct Zone {
@@ -240,6 +244,15 @@ private:
     bool cast_special();
     // Wirkungen mit eigenem Takt (Klingenblick), Bewegung der Sonderflächen.
     void tick_special(double dt, bool world_tick);
+    // Tempo und Bewegungsplatz mancher Sonderkünste hängen von Weite und Modell ab.
+    float special_rate(float factor) const;
+    int special_slot(int slot) const;
+    // Wurf des Rückstoßes oder Haltens (0x4FC9D0): Chance 100 * 5 L / M Prozent, Boss * 0,769, große Typen * 0,833.
+    bool kick_roll(uint32_t id, double chance_level);
+    bool run_dark_elf(double u, bool end);
+    ArtOrder may_make_dark_elf(uint16_t id, const Creature* t) const;
+    void tick_dark_elf();
+    void land_trap(int id, int level, double x, double y, int floor);
     bool run_gladiator(double u, bool end);
     bool cast_mage();
     ArtOrder may_make_mage(uint16_t id, const Creature* t) const;
@@ -257,6 +270,7 @@ private:
     std::vector<Area> areas_;
     std::vector<Bolt> bolts_;
     std::vector<Later> later_;
+    std::vector<uint32_t> souls_seen_;  // Seelenfänger: Kreaturen, deren Tod schon eine Seele schickte
     std::vector<Zone> zones_;
     std::vector<ArtVisual> visuals_;
     double now_ = 0;

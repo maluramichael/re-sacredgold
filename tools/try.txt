@@ -15,6 +15,7 @@ kampfmusik|Ton an: Goblinlager am Abend, Nachtgeräusche, Jingles und Kampfmusik
 kuenste|Goblinlager mit allen Kampfkünsten: rechte Taste führt aus, 6 bis 0 wählt den Platz, rechte Taste auf einem Platz legt die nächste Kunst darauf|-tp 2976,2784 -cheat-arts -cheat-god|
 kuenste-gladiator|Gladiator im Goblinlager mit allen Künsten: 1014 Ehrfurcht, 1015 Heldenmut, 1016 Klingenblick (rechte Taste auf sich selbst), 1010 Rückenbrecher und 1012 Hand Gottes (rechte Taste auf einen Goblin); rechte Taste auf einem Platz legt die nächste Kunst darauf|-class 2 -tp 2976,2784 -cheat-arts -cheat-god|
 kuenste-magier|Kampfmagier im Goblinlager mit allen Künsten: rechte Taste auf einen Goblin (23 Fegefeuer, 25 Fleischstein, 26 Meteoritenhagel, 29 Wirbelwind, 34 Eissplitter) oder auf den Boden / sich selbst (1 Phasen, 4 Wasserform, 11 Feuerspirale, 16 Bannkreis, 35 Frostring)|-class 3 -tp 2976,2784 -cheat-arts -cheat-god|
+kuenste-dunkelelf|Dunkelelf im Goblinlager mit allen Künsten: rechte Taste auf einen Goblin (1042 Natter, 1049 bis 1053 Fallen), auf den Boden (1043 Panther) oder auf sich selbst (1044 Seelenfänger, 1045 und 1046 Schutz, 1047 und 1048 Stärkung)|-class 4 -tp 2976,2784 -cheat-arts -cheat-god|
 ruestung|Rüstung und Schild am Helden, im Inventar (I) zu sehen|-tp 3237,2527 -wear 1841,2158,2156,4776,2146,1246|
 ruestung|Rüstung und Schild am Helden, im Inventar (I) zu sehen|-tp 3237,2527 -wear 2157,2147,2146,2156,2158,2148,2149,4017|
 baeume|Fichten werden vor dem Helden durchsichtig|-tp 3470,2790|

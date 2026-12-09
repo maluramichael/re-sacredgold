@@ -286,11 +286,11 @@ void HeroArts::tick_mage(double dt) {
     zones_.erase(std::remove_if(zones_.begin(), zones_.end(), [&](const Zone& z) { return now_ >= z.until; }),
                  zones_.end());
     for (auto it = later_.begin(); it != later_.end();) {
-        if (now_ < it->at) {
+        if (now_ < it->at || it->kind != 1) {
             ++it;
             continue;
         }
-        if (it->kind == 1 && !c_.hero_dead()) {
+        if (!c_.hero_dead()) {
             s_.game().move_hero(it->x, it->y);
             burst(it->x, it->y, it->floor, 0xffb0a0ffu, 60, 1.0);
         }
