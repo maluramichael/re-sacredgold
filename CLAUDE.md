@@ -21,6 +21,7 @@ Ziel: eine eigene, saubere Engine in C++17 wie re-gruntz und re-silver (CMake, V
 - `pwsh -File tools/build.ps1 [-NoTest]`: baut `sacred.exe` und `sacred_test.exe` nach `.local/bin` und lässt den Test gegen `.local/game` laufen. Aus Worktrees nimmt das Skript die Spieldaten des Hauptarbeitsbaums.
 - `.local/bin/sacred_test.exe <spielverzeichnis> [filter]`, `.local/bin/sacred.exe -shot <datei.bmp> -shot-at <s>` für Bildaufnahmen.
 - `uv run --no-project python -I tools/sauber.py [--gate|--update]`: Befund über Schichten, Doppelungen, Dateigröße, Namen und clang-tidy-Komplexität (Handbuch 35). `--gate` läuft im Pre-Push und bricht ab, wenn eine Datei gegenüber `.sauber-basis.json` schlechter wird oder eine neue Datei Funde hat; nach einem Abbau `--update` und die Basis committen. Nicht in der CI.
+- Fortschritt (Playbook 16): `uv run --no-project python -I tools/progress.py --record` übernimmt den letzten vollen Testlauf nach `progress/results.json`, `python -I tools/progress.py --check` prüft Chart, `docs/progress.md` und README-Block (Pre-Push und CI), Näheres in `docs/xp-build.md`. Galerie (Playbook 21): `pwsh -File tools/shots.ps1 -Check` prüft README gegen `docs/images/shots.txt`, Aufruf und Herkunft je Bild stehen dort.
 - Plan, Aufbau und Stand: `docs/xp-build.md`. Wissensquellen geklont unter `_extern/` (gitignored), nur lesen.
 - Spieldaten: eigene GOG-Installation 2.28, per `innoextract` nach `.local/game` (gitignored). Ghidra 12.1.4, Projekt unter `.local/ghidra/` über eine Junction ohne führenden Punkt (Ghidra 12 lehnt Pfade mit `.local` ab).
 
