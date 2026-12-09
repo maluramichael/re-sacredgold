@@ -30,7 +30,7 @@ Work started on 5 December 2026. Every major file format is read and checked aga
 - **Movies:** all ten WMV movies through DirectShow with sound, in the original's order (the start sequence was read from the executable).
 - **Renderer:** Direct3D 9, loaded at run time, with a GDI fallback. Both paths give the same pixels; any resolution up to 3840x2160 and 21:9, window, borderless and exclusive full screen, switchable at run time with Alt+Enter.
 - **Installer:** `re-sacredgold-setup.exe` finds the GOG installation, checks it by SHA256, installs for the current user without admin rights and uninstalls cleanly.
-- **Mods:** mod folders with a load order and a `mod.ini` overlay whole files or single archive entries as loose files: textures (PNG and TGA through the engine's own readers), models, sounds, texts, table rows of items, weapons and creatures, and single NetScript functions through a small assembler that reads the disassembler's text back (all 18,768 functions of a script tree round-trip byte for byte). Conflicts are reported in the log. See [Modding](#modding).
+- **Mods:** mod folders with a load order and a `mod.ini` overlay whole files or single archive entries as loose files: textures (PNG and TGA through the engine's own readers), models, sounds, texts, table rows of items, weapons and creatures, and single NetScript functions through a small assembler that reads the disassembler's text back (all 18,768 functions of a script tree round-trip byte for byte). Conflicts are reported in the log. Mods can also bring game logic as Lua 5.4 scripts (embedded Lua, see [THIRD_PARTY.md](THIRD_PARTY.md)): sandboxed, with instruction and memory limits, deterministic, and not loaded in original mode. See [Modding](#modding).
 - **Launcher and mod manager:** `re-sacredgold-launcher.exe` switches mods on and off, orders them, installs them from .zip files (own ZIP reader with path checks), shows every conflict between the active mods with its winner and marks mods that need a newer engine; it also sets resolution, window mode, renderer, UI scale and VSync in `sacred.ini` and starts the game. The setup puts it into the Start menu. See [Launcher and mod manager](#launcher-and-mod-manager).
 
 - **Playing:** the world runs on Direct3D 9 at 370 to 490 frames per second in 1080p (330 to 470 in 4K with the default zoom), sectors and textures stream in the background. The Seraphim starts in the chapel where the start script puts her and walks by left click with path finding; the camera follows.
@@ -169,7 +169,7 @@ The first line runs it headless in about four minutes, the second shows the same
 
 `re-sacredgold-launcher.exe` sits next to the engine; the setup points the Start menu and desktop shortcuts at it (plus a "re-sacredgold (direct)" entry for the engine alone).
 
-- **Mods:** every folder in `mods` is listed with name, version and author from its `mod.ini`. The check box switches a mod on or off, "Move up" and "Move down" set the order (the top one wins). Mods whose `min_engine` is newer than the engine are shown in red. Below the list: the description of the selected mod and every conflict between the active mods (textures, models, sounds, texts, table cells, files and NetScript functions), worked out with the engine's own mod code.
+- **Mods:** every folder in `mods` is listed with name, version and author from its `mod.ini`. The check box switches a mod on or off, "Move up" and "Move down" set the order (the top one wins). Mods whose `min_engine` or Lua `api` is newer than the engine are shown in red. Below the list: the description of the selected mod and every conflict between the active mods (textures, models, sounds, texts, table cells, files and NetScript functions), worked out with the engine's own mod code.
 - **Install .zip...** unpacks a mod with the launcher's own ZIP reader and the engine's inflate. Archives with `..`, absolute paths, drive letters or device names are refused as a whole before anything is written, and every entry is checked by CRC-32 first. "Open folder" opens the mods folder.
 - **Display:** resolution (the monitor's modes or any typed size), window, borderless or exclusive full screen, renderer, UI scale and VSync, saved to the same `sacred.ini` the in-game options use.
 - **Multiplayer:** master server (default `malura.de:26181`, empty for none), player name and host port, saved to `sacred.ini` as well.
@@ -209,7 +209,8 @@ Put a `mods` folder next to `sacred.exe` (or pass `-mods <folder>`), one subfold
 | `text/us.txt` with `key=text` | strings in `global.res` |
 | `tables/Items.csv`, `Weapon.csv`, `Creature.csv` | single cells of those tables, columns by field name |
 | `netscript/<script folder>/*.nsa` | single NetScript functions by name, in the disassembler's text form |
-| `mod.ini` | name, version, author, description, minimum engine version |
+| `mod.ini` | name, version, author, description, minimum engine version, and for Lua mods `script = main.lua` and `api = 1` |
+| the `script` file (Lua 5.4) | game logic: handlers for events such as `on_game_start` and `on_frame`, run in a sandbox with limits on instructions (2 million per call) and memory (48 MB); no files, no clock, no memory access |
 
 `sacred.log` lists the active mods, what they replace and every conflict. `sacred.exe -preview mods -tree bin/NetScript -function <name>` writes a script function as text to start from. Try the example mod with `sacred.exe -mods mods-example -preview menu`. Full guide (German): [docs/mods.md](docs/mods.md); technical notes: [docs/module-mods.md](docs/module-mods.md).
 
@@ -219,7 +220,9 @@ Put a `mods` folder next to `sacred.exe` (or pass `-mods <folder>`), one subfold
 |---|---|
 | `engine/core` | bytes, files, inflate, images (TGA and PNG readers), log |
 | `engine/assets` | PAK container, textures, virtual file system with mod overlay |
-| `engine/mods` | load order, `mod.ini`, loose files replacing single archive entries, texts, table rows and script functions |
+| `engine/mods` | load order, `mod.ini`, loose files replacing single archive entries, texts, table rows and script functions, Lua scripts of mods |
+| `engine/lua_host` | the game-independent Lua host (sandbox, limits, events, manifest), a building block for shared code |
+| `third_party/lua` | Lua 5.4.9 source, unmodified ([THIRD_PARTY.md](THIRD_PARTY.md)) |
 | `engine/world` | sectors, floor, statics, tiles, sprites, world drawing |
 | `engine/flow` | the session from the logos through menu and loading into the game, test scripts, the autopilot |
 | `engine/game`, `engine/scene` | game state (hero, walking, path finding, script host, creatures and objects, their behaviour) and drawing the world and its models over the renderer |

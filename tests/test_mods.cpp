@@ -490,6 +490,7 @@ SACRED_TEST_DATA(mods_archive_entries) {
         parse_grn({g.data(), g.size()});
         parsed = true;
     } catch (const std::exception&) {
+        parsed = false;
     }
     check(parsed, "ersetztes Modell lässt sich als Granny lesen");
     check(!mp.replaced(uint32_t(mp.find(model0))), "erstes Modell unverändert");
@@ -655,7 +656,7 @@ SACRED_TEST_DATA(mods_example) {
     check(file_exists(path_join(mods, "load_order.txt")), "mods-example/load_order.txt vorhanden");
     Vfs vfs(game_dir, mods);
     const ModSet& m = vfs.mods();
-    check(m.mods().size() == 1 && m.conflicts().empty(), "Beispiel-Mod aktiv, ohne Konflikte");
+    check(m.mods().size() == 2 && m.conflicts().empty(), "beide Beispiel-Mods (Daten, Lua) aktiv, ohne Konflikte");
     if (m.mods().empty()) return;
     const ModInfo& info = m.mods()[0];
     check(info.has_ini && !info.name.empty() && !info.version.empty() && !info.author.empty() &&

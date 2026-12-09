@@ -374,10 +374,13 @@ void browse_folder(HWND dlg, int id, const wchar_t* title) {
 
 std::wstring status_of(const LauncherMod& m) {
     if (!m.exists) return L"Folder missing";
+    if (m.api_too_new()) return from_utf8(m.script_problem());
     if (m.too_new())
         return L"Needs engine " + from_utf8(m.min_engine) + L" (this is " + from_ansi(kEngineVersion) + L")";
     if (!m.has_ini) return L"OK (no mod.ini)";
-    return L"OK";
+    // Skript, das nicht laden würde (api fehlt, Pfad ungültig): der Mod nimmt mit seinen Daten teil.
+    if (!m.script_problem().empty()) return L"OK, script will not run: " + from_utf8(m.script_problem());
+    return m.script.empty() ? L"OK" : L"OK (Lua script)";
 }
 
 int selected_index() {
@@ -400,6 +403,8 @@ void update_description() {
         if (!m.author.empty()) text += L" by " + from_utf8(m.author);
         text += L"  \x00b7  folder " + from_ansi(m.folder);
         if (!m.min_engine.empty()) text += L"  \x00b7  needs engine " + from_utf8(m.min_engine);
+        if (!m.script.empty())
+            text += L"  \x00b7  Lua script " + from_utf8(m.script) + L" (api " + from_utf8(m.api) + L")";
         text += L"\r\n" + (m.description.empty() ? std::wstring(L"(no description)") : from_utf8(m.description));
     } else if (g.mods.empty()) {
         text = L"No mods yet. Install a mod from a .zip file or put mod folders into " + from_ansi(g.mods_dir) + L".";
@@ -412,8 +417,12 @@ void update_conflicts() {
     size_t count = 0;
     for (const LauncherMod& m : g.mods) {
         if (m.active && m.too_new()) {
-            text += L"\"" + from_utf8(m.name) + L"\" needs engine " + from_utf8(m.min_engine) +
+            text += L"\"" + from_utf8(m.name) + L"\" " +
+                    (m.api_too_new() ? from_utf8(m.script_problem()) : L"needs engine " + from_utf8(m.min_engine)) +
                     L" and will be skipped by this engine.\r\n";
+        } else if (m.active && !m.script_problem().empty()) {
+            text += L"\"" + from_utf8(m.name) + L"\": " + from_utf8(m.script_problem()) +
+                    L" (the mod's data still loads, its script does not run).\r\n";
         }
     }
     std::vector<LauncherConflict> list;

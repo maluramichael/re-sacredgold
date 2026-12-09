@@ -54,6 +54,7 @@
 #include "interact_view.h"
 #include "model/mdl.h"
 #include "model/render.h"
+#include "mods/mod_scripts.h"
 #include "net_play.h"
 #include "platform/window.h"
 #include "portal_view.h"
@@ -189,7 +190,8 @@ private:
     // Filme
     std::unique_ptr<MovieScreen> movie_;
     std::deque<std::string> movie_queue_;
-    bool original_ = false;  // Original-Modus (docs/plan.md)
+    bool original_ = false;                    // Original-Modus (docs/plan.md)
+    std::unique_ptr<ModScripts> mod_scripts_;  // Lua-Skripte der aktiven Mods, je Sitzung (nicht im Original-Modus)
     Cheats cheats_;
     int turbo_ = 1;  // -turbo N: gezeichnet wird jedes N-te Spielbild
     uint32_t turbo_frame_ = 0;
@@ -832,6 +834,7 @@ void GameShell::leave_game() {
     scene_.reset();
     interact_.reset();  // hängt an der Sitzung
     item_sink_.reset();
+    mod_scripts_.reset();
     session_.reset();
     load_phase_ = 0;
     cinema_bars_ = 0;
@@ -843,6 +846,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     view_.width = r_->width();
     view_.height = r_->height();
     const bool running = flow_.game_running();
+    if (mod_scripts_ && running) mod_scripts_->frame(dt);
     bool esc_used = false;
 
     // Kampf (docs/module-combat.md): angreifbare Kreatur unter dem Zeiger, sonst gibt der Klick den Angriff auf.
@@ -1340,6 +1344,8 @@ void GameShell::handle_requests() {
                 fe_->set_loading_image(saves_.pending() && load_from_game_ ? 2 : 0);
                 fe_->new_game_session();
                 session_ = std::make_unique<game::GameSession>(vfs_, cfg);
+                // Lua-Skripte der Mods; der Original-Modus lädt keine (Zufall je Mod aus dem Startwert der Sitzung).
+                if (!original_) mod_scripts_ = ModScripts::load(vfs_.mods(), cfg.seed);
                 interact_ = std::make_unique<interact::Interaction>(*session_);  // vor dem Laden: sieht das Startskript
                 item_sink_ = std::make_unique<hud::HeroItemSink>(*session_);
                 interact_->set_sink(item_sink_.get());
@@ -1349,6 +1355,7 @@ void GameShell::handle_requests() {
             }
             case FlowRequest::Kind::EnterGame:
                 log_line("Sitzung: Spiel läuft");
+                if (mod_scripts_) mod_scripts_->game_start();
                 break;
             case FlowRequest::Kind::LeaveGame:
                 leave_game();

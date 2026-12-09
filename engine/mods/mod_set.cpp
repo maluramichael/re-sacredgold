@@ -313,6 +313,10 @@ ModInfo read_mod_info(const std::string& folder, const std::string& dir) {
         info.author = get("author", "autor");
         info.description = get("description", "beschreibung");
         info.min_engine = get("min_engine", "mindestversion");
+        // Lua-Einstieg und Schnittstelle liest der gemeinsame Baustein (re/mod_manifest.h).
+        const re::ModManifest manifest = re::ModManifest::parse(read_text(ini));
+        info.script = manifest.script;
+        info.api = manifest.api;
     } catch (const std::exception& e) {
         log_line("Mods: %s", e.what());
     }
@@ -504,6 +508,13 @@ std::shared_ptr<const ModSet> ModSet::load_lines(const std::string& game_dir, co
                                     kEngineVersion);
             continue;
         }
+        // Zu neue Lua-Schnittstelle: wie eine zu hohe Mindestversion, der Mod ist nicht ladbar (auch nicht seine
+        // Daten).
+        if (info.script_status() == re::ScriptStatus::ApiTooNew) {
+            set->skipped_.push_back(info.name + ": " +
+                                    re::script_status_text(info.script_status(), info.api, kLuaApiVersion));
+            continue;
+        }
         set->mods_.push_back(info);
     }
     for (int i = 0; i < int(set->mods_.size()); ++i) set->scan_mod(i);
@@ -523,6 +534,7 @@ std::shared_ptr<const ModSet> ModSet::load_lines(const std::string& game_dir, co
 
 std::vector<std::string> ModSet::roots() const {
     std::vector<std::string> r;
+    r.reserve(mods_.size());
     for (const ModInfo& m : mods_) r.push_back(m.dir);
     return r;
 }
@@ -550,6 +562,7 @@ const ModFile* ModSet::sound(uint32_t id, bool* mp3) const {
 
 std::vector<uint32_t> ModSet::sound_ids() const {
     std::vector<uint32_t> ids;
+    ids.reserve(sounds_.size());
     for (const auto& kv : sounds_) ids.push_back(kv.first);
     return ids;
 }
@@ -597,6 +610,7 @@ std::vector<ModFile> ModSet::script_files(const std::string& dir) const {
 
 std::vector<std::string> ModSet::script_dirs() const {
     std::vector<std::string> out;
+    out.reserve(scripts_.size());
     for (const auto& kv : scripts_) out.push_back(kv.first);
     return out;
 }

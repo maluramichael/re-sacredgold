@@ -43,9 +43,11 @@ version = 1.2
 author = Ich
 description = Was der Mod tut, in einer Zeile
 min_engine = 0.15
+script = main.lua
+api = 1
 ```
 
-Alle Schlüssel sind freiwillig; deutsche Namen gehen auch (`autor`, `beschreibung`, `mindestversion`). Ohne `name` gilt der Ordnername. `min_engine` ist die kleinste Engine-Version, mit der der Mod läuft; die Engine nennt ihre im Log (`Mods: 1 aktiv (...), Engine 0.15`). Ist die Engine älter, wird der Mod übersprungen. Groß- und Kleinschreibung der Schlüssel ist egal, Kommentare beginnen mit `;` oder `#`, der erste Eintrag eines Schlüssels gilt.
+Alle Schlüssel sind freiwillig; deutsche Namen gehen auch (`autor`, `beschreibung`, `mindestversion`). Ohne `name` gilt der Ordnername. `min_engine` ist die kleinste Engine-Version, mit der der Mod läuft; die Engine nennt ihre im Log (`Mods: 1 aktiv (...), Engine 0.16`). Ist die Engine älter, wird der Mod übersprungen. `script` und `api` gehören zu Lua-Mods (Abschnitt unten): `script` ist die Lua-Datei im Mod-Ordner, `api` die Version der Lua-Schnittstelle, für die der Mod geschrieben ist (diese Engine: `1`). Ein Mod mit neuerer `api` gilt wie einer mit zu hoher `min_engine` als nicht ladbar und wird übersprungen; der Launcher zeigt ihn rot. Groß- und Kleinschreibung der Schlüssel ist egal, Kommentare beginnen mit `;` oder `#`, der erste Eintrag eines Schlüssels gilt.
 
 ## Was ein Mod-Ordner enthalten kann
 
@@ -59,6 +61,7 @@ Groß- und Kleinschreibung der Datei- und Ordnernamen ist überall egal.
 | `text/<sprache>.txt` | Texte in `scripts/<sprache>/global.res` | die GOG-Fassung hat nur `us` |
 | `tables/Items.csv`, `Weapon.csv`, `Creature.csv` | einzelne Sätze in `PAK/Items.pak`, `Weapon.pak`, `Creature.pak` | nur die Spalten, die man angibt |
 | `netscript/<verzeichnis>/*.nsa` | einzelne NetScript-Funktionen nach Namen | z. B. `netscript/bin/NetScript/meine.nsa` |
+| die Datei aus `script` in `mod.ini` (z. B. `main.lua`) | nichts, sie ändert Logik | Lua-Skript, siehe "Lua-Skripte" |
 | `mod.ini`, `readme*`, `liesmich*` | nichts | gehören zum Mod |
 | jede andere Datei | die Datei gleichen Pfads im Spielverzeichnis | z. B. `bin/Balance.bin` oder ein ganzes Archiv `PAK/mixed.pak` |
 
@@ -134,15 +137,48 @@ ende
   Je Zeile ein Datensatz: Typname (Tabelle in `docs/module-script.md`), dann Operanden `TT` oder `TT:wert` mit dem Tag in Hex. Werte: `5`, `(3236,2511,1)`, `"Text"`, `5,"Name"`, `@"Positionsname"`, `$"Variablenname"`; in Zeichenketten `\xNN` für ein Byte. Sonderformen `DialogEintrag "Name" fn=<n> bild=<n>` und `BlockWahl <n>`.
 - Gibt es die Funktion schon (Name ohne Rücksicht auf Groß-/Kleinschreibung), ersetzt der Mod ihren Code; sie behält ihre Nummer, Quests und Dialoge zeigen weiter auf sie. Sonst entsteht eine neue Funktion, die andere Skripte mit `CallFunktion 01:"Name"` aufrufen. `quest=<n>` und `region=<n>` in der Kopfzeile setzen die Zuordnung, ohne sie bleibt die des Originals.
 - Fehler stehen mit Datei und Zeile im Log; eine Funktion mit Fehler bleibt weg, die übrigen gelten.
-- Grenzen von NetScript selbst: keine Ausdrücke außer `+Var()`-Namen, keine Schleifen außer ToBegin, nur ganzzahlige Variablen. Eine Skriptsprache für eigene Logik (Lua) ist erst sinnvoll, wenn der Host der Welt gefüllt ist (`docs/module-script.md`, "Einschätzung").
+- Grenzen von NetScript selbst: keine Ausdrücke außer `+Var()`-Namen, keine Schleifen außer ToBegin, nur ganzzahlige Variablen. Eigene Logik schreibt man in Lua (nächster Abschnitt).
+
+## Lua-Skripte
+
+Ein Mod kann Logik mit Lua 5.4 mitbringen. In der `mod.ini` stehen `script = main.lua` und `api = 1`; die Datei liegt im Mod-Ordner. Die Engine startet je Mod eine eigene Lua-Maschine und lädt die Datei beim Beginn einer Sitzung. Im Original-Modus (`-original`, Haken im Launcher) und im Autopiloten werden keine Skripte geladen.
+
+```lua
+-- main.lua
+local frames = 0
+
+engine.register_handler("on_game_start", function()
+  engine.log("Los geht's, Würfel: " .. engine.random(1, 6))
+end)
+
+engine.register_handler("on_frame", function(dt)
+  frames = frames + 1
+  if frames % 1000 == 0 then engine.log(frames .. " Bilder") end
+end)
+```
+
+| Was | Bedeutung |
+|---|---|
+| `engine.register_handler(name, fn)` | meldet `fn` für ein Ereignis an; mehrere Handler je Ereignis laufen in der Reihenfolge der Anmeldung. Unbekannte Ereignisnamen sind ein Fehler |
+| `on_game_start()` | die Sitzung beginnt (neues Spiel oder geladener Spielstand) |
+| `on_frame(dt)` | jedes Spielbild, solange das Spiel läuft; `dt` in Sekunden |
+| `engine.random([m [, n]])` | Zufall der Engine, Aufruf wie `math.random` (Kommazahl in [0,1), Ganzzahl in [1,n] oder [m,n]); `math.random` gibt es nicht |
+| `engine.log(...)`, `print(...)` | schreiben ins `sacred.log` ("Mod <Name>: ..."), höchstens 100 Zeilen je Aufruf |
+| `engine.api` | Version der Schnittstelle (`"1"`) |
+
+Verfügbar sind `string` (ohne `string.dump`), `table`, `math` (ohne `random`, `randomseed`), `utf8`, `coroutine` und die Grundfunktionen von Lua. Es gibt kein `io`, `os` (auch keine Uhr), `debug`, `package` und `require`, kein `dofile` und `loadfile`; `load` nimmt nur Text, nie Bytecode. Ein Mod kann keine Dateien öffnen, keine Bibliotheken laden und keine Adressen des Spiels lesen oder schreiben. Das Spiel selbst (Helden, Kreaturen, Oberfläche) ist in dieser Fassung noch nicht über Lua erreichbar; die Schnittstelle wächst mit neuen Ereignissen und Funktionen, ohne dass sich `api` ändert.
+
+Grenzen je Aufruf: höchstens 2 Mio. Befehle der Lua-Maschine und 48 MB Speicher je Mod. Wirft ein Mod einen Fehler oder überschreitet er eine Grenze, steht eine Meldung im Log, der Mod wird für den Rest der Sitzung angehalten, und alle anderen Mods und das Spiel laufen weiter. Mods laufen in umgekehrter Ladereihenfolge: der oberste Mod bekommt jedes Ereignis zuletzt und hat damit das letzte Wort.
+
+Wiederholbar: bei gleichem Spielstart tut ein Mod immer dasselbe. Der Zufall kommt aus `engine.random` (je Mod eine eigene Folge aus dem Startwert der Sitzung); es gibt keine Uhr und kein Datum. Man verlässt sich nicht auf die Reihenfolge von `pairs()` über Tabellen und Funktionen als Schlüssel und gibt keine Adressen aus (`tostring(tabelle)`, `string.format("%p")`): beides hängt vom Speicher ab. Mustersuche (`string.find` und Verwandte) und `table.sort` laufen in C ohne Befehlszähler, ein böswilliger Mod kann damit länger rechnen als erlaubt. Einzelheiten: `docs/module-mods.md`.
 
 ## Beispiel-Mod
 
-`mods-example/` im Repository ist ein Mods-Ordner mit einem Mod `beispiel`:
+`mods-example/` im Repository ist ein Mods-Ordner mit zwei Mods, `beispiel` (Daten) und `lua-beispiel` (Lua-Skript, schreibt beim Start und alle 1000 Bilder eine Zeile ins Log, `lua-beispiel/main.lua`):
 
 | Datei | Wirkung |
 |---|---|
-| `load_order.txt` | aktiviert `beispiel` |
+| `load_order.txt` | aktiviert `beispiel` und `lua-beispiel` |
 | `beispiel/mod.ini` | Name, Version, Autor, Beschreibung, `min_engine = 0.15` |
 | `beispiel/textures/UI_MAIN_SKY.png` | eigener Abendhimmel mit Mond und Sternen statt des Taghimmels im Hauptmenü (1024x256, gemalt von `tools/mods/make_example_sky.py`) |
 | `beispiel/text/us.txt` | erster Menüeintrag "Ancaria at Dusk" statt "Ancaria Campaign", die Klinge der Hast heißt "Blade of the Evening Star" |
@@ -152,9 +188,10 @@ ende
 Benutzen: Inhalt von `mods-example/` nach `mods/` neben `sacred.exe` kopieren (oder `-mods <repo>/mods-example`). Das Log zeigt dann:
 
 ```
-Mods: 1 aktiv (...\load_order.txt), Engine 0.15
+Mods: 2 aktiv (...\load_order.txt), Engine 0.16
   1. Beispiel-Mod: Abendhimmel 1.0 von re-sacredgold [beispiel]: Abendhimmel im Hauptmenü, ...
-Mod-Inhalt: 1 Mods: 1 Texturen, 0 Modelle, 0 Töne, 2 Texte, 1 Tabellenzeilen, 1 Skriptdateien, 0 Dateien
+  2. Beispiel-Mod: Lua-Skript 1.0 von re-sacredgold [lua-beispiel]: Zählt Spielbilder und würfelt ...
+Mod-Inhalt: 2 Mods: 1 Texturen, 0 Modelle, 0 Töne, 2 Texte, 1 Tabellenzeilen, 1 Skriptdateien, 0 Dateien
 Mods: 1 Einträge in ...\PAK\texture.pak durch lose Bilder ersetzt
 Mods: 2 Texte für "us" gesetzt (0 neu)
 Mods: 1 Sätze in Weapon geändert
@@ -167,4 +204,4 @@ Der Test `mods_example` in `tests/test_mods.cpp` prüft, dass der Mod so lädt.
 - Neue Einträge in Archiven (eine Textur unter neuem Namen, ein neues Modell): nur Ersetzen. Neue Texte und neue Skriptfunktionen gehen.
 - Tabellenzeilen für `MOTIONS.PAK`, `sndProfiles.pak`, `Triggers.PAK` und die `bin/*.bin`-Tabellen: nur als ganze Datei.
 - Die aktiven Mods im Optionsmenü anzeigen: offen (braucht eine Änderung im Paket ui); bis dahin zeigt sie der Launcher, und alles steht in `sacred.log` und in `sacred.exe -preview mods`.
-- Eine Skriptsprache für Logik, die NetScript nicht ausdrücken kann: entschieden wird, wenn der Host gefüllt ist (siehe oben).
+- Lua-Mods sehen vom Spiel noch nichts außer den beiden Ereignissen: Spielzustand lesen und ändern, Oberfläche und Eingabe folgen mit dem Ausbau der Schnittstelle (`docs/module-mods.md`, "Offen").

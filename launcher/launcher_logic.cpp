@@ -70,6 +70,8 @@ LauncherMod make_mod(const std::string& folder, const std::string& dir, bool act
     m.author = info.author;
     m.description = info.description;
     m.min_engine = info.min_engine;
+    m.script = info.script;
+    m.api = info.api;
     return m;
 }
 
@@ -118,7 +120,15 @@ bool write_file_w(const std::wstring& path, const std::vector<uint8_t>& data) {
 }  // namespace
 
 bool LauncherMod::too_new() const {
-    return !min_engine.empty() && compare_versions(min_engine, kEngineVersion) > 0;
+    return (!min_engine.empty() && compare_versions(min_engine, kEngineVersion) > 0) || api_too_new();
+}
+
+bool LauncherMod::api_too_new() const {
+    return re::script_status(script, api, kLuaApiVersion) == re::ScriptStatus::ApiTooNew;
+}
+
+std::string LauncherMod::script_problem() const {
+    return re::script_status_text(re::script_status(script, api, kLuaApiVersion), api, kLuaApiVersion);
 }
 
 std::vector<LauncherMod> scan_mods(const std::string& mods_dir) {

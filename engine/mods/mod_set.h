@@ -8,7 +8,8 @@
 // Einträge, ohne dass sie das Vfs kennen müssen.
 //
 // Aufbau eines Mod-Ordners (Groß-/Kleinschreibung egal):
-//   mod.ini                     Name, Version, Autor, Beschreibung, Mindestversion der Engine
+//   mod.ini                     Name, Version, Autor, Beschreibung, Mindestversion der Engine, script/api (Lua)
+//   <script>                    Lua-Einstieg laut mod.ini (script = main.lua, api = 1), siehe mods/mod_scripts.h
 //   textures/<NAME>.png|.tga    ersetzt alle Einträge "<NAME>.<endung>" in texture.pak/texture03.pak
 //   models/<NAME>.grn           ersetzt den Eintrag "<NAME>.GRN" in models.pak/models03.pak
 //   sounds/<nummer>.wav|.mp3    ersetzt den Eintrag dieser Nummer in sound.pak
@@ -23,11 +24,16 @@
 #include <string>
 #include <vector>
 
+#include "re/mod_manifest.h"
+
 namespace sacred {
 
 // Engine-Stand für "min_engine" in mod.ini: Nummer des Meilensteins, mit dem die Mod-Schnittstelle zuletzt
-// gewachsen ist (eigene Festlegung, docs/module-mods.md).
-constexpr const char* kEngineVersion = "0.15";
+// gewachsen ist (eigene Festlegung, docs/module-mods.md). 0.16: Lua-Skripte der Mods (mods/mod_scripts.h).
+constexpr const char* kEngineVersion = "0.16";
+// Version der Lua-Schnittstelle für "api" in mod.ini (docs/module-mods.md "Lua-API"). Ein Mod mit neuerer api
+// nimmt nicht teil; die Zahl wächst nur, wenn die Schnittstelle etwas verliert oder ändert, nicht bei Neuem.
+constexpr const char* kLuaApiVersion = "1";
 
 // Vergleicht Versionsnummern aus Zahlen mit Punkten ("0.15" < "0.15.1" < "1.2"), Rest nach der ersten
 // Nicht-Ziffer zählt nicht. < 0, 0, > 0 wie strcmp.
@@ -42,6 +48,10 @@ struct ModInfo {
     std::string author;
     std::string description;
     std::string min_engine;
+    std::string script;  // Lua-Einstieg im Mod-Ordner ("main.lua"), leer: kein Skript
+    std::string api;     // Lua-Schnittstelle, für die der Mod geschrieben ist
+    // Ob das Skript laden darf (re::ScriptStatus::ApiTooNew: der ganze Mod nimmt nicht teil).
+    re::ScriptStatus script_status() const { return re::script_status(script, api, kLuaApiVersion); }
 };
 
 // Eine lose Datei mit dem Mod, aus dem sie stammt (Index in ModSet::mods()).

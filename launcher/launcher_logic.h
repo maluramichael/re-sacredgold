@@ -27,8 +27,15 @@ struct LauncherMod {
     std::string author;
     std::string description;
     std::string min_engine;
-    // min_engine größer als die Engine (kEngineVersion): die Engine überspringt den Mod.
+    std::string script;  // Lua-Einstieg aus mod.ini, leer: reiner Datenmod
+    std::string api;     // Lua-Schnittstelle, für die der Mod geschrieben ist
+    // min_engine größer als die Engine (kEngineVersion) oder api neuer als die Lua-Schnittstelle (kLuaApiVersion): die
+    // Engine überspringt den Mod.
     bool too_new() const;
+    // Nur die Lua-Schnittstelle: script mit zu neuer api.
+    bool api_too_new() const;
+    // Kurzer Text, warum das Skript nicht laden würde (zu neue api, api fehlt, ...); leer, wenn alles stimmt.
+    std::string script_problem() const;
 };
 
 // Liest load_order.txt (aktive und ausgeschaltete Zeilen in ihrer Reihenfolge) und hängt die übrigen Unterordner

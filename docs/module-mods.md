@@ -13,7 +13,11 @@ Alles hier ist eigene Festlegung der Engine; das Original kennt keine Mods (open
 | `engine/gamedata/table_fields.h/.cpp` | benannte Felder von Items/Weapon/Creature, Auswertung einer Zelle, Anwenden der Mod-Zeilen |
 | `engine/script/assembler.h/.cpp` | NetScript-Assembler: Textform des Disassemblers zurück in Bytecode |
 | `app/preview_mods.cpp` | `sacred.exe -preview mods`: aktive Mods ins Log, NetScript-Funktionen als Text für Modder |
+| `engine/mods/mod_scripts.h/.cpp` | `ModScripts`: lädt die Lua-Skripte der aktiven Mods (je Mod ein `re::LuaHost`), liefert die Ereignisse `on_game_start` und `on_frame`; siehe "Lua-Skripte" |
+| `engine/lua_host/` | der Lua-Host als `common/`-Baustein im Wartestand: `include/re/lua_host.h`, `include/re/mod_manifest.h`, `src/lua_host.cpp`, `src/mod_manifest.cpp`; kennt weder Sacred noch ein anderes Spiel |
+| `third_party/lua/` | Lua 5.4.9 als Quelltext, `THIRD_PARTY.md` im Wurzelordner |
 | `tests/test_mods.cpp` | 8 Testfälle (siehe unten) |
+| `tests/test_lua_host.cpp`, `tests/test_mod_scripts.cpp` | 12 Testfälle für den Lua-Host und die Anbindung (siehe "Lua-Skripte") |
 | `mods-example/` | Beispiel-Mod (eigene Inhalte, keine Spieldaten) |
 | `tools/mods/make_example_sky.py` | malt den Himmel des Beispiel-Mods aus Rechenvorschriften |
 
@@ -70,6 +74,93 @@ Vfs (assets/vfs)  --lädt-->  ModSet (mods/mod_set)  --set_active_mods-->  activ
 | `mods_netscript` | Rundreise aller Funktionen, Fehlermeldungen, Ersatz mit Quest, neue Funktion, Konflikt zweier Mods, fehlerhafte Funktion bleibt weg, `load_dir` mit vollem Pfad |
 | `mods_example` | `mods-example` lädt ohne Konflikt, `mod.ini` vollständig, Himmel, Menütext und Waffenwerte ersetzt |
 
+## Lua-Skripte (Stand 09.12.2026)
+
+Entscheidung (Playbook `HANDBUCH.md` Abschnitt 36, 08.12.2026, Grundanforderung für alle Nachbauten): Logik-Mods schreibt man in **Lua**. Damit ist die offene Frage "Lua oder eine andere Skriptsprache" aus `docs/module-script.md` entschieden. Mods bauen von außen, es gibt keine Hooks in Speicheradressen und nichts in der Schnittstelle nimmt eine Adresse an.
+
+### Wo der Baustein liegt
+
+Der Lua-Host ist ein Baustein für alle re-Projekte (Abschnitt 27 und 36). `common/` ist in jedem Projekt eine Kopie des Playbooks: `tools/sync-common.ps1 -Check` (aufgerufen von `tools/check.ps1`, Schritt format) meldet jede Datei, die nicht im `common/MANIFEST` aus dem Playbook steht, als "nicht aus dem Playbook", und `sync-common.ps1` löscht `common/` beim nächsten Abgleich. Ein Baustein in `common/` oder ein eigener `MANIFEST`-Eintrag wäre also entweder rot oder eine Fälschung der Herkunft. Darum baut dieses Projekt den Host an einem Platz außerhalb von `common/` und reicht ihn über die `.inbox` des Playbooks ein (Datei `<JJJJMMTT-HHMM>-sacredgold-lua-host.md`): `engine/lua_host/` spiegelt den künftigen Aufbau (`include/re/*.h`, `src/*.cpp`), `third_party/lua/` die künftige `common/third_party/lua/`. Übernimmt das Playbook den Baustein, holt `sync-common.ps1` ihn nach `common/`, und `engine/lua_host/` samt Lua-Kopie entfällt; die Änderung an diesem Projekt ist dann nur der Pfad in `CMakeLists.txt` und `engine/CMakeLists.txt`. Die Tests (`tests/test_lua_host.cpp`) benutzen nur `re/test.h` und ziehen nach `common/tests` um.
+
+`third_party/` liegt außerhalb der Ordner, die `tools/check.ps1` formatiert und lintet (`$Folders`), so bleibt der Fremdcode unberührt. Lua wird ohne Warnungen übersetzt (`/w` nur für `re_lua`), der Host und alles andere mit `/W4 /WX`.
+
+### Lua 5.4.9
+
+Eingebettet als Quelltext (reines C), Herkunft, Prüfsumme und Lizenz in `THIRD_PARTY.md`. Nicht LuaJIT (Assembler je Plattform, x86 und x64 getrennt). Mitgebaut wird nur der Rumpf; `liolib`, `loslib`, `loadlib`, `ldblib` und `linit` fehlen, die Bibliotheken `io`, `os`, `package` und `debug` sind also nicht gelinkt. Zwei Zufallsquellen in Lua werden über `third_party/lua/re_lua_user.h` (Makros `luai_makeseed`, `l_randomizePivot`, per `LUA_USER_H`) festgelegt, der Lua-Quelltext bleibt unverändert.
+
+**XP:** Gebaut mit dem Toolset `v141_xp` im selben Lauf wie die Engine (Release und die Prüf-Builds mit v143, ASan und Debug-Heap). Die Importtabelle von `sacred.exe` ist mit und ohne Lua gleich (`dumpbin /imports`: dieselben 189 Einträge), Lua braucht also nur die C-Laufzeit, die statisch gelinkt ist. Auf einem echten XP nicht gelaufen: **nicht verifiziert**, die Annahme stützt sich auf die gleiche Importtabelle und darauf, dass Lua nur ISO-C-Funktionen nutzt (kein `io`, `os`, `loadlib`).
+
+### Aufbau
+
+```
+mod.ini (script, api) --> ModSet/ModInfo --> ModScripts::load --> je Mod ein re::LuaHost --> on_game_start, on_frame
+                                                                   (eigener lua_State, Allokator mit Grenze, Zähler)
+```
+
+- **Eine Maschine je Mod.** Mods sehen einander nicht, ein Fehler stoppt nur den einen. Jede Maschine hat ihren eigenen Speicher (48 MB), ihren eigenen Befehlszähler und ihre eigene Zufallsfolge.
+- **Host (`re::LuaHost`, `engine/lua_host`):** kennt das Spiel nicht. Das Spiel bringt `add_function(tabelle, name, fn)` (Funktionen, die nur einfache Werte nehmen und liefern: nil, Wahrheitswert, Ganzzahl, Kommazahl, Zeichenkette), die Ereignisnamen (`known_events`), den Zufall (`random`), die Ausgabe (`log`) und den Empfänger für Fehler (`report`) herein. Mod-Seite: `engine.register_handler`, `engine.random`, `engine.log`, `engine.api`.
+- **Manifest (`re::ModManifest`, `re/mod_manifest.h`):** liest `name`, `version`, `author`, `description`, `min_engine`, `script`, `api` aus der `mod.ini`; `script_status(script, api, host_api)` sagt `None` (Datenmod), `Ok`, `BadPath` (kein Pfad im Mod-Ordner: absolut, `..`, Laufwerk, Gerätename), `ApiMissing`, `ApiInvalid`, `ApiTooNew`. Ältere `api` lädt, neuere nicht. `sacred` liest die übrigen Felder weiter mit `parse_mod_ini` (deutsche Schlüsselnamen) und nur `script`/`api` über den Baustein.
+- **Nicht ladbar:** `ModSet::load_lines` überspringt einen Mod mit `ApiTooNew` ganz, wie bei zu hoher `min_engine` (Grund in `skipped()` und im Log, "needs Lua API 2 (this is 1)"). Der Launcher rechnet es mit demselben Code (`LauncherMod::api_too_new`, `too_new` umfasst beides), zeigt den Mod rot und nennt den Grund in Status und Konfliktfeld. Die übrigen Skriptprobleme (api fehlt oder ist keine Zahl, Pfad ungültig) lassen die Daten des Mods laden und nur das Skript ausfallen; sie stehen im Log (`Mod-Skript: ...`) und im Launcher ("OK, script will not run: ...").
+- **Anbindung (`ModScripts`, `app/game_shell.cpp`):** Beim Start einer Sitzung (`StartLoading`) wird `ModScripts::load(vfs.mods(), cfg.seed)` aufgerufen, sofern nicht Original-Modus (`-original`, Einstellung, Autopilot) ist; `EnterGame` ruft `game_start()`, jedes Spielbild bei laufendem Spiel `frame(dt)`, `leave_game` gibt die Maschinen frei. Mods laufen in umgekehrter Ladereihenfolge. Die Zufallsfolge eines Mods ist `rules::Random` mit einem aus dem Startwert der Sitzung und der Stelle des Mods abgeleiteten Startwert, getrennt vom Zufall des Kampfes: ein Mod verändert so nie die Würfe des Spiels, und Wiederholungen bleiben gleich.
+- **Launcher-Bedienelement:** Es gibt keinen neuen Startschalter. Ob ein Lua-Mod läuft, bestimmt der Haken in der Mod-Liste des Launchers (aus: Eintrag `# <ordner>` in `load_order.txt`) und der Haken Original-Modus.
+
+### Sandbox
+
+| Gesperrt | Wie | Test |
+|---|---|---|
+| `io`, `os`, `debug`, `package`, `require` | Bibliotheken nicht gelinkt und nicht geöffnet. `os.clock` ist auch weg: keine Uhr, damit Wiederholungen stimmen (Playbook 36: "höchstens `os.clock`", Abschnitt 29: deterministisch) | `lua_sandbox` |
+| `dofile`, `loadfile`, `warn`, `loadstring` | aus `_G` entfernt | `lua_sandbox` |
+| `string.dump` | aus `string` entfernt | `lua_sandbox` |
+| `math.random`, `math.randomseed` | entfernt, Ersatz `engine.random` mit dem Zufall der Engine | `lua_sandbox`, `lua_deterministic` |
+| Bytecode | `load` ist durch eine Hülle ersetzt, die den Modus immer auf `"t"` stellt (auch bei `mode = "b"`) | `lua_sandbox` |
+
+Je Aufruf (`load_script`, `emit`) gelten zwei Grenzen:
+
+- **Befehle:** `lua_sethook` mit Zähler (alle 256 Befehle), Vorgabe 2 Mio. Ab der Überschreitung zählt der Haken jeden Befehl und wirft jedes Mal einen Fehler, damit ein `pcall` in einer Schleife (`while true do pcall(function() while true do end end) end`) ihn nicht verschluckt; Coroutinen erben den Haken. Der Zähler beginnt bei jedem Aufruf neu.
+- **Speicher:** eigener Allokator (`lua_newstate`), Vorgabe 48 MB für die ganze Maschine. Er lehnt Anforderungen über der Grenze ab (Lua räumt dann auf und wiederholt sie einmal; scheitert auch das, ist es eine Überschreitung), Freigeben und Verkleinern gelingt immer. Eine Überschreitung zählt auch, wenn der Mod den Fehler mit `pcall` fängt.
+- **Wirkung:** eine Meldung (`LuaReport` mit Art, Ort und Text samt Aufrufliste) und der Mod ist gestoppt (`faulted`): er bekommt keine Ereignisse mehr, die anderen laufen weiter. Das gilt auch für gewöhnliche Fehler im Hauptteil oder in einem Handler.
+- **Absturzfrei:** Alle Lua-Aufrufe laufen unter `lua_pcall` (auch der Aufbau der Maschine), Fehler außerhalb davon wären ein `abort()` (Panikfunktion), kommen aber nicht vor. In Funktionen, die Lua ruft, steht über einem Aufruf, der einen Fehler auslösen kann, nie eine Variable mit Destruktor (Lua nutzt `longjmp`). Ausnahmen aus Rückrufen des Spiels fängt der Host ab (`callback_errors()`).
+- **Nicht begrenzt:** Mustersuche (`string.find`, `gsub`, `match`) und `table.sort` laufen in C ohne Befehlszähler; ein böswilliger Mod kann damit länger rechnen, als die Befehlsgrenze erlaubt (Speicher ist trotzdem begrenzt). Das ist offen; Mods sind Dinge, die der Spieler selbst installiert.
+
+### Wiederholbarkeit
+
+- `engine.random` holt je Aufruf eine 32-Bit-Zahl vom Spiel (hier aus drei 15-Bit-Würfen von `rules::Random`); gleicher Startwert und gleiche Mods ergeben dieselben Zahlen.
+- Saat der Zeichenketten-Hashes und Pivot von `table.sort` sind fest. Ohne das änderte sich die Reihenfolge von `pairs()` über Zeichenketten und das Ergebnis von `table.sort` bei Gleichstand von Lauf zu Lauf (Lua mischt `time()` und Adressen ein). `lua_deterministic` vergleicht zwei Maschinen (pairs, sort, random, Speicherstand) und zeigt, dass eine andere Saat nur den Zufall ändert.
+- **Offen:** `pairs()` über Tabellen oder Funktionen als Schlüssel und `tostring(tabelle)` hängen von Adressen ab (ASLR). Dazu kommen Gleitkommaunterschiede zwischen x86 und x64 (`math.sin` u. a.), falls Aufzeichnungen zwischen den Builds getauscht werden. Die Doku für Modder nennt beides.
+
+### Tests
+
+| Fall | Prüft |
+|---|---|
+| `lua_sandbox` | jede gesperrte Funktion fehlt, die erlaubten sind da, `load` lehnt Bytecode ab und lädt Text auch bei Modus `b`, `load` mit Umgebung |
+| `lua_events` | Anmeldung, Argumente (Ganzzahl, Kommazahl, Zeichenkette mit NUL, Wahrheitswert, nil) und Ergebnis, Reihenfolge, Ereignis ohne Handler, bekannte Ereignisse, Obergrenze der Handler, ungültige Anmeldungen |
+| `lua_instruction_limit` | sieben feindliche Schleifen (auch mit `pcall`, Coroutinen, Endaufruf, Rekursion) enden mit Meldung und gestopptem Mod, andere Maschinen und die Prüfung laufen weiter; 100 Aufrufe unter der Grenze; Grenze je Aufruf; Handler über der Grenze; Grenze 0 |
+| `lua_memory_limit` | sechs Fälle (`string.rep`, Tabelle, Verdopplung, endlose Tabellen, mit `pcall` gefangen), Spitze bleibt unter der Grenze, 1 KB Speicher stürzt nicht ab |
+| `lua_deterministic` | zwei Maschinen gleich, andere Saat ändert nur den Zufall, Zufall des Spiels als Funktion, Wertebereiche, Fehler bei leerem Intervall |
+| `lua_errors_do_not_kill_the_host` | Syntaxfehler, Laufzeitfehler, Fehlerobjekte, Fehler im Handler, Skript zu groß, werfende Rückrufe; der gesunde Mod daneben läuft; eine Meldung, danach still |
+| `lua_natives` | Funktionen des Spiels in Tabellen, Rückgaben, Ausnahmen werden Lua-Fehler, nicht unterstützte Argumente |
+| `lua_log_is_limited` | höchstens 100 Zeilen je Aufruf, Zeilenlänge |
+| `lua_manifest` | Felder, Schlüssel, BOM, alle Zustände von `script_status`, Pfade, Versionsvergleich |
+| `lua_mod_example` | der Beispiel-Mod aus `mods-example/` lädt, antwortet auf beide Ereignisse, gleiche Saat gleiche Ausgabe |
+| `lua_mod_scripts_rules` | zu neue api überspringt den Mod, api fehlt meldet, Fehler und Endlosschleife stoppen nur ihren Mod, Reihenfolge der Ereignisse, keine zweite Meldung |
+| `lua_mod_launcher_list` | Liste kennt `script`/`api`, markiert zu neue api, nennt Probleme; `load_lines` überspringt den Mod |
+
+### Lua-API (Version 1)
+
+| Ereignis | Argumente | Wann |
+|---|---|---|
+| `on_game_start` | keine | die Sitzung beginnt (`EnterGame`: Welt da, neues Spiel oder geladener Spielstand) |
+| `on_frame` | `dt` (Sekunden, Kommazahl) | jedes Spielbild, solange `flow_.game_running()` |
+
+| Funktion | Bedeutung |
+|---|---|
+| `engine.register_handler(name, fn)` | Handler anmelden, höchstens 64 je Ereignis, Name 1 bis 64 Zeichen, nur bekannte Namen |
+| `engine.random([m [, n]])` | Zufall der Engine wie `math.random` (ohne Argument Kommazahl in [0,1), `n`: Ganzzahl in [1,n], `m,n`: in [m,n], `0`: 32-Bit-Zahl) |
+| `engine.log(...)`, `print(...)` | Zeile ins Log |
+| `engine.api` | `"1"` |
+
+Ergänzt wird nach der Regel: ein neues Ereignis oder eine neue Funktion braucht eine Zeile hier, eine in `docs/mods.md`, einen Test und, wenn sie Spielzustand ändert, eine Prüfung gegen Original-Modus (dort läuft kein Skript).
+
 ## Vorbilder
 
 Ideen, kein Code: Ladereihenfolge mit "oberster gewinnt" und Meldung jedes Konflikts wie bei Mod-Managern für Bethesda-Spiele und bei OpenMW (dort `content=`/`data=` in `openmw.cfg`, späterer Eintrag gewinnt; hier umgekehrt, weil die Datei von oben nach unten gelesen wird und `Vfs` das schon so tat); lose Dateien neben den Archiven wie die "loose files" bei Bethesda und die PWAD-Überlagerung der Doom-Sourceports (Eintrag nach Namen ersetzt, Archiv bleibt). INI-Regeln (Schlüssel ohne Groß/klein, erster Treffer, Anführungszeichen) wie der INI-Leser in re-stta-engine (`engine/data/ini.h`).
@@ -80,8 +171,9 @@ Ideen, kein Code: Ladereihenfolge mit "oberster gewinnt" und Meldung jedes Konfl
 - Neue Einträge in `texture.pak`/`models.pak` (nur Ersatz, keine neuen Namen).
 - Tabellenzeilen für `MOTIONS.PAK`, `sndProfiles.pak`, `Triggers.PAK`, `bin/*.bin`.
 - Startausrüstung in den Heldenvorlagen ändert sich nicht durch `Weapon.csv` (die Vorlage trägt eigene Werte); ein Format für Heldenvorlagen fehlt.
-- Lua oder eine andere Skriptsprache: Entscheidung, sobald der Host der Welt gefüllt ist (`docs/module-script.md`).
-- `kEngineVersion` ist von Hand gepflegt ("0.15"); bei jeder Erweiterung der Mod-Schnittstelle erhöhen.
+- Lua-API über die Ereignisse hinaus: Spielzustand lesen und ändern (Held, Kreaturen, Gegenstände), Oberfläche (Hotbar, Lebensbalken über Gegnern), Eingabe und Steuerung. Jede Funktion kommt als `add_function` des Hosts, mit Werten statt Adressen; sie braucht je eine Zeile in der Tabelle unten und einen Test.
+- `kEngineVersion` ist von Hand gepflegt ("0.16"); bei jeder Erweiterung der Mod-Schnittstelle erhöhen. `kLuaApiVersion` ("1") steigt nur, wenn die Lua-Schnittstelle etwas verliert oder ändert.
+- Der Original-Modus lädt die Daten-Mods bisher noch (der `Vfs` legt das `ModSet` vor dem Lesen der Einstellung an); die Lua-Skripte lädt er nicht. Die Vorgabe "Original-Modus lädt keine Mods" (Playbook Abschnitt 36) ist für die Daten noch nicht erfüllt.
 
 ## Integration
 
