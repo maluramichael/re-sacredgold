@@ -293,7 +293,9 @@ Aufbau (#3708): jede Klasse hat ihre Datei `engine/game/arts_<klasse>.cpp` (glad
 
 Nicht am Bild geprüft: mit `-cheat-arts` auf Stufe 1 liegen fünf Kunstplätze über der Schiene für einen.
 
-Noch offen für alle: Zauberseite und Kombos, Runen lesen, Bonusstufen und Regenerationsboni (813, 814) aus Gegenständen, Künste der Kreaturen, Reiten. Neue Helden beginnen nur mit den Künsten der Vorlage, deren Bit 0 frei ist (`HeroCharacter`, OpenSacred `arts.md` "The heroes' starting arts"): die Seraphim also nur mit 1071, nicht mehr mit Zauber 18. Die angenäherten Stellen der Seraphim (Klinge als Kreisbahn, Flughöhe, Stab 3809) sind nicht überarbeitet.
+Stand der Reste (09.12.2026): Runen lesen gibt es schon (`HeroCharacter::read_rune`, Aufruf im Rucksack in `hud/hud.cpp`, Test `test_uniques.cpp`), die Angabe "Runen lesen offen" war überholt. Kombos und die Zauberseite brauchen Oberfläche (Fenster des Kampfmeisters, Kombos auf den Plätzen der Leiste, Zauber binden mit F1 bis F6, alles in `engine/hud` und `engine/ui`) und sind nicht gebaut; die Spielseite wäre: vier Kombos je Held mit Kunst und Stufe je Schritt, Zeit `1 +` Summe der Zeiten der Schritte, Tempo `1 +` Mittel der Regenerationswerte, Ablauf mit dem nächsten Schritt unter 0,3 der Bewegung (OpenSacred `arts.md` "A hero's combos", "A combo's run"). Die in der Karte genannten Lücken (Waldelfe 3 und 1006, Vampirin 1026, 1027, 1034 bis 1037, Dämonin 67) sind geschlossen; offen bleiben die Nebenpunkte in den Tabellen oben.
+
+Noch offen für alle: Zauberseite und Kombos, Bonusstufen und Regenerationsboni (813, 814) aus Gegenständen, Künste der Kreaturen, Reiten. Neue Helden beginnen nur mit den Künsten der Vorlage, deren Bit 0 frei ist (`HeroCharacter`, OpenSacred `arts.md` "The heroes' starting arts"): die Seraphim also nur mit 1071, nicht mehr mit Zauber 18. Die angenäherten Stellen der Seraphim (Klinge als Kreisbahn, Flughöhe, Stab 3809) sind nicht überarbeitet.
 
 ## Testskript
 
