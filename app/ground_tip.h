@@ -16,8 +16,7 @@ namespace sacred {
 std::vector<hud::TipLine> ground_compare_lines(const interact::Interaction& in, const InteractHover& hover,
                                                game::GameSession& s, const hud::TipCompare& mode);
 
-// Zeichnet die Zeilen an den Zeiger (Bildschirmpixel mouse_x, mouse_y).
-void draw_ground_tip(Ui& ui, const hud::HudImages& images, const std::vector<hud::TipLine>& lines, float mouse_x,
-                     float mouse_y);
+// Zeichnet die Zeilen an den Zeiger (Bildschirmpixel in.mouse_x, in.mouse_y).
+void draw_ground_tip(Ui& ui, const hud::HudImages& images, const std::vector<hud::TipLine>& lines, const UiInput& in);
 
 }  // namespace sacred

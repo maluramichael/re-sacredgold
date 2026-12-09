@@ -15,13 +15,12 @@ std::vector<hud::TipLine> ground_compare_lines(const interact::Interaction& in, 
     return hud::compare_lines(s.data(), it, s.character(), mode);
 }
 
-void draw_ground_tip(Ui& ui, const hud::HudImages& images, const std::vector<hud::TipLine>& lines, float mouse_x,
-                     float mouse_y) {
+void draw_ground_tip(Ui& ui, const hud::HudImages& images, const std::vector<hud::TipLine>& lines, const UiInput& in) {
     if (lines.empty() || !ui.renderer()) return;
     const float sc = ui.scale().scale;
     // Unter dem Zeiger, links bündig (Anker oben links: virtuelle Pixel vom Schirmrand), mit Rand.
     const bool centered = false;
-    hud::draw_tip_box(ui, images, lines, mouse_x / sc + 18.0f, mouse_y / sc + 26.0f, Anchor::TopLeft, centered);
+    hud::draw_tip_box(ui, images, lines, in.mouse_x / sc + 18.0f, in.mouse_y / sc + 26.0f, Anchor::TopLeft, centered);
 }
 
 }  // namespace sacred

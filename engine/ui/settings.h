@@ -127,8 +127,7 @@ struct UiSettings {
                export_original_saves == o.export_original_saves && waypoint_map == o.waypoint_map &&
                menu_key == o.menu_key && modern_autosave == o.modern_autosave &&
                autosave_minutes == o.autosave_minutes && autosave_slots == o.autosave_slots &&
-               autosave_wait_combat == o.autosave_wait_combat && compare_tooltip == o.compare_tooltip &&
-               opt == o.opt;
+               autosave_wait_combat == o.autosave_wait_combat && compare_tooltip == o.compare_tooltip && opt == o.opt;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };

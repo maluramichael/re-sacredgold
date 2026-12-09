@@ -1557,8 +1557,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             portal_view_.frame(ui, *interact_, s, view_, in);
             interact_view_.frame(ui, *interact_, s, actors_->hits(), in);
             if (hud_images_ && !menu_.is_open() && !interact_->window_open())
-                draw_ground_tip(ui, *hud_images_, ground_compare_lines(*interact_, hover_, s, tip_compare_), in.mouse_x,
-                                in.mouse_y);
+                draw_ground_tip(ui, *hud_images_, ground_compare_lines(*interact_, hover_, s, tip_compare_), in);
             if (menu_.is_open()) {
                 menu_.frame(ui, in, menu_keys, cheats_);
                 for (const MenuCommand& cmd : menu_.take_commands()) apply_menu_command(cmd, s);
