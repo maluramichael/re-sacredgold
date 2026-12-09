@@ -6,11 +6,31 @@
 #include "game/hero_character.h"
 #include "game/session.h"
 #include "script/interpreter.h"
+#include "script/script_tree.h"
 
 namespace sacred::game {
 
+namespace {
+
+// Passen Quest- und Funktionstabelle des Grundstands zum Skriptbaum der Sitzung? Dieselbe Prüfung wie beim Laden
+// (original_load.cpp): Questflags und erledigte Funktionen stehen im Stand nach Index, bei einem anderen Baum (Mods)
+// landeten sie sonst in fremden Quests.
+bool tables_match(const GameSession& s, const OriginalQuestState& q) {
+    const script::Vectoren& v = s.tree().vectoren();
+    const script::Interpreter& in = s.interpreter();
+    if (!q.valid || q.function_count != in.function_count() || q.quests.size() != in.quest_count()) return false;
+    for (size_t i = 0; i < q.quests.size(); ++i)
+        if (v.quests[i].id != q.quests[i].id) return false;
+    for (const OriginalQuestState::Done& d : q.done)
+        if (d.index >= v.functions.size() || !script::iequals(v.functions[d.index].name, d.name)) return false;
+    return true;
+}
+
+}  // namespace
+
 OriginalSaveEdit make_original_edit(const GameSession& s, ByteView base, const std::string& name, int64_t unix_time,
-                                    const Image& picture) {
+                                    const Image& picture, std::vector<std::string>* notes) {
+    const OriginalSave parsed = read_original_save(base);
     OriginalSaveEdit e;
     e.name = name;
     e.picture = picture;
@@ -22,7 +42,7 @@ OriginalSaveEdit make_original_edit(const GameSession& s, ByteView base, const s
 
     // Uhr: die Sitzung beginnt um 08:00 und zählt 24 Spielsekunden je Sekunde (wie original_load.cpp); Tag, Monat und
     // Jahr bleiben die des Grundstands.
-    OriginalGameDate cal = read_original_save_info(base).calendar;
+    OriginalGameDate cal = parsed.info.calendar;
     const int64_t minutes = (480 + int64_t(s.time() * 24.0 / 60.0)) % 1440;
     cal.hour = int(minutes / 60);
     cal.minute = int(minutes % 60);
@@ -34,7 +54,14 @@ OriginalSaveEdit make_original_edit(const GameSession& s, ByteView base, const s
     e.hero.floor = h.floor;
     e.hero.dir_x = h.dir_x;
     e.hero.dir_y = h.dir_y;
-    if (const SectorKey* k = s.store().archive().find(h.cell_x() >> 6, h.cell_y() >> 6)) e.hero.sector = k->id;
+    if (const SectorKey* k = s.store().archive().find(h.cell_x() >> 6, h.cell_y() >> 6)) {
+        e.hero.sector = k->id;
+        // Die Datei führt die Welt der Sektoren um den Helden des Grundstands (Flag 0x800). Steht er jetzt woanders,
+        // passen deren Kreaturen nicht zu seiner Lage (die Flags werden nicht verschoben).
+        const std::vector<uint32_t>& active = parsed.world.active_sectors;
+        if (notes && parsed.world.valid && std::find(active.begin(), active.end(), k->id) == active.end())
+            notes->push_back("Held steht außerhalb der Sektoren des Grundstands: die Welt der Datei passt nicht dazu");
+    }
 
     if (s.has_character()) {
         const HeroCharacter& c = s.character();
@@ -52,10 +79,15 @@ OriginalSaveEdit make_original_edit(const GameSession& s, ByteView base, const s
     }
 
     for (const script::ScriptVariable& v : s.interpreter().variables()) e.variables[v.name] = v.value;
-    const script::Interpreter::StateSnapshot snap = s.interpreter().snapshot();
-    for (size_t i = 0; i < snap.quest_flags.size(); ++i) e.quest_flags.push_back({uint32_t(i), snap.quest_flags[i]});
-    for (size_t i = 0; i < snap.done.size(); ++i)
-        if (snap.done[i]) e.functions_done.push_back(uint32_t(i));
+    if (tables_match(s, parsed.quests)) {
+        const script::Interpreter::StateSnapshot snap = s.interpreter().snapshot();
+        for (size_t i = 0; i < snap.quest_flags.size(); ++i)
+            e.quest_flags.push_back({uint32_t(i), snap.quest_flags[i]});
+        for (size_t i = 0; i < snap.done.size(); ++i)
+            if (snap.done[i]) e.functions_done.push_back(uint32_t(i));
+    } else if (notes) {
+        notes->push_back("Questflags und erledigte Funktionen nicht geschrieben: Tabellen passen nicht zum Skriptbaum");
+    }
 
     // Aufgedeckte Karte nach Sektorkennung (die Engine führt sie nach Rasterstelle, y * 100 + x).
     for (const auto& [key, sector] : s.explored().sectors()) {

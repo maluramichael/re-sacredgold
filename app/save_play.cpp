@@ -109,8 +109,8 @@ void SavePlay::export_original(int slot, const std::string& name, int64_t time, 
     if (!export_ || base_.empty() || slot < 0 || slot >= kOriginalSaveCount) return;
     try {
         const ByteView base(base_.data(), base_.size());
-        const OriginalSaveEdit edit = game::make_original_edit(s, base, name, time, picture_.image());
         std::vector<std::string> notes;
+        const OriginalSaveEdit edit = game::make_original_edit(s, base, name, time, picture_.image(), &notes);
         const std::vector<uint8_t> file = write_original_save(base, edit, &notes);
         CreateDirectoryA(store_.dir().c_str(), nullptr);
         CreateDirectoryA(export_dir().c_str(), nullptr);

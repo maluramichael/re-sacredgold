@@ -309,6 +309,14 @@ SACRED_TEST_DATA(original_save_write_files) {
         const std::string at = std::string(name) + ": ";
         // Die Kopfsummen des Originals rechnet der Schreiber genau so (an jedem Stand belegt).
         check(original_save_sums_valid(view(file)), at + "Kopfsummen wie im Original");
+        // Erfahrung und Gold an den Feldern, die der Schreiber ersetzt: 50 nach dem getöteten Räuber (kampf, gold,
+        // tuer), 52 Gold nach dem Aufheben des Haufens (tuer), vorher 0.
+        const OriginalSave live = read_original_save(view(file));
+        const bool killed = std::strcmp(name, "GAME00-kampf.PAK") == 0 || std::strcmp(name, "GAME00-gold.PAK") == 0 ||
+                            std::strcmp(name, "GAME00-tuer.PAK") == 0;
+        check(live.hero.data.stats.experience == (killed ? 50u : 0u), at + "Erfahrung des Helden im Stand");
+        check(live.hero.data.stats.gold == (std::strcmp(name, "GAME00-tuer.PAK") == 0 ? 52u : 0u),
+              at + "Gold des Helden im Stand");
         // Ohne Änderung kommt dieselbe Datei heraus: Behälter, Plätze, Größen und Summen.
         const Bytes same = write_original_save(view(file), OriginalSaveEdit());
         check(same == file, at + "ohne Änderung byte für byte dieselbe Datei");
@@ -400,8 +408,11 @@ SACRED_TEST_DATA(original_save_export_session) {
     session->restore_time(session->time() + 600.0);  // 600 s sind 240 Spielminuten
 
     const Image pic(128, 96, 0xFF224466u);  // jeder Kanal ein Vielfaches von 17: A4R4G4B4 gibt es genau zurück
-    const OriginalSaveEdit edit = game::make_original_edit(*session, view(base), "Export", 1800000000, pic);
     std::vector<std::string> wnotes;
+    const OriginalSaveEdit edit = game::make_original_edit(*session, view(base), "Export", 1800000000, pic, &wnotes);
+    // Erledigte Funktionen gibt es in keinem Teststand, die Questflags kommen mit, wenn die Tabellen passen.
+    check(wnotes.empty() && edit.quest_flags.size() == save.quests.quests.size(),
+          "Tabellen passen zum Skriptbaum: Questflags kommen mit");
     const Bytes out = write_original_save(view(base), edit, &wnotes);
     check(original_save_sums_valid(view(out)), "Kopfsummen");
     const OriginalSave back = read_original_save(view(out));

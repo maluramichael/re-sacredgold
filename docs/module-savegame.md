@@ -187,7 +187,7 @@ Zur Welt (`scenarios/save-world.txt`, ein Lauf, in dieser Folge): `GAME00-boden.
 
 Gegenprobe: Von 686 Variablen und 602 Questflags des Stands stimmen 684 und 596 mit dem überein, was die Engine beim Spielbeginn selbst berechnet. Die Unterschiede sind die Variable `Tutorial` (im Lauf übersprungen), ein Pool und die Quests, die er einrichtet.
 
-Nicht an einem Spielstand geprüft: Stufen über 1, Erfahrung, Gold und verteilte Attribute (derselbe Kreaturstrom ist an `hero06.pax` und `hero07.pax` belegt), Leben unter dem Höchstwert (nur die Stellen aus der Exe), Unterwelt, Silber und höher, erledigte Funktionen (in allen Ständen keine).
+An den Ständen belegt (seit Karte 3707, `original_save_write_files`): Erfahrung 993 (50 in `GAME00-kampf`, `-gold` und `-tuer`, nach dem getöteten Räuber, sonst 0) und Gold 1051 (52 in `GAME00-tuer` nach dem Aufheben des Haufens, sonst 0). Nicht an einem Spielstand geprüft: Stufen über 1 und verteilte Attribute (derselbe Kreaturstrom ist an `hero06.pax` und `hero07.pax` belegt), Leben unter dem Höchstwert (nur die Stellen aus der Exe), Unterwelt, Silber und höher, erledigte Funktionen (in allen Ständen keine).
 
 Das neue Spiel des Originals hat 0 Gold (Statistikfenster im Orakel und alle vier Stände, `original_save_files`), obwohl die Heldenvorlagen 5.000 tragen (Feld `cCreature +0x3EE`, `0xC7` @1051; Setzer `0x57FD80` addieren, `0x580110` setzen). Die Engine gibt einem neuen Helden darum kein Gold; Heldendateien und Spielstände behalten ihres. Nicht gefunden: die Stelle der Exe, die das Gold der Vorlage verwirft. Belegt nur für die Seraphim in der Kampagne, für andere Klassen und den Mehrspieler übernommen.
 
@@ -208,7 +208,7 @@ Ziel ist `save/original/GAMEnn.PAK` neben der Exe, `nn` der Platz des eigenen St
 | Der Lader prüft die Summen nicht | `0x61B7E9` bis `0x61B81B` rechnet sie über die Bytes ab `0x100`, danach überschreibt `0x61B81B` das Xor (`edi`) und `0x61BBDF` die Summe (`ebp`), nie ein Vergleich (Disassemblat von `0x61B6F0` bis `0x61CA78` durchsucht). Gilt nur, solange die Rechnung Teil der Datei ist; die Summen werden trotzdem neu gerechnet |
 | Gepackte Abschnitte: `0xBAADC0DE`, gepackte Länge, 24 Nullbytes, zlib-Strom, im Verzeichnis die entpackte Länge | Packer `0x607520` (`compress2` mit Stufe 9 bei `0x6075C3`, Kopf aus 7 Worten bei `0x607581`), Entpacker `0x607640` (Aufruf von `0x66E160` mit Ziel, Länge, Quelle und gepackter Länge, vermutlich zlib `uncompress`, nicht weiter gelesen); Köpfe von `0xA0`, `0xA1` und `0xA2` in drei Ständen mit 24 Nullbytes |
 | Klartext `0x95` (256 Byte UTF-16): `Date[%2d/%2d/%4d] Time[%2d.%2d]` und Zeilenvorschub | Formatzeichenkette `0x95F550` bei `0x61A89A`, Inhalt in `GAME01.PAK` ("Date[14/ 2/1370] Time[ 8.30]") |
-| Kalender `0x8B` (34 Byte): u32 `0x38`, f32 24,0, u32 Jahr, u16 Monat, Tag, Stunde, Minute, Sekunde, f32, u32 0, `0xDEADC0DE` | `0x417850`; Jahr, Monat, Tag, Stunde, Minute stehen in `GAME01.PAK` wie im Kopf (14.2.1370, 08:30). Die beiden Gleitkommazahlen sind nicht gedeutet und bleiben |
+| Kalender `0x8B` (34 Byte): u32 `0x38`, f32 24,0, u32 Jahr, u16 Monat, Tag, Stunde, Minute, Sekunde, f32, u32 0, `0xDEADC0DE` | `0x417850`; Jahr, Monat, Tag, Stunde, Minute stehen in `GAME01.PAK` wie im Kopf (14.2.1370, 08:30). Die Gleitkommazahl bei +22 folgt der Uhr nicht (in den 9 Ständen 0,08 bis 0,87 bei Uhrzeiten von 08:18 bis 18:23, auch die Sekunde schwankt) und bleibt, wie sie ist; die Uhr des Spiels steht damit in den Wörtern Stunde und Minute (Annahme: der Lader liest `0x8B` für die Uhr, der Kopf dient nur der Liste) |
 
 ### Was geschrieben wird
 
@@ -225,6 +225,8 @@ Nur an festen Stellen, die der Leser schon belegt hat (Satzlängen und Kennungen
 - Kreaturen (Lage, Leben, tot), Truhen, Türen, Auslöser, Gegenstände am Boden, Questbuch, Dialoge, Zeitgeber, Pferd, Wetter, Statistik, Partikel: die Engine ordnet ihre Kreaturen den Kennungen des Originals nur beim Laden zu (`game/original_creatures`), die Gegenrichtung gibt es nicht. Im geschriebenen Stand steht die Welt des Grundstands, der Held aber an seiner neuen Stelle.
 - Ein Held, der im Grundstand mitten im Weg oder im Schlag stand, behält Ziel und Aktion (Block `+0x150` bis `+0x1A3`, Weg `+0x2ED`); er läuft dort nach dem Laden im Original weiter (Annahme).
 - Tag, Monat und Jahr des Kalenders zählen nicht weiter (die Sitzung kennt nur die Uhrzeit).
+- Die Flags `0x800` der Sektoren um den Helden und die Ansicht (`0x82`) bleiben die des Grundstands. Steht der Held danach in einem Sektor ohne dieses Flag, meldet der Schreiber es im Log (Annahme: die Kamera folgt dem Helden, das Original setzt sie beim Laden neu, `saves.md` "The view's point"; die Welt der Datei passt dann nur halb zur Lage).
+- Questflags und erledigte Funktionen schreibt die Engine nur, wenn die Tabellen des Grundstands zum Skriptbaum passen (Zahl, Kennungen, Namen der erledigten Funktionen); mit Mods fehlen sie.
 
 ### Nicht verifiziert
 

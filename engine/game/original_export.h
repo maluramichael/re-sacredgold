@@ -5,6 +5,7 @@
 // schreiben").
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "core/image.h"
 #include "gamedata/original_save_write.h"
@@ -20,7 +21,9 @@ class GameSession;
 // freie Punkte, die Uhrzeit des Spielkalenders, alle Skriptvariablen, Questflags, erledigte Funktionen und die
 // aufgedeckte Karte. Nicht übernommen (der Grundstand behält sie): Gegenstände und ihre Plätze, Fertigkeiten und
 // Künste, Kreaturen, Truhen, Türen, Gegenstände am Boden, Questbuch, Pferd.
+// Questflags und erledigte Funktionen stehen nach Index im Stand: nur wenn Quest- und Funktionstabelle des Grundstands
+// zum Skriptbaum der Sitzung passen (Zahl, Kennungen, Namen der erledigten), sonst fehlen sie und notes sagt es.
 OriginalSaveEdit make_original_edit(const GameSession& s, ByteView base, const std::string& name, int64_t unix_time,
-                                    const Image& picture);
+                                    const Image& picture, std::vector<std::string>* notes = nullptr);
 
 }  // namespace sacred::game
