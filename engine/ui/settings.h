@@ -18,7 +18,7 @@
 //   detail_level, map_alpha, sfx_volume, voice_volume, pickup_anim, pickup_auto, sound, sound_quality, auto_track,
 //   autosave, explore_map, violence, fsaa, net_speed: Optionsfenster des Originals (GameOptions)
 //   renderer     = auto|d3d9|gdi
-//   master_server = host:port         Master-Server der Spielsuche (docs/module-net.md); Vorgabe malura.de:26181, leer
+//   master_server = host:port         Master-Server der Spielsuche (docs/module-net.md); Vorgabe games.devnetik.de:26181, leer
 //   = keiner,
 //                                     dann nur "Direkt verbinden". Option -master geht vor.
 //   player_name  = Name               Name im Mehrspieler (leer: Vorgabename der Klasse)
@@ -81,7 +81,7 @@ struct UiSettings {
         false;  // Original-Modus: 1024x768, ohne eigene Ergänzungen, Filme wie im Original; -original erzwingt
     bool skip_intro = true;  // Intro-Filme überspringen (Logos beim Start, Intro beim neuen Spiel); -skipintro erzwingt
     std::string renderer = "auto";
-    std::string master_server = "malura.de:26181";  // Test-Master (Docker auf malura.de); leer: keiner
+    std::string master_server = "games.devnetik.de:26181";  // Master-Server im Container (games.devnetik.de); leer: keiner
     std::string player_name;
     int net_port = 26180;
     bool export_original_saves = true;

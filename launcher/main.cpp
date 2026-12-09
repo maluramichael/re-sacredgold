@@ -644,7 +644,7 @@ bool read_settings(HWND dlg, UiSettings* out) {
             if (c.field == Field::Number)
                 why = L"Use a number from " + std::to_wstring(c.lo) + L" to " + std::to_wstring(c.hi) + L".";
             else if (std::string(c.key) == "master_server")
-                why = L"Use host:port, for example malura.de:26181, or leave it empty.";
+                why = L"Use host:port, for example games.devnetik.de:26181, or leave it empty.";
             else if (std::string(c.key) == "player_name")
                 why = L"At most 24 bytes, without # and ;.";
             show_error(dlg,
