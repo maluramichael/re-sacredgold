@@ -84,7 +84,8 @@ void Recorder::frame(const Image& image, Mixer* mixer) {
     audio_.assign(kAudioPerFrame * 2, 0);
     if (mixer) mixer->render(audio_.data(), kAudioPerFrame);
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): PCM als Bytes in die Datei.
-    pcm_.write(reinterpret_cast<const char*>(audio_.data()), std::streamsize(audio_.size() * sizeof(int16_t)));
+    pcm_.write(reinterpret_cast<const char*>(audio_.data()),
+               std::streamsize(audio_.size()) * std::streamsize(sizeof(int16_t)));
     ++frames_;
 }
 
