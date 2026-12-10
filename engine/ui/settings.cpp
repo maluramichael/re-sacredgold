@@ -73,6 +73,32 @@ bool parse_loot_setting(const std::string& key, const std::string& value, UiSett
     return true;
 }
 
+// Tastenbelegung und Quick cast (ui/key_binds.h).
+bool parse_key_setting(const std::string& key, const std::string& value, UiSettings& s) {
+    int n = 0;
+    if (key == "quick_cast") {
+        if (parse_int(value, &n) && (n == 0 || n == 1)) s.quick_cast = n != 0;
+        return true;
+    }
+    for (size_t i = 0; i < kKeyActionCount; ++i)
+        for (int k = 0; k < 2; ++k)
+            if (key == (k == 0 ? kKeyActions[i].id : kKeyActions[i].id2)) {
+                const int vk = key_code(value);
+                if (vk == 0 || bind_key_allowed(vk)) s.keys.vk[i][k] = uint8_t(vk);
+                return true;
+            }
+    return false;
+}
+
+std::string format_key_settings(const UiSettings& s) {
+    std::string out = std::string("quick_cast = ") + (s.quick_cast ? "1" : "0") + "\n";
+    for (size_t i = 0; i < kKeyActionCount; ++i) {
+        out += std::string(kKeyActions[i].id) + " = " + key_name(s.keys.vk[i][0]) + "\n";
+        out += std::string(kKeyActions[i].id2) + " = " + key_name(s.keys.vk[i][1]) + "\n";
+    }
+    return out;
+}
+
 std::string format_loot_settings(const UiSettings& s) {
     std::string out;
     out += std::string("loot_filter = ") + rules::loot_mode_name(s.loot.mode) + "\n";
@@ -137,6 +163,7 @@ std::string format_settings(const UiSettings& s) {
     out += std::string("achievements = ") + (s.achievements ? "1" : "0") + "\n";
     out += std::string("shared_chest = ") + (s.shared_chest ? "1" : "0") + "\n";
     out += std::string("damage_meter = ") + (s.damage_meter ? "1" : "0") + "\n";
+    out += format_key_settings(s);
     for (const OptKey& k : kOptKeys) out += std::string(k.name) + " = " + std::to_string(s.opt.*k.field) + "\n";
     return out;
 }
@@ -232,7 +259,7 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
         } else if (key == "menu_key") {
             const int vk = key_code(value);
             if (menu_key_allowed(vk)) s.menu_key = vk;
-        } else if (!parse_loot_setting(key, value, s)) {
+        } else if (!parse_loot_setting(key, value, s) && !parse_key_setting(key, value, s)) {
             for (const OptKey& k : kOptKeys)
                 if (key == k.name && parse_int(value, &n) && n >= k.lo && n <= k.hi) s.opt.*k.field = n;
         }

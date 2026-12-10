@@ -136,6 +136,12 @@ Die Zeile zur gewählten Zeile unter dem Fenster nennt "wirkt nach Neustart" bzw
 
 Geprüft: `tests/test_internal_menu.cpp` (Tabelle ohne doppelte Kennungen, Beschriftungen in beiden Sprachen, Zahlengrenzen wie `parse_settings`, Store, Sichtbarkeit der Entwickler-Reiter, `set_allowed`, Befehle der Cheat-, Teleporter- und Entwickler-Reiter, Zahleneingabe, Maus, Tastenfang) und `tests/test_launcher.cpp` (`menu_key` hat ein Bedienelement, `-menukey` ist sein Alias). Im Bild geprüft am 09.12.2026 mit `sacred.exe -script ... -shot` im Hintergrundmodus: Reiter Interface und Sound mit Wertänderung (Effekte 64 auf 69, danach in der Datei), mit `-cheat-menu` und deutscher Sprache alle acht Reiter, Heilen, Tempo und Teleport zum Schmied, mit `-original -cheat-menu` nur die fünf Einstellungs-Reiter. Nicht an der Tastatur ausprobiert: F10 gegen den Menümodus von Windows (`window.cpp` schluckt `SC_KEYMENU`), Tastenfang mit echten Tasten, Mausrad.
 
+## Tastenbelegung und Quick cast (#3347)
+
+Eigene Ergänzung der Engine (`engine/ui/key_binds.h`). 15 Aktionen mit je zwei Tasten: Inventar, Charakter, Questbuch, Weltkarte, Heiltrank, Pferd, Kamera folgt, Schnellspeichern, Schnellladen, Jetzt speichern, Kampfkunst 1 bis 5. Die Vorgaben sind die Tasten wie bisher. In `sacred.ini` stehen sie als `key_<aktion>` und `key2_<aktion>` (`none` für frei), im Menü unter "Steuerung" (erste Taste) und "Zweittasten". Eine Zeile wählen, Enter, neue Taste drücken; Rücktaste macht frei, Esc bricht ab; eine schon vergebene Taste wandert zur neuen Zeile. Belegbar sind Buchstaben, Ziffern, Leertaste, F1 bis F12, Einfg, Entf, Ende. Fest bleiben Esc, Enter, Tab, Bild auf und ab, Pos1. Die Taste des Menüs hat Vorrang.
+
+`quick_cast = 1`: die Taste eines Kunstplatzes wählt ihn und wirkt die Kunst sofort auf Kreatur und Punkt unter dem Zeiger, wie die rechte Maustaste. Im Original-Modus gelten immer die Vorgaben und kein Quick cast. Geprüft: `key_binds_settings_and_menu`.
+
 ## Ton
 
 Ereignisse des `Frontend`, die Prüfansicht spielt sie über `engine/audio`:

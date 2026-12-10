@@ -449,3 +449,43 @@ SACRED_TEST(internal_menu_key_capture_and_tabs) {
     rig.frame(-1, -1, Press::No);
     check(rig.menu.menu().row() == 1 || rig.menu.menu().rows().size() == 1, "Pfeil ab wählt die nächste Zeile");
 }
+
+// Tastenbelegung (Karte #3347): zwei Tasten je Aktion in der Datei, im Menü fangen, vergebene Taste wandert.
+SACRED_TEST(key_binds_settings_and_menu) {
+    UiSettings s =
+        parse_settings("key_inventory = B\nkey2_inventory = F5\nkey_map = Esc\nquick_cast = 1\n", UiSettings{});
+    const size_t inv = size_t(KeyAction::Inventory);
+    check(s.keys.vk[inv][0] == 'B' && s.keys.vk[inv][1] == 0x74 && s.quick_cast, "zwei Tasten und quick_cast gelesen");
+    check(s.keys.vk[size_t(KeyAction::Map)][0] == 'M', "gesperrte Taste lässt die Vorgabe");
+    const std::string text = format_settings(s);
+    check(parse_settings(text, UiSettings{}) == s && text.find("key2_map = none\n") != std::string::npos,
+          "Datei und zurück, freie Taste als none");
+    int asked = 0;
+    const auto down = [&asked](int vk) {
+        ++asked;
+        return vk == 'B';
+    };
+    check(key_active(s.keys, KeyAction::Inventory, 0x79, down) && asked == 2, "beide Tasten werden gefragt");
+    check(!key_active(s.keys, KeyAction::Inventory, 'B', down), "die Menütaste gehört dem Menü");
+
+    InternalMenu m;
+    m.load(UiSettings{});
+    m.open();
+    const std::vector<std::string> tabs = m.menu().tabs();
+    for (size_t i = 0; i < tabs.size(); ++i)
+        if (tabs[i] == "controls") m.select_tab(int(i));
+    for (size_t i = 0; i < m.menu().rows().size(); ++i)
+        if (std::string(m.menu().rows()[i]->id) == "key_inventory") m.select_row(int(i));
+    m.press(re::menu::Nav::Activate);
+    check(m.capturing() && m.capture_allowed('C') && !m.capture_allowed(0x1B), "Zeile wartet auf eine Aktionstaste");
+    FontCache fonts;
+    Ui ui{fonts};
+    ui.begin(nullptr, make_ui_scale(1280, 720), UiInput());
+    MenuKeys keys;
+    keys.captured = 'C';
+    m.frame(ui, UiInput(), keys, Cheats());
+    UiSettings changed;
+    check(m.take_settings(&changed) && changed.keys.vk[inv][0] == 'C' &&
+              changed.keys.vk[size_t(KeyAction::Character)][0] == 0,
+          "C gehört jetzt dem Inventar, der Charakter ist frei");
+}

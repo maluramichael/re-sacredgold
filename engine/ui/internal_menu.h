@@ -80,6 +80,8 @@ public:
     // Esc: bricht eine Eingabe oder die Tastenfangzeile ab, sonst schließt es das Menü. false, wenn es zu ist.
     bool back();
     bool capturing() const { return menu_.capturing(); }
+    // Ob die Taste in die Tastenfangzeile passt, die gerade wartet (Menütaste oder Aktionstaste, ui/key_binds.h).
+    bool capture_allowed(int vk) const;
 
     // Einstellungen: die Werte des Menüs aus s lesen. Danach liefert take_settings jede Änderung, die der Spieler am
     // Menü macht, als vollständigen Stand (aus s und den geänderten Schlüsseln).
@@ -144,6 +146,7 @@ private:
     bool number_row() const;
     void commit_edit();
     void keyboard(const UiInput& in, const MenuKeys& keys);
+    void capture_key(int vk);
     void mouse(Ui& ui, const UiInput& in, const MenuKeys& keys, const Layout& lay);
     void click_row(Ui& ui, const Layout& lay, size_t i);
     void wheel_rows(Ui& ui, const Layout& lay, int wheel);

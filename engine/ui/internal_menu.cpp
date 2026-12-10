@@ -158,12 +158,14 @@ constexpr Text kLabels[] = {
     {"sfx_volume", "Effects volume", "Effektlautstärke"},
     {"voice_volume", "Voice volume", "Sprachlautstärke"},
     {"menu_key", "Key of this menu", "Taste dieses Menüs"},
+    {"quick_cast", "Quick cast", "Quick cast"},
+    {"keys2", "2nd keys", "Zweittasten"},
     {"autosave", "Quest save points (original Autosave)", "Speicherpunkte der Quests (Autosave des Originals)"},
     {"modern_autosave", "Auto-save (engine)", "Auto-Save (Engine)"},
     {"autosave_minutes", "Auto-save every (minutes)", "Auto-Save alle (Minuten)"},
     {"autosave_slots", "Auto-save slots", "Plätze des Auto-Saves"},
     {"autosave_wait_combat", "Auto-save waits for combat to end", "Auto-Save wartet das Kampfende ab"},
-    {"autosave_now", "Save now (F6)", "Jetzt speichern (F6)"},
+    {"autosave_now", "Save now", "Jetzt speichern"},
     {"explore_map", "Map shows explored ground", "Karte zeigt Erkundetes"},
     {"pickup_anim", "Pick-up animation", "Aufheb-Animation"},
     {"pickup_auto", "Pick up automatically", "Automatisch aufheben"},
@@ -347,6 +349,9 @@ const std::vector<Entry>& InternalMenu::entries() {
         v.push_back(ini_toggle("sound", "sound", 1));
         // Steuerung
         v.push_back(ini_entry("menu_key", "controls", Kind::Key, 0x79));
+        v.push_back(ini_toggle("quick_cast", "controls", 0));
+        for (const KeyActionInfo& a : kKeyActions) v.push_back(ini_entry(a.id, "controls", Kind::Key, a.def));
+        for (const KeyActionInfo& a : kKeyActions) v.push_back(ini_entry(a.id2, "keys2", Kind::Key, 0));
         // Spiel
         add_game_entries(v);
         // Cheats
@@ -376,6 +381,8 @@ const std::vector<Entry>& InternalMenu::entries() {
 }
 
 std::string InternalMenu::label_of(MenuLanguage l, const std::string& id) {
+    for (const KeyActionInfo& a : kKeyActions)
+        if (id == a.id || id == a.id2) return l == MenuLanguage::German ? a.de : a.en;
     const Text* t = find_text(kLabels, std::size(kLabels), id);
     if (!t) return std::string();
     return l == MenuLanguage::German ? t->de : t->en;
@@ -699,10 +706,30 @@ void InternalMenu::mouse(Ui& ui, const UiInput& in, const MenuKeys& keys, const 
 }
 
 // Tasten. Die Tastenfangzeile nimmt nur die nächste Taste, Esc bricht sie ab (back).
+bool InternalMenu::capture_allowed(int vk) const {
+    const std::vector<const Entry*> rows = menu_.rows();
+    const bool menu_row = menu_.row() < int(rows.size()) && std::string(rows[size_t(menu_.row())]->id) == "menu_key";
+    return menu_row ? menu_key_allowed(vk) : bind_key_allowed(vk) || vk == 0x08;
+}
+
+// Rücktaste macht eine Aktionstaste frei; eine schon vergebene Taste wandert zur neuen Zeile.
+void InternalMenu::capture_key(int vk) {
+    const std::vector<const Entry*> rows = menu_.rows();
+    if (menu_.row() >= int(rows.size())) return;
+    const std::string id = rows[size_t(menu_.row())]->id;
+    if (id != "menu_key") {
+        if (vk == 0x08) vk = 0;
+        for (const KeyActionInfo& a : kKeyActions)
+            for (const char* other : {a.id, a.id2})
+                if (vk != 0 && id != other && menu_.value(other) == vk) menu_.set(other, 0);
+    }
+    menu_.capture(vk);
+}
+
 void InternalMenu::keyboard(const UiInput& in, const MenuKeys& keys) {
     if (menu_.capturing()) {
         if (keys.captured > 0) {
-            menu_.capture(keys.captured);
+            capture_key(keys.captured);
             persist();
         }
         return;

@@ -32,6 +32,7 @@ bool same_name(const char* a, const std::string& b) {
 }  // namespace
 
 std::string key_name(int vk) {
+    if (vk == 0) return "none";
     for (const KeyName& k : kKeys)
         if (k.vk == vk) return k.name;
     if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return std::string(1, static_cast<char>(vk));
@@ -40,6 +41,7 @@ std::string key_name(int vk) {
 
 int key_code(const std::string& name) {
     if (name.empty()) return -1;
+    if (same_name("none", name)) return 0;
     for (const KeyName& k : kKeys)
         if (same_name(k.name, name)) return k.vk;
     if (name.size() == 1 && ((name[0] >= 'A' && name[0] <= 'Z') || (name[0] >= '0' && name[0] <= '9'))) return name[0];

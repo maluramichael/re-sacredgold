@@ -151,6 +151,11 @@ private:
     void autosave_frame(double dt, const flow::FoeSurvey& foes);
     AchievementPlay achievements_;  // Erfolge (achievement_play.h), nie im Original-Modus
     void achievements_frame(double dt);
+    // Tastenbelegung (ui/key_binds.h): im Original-Modus immer die Vorgaben.
+    KeyBinds keys_now() const { return original_ ? KeyBinds() : settings_.keys; }
+    bool bound(KeyAction a) {
+        return key_active(keys_now(), a, settings_.menu_key, [this](int vk) { return keys_.edge(*window_, vk); });
+    }
     void start_events();
     void begin_load(int slot);
     bool load_from_game_ = false;  // der laufende Ladevorgang eines Spielstands kam aus dem Spiel, nicht aus dem Menü
@@ -1270,7 +1275,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     if (menu_.capturing()) {
         // Tastenfangzeile: die nächste erlaubte Taste wird die Taste des Menüs (Esc bricht ab, siehe unten).
         for (int vk = 1; vk < 255; ++vk)
-            if (menu_key_allowed(vk) && keys_.edge(*window_, vk) && manual_keys) menu_keys.captured = vk;
+            if (menu_.capture_allowed(vk) && keys_.edge(*window_, vk) && manual_keys) menu_keys.captured = vk;
     } else {
         k_menu = keys_.edge(*window_, fe_->settings().menu_key);
     }
@@ -1305,14 +1310,14 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         const bool right = sf_.right || (manual && window_->mouse_right());
         hi.right_pressed = right && !prev_right_;
         prev_right_ = right;
-        const bool k_i = keys_.edge(*window_, 'I'), k_c = keys_.edge(*window_, 'C');
-        const bool k_space = keys_.edge(*window_, VK_SPACE), k_l = keys_.edge(*window_, 'L');
+        const bool k_i = bound(KeyAction::Inventory), k_c = bound(KeyAction::Character);
+        const bool k_space = bound(KeyAction::Potion), k_l = bound(KeyAction::QuestBook);
         // Schnellspeichern F9 (Platz 0, QUICKSAVE) und Schnellladen F8, wie im Original (saves.md "Seen").
-        if (manual && keys_.edge(*window_, VK_F9) && !interact_->window_open())
-            saves_.save(0, "QUICKSAVE", session_.get(), interact_.get());
-        if (manual && keys_.edge(*window_, VK_F8)) begin_load(0);
-        // F6: jetzt speichern (Auto-Save, nur wenn F6 nicht die Taste des internen Menüs ist).
-        if (manual && settings_.menu_key != VK_F6 && keys_.edge(*window_, VK_F6)) autosave_.request_now();
+        const bool k_qs = bound(KeyAction::QuickSave), k_ql = bound(KeyAction::QuickLoad);
+        if (manual && k_qs && !interact_->window_open()) saves_.save(0, "QUICKSAVE", session_.get(), interact_.get());
+        if (manual && k_ql) begin_load(0);
+        // Jetzt speichern (Auto-Save, Vorgabe F6).
+        if (bound(KeyAction::SaveNow) && manual) autosave_.request_now();
         hi.key_inventory = sf_.key_i || (manual && k_i);
         hi.key_character = sf_.key_c || (manual && k_c);
         hi.key_potion = sf_.space || (manual && k_space);
@@ -1327,7 +1332,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         hud::MapInput mi;
         mi.left_down = in.mouse_down;
         mi.right_down = right;
-        const bool k_m = keys_.edge(*window_, 'M');
+        const bool k_m = bound(KeyAction::Map);
         mi.key_m = sf_.key_m || (manual && k_m);
         mi.overview_held = sf_.tab || (manual && (window_->key_down(VK_TAB) || window_->mouse_middle()));
         // Teleportersteine (#3748): mit waypoint_map wählt die Weltkarte das Ziel statt der Liste (Hauptwelt, nie im
@@ -1426,6 +1431,13 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         prev_left_ = left;
         if (s.has_combat()) s.combat().set_held(left && attack_press_ && !press_on_ui_);
+        // Kunstplätze (Vorgabe 6 bis 0, wie im Original); mit Quick cast wirkt die Taste die Kunst gleich.
+        if (this->manual() && !chat_used && !net_->chat_open() && !menu_typing)
+            for (int i = 0; i < 5 && s.has_character(); ++i)
+                if (bound(KeyAction(int(KeyAction::Art1) + i)) && i < game::art_slot_count(s.character())) {
+                    s.character().art_bar().selected = i;
+                    art_click = art_click || (settings_.quick_cast && !original_);
+                }
         // Rechte Taste: die gewählte Kampfkunst auf die Kreatur unter dem Zeiger und den Punkt (game/arts.h).
         if (art_click && s.has_combat() && !hf.over_ui && !hf.click_used && in.mouse_x >= 0 &&
             !(interact_ && (interact_->blocks_world() || interact_->trading() || interact_->smithing()))) {
@@ -1444,13 +1456,11 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             if (keys_.edge(*window_, VK_PRIOR)) view_.zoom = (std::min)(4.0, view_.zoom * 1.25);
             if (keys_.edge(*window_, VK_NEXT)) view_.zoom = (std::max)(0.25, view_.zoom / 1.25);
             if (window_->key_down(VK_HOME)) view_.zoom = zoom_base_;
-            // 6 bis 0 wählen die Kunstplätze, wie im Original.
-            for (int i = 0; i < 5 && s.has_character(); ++i)
-                if (keys_.edge(*window_, "67890"[i]) && i < game::art_slot_count(s.character()))
-                    s.character().art_bar().selected = i;
-            if (window_->key_down('F')) follow_ = true;
-            // H: das eigene Pferd rufen, besteigen oder absteigen (Knopf der Bildnisspalte im Original).
-            if (keys_.edge(*window_, 'H') && interact_ && interact_->horse_key()) log_line("Pferdetaste");
+            if (key_active(keys_now(), KeyAction::Follow, settings_.menu_key,
+                           [this](int vk) { return window_->key_down(vk); }))
+                follow_ = true;
+            // Das eigene Pferd rufen, besteigen oder absteigen (Knopf der Bildnisspalte im Original, Vorgabe H).
+            if (bound(KeyAction::Horse) && interact_ && interact_->horse_key()) log_line("Pferdetaste");
         }
         if (in.key_escape && !chat_used) {
             if (menu_typing)

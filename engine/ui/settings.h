@@ -55,6 +55,8 @@
 //                                     nie im Original-Modus. Stand je Held im Spielstand, kontoweit in
 //                                     achievements.json neben dieser Datei; Definitionen aus achievements.ini
 //                                     (Spielordner und Mods)
+//   key_<aktion>, key2_<aktion>       Tastenbelegung (ui/key_binds.h), Namen wie ui/key_names.h oder none.
+//   quick_cast = 0|1                  Taste eines Kunstplatzes wirkt die Kunst sofort auf den Zeiger (Vorgabe 0).
 //   damage_meter = 0|1                Schadensanzeige oben im Bild (Vorgabe 0).
 //   shared_chest = 1|0                gemeinsame Truhe aller Helden (Datei shared_chest.rsc neben der sacred.ini, im
 //                                     internen Menü Reiter Spiel "Gemeinsame Truhe öffnen"; Vorgabe 1); im
@@ -68,6 +70,7 @@
 
 #include "gfx/types.h"
 #include "rules/loot_filter.h"
+#include "ui/key_binds.h"
 
 namespace sacred {
 
@@ -142,6 +145,9 @@ struct UiSettings {
     bool achievements = true;
     // Gemeinsame Truhe (game/shared_chest.h, Karte 3349); gilt nie im Original-Modus (game::shared_chest_active)
     bool shared_chest = true;
+    // Tastenbelegung und Quick cast (ui/key_binds.h, Karte 3347); gelten nie im Original-Modus
+    KeyBinds keys;
+    bool quick_cast = false;
     // Schadensanzeige (app/stats_play.h, Karte 3345); gilt nie im Original-Modus
     bool damage_meter = false;
 
@@ -163,7 +169,8 @@ struct UiSettings {
                autosave_minutes == o.autosave_minutes && autosave_slots == o.autosave_slots &&
                autosave_wait_combat == o.autosave_wait_combat && compare_tooltip == o.compare_tooltip &&
                loot == o.loot && loot_key == o.loot_key && achievements == o.achievements &&
-               shared_chest == o.shared_chest && damage_meter == o.damage_meter && opt == o.opt;
+               shared_chest == o.shared_chest && damage_meter == o.damage_meter && keys == o.keys &&
+               quick_cast == o.quick_cast && opt == o.opt;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };

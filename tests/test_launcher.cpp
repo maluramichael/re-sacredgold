@@ -391,7 +391,9 @@ SACRED_TEST(launcher_ini_controls) {
     }
     // Nur in der sacred.ini, bewusst (Karte 3348, der Launcher bleibt klein): Liste der Typklassen, Mindestwert und
     // Taste des Lootfilters; Modus und Mindestqualität haben ihre Auswahlfelder.
-    const std::set<std::string> file_only = {"loot_hide_types", "loot_min_value", "loot_key"};
+    // Tastenbelegung und Quick cast (Karte 3347) stellt man im Spiel ein (internes Menü).
+    std::set<std::string> file_only = {"loot_hide_types", "loot_min_value", "loot_key", "quick_cast"};
+    for (const KeyActionInfo& a : kKeyActions) file_only.insert(a.id);
     for (const std::string& k : keys)
         if (!table.count(k) && !file_only.count(k)) missing.push_back(k);
     check(missing.empty(), "jeder Schlüssel der sacred.ini hat ein Bedienelement, ohne:" + joined(missing));
