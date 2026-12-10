@@ -5,6 +5,7 @@
 #   docker run --rm -v <spiel>:/game:ro -v <ausgabe>:/out -v <szenario>:/scenario.txt:ro re-sacredgold-oracle sh /out/run.sh
 # Befehle im Szenario, einer je Zeile, # leitet Kommentare ein:
 #   wait <s> | shot <name> | burst <name> <anzahl> <abstand_s> | move <x> <y> | click <x> <y> | rclick <x> <y>
+#   put <Datei im Ausgabeordner> <Ziel unter /sg> (kopiert eine Beigabe von tools/oracle.ps1 -Extra ins Spiel, z. B. Save/GAME01.PAK)
 #   key <keysym> | hold <keysym> <s> | press <x> <y> <s> (Maustaste gehalten) | type <text> | live (Container bleibt stehen, weiter per docker exec)
 set -u
 OUT=/out
@@ -58,6 +59,7 @@ tr -d '\r' </scenario.txt | grep -v '^[[:space:]]*#' | while read -r cmd a b c; 
     hold)   xdotool keydown "$a" sleep "$b" keyup "$a"; log hold "$a" "$b" ;;
     press)  xdotool mousemove "$a" "$b" mousedown 1 sleep "$c" mouseup 1; log press "$a" "$b" "$c" ;;
     type)   xdotool type --delay 80 "$a"; log type "$a" ;;
+    put)    mkdir -p "$(dirname "/sg/$b")"; cp "$OUT/$a" "/sg/$b"; log put "$a" "$b" ;;
     live)   log live; sleep infinity ;;
     *)      log "unbekannt: $cmd" ;;
   esac
