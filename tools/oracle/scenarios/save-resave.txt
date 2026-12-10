@@ -1,0 +1,60 @@
+# Karte 3707, Gegenprobe zum Gold: den Stand der Engine laden, im Original auf den zweiten Platz speichern und
+# die Datei herausholen (GAME02.PAK). Ein zweiter Lauf mit save-load-engine.txt lädt sie wieder.
+put GAME01.PAK Save/GAME01.PAK
+move 1000 600
+wait 55
+shot l01-menu
+# Load Game
+move 511 415
+wait 0.4
+press 511 415 0.2
+wait 4
+move 1000 600
+wait 1.2
+shot l02-liste
+# erste Zeile der Spielstände
+move 450 358
+wait 0.4
+press 450 358 0.2
+wait 1
+move 1000 600
+wait 1.2
+shot l03-zeile
+# Load, dann OK
+move 865 303
+wait 0.4
+press 865 303 0.2
+wait 3
+move 1000 600
+wait 1.2
+shot l04-frage
+move 421 440
+wait 0.4
+press 421 440 0.2
+wait 20
+move 1000 600
+wait 1.2
+shot l05-geladen
+hold Escape 0.2
+wait 3
+# Save Game
+move 511 346
+wait 0.4
+press 511 346 0.2
+wait 5
+# zweite Zeile
+move 450 493
+wait 0.4
+press 450 493 0.2
+wait 1
+type Zwei
+wait 2
+# Save
+move 865 367
+wait 0.4
+press 865 367 0.2
+wait 8
+move 1000 600
+wait 1.2
+shot l06-gespeichert
+get Save/GAME02.PAK GAME02.PAK

@@ -8,8 +8,8 @@
 //
 // Ersetzt wird nur an festen Stellen (kein Satz wird länger oder kürzer, keine Kennung ändert sich), die der Leser an
 // den Testständen und an der Exe belegt hat; Aufbau, Belege und Grenzen in docs/module-savegame.md "Spielstände des
-// Originals schreiben". Die Kopfsummen (0xE8 bis 0xFC, Schreiber 0x61B2D8) werden neu berechnet; dass das Original die
-// Datei lädt, ist nicht verifiziert (Annahme: die Prüfsummen liest der Lader nicht gegen, 0x61B7E9).
+// Originals schreiben". Die Kopfsummen (0xE8 bis 0xFC, Schreiber 0x61B2D8) werden neu berechnet. Das Original lädt die
+// Dateien (Orakel 10.12.2026); geändertes Gold zeigt es um ein Zwanzigstel gekürzt, Ursache offen.
 #include <array>
 #include <cstdint>
 #include <map>

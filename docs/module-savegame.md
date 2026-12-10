@@ -289,9 +289,24 @@ Nur an festen Stellen, die der Leser schon belegt hat (Satzlängen und Kennungen
 - Die Flags `0x800` der Sektoren um den Helden und die Ansicht (`0x82`) bleiben die des Grundstands. Steht der Held danach in einem Sektor ohne dieses Flag, meldet der Schreiber es im Log (Annahme: die Kamera folgt dem Helden, das Original setzt sie beim Laden neu, `saves.md` "The view's point"; die Welt der Datei passt dann nur halb zur Lage).
 - Questflags und erledigte Funktionen schreibt die Engine nur, wenn die Tabellen des Grundstands zum Skriptbaum passen (Zahl, Kennungen, Namen der erledigten Funktionen); mit Mods fehlen sie.
 
-### Nicht verifiziert
+### Im Original geladen (10.12.2026)
 
-Dass das Original diese Dateien lädt, ist nicht verifiziert (Annahme). Das Original wurde dafür nicht gestartet. Was sich belegen ließ: der Grundstand wird ohne Änderung Byte für Byte wiedergegeben, der Leser der Engine liest jede geschriebene Datei, zlib entpackt jeden gepackten Abschnitt wieder auf die Eingabe (die Engine bringt ein eigenes Packen mit festen Huffman-Codes mit, `core/deflate.h`, gültig nach RFC 1951, schwächer als zlib: 2,84 MB statt 2,64 MB je Datei, 0,25 s zum Schreiben im Release-Bau), die Prüfsummen stimmen mit der Formel des Schreibers überein.
+Das Original 2.28 lädt die geschriebenen Dateien (Orakel, `tools/oracle/scenarios/save-load-engine.txt`: Datei als `Save/GAME01.PAK`, Load Game, Charakterfenster): Der Stand steht mit Name und Bild in der Liste, der Held mit Name, Stufe, Leben und Ort im Spiel. Geladen wurden Exporte aus zwei Grundständen (`GAME01.PAK`, `GAME00-tuer.PAK`).
+
+**Offen, Gold:** Hat die Engine das Gold geändert, zeigt das Original nach dem Laden `g - g/20` (ganzzahlig). Unverändertes Gold bleibt.
+
+| in der Datei | im Original | Grundstand |
+|---|---|---|
+| 60 | 57 | `GAME00-tuer` |
+| 1.000 | 950 | `GAME01` |
+| 4.321 | 4.105 | `GAME01` |
+| 20.000 | 19.000 | `GAME01` |
+| 20.052 | 19.050 | `GAME00-tuer` |
+| 52 (unverändert) | 52 | `GAME00-tuer` |
+
+Speichert das Original den geladenen Stand selbst und lädt ihn wieder (`save-resave.txt`), bleibt das Gold bei 19.000: der Abzug geschieht einmal, nicht bei jedem Laden. Die Ursache ist nicht bestimmt. Vermutet: das Original führt einen aus dem Gold abgeleiteten Wert, den der Schreiber nicht mitändert; im vom Original gespeicherten Stand steht die Zahl nur an der Stelle 1051 im Klartext. Nächster Schritt: in der Exe die Stelle suchen, die beim Laden ein Zwanzigstel abzieht.
+
+Nicht im Original geprüft: Quests, Uhr, aufgedeckte Karte und ein Held an anderer Stelle als im Grundstand.
 
 ### Tests
 
