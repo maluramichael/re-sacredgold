@@ -24,6 +24,12 @@ class Hud;
 class HudImages;
 struct HudInput;
 
+// Was die Minikarte außer der Sitzung braucht.
+struct MinimapView {
+    double day_minutes = 0;
+    bool fog_opaque = true;
+};
+
 class MapScreens {
 public:
     void set_assets(const HudImages* images, const TextureArchive* textures) {
@@ -48,8 +54,7 @@ public:
     void draw_overview(Ui& ui, game::GameSession& s, const interact::Interaction* in, double day_minutes, int map_alpha,
                        bool fog_opaque);
     // Minikarte (Einstellung minimap), nicht neben der Übersichtskarte und der Weltkarte.
-    void draw_minimap(Ui& ui, game::GameSession& s, const interact::Interaction* in, double day_minutes,
-                      bool fog_opaque);
+    void draw_minimap(Ui& ui, game::GameSession& s, const interact::Interaction* in, MinimapView view);
     // Weltkarte über allem Übrigen.
     void draw_world(Ui& ui, game::GameSession& s, const interact::Interaction* in, double day_minutes);
     // Reise-Karte der Teleportersteine (#3748, Einstellung waypoint_map): öffnet die Weltkarte mit den Steinen der

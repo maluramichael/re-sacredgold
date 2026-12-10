@@ -70,6 +70,7 @@ struct MapScene {
     std::vector<MapName> names;    // Ortsnamen aus SetMapIcon
     std::vector<MapPlace> places;  // Zeichen aus SetMapIcon
     std::string difficulty;
+    bool fog_opaque = true;  // Kriegsnebel der Minikarte (EXPLOREMAP)
 };
 
 // Aus der laufenden Sitzung. with_dots: auch die Kreaturen (nur wenn eine Lupe zu sehen ist).

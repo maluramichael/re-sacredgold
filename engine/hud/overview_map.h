@@ -19,7 +19,7 @@ struct MapScene;
 void draw_overview_map(Ui& ui, const HudImages& img, MapTextures& tex, const MapScene& scene, int map_alpha,
                        bool fog_opaque);
 // Minikarte (Engine, Einstellung minimap, Karte 3350): dieselbe Karte halb so groß oben rechts, immer zu sehen.
-void draw_minimap(Ui& ui, const HudImages& img, MapTextures& tex, const MapScene& scene, bool fog_opaque);
+void draw_minimap(Ui& ui, const HudImages& img, MapTextures& tex, const MapScene& scene);
 // Alpha des Bodens: 255 - map_alpha, mindestens 96.
 int overview_alpha(int map_alpha);
 // Lage des Pfeils einer Kompassmarke am Rand (Mitte, virtuell) für die Richtung (Ziel minus Held in Welteinheiten);

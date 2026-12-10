@@ -728,7 +728,7 @@
  "launcher/main.cpp|sauber-bool-argument": 6,
  "launcher/main.cpp|sauber-datei-lang": 1,
  "launcher/main.cpp|sauber-doppelt": 1,
- "launcher/resource.h|cppcoreguidelines-macro-usage": 117,
+ "launcher/resource.h|cppcoreguidelines-macro-usage": 118,
  "launcher/zip.cpp|misc-const-correctness": 2,
  "launcher/zip.cpp|readability-function-cognitive-complexity": 1,
  "launcher/zip.cpp|readability-identifier-naming": 1,

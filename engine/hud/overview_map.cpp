@@ -13,7 +13,7 @@ namespace sacred::hud {
 namespace {
 
 const RectF kWindow{162, 120, 700, 525};
-const RectF kMinimap{800, 112, 208, 156};  // unter dem Porträt des Helden
+constexpr RectF kMinimap{800, 112, 208, 156};  // unter dem Porträt des Helden
 // Die Pfeile liegen auf dem Rand des um 8 verkleinerten Fensters, vom Mittelpunkt (512, 382) aus (0x6CFADC).
 constexpr float kArrowX = 512, kArrowY = 382, kArrowHalfW = 342, kArrowHalfH = 254.5f;
 
@@ -32,14 +32,14 @@ void frame(Ui& ui, const HudImages& img, const RectF& box, Anchor a) {
 
 }  // namespace
 
-void draw_minimap(Ui& ui, const HudImages& img, MapTextures& tex, const MapScene& scene, bool fog_opaque) {
+void draw_minimap(Ui& ui, const HudImages& img, MapTextures& tex, const MapScene& scene) {
     if (!ui.renderer()) return;
     LensView v;
     v.rect = kMinimap;
     v.anchor = Anchor::TopRight;
     v.zoom = 0.5f;
     v.alpha = 200;
-    v.fog_opaque = fog_opaque;
+    v.fog_opaque = scene.fog_opaque;
     mapdata::lens_pixel(scene.hero_x, scene.hero_y, v.center_x, v.center_y);
     draw_lens(ui, img, tex, scene, v);
     // Der Held: zwei kurze weiße Linien in der Mitte.
