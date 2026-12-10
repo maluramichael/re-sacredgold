@@ -6,7 +6,7 @@
 #include <windows.h>
 
 #include <cstdint>
-#include <cstdio>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -24,6 +24,8 @@ public:
     ~Recorder();
     Recorder(const Recorder&) = delete;
     Recorder& operator=(const Recorder&) = delete;
+    Recorder(Recorder&&) = delete;
+    Recorder& operator=(Recorder&&) = delete;
 
     // Je Logikschritt einmal: true, wenn dieser Schritt ein Videobild liefert.
     bool step() {
@@ -47,7 +49,7 @@ private:
     double tempo_ = 1.0, due_ = 0;
     HANDLE pipe_ = nullptr;
     HANDLE process_ = nullptr;
-    FILE* pcm_ = nullptr;
+    std::ofstream pcm_;
     int width_ = 0, height_ = 0;
     uint64_t frames_ = 0;
     std::vector<int16_t> audio_;

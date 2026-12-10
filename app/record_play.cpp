@@ -46,7 +46,6 @@ std::string quoted(const std::string& path) {
 
 Recorder::~Recorder() {
     close_video();
-    if (pcm_) std::fclose(pcm_);
 }
 
 void Recorder::start(int width, int height) {
@@ -57,7 +56,7 @@ void Recorder::start(int width, int height) {
     HANDLE read = nullptr;
     if (!CreatePipe(&read, &pipe_, &sa, 1 << 22)) throw std::runtime_error("Aufnahme: keine Pipe");
     SetHandleInformation(pipe_, HANDLE_FLAG_INHERIT, 0);  // sonst sieht ffmpeg nie das Ende
-    pcm_ = std::fopen((path_ + ".pcm").c_str(), "wb");
+    pcm_.open(path_ + ".pcm", std::ios::binary);
     if (!pcm_) throw std::runtime_error("Aufnahme: Datei nicht anlegbar: " + path_ + ".pcm");
     process_ = run_ffmpeg("-f rawvideo -pix_fmt bgra -s " + std::to_string(width) + "x" + std::to_string(height) +
                               " -r " + std::to_string(kFps) +
@@ -84,7 +83,8 @@ void Recorder::frame(const Image& image, Mixer* mixer) {
     }
     audio_.assign(kAudioPerFrame * 2, 0);
     if (mixer) mixer->render(audio_.data(), kAudioPerFrame);
-    std::fwrite(audio_.data(), sizeof(int16_t), audio_.size(), pcm_);
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): PCM als Bytes in die Datei.
+    pcm_.write(reinterpret_cast<const char*>(audio_.data()), std::streamsize(audio_.size() * sizeof(int16_t)));
     ++frames_;
 }
 
@@ -98,8 +98,7 @@ bool Recorder::finish() {
     close_video();
     const bool video = wait_ok(process_);
     process_ = nullptr;
-    std::fclose(pcm_);
-    pcm_ = nullptr;
+    pcm_.close();
     if (!video) return false;
     const bool ok = wait_ok(run_ffmpeg("-i " + quoted(path_ + ".video.mp4") + " -f s16le -ar " +
                                            std::to_string(Mixer::kDefaultRate) + " -ac 2 -i " + quoted(path_ + ".pcm") +
