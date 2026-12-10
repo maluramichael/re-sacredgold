@@ -19,6 +19,8 @@ A from-scratch engine for Sacred Gold, the action RPG by Ascaron (2004/2005, Sac
 The autopilot gets to step S10 of the plan (docs/plan.md, S0 to S10) in one run from program start, with player input only ([how](docs/durchspielen.md)).
 
 ![Progress](docs/progress.svg)
+
+All notes (German), one line per file: [docs/README.md](docs/README.md).
 <!-- status:end -->
 
 Work started on 5 December 2026. Every major file format is read and checked against the full GOG 2.28 data set:

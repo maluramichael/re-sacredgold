@@ -4,6 +4,11 @@ Stand 06.12.2026, GOG 2.28. Der Held greift per Linksklick eine feindliche Kreat
 
 "Übernommen" heißt: aus OpenSacred `docs/re/*.md` (dort am Code der GOG-Exe 2.28 gelesen oder im laufenden Original gemessen), hier nicht selbst in Ghidra geprüft, kein Code übernommen. "Belegt" heißt: an den Spieldaten oder im Programm nachgeprüft (`tests/test_combat.cpp`, Fall in Klammern). "Vermutet" heißt: eigene Festlegung. Die Formeln selbst (Treffer, Schaden, Erfahrung, Beute, Regeneration) stehen mit Herkunft in `docs/module-rules.md`; dieses Paket ruft sie nur. Bauweise nach dem eigenen Projekt re-silver (`engine/game/combat*`, `docs/module-kampf.md`).
 
+Weitere Abschnitte in eigenen Dateien:
+
+- [combat/kampfkuenste.md](combat/kampfkuenste.md): "Kampfkünste im Spiel (#3708)"
+- [combat/messung-original.md](combat/messung-original.md): "S9: Der erste Kampf gegen die Exe", "Ist der Kampf zu hart? Gemessen gegen das laufende Original"
+
 ## Dateien
 
 | Ort | Inhalt |
@@ -107,87 +112,6 @@ Im Baum der Seraphim tun das sieben Datensätze: `OMO-1leave_rg1` (3230, 2769), 
 
 Umsetzung: `Combat::home()` beginnt auf der Startzelle, `GameScriptHost` schreibt ihn bei `SetNPCState "HERO" 4D`; er steht wie bisher im Spielstand (Abschnitt `COMB`). Offen: der Import eines Original-Spielstands liest den Heimatpunkt des Helden nicht.
 
-## S9: Der erste Kampf gegen die Exe
-
-Gegner am Start einer neuen Seraphim (belegt an `bin/TYPE_NPC_SERAPHIM`): vier Goblinkrieger 76 in `Sector51039Init` (3317,2518 bis 3295,2543), zwei Diebe in `Sector50040Init` (314 mit dem Dolch 1712, 313 mit dem kurzen Bogen 1732), Hasen 516 aus den Füllungen; Sektorstufen 1 bis 4, keine dieser Kreaturen mit Stufenmarke `1F`. Wölfe kommen erst in den Sektoren der Stufen 25 bis 38 im Westen und Norden (übernommen, `spawning.md` "The start of the Seraphim").
-
-### Zufall je Schlag
-
-Selbst in der GOG-Exe 2.28 gelesen (Disassembly), für einen Schlag ohne Kunst und ohne Wirkungen aus Gegenständen:
-
-| Nr | Wurf | Stelle |
-|---|---|---|
-| 1 | Schaden des Getroffenen, je Schadensart mit verschiedenen Enden einer (wird nicht gelesen) | `0x56B6CC` ruft `0x568D70`, Würfe `0x569FA6`.. |
-| 2 | Schaden des Angreifers ebenso, auch wenn er danach verfehlt | `0x56B965` |
-| 3 | Treffer: `(rand() % 1001) * 0,001f <= Chance` | `0x56C10A`..`0x56C12E` |
-| 4 | nur nach Treffer mit einer Waffe: `rand() % 100` (Betäubung 862, auch ohne die Wirkung) | `0x56D685` |
-| 5 | Gift nur bei Giftschaden über dem Widerstand (`0x56DFCF`); gegen den Helden `rand() & 1` für den Niederschlag | `0x56DFFC`, `0x56E3B4` |
-
-Um den Schlag herum, ebenfalls selbst gelesen: am Anfang jedes Schlags des Helden ein bis zwei Würfe der Angriffsvariante (oben); am Anfang eines Schlags ohne Kette `rand() & 3` jeder Kreatur (Parade, `0x4E4ED9`); an seinem Ende `rand() & 3` nur für Typen mit Marke, nach den Proben von Ziel, Sicht und Abstand (`0x4E7CB1`); beim Tod nach Beute und Erfahrung die Todesbewegung (`0x53EF90`) und, für Kreaturen, die bluten, `rand() % 101` (`0x53F38F`).
-
-`rules::resolve_strike` zieht in dieser Folge (`rules_strike_order`). Gleich ist damit das Ergebnis eines Schlags bei gleichem Zustand des Zufalls an seinem Anfang. Die Folge über einen ganzen Kampf ist nicht erreichbar: das Original teilt einen `rand()`-Zustand mit KI, Effekten und Ton, und die Engine zieht dazu eigene Würfe (Stimme des Helden).
-
-### Gleich befunden
-
-Trefferchance A / (A + D), Schaden nach Widerstand und Dämpfung, Faktoren der Schwierigkeit, Schadensgrenze, Niederschlag, Kampfwerte von Seraphim, Wolf und Goblinkrieger (an `Creature.pak` und `Weapon.pak`: `rules_creatures`, `rules_heroes`), Erfahrung und Stufenaufstieg, Beutechance 350 Promille und Mischung, Trefferzeitpunkt aus `MOTIONS.PAK`, Reichweite R, Wecken, Kette des Helden.
-
-### Korrigiert
-
-Würfe je Schlag (oben), Treffer bei Wurf gleich Chance, Schadensenden doppelt genau abgeschnitten (3,33f gibt 332 Hundertstel), `WaffenAll` nach der Stufe des Angreifers ohne Umrechnung auf Bronze, Gift ohne Wurf bei p <= q, Reichweite der Trefferprobe (war vertauscht), Kette nach Marke, Lauf oder Gang, Flucht ohne Klasse 1 und 5, Todesbewegung, Beute vor Erfahrung, Hasen und andere friedliche Tiere nicht angreifbar, `CreateNPC`-Stufe beim Höchsten des Sektors gehalten, Stufe der Füllungen, Champions nur aus Füllungen, Typwahl der Beute nach der Stufe der Kreatur vor der Itemstufe, "mindestens 1" der Itemstufe mit zweitem Wurf.
-
-### Beute: Arten und Würfe
-
-Selbst gelesen (`0x55A391`..`0x55A7D0`, `0x5598B0`), je Durchgang nach dem Qualitätsschlüssel:
-
-| Nr | Art | Wurf |
-|---|---|---|
-| 1 | Trank | `rand() % 1000 < DropSaft` |
-| 2 | Rune, nicht für Tiere (Klasse 6) und nicht, wenn diese Kreatur die letzte Rune gemacht hat (`0xAD3FFC`) | `rand() % 1000 < r * UpgradeDrop`, dann `rand() % 123` aus der Tabelle `0x9565A0`; die Kreaturtypen 516, 592, 593 und eine Rune ohne Kunst (Items.pak `+0x6A`) geben einen Trank |
-| 3 | Gold | `rand() % 1000 < DropGold`, Tiere immer; sonst ein zweiter Wurf, den nur Geister (Klasse 11) lesen: `< 600` |
-| 4 | Waffe | `rand() % 1000 < DropWaffe` (auch für Geister gezogen, die keine bekommen), dann `rand() % 3` (ungleich 0: ohne Prüfung der Satzstufe) und `rand() & 1` (0: nur Teile der Heldenklasse) |
-| 5 | Rüstung | `rand() % 1000 < DropRuestung`, dann `rand() % 3`, `rand() % 11` (Zaumzeug einmal neu), `rand() & 1` |
-| 6 | Schmuck, sonst Dolch 1712 | hat diese Kreatur den letzten Schmuck gemacht (`0xAD4000`): Dolch ohne Wurf; sonst `rand() % 3` (1 Amulett, sonst Ring), `rand() & 1` |
-
-r (`rules::rune_factor`): x = Heldenstufe mal `RunenProLevel` der Klasse (Sprungtabelle `0x559BC8`) durch (getragene Runen / 3 + Summe der Kunststufen); x^5 bei x > 1 oder Boss und Champion, sonst x^4 mal der Gewichtung der Kreaturstufe; in 0,01 bis 2, für Boss und Champion mal 1,5. Gold: der Haufen würfelt `rand() % 13` auch unter Stufe 5. Belegt (`rules_runes`): ohne Runen und Künste 8,3 % der Beute Runen, je Kreatur höchstens eine Rune und ein Schmuck. Nicht gezählt: Runen im Lager (die Engine hat keins). Vermutet: die Merker `0xAD3FFC` und `0xAD4000` stehen nicht im Spielstand (die Engine speichert sie nicht). Die Typwahl selbst (`0x5C7FA0`) steht in `module-rules.md`.
-
-### Offen, für den Ausgang des ersten Kampfs wichtig
-
-- **Waffen:** die Goblinkrieger von 51,39 halten nichts (übernommen, `items.md` "Example: a goblin's dagger"); Füllungen oben, "Waffen und Rüstung der Füllungen". Es fehlen Fernkampf und die Haltung bewaffneter Kreaturen.
-- **Abwehr der Kreaturen** (`0x4E4ECF`): der Wurf `rand() & 3` am Anfang jedes Schlags ohne Kette wird gezogen. Nicht gebaut ist die Folge: bei 1, kämpfendem Helden und Platz 53 + c im Modell schlägt die Kreatur nicht, spielt die Abwehr und hat D mal 2 (braucht die Plätze des Modells aus der Szene). Für die ersten Gegner und den Wolf ändert das nichts (belegt an `models.pak`: Goblinkrieger und Wolf ohne Platz 53, die Diebe haben nur 53 und 54 und brauchen mit Dolch den fehlenden 58), dort ist der Wurf allein genau. Ebenso die Abwehr des Helden mit Umschalt.
-- **Klick des Helden:** im Original beginnt der Schlag zwei Takte nach dem Klick (`ai.md`, gemessen), hier im nächsten.
-- **Zeitpunkt der Stufe:** im Original beim Erzeugen, bei Füllungen eine Stufe je Lauf; hier je Kreatur beim ersten Kampfkontakt. Die Stufenmarke `1F` von `CreateNPC` wird nicht gespeichert (am Start trägt sie kein Gegner). Ein Sektor ohne Spawnwerte gibt im Original Stufe 0.
-- **Beute im Kleinen:** keine Beute von den Typen 71 und 75, Unikate und Setteile als eigene Schlüssel.
-- **KI im Kleinen:** der zweite Wurf beim Herankommen fällt im Original erst am nächsten Takt und nur, solange die Kreatur läuft (hier zusammen mit dem ersten), Zurückweichen näher als R - 15 und Wegschieben durch den Helden, Plätze für den zweiten bis vierten Gegner, Leine bei 2.500, Flucht nur auf gerader Linie (ist sie verbaut, bleibt die Kreatur und kämpft weiter), große Typen mit 0,357 der Trefferweite (`0x4EA281`), Todesplätze 229 bis 233, Modelle ohne Platz 174 (dort ohne den Wurf für 228), ein weiterer Wurf der Typen 140 bis 146.
-- **Trefferbewegung:** im Original auch bei Fehlschlägen und über dem eigenen Schlag, beim Helden nur im Stand; mit Gewicht über der laufenden Bewegung.
-
-## Ist der Kampf zu hart? Gemessen gegen das laufende Original
-
-Karte 3608, 07.12.2026, Seraphim auf Bronze, Orakel unter Wine (`docs/slice.md`). Die Heldin wurde per Maus von der Kapelle über die Straße bis in die Festung der Orks gefahren, das Leben bei Bedarf im Speicher aufgefüllt, gelesen wurde aus `/proc/<pid>/mem`: Objekttabelle bei `[0xAD5C40]`, Kreaturen mit der vtable `0x891184`, Typ `+0x10`, Lage `+0x1C`/`+0x20`, KI-Zustand `+0xFC`, Ziel `+0x104`, Aktion `+0x150`, Seite `+0x1F0`, Gruppe `+0x249`, Stufe `+0x3FE`, A `+0x402`, D `+0x406`, physischer Schaden `+0x42E` bis `+0x41E` mal Faktor `+0x43E` plus `+0x44E`, Faktoren für A und D `+0x48E`, `+0x492`, Leben `+0x4D8` von `+0x4D4`.
-
-**Ergebnis: Werte, Schaden, Regeneration und Tränke sind nicht härter als im Original.** Ausnahme ist der Takt: nach einem Schlag ohne Kette schlägt eine Kreatur hier etwa ein Zehntel früher wieder (offen, Karte 3615).
-
-| Größe | Original | Engine |
-|---|---|---|
-| Heldin Stufe 1: Leben, A, D, Waffe | 119, 28, 26, 30 bis 33 | 119, 28,5, 26,4, 29,8 bis 32,6 |
-| Goblinkrieger 76 (Stufen 1 bis 6), 128 (5), Ork 38 (5, 6): Leben, A, D, Schaden unbewaffnet | wie die Engine, A und D als Grundwert mal Faktor abgeschnitten | z. B. 76 Stufe 4: 82, 25, 29, 15,1 bis 27,9 |
-| bewaffnete Orks der Festung (Stufe 6) | Schaden 40 bis 125 | 45 bis 121 |
-| Treffer der Heldin an Goblins Stufe 1 | 24 bis 27 | 25 bis 27 |
-| Treffer der Goblins an der Heldin Stufe 1 | 7 bis 11 | 7 bis 10 |
-| Schläge eines Goblins neben der Heldin | etwa alle 1,5 s | alle 1,3 bis 1,4 s |
-| Regeneration ohne Feind (Stufe 1) | 1 Leben je 0,73 s | 1,38 je Sekunde |
-| kleiner Heiltrank, Zahl am Start | füllt von 20 auf 174 von 174, 3 Stück | voll, 3 Stück |
-| gleichzeitige Angreifer | bis 14 hinter der laufenden Heldin | bis 5 |
-| feindliche Kreaturen in 9 Sektoren der Goblinlager | mindestens 130 | 147, nach den Rudeln 135 |
-
-Auf demselben Stück (3303,2545 bis 3207,2770) nahm die Heldin im Original 1.478 Schaden, in der Engine (schon ab der Kapelle gezählt) 568, bei etwa gleich vielen eigenen Treffern (71 und 69). Der Fahrer des Orakels wehrt sich schlechter als der Autopilot; die Zahl sagt nur, dass das Original dort nicht leichter ist.
-
-Geändert: die Rudel der Füllungen (`module-flow.md` "FillSector"), die größte belegte Abweichung zu Lasten der Heldin.
-
-Offen:
-
-- Gezählt waren am laufenden Original 10 bewaffnete von 36 Goblinkriegern der Stufen 3 bis 7. Das widerspricht dem Code nicht, wenn die Gezählten aus `CreateNPC` kamen: eine Füllung der Lager gibt jedem Goblinkrieger eine Waffe (Regel mit 100 % auf Pool 71, Anlegen oben, kein weiterer Weg, der sie nimmt, in `0x47C610`, `0x47F8E0` und `0x480D40`). Die Sektoren des befahrenen Stücks haben aber keine Goblinfüllung (erst Spalte 49 westlich davon): im Skriptbaum der Seraphim hat kein `FillSector` der Spalten 50 bis 52 (Zeilen 38 bis 45) den Typ 76, dort stehen die 44 Goblinkrieger der `Init`-Funktionen (Sektoren 50 bis 52, Zeilen 39 bis 42), von denen nur 20 einen Gegenstand haben (45 %). Vermutet, nicht bewiesen: Ort und Herkunft der Gezählten sind nicht festgehalten. Entscheiden würde eine Zählung, die je Goblin die Lage `+0x1C`/`+0x20`, die Füllmarke Bit `0x80` von `+0x2B8` (setzt nur der Kreaturenmacher der Füllungen, `0x4811B7`) und beide Handplätze liest, `+0x1D4` (Schild, Bogen) und `+0x1D8` (übrige Waffen): tragen alle mit Marke eine Waffe, stimmt die Erklärung.
-- Vermutet, nicht gemessen: der leichte Anfang eines Spielers kommt aus dem, was der Autopilot nicht tut: Beute anlegen, Heiltränke sammeln, Kampfkünste (und bis Karte 3717 Punkte verteilen).
-
 ## Bewegungen und Zeitpunkte
 
 Plätze (übernommen, `motions.md` "The slots of the actions"): Kampfhaltung 14 + c (Klasse 13: 236), Abwehr 53 + c, Angriff 79 + 5c (Klasse 13: 241), Treffer 175, Tod 173, 174, 228 bis 233. `ActorModels::fight_slot` wählt sie mit den Rückfällen oben. Belegt (`combat_motions`): die Seraphim mit dem Bastardschwert (Klasse 1) nimmt Platz 84, Dauer 1,90 s, Treffer bei 0,392; der Wolf 1,58 s, Treffer bei 0,323.
@@ -225,77 +149,6 @@ Geteilt mit dem Paket interact, schmal gehalten: `app/game_shell.cpp` fragt zuer
 | `Combat::take_events()`, `numbers()` | Sitzung (Ton, Anzeige) |
 | `Combat::pose(id)`, `hero_pose()` | `ActorScene` |
 | `HeroCharacter::health/set_health/add_experience/block/inventory().gold()` | Combat (Werte des Helden) |
-
-## Kampfkünste im Spiel (#3708)
-
-`engine/game/arts.h/.cpp` (`HeroArts`, gehört dem Kampf: `Combat::arts()`), Tests `tests/test_arts.cpp` (`combat_arts_*`). Ablauf, Zeitpunkte und Wirkungen sind aus OpenSacred `docs/re/arts.md`, `effects.md` und `sound.md` übernommen (dort am Code der GOG-Exe 2.28 gelesen, teils im Original gesehen; hier nicht selbst nachgeprüft, kein Code übernommen). Selbst an der Exe gelesen sind die Zahlen beider Kunsttabellen und die Bildnummern (`rules/art_tables.inc`, `hud/art_pieces.inc`).
-
-### Bedienung
-
-- Rechte Taste in die Welt: die Kunst des gewählten Platzes auf die Kreatur unter dem Zeiger oder auf den Punkt (`0x6172C0`). Ist sie nicht bereit und steht eine Kreatur unter dem Zeiger, geht der Held hin.
-- Tasten 6 bis 0 oder Linksklick wählen den Kunstplatz. Die Zoom-Rückstellung liegt dafür jetzt auf Pos1.
-- Rechte Taste auf einem Platz legt die nächste bekannte Kunst darauf (eigene Festlegung, die Zauberseite mit F1 bis F6 fehlt). Anfangs liegen erst die Waffenkünste, dann die Zauber auf den Plätzen. Die Belegung steht nicht im Spielstand.
-- Zum Ausprobieren: Schalter `-cheat-arts` (alle umgesetzten Künste der Klasse auf Stufe 1, fünf Plätze), im Launcher "All combat arts", Stelle `kuenste` in `tools/try.txt`.
-
-### Ablauf
-
-- Abstand (`0x4FD0F0`): 100 bis 250 in der Tabelle heißt Reichweite der beiden; liegt der Held mehr als 10 darüber, geht er heran und beginnt ab 30 darüber. Das Zurücktreten bei zu nahem Ziel (`0x4FDB8A`) fehlt.
-- Bewegung: Platz nach Kunst und Waffenklasse, Tempo Angriffstempo oder 1, Zauber 1,2, alles mal GameSpeed. Die Attacke schlägt an jedem Trefferzeitpunkt aus MOTIONS.PAK (`0x4135D0`; Seraphim, Platz 211: sieben, 0,137 bis 0,747, Test `combat_arts_flurry`).
-- Schlag einer Waffenkunst: A (1,3 + 0,125 L), Schaden mal Faktor, mit zwei Waffen oder Waffenart 8 halb. Zauber und Geschosse treffen sicher, Schaden (Basis + Schritt L) mal Faktor der Zauber (`CombatBlock::spell_factor`; neue Seraphim 1,4187 wie im Original, Test `combat_arts_seraphim`).
-- Regeneration: einmal je Ausführung auf alle Künste der Art (`0x562470`), Takt 0,1 s mit 1 + a3/100 bzw. 1 + a4/100, bereit bei höchstens 0,01. Zeiten und Reste stehen in `HeroCharacter::arts()` und damit im Spielstand.
-- Zauber mit anhaltender Wirkung sind gesperrt, solange sie hält (`0x51D840`).
-- Töne: Wirken (`0x51E110`) und Tat (`0x522480`) nach Kennung, Waffenkünste klingen wie ihre Schläge. Die Schlachtrufe fehlen.
-- Effekte: Teilchensysteme nach einer Tabelle je Kunst (Treffer aller Klassen, die Zauber und Stäbe der Seraphim, Feuerball und weitere des Magiers, allgemeine Sätze für die übrigen), siehe `module-game.md` "Wirkungen der Künste" (#3713); wo die Tabelle nichts hat, bleiben Ringe, Punkte und Funken (`CombatView::draw`).
-- Laufende Wirkungen, Flächen und Geschosse stehen nicht im Spielstand; Tod und Laden beenden sie.
-- Ein Klick während einer Kunst: Laufen geht verloren, ein Angriff wartet bis zum Ende der Bewegung (das Original nimmt ihn ab der Tat an).
-
-### Seraphim
-
-Namen wie die Bilddateien der Tabellen.
-
-| Kunst | Umgesetzt | Fehlt oder genähert |
-|---|---|---|
-| 1071 ATTACKE | sieben Schläge, nächster Gegner, wenn das Ziel weg ist | Bogenschüsse |
-| 1070 HARDHIT | ein Schlag am Trefferzeitpunkt | Bogenschüsse |
-| 1069 RUNDUM | je Takt die der Klinge nächste, nie zweimal nacheinander (eine einzelne also nur einmal) | Klinge als Kreisbahn statt Waffenknochen; Bogenschüsse |
-| 1072 KICK | Schlag und Rückstoß (400 je Sekunde, 3 s still) | Funken |
-| 1020 WIRBELSCHLAG | Drehung 1.000 Grad je Sekunde, Rundum mit Rückstoß | Klinge genähert, Drehsinn vermutet |
-| 1054 SCHLEUDERKLINGEN | die Klinge trifft, was sie berührt | Bahn genähert (zweimal 200 hinaus und zurück) |
-| 1017 KAMPFSPRUNG | Flug zum Ziel, ein Schlag, unverwundbar | Flughöhe, Abbruch an Hindernissen |
-| 1018 BFG | 29,5 + 0,5 L s, ab 200 Abstand Geschoss (Satz 8), fliegt weiter | der Stab 3809 mit seinen Werten: im Nahkampf bleibt die eigene Waffe |
-| 1019 ENERGIEBLITZE | 29,5 + 0,5 L s, jeder Angriff zwei Geschosse (Satz 51) | die Hände werden nicht leer |
-| 13 BLITZ_SERA | sicherer Treffer auf das Ziel | |
-| 15 HIMMELSLEUCHTEN | Fläche 150 am Punkt, jede Sekunde | |
-| 17 LICHTKLINGEN | Fläche 110 um die Heldin | |
-| 18 IRRITATION | Ziel steht still, Dauer nach Stufe (3 s bei Goblin Stufe 5) | im Original läuft es dabei umher |
-| 19 BEKEHRUNG | Ziel greift andere Gegner an, Stufengrenze, keine großen Typen | Wahl der Gegner vermutet (nächster bis 1.000) |
-| 20 LICHT | Fläche 200 um die Heldin gegen Untote, Dämonen, Geister | Licht bei Nacht |
-| 21 GLAUBENSSTAERKE | nach 1,6 s A plus 75 Prozent des Faktors (28,5 auf 49,9; die Quelle nennt 49, die Rechnung dahinter ist nicht geprüft) | Glühen |
-| 22 LICHTSCHILD | lenkt Treffer von Fernkämpfern mit der Chance des Originals ab | Kreaturen schießen noch keine Pfeile |
-
-### Andere Klassen
-
-Aufbau (#3708): jede Klasse hat ihre Datei `engine/game/arts_<klasse>.cpp` (gladiator, mage, dark_elf, wood_elf, dwarf, daemon, vampiress) mit ihrer Bewegungstabelle (`<klasse>_motion`) und Teilen von `HeroArts` (`run_<klasse>`, `cast_<klasse>`, `may_make_<klasse>`, `tick_<klasse>`); `arts_classes.cpp` verteilt und führt die Plätze und Anteile der Zauber (Quelle `arts.md` "The spells' cast"). Beim Ändern einer Kunst nur die Datei der Klasse anfassen. Quelle aller Angaben unten ist OpenSacred `arts.md` (dort an der Exe gelesen), hier nicht selbst nachgeprüft; Wirkungen sind einfach (Ringe, Funken, Flächen, Geschosse der Kunst).
-
-| Klasse | Belegt umgesetzt | Vermutet umgesetzt | Fehlt |
-|---|---|---|---|
-| Gladiator | 1057, 1058, 1059, 1060, 1003, 1013, 1012 (Ziel und Gegner im Umkreis der Reichweite, 0,65 der Bewegung), 1014 (Rückstoß mit Halten 3 + 0,35 L), 1015 (A und D 0,5 + 0,2 L), 1016 (Wirkung 18, Schlag je Sekunde) | 1010 (genähert: das Ziel steht still statt am Hals zu hängen, der Wurf ist eine Strecke vom Helden weg) | Schlachtrufe |
-| Kampfmagier | 1 (nach 2,8 s am Ziel), 2, 4 (Kreaturen nehmen den Helden nicht zum Ziel), 5, 7, 11, 16 (Zone 5 Zellen, Flucht als Rückstoß 700), 23, 25, 26, 29, 32, 34, 35 | 24, 27, 28, 30, 31 (Wirkungspaare), 33 (ohne Kette) | Verlangsamung im Frostring (Wirkung 15 der Kreaturen), Ketten des Blitzschlags, Entwaffnen der Windböe, Wirkungen 28 (Katarakt) |
-| Dunkelelf | 1042, 1043, 1044 (Seelen heilen 2 s nach dem Tod, das Vergehen der Leichen ist nicht nachgebildet), 1045, 1046 (nur die Frist, Kreaturen wirken noch keine Zauber), 1047 (A), 1048 (D und Regeneration als Faktor vermutet), 1049 bis 1053, 1065 bis 1068 | Faktor der Fallen ohne Fertigkeit 26 (Annahme), Wurfbahn der Kugel (fliegt nicht, 2/3 s Verzögerung) | Gift der Wirkung 1047 (Wirkung 6), Töne der Wirkungen |
-| Waldelfe | 1061 bis 1064 (im Nahbereich), 1004, 1007, 1008 (der Pfeil fliegt als Geschoss der Kunst, nur mit Bogen oder Armbrust in der Hand), 1005 (nur die Frist, es gibt keine gewöhnlichen Schüsse), 38, 39, 40, 41; 1006 (Pfeil ohne Schlag, am Ziel `⌊(10 + 130 L) / (50 + 20 L)⌋` Spinnen vom Typ 71 der Stufe `min(5 L, M)`, nach 15 s Leben 0) und 3 (nach 1,5 s ein Einhorn vom Typ 72 der Stufe 5 L, höchstens 250, als Gefolge, eines zugleich) | 36 (die Kreaturen stehen still, statt zu Tieren zu werden), 37, 42; was die Gerufenen tun: sie greifen das Ziel des Pfeils, dann den nächsten Feind bei sich an, das Einhorn einen Feind, der den Helden angreift, sonst das Ziel des Helden (Quelle nennt dafür Vermutung, siehe "Gerufene Kreaturen"); Seite 3 und Bit 0 des Flagworts gibt es hier nicht (die Gerufenen sind nicht feindlich und nicht angreifbar) | Pfeile der Waffenkünste, Fächer des Multipfeils, Erfahrung der Tötungen der Gerufenen für den Helden |
-| Vampirin | 1073 bis 1076, 1022, 1023 (Nachtform nur als Wirkung 22, Klasse 6 oder 7 am Start, kein Modell- und Wertewechsel), 1024, 1025, 1028, 1029, 1030, 1031, 1032, 1033; Regel von Tag und Nacht: 1022, 1024, 1028 nur in der Tagesform, 1025, 1029, 1030 bis 1033 und 1038 bis 1041 nur in der Nachtform (`0x51D840`, `0x51327F`); 1026 (Tag) und 1027 (Nacht) Wolfsruf: Platz 147, nach 0,4 der Bewegung der erste Punkt 20 bis 200 um den Punkt der Order mit gerader Linie, 1,5 s später ein Wolf (Typ 588) der Stufe `⌊0,4 l + ⌊k L⌋⌋` (k 2,5 Tag, 3,0 Nacht) als Gefolge, eines zugleich, Wartezeit läuft auch ohne Punkt (Tabelle `30 + 18 L` selbst gelesen); 1034 Erweckung (nur Nacht, Leiche bis 400 weit, nicht Klasse 10, Typ 55, Dialog, Gefolge): Leiche steht als Gefolge auf, Stufe `⌊3 L + 0,4 l⌋`, nach `2 (27 + 3 L)` s Leben 0; 1035 bis 1037 Fledermäuse (nur Nacht, Platz 145, Typ 594 bis 596 beim Helden mit Versatz bis 50, Zahl `5 L` bzw. `⌊(34 L + 8) / (7 L + 35)⌋`, die ältesten darüber hinaus sterben, Stufe die größere von Heldenstufe und Mitte der Sektorstufen); die Blutfledermaus gibt ihm die Hälfte ihres Schadens zurück | 1033 als Blutung auf bis zu drei Gegner ohne Schädel und ohne die Wirkungen 1, 2; 1028 und 1029 ohne die Linie bis zur Reichweite jenseits; Wen die Gerufenen angreifen (siehe "Gerufene Kreaturen"); der Platz 199 im Sattel; die Leiche wird mit `rise` aufgestellt, ohne Haut `FX_BLOODLINES`, Kette der Erweckten, Bossregeln; 1034 wählt die nächste Leiche bis 100 um den Punkt der Order (die Oberfläche kennt keine Leichen unter dem Zeiger) | Tageszeit der Uhr (Tag und Nacht folgen der Form), Blutrausch, Nachtmodell, Ende der Erweckten mit der Nachtform, Zerstreuung (595) und Wächter (596: nimmt Schläge auf sich, `0x54E350`), Wolf und Fledermäuse nicht beim Laden |
-| Zwerg | 1078 bis 1080, 1082 (Wutanfall: Schaden mal 1 + p / 100 (1 - H / M), das Angriffstempo fehlt), 1083, 1084 (nur mit Zweihandwaffe), 1085 bis 1087 (nur mit Kanone im Platz 14, -cheat-arts legt eine an), 1089 (ohne Gefolge), 55 (Beute der Kills fehlt), 56, 57 | 58, 59; 1083: Flug als Rückstoß, ohne Umwerfen anderer; 1085: Brenndauer 2 + L vermutet; Mörser, Kanone ohne Flugbahn | Schusswaffen (Pistole, Muskete) bei 1078 bis 1080 |
-| Dämonin | 1092, 1091 (nur in der Gestalt 1094), 1094, 1097 bis 1100 (Widerstände und Wirkungen ohne Umwandlung des Schadens, Wirkung 53), 1101 bis 1103 (nur in der passenden Form), 60, 62, 64, 65, 66, 67 (Höllenfurcht: fünf Stellen 160 um ihn bei `0,733 + k 2π/5`, je 25 s, wer im Umkreis 150 steht und die Wirkung nicht trägt, hat 1 s lang A und D mal `100 / (110 + 10 L)`; Ton 2122) | 63; 1102 ohne Feuerlinien am Ende, 1103 mit n = 1 + L / 5, 1101 und 1102 mit Brenndauer 2 + L, 66 ohne Verlangsamung, 62 mit Wert aus Toden und Zeit; 67: die Stellen stehen fest, wo er beim Wirken stand (die Quelle nennt sie "about him", ob sie folgen, ist nicht gelesen), A und D werden im Kampfblock der Kreatur verändert und danach zurückgesetzt (`HeroArts::weaken`), der Faktor nach der Weise der Wirkungen des Helden (Faktor + Wert) / Faktor | Beute der Tode |
-
-### Gerufene Kreaturen
-
-`engine/game/arts_summons.cpp` (Tests `combat_arts_wood_elf`, `combat_arts_vampiress`): Spinnenpfeil 1006, Einhorn 3, Wolf 1026 und 1027, Fledermäuse 1035 bis 1037 und Erweckung 1034 rufen eine echte Kreatur der Welt (`Population`), die für den Helden kämpft. Aus OpenSacred `arts.md` (dort an der Exe gelesen, hier nicht selbst nachgeprüft, kein Code): Wolf und Einhorn immer nur eines, ein neues lässt das alte sterben (Leben 0), das Einhorn entsteht 1,5 s nach der Tat am Punkt der Order; Spinnen tragen die Wirkung 29 (15 s, dann Leben 0). Eigene Festlegung (vermutet): die Kreatur ist weder feindlich noch angreifbar (kein Bit 0 im Flagwort; das Original bestimmt Feindschaft über Seiten, Seite 3), Gefolge wird per `hire` angeworben und folgt dem Helden wie die Begleiter. Wen sie angreift: Spinnen das Ziel des Pfeils, danach den nächsten Feind bei sich (bis 600), Gefolge einen Feind, der den Helden angreift (bis 800 um ihn), sonst das Ziel des Helden; das ist die vereinfachte Fassung dessen, was die Quelle für Gefolge beschreibt ("by the alert of a creature coming at her, by the tail of a strike at her, and by her own fight"). Der Kampf läuft über `Combat::script_attack` und die Schläge der Kreaturen gegeneinander; die Erfahrung der Tötungen geht nicht an den Helden. Tracking der Gerufenen steht nicht im Spielstand (die Kreaturen schon, ohne Zeit).
-
-Nicht am Bild geprüft: mit `-cheat-arts` auf Stufe 1 liegen fünf Kunstplätze über der Schiene für einen.
-
-Stand der Reste (09.12.2026): Runen lesen gibt es schon (`HeroCharacter::read_rune`, Aufruf im Rucksack in `hud/hud.cpp`, Test `test_uniques.cpp`), die Angabe "Runen lesen offen" war überholt. Kombos und die Zauberseite brauchen Oberfläche (Fenster des Kampfmeisters, Kombos auf den Plätzen der Leiste, Zauber binden mit F1 bis F6, alles in `engine/hud` und `engine/ui`) und sind nicht gebaut; die Spielseite wäre: vier Kombos je Held mit Kunst und Stufe je Schritt, Zeit `1 +` Summe der Zeiten der Schritte, Tempo `1 +` Mittel der Regenerationswerte, Ablauf mit dem nächsten Schritt unter 0,3 der Bewegung (OpenSacred `arts.md` "A hero's combos", "A combo's run"). Die in der Karte genannten Lücken (Waldelfe 3 und 1006, Vampirin 1026, 1027, 1034 bis 1037, Dämonin 67) sind geschlossen; offen bleiben die Nebenpunkte in den Tabellen oben.
-
-Noch offen für alle: Zauberseite und Kombos, Bonusstufen und Regenerationsboni (813, 814) aus Gegenständen, Künste der Kreaturen, Reiten. Neue Helden beginnen nur mit den Künsten der Vorlage, deren Bit 0 frei ist (`HeroCharacter`, OpenSacred `arts.md` "The heroes' starting arts"): die Seraphim also nur mit 1071, nicht mehr mit Zauber 18. Die angenäherten Stellen der Seraphim (Klinge als Kreisbahn, Flughöhe, Stab 3809) sind nicht überarbeitet.
 
 ## Testskript
 

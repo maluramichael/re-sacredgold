@@ -1,6 +1,6 @@
 # Architecture
 
-A C++17 engine for Sacred Gold (patch 2.28) that reads the original game data. Win32 only, built with the `v141_xp` toolset so it runs on Windows XP. No code from the original executable, no hooks, none of its DLLs. Notes per subsystem are in `docs/module-*.md` (German), with what is verified on the data and what is still a guess.
+A C++17 engine for Sacred Gold (patch 2.28) that reads the original game data. Win32 only, built with the `v141_xp` toolset so it runs on Windows XP. No code from the original executable, no hooks, none of its DLLs. Notes per subsystem are in `docs/module-*.md` (German), with what is verified on the data and what is still a guess. Index of all docs: [README.md](README.md).
 
 ## Build targets
 

@@ -2,6 +2,11 @@
 
 Stand 05.12.2026. Paket `engine/hud/` mit dem Zustand des Helden in `engine/game/hero_inventory.*` und `engine/game/hero_character.*`, Test `tests/test_hud.cpp`. Umfang: Leiste unten wie im Original (Tag-und-Nacht-Scheibe, Kompassnadel, Schiene, Waffen- und Kunstplätze, fünf Knöpfe, Trankgürtel), Bildnisspalte mit Lebensring, Bildnis und Erfahrungsbalken, Inventar (Rucksack 20 x 8 mit Reitern), Ausrüstung mit den Plätzen je Klasse, Statistikfenster, Tooltips, Mauszeiger des Spiels, Ziehen und Ablegen, Anlegen mit den Anforderungen aus `engine/rules`, Heiltränke. Nicht enthalten: Kampfkünste- und Kombo-Seite, Händler, Schmied, Waffensätze 2 bis 5. Das Verteilen der Punkte beschreibt der Abschnitt "Punkte verteilen" (Karte 3717).
 
+Weitere Abschnitte in eigenen Dateien:
+
+- [hud/questbuch-karten.md](hud/questbuch-karten.md): "Questbuch", "Karten"
+- [hud/zusatzfunktionen.md](hud/zusatzfunktionen.md): "Punkte verteilen (Karte 3717)", "Gegenstandsvergleich im Tooltip (Karte 3346)", "Lootfilter für die Namen am Boden (Karte 3348)", "Fenster der gemeinsamen Truhe (Karte 3349)", "Cheats im internen Menü (#3747, #3795)"
+
 ## Quellen und Kennzeichnung
 
 - **OpenSacred** (`_extern/zarcsis-OpenSacred`, Apache-2.0/MIT), nur gelesen: `docs/re/interface.md` (Leiste, Bildnisspalte, Tooltip, Knöpfe, Tasten), `docs/re/inventory.md` (drei Fenster, Raster, Größen, Klicks, Ausrüstung mit Plätzen je Klasse, Anforderungen, Zeiger, Gürtel, Gold, Tooltip-Zeilen), `docs/re/character.md` (Statistikfenster), `docs/re/cursor.md` (Mauszeiger), `docs/re/equipment.md` (Hände). Die Adressen in diesem Dokument stammen von dort, wo nicht "selbst gelesen" steht.
@@ -128,65 +133,6 @@ Jeder Gegenstand wird aus seinem Modell gerendert (`Items.pak +0x37` in `models.
 - Linksklick auf Ware: Rückfrage (Texte 1000, 1055, 1004, Knöpfe 1034 und 1035) oder Hinweis zu Gold (1002) bzw. Platz (1190); Rechtsklick kauft sofort. Gegenstand am Zeiger auf die Seite: Rückfrage zum Verkauf (1001), Nein lässt ihn am Zeiger. Umschalt und Linksklick im Rucksack verkauft sofort. Solange gefragt wird, nimmt nichts anderes Eingaben an; Esc antwortet Nein (eigene Festlegung).
 - Töne: 7109 beim Zeigen, 7100 bei Kauf und Verkauf (Nummern nicht an der Exe nachgeprüft, vermutet). Ebenso nicht nachgeprüft: Umschalt-Klick im Rucksack.
 
-## Questbuch
-
-`engine/hud/quest_book.h/.cpp` (Karte 3681), Zustand in `interact::QuestJournal`, Test `quest_book_window` in `tests/test_quest_book.cpp`.
-
-Beleg:
-
-- **Selbst an der GOG-Exe gelesen** (08.12.2026): die Einträge der Bildtabelle `0x9ECEB0` für Schließen (359), Zierleiste (238, 239), Pfeile (1170 bis 1173), Zeichen der Einträge (1174 bis 1180), Lesezeichen (1181 bis 1234), Pergament (1447 bis 1454) und Reiter (1463 bis 1473); die Paare der Lesezeichen (`0x9E075C`) und die Titel der Kapitel (`0x9E07CC`: 9000 bis 9004); die Texturen `GUI_BOOK_BASE1` bis `6` und `GUI_BOOK_CIRCLE` stehen in der Exe und in `texture.pak`; Einträge nach Kapitel (`0x6B07E0`, `0x6B089C`), Hauptquest an der Art 3 (`0x6B090F`).
-- **Übernommen** aus OpenSacred `docs/re/questbook.md` (dort am Code belegt und an Bildern gemessen, hier nicht nachgeprüft): alle Lagen und Maße, Farben, Schriften 1, 5 und 6, Zeilenabstand, Seitenumbruch der Liste (334 unter dem Anfang), höchstens neun Logbuchzeilen ohne Wiederholung, Titel 9033 und Aufbau des Kapitels der Gegenstände, Bild des Reiters je Held, Taste L (`0x757840`), Esc, gegenseitiges Schließen mit dem Inventar, Töne 7104 und 7106.
-
-Inhalt:
-
-- Reiter Quests: je Kapitel ein Lesezeichen, sichtbar, solange es Einträge hat; links die angenommenen Quests in der Reihenfolge ihres Betretens mit Zeichen für läuft, gewonnen und verloren, Hauptquests größer, Nebenquests eingerückt; rechts Titel und Logbuchzeilen im Blocksatz, mit Pfeilen geblättert. Ein Klick auf die erste Textzeile eines Eintrags wählt ihn, ohne Wahl steht der erste da.
-- Reiter des Helden: nur das Kapitel der Hauptquest-Gegenstände. Zeile und Titel sind der Text des Schlüssels, ohne ihn der Name des Typs; rechts das Modell des Typs im Kreis.
-- L oder der Knopf der Leiste öffnet und schließt, Esc und das Kreuz schließen. Das Buch schließt das Inventar, das Inventar das Buch. Die Welt läuft weiter.
-
-Abweichungen (eigene Festlegung): Pergament links Satz 1, rechts Satz 2 statt gewürfelt, Lesezeichen ohne Versatz; das Buch zeigt den laufenden Stand statt des Stands vom Öffnen; der Gegenstand ruht; ein Schlüssel, den `global.res` nicht kennt, zeigt den Namen des Typs; Hauptquest ist wie beim Kompass eine Nummer unter 100.
-
-Offen: die Reiter für Informationen und Statistik und die übrigen Kapitel des Helden; Tooltips der Reiter; das Bild des Kompassziels auf der rechten Seite (gehört zu den Karten); eine Nebenquest für den Kompass wählen; das Rot neuer Einträge; die Beschreibung eines Gegenstands ohne Schlüssel; die Liste der Gegenstände aus Ständen des Originals. Mit einem Bild des Originals ist das Fenster noch nicht verglichen.
-
-## Karten
-
-Karte 3711. `engine/game/explored_map.*` (Zustand), `engine/world/map_data.h` (Abbildungen, Bildnamen), `engine/hud/map_view.*` (Lupe, Texturen), `world_map.*`, `overview_map.*`, `map_screens.*` (Anschluss), Test `tests/test_map.cpp`.
-
-Das Original hat keine ständig sichtbare Minikarte in der Leiste: die kleine Karte ist die Übersichtskarte, die erscheint, solange Tab gehalten ist. Der Hilfetext 9914 der Spieldaten nennt Tab dafür.
-
-### Belegt (selbst an der GOG-Exe 2.28 oder an den Daten, 08.12.2026)
-
-- Aufgedeckt: je Sektor 128 Byte ab `+0x180`, ein Bit je 2 x 2 Zellen, Byte `(dy / 2) * 4 + dx / 16`, Bit `(dx / 2) & 7` (`0x622B10` setzt, `0x622C80` liest). Der Spielstand schreibt sie hinter den Flags `+0x30` (`0x623240`). Nur Zellen unter 8192 (`0x638E00`).
-- Stempel um den Helden bei jedem Zellenwechsel (`0x5997C0`): Tag 29 x 29 (`0x8915CC`), Nacht 15 x 15 (`0x891328`), Verlies 15 x 15 (`0x891409`). Gegenprobe `savegame_map_original`: in `GAME01.PAK`, am Start gespeichert, sind genau die 169 Bits der Tagmaske gesetzt, kein Bit mehr.
-- Weltkarte: 2048 x 2816 aus 88 Bildern, Zeilen 0 bis 2 `UI_WORLDMAPUW<z><s>`, 3 bis 10 `UI_WORLDMAPX<z-3><s>` (alle in `texture.pak`). Abbildung (`0x6CB3B0`): Schrägebene (`0x622620`) mal 0,007446 bzw. 0,014914 plus (1018,74994, -186,94739) (`0x8966B8` bis `0x8966C4`).
-- Teleporter der Weltkarte: die Zellen der Fälle 0 bis 12 der Sprungtabelle `0x6C92C0`; die Schleife der Karte endet nach 13 (`0x6C923D`), weitere Fälle der Tabelle zeichnet sie nicht. Alle 13 liegen in vorhandenen Sektoren.
-- M bei offener Weltkarte schließt sie (`0x7586A6`).
-- Bildtabelle `0x9ECEB0`: 125, 126 (Orte), 136, 137 (Kompassnadeln), 138, 139 (Questzeichen), 228 bis 233 (Ornament und Knöpfe), 234 bis 237 (Randpfeile), 310 bis 313 und 318 bis 321 (Rahmen).
-- Übersichtskarte: ein Bild `MINIMAP<x><y>` (256 x 256) je Sektor, 6046 Stück in `texture.pak`.
-
-### Übernommen (OpenSacred `docs/re/maps.md`, dort am Code belegt und an Bildern gemessen, hier nicht nachgeprüft)
-
-- Wann welche Maske gilt (Nacht 22:20 bis 03:20, Verlies unabhängig von der Uhr).
-- Weltkarte: M und Knopf der Leiste öffnen, Esc und Kreuz schließen, sie hält ein Spiel allein an und schließt Inventar und Buch; Mitte auf dem Helden; Rand schiebt 4 Pixel je Bild, rechte Taste zieht; Lupe (700 x 525, 0,2 s) beim Halten der linken Taste; Nadelmodus; Held als weißes Kreuz; Questzeichen an der Zelle des Kompasses mit Farbe nach Zustand; Grenze des betretenen Lands als rote Punkte; Rahmen, schwarzer Rand, Lage von Ornament und Knöpfen.
-- Übersichtskarte: Fenster (162, 120) 700 x 525, Boden mit Alpha `255 - MINIMAP_ALPHA` (mindestens 96), Nebel nach `EXPLOREMAP`, Pfeile der Kompassmarken 0 bis 2 am Rand (gelb, blau, rot), Schwierigkeit oben links, auch mittlere Maustaste.
-- Lupe: Boden je Sektor lückenlos versetzt, Nebel je Raute, Kreaturen als Punkte (Farbe nach Feind, Gespräch, Händler, Gefolge, tot), Sichtweite 650, nachts 350, im Verlies 300.
-- Kompass der Leiste: Nebenquest als Nadel auf der inneren Ellipse, Nadel der Weltkarte auf der äußeren.
-
-### Eigene Festlegungen
-
-- Freie Auflösung: die Weltkarte füllt den ganzen Schirm, Ausschnitt und Rahmen wachsen mit; die Übersichtskarte bleibt mittig in der 4:3-Fläche.
-- Die Übersichtskarte liegt um den Helden, nicht um den Punkt der Kamera.
-- Der Nadelmodus bleibt nach dem Setzen, bis ein rechter Druck daneben ihn beendet (vermutet).
-- Nadel und aufgedeckte Karte stehen im Spielstand im Abschnitt `MAPS`.
-- Reise-Karte der Teleportersteine (#3748): `WorldMapWindow::open_travel` zeigt statt der Zeichen betretener Sektoren die Steine zur Wahl und meldet den Klick als `MapFrame::stone`; Beschreibung und Test in `module-interact.md` "Stand und Reise-Karte".
-
-### Marken der Skripte
-
-Die Karten lesen, was `SetMapIcon` (97) im Skript-Host abgelegt hat (`script_items.h`, `ItemScripts::map_icons`, im Spielstand im Abschnitt `ITEM`): mit Text ein Ortsname, gezeigt auf der Weltkarte, sobald sein Sektor gesehen ist, ohne Text ein Zeichen der Art 1 bis 4 auf der Lupe, nur auf Aufgedecktem.
-
-### Offen
-
-Zeichen der Händler, Schmiede, Meister und Pferdehändler aus `bin/merc.bin` und befriedete Gebiete auf der Weltkarte; Ortsnamen auf ihrem Bogen mit der Wolkentextur; Randverlauf der Sektorbilder an Küsten; versteckte Sektoren schwarz in der Lupe der Weltkarte; Auseinanderrücken überlappender Questzeichen; Zeile der Region mit Zähler; Randzeiger beim Schieben; Weg über Verlieseingänge für Ziele in Verliesen; blinkende Kompassnadel (`GroupIsDead`). Mit einem Bild des Originals sind die Fenster noch nicht verglichen.
-
 ## Tests (`tests/test_hud.cpp`)
 
 | Fall | Prüft |
@@ -236,123 +182,6 @@ Quellen, nur angesehen, nicht im Repo: das deutsche Let's Play https://www.youtu
 | Inventar | belegt: Reiter, Raster und rechter Rand an derselben Stelle. Abweichung: das Raster des Originals ist dunkler (die Welt scheint gedämpft durch), die Linien der Engine sind heller; die Kanten oben und unten sind im Original glatter (Lage der Randstücke ohne ihre Anker aus der Tabelle geschätzt) |
 | Bildnis und Ring | belegt: Lage gleich |
 | Sicht | Abweichung: das Original verschiebt die Kamera beim Öffnen der Ausrüstung um (100, 40) (Ereignis `0xD`, inventory.md §1), die Engine nicht |
-
-## Punkte verteilen (Karte 3717)
-
-Nach einem Stufenaufstieg (Punkte je Stufe: `module-rules.md`) steht das "+" (Bild 81) neben der Bildnisspalte, solange Attributpunkte, Fertigkeitspunkte oder eine Wahl offen sind. Ein Klick darauf öffnet das Inventar (OpenSacred character.md, `0x6E1BC0`, übernommen). Das Statistikfenster hat acht "+" bei (232, 72 + 19 i), Bild 110 (`0x6AC470`, übernommen). Eingabe `0x6A6110`, selbst gelesen:
-
-| Liste | Klick auf "+" i | Beleg |
-|---|---|---|
-| Attribute, Attributpunkte frei, i bis 5 | ein Punkt auf Attribut i, Werte neu, das Leben bleibt, das höchste steigt | `0x6A6343` bis `0x6A6362`, `0x580E90` |
-| Fertigkeiten, Platz belegt, Punkte frei | Grundstufe + 1, wenn sie unter der Heldenstufe liegt, sonst nichts | `0x6A63AF` bis `0x6A63E4`, `0x582400`, `0x5824A0` (höchstens 255) |
-| Fertigkeiten, Platz leer oder keine Punkte, Wahl offen | Lernmodus: die Liste zeigt die Fertigkeiten zur Wahl | `0x6A63FD` |
-| Lernmodus | die i-te angebotene Fertigkeit auf Grundstufe 1 in den ersten freien Platz | `0x6A640D` bis `0x6A643E`, `0x581070`, `0x581120` |
-
-Sichtbar sind die "+" der Attribute, solange Attributpunkte warten, die der belegten Plätze, solange Fertigkeitspunkte warten, und im Lernmodus die der Angebote (`0x6AA554` bis `0x6AA594`, Listen `0x6A8DF0` und `0x6A9790`). Eine Fertigkeit an der Heldenstufe steht rot (`0xFFFF6347`, übernommen). Die Kopfleiste schaltet zwischen den Listen und beendet hier auch den Lernmodus (vermutet). Das Fenster beginnt ohne Lernmodus (`0x6A5FA0`, übernommen). Töne spielt das Original dabei keine (OpenSacred). Das Pulsieren und Funkeln des "+" fehlt.
-
-Am Original gesehen (OpenSacred): zwei Punkte auf Stärke heben das höchste Leben der Seraphim auf Stufe 3 von 155 auf 161. Die Engine rechnet dasselbe (Test `levelup_hud`).
-
-Nebenbei behoben: der Schließknopf des Statistikfensters ragt über dessen rechten Rand, seine Mitte nahm keine Klicks an.
-
-## Gegenstandsvergleich im Tooltip (Karte 3346)
-
-Modernes Extra, kein Verhalten des Originals: unter den Zeilen des Tooltips eines Gegenstands stehen die Unterschiede zu dem, was der Held in dem Platz trägt, in den der Gegenstand käme. Die Tooltip-Zeilen des Originals bleiben unverändert, der Vergleich hängt Zeilen an (`hud::item_tooltip_compared`, `hud::compare_lines` in `engine/hud/item_tip_compare.cpp`). Die Rechnung steckt in `engine/rules/item_compare.h/.cpp` ohne Fenster und Spieldaten (Eingabe `CompareItem` mit Wertesatz, Kategorie, Typ, Waffenart und Wert, Ausgabe `Comparison` mit Platz und je Wert beiden Seiten, Unterschied und Richtung).
-
-**Einstellung.** `compare_tooltip` in `sacred.ini` (0|1, Vorgabe 1), im Launcher Reiter Graphics, Kasten Tooltips ("Item tooltips compare with the worn item"), im internen Menü Reiter Spiel (Beschriftung deutsch und englisch, Hinweis "im Original-Modus ohne Wirkung"). Im Original-Modus gilt sie nie: `rules::compare_tooltip_active(setting, original_mode)` ist die eine Stelle, die `GameShell::apply_tip_compare` in jedem Bild für Rucksack und Händler auswertet. Eine Änderung im internen Menü wirkt sofort.
-
-**Was verglichen wird.** Genau die Werte, die der Tooltip des Gegenstands zeigt: Schaden (Spanne, mit den Faktoren des Helden und je Art abgeschnitten, wie die Zeile "Schaden" des Tooltips), Schutz (Summe der Widerstände, nur bei Gegenständen ohne Waffe, wie dort), A, D, Schaden der Arten Feuer, Magie und Gift (die physische steckt im Schaden) und die vier Widerstände einzeln. Eine Zeile gibt es nur, wenn der Wert auf einer der beiden Seiten nicht 0 ist. Die Richtung folgt dem Unterschied der Mitten der Spannen (neu minus getragen): größer grün (`0xFF30FF30`), kleiner rot (`0xFFFF4040`), gleich grau (`0xFFAFAFAF`, "="). Eine Zeile lautet "Schaden: +4 (10-14)": Unterschied, in Klammern der Wert des Getragenen; der Unterschied ist ganzzahlig und von null weg gerundet (10-11 gegen 10-10 gibt +1, die Richtung bleibt genau). Die Wörter kommen aus `global.res` wie im Tooltip (1176, 1177, 1074, 1075, 1078 + Art, `INVENTAR_RES_*`), nur die Überschrift "Compared with: <Name>" bzw. "Verglichen mit: <Name>" ist eigener Text; die Sprache ist die des internen Menüs (Windows-Oberfläche, `-menulang de|en` geht vor).
-
-**Nur sichtbare Werte.** Die Engine kennt keinen Zustand "unbekannt" (alle Werte eines Gegenstands sind sichtbar, die Zeilen des Tooltips zeigen sie ohne Vorbehalt); so ist auch der Vergleich frei von verborgenen Werten. Bonusplätze, Setboni, Stufe und Anforderungen gehören nicht dazu (belegt durch die Liste oben, nicht aus dem Original).
-
-**Wann nichts erscheint.** Der Gegenstand ist selbst getragen (kein Vergleich mit sich selbst), der Held darf ihn nicht benutzen (falsche Klasse oder Waffenart, wie die rote Zeile `UI_ITEM_CANTUSE` des Tooltips; eine zu niedrige Stufe zählt nicht, der Held wächst hinein), der Gegenstand hat keinen Platz (Tränke, Runen, Bücher, Klasse ohne den Platz) oder der Platz ist frei (dort gibt es nichts zu vergleichen).
-
-**Platzwahl (eigene Festlegung).** Unter den Plätzen, die die Klasse hat und die den Gegenstand nehmen (`class_has_slot`, `slot_accepts`), gilt der erste, in dem nichts getragen wird und der nichts mitnimmt: dann gibt es keinen Vergleich. Sind alle belegt, gilt der Platz mit dem kleinsten Wert (`rules::item_worth` der Gegenstände, die er frei macht), bei Gleichstand der mit der kleineren Nummer. Ringe: vier Plätze beim Magier, der Waldelfe, der Dunkelelfe, den Vampirinnen, dem Dämon und dem Zwerg, sonst zwei. Hände: Die Engine lässt jede Waffe, die nicht Art 12 oder 14 ist, nur nach rechts, Schilder, Fackeln und Waffen der Art 12 und 14 nur nach links (`slot_accepts`), zwei Waffen in zwei Händen gibt es also nicht; die Wahl betrifft nur Ringe und Amulette. Was der Gegenstand außerdem frei macht, zählt wie bei `HeroInventory::clear_other_hand` mit: eine zweihändige Waffe rechts nimmt das Schild links mit (der Schutz des Schilds geht in den Vergleich ein, "Schutz: -9 (9)"), ein Schild links die zweihändige Waffe rechts. Abweichung: der Rechtsklick im Rucksack (`HeroInventory::slot_for`) tauscht mit dem ersten belegten Platz, der Vergleich zeigt den schwächeren, wie die Karte es verlangt; die Engine ändert den Rechtsklick nicht.
-
-**Wo.** Rucksack (`Hud::draw_tooltip`, nur Gegenstände im Rucksack), Händlerfenster (`MerchantWindow::draw_overlay`, Waren) und der Boden: zeigt der Zeiger auf das Schild eines liegenden Gegenstands, stehen die Zeilen des Vergleichs unter dem Zeiger (`app/ground_tip.h/.cpp`, `ground_compare_lines` und `draw_ground_tip`). Das Original hat für liegende Gegenstände keinen Tooltip, darum kommen dort nur die Vergleichszeilen, ohne die Werte des Gegenstands. Gold und Questgegenstände (gehen nicht in den Rucksack) vergleicht niemand. Der Schmied zeigt keinen Vergleich.
-
-**Tests** (`tests/test_item_compare.cpp`): `item_compare_stats` (besser, schlechter, gleich je Wertart, Faktor 1,5 des Schadens), `item_compare_rounding_and_kinds` (Rundung, Schaden je Art), `item_compare_ring_slots` (erster freier Platz, schwächerer Platz, Gleichstand, Magier mit vier Plätzen, Klasse ohne Platz), `item_compare_hand_slots` (Zweihänder nimmt die Hand mit, Schild gegen Zweihänder), `item_compare_original_mode` (nie im Original-Modus), `item_compare_setting` (Datei, Vorgabe, Fremdwerte), `item_compare_menu_row` (Zeile im internen Menü), `item_compare_script_hover` (Skriptzeile `move hud:NAME`) und `item_compare_tooltip` (mit Spieldaten: Seraphim mit der Klinge 7901 gegen Streithammer 1720 grün und Wurfdolch 1735 rot, Überschrift deutsch und englisch, getragener Gegenstand, falsche Klasse, Trank, Ringe frei und belegt). Der Boden ist nur von Hand gesehen, nicht im Test.
-
-**Ausprobieren.** `pwsh -File tools/try.ps1 vergleich` (Zeile in `tools/try.txt`): Seraphim im Goblinlager mit zwei Ringen am Finger, einem dritten Ring, einem Streithammer und einem Wurfdolch im Rucksack, Inventar offen, Zeiger auf dem Hammer. Dazu Zeiger auf die anderen Gegenstände fahren. Bilder `docs/images/hud-vergleich-besser.jpg` (Streithammer 1720 gegen die Klinge: Schaden +102, A +17, D +7, Feuer +30, alle grün) und `docs/images/hud-vergleich-schlechter.jpg` (Wurfdolch 1735: Schaden -13, A -2, D -2, rot), beide 1280 x 720, Direct3D 9, mit `tools/shots.ps1` aus den Zeilen von `docs/images/shots.txt` aufgenommen. Das Skript der Zeile (`move hud:cell:1:0`) ist die neue Skriptzeile "move hud:NAME" (fährt die Maus auf ein Ziel der Oberfläche, ohne zu klicken).
-
-**Offen.** Der Vergleich der Bonusplätze (Boni mit eigener Wirkung wie "+4 Waffenfertigkeit") fehlt; der Boden-Tooltip zeigt keine Werte des Gegenstands; die Überschrift folgt der Menüsprache, nicht der Sprache der Spieldaten (die Spieldaten haben eine feste Sprache).
-
-## Lootfilter für die Namen am Boden (Karte 3348)
-
-Eigene Ergänzung der Engine, im Original gibt es nichts Vergleichbares (dort stehen die Namen am Boden nur mit gehaltener Alt-Taste, `abweichungen.md`). Ungewollte Beute bekommt ein abgedunkeltes Schild (Alpha 40 Prozent, Kasten und Schrift) oder keines. Der Filter betrifft **nur die Anzeige des Namens**: Aufheben per Klick, Autoaufheben, die Beute und alles, was die Welt tut, kennen ihn nicht. Ein verstecktes Schild bleibt Trefferfläche (`InteractView::labels_`, der Autopilot klickt deren Mitte), und unter dem Zeiger erscheint jedes Schild in voller Stärke.
-
-**Wo.** Reine Regeln in `engine/rules/loot_filter.{h,cpp}` (`LootFilter::decide`: Gegenstand zu `Normal`, `Dim`, `Hidden`, ohne Fenster und ohne Spieldaten), Zeichnen in `InteractView::draw_item_labels` (`app/interact_view.cpp`), Einstellungen in `engine/ui/settings.{h,cpp}`, Zeilen im internen Menü (`engine/ui/internal_menu.cpp`, Reiter Spiel), Auswahlfelder im Launcher (Reiter Controls). `GameShell::apply_loot_filter` reicht in jedem Bild Regeln, Original-Modus und gehaltene Taste weiter.
-
-**Regeln** (`sacred.ini`; Vorgabe: aus). Ungewollt ist ein Gegenstand, wenn eine der Regeln ihn trifft:
-
-| Schlüssel | Werte | Wirkung |
-|---|---|---|
-| `loot_filter` | `off`, `dim`, `hide` | Modus; `off` zeigt alles |
-| `loot_min_quality` | `normal`, `magic`, `rare`, `unique`, `set` | Gegenstände unter dieser Stufe sind ungewollt, Vorgabe `magic` (das Weiße), `normal` schaltet die Regel ab |
-| `loot_hide_types` | `none` oder Liste aus `weapon`, `shield`, `armour` (auch `armor`), `helmet`, `boots`, `belt`, `shoulder`, `arms`, `greaves`, `gloves`, `wings`, `ring`, `amulet`, `potion`, `book`, `rune`, `upgrade`, `other` | Typklassen nach der Kategorie (Items.pak +0x2E, `rules::cat`); `gold` ist erlaubt und ohne Wirkung |
-| `loot_min_value` | ganze Zahl 0 bis 100000000 | Gegenstände unter diesem Wert (`rules::item_worth`, Bronze) sind ungewollt, 0 keine Regel |
-| `loot_key` | Buchstabe außer C, F, H, I, L, M, oder `Ctrl`, `Alt` | gehaltene Taste zeigt alle Namen ungefiltert, Vorgabe `X`; Taste des internen Menüs wird ignoriert |
-
-Kaputte Werte lassen den bisherigen Wert stehen (eine Liste mit einem unbekannten Namen wird ganz verworfen). **Nie gefiltert** werden Gold, Einzigartiges, Setteile und Gegenstände von Skripten (Quest), auch nicht abgedunkelt. Im Original-Modus (`original_mode`, `-original`) gilt der Filter nie. Im Mehrspieler ist er reine Anzeige der eigenen Seite; die Werte der Gegenstände (Flags, Bonusplätze) gehen vollständig über die Leitung (`write_item` in `engine/coop/net_world.cpp`, am Code gelesen), die Stufe eines Gegenstands vom Host rechnet der Gast also gleich. Im Mehrspieler nicht ausprobiert.
-
-**Stufen** (eigene Festlegung, `loot_tier_of`). Die Stufe folgt der Farbe, die der Tooltip dem Namen gibt (`hud::item_name_color`, belegt in `hud_text.cpp`): Setteil (grün), Qualität 15 (Bits 16 bis 19 der Flags, Einzigartige, `LootTables` Konstruktor), 12 bis 14 (gelb, selten), 5 bis 11 (blau, magisch), sonst normal. **Abweichung vom Tooltip**: ein Gegenstand mit gefülltem Bonusplatz (`bonus_effect`) gilt mindestens als magisch. Grund (am Code und im Test `loot_filter_real_drops` belegt): der Qualitätsdurchgang des Originals ist nicht nachgebaut (`module-rules.md`), `make_item` schreibt die Qualitätsbits nie, die Beute trägt aber Bonusplätze. Ohne diese Regel wäre alles außer Einzigartigem und Sets "normal", und `loot_min_quality = magic` würde fast alles abdunkeln; der Tooltip färbt dieselben Gegenstände weiß. Im Lauf des Tests (20000 Tötungen einer Kreatur der Stufe 10) waren von der Beute ohne Gold rund drei Viertel magisch und ein Viertel normal, selten kam nicht vor. Ob die Schwellen 12 bis 14 im Original "selten" heißen, ist vermutet, nicht belegt.
-
-**Taste.** Alt zeigt im Original die Namen am Boden und lässt Gegenstände vor Gegnern klicken (`items_first` in `GameShell`, Exe `0x626F1C`); weil Alt dort schon eine Bedeutung hat, ist die Vorgabe `X` (am Code geprüft: keine Spieltaste, `game_shell.cpp`, `hud`). `loot_key_allowed` (`ui/key_names.cpp`) nimmt Buchstaben außer den belegten (C, F, H, I, L, M), Ctrl und Alt; Alt als `loot_key` wirkt dann zusätzlich als `items_first`.
-
-**Einstellen.** `loot_filter` und `loot_min_quality` im Launcher (Reiter Controls, rechts neben dem Aufheben) und im internen Menü (Reiter Spiel, Auswahl, deutsch und englisch beschriftet). `loot_hide_types`, `loot_min_value` und `loot_key` nur in der `sacred.ini` (der Launcher bleibt klein; `tests/test_launcher.cpp` führt sie als bewusst nur in der Datei auf). Startschalter `-loot-filter off|dim|hide` für einen Lauf (steht danach in der Datei, wenn das Menü etwas speichert, wie `-menukey`).
-
-**Tests** (`tests/test_loot_filter.cpp`): `loot_filter_off_shows_everything`, `loot_filter_min_quality`, `loot_filter_hide_types`, `loot_filter_min_value` (je Regel einzeln), `loot_filter_exceptions` (Gold, Einzigartiges, Sets, Quest nie), `loot_filter_original_mode_and_reveal`, `loot_filter_tiers` (Schwellen des Tooltips, Bonusplatz), `loot_filter_classes`, `loot_filter_parse_names` und `loot_filter_settings(_broken_values)` (Datei lesen und schreiben, kaputte Werte), `loot_filter_key_allowed`, `loot_filter_menu_rows` (Zeilen im internen Menü) und `loot_filter_real_drops` (mit Spieldaten: Stufen echter Beute). Der Boden ist nur von Hand gesehen, nicht im Test.
-
-**Ausprobieren.** `pwsh -File tools/try.ps1 lootfilter` (Zeile in `tools/try.txt`): 30 Kreaturen fallen im Goblinlager, danach liegt ihre Beute mit Namen am Boden, Weißes abgedunkelt; X halten zeigt alle Namen, ein Schild unter dem Zeiger leuchtet auf. Mit `hide` statt `dim` (Menü F10, Reiter Spiel, "Names of unwanted loot") verschwinden die Schilder. Bild: `docs/images/hud-lootfilter-dim.jpg`.
-
-**Offen.** Keine Regel nach Klasse des Helden (Gegenstände, die er nicht tragen kann), keine nach dem Vergleich zum Getragenen (`item_compare`), keine Listen von Typnummern. Hover-Hervorhebung und Taste wirken nur im Spiel, der Autopilot und das Skript halten keine Taste. Der Boden-Tooltip des Vergleichs (Karte 3346) hängt wie bisher am Schild unter dem Zeiger, auch bei einem versteckten.
-
-## Fenster der gemeinsamen Truhe (Karte 3349)
-
-Modernes Extra, kein Fenster des Originals (das Original hat keine Truhe, die alle Helden teilen). Gilt nie im Original-Modus; Datei, Format, Reihenfolge der Schreibvorgänge und Grenzen stehen in `docs/module-savegame.md` "Gemeinsame Truhe aller Helden". Code: `engine/hud/shared_chest_window.h/.cpp`, Sofortmodus wie `MerchantWindow` und `SmithWindow` (erst `before_hud()`, dann `Hud::frame`, Zeichnen vor `Hud::draw`, Tooltip danach), Anschluss in `app/shared_chest_play.h/.cpp`, in `app/game_shell.cpp` nur der Aufruf von `before_hud`, die Flags `over_ui` und `click_used`, Zeichnen, Menübefehl und Schließen beim Verlassen.
-
-**Öffnen.** Ein Objekt in der Stadt, das der Spieler als eigene Truhe öffnet, ist in der Engine nicht belegt (die Truhen der Welt sind Behälter mit Beute, `interact/chest_fill`; der zweite Behälter 0xCB der Heldenvorlagen hat noch kein Fenster, `docs/module-gamedata.md`), darum die einfachste belegbare Lösung (eigene Festlegung): Es öffnet sie die Zeile "Gemeinsame Truhe öffnen" im Reiter Spiel des internen Menüs (`MenuCommand::Kind::OpenChest`, `GameShell::apply_menu_command`). Sie öffnet nicht im Kampf (`flow::hero_in_combat`), nicht bei offenem Dialog, Händler, Schmied, Pferdefenster, Teleporterliste, Weltkarte oder Questbuch (`GameShell::other_window_open`), nicht ohne lebenden Helden und nicht, wo die Truhe nicht gilt (Original-Modus, Autopilot, Gast im Mehrspieler, Einstellung aus); in jedem Fall steht der Grund in der Statuszeile des Menüs. Beim Öffnen wird die Datei neu gelesen.
-
-**Aufbau.** Fenster 640 x 312 oben links (`Panel::Merchant`, 1024x768-Fläche, endet über den Reitern des Rucksacks bei 352): Kopf mit Titel "Gemeinsame Truhe" bzw. "Shared chest" (Sprache des internen Menüs) und Zahl der Gegenstände, darunter das Raster 20 x 8 mit Zellen zu 32 Pixeln ab (0, 52) und dem Zellenstück 165 des Händlerfensters, Randstücke 21 und 34. Gegenstände zeigt `draw_item_picture` wie im Rucksack, blau getönt, rot, wenn der Held sie nicht benutzen darf (`HeroInventory::may_use`, wie im Händlerfenster). Der Tooltip ist der des Rucksacks samt Vergleich (`item_tooltip_compared`). Das Inventar öffnet mit dem Fenster (`Hud::set_inventory_open`) und bleibt offen; schließt der Spieler es (I, Esc), geht die Truhe zu, wie beim Händler. Die Wörter des Fensters (Titel, Meldungen) sind eigener Text in Deutsch und Englisch, nicht aus `global.res`.
-
-**Bedienung (eigene Festlegung).** Linksklick auf einen Gegenstand im Rucksack legt ihn in die Truhe (erste freie Stelle spaltenweise); Linksklick auf einen Gegenstand der Truhe nimmt ihn in den Rucksack (erste freie Stelle); Linksklick in die Truhe mit einem Gegenstand am Zeiger legt diesen ein. Es gibt kein Ziehen in eine Zelle der Truhe, keine Tausche und keinen Rechtsklick; vorhandene Mechanik des Rucksacks bleibt (Rechtsklick legt an, Ziehen und Ablegen im Rucksack, Klick mit gehaltenem Gegenstand im Rucksack legt dort ab). Ein Klick im Rucksack gehört der Truhe nur, solange nichts am Zeiger hängt. Jeder Klick ist ein Vorgang aus `game/shared_chest_move.h`; schlägt er fehl, steht der Grund vier Sekunden im Kopf des Fensters ("Kein Platz in der Truhe", "Kein Platz im Rucksack", "Truhendatei nicht geschrieben", "Spielstand nicht geschrieben, bitte speichern") und im Log.
-
-**Skript.** `click hud:chest:X:Y` und `move hud:chest:X:Y` (`SharedChestWindow::target`) fahren auf eine Zelle der Truhe; der Rucksack ist wie bisher `hud:cell:X:Y`.
-
-**Belegt und vermutet.** Belegt (selbst gesehen, 09.12.2026, Direct3D 9, 1280 x 720): Das Fenster öffnet über die Menüzeile, zeigt eingelegte Gegenstände samt Bild, Tooltip und Vergleich, die Zahl im Kopf stimmt (`docs/images/hud-truhe.jpg`); drei Klicks legen drei Gegenstände ein, drei Klicks nehmen sie wieder heraus, jedes Mal mit einem Stand in den Plätzen des Auto-Saves (Log "Gemeinsame Truhe: einlegen: Ok"); im Original-Modus bleibt die Datei aus und die Statuszeile des Menüs nennt den Grund. Vermutet oder eigene Festlegung: Gestaltung und Größe des Fensters (kein Fenster des Originals als Vorbild), die Klickbedienung, der Ort in der Menüzeile. Getestet ohne Renderer (`tests/test_shared_chest_window.cpp`, mit Spieldaten, bei 1024 x 768 und 1920 x 1080): Klick auf den Rucksack legt ein, Klick auf die Truhe nimmt heraus, leere Zellen tun nichts, Gegenstand am Zeiger wird eingelegt, ein Klick im Rucksack mit gehaltenem Gegenstand legt dort ab, Schließen des Inventars schließt das Fenster; das Zeichnen ist nur gesehen (Bilder), nicht getestet.
-
-**Ausprobieren.** `pwsh -File tools/try.ps1 gemeinsame-truhe` (Zeile in `tools/try.txt`): öffnet das Menü, die Truhe, legt drei Gegenstände ein und zeigt den Tooltip des Tranks; Bild `docs/images/hud-truhe.jpg` mit `tools/shots.ps1` aus der Zeile `hud-truhe` von `docs/images/shots.txt`.
-
-**Offen.** Ziehen in eine bestimmte Zelle der Truhe und Sortieren; Gold in der Truhe; Tonrückmeldung; die Truhe als Objekt in der Stadt (der Behälter 0xCB und das Truhenfenster des Originals sind nicht gelesen).
-
-## Cheats im internen Menü (#3747, #3795)
-
-Eigene Ergänzung der Engine, im Original gibt es nichts Vergleichbares. Seit #3795 ist das Cheat-Fenster (`hud/cheat_menu`) kein eigenes Fenster mehr, sondern sind die Reiter Cheats, Teleporter und Entwickler des internen Menüs (`docs/module-ui.md` "Internes Menü"). Dateien: `engine/ui/internal_menu.*` (Zeilen, Zeichnen, Maus), `engine/flow/cheats.h` (Zustand und Befehle), `engine/flow/cheat_actions.*` (Wirkung), `engine/game/cheat_mark.*` (Marke im Spielstand), Tests `tests/test_cheats.cpp` (Wirkung an einer Sitzung) und `tests/test_internal_menu.cpp` (Zeilen und Befehle).
-
-Wann es die Reiter gibt (am Code geprüft): nur mit dem Schalter `-cheat-menu` (Launcher, Reiter Try, Kästchen "Unlock cheats, teleporters and developer tabs"), nie im Original-Modus, nie im Autopiloten (auch nicht im Erkundungslauf mit ausdrücklichen `-cheat-*`), nie im Mehrspielerspiel. Das entscheidet `GameShell::open_window` (`cheats_.developer`) und jedes Bild (`net_->in_session()` nimmt `set_developer` zurück). Das Menü selbst öffnet die Taste `menu_key` (Vorgabe F10), Esc schließt zuerst das Menü, dann erst Portalliste und Esc-Menü. F10 kommt als `WM_SYSKEYDOWN`; `window.cpp` schluckt das folgende `SC_KEYMENU`, der Menümodus von Windows startet nicht. Im Testskript schaltet `key f10` es um.
-
-Das Menü tut nichts am Spiel, es sammelt `MenuCommand` (`take_commands`), darunter `CheatCommand`, die `flow::apply_cheat` ausführt. Solange es offen ist, gehören ihm die Tasten (wie dem Chat: keine Hotkeys, kein Auslösen der Kunstplätze 6 bis 0 beim Tippen einer Zahl), ein Klick darüber läuft weder in die Welt noch in die Leiste, und die rechte Taste führt keine Kunst aus. Die Welt läuft weiter.
-
-| Zeile (Reiter Cheats) | Befehl und Wirkung |
-|---|---|
-| Invulnerable / Unverwundbar | `Combat::set_hero_protected` (wie `-cheat-god`) |
-| One hit kills | `Combat::set_cheat_kill` (wie `-cheat-kill`) |
-| Enemies ignore the hero | `Combat::set_cheat_unseen`: dieselben zwei Stellen wie die Tarnung (`hero_unseen`): das Wecken beim Umsehen entfällt, wer schon kämpft, steht still. Sichtfunktionen der Skripte laufen weiter (sie treiben Quests) |
-| Walk speed | Zahl 1 bis 10 (Pfeile, Mausrad, oder Ziffern tippen und Enter); `GameSession::set_hero_speed` setzt Lauf, Gang und Takt sofort (im Sattel erst beim nächsten Aufsitzen, `horses.cpp` liest den Faktor dort). Der Befehl `Speed` mit Wert setzt genau diesen Faktor, ohne Wert schaltet er 1, 2, 3, 5, 10 |
-| Heal | `Combat::script_health(0, 100)` |
-| Kill all in sight | `Combat::cheat_kill_in_sight`: feindliche, angreifbare Kreaturen der Ebene des Helden im geladenen Sektor, in Sichtweite 600 mal 400 und mit Sichtlinie, getötet wie ein Schlag des Helden (Erfahrung, Beute, `SetOnKill`, Todesfunktion) |
-| Level up | `Combat::add_experience` mit der Erfahrung bis zur nächsten Stufe (Ereignis und Punkte wie im Spiel) |
-| Learn all combat arts | `HeroArts::learn_all` (wie `-cheat-arts`); eine Aktion, kein Schalter, weil sich Künste nicht zurücknehmen lassen |
-| +5 attribute / skill points | `HeroCharacter::add_points` |
-| +1000 / +10000 gold | `HeroInventory::add_gold` |
-| Item type number, Give the item | Typnummer wie bei `-wear` (Ziffern tippen, Enter nimmt die Zahl, Vorgabe 3015): muss in `Items.pak` liegen und tragbar sein (dieselbe Auswahl wie beim Aufheben, `Interaction::adopt_item`: Waffen, Rüstung, Ringe, Tränke, Schilde, Bücher bis Aufwertungen, Runen, keine Wegweiser), Kreaturen wie 76 und Tore wie 802 lehnt das Menü ab (`-wear` prüft das nicht); `give_item` legt in den Rucksack, bei vollem Rucksack Meldung statt Gegenstand |
-
-Marke im Spielstand: `GameSession::cheated()` klebt. Sie wird gesetzt, sobald ein Befehl gewirkt hat (ein Befehl, der nichts tut, setzt sie nicht), außerdem beim Start mit `-cheat-kill`, `-cheat-god`, `-cheat-arts`, `-cheat-speed`, `-gold` und `-wear`. Das Öffnen des Menüs allein zählt nicht. Der Stand bekommt dann einen eigenen, freiwilligen Abschnitt `CHT1` (zwei u32: Version 1, Flags mit Bit 0 "Cheat benutzt"), angehängt von `interact::save_game` wie `HORS`. Stände ohne Cheat bleiben byte-gleich (kein Abschnitt), `kSaveVersion` bleibt 1, ältere Engines überspringen den Abschnitt. Beim Laden setzt der Abschnitt die Marke wieder, sie überlebt jedes weitere Speichern. Spätere Erfolge (#3344) lesen sie mit `game::cheat_mark_in(ByteView)` ohne die Sitzung zu laden. Im Format des Originals gibt es keine Stelle dafür; ein daraus exportierter Stand (`save/original`) trägt die Marke nicht (offen).
-
-Die Zeilen zeigen den Zustand der Cheats (`Cheats`, über Sitzungen im Fenster der Anwendung; ein neues Spiel im selben Lauf beginnt mit den eingeschalteten Cheats und trägt die Marke). Schalten im Menü gibt einen Befehl, der Zustand folgt erst mit der Wirkung (`InternalMenu::sync_cheats` in jedem Bild).
-
-Bei offener Weltkarte oder offenem Questbuch (beide zeichnen darüber) und bei offenem Dialogfenster gibt es kein Menü: die Taste tut dann nichts, ein offenes Menü schließt.
-
-Geprüft (`tests/test_cheats.cpp`): jede Wirkung an einer echten Sitzung (Gold, Gegenstand 3081, Stufe, Punkte, Heilen, Tempo am laufenden Helden, Schalter), Wolf bemerkt die Heldin ohne Cheat und nicht mit "Enemies off" (kein Biss in 10 s), "Kill all in sight" tötet drei Wölfe in Sicht und lässt einen 5000 Einheiten entfernten stehen (Zählung und Erfahrung wie ein Schlag), Marke: sauberer Stand ohne Abschnitt, Stand nach Cheat mit, Laden setzt sie, Speichern behält sie, Stand ohne Abschnitt lädt sauber. Die Zeilen und ihre Befehle prüft `tests/test_internal_menu.cpp` (`internal_menu_cheat_switches`, `internal_menu_cheat_actions`, `internal_menu_item_typing`, `internal_menu_teleport_developer`); im Bild geprüft am 09.12.2026 (Reiter Cheats mit `-cheat-god`, Heilen, Tempo über die Pfeiltasten, Teleport zum Schmied).
 
 ## Abweichungen vom Original
 
