@@ -220,6 +220,8 @@ const std::vector<SwitchControl>& switch_controls() {
         SW("-showcase-hold", Check, IDC_DEV_SHOWCASE_HOLD),
         SW("-routes", Text, IDC_DEV_ROUTES),
         SW("-autopilot-out", Text, IDC_DEV_AUTOPILOT_OUT),
+        SW("-autopilot-record", Text, IDC_DEV_AUTOPILOT_RECORD),
+        range(SW("-autopilot-record-tempo", Decimal, IDC_DEV_RECORD_TEMPO), 1, 0),
         SW("-autopilot-seed", Text, IDC_DEV_AUTOPILOT_SEED),
         choices(SW("-autopilot-class", Choice, IDC_DEV_AUTOPILOT_CLASS), {{"", L"Seraphim"},
                                                                           {"2", L"Gladiator"},

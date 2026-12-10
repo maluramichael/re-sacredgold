@@ -65,6 +65,7 @@
 #include "net_play.h"
 #include "platform/window.h"
 #include "portal_view.h"
+#include "record_play.h"
 #include "rules/item_compare.h"
 #include "rules/item_rules.h"
 #include "save_play.h"
@@ -210,6 +211,9 @@ private:
 
     // Ton: alles, was klingt, geht durch soundtrack_ (flow/soundtrack.h); Sprünge meldet handle_requests.
     std::unique_ptr<AudioDevice> dev_;
+    std::unique_ptr<Recorder> rec_;  // -autopilot-record
+    bool rec_due_ = false;           // dieser Logikschritt ist ein Videobild
+    uint64_t video_steps_ = 0;       // Autopilot: Logikschritte außerhalb der Filme (Länge des Videos in 1x)
     std::unique_ptr<SoundBank> bank_;
     std::unique_ptr<flow::SoundOutput> output_;
     flow::Soundtrack soundtrack_;
@@ -358,6 +362,7 @@ void GameShell::open_window() {
         ds.width = 1024;
         ds.height = 768;
         ds.vsync = false;
+        if (!auto_.record.empty()) ds.width = 1920, ds.height = 1080;
     }
     const char* title = "Sacred Gold (re-sacredgold)";
     if (auto_.tiled) {
@@ -457,7 +462,8 @@ void GameShell::open_audio() {
     if (arg_flag("-mute") || (auto_.on && !auto_.sound)) return;
     try {
         bank_ = std::make_unique<SoundBank>(vfs_);
-        dev_ = std::make_unique<AudioDevice>(window_->handle());  // im Hintergrundmodus stumm (core/background.h)
+        // Im Hintergrundmodus stumm (core/background.h); bei der Aufnahme holt sie den Ton selbst ab.
+        dev_ = std::make_unique<AudioDevice>(window_->handle(), Mixer::kDefaultRate, false, rec_ != nullptr);
         output_ = flow::device_output(*dev_, *bank_);
         soundtrack_.set_output(output_.get());
     } catch (const std::exception& e) {
@@ -563,7 +569,7 @@ void GameShell::frame_menu(const UiInput& in) {
         game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
         hud_.draw_cursor(*game_ui_, nullptr, in.mouse_x, in.mouse_y);
         draw_overlay(in);
-        r_->end_frame(shots_.empty() ? nullptr : &capture);
+        r_->end_frame(shots_.empty() && !rec_due_ ? nullptr : &capture);
         save_shots(capture);
     } else {
         fe_->frame(nullptr, r_->width(), r_->height(), in);
@@ -598,7 +604,8 @@ void GameShell::handle_frontend_events() {
                 soundtrack_.set_effects_volume(float(settings_.opt.sfx_volume) / 128.0f);
                 DisplaySettings d = e.settings.display();
                 if (original_) d.width = 1024, d.height = 768;  // die gewählte Auflösung wird nur gespeichert
-                const bool ok = display_->apply(*r_, d);
+                // Die Aufnahme bleibt in 1920x1080, auch wenn der Lauf die Optionen bestätigt.
+                const bool ok = rec_ || display_->apply(*r_, d);
                 const bool saved = !auto_.on && save_settings(ini_, e.settings);
                 log_line("Sitzung: Einstellungen übernommen (%s), %s", ok ? "Anzeige umgestellt" : "Anzeige abgelehnt",
                          saved ? "gespeichert" : "nicht gespeichert");
@@ -762,7 +769,7 @@ void GameShell::frame_startup() {
     if (r_->begin_frame(0xff000000u)) {
         fe_->frame(r_.get(), r_->width(), r_->height(), UiInput());  // keine Eingabe, wie im Original
         draw_overlay(UiInput());
-        r_->end_frame(shots_.empty() ? nullptr : &capture);
+        r_->end_frame(shots_.empty() && !rec_due_ ? nullptr : &capture);
         save_shots(capture);
     }
     // Ereignisse nicht abholen: die Musikanforderung des Frontends (Konstruktor) gehört dem ersten Menübild.
@@ -826,7 +833,7 @@ void GameShell::frame_loading() {
     if (r_->begin_frame(0xff000000u)) {
         fe_->frame(r_.get(), r_->width(), r_->height(), UiInput());  // keine Eingabe: Laden läuft durch
         draw_overlay(UiInput());
-        r_->end_frame(shots_.empty() ? nullptr : &capture);
+        r_->end_frame(shots_.empty() && !rec_due_ ? nullptr : &capture);
         save_shots(capture);
     }
     fe_->take_events();
@@ -1696,7 +1703,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         draw_overlay(in);
         const Clock tp;
-        r_->end_frame(shots_.empty() && !want_picture ? nullptr : &capture);
+        r_->end_frame(shots_.empty() && !want_picture && !rec_due_ ? nullptr : &capture);
         if (want_picture) saves_.picture().take(now_, capture);
         t_present_ += tp.seconds() * 1000.0;
         if (!shots_.empty() && !capture.empty())
@@ -1867,6 +1874,7 @@ void GameShell::save_shots(const Image& capture) {
                  flow::state_name(flow_.state()));
     }
     shots_.clear();
+    if (rec_due_) rec_->frame(capture, dev_ ? &dev_->mixer() : nullptr);
 }
 
 void GameShell::open_autopilot() {
@@ -1892,7 +1900,7 @@ void GameShell::open_autopilot() {
 }
 
 void GameShell::draw_overlay(const UiInput& in) {
-    if (!pilot_ || !auto_.showcase) return;
+    if (!pilot_ || !(auto_.showcase || rec_)) return;
     game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
     r_->set_filter(TextureFilter::Linear);
     pilot_->draw_overlay(*game_ui_, tempo_.speed());
@@ -1935,7 +1943,11 @@ void GameShell::log_fps(double now, double frame_ms) {
 int GameShell::run() {
     auto_ = autopilot_options();
     if (auto_.on) open_autopilot();  // zuerst: sein Log nimmt alles auf
+    if (!auto_.record.empty()) rec_ = std::make_unique<Recorder>(auto_.record, auto_.record_tempo);
     open_window();
+    // Mit dem GDI-Rückfall (Bildschirm aus oder gesperrt) dauert die Aufnahme Stunden (2 Bilder/s in 1920x1080).
+    if (rec_ && std::string(r_->name()) != "Direct3D 9")
+        throw std::runtime_error("Aufnahme braucht Direct3D 9 (Bildschirm an und entsperrt)");
     open_frontend();
     if (pilot_) saves_.set_original_dir(pilot_->no_originals_dir());
     open_audio();
@@ -1958,7 +1970,8 @@ int GameShell::run() {
         int h = 0, m = 0;
         if (std::sscanf(d, "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60) day_start_ = h * 60 + m;
     }
-    if (auto_.on) turbo_ = auto_.showcase ? 1 : 30;  // kopflos nur jedes 30. Bild und wo er hinsieht
+    // Kopflos nur jedes 30. Bild und wo er hinsieht; die Aufnahme dazu jedes Videobild.
+    if (auto_.on) turbo_ = auto_.showcase ? 1 : 30;
     init_menu();
     const bool fixed = auto_.on || turbo_ > 1 || (script_ && !arg_flag("-realtime"));
     tempo_ = flow::ShowcaseTempo(auto_.speed, auto_.sound);
@@ -2094,13 +2107,15 @@ int GameShell::run() {
         // Zeitraffer: Bilder mit Eingaben zeichnen immer, Dialogfenster werten Klicks beim Zeichnen aus.
         const bool input =
             in.mouse_down || in.mouse_released || in.key_enter || in.key_escape || !in.typed.empty() || menu_.is_open();
+        if (auto_.on && !film) ++video_steps_;
+        rec_due_ = rec_ && !film && rec_->step();
         if (auto_.showcase) {
             // Menüs und Ladebilder werten Klicks beim Zeichnen aus und bleiben ganz; ausgelassen wird nur in Spiel
             // und Filmen.
             const bool forced = input || sf_.look || !shots_.empty() || !(st == State::Playing || film);
             draw_ = tempo_.draws(clock.seconds(), film, done_at_ >= 0, forced);
         } else {
-            draw_ = turbo_ <= 1 || st != State::Playing || input || sf_.look || !shots_.empty() ||
+            draw_ = rec_due_ || turbo_ <= 1 || st != State::Playing || input || sf_.look || !shots_.empty() ||
                     turbo_frame_++ % uint32_t(turbo_) == 0;
         }
         // Kopflos ohne Direct3D (Bildschirm aus oder gesperrt) rastert der Software-Rückfall nur die gespeicherten
@@ -2140,6 +2155,8 @@ int GameShell::run() {
             break;
     }
     movie_.reset();
+    if (auto_.on) log_line("Autopilot: %.0f s Video in 1x (ohne Filme)", double(video_steps_) / Recorder::kFps);
+    if (rec_ && !rec_->finish()) log_line("Aufnahme: ffmpeg ohne Ergebnis, siehe %s", auto_.record.c_str());
     leave_game();
     net_->leave(now_);
     if (!pilot_) return 0;

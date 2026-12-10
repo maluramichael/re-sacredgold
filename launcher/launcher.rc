@@ -268,5 +268,9 @@ BEGIN
     COMBOBOX        IDC_DEV_SHOWCASE_SPEED, 288, 126, 48, 120, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
     AUTOCHECKBOX    "Sound (1x only)", IDC_DEV_SHOWCASE_SOUND, 10, 148, 90, 12
     AUTOCHECKBOX    "Keep the window open at the end", IDC_DEV_SHOWCASE_HOLD, 110, 148, 180, 12
+    LTEXT           "Record to MP4", -1, 10, 164, 70, 10
+    EDITTEXT        IDC_DEV_AUTOPILOT_RECORD, 84, 162, 240, 14, ES_AUTOHSCROLL
+    LTEXT           "Speed", -1, 332, 164, 30, 10
+    EDITTEXT        IDC_DEV_RECORD_TEMPO, 366, 162, 44, 14, ES_AUTOHSCROLL
     LTEXT           "Both play the routes of the repository (tests/playthrough) with mouse and keys only and leave sacred.ini and your saves alone.", -1, 6, 178, 408, 20
 END

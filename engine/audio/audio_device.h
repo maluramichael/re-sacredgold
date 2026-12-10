@@ -24,7 +24,8 @@ class AudioDevice {
 public:
     // window: Fenster für SetCooperativeLevel (nullptr: Desktop). Der Puffer spielt mit DSBCAPS_GLOBALFOCUS
     // auch ohne Fokus. silent = true öffnet gar kein Gerät (Tests). Wirft nie wegen fehlender Hardware.
-    explicit AudioDevice(HWND window, uint32_t rate = Mixer::kDefaultRate, bool silent = false);
+    // pumped = true: weder Gerät noch Faden, wer aufruft, holt den Ton selbst aus mixer() (Videoaufnahme).
+    explicit AudioDevice(HWND window, uint32_t rate = Mixer::kDefaultRate, bool silent = false, bool pumped = false);
     ~AudioDevice();
     AudioDevice(const AudioDevice&) = delete;
     AudioDevice& operator=(const AudioDevice&) = delete;

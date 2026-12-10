@@ -84,6 +84,14 @@ Derselbe Lauf sichtbar. Das Fenster liegt genau auf der Kachel, nimmt keinen Fok
 
 Geprüft sind die Tempologik (`autopilot_showcase_speed`) und die Tasten als Fensternachrichten an ein verstecktes Fenster (`autopilot_showcase_window`). Klick, Esc, Tasten und Taskleisteneintrag am sichtbaren Fenster sind nicht geprüft.
 
+## Video aufnehmen (#3886)
+
+```
+pwsh -File tools/autopilot.ps1 -Record <ordner>
+```
+
+Oder `sacred.exe -autopilot-record <datei.mp4>` (Launcher: Reiter Developer, Feld "Record to MP4"). Derselbe Lauf wie kopflos, aber jeder Logikschritt wird gezeichnet (1920x1080, 60 Bilder/s) und per Pipe an ffmpeg gegeben (ab etwa 60 Minuten nur jedes n-te: `-autopilot-record-tempo`, `-Record` rechnet es aus dem Log des letzten vollen Laufs), dazu 735 Zeitpunkte Ton aus dem eigenen Mischer (`app/record_play.cpp`). Nichts kommt vom Bildschirm; oben rechts steht der laufende Schritt (#3893). Das Spiel selbst wird in 1920x1080 gezeichnet (breiterer Ausschnitt, nicht hochskaliert), nur die Menüs und Ladebilder des Originals sind 4:3-Kunst und behalten ihren Rand. Der Rechner darf langsamer oder schneller sein als das Video. Die Filme (Logos, Intro, Kapitel) fehlen: sie laufen in DirectShow an der Aufnahme vorbei. `-Record` schreibt neben das Video eine `.txt` mit Commit, Dauer und dem Ende des Berichts. Braucht ffmpeg im PATH und Direct3D 9, also einen wachen, entsperrten Bildschirm.
+
 ## Stand je Abschnitt
 
 | Abschnitt | Schritt | Inhalt | Stand |

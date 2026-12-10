@@ -48,7 +48,9 @@ struct AutopilotOptions {
     bool tiled = false;
     RECT tile = {};
     std::string routes, out;
-    uint32_t seed = 1;   // Startwert des Zufalls der Sitzung (SessionConfig::seed)
+    std::string record;         // -autopilot-record: Video des Laufs (record_play.h), nicht im Schaufenster
+    double record_tempo = 1.0;  // -autopilot-record-tempo: Logikschritte je Videobild (ab 1.0)
+    uint32_t seed = 1;          // Startwert des Zufalls der Sitzung (SessionConfig::seed)
     int hero_class = 1;  // Klasse des Helden (Nummern wie -class), bestimmt Heldenwahl und Routen (flow::load_routes)
 };
 // Liest die Kommandozeile; wirft std::runtime_error bei einem falschen Wert.

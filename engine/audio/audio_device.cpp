@@ -34,8 +34,12 @@ void check_hr(HRESULT hr, const char* what) {
 
 }  // namespace
 
-AudioDevice::AudioDevice(HWND window, uint32_t rate, bool silent) : mixer_(rate) {
+AudioDevice::AudioDevice(HWND window, uint32_t rate, bool silent, bool pumped) : mixer_(rate) {
     QueryPerformanceFrequency(&qpc_freq_);
+    if (pumped) {
+        log_line("Ton: ohne Gerät, im Takt der Aufnahme");
+        return;
+    }
     if (silent || background_mode()) {
         log_line(silent ? "Ton: ohne Gerät (still)" : "Ton: ohne Gerät (Hintergrundmodus, core/background.h)");
     } else {

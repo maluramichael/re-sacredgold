@@ -150,6 +150,7 @@ The shared chest is another extra, never active in original mode: one chest of 2
 
 ```
 pwsh -File tools/autopilot.ps1 -Build
+pwsh -File tools/autopilot.ps1 -Record .local/video   # the run as a 1920x1080 MP4 with sound (needs ffmpeg)
 sacred.exe -showcase [-showcase-window x,y,w,h] [-showcase-speed 1..128|max] [-showcase-sound] [-showcase-hold]
 ```
 

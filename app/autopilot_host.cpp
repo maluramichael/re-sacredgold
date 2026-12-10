@@ -37,12 +37,27 @@ void remove_files(const std::string& dir, const char* pattern) {
     FindClose(h);
 }
 
+RECT showcase_tile() {
+    flow::Tile t{40, 40, 1040, 807};  // ohne -showcase-window: ein Fenster um 1024x768
+    const char* text = arg_value("-showcase-window");
+    if (text && !flow::parse_tile(text, t))
+        throw std::runtime_error(std::string("-showcase-window braucht x,y,b,h: ") + text);
+    return RECT{t.x, t.y, t.x + t.w, t.y + t.h};
+}
+
+void read_record_options(AutopilotOptions& o) {
+    const char* record = arg_value("-autopilot-record");
+    if (record && !o.showcase) o.record = record;
+    if (const char* t = arg_value("-autopilot-record-tempo")) o.record_tempo = (std::max)(1.0, std::atof(t));
+}
+
 }  // namespace
 
 AutopilotOptions autopilot_options() {
     AutopilotOptions o;
     o.showcase = arg_flag("-showcase");
-    o.on = o.showcase || arg_flag("-autopilot");
+    read_record_options(o);
+    o.on = o.showcase || !o.record.empty() || arg_flag("-autopilot");
     if (!o.on) return o;
     // Abkürzungen am Anfang des Wegs (Sprung, Stand laden, Held ohne Menü) und fremde Eingaben verträgt der Lauf nicht.
     if (arg_value("-tp") || arg_value("-load") || arg_value("-class") || arg_value("-script") || arg_value("-join") ||
@@ -57,15 +72,8 @@ AutopilotOptions autopilot_options() {
         if (!flow::parse_showcase_speed(s, o.speed))
             throw std::runtime_error(std::string("-showcase-speed braucht 1 bis 128 oder max: ") + s);
     // Ton nur in Echtzeit: schneller liefe er davon (re-playbook Handbuch Abschnitt 31).
-    o.sound = o.showcase && arg_flag("-showcase-sound") && o.speed == 1;
-    if (o.showcase) {
-        flow::Tile t{40, 40, 1040, 807};  // ohne -showcase-window: ein Fenster um 1024x768
-        const char* text = arg_value("-showcase-window");
-        if (text && !flow::parse_tile(text, t))
-            throw std::runtime_error(std::string("-showcase-window braucht x,y,b,h: ") + text);
-        o.tile = RECT{t.x, t.y, t.x + t.w, t.y + t.h};
-        o.tiled = true;
-    }
+    o.sound = !o.record.empty() || (o.showcase && arg_flag("-showcase-sound") && o.speed == 1);
+    if (o.showcase) o.tile = showcase_tile(), o.tiled = true;
     const std::string exe = exe_directory();
     if (const char* r = arg_value("-routes")) {
         o.routes = r;
@@ -118,17 +126,27 @@ std::string AutopilotHost::no_originals_dir() const {
 }
 
 void AutopilotHost::draw_overlay(Ui& ui, int speed) const {
-    if (!opt_.showcase) return;
+    // Schaufenster: oben in der Mitte mit Tempo. Aufnahme: oben rechts, links neben dem Bildnis des Helden.
+    const bool record = !opt_.record.empty();
+    if (!opt_.showcase && !record) return;
     TextStyle st = style_font3();
     st.outline = 0xff000000u;
     std::string caption = pilot_->overlay();
-    if (pilot_->result() == flow::AutopilotResult::Running) caption += ", Tempo " + flow::showcase_speed_caption(speed);
+    if (record && opt_.record_tempo > 1.0) {
+        char tempo[16];
+        std::snprintf(tempo, sizeof(tempo), ", %.1fx", opt_.record_tempo);
+        caption += tempo;
+    }
+    if (!record && pilot_->result() == flow::AutopilotResult::Running)
+        caption += ", Tempo " + flow::showcase_speed_caption(speed);
     std::istringstream lines(caption);
     float y = 6.0f;
     for (std::string text; std::getline(lines, text); y += 30.0f) {
         const float w = ui.text_width(text, st) + 20.0f;
-        ui.fill(RectF{512.0f - w * 0.5f, y, w, 30.0f}, 0xc0000000u);
-        ui.text(text, st, 512.0f, y + 22.0f, TextAlign::Center);
+        const float left = record ? 904.0f - w : 512.0f - w * 0.5f;
+        const Anchor anchor = record ? Anchor::TopRight : Anchor::Center;
+        ui.fill(RectF{left, y, w, 30.0f}, 0xc0000000u, anchor);
+        ui.text(text, st, left + w * 0.5f, y + 22.0f, TextAlign::Center, 1.0f, anchor);
     }
 }
 
