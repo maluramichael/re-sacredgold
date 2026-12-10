@@ -22,7 +22,7 @@ Eine Zeile je Datei. Suchen mit `git grep "Begriff" docs`.
 - [module-combat.md](module-combat.md): Kampf, Waffen, Tod, Erfahrung
   - [combat/kampfkuenste.md](combat/kampfkuenste.md): Kampfkünste im Spiel
   - [combat/messung-original.md](combat/messung-original.md): Messungen gegen das laufende Original
-- [module-events.md](module-events.md): Ereignisbus und Erfolge
+- [module-events.md](module-events.md): Ereignisbus und Erfolge, Sitzungsstatistik, Beute-Protokoll, Schadensanzeige
 - [module-flow.md](module-flow.md): vom Menü ins Spiel, Skript-Host, Kreaturen und Objekte
 - [module-game.md](module-game.md): Welt, Held, Laufen, Wegsuche, Darstellung
   - [game/licht-wetter-partikel.md](game/licht-wetter-partikel.md): Tag und Nacht, Licht, Wetter, Partikel, Wirkungen
