@@ -150,7 +150,7 @@ private:
     AutosavePlay autosave_;  // Auto-Save der Engine (autosave_play.h), nie im Original-Modus
     void autosave_frame(double dt, const flow::FoeSurvey& foes);
     AchievementPlay achievements_;  // Erfolge (achievement_play.h), nie im Original-Modus
-    void achievements_frame();
+    void achievements_frame(double dt);
     void start_events();
     void begin_load(int slot);
     bool load_from_game_ = false;  // der laufende Ladevorgang eines Spielstands kam aus dem Spiel, nicht aus dem Menü
@@ -902,8 +902,9 @@ void GameShell::teleport(const game::CellPos& c) {
     log_line("tp %d,%d Ebene %d", c.x, c.y, session_->game().hero().floor);
 }
 
-// Auto-Save (autosave_play.h): die Einstellung gilt nie im Original-Modus, unter dem Autopiloten, im Hintergrund (außer mit -autosave-minutes) und
-// als Gast im Mehrspieler; -autosave-minutes M schaltet ihn für diesen Lauf an (kürzer als in der Einstellung erlaubt).
+// Auto-Save (autosave_play.h): die Einstellung gilt nie im Original-Modus, unter dem Autopiloten, im Hintergrund (außer
+// mit -autosave-minutes) und als Gast im Mehrspieler; -autosave-minutes M schaltet ihn für diesen Lauf an (kürzer als
+// in der Einstellung erlaubt).
 void GameShell::autosave_frame(double dt, const flow::FoeSurvey& foes) {
     flow::AutosaveContext where;
     where.original_mode = original_;
@@ -926,12 +927,13 @@ void GameShell::autosave_frame(double dt, const flow::FoeSurvey& foes) {
 
 // Erfolge (achievement_play.h): die Einstellung gilt nie im Original-Modus (der Autopilot erzwingt ihn) und nicht in
 // einer Mehrspielersitzung; das Konto schreibt es nicht im Hintergrund und nicht unter einem Testskript.
-void GameShell::achievements_frame() {
+void GameShell::achievements_frame(double dt) {
     AchievementContext where;
     where.original_mode = original_;
     where.multiplayer = net_->in_session();
     where.persist = !background_mode() && !script_ && !pilot_;
     where.german = menu_.language() == MenuLanguage::German;
+    where.dt = dt;
     achievements_.update(*session_, settings_, where);
 }
 
@@ -1501,7 +1503,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                     a.key.empty() ? s.data().texts.text_by_number(uint32_t(a.number)) : interact_->display_text(a.key),
                     &s, interact_.get());
         autosave_frame(dt, foes);
-        achievements_frame();
+        achievements_frame(dt);
         // Partikel der Skripte (Befehl 99) und das Wetter des Sektors, den die Kamera zeigt (#3713).
         for (const uint32_t id : scene::emit_script_particles(particles_, s, s.host().take_particles()))
             if (bank_) soundtrack_.sound(id, 1.0f);

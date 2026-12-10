@@ -18,6 +18,9 @@ struct AchievementRow {
     int64_t value = 0, target = 1;
     bool unlocked = false;  // beim aktuellen Helden erreicht
     bool account = false;   // auf dem Konto irgendwann erreicht (zählt beim aktuellen Helden noch nicht)
+    // Mit right eine schlichte Zeile ohne Fortschritt (Sitzungsstatistik): right steht rechts, color färbt den Namen.
+    std::string right;
+    uint32_t color = 0;
 };
 
 class AchievementPage {

@@ -12,6 +12,7 @@ namespace sacred {
 
 void AchievementPlay::attach(game::GameSession& s, const Vfs& vfs, const std::string& ini_path) {
     toasts_.clear();
+    stats_.attach(s);
     account_path_ = game::account_path(ini_path);
     game::load_account(account_path_, &account_);
     s.achievements().set_definitions(game::load_achievement_defs(vfs));
@@ -20,12 +21,15 @@ void AchievementPlay::attach(game::GameSession& s, const Vfs& vfs, const std::st
 
 void AchievementPlay::reset() {
     toasts_.clear();
+    meter_ = false;
 }
 
 void AchievementPlay::update(game::GameSession& s, const UiSettings& settings, const AchievementContext& where) {
     where_ = where;
     const bool on = game::achievements_active(settings.achievements, where.original_mode) && !where.multiplayer;
     s.achievements().set_active(on);
+    stats_.update(s, where.dt);
+    meter_ = settings.damage_meter && !where.original_mode;
 }
 
 // Ein Erfolg ist erreicht: Toast, und ins Konto, wenn es hier schreiben darf.
@@ -47,6 +51,7 @@ void AchievementPlay::unlocked(const game::GameSession& s, const game::Achieveme
 }
 
 void AchievementPlay::feed(InternalMenu& menu, const game::GameSession& s) const {
+    stats_.feed(menu, s, where_.german);
     if (!menu.achievements_open()) return;
     const game::Achievements& ach = s.achievements();
     std::vector<AchievementRow> rows;

@@ -33,12 +33,13 @@ BEGIN
     AUTOCHECKBOX    "Original mode (1024x768, as in the original)", IDC_ORIGINAL, 12, 34, 192, 12
 
     GROUPBOX        "Gameplay", -1, 4, 58, 206, 80
-    AUTOCHECKBOX    "Quest save points (original Autosave)", IDC_AUTOSAVE, 12, 66, 192, 11
-    AUTOCHECKBOX    "Record explored map", IDC_EXPLORE_MAP, 12, 77, 192, 11
-    AUTOCHECKBOX    "Show violence (saved, not applied)", IDC_VIOLENCE, 12, 88, 192, 11
-    AUTOCHECKBOX    "Also save in original format (save\\original)", IDC_EXPORT_ORIGINAL_SAVES, 12, 99, 192, 11
-    AUTOCHECKBOX    "Achievements (extra, off in original mode)", IDC_ACHIEVEMENTS, 12, 110, 192, 11
-    AUTOCHECKBOX    "Shared chest (extra, F10 menu)", IDC_SHARED_CHEST, 12, 121, 192, 11
+    AUTOCHECKBOX    "Quest save points (original Autosave)", IDC_AUTOSAVE, 12, 66, 192, 10
+    AUTOCHECKBOX    "Record explored map", IDC_EXPLORE_MAP, 12, 76, 192, 10
+    AUTOCHECKBOX    "Show violence (saved, not applied)", IDC_VIOLENCE, 12, 86, 192, 10
+    AUTOCHECKBOX    "Also save in original format (save\\original)", IDC_EXPORT_ORIGINAL_SAVES, 12, 96, 192, 10
+    AUTOCHECKBOX    "Achievements (extra, off in original mode)", IDC_ACHIEVEMENTS, 12, 106, 192, 10
+    AUTOCHECKBOX    "Shared chest (extra, F10 menu)", IDC_SHARED_CHEST, 12, 116, 192, 10
+    AUTOCHECKBOX    "Damage meter (extra, off in original mode)", IDC_DAMAGE_METER, 12, 126, 192, 10
 
     GROUPBOX        "Sound", -1, 216, 4, 200, 134
     AUTOCHECKBOX    "Sound", IDC_SOUND, 224, 18, 80, 12

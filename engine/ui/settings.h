@@ -55,6 +55,7 @@
 //                                     nie im Original-Modus. Stand je Held im Spielstand, kontoweit in
 //                                     achievements.json neben dieser Datei; Definitionen aus achievements.ini
 //                                     (Spielordner und Mods)
+//   damage_meter = 0|1                Schadensanzeige oben im Bild (Vorgabe 0).
 //   shared_chest = 1|0                gemeinsame Truhe aller Helden (Datei shared_chest.rsc neben der sacred.ini, im
 //                                     internen Menü Reiter Spiel "Gemeinsame Truhe öffnen"; Vorgabe 1); im
 //                                     Original-Modus, unter dem Autopiloten und als Gast im Mehrspieler ohne Wirkung
@@ -141,6 +142,8 @@ struct UiSettings {
     bool achievements = true;
     // Gemeinsame Truhe (game/shared_chest.h, Karte 3349); gilt nie im Original-Modus (game::shared_chest_active)
     bool shared_chest = true;
+    // Schadensanzeige (app/stats_play.h, Karte 3345); gilt nie im Original-Modus
+    bool damage_meter = false;
 
     DisplaySettings display() const {
         DisplaySettings d;
@@ -160,7 +163,7 @@ struct UiSettings {
                autosave_minutes == o.autosave_minutes && autosave_slots == o.autosave_slots &&
                autosave_wait_combat == o.autosave_wait_combat && compare_tooltip == o.compare_tooltip &&
                loot == o.loot && loot_key == o.loot_key && achievements == o.achievements &&
-               shared_chest == o.shared_chest && opt == o.opt;
+               shared_chest == o.shared_chest && damage_meter == o.damage_meter && opt == o.opt;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };

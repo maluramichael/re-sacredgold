@@ -86,6 +86,8 @@ void add_game_entries(std::vector<Entry>& v) {
     v.push_back(ini_choice("loot_min_quality", "game", kLootQualityNames, 1));
     v.push_back(ini_toggle("achievements", "game", 1));
     v.push_back(Entry{"achievements_list", "game", Kind::Action});
+    v.push_back(Entry{"stats_list", "game", Kind::Action});
+    v.push_back(ini_toggle("damage_meter", "game", 0));
     v.push_back(ini_toggle("shared_chest", "game", 1));
     v.push_back(Entry{"shared_chest_open", "game", Kind::Action});
 }
@@ -171,6 +173,9 @@ constexpr Text kLabels[] = {
     {"loot_min_quality", "Loot below this quality is unwanted", "Beute unter dieser Qualität ist ungewollt"},
     {"achievements", "Achievements (engine)", "Erfolge (Engine)"},
     {"achievements_list", "Show achievements", "Erfolge anzeigen"},
+    {"stats_list", "Show session statistics", "Sitzungsstatistik anzeigen"},
+    {"stats_title", "Session and loot", "Sitzung und Beute"},
+    {"damage_meter", "Damage meter (engine)", "Schadensanzeige (Engine)"},
     {"achievements_title", "Achievements", "Erfolge"},
     {"achievements_close", "Close", "Schließen"},
     {"shared_chest", "Shared chest for all heroes", "Gemeinsame Truhe aller Helden"},
@@ -233,6 +238,10 @@ constexpr Text kHints[] = {
      "Weitere Regeln in der sacred.ini (loot_hide_types, loot_min_value). Gold und Einzigartiges bleiben."},
     {"achievements", "Extra of the engine, never in original mode. Counts per hero, also in achievements.json.",
      "Extra der Engine, nie im Original-Modus. Zählt je Held, auch in achievements.json."},
+    {"stats_list", "Kills, gold, damage and the loot log of this game. Esc or Enter goes back.",
+     "Gegner, Gold, Schaden und Beute-Protokoll dieser Partie. Esc oder Enter geht zurück."},
+    {"damage_meter", "Damage per second over 5 s at the top, never in original mode.",
+     "Schaden je Sekunde über 5 s oben im Bild, nie im Original-Modus."},
     {"achievements_list", "Read-only list with progress. Esc or Enter goes back.",
      "Nur lesende Liste mit Fortschritt. Esc oder Enter geht zurück."},
     {"shared_chest",
@@ -522,7 +531,8 @@ void InternalMenu::act(const char* id) {
             commands_.push_back(c);
             return;
         }
-    if (s == "achievements_list") {
+    if (s == "achievements_list" || s == "stats_list") {
+        page_stats_ = s == "stats_list";
         page_.open();
         return;
     }
@@ -746,6 +756,11 @@ void InternalMenu::frame_page(Ui& ui, const UiInput& in, const MenuKeys& keys) {
 
 void InternalMenu::set_achievements(std::vector<AchievementRow> rows, std::string note) {
     page_.set_rows(std::move(rows), label_of(language_, "achievements_title"), std::move(note),
+                   label_of(language_, "achievements_close"));
+}
+
+void InternalMenu::set_stats(std::vector<AchievementRow> rows, std::string note) {
+    page_.set_rows(std::move(rows), label_of(language_, "stats_title"), std::move(note),
                    label_of(language_, "achievements_close"));
 }
 

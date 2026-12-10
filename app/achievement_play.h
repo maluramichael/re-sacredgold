@@ -4,7 +4,8 @@
 // stehen nur die Bedingungen eines Bildes und das Schreiben des Kontos.
 //
 // Gilt nie im Original-Modus (damit nie im Autopiloten, der ihn erzwingt) und nie als Gast oder Host einer
-// Mehrspielersitzung. Das Konto (achievements.json neben der Ini) schreibt es nicht im Hintergrundmodus, unter einem
+// Mehrspielersitzung. Am selben Ereignisbus hängt die Sitzungsstatistik (stats_play.h), sie läuft über dieses Objekt
+// mit. Das Konto (achievements.json neben der Ini) schreibt es nicht im Hintergrundmodus, unter einem
 // Testskript und nicht aus einer Partie, in der ein Cheat gewirkt hat (GameSession::cheated): deren Zähler stehen im
 // Stand des Helden, aber nicht im Gedächtnis des Rechners.
 #include <string>
@@ -13,6 +14,7 @@
 #include "game/achievement_account.h"
 #include "game/achievement_defs.h"
 #include "hud/achievement_toast.h"
+#include "stats_play.h"
 #include "ui/internal_menu.h"
 #include "ui/settings.h"
 
@@ -30,6 +32,7 @@ struct AchievementContext {
     bool multiplayer = false;
     bool persist = true;  // Konto schreiben erlaubt (nicht im Hintergrund, nicht unter einem Testskript)
     bool german = false;
+    double dt = 0;  // Sekunden dieses Bildes (Sitzungsstatistik)
 };
 
 class AchievementPlay {
@@ -40,12 +43,16 @@ public:
     void reset();
     // Je Bild im Spiel, vor dem Zeichnen: stellt den Zähler nach Einstellung und Ort.
     void update(game::GameSession& s, const UiSettings& settings, const AchievementContext& where);
-    // Toast zeichnen (über der Oberfläche).
-    void draw(Ui& ui, double dt) { toasts_.frame(ui, dt); }
+    // Toast und Schadensanzeige zeichnen (über der Oberfläche).
+    void draw(Ui& ui, double dt) {
+        if (meter_) stats_.draw(ui, where_.german);
+        toasts_.frame(ui, dt);
+    }
     // Liste im Menü, solange sie offen ist.
     void feed(InternalMenu& menu, const game::GameSession& s) const;
     const hud::AchievementToasts& toasts() const { return toasts_; }
     const game::AchievementAccount& account() const { return account_; }
+    const game::SessionStats& stats() const { return stats_.stats(); }
 
 private:
     void unlocked(const game::GameSession& s, const game::AchievementDef& def);
@@ -53,6 +60,8 @@ private:
     game::AchievementAccount account_;
     std::string account_path_;
     AchievementContext where_;
+    StatsPlay stats_;
+    bool meter_ = false;
 };
 
 }  // namespace sacred

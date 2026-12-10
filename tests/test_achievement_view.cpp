@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "check.h"
+#include "game/session_stats.h"
 #include "gfx/viewport.h"
 #include "hud/achievement_toast.h"
 #include "ui/internal_menu.h"
@@ -128,7 +129,7 @@ SACRED_TEST(achievements_menu_page_keys) {
 
 SACRED_TEST(achievements_page_scroll) {
     AchievementPage p;
-    std::vector<AchievementRow> rows(30);
+    const std::vector<AchievementRow> rows(30);
     p.open();
     p.set_rows(rows, "t", "n", "c");
     p.scroll(-5);
@@ -165,7 +166,7 @@ SACRED_TEST(achievements_menu_toggle_and_labels) {
               !InternalMenu::hint_of(MenuLanguage::German, "achievements").empty(),
           "Beschriftungen und Hinweis in beiden Sprachen");
     Rig r;
-    UiSettings s;
+    const UiSettings s;
     check(s.achievements, "Vorgabe an");
     r.menu.load(s);
     r.menu.open();
@@ -181,9 +182,50 @@ SACRED_TEST(achievements_setting_file) {
     s = parse_settings("achievements = 0\n", s);
     check(!s.achievements && format_settings(s).find("achievements = 0\n") != std::string::npos,
           "0 gelesen und wieder geschrieben");
-    check(parse_settings("achievements = 7\n", s).achievements == false && parse_settings("achievements = x\n", s) == s,
+    check(!parse_settings("achievements = 7\n", s).achievements && parse_settings("achievements = x\n", s) == s,
           "ungültige Werte lassen den Wert");
     UiSettings other = s;
     other.achievements = true;
     check(!(other == s), "zählt beim Vergleich");
+}
+
+// Sitzungsstatistik (Karte #3345): Zähler am Ereignisbus, Schaden je Sekunde, Liste im Menü.
+SACRED_TEST(session_stats_counts_and_dps) {
+    events::Bus bus;
+    game::SessionStats s;
+    s.attach(bus);
+    s.frame(1.0, 500, 40);  // Summen eines geladenen Stands zählen nicht
+    events::Kill k;
+    k.by_hero = true;
+    k.boss = true;
+    bus.emit(k);
+    bus.emit(events::Kill{});  // fremder Kill
+    bus.emit(events::GoldChanged{10, 25});
+    bus.emit(events::GoldChanged{25, 5});
+    for (int i = 0; i < 60; ++i) bus.emit(events::ItemFound{uint32_t(i), 5, 1});
+    s.frame(1.0, 550, 40);
+    const game::SessionCounts& n = s.counts();
+    check(n.kills == 1 && n.bosses == 1 && n.gold_gained == 15 && n.gold_spent == 20, "Kills und Gold");
+    check(n.dealt == 50 && n.taken == 0 && s.dps() == 10.0, "50 Schaden über 5 s");
+    check(n.items == 60 && s.loot().size() == game::SessionStats::kLoot && s.loot().front().type == 59,
+          "Beute-Protokoll begrenzt, neueste zuerst");
+    s.frame(5.0, 550, 40);
+    check(s.dps() == 0.0 && n.dealt == 50, "nach dem Fenster wieder null");
+    s.attach(bus);
+    check(s.counts().kills == 0 && s.loot().empty(), "neue Sitzung beginnt bei null");
+}
+
+SACRED_TEST(session_stats_menu_page) {
+    Rig r;
+    r.menu.open();
+    r.trigger("stats_list");
+    check(r.menu.stats_open() && !r.menu.achievements_open(), "die Zeile öffnet die Statistik");
+    AchievementRow row;
+    row.title = "Kills";
+    row.right = "3";
+    r.menu.set_stats({row}, "note");
+    r.frame();
+    check(r.menu.back() && !r.menu.stats_open() && r.menu.is_open(), "Esc schließt sie");
+    r.trigger("achievements_list");
+    check(r.menu.achievements_open() && !r.menu.stats_open(), "danach wieder die Erfolge");
 }

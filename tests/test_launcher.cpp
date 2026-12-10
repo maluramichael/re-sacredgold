@@ -509,6 +509,7 @@ SACRED_TEST(launcher_window_roundtrip) {
     other.loot.min_quality = rules::LootTier::Rare;  // Vorgabe normal
     other.achievements = false;                      // Vorgabe 1
     other.shared_chest = false;                      // Vorgabe 1
+    other.damage_meter = true;                       // Vorgabe 0
     other.opt.detail_level = 0;
     other.opt.map_alpha = 5;
     other.opt.sfx_volume = 7;

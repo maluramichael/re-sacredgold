@@ -1,6 +1,6 @@
 # Ereignisbus und Erfolge (Karte #3344)
 
-Eigene Ergänzung der Engine, im Original gibt es nichts Vergleichbares. Ein kleiner Ereignisbus meldet, was im Spiel geschieht; die Erfolge sind der erste Abonnent. Derselbe Bus soll später Sitzungsstatistik, Beute-Protokoll und Schadensanzeige tragen (Karte #3345, nicht Teil dieser Arbeit).
+Eigene Ergänzung der Engine, im Original gibt es nichts Vergleichbares. Ein kleiner Ereignisbus meldet, was im Spiel geschieht; die Erfolge sind der erste Abonnent. Am selben Bus hängen Sitzungsstatistik, Beute-Protokoll und Schadensanzeige (Karte #3345, Abschnitt "Sitzungsstatistik").
 
 Die Erfolge sind ein modernes Extra: sie gelten nie im Original-Modus, und dort bleibt alles wie im Original (Einstellung `original_mode`, `-original`, der Autopilot erzwingt ihn). Alles hier ist Entwurf der Engine, nichts davon ist an der Exe gelesen; wo Zahlen aus dem Spiel stehen, ist der Beleg genannt.
 
@@ -103,6 +103,12 @@ Zeichen ab 0x80 stehen als `\u00XX` (Namen der Helden sind ANSI, vermutet Latin-
 - `tests/test_achievements.cpp`: Ziel löst genau einmal aus, alle Zähler, aus zählt nichts und gilt nie im Original-Modus, Roundtrip des Stands, älterer Stand und kaputter Abschnitt, unbekannte Kennungen bleiben, eingebauter Satz (Kennungen, Zähler, Texte beider Sprachen), Syntax der Zähler, Definitionsdatei mit kaputten Zeilen, Zusammenführen, Konto (Roundtrip, Zeichen, Nachsicht, Datei atomar).
 - `tests/test_achievements_session.cpp` (mit Spieldaten): die Sender in einer echten Sitzung (Stufe, Gold, Quest, Gegenstand, Tod von Kreatur und Held), Stand speichern und laden, ohne Zähler kein Abschnitt.
 - `tests/test_achievement_view.cpp`: Toast (Zeit, Reihenfolge, Grenze), Seite der Liste im Menü (öffnen, Esc, Enter, Blättern, Schließen), Einstellung und Beschriftungen.
+
+## Sitzungsstatistik (`engine/game/session_stats.*`, `app/stats_play.*`)
+
+Zählt je Partie (neues Spiel oder Laden beginnt bei null, nichts wird gespeichert): Spielzeit, besiegte Gegner (davon Bosse und Champions), Tode, erledigte Aufgaben, erhaltenes und ausgegebenes Gold, aufgehobene Gegenstände. Das Beute-Protokoll hält die letzten 50 Funde, neueste zuerst, in der Farbe der Qualität. Ausgeteilter und erhaltener Schaden kommen nicht über den Bus, sondern je Bild aus den Summen des Kampfs (`CombatStats::damage_dealt`, `damage_taken`).
+
+Anzeige: internes Menü, Reiter Spiel, "Sitzungsstatistik anzeigen" (dieselbe Seite wie die Erfolgsliste). Die Schadensanzeige (Schaden je Sekunde über 5 s, Summen) steht oben links, Einstellung `damage_meter` (Vorgabe 0, Menü oder Launcher), nie im Original-Modus. Geprüft: `session_stats_counts_and_dps`, `session_stats_menu_page`.
 
 ## Offen
 

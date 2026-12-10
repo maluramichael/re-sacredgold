@@ -89,8 +89,11 @@ public:
     // Liste der Erfolge (ui/achievement_page.h): die Zeile "Erfolge anzeigen" im Reiter Spiel öffnet sie, solange sie
     // offen ist (achievements_open), reicht die Anwendung in jedem Bild die Zeilen herein (set_achievements). Esc
     // (back) und Enter schließen sie, das Menü bleibt offen.
-    bool achievements_open() const { return page_.is_open(); }
+    bool achievements_open() const { return page_.is_open() && !page_stats_; }
     void set_achievements(std::vector<AchievementRow> rows, std::string note);
+    // Dieselbe Seite für die Sitzungsstatistik (Zeile "Sitzungsstatistik anzeigen", Karte #3345).
+    bool stats_open() const { return page_.is_open() && page_stats_; }
+    void set_stats(std::vector<AchievementRow> rows, std::string note);
     // Zeile unter dem Menü (Antwort auf den letzten Befehl).
     void set_status(std::string text) { status_ = std::move(text); }
     const std::string& status() const { return status_; }
@@ -152,6 +155,7 @@ private:
 
     re::menu::Menu menu_;
     AchievementPage page_;
+    bool page_stats_ = false;  // page_ zeigt die Statistik statt der Erfolge
     MenuLanguage language_ = MenuLanguage::English;
     UiSettings base_;
     IniMap kv_;  // aktueller Stand als Zeilen der Datei

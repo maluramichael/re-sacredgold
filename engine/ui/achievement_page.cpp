@@ -29,6 +29,16 @@ std::string progress_text(const AchievementRow& r) {
 void draw_row(Ui& ui, const AchievementRow& r, float y) {
     const float x = kX + kPad;
     const float w = kW - 2 * kPad;
+    if (!r.right.empty()) {
+        TextStyle plain = style_of(style_font1());
+        plain.color = r.color ? r.color : kText;
+        ui.text(r.title, plain, x, y + 18);
+        TextStyle sub = style_of(style_font7());
+        sub.color = kDim;
+        ui.text(r.text, sub, x, y + 34);
+        ui.text(r.right, sub, x + w, y + 16, TextAlign::Right);
+        return;
+    }
     const uint32_t mark = r.unlocked ? kDone : (r.account ? 0xFF907040u : 0x60808080u);
     ui.fill(RectF{x, y + 6, 10, 10}, mark);
     TextStyle name = style_of(style_font1());
