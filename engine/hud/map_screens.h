@@ -47,6 +47,9 @@ public:
     // Übersichtskarte, über der Oberfläche und unter dem Questbuch.
     void draw_overview(Ui& ui, game::GameSession& s, const interact::Interaction* in, double day_minutes, int map_alpha,
                        bool fog_opaque);
+    // Minikarte (Einstellung minimap), nicht neben der Übersichtskarte und der Weltkarte.
+    void draw_minimap(Ui& ui, game::GameSession& s, const interact::Interaction* in, double day_minutes,
+                      bool fog_opaque);
     // Weltkarte über allem Übrigen.
     void draw_world(Ui& ui, game::GameSession& s, const interact::Interaction* in, double day_minutes);
     // Reise-Karte der Teleportersteine (#3748, Einstellung waypoint_map): öffnet die Weltkarte mit den Steinen der

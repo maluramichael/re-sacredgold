@@ -58,6 +58,7 @@
 //   key_<aktion>, key2_<aktion>       Tastenbelegung (ui/key_binds.h), Namen wie ui/key_names.h oder none.
 //   quick_cast = 0|1                  Taste eines Kunstplatzes wirkt die Kunst sofort auf den Zeiger (Vorgabe 0).
 //   damage_meter = 0|1                Schadensanzeige oben im Bild (Vorgabe 0).
+//   minimap = 0|1                     kleine Karte oben rechts (Vorgabe 0, nie im Original-Modus).
 //   shared_chest = 1|0                gemeinsame Truhe aller Helden (Datei shared_chest.rsc neben der sacred.ini, im
 //                                     internen Menü Reiter Spiel "Gemeinsame Truhe öffnen"; Vorgabe 1); im
 //                                     Original-Modus, unter dem Autopiloten und als Gast im Mehrspieler ohne Wirkung
@@ -150,6 +151,7 @@ struct UiSettings {
     bool quick_cast = false;
     // Schadensanzeige (app/stats_play.h, Karte 3345); gilt nie im Original-Modus
     bool damage_meter = false;
+    bool minimap = false;  // Minikarte (hud/overview_map.h, Karte 3350); gilt nie im Original-Modus
 
     DisplaySettings display() const {
         DisplaySettings d;
@@ -169,8 +171,8 @@ struct UiSettings {
                autosave_minutes == o.autosave_minutes && autosave_slots == o.autosave_slots &&
                autosave_wait_combat == o.autosave_wait_combat && compare_tooltip == o.compare_tooltip &&
                loot == o.loot && loot_key == o.loot_key && achievements == o.achievements &&
-               shared_chest == o.shared_chest && damage_meter == o.damage_meter && keys == o.keys &&
-               quick_cast == o.quick_cast && opt == o.opt;
+               shared_chest == o.shared_chest && damage_meter == o.damage_meter && minimap == o.minimap &&
+               keys == o.keys && quick_cast == o.quick_cast && opt == o.opt;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };

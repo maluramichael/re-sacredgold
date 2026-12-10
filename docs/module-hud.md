@@ -133,6 +133,10 @@ Jeder Gegenstand wird aus seinem Modell gerendert (`Items.pak +0x37` in `models.
 - Linksklick auf Ware: Rückfrage (Texte 1000, 1055, 1004, Knöpfe 1034 und 1035) oder Hinweis zu Gold (1002) bzw. Platz (1190); Rechtsklick kauft sofort. Gegenstand am Zeiger auf die Seite: Rückfrage zum Verkauf (1001), Nein lässt ihn am Zeiger. Umschalt und Linksklick im Rucksack verkauft sofort. Solange gefragt wird, nimmt nichts anderes Eingaben an; Esc antwortet Nein (eigene Festlegung).
 - Töne: 7109 beim Zeigen, 7100 bei Kauf und Verkauf (Nummern nicht an der Exe nachgeprüft, vermutet). Ebenso nicht nachgeprüft: Umschalt-Klick im Rucksack.
 
+## Minikarte (Engine, Karte 3350)
+
+Kein Teil des Originals: Einstellung `minimap` (Vorgabe 0, internes Menü Reiter Spiel, Launcher), nie im Original-Modus. `draw_minimap` (`engine/hud/overview_map.cpp`) zeichnet mit der Lupe der Übersichtskarte (`draw_lens`, halber Maßstab) ein Fenster 208 x 156 bei (800, 112) oben rechts unter dem Porträt: Boden aus `MINIMAP<x><y>`, Kriegsnebel, Kreaturen, Questzeichen ohne Titel, Held in der Mitte. Verdeckt, solange Übersichts- oder Weltkarte, Inventar oder Questbuch offen sind. Klicks gehen durch auf die Welt. Zoomstufen und andere Lagen gibt es nicht.
+
 ## Tests (`tests/test_hud.cpp`)
 
 | Fall | Prüft |

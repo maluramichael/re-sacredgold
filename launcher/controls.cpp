@@ -141,6 +141,7 @@ const std::vector<IniControl>& ini_controls() {
         INI("achievements", Check, IDC_ACHIEVEMENTS),
         INI("shared_chest", Check, IDC_SHARED_CHEST),
         INI("damage_meter", Check, IDC_DAMAGE_METER),
+        INI("minimap", Check, IDC_MINIMAP),
         // Taste des internen Menüs im Spiel
         choices(INI("menu_key", Choice, IDC_MENU_KEY), menu_key_choices()),
     };

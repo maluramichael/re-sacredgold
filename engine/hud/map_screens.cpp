@@ -39,6 +39,15 @@ void MapScreens::draw_overview(Ui& ui, game::GameSession& s, const interact::Int
     draw_overview_map(ui, *images_, textures_, collect_map_scene(s, in, day_minutes), map_alpha, fog_opaque);
 }
 
+void MapScreens::draw_minimap(Ui& ui, game::GameSession& s, const interact::Interaction* in, double day_minutes,
+                              bool fog_opaque) {
+    if (overview_ || world_.is_open() || !images_ || !ui.renderer()) return;
+    textures_.begin_frame();
+    MapScene scene = collect_map_scene(s, in, day_minutes);
+    for (MapQuest& q : scene.quests) q.title.clear();  // in der kleinen Karte nur die Zeichen
+    hud::draw_minimap(ui, *images_, textures_, scene, fog_opaque);
+}
+
 void MapScreens::draw_world(Ui& ui, game::GameSession& s, const interact::Interaction* in, double day_minutes) {
     if (!world_.is_open() || !images_ || !ui.renderer()) return;
     textures_.begin_frame();

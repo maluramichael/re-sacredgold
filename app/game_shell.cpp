@@ -1665,6 +1665,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
             maps_.draw_overview(*game_ui_, s, interact_.get(), day_minutes, settings_.opt.map_alpha,
                                 settings_.opt.explore_map != 0);
+            if (settings_.minimap && !original_ && !hud_.any_window_open() && !book_.is_open())
+                maps_.draw_minimap(*game_ui_, s, interact_.get(), day_minutes, settings_.opt.explore_map != 0);
         }
         // Questbuch über den Zeichen der Welt; solange ein Dialogfenster offen ist, ruht es dahinter.
         if (s.has_character() && !(interact_ && interact_->window_open())) {

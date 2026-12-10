@@ -234,21 +234,22 @@ void draw_line(Ui& ui, float x0, float y0, float x1, float y1, float w, Anchor a
 void draw_lens(Ui& ui, const HudImages& img, MapTextures& tex, const MapScene& scene, const LensView& view) {
     Renderer* r = ui.renderer();
     if (!r || !scene.explored || view.rect.w <= 0 || view.rect.h <= 0) return;
-    const Anchor a = Anchor::Center;
+    const Anchor a = view.anchor;
     const RectF sr = ui.scale().place(view.rect, a);
     const RectI clip{int(std::floor(sr.x)), int(std::floor(sr.y)), int(std::ceil(sr.w)), int(std::ceil(sr.h))};
     r->set_clip(&clip);
     r->set_filter(TextureFilter::Linear);
     const double mid_x = view.rect.x + view.rect.w * 0.5, mid_y = view.rect.y + view.rect.h * 0.5;
-    const double left = view.center_x - view.rect.w * 0.5, right = view.center_x + view.rect.w * 0.5;
-    const double top = view.center_y - view.rect.h * 0.5, bottom = view.center_y + view.rect.h * 0.5;
-    const auto sx_of = [&](double lx) { return float(lx - view.center_x + mid_x); };
-    const auto sy_of = [&](double ly) { return float(ly - view.center_y + mid_y); };
+    const double seen_w = view.rect.w / view.zoom, seen_h = view.rect.h / view.zoom;  // in Pixeln der Karte
+    const double left = view.center_x - seen_w * 0.5, right = view.center_x + seen_w * 0.5;
+    const double top = view.center_y - seen_h * 0.5, bottom = view.center_y + seen_h * 0.5;
+    const auto sx_of = [&](double lx) { return float((lx - view.center_x) * view.zoom + mid_x); };
+    const auto sy_of = [&](double ly) { return float((ly - view.center_y) * view.zoom + mid_y); };
     const uint32_t ground = with_alpha((uint32_t(view.alpha) << 24) | 0xffffffu, view.opacity);
     // Sektor unter der Mitte: Schrägebene zurück (x - y) = cx / 256, (x + y) = cy / 128.
     const int mx = int(std::floor((view.center_x / 256.0 + view.center_y / 128.0) * 0.5));
     const int my = int(std::floor((view.center_y / 128.0 - view.center_x / 256.0) * 0.5));
-    const int reach = int(view.rect.w / 256 + view.rect.h / 128) + 3;
+    const int reach = int(seen_w / 256 + seen_h / 128) + 3;
     // Boden: eine Spalte nach der anderen von links, jede von oben (die Bilder liegen lückenlos wie Ziegel).
     for (int d = -2 * reach; d <= 2 * reach; ++d)
         for (int sum = -2 * reach; sum <= 2 * reach; ++sum) {
@@ -259,7 +260,8 @@ void draw_lens(Ui& ui, const HudImages& img, MapTextures& tex, const MapScene& s
             if (px >= right || px + 256 <= left || py >= bottom || py + 256 <= top) continue;
             const bool exists = sx >= 0 && sy >= 0 && sx < 100 && sy < 100;
             const TextureId t = exists ? tex.get(*r, mapdata::minimap_name(sx, sy)) : 0;
-            square(ui, t, sx_of(px), sy_of(py), 256, 256, a, t ? ground : ground & 0xff000000u);
+            const float side = 256 * view.zoom;
+            square(ui, t, sx_of(px), sy_of(py), side, side, a, t ? ground : ground & 0xff000000u);
         }
     // Kriegsnebel: je Sektor seine Raute, die Textur mit u entlang x und v entlang y der Zellen.
     const uint32_t full = with_alpha(view.fog_opaque ? 0xff000000u : 0x88000000u, view.opacity);

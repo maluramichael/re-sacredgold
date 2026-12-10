@@ -88,6 +88,7 @@ void add_game_entries(std::vector<Entry>& v) {
     v.push_back(Entry{"achievements_list", "game", Kind::Action});
     v.push_back(Entry{"stats_list", "game", Kind::Action});
     v.push_back(ini_toggle("damage_meter", "game", 0));
+    v.push_back(ini_toggle("minimap", "game", 0));
     v.push_back(ini_toggle("shared_chest", "game", 1));
     v.push_back(Entry{"shared_chest_open", "game", Kind::Action});
 }
@@ -178,6 +179,7 @@ constexpr Text kLabels[] = {
     {"stats_list", "Show session statistics", "Sitzungsstatistik anzeigen"},
     {"stats_title", "Session and loot", "Sitzung und Beute"},
     {"damage_meter", "Damage meter (engine)", "Schadensanzeige (Engine)"},
+    {"minimap", "Minimap (engine)", "Minikarte (Engine)"},
     {"achievements_title", "Achievements", "Erfolge"},
     {"achievements_close", "Close", "Schließen"},
     {"shared_chest", "Shared chest for all heroes", "Gemeinsame Truhe aller Helden"},
@@ -242,6 +244,8 @@ constexpr Text kHints[] = {
      "Extra der Engine, nie im Original-Modus. Zählt je Held, auch in achievements.json."},
     {"stats_list", "Kills, gold, damage and the loot log of this game. Esc or Enter goes back.",
      "Gegner, Gold, Schaden und Beute-Protokoll dieser Partie. Esc oder Enter geht zurück."},
+    {"minimap", "Small map at the top right, never in original mode.",
+     "Kleine Karte oben rechts, nie im Original-Modus."},
     {"damage_meter", "Damage per second over 5 s at the top, never in original mode.",
      "Schaden je Sekunde über 5 s oben im Bild, nie im Original-Modus."},
     {"achievements_list", "Read-only list with progress. Esc or Enter goes back.",

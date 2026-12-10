@@ -116,6 +116,8 @@ struct LensView {
     int alpha = 255;                    // Boden
     bool fog_opaque = true;             // Einstellung "Kriegsnebel" (EXPLOREMAP)
     float opacity = 1.0f;               // Einblenden der Lupe der Weltkarte
+    float zoom = 1.0f;                  // Maßstab von Boden und Nebel, die Zeichen behalten ihre Größe
+    Anchor anchor = Anchor::Center;     // woran rect hängt (Minikarte: oben rechts)
 };
 void draw_lens(Ui& ui, const HudImages& img, MapTextures& tex, const MapScene& scene, const LensView& view);
 
