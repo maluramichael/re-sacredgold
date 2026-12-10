@@ -127,6 +127,7 @@ public:
 
     bool begin_frame(uint32_t clear_color) override;
     void end_frame(Image* capture = nullptr) override;
+    bool ready() override;
     void set_clip(const RectI* r) override;
     void set_filter(TextureFilter f) override;
     void draw_sprite(TextureId tex, const RectI& src, const RectF& dst, uint32_t color = 0xffffffffu,
@@ -574,24 +575,26 @@ bool D3D9Renderer::texture_size(TextureId id, int& w, int& h) const {
     return true;
 }
 
+bool D3D9Renderer::ready() {
+    if (!lost_) return true;
+    const HRESULT hr = dev_->TestCooperativeLevel();
+    if (hr == D3DERR_DEVICELOST) return false;  // noch nicht zurückholbar (Alt+Tab, Sperrbildschirm)
+    if (hr == D3DERR_DEVICENOTRESET) {
+        D3DDISPLAYMODE mode = {};
+        if (display_.mode == WindowMode::Exclusive) choose_mode(display_.width, display_.height, mode);
+        D3DPRESENT_PARAMETERS pp;
+        fill_params(display_, pp, &mode);
+        if (!reset(pp)) return false;
+        log_line("Direct3D 9: Gerät nach Verlust zurückgesetzt");
+        return true;
+    }
+    if (SUCCEEDED(hr)) lost_ = false;
+    return !lost_;
+}
+
 bool D3D9Renderer::begin_frame(uint32_t clear_color) {
     if (window_.minimized()) return false;
-    if (lost_) {
-        const HRESULT hr = dev_->TestCooperativeLevel();
-        if (hr == D3DERR_DEVICELOST) return false;  // noch nicht zurückholbar (Alt+Tab, Sperrbildschirm)
-        if (hr == D3DERR_DEVICENOTRESET) {
-            D3DDISPLAYMODE mode = {};
-            if (display_.mode == WindowMode::Exclusive) choose_mode(display_.width, display_.height, mode);
-            D3DPRESENT_PARAMETERS pp;
-            fill_params(display_, pp, &mode);
-            if (!reset(pp)) return false;
-            log_line("Direct3D 9: Gerät nach Verlust zurückgesetzt");
-        } else if (SUCCEEDED(hr)) {
-            lost_ = false;
-        } else {
-            return false;
-        }
-    }
+    if (!ready()) return false;
     // Fenster und randlos: der Bildspeicher folgt der Zeichenfläche (Rahmen gezogen, Monitor gewechselt).
     if (display_.mode != WindowMode::Exclusive &&
         (UINT(window_.width()) != pp_.BackBufferWidth || UINT(window_.height()) != pp_.BackBufferHeight)) {

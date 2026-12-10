@@ -50,6 +50,7 @@ Recorder::~Recorder() {
 }
 
 void Recorder::start(int width, int height) {
+    SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED);  // Bildschirm bleibt an
     width_ = width;
     height_ = height;
     SECURITY_ATTRIBUTES sa = {sizeof(sa), nullptr, TRUE};

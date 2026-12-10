@@ -42,6 +42,8 @@ public:
 
     // Bild. begin_frame löscht Farbe und Z-Puffer (Z = 1) und setzt Clipping und Filter zurück.
     virtual bool begin_frame(uint32_t clear_color) = 0;
+    // false, solange das Gerät verloren ist; holt es zurück, sobald das geht.
+    virtual bool ready() { return true; }
     // Zeigt das Bild. capture != nullptr: vorher den Bildspeicher als Image auslesen (Alpha 255), für -shot
     // und Tests.
     virtual void end_frame(Image* capture = nullptr) = 0;

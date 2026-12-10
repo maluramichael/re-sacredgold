@@ -2018,6 +2018,12 @@ int GameShell::run() {
     double last = 0, flow_ms = 0;
     bool shot_done = false;
     while (!quit_ && window_->pump_messages()) {
+        // Aufnahme: ohne Direct3D-Gerät (Bildschirm aus, gesperrt) anhalten, sonst fehlen Bilder und der Autopilot
+        // hängt.
+        if (rec_ && !r_->ready()) {
+            Sleep(200);
+            continue;
+        }
         const double now = clock.seconds();
         now_ = now;
         net_->update(now);
