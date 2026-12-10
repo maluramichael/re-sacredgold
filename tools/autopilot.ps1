@@ -58,12 +58,13 @@ $a = @("-autopilot", "-data", "`"$game`"", "-routes", "`"$routes`"", "-autopilot
 if ($Seed -ne 1) { $a += @("-autopilot-seed", "$Seed") }
 if ($Class -ne 1) { $a += @("-autopilot-class", "$Class") }
 if ($Explore) { $a += @("-cheat-kill", "-cheat-speed", "3") }
+$full = -not $To -and -not $Explore -and $Seed -eq 1 -and $Class -eq 1
+$length = Join-Path $repo ".local/autopilot-length.txt"
 if ($Record) {
-	# Rund eine Stunde Video: Tempo = Länge in 1x durch 3600 s (eine Nachkommastelle), die Länge steht im Log des letzten vollen Laufs.
+	# Rund eine Stunde Video: Tempo = Länge in 1x durch 3600 s (eine Nachkommastelle), die Länge merkt sich der letzte bestandene volle Lauf.
 	if ($Tempo -lt 1) {
-		$m = Select-String -Path (Join-Path $Out "sacred.log") -Pattern "(\d+) s Video in 1x" -ErrorAction SilentlyContinue | Select-Object -Last 1
-		if (-not $m) { throw "autopilot: Länge unbekannt, erst ohne -Record laufen lassen oder -Tempo angeben" }
-		$Tempo = [Math]::Max(1.0, [Math]::Round([double]$m.Matches[0].Groups[1].Value / 3600, 1))
+		if (-not (Test-Path $length)) { throw "autopilot: Länge unbekannt, erst ohne -Record laufen lassen oder -Tempo angeben" }
+		$Tempo = [Math]::Max(1.0, [Math]::Round([double](Get-Content $length) / 3600, 1))
 	}
 	$rate = $Tempo.ToString("0.0", [Globalization.CultureInfo]::InvariantCulture)
 	$commit = git -C $repo rev-parse --short HEAD
@@ -91,6 +92,12 @@ if ($Png) {
 if ($timedOut) { throw "autopilot: nach $TimeoutSec s abgebrochen" }
 if ($Record) {
 	if (-not (Test-Path $video)) { throw "autopilot: kein Video, siehe $(Join-Path $bin 'sacred.log')" }
+	# Ein abgebrochener Lauf darf nicht wie ein fertiges Video heißen.
+	if ($p.ExitCode -ne 0) {
+		$name = [IO.Path]::GetFileNameWithoutExtension($video) + "-abgebrochen.mp4"
+		Move-Item $video (Join-Path (Split-Path $video) $name) -Force
+		$video = Join-Path (Split-Path $video) $name
+	}
 	$seconds = [double]::Parse((ffprobe -v error -show_entries format=duration -of csv=p=0 $video), [Globalization.CultureInfo]::InvariantCulture)
 	@("Commit: $commit", ("Dauer: {0:hh\:mm\:ss}, Tempo {1}x" -f [TimeSpan]::FromSeconds($seconds), $rate),
 		"Endpunkt und Hilfen (Bericht des Autopiloten):", (Get-Content $report -Encoding utf8 -Tail 40)) |
@@ -100,7 +107,11 @@ if ($Record) {
 Write-Host ("autopilot: Ende mit Code {0} nach {1:n0} s" -f $p.ExitCode, $time.Elapsed.TotalSeconds)
 $gap = [bool](Select-String -Path (Join-Path $repo $(if ($Class -ne 1) { "tests/playthrough/klasse$Class/*.route" } else { "tests/playthrough/*.route" })) -Pattern '^\s*gap\s' -Quiet)
 if ($p.ExitCode -eq 0 -or ($gap -and $p.ExitCode -eq 3)) {
-	if ($Build -and -not $To -and -not $Explore -and $Seed -eq 1 -and $Class -eq 1 -and $tree) { Set-Content $stamp $tree }
+	if ($Build -and $full -and $tree) { Set-Content $stamp $tree }
+	if ($full -and -not $Record) {
+		$m = Select-String -Path (Join-Path $Out "sacred.log") -Pattern "(\d+) s Video in 1x" -ErrorAction SilentlyContinue | Select-Object -Last 1
+		if ($m) { Set-Content $length $m.Matches[0].Groups[1].Value }
+	}
 	exit 0
 }
 exit $(if ($p.ExitCode) { $p.ExitCode } else { 1 })
