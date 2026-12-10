@@ -902,7 +902,7 @@ void GameShell::teleport(const game::CellPos& c) {
     log_line("tp %d,%d Ebene %d", c.x, c.y, session_->game().hero().floor);
 }
 
-// Auto-Save (autosave_play.h): die Einstellung gilt nie im Original-Modus, unter dem Autopiloten, im Hintergrund und
+// Auto-Save (autosave_play.h): die Einstellung gilt nie im Original-Modus, unter dem Autopiloten, im Hintergrund (außer mit -autosave-minutes) und
 // als Gast im Mehrspieler; -autosave-minutes M schaltet ihn für diesen Lauf an (kürzer als in der Einstellung erlaubt).
 void GameShell::autosave_frame(double dt, const flow::FoeSurvey& foes) {
     flow::AutosaveContext where;

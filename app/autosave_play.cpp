@@ -15,11 +15,13 @@ void AutosavePlay::configure(const UiSettings& s, const flow::AutosaveContext& w
     c.minutes = double(s.autosave_minutes);
     c.slots = s.autosave_slots;
     c.wait_combat = s.autosave_wait_combat;
+    flow::AutosaveContext w = where;
     if (minutes_override > 0) {
         c.on = true;
         c.minutes = minutes_override;
+        w.background = false;  // ausdrücklich verlangt: auch ein Probelauf im Hintergrund speichert
     }
-    logic_.configure(flow::effective_config(c, where));
+    logic_.configure(flow::effective_config(c, w));
 }
 
 void AutosavePlay::reset() {
