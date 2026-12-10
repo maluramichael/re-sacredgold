@@ -81,6 +81,35 @@ bool contains_line(const std::vector<std::string>& lines, const std::string& par
 }  // namespace
 
 // Der Lua-Beispiel-Mod aus mods-example/: lädt, antwortet auf beide Ereignisse, ist bei gleicher Saat reproduzierbar.
+SACRED_TEST(mods_requires_incompatible) {
+    const auto mod = [](const char* folder, const char* version, const char* needs, const char* clashes) {
+        ModInfo m;
+        m.folder = m.name = folder;
+        m.version = version;
+        m.needs = needs;
+        m.clashes = clashes;
+        return m;
+    };
+    const auto names = [](const std::vector<ModInfo>& v) {
+        std::string s;
+        for (const ModInfo& m : v) s += m.folder + " ";
+        return s;
+    };
+    // base steht über addon: sie rückt darunter, addon gewinnt.
+    std::vector<ModInfo> v = {mod("base", "1.2", "", ""), mod("other", "", "", ""), mod("addon", "", "Base>=1.2", "")};
+    check(resolve_dependencies(v).empty() && names(v) == "other addon base ",
+          "Voraussetzung rückt darunter: " + names(v));
+    // Zu alte Voraussetzung, Folgefall, Unverträglichkeit in beide Richtungen (der untere entfällt).
+    v = {mod("x", "", "", ""),         mod("y", "", "", "x"), mod("old", "1.0", "", ""),
+         mod("a", "", "old>=1.1", ""), mod("b", "", "a", ""), mod("c", "", "gone", "")};
+    const std::vector<ModProblem> p = resolve_dependencies(v);
+    check(names(v) == "x old " && p.size() == 4, "übrig: " + names(v));
+    check(p[0].mod == "y" && p[0].clash && p[0].other == "x" && p[1].other == "old>=1.1", "Gründe benannt");
+    // Kreis: beide da, Reihenfolge darf wechseln, aber nichts hängt oder geht verloren.
+    v = {mod("p", "", "q", ""), mod("q", "", "p", "")};
+    check(resolve_dependencies(v).empty() && v.size() == 2, "Kreis bleibt vollständig");
+}
+
 SACRED_TEST(lua_mod_example) {
     Released released;
     const std::string mods = path_join(repo_dir(), "mods-example");

@@ -291,6 +291,87 @@ std::string mod_folder_path(const std::string& mods_dir, const std::string& line
     return is_absolute(line) ? native(line) : path_join(mods_dir, native(line));
 }
 
+namespace {
+
+// Ordnername eines Mods in Kleinbuchstaben: so nennen ihn requires und incompatible.
+std::string mod_id(const ModInfo& m) {
+    const std::string f = slashes(m.folder);
+    return lower(f.substr(f.find_last_of('/') + 1));
+}
+
+// "a>=1.2, b" als Paare aus Kennung und Mindestversion.
+std::vector<std::pair<std::string, std::string>> parse_mod_list(const std::string& s) {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (size_t from = 0; from <= s.size();) {
+        const size_t comma = (std::min)(s.find(',', from), s.size());
+        const std::string item = s.substr(from, comma - from);
+        const size_t ge = item.find(">=");
+        const std::string id = lower(trim(item.substr(0, ge)));
+        if (!id.empty()) out.emplace_back(id, ge == std::string::npos ? std::string() : trim(item.substr(ge + 2)));
+        from = comma + 1;
+    }
+    return out;
+}
+
+bool clashes_with(const ModInfo& a, const ModInfo& b) {
+    for (const auto& c : parse_mod_list(a.clashes))
+        if (c.first == mod_id(b)) return true;
+    return false;
+}
+
+// Erste unerfüllte Voraussetzung, leer: alle da.
+std::string missing_need(const ModInfo& m, const std::vector<ModInfo>& mods) {
+    for (const auto& need : parse_mod_list(m.needs)) {
+        const bool there = std::any_of(mods.begin(), mods.end(), [&need](const ModInfo& o) {
+            return mod_id(o) == need.first && (need.second.empty() || compare_versions(o.version, need.second) >= 0);
+        });
+        if (!there) return need.second.empty() ? need.first : need.first + ">=" + need.second;
+    }
+    return std::string();
+}
+
+// Rückt jede Voraussetzung, die über ihrem Mod steht, direkt unter ihn. Die Grenze bricht Kreise ab.
+void order_by_needs(std::vector<ModInfo>& mods) {
+    for (size_t pass = 0; pass < mods.size() * mods.size(); ++pass) {
+        bool moved = false;
+        for (size_t i = 0; i < mods.size() && !moved; ++i)
+            for (const auto& need : parse_mod_list(mods[i].needs))
+                for (size_t k = 0; k < i && !moved; ++k)
+                    if (mod_id(mods[k]) == need.first) {
+                        std::rotate(mods.begin() + k, mods.begin() + k + 1, mods.begin() + i + 1);
+                        moved = true;
+                    }
+        if (!moved) return;
+    }
+}
+
+}  // namespace
+
+std::vector<ModProblem> resolve_dependencies(std::vector<ModInfo>& mods) {
+    std::vector<ModProblem> out;
+    for (size_t i = 0; i < mods.size(); ++i)
+        for (size_t k = i + 1; k < mods.size();) {
+            if (clashes_with(mods[i], mods[k]) || clashes_with(mods[k], mods[i])) {
+                out.push_back({mods[k].name, mods[i].name, true});
+                mods.erase(mods.begin() + k);
+            } else {
+                ++k;
+            }
+        }
+    for (size_t i = 0; i < mods.size();) {
+        const std::string need = missing_need(mods[i], mods);
+        if (need.empty()) {
+            ++i;
+            continue;
+        }
+        out.push_back({mods[i].name, need, false});
+        mods.erase(mods.begin() + i);
+        i = 0;  // wer diesen Mod brauchte, entfällt jetzt auch
+    }
+    order_by_needs(mods);
+    return out;
+}
+
 ModInfo read_mod_info(const std::string& folder, const std::string& dir) {
     ModInfo info;
     info.folder = folder;
@@ -313,6 +394,8 @@ ModInfo read_mod_info(const std::string& folder, const std::string& dir) {
         info.author = get("author", "autor");
         info.description = get("description", "beschreibung");
         info.min_engine = get("min_engine", "mindestversion");
+        info.needs = get("requires", "benoetigt");
+        info.clashes = get("incompatible", "unvertraeglich");
         // Lua-Einstieg und Schnittstelle liest der gemeinsame Baustein (re/mod_manifest.h).
         const re::ModManifest manifest = re::ModManifest::parse(read_text(ini));
         info.script = manifest.script;
@@ -517,6 +600,9 @@ std::shared_ptr<const ModSet> ModSet::load_lines(const std::string& game_dir, co
         }
         set->mods_.push_back(info);
     }
+    set->problems_ = resolve_dependencies(set->mods_);
+    for (const ModProblem& p : set->problems_)
+        set->skipped_.push_back(p.mod + (p.clash ? ": verträgt sich nicht mit " : ": braucht ") + p.other);
     for (int i = 0; i < int(set->mods_.size()); ++i) set->scan_mod(i);
 
     log_line("Mods: %zu aktiv (%s), Engine %s", set->mods_.size(), order.c_str(), kEngineVersion);

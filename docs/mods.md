@@ -33,6 +33,7 @@ D:/Spiele/Mods/geteilter_mod
 ```
 
 - Eine Zeile je Mod-Ordner, relativ zum Mods-Ordner oder als voller Pfad.
+- **Voraussetzungen und Ausschluss** (`mod.ini`): `requires = basis>=1.2, anderes` nennt Mods nach Ordnernamen, mit Mindestversion (gepunktete Zahlen); fehlt eine, übergeht die Engine den Mod und alle, die ihn brauchen. `incompatible = ordner` schließt aus, in beide Richtungen: der untere der beiden entfällt. Steht eine Voraussetzung über ihrem Mod, rückt sie direkt darunter, damit der abhängige Mod sie überschreibt. Log und Launcher nennen den Grund. Deutsche Schlüssel: `benoetigt`, `unvertraeglich`.
 - **Die oberste Zeile gewinnt.** Liefern zwei Mods dasselbe (dieselbe Textur, denselben Text, dieselbe Tabellenzelle, dieselbe Datei), gilt der weiter oben stehende; das Log meldet es als `Mod-Konflikt: textures/FOO: "Mod A" gewinnt vor "Mod B"`.
 - Leere Zeilen und Zeilen mit `#` zählen nicht. Fehlende Ordner, doppelte Zeilen und Mods mit zu hoher Mindestversion werden übersprungen (`Mod übersprungen: ...` im Log).
 

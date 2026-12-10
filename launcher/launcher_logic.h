@@ -38,6 +38,10 @@ struct LauncherMod {
     std::string script_problem() const;
 };
 
+// Mods, die die Engine wegen requires oder incompatible übergeht, je eine Zeile für das Fenster.
+std::vector<std::string> dependency_problems(const std::string& game_dir, const std::string& mods_dir,
+                                             const std::vector<LauncherMod>& mods);
+
 // Liest load_order.txt (aktive und ausgeschaltete Zeilen in ihrer Reihenfolge) und hängt die übrigen Unterordner
 // des Mods-Ordners ausgeschaltet an (nach Namen sortiert, ohne Ordner mit '.' am Anfang). Doppelte Zeilen zählen
 // einmal. Ein fehlender Mods-Ordner ergibt eine leere Liste.

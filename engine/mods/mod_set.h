@@ -50,9 +50,25 @@ struct ModInfo {
     std::string min_engine;
     std::string script;  // Lua-Einstieg im Mod-Ordner ("main.lua"), leer: kein Skript
     std::string api;     // Lua-Schnittstelle, für die der Mod geschrieben ist
+    // Andere Mods nach Ordnername, durch Komma getrennt: needs "a>=1.2, b" (mod.ini requires), clashes "c"
+    // (mod.ini incompatible).
+    std::string needs;
+    std::string clashes;
     // Ob das Skript laden darf (re::ScriptStatus::ApiTooNew: der ganze Mod nimmt nicht teil).
     re::ScriptStatus script_status() const { return re::script_status(script, api, kLuaApiVersion); }
 };
+
+// Warum ein Mod an requires oder incompatible scheitert.
+struct ModProblem {
+    std::string mod;    // Name des übergangenen Mods
+    std::string other;  // verlangter Eintrag ("a>=1.2") bzw. Name des Mods, mit dem er sich nicht verträgt
+    bool clash = false;
+};
+
+// Wendet requires und incompatible auf die aktiven Mods an (Reihenfolge von load_order.txt, oben gewinnt): von zwei
+// unverträglichen entfällt der untere, danach alle mit fehlender oder zu alter Voraussetzung (auch Folgefälle). Eine
+// Voraussetzung, die über ihrem Mod steht, rückt direkt darunter, damit der abhängige Mod sie überschreibt.
+std::vector<ModProblem> resolve_dependencies(std::vector<ModInfo>& mods);
 
 // Eine lose Datei mit dem Mod, aus dem sie stammt (Index in ModSet::mods()).
 struct ModFile {
@@ -107,6 +123,7 @@ public:
     const std::vector<ModConflict>& conflict_list() const { return conflict_list_; }
     // Übersprungene Mods mit Grund (fehlender Ordner, zu neue Mindestversion).
     const std::vector<std::string>& skipped() const { return skipped_; }
+    const std::vector<ModProblem>& problems() const { return problems_; }
 
     // Ersatzbild für einen Eintrag von texture.pak ("FOO.TGA", "MIX0001.444"): textures/<Name ohne Endung>.png
     // oder .tga, sonst nullptr.
@@ -142,6 +159,7 @@ private:
     std::vector<ModInfo> mods_;
     std::vector<std::string> conflicts_, skipped_;
     std::vector<ModConflict> conflict_list_;
+    std::vector<ModProblem> problems_;
     std::map<std::string, ModFile> textures_;                      // Name ohne Endung, groß
     std::map<std::string, ModFile> models_;                        // Name ohne .GRN, groß
     std::map<uint32_t, std::pair<ModFile, bool>> sounds_;          // Nummer -> Datei, MP3

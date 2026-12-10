@@ -427,6 +427,7 @@ void update_conflicts() {
     }
     std::vector<LauncherConflict> list;
     try {
+        for (const std::string& p : dependency_problems(g.game_dir, g.mods_dir, g.mods)) text += from_utf8(p) + L"\r\n";
         list = find_conflicts(g.game_dir, g.mods_dir, g.mods);
     } catch (const std::exception& e) {
         text += L"Could not check for conflicts: " + from_utf8(e.what()) + L"\r\n";

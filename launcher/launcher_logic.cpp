@@ -218,6 +218,19 @@ size_t move_mod(std::vector<LauncherMod>& mods, size_t index, int delta) {
     return size_t(to);
 }
 
+std::vector<std::string> dependency_problems(const std::string& game_dir, const std::string& mods_dir,
+                                             const std::vector<LauncherMod>& mods) {
+    std::vector<std::string> lines, out;
+    for (const LauncherMod& m : mods)
+        if (m.active && m.exists) lines.push_back(m.folder);
+    if (lines.empty()) return out;
+    for (const ModProblem& p : ModSet::load_lines(game_dir, mods_dir, lines, "launcher")->problems())
+        out.push_back("\"" + p.mod +
+                      (p.clash ? "\" is incompatible with \"" + p.other + "\"" : "\" requires " + p.other) +
+                      " and will be skipped.");
+    return out;
+}
+
 std::vector<LauncherConflict> find_conflicts(const std::string& game_dir, const std::string& mods_dir,
                                              const std::vector<LauncherMod>& mods) {
     std::vector<std::string> lines;
