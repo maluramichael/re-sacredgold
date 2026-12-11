@@ -69,3 +69,14 @@ Ein Guide nennt Glubba-Jar Pflicht für das Buch, ein anderer Nebenquest. Aus de
 - Das Buch (`res:18311`, Typ 6110) kommt, sobald sich Glubbas Dialog nach geräumtem Keller öffnet (`Dialog:DlgOgreGlubba67`, `IF 49:5,"67" 4A:12,"67"` mit `CreateObj`), also vor "Accept" oder "Reject". Im selben Lauf geht die Hauptquest weiter (Shareefa und Prinz Valor wechseln in die Hauptstadt). Glubba-Jar ist freiwillig.
 - Annehmen (`HirelingGlubba67`) startet Quest 670. Ohne Annahme setzt `Init81` Glubbas Leben im Finale auf 0 (`IF 4A:1,"670"`).
 - Die Guides sagen, Moorbrook werde danach zum Untotendorf. In den Skripten fragt außerhalb von Quest 670 nur `Init81` ihre Variable ab, ein Umschalten des Dorfs haben wir nicht gefunden.
+
+### Wasserflasche am Lindwurmpass (Quest 52)
+
+Die Guides nennen zwei verschiedene Fundorte und einen Konsolencode "wasser" für den Fall, dass die Flasche fehlt. Aus den Skripten:
+
+- Die Flasche (`res:18261`, Typ 6103) liegt immer an derselben Stelle, 2775,4295. Sie entsteht, wenn der Held den Auslöser `ZombiesBeiSterbSoldat` beim sterbenden Soldaten betritt und die Zombies kommen (`OMO52ZombiesBeiSterbSoldat`, `IF 4A:5,"52"`), zusammen mit dem Blinken (`wasserflaschentimer1_52`/`2_52`).
+- Eine zweite Flasche legt `PferdTot52` an der Stelle des Pferds (`res:18204`) ab, wenn die erste schon entstanden ist.
+- Wer sie vor dem Gespräch aufhebt, bekommt den Auftrag damit (`NimmtWasserflasche52` ruft dann `Init52`).
+- Die Skriptfunktion `wasser` legt keine Flasche an: sie ruft `kap63` und versetzt den Helden, ein Sprung der Entwickler zum Element des Wassers. Ob die Konsole des Originals Funktionen beim Namen aufruft, haben wir nicht geprüft.
+
+Die Engine braucht den Code nicht: die Route `tests/playthrough/19_wasser.route` hebt die Flasche auf und schließt Quest 52 ab.
