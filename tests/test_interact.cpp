@@ -530,3 +530,80 @@ SACRED_TEST_DATA(interact_glubba) {
     p.step(0.5);
     check(books() == 1, "Reject nimmt es nicht zurück");
 }
+
+// Xarana in Moorbrook (Quest 2202, #3867): mit der Hexe tauschen oder sie töten und das Mädchen zu Sir Jost bringen.
+struct Xarana : Play {
+    explicit Xarana(const std::string& dir) : Play(dir, 1) {
+        step(0.1);
+        close_windows(4);
+        s->combat().set_hero_protected(true);
+        at(4179, 2170);
+    }
+    void at(int x, int y) {
+        s->game().place_hero(game::CellPos{x, y, 0});
+        step(1.0);
+    }
+    bool talk(const char* name, int button) {
+        const game::Creature* c = creature_named(name);
+        if (!c) return false;
+        at(c->cell_x() + 1, c->cell_y() + 1);
+        c = creature_named(name);
+        if (!c || !in->talk_now(c->id)) return false;
+        step(0.2);
+        in->choose(button);
+        step(0.5);
+        close_windows(4);
+        return true;
+    }
+    // Die ersten drei Gespräche: Auftrag annehmen, das Mädchen, dann die Hexe (0 tauschen, 1 ablehnen).
+    bool begin(int witch) { return talk("res:17255", 0) && talk("res:17256", 0) && talk("res:17257", witch); }
+    // Tötet die Hexe, hebt den Käfigschlüssel auf (res:17258, Typ 6079) und führt das Mädchen zu Sir Jost.
+    bool rescue() {
+        const game::Creature* w = creature_named("res:17257");
+        if (!w) return false;
+        const uint32_t id = w->id;
+        at(w->cell_x() + 2, w->cell_y());
+        s->combat().attack_until_dead(id);
+        const auto dead = [&] {
+            const game::Creature* c = creature_named("res:17257");
+            return !c || c->dead;
+        };
+        if (!run_until(600.0, dead)) return false;
+        step(1.0);
+        for (const game::WorldObject& o : s->population().objects()) {
+            if (o.gone || o.type != 6079) continue;
+            at(o.cx, o.cy);
+            in->use_now(o.id);
+            step(1.0);
+            return talk("res:17256", 0);
+        }
+        return false;
+    }
+    int var() const {
+        int32_t v = -1;
+        s->interpreter().get_var("2202", v);
+        return v;
+    }
+    int64_t xp() const { return int64_t(s->character().experience()); }
+};
+
+SACRED_TEST_DATA(interact_xarana) {
+    Xarana trade(game_dir);
+    check(trade.begin(0), "Region 22: Sir Jost, das Mädchen und Xarana haben ihre Dialoge");
+    const size_t lying = trade.in->ground_items().size();
+    check(trade.talk("res:17257", 0), "nach dem Tausch bietet Xarana ihren Lohn");
+    check(trade.var() == (1 | 2 | 8 | 64), fmt("Seite der Hexe: Quest 2202 beendet (var %d)", trade.var()));
+    check(trade.in->ground_items().size() == lying + 1 && trade.in->bag().gold() == 0,
+          "Lohn der Hexe: ein Gegenstand (Rune), kein Gold");
+    const int64_t reward = trade.xp();
+    check(reward > 0, "Lohn der Hexe: Erfahrung");
+
+    Xarana save(game_dir);
+    check(save.begin(1), "Xarana abgelehnt: sie greift an");
+    check(save.rescue(), "Hexe getötet, Käfigschlüssel aufgehoben, das Mädchen folgt");
+    const int64_t fought = save.xp();
+    check(save.talk("res:17255", 0), "Sir Jost nimmt sein Mädchen in Empfang");
+    check(save.var() == (1 | 2 | 16 | 32), fmt("gerettet: Quest 2202 beendet (var %d)", save.var()));
+    check(save.in->bag().gold() > 0, "Lohn von Sir Jost: Gold");
+    check(save.xp() - fought == reward, "beide Löhne geben gleich viel Erfahrung");
+}

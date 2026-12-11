@@ -80,3 +80,15 @@ Die Guides nennen zwei verschiedene Fundorte und einen Konsolencode "wasser" fü
 - Die Skriptfunktion `wasser` legt keine Flasche an: sie ruft `kap63` und versetzt den Helden, ein Sprung der Entwickler zum Element des Wassers. Ob die Konsole des Originals Funktionen beim Namen aufruft, haben wir nicht geprüft.
 
 Die Engine braucht den Code nicht: die Route `tests/playthrough/19_wasser.route` hebt die Flasche auf und schließt Quest 52 ab.
+
+### Xarana in Moorbrook (Quest 2202)
+
+Drei Guides, drei Aussagen. Aus den Skripten, beide Ausgänge in der Engine gespielt (`interact_xarana`):
+
+- Xarana (`res:17257`) steht immer bei 4179,2166 (`Region22Init`), Sir Jost (`res:17255`) bei 4295,2081.
+- Tauschen (`change2202`): das Mädchen altert, die Hexe wird jung, Sir Jost greift an. Das nächste Gespräch mit der Hexe zahlt aus: `Gewinn` Art 66 (Erfahrung und eine Rune), Wert 60, Stufe 4.
+- Ablehnen (`nochange2202`): Xarana greift an, ihr Tod legt den Käfigschlüssel `res:17258`. Mit dem Schlüssel folgt das Mädchen, Sir Jost zahlt `Gewinn` Art 3 (Gold und Erfahrung), Wert 30, Stufe 3.
+- Die Questerfahrung ist in beiden Fällen gleich (Tabellenwert mal Wert ist beide Male 240). Wer sie tötet, bekommt zusätzlich die Erfahrung und Beute des Kampfs.
+- Es ist eine Rune, nicht zwei. "Hexe nicht gefunden" können die Skripte nicht erklären, sie wird ohne Bedingung erzeugt.
+
+Ausprobieren: Launcher, Reiter Try, Zeile `xarana`.
