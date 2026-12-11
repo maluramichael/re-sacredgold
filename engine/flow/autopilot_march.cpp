@@ -12,6 +12,8 @@
 #include "game/session.h"
 #include "game/terrain.h"
 #include "interact/interaction.h"
+#include "script/netscript.h"
+#include "script/script_tree.h"
 
 namespace sacred::flow {
 namespace {
@@ -19,8 +21,10 @@ namespace {
 constexpr int kFloors = 4;
 constexpr int kBlock = 64;  // Zellen je Block, wie ein Sektor
 constexpr size_t kMaxExpanded = 6000000;
-constexpr int kNearWall = 8;  // Aufschlag neben Hindernissen: dort bleibt man beim Klicken leicht hängen
-constexpr int kAvoid = 400;   // Aufschlag auf Zellen, an denen er schon hing
+constexpr int kNearWall = 8;           // Aufschlag neben Hindernissen: dort bleibt man beim Klicken leicht hängen
+constexpr int kAvoid = 400;            // Aufschlag auf Zellen, an denen er schon hing
+constexpr int kTeleportCost = 100000;  // Teleporter nur, wenn es sonst keinen Weg gibt oder das Ziel darin liegt
+constexpr uint16_t kOpTeleport = 46;
 
 struct Node {
     int32_t g = -1;
@@ -90,7 +94,8 @@ int octile(int dx, int dy) {
 
 }  // namespace
 
-MarchDoors::MarchDoors(const game::GameSession& s, const interact::Interaction& in) : base_(&in.triggers()) {
+MarchDoors::MarchDoors(const game::GameSession& s, const interact::Interaction& in)
+    : s_(s), in_(in), base_(&in.triggers()) {
     for (const game::WorldObject& o : s.population().objects()) {
         if (o.gone || o.trigger.empty()) continue;
         const interact::ScriptTrigger* t = in.triggers().find(o.trigger);
@@ -99,6 +104,30 @@ MarchDoors::MarchDoors(const game::GameSession& s, const interact::Interaction& 
         if (const_cast<game::GameSession&>(s).types().get(o.type).category != 10) continue;
         for (const game::CellPos& c : t->cells) openable_[{c.x, c.y}] = o.id;
     }
+}
+
+bool MarchDoors::teleports(const game::CellPos& c) const {
+    const interact::TriggerBox* box = in_.triggers().box_at(c.x, c.y, c.floor);
+    if (!box) return false;
+    const auto known = teleport_names_.find(box->name);
+    if (known != teleport_names_.end()) return known->second;
+    // Dieselben Funktionen wie Interaction::fire_box.
+    const script::ScriptTree& tree = s_.tree();
+    std::vector<int> list;
+    if (const std::vector<int>* fs = in_.triggers().functions(box->name))
+        list = *fs;
+    else
+        list.push_back(tree.vectoren().find_function("OMO-1" + box->name));
+    bool found = false;
+    for (const int f : list) {
+        if (f <= 0 || size_t(f) >= tree.vectoren().functions.size()) continue;
+        const script::FunctionBlock& block = tree.vectoren().functions[size_t(f)];
+        const ByteView code = tree.funk();
+        if (block.offset < 0 || block.length < 0 || size_t(block.offset) + size_t(block.length) > code.size) continue;
+        script::for_each_record({code.data + block.offset, size_t(block.length)},
+                                [&found](const script::Record& r) { found |= r.op == kOpTeleport && !r.find(0x01); });
+    }
+    return teleport_names_[box->name] = found;
 }
 
 int MarchDoors::door_state(int cx, int cy, int floor) const {
@@ -111,7 +140,7 @@ uint32_t MarchDoors::closed_door(int cx, int cy) const {
     return it != openable_.end() && base_->door_state(cx, cy, 0) == 0 ? it->second : 0;
 }
 
-MarchPlan plan_march(const Vfs& vfs, const game::DoorQuery* doors, const game::CellPos& start, int goal_x, int goal_y,
+MarchPlan plan_march(const Vfs& vfs, const MarchDoors* doors, const game::CellPos& start, int goal_x, int goal_y,
                      int radius, const std::set<int>& avoid, int goal_floor) {
     MarchPlan out;
     out.end = start;
@@ -161,6 +190,7 @@ MarchPlan plan_march(const Vfs& vfs, const game::DoorQuery* doors, const game::C
                     break;
                 }
             if (!avoid.empty() && avoid.count(ny * game::kWorldCells + nx)) cost += kAvoid;
+            if (doors && doors->teleports({nx + lc.dx, ny + lc.dy, lc.floor})) cost += kTeleportCost;
             const int g = base + cost;
             if (grid.at(next).g >= 0 && grid.at(next).g <= g) continue;
             grid.at(next).g = g;

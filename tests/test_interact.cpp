@@ -11,6 +11,7 @@
 
 #include "assets/vfs.h"
 #include "check.h"
+#include "flow/autopilot_march.h"
 #include "game/path.h"
 #include "game/session.h"
 #include "hud/hero_item_sink.h"
@@ -608,4 +609,29 @@ SACRED_TEST_DATA(interact_xarana) {
     check(save.var() == (1 | 2 | 16 | 32), fmt("gerettet: Quest 2202 beendet (var %d)", save.var()));
     check(save.in->bag().gold() > 0, "Lohn von Sir Jost: Gold");
     check(save.xp() - fought == reward, "beide Löhne geben gleich viel Erfahrung");
+}
+
+// Die Wegplanung meidet Flächen, die den Helden versetzen (#3873): ein Streifen mit dem Skript eines echten
+// Ausgangs liegt quer über der Strecke, der Weg geht außen herum.
+SACRED_TEST_DATA(interact_march_teleport) {
+    Play p(game_dir, 1);
+    p.s->game().place_hero(game::CellPos{3237, 2527, 0});
+    p.step(1.0);
+    // Erreicht, und wie viele Zellen des Wegs im Streifen x 3247, y 2525..2529 liegen.
+    const auto plan = [&p] {
+        const flow::MarchDoors doors(*p.s, *p.in);
+        const flow::MarchPlan way = flow::plan_march(p.vfs, &doors, p.s->game().hero().cell(), 3257, 2527, 0, {});
+        size_t on = 0;
+        for (const game::CellPos& c : way.cells) on += c.x == 3247 && c.y >= 2525 && c.y <= 2529;
+        return std::make_pair(way.reached, on);
+    };
+    check(plan() == std::make_pair(true, size_t(1)), "ohne Fläche führt der gerade Weg durch den Streifen");
+    script::ScriptPosition a;
+    a.valid = true;
+    a.x = 3247;
+    a.y = 2525;
+    script::ScriptPosition b = a;
+    b.y = 2529;
+    const_cast<interact::TriggerSet&>(p.in->triggers()).add_box("tprausHQ_5.7.3", a, b, true);
+    check(plan() == std::make_pair(true, size_t(0)), "mit dem Teleporter dort geht der Weg außen herum");
 }

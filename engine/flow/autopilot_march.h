@@ -32,8 +32,13 @@ public:
     int door_state(int cx, int cy, int floor) const override;
     // Kennung der noch geschlossenen Tür, deren Auslöser diese Zelle hält, 0 ohne.
     uint32_t closed_door(int cx, int cy) const;
+    // Liegt die Zelle in einer Fläche, deren Skript den Helden versetzt (Befehl 46 ohne Namen)?
+    bool teleports(const game::CellPos& c) const;
 
 private:
+    const game::GameSession& s_;
+    const interact::Interaction& in_;
+    mutable std::map<std::string, bool> teleport_names_;
     const game::DoorQuery* base_;
     std::map<std::pair<int, int>, uint32_t> openable_;
 };
@@ -47,7 +52,7 @@ struct MarchPlan {
 
 // Weg von start bis höchstens radius Zellen (Chebyshev) vor goal. avoid: Zellen (y * 6400 + x), die teuer sind,
 // weil der Held dort hängen blieb. goal_floor: das Stockwerk des Ziels, -1 für jedes.
-MarchPlan plan_march(const Vfs& vfs, const game::DoorQuery* doors, const game::CellPos& start, int goal_x, int goal_y,
+MarchPlan plan_march(const Vfs& vfs, const MarchDoors* doors, const game::CellPos& start, int goal_x, int goal_y,
                      int radius, const std::set<int>& avoid, int goal_floor = -1);
 
 // Zellen um die Stelle für den Bericht eines Hängers, Boden und Stockwerk 1: '#' nicht begehbar, 'D' geschlossener
