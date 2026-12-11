@@ -215,10 +215,14 @@ void GameSession::publish_gold() {
     events_.emit(events::GoldChanged{before, gold});
 }
 
+int GameSession::day_minute() const {
+    return int((kNewClockMinutes + game_minutes(time_)) % kMinutesPerDay);
+}
+
 void GameSession::explore() {
     const Hero& h = game_->hero();
     const SectorData* sector = store_.peek(h.cell_x() >> 6, h.cell_y() >> 6);
-    const int minute = int((kNewClockMinutes + game_minutes(time_)) % kMinutesPerDay);
+    const int minute = day_minute();
     StampKind kind = minute < 200 || minute > 1340 ? StampKind::Night : StampKind::Day;  // 22:20 bis 03:20
     if (sector && sector->ls.sector.dungeon) kind = StampKind::Dungeon;
     explored_.visit(h.cell_x(), h.cell_y(), kind);

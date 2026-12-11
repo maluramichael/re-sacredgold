@@ -120,6 +120,7 @@ public:
     const script::Interpreter& interpreter() const { return *interp_; }
     const script::ScriptTree& tree() const { return *tree_; }
     double time() const { return time_; }
+    int day_minute() const;  // Uhrzeit der Welt, 0 bis 1439
     // Spielstand laden (game/savegame.h): setzt die Spielzeit.
     void restore_time(double t) {
         time_ = t;

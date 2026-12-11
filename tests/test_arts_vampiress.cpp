@@ -32,6 +32,18 @@ void check_day_rules(ArtFixture& f) {
     check(started(f.make(1023, 0)) && !f.arts().night_form(), "1023: zurück in die Tagesform");
 }
 
+// Eine neue Uhr zeigt 08:00; 15 Spielstunden später ist Nacht und die Wandlung hält doppelt so lange (0x5128C3).
+void check_night_lasts_longer(ArtFixture& f) {
+    night(f);
+    const double by_day = f.arts().effect_left(1022);
+    const double clock = f.s->time();
+    f.s->restore_time(clock + 15 * 60 * 60 / game::kGameSecondsPerSecond);
+    night(f);
+    const double by_night = f.arts().effect_left(1022);
+    check(by_night > by_day * 1.9, "1022 nachts: " + std::to_string(by_day) + " s am Tag, " + std::to_string(by_night));
+    f.s->restore_time(clock);
+}
+
 void check_blood_bite(ArtFixture& f) {
     night(f);
     const uint32_t gob = f.goblin(1);
@@ -204,4 +216,5 @@ SACRED_TEST_DATA(combat_arts_vampiress) {
     check_raise_dead(f);
     check_blood_bats(f);
     check_other_bats(f);
+    check_night_lasts_longer(f);
 }
