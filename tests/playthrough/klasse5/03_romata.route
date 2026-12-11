@@ -1,0 +1,16 @@
+# Waldelfe: Quest 10 führt zu Romata. Der Startplatz ist rundum zu, hinaus geht es nur über die Fläche
+# tprein2HQ_HE_3_3_1 (3431,2697) durch das Haus (#3875); march kennt Teleporter nicht als Verbindung.
+step S11
+limit 900
+protect on
+gate 3431 2697 0 0     # ins Haus HE_3_3_1
+march 5863 3884 2
+gate 5863 3890 0 0     # vorn wieder hinaus (tprausHQ_HE_3_3_1)
+march res:17085 3
+shot 08-romata
+talk res:17085
+shot 09-romata-dialog
+close
+expect quest 10 done
+expect quest 31 open
+protect off
