@@ -49,6 +49,34 @@ Der Weg, den der Autopilot geht (`docs/durchspielen.md`, `tests/playthrough/*.ro
 
 Der Wegpunkt (Teleporterstein) nordöstlich der Garnison, den die Lösung vor Porto Vallum empfiehlt, nutzt der Lauf noch nicht; er geht zu Fuß.
 
+## Titel und Reihenfolge der Hauptquest, an den Spieldaten geprüft
+
+Titel aus `scripts/us/global.res` (#3876, 11.12.2026). Guides nennen für Akt III und IV je zwei Namen.
+
+Die Aktansagen zeigt das Skript mit `InfoPlayer res:CHAP_0n` (`bin/TYPE_NPC_SERAPHIM`):
+
+| Akt | Titel | Funktion |
+|---|---|---|
+| I | Paths of Destiny | `QIS_OnEnter9` |
+| II | Banners of the Blood | `QIS_OnEnter51` |
+| III | The Restless Dead | `QIS_OnEnter56` |
+| IV | Turns of Time | `QIS_OnEnter81` |
+
+"Blood Trail" und "The Heritage of the Ancestors" stehen in derselben Texttabelle als `res:9002` und `res:9003` (daneben `9000` "Paths of Destiny", `9001` "For the Crown", `9004` "The Turn of an Era"). Wo das Spiel diese Reihe zeigt, ist nicht geprüft.
+
+Der Auftrag, den Romata vergibt, heißt je Klasse anders (Questbuch im Autopilot-Lauf):
+
+| Klasse | Quest | Titel |
+|---|---|---|
+| Seraphim | 22 | Sword Sister of the Crown |
+| Gladiator | 31 | For King and Country |
+| Kampfmagier | 20 | For King and Country |
+| Dunkelelfe, Waldelfe | 31 | For the Crown of Ancaria |
+| Vampirin | 30 | For the Crown... Again! |
+| Zwerg, Dämonin | 3 | For King and Country |
+
+Elemente (Spieltexte zu Quest 61): Luft im Eispalast von Frostgard, Feuer bei Alkazaba noc Draco, Wasser in Verag-Nar, Erde bei den Dunkelelfen in Zhurag-Nar. Nach der Bibliothek zeigt der Kompass zuerst auf `posElementLuft1` (`OMO-1tprausHQ_5.7.4`), Luft kommt also zuerst. Ein Element "Eis" gibt es nicht: Sisslith ist der Eisdrache und "Guardian of Frostgard", also der Wächter am Ort der Luft. Ob er vor oder nach dem Aufheben des Elements fällt, ist nicht geprüft.
+
 ## Fallen der Nebenquests, an den Skripten geprüft
 
 ### Arena in Gloomoor (Quest 2002 und 5001)
