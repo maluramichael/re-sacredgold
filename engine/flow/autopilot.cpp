@@ -317,7 +317,8 @@ std::string Autopilot::overlay() const {
     if (result_ == AutopilotResult::KnownGap)
         return "fertig, Hilfen: " + std::to_string(helps_) + "\nbis zur bekannten Lücke bei " + step_;
     if (result_ == AutopilotResult::Stuck) return "hängt bei " + step_ + ", Hilfen: " + std::to_string(helps_);
-    return "Schritt " + step_ + ", Hilfen " + std::to_string(helps_);
+    // Der Abschnitt (Name der Routendatei) dazu: der Schritt S11 allein steht fast den ganzen Lauf da.
+    return sections_[section_].name + ", Schritt " + step_ + ", Hilfen " + std::to_string(helps_);
 }
 
 void Autopilot::finish(AutopilotResult r) {
