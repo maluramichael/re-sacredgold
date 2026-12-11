@@ -236,6 +236,8 @@ private:
         uint32_t target = 0;
         double last_x = 0, last_y = 0;
         int stuck = 0;
+        double far_x = 0, far_y = 0;  // Platz vor acht Klicks: wer hin und her läuft, kommt nicht voran
+        int far_n = 0, wander = 0;
         int jump_x = 0, jump_y = 0;  // "gate": die Zelle des letzten Bildes, ein Sprung ist der Teleport
         uint64_t walked = 0;         // Bild des letzten Klicks zum Laufen
         std::map<uint32_t, int> attempts;

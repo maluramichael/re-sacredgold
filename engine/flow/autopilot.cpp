@@ -394,6 +394,15 @@ void Autopilot::walk_click(AutopilotView& v, int cx, int cy) {
             st_.stuck = 0;
         st_.last_x = h.x;
         st_.last_y = h.y;
+        // Pendelt er auf der Stelle (jeder Schritt über 8 Einheiten, nach acht Klicks aber nicht von der Stelle), gilt
+        // das auch als festgefahren, und die Versetzung wechselt von Klick zu Klick (#3933).
+        if (++st_.far_n >= 8) {
+            st_.wander = std::hypot(h.x - st_.far_x, h.y - st_.far_y) < 150.0 ? st_.wander + 1 : 0;
+            st_.far_x = h.x;
+            st_.far_y = h.y;
+            st_.far_n = 0;
+        }
+        if (st_.wander) st_.stuck = (std::max)(st_.stuck, 4 + st_.far_n);
         game::PathOptions opt;  // nur zum Zielen: die Augen des Spielers, gelaufen wird mit der Suche der Sitzung
         opt.window = 255;
         opt.far_limit = 127;
@@ -541,6 +550,14 @@ void Autopilot::dump(AutopilotView& v) {
     const interact::Interaction* in = v.interaction();
     say(format("  Punkt des Helden: %.2f,%.2f, Stelle auf dem Weg %.2f,%.2f, Ziel %.2f,%.2f E%d, %zu Punkte", h.x, h.y,
                h.walk_x, h.walk_y, h.target_x, h.target_y, h.target_floor, h.way.size()));
+    {
+        std::string way;  // die Zellen des Wegs und ob die Sitzung sie betreten lässt (ein Unterschied hielte den Helden fest)
+        for (size_t i = h.next; i < h.way.size(); ++i) {
+            const int cx = game::unit_to_cell(h.way[i].x), cy = game::unit_to_cell(h.way[i].y);
+            way += format(" %d,%d%s", cx, cy, s->terrain().walkable(cx, cy, h.floor) ? "" : " GESPERRT");
+        }
+        say("  Weg:" + way);
+    }
     if (s->has_combat()) {
         const game::HeroFight& hf = s->combat().hero();
         say(
