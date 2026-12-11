@@ -590,6 +590,8 @@ struct Xarana : Play {
 SACRED_TEST_DATA(interact_xarana) {
     Xarana trade(game_dir);
     check(trade.begin(0), "Region 22: Sir Jost, das Mädchen und Xarana haben ihre Dialoge");
+    const game::Creature* jost = trade.creature_named("res:17255");
+    check(jost && jost->hostile, "nach dem Tausch greift Sir Jost an");
     const size_t lying = trade.in->ground_items().size();
     check(trade.talk("res:17257", 0), "nach dem Tausch bietet Xarana ihren Lohn");
     check(trade.var() == (1 | 2 | 8 | 64), fmt("Seite der Hexe: Quest 2202 beendet (var %d)", trade.var()));
