@@ -5,7 +5,9 @@
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <fstream>
 #include <map>
 #include <string>
 #include <utility>
@@ -586,10 +588,16 @@ SACRED_TEST_DATA(script_interpreter) {
 }
 
 // Zusammenfassung für "sacred_test.exe <spiel> script_dump": je Verzeichnis die Größen, dazu ein Funktionsblock
-// als Beispiel der lesbaren Ausgabe. Gibt Namen aus den Spieldaten nur auf die Konsole aus.
+// als Beispiel der lesbaren Ausgabe. Gibt Namen aus den Spieldaten nur auf die Konsole aus. Mit
+// SACRED_SCRIPT_DUMP=<datei> zusätzlich jeder Funktionsblock aller Verzeichnisse in diese Datei (zum Durchsuchen, nie
+// einchecken).
 SACRED_TEST_DATA(script_dump) {
+    std::ofstream file;
+    if (const char* out = std::getenv("SACRED_SCRIPT_DUMP")) file.open(out, std::ios::binary);
     for (const std::string& rel : script_directories()) {
         ScriptTree t = ScriptTree::load_dir(dir_of(game_dir, rel));
+        for (int i = 1; file.is_open() && i < int(t.vectoren().functions.size()); ++i)
+            file << "== " << rel << "\n" << disassemble_function(t, i);
         const CodeScan f = scan_code(t.funk()), s = scan_code(t.start()), q = scan_code(t.quest());
         std::printf(
             "     %-28s Funk %7u Start %6u Quest %u | %5zu Funktionen, %3zu Quests, %2zu Regionen, DefPos %zu/%zu\n",

@@ -48,3 +48,16 @@ Der Weg, den der Autopilot geht (`docs/durchspielen.md`, `tests/playthrough/*.ro
 | 30 | Nach den Eisriesen zur Bibliothek der Ahnen (Kompass 1328,1630, Eingang `tpreinHQ_5.7`, innen um 5536,2277); das Hologramm (`Res:18213`, `DlgHologram50`) und das Buch (`NimmtBuch50`), dann zu Shareefa (`DlgShareef61`, Quest 61) | Skript, im Lauf nur der Weg bis in die Bibliothek (Erkundung) |
 
 Der Wegpunkt (Teleporterstein) nordöstlich der Garnison, den die Lösung vor Porto Vallum empfiehlt, nutzt der Lauf noch nicht; er geht zu Fuß.
+
+## Fallen der Nebenquests, an den Skripten geprüft
+
+### Arena in Gloomoor (Quest 2002 und 5001)
+
+Die Guides warnen: die Kampffläche nie "nur ansehen". Belegt aus den Skripten (alle zehn Bäume unter `bin/`, nicht unter `bin/Addon/`) und in der Engine nachgespielt (`interact_arena`):
+
+- Vladimir (`res:17240`, bei 5973,1429) bietet die Arena an, solange Bit 0 der Variablen `2002` gesetzt ist (`Dialog:auftrag2002`, `ELSEIF 49:0,"2002"`). "Reject" (`nq_ablehnen`, `RejectQuest` ist nur ein Spruch) ändert daran nichts.
+- Die Tür auf die Kampffläche (`OMO-1tpraus20.2c`) setzt Bit 30 und löscht Bit 0, auch wenn niemand angenommen hat. Danach passt kein Zweig des Dialogs mehr: Vladimir schweigt.
+- Damit ist auch Quest 5001 verloren (abgeleitet aus `sieg2002`, nicht nachgespielt): sie öffnet sich erst, wenn `2002a` über 5 liegt, also nach fünf Kämpfen in der Arena.
+- Die Reihenfolge Agency (Heribert, Quest 2001) vor Vladimir ist für die Skripte ohne Bedeutung: Quest 2001 fasst die Variable `2002` nicht an.
+
+Wir behalten das Verhalten, es steht so in den Spieldaten.

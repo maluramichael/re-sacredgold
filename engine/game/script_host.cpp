@@ -443,6 +443,8 @@ bool GameScriptHost::test_condition(const Operand& op, const CallContext& ctx) {
         // Questbit des Helden in der aktuellen Schwierigkeit gesetzt (9B) oder nicht gesetzt (9C), 0x4987B0, 0x424D50.
         return hero_qbit(op.v[0]) == (op.tag == 0x9B);
     }
+    // Spielstufe: 96 Bronze, 97 Silber, 98 Gold, 99 Platin, 9A Niob (0x498B2B bis 0x498B87 vergleichen 0x182EE44).
+    if (op.tag >= 0x96 && op.tag <= 0x9A) return difficulty_ == op.tag - 0x96;
     if (op.tag == 0x40) {
         // Die genannte Kreatur ist im Gefolge des Helden (0x4989B8); Reittiere gibt es noch nicht.
         const Creature* c = pop_.find_creature(op.s);

@@ -449,3 +449,57 @@ SACRED_TEST_DATA(interact_script_gold) {
     check(p.in->bag().gold() == before + 600, "600 Gold mehr");
     check(p.in->bag().items().empty(), "nichts im Rucksack");
 }
+
+// Gloomoor-Arena (Quest 2002, Vladimir res:17240, Karte 3864). Das Türskript auf die Kampffläche (OMO-1tpraus20.2c)
+// löscht Bit 0 der Variablen "2002" auch ohne Annahme: danach hat Dialog:auftrag2002 keinen Zweig mehr, Vladimir
+// schweigt, und 2002 und 5001 (ab fünf Kämpfen) sind verloren. So steht es in den Skriptdaten, wir behalten es.
+struct Arena : Play {
+    explicit Arena(const std::string& game_dir) : Play(game_dir, 1) {
+        step(0.1);
+        close_windows(4);
+        at(3788, 1581);  // erst draußen in Region 20 (Region20Init), dann hinein
+    }
+    void at(int x, int y) {
+        s->game().place_hero(game::CellPos{x, y, 0});
+        step(1.0);
+    }
+    // Spricht Vladimir an und wählt den Knopf (0 annehmen, 1 ablehnen); false: er hat nichts zu sagen.
+    bool talk(int button) {
+        at(5973, 1431);
+        const game::Creature* v = creature_named("res:17240");
+        if (!v || !in->talk_now(v->id)) return false;
+        step(0.2);
+        in->choose(button);
+        step(0.5);
+        close_windows(4);
+        return true;
+    }
+    void door() {
+        s->host().begin(game::Origin::Script, 40, 40);
+        s->interpreter().run_function(s->tree().vectoren().find_function("OMO-1tpraus20.2c"));
+        step(1.0);
+    }
+    int fighters() {
+        int n = 0;
+        for (const game::Creature& c : s->population().creatures())
+            if (!c.dead && c.cell_x() > 3920 && c.cell_x() < 3965 && c.cell_y() > 1685 && c.cell_y() < 1725) ++n;
+        return n;
+    }
+};
+
+SACRED_TEST_DATA(interact_arena) {
+    Arena look(game_dir);
+    check(look.talk(1), "Region 20: Vladimir res:17240 bietet die Arena an");
+    const int empty = look.fighters();
+    check(look.talk(1), "nach \"Reject\" bietet er sie weiter an");
+    look.door();
+    check(look.fighters() == empty, "nur angesehen: hinter der Tür kein Gegner");
+    check(!look.talk(0), "nur angesehen: Vladimir hat danach keinen Dialog mehr (Guides: nicht nur ansehen)");
+
+    Arena fight(game_dir);
+    const int before = fight.fighters();
+    check(fight.talk(0), "annehmen");
+    fight.door();
+    const int spawned = fight.fighters() - before;
+    check(spawned == 3, fmt("angenommen: drei Gegner auf der Kampffläche (%d)", spawned));
+}

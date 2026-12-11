@@ -39,6 +39,7 @@ NetScript_SetNPCState 0x48BB40 f
 NetScript_StartPosition 0x491B30 f
 NetScript_SetHP 0x48E280 f
 NetScript_Condition 0x4987B0 f
+GameLevel 0x182EE44 l
 NetScript_ConditionFollower 0x4989B8 l
 NetScript_SetVar 0x49B2B0 f
 NetScript_DecVar 0x49CEC0 f
