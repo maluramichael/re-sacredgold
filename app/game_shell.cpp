@@ -1774,8 +1774,9 @@ void GameShell::handle_requests() {
         // ein Spielbild, und dessen Jingle ginge im Sprung verloren.
         for (FlowRequest& more : flow_.take_requests()) requests.push_back(std::move(more));
     }
-    // Zeitraffer: solange gespielt wird, läuft die Logik schneller als die Tonkarte.
-    soundtrack_.set_fast(turbo_ > 1 && flow_.state() == State::Playing);
+    // Zeitraffer: solange gespielt wird, läuft die Logik schneller als die Tonkarte. Die Aufnahme holt den Ton je
+    // Videobild selbst, dort bleibt er an.
+    soundtrack_.set_fast(turbo_ > 1 && !rec_ && flow_.state() == State::Playing);
 }
 
 bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
