@@ -132,8 +132,8 @@ bool HeroArts::run_vampiress(double u, bool end) {
                 e.level = L;
                 e.from = now_;
                 // Außerhalb des Tages hält sie doppelt so lange (0x5128C3).
-                const float time = day_phase(s_.day_minute()) == DayPhase::Day ? 1.0f : 2.0f;
-                e.until = now_ + (w->factor_base + w->factor_step * L) * time;
+                const double stretch = day_phase(s_.day_minute()) == DayPhase::Day ? 1.0 : 2.0;
+                e.until = now_ + (w->factor_base + w->factor_step * L) * stretch;
                 add_effect(e);
                 start_regen();
                 burst(h.x, h.y, h.floor, 0xff8030a0u, 80, 1.0);

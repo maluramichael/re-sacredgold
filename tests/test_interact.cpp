@@ -632,7 +632,8 @@ SACRED_TEST_DATA(interact_march_teleport) {
     a.y = 2525;
     script::ScriptPosition b = a;
     b.y = 2529;
-    const_cast<interact::TriggerSet&>(p.in->triggers()).add_box("tprausHQ_5.7.3", a, b, true);
+    constexpr bool kTwoCorners = true;
+    const_cast<interact::TriggerSet&>(p.in->triggers()).add_box("tprausHQ_5.7.3", a, b, kTwoCorners);
     check(plan() == std::make_pair(true, size_t(0)), "mit dem Teleporter dort geht der Weg außen herum");
     // Ein Ziel in der Fläche selbst (Eingang betreten) bleibt ohne Umweg erreichbar.
     const flow::MarchDoors doors(*p.s, *p.in);

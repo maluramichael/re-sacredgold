@@ -131,6 +131,21 @@ int healing_potions(const game::HeroInventory& inv) {
     return n;
 }
 
+// Das erste kaufbare Fläschchen im Sortiment: Reiter und Platz; at ist leer, wenn es keines gibt.
+struct ShopSpot {
+    int page = -1;
+    const rules::GridItem* at = nullptr;
+};
+
+ShopSpot potion_for_sale(const game::HeroCharacter& hero, const rules::ShopStock& stock) {
+    for (int p = 0; p < rules::kShopPages; ++p)
+        for (const rules::ShopItem& item : stock.page(p).items)
+            if (rules::healing_potion_size(item.type) >= 0 &&
+                game::can_buy(hero, stock, p, item.id) == game::TradeResult::Ok)
+                return ShopSpot{p, stock.page(p).grid.find(item.id)};
+    return ShopSpot();
+}
+
 // Wert eines Gegenstands zum Vergleichen mit dem, was er trägt: Schaden, Angriff, Verteidigung und Widerstände.
 int item_power(const ItemValues& v) {
     int p = v.attack + v.defense;
@@ -790,20 +805,27 @@ Autopilot::Step Autopilot::step_talk(AutopilotView& v, const RouteStep& s) {
     }
     // Ein Klick während einer Kampfkunst ginge verloren (module-combat.md "Kampfkünste im Spiel").
     if (session->has_combat() && session->combat().arts().playing()) return Step::Busy;
-    const game::Hero& h = session->game().hero();
-    if (c->floor != h.floor || cells(c->cell_x(), c->cell_y(), h.cell_x(), h.cell_y()) > 4) {
-        walk_click(v, c->cell_x(), c->cell_y());
-        cooldown_ = 10;
-        return Step::Busy;
-    }
+    if (!walk_up_to(v, *c)) return Step::Busy;
     if (s.verb == "touch" && st_.tries > 0) return Step::Done;  // einmal angeklickt, ein Fenster muss nicht kommen
     if (++st_.tries > 15) {
         fail("die Kreatur antwortet nicht auf Klicks");
         return Step::Failed;
     }
-    use_click(v, c->id, true);
-    cooldown_ = 90;
+    click_creature(v, c->id);
     return Step::Busy;
+}
+
+bool Autopilot::walk_up_to(AutopilotView& v, const game::Creature& c) {
+    const game::Hero& h = v.session()->game().hero();
+    if (c.floor == h.floor && cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) <= 4) return true;
+    walk_click(v, c.cell_x(), c.cell_y());
+    cooldown_ = 10;
+    return false;
+}
+
+void Autopilot::click_creature(AutopilotView& v, uint32_t id) {
+    use_click(v, id, true);
+    cooldown_ = 90;
 }
 
 Autopilot::Step Autopilot::step_open(AutopilotView& v, const RouteStep& s) {
@@ -928,66 +950,55 @@ Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
     return Step::Busy;
 }
 
-// "buy <n> [cx cy]": Heiltränke beim Händler, bis n gekauft sind oder Gold, Platz oder Ware fehlen. Ist kein
-// Händlerfenster offen, geht er zum Händler, der der Stelle (sonst ihm) am nächsten steht, und spricht ihn an;
-// gekauft wird mit Reiter und Rechtsklick auf die Ware.
+// Der Händler, der der Stelle (sonst ihm) am nächsten steht: hingehen und ansprechen.
+Autopilot::Step Autopilot::open_shop(AutopilotView& v, const RouteStep& s) {
+    game::GameSession& session = *v.session();
+    const game::Hero& h = session.game().hero();
+    const int x = s.args.size() > 2 ? number(s, 1) : h.cell_x(), y = s.args.size() > 2 ? number(s, 2) : h.cell_y();
+    const game::Creature* trader = nullptr;
+    for (const game::Creature& c : session.population().creatures())
+        if (!c.gone && c.floor == h.floor && v.interaction()->is_trader(c) &&
+            (!trader || cells(c.cell_x(), c.cell_y(), x, y) < cells(trader->cell_x(), trader->cell_y(), x, y)))
+            trader = &c;
+    if (!trader || st_.tries > 15) {
+        fail(trader ? "der Händler antwortet nicht auf Klicks" : "kein Händler in der Nähe");
+        return Step::Failed;
+    }
+    if (walk_up_to(v, *trader)) {
+        ++st_.tries;
+        click_creature(v, trader->id);
+    }
+    return Step::Busy;
+}
+
+// "buy <n> [cx cy]": Heiltränke beim Händler, bis n gekauft sind oder Gold, Platz oder Ware fehlen. Ohne offenes
+// Händlerfenster spricht er erst einen an; gekauft wird mit Reiter und Rechtsklick auf die Ware.
 Autopilot::Step Autopilot::step_buy(AutopilotView& v, const RouteStep& s) {
-    const int want = number(s, 0);
     game::GameSession* session = v.session();
     const interact::Interaction* in = v.interaction();
     if (!session || !in || !session->has_character() || v.state() != State::Playing) return Step::Busy;
-    if (!in->trade().creature) {
-        const game::Hero& h = session->game().hero();
-        const int x = s.args.size() > 2 ? number(s, 1) : h.cell_x(), y = s.args.size() > 2 ? number(s, 2) : h.cell_y();
-        const game::Creature* trader = nullptr;
-        for (const game::Creature& c : session->population().creatures())
-            if (!c.gone && c.floor == h.floor && in->is_trader(c) &&
-                (!trader || cells(c.cell_x(), c.cell_y(), x, y) < cells(trader->cell_x(), trader->cell_y(), x, y)))
-                trader = &c;
-        if (!trader || st_.tries > 15) {
-            fail(trader ? "der Händler antwortet nicht auf Klicks" : "kein Händler in der Nähe");
+    if (!in->trade().creature) return open_shop(v, s);
+    const game::HeroCharacter& hero = session->character();
+    if (st_.phase == 3) {  // Rechtsklick gemacht: auf den Trank im Rucksack warten
+        if (healing_potions(hero.inventory()) <= int(st_.serial)) {
+            if (++st_.quiet < 5 * kHz) return Step::Busy;
+            fail("der Rechtsklick hat nichts gekauft");
             return Step::Failed;
         }
-        if (cells(trader->cell_x(), trader->cell_y(), h.cell_x(), h.cell_y()) > 4) {
-            walk_click(v, trader->cell_x(), trader->cell_y());
-            cooldown_ = 10;
-        } else {
-            ++st_.tries;
-            use_click(v, trader->id, true);
-            cooldown_ = 90;
-        }
-        return Step::Busy;
+        ++st_.target, st_.phase = 0;
     }
-    const game::HeroCharacter& hero = session->character();
-    if (st_.phase == 3 && healing_potions(hero.inventory()) <= int(st_.serial)) {
-        if (++st_.quiet < 5 * kHz) return Step::Busy;
-        fail("der Rechtsklick hat nichts gekauft");
-        return Step::Failed;
-    }
-    if (st_.phase == 3) ++st_.target, st_.phase = 0;
-    // Das erste kaufbare Fläschchen im Sortiment.
-    const rules::ShopStock& stock = in->trade().stock;
-    int page = -1;
-    const rules::GridItem* at = nullptr;
-    for (int p = 0; p < rules::kShopPages && !at && int(st_.target) < want; ++p)
-        for (const rules::ShopItem& item : stock.page(p).items)
-            if (rules::healing_potion_size(item.type) >= 0 &&
-                game::can_buy(hero, stock, p, item.id) == game::TradeResult::Ok) {
-                page = p;
-                at = stock.page(p).grid.find(item.id);
-                break;
-            }
-    if (!at) {
+    const ShopSpot spot = int(st_.target) < number(s, 0) ? potion_for_sale(hero, in->trade().stock) : ShopSpot();
+    if (!spot.at) {
         say(format("Heiltränke gekauft: %u", st_.target));
         return Step::Done;
     }
     float x = 0, y = 0;
     if (st_.phase == 0) {
-        if (!v.target(format("hud:shoptab:%d", page), x, y)) return Step::Busy;
+        if (!v.target(format("hud:shoptab:%d", spot.page), x, y)) return Step::Busy;
         click_at(x, y);
         st_.phase = 1;
     } else {
-        if (!v.target(format("hud:shop:%d:%d", at->x, at->y), x, y)) return Step::Busy;
+        if (!v.target(format("hud:shop:%d:%d", spot.at->x, spot.at->y), x, y)) return Step::Busy;
         st_.serial = uint32_t(healing_potions(hero.inventory()));
         st_.quiet = 0;
         right_click_at(x, y);

@@ -169,6 +169,7 @@ private:
     Step step_loot(AutopilotView& v, const RouteStep& s);
     Step step_equip(AutopilotView& v);
     Step step_buy(AutopilotView& v, const RouteStep& s);
+    Step open_shop(AutopilotView& v, const RouteStep& s);
     Step step_expect(AutopilotView& v, const RouteStep& s);
     Step step_compare(AutopilotView& v);
 
@@ -180,6 +181,9 @@ private:
     void walk_click(AutopilotView& v, int cx, int cy);
     void attack_click(AutopilotView& v, uint32_t enemy, bool right = false);
     void use_click(AutopilotView& v, uint32_t id, bool creature);
+    // Geht auf die Kreatur zu; true, wenn er nah genug zum Ansprechen steht.
+    bool walk_up_to(AutopilotView& v, const game::Creature& c);
+    void click_creature(AutopilotView& v, uint32_t id);
     void click_at(float x, float y);
     void right_click_at(float x, float y);
     // Kampfkunst (Plätze der Leiste, game/arts.h): wählt den Platz mit einer bereiten Kunst mit der linken Taste und
