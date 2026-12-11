@@ -634,4 +634,9 @@ SACRED_TEST_DATA(interact_march_teleport) {
     b.y = 2529;
     const_cast<interact::TriggerSet&>(p.in->triggers()).add_box("tprausHQ_5.7.3", a, b, true);
     check(plan() == std::make_pair(true, size_t(0)), "mit dem Teleporter dort geht der Weg außen herum");
+    // Ein Ziel in der Fläche selbst (Eingang betreten) bleibt ohne Umweg erreichbar.
+    const flow::MarchDoors doors(*p.s, *p.in);
+    const flow::MarchPlan in = flow::plan_march(p.vfs, &doors, p.s->game().hero().cell(), 3247, 2527, 0, {});
+    check(in.reached && in.end.x == 3247 && in.end.y == 2527 && in.expanded < 2000,
+          "Ziel im Teleporter: erreicht nach " + std::to_string(in.expanded) + " Zellen");
 }

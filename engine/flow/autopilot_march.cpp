@@ -130,6 +130,12 @@ bool MarchDoors::teleports(const game::CellPos& c) const {
     return teleport_names_[box->name] = found;
 }
 
+bool MarchDoors::same_box(const game::CellPos& c, int x, int y) const {
+    const interact::TriggerBox* a = in_.triggers().box_at(c.x, c.y, c.floor);
+    const interact::TriggerBox* b = in_.triggers().box_at(x, y, c.floor);
+    return a && b && a->name == b->name;
+}
+
 int MarchDoors::door_state(int cx, int cy, int floor) const {
     const int state = base_->door_state(cx, cy, floor);
     return state == 0 && openable_.count({cx, cy}) ? 1 : state;
@@ -190,7 +196,8 @@ MarchPlan plan_march(const Vfs& vfs, const MarchDoors* doors, const game::CellPo
                     break;
                 }
             if (!avoid.empty() && avoid.count(ny * game::kWorldCells + nx)) cost += kAvoid;
-            if (doors && doors->teleports({nx + lc.dx, ny + lc.dy, lc.floor})) cost += kTeleportCost;
+            const game::CellPos to{nx + lc.dx, ny + lc.dy, lc.floor};
+            if (doors && doors->teleports(to) && !doors->same_box(to, goal_x, goal_y)) cost += kTeleportCost;
             const int g = base + cost;
             if (grid.at(next).g >= 0 && grid.at(next).g <= g) continue;
             grid.at(next).g = g;

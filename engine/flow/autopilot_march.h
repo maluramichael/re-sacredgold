@@ -34,6 +34,8 @@ public:
     uint32_t closed_door(int cx, int cy) const;
     // Liegt die Zelle in einer Fläche, deren Skript den Helden versetzt (Befehl 46 ohne Namen)?
     bool teleports(const game::CellPos& c) const;
+    // Dieselbe Fläche wie die Zelle (x, y) auf diesem Stockwerk: das Ziel liegt in ihr, er will hinein.
+    bool same_box(const game::CellPos& c, int x, int y) const;
 
 private:
     const game::GameSession& s_;
