@@ -168,6 +168,7 @@ private:
     Step step_hunt(AutopilotView& v, const RouteStep& s);
     Step step_loot(AutopilotView& v, const RouteStep& s);
     Step step_equip(AutopilotView& v);
+    Step step_buy(AutopilotView& v, const RouteStep& s);
     Step step_expect(AutopilotView& v, const RouteStep& s);
     Step step_compare(AutopilotView& v);
 

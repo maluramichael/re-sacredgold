@@ -18,6 +18,7 @@
 #include "game/hero_character.h"
 #include "game/path.h"
 #include "game/session.h"
+#include "game/trade.h"
 #include "gamedata/gamedata.h"
 #include "interact/interaction.h"
 #include "rules/item_rules.h"
@@ -40,7 +41,8 @@ const Verb kVerbs[] = {{"step", 1, -1},    {"limit", 1, 1},   {"await", 1, 2},  
                        {"key", 1, 1},      {"type", 1, -1},   {"answer", 1, 1}, {"close", 0, 0}, {"talk", 1, 1},
                        {"touch", 1, 1},    {"open", 2, 2},    {"walk", 2, 3},   {"gate", 3, 4},  {"hunt", 3, 3},
                        {"loot", 1, 1},     {"equip", 0, 0},   {"wait", 1, 1},   {"shot", 1, 1},  {"protect", 1, 1},
-                       {"remember", 0, 0}, {"compare", 0, 0}, {"expect", 2, 4}, {"gap", 1, -1},  {"march", 1, 3}};
+                       {"remember", 0, 0}, {"compare", 0, 0}, {"expect", 2, 4}, {"gap", 1, -1},  {"march", 1, 3},
+                       {"buy", 1, 3}};
 
 std::string format(const char* f, ...) {
     char buf[512];
@@ -926,6 +928,74 @@ Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
     return Step::Busy;
 }
 
+// "buy <n> [cx cy]": Heiltränke beim Händler, bis n gekauft sind oder Gold, Platz oder Ware fehlen. Ist kein
+// Händlerfenster offen, geht er zum Händler, der der Stelle (sonst ihm) am nächsten steht, und spricht ihn an;
+// gekauft wird mit Reiter und Rechtsklick auf die Ware.
+Autopilot::Step Autopilot::step_buy(AutopilotView& v, const RouteStep& s) {
+    const int want = number(s, 0);
+    game::GameSession* session = v.session();
+    const interact::Interaction* in = v.interaction();
+    if (!session || !in || !session->has_character() || v.state() != State::Playing) return Step::Busy;
+    if (!in->trade().creature) {
+        const game::Hero& h = session->game().hero();
+        const int x = s.args.size() > 2 ? number(s, 1) : h.cell_x(), y = s.args.size() > 2 ? number(s, 2) : h.cell_y();
+        const game::Creature* trader = nullptr;
+        for (const game::Creature& c : session->population().creatures())
+            if (!c.gone && c.floor == h.floor && in->is_trader(c) &&
+                (!trader || cells(c.cell_x(), c.cell_y(), x, y) < cells(trader->cell_x(), trader->cell_y(), x, y)))
+                trader = &c;
+        if (!trader || st_.tries > 15) {
+            fail(trader ? "der Händler antwortet nicht auf Klicks" : "kein Händler in der Nähe");
+            return Step::Failed;
+        }
+        if (cells(trader->cell_x(), trader->cell_y(), h.cell_x(), h.cell_y()) > 4) {
+            walk_click(v, trader->cell_x(), trader->cell_y());
+            cooldown_ = 10;
+        } else {
+            ++st_.tries;
+            use_click(v, trader->id, true);
+            cooldown_ = 90;
+        }
+        return Step::Busy;
+    }
+    const game::HeroCharacter& hero = session->character();
+    if (st_.phase == 3 && healing_potions(hero.inventory()) <= int(st_.serial)) {
+        if (++st_.quiet < 5 * kHz) return Step::Busy;
+        fail("der Rechtsklick hat nichts gekauft");
+        return Step::Failed;
+    }
+    if (st_.phase == 3) ++st_.target, st_.phase = 0;
+    // Das erste kaufbare Fläschchen im Sortiment.
+    const rules::ShopStock& stock = in->trade().stock;
+    int page = -1;
+    const rules::GridItem* at = nullptr;
+    for (int p = 0; p < rules::kShopPages && !at && int(st_.target) < want; ++p)
+        for (const rules::ShopItem& item : stock.page(p).items)
+            if (rules::healing_potion_size(item.type) >= 0 &&
+                game::can_buy(hero, stock, p, item.id) == game::TradeResult::Ok) {
+                page = p;
+                at = stock.page(p).grid.find(item.id);
+                break;
+            }
+    if (!at) {
+        say(format("Heiltränke gekauft: %u", st_.target));
+        return Step::Done;
+    }
+    float x = 0, y = 0;
+    if (st_.phase == 0) {
+        if (!v.target(format("hud:shoptab:%d", page), x, y)) return Step::Busy;
+        click_at(x, y);
+        st_.phase = 1;
+    } else {
+        if (!v.target(format("hud:shop:%d:%d", at->x, at->y), x, y)) return Step::Busy;
+        st_.serial = uint32_t(healing_potions(hero.inventory()));
+        st_.quiet = 0;
+        right_click_at(x, y);
+        st_.phase = 3;
+    }
+    return Step::Busy;
+}
+
 Autopilot::Step Autopilot::step_equip(AutopilotView& v) {
     game::GameSession* session = v.session();
     if (!session || !session->has_character() || v.state() != State::Playing) return Step::Busy;
@@ -1074,6 +1144,7 @@ Autopilot::Step Autopilot::run_step(AutopilotView& v, const RouteStep& s) {
     if (verb == "walk") return step_walk(v, number(s, 0), number(s, 1), s.args.size() > 2 ? number(s, 2) : 1);
     if (verb == "gate") return step_gate(v, s);
     if (verb == "march") return step_march(v, s);
+    if (verb == "buy") return step_buy(v, s);
     if (verb == "hunt") return step_hunt(v, s);
     if (verb == "loot") return step_loot(v, s);
     if (verb == "equip") return step_equip(v);
@@ -1190,7 +1261,7 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     const interact::Interaction* in = v.interaction();
     if (!session || !in || v.state() != State::Playing || !session->has_combat()) return false;
     const bool moving = s.verb == "walk" || s.verb == "march" || s.verb == "gate" || s.verb == "loot" ||
-                        s.verb == "open" || s.verb == "talk" || s.verb == "touch";
+                        s.verb == "open" || s.verb == "talk" || s.verb == "touch" || s.verb == "buy";
     const bool in_world = moving || s.verb == "hunt" || s.verb == "equip";
     // Hilfetexte, die unterwegs aufgehen, schließt er mit ihrem ersten Knopf.
     if (in->window_open() && in_world && s.verb != "talk") {

@@ -19,6 +19,8 @@ Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build
 
 ## Weite Wege
 
+`buy <n> [cx cy]` kauft beim Händler Heiltränke, bis `n` gekauft sind oder Gold, Platz oder Ware fehlen; ohne offenes Händlerfenster geht er zum Händler, der der Stelle (sonst ihm) am nächsten steht, und spricht ihn an (Reiter und Rechtsklick wie ein Spieler, #3874). Noch in keiner Route eingesetzt.
+
 `march <cx> <cy> [r]` und `march <Name> [r]` planen den Weg über die ganze Karte (`engine/flow/autopilot_march.cpp`, A* auf Zellen mit Stockwerken, Aufschlag neben Hindernissen) und klicken ihn dann ab wie `walk` (Karte 3706). Die Planung liest eigene Sektoren aus den Spieldaten, lädt also in der Sitzung nichts, und fragt dieselben Auslöser der Skripte ab wie das Spiel. Türen, die ein Klick öffnet, plant er ein und klickt sie auf dem Weg an. Bleibt er hängen, plant er neu und meidet die Stelle. Gibt es keinen Weg, stehen die Zellen um das Ziel im Bericht. Ein Teleporter oder Verlieseingang verbindet für `march` nichts: dafür bleibt `gate` (auch mit dem Namen des Objekts); `gate` endet auch, wenn der Held von einem Bild zum nächsten um mehr als 30 Zellen springt (der Teleport, Zielstelle `0 0`, wenn sie nicht bekannt ist; `24_kanalisation` nutzt es). `march <Name> <r> floor` verlangt zusätzlich das Stockwerk der Figur (Karte 3706, Vampirin: die Novizin steht eine Treppe tiefer), ohne `floor` zählt nur der Abstand in Zellen.
 
 ## Erkundungslauf
