@@ -61,3 +61,11 @@ Die Guides warnen: die Kampffläche nie "nur ansehen". Belegt aus den Skripten (
 - Die Reihenfolge Agency (Heribert, Quest 2001) vor Vladimir ist für die Skripte ohne Bedeutung: Quest 2001 fasst die Variable `2002` nicht an.
 
 Wir behalten das Verhalten, es steht so in den Spieldaten.
+
+### Glubba-Jar und das Schwarze Buch von Sakkara (Hauptquest 67, Nebenquest 670)
+
+Ein Guide nennt Glubba-Jar Pflicht für das Buch, ein anderer Nebenquest. Aus den Skripten, in der Engine geprüft (`interact_glubba`):
+
+- Das Buch (`res:18311`, Typ 6110) kommt, sobald sich Glubbas Dialog nach geräumtem Keller öffnet (`Dialog:DlgOgreGlubba67`, `IF 49:5,"67" 4A:12,"67"` mit `CreateObj`), also vor "Accept" oder "Reject". Im selben Lauf geht die Hauptquest weiter (Shareefa und Prinz Valor wechseln in die Hauptstadt). Glubba-Jar ist freiwillig.
+- Annehmen (`HirelingGlubba67`) startet Quest 670. Ohne Annahme setzt `Init81` Glubbas Leben im Finale auf 0 (`IF 4A:1,"670"`).
+- Die Guides sagen, Moorbrook werde danach zum Untotendorf. In den Skripten fragt außerhalb von Quest 670 nur `Init81` ihre Variable ab, ein Umschalten des Dorfs haben wir nicht gefunden.

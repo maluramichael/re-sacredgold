@@ -503,3 +503,30 @@ SACRED_TEST_DATA(interact_arena) {
     const int spawned = fight.fighters() - before;
     check(spawned == 3, fmt("angenommen: drei Gegner auf der Kampffläche (%d)", spawned));
 }
+
+// Glubba in Shaddar-Nur (Hauptquest 67, #3865): nach dem Keller legt schon das Öffnen seines Dialogs das Schwarze
+// Buch (res:18311) zu den Questgegenständen, vor Accept oder Reject. Glubba-Jar (Quest 670) bleibt freiwillig.
+SACRED_TEST_DATA(interact_glubba) {
+    Play p(game_dir, 1);
+    p.step(0.1);
+    p.close_windows(4);
+    p.s->host().begin(game::Origin::Script, 40, 40);
+    p.s->interpreter().run_function(p.s->tree().vectoren().find_function("glubba"));  // Sprungmarke: Keller geräumt
+    p.step(1.0);
+    p.close_windows(4);
+    const auto books = [&] {
+        int n = 0;
+        for (const interact::QuestItem& q : p.in->journal().items())
+            if (q.type == 6110) ++n;
+        return n;
+    };
+    check(books() == 0, "vorher kein Schwarzes Buch");
+    game::Creature* g = p.creature_named("res:18308");
+    if (!g) return check(false, "Glubba steht im Turm");
+    check(p.in->talk_now(g->id), "Glubba hat nach dem Keller etwas zu sagen");
+    p.step(0.2);
+    check(books() == 1, "das Buch ist da, bevor der Held antwortet");
+    p.in->choose(1);  // Reject
+    p.step(0.5);
+    check(books() == 1, "Reject nimmt es nicht zurück");
+}
