@@ -551,7 +551,8 @@ void Autopilot::dump(AutopilotView& v) {
     say(format("  Punkt des Helden: %.2f,%.2f, Stelle auf dem Weg %.2f,%.2f, Ziel %.2f,%.2f E%d, %zu Punkte", h.x, h.y,
                h.walk_x, h.walk_y, h.target_x, h.target_y, h.target_floor, h.way.size()));
     {
-        std::string way;  // die Zellen des Wegs und ob die Sitzung sie betreten lässt (ein Unterschied hielte den Helden fest)
+        // Die Zellen des Wegs und ob die Sitzung sie betreten lässt (ein Unterschied hielte den Helden fest).
+        std::string way;
         for (size_t i = h.next; i < h.way.size(); ++i) {
             const int cx = game::unit_to_cell(h.way[i].x), cy = game::unit_to_cell(h.way[i].y);
             way += format(" %d,%d%s", cx, cy, s->terrain().walkable(cx, cy, h.floor) ? "" : " GESPERRT");
