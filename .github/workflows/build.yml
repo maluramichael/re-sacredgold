@@ -84,6 +84,14 @@ jobs:
           pwsh -File tools/build-setup.ps1 -Version $version
           if ($LASTEXITCODE -ne 0) { throw "tools/build-setup.ps1 fehlgeschlagen" }
 
+      # Setup samt eingebetteter PEs: x86, höchstens 5.1, nur Importe, die XP SP3 exportiert (HANDBUCH.md Abschnitt 1).
+      # Vorlage: re-playbook/templates/.github/workflows/build.yml. Statisch geprüft, nicht auf XP gelaufen.
+      - name: XP-Prüfung des Setups
+        shell: pwsh
+        run: |
+          python -I tools/xp_check.py ".local/bin/$env:PROJECT-setup.exe"
+          if ($LASTEXITCODE -ne 0) { throw "Setup läuft nicht auf XP" }
+
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ env.PROJECT }}-setup

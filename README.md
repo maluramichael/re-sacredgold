@@ -98,9 +98,13 @@ All images are rendered by this engine from the original game files.
 | ![The list of achievements in the internal menu (F10, Game tab, Show achievements) after three kills: progress per achievement, the first one reached](docs/images/erfolge-liste.jpg)<br>The list of achievements in the internal menu (F10, Game tab, Show achievements) after three kills: progress per achievement, the first one reached | ![Shared chest for all heroes: a war hammer, a potion and a rune moved from the backpack into the chest window above it, the tooltip of the potion under the pointer](docs/images/hud-truhe.jpg)<br>Shared chest for all heroes: a war hammer, a potion and a rune moved from the backpack into the chest window above it, the tooltip of the potion under the pointer |
 <!-- gallery:end -->
 
-## Building
+## Requirements
 
-Requires Visual Studio 2022 with the v141 toolset and "C++ Windows XP Support for VS 2017 (v141)".
+**To play:** Windows XP SP3 (32-bit) or any later Windows, 32 or 64 bit. DirectX 9 for the picture (Direct3D 9, with a software fallback if it is missing) and DirectSound for the sound. You need your own copy of Sacred Gold 2.28 (the GOG release); the engine reads its data files. The setup and every program in it are 32-bit builds with subsystem version 5.1, and CI checks the setup (including the embedded programs) against the exports of the XP SP3 system DLLs (`tools/xp_check.py`). That is a static check: nobody has run the setup on a real XP machine yet.
+
+**To build:** Windows 10 or 11 with Visual Studio 2022, the v141_xp toolset and the Windows SDK 7.1A ("C++ Windows XP Support for VS 2017 (v141)"), CMake 3.20 or newer and PowerShell 7. Building on XP itself is not supported, the result runs there.
+
+## Building
 
 ```
 pwsh -File tools/build.ps1
@@ -188,7 +192,7 @@ player_name = Gast
 net_port = 26180
 ```
 
-**Running your own master server:** `re-sacredgold-master` is built with the project on Windows and also builds alone on Linux (`cmake -S master_server -B build-master && cmake --build build-master`, or `make -C master_server`), no libraries needed. Start it with `re-sacredgold-master -port 26181` and open UDP 26181; it keeps no files, sessions expire 30 seconds after their last heartbeat, and requests are rate-limited per address. Protocol, limits and security notes (German): [docs/module-net.md](docs/module-net.md).
+**Running your own master server:** `re-sacredgold-master` is built with the project on Windows and builds alone on Linux with `make -C master_server ANVIL=<checkout of anvil at the tag in CMakeLists.txt>` (the container build does that), no other libraries needed. Start it with `re-sacredgold-master -port 26181` and open UDP 26181; it keeps no files, sessions expire 30 seconds after their last heartbeat, and requests are rate-limited per address. Protocol, limits and security notes (German): [docs/module-net.md](docs/module-net.md).
 
 **Master server as a container:** the server only lists who is hosting and helps with hole punching; game traffic always goes directly between the players by IP, never through the server. `master_server/Dockerfile` builds a static binary into a minimal image on the shared game-master base (one file, about 0.2 MB on disk, no shell); the game-master server builds and runs it and opens only UDP 26181. Settings are environment variables (`SACRED_MASTER_PORT`, `SACRED_MASTER_MAX_SESSIONS`, and so on), logs go to stdout, and the image has a built-in health check (`re-sacredgold-master -health`). Details (German): [docs/module-net.md](docs/module-net.md), section "Als Container".
 
