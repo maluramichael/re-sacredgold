@@ -1,5 +1,5 @@
 #pragma once
-// Testrahmen aus dem gemeinsamen Code (common/include/re/test.h, main() in common/src/test_main.cpp) unter den Namen
+// Testrahmen aus dem gemeinsamen Code (anvil include/re/test.h, main() in anvil src/test_main.cpp) unter den Namen
 // dieses Projekts: Jede tests/test_*.cpp registriert Fälle mit SACRED_TEST(name) { ... } und prüft mit
 // check(bedingung, text). SACRED_TEST_DATA(name) für Fälle, die die Spieldaten brauchen (übersprungen, wenn
 // <spielverzeichnis>/PAK/texture.pak fehlt). tools/progress.py --backfill sucht diese beiden Makronamen.

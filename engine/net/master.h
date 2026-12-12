@@ -2,7 +2,7 @@
 // Master-Server von re-sacredgold (Paket net, Programm master_server/): hier steht nur das Protokoll des Spiels,
 // MasterProtocol. Sitzungen anmelden und auffrischen, Ablauf nach Zeit, Liste in Seiten, Vermittlung beim Beitreten
 // (Lochstanzen) und der Schutz gegen Missbrauch (Eimer je Adresse, Höchstzahlen, Schlüssel- und Adressprüfung) liegen
-// im gemeinsamen Lobby-Kern, common/include/re/lobby.h (HANDBUCH.md Abschnitt 40, docs/module-net.md "Sicherheit").
+// im gemeinsamen Lobby-Kern, anvil include/re/lobby.h (HANDBUCH.md Abschnitt 40, docs/module-net.md "Sicherheit").
 // MasterRegistry::handle() bekommt ein Datagramm mit Absender und gibt die Antworten zurück; so prüft
 // tests/test_net.cpp alles ohne Socket. Baut ohne Windows-Header auch unter Linux.
 //

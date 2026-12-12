@@ -1,7 +1,7 @@
 // re-sacredgold-master: Master-Server für die Spielsuche von re-sacredgold (docs/module-net.md "Master-Server").
 // Hosts melden ihre Sitzungen an und frischen sie alle 10 s auf, Spieler fragen die Liste ab und lassen sich beim
 // Beitreten vermitteln (Lochstanzen). Das Protokoll des Spiels steht in engine/net/master.{h,cpp} (MasterProtocol),
-// Registry, Optionen, Umgebung, -health und -help im gemeinsamen Lobby-Kern (common/, HANDBUCH.md Abschnitt 40);
+// Registry, Optionen, Umgebung, -health und -help im gemeinsamen Lobby-Kern (anvil, HANDBUCH.md Abschnitt 40);
 // dies ist nur der Einstieg. Baut unter Windows mit dem Projekt (tools/build.ps1) und unter Linux allein
 // (master_server/CMakeLists.txt oder master_server/Makefile), ohne Windows-Header und ohne Fremdbibliotheken.
 //

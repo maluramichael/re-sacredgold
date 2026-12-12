@@ -1,6 +1,6 @@
 #pragma once
 // Lua-Skripte der aktiven Mods (HANDBUCH.md Abschnitt 36, docs/module-mods.md "Lua-API"). Je Mod mit "script" und
-// passender "api" in der mod.ini eine eigene Lua-Maschine (re::LuaHost aus common/): abgeschottet, mit Grenzen
+// passender "api" in der mod.ini eine eigene Lua-Maschine (re::LuaHost aus anvil): abgeschottet, mit Grenzen
 // für Befehle und Speicher, mit dem Zufall der Engine statt math.random. Ein Mod, der einen Fehler wirft oder eine
 // Grenze verletzt, wird gestoppt und im Log gemeldet; die anderen und das Spiel laufen weiter.
 //

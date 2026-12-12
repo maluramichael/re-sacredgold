@@ -1,5 +1,6 @@
 # re-sacredgold-master als Container (docs/module-net.md "Als Container"). Baukontext ist die Wurzel des Repos
-# (Dockerfile im Repo, Dienst und Grenzen in der compose.yaml des Game-Master-Servers), gebraucht werden nur master_server/, engine/net/ und common/ (Lobby-Kern).
+# (Dockerfile im Repo, Dienst und Grenzen in der compose.yaml des Game-Master-Servers), gebraucht werden nur master_server/, engine/net/ und CMakeLists.txt (.dockerignore lässt nur das durch).
+# Der Lobby-Kern kommt aus anvil, auf demselben Tag wie im CMake-Bau.
 #
 # Laufstufe: das gemeinsame Basisimage der Spiel-Master (Projekt game-master-server, Vertrag im Playbook, Abschnitt 40):
 # game-master-base:1 ist FROM scratch mit Benutzer 65534. Der ARG heißt genau BASE. Bauen und Starten macht der Server
@@ -9,12 +10,14 @@ ARG BASE=game-master-base:1
 # Baustufe: Alpine (musl), der Master wird vollständig statisch gelinkt (kein libc, kein libstdc++ im Image) und
 # gestrippt. In die Laufstufe kommt nur diese eine Datei.
 FROM alpine:3.21 AS build
-RUN apk add --no-cache g++ make
+RUN apk add --no-cache g++ make git
 WORKDIR /src
 COPY engine/net engine/net
-COPY common common
+COPY CMakeLists.txt ./
+RUN tag=$(sed -n 's/^FetchContent_Declare(anvil .*GIT_TAG \(v[0-9.]*\)).*/\1/p' CMakeLists.txt) && test -n "$tag" \
+ && git clone -q --depth 1 --branch "$tag" https://github.com/maluramichael/anvil.git /anvil
 COPY master_server master_server
-RUN make -C master_server CXXFLAGS="-Os -ffunction-sections -fdata-sections" LDFLAGS="-static -Wl,--gc-sections -s" \
+RUN make -C master_server ANVIL=/anvil CXXFLAGS="-Os -ffunction-sections -fdata-sections" LDFLAGS="-static -Wl,--gc-sections -s" \
  && ./master_server/re-sacredgold-master -help > /dev/null
 
 FROM ${BASE}

@@ -15,7 +15,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 # /Zc:threadSafeInit-: thread-sichere statische Initialisierung braucht TLS-Aufrufe, die XP nicht kennt.
-add_compile_options(/W4 /WX /utf-8 /EHsc /Zc:threadSafeInit- /Zc:__cplusplus)
+add_compile_options(/utf-8 /EHsc /Zc:threadSafeInit- /Zc:__cplusplus)
 # /MP4: MSBuild übersetzt sonst die Dateien eines Ziels nacheinander. 4 ist die Grenze aus tools/build.ps1 (/m:4).
 # Nur dort: im Ninja-Build von tools/check.ps1 meldet clang-tidy den Schalter als Fehler.
 if(CMAKE_GENERATOR MATCHES "Visual Studio")
@@ -27,8 +27,20 @@ add_compile_definitions(WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0501 WINVER=
 
 include(cmake/ReCheck.cmake)
 
-# Gemeinsamer Code aller Nachbauten (tools/sync-common.ps1, nie hier ändern).
-add_subdirectory(common)
+# Gemeinsamer Code der Nachbauten: anvil (https://github.com/maluramichael/anvil), immer auf einem festen Tag, nie auf
+# master. Tag anheben: uv run --no-project python -I tools/anvil_bump.py --to latest --cmd "pwsh -File tools/build.ps1"
+# (das Spiel hat kein ctest). Lokal live gegen einen Checkout: -DFETCHCONTENT_SOURCE_DIR_ANVIL=<pfad>. Ziele: anvil::core
+# (Log, Testrahmen, Skalierung), anvil::lua, anvil::lobby. master_server/Dockerfile liest den Tag aus der
+# FetchContent_Declare-Zeile.
+include(FetchContent)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.1.0)
+set(ANVIL_BUILD_TESTS OFF)
+FetchContent_MakeAvailable(anvil)
+
+# Warnungen nur für den eigenen Code (add_compile_options gilt für alles, was danach angelegt wird); anvil setzt seine
+# eigenen. Die Schalter oben (XP, Runtime, Zeichensatz) gelten auch für anvil.
+add_compile_options(/W4 /WX)
+
 add_subdirectory(engine)
 add_subdirectory(app)
 add_subdirectory(launcher)

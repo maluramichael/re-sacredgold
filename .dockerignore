@@ -1,6 +1,6 @@
 # Baukontext des Master-Servers (master_server/Dockerfile): nur der Quelltext, den das Image braucht. Alles andere,
-# auch .local mit den Spieldaten, bleibt draußen.
+# auch .local mit den Spieldaten, bleibt draußen. Der Lobby-Kern kommt aus anvil (Dockerfile klont den Tag).
 *
 !master_server/
 !engine/net/
-!common/
+!CMakeLists.txt

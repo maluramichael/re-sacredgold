@@ -109,7 +109,7 @@ Offen: das Fenster "Export" (`s12-export`) ist nicht gebaut, der Eintrag steht o
 
 ## Internes Menü (#3795)
 
-Eigene Ergänzung der Engine nach re-playbook HANDBUCH 37, im Original gibt es nichts Vergleichbares (das Esc-Menü des Originals bleibt, siehe oben). Dateien: `engine/ui/internal_menu.*` (Eintragstabelle, Beschriftungen, Zeichnen, Maus), `engine/ui/key_names.*` (Tastennamen), der Baustein `common/include/re/menu.h` (Reiter, Navigation, Werte; aus dem Playbook, hier nicht geändert), Einbau in `app/game_shell.cpp`, Tests `tests/test_internal_menu.cpp`.
+Eigene Ergänzung der Engine nach re-playbook HANDBUCH 37, im Original gibt es nichts Vergleichbares (das Esc-Menü des Originals bleibt, siehe oben). Dateien: `engine/ui/internal_menu.*` (Eintragstabelle, Beschriftungen, Zeichnen, Maus), `engine/ui/key_names.*` (Tastennamen), der Baustein `include/re/menu.h` aus anvil (Reiter, Navigation, Werte; hier nicht geändert), Einbau in `app/game_shell.cpp`, Tests `tests/test_internal_menu.cpp`.
 
 **Taste.** `menu_key` in der `sacred.ini` (Name wie `F10`, Vorgabe F10; erlaubt sind F1 bis F7, F10 bis F12, Insert, Delete, Home, End, Pause, ScrollLock und die Taste links der 1; F8 und F9 bleiben Schnellladen und Schnellspeichern des Spiels, Esc und Enter gehören dem Menü). Einstellbar im Launcher (Reiter Controls), im Menü selbst (Reiter Steuerung: Enter, dann die nächste Taste; Esc bricht ab) und beim Start mit `-menukey <Name oder Zahl>`. Das Menü schließt dieselbe Taste oder Esc.
 

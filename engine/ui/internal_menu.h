@@ -2,7 +2,7 @@
 // Internes Menü im Spiel (re-playbook HANDBUCH.md Abschnitt 37, docs/module-ui.md "Internes Menü"): Reiter mit
 // Einstellungen (Oberfläche, Grafik, Ton, Steuerung, Spiel), die in dieselbe sacred.ini gehen wie vom Launcher, und
 // drei Reiter nur für Entwickler (Cheats, Teleporter, Entwickler), sichtbar nur bei Freischaltung im Launcher
-// (-cheat-menu). Aufbau, Navigation und Werte kommen vom Baustein re/menu.h (common/); dieses Paket liefert die
+// (-cheat-menu). Aufbau, Navigation und Werte kommen vom Baustein re/menu.h (anvil); dieses Paket liefert die
 // Eintragstabelle, die Beschriftungen (Englisch und Deutsch), das Zeichnen auf die Oberfläche (ui/ui.h) und die Maus.
 //
 // Das Menü tut nichts am Spiel: Einstellungen holt der Aufrufer mit take_settings ab (er wendet sie an und schreibt
