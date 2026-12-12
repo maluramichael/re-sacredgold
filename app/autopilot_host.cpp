@@ -46,9 +46,9 @@ RECT showcase_tile() {
 }
 
 void read_record_options(AutopilotOptions& o) {
-    const char* record = arg_value("-autopilot-record");
+    const char* record = arg_value("-showcase-record");
     if (record && !o.showcase) o.record = record;
-    if (const char* t = arg_value("-autopilot-record-tempo")) o.record_tempo = (std::max)(1.0, std::atof(t));
+    if (const char* t = arg_value("-showcase-speed")) o.record_tempo = (std::max)(1.0, std::atof(t));
 }
 
 }  // namespace

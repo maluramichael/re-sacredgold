@@ -1,5 +1,5 @@
 #pragma once
-// Videoaufnahme des Autopiloten (-autopilot-record <datei.mp4>, docs/durchspielen.md): je Logikschritt von 1/60 s ein
+// Videoaufnahme des Autopiloten (-showcase-record <datei.mp4>, docs/durchspielen.md): je Logikschritt von 1/60 s ein
 // Bild (rohes BGRA per Pipe an ffmpeg) und dazu 735 Zeitpunkte aus dem Mischer in eine PCM-Datei, am Ende legt
 // ffmpeg beides zusammen. Bild und Ton hängen so am selben Zähler, unabhängig davon, wie schnell der Rechner ist.
 // Ausgabe 1920x1080; ein anderes Seitenverhältnis des Bildes bekommt Balken. ffmpeg muss im PATH liegen.

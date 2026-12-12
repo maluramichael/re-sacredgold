@@ -70,7 +70,7 @@ if ($Record) {
 	$commit = git -C $repo rev-parse --short HEAD
 	New-Item -ItemType Directory -Force $Record | Out-Null
 	$video = Join-Path ([IO.Path]::GetFullPath($Record)) "$(Get-Date -Format yyyyMMdd)-re-sacredgold-$commit.mp4"
-	$a += @("-autopilot-record", "`"$video`"", "-autopilot-record-tempo", $rate)
+	$a += @("-showcase-record", "`"$video`"", "-showcase-speed", $rate)
 	$TimeoutSec = [Math]::Max($TimeoutSec, 5400)
 }
 $time = [Diagnostics.Stopwatch]::StartNew()

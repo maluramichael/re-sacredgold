@@ -211,7 +211,7 @@ private:
 
     // Ton: alles, was klingt, geht durch soundtrack_ (flow/soundtrack.h); Sprünge meldet handle_requests.
     std::unique_ptr<AudioDevice> dev_;
-    std::unique_ptr<Recorder> rec_;  // -autopilot-record
+    std::unique_ptr<Recorder> rec_;  // -showcase-record
     bool rec_due_ = false;           // dieser Logikschritt ist ein Videobild
     uint64_t video_steps_ = 0;       // Autopilot: Logikschritte außerhalb der Filme (Länge des Videos in 1x)
     std::unique_ptr<SoundBank> bank_;
