@@ -8,6 +8,8 @@ Weitere Abschnitte in eigenen Dateien:
 
 - [savegame/original.md](savegame/original.md): "Spielstände des Originals", "Spielstände des Originals schreiben"
 
+Gold, zweite Fundstelle (13.12.2026, Karte 3707): Der ungepackte Abschnitt `0xC3` (556 Byte, der letzte der Datei) führt bei +256 einen Wert, der nach dem Speichern durch das Original dem gekürzten Gold entspricht (19000 nach dem Laden eines Stands mit 20000; `save/GAME02.PAK` des Orakellaufs vom 10.12.2026). In einem gewachsenen Originalstand stand dort 52 bei 60 Gold, die Regel dahinter ist also nicht belegt. Ob das Mitschreiben die Kürzung verhindert, ist nicht am Original geprüft; der Schreiber lässt den Abschnitt unverändert.
+
 ## Ansatz
 
 Die neue Sitzung wird wie immer aus der Heldenwahl geladen (Spieldaten, Skriptbaum, Startskript, Sektoren um den Start). `load_session_state` ersetzt danach alles, was sich im Spiel ändert, durch den gespeicherten Stand. Entgegen dem ersten Gedanken, nur Unterschiede zur frischen Sitzung zu speichern, wird die Population (Kreaturen und Objekte) ganz mit ihren Kennungen geschrieben und ersetzt: Die frische Sitzung enthält nur Startskript und die 3 x 3 Sektoren um den Start. Wer weitergelaufen ist, hat Kreaturen anderer Sektoren, und `compact()` verschiebt die Plätze; ein Abgleich nach Platz oder Kennung gegen die frische Sitzung würde Kreaturen verdoppeln oder verlieren. Mit den gespeicherten Kennungen und der nächsten Kennung bleibt jede Kennung gleich (Kampf, Bodengegenstände und Quests verweisen darauf).
