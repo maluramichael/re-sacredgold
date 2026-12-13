@@ -27,6 +27,7 @@
 #include "rules/character.h"
 #include "rules/combat.h"
 #include "scene/actor_models.h"
+#include "scene/scene_outfit.h"
 #include "world/sectors.h"
 #undef near  // der Mischer (flow/soundtrack.h) bringt windows.h mit
 #undef far
@@ -922,6 +923,23 @@ SACRED_TEST_DATA(combat_unchained_pause) {
     }
     check(chained_max > 0 && fresh_min - chained_max >= 11,
           fmt("Schlagabstand: gekettet höchstens %d, über die KI mindestens %d Bilder", chained_max, fresh_min));
+}
+
+// Gegner zeigen ihre Rüstung: jedes Teil mit Modell bekommt seinen Platz, die Waffe die rechte Hand.
+SACRED_TEST_DATA(creature_armour_drawn) {
+    const Fixture f(game_dir, 3);
+    const GameData& g = f.s->data();
+    const auto first = [&](int category) {
+        for (size_t t = 1; t < g.items.size(); ++t)
+            if (g.items[t].category() == category && !g.items[t].name().empty()) return int32_t(t);
+        return int32_t(0);
+    };
+    const int32_t armour = first(rules::cat::Armour), helmet = first(rules::cat::Helmet);
+    const OutfitSlots slots = scene::creature_slots(g.items, g.weapons, {1712, armour, helmet});
+    check(armour && helmet && slots[rules::kArmour] == uint32_t(armour) && slots[rules::kHelmet] == uint32_t(helmet) &&
+              slots[rules::kRightHand] == 1712,
+          "Rüstung, Helm und Dolch liegen in ihren Plätzen");
+    check(hero_outfit(g.items, 0, slots).size() == 3, "alle drei Teile werden gezeichnet");
 }
 
 // Die zwei Diebe aus Sector50040Init: 314 hält den Dolch 1712, 313 den kurzen Bogen 1732. Schaden, A und Bewegung

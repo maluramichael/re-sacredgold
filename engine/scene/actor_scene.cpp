@@ -286,9 +286,9 @@ void ActorScene::update_hero_outfit() {
     hero_pieces_ = hero_outfit(s_.data().items, s_.hero_setup().hero_class, slots);
 }
 
-std::vector<OutfitPiece> ActorScene::weapons_of(const game::Creature& c) const {
+std::vector<OutfitPiece> ActorScene::pieces_of(const game::Creature& c) const {
     // Klasse 0: ohne die Standardteile der Helden.
-    return hero_outfit(s_.data().items, 0, creature_hands(s_.data().items, s_.data().weapons, c.equipment));
+    return hero_outfit(s_.data().items, 0, creature_slots(s_.data().items, s_.data().weapons, c.equipment));
 }
 
 int ActorScene::preload_around(int cx, int cy, int radius, double now) {
@@ -299,7 +299,7 @@ int ActorScene::preload_around(int cx, int cy, int radius, double now) {
     for (const game::Creature& c : s_.population().creatures())
         if (!c.gone && std::abs(c.cell_x() - cx) <= radius && std::abs(c.cell_y() - cy) <= radius) {
             names.insert(s_.types().get(c.type).model);
-            for (const OutfitPiece& p : weapons_of(c)) names.insert(p.model);
+            for (const OutfitPiece& p : pieces_of(c)) names.insert(p.model);
         }
     for (const game::WorldObject& o : s_.population().objects())
         if (!o.gone && std::abs(o.cx - cx) <= radius && std::abs(o.cy - cy) <= radius &&
@@ -400,7 +400,7 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             using A = game::FightPose::Action;
             p.fades = c.follows() || pose.action == A::Stance || pose.action == A::Attack || pose.action == A::Hit;
             if (!c.equipment.empty()) {
-                const std::vector<OutfitPiece> held = weapons_of(c);
+                const std::vector<OutfitPiece> held = pieces_of(c);
                 if (!held.empty())
                     p.pieces = std::make_shared<const std::vector<ScenePiece>>(load_pieces(models_, held, now));
                 p.seconds = now;

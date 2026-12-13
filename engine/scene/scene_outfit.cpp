@@ -1,4 +1,6 @@
 #include "scene/scene_outfit.h"
+#include "gamedata/items.h"
+#include "rules/item_rules.h"
 
 #include <map>
 
@@ -7,6 +9,21 @@ namespace sacred::scene {
 OutfitSlots worn_slots(const game::HeroInventory& inventory) {
     static_assert(rules::kEquipSlots == kOutfitSlots, "Plätze der Regeln und des Zubehörs");
     return inventory.worn_types();
+}
+
+OutfitSlots creature_slots(const ItemTable& items, const WeaponTable& weapons, const std::vector<int32_t>& equipment) {
+    OutfitSlots slots = creature_hands(items, weapons, equipment);
+    for (const int32_t t : equipment) {
+        if (t <= 0 || size_t(t) >= items.size()) continue;
+        const int category = items[size_t(t)].category();
+        for (int s = 0; s < kOutfitSlots; ++s) {
+            if (slots[size_t(s)] || s == rules::kLeftHand || s == rules::kRightHand) continue;
+            if (!rules::slot_accepts(s, category, uint32_t(t), 0)) continue;
+            slots[size_t(s)] = uint32_t(t);
+            break;
+        }
+    }
+    return slots;
 }
 
 std::vector<ScenePiece> load_pieces(ActorModels& models, const std::vector<OutfitPiece>& pieces, double now) {

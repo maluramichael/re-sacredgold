@@ -22,6 +22,10 @@ struct ScenePiece {
 // Belegung der 19 Plätze mit Item-Typen.
 OutfitSlots worn_slots(const game::HeroInventory& inventory);
 
+// Plätze einer Kreatur nach ihrem equipment: die Hände wie im Kampf (0x54ACC0), jedes weitere Teil in den ersten
+// freien Platz seiner Kategorie (0x54B130).
+OutfitSlots creature_slots(const ItemTable& items, const WeaponTable& weapons, const std::vector<int32_t>& equipment);
+
 // Modelle zu den Teilen, sofort geladen (ein Wechsel im Inventar soll im nächsten Bild zu sehen sein). Teile ohne
 // Modell in models.pak fehlen im Ergebnis.
 std::vector<ScenePiece> load_pieces(ActorModels& models, const std::vector<OutfitPiece>& pieces, double now);

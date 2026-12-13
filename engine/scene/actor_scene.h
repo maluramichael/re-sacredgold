@@ -86,7 +86,7 @@ public:
     // Zubehör des Helden, wie es das letzte collect oder preload_around aus dem Inventar gebaut hat.
     const std::vector<OutfitPiece>& hero_pieces() const { return hero_pieces_; }
     // Waffen und Schild in den Händen einer Kreatur, wie collect sie zeichnet.
-    std::vector<OutfitPiece> weapons_of(const game::Creature& c) const;
+    std::vector<OutfitPiece> pieces_of(const game::Creature& c) const;
 
 private:
     // Baut das Zubehör neu, wenn sich die Belegung der Plätze geändert hat.
