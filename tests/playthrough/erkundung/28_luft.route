@@ -1,0 +1,15 @@
+# Quest 61, erstes Element (Luft): aus der Bibliothek zurück, durch den Keller zum Ausgang 5.7.4, nur dort beginnt der
+# Weg nach Westen. Die Route endet 4 Zellen vor der Klickfläche (857,1755, Ebene 2): deren Zellen sind nicht
+# begehbar, und der Zeiger trifft nur begehbare Zellen (offen, Karte 3706).
+step S11
+limit 6000
+protect on
+gate 4091 6307 1320 1521
+gate 1359 1604 5619 2256
+march 5460 2148 4
+gate 5456 2145 1093 1753
+march 857 1755 6
+walk 861 1757 0            # die Treppe hinauf auf die oberste Ebene, von dort ist die Zelle im Bild
+wait 3
+shot 61-luft
+expect quest 61 open

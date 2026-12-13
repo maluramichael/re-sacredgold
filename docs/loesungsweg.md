@@ -135,3 +135,9 @@ Drei Guides, drei Aussagen. Aus den Skripten, beide Ausgänge in der Engine gesp
 - Es ist eine Rune, nicht zwei. "Hexe nicht gefunden" können die Skripte nicht erklären, sie wird ohne Bedingung erzeugt.
 
 Ausprobieren: Launcher, Reiter Try, Zeile `xarana`.
+
+### Stand des Wegs (Erkundung, 13.12.2026)
+
+- Quest 50 zu 61 läuft (Routen `26_bibliothek`, `27_buch`): Der Teleporter 5.8 (Zelle 1317,1521) ist vom Klosterhof nicht zu Fuß erreichbar, der Weg führt durch den Keller (rein über 5.7, raus über 5.7.3).
+- Zum Luft-Element (`28_luft`): Kellerausgang 5.7.4 (1093,1753), dann westlich bis 861,1757 auf Ebene 2.
+- Offen: Die vier Klickflächen `posElementLuft1` bis `4` (857..858, 1755..1756, Ebene 2) liegen auf unbegehbaren Zellen. Die Engine bestimmt die Zelle unter dem Zeiger nur aus begehbaren Zellen (`screen_to_cell`, `engine/game/game.cpp`), die Fläche ist so nicht anklickbar. Die Exe prüft das Klickbit 0x80 an der Zelle des Zeigerpunkts (0x617A20 bis 0x617A5F, Punkt aus 0x611E20/0x611620); 0x611620 schiebt den Punkt auf eine begehbare Nachbarzelle (Prüfung 0x636C10) und hat bei acht Fehlschlägen einen Rückfall ab 0x61188A, der noch nicht gelesen ist.
