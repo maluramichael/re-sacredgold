@@ -5,6 +5,7 @@ limit 1500
 protect on
 walk 3362 2536 3
 walk 3374 2530 3
+buy 12 3374 2541         # Heiltränke nachkaufen (#3874)
 walk 3386 2530 3
 walk 3398 2530 3
 walk 3404 2529 1       # auf der Steinbrücke

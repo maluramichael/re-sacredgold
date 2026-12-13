@@ -8,9 +8,11 @@
 #include "combat_view.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "flow/save_store.h"
 #include "flow/showcase.h"
 #include "gfx/renderer.h"
 #include "hud/hud.h"
+#include "interact/interact_save.h"
 #include "interact_view.h"
 #include "re/mem_limit.h"
 #include "scene/actor_scene.h"
@@ -84,6 +86,7 @@ AutopilotOptions autopilot_options() {
     const char* out = arg_value("-autopilot-out");
     // Eigener Ordner fürs Schaufenster: jeder Lauf leert seinen, und nebenher kann der Test laufen (Pre-Push).
     o.out = out ? std::string(out) : path_join(exe, o.showcase ? "..\\showcase" : "..\\autopilot");
+    if (const char* f = arg_value("-autopilot-from")) o.from = f;
     if (const char* s = arg_value("-autopilot-seed")) o.seed = uint32_t(std::strtoul(s, nullptr, 10));
     if (const char* c = arg_value("-autopilot-class")) {
         o.hero_class = std::atoi(c);
@@ -112,6 +115,23 @@ AutopilotHost::AutopilotHost(const AutopilotOptions& opt, ShellParts parts) : op
                                                });
     pilot_->set_hero_class(opt_.hero_class);
     if (const char* to = std::getenv("SACRED_PLAY_TO")) pilot_->stop_after(to);
+    make_directory(path_join(opt_.out, "snap"));
+    if (opt_.from.empty()) return;
+    const std::string snap = path_join(opt_.out, "snap\\" + opt_.from + "\\" + SaveStore::file_name(kFromSlot));
+    const std::string slot = path_join(save_dir(), SaveStore::file_name(kFromSlot));
+    if (!pilot_->start_at(opt_.from) || !CopyFileA(snap.c_str(), slot.c_str(), FALSE))
+        throw std::runtime_error("-autopilot-from: kein Abschnitt oder kein Stand " + snap);
+}
+
+void AutopilotHost::section_begins(const std::string& name) {
+    game::GameSession* s = session();
+    if (!s || !*parts_.interaction) return;
+    // Je Abschnitt ein Ordner mit einem Spielstand im Format des Menüs (flow/save_store.h).
+    SaveFileData file;
+    file.slot = kFromSlot;
+    file.name = name;
+    file.state = interact::save_game(*s, **parts_.interaction);
+    SaveStore(path_join(opt_.out, "snap\\" + name)).write(file);
 }
 
 AutopilotHost::~AutopilotHost() {

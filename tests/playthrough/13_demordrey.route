@@ -49,6 +49,7 @@ walk 1730 2514 3
 walk 1729 2503 3
 walk 1729 2492 3
 walk 1729 2481 3
+buy 30 1713 2485         # Heiltränke nachkaufen (#3874)
 walk 1729 2470 3
 walk 1729 2459 3
 walk 1727 2448 3

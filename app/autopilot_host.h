@@ -48,11 +48,13 @@ struct AutopilotOptions {
     bool tiled = false;
     RECT tile = {};
     std::string routes, out;
+    std::string from;           // -autopilot-from: bei diesem Abschnitt mit dem Stand aus <out>/snap einsteigen
     std::string record;         // -showcase-record: Video des Laufs (record_play.h), nicht im Schaufenster
     double record_tempo = 1.0;  // -showcase-speed: Logikschritte je Videobild (ab 1.0)
     uint32_t seed = 1;          // Startwert des Zufalls der Sitzung (SessionConfig::seed)
     int hero_class = 1;  // Klasse des Helden (Nummern wie -class), bestimmt Heldenwahl und Routen (flow::load_routes)
 };
+constexpr int kFromSlot = 8;  // Spielstandplatz, in den -autopilot-from seinen Stand legt
 // Liest die Kommandozeile; wirft std::runtime_error bei einem falschen Wert.
 AutopilotOptions autopilot_options();
 
@@ -90,6 +92,7 @@ public:
     game::GameSession* session() override;
     const interact::Interaction* interaction() override;
     const game::View& camera() const override;
+    void section_begins(const std::string& name) override;
     int width() const override;
     int height() const override;
     bool target(const std::string& name, float& x, float& y) override;

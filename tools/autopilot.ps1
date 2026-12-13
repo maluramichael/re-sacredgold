@@ -11,7 +11,7 @@
 #                                                        fährt auch tests/playthrough/erkundung
 #   -IfData: ohne Spieldaten still überspringen (Exitcode 0).
 # Exitcode 0: der Lauf kommt so weit wie vermerkt (durch, oder bis zur Zeile "gap" der Routen); sonst der des Spiels.
-param([switch]$Build, [switch]$IfData, [string]$To = "", [string]$Out = "", [string]$Png = "", [int]$TimeoutSec = 1500, [int]$Seed = 1, [switch]$Explore, [int]$Class = 1, [string]$Record = "", [double]$Tempo = 0)
+param([switch]$Build, [switch]$IfData, [string]$To = "", [string]$Out = "", [string]$Png = "", [int]$TimeoutSec = 1500, [int]$Seed = 1, [switch]$Explore, [int]$Class = 1, [string]$Record = "", [double]$Tempo = 0, [string]$From = "")
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
 $game = Join-Path $repo ".local/game"
@@ -58,7 +58,8 @@ $a = @("-autopilot", "-data", "`"$game`"", "-routes", "`"$routes`"", "-autopilot
 if ($Seed -ne 1) { $a += @("-autopilot-seed", "$Seed") }
 if ($Class -ne 1) { $a += @("-autopilot-class", "$Class") }
 if ($Explore) { $a += @("-cheat-kill", "-cheat-speed", "3") }
-$full = -not $To -and -not $Explore -and $Seed -eq 1 -and $Class -eq 1
+if ($From) { $a += @("-autopilot-from", "$From") }
+$full = -not $From -and -not $To -and -not $Explore -and $Seed -eq 1 -and $Class -eq 1
 $length = Join-Path $repo ".local/autopilot-length.txt"
 if ($Record) {
 	# Rund eine Stunde Video: Tempo = Länge in 1x durch 3600 s (eine Nachkommastelle), die Länge merkt sich der letzte bestandene volle Lauf.

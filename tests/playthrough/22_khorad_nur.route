@@ -4,6 +4,7 @@ step S11
 limit 4000
 protect on
 gate res:17568 3409 3330
+buy 40 3444 3309         # Heiltränke nachkaufen (#3874)
 march 3484 3658 2
 talk res:17500         # der Torwächter von Khorad-Nur
 answer 1               # seinen Auftrag ablehnen: er greift an

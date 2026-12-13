@@ -2010,7 +2010,9 @@ int GameShell::run() {
         now_ = 0;
         start_multiplayer(h, c);
     }
-    if (const char* slot = (host_arg || join_arg) ? nullptr : arg_value("-load")) {
+    const std::string from_slot = std::to_string(kFromSlot);
+    const char* load = pilot_ && !auto_.from.empty() ? from_slot.c_str() : arg_value("-load");
+    if (const char* slot = (host_arg || join_arg) ? nullptr : load) {
         flow_.take_requests();
         flow_.start(false);
         begin_load(std::atoi(slot));

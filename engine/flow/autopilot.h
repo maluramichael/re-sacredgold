@@ -105,6 +105,8 @@ public:
     virtual game::GameSession* session() = 0;  // nullptr ohne geladene Sitzung
     virtual const interact::Interaction* interaction() = 0;
     virtual const game::View& camera() const = 0;
+    // Der Lauf beginnt den Abschnitt name: Stand sichern, damit ein späterer Lauf dort einsteigen kann.
+    virtual void section_begins(const std::string& /*name*/) {}
     virtual int width() const = 0;
     virtual int height() const = 0;
     virtual bool target(const std::string& name, float& x, float& y) = 0;
@@ -135,6 +137,15 @@ public:
     std::string overlay() const;
     // Nur Abschnitte bis zu diesem Namen (SACRED_PLAY_TO), leer: alle.
     void stop_after(std::string section) { stop_after_ = std::move(section); }
+    // Beginnt beim genannten Abschnitt statt beim ersten (der Stand dazu ist geladen). false: den gibt es nicht.
+    bool start_at(const std::string& section) {
+        for (size_t i = 0; i < sections_.size(); ++i)
+            if (sections_[i].name == section) {
+                section_ = i;
+                return true;
+            }
+        return false;
+    }
     // Klasse für "hero class" (Nummern wie bei -class, Vorgabe 1 Seraphim).
     void set_hero_class(int hero_class) { hero_class_ = hero_class; }
 

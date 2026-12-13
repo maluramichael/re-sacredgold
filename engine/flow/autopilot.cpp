@@ -977,6 +977,7 @@ Autopilot::Step Autopilot::open_shop(AutopilotView& v, const RouteStep& s) {
     const game::Creature* trader = nullptr;
     for (const game::Creature& c : session.population().creatures())
         if (!c.gone && c.floor == h.floor && v.interaction()->is_trader(c) &&
+            (s.args.size() <= 2 || cells(c.cell_x(), c.cell_y(), x, y) <= 40) &&  // nicht quer über die Karte
             (!trader || cells(c.cell_x(), c.cell_y(), x, y) < cells(trader->cell_x(), trader->cell_y(), x, y)))
             trader = &c;
     if (!trader || st_.tries > 15) {
@@ -990,12 +991,13 @@ Autopilot::Step Autopilot::open_shop(AutopilotView& v, const RouteStep& s) {
     return Step::Busy;
 }
 
-// "buy <n> [cx cy]": Heiltränke beim Händler, bis n gekauft sind oder Gold, Platz oder Ware fehlen. Ohne offenes
+// "buy <n> [cx cy]": Heiltränke beim Händler, bis n im Rucksack sind oder Gold, Platz oder Ware fehlen. Ohne offenes
 // Händlerfenster spricht er erst einen an; gekauft wird mit Reiter und Rechtsklick auf die Ware.
 Autopilot::Step Autopilot::step_buy(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     const interact::Interaction* in = v.interaction();
     if (!session || !in || !session->has_character() || v.state() != State::Playing) return Step::Busy;
+    if (st_.phase == 4) return Step::Done;  // der Rucksack samt Handel ist wieder zu
     if (!in->trade().creature) return open_shop(v, s);
     const game::HeroCharacter& hero = session->character();
     if (st_.phase == 3) {  // Rechtsklick gemacht: auf den Trank im Rucksack warten
@@ -1006,10 +1008,14 @@ Autopilot::Step Autopilot::step_buy(AutopilotView& v, const RouteStep& s) {
         }
         ++st_.target, st_.phase = 0;
     }
-    const ShopSpot spot = int(st_.target) < number(s, 0) ? potion_for_sale(hero, in->trade().stock) : ShopSpot();
+    const ShopSpot spot =
+        healing_potions(hero.inventory()) < number(s, 0) ? potion_for_sale(hero, in->trade().stock) : ShopSpot();
     if (!spot.at) {
-        say(format("Heiltränke gekauft: %u", st_.target));
-        return Step::Done;
+        say(format("Heiltränke gekauft: %u, im Rucksack %d", st_.target, healing_potions(hero.inventory())));
+        key("i");  // Handel zu, sonst deckt der Rucksack die Welt zu
+        cooldown_ = 30;
+        st_.phase = 4;
+        return Step::Busy;
     }
     float x = 0, y = 0;
     if (st_.phase == 0) {
@@ -1608,6 +1614,7 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
                 finish(AutopilotResult::Done);
                 return emit();
             }
+            v.section_begins(sections_[section_].name);
             continue;
         }
         const RouteStep& s = sec.steps[index_];
