@@ -43,6 +43,7 @@ public:
     // false: kein Platz, der Gegenstand bleibt liegen.
     virtual bool take_item(const LootItem& item) = 0;
     virtual void take_gold(int64_t amount) = 0;
+    virtual int64_t gold() const = 0;
 };
 
 class ItemBag final : public ItemSink {
@@ -53,7 +54,7 @@ public:
     }
     void take_gold(int64_t amount) override { gold_ += amount; }
     const std::vector<LootItem>& items() const { return items_; }
-    int64_t gold() const { return gold_; }
+    int64_t gold() const override { return gold_; }
 
 private:
     std::vector<LootItem> items_;

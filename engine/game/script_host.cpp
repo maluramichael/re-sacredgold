@@ -450,7 +450,7 @@ bool GameScriptHost::test_condition(const Operand& op, const CallContext& ctx) {
         const Creature* c = pop_.find_creature(op.s);
         return c && c->follows();
     }
-    // Übrige Weltbedingungen (Questgegenstände ...) gelten noch als falsch wie bei einem frischen Spiel.
+    // 95 ist in der Exe immer falsch (0x49981A: beide Zweige enden mit al=0). Unbekannte Tags ebenso.
     return false;
 }
 

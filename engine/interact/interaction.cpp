@@ -365,6 +365,10 @@ int Interaction::hook_condition(const Operand& op, const CallContext&) {
         case 0x3A:
             // Gegenstand dieses Namens beim Helden (0x4987B0); andere Kreaturen tragen hier nichts.
             return lower(op.s) == "hero" && held_.count(lower(op.s2)) ? 1 : 0;
+        case 0x93:
+            // Gold des Helden mindestens N (0x498C3C vergleicht cCreature +0x3EE, N ist ein u16 aus 0x473A58),
+            // samt AddGold dieses Takts, das noch nicht in der Ablage ist.
+            return sink_->gold() + (s_.host().gold() - last_gold_) >= op.v[0] ? 1 : 0;
         default:
             return -1;
     }

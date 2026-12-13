@@ -641,3 +641,21 @@ SACRED_TEST_DATA(interact_march_teleport) {
     check(in.reached && in.end.x == 3247 && in.end.y == 2527 && in.expanded < 2000,
           "Ziel im Teleporter: erreicht nach " + std::to_string(in.expanded) + " Zellen");
 }
+
+// 93: Gold des Helden mindestens N (Exe 0x498C3C), samt AddGold, das noch nicht in der Ablage ist. 95 ist in der Exe
+// immer falsch (0x49981A).
+SACRED_TEST_DATA(interact_gold_condition) {
+    const Play p(game_dir, 1);
+    hud::HeroItemSink sink(*p.s);
+    p.in->set_sink(&sink);
+    script::Operand op;
+    op.tag = 0x93;
+    op.v[0] = 100;
+    const script::CallContext ctx;
+    p.s->character().inventory().set_gold(99);
+    check(!p.s->host().test_condition(op, ctx), "99 Gold reichen nicht für 93:100");
+    p.s->character().inventory().set_gold(100);
+    check(p.s->host().test_condition(op, ctx), "100 Gold reichen für 93:100");
+    op.tag = 0x95;
+    check(!p.s->host().test_condition(op, ctx), "95 ist falsch");
+}
