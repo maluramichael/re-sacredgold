@@ -28,9 +28,7 @@ public:
         it.socketed = item.socketed;
         return hero.inventory().add_item(std::move(it)) != 0;
     }
-    int64_t gold() const override {
-        return session_.has_character() ? session_.character().inventory().gold() : 0;
-    }
+    int64_t gold() const override { return session_.has_character() ? session_.character().inventory().gold() : 0; }
     void take_gold(int64_t amount) override {
         if (!session_.has_character()) return;
         game::HeroInventory& inv = session_.character().inventory();

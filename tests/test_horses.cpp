@@ -699,7 +699,6 @@ SACRED_TEST(horse_save_stalls_without_gear) {
         w.f64(0), w.f64(0), w.i32(0), w.u32(0);
     }
     const std::vector<uint8_t> data = w.take();
-    const sacred::game::Horses::Stage st =
-        sacred::game::Horses::read(sacred::ByteView(data.data(), data.size()));
+    const sacred::game::Horses::Stage st = sacred::game::Horses::read(sacred::ByteView(data.data(), data.size()));
     sacred::test::check(st.stalls.size() == 12 && st.stalls[11].trader == 11, "12 Ställe ohne Ausrüstung gelesen");
 }
