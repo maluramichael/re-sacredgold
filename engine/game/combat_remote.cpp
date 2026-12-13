@@ -63,7 +63,7 @@ bool Combat::remote_strike(uint32_t id, const rules::CombatBlock& attacker, rule
     emit(CombatEvent::Kind::Hit, 0, id, res.damage, c->x, c->y, c->floor);
     if (f->health <= 0) {
         killer_player_ = player;
-        kill(*c, *f, true);  // Beute, Erfahrung des Hosts, Todesfunktionen wie bei einem eigenen Schlag
+        kill(*c, *f, Slayer::Hero);  // Beute, Erfahrung des Hosts, Todesfunktionen wie bei einem eigenen Schlag
         killer_player_ = 0;
     } else if (f->phase != CreatureFight::Phase::Strike) {
         f->hit_clip = 0;

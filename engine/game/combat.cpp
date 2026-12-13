@@ -489,7 +489,7 @@ int Combat::cheat_kill_in_sight() {
         CreatureFight* f = ensure(id);
         if (!c || !f || !f->attackable) continue;
         if (f->phase == CreatureFight::Phase::Dying || f->phase == CreatureFight::Phase::Dead) continue;
-        kill(*c, *f, true);
+        kill(*c, *f, Slayer::Hero);
         ++killed;
     }
     return killed;
@@ -666,7 +666,7 @@ void Combat::script_health(uint32_t id, int percent) {
     if (f->block.max_health < 1) f->block.max_health = (f->level + 1) * 100;
     f->health = int(int64_t(f->block.max_health) * percent / 100);
     if (!is_down(*f)) {
-        if (f->health <= 0) kill(*c, *f, false, false);
+        if (f->health <= 0) kill(*c, *f, Slayer::None);
     } else if (f->health >= 2) {
         rise(*c, *f);  // ab 2 Leben, darunter tut der Halt nichts (0x54E6D0)
     }
@@ -1161,7 +1161,7 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art) {
     numbers_.push_back(n);
     emit(CombatEvent::Kind::Hit, 0, c.id, res.damage, c.x, c.y, c.floor, weapon_profile, 1);
     if (f->health <= 0) {
-        kill(c, *f, true);
+        kill(c, *f, Slayer::Hero);
         return;
     }
     const bool low = double(f->health) < kCriticalVoice * double(f->block.max_health);
@@ -1169,7 +1169,7 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art) {
     if (f->phase != CreatureFight::Phase::Strike) f->hit_clip = 0;
 }
 
-void Combat::kill(Creature& c, CreatureFight& f, bool by_hero, bool killer) {
+void Combat::kill(Creature& c, CreatureFight& f, Slayer by) {
     f.health = 0;
     f.target = 0;
     f.phase = CreatureFight::Phase::Dying;
@@ -1180,6 +1180,7 @@ void Combat::kill(Creature& c, CreatureFight& f, bool by_hero, bool killer) {
     c.way_floor.clear();
     c.next = 0;
     c.stride = Stride::Stand;
+    const bool by_hero = by == Slayer::Hero;
     if (by_hero) ++stats_.kills;
     s_.events().emit(events::Kill{c.type, f.level, by_hero && !killer_player_, f.block.boss, f.block.champion});
     if (f.voice)
@@ -1191,8 +1192,8 @@ void Combat::kill(Creature& c, CreatureFight& f, bool by_hero, bool killer) {
         hero_.until_dead = false;
         hero_.strikes_left = 0;
     }
-    // Beute und Erfahrung nur für eine Tötung durch den Helden (ohne Töter vermutet nichts davon).
-    if (by_hero)
+    // Beute und Erfahrung nur für den Helden und die Seinen (ohne Töter vermutet nichts davon).
+    if (by == Slayer::Hero || by == Slayer::Follower)
         if (const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type))) reward(c, f, *rec);
     // Die Sterbeaktion würfelt ihre Bewegung erst, nachdem Beute und Erfahrung vergeben sind (0x533BA8, 0x53ECA0).
     f.death_slot = death_clip_slot(random_, timing(c.type, FightMotion::Death, 0, 228).valid);
@@ -1200,7 +1201,7 @@ void Combat::kill(Creature& c, CreatureFight& f, bool by_hero, bool killer) {
     roll_blood(c.type);
     // SetOnKill zählt nach der Beute und vor der Todesfunktion, gleich wer tötet (0x534795), außer Untoten der
     // Klasse 5, die wieder aufstehen (0x5337AB).
-    if (killer) {
+    if (by != Slayer::None) {
         const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type));
         if (!rec || rec->creature_class != 5) {
             const std::string counted = s_.host().count_kill(c.type);
@@ -1547,7 +1548,7 @@ void Combat::strike_creature(Creature& c, CreatureFight& f) {
     tf->health -= res.damage;
     emit(CombatEvent::Kind::Hit, c.id, t->id, res.damage, t->x, t->y, t->floor, creature_weapon_profile(c), 1);
     if (tf->health <= 0) {
-        kill(*t, *tf, false);
+        kill(*t, *tf, c.follows() || arts_->converted(c.id) ? Slayer::Follower : Slayer::Other);
         stand_down(c, f);
     } else if (tf->phase != CreatureFight::Phase::Strike) {
         tf->hit_clip = 0;

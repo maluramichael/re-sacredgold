@@ -200,6 +200,21 @@ void check_other_bats(ArtFixture& f) {
     check(bats.size() == 1 && b37 && b37->type == 596 && b37->follows(), "1037: Typ 596, Gefolge");
 }
 
+// Tötet das Gefolge, bekommt der Held Erfahrung und Beute (0x533CD2..0x533D07, Liste +0x39C). Steht zuletzt, der
+// Kill verschiebt den Zufall der anderen Prüfungen.
+void check_follower_kill(ArtFixture& f) {
+    night(f);
+    check(started(f.make(1027, 0)), "1027: Wolfsruf für die Tötung");
+    f.run(2.0);
+    const std::vector<uint32_t> wolf = f.arts().summoned(1027);
+    if (wolf.empty()) return check(false, "1027: ein Wolf für die Tötung");
+    const uint32_t prey = f.goblin(2), before = f.ch().experience();
+    f.combat().ensure(prey)->health = 1;
+    f.combat().script_attack(wolf[0], prey);
+    f.run(8.0);
+    check(f.ch().experience() > before, "Tötung durch den Wolf gibt dem Helden Erfahrung");
+}
+
 }  // namespace
 
 SACRED_TEST_DATA(combat_arts_vampiress) {
@@ -216,5 +231,6 @@ SACRED_TEST_DATA(combat_arts_vampiress) {
     check_raise_dead(f);
     check_blood_bats(f);
     check_other_bats(f);
+    check_follower_kill(f);
     check_night_lasts_longer(f);
 }

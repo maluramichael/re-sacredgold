@@ -409,8 +409,10 @@ private:
     void stand_down(Creature& c, CreatureFight& f);
     // Eine Leiche mit Leben steht auf, wo sie liegt.
     void rise(Creature& c, CreatureFight& f);
-    // killer false: Tod ohne Töter (SetHP 0), den SetOnKill nicht zählt (0x534F60).
-    void kill(Creature& c, CreatureFight& f, bool by_hero, bool killer = true);
+    // Wer getötet hat: None ohne Töter (SetHP 0), den SetOnKill nicht zählt (0x534F60); Follower ist Gefolge oder
+    // bekehrt und bringt dem Helden Beute und Erfahrung wie er selbst (0x533CD2, Liste +0x39C).
+    enum class Slayer : uint8_t { None, Other, Follower, Hero };
+    void kill(Creature& c, CreatureFight& f, Slayer by);
     void reward(Creature& c, const CreatureFight& f, const CreatureRecord& rec);
     bool holds_weapon(uint32_t type) const;
     // Waffe in der Hand einer Kreatur (Typ, 0 keine) und ihre Waffenklasse (14 zählt als 12).
