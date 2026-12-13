@@ -1,13 +1,15 @@
-# Quest 50: Eisriesen greifen die Klosterfeste an (Init50, ScriptAni50, TotEisriesen), danach führt der Kompass zur Bibliothek
-# der Ahnen (1328,1630, Eingang tpreinHQ_5.7, drinnen um 5536,2277); dort folgen das Hologramm (DlgHologram50) und
-# das Buch (NimmtBuch50), im Lauf noch nicht gefahren.
+# Quest 50: Eisriesen greifen die Klosterfeste an (Init50, ScriptAni50, TotEisriesen), danach in die Bibliothek der
+# Ahnen. Das Hologramm steht hinter Teleporter 5.8 (Gang bei 3987,6278 ruft KellerEing50, der Zeitgeber stellt es auf).
 step S11
 limit 3000
 protect on
 hunt 1348 1649 25
 shot 57-eisriesen-tot
-march 1328 1630 3
-gate 1328 1630 0 0        # der Teleport in die Bibliothek (OMO-1tprein1_HQ_5.7)
+# Der Eingang 5.8 liegt nördlich und ist vom Klosterhof aus nicht zu Fuß erreichbar: durch den Keller (5.7) und am
+# Ausgang 5.7.3 wieder hinaus.
+gate 1330 1632 5536 2277
+gate 5621 2254 1361 1604
+gate 1317 1521 4087 6307   # Teleporter 5.8 in die Bibliothek der Ahnen
 wait 3
 shot 58-bibliothek
 expect quest 50 open

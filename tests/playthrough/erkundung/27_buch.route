@@ -1,0 +1,16 @@
+# Quest 50 zu 61: in der Bibliothek der Ahnen das Hologramm (res:18213, Dialog:DlgHologram50) ansprechen, sein erster
+# Knopf ist NimmtBuch50; danach vergibt Shareefa (res:18237, Dialog:DlgShareef61) mit Init61 die vier Elemente.
+step S11
+limit 6000
+protect on
+march 3987 6277 2          # Auslöser KellerEing50: das Hologramm erscheint
+wait 3
+march res:18213 4
+talk res:18213
+answer 0
+shot 59-buch
+march res:18237 4
+talk res:18237
+answer 0
+shot 60-shareefa
+expect quest 61 open
