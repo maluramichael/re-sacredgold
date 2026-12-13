@@ -15,6 +15,7 @@
 #include "core/image_file.h"
 #include "game/hero_character.h"
 #include "game/horses.h"
+#include "game/save_io.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
 #include "gfx/soft_renderer.h"
@@ -683,4 +684,22 @@ SACRED_TEST_DATA(horse_save) {
     check(!r.s->horses().riding() && r.s->horses().own() == horse && !r.s->character().rider().on &&
               r.s->game().config().run_speed < run,
           "ohne Sattel, das Pferd bleibt das eigene, Tempo zu Fuß");
+}
+
+// Ein Stall ohne Ausrüstung belegt 44 Byte: eine Liste davon am Ende des Abschnitts muss sich lesen lassen.
+SACRED_TEST(horse_save_stalls_without_gear) {
+    sacred::game::SaveWriter w;
+    w.u32(1);  // Fassung
+    w.u32(0), w.u32(0);
+    w.count(0);
+    w.count(12);
+    for (uint32_t i = 0; i < 12; ++i) {
+        w.u32(i), w.i32(0), w.i32(0), w.i32(1);
+        w.count(0);
+        w.f64(0), w.f64(0), w.i32(0), w.u32(0);
+    }
+    const std::vector<uint8_t> data = w.take();
+    const sacred::game::Horses::Stage st =
+        sacred::game::Horses::read(sacred::ByteView(data.data(), data.size()));
+    sacred::test::check(st.stalls.size() == 12 && st.stalls[11].trader == 11, "12 Ställe ohne Ausrüstung gelesen");
 }

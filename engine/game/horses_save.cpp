@@ -62,7 +62,7 @@ Horses::Stage Horses::read(ByteView body) {
         h.trader = r.u32();
         st.info[id] = h;
     }
-    st.stalls.resize(r.count(48));
+    st.stalls.resize(r.count(44));  // so groß ist ein Stall ohne Ausrüstung
     for (Stall& s : st.stalls) {
         s.trader = r.u32();
         s.type = r.i32();
