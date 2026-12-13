@@ -49,6 +49,21 @@ Der Weg, den der Autopilot geht (`docs/durchspielen.md`, `tests/playthrough/*.ro
 
 Der Wegpunkt (Teleporterstein) nordöstlich der Garnison, den die Lösung vor Porto Vallum empfiehlt, nutzt der Lauf noch nicht; er geht zu Fuß.
 
+## Questwechsel 61 bis 81 laut Skripten (#3706)
+
+Aus `bin/TYPE_NPC_SERAPHIM` gezogen: jede Funktion mit `TriggerQuest`/`ExitQuest` 6x bis 8x und ihr Auslöser im Spiel (die `kapNN`-Aufrufe sind Kapitelsprünge und zählen nicht). Noch nicht gefahren.
+
+| Wechsel | Funktion | Auslöser |
+|---|---|---|
+| 50 zu 61 | `Init61` | Knopf in `Dialog:DlgShareef61`; danach die vier Elemente (`MouseEvent` an `posElementLuft1..4` 857,1755 Ebene 2, `posElementFeuer1`, `posElementWasser1` 200,3299, `posElementErde` 4513,489) |
+| 65 (Nebenschritt) | `Init65`, `Exit65` | Knöpfe in `Dialog:DlgTorfstecher` (Schalter am Staudamm) |
+| 61 zu 67 | `Init67` | `Dialog:DlgShareef67` |
+| 67 zu 71 | `Init71` | `Dialog:DlgPrinzValor71` |
+| 71 zu 72 | `Init72` | `Dialog:DlgPrinzValor72` |
+| 72 zu 73 | `Init73` | `Dialog:DlgShareef73` oder am Ende der Szene (`AnimEnd72`) |
+| 73 zu 74 | `Init74` | `Dialog:DlgShareef74` |
+| 74 zu 81 | `Init81` | `Dialog:DlgValor81` oder `Goto_Finale81` |
+
 ## Titel und Reihenfolge der Hauptquest, an den Spieldaten geprüft
 
 Titel aus `scripts/us/global.res` (#3876, 11.12.2026). Guides nennen für Akt III und IV je zwei Namen.
