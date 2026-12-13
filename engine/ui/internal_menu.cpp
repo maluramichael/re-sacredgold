@@ -451,13 +451,9 @@ void InternalMenu::load(const UiSettings& s) {
     kv_ = ini_lines(format_settings(s));
     IniMap read = kv_;
     menu_.load(ini_store(read));
-    // Die Schreibweise, die das Menü zu jedem Schlüssel hat: nur was der Spieler ändert, geht in die Datei (ein
-    // ui_scale von 1.25, den die Liste nicht kennt, bleibt so stehen).
+    // Das Menü schreibt nur Geändertes (ein ui_scale von 1.25, den die Liste nicht kennt, bleibt so stehen); canon_
+    // merkt, was schon übernommen ist.
     canon_.clear();
-    re::menu::Store dry;
-    dry.read = [](const char*, const char*) { return std::optional<std::string>(); };
-    dry.write = [this](const char*, const char* key, const std::string& v) { canon_[key] = v; };
-    menu_.save(dry);
     dirty_ = false;
 }
 

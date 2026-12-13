@@ -99,6 +99,7 @@
 #define IDC_DEV_ROUTES 1246
 #define IDC_DEV_AUTOPILOT_OUT 1247
 #define IDC_DEV_AUTOPILOT_SEED 1248
+#define IDC_DEV_AUTOPILOT_FROM 1401  // NOLINT(cppcoreguidelines-macro-usage): rc braucht das Makro
 #define IDC_DEV_AUTOPILOT_RECORD 1383
 #define IDC_DEV_RECORD_TEMPO 1384
 #define IDC_DEV_DAYTIME 1249

@@ -221,6 +221,7 @@ const std::vector<SwitchControl>& switch_controls() {
         SW("-showcase-hold", Check, IDC_DEV_SHOWCASE_HOLD),
         SW("-routes", Text, IDC_DEV_ROUTES),
         SW("-autopilot-out", Text, IDC_DEV_AUTOPILOT_OUT),
+        SW("-autopilot-from", Text, IDC_DEV_AUTOPILOT_FROM),
         SW("-showcase-record", Text, IDC_DEV_AUTOPILOT_RECORD),
         range(SW("-showcase-speed", Decimal, IDC_DEV_RECORD_TEMPO), 1, 0),
         SW("-autopilot-seed", Text, IDC_DEV_AUTOPILOT_SEED),

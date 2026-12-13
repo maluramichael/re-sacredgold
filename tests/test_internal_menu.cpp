@@ -170,9 +170,10 @@ SACRED_TEST(internal_menu_store) {
           "Werte aus der Tabelle");
     check(raw.value("sfx_volume") == 64 && raw.value("autosave") == 1 && raw.value("ui_scale") == 0,
           "ungültige Werte (zu groß, Wort, unbekannte Stufe) werden zur Vorgabe");
+    raw.set("vsync", 1);
     raw.save(ini_store(m));
-    check(m["unbekannt"] == "7" && m["music_volume"] == "40" && m["menu_key"] == "F11" && m["sfx_volume"] == "64",
-          "Speichern behält unbekannte Schlüssel und schreibt die Werte");
+    check(m["unbekannt"] == "7" && m["vsync"] == "1" && m["music_volume"] == "40" && m["sfx_volume"] == "999",
+          "Speichern schreibt nur Geändertes, unbekannte Schlüssel und ungültige Werte bleiben");
     check(ini_text(ini_lines(ini_text(m))) == ini_text(m), "ini_text liest sich wieder ein");
 
     // Das Menü über UiSettings: nur geänderte Schlüssel gehen zurück; ein ui_scale, den die Liste nicht kennt, bleibt.

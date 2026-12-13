@@ -261,6 +261,8 @@ BEGIN
     EDITTEXT        IDC_DEV_AUTOPILOT_OUT, 90, 50, 320, 14, ES_AUTOHSCROLL
     LTEXT           "Hero class", -1, 10, 70, 70, 10
     COMBOBOX        IDC_DEV_AUTOPILOT_CLASS, 90, 68, 116, 140, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+    LTEXT           "From section", -1, 224, 70, 60, 10
+    EDITTEXT        IDC_DEV_AUTOPILOT_FROM, 288, 68, 122, 14, ES_AUTOHSCROLL
     GROUPBOX        "Showcase", -1, 4, 96, 412, 74
     AUTOCHECKBOX    "Watch the run in a window that does not take the focus", IDC_DEV_SHOWCASE, 10, 109, 300, 12
     LTEXT           "Window x,y,w,h", -1, 10, 128, 70, 10
