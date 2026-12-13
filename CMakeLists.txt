@@ -33,7 +33,7 @@ include(cmake/ReCheck.cmake)
 # (Log, Testrahmen, Skalierung), anvil::lua, anvil::lobby. master_server/Dockerfile liest den Tag aus der
 # FetchContent_Declare-Zeile.
 include(FetchContent)
-FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.1.0)
+FetchContent_Declare(anvil GIT_REPOSITORY https://github.com/maluramichael/anvil.git GIT_TAG v0.3.0)
 set(ANVIL_BUILD_TESTS OFF)
 FetchContent_MakeAvailable(anvil)
 
