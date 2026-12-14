@@ -1,6 +1,7 @@
 // Waldelfe: Pfeile 1004, 1007, 1008, Multipfeil 1005, Verwandlung, Tarnung, Dornen, Käfig und Seelen (engine/game/
 // arts_wood_elf.cpp).
 #include "art_fixture.h"
+#include "gamedata/sound_profiles.h"
 
 namespace {
 
@@ -156,4 +157,49 @@ SACRED_TEST_DATA(combat_arts_wood_elf) {
     check_spider_arrow(f, bow);
     check_unicorn(f);
     check_nature_spells(f);
+}
+
+// Fernkampf (#4012): mit dem Bogen schießt die Waldelfe von ihrem Platz aus, Strg+Klick schießt ohne hinzugehen.
+SACRED_TEST_DATA(combat_bow) {
+    ArtFixture f(game_dir, 5);
+    check(f.combat().hero_ranged(), "die Waldelfe hält den Bogen");
+    const uint32_t gob = f.goblin(8);
+    const double x = f.hero().x, y = f.hero().y;
+    const game::Creature* g = f.creature(gob);
+    const double d = std::hypot(g->x - x, g->y - y);
+    check(d > 300 && d < 800, "Ziel in Schussweite, außerhalb der Nahkampfreichweite: " + num(d));
+    check(f.combat().attack(gob), "Angriff befohlen");
+    f.combat().set_held(true);
+    f.run(6.0);
+    check(f.hero().x == x && f.hero().y == y, "sie bleibt stehen");
+    check(f.lost(gob) > 0, "Pfeile treffen, Schaden " + std::to_string(f.lost(gob)));
+    const SoundProfileTable sounds = SoundProfileTable::load(std::string(game_dir) + "/PAK/sndProfiles.pak");
+    bool shot = false;
+    for (const game::CombatEvent& e : f.combat().take_events())
+        shot = shot || (e.kind == game::CombatEvent::Kind::Woosh && e.group == 3 && e.profile < sounds.size() &&
+                        !sounds[e.profile].variants(3).empty());
+    check(shot, "der Schuss klingt nach dem Bogen (Gruppe SHOOT)");
+    const game::Combat::HealthRing ring = f.combat().health_ring(gob);
+    check(ring.alpha == 255 && ring.frame == 0xff0000u, "Lebensring am getroffenen Gegner, Rahmen rot");
+    check(f.combat().health_ring(0).alpha > 0, "Lebensring am kämpfenden Helden");
+
+    again(f);
+    const uint32_t far = f.goblin(8);
+    f.combat().set_held(false);
+    bool ordered = true;
+    for (int i = 0; i < 5; ++i) {  // ein Klick ein Schuss, nicht jeder trifft
+        ordered = f.combat().attack_here(0, 0, far) && ordered;
+        f.run(1.5);
+    }
+    check(ordered, "Strg+Klick auf die Kreatur");
+    f.run(3.0);
+    check(f.hero().x == x && f.hero().y == y && f.lost(far) > 0, "Strg+Klick trifft von der Stelle aus");
+
+    f.combat().take_events();
+    check(f.combat().attack_here(x + 300.0, y, 0), "Strg+Klick auf den Boden");
+    f.run(2.0);
+    int shots = 0;
+    for (const game::CombatEvent& e : f.combat().take_events())
+        shots += e.kind == game::CombatEvent::Kind::Woosh && e.group == 3;
+    check(shots == 1 && f.hero().x == x && f.hero().y == y, "ein Schuss in die Luft, ohne zu laufen");
 }

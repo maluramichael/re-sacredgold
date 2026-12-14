@@ -63,6 +63,35 @@ uint32_t potion_of_kind(const game::HeroInventory& inv, int kind) {
 
 }  // namespace
 
+uint32_t put_sound(uint8_t category) {
+    switch (category) {
+        case 6:
+        case 18:
+        case 19:
+        case 21:
+        case 23:
+        case 24:
+            return 7116;  // Stoff
+        case 8:
+            return 7007;  // Ring
+        case 9:
+            return 7019;  // Trank
+        case 13:
+            return 7115;  // Schild
+        case 14:
+            return 7114;  // Schlüssel
+        case 16:
+            return 7107;  // Buch
+        case 17:
+            return 7113;  // Helm
+        case 20:
+        case 28:
+            return 7020;  // Amulett
+        default:
+            return 7005;  // Metall
+    }
+}
+
 void Hud::set_inventory_open(bool on, game::HeroCharacter* hero) {
     inventory_ = on;
     stats_ = on;
@@ -95,6 +124,8 @@ void Hud::drink(game::HeroCharacter& hero, int kind, HudFrame& out) {
     }
     hero.set_health(h);
     inv.remove(id);
+    out.sounds.push_back(kSoundDrink[id % 3]);  // das Original würfelt rand() % 3
+    out.sounds.push_back(kSoundUseItem);
     out.message = "Heiltrank getrunken: Leben " + std::to_string(h);
 }
 
@@ -146,7 +177,14 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
     const int n = bar_slots(hero.level());
 
     // Tasten
-    if (in.key_inventory) set_inventory_open(!inventory_, &hero);
+    // Von Hand geöffnet (Taste, Knopf, "+"): der Ton des Fensters, im nächsten Bild; Händler und Truhe bringen ihren
+    // mit.
+    if (opened_) out.sounds.push_back(kSoundInventory);
+    opened_ = false;
+    if (in.key_inventory) {
+        opened_ = !inventory_;
+        set_inventory_open(!inventory_, &hero);
+    }
     if (in.key_character) {
         stats_ = !stats_;
         learning_ = false;
@@ -179,6 +217,16 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
     auto result = [&](const char* what, game::InventoryResult r) {
         out.message = std::string(what) + ": " + game::inventory_result_name(r);
     };
+    // Ein Gegenstand kommt an seinen Platz: der Ton seiner Art (vor dem Zug gelesen).
+    auto category = [&](uint32_t item) {
+        const game::InventoryItem* i = inv.item(item);
+        return i ? uint8_t(i->category) : uint8_t(0);
+    };
+    auto held_category = [&]() { return inv.held_item() ? uint8_t(inv.held_item()->category) : uint8_t(0); };
+    auto put = [&](const char* what, uint8_t cat, game::InventoryResult r) {
+        result(what, r);
+        if (r == game::InventoryResult::Ok) out.sounds.push_back(put_sound(cat));
+    };
 
     // Kunstplätze: links wählt, rechts legt die nächste bekannte Kunst darauf (eigene Festlegung). Tooltip: Name
     // und Restzeit.
@@ -200,7 +248,10 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
 
     // "+" neben der Bildnisspalte öffnet das Inventar (0x6E1BC0). Sonst Statistikfenster.
     if (over_points) {
-        if (in.left_pressed) set_inventory_open(true, &hero);
+        if (in.left_pressed) {
+            set_inventory_open(true, &hero);
+            opened_ = true;
+        }
         used = press;
     } else if (over_stats) {
         if (in.left_pressed) {
@@ -238,12 +289,14 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
                 tip_anchor_ = kEqA;
             }
             if (in.left_pressed) {
-                if (inv.held())
-                    result("anlegen", inv.equip_held(s, who));
-                else if (id)
+                if (inv.held()) {
+                    const uint8_t cat = held_category();
+                    put("anlegen", cat, inv.equip_held(s, who));
+                } else if (id)
                     result("abnehmen", inv.pick_up(id));
             } else if (in.right_pressed && id && !inv.held()) {
-                result("in den Rucksack", inv.unequip_to_backpack(s));
+                const uint8_t cat = category(id);
+                put("in den Rucksack", cat, inv.unequip_to_backpack(s));
             }
             break;
         }
@@ -261,7 +314,10 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
                 const float ox = vx - held_offset(h->size.width), oy = vy - held_offset(h->size.height);
                 cx = int(std::floor((ox - kGridX) / kCell));
                 cy = int(std::floor((oy - kGridY) / kCell));
-                if (in.left_pressed) result("ablegen", inv.drop_at(cx, cy));
+                if (in.left_pressed) {
+                    const uint8_t cat = held_category();
+                    put("ablegen", cat, inv.drop_at(cx, cy));
+                }
             } else if (grid_cell_at(vx, vy, cx, cy)) {
                 const uint32_t id = inv.at_cell(cx, cy);
                 if (id) {
@@ -274,8 +330,10 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
                         result("aufnehmen", inv.pick_up(id));
                     else if (in.right_pressed && inv.item(id)->category == rules::cat::Rune) {
                         if (hero.read_rune(id)) tip_item_ = 0;
-                    } else if (in.right_pressed)
-                        result("anlegen", inv.equip_from_backpack(id, who));
+                    } else if (in.right_pressed) {
+                        const uint8_t cat = category(id);
+                        put("anlegen", cat, inv.equip_from_backpack(id, who));
+                    }
                 }
             }
         }
@@ -292,8 +350,10 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
             tip_anchor_ = kBarA;
             if (in.left_pressed) {
                 used = true;
+                out.sounds.push_back(kSoundClick);
                 switch (BarButton(b)) {
                     case BarButton::Inventory:
+                        opened_ = !inventory_;
                         set_inventory_open(!inventory_, &hero);
                         break;
                     case BarButton::Options:
@@ -324,8 +384,10 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
                 if (const game::InventoryItem* h = inv.held_item()) {
                     const int slot = inv.slot_takes(rules::kRightHand, *h) ? rules::kRightHand : rules::kLeftHand;
                     result("in den Waffensatz", inv.equip_held(slot, who));
+                    out.sounds.push_back(kSoundWeaponSet);
                 } else if (inventory_ && (right || left)) {
                     result("aus dem Waffensatz", inv.pick_up(right ? right : left));
+                    out.sounds.push_back(kSoundWeaponSet);
                 }
             }
         }

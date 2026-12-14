@@ -55,13 +55,22 @@ struct HudInput {
 };
 
 struct HudFrame {
-    bool over_ui = false;       // Maus über Leiste, Bildnis oder offenem Fenster: kein Laufen
-    bool click_used = false;    // ein Klick wurde von der Oberfläche genommen
-    bool escape_used = false;   // Esc hat ein Fenster geschlossen (kein Esc-Menü)
-    bool open_options = false;  // Knopf Optionen: Esc-Menü öffnen
-    bool drop_held = false;     // Klick in die Welt mit gehaltenem Gegenstand
-    std::string message;        // was geschah (Log)
+    bool over_ui = false;          // Maus über Leiste, Bildnis oder offenem Fenster: kein Laufen
+    bool click_used = false;       // ein Klick wurde von der Oberfläche genommen
+    bool escape_used = false;      // Esc hat ein Fenster geschlossen (kein Esc-Menü)
+    bool open_options = false;     // Knopf Optionen: Esc-Menü öffnen
+    bool drop_held = false;        // Klick in die Welt mit gehaltenem Gegenstand
+    std::string message;           // was geschah (Log)
+    std::vector<uint32_t> sounds;  // Töne der Oberfläche in diesem Bild
 };
+
+// Oberflächentöne (OpenSacred sound.md "Items, gold and levels" und "(14, 2)", dort am Original mitgeschnitten):
+// Knopf, Inventar zeigen, Waffensatz; Aufnehmen an den Zeiger ist im Original stumm.
+constexpr uint32_t kSoundClick = 7000, kSoundInventory = 7112, kSoundWeaponSet = 7005;
+constexpr uint32_t kSoundDrink[3] = {7003, 7001, 7008};
+constexpr uint32_t kSoundUseItem = 7006;
+// Ablegen ins Raster oder in einen Platz klingt nach der Art des Gegenstands (Items.pak +0x2E).
+uint32_t put_sound(uint8_t category);
 
 class Hud {
 public:
@@ -124,6 +133,7 @@ private:
     bool map_open_ = false;
     ItemPictures* pictures_ = nullptr;
     bool inventory_ = false;
+    bool opened_ = false;  // gerade von Hand geöffnet: Ton
     bool stats_ = false;
     bool show_attributes_ = false;
     bool learning_ = false;

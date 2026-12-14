@@ -1,7 +1,7 @@
 // Künste der Waldelfe (#3708): die Pfeile 1004, 1006, 1007 und 1008, der Multipfeil 1005 und die Zauber Einhorn 3,
 // Verwandlung 36, Tarnung 38, Dornen 39, Pflanzenkäfig 40 und Verlorene Seelen 41. Quelle OpenSacred docs/re/arts.md
 // "The Wood Elf's" und "The Wood Elf's spells" (Exe 0x50AC00, 0x525C8C bis 0x5268E5, dort gelesen). Die Pfeile fliegen
-// hier als Geschosse der Kunst (es gibt noch keinen Fernkampf); Spinnenpfeil 1006 und Einhorn 3 rufen Kreaturen
+// hier als Geschosse der Kunst; Spinnenpfeil 1006 und Einhorn 3 rufen Kreaturen
 // (game/arts_summons.cpp).
 #include <algorithm>
 #include <cmath>
@@ -118,10 +118,10 @@ bool HeroArts::run_wood_elf(double u, bool end) {
                 }
                 start_regen();
                 burst(h.x, h.y, h.floor, 0xffd0e090u, 25, 0.3);
+                c_.shot_sound();
             }
             return true;
-        case 1005:  // Multipfeil: 20 s lang, ⌊(50 + 144 L) / (77 + 20 L)⌋ Pfeile je Schuss (ohne Fernkampf nur die
-                    // Frist)
+        case 1005:  // Multipfeil: 20 s lang, ⌊(50 + 144 L) / (77 + 20 L)⌋ Pfeile je Schuss (HeroArts::loose_arrow)
             if (!a.acted) {
                 a.acted = true;
                 Effect e;
@@ -129,6 +129,8 @@ bool HeroArts::run_wood_elf(double u, bool end) {
                 e.level = L;
                 e.from = now_;
                 e.until = now_ + w->c_base + w->c_step * L;
+                const double per = w->b_base + double(w->b_step) * L;
+                e.arrows = per > 0 ? int((w->factor_base + double(w->factor_step) * L) / per) : 1;
                 add_effect(e);
                 start_regen();
                 burst(h.x, h.y, h.floor, 0xff80ff80u, 40, 0.6);
@@ -200,9 +202,11 @@ bool HeroArts::cast_wood_elf() {
                 if (f->level * (f->block.boss ? 1.3 : 1.0) >= 0.4 * c_.hero_level() + 5.0 * L) continue;
                 Held& held = held_[cid];
                 held.calm_until = (std::max)(held.calm_until, now_ + (f->block.boss ? seconds / 3 : seconds));
+                sound(2064, cr->x, cr->y, cr->floor);  // HELF_VERWANDLUNG_HIT (0x795E20)
                 burst(cr->x, cr->y, cr->floor, 0xffe0a0ffu, 40, 1.0);
                 ++n;
             }
+            sound(2063, h.x, h.y, h.floor);  // HELF_VERWANDLUNG_CAST, am Ring
             for (int k = 0; k < 16; ++k)
                 burst(h.x + 200.0 * std::sin(k * kPi / 8), h.y + 200.0 * std::cos(k * kPi / 8), h.floor, 0xffe0a0ffu,
                       20, 1.0);

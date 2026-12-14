@@ -159,6 +159,8 @@ public:
     float health_regen_factor() const;
     // Unter 1018 (Ziel weiter als 200) oder 1019 ist der Angriff ein Schuss.
     bool shoots(double distance) const;
+    // Gewöhnlicher Pfeil oder Bolzen in Richtung (tx, ty) (game::Combat, Fernkampf).
+    void loose_arrow(double tx, double ty);
     void begin_shot(Creature& target);
 
     const std::vector<ArtVisual>& visuals() const { return visuals_; }
@@ -212,6 +214,7 @@ private:
         int level = 1;
         int bolts = 0;  // 16 (1018) oder 17 (1019)
         int deflect = 0;
+        int arrows = 0;        // 1005: Pfeile je Schuss
         int strike_value = 0;  // Wirkung 18 (1016): ganzer Wert, den die Klinge je Sekunde auf einen Gegner gibt
         double next_strike = 0;
         uint32_t flags = 0;  // Marken der Sonderkünste der Klassen (arts_<klasse>.cpp)
@@ -235,9 +238,11 @@ private:
         int mode = 0, index = 0;
         double speed = 0, born = 0, cx = 0, cy = 0;
         uint32_t color = 0;  // 0: Farbe nach dem Schlüssel
-        bool once = false;   // verschwindet nach dem ersten Treffer (Pentagramm, Bombe)
-        int sudden = 0;      // Gegner bis zu dieser Stufe sterben sofort (Pentagramm)
-        double weaken = 0;   // Höllenfurcht: Wert der Wirkungen 1 und 2 (negativ) auf A und D der Gegner, kein Schaden
+        uint16_t cry = 0;    // Ton, einmal bei cry_at
+        double cry_at = 0;
+        bool once = false;  // verschwindet nach dem ersten Treffer (Pentagramm, Bombe)
+        int sudden = 0;     // Gegner bis zu dieser Stufe sterben sofort (Pentagramm)
+        double weaken = 0;  // Höllenfurcht: Wert der Wirkungen 1 und 2 (negativ) auf A und D der Gegner, kein Schaden
     };
     // Wirkungen 1 und 2 auf eine Kreatur (A und D mal (Faktor + Wert) / Faktor), solange sie halten; a0, d0 die Werte
     // davor, a1, d1 die gesetzten (nur was noch so steht, wird zurückgesetzt, ein neuer Block bleibt).
@@ -260,7 +265,8 @@ private:
         // Pfeile der Waldelfe: Schlag mit Faktor statt Zaubertreffer, Lenkpfeil (home: Ziel, Wendung je Sekunde).
         float strike_factor = 0;
         uint32_t home = 0;
-        uint16_t art = 0;  // die Kunst, die es schoss
+        uint16_t art = 0;    // die Kunst, die es schoss
+        bool plain = false;  // gewöhnlicher Schuss: der Schlag der Waffe am ersten Treffer
     };
     // Verzögerte Taten der Klassen (Phasen: der Held steht nach 2,8 s am Ziel).
     struct Later {

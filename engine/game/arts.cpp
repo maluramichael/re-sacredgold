@@ -1035,6 +1035,27 @@ void HeroArts::shoot_bolt(double tx, double ty, double speed, double life, const
     bolts_.push_back(b);
 }
 
+void HeroArts::loose_arrow(double tx, double ty) {
+    const float none[4] = {};
+    int n = 1;  // Multipfeil: n Pfeile, der i-te um ⌈i/2⌉ · 0,05 rad abwechselnd gedreht, Schaden je 0,83^n
+    for (const Effect& e : effects_)
+        if (e.key == 1005 && now_ < e.until) n = std::clamp(e.arrows, 1, 20);
+    const Hero& h = s_.game().hero();
+    for (int i = 0; i < n; ++i) {
+        const double turn = (i % 2 ? 0.05 : -0.05) * double((i + 1) / 2);
+        const double dx = tx - h.x, dy = ty - h.y;
+        const double x = h.x + dx * std::cos(turn) - dy * std::sin(turn);
+        const double y = h.y + dx * std::sin(turn) + dy * std::cos(turn);
+        // Tempo wie der Schuss der Waldelfe (gesehen: 95 Einheiten in rund 0,16 s), Flug bis 900.
+        constexpr bool kPierces = false;
+        shoot_bolt(x, y, 600.0, 1.5, none, kPierces, 0xffd0c090u, 0);
+        bolts_.back().art = 0;
+        bolts_.back().plain = true;
+        bolts_.back().strike_factor = n > 1 ? float(std::pow(0.83, n)) : 1.0f;
+    }
+    c_.shot_sound();
+}
+
 void HeroArts::add_effect(const Effect& e) {
     effects_.erase(std::remove_if(effects_.begin(), effects_.end(), [&](const Effect& o) { return o.key == e.key; }),
                    effects_.end());
@@ -1444,6 +1465,10 @@ void HeroArts::tick(double dt, bool world_tick) {
             a.y = h.y;
             a.floor = h.floor;
         }
+        if (a.cry && now_ >= a.cry_at) {
+            sound(a.cry, a.x, a.y, a.floor);
+            a.cry = 0;
+        }
         if (now_ < a.next || c_.hero_dead()) continue;
         fx_art_ = a.key;
         bool any = false;
@@ -1487,10 +1512,17 @@ void HeroArts::tick(double dt, bool world_tick) {
         if ((b.spent && b.rehit <= 0) || now_ < b.next) continue;
         const std::vector<uint32_t> found = foes_within(b.x, b.y, b.radius > 0 ? b.radius : kBoltSize, FoeReach::Body);
         if (found.empty()) continue;
+        if (b.plain) {
+            // ponytail: ein Leuchtpunkt statt des Pfeilmodells (Objekt 3070), Modell wenn es jemandem fehlt.
+            if (Creature* t = c_.creature(found.front())) c_.hero_land_hit(*t, nullptr, b.strike_factor);
+            b.until = now_;
+            continue;
+        }
         fx_art_ = b.art;
         sound(b.hit_sound, b.x, b.y, b.floor);
         burst(b.x, b.y, b.floor, b.color, 40, 0.3);
         if (b.art == 1006) {  // Spinnenpfeil: kein Schlag, ⌊(10 + 130 L) / (50 + 20 L)⌋ Spinnen um das Ziel (15 s)
+            sound(2070, b.x, b.y, b.floor);  // HELF_SPINNENPFEIL (0x5BBF1A)
             spiders(found.front(), b.level);
             fx_art_ = 0;
             b.spent = true;

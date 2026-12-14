@@ -172,6 +172,10 @@ struct HeroFight {
     rules::RegenAccumulator regen;
     rules::KnockdownState knockdown;
     double step_phase = 0;  // Lage in der Laufbewegung für die Schritte
+    // Fernkampf und Strg+Klick (nicht im Spielstand: ein Schuss dauert unter einer Sekunde).
+    bool come_on = false;         // Ziel war außer Schussweite oder Sicht: näher heran
+    double aim_x = 0, aim_y = 0;  // Schlag ohne Ziel (Strg+Klick auf den Boden)
+    double ring = 0;              // Lebensring sichtbar bis (Spielzeit)
     int deaths = 0;
 };
 
@@ -216,6 +220,25 @@ public:
     void set_held(bool held) { hero_.held = held; }
     // Testskript: zuschlagen, bis das Ziel tot ist.
     bool attack_until_dead(uint32_t creature_id);
+    // Strg+Klick: von der Stelle aus zuschlagen oder schießen (fight.md "The hero's attack", 0x52EE90), auf die
+    // Kreatur oder in Richtung des Punkts (creature_id 0).
+    bool attack_here(double x, double y, uint32_t creature_id);
+    // Bogen, Armbrust oder Schusswaffe in der Hand.
+    // Der Schusston des Helden: Gruppe 3 (SHOOT) des Waffenprofils (0x4DF047).
+    void shot_sound();
+    bool hero_ranged() const { return hero_.weapon_class == 7 || hero_.weapon_class >= 12; }
+
+    // ---- Lebensringe (fight.md "The health rings", 0x599910) -------------------------------------------------
+    struct HealthRing {
+        uint32_t alpha = 0;            // 0: kein Ring
+        float share = 1;               // Lebensanteil (Füllung)
+        uint32_t fill = 0, frame = 0;  // 0x00RRGGBB
+        int reach = 0;                 // Reichweite gegen sich selbst
+    };
+    // Ring der Kreatur, 0 für den Helden.
+    HealthRing health_ring(uint32_t creature_id) const;
+    // Unter dem Mauszeiger mindestens 1 s (0x61258A).
+    void hover_ring(uint32_t creature_id);
     // Klick auf den Boden: Angriff aufgeben (das Laufen befiehlt die Sitzung).
     void cancel();
     // ---- Mehrspieler (combat_remote.cpp, coop/net_world.h) -----------------------------------------------------
@@ -386,9 +409,10 @@ private:
     void world_tick();
     void update_hero(double dt, bool tick);
     void update_creature(Creature& c, CreatureFight& f, double dt, bool tick, bool look);
-    void hero_start_strike(Creature& target);
+    void hero_start_strike(uint32_t target);
     // art: Treffer einer Kampfkunst oder eines Zaubers (spell: ohne Waffentöne), ohne Reichweitenprobe.
-    void hero_land_hit(Creature& target, const rules::StrikeContext* art = nullptr);
+    // arrow > 0: ein Pfeil mit diesem Schadensfaktor, ohne Reichweitenprobe.
+    void hero_land_hit(Creature& target, const rules::StrikeContext* art = nullptr, float arrow = 0);
     void creature_start_strike(Creature& c, CreatureFight& f, bool chained);
     void creature_land_hit(Creature& c, CreatureFight& f);
     // Das, was der Held nach einem Treffer erleidet: Niederschlag, Leben, Zahl, Ton, Tod (auch für Treffer vom Host).

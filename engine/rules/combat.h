@@ -56,6 +56,9 @@ float range_attack_factor(const Balance& b, float distance);
 // 10, (H - 6) / (H + 9) ab 92, sonst UnterExpAnteil; 0,04 bis t, (r - t) / (UnterExpVoll - t) bis r = 1, 1 bis
 // ObereEXPVoll, dann ObereEXPVoll / r, mindestens 0,04.
 float level_weighting(const Balance& b, int creature_level_bronze, int hero_level);
+// Füllfarbe des Lebensrings einer Kreatur nach ihrer Stufe (0x599910, fight.md "The health rings"), 0x00RRGGBB:
+// grau, grün bis gelb, gelb bis rot, darüber rot.
+uint32_t ring_colour(const Balance& b, int creature_level_bronze, int hero_level);
 // Kampftest (0x542B20): kämpft die Kreatur gegen den Helden?
 bool creature_engages(const Balance& b, int creature_level_bronze, int hero_level);
 

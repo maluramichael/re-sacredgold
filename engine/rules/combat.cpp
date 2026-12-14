@@ -110,6 +110,21 @@ float level_weighting(const Balance& b, int e, int h) {
     return std::max(0.04f, f);
 }
 
+uint32_t ring_colour(const Balance& b, int e, int h) {
+    const float r = float(e + 9) / float(h + 9);
+    const float t = knee(b, h);
+    const float lower = b.f(bal::UnterExpVoll), upper = b.f(bal::ObereEXPVoll);
+    auto rgb = [](int red, int green, int blue) { return uint32_t(red) << 16 | uint32_t(green) << 8 | uint32_t(blue); };
+    const float q = (r - t) / (lower - t);
+    if (r <= t || q <= 0.04f) return rgb(128, 128, 128);
+    if (r < lower) return rgb(43 + int(177 * q), 221 + int(19 * q), 15 + int(23 * (1 - q)));
+    if (r <= upper) {
+        const float s = upper > lower ? (r - lower) / (upper - lower) : 0.0f;
+        return rgb(220 + int(35 * s), int(240 * (1 - s)), int(15 * (1 - s)));
+    }
+    return rgb(255, 0, 0);
+}
+
 bool creature_engages(const Balance& b, int e, int h) {
     const float r = float(e + 9) / float(h + 9);
     const float t = knee(b, h);

@@ -10,6 +10,7 @@
 #include "game/horses.h"
 #include "gamedata/gamedata.h"
 #include "model/render.h"
+#include "scene/health_ring.h"
 #include "scene/riding.h"
 
 namespace sacred::scene {
@@ -81,7 +82,16 @@ struct Placement {
     bool fades = false;  // Bäume davor werden um die Figur durchsichtig
     int cx = 0, cy = 0;
     ActorHit hit;  // Paket interact: Art und Kennung für den Treffertest
+    game::Combat::HealthRing ring;
+    float ring_half = 0;
 };
+
+// Halbe Ringgröße (fight.md "The health rings"): halbe Größe des Typs (Items.pak, 0 wie 50); bei genau 50 ein
+// Drittel der Reichweite gegen sich selbst.
+float ring_half_side(int type_size, int reach) {
+    const int half = (type_size ? type_size : 50) / 2;
+    return float(half == 50 && reach ? reach / 3 : half);
+}
 
 SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* lookup, TexturePages* pages,
                         const std::shared_ptr<std::vector<ActorHit>>& hits) {
@@ -121,6 +131,7 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
         m.texture_fallback = p.texture;
         m.texture_override = p.lying ? p.texture : -1;
         m.ambient_share = p.ambient_share;
+        if (p.ring.alpha) draw_health_ring(r, v, p.fx, p.fy, height, p.ring_half, p.ring, *lookup, *pages);
         // Der Schatten kommt unmittelbar vor das Modell, im selben Zug der Liste.
         if (p.shadow == Shadow::Shape) m.draw_shadow(r, v, p.fx, p.fy, height, p.a, p.b);
         if (p.shadow == Shadow::Dots)
@@ -348,6 +359,10 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.cy = h.cell_y();
             p.hit.kind = ActorHit::Hero;
             p.fades = true;
+            if (s_.has_combat()) p.ring = s_.combat().health_ring(0);
+            // Der Held: anderthalbfach (zu Pferd am Ort des Pferds).
+            p.ring_half =
+                float(int(ring_half_side(s_.types().get(int32_t(s_.hero_setup().hero_class)).hit_size, 0) * 1.5f));
             update_hero_outfit();
             if (mount)
                 p.rider = build_rider(now);
@@ -413,6 +428,8 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.cy = c.cell_y();
             p.hit.kind = ActorHit::Creature;
             p.hit.id = c.id;
+            if (s_.has_combat()) p.ring = s_.combat().health_ring(c.id);
+            p.ring_half = ring_half_side(t.hit_size, p.ring.reach);
             out.push_back(make_object(p, v, lookup, pages, hits_));
             ++stats_.creatures;
         }

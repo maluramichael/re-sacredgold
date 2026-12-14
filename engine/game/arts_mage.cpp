@@ -188,6 +188,8 @@ bool HeroArts::cast_mage() {
                 Area& a = flame(mx, my, 65.0, 0xffff6020u, 0);
                 a.next = land;
                 a.until = land + 0.03;
+                a.cry = unit01(c_) < 0.5 ? 2025 : 2024;  // MAGE_METEOREINSCHLAG, als er zu fallen beginnt (0x7866C0)
+                a.cry_at = land - 500.0 / 800.0;
             }
             return true;
         }

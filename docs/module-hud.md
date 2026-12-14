@@ -115,6 +115,20 @@ Alle Lagen in virtuellen Pixeln der 1024 x 768-Fläche, dort deckungsgleich mit 
 
 Tasten: I öffnet und schließt Inventar, Ausrüstung und Statistik zusammen (inventory.md §1); C nur die Statistik (eigene Ergänzung, das Original hat keine Taste dafür); Esc schließt zuerst offene Fenster, erst dann öffnet es das Esc-Menü (eigene Festlegung nach der Reihenfolge des Originals für das Hilfefenster, interface.md "The help screen"); Leertaste trinkt einen Heiltrank (inventory.md §7). Der Knopf Optionen öffnet das Esc-Menü; Der Knopf Buch öffnet das Questbuch; Karte und Einsammeln melden nur, dass ihr Fenster fehlt.
 
+## Töne der Oberfläche
+
+`HudFrame::sounds`, gespielt in `app/game_shell.cpp` (übernommen, `sound.md` "Items, gold and levels" und "(14, 2)", dort am Original mitgeschnitten):
+
+| Anlass | Ton |
+|---|---|
+| Gegenstand ins Raster oder in einen Platz gelegt | nach Kategorie (`put_sound`): Stoff 7116, Ring 7007, Trank 7019, Schild 7115, Schlüssel 7114, Buch 7107, Helm 7113, Amulett 7020, sonst Metall 7005 |
+| Waffensatz nehmen oder belegen | 7005 |
+| Heiltrank getrunken | 7003, 7001 oder 7008 (Original: `rand() % 3`, `0x5CAA60`), dann 7006 |
+| Knopf der Leiste | 7000 |
+| Inventar von Hand geöffnet | 7112 |
+
+Aufnehmen an den Zeiger ist im Original stumm, hier ebenso. Fehlt: Ton beim vergeblichen Ablegen (7004), die übrigen Fensterseiten.
+
 ## Bilder der Gegenstände
 
 Jeder Gegenstand wird aus seinem Modell gerendert (`Items.pak +0x37` in `models.pak`), gedreht nach den Inventarwerten seines Weapon.pak-Satzes (`+0x04`, `+0x08`, `-(+0x0C)`, Reihenfolge X, Y, Z wie `0x434270` in inventory.md), mit dem Software-Rasterer von `engine/model` in ein Bild von w x h Zellen bei der Pixelgröße der Zelle auf dem Schirm, einmal je Typ und Größe, höchstens acht neue je Bild. Abweichungen (eigene Festlegung): eingepasst statt Maßstab 1 und Verschiebung `+0x10`/`+0x18`; sehr ferne Perspektive statt orthografisch; der rechtshändige Rasterer blickt von +Y, das Bild wird gespiegelt, damit X wie im Original nach rechts zeigt. Belegt (`hud_item_pictures`): Klinge 7901, Trank 5171, Fackel 5633, Rüstung 4004, Zweihänder 1726 haben sichtbare, nicht schwarze Bilder.

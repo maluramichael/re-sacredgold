@@ -46,7 +46,10 @@ uint32_t item_overlay_texture_offset(const Vfs& vfs, int n) {
 
 GameData GameData::load(const Vfs& vfs, const std::string& language) {
     GameData g;
-    g.texts = TextTable::load(vfs.require("scripts/" + language + "/global.res"));
+    // Die deutsche Retail-Fassung legt ihre Texte unter scripts/de/ ab, die GOG-Fassung nur unter scripts/us/.
+    const bool german =
+        vfs.find("scripts/" + language + "/global.res").empty() && !vfs.find("scripts/de/global.res").empty();
+    g.texts = TextTable::load(vfs.require("scripts/" + (german ? std::string("de") : language) + "/global.res"));
     g.items = ItemTable::load(vfs.require("PAK/Items.pak"));
     for (int n = 0; n < 16; ++n) {
         const std::string rel = "PAK/Items" + two_digits(n) + ".pak";

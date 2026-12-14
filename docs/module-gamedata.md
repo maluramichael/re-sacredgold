@@ -35,7 +35,7 @@ Jeder Satz behält seine rohen Bytes (`raw`), auch wo alle Felder benannt sind. 
 
 ## global.res (Texte)
 
-Datei `scripts/us/global.res`, 2.760.574 Byte.
+Datei `scripts/us/global.res`, 2.760.574 Byte. Die deutsche Retail-Fassung legt ihre Datei unter `scripts/de/global.res` ab (im Installer des deutschen Image nachgesehen); `GameData::load` nimmt sie, wenn `scripts/us` fehlt. Im Spiel gesehen: Fensterreiter, Gegenstandsnamen und Werte deutsch. Der GOG-Installer (2.28) bietet Deutsch und Englisch als Installersprache an, seine `global.res` ist in beiden Fällen byte-gleich die englische.
 
 | Stelle | Inhalt | Herkunft |
 |---|---|---|

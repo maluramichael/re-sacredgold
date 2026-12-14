@@ -55,6 +55,9 @@ constexpr double kStanceRange = 350.0, kEnemyNear = 1000.0;
 constexpr double kHitClipRate = 3.0;
 // Lebensring (fight.md "The health rings"): 7 s nach einem Schlag des Helden.
 constexpr double kRingShow = 7.0;
+// Fernkampf (fight.md "The hero's attack", gesehen: aus 107 und 537 sofort geschossen): bis 800 von der Stelle aus,
+// von weiter bis 450 heran (Band der Schützen, für den Helden vermutet).
+constexpr double kShootRange = 800.0, kComeOnRange = 450.0;
 // Trefferprobe beim Zuschlagen (selbst gelesen, 0x4E6706..0x4E6720 und 0x4EA334): der Angreifer mit Kennung bis 16
 // (Spieler) trifft bis 1,5 R, jede Kreatur bis 3 R (Grundlage R als Hypothese der Quelle).
 constexpr double kHitReachPlayer = 1.5, kHitReachCreature = 3.0;
@@ -278,6 +281,11 @@ void Combat::set_hero_health(int h) {
     ch.set_health(h);
     // Niederschlag: die Merker gelten bis zur nächsten vollen Heilung (fight.md, 0x56E366).
     if (ch.health() >= ch.max_health()) hero_.knockdown = rules::KnockdownState();
+}
+
+void Combat::shot_sound() {
+    const Hero& h = s_.game().hero();
+    emit(CombatEvent::Kind::Woosh, 0, hero_.target, 0, h.x, h.y, h.floor, hero_.weapon_profile, 3);
 }
 
 void Combat::update_weapon() {
@@ -599,7 +607,10 @@ bool Combat::attack(uint32_t id) {
         return false;
     // fight.md "The hero's attack": ein Klick gibt einen Schlag, gehalten schlägt der Held weiter; ein Klick während
     // eines Schlags wartet ihn ab.
-    if (hero_.target != id) hero_.until_dead = false;
+    if (hero_.target != id) {
+        hero_.until_dead = false;
+        hero_.come_on = false;
+    }
     hero_.target = id;
     if (hero_.strikes_left < 1) hero_.strikes_left = 1;
     if (hero_.phase == HeroFight::Phase::Idle) {
@@ -608,6 +619,54 @@ bool Combat::attack(uint32_t id) {
         hero_.repath = 0;
     }
     return true;
+}
+
+bool Combat::attack_here(double x, double y, uint32_t id) {
+    if (hero_dead()) return false;
+    if (hero_.phase == HeroFight::Phase::Strike) return true;  // der laufende Schlag endet erst
+    if (id && !attackable(id)) id = 0;
+    Creature* t = id ? creature(id) : nullptr;
+    cancel();
+    s_.game().stop();
+    hero_.target = id;
+    hero_.aim_x = t ? t->x : x;
+    hero_.aim_y = t ? t->y : y;
+    face_hero_to(hero_.aim_x, hero_.aim_y);
+    hero_start_strike(id);
+    return true;
+}
+
+Combat::HealthRing Combat::health_ring(uint32_t id) const {
+    HealthRing r;
+    double until = hero_.ring;
+    if (!id) {
+        if (hero_dead()) return r;
+        r.share = float(hero_health()) / float((std::max)(1, hero_max_health()));
+        r.fill = 0xff8030u;  // Healthbar und Healthborder der Balance (#2505 der Quelle)
+        r.frame = 0xff8030u;
+    } else {
+        const auto it = fights_.find(id);
+        const Creature* c = creature(id);
+        if (it == fights_.end() || !c || !hostile_mode(*c) || arts_->converted(id)) return r;
+        const CreatureFight& f = it->second;
+        if (f.phase == CreatureFight::Phase::Dying || f.phase == CreatureFight::Phase::Dead) return r;
+        until = f.ring;
+        r.share = float(f.health) / float((std::max)(1, f.block.max_health));
+        r.fill = rules::ring_colour(balance_, f.level, hero_level());
+        r.frame = 0xff0000u;
+        r.reach = type_size(c->type, false);
+    }
+    const double left = until - time_;
+    if (left <= 0) return HealthRing();
+    r.alpha = left >= 0.5 ? 255u : uint32_t(512.0 * left);
+    r.share = std::clamp(r.share, 0.0f, 1.0f);
+    return r;
+}
+
+void Combat::hover_ring(uint32_t id) {
+    // Nur bekannte Kämpfer: ensure() würfelt Stufe, Champion und Waffe, bloßes Zeigen darf den Zufall nicht bewegen.
+    const auto it = fights_.find(id);
+    if (it != fights_.end()) it->second.ring = (std::max)(it->second.ring, time_ + 1.0);
 }
 
 bool Combat::attackable(uint32_t id) {
@@ -989,6 +1048,11 @@ void Combat::update_hero(double dt, bool tick) {
         if (hero_.phase_time >= kHeroLie) respawn();  // phase_time zählt ab dem Tod
         return;
     }
+    // Ring des Helden: 4 s, solange er kämpft, sonst 1 s mit einem Feind in der Nähe (350, mit Fernwaffe 1.000).
+    if (hero_.target || arts_->playing())
+        hero_.ring = time_ + 4.0;
+    else if (tick && nearest_enemy(hero_ranged() ? 1000.0 : 350.0))
+        hero_.ring = time_ + 1.0;
     if (arts_->act(dt, tick)) return;
     if (!hero_.target) {
         if (hero_.phase != HeroFight::Phase::Strike) hero_.phase = HeroFight::Phase::Idle;
@@ -1004,7 +1068,11 @@ void Combat::update_hero(double dt, bool tick) {
         if (!tick) return;
         if (!hero_.hits_done && hero_.phase_time >= hero_.hit_at) {
             hero_.hits_done = 1;
-            if (target_alive) hero_land_hit(*t);
+            if (hero_ranged()) {  // der Pfeil verlässt die Sehne (arrow trifft, was zuerst im Weg steht)
+                arts_->loose_arrow(target_alive ? t->x : hero_.aim_x, target_alive ? t->y : hero_.aim_y);
+            } else if (target_alive) {
+                hero_land_hit(*t);
+            }
         }
         if (hero_.hits_done == 1 && hero_.second_hit_at > 0 && hero_.phase_time >= hero_.second_hit_at) {
             hero_.hits_done = 2;
@@ -1054,7 +1122,12 @@ void Combat::update_hero(double dt, bool tick) {
         }
         return;
     }
-    const double band = reach_to(t->id) + 45.0;
+    double band = reach_to(t->id) + 45.0;
+    if (hero_ranged()) {
+        const bool seen = sees_cell(*t, h.cell_x(), h.cell_y());
+        if (d > kShootRange || !seen) hero_.come_on = true;
+        band = !seen ? 0.0 : (hero_.come_on ? kComeOnRange : kShootRange);
+    }
     if (d > band || t->floor != h.floor) {
         hero_.repath -= dt;
         if (hero_.repath <= 0 || h.gait == Gait::Stand) {
@@ -1067,11 +1140,12 @@ void Combat::update_hero(double dt, bool tick) {
         return;
     }
     g.stop();
+    hero_.come_on = false;
     face_hero_to(t->x, t->y);
-    if (tick) hero_start_strike(*t);  // auch der Beginn eines Schlags fällt auf den Takt
+    if (tick) hero_start_strike(t->id);  // auch der Beginn eines Schlags fällt auf den Takt
 }
 
-void Combat::hero_start_strike(Creature& target) {
+void Combat::hero_start_strike(uint32_t target) {
     update_weapon();
     // Je Schlag, auch in der Kette, wählt das Original die Bewegung neu (0x4E500A, 0x4E7D15), mit eigenem
     // Trefferzeitpunkt je Variante.
@@ -1087,7 +1161,7 @@ void Combat::hero_start_strike(Creature& target) {
     hero_.hit_at = double(m.hit > 0 ? m.hit : 0.5f) * hero_.strike_len;
     // Zweiter Treffer (MotionDesc +0xA4) nur für die Klasse der Helden (fight.md "The second hit is the heroes'
     // class's alone").
-    hero_.second_hit_at = m.hit2 > 0 ? double(m.hit2) * hero_.strike_len : -1;
+    hero_.second_hit_at = m.hit2 > 0 && !hero_ranged() ? double(m.hit2) * hero_.strike_len : -1;
     hero_.hits_done = 0;
     hero_.phase = HeroFight::Phase::Strike;
     hero_.phase_time = 0;
@@ -1095,20 +1169,19 @@ void Combat::hero_start_strike(Creature& target) {
     hero_.fight_until = time_ + 2.0;
     ++stats_.hero_strikes;
     const Hero& h = s_.game().hero();
-    (void)target;
-    emit(CombatEvent::Kind::Swing, 0, target.id, 0, h.x, h.y, h.floor);
+    emit(CombatEvent::Kind::Swing, 0, target, 0, h.x, h.y, h.floor);
 }
 
-void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art) {
+void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art, float arrow) {
     CreatureFight* f = ensure(c.id);
     if (!f) return;
     const Hero& h = s_.game().hero();
     const double d = dist(c.x, c.y, h.x, h.y);
     const int r = reach_to(c.id);
-    if (!art && d > kHitReachPlayer * r) return;  // außer Reichweite: dieser Schlag trifft nichts
+    if (!art && arrow == 0 && d > kHitReachPlayer * r) return;  // außer Reichweite: dieser Schlag trifft nichts
     const bool spell = art && art->spell;
     const uint32_t weapon_profile = spell ? 0 : hero_.weapon_profile;
-    if (!spell)
+    if (!spell && arrow == 0)  // der Schwung eines Schusses klingt beim Loslassen
         emit(CombatEvent::Kind::Woosh, 0, c.id, 0, c.x, c.y, c.floor,
              uint32_t(weapon_woosh_profile(hero_.weapon_class)), 5);
     rules::StrikeContext ctx;
@@ -1116,7 +1189,7 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art) {
     ctx.attacker_player = true;
     ctx.attacker_weapon = holds_weapon(hero_.weapon_type);
     if (art) ctx = *art;
-    ctx.event_factor *= arts_->berserk_factor() * arts_->death_call_factor();
+    ctx.event_factor *= (arrow > 0 ? arrow : 1.0f) * arts_->berserk_factor() * arts_->death_call_factor();
     if (c.remote && strike_hook_) {  // Mehrspieler: der Host rechnet
         if (cheat_kill_) ctx.fixed_damage[0] = 60000.0f;
         f->ring = time_ + kRingShow;

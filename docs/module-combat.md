@@ -39,6 +39,17 @@ Takte (übernommen, `docs/re/ai.md` "The world's tick", "Dormant and awake"): En
 
 Takt (übernommen, `ai.md` "The world's tick", dort an der laufenden Exe gemessen; `0x5375C0`): Beginn, Treffer, Ende und Kette eines Schlags fallen auf den Takt der Welt, für Held und Kreaturen; der Treffer im ersten Takt nach seinem Anteil. Die Engine nimmt feste Takte von 0,1 s, das Original 0,1 bis 0,117 s (je nach Bildrate). Belegt (`combat_variants_and_ticks`): die Seraphim schlägt gehalten alle 0,90 s (im Original gesehen 867 ms). Nicht gebaut: nach einem Klick vergehen im Original zwei Takte bis zum Schlag.
 
+### Fernkampf des Helden
+
+- Fernkämpfer ist der Held mit Waffenklasse 7 (Bogen) oder ab 12 (Armbrust, Schusswaffen). Ein Klick auf einen Gegner schießt von dort, wo er steht (übernommen, `fight.md` "At range: the AI's state 8", AI-Zustand 8 bei `0x53AB68`, dort mit 107 und 537 Einheiten Abstand gesehen). Weiter als 800 oder ohne freie Sicht läuft er heran, bis 450 (dass das Band dem der Bogenschützen entspricht, ist in der Quelle Hypothese).
+- Der Pfeil verlässt die Sehne am ersten Trefferzeitpunkt der Bewegung (MotionDesc `+0xA0`) und trifft den ersten Gegner im Weg; der zweite Treffer entfällt. Flug: 600 Einheiten je Sekunde, 1,5 s (Tempo aus dem Schuss der Waldelfe, dort gesehen).
+- Strg+Klick (übernommen, `0x52EE90`): der Held schlägt oder schießt sofort von der Stelle, auf die Kreatur unter dem Zeiger oder auf den Bodenpunkt, ohne hinzulaufen. `Combat::attack_here`. Das Testskript kennt kein Strg.
+- Umschalt heißt im Original Gehen statt Laufen (`0x4F5193`), nicht Anhalten; dazu gehört die Abwehrbewegung im Stand (`0x546422`), die fehlt.
+- Schusston: Gruppe SHOOT (3) des Waffenprofils am Schützen (übernommen, `sound.md` "The weapons", `0x4DF047`), auch bei den Pfeilkünsten 1004, 1006, 1007 und 1008.
+- Multipfeil (1005): solange die Wirkung läuft, schießt jeder gewöhnliche Schuss `⌊(50 + 144 L) / (77 + 20 L)⌋` Pfeile, der i-te nach dem ersten um `⌈i/2⌉ · 0,05` rad abwechselnd gedreht, jeder mit Schaden mal `0,83^n` (übernommen, `fight.md`, Wirkung `0x15`, `0x56D173`).
+- Belegt durch Test (`combat_bow`): die Waldelfe steht beim Schießen, Pfeile treffen, der Schuss hat Profil und Gruppe, die Lebensringe erscheinen, Strg+Klick trifft von der Stelle.
+- Abweichungen: der Pfeil ist ein leuchtender Punkt statt des Pfeilmodells; Schusswaffen (Klassen 13, 14) schießen hier ebenfalls ein Geschoss, das Original trifft mit ihnen sofort; der Trefferton des Pfeils ist der des Waffenprofils (im Original ist der Pfeilton selbst unhörbar, hörbar sind die des Kampfes); Ablenkung (Wirkung `0x19`), Steckenbleiben und Durchschlag bei Geistern fehlen; Multipfeil vervielfacht keine Pfeilkunst.
+
 ### Kreaturen kämpfen
 
 - Wecken (übernommen, `ai.md` "Dormant and awake", `fight.md` "Who fights"): beim Umsehen des Helden alle 0,3 s jede feindliche Kreatur bis 800 Einheiten (400, solange der Held läuft), wach bis 1.500 entlang x und 1.000 entlang y, die den Kampftest besteht (`rules::creature_engages`, `0x542B20`; Bosse und Champions immer) und den Helden in gerader Linie sieht (`0x4FCC80`). Belegt (`combat_creature_attacks`): ein Wolf in 6 Zellen bemerkt die stehende Heldin nach 0,30 s.
@@ -128,6 +139,7 @@ Ereignisse mit Tonprofil und Gruppe (`CombatEvent`), gespielt in `app/combat_vie
 |---|---|---|
 | Kreatur beginnt einen Schlag ohne Kette | Stimme, ATTACK (1) | übernommen, `0x4E52D1` |
 | Schlag in Reichweite | nach Waffenklasse 0/5 503, 1/2/8 500, 3 509, 4 505, 6 504, 9/10 506, WOOSH (5) | übernommen, `0x4EA6FD` |
+| Schuss des Helden | Waffe, SHOOT (3) | übernommen, `0x4DF047` |
 | Treffer mit Schaden | Waffe (Items.pak `+0x24`, Fäuste 502), HIT (1) | übernommen, `0x425EC0` |
 | kein Schaden | Waffe, PARADE (2) | übernommen |
 | Getroffener | Stimme, NORMALHIT (2), unter 26 % Leben CRITICALHIT (3) | übernommen, `0x532161` |
@@ -138,7 +150,9 @@ Vermutet: die Stimme einer Kreatur ist Items.pak `+0x24` ihres Typs (das Origina
 
 ## Anzeige
 
-Schadenszahlen (übernommen, im Original gesehen, `fight.md` "A strike's resolution"): gelb, was der Held anrichtet, rot, was er nimmt, etwas rechts über dem Kopf, etwa 0,7 s voll, steigen 30 Pixel je Sekunde bei Zoom 1, nach 1,8 s fort. Gezeichnet in Schrift 3 mit schwarzer Kontur (Schrift vermutet). Lebensbalken zeigt das Original nicht; es zeigt Lebensringe am Boden (Texturen 682 bis 685, `0x599910`), die hier noch fehlen (der Zeitpunkt steht schon in `CreatureFight::ring`).
+Schadenszahlen (übernommen, im Original gesehen, `fight.md` "A strike's resolution"): gelb, was der Held anrichtet, rot, was er nimmt, etwas rechts über dem Kopf, etwa 0,7 s voll, steigen 30 Pixel je Sekunde bei Zoom 1, nach 1,8 s fort. Gezeichnet in Schrift 3 mit schwarzer Kontur (Schrift vermutet). Lebensbalken zeigt das Original nicht.
+
+Lebensringe am Boden (übernommen, `fight.md` "The health rings", `cCreature_render` `0x599910`; `engine/scene/health_ring.cpp`, `Combat::health_ring`): Texturen 682 (`UI_DISPLAY_GROUNDSYMBOL01`, Füllung bis zum Lebensanteil) und 683 (`02`, Rahmen), für den Helden und feindliche Kreaturen. Dauer: Held 4 s, solange er kämpft, 1 s bei einem Feind bis 350 (mit Fernwaffe 1.000); Kreatur 7 s nach einem Treffer des Helden (`0x56B610`) und mindestens 1 s unter dem Zeiger (`0x61258A`; hier nur bei Kreaturen, die der Kampf schon kennt, weil das Anlegen des Kampfzustands Zufall verbraucht). Deckkraft voll ab 0,5 s Rest, darunter `floor(512 t)`. Halbe Seite: halbe Typgröße (50 ohne eigene), wo das genau 50 ist, ein Drittel der Reichweite gegen sich selbst; beim Helden mal 3/2. Heldenfarbe `0xFF8030`; bei Kreaturen ist der Rahmen rot (die rote Zielmarke des Originals) und die Füllung nach dem Stufenverhältnis grau, grün-gelb, gelb-rot oder rot (`rules::ring_colour`). Fehlt: Zeichen für Champions und Bosse (684, 685), Alt zeigt alle Ringe.
 
 ## Schnittstelle zum Linksklick
 
@@ -196,8 +210,8 @@ Unter `docs/images/`, aufgenommen mit dem Testskript im Hintergrundmodus über D
 
 ## Offene Punkte
 
-- Lebensringe am Boden, Seelenfunken, Blutlache, Musik beim Tod.
-- Abwehr (Platz 53 + c, Parade der NPCs in einem von vier Fällen), Fernkampf, die Lücken unter "Kampfkünste im Spiel".
+- Seelenfunken, Blutlache, Musik beim Tod; Champion- und Boss-Zeichen der Lebensringe, Alt für alle Ringe.
+- Abwehr (Platz 53 + c, Parade der NPCs in einem von vier Fällen), Fernkampf der Kreaturen, Dauerschleifen der Zauber (Feuerspirale, Fegefeuer, Verlorene Seelen), die Lücken unter "Kampfkünste im Spiel".
 - Gezeichnete Rüstung der Kreaturen, Haltung bewaffneter Kreaturen; Tabelle der Stimmen `0x68BBD0`; Wartezeiten der Stimmen.
 - Mitkämpfende NPCs, Kreaturen gegeneinander, Gefolge, Mehrspieler-Treffer.
 - Leine bei 2.500, Ausweichen um andere Kreaturen (Plätze rund um das Ziel), Türen im Weg.

@@ -280,6 +280,7 @@ private:
     bool prev_left_ = false;
     double press_time_ = -1, reorder_ = 0;
     bool shift_ = false;       // Umschalt in diesem Bild: der Held geht
+    bool ctrl_ = false;        // Strg in diesem Bild: Klick schlägt von der Stelle
     bool walk_press_ = false;  // der laufende Druck hat einen Gang in die Welt befohlen
     WalkTrace trace_;          // Testskript-Befehl trace
     int64_t trace_ms_ = 0;
@@ -1115,6 +1116,14 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         game::Combat& cb = s.combat();
         if (cb.hero_dead()) return true;
         const uint32_t enemy = foe_at(mx, my);
+        if (ctrl_) {  // Strg+Klick: von der Stelle aus (0x52EE90), auf die Kreatur oder in die Richtung
+            game::CellPos c;
+            if (!game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c)) return false;
+            game::WayPoint to;
+            game::click_point(view_, mx, my, c, to.x, to.y);
+            log_line("Klick %.0f,%.0f -> Schlag von der Stelle, Kreatur %u", mx, my, enemy);
+            return cb.attack_here(to.x, to.y, enemy);
+        }
         if (enemy && cb.attack(enemy)) {
             attack_press_ = true;
             log_line("Klick %.0f,%.0f -> Angriff auf Kreatur %u", mx, my, enemy);
@@ -1144,6 +1153,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (interact_) {
             // Ein Fenster offen: der Held handelt auf keinen Klick in die Welt (OpenSacred, im Original gesehen).
             if (interact_->blocks_world() || portal_view_.over(*interact_, float(mx), float(my))) return false;
+            if (ctrl_ && combat_click(mx, my)) return true;  // Strg greift an, spricht und hebt nicht auf
             const uint32_t foe = combat_view_.pick_drawn(s, actors_->hits(), float(mx), float(my));
             const InteractHover h = interact_view_.pick(*interact_, s, actors_->hits(), float(mx), float(my),
                                                         have_cell ? &c : nullptr, foe, items_first);
@@ -1152,7 +1162,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                          h.id);
                 return true;
             }
-            if (combat_click(mx, my)) return true;
+            if (!ctrl_ && combat_click(mx, my)) return true;
             if (const uint32_t gate = portal_view_.pick_gate(float(mx), float(my))) {
                 press_on_ui_ = true;  // gehalten nicht in Richtung des Zeigers weiterlaufen: er steht über dem Tor
                 return interact_->click_gate(gate);
@@ -1391,6 +1401,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         art_click = hi.right_pressed && !menu_typing;
         apply_tip_compare();
         hf = hud_.frame(*game_ui_, hi, s.character(), day_minutes);
+        for (const uint32_t id : hf.sounds)
+            if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
         hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui || wf.over_ui || sm.over_ui || hz.over_ui || cf.over_ui;
         hf.click_used = hf.click_used || mf.click_used || bf.click_used || wf.click_used || sm.click_used ||
                         hz.click_used || cf.click_used;
@@ -1610,6 +1622,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                 game::CellPos hc;
                 const bool hc_ok = game::screen_to_cell(s.terrain(), view_, in.mouse_x, in.mouse_y, g.hero().floor, hc);
                 const uint32_t foe = combat_view_.pick_drawn(s, actors_->hits(), in.mouse_x, in.mouse_y);
+                if (foe && s.has_combat()) s.combat().hover_ring(foe);
                 hover_ = interact_view_.pick(*interact_, s, actors_->hits(), in.mouse_x, in.mouse_y,
                                              hc_ok ? &hc : nullptr, foe, manual() && window_->key_down(VK_MENU));
             } else {
@@ -2080,6 +2093,7 @@ int GameShell::run() {
         }
         const bool manual = this->manual();
         shift_ = sf_.shift || (manual && window_->key_down(VK_SHIFT));
+        ctrl_ = manual && window_->key_down(VK_CONTROL);
         trace_ms_ = int64_t(flow_ms);
         bool mouse = false;
         if (sf_.pointer) {
