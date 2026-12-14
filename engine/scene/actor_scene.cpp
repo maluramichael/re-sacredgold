@@ -131,7 +131,7 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
         m.texture_fallback = p.texture;
         m.texture_override = p.lying ? p.texture : -1;
         m.ambient_share = p.ambient_share;
-        if (p.ring.alpha) draw_health_ring(r, v, p.fx, p.fy, height, p.ring_half, p.ring, *lookup, *pages);
+        if (p.ring.alpha) draw_health_ring(r, {v, p.fx, p.fy, height, p.ring_half}, p.ring, {*lookup, *pages});
         // Der Schatten kommt unmittelbar vor das Modell, im selben Zug der Liste.
         if (p.shadow == Shadow::Shape) m.draw_shadow(r, v, p.fx, p.fy, height, p.a, p.b);
         if (p.shadow == Shadow::Dots)

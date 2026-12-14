@@ -10,8 +10,16 @@
 
 namespace sacred::scene {
 
-// half: halbe Kantenlänge in Modelleinheiten; (fx, fy, height): Fußpunkt wie beim Modell.
-void draw_health_ring(Renderer& r, const game::View& v, double fx, double fy, double height, float half,
-                      const game::Combat::HealthRing& ring, const TextureLookup& lookup, TexturePages& pages);
+// Fußpunkt (fx, fy, height) wie beim Modell; half: halbe Kantenlänge in Modelleinheiten.
+struct RingSpot {
+    const game::View& view;
+    double fx, fy, height;
+    float half;
+};
+struct RingArt {
+    const TextureLookup& lookup;
+    TexturePages& pages;
+};
+void draw_health_ring(Renderer& r, const RingSpot& at, const game::Combat::HealthRing& ring, const RingArt& art);
 
 }  // namespace sacred::scene

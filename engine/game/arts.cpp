@@ -1042,7 +1042,8 @@ void HeroArts::loose_arrow(double tx, double ty) {
         if (e.key == 1005 && now_ < e.until) n = std::clamp(e.arrows, 1, 20);
     const Hero& h = s_.game().hero();
     for (int i = 0; i < n; ++i) {
-        const double turn = (i % 2 ? 0.05 : -0.05) * double((i + 1) / 2);
+        const int step = (i + 1) / 2;
+        const double turn = (i % 2 ? 0.05 : -0.05) * step;
         const double dx = tx - h.x, dy = ty - h.y;
         const double x = h.x + dx * std::cos(turn) - dy * std::sin(turn);
         const double y = h.y + dx * std::sin(turn) + dy * std::cos(turn);
