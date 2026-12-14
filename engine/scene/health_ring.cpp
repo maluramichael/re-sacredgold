@@ -19,7 +19,8 @@ void draw_health_ring(Renderer& r, const game::View& v, double fx, double fy, do
     auto draw = [&](const char* name, uint32_t color, const std::vector<Point>& tri) {
         uint32_t index = 0;
         if (tri.empty() || !lookup.locate_index(name, &index)) return;
-        const TexRef* tex = pages.get(index, false);
+        constexpr bool kAllowPage = false;
+        const TexRef* tex = pages.get(index, kAllowPage);
         if (!tex) return;
         std::vector<Vertex> out(tri.size());
         for (size_t i = 0; i < tri.size(); ++i) {
