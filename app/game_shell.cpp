@@ -297,6 +297,9 @@ private:
     double done_at_ = -1;        // Schaufenster: seit wann der Lauf zu Ende ist
     flow::ShowcaseTempo tempo_;  // Schaufenster: Warten und Zeichnen (flow/showcase.h)
     void open_autopilot();
+    // Ohne Gerät (Bildschirmschoner, Sperrbild, minimiert) fällt das Bild aus, die Fenster werten ihre Klicks aber
+    // beim Zeichnen aus: der Autopilot läuft trotzdem durch, Zeichenaufrufe außerhalb eines Bildes tun nichts.
+    bool begin_ui_frame() { return r_->begin_frame(0xff000000u) || auto_.on; }
     bool manual() const { return !pilot_ && (!script_ || script_input_); }  // Maus und Tasten des Fensters gelten
     // Teleportersteine (#3748): die Liste der Hauptwelt ist offen und die Einstellung waypoint_map wählt die Karte.
     bool stone_map_wanted() const {
@@ -563,7 +566,7 @@ void GameShell::frame_menu(const UiInput& in) {
         }
     }
     Image capture;
-    if (r_->begin_frame(0xff000000u)) {
+    if (begin_ui_frame()) {
         fe_->frame(r_.get(), r_->width(), r_->height(), in);
         // Mauszeiger des Originals auch in den Menüs (MOUSE_MAIN, Spitze am Punkt; initApp legt ihn bei 0x8173FE als
         // Zeiger der Menüs an, OpenSacred docs/re/cursor.md; im Orakel slice1a/p02-menu bei (1000, 600) zu sehen).
@@ -767,7 +770,7 @@ void GameShell::frame_startup() {
     fe_->set_loading_progress(kSteps[startup_step_].percent / 100.0f);
     fe_->set_loading_step(kSteps[startup_step_].name);
     Image capture;
-    if (r_->begin_frame(0xff000000u)) {
+    if (begin_ui_frame()) {
         fe_->frame(r_.get(), r_->width(), r_->height(), UiInput());  // keine Eingabe, wie im Original
         draw_overlay(UiInput());
         r_->end_frame(shots_.empty() && !rec_due_ ? nullptr : &capture);
@@ -831,7 +834,7 @@ void GameShell::frame_loading() {
     fe_->set_loading_step(step_name);
     fe_->set_loading_progress(shown);
     Image capture;
-    if (r_->begin_frame(0xff000000u)) {
+    if (begin_ui_frame()) {
         fe_->frame(r_.get(), r_->width(), r_->height(), UiInput());  // keine Eingabe: Laden läuft durch
         draw_overlay(UiInput());
         r_->end_frame(shots_.empty() && !rec_due_ ? nullptr : &capture);
@@ -1589,7 +1592,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     Image capture;
     const bool want_picture = saves_.picture().wants(now_);
     if (want_picture) r_->set_raster(true);
-    if (r_->begin_frame(0xff000000u)) {
+    if (begin_ui_frame()) {
         const Clock tr;
         scene_->render(view_, game_time_, objects);
         // Nacht und Verliesdunkel mit den Lichtquellen: einmal über die fertige Welt; alles Spätere (Namen,
