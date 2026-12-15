@@ -130,8 +130,7 @@ void SavePlay::export_original(int slot, const std::string& name, int64_t time, 
         make_directory(export_dir());
         const std::string path = path_join(export_dir(), original_save_name(slot));
         write_file(path + ".tmp", file);
-        if (!replace_file(path + ".tmp", path))
-            throw std::runtime_error("Umbenennen fehlgeschlagen");
+        if (!replace_file(path + ".tmp", path)) throw std::runtime_error("Umbenennen fehlgeschlagen");
         log_line("Spielstand im Format des Originals: %s (%zu Byte, %zu Meldungen)", path.c_str(), file.size(),
                  notes.size());
         // Die ersten Meldungen sind meist Variablen, die nur die Engine führt; mehr als wenige helfen nicht.
