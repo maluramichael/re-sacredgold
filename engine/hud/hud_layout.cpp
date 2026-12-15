@@ -13,7 +13,7 @@ Anchor panel_anchor(Panel p) {
         case Panel::Backpack:
             return Anchor::BottomLeft;
         case Panel::Equipment:
-            return Anchor::BottomRight;
+            return Anchor::TopRight;
         case Panel::Stats:
             return Anchor::TopRight;
         case Panel::Merchant:

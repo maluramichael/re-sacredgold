@@ -9,7 +9,9 @@
 //
 // Verankerung (eigene Festlegung für breite und hohe Schirme): jede Gruppe bleibt an ihrem Rand, statt mit dem
 // mittigen 4:3-Rechteck zu wandern. Leiste unten mittig, Bildnisspalte oben rechts, Rucksack unten links,
-// Ausrüstung unten rechts, Statistik oben rechts. In 1024x768 deckt sich alles mit dem Original.
+// Statistik und Ausrüstung als eine Spalte oben rechts (unten verankert schöbe sich die Ausrüstung bei einer
+// Fläche, die höher als der Schirm ist, unter die Statistik, und bei einer niedrigeren risse ein Spalt auf).
+// In 1024x768 deckt sich alles mit dem Original.
 #include <cstdint>
 
 #include "gfx/types.h"

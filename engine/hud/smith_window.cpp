@@ -269,10 +269,10 @@ void SmithWindow::draw_overlay(Ui& ui, const Hud& hud, const interact::Interacti
         // Dunkler, solange das eigene Fenster offen ist; grau, wenn ein anderes offen ist (0x6B7F8A).
         const bool own = interaction.smithing() && interaction.smith().bench.dwarf;
         const bool busy = interaction.trading() || (interaction.smithing() && !own);
-        draw_piece(ui, img, busy ? 1609 : (own ? 1608 : 1607), smith_own_button(), Anchor::BottomRight);
+        draw_piece(ui, img, busy ? 1609 : (own ? 1608 : 1607), smith_own_button(), panel_anchor(Panel::Equipment));
         if (over(us, Panel::Equipment, smith_own_button(), mouse_x_, mouse_y_))
             draw_tip_box(ui, img, own_tooltip(hero), smith_own_button().x + 48, smith_own_button().y - 16,
-                         Anchor::BottomRight, true);
+                         panel_anchor(Panel::Equipment), true);
     }
     if (!open_ || !interaction.smithing()) return;
     const game::SmithBench& b = interaction.smith().bench;

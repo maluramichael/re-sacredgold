@@ -23,7 +23,7 @@ namespace {
 const Anchor kBarA = Anchor::Bottom;
 const Anchor kColA = Anchor::TopRight;
 const Anchor kBagA = Anchor::BottomLeft;
-const Anchor kEqA = Anchor::BottomRight;
+const Anchor kEqA = Anchor::TopRight;  // wie panel_anchor(Panel::Equipment): Spalte unter der Statistik
 const Anchor kStA = Anchor::TopRight;
 
 // Rechteck des Rasters (20 x 8 Zellen ab 0, 392).

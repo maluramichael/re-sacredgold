@@ -88,7 +88,7 @@ Tooltip eines Gegenstands (`hud::item_tooltip`, inventory.md §9 vereinfacht): N
 
 ## Layout
 
-Alle Lagen in virtuellen Pixeln der 1024 x 768-Fläche, dort deckungsgleich mit dem Original. Auf anderen Schirmen bleibt jede Gruppe an ihrem Rand (eigene Festlegung): Leiste `Anchor::Bottom`, Bildnisspalte und Statistik `Anchor::TopRight`, Rucksack `Anchor::BottomLeft`, Ausrüstung `Anchor::BottomRight`. Maßstab wie die Menüs (`fe_->ui_scale`, Einstellung `ui_scale` in `sacred.ini`).
+Alle Lagen in virtuellen Pixeln der 1024 x 768-Fläche, dort deckungsgleich mit dem Original. Auf anderen Schirmen bleibt jede Gruppe an ihrem Rand (eigene Festlegung): Leiste `Anchor::Bottom`, Bildnisspalte und Statistik `Anchor::TopRight`, Rucksack `Anchor::BottomLeft`, Ausrüstung `Anchor::TopRight` (eine Spalte mit der Statistik: unten verankert schob sie sich bei Faktor 2 auf 1440 Zeilen unter die Gold-Zeile, Test `hud_layout_no_overlap`). Maßstab wie die Menüs (`fe_->ui_scale`, Einstellung `ui_scale` in `sacred.ini`).
 
 | Teil | Lage | Herkunft |
 |---|---|---|
