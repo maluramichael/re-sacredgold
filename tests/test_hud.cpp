@@ -166,38 +166,44 @@ SACRED_TEST(hud_layout_clicks) {
 // Fenster stoßen nie aneinander: Statistik und Ausrüstung bilden eine Spalte (kein Spalt, keine Überdeckung),
 // der Rucksack liegt weder über ihnen noch über der Leiste, und alles bleibt im Bild. Bei 1440 Zeilen braucht der
 // ganzzahlige Faktor 2 genau 1536 virtuelle Zeilen: ein unten verankertes Fenster schob sich unter die Gold-Zeile.
-SACRED_TEST(hud_layout_no_overlap) {
+namespace {
+
+bool rects_apart(const RectF& a, const RectF& b) {
+    return a.x + a.w <= b.x + 0.5f || b.x + b.w <= a.x + 0.5f || a.y + a.h <= b.y + 0.5f || b.y + b.h <= a.y + 0.5f;
+}
+
+bool rect_on_screen(const RectF& a, int w, int h) {
+    return a.x >= -0.5f && a.y >= -0.5f && a.x + a.w <= float(w) + 0.5f && a.y + a.h <= float(h) + 0.5f;
+}
+
+bool hud_windows_clear(const UiScale& us) {
     using namespace hud;
+    const int w = us.screen_w, h = us.screen_h;
+    const RectF st = us.place(kStatsWindow, panel_anchor(Panel::Stats));
+    const RectF eq = us.place(kEquipmentWindow, panel_anchor(Panel::Equipment));
+    const RectF bag = us.place(kBackpackWindow, panel_anchor(Panel::Backpack));
+    const RectF bar = us.place(RectF{384, 676, 256, 92}, panel_anchor(Panel::Bar));
+    const bool column = std::fabs(eq.y - (st.y + st.h)) < 0.5f && std::fabs(eq.x - st.x) < 0.5f;
+    const bool apart = rects_apart(bag, st) && rects_apart(bag, eq) && rects_apart(bag, bar);
+    const bool shown =
+        rect_on_screen(st, w, h) && rect_on_screen(eq, w, h) && rect_on_screen(bag, w, h) && rect_on_screen(bar, w, h);
+    return column && apart && shown;
+}
+
+}  // namespace
+
+SACRED_TEST(hud_layout_no_overlap) {
     const int res[][2] = {{1024, 768},  {1280, 1024}, {1600, 900},  {1920, 1080}, {2560, 1080},
                           {2560, 1440}, {2576, 1449}, {3440, 1440}, {3840, 2160}};
     int bad = 0;
     for (const auto& r : res) {
-        for (const bool whole : {true, false}) {
-            const UiScale us = make_ui_scale(r[0], r[1], 1024, 768, whole);
-            const RectF st = us.place(kStatsWindow, panel_anchor(Panel::Stats));
-            const RectF eq = us.place(kEquipmentWindow, panel_anchor(Panel::Equipment));
-            const RectF bag = us.place(kBackpackWindow, panel_anchor(Panel::Backpack));
-            const RectF bar = us.place(RectF{384, 676, 256, 92}, panel_anchor(Panel::Bar));
-            auto apart = [](const RectF& a, const RectF& b) {
-                return a.x + a.w <= b.x + 0.5f || b.x + b.w <= a.x + 0.5f || a.y + a.h <= b.y + 0.5f ||
-                       b.y + b.h <= a.y + 0.5f;
-            };
-            auto inside = [&](const RectF& a) {
-                return a.x >= -0.5f && a.y >= -0.5f && a.x + a.w <= float(r[0]) + 0.5f && a.y + a.h <= float(r[1]) + 0.5f;
-            };
-            const bool column = std::fabs(eq.y - (st.y + st.h)) < 0.5f && std::fabs(eq.x - st.x) < 0.5f;
-            if (!column || !apart(bag, st) || !apart(bag, eq) || !apart(bag, bar) || !inside(st) || !inside(eq) ||
-                !inside(bag) || !inside(bar)) {
-                ++bad;
-                std::printf("  %dx%d ganzzahlig %d: Spalte %d, Rucksack frei %d %d %d, im Bild %d %d %d %d\n", r[0], r[1],
-                            whole ? 1 : 0, column ? 1 : 0, apart(bag, st) ? 1 : 0, apart(bag, eq) ? 1 : 0,
-                            apart(bag, bar) ? 1 : 0, inside(st) ? 1 : 0, inside(eq) ? 1 : 0, inside(bag) ? 1 : 0,
-                            inside(bar) ? 1 : 0);
-            }
-        }
+        for (const bool whole : {true, false})
+            if (!hud_windows_clear(make_ui_scale(r[0], r[1], 1024, 768, whole))) ++bad;
     }
-    check(bad == 0, fmt("neun Auflösungen, ganzzahlig und gebrochen: Statistik über Ausrüstung ohne Spalt, Rucksack frei, "
-                        "alles im Bild (%g Fehler)", bad));
+    check(bad == 0,
+          fmt("neun Auflösungen, ganzzahlig und gebrochen: Statistik über Ausrüstung ohne Spalt, Rucksack frei, "
+              "alles im Bild (%g Fehler)",
+              bad));
 }
 
 // Inventar ohne Spieldaten: Raster, Zeiger, Tausch, Anlegen mit Anforderungen, Hände, Rechtsklick, Gold.

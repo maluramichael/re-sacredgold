@@ -249,3 +249,9 @@ Geänderte bestehende Dateien:
 Neue Dateien: `engine/hud/*`, `engine/game/hero_inventory.*`, `engine/game/hero_character.*`, `tests/test_hud.cpp`, diese Datei, sieben Bilder `docs/images/hud-*.jpg`. Keine neue Bibliothek, keine Windows-API über XP SP3 hinaus (`SetClassLongPtrA` ist auf Win32 `SetClassLongA`).
 
 Für die Pakete combat und Speichern: Leben über `HeroCharacter::set_health`, Erfahrung über `add_experience`, Kampfwerte aus `block()`; Beute über `give_item`; alles für den Spielstand über `HeroInventory::items()`, `backpack().items()`, `worn()`, `gold()` und `HeroCharacter::sheet()`.
+
+## Hohe Auflösungen (15.12.2026, #4012)
+
+Belegt: Das Original kennt im Spiel nur 1024 x 768 (`docs/plan.md`; in der Exe findet eine Suche nach den Wortpaaren 800 x 600, 1280 x 1024, 1600 x 1200 und 1920 x 1080 keine Modustabelle, die Treffer bei 1024 x 768 sind Bitmap-Köpfe von Bildpuffern). Bei großen Schirmen gibt es also kein Original-Bild; Soll ist das 1024 x 768-Bild, mit dem Faktor der Oberfläche vergrößert, ohne dass sich Fenster überdecken.
+
+Gemessen bei 2560 x 1440 (Faktor 2, ganzzahlig) gegen die Engine bei 1024 x 768 und das Original-Bild `hud-inventory-darkelf-1024x768.jpg`: Das Inventar zeigt den Rucksack ohne dichten Grund, Rahmen oben und unten, die senkrechte Zierleiste bei x 640 (bei Faktor 2 die Bildmitte) und gestufte Randstücke oben; das ist im Original-Bild genauso. Die Schrift wird in der Zielgröße gerastert, nicht gestreckt. Behoben: die Ausrüstung hing unten rechts und schob sich bei Faktor 2 auf 1440 Zeilen (1536 virtuelle Zeilen) unter die Gold-Zeile der Statistik (Helm- und Schulterplatz verdeckt), bei 1280 x 1024 klaffte ein Spalt. Jetzt hängen Statistik und Ausrüstung beide oben rechts (Test `hud_layout_no_overlap`, neun Auflösungen).
