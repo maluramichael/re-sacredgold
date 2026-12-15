@@ -2,7 +2,7 @@
 // Eingaben über Fensternachrichten an ein eigenes Fenster. Läuft im Hintergrundmodus (SACRED_BACKGROUND=1, minimiert,
 // ohne Fokus); nichts davon greift auf Maus, Tastatur oder Bildschirm des Benutzers zu (kein SendInput, kein
 // ClipCursor).
-#include "platform/os.h"
+#include <windows.h>
 
 #include <algorithm>
 #include <cmath>

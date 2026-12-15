@@ -6,8 +6,8 @@
 // mit allen Schaltern kommt so an, wie die Engine sie liest. launcher_window_roundtrip startet den gebauten
 // Launcher mit -dump (kein Fenster auf dem Schirm).
 // Alle Testdateien liegen im Temp-Ordner und werden danach gelöscht.
+#include <windows.h>
 #include <shellapi.h>
-#include "platform/os.h"
 
 #include <algorithm>
 #include <cstdio>
