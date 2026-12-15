@@ -509,16 +509,16 @@ constexpr int kBarPiece = 22;  // 64 x 11
 
 void draw_bar_h(Ui& ui, const HudImages& img, const RectF& bar, Anchor a) {
     const float h = kBarThick;
-    for (float d = 0; d < bar.w; d += 64.0f) {
-        const float w = std::min(64.0f, bar.w - d);
+    for (int i = 0; float(i) * 64.0f < bar.w; ++i) {
+        const float d = float(i) * 64.0f, w = std::min(64.0f, bar.w - d);
         draw_piece_part(ui, img, kBarPiece, 0, 0, w, h, RectF{bar.x + d, bar.y - h * 0.5f, w, h}, a);
     }
 }
 
 void draw_bar_v(Ui& ui, const HudImages& img, const RectF& bar, Anchor a) {
     constexpr float kHalfPi = 1.57079633f;
-    for (float d = 0; d < bar.h; d += 64.0f) {
-        const float w = std::min(64.0f, bar.h - d);
+    for (int i = 0; float(i) * 64.0f < bar.h; ++i) {
+        const float d = float(i) * 64.0f, w = std::min(64.0f, bar.h - d);
         draw_piece_rotated(ui, img, kBarPiece, bar.x, bar.y + d + w * 0.5f, kHalfPi, a, 0xffffffffu, w);
     }
 }

@@ -229,6 +229,7 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
     }
     res.total = total;
     // 15. + 0,5, abgeschnitten.
+    // NOLINTNEXTLINE(bugprone-incorrect-roundings): wie die Exe, + 0,5 und abschneiden
     int dmg = static_cast<int>(total + 0.5f);
     // 17. Ereignisfaktor, dann mindestens 1.
     if (ctx.event_factor > 0 && ctx.event_factor < 500 && ctx.event_factor != 1.0f)
