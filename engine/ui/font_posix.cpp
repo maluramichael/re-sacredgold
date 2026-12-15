@@ -1,8 +1,9 @@
 // Schriften der Oberfläche auf macOS (Gegenstück zu font_win32.cpp, GDI): die TTF-Dateien des Spiels rastert
-// stb_truetype (third_party/stb, gemeinfrei oder MIT). Die Maße folgen GDI: Geviert = Pixelgröße, Aufstieg und Abstieg aus
-// winAscent und winDescent der OS/2-Tabelle, Vorschub und Zelle = abgerundeter Vorschub der Glyphe, die Zelle liegt mit
-// 1 Pixel Rand wie bei cFontTTF; die Deckung wird auf 4 Bit gebracht (glyph_alpha4) wie im Original. Das Hinting von GDI
-// fehlt, Striche können deshalb um Bruchteile eines Pixels abweichen. Seiten, Cache und Kodierung liegen in font.cpp.
+// stb_truetype (third_party/stb, gemeinfrei oder MIT). Die Maße folgen GDI: Geviert = Pixelgröße, Aufstieg und Abstieg
+// aus winAscent und winDescent der OS/2-Tabelle, Vorschub und Zelle = abgerundeter Vorschub der Glyphe, die Zelle liegt
+// mit 1 Pixel Rand wie bei cFontTTF; die Deckung wird auf 4 Bit gebracht (glyph_alpha4) wie im Original. Das Hinting
+// von GDI fehlt, Striche können deshalb um Bruchteile eines Pixels abweichen. Seiten, Cache und Kodierung liegen in
+// font.cpp.
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -27,8 +28,8 @@
 namespace sacred {
 namespace {
 
-// Angemeldete Schriften: TTF-Bytes je Schnitt (Gegenstück zu AddFontResourceEx unter Windows). Die Bytes bleiben stehen,
-// solange eine Schrift sie benutzt: stb_truetype hält Zeiger darauf.
+// Angemeldete Schriften: TTF-Bytes je Schnitt (Gegenstück zu AddFontResourceEx unter Windows). Die Bytes bleiben
+// stehen, solange eine Schrift sie benutzt: stb_truetype hält Zeiger darauf.
 std::map<int, std::shared_ptr<std::vector<uint8_t>>>& registry() {
     static std::map<int, std::shared_ptr<std::vector<uint8_t>>> r;
     return r;

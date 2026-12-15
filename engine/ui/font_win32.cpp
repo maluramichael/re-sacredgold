@@ -1,5 +1,6 @@
 // Schriften der Oberfläche über GDI (Windows): Anmelden der TTF-Dateien, Schrift anlegen und Glyphen rastern wie
-// cFontTTF der Exe. Gegenstück für macOS: font_posix.cpp (stb_truetype). Seiten, Cache und Kodierung liegen in font.cpp.
+// cFontTTF der Exe. Gegenstück für macOS: font_posix.cpp (stb_truetype). Seiten, Cache und Kodierung liegen in
+// font.cpp.
 #include <windows.h>
 
 #include <algorithm>

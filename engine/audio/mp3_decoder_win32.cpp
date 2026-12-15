@@ -1,5 +1,6 @@
-// MP3-Dekoder über den ACM-Codec von Windows (msacm32.dll, "MPEG Layer-3" ist auf XP und Windows 11 dabei). Gegenstück für
-// macOS: mp3_decoder_posix.cpp (dr_mp3). Rahmenkopf, Suche und die Schleife über einen ganzen Eintrag liegen in mp3.cpp.
+// MP3-Dekoder über den ACM-Codec von Windows (msacm32.dll, "MPEG Layer-3" ist auf XP und Windows 11 dabei). Gegenstück
+// für macOS: mp3_decoder_posix.cpp (dr_mp3). Rahmenkopf, Suche und die Schleife über einen ganzen Eintrag liegen in
+// mp3.cpp.
 #include <windows.h>
 #include <mmsystem.h>
 #include <mmreg.h>

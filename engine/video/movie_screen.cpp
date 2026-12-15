@@ -1,7 +1,7 @@
 #include "video/movie_screen.h"
 
-#include "platform/os.h"
 #include "platform/clock.h"
+#include "platform/os.h"
 
 #include "core/log.h"
 #include "gfx/renderer.h"

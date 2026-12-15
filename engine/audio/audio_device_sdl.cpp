@@ -20,8 +20,9 @@ AudioDevice::AudioDevice(HWND, uint32_t rate, bool silent) : mixer_(rate) {
         mixer_.rate(), [this](int16_t* stereo_frames, size_t frames) { mixer_.render(stereo_frames, frames); },
         silent ? "SACRED_AUDIO_SILENT" : "SACRED_BACKGROUND"));
     output_ = out_->has_output();
-    log_line(output_ ? "Ton: SDL2 %u Hz 16 Bit Stereo" : "Ton: ohne Gerät (still, kein Ausgabegerät oder Hintergrundmodus)",
-             mixer_.rate());
+    log_line(
+        output_ ? "Ton: SDL2 %u Hz 16 Bit Stereo" : "Ton: ohne Gerät (still, kein Ausgabegerät oder Hintergrundmodus)",
+        mixer_.rate());
 }
 
 AudioDevice::~AudioDevice() {

@@ -1,5 +1,5 @@
-// Filmwiedergabe auf macOS: noch nicht umgesetzt (Gegenstück zu movie_player.cpp, DirectShow). Die Filme des Spiels sind
-// Windows Media Video 9 (WMV3) in ASF, dafür gibt es auf macOS keinen Systemdecoder. open meldet das, der Aufrufer
+// Filmwiedergabe auf macOS: noch nicht umgesetzt (Gegenstück zu movie_player.cpp, DirectShow). Die Filme des Spiels
+// sind Windows Media Video 9 (WMV3) in ASF, dafür gibt es auf macOS keinen Systemdecoder. open meldet das, der Aufrufer
 // überspringt den Film (wie bei fehlendem DirectShow unter Windows). docs/macos.md "Offen".
 #include "video/movie_player.h"
 

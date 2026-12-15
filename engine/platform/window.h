@@ -42,7 +42,8 @@ public:
     HWND handle() const;
     // Titel des Fensters ändern (Prüfansichten zeigen Bildrate und Stand darin).
     void set_title(const char* title);
-    // Blendet den Zeiger des Systems über der Zeichenfläche aus (das Spiel zeichnet seinen eigenen) oder zeigt ihn wieder.
+    // Blendet den Zeiger des Systems über der Zeichenfläche aus (das Spiel zeichnet seinen eigenen) oder zeigt ihn
+    // wieder.
     void set_system_cursor_hidden(bool hidden);
     int width() const { return width_; }
     int height() const { return height_; }

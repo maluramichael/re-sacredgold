@@ -398,4 +398,3 @@ SACRED_TEST(window_alt_enter_and_capture) {
     window.set_mouse_capture(false);
 }
 #endif  // _WIN32: Fensternachrichten gibt es nur unter Windows
-

@@ -71,7 +71,8 @@ size_t Mp3Decoder::decode(const uint8_t* src, size_t n, bool, std::vector<int16_
             for (int i = 0; i < samples; ++i) {
                 const int16_t l = pcm[i * info.channels];
                 const int16_t r = pcm[i * info.channels + (info.channels > 1 ? 1 : 0)];
-                if (header_.channels == 1) out.push_back(int16_t((int(l) + int(r)) / 2));
+                if (header_.channels == 1)
+                    out.push_back(int16_t((int(l) + int(r)) / 2));
                 else {
                     out.push_back(l);
                     out.push_back(r);

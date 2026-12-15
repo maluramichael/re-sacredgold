@@ -9,9 +9,7 @@
 #include "mods/mod_set.h"
 
 namespace sacred {
-namespace {
-
-}  // namespace
+namespace {}  // namespace
 
 Vfs::Vfs(const std::string& game_dir, const std::string& mods_dir, bool original_mode)
     : game_dir_(game_dir),

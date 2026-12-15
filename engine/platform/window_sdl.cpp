@@ -1,8 +1,9 @@
-// Fenster und Bildausgabe auf macOS (Gegenstück zu window.cpp, Win32 und GDI): ein Adapter auf re::sdl::Window aus anvil
-// (anvil::sdl). Fenster, Tasten, Maus, Vollbild, Mausfang und Bildausgabe (Textur, unscharfe Ränder) leben dort. Was
-// anvil nicht liefert und Sacred braucht, kommt über einen SDL-Ereignisbeobachter: Mausrad, getippte Zeichen (UTF-8), die
-// Tasten + und - (auch Ziffernblock) und die neue Größe der Zeichenfläche. Gleiche öffentliche Schnittstelle wie unter
-// Windows (window.h); alle Größen sind echte Pixel, auch auf Retina (das Fenster ist dann in Punkten halb so groß).
+// Fenster und Bildausgabe auf macOS (Gegenstück zu window.cpp, Win32 und GDI): ein Adapter auf re::sdl::Window aus
+// anvil (anvil::sdl). Fenster, Tasten, Maus, Vollbild, Mausfang und Bildausgabe (Textur, unscharfe Ränder) leben dort.
+// Was anvil nicht liefert und Sacred braucht, kommt über einen SDL-Ereignisbeobachter: Mausrad, getippte Zeichen
+// (UTF-8), die Tasten + und - (auch Ziffernblock) und die neue Größe der Zeichenfläche. Gleiche öffentliche
+// Schnittstelle wie unter Windows (window.h); alle Größen sind echte Pixel, auch auf Retina (das Fenster ist dann in
+// Punkten halb so groß).
 #include <SDL.h>
 
 #include <algorithm>

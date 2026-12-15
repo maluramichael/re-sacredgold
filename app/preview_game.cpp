@@ -5,8 +5,8 @@
 // Linksklick (gehalten: alle 0,1 s neu, wie das Original nach 0,4 s), Kamera folgt.
 // Tasten: Pfeile/WASD Kamera (Folgen aus), F Folgen an, Bild auf/ab oder Mausrad Zoom, 0 Zoom zurück,
 // F1 bis F4 Bodenauflagen, Statics, Schatten, Flüssigkeiten, Esc beendet. -script: engine/game/test_script.h.
-#include "platform/os.h"
 #include "platform/clock.h"
+#include "platform/os.h"
 
 #include <algorithm>
 #include <cmath>

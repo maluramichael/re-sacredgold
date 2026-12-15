@@ -47,7 +47,8 @@ int run(const Options& opt) {
         list += std::string(e.name) + ": " + e.help + "\n";
     }
     log_line("Prüfansichten:\n%s", list.c_str());
-    show_error_box("Sacred (re-sacredgold)", ("Unbekannte Prüfansicht \"" + opt.preview + "\". Vorhanden:\n\n" + list).c_str());
+    show_error_box("Sacred (re-sacredgold)",
+                   ("Unbekannte Prüfansicht \"" + opt.preview + "\". Vorhanden:\n\n" + list).c_str());
     return opt.preview == "help" ? 0 : 1;
 }
 

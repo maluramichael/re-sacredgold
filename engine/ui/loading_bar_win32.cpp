@@ -1,4 +1,5 @@
-// Schrittname des Ladebalkens mit GDI (Windows), wie das Original ihn zeichnet. Gegenstück für macOS: loading_bar_posix.cpp.
+// Schrittname des Ladebalkens mit GDI (Windows), wie das Original ihn zeichnet. Gegenstück für macOS:
+// loading_bar_posix.cpp.
 #include <windows.h>
 
 #include <cstring>
