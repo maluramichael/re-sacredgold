@@ -965,6 +965,7 @@ void GameShell::apply_tip_compare() {
     tip_compare_.on = rules::compare_tooltip_active(settings_.compare_tooltip, original_);
     tip_compare_.language = tip_language_;
     hud_.set_compare(tip_compare_);
+    hud_.set_original_frame(original_);
     trade_.window().set_compare(tip_compare_);
     chest_play_.window().set_compare(tip_compare_);
 }

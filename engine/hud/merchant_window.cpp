@@ -200,9 +200,9 @@ void MerchantWindow::draw(Ui& ui, game::HeroCharacter& hero, const rules::ShopSt
 
     for (int t = 0; t < rules::kShopPages; ++t) {
         const RectF r = shop_tab(t);
-        draw_piece(ui, img, 108, RectF{r.x, r.y, r.w, 43}, kShopA, t == page_ ? 0xffffffffu : 0xb0909090u);
-        ui.text(res_text(gd, uint32_t(1057 + t)), font1(t == page_ ? kYellowish : 0xffb0b0b0u), r.x + r.w * 0.5f,
-                r.y + 27, TextAlign::Center, 1.0f, kShopA);
+        draw_tab(
+            ui, img, r,
+            Tab{res_text(gd, uint32_t(1057 + t)), font1(t == page_ ? kYellowish : 0xffb0b0b0u), t == page_, kShopA});
     }
 
     const rules::ShopPage& page = stock.page(page_);
@@ -285,8 +285,8 @@ void MerchantWindow::draw_ask(Ui& ui, const game::HeroCharacter& hero) {
         ui.text(lines[i], font1(), kAskCentre, box.y + 24 + 20.0f * float(i), TextAlign::Center, 1.0f, kShopA);
     auto button = [&](uint32_t text, const RectF& r) {
         const bool hot = over(ui.scale(), r, mouse_x_, mouse_y_);
-        ui.text(res_text(gd, text), font1(hot ? kHover : 0xffffffffu), r.x + r.w * 0.5f, r.y + 17, TextAlign::Center,
-                1.0f, kShopA);
+        ui.text_fit(res_text(gd, text), font1(hot ? kHover : 0xffffffffu),
+                    TextSlot{r.x + r.w * 0.5f, r.y + 17, r.w + 8, TextAlign::Center, 1.0f, kShopA});
     };
     if (question) {
         button(1034, shop_yes());

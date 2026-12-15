@@ -38,6 +38,39 @@ constexpr uint32_t kSlotWhite = 0xafffffffu, kSlotGreen = 0xaf00ff00u, kSlotRed 
 constexpr uint32_t kYellowish = 0xffffff80u, kStatsGreen = 0xff00ef00u, kBlue = 0xff41a4ffu, kSepColor = 0xffac8a67u,
                    kTomato = 0xffff6347u;
 
+// Dunkler Grund der Fenster (Alpha 0xB4) und der Rahmen um ein Fenster: vier Leisten, deren Mitte auf den Kanten
+// des Fensters liegt, die waagerechten reichen über die senkrechten hinaus und decken so die Ecken.
+constexpr uint32_t kGroundColor = 0xb4140f0au;
+void draw_window_frame(Ui& ui, const HudImages& img, const RectF& w, Anchor a) {
+    const float half = kBarThick * 0.5f;
+    draw_bar_v(ui, img, RectF{w.x, w.y, 0, w.h}, a);
+    draw_bar_v(ui, img, RectF{w.x + w.w, w.y, 0, w.h}, a);
+    draw_bar_h(ui, img, RectF{w.x - half, w.y, w.w + kBarThick, 0}, a);
+    draw_bar_h(ui, img, RectF{w.x - half, w.y + w.h, w.w + kBarThick, 0}, a);
+}
+
+// Rahmen des Rucksacks im Original (inventory.md §2, Lage der Stücke vereinfacht): Kanten oben und unten, rechte Seite.
+void draw_original_backpack_frame(Ui& ui, const HudImages& img) {
+    static const int top[10] = {22, 23, 24, 25, 26, 22, 24, 23, 25, 27};
+    static const int bottom[10] = {3, 15, 16, 17, 18, 19, 16, 18, 15, 13};
+    for (int i = 0; i < 10; ++i) {
+        const HudPiece* t = hud_piece(top[i]);
+        const HudPiece* b = hud_piece(bottom[i]);
+        if (t) draw_piece(ui, img, top[i], RectF{64.0f * float(i), kBackpackWindow.y + 6 - t->height(), 64, 0}, kBagA);
+        if (b)
+            draw_piece(ui, img, bottom[i], RectF{64.0f * float(i), kBackpackWindow.y + kBackpackWindow.h - 6, 64, 0},
+                       kBagA);
+    }
+    float ry = kBackpackWindow.y + 4;
+    static const int side[9] = {32, 28, 29, 30, 31, 28, 30, 29, 33};
+    for (int i = 0; i < 9 && ry < kBackpackWindow.y + kBackpackWindow.h; ++i) {
+        const HudPiece* p = hud_piece(side[i]);
+        if (!p) continue;
+        draw_piece(ui, img, side[i], RectF{641 - p->width() * 0.5f, ry, 0, 0}, kBagA);
+        ry += p->height();
+    }
+}
+
 TextStyle font1(uint32_t color = 0xffffffffu) {
     TextStyle s = style_font1();
     s.color = color;
@@ -613,13 +646,15 @@ void Hud::draw_backpack(Ui& ui, game::HeroCharacter& hero) {
     // Breite je Reiter wie das Original: Text plus 24, mindestens 128 (inventory.md §2).
     float tx = 0;
     for (int t = 0; t < 3; ++t) {
-        const float tw = std::max(128.0f, ui.text_width(res_text(hero.data(), uint32_t(1155 + t)), font1()) + 24);
+        const float tw = std::max(128.0f, ui.text_width(res_text(hero.data(), uint32_t(1155 + t)), font1()) + 44);
         const RectF r{tx, kBackpackWindow.y - 36, tw, 43};
         tx += tw;
-        draw_piece(ui, img, 108, r, kBagA, t == 0 ? 0xffffffffu : 0xb0909090u);
-        ui.text(res_text(hero.data(), uint32_t(1155 + t)), font1(t == 0 ? kYellowish : 0xffb0b0b0u), r.x + r.w * 0.5f,
-                r.y + 27, TextAlign::Center, 1.0f, kBagA);
+        draw_tab(
+            ui, img, r,
+            Tab{res_text(hero.data(), uint32_t(1155 + t)), font1(t == 0 ? kYellowish : 0xffb0b0b0u), t == 0, kBagA});
     }
+    // Dunkler Grund hinter dem Raster (eigene Festlegung, Original ohne: das Raster stand auf der Welt).
+    if (!original_frame_) fill_rect(ui, kBackpackWindow, kBagA, kGroundColor);
     // Zellen: Grund 165 je Zelle, dann die Tönung.
     const game::InventoryItem* held = inv.held_item();
     int hx = -100, hy = -100;
@@ -654,25 +689,11 @@ void Hud::draw_backpack(Ui& ui, game::HeroCharacter& hero) {
                       kCell * float(g.size.height)};
         draw_item(ui, it->type, g.size.width, g.size.height, r, kBagA);
     }
-    // Rahmen (inventory.md §2, Lage der Stücke vereinfacht): Kanten oben und unten, rechte Seite.
-    static const int top[10] = {22, 23, 24, 25, 26, 22, 24, 23, 25, 27};
-    static const int bottom[10] = {3, 15, 16, 17, 18, 19, 16, 18, 15, 13};
-    for (int i = 0; i < 10; ++i) {
-        const HudPiece* t = hud_piece(top[i]);
-        const HudPiece* b = hud_piece(bottom[i]);
-        if (t) draw_piece(ui, img, top[i], RectF{64.0f * float(i), kBackpackWindow.y + 6 - t->height(), 64, 0}, kBagA);
-        if (b)
-            draw_piece(ui, img, bottom[i], RectF{64.0f * float(i), kBackpackWindow.y + kBackpackWindow.h - 6, 64, 0},
-                       kBagA);
-    }
-    float ry = kBackpackWindow.y + 4;
-    static const int side[9] = {32, 28, 29, 30, 31, 28, 30, 29, 33};
-    for (int i = 0; i < 9 && ry < kBackpackWindow.y + kBackpackWindow.h; ++i) {
-        const HudPiece* p = hud_piece(side[i]);
-        if (!p) continue;
-        draw_piece(ui, img, side[i], RectF{641 - p->width() * 0.5f, ry, 0, 0}, kBagA);
-        ry += p->height();
-    }
+    // Rahmen rundum aus glatten Leisten (eigene Festlegung statt der versetzten Stücke des Originals).
+    if (original_frame_)
+        draw_original_backpack_frame(ui, img);
+    else
+        draw_window_frame(ui, img, kBackpackWindow, kBagA);
     draw_piece(ui, img, 71, kSortButton, kBagA);
 }
 
@@ -680,7 +701,9 @@ void Hud::draw_equipment(Ui& ui, game::HeroCharacter& hero) {
     const HudImages& img = *images_;
     const game::HeroInventory& inv = hero.inventory();
     const rules::RequirementInput who = hero.requirements();
+    if (!original_frame_) fill_rect(ui, kEquipmentWindow, kEqA, kGroundColor);
     draw_piece(ui, img, 376, kEquipmentWindow, kEqA, 0x9fffffffu);
+    if (!original_frame_) draw_window_frame(ui, img, kEquipmentWindow, kEqA);
     const game::InventoryItem* held = inv.held_item();
     const bool usable = held && game::HeroInventory::may_use(*held, who) == game::InventoryResult::Ok;
     for (int s = 0; s < 18; ++s) {
@@ -700,15 +723,22 @@ void Hud::draw_stats(Ui& ui, game::HeroCharacter& hero) {
     const StatsView v = stats_view(hero);
     const float x0 = kStatsWindow.x;
     // Grund: 376 auf 256 x 286 ab y 20, 380 ab y 306 (auf das Fenster beschnitten), getönt 0x9FFFFFFF.
+    if (!original_frame_) fill_rect(ui, RectF{x0, 20, 256, 368}, kStA, kGroundColor);
     draw_piece(ui, img, 376, RectF{x0, 20, 256, 286}, kStA, 0x9fffffffu);
     draw_piece_part(ui, img, 380, 0, 0, 256, 82, RectF{x0, 306, 256, 82}, kStA, 0x9fffffffu);
     // Rahmen oben (54, 21, 55) und an den Seiten (34).
     draw_piece(ui, img, 54, RectF{x0 - 4, 11, 0, 0}, kStA);
     for (int i = 1; i < 7; ++i) draw_piece(ui, img, 21, RectF{x0 - 4 + 32.0f * float(i), 17, 32, 0}, kStA);
     draw_piece(ui, img, 55, RectF{x0 - 4 + 32.0f * 7, 10, 0, 0}, kStA);
-    for (int i = 0; i < 10; ++i) {
-        draw_piece(ui, img, 34, RectF{x0 - 4, 28 + 32.0f * float(i), 0, 0}, kStA);
-        draw_piece(ui, img, 34, RectF{x0 + 255, 28 + 32.0f * float(i), 0, 0}, kStA);
+    if (original_frame_) {
+        for (int i = 0; i < 10; ++i) {
+            draw_piece(ui, img, 34, RectF{x0 - 4, 28 + 32.0f * float(i), 0, 0}, kStA);
+            draw_piece(ui, img, 34, RectF{x0 + 255, 28 + 32.0f * float(i), 0, 0}, kStA);
+        }
+    } else {
+        draw_bar_v(ui, img, RectF{x0, 28, 0, 360}, kStA);
+        draw_bar_v(ui, img, RectF{x0 + 256, 28, 0, 360}, kStA);
+        draw_bar_h(ui, img, RectF{x0 - kBarThick * 0.5f, 388, 256 + kBarThick, 0}, kStA);
     }
     draw_piece(ui, img, 132, kStatsClose, kStA);
     auto row = [&](float y) { return y + 15; };  // Grundlinie einer Zeile, deren Oberkante y ist (geschätzt)

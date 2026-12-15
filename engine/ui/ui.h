@@ -60,6 +60,14 @@ private:
     std::map<std::string, TextureId> atlases_;
 };
 
+// Platz eines Texts in einem Knopf: Bezugspunkt (x, Grundlinie), Breite, Ausrichtung zum Bezugspunkt.
+struct TextSlot {
+    float x = 0, baseline = 0, width = 0;
+    TextAlign align = TextAlign::Center;
+    float alpha = 1.0f;
+    Anchor anchor = Anchor::Center;
+};
+
 class Ui {
 public:
     explicit Ui(FontCache& fonts) : fonts_(fonts), text_(fonts) {}
@@ -105,6 +113,11 @@ public:
                BlendMode blend = BlendMode::Alpha);
     void text(const std::string& s, const TextStyle& st, float vx, float vbaseline, TextAlign align = TextAlign::Left,
               float alpha = 1.0f, Anchor a = Anchor::Center);
+    // Der Stil, mit dem der Text in max_w passt (text_fit): unverändert, wenn er schon passt.
+    TextStyle fitted(const std::string& s, TextStyle st, float max_w);
+    // Wie text, aber passt in max_w: erst ohne zusätzliche Laufweite, dann mit kleinerer Schrift (nicht unter 60 %).
+    // Für Texte in Knöpfen und Reitern, deren Länge von der Sprache abhängt.
+    void text_fit(const std::string& s, const TextStyle& st, const TextSlot& slot);
     // Breite in virtuellen Pixeln (gemessen in der Zielgröße und zurückgerechnet).
     float text_width(const std::string& s, const TextStyle& st);
     // Versalhöhe in virtuellen Pixeln.

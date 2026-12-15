@@ -799,8 +799,8 @@ void InternalMenu::draw_tabs(Ui& ui, const Layout& lay) const {
         TextStyle st = small_style();
         st.color = on ? kHover : kText;
         const std::string text = label_of(language_, tabs[i]);
-        ui.text(text.empty() ? tabs[i] : text, st, lay.tabs[i].x + lay.tabs[i].w * 0.5f, lay.tabs[i].y + 17,
-                TextAlign::Center);
+        ui.text_fit(text.empty() ? tabs[i] : text, st,
+                    TextSlot{lay.tabs[i].x + lay.tabs[i].w * 0.5f, lay.tabs[i].y + 17, lay.tabs[i].w - 8});
     }
 }
 
@@ -814,7 +814,7 @@ void InternalMenu::draw_row(Ui& ui, const RectF& r, const Entry& e, bool sel) co
     TextStyle st = row;
     st.color = sel ? kHover : kText;
     const std::string label = label_of(language_, e.id);
-    ui.text(label.empty() ? e.id : label, st, r.x + 8, base);
+    ui.text_fit(label.empty() ? e.id : label, st, TextSlot{r.x + 8, base, r.w - kValW - 16, TextAlign::Left});
     const float vx0 = r.x + r.w - kValW;
     std::string value = menu_.shown(e);
     if (sel && !edit_.empty() && e.kind == Kind::Number) value = edit_ + "_";
@@ -827,7 +827,7 @@ void InternalMenu::draw_row(Ui& ui, const RectF& r, const Entry& e, bool sel) co
     if (value.empty()) return;
     TextStyle vs = row;
     vs.color = e.kind == Kind::Toggle && menu_.value(e.id) ? kOn : (sel ? kHover : kText);
-    ui.text(value, vs, vx0 + kValW * 0.5f, base, TextAlign::Center);
+    ui.text_fit(value, vs, TextSlot{vx0 + kValW * 0.5f, base, kValW - 2 * kArrowW});
 }
 
 // Fuß: Antwort auf den letzten Befehl, Hinweis zur Zeile, Bedienung.

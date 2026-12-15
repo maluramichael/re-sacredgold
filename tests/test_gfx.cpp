@@ -14,6 +14,7 @@
 #include "gfx/soft_renderer.h"
 #include "gfx/viewport.h"
 #include "platform/window.h"
+#include "ui/settings.h"
 
 using namespace sacred;
 using sacred::test::check;
@@ -114,6 +115,15 @@ SACRED_TEST(gfx_ui_scale) {
     a.to_virtual(240 + 512 * a.scale, 384 * a.scale, vx, vy);
     check(approx(vx, 512) && approx(vy, 384), "Mauspunkt zurück in virtuelle Koordinaten");
     check(approx(make_ui_scale(3840, 2160, 1024, 768, false, 2).scale, 2), "Faktor nach oben begrenzt");
+    // Vorgabe 1,5 (UiSettings::ui_scale): auch ganzzahlig nie darüber, darunter bleibt das Einpassen.
+    const UiSettings def;
+    check(approx(def.ui_scale, 1.5f), "Vorgabe der Oberflächengröße 1,5");
+    constexpr bool kWhole = true, kFitted = false;
+    check(approx(make_ui_scale(2560, 1440, 1024, 768, kFitted, def.ui_scale).scale, 1.5f) &&
+              approx(make_ui_scale(3840, 2160, 1024, 768, kWhole, def.ui_scale).scale, 1.5f),
+          "2560x1440 und 4K: 1,5, auch im ganzzahligen Modus");
+    check(approx(make_ui_scale(1920, 1080, 1024, 768, kFitted, def.ui_scale).scale, 1080.0f / 768.0f),
+          "1920x1080: Einpassen (1,41) liegt unter dem Höchstfaktor");
 }
 
 SACRED_TEST(gfx_soft_blend) {

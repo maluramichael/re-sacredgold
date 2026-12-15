@@ -455,10 +455,11 @@ void draw_piece_part(Ui& ui, const HudImages& img, int index, float sx, float sy
 }
 
 void draw_piece_rotated(Ui& ui, const HudImages& img, int index, float cx, float cy, float angle, Anchor a,
-                        uint32_t color) {
+                        uint32_t color, float crop_w) {
     const HudPiece* p = hud_piece(index);
     if (!p || !ui.renderer()) return;
-    const float hw = p->width() * 0.5f, hh = p->height() * 0.5f;
+    const float cw = crop_w > 0 && crop_w < p->width() ? crop_w : p->width();
+    const float hw = cw * 0.5f, hh = p->height() * 0.5f;
     const float c = std::cos(angle), s = std::sin(angle);
     const float lx[4] = {-hw, hw, hw, -hw}, ly[4] = {-hh, -hh, hh, hh};
     float x[4], y[4];
@@ -466,7 +467,8 @@ void draw_piece_rotated(Ui& ui, const HudImages& img, int index, float cx, float
         x[i] = cx + lx[i] * c - ly[i] * s;
         y[i] = cy + lx[i] * s + ly[i] * c;
     }
-    const Quad q = piece_uv(*p, kFlipNone);
+    Quad q = piece_uv(*p, kFlipNone);
+    q.u1 = q.u0 + (q.u1 - q.u0) * cw / p->width();  // nur die ersten cw Spalten
     const UiScale& us = ui.scale();
     Vertex v[6];
     const float u[4] = {q.u0, q.u1, q.u1, q.u0}, vv[4] = {q.v0, q.v0, q.v1, q.v1};
@@ -499,6 +501,35 @@ void draw_texture_quad(Ui& ui, TextureId tex, const float (&x)[4], const float (
 
 void fill_rect(Ui& ui, RectF dst, Anchor a, uint32_t color) {
     if (ui.renderer()) ui.renderer()->fill_rect(ui.scale().place(dst, a), color);
+}
+
+namespace {
+constexpr int kBarPiece = 22;  // 64 x 11
+}
+
+void draw_bar_h(Ui& ui, const HudImages& img, const RectF& bar, Anchor a) {
+    const float h = kBarThick;
+    for (float d = 0; d < bar.w; d += 64.0f) {
+        const float w = std::min(64.0f, bar.w - d);
+        draw_piece_part(ui, img, kBarPiece, 0, 0, w, h, RectF{bar.x + d, bar.y - h * 0.5f, w, h}, a);
+    }
+}
+
+void draw_bar_v(Ui& ui, const HudImages& img, const RectF& bar, Anchor a) {
+    constexpr float kHalfPi = 1.57079633f;
+    for (float d = 0; d < bar.h; d += 64.0f) {
+        const float w = std::min(64.0f, bar.h - d);
+        draw_piece_rotated(ui, img, kBarPiece, bar.x, bar.y + d + w * 0.5f, kHalfPi, a, 0xffffffffu, w);
+    }
+}
+
+void draw_tab(Ui& ui, const HudImages& img, const RectF& r, const Tab& tab) {
+    constexpr float kPillMid = 14.0f;   // Mitte der Pille im Bild 108 (95 x 43, die Pille füllt die oberen 28 Zeilen)
+    constexpr float kPillCaps = 28.0f;  // Rundungen links und rechts, die der Text freilässt
+    draw_piece(ui, img, 108, RectF{r.x, r.y, r.w, 43}, tab.anchor, tab.active ? 0xffffffffu : 0xb0909090u);
+    const float base = std::floor(r.y + kPillMid + ui.cap_height(tab.style) * 0.5f + 0.5f);
+    ui.text_fit(tab.label, tab.style,
+                TextSlot{r.x + r.w * 0.5f, base, r.w - kPillCaps, TextAlign::Center, 1.0f, tab.anchor});
 }
 
 }  // namespace sacred::hud

@@ -30,6 +30,7 @@
 #include "ui/settings.h"
 #include "ui/text.h"
 #include "ui/ui.h"
+#include "ui/widgets.h"
 
 using namespace sacred;
 using sacred::test::check;
@@ -1170,4 +1171,24 @@ SACRED_TEST(ui_saves_window) {
     frame("");
     press(RectF{820, 288, 92, 32});
     check(!fe.quit_dialog_open(), "Laden aus dem Menü ohne Spielstand tut nichts");
+}
+
+// Texte in Knöpfen und Reitern (Karte #4012): was nicht in die Breite passt, wird schmaler gesetzt, nie breiter als
+// die Fläche und nie unter 60 % der Größe; was passt, bleibt, wie es ist. Lange deutsche Wörter als Probe.
+SACRED_TEST(ui_text_fit) {
+    FontCache fonts;
+    Ui ui(fonts);
+    ui.begin(nullptr, make_ui_scale(2560, 1440), UiInput());
+    const TextStyle st = style_font1();
+    const std::string longest = "Kampfkünste und Kombinationen";
+    const float natural = ui.text_width(longest, st);
+    check(natural > 100, "die Schrift misst (" + std::to_string(natural) + ")");
+    const float room = natural * 0.8f;
+    const TextStyle fit = ui.fitted(longest, st, room);
+    check(ui.text_width(longest, fit) <= room + 0.5f, "passt in 80 % der natürlichen Breite");
+    check(fit.size < st.size && fit.size >= st.size * 0.6f - 0.01f, "Schrift kleiner, nicht unter 60 %");
+    check(ui.fitted("Ja", st, 200).size == st.size && ui.fitted("Ja", st, 200).letter_spacing == st.letter_spacing,
+          "kurzer Text bleibt unverändert");
+    const TextStyle tight = ui.fitted(longest, st, 10);
+    check(tight.size >= st.size * 0.6f - 0.01f, "bei zu wenig Platz bleibt es bei 60 %");
 }

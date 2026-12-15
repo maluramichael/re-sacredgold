@@ -59,6 +59,7 @@ UiScale make_ui_scale(int screen_w, int screen_h, int virt_w, int virt_h, bool i
             float(u.virt_w) * up <= float(screen_w) * 1.1f && float(u.virt_h) * up <= float(screen_h) * 1.1f;
         const float whole = up > std::floor(s) && fits ? up : std::floor(s);
         if (whole >= s * 0.75f) s = whole;
+        if (max_scale > 0 && s > max_scale) s = max_scale;  // ganzzahlig rundet nie über den Höchstfaktor
     }
     u.scale = s > 0 ? s : 1;
     u.off_x = (float(screen_w) - float(u.virt_w) * u.scale) * 0.5f;

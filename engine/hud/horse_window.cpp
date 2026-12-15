@@ -36,8 +36,8 @@ bool over(const UiScale& us, const RectF& r, float x, float y) {
 
 // Der Text eines Knopfs: ein einfaches Wort, gelb unter dem Zeiger, mittig im Rechteck (0x6BED90).
 void draw_word(Ui& ui, const UiScale& us, const std::string& text, const RectF& r, float mx, float my) {
-    ui.text(text, font3(over(us, r, mx, my) ? kYellow : kWhite), r.x + r.w * 0.5f, r.y + 17, TextAlign::Center, 1.0f,
-            kA);
+    ui.text_fit(text, font3(over(us, r, mx, my) ? kYellow : kWhite),
+                TextSlot{r.x + r.w * 0.5f, r.y + 17, r.w, TextAlign::Center, 1.0f, kA});
 }
 
 const game::Creature* find(const game::GameSession& s, uint32_t id) {

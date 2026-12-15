@@ -80,6 +80,9 @@ public:
     // Gegenstandsvergleich im Tooltip der Gegenstände im Rucksack (hud_text.h, Karte 3346); das Spiel setzt es in
     // jedem Bild aus Einstellung und Original-Modus.
     void set_compare(const TipCompare& c) { compare_ = c; }
+    // Original-Modus: Rahmen und Grund der Fenster wie im Original (versetzte Randstücke, kein dunkler Grund) statt der
+    // glatten Leisten (Karte #4012).
+    void set_original_frame(bool on) { original_frame_ = on; }
     // Richtung zum Questziel in Welteinheiten (Ziel minus Held); ohne Ziel (0, 0): die Nadel zeigt nach oben.
     void set_compass(double dx, double dy) { compass_dx_ = dx, compass_dy_ = dy; }
     // Kompassnadeln der anderen Marken wie set_compass: innen die Nebenquest, außen die Nadel der Weltkarte.
@@ -141,6 +144,7 @@ private:
     uint32_t rail_seed_ = 0x5ac7ed;
     // Tooltip dieses Bilds: Gegenstand (Kennung) oder Text, Lage in virtuellen Pixeln der Gruppe.
     TipCompare compare_;
+    bool original_frame_ = false;
     uint32_t tip_item_ = 0;
     std::string tip_text_;
     float tip_x_ = 0, tip_y_ = 0;

@@ -63,7 +63,7 @@ void draw_button(Ui& ui, const RectF& v, const std::string& label, WidgetState s
     TextStyle st = style_font1();
     st.color = state == WidgetState::Disabled ? kGrey : (state == WidgetState::Normal ? kWhite : kLit);
     const float feet = v.y + dy + std::floor(v.h / 2) + 8;
-    ui.text(label, st, v.x + v.w / 2, feet, TextAlign::Center);
+    ui.text_fit(label, st, TextSlot{v.x + v.w / 2, feet, v.w + 30});
 }
 
 WidgetResult button(Ui& ui, int id, const RectF& v, const std::string& label, bool enabled, float dy) {
@@ -222,7 +222,8 @@ WidgetResult combo(Ui& ui, int id, const RectF& bar, const std::vector<std::stri
     TextStyle st = style_font1();
     st.color = r.state == WidgetState::Hover ? kLit : kWhite;
     if (index >= 0 && size_t(index) < items.size())
-        ui.text(items[size_t(index)], st, bar.x + bar.w / 2, bar.y + std::floor(bar.h / 2) + 3, TextAlign::Center);
+        ui.text_fit(items[size_t(index)], st,
+                    TextSlot{bar.x + bar.w / 2, bar.y + std::floor(bar.h / 2) + 3, bar.w - 8});
     return r;
 }
 
@@ -239,7 +240,7 @@ bool combo_popup(Ui& ui, int id, const RectF& bar, const std::vector<std::string
         if (ui.hover(row)) under = int(k);
         TextStyle st = style_font1();
         st.color = ui.hover(row) ? kListYellow : kWhite;
-        ui.text(items[k], st, bar.x + bar.w / 2, base, TextAlign::Center);
+        ui.text_fit(items[k], st, TextSlot{bar.x + bar.w / 2, base, bar.w + 8});
     }
     bool changed = false;
     // Die offene Liste nimmt jeden Druck (der öffnende Druck des Bildes zählt nicht).

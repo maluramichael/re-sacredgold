@@ -10,8 +10,8 @@
 //   resolution   = 1280x720            Größe des Fensters bzw. des exklusiven Vollbildmodus
 //   window       = windowed|borderless|exclusive
 //   vsync        = 1|0
-//   ui_scale     = auto|<faktor>       Höchstfaktor der Oberfläche (make_ui_scale max_scale), auto = einpassen
-//   ui_integer   = 0|1                 Faktor ganzzahlig runden (scharfe Pixel, Grenzen in gfx/viewport.cpp)
+//   ui_scale     = auto|<faktor>       Höchstfaktor der Oberfläche (make_ui_scale max_scale), auto = einpassen; Vorgabe
+//   1,5 ui_integer   = 0|1                 Faktor ganzzahlig runden (scharfe Pixel, Grenzen in gfx/viewport.cpp)
 //   music_volume = 0..100
 //   original_mode = 0|1                Original-Modus (Vorgabe 0)
 //   skip_intro   = 1|0                 Intro-Filme überspringen (Vorgabe 1); im Original-Modus (-original) ohne Wirkung
@@ -115,7 +115,7 @@ struct UiSettings {
     int height = 720;
     WindowMode mode = WindowMode::Windowed;
     bool vsync = true;
-    float ui_scale = 0;  // 0 = automatisch einpassen, sonst Höchstfaktor
+    float ui_scale = 1.5f;  // Höchstfaktor, Vorgabe 1,5 (große Schirme); 0 = automatisch einpassen
     bool ui_integer = false;
     // Prozent. Vorgabe 51 = MUSICVOLUME 64 des Originals (Exe 0x81B226), der Knopf steht wie bei Effekten und Sprache.
     int music_volume = 51;

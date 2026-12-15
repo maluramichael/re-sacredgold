@@ -176,6 +176,25 @@ void Ui::text(const std::string& s, const TextStyle& st, float vx, float vbaseli
     text_.draw(r_, s, st, scale_.scale, p.x, std::floor(p.y + 0.5f), align, alpha);
 }
 
+TextStyle Ui::fitted(const std::string& s, TextStyle st, float max_w) {
+    constexpr float kMinShare = 0.6f;
+    const float size = st.size;
+    float w = text_width(s, st);
+    if (w <= max_w || max_w <= 0) return st;
+    st.letter_spacing = 0;
+    w = text_width(s, st);
+    for (int i = 0; i < 3 && w > max_w;
+         ++i) {  // die Breite folgt der Größe fast linear, Rundung der Glyphen braucht Nachlauf
+        st.size = std::fmax(size * kMinShare, st.size * max_w / w * 0.99f);
+        w = text_width(s, st);
+    }
+    return st;
+}
+
+void Ui::text_fit(const std::string& s, const TextStyle& st, const TextSlot& slot) {
+    text(s, fitted(s, st, slot.width), slot.x, slot.baseline, slot.align, slot.alpha, slot.anchor);
+}
+
 float Ui::text_width(const std::string& s, const TextStyle& st) {
     return text_.width(s, st, scale_.scale) / scale_.scale;
 }

@@ -13,6 +13,7 @@
 
 #include "gfx/types.h"
 #include "gfx/viewport.h"
+#include "ui/text.h"
 
 namespace sacred {
 class Renderer;
@@ -90,11 +91,26 @@ void draw_piece_part(Ui& ui, const HudImages& img, int index, float sx, float sy
                      Anchor a, uint32_t color = 0xffffffffu);
 // Gedrehtes Stück: Mittelpunkt (cx, cy) virtuell, gedreht um angle (Bogenmaß, im Uhrzeigersinn auf dem Schirm).
 void draw_piece_rotated(Ui& ui, const HudImages& img, int index, float cx, float cy, float angle, Anchor a,
-                        uint32_t color = 0xffffffffu);
+                        uint32_t color = 0xffffffffu, float crop_w = 0);
 // Ganze Textur als Viereck mit vier virtuellen Ecken (oben links, oben rechts, unten rechts, unten links).
 void draw_texture_quad(Ui& ui, TextureId tex, const float (&x)[4], const float (&y)[4], Anchor a,
                        uint32_t color = 0xffffffffu, BlendMode blend = BlendMode::Alpha);
 // Einfarbige Fläche mit Anker.
 void fill_rect(Ui& ui, RectF dst, Anchor a, uint32_t color);
+// Glatte Leiste (Röhre, Bild 22) als Rahmen: waagerecht von (x, y) nach rechts bzw. senkrecht von (x, y) nach unten,
+// jeweils bar.w bzw. bar.h lang, bar.x/bar.y ist die Mitte der Leiste quer dazu (die Dicke ist kBarThick). Aus gleichen
+// Stücken ohne Stufen und Lücken; die Leisten des Originals sind verschieden hoch und sitzen versetzt.
+constexpr float kBarThick = 11.0f;
+void draw_bar_h(Ui& ui, const HudImages& img, const RectF& bar, Anchor a);
+void draw_bar_v(Ui& ui, const HudImages& img, const RectF& bar, Anchor a);
+// Reiter (Bild 108) an r mit dem Text mittig in der Pille: senkrecht auf deren Mitte, und was zu lang ist, wird
+// schmaler gesetzt (deutsche Texte), statt über den Rand zu laufen. Aktiv hell, sonst gedämpft.
+struct Tab {
+    std::string label;
+    TextStyle style;
+    bool active = false;
+    Anchor anchor = Anchor::Center;
+};
+void draw_tab(Ui& ui, const HudImages& img, const RectF& r, const Tab& tab);
 
 }  // namespace sacred::hud
