@@ -324,6 +324,7 @@ private:
     void spell_damage(int spell, int level, float (&damage)[4]) const;
     void knock(uint32_t id, double distance, double chance_level, bool scaled, double hold = 3.0);
     void sweep(double angle, double reach_percent, bool knocks);
+    void shoot_art_arrow(const Action& a, float factor);
     void shoot_bolt(double tx, double ty, double speed, double life, const float (&damage)[4], bool pierces,
                     uint32_t color, uint16_t hit_sound);
     void add_effect(const Effect& e);

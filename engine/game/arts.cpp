@@ -30,6 +30,9 @@ constexpr double kSlideSpeed = 400.0, kKnockHold = 3.0;
 constexpr double kLateBoon = 1.6;
 // Geschosse unter 1018 und 1019 (0x5A6680): Abstand, ab dem 1018 schießt, und wie weit der Held zum Schuss geht.
 constexpr double kStaffShot = 200.0;
+// Harter Schlag mit Fernwaffe (aus 1066 wird 1062, OpenSacred arts.md "The bow's arts"): die Kunst schießt, der Pfeil
+// fliegt wie der des Spinnenpfeils bis 900, der Held geht nicht heran.
+constexpr double kArtArrowSpeed = 600.0, kArtArrowLife = 1.5, kArtArrowRange = kArtArrowSpeed * kArtArrowLife;
 // Treffergröße eines Geschosses (items.pak +0x14, 0 heißt 50).
 constexpr double kBoltSize = 50.0;
 // Wirkungen für die Darstellung: ein Ort näher als das am Helden ist "bei ihm", höchstens so viele Ereignisse liegen
@@ -747,6 +750,7 @@ ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int fl
     strikes_ = 0;
     if (wa && t && wa->distance > 0) {
         action_.distance = wa->distance >= 100 && wa->distance <= 250 ? c_.reach_to(target) : wa->distance;
+        if (style == ArtStyle::Hardhit && c_.hero_ranged()) action_.distance = kArtArrowRange;
         if (dist(h.x, h.y, t->x, t->y) > action_.distance + kAtOrder || t->floor != h.floor) {
             action_.approaching = true;
             if (!g.walk_to(t->x, t->y, t->floor)) {
@@ -1009,6 +1013,15 @@ void HeroArts::sweep(double angle, double reach_percent, bool knocks) {
     }
 }
 
+// Der Pfeil einer Waffenkunst mit Fernwaffe: trifft der Pfeil, schlägt er wie die Kunst (strike).
+void HeroArts::shoot_art_arrow(const Action& a, float factor) {
+    const Creature* t = a.target && alive(a.target) ? c_.creature(a.target) : nullptr;
+    const float none[4] = {};
+    constexpr bool kPierces = false;
+    shoot_bolt(t ? t->x : a.px, t ? t->y : a.py, kArtArrowSpeed, kArtArrowLife, none, kPierces, 0xffd0c090u, 0);
+    bolts_.back().strike_factor = factor;
+}
+
 void HeroArts::shoot_bolt(double tx, double ty, double speed, double life, const float (&damage)[4], bool pierces,
                           uint32_t color, uint16_t hit_sound) {
     const Hero& h = s_.game().hero();
@@ -1253,7 +1266,10 @@ void HeroArts::run(double dt, bool world_tick) {
         case ArtStyle::Hardhit:
             if (!a.acted && u >= a.points[0]) {
                 a.acted = true;
-                strike(a.target, factor);  // egal wie weit das Ziel jetzt steht
+                if (c_.hero_ranged())
+                    shoot_art_arrow(a, factor);
+                else
+                    strike(a.target, factor);  // egal wie weit das Ziel jetzt steht
                 start_regen();
             }
             break;

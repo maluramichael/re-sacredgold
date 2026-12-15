@@ -33,6 +33,12 @@ void check_arrows(ArtFixture& f, bool bow) {
         check(f.make(1004, gob) == game::ArtOrder::Refused, "1004: ohne Bogen nichts");
         return;
     }
+    // Harter Schlag mit Bogen (1062): schießt aus der Ferne, der Held geht nicht heran.
+    const uint32_t far = f.goblin(8);
+    const game::ArtOrder hh = f.make(1062, far);
+    f.run(3.0);
+    check(hh == game::ArtOrder::Started && f.arts().strikes() > 0,
+          "1062 mit Bogen: Pfeil aus dem Stand (Schläge " + std::to_string(f.arts().strikes()) + ")");
     for (const int id : {1004, 1007, 1008}) {
         f.heal(gob);
         const game::ArtOrder o = f.make(id, gob);
