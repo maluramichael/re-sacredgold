@@ -1,6 +1,6 @@
 // Gemeinsame Truhe (Karte 3349): Format der Datei, beschädigte Dateien, Seriennummern, Geltung. Das Verschieben
 // zwischen Rucksack und Truhe prüft test_shared_chest_move.cpp.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <string>
 #include <vector>
@@ -31,14 +31,12 @@ game::InventoryItem thing(uint32_t type, int w, int h) {
 
 // Ordner für eine Datei der Truhe, leer (jeder Fall muss zweimal laufen können).
 std::string chest_file(const char* name) {
-    char tmp[MAX_PATH] = {};
-    GetTempPathA(MAX_PATH, tmp);
-    const std::string dir = path_join(std::string(tmp), "sacred_shared_chest_test");
-    CreateDirectoryA(dir.c_str(), nullptr);
+    const std::string dir = path_join(temp_directory(), "sacred_shared_chest_test");
+    make_directory(dir);
     const std::string path = path_join(dir, name);
-    DeleteFileA(path.c_str());
-    DeleteFileA((path + ".defekt").c_str());
-    DeleteFileA((path + ".tmp").c_str());
+    remove_file(path);
+    remove_file(path + ".defekt");
+    remove_file(path + ".tmp");
     return path;
 }
 
@@ -104,7 +102,7 @@ SACRED_TEST(shared_chest_file_roundtrip) {
     check(b.load(path, &err) && same_items(a, b), "Lesen der Datei gibt dasselbe");
     check(!a.save(path_join(path_join(path, "kein"), "ordner.rsc")) && a.add(thing(9, 1, 1)) != 0 && a.dirty(),
           "Schreiben ins Nichts scheitert, die Truhe bleibt dirty");
-    check(game::shared_chest_path("C:\\a\\b\\sacred.ini") == "C:\\a\\b\\shared_chest.rsc" &&
+    check(game::shared_chest_path("C:\\a\\b\\sacred.ini") == path_join("C:\\a\\b", "shared_chest.rsc") &&
               game::shared_chest_path("sacred.ini") == "shared_chest.rsc",
           "Pfad neben der sacred.ini");
 }

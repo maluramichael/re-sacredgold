@@ -124,9 +124,9 @@ AutopilotHost::AutopilotHost(const AutopilotOptions& opt, ShellParts parts) : op
     if (const char* to = std::getenv("SACRED_PLAY_TO")) pilot_->stop_after(to);
     make_directory(path_join(opt_.out, "snap"));
     if (opt_.from.empty()) return;
-    const std::string snap = path_join(opt_.out, "snap\\" + opt_.from + "\\" + SaveStore::file_name(kFromSlot));
+    const std::string snap = path_join(opt_.out, "snap/" + opt_.from + "/" + SaveStore::file_name(kFromSlot));
     const std::string slot = path_join(save_dir(), SaveStore::file_name(kFromSlot));
-    if (!pilot_->start_at(opt_.from) || !CopyFileA(snap.c_str(), slot.c_str(), FALSE))
+    if (!pilot_->start_at(opt_.from) || !copy_file(snap, slot))
         throw std::runtime_error("-autopilot-from: kein Abschnitt oder kein Stand " + snap);
 }
 

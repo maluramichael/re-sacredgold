@@ -9,7 +9,11 @@
 
 namespace sacred {
 
-AudioDevice::AudioDevice(HWND, uint32_t rate, bool silent) : mixer_(rate) {
+AudioDevice::AudioDevice(HWND, uint32_t rate, bool silent, bool pumped) : mixer_(rate) {
+    if (pumped) {
+        log_line("Ton: ohne Gerät, im Takt der Aufnahme");
+        return;
+    }
     // "still" (Tests) ist für anvil derselbe Fall wie der Hintergrundmodus: kein Gerät, der Faden mischt im Takt der
     // Uhr weiter. Die Umgebungsvariable gilt nur für diese eine Abfrage in AudioOutput.
     if (silent) {

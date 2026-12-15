@@ -6,6 +6,7 @@
 // führt sie aus.
 #include "game_shell.h"
 
+#include "platform/args.h"
 #include "platform/clock.h"
 #include "platform/os.h"
 
@@ -1060,7 +1061,7 @@ void GameShell::read_menu_key_arg() {
 void GameShell::init_menu() {
     // Sprache: die der Windows-Oberfläche (die Spieldaten haben eine feste Sprache); -menulang de|en geht vor.
     const char* lang = arg_value("-menulang");
-    const bool german = lang ? std::string(lang) == "de" : PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_GERMAN;
+    const bool german = lang ? std::string(lang) == "de" : system_language_is_german();
     menu_.set_language(german ? MenuLanguage::German : MenuLanguage::English);
     tip_language_ = german ? hud::TipLanguage::German : hud::TipLanguage::English;
     // Die Reiter Cheats, Teleporter und Entwickler gibt es nie im Original-Modus und nie im Autopiloten (auch nicht im
@@ -2043,7 +2044,7 @@ int GameShell::run() {
         // Aufnahme: ohne Direct3D-Gerät (Bildschirm aus, gesperrt) anhalten, sonst fehlen Bilder und der Autopilot
         // hängt.
         if (rec_ && !r_->ready()) {
-            Sleep(200);
+            sleep_ms(200);
             continue;
         }
         const double now = clock.seconds();

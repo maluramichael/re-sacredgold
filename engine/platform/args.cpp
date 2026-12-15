@@ -1,6 +1,9 @@
 #include "platform/args.h"
 
 #include <cstdlib>
+#include <initializer_list>
+
+#include "platform/os.h"
 
 namespace sacred {
 
@@ -15,6 +18,10 @@ char** process_argv() {
 }
 
 void set_process_args(int, char**) {}
+
+bool system_language_is_german() {
+    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_GERMAN;
+}
 
 void set_process_env(const char* name, const char* value) {
     _putenv_s(name, value);
@@ -42,6 +49,14 @@ void set_process_args(int argc, char** argv) {
 
 void set_process_env(const char* name, const char* value) {
     setenv(name, value, 1);
+}
+
+bool system_language_is_german() {
+    for (const char* name : {"LC_ALL", "LC_MESSAGES", "LANG"}) {
+        const char* v = std::getenv(name);
+        if (v && *v) return v[0] == 'd' && v[1] == 'e';
+    }
+    return false;
 }
 
 #endif

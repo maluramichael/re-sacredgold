@@ -18,11 +18,6 @@ struct ModScripts::Script {
 
 namespace {
 
-std::string native_path(std::string p) {
-    std::replace(p.begin(), p.end(), '/', '\\');
-    return p;
-}
-
 // Der Zufall der Engine ist 15 Bit breit; der Host will 32.
 uint32_t random32(rules::Random& r) {
     const uint32_t a = uint32_t(r.next()), b = uint32_t(r.next()), c = uint32_t(r.next());

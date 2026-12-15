@@ -83,6 +83,15 @@ bool remove_directory(const std::string& path) {
     return ::rmdir(native_path(path).c_str()) == 0;
 }
 
+bool copy_file(const std::string& from, const std::string& to) {
+    try {
+        write_file(to, read_file(from));
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
 bool replace_file(const std::string& from, const std::string& to) {
     return ::rename(native_path(from).c_str(), native_path(to).c_str()) == 0;  // ersetzt ein vorhandenes Ziel
 }

@@ -8,6 +8,7 @@
 #include <windows.h>
 #else
 #include <strings.h>
+#include <time.h>
 
 #include <cstdint>
 
@@ -28,6 +29,11 @@ inline int _stricmp(const char* a, const char* b) {
 }
 inline int _strnicmp(const char* a, const char* b, size_t n) {
     return strncasecmp(a, b, n);
+}
+
+// Wie localtime_s der CRT unter Windows (Zeiger auf das Ergebnis zuerst).
+inline int localtime_s(tm* out, const time_t* t) {
+    return localtime_r(t, out) ? 0 : 1;
 }
 
 // Wie MulDiv der Windows-API: a * b / c, auf ganze Zahlen gerundet (c != 0).

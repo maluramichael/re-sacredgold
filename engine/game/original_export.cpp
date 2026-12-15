@@ -1,5 +1,7 @@
 #include "game/original_export.h"
 
+#include "platform/os.h"
+
 #include <algorithm>
 #include <ctime>
 

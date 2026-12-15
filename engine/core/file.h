@@ -34,6 +34,8 @@ std::vector<DirEntry> list_directory(const std::string& dir);
 bool make_directory(const std::string& path);
 bool remove_file(const std::string& path);
 bool remove_directory(const std::string& path);
+// Kopiert eine Datei und überschreibt ein vorhandenes Ziel.
+bool copy_file(const std::string& from, const std::string& to);
 // Benennt um und ersetzt ein vorhandenes Ziel (Speichern über eine Zwischendatei).
 bool replace_file(const std::string& from, const std::string& to);
 // Ordner für Temporäres (mit abschließendem Trennzeichen entfällt: ohne).

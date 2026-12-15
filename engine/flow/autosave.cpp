@@ -1,5 +1,7 @@
 #include "flow/autosave.h"
 
+#include "platform/os.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <ctime>

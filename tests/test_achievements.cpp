@@ -1,6 +1,6 @@
 // Erfolge (game/achievements.h, game/achievement_defs.h, game/achievement_account.h, Karte #3344): Zähler und Ziel,
 // Laden und Speichern, Definitionsdatei, Konto, nie im Original-Modus. Ohne Fenster und ohne Spieldaten.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <exception>
 #include <set>
@@ -303,18 +303,16 @@ SACRED_TEST(achievements_account_lenient) {
     std::string deep;
     for (int i = 0; i < 200; ++i) deep += '[';
     check(!game::parse_account(deep, &a), "zu tief verschachtelt ist kaputt, kein Absturz");
-    check(game::account_path("C:\\Spiel\\sacred.ini") == "C:\\Spiel\\achievements.json" &&
+    check(game::account_path("C:\\Spiel\\sacred.ini") == path_join("C:\\Spiel", "achievements.json") &&
               game::account_path("sacred.ini") == "achievements.json",
           "die Datei liegt neben der ini");
 }
 
 SACRED_TEST(achievements_account_file) {
-    char tmp[MAX_PATH] = {};
-    GetTempPathA(MAX_PATH, tmp);
-    const std::string dir = path_join(tmp, "sacred_ach_test");
-    CreateDirectoryA(dir.c_str(), nullptr);
+    const std::string dir = path_join(temp_directory(), "sacred_ach_test");
+    make_directory(dir);
     const std::string path = game::account_path(path_join(dir, "sacred.ini"));
-    DeleteFileA(path.c_str());
+    remove_file(path);
     game::AchievementAccount a, b;
     check(!game::load_account(path, &b) && b.unlocked.empty(), "ohne Datei: false, leer");
     a.add({"x", "Held", 2, 3});
@@ -322,6 +320,6 @@ SACRED_TEST(achievements_account_file) {
     check(game::load_account(path, &b) && b.unlocked.size() == 1 && b.unlocked[0].id == "x", "zurückgelesen");
     a.add({"y", "Held", 4, 5});
     check(game::save_account(path, a) && game::load_account(path, &b) && b.unlocked.size() == 2, "überschrieben");
-    DeleteFileA(path.c_str());
-    RemoveDirectoryA(dir.c_str());
+    remove_file(path);
+    remove_directory(dir);
 }

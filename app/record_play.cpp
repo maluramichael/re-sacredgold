@@ -1,6 +1,6 @@
 #include "record_play.h"
 
-#include <windows.h>
+#include "platform/os.h"
 
 #include <stdexcept>
 
@@ -11,7 +11,9 @@
 namespace sacred {
 
 void Recorder::start(int width, int height) {
+#ifdef _WIN32
     SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED);  // Bildschirm bleibt an
+#endif
     width_ = width;
     height_ = height;
     re::VideoFormat format;

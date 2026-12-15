@@ -1,6 +1,6 @@
 // Lua-Skripte der Mods in sacred (engine/mods/mod_scripts, mod.ini script/api, Launcher-Liste). Der Lua-Host selbst
 // ist in test_lua_host.cpp geprüft. Testdateien entstehen im Temp-Ordner, Spieldaten braucht nichts davon.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 #include <string>
@@ -8,7 +8,9 @@
 
 #include "check.h"
 #include "core/file.h"
+#ifdef _WIN32
 #include "launcher_logic.h"
+#endif
 #include "mods/mod_scripts.h"
 #include "mods/mod_set.h"
 
@@ -18,10 +20,8 @@ using sacred::test::check;
 namespace {
 
 std::string temp_dir(const char* name) {
-    char tmp[MAX_PATH];
-    GetTempPathA(MAX_PATH, tmp);
-    const std::string base = path_join(tmp, name);
-    CreateDirectoryA(base.c_str(), nullptr);
+    const std::string base = path_join(temp_directory(), name);
+    make_directory(base);
     return base;
 }
 
@@ -30,31 +30,24 @@ void write_text(const std::string& path, const std::string& text) {
     if (cut != std::string::npos) {
         const std::string dir = path.substr(0, cut);
         for (size_t i = 3; i <= dir.size(); ++i)
-            if (i == dir.size() || dir[i] == '\\' || dir[i] == '/') CreateDirectoryA(dir.substr(0, i).c_str(), nullptr);
+            if (i == dir.size() || dir[i] == '\\' || dir[i] == '/') make_directory(dir.substr(0, i));
     }
     write_file(path, std::vector<uint8_t>(text.begin(), text.end()));
 }
 
 void remove_tree(const std::string& dir) {
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(path_join(dir, "*").c_str(), &fd);
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            const std::string n = fd.cFileName;
-            if (n == "." || n == "..") continue;
-            const std::string p = path_join(dir, n);
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-                remove_tree(p);
-            else
-                DeleteFileA(p.c_str());
-        } while (FindNextFileA(h, &fd));
-        FindClose(h);
+    for (const DirEntry& e : list_directory(dir)) {
+        const std::string p = path_join(dir, e.name);
+        if (e.is_dir)
+            remove_tree(p);
+        else
+            remove_file(p);
     }
-    RemoveDirectoryA(dir.c_str());
+    remove_directory(dir);
 }
 
 std::string repo_dir() {
-    return path_join(exe_directory(), "..\\..");
+    return path_join(exe_directory(), "../..");
 }
 
 // Legt einen Mod an: mod.ini mit den Feldern, dazu main.lua, wenn script_text nicht leer ist.
@@ -144,7 +137,7 @@ SACRED_TEST(lua_mod_scripts_rules) {
     Released released;
     const std::string base = temp_dir("sacred_lua_mods");
     remove_tree(base);
-    CreateDirectoryA(base.c_str(), nullptr);
+    make_directory(base);
     const std::string mods = path_join(base, "mods");
     const std::string order = "# test\nneu\ngut\nohne_api\nkaputt\nschleife\nzu_neu\ndaten\n";
     write_text(path_join(mods, "load_order.txt"), order);
@@ -202,12 +195,13 @@ SACRED_TEST(lua_mod_scripts_rules) {
     remove_tree(base);
 }
 
+#ifdef _WIN32  // der Launcher gehört nur zur Windows-Fassung
 // Launcher: die Liste kennt script und api, markiert zu neue api als nicht ladbar und nennt Probleme.
 SACRED_TEST(lua_mod_launcher_list) {
     Released released;
     const std::string base = temp_dir("sacred_lua_launcher");
     remove_tree(base);
-    CreateDirectoryA(base.c_str(), nullptr);
+    make_directory(base);
     write_text(path_join(base, "load_order.txt"), "ok\nzu_neu\nohne_api\ndaten\n");
     make_mod(base, "ok", "description = Zeigt etwas\nscript = main.lua\napi = 1\n", "x = 1");
     make_mod(base, "zu_neu", "script = main.lua\napi = 99.1\n", "x = 1");
@@ -229,3 +223,4 @@ SACRED_TEST(lua_mod_launcher_list) {
     check(set->mods().size() == 1 && set->skipped().size() == 1, "load_lines überspringt den Mod mit zu neuer api");
     remove_tree(base);
 }
+#endif

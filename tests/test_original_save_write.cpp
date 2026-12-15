@@ -2,7 +2,8 @@
 // künstlichen Stand aus original_save_fixture.h; mit Daten an den vom Original geschriebenen Ständen unter
 // <spiel>/../oracle/saves (oder SACRED_ORACLE/saves, nie eingecheckt, ohne sie übersprungen). Geschrieben wird nur in
 // den Speicher, nie in einen Ordner des Spiels.
-#include <windows.h>
+#include "platform/clock.h"
+#include "platform/os.h"
 
 #include <cmath>
 #include <cstdio>
@@ -333,10 +334,10 @@ SACRED_TEST_DATA(original_save_write_files) {
                 break;
             }
         std::vector<std::string> notes;
-        const DWORD t0 = GetTickCount();
+        const DWORD t0 = tick_ms();
         const Bytes out = write_original_save(view(file), e, &notes);
         std::printf("     %s: %zu Byte statt %zu, %lu ms\n", name, out.size(), file.size(),
-                    static_cast<unsigned long>(GetTickCount() - t0));
+                    static_cast<unsigned long>(tick_ms() - t0));
         check(notes.empty(), at + "alles geschrieben, nichts gemeldet");
         check(original_save_sums_valid(view(out)), at + "Kopfsummen stimmen");
         const OriginalSave s = read_original_save(view(out));

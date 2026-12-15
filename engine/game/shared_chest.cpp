@@ -1,6 +1,6 @@
 #include "game/shared_chest.h"
 
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 #include <exception>
@@ -29,8 +29,8 @@ bool write_atomic(const std::string& path, const std::vector<uint8_t>& bytes) {
     try {
         const std::string tmp = path + ".tmp";
         write_file(tmp, bytes);
-        if (MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
-        DeleteFileA(tmp.c_str());
+        if (replace_file(tmp, path)) return true;
+        remove_file(tmp);
         return false;
     } catch (const std::exception&) {
         return false;
@@ -160,7 +160,7 @@ bool SharedChest::load(const std::string& path, std::string* error) {
     }
     // Nie über eine Datei schreiben, die nicht lesbar ist: zur Seite legen, damit nichts verloren geht.
     const std::string aside = path + ".defekt";
-    MoveFileExA(path.c_str(), aside.c_str(), MOVEFILE_REPLACE_EXISTING);
+    replace_file(path, aside);
     *this = SharedChest();
     if (error) *error = why;
     return false;

@@ -56,6 +56,10 @@ bool remove_directory(const std::string& path) {
     return RemoveDirectoryA(path.c_str()) != 0;
 }
 
+bool copy_file(const std::string& from, const std::string& to) {
+    return CopyFileA(from.c_str(), to.c_str(), FALSE) != 0;
+}
+
 bool replace_file(const std::string& from, const std::string& to) {
     // WRITE_THROUGH: erst zurück, wenn die Umbenennung auf der Platte steht.
     return MoveFileExA(from.c_str(), to.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;

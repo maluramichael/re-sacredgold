@@ -126,11 +126,11 @@ void SavePlay::export_original(int slot, const std::string& name, int64_t time, 
         std::vector<std::string> notes;
         const OriginalSaveEdit edit = game::make_original_edit(s, base, name, time, picture_.image(), &notes);
         const std::vector<uint8_t> file = write_original_save(base, edit, &notes);
-        CreateDirectoryA(store_.dir().c_str(), nullptr);
-        CreateDirectoryA(export_dir().c_str(), nullptr);
+        make_directory(store_.dir());
+        make_directory(export_dir());
         const std::string path = path_join(export_dir(), original_save_name(slot));
         write_file(path + ".tmp", file);
-        if (!MoveFileExA((path + ".tmp").c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING))
+        if (!replace_file(path + ".tmp", path))
             throw std::runtime_error("Umbenennen fehlgeschlagen");
         log_line("Spielstand im Format des Originals: %s (%zu Byte, %zu Meldungen)", path.c_str(), file.size(),
                  notes.size());

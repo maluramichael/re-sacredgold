@@ -11,4 +11,7 @@ void set_process_args(int argc, char** argv);
 // Setzt eine Umgebungsvariable im eigenen Prozess (Windows: _putenv_s, sonst setenv).
 void set_process_env(const char* name, const char* value);
 
+// Ob die Oberfläche des Systems deutsch ist (Windows: Anzeigesprache, sonst LC_ALL, LC_MESSAGES oder LANG).
+bool system_language_is_german();
+
 }  // namespace sacred
