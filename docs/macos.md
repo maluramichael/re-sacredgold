@@ -10,7 +10,7 @@ sh tools/build-mac.sh -t        # baut nach .local/bin-mac und lässt sacred_tes
 .local/bin-mac/sacred -data ~/Games/sacred
 ```
 
-Das erste Konfigurieren lädt anvil (gemeinsamer Code, fester Tag v0.1.0 in `CMakeLists.txt`) von GitHub und braucht Netz. Gegen einen lokalen anvil-Checkout: `ANVIL_DIR=<pfad> sh tools/build-mac.sh -t` (setzt `FETCHCONTENT_SOURCE_DIR_ANVIL`). `SACRED_GAME_DIR=<ordner>` ersetzt `~/Games/sacred` für den Test.
+Das erste Konfigurieren lädt anvil (gemeinsamer Code, fester Tag in `CMakeLists.txt`) von GitHub und braucht Netz. Gegen einen lokalen anvil-Checkout: `ANVIL_DIR=<pfad> sh tools/build-mac.sh -t` (setzt `FETCHCONTENT_SOURCE_DIR_ANVIL`). `SACRED_GAME_DIR=<ordner>` ersetzt `~/Games/sacred` für den Test.
 
 Spielordner: die eigene GOG-Fassung 2.28, der Ordner mit `PAK/`, `World/`, `bin/`, `scripts/`. Er liegt außerhalb des Repos und wird nie eingecheckt. Spielstände und `sacred.ini` liegen neben dem Programm.
 
@@ -39,12 +39,12 @@ Mehrspieler siehe README (`-host`, `-join <ip:port>`, `-name`, `-port`); Sockets
 
 Die Dateikonvention steht in `engine/CMakeLists.txt`: unter Windows entfallen `*_sdl` und `*_posix`, sonst `*_win32`, `*_dsound` und die Direct3D- und DirectShow-Dateien. Gemeinsamer Code kennt nur `platform/os.h`, `clock.h`, `args.h`, `thread.h`, `window.h` und `core/file.h`. `os.h` zieht unter Windows `windows.h`, sonst kleine Gegenstücke (`RECT`, `DWORD`, `VK_*`, `MulDiv`, `_stricmp`).
 
-Windows nutzt weiter die Kopie `common/` aus dem Playbook; anvil kommt nur auf Nicht-Windows-Systemen per FetchContent. Die Umstellung von Windows auf anvil ist eine eigene Aufgabe.
+Windows und macOS nehmen denselben anvil-Tag; `ANVIL_SDL` (Fenster, Ton, Tasten) ist nur außerhalb von Windows eingeschaltet.
 
 ## Eigenheiten
 
 - Alle Größen sind echte Pixel. Auf Retina ist das Fenster in Punkten halb so groß, die Zeichenfläche hat die angeforderte Pixelzahl.
-- Mausrad, Texteingabe und die Tasten + und - kommen über einen SDL-Ereignisbeobachter im Adapter, weil `re::sdl::Window` in v0.1.0 sie nicht liefert.
+- Mausrad, Texteingabe und die Tasten + und - kommen über einen SDL-Ereignisbeobachter im Adapter, weil `re::sdl::Window` bis v0.3.0 sie nicht liefert.
 - Alt+Enter und Cmd+Enter wechseln Fenster und Vollbild (macht anvil). "Exklusiv" gibt es nicht.
 - Hintergrundmodus (`SACRED_BACKGROUND=1`): Fenster versteckt, kein Ton. Tests und Autopilot laufen so.
 - clang läuft mit `-ffp-contract=off`, damit Gleitkommarechnung nicht durch Fused-Multiply-Add von MSVC x86 abweicht.
@@ -62,5 +62,4 @@ Windows nutzt weiter die Kopie `common/` aus dem Playbook; anvil kommt nur auf N
 - Ladebalken zeigt keinen Schrittnamen.
 - Kein GPU-Renderer (Metal), der CPU-Renderer reicht bei 1024x768 und 720p, bei 4K auf Retina ist er ein Risiko.
 - Spielstände und Einstellungen in `~/Library/Application Support`, App-Bundle, Icons, Signatur.
-- Windows auf anvil statt `common/` umstellen.
 - Koop zwischen Mac und Windows: Netz und Zeit sind portabel, ein gemeinsamer Lauf steht aus.
