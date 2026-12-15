@@ -114,6 +114,8 @@ This builds `sacred.exe`, `sacred_test.exe`, `re-sacredgold-launcher.exe` and `r
 
 `pwsh -File tools/build-setup.ps1 [-Version 0.2.0]` builds the same way as the GitHub workflow (`.github/workflows/build.yml`): engine, launcher and setup, then the tests against an empty folder. Test cases that need the game data are skipped there; everything else has to pass. A tag `v*` (set with `tools/release.ps1`) makes the workflow attach `re-sacredgold-setup.exe` to a GitHub release.
 
+**macOS (native, no Wine):** `brew install cmake sdl2`, then `sh tools/build-mac.sh -t` builds `sacred` and `sacred_test` into `.local/bin-mac` and runs the tests against `~/Games/sacred` (your own copy of the game data). Start with `.local/bin-mac/sacred -data ~/Games/sacred`. Movies and the text on the loading bar are not available there yet; see [docs/macos.md](docs/macos.md).
+
 `sacred.exe` starts the game: logos, main menu, hero choice, loading, intro and the game (left click walks, Esc opens the in-game menu):
 
 ```

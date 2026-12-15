@@ -1,7 +1,7 @@
 // Paket net (Mehrspieler, Meilenstein 17, docs/module-net.md): Paketformat, Zuverlässigkeit über eine
 // verlustbehaftete Verbindung im Speicher, Glättung, Master-Server-Logik ohne Netz, Host und Spieler im Speicher
 // und ein echter Lauf über 127.0.0.1 (Master, Host und Spieler im selben Prozess). Braucht keine Spieldaten.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <chrono>
 #include <cmath>

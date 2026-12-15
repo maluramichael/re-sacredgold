@@ -1,6 +1,6 @@
 // Kernbausteine ohne Spieldaten: Inflate gegen Testvektoren (erzeugt mit Pythons zlib, Stufe 9, 1 und 0),
 // Bilder, Mod-Überlagerung.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <cstdio>
 #include <string>
@@ -88,20 +88,18 @@ SACRED_TEST(core_image_blit) {
 
 SACRED_TEST(core_vfs_overlay) {
     // Zwei Wurzeln im Temp-Ordner: Mod überlagert Spielverzeichnis.
-    char tmp[MAX_PATH];
-    GetTempPathA(MAX_PATH, tmp);
-    const std::string base = path_join(tmp, "sacred_vfs_test");
-    CreateDirectoryA(base.c_str(), nullptr);
+    const std::string base = path_join(temp_directory(), "sacred_vfs_test");
+    make_directory(base);
     const std::string game = path_join(base, "game"), mods = path_join(base, "mods");
     const std::string mod_a = path_join(mods, "mod_a");
-    CreateDirectoryA(game.c_str(), nullptr);
-    CreateDirectoryA(path_join(game, "bin").c_str(), nullptr);
-    CreateDirectoryA(mods.c_str(), nullptr);
-    CreateDirectoryA(mod_a.c_str(), nullptr);
-    CreateDirectoryA(path_join(mod_a, "bin").c_str(), nullptr);
-    write_file(path_join(game, "bin\\Balance.bin"), {1});
-    write_file(path_join(game, "bin\\World.bin"), {2});
-    write_file(path_join(mod_a, "bin\\Balance.bin"), {3});
+    make_directory(game);
+    make_directory(path_join(game, "bin"));
+    make_directory(mods);
+    make_directory(mod_a);
+    make_directory(path_join(mod_a, "bin"));
+    write_file(path_join(game, "bin/Balance.bin"), {1});
+    write_file(path_join(game, "bin/World.bin"), {2});
+    write_file(path_join(mod_a, "bin/Balance.bin"), {3});
     const std::string order = "# Kommentar\r\nmod_a\r\nfehlt_nicht_da\r\n";
     write_file(path_join(mods, "load_order.txt"), std::vector<uint8_t>(order.begin(), order.end()));
 

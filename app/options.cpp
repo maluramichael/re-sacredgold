@@ -7,6 +7,8 @@
 #include "core/image.h"
 #include "core/log.h"
 #include "display.h"
+#include "platform/args.h"
+#include "platform/clock.h"
 #include "platform/window.h"
 #include "ui/settings.h"
 
@@ -14,25 +16,25 @@ namespace sacred {
 
 Options parse_options() {
     Options o;
-    for (int i = 1; i < __argc; ++i) {
-        const std::string a = __argv[i];
-        const bool has1 = i + 1 < __argc;
+    for (int i = 1; i < process_argc(); ++i) {
+        const std::string a = process_argv()[i];
+        const bool has1 = i + 1 < process_argc();
         if (a == "-data" && has1)
-            o.data_dir = __argv[++i];
+            o.data_dir = process_argv()[++i];
         else if (a == "-mods" && has1)
-            o.mods_dir = __argv[++i];
+            o.mods_dir = process_argv()[++i];
         else if (a == "-preview" && has1)
-            o.preview = __argv[++i];
+            o.preview = process_argv()[++i];
         else if (a == "-background")
-            _putenv("SACRED_BACKGROUND=1");  // core/background.h
+            set_process_env("SACRED_BACKGROUND", "1");  // core/background.h
         else if (a == "-res" && has1)
-            std::sscanf(__argv[++i], "%dx%d", &o.width, &o.height);
+            std::sscanf(process_argv()[++i], "%dx%d", &o.width, &o.height);
         else if (a == "-quit" && has1)
-            o.quit_after = std::atof(__argv[++i]);
+            o.quit_after = std::atof(process_argv()[++i]);
         else if (a == "-shot" && has1)
-            o.shot_path = __argv[++i];
+            o.shot_path = process_argv()[++i];
         else if (a == "-shot-at" && has1)
-            o.shot_at = std::atof(__argv[++i]);
+            o.shot_at = std::atof(process_argv()[++i]);
     }
     o.width = (std::max)(320, o.width);
     o.height = (std::max)(240, o.height);
@@ -40,14 +42,14 @@ Options parse_options() {
 }
 
 const char* arg_value(const char* flag) {
-    for (int i = 1; i + 1 < __argc; ++i)
-        if (std::strcmp(__argv[i], flag) == 0) return __argv[i + 1];
+    for (int i = 1; i + 1 < process_argc(); ++i)
+        if (std::strcmp(process_argv()[i], flag) == 0) return process_argv()[i + 1];
     return nullptr;
 }
 
 bool arg_flag(const char* flag) {
-    for (int i = 1; i < __argc; ++i)
-        if (std::strcmp(__argv[i], flag) == 0) return true;
+    for (int i = 1; i < process_argc(); ++i)
+        if (std::strcmp(process_argv()[i], flag) == 0) return true;
     return false;
 }
 
@@ -81,7 +83,7 @@ int run_image_view(const Options& opt, const char* title, const std::function<bo
             renderer->present_image(screen);
             renderer->end_frame(want_shot ? &shot : nullptr);
         } else {
-            Sleep(20);
+            sleep_ms(20);
             continue;
         }
         if (want_shot) {
@@ -90,7 +92,7 @@ int run_image_view(const Options& opt, const char* title, const std::function<bo
             shot_done = true;
             if (opt.quit_after <= 0) break;
         }
-        Sleep(1);
+        sleep_ms(1);
     }
     return 0;
 }

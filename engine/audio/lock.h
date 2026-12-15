@@ -1,10 +1,16 @@
 #pragma once
-// Sperre zwischen Spielfaden und Tonfaden. Bewusst CRITICAL_SECTION: SRW-Sperren gibt es erst ab Vista,
+// Sperre zwischen Spielfaden und Tonfaden. Windows bewusst CRITICAL_SECTION: SRW-Sperren gibt es erst ab Vista,
 // und std::mutex der v141-Laufzeit ist auf XP nicht verlässlich (Bauweise wie re-gruntz engine/audio/lock.h).
+// Außerhalb von Windows gibt es die XP-Einschränkung nicht: std::mutex.
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <mutex>
+#endif
 
 namespace sacred {
 
+#ifdef _WIN32
 class CriticalSection {
 public:
     CriticalSection() { InitializeCriticalSection(&cs_); }
@@ -18,6 +24,16 @@ public:
 private:
     CRITICAL_SECTION cs_;
 };
+#else
+class CriticalSection {
+public:
+    void lock() { mutex_.lock(); }
+    void unlock() { mutex_.unlock(); }
+
+private:
+    std::mutex mutex_;
+};
+#endif
 
 class ScopedLock {
 public:

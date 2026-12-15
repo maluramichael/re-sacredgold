@@ -1,9 +1,9 @@
 #pragma once
 // sacred.exe, gemeinsame Teile: Optionen, Uhr, Schleife für Prüfansichten.
-#include <windows.h>
-
 #include <functional>
 #include <string>
+
+#include "platform/clock.h"
 
 namespace sacred {
 
@@ -34,18 +34,11 @@ bool original_mode_requested(bool check_ini = true);
 
 class Clock {
 public:
-    Clock() {
-        QueryPerformanceFrequency(&freq_);
-        QueryPerformanceCounter(&start_);
-    }
-    double seconds() const {
-        LARGE_INTEGER now;
-        QueryPerformanceCounter(&now);
-        return double(now.QuadPart - start_.QuadPart) / double(freq_.QuadPart);
-    }
+    Clock() : start_(now_seconds()) {}
+    double seconds() const { return now_seconds() - start_; }
 
 private:
-    LARGE_INTEGER freq_, start_;
+    double start_;
 };
 
 // Schleife für Prüfansichten, die in ein Image zeichnen: ruft frame(screen, window, dt) je Bild auf und gibt

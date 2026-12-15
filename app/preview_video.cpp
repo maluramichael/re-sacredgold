@@ -8,7 +8,7 @@
 // -frame/-out: genau das Bild bei dieser Filmzeit ohne Fenster dekodieren und als BMP speichern.
 // Esc, Leertaste, Eingabe oder Klick überspringt einen Film, Alt+Enter schaltet Vollbild. -shot/-shot-at
 // (Sekunden seit dem Start der Ansicht) und -quit wie bei den anderen Ansichten.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <cstdlib>
 #include <string>

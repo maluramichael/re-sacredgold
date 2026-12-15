@@ -1,7 +1,6 @@
 #include "scene/streamer.h"
 
-#include <windows.h>
-
+#include <atomic>
 #include <deque>
 #include <exception>
 #include <set>
@@ -10,6 +9,7 @@
 #include "assets/vfs.h"
 #include "audio/lock.h"
 #include "core/log.h"
+#include "platform/thread.h"
 
 namespace sacred::scene {
 
@@ -20,10 +20,10 @@ constexpr size_t kMaxTextureRequests = 768;
 struct Streamer::Impl {
     std::string keyx, wldx, statics, floors, textures;
     CriticalSection cs;
-    HANDLE wake = nullptr;
-    HANDLE thread = nullptr;
-    volatile LONG stop = 0;
-    volatile LONG opened = 0;
+    Event wake;
+    std::unique_ptr<Thread> thread;
+    std::atomic<int> stop{0};
+    std::atomic<int> opened{0};
 
     std::deque<std::pair<int, int>> sector_queue;
     std::set<int> sector_known;  // angefordert und noch nicht abgeholt
@@ -32,11 +32,6 @@ struct Streamer::Impl {
     std::deque<SectorResult> sector_done;
     std::deque<TextureResult> texture_done;
     uint64_t sectors_loaded = 0, textures_decoded = 0;
-
-    static DWORD WINAPI entry(LPVOID self) {
-        static_cast<Impl*>(self)->run();
-        return 0;
-    }
 
     void run() {
         std::unique_ptr<SectorArchive> sa;
@@ -52,7 +47,7 @@ struct Streamer::Impl {
             log_line("Streamer: Archive nicht geöffnet: %s", e.what());
             return;
         }
-        InterlockedExchange(&opened, 1);
+        opened = 1;
         while (!stop) {
             bool have_sector = false, have_texture = false;
             std::pair<int, int> sec{0, 0};
@@ -70,7 +65,7 @@ struct Streamer::Impl {
                 }
             }
             if (!have_sector && !have_texture) {
-                WaitForSingleObject(wake, 50);
+                wake.wait(50);
                 continue;
             }
             if (have_sector) {
@@ -107,19 +102,14 @@ Streamer::Streamer(const Vfs& vfs) : impl_(new Impl) {
     impl_->statics = vfs.require("World/Static.PAK");
     impl_->floors = vfs.require("World/Floor.PAK");
     impl_->textures = vfs.require("PAK/texture.pak");
-    impl_->wake = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-    impl_->thread = CreateThread(nullptr, 0, &Impl::entry, impl_.get(), 0, nullptr);
-    if (impl_->thread) SetThreadPriority(impl_->thread, THREAD_PRIORITY_BELOW_NORMAL);
+    Impl* impl = impl_.get();
+    impl->thread = std::make_unique<Thread>([impl] { impl->run(); }, true);
 }
 
 Streamer::~Streamer() {
-    InterlockedExchange(&impl_->stop, 1);
-    if (impl_->wake) SetEvent(impl_->wake);
-    if (impl_->thread) {
-        WaitForSingleObject(impl_->thread, INFINITE);
-        CloseHandle(impl_->thread);
-    }
-    if (impl_->wake) CloseHandle(impl_->wake);
+    impl_->stop = 1;
+    impl_->wake.set();
+    impl_->thread.reset();  // wartet auf das Ende des Fadens
 }
 
 void Streamer::request_sector(int sx, int sy) {
@@ -129,7 +119,7 @@ void Streamer::request_sector(int sx, int sy) {
         if (!impl_->sector_known.insert(id).second) return;
         impl_->sector_queue.push_back({sx, sy});
     }
-    SetEvent(impl_->wake);
+    impl_->wake.set();
 }
 
 void Streamer::request_texture(uint32_t index) {
@@ -139,7 +129,7 @@ void Streamer::request_texture(uint32_t index) {
         if (!impl_->texture_known.insert(index).second) return;
         impl_->texture_queue.push_back(index);
     }
-    SetEvent(impl_->wake);
+    impl_->wake.set();
 }
 
 void Streamer::drop_texture_requests() {

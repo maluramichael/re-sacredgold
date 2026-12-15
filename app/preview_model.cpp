@@ -318,7 +318,7 @@ int preview_model(const Options& opt, const Vfs& vfs) {
         screen.pixels = rt.color.pixels;
         const std::string t = viewer.title();
         if (t != shown_title) {
-            SetWindowTextA(window.handle(), t.c_str());
+            window.set_title(t.c_str());
             shown_title = t;
         }
         return true;

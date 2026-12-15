@@ -6,7 +6,8 @@
 // führt sie aus.
 #include "game_shell.h"
 
-#include <windows.h>
+#include "platform/os.h"
+#include "platform/clock.h"
 
 #include <algorithm>
 #include <cmath>
@@ -108,7 +109,7 @@ struct KeyEdges {
     // Flanke mit Tastenwiederholung beim Halten (nach 400 ms alle 50 ms), für Rücktaste und Entf im Namensfeld.
     unsigned long next_repeat[256] = {};
     bool repeat(const Window& w, int vk) {
-        const unsigned long t = GetTickCount();
+        const unsigned long t = tick_ms();
         if (edge(w, vk)) {
             next_repeat[vk & 0xff] = t + 400;
             return true;
@@ -458,8 +459,7 @@ void GameShell::set_game_cursor(bool on) {
     // Zeiger von Windows wird über der Zeichenfläche ausgeblendet (Klassenzeiger leer, WM_SETCURSOR setzt dann keinen).
     if (on == game_cursor_ || !window_) return;
     game_cursor_ = on;
-    SetClassLongPtrA(window_->handle(), GCLP_HCURSOR, on ? 0 : LONG_PTR(LoadCursor(nullptr, IDC_ARROW)));
-    SetCursor(on ? nullptr : LoadCursor(nullptr, IDC_ARROW));
+    window_->set_system_cursor_hidden(on);
 }
 
 void GameShell::open_audio() {
@@ -1953,7 +1953,7 @@ void GameShell::log_fps(double now, double frame_ms) {
     char title[200];
     std::snprintf(title, sizeof(title), "Sacred Gold (re-sacredgold), %s, %.0f Bilder/s, Zelle %d,%d", r_->name(), fps,
                   h.cell_x(), h.cell_y());
-    SetWindowTextA(window_->handle(), title);
+    window_->set_title(title);
     frames_ = 0;
     sum_ms_ = 0;
     worst_ = 0;
@@ -2178,7 +2178,7 @@ int GameShell::run() {
         handle_requests();
         if (auto_.showcase) {
             const double due = tempo_.wait_until(clock.seconds(), film, done_at_ >= 0);
-            while (clock.seconds() < due) Sleep(1);
+            while (clock.seconds() < due) sleep_ms(1);
         }
         if (!opt_.shot_path.empty() && shot_done && shots_.empty() && opt_.quit_after <= 0 && !script_ && !pilot_)
             break;

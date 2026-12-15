@@ -1,4 +1,5 @@
 #include "audio/sound_bank.h"
+#include "platform/os.h"
 
 #include <cstring>
 #include <exception>

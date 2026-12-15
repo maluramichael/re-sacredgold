@@ -5,7 +5,8 @@
 // Linksklick (gehalten: alle 0,1 s neu, wie das Original nach 0,4 s), Kamera folgt.
 // Tasten: Pfeile/WASD Kamera (Folgen aus), F Folgen an, Bild auf/ab oder Mausrad Zoom, 0 Zoom zurück,
 // F1 bis F4 Bodenauflagen, Statics, Schatten, Flüssigkeiten, Esc beendet. -script: engine/game/test_script.h.
-#include <windows.h>
+#include "platform/os.h"
+#include "platform/clock.h"
 
 #include <algorithm>
 #include <cmath>
@@ -279,7 +280,7 @@ int preview_game(const Options& opt, const Vfs& vfs) {
             scene.render(view, game_time, objects);
             renderer->end_frame(shots.empty() ? nullptr : &capture);
         } else {
-            Sleep(20);
+            sleep_ms(20);
             continue;
         }
         for (const std::string& path : shots) {
@@ -322,7 +323,7 @@ int preview_game(const Options& opt, const Vfs& vfs) {
             std::snprintf(title, sizeof(title),
                           "Sacred Gold (re-sacredgold): Spiel, %s, %.0f Bilder/s, Zelle %d,%d Ebene %d, Zoom %.2f",
                           renderer->name(), fps, hero.cell_x(), hero.cell_y(), hero.floor, view.zoom);
-            SetWindowTextA(window.handle(), title);
+            window.set_title(title);
             frames = 0;
             sum_ms = 0;
             worst = 0;

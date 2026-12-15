@@ -1,6 +1,7 @@
 #include "video/movie_screen.h"
 
-#include <windows.h>
+#include "platform/os.h"
+#include "platform/clock.h"
 
 #include "core/log.h"
 #include "gfx/renderer.h"
@@ -113,12 +114,12 @@ bool skip_keys_held(Window& w) {
 
 // Schwarze Bilder für seconds Sekunden. false, wenn das Fenster geschlossen wurde.
 bool show_black(Renderer& r, Window& w, double seconds, bool until_released) {
-    const DWORD start = GetTickCount();
-    while (GetTickCount() - start < DWORD(seconds * 1000)) {
+    const DWORD start = tick_ms();
+    while (tick_ms() - start < DWORD(seconds * 1000)) {
         if (!w.pump_messages()) return false;
         if (until_released && !skip_keys_held(w)) break;
         if (r.begin_frame(0xff000000u)) r.end_frame();
-        Sleep(10);
+        sleep_ms(10);
     }
     return true;
 }
@@ -144,13 +145,13 @@ bool play_movies(Renderer& r, Window& w, const std::vector<std::string>& paths, 
                 screen.draw();
                 r.end_frame();
             } else {
-                Sleep(10);
+                sleep_ms(10);
             }
             if (opt.after_frame && !opt.after_frame(screen)) {
                 screen.stop();
                 return true;
             }
-            Sleep(1);
+            sleep_ms(1);
         }
     }
     return show_black(r, w, 1.0, true);

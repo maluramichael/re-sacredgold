@@ -1,10 +1,13 @@
 // Paket audio gegen die echten Spieldaten (GOG 2.28): alle Einträge von sound.pak, alle WAV dekodiert,
 // MP3 über ACM in Stichproben, Musik als Strom, Tonprofile, Mischer ohne Gerät.
 // Erwartete Zahlen: OpenSacred docs/02-data-formats.md §10, hier nachgeprüft (Befunde in docs/module-audio.md).
-#include <windows.h>
+#include "platform/clock.h"
+#include "platform/os.h"
+#ifdef _WIN32
 #include <mmsystem.h>
 #include <mmreg.h>
 #include <msacm.h>
+#endif
 
 #include <algorithm>
 #include <chrono>
@@ -51,7 +54,8 @@ int peak_of(const std::vector<int16_t>& s) {
 }
 
 // IMA-ADPCM über den ACM-Codec von Windows (imaadp32.acm) als Gegenprobe zum eigenen Dekoder.
-// Leer, wenn der Codec fehlt.
+// Leer, wenn der Codec fehlt (auf macOS immer: dort gibt es die Gegenprobe nicht).
+#ifdef _WIN32
 std::vector<int16_t> acm_ima_decode(const WaveFile& w) {
     IMAADPCMWAVEFORMAT in = {};
     in.wfx.wFormatTag = WAVE_FORMAT_IMA_ADPCM;
@@ -92,6 +96,11 @@ std::vector<int16_t> acm_ima_decode(const WaveFile& w) {
     acmStreamClose(h, 0);
     return pcm;
 }
+#else
+std::vector<int16_t> acm_ima_decode(const WaveFile&) {
+    return {};
+}
+#endif
 
 // Künstlicher Strom für den Mischer: Wert = Zeitpunkt (mono), length Zeitpunkte.
 class CounterStream : public PcmStream {
@@ -342,18 +351,14 @@ SACRED_TEST_DATA(audio_mp3_acm) {
 
 SACRED_TEST_DATA(audio_music_files) {
     // Alle Musikdateien: erster Rahmen, Rahmenkette bis zum Ende, Zuordnung zur Musiktabelle.
-    WIN32_FIND_DATAA fd;
     std::vector<std::string> files;
-    HANDLE f = FindFirstFileA(path_join(game_dir, "mp3\\*.mp3").c_str(), &fd);
-    if (f != INVALID_HANDLE_VALUE) {
-        do files.push_back(fd.cFileName);
-        while (FindNextFileA(f, &fd));
-        FindClose(f);
-    }
+    for (const DirEntry& e : list_directory(path_join(game_dir, "mp3")))
+        if (!e.is_dir && e.name.size() > 4 && _stricmp(e.name.c_str() + e.name.size() - 4, ".mp3") == 0)
+            files.push_back(e.name);
     uint32_t lead_zero_frame = 0, lead_other = 0, direct = 0, broken = 0, in_table = 0, tail_nonzero = 0;
     double total = 0;
     for (const std::string& name : files) {
-        const std::vector<uint8_t> raw = read_file(path_join(game_dir, "mp3\\" + name));
+        const std::vector<uint8_t> raw = read_file(path_join(game_dir, "mp3/" + name));
         const ByteView v(raw.data(), raw.size());
         const ptrdiff_t first = find_first_mp3_frame(v);
         if (first < 0) {
@@ -396,7 +401,7 @@ SACRED_TEST_DATA(audio_music_files) {
     }
     // Strom: MUSIC_WOOD01 (Nullrahmen davor), JINGLE_FIGHT_EASY14 (Rest der vorigen Datei davor).
     for (const char* name : {"MUSIC_WOOD01", "JINGLE_FIGHT_EASY14", "ATMO_WOOD"}) {
-        Mp3FileStream s(path_join(game_dir, std::string("mp3\\") + name + ".mp3"));
+        Mp3FileStream s(path_join(game_dir, std::string("mp3/") + name + ".mp3"));
         std::vector<int16_t> a(44100 * 2 * size_t(s.channels())), b(a.size());
         const size_t got = s.read(a.data(), 44100 * 2);
         s.rewind();
@@ -407,7 +412,7 @@ SACRED_TEST_DATA(audio_music_files) {
     }
     // Ein ganzer Jingle bis zum Ende: Länge passt zur Rahmenzahl.
     {
-        const std::string p = path_join(game_dir, "mp3\\JINGLE_DANGER01.mp3");
+        const std::string p = path_join(game_dir, "mp3/JINGLE_DANGER01.mp3");
         const std::vector<uint8_t> raw = read_file(p);
         const ByteView v(raw.data(), raw.size());
         const uint32_t frames = count_mp3_frames(v, size_t(find_first_mp3_frame(v)));
@@ -637,7 +642,7 @@ SACRED_TEST_DATA(audio_mixer) {
         AudioDevice dev(nullptr, 44100, true);
         const SoundHandle h = dev.play(make_clip(44100, 1, std::vector<int16_t>(4410, 100)));
         const bool started = dev.mixer().playing(h);
-        Sleep(400);
+        sleep_ms(400);
         check(!dev.has_output() && started && !dev.mixer().playing(h), "Gerät still: 0,1-s-Ton endet nach der Uhr");
     }
 }

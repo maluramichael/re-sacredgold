@@ -9,7 +9,8 @@ bool WalkTrace::open(const std::string& path, int type) {
     type_ = type;
     last_.clear();
     frames_ = 0;
-    return fopen_s(&file_, path.c_str(), "w") == 0 && file_ != nullptr;
+    file_ = std::fopen(path.c_str(), "w");
+    return file_ != nullptr;
 }
 
 void WalkTrace::close() {

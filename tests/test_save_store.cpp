@@ -1,4 +1,4 @@
-#include <windows.h>
+#include "platform/os.h"
 
 #include <string>
 
@@ -10,9 +10,7 @@ using namespace sacred;
 using sacred::test::check;
 
 SACRED_TEST(save_store_roundtrip) {
-    char tmp[MAX_PATH] = {};
-    GetTempPathA(MAX_PATH, tmp);
-    const std::string dir = path_join(std::string(tmp), "sacred_save_store_test");
+    const std::string dir = path_join(temp_directory(), "sacred_save_store_test");
     SaveStore st(dir);
     for (int i = 0; i < 100; ++i) st.remove(i);
 
@@ -50,7 +48,7 @@ SACRED_TEST(save_store_roundtrip) {
     }
     check(st.list().size() == 2 && !st.read(5, &r), "abgeschnittene Datei wird übergangen");
     check(st.remove(0) && st.remove(3) && st.remove(5) && st.list().empty(), "Löschen entfernt die Dateien");
-    RemoveDirectoryA(dir.c_str());
+    remove_directory(dir);
 }
 
 // Karte 3481: das Vorschaubild zeigte das Fenster der Spielstände, weil Speichern noch im selben Bild ins Spiel

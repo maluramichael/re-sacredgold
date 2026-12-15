@@ -1,6 +1,6 @@
 #include "flow/autopilot.h"
 
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 #include <cctype>
@@ -241,13 +241,9 @@ bool parse_tile(const std::string& text, Tile& out) {
 namespace {
 std::vector<std::string> route_names(const std::string& dir) {
     std::vector<std::string> names;
-    WIN32_FIND_DATAA fd;
-    const HANDLE h = FindFirstFileA(path_join(dir, "*.route").c_str(), &fd);
-    if (h != INVALID_HANDLE_VALUE) {
-        do names.emplace_back(fd.cFileName);
-        while (FindNextFileA(h, &fd));
-        FindClose(h);
-    }
+    for (const DirEntry& e : list_directory(dir))
+        if (!e.is_dir && e.name.size() > 6 && e.name.compare(e.name.size() - 6, 6, ".route") == 0)
+            names.push_back(e.name);
     std::sort(names.begin(), names.end());
     return names;
 }

@@ -1,6 +1,8 @@
 #include "core/log.h"
 
+#ifdef _WIN32
 #include <windows.h>
+#endif
 
 #include <cstdarg>
 #include <cstdio>
@@ -21,8 +23,12 @@ void log_line(const char* fmt, ...) {
     va_start(ap, fmt);
     std::vsnprintf(buf, sizeof(buf), fmt, ap);
     va_end(ap);
+#ifdef _WIN32
     OutputDebugStringA(buf);
     OutputDebugStringA("\n");
+#else
+    std::fprintf(stderr, "%s\n", buf);
+#endif
     if (g_log) {
         std::fprintf(g_log, "%s\n", buf);
         std::fflush(g_log);

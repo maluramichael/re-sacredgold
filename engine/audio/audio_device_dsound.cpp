@@ -16,6 +16,11 @@
 #include "core/log.h"
 
 namespace sacred {
+
+uint64_t AudioDevice::frames_written() const {
+    return frames_written_;
+}
+
 namespace {
 
 constexpr uint32_t kBufferMs = 500;  // Ringpuffer

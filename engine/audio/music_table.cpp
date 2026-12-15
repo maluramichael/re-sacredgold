@@ -1,4 +1,5 @@
 #include "audio/music_table.h"
+#include "platform/os.h"
 
 #include <cstring>
 

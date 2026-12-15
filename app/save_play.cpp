@@ -1,6 +1,6 @@
 #include "save_play.h"
 
-#include <windows.h>
+#include "platform/os.h"
 
 #include <cstdio>
 #include <ctime>
@@ -23,12 +23,20 @@ namespace {
 // Datum und Zeit wie die Liste der Spielstände: "%s %s - %s %02d:%02d" mit UI_DATE_DATE, Datum des Rechners,
 // UI_DATE_TIME und Uhrzeit (0x71E814, Formatzeichenkette ab 0x9E490C).
 std::string date_line(const OriginalSaveDate& t, const std::string& date_label, const std::string& time_label) {
+    char d[64] = {};
+#ifdef _WIN32
     SYSTEMTIME st = {};
     st.wYear = WORD(t.year);
     st.wMonth = WORD(t.month);
     st.wDay = WORD(t.day);
-    char d[64] = {};
     GetDateFormatA(LOCALE_USER_DEFAULT, DATE_SHORTDATE, &st, nullptr, d, int(sizeof(d)));
+#else
+    tm tmv = {};
+    tmv.tm_year = t.year - 1900;
+    tmv.tm_mon = t.month - 1;
+    tmv.tm_mday = t.day;
+    std::strftime(d, sizeof(d), "%x", &tmv);  // kurzes Datum des Rechners
+#endif
     char hm[16];
     std::snprintf(hm, sizeof(hm), "%02d:%02d", t.hour, t.minute);
     return date_label + " " + d + " - " + time_label + " " + hm;
@@ -37,7 +45,11 @@ std::string date_line(const OriginalSaveDate& t, const std::string& date_label, 
 OriginalSaveDate local_date(int64_t t) {
     const time_t tt = time_t(t);
     tm lt = {};
+#ifdef _WIN32
     localtime_s(&lt, &tt);
+#else
+    localtime_r(&tt, &lt);
+#endif
     return {lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday, lt.tm_hour, lt.tm_min, lt.tm_sec};
 }
 

@@ -15,7 +15,7 @@
 //   SACRED_PLAY_TO=<abschnitt>    nach diesem Abschnitt aufhören
 // Beide lesen und schreiben keine sacred.ini, sehen keine Spielstände des Originals und schreiben in einen eigenen
 // Ordner, der bei jedem Lauf geleert wird.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <cstdio>
 #include <functional>

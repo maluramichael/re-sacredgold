@@ -1,12 +1,11 @@
 #include "mods/mod_set.h"
 
-#include <windows.h>
-
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
 
+#include "audio/lock.h"
 #include "core/file.h"
 #include "core/log.h"
 
@@ -33,9 +32,7 @@ std::string upper(std::string s) {
 }
 
 std::string native(std::string p) {
-    for (char& c : p)
-        if (c == '/') c = '\\';
-    return p;
+    return native_path(std::move(p));
 }
 
 std::string slashes(std::string p) {
@@ -68,25 +65,20 @@ std::vector<std::string> split_lines(const std::string& text) {
 
 // Alle Dateien unter dir, Pfade relativ mit '/', rekursiv.
 void list_files(const std::string& dir, const std::string& rel, std::vector<std::pair<std::string, std::string>>& out) {
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(path_join(dir, "*").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return;
-    do {
-        const std::string name = fd.cFileName;
-        if (name == "." || name == "..") continue;
-        const std::string full = path_join(dir, name);
-        const std::string r = rel.empty() ? name : rel + "/" + name;
-        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+    for (const DirEntry& e : list_directory(dir)) {
+        const std::string full = path_join(dir, e.name);
+        const std::string r = rel.empty() ? e.name : rel + "/" + e.name;
+        if (e.is_dir)
             list_files(full, r, out);
         else
             out.emplace_back(r, full);
-    } while (FindNextFileA(h, &fd));
-    FindClose(h);
+    }
 }
 
 bool is_absolute(const std::string& p) {
-    return (p.size() >= 2 && p[1] == ':') ||
-           (p.size() >= 2 && (p[0] == '\\' || p[0] == '/') && (p[1] == '\\' || p[1] == '/'));
+    // Laufwerk (C:), UNC-Pfad (\\\\Rechner) oder POSIX-Wurzel (/pfad).
+    return (p.size() >= 2 && p[1] == ':') || (!p.empty() && p[0] == '/') ||
+           (p.size() >= 2 && p[0] == '\\' && p[1] == '\\');
 }
 
 // "textures/foo.png" -> ("textures", "foo.png")
@@ -134,12 +126,7 @@ std::string unescape(const std::string& s) {
 }
 
 // Sperre für den aktiven Zeiger, angelegt vor main (statische Initialisierung im Hauptfaden).
-struct ActiveLock {
-    CRITICAL_SECTION cs;
-    ActiveLock() { InitializeCriticalSection(&cs); }
-    ~ActiveLock() { DeleteCriticalSection(&cs); }
-};
-ActiveLock g_lock;
+CriticalSection g_lock;
 std::shared_ptr<const ModSet> g_active;
 const std::shared_ptr<const ModSet> g_empty = std::make_shared<ModSet>();
 
@@ -715,16 +702,13 @@ std::string ModSet::describe() const {
 }
 
 std::shared_ptr<const ModSet> active_mods() {
-    EnterCriticalSection(&g_lock.cs);
-    std::shared_ptr<const ModSet> m = g_active;
-    LeaveCriticalSection(&g_lock.cs);
-    return m ? m : g_empty;
+    ScopedLock lock(g_lock);
+    return g_active ? g_active : g_empty;
 }
 
 void set_active_mods(std::shared_ptr<const ModSet> mods) {
-    EnterCriticalSection(&g_lock.cs);
+    ScopedLock lock(g_lock);
     g_active = std::move(mods);
-    LeaveCriticalSection(&g_lock.cs);
 }
 
 }  // namespace sacred

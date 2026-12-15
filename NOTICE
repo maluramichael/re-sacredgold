@@ -30,6 +30,13 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+The macOS build (docs/macos.md) fetches anvil (Apache-2.0, https://github.com/maluramichael/anvil) at build time and
+vendors two single-file libraries, public domain or MIT/MIT-0 at your choice (license texts next to the files):
+- third_party/dr_libs/dr_mp3.h: dr_libs by David Reid, commit dfbebc36e7a17a0f9511798c1bd77d96f0e74413
+  (https://github.com/mackron/dr_libs), contains minimp3 by lieff et al.
+- third_party/stb/stb_truetype.h: stb by Sean Barrett, v1.28, commit 21866938dc8288aec83f31bb02e655a0d3847cd7
+  (https://github.com/nothings/stb)
+
 The license covers the re-sacredgold code only. Sacred, Sacred Gold, their game
 data, art, music and trademarks belong to their respective owners and are not
 covered by it. This project ships no game data and is not affiliated with those

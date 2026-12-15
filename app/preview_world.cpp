@@ -76,7 +76,7 @@ int preview_world(const Options& opt, const Vfs& vfs) {
                           "Miniaturen, %d Schatten, %d Auflagen",
                           int(gx) / kSectorCells, int(gy) / kSectorCells, int(gx), int(gy), zoom, s.sprites,
                           s.miniatures, s.shadows, s.floor_patches);
-            SetWindowTextA(window.handle(), title);
+            window.set_title(title);
         }
         return true;
     });

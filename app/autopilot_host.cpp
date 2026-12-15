@@ -14,6 +14,7 @@
 #include "hud/hud.h"
 #include "interact/interact_save.h"
 #include "interact_view.h"
+#include "platform/args.h"
 #include "re/mem_limit.h"
 #include "scene/actor_scene.h"
 #include "ui/ui.h"
@@ -22,21 +23,25 @@
 namespace sacred {
 namespace {
 
-void make_directory(const std::string& path) {
+void make_directories(const std::string& path) {
     const size_t cut = path.find_last_of("\\/");
     if (cut != std::string::npos && cut > 2 && !directory_exists(path.substr(0, cut)))
-        make_directory(path.substr(0, cut));
-    CreateDirectoryA(path.c_str(), nullptr);
+        make_directories(path.substr(0, cut));
+    make_directory(path);
+}
+
+// Muster mit * (beliebig viele Zeichen), ohne Beachtung der Groß- und Kleinschreibung.
+bool wildcard_match(const char* name, const char* pattern) {
+    if (*pattern == 0) return *name == 0;
+    if (*pattern == '*') return wildcard_match(name, pattern + 1) || (*name && wildcard_match(name + 1, pattern));
+    const auto low = [](char c) { return c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c; };
+    return *name && low(*name) == low(*pattern) && wildcard_match(name + 1, pattern + 1);
 }
 
 // Nur die eigenen Dateien eines früheren Laufs: nie ein ganzer fremder Ordner.
 void remove_files(const std::string& dir, const char* pattern) {
-    WIN32_FIND_DATAA fd;
-    const HANDLE h = FindFirstFileA(path_join(dir, pattern).c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return;
-    do DeleteFileA(path_join(dir, fd.cFileName).c_str());
-    while (FindNextFileA(h, &fd));
-    FindClose(h);
+    for (const DirEntry& e : list_directory(dir))
+        if (!e.is_dir && wildcard_match(e.name.c_str(), pattern)) remove_file(path_join(dir, e.name));
 }
 
 RECT showcase_tile() {
@@ -68,7 +73,7 @@ AutopilotOptions autopilot_options() {
             "Autopilot und Schaufenster spielen vom Programmstart: ohne -tp, -load, -class, "
             "-script, -host und -join");
     // Kopflos immer im Hintergrundmodus (core/background.h): minimiert, ohne Fokus, ohne Ton.
-    if (!o.showcase) _putenv_s("SACRED_BACKGROUND", "1");
+    if (!o.showcase) set_process_env("SACRED_BACKGROUND", "1");
     o.hold = o.showcase && arg_flag("-showcase-hold");
     if (const char* s = o.showcase ? arg_value("-showcase-speed") : nullptr)
         if (!flow::parse_showcase_speed(s, o.speed))
@@ -80,12 +85,12 @@ AutopilotOptions autopilot_options() {
     if (const char* r = arg_value("-routes")) {
         o.routes = r;
     } else {
-        o.routes = path_join(exe, "..\\..\\tests\\playthrough");
+        o.routes = path_join(exe, "../../tests/playthrough");
         if (!directory_exists(o.routes)) o.routes = path_join(exe, "playthrough");
     }
     const char* out = arg_value("-autopilot-out");
     // Eigener Ordner fürs Schaufenster: jeder Lauf leert seinen, und nebenher kann der Test laufen (Pre-Push).
-    o.out = out ? std::string(out) : path_join(exe, o.showcase ? "..\\showcase" : "..\\autopilot");
+    o.out = out ? std::string(out) : path_join(exe, o.showcase ? "../showcase" : "../autopilot");
     if (const char* f = arg_value("-autopilot-from")) o.from = f;
     if (const char* s = arg_value("-autopilot-seed")) o.seed = uint32_t(std::strtoul(s, nullptr, 10));
     if (const char* c = arg_value("-autopilot-class")) {
@@ -98,11 +103,13 @@ AutopilotOptions autopilot_options() {
 
 AutopilotHost::AutopilotHost(const AutopilotOptions& opt, ShellParts parts) : opt_(opt), parts_(std::move(parts)) {
     re::limit_memory("SACRED_TEST_MEM_MB");  // wie die Tests (Handbuch Abschnitt 31)
+#ifdef _WIN32
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-    make_directory(opt_.out);
-    make_directory(save_dir());
-    make_directory(no_originals_dir());
-    make_directory(path_join(opt_.out, "shots"));
+#endif
+    make_directories(opt_.out);
+    make_directories(save_dir());
+    make_directories(no_originals_dir());
+    make_directories(path_join(opt_.out, "shots"));
     remove_files(save_dir(), "GAME*.RSG");
     remove_files(path_join(opt_.out, "shots"), "*.bmp");
     log_open(path_join(opt_.out, "sacred.log"));

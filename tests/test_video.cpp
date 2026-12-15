@@ -1,7 +1,7 @@
 // Filme (engine/video): Tabelle des Originals, alle zehn WMV über DirectShow öffnen, Bilder an festen
 // Stellen abgreifen, Wiedergabe nach der Uhr. Fehlen DirectShow oder ein Codec, werden die Fälle mit
 // Meldung übersprungen statt zu scheitern (XP ohne Windows Media Player 9).
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 #include <cmath>
@@ -95,6 +95,8 @@ SACRED_TEST_DATA(video_table) {
           "video: Suche nach Namen ohne Groß-/Kleinschreibung");
 }
 
+#ifdef _WIN32
+// Die Fälle ab hier spielen Filme über DirectShow (WMV3), das es nur unter Windows gibt (docs/macos.md).
 SACRED_TEST(video_open_all) {
     if (!has_directshow()) return;
     int opened = 0, skipped = 0;
@@ -249,5 +251,7 @@ SACRED_TEST(video_realtime) {
               buf);
     }
 }
+
+#endif  // _WIN32
 
 }  // namespace sacred::test

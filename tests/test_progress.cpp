@@ -31,7 +31,7 @@ namespace {
 void count_records(const std::string& game_dir, uint64_t* per_op, uint64_t* total) {
     for (const std::string& rel : script::script_directories()) {
         std::string d = rel;
-        std::replace(d.begin(), d.end(), '/', '\\');
+        d = native_path(d);
         const std::string dir = path_join(game_dir, d);
         for (const char* name : {"FunkCode.bin", "StartCode.bin", "QuestCode.bin"}) {
             const std::vector<uint8_t> data = read_file(path_join(dir, name));

@@ -11,12 +11,6 @@
 namespace sacred {
 namespace {
 
-std::string native(std::string p) {
-    for (char& c : p)
-        if (c == '/') c = '\\';
-    return p;
-}
-
 }  // namespace
 
 Vfs::Vfs(const std::string& game_dir, const std::string& mods_dir, bool original_mode)
@@ -31,7 +25,7 @@ Vfs::Vfs(const std::string& game_dir, const std::string& mods_dir, bool original
 }
 
 std::string Vfs::find(const std::string& rel) const {
-    const std::string r = native(rel);
+    const std::string r = native_path(rel);
     for (const std::string& root : roots_) {
         const std::string p = path_join(root, r);
         if (file_exists(p)) return p;
@@ -47,7 +41,7 @@ std::string Vfs::require(const std::string& rel) const {
 
 std::vector<std::string> Vfs::find_all(const std::string& rel) const {
     std::vector<std::string> out;
-    const std::string r = native(rel);
+    const std::string r = native_path(rel);
     for (const std::string& root : roots_) {
         const std::string p = path_join(root, r);
         if (file_exists(p)) out.push_back(p);
@@ -56,7 +50,7 @@ std::vector<std::string> Vfs::find_all(const std::string& rel) const {
 }
 
 bool looks_like_game_dir(const std::string& dir) {
-    return file_exists(path_join(dir, "PAK\\texture.pak")) && file_exists(path_join(dir, "World\\sectors.wldx"));
+    return file_exists(path_join(dir, "PAK/texture.pak")) && file_exists(path_join(dir, "World/sectors.wldx"));
 }
 
 }  // namespace sacred

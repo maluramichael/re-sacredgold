@@ -1,20 +1,25 @@
 #pragma once
-#include <windows.h>
-
+#include <memory>
 #include <string>
+
+#include "platform/os.h"
 
 namespace sacred {
 
 struct Image;
 
 // Hauptfenster mit Nachrichtenschleife, Tasten- und Mauszustand. Zeigt ein Image per GDI
-// (StretchDIBits, auf jedem XP vorhanden), skaliert auf die Fenstergröße. Der Renderer (engine/gfx)
+// (StretchDIBits, auf jedem XP vorhanden), skaliert auf die Fenstergröße. Auf macOS ist es dieselbe Schnittstelle über
+// SDL2 (window_sdl.cpp, ein Adapter auf re::sdl::Window aus anvil), Bild über eine Textur. Der Renderer (engine/gfx)
 // stellt über set_windowed/set_borderless/set_popup den Fenstermodus um. Fenster dürfen größer als der
 // Bildschirm sein (4K-Aufnahmen auf einem kleineren Monitor).
 // Entscheidung des Mausfangs als reine Funktion (re-playbook Handbuch Abschnitte 8 und 22): eingefangen wird nur,
 // wenn das Spiel es erlaubt, ein Klick ihn scharf geschaltet hat, das Fenster vorne und nicht minimiert ist und kein
 // Hintergrundmodus läuft.
 bool mouse_capture_wanted(bool allowed, bool armed, bool foreground, bool minimized, bool background);
+
+// Meldungsfenster mit Fehlertext, nur für Läufe mit Zuschauer (Windows: MessageBox, macOS: SDL und stderr).
+void show_error_box(const char* title, const char* text);
 
 class Window {
 public:
@@ -33,7 +38,12 @@ public:
     bool pump_messages();
     void present(const Image& img);
 
-    HWND handle() const { return hwnd_; }
+    // Fensterkennung (Windows: HWND, sonst das SDL_Window*), für den Ton und die Prüfungen.
+    HWND handle() const;
+    // Titel des Fensters ändern (Prüfansichten zeigen Bildrate und Stand darin).
+    void set_title(const char* title);
+    // Blendet den Zeiger des Systems über der Zeichenfläche aus (das Spiel zeichnet seinen eigenen) oder zeigt ihn wieder.
+    void set_system_cursor_hidden(bool hidden);
     int width() const { return width_; }
     int height() const { return height_; }
     bool key_down(int virtual_key) const { return keys_[virtual_key & 0xff]; }
@@ -78,6 +88,7 @@ public:
     std::string take_typed();
 
 private:
+#ifdef _WIN32
     static LRESULT CALLBACK window_proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle_message(UINT, WPARAM, LPARAM);
     void reveal(bool show);
@@ -86,6 +97,10 @@ private:
     void disarm_capture();
 
     HWND hwnd_ = nullptr;
+#else
+    struct Sdl;  // re::sdl::Window samt Ereignisbeobachter (window_sdl.cpp)
+    std::unique_ptr<Sdl> sdl_;
+#endif
     int width_ = 0;
     int height_ = 0;
     bool closed_ = false;

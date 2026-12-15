@@ -1,6 +1,6 @@
 #include "net_play.h"
 
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 #include <cmath>
@@ -70,9 +70,7 @@ void NetPlay::drop_world() {
 }
 
 uint32_t NetPlay::seed() {
-    LARGE_INTEGER c;
-    QueryPerformanceCounter(&c);
-    return uint32_t(c.QuadPart) ^ (GetCurrentProcessId() << 16) ^ (++seed_counter_ * 0x9e3779b9u);
+    return uint32_t(high_res_counter()) ^ (process_id() << 16) ^ (++seed_counter_ * 0x9e3779b9u);
 }
 
 std::string NetPlay::master_label() const {

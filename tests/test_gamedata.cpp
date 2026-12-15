@@ -138,7 +138,7 @@ SACRED_TEST_DATA(gamedata_texts) {
 // ----- Items.pak ----------------------------------------------------------------------------------------
 
 SACRED_TEST_DATA(gamedata_items) {
-    const std::string pak = path_join(game_dir, "PAK\\Items.pak");
+    const std::string pak = path_join(game_dir, "PAK/Items.pak");
     ItemTable base = ItemTable::load(pak);
     check(
         base.size() == 32768 && base.used_count() == 17408,

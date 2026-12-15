@@ -25,4 +25,7 @@ int loading_bar_fill(float percent);
 // darüber. Fehlt ein Bild (leer), bleibt sein Teil schwarz.
 Image compose_loading_bar(const Image& full, const Image& empty, float percent, const std::string& step);
 
+// Schreibt den Schrittnamen in den fertigen Balken (Windows: GDI wie das Original, loading_bar_win32.cpp).
+void draw_loading_text(Image& bar, const std::string& step);
+
 }  // namespace sacred

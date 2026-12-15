@@ -219,7 +219,7 @@ int preview_audio(const Options& opt, const Vfs& vfs) {
             }
         }
         if (!title.empty()) {
-            SetWindowTextA(window.handle(), title.c_str());
+            window.set_title(title.c_str());
             title.clear();
         }
 

@@ -411,6 +411,24 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
     return DefWindowProcA(hwnd_, msg, wp, lp);
 }
 
+HWND Window::handle() const {
+    return hwnd_;
+}
+
+void Window::set_title(const char* title) {
+    SetWindowTextA(hwnd_, title);
+}
+
+void Window::set_system_cursor_hidden(bool hidden) {
+    // Klassenzeiger leer: WM_SETCURSOR setzt dann keinen.
+    SetClassLongPtrA(hwnd_, GCLP_HCURSOR, hidden ? 0 : LONG_PTR(LoadCursor(nullptr, IDC_ARROW)));
+    SetCursor(hidden ? nullptr : LoadCursor(nullptr, IDC_ARROW));
+}
+
+void show_error_box(const char* title, const char* text) {
+    MessageBoxA(nullptr, text, title, MB_ICONERROR | MB_OK);
+}
+
 std::string Window::take_typed() {
     std::string out;
     out.swap(typed_);

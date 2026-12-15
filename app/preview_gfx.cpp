@@ -21,6 +21,7 @@
 #include "display.h"
 #include "gfx/renderer.h"
 #include "gfx/viewport.h"
+#include "platform/clock.h"
 #include "platform/window.h"
 #include "preview.h"
 
@@ -337,7 +338,7 @@ int preview_gfx(const Options& opt, const Vfs& vfs) {
         prev_f3 = f3;
 
         if (!r->begin_frame(0xff182028u)) {
-            Sleep(20);
+            sleep_ms(20);
             continue;
         }
         const float t = float(now);

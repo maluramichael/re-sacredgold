@@ -1,6 +1,6 @@
 #include "flow/save_store.h"
 
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -128,7 +128,7 @@ int SaveStore::free_slot() const {
 
 bool SaveStore::write(const SaveFileData& s) const {
     try {
-        CreateDirectoryA(dir_.c_str(), nullptr);
+        make_directory(dir_);
         std::vector<uint8_t> d;
         put32(d, kMagic);
         put32(d, 1);
@@ -149,9 +149,8 @@ bool SaveStore::write(const SaveFileData& s) const {
         const std::string path = path_join(dir_, file_name(s.slot));
         const std::string tmp = path + ".tmp";
         write_file(tmp, d);
-        // WRITE_THROUGH: erst zurück, wenn die Umbenennung auf der Platte steht.
-        if (MoveFileExA(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
-        DeleteFileA(tmp.c_str());
+        if (replace_file(tmp, path)) return true;
+        remove_file(tmp);
         return false;
     } catch (const std::exception&) {
         return false;
@@ -168,7 +167,7 @@ bool SaveStore::read(int slot, SaveFileData* out) const {
 }
 
 bool SaveStore::remove(int slot) const {
-    return DeleteFileA(path_join(dir_, file_name(slot)).c_str()) != 0;
+    return remove_file(path_join(dir_, file_name(slot)));
 }
 
 Image SaveStore::thumbnail(const Image& full) {

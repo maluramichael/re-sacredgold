@@ -29,6 +29,7 @@
 #include "gfx/renderer.h"
 #include "model/mdl.h"
 #include "model/render.h"
+#include "platform/clock.h"
 #include "platform/window.h"
 #include "preview.h"
 #include "ui/font.h"
@@ -50,7 +51,7 @@ struct Keys {
     // Flanke mit Tastenwiederholung beim Halten (nach 400 ms alle 50 ms), für Rücktaste und Entf im Namensfeld.
     unsigned long next_repeat[256] = {};
     bool repeat(const Window& w, int vk) {
-        const unsigned long t = GetTickCount();
+        const unsigned long t = tick_ms();
         if (edge(w, vk)) {
             next_repeat[vk & 0xff] = t + 400;
             return true;
@@ -196,7 +197,7 @@ int preview_menu(const Options& opt, const Vfs& vfs) {
         }
 
         if (!r->begin_frame(0xff000000u)) {
-            Sleep(20);
+            sleep_ms(20);
             continue;
         }
         fe.frame(r.get(), r->width(), r->height(), in);
@@ -257,7 +258,7 @@ int preview_menu(const Options& opt, const Vfs& vfs) {
             }
         }
         if (quit) break;
-        Sleep(1);
+        sleep_ms(1);
     }
     return 0;
 }

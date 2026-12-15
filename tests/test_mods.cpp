@@ -1,7 +1,7 @@
 // Mod-Support (Meilenstein 15): Bildleser TGA/PNG, Ladereihenfolge und Konflikte, Ersatz einzelner Einträge
 // (Textur, Modell, Ton, Text, Tabellenzeile, NetScript-Funktion) und der Beispiel-Mod aus mods-example/.
 // Testdateien entstehen im Temp-Ordner; die Spieldaten werden nur gelesen.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <cmath>
 #include <cstdio>
@@ -32,17 +32,15 @@ using sacred::test::check;
 namespace {
 
 std::string temp_dir(const char* name) {
-    char tmp[MAX_PATH];
-    GetTempPathA(MAX_PATH, tmp);
-    const std::string base = path_join(tmp, name);
-    CreateDirectoryA(base.c_str(), nullptr);
+    const std::string base = path_join(temp_directory(), name);
+    make_directory(base);
     return base;
 }
 
 // Legt alle Ordner von path an (Teile mit '\\' oder '/').
 void make_dirs(const std::string& path) {
     for (size_t i = 3; i <= path.size(); ++i)
-        if (i == path.size() || path[i] == '\\' || path[i] == '/') CreateDirectoryA(path.substr(0, i).c_str(), nullptr);
+        if (i == path.size() || path[i] == '\\' || path[i] == '/') make_directory(path.substr(0, i));
 }
 
 void write_text(const std::string& path, const std::string& text) {
@@ -59,21 +57,14 @@ void write_bytes(const std::string& path, const std::vector<uint8_t>& data) {
 
 // Löscht einen Ordner samt Inhalt (nur unter dem Temp-Ordner benutzt).
 void remove_tree(const std::string& dir) {
-    WIN32_FIND_DATAA fd;
-    HANDLE h = FindFirstFileA(path_join(dir, "*").c_str(), &fd);
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            const std::string n = fd.cFileName;
-            if (n == "." || n == "..") continue;
-            const std::string p = path_join(dir, n);
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-                remove_tree(p);
-            else
-                DeleteFileA(p.c_str());
-        } while (FindNextFileA(h, &fd));
-        FindClose(h);
+    for (const DirEntry& e : list_directory(dir)) {
+        const std::string p = path_join(dir, e.name);
+        if (e.is_dir)
+            remove_tree(p);
+        else
+            remove_file(p);
     }
-    RemoveDirectoryA(dir.c_str());
+    remove_directory(dir);
 }
 
 bool contains(const std::vector<std::string>& lines, const std::string& part) {
@@ -184,7 +175,7 @@ bool same(const Image& a, const Image& b) {
 }
 
 std::string repo_dir() {
-    return path_join(exe_directory(), "..\\..");
+    return path_join(exe_directory(), "../..");
 }
 
 }  // namespace
@@ -343,26 +334,26 @@ SACRED_TEST(mods_load_order_and_conflicts) {
     remove_tree(base);
     make_dirs(base);
     const std::string game = path_join(base, "game"), mods = path_join(base, "mods");
-    write_text(path_join(game, "bin\\Balance.bin"), "orig");
+    write_text(path_join(game, "bin/Balance.bin"), "orig");
     const std::string a = path_join(mods, "mod_a"), b = path_join(mods, "mod_b"), c = path_join(mods, "mod_c");
     write_text(path_join(a, "mod.ini"),
                "name=Mod A\nversion=1.0\nauthor=Tester\ndescription=Erster\nmin_engine=0.15\n");
     write_text(path_join(b, "mod.ini"), "[mod]\nName=Mod B\nAutor=Jemand\n");
     write_text(path_join(c, "mod.ini"), "name=Mod C\nmin_engine=99.0\n");
     const Image img = test_image(4, 4);
-    write_bytes(path_join(a, "textures\\FOO.png"), encode_png(img));
-    write_bytes(path_join(b, "textures\\foo.tga"), encode_tga(img));
-    write_bytes(path_join(b, "textures\\BAR.tga"), encode_tga(img));
-    write_bytes(path_join(a, "textures\\BAZ.tga"), encode_tga(img));
-    write_bytes(path_join(a, "textures\\BAZ.png"), encode_png(img));
-    write_text(path_join(a, "text\\us.txt"), "UI_OK=von A\n1043=Optionen A\n");
-    write_text(path_join(b, "text\\us.txt"), "ui_ok=von B\nUI_CANCEL=Abbruch B\n");
-    write_text(path_join(a, "tables\\Weapon.csv"), "id,damage_min_0,name\n7901,40,\n");
-    write_text(path_join(b, "tables\\weapon.csv"), "id;damage_min_0;damage_max_0\n7901;10;50\n");
-    write_text(path_join(a, "bin\\Balance.bin"), "a");
-    write_text(path_join(b, "bin\\Balance.bin"), "b");
+    write_bytes(path_join(a, "textures/FOO.png"), encode_png(img));
+    write_bytes(path_join(b, "textures/foo.tga"), encode_tga(img));
+    write_bytes(path_join(b, "textures/BAR.tga"), encode_tga(img));
+    write_bytes(path_join(a, "textures/BAZ.tga"), encode_tga(img));
+    write_bytes(path_join(a, "textures/BAZ.png"), encode_png(img));
+    write_text(path_join(a, "text/us.txt"), "UI_OK=von A\n1043=Optionen A\n");
+    write_text(path_join(b, "text/us.txt"), "ui_ok=von B\nUI_CANCEL=Abbruch B\n");
+    write_text(path_join(a, "tables/Weapon.csv"), "id,damage_min_0,name\n7901,40,\n");
+    write_text(path_join(b, "tables/weapon.csv"), "id;damage_min_0;damage_max_0\n7901;10;50\n");
+    write_text(path_join(a, "bin/Balance.bin"), "a");
+    write_text(path_join(b, "bin/Balance.bin"), "b");
     write_text(path_join(b, "sounds\\12.wav"), "x");
-    write_text(path_join(b, "models\\Held.grn"), "x");
+    write_text(path_join(b, "models/Held.grn"), "x");
     write_text(path_join(mods, "load_order.txt"), "# oben gewinnt\nmod_a\n\nfehlt\nmod_b\nmod_c\nmod_a\n");
 
     {
@@ -473,9 +464,9 @@ SACRED_TEST_DATA(mods_archive_entries) {
     Image sky(1024, 256);
     for (int y = 0; y < 256; ++y)
         for (int x = 0; x < 1024; ++x) sky.at(x, y) = 0xff000000u | uint32_t(y) << 16 | uint32_t(x & 255);
-    write_bytes(path_join(mod, "textures\\UI_MAIN_SKY.png"), encode_png(sky));
+    write_bytes(path_join(mod, "textures/UI_MAIN_SKY.png"), encode_png(sky));
     Image small(8, 4, 0x80ff00ffu);
-    write_bytes(path_join(mod, "textures\\GUI_OPTION1.tga"), encode_tga(small, true));
+    write_bytes(path_join(mod, "textures/GUI_OPTION1.tga"), encode_tga(small, true));
 
     // Modell: der zweite Eintrag von models.pak bekommt die Granny-Datei des ersten.
     std::string model0, model1;
@@ -552,15 +543,15 @@ SACRED_TEST_DATA(mods_text_and_tables) {
     remove_tree(base);
     const std::string mods = path_join(base, "mods"), mod = path_join(mods, "m");
     write_text(path_join(mods, "load_order.txt"), "m\n");
-    write_text(path_join(mod, "text\\us.txt"),
+    write_text(path_join(mod, "text/us.txt"),
                "1043=Optionen (Mod)\nUI_MAINMENU_CAMPAIGN_SACRED=Kampagne mit \xC3\x9Cmlaut\nMOD_NEUER_TEXT=ganz "
                "neu\n0x7FFFFFF0=roh\n");
-    write_text(path_join(mod, "text\\de.txt"), "1043=gilt nicht\n");
-    write_text(path_join(mod, "tables\\Weapon.csv"),
+    write_text(path_join(mod, "text/de.txt"), "1043=gilt nicht\n");
+    write_text(path_join(mod, "tables/Weapon.csv"),
                "id,damage_min_0,damage_max_0,name,u8@0x1e,unbekannt\n7901,40,48,Modklinge,,1\n99999,1\n");
-    write_text(path_join(mod, "tables\\Creature.csv"),
+    write_text(path_join(mod, "tables/Creature.csv"),
                "id;speed_walk;base_0\n" + std::string("CREATURE_ID") + ";333;77\n");
-    write_text(path_join(mod, "tables\\Items.csv"), "id,hit_size,name\n7901,77,MODITEM\n");
+    write_text(path_join(mod, "tables/Items.csv"), "id,hit_size,name\n7901,77,MODITEM\n");
 
     // Eine echte Kreaturkennung.
     uint32_t cid = 0;
@@ -570,10 +561,10 @@ SACRED_TEST_DATA(mods_text_and_tables) {
         const CreatureTable ct = CreatureTable::load(plain.require("PAK/Creature.pak"));
         cid = ct[3].id;
         walk = ct[3].speed_walk;
-        const std::vector<uint8_t> raw = read_file(path_join(mod, "tables\\Creature.csv"));
+        const std::vector<uint8_t> raw = read_file(path_join(mod, "tables/Creature.csv"));
         std::string s(raw.begin(), raw.end());
         s.replace(s.find("CREATURE_ID"), 11, std::to_string(cid));
-        write_text(path_join(mod, "tables\\Creature.csv"), s);
+        write_text(path_join(mod, "tables/Creature.csv"), s);
     }
 
     Vfs vfs(game_dir, mods);
@@ -684,7 +675,7 @@ SACRED_TEST_DATA(mods_netscript) {
           "neue Funktion angehängt, oberer Mod gewinnt");
     check(mt.vectoren().find_function("Kaputt") < 0, "fehlerhafte Funktion bleibt weg");
     check(mt.function_code(1).size == tree.function_code(1).size, "andere Funktionen unverändert");
-    const ScriptTree byDir = ScriptTree::load_dir(path_join(game_dir, "bin\\NetScript"));
+    const ScriptTree byDir = ScriptTree::load_dir(path_join(game_dir, "bin/NetScript"));
     check(byDir.vectoren().find_function("ModNeu") > 0, "load_dir mit vollem Pfad bekommt die Mod-Funktionen auch");
     Vfs none(game_dir, "");
     remove_tree(base);

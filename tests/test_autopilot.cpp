@@ -1,7 +1,7 @@
 // Autopilot (engine/flow/autopilot.h, docs/durchspielen.md): Routen enthalten nur Befehle eines Spielers, Ablauf von
 // Ende, Hänger und vermerkter Lücke gegen eine Attrappe, Fensterlage des Schaufensters (unsichtbar) und, mit
 // Spieldaten, der ganze Lauf mit sacred.exe neben diesem Testprogramm.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <algorithm>
 #include <cmath>
@@ -111,6 +111,7 @@ SACRED_TEST(autopilot_showcase_window) {
     Tile t;
     check(parse_tile("1280,0,640,500", t) && t.x == 1280 && t.w == 640 && t.h == 500, "Kachel lesen");
     check(!parse_tile("1,2,3", t) && !parse_tile("1,2,0,5", t) && !parse_tile("1,2,3,4x", t), "falsche Kachel");
+#ifdef _WIN32
     // Unsichtbar angelegt: Lage, Stil und dass sie dort bleibt.
     const RECT tile{40, 60, 40 + 700, 60 + 520};
     Window w("autopilot-test", 100, 100, false, &tile);
@@ -138,6 +139,7 @@ SACRED_TEST(autopilot_showcase_window) {
     PostMessageA(w.handle(), WM_KEYDOWN, VK_OEM_MINUS, 0);
     w.pump_messages();
     check(w.take_plus_minus() == 1 && w.take_plus_minus() == 0, "drei Drücke +, zwei -, die Wiederholung zählt nicht");
+#endif  // Lage, Stil und Nachrichten des Fensters prüft nur der Win32-Pfad
 }
 
 SACRED_TEST(autopilot_showcase_speed) {
@@ -195,7 +197,7 @@ SACRED_TEST(autopilot_showcase_speed) {
 }
 
 // Der ganze Lauf. Nur im normalen Release-Build: unter ASan und im Debug-Heap dauerte er zu lang.
-#if !defined(__SANITIZE_ADDRESS__) && !defined(_DEBUG)
+#if defined(_WIN32) && !defined(__SANITIZE_ADDRESS__) && !defined(_DEBUG)
 SACRED_TEST_DATA(autopilot_playthrough) {
     const std::string exe = exe_directory() + "\\sacred.exe";
     if (!file_exists(exe)) {

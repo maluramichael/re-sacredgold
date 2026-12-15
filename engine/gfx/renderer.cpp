@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "core/log.h"
+#include "platform/os.h"
 
 namespace sacred {
 
@@ -37,6 +38,19 @@ RendererKind parse_renderer_kind(const char* s) {
     if (_stricmp(s, "gdi") == 0 || _stricmp(s, "soft") == 0) return RendererKind::Gdi;
     return RendererKind::Auto;
 }
+
+#ifndef _WIN32
+// Direct3D 9 gibt es nur unter Windows: macOS zeichnet mit dem Software-Rasterer (soft_renderer.cpp) und gibt das Bild
+// über SDL aus.
+std::unique_ptr<Renderer> create_d3d9_renderer(Window&, const DisplaySettings&, std::string* error) {
+    if (error) *error = "Direct3D 9 gibt es nur unter Windows";
+    return nullptr;
+}
+
+bool d3d9_available() {
+    return false;
+}
+#endif
 
 std::unique_ptr<Renderer> create_renderer(RendererKind kind, Window& window, const DisplaySettings& s) {
     if (kind != RendererKind::Gdi) {

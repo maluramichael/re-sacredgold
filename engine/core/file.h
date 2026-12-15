@@ -16,11 +16,28 @@ bool write_file_atomic(const std::string& path, const std::vector<uint8_t>& data
 bool file_exists(const std::string& path);
 bool directory_exists(const std::string& path);
 
-// Verbindet zwei Pfadteile mit genau einem Backslash.
+// Verbindet zwei Pfadteile mit genau einem Trennzeichen (Windows Backslash, sonst Schrägstrich). Ein Pfad aus dem
+// Spiel darf beide Trenner tragen: native_path macht daraus die des Systems.
 std::string path_join(const std::string& a, const std::string& b);
+std::string native_path(std::string path);
 
-// Verzeichnis der laufenden Exe (ohne abschließenden Backslash).
+// Verzeichnis der laufenden Exe (ohne abschließendes Trennzeichen).
 std::string exe_directory();
+
+// Verzeichnisse, ein Eintrag je Datei oder Ordner (ohne "." und ".."). Fehlt der Ordner, ist die Liste leer.
+struct DirEntry {
+    std::string name;
+    bool is_dir = false;
+};
+std::vector<DirEntry> list_directory(const std::string& dir);
+// Legt einen Ordner an. true auch, wenn er schon da ist.
+bool make_directory(const std::string& path);
+bool remove_file(const std::string& path);
+bool remove_directory(const std::string& path);
+// Benennt um und ersetzt ein vorhandenes Ziel (Speichern über eine Zwischendatei).
+bool replace_file(const std::string& from, const std::string& to);
+// Ordner für Temporäres (mit abschließendem Trennzeichen entfällt: ohne).
+std::string temp_directory();
 
 // Datei mit Lesen an beliebiger Stelle. Die großen Archive (texture.pak 860 MB, models.pak 434 MB,
 // sound.pak 392 MB, Floor.PAK 188 MB) passen zusammen nicht in den Adressraum eines 32-Bit-Prozesses,

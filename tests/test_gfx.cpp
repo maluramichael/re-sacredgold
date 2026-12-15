@@ -374,6 +374,7 @@ SACRED_TEST(gfx_d3d9_readback) {
     check(again.pixels == cap_d3d.pixels, "D3D9: nach Reset gleiches Bild");
 }
 
+#ifdef _WIN32
 // Alt+Enter schaltet nur den Modus um und kommt nicht als Enter an (sonst löste es im Menü die gewählte Schaltfläche
 // aus). Maus einfangen bleibt im Hintergrundmodus aus. Nachrichten gehen direkt an das unsichtbare Testfenster.
 SACRED_TEST(window_alt_enter_and_capture) {
@@ -396,3 +397,5 @@ SACRED_TEST(window_alt_enter_and_capture) {
     check(!background_mode() || EqualRect(&before, &after), "Hintergrundmodus: Maus bleibt frei");
     window.set_mouse_capture(false);
 }
+#endif  // _WIN32: Fensternachrichten gibt es nur unter Windows
+

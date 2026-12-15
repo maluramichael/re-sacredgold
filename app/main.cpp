@@ -4,8 +4,6 @@
 //              [-shot <datei.bmp> [-shot-at <sekunden>]] [-preview <name> ...] [-script "..."]
 // Ohne -preview startet die Spielsitzung (game_shell.h: Logos, Menü, Heldenwahl, Laden, Intro, Spiel); -preview
 // <name> startet eine Prüfansicht der Pakete (preview.h). "-preview help" listet alle.
-#include <windows.h>
-
 #include <exception>
 #include <string>
 
@@ -15,6 +13,9 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "game_shell.h"
+#include "platform/args.h"
+#include "platform/os.h"
+#include "platform/window.h"
 #include "preview.h"
 
 namespace sacred {
@@ -25,7 +26,7 @@ std::string find_game_dir(const Options& opt) {
     std::string exe = exe_directory();
     if (looks_like_game_dir(exe)) return exe;
     // Entwicklung: .local/bin/sacred.exe, Spieldaten in .local/game
-    std::string dev = path_join(exe, "..\\game");
+    std::string dev = path_join(exe, "../game");
     if (looks_like_game_dir(dev)) return dev;
     return exe;
 }
@@ -46,15 +47,16 @@ int run(const Options& opt) {
         list += std::string(e.name) + ": " + e.help + "\n";
     }
     log_line("Prüfansichten:\n%s", list.c_str());
-    MessageBoxA(nullptr, ("Unbekannte Prüfansicht \"" + opt.preview + "\". Vorhanden:\n\n" + list).c_str(),
-                "Sacred (re-sacredgold)", MB_OK);
+    show_error_box("Sacred (re-sacredgold)", ("Unbekannte Prüfansicht \"" + opt.preview + "\". Vorhanden:\n\n" + list).c_str());
     return opt.preview == "help" ? 0 : 1;
 }
 
 }  // namespace
 }  // namespace sacred
 
-int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
+namespace {
+
+int start() {
     using namespace sacred;
     log_open(path_join(exe_directory(), "sacred.log"));
     try {
@@ -63,7 +65,20 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         log_line("Fehler: %s", e.what());
         // Unbeaufsichtigte Läufe und das Schaufenster zeigen kein Meldungsfenster.
         if (!arg_flag("-autopilot") && !arg_flag("-showcase") && !background_mode())
-            MessageBoxA(nullptr, e.what(), "Sacred (re-sacredgold)", MB_ICONERROR | MB_OK);
+            show_error_box("Sacred (re-sacredgold)", e.what());
         return 1;
     }
 }
+
+}  // namespace
+
+#ifdef _WIN32
+int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
+    return start();
+}
+#else
+int main(int argc, char** argv) {
+    sacred::set_process_args(argc, argv);
+    return start();
+}
+#endif

@@ -1,4 +1,5 @@
 #include "audio/sound_profiles.h"
+#include "platform/os.h"
 
 #include <algorithm>
 #include <cstring>

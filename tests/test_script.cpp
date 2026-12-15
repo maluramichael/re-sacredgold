@@ -48,7 +48,7 @@ TreeKind kind_of(const std::string& rel) {
 
 std::string dir_of(const std::string& game_dir, const std::string& rel) {
     std::string d = rel;
-    std::replace(d.begin(), d.end(), '/', '\\');
+    d = native_path(d);
     return path_join(game_dir, d);
 }
 

@@ -1,7 +1,7 @@
 // Prüfung der Spielfassung im Setup (setup/game_check.h): SHA256 gegen einen Normwert, echte GOG-Fassung bekannt,
 // leerer Ordner ohne Spieldaten, Ordner mit fremden Dateien als unbekannte Fassung. Deinstallation
 // (setup/uninstall.h) in eigenen Temp-Ordnern: ohne Apps-Eintrag, ohne Meldungsfenster.
-#include <windows.h>
+#include "platform/os.h"
 
 #include <cstdio>
 #include <string>
