@@ -201,6 +201,34 @@ SACRED_TEST_DATA(script_items) {
     check(w.in->click_cell(here) && w.var("09gruppe") == before + 1, "MouseEvent läuft beim Klick");
     check(!w.in->event_at(here), "mit 66 ist die Fläche danach weg");
 
+    // Klickfläche auf einer gesperrten Zelle (Luft-Element, Quest 61): der Zeiger auf dem Bildpunkt der Zelle löst sie
+    // aus, obwohl screen_to_cell nur begehbare Zellen findet (0x617A20: nur das Klickbit, keine Begehbarkeit).
+    {
+        game::Terrain& t = w.s->terrain();
+        game::View v;
+        v.width = 1024;
+        v.height = 768;
+        v.center_on_units(h.x, h.y);
+        game::CellPos blocked{-1, -1, h.floor};
+        for (int dy = -8; dy <= 8 && blocked.x < 0; ++dy)
+            for (int dx = -8; dx <= 8 && blocked.x < 0; ++dx) {
+                const int cx = here.x + dx, cy = here.y + dy;
+                if (t.ground(cx, cy) && !t.walkable(cx, cy, h.floor)) blocked = game::CellPos{cx, cy, h.floor};
+            }
+        check(blocked.x >= 0, "eine gesperrte Zelle in der Nähe");
+        w.exec(Rec(94).pos(blocked.x, blocked.y, blocked.floor).str(0x1E, "TEST").str(0x41, "tot1"));
+        double sx = 0, sy = 0;
+        game::cell_to_screen(t, v, blocked.x, blocked.y, blocked.floor, sx, sy);
+        game::CellPos seen;
+        const bool found = game::screen_to_cell(t, v, sx, sy, h.floor, seen);
+        check(!found || seen.x != blocked.x || seen.y != blocked.y, "screen_to_cell trifft die gesperrte Zelle nicht");
+        before = w.var("09gruppe");
+        check(w.in->click_event_at(v, sx, sy, found ? &seen : nullptr),
+              "Klick auf die gesperrte Zelle löst die Fläche aus");
+        w.run(6);
+        check(w.var("09gruppe") == before + 1, "ihre Funktion läuft");
+    }
+
     // SetCV senkt den Grundwert einer lebenden Kreatur, ihr Leben behält den Anteil.
     uint32_t named = 0;
     std::string name;

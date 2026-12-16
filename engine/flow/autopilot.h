@@ -168,6 +168,8 @@ private:
     Step step_close(AutopilotView& v);
     Step step_talk(AutopilotView& v, const RouteStep& s);
     Step step_open(AutopilotView& v, const RouteStep& s);
+    // Klick auf die Klickfläche eines Skripts (MouseEvent) an der Zelle, auch wenn sie nicht begehbar ist.
+    Step step_area(AutopilotView& v, const RouteStep& s);
     Step step_walk(AutopilotView& v, int cx, int cy, int radius);
     Step step_gate(AutopilotView& v, const RouteStep& s);
     Step step_march(AutopilotView& v, const RouteStep& s);

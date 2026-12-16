@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cmath>
 
+#include "core/log.h"
 #include "game/hero_character.h"
 #include "gamedata/gamedata.h"
 #include "interact/interaction.h"
@@ -20,6 +21,8 @@ using script::Record;
 constexpr int kEventUses = 16000;  // ohne 66
 constexpr double kEventRange = 300.0;
 constexpr double kRewardAhead = 40.0;
+// Tabelle 0x95DCB0: Schritt der acht Richtungen, Sektor 0 nach Westen, im Uhrzeigersinn.
+constexpr int kNeighbours[8][2] = {{-1, 0}, {-1, -1}, {0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}};
 
 std::string lower(const std::string& s) {
     std::string r = s;
@@ -63,6 +66,24 @@ const MouseEventEntry* Interaction::boxed_event_at(const game::View& v, double s
     return best;
 }
 
+void Interaction::shift_to_walkable(const game::CellPos& cell, double& ux, double& uy) {
+    // 0x611620: Von der Zelle aus die acht Nachbarn der Reihe nach, zuerst die Richtung zum Helden (Sektor des Winkels
+    // mal 4/pi), dann abwechselnd eins weiter, zwei zurück, drei vor ... (Tabelle 0x95DCB0, acht Versuche).
+    if (s_.terrain().walkable(cell.x, cell.y, cell.floor)) return;
+    const game::Hero& h = s_.game().hero();
+    const double angle = std::atan2(double(h.cell_y() - cell.y), double(h.cell_x() - cell.x));
+    int dir = int((angle + 3.14159265358979323846 + 0.39269909262657166) * 1.2732395447351628) & 7;
+    for (int i = 0; i < 8; ++i) {
+        const int cx = cell.x + kNeighbours[dir][0], cy = cell.y + kNeighbours[dir][1];
+        if (s_.terrain().walkable(cx, cy, cell.floor)) {
+            ux = game::cell_center_units(cx);
+            uy = game::cell_center_units(cy);
+            return;
+        }
+        dir = (dir + ((i + 1) % 2 ? i + 1 : -(i + 1))) & 7;
+    }
+}
+
 bool Interaction::click_event(const game::CellPos& cell) {
     const auto it = events_.find(event_key(cell));
     if (window_.open || it == events_.end()) return false;
@@ -84,7 +105,18 @@ bool Interaction::click_event(const game::CellPos& cell) {
         run_event(it->first);
         return true;
     }
-    if (!walk_near(px, py, e.cell.floor)) return false;
+    // Liegt der Punkt auf einer gesperrten Zelle, geht der Befehl zu einer begehbaren Nachbarzelle (0x611620).
+    shift_to_walkable(e.cell, px, py);
+    const bool walking = walk_near(px, py, e.cell.floor);
+    log_line("Klickfläche %d,%d Ebene %d: %s", e.cell.x, e.cell.y, e.cell.floor, walking ? "Weg" : "kein Weg");
+    if (!walking && hero_distance(px, py) <= kEventRange) {
+        // Ein Weg zum gesperrten Punkt fehlt, der Held steht aber schon in der Reichweite, in der die Funktion am Ziel
+        // läuft (walk_to_event): Luft-Element, rundum gesperrt, 240 Einheiten vom Helden.
+        s_.game().stop();
+        run_event(it->first);
+        return true;
+    }
+    if (!walking) return false;
     action_ = ActionKind::Event;
     event_target_ = it->first;
     return true;
@@ -92,9 +124,28 @@ bool Interaction::click_event(const game::CellPos& cell) {
 
 bool Interaction::click_event_at(const game::View& v, double sx, double sy, const game::CellPos* cell) {
     if (const MouseEventEntry* e = boxed_event_at(v, sx, sy)) return click_event(e->cell);
-    if (!cell) return false;
-    const game::CellPos pointed{cell->x, cell->y, s_.game().hero().floor};
-    return event_at(pointed) && click_event(pointed);
+    if (cell) {
+        const game::CellPos pointed{cell->x, cell->y, s_.game().hero().floor};
+        if (event_at(pointed)) return click_event(pointed);
+    }
+    // Die Exe liest die Fläche an der Zelle unter dem Zeiger ohne Prüfung auf Begehbarkeit (0x617A20 bis 0x617A5F, nur
+    // Klickbit 0x80). screen_to_cell kennt nur begehbare Zellen: Flächen auf gesperrten Zellen (Luft-Element, Quest 61)
+    // erkennen wir am Bildpunkt der Zelle selbst, innerhalb ihrer Raute von 48 mal 24 Pixeln.
+    const MouseEventEntry* best = nullptr;
+    double best_d = 1.0;
+    const int floor = s_.game().hero().floor;
+    for (const auto& kv : events_) {
+        const MouseEventEntry& e = kv.second;
+        if (e.cell.floor != floor || boxed(e) || s_.terrain().walkable(e.cell.x, e.cell.y, floor)) continue;
+        double px = 0, py = 0;
+        game::cell_to_screen(s_.terrain(), v, e.cell.x, e.cell.y, floor, px, py);
+        const double d = std::fabs(sx - px) / (48.0 * v.zoom) + std::fabs(sy - py) / (24.0 * v.zoom);
+        if (d <= best_d) {
+            best_d = d;
+            best = &e;
+        }
+    }
+    return best && click_event(best->cell);
 }
 
 void Interaction::walk_to_event() {

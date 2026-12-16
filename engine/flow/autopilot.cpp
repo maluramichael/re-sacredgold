@@ -42,7 +42,7 @@ const Verb kVerbs[] = {{"step", 1, -1},    {"limit", 1, 1},   {"await", 1, 2},  
                        {"touch", 1, 1},    {"open", 2, 2},    {"walk", 2, 3},   {"gate", 3, 4},  {"hunt", 3, 3},
                        {"loot", 1, 1},     {"equip", 0, 0},   {"wait", 1, 1},   {"shot", 1, 1},  {"protect", 1, 1},
                        {"remember", 0, 0}, {"compare", 0, 0}, {"expect", 2, 4}, {"gap", 1, -1},  {"march", 1, 3},
-                       {"buy", 1, 3}};
+                       {"buy", 1, 3},      {"area", 2, 2}};
 
 std::string format(const char* f, ...) {
     char buf[512];
@@ -64,6 +64,20 @@ int cells(int ax, int ay, int bx, int by) {
 // Bildfläche, auf die er in die Welt klickt: nicht über Leiste, Bildnisspalte und Rand.
 bool safe_point(const AutopilotView& v, float x, float y) {
     return x >= 0.07f * v.width() && x <= 0.87f * v.width() && y >= 0.10f * v.height() && y <= 0.80f * v.height();
+}
+
+// Liegt an der Zelle noch eine Klickfläche eines Skripts (auf irgendeiner Ebene)?
+bool area_there(const interact::Interaction& in, int cx, int cy) {
+    for (const auto& kv : in.mouse_events())
+        if (kv.second.cell.x == cx && kv.second.cell.y == cy) return true;
+    return false;
+}
+
+// Steht im Umkreis (Zellen) kein angreifbarer Gegner mehr?
+bool clear_of_enemies(game::GameSession& s, int cx, int cy, int radius) {
+    for (const game::Creature& c : s.population().creatures())
+        if (!c.gone && cells(c.cell_x(), c.cell_y(), cx, cy) <= radius && s.combat().attackable(c.id)) return false;
+    return true;
 }
 
 bool engaged(game::GameSession& s, uint32_t id) {
@@ -874,6 +888,29 @@ Autopilot::Step Autopilot::step_open(AutopilotView& v, const RouteStep& s) {
     return Step::Busy;
 }
 
+Autopilot::Step Autopilot::step_area(AutopilotView& v, const RouteStep& s) {
+    game::GameSession* session = v.session();
+    if (!session || v.state() != State::Playing) return Step::Busy;
+    if (st_.tries > 0) return Step::Done;  // einmal angeklickt: was die Fläche auslöst, prüft ein `expect`
+    ++st_.tries;
+    const int cx = number(s, 0), cy = number(s, 1);
+    queue_.push_back(Micro());
+    Micro m;
+    m.op = Micro::Op::Aim;
+    m.aim = [&v, cx, cy](float& x, float& y) {
+        game::GameSession* now = v.session();
+        if (!now) return false;
+        double sx = 0, sy = 0;
+        const int floor = now->game().hero().floor;
+        game::cell_to_screen(now->terrain(), v.camera(), cx, cy, floor, sx, sy);
+        x = float(sx), y = float(sy);
+        return safe_point(v, x, y);
+    };
+    queue_.push_back(m);
+    cooldown_ = 60;
+    return Step::Busy;
+}
+
 Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     if (!session || !session->has_combat() || v.state() != State::Playing) return Step::Busy;
@@ -1112,13 +1149,11 @@ Autopilot::Step Autopilot::step_expect(AutopilotView& v, const RouteStep& s) {
         if (q && q->entered() && (q->state == interact::QuestState::Open) == open) return Step::Done;
     } else if (what == "kills" && s.args.size() == 2) {
         if (session->has_combat() && session->combat().stats().kills >= uint64_t(number(s, 1))) return Step::Done;
+    } else if (what == "area" &&
+               s.args.size() == 4) {  // expect area <cx> <cy> gone: die Klickfläche ist ausgelöst (66)
+        if (!area_there(*in, number(s, 1), number(s, 2))) return Step::Done;
     } else if (what == "clear" && s.args.size() == 4) {
-        bool clear = true;
-        for (const game::Creature& c : session->population().creatures())
-            if (!c.gone && cells(c.cell_x(), c.cell_y(), number(s, 1), number(s, 2)) <= number(s, 3) &&
-                session->combat().attackable(c.id))
-                clear = false;
-        if (clear) return Step::Done;
+        if (clear_of_enemies(*session, number(s, 1), number(s, 2), number(s, 3))) return Step::Done;
     } else {
         fail("unbekannte Erwartung");
         return Step::Failed;
@@ -1177,6 +1212,7 @@ Autopilot::Step Autopilot::run_step(AutopilotView& v, const RouteStep& s) {
     if (verb == "gate") return step_gate(v, s);
     if (verb == "march") return step_march(v, s);
     if (verb == "buy") return step_buy(v, s);
+    if (verb == "area") return step_area(v, s);
     if (verb == "hunt") return step_hunt(v, s);
     if (verb == "loot") return step_loot(v, s);
     if (verb == "equip") return step_equip(v);

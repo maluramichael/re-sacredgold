@@ -362,6 +362,7 @@ private:
     bool item_record(const script::Record& r, const script::CallContext& ctx);
     bool reward(int flags, int value, int step);  // Gewinn (125)
     void walk_to_event();
+    void shift_to_walkable(const game::CellPos& cell, double& ux, double& uy);
     void run_event(uint64_t key);
     void show_count_notices();
     void push_info(InfoLine l);
