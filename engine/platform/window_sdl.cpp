@@ -97,7 +97,8 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
     width_ = pw > 0 ? pw : client_width;
     height_ = ph > 0 ? ph : client_height;
     sdl_->win->set_content_size(width_, height_);
-    sdl_->win->set_presentation(false, false);  // 1:1, die Engine rendert in der Größe der Zeichenfläche
+    constexpr bool kIntegerScale = false, kBlurBorders = false;
+    sdl_->win->set_presentation(kIntegerScale, kBlurBorders);  // 1:1, die Engine rendert in der Größe der Zeichenfläche
     resized_ = false;
     sdl_->resized = false;
 }
@@ -238,30 +239,6 @@ RECT Window::client_screen_rect() const {
     int x = 0, y = 0;
     SDL_GetWindowPosition(w, &x, &y);
     return RECT{x, y, x + width_, y + height_};
-}
-
-int Window::take_wheel() {
-    const int w = wheel_;
-    wheel_ = 0;
-    return w;
-}
-
-int Window::take_plus_minus() {
-    const int n = plus_minus_;
-    plus_minus_ = 0;
-    return n;
-}
-
-bool Window::take_fullscreen_toggle() {
-    const bool r = toggle_requested_;
-    toggle_requested_ = false;
-    return r;
-}
-
-bool Window::take_resized() {
-    const bool r = resized_;
-    resized_ = false;
-    return r;
 }
 
 std::string Window::take_typed() {

@@ -229,30 +229,6 @@ void Window::disarm_capture() {
     update_clip();
 }
 
-int Window::take_wheel() {
-    const int w = wheel_;
-    wheel_ = 0;
-    return w;
-}
-
-int Window::take_plus_minus() {
-    const int n = plus_minus_;
-    plus_minus_ = 0;
-    return n;
-}
-
-bool Window::take_fullscreen_toggle() {
-    const bool r = toggle_requested_;
-    toggle_requested_ = false;
-    return r;
-}
-
-bool Window::take_resized() {
-    const bool r = resized_;
-    resized_ = false;
-    return r;
-}
-
 LRESULT CALLBACK Window::window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if (msg == WM_GETMINMAXINFO) {
         // Kommt schon vor WM_NCCREATE. Ohne Anheben begrenzt Windows Fenster auf die Bildschirmgröße,

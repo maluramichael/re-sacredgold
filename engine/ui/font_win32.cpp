@@ -42,18 +42,7 @@ GlyphFont::GlyphFont(FontFace face, int pixel_em) : face_(face), em_(pixel_em < 
     ascent_ = tm.tmAscent;
     descent_ = tm.tmDescent;
     height_ = tm.tmHeight;
-    // Versalhöhe: oberste gedeckte Zeile des "H" unter der Zeilenoberkante (die Glyphe beginnt dort).
-    const Glyph& h = glyph('H');
-    int first = 0;
-    if (h.page >= 0) {
-        const Image& img = pages_[size_t(h.page)].img;
-        for (first = 0; first < h.src.h; ++first) {
-            bool any = false;
-            for (int x = 0; x < h.src.w && !any; ++x) any = (img.at(h.src.x + x, h.src.y + first) >> 24) > 0x40;
-            if (any) break;
-        }
-    }
-    cap_height_ = ascent_ - first;
+    measure_cap_height();
 }
 
 GlyphFont::~GlyphFont() {
@@ -67,7 +56,7 @@ GlyphFont::~GlyphFont() {
 
 void GlyphFont::rasterize(uint32_t cp, Glyph* g) {
     HDC dc = static_cast<HDC>(dc_);
-    wchar_t ch = cp <= 0xFFFF ? wchar_t(cp) : wchar_t(0xFFFD);
+    const wchar_t ch = cp <= 0xFFFF ? wchar_t(cp) : wchar_t(0xFFFD);
     // Wie cFontTTF (0x64B6E1): DrawText mit DT_CALCRECT ab (1, 1) misst die Zelle, gw x gh, mindestens 2 x 2
     // (0x64B746; das Original begrenzt auf 64, die Engine rastert in Zielgröße und lässt größere zu).
     RECT rc = {1, 1, 1 + 8 * em_, 1 + 8 * em_};
@@ -108,17 +97,7 @@ void GlyphFont::rasterize(uint32_t cp, Glyph* g) {
     SelectObject(dc, old);
     DeleteObject(bmp);
     if (!any) return;
-    const Image glyph_img = original_glyph(cell4, gw, gh);
-    int page = 0, ppx = 0, ppy = 0;
-    if (!place(glyph_img.width, glyph_img.height, &page, &ppx, &ppy)) return;
-    Image& img = pages_[size_t(page)].img;
-    for (int y = 0; y < glyph_img.height; ++y)
-        for (int x = 0; x < glyph_img.width; ++x) img.at(ppx + x, ppy + y) = glyph_img.at(x, y);
-    pages_[size_t(page)].dirty = true;
-    g->page = page;
-    g->src = RectI{ppx, ppy, glyph_img.width, glyph_img.height};
-    g->off_x = 0;         // Quad beginnt am Stift
-    g->off_y = -ascent_;  // Oberkante der Zelle = Oberkante der Zeile
+    store_glyph(g, cell4, gw, gh);
 }
 
 }  // namespace sacred

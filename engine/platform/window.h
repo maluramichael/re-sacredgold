@@ -1,6 +1,7 @@
 #pragma once
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "platform/os.h"
 
@@ -77,18 +78,19 @@ public:
     // Zeichenfläche in Bildschirmkoordinaten (das Rechteck für ClipCursor).
     RECT client_screen_rect() const;
     // Mausrad seit dem letzten Abholen, in WHEEL_DELTA-Einheiten (120 je Raste; kleine Schritte gehen nicht verloren).
-    int take_wheel();
+    int take_wheel() { return std::exchange(wheel_, 0); }
     // Drücke von + und - (auch Ziffernblock) seit dem letzten Abholen, + zählt hinauf, - hinunter, ohne
     // Tastenwiederholung. Auch ein Antippen zwischen zwei Bildern zählt (Tempo des Schaufensters).
-    int take_plus_minus();
+    int take_plus_minus() { return std::exchange(plus_minus_, 0); }
     // Einmalige Meldungen seit dem letzten Abholen: Alt+Enter gedrückt, Zeichenfläche hat neue Größe.
-    bool take_fullscreen_toggle();
-    bool take_resized();
+    bool take_fullscreen_toggle() { return std::exchange(toggle_requested_, kCleared); }
+    bool take_resized() { return std::exchange(resized_, kCleared); }
     // Getippte Zeichen seit dem letzten Abholen als UTF-8 (WM_CHAR, ohne Steuerzeichen), für Eingabefelder und
     // den Chat (Paket net, docs/module-net.md).
     std::string take_typed();
 
 private:
+    static constexpr bool kCleared = false;  // Wert der Meldungen nach dem Abholen
 #ifdef _WIN32
     static LRESULT CALLBACK window_proc(HWND, UINT, WPARAM, LPARAM);
     LRESULT handle_message(UINT, WPARAM, LPARAM);

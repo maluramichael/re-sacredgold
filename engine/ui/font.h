@@ -111,6 +111,9 @@ private:
     };
     void rasterize(uint32_t cp, Glyph* g);
     bool place(int w, int h, int* page, int* x, int* y);
+    // Gemeinsam für beide Rasterer: Versalhöhe aus dem "H" messen, fertige Zelle (4 Bit Deckung) in eine Seite legen.
+    void measure_cap_height();
+    void store_glyph(Glyph* g, const std::vector<uint8_t>& cell4, int gw, int gh);
 
     FontFace face_;
     int em_ = 0;

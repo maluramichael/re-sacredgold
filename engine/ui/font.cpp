@@ -43,6 +43,35 @@ const Glyph& GlyphFont::glyph(uint32_t cp) {
     return glyphs_.emplace(cp, g).first->second;
 }
 
+void GlyphFont::measure_cap_height() {
+    // Versalhöhe: oberste gedeckte Zeile des "H" unter der Zeilenoberkante (die Glyphe beginnt dort).
+    const Glyph& h = glyph('H');
+    int first = 0;
+    if (h.page >= 0) {
+        const Image& img = pages_[size_t(h.page)].img;
+        for (first = 0; first < h.src.h; ++first) {
+            bool any = false;
+            for (int x = 0; x < h.src.w && !any; ++x) any = (img.at(h.src.x + x, h.src.y + first) >> 24) > 0x40;
+            if (any) break;
+        }
+    }
+    cap_height_ = ascent_ - first;
+}
+
+void GlyphFont::store_glyph(Glyph* g, const std::vector<uint8_t>& cell4, int gw, int gh) {
+    const Image glyph_img = original_glyph(cell4, gw, gh);
+    int page = 0, ppx = 0, ppy = 0;
+    if (!place(glyph_img.width, glyph_img.height, &page, &ppx, &ppy)) return;
+    Image& img = pages_[size_t(page)].img;
+    for (int y = 0; y < glyph_img.height; ++y)
+        for (int x = 0; x < glyph_img.width; ++x) img.at(ppx + x, ppy + y) = glyph_img.at(x, y);
+    pages_[size_t(page)].dirty = true;
+    g->page = page;
+    g->src = RectI{ppx, ppy, glyph_img.width, glyph_img.height};
+    g->off_x = 0;         // Quad beginnt am Stift
+    g->off_y = -ascent_;  // Oberkante der Zelle = Oberkante der Zeile
+}
+
 bool GlyphFont::place(int w, int h, int* page, int* x, int* y) {
     if (w + 2 > kPageSize || h + 2 > kPageSize) return false;
     for (int attempt = 0; attempt < 2; ++attempt) {
@@ -103,7 +132,7 @@ Image original_glyph(const std::vector<uint8_t>& cell4, int gw, int gh) {
             const float fx = cx - float(x0), fy = cy - float(y0);
             const float v = (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) +
                             (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
-            const uint32_t a8 = uint32_t(v * 255.0f + 0.5f);
+            const uint32_t a8 = uint32_t(std::lround(v * 255.0f));
             out.at(px, py) = (a8 > 255 ? 255u : a8) << 24 | 0x00ffffffu;
         }
     return out;

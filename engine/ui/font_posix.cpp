@@ -115,18 +115,7 @@ GlyphFont::GlyphFont(FontFace face, int pixel_em) : face_(face), em_(pixel_em < 
         descent_ = em_ - ascent_;
     }
     height_ = ascent_ + descent_;
-    // Versalhöhe: oberste gedeckte Zeile des "H" unter der Zeilenoberkante (die Glyphe beginnt dort).
-    const Glyph& h = glyph('H');
-    int first = 0;
-    if (h.page >= 0) {
-        const Image& img = pages_[size_t(h.page)].img;
-        for (first = 0; first < h.src.h; ++first) {
-            bool any = false;
-            for (int x = 0; x < h.src.w && !any; ++x) any = (img.at(h.src.x + x, h.src.y + first) >> 24) > 0x40;
-            if (any) break;
-        }
-    }
-    cap_height_ = ascent_ - first;
+    measure_cap_height();
 }
 
 GlyphFont::~GlyphFont() {
@@ -171,17 +160,7 @@ void GlyphFont::rasterize(uint32_t cp, Glyph* g) {
         any = any || cell4[i];
     }
     if (!any) return;
-    const Image glyph_img = original_glyph(cell4, gw, gh);
-    int page = 0, ppx = 0, ppy = 0;
-    if (!place(glyph_img.width, glyph_img.height, &page, &ppx, &ppy)) return;
-    Image& img = pages_[size_t(page)].img;
-    for (int y = 0; y < glyph_img.height; ++y)
-        for (int x = 0; x < glyph_img.width; ++x) img.at(ppx + x, ppy + y) = glyph_img.at(x, y);
-    pages_[size_t(page)].dirty = true;
-    g->page = page;
-    g->src = RectI{ppx, ppy, glyph_img.width, glyph_img.height};
-    g->off_x = 0;         // Quad beginnt am Stift
-    g->off_y = -ascent_;  // Oberkante der Zelle = Oberkante der Zeile
+    store_glyph(g, cell4, gw, gh);
 }
 
 }  // namespace sacred
