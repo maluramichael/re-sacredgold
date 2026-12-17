@@ -227,6 +227,13 @@ SACRED_TEST_DATA(script_items) {
               "Klick auf die gesperrte Zelle löst die Fläche aus");
         w.run(6);
         check(w.var("09gruppe") == before + 1, "ihre Funktion läuft");
+
+        // Ein Klick prüft nur Flächen unter dem Zeiger: eine ferne darf keinen Sektor nachladen, sonst verschiebt
+        // jeder Klick die geladenen Sektoren und damit den Spielverlauf.
+        w.exec(Rec(94).pos(857, 1755, h.floor).str(0x1E, "TEST").str(0x41, "tot1"));
+        const uint64_t loads = t.store().sync_loads();
+        w.in->click_event_at(v, sx, sy, nullptr);
+        check(t.store().sync_loads() == loads, "der Klick lädt keinen fernen Sektor");
     }
 
     // SetCV senkt den Grundwert einer lebenden Kreatur, ihr Leben behält den Anteil.

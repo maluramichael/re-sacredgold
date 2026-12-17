@@ -134,8 +134,15 @@ bool Interaction::click_event_at(const game::View& v, double sx, double sy, cons
     const MouseEventEntry* best = nullptr;
     double best_d = 1.0;
     const int floor = s_.game().hero().floor;
+    // Nur Zellen, die screen_to_cell für diesen Bildpunkt ohnehin liest: das Terrain lädt fehlende Sektoren nach, eine
+    // Prüfung ferner Flächen änderte die geladenen Sektoren und damit den Spielverlauf.
+    double ux = 0, uy = 0;
+    game::px_to_units(v.world_x(sx), v.world_y(sy), ux, uy);
+    const int c0x = game::unit_to_cell(ux), c0y = game::unit_to_cell(uy);
     for (const auto& kv : events_) {
         const MouseEventEntry& e = kv.second;
+        const int dx = e.cell.x - c0x, dy = e.cell.y - c0y;
+        if (std::abs(dx - dy) > 2 || dx < -12 || dx > 15) continue;
         if (e.cell.floor != floor || boxed(e) || s_.terrain().walkable(e.cell.x, e.cell.y, floor)) continue;
         double px = 0, py = 0;
         game::cell_to_screen(s_.terrain(), v, e.cell.x, e.cell.y, floor, px, py);
