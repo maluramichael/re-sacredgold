@@ -72,7 +72,7 @@ Image make_glow(int size) {
             const float dx = (float(x) + 0.5f) / float(size) * 2 - 1, dy = (float(y) + 0.5f) / float(size) * 2 - 1;
             const float d = std::sqrt(dx * dx + dy * dy);
             const float a = d >= 1 ? 0 : (1 - d) * (1 - d);
-            img.at(x, y) = (uint32_t(a * 255.0f + 0.5f) << 24) | 0xffffffu;
+            img.at(x, y) = (uint32_t(std::lround(a * 255.0f)) << 24) | 0xffffffu;
         }
     return img;
 }
@@ -242,7 +242,8 @@ void draw_ui(Renderer& r, const Scene& sc, float t, const std::string& status) {
     // Laufstreifen oben links, auf sein Feld beschnitten (set_clip).
     const RectF strip = ui.place(RectF{16, 16, 360, 64}, Anchor::TopLeft);
     r.fill_rect(strip, 0xc0101820u);
-    RectI clip{int(strip.x + 0.5f), int(strip.y + 0.5f), int(strip.w + 0.5f), int(strip.h + 0.5f)};
+    RectI clip{int(std::lround(strip.x)), int(std::lround(strip.y)), int(std::lround(strip.w)),
+               int(std::lround(strip.h))};
     r.set_clip(&clip);
     const float step = 70 * ui.scale;
     const float off = std::fmod(t * 60 * ui.scale, step * float(sc.sprites.size() > 0 ? sc.sprites.size() : 1));
@@ -366,7 +367,7 @@ int preview_gfx(const Options& opt, const Vfs& vfs) {
         }
         ++frames;
         if (now - fps_since >= 1.0) {
-            fps = int(double(frames) / (now - fps_since) + 0.5);
+            fps = int(std::lround(double(frames) / (now - fps_since)));
             log_line("gfx: %d Bilder/s, %s %s %dx%d, VSync %s", fps, r->name(), window_mode_name(r->display().mode),
                      r->width(), r->height(), r->display().vsync ? "an" : "aus");
             frames = 0;

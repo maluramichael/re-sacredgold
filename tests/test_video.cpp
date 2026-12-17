@@ -76,6 +76,7 @@ SACRED_TEST_DATA(video_table) {
     check(movie_names(MovieCue::UnderworldExtro) == std::vector<std::string>{"EXTROUW.WMV"}, "video: 11 = EXTROUW.WMV");
     check(movie_names(MovieCue::UnderworldIntro) == std::vector<std::string>{"INTROUW.WMV"}, "video: 12 = INTROUW.WMV");
     check(movie_names(MovieCue::Startup).size() == 4, "video: 13 = ASCARON, Take2, PUBLISHER, OEM");
+    // NOLINTNEXTLINE(clang-analyzer-optin.core.EnumCastOutOfRange): absichtlich eine unbekannte Nummer
     check(movie_names(static_cast<MovieCue>(14)).empty(), "video: 14 unbekannt");
 
     auto find = [&](const std::string& rel) {

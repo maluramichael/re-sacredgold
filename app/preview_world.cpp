@@ -29,8 +29,8 @@ int preview_world(const Options& opt, const Vfs& vfs) {
     double cx = 3237, cy = 2520;
     int a = 0, b = 0;
     if (parse_pair(arg_value("-sector"), a, b)) {
-        cx = a * kSectorCells + kSectorCells / 2;
-        cy = b * kSectorCells + kSectorCells / 2;
+        cx = a * kSectorCells + kSectorCells * 0.5;
+        cy = b * kSectorCells + kSectorCells * 0.5;
     }
     if (parse_pair(arg_value("-cell"), a, b)) {
         cx = a;

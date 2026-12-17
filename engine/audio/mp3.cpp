@@ -84,7 +84,7 @@ std::shared_ptr<SoundClip> decode_mp3(ByteView data) {
     }
     dec.decode(body.data + pos, body.size - pos, true, clip->samples);
     // Ungerade Zahl von Werten bei stereo kann nicht vorkommen, sicherheitshalber auf ganze Zeitpunkte kürzen.
-    clip->samples.resize(clip->samples.size() - clip->samples.size() % h.channels);
+    if (h.channels > 1) clip->samples.resize(clip->samples.size() - clip->samples.size() % h.channels);
     return clip;
 }
 

@@ -333,7 +333,7 @@ SACRED_TEST_DATA(audio_mp3_acm) {
                 else
                     std::printf("     Ton %u: still (Spitze %d)\n", id, peak_of(clip->samples));
             }
-            if (std::abs(diff) <= int64_t(2 * Mp3Header::kSamplesPerFrame)) ++ok;
+            if (std::abs(diff) <= int64_t(2) * Mp3Header::kSamplesPerFrame) ++ok;
         } catch (const std::exception& e) {
             if (failed < 5) std::printf("     Ton %u: %s\n", id, e.what());
             ++failed;
@@ -421,7 +421,7 @@ SACRED_TEST_DATA(audio_music_files) {
         uint64_t total_frames = 0;
         for (size_t n; (n = s.read(buf.data(), 4096)) > 0;) total_frames += n;
         const int64_t diff = int64_t(total_frames) - int64_t(frames) * Mp3Header::kSamplesPerFrame;
-        check(std::abs(diff) <= int64_t(2 * Mp3Header::kSamplesPerFrame),
+        check(std::abs(diff) <= int64_t(2) * Mp3Header::kSamplesPerFrame,
               fmt("JINGLE_DANGER01 ganz gestreamt: %llu Zeitpunkte für %u Rahmen", (unsigned long long)total_frames,
                   frames));
     }

@@ -56,6 +56,7 @@ SACRED_TEST(core_inflate_vectors) {
           "feste Huffman-Blöcke (Stufe 1)");
 
     std::vector<uint8_t> stored_expect;
+    stored_expect.reserve(100);
     for (int i = 0; i < 100; ++i) stored_expect.push_back(uint8_t(i));
     v = from_hex(kStored);
     check(zlib_decompress(ByteView(v.data(), v.size())) == stored_expect, "gespeicherter Block (Stufe 0)");
