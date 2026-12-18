@@ -16,6 +16,9 @@ fi
 # haben:  git config core.hooksPath "<hauptbaum>/.githooks"
 # Vorlage: re-playbook/templates/.githooks/pre-push (HANDBUCH.md Abschnitte 16 und 21, ohne ihr Ende: Autopilot unten).
 cd "$(git rev-parse --show-toplevel)" || exit 1
+# In a linked worktree git hands the hook GIT_DIR. Everything started below would inherit it, so a git call in
+# another folder (CMake FetchContent in tools/check.ps1) would check out its tag in this repo instead.
+unset $(git rev-parse --local-env-vars)
 # Fortschritt (Handbuch 16): Gibt es einen vollen Testlauf mit Spieldaten (.local/bin/test-results.json ohne übersprungene
 # Fälle), übernimmt tools/progress.py --record ihn nach progress/results.json und progress/verlauf.csv; danach werden
 # Chart, docs/progress.md und der README-Block neu geschrieben. Hat sich etwas geändert, hält der Hook den Push an.
