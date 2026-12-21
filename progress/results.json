@@ -286,6 +286,7 @@
   "model_grn_all",
   "model_heroes",
   "model_mdl_headers",
+  "model_raster_rows_threads",
   "model_vertex_light",
   "mods_archive_entries",
   "mods_example",
