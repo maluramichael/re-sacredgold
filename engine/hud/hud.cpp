@@ -962,7 +962,10 @@ bool Hud::target(const std::string& name, const UiScale& us, int hero_class, int
         panel_center(us, Panel::Equipment, r, sx, sy);
         return true;
     }
-    return page_target(name, us, hero_class, sx, sy);
+    const RectF page = page_target(name, hero_class);
+    if (page.w <= 0) return false;
+    panel_center(us, Panel::Backpack, page, sx, sy);
+    return true;
 }
 
 }  // namespace sacred::hud

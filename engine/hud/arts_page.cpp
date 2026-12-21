@@ -9,8 +9,9 @@ struct ClassSpots {
     std::vector<ArtSpot> spots;
 };
 
-const std::vector<ClassSpots>& classes() {
-    static const std::vector<ClassSpots> all = {
+// Die Tabelle ist in zwei Teile geteilt, damit keine Funktion zu lang wird.
+std::vector<ClassSpots> classes_low() {
+    return {
         {1,
          1487,
          {{21, 44, 20},
@@ -65,6 +66,11 @@ const std::vector<ClassSpots>& classes() {
           {1049, 508, 96},
           {1047, 480, 176},
           {1050, 548, 176}}},
+    };
+}
+
+std::vector<ClassSpots> classes_high() {
+    return {
         {5,
          1499,
          {{1006, 16, 44},
@@ -101,6 +107,11 @@ const std::vector<ClassSpots>& classes() {
           {1035, 388, 136},
           {1036, 538, 136},
           {1037, 464, 176}}},
+    };
+}
+
+std::vector<ClassSpots> classes_top() {
+    return {
         {8,
          1508,
          {{1089, 30, 20},
@@ -133,6 +144,15 @@ const std::vector<ClassSpots>& classes() {
           {1099, 352, 162},
           {1094, 424, 146}}},
     };
+}
+
+const std::vector<ClassSpots>& classes() {
+    static const std::vector<ClassSpots> all = [] {
+        std::vector<ClassSpots> v = classes_low();
+        for (const std::vector<ClassSpots>& part : {classes_high(), classes_top()})
+            v.insert(v.end(), part.begin(), part.end());
+        return v;
+    }();
     return all;
 }
 

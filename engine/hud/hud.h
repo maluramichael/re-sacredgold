@@ -140,7 +140,9 @@ private:
     void drink(game::HeroCharacter& hero, int kind, HudFrame& out);
     // Reiter, Sortierknopf und Kunstseite (hud_pages.cpp). true: der Druck ist verbraucht.
     bool frame_pages(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
-    RectF tab_rect(Ui& ui, const game::HeroCharacter& hero, int t);
+    bool frame_sort(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
+    bool frame_arts_page(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
+    static RectF tab_rect(Ui& ui, const game::HeroCharacter& hero, int t);
     void draw_tabs(Ui& ui, game::HeroCharacter& hero);
     void draw_arts_page(Ui& ui, game::HeroCharacter& hero);
     void draw_sort_button(Ui& ui);

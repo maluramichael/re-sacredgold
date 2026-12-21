@@ -35,7 +35,7 @@ bool art_refused(int hero_class, uint16_t id, bool night);
 const ArtSpot* art_spot_at(const std::vector<ArtSpot>& spots, float x, float y);
 
 // Ziele des Testskripts für Reiter und Seite: tab:N (Lage wie zuletzt gerechnet), sort, spot:ID (Mitte des Platzes der
-// Kunst in Tag- oder Nachtanordnung). false, wenn es das Ziel nicht gibt.
-bool page_target(const std::string& name, const UiScale& us, int hero_class, float& sx, float& sy);
+// Kunst in Tag- oder Nachtanordnung). Rechteck im Rucksackfenster, Breite 0, wenn es das Ziel nicht gibt.
+RectF page_target(const std::string& name, int hero_class);
 
 }  // namespace sacred::hud
