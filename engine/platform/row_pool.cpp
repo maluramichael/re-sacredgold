@@ -24,19 +24,19 @@ RowPool::RowPool(int slots) {
     for (int k = 1; k < step; ++k) {
         workers_.push_back(std::make_unique<Worker>());
         Worker* w = workers_.back().get();
-        w->thread = std::make_unique<Thread>(
-            [this, w, k, step] {
-                while (!stop_) {
-                    if (!w->go.wait(500)) continue;
-                    if (stop_) break;
-                    try {
-                        (*job_)(k, step);
-                    } catch (...) {  // NOLINT(bugprone-empty-catch): ein Fehler im Job darf den Faden nicht beenden
-                    }
-                    w->done.set();
-                }
-            },
-            false);
+        w->thread = std::make_unique<Thread>([this, w, k, step] { work(*w, k, step); }, false);
+    }
+}
+
+void RowPool::work(Worker& w, int start, int step) {
+    while (!stop_) {
+        if (!w.go.wait(500)) continue;
+        if (stop_) break;
+        try {
+            (*job_)(start, step);
+        } catch (...) {  // NOLINT(bugprone-empty-catch): ein Fehler im Job darf den Faden nicht beenden
+        }
+        w.done.set();
     }
 }
 

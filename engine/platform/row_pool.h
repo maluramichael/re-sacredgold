@@ -32,6 +32,7 @@ private:
         Event go, done;
         std::unique_ptr<Thread> thread;
     };
+    void work(Worker& w, int start, int step);
     std::vector<std::unique_ptr<Worker>> workers_;
     const std::function<void(int, int)>* job_ = nullptr;
     std::atomic<bool> stop_{false};
