@@ -59,9 +59,10 @@ struct DrawOptions {
     Vec3 ambient{0.56f, 0.56f, 0.56f};
     DirLight lights[2] = {{{-1, 3, 1}, {1, 1, 1}}, {}};
     bool lighting = true;
-    bool draw_color_passes = false;  // Durchgänge mit reinem Farbmaterial (Hilfsgeometrie) mitzeichnen
-    bool skeleton = false;           // Knochen als Linien
-    uint8_t alpha_ref = 0x40;        // Alphatest wie die Sprites des Spiels (OpenSacred docs/re/drawing.md)
+    bool draw_color_passes = false;   // Durchgänge mit reinem Farbmaterial (Hilfsgeometrie) mitzeichnen
+    bool skeleton = false;            // Knochen als Linien
+    int row_start = 0, row_step = 1;  // nur Zeilen y % row_step == row_start (Fäden, model/raster.h)
+    uint8_t alpha_ref = 0x40;         // Alphatest wie die Sprites des Spiels (OpenSacred docs/re/drawing.md)
 };
 
 // Licht einer Ecke mit der Normale n (Kameraraum, Länge 1), Kanäle 0..1.

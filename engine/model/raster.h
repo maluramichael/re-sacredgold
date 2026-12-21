@@ -16,6 +16,8 @@ public:
     RenderTarget(int w, int h) { resize(w, h); }
     void resize(int w, int h);
     void clear(uint32_t color);
+    // Nur die Zeilen y mit y % step == start (jeder Faden löscht seine, model/raster.h ModelRasterState::row_start).
+    void clear_rows(uint32_t color, int start, int step);
     // Hintergrund mit senkrechtem Verlauf, Tiefe gelöscht.
     void clear_gradient(uint32_t top, uint32_t bottom);
 
@@ -40,7 +42,16 @@ struct ModelRasterState {
     bool alpha_test = true;   // false: jeder Texel wird gemischt und schreibt die Tiefe, auch Alpha 0
     bool depth_write = true;  // false: nur Tiefentest (Unterlagen, model/item_effect.h)
     bool cull_back = false;   // Rückseiten weglassen (auf dem Schirm im Uhrzeigersinn)
+    // Nur Zeilen y mit y % row_step == row_start (Aufteilung auf Fäden, jede Zeile sieht die Dreiecke in gleicher
+    // Reihenfolge).
+    int row_start = 0, row_step = 1;
 };
+
+// Kanalwert 0..255 auf ganze Zahl runden. Über int (float nach uint32_t ist auf x86 ein Aufruf), ohne lround (ebenso).
+inline uint32_t round_u8(float v) {
+    // NOLINTNEXTLINE(bugprone-incorrect-roundings): v in 0..255, lround wäre je Pixel ein Aufruf
+    return uint32_t(int(v + 0.5f));
+}
 
 // Bilinear mit Wiederholung, u und v in Bildbreiten.
 uint32_t sample_wrapped(const Image& img, float u, float v);

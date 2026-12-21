@@ -10,6 +10,7 @@
 
 #include "gfx/types.h"
 #include "model/raster.h"
+#include "platform/row_pool.h"
 #include "ui/hero_figures.h"
 #include "ui/ui.h"
 
@@ -103,6 +104,7 @@ private:
     std::unique_ptr<HeroFigures> figures_[2];
     std::unique_ptr<HeroFigures> saved_;
     RenderTarget rt_;
+    std::unique_ptr<RowPool> pool_;
     TextureId figures_tex_ = 0;
     int rt_w_ = 0, rt_h_ = 0;
 };

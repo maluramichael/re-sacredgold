@@ -204,11 +204,44 @@ void skin_meshes(const GrnFile& model, const std::vector<Mat34>& inverse_bind, c
     }
 }
 
-Vec3 vertex_light(const DrawOptions& opt, Vec3 n) {
+namespace {
+
+// Licht je Ecke mit schon normierten Lichtrichtungen (draw() normiert sie einmal, nicht je Ecke).
+Vec3 shade(const DrawOptions& opt, const Vec3 (&dir)[2], Vec3 n) {
     Vec3 c = opt.ambient;
-    for (const DirLight& l : opt.lights) c = c + l.color * (std::max)(0.0f, dot(n, normalize(l.to_light)));
+    for (int i = 0; i < 2; ++i) c = c + opt.lights[i].color * (std::max)(0.0f, dot(n, dir[i]));
     return {(std::min)(1.0f, c.x), (std::min)(1.0f, c.y), (std::min)(1.0f, c.z)};
 }
+
+}  // namespace
+
+Vec3 vertex_light(const DrawOptions& opt, Vec3 n) {
+    const Vec3 dir[2] = {normalize(opt.lights[0].to_light), normalize(opt.lights[1].to_light)};
+    return shade(opt, dir, n);
+}
+
+namespace {
+
+// true, wenn das Dreieck sicher keine Zeile dieses Fadens (row_start, row_step) trifft: spart Licht und Aufstellung.
+// Nur bei kleinen Dreiecken ganz vor der Nahebene; Rand von einer Zeile gegen Rundung.
+bool rows_missed(const ModelRasterState& rs, int height, const ModelVertex (&v)[3]) {
+    if (rs.row_step <= 1) return false;
+    float lo = 1e30f, hi = -1e30f;
+    for (const ModelVertex& p : v) {
+        const float w = -p.view.z;
+        if (w < rs.near_z) return false;
+        const float y = (0.5f - rs.focal_y * p.view.y / w * 0.5f) * float(height);
+        lo = (std::min)(lo, y);
+        hi = (std::max)(hi, y);
+    }
+    if (!(hi - lo < float(rs.row_step - 3)) || !(lo > -1e6f) || !(hi < 1e6f)) return false;
+    const int a = int(std::floor(lo)) - 1, b = int(std::ceil(hi)) + 1;
+    for (int y = a; y <= b; ++y)
+        if (((y % rs.row_step) + rs.row_step) % rs.row_step == rs.row_start) return false;
+    return true;
+}
+
+}  // namespace
 
 DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup& textures,
                               const DrawOptions& opt) const {
@@ -220,9 +253,42 @@ DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup
     rs.focal_x = rs.focal_y / aspect;
     rs.near_z = cam.near_z;
     rs.alpha_ref = opt.alpha_ref;
+    rs.row_start = opt.row_start;
+    rs.row_step = opt.row_step;
+    const Vec3 light_dir[2] = {normalize(opt.lights[0].to_light), normalize(opt.lights[1].to_light)};
+
+    // Licht je (Position, Normale), nur einmal je Netz gerechnet statt je Dreieck (eine Ecke gehört zu etwa sechs).
+    struct LitVertex {
+        uint32_t normal = UINT32_MAX;
+        Vec3 light;
+    };
+    std::vector<std::vector<LitVertex>> lit_cache(model_.meshes.size());
+    const GrnMesh* cur_mesh = nullptr;
+    const SkinnedMesh* cur_skin = nullptr;
+    std::vector<LitVertex>* cur_lit = nullptr;
+    auto vertex_lit = [&](const GrnTriangle& tri, int c, const Vec3(&wp)[3]) {
+        const uint32_t pos = tri.position[c];
+        LitVertex& lv = (*cur_lit)[pos];
+        if (lv.normal == tri.normal[c]) return lv.light;
+        Vec3 n = tri.normal[c] < cur_mesh->normals.size()
+                     ? normalize(cur_skin->matrices[pos].transform_vector(cur_mesh->normals[tri.normal[c]]))
+                     : Vec3{};
+        const bool fallback = length(n) < 0.5f;
+        if (fallback) n = normalize(cross(wp[1] - wp[0], wp[2] - wp[0]));  // Länge 0 (868 im Spiel): Dreiecksnormale
+        const Vec3 light = shade(opt, light_dir, normalize(view.transform_vector(n)));
+        if (!fallback) {  // die Dreiecksnormale gilt nur für dieses Dreieck
+            lv.normal = tri.normal[c];
+            lv.light = light;
+        }
+        return light;
+    };
 
     for (const GrnPass& pass : model_.passes) {
         const GrnMesh& mesh = model_.meshes[pass.mesh];
+        cur_mesh = &mesh;
+        cur_skin = &skinned_[pass.mesh];
+        cur_lit = &lit_cache[pass.mesh];
+        if (cur_lit->empty()) cur_lit->resize(mesh.positions.size());
         const SkinnedMesh& sm = skinned_[pass.mesh];
         const GrnMaterial* mat = pass.material >= 0 ? &model_.materials[size_t(pass.material)] : nullptr;
         const bool textured = mat && mat->texture >= 0;
@@ -235,7 +301,7 @@ DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup
             if (!rs.texture) rs.texture = texture_image_;  // Items.pak +0x08 als Rückfall (wie scene_model)
             if (!rs.texture) ++st.missing_textures;
         } else if (mat && mat->has_color) {
-            auto ch = [](float v) { return uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
+            auto ch = [](float v) { return round_u8(std::clamp(v, 0.0f, 1.0f) * 255.0f); };
             rs.flat_color = 0xff000000u | ch(mat->color[0]) << 16 | ch(mat->color[1]) << 8 | ch(mat->color[2]);
         }
         ++st.passes;
@@ -254,22 +320,14 @@ DrawStats ModelInstance::draw(RenderTarget& rt, const Camera& cam, TextureLookup
                 ModelVertex v[3];
                 Vec3 wp[3];
                 for (int c = 0; c < 3; ++c) wp[c] = sm.positions[tri.position[c]];
-                const Vec3 face = normalize(cross(wp[1] - wp[0], wp[2] - wp[0]));
+                for (int c = 0; c < 3; ++c) v[c].view = view.transform_point(wp[c]);
+                if (rows_missed(rs, rt.color.height, v)) continue;
                 for (int c = 0; c < 3; ++c) {
-                    v[c].view = view.transform_point(wp[c]);
                     if (uvs && pt.uv_index[c] < uvs->size()) {
                         v[c].u = (*uvs)[pt.uv_index[c]].x;
                         v[c].v = (*uvs)[pt.uv_index[c]].y;
                     }
-                    if (opt.lighting && layer == 1) {
-                        Vec3 n =
-                            tri.normal[c] < mesh.normals.size()
-                                ? normalize(sm.matrices[tri.position[c]].transform_vector(mesh.normals[tri.normal[c]]))
-                                : Vec3{};
-                        if (length(n) < 0.5f) n = face;  // Normale der Länge 0 (868 im Spiel): Dreiecksnormale
-                        const Vec3 nv = normalize(view.transform_vector(n));
-                        v[c].light = vertex_light(opt, nv);
-                    }
+                    if (opt.lighting && layer == 1) v[c].light = vertex_lit(tri, c, wp);
                 }
                 const uint32_t pixels = draw_triangle(rt, rs, v[0], v[1], v[2]);
                 if (layer == 1) {

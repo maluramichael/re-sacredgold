@@ -46,6 +46,8 @@ std::array<uint32_t, 8> table_items(uint32_t cls) {
             return {1865, 1862, 0, 0, 0, 0, 0, 0};  // Dunkelelfe
         case 6:
             return {1726, 0, 0, 0, 4028, 0, 0, 0};  // Vampirin
+        default:
+            break;
     }
     return {};
 }
@@ -126,6 +128,8 @@ uint32_t class_description_number(uint32_t c) {
             return 1066;  // Dämonin
         case 8:
             return 1067;  // Zwerg
+        default:
+            break;
     }
     return 0;
 }
@@ -148,6 +152,8 @@ const char* class_default_name_key(uint32_t c) {
             return "UI_DEFAULT_ZWERG";
         case 9:
             return "UI_DEFAULT_DAEMONIN";
+        default:
+            break;
     }
     return "";
 }
@@ -170,6 +176,8 @@ uint32_t class_intro_sound(uint32_t c) {
             return 21219;
         case 8:
             return 21545;
+        default:
+            break;
     }
     return 0;
 }
@@ -301,7 +309,7 @@ static DrawOptions figure_light(bool lit) {
     return opt;
 }
 
-void HeroFigures::render(RenderTarget& rt, const std::vector<bool>& lit_flag) {
+void HeroFigures::render(RenderTarget& rt, const std::vector<bool>& lit_flag, int row_start, int row_step) {
     // Die Welt des Originals ist linkshändig (X rechts, Y zur Kamera, Z oben). Der Rasterer der Modelle ist
     // rechtshändig: X wird gespiegelt (X' = -X), dann blickt die Blickrechnung von Camera nach rechts zu -X'.
     // Statt das Modell zu drehen, wird die Kamera in den Modellraum gelegt (gleiches Bild).
@@ -321,11 +329,14 @@ void HeroFigures::render(RenderTarget& rt, const std::vector<bool>& lit_flag) {
         cam.up = Vec3{0, 0, 1};
         cam.fov_y = FigureCamera::kAngleDeg * 0.75f * kDeg;
         cam.near_z = FigureCamera::kNear;
-        const DrawOptions opt = figure_light(k < lit_flag.size() && lit_flag[k]);
+        DrawOptions opt = figure_light(k < lit_flag.size() && lit_flag[k]);
+        opt.row_start = row_start;
+        opt.row_step = row_step;
         inst->draw(rt, cam, textures_, opt);
         if (k < pieces_.size())
             for (const Piece& pc : pieces_[k]) pc.model->draw(rt, cam, textures_, opt);
     }
+    if (row_step == 1) warm_ = true;
 }
 
 }  // namespace sacred

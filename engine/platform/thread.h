@@ -16,6 +16,8 @@ public:
     ~Event();
     Event(const Event&) = delete;
     Event& operator=(const Event&) = delete;
+    Event(Event&&) = delete;
+    Event& operator=(Event&&) = delete;
     void set();
     // true, wenn das Ereignis gesetzt wurde, false bei Zeitablauf.
     bool wait(uint32_t timeout_ms);
@@ -33,6 +35,8 @@ public:
     ~Thread();
     Thread(const Thread&) = delete;
     Thread& operator=(const Thread&) = delete;
+    Thread(Thread&&) = delete;
+    Thread& operator=(Thread&&) = delete;
     void join();
 
 private:

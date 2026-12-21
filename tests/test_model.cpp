@@ -17,7 +17,9 @@
 #include "model/equipment.h"
 #include "model/grn.h"
 #include "model/mdl.h"
+#include "model/raster.h"
 #include "model/render.h"
+#include "platform/row_pool.h"
 
 using namespace sacred;
 using sacred::test::check;
@@ -414,4 +416,39 @@ SACRED_TEST(model_vertex_light) {
     check(std::fabs(front.x - 0.6f) < 1e-5f && std::fabs(front.y - 0.7f) < 1e-5f && front.z == 1.0f,
           "Licht je Kanal: Umgebung plus Richtungslicht, bei 1 gekappt");
     check(away.x == 0.1f && away.z == 0.3f, "abgewandte Normale behält nur die Umgebung");
+}
+
+// Zeilenweise Aufteilung auf Fäden (platform/row_pool.h): dasselbe Bild wie in einem Zug, auch mit Alphamischung.
+SACRED_TEST(model_raster_rows_threads) {
+    Image tex(4, 4);
+    for (int i = 0; i < 16; ++i)
+        tex.pixels[size_t(i)] = 0x80000000u | uint32_t(i * 16) << 16 | uint32_t(255 - i * 16) << 8 | 0x40u;
+    auto draw_all = [&](RenderTarget& rt, int start, int step) {
+        ModelRasterState st;
+        st.texture = &tex;
+        st.alpha_test = false;
+        st.row_start = start;
+        st.row_step = step;
+        for (int t = 0; t < 12; ++t) {
+            ModelVertex a, b, c;
+            const float o = float(t) * 0.05f;
+            a.view = Vec3{-0.8f + o, -0.7f, -2.0f - o};
+            b.view = Vec3{0.7f, -0.5f + o, -2.5f};
+            c.view = Vec3{0.1f - o, 0.8f, -1.5f - o};
+            b.u = 1.0f;
+            c.v = 1.0f;
+            b.light = Vec3{0.5f, 0.9f, 0.7f};
+            draw_triangle(rt, st, a, b, c);
+        }
+    };
+    RenderTarget whole(97, 83), split(97, 83);
+    whole.clear(0xff102030u);
+    split.clear(0xff102030u);
+    draw_all(whole, 0, 1);
+    RowPool pool(3);
+    pool.run([&](int start, int step) { draw_all(split, start, step); });
+    size_t covered = 0;
+    for (const uint32_t p : whole.color.pixels) covered += p != 0xff102030u;
+    check(pool.slots() == 3 && covered > 500 && whole.color.pixels == split.color.pixels && whole.depth == split.depth,
+          "Zeilen auf drei Fäden geteilt ergeben dasselbe Bild und dieselbe Tiefe wie in einem Zug");
 }

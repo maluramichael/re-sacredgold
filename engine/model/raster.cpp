@@ -15,13 +15,22 @@ void RenderTarget::clear(uint32_t c) {
     std::fill(depth.begin(), depth.end(), 0.0f);
 }
 
+void RenderTarget::clear_rows(uint32_t c, int start, int step) {
+    const size_t w = size_t(color.width);
+    for (int y = start; y < color.height; y += (std::max)(1, step)) {
+        std::fill(color.pixels.begin() + ptrdiff_t(size_t(y) * w), color.pixels.begin() + ptrdiff_t(size_t(y + 1) * w),
+                  c);
+        std::fill(depth.begin() + ptrdiff_t(size_t(y) * w), depth.begin() + ptrdiff_t(size_t(y + 1) * w), 0.0f);
+    }
+}
+
 void RenderTarget::clear_gradient(uint32_t top, uint32_t bottom) {
     for (int y = 0; y < color.height; ++y) {
         const float f = color.height > 1 ? float(y) / float(color.height - 1) : 0.0f;
         uint32_t c = 0xff000000u;
         for (int sh = 0; sh < 24; sh += 8) {
             const float a = float((top >> sh) & 255), b = float((bottom >> sh) & 255);
-            c |= uint32_t(a + (b - a) * f + 0.5f) << sh;
+            c |= round_u8(a + (b - a) * f) << sh;
         }
         std::fill(color.pixels.begin() + ptrdiff_t(y) * color.width,
                   color.pixels.begin() + ptrdiff_t(y + 1) * color.width, c);
@@ -37,6 +46,8 @@ struct ScreenVertex {
 };
 
 inline uint32_t texel(const Image& img, int x, int y) {
+    if (unsigned(x) < unsigned(img.width) && unsigned(y) < unsigned(img.height))
+        return img.pixels[size_t(y) * size_t(img.width) + size_t(x)];  // Normalfall ohne Modulo
     x %= img.width;
     y %= img.height;
     if (x < 0) x += img.width;
@@ -44,19 +55,34 @@ inline uint32_t texel(const Image& img, int x, int y) {
     return img.pixels[size_t(y) * size_t(img.width) + size_t(x)];
 }
 
+// Abrunden ohne Aufruf von floor() (ohne SSE4.1 geht der in die Laufzeit und ist je Pixel mehrmals zu teuer).
+inline int floor_i(float f) {
+    const int i = int(f);
+    return float(i) > f ? i - 1 : i;
+}
+
+inline int ceil_i(float f) {
+    const int i = int(f);
+    return float(i) < f ? i + 1 : i;
+}
+
+// Bildschirmkoordinaten weit außerhalb (Ecken kurz vor der Nahebene) sind für den Zeilenbereich gleich weit weg.
+inline float clamp_px(float f) {
+    return f < -1e7f ? -1e7f : (f > 1e7f ? 1e7f : f);
+}
+
 uint32_t sample(const Image& img, float u, float v, bool bilinear) {
-    if (!bilinear) return texel(img, int(std::floor(u * float(img.width))), int(std::floor(v * float(img.height))));
+    if (!bilinear) return texel(img, floor_i(u * float(img.width)), floor_i(v * float(img.height)));
     const float fx = u * float(img.width) - 0.5f, fy = v * float(img.height) - 0.5f;
-    const float x0f = std::floor(fx), y0f = std::floor(fy);
-    const int x0 = int(x0f), y0 = int(y0f);
-    const float ax = fx - x0f, ay = fy - y0f;
+    const int x0 = floor_i(fx), y0 = floor_i(fy);
+    const float ax = fx - float(x0), ay = fy - float(y0);
     const uint32_t c00 = texel(img, x0, y0), c10 = texel(img, x0 + 1, y0);
     const uint32_t c01 = texel(img, x0, y0 + 1), c11 = texel(img, x0 + 1, y0 + 1);
     uint32_t out = 0;
     for (int sh = 0; sh < 32; sh += 8) {
         const float top = float((c00 >> sh) & 255) * (1 - ax) + float((c10 >> sh) & 255) * ax;
         const float bot = float((c01 >> sh) & 255) * (1 - ax) + float((c11 >> sh) & 255) * ax;
-        out |= uint32_t(top * (1 - ay) + bot * ay + 0.5f) << sh;
+        out |= round_u8(top * (1 - ay) + bot * ay) << sh;
     }
     return out;
 }
@@ -97,14 +123,33 @@ uint32_t fill(RenderTarget& rt, const ModelRasterState& st, const ScreenVertex& 
     if (std::fabs(area) < 1e-8f || (st.cull_back && area > 0)) return 0;
     const float inv_area = 1.0f / area;
     const int W = rt.color.width, H = rt.color.height;
-    const int x0 = (std::max)(0, int(std::floor((std::min)({a.x, b.x, c.x}))));
-    const int x1 = (std::min)(W - 1, int(std::ceil((std::max)({a.x, b.x, c.x}))));
-    const int y0 = (std::max)(0, int(std::floor((std::min)({a.y, b.y, c.y}))));
-    const int y1 = (std::min)(H - 1, int(std::ceil((std::max)({a.y, b.y, c.y}))));
+    const int x0 = (std::max)(0, floor_i(clamp_px((std::min)((std::min)(a.x, b.x), c.x))));
+    const int x1 = (std::min)(W - 1, ceil_i(clamp_px((std::max)((std::max)(a.x, b.x), c.x))));
+    const int y0 = (std::max)(0, floor_i(clamp_px((std::min)((std::min)(a.y, b.y), c.y))));
+    const int y1 = (std::min)(H - 1, ceil_i(clamp_px((std::max)((std::max)(a.y, b.y), c.y))));
+    // Je Zeile sind w0, w1, w2 linear in px: daraus das Stück der Zeile, in dem alle drei >= 0 sein können
+    // (mit zwei Pixeln Rand gegen Rundung), statt die ganze Bounding-Box je Pixel zu prüfen. Der Pixeltest bleibt.
+    const float k0 = -(c.y - b.y) * inv_area, k1 = -(a.y - c.y) * inv_area, k2 = -(k0 + k1);
     uint32_t drawn = 0;
-    for (int y = y0; y <= y1; ++y) {
+    const int step = (std::max)(1, st.row_step);
+    const int first = y0 + (((st.row_start - y0) % step) + step) % step;
+    for (int y = first; y <= y1; y += step) {
         const float py = float(y) + 0.5f;
-        for (int x = x0; x <= x1; ++x) {
+        const float m0 = ((c.x - b.x) * (py - b.y) + (c.y - b.y) * b.x) * inv_area;
+        const float m1 = ((a.x - c.x) * (py - c.y) + (a.y - c.y) * c.x) * inv_area;
+        const float ms[3] = {m0, m1, 1.0f - m0 - m1}, ks[3] = {k0, k1, k2};
+        float lo = float(x0), hi = float(x1);
+        for (int e = 0; e < 3; ++e) {
+            if (std::fabs(ks[e]) < 1e-12f) continue;
+            const float edge = -ms[e] / ks[e] - 0.5f;  // Pixelmitte bei x + 0,5
+            if (ks[e] > 0) {
+                if (edge - 2.0f > lo) lo = (std::min)(edge - 2.0f, float(x1) + 1.0f);
+            } else if (edge + 2.0f < hi) {
+                hi = (std::max)(edge + 2.0f, float(x0) - 1.0f);
+            }
+        }
+        const int xs = int(std::floor(lo)), xe = int(std::ceil(hi));
+        for (int x = xs; x <= xe; ++x) {
             const float px = float(x) + 0.5f;
             const float w0 = ((c.x - b.x) * (py - b.y) - (c.y - b.y) * (px - b.x)) * inv_area;
             const float w1 = ((a.x - c.x) * (py - c.y) - (a.y - c.y) * (px - c.x)) * inv_area;
@@ -123,7 +168,7 @@ uint32_t fill(RenderTarget& rt, const ModelRasterState& st, const ScreenVertex& 
             }
             const uint32_t alpha = col >> 24;
             if (st.alpha_test && alpha <= st.alpha_ref) continue;
-            auto lit = [](uint32_t c8, float l) { return uint32_t(float(c8 & 255) * std::clamp(l, 0.0f, 1.0f)); };
+            auto lit = [](uint32_t c8, float l) { return uint32_t(int(float(c8 & 255) * std::clamp(l, 0.0f, 1.0f))); };
             const uint32_t r = lit(col >> 16, light.x), g = lit(col >> 8, light.y), bl = lit(col, light.z);
             uint32_t& dst = rt.color.pixels[idx];
             if (alpha >= 255) {

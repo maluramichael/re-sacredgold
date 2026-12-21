@@ -88,7 +88,10 @@ public:
     size_t loaded() const;
     void update(double seconds);
     // Zeichnet jede Figur in lit oder dark (je nach lit_flag); beide Ziele vorher leeren.
-    void render(RenderTarget& rt, const std::vector<bool>& lit_flag);
+    // Nur die Zeilen y mit y % row_step == row_start (Fäden teilen sich das Bild, das Ergebnis bleibt gleich). Die
+    // erste Zeichnung füllt den Texturspeicher und muss allein laufen (warm()).
+    void render(RenderTarget& rt, const std::vector<bool>& lit_flag, int row_start = 0, int row_step = 1);
+    bool warm() const { return warm_; }
 
 private:
     const ModelPak& models_;
@@ -104,6 +107,7 @@ private:
     };
     std::vector<std::vector<Piece>> pieces_;
     double time_ = 0;
+    bool warm_ = false;
 };
 
 }  // namespace sacred

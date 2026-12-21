@@ -115,7 +115,7 @@ FrontendAssets::FrontendAssets(const Vfs& vfs, Renderer& r, const TextureArchive
     for (int y = 0; y < 4; ++y)
         for (int x = 0; x < 64; ++x) {
             const float t = 1.0f - (float(x) + 0.5f) / 64.0f;
-            e.at(x, y) = uint32_t(t * t * 255.0f + 0.5f) << 24;
+            e.at(x, y) = round_u8(t * t * 255.0f) << 24;
         }
     edge_ = r_.create_texture(e);
 }
@@ -242,9 +242,20 @@ void FrontendAssets::render(HeroFigures& f, double seconds, const std::vector<bo
         rt_w_ = w;
         rt_h_ = h;
     }
-    rt_.clear(0);
     f.update(seconds);
-    f.render(rt_, lit);
+    // Mehrere Fäden teilen sich die Zeilen (Software-Rasterer, bis 1080 Zeilen mit 8 Figuren, ein Faden brauchte
+    // 55 ms): jeder löscht und zeichnet seine, das Bild bleibt Pixel für Pixel gleich. Die erste Zeichnung einer
+    // Gruppe läuft allein, weil sie den Texturspeicher füllt (TextureLookup ist nicht fadensicher).
+    if (!pool_) pool_ = std::make_unique<RowPool>((std::min)(processor_count(), 8));
+    if (f.warm() && pool_->slots() > 1) {
+        pool_->run([&](int start, int step) {
+            rt_.clear_rows(0, start, step);
+            f.render(rt_, lit, start, step);
+        });
+    } else {
+        rt_.clear(0);
+        f.render(rt_, lit);
+    }
     if (!figures_tex_)
         figures_tex_ = r_.create_texture(rt_.color);
     else

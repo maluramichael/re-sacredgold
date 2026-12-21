@@ -242,6 +242,13 @@ Belegt durch eigene Lesung der Bytes (Inhalt oben); Namen frei gewählt. Die Fun
 - Figuren rendert der Software-Rasterer je Bild (in 4K etwa 1080 Zeilen hoch); für den D3D9-Pfad die Netze als Dreiecke über den Renderer zeichnen.
 - Ob das Original im Hauptmenü Schrift 4 nimmt (Breite passt auf 3 Pixel), in Ghidra am Aufbau `0x713670` prüfen.
 
+## Leistung der Heldenwahl (Karte 5567)
+
+Die acht (Ancaria: sechs) Figuren samt Ausrüstung rastert die CPU in ein Bild von bis zu 1533 x 1080 Pixeln, jeden Frame neu (`FrontendAssets::render`). Gemessen unter 1920x1080 (`-res 1920x1080 -vsync 0`, Heldenwahl nach `click campaign; hero 1`): rund 22 000 Dreiecke und 0,5 Mio. gezeichnete Pixel je Frame, ein Faden brauchte 82 ms (12 Bilder/s), das Wasser und der Hintergrund zusammen 1,7 ms. Seitdem:
+
+- Der Rasterer rechnet Pixel ohne `floor`, `ceil` und float nach `uint32_t` (auf x86 mit v141_xp Aufrufe der Laufzeit), ohne Modulo im Normalfall und je Zeile nur im Bereich, den die drei Kanten übrig lassen (`model/raster.cpp`). Das Bild bleibt Pixel für Pixel gleich. Ein Faden: 57 ms.
+- `RowPool` (`platform/row_pool.h`) teilt die Zeilen auf bis zu acht Fäden (`y % Plätze`), jeder löscht und zeichnet seine Zeilen (`ModelRasterState::row_start/row_step`). Jede Zeile sieht die Dreiecke in derselben Reihenfolge, das Bild ist gleich (Test `model_raster_rows_threads`). Auf einer Maschine mit einem Prozessor läuft alles im Hauptfaden. Die erste Zeichnung einer `HeroFigures`-Gruppe läuft allein, weil sie den Texturspeicher füllt (`TextureLookup` ist nicht fadensicher). Gleiche Messung: 22 ms bei sechs Plätzen, 19 ms bei zwölf (die Zeit teilt sich in rund 5 ms für Pose und Effektschichten im Hauptfaden und den Rest für die Zeilen).
+
 ## Integration
 
 Geänderte bestehende Dateien:
