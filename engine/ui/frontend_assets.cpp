@@ -118,6 +118,16 @@ FrontendAssets::FrontendAssets(const Vfs& vfs, Renderer& r, const TextureArchive
             e.at(x, y) = round_u8(t * t * 255.0f) << 24;
         }
     edge_ = r_.create_texture(e);
+    // Ecke des Schattens: derselbe Verlauf rund um die Ecke des 4:3-Bildes (Ursprung links oben), sonst bricht der
+    // Schatten dort ab, wenn beide Achsen Rand haben (Oberflächenfaktor gedeckelt).
+    Image c(64, 64);
+    for (int y = 0; y < 64; ++y)
+        for (int x = 0; x < 64; ++x) {
+            const float d = std::sqrt((float(x) + 0.5f) * (float(x) + 0.5f) + (float(y) + 0.5f) * (float(y) + 0.5f));
+            const float t = (std::max)(0.0f, 1.0f - d / 64.0f);
+            c.at(x, y) = round_u8(t * t * 255.0f) << 24;
+        }
+    corner_ = r_.create_texture(c);
 }
 
 FrontendAssets::~FrontendAssets() = default;

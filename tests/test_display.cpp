@@ -43,6 +43,17 @@ double column_luma(const Image& img, int x) {
     return sum / double(img.height);
 }
 
+// Mittlere Helligkeit eines Blocks von 5 x 5 Pixeln mit der linken oberen Ecke (x, y).
+double block_luma(const Image& img, int x, int y) {
+    double sum = 0;
+    for (int j = 0; j < 5; ++j)
+        for (int i = 0; i < 5; ++i) {
+            const uint32_t p = img.pixels[size_t(y + j) * size_t(img.width) + size_t(x + i)];
+            sum += 0.299 * double((p >> 16) & 0xff) + 0.587 * double((p >> 8) & 0xff) + 0.114 * double(p & 0xff);
+        }
+    return sum / 25.0;
+}
+
 double row_luma(const Image& img, int y) {
     double sum = 0;
     for (int x = 0; x < img.width; ++x) {
@@ -352,7 +363,7 @@ SACRED_TEST_DATA(display_menu_borders) {
     }
     const GameData gd = GameData::load(vfs);
     TextureArchive tex(vfs.require("PAK/texture.pak"));
-    const int res[][2] = {{2560, 1080}, {1080, 1350}, {1024, 768}};
+    const int res[][2] = {{2560, 1080}, {1080, 1350}, {1024, 768}, {3200, 1800}};
     for (const auto& r : res) {
         const int w = r[0], h = r[1];
         SoftRenderer soft(w, h);
@@ -370,6 +381,14 @@ SACRED_TEST_DATA(display_menu_borders) {
         soft.end_frame(&img);
         const UiScale us = fe.ui_scale(w, h);
         const std::string tag = res_tag(w, h);
+        if (us.off_x > 8 && us.off_y > 8) {
+            // Rand auf beiden Achsen (Faktor gedeckelt): der Schatten läuft um die Ecke, ohne abzubrechen.
+            const int clear = int(64 * us.scale) + 8;
+            const double corner = block_luma(img, int(us.off_x) - 8, int(us.off_y) - 8);
+            const double away = block_luma(img, int(us.off_x) - clear, int(us.off_y) - clear);
+            check(corner < away * 0.6, tag + ": Schatten in der Ecke abgeschnitten (" + std::to_string(int(corner)) +
+                                           " gegen " + std::to_string(int(away)) + ")");
+        }
         if (us.off_x > 8) {
             const double edge = column_luma(img, 2), mid = column_luma(img, w / 2);
             check(edge > 3 && edge < mid, tag + ": Rand links nicht schwarz und dunkler als die Mitte (" +

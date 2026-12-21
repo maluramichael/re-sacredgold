@@ -66,6 +66,27 @@ void quad_uv(Renderer* r, TextureId tex, const RectF& s, float u0, float v0, flo
     r->draw_triangles(tex, t, 6, BlendMode::Alpha, DepthMode::Off);
 }
 
+// Weicher Schatten um das 4:3-Bild `area` (Breite sw): Bänder an den Seiten mit Rand, Viertelkreise in den Ecken,
+// wo beide Achsen Rand haben.
+void draw_area_shadow(Renderer* r, FrontendAssets& assets, const RectF& area, float sw) {
+    const uint32_t c = 0xd0ffffffu;
+    const bool sides = area.x > 0.5f, rows = area.y > 0.5f;
+    if (sides) {
+        quad_uv(r, assets.edge(), RectF{area.x - sw, area.y, sw, area.h}, 1, 0, 0, 1, c);
+        quad_uv(r, assets.edge(), RectF{area.x + area.w, area.y, sw, area.h}, 0, 0, 1, 1, c);
+    }
+    if (rows) {
+        quad_uv(r, assets.edge(), RectF{area.x, area.y - sw, area.w, sw}, 1, 0, 0, 1, c, true);
+        quad_uv(r, assets.edge(), RectF{area.x, area.y + area.h, area.w, sw}, 0, 0, 1, 1, c, true);
+    }
+    if (sides && rows) {
+        quad_uv(r, assets.corner(), RectF{area.x - sw, area.y - sw, sw, sw}, 1, 1, 0, 0, c);
+        quad_uv(r, assets.corner(), RectF{area.x + area.w, area.y - sw, sw, sw}, 0, 1, 1, 0, c);
+        quad_uv(r, assets.corner(), RectF{area.x - sw, area.y + area.h, sw, sw}, 1, 0, 0, 1, c);
+        quad_uv(r, assets.corner(), RectF{area.x + area.w, area.y + area.h, sw, sw}, 0, 0, 1, 1, c);
+    }
+}
+
 }  // namespace
 
 const char* screen_name(Screen s) {
@@ -321,15 +342,7 @@ void Frontend::draw_background(Ui& ui, int which) {
     const RectF full = backdrop_rect(us);
     if (p.backdrop) r->draw_sprite(p.backdrop, RectI{0, 0, 32, 24}, full, 0xff6a6a6au, BlendMode::Opaque);
     const RectF area = us.place(RectF{0, 0, 1024, 768});
-    const float sw = 64 * us.scale;
-    if (area.x > 0.5f) {
-        quad_uv(r, assets_->edge(), RectF{area.x - sw, area.y, sw, area.h}, 1, 0, 0, 1, 0xd0ffffffu);
-        quad_uv(r, assets_->edge(), RectF{area.x + area.w, area.y, sw, area.h}, 0, 0, 1, 1, 0xd0ffffffu);
-    }
-    if (area.y > 0.5f) {
-        quad_uv(r, assets_->edge(), RectF{area.x, area.y - sw, area.w, sw}, 1, 0, 0, 1, 0xd0ffffffu, true);
-        quad_uv(r, assets_->edge(), RectF{area.x, area.y + area.h, area.w, sw}, 0, 0, 1, 1, 0xd0ffffffu, true);
-    }
+    draw_area_shadow(r, *assets_, area, 64 * us.scale);
     r->fill_rect(area, 0xff000000u, BlendMode::Opaque);
 }
 
@@ -807,11 +820,7 @@ void Frontend::frame_loading(Ui& ui) {
                          768 * cover};
         if (p.backdrop) r->draw_sprite(p.backdrop, RectI{0, 0, 32, 24}, full, 0xff5a5a5au, BlendMode::Opaque);
         const RectF area = us.place(RectF{0, 0, 1024, 768});
-        const float sw = 64 * us.scale;
-        if (area.x > 0.5f) {
-            quad_uv(r, assets_->edge(), RectF{area.x - sw, area.y, sw, area.h}, 1, 0, 0, 1, 0xd0ffffffu);
-            quad_uv(r, assets_->edge(), RectF{area.x + area.w, area.y, sw, area.h}, 0, 0, 1, 1, 0xd0ffffffu);
-        }
+        draw_area_shadow(r, *assets_, area, 64 * us.scale);
         if (p.tex)
             ui.image(p.tex, RectI{0, 0, p.w, p.h}, RectF{0, 0, 1024, 768}, 0xffffffffu, Anchor::Center,
                      BlendMode::Opaque);

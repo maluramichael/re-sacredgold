@@ -70,6 +70,7 @@ public:
     TextureId texture(const std::string& name);
     TextureId glow() const { return glow_; }
     TextureId edge() const { return edge_; }
+    TextureId corner() const { return corner_; }
 
     // Figuren der Heldenwahl (gold: Tabelle der Exe, sonst die sechs des ersten Spiels).
     void enable_figures(const ModelPak* models, TextureLookup* textures, const ItemTable* items);
@@ -97,7 +98,7 @@ private:
     Image bar_[2];
     bool bar_tried_ = false;
     std::map<std::string, TextureId> named_;
-    TextureId glow_ = 0, edge_ = 0;
+    TextureId glow_ = 0, edge_ = 0, corner_ = 0;
     const ModelPak* models_ = nullptr;
     TextureLookup* lookup_ = nullptr;
     const ItemTable* items_ = nullptr;
