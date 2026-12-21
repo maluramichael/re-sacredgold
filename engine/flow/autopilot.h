@@ -110,6 +110,8 @@ public:
     virtual int width() const = 0;
     virtual int height() const = 0;
     virtual bool target(const std::string& name, float& x, float& y) = 0;
+    // Ein Klick dorthin träfe die Reiter oder den Sortierknopf des Inventars, nicht die Welt.
+    virtual bool over_pages(float /*x*/, float /*y*/) const { return false; }
     virtual AutopilotPick pick(float x, float y) = 0;
     virtual const std::vector<scene::ActorHit>& hits() = 0;  // Rahmen des letzten gezeichneten Bildes
     virtual bool item_label(uint32_t object, float& x, float& y) = 0;

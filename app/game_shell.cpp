@@ -1405,6 +1405,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         art_click = hi.right_pressed && !menu_typing;
         apply_tip_compare();
+        hud_.set_night_form(s.has_combat() && s.combat().arts().night_form());
         hf = hud_.frame(*game_ui_, hi, s.character(), day_minutes);
         for (const uint32_t id : hf.sounds)
             if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
@@ -1915,6 +1916,9 @@ void GameShell::open_autopilot() {
         s.kind = flow::ScriptStep::Kind::Target;
         s.text = name;
         return locate(s, x, y);
+    };
+    p.over_pages = [this](float x, float y) {
+        return fe_ && hud_.over_pages(fe_->ui_scale(r_->width(), r_->height()), x, y);
     };
     pilot_ = std::make_unique<AutopilotHost>(auto_, std::move(p));
     saves_.set_dir(pilot_->save_dir());

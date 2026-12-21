@@ -448,6 +448,17 @@ void cycle_art_slot(HeroCharacter& hero, int slot) {
     bar.ids[slot] = next;
 }
 
+bool put_art_in_slot(HeroCharacter& hero, int slot, uint16_t id) {
+    if (slot < 0 || slot >= art_slot_count(hero) || !find_art(hero, id)) return false;
+    fill_art_bar(hero);
+    ArtBar& bar = hero.art_bar();
+    for (uint16_t& other : bar.ids)
+        if (other == id) other = bar.ids[slot];
+    bar.ids[slot] = id;
+    bar.selected = slot;
+    return true;
+}
+
 int art_name_text(int id) {
     if (const rules::SpellRecord* s = rules::known_spell(id)) return s->name;
     if (const rules::WeaponArtRecord* a = rules::known_weapon_art(id)) return a->name;

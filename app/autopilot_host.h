@@ -70,6 +70,7 @@ struct ShellParts {
     const CombatView* combat_view = nullptr;
     const hud::Hud* hud = nullptr;
     std::function<bool(const std::string&, float&, float&)> target;
+    std::function<bool(float, float)> over_pages;  // Punkt auf Reitern oder Sortierknopf des Inventars
 };
 
 class AutopilotHost final : public flow::AutopilotView {
@@ -96,6 +97,7 @@ public:
     int width() const override;
     int height() const override;
     bool target(const std::string& name, float& x, float& y) override;
+    bool over_pages(float x, float y) const override;
     flow::AutopilotPick pick(float x, float y) override;
     const std::vector<scene::ActorHit>& hits() override;
     bool item_label(uint32_t object, float& x, float& y) override;

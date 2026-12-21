@@ -1,6 +1,6 @@
 # Paket hud: Spieloberfläche, Inventar und Werte des Helden (Meilenstein 10, zweiter Teil)
 
-Stand 05.12.2026. Paket `engine/hud/` mit dem Zustand des Helden in `engine/game/hero_inventory.*` und `engine/game/hero_character.*`, Test `tests/test_hud.cpp`. Umfang: Leiste unten wie im Original (Tag-und-Nacht-Scheibe, Kompassnadel, Schiene, Waffen- und Kunstplätze, fünf Knöpfe, Trankgürtel), Bildnisspalte mit Lebensring, Bildnis und Erfahrungsbalken, Inventar (Rucksack 20 x 8 mit Reitern), Ausrüstung mit den Plätzen je Klasse, Statistikfenster, Tooltips, Mauszeiger des Spiels, Ziehen und Ablegen, Anlegen mit den Anforderungen aus `engine/rules`, Heiltränke. Nicht enthalten: Kampfkünste- und Kombo-Seite, Händler, Schmied, Waffensätze 2 bis 5. Das Verteilen der Punkte beschreibt der Abschnitt "Punkte verteilen" (Karte 3717).
+Stand 05.12.2026. Paket `engine/hud/` mit dem Zustand des Helden in `engine/game/hero_inventory.*` und `engine/game/hero_character.*`, Test `tests/test_hud.cpp`. Umfang: Leiste unten wie im Original (Tag-und-Nacht-Scheibe, Kompassnadel, Schiene, Waffen- und Kunstplätze, fünf Knöpfe, Trankgürtel), Bildnisspalte mit Lebensring, Bildnis und Erfahrungsbalken, Inventar (Rucksack 20 x 8 mit Reitern), Ausrüstung mit den Plätzen je Klasse, Statistikfenster, Tooltips, Mauszeiger des Spiels, Ziehen und Ablegen, Anlegen mit den Anforderungen aus `engine/rules`, Heiltränke. Kampfkünste-Seite und Sortierknopf seit 21.12.2026 (Abschnitt "Reiter des Inventars"). Nicht enthalten: Kombo-Seite (leer), Händler, Schmied, Waffensätze 2 bis 5. Das Verteilen der Punkte beschreibt der Abschnitt "Punkte verteilen" (Karte 3717).
 
 Weitere Abschnitte in eigenen Dateien:
 
@@ -11,7 +11,7 @@ Weitere Abschnitte in eigenen Dateien:
 
 - **OpenSacred** (`_extern/zarcsis-OpenSacred`, Apache-2.0/MIT), nur gelesen: `docs/re/interface.md` (Leiste, Bildnisspalte, Tooltip, Knöpfe, Tasten), `docs/re/inventory.md` (drei Fenster, Raster, Größen, Klicks, Ausrüstung mit Plätzen je Klasse, Anforderungen, Zeiger, Gürtel, Gold, Tooltip-Zeilen), `docs/re/character.md` (Statistikfenster), `docs/re/cursor.md` (Mauszeiger), `docs/re/equipment.md` (Hände). Die Adressen in diesem Dokument stammen von dort, wo nicht "selbst gelesen" steht.
 - openheilig `formats/ui-taskbar.md` gelesen; die Lage der Leiste deckt sich mit interface.md, übernommen ist nur interface.md.
-- **GOG-Exe 2.28**, selbst gelesen (Python über das PE-Abbild, Bildbasis `0x400000`, nur gelesen): 145 Einträge der Interface-Bildtabelle `0x9ECEB0` (Einträge zu `0x54` Byte; am 08.12.2026 dazu 46 für das Questbuch), die Bilder der 19 Künste der Heldenvorlagen aus den Kunsttabellen `0x952A38` (Zauber, `0x94` Byte, Kennung `+0x00`, Bilder `+0x30`, `+0x34`, `+0x38`) und `0x94FDB0` (Waffenkünste, `0x78` Byte). Werte unverändert in `engine/hud/hud_images.cpp`.
+- **GOG-Exe 2.28**, selbst gelesen (Python über das PE-Abbild, Bildbasis `0x400000`, nur gelesen): 145 Einträge der Interface-Bildtabelle `0x9ECEB0` (Einträge zu `0x54` Byte; am 08.12.2026 dazu 46 für das Questbuch, am 21.12.2026 dazu 25 für die Kunstseite (Rahmen 174, Hintergründe 1487 bis 1510)), die Bilder der 19 Künste der Heldenvorlagen aus den Kunsttabellen `0x952A38` (Zauber, `0x94` Byte, Kennung `+0x00`, Bilder `+0x30`, `+0x34`, `+0x38`) und `0x94FDB0` (Waffenkünste, `0x78` Byte). Werte unverändert in `engine/hud/hud_images.cpp`.
 - **Spieldaten**, selbst geprüft: `Items.pak +0x04` (Miniatur) ist bei allen 1.563 Ausrüstungstypen der Kategorien 5, 6, 8, 9, 13, 16 bis 25 und 28 null; Gegenstände haben im Original also kein Symbol, sie werden als 3D-Modell gezeichnet (inventory.md "Drawing it"). Die Künste der Vorlagen (`0xC7` ab 1227): Hero00 1059, 1057; Hero01 1071, Zauber 18; Hero02 1097, 1092, Zauber 66; Hero03 1080, Zauber 55; Hero04 1062, Zauber 42; Hero05 Zauber 5 und 32; Hero06 1066, 1051; Hero07 1022, 1023, 1074, 1039.
 - **re-silver** (eigenes Projekt): Bauweise Sofortmodus und Inventar mit Zeiger angesehen, keine Zeile übernommen (das Inventar von Silver ist anders aufgebaut).
 
@@ -107,7 +107,7 @@ Alle Lagen in virtuellen Pixeln der 1024 x 768-Fläche, dort deckungsgleich mit 
 | Bildnis | (941, 34), 64 x 71 auf 64 x 74 gestreckt; 1255 Seraphim, 1257 Gladiator, 1256 Kampfmagier, 1260 Dunkelelf, 1261 Waldelfe, 1259 Vampirin, 1438 Zwerg, 1437 Dämonin | interface.md (`0x435D30`); Bildnummern selbst in der Tabelle geprüft |
 | Erfahrung | Rahmen 66 bei (940, 122) 73 x 10, Füllung 67 bei (940, 124), Breite floor(73 e) | interface.md, gemessen |
 | Inventar | Fenster (0, 388) 640 x 256, Raster ab (0, 392), Zellen 32, Grund 165, Tönung Alpha `0x40`: Gegenstand blau, frei grün, Tausch lila, passt nicht oder nicht benutzbar rot | inventory.md §2 und §3 |
-| Reiter | Bild 108 über dem Fenster, Breite Text + 24, mindestens 128 | inventory.md §2; Höhe der Reiter geschätzt |
+| Reiter | Bild 108 über dem Fenster, Breite Text + 44, mindestens 128 | inventory.md §2; Höhe der Reiter geschätzt; klickbar seit 21.12.2026 (Karte 5569) |
 | Ausrüstung | Fenster (656, 388) 256 x 256, Ornament 376 mit Alpha `0x9F`, Rahmen je Platz (146 Helm ... 164 Flügel, 1611 Kanone) an den Ecken der Tabelle in inventory.md §4; Rahmen weiß, mit gehaltenem Gegenstand grün oder rot | inventory.md §4 |
 | Statistik | Fenster (656, 0) 256 x 388, Grund 376 und 380 mit `0x9FFFFFFF`, Schließen 132 bei (242, 10), Kopfleiste 1605/1604 bei (9, 49), Trennlinien `0xFFAC8A67` bei 48, 222, 263, 305, 365, Zeilen bei 24, 67/69 + 19 i, 181, 200, 222, 241, 264, 283, 306, 325, 344, 365 | character.md; Grundlinie je Zeile (Oberkante + 15) geschätzt, belegt durch das Bild des Originals (Zeilen decken sich) |
 | Tooltip | Grund schwarz Alpha 0,5, Rand 21/34/55, Zeilen zu 20 Pixeln ab 4 Pixel innen, 16 Pixel vom Schirmrand; Gegenstand rechts neben seinem Rechteck, Knopftexte mittig 20 über dem Knopf | interface.md "The tooltip" |
@@ -263,3 +263,20 @@ Gemessen bei 2560 x 1440 (Faktor 2, ganzzahlig) gegen die Engine bei 1024 x 768 
 - Texte in Knöpfen und Reitern: `Ui::text_fit` setzt Text in eine Breite (erst ohne zusätzliche Laufweite, dann bis 60 % kleiner, `Ui::fitted`, Test `ui_text_fit`). Reiter (`draw_tab`, Bild 108: Rucksack, Händler) setzen die Grundlinie auf die Mitte der Pille (vorher stand sie auf ihrer Unterkante und lief in die Leiste), der Rucksack-Reiter wird um den Text 44 breiter statt 24. Ebenso Knöpfe (`draw_button`, Auswahl), Pferdefenster, Ja/Nein des Händlers und das interne Menü (Reiter, Zeilen, Werte).
 - Nicht geprüft: deutsche Texte im Bild (kein deutsches Spielverzeichnis hier), nur der Messtest mit langen Wörtern.
 
+## Reiter des Inventars (21.12.2026, Karte 5569)
+
+Die drei Reiter über dem Rucksack (Texte 1155 bis 1157) und der Sortierknopf waren gezeichnet, aber tot: Klicks gingen an die Welt. Jetzt zählen Reiter und Knopf zur Oberfläche (`over_ui`, Klick verbraucht). Code: `engine/hud/hud_pages.cpp` (Auswertung, Zeichnen), `engine/hud/arts_page.*` (Plätze, Bilder, Tag und Nacht der Vampirin), Zustand in `Hud` (`page()`, `held_art()`, `set_night_form`).
+
+| Was | Verhalten | Beleg |
+|---|---|---|
+| Seite | 0 Rucksack, 1 Kampfkünste, 2 Kombos. Das Öffnen beginnt immer bei 0. Raster, seine Klicks und Tooltips gibt es nur auf Seite 0 | OpenSacred arts.md "The spells page", vermutet für den Seitenwechsel mit gehaltener Kunst (sie wird losgelassen) |
+| Kunstseite | je Klasse drei Hintergründe (Bilder 1487 bis 1510, 256, 256 und 129 Pixel breit, getönt `0xAFFFFFFF`, Waldelfe `0xCFFFFFFF`) und feste Plätze 64 x 64 mit Rahmen 174; gelernte Künste kräftig, die übrigen grau | Plätze nach OpenSacred arts.md, die Bilder 174 und 1487 bis 1510 selbst an `0x9ECEB0` gelesen (Python, nur gelesen) |
+| Vampirin | die ersten acht Plätze zeigen bei Tag 1022 bis 1076, bei Nacht 1023 bis 1041; Künste der falschen Tageszeit sind grau und lassen sich nicht nehmen | arts.md; die Tageszeit kommt aus `HeroArts::night_form()` |
+| Linksklick | eine gelernte Kunst hängt am Zeiger (kräftiges Bild, mittig, ohne Pfeil), ein zweiter Klick lässt sie los; Linksklick auf einen Kunstplatz der Leiste legt sie dorthin (Tausch, wenn sie schon auf einem anderen liegt) und wählt den Platz | arts.md; `game::put_art_in_slot` |
+| Rechtsklick | legt die Kunst in den gewählten Kunstplatz | arts.md |
+| Schließen | lässt eine Kunst am Zeiger los | arts.md |
+| Tooltip | Name der Kunst an der Ecke des Bilds + (70, 32); am Sortierknopf `UI_TOOLTIP_AUTOSORT`; auf der Kombo-Seite Text 9922 | arts.md, inventory.md |
+| Kombos | die Seite ist leer. Kombos braucht den Kampfmeister mit seinem Fenster und die Ablauflogik, beides gibt es nicht (Folgekarte) | |
+| Sortieren | `HeroInventory::sort_backpack(by_rows)`: nach Kategorie in der Reihenfolge 28, 30, 31, 8, 20, 9, 15, 14, 16, 5, 17, 18, 19, 6, 13, 21 bis 25, 29, 33, 0, 10, 11, 12, 27, 1, 26, 7, 2, 3, 4, darin große Flächen zuerst, dann zeilen- oder spaltenweise neu gelegt; passt etwas nicht, bleibt alles wie es war. Jeder Druck wechselt zwischen Zeilen (erster Druck) und Spalten, Bild 71 oder 73 | inventory.md "The sort"; die Kategorienfolge dort am Code gelesen, nicht an der Exe nachgeprüft |
+
+Test: `hud_pages` (Klicks in fünf Auflösungen, Zeiger, Kunstplatz, Schließen, Sortieren), `hud_inventory_sort` (Reihenfolge und Füllrichtung). Testskript: `click hud:tab:N`, `hud:spot:ID`, `hud:sort`.

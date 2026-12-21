@@ -14,7 +14,7 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 | HUD auf breiten Schirmen | nur 1024x768 | Gruppen an den Schirmrändern verankert | module-hud |
 | Taste C | kein Statistikfenster allein | C öffnet die Werte | module-hud |
 | "+" für eine neue Fertigkeit | nur sichtbar, solange Punkte warten (`0x6AA572`) | auch ohne freie Punkte, solange eine Wahl offen ist | module-hud |
-| Belegung der Kunstplätze | über die Zauberseite und F1 bis F6, im Spielstand | rechte Taste auf dem Platz wechselt die Kunst, nicht gespeichert | module-combat |
+| Belegung der Kunstplätze | über die Zauberseite und F1 bis F6, im Spielstand | Seite Kampfkünste im Inventar (seit 21.12.2026) und rechte Taste auf dem Platz; F1 bis F6 fehlen, nicht gespeichert; ein Platz lässt sich nicht leeren (leere füllt `fill_art_bar`) | module-hud, module-combat |
 | Taste 0 | fünfter Kunstplatz | ebenso; die eigene Zoom-Rückstellung liegt auf Pos1 | module-combat |
 | Wartende Teile beim Leeren eines Sockels | gehen verloren (`0x6A27B0`) | zurück in den Rucksack | module-smith |
 | Speichern mit offenem Schmiedefenster | nicht möglich | das Fenster schließt vorher, die Werkbank geht in den Rucksack | module-smith |
@@ -56,7 +56,7 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 
 **Grundspiel, fehlt ganz**
 - Speichern und Laden (Meilenstein 13), damit auch kein "Spiel laden" im Menü.
-- Fernkampf, Abwehr, ein Teil der Kampfkünste und Zauber (module-combat "Kampfkünste im Spiel"); Seiten Kampfkünste und Kombos im HUD.
+- Fernkampf, Abwehr, ein Teil der Kampfkünste und Zauber (module-combat "Kampfkünste im Spiel"); Seite Kombos im HUD (die Seite Kampfkünste gibt es seit 21.12.2026).
 - Schmied, Karte.
 - Licht: Tag, Nacht, Verliese, Lampen und das Licht des Helden seit 08.12.2026 (module-game "Lichtquellen und Verliesdunkel"); die Scheine über den Lampen und Feuer aus den Skripten fehlen. Wetter (Regen, Nebel, Schnee) und die Partikel der Skripte (Varianten 1, 2, 4, 10 und die Kraftquelle der Statuen) seit 09.12.2026 (module-game "Wetter" und "Partikel"); Zauberbilder, Gewitter, Erdbeben, Schmetterlinge und Krähen fehlen.
 

@@ -1591,7 +1591,11 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
                     break;
                 case Micro::Op::Aim: {
                     float x = 0, y = 0;
-                    if (m.aim(x, y)) {
+                    const bool aimed = m.aim(x, y);
+                    if (aimed && v.over_pages(x, y)) {
+                        ++aim_misses_;  // dort läge das Fenster über der Welt: kein Klick, der nächste Versuch kommt
+                                        // später
+                    } else if (aimed) {
                         mx_ = x, my_ = y, left_ = false, right_ = false;
                         const AutopilotPick k = v.pick(x, y);
                         clicks_.push_back(format("Bild %llu: %s auf %.0f,%.0f (Kreatur %u, Objekt %u, Gegner %u)",

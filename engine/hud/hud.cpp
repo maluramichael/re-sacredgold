@@ -8,6 +8,7 @@
 #include "game/hero_character.h"
 #include "gamedata/gamedata.h"
 #include "gfx/renderer.h"
+#include "hud/arts_page.h"
 #include "hud/hud_images.h"
 #include "hud/hud_layout.h"
 #include "hud/hud_text.h"
@@ -129,6 +130,8 @@ void Hud::set_inventory_open(bool on, game::HeroCharacter* hero) {
     inventory_ = on;
     stats_ = on;
     learning_ = false;  // das Fenster beginnt ohne Lernmodus (0x6A5FA0)
+    page_ = 0;          // und beim Rucksack, eine Kunst am Zeiger wird losgelassen (arts.md "The spells page")
+    held_art_ = 0;
     // Beim Schließen bleibt ein Gegenstand am Zeiger im Original (inventory.md §1); hier zurück in den Rucksack,
     // solange es keine Gegenstände in der Welt gibt (eigene Festlegung).
     if (!on && hero) hero->inventory().stow_held();
@@ -234,8 +237,11 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
     for (int k = 0; k < 5; ++k) over_ui = over_ui || over(Panel::Bar, potion_slot(k));
     game::fill_art_bar(hero);
     for (int i = 0; i < game::art_slot_count(hero); ++i) over_ui = over_ui || over(Panel::Bar, art_slot(i));
-    if (inventory_)
-        over_ui = over_ui || over(Panel::Backpack, kBackpackWindow) || over(Panel::Equipment, kEquipmentWindow);
+    if (inventory_) {
+        over_ui = over_ui || over(Panel::Backpack, kBackpackWindow) || over(Panel::Equipment, kEquipmentWindow) ||
+                  over(Panel::Backpack, kSortButton);
+        for (int t = 0; t < 3; ++t) over_ui = over_ui || over(Panel::Backpack, tab_rect(ui, hero, t));
+    }
     // Der Schließknopf ragt über den rechten Rand des Fensters hinaus (898 + 34 gegen 656 + 256).
     const bool over_stats = stats_ && (over(Panel::Stats, kStatsWindow) || over(Panel::Stats, kStatsClose));
     over_ui = over_ui || over_stats;
@@ -265,7 +271,10 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
     // und Restzeit.
     for (int i = 0; !used && i < game::art_slot_count(hero); ++i) {
         if (!over(Panel::Bar, art_slot(i))) continue;
-        if (in.left_pressed)
+        if (in.left_pressed && held_art_ && inventory_) {
+            game::put_art_in_slot(hero, i, held_art_);
+            held_art_ = 0;
+        } else if (in.left_pressed)
             hero.art_bar().selected = i;
         else if (in.right_pressed)
             game::cycle_art_slot(hero, i);
@@ -335,9 +344,10 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
         }
         used = press;
     }
+    if (!used) used = frame_pages(ui, in, hero, out);
     // Rucksack
     if (!used && inventory_ && over(Panel::Backpack, kBackpackWindow)) {
-        if (over(Panel::Backpack, kGridRect)) {
+        if (page_ == 0 && over(Panel::Backpack, kGridRect)) {
             float vx = 0, vy = 0;
             to_panel(us, Panel::Backpack, in.mouse_x, in.mouse_y, vx, vy);
             const game::InventoryItem* h = inv.held_item();
@@ -642,19 +652,18 @@ void Hud::draw_backpack(Ui& ui, game::HeroCharacter& hero) {
     const HudImages& img = *images_;
     const game::HeroInventory& inv = hero.inventory();
     const rules::RequirementInput who = hero.requirements();
-    // Reiter über dem Fenster (Bild 108, Texte 1155 bis 1157); nur der Rucksack ist umgesetzt.
-    // Breite je Reiter wie das Original: Text plus 24, mindestens 128 (inventory.md §2).
-    float tx = 0;
-    for (int t = 0; t < 3; ++t) {
-        const float tw = std::max(128.0f, ui.text_width(res_text(hero.data(), uint32_t(1155 + t)), font1()) + 44);
-        const RectF r{tx, kBackpackWindow.y - 36, tw, 43};
-        tx += tw;
-        draw_tab(
-            ui, img, r,
-            Tab{res_text(hero.data(), uint32_t(1155 + t)), font1(t == 0 ? kYellowish : 0xffb0b0b0u), t == 0, kBagA});
-    }
+    // Reiter über dem Fenster (Bild 108, Texte 1155 bis 1157).
+    draw_tabs(ui, hero);
     // Dunkler Grund hinter dem Raster (eigene Festlegung, Original ohne: das Raster stand auf der Welt).
     if (!original_frame_) fill_rect(ui, kBackpackWindow, kBagA, kGroundColor);
+    if (page_ == 1) draw_arts_page(ui, hero);
+    if (page_ != 0) {
+        if (original_frame_)
+            draw_original_backpack_frame(ui, img);
+        else
+            draw_window_frame(ui, img, kBackpackWindow, kBagA);
+        return;
+    }
     // Zellen: Grund 165 je Zelle, dann die Tönung.
     const game::InventoryItem* held = inv.held_item();
     int hx = -100, hy = -100;
@@ -694,7 +703,7 @@ void Hud::draw_backpack(Ui& ui, game::HeroCharacter& hero) {
         draw_original_backpack_frame(ui, img);
     else
         draw_window_frame(ui, img, kBackpackWindow, kBagA);
-    draw_piece(ui, img, 71, kSortButton, kBagA);
+    draw_sort_button(ui);
 }
 
 void Hud::draw_equipment(Ui& ui, game::HeroCharacter& hero) {
@@ -887,6 +896,12 @@ void Hud::draw_cursor(Ui& ui, const game::HeroCharacter* hero, float mx, float m
     const float s = ui.scale().scale;
     const float vx = mx / s, vy = my / s;
     const game::InventoryItem* held = hero ? hero->inventory().held_item() : nullptr;
+    if (held_art_) {
+        // Kunst am Zeiger: das kräftige Bild mittig, ohne Pfeil (arts.md "The spells page").
+        const ArtImages ai = art_page_images(held_art_);
+        if (ai.vivid) draw_piece(ui, *images_, ai.vivid, RectF{vx - 32, vy - 32, 64, 64}, Anchor::TopLeft);
+        return;
+    }
     if (held) {
         // Gehaltener Gegenstand mittig am Zeiger, der Pfeil wird nicht gezeichnet (inventory.md §6).
         const float w = kCell * float(held->size.width), h = kCell * float(held->size.height);
@@ -947,7 +962,7 @@ bool Hud::target(const std::string& name, const UiScale& us, int hero_class, int
         panel_center(us, Panel::Equipment, r, sx, sy);
         return true;
     }
-    return false;
+    return page_target(name, us, hero_class, sx, sy);
 }
 
 }  // namespace sacred::hud

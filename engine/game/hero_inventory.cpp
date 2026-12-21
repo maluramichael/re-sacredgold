@@ -121,6 +121,40 @@ uint32_t HeroInventory::add_item(InventoryItem it) {
     return add_item_at(std::move(it), x, y);
 }
 
+namespace {
+// Reihenfolge der Kategorien beim Sortieren (docs/re/inventory.md "The sort", 0x5DB6B0); unbekannte zuletzt.
+int sort_rank(int category) {
+    static const int order[] = {28, 30, 31, 8,  20, 9, 15, 14, 16, 5,  17, 18, 19, 6, 13, 21, 22,
+                                23, 24, 25, 29, 33, 0, 10, 11, 12, 27, 1,  26, 7,  2, 3,  4};
+    const int* at = std::find(std::begin(order), std::end(order), category);
+    return int(at - std::begin(order));
+}
+}  // namespace
+
+bool HeroInventory::sort_backpack(bool by_rows) {
+    std::vector<rules::GridItem> items = grid_.items();
+    const auto category = [&](const rules::GridItem& g) { return sort_rank(items_.at(g.object_id).category); };
+    const auto area = [](const rules::GridItem& g) { return int(g.size.width) * int(g.size.height); };
+    std::stable_sort(items.begin(), items.end(), [&](const rules::GridItem& a, const rules::GridItem& b) {
+        if (category(a) != category(b)) return category(a) < category(b);
+        if (area(a) != area(b)) return area(a) > area(b);
+        return a.object_id < b.object_id;
+    });
+    rules::InventoryGrid next(grid_.width(), grid_.height());
+    for (const rules::GridItem& g : items) {
+        bool placed = false;
+        for (int i = 0; i < grid_.width() * grid_.height() && !placed; ++i) {
+            const int x = by_rows ? i % grid_.width() : i / grid_.height();
+            const int y = by_rows ? i / grid_.width() : i % grid_.height();
+            placed = next.place(g.object_id, x, y, g.size);
+        }
+        if (!placed) return false;
+    }
+    grid_ = std::move(next);
+    touch();
+    return true;
+}
+
 uint32_t HeroInventory::add_item_at(InventoryItem it, int x, int y) {
     if (it.id == 0 || items_.count(it.id)) it.id = new_id();
     if (!grid_.place(it.id, x, y, it.size)) return 0;

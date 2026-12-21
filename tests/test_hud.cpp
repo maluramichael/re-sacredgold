@@ -207,6 +207,31 @@ SACRED_TEST(hud_layout_no_overlap) {
 }
 
 // Inventar ohne Spieldaten: Raster, Zeiger, Tausch, Anlegen mit Anforderungen, Hände, Rechtsklick, Gold.
+// Sortierknopf: Kategorien in der Reihenfolge des Originals (Rune, Ring, Trank, Rüstung), darin große zuerst; Zeilen
+// oder Spalten füllen die Plätze.
+SACRED_TEST(hud_inventory_sort) {
+    game::HeroInventory inv(rules::kSeraphim);
+    const uint32_t armour = inv.add_item(thing(4004, rules::cat::Armour, 2, 3));
+    const uint32_t potion = inv.add_item(thing(5171, rules::cat::Potion, 1, 1));
+    const uint32_t big = inv.add_item(thing(5172, rules::cat::Potion, 1, 2));
+    const uint32_t ring = inv.add_item(thing(6001, rules::cat::Ring, 1, 1));
+    const uint32_t rune = inv.add_item(thing(6002, rules::cat::Rune, 1, 1));
+    const uint32_t r0 = inv.revision();
+    const bool by_rows = true, by_columns = false;
+    check(inv.sort_backpack(by_rows) && inv.revision() > r0, "Sortieren nach Zeilen gelingt");
+    auto cell = [&](uint32_t id) {
+        const rules::GridItem* g = inv.backpack().find(id);
+        return g ? g->y * 100 + g->x : -1;
+    };
+    check(cell(rune) == 0 && cell(ring) == 1 && cell(big) == 2 && cell(potion) == 3 && cell(armour) == 4,
+          "Zeilen: Rune, Ring, großer Trank, kleiner Trank, Rüstung von links nach rechts");
+    check(inv.sort_backpack(by_columns), "Sortieren nach Spalten gelingt");
+    check(cell(rune) == 0 && cell(ring) == 100 && cell(big) == 200 && cell(potion) == 400 && cell(armour) == 500,
+          "Spalten: dieselbe Reihenfolge von oben nach unten, jede Fläche belegt");
+    check(inv.backpack().items().size() == 5 && inv.backpack().free_cells() == 160 - 1 - 1 - 2 - 1 - 6,
+          "nichts verloren");
+}
+
 SACRED_TEST(hud_inventory_logic) {
     using game::InventoryResult;
     game::HeroInventory inv(rules::kSeraphim);
@@ -497,6 +522,93 @@ SACRED_TEST_DATA(hud_frame_flow) {
                         !fe.escape_used, stats_only, fe2.escape_used, stowed, !fw.over_ui, !fw.click_used, drank);
         // Tränke für die nächste Auflösung auffüllen.
         hero.give_item(5171);
+    }
+}
+
+namespace {
+// Held, Oberfläche und Klicks auf benannte Ziele für die Tests der Inventarseiten.
+struct PageRig {
+    PageRig(const GameData& g, const int res[2]) : hero(g, 1), ui(fonts), us(make_ui_scale(res[0], res[1])) {
+        hero.learn_art(1, 21, 1);
+        ui.begin(nullptr, us, UiInput());
+    }
+    hud::HudInput input_at(const std::string& target) const {
+        hud::HudInput in;
+        check(hud::Hud::target(target, us, hero.hero_class(), hero.level(), in.mouse_x, in.mouse_y),
+              "Ziel " + target + " gibt es");
+        return in;
+    }
+    hud::HudFrame click(const std::string& target) {
+        hud::HudInput in = input_at(target);
+        in.left_pressed = true;
+        return h.frame(ui, in, hero, 720);
+    }
+    hud::HudFrame rclick(const std::string& target) {
+        hud::HudInput in = input_at(target);
+        in.right_pressed = true;
+        return h.frame(ui, in, hero, 720);
+    }
+    void open() {
+        hud::HudInput key;
+        key.key_inventory = true;
+        h.frame(ui, key, hero, 720);
+    }
+    void close() { h.set_inventory_open(off, &hero); }
+    const bool off = false;
+    game::HeroCharacter hero;
+    FontCache fonts;
+    Ui ui;
+    UiScale us;
+    hud::Hud h;
+};
+}  // namespace
+
+// Reiter des Inventars: Klicks wechseln die Seite und erreichen die Welt nicht, auf der Kunstseite hängt eine Kunst
+// am Zeiger und geht in den Kunstplatz, Schließen setzt zurück.
+SACRED_TEST_DATA(hud_pages) {
+    const GameData& g = game_data(game_dir);
+    for (const auto& res : kRes) {
+        PageRig r(g, res);
+        r.open();
+        const bool starts_on_bag = r.h.page() == 0;
+        const hud::HudFrame ft = r.click("tab:1");
+        const bool tab = r.h.page() == 1 && ft.over_ui && ft.click_used;
+        r.click("cell:0:0");
+        const bool grid_dead = r.hero.inventory().held() == 0;
+        r.click("spot:21");
+        const bool taken = r.h.held_art() == 21;
+        r.click("art:0");
+        const bool placed = r.h.held_art() == 0 && r.hero.art_bar().ids[0] == 21 && r.hero.art_bar().selected == 0;
+        r.rclick("spot:1071");
+        const bool right = r.hero.art_bar().ids[0] == 1071;
+        r.click("spot:21");
+        r.close();
+        const bool reset = r.h.page() == 0 && r.h.held_art() == 0;
+        r.open();
+        r.click("tab:2");
+        const bool combos = r.h.page() == 2;
+        const bool ok = starts_on_bag && tab && grid_dead && taken && placed && right && reset && combos;
+        check(ok, fmt("%gx%g: Reiter, Kunst an den Zeiger und in den Platz, Rechtsklick, Schließen", res[0], res[1]));
+        if (!ok)
+            std::printf("     %d %d %d %d %d %d %d %d\n", starts_on_bag, tab, grid_dead, taken, placed, right, reset,
+                        combos);
+    }
+}
+
+// Sortierknopf im Fenster: der Druck ordnet den Rucksack neu, wechselt die Richtung und erreicht die Welt nicht.
+SACRED_TEST_DATA(hud_pages_sort) {
+    const GameData& g = game_data(game_dir);
+    for (const auto& res : kRes) {
+        PageRig r(g, res);
+        r.open();
+        r.click("tab:2");
+        r.click("tab:0");
+        const bool mode_before = r.h.sort_by_rows();
+        const uint32_t revision = r.hero.inventory().revision();
+        const hud::HudFrame fs = r.click("sort");
+        check(r.h.sort_by_rows() != mode_before && fs.click_used && fs.over_ui &&
+                  r.hero.inventory().revision() > revision,
+              fmt("%gx%g: Sortierknopf ordnet den Rucksack und wechselt die Richtung", res[0], res[1]));
     }
 }
 

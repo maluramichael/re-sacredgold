@@ -204,6 +204,10 @@ bool AutopilotHost::target(const std::string& name, float& x, float& y) {
     return parts_.target(name, x, y);
 }
 
+bool AutopilotHost::over_pages(float x, float y) const {
+    return parts_.over_pages && parts_.over_pages(x, y);
+}
+
 flow::AutopilotPick AutopilotHost::pick(float x, float y) {
     flow::AutopilotPick out;
     game::GameSession* s = session();

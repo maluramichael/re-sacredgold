@@ -93,11 +93,22 @@ public:
     void set_map_open(bool on) { map_open_ = on; }
 
     bool inventory_open() const { return inventory_; }
+    // Liegt der Punkt auf den Reitern oder dem Sortierknopf des offenen Inventars (Maße wie zuletzt gezeichnet)?
+    bool over_pages(const UiScale& us, float sx, float sy) const;
     bool character_open() const { return stats_; }
     bool any_window_open() const { return inventory_ || stats_; }
     // Öffnen zeigt wie das Original Inventar, Ausrüstung und Statistik zusammen.
     void set_inventory_open(bool on, game::HeroCharacter* hero = nullptr);
     void set_character_open(bool on) { stats_ = on; }
+    // Reiter des Inventars: 0 Rucksack, 1 Kampfkünste, 2 Kombos. Das Öffnen beginnt immer beim Rucksack.
+    int page() const { return page_; }
+    void set_page(int page) { page_ = page; }
+    // Kunst am Zeiger (Kunstseite), 0 ohne.
+    uint16_t held_art() const { return held_art_; }
+    // Die Vampirin ist in der Nachtform (die Kunstseite zeigt dann ihre Nachtkünste).
+    void set_night_form(bool on) { night_ = on; }
+    // Sortierknopf: Zeilen (true) oder Spalten, wechselt mit jedem Druck.
+    bool sort_by_rows() const { return sort_rows_; }
     // Fertigkeiten (Vorgabe) oder Attribute im oberen Teil des Statistikfensters.
     bool showing_attributes() const { return show_attributes_; }
     // Lernmodus: die Liste zeigt die Fertigkeiten zur Wahl (docs/module-hud.md "Punkte verteilen").
@@ -127,6 +138,12 @@ private:
     // Gegenstand im Waffenplatz der Leiste, im Maßstab des Originals über den Rand hinaus; shift in x.
     void draw_slot_item(Ui& ui, const game::HeroCharacter& hero, uint32_t type, const RectF& slot, float shift);
     void drink(game::HeroCharacter& hero, int kind, HudFrame& out);
+    // Reiter, Sortierknopf und Kunstseite (hud_pages.cpp). true: der Druck ist verbraucht.
+    bool frame_pages(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
+    RectF tab_rect(Ui& ui, const game::HeroCharacter& hero, int t);
+    void draw_tabs(Ui& ui, game::HeroCharacter& hero);
+    void draw_arts_page(Ui& ui, game::HeroCharacter& hero);
+    void draw_sort_button(Ui& ui);
     bool plus_shown(const game::HeroCharacter& hero, int i) const;
     void press_plus(game::HeroCharacter& hero, int i, HudFrame& out);
 
@@ -140,6 +157,10 @@ private:
     bool stats_ = false;
     bool show_attributes_ = false;
     bool learning_ = false;
+    int page_ = 0;
+    bool sort_rows_ = true;
+    bool night_ = false;
+    uint16_t held_art_ = 0;
     int picture_budget_ = 0;
     uint32_t rail_seed_ = 0x5ac7ed;
     // Tooltip dieses Bilds: Gegenstand (Kennung) oder Text, Lage in virtuellen Pixeln der Gruppe.

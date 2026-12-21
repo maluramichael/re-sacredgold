@@ -50,6 +50,9 @@ int art_slot_count(const HeroCharacter& hero);
 void fill_art_bar(HeroCharacter& hero);
 // Nächste bekannte Kunst auf diesen Platz (rechte Taste auf dem Platz, eigene Festlegung).
 void cycle_art_slot(HeroCharacter& hero, int slot);
+// Legt die gehaltene Kunst auf den Platz und wählt ihn (Kunstseite des Inventars, docs/re/interface.md "Input"); liegt
+// sie schon auf einem anderen Platz, tauschen die beiden. Unbekannte Künste und Plätze ohne Wirkung (false).
+bool put_art_in_slot(HeroCharacter& hero, int slot, uint16_t id);
 const HeroArt* find_art(const HeroCharacter& hero, uint16_t id);
 // Textnummer des Namens (global.res), 0 unbekannt.
 int art_name_text(int id);

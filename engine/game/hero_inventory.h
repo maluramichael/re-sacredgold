@@ -137,6 +137,12 @@ public:
     // Legt den gehaltenen Gegenstand in den Platz, der alte kommt an den Zeiger.
     InventoryResult equip_held(int slot, const rules::RequirementInput& who);
 
+    // ---- Sortieren (Knopf unter dem Rucksack, docs/re/inventory.md "The sort") ----
+    // Nimmt alle Gegenstände des Rucksacks heraus, ordnet sie nach Kategorie (Reihenfolge des Originals) und darin nach
+    // Fläche (große zuerst) und legt sie zeilen- oder spaltenweise neu hin. Passt etwas nicht, bleibt alles wie es war
+    // (false).
+    bool sort_backpack(bool by_rows);
+
     // ---- Rechtsklick ----
     InventoryResult equip_from_backpack(uint32_t id, const rules::RequirementInput& who);
     InventoryResult unequip_to_backpack(int slot);
