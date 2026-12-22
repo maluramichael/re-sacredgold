@@ -6,8 +6,9 @@
 //
 // Herkunft: Questflags und Abschnitte führt der Interpreter (engine/script, OpenSacred docs/re/netscript.md
 // "Quests"); QuestBook mit 0B Quest, 0B Art (0 Titel, 1 Zeile), 01 Textschlüssel (openheilig, docs/module-
-// script.md); der Kompass zeigt auf eine Zelle (63: 0B x, 0B y, 0B Halbmesser) oder ein benanntes Objekt (64)
-// der laufenden Quest (OpenSacred docs/re/netscript.md, Typen 63 und 64). Die Schlüssel werden erst beim Zeigen
+// script.md); der Kompass zeigt auf eine Zelle (63: 0B x, 0B y oder 01 Ort) oder ein benanntes Objekt (64); das
+// letzte 0B nennt die Quest (0x49A4B0, 0x49AC80). Einen Eintrag gibt es erst ab dem Betreten (0x46C160), vorher
+// gehen Zeilen und Ziele verloren (0x4961C1), und er hält zehn Zeilen (0x496215). Die Schlüssel werden erst beim Zeigen
 // über global.res aufgelöst (Spieltexte stehen nicht im Repo).
 #include <cstdint>
 #include <string>
@@ -48,8 +49,11 @@ struct QuestItem {
     std::string key;
 };
 
+constexpr int kCompassRadius = 1200;  // default of a compass goal (0x49A4FC)
+
 class QuestJournal {
 public:
+    static constexpr size_t kMaxLines = 10;  // slots of an entry (+0x28, 0x496215), repeats included
     void log(int32_t quest, int32_t kind, const std::string& key);
     void event(int32_t quest, script::QuestEvent ev);
     void compass_cell(int32_t quest, int x, int y, int radius);
@@ -76,6 +80,7 @@ public:
 private:
     friend struct InteractionSaver;
     QuestRecord& get(int32_t quest);
+    QuestRecord* entry(int32_t quest);  // the entry of an entered quest, else nullptr
     std::vector<QuestRecord> quests_;
     std::vector<QuestItem> items_;
     int next_order_ = 0;

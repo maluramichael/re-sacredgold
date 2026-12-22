@@ -154,7 +154,16 @@ Offen: was die Exe bei einem Klick auf das Tor selbst tut und ob ihr Fenster die
 
 ## Quests
 
-`QuestJournal` (belegt `interact_dialog`): QuestBook (53) Art 0 Titel, Art 1 Zeile; Questereignisse des Interpreters (betreten, erledigt, verloren, zurückgenommen); QuestKompassPos (63) und QuestKompassObj (64) als Ziel der laufenden Quest. `accepted()` liefert die betretenen Quests in der Reihenfolge ihres Betretens: Waldelfe nach dem ersten Gespräch Quest 1 (erledigt, Titel und vier Zeilen, Kompass auf den Dunkelelfen) und Quest 10 (offen). Das Questbuch-Fenster steht im Paket hud (`module-hud.md` "Questbuch").
+`QuestJournal` (belegt `interact_dialog`): QuestBook (53) Art 0 Titel, Art 1 Zeile; Questereignisse des Interpreters (betreten, erledigt, verloren, zurückgenommen); QuestKompassPos (63) und QuestKompassObj (64) als Ziel der genannten Quest, ohne Nummer der laufenden (unten). `accepted()` liefert die betretenen Quests in der Reihenfolge ihres Betretens: Waldelfe nach dem ersten Gespräch Quest 1 (erledigt, Titel und vier Zeilen, Kompass auf den Dunkelelfen) und Quest 10 (offen). Das Questbuch-Fenster steht im Paket hud (`module-hud.md` "Questbuch").
+
+Regeln des Eintrags, an der GOG-Exe gelesen (22.12.2026, Karte SAC-3869, Tests `quest_log_entry_rules` und `quest_log_shaddar_nur_goal`):
+
+- Einen Eintrag (`0x174` Byte, Liste bei `+0x424` des Skriptmanagers) legt erst das Betreten an (`0x46C160`, angehängt ab `0x46C2F2`). QuestBook und die Kompassbefehle suchen ihn über die Questnummer (`+0x08`); ohne Eintrag geht der Befehl verloren (`0x4961C1`, `0x49A801`).
+- QuestBook (`0x496080`): Art durch zehn teilbar ist der Titel (`+0x24`, `0x4961C6`), sonst kommt die Zeile in den ersten freien von zehn Plätzen ab `+0x28`; sind alle belegt, fällt sie weg (`0x496215`). Wiederholungen belegen einen Platz.
+- QuestKompassPos (`0x49A4B0`): der Ort ist ein DefPos-Name (`01`) oder die ersten zwei `0B`. Das `0B` danach ist die Quest, ein zweites `01` nennt eine Variable mit ihrer Nummer. Ohne beides gilt die laufende Quest. Ein unbekannter Name ändert nichts. Der Halbmesser (`+0x20`) ist 1200, außer ein Name beginnt mit `rad:` (kommt in den Skripten nicht vor).
+- QuestKompassObj (`0x49AC80`): `01` Kreatur, das letzte `0B` die Quest.
+- Bis zum 22.12.2026 las die Engine das dritte `0B` als Halbmesser und überging jeden benannten Ort. Im Baum der Seraphim sind das 1.253 der 2.058 Datensätze von QuestKompassPos, dazu 313 Kompassbefehle in Funktionen ohne eigene Quest: der Kompass blieb dort auf dem alten Ziel.
+- Nicht gebaut: ein DefPos mit 0, 0 meint die Stelle bei `+0x76AC` (`0x49A686`, vermutlich der Held). Das kommt nur bei den dynamischen Quests vor, die es ohne Questpool nicht gibt.
 
 Kapitel (selbst gelesen): `SetQuestInfo` (87, `0x4A6EA0`) schreibt sein letztes 0B in `+0x16C` des Eintrags der laufenden Quest (`0x4A6F83`); der Aufbau des Buchs legt Kapitel c + 1 ins Kapitel c und 0 ins erste (`0x6B089C` bis `0x6B08BE`). Dass ein neuer Eintrag das Kapitel der neuesten Hauptquest bekommt (`0x46C160`), ist aus OpenSacred `docs/re/netscript.md` übernommen. Aus Ständen des Originals kommt das Kapitel mit: es steht im Eintrag bei `+0x168` (an den Testständen: Quest 1 Kapitel 0, Quest 9 Kapitel 1).
 

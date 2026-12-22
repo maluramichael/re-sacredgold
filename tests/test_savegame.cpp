@@ -321,8 +321,8 @@ SACRED_TEST_DATA(savegame_roundtrip) {
         const game::Hero& h0 = s.game().hero();
         p.in->drop_loot({li}, h0.x + 40, h0.y + 40, h0.floor);
         p.in->triggers().set_barred("SaveTestDoor", true);
-        p.in->hook_quest_log(9001, 0, text_of_quest);
         p.in->hook_quest_event(9001, script::QuestEvent::Entered);
+        p.in->hook_quest_log(9001, 0, text_of_quest);
         s.interpreter().set_var("SaveTestVar", 4242);
         s.interpreter().set_var("SaveTestZwei", -7);
         // Ein Stück laufen, mitten im Weg speichern.

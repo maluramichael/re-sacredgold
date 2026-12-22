@@ -71,8 +71,8 @@ Namen: Schlüsselwörter des im Original eingebauten Skriptübersetzers. "S" hei
 | 60 | `SetButton` | S | 40.307 | Host | Dialogknopf: 01 Text, 01 Funktion [OS][OH] |
 | 61 | `ChDlgText` | S | 0 | Host | kommt nicht vor [OH] |
 | 62 | `NOP` | S | 29.734 | kein Fall | ohne Wirkung, kein Fall im Original [OS][E] |
-| 63 | `QuestKompassPos` | S | 23.606 | Host | Questkompass auf eine Zelle [OS] |
-| 64 | `QuestKompassObj` | S | 17.564 | Host | Questkompass auf ein Objekt [OS] |
+| 63 | `QuestKompassPos` | S | 23.606 | Host | Questkompass auf eine Zelle: 01 Ort oder 0B x, 0B y, dann 0B Quest (`0x49A4B0`) [E] |
+| 64 | `QuestKompassObj` | S | 17.564 | Host | Questkompass auf ein Objekt: 01 Name, 0B Quest (`0x49AC80`) [E] |
 | 65 | `DefNum` | S | 22 | Variable | wie SetVar, gleicher Fall [E] |
 | 66 | `ELSEIF` | S | 60.624 | Ablauf | im Fluss erreicht: weiter hinter den Datensatz nach dem nächsten ELSE [OS] |
 | 67 | `SetVar` | S | 67.037 | Variable | Variable setzen: 01 Name, 0B Wert oder zweites 01 (Wert dieser Variable) [E] |

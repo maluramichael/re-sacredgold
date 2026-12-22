@@ -14,13 +14,19 @@ QuestRecord& QuestJournal::get(int32_t quest) {
     return quests_.back();
 }
 
+QuestRecord* QuestJournal::entry(int32_t quest) {
+    for (QuestRecord& q : quests_)
+        if (q.id == quest) return q.entered() ? &q : nullptr;
+    return nullptr;
+}
+
 void QuestJournal::log(int32_t quest, int32_t kind, const std::string& key) {
-    if (quest <= 0) return;
-    QuestRecord& q = get(quest);
-    if (kind == 0)
-        q.title_key = key;
-    else
-        q.line_keys.push_back(key);
+    QuestRecord* q = entry(quest);
+    if (!q || key.empty()) return;
+    if (kind % 10 == 0)
+        q->title_key = key;
+    else if (q->line_keys.size() < kMaxLines)
+        q->line_keys.push_back(key);
 }
 
 void QuestJournal::event(int32_t quest, script::QuestEvent ev) {
@@ -29,6 +35,9 @@ void QuestJournal::event(int32_t quest, script::QuestEvent ev) {
     switch (ev) {
         case script::QuestEvent::Entered:
             if (q.order < 0) {
+                q.title_key.clear();
+                q.line_keys.clear();
+                q.goal = QuestGoal();
                 // Ein neuer Eintrag übernimmt das Kapitel der neuesten Hauptquest (0x46C160, übernommen).
                 if (q.chapter == 0) {
                     int newest = -1;
@@ -75,20 +84,20 @@ void QuestJournal::add_item(int32_t type, const std::string& key) {
 }
 
 void QuestJournal::compass_cell(int32_t quest, int x, int y, int radius) {
-    if (quest <= 0) return;
-    QuestRecord& q = get(quest);
-    q.goal = QuestGoal();
-    q.goal.cell = true;
-    q.goal.x = x;
-    q.goal.y = y;
-    q.goal.radius = radius;
+    QuestRecord* q = entry(quest);
+    if (!q) return;
+    q->goal = QuestGoal();
+    q->goal.cell = true;
+    q->goal.x = x;
+    q->goal.y = y;
+    q->goal.radius = radius;
 }
 
 void QuestJournal::compass_object(int32_t quest, const std::string& name) {
-    if (quest <= 0) return;
-    QuestRecord& q = get(quest);
-    q.goal = QuestGoal();
-    q.goal.object = name;
+    QuestRecord* q = entry(quest);
+    if (!q) return;
+    q->goal = QuestGoal();
+    q->goal.object = name;
 }
 
 void QuestJournal::restore_accepted(const std::vector<QuestRecord>& accepted) {

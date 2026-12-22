@@ -567,19 +567,13 @@ bool Interaction::hook_world_record(const Record& r, const CallContext& ctx) {
             push_info(std::move(l));
             return true;
         }
-        case 63: {  // QuestKompassPos: 0B x, 0B y, 0B Halbmesser
-            int v[3] = {0, 0, 0};
-            int k = 0;
-            for (const Operand& op : r.operands)
-                if (op.tag == 0x0B && k < 3) v[k++] = it.number(op);
-            if (k < 2) return false;
-            journal_.compass_cell(ctx.quest, v[0], v[1], v[2]);
-            return true;
-        }
-        case 64: {  // QuestKompassObj: 01 Name
+        case 63:  // QuestKompassPos
+            return compass_record(r, ctx);
+        case 64: {  // QuestKompassObj: 01 creature, 0B quest (0x49AC80), without it the running quest
             const Operand* n = r.find(0x01);
             if (!n) return false;
-            journal_.compass_object(ctx.quest, it.expand(n->s));
+            const Operand* quest = r.find_last(0x0B);
+            journal_.compass_object(quest ? it.number(*quest) : ctx.quest, it.expand(n->s));
             return true;
         }
         case 117: {  // ActivateQuest (0x48D930): das letzte 0B
@@ -591,6 +585,31 @@ bool Interaction::hook_world_record(const Record& r, const CallContext& ctx) {
         default:
             return item_record(r, ctx);
     }
+}
+
+// QuestKompassPos (0x49A4B0): the place is a DefPos name (01) or the first two 0B; the next 0B, or a second 01 naming a
+// variable, is the quest. Without it the running quest. A name without a DefPos entry changes nothing.
+bool Interaction::compass_record(const script::Record& r, const script::CallContext& ctx) {
+    const script::Interpreter& it = s_.interpreter();
+    int x = -1, y = -1;
+    int32_t quest = ctx.quest;
+    bool named = false;
+    for (const script::Operand& op : r.operands) {
+        if (op.tag == 0x01 && named) {
+            it.get_var(it.expand(op.s), quest);
+        } else if (op.tag == 0x01) {
+            named = true;
+            if (const auto* place = it.find_defpos(it.expand(op.s)); place && place->count >= 2) {
+                x = place->v[0];
+                y = place->v[1];
+            }
+        } else if (op.tag == 0x0B) {
+            (x == -1 ? x : y == -1 ? y : quest) = it.number(op);
+        }
+    }
+    if (x < 0 || y < 0) return false;
+    journal_.compass_cell(quest, x, y, kCompassRadius);
+    return true;
 }
 
 void Interaction::push_info(InfoLine l) {
