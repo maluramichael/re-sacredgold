@@ -92,4 +92,12 @@ void UiScale::to_virtual(float sx, float sy, float& vx, float& vy) const {
     vy = (sy - off_y) / scale;
 }
 
+float pointer_in_picture(int window_pixel, int window, int picture) {
+    return (float(window_pixel) + 0.5f) * float(picture) / float(window > 0 ? window : 1);
+}
+
+float pointer_pixel(float position) {
+    return std::floor(position);
+}
+
 }  // namespace sacred

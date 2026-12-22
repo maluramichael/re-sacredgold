@@ -2111,8 +2111,8 @@ int GameShell::run() {
             mouse = sf_.left;
         }
         if (manual && window_->mouse_seen() && !sf_.pointer) {
-            in.mouse_x = float(window_->mouse_x()) * float(r_->width()) / float((std::max)(1, window_->width()));
-            in.mouse_y = float(window_->mouse_y()) * float(r_->height()) / float((std::max)(1, window_->height()));
+            in.mouse_x = pointer_in_picture(window_->mouse_x(), window_->width(), r_->width());
+            in.mouse_y = pointer_in_picture(window_->mouse_y(), window_->height(), r_->height());
         }
         if (manual) mouse = mouse || window_->mouse_left();
         in.mouse_down = mouse;

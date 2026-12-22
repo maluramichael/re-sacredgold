@@ -279,8 +279,10 @@ void SmithWindow::draw_overlay(Ui& ui, const Hud& hud, const interact::Interacti
     if (b.upgrade) {
         for (int i = 0; i < rules::kUpgradeButtons; ++i)
             if (rules::upgrade_type(i, b.tier, b.dwarf) == b.upgrade && mouse_x_ >= 0)
-                draw_piece(ui, img, i == 2 && b.dwarf ? 1606 : 259 + i,
-                           RectF{mouse_x_ / us.scale - 30, mouse_y_ / us.scale - 30, 61, 60}, kA);
+                draw_piece(
+                    ui, img, i == 2 && b.dwarf ? 1606 : 259 + i,
+                    RectF{pointer_pixel(mouse_x_) / us.scale - 30, pointer_pixel(mouse_y_) / us.scale - 30, 61, 60},
+                    kA);
         return;
     }
     if (hero.inventory().held()) return;

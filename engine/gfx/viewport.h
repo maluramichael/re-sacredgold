@@ -35,4 +35,12 @@ struct UiScale {
 UiScale make_ui_scale(int screen_w, int screen_h, int virt_w = 1024, int virt_h = 768, bool integer_scale = false,
                       float max_scale = 0);
 
+// Mouse position in the picture along one axis, from the window pixel under the pointer. It is the centre of that
+// pixel: the renderers paint a pixel when its centre lies inside a shape, so the hit test has to ask about the same
+// point. With the corner of the pixel, clicks on an edge miss by one at fractional scales. window and picture are the
+// sizes of the client area and of the back buffer, equal except while the size changes.
+float pointer_in_picture(int window_pixel, int window, int picture);
+// The other way for things drawn at the pointer: the whole pixel that holds the position, so they stay sharp.
+float pointer_pixel(float position);
+
 }  // namespace sacred

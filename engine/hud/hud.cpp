@@ -894,7 +894,7 @@ void draw_tip_box(Ui& ui, const HudImages& img, const std::vector<TipLine>& line
 void Hud::draw_cursor(Ui& ui, const game::HeroCharacter* hero, float mx, float my) {
     if (!ui.renderer() || !images_ || mx < 0 || my < 0) return;
     const float s = ui.scale().scale;
-    const float vx = mx / s, vy = my / s;
+    const float vx = pointer_pixel(mx) / s, vy = pointer_pixel(my) / s;
     const game::InventoryItem* held = hero ? hero->inventory().held_item() : nullptr;
     if (held_art_) {
         // Kunst am Zeiger: das kräftige Bild mittig, ohne Pfeil (arts.md "The spells page").

@@ -206,12 +206,12 @@ int preview_game(const Options& opt, const Vfs& vfs) {
         if (left && !prev_left) {
             press_time = game_time;
             reorder = 0;
-            click_at(window.mouse_x(), window.mouse_y());
+            click_at(window.mouse_x() + 0.5, window.mouse_y() + 0.5);
         } else if (left && game_time - press_time > 0.4) {
             reorder -= dt;
             if (reorder <= 0) {
                 reorder = 0.1;
-                click_at(window.mouse_x(), window.mouse_y());
+                click_at(window.mouse_x() + 0.5, window.mouse_y() + 0.5);
             }
         }
         prev_left = left;

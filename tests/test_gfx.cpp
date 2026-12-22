@@ -15,6 +15,7 @@
 #include "gfx/viewport.h"
 #include "platform/window.h"
 #include "ui/settings.h"
+#include "ui/ui.h"
 
 using namespace sacred;
 using sacred::test::check;
@@ -26,6 +27,61 @@ bool same_rect(const RectI& r, int x, int y, int w, int h) {
 }
 bool approx(float a, float b) {
     return std::fabs(a - b) < 0.01f;
+}
+// Four neighbouring buttons with odd edges, so that at 1.5 the edges fall between two pixels.
+constexpr uint32_t kButtonGround = 0xff000000u;
+struct TestButton {
+    RectF rect;
+    uint32_t color = 0;
+};
+constexpr TestButton kButtons[] = {{{3, 5, 31, 17}, 0xffff0000u},
+                                   {{34, 5, 20, 17}, 0xff00ff00u},
+                                   {{3, 22, 31, 9}, 0xff0000ffu},
+                                   {{101, 70, 1, 1}, 0xffffffffu}};
+
+// The rasterizer rounds corners to 1/16 pixel: an edge closer than half of that to the centre of the pixel, but not on
+// it, may be painted on the other side of the centre.
+bool rounded_edge(const UiScale& us, Anchor anchor, const UiInput& in) {
+    const auto close = [](float edge, float centre) {
+        const float d = std::fabs(edge - centre);
+        return d > 0 && d <= 1.0f / 32;
+    };
+    for (const TestButton& b : kButtons) {
+        const RectF s = us.place(b.rect, anchor);
+        if (close(s.x, in.mouse_x) || close(s.x + s.w, in.mouse_x) || close(s.y, in.mouse_y) ||
+            close(s.y + s.h, in.mouse_y))
+            return true;
+    }
+    return false;
+}
+
+// Color of the button that the pointer hits, the ground if none.
+uint32_t hit_color(const Ui& ui, Anchor anchor) {
+    uint32_t hit = kButtonGround;
+    for (const TestButton& b : kButtons)
+        if (ui.hover(b.rect, anchor)) hit = b.color;
+    return hit;
+}
+
+// Paints the buttons and counts the window pixels where the pointer hits something else than what is painted there.
+int pixels_hit_wrong(int w, int h, const UiScale& us, Anchor anchor) {
+    FontCache fonts;
+    SoftRenderer r(w, h);
+    Ui ui(fonts);
+    r.begin_frame(kButtonGround);
+    ui.begin(&r, us, UiInput{});
+    for (const TestButton& b : kButtons) ui.fill(b.rect, b.color, anchor, BlendMode::Opaque);
+    r.end_frame(nullptr);
+    int wrong = 0;
+    for (int i = 0; i < w * h; ++i) {
+        const int x = i % w, y = i / w;
+        UiInput in;
+        in.mouse_x = pointer_in_picture(x, w, w);
+        in.mouse_y = pointer_in_picture(y, h, h);
+        ui.begin(nullptr, us, in);
+        if (hit_color(ui, anchor) != r.target().at(x, y) && !rounded_edge(us, anchor, in)) ++wrong;
+    }
+    return wrong;
 }
 int max_channel_diff(uint32_t a, uint32_t b) {
     int m = 0;
@@ -124,6 +180,28 @@ SACRED_TEST(gfx_ui_scale) {
           "2560x1440 und 4K: 1,5, auch im ganzzahligen Modus");
     check(approx(make_ui_scale(1920, 1080, 1024, 768, kFitted, def.ui_scale).scale, 1080.0f / 768.0f),
           "1920x1080: Einpassen (1,41) liegt unter dem Höchstfaktor");
+}
+
+// SAC-5597: the button under the pointer is the one painted there, for every pixel of the window.
+SACRED_TEST(gfx_pointer_hits_the_pixel_shown) {
+    const int sizes[][2] = {{192, 144}, {193, 147}, {128, 96}, {101, 77}, {180, 101}, {256, 192}};
+    for (const auto& size : sizes) {
+        const UiScale us = make_ui_scale(size[0], size[1], 128, 96);
+        for (const Anchor anchor : {Anchor::Center, Anchor::TopLeft, Anchor::BottomRight}) {
+            const int wrong = pixels_hit_wrong(size[0], size[1], us, anchor);
+            char what[120];
+            std::snprintf(what, sizeof(what), "%dx%d, scale %.3f, anchor %d: %d pixels hit another button", size[0],
+                          size[1], double(us.scale), int(anchor), wrong);
+            check(wrong == 0, what);
+        }
+    }
+    // Scale 1.5: the button from 3 to 34 covers 4.5 to 51, so the pixels 4 (its centre is the edge) to 50.
+    const UiScale us = make_ui_scale(192, 144, 128, 96);
+    float vx = 0, vy = 0;
+    us.to_virtual(pointer_in_picture(4, 192, 192), pointer_in_picture(7, 144, 144), vx, vy);
+    check(approx(us.scale, 1.5f) && int(vx) == 3 && int(vy) == 5, "scale 1.5: window pixel (4, 7) is (3, 5)");
+    check(approx(pointer_in_picture(10, 100, 200), 21), "window half as large as the picture: centre of the pixel");
+    check(approx(pointer_pixel(pointer_in_picture(10, 100, 100)), 10), "the pointer is drawn at the whole pixel");
 }
 
 SACRED_TEST(gfx_soft_blend) {

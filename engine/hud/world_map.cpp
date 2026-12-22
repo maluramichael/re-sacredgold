@@ -195,10 +195,10 @@ MapFrame WorldMapWindow::before_hud(const UiScale& us, HudInput& in, const MapIn
         }
         if (known && !pin_mode_ && !map.left_down && !map.right_down && !on_bar) {
             const double step = kScrollSpeed * in.dt;
-            if (in.mouse_x < us.scale) scroll_x_ -= step;
-            if (in.mouse_x >= float(us.screen_w) - 2 * us.scale) scroll_x_ += step;
-            if (in.mouse_y < us.scale) scroll_y_ -= step;
-            if (in.mouse_y >= float(us.screen_h) - 2 * us.scale) scroll_y_ += step;
+            if (pointer_pixel(in.mouse_x) < us.scale) scroll_x_ -= step;
+            if (pointer_pixel(in.mouse_x) >= float(us.screen_w) - 2 * us.scale) scroll_x_ += step;
+            if (pointer_pixel(in.mouse_y) < us.scale) scroll_y_ -= step;
+            if (pointer_pixel(in.mouse_y) >= float(us.screen_h) - 2 * us.scale) scroll_y_ += step;
         }
         clamp(us);
         // Die Lupe blendet mit 5 je Sekunde ein und aus.
@@ -379,7 +379,8 @@ void WorldMapWindow::draw(Ui& ui, const HudImages& img, MapTextures& tex, const 
 
 bool WorldMapWindow::draw_cursor(Ui& ui, MapTextures& tex, float mouse_x, float mouse_y) const {
     if (!open_ || !pin_mode_ || !ui.renderer() || mouse_x < 0 || mouse_y < 0) return false;
-    const float x = mouse_x / ui.scale().scale - 16, y = mouse_y / ui.scale().scale - 16;
+    const float s = ui.scale().scale;
+    const float x = pointer_pixel(mouse_x) / s - 16, y = pointer_pixel(mouse_y) / s - 16;
     const float xs[4] = {x, x + 64, x + 64, x}, ys[4] = {y, y, y + 64, y + 64};
     const TextureId t = tex.get(*ui.renderer(), "MOUSE_PUSHPIN.TGA");
     draw_texture_quad(ui, t, xs, ys, Anchor::TopLeft);

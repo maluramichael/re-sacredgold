@@ -175,8 +175,8 @@ int preview_menu(const Options& opt, const Vfs& vfs) {
             in.mouse_y = p.y;
         } else if (window.mouse_seen()) {
             // Fensterpixel auf Bildspeicherpixel (gleich groß außer bei Größenwechseln).
-            in.mouse_x = float(window.mouse_x()) * float(r->width()) / float((std::max)(1, window.width()));
-            in.mouse_y = float(window.mouse_y()) * float(r->height()) / float((std::max)(1, window.height()));
+            in.mouse_x = pointer_in_picture(window.mouse_x(), window.width(), r->width());
+            in.mouse_y = pointer_in_picture(window.mouse_y(), window.height(), r->height());
         }
         in.key_up = keys.edge(window, VK_UP);
         in.key_down = keys.edge(window, VK_DOWN);
