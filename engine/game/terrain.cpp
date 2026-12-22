@@ -95,6 +95,12 @@ bool Terrain::walkable(int cx, int cy, int floor) {
     return true;
 }
 
+bool Terrain::spell_passes(int cx, int cy, int floor) {
+    if (walkable(cx, cy, floor)) return true;
+    const Cell* c = level_cell(cx, cy, floor);
+    return c && (c->ground & 0x0F) == 2;
+}
+
 bool Terrain::mount_blocked(int cx, int cy, int floor) {
     const Cell* c = level_cell(cx, cy, floor);
     if (!c) return false;

@@ -1,0 +1,12 @@
+# Gladiator: easter egg near Drakenden (docs/abweichungen.md "Easter Eggs und Sonderausrüstung"). Sector55034Init puts the
+# Hockey Mask (3268) at 3544,2220 and the Battered Machete (1820) at 3542,2222 on the ground, in every script tree. Only
+# the Gladiator may wear them. The way is 3,577 cells long and leads through creatures of level 29 to 44, too much for a
+# hero fresh from the garrison: exploration run only (tools/autopilot.ps1 -Explore -Class 2).
+step S11
+limit 1500
+protect on
+march 3546 2224 2
+shot 16-jason
+loot 6
+shot 17-jason-aufgehoben
+protect off

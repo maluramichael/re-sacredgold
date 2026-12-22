@@ -106,20 +106,23 @@ bool HeroArts::cast_mage() {
     };
     switch (id) {
         case 1: {  // Phasen: Schritte zu 10 zum Punkt, der letzte begehbare ist das Ziel, nach 3,35 / 1,2 s dort
-            const double reach = double((std::min)(200, 80 + 10 * L));
-            double dx = tx - h.x, dy = ty - h.y;
+            // Steps of the exe (0x52292D to 0x522A92): water and other cells of nibble 2 are crossed, only a wall ends
+            // the way (0x636A60); a cell to stand on is remembered as the landing place (0x636DB0).
+            const int reach = (std::min)(200, 80 + 10 * L);
+            const double dx = tx - h.x, dy = ty - h.y;
             const double len = std::hypot(dx, dy);
             if (len < 1.0) return true;
-            dx /= len;
-            dy /= len;
-            const double sx = std::floor(10.0 * dx), sy = std::floor(10.0 * dy);
+            const double sx = std::trunc(10.0 * dx / len), sy = std::trunc(10.0 * dy / len);
             double lx = h.x, ly = h.y;
-            for (int i = 1; i <= int(reach); ++i) {
+            for (int i = 0; i < reach && 10.0 * i < len; ++i) {
                 const double nx = h.x + sx * i, ny = h.y + sy * i;
-                if (!s_.terrain().walkable(unit_to_cell(nx), unit_to_cell(ny), h.floor)) break;
-                if ((nx - h.x) * dx + (ny - h.y) * dy > len) break;  // nicht über den Punkt hinaus
-                lx = nx;
-                ly = ny;
+                const int cx = unit_to_cell(nx), cy = unit_to_cell(ny);
+                if (s_.terrain().walkable(cx, cy, h.floor)) {
+                    lx = nx;
+                    ly = ny;
+                } else if (!s_.terrain().spell_passes(cx, cy, h.floor)) {
+                    break;
+                }
             }
             Later l;
             l.at = now_ + 3.347 / 1.2;

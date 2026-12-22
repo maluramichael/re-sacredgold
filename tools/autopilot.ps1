@@ -8,7 +8,7 @@
 #   pwsh -File tools/autopilot.ps1 -Png <ordner>         Bilder der Wegmarken zusätzlich als PNG dorthin
 #   pwsh -File tools/autopilot.ps1 -Record <ordner>      Video des Laufs mit Ton (1920x1080, ffmpeg im PATH) und .txt dazu
 #   pwsh -File tools/autopilot.ps1 -Explore              Erkundungslauf mit Cheats (töten, Tempo 3x), kein Beweis;
-#                                                        fährt auch tests/playthrough/erkundung
+#                                                        fährt auch tests/playthrough/erkundung (mit -Class n: erkundung/klasse<n>)
 #   -IfData: ohne Spieldaten still überspringen (Exitcode 0).
 # Exitcode 0: der Lauf kommt so weit wie vermerkt (durch, oder bis zur Zeile "gap" der Routen); sonst der des Spiels.
 param([switch]$Build, [switch]$IfData, [string]$To = "", [string]$Out = "", [string]$Png = "", [int]$TimeoutSec = 1500, [int]$Seed = 1, [switch]$Explore, [int]$Class = 1, [string]$Record = "", [double]$Tempo = 0, [string]$From = "")
@@ -44,14 +44,18 @@ $bin = Join-Path $repo ".local/bin"
 $env:SACRED_BACKGROUND = "1"
 if ($To) { $env:SACRED_PLAY_TO = $To } else { Remove-Item env:SACRED_PLAY_TO -ErrorAction SilentlyContinue }
 $routes = Join-Path $repo "tests/playthrough"
-if ($Explore -and $Class -eq 1) {
-	# Dazu die Abschnitte, die der Beweislauf noch nicht trägt (tests/playthrough/erkundung): ihre Namen setzen die
-	# Zählung fort, im Erkundungslauf laufen sie hinter den anderen.
+if ($Explore) {
+	# Dazu die Abschnitte, die der Beweislauf noch nicht trägt (tests/playthrough/erkundung, je Klasse erkundung/klasse<n>):
+	# ihre Namen setzen die Zählung fort, im Erkundungslauf laufen sie hinter den anderen.
 	$all = Join-Path $Out "routes"
-	New-Item -ItemType Directory -Force $all | Out-Null
-	Remove-Item (Join-Path $all "*.route")
+	$sub = if ($Class -eq 1) { "" } else { "klasse$Class" }
+	$own = Join-Path $all $sub
+	New-Item -ItemType Directory -Force $own | Out-Null
+	Remove-Item (Join-Path $all "*.route"), (Join-Path $own "*.route") -ErrorAction SilentlyContinue
 	Copy-Item (Join-Path $routes "*.route") $all
-	if (Test-Path (Join-Path $routes "erkundung")) { Copy-Item (Join-Path $routes "erkundung/*.route") $all -ErrorAction SilentlyContinue }
+	foreach ($set in (Join-Path $routes $sub), (Join-Path $routes "erkundung/$sub")) {
+		Copy-Item (Join-Path $set "*.route") $own -ErrorAction SilentlyContinue
+	}
 	$routes = $all
 }
 $a = @("-autopilot", "-data", "`"$game`"", "-routes", "`"$routes`"", "-autopilot-out", "`"$Out`"")

@@ -34,7 +34,7 @@ namespace {
 constexpr double kDt = 1.0 / 60.0;
 const int kSeraphimArts[] = {1017, 1018, 1019, 1020, 1054, 1069, 1070, 1071, 1072, 13, 15, 17, 18, 19, 20, 21, 22};
 
-std::string num(double v) {
+[[maybe_unused]] std::string num(double v) {
     char buf[32];
     std::snprintf(buf, sizeof(buf), "%.3f", v);
     return buf;
@@ -47,10 +47,11 @@ struct ArtFixture {
     std::unique_ptr<interact::Interaction> in;
     std::unique_ptr<ModelPak> pak;
     std::unique_ptr<scene::ActorModels> models;
-    ArtFixture(const std::string& dir, int hero_class) : vfs(dir, "") {
+    ArtFixture(const std::string& dir, int hero_class, bool sync_sectors = false) : vfs(dir, "") {
         game::SessionConfig cfg;
         cfg.hero.hero_class = hero_class;
         cfg.seed = 7;
+        cfg.sync_sectors = sync_sectors;
         s = std::make_unique<game::GameSession>(vfs, cfg);
         in = std::make_unique<interact::Interaction>(*s);
         s->load_all();
@@ -140,19 +141,19 @@ struct ArtFixture {
     }
 };
 
-bool started(game::ArtOrder o) {
+[[maybe_unused]] bool started(game::ArtOrder o) {
     return o == game::ArtOrder::Started || o == game::ArtOrder::Walking;
 }
 
 // Flächen der Künste, die als Ringe stehen.
-int rings(ArtFixture& f) {
+[[maybe_unused]] int rings(ArtFixture& f) {
     int n = 0;
     for (const game::ArtVisual& v : f.arts().visuals()) n += v.kind == game::ArtVisual::Kind::Ring ? 1 : 0;
     return n;
 }
 
 // Alles Laufende weg, der Held zurück auf den Platz, keine Kreaturen.
-void again(ArtFixture& f) {
+[[maybe_unused]] void again(ArtFixture& f) {
     f.arts().reset();
     f.home();
     f.clear();

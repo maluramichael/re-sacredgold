@@ -147,3 +147,22 @@ Stand 22.12.2026, Karte SAC-3872. Hilfen und Handbuch sagen Verschiedenes über 
 | Die Nachtform verliert am Tag langsam Leben (Lösungshilfe von Matt P) | Stimmt. Im Freien und im Erdgeschoss alle 4 s ein Anteil des Lebens, nie das letzte (`0x560A16`). Im Verlies, in oberen Stockwerken, nachts und in der Dämmerung nichts | gebaut 22.12.2026, vorher fehlte der Brand |
 | Vampirismus lindert den Schaden am Tag (Handbuch) | Stimmt. Der Verlust hängt am Quadrat von L / (L + S), L Stufe der Wandlung, S Fertigkeit (`0x560AD2`) | gebaut |
 | Am Tag kann sie sich nicht verwandeln | Stimmt nicht. 1022 geht zu jeder Zeit, am Tag hält die Nachtform nur halb so lange (`0x5128C3`) | gleich |
+
+## 8. Easter Eggs und Sonderausrüstung
+
+Stand 22.12.2026, Karte SAC-3870. Lösungshilfen (Matt P auf cheatbook.de) nennen vier versteckte Dinge und vermuten, dass manche in neueren Fassungen fehlen. Gelesen sind die Skriptbäume und Tabellen der GOG-Fassung 2.28: alle vier sind noch da. Das laufende Original wurde dafür nicht gestartet. Tests: `easter_egg_jason`, `easter_egg_jacquaire`, `easter_egg_lightsaber`, `easter_egg_island`, `phase_shift_stops_at_walls`. Zum Anspielen: `tools/try.txt`, Zeilen `jason`, `jacquaire`, `lightsaber`, `island`.
+
+| Fund | Befund im Skript | Engine |
+|---|---|---|
+| Jasons Maske und Machete bei Drakenden | `Sector55034Init` legt in jedem Baum (Haupt- und Addon-Bäume) die Hockey Mask (Typ 3268) auf Zelle 3544,2220 und die Battered Machete (Typ 1820) auf 3542,2222, offen auf den Boden und für jede Klasse. Anlegen darf beide nur der Gladiator (Klassenbits in `weapon.pak`). Das Grab "Jason of the Price" (`GRAB_187`, 4170,2334) gibt nichts davon | wie im Skript, zu Fuß erreichbar; Route `tests/playthrough/erkundung/klasse2/05_jason` (nur mit `-Explore`) |
+| Jacquaire's Battle Uniform | Quest 9006 "The Unknown Warrior" (Begleiter `res:17518` bei 1419,3541) richtet 9007 "Jacquaire's Battle Uniform" ein. Vier Teile: Axt 1741 vom Dieb (`res:17524`, 2585,1827), Helm 3846 und Rüstung 3852 vom Händler (`res:17530`, 800 Gold), Schild 1217 vom Hehler (`res:17529`). Jacquaire behält sie, der Lohn ist `Gewinn 34,20,5`. Das Set "Jacquaire's Looks" (Typen 7550 bis 7553) trägt nur der Gladiator | wie im Skript, Quest 9007 im Test ab ihrer Einrichtung durchgespielt |
+| Lichtschwert der Seraphim | Gefangene `res:17436` (3782,99), Wächter `res:17435`. Nur der Seraphim-Zweig von `Dialog:ziel209` ruft `undweiter209`: sie steht danach in der Wüste (3973,3370) zwischen sieben Angreifern, und `beweise209` legt ein Buch (4304) und das Magic Saber of Light (3072) hin. Andere Klassen bekommen eine Rune (`exit209`). Die übrigen Lichtschwerter (2296 bis 2304) nennt kein Skript | wie im Skript |
+| Versteckte Insel bei "Silverbell" | Den Ort "Silverbell" gibt es in den Texten von 2.28 nicht, gemeint ist vermutlich Silver Creek (3120,2774). Dort liegt im Wasser eine abgetrennte Fläche (694 Zellen, x 3236 bis 3291, y 2836 bis 2869): der zweite Startplatz des Mehrspielers (`MPStart2`) mit Schmied, Händler, Kampfkunstmeister, Truhe und einem Ausgang (3248,2849), der nach 3358,2529 versetzt. Vom Ufer bei 3297,2870 sind es 849 Einheiten, Phasen reicht auf Stufe 1 schon 900 | war falsch, seit 22.12.2026 richtig: Phasen endete am Wasser |
+
+Belege an der Exe für Phasen (Kunst 1):
+
+- Schritte zu 10 Einheiten zum Zielpunkt, je Achse gegen 0 abgeschnitten (`0x52292D` bis `0x522A92`), höchstens so viele wie die Reichweite (`0x4D26B0`).
+- Der Weg endet, wo `0x636A60` falsch ist: durch kommt, was begehbar ist (`0x636C10`), und jede Zelle mit unterem Halbbyte 2 (Wasser, Hindernis). Halbbyte 1 (Wand) und Flag 8 halten auf.
+- Landeplatz ist die letzte Zelle, die für die Figur begehbar ist (`0x636DB0`).
+
+Die Exe nimmt beim Erzeugen die Typen 1820 und 3268 von den Anforderungen an Attribute und Fertigkeiten aus (`0x5D48E3` bis `0x5D4905`, die Stufe rechnet sie bei `0x5D49AB` neu). In 2.28 stehen dort ohnehin nur Nullen, die Engine braucht die Ausnahme nicht.
