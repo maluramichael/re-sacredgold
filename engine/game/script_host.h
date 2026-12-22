@@ -260,6 +260,7 @@ private:
     void set_npc_state(const script::Record& r);
     void set_group_state(const script::Record& r);
     void apply_state(Creature& c, const script::Record& r, bool one);
+    static void set_dialog(Creature& c, const script::Record& r, bool one);
     void set_hp(const script::Record& r, const script::CallContext& ctx);
     bool attack(const script::Record& r);
     bool cast_teleport(const script::Record& r);

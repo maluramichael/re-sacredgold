@@ -11,6 +11,7 @@
 #include "game/combat.h"
 #include "game/session.h"
 #include "interact/interaction.h"
+#include "script/assembler.h"
 #include "script/interpreter.h"
 
 using namespace sacred;
@@ -37,6 +38,15 @@ struct Underworld {
         }
     }
     void call(const char* function) { check(s->interpreter().run_function(function), std::string(function)); }
+    void record(const std::string& line) {
+        std::vector<uint8_t> code;
+        std::string error;
+        check(script::assemble_record(line, code, &error), line + " " + error);
+        s->interpreter().run_stream({code.data(), code.size()}, {});
+    }
+    void wait(double seconds) {
+        for (int i = 0; i < int(seconds * 60); ++i) s->update(1.0 / 60.0);
+    }
     bool has(int quest, uint32_t flag) const { return (s->interpreter().quest_flags(quest) & flag) != 0; }
     game::Creature& creature(const std::string& name) {
         game::Creature* c = s->population().find_creature(name);
@@ -70,6 +80,8 @@ SACRED_TEST_DATA(uw_quest_demon_lords) {
     w.slay("res:336");
     w.call("btn_ok_lord_wayne_7605_c");
     check(w.has(7605, script::kQuestFinished) && w.has(7606, script::kQuestSetUp), "7605 ends and sets up 7606");
+    check(w.creature(kLords[0]).dialog_name.empty() && !w.creature(kLords[0]).dialog,
+          "QIS_OnExit7605 (0A:0) takes Lord Wayne's dialogue");
     check(w.cell(kLords[0]) == "1555,911" && w.cell(kLords[1]) == "1552,911" && w.cell(kLords[2]) == "1558,914",
           "the lords teleport to 7606: " + w.cell(kLords[0]) + " " + w.cell(kLords[1]) + " " + w.cell(kLords[2]));
     check(w.creature(kLords[2]).dialog_name == "dlg_sir_teppic_7606_a", "Sir Teppic offers 7606");
@@ -92,6 +104,46 @@ SACRED_TEST_DATA(uw_quest_demon_lords) {
     check(!w.has(7608, script::kQuestFinished), "two dead lords do not end 7608");
     w.slay(kLords[2]);
     check(w.has(7608, script::kQuestFinished), "7608 ends with the third lord");
+}
+
+// 0A of SetNPCState and SetGroupState: takes the dialogue, the last of 09 and 0A counts, and a body that only its
+// dialogue held goes. SetGroupState without either takes the dialogue too (0x49F5B9).
+SACRED_TEST_DATA(uw_state_takes_dialogue) {
+    Underworld w(game_dir, kDaemon);
+    game::Creature& wayne = w.creature(kLords[0]);
+    const auto talks = [&wayne] { return wayne.dialog && !wayne.dialog_name.empty(); };
+    const auto mute = [&wayne] { return !wayne.dialog && wayne.dialog_name.empty(); };
+    const std::string npc = "SetNPCState 01:\"res:19533\" ", give = npc + "09:\"dlg_sir_teppic_7606_a\"";
+    w.record(give);
+    check(talks(), "09 gives the dialogue");
+    w.record(npc + "1F:30");
+    check(talks(), "SetNPCState without 09 and 0A keeps it");
+    w.record(npc + "0A:0");
+    check(mute(), "0A:0 takes it");
+    w.record(give + " 0A:0");
+    check(mute(), "0A after 09 wins");
+    w.record(npc + "0A:0 09:\"dlg_sir_teppic_7606_a\"");
+    check(talks(), "09 after 0A wins");
+    w.record(npc + "0A:7");
+    check(mute(), "no entry of the table has the id 7");
+
+    w.record(give + " 11:9999");
+    w.record("SetGroupState 11:9999 0A:0");
+    check(mute(), "SetGroupState 0A:0 takes it");
+    w.record(give);
+    w.record("SetGroupState 11:9999 12");
+    check(mute(), "SetGroupState without 09 and 0A takes it as well");
+    w.record("SetGroupState 11:9999 09:\"dlg_sir_teppic_7606_a\"");
+    check(talks(), "SetGroupState 09 gives it");
+
+    wayne.death_function.clear();
+    wayne.flags &= ~0x2000u;
+    w.slay(kLords[0]);
+    w.wait(30);
+    check(wayne.dead && !wayne.gone, "the dialogue holds the body");
+    w.record(npc + "0A:0");
+    w.wait(1);
+    check(wayne.gone, "without it the body goes");
 }
 
 SACRED_TEST_DATA(uw_quest_remembrance) {
