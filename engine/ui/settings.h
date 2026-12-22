@@ -23,7 +23,7 @@
 //   autosave_minutes = 5               Abstand in Minuten aktiver Spielzeit, 1 bis 60
 //   autosave_slots = 3                 rotierende Plätze (GAME99, GAME98, ...), 1 bis 10
 //   autosave_wait_combat = 1|0         im Kampf aufschieben, 3 s nach dem Kampfende (höchstens 180 s) speichern
-//   renderer     = auto|d3d9|gdi
+//   renderer     = auto|d3d9|metal|gdi
 //   master_server = host:port         Master-Server der Spielsuche (docs/module-net.md); Vorgabe
 //   games.devnetik.de:26181, leer = keiner,
 //                                     dann nur "Direkt verbinden". Option -master geht vor.

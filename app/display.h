@@ -1,6 +1,6 @@
 #pragma once
 // Ausgabe-Optionen von sacred.exe und Umschalten zur Laufzeit (gemeinsam für alle Prüfansichten).
-//   -renderer d3d9|gdi|auto   Vorgabe auto: Direct3D 9, ohne DirectX 9 GDI
+//   -renderer d3d9|metal|gdi|auto  Vorgabe auto: Direct3D 9, auf macOS Metal, sonst Software (GDI, SDL)
 //   -fullscreen               Vollbild beim Start (randlos in Desktopgröße)
 //   -exclusive                Vollbild als echter exklusiver Modus (Größe aus -res)
 //   -vsync 0|1                Vorgabe 1

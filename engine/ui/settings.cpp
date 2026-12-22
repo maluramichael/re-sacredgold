@@ -225,7 +225,7 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
         } else if (key == "skip_intro") {
             if (parse_int(value, &n) && (n == 0 || n == 1)) s.skip_intro = n != 0;
         } else if (key == "renderer") {
-            if (value == "auto" || value == "d3d9" || value == "gdi") s.renderer = value;
+            if (value == "auto" || value == "d3d9" || value == "metal" || value == "gdi") s.renderer = value;
         } else if (key == "master_server") {
             // Nur Zeichen, die in "host:port" vorkommen; sonst bleibt der alte Wert.
             bool ok = value.size() <= 128;

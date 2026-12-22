@@ -10,8 +10,9 @@ Stand 05.12.2026. Grundlage für den Renderer der Welt (Meilenstein 3) und den m
 | `engine/gfx/viewport.h/.cpp` | `fit_letterbox` (ganzes Bild mit Rändern einpassen), `UiScale`/`make_ui_scale` (virtuelle Oberfläche 1024x768 auf die echte Auflösung, Anker an den Rändern) |
 | `engine/gfx/renderer.h/.cpp` | Schnittstelle, `create_renderer` mit Rückfall, `parse_renderer_kind`, `fill_rect`/`draw_texture` |
 | `engine/gfx/d3d9_renderer.cpp` | Direct3D 9, `create_d3d9_renderer`, `d3d9_available` |
+| `engine/gfx/metal_renderer.mm`, `metal_shader.h` | Metal auf macOS mit Apple-GPU, `create_metal_renderer`, `metal_available` (`docs/macos.md`). `create_hardware_renderer` nimmt je System Direct3D 9 oder Metal |
 | `engine/gfx/soft_renderer.h/.cpp` | `SoftRenderer`: Software-Rasterer in ein `Image`, mit Fenster Ausgabe per GDI, ohne Fenster für Tests; Mischformeln `blend_pixel`, `modulate`, `quantize_4444` einzeln prüfbar |
-| `app/display.h/.cpp` | Optionen `-renderer d3d9\|gdi\|auto`, `-fullscreen`, `-exclusive`, `-vsync 0\|1`; Alt+Enter; Rückkehr zur letzten Fenstergröße |
+| `app/display.h/.cpp` | Optionen `-renderer d3d9\|metal\|gdi\|auto`, `-fullscreen`, `-exclusive`, `-vsync 0\|1`; Alt+Enter; Rückkehr zur letzten Fenstergröße |
 | `app/preview_gfx.cpp` | Prüfansicht `-preview gfx` |
 | `tests/test_gfx.cpp` | 9 Fälle, siehe unten |
 

@@ -314,7 +314,7 @@ SACRED_TEST(gfx_soft_wrap) {
 }
 
 SACRED_TEST(gfx_d3d9_readback) {
-    if (!d3d9_available()) {
+    if (!hardware_renderer_available()) {
         check(true, "Direct3D 9 fehlt: Test übersprungen");
         return;
     }
@@ -324,7 +324,7 @@ SACRED_TEST(gfx_d3d9_readback) {
     s.height = 120;
     s.vsync = false;
     std::string why;
-    std::unique_ptr<Renderer> d3d = create_d3d9_renderer(window, s, &why);
+    std::unique_ptr<Renderer> d3d = create_hardware_renderer(window, s, &why);
     if (!d3d) {
         check(true, "kein D3D9-Gerät (" + why + "): Test übersprungen");
         return;

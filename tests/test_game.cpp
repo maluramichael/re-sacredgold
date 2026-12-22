@@ -496,7 +496,7 @@ SACRED_TEST_DATA(game_render) {
     // Held und Direct3D 9 gegen Software am selben Ausschnitt.
     HeroFixture hero(vfs, world.textures, 40);
     const game::CellPos hc{3237, 2527, 0};
-    if (!d3d9_available()) {
+    if (!hardware_renderer_available()) {
         check(true, "Direct3D 9 fehlt: Vergleich übersprungen");
         return;
     }
@@ -506,7 +506,7 @@ SACRED_TEST_DATA(game_render) {
     ds.height = h;
     ds.vsync = false;
     std::string why;
-    std::unique_ptr<Renderer> d3d = create_d3d9_renderer(window, ds, &why);
+    std::unique_ptr<Renderer> d3d = create_hardware_renderer(window, ds, &why);
     if (!d3d) {
         check(true, "kein D3D9-Gerät (" + why + "): Vergleich übersprungen");
         return;
@@ -693,7 +693,7 @@ SACRED_TEST_DATA(game_tree_fade) {
         save_bmp(path_join(out, "game-tree-faded.bmp"), faded.with);
     }
     // Das Spiel zeichnet über Direct3D 9: Eckalpha und Alphatest müssen dort dasselbe ergeben.
-    if (!d3d9_available()) {
+    if (!hardware_renderer_available()) {
         check(true, "Direct3D 9 fehlt: Vergleich übersprungen");
         return;
     }
@@ -703,7 +703,7 @@ SACRED_TEST_DATA(game_tree_fade) {
     ds.height = h;
     ds.vsync = false;
     std::string why;
-    std::unique_ptr<Renderer> d3d = create_d3d9_renderer(window, ds, &why);
+    std::unique_ptr<Renderer> d3d = create_hardware_renderer(window, ds, &why);
     if (!d3d) {
         check(true, "kein D3D9-Gerät (" + why + "): Vergleich übersprungen");
         return;

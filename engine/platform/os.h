@@ -15,7 +15,9 @@
 #include "re/vk.h"
 
 using DWORD = uint32_t;
+#ifndef __OBJC__  // Objective-C++ (gfx/metal_renderer.mm) brings its own
 using BOOL = int;
+#endif
 using WORD = uint16_t;
 
 using RECT = re::Rect;  // left, top, right, bottom

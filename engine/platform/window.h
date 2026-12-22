@@ -69,6 +69,8 @@ public:
     // Größe des Monitors, auf dem das Fenster liegt (ganzer Monitor, nicht nur die Arbeitsfläche).
     void monitor_size(int& w, int& h) const;
     bool minimized() const;
+    // Background mode: the window is never shown.
+    bool offscreen() const { return offscreen_; }
     // Maus einfangen (ClipCursor auf die Zeichenfläche): erlaubt nur im laufenden Spiel, nicht in Menüs. Scharf
     // erst mit einem Klick ins Fenster, wieder frei bei Fokusverlust (Alt+Tab), Ziehen oder Größe ändern, Verbot oder
     // Zerstören. Entschieden von mouse_capture_wanted (unten); ClipCursor nur, wenn das Fenster vorne ist.

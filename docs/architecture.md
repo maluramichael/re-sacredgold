@@ -37,7 +37,7 @@ base         core, platform, gfx, audio, video, net, events
 |---|---|
 | `core` | bytes, files, log, images, inflate, background mode |
 | `platform` | the window, keys, mouse (the only place with a window procedure) |
-| `gfx` | renderer interface, Direct3D 9 and GDI back ends, viewport and UI scaling |
+| `gfx` | renderer interface, Direct3D 9, Metal (macOS) and software back ends, viewport and UI scaling |
 | `audio` | DirectSound mixer, streams, sound bank |
 | `video` | movies through DirectShow (macOS: FFmpeg libraries), movie table of the original |
 | `net` | own UDP protocol, session list client (no dependency on the rest) |

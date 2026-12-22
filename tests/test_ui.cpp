@@ -158,13 +158,11 @@ SACRED_TEST(ui_loading_bar_fill) {
     const Image bar = compose_loading_bar(full, empty, 30, "");
     check(bar.width == 813 && bar.height == 35 && bar.at(252, 10) == 0xffff0000u && bar.at(253, 10) == 0xff0000ffu,
           "links gefüllt bis Spalte 252, ab 253 leer");
-#ifdef _WIN32  // auf macOS zeichnet der Ladebalken noch keinen Text (docs/macos.md)
     const Image text = compose_loading_bar(full, empty, 30, "TypeManager");
     int light = 0;
     for (uint32_t p : text.pixels)
         if (((p >> 8) & 0xff) > 0xb0 && (p & 0xff) > 0x60) ++light;  // Textfarbe R 248, G 232, B 165
     check(light > 30, "Schrittname in heller Farbe gezeichnet (" + std::to_string(light) + " Pixel)");
-#endif
 }
 
 SACRED_TEST_DATA(ui_loading_bar_exe) {

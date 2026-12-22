@@ -34,30 +34,38 @@ void Renderer::draw_triangles_masked(TextureId tex, TextureId mask, const Vertex
 
 RendererKind parse_renderer_kind(const char* s) {
     if (!s) return RendererKind::Auto;
-    if (_stricmp(s, "d3d9") == 0 || _stricmp(s, "d3d") == 0) return RendererKind::D3D9;
+    if (_stricmp(s, "d3d9") == 0 || _stricmp(s, "d3d") == 0 || _stricmp(s, "metal") == 0) return RendererKind::Hardware;
     if (_stricmp(s, "gdi") == 0 || _stricmp(s, "soft") == 0) return RendererKind::Gdi;
     return RendererKind::Auto;
 }
 
-#ifndef _WIN32
-// Direct3D 9 gibt es nur unter Windows: macOS zeichnet mit dem Software-Rasterer (soft_renderer.cpp) und gibt das Bild
-// über SDL aus.
-std::unique_ptr<Renderer> create_d3d9_renderer(Window&, const DisplaySettings&, std::string* error) {
-    if (error) *error = "Direct3D 9 gibt es nur unter Windows";
+std::unique_ptr<Renderer> create_hardware_renderer(Window& window, const DisplaySettings& s, std::string* error) {
+#if defined(_WIN32)
+    return create_d3d9_renderer(window, s, error);
+#elif defined(__APPLE__)
+    return create_metal_renderer(window, s, error);
+#else
+    if (error) *error = "no renderer for the graphics card on this system";
     return nullptr;
+#endif
 }
 
-bool d3d9_available() {
+bool hardware_renderer_available() {
+#if defined(_WIN32)
+    return d3d9_available();
+#elif defined(__APPLE__)
+    return metal_available();
+#else
     return false;
-}
 #endif
+}
 
 std::unique_ptr<Renderer> create_renderer(RendererKind kind, Window& window, const DisplaySettings& s) {
     if (kind != RendererKind::Gdi) {
         std::string why;
-        std::unique_ptr<Renderer> r = create_d3d9_renderer(window, s, &why);
+        std::unique_ptr<Renderer> r = create_hardware_renderer(window, s, &why);
         if (r) return r;
-        log_line("Direct3D 9 nicht verfügbar (%s), Rückfall auf GDI", why.c_str());
+        log_line("Renderer der Grafikkarte nicht verfügbar (%s), Rückfall auf den Software-Renderer", why.c_str());
     }
     return create_gdi_renderer(window, s);
 }

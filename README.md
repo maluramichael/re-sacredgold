@@ -114,7 +114,7 @@ This builds `sacred.exe`, `sacred_test.exe`, `re-sacredgold-launcher.exe` and `r
 
 `pwsh -File tools/build-setup.ps1 [-Version 0.2.0]` builds the same way as the GitHub workflow (`.github/workflows/build.yml`): engine, launcher and setup, then the tests against an empty folder. Test cases that need the game data are skipped there; everything else has to pass. A tag `v*` (set with `tools/release.ps1`) makes the workflow attach `re-sacredgold-setup.exe` to a GitHub release.
 
-**macOS (native, no Wine):** `brew install cmake sdl2 ffmpeg pkgconf`, then `sh tools/build-mac.sh -t` builds `sacred` and `sacred_test` into `.local/bin-mac` and runs the tests against `~/Games/sacred` (your own copy of the game data). Start with `.local/bin-mac/sacred -data ~/Games/sacred`. Movies and the text on the loading bar are not available there yet; see [docs/macos.md](docs/macos.md).
+**macOS (native, no Wine):** `brew install cmake sdl2 ffmpeg pkgconf`, then `sh tools/build-mac.sh -t` builds `sacred` and `sacred_test` into `.local/bin-mac` and runs the tests against `~/Games/sacred` (your own copy of the game data). Start with `.local/bin-mac/sacred -data ~/Games/sacred`. It draws with Metal on Apple Silicon; see [docs/macos.md](docs/macos.md).
 
 `sacred.exe` starts the game: logos, main menu, hero choice, loading, intro and the game (left click walks, Esc opens the in-game menu):
 
@@ -130,7 +130,7 @@ Game options: `-host`, `-join <ip:port>`, `-master <host:port>` (see [Multiplaye
 sacred.exe -data "<path to Sacred Gold>" -preview game
 ```
 
-Viewers: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]` (the hero in the world, left click walks, mouse wheel zooms), `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <name>]`, `textures [-gallery <n>]`, `audio [-sound <n>] [-music <file>]`, `movie [-movie <name>]`, `gfx`, `help` lists them all. Common options: `-res 1920x1080`, `-renderer d3d9|gdi`, `-fullscreen`, `-vsync 0|1`, `-shot out.bmp -shot-at 2`, `-background` (window behind all others, no focus, no sound).
+Viewers: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]` (the hero in the world, left click walks, mouse wheel zooms), `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <name>]`, `textures [-gallery <n>]`, `audio [-sound <n>] [-music <file>]`, `movie [-movie <name>]`, `gfx`, `help` lists them all. Common options: `-res 1920x1080`, `-renderer d3d9|metal|gdi`, `-fullscreen`, `-vsync 0|1`, `-shot out.bmp -shot-at 2`, `-background` (window behind all others, no focus, no sound).
 
 ## Try what is new
 
@@ -234,7 +234,7 @@ Put a `mods` folder next to `sacred.exe` (or pass `-mods <folder>`), one subfold
 | `engine/script` | NetScript bytecode and interpreter |
 | `engine/audio` | sound archive, decoders, mixer, DirectSound |
 | `engine/video` | movies over DirectShow, on macOS over the FFmpeg libraries |
-| `engine/gfx`, `engine/platform` | renderer (Direct3D 9, GDI), window |
+| `engine/gfx`, `engine/platform` | renderer (Direct3D 9, on macOS Metal, software), window |
 | `app`, `launcher`, `setup`, `tests` | `sacred.exe`, the launcher with the mod manager, the installer, the test program |
 
 ## Sources

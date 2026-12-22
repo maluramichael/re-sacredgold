@@ -15,7 +15,9 @@
 #include "core/log.h"
 #include "ui/font.h"
 
+#ifndef __clang_analyzer__  // clang-tidy: not our code, only its declarations
 #define STB_TRUETYPE_IMPLEMENTATION
+#endif
 #if defined(__clang__)
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
@@ -25,13 +27,18 @@
 #pragma clang diagnostic pop
 #endif
 
+#ifdef __clang_analyzer__
+static uint32_t stbtt__find_table(uint8_t* data, uint32_t fontstart, const char* tag);
+#endif
+
 namespace sacred {
 namespace {
 
 // Angemeldete Schriften: TTF-Bytes je Schnitt (Gegenstück zu AddFontResourceEx unter Windows). Die Bytes bleiben
 // stehen, solange eine Schrift sie benutzt: stb_truetype hält Zeiger darauf.
 std::map<int, std::shared_ptr<std::vector<uint8_t>>>& registry() {
-    static std::map<int, std::shared_ptr<std::vector<uint8_t>>> r;
+    // Never destroyed: a static FontLibrary still signs its files out when the program ends.
+    [[clang::no_destroy]] static std::map<int, std::shared_ptr<std::vector<uint8_t>>> r;
     return r;
 }
 
@@ -80,7 +87,8 @@ bool FontLibrary::add(const std::string& path) {
             files_.push_back(path);
             return true;
         }
-    } catch (const std::exception&) {
+    } catch (const std::exception& e) {
+        log_line("Font %s: %s", path.c_str(), e.what());
     }
     return false;
 }

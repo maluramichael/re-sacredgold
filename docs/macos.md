@@ -27,13 +27,13 @@ Mehrspieler siehe README (`-host`, `-join <ip:port>`, `-name`, `-port`); Sockets
 | Teil | Windows | macOS |
 |---|---|---|
 | Fenster, Eingabe, Bildausgabe | `engine/platform/window.cpp` (Win32, GDI) | `engine/platform/window_sdl.cpp`, Adapter auf `re::sdl::Window` (anvil::sdl) |
-| Renderer | Direct3D 9 oder CPU-Renderer über GDI | nur der CPU-Renderer, das Bild geht als SDL-Textur ins Fenster |
+| Renderer | Direct3D 9 oder CPU-Renderer über GDI | Metal (`gfx/metal_renderer.mm`), auf Macs ohne Apple-GPU oder mit `-renderer gdi` der CPU-Renderer als SDL-Textur |
 | Tastencodes | Virtual-Keys | `platform/os.h` nimmt die Werte aus `re/vk.h` (anvil) |
 | Ton | `audio_device_dsound.cpp` | `audio_device_sdl.cpp`, Adapter auf `re::sdl::AudioOutput` |
 | MP3 | ACM-Codec von Windows (`mp3_decoder_win32.cpp`) | `mp3_decoder_posix.cpp` mit dr_mp3 (`third_party/dr_libs`) |
 | Schrift | GDI (`ui/font_win32.cpp`) | `ui/font_posix.cpp` mit stb_truetype (`third_party/stb`), TTF aus dem Spielordner |
 | Filme | DirectShow (WMV3) | FFmpeg-Bibliotheken des Systems (`video/movie_player_libav.cpp`), ohne sie der Stub `movie_player_posix.cpp`: Filme werden übersprungen |
-| Ladebalken-Text | GDI (`ui/loading_bar_win32.cpp`) | leer (`ui/loading_bar_posix.cpp`) |
+| Ladebalken-Text | GDI (`ui/loading_bar_win32.cpp`) | stb_truetype mit der Times New Roman des Systems (`ui/loading_bar_posix.cpp`) |
 | Dateisystem | `core/file_win32.cpp` | `core/file_posix.cpp`, nimmt `\` und `/` |
 | Zeit, Kommandozeile, Fäden | `platform/clock.cpp`, `args.cpp`, `thread.cpp` | dieselben Dateien |
 
@@ -51,6 +51,24 @@ Windows und macOS nehmen denselben anvil-Tag; `ANVIL_SDL` (Fenster, Ton, Tasten)
 - `long` ist unter macOS 8 Byte breit. Formate und Spielstände nutzen feste Breiten.
 - Fehlt ein Rahmen im Bit-Vorrat am Anfang eines MP3-Stroms, gibt der Dekoder Stille für den Rahmen aus (wie der ACM-Codec), damit Länge und Takt zur Rahmenzahl passen.
 
+## Metal-Renderer
+
+Vorgabe seit SAC-4036 (`-renderer auto` oder `metal`; `gdi` erzwingt den CPU-Renderer). Fehlt eine Apple-GPU oder die Metal-Ebene des Fensters, zeichnet der CPU-Renderer, der Grund steht im Log.
+
+- **Gleiches Bild:** Der Shader (`gfx/metal_shader.h`) rechnet Texel, lineares Filtern und Mischen mit den Ganzzahlformeln von `soft_renderer.cpp` und liest dafür das Zielpixel im Shader. Ecken rasten auf 1/16 Pixel ein. Die feste Mischstufe der Karte würde anders runden.
+- **Ausgabe:** Gezeichnet wird in eine eigene Textur in Fenstergröße, am Bildende geht sie 1:1 in die `CAMetalLayer`, die SDL für das Fenster angelegt hat. Im Hintergrundmodus wird nichts gezeigt.
+- **Texturen während des Bildes:** Die Karte arbeitet später als der Code. Jeder Inhalt geht deshalb als Kopierbefehl in die Warteschlange: vor das Bild oder, wenn die Textur in diesem Bild schon gezeichnet ist, dazwischen.
+- **`set_raster(false)`** gilt wie im CPU-Renderer: der kopflose Autopilot zeichnet nur, was er speichert.
+
+Gemessen am 22.12.2026 auf einem Apple M5 Max (`-preview game -vsync 0`, Hintergrundmodus, der Rechner war nebenher belastet):
+
+| Größe | CPU-Renderer | Metal |
+|---|---|---|
+| 1280x720 | 19 Bilder/s | rund 1.400 Bilder/s |
+| 3840x2160 | 3,5 Bilder/s | rund 700 Bilder/s |
+
+Vergleich mit dem CPU-Renderer: unskalierte Sprites in allen Mischmodi, die Abdeckung von 2.000 Dreiecken und der Ladebildschirm sind bitgleich (`metal_sprites_identical`, `metal_coverage_identical`). In 15 Bildern eines Autopilotlaufs weichen höchstens 0,21 % der Pixel ab, höchstens 0,12 % um mehr als 8 Stufen: einzelne Punkte an Kanten, an denen die Abtastung genau zwischen zwei Texeln liegt. Der Bericht des Autopiloten ist mit beiden gleich.
+
 ## Filme
 
 Alle zehn Filme laufen mit Ton, Überspringen (Esc, Leertaste, Maustasten) und `skip_intro` wie unter Windows (SAC-4035).
@@ -67,14 +85,13 @@ Mit Homebrews `sdl2` bleibt ein Programm unter AddressSanitizer und ThreadSaniti
 
 ## Belegt
 
-- `sacred_test` gegen die GOG-Daten 2.28 auf dem Mac, ohne die Windows-Fälle (Setup, Launcher, Anzeige, Fensternachrichten, IMA-ADPCM-Gegenprobe über ACM, Ladebalken-Text): alle anderen Fälle laufen. Die Vergleiche mit den Windows-Referenzbildern (`../oracle`) laufen nur, wenn der Ordner neben dem Spielordner liegt.
+- `sacred_test` gegen die GOG-Daten 2.28 auf dem Mac, ohne die Windows-Fälle (Setup, Launcher, Anzeige, Fensternachrichten, IMA-ADPCM-Gegenprobe über ACM): alle anderen Fälle laufen. Die Vergleiche mit den Windows-Referenzbildern (`../oracle`) laufen nur, wenn der Ordner neben dem Spielordner liegt.
 - Der Autopilot (`-autopilot`, Hintergrundmodus) spielt Programmstart, Heldenwahl, Kapelle und den Weg hinaus durch: Hauptmenü, Optionen, Heldenwahl, Spielwelt mit Figuren, Truhe und Hilfetexten sind sichtbar, 700 Bilder/s im Soft-Renderer.
 
 ## Offen
 
 - Lautstärke des Filmtons folgt der Spieleinstellung noch nicht (wie unter Windows, `docs/module-video.md`).
-- Ladebalken zeigt keinen Schrittnamen.
-- Kein GPU-Renderer (Metal), der CPU-Renderer reicht bei 1024x768 und 720p, bei 4K auf Retina ist er ein Risiko.
+- Intel-Macs zeichnen mit dem CPU-Renderer: ihre Grafikkarten können das Zielpixel nicht im Shader lesen.
 - Spielstände und Einstellungen in `~/Library/Application Support`, App-Bundle, Icons, Signatur.
 - Koop zwischen Mac und Windows: Netz und Zeit sind portabel, ein gemeinsamer Lauf steht aus.
 

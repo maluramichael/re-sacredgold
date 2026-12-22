@@ -1,9 +1,10 @@
 #pragma once
-// Renderer der Engine: eine Schnittstelle, zwei Umsetzungen.
+// Renderer der Engine: eine Schnittstelle, je Plattform zwei Umsetzungen.
 //   D3D9Renderer (gfx/d3d9_renderer.cpp): Direct3D 9, d3d9.dll erst zur Laufzeit geladen.
+//   MetalRenderer (gfx/metal_renderer.mm): Metal on macOS with an Apple GPU, the counterpart of D3D9Renderer.
 //   SoftRenderer (gfx/soft_renderer.cpp): Software-Rasterer in ein Image, Ausgabe per GDI (Rückfall für
-//   Rechner ohne D3D9) oder ohne Fenster (Tests, Bildvergleich).
-// Beide zeichnen dasselbe Bild (gleiche Pixelmitte, gleiche Abdeckungsregel, gleiche Mischformeln), der
+//   Rechner ohne D3D9; macOS: SDL) oder ohne Fenster (Tests, Bildvergleich).
+// Alle zeichnen dasselbe Bild (gleiche Pixelmitte, gleiche Abdeckungsregel, gleiche Mischformeln), der
 // Test test_gfx vergleicht sie.
 //
 // Ablauf je Bild:  if (r.begin_frame(farbe)) { draw_...; r.end_frame(); }
@@ -89,7 +90,7 @@ public:
     virtual int max_texture_size() const { return 2048; }
 
     // Aus: Zeichenaufrufe bleiben ohne Wirkung, der Bildspeicher behält seinen Stand. Für den kopflosen Lauf, der nur
-    // die gespeicherten Bilder braucht. Nur der Software-Pfad beachtet es.
+    // die gespeicherten Bilder braucht. Direct3D 9 ignores it (the taskbar preview shows the run).
     virtual void set_raster(bool on) { (void)on; }
 
     // Bequemlichkeit, auf den beiden obigen aufgebaut.
@@ -102,14 +103,15 @@ public:
     virtual void present_image(const Image& img) = 0;
 };
 
-enum class RendererKind : uint8_t { Auto, D3D9, Gdi };
+// Hardware: the renderer of the graphics card, Direct3D 9 on Windows, Metal on macOS. Gdi: the software renderer.
+enum class RendererKind : uint8_t { Auto, Hardware, Gdi };
 
-// "d3d9", "gdi", "auto" (oder leer). Unbekannt: Auto.
+// "d3d9" or "metal" (both: graphics card), "gdi", "auto" (or empty). Unknown: Auto.
 RendererKind parse_renderer_kind(const char* s);
 
 // Legt den Renderer für ein Fenster an und stellt die Ausgabe ein (Fenstermodus, Größe, VSync).
-// Auto und D3D9 versuchen Direct3D 9 und fallen bei Fehlen (keine d3d9.dll, kein Gerät) auf GDI zurück;
-// der Grund steht im Log.
+// Auto and Hardware try the graphics card and fall back to the software renderer (no d3d9.dll, no device, no Apple
+// GPU); the reason is in the log.
 std::unique_ptr<Renderer> create_renderer(RendererKind kind, Window& window, const DisplaySettings& s);
 
 // Nur Direct3D 9, nullptr mit Grund in error, wenn es nicht geht.
@@ -119,5 +121,13 @@ std::unique_ptr<Renderer> create_gdi_renderer(Window& window, const DisplaySetti
 
 // true, wenn d3d9.dll geladen werden kann und Direct3DCreate9 ein Objekt liefert (kein Gerät angelegt).
 bool d3d9_available();
+
+// The same for Metal (macOS, gfx/metal_renderer.mm).
+std::unique_ptr<Renderer> create_metal_renderer(Window& window, const DisplaySettings& s, std::string* error);
+bool metal_available();
+
+// The one of the two that belongs to this system.
+std::unique_ptr<Renderer> create_hardware_renderer(Window& window, const DisplaySettings& s, std::string* error);
+bool hardware_renderer_available();
 
 }  // namespace sacred
