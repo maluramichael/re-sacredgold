@@ -154,6 +154,9 @@ public:
     bool unseen() const;
     // Die Vampirin ist in der Nachtform (Klasse 7 oder Wirkung 22 von 1022); Nachtkünste gehen nur dann.
     bool night_form() const;
+    // Ein treffender Schlag des Helden: der Blutrausch der Nachtform (arts_night_form.cpp) erhöht den Schaden.
+    int bloodlust_strike(int damage);
+    double bloodlust() const { return bloodlust_; }
     // Wutanfall des Zwergs (1082): Schadensfaktor 1 + p / 100 (1 - H / M), sonst 1.
     float berserk_factor() const;
     // Ruf des Todes des Dämons (Spruch 62): Schadensfaktor der Wirkung 46.
@@ -350,6 +353,17 @@ private:
     uint32_t next_home(uint32_t struck, uint32_t current);
     bool run_vampiress(double u, bool end);
     ArtOrder may_make_vampiress(uint16_t id, const Creature* t) const;
+    // ---- Nachtform der Vampirin (arts_night_form.cpp): Wirkung 22, hier unter dem Schlüssel 1022 ----
+    static constexpr uint16_t kNightForm = 1022;
+    Effect* effect_of_night();
+    void enter_night_form(int level, double seconds);
+    void leave_night_form();
+    void night_form_ran_out();
+    void reset_day_waits();
+    bool sun_shines() const;
+    float sun_burn_factor() const;
+    void burn_in_the_sun();
+    void tick_vampiress(double dt);
     bool run_daemon(double u, bool end);
     ArtOrder may_make_daemon(uint16_t id, const Creature* t) const;
     bool cast_daemon();
@@ -405,6 +419,7 @@ private:
     Combat& c_;
     GameSession& s_;
     Action action_;
+    double bloodlust_ = 0;  // Blutrausch der Vampirin (+0x584)
     std::vector<Effect> effects_;
     std::map<uint32_t, Held> held_;
     std::vector<Area> areas_;

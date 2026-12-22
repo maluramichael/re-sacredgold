@@ -794,6 +794,7 @@ void HeroArts::reset() {
     visuals_.clear();
     fx_.clear();
     fx_art_ = 0;
+    bloodlust_ = 0;
     if (s_.has_character()) apply_boost();
 }
 
@@ -1096,6 +1097,7 @@ void HeroArts::apply_boost() {
         b.defense += e.defense;
         b.speed += e.speed;
         for (int k = 0; k < 4; ++k) b.resist[k] += e.resist[k];
+        b.night = b.night || e.key == kNightForm;
     }
     hero().set_boost(b);
 }
@@ -1443,11 +1445,13 @@ void HeroArts::tick(double dt, bool world_tick) {
     now_ += dt;
     if (world_tick) regenerate(0.1f);  // 0x562730 auf dem Takt der Welt
     const size_t before = effects_.size();
+    const bool night = effect_of_night() != nullptr;
     bool starts = false;
     for (const Effect& e : effects_) starts = starts || (e.from <= now_ && e.from > now_ - dt);
     effects_.erase(std::remove_if(effects_.begin(), effects_.end(), [&](const Effect& e) { return now_ >= e.until; }),
                    effects_.end());
     if (starts || effects_.size() != before) apply_boost();
+    if (night && !effect_of_night()) night_form_ran_out();
     tick_special(dt, world_tick);
 
     const Hero& h = s_.game().hero();

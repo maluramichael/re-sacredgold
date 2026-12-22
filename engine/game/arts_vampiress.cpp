@@ -1,8 +1,8 @@
 // Künste der Vampirin (#3708): Wandlung 1022 und 1023, Beherrschung 1024 und 1025, Sturm 1028 und 1029, Blutbiss
 // 1030, Meisterbiss 1031, Klauensprung 1032 und Todeskuss 1033, dazu die Regel von Tag und Nacht. Quelle OpenSacred
-// docs/re/arts.md "The Vampiress's" (Exe 0x50E6C0, dort gelesen). Die Nachtform ist hier nur die Wirkung 22 (oder die
-// Klasse 7): Modell, Werte und Waffen wechseln nicht, und die Tageszeit der Uhr wird nicht gelesen. Wolfsruf 1026
-// und 1027, Erweckung 1034 und die Fledermäuse 1035 bis 1037 rufen Kreaturen (game/arts_summons.cpp).
+// docs/re/arts.md "The Vampiress's" (Exe 0x50E6C0, dort gelesen). Was die Nachtform tut (Werte, Sonne,
+// Blutrausch, Ende), steht in arts_night_form.cpp; Modell und Krallen wechseln nicht. Wolfsruf 1026 und 1027,
+// Erweckung 1034 und die Fledermäuse 1035 bis 1037 rufen Kreaturen (game/arts_summons.cpp).
 #include <algorithm>
 #include <cmath>
 
@@ -21,10 +21,11 @@ namespace sacred::game {
 
 bool vampiress_motion(int id, int /*weapon_class*/, ArtMotion& m) {
     switch (id) {
-        case 1022:  // Wandlung (Platz 144, Tempo 0,7)
+        case 1022:  // Wandlung (Platz 144, Tempo 0,7); nur die in die Nachtform klingt (0x513D65)
         case 1023:
             m.slot = 144;
             m.rate = 0.7f;
+            if (id == 1022) m.start_sound = 2079;  // VAMP_VAMPIRISMUS
             break;
         case 1024:  // Beherrschung (0x513868)
         case 1025:
@@ -71,10 +72,6 @@ bool vampiress_motion(int id, int /*weapon_class*/, ArtMotion& m) {
     m.style = ArtStyle::Special;
     m.attack_speed = false;
     return true;
-}
-
-bool HeroArts::night_form() const {
-    return hero().hero_class() == rules::kVampiressNight || effect_left(1022) > 0;
 }
 
 ArtOrder HeroArts::may_make_vampiress(uint16_t id, const Creature* t) const {
@@ -127,29 +124,17 @@ bool HeroArts::run_vampiress(double u, bool end) {
         case 1022:  // bei der halben Bewegung die Nachtform 24 + 6 L Sekunden (Wirkung 22)
             if (!a.acted && u >= 0.5) {
                 a.acted = true;
-                Effect e;
-                e.key = 1022;
-                e.level = L;
-                e.from = now_;
-                // Außerhalb des Tages hält sie doppelt so lange (0x5128C3).
-                const double stretch = day_phase(s_.day_minute()) == DayPhase::Day ? 1.0 : 2.0;
-                e.until = now_ + (w->factor_base + w->factor_step * L) * stretch;
-                add_effect(e);
+                enter_night_form(L, w->factor_base + w->factor_step * L);
                 start_regen();
                 burst(h.x, h.y, h.floor, 0xff8030a0u, 80, 1.0);
-                sound(2085, h.x, h.y, h.floor);
             }
             return true;
         case 1023:  // zurück in die Tagesform
             if (!a.acted && u >= 0.5) {
                 a.acted = true;
-                effects_.erase(
-                    std::remove_if(effects_.begin(), effects_.end(), [](const Effect& e) { return e.key == 1022; }),
-                    effects_.end());
-                apply_boost();
+                leave_night_form();
                 start_regen();
                 burst(h.x, h.y, h.floor, 0xffd0a0a0u, 80, 1.0);
-                sound(2085, h.x, h.y, h.floor);
             }
             return true;
         case 1024:  // Beherrschung: kein Boss, kein Champion; 17 + 3 L und 21 + 4 L Sekunden, mal 5 L / M über 5 L

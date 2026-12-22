@@ -36,6 +36,7 @@ struct HeroBoost {
     float attack = 0, defense = 0;  // zum Faktor auf A und D
     float resist[4] = {};           // zu den Widerständen
     float speed = 0;                // Anteil auf Angriffstempo und Gang
+    bool night = false;             // Nachtform der Vampirin (Wirkung 22): Grundwerte des Typs 7 (0x557977)
     bool operator==(const HeroBoost& o) const;
 };
 

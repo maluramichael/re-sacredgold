@@ -662,9 +662,13 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
     k.defense_factor = e.defense;
     k.attack = times_factor(base_attack(a) + items.attack, k.attack_factor);
     k.defense = times_factor(base_defense(a) + items.defense, k.defense_factor);
-    k.attack_speed = std::clamp(140 + items.speed + sets.attack_speed + int(e.speed), 100, 220);
+    // Die Nachtform der Vampirin nimmt vor den Grenzen 15 von den Tempi (0x57CA2E), der Gang hält dann mindestens 100
+    // (0x57D2A8).
+    const int night = in.night_form ? 15 : 0;
+    k.attack_speed = std::clamp(140 + items.speed + sets.attack_speed + int(e.speed) - night, 100, 220);
     k.pace = 130 + items.pace;
     if (sets.pace_factor > 0) k.pace = static_cast<int>(float(k.pace) * sets.pace_factor);
+    if (in.night_form) k.pace = std::max(100, k.pace - night);
     k.art_bonus = std::move(items.arts);
     k.set_art_bonus = sets.arts;
     k.all_art_bonus = sets.all_arts;

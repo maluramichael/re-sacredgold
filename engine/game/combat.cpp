@@ -1202,6 +1202,7 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art, float a
     if (res.hit && !spell && hero_block().critical > 0 &&
         rules::roll_rare_effect(random_, rules::critical_chance(hero_block().critical)))
         res.damage = rules::critical_damage(random_, res.damage);
+    if (res.hit) res.damage = arts_->bloodlust_strike(res.damage);
     if (cheat_kill_) {
         res.hit = true;
         res.damage = (std::max)(res.damage, f->health);
@@ -1652,6 +1653,24 @@ void Combat::creature_land_hit(Creature& c, CreatureFight& f) {
     hero_takes_damage(c.id, f.level, res.damage, creature_weapon_profile(c));
 }
 
+void Combat::number_on_hero(int damage) {
+    const Hero& h = s_.game().hero();
+    DamageNumber n;
+    n.x = h.x;
+    n.y = h.y;
+    n.height = s_.game().hero_height();
+    n.floor = h.floor;
+    n.value = damage;
+    n.by_hero = false;
+    numbers_.push_back(n);
+}
+
+void Combat::hero_burns(int damage) {
+    stats_.damage_taken += damage;
+    set_hero_health(hero_health() - damage);
+    number_on_hero(damage);
+}
+
 void Combat::hero_takes_damage(uint32_t attacker, int attacker_level, int damage, uint32_t profile) {
     const Hero& h = s_.game().hero();
     int knocked = damage;
@@ -1667,14 +1686,7 @@ void Combat::hero_takes_damage(uint32_t attacker, int attacker_level, int damage
     ++stats_.creature_hits;
     stats_.damage_taken += damage;
     set_hero_health(hero_health() - damage);
-    DamageNumber n;
-    n.x = h.x;
-    n.y = h.y;
-    n.height = s_.game().hero_height();
-    n.floor = h.floor;
-    n.value = damage;
-    n.by_hero = false;
-    numbers_.push_back(n);
+    number_on_hero(damage);
     emit(CombatEvent::Kind::Hit, attacker, 0, damage, h.x, h.y, h.floor, profile, 1);
     if (hero_health() <= 0) {
         hero_dies();

@@ -4,7 +4,9 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "game/arts.h"
 #include "game/clock.h"
+#include "game/combat.h"
 #include "game/game.h"
 #include "game/hero_character.h"
 #include "game/session.h"
@@ -68,6 +70,7 @@ void draw_world_light(Renderer& r, const game::View& v, game::GameSession& s, co
     int hero_class = 0;
     if (s.has_character()) {
         hero_class = s.character().hero_class();
+        if (s.has_combat() && s.combat().arts().night_form()) hero_class = rules::kVampiressNight;
         for (uint32_t type : s.character().inventory().worn_types())
             torch = torch || type == kTorchSmall || type == kTorchLarge;
     }

@@ -184,7 +184,8 @@ struct HeroInput {
     // Waffenfertigkeit, die zur Waffe in der Hand gehört (3, 4, 5, 6, 7, 13; 24 unbewaffnet). Die Zuordnung
     // Waffenart -> Fertigkeit ist in den Quellen nicht ausgeschrieben (offen); der Aufrufer legt sie fest.
     int weapon_skill = 0;
-    SetSums sets;  // getragene Sets (rules::set_sums); Kreaturen haben keine
+    SetSums sets;             // getragene Sets (rules::set_sums); Kreaturen haben keine
+    bool night_form = false;  // Nachtform der Vampirin: 15 weniger Angriffstempo und Gang (0x57CA2E)
 };
 // Held: Items zuerst (801..820), dann Sets, dann Fertigkeiten; Kurven nach Balance.bin.
 CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_record, const HeroInput& in);

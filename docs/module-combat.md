@@ -7,6 +7,7 @@ Stand 06.12.2026, GOG 2.28. Der Held greift per Linksklick eine feindliche Kreat
 Weitere Abschnitte in eigenen Dateien:
 
 - [combat/kampfkuenste.md](combat/kampfkuenste.md): "Kampfkünste im Spiel (#3708)"
+- [combat/nachtform.md](combat/nachtform.md): "The Vampiress's night form" (Werte, Sonne, Blutrausch)
 - [combat/messung-original.md](combat/messung-original.md): "S9: Der erste Kampf gegen die Exe", "Ist der Kampf zu hart? Gemessen gegen das laufende Original"
 
 ## Dateien

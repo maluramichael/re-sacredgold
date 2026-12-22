@@ -417,6 +417,9 @@ private:
     void creature_land_hit(Creature& c, CreatureFight& f);
     // Das, was der Held nach einem Treffer erleidet: Niederschlag, Leben, Zahl, Ton, Tod (auch für Treffer vom Host).
     void hero_takes_damage(uint32_t attacker, int attacker_level, int damage, uint32_t profile);
+    // Leben, das ihm ohne Schlag, Widerstand und Niederschlag genommen wird (Sonne auf der Nachtform, 0x560BBE).
+    void hero_burns(int damage);
+    void number_on_hero(int damage);  // rote Schadenszahl über ihm
     void strike_creature(Creature& c, CreatureFight& f);
     // Mehrspieler (combat_remote.cpp): Schlag einer Kreatur gegen den Helden eines Spielers.
     void strike_remote_hero(Creature& c, CreatureFight& f);

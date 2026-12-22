@@ -137,3 +137,13 @@ Stand 22.12.2026, Karte SAC-3869. Lösungshilfen (CobaltBlu) nennen drei Ungerei
 | "The Demon Horn" (Nummer 117 der Hilfe) steht nicht im Questlog | Stimmt. Eine Quest 117 gibt es nicht, die Nummer ist die der Hilfe. Das Horn (`res:18238`) gehört zu Quest 55: `NimmtDaemonenhorn` beendet 55 und betritt 56, ohne eigenen Titel. Erwähnt wird es nur in der ersten Zeile von 56 (`HQ_5_6_1_Log_Qstart`) | gleich |
 | Das Questlog meldet den Diebstahl des Herzens zu früh | Stimmt. Die Zeile `HQ_7_4_1_Log_Qziel` (Quest 74) nennt schon Shareefas Verrat, `TakeHeart74` schreibt sie aber, sobald der Held das Herz nach dem Tod des Dämons vom Sockel nimmt. Shaddar zeigt sich erst danach im Thronsaal (`OMO74miesesau74`, `ShaddarKommt74`) | gleich |
 | Das Goldbuch-Symbol bleibt nach Shaddar-Nur dort, statt in die Kanalisation zu wechseln | Stimmt, wenn mit dem Symbol das Ziel der Hauptquest gemeint ist (vermutet). Mit dem Element aus dem Keller zurück im Turm setzt `OMO-1tprausHQ_Finale_1` das Ziel auf 4609,2876, den Eingang der Höhle hinaus. Danach gibt Glubba das Buch, `Dialog:DlgOgreGlubba67` versetzt Shareefa und Valor ins Rebellenlager und schreibt die Logzeile, aber kein neues Ziel. In die Hauptstadt (2506,2193, der Weg in die Kanalisation) springt es erst beim Verlassen der Höhle (`OMO-1tprausHQ_6.5c`) oder durch das Portal zur Enklave (`OMO-1TeleportShaddarNur67`); wer mit einem Wegpunkt reist, behält das alte. Der Zweig von `OMO-1tprausHQ_Finale_1`, der auf Shareefa zeigen soll, läuft nie: seine Bedingung ist im ersten Zweig schon enthalten | war falsch, seit 22.12.2026 gleich: die Engine überging benannte Orte und die Questnummer (`module-interact.md` "Quests"), das Ziel blieb beim Eingang vor dem Turm |
+
+## 7. Vampirin: Tageslicht und Formwechsel
+
+Stand 22.12.2026, Karte SAC-3872. Hilfen und Handbuch sagen Verschiedenes über die Nachtform am Tag. Gelesen ist die GOG-Exe 2.28, Adressen und Formeln in [combat/nachtform.md](combat/nachtform.md), Test `combat_night_form`.
+
+| Behauptung | Befund in der Exe | Engine |
+|---|---|---|
+| Die Nachtform verliert am Tag langsam Leben (Lösungshilfe von Matt P) | Stimmt. Im Freien und im Erdgeschoss alle 4 s ein Anteil des Lebens, nie das letzte (`0x560A16`). Im Verlies, in oberen Stockwerken, nachts und in der Dämmerung nichts | gebaut 22.12.2026, vorher fehlte der Brand |
+| Vampirismus lindert den Schaden am Tag (Handbuch) | Stimmt. Der Verlust hängt am Quadrat von L / (L + S), L Stufe der Wandlung, S Fertigkeit (`0x560AD2`) | gebaut |
+| Am Tag kann sie sich nicht verwandeln | Stimmt nicht. 1022 geht zu jeder Zeit, am Tag hält die Nachtform nur halb so lange (`0x5128C3`) | gleich |

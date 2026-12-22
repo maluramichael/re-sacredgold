@@ -132,7 +132,7 @@ void check_wolf_call(ArtFixture& f) {
     check_night_wolf(f, check_day_wolf(f));
 }
 
-// Erweckung 1034: eine Leiche steht als Gefolge auf, Stufe ⌊3 L + 0,4 l⌋, nach 2 (27 + 3 L) s Leben 0.
+// Erweckung 1034: eine Leiche steht als Gefolge auf, Stufe ⌊3 L + 0,4 l⌋, höchstens 2 (27 + 3 L) s.
 void check_raise_dead(ArtFixture& f) {
     night(f);
     const uint32_t gob = f.goblin(2);
@@ -152,10 +152,11 @@ void check_raise_dead(ArtFixture& f) {
               rf->level == int(std::floor(3.0 + 0.4 * f.combat().hero_level())),
           "1034: die Leiche steht als Gefolge auf, Stufe " + std::to_string(rf ? rf->level : -1) + " (⌊3 L + 0,4 l⌋)");
     check(f.arts().summoned(1034).size() == 1, "1034: unter den Gerufenen geführt");
-    f.run(61.0);
+    // Am Tag endet die Nachtform (24 + 6 L) vor der Wirkung 29 (2 (27 + 3 L)), und mit ihr der Erweckte (0x5307A6).
+    f.run(31.0);
     rf = f.combat().fight(gob);
-    check(rf && rf->health <= 0 && f.arts().summoned(1034).empty(),
-          "1034: nach 2 (27 + 3 L) s ist die Wirkung 29 vorbei, Leben 0");
+    check(rf && rf->health <= 0 && f.arts().summoned(1034).empty() && !f.arts().night_form(),
+          "1034: mit der Nachtform fällt der Erweckte, Leben 0");
 }
 
 // Jeder Schlag der Blutfledermaus gibt dem Helden die Hälfte seines Schadens zurück.

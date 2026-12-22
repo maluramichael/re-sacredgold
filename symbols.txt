@@ -218,3 +218,9 @@ NetScript_QuestBook 0x496080 f
 NetScript_QuestKompassPos 0x49A4B0 f
 NetScript_QuestKompassObj 0x49AC80 f
 QuestLog_Enter 0x46C160 f
+Clock_IsDay 0x41BA60 f
+Vampiress_BurnFactor 0x43EEE0 f
+Creature_ChangeForm 0x557040 f
+Creature_NightFormBurn 0x560A16 l
+Creature_Bloodlust 0x56DB08 l
+Creature_NightFormSpeed 0x57CA2E l

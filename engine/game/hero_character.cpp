@@ -128,7 +128,16 @@ void HeroCharacter::recompute() {
     const rules::Balance b(gd_.balance);
     rules::HeroInput in = hero_input_with_hands(sheet_, inv_);
     in.sets = count_sets();
-    block_ = rules::compute_hero_block(b, *class_record_, in);
+    // Die Nachtform der Vampirin rechnet mit den Grundwerten des Creature.pak-Satzes 7 (0x557977..0x5579E2); der Bogen
+    // selbst (und damit der Spielstand) behält die der Tagesform.
+    const CreatureRecord* record = class_record_;
+    const CreatureRecord* night = boost_.night ? gd_.creatures.find(rules::kVampiressNight) : nullptr;
+    if (night) {
+        record = night;
+        for (size_t i = 0; i < rules::kAttributes; ++i) in.stats.base[i] = night->base[i];
+        in.night_form = true;
+    }
+    block_ = rules::compute_hero_block(b, *record, in);
     rules::apply_rider(b, rider_,
                        block_);  // im Sattel: Reitfaktor auf A, Lebensanteil des Pferdes (docs/module-horses.md)
     rules::apply_art_bonuses(arts_, sheet_.hero_class, block_.art_bonus, block_.set_art_bonus, block_.all_art_bonus);
@@ -184,8 +193,8 @@ bool HeroCharacter::read_rune(uint32_t item_id) {
 }
 
 bool HeroBoost::operator==(const HeroBoost& o) const {
-    return attack == o.attack && defense == o.defense && speed == o.speed && resist[0] == o.resist[0] &&
-           resist[1] == o.resist[1] && resist[2] == o.resist[2] && resist[3] == o.resist[3];
+    return attack == o.attack && defense == o.defense && speed == o.speed && night == o.night &&
+           resist[0] == o.resist[0] && resist[1] == o.resist[1] && resist[2] == o.resist[2] && resist[3] == o.resist[3];
 }
 
 void HeroCharacter::set_boost(const HeroBoost& b) {
