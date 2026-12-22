@@ -1,5 +1,6 @@
 #pragma once
-// Route files of the autopilot (tests/playthrough/NN_name.route, docs/durchspielen.md): their steps and how to read them.
+// Route files of the autopilot (tests/playthrough/NN_name.route, docs/durchspielen.md): their steps and how to read
+// them.
 //
 // Befehle der Route (eine je Zeile, '#' Kommentar), mehr kann sie nicht:
 //   step S<n> [Text]        Schritt aus docs/plan.md für Anzeige und Fortschritt

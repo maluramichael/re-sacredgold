@@ -41,11 +41,11 @@ constexpr int kRestPotions = 4;        // with fewer healing potions he rests af
 constexpr int kRestBelow = 70;         // starts to rest below this much health (percent) ...
 constexpr int kRestUntil = 95;         // ... and goes on from here
 constexpr int kRestSeconds = 240;      // at most this long in one go
-constexpr int kShopVisits = 10;  // "buy": how often he opens the same shop for fresh potions
-constexpr int kVainBlows = 20;    // so many blows without effect, then he walks on
-constexpr int kVainArts = 2;        // so many arts without effect, then he strikes with the weapon
-constexpr int kArtRest = 30 * kHz;  // frames before he tries that art again
-constexpr int kWalkOn = 3 * kHz;  // frames before he strikes again
+constexpr int kShopVisits = 10;        // "buy": how often he opens the same shop for fresh potions
+constexpr int kVainBlows = 20;         // so many blows without effect, then he walks on
+constexpr int kVainArts = 2;           // so many arts without effect, then he strikes with the weapon
+constexpr int kArtRest = 30 * kHz;     // frames before he tries that art again
+constexpr int kWalkOn = 3 * kHz;       // frames before he strikes again
 
 struct Verb {
     const char* name;

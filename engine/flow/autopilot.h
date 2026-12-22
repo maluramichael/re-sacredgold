@@ -243,6 +243,7 @@ private:
     StepState st_;
     // Verteilen der Punkte, über Schritte hinweg.
     bool training_ = false;
+    bool tidy_open_ = false;  // das Inventar hat er selbst geöffnet
     int training_clicks_ = 0;
     int training_given_up_ = 0;  // Stufe, auf der es nicht voranging
     // Kampfkünste: bis zu welchem Bild eine Kunst nach einem Versuch ruht.
@@ -260,20 +261,19 @@ private:
     RouteStep errand_;                   // the detour to a merchant; empty verb: none
     uint64_t errand_since_ = 0;
     std::set<uint32_t> errands_done_;
-    std::deque<std::string> clicks_;     // die letzten Klicks, für den Bericht
-    uint32_t foe_ = 0;  // whom he strikes on the way, its health then, and the blows since that took none
+    std::deque<std::string> clicks_;  // die letzten Klicks, für den Bericht
+    uint32_t foe_ = 0;                // whom he strikes on the way, its health then, and the blows since that took none
     int foe_health_ = 0;
     int foe_blows_ = 0;
     int foe_side_ = 0;
     uint64_t foe_leave_until_ = 0;  // until this frame he walks instead of striking
     int aim_misses_ = 0;  // Klicks auf einen Gegner, bei denen kein Punkt der Figur ihn traf (für den Bericht)
     int still_x_ = -1, still_y_ = -1;
+    uint32_t scav_target_ = 0;  // Beute, zu der er unterwegs ist
     uint64_t still_since_ = 0;  // seit wann der Held auf derselben Zelle steht
     // Beute und Rucksack, über Schritte hinweg.
-    uint32_t scav_target_ = 0;
     uint64_t scav_since_ = 0;
     std::map<uint32_t, int> scav_tries_;
-    bool tidy_open_ = false;  // das Inventar hat er selbst geöffnet
     std::map<uint32_t, int> tidy_tries_;
     std::map<std::string, std::string> remembered_;
 };
