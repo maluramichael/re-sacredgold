@@ -554,10 +554,12 @@ Interpreter::Step Interpreter::step(Frame& f, const Record& r) {
         case 23:
             op_defpos(r);
             return Step::Continue;
-        case 35: {  // FillRegion: benannte Ecken kennt nur der Interpreter, der Host bekommt Zellen
+        case 35:    // FillRegion: benannte Ecken kennt nur der Interpreter, der Host bekommt Zellen
+        case 92: {  // Attack: likewise its place (04)
             Record cells = r;
             for (Operand& o : cells.operands) {
-                if ((o.tag != 0x0C && o.tag != 0x0D) || !o.named) continue;
+                const bool place = r.op == 92 ? o.tag == 0x04 : o.tag == 0x0C || o.tag == 0x0D;
+                if (!place || !o.named) continue;
                 const ScriptPosition p = position(o);
                 if (!p.valid) continue;
                 o.named = false;

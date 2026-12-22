@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <functional>
 
 #include "audio/sound_names.h"
@@ -266,19 +267,23 @@ void GameScriptHost::teleport(const std::string& who, const ScriptPosition& to, 
         return;
     }
     if (Creature* c = pop_.find_creature(who)) {
-        if (scene_.anim) {  // wartet in der Schlange (Art 9)
-            SceneStep s;
-            s.kind = SceneStep::Kind::Teleport;
-            s.x = ux;
-            s.y = uy;
-            s.floor = (std::max)(0, to.layer);
-            enqueue(*c, s);
-        } else {
-            brain_.place(*c, ux, uy, (std::max)(0, to.layer));
-            c->goto_pending = false;
-        }
+        put_creature(*c, ux, uy, (std::max)(0, to.layer));
         ++stats_.handled_ops[46];
     }
+}
+
+void GameScriptHost::put_creature(Creature& c, double ux, double uy, int floor) {
+    if (scene_.anim) {  // waits in the creature's queue (kind 9)
+        SceneStep s;
+        s.kind = SceneStep::Kind::Teleport;
+        s.x = ux;
+        s.y = uy;
+        s.floor = floor;
+        enqueue(c, s);
+        return;
+    }
+    brain_.place(c, ux, uy, floor);
+    c.goto_pending = false;
 }
 
 void GameScriptHost::npc_goto(const std::string& who, const ScriptPosition& to, const CallContext&) {
@@ -625,8 +630,8 @@ void GameScriptHost::set_hp(const Record& r, const CallContext& ctx) {
 
 bool GameScriptHost::attack(const Record& r) {
     // 0x4A2B40: das erste 01 oder 11 greift an, das nächste (zuletzt genannte) ist das Ziel; "HERO" ist der Held.
-    // Mit 67 (Kampfkunst oder Zauber) befiehlt der Datensatz einen Wurf, den es hier noch nicht gibt.
-    if (r.find(0x67)) return false;
+    // With 67 the record orders an art or a spell; only the teleport to a place is implemented.
+    if (const Operand* art = r.find_last(0x67)) return iequal(art->s, "ECS_TELEPORT") && cast_teleport(r);
     const Operand* who = nullptr;
     const Operand* whom = nullptr;
     for (const Operand& o : r.operands)
@@ -656,6 +661,22 @@ bool GameScriptHost::attack(const Record& r) {
     return true;
 }
 
+bool GameScriptHost::cast_teleport(const Record& r) {
+    // Attack with 67 ECS_TELEPORT (art 1) and a cell (04). The handler turns the cell into units with its sign,
+    // (cell + 0.5) * 53.6656 (0x4A3DBB). A creature at rest is put there at once, by the absolute values (0x4A3E19 to
+    // 0x4A3E75); an active one casts the spell, whose executor also takes the absolute values when both are negative
+    // and then lands exactly (0x522742 to 0x52277F). So the cell -1556 is the cell 1555, not 1556.
+    // Own simplification: the spell towards a positive cell is cut off by its range (0x4D26B0), here it lands exactly.
+    const Operand* who = r.find(0x01);
+    const Operand* to = r.find_last(0x04);
+    if (!who || !to || to->named || to->count < 2) return false;
+    Creature* c = pop_.find_creature(who->s);
+    if (!c || c->dead) return true;
+    put_creature(*c, std::fabs(cell_center_units(to->v[0])), std::fabs(cell_center_units(to->v[1])),
+                 to->count > 2 ? std::abs(to->v[2]) : 0);
+    return true;
+}
+
 void GameScriptHost::apply_state(Creature& creature, const Record& r, bool one) {
     Creature* c = &creature;
     if (horses_) horses_->note_state(creature, r);
@@ -681,6 +702,10 @@ void GameScriptHost::apply_state(Creature& creature, const Record& r, bool one) 
         c->flags_set = true;
     }
     if (hostile >= 0) c->hostile = hostile == 1;
+    // SetNPCState 11: the creature joins the group (0x4629D7), so that GroupIsDead waits for it. SetGroupState names
+    // with 11 the group it works on.
+    const Operand* group = one ? r.find_last(0x11) : nullptr;
+    if (group && group->v[0] > 0) c->group = group->v[0];
     c->services |= service_bits(r);
     // 05 nimmt erst die Funktionen für Tod und Sicht heraus (0x461FBC), außer denen mit "wegw" am Anfang
     // (0x464330), und trägt dann die neue ein; 60 kommt dazu und setzt Bit 0x400000 (0x46204B). Von mehreren

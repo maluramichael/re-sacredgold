@@ -104,3 +104,26 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 - XP-Testrechner: Filme (WMP 9 bis 11), MP3-Codec, D3D9.
 - Exklusives Vollbild am echten Monitor.
 - Lochstanzen des Mehrspielers an echten Routern (nur 127.0.0.1 und Test-Master).
+
+## 5. Underworld-Quests gegen das Skript
+
+Stand 22.12.2026, Karte SAC-3868. Lösungshilfen (sacredwiki, GRYOnline und andere) nennen Quests, die nicht abzuschließen sind oder leicht scheitern. Gelesen sind die Addon-Bäume (`bin/Addon/TYPE_NPC_*`, für alle acht Klassen und `NetScriptCamp` im Decompilat gleich) und die GOG-Exe 2.28. Das laufende Original wurde dafür nicht gestartet. Tests: `uw_quest_demon_lords`, `uw_quest_remembrance`, `uw_quest_start_and_gate`.
+
+| Behauptung | Befund im Skript | Engine |
+|---|---|---|
+| Never Trust a Demon (7608) ist nicht abschließbar | Abschließbar. Kette 7605, 7606, 7607, 7608, jede richtet in `QIS_OnExit` die nächste ein; 7605 bekommen beim Start nur Dämonin, Dunkelelf und Vampirin. 7608 endet in `od_760801`, wenn die Gruppe 760801 (drei Lords, `res:19533` bis `res:19535`) tot ist | war falsch, seit 22.12.2026 richtig: die Lords wechselten den Ort nicht (`Attack` mit `ECS_TELEPORT`), und 7608 endete schon mit dem ersten Tod (`SetNPCState` ohne Gruppe `11`) |
+| Remembrance (7622) ist nicht abschließbar | Kein Fehler im Skript. `enable_uw_nq_pirate_region` richtet sie für jede Klasse ein (aus `od_3201`, Quest 32). Das Ziel `res:179` (Typ 179, 3223,4731) ruft beim Tod `od_7622`, das gibt Hanniveko (`res:19544`) den letzten Dialog, dessen Knopf `ExitQuest` | abschließbar. Spieler berichten vom Original, dass der Tod nichts auslöst oder das Ziel fehlt; die Ursache steht nicht im Skript und ist offen (Abschnitt "Offen" unten) |
+| Pirate Treasure (9513) ist nicht abschließbar | Abschließbar, aber nur für die Dämonin eingerichtet. Die Truhe `res:19536` (5141,6047) ruft `ot_Schatzkiste9513` mit `ExitQuest` | Einrichtung und Truhe wie im Skript. Die Insel ist zu Fuß nicht erreichbar: von der Truhe aus hängen auf Ebene 0 nur 2867 begehbare Zellen zusammen (x 5135 bis 5305, y 6027 bis 6075), der Hafen (3347,4616) gehört nicht dazu, und die Auslösefläche des Kompasses (5062,6138) ist gesperrt. Es bleibt der Flug der Dämonin (sacredwiki, nicht an der Exe gelesen); den hat die Engine noch nicht, die Quest ist hier also im Spiel nicht zu beenden |
+| Das große Tor (Quest 52, "Quest 23" der Hilfen) verlangt vier Glyphen, genannt sind sieben Fundstellen | Quest 52 prüft keinen Gegenstand. Vier Schlösser (Typ 1397) erscheinen nacheinander, `schloss1_oeffnen` bis `schloss4_oeffnen`, das vierte ruft `ExitQuest` und richtet 53 ein. Glyphen gibt es acht (Typen 4939 bis 4946, `res:17819` bis `res:17826`), je eine aus den Quests 14, 15, 25, 26, 36, 37, 42 und 43. Den Hilfen fehlt die aus Quest 26. Jede dieser Quests endet mit dem Aufheben ihrer Glyphe, deshalb hat sie am Tor jeder | wie im Skript |
+| Die Vernon-Quest (34) scheitert, wenn Cook oder Pigeon sterben | Nicht im Skript. 34 nennt beide nicht, in 31 bis 35 steht kein `LoseQuest`, und keiner der beiden hat in 31 bis 34 eine Todesfunktion. Cook (`res:17818`, 33) und Pigeon (`res:17816`, 31) entstehen mit `6B:1` und nehmen keinen Schaden (unten). Cook läuft in 33 als Begleiter mit und ist dann verwundbar, steht aber laut OpenSacred nach 20 s wieder auf | friedliche Figuren und Begleiter werden nicht angegriffen, die Quest kann daran nicht scheitern |
+
+Belege an der Exe:
+
+- `Attack` mit `67` `ECS_TELEPORT` (Kunst 1) und Ort `04`: die Zelle wird mit Vorzeichen zu `(Zelle + 0,5) * 53,6656` (`0x4A3DBB` bis `0x4A3DE3`). Eine ruhende Kreatur (Bit `0x80` von `+0x08` aus, `0x6405D0`; die Bedeutung "ruhend" ist vermutet) wird sofort versetzt, mit den Beträgen (`0x4A3E19` bis `0x4A3E75`, `Creature_Teleport`). Sonst wirkt sie den Zauber, und der nimmt bei zwei negativen Werten ebenfalls die Beträge und landet genau dort (`0x522742` bis `0x52277F`). Negative Zellen heißen also "genau dorthin, egal wie weit". Zelle -1556 wird dabei Zelle 1555.
+- Eigene Vereinfachung: ein positiver Ort ist beim wirkenden Zauber durch die Reichweite begrenzt (`0x4D26B0`, Schritte ab `0x52292D`), hier landet die Kreatur genau. Das betrifft in den Addon-Bäumen nur `pos_valor_hq_11` (Quest 11).
+- `SetNPCState` mit `11` trägt die Kreatur in die Gruppe ein und merkt die Nummer in `+0x249` (`0x4629D7` bis `0x4629FB`).
+- `6B` über 0 setzt Bit 8 von `+0x2B7` (`0x461F8E`, `0x461F9B`). Ein Schlag überspringt dann den Lebensverlust, außer der Herr der Kreatur ist ein Spieler (`0x56F859` bis `0x56F873`). Trifft ein Held eine solche Figur ohne Dialog, ohne Skripteintrag und ohne Spieler als Herrn, geht das Bit weg (`0x56B296` bis `0x56B306`).
+
+Offen (braucht das laufende Original):
+
+- Remembrance: löst der Tod von `res:179` im Original `od_7622` immer aus, auch nach Laden und Sektorwechsel? Vermutet, nicht belegt: Spieler verwechseln das Ziel mit den übrigen Restless Pirates, oder die Todesfunktion geht verloren.

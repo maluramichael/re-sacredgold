@@ -262,6 +262,9 @@ private:
     void apply_state(Creature& c, const script::Record& r, bool one);
     void set_hp(const script::Record& r, const script::CallContext& ctx);
     bool attack(const script::Record& r);
+    bool cast_teleport(const script::Record& r);
+    // Puts a creature to a point (units) at once, in a scene (anim mode) as a step of its queue.
+    void put_creature(Creature& c, double ux, double uy, int floor);
     // Befehl an den Kampf: SetHP (percent), Attack (target) oder Abbruch für einen Laufbefehl; Kennung 0 ist der Held.
     struct FightOrder {
         enum class Kind : uint8_t { Health, Attack, BreakOff, Morph };

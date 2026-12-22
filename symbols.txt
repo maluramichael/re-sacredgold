@@ -46,6 +46,7 @@ NetScript_DecVar 0x49CEC0 f
 NetScript_SetGroupState 0x49E760 f
 NetScript_GroupGoto 0x49FC50 f
 NetScript_Attack 0x4A2B40 f
+NetScript_AttackTeleportAtRest 0x4A3E19 l
 Script_FindObjectFunction 0x4A71F0 f
 NetScript_PlayMusic 0x4ADAA0 f
 NetScript_Teleporter 0x4AE040 f
@@ -62,6 +63,7 @@ Path_MarkSquare 0x4FAA60 f
 Creature_FindWay 0x4FABE0 f
 Creature_RadiusTable 0x4FB780 l
 Creature_Steer 0x4FB7E0 f
+Spell_TeleportExecute 0x522742 l
 Creature_MoveMultiStart 0x53365E l
 Creature_RiseAtHome 0x5413ED l
 Creature_Rise 0x53E460 f
