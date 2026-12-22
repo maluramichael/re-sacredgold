@@ -480,8 +480,8 @@ void GameShell::open_audio() {
 void GameShell::start_movies(const std::vector<int>& cues) {
     movie_queue_.clear();
     std::string why;
-    const bool ds = directshow_available(&why);
-    if (!ds) log_line("Filme übersprungen: DirectShow nicht verfügbar (%s)", why.c_str());
+    const bool playable = movies_available(&why);
+    if (!playable) log_line("Filme übersprungen: nicht abspielbar (%s)", why.c_str());
     // "Intro-Filme überspringen": -skipintro oder die Einstellung (Vorgabe an); im Original-Modus (-original) laufen
     // die Filme wie im Original, nur -skipintro schaltet es dort ein. Filme aus dem Menü Extras spielen immer.
     const bool skip = arg_flag("-skipintro") || (settings_.skip_intro && !original_);
@@ -489,7 +489,7 @@ void GameShell::start_movies(const std::vector<int>& cues) {
     if (played.size() != cues.size()) log_line("Intro-Filme übersprungen (Einstellung oder -skipintro)");
     extras_movie_ = false;
     for (int cue : played) {
-        if (!ds) break;
+        if (!playable) break;
         for (const std::string& p :
              movie_paths(static_cast<MovieCue>(cue), [&](const std::string& rel) { return vfs_.find(rel); }))
             movie_queue_.push_back(p);

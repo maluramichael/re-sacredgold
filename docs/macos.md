@@ -1,11 +1,11 @@
 # macOS-Build (nativ, SDL2)
 
-Stand 15.12.2026. Die Engine baut auf macOS nativ mit clang (Apple Silicon geprüft), ohne Wine. Der Windows-Pfad (XP, GDI, Direct3D 9, DirectSound, Win32) bleibt unverändert; jede Plattform hat genau eine Umsetzung der Plattformteile, CMake wählt sie nach dem Dateinamen. Vorbild ist der macOS-Build von re-silver.
+Stand 22.12.2026. Die Engine baut auf macOS nativ mit clang (Apple Silicon geprüft), ohne Wine. Der Windows-Pfad (XP, GDI, Direct3D 9, DirectSound, Win32) bleibt unverändert; jede Plattform hat genau eine Umsetzung der Plattformteile, CMake wählt sie nach dem Dateinamen. Vorbild ist der macOS-Build von re-silver.
 
 ## Bauen und starten
 
 ```
-brew install cmake sdl2
+brew install cmake sdl2 ffmpeg pkgconf
 sh tools/build-mac.sh -t        # baut nach .local/bin-mac und lässt sacred_test gegen ~/Games/sacred laufen
 .local/bin-mac/sacred -data ~/Games/sacred
 ```
@@ -32,7 +32,7 @@ Mehrspieler siehe README (`-host`, `-join <ip:port>`, `-name`, `-port`); Sockets
 | Ton | `audio_device_dsound.cpp` | `audio_device_sdl.cpp`, Adapter auf `re::sdl::AudioOutput` |
 | MP3 | ACM-Codec von Windows (`mp3_decoder_win32.cpp`) | `mp3_decoder_posix.cpp` mit dr_mp3 (`third_party/dr_libs`) |
 | Schrift | GDI (`ui/font_win32.cpp`) | `ui/font_posix.cpp` mit stb_truetype (`third_party/stb`), TTF aus dem Spielordner |
-| Filme | DirectShow (WMV3) | Stub (`video/movie_player_posix.cpp`), Filme werden übersprungen |
+| Filme | DirectShow (WMV3) | FFmpeg-Bibliotheken des Systems (`video/movie_player_libav.cpp`), ohne sie der Stub `movie_player_posix.cpp`: Filme werden übersprungen |
 | Ladebalken-Text | GDI (`ui/loading_bar_win32.cpp`) | leer (`ui/loading_bar_posix.cpp`) |
 | Dateisystem | `core/file_win32.cpp` | `core/file_posix.cpp`, nimmt `\` und `/` |
 | Zeit, Kommandozeile, Fäden | `platform/clock.cpp`, `args.cpp`, `thread.cpp` | dieselben Dateien |
@@ -51,14 +51,28 @@ Windows und macOS nehmen denselben anvil-Tag; `ANVIL_SDL` (Fenster, Ton, Tasten)
 - `long` ist unter macOS 8 Byte breit. Formate und Spielstände nutzen feste Breiten.
 - Fehlt ein Rahmen im Bit-Vorrat am Anfang eines MP3-Stroms, gibt der Dekoder Stille für den Rahmen aus (wie der ACM-Codec), damit Länge und Takt zur Rahmenzahl passen.
 
+## Filme
+
+Alle zehn Filme laufen mit Ton, Überspringen (Esc, Leertaste, Maustasten) und `skip_intro` wie unter Windows (SAC-4035).
+
+- **Warum FFmpeg:** macOS hat keinen Decoder für WMV3, WMA 2 und WMA Pro. WMV3 ist als SMPTE 421M (VC-1) veröffentlicht, für WMA gibt es keine öffentliche Beschreibung, nur den Quelltext von FFmpeg (LGPL). Ein eigener Tondecoder wäre daraus abgeschrieben. Deshalb nutzt die Engine die installierten Bibliotheken, wie unter Windows DirectShow; im Repo und im Programm liegt nichts davon.
+- **Bauen:** `engine/CMakeLists.txt` sucht sie per `pkg-config` (ab FFmpeg 5.1). Fehlen sie, baut der Stub, und die Ausgabe von CMake nennt den Grund.
+- **Laufzeit:** schwach gelinkt (`-weak_library`). Ist FFmpeg entfernt oder auf eine neue Hauptversion gewechselt, startet das Spiel trotzdem, überspringt die Filme und nennt im Log den Grund; nach einem Hauptversionswechsel neu bauen.
+- **Uhr:** das Tongerät ist die Uhr, ohne Ton die Systemuhr. Kommt der Decoder nicht nach, warten Bild und Ton gemeinsam.
+- **Ton ab 93 ms:** die Tonspur der WMA-2-Filme beginnt laut Zeitstempel erst nach 93 ms, der Spieler legt Stille davor (`ffmpeg -f s16le` lässt sie weg).
+
+Belegt am 22.12.2026 mit FFmpeg 9.0.2: bei allen zehn Filmen stimmt die Zahl der Bilder mit `ffmpeg` überein, der Ton ist bitgleich (nach der Stille am Anfang). Fälle: `video_open_all`, `video_frames`, `video_realtime`, `video_end_and_seek`.
+
+Mit Homebrews `sdl2` bleibt ein Programm unter AddressSanitizer und ThreadSanitizer schon vor `main` stehen. Sanitizer-Läufe auf dem Mac brauchen deshalb ein Ziel ohne SDL.
+
 ## Belegt
 
-- `sacred_test` gegen die GOG-Daten 2.28 auf dem Mac, ohne die Windows-Fälle (Setup, Launcher, Anzeige, DirectShow, Fensternachrichten, IMA-ADPCM-Gegenprobe über ACM, Ladebalken-Text): alle anderen Fälle laufen. Die Vergleiche mit den Windows-Referenzbildern (`../oracle`) laufen nur, wenn der Ordner neben dem Spielordner liegt.
+- `sacred_test` gegen die GOG-Daten 2.28 auf dem Mac, ohne die Windows-Fälle (Setup, Launcher, Anzeige, Fensternachrichten, IMA-ADPCM-Gegenprobe über ACM, Ladebalken-Text): alle anderen Fälle laufen. Die Vergleiche mit den Windows-Referenzbildern (`../oracle`) laufen nur, wenn der Ordner neben dem Spielordner liegt.
 - Der Autopilot (`-autopilot`, Hintergrundmodus) spielt Programmstart, Heldenwahl, Kapelle und den Weg hinaus durch: Hauptmenü, Optionen, Heldenwahl, Spielwelt mit Figuren, Truhe und Hilfetexten sind sichtbar, 700 Bilder/s im Soft-Renderer.
 
 ## Offen
 
-- Filme (WMV3) laufen nicht; ein eigener Dekoder oder ein Wrapper ist eine eigene Aufgabe.
+- Lautstärke des Filmtons folgt der Spieleinstellung noch nicht (wie unter Windows, `docs/module-video.md`).
 - Ladebalken zeigt keinen Schrittnamen.
 - Kein GPU-Renderer (Metal), der CPU-Renderer reicht bei 1024x768 und 720p, bei 4K auf Retina ist er ein Risiko.
 - Spielstände und Einstellungen in `~/Library/Application Support`, App-Bundle, Icons, Signatur.

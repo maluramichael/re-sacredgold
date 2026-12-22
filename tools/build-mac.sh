@@ -4,7 +4,8 @@
 # Spieldaten für den Test: Umgebungsvariable SACRED_GAME_DIR oder ~/Games/sacred.
 # anvil (gemeinsamer Code) kommt per FetchContent auf dem Tag aus CMakeLists.txt; ANVIL_DIR=<pfad> nimmt stattdessen einen
 # lokalen Checkout (FETCHCONTENT_SOURCE_DIR_ANVIL).
-# Voraussetzung: brew install cmake sdl2 (cmake 3.20 oder neuer, SDL2 2.0.16 oder neuer).
+# Voraussetzung: brew install cmake sdl2 ffmpeg pkgconf (cmake 3.20, SDL2 2.0.16, FFmpeg 5.1 oder neuer). Ohne ffmpeg und
+# pkgconf baut es auch, das Spiel überspringt dann die Filme.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 build="$root/.local/build-mac"

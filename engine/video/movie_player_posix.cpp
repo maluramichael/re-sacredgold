@@ -1,6 +1,6 @@
-// Filmwiedergabe auf macOS: noch nicht umgesetzt (Gegenstück zu movie_player.cpp, DirectShow). Die Filme des Spiels
-// sind Windows Media Video 9 (WMV3) in ASF, dafür gibt es auf macOS keinen Systemdecoder. open meldet das, der Aufrufer
-// überspringt den Film (wie bei fehlendem DirectShow unter Windows). docs/macos.md "Offen".
+// Stub for builds outside Windows without the FFmpeg libraries (movie_player_libav.cpp has the real player,
+// engine/CMakeLists.txt picks one of the two). open reports the reason and the caller skips the movie, as it does on
+// Windows without DirectShow. docs/macos.md, "Filme".
 #include "video/movie_player.h"
 
 namespace sacred {
@@ -14,7 +14,7 @@ MoviePlayer::MoviePlayer() : impl_(new Impl) {}
 MoviePlayer::~MoviePlayer() = default;
 
 bool MoviePlayer::open(const std::string&, const MovieOpenOptions&, std::string* error) {
-    impl_->error = "Filme (WMV3) werden auf macOS noch nicht abgespielt";
+    impl_->error = "ohne FFmpeg gebaut, WMV3 fehlt";
     if (error) *error = impl_->error;
     return false;
 }
@@ -52,8 +52,8 @@ bool MoviePlayer::grab_frame_at(double, Image&, double*, std::string* error, int
     return false;
 }
 
-bool directshow_available(std::string* why) {
-    if (why) *why = "DirectShow gibt es nur unter Windows";
+bool movies_available(std::string* why) {
+    if (why) *why = "ohne FFmpeg gebaut (brew install ffmpeg pkgconf, dann neu bauen)";
     return false;
 }
 

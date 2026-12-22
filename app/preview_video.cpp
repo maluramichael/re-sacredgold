@@ -81,8 +81,8 @@ int movie_preview(const Options& opt, const Vfs& vfs) {
         return 1;
     }
     std::string why;
-    if (!directshow_available(&why)) {
-        log_line("movie: DirectShow nicht verfügbar, Filme übersprungen: %s", why.c_str());
+    if (!movies_available(&why)) {
+        log_line("movie: Filme nicht abspielbar, übersprungen: %s", why.c_str());
         return 0;
     }
     const char* frame_at = arg_value("-frame");
@@ -125,8 +125,7 @@ int movie_preview(const Options& opt, const Vfs& vfs) {
 
 }  // namespace
 
-SACRED_PREVIEW("movie",
-               "Filme aus movie/*.wmv über DirectShow (-movie <name>|start|all|1..13, -at, -mute, -frame/-out)",
+SACRED_PREVIEW("movie", "Filme aus movie/*.wmv (-movie <name>|start|all|1..13, -at, -mute, -frame/-out)",
                movie_preview);
 
 }  // namespace sacred

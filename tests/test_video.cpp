@@ -1,8 +1,6 @@
-// Filme (engine/video): Tabelle des Originals, alle zehn WMV über DirectShow öffnen, Bilder an festen
-// Stellen abgreifen, Wiedergabe nach der Uhr. Fehlen DirectShow oder ein Codec, werden die Fälle mit
+// Filme (engine/video): Tabelle des Originals, alle zehn WMV öffnen (Windows: DirectShow, sonst FFmpeg), Bilder an
+// festen Stellen abgreifen, Wiedergabe nach der Uhr. Fehlen DirectShow, FFmpeg oder ein Codec, werden die Fälle mit
 // Meldung übersprungen statt zu scheitern (XP ohne Windows Media Player 9).
-#include "platform/os.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -11,6 +9,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "core/image.h"
+#include "platform/clock.h"
 #include "video/movie_player.h"
 #include "video/movie_table.h"
 
@@ -21,10 +20,10 @@ std::string movie_file(const std::string& game_dir, const char* name) {
     return path_join(path_join(game_dir, "movie"), name);
 }
 
-bool has_directshow() {
+bool has_player() {
     std::string why;
-    if (directshow_available(&why)) return true;
-    std::printf("übersprungen: DirectShow nicht verfügbar (%s)\n", why.c_str());
+    if (movies_available(&why)) return true;
+    std::printf("übersprungen: Filme nicht abspielbar (%s)\n", why.c_str());
     return false;
 }
 
@@ -96,12 +95,10 @@ SACRED_TEST_DATA(video_table) {
           "video: Suche nach Namen ohne Groß-/Kleinschreibung");
 }
 
-#ifdef _WIN32
-// Die Fälle ab hier spielen Filme über DirectShow (WMV3), das es nur unter Windows gibt (docs/macos.md).
-SACRED_TEST(video_open_all) {
-    if (!has_directshow()) return;
+SACRED_TEST_DATA(video_open_all) {
+    if (!has_player()) return;
     int opened = 0, skipped = 0;
-    const DWORD t0 = GetTickCount();
+    const uint32_t t0 = tick_ms();
     for (const ShippedMovie& m : shipped_movies()) {
         MoviePlayer p;
         MovieOpenOptions opt;
@@ -135,11 +132,11 @@ SACRED_TEST(video_open_all) {
         }
     }
     std::printf("video: %d Filme geöffnet, %d übersprungen, %lu ms\n", opened, skipped,
-                static_cast<unsigned long>(GetTickCount() - t0));
+                static_cast<unsigned long>(tick_ms() - t0));
 }
 
-SACRED_TEST(video_frames) {
-    if (!has_directshow()) return;
+SACRED_TEST_DATA(video_frames) {
+    if (!has_player()) return;
     // Stellen mit Bildinhalt; Bezugswerte (mittlere Helligkeit BT.601) aus ffmpeg 7.1.1 am selben Bild
     // ("-ss <t> -frames:v 1", 05.12.2026). Am Bild Intro 30 s zusätzlich Pixel für Pixel verglichen:
     // mittlere Abweichung 0,06 / 1,34 / 0,06 je Kanal (docs/module-video.md).
@@ -153,7 +150,7 @@ SACRED_TEST(video_frames) {
         {"act2.wmv", 5, 66.3},   {"act3.wmv", 13, 75.2},    {"act4.wmv", 13, 74.7},    {"ascaron.wmv", 10, 165.6},
         {"oem.wmv", 4, 67.1},    {"introuw.wmv", 35, 82.9}, {"extrouw.wmv", 17, 60.8},
     };
-    const DWORD t0 = GetTickCount();
+    const uint32_t t0 = tick_ms();
     std::string last_file;
     MoviePlayer p;
     bool usable = false;
@@ -191,11 +188,11 @@ SACRED_TEST(video_frames) {
               buf);
     }
     std::printf("video: %zu Bilder in %lu ms\n", sizeof(probes) / sizeof(probes[0]),
-                static_cast<unsigned long>(GetTickCount() - t0));
+                static_cast<unsigned long>(tick_ms() - t0));
 }
 
-SACRED_TEST(video_realtime) {
-    if (!has_directshow()) return;
+SACRED_TEST_DATA(video_realtime) {
+    if (!has_player()) return;
     // Wiedergabe nach der Uhr: ohne Ton (Systemuhr) und mit Ton (Uhr des Audio-Renderers).
     for (int pass = 0; pass < 2; ++pass) {
         const bool with_audio = pass == 1;
@@ -220,9 +217,7 @@ SACRED_TEST(video_realtime) {
         int frames = 0, off_sync = 0;
         double last_t = -1;
         bool ordered = true;
-        LARGE_INTEGER f, a, b;
-        QueryPerformanceFrequency(&f);
-        QueryPerformanceCounter(&a);
+        const double start = now_seconds();
         p.play();
         double wall = 0;
         while (wall < 3.0) {
@@ -235,9 +230,8 @@ SACRED_TEST(video_realtime) {
                 if (t < last_t) ordered = false;
                 last_t = t;
             }
-            Sleep(5);
-            QueryPerformanceCounter(&b);
-            wall = double(b.QuadPart - a.QuadPart) / double(f.QuadPart);
+            sleep_ms(5);
+            wall = now_seconds() - start;
         }
         const double pos = p.position();
         p.close();
@@ -253,6 +247,31 @@ SACRED_TEST(video_realtime) {
     }
 }
 
-#endif  // _WIN32
+SACRED_TEST_DATA(video_end_and_seek) {
+    if (!has_player()) return;
+    // Kurz vor das Ende gespult muss die Wiedergabe mit Ton von selbst enden, nicht zu früh und ohne Fehler.
+    MoviePlayer p;
+    std::string err;
+    if (!p.open(movie_file(game_dir, "oem.wmv"), MovieOpenOptions(), &err)) {
+        std::printf("übersprungen: oem.wmv: %s\n", err.c_str());
+        if (!missing_component(err)) check(false, "video: oem.wmv öffnen: " + err);
+        return;
+    }
+    const double from = p.info().duration - 1.5;
+    check(p.seek(from) && p.play(), "video: spulen und starten");
+    Image img;
+    const double start = now_seconds();
+    double last_t = -1;
+    while (!p.finished() && now_seconds() - start < 6) {
+        double t = 0;
+        if (p.take_frame(img, &t)) last_t = t;
+        sleep_ms(5);
+    }
+    const double wall = now_seconds() - start;
+    char buf[160];
+    std::snprintf(buf, sizeof(buf), "video: oem.wmv ab %.2f s endet nach %.2f s, letztes Bild %.2f s", from, wall,
+                  last_t);
+    check(wall > 1.0 && wall < 3.0 && last_t > p.info().duration - 0.2 && p.error().empty(), buf);
+}
 
 }  // namespace sacred::test

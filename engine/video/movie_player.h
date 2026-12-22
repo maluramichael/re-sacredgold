@@ -10,6 +10,9 @@
 // so auf derselben Uhr. Der Sample Grabber kopiert jedes Bild in eine kleine Warteschlange, take_frame
 // gibt das jüngste Bild, dessen Zeit erreicht ist.
 //
+// macOS: dieselbe Schnittstelle über die FFmpeg-Bibliotheken des Systems (movie_player_libav.cpp, docs/macos.md), ohne
+// sie beim Bauen der Stub movie_player_posix.cpp.
+//
 // Fehlt etwas (kein DirectShow, kein ASF-Leser, kein WMV3-Decoder), gibt open false mit Grund zurück;
 // der Aufrufer überspringt den Film. Fehlt nur der Tondecoder oder das Tongerät, läuft der Film stumm
 // (Grund in audio_note).
@@ -80,7 +83,8 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
-// Prüft, ob DirectShow und der Sample Grabber angelegt werden können (ohne Datei). false mit Grund.
-bool directshow_available(std::string* why);
+// Prüft ohne Datei, ob Filme abspielbar sind: Windows, ob DirectShow und der Sample Grabber angelegt werden können,
+// sonst ob die FFmpeg-Bibliotheken da sind. false mit Grund.
+bool movies_available(std::string* why);
 
 }  // namespace sacred

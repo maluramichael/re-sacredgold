@@ -616,7 +616,7 @@ bool MoviePlayer::grab_frame_at(double seconds, Image& out, double* frame_time, 
     return true;
 }
 
-bool directshow_available(std::string* why) {
+bool movies_available(std::string* why) {
     ComScope com;
     if (!com.ok()) {
         if (why) *why = "COM ließ sich nicht initialisieren";

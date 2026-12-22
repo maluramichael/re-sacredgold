@@ -1,6 +1,6 @@
 # Modul video: Filme (Meilenstein 12)
 
-Stand 05.12.2026, geprüft an der GOG-Fassung 2.28 (`.local/game/movie/`) und der GOG-`Sacred.exe` (md5 `b35c68aa71b2df1f99ba7e8232fb1013`). Die zehn Filme laufen über DirectShow im Fenster, skaliert mit Seitenverhältnis, mit Ton, überspringbar. Code: `engine/video/`, Prüfansicht `app/preview_video.cpp`, Tests `tests/test_video.cpp`.
+Stand 05.12.2026, geprüft an der GOG-Fassung 2.28 (`.local/game/movie/`) und der GOG-`Sacred.exe` (md5 `b35c68aa71b2df1f99ba7e8232fb1013`). Die zehn Filme laufen über DirectShow im Fenster, skaliert mit Seitenverhältnis, mit Ton, überspringbar. Code: `engine/video/`, Prüfansicht `app/preview_video.cpp`, Tests `tests/test_video.cpp`. macOS spielt dieselben Filme über die FFmpeg-Bibliotheken (`docs/macos.md`, "Filme").
 
 "Belegt" heißt: an den Dateien, an der Exe oder am laufenden Graphen selbst geprüft. "Vermutet" heißt: Deutung oder Wissen ohne eigene Gegenprobe. "Laut OpenSacred" heißt: aus `_extern/zarcsis-OpenSacred/docs/re/movies.md` und `docs/02-data-formats.md` §10.3, nicht selbst nachgelesen.
 

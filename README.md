@@ -31,7 +31,7 @@ Work started on 5 December 2026. Every major file format is read and checked aga
 - **Game data:** all 23,123 strings of `global.res` with the original name hash, items with the weapon inheritance pass, creatures, weapons, motions, sound profiles, triggers, the balance tables and the eight hero templates.
 - **Scripts:** the NetScript bytecode of all 20 script trees (2.2 million records in 113 types), a disassembler and an interpreter core. The start script of the Seraphim places 464 creatures and 2,005 objects and sets the start cell.
 - **Sound:** all 6,598 entries of `sound.pak` (RIFF WAV with PCM and IMA ADPCM, and MP3 through the Windows ACM codec), a 32-voice software mixer over DirectSound 8, streamed music and the sound profiles.
-- **Movies:** all ten WMV movies through DirectShow with sound, in the original's order (the start sequence was read from the executable).
+- **Movies:** all ten WMV movies with sound, through DirectShow on Windows and the FFmpeg libraries on macOS, in the original's order (the start sequence was read from the executable).
 - **Renderer:** Direct3D 9, loaded at run time, with a GDI fallback. Both paths give the same pixels; any resolution up to 3840x2160 and 21:9, window, borderless and exclusive full screen, switchable at run time with Alt+Enter.
 - **Installer:** `re-sacredgold-setup.exe` finds the GOG installation, checks it by SHA256, installs for the current user without admin rights and uninstalls cleanly.
 - **Mods:** mod folders with a load order and a `mod.ini` overlay whole files or single archive entries as loose files: textures (PNG and TGA through the engine's own readers), models, sounds, texts, table rows of items, weapons and creatures, and single NetScript functions through a small assembler that reads the disassembler's text back (all 18,768 functions of a script tree round-trip byte for byte). Conflicts are reported in the log. Mods can also bring game logic as Lua 5.4 scripts (embedded Lua, see [THIRD_PARTY.md](THIRD_PARTY.md)): sandboxed, with instruction and memory limits, deterministic, and not loaded in original mode. See [Modding](#modding).
@@ -114,7 +114,7 @@ This builds `sacred.exe`, `sacred_test.exe`, `re-sacredgold-launcher.exe` and `r
 
 `pwsh -File tools/build-setup.ps1 [-Version 0.2.0]` builds the same way as the GitHub workflow (`.github/workflows/build.yml`): engine, launcher and setup, then the tests against an empty folder. Test cases that need the game data are skipped there; everything else has to pass. A tag `v*` (set with `tools/release.ps1`) makes the workflow attach `re-sacredgold-setup.exe` to a GitHub release.
 
-**macOS (native, no Wine):** `brew install cmake sdl2`, then `sh tools/build-mac.sh -t` builds `sacred` and `sacred_test` into `.local/bin-mac` and runs the tests against `~/Games/sacred` (your own copy of the game data). Start with `.local/bin-mac/sacred -data ~/Games/sacred`. Movies and the text on the loading bar are not available there yet; see [docs/macos.md](docs/macos.md).
+**macOS (native, no Wine):** `brew install cmake sdl2 ffmpeg pkgconf`, then `sh tools/build-mac.sh -t` builds `sacred` and `sacred_test` into `.local/bin-mac` and runs the tests against `~/Games/sacred` (your own copy of the game data). Start with `.local/bin-mac/sacred -data ~/Games/sacred`. Movies and the text on the loading bar are not available there yet; see [docs/macos.md](docs/macos.md).
 
 `sacred.exe` starts the game: logos, main menu, hero choice, loading, intro and the game (left click walks, Esc opens the in-game menu):
 
@@ -233,7 +233,7 @@ Put a `mods` folder next to `sacred.exe` (or pass `-mods <folder>`), one subfold
 | `engine/gamedata` | texts and game tables, hero templates |
 | `engine/script` | NetScript bytecode and interpreter |
 | `engine/audio` | sound archive, decoders, mixer, DirectSound |
-| `engine/video` | movies over DirectShow |
+| `engine/video` | movies over DirectShow, on macOS over the FFmpeg libraries |
 | `engine/gfx`, `engine/platform` | renderer (Direct3D 9, GDI), window |
 | `app`, `launcher`, `setup`, `tests` | `sacred.exe`, the launcher with the mod manager, the installer, the test program |
 
