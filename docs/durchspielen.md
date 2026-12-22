@@ -21,7 +21,7 @@ Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build
 
 Einstieg mittendrin: jeder Lauf legt am Anfang jedes Abschnitts einen Stand nach `<Ausgabe>/snap/<Abschnitt>/GAME08.RSG`; `tools/autopilot.ps1 -From <Abschnitt>` lädt ihn und beginnt dort (Schalter `-autopilot-from`). Der Stand trägt Held, Ausrüstung und Quests, ein Beweislauf bleibt nur der volle.
 
-`buy <n> [cx cy]` kauft beim Händler Heiltränke, bis `n` im Rucksack sind oder Gold, Platz oder Ware fehlen; ohne offenes Händlerfenster geht er zum Händler, der der Stelle (sonst ihm) am nächsten steht, und spricht ihn an (Reiter und Rechtsklick wie ein Spieler, #3874); danach schließt `i` den Handel. Eingesetzt in `09_porto`, `12_krahfels`, `13_demordrey`, `15_hauptmann`, `22_khorad_nur` und `23_braverock`.
+`buy <n> [cx cy]` verkauft beim Händler die Beute und kauft Heiltränke, bis `n` im Rucksack sind oder Gold, Platz oder Ware fehlen (Reiter und Rechtsklick wie ein Spieler, #3874). Ohne offenes Händlerfenster geht er zum Händler, der der Stelle (sonst ihm) am nächsten steht, und spricht ihn an; antwortet der nicht, geht er ohne Einkauf weiter. Greift ihn dort jemand an, geht das Fenster zu, er wehrt sich und fängt danach neu an. Ist das Regal leer, öffnet er den Laden bis zu zehnmal neu: der Händler füllt nach, solange weniger als acht Tränke auf der Seite liegen (0x6DA110). Deshalb verkauft er andere Tränke erst am Ende und kauft sie ab 2.500 Gold weg, wenn sie das Regal verstopfen. Eingesetzt in `09_porto`, `12_krahfels`, `13_demordrey`, `15_hauptmann`, `18_lindwurmpass`, `20_vilya`, `22_khorad_nur` und `23_braverock`.
 
 `march <cx> <cy> [r]` und `march <Name> [r]` planen den Weg über die ganze Karte (`engine/flow/autopilot_march.cpp`, A* auf Zellen mit Stockwerken, Aufschlag neben Hindernissen) und klicken ihn dann ab wie `walk` (Karte 3706). Die Planung liest eigene Sektoren aus den Spieldaten, lädt also in der Sitzung nichts, und fragt dieselben Auslöser der Skripte ab wie das Spiel. Türen, die ein Klick öffnet, plant er ein und klickt sie auf dem Weg an. Bleibt er hängen, plant er neu und meidet die Stelle. Gibt es keinen Weg, stehen die Zellen um das Ziel im Bericht. Ein Teleporter oder Verlieseingang verbindet für `march` nichts: dafür bleibt `gate` (auch mit dem Namen des Objekts); `gate` endet auch, wenn der Held von einem Bild zum nächsten um mehr als 30 Zellen springt (der Teleport, Zielstelle `0 0`, wenn sie nicht bekannt ist; `24_kanalisation` nutzt es). `march <Name> <r> floor` verlangt zusätzlich das Stockwerk der Figur (Karte 3706, Vampirin: die Novizin steht eine Treppe tiefer), ohne `floor` zählt nur der Abstand in Zellen.
 
@@ -42,9 +42,29 @@ Einstieg mittendrin: jeder Lauf legt am Anfang jedes Abschnitts einen Stand nach
 
 ## Hilfen
 
-Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. Heiltränke trinkt er mit der Leertaste wie ein Spieler (vier im jetzigen Lauf).
+Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. Heiltränke trinkt er mit der Leertaste wie ein Spieler (rund 150 im jetzigen Lauf).
 
-**Zurzeit 129 Hilfen** (09.12.2026, Startwert 1, mit verteilten Punkten, bis `24_kanalisation`; davor 139 bis `23_braverock` mit anderem Zufall und 135 bis `22_khorad_nur`): `09_porto` 8, `10_wilbur` 1, `11_valor` 1, `12_krahfels` 6, `13_demordrey` 2, `16_verrat` 2, `17_wilburs_tod` 3, `18_lindwurmpass` 27, `19_wasser` 17, `20_vilya` 24, `22_khorad_nur` 24, `23_braverock` 13, `24_kanalisation` 1, alle übrigen keine. Ursache, im Bericht gemessen (Karte 3706): 127 der 129 Hilfen kamen, als kein Heiltrank im Rucksack lag; der Held trägt 12.700 Gold mit sich und kauft nie ein. Das ist die größte Stelle, die noch fehlt: ein Schritt, der bei einem Händler Heiltränke kauft (Rechtsklick auf die Ware kauft sofort, `module-hud.md` Händlerfenster; Ziele `hud:shop:X:Y` und `hud:shoptab:N`, `MerchantWindow::target`), nicht gebaut und nicht ausprobiert. Was dieses Mal geändert wurde, senkt nur wenig und liegt im Rahmen der Streuung: Heiltrank unter 50 statt 40 Prozent Leben, Tränke bis 12 statt 6 Zellen aufheben. Jede verbleibende Hilfe ist eine Stelle, an der der Held ohne Unverwundbarkeit gefallen wäre; Ziel null ist nicht erreicht. Der Lauf bis 22 dauert 636 s Wanduhr (Spielzeit 9.673 s), die äußere Zeitgrenze von `tools/autopilot.ps1` und des Testfalls steht deshalb auf 1.500 s. Was sie gesenkt hat (Karte 3706, alles mit denselben Eingaben, die ein Spieler hat): Kampfkünste mit der rechten Taste (`Autopilot::use_art`: wählt mit der linken Taste den Platz der bereiten Kunst, klickt dann mit der rechten auf den Gegner, wartet eine laufende Kunst ab; im Lauf 416 Einsätze), Beute einsammeln, die sich lohnt (Gold, Heiltränke, Runen, Besseres als er trägt, bis 6 Zellen, nur in Ruhe), und Anlegen und Runenlesen mit dem Rechtsklick im Rucksack (`Autopilot::scavenge`, `tidy`; "Besser" heißt Summe aus Schaden, Angriff, Verteidigung und Widerständen, Waffen nur gegen die Waffe derselben Art, keine Bögen). Die Startwerte 2 und 3 sind mit diesem Stand nicht neu gefahren. Die Zahlen des Kampfs sind gegen das Original gemessen und nicht härter (`module-combat.md` "Ist der Kampf zu hart?"). Die Zahl der Hilfen schwankt mit jeder Änderung am Zufall um ein Dutzend je Abschnitt (Beweis: derselbe Stand bis `22_khorad_nur` hatte 135, nach den Änderungen dieser Karte 115). Wer weit draußen fällt, steht wieder in der Kapelle (der Heimatpunkt, den die Skripte versetzen, ist von dort aus zu weit weg für die Wegmarken) und findet mit den Wegmarken nicht zurück.
+**Zurzeit 34 bis 292 Hilfen, Median 65** (22.12.2026, SAC-3874, Startwerte 1 bis 8, bis `24_kanalisation`, gemessen auf dem Mac, wo der Film in `17_wilburs_tod` durch eine Pause ersetzt ist; unter Windows nicht gemessen):
+
+| Startwert | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| vorher | hängt in 13 | hängt in 12 | 141 | steht in 18 | 129 | hängt in 12 | 80 | 142 |
+| jetzt | 80 | 292 | 39 | 74 | 161 | 34 | 55 | 45 |
+
+Die meisten Hilfen fallen im Schnitt der acht Läufe in `19_wasser` (26), `22_khorad_nur` (15), `18_lindwurmpass` (15), `20_vilya` (14), `23_braverock` (10) und `09_porto` (9). Ziel null ist nicht erreicht. Die Streuung kommt vor allem von der Waffe, die er findet: mit einer schwachen dauert jeder Kampf länger (Startwert 2). In `19_wasser` stehen bis zu sechs Untote zugleich um ihn, und der nächste Händler ist rund 600 Zellen weit weg.
+
+Was sie gesenkt hat, alles mit den Eingaben eines Spielers:
+
+- **Verkaufen:** Er hebt Waffen, Rüstung und Schmuck auf, solange Platz ist, und verkauft beim Händler, was nicht besser ist als das, was er trägt. Vorher reichte das Gold nur für wenige Tränke.
+- **Umweg:** Mit wenigen Tränken und genug Gold oder Beute geht er in `walk` und `march` von sich aus zu einem Händler in der Nähe.
+- **Rast:** Verletzt, mit weniger als vier Tränken und ohne Gegner bleibt er stehen, bis das Leben wieder da ist. Rast und Umweg zählen nicht gegen die Zeitgrenze des Abschnitts.
+- **Zielwahl:** Er schlägt den Angreifer mit dem wenigsten Leben zuerst.
+- **Wirkungslose Schläge:** Nach zwei Kampfkünsten ohne Wirkung nimmt er 30 s lang die Waffe (die Schleuderklingen, 1054, trafen im Nahkampf nie), nach 20 Schlägen ohne Wirkung wechselt er die Stelle.
+- **Warten:** Auch in `wait` trinkt er und wehrt sich.
+
+Der Lauf dauert damit rund 15.000 s Spielzeit statt 9.700 s, die äußere Zeitgrenze von `tools/autopilot.ps1` und des Testfalls steht deshalb auf 2.700 s.
+
+Stand davor (09.12.2026, unter Windows, Startwert 1): 129 Hilfen, 127 davon ohne Heiltrank im Rucksack. Was sie gesenkt hat (Karte 3706, alles mit denselben Eingaben, die ein Spieler hat): Kampfkünste mit der rechten Taste (`Autopilot::use_art`: wählt mit der linken Taste den Platz der bereiten Kunst, klickt dann mit der rechten auf den Gegner, wartet eine laufende Kunst ab; im Lauf 416 Einsätze), Beute einsammeln, die sich lohnt (Gold, Heiltränke, Runen, Besseres als er trägt, bis 6 Zellen, nur in Ruhe), und Anlegen und Runenlesen mit dem Rechtsklick im Rucksack (`Autopilot::scavenge`, `tidy`; "Besser" heißt Summe aus Schaden, Angriff, Verteidigung und Widerständen, Waffen nur gegen die Waffe derselben Art, keine Bögen). Die Startwerte 2 und 3 sind mit diesem Stand nicht neu gefahren. Die Zahlen des Kampfs sind gegen das Original gemessen und nicht härter (`module-combat.md` "Ist der Kampf zu hart?"). Die Zahl der Hilfen schwankt mit jeder Änderung am Zufall um ein Dutzend je Abschnitt (Beweis: derselbe Stand bis `22_khorad_nur` hatte 135, nach den Änderungen dieser Karte 115). Wer weit draußen fällt, steht wieder in der Kapelle (der Heimatpunkt, den die Skripte versetzen, ist von dort aus zu weit weg für die Wegmarken) und findet mit den Wegmarken nicht zurück.
 
 ## Andere Heldenklassen
 
@@ -110,22 +130,22 @@ Oder `sacred.exe -showcase-record <datei.mp4>` (Launcher: Reiter Developer, Feld
 | `06_speichern` | S7 | Menü im Spiel, speichern, Hauptmenü, "Load Game", laden, Zustand gleich | läuft |
 | `07_quest` | nach S10 (S11) | zurück zur Novizin, Sieg melden, Quest 11 | läuft |
 | `08_romata` | S11 | in die Garnison zu Kommandant Romata, Quest 11 abgeben, Quest 22 mit 2.300 Gold | läuft |
-| `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft, 10 Hilfen |
-| `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft, 3 Hilfen |
-| `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | läuft, 4 Hilfen |
-| `12_krahfels` | S11 | die Rune bei Valor aufheben, durch das Tor zur Festung, die Straße rund 1.070 Zellen nach Westen bis vor Krähenfels | läuft, 7 Hilfen |
-| `13_demordrey` | S11 | rund 720 Zellen nach Norden bis in den Hof von Baron DeMordrey | läuft, ohne Hilfe |
+| `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft |
+| `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft |
+| `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | läuft |
+| `12_krahfels` | S11 | die Rune bei Valor aufheben, durch das Tor zur Festung, die Straße rund 1.070 Zellen nach Westen bis vor Krähenfels | läuft |
+| `13_demordrey` | S11 | rund 720 Zellen nach Norden bis in den Hof von Baron DeMordrey | läuft |
 | `14_baron` | S11 | Quest 44 abgeben, Quest 45 | läuft |
-| `15_hauptmann` | S11 | rund 950 Zellen zu DeMordreys Hauptmann | läuft, ohne Hilfe |
-| `16_verrat` | S11 | der Hauptmann greift an, Wilbur fällt | läuft, 1 Hilfe |
-| `17_wilburs_tod` | S11 | Wilbur ansprechen (`touch`), Film des zweiten Akts, Quest 45 abgeben, Quest 51 | läuft, 1 Hilfe |
-| `18_lindwurmpass` | S11 | Quest 51 am Brückenwächter, weiter zum sterbenden Soldaten (rund 2.200 Zellen) | läuft, 14 Hilfen |
-| `19_wasser` | S11 | Wasser holen, Quest 52 abgeben, Quest 53 | läuft, 37 Hilfen |
-| `20_vilya` | S11 | Vilya aus ihrem Haus holen, Quest 54, den Hauptmann am Westtor besiegen | läuft, 21 Hilfen |
-| `21_waldfeste` | S11 | zur Waldfeste, Quest 55, das Tor in die Wüste | läuft, ohne Hilfe |
-| `22_khorad_nur` | S11 | Torwächter und Orkschamane von Khorad-Nur, Dämonenhorn: Quest 55 endet, Quest 56 beginnt | läuft, 14 Hilfen |
-| `23_braverock` | S11 | Lara Aisha (`res:18239`, Quest 56 endet), der Spitzel Pry (`res:18243`), Quest 57 beginnt, zur Taverne der Hauptstadt (2506,2194) | läuft, 13 Hilfen (im Lauf mit 24) |
-| `24_kanalisation` | S11 | in die Taverne, hinter Pry her über drei Ebenen der Kanalisation ins Lager der Rebellen, Prinz Valor (Quest 57 endet, 58 beginnt), Shareefa (Quest 58 endet, 59 beginnt) | läuft, 1 Hilfe |
+| `15_hauptmann` | S11 | rund 950 Zellen zu DeMordreys Hauptmann | läuft |
+| `16_verrat` | S11 | der Hauptmann greift an, Wilbur fällt | läuft |
+| `17_wilburs_tod` | S11 | Wilbur ansprechen (`touch`), Film des zweiten Akts, Quest 45 abgeben, Quest 51 | läuft |
+| `18_lindwurmpass` | S11 | Quest 51 am Brückenwächter, weiter zum sterbenden Soldaten (rund 2.200 Zellen) | läuft |
+| `19_wasser` | S11 | Wasser holen, Quest 52 abgeben, Quest 53 | läuft |
+| `20_vilya` | S11 | Vilya aus ihrem Haus holen, Quest 54, den Hauptmann am Westtor besiegen | läuft |
+| `21_waldfeste` | S11 | zur Waldfeste, Quest 55, das Tor in die Wüste | läuft |
+| `22_khorad_nur` | S11 | Torwächter und Orkschamane von Khorad-Nur, Dämonenhorn: Quest 55 endet, Quest 56 beginnt | läuft |
+| `23_braverock` | S11 | Lara Aisha (`res:18239`, Quest 56 endet), der Spitzel Pry (`res:18243`), Quest 57 beginnt, zur Taverne der Hauptstadt (2506,2194) | läuft |
+| `24_kanalisation` | S11 | in die Taverne, hinter Pry her über drei Ebenen der Kanalisation ins Lager der Rebellen, Prinz Valor (Quest 57 endet, 58 beginnt), Shareefa (Quest 58 endet, 59 beginnt) | läuft |
 
 ### Erkundung (noch nicht im Beweislauf)
 
@@ -140,7 +160,7 @@ Zurzeit hält keine Zeile `gap` den Lauf auf: er endet nach `24_kanalisation` mi
 
 - `23_braverock` läuft seit dem 09.12.2026 im Beweislauf (Exitcode 0 nach 876 s, 4 Hilfen; der Weg von Khorad-Nur nach Braverock ist rund 2.200 Zellen weit). Die Taverne ist ein Teleport (`OMO-1tpreinHQ_5.6.2a`, 5084,632), `OMO57Follow1_57` und `OMO57Follow2_57` führen hinter Pry in den Keller, drei Ebenen Kanalisation (`gate` mit Ankunft 258,4659, 565,4399, 160,4342) führen ins Lager bei 142,4295 (`24_kanalisation`, im Beweislauf 1 Hilfe, im Erkundungslauf ohne). Weiter im Erkundungslauf: `25_klosterfeste` und `26_bibliothek`; Hologramm und Buch der Bibliothek (`DlgHologram50`, `NimmtBuch50`, danach Shareefa `DlgShareef61`, Quest 61) und alle Quests danach (65, 67, 71 bis 74, 81 mit `GAMEFINALWIN81`, dem Abspann) sind nicht gefahren; der Weg dorthin besteht nach den Skripten (`Init61` bis `Init81`) aus mindestens fünf weiteren Abschnitten mit Elementen sammeln (Luft, Erde, Wasser, Feuer), Staudamm, Keller der Gegner und dem Herzen (`HerzLiegt74`).
 - `talk` und `touch` zählen den Klick, wenn die Kreatur danach weg ist (Dämonenhorn `res:18238`: `Cinematic2` beginnt Quest 56 und entfernt sie), `22_khorad_nur` nutzt es.
-- Die Zahl der Hilfen ist hoch (129 bis zum Lager der Rebellen): `18_lindwurmpass` mit 27, `20_vilya` mit 24 und `22_khorad_nur` mit 24 sind die größten Stellen. Der Held ist mit Stufe 11 bis 14 unterwegs (Spielzeit 9.700 s, rund 640 Tötungen) und kämpft sich durch dichte Goblinlager.
+- Die Zahl der Hilfen ist noch hoch (Median 65 bis zum Lager der Rebellen, Abschnitt "Hilfen"). Der Held ist dort mit Stufe 11 bis 16 unterwegs (rund 750 Tötungen) und kämpft sich durch dichte Goblinlager.
 
 ### Auferstehung und Wegpunkte im Lauf noch ungenutzt
 

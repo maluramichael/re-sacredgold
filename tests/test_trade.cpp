@@ -324,12 +324,13 @@ SACRED_TEST_DATA(trade_autopilot_choices) {
           "gekauft und im Rucksack gezählt");
 
     int sold = 0;
-    while (const uint32_t loot = flow::goods_to_sell(hero, true)) {
+    while (const uint32_t loot = flow::goods_to_sell(hero, flow::Sell::GoodsAndPotions)) {
         const game::InventoryItem* it = inv.item(loot);
         check(it && !flow::heals(it->category, it->type) && !flow::is_upgrade(hero, *it), "verkauft nur Entbehrliches");
         if (game::sell(hero, stock, p.in->loot_tables(), loot) != game::TradeResult::Ok || ++sold > 200) break;
     }
-    check(!flow::goods_to_sell(hero, true) && flow::goods_value(hero) == 0 && flow::healing_potions(inv) == had + 1,
+    check(!flow::goods_to_sell(hero, flow::Sell::GoodsAndPotions) && flow::goods_value(hero) == 0 &&
+              flow::healing_potions(inv) == had + 1,
           "alles verkauft, die Heiltränke bleiben");
 
     inv.set_gold(100);

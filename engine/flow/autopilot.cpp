@@ -43,6 +43,8 @@ constexpr int kRestUntil = 95;         // ... and goes on from here
 constexpr int kRestSeconds = 240;      // at most this long in one go
 constexpr int kShopVisits = 10;  // "buy": how often he opens the same shop for fresh potions
 constexpr int kVainBlows = 20;    // so many blows without effect, then he walks on
+constexpr int kVainArts = 2;        // so many arts without effect, then he strikes with the weapon
+constexpr int kArtRest = 30 * kHz;  // frames before he tries that art again
 constexpr int kWalkOn = 3 * kHz;  // frames before he strikes again
 
 struct Verb {
@@ -878,6 +880,14 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
             cooldown_ = 10;
             return Step::Busy;
         }
+        if (close_by && frames_ < foe_leave_until_) {  // his blows did not land: goes around him, a side at a time
+            static const int kSides[4][2] = {{3, 0}, {0, 3}, {-3, 0}, {0, -3}};
+            const int* side = kSides[foe_side_ % 4];
+            walk_click(v, c->cell_x() + side[0], c->cell_y() + side[1]);
+            cooldown_ = 30;
+            return Step::Busy;
+        }
+        if (close_by && blows_in_vain(*session, target)) return Step::Busy;
         if (close_by && !session->combat().hero_dead() && use_art(v, target)) return Step::Busy;
         if (hf.target == target && hf.phase != game::HeroFight::Phase::Idle) {
             cooldown_ = 15;
@@ -988,7 +998,7 @@ bool Autopilot::step_sell(AutopilotView& v, const game::HeroCharacter& hero) {
         if (!inv.item(st_.item)) ++st_.sold, ++sold_;
         st_.item = 0;
     }
-    const uint32_t id = goods_to_sell(hero, st_.closing);
+    const uint32_t id = goods_to_sell(hero, st_.closing ? Sell::GoodsAndPotions : Sell::Goods);
     const rules::GridItem* g = id ? inv.backpack().find(id) : nullptr;
     if (!g || st_.attempts[id] || !v.target(format("hud:cell:%d:%d", g->x, g->y), x, y)) return false;
     click_at(x, y);
@@ -1372,8 +1382,7 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
         cooldown_ = 20;
         return true;
     }
-    if (foe_leave_ > 0) --foe_leave_;
-    if ((moving || waiting) && foe_leave_ == 0) {
+    if ((moving || waiting) && frames_ >= foe_leave_until_) {
         uint32_t enemy = attacker(*session, 3);
         // Kommt er nicht voran und ein Feind steht in der Nähe, der ihn nicht angreift: der verstellt den Weg.
         if (!enemy && st_.stuck >= 3 && s.verb != "talk" && s.verb != "touch") {
@@ -1390,17 +1399,7 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
                 cooldown_ = 10;
                 return true;
             }
-            // Blows that never land (something stands between them): walk on a little and strike from there.
-            const int health = session->combat().fight(enemy)->health;
-            if (enemy != foe_ || health < foe_health_) foe_blows_ = 0;
-            foe_ = enemy;
-            foe_health_ = health;
-            if (moving && ++foe_blows_ > kVainBlows) {
-                say(format("Kreatur %u ist von hier nicht zu treffen: weiter", enemy));
-                foe_blows_ = 0;
-                foe_leave_ = kWalkOn;
-                return false;
-            }
+            if (moving && blows_in_vain(*session, enemy)) return false;
             if (use_art(v, enemy)) return true;
             const game::HeroFight& hf = session->combat().hero();
             if (hf.target != enemy || hf.phase == game::HeroFight::Phase::Idle) attack_click(v, enemy);
@@ -1478,13 +1477,28 @@ void Autopilot::start_errand(AutopilotView& v, const RouteStep& s) {
     say(format("Umweg zum Händler bei %d,%d", c->cell_x(), c->cell_y()));
 }
 
-void Autopilot::end_errand(AutopilotView& v, bool failed) {
-    if (failed) say("Umweg zum Händler aufgegeben: " + (error_.empty() ? std::string("zu lange") : error_));
+void Autopilot::end_errand(AutopilotView& v, Step result) {
+    if (result == Step::Failed) say("Umweg zum Händler aufgegeben: " + (error_.empty() ? "zu lange" : error_));
     if (v.inventory_open()) key("i");
     error_.clear();
     errand_ = RouteStep();
     section_limit_ += int(frames_ - errand_since_);  // the detour does not count against the limit of the section
     st_ = StepState();                               // the route plans its way again from here
+}
+
+bool Autopilot::blows_in_vain(const game::GameSession& s, uint32_t enemy) {
+    const auto* fight = s.combat().fight(enemy);
+    if (!fight) return false;  // not in a fight yet
+    const int health = fight->health;
+    if (enemy != foe_ || health < foe_health_) foe_blows_ = 0;
+    foe_ = enemy;
+    foe_health_ = health;
+    if (++foe_blows_ <= kVainBlows) return false;
+    say(format("Kreatur %u ist von hier nicht zu treffen: weiter", enemy));
+    foe_blows_ = 0;
+    foe_leave_until_ = frames_ + kWalkOn;
+    ++foe_side_;
+    return true;
 }
 
 bool Autopilot::use_art(AutopilotView& v, uint32_t enemy) {
@@ -1493,6 +1507,16 @@ bool Autopilot::use_art(AutopilotView& v, uint32_t enemy) {
     const game::HeroCharacter& hero = session->character();
     const game::HeroArts& arts = session->combat().arts();
     const int n = (std::min)(5, game::art_slot_count(hero));
+    const auto* foe = session->combat().fight(enemy);
+    const int health = foe ? foe->health : 0;
+    if (art_try_.id && art_try_.enemy == enemy) {  // what the last art did to him
+        art_try_.vain = health < art_try_.health ? 0 : art_try_.vain + 1;
+        if (art_try_.vain >= kVainArts) {  // nothing, again: the weapon has its turn for a while
+            art_rest_[art_try_.id] = frames_ + kArtRest;
+            art_try_.vain = 0;
+        }
+        art_try_.id = 0;
+    }
     // Der gewählte Platz zuerst, dann die übrigen: so wechselt er den Platz nur, wenn dort eine Kunst wartet.
     for (int k = 0; k < n; ++k) {
         const int i = (hero.art_bar().selected + k) % n;
@@ -1511,6 +1535,7 @@ bool Autopilot::use_art(AutopilotView& v, uint32_t enemy) {
         }
         art_rest_[id] = frames_ + 3 * kHz;  // ein Versuch alle 3 s, auch wenn der Befehl abgelehnt wird
         ++arts_used_;
+        art_try_ = ArtTry{id, enemy, health, art_try_.enemy == enemy ? art_try_.vain : 0};
         attack_click(v, enemy, true);
         cooldown_ = 20;
         return true;
@@ -1534,6 +1559,7 @@ bool Autopilot::scavenge(AutopilotView& v) {
         }
         scav_target_ = 0;
     }
+    if (v.inventory_open()) return false;  // the click would land in the backpack and pick something up
     uint32_t target = 0;
     int best = kPotionReach;
     for (const interact::GroundItem& g : in->ground_items()) {
@@ -1569,7 +1595,7 @@ bool Autopilot::tidy(AutopilotView& v) {
         if (inv.place_of(kv.first) != game::ItemPlace::Backpack || tidy_tries_[kv.first] >= 3) continue;
         const bool rune = it.category == rules::cat::Rune;
         if (rune ? game::HeroInventory::may_use(it, hero.requirements()) == game::InventoryResult::Ok
-                 : is_upgrade(hero, it))
+                 : is_upgrade(hero, it) && room_for_worn(hero, it))
             pick = kv.first;
     }
     float x = 0, y = 0;
@@ -1755,10 +1781,10 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
         start_errand(v, s);
         if (!errand_.verb.empty()) {
             if (frames_ - errand_since_ > uint64_t(kErrandSeconds) * kHz) {
-                end_errand(v, true);
+                end_errand(v, Step::Failed);
             } else if (!interrupt(v, errand_)) {
                 const Step e = run_step(v, errand_);
-                if (e != Step::Busy) end_errand(v, e == Step::Failed);
+                if (e != Step::Busy) end_errand(v, e);
             }
             return emit();
         }

@@ -29,10 +29,13 @@ ShopSpot potion_in_the_way(const game::HeroCharacter& hero, const rules::ShopSto
 // Würde ein Spieler den Gegenstand anlegen: Er darf ihn tragen, und sein Platz ist frei oder trägt Schwächeres. Waffen
 // nur gegen die Waffe der rechten Hand derselben Art (kein Wechsel zum Bogen), links nur Schilde.
 bool is_upgrade(const game::HeroCharacter& hero, const game::InventoryItem& it);
+// Whether what he wears in its place fits into the backpack; otherwise it would stay on the pointer.
+bool room_for_worn(const game::HeroCharacter& hero, const game::InventoryItem& it);
 
-// First item in the backpack to sell: goods that are no better than what the hero wears; 0 when none is left. With
-// potions also those that do not heal: only at the end, they would take up the shelf.
-uint32_t goods_to_sell(const game::HeroCharacter& hero, bool potions);
+// First item in the backpack to sell: goods that are no better than what the hero wears; 0 when none is left. The
+// potions that do not heal only go at the end, they would take up the shelf.
+enum class Sell { Goods, GoodsAndPotions };
+uint32_t goods_to_sell(const game::HeroCharacter& hero, Sell what);
 // What a merchant pays for all of them.
 uint32_t goods_value(const game::HeroCharacter& hero);
 // Loot worth a walk: gold, runes, anything better than what he wears, and goods to sell while the backpack has room.

@@ -109,9 +109,17 @@ bool is_upgrade(const game::HeroCharacter& hero, const game::InventoryItem& it) 
     return item_power(it.values) > (now ? item_power(now->values) : 0);
 }
 
-uint32_t goods_to_sell(const game::HeroCharacter& hero, bool potions) {
+bool room_for_worn(const game::HeroCharacter& hero, const game::InventoryItem& it) {
+    const game::HeroInventory& inv = hero.inventory();
+    const int slot = inv.slot_for(it);
+    const game::InventoryItem* worn = slot < 0 ? nullptr : inv.item(inv.equipped(slot));
+    int x = 0, y = 0;
+    return !worn || inv.backpack().find_free(worn->size, x, y);
+}
+
+uint32_t goods_to_sell(const game::HeroCharacter& hero, Sell what) {
     for (const auto& kv : hero.inventory().items()) {
-        const bool potion = potions && other_potion(kv.second.category, kv.second.type) &&
+        const bool potion = what == Sell::GoodsAndPotions && other_potion(kv.second.category, kv.second.type) &&
                             hero.inventory().place_of(kv.first) == game::ItemPlace::Backpack;
         if (potion || for_sale(hero, kv.first, kv.second)) return kv.first;
     }

@@ -4,42 +4,9 @@
 // Maus und Tasten zurück (ScriptFrame ohne dessen Spielbefehle). Die eine Hilfe ist die Unverwundbarkeit der Route
 // ("protect on"): jeder Treffer, den sie abfängt, wird gezählt. Der Weg steht je Abschnitt in
 // tests/playthrough/NN_name.route und wird zur Laufzeit gelesen. Ablauf deterministisch: er zählt Bilder, keine Uhr.
-//
-// Befehle der Route (eine je Zeile, '#' Kommentar), mehr kann sie nicht:
-//   step S<n> [Text]        Schritt aus docs/plan.md für Anzeige und Fortschritt
-//   limit <s>               Zeitgrenze des Abschnitts (Ablaufzeit in Sekunden, Vorgabe 300)
-//   await <Zustand> [skip]  warten auf logos, menu, loading, movie, game, gamemenu; skip: Filme mit Esc überspringen
-//   click <Ziel>            Linksklick auf ein Ziel der Oberfläche (app/game_shell.cpp locate)
-//   hero <n>                Linksklick auf Figur n der Heldenwahl; "hero class": die Figur der gewählten Klasse
-//                           (-autopilot-class)
-//   key <Taste>             esc, enter, space, i, c
-//   type <Text>             Text tippen
-//   answer <n>              Knopf n des offenen Fensters anklicken
-//   close                   alle Fenster mit ihrem ersten Knopf schließen
-//   talk <Name>             zur Kreatur des Namens gehen und sie anklicken, bis ihr Fenster offen ist
-//   touch <Name>            zur Kreatur gehen und sie einmal anklicken, ohne auf ein Fenster zu warten
-//   open <cx> <cy>          den Behälter in der Zelle anklicken, bis er geleert ist
-//   walk <cx> <cy> [r]      auf den Boden klicken, bis der Held höchstens r Zellen entfernt ist (Vorgabe 1)
-//   march <cx> <cy> [r]     weit entferntes Ziel: Weg über die ganze Karte planen (flow/autopilot_march.h) und ihn
-//   march <Name> [r]        wie "walk" abklicken, bis r Zellen vor der Zelle bzw. der Figur (Vorgabe 3 bzw. 4)
-//   march <Name> <r> floor  dasselbe, aber auch auf dem Stockwerk der Figur (Treppen, Obergeschoss)
-//   gate <cx> <cy> <zx> <zy>  auf die Zelle eines Tors klicken, bis der Held bei der Zielstelle steht oder (Teleport)
-//                           mit einem Sprung um mehr als 30 Zellen woanders ankommt
-//   gate <Name> <zx> <zy>   dasselbe für ein benanntes Objekt (Teleporter eines Skripts)
-//   hunt <cx> <cy> <r>      hingehen und jede angreifbare Kreatur bis r Zellen um die Stelle bekämpfen
-//   loot <r>                liegende Gegenstände bis r Zellen um den Helden anklicken
-//   equip                   Inventar öffnen und einen Gegenstand aus dem Rucksack anlegen (schließen: key i)
-//   wait <s>                nichts tun
-//   shot <Name>             Bild der Wegmarke speichern
-//   protect on|off          Unverwundbarkeit (die einzige Hilfe, gezählt)
-//   remember / compare      Zustand merken bzw. mit dem gemerkten vergleichen (Prüfung von Speichern und Laden)
-//   expect quest <n> open|done
-//   expect kills <n>        Tötungen in dieser Sitzung
-//   expect clear <cx> <cy> <r>   keine angreifbare Kreatur mehr um die Stelle
+// Die Befehle der Route stehen in flow/autopilot_route.h.
 // Von sich aus, wie ein Spieler nebenbei: Punkte eines Stufenaufstiegs verteilen (in walk, gate, loot, open, touch,
 // wenn kein Gegner nahe ist): "+" neben der Bildnisspalte, dann die "+" des Statistikfensters, dann schließen.
-//   gap <Text>              ab hier ist ein Scheitern der bekannte Fehler der Engine (Ende mit Code 3); läuft der
-//                           Abschnitt doch durch, endet der Lauf mit Code 4, damit die Zeile entfernt wird
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -49,6 +16,7 @@
 #include <vector>
 
 #include "flow/autopilot_items.h"
+#include "flow/autopilot_route.h"
 #include "flow/flow.h"
 #include "flow/script.h"
 #include "game/coords.h"
@@ -65,19 +33,6 @@ class Interaction;
 
 namespace sacred::flow {
 
-struct RouteStep {
-    int line = 0;
-    std::string verb;
-    std::vector<std::string> args;
-    std::string text() const;  // die Zeile, wie sie in der Route steht
-};
-struct RouteSection {
-    std::string name;  // Dateiname ohne .route
-    std::vector<RouteStep> steps;
-};
-
-// Wirft std::runtime_error (Abschnitt, Zeile, Grund) bei unbekanntem Befehl oder falscher Zahl der Werte.
-RouteSection parse_route(const std::string& name, const std::string& text);
 // Alle *.route des Ordners nach Namen; wirft, wenn keine da ist. Mit einer anderen Klasse als 1 (Seraphim, Nummern wie
 // bei -class): der gemeinsame Programmstart 01_start und danach die Routen aus dem Unterordner klasse<n>.
 std::vector<RouteSection> load_routes(const std::string& dir, int hero_class = 1);
@@ -193,7 +148,7 @@ private:
     // Detour while he walks: few healing potions left, something to pay with and a merchant close by that he has not
     // visited yet. Runs "buy" in between and then goes on with the step of the route.
     void start_errand(AutopilotView& v, const RouteStep& s);
-    void end_errand(AutopilotView& v, bool failed);
+    void end_errand(AutopilotView& v, Step result);
     uint32_t errand_trader(AutopilotView& v) const;
     Step step_expect(AutopilotView& v, const RouteStep& s);
     Step step_compare(AutopilotView& v);
@@ -218,6 +173,9 @@ private:
     // Rucksack). Beide nur in Ruhe, false, wenn nichts zu tun ist.
     bool scavenge(AutopilotView& v);
     bool tidy(AutopilotView& v);
+    // Counts a blow at the enemy; true when kVainBlows of them took no health (something stands between the two): then
+    // he has to strike from somewhere else.
+    bool blows_in_vain(const game::GameSession& s, uint32_t enemy);
     // Hurt, hardly a potion left and nobody around: stands still until his health is back.
     bool rest(const game::HeroCharacter& hero);
     void click_dialog(AutopilotView& v, int button);
@@ -261,8 +219,8 @@ private:
         uint32_t serial = 0;
         uint32_t item = 0;
         uint32_t target = 0;
-        int sold = 0;  // "buy": items sold before buying
-        int visits = 0;  // "buy": visits that ended with a sold out shop
+        int sold = 0;          // "buy": items sold before buying
+        int visits = 0;        // "buy": visits that ended with a sold out shop
         int had = 0;           // "buy": healing potions before the last purchase
         bool closing = false;  // "buy": nothing more to buy, sells the other potions as well
         double last_x = 0, last_y = 0;
@@ -286,6 +244,13 @@ private:
     int training_given_up_ = 0;  // Stufe, auf der es nicht voranging
     // Kampfkünste: bis zu welchem Bild eine Kunst nach einem Versuch ruht.
     std::map<int, uint64_t> art_rest_;
+    struct ArtTry {
+        int id = 0;
+        uint32_t enemy = 0;
+        int health = 0;  // of the enemy, before the art
+        int vain = 0;    // arts in a row that took none of it
+    };
+    ArtTry art_try_;
     int arts_used_ = 0, scavenged_ = 0;  // für den Bericht
     int sold_ = 0, bought_ = 0;          // items sold and healing potions bought, for the report
     int resting_ = 0, rested_ = 0;       // frames of this rest and of all of them
@@ -293,10 +258,11 @@ private:
     uint64_t errand_since_ = 0;
     std::set<uint32_t> errands_done_;
     std::deque<std::string> clicks_;     // die letzten Klicks, für den Bericht
-    uint32_t foe_ = 0;        // whom he strikes on the way, its health then, and the blows since that took none
+    uint32_t foe_ = 0;  // whom he strikes on the way, its health then, and the blows since that took none
     int foe_health_ = 0;
     int foe_blows_ = 0;
-    int foe_leave_ = 0;       // frames for which he walks on instead of striking
+    int foe_side_ = 0;
+    uint64_t foe_leave_until_ = 0;  // until this frame he walks instead of striking
     int aim_misses_ = 0;  // Klicks auf einen Gegner, bei denen kein Punkt der Figur ihn traf (für den Bericht)
     int still_x_ = -1, still_y_ = -1;
     uint64_t still_since_ = 0;  // seit wann der Held auf derselben Zelle steht
