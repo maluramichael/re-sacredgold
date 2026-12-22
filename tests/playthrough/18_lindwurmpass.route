@@ -4,6 +4,10 @@ step S11
 limit 9000
 expect quest 51 open
 protect on
+march 1503 2270 6      # a merchant close to the road, stock up before the long way (SAC-3874)
+buy 60 1498 2267
+march 2086 3506 8      # the merchant in his house before the pass
+buy 60 2081 3506
 march res:18200 6
 shot 31-brueckenwaechter
 talk res:18200

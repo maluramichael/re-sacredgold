@@ -48,6 +48,7 @@
 #include <string>
 #include <vector>
 
+#include "flow/autopilot_items.h"
 #include "flow/flow.h"
 #include "flow/script.h"
 #include "game/coords.h"
@@ -184,7 +185,16 @@ private:
     Step step_loot(AutopilotView& v, const RouteStep& s);
     Step step_equip(AutopilotView& v);
     Step step_buy(AutopilotView& v, const RouteStep& s);
+    // One click towards selling the loot in the backpack; false when there is nothing (more) to sell.
+    bool step_sell(AutopilotView& v, const game::HeroCharacter& hero);
+    // What to buy next while potions are missing; may close the shop to come back for fresh ones (phase 5).
+    ShopSpot next_purchase(const game::HeroCharacter& hero, const rules::ShopStock& stock, int missing);
     Step open_shop(AutopilotView& v, const RouteStep& s);
+    // Detour while he walks: few healing potions left, something to pay with and a merchant close by that he has not
+    // visited yet. Runs "buy" in between and then goes on with the step of the route.
+    void start_errand(AutopilotView& v, const RouteStep& s);
+    void end_errand(AutopilotView& v, bool failed);
+    uint32_t errand_trader(AutopilotView& v) const;
     Step step_expect(AutopilotView& v, const RouteStep& s);
     Step step_compare(AutopilotView& v);
 
@@ -208,6 +218,8 @@ private:
     // Rucksack). Beide nur in Ruhe, false, wenn nichts zu tun ist.
     bool scavenge(AutopilotView& v);
     bool tidy(AutopilotView& v);
+    // Hurt, hardly a potion left and nobody around: stands still until his health is back.
+    bool rest(const game::HeroCharacter& hero);
     void click_dialog(AutopilotView& v, int button);
     void key(const std::string& name);
     bool fail(const std::string& why);
@@ -249,6 +261,10 @@ private:
         uint32_t serial = 0;
         uint32_t item = 0;
         uint32_t target = 0;
+        int sold = 0;  // "buy": items sold before buying
+        int visits = 0;  // "buy": visits that ended with a sold out shop
+        int had = 0;           // "buy": healing potions before the last purchase
+        bool closing = false;  // "buy": nothing more to buy, sells the other potions as well
         double last_x = 0, last_y = 0;
         int stuck = 0;
         double far_x = 0, far_y = 0;  // Platz vor acht Klicks: wer hin und her läuft, kommt nicht voran
@@ -271,7 +287,16 @@ private:
     // Kampfkünste: bis zu welchem Bild eine Kunst nach einem Versuch ruht.
     std::map<int, uint64_t> art_rest_;
     int arts_used_ = 0, scavenged_ = 0;  // für den Bericht
+    int sold_ = 0, bought_ = 0;          // items sold and healing potions bought, for the report
+    int resting_ = 0, rested_ = 0;       // frames of this rest and of all of them
+    RouteStep errand_;                   // the detour to a merchant; empty verb: none
+    uint64_t errand_since_ = 0;
+    std::set<uint32_t> errands_done_;
     std::deque<std::string> clicks_;     // die letzten Klicks, für den Bericht
+    uint32_t foe_ = 0;        // whom he strikes on the way, its health then, and the blows since that took none
+    int foe_health_ = 0;
+    int foe_blows_ = 0;
+    int foe_leave_ = 0;       // frames for which he walks on instead of striking
     int aim_misses_ = 0;  // Klicks auf einen Gegner, bei denen kein Punkt der Figur ihn traf (für den Bericht)
     int still_x_ = -1, still_y_ = -1;
     uint64_t still_since_ = 0;  // seit wann der Held auf derselben Zelle steht

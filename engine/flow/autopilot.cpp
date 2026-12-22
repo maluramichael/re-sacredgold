@@ -12,13 +12,13 @@
 
 #include "core/file.h"
 #include "core/log.h"
+#include "flow/autopilot_items.h"
 #include "flow/autopilot_march.h"
 #include "game/arts.h"
 #include "game/combat.h"
 #include "game/hero_character.h"
 #include "game/path.h"
 #include "game/session.h"
-#include "game/trade.h"
 #include "gamedata/gamedata.h"
 #include "interact/interaction.h"
 #include "rules/item_rules.h"
@@ -32,6 +32,18 @@ constexpr int kLookAhead = 10;    // so viele Zellen des Wegs voraus klickt er h
 constexpr int kHealBelow = 50;    // unter so viel Prozent Leben trinkt er einen Heiltrank
 constexpr int kPotionReach = 12;  // so weit läuft er für einen Heiltrank, für anderes Lohnendes nur kLootReach
 constexpr int kLootReach = 7;
+constexpr int kErrandReach = 40;       // so near a merchant has to be for a detour (cells)
+constexpr int kErrandStock = 15;       // fewer healing potions than this and the detour is worth it
+constexpr int kErrandBuy = 40;         // potions he wants to carry after the detour
+constexpr uint32_t kErrandGold = 900;  // about two of the smallest potions
+constexpr int kErrandSeconds = 90;     // longer than this and he gives up on that merchant
+constexpr int kRestPotions = 4;        // with fewer healing potions he rests after a fight instead of walking on hurt
+constexpr int kRestBelow = 70;         // starts to rest below this much health (percent) ...
+constexpr int kRestUntil = 95;         // ... and goes on from here
+constexpr int kRestSeconds = 240;      // at most this long in one go
+constexpr int kShopVisits = 10;  // "buy": how often he opens the same shop for fresh potions
+constexpr int kVainBlows = 20;    // so many blows without effect, then he walks on
+constexpr int kWalkOn = 3 * kHz;  // frames before he strikes again
 
 struct Verb {
     const char* name;
@@ -97,16 +109,20 @@ const game::WorldObject* object_by_id(game::GameSession& s, uint32_t id) {
     return nullptr;
 }
 
-// Nächste Kreatur, die den Helden gerade bekämpft, höchstens radius Zellen entfernt.
+// The creature to strike among those that fight the hero within radius cells: the one with the least health left, so
+// that he brings down one after the other instead of spreading his blows; the nearer one when equal.
 uint32_t attacker(game::GameSession& s, int radius) {
     const game::Hero& h = s.game().hero();
     uint32_t best = 0;
-    double best_d = 1e18;
+    int best_health = 0;
+    double best_d = 0;
     for (const game::Creature& c : s.population().creatures()) {
         if (c.gone || c.floor != h.floor || cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) > radius) continue;
         if (!engaged(s, c.id) || !s.combat().attackable(c.id)) continue;
+        const int health = s.combat().fight(c.id)->health;
         const double d = std::hypot(c.x - h.x, c.y - h.y);
-        if (d < best_d) best_d = d, best = c.id;
+        if (!best || health < best_health || (health == best_health && d < best_d))
+            best = c.id, best_health = health, best_d = d;
     }
     return best;
 }
@@ -125,82 +141,6 @@ uint32_t blocker(game::GameSession& s, int radius, const std::set<uint32_t>& ref
         if (d < best_d) best_d = d, best = c.id;
     }
     return best;
-}
-
-uint32_t healing_potion(const game::HeroInventory& inv) {
-    for (const auto& kv : inv.items())
-        if (kv.second.category == rules::cat::Potion && rules::belt_kind(kv.second.type) == 1 &&
-            rules::healing_potion_size(kv.second.type) >= 0 && inv.place_of(kv.first) == game::ItemPlace::Backpack)
-            return kv.first;
-    return 0;
-}
-
-// Heiltränke im Rucksack, für den Bericht einer Hilfe.
-int healing_potions(const game::HeroInventory& inv) {
-    int n = 0;
-    for (const auto& kv : inv.items())
-        if (kv.second.category == rules::cat::Potion && rules::belt_kind(kv.second.type) == 1 &&
-            rules::healing_potion_size(kv.second.type) >= 0 && inv.place_of(kv.first) == game::ItemPlace::Backpack)
-            ++n;
-    return n;
-}
-
-// Das erste kaufbare Fläschchen im Sortiment: Reiter und Platz; at ist leer, wenn es keines gibt.
-struct ShopSpot {
-    int page = -1;
-    const rules::GridItem* at = nullptr;
-};
-
-ShopSpot potion_for_sale(const game::HeroCharacter& hero, const rules::ShopStock& stock) {
-    for (int p = 0; p < rules::kShopPages; ++p)
-        for (const rules::ShopItem& item : stock.page(p).items)
-            if (rules::healing_potion_size(item.type) >= 0 &&
-                game::can_buy(hero, stock, p, item.id) == game::TradeResult::Ok)
-                return ShopSpot{p, stock.page(p).grid.find(item.id)};
-    return ShopSpot();
-}
-
-// Wert eines Gegenstands zum Vergleichen mit dem, was er trägt: Schaden, Angriff, Verteidigung und Widerstände.
-int item_power(const ItemValues& v) {
-    int p = v.attack + v.defense;
-    for (int i = 0; i < 4; ++i) p += (v.damage_min[i] + v.damage_max[i]) / 2 + v.resist[i];
-    return p;
-}
-
-// Würde ein Spieler den Gegenstand anlegen: Er darf ihn tragen, und sein Platz ist frei oder trägt Schwächeres. Waffen
-// nur gegen die Waffe der rechten Hand derselben Art (kein Wechsel zum Bogen), links nur Schilde.
-bool is_upgrade(const game::HeroCharacter& hero, const game::InventoryItem& it) {
-    namespace cat = rules::cat;
-    const int c = it.category;
-    if (c != cat::Weapon && c != cat::Armour && c != cat::Ring && c != cat::Shield && c != cat::Helmet &&
-        c != cat::Boots && c != cat::Belt && c != cat::Amulet && c != cat::Shoulder && c != cat::Arms &&
-        c != cat::Greaves && c != cat::Gloves)
-        return false;
-    const game::HeroInventory& inv = hero.inventory();
-    if (game::HeroInventory::may_use(it, hero.requirements()) != game::InventoryResult::Ok) return false;
-    const int slot = inv.slot_for(it);
-    if (slot < 0) return false;
-    const uint32_t worn = inv.equipped(slot);
-    const game::InventoryItem* now = worn ? inv.item(worn) : nullptr;
-    if (c == cat::Weapon) {
-        if (slot != rules::kRightHand || it.weapon_kind == 7 || it.weapon_kind == 12 || it.weapon_kind == 14)
-            return false;
-        if (now && now->weapon_kind != it.weapon_kind) return false;
-    }
-    if (slot == rules::kLeftHand && c != cat::Shield) return false;
-    return item_power(it.values) > (now ? item_power(now->values) : 0);
-}
-
-// Ein Heiltrank am Boden.
-bool is_healing_item(const interact::LootItem& item) {
-    return item.category == rules::cat::Potion && rules::belt_kind(item.type) == 1 &&
-           rules::healing_potion_size(item.type) >= 0;
-}
-
-// Beute, die sich lohnt: Gold, Runen oder Besseres, als er trägt.
-bool worth_taking(game::GameSession& s, const interact::LootItem& item) {
-    if (item.gold > 0 || item.category == rules::cat::Rune) return true;
-    return is_upgrade(s.character(), game::make_inventory_item(s.data(), item.type, &item.values));
 }
 
 uint32_t fnv(const std::string& s) {
@@ -337,8 +277,10 @@ void Autopilot::finish(AutopilotResult r) {
                        : r == AutopilotResult::KnownGap  ? "an der bekannten Lücke beendet"
                        : r == AutopilotResult::GapClosed ? "durchgelaufen, obwohl eine Lücke vermerkt ist"
                                                          : "hängt";
-    say(format("Ende: %s bei Schritt %s, Hilfen: %d, Tode %d, Heiltränke %d, Kampfkünste %d, Beute geholt %d", what,
-               step_.c_str(), helps_, deaths_, potions_, arts_used_, scavenged_));
+    say(format(
+        "Ende: %s bei Schritt %s, Hilfen: %d, Tode %d, Heiltränke %d, Kampfkünste %d, Beute geholt %d, verkauft %d, "
+        "Heiltränke gekauft %d, Rast %d s",
+        what, step_.c_str(), helps_, deaths_, potions_, arts_used_, scavenged_, sold_, bought_, rested_ / kHz));
 }
 
 bool Autopilot::fail(const std::string& why) {
@@ -1009,42 +951,87 @@ Autopilot::Step Autopilot::open_shop(AutopilotView& v, const RouteStep& s) {
     const int x = s.args.size() > 2 ? number(s, 1) : h.cell_x(), y = s.args.size() > 2 ? number(s, 2) : h.cell_y();
     const game::Creature* trader = nullptr;
     for (const game::Creature& c : session.population().creatures())
-        if (!c.gone && c.floor == h.floor && v.interaction()->is_trader(c) &&
+        // With a place given he may still be on other stairs on his way there.
+        if (!c.gone && (c.floor == h.floor || s.args.size() > 2) && v.interaction()->is_trader(c) &&
             (s.args.size() <= 2 || cells(c.cell_x(), c.cell_y(), x, y) <= 40) &&  // nicht quer über die Karte
             (!trader || cells(c.cell_x(), c.cell_y(), x, y) < cells(trader->cell_x(), trader->cell_y(), x, y)))
             trader = &c;
-    if (!trader || st_.tries > 15) {
+    if (!trader || st_.tries > 24) {
         fail(trader ? "der Händler antwortet nicht auf Klicks" : "kein Händler in der Nähe");
         return Step::Failed;
     }
     if (walk_up_to(v, *trader)) {
-        ++st_.tries;
+        if (++st_.tries % 3 == 0) {  // no answer: a wall or a bystander is in the way, step up to him
+            walk_click(v, trader->cell_x(), trader->cell_y());
+            cooldown_ = 60;
+            return Step::Busy;
+        }
         click_creature(v, trader->id);
     }
     return Step::Busy;
 }
 
-// "buy <n> [cx cy]": Heiltränke beim Händler, bis n im Rucksack sind oder Gold, Platz oder Ware fehlen. Ohne offenes
-// Händlerfenster spricht er erst einen an; gekauft wird mit Reiter und Rechtsklick auf die Ware.
+// Sells one item after the other like a player: pick it up in the backpack, click the merchant's grid, answer yes.
+// false when nothing is left to sell.
+bool Autopilot::step_sell(AutopilotView& v, const game::HeroCharacter& hero) {
+    const game::HeroInventory& inv = hero.inventory();
+    float x = 0, y = 0;
+    if (inv.held()) {
+        st_.item = inv.held();
+        // Every second click answers the question that the first one opened.
+        const bool ask = st_.attempts[st_.item]++ % 2 == 0;
+        if (st_.attempts[st_.item] <= 8 && v.target(ask ? "hud:shop:0:0" : "hud:yes", x, y)) click_at(x, y);
+        cooldown_ = 6;
+        return true;
+    }
+    if (st_.item) {
+        if (!inv.item(st_.item)) ++st_.sold, ++sold_;
+        st_.item = 0;
+    }
+    const uint32_t id = goods_to_sell(hero, st_.closing);
+    const rules::GridItem* g = id ? inv.backpack().find(id) : nullptr;
+    if (!g || st_.attempts[id] || !v.target(format("hud:cell:%d:%d", g->x, g->y), x, y)) return false;
+    click_at(x, y);
+    cooldown_ = 6;
+    return true;
+}
+
+// "buy <n> [cx cy]": healing potions from the merchant until n are in the backpack or gold, room or stock run out.
+// Without an open trade window he first speaks to one; he buys with the tab and a right click on the ware. He sells his
+// loot first, otherwise the gold only pays for a few potions, and comes back for fresh ones when the shelf is empty.
 Autopilot::Step Autopilot::step_buy(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     const interact::Interaction* in = v.interaction();
     if (!session || !in || !session->has_character() || v.state() != State::Playing) return Step::Busy;
     if (st_.phase == 4) return Step::Done;  // der Rucksack samt Handel ist wieder zu
-    if (!in->trade().creature) return open_shop(v, s);
+    if (st_.phase == 5) st_.phase = 0;      // closed to visit him again
+    if (!in->trade().creature) {
+        if (open_shop(v, s) != Step::Failed) return Step::Busy;
+        say("Einkauf fällt aus: " + error_);  // like a player he goes on without
+        error_.clear();
+        return Step::Done;
+    }
+    errands_done_.insert(in->trade().creature);
     const game::HeroCharacter& hero = session->character();
+    const int have = healing_potions(hero.inventory());
     if (st_.phase == 3) {  // Rechtsklick gemacht: auf den Trank im Rucksack warten
-        if (healing_potions(hero.inventory()) <= int(st_.serial)) {
+        if (hero.inventory().items().size() <= size_t(st_.serial)) {
             if (++st_.quiet < 5 * kHz) return Step::Busy;
             fail("der Rechtsklick hat nichts gekauft");
             return Step::Failed;
         }
-        ++st_.target, st_.phase = 0;
+        const int more = have - st_.had;
+        st_.target += uint32_t(more), bought_ += more, st_.phase = 0;
     }
-    const ShopSpot spot =
-        healing_potions(hero.inventory()) < number(s, 0) ? potion_for_sale(hero, in->trade().stock) : ShopSpot();
+    if (st_.phase == 0 && step_sell(v, hero)) return Step::Busy;
+    const ShopSpot spot = next_purchase(hero, in->trade().stock, number(s, 0) - have);
+    if (st_.phase == 5 || (!spot.at && !st_.closing)) {  // leaves to come back, or sells the other potions at last
+        st_.closing = st_.phase != 5;
+        return Step::Busy;
+    }
     if (!spot.at) {
-        say(format("Heiltränke gekauft: %u, im Rucksack %d", st_.target, healing_potions(hero.inventory())));
+        say(format("Beute verkauft: %d, Heiltränke gekauft: %u, im Rucksack %d, Gold übrig: %u", st_.sold, st_.target,
+                   have, hero.inventory().gold()));
         key("i");  // Handel zu, sonst deckt der Rucksack die Welt zu
         cooldown_ = 30;
         st_.phase = 4;
@@ -1057,12 +1044,27 @@ Autopilot::Step Autopilot::step_buy(AutopilotView& v, const RouteStep& s) {
         st_.phase = 1;
     } else {
         if (!v.target(format("hud:shop:%d:%d", spot.at->x, spot.at->y), x, y)) return Step::Busy;
-        st_.serial = uint32_t(healing_potions(hero.inventory()));
+        st_.serial = uint32_t(hero.inventory().items().size());
+        st_.had = have;
         st_.quiet = 0;
         right_click_at(x, y);
         st_.phase = 3;
     }
     return Step::Busy;
+}
+
+ShopSpot Autopilot::next_purchase(const game::HeroCharacter& hero, const rules::ShopStock& stock, int missing) {
+    if (missing <= 0) return ShopSpot();
+    ShopSpot spot = potion_for_sale(hero, stock);
+    if (spot.at || spot.too_dear || st_.closing) return spot;
+    spot = potion_in_the_way(hero, stock);
+    if (!spot.at && ++st_.visits < kShopVisits) {
+        key("i");
+        cooldown_ = 30;
+        st_.phase = 5;
+        st_.tries = 0;
+    }
+    return spot;
 }
 
 Autopilot::Step Autopilot::step_equip(AutopilotView& v) {
@@ -1138,10 +1140,7 @@ Autopilot::Step Autopilot::step_equip(AutopilotView& v) {
 Autopilot::Step Autopilot::step_expect(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     const interact::Interaction* in = v.interaction();
-    if (!session || !in) {
-        fail("keine Sitzung");
-        return Step::Failed;
-    }
+    if (!session || !in || v.state() != State::Playing) return Step::Busy;  // still loading (-autopilot-from)
     const std::string& what = s.args[0];
     if (what == "quest" && s.args.size() == 3) {
         const interact::QuestRecord* q = in->journal().find(number(s, 1));
@@ -1331,6 +1330,7 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     const bool moving = s.verb == "walk" || s.verb == "march" || s.verb == "gate" || s.verb == "loot" ||
                         s.verb == "open" || s.verb == "talk" || s.verb == "touch" || s.verb == "buy";
     const bool in_world = moving || s.verb == "hunt" || s.verb == "equip";
+    const bool waiting = s.verb == "wait";  // he drinks and strikes back, but leaves windows to the route
     // Hilfetexte, die unterwegs aufgehen, schließt er mit ihrem ersten Knopf.
     if (in->window_open() && in_world && s.verb != "talk") {
         say("Fenster unterwegs: " + in->window().dialog);
@@ -1348,7 +1348,9 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     }
     if (session->combat().hero_dead()) return in_world;  // liegt und steht von selbst wieder auf
     const game::HeroCharacter& hero = session->character();
-    if (in_world && hero.health() * 100 < hero.max_health() * kHealBelow && healing_potion(hero.inventory())) {
+    // Not at the merchant: step_buy counts the potions in the backpack.
+    if ((in_world || waiting) && !in->trading() && hero.health() * 100 < hero.max_health() * kHealBelow &&
+        healing_potions(hero.inventory()) > 0) {
         ++potions_;
         say(format("Heiltrank bei Leben %d von %d", hero.health(), hero.max_health()));
         key("space");
@@ -1358,14 +1360,20 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     // Punkte eines Aufstiegs; nicht beim Jagen, Anlegen und Ansprechen.
     if (moving && s.verb != "talk" && !in->trading() && train(v)) return true;
     // Das Inventar, das er selbst zum Anlegen geöffnet hat, deckt die Welt zu: kommt ein Gegner, geht es zuerst zu.
-    if (moving && tidy_open_ && v.inventory_open() && attacker(*session, 8)) {
+    // The same at the merchant once he is attacked; what hangs on the pointer he still sells first.
+    const bool shopping = s.verb == "buy" && v.inventory_open();
+    if (shopping && hero.inventory().held()) return false;
+    const int alarm = shopping ? 3 : tidy_open_ ? 8 : 0;  // cells at which an enemy ends it
+    if (moving && v.inventory_open() && alarm && attacker(*session, alarm)) {
         say("Gegner nah: das Inventar geht zu");
         key("i");
         tidy_open_ = false;
+        if (shopping) st_.phase = st_.tries = 0;
         cooldown_ = 20;
         return true;
     }
-    if (moving) {
+    if (foe_leave_ > 0) --foe_leave_;
+    if ((moving || waiting) && foe_leave_ == 0) {
         uint32_t enemy = attacker(*session, 3);
         // Kommt er nicht voran und ein Feind steht in der Nähe, der ihn nicht angreift: der verstellt den Weg.
         if (!enemy && st_.stuck >= 3 && s.verb != "talk" && s.verb != "touch") {
@@ -1382,6 +1390,17 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
                 cooldown_ = 10;
                 return true;
             }
+            // Blows that never land (something stands between them): walk on a little and strike from there.
+            const int health = session->combat().fight(enemy)->health;
+            if (enemy != foe_ || health < foe_health_) foe_blows_ = 0;
+            foe_ = enemy;
+            foe_health_ = health;
+            if (moving && ++foe_blows_ > kVainBlows) {
+                say(format("Kreatur %u ist von hier nicht zu treffen: weiter", enemy));
+                foe_blows_ = 0;
+                foe_leave_ = kWalkOn;
+                return false;
+            }
             if (use_art(v, enemy)) return true;
             const game::HeroFight& hf = session->combat().hero();
             if (hf.target != enemy || hf.phase == game::HeroFight::Phase::Idle) attack_click(v, enemy);
@@ -1397,8 +1416,75 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
         cooldown_ = 20;
         return true;
     }
-    if (roam && !in->trading() && !attacker(*session, 8) && !training_ && (scavenge(v) || tidy(v))) return true;
-    return false;
+    if (!roam || in->trading() || training_ || attacker(*session, 8)) return false;
+    return scavenge(v) || tidy(v) || rest(hero);
+}
+
+bool Autopilot::rest(const game::HeroCharacter& hero) {
+    const int percent = hero.health() * 100 / (std::max)(1, hero.max_health());
+    if (healing_potions(hero.inventory()) >= kRestPotions || percent >= (resting_ ? kRestUntil : kRestBelow)) {
+        resting_ = 0;
+        return false;
+    }
+    if (resting_ > kRestSeconds * kHz) return false;  // he does not recover here: go on
+    constexpr int kPause = 30;
+    resting_ += kPause;
+    rested_ += kPause;
+    section_limit_ += kPause;  // resting does not count against the limit of the section
+    still_since_ = frames_;
+    cooldown_ = kPause;
+    return true;
+}
+
+uint32_t Autopilot::errand_trader(AutopilotView& v) const {
+    game::GameSession& session = *v.session();
+    const game::Hero& h = session.game().hero();
+    uint32_t best = 0;
+    int best_d = kErrandReach + 1;
+    for (const game::Creature& c : session.population().creatures()) {
+        if (c.gone || c.floor != h.floor || errands_done_.count(c.id) || !v.interaction()->is_trader(c)) continue;
+        const int d = cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y());
+        if (d < best_d) best_d = d, best = c.id;
+    }
+    if (!best) return 0;
+    const game::Creature* c = creature_by_id(session, best);
+    game::PathOptions opt;
+    opt.window = 255;
+    opt.far_limit = 127;
+    const game::Path p = game::find_path(session.terrain(), h.cell(), game::CellPos{c->cell_x(), c->cell_y(), -1}, opt);
+    const bool near_enough = !p.cells.empty() && int(p.cells.size()) <= 2 * kErrandReach &&
+                             cells(p.cells.back().x, p.cells.back().y, c->cell_x(), c->cell_y()) <= 4;
+    return near_enough ? best : 0;
+}
+
+void Autopilot::start_errand(AutopilotView& v, const RouteStep& s) {
+    game::GameSession* session = v.session();
+    if (!errand_.verb.empty() || (s.verb != "walk" && s.verb != "march") || frames_ % kHz != 0 || !session ||
+        !v.interaction() || !session->has_combat() || !session->has_character() || v.state() != State::Playing)
+        return;
+    const game::HeroCharacter& hero = session->character();
+    if (healing_potions(hero.inventory()) >= kErrandStock || session->combat().hero_dead() || training_ ||
+        v.inventory_open() || v.interaction()->window_open() || attacker(*session, 8) ||
+        hero.inventory().gold() + goods_value(hero) < kErrandGold)
+        return;
+    const uint32_t trader = errand_trader(v);
+    if (!trader) return;
+    const game::Creature* c = creature_by_id(*session, trader);
+    errands_done_.insert(trader);
+    errand_.verb = "buy";
+    errand_.args = {std::to_string(kErrandBuy), std::to_string(c->cell_x()), std::to_string(c->cell_y())};
+    errand_since_ = frames_;
+    st_ = StepState();
+    say(format("Umweg zum Händler bei %d,%d", c->cell_x(), c->cell_y()));
+}
+
+void Autopilot::end_errand(AutopilotView& v, bool failed) {
+    if (failed) say("Umweg zum Händler aufgegeben: " + (error_.empty() ? std::string("zu lange") : error_));
+    if (v.inventory_open()) key("i");
+    error_.clear();
+    errand_ = RouteStep();
+    section_limit_ += int(frames_ - errand_since_);  // the detour does not count against the limit of the section
+    st_ = StepState();                               // the route plans its way again from here
 }
 
 bool Autopilot::use_art(AutopilotView& v, uint32_t enemy) {
@@ -1456,9 +1542,9 @@ bool Autopilot::scavenge(AutopilotView& v) {
         if (!o || o->floor != h.floor) continue;
         const int d = cells(o->cx, o->cy, h.cell_x(), h.cell_y());
         if (d >= best) continue;
-        const bool potion = is_healing_item(g.item);
+        const bool potion = heals(g.item.category, g.item.type);
         if (!potion && d >= kLootReach) continue;
-        if (potion || worth_taking(*session, g.item)) best = d, target = g.object;
+        if (potion || worth_taking(session->character(), g.item)) best = d, target = g.object;
     }
     if (!target) return false;
     ++scav_tries_[target];
@@ -1665,6 +1751,16 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
                 say("Stillstand bei Schritt \"" + s.text() + "\"");
                 dump(v);
             }
+        }
+        start_errand(v, s);
+        if (!errand_.verb.empty()) {
+            if (frames_ - errand_since_ > uint64_t(kErrandSeconds) * kHz) {
+                end_errand(v, true);
+            } else if (!interrupt(v, errand_)) {
+                const Step e = run_step(v, errand_);
+                if (e != Step::Busy) end_errand(v, e == Step::Failed);
+            }
+            return emit();
         }
         if (interrupt(v, s)) return emit();
         const Step r = run_step(v, s);

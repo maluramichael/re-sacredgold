@@ -1,7 +1,7 @@
 # Weg nach Porto Vallum zu Sergeant Treville (docs/loesungsweg.md 12). Die Wegpunkte folgen dem Zellraster, quer
 # durch die Lager der Goblins und Orks. Dort hilft die Unverwundbarkeit (gezählt, docs/durchspielen.md).
 step S11
-limit 1500
+limit 2400
 protect on
 walk 3362 2536 3
 walk 3374 2530 3
@@ -94,4 +94,7 @@ talk Res:18101         # Sergeant Treville
 shot 21-treville
 close
 expect quest 22 done
+march 2648 3169 5      # to the merchant south of the town: sell the loot of the goblin camps (SAC-3874)
+buy 40 2644 3165
+march 2657 3050 4
 protect off

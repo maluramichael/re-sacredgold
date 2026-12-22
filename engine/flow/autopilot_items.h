@@ -1,0 +1,41 @@
+#pragma once
+// What the autopilot makes of items, like a player: which potions heal, what he puts on, which loot he takes along to
+// sell and what he buys at the merchant (docs/durchspielen.md). Only reads the state.
+#include <cstdint>
+
+#include "game/hero_character.h"
+#include "interact/chest_fill.h"
+#include "rules/shop.h"
+
+namespace sacred::flow {
+
+// A healing potion that the space key drinks.
+bool heals(int category, uint32_t type);
+// Healing potions in the backpack.
+int healing_potions(const game::HeroInventory& inv);
+
+// The cheapest healing potion in stock that he can afford and carry: page and place; at is null when there is none.
+struct ShopSpot {
+    int page = -1;
+    const rules::GridItem* at = nullptr;
+    uint32_t price = 0;
+    bool too_dear = false;  // there are potions, but the gold or the backpack does not allow one
+};
+ShopSpot potion_for_sale(const game::HeroCharacter& hero, const rules::ShopStock& stock);
+// A merchant only gets new potions while fewer than 8 stand on the page (0x6DA110). When others take up the shelf, the
+// cheapest of them, as long as enough gold stays for the healing potions that come next.
+ShopSpot potion_in_the_way(const game::HeroCharacter& hero, const rules::ShopStock& stock);
+
+// Würde ein Spieler den Gegenstand anlegen: Er darf ihn tragen, und sein Platz ist frei oder trägt Schwächeres. Waffen
+// nur gegen die Waffe der rechten Hand derselben Art (kein Wechsel zum Bogen), links nur Schilde.
+bool is_upgrade(const game::HeroCharacter& hero, const game::InventoryItem& it);
+
+// First item in the backpack to sell: goods that are no better than what the hero wears; 0 when none is left. With
+// potions also those that do not heal: only at the end, they would take up the shelf.
+uint32_t goods_to_sell(const game::HeroCharacter& hero, bool potions);
+// What a merchant pays for all of them.
+uint32_t goods_value(const game::HeroCharacter& hero);
+// Loot worth a walk: gold, runes, anything better than what he wears, and goods to sell while the backpack has room.
+bool worth_taking(const game::HeroCharacter& hero, const interact::LootItem& item);
+
+}  // namespace sacred::flow

@@ -17,6 +17,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "core/image_file.h"
+#include "flow/autopilot_items.h"
 #include "game/session.h"
 #include "game/trade.h"
 #include "gamedata/gamedata.h"
@@ -285,6 +286,54 @@ SACRED_TEST_DATA(trade_buy_and_sell) {
     check(first_ware(stock.page(2), g) && game::buy(hero, stock, 2, g.object_id) == game::TradeResult::NoRoom &&
               inv.gold() == 1000000,
           "voller Rucksack: kein Kauf, kein Gold weg");
+}
+
+// What the autopilot buys and sells (SAC-3874): the cheapest healing potion he can pay, loot but not what he wears,
+// other potions only at the end, and a shelf full of them is cleared only with gold to spare.
+SACRED_TEST_DATA(trade_autopilot_choices) {
+    Play p(game_dir);
+    const uint32_t id = p.visit_trader();
+    if (!id || !p.in->talk_now(id)) {
+        check(false, "Händler angesprochen");
+        return;
+    }
+    const uint32_t kHealing = 5169;
+    game::HeroCharacter& hero = p.s->character();
+    game::HeroInventory& inv = hero.inventory();
+    rules::ShopStock& stock = p.in->trade().stock;
+
+    const uint32_t potion = inv.add_item(game::make_inventory_item(hero.data(), kHealing));
+    check(potion && game::sell(hero, stock, p.in->loot_tables(), potion) == game::TradeResult::Ok,
+          "ein Heiltrank liegt beim Händler");
+    inv.set_gold(0);
+    flow::ShopSpot spot = flow::potion_for_sale(hero, stock);
+    check(!spot.at && spot.too_dear, "ohne Gold: ein Heiltrank liegt da, ist aber zu teuer");
+    inv.set_gold(1000000);
+    spot = flow::potion_for_sale(hero, stock);
+    check(spot.at != nullptr, "mit Gold: ein Heiltrank zu kaufen");
+    if (!spot.at) return;
+    const uint32_t ware = spot.at->object_id;
+    for (int page = 0; page < rules::kShopPages; ++page)
+        for (const rules::ShopItem& item : stock.page(page).items)
+            if (rules::healing_potion_size(item.type) >= 0)
+                check(game::trade_buy_price(hero, game::shop_inventory_item(hero.data(), item)) >= spot.price,
+                      "kein Heiltrank ist billiger");
+    const int had = flow::healing_potions(inv);
+    check(game::buy(hero, stock, spot.page, ware) == game::TradeResult::Ok && inv.gold() == 1000000 - spot.price &&
+              flow::healing_potions(inv) == had + 1,
+          "gekauft und im Rucksack gezählt");
+
+    int sold = 0;
+    while (const uint32_t loot = flow::goods_to_sell(hero, true)) {
+        const game::InventoryItem* it = inv.item(loot);
+        check(it && !flow::heals(it->category, it->type) && !flow::is_upgrade(hero, *it), "verkauft nur Entbehrliches");
+        if (game::sell(hero, stock, p.in->loot_tables(), loot) != game::TradeResult::Ok || ++sold > 200) break;
+    }
+    check(!flow::goods_to_sell(hero, true) && flow::goods_value(hero) == 0 && flow::healing_potions(inv) == had + 1,
+          "alles verkauft, die Heiltränke bleiben");
+
+    inv.set_gold(100);
+    check(!flow::potion_in_the_way(hero, stock).at, "mit wenig Gold räumt er kein Regal");
 }
 
 // Der Fensterablauf, wie die Anwendung ihn fährt: TradeScreen vor Hud, ohne Renderer.
