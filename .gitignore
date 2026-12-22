@@ -4,8 +4,9 @@
 *.big
 *.dmp
 .local/
-ghidra/*.rep/
-ghidra/*.gpr
+*.rep/
+*.gpr
+*.gar
 ghidra-db
 __pycache__/
 *.pak

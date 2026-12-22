@@ -39,6 +39,16 @@ Die Adressen in kirides/sacred-bild (`docs/RE_NOTES.md`) und zarcsis/OpenSacred 
 - **Retail-Schutz** laut GameCopyWorld: ProtectCD (DE, IT), VOB plus eigener Check (EN), StarForce 3 (FR). Ein deutsches Retail-Image hat laut `cd-kopierschutz` ProtectDISC 6.2.5.50712 (Redump 15896).
 - **Abgeleitete Builds der Community**: `pureHD.exe` 2.0.2.118 (Vitaly Tokarev, mit `pHD.dll`), `SacredReborn.exe`, `sacred_229.exe` (inoffizieller Patch 2.29/2.30). Für Funktionsbedeutungen interessant, als Referenz ungeeignet.
 
+## Ghidra project
+
+The analysis lives in its own private repository `re-sacredgold-ghidra` (how to use it: `CLAUDE.md`, "Original: the Ghidra repository"). Ghidra 12.1.4, state of 2026-12-22 (counted with a Ghidra script over the built project):
+
+| Program | md5 | Functions | Knowledge imported |
+|---|---|---|---|
+| `Sacred.exe` | `b35c68aa71b2df1f99ba7e8232fb1013` | 26,642 | 154 function names and 59 labels from `symbols.txt`, comments at 1,100 addresses from `docs/`, 5 structs |
+| `GameServer.exe` | `5a29aa32469b08e981dfc55a5ef9566c` | 9,364 | none |
+| `tincat2.dll` | `4be1ed8839ce89ccf6ef3dd48cc14627` | 1,726 | none |
+
 ## Offen
 
 - Deutsche 2.0-Exe beschaffen und Adressabbildung DE zu GOG-ENG systematisch belegen (bisher nur Byte-Signaturen in sacred-bild).
