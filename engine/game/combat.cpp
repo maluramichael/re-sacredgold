@@ -288,6 +288,10 @@ void Combat::shot_sound() {
     emit(CombatEvent::Kind::Woosh, 0, hero_.target, 0, h.x, h.y, h.floor, hero_.weapon_profile, 3);
 }
 
+int32_t Combat::hero_type() const {
+    return arts_ && arts_->night_form() ? int32_t(rules::kVampiressNight) : int32_t(s_.hero_setup().hero_class);
+}
+
 void Combat::update_weapon() {
     // Waffe aus der Ausrüstung (HeroInventory): rechte Hand, sonst linke (kein Schild); Klasse = Waffenart
     // (0x546F80, 14 zählt als 12); Tonprofil Items.pak +0x24 der Waffe, Fäuste 502 (sound.md, 0x425EC0).
@@ -301,6 +305,10 @@ void Combat::update_weapon() {
     if (hero_.weapon_class == 14) hero_.weapon_class = 12;
     const uint32_t p = w && w->type < g.items.size() ? g.items[w->type].sound_profile() : 0;
     hero_.weapon_profile = p ? p : 502;
+    // In the night form she moves with class 0, the claws (0x5467C9), and a bow does not shoot (0x4E03AD). The equipped
+    // weapon keeps its type: damage, bonuses and skill still come from it (0x5796A0 asks 0x546F80, which knows no
+    // form).
+    if (hero_type() == rules::kVampiressNight) hero_.weapon_class = 0;
 }
 
 bool Combat::holds_weapon(uint32_t type) const {
@@ -462,7 +470,7 @@ CreatureFight* Combat::ensure(uint32_t id) {
 
 int Combat::reach_to(uint32_t creature_id) const {
     const Creature* c = creature(creature_id);
-    const int a = type_size(int32_t(s_.hero_setup().hero_class), hero_.weapon_type != 0);
+    const int a = type_size(hero_type(), hero_.weapon_type != 0);
     const int b = c ? type_size(c->type, creature_weapon(*c) != 0) : 130;
     return (a + b) / 2;
 }
@@ -1037,9 +1045,7 @@ void Combat::update_hero(double dt, bool tick) {
     hero_.phase_time += dt;
     if (hero_.hit_clip >= 0) {
         hero_.hit_clip += dt;
-        if (hero_.hit_clip * kHitClipRate >=
-            timing(int32_t(s_.hero_setup().hero_class), FightMotion::Hit, 0, 0).duration)
-            hero_.hit_clip = -1;
+        if (hero_.hit_clip * kHitClipRate >= timing(hero_type(), FightMotion::Hit, 0, 0).duration) hero_.hit_clip = -1;
     }
     if (hero_.phase == HeroFight::Phase::Dying) {
         if (hero_.phase_time * s_.types().clip_rate() >= hero_.death_len) hero_.phase = HeroFight::Phase::Dead;
@@ -1149,7 +1155,7 @@ void Combat::hero_start_strike(uint32_t target) {
     update_weapon();
     // Je Schlag, auch in der Kette, wählt das Original die Bewegung neu (0x4E500A, 0x4E7D15), mit eigenem
     // Trefferzeitpunkt je Variante.
-    const int32_t ht = int32_t(s_.hero_setup().hero_class);
+    const int32_t ht = hero_type();
     MotionTiming m = timing(ht, FightMotion::Attack, hero_.weapon_class, 0);
     hero_.attack_variant = attack_variant_roll(random_, m.variants);
     if (hero_.attack_variant) m = timing(ht, FightMotion::Attack, hero_.weapon_class, hero_.attack_variant);
@@ -1366,7 +1372,7 @@ void Combat::hero_dies() {
     hero_.strikes_left = 0;
     hero_.until_dead = false;
     hero_.fight_until = time_;
-    const int32_t ht = int32_t(s_.hero_setup().hero_class);
+    const int32_t ht = hero_type();
     hero_.death_slot = death_clip_slot(random_, timing(ht, FightMotion::Death, 0, 228).valid);
     hero_.death_len = timing(ht, FightMotion::Death, 0, hero_.death_slot).duration;
     roll_blood(ht);
@@ -1720,7 +1726,7 @@ void Combat::footsteps(double dt) {
         hero_.step_phase = -1;
         return;
     }
-    const int32_t ht = int32_t(s_.hero_setup().hero_class);
+    const int32_t ht = hero_type();
     const FightMotion gait = h.gait == Gait::Walk ? FightMotion::Walk : FightMotion::Run;
     const MotionTiming m = timing(ht, gait, hero_.weapon_class, 0);
     if (m.duration <= 0.01) return;

@@ -89,7 +89,10 @@ public:
     std::vector<OutfitPiece> pieces_of(const game::Creature& c) const;
 
 private:
-    // Baut das Zubehör neu, wenn sich die Belegung der Plätze geändert hat.
+    // The hero's creature type and model in the present form (night form of the Vampiress: 7).
+    int32_t hero_type() const;
+    ActorModel* hero_model(double now);
+    // Baut das Zubehör neu, wenn sich die Belegung der Plätze oder die Gestalt geändert hat.
     void update_hero_outfit();
     // Der Reiter auf dem Pferd unter dem Helden (scene/riding.h).
     std::shared_ptr<const RiderPose> build_rider(double now);
@@ -98,7 +101,7 @@ private:
     std::unordered_map<uint32_t, MotionFade> fades_;  // je Kreatur
     OutfitSlots hero_slots_{};
     std::vector<OutfitPiece> hero_pieces_;
-    bool hero_dressed_ = false;
+    int32_t hero_dressed_ = 0;  // type the pieces were chosen for, 0: not yet
 
     game::GameSession& s_;
     ActorModels& models_;

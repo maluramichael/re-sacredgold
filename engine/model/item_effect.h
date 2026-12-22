@@ -48,4 +48,9 @@ void compose_effect_layer(const Image& effect, const Image* glow, const EffectSh
 // Wie oben mit den Texturen aus texture.pak. false ohne Effekt oder ohne seine Textur.
 bool effect_layer(TextureLookup& textures, const ItemEffect& e, uint16_t ms, Image& out);
 
+// Draw mode 0xC (0x40C320), the worn pieces of the Vampiress's night form: texture times GRN_SHADETEXTURE04 (0x401330)
+// times 2 times a pulsing gray, without light, added to what is there (ONE, ONE).
+uint32_t shimmer_color(double seconds);
+void compose_shimmer(const Image& piece, const Image& shade, Image& out);
+
 }  // namespace sacred

@@ -92,6 +92,13 @@ const FxPreset kPresets[size_t(Fx::Count)] = {
     // FearColumn: Höllenfurcht 1012 (effects.md "The fear"): eine goldene Lichtsäule (GLOW01 in 255, 162, 102) über
     // orangem Glühen, hier als Säule aus Teilchen (eigene Festlegung der Form)
     {L::Glow01, S::Column, false, 6, 8, 0, 120, 0, 2, 26, 8, -10, 4, 9, 2, -2, -90, 0, 0xFFA266},
+    // CometHead, CometTail, ChangeFire, ChangeSparks: change of the Vampiress (1022, 1023), look and times from
+    // gameplay footage: red balls with tails turning yellow, then a column of fire that rises off her and ends in
+    // sparks
+    {L::Glow03, S::Burst, false, 3, 2, -2, 4, 0, 3, 0, 3, 0, 0, 13, 3, -14, -420, 0, 0xFF3050},
+    {L::Sparks06, S::Burst, false, 4, 3, -3, 6, 0, 7, 4, 6, 14, 6, 6, 1.5f, -3, -210, 0, 0xFFC040},
+    {L::Glow01, S::Column, false, 70, 14, 0, 70, 0, 5, 55, 20, -30, 10, 13, 3, -9, -260, 0, 0xFF6040},
+    {L::Sparks06, S::Column, false, 90, 18, 0, 90, 0, 14, 45, 20, 10, 10, 5, 1.5f, -2, -170, 0, 0xFFE070},
     // AuraRise, ImpactBurst, ZoneGlow, BoltGlow: allgemein, in der Farbe des Ereignisses
     {L::Sparks06, S::Ring, false, 60, 22, 0, 10, 0, 2, 22, 8, -25, 8, 4.5f, 1, -2, -150, 0, 0},
     {L::Sparks06, S::Burst, false, 50, 6, 20, 20, 0, 60, 50, 40, 120, 30, 4, 1, -3, -200, 0, 0},
@@ -100,12 +107,13 @@ const FxPreset kPresets[size_t(Fx::Count)] = {
 };
 
 const char* const kNames[size_t(Fx::Count)] = {
-    "None",       "HitSera",    "HitGreenBig",   "HitGreen",    "HitVamp",   "HitDark",         "ChargeSera",
-    "BoltsSera",  "ImpactBlue", "TrailBfg",      "TrailRail",   "DustRing",  "LightningColumn", "LightningFlash",
-    "HealRise",   "ManaRise",   "ShieldRing",    "FaithColumn", "HolyZone",  "HolyGround",      "BladesZone",
-    "LightZone",  "StirUp",     "ConvertColumn", "StoneSkin",   "FireTrail", "FireImpact",      "IceTrail",
-    "WindTrail",  "FrostZone",  "FireZone",      "PhaseColumn", "WaterAura", "StoneHold",       "RuneColumn",
-    "FearColumn", "AuraRise",   "ImpactBurst",   "ZoneGlow",    "BoltGlow"};
+    "None",       "HitSera",    "HitGreenBig",   "HitGreen",    "HitVamp",      "HitDark",         "ChargeSera",
+    "BoltsSera",  "ImpactBlue", "TrailBfg",      "TrailRail",   "DustRing",     "LightningColumn", "LightningFlash",
+    "HealRise",   "ManaRise",   "ShieldRing",    "FaithColumn", "HolyZone",     "HolyGround",      "BladesZone",
+    "LightZone",  "StirUp",     "ConvertColumn", "StoneSkin",   "FireTrail",    "FireImpact",      "IceTrail",
+    "WindTrail",  "FrostZone",  "FireZone",      "PhaseColumn", "WaterAura",    "StoneHold",       "RuneColumn",
+    "FearColumn", "CometHead",  "CometTail",     "ChangeFire",  "ChangeSparks", "AuraRise",        "ImpactBurst",
+    "ZoneGlow",   "BoltGlow"};
 
 constexpr FxPair kNone{};
 
@@ -169,7 +177,14 @@ const ArtFxSpec kSpecs[] = {
     {1, 72, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},
     {1004, 1008, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},
     {1010, 1016, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},
-    {1022, 1037, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},
+    {1022,
+     1023,
+     {Fx::ChangeFire, Fx::ChangeSparks},
+     {Fx::AuraRise},  // the sun burns her, the time runs out
+     kNone,
+     kNone,
+     {Fx::CometHead, Fx::CometTail}},
+    {1024, 1037, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},
     {1042, 1053, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},
     {1082, 1089, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},
     {1094, 1103, {Fx::AuraRise}, {Fx::ImpactBurst}, kNone, {Fx::ZoneGlow}, {Fx::BoltGlow}},

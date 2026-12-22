@@ -232,3 +232,8 @@ World_CreatureCanStand 0x636DB0 f
 Item_JasonNoRequirements 0x5D48E3 l
 Creature_MayEnterCell 0x4EBCA0 f
 World_IsBuildingCell 0x635240 f
+Items_WornShimmerExempt 0x426550 f
+Items_ClassDefaultPiece 0x426580 f
+Creature_NightFormClaws 0x5467C9 l
+Object3D_NightFormPiece 0x44B859 l
+Model_DrawShimmer 0x40C320 f

@@ -4,6 +4,8 @@
 #include <cfloat>
 #include <cmath>
 
+#include "model/item_effect.h"
+
 namespace sacred::scene {
 
 SceneModel::SceneModel(GrnFile model, float scale) : model_(std::move(model)), scale_(scale) {
@@ -72,6 +74,26 @@ float SceneModel::lowest_z() const {
                 low = (std::min)(low, skinned_[pass.mesh].positions[p].z);
     }
     return low == FLT_MAX ? 0.0f : low;
+}
+
+const TexRef* SceneModel::shimmer_texture(int index, TextureLookup& lookup, TexturePages& pages) {
+    if (index < 0) return nullptr;
+    const uint32_t key = 0x80000000u | uint32_t(index);  // apart from the keys of the effect layers
+    shimmer_ref_ = TexRef();
+    shimmer_ref_.id = pages.animated(key);
+    const Image* piece = lookup.get_by_index(uint32_t(index));
+    if (!piece) return nullptr;
+    shimmer_ref_.width = piece->width;
+    shimmer_ref_.height = piece->height;
+    if (!shimmer_ref_.id) {
+        const Image own = *piece;  // the next lookup may move it
+        const Image* shade = lookup.get("GRN_SHADETEXTURE04");
+        if (!shade) return nullptr;
+        Image light;
+        compose_shimmer(own, *shade, light);
+        shimmer_ref_.id = pages.animated(key, light);
+    }
+    return shimmer_ref_.id ? &shimmer_ref_ : nullptr;
 }
 
 void SceneModel::draw_effect_layer(Renderer& r, const TexRef& main) {
@@ -209,7 +231,7 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
         world_depth ? float(vc * (foot_wy - v.cam_y) / (game::kModelPixels * game::kViewSin)) : 0.0f;
     const float depth_scale = world_depth ? 8000.0f : 4000.0f;
     r.set_filter(TextureFilter::Linear);
-    r.set_alpha_test(true, 0x40);
+    r.set_alpha_test(!shimmer_, 0x40);
     for (size_t pi = 0; pi < model_.passes.size(); ++pi) {
         const GrnPass& pass = model_.passes[pi];
         const GrnMaterial* mat = pass.material >= 0 ? &model_.materials[size_t(pass.material)] : nullptr;
@@ -220,7 +242,10 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
             ti = lookup.locate_index(model_.textures[size_t(mat->texture)].name, &index) ? int(index) : -1;
         }
         const int use = texture_override >= 0 ? texture_override : ti >= 0 ? ti : texture_fallback;
-        const TexRef* tr = use >= 0 ? pages.get(uint32_t(use), false) : nullptr;
+        const TexRef* tr = shimmer_   ? shimmer_texture(use, lookup, pages)
+                           : use >= 0 ? pages.get(uint32_t(use), false)
+                                      : nullptr;
+        if (shimmer_ && !tr) continue;
         // Modelltexturen wiederholen sich (UVs außerhalb 0..1). Nicht auf einer Seitentextur und nicht bei Größen,
         // die keine Zweierpotenz sind (BOTTLE.TGA 160 x 128): ältere Karten füllen die auf, dann liefe es ins Leere.
         r.set_wrap(tr && tr->su == 1.0f && tr->sv == 1.0f && (tr->width & (tr->width - 1)) == 0 &&
@@ -257,7 +282,7 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
                 if (length(n) < 0.5f) n = face;
                 const float light = (std::min)(1.0f, ambient + (std::max)(0.0f, dot(n, to_light)));
                 const uint32_t l = uint32_t(std::lround(light * 255.0f));
-                vx.color = 0xFF000000u | l << 16 | l << 8 | l;
+                vx.color = shimmer_ ? shimmer_ : 0xFF000000u | l << 16 | l << 8 | l;
                 verts_.push_back(vx);
                 last_x0 = (std::min)(last_x0, vx.x);
                 last_x1 = (std::max)(last_x1, vx.x);
@@ -269,8 +294,8 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
         const bool layered = effect_layer && tr && !verts_.empty();
         if (layered) draw_effect_layer(r, *tr);
         if (!verts_.empty())
-            r.draw_triangles(tr ? tr->id : 0, verts_.data(), int(verts_.size()), BlendMode::Alpha,
-                             DepthMode::TestWrite);
+            r.draw_triangles(tr ? tr->id : 0, verts_.data(), int(verts_.size()),
+                             shimmer_ ? BlendMode::Additive : BlendMode::Alpha, DepthMode::TestWrite);
         if (layered) r.set_alpha_test(true, 0x40);
     }
     r.set_wrap(false);

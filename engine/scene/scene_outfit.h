@@ -15,8 +15,9 @@ namespace sacred::scene {
 struct ScenePiece {
     ActorModel* am = nullptr;
     Mounting mount;
-    int texture = -1;   // ersetzt die Texturen des Modells, -1: die des Modells
-    ItemEffect effect;  // Zusatzschichten unter der Textur
+    int texture = -1;      // ersetzt die Texturen des Modells, -1: die des Modells
+    ItemEffect effect;     // Zusatzschichten unter der Textur
+    bool shimmer = false;  // OutfitPiece::shimmer
 };
 
 // Belegung der 19 Plätze mit Item-Typen.

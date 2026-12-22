@@ -153,7 +153,7 @@ struct LootDrop {
 struct HeroFight {
     enum class Phase : uint8_t { Idle, Approach, Strike, Dying, Dead };
     uint32_t weapon_type = 0;       // Typ in der rechten (sonst linken) Hand, 0 unbewaffnet
-    int weapon_class = 0;           // Waffenart (Weapon.pak +0x1E), 14 zählt als 12
+    int weapon_class = 0;           // Waffenart (Weapon.pak +0x1E), 14 zählt als 12; Nachtform 0 (0x5467C9)
     uint32_t weapon_profile = 502;  // Items.pak +0x24 der Waffe, Fäuste 502
     uint32_t voice = 0;             // Heldenstimme (1008 Seraphim ...)
     Phase phase = Phase::Idle;
@@ -227,6 +227,8 @@ public:
     // Bogen, Armbrust oder Schusswaffe in der Hand.
     // Der Schusston des Helden: Gruppe 3 (SHOOT) des Waffenprofils (0x4DF047).
     void shot_sound();
+    // Creature type the hero has right now: 7 while the Vampiress's night form lasts (0x557040), else her class.
+    int32_t hero_type() const;
     bool hero_ranged() const { return hero_.weapon_class == 7 || hero_.weapon_class >= 12; }
 
     // ---- Lebensringe (fight.md "The health rings", 0x599910) -------------------------------------------------

@@ -63,6 +63,7 @@ std::vector<OutfitPiece> hero_outfit(const ItemTable& items, uint32_t hero_class
         if (!slots[size_t(slot)] && def && std::find(slots.begin(), slots.end(), def) == slots.end())
             slots[size_t(slot)] = def;
     }
+    const bool night = hero_class == 7;
     std::vector<OutfitPiece> out;
     for (int slot = 0; slot < kOutfitSlots; ++slot) {
         const uint32_t type = slots[size_t(slot)];
@@ -74,6 +75,8 @@ std::vector<OutfitPiece> hero_outfit(const ItemTable& items, uint32_t hero_class
         p.model = it.name();
         p.texture = it.texture();
         p.mount = mounting_for(slot, type, it.category());
+        p.shimmer = night;
+        if (night && !p.mount.worn()) continue;
         if (item_effect_drawn(it.effect_kind())) p.effect = {it.effect_kind(), it.effect_texture()};
         if (!p.model.empty()) out.push_back(std::move(p));
     }

@@ -65,7 +65,8 @@ struct ArtVisual {
     double x = 0, y = 0;  // Welteinheiten
     int floor = 0;
     double radius = 0;
-    double height = 0;  // Standhöhe (Modelleinheiten)
+    double height = 0;  // Standhöhe (Modelleinheiten), samt lift
+    double lift = 0;    // über dem Boden
     uint32_t color = 0xffffffffu;
     double age = 0, life = 0.4;
     uint16_t art = 0;  // die Kunst, zu der es gehört (0 unbekannt): sie wählt in scene/art_fx die Wirkung
@@ -360,6 +361,7 @@ private:
     void enter_night_form(int level, double seconds);
     void leave_night_form();
     void night_form_ran_out();
+    void add_change_comets();
     void reset_day_waits();
     bool sun_shines() const;
     float sun_burn_factor() const;

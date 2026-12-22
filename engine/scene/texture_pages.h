@@ -61,6 +61,11 @@ public:
     // Bewegtes Bild außerhalb der Archive (Zusatzschichten, model/item_effect.h): je key eine eigene Textur, deren
     // Inhalt jeder Aufruf durch img ersetzt. 0, wenn der Renderer sie nicht anlegen kann.
     TextureId animated(uint32_t key, const Image& img);
+    // The texture animated() made for this key, 0 without one.
+    TextureId animated(uint32_t key) const {
+        const auto it = animated_.find(key);
+        return it == animated_.end() ? 0 : it->second;
+    }
     // Eintrag gilt als nicht ladbar (leer, Fehler): nicht noch einmal versuchen.
     bool failed(uint32_t index) const { return failed_.count(index) != 0; }
 

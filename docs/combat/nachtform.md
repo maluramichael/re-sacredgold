@@ -1,6 +1,6 @@
 # The Vampiress's night form
 
-As of 2026-12-22, card SAC-3872. Read in the GOG exe 2.28 unless a line says otherwise; the running original was not started for this. Code: `engine/game/arts_night_form.cpp`, tests `combat_night_form` and `combat_arts_vampiress`.
+As of 2026-12-22, cards SAC-3872 and SAC-5742. Read in the GOG exe 2.28 unless a line says otherwise; the running original was not started for this. Code: `engine/game/arts_night_form.cpp`, tests `combat_night_form`, `combat_night_model` and `combat_arts_vampiress`.
 
 Short version: the guides that say the vampire form loses health by day are right. She can change at any time, but outdoors by day the sun burns her, and the skill Vampirism lowers the loss.
 
@@ -39,11 +39,32 @@ A value x per creature (`+0x584`), used on each strike that lands (`0x56DB08` to
 - Night form in the sun, or day form: x becomes 0, no bonus.
 - x falls by 5 per second, by 1 while she fights (`0x537DEC`).
 
+## Model, claws and equipment
+
+`Creature_ChangeForm` (`0x557040`) only swaps the type at `+0x10` between 6 and 7 and the bit `0x2000` at `+0x14`. Everything else follows from those two:
+
+- **Model:** `VLADY_N` with its own motions. The running motion goes on at the same point.
+- **Claws:** the function that picks the slot for standing, walking, running, stance and attack sets the weapon class to 0 while the bit is set (`0x5467C9`): slots 1, 27, 40, 14 and 79 onwards. The rider does the same (`0x588404`).
+- **Damage:** the weapon class query itself (`0x546F80`) knows no form. The character values (`0x5796A0`) and the weapon skill (`0x578ED0`) use it, so damage, bonuses and skill of the equipped weapon keep counting. Guides say the same.
+- **Bow:** she does not shoot in the night form and strikes from close up (`0x4E03AD`), and the cursor shows no shot (`0x612614`).
+- **Reach:** the size table (`0x4DBC60`) has no entry for type 7, so 130 applies whatever she holds.
+- **Hair:** the default piece in slot 0 (`0x426580`, 4028 for type 6) has no entry for type 7, the night model has its own hair.
+- **Worn pieces:** they are drawn in mode `0xC` (`0x44B859`, `0x40C320`): texture times `GRN_SHADETEXTURE04` times 2 times a pulsing gray of `(1.75 - 0.25 sin(0.004 ms)) * 127.9`, unlit and added to the picture (ONE, ONE). Dark armour turns into a copper sheen, light parts glow. Only the default pieces (`Items.pak` flag `0x2000000`, `0x426550`) are exempt.
+
+Code: `Combat::hero_type`, `Combat::update_weapon`, `ActorScene::hero_model`, `hero_outfit` for class 7, `compose_shimmer`. Test `combat_night_model`.
+
+## Look of the change
+
+Taken from gameplay footage of the original, not from the exe: red balls of light with tails that turn yellow circle her for the first half of the motion and close in, then a column of fire rises off her and ends in sparks. The code is `HeroArts::add_change_comets` and the entry for 1022 and 1023 in `engine/scene/art_fx.cpp`.
+
 ## Assumed
 
+- What hangs in her hands or on her back is not drawn: footage shows no sword or shield, the place in the exe was not found.
+- Number, size, colour and path of the balls of light are estimated by eye. No footage of the way back was found, it uses the same column of fire without the balls.
+- The swing sounds like bare hands, the hit like the equipped weapon.
 - "Fights" (query `0x11` in the exe) is a swing, an art in progress or the 2 s after a fight here.
 - Colour and size of the smoke are estimated, the original places object 856, variant 9.
 
 ## Not built
 
-The model of the night form and its claws (weapon class 0): she keeps the look and the weapons of the day form.
+Other players in a multiplayer game still see her day form: the network messages carry only the class.

@@ -72,7 +72,7 @@ float HeroArts::special_rate(float factor) const {
 
 int HeroArts::special_slot(int slot) const {
     if (action_.id < 1049 || action_.id > 1053) return slot;
-    const int32_t type = int32_t(s_.hero_setup().hero_class);
+    const int32_t type = c_.hero_type();
     for (const int candidate : {109, 84, 79})
         if (c_.model_has_motion(type, candidate)) return candidate;
     return slot;

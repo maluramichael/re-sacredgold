@@ -61,6 +61,11 @@ enum class Fx : uint8_t {
     StoneHold,
     RuneColumn,
     FearColumn,
+    // Vampiress: change of form
+    CometHead,
+    CometTail,
+    ChangeFire,
+    ChangeSparks,
     // allgemein, in der Farbe des Ereignisses
     AuraRise,
     ImpactBurst,

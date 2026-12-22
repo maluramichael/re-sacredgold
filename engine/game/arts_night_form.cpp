@@ -22,6 +22,13 @@ constexpr double kSet42Stretch = 1.4;      // 0x8910AC
 constexpr double kLustFall = 5.0;          // je Sekunde, im Kampf 1 (0x537E1C)
 constexpr double kLustFallFighting = 1.0;  // ebenda
 constexpr uint32_t kSmoke = 0xff302830u;   // dunkler Rauch, Farbe geschätzt
+// The balls of light around her before the change, measured in gameplay footage (docs/combat/nachtform.md).
+constexpr int kComets = 3;
+constexpr int kCometSteps = 2;        // points per ball, so that its tail has no gaps
+constexpr double kCometStep = 0.04;   // seconds between them
+constexpr double kCometTurn = 5.0;    // radians per second
+constexpr double kCometRing = 110.0;  // world units from her, down to a quarter at the change
+constexpr double kPi = 3.14159265358979;
 
 }  // namespace
 
@@ -60,6 +67,31 @@ void HeroArts::enter_night_form(int level, double seconds) {
     add_effect(e);
 }
 
+// The balls of light that circle her with long tails until art 1022 changes her at half its motion. Without state: each
+// place follows from the time in the motion.
+void HeroArts::add_change_comets() {
+    if (action_.id != kNightForm || action_.approaching || action_.acted) return;
+    const Hero& h = s_.game().hero();
+    const double change = 0.5 * action_.len;
+    for (int k = 0; k < kComets; ++k)
+        for (int i = 0; i < kCometSteps; ++i) {
+            const double t = action_.t - i * kCometStep;
+            if (t < 0 || change <= 0) continue;
+            const double angle = 2.0 * kPi * k / kComets + kCometTurn * t;
+            const double ring = kCometRing * (1.0 - 0.75 * (std::min)(1.0, t / change));
+            ArtVisual v;
+            v.kind = ArtVisual::Kind::Bolt;
+            v.x = h.x + ring * std::cos(angle);
+            v.y = h.y + ring * std::sin(angle);
+            v.lift = 45.0 + 35.0 * std::sin(1.7 * t + 2.1 * k);
+            v.floor = h.floor;
+            v.color = 0xffff4060u;
+            v.radius = 10;
+            v.art = kNightForm;
+            visuals_.push_back(v);
+        }
+}
+
 // Zurück in die Tagesform, gleich wodurch: die Erweckten fallen (0x5307A6..0x530C9A).
 void HeroArts::leave_night_form() {
     effects_.erase(
@@ -75,7 +107,7 @@ void HeroArts::night_form_ran_out() {
     leave_night_form();
     const Hero& h = s_.game().hero();
     fx_art_ = kNightForm;
-    burst(h.x, h.y, h.floor, 0xffff8080u, 40, 0.5);
+    fx(ArtFx::Role::There, h.x, h.y, h.floor, 40, 0xffff8080u);
     fx_art_ = 0;
     sound(2085, h.x, h.y, h.floor);
 }
@@ -109,7 +141,7 @@ void HeroArts::burn_in_the_sun() {
     const int burn = (std::min)((std::max)(1, int(float(fifth) * f * f)), health - 1);
     if (burn > 0) c_.hero_burns(burn);
     fx_art_ = kNightForm;
-    burst(h.x, h.y, h.floor, kSmoke, 40, 0.6);
+    fx(ArtFx::Role::There, h.x, h.y, h.floor, 40, kSmoke);
     fx_art_ = 0;
 }
 

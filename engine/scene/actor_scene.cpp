@@ -10,6 +10,7 @@
 #include "game/horses.h"
 #include "gamedata/gamedata.h"
 #include "model/render.h"
+#include "rules/types.h"
 #include "scene/health_ring.h"
 #include "scene/riding.h"
 
@@ -275,26 +276,39 @@ ActorScene::ActorScene(game::GameSession& session, ActorModels& models, TextureL
 
 std::shared_ptr<const RiderPose> ActorScene::build_rider(double now) {
     auto rp = std::make_shared<RiderPose>();
-    rp->am = models_.get(s_.hero_setup().model, now);
+    rp->am = hero_model(now);
     if (!rp->am || !rp->am->model) return nullptr;
     const game::FightPose pose = s_.has_combat() ? s_.combat().hero_pose() : game::FightPose();
     const int slot = rider_slot(models_, *rp->am, pose);
     rp->motion = slot ? models_.slot_motion(*rp->am, slot) : nullptr;
     using A = game::FightPose::Action;
     rp->t = pose.action == A::Attack || pose.action == A::Art ? float(pose.time) : float(s_.time());
-    const game::ActorType& ht = s_.types().get(int32_t(s_.hero_setup().hero_class));
+    const game::ActorType& ht = s_.types().get(hero_type());
     rp->texture = ht.texture ? int(ht.texture) : -1;
     rp->pieces = load_pieces(models_, hero_pieces_, now);
     return rp;
 }
 
+int32_t ActorScene::hero_type() const {
+    return s_.has_combat() ? s_.combat().hero_type() : int32_t(s_.hero_setup().hero_class);
+}
+
+ActorModel* ActorScene::hero_model(double now) {
+    const int32_t type = hero_type();
+    if (type == int32_t(s_.hero_setup().hero_class)) return models_.get(s_.hero_setup().model, now);
+    const std::string& model = s_.types().get(type).model;
+    models_.preload(model, now);  // at once: she must not be missing in the picture of the change
+    return models_.get(model, now);
+}
+
 void ActorScene::update_hero_outfit() {
     if (!s_.has_character()) return;
     const OutfitSlots slots = worn_slots(s_.character().inventory());
-    if (hero_dressed_ && slots == hero_slots_) return;
+    const int32_t type = hero_type();
+    if (hero_dressed_ == type && slots == hero_slots_) return;
     hero_slots_ = slots;
-    hero_dressed_ = true;
-    hero_pieces_ = hero_outfit(s_.data().items, s_.hero_setup().hero_class, slots);
+    hero_dressed_ = type;
+    hero_pieces_ = hero_outfit(s_.data().items, uint32_t(type), slots);
 }
 
 std::vector<OutfitPiece> ActorScene::pieces_of(const game::Creature& c) const {
@@ -305,6 +319,7 @@ std::vector<OutfitPiece> ActorScene::pieces_of(const game::Creature& c) const {
 int ActorScene::preload_around(int cx, int cy, int radius, double now) {
     std::set<std::string> names;
     names.insert(s_.hero_setup().model);
+    if (s_.hero_setup().hero_class == rules::kVampiressDay) names.insert(s_.types().get(rules::kVampiressNight).model);
     update_hero_outfit();
     for (const OutfitPiece& p : hero_pieces_) names.insert(p.model);
     for (const game::Creature& c : s_.population().creatures())
@@ -337,7 +352,7 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
         // Im Sattel ist der Körper das Pferd, der Held sitzt als Reiter darauf (scene/riding.h).
         const game::Creature* mount = s_.has_horses() ? s_.horses().mounted() : nullptr;
         Placement p;
-        p.am = models_.get(mount ? s_.types().get(mount->type).model : s_.hero_setup().model, now);
+        p.am = mount ? models_.get(s_.types().get(mount->type).model, now) : hero_model(now);
         if (p.am && p.am->model) {
             foot_point(h.x, h.y, p.fx, p.fy);
             p.height = s_.game().hero_height();
@@ -351,7 +366,7 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             // Die Dauer beim Loslaufen hängt am Tempo des Helden (game::Hero::fade_len).
             animate(models_, *p.am, pose, true, h.anim != game::Gait::Stand, h.fade_left > 0 ? h.fade_len : kFadeMove,
                     blend_motions ? &hero_fade_ : nullptr, s_.time(), p);
-            const game::ActorType& ht = s_.types().get(mount ? mount->type : int32_t(s_.hero_setup().hero_class));
+            const game::ActorType& ht = s_.types().get(mount ? mount->type : hero_type());
             p.texture = tex_of(ht);
             p.shadow = creature_shadow(ht, h.floor);
             p.shadow_size = float(ht.hit_size);
@@ -362,8 +377,7 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.fades = true;
             if (s_.has_combat()) p.ring = s_.combat().health_ring(0);
             // Der Held: anderthalbfach (zu Pferd am Ort des Pferds).
-            p.ring_half =
-                float(int(ring_half_side(s_.types().get(int32_t(s_.hero_setup().hero_class)).hit_size, 0) * 1.5f));
+            p.ring_half = float(int(ring_half_side(s_.types().get(hero_type()).hit_size, 0) * 1.5f));
             update_hero_outfit();
             if (mount)
                 p.rider = build_rider(now);

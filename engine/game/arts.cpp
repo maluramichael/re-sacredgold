@@ -827,7 +827,7 @@ void HeroArts::begin() {
         a.n_points = 1;
         return;
     }
-    const int32_t type = int32_t(s_.hero_setup().hero_class);
+    const int32_t type = c_.hero_type();
     const MotionTiming m = a.slot ? c_.timing(type, FightMotion::Slot, a.weapon_class, a.slot)
                                   : c_.timing(type, FightMotion::Attack, a.weapon_class, 0);
     // Zauber im Tempo des Wirkens 120 (+0x3E), Künste im Angriffstempo oder bei 100, alles mal GameSpeed.
@@ -908,7 +908,8 @@ bool HeroArts::strike(uint32_t id, float factor) {
     const HeroInventory& inv = hero().inventory();
     const InventoryItem* right = inv.item(inv.equipped(rules::kRightHand));
     const InventoryItem* left = inv.item(inv.equipped(rules::kLeftHand));
-    const bool halved = c_.hero_.weapon_class == 8 || (right && left && left->category != rules::cat::Shield);
+    const InventoryItem* held = right ? right : left;  // the equipped weapon, also behind the claws of the night form
+    const bool halved = (held && held->weapon_kind == 8) || (right && left && left->category != rules::cat::Shield);
     rules::StrikeContext ctx;
     ctx.difficulty = c_.difficulty();
     ctx.attacker_player = true;
@@ -1125,8 +1126,7 @@ void HeroArts::begin_shot(Creature& target) {
     g.face(target.x - g.hero().x, target.y - g.hero().y);
     action_.weapon_class = c_.hero_.weapon_class;
     action_.slot = bolts == 17 ? 164 : 145;
-    const MotionTiming m =
-        c_.timing(int32_t(s_.hero_setup().hero_class), FightMotion::Slot, action_.weapon_class, action_.slot);
+    const MotionTiming m = c_.timing(c_.hero_type(), FightMotion::Slot, action_.weapon_class, action_.slot);
     action_.rate = rules::attack_clip_rate(c_.balance(), bolts == 17 ? 100 : hero().block().attack_speed,
                                            bolts == 17 ? 1.0f : 1.5f, m.speed > 0 ? m.speed : 1.0f);
     if (action_.rate <= 0.01) action_.rate = 1.0;
@@ -1615,7 +1615,8 @@ void HeroArts::tick(double dt, bool world_tick) {
         v.art = b.art;
         visuals_.push_back(v);
     }
-    for (ArtVisual& v : visuals_) v.height = s_.terrain().stand_height(v.x, v.y, v.floor);
+    add_change_comets();
+    for (ArtVisual& v : visuals_) v.height = s_.terrain().stand_height(v.x, v.y, v.floor) + v.lift;
 }
 
 }  // namespace sacred::game

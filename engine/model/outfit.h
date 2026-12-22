@@ -48,7 +48,8 @@ struct OutfitPiece {
     std::string model;     // Items.pak +0x37
     uint32_t texture = 0;  // Items.pak +0x08, 0: die Texturen des Modells
     Mounting mount;
-    ItemEffect effect;  // Zusatzschichten unter der Textur (Flag 0x100000)
+    ItemEffect effect;     // Zusatzschichten unter der Textur (Flag 0x100000)
+    bool shimmer = false;  // worn by the night form: only a pulsing light over her body (0x44B859)
 };
 
 // Standardteil der Klasse für den Platz, 0 wenn die Klasse dort keines hat.
@@ -60,6 +61,8 @@ Mounting mounting_for(int slot, uint32_t type, int category);
 // Teile eines Helden mit dieser Ausrüstung: leere Plätze bekommen das Standardteil der Klasse (außer es steckt
 // schon in einem anderen Platz, wie beim Gürtel des Gladiators in der Heldenwahl). Reihenfolge nach Platz. Typen
 // ohne Modellnamen fallen weg.
+// Class 7, the night form of the Vampiress: worn pieces shimmer, what hangs in her hands or on her back is not shown
+// (seen in gameplay footage, the place in the exe is not known).
 std::vector<OutfitPiece> hero_outfit(const ItemTable& items, uint32_t hero_class, OutfitSlots slots);
 
 // Hände einer Kreatur aus ihrer Ausrüstung (CreateNPC 02, EquipNPC; 0x54B130, 0x54ACC0 nach OpenSacred

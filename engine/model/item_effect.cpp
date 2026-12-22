@@ -59,6 +59,27 @@ void compose_effect_layer(const Image& effect, const Image* glow, const EffectSh
     }
 }
 
+// (1.75 - 0.25 sin(0.004 ms)) * 127.9 (0x40C4B9 to 0x40C4D7).
+uint32_t shimmer_color(double seconds) {
+    const uint32_t g = uint32_t((1.75 - 0.25 * std::sin(seconds * 4.0)) * 127.9);
+    return 0xff000000u | g << 16 | g << 8 | g;
+}
+
+void compose_shimmer(const Image& piece, const Image& shade, Image& out) {
+    out = Image(piece.width, piece.height);
+    for (int y = 0; y < out.height; ++y) {
+        const float v = (float(y) + 0.5f) / float(out.height);
+        for (int x = 0; x < out.width; ++x) {
+            const size_t at = size_t(y) * size_t(out.width) + size_t(x);
+            const uint32_t a = piece.pixels[at], b = sample_wrapped(shade, (float(x) + 0.5f) / float(out.width), v);
+            uint32_t c = 0xff000000u;
+            for (int sh = 0; sh < 24; sh += 8)
+                c |= (std::min)(255u, ((a >> sh) & 255) * ((b >> sh) & 255) * 2 / 255) << sh;
+            out.pixels[at] = c;
+        }
+    }
+}
+
 bool effect_layer(TextureLookup& textures, const ItemEffect& e, uint16_t ms, Image& out) {
     if (!item_effect_drawn(e.kind) || !e.texture) return false;
     const Image* effect = textures.get_by_index(e.texture);

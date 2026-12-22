@@ -35,6 +35,7 @@ std::vector<ScenePiece> load_pieces(ActorModels& models, const std::vector<Outfi
         s.mount = p.mount;
         s.texture = p.texture ? int(p.texture) : -1;
         s.effect = p.effect;
+        s.shimmer = p.shimmer;
         if (s.am && s.am->model) out.push_back(std::move(s));
     }
     return out;
@@ -55,7 +56,9 @@ void draw_pieces(Renderer& r, const SceneModel& host, const std::vector<ScenePie
         p.am->static_posed = false;  // das Modell wird geteilt (z. B. dieselbe Waffe am Boden)
         m.texture_fallback = -1;
         m.texture_override = p.texture;
-        if (item_effect_drawn(p.effect.kind)) {
+        if (p.shimmer) {
+            m.set_shimmer(shimmer_color(seconds));
+        } else if (item_effect_drawn(p.effect.kind)) {
             const uint32_t key = p.effect.texture * 16 + uint32_t(p.effect.kind);
             auto it = layers.find(key);
             if (it == layers.end() && effect_layer(lookup, p.effect, ms, layer))
@@ -66,6 +69,7 @@ void draw_pieces(Renderer& r, const SceneModel& host, const std::vector<ScenePie
         if (shadows) m.draw_shadow(r, v, foot_wx, foot_wy, height_units, dir_a, dir_b);
         m.draw(r, v, foot_wx, foot_wy, height_units, dir_a, dir_b, lookup, pages);
         m.effect_layer = 0;  // das Modell wird geteilt
+        m.set_shimmer(0);
     }
 }
 
