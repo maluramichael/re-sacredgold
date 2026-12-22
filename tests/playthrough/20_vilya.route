@@ -8,12 +8,10 @@ buy 60 2081 3506
 march res:18221 4
 shot 35-vilya
 talk res:18221
-close                  # Umkleidung54: Quest 53 abgegeben, Quest 54
+close                  # Umkleidung54: Quest 53 abgegeben, Quest 54; it calls ZurWaldfeste54 itself, so she comes along
 expect quest 53 done
 expect quest 54 open
 wait 3
-talk res:18221
-close                  # ZurWaldfeste54: sie kommt mit
 march res:17668 6      # der Hauptmann am Westtor
 hunt 1714 3409 10      # sein Tod öffnet das Tor
 shot 36-westtor

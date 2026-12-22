@@ -38,13 +38,13 @@ struct Underworld {
         }
     }
     void call(const char* function) { check(s->interpreter().run_function(function), std::string(function)); }
-    void record(const std::string& line) {
+    void record(const std::string& line) const {
         std::vector<uint8_t> code;
         std::string error;
         check(script::assemble_record(line, code, &error), line + " " + error);
         s->interpreter().run_stream({code.data(), code.size()}, {});
     }
-    void wait(double seconds) {
+    void wait(double seconds) const {
         for (int i = 0; i < int(seconds * 60); ++i) s->update(1.0 / 60.0);
     }
     bool has(int quest, uint32_t flag) const { return (s->interpreter().quest_flags(quest) & flag) != 0; }
