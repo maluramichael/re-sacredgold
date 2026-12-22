@@ -214,6 +214,12 @@ std::shared_ptr<const GrnFile> ActorModels::gait_motion(ActorModel& am, game::Ga
     return am.stand;
 }
 
+std::shared_ptr<const GrnFile> ActorModels::flight_motion(ActorModel& am, game::Gait gait, int weapon_class) {
+    const int slot = (gait == game::Gait::Stand ? 145 : 148) + (weapon_class == 2 ? 1 : 0);
+    if (std::shared_ptr<const GrnFile> m = slot_motion(am, slot)) return m;
+    return gait_motion(am, gait, weapon_class);
+}
+
 std::shared_ptr<const GrnFile> ActorModels::fight_motion(ActorModel& am, game::FightMotion kind, int weapon_class,
                                                          int variant) {
     if (am.entry < 0) return nullptr;

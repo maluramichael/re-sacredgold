@@ -99,6 +99,9 @@ public:
     }
     // Im Sattel: das Pferd betritt weder Teleporte noch Treppen noch Eingänge (Terrain::mount_blocked).
     void set_mounted(bool on) { mounted_ = on; }
+    // Art 1094 of the Daemon: she crosses water and chasms (Terrain::passable) until HeroArts ends the flight.
+    void set_flying(bool on) { flying_ = on; }
+    bool flying() const { return flying_; }
     const Hero& hero() const { return hero_; }
 
     // Held an die Mitte der Zelle setzen (Ebene aus der Startposition), Gebäudezustand wie beim Betreten.
@@ -120,6 +123,8 @@ public:
     }
     // Blickrichtung im Raster setzen (Kampf: der Held wendet sich seinem Ziel zu, docs/module-combat.md).
     void face(double dx, double dy);
+    // The walkable cells of the nearest ring around the hero that has any, at most rings away (0x5880CB); empty: none.
+    std::vector<CellPos> nearest_ground(int rings);
     void update(double dt);
 
     const Path& last_path() const { return last_path_; }
@@ -157,6 +162,7 @@ private:
     bool find_way(double ux, double uy, int floor, bool straight);
     void start(Gait gait);
     void arrive();
+    bool may_enter(int cx, int cy) const;
     void advance(double dt);
     void animate(double dt);
 
@@ -164,6 +170,7 @@ private:
     HeroConfig cfg_;
     Hero hero_;
     bool mounted_ = false;
+    bool flying_ = false;
     Path last_path_;
     std::map<uint32_t, uint16_t> states_;
     std::vector<CellPos> entered_cells_;

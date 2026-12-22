@@ -63,6 +63,39 @@ Aufbau (#3708): jede Klasse hat ihre Datei `engine/game/arts_<klasse>.cpp` (glad
 | Zwerg | 1078 bis 1080, 1082 (Wutanfall: Schaden mal 1 + p / 100 (1 - H / M), das Angriffstempo fehlt), 1083, 1084 (nur mit Zweihandwaffe), 1085 bis 1087 (nur mit Kanone im Platz 14, -cheat-arts legt eine an), 1089 (ohne Gefolge), 55 (Beute der Kills fehlt), 56, 57 | 58, 59; 1083: Flug als Rückstoß, ohne Umwerfen anderer; 1085: Brenndauer 2 + L vermutet; Mörser, Kanone ohne Flugbahn | Schusswaffen (Pistole, Muskete) bei 1078 bis 1080 |
 | Dämonin | 1092, 1091 (nur in der Gestalt 1094), 1094, 1097 bis 1100 (Widerstände und Wirkungen ohne Umwandlung des Schadens, Wirkung 53), 1101 bis 1103 (nur in der passenden Form), 60, 62, 64, 65, 66, 67 (Höllenfurcht: fünf Stellen 160 um ihn bei `0,733 + k 2π/5`, je 25 s, wer im Umkreis 150 steht und die Wirkung nicht trägt, hat 1 s lang A und D mal `100 / (110 + 10 L)`; Ton 2122) | 63; 1102 ohne Feuerlinien am Ende, 1103 mit n = 1 + L / 5, 1101 und 1102 mit Brenndauer 2 + L, 66 ohne Verlangsamung, 62 mit Wert aus Toden und Zeit; 67: die Stellen stehen fest, wo er beim Wirken stand (die Quelle nennt sie "about him", ob sie folgen, ist nicht gelesen), A und D werden im Kampfblock der Kreatur verändert und danach zurückgesetzt (`HeroArts::weaken`), der Faktor nach der Weise der Wirkungen des Helden (Faktor + Wert) / Faktor | Beute der Tode |
 
+### Flight of the Daemon (1094)
+
+As of 2026-12-22, card SAC-5728. Read in the GOG exe 2.28; the running original was not started. Code: `engine/game/arts_flight.cpp`, `Terrain::passable`, tests `daemon_flight_pirate_treasure`, `daemon_flight_end` and `daemon_flight_houses_steering_save`.
+
+The form that flies is 1094, not one of 1097 to 1100. She passes a cell because she carries the effect with the key `0x446` (1094).
+
+**Which cells** (`0x4EBCA0`, used by the path search `0x4FABE0`, the single step `0x4F7E10`, the held button `0x4FB7E0` and the order `0x4F7710`):
+
+- Nibble 1 of `+0x1F` (rock, wall): never, also not in flight.
+- Nibble 2 (water, chasms): in flight, if at least one of the four drawn corner heights `+0x10` to `+0x13` is below 2 (`0x4EBD93` to `0x4EBDAB`). Flag 8 does not matter there.
+- Every other nibble: as on foot, so flag 8 closes the cell.
+- A closed trigger cell stops her.
+
+The cell under the cursor (`0x616AD0`) still has to be walkable (`0x616EEE`). Over open water she is steered with the held button, or sent to a place on land by a click.
+
+**Start.** On a building cell (`0x635240`, bit 0 of `+0x1E`) the art is refused (`0x51DE62`). Duration, defence and speed are in the table above.
+
+**While she flies.** 1097 to 1100 are refused over a cell she could not stand on (`0x51DAD1` to `0x51DAFF`). Walking onto a building cell ends the flight (`0x594C42`), so does the strike of 1091 (`0x519D52`). Whatever takes the effect away only sets its time to 0 (`0x5888F0`), the end below follows in every case.
+
+**The end** (`0x5880CB` to `0x5884F3`):
+
+1. If the cell can be walked on, she stands there.
+2. Otherwise rings of radius 1 to 5 are searched; from the first ring with walkable cells a random one is taken, she is moved to its middle and stops.
+3. Without land in reach the flight goes on for 1 s at a time. Once, effect `0x37` is added with the value `⌊H / 10⌋ + 1` (H is her health at that moment, `0x588280`). It takes that much health every 0.5 s (`0x563412` to `0x5634A2`, limit `0x890670`) until she lands or dies, so she has about five seconds.
+
+The last 5.5 s are counted down above her head (`0x5635BF` to `0x563700`), yellow over land, turning red over water.
+
+**Motions** (`0x5469F2` to `0x546A77`): hovering 145, moving 148, attack 147; with weapon class 2 146 and 149. The attack motion 147 is not built, she uses her usual strike.
+
+**Own choices:** effects are not saved, so a Daemon saved over water comes back on the nearest shore. `assumption:` the damage of `0x37` is taken as plain health loss; resistances in the message it sends (`0x5634A4`) were not followed.
+
+**The way to the treasure of quest 9513.** Pirate Island and Treasure Island are separated by water, on foot there is no way. In flight it is about 140 cells from Pirate Island (81 from the volcano island), roughly 20 of the 30 s that level 1 gives. The cave entrance is the area `tp_SCHATZSUCHE_rein` (2919,4752); it leads to 5234,6297, `tp_SCHATZSUCHE2_rein` (5061,6319) to 5302,6056, and from there it is a walk to the chest (5141,6047). Whether another art or a horse reaches the island in the original was not checked.
+
 ### Gerufene Kreaturen
 
 `engine/game/arts_summons.cpp` (Tests `combat_arts_wood_elf`, `combat_arts_vampiress`): Spinnenpfeil 1006, Einhorn 3, Wolf 1026 und 1027, Fledermäuse 1035 bis 1037 und Erweckung 1034 rufen eine echte Kreatur der Welt (`Population`), die für den Helden kämpft. Aus OpenSacred `arts.md` (dort an der Exe gelesen, hier nicht selbst nachgeprüft, kein Code): Wolf und Einhorn immer nur eines, ein neues lässt das alte sterben (Leben 0), das Einhorn entsteht 1,5 s nach der Tat am Punkt der Order; Spinnen tragen die Wirkung 29 (15 s, dann Leben 0). Eigene Festlegung (vermutet): die Kreatur ist weder feindlich noch angreifbar (kein Bit 0 im Flagwort; das Original bestimmt Feindschaft über Seiten, Seite 3), Gefolge wird per `hire` angeworben und folgt dem Helden wie die Begleiter. Wen sie angreift: Spinnen das Ziel des Pfeils, danach den nächsten Feind bei sich (bis 600), Gefolge einen Feind, der den Helden angreift (bis 800 um ihn), sonst das Ziel des Helden; das ist die vereinfachte Fassung dessen, was die Quelle für Gefolge beschreibt ("by the alert of a creature coming at her, by the tail of a strike at her, and by her own fight"). Der Kampf läuft über `Combat::script_attack` und die Schläge der Kreaturen gegeneinander; die Erfahrung der Tötungen geht nicht an den Helden. Tracking der Gerufenen steht nicht im Spielstand (die Kreaturen schon, ohne Zeit).

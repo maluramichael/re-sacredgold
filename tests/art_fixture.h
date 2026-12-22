@@ -47,11 +47,13 @@ struct ArtFixture {
     std::unique_ptr<interact::Interaction> in;
     std::unique_ptr<ModelPak> pak;
     std::unique_ptr<scene::ActorModels> models;
-    ArtFixture(const std::string& dir, int hero_class, bool sync_sectors = false) : vfs(dir, "") {
+    ArtFixture(const std::string& dir, int hero_class, bool sync_sectors = false, bool underworld = false)
+        : vfs(dir, "") {
         game::SessionConfig cfg;
         cfg.hero.hero_class = hero_class;
         cfg.seed = 7;
         cfg.sync_sectors = sync_sectors;
+        cfg.hero.underworld = underworld;
         s = std::make_unique<game::GameSession>(vfs, cfg);
         in = std::make_unique<interact::Interaction>(*s);
         s->load_all();

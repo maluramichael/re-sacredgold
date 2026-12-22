@@ -1671,6 +1671,16 @@ void Combat::hero_burns(int damage) {
     number_on_hero(damage);
 }
 
+void Combat::hero_drained(int damage) {
+    if (protected_ && damage >= hero_health()) {
+        ++saves_;
+        set_hero_health(hero_max_health());
+        return;
+    }
+    hero_burns(damage);
+    if (hero_health() <= 0) hero_dies();
+}
+
 void Combat::hero_takes_damage(uint32_t attacker, int attacker_level, int damage, uint32_t profile) {
     const Hero& h = s_.game().hero();
     int knocked = damage;

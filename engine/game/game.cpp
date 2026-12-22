@@ -111,6 +111,7 @@ bool Game::find_way(double ux, double uy, int floor, bool straight) {
     PathOptions opt;
     opt.exe_search = cfg_.exe_path_search;
     opt.try_straight = straight;
+    opt.flying = flying_;
     Path p = find_path(terrain_, start_cell, goal, opt);
     last_path_ = p;
     if (!p.found) return false;
@@ -131,6 +132,22 @@ bool Game::find_way(double ux, double uy, int floor, bool straight) {
     hero_.walk_y = hero_.search_y = hero_.y;
     hero_.search_age = 0;
     return true;
+}
+
+std::vector<CellPos> Game::nearest_ground(int rings) {
+    const CellPos at = hero_.cell();
+    std::vector<CellPos> ground;
+    for (int r = 1; r <= rings && ground.empty(); ++r)
+        for (int dy = -r; dy <= r; ++dy)
+            for (int dx = -r; dx <= r; ++dx)
+                if ((std::max)(std::abs(dx), std::abs(dy)) == r && terrain_.walkable(at.x + dx, at.y + dy, at.floor))
+                    ground.push_back(CellPos{at.x + dx, at.y + dy, at.floor});
+    return ground;
+}
+
+bool Game::may_enter(int cx, int cy) const {
+    return terrain_.passable(cx, cy, hero_.floor, flying_) &&
+           !(mounted_ && terrain_.mount_blocked(cx, cy, hero_.floor));
 }
 
 void Game::start(Gait gait) {
@@ -164,7 +181,7 @@ void Game::steer(double ux, double uy, Gait gait) {
         const double x = hero_.x + lx * at, y = hero_.y + ly * at;
         const int nx = unit_to_cell(x), ny = unit_to_cell(y);
         if (nx != cx || ny != cy) {
-            if (!terrain_.walkable(nx, ny, floor) || (mounted_ && terrain_.mount_blocked(nx, ny, floor))) {
+            if (!may_enter(nx, ny)) {
                 // Um die Zelle herum: eine der beiden Zellen neben dem Schritt, deren Richtung am ehesten zum Ziel
                 // führt (0x4FB7E0; die drei Schwellen der Exe sind hier zum besten Wert über -0,6 vereinfacht).
                 const int sx = nx - cx, sy = ny - cy;
@@ -174,7 +191,7 @@ void Game::steer(double ux, double uy, Gait gait) {
                     corner ? CellPos{cx, ny, floor} : CellPos{cx - (sx ? 0 : 1), cy - (sy ? 0 : 1), floor}};
                 double best = -0.6;
                 for (const CellPos& c : side) {
-                    if (!terrain_.walkable(c.x, c.y, floor)) continue;
+                    if (!terrain_.passable(c.x, c.y, floor, flying_)) continue;
                     const double ox = c.x - cx, oy = c.y - cy;
                     const double cosine = (ox * lx + oy * ly) / std::sqrt(ox * ox + oy * oy);
                     if (cosine <= best) continue;
@@ -232,9 +249,7 @@ void Game::advance(double dt) {
         // Eine Zelle, die den Schritt abweist, lässt den Helden an seinem Platz (0x593CE0); der Gang läuft weiter.
         const CellPos prev = hero_.cell();
         const int nx = unit_to_cell(hero_.walk_x), ny = unit_to_cell(hero_.walk_y);
-        if ((nx != prev.x || ny != prev.y) &&
-            (!terrain_.walkable(nx, ny, hero_.floor) || (mounted_ && terrain_.mount_blocked(nx, ny, hero_.floor))))
-            continue;
+        if ((nx != prev.x || ny != prev.y) && !may_enter(nx, ny)) continue;
         const double mx = hero_.walk_x - hero_.x, my = hero_.walk_y - hero_.y;
         hero_.distance += std::sqrt(mx * mx + my * my);
         hero_.x = hero_.walk_x;

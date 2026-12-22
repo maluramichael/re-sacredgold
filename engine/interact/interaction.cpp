@@ -733,12 +733,10 @@ bool Interaction::open_container(game::WorldObject& o) {
         triggers_.ensure(o.trigger);
         triggers_.set_open(o.trigger, true);
     }
-    // Take:-Funktion: ein Name mit Fill, fill, FILL, Chest, chest oder CHEST (0x4A71F0).
+    // The Take: function runs whatever its name is (0x536B10). The words Fill and Chest that 0x4A71F0 looks for only
+    // decide whether the entry stays in the object's list.
     const std::string& fn = o.contents;
-    const bool take = fn.find("Fill") != std::string::npos || fn.find("fill") != std::string::npos ||
-                      fn.find("FILL") != std::string::npos || fn.find("Chest") != std::string::npos ||
-                      fn.find("chest") != std::string::npos || fn.find("CHEST") != std::string::npos;
-    if (!take) return true;
+    if (fn.empty()) return true;
     const int f = s_.tree().vectoren().find_function(fn);
     if (f <= 0) return true;
     orders_.clear();

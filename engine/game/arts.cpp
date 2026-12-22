@@ -1099,6 +1099,7 @@ void HeroArts::apply_boost() {
         for (int k = 0; k < 4; ++k) b.resist[k] += e.resist[k];
         b.night = b.night || e.key == kNightForm;
     }
+    s_.game().set_flying(effect_of_flight() != nullptr);  // also while an overdue flight looks for land
     hero().set_boost(b);
 }
 
@@ -1446,6 +1447,7 @@ void HeroArts::tick(double dt, bool world_tick) {
     if (world_tick) regenerate(0.1f);  // 0x562730 auf dem Takt der Welt
     const size_t before = effects_.size();
     const bool night = effect_of_night() != nullptr;
+    tick_flight();
     bool starts = false;
     for (const Effect& e : effects_) starts = starts || (e.from <= now_ && e.from > now_ - dt);
     effects_.erase(std::remove_if(effects_.begin(), effects_.end(), [&](const Effect& e) { return now_ >= e.until; }),

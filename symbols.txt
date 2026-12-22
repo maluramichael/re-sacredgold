@@ -229,3 +229,5 @@ Spell_Range 0x4D26B0 f
 World_SpellPasses 0x636A60 f
 World_CreatureCanStand 0x636DB0 f
 Item_JasonNoRequirements 0x5D48E3 l
+Creature_MayEnterCell 0x4EBCA0 f
+World_IsBuildingCell 0x635240 f

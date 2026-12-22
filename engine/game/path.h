@@ -35,6 +35,7 @@ struct PathOptions {
     bool exe_search = false;  // Suche der Exe (0x4F8AF0) statt A*; Vorgabe aus, der Original-Modus setzt sie
     int list_limit = 1024;    // exe_search: Einträge je Liste, ein Eintrag darüber lässt die Suche scheitern
     int radius = 0;           // exe_search: breite Läufer 1 oder 2 (path_radius)
+    bool flying = false;      // the walker flies (Terrain::passable)
 };
 
 struct Path {
@@ -55,6 +56,7 @@ int path_radius(int type);
 Path find_path(Terrain& t, const CellPos& start, const CellPos& goal, const PathOptions& opt = {});
 
 // Gerade Linie wie oben; true, wenn frei. cells bekommt die Zellen ab dem Nachbarn des Starts.
-bool straight_line(Terrain& t, const CellPos& start, const CellPos& goal, std::vector<CellPos>* cells);
+bool straight_line(Terrain& t, const CellPos& start, const CellPos& goal, std::vector<CellPos>* cells,
+                   bool flying = false);
 
 }  // namespace sacred::game

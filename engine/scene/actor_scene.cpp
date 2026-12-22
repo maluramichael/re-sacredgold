@@ -343,7 +343,8 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.height = s_.game().hero_height();
             game::grid_dir_to_model(h.dir_x, h.dir_y, p.a, p.b);
             const int wc = s_.has_combat() && !mount ? s_.combat().hero_pose().weapon_class : 0;
-            p.motion = models_.gait_motion(*p.am, h.anim, wc);
+            p.motion = s_.game().flying() && !mount ? models_.flight_motion(*p.am, h.anim, wc)
+                                                    : models_.gait_motion(*p.am, h.anim, wc);
             p.t = float(h.clip_time);
             const game::FightPose pose =
                 s_.has_combat() && !mount ? s_.combat().hero_pose() : game::FightPose();  // das Pferd kämpft nie

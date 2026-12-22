@@ -20,8 +20,8 @@ bool is_stair(const Cell* c) {
 
 // Schritt von from auf die Nachbarzelle (nx, ny): muss auf der Ebene des Läufers begehbar sein (Test eines
 // Schritts 0x4F7E10), danach Ebenenwechsel wie beim Laufen.
-bool step_to(Terrain& t, const CellPos& from, int nx, int ny, CellPos& out) {
-    if (!t.walkable(nx, ny, from.floor)) return false;
+bool step_to(Terrain& t, const CellPos& from, int nx, int ny, bool flying, CellPos& out) {
+    if (!t.passable(nx, ny, from.floor, flying)) return false;
     bool stairs = is_stair(t.level_cell(from.x, from.y, from.floor));
     const LevelChange lc = t.enter_cell(nx, ny, from.floor, stairs);
     out.x = nx + lc.dx;
@@ -74,7 +74,7 @@ int path_radius(int type) {
     }
 }
 
-bool straight_line(Terrain& t, const CellPos& start, const CellPos& goal, std::vector<CellPos>* cells) {
+bool straight_line(Terrain& t, const CellPos& start, const CellPos& goal, std::vector<CellPos>* cells, bool flying) {
     if (cells) cells->clear();
     CellPos cur = start;
     const int dx = goal.x - start.x, dy = goal.y - start.y;
@@ -95,10 +95,11 @@ bool straight_line(Terrain& t, const CellPos& start, const CellPos& goal, std::v
             if (carry) nx += sx;
         }
         // Schrägschritt: auch die beiden Zellen an der Ecke (docs/re/movement.md "The way", #981).
-        if (nx != cur.x && ny != cur.y && (!t.walkable(nx, cur.y, cur.floor) || !t.walkable(cur.x, ny, cur.floor)))
+        if (nx != cur.x && ny != cur.y &&
+            (!t.passable(nx, cur.y, cur.floor, flying) || !t.passable(cur.x, ny, cur.floor, flying)))
             return false;
         CellPos next;
-        if (!step_to(t, cur, nx, ny, next)) return false;
+        if (!step_to(t, cur, nx, ny, flying, next)) return false;
         if (next.x != nx || next.y != ny) return false;  // Treppe mit Versatz: keine gerade Linie
         cur = next;
         if (cells) cells->push_back(cur);
@@ -125,7 +126,7 @@ Path find_path(Terrain& t, const CellPos& start, const CellPos& goal_in, const P
         for (int k = 27; k >= 2 && !found; --k) {
             leg.x = start.x + along(gdx, k);
             leg.y = start.y + along(gdy, k);
-            if (t.walkable(leg.x, leg.y, goal.floor < 0 ? 0 : goal.floor)) found = true;
+            if (t.passable(leg.x, leg.y, goal.floor < 0 ? 0 : goal.floor, opt.flying)) found = true;
         }
         if (!found) {
             leg.x = start.x + along(gdx, 2);
@@ -143,7 +144,7 @@ Path find_path(Terrain& t, const CellPos& start, const CellPos& goal_in, const P
         exe_find_way(t, start, goal, goal_in, opt, p);
         return p;
     }
-    if (opt.try_straight && straight_line(t, start, goal, &p.cells)) {
+    if (opt.try_straight && straight_line(t, start, goal, &p.cells, opt.flying)) {
         p.found = true;
         p.straight = true;
         return p;
@@ -195,9 +196,10 @@ Path find_path(Terrain& t, const CellPos& start, const CellPos& goal_in, const P
         }
         for (int k = 0; k < 8; ++k) {
             const int nx = c.x + kDx[k], ny = c.y + kDy[k];
-            if (k >= 4 && (!t.walkable(nx, c.y, c.floor) || !t.walkable(c.x, ny, c.floor))) continue;
+            if (k >= 4 && (!t.passable(nx, c.y, c.floor, opt.flying) || !t.passable(c.x, ny, c.floor, opt.flying)))
+                continue;
             CellPos n;
-            if (!step_to(t, c, nx, ny, n)) continue;
+            if (!step_to(t, c, nx, ny, opt.flying, n)) continue;
             const int ni = index(n);
             if (ni < 0 || closed[size_t(ni)]) continue;
             const int ng = g[size_t(cur)] + (k >= 4 ? 14 : 10);

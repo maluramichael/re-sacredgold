@@ -105,6 +105,7 @@ struct DamageNumber {
     int floor = 0;
     int value = 0;
     bool by_hero = true;
+    uint32_t color = 0;  // 0xFFRRGGBB instead of the two colours above, 0: none
     double age = 0;
     static constexpr double kFull = 0.7, kLife = 1.8, kRise = 30.0;
 };
@@ -419,6 +420,7 @@ private:
     void hero_takes_damage(uint32_t attacker, int attacker_level, int damage, uint32_t profile);
     // Leben, das ihm ohne Schlag, Widerstand und Niederschlag genommen wird (Sonne auf der Nachtform, 0x560BBE).
     void hero_burns(int damage);
+    void hero_drained(int damage);    // like hero_burns, but it can kill
     void number_on_hero(int damage);  // rote Schadenszahl über ihm
     void strike_creature(Creature& c, CreatureFight& f);
     // Mehrspieler (combat_remote.cpp): Schlag einer Kreatur gegen den Helden eines Spielers.

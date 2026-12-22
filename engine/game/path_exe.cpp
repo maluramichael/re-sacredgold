@@ -27,6 +27,7 @@ int sign_up(int v) {
 
 struct Grid {
     int w, half, floors;
+    bool flying;
     CellPos start;
     std::vector<int> value;
     std::vector<int> change_from;  // Zelle, von der ein Wechsel der Ebene hierher führte, sonst -1
@@ -35,6 +36,7 @@ struct Grid {
         : w(opt.window),
           half(opt.window / 2),
           floors(opt.max_floors),
+          flying(opt.flying),
           start(s),
           value(size_t(opt.window) * size_t(opt.window) * size_t(opt.max_floors), 0),
           change_from(value.size(), -1) {}
@@ -74,7 +76,7 @@ bool square(Terrain& t, Grid& g, int cx, int cy, int radius, int off_x = 0, int 
             if (i < 0 || g.value[size_t(i)] != 0) continue;
             const int tx = cx + dx + off_x, ty = cy + dy + off_y;
             if (is_change(t, tx, ty, floor)) continue;
-            if (t.walkable(tx, ty, floor)) {
+            if (t.passable(tx, ty, floor, g.flying)) {
                 g.value[size_t(i)] = kOpen;
             } else {
                 g.value[size_t(i)] = kClosed;
@@ -137,7 +139,7 @@ bool straight_test(Terrain& t, Grid& g, const CellPos& goal, const PathOptions& 
         prev_x = line.x;
         prev_y = line.y;
         if (!opt.try_straight) break;  // letztes Argument von 0x4FABE0: die Linie scheitert beim ersten Schritt
-        if (!square(t, g, line.x, line.y, opt.radius) || !t.walkable(line.x, line.y, s.floor)) break;
+        if (!square(t, g, line.x, line.y, opt.radius) || !t.passable(line.x, line.y, s.floor, opt.flying)) break;
         ++count;
         ++steps;
         if (cells) cells->push_back(CellPos{line.x, line.y, s.floor});
@@ -165,11 +167,12 @@ bool straight_test(Terrain& t, Grid& g, const CellPos& goal, const PathOptions& 
 }
 
 // Prüfung eines Schritts in der Suche: bei breiten Läufern auch die Ecken im Abstand radius (0x4F977C).
-bool passable(Terrain& t, int x, int y, int floor, int radius) {
-    if (!t.walkable(x, y, floor)) return false;
+bool passable(Terrain& t, int x, int y, int floor, const PathOptions& opt) {
+    const int radius = opt.radius;
+    if (!t.passable(x, y, floor, opt.flying)) return false;
     for (int dx = -radius; dx <= radius; ++dx)
         for (int dy = -radius; dy <= radius; ++dy)
-            if (dx && dy && !t.walkable(x + dx, y + dy, floor)) return false;
+            if (dx && dy && !t.passable(x + dx, y + dy, floor, opt.flying)) return false;
     return true;
 }
 
@@ -194,7 +197,7 @@ Result search(Terrain& t, Grid& g, const CellPos& goal, const PathOptions& opt, 
     // Ziel der Suche (0x4F8560).
     bool near_end = false;
     const int goal_idx = g.index(goal.x, goal.y, goal.floor);
-    if (t.walkable(goal.x, goal.y, goal.floor)) {
+    if (t.passable(goal.x, goal.y, goal.floor, opt.flying)) {
         if (goal_idx >= 0) g.value[size_t(goal_idx)] = kOpen;
     } else {
         static const int kOff[8][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}, {-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
@@ -203,7 +206,7 @@ Result search(Terrain& t, Grid& g, const CellPos& goal, const PathOptions& opt, 
             const int x = goal.x + o[0], y = goal.y + o[1];
             if (x == start.x && y == start.y) return Result::Beside;
             const int i = g.index(x, y, goal.floor);
-            const bool ok = t.walkable(x, y, goal.floor);
+            const bool ok = t.passable(x, y, goal.floor, opt.flying);
             if (i >= 0) g.value[size_t(i)] = ok ? kOpen : kClosed;
             any = any || ok;
         }
@@ -232,7 +235,7 @@ Result search(Terrain& t, Grid& g, const CellPos& goal, const PathOptions& opt, 
                 if (ni < 0) continue;
                 bool changed = false;
                 if (g.value[size_t(ni)] == 0) {
-                    if (!passable(t, n.x, n.y, n.floor, opt.radius)) {
+                    if (!passable(t, n.x, n.y, n.floor, opt)) {
                         g.value[size_t(ni)] = kClosed;
                         continue;
                     }
@@ -362,7 +365,7 @@ void exe_find_way(Terrain& t, const CellPos& start, const CellPos& goal_cell, co
     for (int i = 0; i < line.n; ++i) {
         line.step();
         if ((line.x == goal_in.x && line.y == goal_in.y) || i + 1 == 15) break;  // beide ungeprüft
-        if (!t.walkable(line.x, line.y, start.floor)) break;
+        if (!t.passable(line.x, line.y, start.floor, opt.flying)) break;
         last = CellPos{line.x, line.y, start.floor};
     }
     if (last.x == start.x && last.y == start.y) return;

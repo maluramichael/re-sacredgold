@@ -70,7 +70,13 @@ ArtOrder HeroArts::may_make_daemon(uint16_t id, const Creature* /*t*/) const {
         case 1091:  // nur in der Gestalt 1094 (die rechte Taste macht sonst 1094)
             return effect_left(1094) > 0 ? ArtOrder::Started : ArtOrder::Refused;
         case 1094:
-            return effect_left(1094) > 0 ? ArtOrder::Locked : ArtOrder::Started;
+            if (effect_left(1094) > 0) return ArtOrder::Locked;
+            return on_building_cell() ? ArtOrder::Refused : ArtOrder::Started;  // 0x51DE62
+        case 1097:  // the forms would drop her into the water (0x51DAD1)
+        case 1098:
+        case 1099:
+        case 1100:
+            return over_the_void() ? ArtOrder::Refused : ArtOrder::Started;
         case 1101:  // die zweiten Künste der Formen Gift, Feuer und Energie
             return effect_left(1099) > 0 ? ArtOrder::Started : ArtOrder::Refused;
         case 1102:
@@ -114,9 +120,7 @@ bool HeroArts::run_daemon(double u, bool end) {
                 a.acted = true;
                 s_.game().move_hero(a.to_x, a.to_y);
                 // Die Gestalt endet mit dem Schlag (0x519D41).
-                effects_.erase(
-                    std::remove_if(effects_.begin(), effects_.end(), [](const Effect& e) { return e.key == 1094; }),
-                    effects_.end());
+                end_flight();
                 apply_boost();
                 start_regen();
                 const float factor = rules::weapon_art_damage_factor(*w, L);
@@ -148,6 +152,7 @@ bool HeroArts::run_daemon(double u, bool end) {
                 e.defense = float(w->b_base + w->b_step * L);
                 e.speed = float((w->c_base + w->c_step * L) / 100.0 - 1.0);
                 add_effect(e);
+                start_flight();
                 start_regen();
                 burst(h.x, h.y, h.floor, 0xff802060u, 70, 1.0);
             }

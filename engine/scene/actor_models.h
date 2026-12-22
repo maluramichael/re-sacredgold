@@ -65,6 +65,9 @@ public:
     // (OpenSacred docs/re/motions.md "Where the model lacks the slot"; der Held des Orakels hält mit seiner Klinge
     // die Plätze 2, 28 und 41). nullptr ohne Modell.
     std::shared_ptr<const GrnFile> gait_motion(ActorModel& am, game::Gait gait, int weapon_class);
+    // The Daemon in flight (0x546A2B, 0x546A44): hovering 145, moving 148, one slot later with weapon class 2. Falls
+    // back to gait_motion.
+    std::shared_ptr<const GrnFile> flight_motion(ActorModel& am, game::Gait gait, int weapon_class);
     // Bewegung eines Platzes (PlayAnim der Skripte), nullptr wenn das Modell ihn nicht hat.
     std::shared_ptr<const GrnFile> slot_motion(ActorModel& am, int slot);
     // Ihre Dauer in Sekunden nach Modellnamen (lädt nur die Bewegung), 0 ohne.

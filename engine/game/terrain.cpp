@@ -1,8 +1,13 @@
 #include "game/terrain.h"
 
+#include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace sacred::game {
+namespace {
+constexpr int kFlightCeiling = 2;  // a corner height below it leaves room to fly over the cell (0x4EBD93)
+}  // namespace
 
 const Cell* Terrain::ground(int cx, int cy) {
     if (cx < 0 || cy < 0 || cx >= kWorldCells || cy >= kWorldCells) return nullptr;
@@ -93,6 +98,15 @@ bool Terrain::walkable(int cx, int cy, int floor) {
         if (s >= 0) return s == 1;
     }
     return true;
+}
+
+bool Terrain::passable(int cx, int cy, int floor, bool flying) {
+    if (walkable(cx, cy, floor)) return true;
+    if (!flying) return false;
+    const Cell* c = level_cell(cx, cy, floor);
+    if (!c || (c->ground & 0x0F) != 2) return false;
+    if (*std::min_element(std::begin(c->height), std::end(c->height)) >= kFlightCeiling) return false;
+    return !doors_ || doors_->door_state(cx, cy, floor) != 0;
 }
 
 bool Terrain::spell_passes(int cx, int cy, int floor) {

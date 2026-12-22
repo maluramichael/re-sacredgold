@@ -70,6 +70,9 @@ public:
     // Zelle für die Wegsuche auf Ebene floor (siehe oben).
     const Cell* level_cell(int cx, int cy, int floor);
     bool walkable(int cx, int cy, int floor);
+    // Where a walker may go. A flying one (0x4EBCA0: the Daemon under art 1094) also crosses cells of nibble 2 whose
+    // lowest drawn corner is below 2 (water, chasms), whatever their flag 8; a closed trigger still stops her.
+    bool passable(int cx, int cy, int floor, bool flying);
     // A spell passes (0x636A60): where one can walk, and over cells of nibble 2 (water, low obstacles), not walls (1).
     bool spell_passes(int cx, int cy, int floor);
     // Ein Reiter betritt keine Zelle der Halbbytes 3 (Teleport) und 5 bis 8 (Treppen), 0x4F7E10 (Sprungtabelle an

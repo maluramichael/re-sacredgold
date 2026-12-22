@@ -115,7 +115,7 @@ void CombatView::draw(Ui& ui, const game::GameSession& s, const game::View& v) c
         double a = 1.0;
         if (n.age > game::DamageNumber::kFull)
             a = 1.0 - (n.age - game::DamageNumber::kFull) / (game::DamageNumber::kLife - game::DamageNumber::kFull);
-        st.color = n.by_hero ? 0xffffff00u : 0xffff0000u;
+        st.color = n.color ? n.color : n.by_hero ? 0xffffff00u : 0xffff0000u;
         ui.text(std::to_string(n.value), st, vx, vy, TextAlign::Left, float(std::clamp(a, 0.0, 1.0)));
     }
 }

@@ -1074,6 +1074,8 @@ bool is_core_tag(uint32_t t) {
            t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions;
 }
 
+constexpr int kShoreRings = 64;  // own choice: farther than any stretch of water she can cross
+
 void apply(GameSession& s, Staged& st) {
     s.restore_time(st.time);
     if (st.has_map) s.explored() = std::move(st.map);  // ältere Stände: nur was neu aufgedeckt wird
@@ -1167,6 +1169,13 @@ void apply(GameSession& s, Staged& st) {
     for (int dy = -1; dy <= 1; ++dy)
         for (int dx = -1; dx <= 1; ++dx)
             if (s.store().exists(hx + dx, hy + dy)) s.store().get(hx + dx, hy + dy);
+    // Effects are not saved: a Daemon saved in flight over water (art 1094) comes back on the nearest shore.
+    const CellPos at = s.game().hero().cell();
+    if (s.terrain().walkable(at.x, at.y, at.floor) || !s.terrain().passable(at.x, at.y, at.floor, true)) return;
+    const std::vector<CellPos> shore = s.game().nearest_ground(kShoreRings);
+    if (shore.empty()) return;
+    s.game().stop();
+    s.game().move_hero(cell_center_units(shore.front().x), cell_center_units(shore.front().y));
 }
 
 }  // namespace

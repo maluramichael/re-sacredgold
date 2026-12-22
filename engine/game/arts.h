@@ -11,6 +11,7 @@
 #include <map>
 #include <vector>
 
+#include "game/coords.h"
 #include "gamedata/hero_template.h"
 #include "rules/arts.h"
 
@@ -365,6 +366,18 @@ private:
     void burn_in_the_sun();
     void tick_vampiress(double dt);
     bool run_daemon(double u, bool end);
+    // ---- Flight of the Daemon (arts_flight.cpp): the effect of art 1094 ----
+    static constexpr uint16_t kFlight = 1094;
+    Effect* effect_of_flight();
+    // Over a cell that only the flight carries her across.
+    bool over_the_void() const;
+    bool on_building_cell() const;
+    void start_flight();
+    void end_flight();
+    void tick_flight();
+    bool land();
+    void strain();
+    void count_down(const Effect& e);
     ArtOrder may_make_daemon(uint16_t id, const Creature* t) const;
     bool cast_daemon();
     void tick_daemon(double dt);
@@ -420,6 +433,13 @@ private:
     GameSession& s_;
     Action action_;
     double bloodlust_ = 0;  // Blutrausch der Vampirin (+0x584)
+    struct Flight {
+        CellPos cell;   // the cell she was over at the last tick
+        int count = 0;  // last second shown above her head
+        int drain = 0;  // health per half second once the flight is overdue, 0 before
+        double next_drain = 0;
+    };
+    Flight flight_;
     std::vector<Effect> effects_;
     std::map<uint32_t, Held> held_;
     std::vector<Area> areas_;
