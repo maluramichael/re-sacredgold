@@ -13,22 +13,24 @@ namespace {
 constexpr int kDaemon = 9;
 constexpr int kTreasureQuest = 9513;
 constexpr uint16_t kFlight = 1094;
-const game::CellPos kHarbour{3165, 4505, 0};       // Pirate Island, before the house of the quest giver
-const game::CellPos kIslandCave{2919, 4752, 0};    // Treasure Island, tp_SCHATZSUCHE_rein
-const game::CellPos kFirstCave{5234, 6297, 0};     // where it leads
-const game::CellPos kFirstCaveEnd{5061, 6319, 0};  // tp_SCHATZSUCHE2_rein
-const game::CellPos kSecondCave{5302, 6056, 0};
-const game::CellPos kChest{5141, 6047, 0};
+constexpr game::CellPos kHarbour{3165, 4505, 0};       // Pirate Island, before the house of the quest giver
+constexpr game::CellPos kIslandCave{2919, 4752, 0};    // Treasure Island, tp_SCHATZSUCHE_rein
+constexpr game::CellPos kFirstCave{5234, 6297, 0};     // where it leads
+constexpr game::CellPos kFirstCaveEnd{5061, 6319, 0};  // tp_SCHATZSUCHE2_rein
+constexpr game::CellPos kSecondCave{5302, 6056, 0};
+constexpr game::CellPos kChest{5141, 6047, 0};
 
 struct Box {
     int x0, y0, x1, y1;
+    bool flying;
 };
-const Box kSea{2740, 4430, 3400, 5000};  // Pirate Island, Treasure Island and the water between them
-const Box kCaves{5040, 6000, 5320, 6330};
+constexpr Box kSea{2740, 4430, 3400, 5000, false};  // Pirate Island, Treasure Island and the water between them
+constexpr Box kSeaFlying{2740, 4430, 3400, 5000, true};
+constexpr Box kCaves{5040, 6000, 5320, 6330, false};
+constexpr bool kFlying = true, kSyncSectors = true, kUnderworld = true;
 
 // The way with the least water, empty without one.
-std::vector<game::CellPos> route(game::Terrain& t, const Box& b, const game::CellPos& from, const game::CellPos& to,
-                                 bool flying) {
+std::vector<game::CellPos> route(game::Terrain& t, const Box& b, const game::CellPos& from, const game::CellPos& to) {
     const int w = b.x1 - b.x0;
     const size_t n = size_t(w) * size_t(b.y1 - b.y0);
     const auto at = [&](const game::CellPos& c) { return size_t(c.y - b.y0) * size_t(w) + size_t(c.x - b.x0); };
@@ -39,12 +41,12 @@ std::vector<game::CellPos> route(game::Terrain& t, const Box& b, const game::Cel
     while (!open.empty()) {
         const game::CellPos c = open.front();
         open.pop_front();
-        static const int kStep[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        static constexpr int kStep[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         for (const auto& d : kStep) {
             const game::CellPos next{c.x + d[0], c.y + d[1], 0};
             if (next.x < b.x0 || next.y < b.y0 || next.x >= b.x1 || next.y >= b.y1) continue;
             const int step = t.walkable(next.x, next.y, 0) ? 0 : 1;
-            if (step && !t.passable(next.x, next.y, 0, flying)) continue;
+            if (step && !t.passable(next.x, next.y, 0, b.flying)) continue;
             if (cost[at(c)] + step >= cost[at(next)]) continue;
             cost[at(next)] = cost[at(c)] + step;
             before[at(next)] = c;
@@ -71,11 +73,11 @@ std::string cell_text(const game::CellPos& c) {
 
 struct Flyer {
     ArtFixture f;
-    explicit Flyer(const std::string& dir) : f(dir, kDaemon, true, true) {
+    explicit Flyer(const std::string& dir) : f(dir, kDaemon, kSyncSectors, kUnderworld) {
         f.arts().learn_all();
         close_windows();
     }
-    game::Terrain& terrain() { return f.s->terrain(); }
+    game::Terrain& terrain() const { return f.s->terrain(); }
     void close_windows() {
         for (int i = 0; i < 10 && f.in->window_open(); ++i) {
             f.in->choose(0);
@@ -114,17 +116,17 @@ struct Flyer {
         return false;
     }
     // A cell of open water whose nearest ground is exactly rings away.
-    game::CellPos water(int rings) {
+    game::CellPos water(int rings) const {
         for (int y = 4600; y < 4800; ++y)
             for (int x = 3000; x < 3100; ++x) {
-                if (terrain().walkable(x, y, 0) || !terrain().passable(x, y, 0, true)) continue;
+                if (terrain().walkable(x, y, 0) || !terrain().passable(x, y, 0, kFlying)) continue;
                 f.s->game().place_hero(game::CellPos{x, y, 0});
                 if (f.s->game().nearest_ground(rings - 1).empty() && !f.s->game().nearest_ground(rings).empty())
                     return game::CellPos{x, y, 0};
             }
         return game::CellPos{};
     }
-    void hover_at(const game::CellPos& c) {
+    void hover_at(const game::CellPos& c) const {
         f.s->game().stop();
         f.s->game().move_hero(game::cell_center_units(c.x), game::cell_center_units(c.y));
     }
@@ -139,23 +141,23 @@ SACRED_TEST_DATA(daemon_flight_pirate_treasure) {
     check(it.run_function("trigger9513"), "the quest is taken");
     d.stand(kHarbour);
 
-    check(route(d.terrain(), kSea, kHarbour, kIslandCave, false).empty(), "on foot no way leads to Treasure Island");
+    check(route(d.terrain(), kSea, kHarbour, kIslandCave).empty(), "on foot no way leads to Treasure Island");
     f.s->game().walk_to_cell(kIslandCave);
     f.run(20.0);
     check(d.terrain().walkable(f.hero().cell_x(), f.hero().cell_y(), 0) && f.hero().cell_x() > 3090,
           "without the form she stays on Pirate Island: " + cell_text(f.hero().cell()));
 
     d.stand(kHarbour);
-    const std::vector<game::CellPos> sea = route(d.terrain(), kSea, kHarbour, kIslandCave, true);
+    const std::vector<game::CellPos> sea = route(d.terrain(), kSeaFlying, kHarbour, kIslandCave);
     int water = 0;
     for (const game::CellPos& c : sea) water += d.terrain().walkable(c.x, c.y, 0) ? 0 : 1;
     check(water > 100, "in flight there is one, over " + std::to_string(water) + " cells of water");
     check(d.follow(sea) && gap(f.hero().cell(), kFirstCave) < 12,
           "she flies over and enters the cave: " + cell_text(f.hero().cell()));
     f.clear();
-    check(d.follow(route(d.terrain(), kCaves, f.hero().cell(), kFirstCaveEnd, false)) &&
-              gap(f.hero().cell(), kSecondCave) < 12,
-          "through the first cave: " + cell_text(f.hero().cell()));
+    check(
+        d.follow(route(d.terrain(), kCaves, f.hero().cell(), kFirstCaveEnd)) && gap(f.hero().cell(), kSecondCave) < 12,
+        "through the first cave: " + cell_text(f.hero().cell()));
     f.clear();
 
     uint32_t chest = 0;
@@ -165,7 +167,7 @@ SACRED_TEST_DATA(daemon_flight_pirate_treasure) {
     game::CellPos front = kChest;
     for (const auto& o : {game::CellPos{0, 1}, {1, 0}, {0, -1}, {-1, 0}})
         if (d.terrain().walkable(kChest.x + o.x, kChest.y + o.y, 0)) front = {kChest.x + o.x, kChest.y + o.y, 0};
-    check(d.follow(route(d.terrain(), kCaves, f.hero().cell(), front, false)), "through the second cave");
+    check(d.follow(route(d.terrain(), kCaves, f.hero().cell(), front)), "through the second cave");
     check(!(it.quest_flags(kTreasureQuest) & script::kQuestFinished), "the quest is still open");
     check(f.in->click_object(chest), "a click on the chest");
     f.run(5.0);
@@ -242,7 +244,7 @@ SACRED_TEST_DATA(daemon_flight_houses_steering_save) {
 
     d.hover_at(d.water(9));
     const std::vector<uint8_t> save = game::save_session(*f.s);
-    ArtFixture g(game_dir, kDaemon, true, true);
+    ArtFixture g(game_dir, kDaemon, kSyncSectors, kUnderworld);
     std::string error;
     check(game::load_session_state(*g.s, ByteView(save.data(), save.size()), &error), "the save loads " + error);
     const game::CellPos back = g.hero().cell();

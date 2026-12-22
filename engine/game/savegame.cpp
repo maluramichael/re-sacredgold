@@ -1074,6 +1074,7 @@ bool is_core_tag(uint32_t t) {
            t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions;
 }
 
+constexpr bool kFlying = true;
 constexpr int kShoreRings = 64;  // own choice: farther than any stretch of water she can cross
 
 void apply(GameSession& s, Staged& st) {
@@ -1171,7 +1172,7 @@ void apply(GameSession& s, Staged& st) {
             if (s.store().exists(hx + dx, hy + dy)) s.store().get(hx + dx, hy + dy);
     // Effects are not saved: a Daemon saved in flight over water (art 1094) comes back on the nearest shore.
     const CellPos at = s.game().hero().cell();
-    if (s.terrain().walkable(at.x, at.y, at.floor) || !s.terrain().passable(at.x, at.y, at.floor, true)) return;
+    if (s.terrain().walkable(at.x, at.y, at.floor) || !s.terrain().passable(at.x, at.y, at.floor, kFlying)) return;
     const std::vector<CellPos> shore = s.game().nearest_ground(kShoreRings);
     if (shore.empty()) return;
     s.game().stop();

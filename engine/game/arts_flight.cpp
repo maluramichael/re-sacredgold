@@ -78,7 +78,7 @@ void HeroArts::strain() {
 // 0x5635BF..0x563700: the last five seconds stand above her head, yellow over land, turning red over water.
 void HeroArts::count_down(const Effect& e) {
     const double left = e.until - now_;
-    const int second = int(left + 0.5);
+    const int second = int(std::lround(left));
     if (left >= kCountDownFrom || second < 1 || second == flight_.count) return;
     flight_.count = second;
     uint32_t color = kSafeColor;
@@ -106,7 +106,8 @@ void HeroArts::tick_flight() {
     } else if (flight_.drain) {
         strain();
     }
-    if ((e = effect_of_flight())) count_down(*e);
+    e = effect_of_flight();
+    if (e) count_down(*e);
 }
 
 }  // namespace sacred::game

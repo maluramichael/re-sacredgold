@@ -74,7 +74,14 @@ int path_radius(int type) {
     }
 }
 
-bool straight_line(Terrain& t, const CellPos& start, const CellPos& goal, std::vector<CellPos>* cells, bool flying) {
+bool straight_line(Terrain& t, const CellPos& start, const CellPos& goal, std::vector<CellPos>* cells) {
+    LineOptions opt;
+    opt.cells = cells;
+    return straight_line(t, start, goal, opt);
+}
+
+bool straight_line(Terrain& t, const CellPos& start, const CellPos& goal, const LineOptions& opt) {
+    std::vector<CellPos>* cells = opt.cells;
     if (cells) cells->clear();
     CellPos cur = start;
     const int dx = goal.x - start.x, dy = goal.y - start.y;
@@ -96,10 +103,10 @@ bool straight_line(Terrain& t, const CellPos& start, const CellPos& goal, std::v
         }
         // Schrägschritt: auch die beiden Zellen an der Ecke (docs/re/movement.md "The way", #981).
         if (nx != cur.x && ny != cur.y &&
-            (!t.passable(nx, cur.y, cur.floor, flying) || !t.passable(cur.x, ny, cur.floor, flying)))
+            (!t.passable(nx, cur.y, cur.floor, opt.flying) || !t.passable(cur.x, ny, cur.floor, opt.flying)))
             return false;
         CellPos next;
-        if (!step_to(t, cur, nx, ny, flying, next)) return false;
+        if (!step_to(t, cur, nx, ny, opt.flying, next)) return false;
         if (next.x != nx || next.y != ny) return false;  // Treppe mit Versatz: keine gerade Linie
         cur = next;
         if (cells) cells->push_back(cur);
@@ -144,7 +151,10 @@ Path find_path(Terrain& t, const CellPos& start, const CellPos& goal_in, const P
         exe_find_way(t, start, goal, goal_in, opt, p);
         return p;
     }
-    if (opt.try_straight && straight_line(t, start, goal, &p.cells, opt.flying)) {
+    LineOptions line;
+    line.cells = &p.cells;
+    line.flying = opt.flying;
+    if (opt.try_straight && straight_line(t, start, goal, line)) {
         p.found = true;
         p.straight = true;
         return p;

@@ -56,7 +56,11 @@ int path_radius(int type);
 Path find_path(Terrain& t, const CellPos& start, const CellPos& goal, const PathOptions& opt = {});
 
 // Gerade Linie wie oben; true, wenn frei. cells bekommt die Zellen ab dem Nachbarn des Starts.
-bool straight_line(Terrain& t, const CellPos& start, const CellPos& goal, std::vector<CellPos>* cells,
-                   bool flying = false);
+bool straight_line(Terrain& t, const CellPos& start, const CellPos& goal, std::vector<CellPos>* cells);
+struct LineOptions {
+    std::vector<CellPos>* cells = nullptr;
+    bool flying = false;  // Terrain::passable
+};
+bool straight_line(Terrain& t, const CellPos& start, const CellPos& goal, const LineOptions& opt);
 
 }  // namespace sacred::game
