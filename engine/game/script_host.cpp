@@ -677,13 +677,23 @@ bool GameScriptHost::cast_teleport(const Record& r) {
     return true;
 }
 
+// 09 gives the dialogue of that name, 0A takes it away; both write one value, so the last one counts (0x461DEB). 0A
+// looks for the entry of the dialogue table with that id (0x48C146), but all of them carry the id -1, so every number
+// ends as "none". SetNPCState without either keeps the dialogue (-2, 0x461DF6); SetGroupState starts with the same -2
+// (0x49E7FC) but never asks for it, so it takes the dialogue then too (0x49F5B9).
+void GameScriptHost::set_dialog(Creature& c, const Record& r, bool one) {
+    const Operand* last = nullptr;
+    for (const Operand& o : r.operands)
+        if (o.tag == 0x09 || o.tag == 0x0A) last = &o;
+    if (!last && one) return;
+    c.dialog = last && last->tag == 0x09;
+    c.dialog_name = c.dialog ? last->s : std::string();
+}
+
 void GameScriptHost::apply_state(Creature& creature, const Record& r, bool one) {
     Creature* c = &creature;
     if (horses_) horses_->note_state(creature, r);
-    if (const Operand* d = r.find(0x09)) {
-        c->dialog = true;
-        c->dialog_name = d->s;
-    }
+    set_dialog(creature, r, one);
     // 80 lässt eine Leiche los (0x462180): das Flag 0x2000 und der Dialog gehen.
     const std::vector<uint8_t> tags = marker_tags(r);
     if (one && std::find(tags.begin(), tags.end(), uint8_t(0x80)) != tags.end()) {

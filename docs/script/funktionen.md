@@ -38,6 +38,8 @@ Karte 3651, an der GOG-Exe gelesen (capstone).
 - `SetGroupState` (73, `0x49E760`) gilt für jedes Mitglied der Gruppe (`11`): die Modus-Marken wie bei `SetNPCState` (`12` bis `14` ab `0x49EA26`), `08` und `0E` für die Seite, `09`, `05` (nimmt erst die alten Einträge heraus, `0x49F741`, `0x49F7C5`) und `60`.
 - `Attack` (92, `0x4A2B40`): das erste `01` oder `11` greift an, das folgende ist das Ziel; bei einer Gruppe als Ziel bekommt jeder Angreifer ein gewürfeltes Mitglied (Gruppen aus der Tabelle `+0x7510`). Der Angreifer bekommt das Ereignis `0x100` mit dem Ziel (`0x4A31EC`), das Ziel nichts.
 - `SetNPCState` mit `11` trägt die Kreatur in die Gruppe ein (`0x4629D7`, Nummer in `+0x249`); `GroupIsDead` wartet dann auf sie. So bei den drei Lords der Quest 7608, Test `uw_quest_demon_lords`.
+- `0A` nimmt den Dialog, bei `SetNPCState` (Leser ab `0x48C146`, Wirkung ab `0x461DEB`) und `SetGroupState` (`0x49EB48`, `0x49F5B3`). Es schreibt denselben Wert wie `09`, bei beiden im Datensatz gilt das letzte. Eine Zahl ungleich 0 sucht den Eintrag der Dialogtabelle mit dieser Kennung (erstes i32); alle 16.460 Einträge tragen dort -1, also findet keine Zahl einen Eintrag und jede nimmt den Dialog. Die Skripte schreiben nur `0A:0` (11.121-mal in `SetNPCState`, 119-mal in `SetGroupState`, alle 20 Verzeichnisse gezählt).
+- Ohne `09` und `0A` behält `SetNPCState` den Dialog (Vorgabe -2, `0x461DF6`). `SetGroupState` beginnt auch mit -2 (`0x49E7FC`), fragt aber nie danach und nimmt jedem Mitglied den Dialog (`0x49F5B9`). Umgesetzt in `GameScriptHost::set_dialog`, Tests `uw_state_takes_dialogue` und `uw_quest_demon_lords`.
 - Eine Leiche bleibt liegen, solange ihr Flagwort `0x2000` trägt (Tag `45`), ein Eintrag in der Funktionsliste für sie steht oder sie einen Dialog hat (`0x542937` bis `0x5429D0`).
 
 ### Umsetzung
@@ -55,7 +57,7 @@ Karte 3651, an der GOG-Exe gelesen (capstone).
 - `Attack` mit `67` (Kampfkunst oder Zauber) und mit Ortsangabe: umgesetzt ist nur `ECS_TELEPORT` (seit 22.12.2026, `GameScriptHost::cast_teleport`, Belege in `docs/abweichungen.md` Abschnitt 5), andere Zauber wirken Kreaturen noch nicht.
 - Die Seiten (`0x548FB0`, Seite 13 bei einem Paar ohne Feindschaft) gibt es nicht, nur Freund oder Feind des Helden.
 - Die Warteschlange im Animationsmodus: die Befehle wirken sofort.
-- `SetGroupState` `51` (Mitglieder vernichten) und die übrigen Tags; `SetNPCState` `0A` (Dialog nehmen) ohne `80`.
+- `SetGroupState` `51` (Mitglieder vernichten) und die übrigen Tags.
 
 ## Wiederaufstehen und `GroupGoto`
 

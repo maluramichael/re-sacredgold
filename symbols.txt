@@ -224,6 +224,7 @@ Creature_ChangeForm 0x557040 f
 Creature_NightFormBurn 0x560A16 l
 Creature_Bloodlust 0x56DB08 l
 Creature_NightFormSpeed 0x57CA2E l
+Creature_SetDialog 0x5498F0 f
 Spell_TeleportSteps 0x52292D l
 Spell_Range 0x4D26B0 f
 World_SpellPasses 0x636A60 f

@@ -209,7 +209,8 @@ SACRED_TEST_DATA(interact_dialog) {
     check(q1 && q1->state == interact::QuestState::Finished, "Quest 1 erledigt (ExitQuest)");
     check(q10 && q10->entered() && q10->state == interact::QuestState::Open, "Quest 10 angenommen");
     elf = p.creature_named("res:17442");
-    check(elf && elf->dialog_name == "auftrag10", "Elf hat den nächsten Dialog auftrag10");
+    // exit01 gives him auftrag10, then QIS_OnEnter10 hires him and takes it away again (SetNPCState 4B 0A:0).
+    check(elf && elf->dialog_name.empty() && !elf->dialog, "quest 10 takes the elf's dialogue (0A:0)");
     const auto acc = p.in->journal().accepted();
     std::printf("     Questliste:");
     for (const interact::QuestRecord* q : acc)
@@ -218,6 +219,8 @@ SACRED_TEST_DATA(interact_dialog) {
     std::printf("\n");
     check(acc.size() >= 2 && acc[0]->id == 1, "Questliste in Reihenfolge der Annahme");
     if (elf) {
+        elf->dialog = true;  // given back by hand, for DelDlg in Dialog:auftrag10
+        elf->dialog_name = "auftrag10";
         check(p.in->talk_now(elf->id), "zweites Gespräch: auftrag10");
         p.print_window("Elf 2");
         check(elf->dialog_name.empty() && p.in->window().removed, "auftrag10 nimmt dem Elfen den Dialog (DelDlg)");
