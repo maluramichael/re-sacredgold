@@ -44,14 +44,14 @@ Einstieg mittendrin: jeder Lauf legt am Anfang jedes Abschnitts einen Stand nach
 
 Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. Heiltränke trinkt er mit der Leertaste wie ein Spieler (rund 150 im jetzigen Lauf).
 
-**Zurzeit 34 bis 292 Hilfen, Median 65** (22.12.2026, SAC-3874, Startwerte 1 bis 8, bis `24_kanalisation`, gemessen auf dem Mac, wo der Film in `17_wilburs_tod` durch eine Pause ersetzt ist; unter Windows nicht gemessen):
+**Zurzeit 9 bis 88 Hilfen, Median 57** (22.12.2026, SAC-3874, Startwerte 1 bis 8, bis `24_kanalisation`, gemessen auf dem Mac, unter Windows nicht; die Zeile "vorher" stammt vom Stand davor, dort mit einer Pause statt des Films in `17_wilburs_tod`):
 
 | Startwert | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
 | vorher | hängt in 13 | hängt in 12 | 141 | steht in 18 | 129 | hängt in 12 | 80 | 142 |
-| jetzt | 80 | 292 | 39 | 74 | 161 | 34 | 55 | 45 |
+| jetzt | 88 | 56 | 43 | 57 | 9 | 70 | 44 | 57 |
 
-Die meisten Hilfen fallen im Schnitt der acht Läufe in `19_wasser` (26), `22_khorad_nur` (15), `18_lindwurmpass` (15), `20_vilya` (14), `23_braverock` (10) und `09_porto` (9). Ziel null ist nicht erreicht. Die Streuung kommt vor allem von der Waffe, die er findet: mit einer schwachen dauert jeder Kampf länger (Startwert 2). In `19_wasser` stehen bis zu sechs Untote zugleich um ihn, und der nächste Händler ist rund 600 Zellen weit weg.
+Die meisten Hilfen fallen im Schnitt der acht Läufe in `19_wasser` (16), `20_vilya` (8), `09_porto` (8), `23_braverock` (6), `18_lindwurmpass` (5), `12_krahfels` (4). Ziel null ist nicht erreicht. Die Streuung kommt vor allem von der Waffe, die er findet: mit einer schwachen dauert jeder Kampf länger. In `19_wasser` stehen bis zu sechs Untote zugleich um ihn, und der nächste Händler ist rund 600 Zellen weit weg.
 
 Was sie gesenkt hat, alles mit den Eingaben eines Spielers:
 
@@ -160,7 +160,7 @@ Zurzeit hält keine Zeile `gap` den Lauf auf: er endet nach `24_kanalisation` mi
 
 - `23_braverock` läuft seit dem 09.12.2026 im Beweislauf (Exitcode 0 nach 876 s, 4 Hilfen; der Weg von Khorad-Nur nach Braverock ist rund 2.200 Zellen weit). Die Taverne ist ein Teleport (`OMO-1tpreinHQ_5.6.2a`, 5084,632), `OMO57Follow1_57` und `OMO57Follow2_57` führen hinter Pry in den Keller, drei Ebenen Kanalisation (`gate` mit Ankunft 258,4659, 565,4399, 160,4342) führen ins Lager bei 142,4295 (`24_kanalisation`, im Beweislauf 1 Hilfe, im Erkundungslauf ohne). Weiter im Erkundungslauf: `25_klosterfeste` und `26_bibliothek`; Hologramm und Buch der Bibliothek (`DlgHologram50`, `NimmtBuch50`, danach Shareefa `DlgShareef61`, Quest 61) und alle Quests danach (65, 67, 71 bis 74, 81 mit `GAMEFINALWIN81`, dem Abspann) sind nicht gefahren; der Weg dorthin besteht nach den Skripten (`Init61` bis `Init81`) aus mindestens fünf weiteren Abschnitten mit Elementen sammeln (Luft, Erde, Wasser, Feuer), Staudamm, Keller der Gegner und dem Herzen (`HerzLiegt74`).
 - `talk` und `touch` zählen den Klick, wenn die Kreatur danach weg ist (Dämonenhorn `res:18238`: `Cinematic2` beginnt Quest 56 und entfernt sie), `22_khorad_nur` nutzt es.
-- Die Zahl der Hilfen ist noch hoch (Median 65 bis zum Lager der Rebellen, Abschnitt "Hilfen"). Der Held ist dort mit Stufe 11 bis 16 unterwegs (rund 750 Tötungen) und kämpft sich durch dichte Goblinlager.
+- Die Zahl der Hilfen ist noch hoch (Median 57 bis zum Lager der Rebellen, Abschnitt "Hilfen"). Der Held ist dort mit Stufe 11 bis 16 unterwegs (rund 750 Tötungen) und kämpft sich durch dichte Goblinlager.
 
 ### Auferstehung und Wegpunkte im Lauf noch ungenutzt
 

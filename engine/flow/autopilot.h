@@ -173,6 +173,8 @@ private:
     // Rucksack). Beide nur in Ruhe, false, wenn nichts zu tun ist.
     bool scavenge(AutopilotView& v);
     bool tidy(AutopilotView& v);
+    // "wait" is over; its time also runs while he fights.
+    bool waited(const RouteStep& s);
     // Counts a blow at the enemy; true when kVainBlows of them took no health (something stands between the two): then
     // he has to strike from somewhere else.
     bool blows_in_vain(const game::GameSession& s, uint32_t enemy);
@@ -219,6 +221,7 @@ private:
         uint32_t serial = 0;
         uint32_t item = 0;
         uint32_t target = 0;
+        uint64_t since = 0;    // "wait": the frame it began
         int sold = 0;          // "buy": items sold before buying
         int visits = 0;        // "buy": visits that ended with a sold out shop
         int had = 0;           // "buy": healing potions before the last purchase

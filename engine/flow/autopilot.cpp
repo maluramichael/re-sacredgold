@@ -1225,7 +1225,7 @@ Autopilot::Step Autopilot::run_step(AutopilotView& v, const RouteStep& s) {
     if (verb == "hunt") return step_hunt(v, s);
     if (verb == "loot") return step_loot(v, s);
     if (verb == "equip") return step_equip(v);
-    if (verb == "wait") return ++st_.quiet >= number(s, 0) * kHz ? Step::Done : Step::Busy;
+    if (verb == "wait") return waited(s) ? Step::Done : Step::Busy;
     if (verb == "shot") {
         if (!shot_dir_.empty()) {
             queue_.push_back(Micro());
@@ -1340,6 +1340,7 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     const bool moving = s.verb == "walk" || s.verb == "march" || s.verb == "gate" || s.verb == "loot" ||
                         s.verb == "open" || s.verb == "talk" || s.verb == "touch" || s.verb == "buy";
     const bool in_world = moving || s.verb == "hunt" || s.verb == "equip";
+    if (s.verb == "wait" && waited(s)) return false;
     const bool waiting = s.verb == "wait";  // he drinks and strikes back, but leaves windows to the route
     // Hilfetexte, die unterwegs aufgehen, schließt er mit ihrem ersten Knopf.
     if (in->window_open() && in_world && s.verb != "talk") {
@@ -1484,6 +1485,11 @@ void Autopilot::end_errand(AutopilotView& v, Step result) {
     errand_ = RouteStep();
     section_limit_ += int(frames_ - errand_since_);  // the detour does not count against the limit of the section
     st_ = StepState();                               // the route plans its way again from here
+}
+
+bool Autopilot::waited(const RouteStep& s) {
+    if (!st_.since) st_.since = frames_;
+    return frames_ - st_.since >= uint64_t(number(s, 0)) * kHz;
 }
 
 bool Autopilot::blows_in_vain(const game::GameSession& s, uint32_t enemy) {
