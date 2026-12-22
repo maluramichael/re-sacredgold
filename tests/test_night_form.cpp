@@ -6,16 +6,20 @@
 
 namespace {
 
+long ticks(double seconds) {
+    return std::lround(seconds / kDt);
+}
+
 constexpr double kHour = 60 * 60 / game::kGameSecondsPerSecond;  // eine Spielstunde in Sekunden
 
 // Sekunden, bis die Sonne ihr das nächste Leben nimmt (limit: gar nicht); burn: wie viel, von health.
 double next_burn(ArtFixture& f, double limit, int& burn, int& health) {
     const int64_t before = int64_t(f.combat().stats().damage_taken);
-    for (double t = 0; t < limit; t += kDt) {
+    for (long i = 0, n = ticks(limit); i < n; ++i) {
         health = f.ch().health();
         f.run(kDt);
         burn = int(int64_t(f.combat().stats().damage_taken) - before);
-        if (burn > 0) return t + kDt;
+        if (burn > 0) return double(i + 1) * kDt;
     }
     return limit;
 }
@@ -75,7 +79,7 @@ void check_sun(ArtFixture& f) {
         check(wait > 3.9 && wait < 4.1 && burn == expect,
               "Sonne: nach " + num(wait) + " s " + std::to_string(burn) + " von " + std::to_string(health) + " Leben");
     }
-    for (double t = 0; t < 4.5; t += kDt) {
+    for (long i = 0, n = ticks(4.5); i < n; ++i) {
         f.ch().set_health(1);
         f.run(kDt);
     }
@@ -136,7 +140,7 @@ void check_raised_fall(ArtFixture& f) {
     const game::Creature* corpse = f.creature(gob);
     f.recharge();
     if (corpse) f.arts().make(1034, 0, corpse->x, corpse->y, 0);
-    for (double d = 0; d < 15 && f.arts().busy(); d += kDt) f.run(kDt);
+    for (long i = 0, n = ticks(15); i < n && f.arts().busy(); ++i) f.run(kDt);
     check(f.arts().summoned(1034).size() == 1, "1034: ein Erweckter steht");
     f.make(1023, 0);
     f.run(0.5);
@@ -161,9 +165,10 @@ void check_set_42(ArtFixture& f) {
     f.run(0.2);  // die Teile heben auch die Stufe von 1022, die Wartezeit wächst im nächsten Takt mit
     const HeroArt* change = game::find_art(f.ch(), 1022);
     const double expect = change ? 1.4 * (24 + 6 * (change->level + change->temp_level)) : 0;
-    double lasted = 0;
+    long held = 0;
     if (started(f.make(1022, 0)))
-        for (; lasted < 200 && f.arts().night_form(); lasted += kDt) f.run(kDt);
+        for (const long n = ticks(200); held < n && f.arts().night_form(); ++held) f.run(kDt);
+    const double lasted = double(held) * kDt;
     check(lasted > expect - 4 && lasted < expect + 0.1,
           "Set 42: die Nachtform hält " + num(lasted) + " von " + num(expect) + " s (Rest der Bewegung abgezogen)");
 }
