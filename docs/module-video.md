@@ -69,6 +69,7 @@ Laut OpenSacred, nicht selbst geprüft: `Settings.cfg` `SHOWMOVIE : 0` setzt Bit
 | `engine/video/movie_screen.h/.cpp` | `MovieScreen`: Film im Fenster über `engine/gfx` (Textur je Bild aktualisiert, `draw_sprite` mit `fit_letterbox`), Überspringen; `play_movies`: Folge blockierend wie `0x6A16E0` |
 | `app/preview_video.cpp` | `sacred.exe -preview movie [-movie <name>|start|all|1..13] [-at <s>] [-mute]`, `-frame <s> -out <bmp>` |
 | `tests/test_video.cpp` | `video_table`, `video_open_all`, `video_frames`, `video_realtime` |
+| `tests/test_movie_flow.cpp` | `movie_sound_game_flow` (not on Windows) |
 
 ### Filtergraph
 
@@ -171,6 +172,15 @@ Für den Integrations-Agenten:
   InitApp_PlayStartupMovies 0x816D5E l
   ```
 - Einbau ins Spiel (Pakete game und ui): `play_movies(renderer, window, movie_paths(MovieCue::Startup, [&](auto& rel) { return vfs.find(rel); }))` vor dem Hauptmenü; `MovieCue::Intro`, `Act1` bis `Act4`, `Extro`, `UnderworldIntro`, `UnderworldExtro` an den Stellen der Tabelle oben (Skriptbefehle `InfoPlayer` und `GameEnd` im Skript-Host, Extras-Menü). `play_movies` setzt `Window::set_escape_closes(false)` und lässt es so.
+
+## Movie sound in the game flow (SAC-5606, 22.12.2026)
+
+The shell (`GameShell::frame_movie`, `app/game_shell.cpp`) asks for sound for every movie, unless `-mute` is set or the autopilot runs without sound. When a movie ends or is skipped, the log says how much sound the output has pulled and its largest sample: `Filmton: 4.99 s ausgegeben, Spitze 17692`. A peak of 0 is silence.
+
+- **macOS, measured:** the real program, hidden and silent (`-background -original -realtime -script ...`), from the logos through a new game to the film of act 1, which plays inside the running game. Sound with a level arrived for `ascaron`, `oem`, `Intro` and `act1`. With the default settings (intro skipped) `act1` plays with sound too.
+- **Test:** `movie_sound_game_flow` (`tests/test_movie_flow.cpp`) starts `sacred` beside the test program that way and reads its log, about 17 s. It fails for all four movies if the shell passes `MovieAudio::Off`.
+- **Windows, not measured:** the shell code is the same, but DirectShow plays the sound itself, so there is no `Filmton` line, and in background mode the player leaves the sound out (`MoviePlayer::Impl::build`).
+- In a `-script` with movies use `-realtime`: movies run by the clock, script time otherwise by frames, and without VSync that is many times faster.
 
 ## Intro-Filme überspringen (Karte 3429, 06.12.2026)
 

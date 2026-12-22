@@ -26,6 +26,10 @@ bool MoviePlayer::is_open() const {
 const MovieInfo& MoviePlayer::info() const {
     return impl_->info;
 }
+
+MovieSoundStats MoviePlayer::sound_stats() const {
+    return {};
+}
 bool MoviePlayer::play() {
     return false;
 }

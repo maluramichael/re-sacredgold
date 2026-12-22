@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <condition_variable>
+#include <cstdlib>
 #include <deque>
 #include <mutex>
 #include <thread>
@@ -147,6 +148,8 @@ struct MoviePlayer::Impl {
     double clock_wall = 0;
     double clock_span = 0;             // with sound: length of the last piece the device pulled
     mutable double last_position = 0;  // the clock never runs backwards
+    uint64_t sound_pulled = 0;         // frames of sound the device has pulled
+    int sound_peak = 0;
 
     ~Impl() { close(); }
 
@@ -358,6 +361,8 @@ void MoviePlayer::Impl::render_sound(int16_t* out, size_t count) {
             have = (std::min)(count, pcm.size() / 2);
             const auto end = pcm.begin() + ptrdiff_t(have * 2);
             std::copy(pcm.begin(), end, out);
+            for (size_t i = 0; i < have * 2; ++i) sound_peak = (std::max)(sound_peak, std::abs(int(out[i])));
+            sound_pulled += have;
             pcm.erase(pcm.begin(), end);
             clock_span = double(eof ? count : have) / info.audio_rate;
             clock_time += clock_span;
@@ -447,6 +452,16 @@ bool MoviePlayer::is_open() const {
 
 const MovieInfo& MoviePlayer::info() const {
     return impl_->info;
+}
+
+MovieSoundStats MoviePlayer::sound_stats() const {
+    MovieSoundStats s;
+    if (!impl_->device) return s;
+    const std::lock_guard<std::mutex> guard(impl_->lock);
+    s.measured = true;
+    s.seconds = double(impl_->sound_pulled) / impl_->info.audio_rate;
+    s.peak = impl_->sound_peak;
+    return s;
 }
 
 bool MoviePlayer::play() {

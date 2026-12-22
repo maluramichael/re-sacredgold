@@ -46,6 +46,13 @@ struct MovieInfo {
     std::string audio_note;  // warum kein Ton (leer, wenn verbunden oder Off)
 };
 
+// Sound of the movie that has reached the output since open, also in background mode, where the output is silent.
+struct MovieSoundStats {
+    bool measured = false;  // false: this player cannot tell (DirectShow plays the sound itself)
+    double seconds = 0;
+    int peak = 0;  // largest sample, 0 to 32768; 0 is silence
+};
+
 class MoviePlayer {
 public:
     MoviePlayer();
@@ -58,6 +65,7 @@ public:
     void close();
     bool is_open() const;
     const MovieInfo& info() const;
+    MovieSoundStats sound_stats() const;
 
     bool play();
     bool pause();

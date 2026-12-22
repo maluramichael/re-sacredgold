@@ -51,6 +51,8 @@ bool MovieScreen::start(const std::string& path, std::string* error, MovieAudio 
 }
 
 void MovieScreen::stop() {
+    const MovieSoundStats sound = player_.sound_stats();
+    if (sound.measured) log_line("Filmton: %.2f s ausgegeben, Spitze %d", sound.seconds, sound.peak);
     if (playing_ || player_.is_open()) player_.close();
     playing_ = false;
 }
