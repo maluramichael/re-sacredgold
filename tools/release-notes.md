@@ -1,23 +1,16 @@
-Combat arts for every class, horses, weather, maps, a blacksmith, and cheats to get further.
+A new launcher, combat combos, achievements, a shared chest, loot and tooltip helpers, auto-save and key bindings.
 
-**New since 0.17.0**
+**New since 0.18.1**
 
-- Combat arts: right click uses the selected art, keys 6 to 0 pick the slot. All Seraphim arts and most arts of the other seven classes work, with simple effects.
-- Level up: spend attribute and skill points in the character window and choose new skills.
-- Horses: buy, sell and heal at the horse traders, mount and ride (key H), speed and attack in the saddle.
-- Blacksmith: fill and empty sockets, upgrade items.
-- Unique items, sets and runes: their bonuses apply, tooltips show them, runes teach combat arts.
-- World map (M) and overview map (hold Tab), with uncovering as in the original.
-- Weather: rain, fog and snow by the sector entries; particle effects of the scripts.
-- Dungeons are dark, lamps and the hero light them. Trees turn transparent around the hero, motions blend.
-- Music reacts to fights, time of day and death.
-- Quest scripts: 103 of 113 command types have an effect, quest experience reaches the hero, region functions place the characters of several side quests.
-- Enemies in filled areas wear armour.
-- Multiplayer: joining players see and fight the host's enemies, enemies attack them, loot and experience are shared. The network version is now 3, older builds cannot join.
-- Saves: a game loaded from a save of the original also writes a copy in the original's format next to the exe (never into the game's Save folder).
-- Mods can carry Lua scripts (sandboxed, with limits), the shared Lua host comes from the playbook's common code.
-- Cheats for testing (launcher, Try tab): one hit kills, invulnerable, walk speed, all combat arts. Off in original mode. The Try tab also starts right at a freshly built feature.
+- Launcher: rebuilt. Every setting of `sacred.ini` and every start switch has a place, key bindings can be changed, mods show their conflicts, and a Workshop page starts straight at a chosen spot.
+- Combat: four combos per hero, yellow potions, more combat arts with their effects, ranged combat for the hero, the Gladiator throws the weapon as in the original.
+- Vampiress: the night form has its own model, claws and armour. In multiplayer the others see it, and what every hero wears.
+- Enemies in a group come to help each other. Their armour is visible.
+- Achievements, a shared chest for all heroes, a loot filter, item comparison in the tooltip and a minimap. All are off in original mode.
+- Auto-save with its own slots, separate from your saves.
+- Controls: two keys per action, quick cast, a destination picker for waystones on the world map, a menu on F10.
+- Inventory: tabs, a sort button and a page for combat arts.
+- Mods: `requires` and `incompatible` in `mod.ini`.
+- Fixes: a save with many stables loads, clicks at fractional interface sizes hit what you see, the Daemon can fly over water, more quests of the Underworld behave as their scripts say.
 
-**Not yet:** spell effects of the arts beyond rings and dots, thunderstorms, the Underworld campaign. The game is not playable to the end: the autopilot plays the main quest to quest 51 without cheats.
-
-**Install:** run `re-sacredgold-setup.exe`. It finds your GOG installation of Sacred Gold (patch level 2.28), checks it and installs the engine for the current user without admin rights. No game data is included.
+**Install:** run `re-sacredgold-setup.exe`. It finds your GOG installation of Sacred Gold (patch level 2.28), checks it and installs the engine for the current user without admin rights. No game data is included. The engine is still in development.
