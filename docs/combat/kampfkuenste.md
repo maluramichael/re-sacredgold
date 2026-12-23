@@ -129,7 +129,7 @@ Nicht am Bild geprüft: mit `-cheat-arts` auf Stufe 1 liegen fünf Kunstplätze 
 
 ### Combos
 
-As of 2026-12-23, card SAC-6006. Read in the GOG exe 2.28; the running original was not started. Code: `engine/game/arts_combos.cpp`, test `combat_combos`. Still without windows: nothing in the game fills a combo yet (combat master and combos page, SAC-6007), only `set_combo` and original saves do.
+As of 2026-12-23, card SAC-6006. Read in the GOG exe 2.28; the running original was not started. Code: `engine/game/arts_combos.cpp`, test `combat_combos`. The combat master fills them and the inventory's combos page puts them on the bar (docs/module-hud.md, "Combos page and combat master", SAC-6007).
 
 A hero has four combos of up to four arts, each step an art and a level. On the bar a combo has the id `0x200 + index`, and the right button runs it like an art.
 
@@ -158,7 +158,6 @@ As of 2026-12-23, card SAC-3708, checked against the code. The tests `combat_art
 
 | Missing | In the original | State here |
 |---|---|---|
-| Combos page and combat master | `0x6BF6F0`, window `0x6D1460` with the pages COMBO and rune exchange | the page is empty, the master (mark 25) opens nothing |
 | Arts and spells of creatures | level `⌊level / 5⌋ + 1`, bosses and champions more (`0x580A10`), executor `0x522480` | only the level formula `rules::npc_art_level`, so 1046 and the light shield 22 of the Seraphim have little to act on |
 | Common course | step back from a target too close (`0x4FDB8A`), a click during an art, battle cries | see "Ablauf" |
 | Side effects of single arts | per class | columns "Fehlt" in the tables above |

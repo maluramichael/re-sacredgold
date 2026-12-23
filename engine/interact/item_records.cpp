@@ -107,6 +107,7 @@ bool Interaction::click_event(const game::CellPos& cell) {
     close_portals();
     action_ = ActionKind::None;
     end_trade();
+    end_master();
     // 0x53B7A6: näher als zwei Zellen sofort, sonst zum Punkt der Zelle, bei einem Rechteck um 3/2 von y1 verschoben.
     const game::Hero& h = s_.game().hero();
     double px = game::cell_center_units(e.cell.x), py = game::cell_center_units(e.cell.y);

@@ -256,3 +256,15 @@ Item_ThrowTick 0x44DFE0 f
 Creature_Unequip 0x556A30 f
 Creature_PickUpItem 0x558080 f
 Creature_ItemDamage 0x56ACD0 f
+UI_ComboTab_Event 0x6BF420 f
+UI_ComboTab_Draw 0x6BF6F0 f
+Combo_Description 0x581550 f
+UI_MasterCombo_StepChanged 0x6D1F80 f
+UI_MasterCombo_LoadSteps 0x6D2130 f
+UI_MasterCombo_Make 0x6D22A0 f
+UI_MasterCombo_Price 0x6D23E0 f
+UI_MasterCombo_Event 0x6D26D0 f
+UI_MasterLotto_RuneList 0x6D4160 f
+UI_MasterLotto_PickRune 0x6D4400 f
+UI_MasterLotto_Exchange 0x6D4520 f
+UI_MasterLotto_UpdateButton 0x6D4610 f

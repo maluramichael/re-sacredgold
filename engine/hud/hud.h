@@ -107,6 +107,13 @@ public:
     void set_page(int page) { page_ = page; }
     // Kunst am Zeiger (Kunstseite), 0 ohne.
     uint16_t held_art() const { return held_art_; }
+    void set_held_art(uint16_t id) { held_art_ = id; }
+    // The combo on the pointer (combos page), -1 without one.
+    int held_combo() const { return held_combo_; }
+    void set_held_combo(int combo) { held_combo_ = combo; }
+    // The combat master's window shows (master_window.h): the combos keep their own tooltip and the Vampiress's night
+    // arts can be taken by day.
+    void set_master_open(bool on) { master_open_ = on; }
     // Die Vampirin ist in der Nachtform (die Kunstseite zeigt dann ihre Nachtkünste).
     void set_night_form(bool on) { night_ = on; }
     // Sortierknopf: Zeilen (true) oder Spalten, wechselt mit jedem Druck.
@@ -148,6 +155,11 @@ private:
     static RectF tab_rect(Ui& ui, const game::HeroCharacter& hero, int t);
     void draw_tabs(Ui& ui, game::HeroCharacter& hero);
     void draw_arts_page(Ui& ui, game::HeroCharacter& hero);
+    // Combos page (combos_page.cpp).
+    bool frame_combos_page(Ui& ui, const HudInput& in, game::HeroCharacter& hero);
+    void draw_combos_page(Ui& ui, game::HeroCharacter& hero);
+    // Tooltip of a combo on a slot of the bar (mode 3 of 0x581550).
+    void tip_combo(game::HeroCharacter& hero, int combo, const RectF& slot);
     void draw_sort_button(Ui& ui);
     bool plus_shown(const game::HeroCharacter& hero, int i) const;
     void press_plus(game::HeroCharacter& hero, int i, HudFrame& out);
@@ -166,6 +178,8 @@ private:
     bool sort_rows_ = true;
     bool night_ = false;
     uint16_t held_art_ = 0;
+    int held_combo_ = -1;
+    bool master_open_ = false;
     int picture_budget_ = 0;
     uint32_t rail_seed_ = 0x5ac7ed;
     // Tooltip dieses Bilds: Gegenstand (Kennung) oder Text, Lage in virtuellen Pixeln der Gruppe.
@@ -173,6 +187,7 @@ private:
     bool original_frame_ = false;
     uint32_t tip_item_ = 0;
     std::string tip_text_;
+    std::vector<TipLine> tip_lines_;  // a tooltip of several lines at its top left corner
     float tip_x_ = 0, tip_y_ = 0;
     Anchor tip_anchor_ = Anchor::Center;
     float mouse_x_ = -1, mouse_y_ = -1;

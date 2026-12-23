@@ -132,6 +132,7 @@ void Hud::set_inventory_open(bool on, game::HeroCharacter* hero) {
     learning_ = false;  // das Fenster beginnt ohne Lernmodus (0x6A5FA0)
     page_ = 0;          // und beim Rucksack, eine Kunst am Zeiger wird losgelassen (arts.md "The spells page")
     held_art_ = 0;
+    held_combo_ = -1;
     // Beim Schließen bleibt ein Gegenstand am Zeiger im Original (inventory.md §1); hier zurück in den Rucksack
     // (eigene Festlegung); ist der voll, bleibt er am Zeiger.
     if (!on && hero) hero->inventory().stow_held();
@@ -261,6 +262,7 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
 
     tip_item_ = 0;
     tip_text_.clear();
+    tip_lines_.clear();
     const bool press = in.left_pressed || in.right_pressed;
     bool used = false;
     auto result = [&](const char* what, game::InventoryResult r) {
@@ -284,11 +286,16 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
         if (in.left_pressed && held_art_ && inventory_) {
             game::put_art_in_slot(hero, i, held_art_);
             held_art_ = 0;
+        } else if (in.left_pressed && held_combo_ >= 0 && inventory_) {
+            game::put_art_in_slot(hero, i, uint16_t(kComboId + held_combo_));
+            held_combo_ = -1;
         } else if (in.left_pressed)
             hero.art_bar().selected = i;
         else if (in.right_pressed)
             game::cycle_art_slot(hero, i);
-        if (const HeroArt* a = game::find_art(hero, hero.art_bar().ids[i])) {
+        if (const uint16_t id = hero.art_bar().ids[i]; game::is_combo_slot(id)) {
+            tip_combo(hero, id - kComboId, art_slot(i));
+        } else if (const HeroArt* a = game::find_art(hero, id)) {
             tip_text_ = hero.data().texts.text_by_name(std::to_string(game::art_name_text(a->id)));
             if (a->remaining > 0.01f) tip_text_ += " (" + std::to_string(int(std::ceil(a->remaining))) + " s)";
             tip_x_ = art_slot(i).x + 32;
@@ -672,6 +679,7 @@ void Hud::draw_backpack(Ui& ui, game::HeroCharacter& hero) {
     // Dunkler Grund hinter dem Raster (eigene Festlegung, Original ohne: das Raster stand auf der Welt).
     if (!original_frame_) fill_rect(ui, kBackpackWindow, kBagA, kGroundColor);
     if (page_ == 1) draw_arts_page(ui, hero);
+    if (page_ == 2) draw_combos_page(ui, hero);
     if (page_ != 0) {
         if (original_frame_)
             draw_original_backpack_frame(ui, img);
@@ -858,7 +866,9 @@ void Hud::draw_stats(Ui& ui, game::HeroCharacter& hero) {
 void Hud::draw_tooltip(Ui& ui, game::HeroCharacter& hero) {
     std::vector<TipLine> lines;
     bool centered = false;
-    if (tip_item_) {
+    if (!tip_lines_.empty()) {
+        lines = tip_lines_;
+    } else if (tip_item_) {
         if (const game::InventoryItem* it = hero.inventory().item(tip_item_))
             lines = item_tooltip_compared(*it, hero, compare_);
     } else if (!tip_text_.empty()) {
@@ -911,6 +921,11 @@ void Hud::draw_cursor(Ui& ui, const game::HeroCharacter* hero, float mx, float m
     const float s = ui.scale().scale;
     const float vx = pointer_pixel(mx) / s, vy = pointer_pixel(my) / s;
     const game::InventoryItem* held = hero ? hero->inventory().held_item() : nullptr;
+    if (held_combo_ >= 0) {
+        const float x[4] = {vx - 32, vx + 32, vx + 32, vx - 32}, y[4] = {vy - 32, vy - 32, vy + 32, vy + 32};
+        draw_texture_quad(ui, images_->atlas(combo_symbol(held_combo_)), x, y, Anchor::TopLeft);
+        return;
+    }
     if (held_art_) {
         // Kunst am Zeiger: das kräftige Bild mittig, ohne Pfeil (arts.md "The spells page").
         const ArtImages ai = art_page_images(held_art_);

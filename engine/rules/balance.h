@@ -42,6 +42,7 @@ constexpr uint32_t PriceDGi = 0x2B0, PriceRGi = 0x2BC, PriceDPh = 0x2C8, PriceRP
 // Lebenskurve: (s, w) x 5 ab 0x2E0
 constexpr uint32_t HP_sw = 0x2E0;
 constexpr uint32_t skilllearn = 0x308;  // i32[6]: 3, 6, 12, 20, 30, 50
+constexpr uint32_t kLotto = 0x6A4;      // i32[3]: lotto2..lotto4, the combat master's rune exchange (100, 500, 2000)
 constexpr uint32_t UpgradeDrop = 0x6F8, GameSpeed = 0x6FC;
 constexpr uint32_t WurfWarsch = 0x700, WurfMulti = 0x704, WurfBoss = 0x708, HarteSau = 0x70C;
 // Sechserzeilen nach Schwierigkeit

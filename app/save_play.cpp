@@ -105,7 +105,8 @@ bool SavePlay::save(int slot, const std::string& name, const game::GameSession* 
     d.name = name;  // leer erlaubt: ein neuer Spielstand ohne getippten Namen
     d.time = int64_t(std::time(nullptr));
     d.picture = picture_.image();
-    in->end_smith();  // Gegenstände auf der Werkbank des Schmieds zurück in den Rucksack
+    in->end_master();  // the runes in the combat master's slots back into the backpack
+    in->end_smith();   // Gegenstände auf der Werkbank des Schmieds zurück in den Rucksack
     d.state = interact::save_game(*s, *in);
     const bool ok = store_.write(d);
     log_line("Spielstand: Platz %d \"%s\" %s (%zu Byte)", slot, d.name.c_str(),

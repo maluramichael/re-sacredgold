@@ -27,6 +27,7 @@
 #include "game/session.h"
 #include "interact/chest_fill.h"
 #include "interact/horse.h"
+#include "interact/master.h"
 #include "interact/portals.h"
 #include "interact/quests.h"
 #include "interact/smith.h"
@@ -138,6 +139,8 @@ public:
     // ---- Befehle des Spielers ----
     // Klick auf eine Kreatur: mit Dialog hingehen und sprechen. false: nichts zu tun (z. B. Gegner ohne Dialog).
     bool click_creature(uint32_t id);
+    // Whether a click on the creature does anything: dialogue, merchant, smith, combat master or horse.
+    bool can_click(const game::Creature& c) const;
     // Klick auf ein Objekt: Behälter öffnen, Tür bedienen, Gegenstand aufheben. false: kein benutzbares Objekt.
     bool click_object(uint32_t id);
     // Klick auf eine Zelle: treppe.bin lenkt um, dann laufen. Bricht eine anstehende Handlung ab.
@@ -173,6 +176,13 @@ public:
     TradeState& trade() { return trade_; }
     const TradeState& trade() const { return trade_; }
     const rules::LootTables& loot_tables() { return loot(); }
+
+    // ---- Combat master (interact/master.cpp) ----
+    bool is_master(const game::Creature& c) const;
+    bool mastering() const { return master_.open; }
+    void end_master();
+    MasterState& master() { return master_; }
+    const MasterState& master() const { return master_; }
 
     // ---- Schmied (interact/smith.cpp) ----
     bool is_smith(const game::Creature& c) const;
@@ -344,6 +354,10 @@ private:
     void check_trade();
     bool open_smith(uint32_t creature);
     void check_smith();
+    bool open_master(uint32_t creature);
+    void check_master();
+    // Items that found no room: at the creature's feet, without one at the hero's.
+    void drop_at_creature(const std::vector<game::InventoryItem>& items, uint32_t creature_id);
     bool open_horse(uint32_t creature);
     void check_horse();
     void fire_box(const TriggerBox& b);
@@ -390,6 +404,7 @@ private:
     ItemSink* sink_ = &bag_;
     std::unique_ptr<rules::LootTables> loot_;
     SmithState smith_;
+    MasterState master_;
     HorseWindowState horse_;
     game::MountResult last_mount_ = game::MountResult::Ok;
     TradeState trade_;

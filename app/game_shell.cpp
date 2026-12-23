@@ -56,6 +56,7 @@
 #include "hud/hud_images.h"
 #include "hud/item_pictures.h"
 #include "hud/map_screens.h"
+#include "hud/master_window.h"
 #include "hud/quest_book.h"
 #include "hud/smith_window.h"
 #include "hud/trade_screen.h"
@@ -203,6 +204,7 @@ private:
     hud::Hud hud_;
     hud::TradeScreen trade_;      // Händlerfenster
     hud::SmithWindow smith_;      // Schmiedefenster
+    hud::MasterWindow master_;    // the combat master's window
     SharedChestPlay chest_play_;  // gemeinsame Truhe aller Helden (Karte 3349, nie im Original-Modus)
     bool other_window_open() const;
     hud::HorseWindow horse_;  // Pferdefenster
@@ -445,6 +447,8 @@ void GameShell::open_frontend() {
     trade_.window().set_pictures(item_pictures_.get());
     smith_.set_images(hud_images_.get());
     smith_.set_pictures(item_pictures_.get());
+    master_.set_images(hud_images_.get());
+    master_.set_pictures(item_pictures_.get());
     chest_play_.window().set_images(hud_images_.get());
     chest_play_.window().set_pictures(item_pictures_.get());
     horse_.set_images(hud_images_.get());
@@ -977,7 +981,7 @@ void GameShell::apply_tip_compare() {
 // Ein Fenster, das die gemeinsame Truhe nicht neben sich duldet: Dialog, Händler, Schmied, Pferd, Teleporter, Karten.
 bool GameShell::other_window_open() const {
     return (interact_ && (interact_->window_open() || interact_->trading() || interact_->smithing() ||
-                          interact_->horse_window_open() || interact_->portal_menu().open)) ||
+                          interact_->mastering() || interact_->horse_window_open() || interact_->portal_menu().open)) ||
            maps_.world_open() || book_.is_open();
 }
 
@@ -1383,8 +1387,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         const bool map_blocked =
             s.host().cinema() || chest_play_.window().is_open() ||
-            (interact_ && (interact_->trading() || interact_->smithing() || interact_->horse_window_open() ||
-                           (interact_->portal_menu().open && !stone_map)));
+            (interact_ && (interact_->trading() || interact_->smithing() || interact_->mastering() ||
+                           interact_->horse_window_open() || (interact_->portal_menu().open && !stone_map)));
         // Die Reise-Karte gilt nur, solange die Liste offen ist (Tod oder Dialog schließen sie).
         if (maps_.world().travel() && !(interact_ && interact_->portal_menu().open)) maps_.world().close();
         const bool was_travel = maps_.world().travel();
@@ -1398,6 +1402,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             interact_->close_portals();  // Esc, Kreuz oder M auf der Reise-Karte: keine Reise
         }
         hud::SmithFrame sm;
+        hud::MasterFrame ms;
         hud::HorseFrame hz;
         hud::ChestFrame cf;
         chest_play_.configure(settings_.shared_chest, game::ChestGate{original_, auto_.on, net_->is_guest()}, ini_);
@@ -1410,6 +1415,10 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             for (uint32_t id : sm.sounds)
                 if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
             if (!sm.message.empty()) log_line("Schmied: %s", sm.message.c_str());
+            ms = master_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
+            for (const uint32_t id : ms.sounds)
+                if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
+            if (!ms.message.empty()) log_line("Kampfmeister: %s", ms.message.c_str());
             mf = trade_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
             for (uint32_t id : mf.sounds)
                 if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
@@ -1426,9 +1435,10 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         hf = hud_.frame(*game_ui_, hi, s.character(), day_minutes);
         for (const uint32_t id : hf.sounds)
             if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
-        hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui || wf.over_ui || sm.over_ui || hz.over_ui || cf.over_ui;
+        hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui || wf.over_ui || sm.over_ui || ms.over_ui || hz.over_ui ||
+                     cf.over_ui;
         hf.click_used = hf.click_used || mf.click_used || bf.click_used || wf.click_used || sm.click_used ||
-                        hz.click_used || cf.click_used;
+                        hz.click_used || cf.click_used || ms.click_used;
         hf.escape_used = hf.escape_used || mf.escape_used || bf.escape_used || wf.escape_used || hz.escape_used;
         if (!hf.message.empty()) log_line("Oberfläche: %s", hf.message.c_str());
         if (hf.open_options) flow_.escape();
@@ -1452,7 +1462,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             if (!press_on_ui_) click_at(in.mouse_x, in.mouse_y);
         } else if (left && !press_on_ui_ && game_time_ - press_time_ > 0.4 &&
                    !(interact_ && (interact_->pending() != interact::ActionKind::None || interact_->blocks_world() ||
-                                   interact_->trading() || interact_->smithing()))) {
+                                   interact_->trading() || interact_->smithing() || interact_->mastering()))) {
             reorder_ -= dt;
             if (reorder_ <= 0) {
                 reorder_ = 0.1;
@@ -1485,7 +1495,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                 }
         // Rechte Taste: die gewählte Kampfkunst auf die Kreatur unter dem Zeiger und den Punkt (game/arts.h).
         if (art_click && s.has_combat() && !hf.over_ui && !hf.click_used && in.mouse_x >= 0 &&
-            !(interact_ && (interact_->blocks_world() || interact_->trading() || interact_->smithing()))) {
+            !(interact_ &&
+              (interact_->blocks_world() || interact_->trading() || interact_->smithing() || interact_->mastering()))) {
             const uint32_t foe = combat_view_.pick(s, actors_->hits(), view_, float(in.mouse_x), float(in.mouse_y));
             game::CellPos c;
             double x = g.hero().x, y = g.hero().y;
@@ -1673,11 +1684,13 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             maps_.set_compass(hud_, s, interact_.get());
             if (interact_) trade_.window().draw(*game_ui_, s.character(), interact_->trade().stock);
             if (interact_) smith_.draw(*game_ui_, *interact_, s.character());
+            if (interact_) master_.draw(*game_ui_, *interact_, s.character());
             if (interact_) horse_.draw(*game_ui_, *interact_, s);
             chest_play_.window().draw(*game_ui_, s.character(), chest_play_.chest());
             if (cinema_bars_ <= 0) hud_.draw(*game_ui_, s.character(), day_minutes);
             if (interact_) trade_.window().draw_overlay(*game_ui_, s.character(), interact_->trade().stock);
             if (interact_ && cinema_bars_ <= 0) smith_.draw_overlay(*game_ui_, hud_, *interact_, s.character());
+            if (interact_ && cinema_bars_ <= 0) master_.draw_overlay(*game_ui_, hud_, *interact_, s.character());
             chest_play_.window().draw_overlay(*game_ui_, s.character(), chest_play_.chest());
         }
         if (cinema_bars_ > 0) {
@@ -1854,6 +1867,7 @@ bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
                 if (!session_ || !session_->loaded() || !session_->has_character()) return false;
                 const game::HeroCharacter& h = session_->character();
                 return book_.target(t.substr(4), us, x, y) || hud::SmithWindow::target(t.substr(4), us, x, y) ||
+                       hud::MasterWindow::target(t.substr(4), us, x, y) ||
                        hud::HorseWindow::target(t.substr(4), us, x, y) ||
                        hud::MerchantWindow::target(t.substr(4), us, x, y) ||
                        hud::SharedChestWindow::target(t.substr(4), us, x, y) ||

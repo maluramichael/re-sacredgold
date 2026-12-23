@@ -21,6 +21,7 @@ bool Interaction::open_horse(uint32_t creature_id) {
     if (hs.riding()) return false;
     end_trade();
     end_smith();
+    end_master();
     horse_ = HorseWindowState();
     if (hs.is_trader(*c)) {
         horse_.trader = creature_id;

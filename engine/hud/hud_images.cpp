@@ -50,6 +50,15 @@ const HudPiece kPieces[] = {
     {249, "GUI_main_10.TGA", 60, 190, 120, 249},
     {250, "GUI_main_10.TGA", 124, 190, 184, 249},
     {251, "GUI_main_10.TGA", 222, 1, 234, 21},
+    // Combat master (0x6D2DF0, 0x6D49A0): step ring, symbol and rune slots, button, arrows, his portraits
+    {202, "GUI_main_06.TGA", 128, 68, 191, 131},
+    {246, "GUI_main_10.TGA", 128, 0, 216, 87},
+    {247, "GUI_main_10.TGA", 128, 88, 216, 175},
+    {253, "GUI_main_11.TGA", 61, 0, 121, 59},
+    {255, "GUI_main_11.TGA", 183, 0, 243, 59},
+    {357, "GUI_main_15.TGA", 0, 89, 50, 147},
+    {358, "GUI_main_15.TGA", 52, 89, 103, 147},
+    {833, "GUI_portraitX01.TGA", 0, 128, 95, 255},
     {256, "GUI_main_11.TGA", 0, 0, 60, 59},
     {258, "GUI_main_11.TGA", 122, 0, 182, 59},
     {259, "GUI_main_11.TGA", 0, 120, 60, 179},
@@ -359,6 +368,10 @@ ArtImages combo_images(int index) {
     return {first, uint16_t(first + 1), uint16_t(first + 2)};
 }
 
+std::string combo_symbol(int index) {
+    return "UI_COMBO" + std::to_string(index + 1) + ".TGA";
+}
+
 int portrait_image(int hero_class) {
     switch (hero_class) {
         case 1:
@@ -468,6 +481,8 @@ void HudImages::load(const TextureArchive& tex, Renderer& r) {
     add(kDayNightDisc);
     add(kDayNightAlpha);
     add(kMouseMain);
+    for (int i = 1; i <= 4; ++i) add(combo_symbol(i - 1));
+    for (int i = 1; i <= 3; ++i) add("GUI_HERO_COMBO" + std::to_string(i) + ".TGA");
 }
 
 void HudImages::release(Renderer& r) {

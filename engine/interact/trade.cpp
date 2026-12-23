@@ -37,6 +37,7 @@ bool Interaction::open_trade(uint32_t creature_id) {
     }
     trade_.stock.visit(merchant_key(*c), level, loot(), trade_.random, game::shop_hero(s_.character(), difficulty));
     end_smith();
+    end_master();
     trade_.creature = creature_id;
     trade_.creature_type = c->type;
     ++trade_.serial;

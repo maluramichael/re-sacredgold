@@ -216,7 +216,7 @@ Quellen, nur angesehen, nicht im Repo: das deutsche Let's Play https://www.youtu
 
 ## Offene Punkte
 
-- Seiten Kampfkünste und Kombos, Waffensätze 2 bis 5 mit Tasten 1 bis 5, Kunstplätze aus `0xCA` lesen, Bearbeitungsmodus der Leiste.
+- Waffensätze 2 bis 5 mit Tasten 1 bis 5, Kunstplätze aus `0xCA` lesen, Bearbeitungsmodus der Leiste.
 - Trefferchance, Schaden der Kunst, Bonusliste; Beschreibung einer Fertigkeit oder eines Attributs unter dem Zeiger; Pulsieren des "+" nach dem Aufstieg.
 - Einsammeln (Fenster fehlt). Schmiedefenster: module-smith.md.
 - Wahl des Heiltranks nach fehlendem Leben, Wirkung der übrigen Tränke.
@@ -275,7 +275,40 @@ Die drei Reiter über dem Rucksack (Texte 1155 bis 1157) und der Sortierknopf wa
 | Rechtsklick | legt die Kunst in den gewählten Kunstplatz | arts.md |
 | Schließen | lässt eine Kunst am Zeiger los | arts.md |
 | Tooltip | Name der Kunst an der Ecke des Bilds + (70, 32); am Sortierknopf `UI_TOOLTIP_AUTOSORT`; auf der Kombo-Seite Text 9922 | arts.md, inventory.md |
-| Kombos | die Seite ist leer. Kombos braucht den Kampfmeister mit seinem Fenster und die Ablauflogik, beides gibt es nicht (Folgekarte) | |
+| Kombos | see "Combos page and combat master" below | |
 | Sortieren | `HeroInventory::sort_backpack(by_rows)`: nach Kategorie in der Reihenfolge 28, 30, 31, 8, 20, 9, 15, 14, 16, 5, 17, 18, 19, 6, 13, 21 bis 25, 29, 33, 0, 10, 11, 12, 27, 1, 26, 7, 2, 3, 4, darin große Flächen zuerst, dann zeilen- oder spaltenweise neu gelegt; passt etwas nicht, bleibt alles wie es war. Jeder Druck wechselt zwischen Zeilen (erster Druck) und Spalten, Bild 71 oder 73 | inventory.md "The sort"; die Kategorienfolge dort am Code gelesen, nicht an der Exe nachgeprüft |
 
 Test: `hud_pages` (Klicks in fünf Auflösungen, Zeiger, Kunstplatz, Schließen, Sortieren), `hud_inventory_sort` (Reihenfolge und Füllrichtung). Testskript: `click hud:tab:N`, `hud:spot:ID`, `hud:sort`.
+
+## Combos page and combat master (2026-12-23, card SAC-6007)
+
+Read in the GOG exe 2.28 and OpenSacred `arts.md`, checked against the running original (`tools/oracle/native/`, master type 317 at 3258,2851). Code: `engine/hud/combos_page.cpp`, `engine/hud/master_window.*`, `engine/game/combo_master.*`, `engine/interact/master.*`. Tests `hud_combos_page` and `hud_combat_master` (`tests/test_combo_master.cpp`) click through both in 1024x768, 1920x1080, 3840x2160 and 1280x1024; `SACRED_MASTER_SHOTS=<folder>` writes pictures.
+
+### Combos page (`0x6BFCF0` layout, `0x6BF420` input, `0x6BF6F0` draw)
+
+- Third page of the inventory: `GUI_hero_combo1..3.tga` tinted `0xAFFFFFFF`, four controls of 64 x 64 at (32, 32), (320, 32), (32, 140), (320, 140) with the symbols `UI_COMBO1..4.TGA`, beside each a line "name: level" per step.
+- Left press: the combo (also an empty one) hangs on the pointer; a left press on a slot of the bar puts it there (id `0x200 + index`), any other press lets it go. Right press: into the selected slot.
+- Tooltip `UI_TOOLTIP_COMBOSYMBOL`, with the master's window open text 9937.
+- Tooltip of a combo on the bar (`0x581550`, mode 3): the steps and "Regeneration: x.xs" (wait / speed), at the slot's corner - (92, 92).
+
+### The combat master (`0x52AB70`, window `0x6D1460`)
+
+A creature with mark 25 and without a dialogue opens the inventory on the combos page and `UI_WND_MASTER`: 640 x 336 top left, the portrait (type 317 picture 833, type 84 picture 896, else the dialogue's), title 1198, tabs `UI_MASTER_COMBO` and `UI_MASTER_LOTTO`. Closing the inventory closes it. Sounds 7110 (window) and 7000 (combos page).
+
+**COMBO** (`0x6D26D0` input, `0x6D2DF0` draw):
+
+- A combo from the pointer into the frame loads its steps (`0x6D2130`) and shows the arts page; the frame pressed again gives it back.
+- Steps: the left button swaps the step's art with the one on the pointer, the right button empties it. While the window is open the Vampiress can take her night arts by day.
+- Price (`0x6D23E0`): the number of steps that hold an art times the sum of 100 x level over the steps whose art or level changed.
+- The button is lit where gold >= price, but `0x6D22A0` makes the combo only where the price is below the gold. Followed as in the original. It sets the combo (not ready), takes the gold and empties the page (sounds 7100, 7000).
+
+**EXCHANGE** (`0x6D3C80` draw, `0x6D5760` input):
+
+- Four slots for runes (from the pointer), a result slot, a button. Price by the number of runes: 2, 3, 4 runes cost `lotto2`, `lotto3`, `lotto4` of balance.bin (offset `0x6A4`: 100, 500, 2000).
+- The button (`0x6D4520`): two runes give a random rune of every class, three one of the hero's class, four the one chosen with the arrows. The lists (`0x6D4160`) are the item types 5375 to 5782 that name an art, in order.
+- The made rune waits in the result: left press to the pointer, right press into the backpack. As the window hides, the runes of the slots and the result go back into the backpack (without room: at the master's feet).
+
+Differences: a press on a filled slot with something else than a rune on the pointer does nothing (the original loses that item). The runes are drawn as their item pictures, not as turning models.
+
+Test script: `click hud:combo:N`, `hud:master:tab:N`, `hud:master:symbol`, `hud:master:step:N`, `hud:master:button`, `hud:master:slot:N`, `hud:master:result`, `hud:master:left`, `hud:master:right`.
+

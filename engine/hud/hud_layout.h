@@ -79,6 +79,10 @@ bool grid_cell_at(float vx, float vy, int& cx, int& cy);
 // eines Klicks ist die unter dem Zeiger weniger diesem Versatz.
 float held_offset(int cells);
 const RectF kSortButton{-2, 642, 34, 34};  // (−2, 254) im Fenster, Bild 71
+// The four controls of the combos page (0x6BFCF0: (32, 32), (320, 32), (32, 140), (320, 140) in the page).
+inline RectF combo_control(int i) {
+    return RectF{kBackpackWindow.x + (i % 2 ? 320.0f : 32.0f), kBackpackWindow.y + (i / 2 ? 140.0f : 32.0f), 64, 64};
+}
 
 // ---- Ausrüstung (cUI_Equipment bei 656, 388, 256 x 256) --------------------------------------------------------
 const RectF kEquipmentWindow{656, 388, 256, 256};

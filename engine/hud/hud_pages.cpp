@@ -82,19 +82,14 @@ bool Hud::frame_pages(Ui& ui, const HudInput& in, game::HeroCharacter& hero, Hud
         if (in.left_pressed && page_ != t) {
             page_ = t;
             held_art_ = 0;
+            held_combo_ = -1;
             out.sounds.push_back(kSoundClick);
         }
         return press;
     }
     if (page_ == 0) return frame_sort(ui, in, hero, out);
     if (!over(kBackpackWindow)) return false;
-    if (page_ == kPageCombos) {
-        tip_text_ = res_text(hero.data(), 9922);
-        tip_x_ = kBackpackWindow.x + kBackpackWindow.w * 0.5f;
-        tip_y_ = kBackpackWindow.y + 20;
-        tip_anchor_ = kBagAnchor;
-        return press;
-    }
+    if (page_ == kPageCombos) return frame_combos_page(ui, in, hero);
     return frame_arts_page(ui, in, hero, out);
 }
 
@@ -130,7 +125,7 @@ bool Hud::frame_arts_page(Ui& ui, const HudInput& in, game::HeroCharacter& hero,
     if (in.left_pressed) {
         if (held_art_)
             held_art_ = 0;
-        else if (art && !hero.inventory().held() && !art_refused(hero.hero_class(), spot->id, night_))
+        else if (art && !hero.inventory().held() && (master_open_ || !art_refused(hero.hero_class(), spot->id, night_)))
             held_art_ = spot->id;
         else if (art && !hero.inventory().held())
             out.message = "Kunst nur zur anderen Tageszeit";
@@ -163,7 +158,7 @@ void Hud::draw_arts_page(Ui& ui, game::HeroCharacter& hero) {
         const RectF r{kBackpackWindow.x + s.x, kBackpackWindow.y + s.y, kArtIcon, kArtIcon};
         const ArtImages ai = art_page_images(s.id);
         const bool known = game::find_art(hero, s.id) != nullptr;
-        const bool usable = known && !art_refused(cls, s.id, night_);
+        const bool usable = known && (master_open_ || !art_refused(cls, s.id, night_));
         const int piece = usable ? ai.vivid : ai.grey;
         if (piece) draw_piece(ui, img, piece, r, kBagAnchor);
         draw_piece(ui, img, kImageFrame, r, kBagAnchor);
@@ -175,6 +170,7 @@ RectF page_target(const std::string& name, int hero_class) {
     if (std::sscanf(name.c_str(), "tab:%d", &a) == 1 && a >= 0 && a <= 2)
         return RectF{tab_geometry().left[a] + 16, kBackpackWindow.y - 36, 96, 43};
     if (name == "sort") return kSortButton;
+    if (std::sscanf(name.c_str(), "combo:%d", &a) == 1) return a >= 0 && a < 4 ? combo_control(a) : RectF{};
     if (std::sscanf(name.c_str(), "spot:%d", &a) != 1) return RectF{};
     for (const bool night : {false, true})
         for (const ArtSpot& s : art_page_spots(hero_class, night))

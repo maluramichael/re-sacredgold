@@ -4,9 +4,11 @@
 #include <cmath>
 #include <cstdio>
 
+#include "game/arts.h"
 #include "game/hero_character.h"
 #include "game/trade.h"
 #include "gamedata/gamedata.h"
+#include "gamedata/hero_template.h"
 #include "rules/balance.h"
 #include "rules/character.h"
 #include "rules/item_sets.h"
@@ -184,6 +186,20 @@ StatsView stats_view(const game::HeroCharacter& hero) {
     s.skill_points = hero.skill_points();
     s.skills_to_learn = hero.skills_to_learn();
     return s;
+}
+
+std::vector<TipLine> combo_lines(const GameData& gd, const HeroCombo& c, bool with_time) {
+    std::vector<TipLine> out;
+    for (size_t i = 0; i < 4; ++i) {
+        const int name = c.arts[i] ? game::art_name_text(int(c.arts[i] & 0xffff)) : 0;
+        if (name) out.push_back({res_text(gd, uint32_t(name)) + ": " + std::to_string(c.levels[i])});
+    }
+    if (with_time) {
+        char time[32];
+        std::snprintf(time, sizeof(time), "%.1f", double(c.speed == 0 ? c.wait : c.wait / c.speed));
+        out.push_back({res_text(gd, 1107) + ": " + time + res_text(gd, 1146)});
+    }
+    return out;
 }
 
 }  // namespace sacred::hud

@@ -12,6 +12,7 @@
 
 namespace sacred {
 struct GameData;
+struct HeroCombo;
 struct ItemValues;
 }  // namespace sacred
 namespace sacred::game {
@@ -86,6 +87,10 @@ struct StatsView {
     int attribute_points = 0, skill_points = 0, skills_to_learn = 0;
 };
 StatsView stats_view(const game::HeroCharacter& hero);
+
+// The description of a combo (0x581550): a line per step that holds an art, "name: level"; with_time appends the
+// time it takes to be ready at its regeneration's speed (mode 3, the bar's tooltip; mode 2 is the combos page).
+std::vector<TipLine> combo_lines(const GameData& gd, const HeroCombo& c, bool with_time);
 
 // Text einer global.res-Zahl (leer, wenn es ihn nicht gibt).
 std::string res_text(const GameData& gd, uint32_t number);
