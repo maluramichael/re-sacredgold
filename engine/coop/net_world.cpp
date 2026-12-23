@@ -1,4 +1,5 @@
 #include "coop/net_world.h"
+#include "coop/remote_forms.h"
 
 #include <algorithm>
 #include <atomic>
@@ -559,6 +560,7 @@ void HostWorld::update_heroes(double now) {
         if (p != ps.end()) {
             h.hero_class = p->hero_class;
             if (p->has_state && p->states.sample(now, &st, &speed)) {
+                h.hero_class = shown_type(p->hero_class, st);  // her reach follows the form
                 m.x = st.x;
                 m.y = st.y;
                 // NOLINTNEXTLINE(bugprone-signed-char-misuse): Stockwerk ist eine kleine Zahl mit Vorzeichen

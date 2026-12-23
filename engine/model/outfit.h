@@ -70,6 +70,10 @@ std::vector<OutfitPiece> hero_outfit(const ItemTable& items, uint32_t hero_class
 // links; andere Gegenstände bleiben außen vor (die Modelle der Kreaturen bringen ihre Kleidung mit).
 OutfitSlots creature_hands(const ItemTable& items, const WeaponTable& weapons, const std::vector<int32_t>& equipment);
 
+// Weapon class of the motions of a hero who wears this (0x546F80): the kind of the weapon in the right hand, else of
+// the one in the left, 14 counts as 12, 0 without one. The night form (class 7) always moves with class 0 (0x5467C9).
+int motion_weapon_class(const WeaponTable& weapons, uint32_t hero_class, const OutfitSlots& slots);
+
 // Weltmatrizen des Teils aus der Pose des Trägers.
 std::vector<Mat34> mounted_world(const Mounting& m, const std::vector<GrnBone>& item_skeleton,
                                  const std::vector<Mat34>& item_bind, const std::vector<GrnBone>& host_skeleton,

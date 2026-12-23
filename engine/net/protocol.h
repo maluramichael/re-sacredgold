@@ -6,6 +6,7 @@
 //   "RSGN"  Spiel zwischen Host und Spielern (Kopf 16 Byte, siehe PacketHeader),
 //   "RSGM"  Master-Server (Kopf 12 Byte, siehe MasterHeader).
 // Alle Zahlen little-endian, Datagramme höchstens kMaxDatagram Byte (passt ohne Zerlegung durch VPN-Tunnel).
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -17,7 +18,7 @@ namespace sacred::net {
 constexpr uint16_t kProtocolVersion = 1;
 // Stand der Spielregeln im Netz: muss bei Host und Spieler gleich sein (Spieler mit anderem Stand werden
 // abgewiesen). Erhöhen, sobald sich übertragene Werte oder die Welt-Erzeugung ändern.
-constexpr uint32_t kEngineNetVersion = 3;
+constexpr uint32_t kEngineNetVersion = 4;
 constexpr uint16_t kDefaultGamePort = 26180;
 constexpr uint16_t kDefaultMasterPort = 26181;
 constexpr size_t kMaxDatagram = 1200;
@@ -44,6 +45,7 @@ enum class MsgType : uint8_t {
     PlayerStates = 18,  // Host -> Spieler, unzuverlässig: Lagen aller anderen Helden
     OwnState = 19,      // Spieler -> Host, unzuverlässig: Lage des eigenen Helden
     Chat = 20,          // zuverlässig: Chatzeile
+    HeroLook = 21,      // reliable: what a hero wears, on every change and to everyone who joins
     App = 32,           // Daten der Anwendung (coop/net_world.h); die Netzschicht liest sie nicht
 };
 const char* msg_type_name(MsgType t);
@@ -114,11 +116,30 @@ struct PlayerInfoMsg {
 };
 // Lage eines Helden: Welteinheiten, Ebene, Gangart (0 Stehen, 2 Laufen wie game::Gait), Richtung als Winkel
 // (0..65535 = 0..360 Grad im Raster).
+// form is the present creature type of a hero who can change it (Vampiress: 6 by day, 7 at night), 0 for the class.
+// change says which change of form runs or has just happened, change_ms how long ago it began, change_ms_len how long
+// its motion takes: the others show the motion and its effect from these.
+enum class FormChange : uint8_t { None = 0, ToNight = 1, ToDay = 2, RanOut = 3 };
 struct HeroNetState {
     float x = 0, y = 0;
     int8_t floor = 0;
     uint8_t gait = 0;
     uint16_t heading = 0;
+    uint8_t form = 0;
+    FormChange change = FormChange::None;
+    uint16_t change_ms = 0;
+    uint16_t change_ms_len = 0;
+};
+// Item types in the equipment slots of a hero (rules::EquipSlot), 0 empty.
+constexpr size_t kLookSlots = 19;
+struct HeroLook {
+    std::array<uint32_t, kLookSlots> worn{};
+    bool operator==(const HeroLook& o) const { return worn == o.worn; }
+    bool operator!=(const HeroLook& o) const { return worn != o.worn; }
+};
+struct HeroLookMsg {
+    uint8_t id = 0;  // set by the host when passing it on
+    HeroLook look;
 };
 struct PlayerStateEntry {
     uint8_t id = 0;
@@ -144,6 +165,8 @@ std::vector<uint8_t> encode_player_states(uint32_t time_ms, const std::vector<Pl
 bool decode_player_states(PacketReader& r, uint32_t* time_ms, std::vector<PlayerStateEntry>* list);
 std::vector<uint8_t> encode_own_state(uint32_t time_ms, const HeroNetState& s);
 bool decode_own_state(PacketReader& r, uint32_t* time_ms, HeroNetState* s);
+std::vector<uint8_t> encode_hero_look(const HeroLookMsg& m);
+bool decode_hero_look(PacketReader& r, HeroLookMsg* m);
 std::vector<uint8_t> encode_chat(const ChatMsg& m);
 bool decode_chat(PacketReader& r, ChatMsg* m);
 // Prüft eine Lage auf Unsinn (NaN, unendlich, weit außerhalb der Welt).

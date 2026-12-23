@@ -8,6 +8,7 @@
 #include "game/clock.h"
 #include "game/combat.h"
 #include "game/coords.h"
+#include "game/form_change.h"
 #include "game/game.h"
 #include "game/hero_character.h"
 #include "game/session.h"
@@ -31,6 +32,42 @@ constexpr double kCometRing = 110.0;  // world units from her, down to a quarter
 constexpr double kPi = 3.14159265358979;
 
 }  // namespace
+
+std::vector<ArtVisual> change_comets(double x, double y, int floor, const FormClock& c) {
+    std::vector<ArtVisual> out;
+    const double change = kChangeAt * c.len;
+    if (c.change != FormClock::Change::ToNight || c.t >= change) return out;
+    for (int k = 0; k < kComets; ++k)
+        for (int i = 0; i < kCometSteps; ++i) {
+            const double at = c.t - i * kCometStep;
+            if (at < 0) continue;
+            const double angle = 2.0 * kPi * k / kComets + kCometTurn * at;
+            const double ring = kCometRing * (1.0 - 0.75 * at / change);
+            ArtVisual v;
+            v.kind = ArtVisual::Kind::Bolt;
+            v.x = x + ring * std::cos(angle);
+            v.y = y + ring * std::sin(angle);
+            v.lift = 45.0 + 35.0 * std::sin(1.7 * at + 2.1 * k);
+            v.floor = floor;
+            v.color = 0xffff4060u;
+            v.radius = 10;
+            v.art = kChangeArt;
+            out.push_back(v);
+        }
+    return out;
+}
+
+ArtFx ran_out_fx(double x, double y, int floor) {
+    ArtFx e;
+    e.art = kChangeArt;
+    e.role = ArtFx::Role::There;
+    e.x = x;
+    e.y = y;
+    e.floor = floor;
+    e.radius = 40;
+    e.color = 0xffff8080u;
+    return e;
+}
 
 bool HeroArts::night_form() const {
     return hero().hero_class() == rules::kVampiressNight || effect_left(kNightForm) > 0;
@@ -67,29 +104,24 @@ void HeroArts::enter_night_form(int level, double seconds) {
     add_effect(e);
 }
 
-// The balls of light that circle her with long tails until art 1022 changes her at half its motion. Without state: each
-// place follows from the time in the motion.
-void HeroArts::add_change_comets() {
-    if (action_.id != kNightForm || action_.approaching || action_.acted) return;
+// The balls of light circle her until art 1022 changes her at half its motion.
+void HeroArts::add_own_comets() {
+    if (action_.acted) return;
     const Hero& h = s_.game().hero();
-    const double change = 0.5 * action_.len;
-    for (int k = 0; k < kComets; ++k)
-        for (int i = 0; i < kCometSteps; ++i) {
-            const double t = action_.t - i * kCometStep;
-            if (t < 0 || change <= 0) continue;
-            const double angle = 2.0 * kPi * k / kComets + kCometTurn * t;
-            const double ring = kCometRing * (1.0 - 0.75 * (std::min)(1.0, t / change));
-            ArtVisual v;
-            v.kind = ArtVisual::Kind::Bolt;
-            v.x = h.x + ring * std::cos(angle);
-            v.y = h.y + ring * std::sin(angle);
-            v.lift = 45.0 + 35.0 * std::sin(1.7 * t + 2.1 * k);
-            v.floor = h.floor;
-            v.color = 0xffff4060u;
-            v.radius = 10;
-            v.art = kNightForm;
-            visuals_.push_back(v);
-        }
+    for (const ArtVisual& v : change_comets(h.x, h.y, h.floor, form_clock())) visuals_.push_back(v);
+}
+
+FormClock HeroArts::form_clock() const {
+    FormClock c;
+    if (playing() && (action_.id == kNightForm || action_.id == kNightForm + 1)) {
+        c.change = action_.id == kNightForm ? FormClock::Change::ToNight : FormClock::Change::ToDay;
+        c.t = action_.t;
+        c.len = action_.len;
+    } else if (now_ - ran_out_at_ < kRanOutShown) {
+        c.change = FormClock::Change::RanOut;
+        c.t = now_ - ran_out_at_;
+    }
+    return c;
 }
 
 // Zurück in die Tagesform, gleich wodurch: die Erweckten fallen (0x5307A6..0x530C9A).
@@ -105,11 +137,11 @@ void HeroArts::leave_night_form() {
 // Die Zeit ist um: nur dann stehen der Ring und sein Ton um sie (0x587ED0, 0x5306A9), nicht bei 1022 und 1023.
 void HeroArts::night_form_ran_out() {
     leave_night_form();
+    ran_out_at_ = now_;
     const Hero& h = s_.game().hero();
-    fx_art_ = kNightForm;
-    fx(ArtFx::Role::There, h.x, h.y, h.floor, 40, 0xffff8080u);
-    fx_art_ = 0;
-    sound(2085, h.x, h.y, h.floor);
+    const ArtFx e = ran_out_fx(h.x, h.y, h.floor);
+    fx(e.role, e.x, e.y, e.floor, e.radius, e.color, e.art);
+    sound(kRanOutSound, h.x, h.y, h.floor);
 }
 
 // Tag (05:20 bis 20:20 ohne die Grenzen, 0x41BA60) und kein Verlies (0x63D260, 0x63D180).

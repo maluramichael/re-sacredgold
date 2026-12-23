@@ -32,6 +32,7 @@ struct RemotePlayer {
     std::string name;
     StateBuffer states;  // geglättete Lage
     bool has_state = false;
+    HeroLook look;    // what the hero wears
     double rtt = -1;  // Laufzeit (nur beim Host je Spieler bekannt)
 };
 
@@ -93,6 +94,8 @@ public:
         local_ = s;
         have_local_ = true;
     }
+    // What the own hero wears; goes out when it changes.
+    void set_local_look(const HeroLook& look);
     void send_chat(const std::string& text);
     // Daten der Anwendung an einen Spieler; body höchstens kMaxDatagram - kHeaderSize.
     void send_app(uint8_t player, const std::vector<uint8_t>& body, bool reliable);
@@ -124,6 +127,7 @@ private:
     void handle_delivered(Client& c, const Delivered& msg, double now);
     void drop_client(size_t index, LeaveReason why, double now);
     void send_raw(const NetAddress& to, MsgType type, uint32_t session, const std::vector<uint8_t>& body);
+    void pass_on_looks(double now);
     void broadcast_reliable(MsgType type, const std::vector<uint8_t>& body, uint8_t except);
     void send_register(double now);
     RemotePlayer* player(uint8_t id);
@@ -143,7 +147,9 @@ private:
     double now_ = 0;
     HeroNetState local_;
     bool have_local_ = false;
-    double last_states_ = -1e9;
+    HeroLook look_;
+    bool look_dirty_ = false;
+    double last_states_ = -1e9, last_looks_ = -1e9;
     double start_ = -1;
     // Master
     NetAddress master_;
@@ -169,6 +175,8 @@ public:
         local_ = s;
         have_local_ = true;
     }
+    // What the own hero wears; goes out when it changes.
+    void set_local_look(const HeroLook& look);
     void send_chat(const std::string& text);
     void send_app(const std::vector<uint8_t>& body, bool reliable);
     std::vector<AppMessage> take_app() { return std::exchange(app_, {}); }
@@ -193,6 +201,8 @@ public:
 
 private:
     void handle_delivered(const Delivered& msg, double now);
+    void take_states(PacketReader& r, double now);
+    void send_look(double now);
     void send_hello(double now);
     void fail(const std::string& why);
     RemotePlayer* player(uint8_t id);
@@ -215,8 +225,9 @@ private:
     double now_ = 0;
     HeroNetState local_;
     bool have_local_ = false;
+    HeroLook look_, sent_look_;
     double phase_start_ = -1;  // Beginn des Verbindens bzw. Wiederverbindens
-    double last_hello_ = -1e9, last_join_ = -1e9, last_states_ = -1e9;
+    double last_hello_ = -1e9, last_join_ = -1e9, last_states_ = -1e9, last_look_ = -1e9;
     double start_ = -1;
     NetAddress master_;
     uint32_t listing_id_ = 0;

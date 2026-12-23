@@ -4,7 +4,7 @@ Teil von [module-net.md](../module-net.md).
 
 ## Protokoll
 
-Zwei Protokolle teilen sich einen UDP-Port, unterschieden an den ersten vier Bytes: `RSGN` (Spiel) und `RSGM` (Master). Alle Zahlen little-endian, Datagramme höchstens 1.200 Byte, nur IPv4. Version 1 (`kProtocolVersion`); Pakete anderer Version werden verworfen. Dazu `kEngineNetVersion` (3): Stand der Spielregeln im Netz, muss bei Host und Spieler gleich sein.
+Zwei Protokolle teilen sich einen UDP-Port, unterschieden an den ersten vier Bytes: `RSGN` (Spiel) und `RSGM` (Master). Alle Zahlen little-endian, Datagramme höchstens 1.200 Byte, nur IPv4. Version 1 (`kProtocolVersion`); Pakete anderer Version werden verworfen. Dazu `kEngineNetVersion` (4): Stand der Spielregeln im Netz, muss bei Host und Spieler gleich sein.
 
 ### Spiel (`RSGN`)
 
@@ -32,11 +32,12 @@ Kopf, 16 Byte:
 | 8 | Punch | Host → Spieler | dreimal nach Introduce | leer, wird verworfen (öffnet die NAT-Zuordnung) |
 | 16 | PlayerJoined | Host → Spieler | zuverlässig | u8 Nummer, u8 Klasse, Text Name |
 | 17 | PlayerLeft | Host → Spieler | zuverlässig | u8 Nummer, u8 Grund |
-| 18 | PlayerStates | Host → Spieler | unzuverlässig, 20 je Sekunde | u32 Uhr des Hosts in ms, u8 Anzahl, je Held: u8 Nummer, f32 x, f32 y, i8 Ebene, u8 Gangart, u16 Richtung |
+| 18 | PlayerStates | Host → Spieler | unzuverlässig, 20 je Sekunde | u32 Uhr des Hosts in ms, u8 Anzahl, je Held: u8 Nummer, f32 x, f32 y, i8 Ebene, u8 Gangart, u16 Richtung, u8 Gestalt (Kreaturtyp, 0: Klasse), u8 Wechsel (0 keiner, 1 in die Nachtform, 2 zurück, 3 Zeit abgelaufen), u16 ms seit seinem Beginn, u16 ms Länge seiner Bewegung |
 | 19 | OwnState | Spieler → Host | unzuverlässig, 20 je Sekunde | u32 Uhr des Spielers in ms, ein Held wie oben |
 | 20 | Chat | beide | zuverlässig | u8 Spielernummer (der Host setzt sie beim Weiterreichen), Text (120) |
+| 21 | HeroLook | beide | zuverlässig, bei jeder Änderung, höchstens alle 0,25 s; vom Host auch an jeden Neuen | u8 Spielernummer (der Host setzt sie), 19 x u32 Item-Typ je Ausrüstungsplatz (0 leer) |
 
-Lagen in Welteinheiten (`game/coords.h`), Gangart wie `game::Gait` (0 Stehen, 2 Laufen), Richtung als Winkel 0 bis 65.535 für 0 bis 360 Grad im Raster. Belegt (`net_protocol`): die Lagen zweier Helden passen in 47 Byte.
+Lagen in Welteinheiten (`game/coords.h`), Gangart wie `game::Gait` (0 Stehen, 2 Laufen), Richtung als Winkel 0 bis 65.535 für 0 bis 360 Grad im Raster. Belegt (`net_protocol`): die Lagen zweier Helden passen in 59 Byte.
 
 ### Zuverlässigkeit (eigene Festlegung)
 

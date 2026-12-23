@@ -242,7 +242,8 @@ int ArtEffects::apply(Particles& particles, const game::ArtFx& e) {
     return n;
 }
 
-int ArtEffects::update(Particles& particles, game::GameSession& session, double dt) {
+int ArtEffects::update(Particles& particles, game::GameSession& session, double dt,
+                       const std::vector<game::ArtVisual>& others) {
     if (!session.has_combat()) return 0;
     game::HeroArts& arts = session.combat().arts();
     const int floor = session.game().hero().floor;
@@ -252,7 +253,12 @@ int ArtEffects::update(Particles& particles, game::GameSession& session, double 
     clock_ += dt;
     if (clock_ < kEvery) return n;
     clock_ = std::fmod(clock_, kEvery);
-    for (const game::ArtVisual& v : arts.visuals()) {
+    return n + wave(particles, arts.visuals(), floor) + wave(particles, others, floor);
+}
+
+int ArtEffects::wave(Particles& particles, const std::vector<game::ArtVisual>& visuals, int floor) {
+    int n = 0;
+    for (const game::ArtVisual& v : visuals) {
         if (v.floor != floor || v.kind == game::ArtVisual::Kind::Burst) continue;
         const ArtFxSpec* s = art_fx_spec(v.art);
         if (!s) continue;

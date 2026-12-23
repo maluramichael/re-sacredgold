@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "game/session.h"
+#include "model/outfit.h"
 #include "scene/actor_models.h"
 #include "scene/world_scene.h"
 
@@ -25,6 +26,10 @@ struct RemoteFigure {
     double dir_x = 1, dir_y = 1;
     bool running = false;
     double clip_time = 0;  // Zeit in der Bewegung (schon mit dem Takt der Klasse)
+    int weapon_class = 0;  // of the motions (motion_weapon_class)
+    std::vector<OutfitPiece> pieces;
+    int art_slot = 0;     // motion of an art instead of standing and running, 0 none
+    double art_part = 0;  // how far into it, 0 to 1
 };
 
 struct PlayerFigureStats {

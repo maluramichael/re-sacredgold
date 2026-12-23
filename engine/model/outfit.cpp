@@ -98,6 +98,14 @@ OutfitSlots creature_hands(const ItemTable& items, const WeaponTable& weapons, c
     return slots;
 }
 
+int motion_weapon_class(const WeaponTable& weapons, uint32_t hero_class, const OutfitSlots& slots) {
+    if (hero_class == 7) return 0;
+    for (const int hand : {kRightHand, kLeftHand})
+        if (const WeaponRecord* w = weapons.find(slots[size_t(hand)]))
+            return w->weapon_kind == 14 ? 12 : w->weapon_kind;
+    return 0;
+}
+
 std::vector<Mat34> mounted_world(const Mounting& m, const std::vector<GrnBone>& item_skeleton,
                                  const std::vector<Mat34>& item_bind, const std::vector<GrnBone>& host_skeleton,
                                  const std::vector<Mat34>& host_world) {

@@ -63,6 +63,12 @@ bool StateBuffer::sample(double now, HeroNetState* out, double* speed) const {
         out->y = float(double(a.s.y) + dy * f);
         out->gait = a.s.gait;
         out->heading = a.s.heading;
+        out->form = a.s.form;
+        out->change = a.s.change;
+        out->change_ms = a.s.change_ms;
+        out->change_ms_len = a.s.change_ms_len;
+        if (a.s.change == b.s.change && b.s.change_ms > a.s.change_ms)
+            out->change_ms = uint16_t(a.s.change_ms + (b.s.change_ms - a.s.change_ms) * f);
         if (speed && span > 1e-6) *speed = dist / span;
         return true;
     }

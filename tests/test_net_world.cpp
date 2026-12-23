@@ -16,12 +16,14 @@
 #include "assets/vfs.h"
 #include "check.h"
 #include "coop/net_world.h"
+#include "coop/remote_forms.h"
 #include "game/arts.h"
 #include "game/combat.h"
 #include "game/hero_character.h"
 #include "game/session.h"
 #include "interact/interaction.h"
 #include "net/peers.h"
+#include "net_memory.h"
 #include "rules/party.h"
 
 using namespace sacred;
@@ -30,37 +32,6 @@ using sacred::test::check;
 namespace {
 
 constexpr double kDt = 1.0 / 30.0;
-
-struct Wire {
-    std::map<net::NetAddress, std::deque<net::Datagram>> inbox;
-};
-
-class End : public net::DatagramTransport {
-public:
-    End(Wire& w, uint16_t port) : w_(w) {
-        addr_.ip = 0x7f000001u;
-        addr_.port = port;
-    }
-    bool send(const net::NetAddress& to, const uint8_t* d, size_t n) override {
-        net::Datagram g;
-        g.addr = addr_;
-        g.data.assign(d, d + n);
-        w_.inbox[to].push_back(std::move(g));
-        return true;
-    }
-    bool receive(net::Datagram* out) override {
-        std::deque<net::Datagram>& q = w_.inbox[addr_];
-        if (q.empty()) return false;
-        *out = std::move(q.front());
-        q.pop_front();
-        return true;
-    }
-    net::NetAddress local_address() const override { return addr_; }
-
-private:
-    Wire& w_;
-    net::NetAddress addr_;
-};
 
 std::string fmt(const char* f, ...) {
     char buf[512];
@@ -119,17 +90,6 @@ bool down(game::GameSession& s, uint32_t id) {
     return f && (f->phase == game::CreatureFight::Phase::Dying || f->phase == game::CreatureFight::Phase::Dead);
 }
 
-net::HeroNetState state_of(const game::GameSession& s) {
-    const game::Hero& h = s.game().hero();
-    net::HeroNetState st;
-    st.x = float(h.x);
-    st.y = float(h.y);
-    st.floor = int8_t(h.floor);
-    st.gait = uint8_t(h.gait);
-    st.heading = net::heading_from_dir(h.dir_x, h.dir_y);
-    return st;
-}
-
 // Eine begehbare Zelle bei (cx, cy) oder in der Nähe auf Ebene 0.
 bool walkable_near(game::GameSession& s, int* cx, int* cy) {
     for (int d = 0; d < 12; ++d)
@@ -176,8 +136,8 @@ struct Pair {
     }
     void step() {
         now += kDt;
-        host->set_local_state(state_of(*hs));
-        client->set_local_state(state_of(*cs));
+        host->set_local_state(coop::hero_state(*hs));
+        client->set_local_state(coop::hero_state(*cs));
         host->update(now);
         client->update(now);
         hs->update(kDt);

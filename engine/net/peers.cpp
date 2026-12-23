@@ -24,6 +24,7 @@ struct ChatBucket {
 };
 
 constexpr double kReserveSeconds = 60.0;  // Platz eines verlorenen Spielers bleibt so lange frei
+constexpr double kLookInterval = 0.25;    // seconds between two messages about what a hero wears
 
 }  // namespace
 
@@ -53,6 +54,8 @@ struct NetHost::Client {
     ChatBucket chat;
     HeroNetState latest;
     bool has_latest = false;
+    HeroLook look;
+    bool look_dirty = false;  // not passed on yet
     explicit Client(uint32_t session, const ConnectionConfig& cfg) : conn(session, cfg) {}
 };
 
@@ -262,12 +265,14 @@ void NetHost::handle_hello(const NetAddress& from, const HelloMsg& m, double now
     host_info.hero_class = uint8_t(me_.hero_class);
     host_info.name = me_.name;
     c->conn.send_reliable(MsgType::PlayerJoined, encode_player_info(host_info));
+    c->conn.send_reliable(MsgType::HeroLook, encode_hero_look({0, look_}));
     for (auto& o : clients_) {
         PlayerInfoMsg pi;
         pi.id = o->id;
         pi.hero_class = uint8_t(o->hero_class);
         pi.name = o->name;
         c->conn.send_reliable(MsgType::PlayerJoined, encode_player_info(pi));
+        c->conn.send_reliable(MsgType::HeroLook, encode_hero_look({o->id, o->look}));
     }
     PlayerInfoMsg me;
     me.id = c->id;
@@ -324,6 +329,14 @@ void NetHost::handle_delivered(Client& c, const Delivered& msg, double now) {
             m.from = c.id;
             broadcast_reliable(MsgType::Chat, encode_chat(m), c.id);
             event(NetEvent::Kind::Chat, c.id, c.name, m.text);
+            return;
+        }
+        case MsgType::HeroLook: {
+            HeroLookMsg m;
+            if (!decode_hero_look(r, &m) || m.look == c.look) return;
+            c.look = m.look;
+            c.look_dirty = true;
+            if (RemotePlayer* p = player(c.id)) p->look = m.look;
             return;
         }
         case MsgType::App:
@@ -411,12 +424,31 @@ void NetHost::update(double now) {
             for (const auto& p : out) t_.send(c->addr, p);
         }
     }
+    pass_on_looks(now);
     for (auto& c : clients_) {
         out.clear();
         c->conn.poll(now, &out);
         for (const auto& p : out) t_.send(c->addr, p);
     }
     if (master_.valid() && (now >= next_register_ || registered_players_ != player_count())) send_register(now);
+}
+
+void NetHost::set_local_look(const HeroLook& look) {
+    if (look == look_) return;
+    look_ = look;
+    look_dirty_ = true;
+}
+
+// Several changes within one interval go out as one message, whatever a player sends.
+void NetHost::pass_on_looks(double now) {
+    if (now - last_looks_ < kLookInterval) return;
+    last_looks_ = now;
+    if (look_dirty_) broadcast_reliable(MsgType::HeroLook, encode_hero_look({0, look_}), 0xff);
+    look_dirty_ = false;
+    for (auto& c : clients_) {
+        if (c->look_dirty) broadcast_reliable(MsgType::HeroLook, encode_hero_look({c->id, c->look}), c->id);
+        c->look_dirty = false;
+    }
 }
 
 void NetHost::send_chat(const std::string& text) {
@@ -538,6 +570,19 @@ void NetClient::send_hello(double now) {
     }
 }
 
+void NetClient::take_states(PacketReader& r, double now) {
+    uint32_t t = 0;
+    std::vector<PlayerStateEntry> list;
+    if (!decode_player_states(r, &t, &list)) return;
+    for (const PlayerStateEntry& e : list) {
+        if (e.id == id_ || !hero_state_sane(e.state)) continue;
+        if (RemotePlayer* p = player(e.id)) {
+            p->states.push(t, e.state, now);
+            p->has_state = true;
+        }
+    }
+}
+
 void NetClient::handle_delivered(const Delivered& msg, double now) {
     PacketReader r(msg.body);
     switch (msg.type) {
@@ -567,25 +612,21 @@ void NetClient::handle_delivered(const Delivered& msg, double now) {
             event(NetEvent::Kind::Left, id, name, leave_reason_text(LeaveReason(why)));
             return;
         }
-        case MsgType::PlayerStates: {
-            uint32_t t = 0;
-            std::vector<PlayerStateEntry> list;
-            if (!decode_player_states(r, &t, &list)) return;
-            for (const PlayerStateEntry& e : list) {
-                if (e.id == id_ || !hero_state_sane(e.state)) continue;
-                if (RemotePlayer* p = player(e.id)) {
-                    p->states.push(t, e.state, now);
-                    p->has_state = true;
-                }
-            }
+        case MsgType::PlayerStates:
+            take_states(r, now);
             return;
-        }
         case MsgType::Chat: {
             ChatMsg m;
             if (!decode_chat(r, &m)) return;
             std::string name;
             if (RemotePlayer* p = player(m.from)) name = p->name;
             event(NetEvent::Kind::Chat, m.from, name, m.text);
+            return;
+        }
+        case MsgType::HeroLook: {
+            HeroLookMsg m;
+            if (!decode_hero_look(r, &m)) return;
+            if (RemotePlayer* p = player(m.id)) p->look = m.look;
             return;
         }
         case MsgType::App:
@@ -616,7 +657,8 @@ void NetClient::update(double now) {
             session_ = w.session;
             conn_ = Connection(h.session, cfg_);
             conn_.touch(now);
-            players_.clear();  // der Host schickt alle Anwesenden neu
+            sent_look_ = HeroLook();  // the host starts with an empty one
+            players_.clear();         // der Host schickt alle Anwesenden neu
             state_ = State::Connected;
             event(again ? NetEvent::Kind::Reconnected : NetEvent::Kind::Connected, id_, me_.name, session_.name);
             continue;
@@ -667,12 +709,24 @@ void NetClient::update(double now) {
                 last_states_ = now;
                 conn_.send_unreliable(MsgType::OwnState, encode_own_state(ms_since(now, start_), local_), now, &out);
             }
+            send_look(now);
             conn_.poll(now, &out);
             for (const auto& p : out) t_.send(host_, p);
             return;
         default:
             return;
     }
+}
+
+void NetClient::set_local_look(const HeroLook& look) {
+    look_ = look;
+}
+
+void NetClient::send_look(double now) {
+    if (look_ == sent_look_ || now - last_look_ < kLookInterval) return;
+    last_look_ = now;
+    sent_look_ = look_;
+    conn_.send_reliable(MsgType::HeroLook, encode_hero_look({id_, look_}));
 }
 
 void NetClient::send_chat(const std::string& text) {

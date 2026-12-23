@@ -11,6 +11,7 @@
 #include "game/arts_classes.h"
 #include "game/combat.h"
 #include "game/coords.h"
+#include "game/form_change.h"
 #include "game/game.h"
 #include "game/hero_character.h"
 #include "game/session.h"
@@ -23,9 +24,9 @@ bool vampiress_motion(int id, int /*weapon_class*/, ArtMotion& m) {
     switch (id) {
         case 1022:  // Wandlung (Platz 144, Tempo 0,7); nur die in die Nachtform klingt (0x513D65)
         case 1023:
-            m.slot = 144;
+            m.slot = kChangeSlot;
             m.rate = 0.7f;
-            if (id == 1022) m.start_sound = 2079;  // VAMP_VAMPIRISMUS
+            if (id == 1022) m.start_sound = kChangeSound;
             break;
         case 1024:  // Beherrschung (0x513868)
         case 1025:
@@ -122,19 +123,19 @@ bool HeroArts::run_vampiress(double u, bool end) {
     Creature* t = f ? c_.creature(a.target) : nullptr;
     switch (a.id) {
         case 1022:  // bei der halben Bewegung die Nachtform 24 + 6 L Sekunden (Wirkung 22)
-            if (!a.acted && u >= 0.5) {
+            if (!a.acted && u >= kChangeAt) {
                 a.acted = true;
                 enter_night_form(L, w->factor_base + w->factor_step * L);
                 start_regen();
-                burst(h.x, h.y, h.floor, 0xff8030a0u, 80, 1.0);
+                burst(h.x, h.y, h.floor, kToNightColor, kChangeRadius, 1.0);
             }
             return true;
         case 1023:  // zurück in die Tagesform
-            if (!a.acted && u >= 0.5) {
+            if (!a.acted && u >= kChangeAt) {
                 a.acted = true;
                 leave_night_form();
                 start_regen();
-                burst(h.x, h.y, h.floor, 0xffd0a0a0u, 80, 1.0);
+                burst(h.x, h.y, h.floor, kToDayColor, kChangeRadius, 1.0);
             }
             return true;
         case 1024:  // Beherrschung: kein Boss, kein Champion; 17 + 3 L und 21 + 4 L Sekunden, mal 5 L / M über 5 L

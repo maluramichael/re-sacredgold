@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "coop/net_world.h"
+#include "coop/remote_forms.h"
 #include "game/session.h"
 #include "net/browser.h"
 #include "net/peers.h"
@@ -79,6 +80,8 @@ public:
     bool chat_input(const UiInput& in);
     bool chat_open() const { return chat_open_; }
     void say(const std::string& text);
+    // Changes of form of the other heroes: effects and sounds for the shell.
+    coop::RemoteForms& forms() { return forms_; }
     // Sitzung verlassen (Host beendet sie, Spieler trennt).
     void leave(double now);
     // Vor dem Ende der GameSession: die gemeinsamen Kreaturen hängen an ihr.
@@ -119,6 +122,7 @@ private:
     game::HeroChoice join_hero_;
     bool underworld_ = false;
     std::string session_name_;
+    coop::RemoteForms forms_;
     std::map<uint8_t, FigureAnim> anim_;
     std::map<uint32_t, game::HeroSetup> setups_;
     std::vector<scene::RemoteFigure> figures_now_;

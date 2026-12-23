@@ -10,6 +10,7 @@
 #include "assets/vfs.h"
 #include "core/background.h"
 #include "core/log.h"
+#include "game/form_change.h"
 #include "game/start.h"
 #include "gamedata/gamedata.h"
 #include "gfx/renderer.h"
@@ -342,15 +343,17 @@ void NetPlay::world_frame(game::GameSession& s, interact::Interaction* in, doubl
 void NetPlay::game_frame(game::GameSession& s, double now, double cache_time, double dt, const game::View& v,
                          std::vector<scene::SceneObject>& objects) {
     if (!host_ && !client_) return;
-    const game::Hero& h = s.game().hero();
-    net::HeroNetState me;
-    me.x = float(h.x);
-    me.y = float(h.y);
-    me.floor = int8_t(h.floor);
-    me.gait = uint8_t(h.gait);
-    me.heading = net::heading_from_dir(h.dir_x, h.dir_y);
-    if (host_) host_->set_local_state(me);
-    if (client_) client_->set_local_state(me);
+    const net::HeroNetState me = coop::hero_state(s);
+    const net::HeroLook look = coop::hero_look(s);
+    if (host_) {
+        host_->set_local_state(me);
+        host_->set_local_look(look);
+    }
+    if (client_) {
+        client_->set_local_state(me);
+        client_->set_local_look(look);
+    }
+    forms_.begin();
     figures_now_.clear();
     figure_ids_.clear();
     const std::vector<net::RemotePlayer>& players = host_ ? host_->players() : client_->players();
@@ -360,8 +363,17 @@ void NetPlay::game_frame(game::GameSession& s, double now, double cache_time, do
         if (!p.has_state || !p.states.sample(now, &st, &speed)) continue;
         const game::HeroSetup& hs = class_setup(s, p.hero_class);
         scene::RemoteFigure f;
-        f.model = hs.model;
-        const game::ActorType& t = s.types().get(int32_t(p.hero_class));
+        forms_.hero(s, p.id, p.hero_class, st);
+        const uint32_t type = coop::shown_type(p.hero_class, st);
+        const game::ActorType& t = s.types().get(int32_t(type));
+        f.model = type == p.hero_class ? hs.model : t.model;
+        f.pieces = hero_outfit(s.data().items, type, p.look.worn);
+        f.weapon_class = motion_weapon_class(s.data().weapons, type, p.look.worn);
+        const double part = coop::change_part(st);
+        if (part >= 0) {
+            f.art_slot = game::kChangeSlot;
+            f.art_part = part;
+        }
         f.texture = t.texture ? int(t.texture) : -1;
         f.x = st.x;
         f.y = st.y;
@@ -376,6 +388,7 @@ void NetPlay::game_frame(game::GameSession& s, double now, double cache_time, do
         figures_now_.push_back(f);
         figure_ids_.push_back(p.id);
     }
+    forms_.end();
     if (figures_) figures_->collect(v, cache_time, figures_now_, objects);
 }
 
@@ -509,6 +522,7 @@ void NetPlay::leave(double now) {
     figure_ids_.clear();
     bubbles_.clear();
     anim_.clear();
+    forms_ = coop::RemoteForms();
     joining_ = false;
     chat_open_ = false;
 }

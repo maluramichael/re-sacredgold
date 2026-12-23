@@ -1643,7 +1643,7 @@ void HeroArts::tick(double dt, bool world_tick) {
         v.art = b.art;
         visuals_.push_back(v);
     }
-    add_change_comets();
+    add_own_comets();
     for (ArtVisual& v : visuals_) v.height = s_.terrain().stand_height(v.x, v.y, v.floor) + v.lift;
 }
 

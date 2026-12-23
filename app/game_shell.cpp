@@ -1533,6 +1533,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             const std::vector<game::CombatEvent> events = s.combat().take_events();
             soundtrack_.combat(events);
             combat_view_.play(s, events, view_, soundtrack_, bank_.get());
+            combat_view_.play(s, net_->forms().take_sounds(), view_, soundtrack_, bank_.get());
         }
         for (const game::MusicRequest& m : s.host().take_music()) soundtrack_.request(m);
         const flow::FoeSurvey foes = flow::survey_foes(s);
@@ -1563,7 +1564,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         // Partikel der Skripte (Befehl 99) und das Wetter des Sektors, den die Kamera zeigt (#3713).
         for (const uint32_t id : scene::emit_script_particles(particles_, s, s.host().take_particles()))
             if (bank_) soundtrack_.sound(id, 1.0f);
-        art_fx_.update(particles_, s, dt);
+        for (const game::ArtFx& e : net_->forms().take_fx())
+            if (e.floor == g.hero().floor) art_fx_.apply(particles_, e);
+        art_fx_.update(particles_, s, dt, net_->forms().visuals());
         particles_.update(dt);
         if (!map_pause) {
             // Der Sektor, den die Kamera zeigt (0x625290 nimmt den der Ansicht): folgt sie dem Helden, ist es seiner,

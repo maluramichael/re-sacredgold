@@ -2,6 +2,7 @@
 
 #include "game/coords.h"
 #include "model/render.h"
+#include "scene/scene_outfit.h"
 
 namespace sacred::scene {
 namespace {
@@ -56,23 +57,27 @@ void PlayerFigures::collect(const game::View& v, double now, const std::vector<R
             ++stats_.culled;
             continue;
         }
+        models_.preload(f.model, now);  // at once: she must not be missing in the picture of a change of form
         ActorModel* am = models_.get(f.model, now);
         if (!am || !am->model) {
             ++stats_.missing;
             continue;
         }
-        std::shared_ptr<const GrnFile> motion = f.running ? (am->run ? am->run : am->walk) : am->stand;
+        std::shared_ptr<const GrnFile> motion = f.art_slot ? models_.slot_motion(*am, f.art_slot) : nullptr;
+        const bool art = motion != nullptr;
+        if (!art) motion = models_.gait_motion(*am, f.running ? game::Gait::Run : game::Gait::Stand, f.weapon_class);
         if (!motion) motion = am->stand;
+        const auto pieces = std::make_shared<const std::vector<ScenePiece>>(load_pieces(models_, f.pieces, now));
         double a = 1, b = 0;
         game::grid_dir_to_model(f.dir_x, f.dir_y, a, b);
         const double height = s_.terrain().stand_height(f.x, f.y, f.floor);
-        const float t = float(f.clip_time);
+        const float t = float(art ? f.art_part * (motion->animation.duration - 0.005) : f.clip_time);
         const int texture = f.texture;
         const bool upstairs = f.floor > 0;
         SceneObject o;
         o.cx = game::unit_to_cell(f.x);
         o.cy = game::unit_to_cell(f.y);
-        o.draw = [am, motion, t, v, fx, fy, height, a, b, texture, upstairs, lookup, pages](Renderer& r) {
+        o.draw = [am, motion, t, v, fx, fy, height, a, b, texture, upstairs, lookup, pages, pieces, now](Renderer& r) {
             SceneModel& m = *am->model;
             m.set_motion(motion);
             m.pose(t);
@@ -86,6 +91,7 @@ void PlayerFigures::collect(const game::View& v, double now, const std::vector<R
             else
                 m.draw_shadow(r, v, fx, fy, height, a, b);
             m.draw(r, v, fx, fy, height, a, b, *lookup, *pages);
+            draw_pieces(r, m, *pieces, v, fx, fy, height, a, b, *lookup, *pages, now, !upstairs);
         };
         out.push_back(std::move(o));
         ++stats_.drawn;

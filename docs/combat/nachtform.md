@@ -1,6 +1,6 @@
 # The Vampiress's night form
 
-As of 2026-12-22, cards SAC-3872 and SAC-5742. Read in the GOG exe 2.28 unless a line says otherwise; the running original was not started for this. Code: `engine/game/arts_night_form.cpp`, tests `combat_night_form`, `combat_night_model` and `combat_arts_vampiress`.
+As of 2026-12-23, cards SAC-3872, SAC-5742 and SAC-5949. Read in the GOG exe 2.28 unless a line says otherwise; the running original was not started for this. Code: `engine/game/arts_night_form.cpp`, tests `combat_night_form`, `combat_night_model` and `combat_arts_vampiress`.
 
 Short version: the guides that say the vampire form loses health by day are right. She can change at any time, but outdoors by day the sun burns her, and the skill Vampirism lowers the loss.
 
@@ -65,6 +65,13 @@ Taken from gameplay footage of the original, not from the exe: red balls of ligh
 - "Fights" (query `0x11` in the exe) is a swing, an art in progress or the 2 s after a fight here.
 - Colour and size of the smoke are estimated, the original places object 856, variant 9.
 
-## Not built
+## In a multiplayer game
 
-Other players in a multiplayer game still see her day form: the network messages carry only the class.
+The original's network was not read, this is our own design (SAC-5949). The other players see her model, shimmering pieces, empty hands, the motions of weapon class 0 and the change with its balls of light, fire and sounds.
+
+- Every state of a hero on the wire carries the present creature type and the clock of the change (into the night, back, time over), see [protokoll.md](../net/protokoll.md). Whoever joins later therefore sees the right form with the first state, without the effect of a change that is over.
+- What she wears travels as a message of its own, `HeroLook`. The other heroes are drawn with their equipment by it, in the day form and for every class.
+- The effect is not sent: `coop::RemoteForms` derives it from the clock with the same functions her own engine uses (`engine/game/form_change.h`). A form that changes without a clock (her death, a gap in the connection) changes silently.
+- Only class 6 can be shown as type 7, whatever a player sends. The host uses the present type for the reach of creatures against her.
+
+Test `net_night_form` (host, player and a third who joins later), `net_form_wire`, `net_shown_type`.

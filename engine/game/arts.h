@@ -89,6 +89,13 @@ struct ArtFx {
     uint32_t color = 0xffffffffu;
 };
 
+// How far the Vampiress is in a change of form.
+struct FormClock {
+    enum class Change : uint8_t { None, ToNight, ToDay, RanOut };
+    Change change = Change::None;
+    double t = 0, len = 0;  // seconds since it began, length of its motion
+};
+
 enum class ArtOrder : uint8_t {
     Started,     // die Kunst läuft
     Walking,     // der Held geht in ihren Abstand
@@ -156,6 +163,8 @@ public:
     bool unseen() const;
     // Die Vampirin ist in der Nachtform (Klasse 7 oder Wirkung 22 von 1022); Nachtkünste gehen nur dann.
     bool night_form() const;
+    // The change of form that runs or has just happened, for the other players (coop/remote_forms.h).
+    FormClock form_clock() const;
     // Ein treffender Schlag des Helden: der Blutrausch der Nachtform (arts_night_form.cpp) erhöht den Schaden.
     int bloodlust_strike(int damage);
     double bloodlust() const { return bloodlust_; }
@@ -363,7 +372,7 @@ private:
     void enter_night_form(int level, double seconds);
     void leave_night_form();
     void night_form_ran_out();
-    void add_change_comets();
+    void add_own_comets();
     void reset_day_waits();
     bool sun_shines() const;
     float sun_burn_factor() const;
@@ -457,7 +466,8 @@ private:
     std::vector<Zone> zones_;
     std::vector<ArtVisual> visuals_;
     std::vector<ArtFx> fx_;
-    uint16_t fx_art_ = 0;  // gesetzt, solange eine Fläche oder ein Geschoss trifft (Takt), sonst 0
+    double ran_out_at_ = -1e9;  // when the time of the night form was over
+    uint16_t fx_art_ = 0;       // gesetzt, solange eine Fläche oder ein Geschoss trifft (Takt), sonst 0
     double now_ = 0;
     int strikes_ = 0;
 };

@@ -103,12 +103,15 @@ class ArtEffects {
 public:
     // Ereignisse und Daueranzeigen der Künste des Helden in Systeme; dt Sekunden seit dem letzten Aufruf.
     // Gibt die Zahl der neuen Systeme zurück.
-    int update(Particles& particles, game::GameSession& session, double dt);
+    // others: Daueranzeigen der Helden anderer Spieler (coop/remote_forms.h).
+    int update(Particles& particles, game::GameSession& session, double dt,
+               const std::vector<game::ArtVisual>& others = {});
     // Ein Ereignis (Prüfung und Aufruf von update).
     int apply(Particles& particles, const game::ArtFx& e);
     void reset() { clock_ = 0; }
 
 private:
+    static int wave(Particles& particles, const std::vector<game::ArtVisual>& visuals, int floor);
     double clock_ = 0;
 };
 

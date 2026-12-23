@@ -73,7 +73,7 @@ Eingabefelder brauchten getippte Zeichen: `Window::take_typed` (WM_CHAR im ANSI-
 
 - Der Spieler lädt die Welt mit dem Skriptbaum der Klasse des Hosts (`HeroChoice::world_class`): gleicher Startpunkt, gleiche Kreaturen und Objekte aus Startskript und Sektorfunktionen; Modell und Tempo bleiben die der eigenen Klasse. Nach dem Laden geht Spieler n zur Zelle (Start + 2n, Start + 2), der Host steht auf dem Startpunkt.
 - Eigene Lage 20-mal je Sekunde an den Host, der reicht alle Lagen 20-mal je Sekunde an jeden Spieler weiter (jeder bekommt alle anderen). Der Host verwirft unsinnige Lagen (NaN, außerhalb der Welt, Ebene über 15).
-- Fremde Helden: Modell der Klasse aus `ActorModels`, Laufen bei Gangart 2 oder mehr als 40 Einheiten je Sekunde zwischen zwei Proben, Standhöhe ihrer Zelle auf ihrer Ebene, Richtung aus dem Winkel, in Liste 3 ihrer Zelle wie Kreaturen; im Stockwerk eines Gebäudes nur, wenn der eigene Held die Ebene sieht.
+- Fremde Helden: Modell der Klasse (Vampirin: ihrer Gestalt, [combat/nachtform.md](combat/nachtform.md)) aus `ActorModels` mit ihrer Ausrüstung (`HeroLook`), Bewegungen nach ihrer Waffe, Laufen bei Gangart 2 oder mehr als 40 Einheiten je Sekunde zwischen zwei Proben, Standhöhe ihrer Zelle auf ihrer Ebene, Richtung aus dem Winkel, in Liste 3 ihrer Zelle wie Kreaturen; im Stockwerk eines Gebäudes nur, wenn der eigene Held die Ebene sieht.
 - Namen über allen Helden (auch dem eigenen), die letzte Chatzeile 7 s über dem Kopf des Sprechers, unten links der Verlauf (20 s, mit Meldungen der Engine), oben links der Zustand (Sitzung, Spieler, Ping).
 - Chat: Enter öffnet die Eingabe ("Sagen:"), Enter sendet, Esc schließt; solange sie offen ist, gehören Tasten ihr (Esc öffnet dann nicht das Esc-Menü). Der Host reicht Chat weiter und begrenzt ihn auf eine Zeile je Sekunde (fünf auf einmal).
 - Feindliche Kreaturen gehören dem Host (nächster Abschnitt), die Beute der Kämpfe liegt für alle da. Friedliche Figuren, Skriptgegenstände, Dialoge und Quests erzeugt jede Engine weiter selbst.
@@ -115,6 +115,8 @@ Belegt im Lauf vom 05.12.2026 (Entwicklungsrechner, 1920 x 1080, Direct3D 9): Ho
 | `net_world_shared_loot`, `net_world_loot_from_guest_kill` | Beute liegt bei allen, Anspruch beim Host, Gold je Spieler, zu weit, Beute einer Tötung durch den Spieler |
 | `net_world_art_effects` | Rückstoß und Verwirrung beim Host, Unsinn und Takt abgelehnt |
 | `net_world_arts_reach_host` | die echten Künste (Tritt, Verwirrung, Bekehrung) gehen vom Spieler an den Host, beim Spieler bleibt nichts hängen |
+| `net_night_form` | Nachtform der Vampirin beim Host und bei einem später Beigetretenen: Typ, Teile, Bewegungen, Wirkung und Ton des Wechsels, zurück durch 1023 und durch die Zeit |
+| `net_form_wire`, `net_shown_type` | Gestalt, Uhr des Wechsels und Ausrüstung auf der Leitung, Unsinn abgelehnt |
 | `net_world_validation` | gefälschte Kampfwerte, Schläge und Zauber, Schlagtakt, gefälschter Block |
 
 ## Bilder

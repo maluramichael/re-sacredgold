@@ -57,6 +57,8 @@ const char* msg_type_name(MsgType t) {
             return "OwnState";
         case MsgType::Chat:
             return "Chat";
+        case MsgType::HeroLook:
+            return "HeroLook";
         case MsgType::App:
             return "App";
     }
@@ -200,6 +202,10 @@ void write_hero_state(PacketWriter& w, const HeroNetState& s) {
     w.i8(s.floor);
     w.u8(s.gait);
     w.u16(s.heading);
+    w.u8(s.form);
+    w.u8(uint8_t(s.change));
+    w.u16(s.change_ms);
+    w.u16(s.change_ms_len);
 }
 
 bool read_hero_state(PacketReader& r, HeroNetState* s) {
@@ -208,6 +214,12 @@ bool read_hero_state(PacketReader& r, HeroNetState* s) {
     s->floor = r.i8();
     s->gait = r.u8();
     s->heading = r.u16();
+    s->form = r.u8();
+    const uint8_t change = r.u8();
+    s->change_ms = r.u16();
+    s->change_ms_len = r.u16();
+    if (change > uint8_t(FormChange::RanOut)) return false;
+    s->change = FormChange(change);
     return r.ok();
 }
 
@@ -256,6 +268,19 @@ std::vector<uint8_t> encode_own_state(uint32_t time_ms, const HeroNetState& s) {
 bool decode_own_state(PacketReader& r, uint32_t* time_ms, HeroNetState* s) {
     *time_ms = r.u32();
     return read_hero_state(r, s);
+}
+
+std::vector<uint8_t> encode_hero_look(const HeroLookMsg& m) {
+    PacketWriter w;
+    w.u8(m.id);
+    for (const uint32_t type : m.look.worn) w.u32(type);
+    return std::move(w.data());
+}
+
+bool decode_hero_look(PacketReader& r, HeroLookMsg* m) {
+    m->id = r.u8();
+    for (uint32_t& type : m->look.worn) type = r.u32();
+    return r.ok() && m->id < kMaxPlayersLimit;
 }
 
 std::vector<uint8_t> encode_chat(const ChatMsg& m) {
