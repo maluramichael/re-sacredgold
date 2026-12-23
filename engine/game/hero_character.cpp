@@ -53,6 +53,7 @@ void HeroCharacter::load(const HeroTemplate& t, uint32_t hero_class, bool other_
     sheet_ = rules::sheet_from_template(t, *class_record_);
     sheet_.hero_class = int(hero_class);
     arts_ = t.stats.arts;
+    combos_ = t.stats.combos;
     attribute_points_ = t.stats.attribute_points;
     skill_points_ = t.stats.skill_points;
     skills_to_learn_ = t.stats.skills_to_learn;
@@ -211,6 +212,10 @@ void HeroCharacter::set_rider(const rules::RiderBonus& r) {
     health_ = std::min(health_, block_.max_health);  // das Leben bleibt, gehalten am Höchstwert (0x5658F0)
 }
 
+void HeroCharacter::refill_combos() {
+    for (HeroCombo& c : combos_) c.done = c.wait;
+}
+
 void HeroCharacter::learn_art(uint32_t kind, uint16_t id, uint8_t level) {
     for (const HeroArt& a : arts_)
         if (a.id == id) return;
@@ -253,6 +258,7 @@ void HeroCharacter::add_experience(uint32_t xp) {
 void HeroCharacter::restore(Restore r) {
     sheet_ = std::move(r.sheet);
     arts_ = std::move(r.arts);
+    combos_ = r.combos;
     boost_ = HeroBoost();
     attribute_points_ = r.attribute_points;
     skill_points_ = r.skill_points;

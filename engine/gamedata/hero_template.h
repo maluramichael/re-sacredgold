@@ -51,6 +51,20 @@ struct HeroArt {
     float remaining = 0;     // 0,0 in allen Vorlagen
 };
 
+// A combo of the hero (0x5813D0): four steps of an art and its level, the wait 1 + the sum of the steps' times, the
+// speed of its regeneration and the seconds regenerated, counting up (docs/combat/kampfkuenste.md "Combos"). In the
+// original's stream the four follow the arts, u16 count and 38 bytes each with the id 0x200 + index first.
+struct HeroCombo {
+    uint32_t arts[4] = {};  // art id, 0: no step
+    uint16_t levels[4] = {};
+    float wait = 1;
+    float speed = 1;
+    float done = 0;
+};
+using HeroCombos = std::array<HeroCombo, 4>;
+constexpr size_t kHeroComboBytes = 38;
+constexpr uint16_t kComboId = 0x200;  // the id of the first combo, in the stream and on the bar
+
 // 0xC7 Kreatur: Werte an festen Stellen (OpenSacred §9 "The creature", openheilig "The 0xC7 character stream").
 struct HeroStats {
     uint32_t marker_object = 0;        // @16  0xFEEDF00D
@@ -73,6 +87,7 @@ struct HeroStats {
     uint16_t base_attributes[6] = {};  // @1055 Klassenwerte auf Stufe 1
     uint16_t level = 0;                // @1067
     std::vector<HeroArt> arts;         // @1227
+    HeroCombos combos{};               // behind the arts
 };
 
 // Ein Item des Inventars 0xC8: Block mit Typ, Marke 0xFEEDF00D, Objektkennung (u16 @Marke+10), Typ erneut

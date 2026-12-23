@@ -125,6 +125,8 @@ enum class PotionSize { Small = 0, Medium = 1, Large = 2 };
 int healing_percent(const Balance& b, PotionSize s, Difficulty d);
 // Größe eines Heiltranks nach Typ: 5056/5171 klein, 5057/5145 mittel, 5058/5140/3999 groß; sonst -1.
 int healing_potion_size(uint32_t type);
+// The yellow potions that fill the combos (0x5CAA60: event 10).
+bool is_combo_potion(uint32_t type);
 // Gürtelart (inventory.md "Belt"): 1 rot (Heilung), 2 lila, 3 blau, 4 grün, 5 gelb; 0 kein Trank.
 int belt_kind(uint32_t type);
 // Heilt einen Trank: neues Leben (nur unter Max, sonst unverändert und nicht verbraucht).

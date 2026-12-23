@@ -125,6 +125,22 @@ void edit_hero(Bytes& objects, const OriginalHero& h, const OriginalSaveEdit::He
     if (e.skills_to_learn) poke<uint16_t>(objects, c + 1049, uint16_t(std::clamp(*e.skills_to_learn, 0, 65535)));
     if (e.gold) poke<uint32_t>(objects, c + 1051, *e.gold);
     if (e.level) poke<uint16_t>(objects, c + 1067, uint16_t(std::clamp(*e.level, 1, 216)));
+    if (e.combos) {
+        // Behind the arts of the base save; the ids stay.
+        const size_t at = c + 1229 + 22 * size_t(peek<uint16_t>(objects, c + 1227));
+        if (peek<uint16_t>(objects, at) == e.combos->size())
+            for (size_t k = 0; k < e.combos->size(); ++k) {
+                const size_t r = at + 2 + k * kHeroComboBytes;
+                const HeroCombo& combo = (*e.combos)[k];
+                for (size_t i = 0; i < 4; ++i) {
+                    poke<uint32_t>(objects, r + 2 + 4 * i, combo.arts[i]);
+                    poke<uint16_t>(objects, r + 18 + 2 * i, combo.levels[i]);
+                }
+                poke<float>(objects, r + 26, combo.wait);
+                poke<float>(objects, r + 30, combo.speed);
+                poke<float>(objects, r + 34, combo.done);
+            }
+    }
 
     // Lage am Held und am gesteuerten Objekt (beritten dem Pferd): +22 Sektor, +24 x, +28 y, +32 Ebene, +79 Richtung.
     std::vector<size_t> at = {h.marker};
@@ -298,7 +314,7 @@ Bytes write_original_save(ByteView base, const OriginalSaveEdit& edit, std::vect
     const OriginalSaveEdit::Hero& he = edit.hero;
     const bool hero_edit = he.x || he.y || he.floor || he.sector || he.dir_x || he.dir_y || he.health ||
                            he.max_health || he.experience || he.gold || he.level || he.attribute_points ||
-                           he.skill_points || he.skills_to_learn || he.attribute_spent;
+                           he.skill_points || he.skills_to_learn || he.attribute_spent || he.combos;
     if (hero_edit)
         if (Part* p = need(kSecObjects, kSecObjects, "Objekte (0xA0)")) edit_hero(p->data, parsed.hero, he);
 

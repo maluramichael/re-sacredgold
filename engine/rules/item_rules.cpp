@@ -375,6 +375,10 @@ int healing_potion_size(uint32_t type) {
     }
 }
 
+bool is_combo_potion(uint32_t type) {
+    return type == 5141 || type == 5146 || type == 5172;
+}
+
 int belt_kind(uint32_t type) {
     switch (type) {
         case 3999:

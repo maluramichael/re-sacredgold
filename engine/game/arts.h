@@ -7,6 +7,7 @@
 // Code), Töne nach docs/re/sound.md "Spells and arts". Die Figur HeroArts gehört dem Kampf (game/combat.h) und
 // benutzt dessen Treffer, Kreaturen und Ereignisse. Gelernte Künste, Stufen und Restzeiten stehen in
 // HeroCharacter::arts() und damit im Spielstand; laufende Wirkungen, Geschosse und die Belegung der Plätze nicht.
+#include <array>
 #include <cstdint>
 #include <map>
 #include <vector>
@@ -57,6 +58,16 @@ bool put_art_in_slot(HeroCharacter& hero, int slot, uint16_t id);
 const HeroArt* find_art(const HeroCharacter& hero, uint16_t id);
 // Textnummer des Namens (global.res), 0 unbekannt.
 int art_name_text(int id);
+
+// ---- Combos (arts_combos.cpp) ----
+struct ComboStep {
+    uint16_t art = 0;  // 0: no step
+    uint16_t level = 0;
+};
+// The id of a combo on the bar (kComboId + index).
+bool is_combo_slot(uint16_t id);
+// 0x5813D0: sets one of the four combos; its wait starts anew. false without such a combo.
+bool set_combo(HeroCharacter& hero, int index, const std::array<ComboStep, 4>& steps);
 
 // Was die Darstellung von Effekten zeichnet, einfach gehalten.
 struct ArtVisual {
@@ -134,6 +145,7 @@ public:
     // Rechte Maustaste: die Kunst des gewählten Platzes auf die Kreatur (0 keine) und den Punkt darunter.
     ArtOrder order(uint32_t target, double x, double y, int floor);
     ArtOrder make(uint16_t id, uint32_t target, double x, double y, int floor);
+    bool combo_running() const { return combo_.run != 0; }
     // Alle umgesetzten Künste der Klasse auf Stufe 1, bereit (-cheat-arts zum Ausprobieren).
     void learn_all();
     bool ready(uint16_t id) const;
@@ -322,6 +334,26 @@ private:
         float damage[4] = {};
     };
 
+    struct ComboRun {
+        int run = 0;    // index + 1 (+0x2B4)
+        int step = 0;   // the next step (+0x2B3)
+        int mark = 0;   // +0x401: the arts' uses go to the combos until the hero is idle
+        int level = 0;  // of the step being given, else 0
+        uint32_t target = 0;
+        double x = 0, y = 0;  // the point of the order
+        int floor = 0;
+    };
+
+    // Starts the ready combo of the order. While it runs, art orders are dropped (Busy) and a click that walks or
+    // strikes ends it (cancel_order).
+    ArtOrder run_combo(const ComboRun& order);
+    ArtOrder next_combo_step();
+    bool retarget_combo(uint16_t id, double& x, double& y);
+    uint32_t next_combo_foe(bool jump);
+    void end_combo();
+    void tick_combos();
+    void regenerate_combos(double dt);
+    void use_combos(double seconds);
     HeroCharacter& hero() const;
     int level_of(const HeroArt& a) const;
     HeroArt* entry(uint16_t id);
@@ -445,6 +477,7 @@ private:
     Combat& c_;
     GameSession& s_;
     Action action_;
+    ComboRun combo_;
     double bloodlust_ = 0;  // Blutrausch der Vampirin (+0x584)
     struct Flight {
         CellPos cell;   // the cell she was over at the last tick

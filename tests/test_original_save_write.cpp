@@ -257,6 +257,27 @@ SACRED_TEST(original_save_write_patch) {
     check(again == out, "Schreiben ohne Änderung auf das Ergebnis gibt dieselbe Datei");
 }
 
+// The combos of the hero stand behind the arts and come back as written.
+SACRED_TEST(original_save_write_combos) {
+    const Bytes base = synthetic_save();
+    OriginalSaveEdit e;
+    HeroCombos combos;
+    combos[1].arts[0] = 1071;
+    combos[1].levels[0] = 3;
+    combos[1].arts[3] = 15;
+    combos[1].levels[3] = 1;
+    combos[1].wait = 58;
+    combos[1].speed = 1.25f;
+    combos[1].done = 12.5f;
+    e.hero.combos = combos;
+    const Bytes out = write_original_save(view(base), e);
+    const HeroCombos read = read_original_save(view(out)).hero.data.stats.combos;
+    check(read[1].arts[0] == 1071 && read[1].levels[0] == 3 && read[1].arts[3] == 15 && read[1].levels[3] == 1 &&
+              read[1].wait == 58 && read[1].speed == 1.25f && read[1].done == 12.5f && read[0].wait == 1 &&
+              !read[0].arts[0],
+          "combos written and read back");
+}
+
 SACRED_TEST(original_save_write_rejects) {
     const Bytes base = synthetic_save();
     auto fails = [](const Bytes& b, const OriginalSaveEdit& e) {

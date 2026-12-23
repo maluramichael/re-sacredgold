@@ -30,6 +30,11 @@ HeroSummary parse_hero_summary(ByteView v) {
     return s;
 }
 
+// A file may hold anything: a value outside lowest..a million (NaN too) is the fallback.
+static float within(float value, float lowest, float fallback) {
+    return value >= lowest && value < 1e6f ? value : fallback;
+}
+
 HeroStats parse_hero_stats(ByteView v) {
     HeroStats s;
     s.marker_object = v.read<uint32_t>(16);
@@ -69,6 +74,23 @@ HeroStats parse_hero_stats(ByteView v) {
         art.remaining = a.read<float>(18);
         s.arts.push_back(art);
     }
+    const size_t at = 1229 + 22 * size_t(arts);
+    if (at + 2 + s.combos.size() * kHeroComboBytes <= v.size && v.read<uint16_t>(at) == s.combos.size())
+        for (size_t k = 0; k < s.combos.size(); ++k) {
+            const ByteView c = v.sub(at + 2 + k * kHeroComboBytes, kHeroComboBytes);
+            if (c.read<uint16_t>(0) != kComboId + k) {
+                s.combos = {};
+                break;
+            }
+            HeroCombo& combo = s.combos[k];
+            for (size_t i = 0; i < 4; ++i) {
+                combo.arts[i] = c.read<uint32_t>(2 + 4 * i);
+                combo.levels[i] = c.read<uint16_t>(18 + 2 * i);
+            }
+            combo.wait = within(c.read<float>(26), 1, 1);
+            combo.speed = within(c.read<float>(30), 0, 1);
+            combo.done = within(c.read<float>(34), 0, 0);
+        }
     return s;
 }
 

@@ -128,6 +128,7 @@ Nur an festen Stellen, die der Leser schon belegt hat (Satzlängen und Kennungen
 
 - Kopf: Spielkalender (`0x48` bis `0x58`), Uhr des Rechners (`0x5C` bis `0x78`, Wochentag bei `0x68`), Name `0x83`, Beschreibung `0x95`, Kalender `0x8B`, Bild `0x93` (128 x 96, A4R4G4B4), Übersicht `0xC3` (Stufe).
 - Held im Objektabschnitt (Strom ab 16 Byte vor der Marke, Stellen wie `parse_hero_stats`): höchstes Leben 969, Leben 973, Erfahrung 993, verteilte Punkte 1009, freie Attributpunkte 1016, Fertigkeitspunkte 1047, noch zu lernende Fertigkeiten 1049, Gold 1051, Stufe 1067; Lage am Helden und am gesteuerten Objekt (beritten das Pferd): Sektorkennung `+22`, x `+24`, y `+28`, Ebene `+32`, Richtung `+79` (Länge des gespeicherten Vektors bleibt).
+- The hero's four combos behind the arts (u16 count at `1229 + 22 * arts`, 38 bytes each, only where the base save holds four; [combat/kampfkuenste.md](../combat/kampfkuenste.md) "Combos", SAC-6006).
 - Queststand `0xA1`: Variablen nach Namen (nur bereits geführte), Questflags `+0x120`, erledigte Funktionen `+0x50` (nur setzen).
 - Sektoren `0x81`: aufgedeckte Karte (128 Byte) und Bit `0x20000` "betreten".
 

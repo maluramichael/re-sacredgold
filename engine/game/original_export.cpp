@@ -78,6 +78,7 @@ OriginalSaveEdit make_original_edit(const GameSession& s, ByteView base, const s
         std::array<uint8_t, 6> spent{};
         for (size_t i = 0; i < spent.size(); ++i) spent[i] = uint8_t(std::clamp(c.sheet().stats.spent[i], 0, 255));
         e.hero.attribute_spent = spent;
+        e.hero.combos = c.combos();
     }
 
     for (const script::ScriptVariable& v : s.interpreter().variables()) e.variables[v.name] = v.value;
