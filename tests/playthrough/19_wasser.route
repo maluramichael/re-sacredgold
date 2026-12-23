@@ -11,7 +11,7 @@ expect quest 52 open
 march 2775 4295 4
 hunt 2775 4295 12
 march res:18261 3
-loot 5                 # die Wasserflasche (NimmtWasserflasche52)
+loot 8                 # die Wasserflasche (NimmtWasserflasche52), 6 cells off after other drops
 shot 34-wasser
 march res:18203 4
 talk res:18203
