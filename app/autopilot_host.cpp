@@ -208,6 +208,10 @@ bool AutopilotHost::over_pages(float x, float y) const {
     return parts_.over_pages && parts_.over_pages(x, y);
 }
 
+bool AutopilotHost::over_bar(float x, float y) const {
+    return parts_.over_bar && parts_.over_bar(x, y);
+}
+
 flow::AutopilotPick AutopilotHost::pick(float x, float y) {
     flow::AutopilotPick out;
     game::GameSession* s = session();

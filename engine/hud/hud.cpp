@@ -233,8 +233,8 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
     if (in.key_potion) drink(hero, 0, out);
 
     // Wo die Maus die Welt nicht erreicht.
-    bool over_ui = over(Panel::Bar, bar_mouse_area(n)) || over(Panel::Column, kRing);
-    for (int k = 0; k < 5; ++k) over_ui = over_ui || over(Panel::Bar, potion_slot(k));
+    bar_slots_ = n;
+    bool over_ui = mouse && over_bar(us, in.mouse_x, in.mouse_y);
     game::fill_art_bar(hero);
     for (int i = 0; i < game::art_slot_count(hero); ++i) over_ui = over_ui || over(Panel::Bar, art_slot(i));
     if (inventory_) {

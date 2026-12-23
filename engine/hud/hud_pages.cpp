@@ -64,6 +64,13 @@ bool Hud::over_pages(const UiScale& us, float sx, float sy) const {
     return panel_contains(us, Panel::Backpack, kSortButton, sx, sy);
 }
 
+bool Hud::over_bar(const UiScale& us, float sx, float sy) const {
+    bool over = panel_contains(us, Panel::Bar, bar_mouse_area(bar_slots_), sx, sy) ||
+                panel_contains(us, Panel::Column, kRing, sx, sy);
+    for (int k = 0; k < 5; ++k) over = over || panel_contains(us, Panel::Bar, potion_slot(k), sx, sy);
+    return over;
+}
+
 bool Hud::frame_pages(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out) {
     if (!inventory_ || in.mouse_x < 0 || in.mouse_y < 0) return false;
     const UiScale& us = ui.scale();

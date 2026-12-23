@@ -95,6 +95,8 @@ public:
     bool inventory_open() const { return inventory_; }
     // Liegt der Punkt auf den Reitern oder dem Sortierknopf des offenen Inventars (Maße wie zuletzt gezeichnet)?
     bool over_pages(const UiScale& us, float sx, float sy) const;
+    // Is the point on the bar, a potion or the portrait ring? A click there never reaches the world.
+    bool over_bar(const UiScale& us, float sx, float sy) const;
     bool character_open() const { return stats_; }
     bool any_window_open() const { return inventory_ || stats_; }
     // Öffnen zeigt wie das Original Inventar, Ausrüstung und Statistik zusammen.
@@ -128,6 +130,7 @@ public:
     static bool target(const std::string& name, const UiScale& us, int hero_class, int level, float& sx, float& sy);
 
 private:
+    int bar_slots_ = 1;  // slots per side of the bar in the last frame
     void draw_bar(Ui& ui, game::HeroCharacter& hero, double day_minutes);
     void draw_column(Ui& ui, game::HeroCharacter& hero);
     void draw_backpack(Ui& ui, game::HeroCharacter& hero);

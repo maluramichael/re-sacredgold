@@ -3,6 +3,7 @@
 // Ziel), Logik des Inventars ohne Spieldaten (Ablegen, Tauschen, Anlegen, Anforderungen, Hände), Held aus der
 // Vorlage mit Werten gleich engine/rules, Ablauf der Oberfläche ohne Fenster, Bilder der Gegenstände.
 // Spieltexte stehen nicht im Quelltext (nur Kennungen); Namen erscheinen höchstens auf der Konsole.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -343,9 +344,9 @@ SACRED_TEST_DATA(hud_hero_template) {
     int ok_classes = 0;
     for (uint32_t cls : {1u, 2u, 3u, 4u, 5u, 6u, 8u, 9u}) {
         game::HeroCharacter hero(g, cls);
-        const HeroTemplate* t = nullptr;
-        for (const HeroTemplate& h : g.heroes)
-            if (h.stats.hero_class == cls) t = &h;
+        const auto t = std::find_if(g.heroes.begin(), g.heroes.end(),
+                                    [cls](const HeroTemplate& h) { return h.stats.hero_class == cls; });
+        if (t == g.heroes.end()) continue;  // counted below
         const rules::CharacterSheet sheet = rules::sheet_from_template(*t, *g.creatures.find(cls));
         const rules::CombatBlock want = rules::compute_hero_block(rules::Balance(g.balance), *g.creatures.find(cls),
                                                                   game::hero_input_with_hands(sheet, hero.inventory()));
@@ -592,6 +593,21 @@ SACRED_TEST_DATA(hud_pages) {
         if (!ok)
             std::printf("     %d %d %d %d %d %d %d %d\n", starts_on_bag, tab, grid_dead, taken, placed, right, reset,
                         combos);
+    }
+}
+
+// The bar keeps clicks from the world, over_bar says so for any point: the autopilot must not click loot there.
+SACRED_TEST_DATA(hud_over_bar) {
+    const GameData& g = game_data(game_dir);
+    for (const auto& res : kRes) {
+        const PageRig r(g, res);
+        bool on = true;
+        for (const char* name : {"options", "inventory", "map", "weapon", "art", "potion:0"}) {
+            float x = 0, y = 0;
+            on = on && hud::Hud::target(name, r.us, r.hero.hero_class(), r.hero.level(), x, y) &&
+                 r.h.over_bar(r.us, x, y);
+        }
+        check(on && !r.h.over_bar(r.us, res[0] * 0.5f, res[1] * 0.5f), fmt("%gx%g: bar yes, world no", res[0], res[1]));
     }
 }
 

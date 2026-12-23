@@ -107,6 +107,38 @@ SACRED_TEST(autopilot_ends) {
     check(drive("gap bekannt\nawait menu\n").result == AutopilotResult::GapClosed, "Lücke geschlossen");
 }
 
+// A click on loot under the options button opened the game menu, and "march" waited in it without a word (SAC-5822).
+SACRED_TEST(autopilot_leaves_the_game_menu) {
+    // Presses of Esc until the run ends or 2000 frames are over; closes: Esc works on the menu.
+    const auto drive_menu = [](MenuView& v, const std::string& route, bool closes, AutopilotResult& result) {
+        Autopilot pilot({parse_route("probe", route)}, "", [](const std::string&) {});
+        int escapes = 0;
+        for (int i = 0; i < 2000 && pilot.result() == AutopilotResult::Running; ++i) {
+            if (!pilot.frame(v).esc) continue;
+            ++escapes;
+            if (closes) v.now = State::Playing;
+        }
+        result = pilot.result();
+        return escapes;
+    };
+    AutopilotResult result = AutopilotResult::Running;
+    MenuView v;
+    v.now = State::GameMenu;
+    constexpr bool kCloses = true;
+    check(drive_menu(v, "march 10 10", kCloses, result) == 1 && result == AutopilotResult::Running,
+          "Esc once, then the step goes on");
+    v.now = State::GameMenu;
+    const int tries = drive_menu(v, "march 10 10", !kCloses, result);
+    check(tries == 5 && result == AutopilotResult::Stuck,
+          "a menu that stays open ends the run, tries: " + std::to_string(tries));
+    v.now = State::Menu;
+    check(drive_menu(v, "march 10 10", !kCloses, result) == 0 && result == AutopilotResult::Stuck,
+          "in the main menu the step fails at once");
+    v.now = State::GameMenu;
+    check(drive_menu(v, "await gamemenu\nclick menu", !kCloses, result) == 0 && result == AutopilotResult::Done,
+          "steps for the menu leave it open");
+}
+
 SACRED_TEST(autopilot_showcase_window) {
     Tile t;
     check(parse_tile("1280,0,640,500", t) && t.x == 1280 && t.w == 640 && t.h == 500, "Kachel lesen");

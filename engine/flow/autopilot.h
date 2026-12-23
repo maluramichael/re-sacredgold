@@ -68,6 +68,8 @@ public:
     virtual bool target(const std::string& name, float& x, float& y) = 0;
     // Ein Klick dorthin träfe die Reiter oder den Sortierknopf des Inventars, nicht die Welt.
     virtual bool over_pages(float /*x*/, float /*y*/) const { return false; }
+    // A click there would hit the bar at the bottom or the portrait (the options button opens the game menu).
+    virtual bool over_bar(float /*x*/, float /*y*/) const { return false; }
     virtual AutopilotPick pick(float x, float y) = 0;
     virtual const std::vector<scene::ActorHit>& hits() = 0;  // Rahmen des letzten gezeichneten Bildes
     virtual bool item_label(uint32_t object, float& x, float& y) = 0;
@@ -180,6 +182,8 @@ private:
     bool blows_in_vain(const game::GameSession& s, uint32_t enemy);
     // Hurt, hardly a potion left and nobody around: stands still until his health is back.
     bool rest(const game::HeroCharacter& hero);
+    // The step needs the running game, but a menu lies over it: closes it or gives up. true: the frame is used.
+    bool leave_menu(AutopilotView& v, const RouteStep& s);
     void click_dialog(AutopilotView& v, int button);
     void key(const std::string& name);
     bool fail(const std::string& why);
@@ -223,6 +227,7 @@ private:
         uint32_t target = 0;
         uint64_t since = 0;    // "wait": the frame it began
         int sold = 0;          // "buy": items sold before buying
+        int menus = 0;         // how often the game menu was in the way
         int visits = 0;        // "buy": visits that ended with a sold out shop
         int had = 0;           // "buy": healing potions before the last purchase
         bool closing = false;  // "buy": nothing more to buy, sells the other potions as well

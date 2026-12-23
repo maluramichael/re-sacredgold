@@ -409,7 +409,7 @@ void Autopilot::use_click(AutopilotView& v, uint32_t id, bool creature) {
     m.aim = [&v, id, creature](float& x, float& y) {
         const auto hit = [&](float px, float py) {
             const AutopilotPick k = v.pick(px, py);
-            return (creature ? k.creature : k.object) == id;
+            return (creature ? k.creature : k.object) == id && !v.over_bar(px, py);
         };
         if (!creature && v.item_label(id, x, y) && hit(x, y)) return true;
         const scene::ActorHit::Kind kind = creature ? scene::ActorHit::Creature : scene::ActorHit::Object;
@@ -443,7 +443,8 @@ void Autopilot::attack_click(AutopilotView& v, uint32_t enemy, bool right) {
                     x = h.x0 + side * (h.x1 - h.x0);
                     y = h.y0 + f * (h.y1 - h.y0);
                     const AutopilotPick k = v.pick(x, y);
-                    if (!k.enemy || k.creature || k.object) continue;  // dort ginge der Klick nicht an den Gegner
+                    // dort ginge der Klick nicht an den Gegner
+                    if (!k.enemy || k.creature || k.object || v.over_bar(x, y)) continue;
                     if (k.enemy == enemy) return true;
                     any_x = x, any_y = y;  // ein anderer Gegner steht davor: der tut es auch
                 }
@@ -1631,6 +1632,22 @@ bool Autopilot::tidy(AutopilotView& v) {
     return true;
 }
 
+bool Autopilot::leave_menu(AutopilotView& v, const RouteStep& s) {
+    static const std::set<std::string> needs_game = {"walk",  "march", "gate", "loot",  "open",  "talk",
+                                                     "touch", "buy",   "hunt", "equip", "close", "area"};
+    const State now = v.state();
+    if ((now != State::GameMenu && now != State::Menu) || !needs_game.count(s.verb)) return false;
+    constexpr int kMenuTries = 5;
+    if (now == State::Menu || ++st_.menus > kMenuTries) {
+        fail(format("\"%s\" braucht das laufende Spiel, offen ist: %s", s.text().c_str(), state_name(now)));
+        return true;
+    }
+    say("Spielmenü unterwegs: schließen" + (clicks_.empty() ? std::string() : ", letzter Klick: " + clicks_.back()));
+    key("esc");
+    cooldown_ = 30;
+    return true;
+}
+
 ScriptFrame Autopilot::frame(AutopilotView& v) {
     out_ = ScriptFrame();
     if (result_ != AutopilotResult::Running) {
@@ -1784,6 +1801,7 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
                 dump(v);
             }
         }
+        if (leave_menu(v, s)) return emit();
         start_errand(v, s);
         if (!errand_.verb.empty()) {
             if (frames_ - errand_since_ > uint64_t(kErrandSeconds) * kHz) {

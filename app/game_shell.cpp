@@ -1920,6 +1920,9 @@ void GameShell::open_autopilot() {
     p.over_pages = [this](float x, float y) {
         return fe_ && hud_.over_pages(fe_->ui_scale(r_->width(), r_->height()), x, y);
     };
+    p.over_bar = [this](float x, float y) {
+        return fe_ && hud_.over_bar(fe_->ui_scale(r_->width(), r_->height()), x, y);
+    };
     pilot_ = std::make_unique<AutopilotHost>(auto_, std::move(p));
     saves_.set_dir(pilot_->save_dir());
 }
