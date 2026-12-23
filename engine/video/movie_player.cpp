@@ -9,6 +9,7 @@
 #include <mmreg.h>
 #pragma warning(pop)
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -216,7 +217,19 @@ struct MoviePlayer::Impl : public ISampleGrabberCB {
         queue.push_back(std::move(f));
         return S_OK;
     }
-    STDMETHODIMP BufferCB(double, BYTE*, long) override { return E_NOTIMPL; }
+    // Audio grabber (SetCallback(this, 1)): the decoded PCM, counted where the device is left out. A sample wider
+    // than 16 bits counts with its upper 16.
+    STDMETHODIMP BufferCB(double, BYTE* data, long len) override {
+        if (!data || len <= 0) return S_OK;
+        const Lock lock(cs);
+        for (long i = sound_sample_bytes - 2; i >= 0 && i + 1 < len; i += sound_sample_bytes) {
+            int16_t v = 0;
+            std::memcpy(&v, data + i, sizeof(v));
+            sound_peak = (std::max)(sound_peak, std::abs(int(v)));
+        }
+        sound_bytes += uint64_t(len);
+        return S_OK;
+    }
 
     void copy_pixels(const BYTE* data, size_t stride, Image& out) const {
         if (out.width != width || out.height != height) out = Image(width, height);
@@ -239,6 +252,10 @@ struct MoviePlayer::Impl : public ISampleGrabberCB {
     void teardown() {
         if (control) control->Stop();
         if (grabber) grabber->SetCallback(nullptr, 0);
+        if (audio_grabber) audio_grabber->SetCallback(nullptr, 1);
+        sound_bytes = 0;
+        sound_bytes_per_s = 0;
+        sound_peak = 0;
         event.reset();
         seeking.reset();
         control.reset();
@@ -297,12 +314,16 @@ struct MoviePlayer::Impl : public ISampleGrabberCB {
     double capture_time = 0;
     Image capture_img;
     HANDLE capture_event = nullptr;
+    uint64_t sound_bytes = 0;   // PCM through the audio grabber since open
+    int sound_bytes_per_s = 0;  // 0: no audio grabber, the sound cannot be told
+    int sound_sample_bytes = 2;
+    int sound_peak = 0;
 };
 
 bool MoviePlayer::Impl::build(const std::string& path, const MovieOpenOptions& requested, std::string* err) {
-    // Hintergrundmodus (core/background.h): Filmton nicht aufs Gerät, Bild läuft weiter.
+    // Background mode (core/background.h): nothing reaches the device, the sound is decoded and counted instead.
     MovieOpenOptions opt = requested;
-    if (background_mode() && opt.audio == MovieAudio::Device) opt.audio = MovieAudio::Off;
+    if (background_mode() && opt.audio == MovieAudio::Device) opt.audio = MovieAudio::Decode;
     if (!com) com.reset(new ComScope());
     if (!com->ok()) return fail(err, "COM ließ sich nicht initialisieren");
     realtime = opt.realtime;
@@ -461,6 +482,9 @@ bool MoviePlayer::Impl::build(const std::string& path, const MovieOpenOptions& r
                     const WAVEFORMATEX* wf = reinterpret_cast<const WAVEFORMATEX*>(amt.pbFormat);
                     info.audio_rate = int(wf->nSamplesPerSec);
                     info.audio_channels = wf->nChannels;
+                    sound_bytes_per_s = int(wf->nAvgBytesPerSec);
+                    sound_sample_bytes = wf->wBitsPerSample / 8;
+                    if (sound_sample_bytes >= 2) audio_grabber->SetCallback(this, 1);
                 }
                 free_media_type(amt);
             }
@@ -521,7 +545,13 @@ const MovieInfo& MoviePlayer::info() const {
 }
 
 MovieSoundStats MoviePlayer::sound_stats() const {
-    return {};
+    MovieSoundStats s;
+    const Lock lock(impl_->cs);
+    if (impl_->sound_bytes_per_s <= 0) return s;
+    s.measured = true;
+    s.seconds = double(impl_->sound_bytes) / impl_->sound_bytes_per_s;
+    s.peak = impl_->sound_peak;
+    return s;
 }
 const std::string& MoviePlayer::error() const {
     return impl_->error;

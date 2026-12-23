@@ -69,7 +69,7 @@ Laut OpenSacred, nicht selbst geprüft: `Settings.cfg` `SHOWMOVIE : 0` setzt Bit
 | `engine/video/movie_screen.h/.cpp` | `MovieScreen`: Film im Fenster über `engine/gfx` (Textur je Bild aktualisiert, `draw_sprite` mit `fit_letterbox`), Überspringen; `play_movies`: Folge blockierend wie `0x6A16E0` |
 | `app/preview_video.cpp` | `sacred.exe -preview movie [-movie <name>|start|all|1..13] [-at <s>] [-mute]`, `-frame <s> -out <bmp>` |
 | `tests/test_video.cpp` | `video_table`, `video_open_all`, `video_frames`, `video_realtime` |
-| `tests/test_movie_flow.cpp` | `movie_sound_game_flow` (not on Windows) |
+| `tests/test_movie_flow.cpp` | `movie_sound_game_flow` |
 
 ### Filtergraph
 
@@ -179,7 +179,7 @@ The shell (`GameShell::frame_movie`, `app/game_shell.cpp`) asks for sound for ev
 
 - **macOS, measured:** the real program, hidden and silent (`-background -original -realtime -script ...`), from the logos through a new game to the film of act 1, which plays inside the running game. Sound with a level arrived for `ascaron`, `oem`, `Intro` and `act1`. With the default settings (intro skipped) `act1` plays with sound too.
 - **Test:** `movie_sound_game_flow` (`tests/test_movie_flow.cpp`) starts `sacred` beside the test program that way and reads its log, about 17 s. It fails for all four movies if the shell passes `MovieAudio::Off`.
-- **Windows, not measured:** the shell code is the same, but DirectShow plays the sound itself, so there is no `Filmton` line, and in background mode the player leaves the sound out (`MoviePlayer::Impl::build`).
+- **Windows (SAC-5874):** DirectShow plays the sound itself, so a normal run has no `Filmton` line. In background mode `MoviePlayer::Impl::build` connects the sound to a sample grabber and a null renderer instead of the device; the graph runs by the system clock and `BufferCB` counts seconds and largest sample. That proves that the shell asks for sound and that the decoder delivers it at the pace of the movie, not that the audio device plays it. The seconds are about one decoder buffer ahead of the picture. The same test starts `sacred.exe` and reads `sacred.log` beside it.
 - In a `-script` with movies use `-realtime`: movies run by the clock, script time otherwise by frames, and without VSync that is many times faster.
 
 ## Intro-Filme überspringen (Karte 3429, 06.12.2026)

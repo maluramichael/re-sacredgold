@@ -26,7 +26,7 @@ namespace sacred {
 enum class MovieAudio : unsigned char {
     Off,     // Tonstrom nicht verbinden
     Device,  // Ton über den Standard-Audio-Renderer von DirectShow (Wiedergabe)
-    Decode,  // Ton nur dekodieren (PCM in einen zweiten Sample Grabber, verworfen): prüft den Decoder
+    Decode,  // Ton nur dekodieren (PCM in einen zweiten Sample Grabber, gezählt und verworfen); so im Hintergrundmodus
 };
 
 struct MovieOpenOptions {
@@ -46,9 +46,10 @@ struct MovieInfo {
     std::string audio_note;  // warum kein Ton (leer, wenn verbunden oder Off)
 };
 
-// Sound of the movie that has reached the output since open, also in background mode, where the output is silent.
+// Sound of the movie that has reached the output since open, also in background mode, where the output is silent
+// (Windows: the PCM behind the decoder, a buffer or so ahead of the picture).
 struct MovieSoundStats {
-    bool measured = false;  // false: this player cannot tell (DirectShow plays the sound itself)
+    bool measured = false;  // false: this player cannot tell (Windows with a device: DirectShow plays the sound itself)
     double seconds = 0;
     int peak = 0;  // largest sample, 0 to 32768; 0 is silence
 };
