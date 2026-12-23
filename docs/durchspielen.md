@@ -61,6 +61,8 @@ Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer,
 
 Die 32 Hilfen fallen alle vor `14_baron`: `09_porto` 14, `12_krahfels` 7, `13_demordrey` 5, `10_wilbur` 3, `11_valor` 3. Jede davon hatte null Heiltränke im Rucksack: auf Stufe 4 bis 8 reicht das Gold noch nicht für genug Tränke. Ab `14_baron`, also auch in `19_wasser`, `20_vilya` und `23_braverock`, fällt keine mehr. Zwischen zwei Messreihen schwankt der Median um einige Hilfen (3,5 im Lauf davor).
 
+**Windows, seed 1, through `28_luft`** (23.12.2026, SAC-3706): 28 helps in a full run of 2,641 s with other work on the machine: 1 in `09_porto`, 25 in `18_lindwurmpass`, 2 in `20_vilya`, each with no healing potion in the backpack. Sections `19` and `21` to `28` had none. The Mac numbers above end at `24_kanalisation` and do not match Windows in `18_lindwurmpass`; bringing both to zero is step S17 (SAC-6027).
+
 Was sie gesenkt hat, alles mit den Eingaben eines Spielers:
 
 - **Verkaufen:** Er hebt Waffen, Rüstung und Schmuck auf, solange Platz ist, und verkauft beim Händler, was nicht besser ist als das, was er trägt. Vorher reichte das Gold nur für wenige Tränke.
