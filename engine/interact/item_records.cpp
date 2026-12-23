@@ -8,6 +8,7 @@
 #include "core/log.h"
 #include "game/hero_character.h"
 #include "gamedata/gamedata.h"
+#include "interact/ground_pose.h"
 #include "interact/interaction.h"
 #include "script/interpreter.h"
 
@@ -67,21 +68,36 @@ const MouseEventEntry* Interaction::boxed_event_at(const game::View& v, double s
 }
 
 void Interaction::shift_to_walkable(const game::CellPos& cell, double& ux, double& uy) {
-    // 0x611620: Von der Zelle aus die acht Nachbarn der Reihe nach, zuerst die Richtung zum Helden (Sektor des Winkels
-    // mal 4/pi), dann abwechselnd eins weiter, zwei zurück, drei vor ... (Tabelle 0x95DCB0, acht Versuche).
     if (s_.terrain().walkable(cell.x, cell.y, cell.floor)) return;
     const game::Hero& h = s_.game().hero();
-    const double angle = std::atan2(double(h.cell_y() - cell.y), double(h.cell_x() - cell.x));
+    const game::CellPos to = free_neighbour(cell, double(h.cell_x() - cell.x), double(h.cell_y() - cell.y));
+    if (to == cell) return;
+    ux = game::cell_center_units(to.x);
+    uy = game::cell_center_units(to.y);
+}
+
+game::CellPos Interaction::free_neighbour(const game::CellPos& cell, double dx, double dy) {
+    // 0x611620: Von der Zelle aus die acht Nachbarn der Reihe nach, zuerst die Richtung (dx, dy) (Sektor des Winkels
+    // mal 4/pi), dann abwechselnd eins weiter, zwei zurück, drei vor ... (Tabelle 0x95DCB0, acht Versuche).
+    const double angle = std::atan2(dy, dx);
     int dir = int((angle + 3.14159265358979323846 + 0.39269909262657166) * 1.2732395447351628) & 7;
     for (int i = 0; i < 8; ++i) {
-        const int cx = cell.x + kNeighbours[dir][0], cy = cell.y + kNeighbours[dir][1];
-        if (s_.terrain().walkable(cx, cy, cell.floor)) {
-            ux = game::cell_center_units(cx);
-            uy = game::cell_center_units(cy);
-            return;
-        }
+        const game::CellPos to{cell.x + kNeighbours[dir][0], cell.y + kNeighbours[dir][1], cell.floor};
+        if (s_.terrain().walkable(to.x, to.y, to.floor)) return to;
         dir = (dir + ((i + 1) % 2 ? i + 1 : -(i + 1))) & 7;
     }
+    return cell;
+}
+
+void Interaction::throw_down(const LootItem& item, double x, double y) {
+    const game::Hero& h = s_.game().hero();
+    const game::CellPos at{h.cell_x(), h.cell_y(), h.floor};
+    const game::CellPos to = free_neighbour(at, x - h.x, y - h.y);
+    const double px = to == at ? h.x : game::cell_center_units(to.x);
+    const double py = to == at ? h.y : game::cell_center_units(to.y);
+    rules::Random r(uint32_t(s_.time() * 1000.0) + uint32_t(ground_.size()) * 7919u + 5u);
+    add_ground_item(item, px, py, h.floor,
+                    thrown_rest_angles(item.type, s_.terrain().stand_height(px, py, h.floor), r));
 }
 
 bool Interaction::click_event(const game::CellPos& cell) {

@@ -61,6 +61,7 @@ struct ArtFixture {
         models = std::make_unique<scene::ActorModels>(*pak);
         models->set_motion_table(&s->data().motions);
         s->combat().set_motion_lookup(scene::fight_motion_lookup(*models, s->types()));
+        s->combat().set_bone_lookup(scene::fight_bone_lookup(*models, s->types()));
         s->combat().set_hero_protected(true);
         home();
         clear();

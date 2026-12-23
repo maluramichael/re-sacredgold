@@ -73,7 +73,7 @@ hero.add_experience(xp); hero.set_health(h);
 | Rechtsklick auf einen getragenen Gegenstand: erste freie Stelle, dann ab (Art 2) | inventory.md §4, vermutet |
 | Plätze je Klasse (Seraphim mit Flügeln, ohne Handschuhe und Beinschienen; Zwerg mit Kanone ...) | inventory.md §4 Tabelle; Test `hud_layout_clicks` prüft, dass die Tabelle der Lage und `rules::class_has_slot` dieselben Plätze haben |
 | Zweihändige Waffe rechts macht die linke Hand frei (und umgekehrt) | eigene Festlegung; das Original führt die Hände über die fünf Waffensätze der Leiste (inventory.md §5) |
-| Klick in die Welt mit gehaltenem Gegenstand: zurück in den Rucksack | eigene Festlegung, bis es abgelegte Gegenstände gibt; das Original wirft ihn neben den Helden (`0x611620`) |
+| A click into the world with an item on the pointer throws it down: middle of the free cell next to the hero, first the one towards the click, at his feet if all eight are closed. With a creature or object under the pointer nothing happens | `0x617683` to `0x6176CE`, `0x611620`; `hud::throw_held`, `Interaction::throw_down`, tests `hud_throw_asked` and `hud_throw_held`; the flight is missing, the item lies there at once |
 | Inventar schließen mit gehaltenem Gegenstand: zurück in den Rucksack | eigene Festlegung; im Original bleibt er am Zeiger (inventory.md §1) |
 | Trankgürtel: Flasche k zeigt ihre Farbe, solange ein Trank der Gürtelart k im Rucksack liegt; Klick oder Leertaste trinkt den ersten Zeile für Zeile (`0x5DA8C0`); Heiltrank nur unter vollem Leben (`rules::drink_healing`) | inventory.md §7; die Wahl des Heiltranks nach fehlendem Leben ist nicht nachgebaut (der erste wird getrunken); andere Tränke ohne Wirkung (nicht verbraucht) |
 | Gold steht nur im Statistikfenster (letzte Zeile) | inventory.md §8 |
@@ -205,7 +205,7 @@ Quellen, nur angesehen, nicht im Repo: das deutsche Let's Play https://www.youtu
 
 - Keine Lebens- und Manakugel: Sacred hat kein Mana, das Leben zeigt der Ring um das Bildnis (interface.md). Die Engine folgt dem Original.
 - Taste C für das Statistikfenster allein (eigene Ergänzung).
-- Gehaltener Gegenstand geht beim Schließen und beim Klick in die Welt zurück in den Rucksack (bis es abgelegte Gegenstände gibt).
+- Closing the inventory puts a held item back into the backpack; with a full backpack it stays on the pointer.
 - Waffensätze: nur Satz 1, er hält die Hände 12 und 13.
 - Gegenstandsbilder im Rucksack und in der Ausrüstung eingepasst, nicht im Maßstab des Originals.
 - Kunstplätze: gewählt und bereit das kräftige Bild, sonst das blasse, während der Regeneration das graue, das sich von unten füllt (welches Bild wann ist vermutet), ohne Brennen. Belegung und Rechtsklick: `module-combat.md` "Kampfkünste im Spiel".
@@ -219,7 +219,6 @@ Quellen, nur angesehen, nicht im Repo: das deutsche Let's Play https://www.youtu
 - Seiten Kampfkünste und Kombos, Waffensätze 2 bis 5 mit Tasten 1 bis 5, Kunstplätze aus `0xCA` lesen, Bearbeitungsmodus der Leiste.
 - Trefferchance, Schaden der Kunst, Bonusliste; Beschreibung einer Fertigkeit oder eines Attributs unter dem Zeiger; Pulsieren des "+" nach dem Aufstieg.
 - Einsammeln (Fenster fehlt). Schmiedefenster: module-smith.md.
-- Gegenstände in die Welt werfen (`0x611620`), sobald das Paket interact abgelegte Gegenstände ohne Kiste anbietet (`drop_loot`).
 - Wahl des Heiltranks nach fehlendem Leben, Wirkung der übrigen Tränke.
 - Tooltip vollständig (Set, Bonuszeilen, Sockel, Verlangsamung), Sockelsymbole im Raster.
 - Randstücke des Inventars mit den Ankern der Tabelle, dunkleres Raster wie im Original.

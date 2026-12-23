@@ -59,7 +59,7 @@ Was sie gesenkt hat, alles mit den Eingaben eines Spielers:
 - **Umweg:** Mit wenigen Tränken und genug Gold oder Beute geht er in `walk` und `march` von sich aus zu einem Händler in der Nähe.
 - **Rast:** Verletzt, mit weniger als vier Tränken und ohne Gegner bleibt er stehen, bis das Leben wieder da ist. Rast und Umweg zählen nicht gegen die Zeitgrenze des Abschnitts.
 - **Zielwahl:** Er schlägt den Angreifer mit dem wenigsten Leben zuerst.
-- **Wirkungslose Schläge:** Nach zwei Kampfkünsten ohne Wirkung nimmt er 30 s lang die Waffe (die Schleuderklingen, 1054, trafen im Nahkampf nie), nach 20 Schlägen ohne Wirkung wechselt er die Stelle.
+- **Wirkungslose Schläge:** Nach zwei Kampfkünsten ohne Wirkung nimmt er 30 s lang die Waffe (die Schleuderklingen, 1054, trafen im Nahkampf nie, behoben mit SAC-5821), nach 20 Schlägen ohne Wirkung wechselt er die Stelle.
 - **Warten:** Auch in `wait` trinkt er und wehrt sich.
 
 Der Lauf dauert damit rund 15.000 s Spielzeit statt 9.700 s, die äußere Zeitgrenze von `tools/autopilot.ps1` und des Testfalls steht deshalb auf 2.700 s.

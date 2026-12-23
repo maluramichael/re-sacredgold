@@ -10,12 +10,14 @@
 // der erste belegte Platz der Reihe (vermutet, die Waffe wird noch nicht gezeichnet).
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 
 #include "game/actors.h"
 #include "game/combat.h"
 #include "gamedata/motions.h"
+#include "model/anim.h"
 #include "model/grn.h"
 #include "model/mdl.h"
 #include "scene/scene_model.h"
@@ -77,6 +79,9 @@ public:
     // Ordinalzahl, Felder der MotionDesc +0x80..+0xA4), ohne Tabelle aus der MotionDesc in models.pak (dort bei den
     // Angriffen leer). Tod mit Variante 228 ist nur gültig, wenn das Modell den Platz hat.
     game::MotionTiming fight_timing(const std::string& model, game::FightMotion kind, int weapon_class, int variant);
+    // Place of a bone, seconds into the motion of a slot (reads skeleton and motion only, once). Empty if one is
+    // missing.
+    std::optional<Vec3> bone_at(const std::string& model, int slot, const char* bone, double seconds);
     void set_motion_table(const MotionTable* t) { motion_table_ = t; }
     // Platz, den fight_motion für das Modell wählt (-1 keiner), für Tests und Log.
     int fight_slot(const MdlEntry& e, game::FightMotion kind, int weapon_class, int variant) const;
@@ -94,11 +99,21 @@ private:
     std::unordered_map<int, std::weak_ptr<const GrnFile>> motions_;  // Eintrag -> geteilte Bewegung
     const MotionTable* motion_table_ = nullptr;
     std::unordered_map<std::string, game::MotionTiming> timings_;
+    struct SlotPose {  // skeleton of a model bound to the motion of a slot
+        std::vector<GrnBone> skeleton;
+        std::shared_ptr<const GrnFile> motion;
+        AnimationBinding binding;
+        float scale = 1;
+    };
+    std::unordered_map<std::string, SlotPose> slot_poses_;
+    SlotPose load_slot_pose(const std::string& model, int slot);
     ActorModelStats stats_;
 };
 
 // Abfrage der Kampfbewegungen für game::Combat::set_motion_lookup: Modell des Typs aus ActorTypes, Zeiten aus
 // fight_timing. models und types müssen länger leben als der Kampf.
 game::MotionLookup fight_motion_lookup(ActorModels& models, game::ActorTypes& types);
+// The same for game::Combat::set_bone_lookup.
+game::BoneLookup fight_bone_lookup(ActorModels& models, game::ActorTypes& types);
 
 }  // namespace sacred::scene

@@ -82,7 +82,7 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 - Der Held und die Truhe in der Kapelle stehen rund 25 Bildzeilen höher als im Original, die Welt deckt sich (`p09-kapelle`, 07.12.2026): Standhöhe auf Ebene 1 prüfen.
 - Kreaturen öffnen keine Türen, kämpfen nicht gegeneinander, keine mitkämpfenden NPCs.
 - Kreaturen haben Stufe 1, wenn der Sektor keine Spawnwerte liefert; Waffen der Kreaturen aus ihrer Ausrüstung fehlen.
-- Gehaltener Gegenstand fällt nicht in die Welt, sondern zurück in den Rucksack.
+- A thrown item lies on the ground at once, without its flight (`0x44DED0`). Closing the inventory puts a held item back into the backpack, in the original it stays on the pointer.
 - Nur Waffensatz 1, keine Punkte verteilen.
 - KI der Bürger nur Schlendern um die Heimat (keine Häuser, Tageszeiten).
 - Mehrspieler: Kreaturen, Kampf und Beute laufen je Rechner, nicht beim Host.

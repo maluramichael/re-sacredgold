@@ -5,6 +5,8 @@
 #include <chrono>
 #include <vector>
 
+#include "model/equipment.h"
+
 namespace sacred::scene {
 namespace {
 
@@ -319,6 +321,44 @@ game::MotionTiming ActorModels::fight_timing(const std::string& model, game::Fig
     }
     timings_[key] = t;
     return t;
+}
+
+ActorModels::SlotPose ActorModels::load_slot_pose(const std::string& model, int slot) {
+    SlotPose p;
+    const int mi = pak_.find(model);
+    if (mi < 0) return p;
+    try {
+        const MdlEntry& e = pak_.entry(uint32_t(mi));
+        const std::shared_ptr<const GrnFile> m = motion(e, &slot, 1);
+        if (!m) return p;
+        const std::vector<uint8_t> grn = pak_.read_grn(uint32_t(mi));
+        p.skeleton = parse_grn(ByteView(grn.data(), grn.size())).skeleton;
+        p.binding = bind_animation(p.skeleton, *m);
+        p.scale = e.scale[0];
+        p.motion = m;
+    } catch (const std::exception&) {
+        p.motion = nullptr;
+    }
+    return p;
+}
+
+std::optional<Vec3> ActorModels::bone_at(const std::string& model, int slot, const char* bone, double seconds) {
+    const std::string key = key_of(model) + "/" + std::to_string(slot);
+    auto it = slot_poses_.find(key);
+    if (it == slot_poses_.end()) it = slot_poses_.emplace(key, load_slot_pose(model, slot)).first;
+    const SlotPose& p = it->second;
+    const int b = p.motion ? find_bone(p.skeleton, bone) : -1;
+    if (b < 0) return std::nullopt;
+    std::vector<Mat34> world;
+    pose_world(p.skeleton, &p.motion->animation, &p.binding, float(seconds), p.scale, world);
+    const Mat34& m = world[size_t(b)];
+    return Vec3{m.m[3], m.m[7], m.m[11]};
+}
+
+game::BoneLookup fight_bone_lookup(ActorModels& models, game::ActorTypes& types) {
+    return [m = &models, t = &types](int32_t type, int slot, const char* bone, double seconds) {
+        return m->bone_at(t->get(type).model, slot, bone, seconds);
+    };
 }
 
 game::MotionLookup fight_motion_lookup(ActorModels& models, game::ActorTypes& types) {

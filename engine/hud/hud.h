@@ -59,7 +59,7 @@ struct HudFrame {
     bool click_used = false;       // ein Klick wurde von der Oberfläche genommen
     bool escape_used = false;      // Esc hat ein Fenster geschlossen (kein Esc-Menü)
     bool open_options = false;     // Knopf Optionen: Esc-Menü öffnen
-    bool drop_held = false;        // Klick in die Welt mit gehaltenem Gegenstand
+    bool drop_held = false;        // Klick in die Welt mit gehaltenem Gegenstand: throw_held (hero_item_sink.h)
     std::string message;           // was geschah (Log)
     std::vector<uint32_t> sounds;  // Töne der Oberfläche in diesem Bild
 };

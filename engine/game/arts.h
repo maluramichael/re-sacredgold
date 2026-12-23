@@ -326,6 +326,8 @@ private:
     void walk_to_action(double dt);
     bool alive(uint32_t id) const;
     // Angreifbare lebende Kreaturen auf der Ebene des Helden, nah bei (x, y), nach Entfernung.
+    // Where the thrown blade of 1054 is now and how close a body has to be; false with empty hands.
+    bool blade_at(double& x, double& y, double& radius) const;
     std::vector<uint32_t> foes_within(double x, double y, double radius, FoeReach reach) const;
     bool strike(uint32_t id, float factor);
     void sure_strike(uint32_t id, const float (&damage)[4]);

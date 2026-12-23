@@ -36,7 +36,7 @@ Namen wie die Bilddateien der Tabellen.
 | 1069 RUNDUM | je Takt die der Klinge nächste, nie zweimal nacheinander (eine einzelne also nur einmal) | Klinge als Kreisbahn statt Waffenknochen; Bogenschüsse |
 | 1072 KICK | Schlag und Rückstoß (400 je Sekunde, 3 s still) | Funken |
 | 1020 WIRBELSCHLAG | Drehung 1.000 Grad je Sekunde, Rundum mit Rückstoß | Klinge genähert, Drehsinn vermutet |
-| 1054 SCHLEUDERKLINGEN | die Klinge trifft, was sie berührt | Bahn genähert (zweimal 200 hinaus und zurück) |
+| 1054 SCHLEUDERKLINGEN | the blade follows the weapon bone of the motion and hits what it touches, see "Flying blades (1054)" | of several bodies it touches at once the nearest, the original takes the first of its sector list |
 | 1017 KAMPFSPRUNG | Flug zum Ziel, ein Schlag, unverwundbar | Flughöhe, Abbruch an Hindernissen |
 | 1018 BFG | 29,5 + 0,5 L s, ab 200 Abstand Geschoss (Satz 8), fliegt weiter | der Stab 3809 mit seinen Werten: im Nahkampf bleibt die eigene Waffe |
 | 1019 ENERGIEBLITZE | 29,5 + 0,5 L s, jeder Angriff zwei Geschosse (Satz 51) | die Hände werden nicht leer |
@@ -48,6 +48,19 @@ Namen wie die Bilddateien der Tabellen.
 | 20 LICHT | Fläche 200 um die Heldin gegen Untote, Dämonen, Geister | Licht bei Nacht |
 | 21 GLAUBENSSTAERKE | nach 1,6 s A plus 75 Prozent des Faktors (28,5 auf 49,9; die Quelle nennt 49, die Rechnung dahinter ist nicht geprüft) | Glühen |
 | 22 LICHTSCHILD | lenkt Treffer von Fernkämpfern mit der Chance des Originals ab | Kreaturen schießen noch keine Pfeile |
+
+### Flying blades (1054)
+
+As of 2026-12-23, card SAC-5821. Read in the GOG exe 2.28; the running original was not started. Code: `HeroArts::blade_at`, `ActorModels::bone_at`, test `combat_arts_blades_close`.
+
+- Start (`0x505D01`): motion slot 148 at 1.6 times the speed, refused with the weapon classes 7 and 12. The creature struck last (`+0x190`) is cleared.
+- Every tick (`0x504D29`): the point is the bone `Bone_weapon_01` of the hero's own body (`Bone_weapon_02` if only the left hand holds something), dropped to the ground (`0x44CA30`, `0x623AD0`). Without a weapon nothing happens.
+- Touch (`0x600340`): the distance is below the size of the weapon plus the size of the creature (Items.pak `+0x14`, 0 means 50). The creature struck last does not count, so a single one is hit once.
+- The way, measured in the motion in models.pak: at the body until 0.27 of the motion, then straight ahead to 229 model units (about 350 world units) at 0.53 and back at the body at 0.83, at most 87 units to the side.
+
+Before this card the engine moved the blade in a circle around the heroine. Close to her it was never on the side of the enemy: of 24 goblins one to five cells away 11 lost health in three tries each, now all 24.
+
+1013 of the Gladiator shares the old approximation. The original (`0x4FF0B0`) throws the weapon at the target as an object of its own, which is not rebuilt.
 
 ### Andere Klassen
 

@@ -132,8 +132,8 @@ void Hud::set_inventory_open(bool on, game::HeroCharacter* hero) {
     learning_ = false;  // das Fenster beginnt ohne Lernmodus (0x6A5FA0)
     page_ = 0;          // und beim Rucksack, eine Kunst am Zeiger wird losgelassen (arts.md "The spells page")
     held_art_ = 0;
-    // Beim Schließen bleibt ein Gegenstand am Zeiger im Original (inventory.md §1); hier zurück in den Rucksack,
-    // solange es keine Gegenstände in der Welt gibt (eigene Festlegung).
+    // Beim Schließen bleibt ein Gegenstand am Zeiger im Original (inventory.md §1); hier zurück in den Rucksack
+    // (eigene Festlegung); ist der voll, bleibt er am Zeiger.
     if (!on && hero) hero->inventory().stow_held();
 }
 
@@ -463,10 +463,8 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
         tip_y_ = kRing.y + 40;
         tip_anchor_ = kColA;
     }
-    // Klick in die Welt mit gehaltenem Gegenstand: das Original wirft ihn neben den Helden (0x611620); bis es
-    // Gegenstände in der Welt gibt, geht er zurück in den Rucksack.
+    // A click into the world with an item on the pointer throws it down (0x6176CE): the caller does it, throw_held.
     if (!over_ui && in.left_pressed && inv.held()) {
-        result("zurück in den Rucksack", inv.stow_held());
         out.drop_held = true;
         used = true;
     }

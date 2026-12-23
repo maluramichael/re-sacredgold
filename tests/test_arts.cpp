@@ -24,6 +24,41 @@ SACRED_TEST(combat_arts_tables) {
     check(missing.empty(), "alle 17 Künste der Seraphim haben Ablauf, drei Bilder und Namen" + missing);
 }
 
+// 1054: the weapon bone carries the blade straight ahead and back (0x504D29), so it also hits who stands next to her.
+SACRED_TEST_DATA(combat_arts_blades_close) {
+    ArtFixture f(game_dir, 1);
+    f.arts().learn_all();
+    const std::string body = f.s->types().get(1).model;
+    double ahead = 0, aside = 0;
+    const game::MotionTiming m = f.models->fight_timing(body, game::FightMotion::Slot, 1, 148);
+    for (int i = 0; i <= 100; ++i) {
+        const Vec3 at = f.models->bone_at(body, 148, "Bone_weapon_01", m.duration * i / 100.0).value_or(Vec3{});
+        ahead = std::max(ahead, double(at.x));
+        aside = std::max(aside, std::fabs(double(at.y)));
+    }
+    check(ahead > 220 && ahead < 240 && aside < 100, "way of the blade: " + num(ahead) + " ahead, " + num(aside));
+    check(!f.models->bone_at(body, 148, "Bone_weapon_02", 0), "her body has no second weapon bone");
+
+    int stood = 0, struck = 0, hurt = 0;
+    for (int cells = 1; cells <= 5; cells += 2)
+        for (int side = 0; side < 8; ++side) {
+            again(f);
+            const uint32_t gob = f.goblin(cells, side);
+            if (!gob) continue;
+            ++stood;
+            int strikes = 0;
+            for (int k = 0; k < 3; ++k) {
+                f.home();
+                if (started(f.make(1054, gob))) strikes += f.arts().strikes();
+            }
+            struck += strikes >= 1 ? 1 : 0;
+            hurt += f.lost(gob) > 0 ? 1 : 0;
+        }
+    check(stood >= 12 && struck == stood && hurt >= stood * 3 / 4,
+          "goblins 1 to 5 cells away: " + std::to_string(struck) + " of " + std::to_string(stood) + " struck, " +
+              std::to_string(hurt) + " lost health");
+}
+
 // Attacke der Seraphim: sieben Schläge aus den Trefferzeitpunkten ihrer Bewegung, Regeneration wie im Original.
 SACRED_TEST_DATA(combat_arts_flurry) {
     ArtFixture f(game_dir, 1);

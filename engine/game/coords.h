@@ -109,4 +109,15 @@ inline void grid_dir_to_model(double dx, double dy, double& a, double& b) {
     }
 }
 
+// Offset of a point of a model (x ahead, y to its left as in SceneModel::draw) that faces (a, b) in the model frame
+// -> world units on the ground; its height does not count.
+struct GroundOffset {
+    double x = 0, y = 0;
+};
+inline GroundOffset model_offset_to_units(double a, double b, double x, double y) {
+    GroundOffset o;
+    px_to_units((a * x + b * y) * kModelPixels, (b * x - a * y) * kModelPixels * kViewSin, o.x, o.y);
+    return o;
+}
+
 }  // namespace sacred::game

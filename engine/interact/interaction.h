@@ -290,6 +290,8 @@ public:
     // Beute einer Kreatur (Paket combat, docs/module-combat.md "Beute"): legt die Gegenstände als Bodengegenstände
     // um (x, y) ab. update() holt die Beute des Kampfs (Combat::take_drops) selbst ab.
     void drop_loot(const std::vector<LootItem>& items, double x, double y, int floor);
+    // The hero throws an item down (0x611620): middle of the free cell next to him, first the one towards (x, y).
+    void throw_down(const LootItem& item, double x, double y);
 
     // ---- Mehrspieler (interaction_remote.cpp, coop/net_world.h): geteilte Beute mit dem Host als Schiedsrichter ----
     // Spieler: Klick auf einen Gegenstand, der beim Host liegt, meldet ihn dem Haken (Kennung beim Host) statt ihn zu
@@ -364,6 +366,8 @@ private:
     bool reward(int flags, int value, int step);  // Gewinn (125)
     void walk_to_event();
     void shift_to_walkable(const game::CellPos& cell, double& ux, double& uy);
+    // A walkable cell next to cell, first the one in the direction (dx, dy); cell itself if all eight are closed.
+    game::CellPos free_neighbour(const game::CellPos& cell, double dx, double dy);
     void run_event(uint64_t key);
     void show_count_notices();
     void push_info(InfoLine l);

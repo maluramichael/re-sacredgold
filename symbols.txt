@@ -237,3 +237,10 @@ Items_ClassDefaultPiece 0x426580 f
 Creature_NightFormClaws 0x5467C9 l
 Object3D_NightFormPiece 0x44B859 l
 Model_DrawShimmer 0x40C320 f
+Engine_DropItem 0x611620 f
+Engine_ThrowHeldItem 0x611E20 f
+WorldClick_ThrowHeld 0x6176CE l
+Object3D_BoneGroundPos 0x44CA30 f
+Seraphim_BladesTick 0x504D29 l
+Seraphim_BladesStart 0x505D01 l
+Creature_FindTouched 0x600340 f
