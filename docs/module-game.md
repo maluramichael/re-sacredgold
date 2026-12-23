@@ -173,6 +173,7 @@ Noch abweichend: wir prüfen den Punkt gegen die angehobene Raute im Bild, das O
 - `SectorStore` (Hauptfaden) hält die Sektoren, `trim` gibt außerhalb des angeforderten Rechtecks die am längsten unbenutzten frei, bis höchstens `max(48, Bedarf + 8)` bleiben. Ein Sektor belegt geladen etwa 0,26 MB (Zellen, Ketten, Lagen). Belegt (`game_streaming`): 40 Sektoren nach Osten durchquert mit Grenze 24: höchstens 24 geladen, 98 freigegeben, höchstens 6,6 MB.
 - `Streamer` (eigener Faden, `CreateThread`, `CRITICAL_SECTION`, Ereignis; XP-tauglich, kein `std::thread`): eigene `SectorArchive`, `StaticArchive`, `FloorArchive` und `TextureArchive`, weil `RandomAccessFile` nicht threadsicher ist. Sektoren vor Texturen. Hochladen nur im Hauptfaden, höchstens 48 Texturen je Bild. Belegt: 9 Sektoren und eine Textur in 0,09 s ohne sofortiges Laden.
 - Je Bild werden die Sektoren des Zeichenbereichs mit Vorlaufrand (35 % der Bildgröße) und einem Sektor Rand angefordert. Was nur im Vorlaufrand liegt, fordert seine Texturen an; fehlt beim Zeichnen doch etwas, wird es sofort geladen und gezählt.
+- The autopilot does without the thread for sectors (`WorldScene::load_sectors_at_once`, SAC-5839): creatures only think and fight in loaded sectors, so the frame of the delivery would change the course of the game. Test `scene_sectors_without_the_thread`.
 - Gemessen im Lauf nach Osten (1920 x 1080, siehe unten): nach dem ersten Aufbau 0 sofortige Ladevorgänge beim Zeichnen.
 
 ## Auflösungsmodus

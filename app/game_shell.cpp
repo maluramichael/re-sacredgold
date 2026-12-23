@@ -699,7 +699,8 @@ void GameShell::set_weather(const std::string& kind, int value) {
 bool GameShell::loading_step() {
     // Phase 0: Welt (einmal für alle Sitzungen), 1: Sitzung in Schritten, 2: Darstellung und Modelle.
     const Clock budget;
-    while (budget.seconds() < 0.012) {
+    const flow::LoadPace pace = auto_.on ? flow::LoadPace::StepPerFrame : flow::LoadPace::ByClock;
+    for (int done = 0; flow::load_another_step(done, budget.seconds(), pace); ++done) {
         switch (load_phase_) {
             case 0:
                 if (!world_) {
@@ -720,6 +721,7 @@ bool GameShell::loading_step() {
             case 2: {
                 original_camera_.reset();
                 scene_ = std::make_unique<scene::WorldScene>(*r_, *world_, session_->store(), *pages_, streamer_.get());
+                if (auto_.on) scene_->load_sectors_at_once();
                 game::GameSession* s = session_.get();
                 scene_->building_state = [s](uint32_t bi) { return s->game().building_state(bi); };
                 scene_->fade_radius = session_->data().balance.f32(BalanceTable::kTransSize);

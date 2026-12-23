@@ -315,6 +315,12 @@ SACRED_TEST(timeline_scene_change) {
 SACRED_TEST(timeline_50_and_60_hz) {
     check(close_to(flow::frame_dt(10.0, 9.0, false), 0.1), "ein Hänger wird nicht nachgeholt (höchstens 0,1 s)");
     check(close_to(flow::frame_dt(10.0, 9.0, true), 1.0 / 60.0), "Testskript und Zeitraffer: feste Schritte");
+    check(flow::load_another_step(5, 0.011, flow::LoadPace::ByClock) &&
+              !flow::load_another_step(1, 0.012, flow::LoadPace::ByClock),
+          "loading screen: as many steps as fit into 12 ms");
+    check(flow::load_another_step(0, 9.0, flow::LoadPace::StepPerFrame) &&
+              !flow::load_another_step(1, 0.0, flow::LoadPace::StepPerFrame),
+          "loading screen of the autopilot: one step a frame, however busy the machine is");
     for (const double hz : {50.0, 60.0}) {
         Stage s;
         s.into_game();

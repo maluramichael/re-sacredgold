@@ -87,4 +87,12 @@ inline double frame_dt(double now, double last, bool fixed) {
     return now - last < 0.1 ? now - last : 0.1;
 }
 
+// How much the loading screen does before it shows its next frame: 12 ms of work by the clock, or one step. The
+// autopilot needs the step: its frame counter runs on while the game loads, and a loading screen one frame longer on a
+// busy machine shifts everything it decides afterwards.
+enum class LoadPace { ByClock, StepPerFrame };
+inline bool load_another_step(int done, double seconds, LoadPace pace) {
+    return pace == LoadPace::StepPerFrame ? done < 1 : seconds < 0.012;
+}
+
 }  // namespace sacred::flow

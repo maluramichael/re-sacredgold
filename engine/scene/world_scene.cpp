@@ -109,7 +109,10 @@ void WorldScene::pump(const game::View& v) {
         for (int sx = sx0; sx <= sx1; ++sx) {
             if (!store_.exists(sx, sy)) continue;
             ++wanted;
-            if (!store_.loaded(sx, sy) && streamer_) {
+            if (store_.loaded(sx, sy)) continue;
+            if (sectors_at_once_) {
+                store_.get(sx, sy);
+            } else if (streamer_) {
                 streamer_->request_sector(sx, sy);
                 ++stats_.requested_sectors;
             }

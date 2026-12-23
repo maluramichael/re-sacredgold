@@ -82,6 +82,10 @@ public:
     // deshalb als Vorgabe nie (Punktfilter, gleich dem Software-Bild), "-linear 1.2" stellt das Original ein.
     double linear_above = 1e9;
 
+    // From now on pump() loads the sectors of the view itself instead of asking the thread. Creatures only think and
+    // fight in loaded sectors, so the frame in which the thread delivers one would change the course of the game
+    // (autopilot).
+    void load_sectors_at_once() { sectors_at_once_ = true; }
     // Übernimmt Ergebnisse des Hintergrundfadens und fordert Sektoren für die Ansicht an.
     void pump(const game::View& v);
     // Zeichnet die Welt (Renderer muss in begin_frame/end_frame stehen). time_s treibt die Flüssigkeiten.
@@ -144,6 +148,7 @@ private:
     TextureFilter world_filter_ = TextureFilter::Point;
     bool alpha_ = false;
     int last_sector_id_ = -1;
+    bool sectors_at_once_ = false;
     const game::SectorData* last_sector_ = nullptr;
     SceneStats stats_;
     std::vector<LightSource> lights_;

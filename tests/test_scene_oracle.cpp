@@ -27,6 +27,7 @@
 #include "model/mdl.h"
 #include "model/render.h"
 #include "scene/actor_scene.h"
+#include "scene/streamer.h"
 #include "scene/world_scene.h"
 #include "ui/font.h"
 #include "ui/frontend_assets.h"
@@ -178,4 +179,28 @@ SACRED_TEST_DATA(scene_chapel_vs_oracle) {
     const int permille = int(bad * 1000ll / (1024 * 768));
     check(permille <= 45, "ganzes Bild: " + std::to_string(permille) + " von 1000 Pixeln weichen ab (höchstens 45)");
     if (const char* out = std::getenv("SACRED_TEST_SHOT")) save_bmp(out, got);
+}
+
+// The autopilot has to play the same game on a busy machine: which sectors are loaded must not depend on the thread.
+SACRED_TEST_DATA(scene_sectors_without_the_thread) {
+    const Vfs vfs(game_dir, "");
+    const WorldData world(vfs);
+    SoftRenderer soft(1024, 768);
+    scene::TexturePages pages(soft, world.textures, 64);
+    scene::Streamer streamer(vfs);
+    game::View v;
+    v.width = 1024;
+    v.height = 768;
+    v.zoom = 1;
+    v.cam_x = 34799;  // the chapel, as above
+    v.cam_y = 137951;
+    game::SectorStore threaded(vfs), direct(vfs);
+    scene::WorldScene waits(soft, world, threaded, pages, &streamer);
+    waits.pump(v);
+    check(waits.stats().requested_sectors > 0 && threaded.size() == 0, "the game asks the thread and goes on");
+    scene::WorldScene scene(soft, world, direct, pages, &streamer);
+    scene.load_sectors_at_once();
+    scene.pump(v);
+    check(scene.stats().requested_sectors == 0 && int(direct.size()) == waits.stats().requested_sectors,
+          "the autopilot has all " + std::to_string(direct.size()) + " sectors of the view after one frame");
 }
