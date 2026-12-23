@@ -152,7 +152,7 @@ void Hud::drink(game::HeroCharacter& hero, int kind, HudFrame& out) {
         inv.remove(id);
         out.sounds.push_back(kSoundDrink[id % 3]);
         out.sounds.push_back(kSoundUseItem);
-        out.message = "Combos filled";
+        out.message = "Combos aufgefüllt";
         return;
     }
     const int size = rules::healing_potion_size(it->type);
