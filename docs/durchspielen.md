@@ -48,23 +48,30 @@ Klicks auf Beute, Figuren und Gegner setzt er nie auf die Leiste oder das Bildni
 
 Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. Heiltränke trinkt er mit der Leertaste wie ein Spieler (rund 150 im jetzigen Lauf).
 
-**Zurzeit 9 bis 88 Hilfen, Median 57** (22.12.2026, SAC-3874, Startwerte 1 bis 8, bis `24_kanalisation`, gemessen auf dem Mac, unter Windows nicht; die Zeile "vorher" stammt vom Stand davor, dort mit einer Pause statt des Films in `17_wilburs_tod`):
+**Zurzeit 0 bis 13 Hilfen, Median 2,5** (23.12.2026, SAC-5820, Startwerte 1 bis 8, alle bis `24_kanalisation` durchgelaufen, gemessen auf dem Mac, unter Windows nicht). Die Zeile "vorher" ist derselbe Mac mit dem Stand davor (250cc7b, Median 63; SAC-3874 hatte einen Tag früher Median 57 gemessen):
 
 | Startwert | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
-| vorher | hängt in 13 | hängt in 12 | 141 | steht in 18 | 129 | hängt in 12 | 80 | 142 |
-| jetzt | 88 | 56 | 43 | 57 | 9 | 70 | 44 | 57 |
+| vorher | 100 | 12, hängt in 17 | 65 | 77, hängt in 23 | 24 | 105 | 61 | 30 |
+| jetzt | 3 | 4 | 0 | 7 | 2 | 13 | 1 | 0 |
 
-Die meisten Hilfen fallen im Schnitt der acht Läufe in `19_wasser` (16), `20_vilya` (8), `09_porto` (8), `23_braverock` (6), `18_lindwurmpass` (5), `12_krahfels` (4). Ziel null ist nicht erreicht. Die Streuung kommt vor allem von der Waffe, die er findet: mit einer schwachen dauert jeder Kampf länger. In `19_wasser` stehen bis zu sechs Untote zugleich um ihn, und der nächste Händler ist rund 600 Zellen weit weg.
+Die 30 Hilfen fallen alle vor `14_baron`: `09_porto` 14, `12_krahfels` 8, `10_wilbur` 3, `11_valor` 3, `13_demordrey` 2. Jede davon hatte null Heiltränke im Rucksack: auf Stufe 4 bis 8 reicht das Gold noch nicht für genug Tränke. Ab `14_baron`, also auch in `19_wasser`, `20_vilya` und `23_braverock`, fällt keine mehr. Zwischen zwei Messreihen schwankt der Median um einige Hilfen (3,5 im Lauf davor).
 
 Was sie gesenkt hat, alles mit den Eingaben eines Spielers:
 
 - **Verkaufen:** Er hebt Waffen, Rüstung und Schmuck auf, solange Platz ist, und verkauft beim Händler, was nicht besser ist als das, was er trägt. Vorher reichte das Gold nur für wenige Tränke.
 - **Umweg:** Mit wenigen Tränken und genug Gold oder Beute geht er in `walk` und `march` von sich aus zu einem Händler in der Nähe.
-- **Rast:** Verletzt, mit weniger als vier Tränken und ohne Gegner bleibt er stehen, bis das Leben wieder da ist. Rast und Umweg zählen nicht gegen die Zeitgrenze des Abschnitts.
+- **Punkte:** Attribute und Fertigkeiten gehen dorthin, wo sie ihn im Kampf am stärksten machen (`engine/flow/autopilot_gear.h`: Schaden je Sekunde mal Zeit bis zum eigenen Tod gegen einen Gegner mit seinen eigenen Werten, gerechnet mit den Kampfwerten des Spiels an einer Kopie des Helden). Vorher ging die niedrigste Fertigkeit hoch, auch Magiekunde (14), die einem Nahkämpfer nichts nützt.
+- **Ausrüstung:** Dasselbe Maß entscheidet, was er anlegt, auch über Waffenarten hinweg (keine Bögen, links nur Schilde). Vorher zählte die Summe aller Werte und nur dieselbe Waffenart.
+- **Ausrüstung kaufen:** Bleibt beim Händler das Gold für zwölf Tränke übrig, kauft er zuerst, was ihn je Goldstück am meisten stärkt, ab 15 % Gewinn.
+- **Nachschub:** Mit weniger als zwei Tränken und genug Gold geht er zum nächsten Händler zurück, bei dem er schon war, kauft und läuft wieder an die Stelle (`engine/flow/autopilot_supply.cpp`, höchstens sechsmal je Abschnitt und 1.500 Zellen Weg; je 100 Zellen muss das Gold für einen Trank mehr reichen).
+- **Rast:** Unter 70 % Leben und ohne Gegner bleibt er stehen, bis das Leben wieder da ist, auch mit Tränken im Rucksack. Rast, Umweg und Nachschub zählen nicht gegen die Zeitgrenze des Abschnitts.
+- **Pferd:** Ein Klick ins Gedränge kann ihn auf ein fremdes Pferd setzen, und als Reiter kommt er durch keine Tür (er hing so vor dem Haus des Händlers bei 2082,3506). Er steigt mit `H` wieder ab.
 - **Zielwahl:** Er schlägt den Angreifer mit dem wenigsten Leben zuerst.
 - **Wirkungslose Schläge:** Nach zwei Kampfkünsten ohne Wirkung nimmt er 30 s lang die Waffe (die Schleuderklingen, 1054, trafen im Nahkampf nie, behoben mit SAC-5821), nach 20 Schlägen ohne Wirkung wechselt er die Stelle.
 - **Warten:** Auch in `wait` trinkt er und wehrt sich.
+
+Verworfen, weil gemessen schlechter: schwer verletzt auf dem eigenen Weg zurücklaufen, bis die Verfolger aufgeben. Hinter ihm stehen wieder neue Gegner, und der Weg zurück kostet mehr Leben als der Kampf (bis zu 164 Hilfen allein in `18_lindwurmpass`). Kampfkünste weglassen ist ebenfalls schlechter (`20_vilya`: 85 statt 70 Schaden je Tötung).
 
 Der Lauf dauert damit rund 15.000 s Spielzeit statt 9.700 s, die äußere Zeitgrenze von `tools/autopilot.ps1` und des Testfalls steht deshalb auf 2.700 s.
 
@@ -164,7 +171,7 @@ Zurzeit hält keine Zeile `gap` den Lauf auf: er endet nach `24_kanalisation` mi
 
 - `23_braverock` läuft seit dem 09.12.2026 im Beweislauf (Exitcode 0 nach 876 s, 4 Hilfen; der Weg von Khorad-Nur nach Braverock ist rund 2.200 Zellen weit). Die Taverne ist ein Teleport (`OMO-1tpreinHQ_5.6.2a`, 5084,632), `OMO57Follow1_57` und `OMO57Follow2_57` führen hinter Pry in den Keller, drei Ebenen Kanalisation (`gate` mit Ankunft 258,4659, 565,4399, 160,4342) führen ins Lager bei 142,4295 (`24_kanalisation`, im Beweislauf 1 Hilfe, im Erkundungslauf ohne). Weiter im Erkundungslauf: `25_klosterfeste` und `26_bibliothek`; Hologramm und Buch der Bibliothek (`DlgHologram50`, `NimmtBuch50`, danach Shareefa `DlgShareef61`, Quest 61) und alle Quests danach (65, 67, 71 bis 74, 81 mit `GAMEFINALWIN81`, dem Abspann) sind nicht gefahren; der Weg dorthin besteht nach den Skripten (`Init61` bis `Init81`) aus mindestens fünf weiteren Abschnitten mit Elementen sammeln (Luft, Erde, Wasser, Feuer), Staudamm, Keller der Gegner und dem Herzen (`HerzLiegt74`).
 - `talk` und `touch` zählen den Klick, wenn die Kreatur danach weg ist (Dämonenhorn `res:18238`: `Cinematic2` beginnt Quest 56 und entfernt sie), `22_khorad_nur` nutzt es.
-- Die Zahl der Hilfen ist noch hoch (Median 57 bis zum Lager der Rebellen, Abschnitt "Hilfen"). Der Held ist dort mit Stufe 11 bis 16 unterwegs (rund 750 Tötungen) und kämpft sich durch dichte Goblinlager.
+- Ganz ohne Hilfe laufen erst zwei von acht Startwerten (Median 2,5 bis zum Lager der Rebellen, Abschnitt "Hilfen"). Der Held ist dort mit Stufe 11 bis 16 unterwegs (rund 750 Tötungen) und kämpft sich durch dichte Goblinlager.
 
 ### Auferstehung und Wegpunkte im Lauf noch ungenutzt
 

@@ -27,7 +27,8 @@ ShopSpot potion_for_sale(const game::HeroCharacter& hero, const rules::ShopStock
 ShopSpot potion_in_the_way(const game::HeroCharacter& hero, const rules::ShopStock& stock);
 
 // Would a player put it on: he may carry it, its place takes it, and with it he is stronger in a fight than with what
-// he wears there now (gear_gain in autopilot_gear.h; any kind of weapon for close quarters, no bows).
+// he wears there now (gear_gain in autopilot_gear.h; any kind of weapon for close quarters, no bows; the left hand only
+// takes shields).
 bool is_upgrade(const game::HeroCharacter& hero, const game::InventoryItem& it);
 // Whether what he wears in its place fits into the backpack; otherwise it would stay on the pointer.
 bool room_for_worn(const game::HeroCharacter& hero, const game::InventoryItem& it);

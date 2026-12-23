@@ -90,6 +90,8 @@ bool is_upgrade(const game::HeroCharacter& hero, const game::InventoryItem& it) 
         c != cat::Greaves && c != cat::Gloves)
         return false;
     if (game::HeroInventory::may_use(it, hero.requirements()) != game::InventoryResult::Ok) return false;
+    // The left hand is for a shield: a torch there would keep him from every weapon for two hands.
+    if (hero.inventory().slot_for(it) == rules::kLeftHand && c != cat::Shield) return false;
     return gear_gain(hero, it) > kUpgrade;
 }
 
