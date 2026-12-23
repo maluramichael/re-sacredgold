@@ -73,6 +73,8 @@ struct Abbey {
         for (int i = 0; i < 90 * 60; ++i) {
             const game::Creature* now = creature(id);
             if (!now || now->dead) break;
+            // Die Gruppe kommt nach dem ersten Tod dazu (Alarm, 0x46AE70): versperrt sie den Weg, verfällt der Befehl.
+            if (s->combat().hero().target != id) s->combat().attack_until_dead(id);
             run(kDt);
         }
         run(0.2);

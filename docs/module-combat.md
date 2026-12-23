@@ -87,6 +87,19 @@ Belegt an den Daten (`combat_fill_armour`): Pool 71 der Goblinregel sind nur Waf
 
 Nicht gebaut: Name und Zauber der Regel; die Regeln für `CreateNPC` mit Operand `54` (Aufruf `0x484903`); der Macher `0x5D5080` läuft für Füllungen im Original sofort auf der Stufe des Laufs mit dem Byte `8B` der Regel, hier wie bei `CreateNPC` beim ersten Kampfkontakt auf der Stufe der Kreatur; Kreaturen der Klasse 4 nehmen im Original außer auf Platz 0 nichts an (`0x555F95`).
 
+### Gruppenalarm
+
+Karte 3615, selbst gelesen. Die Gruppennummer steht an der Kreatur in `+0x249`, die Mitgliederlisten beim Skriptmanager (`0x4A9EF0` trägt ein). Sie kommt aus `CreateNPC` mit Marke `11` oder von `FillSector`: wer neben seinen Anführer rückt, übernimmt dessen Nummer, und der erste würfelt sie mit `rand() % 5001 + 5000`, neu, solange eine lebende Kreatur sie hat (`0x47E298` bis `0x47E3A4`, Eintrag `0x47EFD0`). Ein Anführer ohne Gefolge bleibt ohne Gruppe.
+
+Der Alarm `0x46AE70` (Gruppe, Rufer) geht an jedes andere Mitglied im KI-Zustand 0: es bekommt das Ereignis `0x100` mit dem Ziel des Rufers, wenn der kämpft (Zustand 4 oder 8: `+0x104`; Aktion 3 oder 5 oder Zustand 6 oder 11: `+0x158`), den Helden, wenn der Rufer tot ist, und wird sonst geweckt (`0x59F580`). Ausgelöst wird er:
+
+- beim Aufnehmen eines Ziels, in einem von zwei Fällen (`0x5442B4` bis `0x5442DC`),
+- wenn ein Mitglied von einem Schlag erreicht wird, in einem von drei Fällen (`0x535DA6` bis `0x535DD3`, Wurf `0x443B20`(0, 2)),
+- beim Tod eines Mitglieds immer, außer bei Bit `0x40` in `+0x200` (`0x5337AB` bis `0x5337CE`),
+- von einem stehenden Mitglied, dessen Gruppe kämpft (`0x54EB19`); er weckt nur.
+
+Umsetzung `engine/game/combat_group.cpp`, Test `combat_fill_packs`. Nicht gebaut: das bloße Wecken (ein geweckter Feind ohne Ziel und ohne Verhalten tut hier nichts) und die Ausnahme durch Bit `0x40` (Bedeutung offen, hier ruft jeder Tod). Eigene Festlegung: wer einem Skript folgt, gehalten oder bekehrt ist, folgt dem Ruf nicht.
+
 ### Treffer, Tod und Leichen
 
 - Treffer: der Getroffene spielt Platz 175 mit Tempo 3,0, solange er nicht selbst zuschlägt (übernommen, "The struck creature's hit clip"). Das Original legt die Bewegung mit Gewicht 0,25 (am Helden 0,1) über die laufende; hier ersetzt sie sie (vermutet, es gibt noch keinen Mischer).

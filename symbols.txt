@@ -188,6 +188,9 @@ Items_CategoryWeights 0x890B60 l
 Rand_UnitFactor 0x890718 l
 NetScript_FillSector 0x47C610 f
 Fill_MakeItems 0x47F8E0 f
+Group_Alarm 0x46AE70 f
+Group_FightTarget 0x46B370 f
+Group_AddMember 0x4A9EF0 f
 Fill_MakeCreature 0x480D40 f
 Items_SwitchArmour 0x43CA20 f
 Items_ChooseType 0x5C7FA0 f

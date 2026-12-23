@@ -344,6 +344,34 @@ SACRED_TEST_DATA(combat_fill_packs) {
     check(goblins > 10 && armed == goblins, fmt("Goblinkrieger mit Waffe aus ihrem Pool: %d von %d", armed, goblins));
 }
 
+// Gruppenalarm (0x46AE70): ein Rudel teilt eine Nummer (0x47E298), der Tod eines Mitglieds schickt die anderen.
+SACRED_TEST_DATA(combat_group_alarm) {
+    const Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 1;
+    cfg.seed = 11;
+    cfg.sync_sectors = true;
+    game::GameSession s(vfs, cfg);
+    s.load_all();
+    s.game().place_hero(game::CellPos{46 * 64 + 32, 43 * 64 + 32, 0});
+    for (int i = 0; i < 120; ++i) s.update(kDt);
+    std::map<int32_t, std::vector<uint32_t>> packs;
+    for (const game::Creature& c : s.population().creatures())
+        if (c.origin == game::Origin::Fill && c.hostile && c.group) packs[c.group].push_back(c.id);
+    check(!packs.empty(), fmt("Rudel mit Gruppennummer: %zu", packs.size()));
+    if (packs.empty()) return;
+    const std::vector<uint32_t>& pack = packs.begin()->second;
+    check(packs.begin()->first >= 5000 && packs.begin()->first <= 10000 && pack.size() >= 2,
+          fmt("Gruppe %d mit %zu Mitgliedern", packs.begin()->first, pack.size()));
+    s.combat().script_health(pack[0], 0);
+    size_t called = 0;
+    for (size_t i = 1; i < pack.size(); ++i) {
+        const game::CreatureFight* f = s.combat().fight(pack[i]);
+        called += f && f->phase != game::CreatureFight::Phase::Idle;
+    }
+    check(called == pack.size() - 1, fmt("Nach dem Tod eines Mitglieds kämpfen %zu von %zu", called, pack.size() - 1));
+}
+
 // Waffen und Rüstung der Füllungen an den echten Daten: der Rüstungswechsel aus Rust.bin, die Bewegungen aus
 // models.pak und die Typwahl nach Waffenart.
 SACRED_TEST_DATA(combat_fill_armour) {

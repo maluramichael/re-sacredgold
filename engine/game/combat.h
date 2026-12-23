@@ -445,6 +445,10 @@ private:
     RemoteHero* remote_mut(uint32_t target);
     // Gegner aufgeben: die eigene KI übernimmt wieder.
     void stand_down(Creature& c, CreatureFight& f);
+    // Alarm der Gruppe einer Kreatur mit Zufall 1 zu one_in (combat_group.cpp).
+    void alarm_group(const Creature& from, uint32_t target, int one_in);
+    // Vom Helden getroffen oder verfehlt: ein Feind wendet sich ihm zu und ruft seine Gruppe.
+    void turn_on_hero(Creature& c, CreatureFight& f);
     // Eine Leiche mit Leben steht auf, wo sie liegt.
     void rise(Creature& c, CreatureFight& f);
     // Wer getötet hat: None ohne Töter (SetHP 0), den SetOnKill nicht zählt (0x534F60); Follower ist Gefolge oder

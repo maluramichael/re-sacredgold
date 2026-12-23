@@ -428,6 +428,13 @@ void GameScriptHost::remove_dialog(const CallContext& ctx) {
     }
 }
 
+int32_t GameScriptHost::free_group_number() {
+    for (;;) {
+        const int32_t n = 5000 + random() % 5001;
+        if (group_is_dead(n)) return n;
+    }
+}
+
 bool GameScriptHost::group_is_dead(int32_t group) {
     for (const Creature& c : pop_.creatures())
         if (!c.gone && !c.dead && c.group == group) return false;  // Leben 0 heißt tot (0x549080)
@@ -690,6 +697,13 @@ void GameScriptHost::set_dialog(Creature& c, const Record& r, bool one) {
     c.dialog_name = c.dialog ? last->s : std::string();
 }
 
+namespace {
+// Marken, die das Verhalten (Flagwort) neu setzen.
+bool is_mode_tag(uint8_t t) {
+    return (t >= 0x12 && t <= 0x14) || t == 0x2B || (t >= 0x2E && t <= 0x32) || (t >= 0x42 && t <= 0x46) || t == 0x4C;
+}
+}  // namespace
+
 void GameScriptHost::apply_state(Creature& creature, const Record& r, bool one) {
     Creature* c = &creature;
     if (horses_) horses_->note_state(creature, r);
@@ -703,11 +717,7 @@ void GameScriptHost::apply_state(Creature& creature, const Record& r, bool one) 
     }
     int hostile = -1;
     const uint32_t f = creature_mode_flags(tags, &hostile);
-    bool mode = false;
-    for (uint8_t t : tags)
-        if ((t >= 0x12 && t <= 0x14) || t == 0x2B || (t >= 0x2E && t <= 0x32) || (t >= 0x42 && t <= 0x46) || t == 0x4C)
-            mode = true;
-    if (mode) {
+    if (std::any_of(tags.begin(), tags.end(), is_mode_tag)) {
         c->flags = f | (c->flags & kFollowMask);  // das Gefolge bleibt (0x461695)
         c->flags_set = true;
     }
@@ -980,6 +990,9 @@ void GameScriptHost::fill_sector(const Record& r) {
                 c.x = c.home_x = cell_center_units(x);
                 c.y = c.home_y = cell_center_units(y);
                 --slots;
+                // Beide in eine Gruppe, deren Nummer erst das erste Mitglied würfelt (0x47E298..0x47E3A4).
+                if (made[leader].group == 0) made[leader].group = free_group_number();
+                c.group = made[leader].group;
                 break;
             }
         }

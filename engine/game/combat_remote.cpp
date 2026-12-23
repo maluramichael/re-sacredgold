@@ -55,6 +55,7 @@ bool Combat::remote_strike(uint32_t id, const rules::CombatBlock& attacker, rule
             ++stats_.engagements;
         }
     }
+    alarm_group(*c, f->target, 3);
     if (!res.hit) {
         emit(CombatEvent::Kind::Parade, 0, id, 0, c->x, c->y, c->floor);
         return true;
