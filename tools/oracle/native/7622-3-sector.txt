@@ -1,0 +1,29 @@
+# Run 3: leave the sector for 30 s, come back, kill.
+# Menu to a new Underworld game (Daemon, level 29 template hero), then the two script functions that set up
+# Remembrance (7622) and accept it: Hanniveko appears, and res:179 with the death function od_7622.
+sleep 18000
+click 512 319
+sleep 5000
+click 905 520
+sleep 2000
+click 606 715
+sleep 20000
+run enable_uw_nq_pirate_region
+run btn_accept_hanniveko_7622_a
+sleep 1000
+hp 1 999999 999999
+# next to the target (3223,4731)
+tp 3226 4731
+sleep 5000
+funcs od_7622
+find 174
+tp 6265 3864
+sleep 30000
+funcs od_7622
+tp 3226 4731
+sleep 6000
+attack od_7622
+funcs od_7622
+find 174
+shot after
+quit
