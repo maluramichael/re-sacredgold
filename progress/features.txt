@@ -72,6 +72,8 @@ Rules | Combat arts (data and formulas) | rules_arts
 Rules | Random numbers like the original | rules_random
 Rules | Combat in the game | combat_motions,combat_hero_kills,combat_experience_loot,combat_regeneration
 Rules | Combat arts in the game | combat_arts_tables,combat_arts_flurry,combat_arts_seraphim,combat_arts_classes,combat_arts_bar,combat_arts_gladiator,combat_arts_mage,combat_arts_dark_elf,combat_arts_wood_elf,combat_arts_dwarf,combat_arts_daemon,combat_arts_vampiress,combat_night_form
+Rules | Combos (run of up to four arts) | combat_combos
+Rules | Arts and spells of creatures | combat_creature_arts
 Rules | Unique items, sets and runes | rules_set_bonuses,rules_unique_drops,rules_rune_reading,hud_item_tooltip_sets
 
 Interface | Fonts | ui_font_textures,ui_fonts_raster
@@ -86,6 +88,7 @@ Interface | Character window | hud_hero_template,hud_frame_flow
 Interface | Quest book | quest_book_window,interact_given_item,interact_quest_chapter
 Interface | Maps (mini map, world map) | hud_map_explored,world_map_data,hud_world_map_window,savegame_map,savegame_map_original
 Interface | Trade window | trade_window_flow
+Interface | Combos page and combat master | hud_combos_page,hud_combat_master
 Interface | Game mouse cursor | hud_images_table,hud_frame_flow
 
 Sound | Mixer and DirectSound output | audio_mixer
