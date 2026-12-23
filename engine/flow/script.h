@@ -118,6 +118,7 @@ struct ScriptFrame {
     bool esc = false, enter = false, space = false, up = false, down = false, left_key = false, right_key = false;
     bool key_i = false, key_c = false;        // Inventar, Charakterfenster (engine/hud)
     bool key_l = false;                       // Questbuch
+    bool key_h = false;                       // horse: down, up or call
     bool key_f10 = false;                     // internes Menü ein- und ausschalten (ui/internal_menu.h)
     bool page_up = false, page_down = false;  // voriger und nächster Reiter des internen Menüs
     bool backspace = false, del = false;      // Eingabefelder

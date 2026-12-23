@@ -1507,6 +1507,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             // Das eigene Pferd rufen, besteigen oder absteigen (Knopf der Bildnisspalte im Original, Vorgabe H).
             if (bound(KeyAction::Horse) && interact_ && interact_->horse_key()) log_line("Pferdetaste");
         }
+        if (sf_.key_h && interact_ && interact_->horse_key()) log_line("Pferdetaste");
         if (in.key_escape && !chat_used) {
             if (menu_typing)
                 menu_.back();  // bricht eine Eingabe oder den Tastenfang ab, sonst schließt es

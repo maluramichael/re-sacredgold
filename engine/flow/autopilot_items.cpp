@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <iterator>
 
+#include "flow/autopilot_gear.h"
 #include "game/trade.h"
 #include "gamedata/gamedata.h"
 #include "rules/item_rules.h"
@@ -10,6 +11,7 @@
 namespace sacred::flow {
 namespace {
 
+constexpr double kUpgrade = 1.02;        // so much better a find has to be, else he keeps swapping
 constexpr int kFullShelf = 8;            // with so many potions a merchant gets no new ones
 constexpr uint32_t kGoldToSpare = 2500;  // from here on he buys potions that only take up the shelf
 
@@ -29,13 +31,6 @@ bool is_goods(int category) {
 
 bool for_sale(const game::HeroCharacter& hero, uint32_t id, const game::InventoryItem& it) {
     return hero.inventory().place_of(id) == game::ItemPlace::Backpack && is_goods(it.category) && !is_upgrade(hero, it);
-}
-
-// Wert eines Gegenstands zum Vergleichen mit dem, was er trägt: Schaden, Angriff, Verteidigung und Widerstände.
-int item_power(const ItemValues& v) {
-    int p = v.attack + v.defense;
-    for (int i = 0; i < 4; ++i) p += (v.damage_min[i] + v.damage_max[i]) / 2 + v.resist[i];
-    return p;
 }
 
 }  // namespace
@@ -94,19 +89,8 @@ bool is_upgrade(const game::HeroCharacter& hero, const game::InventoryItem& it) 
         c != cat::Boots && c != cat::Belt && c != cat::Amulet && c != cat::Shoulder && c != cat::Arms &&
         c != cat::Greaves && c != cat::Gloves)
         return false;
-    const game::HeroInventory& inv = hero.inventory();
     if (game::HeroInventory::may_use(it, hero.requirements()) != game::InventoryResult::Ok) return false;
-    const int slot = inv.slot_for(it);
-    if (slot < 0) return false;
-    const uint32_t worn = inv.equipped(slot);
-    const game::InventoryItem* now = worn ? inv.item(worn) : nullptr;
-    if (c == cat::Weapon) {
-        if (slot != rules::kRightHand || it.weapon_kind == 7 || it.weapon_kind == 12 || it.weapon_kind == 14)
-            return false;
-        if (now && now->weapon_kind != it.weapon_kind) return false;
-    }
-    if (slot == rules::kLeftHand && c != cat::Shield) return false;
-    return item_power(it.values) > (now ? item_power(now->values) : 0);
+    return gear_gain(hero, it) > kUpgrade;
 }
 
 bool room_for_worn(const game::HeroCharacter& hero, const game::InventoryItem& it) {

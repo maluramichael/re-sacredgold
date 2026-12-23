@@ -150,6 +150,8 @@ private:
     // Detour while he walks: few healing potions left, something to pay with and a merchant close by that he has not
     // visited yet. Runs "buy" in between and then goes on with the step of the route.
     void start_errand(AutopilotView& v, const RouteStep& s);
+    // Out of potions with gold in his pocket: back to the nearest merchant he knows, and here again.
+    void start_supply_run(AutopilotView& v);
     void end_errand(AutopilotView& v, Step result);
     uint32_t errand_trader(AutopilotView& v) const;
     Step step_expect(AutopilotView& v, const RouteStep& s);
@@ -264,7 +266,12 @@ private:
     int sold_ = 0, bought_ = 0;          // items sold and healing potions bought, for the report
     int resting_ = 0, rested_ = 0;       // frames of this rest and of all of them
     RouteStep errand_;                   // the detour to a merchant; empty verb: none
-    uint64_t errand_since_ = 0;
+    uint64_t errand_since_ = 0, errand_limit_ = 0;
+    std::deque<RouteStep> supply_;             // what is left to do of a way back for potions
+    std::map<uint32_t, game::CellPos> shops_;  // merchants he traded with, by creature
+    uint32_t potion_price_ = 0;                // of the last healing potion he saw on sale
+    uint64_t supply_next_ = 0;                 // not before this frame
+    int supply_runs_ = 0, supply_runs_here_ = 0;
     std::set<uint32_t> errands_done_;
     std::deque<std::string> clicks_;  // die letzten Klicks, für den Bericht
     uint32_t foe_ = 0;                // whom he strikes on the way, its health then, and the blows since that took none

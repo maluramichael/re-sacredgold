@@ -12,11 +12,14 @@
 
 #include "core/file.h"
 #include "core/log.h"
+#include "flow/autopilot_gear.h"
 #include "flow/autopilot_items.h"
 #include "flow/autopilot_march.h"
+#include "flow/autopilot_sight.h"
 #include "game/arts.h"
 #include "game/combat.h"
 #include "game/hero_character.h"
+#include "game/horses.h"
 #include "game/path.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
@@ -32,20 +35,15 @@ constexpr int kLookAhead = 10;    // so viele Zellen des Wegs voraus klickt er h
 constexpr int kHealBelow = 50;    // unter so viel Prozent Leben trinkt er einen Heiltrank
 constexpr int kPotionReach = 12;  // so weit läuft er für einen Heiltrank, für anderes Lohnendes nur kLootReach
 constexpr int kLootReach = 7;
-constexpr int kErrandReach = 40;       // so near a merchant has to be for a detour (cells)
-constexpr int kErrandStock = 15;       // fewer healing potions than this and the detour is worth it
-constexpr int kErrandBuy = 40;         // potions he wants to carry after the detour
-constexpr uint32_t kErrandGold = 900;  // about two of the smallest potions
-constexpr int kErrandSeconds = 90;     // longer than this and he gives up on that merchant
-constexpr int kRestPotions = 4;        // with fewer healing potions he rests after a fight instead of walking on hurt
-constexpr int kRestBelow = 70;         // starts to rest below this much health (percent) ...
-constexpr int kRestUntil = 95;         // ... and goes on from here
-constexpr int kRestSeconds = 240;      // at most this long in one go
-constexpr int kShopVisits = 10;        // "buy": how often he opens the same shop for fresh potions
-constexpr int kVainBlows = 20;         // so many blows without effect, then he walks on
-constexpr int kVainArts = 2;           // so many arts without effect, then he strikes with the weapon
-constexpr int kArtRest = 30 * kHz;     // frames before he tries that art again
-constexpr int kWalkOn = 3 * kHz;       // frames before he strikes again
+constexpr int kRestBelow = 70;      // rests after a fight below this much health (percent) ...
+constexpr int kRestUntil = 95;      // ... and goes on from here
+constexpr int kRestSeconds = 240;   // at most this long in one go
+constexpr int kPotionReserve = 12;  // gold for so many potions stays when he buys something to wear
+constexpr int kShopVisits = 10;     // "buy": how often he opens the same shop for fresh potions
+constexpr int kVainBlows = 20;      // so many blows without effect, then he walks on
+constexpr int kVainArts = 2;        // so many arts without effect, then he strikes with the weapon
+constexpr int kArtRest = 30 * kHz;  // frames before he tries that art again
+constexpr int kWalkOn = 3 * kHz;    // frames before he strikes again
 
 struct Verb {
     const char* name;
@@ -71,10 +69,6 @@ int number(const RouteStep& s, size_t i) {
     return std::atoi(s.args.at(i).c_str());
 }
 
-int cells(int ax, int ay, int bx, int by) {
-    return (std::max)(std::abs(ax - bx), std::abs(ay - by));
-}
-
 // Bildfläche, auf die er in die Welt klickt: nicht über Leiste, Bildnisspalte und Rand.
 bool safe_point(const AutopilotView& v, float x, float y) {
     return x >= 0.07f * v.width() && x <= 0.87f * v.width() && y >= 0.10f * v.height() && y <= 0.80f * v.height();
@@ -85,64 +79,6 @@ bool area_there(const interact::Interaction& in, int cx, int cy) {
     for (const auto& kv : in.mouse_events())
         if (kv.second.cell.x == cx && kv.second.cell.y == cy) return true;
     return false;
-}
-
-// Steht im Umkreis (Zellen) kein angreifbarer Gegner mehr?
-bool clear_of_enemies(game::GameSession& s, int cx, int cy, int radius) {
-    for (const game::Creature& c : s.population().creatures())
-        if (!c.gone && cells(c.cell_x(), c.cell_y(), cx, cy) <= radius && s.combat().attackable(c.id)) return false;
-    return true;
-}
-
-bool engaged(game::GameSession& s, uint32_t id) {
-    const game::CreatureFight* f = s.combat().fight(id);
-    return f && (f->phase == game::CreatureFight::Phase::Engaged || f->phase == game::CreatureFight::Phase::Strike);
-}
-
-const game::Creature* creature_by_id(game::GameSession& s, uint32_t id) {
-    for (const game::Creature& c : s.population().creatures())
-        if (c.id == id && !c.gone) return &c;
-    return nullptr;
-}
-
-const game::WorldObject* object_by_id(game::GameSession& s, uint32_t id) {
-    for (const game::WorldObject& o : s.population().objects())
-        if (o.id == id && !o.gone) return &o;
-    return nullptr;
-}
-
-// The creature to strike among those that fight the hero within radius cells: the one with the least health left, so
-// that he brings down one after the other instead of spreading his blows; the nearer one when equal.
-uint32_t attacker(game::GameSession& s, int radius) {
-    const game::Hero& h = s.game().hero();
-    uint32_t best = 0;
-    int best_health = 0;
-    double best_d = 0;
-    for (const game::Creature& c : s.population().creatures()) {
-        if (c.gone || c.floor != h.floor || cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) > radius) continue;
-        if (!engaged(s, c.id) || !s.combat().attackable(c.id)) continue;
-        const int health = s.combat().fight(c.id)->health;
-        const double d = std::hypot(c.x - h.x, c.y - h.y);
-        if (!best || health < best_health || (health == best_health && d < best_d))
-            best = c.id, best_health = health, best_d = d;
-    }
-    return best;
-}
-
-// Nächster Feind in der Nähe, der noch nicht kämpft (schläft, wacht, bewacht): ein Spieler greift ihn an, wenn er ihm
-// den Weg verstellt, statt weiter neben ihm zu klicken. Ohne die Kreaturen in refused.
-uint32_t blocker(game::GameSession& s, int radius, const std::set<uint32_t>& refused) {
-    const game::Hero& h = s.game().hero();
-    uint32_t best = 0;
-    double best_d = 1e18;
-    for (const game::Creature& c : s.population().creatures()) {
-        if (c.gone || !c.hostile || c.floor != h.floor || refused.count(c.id) ||
-            cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) > radius || !s.combat().attackable(c.id))
-            continue;
-        const double d = std::hypot(c.x - h.x, c.y - h.y);
-        if (d < best_d) best_d = d, best = c.id;
-    }
-    return best;
 }
 
 uint32_t fnv(const std::string& s) {
@@ -281,8 +217,9 @@ void Autopilot::finish(AutopilotResult r) {
                                                          : "hängt";
     say(format(
         "Ende: %s bei Schritt %s, Hilfen: %d, Tode %d, Heiltränke %d, Kampfkünste %d, Beute geholt %d, verkauft %d, "
-        "Heiltränke gekauft %d, Rast %d s",
-        what, step_.c_str(), helps_, deaths_, potions_, arts_used_, scavenged_, sold_, bought_, rested_ / kHz));
+        "Heiltränke gekauft %d, Rast %d s, supply runs %d",
+        what, step_.c_str(), helps_, deaths_, potions_, arts_used_, scavenged_, sold_, bought_, rested_ / kHz,
+        supply_runs_));
 }
 
 bool Autopilot::fail(const std::string& why) {
@@ -1023,6 +960,8 @@ Autopilot::Step Autopilot::step_buy(AutopilotView& v, const RouteStep& s) {
         return Step::Done;
     }
     errands_done_.insert(in->trade().creature);
+    if (const game::Creature* c = creature_by_id(*session, in->trade().creature))
+        shops_[c->id] = {c->cell_x(), c->cell_y(), c->floor};
     const game::HeroCharacter& hero = session->character();
     const int have = healing_potions(hero.inventory());
     if (st_.phase == 3) {  // Rechtsklick gemacht: auf den Trank im Rucksack warten
@@ -1065,8 +1004,17 @@ Autopilot::Step Autopilot::step_buy(AutopilotView& v, const RouteStep& s) {
 }
 
 ShopSpot Autopilot::next_purchase(const game::HeroCharacter& hero, const rules::ShopStock& stock, int missing) {
-    if (missing <= 0) return ShopSpot();
     ShopSpot spot = potion_for_sale(hero, stock);
+    if (spot.at) potion_price_ = spot.price;
+    if (!st_.closing) {  // something better to wear first, as long as gold for the potions he needs stays
+        const int want = (std::max)(0, kPotionReserve - healing_potions(hero.inventory()));
+        const GearOffer gear = gear_for_sale(hero, stock, uint32_t(want) * potion_price_);
+        if (gear.at) {
+            if (st_.phase == 0) say(format("buys gear: price %u, %.2f times as strong", gear.price, gear.gain));
+            return ShopSpot{gear.page, gear.at, gear.price, false};
+        }
+    }
+    if (missing <= 0) return ShopSpot();
     if (spot.at || spot.too_dear || st_.closing) return spot;
     spot = potion_in_the_way(hero, stock);
     if (!spot.at && ++st_.visits < kShopVisits) {
@@ -1263,13 +1211,8 @@ Autopilot::Step Autopilot::run_step(AutopilotView& v, const RouteStep& s) {
 bool Autopilot::train(AutopilotView& v) {
     game::GameSession* session = v.session();
     const game::HeroCharacter& hero = session->character();
-    // Was er will: Attribute reihum Stärke, Geschick, Stärke, körperliche Regeneration; die niedrigste Fertigkeit
-    // unter der Heldenstufe; bei offener Wahl die erste angebotene (eigene Festlegung).
-    int raise = -1;
-    for (int i = 0; i < int(hero.sheet().skills.size()); ++i)
-        if (hero.can_raise_skill(i) &&
-            (raise < 0 || hero.sheet().skills[size_t(i)].level < hero.sheet().skills[size_t(raise)].level))
-            raise = i;
+    // Every point goes where it makes him strongest in a fight (autopilot_gear.h).
+    const int raise = best_skill(hero);
     const bool learn = !hero.learnable_skills().empty();
     const bool work = hero.attribute_points() > 0 || raise >= 0 || learn;
     const bool open = v.inventory_open();
@@ -1311,12 +1254,9 @@ bool Autopilot::train(AutopilotView& v) {
     } else if (v.showing_attributes() != (hero.attribute_points() > 0)) {
         target = "hud:header";
     } else if (hero.attribute_points() > 0) {
-        static const int order[4] = {rules::kStrength, rules::kDexterity, rules::kStrength, rules::kPhysRegen};
-        int spent = 0;
-        for (const int n : hero.sheet().stats.spent) spent += n;
-        target = format("hud:plus:%d", order[spent % 4]);
+        target = format("hud:plus:%d", best_attribute(hero));
     } else if (v.learning_skill()) {
-        target = "hud:plus:0";
+        target = format("hud:plus:%d", best_new_skill(hero));
     } else if (raise >= 0) {
         target = format("hud:plus:%d", raise);
     } else {
@@ -1367,6 +1307,12 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
         say(format("Heiltrank bei Leben %d von %d", hero.health(), hero.max_health()));
         key("space");
         cooldown_ = 30;
+        return true;
+    }
+    // A click into a crowd can put him on somebody's horse, and no door lets a rider in: down again.
+    if (moving && !in->trading() && session->has_horses() && session->horses().riding()) {
+        key("h");  // only counts while he stands
+        cooldown_ = 60;
         return true;
     }
     // Punkte eines Aufstiegs; nicht beim Jagen, Anlegen und Ansprechen.
@@ -1423,7 +1369,7 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
 
 bool Autopilot::rest(const game::HeroCharacter& hero) {
     const int percent = hero.health() * 100 / (std::max)(1, hero.max_health());
-    if (healing_potions(hero.inventory()) >= kRestPotions || percent >= (resting_ ? kRestUntil : kRestBelow)) {
+    if (percent >= (resting_ ? kRestUntil : kRestBelow)) {
         resting_ = 0;
         return false;
     }
@@ -1435,57 +1381,6 @@ bool Autopilot::rest(const game::HeroCharacter& hero) {
     still_since_ = frames_;
     cooldown_ = kPause;
     return true;
-}
-
-uint32_t Autopilot::errand_trader(AutopilotView& v) const {
-    game::GameSession& session = *v.session();
-    const game::Hero& h = session.game().hero();
-    uint32_t best = 0;
-    int best_d = kErrandReach + 1;
-    for (const game::Creature& c : session.population().creatures()) {
-        if (c.gone || c.floor != h.floor || errands_done_.count(c.id) || !v.interaction()->is_trader(c)) continue;
-        const int d = cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y());
-        if (d < best_d) best_d = d, best = c.id;
-    }
-    if (!best) return 0;
-    const game::Creature* c = creature_by_id(session, best);
-    game::PathOptions opt;
-    opt.window = 255;
-    opt.far_limit = 127;
-    const game::Path p = game::find_path(session.terrain(), h.cell(), game::CellPos{c->cell_x(), c->cell_y(), -1}, opt);
-    const bool near_enough = !p.cells.empty() && int(p.cells.size()) <= 2 * kErrandReach &&
-                             cells(p.cells.back().x, p.cells.back().y, c->cell_x(), c->cell_y()) <= 4;
-    return near_enough ? best : 0;
-}
-
-void Autopilot::start_errand(AutopilotView& v, const RouteStep& s) {
-    game::GameSession* session = v.session();
-    if (!errand_.verb.empty() || (s.verb != "walk" && s.verb != "march") || frames_ % kHz != 0 || !session ||
-        !v.interaction() || !session->has_combat() || !session->has_character() || v.state() != State::Playing)
-        return;
-    const game::HeroCharacter& hero = session->character();
-    if (healing_potions(hero.inventory()) >= kErrandStock || session->combat().hero_dead() || training_ ||
-        v.inventory_open() || v.interaction()->window_open() || attacker(*session, 8) ||
-        hero.inventory().gold() + goods_value(hero) < kErrandGold)
-        return;
-    const uint32_t trader = errand_trader(v);
-    if (!trader) return;
-    const game::Creature* c = creature_by_id(*session, trader);
-    errands_done_.insert(trader);
-    errand_.verb = "buy";
-    errand_.args = {std::to_string(kErrandBuy), std::to_string(c->cell_x()), std::to_string(c->cell_y())};
-    errand_since_ = frames_;
-    st_ = StepState();
-    say(format("Umweg zum Händler bei %d,%d", c->cell_x(), c->cell_y()));
-}
-
-void Autopilot::end_errand(AutopilotView& v, Step result) {
-    if (result == Step::Failed) say("Umweg zum Händler aufgegeben: " + (error_.empty() ? "zu lange" : error_));
-    if (v.inventory_open()) key("i");
-    error_.clear();
-    errand_ = RouteStep();
-    section_limit_ += int(frames_ - errand_since_);  // the detour does not count against the limit of the section
-    st_ = StepState();                               // the route plans its way again from here
 }
 
 bool Autopilot::waited(const RouteStep& s) {
@@ -1720,6 +1615,7 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
                     out_.space = m.text == "space";
                     out_.key_i = m.text == "i";
                     out_.key_c = m.text == "c";
+                    out_.key_h = m.text == "h";
                     break;
                 case Micro::Op::Type:
                     out_.typed = m.text;
@@ -1780,6 +1676,7 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
             st_ = StepState();
             section_start_ = frames_;
             section_limit_ = 300 * kHz;
+            supply_runs_here_ = 0;
             if (++section_ >= sections_.size() || stop) {
                 section_ = 0;
                 finish(AutopilotResult::Done);
@@ -1804,7 +1701,7 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
         if (leave_menu(v, s)) return emit();
         start_errand(v, s);
         if (!errand_.verb.empty()) {
-            if (frames_ - errand_since_ > uint64_t(kErrandSeconds) * kHz) {
+            if (frames_ - errand_since_ > errand_limit_) {
                 end_errand(v, Step::Failed);
             } else if (!interrupt(v, errand_)) {
                 const Step e = run_step(v, errand_);
