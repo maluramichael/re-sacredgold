@@ -60,7 +60,19 @@ As of 2026-12-23, card SAC-5821. Read in the GOG exe 2.28; the running original 
 
 Before this card the engine moved the blade in a circle around the heroine. Close to her it was never on the side of the enemy: of 24 goblins one to five cells away 11 lost health in three tries each, now all 24.
 
-1013 of the Gladiator shares the old approximation. The original (`0x4FF0B0`) throws the weapon at the target as an object of its own, which is not rebuilt.
+### The thrown weapon (1013)
+
+As of 2026-12-23, card SAC-5983. Read in the GOG exe 2.28; the running original was not started. Code: `engine/game/arts_throw.cpp`, test `combat_arts_thrown_weapon`. The game manual says the same about the outcome: the weapon falls to the ground afterwards.
+
+- Start (`0x5031C6`): refused unless the right hand, or the left if the right is empty, holds a weapon (category 5, `0x427A40`).
+- Throw (`0x501CF9`): once 0.6 of the motion are left. The item in the left hand, else the one in the right (`0x501D39`), leaves its slot (`0x556A30`), is put at its weapon bone (`0x44CA30`) and thrown (`0x44DED0`).
+- Where to (`0x501D7E`): d is the distance from the hero to the target. The weapon flies to the target plus (d + 200) along the same line, that is 2 d + 200 from the hero.
+- Flight (`0x44DFE0`): d / 1000 seconds, a straight line with an arc `80 (1 - 4 (s - 0.5)^2)` (a creature's throw 55). Each frame it checks six points s = f (1/15 + k/5), k 0 to 5, f the share of the time gone. Walls do not stop an item of a type above 8.
+- Touch (`0x600340`): distance below the size of the weapon plus the size of the creature. The first one touched is struck, the weapon stops and lies there. Without a touch it lands at the far end.
+- Strike (`0x56BC1A`, strike kind 3): the damage is rolled from the thrown item alone (`0x56ACD0`: its values, its bonuses 801 to 804 and 805 to 808), times `2.75 + 0.25 L` from the art's record; the hit roll takes A times `1.3 + 0.125 L` (constants `0x8912C0`, `0x8910C8`). Two weapons do not halve it.
+- Back (`0x558080`): picking up a weapon while both hands are empty puts it straight into a hand.
+
+Ours differ in this: a shield in the left hand stays on the arm and the weapon in the right hand flies (the original throws whatever the left hand holds); a weapon that would land where nobody can stand falls back along its way; it spins about the upright while it flies (not read); a picked up weapon goes into a hand only while the hero holds no weapon, so with a second blade still in hand it goes to the backpack; the autopilot does not use 1013; other players of a network game do not see it fly.
 
 ### Andere Klassen
 

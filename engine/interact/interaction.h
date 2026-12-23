@@ -359,6 +359,9 @@ private:
     void drop_items(const std::vector<LootItem>& items, double from_x, double from_y);
     // Legt einen Gegenstand als liegendes Objekt am Punkt (px, py) ab, gedreht um tilt.
     void add_ground_item(const LootItem& item, double px, double py, int floor, Vec3 tilt);
+    // The weapons of 1013: listed as ground items under their object, then moved to where they landed.
+    void take_thrown_weapons();
+    void list_ground_item(const GroundItem& g);
     void set_object_state(const script::Record& r);
     static uint64_t event_key(const game::CellPos& cell);
     bool item_record(const script::Record& r, const script::CallContext& ctx);

@@ -1,5 +1,6 @@
 // Kampfkünste und Zauber im Spiel (engine/game/arts.h, docs/module-combat.md "Kampfkünste im Spiel").
 #include "art_fixture.h"
+#include "hud/hero_item_sink.h"
 
 // Ohne Spieldaten: die Tabellen aus der Exe, die Bilder je Kunst und die Abläufe.
 SACRED_TEST(combat_arts_tables) {
@@ -57,6 +58,80 @@ SACRED_TEST_DATA(combat_arts_blades_close) {
     check(stood >= 12 && struck == stood && hurt >= stood * 3 / 4,
           "goblins 1 to 5 cells away: " + std::to_string(struck) + " of " + std::to_string(stood) + " struck, " +
               std::to_string(hurt) + " lost health");
+}
+
+namespace {
+
+bool holds(ArtFixture& f, uint32_t type) {
+    const game::HeroInventory& inv = f.ch().inventory();
+    for (const int slot : {int(rules::kLeftHand), int(rules::kRightHand)})
+        if (const game::InventoryItem* it = inv.item(inv.equipped(slot)); it && it->type == type) return true;
+    return false;
+}
+
+struct Throws {
+    int stood = 0, struck = 0, hurt = 0, lying = 0, fetched = 0;
+};
+
+// One throw at a goblin: does it strike, stop at the goblin and go back into the hand?
+void throw_once(ArtFixture& f, uint32_t gob, uint32_t weapon, Throws& n) {
+    ++n.stood;
+    const size_t before = f.in->ground_items().size();
+    const double from_x = f.hero().x, from_y = f.hero().y;
+    const double d = std::hypot(f.creature(gob)->x - from_x, f.creature(gob)->y - from_y);
+    if (!started(f.make(1013, gob))) return;
+    f.run(1.5);
+    n.struck += f.arts().strikes() == 1 ? 1 : 0;
+    n.hurt += f.lost(gob) > 0 ? 1 : 0;
+    if (f.in->ground_items().size() != before + 1) return;
+    const interact::GroundItem g = f.in->ground_items().back();
+    // Stopped at the goblin: untouched it would fly on to twice the distance and 200.
+    const double flown = std::hypot(g.x - from_x, g.y - from_y);
+    n.lying += g.item.type == weapon && !holds(f, weapon) && flown > 1 && flown < d + 100 ? 1 : 0;
+    n.fetched += f.in->use_now(g.object) && holds(f, weapon) ? 1 : 0;
+}
+
+uint32_t weapon_in_hand(ArtFixture& f) {
+    for (const auto& [id, it] : f.ch().inventory().items())
+        if (it.category == rules::cat::Weapon && f.ch().inventory().place_of(id) == game::ItemPlace::Equipped)
+            return it.type;
+    return 0;
+}
+
+}  // namespace
+
+// 1013 (0x4FF0B0): the weapon leaves the hand, flies past the target, strikes the first foe on its way, lies on the
+// ground there and goes back into the hand when picked up.
+SACRED_TEST_DATA(combat_arts_thrown_weapon) {
+    ArtFixture f(game_dir, 2);
+    f.arts().learn_all();
+    hud::HeroItemSink sink(*f.s);
+    f.in->set_sink(&sink);
+    const game::InventorySnapshot armed = f.ch().inventory().snapshot();
+    const uint32_t weapon = weapon_in_hand(f);
+    check(weapon != 0, "a new Gladiator holds a weapon");
+
+    Throws n;
+    for (int k = 0; k < 40; ++k) {  // 1 to 5 cells away, eight directions
+        again(f);
+        check(f.ch().inventory().restore(armed), "armed again");
+        const uint32_t gob = f.goblin(1 + k / 8, k % 8);
+        if (gob) throw_once(f, gob, weapon, n);
+    }
+    const std::string of = " of " + std::to_string(n.stood);
+    check(
+        n.stood >= 30 && n.struck == n.stood && n.hurt >= n.stood / 2,
+        "goblins 1 to 5 cells away: " + std::to_string(n.struck) + of + " struck, " + std::to_string(n.hurt) + " hurt");
+    check(n.lying == n.stood && n.fetched == n.stood, "the weapon lies at the goblin " + std::to_string(n.lying) + of +
+                                                          ", back in the hand " + std::to_string(n.fetched));
+
+    // The art needs a creature, and a weapon in a hand.
+    again(f);
+    check(f.ch().inventory().restore(armed), "armed again");
+    const uint32_t gob = f.goblin(3, 0);
+    check(f.make(1013, 0) == game::ArtOrder::NoTarget, "not at the ground");
+    check(started(f.make(1013, gob)), "thrown");
+    check(f.make(1013, gob) == game::ArtOrder::Refused, "no weapon, no throw");
 }
 
 // Attacke der Seraphim: sieben Schläge aus den Trefferzeitpunkten ihrer Bewegung, Regeneration wie im Original.

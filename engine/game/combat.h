@@ -488,6 +488,8 @@ private:
     rules::Difficulty difficulty_ = rules::Difficulty::Bronze;
     MotionLookup motions_;
     BoneLookup bones_;
+    // Set while a thrown weapon lands its blow (arts_throw.cpp): the strike is made with this block.
+    const rules::CombatBlock* thrown_block_ = nullptr;
     StrikeHook strike_hook_;
     HeroHitHook hero_hit_hook_;
     ExperienceHook experience_hook_;

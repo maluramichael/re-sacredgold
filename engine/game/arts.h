@@ -9,11 +9,15 @@
 // HeroCharacter::arts() und damit im Spielstand; laufende Wirkungen, Geschosse und die Belegung der Plätze nicht.
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <vector>
 
 #include "game/coords.h"
+#include "game/hero_inventory.h"
 #include "gamedata/hero_template.h"
+#include "model/math3d.h"
 #include "rules/arts.h"
+#include "rules/character.h"
 
 namespace sacred::game {
 
@@ -127,6 +131,16 @@ struct SummonOrder {
     uint32_t goal = 0;
 };
 
+// The weapon of 1013 on its way (arts_throw.cpp), for the interaction that keeps the ground items: first with the item,
+// then, landed, with the place where it stays.
+struct ThrownWeapon {
+    uint32_t object = 0;  // WorldObject in the population
+    InventoryItem item;
+    double x = 0, y = 0;
+    int floor = 0;
+    bool landed = false;
+};
+
 class HeroArts {
 public:
     HeroArts(Combat& combat, GameSession& session);
@@ -186,6 +200,7 @@ public:
     void on_creature_strike(uint32_t attacker, int damage);
     // Die Ereignisse seit dem letzten Aufruf (höchstens 128 liegen bereit, ältere fallen weg).
     std::vector<ArtFx> take_fx();
+    std::vector<ThrownWeapon> take_thrown();
     // Restzeit der Wirkung mit diesem Schlüssel am Helden, 0 keine.
     double effect_left(uint16_t key) const;
     // Schläge, die die laufende oder letzte Kunst gegeben hat.
@@ -337,6 +352,23 @@ private:
     // Angreifbare lebende Kreaturen auf der Ebene des Helden, nah bei (x, y), nach Entfernung.
     // Where the thrown blade of 1054 is now and how close a body has to be; false with empty hands.
     bool blade_at(double& x, double& y, double& radius) const;
+    // Where the weapon bone of one hand is in the running motion; empty without a model.
+    std::optional<Vec3> weapon_bone(bool left) const;
+    std::optional<Vec3> weapon_point(bool left) const;
+    // ---- The thrown weapon of 1013 (arts_throw.cpp) ----
+    struct Flight1013 {
+        uint32_t object = 0;  // 0: nothing flies
+        int32_t type = 0;
+        double x0 = 0, y0 = 0, x1 = 0, y1 = 0, t = 0, len = 0;
+        int floor = 0, level = 1;
+        float factor = 1;
+        rules::CombatBlock block;  // the hero at the throw, with the damage of the thrown weapon alone
+    };
+    int throw_slot() const;  // the hand whose weapon flies, -1 none
+    void throw_weapon(float factor);
+    void tick_throw(double dt);
+    void thrown_strike(uint32_t id);
+    void land_throw(double x, double y);
     std::vector<uint32_t> foes_within(double x, double y, double radius, FoeReach reach) const;
     bool strike(uint32_t id, float factor);
     void sure_strike(uint32_t id, const float (&damage)[4]);
@@ -453,6 +485,8 @@ private:
         double next_drain = 0;
     };
     Flight flight_;
+    Flight1013 flying_;
+    std::vector<ThrownWeapon> thrown_;
     std::vector<Effect> effects_;
     std::map<uint32_t, Held> held_;
     std::vector<Area> areas_;

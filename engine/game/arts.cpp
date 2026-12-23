@@ -721,6 +721,7 @@ ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int fl
         return ArtOrder::NoTarget;
     const int wc = c_.hero_.weapon_class;
     if ((id == 1020 || style == ArtStyle::Blades) && (wc == 7 || wc == 12)) return ArtOrder::Refused;
+    if (id == 1013 && (throw_slot() < 0 || flying_.object)) return ArtOrder::Refused;  // 0x5031C6
     // Im Sattel gilt das Flagbyte der Kunst (0x4D1BE0, 0x4D25A0, docs/module-horses.md).
     if (s_.has_horses() && s_.horses().riding() &&
         !rules::art_on_horseback(sp ? sp->flags : wa->flags, wc == 7 || wc == 12 || wc == 13 || wc == 14))
@@ -781,6 +782,7 @@ void HeroArts::cancel_order() {
 
 void HeroArts::reset() {
     finish();
+    if (flying_.object) land_throw(flying_.x0, flying_.y0);
     release_weak(true);
     effects_.clear();
     held_.clear();
@@ -900,6 +902,28 @@ std::vector<uint32_t> HeroArts::foes_within(double x, double y, double radius, F
     return out;
 }
 
+std::optional<Vec3> HeroArts::weapon_bone(bool left) const {
+    const Action& a = action_;
+    const auto bone_at = [&](const char* bone) {
+        return c_.bones_ ? c_.bones_(c_.hero_type(), a.slot, bone, a.t * a.rate) : std::nullopt;
+    };
+    // Her body has no second bone; the exe then reads a point that was never set, here the first one stands in.
+    std::optional<Vec3> at;
+    if (left) at = bone_at("Bone_weapon_02");
+    if (!at) at = bone_at("Bone_weapon_01");
+    return at;
+}
+
+std::optional<Vec3> HeroArts::weapon_point(bool left) const {
+    const std::optional<Vec3> bone = weapon_bone(left);
+    if (!bone) return std::nullopt;
+    double dir_a = 1, dir_b = 0;
+    grid_dir_to_model(action_.face_x, action_.face_y, dir_a, dir_b);
+    const GroundOffset off = model_offset_to_units(dir_a, dir_b, bone->x, bone->y);
+    const Hero& h = s_.game().hero();
+    return Vec3{float(h.x + off.x), float(h.y + off.y), bone->z};
+}
+
 // 1054 (0x504D29): the blade is where the weapon bone of the hero's own body is. The motion 148 carries it about 350
 // units straight ahead and back; it touches with its own size plus that of the creature (0x600340).
 bool HeroArts::blade_at(double& x, double& y, double& radius) const {
@@ -908,21 +932,17 @@ bool HeroArts::blade_at(double& x, double& y, double& radius) const {
     const InventoryItem* held = right ? right : inv.item(inv.equipped(rules::kLeftHand));
     if (!held) return false;
     const Action& a = action_;
-    double dir_a = 1, dir_b = 0;
-    grid_dir_to_model(a.face_x, a.face_y, dir_a, dir_b);
-    const auto bone_at = [&](const char* bone) {
-        return c_.bones_ ? c_.bones_(c_.hero_type(), a.slot, bone, a.t * a.rate) : std::nullopt;
-    };
-    // Her body has no second bone; the exe then reads a point that was never set, here the first one stands in.
-    std::optional<Vec3> at;
-    if (!right) at = bone_at("Bone_weapon_02");
-    if (!at) at = bone_at("Bone_weapon_01");
-    // Without models: the same way as a half sine.
-    if (!at) at = Vec3{float(230.0 * std::sin(kPi * std::clamp((a.t / a.len - 0.27) / 0.56, 0.0, 1.0))), 0, 0};
-    const GroundOffset off = model_offset_to_units(dir_a, dir_b, at->x, at->y);
-    const Hero& h = s_.game().hero();
-    x = h.x + off.x;
-    y = h.y + off.y;
+    std::optional<Vec3> at = weapon_point(!right);
+    if (!at) {  // without models: the same way as a half sine
+        const double out = 230.0 * std::sin(kPi * std::clamp((a.t / a.len - 0.27) / 0.56, 0.0, 1.0));
+        double dir_a = 1, dir_b = 0;
+        grid_dir_to_model(a.face_x, a.face_y, dir_a, dir_b);
+        const GroundOffset off = model_offset_to_units(dir_a, dir_b, out, 0);
+        const Hero& h = s_.game().hero();
+        at = Vec3{float(h.x + off.x), float(h.y + off.y), 0};
+    }
+    x = at->x;
+    y = at->y;
     radius = double(s_.types().get(int32_t(held->type)).hit_size);
     return true;
 }
@@ -1395,14 +1415,18 @@ void HeroArts::run(double dt, bool world_tick) {
             }
             break;
         case ArtStyle::Blades: {
-            if (a.id == 1013 && u < 0.3) break;
+            if (a.id == 1013) {  // thrown once 0,6 of the motion are left (0x501CF9), arts_throw.cpp
+                if (!a.acted && u > 0.4) {
+                    a.acted = true;
+                    throw_weapon(factor);
+                    start_regen();
+                }
+                break;
+            }
             start_regen();
             a.acted = end;
-            // 1013 (0x4FF0B0) throws the weapon at the target; not rebuilt, here it circles twice 200 out and back.
-            const double out = 200.0 * std::fabs(std::sin(2.0 * kPi * u));
-            const double angle = std::atan2(a.face_y, a.face_x) + (u - 0.25) * 4.0 * kPi;
-            double bx = h.x + std::cos(angle) * out, by = h.y + std::sin(angle) * out, radius = kBoltSize;
-            if (a.id == 1054 && !blade_at(bx, by, radius)) break;
+            double bx = h.x, by = h.y, radius = 0;
+            if (!blade_at(bx, by, radius)) break;
             burst(bx, by, h.floor, 0xffe0e8ffu, 8, 0.15);
             // Nur die nächste; die zuletzt getroffene zählt nicht.
             const auto nearest = foes_within(bx, by, radius, FoeReach::Body);
@@ -1476,6 +1500,7 @@ void HeroArts::tick(double dt, bool world_tick) {
     const size_t before = effects_.size();
     const bool night = effect_of_night() != nullptr;
     tick_flight();
+    tick_throw(dt);
     bool starts = false;
     for (const Effect& e : effects_) starts = starts || (e.from <= now_ && e.from > now_ - dt);
     effects_.erase(std::remove_if(effects_.begin(), effects_.end(), [&](const Effect& e) { return now_ >= e.until; }),

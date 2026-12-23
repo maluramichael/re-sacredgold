@@ -1457,7 +1457,9 @@ bool Autopilot::use_art(AutopilotView& v, uint32_t enemy) {
         const int i = (hero.art_bar().selected + k) % n;
         const int id = hero.art_bar().ids[i];
         // Die Wandlung der Vampirin (1022 in die Nacht-, 1023 in die Tagesform) greift niemanden an.
-        if (!id || id == 1022 || id == 1023 || game::art_style(id) == game::ArtStyle::None || !arts.ready(uint16_t(id)))
+        // Nor 1013: the thrown weapon lies on the ground until somebody fetches it.
+        if (!id || id == 1013 || id == 1022 || id == 1023 || game::art_style(id) == game::ArtStyle::None ||
+            !arts.ready(uint16_t(id)))
             continue;
         const auto rest = art_rest_.find(id);
         if (rest != art_rest_.end() && frames_ < rest->second) continue;

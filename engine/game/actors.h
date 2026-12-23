@@ -198,6 +198,7 @@ struct WorldObject {
     // gedreht (Bogenmaß um x, y, z; interact/ground_pose.h), mit der Textur seines Typs.
     bool lying = false;
     Vec3 tilt;
+    double lift = 0;  // above the ground while it flies (game/arts_throw.cpp)
     int sector_x() const { return cx >> 6; }
     int sector_y() const { return cy >> 6; }
 };

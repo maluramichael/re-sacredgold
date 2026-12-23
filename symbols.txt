@@ -247,3 +247,8 @@ Object3D_BoneGroundPos 0x44CA30 f
 Seraphim_BladesTick 0x504D29 l
 Seraphim_BladesStart 0x505D01 l
 Creature_FindTouched 0x600340 f
+Item_Throw 0x44DED0 f
+Item_ThrowTick 0x44DFE0 f
+Creature_Unequip 0x556A30 f
+Creature_PickUpItem 0x558080 f
+Creature_ItemDamage 0x56ACD0 f

@@ -7,6 +7,8 @@
 
 #include "core/log.h"
 #include "events/events.h"
+#include "game/arts.h"
+#include "game/combat.h"
 #include "game/start.h"
 #include "gamedata/gamedata.h"
 #include "interact/ground_pose.h"
@@ -676,16 +678,43 @@ void Interaction::add_ground_item(const LootItem& item, double px, double py, in
     o.heading = double(s_.types().get(o.type).angle);
     o.lying = true;
     o.tilt = tilt;
-    const game::WorldObject& added = s_.population().add_object(o);
     GroundItem g;
-    g.object = added.id;
+    g.object = s_.population().add_object(o).id;
     g.item = item;
     g.x = px;
     g.y = py;
     g.floor = floor;
+    list_ground_item(g);
+}
+
+void Interaction::list_ground_item(const GroundItem& g) {
     ground_index_[g.object] = ground_.size();
     ground_.push_back(g);
     ++stats_.items_dropped;
+}
+
+void Interaction::take_thrown_weapons() {
+    for (game::ThrownWeapon& w : s_.combat().arts().take_thrown()) {
+        if (w.landed) {
+            const auto it = ground_index_.find(w.object);
+            if (it == ground_index_.end()) continue;
+            ground_[it->second].x = w.x;
+            ground_[it->second].y = w.y;
+            continue;
+        }
+        GroundItem g;
+        g.object = w.object;
+        g.item.type = w.item.type;
+        g.item.category = w.item.category;
+        g.item.values = w.item.values;
+        g.item.name_key = w.item.name_key;
+        g.item.socketed = std::move(w.item.socketed);
+        g.x = w.x;
+        g.y = w.y;
+        g.floor = w.floor;
+        g.scripted = true;  // never filtered away and nobody else's
+        list_ground_item(g);
+    }
 }
 
 void Interaction::drop_items(const std::vector<LootItem>& items, double from_x, double from_y) {
@@ -1060,6 +1089,7 @@ void Interaction::update(double dt) {
     const game::Hero& h = s_.game().hero();
     // Beute des Kampfs (Paket combat) auf den Boden.
     if (s_.has_combat()) {
+        take_thrown_weapons();
         for (const game::LootDrop& d : s_.combat().take_drops()) {
             LootItem li;
             li.type = d.item.type;

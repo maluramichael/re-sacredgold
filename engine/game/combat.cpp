@@ -238,7 +238,7 @@ void Combat::restore(CombatSnapshot s) {
 }
 
 const rules::CombatBlock& Combat::hero_block() const {
-    return s_.character().block();
+    return thrown_block_ ? *thrown_block_ : s_.character().block();
 }
 int Combat::hero_health() const {
     return s_.character().health();

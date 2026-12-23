@@ -475,7 +475,7 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             }
             // Standhöhe der Zelle auf ihrer Ebene (docs/02 §7.3: "at the object's height on its level"); ein liegender
             // Gegenstand auf dem Boden an seinem Punkt.
-            p.height = terrain.stand_height(ob.lying ? ux : ob.x, ob.lying ? uy : ob.y, ob.floor);
+            p.height = terrain.stand_height(ob.lying ? ux : ob.x, ob.lying ? uy : ob.y, ob.floor) + float(ob.lift);
             double gx = 1, gy = 1;
             game::heading_to_grid(ob.heading, gx, gy);
             game::grid_dir_to_model(gx, gy, p.a, p.b);
