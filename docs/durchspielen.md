@@ -48,14 +48,14 @@ Klicks auf Beute, Figuren und Gegner setzt er nie auf die Leiste oder das Bildni
 
 Erlaubt ist nur die Unverwundbarkeit (`protect on` in einer Route): ein Treffer, der den Helden töten würde, füllt stattdessen sein Leben und wird gezählt. Heiltränke trinkt er mit der Leertaste wie ein Spieler (rund 150 im jetzigen Lauf).
 
-**Zurzeit 0 bis 13 Hilfen, Median 2,5** (23.12.2026, SAC-5820, Startwerte 1 bis 8, alle bis `24_kanalisation` durchgelaufen, gemessen auf dem Mac, unter Windows nicht). Die Zeile "vorher" ist derselbe Mac mit dem Stand davor (250cc7b, Median 63; SAC-3874 hatte einen Tag früher Median 57 gemessen):
+**Zurzeit 0 bis 15 Hilfen, Median 2,5** (23.12.2026, SAC-5820, Startwerte 1 bis 8, alle bis `24_kanalisation` durchgelaufen, gemessen auf dem Mac, unter Windows nicht). Die Zeile "vorher" ist derselbe Mac mit dem Stand davor (250cc7b, Median 63; SAC-3874 hatte einen Tag früher Median 57 gemessen):
 
 | Startwert | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
 | vorher | 100 | 12, hängt in 17 | 65 | 77, hängt in 23 | 24 | 105 | 61 | 30 |
-| jetzt | 3 | 4 | 0 | 7 | 2 | 13 | 1 | 0 |
+| jetzt | 3 | 4 | 0 | 7 | 2 | 15 | 1 | 0 |
 
-Die 30 Hilfen fallen alle vor `14_baron`: `09_porto` 14, `12_krahfels` 8, `10_wilbur` 3, `11_valor` 3, `13_demordrey` 2. Jede davon hatte null Heiltränke im Rucksack: auf Stufe 4 bis 8 reicht das Gold noch nicht für genug Tränke. Ab `14_baron`, also auch in `19_wasser`, `20_vilya` und `23_braverock`, fällt keine mehr. Zwischen zwei Messreihen schwankt der Median um einige Hilfen (3,5 im Lauf davor).
+Die 32 Hilfen fallen alle vor `14_baron`: `09_porto` 14, `12_krahfels` 7, `13_demordrey` 5, `10_wilbur` 3, `11_valor` 3. Jede davon hatte null Heiltränke im Rucksack: auf Stufe 4 bis 8 reicht das Gold noch nicht für genug Tränke. Ab `14_baron`, also auch in `19_wasser`, `20_vilya` und `23_braverock`, fällt keine mehr. Zwischen zwei Messreihen schwankt der Median um einige Hilfen (3,5 im Lauf davor).
 
 Was sie gesenkt hat, alles mit den Eingaben eines Spielers:
 
