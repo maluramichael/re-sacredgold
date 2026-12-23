@@ -23,7 +23,7 @@ wait 4
 hunt 3296 2718 30
 shot 09-nach-dem-kampf
 expect kills 2
-walk 3290 2715 2       # die Zielstelle der Quest: zurück in die Arena
+gate 3290 2715 0 0      # the goal of the quest: only the teleport (teleportTrigger13_rg1) ends the step, not being near
 wait 3
 talk res:17086         # Julius: Quest 10 endet, Quest 20 beginnt, er und die Wächter greifen an
 close
