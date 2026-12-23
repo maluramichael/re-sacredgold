@@ -389,7 +389,7 @@ SACRED_TEST_DATA(net_world_creature_attacks_guest) {
 
 // A creature's spell in a network game: the host casts, the guest sees it fly and is held by the stone.
 SACRED_TEST_DATA(net_world_creature_spells) {
-    Vfs vfs(game_dir, "");
+    const Vfs vfs(game_dir, "");
     Pair p(vfs);
     int gx = 3237 + 25, gy = 2527;
     check(walkable_near(*p.cs, &gx, &gy), "a cell for the guest");
