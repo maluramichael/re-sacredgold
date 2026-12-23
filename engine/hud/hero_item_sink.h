@@ -42,4 +42,19 @@ private:
     game::GameSession& session_;
 };
 
+// Throws the item on the pointer down beside the hero, towards the point (x, y) of the world. false with an empty hand.
+inline bool throw_held(game::HeroInventory& inv, interact::Interaction& in, double x, double y) {
+    game::InventoryItem it;
+    if (!inv.held() || !inv.remove(inv.held(), &it)) return false;
+    interact::LootItem li;
+    li.type = it.type;
+    li.category = it.category;
+    li.made = true;
+    li.values = it.values;
+    li.name_key = it.name_key;
+    li.socketed = std::move(it.socketed);
+    in.throw_down(li, x, y);
+    return true;
+}
+
 }  // namespace sacred::hud

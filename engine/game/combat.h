@@ -15,11 +15,13 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "game/coords.h"
+#include "model/math3d.h"
 #include "rules/balance.h"
 #include "rules/character.h"
 #include "rules/combat.h"
@@ -60,6 +62,10 @@ struct MotionTiming {
 // 174 oder 228; Angriff: 0 bis 4 ab dem ersten Platz der Klasse). Ohne Abfrage gelten feste Vorgaben (vermutet: Angriff
 // 1 s mit Treffer bei 0,5, Tod 1,5 s).
 using MotionLookup = std::function<MotionTiming(int32_t type, FightMotion kind, int weapon_class, int variant)>;
+
+// Where a bone of the creature type's body is, seconds into the motion of a slot (model frame: x ahead, z up).
+// Empty without model, motion or bone.
+using BoneLookup = std::function<std::optional<Vec3>(int32_t type, int slot, const char* bone, double seconds)>;
 
 // Was die Darstellung für eine Figur spielt.
 struct FightPose {
@@ -207,6 +213,7 @@ public:
     const HeroArts& arts() const { return *arts_; }
 
     void set_motion_lookup(MotionLookup f) { motions_ = std::move(f); }
+    void set_bone_lookup(BoneLookup f) { bones_ = std::move(f); }
 
     // Ein Bild: Phasen, Bewegungsfolge, alle 0,1 s Entscheidungen der Kreaturen und Regeneration. Nach der KI.
     void update(double dt);
@@ -476,6 +483,7 @@ private:
     rules::Random random_;
     rules::Difficulty difficulty_ = rules::Difficulty::Bronze;
     MotionLookup motions_;
+    BoneLookup bones_;
     StrikeHook strike_hook_;
     HeroHitHook hero_hit_hook_;
     ExperienceHook experience_hook_;

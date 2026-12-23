@@ -446,6 +446,63 @@ SACRED_TEST_DATA(hud_hero_template) {
     check(s.character().inventory().gold() == 37 + 13, "Gold der Skripte (AddGold) in der Börse");
 }
 
+// The hero without a window, his items and the ground.
+struct ThrowPlay {
+    Vfs vfs;
+    game::GameSession s;
+    interact::Interaction in;
+    static game::SessionConfig config() {
+        game::SessionConfig cfg;
+        cfg.hero.hero_class = 1;
+        return cfg;
+    }
+    explicit ThrowPlay(const std::string& game_dir) : vfs(game_dir, ""), s(vfs, config()), in(s) { s.load_all(); }
+    game::HeroInventory& inv() { return s.character().inventory(); }
+};
+
+// Full backpack and an item on the pointer: a click into the world asks for the throw (0x6176CE) and no longer tries
+// the backpack.
+SACRED_TEST_DATA(hud_throw_asked) {
+    ThrowPlay p(game_dir);
+    const uint32_t blade = p.inv().equipped(rules::kRightHand);
+    check(blade && p.inv().pick_up(blade) == game::InventoryResult::Ok, "the blade hangs on the pointer");
+    while (p.inv().add_item(game::make_inventory_item(p.s.data(), 5171, nullptr))) {
+    }
+    check(p.inv().stow_held() == game::InventoryResult::NoRoom, "the backpack is full");
+    FontCache fonts;
+    Ui ui(fonts);
+    ui.begin(nullptr, make_ui_scale(1280, 720), UiInput());
+    hud::Hud h;
+    hud::HudInput world;
+    world.mouse_x = 640;
+    world.mouse_y = 288;
+    world.left_pressed = true;
+    const hud::HudFrame f = h.frame(ui, world, p.s.character(), 720);
+    check(f.drop_held && f.click_used && p.inv().held() == blade, "the click asks for the throw");
+}
+
+// The item lands on the free cell beside the hero towards the click (0x611620) and stays the same.
+SACRED_TEST_DATA(hud_throw_held) {
+    ThrowPlay p(game_dir);
+    const game::InventoryItem was = *p.inv().item(p.inv().equipped(rules::kRightHand));
+    p.inv().remove(was.id);
+    const game::Hero& hero = p.s.game().hero();
+    for (const auto& d : {std::pair<int, int>{1, 0}, {0, 1}, {-1, 0}, {0, -1}}) {
+        const game::CellPos want{hero.cell_x() + d.first, hero.cell_y() + d.second, hero.floor};
+        check(p.s.terrain().walkable(want.x, want.y, want.floor), fmt("side %.0f,%.0f is free", d.first, d.second));
+        p.inv().hold_item(was);
+        const bool thrown = hud::throw_held(p.inv(), p.in, hero.x + d.first * 400.0, hero.y + d.second * 400.0);
+        const interact::GroundItem& g = p.in.ground_items().back();
+        check(thrown && !p.inv().held() && g.floor == want.floor && game::unit_to_cell(g.x) == want.x &&
+                  game::unit_to_cell(g.y) == want.y,
+              "it lies there, the pointer is empty");
+        check(g.item.type == was.type && g.item.name_key == was.name_key && g.item.values.price == was.values.price &&
+                  g.item.socketed.size() == was.socketed.size(),
+              "type, values, name and sockets stay");
+    }
+    check(!hud::throw_held(p.inv(), p.in, hero.x, hero.y), "an empty hand throws nothing");
+}
+
 // Ablauf der Oberfläche ohne Fenster: Tasten, Klicks auf Leiste, Raster und Ausrüstung, Esc, Trank.
 SACRED_TEST_DATA(hud_frame_flow) {
     const GameData& g = game_data(game_dir);

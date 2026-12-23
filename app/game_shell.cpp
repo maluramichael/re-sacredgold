@@ -728,6 +728,7 @@ bool GameShell::loading_step() {
                 scene_->fade_alpha = session_->data().balance.f32(BalanceTable::kTransValu);
                 actor_models_->set_motion_table(&session_->data().motions);
                 session_->combat().set_motion_lookup(scene::fight_motion_lookup(*actor_models_, session_->types()));
+                session_->combat().set_bone_lookup(scene::fight_bone_lookup(*actor_models_, session_->types()));
                 session_->host().set_clip_lookup([m = actor_models_.get(), ses = session_.get()](int32_t t, int slot) {
                     return m->slot_duration(ses->types().get(t).model, slot);
                 });
@@ -1192,6 +1193,20 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         return ok;
     };
 
+    // An item on the pointer lands beside the hero; with something under the pointer nothing happens (0x617695).
+    auto throw_item = [&](double mx, double my) {
+        game::CellPos c;
+        const bool have_cell = game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c);
+        const uint32_t foe = combat_view_.pick_drawn(s, actors_->hits(), float(mx), float(my));
+        if (foe || interact_view_
+                       .pick(*interact_, s, actors_->hits(), float(mx), float(my), have_cell ? &c : nullptr, foe, false)
+                       .valid())
+            return;
+        double x = 0, y = 0;
+        game::px_to_units(view_.world_x(mx), view_.world_y(my), x, y);
+        if (hud::throw_held(s.character().inventory(), *interact_, x, y)) log_line("Klick %.0f,%.0f -> Wurf", mx, my);
+    };
+
     // Skriptbefehle des Spiels
     for (const flow::ScriptStep& st : sf_.game) {
         switch (st.kind) {
@@ -1417,6 +1432,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         hf.escape_used = hf.escape_used || mf.escape_used || bf.escape_used || wf.escape_used || hz.escape_used;
         if (!hf.message.empty()) log_line("Oberfläche: %s", hf.message.c_str());
         if (hf.open_options) flow_.escape();
+        if (hf.drop_held && !hf.over_ui && !interact_->blocks_world() && !s.host().cinema() &&
+            !(s.has_combat() && s.combat().hero_dead()))
+            throw_item(in.mouse_x, in.mouse_y);
     }
 
     if (running) {

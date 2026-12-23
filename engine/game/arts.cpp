@@ -900,6 +900,33 @@ std::vector<uint32_t> HeroArts::foes_within(double x, double y, double radius, F
     return out;
 }
 
+// 1054 (0x504D29): the blade is where the weapon bone of the hero's own body is. The motion 148 carries it about 350
+// units straight ahead and back; it touches with its own size plus that of the creature (0x600340).
+bool HeroArts::blade_at(double& x, double& y, double& radius) const {
+    const HeroInventory& inv = hero().inventory();
+    const InventoryItem* right = inv.item(inv.equipped(rules::kRightHand));
+    const InventoryItem* held = right ? right : inv.item(inv.equipped(rules::kLeftHand));
+    if (!held) return false;
+    const Action& a = action_;
+    double dir_a = 1, dir_b = 0;
+    grid_dir_to_model(a.face_x, a.face_y, dir_a, dir_b);
+    const auto bone_at = [&](const char* bone) {
+        return c_.bones_ ? c_.bones_(c_.hero_type(), a.slot, bone, a.t * a.rate) : std::nullopt;
+    };
+    // Her body has no second bone; the exe then reads a point that was never set, here the first one stands in.
+    std::optional<Vec3> at;
+    if (!right) at = bone_at("Bone_weapon_02");
+    if (!at) at = bone_at("Bone_weapon_01");
+    // Without models: the same way as a half sine.
+    if (!at) at = Vec3{float(230.0 * std::sin(kPi * std::clamp((a.t / a.len - 0.27) / 0.56, 0.0, 1.0))), 0, 0};
+    const GroundOffset off = model_offset_to_units(dir_a, dir_b, at->x, at->y);
+    const Hero& h = s_.game().hero();
+    x = h.x + off.x;
+    y = h.y + off.y;
+    radius = double(s_.types().get(int32_t(held->type)).hit_size);
+    return true;
+}
+
 // Schlag einer Waffenkunst (0x4EA3F0, 0x56B130): Angriff A (1,3 + 0,125 L), Schaden mal Faktor, mit zwei Waffen
 // oder der Waffenart 8 halb.
 bool HeroArts::strike(uint32_t id, float factor) {
@@ -1370,18 +1397,19 @@ void HeroArts::run(double dt, bool world_tick) {
         case ArtStyle::Blades: {
             if (a.id == 1013 && u < 0.3) break;
             start_regen();
-            // Die Klinge fliegt hier zweimal 200 weit hinaus und zurück (Näherung für den Sockel der Hand).
+            a.acted = end;
+            // 1013 (0x4FF0B0) throws the weapon at the target; not rebuilt, here it circles twice 200 out and back.
             const double out = 200.0 * std::fabs(std::sin(2.0 * kPi * u));
             const double angle = std::atan2(a.face_y, a.face_x) + (u - 0.25) * 4.0 * kPi;
-            const double bx = h.x + std::cos(angle) * out, by = h.y + std::sin(angle) * out;
+            double bx = h.x + std::cos(angle) * out, by = h.y + std::sin(angle) * out, radius = kBoltSize;
+            if (a.id == 1054 && !blade_at(bx, by, radius)) break;
             burst(bx, by, h.floor, 0xffe0e8ffu, 8, 0.15);
             // Nur die nächste; die zuletzt getroffene zählt nicht.
-            const auto nearest = foes_within(bx, by, kBoltSize, FoeReach::Body);
+            const auto nearest = foes_within(bx, by, radius, FoeReach::Body);
             if (!nearest.empty() && nearest.front() != a.last_struck) {
                 a.last_struck = nearest.front();
                 strike(nearest.front(), factor);
             }
-            a.acted = end;
             break;
         }
         case ArtStyle::Boon:
