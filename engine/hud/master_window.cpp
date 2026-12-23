@@ -20,7 +20,7 @@
 namespace sacred::hud {
 namespace {
 
-const Anchor kA = Anchor::TopLeft;
+constexpr Anchor kA = Anchor::TopLeft;
 constexpr uint32_t kYellowish = 0xffffff80u, kDear = 0xffff0020u, kTitle = 0xff0050ffu;
 constexpr uint32_t kSoundPage = 7000;
 
@@ -65,9 +65,43 @@ void draw_whole(Ui& ui, TextureId tex, const RectF& r) {
     draw_texture_quad(ui, tex, x, y, kA);
 }
 
-void centred(Ui& ui, const std::string& s, float x, float y, uint32_t color) {
-    ui.text(s, font1(color), x, y, TextAlign::Center, 1.0f, kA);
+// Text centred on x with its baseline on y.
+struct At {
+    float x, y;
+};
+void centred(Ui& ui, const std::string& s, const At& at, uint32_t color = 0xffffffffu) {
+    ui.text(s, font1(color), at.x, at.y, TextAlign::Center, 1.0f, kA);
 }
+
+// The left button swaps the step's art with the one on the pointer, the right button empties it (0x6D26D0).
+void press_step(game::ComboStep& step, const HudInput& in, Hud& hud, const game::HeroCharacter& hero) {
+    const uint16_t taken = step.art;
+    if (!in.left_pressed) {
+        step = {};
+    } else if (hud.held_combo() < 0 && !hero.inventory().held()) {
+        const HeroArt* a = game::find_art(hero, hud.held_art());
+        step = {};
+        if (a) step = {a->id, uint16_t(std::max(1, int(a->level) + int(a->temp_level)))};
+        hud.set_held_art(taken);
+    }
+}
+
+// A tooltip of one text at dx, dy from a control's corner.
+struct Hint {
+    uint32_t text;
+    float dx, dy;
+};
+struct Tips {
+    Ui& ui;
+    const HudImages& img;
+    game::HeroCharacter& hero;
+    void text(const Hint& h, const RectF& r) const {
+        draw_tip_box(ui, img, {{res_text(hero.data(), h.text)}}, r.x + h.dx, r.y + h.dy, kA, true);
+    }
+    void item(const game::InventoryItem& it, const RectF& r) const {
+        draw_tip_box(ui, img, item_tooltip(hero.data(), it, hero), r.x + 92, r.y + 16, kA, false);
+    }
+};
 
 }  // namespace
 
@@ -89,8 +123,10 @@ bool MasterWindow::over(const UiScale& us, const RectF& r) const {
     return mouse_x_ >= 0 && mouse_y_ >= 0 && panel_contains(us, Panel::Merchant, r, mouse_x_, mouse_y_);
 }
 
-MasterFrame MasterWindow::before_hud(Ui& ui, HudInput& in, Hud& hud, interact::Interaction& interaction,
-                                     game::HeroCharacter& hero) {
+MasterFrame MasterWindow::before_hud(Ui& ui, HudInput& in, const MasterScene& scene) {
+    Hud& hud = scene.hud;
+    interact::Interaction& interaction = scene.interaction;
+    game::HeroCharacter& hero = scene.hero;
     MasterFrame out;
     hud_ = &hud;
     mouse_x_ = in.mouse_x;
@@ -102,12 +138,12 @@ MasterFrame MasterWindow::before_hud(Ui& ui, HudInput& in, Hud& hud, interact::I
     }
     hero.refresh();
     measure_tabs(ui, hero.data());
-    interact::MasterState& s = interaction.master();
+    const interact::MasterState& s = interaction.master();
     if (!open_ || s.serial != seen_) {
         open_ = true;
         seen_ = s.serial;
         page_ = 0;
-        hud.set_inventory_open(true, &hero);
+        hud.set_inventory_open(interaction.mastering(), &hero);
         hud.set_page(2);
         out.sounds = {kSoundMaster, kSoundPage};
     } else if (!hud.inventory_open()) {
@@ -134,18 +170,19 @@ MasterFrame MasterWindow::before_hud(Ui& ui, HudInput& in, Hud& hud, interact::I
             out.sounds = {kSoundMaster, tab ? kSoundInventory : kSoundPage};
         }
     } else if (page_ == 0) {
-        press_combo(us, in, hud, interaction, hero, out);
+        press_combo(us, in, scene, out);
     } else {
-        press_exchange(us, in, hud, interaction, hero, out);
+        press_exchange(us, in, scene, out);
     }
     in.left_pressed = in.right_pressed = false;
     return out;
 }
 
 // 0x6D26D0: a combo from the pointer into the frame (and back), arts into the steps, the button.
-void MasterWindow::press_combo(const UiScale& us, const HudInput& in, Hud& hud, interact::Interaction& interaction,
-                               game::HeroCharacter& hero, MasterFrame& out) {
-    game::ComboBench& b = interaction.master().combo;
+void MasterWindow::press_combo(const UiScale& us, const HudInput& in, const MasterScene& scene, MasterFrame& out) {
+    Hud& hud = scene.hud;
+    game::HeroCharacter& hero = scene.hero;
+    game::ComboBench& b = scene.interaction.master().combo;
     if (over(us, kMasterSymbol)) {
         if (hud.held_combo() >= 0) {
             game::combo_load(hero, b, hud.held_combo());
@@ -161,16 +198,7 @@ void MasterWindow::press_combo(const UiScale& us, const HudInput& in, Hud& hud, 
     if (b.combo < 0) return;
     for (size_t k = 0; k < b.steps.size(); ++k) {
         if (!over(us, master_step(int(k)))) continue;
-        const uint16_t taken = b.steps[k].art;
-        if (!in.left_pressed) {
-            b.steps[k] = {};
-        } else if (hud.held_combo() < 0 && !hero.inventory().held()) {
-            // The left button swaps the step's art with the one on the pointer.
-            const HeroArt* a = game::find_art(hero, hud.held_art());
-            b.steps[k] = {};
-            if (a) b.steps[k] = {a->id, uint16_t(std::max(1, int(a->level) + int(a->temp_level)))};
-            hud.set_held_art(taken);
-        }
+        press_step(b.steps[k], in, hud, hero);
         return;
     }
     if (over(us, kMasterButton) && pointer_free(hud, hero) && game::combo_make(hero, b)) {
@@ -180,17 +208,15 @@ void MasterWindow::press_combo(const UiScale& us, const HudInput& in, Hud& hud, 
     }
 }
 
-// 0x6D5760: runes into the slots, the arrows, the result, the button.
-void MasterWindow::press_exchange(const UiScale& us, const HudInput& in, const Hud& hud,
-                                  interact::Interaction& interaction, game::HeroCharacter& hero, MasterFrame& out) {
-    game::RuneExchange& x = interaction.master().exchange;
-    game::HeroInventory& inv = hero.inventory();
-    const bool arts_free = !hud.held_art() && hud.held_combo() < 0;
+bool MasterWindow::press_rune_slot(const UiScale& us, const MasterScene& scene) {
+    game::RuneExchange& x = scene.interaction.master().exchange;
+    game::HeroInventory& inv = scene.hero.inventory();
+    const bool arts_free = !scene.hud.held_art() && scene.hud.held_combo() < 0;
     for (int i = 0; i < game::kExchangeSlots; ++i) {
         if (!over(us, master_slot(i))) continue;
         std::optional<game::InventoryItem>& slot = x.slots[size_t(i)];
         const game::InventoryItem* held = inv.held_item();
-        if (!arts_free || (held && held->category != rules::cat::Rune)) return;  // the original loses such an item
+        if (!arts_free || (held && held->category != rules::cat::Rune)) return true;  // the original loses such an item
         game::InventoryItem rune;
         const bool put = held && inv.remove(inv.held(), &rune);
         if (slot) {
@@ -198,22 +224,25 @@ void MasterWindow::press_exchange(const UiScale& us, const HudInput& in, const H
             slot.reset();
         }
         if (put) slot = rune;
-        return;
+        return true;
     }
-    if (x.count() == game::kExchangeSlots && !x.made) {
-        const int step = over(us, kMasterArrowLeft) ? -1 : (over(us, kMasterArrowRight) ? 1 : 0);
-        if (step) {
-            game::exchange_turn(hero.data(), hero.hero_class(), x, step);
-            return;
-        }
-    }
-    if (over(us, kMasterResult)) {
-        if (!x.made || !arts_free || inv.held()) return;
+    return false;
+}
+
+// 0x6D5760: runes into the slots, the arrows, the result, the button.
+void MasterWindow::press_exchange(const UiScale& us, const HudInput& in, const MasterScene& scene, MasterFrame& out) {
+    if (press_rune_slot(us, scene)) return;
+    game::HeroCharacter& hero = scene.hero;
+    game::RuneExchange& x = scene.interaction.master().exchange;
+    game::HeroInventory& inv = hero.inventory();
+    const int step = over(us, kMasterArrowLeft) ? -1 : (over(us, kMasterArrowRight) ? 1 : 0);
+    if (step && x.count() == game::kExchangeSlots && !x.made) {
+        game::exchange_turn(hero.data(), hero.hero_class(), x, step);
+    } else if (over(us, kMasterResult)) {
+        if (!x.made || !pointer_free(scene.hud, hero)) return;
         const bool taken = in.left_pressed ? inv.hold_item(*x.made) != 0 : inv.add_item(*x.made) != 0;
         if (taken) x.made.reset();
-        return;
-    }
-    if (over(us, kMasterButton) && game::exchange_make(hero, x, interaction.master().random)) {
+    } else if (over(us, kMasterButton) && game::exchange_make(hero, x, scene.interaction.master().random)) {
         out.sounds.push_back(kSoundGold);
         out.message = "Runes exchanged";
     }
@@ -234,7 +263,7 @@ void MasterWindow::draw(Ui& ui, const interact::Interaction& interaction, game::
         draw_bar_h(ui, img, RectF{r.x - kBarThick * 0.5f, r.y + r.h, r.w + kBarThick, 0}, kA);
     }
     draw_piece(ui, img, master_portrait(interaction.master().creature_type), RectF{524, 26, 96, 128}, kA);
-    centred(ui, res_text(gd, 1198), 576, 208, kTitle);
+    centred(ui, res_text(gd, 1198), {576, 208}, kTitle);
     for (int i = 0; i < 2; ++i)
         draw_tab(ui, img, tab_rect(i),
                  Tab{tab_label(gd, i), font1(i == page_ ? kYellowish : 0xffb0b0b0u), i == page_, kA});
@@ -267,15 +296,15 @@ void MasterWindow::draw_combo(Ui& ui, const Hud& hud, const interact::Interactio
                         std::to_string(step.level),
                     font1(), 146, 111 + 24.0f * float(line++), TextAlign::Left, 1.0f, kA);
             if (step.art == b.loaded[k].art && step.level == b.loaded[k].level) continue;
-            centred(ui, std::to_string(100 * step.level), r.x + 30, 294, 0xffffffffu);
-            centred(ui, gold, r.x + 30, 310, 0xffffffffu);
+            centred(ui, std::to_string(100 * step.level), {r.x + 30, 294});
+            centred(ui, gold, {r.x + 30, 310});
         }
         if (const uint32_t price = game::combo_price(b)) {
             const uint32_t color = price <= hero.inventory().gold() ? kYellowish : kDear;
-            centred(ui, std::to_string(price), 461, 294, color);
-            centred(ui, gold, 461, 310, color);
+            centred(ui, std::to_string(price), {461, 294}, color);
+            centred(ui, gold, {461, 310}, color);
         }
-        if (arts > 1) centred(ui, "x" + std::to_string(arts), 386, 298, 0xffffffffu);
+        if (arts > 1) centred(ui, "x" + std::to_string(arts), {386, 298});
     }
     draw_piece(ui, img, game::combo_can_press(hero, b) ? 253 : 255, kMasterButton, kA);
 }
@@ -307,45 +336,47 @@ void MasterWindow::draw_exchange(Ui& ui, const interact::Interaction& interactio
     draw_piece(ui, img, game::exchange_can(hero, x) ? 253 : 255, kMasterButton, kA);
     if (const uint32_t price = game::exchange_price(gd, x)) {
         const uint32_t color = price <= hero.inventory().gold() ? kYellowish : kDear;
-        centred(ui, res_text(gd, 1082), 360, 245, color);
-        centred(ui, std::to_string(price), 360, 264, color);
+        centred(ui, res_text(gd, 1082), {360, 245}, color);
+        centred(ui, std::to_string(price), {360, 264}, color);
     }
 }
 
 void MasterWindow::draw_overlay(Ui& ui, const Hud& hud, const interact::Interaction& interaction,
                                 game::HeroCharacter& hero) {
     if (!open_ || !interaction.mastering() || !ui.renderer() || !images_ || !pointer_free(hud, hero)) return;
-    const HudImages& img = *images_;
-    const GameData& gd = hero.data();
+    if (page_ == 0)
+        combo_hints(ui, interaction, hero);
+    else
+        exchange_hints(ui, interaction, hero);
+}
+
+void MasterWindow::combo_hints(Ui& ui, const interact::Interaction& interaction, game::HeroCharacter& hero) {
+    const Tips tips{ui, *images_, hero};
     const UiScale& us = ui.scale();
-    auto hint = [&](uint32_t text, const RectF& r, float dx, float dy) {
-        draw_tip_box(ui, img, {{res_text(gd, text)}}, r.x + dx, r.y + dy, kA, true);
-    };
-    auto item = [&](const game::InventoryItem& it, const RectF& r) {
-        draw_tip_box(ui, img, item_tooltip(gd, it, hero), r.x + 92, r.y + 16, kA, false);
-    };
-    if (page_ == 0) {
-        const game::ComboBench& b = interaction.master().combo;
-        if (b.combo < 0 && over(us, kMasterSymbol)) hint(9936, kMasterSymbol, 32, 80);
-        for (size_t k = 0; b.combo >= 0 && k < b.steps.size(); ++k)
-            if (!b.steps[k].art && over(us, master_step(int(k)))) hint(9938, master_step(int(k)), 32, 80);
-        if (over(us, kMasterButton)) hint(9939, kMasterButton, 32, 80);
-        return;
-    }
+    const game::ComboBench& b = interaction.master().combo;
+    if (b.combo < 0 && over(us, kMasterSymbol)) tips.text({9936, 32, 80}, kMasterSymbol);
+    for (size_t k = 0; b.combo >= 0 && k < b.steps.size(); ++k)
+        if (!b.steps[k].art && over(us, master_step(int(k)))) tips.text({9938, 32, 80}, master_step(int(k)));
+    if (over(us, kMasterButton)) tips.text({9939, 32, 80}, kMasterButton);
+}
+
+void MasterWindow::exchange_hints(Ui& ui, const interact::Interaction& interaction, game::HeroCharacter& hero) {
+    const Tips tips{ui, *images_, hero};
+    const UiScale& us = ui.scale();
     const game::RuneExchange& x = interaction.master().exchange;
     for (int i = 0; i < game::kExchangeSlots; ++i) {
         if (!over(us, master_slot(i))) continue;
         if (x.slots[size_t(i)])
-            item(*x.slots[size_t(i)], master_slot(i));
+            tips.item(*x.slots[size_t(i)], master_slot(i));
         else
-            hint(9974, master_slot(i), 256, 108);
+            tips.text({9974, 256, 108}, master_slot(i));
     }
-    if (over(us, kMasterButton)) hint(9975, kMasterButton, 256, 108);
+    if (over(us, kMasterButton)) tips.text({9975, 256, 108}, kMasterButton);
     if (over(us, kMasterResult)) {
         if (x.made)
-            item(*x.made, kMasterResult);
+            tips.item(*x.made, kMasterResult);
         else
-            hint(9976, kMasterResult, 256, 108);
+            tips.text({9976, 256, 108}, kMasterResult);
     }
 }
 

@@ -11,13 +11,13 @@
 
 namespace sacred {
 class Ui;
-namespace game {
+}
+namespace sacred::game {
 class HeroCharacter;
 }
-namespace interact {
+namespace sacred::interact {
 class Interaction;
 }
-}  // namespace sacred
 
 namespace sacred::hud {
 
@@ -26,12 +26,12 @@ class HudImages;
 class ItemPictures;
 struct HudInput;
 
-const RectF kMasterWindow{0, 0, 640, 336};
-const RectF kMasterSymbol{16, 92, 89, 88};
-const RectF kMasterButton{432, 212, 61, 60};
-const RectF kMasterResult{168, 200, 89, 88};
-const RectF kMasterArrowLeft{118, 214, 51, 59};
-const RectF kMasterArrowRight{256, 214, 51, 59};
+constexpr RectF kMasterWindow{0, 0, 640, 336};
+constexpr RectF kMasterSymbol{16, 92, 89, 88};
+constexpr RectF kMasterButton{432, 212, 61, 60};
+constexpr RectF kMasterResult{168, 200, 89, 88};
+constexpr RectF kMasterArrowLeft{118, 214, 51, 59};
+constexpr RectF kMasterArrowRight{256, 214, 51, 59};
 RectF master_step(int i);
 RectF master_slot(int i);
 
@@ -45,13 +45,19 @@ struct MasterFrame {
     std::string message;
 };
 
+// What the window works on.
+struct MasterScene {
+    Hud& hud;
+    interact::Interaction& interaction;
+    game::HeroCharacter& hero;
+};
+
 class MasterWindow {
 public:
     void set_images(const HudImages* img) { images_ = img; }
     void set_pictures(ItemPictures* p) { pictures_ = p; }
 
-    MasterFrame before_hud(Ui& ui, HudInput& in, Hud& hud, interact::Interaction& interaction,
-                           game::HeroCharacter& hero);
+    MasterFrame before_hud(Ui& ui, HudInput& in, const MasterScene& scene);
     bool is_open() const { return open_; }
     // 0: COMBO, 1: EXCHANGE.
     int page() const { return page_; }
@@ -65,10 +71,12 @@ public:
 
 private:
     bool over(const UiScale& us, const RectF& r) const;
-    void press_combo(const UiScale& us, const HudInput& in, Hud& hud, interact::Interaction& interaction,
-                     game::HeroCharacter& hero, MasterFrame& out);
-    void press_exchange(const UiScale& us, const HudInput& in, const Hud& hud, interact::Interaction& interaction,
-                        game::HeroCharacter& hero, MasterFrame& out);
+    void press_combo(const UiScale& us, const HudInput& in, const MasterScene& scene, MasterFrame& out);
+    void press_exchange(const UiScale& us, const HudInput& in, const MasterScene& scene, MasterFrame& out);
+    // false: the press was not on one of the four rune slots.
+    bool press_rune_slot(const UiScale& us, const MasterScene& scene);
+    void combo_hints(Ui& ui, const interact::Interaction& interaction, game::HeroCharacter& hero);
+    void exchange_hints(Ui& ui, const interact::Interaction& interaction, game::HeroCharacter& hero);
     void draw_combo(Ui& ui, const Hud& hud, const interact::Interaction& interaction, game::HeroCharacter& hero);
     void draw_exchange(Ui& ui, const interact::Interaction& interaction, game::HeroCharacter& hero);
 

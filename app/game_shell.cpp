@@ -1415,7 +1415,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             for (uint32_t id : sm.sounds)
                 if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
             if (!sm.message.empty()) log_line("Schmied: %s", sm.message.c_str());
-            ms = master_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
+            ms = master_.before_hud(*game_ui_, hi, {hud_, *interact_, s.character()});
             for (const uint32_t id : ms.sounds)
                 if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
             if (!ms.message.empty()) log_line("Kampfmeister: %s", ms.message.c_str());

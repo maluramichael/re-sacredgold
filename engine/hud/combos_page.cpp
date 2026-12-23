@@ -15,7 +15,7 @@
 namespace sacred::hud {
 namespace {
 
-const Anchor kA = Anchor::BottomLeft;
+constexpr Anchor kA = Anchor::BottomLeft;
 
 void draw_whole(Ui& ui, TextureId tex, const RectF& r, uint32_t color = 0xffffffffu) {
     const float x[4] = {r.x, r.x + r.w, r.x + r.w, r.x}, y[4] = {r.y, r.y, r.y + r.h, r.y + r.h};
@@ -57,7 +57,7 @@ void Hud::draw_combos_page(Ui& ui, game::HeroCharacter& hero) {
     for (int i = 0; i < 3; ++i)
         draw_whole(ui, images_->atlas("GUI_HERO_COMBO" + std::to_string(i + 1) + ".TGA"),
                    RectF{kBackpackWindow.x + 256.0f * float(i), kBackpackWindow.y, 256, 256}, 0xafffffffu);
-    TextStyle text = style_font1();
+    const TextStyle text = style_font1();
     for (int i = 0; i < int(hero.combos().size()); ++i) {
         const RectF r = combo_control(i);
         // The control's own frame: a grey line, a darker bevel, black within.
