@@ -268,3 +268,8 @@ UI_MasterLotto_RuneList 0x6D4160 f
 UI_MasterLotto_PickRune 0x6D4400 f
 UI_MasterLotto_Exchange 0x6D4520 f
 UI_MasterLotto_UpdateButton 0x6D4610 f
+Creature_CasterMark 0x43C540 f
+Creature_ChooseSpell 0x4D31C0 f
+Creature_SetCastDeadline 0x4D4670 f
+Spell_CasterFactor 0x56A800 f
+Creature_MagicDefend 0x561860 f

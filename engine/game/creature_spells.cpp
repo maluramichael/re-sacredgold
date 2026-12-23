@@ -1,0 +1,524 @@
+// What a creature's spell does once it acts (docs/combat/creature-spells.md): bolts, homing fires and spots on the
+// ground that strike the heroes, the holds, the raising (43), the heal (7) and the sprinters' aura (72). The executor
+// is 0x522480; the objects' speeds, sizes and times follow OpenSacred docs/re/arts.md "The creatures' own spells" and
+// "The spells' executor" (not checked here). Every strike goes through the hero's resistances without a hit roll; a
+// spell without damages in its record (49, 50) is the caster's own strike with its hit chance.
+#include "game/creature_spells.h"
+
+#include <algorithm>
+#include <cmath>
+
+#include "game/actors.h"
+#include "game/arts.h"
+#include "game/game.h"
+#include "game/session.h"
+#include "game/terrain.h"
+#include "gamedata/gamedata.h"
+#include "rules/arts.h"
+#include "rules/combat.h"
+
+namespace sacred::game {
+namespace {
+
+constexpr double kPi = 3.14159265358979323846;
+constexpr double kBody = 40.0;  // ponytail: one size for every hero, the type's size if a near miss matters
+
+double dist(double ax, double ay, double bx, double by) {
+    return std::hypot(ax - bx, ay - by);
+}
+bool down(const CreatureFight& f) {
+    return f.phase == CreatureFight::Phase::Dying || f.phase == CreatureFight::Phase::Dead;
+}
+// Which spells the target may turn aside (0x561860; the objects of 50, 52, 69, 70 and 71 do not ask).
+bool turnable(int spell) {
+    return spell != 50 && spell != 52 && spell != 69 && spell != 70 && spell != 71;
+}
+// The kind the demon prince's fan deals, by its type (0x5B25BC): physical, fire, magic, poison.
+int fan_kind(int32_t type) {
+    return type == 185 ? 3 : type == 250 ? 1 : type == 251 ? 2 : 0;
+}
+uint32_t spell_color(int spell) {
+    switch (spell) {
+        case 13:
+        case 33:
+        case 49:
+            return 0xffbfd8ffu;
+        case 15:
+            return 0xfffff2a0u;
+        case 25:
+            return 0xff909090u;
+        case 34:
+            return 0xffa0e0ffu;
+        case 29:
+            return 0xffb0c8a0u;
+        case 38:
+        case 39:
+        case 40:
+            return 0xff40a040u;
+        case 53:
+            return 0xffffffffu;
+        default:
+            return 0xffff7a1au;  // the fires
+    }
+}
+double value(const rules::SpellRecord& s, int j, int level) {
+    return rules::spell_value(s, j, level);
+}
+// The first value divided by value k, without their caps (26, 34, 39), at least 1.
+int count_of(const rules::SpellRecord& s, int k, int level, int most) {
+    const double a = s.value_base[0] + double(s.value_step[0]) * level;
+    const double b = s.value_base[k] + double(s.value_step[k]) * level;
+    return std::clamp(int(std::floor(b > 0 ? a / b : 1.0)), 1, most);
+}
+
+}  // namespace
+
+CreatureSpells::CreatureSpells(Combat& combat, GameSession& session) : c_(combat), s_(session) {}
+
+void CreatureSpells::reset() {
+    missiles_.clear();
+    boosts_.clear();
+    shown_.clear();
+    held_until_ = 0;
+}
+
+void CreatureSpells::hold_hero(double seconds) {
+    if (hero_held()) return;  // refused while a stone holds him
+    held_until_ = now_ + seconds;
+    s_.game().stop();
+    c_.cancel();
+}
+
+bool CreatureSpells::boosted(uint32_t id) const {
+    for (const Boost& b : boosts_)
+        if (b.id == id && now_ < b.until) return true;
+    return false;
+}
+
+std::vector<uint32_t> CreatureSpells::heroes() const {
+    std::vector<uint32_t> out;
+    if (!c_.hero_dead()) out.push_back(0);
+    for (const Combat::RemoteHero& r : c_.remote_)
+        if (!r.dead && r.has_block) out.push_back(Combat::kRemoteHeroBase + r.player);
+    return out;
+}
+
+bool CreatureSpells::hero_point(uint32_t hero, double* x, double* y, int* floor) const {
+    if (!hero) {
+        const Hero& h = s_.game().hero();
+        *x = h.x, *y = h.y, *floor = h.floor;
+        return !c_.hero_dead();
+    }
+    const Combat::RemoteHero* r = c_.remote_hero(uint8_t(hero - Combat::kRemoteHeroBase));
+    if (!r || r->dead) return false;
+    *x = r->x, *y = r->y, *floor = r->floor;
+    return true;
+}
+
+// ---- The act ----------------------------------------------------------------------------------------------------
+
+void CreatureSpells::act(Creature& c, CreatureFight& f) {
+    const int spell = f.cast.spell;
+    const int level = rules::npc_art_level(c_.balance(), f.level, f.block.boss, f.block.champion);
+    const CreatureCast cast{c.id, spell, level, f.cast.x, f.cast.y, f.cast.floor};
+    if (spell == 7 || spell == 43 || spell == 72)
+        release_support(cast, c);
+    else
+        release(cast);
+}
+
+void CreatureSpells::release_support(const CreatureCast& cast, Creature& c) {
+    const rules::SpellRecord* s = rules::known_spell(cast.spell);
+    if (!s) return;
+    if (cast.spell == 43) {
+        raise_dead(c);
+        return;
+    }
+    if (cast.spell == 72) {
+        boost_sprinters(c, cast.level);
+        return;
+    }
+    const CreatureFight* f = c_.fight(c.id);
+    CreatureFight* friendly = f ? c_.ensure(f->cast.aid) : nullptr;
+    const Creature* other = friendly ? c_.creature(friendly->id) : nullptr;
+    if (!other || down(*friendly)) return;
+    friendly->health = (std::min)(friendly->block.max_health, friendly->health + int(value(*s, 0, cast.level)));
+    c_.arts_->fx_art_ = 7;
+    c_.arts_->burst(other->x, other->y, other->floor, 0xff60ff60u, 60, 0.8);
+    c_.arts_->fx_art_ = 0;
+}
+
+// 0x523220: a dead hostile creature of the caster's sector stands up whole; its next death gives no experience.
+void CreatureSpells::raise_dead(const Creature& caster) {
+    for (Creature& t : s_.population().creatures()) {
+        if (t.gone || t.remote || t.id == caster.id || t.sector_x() != caster.sector_x() ||
+            t.sector_y() != caster.sector_y())
+            continue;
+        const auto it = c_.fights_.find(t.id);
+        if (it == c_.fights_.end() || !down(it->second) || !it->second.attackable ||
+            caster_kind(t.type) == CasterKind::Mage)
+            continue;
+        const CreatureRecord* rec = s_.data().creatures.find(uint32_t(t.type));
+        if (rec && rec->creature_class == 10) continue;
+        CreatureFight& f = it->second;
+        f.health = f.block.max_health;
+        f.raised = true;
+        c_.rise(t, f);
+        c_.arts_->fx_art_ = 43;
+        c_.arts_->burst(t.x, t.y, t.floor, 0xff80ff80u, 80, 0.8);
+        c_.arts_->fx_art_ = 0;
+        return;
+    }
+}
+
+// 72: the mage is marked for 8 s (no second cast), the terror sprinters (211, 349) within 270 fight harder.
+void CreatureSpells::boost_sprinters(const Creature& caster, int level) {
+    boosts_.push_back({caster.id, now_ + 8.0, 1.0f, 0.0f});
+    for (const Creature& t : s_.population().creatures()) {
+        if (t.gone || (t.type != 211 && t.type != 349) || boosted(t.id) || dist(t.x, t.y, caster.x, caster.y) > 270.0)
+            continue;
+        CreatureFight* f = c_.ensure(t.id);
+        if (!f || down(*f)) continue;
+        const Boost b{t.id, now_ + 20.0 + 6.0 * level, float(300 + 30 * level) / 100.0f, float(10 + 10 * level)};
+        f->block.attack *= b.factor;
+        f->block.defense *= b.factor;
+        for (float& r : f->block.resistance) r += b.resist;
+        boosts_.push_back(b);
+    }
+}
+
+// ---- What flies -------------------------------------------------------------------------------------------------
+
+void CreatureSpells::release(const CreatureCast& cast) {
+    const Creature* c = c_.creature(cast.creature);
+    const CreatureFight* f = c_.fight(cast.creature);
+    const rules::SpellRecord* s = rules::known_spell(cast.spell);
+    if (!c || !f || !s) return;
+    Missile m;
+    m.caster = cast.creature;
+    m.spell = cast.spell;
+    m.level = f->level;
+    m.floor = cast.floor;
+    m.harmless = cast.harmless;
+    m.x = c->x;
+    m.y = c->y;
+    m.start = now_;
+    // 0x56A800: the record's damages times MagieAll of the level 5 L - 2; 0x56B130 then weighs the caster's level.
+    const float all = rules::level_band_factor(c_.balance(), 5 * cast.level - 2, true);
+    for (int k = 0; k < 4; ++k)
+        m.damage[k] = (std::min)(65534.0f, std::floor(float(rules::spell_pair(*s, k, cast.level)) * all));
+    switch (cast.spell) {
+        case 5:
+        case 29:
+        case 34:
+        case 38:
+        case 50:
+        case 52:
+        case 70:
+            release_missiles(cast, *c, m);
+            break;
+        case 26:
+        case 39:
+        case 69:
+        case 71:
+            release_fields(cast, *c, m);
+            break;
+        default:
+            release_spots(cast, *c, m);
+            break;
+    }
+}
+
+void CreatureSpells::release_missiles(const CreatureCast& cast, const Creature& c, Missile m) {
+    const rules::SpellRecord& s = *rules::known_spell(cast.spell);
+    const int level = cast.level;
+    const double aim = std::atan2(cast.y - c.y, cast.x - c.x), far = dist(cast.x, cast.y, c.x, c.y);
+    auto fly = [&](double angle, double speed, double life, double radius) {
+        m.dx = std::cos(angle), m.dy = std::sin(angle);
+        m.speed = speed;
+        m.until = m.start + life;
+        m.radius = radius;
+        missiles_.push_back(m);
+    };
+    switch (cast.spell) {
+        case 5:
+            fly(aim, 130.0 + 8.0 * level, 2.0 + 0.5 * level, 50.0);
+            break;
+        case 29: {  // ponytail: without the knock back of the hero (the effect of the kind 3)
+            const int n = std::clamp(int(value(s, 0, level)), 1, 20);
+            m.rehit = 1.0;
+            for (int i = 0; i < n; ++i) fly(aim - 0.05 * n + 0.1 * (i + 1), 200.0, 2.0, 50.0);
+            break;
+        }
+        case 34: {
+            const int n = count_of(s, 1, level, 20);
+            const double d = std::clamp(far, 50.0, 300.0);
+            m.rehit = 1.0;
+            for (int i = 0; i < n; ++i) fly(aim + (15.0 / d) * (i + 1 - n / 2.0), 150.0, 3.0, 40.0);
+            break;
+        }
+        case 38:
+            m.rehit = 0.5;
+            fly(aim, 100.0, 7.35, 25.0);
+            break;
+        case 52:
+            fly(aim, 150.0, 2.0, 50.0);
+            break;
+        default:  // 50 and 70: charge at the caster, then home on the hero for 5 s
+            m.start = now_ + (cast.spell == 50 ? 2.5 : 0.9);
+            m.turn = 3.0;
+            fly(aim, 250.0, 5.0, cast.spell == 50 ? 70.0 : 50.0);
+            c_.arts_->sound(cast.spell == 50 ? 2084 : 708, c.x, c.y, c.floor);
+            break;
+    }
+}
+
+void CreatureSpells::add_spot(Missile m, const Spot& spot) {
+    if (!s_.terrain().walkable(unit_to_cell(spot.x), unit_to_cell(spot.y), m.floor)) return;
+    m.x = spot.x, m.y = spot.y;
+    m.start = now_ + spot.delay;
+    m.until = m.start + spot.lasts;
+    missiles_.push_back(m);
+}
+
+// The spells with one spot: at the hero nearest to the order's point or at the point.
+void CreatureSpells::release_spots(const CreatureCast& cast, const Creature& c, Missile m) {
+    const rules::SpellRecord& s = *rules::known_spell(cast.spell);
+    double hx = cast.x, hy = cast.y, best = 1e18;
+    for (const uint32_t h : heroes()) {
+        double x = 0, y = 0;
+        int floor = 0;
+        if (hero_point(h, &x, &y, &floor) && floor == m.floor && dist(x, y, cast.x, cast.y) < best)
+            best = dist(x, y, cast.x, cast.y), hx = x, hy = y;
+    }
+    switch (cast.spell) {
+        case 13:
+        case 33:
+        case 25:
+        case 40:
+            m.radius = 10.0;
+            add_spot(m, {hx, hy});
+            break;
+        case 49: {  // the eye lasers: the demon's own strike, a beam of sparks to the hero
+            m.radius = 10.0;
+            add_spot(m, {hx, hy});
+            const double aim = std::atan2(hy - c.y, hx - c.x), far = dist(hx, hy, c.x, c.y);
+            c_.arts_->fx_art_ = 49;
+            for (int i = 0; i * 53.666 < far; ++i)
+                c_.arts_->burst(c.x + std::cos(aim) * i * 53.666, c.y + std::sin(aim) * i * 53.666, m.floor,
+                                spell_color(49), 12, 0.3);
+            c_.arts_->fx_art_ = 0;
+            break;
+        }
+        case 15:
+            m.rehit = 1.0;
+            m.radius = 150.0;
+            add_spot(m, {cast.x, cast.y, 0.0, value(s, 0, cast.level)});
+            break;
+        case 23:  // the purgatory wanders 40 a second after the hero
+            m.rehit = 1.0;
+            m.speed = 40.0;
+            m.turn = 100.0;
+            add_spot(m, {cast.x, cast.y, 0.0, value(s, 0, cast.level)});
+            break;
+        case 53:  // the goblins' ball lands after 2/3 s; ponytail: it summons nothing where it strikes nobody
+            m.radius = 20.0;
+            add_spot(m, {cast.x, cast.y, 2.0 / 3.0});
+            break;
+        default:
+            break;
+    }
+}
+
+// The spells with many spots about the point or along the line to it.
+void CreatureSpells::release_fields(const CreatureCast& cast, const Creature& c, Missile m) {
+    const rules::SpellRecord& s = *rules::known_spell(cast.spell);
+    const int level = cast.level;
+    auto unit = [&] { return double(c_.random().next() % 1000) / 1000.0; };
+    switch (cast.spell) {
+        case 26: {
+            const int n = count_of(s, 1, level, 16);
+            m.radius = 65.0;
+            for (int i = 0; i < n; ++i) {
+                const double x = cast.x + 120.0 - unit() * 240.0, y = cast.y + 120.0 - unit() * 240.0;
+                add_spot(m, {x, y, unit() * 0.8 + 500.0 / 800.0});
+            }
+            break;
+        }
+        case 39: {
+            const int n = count_of(s, 2, level, 10);
+            m.rehit = 1.0;
+            for (int i = 0; i < n; ++i) {
+                const double x = cast.x + 75.0 - unit() * 150.0, y = cast.y + 75.0 - unit() * 150.0;
+                add_spot(m, {x, y, 0.0, value(s, 1, level)});
+            }
+            break;
+        }
+        case 69:  // the rings of flames: the point, 8 at 160 and 12 at 320, a wave of 350 a second
+            m.rehit = 1.0;
+            m.radius = 90.0;
+            add_spot(m, {cast.x, cast.y, 0.0, 1.75});
+            for (const auto& [n, r] : {std::pair<int, double>{8, 160.0}, {12, 320.0}})
+                for (int i = 0; i < n; ++i)
+                    add_spot(m, {cast.x + std::cos(2 * kPi * i / n) * r, cast.y + std::sin(2 * kPi * i / n) * r,
+                                 r / 350.0, 1.75});
+            break;
+        case 71: {  // the fan of flames: ten rows along the line, every third two points wider
+            const int kind = fan_kind(c.type);
+            for (int k = 0; k < 4; ++k)
+                if (k != kind && c.type >= 185 && c.type <= 252) m.damage[k] = 0;
+            m.rehit = 1.0;
+            m.radius = 70.0;
+            const double aim = std::atan2(cast.y - c.y, cast.x - c.x);
+            for (int k = 0; k < 10; ++k)
+                for (int j = -(k / 3); j <= k / 3; ++j) {
+                    const double a = aim + 0.25 * j, r = 100.0 * k;
+                    add_spot(m, {c.x + std::cos(a) * r, c.y + std::sin(a) * r, r / 550.0, 1.5});
+                }
+            break;
+        }
+        default:
+            break;
+    }
+}
+
+// ---- The tick ---------------------------------------------------------------------------------------------------
+
+bool CreatureSpells::move(Missile& m, double dt) {
+    if (m.turn > 0) {
+        double best = 1e18, tx = 0, ty = 0;
+        for (const uint32_t h : heroes()) {
+            double x = 0, y = 0;
+            int floor = 0;
+            if (hero_point(h, &x, &y, &floor) && floor == m.floor && dist(x, y, m.x, m.y) < best)
+                best = dist(x, y, m.x, m.y), tx = x, ty = y;
+        }
+        if (best < 1.0) return true;  // on the hero: a wandering flame stays
+        if (best < 1e17) {
+            const double now = std::atan2(m.dy, m.dx);
+            double off = std::remainder(std::atan2(ty - m.y, tx - m.x) - now, 2 * kPi);
+            if (m.dx != 0 || m.dy != 0) off = std::clamp(off, -m.turn * dt, m.turn * dt);
+            m.dx = std::cos(now + off), m.dy = std::sin(now + off);
+        }
+    }
+    m.x += m.dx * m.speed * dt;
+    m.y += m.dy * m.speed * dt;
+    return m.speed <= 0 || s_.terrain().walkable(unit_to_cell(m.x), unit_to_cell(m.y), m.floor);
+}
+
+bool CreatureSpells::strike(const Missile& m, uint32_t hero) {
+    const CreatureFight* f = c_.fight(m.caster);
+    const Creature* c = c_.creature(m.caster);
+    if (!f || !c || m.harmless) return false;
+    Combat::HeroHit hit;
+    hit.attacker = m.caster;
+    hit.attacker_level = m.level;
+    hit.spell = turnable(m.spell) ? m.spell : 0;
+    hit.profile = c_.creature_weapon_profile(*c);
+    if (m.spell == 25 || m.spell == 40) {
+        hit.hold = 3.0;  // a creature's stone and cage, whatever its level
+    } else {
+        const Combat::RemoteHero* r = hero ? c_.remote_hero(uint8_t(hero - Combat::kRemoteHeroBase)) : nullptr;
+        if (hero && !r) return false;
+        rules::StrikeContext ctx;
+        ctx.difficulty = c_.difficulty();
+        ctx.defender_player = true;
+        std::copy(std::begin(m.damage), std::end(m.damage), ctx.fixed_damage.begin());
+        // Without damages of its record the spell is the caster's own strike, with its hit chance.
+        const bool own = m.damage[0] + m.damage[1] + m.damage[2] + m.damage[3] <= 0;
+        ctx.spell = !own;
+        ctx.attacker_weapon = own && c_.creature_weapon(*c) != 0;
+        const rules::StrikeResult res =
+            rules::resolve_strike(c_.balance(), c_.random(), f->block, r ? r->block : c_.hero_block(), ctx);
+        if (!res.hit) return true;
+        hit.damage = res.damage;
+    }
+    if (!hero)
+        c_.apply_remote_hit(hit);
+    else if (c_.hero_hit_hook_)
+        c_.hero_hit_hook_(uint8_t(hero - Combat::kRemoteHeroBase), hit);
+    return true;
+}
+
+void CreatureSpells::strike_area(Missile& m) {
+    bool any = false;
+    for (const uint32_t h : heroes()) {
+        double x = 0, y = 0;
+        int floor = 0;
+        if (hero_point(h, &x, &y, &floor) && floor == m.floor && dist(x, y, m.x, m.y) <= m.radius + kBody)
+            any = strike(m, h) || any;
+    }
+    if (!any) return;
+    if (m.spell == 70) c_.arts_->sound(2001, m.x, m.y, m.floor);
+    c_.arts_->fx_art_ = uint16_t(m.spell);
+    c_.arts_->burst(m.x, m.y, m.floor, spell_color(m.spell), 45, 0.35);
+    c_.arts_->fx_art_ = 0;
+    if (m.rehit > 0)
+        m.next = now_ + m.rehit;
+    else
+        m.until = now_;
+}
+
+void CreatureSpells::tick(double dt) {
+    now_ += dt;
+    for (size_t i = 0; i < shown_.size();) {
+        if (shown_[i].at > now_) {
+            ++i;
+            continue;
+        }
+        release(shown_[i].cast);
+        shown_.erase(shown_.begin() + std::ptrdiff_t(i));
+    }
+    for (Missile& m : missiles_) {
+        if (now_ < m.start) continue;
+        if (!move(m, dt))
+            m.until = now_;
+        else if (now_ >= m.next && !m.harmless)
+            strike_area(m);
+    }
+    missiles_.erase(
+        std::remove_if(missiles_.begin(), missiles_.end(), [&](const Missile& m) { return now_ >= m.until; }),
+        missiles_.end());
+    for (const Boost& b : boosts_) {
+        CreatureFight* f = now_ >= b.until ? c_.ensure(b.id) : nullptr;
+        if (!f) continue;
+        f->block.attack /= b.factor;
+        f->block.defense /= b.factor;
+        for (float& r : f->block.resistance) r -= b.resist;
+    }
+    boosts_.erase(std::remove_if(boosts_.begin(), boosts_.end(), [&](const Boost& b) { return now_ >= b.until; }),
+                  boosts_.end());
+    draw();
+}
+
+// The hero's arts keep the sights: it draws and ages them, its tick drops these again before the next of ours.
+void CreatureSpells::draw() {
+    for (const Missile& m : missiles_) {
+        if (now_ < m.start) continue;
+        ArtVisual v;
+        v.kind = m.speed > 0 ? ArtVisual::Kind::Bolt : ArtVisual::Kind::Ring;
+        v.x = m.x;
+        v.y = m.y;
+        v.floor = m.floor;
+        v.radius = m.speed > 0 ? 10 : m.radius;
+        v.color = spell_color(m.spell);
+        v.age = now_;
+        v.art = uint16_t(m.spell);
+        v.height = s_.terrain().stand_height(v.x, v.y, v.floor);
+        c_.arts_->visuals_.push_back(v);
+    }
+}
+
+// ---- A player of a network game ---------------------------------------------------------------------------------
+
+void CreatureSpells::show(const CreatureCast& cast) {
+    const Creature* c = c_.creature(cast.creature);
+    CreatureFight* f = c ? c_.ensure(cast.creature) : nullptr;
+    if (!f) return;
+    f->cast.spell = cast.spell;  // the host's states say "strike", this says which motion
+    const MotionTiming m = c_.timing(c->type, FightMotion::Slot, 0, cast_slot(cast.spell, c->type));
+    shown_.push_back({cast, now_ + (1.0 - cast_share(cast.spell)) * m.duration / f->strike_rate});
+    shown_.back().cast.harmless = true;
+}
+
+}  // namespace sacred::game

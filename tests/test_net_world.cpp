@@ -19,6 +19,7 @@
 #include "coop/remote_forms.h"
 #include "game/arts.h"
 #include "game/combat.h"
+#include "game/creature_spells.h"
 #include "game/hero_character.h"
 #include "game/session.h"
 #include "interact/interaction.h"
@@ -384,6 +385,34 @@ SACRED_TEST_DATA(net_world_creature_attacks_guest) {
     check(f && f->target != me, "die Kreatur lässt vom Gefallenen ab");
     check(p.hs->combat().remote_hero(p.player()) && p.hs->combat().remote_hero(p.player())->dead,
           "der Host weiß, dass er gefallen ist");
+}
+
+// A creature's spell in a network game: the host casts, the guest sees it fly and is held by the stone.
+SACRED_TEST_DATA(net_world_creature_spells) {
+    Vfs vfs(game_dir, "");
+    Pair p(vfs);
+    int gx = 3237 + 25, gy = 2527;
+    check(walkable_near(*p.cs, &gx, &gy), "a cell for the guest");
+    p.cs->game().place_hero(game::CellPos{gx, gy, 0});
+    const uint32_t foe = spawn_at(*p.hs, 5, gx, gy, 6);
+    p.steps(60);
+    check(p.cw && p.cw->local_of(foe) != 0, "connected, the mirror is there");
+
+    const auto order = [&](int spell) {
+        game::Creature* c = nullptr;
+        for (game::Creature& o : p.hs->population().creatures())
+            if (o.id == foe) c = &o;
+        game::CreatureFight* f = p.hs->combat().ensure(foe);
+        if (c && f) p.hs->combat().spells().start(*c, *f, spell, {p.cs->game().hero().x, p.cs->game().hero().y});
+    };
+    order(25);
+    check(p.until(300, [&] { return p.cs->combat().spells().hero_held(); }), "the guest's hero is stone");
+    check(!p.hs->combat().spells().hero_held(), "the host's hero is not");
+    p.steps(200);
+    check(!p.cs->combat().spells().hero_held(), "and free again");
+
+    order(5);
+    check(p.until(300, [&] { return p.cs->combat().spells().flying() > 0; }), "the guest sees the fireball");
 }
 
 SACRED_TEST_DATA(net_world_far_player_sectors) {

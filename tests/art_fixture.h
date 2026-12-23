@@ -90,7 +90,7 @@ struct ArtFixture {
         return nullptr;
     }
     // Goblinkrieger der Stufe 5, der nicht stirbt, cells Zellen vom Helden mit freier Sicht.
-    uint32_t goblin(int cells, int skip = 0) {
+    uint32_t goblin(int cells, int skip = 0, int type = 76) {
         const game::Hero& h = hero();
         game::Terrain& t = s->terrain();
         static const int dx[8] = {1, 0, -1, 0, 1, -1, 1, -1}, dy[8] = {0, 1, 0, -1, 1, 1, -1, -1};
@@ -102,7 +102,7 @@ struct ArtFixture {
                     continue;
                 if (skip-- > 0) continue;
                 game::Creature c;
-                c.type = 76;
+                c.type = type;
                 c.hostile = true;
                 c.flags = 1;
                 c.flags_set = true;

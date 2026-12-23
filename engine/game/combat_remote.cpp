@@ -5,6 +5,7 @@
 
 #include "game/actors.h"
 #include "game/arts.h"
+#include "game/creature_spells.h"
 #include "game/combat.h"
 #include "game/game.h"
 #include "game/hero_character.h"
@@ -236,8 +237,10 @@ void Combat::apply_remote_hit(const HeroHit& hit) {
     if ((hit.weapon_class == 7 || hit.weapon_class == 12 || hit.weapon_class == 13) &&
         arts_->turns_arrow(hit.attacker_level))
         return;
+    if (hit.spell && arts_->turns_spell(hit.attacker_level, hit.damage)) return;
     hero_.fight_until = (std::max)(hero_.fight_until, time_ + 2.0);
-    hero_takes_damage(hit.attacker, hit.attacker_level, hit.damage, hit.profile);
+    if (hit.hold > 0) spells_->hold_hero(hit.hold);
+    if (hit.damage > 0) hero_takes_damage(hit.attacker, hit.attacker_level, hit.damage, hit.profile);
 }
 
 void Combat::apply_remote_experience(uint32_t xp, uint32_t creature_id) {

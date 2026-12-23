@@ -7,6 +7,7 @@
 
 #include "game/actors.h"
 #include "game/combat.h"
+#include "game/creature_spells.h"
 #include "game/hero_character.h"
 #include "gamedata/gamedata.h"
 #include "interact/interaction.h"
@@ -32,7 +33,8 @@ enum class Msg : uint8_t {
     Block = 18,       // Spieler: Kampfwerte des Helden (bei Änderung und alle 3 s)
     Vitals = 19,      // Spieler, unzuverlässig, viermal je Sekunde: Leben
     Effect = 20,      // Spieler: Wirkung einer Kampfkunst auf eine Kreatur
-    Pickup = 21       // Spieler: Anspruch auf einen liegenden Gegenstand
+    Pickup = 21,      // Spieler: Anspruch auf einen liegenden Gegenstand
+    Cast = 22         // Host: a creature casts a spell (sights only, hits come as Hit)
 };
 
 // Antwort des Hosts auf einen Anspruch.
@@ -308,8 +310,21 @@ HostWorld::HostWorld(net::NetHost& host, game::GameSession& s) : host_(host), s_
         w.u16(uint16_t((std::max)(0, hit.attacker_level)));
         w.u8(uint8_t(hit.weapon_class));
         w.u32(hit.profile);
+        w.u8(uint8_t(hit.spell));
+        w.u16(uint16_t(hit.hold * 1000.0));
         host_.send_app(player, w.data(), true);
         ++stats_.hits_sent;
+    });
+    cb.spells().set_cast_hook([this](const game::CreatureCast& cast) {
+        net::PacketWriter w;
+        w.u8(uint8_t(Msg::Cast));
+        w.u32(cast.creature);
+        w.u8(uint8_t(cast.spell));
+        w.u16(uint16_t(cast.level));
+        w.f32(float(cast.x));
+        w.f32(float(cast.y));
+        w.u8(uint8_t(cast.floor));
+        for (const auto& kv : members_) host_.send_app(kv.first, w.data(), true);
     });
     cb.set_experience_hook([this](uint8_t player, uint32_t xp, uint32_t creature) {
         net::PacketWriter w;
@@ -325,6 +340,7 @@ HostWorld::~HostWorld() {
     game::Combat& cb = s_.combat();
     cb.set_hero_hit_hook(nullptr);
     cb.set_experience_hook(nullptr);
+    cb.spells().set_cast_hook(nullptr);
     for (const auto& kv : members_) cb.remove_remote_hero(kv.first);
     s_.brain().set_extra_awake({});
     if (s_.config().sector_functions) s_.sectors().set_extra_centers({});
@@ -779,9 +795,21 @@ void ClientWorld::receive(double now) {
             hit.attacker_level = r.u16();
             hit.weapon_class = r.u8();
             hit.profile = r.u32();
-            if (!r.ok() || hit.damage > 10000000) continue;
+            hit.spell = r.u8();
+            hit.hold = r.u16() / 1000.0;
+            if (!r.ok() || hit.damage > 10000000 || hit.hold > 10.0) continue;
             hit.attacker = local_of(attacker);
             s_.combat().apply_remote_hit(hit);
+        } else if (kind == Msg::Cast) {
+            game::CreatureCast cast;
+            cast.creature = local_of(r.u32());
+            cast.spell = r.u8();
+            cast.level = r.u16();
+            cast.x = r.f32();
+            cast.y = r.f32();
+            // NOLINTNEXTLINE(bugprone-signed-char-misuse): a floor is a small signed number
+            cast.floor = int8_t(r.u8());
+            if (r.ok() && cast.creature && cast.level <= 1000) s_.combat().spells().show(cast);
         } else if (kind == Msg::Experience) {
             const uint32_t xp = r.u32(), creature = r.u32();
             if (r.ok()) s_.combat().apply_remote_experience(xp, local_of(creature));

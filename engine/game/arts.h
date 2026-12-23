@@ -185,6 +185,9 @@ public:
     bool converted(uint32_t creature_id) const;
     // Lichtschild (Wirkung 0x19): lenkt er den Pfeil eines Schützen dieser Stufe ab? Würfelt nur, wenn er hält.
     bool turns_arrow(int shooter_level);
+    // Zauberschutz (1046, effect 0x1A): does he turn aside a creature's spell of this caster level? Rolls only while
+    // it holds; the turned spell's damage is shared among the foes about him.
+    bool turns_spell(int caster_level, int damage);
     // Unter der Wasserform (Zauber 4) nimmt keine Kreatur den Helden zum Ziel.
     bool unseen() const;
     // Die Vampirin ist in der Nachtform (Klasse 7 oder Wirkung 22 von 1022); Nachtkünste gehen nur dann.
@@ -227,6 +230,7 @@ public:
     void apply_remote_effect(uint32_t creature_id, int kind, double amount, double dx, double dy);
 
 private:
+    friend class CreatureSpells;
     struct Action {
         uint16_t id = 0;  // 0: keine
         ArtStyle style = ArtStyle::None;
@@ -258,6 +262,7 @@ private:
         int level = 1;
         int bolts = 0;  // 16 (1018) oder 17 (1019)
         int deflect = 0;
+        int spell_ward = 0;  // 1046: its level
         int arrows = 0;        // 1005: Pfeile je Schuss
         int strike_value = 0;  // Wirkung 18 (1016): ganzer Wert, den die Klinge je Sekunde auf einen Gegner gibt
         double next_strike = 0;

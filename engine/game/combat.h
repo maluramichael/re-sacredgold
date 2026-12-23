@@ -35,6 +35,7 @@ class ModelPak;
 namespace sacred::game {
 
 class GameSession;
+class CreatureSpells;
 class HeroArts;
 struct Creature;
 struct View;
@@ -116,6 +117,18 @@ struct DamageNumber {
     static constexpr double kFull = 0.7, kLife = 1.8, kRise = 30.0;
 };
 
+// What a caster is about (game/creature_spells.h); not in the save: a cast lasts a second.
+struct CasterState {
+    int spell = 0;  // of the running cast (phase Strike), 0 a strike by hand
+    double x = 0, y = 0;  // the point of the order
+    int floor = 0;
+    uint32_t aid = 0;    // the friend of a heal
+    double ready = 0;    // +0x24D: no cast before (game::CreatureSpells time)
+    int stand = 0;       // decisions it still stands
+    int moves = 0;       // walks into the band since the last cast
+    bool after = false;  // the first decision after a cast
+};
+
 // Zustand einer Kreatur im Kampf.
 struct CreatureFight {
     enum class Phase : uint8_t { Idle, Engaged, Strike, Flee, Dying, Dead };
@@ -143,6 +156,9 @@ struct CreatureFight {
     uint32_t voice = 0;   // Tonprofil der Stimme (0 keins)
     int size = 130;       // Größe des Typs für die Reichweite (0x4DBC60)
     uint32_t target = 0;  // Gegner dieser Kreatur: 0 der Held, sonst eine Kreatur (Attack 92); Spielstand CTGT
+    CasterState cast;
+    // Raised by spell 43: its next death gives no experience. ponytail: not saved, a loaded corpse pays again.
+    bool raised = false;
 };
 
 // Ein Gegenstand, den eine Kreatur beim Tod fallen lässt; das Paket interact legt ihn als Bodengegenstand ab
@@ -211,6 +227,8 @@ public:
     // Kampfkünste und Zauber des Helden (game/arts.h).
     HeroArts& arts() { return *arts_; }
     const HeroArts& arts() const { return *arts_; }
+    // The spells of the creatures (game/creature_spells.h).
+    CreatureSpells& spells() { return *spells_; }
 
     void set_motion_lookup(MotionLookup f) { motions_ = std::move(f); }
     void set_bone_lookup(BoneLookup f) { bones_ = std::move(f); }
@@ -292,6 +310,8 @@ public:
         int attacker_level = 1;
         int weapon_class = 0;
         uint32_t profile = 0;  // Tonprofil der Waffe
+        int spell = 0;         // a spell the target may turn aside (art 1046), 0 none
+        double hold = 0;       // seconds of stone or cage
     };
     using HeroHitHook = std::function<void(uint8_t player, const HeroHit& hit)>;
     void set_hero_hit_hook(HeroHitHook f) { hero_hit_hook_ = std::move(f); }
@@ -410,6 +430,7 @@ public:
     static bool bleeds(int32_t type, int creature_class, int gib_set);
 
 private:
+    friend class CreatureSpells;
     friend class HeroArts;
     Creature* creature(uint32_t id);
     const Creature* creature(uint32_t id) const;
@@ -499,6 +520,7 @@ private:
     std::shared_ptr<const ModelPak> model_pak_;  // nur für model_has_motion
     std::unordered_map<int32_t, int> model_of_;  // Typ -> Eintrag: die Namenssuche läuft über das ganze Archiv
     std::unique_ptr<HeroArts> arts_;
+    std::unique_ptr<CreatureSpells> spells_;
     HeroFight hero_;
     std::unordered_map<uint32_t, CreatureFight> fights_;
     mutable std::unordered_map<uint32_t, size_t> index_;  // Kennung -> Platz in Population::creatures()

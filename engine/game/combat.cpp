@@ -9,6 +9,7 @@
 #include "game/actor_ai.h"
 #include "game/actors.h"
 #include "game/arts.h"
+#include "game/creature_spells.h"
 #include "game/game.h"
 #include "game/hero_character.h"
 #include "game/horses.h"
@@ -193,6 +194,7 @@ Combat::Combat(GameSession& s, uint32_t seed) : s_(s), random_(seed) {
     hero_.voice = hero_voice(int(s_.hero_setup().hero_class));
     update_weapon();
     arts_ = std::make_unique<HeroArts>(*this, s_);
+    spells_ = std::make_unique<CreatureSpells>(*this, s_);
 }
 
 Combat::~Combat() = default;
@@ -235,6 +237,7 @@ void Combat::restore(CombatSnapshot s) {
     look_acc_ = s.look_acc;
     home_ = s.home;
     arts_->reset();
+    spells_->reset();
 }
 
 const rules::CombatBlock& Combat::hero_block() const {
@@ -608,7 +611,7 @@ uint32_t Combat::enemy_at(const View& v, double sx, double sy) {
 }
 
 bool Combat::attack(uint32_t id) {
-    if (hero_dead()) return false;
+    if (hero_dead() || spells_->hero_held()) return false;
     CreatureFight* f = ensure(id);
     if (!f || !f->attackable || arts_->converted(id) || f->phase == CreatureFight::Phase::Dying ||
         f->phase == CreatureFight::Phase::Dead)
@@ -884,6 +887,10 @@ FightPose Combat::pose(uint32_t id) const {
         case CreatureFight::Phase::Strike:
             p.action = FightPose::Action::Attack;
             p.time = f->phase_time * f->strike_rate;
+            if (f->cast.spell && c) {
+                p.action = FightPose::Action::Art;
+                p.variant = cast_slot(f->cast.spell, c->type);
+            }
             break;
         case CreatureFight::Phase::Dying:
             p.action = FightPose::Action::Dying;
@@ -921,6 +928,11 @@ void Combat::update(double dt) {
     if (look) look_acc_ = std::fmod(look_acc_, kLook);
 
     arts_->tick(dt, tick);
+    spells_->tick(dt);  // after the arts: its sights go on top of theirs
+    if (spells_->hero_held()) {  // stone or cage: no step, no strike
+        s_.game().stop();
+        cancel();
+    }
     update_hero(dt, tick);
 
     const Hero& h = s_.game().hero();
@@ -1354,7 +1366,7 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
     const rules::CombatBlock& kb = killer ? killer->block : hero_block();
     k.bonus_percent = kb.experience_percent;  // 843
     const uint32_t xp = uint32_t(float(rules::kill_experience(balance_, k)) * kb.experience_factor);
-    share_experience(c, xp, killer_player_);
+    share_experience(c, f.raised ? 0 : xp, killer_player_);
 }
 
 void Combat::hero_dies() {
@@ -1483,7 +1495,9 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
         if (!tick) return;  // Treffer, Ende und Kette auf dem Takt der Welt, wie beim Helden
         if (!f.hit_done && f.phase_time >= f.hit_at) {
             f.hit_done = true;
-            if (f.target) {
+            if (f.cast.spell) {
+                spells_->act(c, f);
+            } else if (f.target) {
                 strike_creature(c, f);
                 if (f.phase != CreatureFight::Phase::Strike) return;  // das Ziel ist gefallen
             } else {
@@ -1495,12 +1509,13 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
             // Kette (fight.md "The strike's end and its chain"): Ziel lebt, steht näher als R + 30 und ist zu sehen;
             // Typen mit Marke dann in einem von vier Fällen, alle anderen immer.
             const bool chain =
-                !lost && d < r + 30.0 && sees_cell(c, tcx, tcy) && (!chain_marked(c.type) || (random_.next() & 3) == 0);
+                !f.cast.spell && !lost && d < r + 30.0 && sees_cell(c, tcx, tcy) && (!chain_marked(c.type) || (random_.next() & 3) == 0);
             if (chain)
                 creature_start_strike(c, f, true);
             else {
                 // Die KI braucht danach zwei Takte (Zustand 4: Unterzustand 6, dann 2; übernommen, fight.md).
-                f.pause = true;
+                f.pause = !f.cast.spell;
+                f.cast.spell = 0;
                 f.phase = CreatureFight::Phase::Engaged;
                 f.phase_time = 0;
             }
@@ -1542,6 +1557,7 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
             return;
         }
     }
+    if (spells_->decide(c, f, d, r)) return;
     if (d > r + 15.0) {
         // Herankommen (fight.md "Places"): Ziel ist der Ort des Helden, neu, wenn er sich weiter als 20 bewegt hat.
         const bool moved = dist(f.order_x, f.order_y, tx, ty) > 20.0;
@@ -1560,6 +1576,7 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
 }
 
 void Combat::creature_start_strike(Creature& c, CreatureFight& f, bool chained) {
+    f.cast.spell = 0;
     c.way.clear();
     c.way_floor.clear();
     c.next = 0;

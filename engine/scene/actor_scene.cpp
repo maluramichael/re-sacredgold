@@ -200,6 +200,9 @@ void animate(ActorModels& models, ActorModel& am, const game::FightPose& fp, boo
         else if (fp.action == A::Art)
             kind = fp.variant ? game::FightMotion::Slot : game::FightMotion::Attack;
         std::shared_ptr<const GrnFile> m = models.fight_motion(am, kind, fp.weapon_class, fp.variant);
+        // A model without the slot of a spell or art strikes instead.
+        if (!m && kind == game::FightMotion::Slot)
+            m = models.fight_motion(am, game::FightMotion::Attack, fp.weapon_class, 0);
         if (m) {
             if (fp.action == A::Hit && fade) {
                 const MotionFade::Clip under = fade->advance(now);

@@ -1,4 +1,5 @@
 #include "game/arts.h"
+#include "game/creature_spells.h"
 
 #include <algorithm>
 #include <cmath>
@@ -621,6 +622,24 @@ bool HeroArts::turns_arrow(int shooter_level) {
     return false;
 }
 
+// 0x561860: the chance c / (caster level + 9 + c) with c = 5 L + 9; the damage times 1 + 0.05 L, divided among the
+// hostile creatures within 173 (a squared 30,000).
+bool HeroArts::turns_spell(int caster_level, int damage) {
+    for (const Effect& e : effects_) {
+        if (e.spell_ward <= 0 || now_ >= e.until) continue;
+        const double c = 5.0 * e.spell_ward + 9.0;
+        if (double(c_.random().next() % 100) >= 100.0 * c / (caster_level + 9.0 + c)) return false;
+        const Hero& h = s_.game().hero();
+        const std::vector<uint32_t> near = foes_within(h.x, h.y, 173.0, FoeReach::Center);
+        if (near.empty() || damage <= 0) return true;
+        // ponytail: shared as magic damage; the original deals it as the spell's largest kind.
+        const float share[4] = {0, 0, float(damage * (1.0 + 0.05 * e.spell_ward) / double(near.size())), 0};
+        for (const uint32_t id : near) sure_strike(id, share);
+        return true;
+    }
+    return false;
+}
+
 bool HeroArts::unseen() const {
     for (const Effect& e : effects_)
         if ((e.flags & kEffectUnseen) && e.from <= now_ && now_ < e.until) return true;
@@ -710,7 +729,7 @@ ArtOrder HeroArts::order(uint32_t target, double x, double y, int floor) {
 ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int floor) {
     const int step_level = combo_.level;  // of a combo step: made at it, whether the art is ready or not
     if (combo_.run && !step_level) return ArtOrder::Busy;
-    if (c_.hero_dead()) return ArtOrder::Refused;
+    if (c_.hero_dead() || c_.spells().hero_held()) return ArtOrder::Refused;
     if (playing() && !action_.acted) return ArtOrder::Busy;
     if (!combo_.run && !action_.id) combo_.mark = 0;  // the hero was idle (0x542C91)
     update_times();
