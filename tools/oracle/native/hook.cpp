@@ -1,0 +1,579 @@
+// Injected into the original Sacred.exe 2.28 (GOG) for oracle runs, never part of the engine (docs/abweichungen.md
+// section 5). The runner starts the game on a hidden desktop; this DLL blocks everything that would reach the visible
+// screen, the real mouse or the speakers, saves pictures from the game's own back buffer, and calls the game's own
+// functions on the game thread. It reads commands, one per line, from the file in ORIG_CMD (appended while running):
+//   move <x> <y> | click [<x> <y>] | rclick [<x> <y>] | key <vk> | sleep <ms> | shot <name> | quit
+//   windows | stacks | hero | near <cells> | find <type> | obj <id> | funcs [<filter>] | hp <id> <current> [<max>]
+//   run <script function> | tp <cx> <cy> | attack <death function>
+// x, y are client pixels. All answers go to ORIG_LOG. Addresses are those of Sacred.exe 2.28 (md5 b35c68aa...).
+#define _CRT_SECURE_NO_WARNINGS
+#include <windows.h>
+#include <mmsystem.h>
+#include <ddraw.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cstdint>
+#include <tlhelp32.h>
+
+namespace {
+
+char g_log[MAX_PATH], g_cmd[MAX_PATH], g_out[MAX_PATH];
+HWND g_wnd;
+DWORD g_game_thread;
+POINT g_cursor = {0, 0};
+volatile bool g_keys[256];
+char g_shot[MAX_PATH];
+volatile LONG g_shot_pending, g_request;
+char g_line[512];
+HANDLE g_handled;
+
+void logf(const char* fmt, ...) {
+    char line[1400];
+    int s = wsprintfA(line, "%8lu ", GetTickCount());
+    va_list ap;
+    va_start(ap, fmt);
+    int n = _vsnprintf(line + s, sizeof(line) - s - 2, fmt, ap);
+    va_end(ap);
+    n = n < 0 ? int(sizeof(line)) - 2 : n + s;
+    line[n++] = '\n';
+    HANDLE f = CreateFileA(g_log, FILE_APPEND_DATA, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_ALWAYS, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return;
+    DWORD done = 0;
+    WriteFile(f, line, n, &done, nullptr);
+    CloseHandle(f);
+}
+
+// ---- blocked and replaced system functions ----
+
+// 5 byte relative jump at the start of the function; the original is never called again.
+void block(const char* module, const char* name, void* replacement) {
+    HMODULE m = LoadLibraryA(module);
+    BYTE* p = m ? reinterpret_cast<BYTE*>(GetProcAddress(m, name)) : nullptr;
+    DWORD old = 0;
+    if (!p || !VirtualProtect(p, 5, PAGE_EXECUTE_READWRITE, &old)) {
+        logf("hook missing %s!%s", module, name);
+        return;
+    }
+    p[0] = 0xE9;
+    *reinterpret_cast<INT32*>(p + 1) = INT32(static_cast<BYTE*>(replacement) - (p + 5));
+    VirtualProtect(p, 5, old, &old);
+}
+
+POINT client_to_screen(int x, int y) {
+    POINT p = {x, y};
+    if (g_wnd) ClientToScreen(g_wnd, &p);
+    return p;
+}
+BOOL WINAPI my_GetCursorPos(POINT* p) {
+    *p = client_to_screen(g_cursor.x, g_cursor.y);
+    return TRUE;
+}
+BOOL WINAPI my_SetCursorPos(int, int) { return TRUE; }
+BOOL WINAPI my_ClipCursor(const RECT*) { return TRUE; }
+SHORT WINAPI my_GetAsyncKeyState(int vk) { return SHORT(g_keys[vk & 255] ? 0x8001 : 0); }
+SHORT WINAPI my_GetKeyState(int vk) { return SHORT(g_keys[vk & 255] ? 0x8000 : 0); }
+HWND g_front;  // the window the game last brought to the front; it waits until Windows names it as the foreground one
+HWND WINAPI my_GetForeground() { return g_front ? g_front : g_wnd; }
+BOOL WINAPI my_SetForeground(HWND h) {
+    g_front = h;
+    return TRUE;
+}
+LONG WINAPI my_Display1(void*, DWORD) { return DISP_CHANGE_SUCCESSFUL; }
+LONG WINAPI my_Display2(void*, void*, HWND, DWORD, void*) { return DISP_CHANGE_SUCCESSFUL; }
+int WINAPI my_MessageBoxA(HWND, const char* text, const char* caption, UINT) {
+    logf("MessageBox: %s: %s", caption ? caption : "", text ? text : "");
+    return IDOK;
+}
+int WINAPI my_MessageBoxW(HWND, const wchar_t* text, const wchar_t*, UINT) {
+    logf("MessageBoxW: %ls", text ? text : L"");
+    return IDOK;
+}
+BOOL WINAPI my_MessageBeep(UINT) { return TRUE; }
+BOOL WINAPI my_PlaySound(const void*, HMODULE, DWORD) { return TRUE; }
+MMRESULT WINAPI my_waveOutOpen(void*, UINT, void*, DWORD_PTR, DWORD_PTR, DWORD) { return MMSYSERR_NODRIVER; }
+HRESULT WINAPI my_DirectSoundCreate(void*, void*, void*) { return HRESULT(0x88780078); }  // DSERR_NODRIVER
+
+// ---- pictures from the back buffer the game copies to its primary surface ----
+
+typedef HRESULT(WINAPI* CreateExFn)(GUID*, void**, REFIID, IUnknown*);
+typedef HRESULT(STDMETHODCALLTYPE* CreateSurfaceFn)(void*, DDSURFACEDESC2*, IDirectDrawSurface7**, IUnknown*);
+typedef HRESULT(STDMETHODCALLTYPE* BltFn)(IDirectDrawSurface7*, RECT*, IDirectDrawSurface7*, RECT*, DWORD, void*);
+typedef HRESULT(STDMETHODCALLTYPE* FlipFn)(IDirectDrawSurface7*, IDirectDrawSurface7*, DWORD);
+CreateExFn g_createEx;
+CreateSurfaceFn g_createSurface;
+BltFn g_blt;
+FlipFn g_flip;
+IDirectDrawSurface7* g_primary;
+
+void* swap_slot(void* object, int slot, void* fn) {
+    void** table = *reinterpret_cast<void***>(object);
+    void* before = table[slot];
+    DWORD old = 0;
+    if (before != fn && VirtualProtect(&table[slot], sizeof(void*), PAGE_READWRITE, &old)) {
+        table[slot] = fn;
+        VirtualProtect(&table[slot], sizeof(void*), old, &old);
+    }
+    return before;
+}
+
+void save_picture(IDirectDrawSurface7* s) {
+    DDSURFACEDESC2 d = {sizeof(d)};
+    HDC dc = nullptr;
+    if (!s || FAILED(s->GetSurfaceDesc(&d)) || FAILED(s->GetDC(&dc))) return;
+    const int w = int(d.dwWidth), h = int(d.dwHeight);
+    BITMAPINFO bi = {{sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB}};
+    void* bits = nullptr;
+    HDC mem = CreateCompatibleDC(nullptr);
+    HBITMAP bmp = CreateDIBSection(nullptr, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HGDIOBJ old = SelectObject(mem, bmp);
+    BitBlt(mem, 0, 0, w, h, dc, 0, 0, SRCCOPY);
+    GdiFlush();
+    s->ReleaseDC(dc);
+    FILE* f = fopen(g_shot, "wb");
+    if (f) {
+        BITMAPFILEHEADER fh = {0x4D42, DWORD(54 + w * h * 4), 0, 0, 54};
+        fwrite(&fh, sizeof(fh), 1, f);
+        fwrite(&bi.bmiHeader, sizeof(BITMAPINFOHEADER), 1, f);
+        fwrite(bits, 4, size_t(w) * h, f);
+        fclose(f);
+        logf("shot %s %dx%d", g_shot, w, h);
+    }
+    SelectObject(mem, old);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+}
+
+HRESULT STDMETHODCALLTYPE my_Blt(IDirectDrawSurface7* self, RECT* to, IDirectDrawSurface7* src, RECT* from, DWORD fl,
+                                 void* fx) {
+    if (self == g_primary && src && InterlockedExchange(&g_shot_pending, 0)) save_picture(src);
+    return g_blt(self, to, src, from, fl, fx);
+}
+HRESULT STDMETHODCALLTYPE my_Flip(IDirectDrawSurface7* self, IDirectDrawSurface7* to, DWORD fl) {
+    IDirectDrawSurface7* back = nullptr;
+    DDSCAPS2 caps = {DDSCAPS_BACKBUFFER};
+    if (InterlockedExchange(&g_shot_pending, 0) && SUCCEEDED(self->GetAttachedSurface(&caps, &back))) {
+        save_picture(back);
+        back->Release();
+    }
+    return g_flip(self, to, fl);
+}
+HRESULT STDMETHODCALLTYPE my_CreateSurface(void* self, DDSURFACEDESC2* d, IDirectDrawSurface7** out, IUnknown* outer) {
+    HRESULT hr = g_createSurface(self, d, out, outer);
+    if (hr == DDERR_NODIRECTDRAWHW && d && (d->ddsCaps.dwCaps & DDSCAPS_VIDEOMEMORY)) {
+        // A desktop nobody sees has no video memory for the primary: the same surface in system memory.
+        DDSURFACEDESC2 system = *d;
+        system.ddsCaps.dwCaps = (system.ddsCaps.dwCaps & ~DDSCAPS_VIDEOMEMORY) | DDSCAPS_SYSTEMMEMORY;
+        hr = g_createSurface(self, &system, out, outer);
+        logf("CreateSurface in system memory -> %08lx", hr);
+    }
+    if (d && (FAILED(hr) || (d->ddsCaps.dwCaps & DDSCAPS_PRIMARYSURFACE)))
+        logf("CreateSurface caps=%08lx flags=%08lx %lux%lu -> %08lx", d->ddsCaps.dwCaps, d->dwFlags, d->dwWidth, d->dwHeight, hr);
+    if (SUCCEEDED(hr) && d && (d->ddsCaps.dwCaps & DDSCAPS_PRIMARYSURFACE)) {
+        g_primary = *out;
+        void* b = swap_slot(*out, 5, reinterpret_cast<void*>(my_Blt));
+        if (b != reinterpret_cast<void*>(my_Blt)) g_blt = reinterpret_cast<BltFn>(b);
+        void* p = swap_slot(*out, 11, reinterpret_cast<void*>(my_Flip));
+        if (p != reinterpret_cast<void*>(my_Flip)) g_flip = reinterpret_cast<FlipFn>(p);
+
+    }
+    return hr;
+}
+HRESULT WINAPI my_CreateEx(GUID* guid, void** out, REFIID iid, IUnknown* outer) {
+    const HRESULT hr = g_createEx(guid, out, iid, outer);
+    logf("DirectDrawCreateEx %08lx", hr);
+    if (SUCCEEDED(hr)) {
+        void* c = swap_slot(*out, 6, reinterpret_cast<void*>(my_CreateSurface));
+        if (c != reinterpret_cast<void*>(my_CreateSurface)) g_createSurface = reinterpret_cast<CreateSurfaceFn>(c);
+    }
+    return hr;
+}
+
+// The exe's import table entry of module!name, replaced by fn; returns the old value.
+void* patch_import(const char* module, const char* name, void* fn) {
+    BYTE* base = reinterpret_cast<BYTE*>(GetModuleHandleA(nullptr));
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    auto* imp = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(
+        base + nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT].VirtualAddress);
+    for (; imp->Name; ++imp) {
+        if (_stricmp(reinterpret_cast<char*>(base + imp->Name), module)) continue;
+        auto* names = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->OriginalFirstThunk);
+        auto* slots = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->FirstThunk);
+        for (; names->u1.AddressOfData; ++names, ++slots) {
+            if (names->u1.Ordinal & IMAGE_ORDINAL_FLAG) continue;
+            if (strcmp(reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData)->Name, name)) continue;
+            void* old = reinterpret_cast<void*>(slots->u1.Function);
+            DWORD prot = 0;
+            VirtualProtect(&slots->u1.Function, sizeof(void*), PAGE_READWRITE, &prot);
+            slots->u1.Function = reinterpret_cast<DWORD_PTR>(fn);
+            VirtualProtect(&slots->u1.Function, sizeof(void*), prot, &prot);
+            return old;
+        }
+    }
+    logf("import missing %s!%s", module, name);
+    return nullptr;
+}
+
+// ---- the game's own data and functions (game thread only) ----
+
+const uintptr_t kScriptManager = 0xAACF80, kObjectManager = 0xAD5C40;
+typedef bool(__cdecl* RunByNameFn)(const char*, void*, int);
+typedef void*(__fastcall* ObjectByIdFn)(void*, int, unsigned);  // thiscall
+typedef int(__fastcall* TeleportFn)(void*, int, int, int, int, int);  // thiscall, cells
+
+template <class T>
+T rd(const void* base, size_t offset) {
+    return *reinterpret_cast<const T*>(static_cast<const char*>(base) + offset);
+}
+unsigned object_count() {
+    void* om = *reinterpret_cast<void**>(kObjectManager);
+    return om ? unsigned((rd<uintptr_t>(om, 8) - rd<uintptr_t>(om, 4)) / 4) : 0;
+}
+char* object(unsigned id) {
+    void* om = *reinterpret_cast<void**>(kObjectManager);
+    if (!om || !id || id >= object_count()) return nullptr;
+    return static_cast<char*>(reinterpret_cast<ObjectByIdFn>(0x5FE000)(om, 0, id));
+}
+const char* dialog_name(int index) {
+    const char* begin = *reinterpret_cast<char**>(kScriptManager + 0x755C);
+    const char* end = *reinterpret_cast<char**>(kScriptManager + 0x7560);
+    if (index < 0 || index >= (end - begin) / 80) return "";
+    return begin + 80 * index + 4;
+}
+// Objects with a health and a dialogue field: the record is readable that far.
+bool is_creature(const char* o) {
+    char probe[4];
+    SIZE_T got = 0;
+    return ReadProcessMemory(GetCurrentProcess(), o + 0x4DC, probe, sizeof(probe), &got) != 0;
+}
+
+void show(unsigned id) {
+    char* o = object(id);
+    if (!o) {
+        logf("  obj %u: none", id);
+        return;
+    }
+    const int x = rd<int>(o, 0x1C), y = rd<int>(o, 0x20);
+    char tail[160] = "";
+    if (is_creature(o)) {
+        const int dlg = rd<int>(o, 0x245);
+        sprintf(tail, " dialog=%d \"%.64s\" hp=%d/%d", dlg, dialog_name(dlg), rd<int>(o, 0x4D8), rd<int>(o, 0x4D4));
+    }
+    logf("  obj %u type=%u cell=%d,%d floor=%d flags=%08x%s", id, rd<unsigned>(o, 0x10), int(x / 53.6656), int(y / 53.6656),
+         int(rd<unsigned char>(o, 0x24)), rd<unsigned>(o, 0x14), tail);
+}
+
+void game_command(const char* line) {
+    char verb[32] = "", arg[256] = "";
+    sscanf(line, "%31s %255[^\r\n]", verb, arg);
+    if (!strcmp(verb, "run")) {
+        logf("run %s -> %d", arg, int(reinterpret_cast<RunByNameFn>(0x46BF40)(arg, nullptr, 0)));
+    } else if (!strcmp(verb, "tp")) {
+        int cx = 0, cy = 0;
+        sscanf(arg, "%d %d", &cx, &cy);
+        char* hero = object(1);
+        if (hero) reinterpret_cast<TeleportFn>(0x54D9D0)(hero, 0, cx, cy, 0, 1);
+        logf("tp %d %d", cx, cy);
+        show(1);
+    } else if (!strcmp(verb, "hero")) {
+        show(1);
+    } else if (!strcmp(verb, "obj")) {
+        show(unsigned(atoi(arg)));
+    } else if (!strcmp(verb, "near")) {
+        // Creatures within <n> cells of the hero, with the offset in world units (for finding them on screen).
+        char* hero = object(1);
+        const int cells = atoi(arg);
+        for (unsigned id = 2; hero && id < object_count(); ++id) {
+            char* o = object(id);
+            if (!o || !is_creature(o)) continue;
+            const int dx = rd<int>(o, 0x1C) - rd<int>(hero, 0x1C), dy = rd<int>(o, 0x20) - rd<int>(hero, 0x20);
+            if (abs(dx) > cells * 54 || abs(dy) > cells * 54 || rd<int>(o, 0x4D4) <= 0) continue;
+            logf("  offset %d,%d", dx, dy);
+            show(id);
+        }
+    } else if (!strcmp(verb, "find")) {
+        const unsigned type = unsigned(atoi(arg));
+        logf("find type %u among %u objects", type, object_count());
+        for (unsigned id = 1; id < object_count(); ++id) {
+            char* o = object(id);
+            if (o && rd<unsigned>(o, 0x10) == type) show(id);
+        }
+    } else if (!strcmp(verb, "funcs")) {
+        // Death, sight, take and use functions bound to objects: {object id, name[64]}.
+        const char* p = *reinterpret_cast<char**>(kScriptManager + 0x358);
+        const char* end = *reinterpret_cast<char**>(kScriptManager + 0x35C);
+        logf("funcs %d entries, filter \"%s\"", int((end - p) / 68), arg);
+        for (; p < end; p += 68)
+            if (!*arg || strstr(p + 4, arg)) {
+                logf("  entry \"%.64s\"", p + 4);
+                show(rd<unsigned>(p, 0));
+            }
+    } else if (!strcmp(verb, "hp")) {
+        unsigned id = 0;
+        int cur = 0, max = 0;
+        const int n = sscanf(arg, "%u %d %d", &id, &cur, &max);
+        char* o = object(id);
+        if (o && n >= 2) {
+            if (n == 3) *reinterpret_cast<int*>(o + 0x4D4) = max;
+            *reinterpret_cast<int*>(o + 0x4D8) = cur;
+        }
+        show(id);
+    } else {
+        logf("unknown command %s", line);
+    }
+}
+
+LRESULT CALLBACK on_message(int code, WPARAM w, LPARAM l) {
+    if (code >= 0 && w == PM_REMOVE && InterlockedExchange(&g_request, 0)) {
+        game_command(g_line);
+        SetEvent(g_handled);
+    }
+    return CallNextHookEx(nullptr, code, w, l);
+}
+
+// Where an access violation happened: the module, the address and the stack's return addresses into the exe.
+LONG CALLBACK on_crash(EXCEPTION_POINTERS* e) {
+    static int logged = 0;
+    if (e->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || logged > 3) return EXCEPTION_CONTINUE_SEARCH;
+    ++logged;
+    const CONTEXT& c = *e->ContextRecord;
+    char mod[MAX_PATH] = "?", text[900] = "";
+    HMODULE m = nullptr;
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<const char*>(c.Eip), &m))
+        GetModuleFileNameA(m, mod, sizeof(mod));
+    uint32_t copy[512] = {};
+    SIZE_T got = 0;
+    ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(c.Esp), copy, sizeof(copy), &got);
+    int n = 0;
+    for (uint32_t v : copy)
+        if (v >= 0x401000 && v < 0x87F000 && n < 800) n += sprintf(text + n, " %x", v);
+    logf("access violation at %lx (%s+%lx) address %p, stack:%s", c.Eip, mod, c.Eip - DWORD(m),
+         reinterpret_cast<void*>(e->ExceptionRecord->ExceptionInformation[1]), text);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+// ---- command thread ----
+
+BOOL CALLBACK largest(HWND h, LPARAM out) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    RECT r = {}, best = {};
+    if (pid != GetCurrentProcessId() || !IsWindowVisible(h)) return TRUE;
+    GetClientRect(h, &r);
+    HWND* found = reinterpret_cast<HWND*>(out);
+    if (*found) GetClientRect(*found, &best);
+    if (r.right * r.bottom > best.right * best.bottom) *found = h;
+    return TRUE;
+}
+
+void press(int button_vk, UINT down, UINT up);
+
+// The creature bound to a script function (its death function), 0 if there is none.
+unsigned bound_object(const char* name) {
+    const char* p = *reinterpret_cast<char**>(kScriptManager + 0x358);
+    const char* end = *reinterpret_cast<char**>(kScriptManager + 0x35C);
+    for (; p < end; p += 68)
+        if (!strcmp(p + 4, name)) return rd<unsigned>(p, 0);
+    return 0;
+}
+
+// Kills the creature bound to <name> the way a player does: health 1, then left clicks on it until the game has taken
+// the function off the list (its death). The screen position holds for the 1024x768 window: the hero's feet are at
+// 525,380, a world unit is 0.9 pixels along (x - y) and 0.45 along (x + y), the body is 35 pixels above the feet.
+void attack(const char* name) {
+    const unsigned id = bound_object(name);
+    char* o = object(id);
+    char* hero = object(1);
+    if (!o || !hero) {
+        logf("attack %s: no such creature", name);
+        return;
+    }
+    logf("attack %s: object %u", name, id);
+    for (int i = 0; i < 10 && bound_object(name); ++i) {
+        *reinterpret_cast<int*>(o + 0x4D8) = 1;
+        const int dx = rd<int>(o, 0x1C) - rd<int>(hero, 0x1C), dy = rd<int>(o, 0x20) - rd<int>(hero, 0x20);
+        g_cursor.x = 525 + (dx - dy) * 9 / 10;
+        g_cursor.y = 380 + (dx + dy) * 9 / 20 - 35;
+        press(VK_LBUTTON, WM_LBUTTONDOWN, WM_LBUTTONUP);
+        Sleep(1500);
+        logf("  click %ld %ld: health %d, function %s", g_cursor.x, g_cursor.y, rd<int>(o, 0x4D8),
+             bound_object(name) ? "still bound" : "ran");
+    }
+}
+
+BOOL CALLBACK describe(HWND h, LPARAM child) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    if (pid != GetCurrentProcessId()) return TRUE;
+    char cls[80] = "", text[400] = "";
+    GetClassNameA(h, cls, sizeof(cls));
+    SendMessageTimeoutA(h, WM_GETTEXT, sizeof(text), LPARAM(text), SMTO_ABORTIFHUNG, 200, nullptr);
+    RECT r = {};
+    GetClientRect(h, &r);
+    logf("  %swindow %p %s \"%s\" visible=%d %ldx%ld", child ? "child " : "", h, cls, text, IsWindowVisible(h), r.right,
+         r.bottom);
+    if (!child) EnumChildWindows(h, describe, 1);
+    return TRUE;
+}
+
+// Where every other thread stands: its instruction pointer and the values on its stack that point into the exe's code.
+void stacks() {
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    THREADENTRY32 t = {sizeof(t)};
+    for (BOOL ok = Thread32First(snap, &t); ok; ok = Thread32Next(snap, &t)) {
+        if (t.th32OwnerProcessID != GetCurrentProcessId() || t.th32ThreadID == GetCurrentThreadId()) continue;
+        HANDLE h = OpenThread(THREAD_ALL_ACCESS, FALSE, t.th32ThreadID);
+        CONTEXT c = {};
+        c.ContextFlags = CONTEXT_CONTROL;
+        SuspendThread(h);
+        uint32_t copy[1024] = {};
+        if (GetThreadContext(h, &c)) {
+            SIZE_T got = 0;
+            ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(c.Esp), copy, sizeof(copy), &got);
+        }
+        ResumeThread(h);
+        CloseHandle(h);
+        char text[900] = "";
+        int n = 0;
+        for (uint32_t v : copy)
+            if (v >= 0x401000 && v < 0x87F000 && n < 800) n += sprintf(text + n, " %x", v);
+        char mod[MAX_PATH] = "?";
+        HMODULE m = nullptr;
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<const char*>(c.Eip), &m))
+            GetModuleFileNameA(m, mod, sizeof(mod));
+        logf("  thread %lu eip=%lx %s:%s", t.th32ThreadID, c.Eip, strrchr(mod, '\\') ? strrchr(mod, '\\') + 1 : mod, text);
+    }
+    CloseHandle(snap);
+}
+
+void press(int button_vk, UINT down, UINT up) {
+    const LPARAM at = MAKELPARAM(g_cursor.x, g_cursor.y);
+    PostMessageA(g_wnd, WM_MOUSEMOVE, 0, at);
+    Sleep(200);
+    g_keys[button_vk] = true;
+    PostMessageA(g_wnd, down, button_vk == VK_LBUTTON ? MK_LBUTTON : MK_RBUTTON, at);
+    Sleep(200);
+    g_keys[button_vk] = false;
+    PostMessageA(g_wnd, up, 0, at);
+}
+
+void execute(const char* line) {
+    char verb[32] = "", a[128] = "", b[32] = "";
+    const int n = sscanf(line, "%31s %127s %31s", verb, a, b);
+    if (n < 1 || verb[0] == '#') return;
+    logf("> %s", line);
+    if (!strcmp(verb, "sleep")) {
+        Sleep(DWORD(atoi(a)));
+        return;
+    }
+    if (!strcmp(verb, "quit")) ExitProcess(0);
+    if (!strcmp(verb, "attack")) {
+        attack(a);
+        return;
+    }
+    if (!strcmp(verb, "stacks")) {
+        stacks();
+        return;
+    }
+    if (!strcmp(verb, "windows")) {
+        EnumWindows(describe, 0);
+        return;
+    }
+    g_wnd = nullptr;
+    EnumWindows(largest, reinterpret_cast<LPARAM>(&g_wnd));  // the game thread's desktop, SetThreadDesktop below
+    if (!g_wnd) {
+        logf("no window");
+        return;
+    }
+    if (n >= 3 && (!strcmp(verb, "move") || !strcmp(verb, "click") || !strcmp(verb, "rclick"))) {
+        g_cursor.x = atoi(a);
+        g_cursor.y = atoi(b);
+    }
+    if (!strcmp(verb, "move")) {
+        PostMessageA(g_wnd, WM_MOUSEMOVE, 0, MAKELPARAM(g_cursor.x, g_cursor.y));
+    } else if (!strcmp(verb, "click")) {
+        press(VK_LBUTTON, WM_LBUTTONDOWN, WM_LBUTTONUP);
+    } else if (!strcmp(verb, "rclick")) {
+        press(VK_RBUTTON, WM_RBUTTONDOWN, WM_RBUTTONUP);
+    } else if (!strcmp(verb, "key")) {
+        const int vk = atoi(a) & 255;
+        const LPARAM scan = LPARAM(MapVirtualKeyA(vk, 0)) << 16;
+        g_keys[vk] = true;
+        PostMessageA(g_wnd, WM_KEYDOWN, vk, scan | 1);
+        if (vk == VK_BACK || vk == VK_RETURN || vk == VK_ESCAPE) PostMessageA(g_wnd, WM_CHAR, vk, scan | 1);
+        Sleep(200);
+        g_keys[vk] = false;
+        PostMessageA(g_wnd, WM_KEYUP, vk, scan | 0xC0000001);
+    } else if (!strcmp(verb, "shot")) {
+        wsprintfA(g_shot, "%s\\%s.bmp", g_out, a);
+        InterlockedExchange(&g_shot_pending, 1);
+        for (int i = 0; i < 300 && g_shot_pending; ++i) Sleep(10);
+        if (InterlockedExchange(&g_shot_pending, 0)) logf("no frame for shot");
+    } else {
+        lstrcpynA(g_line, line, sizeof(g_line));
+        const DWORD thread = GetWindowThreadProcessId(g_wnd, nullptr);
+        if (thread != g_game_thread) {
+            g_game_thread = thread;
+            SetWindowsHookExA(WH_GETMESSAGE, on_message, nullptr, thread);
+        }
+        ResetEvent(g_handled);
+        InterlockedExchange(&g_request, 1);
+        PostMessageA(g_wnd, WM_NULL, 0, 0);
+        if (WaitForSingleObject(g_handled, 20000) != WAIT_OBJECT_0) logf("command not handled");
+    }
+}
+
+DWORD WINAPI commands(LPVOID desktop) {
+    SetThreadDesktop(static_cast<HDESK>(desktop));
+    long done = 0;
+    for (;;) {
+        Sleep(200);
+        FILE* f = fopen(g_cmd, "rb");
+        if (!f) continue;
+        fseek(f, done, SEEK_SET);
+        char line[512];
+        // Only complete lines: the file grows while the game runs.
+        while (fgets(line, sizeof(line), f) && strchr(line, '\n')) {
+            done = ftell(f);
+            line[strcspn(line, "\r\n")] = 0;
+            execute(line);
+        }
+        fclose(f);
+    }
+}
+
+}  // namespace
+
+BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
+    if (reason != DLL_PROCESS_ATTACH) return TRUE;
+    GetEnvironmentVariableA("ORIG_LOG", g_log, MAX_PATH);
+    GetEnvironmentVariableA("ORIG_CMD", g_cmd, MAX_PATH);
+    GetEnvironmentVariableA("ORIG_OUT", g_out, MAX_PATH);
+    block("user32.dll", "GetCursorPos", reinterpret_cast<void*>(my_GetCursorPos));
+    block("user32.dll", "SetCursorPos", reinterpret_cast<void*>(my_SetCursorPos));
+    block("user32.dll", "ClipCursor", reinterpret_cast<void*>(my_ClipCursor));
+    block("user32.dll", "GetAsyncKeyState", reinterpret_cast<void*>(my_GetAsyncKeyState));
+    block("user32.dll", "GetKeyState", reinterpret_cast<void*>(my_GetKeyState));
+    block("user32.dll", "GetForegroundWindow", reinterpret_cast<void*>(my_GetForeground));
+    block("user32.dll", "SetForegroundWindow", reinterpret_cast<void*>(my_SetForeground));
+    block("user32.dll", "ChangeDisplaySettingsA", reinterpret_cast<void*>(my_Display1));
+    block("user32.dll", "ChangeDisplaySettingsW", reinterpret_cast<void*>(my_Display1));
+    block("user32.dll", "ChangeDisplaySettingsExA", reinterpret_cast<void*>(my_Display2));
+    block("user32.dll", "ChangeDisplaySettingsExW", reinterpret_cast<void*>(my_Display2));
+    block("user32.dll", "MessageBoxA", reinterpret_cast<void*>(my_MessageBoxA));
+    block("user32.dll", "MessageBoxW", reinterpret_cast<void*>(my_MessageBoxW));
+    block("user32.dll", "MessageBeep", reinterpret_cast<void*>(my_MessageBeep));
+    block("winmm.dll", "PlaySoundA", reinterpret_cast<void*>(my_PlaySound));
+    block("winmm.dll", "PlaySoundW", reinterpret_cast<void*>(my_PlaySound));
+    block("winmm.dll", "waveOutOpen", reinterpret_cast<void*>(my_waveOutOpen));
+    block("dsound.dll", "DirectSoundCreate", reinterpret_cast<void*>(my_DirectSoundCreate));
+    block("dsound.dll", "DirectSoundCreate8", reinterpret_cast<void*>(my_DirectSoundCreate));
+    g_createEx = reinterpret_cast<CreateExFn>(patch_import("DDRAW.dll", "DirectDrawCreateEx", reinterpret_cast<void*>(my_CreateEx)));
+    g_handled = CreateEventA(nullptr, TRUE, FALSE, nullptr);
+    AddVectoredExceptionHandler(1, on_crash);
+    CreateThread(nullptr, 0, commands, GetThreadDesktop(GetCurrentThreadId()), 0, nullptr);
+    logf("hook loaded");
+    return TRUE;
+}

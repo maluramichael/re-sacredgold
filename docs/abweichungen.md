@@ -107,12 +107,12 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 
 ## 5. Underworld-Quests gegen das Skript
 
-Stand 22.12.2026, Karte SAC-3868. Lösungshilfen (sacredwiki, GRYOnline und andere) nennen Quests, die nicht abzuschließen sind oder leicht scheitern. Gelesen sind die Addon-Bäume (`bin/Addon/TYPE_NPC_*`, für alle acht Klassen und `NetScriptCamp` im Decompilat gleich) und die GOG-Exe 2.28. Das laufende Original wurde dafür nicht gestartet. Tests: `uw_quest_demon_lords`, `uw_quest_remembrance`, `uw_quest_start_and_gate`.
+Stand 22.12.2026, Karte SAC-3868. Lösungshilfen (sacredwiki, GRYOnline und andere) nennen Quests, die nicht abzuschließen sind oder leicht scheitern. Gelesen sind die Addon-Bäume (`bin/Addon/TYPE_NPC_*`, für alle acht Klassen und `NetScriptCamp` im Decompilat gleich) und die GOG-Exe 2.28. Das laufende Original ist nur für Remembrance gestartet (Karte SAC-5730, unten). Tests: `uw_quest_demon_lords`, `uw_quest_remembrance`, `uw_quest_start_and_gate`.
 
 | Behauptung | Befund im Skript | Engine |
 |---|---|---|
 | Never Trust a Demon (7608) ist nicht abschließbar | Abschließbar. Kette 7605, 7606, 7607, 7608, jede richtet in `QIS_OnExit` die nächste ein; 7605 bekommen beim Start nur Dämonin, Dunkelelf und Vampirin. 7608 endet in `od_760801`, wenn die Gruppe 760801 (drei Lords, `res:19533` bis `res:19535`) tot ist | war falsch, seit 22.12.2026 richtig: die Lords wechselten den Ort nicht (`Attack` mit `ECS_TELEPORT`), und 7608 endete schon mit dem ersten Tod (`SetNPCState` ohne Gruppe `11`) |
-| Remembrance (7622) ist nicht abschließbar | Kein Fehler im Skript. `enable_uw_nq_pirate_region` richtet sie für jede Klasse ein (aus `od_3201`, Quest 32). Das Ziel `res:179` (Typ 179, 3223,4731) ruft beim Tod `od_7622`, das gibt Hanniveko (`res:19544`) den letzten Dialog, dessen Knopf `ExitQuest` | abschließbar. Spieler berichten vom Original, dass der Tod nichts auslöst oder das Ziel fehlt; die Ursache steht nicht im Skript und ist offen (Abschnitt "Offen" unten) |
+| Remembrance (7622) ist nicht abschließbar | Kein Fehler im Skript. `enable_uw_nq_pirate_region` richtet sie für jede Klasse ein (aus `od_3201`, Quest 32). Das Ziel `res:179` (Typ 179, 3223,4731) ruft beim Tod `od_7622`, das gibt Hanniveko (`res:19544`) den letzten Dialog, dessen Knopf `ExitQuest` | abschließbar. Spieler berichten vom Original, dass der Tod nichts auslöst oder das Ziel fehlt. Im laufenden Original löst der Tod immer aus (unten "Remembrance im laufenden Original") |
 | Pirate Treasure (9513) ist nicht abschließbar | Abschließbar, aber nur für die Dämonin eingerichtet. Die Truhe `res:19536` (5141,6047) ruft `ot_Schatzkiste9513` mit `ExitQuest` | Seit SAC-5728 abschließbar: in der Gestalt 1094 fliegt die Dämonin von der Pirateninsel zur Schatzinsel, der Eingang (2919,4752) führt durch zwei Höhlen zur Truhe (Test `daemon_flight_pirate_treasure`, [kampfkuenste.md](combat/kampfkuenste.md) "Flight of the Daemon"). Vorher fehlte der Flug, und die Truhe rief `ot_Schatzkiste9513` nicht auf, weil die Engine nur Funktionen mit `Fill` oder `Chest` im Namen ausführte |
 | Das große Tor (Quest 52, "Quest 23" der Hilfen) verlangt vier Glyphen, genannt sind sieben Fundstellen | Quest 52 prüft keinen Gegenstand. Vier Schlösser (Typ 1397) erscheinen nacheinander, `schloss1_oeffnen` bis `schloss4_oeffnen`, das vierte ruft `ExitQuest` und richtet 53 ein. Glyphen gibt es acht (Typen 4939 bis 4946, `res:17819` bis `res:17826`), je eine aus den Quests 14, 15, 25, 26, 36, 37, 42 und 43. Den Hilfen fehlt die aus Quest 26. Jede dieser Quests endet mit dem Aufheben ihrer Glyphe, deshalb hat sie am Tor jeder | wie im Skript |
 | Die Vernon-Quest (34) scheitert, wenn Cook oder Pigeon sterben | Nicht im Skript. 34 nennt beide nicht, in 31 bis 35 steht kein `LoseQuest`, und keiner der beiden hat in 31 bis 34 eine Todesfunktion. Cook (`res:17818`, 33) und Pigeon (`res:17816`, 31) entstehen mit `6B:1` und nehmen keinen Schaden (unten). Cook läuft in 33 als Begleiter mit und ist dann verwundbar, steht aber laut OpenSacred nach 20 s wieder auf | friedliche Figuren und Begleiter werden nicht angegriffen, die Quest kann daran nicht scheitern |
@@ -124,9 +124,19 @@ Belege an der Exe:
 - `SetNPCState` mit `11` trägt die Kreatur in die Gruppe ein und merkt die Nummer in `+0x249` (`0x4629D7` bis `0x4629FB`).
 - `6B` über 0 setzt Bit 8 von `+0x2B7` (`0x461F8E`, `0x461F9B`). Ein Schlag überspringt dann den Lebensverlust, außer der Herr der Kreatur ist ein Spieler (`0x56F859` bis `0x56F873`). Trifft ein Held eine solche Figur ohne Dialog, ohne Skripteintrag und ohne Spieler als Herrn, geht das Bit weg (`0x56B296` bis `0x56B306`).
 
-Offen (braucht das laufende Original):
+### Remembrance im laufenden Original
 
-- Remembrance: löst der Tod von `res:179` im Original `od_7622` immer aus, auch nach Laden und Sektorwechsel? Vermutet, nicht belegt: Spieler verwechseln das Ziel mit den übrigen Restless Pirates, oder die Todesfunktion geht verloren.
+Stand 23.12.2026, GOG 2.28, nativ unter Windows (`tools/oracle/native/`, unsichtbarer Desktop, Bilder aus dem Backbuffer des Spiels). Neues Unterwelt-Spiel, Dämonin der Stufe 29 (Heldenvorlage der GOG-Installation), Bronze. Die Quest ist nicht erspielt, sondern mit den Skriptfunktionen des Spiels eingerichtet (`0x46BF40` mit `enable_uw_nq_pirate_region`, dann `btn_accept_hanniveko_7622_a`). Der Held steht per `Creature_Teleport` (`0x54D9D0`) neben dem Ziel, hat viel Leben; das Leben des Ziels wird auf 1 gesetzt und es stirbt an einem gewöhnlichen Schlag (Linksklick). Gelesen aus dem Speicher: die Funktionsliste des Skriptmanagers (`0xAACF80` +`0x358`) und der Dialog von `res:19544` (Kreatur +`0x245`). Jeder Lauf zweimal, erst von Hand, dann nach den Szenarien `7622-*.txt`.
+
+| Lauf | Ablauf | `od_7622` | Dialog von Hanniveko danach |
+|---|---|---|---|
+| 1 direkt | neben das Ziel, töten | lief, Eintrag aus der Liste | `dlg_7622_hanniveko_c` |
+| 2 nach Speichern und Laden | Schnellspeichern (F9) neben dem Ziel, Spiel beendet, neu gestartet, über das Hauptmenü geladen, töten | Eintrag nach dem Laden an derselben Objektkennung; lief | `dlg_7622_hanniveko_c` |
+| 3 nach Verlassen und Rückkehr | neben das Ziel, 30 s an den Startpunkt (rund 3000 Zellen weg, am Ziel fällt das Flag `0x04000000` weg, vermutet: es ist inaktiv), zurück, töten | Eintrag bleibt auch in der Ferne; lief | `dlg_7622_hanniveko_c` |
+
+Das Original verliert die Todesfunktion also in keinem der drei Fälle. Nachbauen ist nichts.
+
+Beobachtet: Um das Ziel stehen weitere Restless Pirates, auch mit demselben Typ 179 (in einem Lauf 2 Zellen daneben, in den geladenen Sektoren ringsum sieben weitere) und mit den Typen 180 und 181, die ähnlich aussehen. Nur eine Kreatur trägt `od_7622`. Vermutet, nicht belegt: die Berichte "der Tod löst nichts aus" stammen von Spielern, die einen der anderen getötet haben. Nicht geprüft: andere Heldenklassen und Schwierigkeiten, Zufußgehen statt Teleport, Laden eines Stands, der fern vom Ziel gespeichert wurde.
 
 ## 6. Questlog-Eigenheiten des Originals
 
@@ -150,7 +160,7 @@ Stand 22.12.2026, Karte SAC-3872. Hilfen und Handbuch sagen Verschiedenes über 
 
 ## 8. Easter Eggs und Sonderausrüstung
 
-Stand 22.12.2026, Karte SAC-3870. Lösungshilfen (Matt P auf cheatbook.de) nennen vier versteckte Dinge und vermuten, dass manche in neueren Fassungen fehlen. Gelesen sind die Skriptbäume und Tabellen der GOG-Fassung 2.28: alle vier sind noch da. Das laufende Original wurde dafür nicht gestartet. Tests: `easter_egg_jason`, `easter_egg_jacquaire`, `easter_egg_lightsaber`, `easter_egg_island`, `phase_shift_stops_at_walls`. Zum Anspielen: `tools/try.txt`, Zeilen `jason`, `jacquaire`, `lightsaber`, `island`.
+Stand 22.12.2026, Karte SAC-3870. Lösungshilfen (Matt P auf cheatbook.de) nennen vier versteckte Dinge und vermuten, dass manche in neueren Fassungen fehlen. Gelesen sind die Skriptbäume und Tabellen der GOG-Fassung 2.28: alle vier sind noch da. Das laufende Original ist nur für Remembrance gestartet (Karte SAC-5730, unten). Tests: `easter_egg_jason`, `easter_egg_jacquaire`, `easter_egg_lightsaber`, `easter_egg_island`, `phase_shift_stops_at_walls`. Zum Anspielen: `tools/try.txt`, Zeilen `jason`, `jacquaire`, `lightsaber`, `island`.
 
 | Fund | Befund im Skript | Engine |
 |---|---|---|
