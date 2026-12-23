@@ -47,6 +47,8 @@ Write-Host "gebaut: $bin/sacred.exe, $bin/sacred_test.exe, $bin/re-sacredgold-se
 if (-not $NoTest) {
 	# Testläufe immer im Hintergrundmodus (core/background.h): minimiert, ohne Fokus, ohne Ton.
 	$env:SACRED_BACKGROUND = "1"
+	# autopilot_playthrough alone takes over an hour, the default limit of a case is 30 minutes.
+	if (-not $env:SACRED_TEST_TIMEOUT_S) { $env:SACRED_TEST_TIMEOUT_S = "12000" }
 	& (Join-Path $bin "sacred_test.exe") $Game
 	if ($LASTEXITCODE -ne 0) { throw "sacred_test fehlgeschlagen" }
 }

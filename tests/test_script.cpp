@@ -596,6 +596,11 @@ SACRED_TEST_DATA(script_dump) {
     if (const char* out = std::getenv("SACRED_SCRIPT_DUMP")) file.open(out, std::ios::binary);
     for (const std::string& rel : script_directories()) {
         ScriptTree t = ScriptTree::load_dir(dir_of(game_dir, rel));
+        // Start and quest streams are not function blocks: the world bosses and their portals are only there.
+        if (file.is_open())
+            file << "== " << rel << " start\n"
+                 << disassemble_stream(t.start()) << "== " << rel << " quest\n"
+                 << disassemble_stream(t.quest());
         for (int i = 1; file.is_open() && i < int(t.vectoren().functions.size()); ++i)
             file << "== " << rel << "\n" << disassemble_function(t, i);
         const CodeScan f = scan_code(t.funk()), s = scan_code(t.start()), q = scan_code(t.quest());

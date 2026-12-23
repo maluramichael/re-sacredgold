@@ -1,0 +1,33 @@
+# Quest 61, element of fire (posElementFeuer1, 1740,4192). The ice dragon Sisslith (res:17563, 849,1790) drops the portal
+# rune res:17565: with it the area eisan61 sets up the teleporter 812,1770 back to the world. The fire element lies in a
+# closed area behind the caves 6.4a to 6.4d; the fire dragon (res:17564, 795,4776) stands on the way and drops
+# res:17566 for the teleporter 1748,4233 out again.
+step S13
+limit 20000
+protect on
+march 849 1790 8
+hunt 849 1790 20
+loot 8
+shot 62-eisdrache
+march 820 1775 1
+gate 812 1770 2331 3552
+march 2065 4079 3
+gate 2065 4079 1454 4978
+march 1353 5127 3
+gate 1353 5127 2003 4258
+march 1879 4184 3
+gate 1879 4184 993 4856
+march 800 4778 8
+hunt 795 4776 20
+loot 8
+shot 63-feuerdrache
+march 784 4801 3
+gate 784 4801 1708 4117
+march 1740 4192 6
+area 1740 4192
+wait 8
+shot 64-feuer
+expect area 1740 4192 gone
+expect quest 61 open
+march 1750 4238 1
+gate 1748 4233 2850 2649

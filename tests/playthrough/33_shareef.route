@@ -1,0 +1,8 @@
+# All four elements taken (ElementAbfrage): Shareefa waits in the mages' enclave and offers DlgShareef67.
+step S13
+limit 20000
+protect on
+march res:18237 4
+expect dialog res:18237 DlgShareef67
+talk res:18237
+shot 68-shareefa

@@ -127,6 +127,7 @@ private:
     Step step_answer(AutopilotView& v, int button);
     Step step_close(AutopilotView& v);
     Step step_talk(AutopilotView& v, const RouteStep& s);
+    Step touch_object(AutopilotView& v, const game::WorldObject& o);
     Step step_open(AutopilotView& v, const RouteStep& s);
     // Klick auf die Klickfläche eines Skripts (MouseEvent) an der Zelle, auch wenn sie nicht begehbar ist.
     Step step_area(AutopilotView& v, const RouteStep& s);

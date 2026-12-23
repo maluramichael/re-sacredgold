@@ -92,6 +92,22 @@ Der Auftrag, den Romata vergibt, heißt je Klasse anders (Questbuch im Autopilot
 
 Elemente (Spieltexte zu Quest 61): Luft im Eispalast von Frostgard, Feuer bei Alkazaba noc Draco, Wasser in Verag-Nar, Erde bei den Dunkelelfen in Zhurag-Nar. Nach der Bibliothek zeigt der Kompass zuerst auf `posElementLuft1` (`OMO-1tprausHQ_5.7.4`), Luft kommt also zuerst. Ein Element "Eis" gibt es nicht: Sisslith ist der Eisdrache und "Guardian of Frostgard", also der Wächter am Ort der Luft. Ob er vor oder nach dem Aufheben des Elements fällt, ist nicht geprüft.
 
+### The other three elements (SAC-6023, driven by the autopilot, routes `29_feuer` to `33_shareef`)
+
+The elements lie in closed areas of the map. A flood fill over the walkable cells and the script teleports (`OMO-1tpreinHQ_6.*`, positions from `DefPos`) gives the ways; the fire and ice dragons and the dark elf come from `StartCode.bin`.
+
+| Way | Cells | Source |
+|---|---|---|
+| out of the ice area: the ice dragon `res:17563` (849,1790) drops the rune `res:17565` (`eisrune61`), with it the area `eisan61` sets up the teleporter | 812,1770 to 2331,3552 | driven, script (`OMO-1eisan61`) |
+| fire: caves 6.4a, 6.4b, 6.4c, 6.4d | 2065,4079; 1353,5127; 1879,4184; 784,4801 to 1708,4117; element 1740,4192 | driven, script |
+| out of the fire: the fire dragon `res:17564` (795,4776) drops the rune `res:17566` (`feuerrune61`) | 1748,4233 to 2850,2649 | driven, script (`OMO-1feueran61`) |
+| water needs quest 65: the peat cutter `res:18306` (3575,1386) asks to drain the sunken fortress (`Init65`) and drops the rune `res:17569` for the swamp teleporter | 3526,1353 to 3303,1155 | driven, script (`Dialog:DlgTorfstecher`, `sumpfrune61`) |
+| the pump switch `res:SCHALTER_STAUDAMM`: mine 6.3a, 6.3b; out over 6.3b2, whose door the switch opens | 3289,1121; 5071,937; switch 5673,1063; 5696,1057 to 3381,1229 | driven, script (`SwitchPump65`) |
+| water: caves 6.3c and 6.3d | 3564,1321; 86,3888 to 189,3270; element 200,3299 | driven, script |
+| earth: cave 6.2; the door `HQ_6.2_Tür1` (4454,605) is locked, the dark elf `res:17573` (4385,652) drops the key `res:17574` | 3174,1145 to 4592,984; element 4513,489 | driven, script (`OMO61Delfenheim61`, `delf_schluessel61`, `delf_tueren61`) |
+
+Guides: Matt P's FAQ (cheatbook.de, above) names the fire dragon before the fire element, the mine with a switch that empties a pond before the water element and the dark elves before the earth element; it gives no places.
+
 ## Fallen der Nebenquests, an den Skripten geprüft
 
 ### Arena in Gloomoor (Quest 2002 und 5001)

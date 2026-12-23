@@ -1,0 +1,18 @@
+# Quest 61, element of water (posElementWasser1, 200,3299): through the caves 6.3c and 6.3d and back the same way.
+step S13
+limit 20000
+protect on
+march 3564 1321 3
+gate 3564 1321 77 3872
+march 86 3888 3
+gate 86 3888 189 3270
+march 200 3299 6
+area 200 3299
+wait 8
+shot 66-wasser
+expect area 200 3299 gone
+expect quest 61 open
+march 188 3270 3
+gate 187 3270 89 3888
+march 78 3870 3
+gate 77 3869 3565 1323

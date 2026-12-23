@@ -1,0 +1,22 @@
+# Water needs side quest 65: the water element lies in the sunken fortress, which only the pump switch drains. The
+# peat cutter (res:18306) gives the quest (Init65) and drops the portal rune res:17569, with it the swamp teleporter
+# 3526,1353 to 3303,1155 opens. The switch is in the pump mine 6.3a, 6.3b; the way out 6.3b2 opens with it.
+step S13
+limit 20000
+protect on
+march res:18306 4
+talk res:18306
+answer 0
+loot 8
+march 3525 1359 1
+gate 3526 1353 3303 1155
+march 3289 1121 3
+gate 3289 1121 5245 1055
+march 5071 937 3
+gate 5071 937 5703 735
+march res:SCHALTER_STAUDAMM 4
+touch res:SCHALTER_STAUDAMM
+wait 3
+shot 65-staudamm
+march 5696 1057 3
+gate 5696 1057 3381 1229

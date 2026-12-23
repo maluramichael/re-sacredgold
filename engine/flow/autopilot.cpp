@@ -729,11 +729,31 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
     return Step::Busy;
 }
 
+Autopilot::Step Autopilot::touch_object(AutopilotView& v, const game::WorldObject& o) {
+    const game::Hero& h = v.session()->game().hero();
+    const int away = cells(h.cell_x(), h.cell_y(), o.cx, o.cy);
+    // Used when the walk after the click ended beside it. A blow at a foe in between drops the order: click again,
+    // at most eight times (a thing he uses from farther off).
+    if (st_.tries > 0 && h.gait == game::Gait::Stand && (away <= 2 || st_.tries >= 8)) return Step::Done;
+    if (away > 6) {
+        walk_click(v, o.cx, o.cy);
+        cooldown_ = 30;
+        return Step::Busy;
+    }
+    ++st_.tries;
+    use_click(v, o.id, false);
+    cooldown_ = 120;
+    return Step::Busy;
+}
+
 Autopilot::Step Autopilot::step_talk(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     const interact::Interaction* in = v.interaction();
     if (!session || !in || v.state() != State::Playing) return Step::Busy;
     const game::Creature* c = session->population().find_creature(s.args[0]);
+    if (!c && s.verb == "touch") {  // a named thing with a function (the pump switch of the dam, res:SCHALTER_STAUDAMM)
+        if (const game::WorldObject* o = session->population().find_object(s.args[0])) return touch_object(v, *o);
+    }
     if (!c) {
         // Was er angeklickt hat und danach weg ist, hat sich durch sein eigenes Gespräch entfernt (das Dämonenhorn
         // 18238: Cinematic2 beginnt Quest 56 und nimmt die Kreatur fort): der Klick zählt.
@@ -1143,6 +1163,9 @@ Autopilot::Step Autopilot::step_expect(AutopilotView& v, const RouteStep& s) {
     } else if (what == "area" &&
                s.args.size() == 4) {  // expect area <cx> <cy> gone: die Klickfläche ist ausgelöst (66)
         if (!area_there(*in, number(s, 1), number(s, 2))) return Step::Done;
+    } else if (what == "dialog" && s.args.size() == 3) {  // expect dialog <name> <function>: she offers it
+        const game::Creature* c = session->population().find_creature(s.args[1]);
+        if (c && c->dialog && c->dialog_name == s.args[2]) return Step::Done;
     } else if (what == "clear" && s.args.size() == 4) {
         if (clear_of_enemies(*session, number(s, 1), number(s, 2), number(s, 3))) return Step::Done;
     } else {

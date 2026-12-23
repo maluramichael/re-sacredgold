@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Stand 23.12.2026, Karten 3543, 3592, 3601, 3602, 3605, 3607, 3611, 3612, 3613 und 3706. Der Autopilot spielt den Slice vom Programmstart an in einem Lauf, nur mit dem, was ein Spieler hat (re-playbook Handbuch Abschnitte 30 und 31). Er liest den Spielzustand und die gezeichneten Rahmen, um Ziele zu finden, und gibt ausschließlich Maus und Tasten zurück: dieselben Eingaben, die auch ein Testskript liefert, ohne dessen Spielbefehle (`tp`, `spawn`, `attack`, `walk`, `save`, `load`). Weg und Quellen: `docs/loesungsweg.md`.
+Stand 23.12.2026, Karten 3543, 3592, 3601, 3602, 3605, 3607, 3611, 3612, 3613, 3706 und 6023. Der Autopilot spielt den Slice vom Programmstart an in einem Lauf, nur mit dem, was ein Spieler hat (re-playbook Handbuch Abschnitte 30 und 31). Er liest den Spielzustand und die gezeichneten Rahmen, um Ziele zu finden, und gibt ausschließlich Maus und Tasten zurück: dieselben Eingaben, die auch ein Testskript liefert, ohne dessen Spielbefehle (`tp`, `spawn`, `attack`, `walk`, `save`, `load`). Weg und Quellen: `docs/loesungsweg.md`.
 
 ## Aufruf
 
@@ -167,11 +167,18 @@ Oder `sacred.exe -showcase-record <datei.mp4>` (Launcher: Reiter Developer, Feld
 | `26_bibliothek` | S12 | die Eisriesen der Klosterfeste, durch den Keller (5.7, hinaus über 5.7.3) und den Teleporter 5.8 in die Bibliothek der Ahnen | läuft |
 | `27_buch` | S12 | the hologram (`res:18213`; its trigger `KellerEing50` covers only 3987..3988,6276..6278, so the route walks with radius 1) and the book, then Shareefa: Quest 61 begins | läuft |
 | `28_luft` | S12 | out through the cellar exit 5.7.4 to the click area of the element of air (`area 857 1755`) | läuft |
+| `29_feuer` | S13 | the ice dragon (`res:17563`), its rune and the teleporter back to the world, the caves 6.4a to 6.4d, the fire dragon (`res:17564`), the element of fire (`area 1740 4192`), out over the dragon's teleporter | läuft |
+| `30_staudamm` | S13 (65) | potions at Porto Vallum, the peat cutter (`res:18306`, `Init65`), his rune and the swamp teleporter, the pump switch of the dam in the mine 6.3 (`SwitchPump65`) | läuft |
+| `31_wasser` | S13 | the drained fortress through the caves 6.3c and 6.3d, the element of water (`area 200 3299`) | läuft |
+| `32_erde` | S13 | cave 6.2, the dark elf `res:17573` with the key to the locked door, the element of earth (`area 4513 489`) | läuft |
+| `33_shareef` | S13 | Shareefa offers `DlgShareef67` (`expect dialog`) | läuft |
 
 ## Lücken
 
-No `gap` line stops the run: it ends after `28_luft` with Quest 61 open (the element of air is taken). Still to build, in the order of `docs/plan.md` steps S13 to S17: the elements of fire, water and earth, Quests 67, 71 to 74 and 81 with the credits (`GAMEFINALWIN81`). Where those scripts point: `docs/loesungsweg.md`.
+No `gap` line stops the run: it ends after `33_shareef` with Quest 61 open, all four elements taken and Shareefa's next dialog offered. Still to build, in the order of `docs/plan.md` steps S14 to S17: Quests 67, 71 to 74 and 81 with the credits (`GAMEFINALWIN81`). Where those scripts point: `docs/loesungsweg.md`.
 
+- `touch <name>` also clicks a named world object with a function (the pump switch `res:SCHALTER_STAUDAMM`), and `expect dialog <creature> <function>` checks which dialog a figure offers.
+- `buy` without a place picks the nearest merchant however far he is, and the hero then walks blindly towards him: give it the place (`30_staudamm` marches to Porto Vallum first).
 - `talk` und `touch` zählen den Klick, wenn die Kreatur danach weg ist (Dämonenhorn `res:18238`: `Cinematic2` beginnt Quest 56 und entfernt sie), `22_khorad_nur` nutzt es.
 - Ganz ohne Hilfe laufen erst zwei von acht Startwerten (Median 2,5 bis zum Lager der Rebellen, Abschnitt "Hilfen"). Der Held ist dort mit Stufe 11 bis 16 unterwegs (rund 750 Tötungen) und kämpft sich durch dichte Goblinlager.
 

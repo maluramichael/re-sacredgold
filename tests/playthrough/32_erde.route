@@ -1,0 +1,24 @@
+# Quest 61, element of earth (posElementErde, 4513,489): through the cave 6.2. The door HQ_6.2_Tür1 (4454,605) is
+# locked: the dark elf res:17573 (4385,652) carries the key res:17574, picking it up runs delf_tueren61.
+# Behind it the Medusa guard: her death opens Medusa_Tür (4497,566). Taking the
+# element (NimmtElementErde) puts up the teleporter 4521,465, the way out is the same cave.
+step S13
+limit 20000
+protect on
+march 3174 1147 3
+gate 3174 1145 4592 984
+march 4385 652 8
+hunt 4385 652 20
+loot 20                     # the key falls where she dies, up to 13 cells off
+march 4499 572 6            # the Medusa guard (4498,571) holds the door Medusa_Tür shut (MedusaTürAuf61)
+hunt 4498 571 20
+march 4513 489 6
+area 4513 489
+wait 8
+shot 67-erde
+expect area 4513 489 gone
+expect quest 61 open
+march 4521 468 2
+gate 4521 465 4584 1010
+march 4595 985 3
+gate 4596 984 3176 1145
