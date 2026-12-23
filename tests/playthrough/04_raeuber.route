@@ -15,7 +15,7 @@ hunt 3193 2494 8
 loot 8
 hunt 3193 2469 8
 loot 8
-hunt 3201 2473 10      # die Magierin der Räuber
+hunt 3201 2473 25      # die Magierin der Räuber, sie zaubert und hält Abstand (SAC-6008)
 loot 10
 shot 11-raeuber
 expect kills 7
