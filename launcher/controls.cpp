@@ -1,353 +1,428 @@
-#include "controls.h"
+// The controls of the launcher: which setting of sacred.ini and which start switch of sacred.exe sits where.
+// Two ways, kept apart: a setting is stored in sacred.ini (the engine reads it itself), a developer switch is kept in
+// launcher.ini and appended to the command line; an empty one adds nothing. tests/test_launcher.cpp reads the switches
+// from app/*.cpp and the keys from ui/settings and fails when one has no control.
+#include <windows.h>
 
-#include <cstdio>
+#include <algorithm>
 #include <cstdlib>
+#include <set>
+#include <utility>
 
-#include "resource.h"
+#include "mods/mod_set.h"
+#include "re/launcher/system.h"
+#include "sacred.h"
+#include "ui/key_names.h"
 
 namespace sacred::launcher {
 namespace {
 
-#define INI(key, field, id)        \
-    IniControl {                   \
-        key, Field::field, id, #id \
+using re::launcher::Choice;
+using re::launcher::Control;
+using re::launcher::Form;
+using re::launcher::Kind;
+using re::launcher::Model;
+using re::launcher::PathKind;
+
+struct Builder {
+    Model& model;
+    const UiSettings defaults{};
+    std::string page, group;
+
+    Control& add(Kind kind, const std::string& id, const std::string& label) {
+        return model.add(page, kind, id, label).in_group(group);
     }
-#define SW(name, field, id)         \
-    SwitchControl {                 \
-        name, Field::field, id, #id \
+    // A key of sacred.ini, the id is the key. The default is what the engine writes without one.
+    Control& ini(Kind kind, const std::string& key, const std::string& label) {
+        return add(kind, key, label).stored("game", "", key).with_default(ini_value(defaults, key));
     }
+    // A start switch for the next start only; the id is the name without the dash.
+    Control& once(Kind kind, const std::string& name, const std::string& label) {
+        Control& c = add(kind, name.substr(1), label);
+        return kind == Kind::Check ? c.as_flag({name}) : c.as_switch(name);
+    }
+    // A start switch the launcher remembers in launcher.ini as switch.<name>.
+    Control& sw(Kind kind, const std::string& name, const std::string& label) {
+        return once(kind, name, label).stored("own", "", "switch." + name.substr(1));
+    }
+};
 
-IniControl number(IniControl c, int lo, int hi) {
-    c.lo = lo, c.hi = hi;
-    return c;
-}
-IniControl choices(IniControl c, std::vector<FieldChoice> list) {
-    c.choices = std::move(list);
-    return c;
-}
-SwitchControl range(SwitchControl c, double lo, double hi) {
-    c.lo = lo, c.hi = hi;
-    return c;
-}
-SwitchControl choices(SwitchControl c, std::vector<FieldChoice> list) {
-    c.choices = std::move(list);
-    return c;
-}
-SwitchControl not_original(SwitchControl c) {
-    c.changes_original = true;
-    return c;
+// The engine takes its command line in the code page of the system.
+std::string passable(const Model&, const std::string& value) {
+    std::string ansi;
+    if (value.find('"') != std::string::npos) return "Quotation marks are not allowed.";
+    return re::launcher::to_ansi(value, &ansi) ? "" : "This text has characters that cannot be passed to the game.";
 }
 
-// Tasten, die das interne Menü öffnen dürfen (ui/key_names.h menu_key_allowed), mit der Vorgabe F10 vorn.
-std::vector<FieldChoice> menu_key_choices() {
-    return {{"F10", L"F10"},
-            {"F1", L"F1"},
-            {"F2", L"F2"},
-            {"F3", L"F3"},
-            {"F4", L"F4"},
-            {"F5", L"F5"},
-            {"F6", L"F6"},
-            {"F7", L"F7"},
-            {"F11", L"F11"},
-            {"F12", L"F12"},
-            {"Insert", L"Insert"},
-            {"Delete", L"Delete"},
-            {"Home", L"Home"},
-            {"End", L"End"},
-            {"Pause", L"Pause"},
-            {"ScrollLock", L"Scroll Lock"},
-            {"Backquote", L"` (left of 1)"}};
+std::string not_in_original(const Model& m) {
+    return m.checked("original_mode") ? "Not in original mode." : "";
 }
 
-std::string trim(const std::string& s) {
-    size_t a = 0, b = s.size();
-    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r' || s[a] == '\n')) ++a;
-    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r' || s[b - 1] == '\n')) --b;
-    return s.substr(a, b - a);
+// The engine keeps a value it does not accept as it was: accepted is only what it writes back unchanged.
+std::function<std::string(const Model&, const std::string&)> accepted(const std::string& key, const std::string& why) {
+    return [key, why](const Model&, const std::string& value) {
+        const UiSettings next = parse_settings(key + " = " + value + "\n");
+        return ini_value(next, key) == value ? std::string() : why;
+    };
 }
 
-// Ganze Zahl mit höchstens 9 Ziffern, auch negativ.
-bool whole(const std::string& s, long* out) {
-    const size_t start = !s.empty() && s[0] == '-' ? 1 : 0;
-    if (s.size() == start || s.size() > start + 9) return false;
-    for (size_t i = start; i < s.size(); ++i)
-        if (s[i] < '0' || s[i] > '9') return false;
-    *out = std::strtol(s.c_str(), nullptr, 10);
-    return true;
+std::vector<Choice> screen_sizes() {
+    std::set<std::pair<int, int>> sizes;
+    DEVMODEW mode = {};
+    mode.dmSize = sizeof(mode);
+    for (DWORD i = 0; EnumDisplaySettingsW(nullptr, i, &mode); ++i)
+        if (mode.dmPelsWidth >= 640 && mode.dmPelsHeight >= 480)
+            sizes.insert({int(mode.dmPelsWidth), int(mode.dmPelsHeight)});
+    std::vector<Choice> out;
+    for (const auto& s : sizes) {
+        const std::string text = std::to_string(s.first) + "x" + std::to_string(s.second);
+        out.push_back({text, text});
+    }
+    return out;
 }
 
-std::string quoted(const std::string& value) {
-    if (value.find_first_of(" \t") == std::string::npos) return value;
-    // Backslashes vor dem schließenden Anführungszeichen verdoppeln, sonst maskieren sie es.
-    size_t tail = 0;
-    while (tail < value.size() && value[value.size() - 1 - tail] == '\\') ++tail;
-    return "\"" + value + std::string(tail, '\\') + "\"";
+// Every key the engine names among those allowed.
+std::vector<Choice> keys_allowed(bool (*allowed)(int)) {
+    std::vector<Choice> out;
+    for (int vk = 1; vk < 255; ++vk)
+        if (allowed(vk)) out.push_back({key_name(vk), key_name(vk)});
+    return out;
+}
+
+const std::vector<Choice> hero_classes = {{"1", "Seraphim"}, {"2", "Gladiator"}, {"3", "Battle Mage"},
+                                          {"4", "Dark Elf"}, {"5", "Wood Elf"},  {"6", "Vampiress"},
+                                          {"8", "Dwarf"},    {"9", "Daemon"}};
+constexpr const char* kNoEffect = "Saved like in the original, the engine does not act on it yet.";
+
+void declare_frame(Builder& b) {
+    b.page = "", b.group = "";
+    b.add(Kind::Path, "game_dir", "Sacred Gold folder").stored("own", "", "game_dir");
+    b.add(Kind::Check, "close_on_play", "Close the launcher when the game starts")
+        .stored("own", "", "close_on_play")
+        .with_default("1");
+}
+
+void declare_game(Builder& b) {
+    b.page = "game", b.group = "Start";
+    b.ini(Kind::Check, "original_mode", "Original mode (1024x768, as in the original)")
+        .with_help("No extras of the engine, no mods, films as in the original.");
+    b.ini(Kind::Check, "skip_intro", "Skip intro movies (logos and new-game intro)")
+        .with_help("No effect in original mode.");
+    b.ini(Kind::Check, "explore_map", "Record explored map");
+    b.ini(Kind::Check, "violence", "Show violence").with_help(kNoEffect);
+
+    b.group = "Extras of the engine";
+    b.ini(Kind::Check, "achievements", "Achievements").with_help("Never in original mode.");
+    b.ini(Kind::Check, "shared_chest", "Shared chest for all heroes (F10 menu)").with_help("Never in original mode.");
+    b.ini(Kind::Check, "damage_meter", "Damage meter").with_help("Never in original mode.");
+    b.ini(Kind::Check, "minimap", "Minimap").with_help("Never in original mode.");
+    b.ini(Kind::Check, "compare_tooltip", "Item tooltips compare with the worn item")
+        .with_help("Never in original mode.");
+
+    b.group = "Saving";
+    b.ini(Kind::Check, "autosave", "Quest save points (original Autosave)")
+        .with_help("The quest scripts save at their save points, as in the original.");
+    b.ini(Kind::Check, "modern_autosave", "Auto-save by the engine").with_help("Never in original mode.");
+    b.ini(Kind::Number, "autosave_minutes", "Auto-save every (minutes)").with_range(1, 60).whole = true;
+    b.ini(Kind::Number, "autosave_slots", "Auto-save slots").with_range(1, 10).whole = true;
+    b.ini(Kind::Check, "autosave_wait_combat", "Auto-save waits for combat to end");
+    b.ini(Kind::Check, "export_original_saves", "Also save in original format (save\\original)")
+        .with_help("For a game loaded from a save of the original.");
+
+    b.group = "Loot names on the ground";
+    b.ini(Kind::Choice, "loot_filter", "Names of unwanted loot")
+        .with_choices({{"off", "Shown"}, {"dim", "Dimmed"}, {"hide", "Hidden"}})
+        .with_help("Picking up is not affected. Never in original mode.");
+    b.ini(Kind::Choice, "loot_min_quality", "Wanted from quality")
+        .with_choices(
+            {{"normal", "Normal"}, {"magic", "Magic"}, {"rare", "Rare"}, {"unique", "Unique"}, {"set", "Set"}});
+    b.ini(Kind::Text, "loot_hide_types", "Unwanted item types")
+        .with_check([](const Model&, const std::string& v) {
+            uint32_t mask = 0;
+            return rules::parse_loot_classes(v, &mask) ? std::string() : "Use item types separated by commas, or none.";
+        })
+        .with_help(
+            "none, or for example potion,rune: weapon, shield, armour, helmet, boots, belt, shoulder, arms, "
+            "greaves, gloves, wings, ring, amulet, potion, book, rune, upgrade, other.");
+    b.ini(Kind::Number, "loot_min_value", "Unwanted below this gold value")
+        .with_range(0, kLootMaxValue)
+        .with_help("0: no rule.")
+        .whole = true;
+    b.ini(Kind::Choice, "loot_key", "Key that shows all names").with_choices(keys_allowed(loot_key_allowed));
+}
+
+void declare_picture(Builder& b) {
+    b.page = "picture", b.group = "Window";
+    Control& size = b.ini(Kind::Choice, "resolution", "Resolution").with_choices(screen_sizes());
+    size.editable = true;
+    size.with_help("Window or exclusive screen mode, 320x240 to 16384x16384.")
+        .with_check([](const Model&, const std::string& v) {
+            int w = 0, h = 0;
+            return re::launcher::parse_size(v, &w, &h) && w >= 320 && h >= 240 ? std::string()
+                                                                               : "Use width x height, 320x240 or more.";
+        });
+    b.ini(Kind::Choice, "window", "Window mode")
+        .with_choices(
+            {{"windowed", "Window"}, {"borderless", "Borderless full screen"}, {"exclusive", "Exclusive full screen"}});
+    b.ini(Kind::Choice, "renderer", "Renderer")
+        .with_choices({{"auto", "Automatic"}, {"d3d9", "Direct3D 9"}, {"gdi", "GDI (software)"}});
+    b.ini(Kind::Check, "vsync", "Vertical sync");
+
+    b.group = "Interface";
+    b.ini(Kind::Choice, "ui_scale", "Interface size")
+        .with_choices({{"auto", "Auto (fit)"},
+                       {"1", "1x"},
+                       {"1.5", "1.5x"},
+                       {"2", "2x"},
+                       {"2.5", "2.5x"},
+                       {"3", "3x"},
+                       {"4", "4x"}});
+    b.ini(Kind::Check, "ui_integer", "Whole-number size only (sharp pixels)");
+    b.ini(Kind::Slider, "map_alpha", "Map opacity").with_range(0, 254).whole = true;
+
+    b.group = "Detail";
+    b.ini(Kind::Choice, "detail_level", "Detail level")
+        .with_choices({{"0", "Low"}, {"1", "Medium"}, {"2", "High"}})
+        .with_help(kNoEffect);
+    b.ini(Kind::Check, "fsaa", "Smooth edges (FSAA)").with_help(kNoEffect);
+}
+
+void declare_sound(Builder& b) {
+    b.page = "sound", b.group = "Volume";
+    b.ini(Kind::Slider, "music_volume", "Music").with_range(0, 100).whole = true;
+    b.ini(Kind::Slider, "sfx_volume", "Effects").with_range(0, 125).whole = true;
+    b.ini(Kind::Slider, "voice_volume", "Voices").with_range(0, 125).with_help(kNoEffect).whole = true;
+    b.group = "Device";
+    b.ini(Kind::Check, "sound", "Sound").with_help(kNoEffect);
+    b.ini(Kind::Choice, "sound_quality", "Sound quality")
+        .with_choices({{"0", "Low"}, {"1", "Medium"}, {"2", "High"}})
+        .with_help(kNoEffect);
+}
+
+void declare_controls(Builder& b) {
+    b.page = "controls", b.group = "Play";
+    b.ini(Kind::Choice, "pickup_auto", "Pick up automatically")
+        .with_choices({{"0", "Everything"}, {"1", "Gold and unique items"}, {"2", "Gold only"}})
+        .with_help(kNoEffect);
+    b.ini(Kind::Check, "pickup_anim", "Pick-up animation").with_help(kNoEffect);
+    b.ini(Kind::Check, "auto_track", "Track the attacked enemy").with_help(kNoEffect);
+    b.ini(Kind::Check, "waypoint_map", "Waystones: choose the destination on the world map")
+        .with_help("Never in original mode.");
+    b.ini(Kind::Check, "quick_cast", "Quick cast")
+        .with_help("The key of a combat art slot casts at the pointer. Never in original mode.");
+    b.ini(Kind::Choice, "menu_key", "Key of the in-game menu").with_choices(keys_allowed(menu_key_allowed));
+
+    // Two keys per action; "none" is free. In original mode the keys of the original apply.
+    std::vector<std::string> names{"none"};
+    for (int vk = 1; vk < 255; ++vk)
+        if (bind_key_allowed(vk)) names.push_back(key_name(vk));
+    for (const int slot : {0, 1}) {
+        b.group = slot == 0 ? "Keys" : "Second keys";
+        for (const KeyActionInfo& action : kKeyActions) {
+            const std::string label = slot == 0 ? action.en : std::string(action.en) + " (2nd)";
+            Control& c = b.ini(Kind::Keys, slot == 0 ? action.id : action.id2, label);
+            c.max_keys = 1;
+            c.key_names = names;
+        }
+    }
+}
+
+void declare_online(Builder& b) {
+    b.page = "online", b.group = "Multiplayer";
+    b.ini(Kind::Text, "player_name", "Player name")
+        .with_help("Empty: the name of the class. Up to 24 bytes, without # and ;.")
+        .with_check(accepted("player_name", "At most 24 bytes, without # and ;."));
+    b.ini(Kind::Text, "master_server", "Master server")
+        .with_help("host:port of the game list. Empty: only direct connections.")
+        .with_check(accepted("master_server", "Use host:port, or leave it empty."));
+    b.ini(Kind::Number, "net_port", "Host port").with_range(1, 65535).whole = true;
+    b.ini(Kind::Choice, "net_speed", "Connection").with_choices({{"2", "DSL"}, {"1", "ISDN"}}).with_help(kNoEffect);
+}
+
+void declare_mods(Builder& b) {
+    b.page = "mods", b.group = "";
+    b.add(Kind::List, "mods", "Load order").with_help("Ticked mods are active, the top one wins.");
+    b.add(Kind::Message, "mods_original", "Mods")
+        .shown_when([](const Model& m) { return m.checked("original_mode"); })
+        .value = "Original mode: no mods are loaded. The list can still be edited.";
+    b.group = "Folder";
+    b.add(Kind::Path, "mods_dir", "Mods folder")
+        .stored("own", "", "mods_dir")
+        .with_help("Empty: \"mods\" beside the launcher.")
+        .with_check(passable);
+}
+
+// Into the game without the menu, multiplayer, cheats and the try list.
+void declare_workshop_play(Builder& b) {
+    b.page = "workshop", b.group = "Straight into the game";
+    std::vector<Choice> classes = {{"", "(main menu)"}};
+    classes.insert(classes.end(), hero_classes.begin(), hero_classes.end());
+    b.sw(Kind::Choice, "-class", "Hero class").with_choices(classes);
+    b.sw(Kind::Check, "-uw", "Underworld campaign");
+    b.sw(Kind::Number, "-load", "Load save slot").with_range(0, 99).whole = true;
+    b.sw(Kind::Text, "-tp", "Teleport to cell")
+        .with_help("CX,CY or CX,CY,E (floor).")
+        .with_check([](const Model&, const std::string& v) {
+            const size_t commas = size_t(std::count(v.begin(), v.end(), ','));
+            const bool ok = v.empty() ||
+                            ((commas == 1 || commas == 2) && v.find_first_not_of("-0123456789, ") == std::string::npos);
+            return ok ? std::string() : "Teleport needs CX,CY or CX,CY,E.";
+        });
+    b.sw(Kind::Text, "-daytime", "Daytime").with_help("HH:MM, sets clock and light.").with_check(passable);
+    b.sw(Kind::Choice, "-weather", "Weather")
+        .with_choices({{"", "From the sectors"}, {"rain", "Rain"}, {"fog", "Fog"}, {"snow", "Snow"}, {"none", "None"}});
+
+    b.group = "Multiplayer without the menu";
+    b.sw(Kind::Check, "-host", "Host a game");
+    b.sw(Kind::Text, "-join", "Join this address").with_check(passable);
+    b.sw(Kind::Text, "-session", "Session name").with_check(passable);
+    b.sw(Kind::Number, "-max-players", "Players").with_range(2, 16).whole = true;
+    b.sw(Kind::Choice, "-difficulty", "Difficulty").with_choices({{"", "(default)"}, {"0", "Bronze"}, {"1", "Silver"}});
+    b.sw(Kind::Text, "-bind", "Bind IP").with_help("Network card a host listens on.").with_check(passable);
+
+    b.group = "Cheats";
+    b.sw(Kind::Check, "-cheat-kill", "One hit kills").disabled_when(not_in_original);
+    b.sw(Kind::Check, "-cheat-god", "Invulnerable").disabled_when(not_in_original);
+    b.sw(Kind::Check, "-cheat-arts", "All combat arts").disabled_when(not_in_original);
+    b.sw(Kind::Check, "-cheat-menu", "Cheat, teleporter and developer tabs in the in-game menu")
+        .disabled_when(not_in_original);
+    b.sw(Kind::Choice, "-cheat-speed", "Walk speed")
+        .with_choices({{"", "1x"}, {"2", "2x"}, {"3", "3x"}, {"5", "5x"}})
+        .disabled_when(not_in_original);
+    b.sw(Kind::Text, "-wear", "Wear items (type numbers)").disabled_when(not_in_original).with_check(passable);
+    b.sw(Kind::Number, "-gold", "Gold").with_range(0, 2e9).disabled_when(not_in_original).whole = true;
+    b.sw(Kind::Number, "-autosave-minutes", "Auto-save for this run (minutes)").with_range(0.05, 240);
+}
+
+void declare_workshop_engine(Builder& b) {
+    b.page = "workshop", b.group = "Engine";
+    b.sw(Kind::Check, "-mute", "No sound");
+    b.sw(Kind::Choice, "-turbo", "Time lapse").with_choices({{"", "Off"}, {"4", "4x"}, {"8", "8x"}, {"16", "16x"}});
+    b.sw(Kind::Number, "-zoom", "Zoom").with_range(0.25, 100).disabled_when(not_in_original);
+    b.sw(Kind::Check, "-no-logos", "Skip logos").disabled_when(not_in_original);
+    b.sw(Kind::Check, "-no-intro", "Skip new-game intro").disabled_when(not_in_original);
+    b.sw(Kind::Choice, "-look", "Menu art")
+        .with_choices({{"", "Add-on (as 2.28)"}, {"sacred", "First game"}})
+        .disabled_when(not_in_original);
+    b.sw(Kind::Number, "-slots", "Texture slots").with_range(1, 65535).with_help("Empty: 1024.").whole = true;
+    b.sw(Kind::Path, "-original-saves", "Saves of the original")
+        .with_help("Empty: Save in the game folder.")
+        .with_check(passable);
+    Control& more = b.add(Kind::Text, "args", "More switches").stored("own", "", "args").as_switch("", Form::Raw);
+    more.with_help("Appended to the command line as written.").with_check([](const Model&, const std::string& v) {
+        std::string ansi;
+        return re::launcher::to_ansi(v, &ansi) ? "" : "This text has characters that cannot be passed to the game.";
+    });
+
+    b.group = "Test runs";
+    Control& script = b.sw(Kind::Path, "-script", "Input script file").with_check(passable);
+    script.path_kind = PathKind::OpenFile;
+    script.filter = "Text files|*.txt|All files|*.*";
+    script.arg.prefix = "@";
+    b.sw(Kind::Check, "-script-input", "Keep mouse and keys live");
+    b.sw(Kind::Check, "-realtime", "Real time");
+    Control& shot = b.once(Kind::Path, "-shot", "Screenshot file (BMP)").with_check(passable);
+    shot.path_kind = PathKind::SaveFile;
+    shot.filter = "Bitmap|*.bmp|All files|*.*";
+    b.once(Kind::Number, "-shot-at", "Shot after (seconds)").with_range(0, 1e9);
+    b.once(Kind::Number, "-quit", "Quit after (seconds)").with_range(0, 1e9);
+    b.once(Kind::Check, "-background", "Background: no focus, no sound").disabled_when([](const Model& m) {
+        return m.value("quit").empty() ? "Only together with \"Quit after\": an unseen game needs an end." : "";
+    });
+}
+
+void declare_workshop_autopilot(Builder& b) {
+    b.page = "workshop", b.group = "Autopilot";
+    b.once(Kind::Check, "-autopilot", "Play the start of the game headless");
+    b.sw(Kind::Text, "-autopilot-seed", "Random seed").with_check(passable);
+    std::vector<Choice> classes = hero_classes;
+    classes[0] = {"", "Seraphim"};
+    b.sw(Kind::Choice, "-autopilot-class", "Autopilot hero").with_choices(classes);
+    b.sw(Kind::Text, "-autopilot-from", "From section").with_check(passable);
+    b.sw(Kind::Path, "-routes", "Route folder").with_check(passable);
+    b.sw(Kind::Path, "-autopilot-out", "Output folder").with_check(passable);
+
+    b.group = "Showcase";
+    b.sw(Kind::Check, "-showcase", "Watch the run in a window that does not take the focus");
+    b.sw(Kind::Text, "-showcase-window", "Window x,y,w,h").with_check(passable);
+    Control& speed = b.sw(Kind::Choice, "-showcase-speed", "Speed (showcase and recording)")
+                         .with_choices({{"", "1x"},
+                                        {"2", "2x"},
+                                        {"4", "4x"},
+                                        {"8", "8x"},
+                                        {"16", "16x"},
+                                        {"32", "32x"},
+                                        {"64", "64x"},
+                                        {"128", "128x"},
+                                        {"max", "max"}});
+    speed.editable = true;
+    speed.with_check([](const Model&, const std::string& v) {
+        const bool ok = v.empty() || v == "max" ||
+                        (v.find_first_not_of("0123456789.") == std::string::npos && std::atof(v.c_str()) >= 1);
+        return ok ? std::string() : "Speed needs a number from 1, or max.";
+    });
+    b.sw(Kind::Check, "-showcase-sound", "Sound (1x only)");
+    b.sw(Kind::Check, "-showcase-hold", "Keep the window open at the end");
+    Control& record = b.once(Kind::Path, "-showcase-record", "Record to MP4").with_check(passable);
+    record.path_kind = PathKind::SaveFile;
+    record.filter = "Video|*.mp4|All files|*.*";
 }
 
 }  // namespace
 
-const std::vector<IniControl>& ini_controls() {
-    static const std::vector<IniControl> list = {
-        // Spiel
-        INI("skip_intro", Check, IDC_SKIP_INTRO),
-        INI("original_mode", Check, IDC_ORIGINAL),
-        INI("autosave", Check, IDC_AUTOSAVE),
-        INI("modern_autosave", Check, IDC_AUTOSAVE_MODERN),
-        number(INI("autosave_minutes", Number, IDC_AUTOSAVE_MINUTES), 1, 60),
-        number(INI("autosave_slots", Number, IDC_AUTOSAVE_SLOTS), 1, 10),
-        INI("autosave_wait_combat", Check, IDC_AUTOSAVE_WAIT_COMBAT),
-        INI("export_original_saves", Check, IDC_EXPORT_ORIGINAL_SAVES),
-        INI("explore_map", Check, IDC_EXPLORE_MAP),
-        INI("violence", Check, IDC_VIOLENCE),
-        INI("sound", Check, IDC_SOUND),
-        choices(INI("sound_quality", Choice, IDC_SOUND_QUALITY), {{"0", L"Low"}, {"1", L"Medium"}, {"2", L"High"}}),
-        number(INI("music_volume", Number, IDC_MUSIC_VOLUME), 0, 100),
-        number(INI("sfx_volume", Number, IDC_SFX_VOLUME), 0, 125),
-        number(INI("voice_volume", Number, IDC_VOICE_VOLUME), 0, 125),
-        INI("master_server", Text, IDC_MASTER),
-        INI("player_name", Text, IDC_PLAYER),
-        number(INI("net_port", Number, IDC_NETPORT), 1, 65535),
-        choices(INI("net_speed", Choice, IDC_NET_SPEED), {{"2", L"DSL"}, {"1", L"ISDN"}}),
-        // Grafik
-        INI("resolution", Resolution, IDC_RES),
-        choices(INI("window", Choice, IDC_MODE), {{"windowed", L"Window"},
-                                                  {"borderless", L"Borderless full screen"},
-                                                  {"exclusive", L"Exclusive full screen"}}),
-        choices(INI("renderer", Choice, IDC_RENDERER),
-                {{"auto", L"Automatic"}, {"d3d9", L"Direct3D 9"}, {"gdi", L"GDI (software)"}}),
-        choices(INI("ui_scale", Choice, IDC_SCALE), {{"auto", L"Auto (fit)"},
-                                                     {"1", L"1x"},
-                                                     {"1.5", L"1.5x"},
-                                                     {"2", L"2x"},
-                                                     {"2.5", L"2.5x"},
-                                                     {"3", L"3x"},
-                                                     {"4", L"4x"}}),
-        INI("ui_integer", Check, IDC_INTEGER),
-        INI("vsync", Check, IDC_VSYNC),
-        choices(INI("detail_level", Choice, IDC_DETAIL), {{"0", L"Low"}, {"1", L"Medium"}, {"2", L"High"}}),
-        INI("fsaa", Check, IDC_FSAA),
-        number(INI("map_alpha", Number, IDC_MAP_ALPHA), 0, 254),
-        // Steuerung
-        choices(INI("pickup_auto", Choice, IDC_PICKUP_AUTO),
-                {{"0", L"Everything"}, {"1", L"Gold and unique items"}, {"2", L"Gold only"}}),
-        INI("pickup_anim", Check, IDC_PICKUP_ANIM),
-        INI("auto_track", Check, IDC_AUTO_TRACK),
-        INI("waypoint_map", Check, IDC_WAYPOINT_MAP),
-        INI("compare_tooltip", Check, IDC_COMPARE_TOOLTIP),
-        // Lootfilter (Karte 3348): Namen ungewollter Beute am Boden; die Namen der Werte sind die der sacred.ini
-        choices(INI("loot_filter", Choice, IDC_LOOT_MODE), {{"off", L"Off"}, {"dim", L"Dimmed"}, {"hide", L"Hidden"}}),
-        choices(INI("loot_min_quality", Choice, IDC_LOOT_QUALITY),
-                {{"normal", L"Normal"}, {"magic", L"Magic"}, {"rare", L"Rare"}, {"unique", L"Unique"}}),
-        INI("achievements", Check, IDC_ACHIEVEMENTS),
-        INI("shared_chest", Check, IDC_SHARED_CHEST),
-        INI("damage_meter", Check, IDC_DAMAGE_METER),
-        INI("minimap", Check, IDC_MINIMAP),
-        // Taste des internen Menüs im Spiel
-        choices(INI("menu_key", Choice, IDC_MENU_KEY), menu_key_choices()),
-    };
-    return list;
-}
+void Launcher::declare() {
+    using re::launcher::join_path;
+    texts.language = "en";  // the texts of this game are English only: no German frame around them
+    re::launcher::IniSpec engine{"game", "sacred.ini"};
+    engine.beside_only = true;  // the engine reads it beside itself only
+    add_ini(engine);
+    re::launcher::IniSpec own{"own", "launcher.ini"};
+    own.read_unattended = true;  // the folder the setup or a test wrote
+    add_ini(own);
+    use_mods(join_path(dir(), "mods"), kEngineVersion, kLuaApiVersion);
 
-const std::vector<SwitchControl>& switch_controls() {
-    static const std::vector<SwitchControl> list = {
-        // Direkt ins Spiel
-        choices(SW("-class", Choice, IDC_DEV_CLASS), {{"", L"(main menu)"},
-                                                      {"1", L"Seraphim"},
-                                                      {"2", L"Gladiator"},
-                                                      {"3", L"Battle Mage"},
-                                                      {"4", L"Dark Elf"},
-                                                      {"5", L"Wood Elf"},
-                                                      {"6", L"Vampiress"},
-                                                      {"8", L"Dwarf"},
-                                                      {"9", L"Daemon"}}),
-        SW("-uw", Check, IDC_DEV_UW),
-        range(SW("-load", Number, IDC_DEV_LOAD), 0, 99),
-        SW("-tp", Cell, IDC_DEV_TP),
-        choices(SW("-turbo", Choice, IDC_DEV_TURBO), {{"", L"Off"}, {"4", L"4x"}, {"8", L"8x"}, {"16", L"16x"}}),
-        not_original(range(SW("-zoom", Decimal, IDC_DEV_ZOOM), 0.25, 0)),
-        not_original(SW("-no-logos", Check, IDC_DEV_NO_LOGOS)),
-        not_original(SW("-no-intro", Check, IDC_DEV_NO_INTRO)),
-        SW("-mute", Check, IDC_DEV_MUTE),
-        // Cheats (Reiter Try)
-        not_original(SW("-cheat-kill", Check, IDC_DEV_CHEAT_KILL)),
-        not_original(SW("-cheat-god", Check, IDC_DEV_CHEAT_GOD)),
-        not_original(SW("-cheat-arts", Check, IDC_DEV_CHEAT_ARTS)),
-        not_original(SW("-cheat-menu", Check, IDC_DEV_CHEAT_MENU)),
-        not_original(choices(SW("-cheat-speed", Choice, IDC_DEV_CHEAT_SPEED),
-                             {{"", L"1x"}, {"2", L"2x"}, {"3", L"3x"}, {"5", L"5x"}})),
-        // Abstand des Auto-Saves nur für diesen Lauf (Minuten, auch kürzer als die Einstellung erlaubt; Reiter Try)
-        range(SW("-autosave-minutes", Decimal, IDC_DEV_AUTOSAVE_MINUTES), 0.05, 240),
-        // Mehrspieler ohne Menü
-        SW("-host", Check, IDC_DEV_HOST),
-        SW("-join", Text, IDC_DEV_JOIN),
-        SW("-session", Text, IDC_DEV_SESSION),
-        range(SW("-max-players", Number, IDC_DEV_MAX_PLAYERS), 2, 16),
-        choices(SW("-difficulty", Choice, IDC_DEV_DIFFICULTY),
-                {{"", L"(default)"}, {"0", L"Bronze"}, {"1", L"Silver"}}),
-        SW("-bind", Text, IDC_DEV_BIND),
-        // Testläufe
-        SW("-script", OpenFile, IDC_DEV_SCRIPT),
-        SW("-script-input", Check, IDC_DEV_SCRIPT_INPUT),
-        SW("-realtime", Check, IDC_DEV_REALTIME),
-        SW("-shot", SaveFile, IDC_DEV_SHOT),
-        range(SW("-shot-at", Decimal, IDC_DEV_SHOT_AT), 0, 0),
-        range(SW("-quit", Decimal, IDC_DEV_QUIT), 0, 0),
-        SW("-background", Check, IDC_DEV_BACKGROUND),
-        SW("-daytime", Text, IDC_DEV_DAYTIME),
-        not_original(SW("-wear", Text, IDC_DEV_WEAR)),
-        not_original(range(SW("-gold", Number, IDC_DEV_GOLD), 0, 0)),
-        choices(SW("-weather", Choice, IDC_DEV_WEATHER),
-                {{"", L"From the sectors"}, {"rain", L"Rain"}, {"fog", L"Fog"}, {"snow", L"Snow"}, {"none", L"None"}}),
-        // Darstellung und Speicher
-        not_original(
-            choices(SW("-look", Choice, IDC_DEV_LOOK), {{"", L"Add-on (as 2.28)"}, {"sacred", L"First game"}})),
-        range(SW("-slots", Number, IDC_DEV_SLOTS), 1, 65535),
-        // Ordner der Spielstände des Originals; leer: Save im Spielordner
-        SW("-original-saves", Text, IDC_DEV_ORIGINAL_SAVES),
-        // Autopilot und Schaufenster (docs/durchspielen.md)
-        SW("-autopilot", Check, IDC_DEV_AUTOPILOT),
-        SW("-showcase", Check, IDC_DEV_SHOWCASE),
-        SW("-showcase-window", Text, IDC_DEV_SHOWCASE_WINDOW),
-        choices(SW("-showcase-speed", Choice, IDC_DEV_SHOWCASE_SPEED), {{"", L"1x"},
-                                                                        {"2", L"2x"},
-                                                                        {"4", L"4x"},
-                                                                        {"8", L"8x"},
-                                                                        {"16", L"16x"},
-                                                                        {"32", L"32x"},
-                                                                        {"64", L"64x"},
-                                                                        {"128", L"128x"},
-                                                                        {"max", L"max"}}),
-        SW("-showcase-sound", Check, IDC_DEV_SHOWCASE_SOUND),
-        SW("-showcase-hold", Check, IDC_DEV_SHOWCASE_HOLD),
-        SW("-routes", Text, IDC_DEV_ROUTES),
-        SW("-autopilot-out", Text, IDC_DEV_AUTOPILOT_OUT),
-        SW("-autopilot-from", Text, IDC_DEV_AUTOPILOT_FROM),
-        SW("-showcase-record", Text, IDC_DEV_AUTOPILOT_RECORD),
-        range(SW("-showcase-speed", Decimal, IDC_DEV_RECORD_TEMPO), 1, 0),
-        SW("-autopilot-seed", Text, IDC_DEV_AUTOPILOT_SEED),
-        choices(SW("-autopilot-class", Choice, IDC_DEV_AUTOPILOT_CLASS), {{"", L"Seraphim"},
-                                                                          {"2", L"Gladiator"},
-                                                                          {"3", L"Battle Mage"},
-                                                                          {"4", L"Dark Elf"},
-                                                                          {"5", L"Wood Elf"},
-                                                                          {"6", L"Vampiress"},
-                                                                          {"8", L"Dwarf"},
-                                                                          {"9", L"Daemon"}}),
-    };
-    return list;
-}
+    model.add_page("game", "Game");
+    model.add_page("picture", "Picture");
+    model.add_page("sound", "Sound");
+    model.add_page("controls", "Controls");
+    model.add_page("online", "Online");
+    model.add_page("mods", "Mods");
+    const bool developer = true;
+    model.add_page("workshop", "Workshop", developer);
 
-const std::vector<SwitchAlias>& switch_aliases() {
-    static const std::vector<SwitchAlias> list = {
-        {"-data", "IDC_GAME"},         {"-mods", "IDC_MODS_DIR"},         {"-res", "IDC_RES"},
-        {"-fullscreen", "IDC_MODE"},   {"-exclusive", "IDC_MODE"},        {"-vsync", "IDC_VSYNC"},
-        {"-renderer", "IDC_RENDERER"}, {"-original", "IDC_ORIGINAL"},     {"-skipintro", "IDC_SKIP_INTRO"},
-        {"-master", "IDC_MASTER"},     {"-name", "IDC_PLAYER"},           {"-port", "IDC_NETPORT"},
-        {"-menukey", "IDC_MENU_KEY"},  {"-loot-filter", "IDC_LOOT_MODE"},
-    };
-    return list;
-}
+    Builder b{model};
+    declare_frame(b);
+    declare_game(b);
+    declare_picture(b);
+    declare_sound(b);
+    declare_controls(b);
+    declare_online(b);
+    declare_mods(b);
 
-std::string ini_value(const UiSettings& s, const std::string& key) {
-    const std::string text = format_settings(s);
-    size_t pos = 0;
-    while (pos < text.size()) {
-        size_t end = text.find('\n', pos);
-        if (end == std::string::npos) end = text.size();
-        const std::string line = text.substr(pos, end - pos);
-        pos = end + 1;
-        const size_t eq = line.find('=');
-        if (eq == std::string::npos || line[0] == '#') continue;
-        if (trim(line.substr(0, eq)) == key) return trim(line.substr(eq + 1));
+    // The try list comes first in the workshop.
+    b.page = "workshop", b.group = "Try a place";
+    std::string list;
+    re::launcher::read_file(join_path(dir(), "try.txt"), &list);
+    places_ = parse_try_list(list);
+    if (places_.empty()) {
+        b.add(Kind::Message, "try_text", "Place").value = "No try.txt beside the launcher.";
+    } else {
+        std::vector<Choice> names;
+        std::set<std::string> seen;
+        for (size_t i = 0; i < places_.size(); ++i) {
+            std::string name = places_[i].name;
+            while (!seen.insert(name).second) name += " 2";
+            names.push_back({std::to_string(i), name});
+        }
+        b.add(Kind::Choice, "try", "Place").with_choices(names).with_default("0");
+        b.add(Kind::Message, "try_text", "About").value = places_[0].text;
+        b.add(Kind::Button, "try_it", "Try it")
+            .with_help("Saves, then starts there with the ticked cheats and without the other switches below.")
+            .disabled_when([this](const Model&) { return play_problem(); });
     }
-    return std::string();
-}
-
-bool set_ini_value(UiSettings* s, const std::string& key, const std::string& value) {
-    if (value.find_first_of("\r\n") != std::string::npos) return false;
-    const UiSettings next = parse_settings(key + " = " + value + "\n", *s);
-    // Die Engine übergeht ungültige Werte: angenommen ist nur, was sie genauso wieder schreibt.
-    if (ini_value(next, key) != value) return false;
-    *s = next;
-    return true;
-}
-
-bool check_switch_value(const SwitchControl& c, const std::string& in, std::string* out, std::string* error) {
-    const std::string v = trim(in);
-    out->clear();
-    if (v.empty() || (c.field == Field::Check && v == "0")) return true;
-    auto fail = [error](const std::string& why) {
-        if (error) *error = why;
-        return false;
-    };
-    // Anführungszeichen zerlegen Laufzeit und Windows nicht in jedem Fall gleich.
-    if (v.find_first_of("\"\r\n") != std::string::npos) return fail("Quotation marks are not allowed.");
-    const std::string name = c.name;
-    switch (c.field) {
-        case Field::Check:
-            if (v != "1") return fail(name + " is a checkbox.");
-            break;
-        case Field::Choice: {
-            bool known = false;
-            for (const FieldChoice& f : c.choices) known = known || v == f.value;
-            if (!known) return fail(name + " does not offer \"" + v + "\".");
-            break;
-        }
-        case Field::Number: {
-            long n = 0;
-            if (!whole(v, &n) || n < long(c.lo) || n > long(c.hi))
-                return fail(name + " needs a number from " + std::to_string(long(c.lo)) + " to " +
-                            std::to_string(long(c.hi)) + ".");
-            break;
-        }
-        case Field::Decimal: {
-            char* end = nullptr;
-            const double d = std::strtod(v.c_str(), &end);
-            if (v.find_first_not_of("0123456789.") != std::string::npos || !end || *end != 0 || d < c.lo) {
-                char least[32];
-                std::snprintf(least, sizeof(least), "%g", c.lo);
-                return fail(name + " needs a number of at least " + least + " (with a dot, e.g. 1.5).");
-            }
-            break;
-        }
-        case Field::Cell: {
-            std::string list;
-            size_t pos = 0;
-            int parts = 0;
-            while (pos <= v.size()) {
-                size_t comma = v.find(',', pos);
-                if (comma == std::string::npos) comma = v.size();
-                long n = 0;
-                if (!whole(trim(v.substr(pos, comma - pos)), &n)) return fail(name + " needs CX,CY or CX,CY,E.");
-                list += (parts++ ? "," : "") + std::to_string(n);
-                pos = comma + 1;
-            }
-            if (parts < 2 || parts > 3) return fail(name + " needs CX,CY or CX,CY,E.");
-            *out = list;
-            return true;
-        }
-        default:
-            break;
-    }
-    *out = v;
-    return true;
-}
-
-std::string developer_arguments(const std::map<std::string, std::string>& values, bool original_mode) {
-    std::string args;
-    for (const SwitchControl& c : switch_controls()) {
-        const auto it = values.find(c.name);
-        if (it == values.end() || (original_mode && c.changes_original)) continue;
-        std::string v;
-        if (!check_switch_value(c, it->second, &v, nullptr) || v.empty()) continue;
-        if (!args.empty()) args += ' ';
-        args += c.name;
-        if (c.field == Field::Check) continue;
-        // -script @DATEI: Eingaben aus einer Datei (engine/flow/script.h).
-        if (std::string(c.name) == "-script" && v[0] != '@') v = "@" + v;
-        args += ' ' + quoted(v);
-    }
-    return args;
+    declare_workshop_play(b);
+    declare_workshop_engine(b);
+    declare_workshop_autopilot(b);
 }
 
 }  // namespace sacred::launcher

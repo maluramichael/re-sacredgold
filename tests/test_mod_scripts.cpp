@@ -8,11 +8,11 @@
 
 #include "check.h"
 #include "core/file.h"
-#ifdef _WIN32
-#include "launcher_logic.h"
-#endif
 #include "mods/mod_scripts.h"
 #include "mods/mod_set.h"
+#ifdef _WIN32
+#include "re/launcher/mods.h"
+#endif
 
 using namespace sacred;
 using sacred::test::check;
@@ -207,17 +207,19 @@ SACRED_TEST(lua_mod_launcher_list) {
     make_mod(base, "zu_neu", "script = main.lua\napi = 99.1\n", "x = 1");
     make_mod(base, "ohne_api", "script = main.lua\n", "x = 1");
     make_mod(base, "daten", "min_engine = 0.15\n", "");
-    const std::vector<launcher::LauncherMod> list = launcher::scan_mods(base);
+    re::launcher::Mods scanned;
+    scanned.engine_version = kEngineVersion;
+    scanned.api_version = kLuaApiVersion;
+    scanned.scan(base);
+    const std::vector<re::launcher::Mod>& list = scanned.list();
     check(list.size() == 4, "vier Mods in der Liste");
     if (list.size() != 4) return;
-    check(list[0].script == "main.lua" && list[0].api == "1" && list[0].description == "Zeigt etwas" &&
-              !list[0].too_new() && list[0].script_problem().empty(),
+    check(list[0].info.script == "main.lua" && list[0].info.api == "1" && list[0].info.description == "Zeigt etwas" &&
+              list[0].problem.empty(),
           "Mod mit Skript: Beschreibung, script, api, ladbar");
-    check(list[1].api_too_new() && list[1].too_new() && list[1].script_problem() == "needs Lua API 99.1 (this is 1)",
-          "zu neue api: nicht ladbar, Text für die Liste");
-    check(!list[2].api_too_new() && !list[2].too_new() && !list[2].script_problem().empty(),
-          "script ohne api: lädt mit Daten, Skript nicht, Problem benannt");
-    check(!list[3].too_new() && list[3].script.empty() && list[3].script_problem().empty(), "Datenmod unverändert");
+    check(list[1].problem == "needs Lua API 99.1 (this is 1)", "zu neue api: nicht ladbar, Text für die Liste");
+    check(!list[2].problem.empty(), "script ohne api: lädt mit Daten, Skript nicht, Problem benannt");
+    check(list[3].info.script.empty() && list[3].problem.empty(), "Datenmod unverändert");
     // Konflikte: die Engine nimmt zu_neu nicht auf, der Launcher rechnet es wie die Engine.
     const auto set = ModSet::load_lines("", base, {"ok", "zu_neu"}, "test");
     check(set->mods().size() == 1 && set->skipped().size() == 1, "load_lines überspringt den Mod mit zu neuer api");

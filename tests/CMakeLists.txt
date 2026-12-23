@@ -10,7 +10,7 @@ endif()
 add_executable(sacred_test ${SACRED_TEST_SOURCES})
 target_link_libraries(sacred_test PRIVATE sacred_engine)
 if(WIN32)
-  target_link_libraries(sacred_test PRIVATE sacred_setup_check sacred_launcher_logic)
+  target_link_libraries(sacred_test PRIVATE sacred_setup_check sacred_launcher)
 endif()
 # main() und Testrahmen: gemeinsamer Code (anvil src/test_main.cpp), Pflichtdatei der Spieldaten PAK/texture.pak.
 re_test_main(sacred_test SACRED PAK/texture.pak)
