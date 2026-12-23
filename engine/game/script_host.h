@@ -275,6 +275,7 @@ private:
     };
     void order(const FightOrder& o);
     void make_group(const script::Record& r);
+    int32_t free_group_number();  // 5000..10000, in keiner lebenden Kreatur vergeben
     std::vector<int32_t> fill_items(int32_t type, int level);
     void set_timer(const script::Record& r);
     void delete_timer(const script::Record& r);

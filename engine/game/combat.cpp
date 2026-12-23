@@ -961,6 +961,7 @@ void Combat::update(double dt) {
                     f->fled = false;
                     c.fighting = true;
                     ++stats_.engagements;
+                    alarm_group(c, 0, 2);  // 0x5442DC: beim Aufnehmen eines Ziels
                 }
             }
             if (look && !remote_.empty() && (!f || f->phase == CreatureFight::Phase::Idle))
@@ -1215,15 +1216,7 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art, float a
     }
     f->ring = time_ + kRingShow;
     hero_.fight_until = time_ + 2.0;
-    if (f->hostile) f->target = 0;  // wer eine Kreatur angreift, wendet sich dem Helden zu (eigene Festlegung)
-    if (f->hostile && f->phase == CreatureFight::Phase::Idle) {
-        f->phase = CreatureFight::Phase::Engaged;
-        f->phase_time = 0;
-        c.fighting = true;
-        c.scripted = false;
-        c.goto_pending = false;
-        ++stats_.engagements;
-    }
+    turn_on_hero(c, *f);
     if (!res.hit) {
         emit(CombatEvent::Kind::Parade, 0, c.id, 0, c.x, c.y, c.floor, weapon_profile, 2);
         return;
@@ -1251,6 +1244,7 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art, float a
 
 void Combat::kill(Creature& c, CreatureFight& f, Slayer by) {
     f.health = 0;
+    const uint32_t prey = f.target;
     f.target = 0;
     f.phase = CreatureFight::Phase::Dying;
     f.phase_time = 0;
@@ -1291,6 +1285,7 @@ void Combat::kill(Creature& c, CreatureFight& f, Slayer by) {
     // Todesfunktion nach Beute und Erfahrung (0x53E915, 0x52F769): der erste Eintrag der Kreatur (0x4A71F0), vorher
     // gehen ihre Einträge für Tod und Sicht aus der Liste (0x464330), außer denen mit "wegw".
     c.dead = true;
+    alarm_group(c, prey, 1);  // 0x5337CE: der Tod ruft die Gruppe immer
     if (c.death_function.empty()) return;
     calls_.push_back({c.id, c.death_function, true});
     if (!survives_death(c.death_function)) c.death_function.clear();
@@ -1620,6 +1615,7 @@ void Combat::strike_creature(Creature& c, CreatureFight& f) {
         tf->phase_time = 0;
         t->fighting = true;
     }
+    alarm_group(*t, tf->target, 3);
     if (!res.hit) {
         emit(CombatEvent::Kind::Parade, c.id, t->id, 0, t->x, t->y, t->floor, creature_weapon_profile(c), 2);
         return;
