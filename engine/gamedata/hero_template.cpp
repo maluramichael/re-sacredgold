@@ -132,6 +132,18 @@ std::vector<HeroItem> parse_items(ByteView v) {
 
 }  // namespace
 
+namespace {
+
+// A record: kind u16 (0 and 2 a spell, 3 a weapon art, 4 a combo), id at +4 (a combo's is 0x200 + index).
+void read_art_slots(ByteView v, size_t at, HeroContainer& c) {
+    constexpr size_t kRecord = 20, kSelected = 10 * kRecord + 2;
+    if (v.size < at + kSelected + 2) return;
+    for (int s = 0; s < 5; ++s) c.art_slots[size_t(s)] = uint16_t(v.read<uint32_t>(at + kRecord * 2 * size_t(s) + 4));
+    c.art_selected = v.read<uint16_t>(at + kSelected);
+}
+
+}  // namespace
+
 HeroContainer parse_hero_container(ByteView v) {
     HeroContainer c;
     for (int i = 0; i < 6; ++i) c.header[i] = v.read<uint16_t>(2 * size_t(i));
@@ -154,6 +166,7 @@ HeroContainer parse_hero_container(ByteView v) {
     if (v.size >= sets + 10 * 12)
         for (int half = 0; half < 10; ++half)
             if (const uint32_t ref = v.read<uint32_t>(sets + 12 * size_t(half))) c.weapon_sets.push_back(ref);
+    read_art_slots(v, sets + 10 * 12, c);
     return c;
 }
 

@@ -74,6 +74,7 @@ public:
     // zurück.
     SoundHandle loop_sound(SoundHandle current, uint32_t id, float volume);
     void stop(SoundHandle h);
+    bool playing(SoundHandle h) const { return out_ && h && out_->playing(h); }
 
     // Der eine Anschluss an den Ablauf.
     void follow(const FlowRequest& r);

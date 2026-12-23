@@ -21,8 +21,6 @@ namespace sacred::game {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-// Herankommen (0x4FD0F0, "The order's distance"): beim Befehl bis 10 über den Abstand der Kunst, unterwegs bis 30.
-constexpr double kAtOrder = 10.0, kOnTheWay = 30.0;
 // Attacke: ein Schlag trifft das Ziel bis Reichweite + 45, sonst die nächste Kreatur darin (0x5038F0).
 constexpr double kFlurryReach = 45.0;
 // Rückstoß (0x594D12): 400 Einheiten je Sekunde, danach 3 s still (0x531AF7).
@@ -263,7 +261,7 @@ uint16_t cast_sound(int id) {
     }
 }
 
-// Ton bei der Tat (0x522480); 1003, 1012, 1018 beim Beginn (Rufe der Künste, 0x6828E0, 0x790CE0).
+// Ton bei der Tat (0x522480); 1018 beim Beginn (0x790CE0). Die eigenen Rufe der Künste stehen in arts_cry.cpp.
 uint16_t act_sound(int id) {
     ArtMotion m;
     if (class_motion(id, 0, m)) return m.act_sound;
@@ -286,8 +284,6 @@ uint16_t act_sound(int id) {
 }
 uint16_t start_sound(int id) {
     switch (id) {
-        case 1003:
-            return 2098;
         case 1018:
             return 2065;
         default: {
@@ -802,22 +798,10 @@ ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int fl
     if (wa && t && wa->distance > 0) {
         action_.distance = wa->distance >= 100 && wa->distance <= 250 ? c_.reach_to(target) : wa->distance;
         if (style == ArtStyle::Hardhit && c_.hero_ranged()) action_.distance = kArtArrowRange;
-        if (dist(h.x, h.y, t->x, t->y) > action_.distance + kAtOrder || t->floor != h.floor) {
-            action_.approaching = true;
-            if (!g.walk_to(t->x, t->y, t->floor)) {
-                finish();
-                return ArtOrder::Refused;
-            }
-            return ArtOrder::Walking;
-        }
+        if (const ArtOrder way = approach(*t); way != ArtOrder::Started) return way;
     }
-    begin();
+    begin(true);
     return ArtOrder::Started;
-}
-
-void HeroArts::cancel_order() {
-    end_combo();  // a walk the player orders ends the combo (0x542C6A)
-    if (action_.id && action_.approaching) finish();
 }
 
 void HeroArts::reset() {
@@ -842,7 +826,7 @@ void HeroArts::reset() {
 }
 
 // Beginn der Bewegung: Platz und Tempo (0x593320), Blick zum Ziel, Ton.
-void HeroArts::begin() {
+void HeroArts::begin(bool at_order) {
     Game& g = s_.game();
     const Hero& h = g.hero();
     Action& a = action_;
@@ -892,35 +876,19 @@ void HeroArts::begin() {
         a.n_points = 1;
     }
     sound(start_sound(a.id), h.x, h.y, h.floor);
+    cry(at_order);
     // Beginn der Regeneration beim Start: Rundum (der Gladiator erst ab 0,3), Wirbelschlag, Schleuderklingen.
     if ((a.style == ArtStyle::Sweep && a.id != 1057) || a.style == ArtStyle::Whirl || a.id == 1054) start_regen();
-}
-
-void HeroArts::walk_to_action(double dt) {
-    Game& g = s_.game();
-    const Hero& h = g.hero();
-    const Creature* t = c_.creature(action_.target);
-    if (!t || !alive(action_.target)) {
-        finish();
-        return;
-    }
-    if (t->floor == h.floor && dist(h.x, h.y, t->x, t->y) <= action_.distance + kOnTheWay) {
-        begin();
-        return;
-    }
-    action_.repath -= dt;
-    if (action_.repath <= 0 || h.gait == Gait::Stand) {
-        action_.repath = 0.3;
-        if (!g.walk_to(t->x, t->y, t->floor)) finish();
-    }
 }
 
 bool HeroArts::act(double dt, bool world_tick) {
     if (!action_.id) return false;
     if (action_.approaching)
         walk_to_action(dt);
-    else
+    else if (!cut_by_walk()) {
         run(dt, world_tick);
+        take_click(world_tick);
+    }
     return true;
 }
 

@@ -4,6 +4,7 @@
 #include <deque>
 
 #include "art_fixture.h"
+#include "game/save_io.h"
 #include "game/savegame.h"
 #include "interact/triggers.h"
 #include "script/interpreter.h"
@@ -132,6 +133,17 @@ struct Flyer {
     }
 };
 
+// The save without one section, with its checksum (the last twelve bytes) made again.
+std::vector<uint8_t> without_section(const std::vector<uint8_t>& save, uint32_t tag) {
+    const ByteView body = game::find_save_section(ByteView(save.data(), save.size()), tag);
+    const size_t from = size_t(body.data - save.data()) - 8;
+    std::vector<uint8_t> out(save.begin(), save.begin() + std::ptrdiff_t(from));
+    out.insert(out.end(), save.begin() + std::ptrdiff_t(from + 8 + body.size), save.end() - 4);
+    const uint32_t crc = game::save_crc32(out.data(), out.size() - 8);
+    for (int i = 0; i < 4; ++i) out.push_back(uint8_t(crc >> (8 * i)));
+    return out;
+}
+
 }  // namespace
 
 SACRED_TEST_DATA(daemon_flight_pirate_treasure) {
@@ -247,7 +259,14 @@ SACRED_TEST_DATA(daemon_flight_houses_steering_save) {
     ArtFixture g(game_dir, kDaemon, kSyncSectors, kUnderworld);
     std::string error;
     check(game::load_session_state(*g.s, ByteView(save.data(), save.size()), &error), "the save loads " + error);
-    const game::CellPos back = g.hero().cell();
-    check(g.s->terrain().walkable(back.x, back.y, 0) && gap(back, f.hero().cell()) == 9,
-          "saved over water she comes back on the nearest shore: " + cell_text(back));
+    check(g.s->game().flying() && gap(g.hero().cell(), f.hero().cell()) == 0 && g.arts().effect_left(kFlight) > 0,
+          "saved over water she keeps flying there: " + cell_text(g.hero().cell()));
+
+    // A save without the running arts (an older one): she comes back on the nearest shore.
+    ArtFixture older(game_dir, kDaemon, kSyncSectors, kUnderworld);
+    const std::vector<uint8_t> bare = without_section(save, game::save_tag('A', 'R', 'T', 'R'));
+    check(game::load_session_state(*older.s, ByteView(bare.data(), bare.size()), &error), "it loads " + error);
+    const game::CellPos back = older.hero().cell();
+    check(older.s->terrain().walkable(back.x, back.y, 0) && gap(back, f.hero().cell()) == 9,
+          "without them she comes back on the nearest shore: " + cell_text(back));
 }

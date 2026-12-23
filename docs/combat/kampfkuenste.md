@@ -10,20 +10,59 @@ Teil von [module-combat.md](../module-combat.md).
 
 - Rechte Taste in die Welt: die Kunst des gewählten Platzes auf die Kreatur unter dem Zeiger oder auf den Punkt (`0x6172C0`). Ist sie nicht bereit und steht eine Kreatur unter dem Zeiger, geht der Held hin.
 - Tasten 6 bis 0 oder Linksklick wählen den Kunstplatz. Die Zoom-Rückstellung liegt dafür jetzt auf Pos1.
-- Rechte Taste auf einem Platz legt die nächste bekannte Kunst darauf (eigene Festlegung; gezielt geht es über die Kunstseite des Inventars). Anfangs liegen erst die Waffenkünste, dann die Zauber auf den Plätzen. Die Belegung steht nicht im Spielstand.
+- Rechte Taste auf einem Platz legt die nächste bekannte Kunst darauf (eigene Festlegung; gezielt geht es über die Kunstseite des Inventars). Anfangs liegen erst die Waffenkünste, dann die Zauber auf den Plätzen. Die Belegung steht im Spielstand ("Saving").
 - Zum Ausprobieren: Schalter `-cheat-arts` (alle umgesetzten Künste der Klasse auf Stufe 1, fünf Plätze), im Launcher "All combat arts", Stelle `kuenste` in `tools/try.txt`.
 
 ### Ablauf
 
-- Abstand (`0x4FD0F0`): 100 bis 250 in der Tabelle heißt Reichweite der beiden; liegt der Held mehr als 10 darüber, geht er heran und beginnt ab 30 darüber. Das Zurücktreten bei zu nahem Ziel (`0x4FDB8A`) fehlt.
+- Abstand (`0x4FD0F0`): 100 bis 250 in der Tabelle heißt Reichweite der beiden; liegt der Held mehr als 10 darüber, geht er heran und beginnt ab 30 darüber. Ist er näher, tritt er zurück ("Distance and step back").
 - Bewegung: Platz nach Kunst und Waffenklasse, Tempo Angriffstempo oder 1, Zauber 1,2, alles mal GameSpeed. Die Attacke schlägt an jedem Trefferzeitpunkt aus MOTIONS.PAK (`0x4135D0`; Seraphim, Platz 211: sieben, 0,137 bis 0,747, Test `combat_arts_flurry`).
 - Schlag einer Waffenkunst: A (1,3 + 0,125 L), Schaden mal Faktor, mit zwei Waffen oder Waffenart 8 halb. Zauber und Geschosse treffen sicher, Schaden (Basis + Schritt L) mal Faktor der Zauber (`CombatBlock::spell_factor`; neue Seraphim 1,4187 wie im Original, Test `combat_arts_seraphim`).
 - Regeneration: einmal je Ausführung auf alle Künste der Art (`0x562470`), Takt 0,1 s mit 1 + a3/100 bzw. 1 + a4/100, bereit bei höchstens 0,01. Zeiten und Reste stehen in `HeroCharacter::arts()` und damit im Spielstand.
 - Zauber mit anhaltender Wirkung sind gesperrt, solange sie hält (`0x51D840`).
-- Töne: Wirken (`0x51E110`) und Tat (`0x522480`) nach Kennung, Waffenkünste klingen wie ihre Schläge. Die Schlachtrufe fehlen.
+- Töne: Wirken (`0x51E110`) und Tat (`0x522480`) nach Kennung, Waffenkünste klingen wie ihre Schläge. Schlachtrufe: "Battle cries".
 - Effekte: Teilchensysteme nach einer Tabelle je Kunst (Treffer aller Klassen, die Zauber und Stäbe der Seraphim, Feuerball und weitere des Magiers, allgemeine Sätze für die übrigen), siehe `module-game.md` "Wirkungen der Künste" (#3713); wo die Tabelle nichts hat, bleiben Ringe, Punkte und Funken (`CombatView::draw`).
-- Laufende Wirkungen, Flächen und Geschosse stehen nicht im Spielstand; Tod und Laden beenden sie.
-- Ein Klick während einer Kunst: Laufen geht verloren, ein Angriff wartet bis zum Ende der Bewegung (das Original nimmt ihn ab der Tat an).
+- Laufende Wirkungen, Flächen und Geschosse stehen im Spielstand ("Saving"); der Tod beendet sie.
+- Ein Klick während einer Kunst: "Clicks during an art".
+
+### Rules for all
+
+As of 2026-12-23, card SAC-6009. The addresses are of the GOG exe 2.28 and come from OpenSacred `arts.md`, `sound.md` and `saves.md` (read there at the code, partly seen in the running original); only where it says so they were looked at again here. The running original was not started for this card. Tests `tests/test_art_rules.cpp`.
+
+#### Distance and step back
+
+Code: `engine/game/arts_order.cpp`, test `combat_arts_step_back`.
+
+- The distance D of an art (`0x4FD0F0`) is the record's, or the reach of the two where the record says 100 to 250. It is 0 for the jumps 1003, 1017, 1032 and for Rundum, Hardhit and Attacke with a bow.
+- At the order: within 10 of D (120 for a rider) the art is made at once, farther the hero walks, nearer he steps back to the point at distance D on the line from the target to him. Where that point cannot be reached, 16 tries turn the line by `i * 22.5` (radians, `0x891054`); if none fits, nothing is made.
+- On the way, each tick (`0x4FDB3F`, `0x4FDB8A` to `0x4FDD98`): farther than D + 30 he walks again; nearer than D - 35 he takes a new point, 8 tries at `+-k * 45`; else the art is made. A hero who stands again makes it where he stands (`0x4FD87A`).
+- Stepping back he walks backwards, facing the target (bit `0x800`). Riders do not.
+
+#### Clicks during an art
+
+Test `combat_arts_walk_click` and `combat_arts_click_after_act`.
+
+- A walk (event 4, `0x52EE60`, seen in the disassembly: `+0x200` bit `0x10` set drops it at `0x52EE6B`) ends the art, and nothing of its later runs happens. Arts that hold the hero lose the walk, it is not kept: 1003 and 1017 until they land, 1022 and 1023 until the change, 1010, 1018, 1019, 1091 and 1094 to their end, 1030 and 1085 from the act on. A walk also ends a combo (`0x542C6A`).
+- A click on a foe is taken one tick after the act has set `+0x2B8` bit 8, by Hardhit, Attacke after its last strike, the kicks, 1013, the jumps and the Vampiress's arts. Spells play to their end and the attack follows.
+
+#### Battle cries
+
+Code: `engine/game/arts_cry.cpp`, test `combat_arts_battle_cry`. Handler `0x6828E0` of the event (5,1).
+
+- Some arts have their own cry: 1003 sound 2098; 1009 to 1011 sound 2099 or 2100; 1012 sound 2102 at the order and 2101 after a walk; 1013 sound 2103 or 2104; 1014 to 1016 sound 2101.
+- On top, one of the class's ten lines `BATTLECRY_01` to `_10` (`0x6835F4`, `0x682ACB`): one start in two for the Gladiator and the Vampiress, one in three for the others, always after the own cry of 1003, 1009 to 1011 and 1013, never after 1012.
+- No line when the art is made after walking or stepping back (`0x4FD87A`, `0x4FDE34`), and none while the hero's last line still plays (`0x682A86`).
+- The sound ids come from the name table of the exe (`0x964870`): Dark Elf 16350, Gladiator 16390, Wood Elf 16430, Mage 16466 to 16469, 16496 to 16499, 16536 and 16537, Seraphim 16500, Vampiress 16540 (night 20300), Daemon 21546, Dwarf 21578.
+
+#### Saving
+
+Code: `engine/game/arts_save.cpp`, sections `ARTR` and `ABAR` of our save, tests `combat_arts_saved` and `combat_arts_bar_of_the_original`.
+
+- The original's save holds every object (`0x602300`) with its creature block: the art in progress, the arrows in flight, the effect objects and the step of a combo. Ours holds the same as far as the engine has it: the action, effects, areas, bolts, delayed strikes, summons, flight and combo. Visuals and particle systems are not saved, a clip goes on from the saved time.
+- The bar is in the hero's inventory block at `+0xC90`: five slots for two banks (bank 1 is the Vampiress at night), 20 bytes each, record of slot s and bank b at `20 * (2 s + b)`, kind u16 at +0, id u32 at +4 (writer `0x5D94C0`); the selected slot is a u16 at `+0xD5A`. The engine reads it from original saves and hero templates.
+- On purpose unlike the original: its load drops effect objects that check the stamp of caster or target (ground poison, bleeding), which `saves.md` calls a defect. We keep them.
+- Not built: the second bank of the bar. The engine has one bar for both forms of the Vampiress.
+- Older saves without the two sections load an empty bar (filled as for a new hero) and no running art.
 
 ### Seraphim
 
@@ -80,7 +119,7 @@ Aufbau (#3708): jede Klasse hat ihre Datei `engine/game/arts_<klasse>.cpp` (glad
 
 | Klasse | Belegt umgesetzt | Vermutet umgesetzt | Fehlt |
 |---|---|---|---|
-| Gladiator | 1057, 1058, 1059, 1060, 1003, 1013, 1012 (Ziel und Gegner im Umkreis der Reichweite, 0,65 der Bewegung), 1014 (Rückstoß mit Halten 3 + 0,35 L), 1015 (A und D 0,5 + 0,2 L), 1016 (Wirkung 18, Schlag je Sekunde) | 1010 (genähert: das Ziel steht still statt am Hals zu hängen, der Wurf ist eine Strecke vom Helden weg) | Schlachtrufe |
+| Gladiator | 1057, 1058, 1059, 1060, 1003, 1013, 1012 (Ziel und Gegner im Umkreis der Reichweite, 0,65 der Bewegung), 1014 (Rückstoß mit Halten 3 + 0,35 L), 1015 (A und D 0,5 + 0,2 L), 1016 (Wirkung 18, Schlag je Sekunde) | 1010 (genähert: das Ziel steht still statt am Hals zu hängen, der Wurf ist eine Strecke vom Helden weg) | |
 | Kampfmagier | 1 (nach 2,8 s am Ziel), 2, 4 (Kreaturen nehmen den Helden nicht zum Ziel), 5, 7, 11, 16 (Zone 5 Zellen, Flucht als Rückstoß 700), 23, 25, 26, 29, 32, 34, 35 | 24, 27, 28, 30, 31 (Wirkungspaare), 33 (ohne Kette) | Verlangsamung im Frostring (Wirkung 15 der Kreaturen), Ketten des Blitzschlags, Entwaffnen der Windböe, Wirkungen 28 (Katarakt) |
 | Dunkelelf | 1042, 1043, 1044 (Seelen heilen 2 s nach dem Tod, das Vergehen der Leichen ist nicht nachgebildet), 1045, 1046 (lenkt Zauber der Kreaturen ab, der geteilte Schaden zählt als Magie, siehe [creature-spells.md](creature-spells.md)), 1047 (A), 1048 (D und Regeneration als Faktor vermutet), 1049 bis 1053, 1065 bis 1068 | Faktor der Fallen ohne Fertigkeit 26 (Annahme), Wurfbahn der Kugel (fliegt nicht, 2/3 s Verzögerung) | Gift der Wirkung 1047 (Wirkung 6), Töne der Wirkungen |
 | Waldelfe | 1061 bis 1064 (im Nahbereich), 1004, 1007, 1008 (der Pfeil fliegt als Geschoss der Kunst, nur mit Bogen oder Armbrust in der Hand), 1005 (nur die Frist, es gibt keine gewöhnlichen Schüsse), 38, 39, 40, 41; 1006 (Pfeil ohne Schlag, am Ziel `⌊(10 + 130 L) / (50 + 20 L)⌋` Spinnen vom Typ 71 der Stufe `min(5 L, M)`, nach 15 s Leben 0) und 3 (nach 1,5 s ein Einhorn vom Typ 72 der Stufe 5 L, höchstens 250, als Gefolge, eines zugleich) | 36 (die Kreaturen stehen still, statt zu Tieren zu werden), 37, 42; was die Gerufenen tun: sie greifen das Ziel des Pfeils, dann den nächsten Feind bei sich an, das Einhorn einen Feind, der den Helden angreift, sonst das Ziel des Helden (Quelle nennt dafür Vermutung, siehe "Gerufene Kreaturen"); Seite 3 und Bit 0 des Flagworts gibt es hier nicht (die Gerufenen sind nicht feindlich und nicht angreifbar) | Pfeile der übrigen Waffenkünste (mit Fernwaffe schießt nur der Harte Schlag 1062, aus dem Stand, der Pfeil schlägt wie die Kunst; der Rundum 1061 fehlt) |
@@ -117,7 +156,9 @@ The last 5.5 s are counted down above her head (`0x5635BF` to `0x563700`), yello
 
 **Motions** (`0x5469F2` to `0x546A77`): hovering 145, moving 148, attack 147; with weapon class 2 146 and 149. The attack motion 147 is not built, she uses her usual strike.
 
-**Own choices:** effects are not saved, so a Daemon saved over water comes back on the nearest shore. `assumption:` the damage of `0x37` is taken as plain health loss; resistances in the message it sends (`0x5634A4`) were not followed.
+**Saves:** the flight is saved ("Saving"). A save without the running arts (an older one) puts a Daemon saved over water on the nearest shore.
+
+**Own choices:** `assumption:` the damage of `0x37` is taken as plain health loss; resistances in the message it sends (`0x5634A4`) were not followed.
 
 **The way to the treasure of quest 9513.** Pirate Island and Treasure Island are separated by water, on foot there is no way. In flight it is about 140 cells from Pirate Island (81 from the volcano island), roughly 20 of the 30 s that level 1 gives. The cave entrance is the area `tp_SCHATZSUCHE_rein` (2919,4752); it leads to 5234,6297, `tp_SCHATZSUCHE2_rein` (5061,6319) to 5302,6056, and from there it is a walk to the chest (5141,6047). Whether another art or a horse reaches the island in the original was not checked.
 
@@ -150,7 +191,7 @@ A hero has four combos of up to four arts, each step an art and a level. On the 
 
 **Saves.** The creature stream holds the four combos behind the arts (`0x585260`): u16 count, then 38 bytes each, id at +0, four art ids (u32) at +2, four levels (u16) at +0x12, wait, speed and regenerated (f32) at +0x1A, +0x1E, +0x22. The engine reads them from original saves and hero templates and writes them back. In its own saves they are the section `CMBO`; saves without it load four empty combos.
 
-**Choices of the engine.** `assumption:` the runner takes its hostiles from 1000 units around the hero, the original from the hero's own list, whose range was not read. The original maps art ids for the other form of a hero (`0x552370`), which is not rebuilt. A combo on the bar is not saved, like the rest of the bar.
+**Choices of the engine.** `assumption:` the runner takes its hostiles from 1000 units around the hero, the original from the hero's own list, whose range was not read. The original maps art ids for the other form of a hero (`0x552370`), which is not rebuilt. A combo on the bar is saved like the rest of the bar ("Saving").
 
 ### What is still missing
 
@@ -159,7 +200,6 @@ As of 2026-12-23, card SAC-3708, checked against the code. The tests `combat_art
 | Missing | In the original | State here |
 |---|---|---|
 | Weapon arts and some spells of creatures | trappers, the black magician, ice elf and dryad arts, dragon breath, summons, shields | the spells of the casters are built, see [creature-spells.md](creature-spells.md) |
-| Common course | step back from a target too close (`0x4FDB8A`), a click during an art, battle cries | see "Ablauf" |
 | Side effects of single arts | per class | columns "Fehlt" in the tables above |
 
 Already there, although older notes called it open: reading runes (`HeroCharacter::read_rune`), the page of the arts with dragging onto the bar (docs/module-hud.md), extra levels and regeneration from items and sets (`rules::apply_art_bonuses`, effects 813 and 814), experience for kills of summoned creatures, the fan of the multi arrow 1005, the night model of the Vampiress.

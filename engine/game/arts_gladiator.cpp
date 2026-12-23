@@ -20,9 +20,8 @@ bool gladiator_motion(int id, int /*weapon_class*/, ArtMotion& m) {
         case 1010:  // Rückenbrecher: Platz 202 mit jeder Waffe (0x50317E)
             m.slot = 202;
             break;
-        case 1012:  // Hand Gottes (0x502C10): Platz 146, Ruf beim Beginn
+        case 1012:  // Hand Gottes (0x502C10): Platz 146, Ruf in arts_cry.cpp
             m.slot = 146;
-            m.start_sound = 2102;
             m.assumed = true;  // Ton und Wirkung am Bild nicht geprüft
             break;
         case 1014:  // Ehrfurcht (0x502C2F)

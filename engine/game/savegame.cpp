@@ -6,6 +6,7 @@
 #include <map>
 #include <stdexcept>
 
+#include "game/arts.h"
 #include "game/combat.h"
 #include "game/hero_character.h"
 #include "game/save_io.h"
@@ -38,6 +39,8 @@ constexpr uint32_t kTagScene = save_tag('S', 'C', 'E', 'N');    // Modi und Wart
 // Noch zu lernende Fertigkeiten (Karte 3717). Fehlt er, folgen sie aus Stufe und gehaltenen Fertigkeiten.
 constexpr uint32_t kTagLearn = save_tag('L', 'E', 'R', 'N');
 constexpr uint32_t kTagCombos = save_tag('C', 'M', 'B', 'O');  // saves without it: four empty combos
+constexpr uint32_t kTagBar = save_tag('A', 'B', 'A', 'R');     // the bar's art slots; without it they fill anew
+constexpr uint32_t kTagArts = save_tag('A', 'R', 'T', 'R');    // the running arts (arts_save.cpp)
 constexpr uint32_t kTagMap = save_tag('M', 'A', 'P', 'S');     // aufgedeckte Karte (Karte 3711)
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 constexpr uint32_t kTagScriptWorld = save_tag('S', 'W', 'L', 'D');  // Pools und Regionen (script_world.h)
@@ -967,6 +970,19 @@ SceneState read_scene(SaveReader& r) {
     return s;
 }
 
+void write_bar(SaveWriter& w, const ArtBar& bar) {
+    for (const uint16_t id : bar.ids) w.u16(id);
+    w.i32(bar.selected);
+    w.i32(bar.min_slots);
+}
+
+void read_bar(SaveReader& r, ArtBar& bar) {
+    for (uint16_t& id : bar.ids) id = r.u16();
+    bar.selected = r.i32();
+    bar.min_slots = r.i32();
+    if (bar.selected < 0 || bar.selected > 4 || bar.min_slots < 0 || bar.min_slots > 5) bad("Invalid art bar");
+}
+
 struct Staged {
     double time = 0;
     Hero hero;
@@ -997,6 +1013,7 @@ struct Staged {
     bool has_map = false;
     ExploredMap map;
     std::map<int, bool> regions;  // fehlt in älteren Ständen: dort lief keine Regionsfunktion
+    std::vector<uint8_t> arts;    // the section ARTR, read into the session's arts once it stands
 };
 
 void append_section(SaveWriter& out, uint32_t tag, const SaveWriter& body) {
@@ -1087,6 +1104,11 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
         st.character.skills_to_learn = r.i32();
         if (st.character.skills_to_learn < 0 || st.character.skills_to_learn > 6)
             bad("Ungültige Zahl noch zu lernender Fertigkeiten");
+    } else if (tag == kTagBar) {
+        read_bar(r, st.character.art_bar);
+    } else if (tag == kTagArts) {
+        st.arts.assign(body.begin(), body.end());
+        return;  // checked as HeroArts::load reads it
     } else if (tag == kTagLevels) {
         st.levels.resize(r.count(8));
         for (auto& l : st.levels) {
@@ -1101,7 +1123,8 @@ bool is_core_tag(uint32_t t) {
     return t == kTagTime || t == kTagHero || t == kTagChar || t == kTagPop || t == kTagCombat || t == kTagScript ||
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
-           t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions;
+           t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions ||
+           t == kTagBar || t == kTagArts;
 }
 
 constexpr bool kFlying = true;
@@ -1195,14 +1218,21 @@ void apply(GameSession& s, Staged& st) {
         for (CreatureFight& f : st.combat.fights)
             if (f.id == t.first) f.target = t.second;
     s.combat().restore(std::move(st.combat));
+    if (!st.arts.empty()) {  // older saves: nothing runs
+        SaveReader r({st.arts.data(), st.arts.size()});
+        s.combat().arts().load(r);
+        r.expect_end();
+    }
     // Die Sektoren um den Helden müssen für das Laufen und die KI da sein; ihre Skripte laufen nicht noch einmal.
     const int hx = s.game().hero().cell_x() >> 6, hy = s.game().hero().cell_y() >> 6;
     for (int dy = -1; dy <= 1; ++dy)
         for (int dx = -1; dx <= 1; ++dx)
             if (s.store().exists(hx + dx, hy + dy)) s.store().get(hx + dx, hy + dy);
-    // Effects are not saved: a Daemon saved in flight over water (art 1094) comes back on the nearest shore.
+    // Older saves hold no effects: a Daemon saved in flight over water (art 1094) comes back on the nearest shore.
     const CellPos at = s.game().hero().cell();
-    if (s.terrain().walkable(at.x, at.y, at.floor) || !s.terrain().passable(at.x, at.y, at.floor, kFlying)) return;
+    if (s.game().flying() || s.terrain().walkable(at.x, at.y, at.floor) ||
+        !s.terrain().passable(at.x, at.y, at.floor, kFlying))
+        return;
     const std::vector<CellPos> shore = s.game().nearest_ground(kShoreRings);
     if (shore.empty()) return;
     s.game().stop();
@@ -1301,6 +1331,16 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         write_combos(w, s.character().combos());
         append_section(out, kTagCombos, w);
+    }
+    {
+        SaveWriter w;
+        write_bar(w, s.character().art_bar());
+        append_section(out, kTagBar, w);
+    }
+    {
+        SaveWriter w;
+        s.combat().arts().save(w);
+        append_section(out, kTagArts, w);
     }
     {
         SaveWriter w;

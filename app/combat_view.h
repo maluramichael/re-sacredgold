@@ -40,6 +40,7 @@ public:
 
 private:
     uint32_t rand_state_ = 1;
+    uint32_t cry_ = 0;  // the hero's cry that sounds; a new one gives way to it (0x682A86)
     int rand();
 };
 

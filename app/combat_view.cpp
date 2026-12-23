@@ -62,6 +62,10 @@ void CombatView::play(game::GameSession& s, const std::vector<game::CombatEvent>
         if (!e.sound && (!e.profile || e.group < 0)) continue;
         const uint16_t id = e.sound ? e.sound : bank->pick(e.profile, e.group, uint32_t(rand()));
         if (!id) continue;
+        if (e.kind == game::CombatEvent::Kind::Cry) {
+            if (!out.playing(cry_)) cry_ = out.sound(id, 0.8f);
+            continue;
+        }
         const double d = std::hypot(e.x - h.x, e.y - h.y);
         if (d > kHearing) continue;
         const float volume = float(0.8 * (1.0 - d / kHearing));
