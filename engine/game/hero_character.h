@@ -70,6 +70,10 @@ public:
     std::vector<HeroArt>& mutable_arts() { return arts_; }
     // Eine Kunst dazu (kind 1 Zauber, 2 Waffenkunst); hat er sie schon, bleibt sie, wie sie ist.
     void learn_art(uint32_t kind, uint16_t id, uint8_t level);
+    const HeroCombos& combos() const { return combos_; }
+    HeroCombos& mutable_combos() { return combos_; }
+    // A yellow potion (0x562470 with a time below 0): every combo is ready.
+    void refill_combos();
     ArtBar& art_bar() { return art_bar_; }
     const ArtBar& art_bar() const { return art_bar_; }
     // Rune aus dem Rucksack lesen (rules/runes.h): lernt oder hebt ihre Kunst und verbraucht sie; false, wenn der
@@ -126,6 +130,7 @@ public:
         int attribute_points = 0, skill_points = 0, health = 0;
         HeroInventory inventory;
         int skills_to_learn = 0;
+        HeroCombos combos{};
     };
     void restore(Restore r);
 
@@ -146,6 +151,7 @@ private:
     rules::CombatBlock block_;
     HeroInventory inv_;
     std::vector<HeroArt> arts_;
+    HeroCombos combos_{};
     ArtBar art_bar_;
     HeroBoost boost_;
     rules::RiderBonus rider_;

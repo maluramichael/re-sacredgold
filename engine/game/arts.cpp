@@ -422,7 +422,7 @@ void fill_art_bar(HeroCharacter& hero) {
     ArtBar& bar = hero.art_bar();
     const std::vector<uint16_t> order = bar_order(hero);
     for (uint16_t& id : bar.ids)
-        if (id && !find_art(hero, id)) id = 0;
+        if (id && !is_combo_slot(id) && !find_art(hero, id)) id = 0;
     for (uint16_t& slot : bar.ids) {
         if (slot) continue;
         for (const uint16_t id : order)
@@ -449,7 +449,7 @@ void cycle_art_slot(HeroCharacter& hero, int slot) {
 }
 
 bool put_art_in_slot(HeroCharacter& hero, int slot, uint16_t id) {
-    if (slot < 0 || slot >= art_slot_count(hero) || !find_art(hero, id)) return false;
+    if (slot < 0 || slot >= art_slot_count(hero) || (!is_combo_slot(id) && !find_art(hero, id))) return false;
     fill_art_bar(hero);
     ArtBar& bar = hero.art_bar();
     for (uint16_t& other : bar.ids)
@@ -556,6 +556,7 @@ void HeroArts::regenerate(float dt) {
     std::vector<rules::ArtSlot> slots = to_slots(arts);
     rules::tick_arts(slots, spell, art, dt);
     for (size_t i = 0; i < arts.size(); ++i) arts[i].remaining = slots[i].remaining;
+    regenerate_combos(dt);
 }
 
 // Benutzen (0x562470): einmal je Ausführung, die Zeit der Kunst auf alle ihrer Art.
@@ -563,6 +564,10 @@ void HeroArts::start_regen() {
     if (action_.started_regen) return;
     action_.started_regen = true;
     std::vector<HeroArt>& arts = hero().mutable_arts();
+    if (combo_.run || combo_.mark) {  // the use goes to the combos, the single arts stay as they are
+        if (const HeroArt* a = find_art(hero(), action_.id)) use_combos(a->regeneration);
+        return;
+    }
     std::vector<rules::ArtSlot> slots = to_slots(arts);
     for (size_t i = 0; i < arts.size(); ++i)
         if (arts[i].id == action_.id) rules::use_art(slots, i);
@@ -687,14 +692,27 @@ std::vector<ArtFx> HeroArts::take_fx() {
 
 ArtOrder HeroArts::order(uint32_t target, double x, double y, int floor) {
     if (c_.hero_dead()) return ArtOrder::Refused;
+    if (combo_.run) return ArtOrder::Busy;  // dropped (0x530186)
     fill_art_bar(hero());
     const uint16_t id = hero().art_bar().ids[hero().art_bar().selected];
+    if (is_combo_slot(id)) {
+        ComboRun o;
+        o.run = id - kComboId + 1;
+        o.target = target;
+        o.x = x;
+        o.y = y;
+        o.floor = floor;
+        return run_combo(o);
+    }
     return id ? make(id, target, x, y, floor) : ArtOrder::Refused;
 }
 
 ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int floor) {
+    const int step_level = combo_.level;  // of a combo step: made at it, whether the art is ready or not
+    if (combo_.run && !step_level) return ArtOrder::Busy;
     if (c_.hero_dead()) return ArtOrder::Refused;
     if (playing() && !action_.acted) return ArtOrder::Busy;
+    if (!combo_.run && !action_.id) combo_.mark = 0;  // the hero was idle (0x542C91)
     update_times();
     const HeroArt* e = find_art(hero(), id);
     if (!e) return ArtOrder::Refused;
@@ -704,7 +722,7 @@ ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int fl
     const rules::WeaponArtRecord* wa = rules::known_weapon_art(id);
     if (!sp && !wa) return ArtOrder::Missing;
     const int launch = sp ? sp->launch : wa->launch;
-    const int level = level_of(*e);
+    const int level = step_level ? step_level : level_of(*e);
     Game& g = s_.game();
     const Hero& h = g.hero();
     if (target && !c_.attackable(target)) target = 0;
@@ -726,7 +744,7 @@ ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int fl
     if (s_.has_horses() && s_.horses().riding() &&
         !rules::art_on_horseback(sp ? sp->flags : wa->flags, wc == 7 || wc == 12 || wc == 13 || wc == 14))
         return ArtOrder::Refused;
-    if (e->remaining > 0.01f) {
+    if (!step_level && e->remaining > 0.01f) {
         if (t) {  // nicht bereit: der Held geht hin (0x6172C0)
             c_.cancel();
             g.walk_to(t->x, t->y, t->floor);
@@ -749,7 +767,9 @@ ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int fl
         return ArtOrder::Refused;
     if (const ArtOrder special = may_make_special(id, t); special != ArtOrder::Started) return special;
 
-    c_.cancel();
+    const ComboRun combo = combo_;
+    c_.cancel();  // gives up the fight; a step's own order does not end its combo
+    combo_ = combo;
     c_.hero_.phase = HeroFight::Phase::Idle;
     c_.hero_.phase_time = 0;
     action_ = Action();
@@ -777,12 +797,14 @@ ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int fl
 }
 
 void HeroArts::cancel_order() {
+    end_combo();  // a walk the player orders ends the combo (0x542C6A)
     if (action_.id && action_.approaching) finish();
 }
 
 void HeroArts::reset() {
     finish();
     if (flying_.object) land_throw(flying_.x0, flying_.y0);
+    combo_ = ComboRun();
     release_weak(true);
     effects_.clear();
     held_.clear();
@@ -1497,6 +1519,7 @@ void HeroArts::run(double dt, bool world_tick) {
 void HeroArts::tick(double dt, bool world_tick) {
     now_ += dt;
     if (world_tick) regenerate(0.1f);  // 0x562730 auf dem Takt der Welt
+    tick_combos();
     const size_t before = effects_.size();
     const bool night = effect_of_night() != nullptr;
     tick_flight();

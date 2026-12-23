@@ -1,6 +1,7 @@
 #include "game/savegame.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <map>
 #include <stdexcept>
@@ -36,7 +37,8 @@ constexpr uint32_t kTagLevels = save_tag('C', 'L', 'V', 'L');   // Stufen der FÃ
 constexpr uint32_t kTagScene = save_tag('S', 'C', 'E', 'N');    // Modi und Warteschlangen der Skripte (#3705)
 // Noch zu lernende Fertigkeiten (Karte 3717). Fehlt er, folgen sie aus Stufe und gehaltenen Fertigkeiten.
 constexpr uint32_t kTagLearn = save_tag('L', 'E', 'R', 'N');
-constexpr uint32_t kTagMap = save_tag('M', 'A', 'P', 'S');  // aufgedeckte Karte (Karte 3711)
+constexpr uint32_t kTagCombos = save_tag('C', 'M', 'B', 'O');  // saves without it: four empty combos
+constexpr uint32_t kTagMap = save_tag('M', 'A', 'P', 'S');     // aufgedeckte Karte (Karte 3711)
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 constexpr uint32_t kTagScriptWorld = save_tag('S', 'W', 'L', 'D');  // Pools und Regionen (script_world.h)
 constexpr uint32_t kTagRegions = save_tag('R', 'E', 'G', 'N');      // gelaufene Region<n>Init (#3756)
@@ -318,6 +320,32 @@ void read_character(SaveReader& r, const HeroCharacter& base, HeroCharacter::Res
     if (inv.has_held) inv.held = read_item(r);
     out.inventory = HeroInventory(s.hero_class);
     if (!out.inventory.restore(inv)) bad("Das Inventar des Helden passt nicht (Platz belegt oder Kennung doppelt)");
+}
+
+void write_combos(SaveWriter& w, const HeroCombos& combos) {
+    for (const HeroCombo& c : combos) {
+        for (int i = 0; i < 4; ++i) {
+            w.u32(c.arts[i]);
+            w.u16(c.levels[i]);
+        }
+        w.f32(c.wait);
+        w.f32(c.speed);
+        w.f32(c.done);
+    }
+}
+
+void read_combos(SaveReader& r, HeroCombos& out) {
+    for (HeroCombo& c : out) {
+        for (int i = 0; i < 4; ++i) {
+            c.arts[i] = r.u32();
+            c.levels[i] = r.u16();
+        }
+        c.wait = r.f32();
+        c.speed = r.f32();
+        c.done = r.f32();
+        if (!std::isfinite(c.wait) || !std::isfinite(c.speed) || !std::isfinite(c.done) || c.wait <= 0)
+            bad("Invalid combo of the hero");
+    }
 }
 
 // ---- Population ------------------------------------------------------------------------------------------
@@ -987,6 +1015,8 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
         read_hero(r, st.hero, st.building_states);
     } else if (tag == kTagChar) {
         read_character(r, base, st.character);
+    } else if (tag == kTagCombos) {
+        read_combos(r, st.character.combos);
     } else if (tag == kTagPop) {
         st.next_id = r.u32();
         const size_t nc = r.count(kCreatureMin);
@@ -1071,7 +1101,7 @@ bool is_core_tag(uint32_t t) {
     return t == kTagTime || t == kTagHero || t == kTagChar || t == kTagPop || t == kTagCombat || t == kTagScript ||
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
-           t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions;
+           t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions;
 }
 
 constexpr bool kFlying = true;
@@ -1266,6 +1296,11 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         w.i32(s.character().skills_to_learn());
         append_section(out, kTagLearn, w);
+    }
+    {
+        SaveWriter w;
+        write_combos(w, s.character().combos());
+        append_section(out, kTagCombos, w);
     }
     {
         SaveWriter w;

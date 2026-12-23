@@ -195,6 +195,19 @@ const HudPiece kPieces[] = {
     {320, "GUI_main_12.TGA", 148, 221, 188, 178},
     {321, "GUI_main_12.TGA", 188, 221, 148, 178},
 #include "hud/art_pieces.inc"
+    // The symbols of the four combos (read in the GOG exe 2.28 at 0x9ECEB0): grey, pale, vivid.
+    {801, "GUI_combo01.TGA", 0, 128, 63, 191},
+    {802, "GUI_combo01.TGA", 0, 64, 63, 127},
+    {803, "GUI_combo01.TGA", 0, 0, 63, 63},
+    {804, "GUI_combo01.TGA", 64, 128, 127, 191},
+    {805, "GUI_combo01.TGA", 64, 64, 127, 127},
+    {806, "GUI_combo01.TGA", 64, 0, 127, 63},
+    {807, "GUI_combo01.TGA", 128, 128, 191, 191},
+    {808, "GUI_combo01.TGA", 128, 64, 191, 127},
+    {809, "GUI_combo01.TGA", 128, 0, 191, 63},
+    {810, "GUI_combo01.TGA", 192, 128, 255, 191},
+    {811, "GUI_combo01.TGA", 192, 64, 255, 127},
+    {812, "GUI_combo01.TGA", 192, 0, 255, 64},
     // Kunstseite des Inventars (0x9ECEB0): Rahmen der Symbole (174) und die Hintergründe der Klassen (1487 bis 1510),
     // am 21.12.2026 selbst an der GOG-Exe 2.28 gelesen.
     {174, "GUI_main_05.TGA", 192, 192, 255, 255},
@@ -339,6 +352,11 @@ ArtImages art_images(uint32_t kind, uint32_t id) {
             return {r->images[0], r->images[1], r->images[2]};
     }
     return {};
+}
+
+ArtImages combo_images(int index) {
+    const auto first = uint16_t(801 + 3 * index);
+    return {first, uint16_t(first + 1), uint16_t(first + 2)};
 }
 
 int portrait_image(int hero_class) {

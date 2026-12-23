@@ -40,6 +40,7 @@ struct OriginalSaveEdit {
         std::optional<uint32_t> experience, gold;
         std::optional<int> level, attribute_points, skill_points, skills_to_learn;
         std::optional<std::array<uint8_t, 6>> attribute_spent;
+        std::optional<HeroCombos> combos;
     } hero;
 
     // Skriptvariablen nach Namen (Rohbytes wie im Skript); nur Variablen, die der Grundstand schon führt.

@@ -43,6 +43,8 @@ struct ArtImages {
     int grey = 0, pale = 0, vivid = 0;
 };
 ArtImages art_images(uint32_t kind, uint32_t id);
+// The symbol of a combo (0..3), by its records at 0x955348 (+0x24..+0x2C).
+ArtImages combo_images(int index);
 
 // Bildnis der Klasse (0x435D30 laut interface.md "The portraits' column"): 1 Seraphim 1255, 2 Gladiator 1257,
 // 3 Kampfmagier 1256, 4 Dunkelelf 1260, 5 Waldelfe 1261, 6/7 Vampirin 1259, 8 Zwerg 1438, 9 Dämonin 1437.

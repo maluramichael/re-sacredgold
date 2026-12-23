@@ -127,6 +127,12 @@ inline Bytes hero_record() {
     set16(c, 1049, 1);     // noch zu lernende Fertigkeiten
     set32(c, 1051, 1234);  // Gold
     set16(c, 1067, 2);     // Stufe
+    set16(c, 1229, 4);     // four empty combos behind the arts (none here)
+    for (size_t k = 0; k < 4; ++k) {
+        set16(c, 1231 + 38 * k, uint16_t(0x200 + k));
+        setf(c, 1231 + 38 * k + 26, 1.0f);
+        setf(c, 1231 + 38 * k + 30, 1.0f);
+    }
     Bytes r;
     add32(r, 3);
     add32(r, 0xBAADBEEFu);

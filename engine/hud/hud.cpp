@@ -145,6 +145,16 @@ void Hud::drink(game::HeroCharacter& hero, int kind, HudFrame& out) {
         return;
     }
     const game::InventoryItem* it = inv.item(id);
+    if (rules::is_combo_potion(it->type)) {
+        // ponytail: every cocktail fills every combo (balance time / PotionDiv is at least 24 times the wait), so no
+        // size is looked at.
+        hero.refill_combos();
+        inv.remove(id);
+        out.sounds.push_back(kSoundDrink[id % 3]);
+        out.sounds.push_back(kSoundUseItem);
+        out.message = "Combos filled";
+        return;
+    }
     const int size = rules::healing_potion_size(it->type);
     if (size < 0) {
         out.message = "Wirkung dieses Tranks fehlt noch";
@@ -557,14 +567,21 @@ void Hud::draw_bar(Ui& ui, game::HeroCharacter& hero, double day_minutes) {
         const RectF r = art_slot(i);
         const bool chosen = hero.art_bar().selected == i;
         const HeroArt* art = game::find_art(hero, hero.art_bar().ids[i]);
-        const ArtImages ai = art ? art_images(art->kind, art->id) : ArtImages{};
+        ArtImages ai = art ? art_images(art->kind, art->id) : ArtImages{};
+        bool ready = art && art->remaining <= 0.01f;
+        float done = art && art->regeneration > 0 ? 1.0f - art->remaining / art->regeneration : 0.0f;
+        if (const uint16_t id = hero.art_bar().ids[i]; game::is_combo_slot(id)) {
+            const HeroCombo& c = hero.combos()[size_t(id - kComboId)];
+            ai = combo_images(id - kComboId);
+            ready = c.done >= c.wait;
+            done = c.done / c.wait;
+        }
         if (!ai.vivid) {
             draw_piece(ui, img, chosen ? 479 : 635, r, kBarA);
-        } else if (art->remaining <= 0.01f) {
+        } else if (ready) {
             draw_piece(ui, img, chosen ? ai.vivid : ai.pale, r, kBarA);
         } else {
             draw_piece(ui, img, ai.grey, r, kBarA);
-            const float done = art->regeneration > 0 ? 1.0f - art->remaining / art->regeneration : 0.0f;
             const float rows = std::floor(64.0f * std::clamp(done, 0.0f, 1.0f));
             if (rows > 0)
                 draw_piece_part(ui, img, ai.vivid, 0, 64 - rows, 64, rows, RectF{r.x, r.y + 64 - rows, 64, rows}, kBarA,
