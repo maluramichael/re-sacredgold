@@ -852,8 +852,8 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
             return Step::Busy;
         }
         if (close_by && frames_ < foe_leave_until_) {  // his blows did not land: goes around him, a side at a time
-            static const int kSides[4][2] = {{3, 0}, {0, 3}, {-3, 0}, {0, -3}};
-            const int* side = kSides[foe_side_ % 4];
+            static const int sides[4][2] = {{3, 0}, {0, 3}, {-3, 0}, {0, -3}};
+            const int* side = sides[foe_side_ % 4];
             walk_click(v, c->cell_x() + side[0], c->cell_y() + side[1]);
             cooldown_ = 30;
             return Step::Busy;
