@@ -1,6 +1,7 @@
 // The spells of the creatures (game/creature_spells.h, docs/combat/creature-spells.md, SAC-6008).
 #include "art_fixture.h"
 #include "game/creature_spells.h"
+#include "game/savegame.h"
 
 namespace {
 
@@ -134,4 +135,43 @@ SACRED_TEST_DATA(combat_creature_arts_ward) {
     for (int i = 0; i < 200; ++i) turned += f.arts().turns_spell(1, 10) ? 1 : 0;
     // Level 1: c = 14, chance 14 / (1 + 9 + 14) = 58 %.
     check(turned > 80 && turned < 150, "about 58 of 100 turned: " + std::to_string(turned) + " of 200");
+}
+
+// The creatures' side of the same: the stone on the hero, a fireball in flight and the sprinters' aura, which
+// must still be taken back after a load.
+SACRED_TEST_DATA(combat_creature_arts_saved) {
+    ArtFixture f(game_dir, 1);
+    const uint32_t leader = f.goblin(6, 0, 212), sprinter = f.goblin(6, 1, 211), mage = f.goblin(6, 2, 48);
+    check(leader && sprinter && mage, "three casters");
+    for (const uint32_t id : {leader, sprinter, mage})
+        if (game::CreatureFight* fight = f.combat().ensure(id)) fight->level = fight->block.level = 5;
+    game::CreatureSpells& spells = f.combat().spells();
+    auto order = [&](uint32_t id, int spell) {
+        spells.start(*f.creature(id), *f.combat().ensure(id), spell, {f.hero().x, f.hero().y});
+    };
+    const float attack = f.combat().ensure(sprinter)->block.attack;
+    order(leader, 72);
+    for (int i = 0; i < 180; ++i) {  // the sprinter runs off: keep it beside its leader until the act
+        f.creature(sprinter)->x = f.creature(leader)->x + 100;
+        f.creature(sprinter)->y = f.creature(leader)->y;
+        f.run(kDt);
+    }
+    const float boosted = f.combat().ensure(sprinter)->block.attack;
+    order(mage, 5);
+    for (int i = 0; i < 180 && spells.flying() == 0; ++i) f.run(kDt);
+    spells.hold_hero(3.0);
+    const size_t flying = spells.flying();
+    check(boosted > attack * 3 && flying > 0, "a fireball in flight, the sprinter strengthened");
+    const std::vector<uint8_t> state = game::save_session(*f.s);
+
+    spells.reset();
+    std::string err;
+    check(game::load_session_state(*f.s, ByteView(state.data(), state.size()), &err), "load: " + err);
+    check(spells.hero_held() && spells.flying() == flying && spells.boosted(leader),
+          "stone, fireball and aura are back");
+    f.creature(leader)->gone = f.creature(mage)->gone = true;  // they would cast again
+    f.run(60.0);                                               // the aura lasts 20 + 6 level seconds
+    const float left = f.combat().ensure(sprinter)->block.attack;
+    check(!spells.hero_held() && spells.flying() == 0, "stone and fireball end");
+    check(std::fabs(left - attack) < 0.5f, "the aura is taken back: " + num(left) + " of " + num(attack));
 }

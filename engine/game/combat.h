@@ -118,7 +118,7 @@ struct DamageNumber {
     static constexpr double kFull = 0.7, kLife = 1.8, kRise = 30.0;
 };
 
-// What a caster is about (game/creature_spells.h); not in the save: a cast lasts a second.
+// What a caster is about (game/creature_spells.h).
 struct CasterState {
     int spell = 0;        // of the running cast (phase Strike), 0 a strike by hand
     double x = 0, y = 0;  // the point of the order
@@ -158,7 +158,7 @@ struct CreatureFight {
     int size = 130;       // Größe des Typs für die Reichweite (0x4DBC60)
     uint32_t target = 0;  // Gegner dieser Kreatur: 0 der Held, sonst eine Kreatur (Attack 92); Spielstand CTGT
     CasterState cast;
-    // Raised by spell 43: its next death gives no experience. ponytail: not saved, a loaded corpse pays again.
+    // Raised by spell 43: its next death gives no experience.
     bool raised = false;
 };
 

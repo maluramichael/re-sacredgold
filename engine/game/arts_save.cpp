@@ -6,8 +6,10 @@
 
 #include "game/arts.h"
 #include "game/combat.h"
+#include "game/creature_spells.h"
 #include "game/hero_character.h"
 #include "game/save_io.h"
+#include "game/session.h"
 
 namespace sacred::game {
 namespace {
@@ -157,6 +159,25 @@ struct ArtsSave {
             all(io, f.block.damage_min[k], f.block.damage_max[k], f.block.damage_factor[k]);
     }
 
+    // The creatures' side (creature_spells.h): what flies, the stone on the hero, the sprinters' aura.
+    template <class IO, class S>
+    static void spells(IO& io, S& s) {
+        all(io, s.now_, s.held_until_);
+        list(io, s.missiles_, [&](auto& m) {
+            all(io, m.caster, m.spell, m.level, m.x, m.y, m.dx, m.dy, m.speed, m.radius);
+            all(io, m.start, m.until, m.next, m.rehit, m.turn, m.floor, m.harmless);
+            items(io, m.damage);
+        });
+        list(io, s.boosts_, [&](auto& b) { all(io, b.id, b.until, b.factor, b.resist); });
+    }
+
+    // A caster's cast under way and its wait.
+    template <class IO, class F>
+    static void cast(IO& io, F& f) {
+        auto& c = f.cast;
+        all(io, c.spell, c.x, c.y, c.floor, c.aid, c.ready, c.stand, c.moves, c.after, f.raised);
+    }
+
     template <class IO, class A>
     static void walk(IO& io, A& arts) {
         all(io, arts.now_, arts.bloodlust_, arts.ran_out_at_, arts.strikes_);
@@ -171,6 +192,15 @@ void HeroArts::save(SaveWriter& w) const {
     Out io{w};
     ArtsSave::walk(io, *this);
     ArtsSave::thrown(io, *this);
+    ArtsSave::spells(io, c_.spells());
+    std::vector<uint32_t> casters;
+    for (const Creature& c : s_.population().creatures())
+        if (const CreatureFight* f = c_.fight(c.id); f && (f->cast.spell || f->cast.ready > 0 || f->raised))
+            casters.push_back(c.id);
+    list(io, casters, [&](uint32_t id) {
+        io(id);
+        ArtsSave::cast(io, *c_.fight(id));
+    });
 }
 
 void HeroArts::load(SaveReader& r) {
@@ -178,6 +208,14 @@ void HeroArts::load(SaveReader& r) {
     ArtsSave::walk(io, *this);
     flying_.block = hero().block();
     ArtsSave::thrown(io, *this);
+    ArtsSave::spells(io, c_.spells());
+    for (size_t i = r.count(kMinEntry); i > 0; --i) {
+        uint32_t id = 0;
+        io(id);
+        CreatureFight gone;  // of a creature that is not there: read and dropped
+        CreatureFight* f = c_.ensure(id);
+        ArtsSave::cast(io, f ? *f : gone);
+    }
     apply_boost();  // what the effects lay on the hero, and the flight
 }
 

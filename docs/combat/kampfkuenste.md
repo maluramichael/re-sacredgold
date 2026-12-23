@@ -58,7 +58,7 @@ Code: `engine/game/arts_cry.cpp`, test `combat_arts_battle_cry`. Handler `0x6828
 
 Code: `engine/game/arts_save.cpp`, sections `ARTR` and `ABAR` of our save, tests `combat_arts_saved` and `combat_arts_bar_of_the_original`.
 
-- The original's save holds every object (`0x602300`) with its creature block: the art in progress, the arrows in flight, the effect objects and the step of a combo. Ours holds the same as far as the engine has it: the action, effects, areas, bolts, delayed strikes, summons, flight and combo. Visuals and particle systems are not saved, a clip goes on from the saved time.
+- The original's save holds every object (`0x602300`) with its creature block: the art in progress, the arrows in flight, the effect objects and the step of a combo. Ours holds the same as far as the engine has it: the action, effects, areas, bolts, delayed strikes, summons, flight and combo, and of the creatures' spells (SAC-6008) what flies, the stone or cage on the hero, the sprinters' aura and a cast under way. Visuals and particle systems are not saved, a clip goes on from the saved time.
 - The bar is in the hero's inventory block at `+0xC90`: five slots for two banks (bank 1 is the Vampiress at night), 20 bytes each, record of slot s and bank b at `20 * (2 s + b)`, kind u16 at +0, id u32 at +4 (writer `0x5D94C0`); the selected slot is a u16 at `+0xD5A`. The engine reads it from original saves and hero templates.
 - On purpose unlike the original: its load drops effect objects that check the stamp of caster or target (ground poison, bleeding), which `saves.md` calls a defect. We keep them.
 - Not built: the second bank of the bar. The engine has one bar for both forms of the Vampiress.

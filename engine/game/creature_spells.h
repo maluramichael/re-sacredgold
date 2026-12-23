@@ -2,7 +2,7 @@
 // The spells of the creatures (docs/combat/creature-spells.md): who casts what and when (0x43C540, 0x4D4E50, 0x4D31C0),
 // the act (0x522480, its time 0x521D60) and what then flies at the heroes. Owned by Combat like HeroArts. Only the
 // machine that simulates the creature runs a cast; a player of a network game plays the sights from the cast's message
-// (show) and takes his hits from the host. Running casts and what flies are not in the save.
+// (show) and takes his hits from the host. Casts under way and what flies are saved with the arts (arts_save.cpp).
 #include <cstdint>
 #include <functional>
 #include <vector>
@@ -10,6 +10,8 @@
 #include "game/combat.h"
 
 namespace sacred::game {
+
+struct ArtsSave;
 
 // How a creature type fights with spells (the mark at +0x25F, 0x43C540).
 enum class CasterKind : uint8_t { None, Low, Mage, Dragon, BigDemon, Prince, Guard, CageOnly, IceElf, GodsChild };
@@ -35,6 +37,8 @@ struct SpellAim {
 };
 
 class CreatureSpells {
+    friend struct ArtsSave;
+
 public:
     CreatureSpells(Combat& combat, GameSession& session);
 
