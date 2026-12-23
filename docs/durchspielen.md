@@ -1,6 +1,6 @@
 # Durchspielen: der Autopilot
 
-Stand 09.12.2026, Karten 3543, 3592, 3601, 3602, 3605, 3607, 3611, 3612, 3613 und 3706. Der Autopilot spielt den Slice vom Programmstart an in einem Lauf, nur mit dem, was ein Spieler hat (re-playbook Handbuch Abschnitte 30 und 31). Er liest den Spielzustand und die gezeichneten Rahmen, um Ziele zu finden, und gibt ausschließlich Maus und Tasten zurück: dieselben Eingaben, die auch ein Testskript liefert, ohne dessen Spielbefehle (`tp`, `spawn`, `attack`, `walk`, `save`, `load`). Weg und Quellen: `docs/loesungsweg.md`.
+Stand 23.12.2026, Karten 3543, 3592, 3601, 3602, 3605, 3607, 3611, 3612, 3613 und 3706. Der Autopilot spielt den Slice vom Programmstart an in einem Lauf, nur mit dem, was ein Spieler hat (re-playbook Handbuch Abschnitte 30 und 31). Er liest den Spielzustand und die gezeichneten Rahmen, um Ziele zu finden, und gibt ausschließlich Maus und Tasten zurück: dieselben Eingaben, die auch ein Testskript liefert, ohne dessen Spielbefehle (`tp`, `spawn`, `attack`, `walk`, `save`, `load`). Weg und Quellen: `docs/loesungsweg.md`.
 
 ## Aufruf
 
@@ -77,7 +77,7 @@ Was sie gesenkt hat, alles mit den Eingaben eines Spielers:
 
 Verworfen, weil gemessen schlechter: schwer verletzt auf dem eigenen Weg zurücklaufen, bis die Verfolger aufgeben. Hinter ihm stehen wieder neue Gegner, und der Weg zurück kostet mehr Leben als der Kampf (bis zu 164 Hilfen allein in `18_lindwurmpass`). Kampfkünste weglassen ist ebenfalls schlechter (`20_vilya`: 85 statt 70 Schaden je Tötung).
 
-Der Lauf dauert damit rund 15.000 s Spielzeit statt 9.700 s, die äußere Zeitgrenze von `tools/autopilot.ps1` und des Testfalls steht deshalb auf 2.700 s.
+Der Lauf dauert damit rund 15.000 s Spielzeit statt 9.700 s, die äußere Zeitgrenze von `tools/autopilot.ps1` und des Testfalls steht seit dem 23.12.2026 auf 3.600 s: the run now goes through `28_luft` and took about 2,700 s under Windows with other work on the machine (SAC-3706).
 
 Stand davor (09.12.2026, unter Windows, Startwert 1): 129 Hilfen, 127 davon ohne Heiltrank im Rucksack. Was sie gesenkt hat (Karte 3706, alles mit denselben Eingaben, die ein Spieler hat): Kampfkünste mit der rechten Taste (`Autopilot::use_art`: wählt mit der linken Taste den Platz der bereiten Kunst, klickt dann mit der rechten auf den Gegner, wartet eine laufende Kunst ab; im Lauf 416 Einsätze), Beute einsammeln, die sich lohnt (Gold, Heiltränke, Runen, Besseres als er trägt, bis 6 Zellen, nur in Ruhe), und Anlegen und Runenlesen mit dem Rechtsklick im Rucksack (`Autopilot::scavenge`, `tidy`; "Besser" heißt Summe aus Schaden, Angriff, Verteidigung und Widerständen, Waffen nur gegen die Waffe derselben Art, keine Bögen). Die Startwerte 2 und 3 sind mit diesem Stand nicht neu gefahren. Die Zahlen des Kampfs sind gegen das Original gemessen und nicht härter (`module-combat.md` "Ist der Kampf zu hart?"). Die Zahl der Hilfen schwankt mit jeder Änderung am Zufall um ein Dutzend je Abschnitt (Beweis: derselbe Stand bis `22_khorad_nur` hatte 135, nach den Änderungen dieser Karte 115). Wer weit draußen fällt, steht wieder in der Kapelle (der Heimatpunkt, den die Skripte versetzen, ist von dort aus zu weit weg für die Wegmarken) und findet mit den Wegmarken nicht zurück.
 
@@ -161,19 +161,15 @@ Oder `sacred.exe -showcase-record <datei.mp4>` (Launcher: Reiter Developer, Feld
 | `22_khorad_nur` | S11 | Torwächter und Orkschamane von Khorad-Nur, Dämonenhorn: Quest 55 endet, Quest 56 beginnt | läuft |
 | `23_braverock` | S11 | Lara Aisha (`res:18239`, Quest 56 endet), der Spitzel Pry (`res:18243`), Quest 57 beginnt, zur Taverne der Hauptstadt (2506,2194) | läuft |
 | `24_kanalisation` | S11 | in die Taverne, hinter Pry her über drei Ebenen der Kanalisation ins Lager der Rebellen, Prinz Valor (Quest 57 endet, 58 beginnt), Shareefa (Quest 58 endet, 59 beginnt) | läuft |
-
-### Erkundung (noch nicht im Beweislauf)
-
-| Abschnitt | Inhalt | Stand |
-|---|---|---|
-| `25_klosterfeste` | der Teleporter im Lager (152,4298) in die Hauptstadt, rund 2.150 Zellen zur Klosterfeste, die Oberin (`res:18245`): Quest 59 endet, Quest 50 beginnt | Erkundung läuft (mit Cheats); im Beweislauf nicht gefahren |
-| `26_bibliothek` | die Eisriesen der Klosterfeste, dann zum Eingang der Bibliothek der Ahnen (1328,1630, drinnen um 5536,2277) | Erkundung läuft bis in die Bibliothek (Ankunft 5533,2276); Hologramm und Buch (Quest 50) nicht gefahren: der Kompass zeigt dort 5623,2257, der geplante Weg dorthin (90 Zellen) läuft aber über den Ausgang der Bibliothek und setzt den Helden wieder bei 1361,1604 vor der Klosterfeste ab (zweimal gefahren, auch mit Halbmesser 1). Laut Wegplanung (11.12.2026, #3873, nicht am Original geprüft, vermutet): vom Eingang 5533,2276 führt zu Fuß nur die Zellenspalte x 5621 des Ausgangs `tprausHQ_5.7.3` zum Kompassziel. Dann müsste die Route hinaus und durch die andere Tür wieder hinein (`gate`); wo Hologramm und Buch liegen, ist offen. Die Wegplanung meidet Flächen, deren Skript den Helden versetzt, wenn es einen anderen Weg gibt (Test `interact_march_teleport`) |
+| `25_klosterfeste` | S12 | der Teleporter im Lager (152,4298) in die Hauptstadt, rund 2.150 Zellen zur Klosterfeste, die Oberin (`res:18245`): Quest 59 endet, Quest 50 beginnt | läuft |
+| `26_bibliothek` | S12 | die Eisriesen der Klosterfeste, durch den Keller (5.7, hinaus über 5.7.3) und den Teleporter 5.8 in die Bibliothek der Ahnen | läuft |
+| `27_buch` | S12 | the hologram (`res:18213`; its trigger `KellerEing50` covers only 3987..3988,6276..6278, so the route walks with radius 1) and the book, then Shareefa: Quest 61 begins | läuft |
+| `28_luft` | S12 | out through the cellar exit 5.7.4 to the click area of the element of air (`area 857 1755`) | läuft |
 
 ## Lücken
 
-Zurzeit hält keine Zeile `gap` den Lauf auf: er endet nach `24_kanalisation` mit offener Quest 59 (Quest 55 endet im Gespräch mit dem Dämonenhorn, Quest 56 beginnt, Lara Aisha und der Spitzel Pry beenden sie und beginnen Quest 57, Prinz Valor und Shareefa im Lager der Rebellen beenden sie, Quest 59 beginnt).
+No `gap` line stops the run: it ends after `28_luft` with Quest 61 open (the element of air is taken). Still to build, in the order of `docs/plan.md` steps S13 to S17: the elements of fire, water and earth, Quests 67, 71 to 74 and 81 with the credits (`GAMEFINALWIN81`). Where those scripts point: `docs/loesungsweg.md`.
 
-- `23_braverock` läuft seit dem 09.12.2026 im Beweislauf (Exitcode 0 nach 876 s, 4 Hilfen; der Weg von Khorad-Nur nach Braverock ist rund 2.200 Zellen weit). Die Taverne ist ein Teleport (`OMO-1tpreinHQ_5.6.2a`, 5084,632), `OMO57Follow1_57` und `OMO57Follow2_57` führen hinter Pry in den Keller, drei Ebenen Kanalisation (`gate` mit Ankunft 258,4659, 565,4399, 160,4342) führen ins Lager bei 142,4295 (`24_kanalisation`, im Beweislauf 1 Hilfe, im Erkundungslauf ohne). Weiter im Erkundungslauf: `25_klosterfeste` und `26_bibliothek`; Hologramm und Buch der Bibliothek (`DlgHologram50`, `NimmtBuch50`, danach Shareefa `DlgShareef61`, Quest 61) und alle Quests danach (65, 67, 71 bis 74, 81 mit `GAMEFINALWIN81`, dem Abspann) sind nicht gefahren; der Weg dorthin besteht nach den Skripten (`Init61` bis `Init81`) aus mindestens fünf weiteren Abschnitten mit Elementen sammeln (Luft, Erde, Wasser, Feuer), Staudamm, Keller der Gegner und dem Herzen (`HerzLiegt74`).
 - `talk` und `touch` zählen den Klick, wenn die Kreatur danach weg ist (Dämonenhorn `res:18238`: `Cinematic2` beginnt Quest 56 und entfernt sie), `22_khorad_nur` nutzt es.
 - Ganz ohne Hilfe laufen erst zwei von acht Startwerten (Median 2,5 bis zum Lager der Rebellen, Abschnitt "Hilfen"). Der Held ist dort mit Stufe 11 bis 16 unterwegs (rund 750 Tötungen) und kämpft sich durch dichte Goblinlager.
 

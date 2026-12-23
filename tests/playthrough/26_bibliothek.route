@@ -1,6 +1,6 @@
 # Quest 50: Eisriesen greifen die Klosterfeste an (Init50, ScriptAni50, TotEisriesen), danach in die Bibliothek der
 # Ahnen. Das Hologramm steht hinter Teleporter 5.8 (Gang bei 3987,6278 ruft KellerEing50, der Zeitgeber stellt es auf).
-step S11
+step S12
 limit 3000
 protect on
 hunt 1348 1649 25

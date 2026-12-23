@@ -1,7 +1,7 @@
 # Quest 59: der Teleporter im Lager der Rebellen (MakeTeleporter59, 152,4298) setzt in die Hauptstadt (2507,2200); von
 # dort zur Klosterfeste im Eisbachtal (Kompass 1346,1648) und zur Oberin (res:18245, DlgOberin50: Init50 beendet
 # Quest 59 und beginnt Quest 50).
-step S11
+step S12
 limit 3000
 protect on
 gate 152 4298 2507 2200

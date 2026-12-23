@@ -67,6 +67,20 @@ Neue Orakel-Läufe, die dafür nötig wären (Stand 09.12.2026: das Image `re-sa
 
 Danach in dieser Reihenfolge (eigene Schritte, sobald S10 fertig ist): erstes Gespräch und erste Quest, Händler, Questbuch und Karte, Kampfkünste, Tag und Nacht, das ganze Startgebiet.
 
+## After S10: the main quest to the credits (S11 to S17)
+
+Order of the game from the Seraphim's script tree (`bin/TYPE_NPC_SERAPHIM`, disassembler `engine/script/disasm.h`, read 23.12.2026, SAC-3706). Each step is done when the autopilot plays it in the proof run: player input only, no cheat but invulnerability (`protect on`), helps counted, target zero. The rules for S0 to S10 (pictures against the oracle) do not apply here. Where an actor or a place stands is taken from the scripts; how the original plays these scenes is not checked against the oracle or videos.
+
+| Step | Quests | Content | Script functions | Route sections | State |
+|---|---|---|---|---|---|
+| S11 | 9 to 59 | chapel to the rebel camp | `docs/loesungsweg.md` | `07_quest` to `24_kanalisation` | in the proof run |
+| S12 | 59, 50, 61 | monastery, ice giants, hologram and book, Shareefa, the element of air | `Init50`, `NimmtBuch50`, `Init61`, `NimmtElementLuft` | `25_klosterfeste` to `28_luft` | in the proof run |
+| S13 | 61 (65 side step) | fire (compass 1708,4115 after it), water (element at 200,3299), earth (element at 4513,489); `ElementAbfrage` sends the hero back to Shareefa | `posElementFeuer1`, `posElementWasser1`, `posElementErde`, `NimmtElement*`, `ElementAbfrage`, `Dialog:DlgTorfstecher`, `SwitchPump65` | to build | open |
+| S14 | 67, 71 | Shareefa, the fifth element, Shaddar's diary, the cellar (Glubba is optional), Prince Valor, DeMordrey in the throne room | `Init67`, `NimmtElementLeere`, `TagebuchShaddar67`, `Dialog:DlgPrinzValor71`, `Init71`, `TotDeMordrey` | to build | open |
+| S15 | 72, 73 | scene with Valor and Shareefa, the sacred symbol, to the daemon | `Dialog:DlgPrinzValor72`, `Init72`, `AnimEnd72`, `Init73`, `NimmtSacredSymbol73`, `OMO73ZumDaemon73` | to build | open |
+| S16 | 74, 81 | the heart and its plinth, the daemon, the mage in the Sternental, the finale and the credits | `Init74`, `HerzLiegt74`, `TakeHeart74`, `DaemonStirbt74`, `ShaddarGeht74`, `Init81`, `Dialog:DlgMagier81`, `Goto_Finale81`, `GAMEFINALWIN81`, `GAMEEND81` | to build | open |
+| S17 | all | one proof run from program start to the credits with zero helps, then the other classes | | all | open |
+
 ## Grundlagen
 
 Was der Slice unterwegs braucht und schon steht (Einzelheiten in `docs/xp-build.md`, Abschnitt "Stand"):

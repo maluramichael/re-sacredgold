@@ -1,7 +1,7 @@
 # Quest 61, erstes Element (Luft): aus der Bibliothek zurück, durch den Keller zum Ausgang 5.7.4, nur dort beginnt der
 # Weg nach Westen. Die Klickfläche (857,1755, Ebene 2) liegt auf nicht begehbaren Zellen: `area` klickt auf ihre Zelle,
 # die Exe liest dort nur das Klickbit (Karte 3988); NimmtElementLuft nimmt das Element.
-step S11
+step S12
 limit 6000
 protect on
 gate 4091 6307 1320 1521
