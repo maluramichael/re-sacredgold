@@ -167,7 +167,7 @@ private:
     // Ein Klick auf den Boden Richtung Zelle; solange der Held noch läuft, wartet er ihn ab (höchstens 2 s).
     void walk_click(AutopilotView& v, int cx, int cy);
     void attack_click(AutopilotView& v, uint32_t enemy, bool right = false);
-    void use_click(AutopilotView& v, uint32_t id, bool creature);
+    void use_click(AutopilotView& v, uint32_t id, bool creature = false);
     // Geht auf die Kreatur zu; true, wenn er nah genug zum Ansprechen steht.
     bool walk_up_to(AutopilotView& v, const game::Creature& c);
     void click_creature(AutopilotView& v, uint32_t id);

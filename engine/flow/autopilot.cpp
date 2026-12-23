@@ -719,7 +719,7 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
         const uint32_t door = doors.closed_door(st_.way[i].x, st_.way[i].y);
         if (!door || cells(h.cell_x(), h.cell_y(), st_.way[i].x, st_.way[i].y) > 7) continue;
         say(format("march: Tür bei %d,%d öffnen", st_.way[i].x, st_.way[i].y));
-        use_click(v, door, false);
+        use_click(v, door);
         cooldown_ = 120;
         return Step::Busy;
     }
@@ -741,7 +741,7 @@ Autopilot::Step Autopilot::touch_object(AutopilotView& v, const game::WorldObjec
         return Step::Busy;
     }
     ++st_.tries;
-    use_click(v, o.id, false);
+    use_click(v, o.id);
     cooldown_ = 120;
     return Step::Busy;
 }
@@ -818,7 +818,7 @@ Autopilot::Step Autopilot::step_open(AutopilotView& v, const RouteStep& s) {
         fail("der Behälter lässt sich nicht öffnen");
         return Step::Failed;
     }
-    use_click(v, box->id, false);
+    use_click(v, box->id);
     cooldown_ = 120;
     return Step::Busy;
 }
@@ -940,7 +940,7 @@ Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
         return Step::Busy;
     }
     st_.target = target;
-    use_click(v, target, false);
+    use_click(v, target);
     cooldown_ = 60;
     return Step::Busy;
 }
@@ -1149,30 +1149,43 @@ Autopilot::Step Autopilot::step_equip(AutopilotView& v) {
     }
 }
 
+namespace {
+
+enum class Expected { Met, Unmet, Unknown };
+
+Expected met(bool yes) {
+    return yes ? Expected::Met : Expected::Unmet;
+}
+
+Expected expectation(game::GameSession& session, const interact::Interaction& in, const RouteStep& s) {
+    const std::string& what = s.args[0];
+    const size_t n = s.args.size();
+    if (what == "quest" && n == 3) {
+        const interact::QuestRecord* q = in.journal().find(number(s, 1));
+        const bool open = s.args[2] == "open";
+        return met(q && q->entered() && (q->state == interact::QuestState::Open) == open);
+    }
+    if (what == "kills" && n == 2)
+        return met(session.has_combat() && session.combat().stats().kills >= uint64_t(number(s, 1)));
+    // expect area <cx> <cy> gone: die Klickfläche ist ausgelöst (66)
+    if (what == "area" && n == 4) return met(!area_there(in, number(s, 1), number(s, 2)));
+    if (what == "dialog" && n == 3) {  // expect dialog <name> <function>: she offers it
+        const game::Creature* c = session.population().find_creature(s.args[1]);
+        return met(c && c->dialog && c->dialog_name == s.args[2]);
+    }
+    if (what == "clear" && n == 4) return met(clear_of_enemies(session, number(s, 1), number(s, 2), number(s, 3)));
+    return Expected::Unknown;
+}
+
+}  // namespace
+
 Autopilot::Step Autopilot::step_expect(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     const interact::Interaction* in = v.interaction();
     if (!session || !in || v.state() != State::Playing) return Step::Busy;  // still loading (-autopilot-from)
-    const std::string& what = s.args[0];
-    if (what == "quest" && s.args.size() == 3) {
-        const interact::QuestRecord* q = in->journal().find(number(s, 1));
-        const bool open = s.args[2] == "open";
-        if (q && q->entered() && (q->state == interact::QuestState::Open) == open) return Step::Done;
-    } else if (what == "kills" && s.args.size() == 2) {
-        if (session->has_combat() && session->combat().stats().kills >= uint64_t(number(s, 1))) return Step::Done;
-    } else if (what == "area" &&
-               s.args.size() == 4) {  // expect area <cx> <cy> gone: die Klickfläche ist ausgelöst (66)
-        if (!area_there(*in, number(s, 1), number(s, 2))) return Step::Done;
-    } else if (what == "dialog" && s.args.size() == 3) {  // expect dialog <name> <function>: she offers it
-        const game::Creature* c = session->population().find_creature(s.args[1]);
-        if (c && c->dialog && c->dialog_name == s.args[2]) return Step::Done;
-    } else if (what == "clear" && s.args.size() == 4) {
-        if (clear_of_enemies(*session, number(s, 1), number(s, 2), number(s, 3))) return Step::Done;
-    } else {
-        fail("unbekannte Erwartung");
-        return Step::Failed;
-    }
-    fail("Erwartung nicht erfüllt: " + s.text());
+    const Expected result = expectation(*session, *in, s);
+    if (result == Expected::Met) return Step::Done;
+    fail(result == Expected::Unknown ? std::string("unbekannte Erwartung") : "Erwartung nicht erfüllt: " + s.text());
     return Step::Failed;
 }
 
@@ -1537,7 +1550,7 @@ bool Autopilot::scavenge(AutopilotView& v) {
     scav_target_ = target;
     scav_since_ = frames_;
     ++scavenged_;
-    use_click(v, target, false);
+    use_click(v, target);
     cooldown_ = 30;
     return true;
 }
