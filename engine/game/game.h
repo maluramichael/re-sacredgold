@@ -116,6 +116,8 @@ public:
     void steer(double ux, double uy, Gait gait = Gait::Run);
     void release();
     void stop();
+    // The way under way is walked facing back (0x4FD0F0, step back from a target too close); any new order ends it.
+    void walk_backwards(bool on) { backwards_ = on; }
     // Den Helden während eines Sprungs einer Kampfkunst versetzen (ohne Auslöser, wie 0x44DED0).
     void move_hero(double ux, double uy) {
         hero_.x = ux;
@@ -171,6 +173,7 @@ private:
     Hero hero_;
     bool mounted_ = false;
     bool flying_ = false;
+    bool backwards_ = false;
     Path last_path_;
     std::map<uint32_t, uint16_t> states_;
     std::vector<CellPos> entered_cells_;

@@ -6,11 +6,12 @@
 // "The spells' executor", "The Seraphim's spells"; dort am Code der GOG-Exe 2.28 gelesen, hier übernommen, kein
 // Code), Töne nach docs/re/sound.md "Spells and arts". Die Figur HeroArts gehört dem Kampf (game/combat.h) und
 // benutzt dessen Treffer, Kreaturen und Ereignisse. Gelernte Künste, Stufen und Restzeiten stehen in
-// HeroCharacter::arts() und damit im Spielstand; laufende Wirkungen, Geschosse und die Belegung der Plätze nicht.
+// HeroCharacter::arts() und damit im Spielstand, die Belegung der Plätze und alles Laufende auch (arts_save.cpp).
 #include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
+#include <random>
 #include <vector>
 
 #include "game/coords.h"
@@ -24,7 +25,10 @@ namespace sacred::game {
 
 class Combat;
 class GameSession;
+struct ArtsSave;
 class HeroCharacter;
+class SaveReader;
+class SaveWriter;
 struct Creature;
 struct FightPose;
 
@@ -169,13 +173,19 @@ public:
     void tick(double dt, bool world_tick);
     // true, solange der Held mit einer Kunst beschäftigt ist; der Kampf tut dann selbst nichts.
     bool act(double dt, bool world_tick);
-    // Ein Klick auf den Boden gibt eine Kunst auf, zu der der Held noch läuft.
+    // A click gives up an art the hero still walks to, and ends a running combo (arts_order.cpp).
     void cancel_order();
     // Tod des Helden, Spielstand: alles Laufende weg.
     void reset();
+    // Everything that runs: the art, its effects, areas, shots and what they called (arts_save.cpp). load expects a
+    // reset() before it; throws on data that does not parse.
+    void save(SaveWriter& w) const;
+    void load(SaveReader& r);
     bool busy() const { return action_.id != 0; }
     bool playing() const { return action_.id != 0 && !action_.approaching; }
     uint16_t current() const { return action_.id; }
+    // The playing art holds the hero: a walk ordered now is lost (+0x200 bit 0x10).
+    bool holds_hero() const;
     // Sprünge, 1018 und 1019: Schläge gehen am Helden vorbei (0x503AF9, Bit 0x10).
     bool spares_hero() const;
     FightPose pose() const;
@@ -227,6 +237,7 @@ public:
     void apply_remote_effect(uint32_t creature_id, int kind, double amount, double dx, double dy);
 
 private:
+    friend struct ArtsSave;  // arts_save.cpp walks the structs below
     struct Action {
         uint16_t id = 0;  // 0: keine
         ArtStyle style = ArtStyle::None;
@@ -245,6 +256,8 @@ private:
         uint32_t last_struck = 0;
         double face_x = 1, face_y = 0;
         double from_x = 0, from_y = 0, to_x = 0, to_y = 0;  // Sprung
+        bool stepping = false;                              // walking backwards away from a target too close
+        int after_act = 0;                                  // world ticks since the act
         double fly = -1;                                    // Sekunden im Flug, < 0 nicht
         double aux[4] = {};                                 // Platz für die Sonderkünste der Klassen
         uint32_t aux_id = 0;
@@ -375,11 +388,26 @@ private:
     void update_times();
     void regenerate(float dt);
     void start_regen();
-    void begin();
+    // at_order: made where the order found the hero, so the class may cry (arts_cry.cpp).
+    void begin(bool at_order);
     void finish() { action_.id = 0; }
     void run(double dt, bool world_tick);
     void cast();
+    // ---- The way to the art's distance (arts_order.cpp, 0x4FD0F0) ----
+    // Started: the hero stands right and begins. Walking: on the way. Refused: no way.
+    ArtOrder approach(const Creature& t);
     void walk_to_action(double dt);
+    // When the step back looks for its point: 16 directions at the order, 8 on the way.
+    enum class StepBack : uint8_t { AtOrder, OnTheWay };
+    // A point the step back can end on: the art's distance from the target, seen from the hero.
+    std::optional<CellPos> step_back_point(const Creature& t, StepBack when) const;
+    bool start_step_back(const Creature& t, StepBack when);
+    // A walk ordered while the art plays ends it, unless the art holds the hero (0x52EE6B); true: it ended.
+    bool cut_by_walk();
+    // A click on a foe after the act ends the art, the plain attack follows.
+    void take_click(bool world_tick);
+    // ---- Cries (arts_cry.cpp) ----
+    void cry(bool at_order);
     bool alive(uint32_t id) const;
     // Angreifbare lebende Kreaturen auf der Ebene des Helden, nah bei (x, y), nach Entfernung.
     // Where the thrown blade of 1054 is now and how close a body has to be; false with empty hands.
@@ -537,6 +565,7 @@ private:
     uint16_t fx_art_ = 0;       // gesetzt, solange eine Fläche oder ein Geschoss trifft (Takt), sonst 0
     double now_ = 0;
     int strikes_ = 0;
+    std::minstd_rand cry_dice_{1};  // cries are only heard: they must not move the fight's dice
 };
 
 }  // namespace sacred::game

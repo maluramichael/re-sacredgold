@@ -22,6 +22,7 @@ HeroCharacter::Restore make_character(const GameData& gd, const OriginalHero& h,
     r.sheet = made.sheet();
     r.arts = made.arts();
     r.combos = made.combos();
+    r.art_bar = made.art_bar();
     r.attribute_points = made.attribute_points();
     r.skill_points = made.skill_points();
     r.skills_to_learn = made.skills_to_learn();

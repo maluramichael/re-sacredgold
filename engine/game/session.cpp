@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "assets/vfs.h"
+#include "game/arts.h"
 #include "game/hero_character.h"
 #include "game/horses.h"
 
@@ -168,6 +169,7 @@ void GameSession::update(double dt) {
     if (!loaded()) return;
     time_ += dt;
     store_.tick();
+    if (combat_ && combat_->arts().holds_hero()) game_->stop();  // the walk is lost before he moves
     game_->update(dt);
     CellPos tp;
     if (host_->take_hero_teleport(tp)) game_->place_hero(tp);

@@ -131,6 +131,7 @@ public:
         HeroInventory inventory;
         int skills_to_learn = 0;
         HeroCombos combos{};
+        ArtBar art_bar;
     };
     void restore(Restore r);
 

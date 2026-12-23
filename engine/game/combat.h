@@ -90,7 +90,8 @@ struct CombatEvent {
         Experience,  // Erfahrung für eine Tötung (amount)
         Loot,        // Gegenstand fällt (amount = Platz in drops())
         Footstep,    // Schritt des Helden
-        Art          // Ton einer Kampfkunst (sound), amount = Kunst
+        Art,         // Ton einer Kampfkunst (sound), amount = Kunst
+        Cry          // battle cry of the hero (sound), amount = art; one at a time
     };
     Kind kind = Kind::Hit;
     uint32_t actor = 0;   // Kreatur, 0 = Held

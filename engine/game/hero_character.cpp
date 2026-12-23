@@ -54,6 +54,9 @@ void HeroCharacter::load(const HeroTemplate& t, uint32_t hero_class, bool other_
     sheet_.hero_class = int(hero_class);
     arts_ = t.stats.arts;
     combos_ = t.stats.combos;
+    art_bar_ = ArtBar();
+    std::copy(t.backpack.art_slots.begin(), t.backpack.art_slots.end(), art_bar_.ids);
+    art_bar_.selected = t.backpack.art_selected;
     attribute_points_ = t.stats.attribute_points;
     skill_points_ = t.stats.skill_points;
     skills_to_learn_ = t.stats.skills_to_learn;
@@ -259,6 +262,7 @@ void HeroCharacter::restore(Restore r) {
     sheet_ = std::move(r.sheet);
     arts_ = std::move(r.arts);
     combos_ = r.combos;
+    art_bar_ = r.art_bar;
     boost_ = HeroBoost();
     attribute_points_ = r.attribute_points;
     skill_points_ = r.skill_points;

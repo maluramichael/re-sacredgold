@@ -91,6 +91,7 @@ void Game::stop() {
     hero_.direct = false;
     hero_.cut = false;
     hero_.run_on = 0;
+    backwards_ = false;
 }
 
 void Game::arrive() {
@@ -159,11 +160,13 @@ void Game::start(Gait gait) {
 bool Game::walk_to(double ux, double uy, int floor, Gait gait) {
     if (!find_way(ux, uy, floor, true)) return false;
     hero_.direct = false;
+    backwards_ = false;
     start(gait);
     return true;
 }
 
 void Game::steer(double ux, double uy, Gait gait) {
+    backwards_ = false;
     const double speed = gait == Gait::Walk ? cfg_.walk_speed : cfg_.run_speed;
     const double dx = ux - hero_.x, dy = uy - hero_.y;
     const double d = std::sqrt(dx * dx + dy * dy);
@@ -233,8 +236,9 @@ void Game::advance(double dt) {
         const double dx = w.x - hero_.walk_x, dy = w.y - hero_.walk_y;
         const double d = std::sqrt(dx * dx + dy * dy);
         if (d > 1e-6) {
-            hero_.dir_x = dx / d;
-            hero_.dir_y = dy / d;
+            const double facing = backwards_ ? -1.0 : 1.0;
+            hero_.dir_x = dx / d * facing;
+            hero_.dir_y = dy / d * facing;
         }
         if (d <= left) {
             hero_.walk_x = w.x;
