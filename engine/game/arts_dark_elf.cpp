@@ -163,7 +163,7 @@ bool HeroArts::run_dark_elf(double u, bool end) {
                 e.level = L;
                 e.from = now_;
                 e.until = now_ + w->factor_base + w->factor_step * L;
-                if (a.id == 1045) e.deflect = L;  // Pfeile ablenken wie das Lichtschild (Wirkung 0x19)
+                if (a.id == 1045) e.deflect = L;     // Pfeile ablenken wie das Lichtschild (Wirkung 0x19)
                 if (a.id == 1046) e.spell_ward = L;  // Zauber ablenken (Wirkung 0x1A)
                 add_effect(e);
                 start_regen();

@@ -119,7 +119,7 @@ struct DamageNumber {
 
 // What a caster is about (game/creature_spells.h); not in the save: a cast lasts a second.
 struct CasterState {
-    int spell = 0;  // of the running cast (phase Strike), 0 a strike by hand
+    int spell = 0;        // of the running cast (phase Strike), 0 a strike by hand
     double x = 0, y = 0;  // the point of the order
     int floor = 0;
     uint32_t aid = 0;    // the friend of a heal

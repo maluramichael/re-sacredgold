@@ -71,7 +71,7 @@ private:
         double rehit = 0;  // 0: gone after the first hit
         double turn = 0;   // radians per second toward the nearest hero
         int floor = 0;
-        float damage[4] = {};  // all zero: the caster's own strike
+        float damage[4] = {};   // all zero: the caster's own strike
         bool harmless = false;  // a player's copy
     };
     // Effects 1, 2 and 7 to 10 of the sprinters' aura (72).

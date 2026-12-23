@@ -262,7 +262,7 @@ private:
         int level = 1;
         int bolts = 0;  // 16 (1018) oder 17 (1019)
         int deflect = 0;
-        int spell_ward = 0;  // 1046: its level
+        int spell_ward = 0;    // 1046: its level
         int arrows = 0;        // 1005: Pfeile je Schuss
         int strike_value = 0;  // Wirkung 18 (1016): ganzer Wert, den die Klinge je Sekunde auf einen Gegner gibt
         double next_strike = 0;

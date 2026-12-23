@@ -928,7 +928,7 @@ void Combat::update(double dt) {
     if (look) look_acc_ = std::fmod(look_acc_, kLook);
 
     arts_->tick(dt, tick);
-    spells_->tick(dt);  // after the arts: its sights go on top of theirs
+    spells_->tick(dt);           // after the arts: its sights go on top of theirs
     if (spells_->hero_held()) {  // stone or cage: no step, no strike
         s_.game().stop();
         cancel();
@@ -1508,8 +1508,8 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
         if (f.phase_time >= f.strike_len) {
             // Kette (fight.md "The strike's end and its chain"): Ziel lebt, steht näher als R + 30 und ist zu sehen;
             // Typen mit Marke dann in einem von vier Fällen, alle anderen immer.
-            const bool chain =
-                !f.cast.spell && !lost && d < r + 30.0 && sees_cell(c, tcx, tcy) && (!chain_marked(c.type) || (random_.next() & 3) == 0);
+            const bool chain = !f.cast.spell && !lost && d < r + 30.0 && sees_cell(c, tcx, tcy) &&
+                               (!chain_marked(c.type) || (random_.next() & 3) == 0);
             if (chain)
                 creature_start_strike(c, f, true);
             else {

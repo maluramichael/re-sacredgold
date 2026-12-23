@@ -5,8 +5,8 @@
 
 #include "game/actors.h"
 #include "game/arts.h"
-#include "game/creature_spells.h"
 #include "game/combat.h"
+#include "game/creature_spells.h"
 #include "game/game.h"
 #include "game/hero_character.h"
 #include "game/session.h"
