@@ -547,13 +547,14 @@ SACRED_TEST(launcher_window_roundtrip) {
         STARTUPINFOA si = {};
         si.cb = sizeof(si);
         PROCESS_INFORMATION pi = {};
-        DWORD code = 99;
+        DWORD code = 99;  // not started, or not gone even after TerminateProcess
         if (CreateProcessA(exe.c_str(), &cmd[0], nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si, &pi)) {
-            if (WaitForSingleObject(pi.hProcess, 30000) == WAIT_OBJECT_0)
-                GetExitCodeProcess(pi.hProcess, &code);
-            else
-                TerminateProcess(pi.hProcess, 98);
-            WaitForSingleObject(pi.hProcess, 5000);
+            // Generous: tools/check.ps1 runs at BelowNormal priority, a start can take over a minute on a busy machine.
+            const DWORD limit_ms = 5 * 60 * 1000, start = GetTickCount();
+            if (WaitForSingleObject(pi.hProcess, limit_ms) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 98);
+            if (WaitForSingleObject(pi.hProcess, limit_ms) == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &code);
+            std::printf("launcher -dump: PID %lu, exit %lu after %lu ms\n", pi.dwProcessId, code,
+                        GetTickCount() - start);
             CloseHandle(pi.hThread);
             CloseHandle(pi.hProcess);
         }
