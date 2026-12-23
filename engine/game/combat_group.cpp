@@ -14,9 +14,8 @@ void Combat::alarm_group(const Creature& from, uint32_t target, int one_in) {
     if (from.group == 0 || (one_in > 1 && random_.below(one_in) != 0)) return;
     std::vector<uint32_t> idle;
     for (const Creature& c : s_.population().creatures()) {
-        if (c.id == from.id || c.group != from.group || c.gone || c.dead || c.remote ||
-            !(c.hostile || (c.flags & 1u) != 0))
-            continue;
+        if (c.id == from.id || c.group != from.group || c.gone || c.dead || c.remote) continue;
+        if (!c.hostile && (c.flags & 1u) == 0) continue;  // nur Feinde des Helden
         if (c.scripted || c.goto_pending || arts_->holds(c.id) || arts_->converted(c.id)) continue;
         const CreatureFight* f = fight(c.id);
         if (!f || f->phase == CreatureFight::Phase::Idle) idle.push_back(c.id);
