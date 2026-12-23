@@ -34,8 +34,8 @@ void check_arrows(ArtFixture& f, bool bow) {
         return;
     }
     // Harter Schlag mit Bogen (1062): schießt aus der Ferne, der Held geht nicht heran.
-    const uint32_t far = f.goblin(8);
-    const game::ArtOrder hh = f.make(1062, far);
+    const uint32_t distant = f.goblin(8);
+    const game::ArtOrder hh = f.make(1062, distant);
     f.run(3.0);
     check(hh == game::ArtOrder::Started && f.arts().strikes() > 0,
           "1062 mit Bogen: Pfeil aus dem Stand (Schläge " + std::to_string(f.arts().strikes()) + ")");
@@ -190,16 +190,16 @@ SACRED_TEST_DATA(combat_bow) {
     check(f.combat().health_ring(0).alpha > 0, "Lebensring am kämpfenden Helden");
 
     again(f);
-    const uint32_t far = f.goblin(8);
+    const uint32_t distant = f.goblin(8);
     f.combat().set_held(false);
     bool ordered = true;
     for (int i = 0; i < 5; ++i) {  // ein Klick ein Schuss, nicht jeder trifft
-        ordered = f.combat().attack_here(0, 0, far) && ordered;
+        ordered = f.combat().attack_here(0, 0, distant) && ordered;
         f.run(1.5);
     }
     check(ordered, "Strg+Klick auf die Kreatur");
     f.run(3.0);
-    check(f.hero().x == x && f.hero().y == y && f.lost(far) > 0, "Strg+Klick trifft von der Stelle aus");
+    check(f.hero().x == x && f.hero().y == y && f.lost(distant) > 0, "Strg+Klick trifft von der Stelle aus");
 
     f.combat().take_events();
     check(f.combat().attack_here(x + 300.0, y, 0), "Strg+Klick auf den Boden");

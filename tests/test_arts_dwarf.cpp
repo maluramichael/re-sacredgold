@@ -26,9 +26,9 @@ SACRED_TEST_DATA(combat_arts_dwarf) {
         f.run(1.0);
     }
     check(rings(f) >= 2, "56: Minen liegen, " + std::to_string(rings(f)));
-    const uint32_t near = f.goblin(1);
+    const uint32_t nearby = f.goblin(1);
     f.run(3.0);
-    check(f.lost(near) > 0, "56: eine Mine geht unter dem Goblin hoch, Schaden " + std::to_string(f.lost(near)));
+    check(f.lost(nearby) > 0, "56: eine Mine geht unter dem Goblin hoch, Schaden " + std::to_string(f.lost(nearby)));
 
     again(f);
     check(started(f.make(1082, 0)) && f.arts().effect_left(1082) > 35, "1082: Abschlag 39 + L Sekunden");

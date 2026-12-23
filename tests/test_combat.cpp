@@ -29,8 +29,8 @@
 #include "scene/actor_models.h"
 #include "scene/scene_outfit.h"
 #include "world/sectors.h"
-#undef near  // der Mischer (flow/soundtrack.h) bringt windows.h mit
-#undef far
+#undef nearby  // der Mischer (flow/soundtrack.h) bringt windows.h mit
+#undef distant
 
 using namespace sacred;
 using sacred::test::check;
@@ -722,20 +722,20 @@ SACRED_TEST_DATA(combat_experience_loot) {
     std::vector<interact::GroundItem> gi;  // ohne die Gegenstände, die Skripte selbst hingelegt haben
     for (const interact::GroundItem& g : f.in->ground_items())
         if (!g.scripted) gi.push_back(g);
-    int gold = 0, items = 0, near = 0;
+    int gold = 0, items = 0, nearby = 0;
     for (const interact::GroundItem& g : gi) {
         if (g.item.gold > 0)
             ++gold;
         else
             ++items;
         for (const game::WorldObject& o : f.s->population().objects())
-            if (o.id == g.object && !o.gone && std::hypot(o.px - f.hero().x, o.py - f.hero().y) < 400) ++near;
+            if (o.id == g.object && !o.gone && std::hypot(o.px - f.hero().x, o.py - f.hero().y) < 400) ++nearby;
     }
     std::printf("     %d Tötungen, %llu Beutestücke, %zu am Boden (Gold %d, Gegenstände %d), %d nahe, Stufe %d\n",
-                kills, (unsigned long long)cb.stats().drops, gi.size(), gold, items, near, f.ch().level());
+                kills, (unsigned long long)cb.stats().drops, gi.size(), gold, items, nearby, f.ch().level());
     check(cb.stats().drops >= 3 && gi.size() == cb.stats().drops && cb.drops().empty(),
           "Beute (rules::roll_drops) legt die Interaktion vollständig als Bodengegenstände ab");
-    check(near == int(gi.size()), "jedes Stück liegt bei seiner Leiche");
+    check(nearby == int(gi.size()), "jedes Stück liegt bei seiner Leiche");
     check(loot_first, "die Beute fällt vor der Erfahrung (0x533BA8)");
     check(!cb.hero_dead(), "die Heldin überlebt die Goblins");
 }
@@ -856,8 +856,8 @@ SACRED_TEST_DATA(combat_hit_reach) {
     cb.attack(gob);
     for (int i = 0; i < 600 && cb.hero().phase != game::HeroFight::Phase::Strike; ++i) f.step();
     check(cb.hero().phase == game::HeroFight::Phase::Strike, "die Heldin schlägt zu");
-    const double far = 2.0 * cb.reach_to(gob);
-    f.creature(gob)->x = f.hero().x + far;
+    const double distant = 2.0 * cb.reach_to(gob);
+    f.creature(gob)->x = f.hero().x + distant;
     f.creature(gob)->y = f.hero().y;
     const int health = cb.fight(gob)->health;
     cb.take_events();

@@ -23,7 +23,7 @@ using sacred::test::check;
 
 namespace {
 
-bool near(float a, float b, float eps = 1e-5f) {
+bool nearby(float a, float b, float eps = 1e-5f) {
     return std::fabs(a - b) <= eps;
 }
 
@@ -274,8 +274,8 @@ SACRED_TEST_DATA(gamedata_motions) {
     check(index_ok == 3423, "+0x00 und +0x04 sind der eigene Index");
     check(outside == 0, "außerhalb von +0x00..+0x07, +0x46 f32[4], +0x62 f32[9], +0xBE alles 0");
     check(v06 == 1 && wbe == 2, "+0x06 in einem, +0xBE in zwei Sätzen nicht 0 (OpenSacred §4.2)");
-    check(near(m[0].speed_factor(), 0.6f) && near(m[0].hit_fraction(0), 0.401854f) &&
-              near(m[0].hit_fraction(1), 0.508987f),
+    check(nearby(m[0].speed_factor(), 0.6f) && nearby(m[0].hit_fraction(0), 0.401854f) &&
+              nearby(m[0].hit_fraction(1), 0.508987f),
           "Satz 0 (INVALID_MOTION): 0,6 / 0,401854 / 0,508987");
     check(speed == 29, "29 Bewegungen mit eigenem Geschwindigkeitsfaktor (OpenSacred: 29)");
 }
@@ -334,9 +334,9 @@ SACRED_TEST_DATA(gamedata_bin_tables) {
     const GameData& g = data(game_dir);
     const BalanceTable& b = g.balance;
     check(b.image.size() == BalanceTable::kImageSize, "Balance.bin: Abbild 4.896 Byte");
-    check(near(b.f32(BalanceTable::kBalanceDmg), 1.0f) && near(b.f32(BalanceTable::kGameSpeed), 1.25f) &&
-              near(b.f32(BalanceTable::kTransSize), 190.0f) && near(b.f32(BalanceTable::kTransValu), 50.0f) &&
-              b.i32(BalanceTable::kSkillLearn2) == 6 && near(b.f32(BalanceTable::kDaemonDamageBonus), 2.0f),
+    check(nearby(b.f32(BalanceTable::kBalanceDmg), 1.0f) && nearby(b.f32(BalanceTable::kGameSpeed), 1.25f) &&
+              nearby(b.f32(BalanceTable::kTransSize), 190.0f) && nearby(b.f32(BalanceTable::kTransValu), 50.0f) &&
+              b.i32(BalanceTable::kSkillLearn2) == 6 && nearby(b.f32(BalanceTable::kDaemonDamageBonus), 2.0f),
           "BalanceDmg 1,0, GameSpeed 1,25, TransSize 190, TransValu 50, skilllearn2 6, DaemonDamageBonus 2,0");
     check(b.i32(BalanceTable::kDropSonst) == 1000 && b.i32(BalanceTable::kGoldProLevelA) == 20 &&
               b.i32(BalanceTable::kGoldProLevelB) == 2000,
@@ -345,7 +345,7 @@ SACRED_TEST_DATA(gamedata_bin_tables) {
     const int32_t bands[5] = {0, 4, 10, 20, 35};
     bool rows = true;
     for (uint32_t i = 0; i < 5; ++i)
-        rows = rows && near(b.f32(BalanceTable::kWaffenAll + 4 * i), waffen[i]) &&
+        rows = rows && nearby(b.f32(BalanceTable::kWaffenAll + 4 * i), waffen[i]) &&
                b.i32(BalanceTable::kAllOverLv + 4 * i) == bands[i];
     check(rows, "WaffenAll 0,6..0,95 und AllOverLv 0, 4, 10, 20, 35");
     check(b.item_lists.size() == 33 && b.quality_weights.size() == 18 && b.quality_passes.size() == 16 &&
@@ -356,7 +356,7 @@ SACRED_TEST_DATA(gamedata_bin_tables) {
           "Qualitätsgewichte 16, 17 = 300, 544");
     check(b.horses[0].key == 1 && b.horses[0].values[0] == 140 && b.horses[0].values[5] == 55,
           "HorseData Klasse 1: 140, 5, 25, 5, 15, 55, 0");
-    check(b.effect_chances[1].effect == 862 && near(b.effect_chances[1].a, 300) && near(b.effect_chances[1].c, 75),
+    check(b.effect_chances[1].effect == 862 && nearby(b.effect_chances[1].a, 300) && nearby(b.effect_chances[1].c, 75),
           "Effektchance 862: 300, 301, 75");
     size_t regions = 0, region_texts = 0;
     for (const BalanceRegion& r : b.regions)

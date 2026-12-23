@@ -36,7 +36,7 @@ std::string saves_dir(const std::string& game_dir) {
     return path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"), "saves");
 }
 
-bool near(double a, double b) {
+bool nearby(double a, double b) {
     return std::fabs(a - b) < 0.002;
 }
 
@@ -83,7 +83,7 @@ SACRED_TEST(original_save_synthetic) {
     check(s.info.calendar.year == 1370 && s.info.calendar.hour == 9 && s.info.calendar.minute == 45, "Spielkalender");
     check(s.info.picture.width == 128 && s.info.picture.at(0, 0) == 0xFFFF0000u, "Bild aus A4R4G4B4");
     const OriginalHero& h = s.hero;
-    check(h.object_id == 1 && h.floor == 1 && near(h.dir_x, 0.6) && near(h.dir_y, -0.8), "Lage und Richtung");
+    check(h.object_id == 1 && h.floor == 1 && nearby(h.dir_x, 0.6) && nearby(h.dir_y, -0.8), "Lage und Richtung");
     check(h.health == 77 && h.max_health == 130, "Leben");
     check(h.data.stats.level == 2 && h.data.stats.experience == 450 && h.data.stats.gold == 1234 &&
               h.data.stats.skill_points == 2,
@@ -230,7 +230,7 @@ SACRED_TEST_DATA(original_save_files) {
         if (e.minute >= 0) check(s.info.calendar.hour == 8 && s.info.calendar.minute == e.minute, at + "Spielkalender");
         const OriginalHero& h = s.hero;
         check(int(h.x / 53.66563) == e.cell_x && int(h.y / 53.66563) == e.cell_y && h.floor == 1, at + "Lage");
-        check(near(h.dir_x, e.dir_x) && near(h.dir_y, e.dir_y), at + "Richtung");
+        check(nearby(h.dir_x, e.dir_x) && nearby(h.dir_y, e.dir_y), at + "Richtung");
         check(h.health == 119 && h.max_health == 119, at + "Leben");
         check(h.data.stats.level == 1 && h.data.stats.experience == 0 && h.data.stats.gold == 0, at + "Werte");
         check(worn_type(h, 13) == 7901 && worn_type(h, 17) == e.wings, at + "Ausrüstung");
@@ -292,7 +292,7 @@ SACRED_TEST_DATA(original_save_into_session) {
         const game::Hero& h = session->game().hero();
         const bool walked = p == path;
         check(h.cell_x() == (walked ? 3240 : 3233) && h.cell_y() == (walked ? 2510 : 2511) && h.floor == 1, "Lage");
-        check(near(h.x, save.hero.x) && near(h.dir_x, save.hero.dir_x) && near(h.dir_y, save.hero.dir_y),
+        check(nearby(h.x, save.hero.x) && nearby(h.dir_x, save.hero.dir_x) && nearby(h.dir_y, save.hero.dir_y),
               "Punkt und Richtung");
         check(c.level() == 1 && c.experience() == 0 && c.health() == 119 && c.max_health() == 119, "Werte");
         check(c.inventory().gold() == 0, "Gold des Stands, nicht das der Vorlage");

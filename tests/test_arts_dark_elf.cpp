@@ -11,10 +11,10 @@ SACRED_TEST_DATA(combat_arts_dark_elf) {
               "gelernt und umgesetzt: " + std::to_string(id));
 
     uint32_t gob = f.goblin(1);
-    const uint32_t near = f.goblin(2, 1);
+    const uint32_t nearby = f.goblin(2, 1);
     check(started(f.make(1042, gob)), "1042: Natter");
     check(f.arts().held_left(gob) > 10, "1042: das Ziel steht 19,5 + 0,5 L Sekunden, " + num(f.arts().held_left(gob)));
-    check(f.arts().held_left(near) > 10 || f.arts().held_left(near) == 0,
+    check(f.arts().held_left(nearby) > 10 || f.arts().held_left(nearby) == 0,
           "1042: Nachbarn im Umkreis stehen auch (nach dem Wurf)");
 
     again(f);

@@ -30,7 +30,7 @@ using sacred::test::check;
 
 namespace {
 
-bool near(double a, double b, double eps) {
+bool nearby(double a, double b, double eps) {
     return std::fabs(a - b) <= eps;
 }
 
@@ -124,27 +124,28 @@ SACRED_TEST_DATA(rules_balance) {
               bol[5] = {0, 1, 3, 5, 8};
     for (int d = 0; d < 5; ++d) {
         const DifficultyRules r = difficulty_rules(b, Difficulty(d));
-        rows = rows && near(r.proz_aw, aw[d], 1e-4) && near(r.proz_hp, hpr[d], 1e-4) &&
-               near(r.proz_res, res[d], 1e-4) && near(r.proz_exp, exp[d], 1e-4) && r.off_level == off[d] &&
+        rows = rows && nearby(r.proz_aw, aw[d], 1e-4) && nearby(r.proz_hp, hpr[d], 1e-4) &&
+               nearby(r.proz_res, res[d], 1e-4) && nearby(r.proz_exp, exp[d], 1e-4) && r.off_level == off[d] &&
                r.level_kap == kap[d] && r.off_level_proz == olp[d] && r.base_off_level == bol[d];
     }
     check(rows,
           "Schwierigkeitszeilen ProzAW, ProzHP, ProzRes, ProzExp, OffLevel, LevelKap, OffLevelProz, "
           "BaseOffLevel Bronze bis Niob (OS fight.md \"What the difficulty changes\")");
-    check(near(b.row_f(bal::ProzDmg, Difficulty::Bronze), 0.9, 1e-5) && b.row_f(bal::ProzDmg, Difficulty::Gold) == 1.0f,
-          "ProzDmg 0,9 auf Bronze, sonst 1");
+    check(
+        nearby(b.row_f(bal::ProzDmg, Difficulty::Bronze), 0.9, 1e-5) && b.row_f(bal::ProzDmg, Difficulty::Gold) == 1.0f,
+        "ProzDmg 0,9 auf Bronze, sonst 1");
     check(b.i(bal::RegInFight) == 36 && b.i(bal::RegEnemyNear) == 48 && b.i(bal::RegNoEnemy) == 128 &&
               b.i(bal::DropSaft) == 180 && b.i(bal::DropGold) == 300 && b.i(bal::DropWaffe) == 330 &&
               b.i(bal::DropRuestung) == 880 && b.f(bal::WurfWarsch) == 350 && b.i(bal::SlotFeasibility) == 250 &&
               b.i(bal::SlotFeasibility2) == 333 && b.f(bal::HarteSau) == 20,
           "Regeneration 36/48/128, Beute 180/300/330/880, WurfWarsch 350, Sockel 250/333, HarteSau 20");
-    check(b.f(bal::PriceDmg, 0) == 300 && b.f(bal::PriceDmg, 1) == 10 && near(b.f(bal::PriceDmg, 2), 0.4, 1e-6) &&
+    check(b.f(bal::PriceDmg, 0) == 300 && b.f(bal::PriceDmg, 1) == 10 && nearby(b.f(bal::PriceDmg, 2), 0.4, 1e-6) &&
               b.f(bal::PriceRes, 0) == 450 && b.f(bal::PriceAwVw, 1) == 3 && b.f(bal::PriceAwVw, 4) == 4 &&
-              b.f(bal::PriceDFe) == 2 && near(b.f(bal::PriceDGi), 1.7, 1e-6) && b.f(bal::PriceRPh) == 2,
+              b.f(bal::PriceDFe) == 2 && nearby(b.f(bal::PriceDGi), 1.7, 1e-6) && b.f(bal::PriceRPh) == 2,
           "Preise PriceDmg 300/10/0,4, PriceRes 450, PriceAwVw A 3 D 4, Gewichte (OS items.md \"The worth\")");
     check(b.i(bal::HealingPotion, 0) == 120 && b.i(bal::HealingPotion, 2) == 300 && b.i(bal::PotionDiv, 0) == 1,
           "HealingPotion 120/200/300, PotionDiv Bronze 1");
-    check(b.effect_record(811, 3) == 25 && near(b.effect_record(811, 4), 2.5, 1e-6),
+    check(b.effect_record(811, 3) == 25 && nearby(b.effect_record(811, 4), 2.5, 1e-6),
           "Wirkungssatz 811: r3 25, r4 2,5 (OS items.md, Schwert 7901)");
     std::printf("     StartLevMulti %d %d %d %d %d %d, PotionDiv %d %d %d %d %d, PriceBoni %.0f %.0f %.0f %.0f %.0f\n",
                 b.i(bal::StartLevMulti, 0), b.i(bal::StartLevMulti, 1), b.i(bal::StartLevMulti, 2),
@@ -184,19 +185,19 @@ SACRED_TEST_DATA(rules_curves) {
           "Waffenkunde 7 +52 %, 8 +58 % (OS character.md, Fenster Seraphim L14)");
     check(int(skill_curve(b.curve(bal::MK), 5)) == 39 && int(skill_curve(b.curve(bal::MK), 6)) == 46,
           "Magiekunde 5 +39 %, 6 +46 %");
-    check(near(skill_curve(b.curve(bal::HP_VW), 1), 4.0, 1e-4) &&
-              near(skill_curve(b.curve(bal::HP_VW), 51), 130, 1e-3) &&
-              near(skill_curve(b.curve(bal::HP_VW), 50), 128.73, 0.01),
+    check(nearby(skill_curve(b.curve(bal::HP_VW), 1), 4.0, 1e-4) &&
+              nearby(skill_curve(b.curve(bal::HP_VW), 51), 130, 1e-3) &&
+              nearby(skill_curve(b.curve(bal::HP_VW), 50), 128.73, 0.01),
           "HP..VW: Stufe 1 4,00, 51 130,00, 50 128,73 (OH \"The level curve\")");
-    check(near(skill_curve(b.curve(bal::BK_AW), 50), 198.10, 0.01) &&
-              near(skill_curve(b.curve(bal::R_Ph), 50), 247.60, 0.01),
+    check(nearby(skill_curve(b.curve(bal::BK_AW), 50), 198.10, 0.01) &&
+              nearby(skill_curve(b.curve(bal::R_Ph), 50), 247.60, 0.01),
           "BK..AW 50: 198,10; R..Ph 50: 247,60 (OH)");
     check(140 + int(skill_curve(b.curve(bal::BK_SP), 1)) == 146 &&
               140 + int(skill_curve(b.curve(bal::BK_SP), 10)) == 174 &&
               std::min(220, 140 + int(skill_curve(b.curve(bal::BK_SP), 60))) == 220,
           "Tempo Gladiator 146 (Fertigkeit 6 auf 1), 174 (10), 220 (60) (OS fight.md \"NPC's attack\")");
-    check(near(level_factor(20, 1), 29.87, 0.01) && near(level_factor(20, 10), 37.72, 0.01) &&
-              near(level_factor(20, 156), 165, 1e-3),
+    check(nearby(level_factor(20, 1), 29.87, 0.01) && nearby(level_factor(20, 10), 37.72, 0.01) &&
+              nearby(level_factor(20, 156), 165, 1e-3),
           "Stufenfaktor F(1) 29,87, F(10) 37,72, F(156) 165 (OS fight.md, OH \"kernel\")");
     check(skills_opened(b, 1, 6) == 2 && skills_opened(b, 6, 50) == 4 && skill_points_for_level(3) == 2,
           "skilllearn 3, 6 bis Stufe 6; ceil(3 / 2) = 2 Fertigkeitspunkte");
@@ -209,9 +210,9 @@ SACRED_TEST_DATA(rules_health) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);
     check(base_health(22, 22, 22, 22, 1) == 119, "Seraphim Stufe 1: 119 Leben (OS fight.md \"Health\", OH live)");
-    check(near(health_level_curve(b, 1), 0.766667, 1e-5) && near(health_level_curve(b, 2), 0.783333, 1e-5) &&
-              near(health_level_curve(b, 3), 0.8, 1e-5) && near(health_level_curve(b, 60), 1.4, 1e-5) &&
-              near(health_level_curve(b, 100), 1.6667, 1e-4) && near(health_level_curve(b, 216), 2.44, 1e-4),
+    check(nearby(health_level_curve(b, 1), 0.766667, 1e-5) && nearby(health_level_curve(b, 2), 0.783333, 1e-5) &&
+              nearby(health_level_curve(b, 3), 0.8, 1e-5) && nearby(health_level_curve(b, 60), 1.4, 1e-5) &&
+              nearby(health_level_curve(b, 100), 1.6667, 1e-4) && nearby(health_level_curve(b, 216), 2.44, 1e-4),
           "Stufenkurve 0,7667 (1), 0,7833 (2), 0,8 (3), 1,4 (60), 1,67 (100), 2,44 (216), ohne L - s[i]");
     const CombatBlock boss = compute_creature_block(b, creature(g, 577), 3, Difficulty::Bronze, true, false);
     check(boss.max_health == 196,
@@ -250,12 +251,13 @@ SACRED_TEST_DATA(rules_creatures) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);
     const CombatBlock wolf = compute_creature_block(b, creature(g, 512), 1);
-    check(wolf.attack == 13 && near(wolf.defense, 16, 1e-4) && near(wolf.damage_min[0], 3.33, 0.005) &&
-              near(wolf.damage_max[0], 4.43, 0.005) && near(wolf.resistance[0], 4.48, 0.005),
+    check(wolf.attack == 13 && nearby(wolf.defense, 16, 1e-4) && nearby(wolf.damage_min[0], 3.33, 0.005) &&
+              nearby(wolf.damage_max[0], 4.43, 0.005) && nearby(wolf.resistance[0], 4.48, 0.005),
           "Wolf 512 L1: A 13, D 16, physisch 3,33-4,43, Widerstand 4,48 (OS fight.md \"NPC's attack\")");
     const CombatBlock gob = compute_creature_block(b, creature(g, 76), 1);
-    check(near(gob.attack, 18.5, 1e-4) && near(gob.defense, 20.6, 1e-4) && near(gob.damage_min[0], 12.04, 0.005) &&
-              near(gob.damage_max[0], 21.67, 0.005) && near(gob.resistance[0], 6.62, 0.005),
+    check(nearby(gob.attack, 18.5, 1e-4) && nearby(gob.defense, 20.6, 1e-4) &&
+              nearby(gob.damage_min[0], 12.04, 0.005) && nearby(gob.damage_max[0], 21.67, 0.005) &&
+              nearby(gob.resistance[0], 6.62, 0.005),
           "Goblinkrieger 76 L1 unbewaffnet: A 18,5, D 20,6, physisch 12,04-21,67, Widerstand 6,62");
     const CombatBlock sk10 = compute_creature_block(b, creature(g, 32), 10);
     const CombatBlock sk40 = compute_creature_block(b, creature(g, 32), 40);
@@ -294,23 +296,23 @@ SACRED_TEST_DATA(rules_heroes) {
     const HeroTemplate& sera_t = g.heroes[1];
     const CharacterSheet sera = sheet_from_template(sera_t, creature(g, 1));
     const CombatBlock s = compute_hero_block(b, creature(g, 1), hero_input(sera));
-    check(near(s.attack, 28.5, 1e-4) && near(s.defense, 26.4, 1e-4),
+    check(nearby(s.attack, 28.5, 1e-4) && nearby(s.defense, 26.4, 1e-4),
           "Seraphim Start: A 28,50, D 26,40 (OS character.md \"In opensacred-game\")");
-    check(near(s.resistance[0], 2.24, 0.005) && near(s.resistance[1], 1.77, 0.005) &&
-              near(s.resistance[2], 1.52, 0.005) && near(s.resistance[3], 1.75, 0.005),
+    check(nearby(s.resistance[0], 2.24, 0.005) && nearby(s.resistance[1], 1.77, 0.005) &&
+              nearby(s.resistance[2], 1.52, 0.005) && nearby(s.resistance[3], 1.75, 0.005),
           "Seraphim Widerstände 2,24 / 1,77 / 1,52 / 1,75");
-    check(near(s.damage_min[0], 29.79, 0.005) && near(s.damage_max[0], 32.63, 0.005),
+    check(nearby(s.damage_min[0], 29.79, 0.005) && nearby(s.damage_max[0], 32.63, 0.005),
           "Seraphim physisch 29,79-32,63 (Klinge 21-23 * (1 + 0,2987 + Waffenkunde 0,12))");
     check(s.max_health == 119 && s.attack_speed == 154 && s.pace == 132,
           "Seraphim Leben 119, Angriffstempo 154 (140 + 811 14), Gang 132 (130 + 812 2)");
     // Gladiator (Hero00): Schwert 22/28 + 801 von 11 * a0 33 / 100.
     const CharacterSheet glad = sheet_from_template(g.heroes[0], creature(g, 2));
     const CombatBlock gl = compute_hero_block(b, creature(g, 2), hero_input(glad));
-    check(near(gl.attack, 28.5, 1e-4) && near(gl.defense, 22.6, 1e-4) && near(gl.damage_min[0], 40.19, 0.01) &&
-              near(gl.damage_max[0], 49.60, 0.01),
+    check(nearby(gl.attack, 28.5, 1e-4) && nearby(gl.defense, 22.6, 1e-4) && nearby(gl.damage_min[0], 40.19, 0.01) &&
+              nearby(gl.damage_max[0], 49.60, 0.01),
           "Gladiator Start: A 28,50, D 22,60, physisch 40,19-49,60 (OS character.md)");
-    check(near(gl.resistance[0], 2.41, 0.005) && near(gl.resistance[1], 1.41, 0.005) && gl.resistance[2] == 0 &&
-              near(gl.resistance[3], 1.46, 0.005),
+    check(nearby(gl.resistance[0], 2.41, 0.005) && nearby(gl.resistance[1], 1.41, 0.005) && gl.resistance[2] == 0 &&
+              nearby(gl.resistance[3], 1.46, 0.005),
           "Gladiator Widerstände 2,41 / 1,41 / 0 / 1,46");
     // Seraphim Stufe 5, je ein Punkt auf a1 und a3: Faktoren 1,2299 / 1,2299 / 1,2012 / 1,2476.
     StatInput st;
@@ -321,7 +323,7 @@ SACRED_TEST_DATA(rules_heroes) {
     const auto a = attributes_of(st);
     const PerKind r1 = resistances(b, st, a);
     const float raw0 = float(a[kPhysRegen] + a[kEndurance]) / 22.0f;
-    check(near(r1[0] / raw0, 1.2299, 1e-4),
+    check(nearby(r1[0] / raw0, 1.2299, 1e-4),
           "Seraphim L5: Widerstandsfaktor 1,2299 (OS character.md): " + fmt("%.4f", r1[0] / raw0));
     // Kampfkunst der Vorlagen: gespeicherte Regenerationszeit = berechnete (Fertigkeit 25 verkürzt).
     size_t art_ok = 0, art_n = 0;
@@ -337,7 +339,7 @@ SACRED_TEST_DATA(rules_heroes) {
             const float base = w ? weapon_art_regeneration(*w, art.level) : spell_regeneration(*sp, art.level);
             const float t2 = shortened_regeneration(b, base, art.id, skills);
             ++art_n;
-            if (near(t2, art.regeneration, 0.01))
+            if (nearby(t2, art.regeneration, 0.01))
                 ++art_ok;
             else
                 std::printf("     Kunst %u Stufe %u: gespeichert %.2f, gerechnet %.2f\n", art.id, art.level,
@@ -353,42 +355,43 @@ SACRED_TEST_DATA(rules_heroes) {
 SACRED_TEST_DATA(rules_hit_and_damage) {
     const GameData& g = data(game_dir);
     const Balance b(g.balance);
-    check(near(hit_chance(12.02f, 26.4f), 0.313, 0.0005) && near(hit_chance(19.5f, 26.4f), 0.424837, 1e-5),
+    check(nearby(hit_chance(12.02f, 26.4f), 0.313, 0.0005) && nearby(hit_chance(19.5f, 26.4f), 0.424837, 1e-5),
           "Trefferchance A / (A + D): 0,313 (OS Goblin gegen Seraphim), 0,424837 (OH live 19,5/26,4)");
-    check(near(hit_chance(14.3f, 24.4f), 0.370, 0.0005) && near(hit_chance(14.3f, 195.2f), 0.068, 0.0005) &&
+    check(nearby(hit_chance(14.3f, 24.4f), 0.370, 0.0005) && nearby(hit_chance(14.3f, 195.2f), 0.068, 0.0005) &&
               hit_chance_percent(28.5f, 14.0f) == 67,
           "Abwehrhaltung D 24,4 -> 195,2: 0,370 -> 0,068 (OS fight.md \"The hero's defence\"); Fenster in %");
-    check(near(damage_after_resistance(19.466999f, 2.2414f), 17.457, 0.001) &&
-              near(damage_after_resistance(23.291998f, 2.241398f), 21.247356, 1e-4) &&
-              near(damage_after_resistance(21.824999f, 2.241398f), 19.792351, 1e-4),
+    check(nearby(damage_after_resistance(19.466999f, 2.2414f), 17.457, 0.001) &&
+              nearby(damage_after_resistance(23.291998f, 2.241398f), 21.247356, 1e-4) &&
+              nearby(damage_after_resistance(21.824999f, 2.241398f), 19.792351, 1e-4),
           "Schaden d^2 / (d + r): 19,467 -> 17,457 (OS), 23,292 -> 21,247356 (OH live)");
     const float k2 = curve_exponent(0.75f);
-    check(near(k2, 2.0, 1e-5) && near(damage_after_resistance(21.185999f, 2.241398f, k2), 20.992071, 1e-4) &&
-              near(damage_after_resistance(23.210999f, 2.241398f, k2), 23.030998, 1e-4),
+    check(nearby(k2, 2.0, 1e-5) && nearby(damage_after_resistance(21.185999f, 2.241398f, k2), 20.992071, 1e-4) &&
+              nearby(damage_after_resistance(23.210999f, 2.241398f, k2), 23.030998, 1e-4),
           "Exponent k = 2 (Anteil 0,75): 21,186 -> 20,992071, 23,211 -> 23,030998 (OH live)");
-    check(near(curve_exponent(level_share(99)), 7.64, 0.01) && near(curve_exponent(level_share(98)), 6.64, 0.01) &&
-              near(curve_exponent(level_share(100)), 6.64, 0.01) && near(curve_exponent(level_share(0)), 1.0, 1e-6),
+    check(nearby(curve_exponent(level_share(99)), 7.64, 0.01) && nearby(curve_exponent(level_share(98)), 6.64, 0.01) &&
+              nearby(curve_exponent(level_share(100)), 6.64, 0.01) && nearby(curve_exponent(level_share(0)), 1.0, 1e-6),
           "Stufenexponent: n = 99 7,64, n = 98 und >= 100 6,64, n = 0 1 (OS fight.md, Orakel)");
     const float w[9] = {0.65f, 0.625f, 0.6125f, 0.75f, 0.6667f, 0.85f, 0.76f, 0.95f, 0.855f};
     const int lv[9] = {1, 2, 4, 5, 10, 11, 20, 21, 40};
     bool band = true;
-    for (int i = 0; i < 9; ++i) band = band && near(level_band_factor(b, lv[i]), w[i], 1e-3);
+    for (int i = 0; i < 9; ++i) band = band && nearby(level_band_factor(b, lv[i]), w[i], 1e-3);
     check(
         band && std::isinf(level_band_factor(b, 0)),
         "WaffenAll-Faktor (Teilung): 0,65 / 0,625 / 0,6125 / 0,75 / 0,667 / 0,85 / 0,76 / 0,95 / 0,855, L0 unendlich");
     check(std::lround(player_damage_cap(1, Difficulty::Bronze)) == 75 &&
               std::lround(player_damage_cap(1, Difficulty::Niobium)) == 150 &&
-              near(player_damage_cap(60, Difficulty::Bronze), 1358, 1.0),
+              nearby(player_damage_cap(60, Difficulty::Bronze), 1358, 1.0),
           "Schadensgrenze: 75 (L1 Bronze), 150 (L1 Niob), etwa 1.358 (L60) (OS fight.md)");
-    check(near(level_weighting(b, 5, 20), 0.04, 1e-6) && near(level_weighting(b, 18, 20), 0.54023, 1e-4) &&
-              near(level_weighting(b, 80, 92), 0.2, 1e-4) && near(level_weighting(b, 2, 2), 1.0, 1e-6),
+    check(nearby(level_weighting(b, 5, 20), 0.04, 1e-6) && nearby(level_weighting(b, 18, 20), 0.54023, 1e-4) &&
+              nearby(level_weighting(b, 80, 92), 0.2, 1e-4) && nearby(level_weighting(b, 2, 2), 1.0, 1e-6),
           "Gewichtung: Goblin L5 gegen L20 0,04, L18 0,54023, L80 gegen L92 0,2 (OS fight.md)");
-    check(near(range_attack_factor(b, 100), 1.0, 1e-6) && near(range_attack_factor(b, 1000), 0.75, 1e-5) &&
-              near(range_attack_factor(b, 1001), 0.25, 1e-6),
+    check(nearby(range_attack_factor(b, 100), 1.0, 1e-6) && nearby(range_attack_factor(b, 1000), 0.75, 1e-5) &&
+              nearby(range_attack_factor(b, 1001), 0.25, 1e-6),
           "Fernkampf: 1 bis 250, 0,75 bei 1000, dahinter 0,25 (Sprung)");
     Random r(9);
-    check(near(roll_damage(r, 21.635f, 21.635f, 21.635f), 21.63, 1e-4) && near(roll_damage(r, -3, -2, 5), 0.0, 1.01),
-          "Schadenswurf in Hundertsteln, negative Grenzen 0/1");
+    check(
+        nearby(roll_damage(r, 21.635f, 21.635f, 21.635f), 21.63, 1e-4) && nearby(roll_damage(r, -3, -2, 5), 0.0, 1.01),
+        "Schadenswurf in Hundertsteln, negative Grenzen 0/1");
     // Ganzer Schlag: Goblin L1 mit festem Wurf 21,63 (Ende 21,635f: die Exe schneidet 100 * Ende ab) gegen die
     // Seraphim (Widerstand 2,2414) auf Bronze:
     // 21,63 * 0,9 = 19,467 -> 17,457 -> * 0,65 = 11,35 -> 11 Leben (OS fight.md "A strike's resolution").
@@ -410,17 +413,17 @@ SACRED_TEST_DATA(rules_hit_and_damage) {
         const StrikeResult s = resolve_strike(b, rr, atk, def, ctx);
         if (!s.hit) continue;
         ++hits;
-        if (s.damage == 11 && near(s.rolled[0], 19.467, 0.001)) ++right;
+        if (s.damage == 11 && nearby(s.rolled[0], 19.467, 0.001)) ++right;
     }
     const double rate = double(hits) / 4000.0;
-    check(right == hits && near(rate, hit_chance(12.02f * 0.65f, 26.4f), 0.02),
+    check(right == hits && nearby(rate, hit_chance(12.02f * 0.65f, 26.4f), 0.02),
           "Schlag Goblin -> Seraphim: jeder Treffer 11 Leben, Trefferquote " + fmt("%.3f", rate) +
               " (A * ProzAW 0,65 auf Bronze)");
 }
 
 SACRED_TEST(rules_effects) {
-    check(near(rare_effect_chance(10, 300, 301, 75), 4.04, 0.01), "Betäubung 862 (300, 301, 75): Wert 10 -> 4,04 %");
-    check(near(critical_chance(100), 50.5, 1e-4) && rare_effect_chance(1e9f, 100, 100, 98) == 98,
+    check(nearby(rare_effect_chance(10, 300, 301, 75), 4.04, 0.01), "Betäubung 862 (300, 301, 75): Wert 10 -> 4,04 %");
+    check(nearby(critical_chance(100), 50.5, 1e-4) && rare_effect_chance(1e9f, 100, 100, 98) == 98,
           "Kritisch 859: 100 v / (100 + v) + 0,5, höchstens 98");
     Random r(3);
     int lo = 1000, hi = 0;
@@ -481,8 +484,8 @@ SACRED_TEST_DATA(rules_kill_experience) {
           "Erfahrung Goblin (9 + 18 L): L2 an L2 45, blauer Trank 67, L4 an L1 68, an L2 75, L1 an L1 27 "
           "(OS fight.md): " +
               num(x1) + " " + num(x2) + " " + num(x3) + " " + num(x4) + " " + num(x5));
-    check(experience_decay(99) == 1.0f && near(experience_decay(100), 0.985, 1e-6) &&
-              near(experience_decay(150), std::pow(0.975, 41), 1e-6),
+    check(experience_decay(99) == 1.0f && nearby(experience_decay(100), 0.985, 1e-6) &&
+              nearby(experience_decay(150), std::pow(0.975, 41), 1e-6),
           "Abklingen über 99: 0,985^(H - 99), ab 150 0,975^(H - 109) (OH \"Award-side\")");
     k.creature_level_bronze = 10;
     k.hero_level = 10;
@@ -525,7 +528,7 @@ SACRED_TEST_DATA(rules_strike_order) {
     // Enden doppelt genau abgeschnitten, gleiche Enden ohne Wurf (0x569F6D).
     Random r(5);
     const float v = roll_damage(r, 3.33f, 3.33f, 3.33f);
-    check(near(v, 3.32, 1e-5) && r.state() == Random(5).state(),
+    check(nearby(v, 3.32, 1e-5) && r.state() == Random(5).state(),
           "3,33f * 100 abgeschnitten ist 332, gleiche Enden ziehen nichts: " + fmt("%.4f", v));
     // Reihenfolge: Schaden des Getroffenen, Schaden des Angreifers, Trefferwurf, bei Treffer mit Waffe noch einer.
     CombatBlock atk, def;
@@ -551,7 +554,7 @@ SACRED_TEST_DATA(rules_strike_order) {
         const bool hit = roll_hit(by_hand, res.chance);
         if (hit) by_hand.below(100);
         same = same && hit == res.hit && engine.state() == by_hand.state() &&
-               (!hit || near(res.rolled[0], double(rolled) * 0.01 * 0.9, 1e-3));
+               (!hit || nearby(res.rolled[0], double(rolled) * 0.01 * 0.9, 1e-3));
         (hit ? hits : misses)++;
     }
     check(same && hits > 20 && misses > 20,
@@ -567,7 +570,7 @@ SACRED_TEST_DATA(rules_strike_order) {
     const StrikeResult w = resolve_strike(b, fr, npc, hero, fx);
     const double expect =
         100.0 * double(b.f(bal::BalanceDmg)) * double(b.f(bal::BalanceRes)) * double(level_band_factor(b, 6));
-    check(near(w.total, expect, 0.05), "WaffenAll mit der Stufe 6 auf Silber: " + fmt("%.2f", w.total));
+    check(nearby(w.total, expect, 0.05), "WaffenAll mit der Stufe 6 auf Silber: " + fmt("%.2f", w.total));
     // Gift nur bei p > q gewürfelt (0x56DFCF).
     Random pr(3);
     const PoisonEffect none = apply_poison(pr, 5, 10);
@@ -737,7 +740,7 @@ SACRED_TEST_DATA(rules_items) {
         with += k.empty() ? 0 : 1;
         two += k.size() >= 2 ? 1 : 0;
     }
-    check(near(double(with) / 40000, 0.25, 0.01) && near(double(two) / with, 0.333, 0.02),
+    check(nearby(double(with) / 40000, 0.25, 0.01) && nearby(double(two) / with, 0.333, 0.02),
           "Sockel: " + fmt("%.3f", double(with) / 40000) + " mit Sockel (250 Promille), zweiter " +
               fmt("%.3f", double(two) / with) + " (333 Promille)");
     check(family_max_sockets(b, 0) == 3 && family_max_sockets(b, 4) == 4 && family_max_sockets(b, 14) == 0,
@@ -820,7 +823,7 @@ SACRED_TEST_DATA(rules_loot) {
         }
     }
     std::printf("     Dolch 1712 L1: %d von %d nur physisch (%d-%d), A %d-%d\n", phys_only, made, lo, hi, a_lo, a_hi);
-    check(made == n && lo == 12 && hi == 15 && near(double(phys_only) / made, 0.846, 0.03),
+    check(made == n && lo == 12 && hi == 15 && nearby(double(phys_only) / made, 0.846, 0.03),
           "Dolch 1712 L1 Bronze: nur physisch 12-15 in etwa 84,6 %");
     check(a_lo >= 5 && a_hi <= 21 && a_hi > a_lo, "Dolch 1712: A in 5-21 (OS items.md)");
     const DamageSplit l4 = [&] {
@@ -842,8 +845,8 @@ SACRED_TEST_DATA(rules_loot) {
     Random rq(99);
     std::map<int, int> keys;
     for (int i = 0; i < 200000; ++i) ++keys[roll_quality_key(b, rq, 0, 1.0f)];
-    check(near(keys[16] / 200000.0, 0.3097, 0.005) && near(keys[0] / 200000.0, 0.0084, 0.0012) && keys[2] == 0 &&
-              near(keys[17] / 200000.0, 0.4926, 0.005),
+    check(nearby(keys[16] / 200000.0, 0.3097, 0.005) && nearby(keys[0] / 200000.0, 0.0084, 0.0012) && keys[2] == 0 &&
+              nearby(keys[17] / 200000.0, 0.4926, 0.005),
           "Qualitätsschlüssel: 16 " + fmt("%.4f", keys[16] / 200000.0) + ", 0 " + fmt("%.4f", keys[0] / 200000.0) +
               ", 17 " + fmt("%.4f", keys[17] / 200000.0) + " (Gewichte 7, 9, 0, 3 .. 300, 544, Wurf rand() % 10000)");
     Random rl(3);
@@ -884,10 +887,11 @@ SACRED_TEST_DATA(rules_loot) {
     std::printf("     Beute je Kreatur %.3f; Tränke %.3f, Gold %.3f, Waffen %.3f, Rüstung %.3f, Schmuck %.3f\n", per,
                 double(kinds[DropItem::Potion]) / items, double(kinds[DropItem::Gold]) / items, double(weapons) / items,
                 double(armour) / items, double(jewels) / items);
-    check(near(per, 0.35, 0.01), "Beute je gewöhnlicher Kreatur 0,35 (WurfWarsch 350 Promille)");
-    check(near(double(kinds[DropItem::Potion]) / items, 0.18, 0.01) &&
-              near(double(kinds[DropItem::Gold]) / items, 0.246, 0.01) && near(double(weapons) / items, 0.19, 0.01) &&
-              near(double(armour) / items, 0.34, 0.015) && near(double(jewels) / items, 0.05, 0.01),
+    check(nearby(per, 0.35, 0.01), "Beute je gewöhnlicher Kreatur 0,35 (WurfWarsch 350 Promille)");
+    check(nearby(double(kinds[DropItem::Potion]) / items, 0.18, 0.01) &&
+              nearby(double(kinds[DropItem::Gold]) / items, 0.246, 0.01) &&
+              nearby(double(weapons) / items, 0.19, 0.01) && nearby(double(armour) / items, 0.34, 0.015) &&
+              nearby(double(jewels) / items, 0.05, 0.01),
           "Mischung 18 % Tränke, 25 % Gold, 19 % Waffen, 34 % Rüstung, 5 % Schmuck (OS items.md \"What it makes\")");
     c.boss = true;
     Random rb(77);
@@ -918,7 +922,7 @@ SACRED_TEST_DATA(rules_runes) {
     const double x = double(b.f(bal::RunenProLevel, 1)) * 10.0 / 22.0;
     const double want =
         std::min(2.0, std::max(0.01, x > 1 ? x * x * x * x * x : x * x * x * x * level_weighting(b, 10, 10)));
-    check(near(rune_factor(b, c), want, 1e-4), "x = Stufe * RunenProLevel der Seraphim / (Runen / 3 + Stufen)");
+    check(nearby(rune_factor(b, c), want, 1e-4), "x = Stufe * RunenProLevel der Seraphim / (Runen / 3 + Stufen)");
     // Am Boden sichtbar: jeder Runentyp hat sein Modell in models.pak.
     const Vfs vfs(game_dir, "");
     const ModelPak models(vfs.require("PAK/models.pak"));
@@ -943,7 +947,7 @@ SACRED_TEST_DATA(rules_runes) {
             if (d.category != cat::Rune || d.values.type != d.type || g.items[d.type].rune() == 0) ++wrong;
         }
     const double share = double(runes) / items;
-    check(near(share, 0.082, 0.008) && wrong == 0, "Runen: " + fmt("%.3f", share) + " der Beute (erwartet 0,082)");
+    check(nearby(share, 0.082, 0.008) && wrong == 0, "Runen: " + fmt("%.3f", share) + " der Beute (erwartet 0,082)");
     c.boss = true;
     c.creature_id = 5;
     DropMemory memory;
@@ -987,20 +991,20 @@ SACRED_TEST_DATA(rules_arts) {
     check(a1071 && weapon_art_regeneration(*a1071, 1) == 15 && weapon_art_regeneration(*a1071, 3) == 25,
           "1071: 10 + 5 L, 15 s auf 1, 25 s auf 3 (OS arts.md)");
     const std::vector<std::pair<int, int>> glad = {{25, 1}};
-    check(near(shortened_regeneration(b, weapon_art_regeneration(*a1059, 1), 1059, glad), 13.39, 0.01) &&
-              near(shortened_regeneration(b, weapon_art_regeneration(*a1057, 1), 1057, glad), 7.14, 0.01) &&
-              near(shortened_regeneration(b, weapon_art_regeneration(*a1057, 2), 1057, glad), 9.82, 0.01),
+    check(nearby(shortened_regeneration(b, weapon_art_regeneration(*a1059, 1), 1059, glad), 13.39, 0.01) &&
+              nearby(shortened_regeneration(b, weapon_art_regeneration(*a1057, 1), 1057, glad), 7.14, 0.01) &&
+              nearby(shortened_regeneration(b, weapon_art_regeneration(*a1057, 2), 1057, glad), 9.82, 0.01),
           "Gladiator mit Fertigkeit 25 auf 1 (1,12): 1059 13,39, 1057 7,14, auf 2 9,82");
-    check(near(15.0f / art_regen_speed(22), 12.3, 0.01), "Anzeige 1071: 15 / 1,22 = 12,3 s (Tooltip)");
-    check(near(28.5f * weapon_art_attack_factor(1), 40.61, 0.01) &&
-              near(28.5f * weapon_art_attack_factor(3), 47.74, 0.01) &&
+    check(nearby(15.0f / art_regen_speed(22), 12.3, 0.01), "Anzeige 1071: 15 / 1,22 = 12,3 s (Tooltip)");
+    check(nearby(28.5f * weapon_art_attack_factor(1), 40.61, 0.01) &&
+              nearby(28.5f * weapon_art_attack_factor(3), 47.74, 0.01) &&
               art_percent(weapon_art_damage_factor(*a1071, 1)) == -19 && art_percent(1.3f + 0.125f * 1) == 42,
           "Kunst im Schlag: A 28,5 (1,3 + 0,125 L) = 40,61 / 47,74, Schaden -19 %, Angriff +42 %");
     const SpellRecord* s18 = known_spell(18);
     check(s18 && spell_regeneration(*s18, 1) == 24 && spell_value(*s18, 0, 1) == 15 && spell_value(*s18, 0, 20) == 30,
           "Zauber 18: 15 + 9 L = 24 s, Wert 0 14 + L bis 30");
-    check(combo_time({15, 8}) == 24 && near(combo_speed({22, 22}), 1.22, 1e-6) &&
-              near(combo_time({14, 33, 32}) / combo_speed({37, 37, 37}), 58.4, 0.05),
+    check(combo_time({15, 8}) == 24 && nearby(combo_speed({22, 22}), 1.22, 1e-6) &&
+              nearby(combo_time({14, 33, 32}) / combo_speed({37, 37, 37}), 58.4, 0.05),
           "Kombo 1071 + 1070: 24 s, Tempo 1,22; Stufe 8: (1 + 79) / 1,37 = 58,4 s");
     check(npc_art_level(b, 13, false, false) == 3 && npc_art_level(b, 13, true, false) == 4 &&
               npc_art_level(b, 13, false, true) == 3,
@@ -1010,6 +1014,6 @@ SACRED_TEST_DATA(rules_arts) {
     check(arts[0].remaining == 15 && arts[1].remaining == 8 && arts[2].remaining == 0,
           "Benutzen addiert die Zeit zu allen Waffenkünsten (je an ihrer Zeit gehalten), nicht zu Zaubern");
     for (int i = 0; i < 100; ++i) tick_arts(arts, 1.0f, art_regen_speed(22), 0.1f);
-    check(arts[1].ready() && !arts[0].ready() && near(arts[0].remaining, 15 - 12.2, 0.01),
+    check(arts[1].ready() && !arts[0].ready() && nearby(arts[0].remaining, 15 - 12.2, 0.01),
           "Takt: Rest -= Faktor Tempo dt (1,22 / s)");
 }

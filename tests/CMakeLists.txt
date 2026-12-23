@@ -20,3 +20,4 @@ if(WIN32)
   # Konsolenprogramm, Subsystem-Version 5.01 für XP.
   set_target_properties(sacred_test PROPERTIES LINK_FLAGS "/SUBSYSTEM:CONSOLE,5.01 /LARGEADDRESSAWARE")
 endif()
+re_reserve_windows_names(sacred_test)

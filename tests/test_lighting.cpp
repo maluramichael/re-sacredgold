@@ -111,10 +111,10 @@ SACRED_TEST_DATA(game_dungeon_light) {
     const game::SectorData* sector = s.store().peek(4826 / kSectorCells, 385 / kSectorCells);
     check(sector && sector->ls.sector.dungeon, "Sektor von 4826,385 ist ein Verlies");
     const double all = sum(dark, 0, 0, w, h) / sum(plain, 0, 0, w, h);
-    const double near = sum(dark, w / 2 - 40, h / 2 - 40, 80, 80) / sum(plain, w / 2 - 40, h / 2 - 40, 80, 80);
-    check(
-        all < 0.9 && near > all + 0.05,
-        fmt("Verlies dunkel (%.2f des Bilds ohne Licht), beim Helden %.2f, %zu Lampen", all, near, ws.lights().size()));
+    const double nearby = sum(dark, w / 2 - 40, h / 2 - 40, 80, 80) / sum(plain, w / 2 - 40, h / 2 - 40, 80, 80);
+    check(all < 0.9 && nearby > all + 0.05,
+          fmt("Verlies dunkel (%.2f des Bilds ohne Licht), beim Helden %.2f, %zu Lampen", all, nearby,
+              ws.lights().size()));
 
     // Am Tag draußen ändert das Licht nichts.
     const Image day = shot(3237, 2527, 12 * 60, false, nullptr);

@@ -53,6 +53,10 @@ else()
   add_compile_options(-Wall -Wextra -Wno-unused-parameter -ffp-contract=off)
 endif()
 
+# Errors of MSVC that clang reports only on request.
+set(RE_ALLOW_INT_TO_FLOAT ON)  # many old places in arithmetic, MSVC accepts them
+include(cmake/ReWarnings.cmake)
+
 add_subdirectory(engine)
 add_subdirectory(app)
 if(WIN32)

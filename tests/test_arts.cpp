@@ -133,12 +133,12 @@ SACRED_TEST_DATA(combat_arts_seraphim) {
 
     f.home();
     f.clear();
-    const uint32_t far = f.goblin(4);
-    const game::Creature* t = f.creature(far);
+    const uint32_t distant = f.goblin(4);
+    const game::Creature* t = f.creature(distant);
     const double before = std::hypot(t->x - f.hero().x, t->y - f.hero().y);
-    o = f.make(1017, far);
+    o = f.make(1017, distant);
     check(started(o) && f.arts().strikes() == 1, "1017: Sprung mit einem Schlag");
-    t = f.creature(far);
+    t = f.creature(distant);
     const double after = std::hypot(t->x - f.hero().x, t->y - f.hero().y);
     check(after < before - 80, "1017: der Held landet beim Ziel (" + num(before) + " -> " + num(after) + ")");
 
@@ -166,9 +166,9 @@ SACRED_TEST_DATA(combat_arts_seraphim) {
     f.clear();
     check(started(f.make(17, 0)) && f.arts().effect_left(17) > 40, "17: Lichtklingen 44 + L Sekunden");
     check(f.make(17, 0) == game::ArtOrder::Locked, "17: gesperrt, solange sie halten");
-    const uint32_t near = f.goblin(1);
+    const uint32_t nearby = f.goblin(1);
     f.run(2.5);
-    check(f.lost(near) > 0, "17: Klingen treffen nahe Gegner");
+    check(f.lost(nearby) > 0, "17: Klingen treffen nahe Gegner");
 
     f.arts().reset();
     f.home();

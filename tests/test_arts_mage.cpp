@@ -31,14 +31,14 @@ SACRED_TEST_DATA(combat_arts_mage) {
     gob = f.goblin(2);
     f.recharge();
     check(started(f.arts().make(16, 0, f.hero().x, f.hero().y, 0)), "16: Bannkreis");
-    double far = 0;  // der Goblin läuft hinaus und kommt zurück, die Zone schickt ihn wieder fort
+    double distant = 0;  // der Goblin läuft hinaus und kommt zurück, die Zone schickt ihn wieder fort
     for (int i = 0; i < 250; ++i) {
         f.run(0.02);
         const game::Creature* t = f.creature(gob);
-        far = (std::max)(far, std::hypot(t->x - f.hero().x, t->y - f.hero().y));
+        distant = (std::max)(distant, std::hypot(t->x - f.hero().x, t->y - f.hero().y));
     }
-    check(far > 200,
-          "16: der Goblin wird aus dem Kreis geschickt (Gelände begrenzt den Weg), größter Abstand " + num(far));
+    check(distant > 200,
+          "16: der Goblin wird aus dem Kreis geschickt (Gelände begrenzt den Weg), größter Abstand " + num(distant));
 
     again(f);
     gob = f.goblin(3);

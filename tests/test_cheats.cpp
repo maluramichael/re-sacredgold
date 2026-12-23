@@ -189,16 +189,16 @@ SACRED_TEST_DATA(cheat_enemies_off_and_kill_all) {
         const uint32_t a = f.spawn(512, 4), b = f.spawn(512, 6), c = f.spawn(512, 8);
         check(a && b && c && a != b && b != c, "drei Wölfe");
         // Einer weit hinter der Sichtweite.
-        game::Creature far;
-        far.type = 512;
-        far.hostile = true;
-        far.flags = 1u;
-        far.flags_set = true;
-        far.origin = game::Origin::Script;
-        far.x = far.home_x = f.s->game().hero().x + 5000;
-        far.y = far.home_y = f.s->game().hero().y;
-        far.floor = far.home_floor = 0;
-        const uint32_t distant = f.s->population().add_creature(far).id;
+        game::Creature wolf;
+        wolf.type = 512;
+        wolf.hostile = true;
+        wolf.flags = 1u;
+        wolf.flags_set = true;
+        wolf.origin = game::Origin::Script;
+        wolf.x = wolf.home_x = f.s->game().hero().x + 5000;
+        wolf.y = wolf.home_y = f.s->game().hero().y;
+        wolf.floor = wolf.home_floor = 0;
+        const uint32_t distant = f.s->population().add_creature(wolf).id;
         const uint32_t xp0 = f.s->character().experience();
         const uint64_t kills0 = f.s->combat().stats().kills;
         const std::string msg = flow::apply_cheat(*f.s, cheats, CheatCommand{CheatKind::KillInSight, 0});
