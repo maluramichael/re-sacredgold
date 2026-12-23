@@ -5,7 +5,8 @@
 // Befehle der Route (eine je Zeile, '#' Kommentar), mehr kann sie nicht:
 //   step S<n> [Text]        Schritt aus docs/plan.md für Anzeige und Fortschritt
 //   limit <s>               Zeitgrenze des Abschnitts (Ablaufzeit in Sekunden, Vorgabe 300)
-//   await <Zustand> [skip]  warten auf logos, menu, loading, movie, game, gamemenu; skip: Filme mit Esc überspringen
+//   await <Zustand> [skip]  warten auf logos, menu, loading, movie, game, gamemenu; skip: Filme mit Esc überspringen;
+//                           "await movie" also counts a film that began in the step before
 //   click <Ziel>            Linksklick auf ein Ziel der Oberfläche (app/game_shell.cpp locate)
 //   hero <n>                Linksklick auf Figur n der Heldenwahl; "hero class": die Figur der gewählten Klasse
 //                           (-autopilot-class)
@@ -22,6 +23,7 @@
 //   march <Name> <r> floor  dasselbe, aber auch auf dem Stockwerk der Figur (Treppen, Obergeschoss)
 //   gate <cx> <cy> <zx> <zy>  auf die Zelle eines Tors klicken, bis der Held bei der Zielstelle steht oder (Teleport)
 //                           mit einem Sprung um mehr als 30 Zellen woanders ankommt
+//                           The cell itself counts, not the one next to it: a trigger area can be a single cell
 //   gate <Name> <zx> <zy>   dasselbe für ein benanntes Objekt (Teleporter eines Skripts)
 //   hunt <cx> <cy> <r>      hingehen und jede angreifbare Kreatur bis r Zellen um die Stelle bekämpfen
 //   loot <r>                liegende Gegenstände bis r Zellen um den Helden anklicken

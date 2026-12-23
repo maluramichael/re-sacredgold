@@ -12,6 +12,7 @@
 
 #include "core/file.h"
 #include "core/log.h"
+#include "flow/autopilot_aim.h"
 #include "flow/autopilot_gear.h"
 #include "flow/autopilot_items.h"
 #include "flow/autopilot_march.h"
@@ -35,6 +36,7 @@ constexpr int kLookAhead = 10;    // so viele Zellen des Wegs voraus klickt er h
 constexpr int kHealBelow = 50;    // unter so viel Prozent Leben trinkt er einen Heiltrank
 constexpr int kPotionReach = 12;  // so weit läuft er für einen Heiltrank, für anderes Lohnendes nur kLootReach
 constexpr int kLootReach = 7;
+constexpr int kOntoReach = 4;       // "gate": from so many cells away he aims at the very cell
 constexpr int kRestBelow = 70;      // rests after a fight below this much health (percent) ...
 constexpr int kRestUntil = 95;      // ... and goes on from here
 constexpr int kRestSeconds = 240;   // at most this long in one go
@@ -294,6 +296,7 @@ void Autopilot::walk_click(AutopilotView& v, int cx, int cy) {
             st_.far_n = 0;
         }
         if (st_.wander) st_.stuck = (std::max)(st_.stuck, 4 + st_.far_n);
+        if (st_.onto && aim_onto(v, game::CellPos{cx, cy, h.floor}, x, y)) return true;
         game::PathOptions opt;  // nur zum Zielen: die Augen des Spielers, gelaufen wird mit der Suche der Sitzung
         opt.window = 255;
         opt.far_limit = 127;
@@ -509,7 +512,8 @@ void Autopilot::dump(AutopilotView& v) {
 
 Autopilot::Step Autopilot::step_await(AutopilotView& v, const RouteStep& s) {
     const State now = v.state();
-    if (state_name(now) == s.args[0]) {
+    // A film can start and end within the step before (touch, SAC-5930): it counts.
+    if (state_name(now) == s.args[0] || (s.args[0] == state_name(State::Movie) && films_before_ > 0)) {
         cooldown_ = 0;
         return Step::Done;
     }
@@ -596,9 +600,38 @@ Autopilot::Step Autopilot::step_gate(AutopilotView& v, const RouteStep& s) {
         fail("kein Objekt mit dem Namen " + s.args[0]);
         return Step::Failed;
     }
+    st_.onto = true;
     walk_click(v, gx, gy);
     cooldown_ = 10;
     return Step::Busy;
+}
+
+bool Autopilot::aim_onto(AutopilotView& v, const game::CellPos& gate, float& x, float& y) {
+    game::GameSession& s = *v.session();
+    const game::Hero& h = s.game().hero();
+    if (cells(h.cell_x(), h.cell_y(), gate.x, gate.y) > kOntoReach) return false;
+    // In turn: the cell itself, twice, a cell behind it, and the usual click of walk_click.
+    const int turn = st_.onto_tries++;
+    const bool on_it = h.cell_x() == gate.x && h.cell_y() == gate.y;
+    if (turn % 4 == 3 && !on_it) return false;
+    const GroundPick ground = [&](float px, float py, game::CellPos& under) {
+        const AutopilotPick k = v.pick(px, py);
+        return safe_point(v, px, py) && !k.creature && !k.object && !k.enemy &&
+               game::screen_to_cell(s.terrain(), v.camera(), px, py, h.floor, under);
+    };
+    const auto aim = [&](const game::CellPos& c) {
+        double sx = 0, sy = 0;
+        game::cell_to_screen(s.terrain(), v.camera(), c.x, c.y, h.floor, sx, sy);
+        float px = float(sx), py = float(sy);
+        if (!aim_at_cell(ground, c, px, py)) return false;
+        x = px, y = py;
+        return true;
+    };
+    if (!on_it && turn % 4 < 2 && aim(gate)) return true;
+    const std::vector<game::CellPos> behind = cells_behind(s.terrain(), h.cell(), gate);
+    for (size_t i = 0; i < behind.size(); ++i)
+        if (aim(behind[(size_t(turn) * 5 + i) % behind.size()])) return true;
+    return false;
 }
 
 bool Autopilot::march_goal(AutopilotView& v, const RouteStep& s, MarchGoal& g) {
@@ -1550,6 +1583,9 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
         return out_;
     }
     ++frames_;
+    const bool film = v.state() == State::Movie;
+    if (film && !film_runs_) ++films_;
+    film_runs_ = film;
     // Die eine Hilfe und was der Bericht zählt.
     game::GameSession* session = v.session();
     if (session && session->has_combat()) {
@@ -1715,6 +1751,8 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
         if (r == Step::Done) {
             log_line("Autopilot %s:%d %s", sec.name.c_str(), s.line, s.text().c_str());
             ++index_;
+            films_before_ = films_;
+            films_ = 0;
             st_ = StepState();
         }
     }

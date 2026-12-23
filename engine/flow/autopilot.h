@@ -132,6 +132,8 @@ private:
     Step step_area(AutopilotView& v, const RouteStep& s);
     Step step_walk(AutopilotView& v, int cx, int cy, int radius);
     Step step_gate(AutopilotView& v, const RouteStep& s);
+    // "gate", close by: a click that takes him onto exactly this cell or over it; false: the usual click towards it.
+    bool aim_onto(AutopilotView& v, const game::CellPos& gate, float& x, float& y);
     Step step_march(AutopilotView& v, const RouteStep& s);
     // Ziel von "march": Zelle, Radius und Stockwerk (-1: gleich), aus Zahlen oder dem Namen einer Figur.
     struct MarchGoal {
@@ -218,6 +220,8 @@ private:
     int deaths_ = 0, potions_ = 0;
     bool protect_ = false;
     bool dead_seen_ = false;
+    bool film_runs_ = false;            // a film was on in the frame before
+    int films_ = 0, films_before_ = 0;  // films that began in this step and in the step before
 
     // Zustand des laufenden Schritts (bei jedem neuen Schritt geleert).
     struct StepState {
@@ -238,7 +242,9 @@ private:
         double far_x = 0, far_y = 0;  // Platz vor acht Klicks: wer hin und her läuft, kommt nicht voran
         int far_n = 0, wander = 0;
         int jump_x = 0, jump_y = 0;  // "gate": die Zelle des letzten Bildes, ein Sprung ist der Teleport
-        uint64_t walked = 0;         // Bild des letzten Klicks zum Laufen
+        bool onto = false;           // "gate": he has to step onto the cell itself
+        int onto_tries = 0;
+        uint64_t walked = 0;  // Bild des letzten Klicks zum Laufen
         std::map<uint32_t, int> attempts;
         std::set<uint32_t> refused;
         // "march": der geplante Weg, wie weit er darauf ist, sein Ziel und die Stellen, an denen er hing.

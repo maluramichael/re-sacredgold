@@ -11,11 +11,13 @@
 #include <string>
 #include <vector>
 
+#include "assets/vfs.h"
 #include "check.h"
 #include "core/file.h"
 #include "flow/autopilot.h"
 #include "flow/showcase.h"
 #include "game/game.h"
+#include "game/session.h"
 #include "platform/window.h"
 
 using namespace sacred;
@@ -137,6 +139,130 @@ SACRED_TEST(autopilot_leaves_the_game_menu) {
     v.now = State::GameMenu;
     check(drive_menu(v, "await gamemenu\nclick menu", !kCloses, result) == 0 && result == AutopilotResult::Done,
           "steps for the menu leave it open");
+}
+
+// A film that began and ended within the step before counts for "await movie", an older one does not (SAC-5930).
+SACRED_TEST(autopilot_await_movie_counts_the_step_before) {
+    // Playing, a film from frame 10 until he skips it, then playing again.
+    const auto drive_film = [](const std::string& route) {
+        Autopilot pilot({parse_route("probe", route)}, "", [](const std::string&) {});
+        MenuView v;
+        for (int i = 0; i < 2000 && pilot.result() == AutopilotResult::Running; ++i) {
+            if (i < 10) v.now = State::Playing;
+            if (i == 10) v.now = State::Movie;
+            if (pilot.frame(v).esc) v.now = State::Playing;
+        }
+        return pilot.result();
+    };
+    check(drive_film("limit 10\nwait 2\nawait movie\nawait game skip\n") == AutopilotResult::Done,
+          "the film ran during the wait before");
+    check(drive_film("limit 10\nawait movie\nawait game skip\n") == AutopilotResult::Done, "the film comes later");
+    check(drive_film("limit 10\nwait 2\nwait 1\nawait movie\n") == AutopilotResult::Stuck,
+          "a film two steps before does not count");
+    check(drive_film("limit 10\nawait movie\nawait game skip\nawait movie\n") == AutopilotResult::Stuck,
+          "one film counts once");
+}
+
+namespace {
+
+// A session without the scripts' figures: a click walks as in the game shell, the camera follows the hero.
+struct WalkView final : AutopilotView {
+    game::GameSession& s;
+    game::View view;
+    std::vector<scene::ActorHit> none;
+    game::CellPos covered;  // something lies on this cell: a click on its tile up to this share of it picks that
+    double share = 0;
+    explicit WalkView(game::GameSession& session) : s(session) { view.width = 1024, view.height = 768; }
+    State state() const override { return State::Playing; }
+    game::GameSession* session() override { return &s; }
+    const interact::Interaction* interaction() override { return nullptr; }
+    const game::View& camera() const override { return view; }
+    int width() const override { return view.width; }
+    int height() const override { return view.height; }
+    bool target(const std::string&, float&, float&) override { return false; }
+    AutopilotPick pick(float x, float y) override {
+        AutopilotPick k;
+        double sx = 0, sy = 0;
+        game::cell_to_screen(s.terrain(), view, covered.x, covered.y, covered.floor, sx, sy);
+        if (std::abs(x - sx) / 48.0 + std::abs(y - sy) / 24.0 < share) k.object = 1;
+        return k;
+    }
+    const std::vector<scene::ActorHit>& hits() override { return none; }
+    bool item_label(uint32_t, float&, float&) override { return false; }
+    bool dialog_point(int, float&, float&) override { return false; }
+    bool inventory_open() const override { return false; }
+};
+
+// Seconds until the hero walks into the cell from the start, -1 when he does not within the limit.
+// blocked: so many seconds nothing on its tile can be clicked.
+double seconds_onto(WalkView& v, const game::CellPos& start, const game::CellPos& gate, double blocked) {
+    game::GameSession& s = v.s;
+    constexpr double kStep = 1.0 / 60.0;
+    constexpr int kFrames = 30 * 60;
+    game::Game& g = s.game();
+    g.place_hero(start);
+    const std::string route = "limit 60\ngate " + std::to_string(gate.x) + " " + std::to_string(gate.y) + " 0 0\n";
+    Autopilot pilot({parse_route("probe", route)}, "", [](const std::string&) {});
+    const double share = v.share;
+    bool left = false;
+    game::CellPos before = g.hero().cell();
+    for (int i = 0; i < kFrames; ++i) {
+        v.view.center_on_units(g.hero().x, g.hero().y);
+        v.share = i * kStep < blocked ? 1.01 : share;
+        const ScriptFrame f = pilot.frame(v);
+        game::CellPos c;
+        if (f.left && !left && game::screen_to_cell(s.terrain(), v.view, f.mouse_x, f.mouse_y, g.hero().floor, c)) {
+            double ux = 0, uy = 0;
+            game::click_point(v.view, f.mouse_x, f.mouse_y, c, ux, uy);
+            g.walk_to(ux, uy, c.floor);
+        }
+        left = f.left;
+        g.update(kStep);
+        const game::CellPos now = g.hero().cell();
+        const bool entered = now.x == gate.x && now.y == gate.y && (before.x != gate.x || before.y != gate.y);
+        if (entered) return i * kStep;
+        before = now;
+    }
+    return -1;
+}
+
+}  // namespace
+
+// "gate" onto a trigger area of one cell (the compass at 513,4386 in the canals) from every cell around it, and from
+// the cell itself: the area only fires when he walks in (SAC-5930).
+SACRED_TEST_DATA(autopilot_gate_reaches_one_cell) {
+    const Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 1;
+    cfg.exe_path_search = true;
+    cfg.sector_functions = false;
+    game::GameSession s(vfs, cfg);
+    s.load_all();
+    const game::CellPos gate{513, 4386, 0};
+    struct Case {
+        const char* name;
+        double share, blocked;
+    };
+    // Blocked for a while he gets stuck, and from then on every click went to the cells next to it.
+    for (const Case& k :
+         {Case{"free cell", 0, 0}, Case{"loot in its middle", 0.4, 0}, Case{"blocked at first", 0, 10}}) {
+        WalkView v(s);
+        v.covered = gate;
+        int starts = 0;
+        double longest = 0;
+        std::string missed;
+        for (int i = 0; i < 49; ++i) {
+            const game::CellPos from{gate.x + i % 7 - 3, gate.y + i / 7 - 3, 0};
+            if (!s.terrain().walkable(from.x, from.y, 0)) continue;
+            ++starts;
+            v.share = k.share;
+            const double t = seconds_onto(v, from, gate, k.blocked);
+            longest = (std::max)(longest, t);
+            if (t < 0) missed += " " + std::to_string(from.x) + "," + std::to_string(from.y);
+        }
+        check(starts > 20 && missed.empty(), std::string(k.name) + ", from " + std::to_string(starts) +
+                                                 " cells, longest " + std::to_string(longest) + " s, missed:" + missed);
+    }
 }
 
 SACRED_TEST(autopilot_showcase_window) {
