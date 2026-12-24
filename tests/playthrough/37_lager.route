@@ -1,0 +1,30 @@
+# Back to the camp: out of the tower, through the caves 6.5d and 6.5c again, then as in quest 57 by the capital's
+# tavern and the canals. Shareefa (DlgShareef71), then Prince Valor (DlgPrinzValor71, Init71) starts quest 71.
+step S14
+limit 20000
+protect on
+gate 4943 1744 4715 2538     # out of the tower
+march 4609 2876 3
+gate 4609 2876 5755 3576     # 6.5d
+march 5670 3645 3
+gate 5670 3645 4480 2979     # out of 6.5c
+march 2506 2194 3
+gate 2506 2194 5084 632
+march 5090 626 1
+march 5065 587 1
+gate 5057 581 258 4659
+march 200 4549 4
+gate 200 4549 0 0
+march 513 4386 4
+gate 513 4386 0 0
+march res:18237 4
+expect dialog res:18237 DlgShareef71
+talk res:18237
+close
+march res:18104 4
+expect dialog res:18104 DlgPrinzValor71
+talk res:18104
+close                        # Init71
+expect quest 67 done
+expect quest 71 open
+shot 72-valor

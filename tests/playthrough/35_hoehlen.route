@@ -1,0 +1,18 @@
+# Quest 67 (QIS_OnEnter67): the compass points at cave 6.5a. The entrance of Shaddar's tower (4717,2540) lies in a part
+# of the map that only the chain of caves 6.5a to 6.5d reaches on foot (docs/loesungsweg.md).
+step S14
+limit 20000
+protect on
+march 4322 2405 3
+gate 4322 2405 405 3649      # 6.5a
+march 482 3664 3
+gate 482 3664 334 3895       # 6.5b
+march 386 3854 3
+gate 386 3854 4270 2888      # out of 6.5b on the far side
+march 4480 2977 3
+gate 4480 2977 5670 3641     # 6.5c
+march 5759 3576 3
+gate 5759 3576 4612 2876     # out of 6.5d
+march 4717 2540 3
+shot 70-turm
+gate 4717 2540 4946 1741     # into Shaddar's tower (HQ_Finale_1)
