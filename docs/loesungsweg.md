@@ -108,6 +108,20 @@ The elements lie in closed areas of the map. A flood fill over the walkable cell
 
 Guides: Matt P's FAQ (cheatbook.de, above) names the fire dragon before the fire element, the mine with a switch that empties a pond before the water element and the dark elves before the earth element; it gives no places.
 
+### The fifth element and DeMordrey (SAC-6024, driven by the autopilot, routes `34_stein5` to `38_hohenmut`)
+
+Quest 67 starts with Shareefa's `DlgShareef67` (`Init67`). Positions come from `DefPos` in `StartCode.bin` of `TYPE_NPC_SERAPHIM`.
+
+| Way | Cells | Source |
+|---|---|---|
+| Shaddar's tower lies in a part of the map that only the cave chain reaches on foot: 6.5a, 6.5b, its far exit, 6.5c, 6.5d | 4322,2405; 482,3664; 386,3854; 4480,2977; 5759,3576 to 4612,2876; tower door 4717,2540 to 4946,1741 | driven, script (`OMO-1tpreinHQ_6.5*`) |
+| the cellar: group 67, its leader `res:17558` drops the portal rune `res:17553` (`GetRune67`), which sets up a shortcut 4790,2555 to 4336,2534 | 4943,1750 and 4954,1768 | driven; the shortcut is script only (`OMO-1ShaddarNur_Enklave67`), the route walks back without it |
+| Shaddar's diary (`TagebuchShaddar67`) and the fifth element (`NimmtElementLeere`) | 4962,1754; 4966,1773 | driven, script (click areas of `ElementAbfrage`) |
+| taking the element sends Shareefa and Valor to the rebel camp (`TeleportShareef67`), reached like in quest 57 through the capital's tavern and the canals | 2506,2194; 5057,581; 200,4549; 513,4386 | driven, script |
+| Glubba waits at the tower door; his quest (670) is optional | 4718,2544 | script (`Dialog:DlgOgreGlubba67`), not driven |
+| `DlgShareef71`, then Valor's `DlgPrinzValor71` (`Init71`) starts quest 71 | camp, 142,4303 | driven, script |
+| the camp teleporter 152,4298 leads to the battle at Hohenmut; the way into the palace is its gate at 2350,2035, further east the wall closes it (the trigger areas of gate, court and throne room only delete themselves); DeMordrey (`res:18106`) and his five guards (group 95) both have to fall, then Valor offers `DlgPrinzValor72` | 2507,2200; 2350,2044; 2350,1945; 2322,1942 | driven, script (`QIS_OnEnter71`, `TotDeMordrey`, `Demordreyswachentot71`) |
+
 ## Fallen der Nebenquests, an den Skripten geprüft
 
 ### Arena in Gloomoor (Quest 2002 und 5001)
