@@ -3,6 +3,7 @@
 // Kampfereignisse über die Tonprofile, Schadenszahlen über den Köpfen. Die Logik liegt in engine/game/combat;
 // hier nur Eingabe, Ton und Zeichnen.
 #include <cstdint>
+#include <map>
 #include <vector>
 
 #include "game/combat.h"
@@ -35,12 +36,15 @@ public:
     // Lautstärke nach Abstand zum Helden, Seite nach der Lage im Bild. Ohne Tonbank werden sie nur verworfen.
     void play(game::GameSession& s, const std::vector<game::CombatEvent>& events, const game::View& v,
               flow::Soundtrack& out, const SoundBank* bank);
+    // The sounds that last as long as an art's effect (HeroArts::loops): one voice each, quieter with the distance.
+    void loops(game::GameSession& s, flow::Soundtrack& out, const SoundBank* bank);
     // Schadenszahlen über den Köpfen (gelb: Schaden des Helden, rot: Schaden am Helden).
     void draw(Ui& ui, const game::GameSession& s, const game::View& v) const;
 
 private:
     uint32_t rand_state_ = 1;
-    uint32_t cry_ = 0;  // the hero's cry that sounds; a new one gives way to it (0x682A86)
+    uint32_t cry_ = 0;                    // the hero's cry that sounds; a new one gives way to it (0x682A86)
+    std::map<uint16_t, uint32_t> loops_;  // sound id to its voice
     int rand();
 };
 

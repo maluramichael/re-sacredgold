@@ -1,7 +1,7 @@
 // Künste des Dunkelelfen (#3708): Natter 1042, Panther 1043, Seelenfänger 1044, Pfeil- und Zauberschutz 1045 und
 // 1046, Testosteron 1047, Adrenalin 1048 und die Fallen 1049 bis 1053. Quelle OpenSacred docs/re/arts.md "The Dark
-// Elf's" (Exe 0x506770, dort gelesen). Wirkungen einfach: Ringe, Funken, Flächen; die Wurfbahn der Kugel und das
-// Vergehen der Leichen (Seelen) sind genähert.
+// Elf's" (Exe 0x506770, dort gelesen). Wirkungen einfach: Ringe, Funken, Flächen. Sounds as OpenSacred
+// docs/re/sound.md names them; those that last are in HeroArts::loops (arts.cpp).
 #include <algorithm>
 #include <cmath>
 
@@ -28,9 +28,12 @@ bool dark_elf_motion(int id, int /*weapon_class*/, ArtMotion& m) {
             m.start_sound = 2081;  // SPELL_TURBOBOOST
             break;
         case 1044:  // Seelenfänger (0x50A09F)
+            m.slot = 180;
+            break;
         case 1047:
         case 1048:
             m.slot = 180;
+            m.start_sound = 2066;
             break;
         case 1045:  // Pfeilschutz (0x509E28)
             m.slot = 146;
@@ -170,7 +173,8 @@ bool HeroArts::run_dark_elf(double u, bool end) {
                 burst(h.x, h.y, h.floor, 0xff8050c0u, 60, 0.8);
             }
             return true;
-        case 1047:  // Testosteron: A + 0,3 + 0,2 L (Gift fehlt); Adrenalin: D + 0,3 + 0,2 L und Regeneration
+        case 1047:  // Testosteron: A + 0,3 + 0,2 L and poison (apply_boost); Adrenalin: D + 0,3 + 0,2 L and
+                    // regeneration
         case 1048:
             if (!a.acted && u > (a.id == 1048 ? 0.8 : 0.7)) {
                 a.acted = true;
@@ -181,10 +185,11 @@ bool HeroArts::run_dark_elf(double u, bool end) {
                 e.until = now_ + w->c_base + w->c_step * L;
                 const float v = w->factor_base + w->factor_step * float(L);
                 if (a.id == 1047) {
-                    e.attack = v;  // die Wirkung 6 (Gift) hat hier keinen Ort
+                    e.attack = v;
                 } else {
                     e.defense = v;
-                    e.health_regen = 1.0f + w->b_base + w->b_step * float(L);  // Wirkung 12, als Faktor vermutet
+                    e.health_regen =
+                        1.0f + w->b_base + w->b_step * float(L);  // effect 12: the value times 1 + v (0x57C35D)
                 }
                 add_effect(e);
                 start_regen();
@@ -207,7 +212,10 @@ bool HeroArts::run_dark_elf(double u, bool end) {
                 l.floor = h.floor;
                 l.arg = L;
                 l.key = a.id;
+                l.type = int(h.x);  // where the ball leaves the hand
+                l.goal = uint32_t(h.y);
                 later_.push_back(l);
+                sound(2057, h.x, h.y, h.floor);  // DELF_WURFCAST
                 burst(h.x, h.y, h.floor, 0xff8050c0u, 30, 0.5);
             }
             return true;
@@ -217,13 +225,16 @@ bool HeroArts::run_dark_elf(double u, bool end) {
     }
 }
 
-// Die Falle liegt am Punkt (0x5B2600): Faktor F = 1 + (WK-Kurve der Fertigkeit 2) / 100 + a2 / BalanceGeschick, die
-// Fertigkeit 26 der Fallen fehlt hier (Annahme).
+// Die Falle liegt am Punkt (0x5B2600). Factor F = 1 + (curve of skill 2 + curve of skill 26) / 100 + (points spent on
+// dexterity + dexterity) / BalanceGeschick (200); the curves are WK and BA (0x5AC6BF to 0x5AC784).
 void HeroArts::land_trap(int id, int L, double x, double y, int floor) {
-    float wk = 0;
+    float curves = 0;
     for (const rules::SkillSlot& sk : hero().block().skills)
-        if (sk.id == 2 && sk.level > 0) wk = rules::skill_curve(c_.balance().curve(rules::bal::WK), sk.level);
-    const double F = 1.0 + wk / 100.0 + hero().block().attributes[rules::kDexterity] / 200.0;
+        if ((sk.id == 2 || sk.id == 26) && sk.level > 0)
+            curves += rules::skill_curve(c_.balance().curve(sk.id == 2 ? rules::bal::WK : rules::bal::BA), sk.level);
+    const int dexterity =
+        hero().block().attributes[rules::kDexterity] + hero().sheet().stats.spent[size_t(rules::kDexterity)];
+    const double F = 1.0 + curves / 100.0 + dexterity / 200.0;
     auto make = [&](double phys, double fire, double magic, double poison) {
         const double base[4] = {phys, fire, magic, poison};
         Area a;
@@ -284,44 +295,108 @@ void HeroArts::land_trap(int id, int L, double x, double y, int floor) {
     areas_.push_back(a);
     burst(x, y, floor, a.color, a.radius, 0.6);
     if (id == 1049) sound(2056, x, y, floor);
+    if (id == 1050) sound(2008, x, y, floor);
+    if (id == 1053) sound(2055, x, y, floor);
 }
 
-// Seelen, Verwirrung und Nebel; die Landung der Fallen.
+namespace {
+// The ball of a trap flies 2/3 s; l.at is its landing, l.type and l.goal where it left the hand.
+struct Ball {
+    double s, x, y;
+};
+template <class L>
+Ball ball_at(const L& l, double now) {
+    const double s = std::clamp(1.0 - 1.5 * (l.at - now), 0.0, 1.0);
+    return {s, double(l.type) + (l.x - double(l.type)) * s, double(l.goal) + (l.y - double(l.goal)) * s};
+}
+}  // namespace
+
+// The balls in the air: 60 model units up in the middle of the way, from the hand at about 70.
+void HeroArts::add_trap_balls() {
+    for (const Later& l : later_) {
+        if (l.kind != 3) continue;
+        const Ball ball = ball_at(l, now_);
+        ArtVisual v;
+        v.kind = ArtVisual::Kind::Bolt;
+        v.x = ball.x;
+        v.y = ball.y;
+        v.floor = l.floor;
+        v.lift = 70.0 * (1.0 - ball.s) + 60.0 * (1.0 - 4.0 * (ball.s - 0.5) * (ball.s - 0.5));
+        v.radius = 14;
+        v.color = 0xffd0a0ffu;
+        v.art = uint16_t(l.key);
+        visuals_.push_back(v);
+    }
+}
+
+// Seelenfänger (1044): a creature that dies within 500 plus its size of the hero loses its body 2 s after its death
+// (the death stamp is set back, 0x53E889), else the body goes at its usual 20 s; either way its soul heals 10 + 30 L
+// if the catcher still holds. A held body sends none.
+// ponytail: near is judged at the death, and the soul heals at once instead of flying to her.
+void HeroArts::tick_souls() {
+    int level = 0;
+    for (const Effect& e : effects_)
+        if (e.key == 1044 && now_ < e.until) level = e.level;
+    if (level == 0) {
+        souls_seen_.clear();
+        return;
+    }
+    if (c_.hero_dead()) return;
+    const Hero& h = s_.game().hero();
+    for (const Creature& cr : s_.population().creatures()) {
+        const double d = std::hypot(cr.x - h.x, cr.y - h.y);
+        if (cr.gone || cr.floor != h.floor || d > 550.0) continue;
+        if (std::find(souls_seen_.begin(), souls_seen_.end(), cr.id) != souls_seen_.end()) continue;
+        const CreatureFight* f = c_.fight(cr.id);
+        if (!f || (f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead)) continue;
+        souls_seen_.push_back(cr.id);
+        const bool near = d <= 500.0 + s_.types().get(cr.type).hit_size && f->phase_time < 2.0;
+        const double usual = 20.0 - f->death_len / s_.types().clip_rate();
+        Later l;
+        l.at = now_ + (std::max)(0.0, (near ? 2.0 : usual) - f->phase_time);
+        l.kind = 2;
+        l.arg = level;
+        l.goal = cr.id;
+        later_.push_back(l);
+    }
+}
+
+// Seelen, Verwirrung und Nebel; die Landung der Fallen und späte Töne.
 void HeroArts::tick_dark_elf() {
     const Hero& h = s_.game().hero();
-    for (auto it = later_.begin(); it != later_.end();) {
-        if (now_ < it->at || (it->kind != 2 && it->kind != 3)) {
-            ++it;
+    bool catching = false;
+    for (const Effect& e : effects_) catching = catching || (e.key == 1044 && now_ < e.until);
+    for (size_t i = 0; i < later_.size();) {
+        const Later l = later_[i];  // a soul appends its sound
+        if (l.kind == 3) {
+            // The ball breaks without a trap at a cell it cannot pass.
+            const Ball ball = ball_at(l, now_);
+            const int cx = unit_to_cell(ball.x), cy = unit_to_cell(ball.y);
+            if (!s_.terrain().walkable(cx, cy, l.floor) && !s_.terrain().spell_passes(cx, cy, l.floor)) {
+                later_.erase(later_.begin() + ptrdiff_t(i));
+                continue;
+            }
+        }
+        if (now_ < l.at || (l.kind != 2 && l.kind != 3 && l.kind != 7)) {
+            ++i;
             continue;
         }
-        if (it->kind == 2 && !c_.hero_dead()) {
-            c_.set_hero_health((std::min)(c_.hero_max_health(), hero().health() + 10 + 30 * it->arg));
+        later_.erase(later_.begin() + ptrdiff_t(i));
+        if (l.kind == 2 && catching && !c_.hero_dead() && c_.vanish_body(l.goal)) {
+            c_.set_hero_health((std::min)(c_.hero_max_health(), hero().health() + 10 + 30 * l.arg));
             burst(h.x, h.y, h.floor, 0xff80ff80u, 50, 0.8);
-        } else if (it->kind == 3) {
-            land_trap(it->key, it->arg, it->x, it->y, it->floor);
-        }
-        it = later_.erase(it);
-    }
-    // Seelenfänger: jede Kreatur, die im Umkreis 550 stirbt, schickt nach 2 s eine Seele, die 10 + 30 L heilt.
-    int soul_level = 0;
-    for (const Effect& e : effects_)
-        if (e.key == 1044 && now_ < e.until) soul_level = e.level;
-    if (soul_level == 0) {
-        souls_seen_.clear();
-    } else if (!c_.hero_dead()) {
-        for (const Creature& cr : s_.population().creatures()) {
-            if (cr.gone || cr.floor != h.floor || std::hypot(cr.x - h.x, cr.y - h.y) > 550.0) continue;
-            if (std::find(souls_seen_.begin(), souls_seen_.end(), cr.id) != souls_seen_.end()) continue;
-            const CreatureFight* f = c_.fight(cr.id);
-            if (!f || (f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead)) continue;
-            souls_seen_.push_back(cr.id);
-            Later l;
-            l.at = now_ + 2.0;
-            l.kind = 2;
-            l.arg = soul_level;
-            later_.push_back(l);
+            Later late;
+            late.at = now_ + 1.02;
+            late.kind = 7;
+            late.arg = 2069;
+            later_.push_back(late);
+        } else if (l.kind == 3) {
+            land_trap(l.key, l.arg, l.x, l.y, l.floor);
+        } else if (l.kind == 7) {
+            sound(uint16_t(l.arg), h.x, h.y, h.floor);
         }
     }
+    tick_souls();
     for (Area& a : areas_) {
         if (a.mode != 4 && a.mode != 5) continue;
         if (a.mode == 4 && now_ < a.speed) continue;

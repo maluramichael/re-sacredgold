@@ -149,6 +149,14 @@ void HeroCharacter::recompute() {
     if (block_.attack_factor > 0) block_.attack *= (block_.attack_factor + boost_.attack) / block_.attack_factor;
     if (block_.defense_factor > 0) block_.defense *= (block_.defense_factor + boost_.defense) / block_.defense_factor;
     for (int i = 0; i < 4; ++i) block_.resistance[i] += boost_.resist[i];
+    if (boost_.poison != 0 && block_.damage_factor[rules::kPoison] > 0) {
+        const float factor = block_.damage_factor[rules::kPoison];
+        const float raised = (factor + boost_.poison) / factor;
+        block_.damage_min[rules::kPoison] *= raised;
+        block_.damage_max[rules::kPoison] *= raised;
+        block_.damage_factor[rules::kPoison] += boost_.poison;
+        block_.spell_factor[rules::kPoison] += boost_.poison;
+    }
     if (boost_.speed != 0) {
         block_.attack_speed = std::clamp(int(float(block_.attack_speed) * (1.0f + boost_.speed)), 100, 220);
         block_.pace = int(float(block_.pace) * (1.0f + boost_.speed));
@@ -197,7 +205,7 @@ bool HeroCharacter::read_rune(uint32_t item_id) {
 }
 
 bool HeroBoost::operator==(const HeroBoost& o) const {
-    return attack == o.attack && defense == o.defense && speed == o.speed && night == o.night &&
+    return attack == o.attack && defense == o.defense && speed == o.speed && night == o.night && poison == o.poison &&
            resist[0] == o.resist[0] && resist[1] == o.resist[1] && resist[2] == o.resist[2] && resist[3] == o.resist[3];
 }
 

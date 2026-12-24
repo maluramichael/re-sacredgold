@@ -117,6 +117,8 @@ struct Creature {
     // Erweiterung Paket interact: Name des Dialogs (09 von CreateNPC und SetNPCState, NPC_TalkTo), leer ohne;
     // DelDlg leert ihn (OpenSacred docs/re/netscript.md "Dialogues").
     std::string dialog_name;
+    // Speed of its own time this frame (effect 15, the Mage's frost ring): walk, clips and strikes. Set by HeroArts.
+    double time_factor = 1.0;
     bool gone = false;  // entfernt (DelNPC, Sektor verlassen), wird beim nächsten Aufräumen gelöscht
     // Funktionen der Kreatur, im Original eine Liste (Kennung, Name) am Skriptmanager (0xAACF80 +0x358): 05 von
     // CreateNPC und SetNPCState läuft beim Tod, 60 beim ersten Sehen des Helden (docs/module-script.md

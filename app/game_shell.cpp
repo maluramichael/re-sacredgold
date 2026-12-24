@@ -1545,6 +1545,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             soundtrack_.combat(events);
             combat_view_.play(s, events, view_, soundtrack_, bank_.get());
             combat_view_.play(s, net_->forms().take_sounds(), view_, soundtrack_, bank_.get());
+            combat_view_.loops(s, soundtrack_, bank_.get());
         }
         for (const game::MusicRequest& m : s.host().take_music()) soundtrack_.request(m);
         const flow::FoeSurvey foes = flow::survey_foes(s);

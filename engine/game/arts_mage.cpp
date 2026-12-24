@@ -1,7 +1,8 @@
 // Zauber des Kampfmagiers (#3708): Phasen 1, Wasserform 4, Feuerspirale 11, Bannkreis 16, Fegefeuer 23,
-// Fleischstein 25, Meteoritenhagel 26, Wirbelwind 29, Eissplitter 34 und Frostring 35. Quelle OpenSacred
-// docs/re/arts.md "The Mage's other spells" (Exe 0x522742 bis 0x52555A, dort gelesen), Töne nach docs/re/sound.md
-// "Spells and arts". Wirkungen einfach: Ringe, Punkte, Flächen und Geschosse der Kunst (game/arts.h).
+// Fleischstein 25, Meteoritenhagel 26, Wirbelwind 29, Eissplitter 34 und Frostring 35; the leaps of 33 and the
+// disarming of 28. Quelle OpenSacred docs/re/arts.md "The Mage's other spells" (Exe 0x522742 bis 0x52555A, dort
+// gelesen), Töne nach docs/re/sound.md "Spells and arts". Wirkungen einfach: Ringe, Punkte, Flächen und Geschosse der
+// Kunst (game/arts.h).
 #include <algorithm>
 #include <cmath>
 
@@ -12,9 +13,13 @@
 #include "game/coords.h"
 #include "game/game.h"
 #include "game/hero_character.h"
+#include "game/hero_inventory.h"
 #include "game/session.h"
 #include "game/terrain.h"
 #include "gamedata/gamedata.h"
+#include "model/outfit.h"
+#include "rules/item_rules.h"
+#include "rules/loot.h"
 
 namespace sacred::game {
 namespace {
@@ -226,7 +231,15 @@ bool HeroArts::cast_mage() {
             }
             return true;
         }
-        case 35:  // Frostring: acht Eisberge in 170 um den Helden, nur wo man stehen kann, 25 s
+        case 35: {   // Frostring: acht Eisberge in 170 um den Helden, nur wo man stehen kann, 25 s
+            Zone z;  // foes in the cells about the caster's run slower (0x59F960)
+            z.x = h.x;
+            z.y = h.y;
+            z.floor = h.floor;
+            z.until = now_ + seconds;
+            z.level = L;
+            z.kind = 3;
+            zones_.push_back(z);
             for (int k = 0; k < 8; ++k) {
                 const double a = kPi - 0.5 + k * kPi / 4.0;
                 const double x = std::floor(h.x + 170.0 * std::sin(a)), y = std::floor(h.y + 170.0 * std::cos(a));
@@ -234,6 +247,7 @@ bool HeroArts::cast_mage() {
                 flame(x, y, 60.0, 0xff9fd8ffu, 0);
             }
             return true;
+        }
         default:
             return false;
     }
@@ -273,6 +287,24 @@ void HeroArts::tick_mage(double dt) {
             }
         }
     }
+    for (const Zone& z : zones_) {
+        if (z.kind != 3 || now_ >= z.until) continue;
+        // 0x59F960: closer than 5 cells on both axes, effect 15 for a second with M / 15 L, doubled for a boss and for
+        // creature class 10, between 0.3 and 0.8.
+        const int cx = unit_to_cell(z.x), cy = unit_to_cell(z.y);
+        for (const uint32_t id : foes_within(z.x, z.y, 10.0 * kCellUnits, FoeReach::Center)) {
+            const CreatureFight* f = c_.ensure(id);
+            const Creature* cr = c_.creature(id);
+            if (!f || !cr || std::abs(cr->cell_x() - cx) >= 5 || std::abs(cr->cell_y() - cy) >= 5) continue;
+            const CreatureRecord* rec = s_.data().creatures.find(uint32_t(cr->type));
+            float factor = float(f->level) / float(15 * z.level);
+            if (f->block.boss) factor *= 2.0f;
+            if (rec && rec->creature_class == 10) factor *= 2.0f;
+            Held& held = held_[id];
+            held.slow_until = now_ + 1.0;
+            held.slow = std::clamp(factor, 0.3f, 0.8f);
+        }
+    }
     for (Zone& z : zones_) {
         if (z.kind != 2 || now_ >= z.until) continue;
         for (const uint32_t id : foes_within(z.x, z.y, z.radius, FoeReach::Center)) {
@@ -290,17 +322,114 @@ void HeroArts::tick_mage(double dt) {
     }
     zones_.erase(std::remove_if(zones_.begin(), zones_.end(), [&](const Zone& z) { return now_ >= z.until; }),
                  zones_.end());
-    for (auto it = later_.begin(); it != later_.end();) {
-        if (now_ < it->at || it->kind != 1) {
-            ++it;
+    for (size_t i = 0; i < later_.size();) {
+        const Later l = later_[i];  // a leap appends the next one
+        if (now_ < l.at || (l.kind != 1 && l.kind != 6)) {
+            ++i;
             continue;
         }
-        if (!c_.hero_dead()) {
-            s_.game().move_hero(it->x, it->y);
-            burst(it->x, it->y, it->floor, 0xffb0a0ffu, 60, 1.0);
+        later_.erase(later_.begin() + ptrdiff_t(i));
+        if (c_.hero_dead()) continue;
+        if (l.kind == 1) {
+            s_.game().move_hero(l.x, l.y);
+            burst(l.x, l.y, l.floor, 0xffb0a0ffu, 60, 1.0);
+            continue;
         }
-        it = later_.erase(it);
+        // 0x5B46CA: the nearest hostile creature within a squared 100,000 of the last one, itself left out.
+        for (const uint32_t id : foes_within(l.x, l.y, 316.0, FoeReach::Center))
+            if (id != l.goal) {
+                chain_strike(id, l);
+                break;
+            }
     }
+}
+
+// The bolt runs in segments of 30, at most 19 of them, and needs every one of their starts passable.
+bool HeroArts::chain_reaches(double x, double y, const Creature& t, int floor) {
+    const double d = std::hypot(t.x - x, t.y - y);
+    const int n = int(std::ceil(d / 30.0));
+    if (n > 19) return false;
+    for (int i = 0; i < n; ++i) {
+        const double px = x + (t.x - x) / d * 30.0 * i, py = y + (t.y - y) / d * 30.0 * i;
+        const int cx = unit_to_cell(px), cy = unit_to_cell(py);
+        if (!s_.terrain().walkable(cx, cy, floor) && !s_.terrain().spell_passes(cx, cy, floor)) return false;
+    }
+    for (int i = 1; i <= n; ++i) {
+        const double k = double(i) / n;
+        burst(x + (t.x - x) * k, y + (t.y - y) * k, floor, 0xffbfd8ffu, 8, 0.2);
+    }
+    return true;
+}
+
+// One strike of the chain lightning; 0.2 s later it leaps on.
+void HeroArts::chain_strike(uint32_t id, const Later& leap) {
+    const Creature* t = c_.creature(id);
+    if (!t || !alive(id) || !chain_reaches(leap.x, leap.y, *t, t->floor)) return;
+    Later next = leap;
+    next.at = now_ + 0.2;
+    next.x = t->x;
+    next.y = t->y;
+    next.floor = t->floor;
+    next.goal = id;
+    next.type = leap.type - 1;
+    float damage[4];
+    spell_damage(33, leap.arg, damage);
+    burst(t->x, t->y, t->floor, 0xffbfd8ffu, 45, 0.35);
+    fx_art_ = 33;
+    sure_strike(id, damage);
+    fx_art_ = 0;
+    if (next.type > 0) later_.push_back(next);
+}
+
+// 0x4E9900, rolled by the gust at each of its strikes (0x5ACFEF): sure at level 0 or above the creature's level M by
+// more than 3, else 1 in 3 (M - L + 6) + 1. A follower keeps its things. The weapon of the right hand, else of the
+// left, else the armour, else the helmet lands beside it; A and physical resistance fall to a fifth, D to a third.
+void HeroArts::disarm_roll(uint32_t id, int level) {
+    const CreatureFight* before = c_.ensure(id);
+    Creature* cr = c_.creature(id);
+    if (!before || !cr || cr->follows() || cr->remote || !alive(id)) return;
+    const int own = before->level;
+    if (level != 0 && level <= own + 3 && c_.random().next() % (3 * (own - level + 6) + 1) != 0) return;
+    const GameData& g = s_.data();
+    const OutfitSlots hands = creature_hands(g.items, g.weapons, cr->equipment);
+    uint32_t type = hands[rules::kRightHand] ? hands[rules::kRightHand] : hands[rules::kLeftHand];
+    for (const int category : {rules::cat::Armour, rules::cat::Helmet})
+        for (const int32_t t : cr->equipment)
+            if (!type && t > 0 && size_t(t) < g.items.size() && g.items[size_t(t)].category() == category)
+                type = uint32_t(t);
+    const auto held = std::find(cr->equipment.begin(), cr->equipment.end(), int32_t(type));
+    if (!type || held == cr->equipment.end()) return;
+    cr->equipment.erase(held);
+
+    ThrownWeapon w;
+    w.item = make_inventory_item(g, type);
+    const rules::DifficultyRules dr = rules::difficulty_rules(c_.balance(), c_.difficulty_);
+    const int bronze = rules::bronze_level(own, dr.off_level_proz, dr.base_off_level);
+    w.item.values = rules::make_item(c_.loot_, c_.random(), type, bronze, c_.difficulty_).values;
+    // ponytail: the item lies where its throw would end (about a second at up to 100 a second), without the flight.
+    w.x = cr->x + double(c_.random().next() % 201 - 100);
+    w.y = cr->y + double(c_.random().next() % 201 - 100);
+    w.floor = cr->floor;
+    if (!s_.terrain().walkable(unit_to_cell(w.x), unit_to_cell(w.y), w.floor)) w.x = cr->x, w.y = cr->y;
+    WorldObject o;
+    o.type = int32_t(type);
+    o.origin = Origin::Script;
+    o.has_point = true;
+    o.floor = w.floor;
+    o.heading = double(s_.types().get(o.type).angle);
+    o.lying = true;
+    o.cx = unit_to_cell(w.x);
+    o.cy = unit_to_cell(w.y);
+    o.x = cell_center_units(o.cx);
+    o.y = cell_center_units(o.cy);
+    w.object = s_.population().add_object(o).id;
+    thrown_.push_back(std::move(w));
+
+    c_.refresh_block(id);  // the values anew of what it holds now
+    CreatureFight* f = c_.ensure(id);
+    f->block.attack *= 0.2f;
+    f->block.defense /= 3.0f;
+    f->block.resistance[rules::kPhysical] *= 0.2f;
 }
 
 }  // namespace sacred::game

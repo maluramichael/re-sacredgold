@@ -156,6 +156,13 @@ struct ThrownWeapon {
     bool landed = false;
 };
 
+// A sound that lasts as long as its effect, at the place where it is heard (OpenSacred docs/re/sound.md).
+struct ArtLoop {
+    uint16_t sound = 0;
+    double x = 0, y = 0;
+    int floor = 0;
+};
+
 class HeroArts {
 public:
     HeroArts(Combat& combat, GameSession& session);
@@ -225,6 +232,8 @@ public:
     // Ein Schlag einer Kreatur gegen eine Kreatur (damage nach dem Deckel durch das Leben des Ziels): die
     // Blutfledermaus (1035) gibt dem Helden die Hälfte zurück (0x56F9B0 nach OpenSacred "The bats").
     void on_creature_strike(uint32_t attacker, int damage);
+    // The sounds of the effects that hold now; the view keeps one voice per sound.
+    std::vector<ArtLoop> loops() const;
     // Die Ereignisse seit dem letzten Aufruf (höchstens 128 liegen bereit, ältere fallen weg).
     std::vector<ArtFx> take_fx();
     std::vector<ThrownWeapon> take_thrown();
@@ -292,6 +301,8 @@ private:
     struct Held {
         double calm_until = 0, convert_until = 0, hold_until = 0;
         double confused_until = 0;         // art 18: walks and takes its foe, strikes nothing (0x4E0509)
+        double slow_until = 0;             // the Mage's frost ring (effect 15), re-applied by the zone, not saved
+        float slow = 1.0f;                 // its time factor
         double slide = 0, dx = 0, dy = 0;  // Rückstoß: Restweg und Richtung
         double z = 0, vz = 0;              // thrown by 1010: height above the ground and its speed
     };
@@ -341,7 +352,10 @@ private:
     // Verzögerte Taten der Klassen (Phasen: der Held steht nach 2,8 s am Ziel).
     struct Later {
         double at = 0;
-        int kind = 0;  // 1 Held versetzen, 2 Seele heilt, 3 Falle landet, 4 Zwerg, 5 Kreatur rufen
+        // 1 Held versetzen, 2 Seele heilt (goal: the corpse), 3 Falle landet (type, goal: x and y of the throw),
+        // 4 Zwerg, 5 Kreatur rufen, 6 the next leap of the chain lightning (goal: the creature just struck, type:
+        // strikes left), 7 a late sound (arg)
+        int kind = 0;
         double x = 0, y = 0;
         int floor = 0;
         int arg = 0;  // Stufe
@@ -370,7 +384,7 @@ private:
     // Zonen der Zauber (Bannkreis): wer hinein läuft, läuft hinaus.
     struct Zone {
         double x = 0, y = 0, radius = 0, until = 0;
-        int floor = 0, level = 1, kind = 0;  // 2 Bannkreis, 64 Höllenfeuer
+        int floor = 0, level = 1, kind = 0;  // 2 Bannkreis, 3 Frostring, 64 Höllenfeuer
         double next = 0;
         float damage[4] = {};
     };
@@ -489,6 +503,14 @@ private:
     float sun_burn_factor() const;
     void burn_in_the_sun();
     void tick_vampiress(double dt);
+    // The Mage's bolts that jump (33) and the gust's disarming (arts_mage.cpp).
+    bool chain_reaches(double x, double y, const Creature& t, int floor);
+    // leap: from x, y at level arg, with type strikes left, this one counted.
+    void chain_strike(uint32_t id, const Later& leap);
+    void disarm_roll(uint32_t id, int level);
+    // The trap ball in the air (arts_dark_elf.cpp).
+    void add_trap_balls();
+    void tick_souls();
     bool run_daemon(double u, bool end);
     // ---- Flight of the Daemon (arts_flight.cpp): the effect of art 1094 ----
     static constexpr uint16_t kFlight = 1094;

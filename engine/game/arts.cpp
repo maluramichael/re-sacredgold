@@ -617,8 +617,9 @@ bool HeroArts::converted(uint32_t id) const {
 
 float HeroArts::health_regen_factor() const {
     float f = 1.0f;
+    // Each record's value multiplies the regeneration value: +0x138 times 1 + v (0x57C35D).
     for (const Effect& e : effects_)
-        if (e.from <= now_ && now_ < e.until && e.health_regen > f) f = e.health_regen;
+        if (e.from <= now_ && now_ < e.until && e.health_regen > 0) f *= e.health_regen;
     return f;
 }
 
@@ -631,8 +632,8 @@ bool HeroArts::turns_arrow(int shooter_level) {
     return false;
 }
 
-// 0x561860: the chance c / (caster level + 9 + c) with c = 5 L + 9; the damage times 1 + 0.05 L, divided among the
-// hostile creatures within 173 (a squared 30,000).
+// 0x561860: the chance c / (caster level + 9 + c) with c = 5 L + 9. Only 1046 shares the turned damage, times
+// 1 + 0.05 L, among the hostile creatures within 173 (a squared 30,000); the Mage's shield wall (30) drops the spell.
 bool HeroArts::turns_spell(int caster_level, int damage) {
     for (const Effect& e : effects_) {
         if (e.spell_ward <= 0 || now_ >= e.until) continue;
@@ -640,7 +641,7 @@ bool HeroArts::turns_spell(int caster_level, int damage) {
         if (double(c_.random().next() % 100) >= 100.0 * c / (caster_level + 9.0 + c)) return false;
         const Hero& h = s_.game().hero();
         const std::vector<uint32_t> near = foes_within(h.x, h.y, 173.0, FoeReach::Center);
-        if (near.empty() || damage <= 0) return true;
+        if (e.key != 1046 || near.empty() || damage <= 0) return true;
         // ponytail: shared as magic damage; the original deals it as the spell's largest kind.
         const float share[4] = {0, 0, float(damage * (1.0 + 0.05 * e.spell_ward) / double(near.size())), 0};
         for (const uint32_t id : near) sure_strike(id, share);
@@ -1269,6 +1270,9 @@ void HeroArts::apply_boost() {
         b.speed += e.speed;
         for (int k = 0; k < 4; ++k) b.resist[k] += e.resist[k];
         b.night = b.night || e.key == kNightForm;
+        // Effect 6 of 1047: the record holds no pair for it, the art's own value does (0.2 + 0.05 L).
+        if (const rules::WeaponArtRecord* w = e.key == 1047 ? rules::known_weapon_art(1047) : nullptr)
+            b.poison += w->b_base + w->b_step * float(e.level);
     }
     s_.game().set_flying(effect_of_flight() != nullptr);  // also while an overdue flight looks for land
     // 1018 puts the staff 3809 into the right hand, 1019 empties both (0x506017); the later cast wins.
@@ -1349,18 +1353,28 @@ void HeroArts::cast() {
         areas_.push_back(a);
         burst(x, y, h.floor, color, radius, 0.6);
     };
+    auto around = [&](double radius, uint32_t color) { area(h.x, h.y, true, radius, color); };
     Effect e;
     e.key = uint16_t(id);
     e.level = L;
     e.from = now_;
     e.until = now_ + seconds;
+    // The record's effect pairs on the bearer (action 6 of the spell's object, 0x5B2600).
+    auto pairs = [&] {
+        e.attack = float(rules::spell_pair(*s, rules::kPairAttack, L)) * 0.01f;
+        e.defense = float(rules::spell_pair(*s, rules::kPairDefense, L)) * 0.01f;
+        for (int k = 0; k < 4; ++k) e.resist[k] = float(rules::spell_pair(*s, rules::kPairResist + k, L));
+        e.speed = float(rules::spell_pair(*s, rules::kPairSpeed, L)) * 0.01f;
+        e.arts_regen = float(rules::spell_pair(*s, rules::kPairMentalRegen, L)) * 0.01f;
+        // Effect 12 is stored as the factor it multiplies with (1 + v, 0x57C35D).
+        if (const int p = rules::spell_pair(*s, rules::kPairPhysicalRegen, L)) e.health_regen = 1.0f + float(p) * 0.01f;
+    };
     switch (id) {
         case 5:  // Feuerball (0x76BE80)
             shoot_bolt(action_.px, action_.py, (std::min)(500.0, 150.0 + 10.0 * L), 2.0 + 0.5 * L, damage, false,
                        0xffff7a1au, kSoundFireballHit);
             return;
         case 13:  // Blitz (0x77D5C0)
-        case 33:  // vermutet: wie der Blitz, ohne die Kette
             if (action_.target && alive(action_.target)) {
                 const Creature* t = c_.creature(action_.target);
                 burst(t->x, t->y, t->floor, 0xffbfd8ffu, 45, 0.35);
@@ -1371,10 +1385,10 @@ void HeroArts::cast() {
             area(action_.px, action_.py, false, 150, 0xfffff2a0u);
             return;
         case 17:  // Lichtklingen (0x784C90): um den Helden, 110
-            area(h.x, h.y, true, 110, 0xffa8c8ffu);
+            around(110, 0xffa8c8ffu);
             return;
         case 20:  // Licht (0x7850D0): um den Helden, 200, nur Untote, Dämonen, Geister
-            area(h.x, h.y, true, 200, 0xffffffd0u);
+            around(200, 0xffffffd0u);
             return;
         case 18:    // Verwirrung (0x77FA60, Wirkung 13)
         case 19: {  // Bekehrung (0x782EF0, Wirkung 14)
@@ -1414,25 +1428,34 @@ void HeroArts::cast() {
             burst(h.x, h.y, h.floor, 0xff60ff60u, 60, 0.8);
             return;
         }
+        case 33:  // Blitzschlag: the bolt at the target, then its leaps (0x5B46CA)
+            if (action_.target && alive(action_.target))
+                chain_strike(action_.target, Later{0, 6, h.x, h.y, h.floor, L, 33, (std::min)(2 + L, 8)});
+            return;
         case 22:  // Lichtschild: Pfeile ablenken (Wirkung 0x19)
             e.deflect = L;
             break;
-        case 32:  // Reiki: Wirkung 12
-            e.health_regen = float(rules::spell_pair(*s, rules::kPairPhysicalRegen, L)) * 0.01f;
+        case 24:  // Flammenhaut: deflects (0x19), D and fire resistance at once, fire about her once a second
+            pairs();
+            e.deflect = L;
+            around(120, 0xffff7030u);
             break;
-        default: {
-            // Die Wirkungspaare auf den Träger (Aktion 6, 0x5B2600): belegt für 2, 21 und 32, für die übrigen
-            // dauerhaften Zauber vermutet.
-            e.attack = float(rules::spell_pair(*s, rules::kPairAttack, L)) * 0.01f;
-            e.defense = float(rules::spell_pair(*s, rules::kPairDefense, L)) * 0.01f;
-            for (int k = 0; k < 4; ++k) e.resist[k] = float(rules::spell_pair(*s, rules::kPairResist + k, L));
-            e.speed = float(rules::spell_pair(*s, rules::kPairSpeed, L)) * 0.01f;
-            e.arts_regen = float(rules::spell_pair(*s, rules::kPairMentalRegen, L)) * 0.01f;
-            if (const int p = rules::spell_pair(*s, rules::kPairPhysicalRegen, L)) e.health_regen = float(p) * 0.01f;
-            if (id == 2) e.from = now_ + kLateBoon / 1.2;
+        case 28:  // Windböe: the twister (vtable 0x8980E4) gives 0x19 alone and no stats (start 0x788D90)
+            e.deflect = L;
+            around(125, 0xffc8e0d0u);
+            areas_.back().index = L;  // for the disarming
+            break;
+        case 30:  // Schildwall: 0x19 and 0x1A at once, the resistances about a second later
+            pairs();
+            e.deflect = L;
+            e.spell_ward = L;
+            e.from = now_ + 1.0;
+            break;
+        default:
+            pairs();
+            if (id == 2 || id == 27) e.from = now_ + kLateBoon / 1.2;
             if (id == 21) e.from = now_ + kLateBoon;
             break;
-        }
     }
     add_effect(e);
     burst(h.x, h.y, h.floor, id == 21 ? 0xffffd040u : 0xffa8c8ffu, 60, 0.8);
@@ -1649,6 +1672,24 @@ void HeroArts::run(double dt, bool world_tick) {
     if (end) finish();
 }
 
+std::vector<ArtLoop> HeroArts::loops() const {
+    static const uint16_t sounds[][2] = {{28, 2017},   {30, 2022},   {31, 2028},   {1044, 2068}, {1047, 2053},
+                                         {1048, 2053}, {1050, 2010}, {1051, 2067}, {1052, 2054}};  // art, sound
+    std::vector<ArtLoop> out;
+    auto add = [&](uint16_t key, double x, double y, int floor) {
+        for (const auto& pair : sounds)
+            if (pair[0] == key) out.push_back({pair[1], x, y, floor});
+    };
+    const Hero& h = s_.game().hero();
+    for (const Effect& e : effects_)
+        if (now_ < e.until) add(e.key, h.x, h.y, h.floor);
+    for (const Area& a : areas_) {
+        const bool armed = a.key != 1050 || now_ >= a.born + 2.0;  // the pentagram hums once armed
+        if (now_ < a.until && !a.follows && armed) add(a.key, a.x, a.y, a.floor);
+    }
+    return out;
+}
+
 // ---- Takt ------------------------------------------------------------------------------------------------------
 
 void HeroArts::tick(double dt, bool world_tick) {
@@ -1672,7 +1713,7 @@ void HeroArts::tick(double dt, bool world_tick) {
         Held& held = it->second;
         Creature* cr = c_.creature(it->first);
         if (!cr || !alive(it->first)) {
-            if (cr) cr->pose_slot = 0, cr->lift = 0;
+            if (cr) cr->pose_slot = 0, cr->lift = 0, cr->time_factor = 1.0;
             it = held_.erase(it);
             continue;
         }
@@ -1692,6 +1733,7 @@ void HeroArts::tick(double dt, bool world_tick) {
             cr->lift = held.z;
         }
         cr->pose_time += dt;
+        cr->time_factor = now_ < held.slow_until ? held.slow : 1.0;
         CreatureFight* f = c_.ensure(it->first);
         if (held.convert_until > 0 && now_ < held.convert_until && f && world_tick && !holds(it->first)) {
             // Turned over (0x4EFE3F): the nearest other within 1,000 of the hero's hostiles, the turned ones among
@@ -1714,7 +1756,7 @@ void HeroArts::tick(double dt, bool world_tick) {
             if (f) f->target = 0;
         }
         if (now_ >= (std::max)({held.calm_until, held.hold_until, held.confused_until}) && held.slide <= 0 &&
-            held.convert_until == 0 && held.z <= 0) {
+            held.convert_until == 0 && held.z <= 0 && now_ >= held.slow_until) {
             cr->pose_slot = 0;
             cr->lift = 0;
             it = held_.erase(it);
@@ -1757,9 +1799,11 @@ void HeroArts::tick(double dt, bool world_tick) {
             }
             any = true;
             sure_strike(id, a.damage);
+            if (a.key == 28) disarm_roll(id, a.index);  // at each beat of the gust (0x5ACFEF)
         }
         if (any) a.next = now_ + 1.0;
         if (any && a.once) a.until = now_;
+        if (any && a.key == 1050) sound(2009, a.x, a.y, a.floor);  // the pentagram bursts
         fx_art_ = 0;
     }
     areas_.erase(std::remove_if(areas_.begin(), areas_.end(), [&](const Area& a) { return now_ >= a.until; }),
@@ -1871,6 +1915,7 @@ void HeroArts::tick(double dt, bool world_tick) {
         visuals_.push_back(v);
     }
     add_own_comets();
+    add_trap_balls();
     for (ArtVisual& v : visuals_) v.height = s_.terrain().stand_height(v.x, v.y, v.floor) + v.lift;
 }
 

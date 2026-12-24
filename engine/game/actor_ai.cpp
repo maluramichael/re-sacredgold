@@ -384,7 +384,7 @@ void CreatureBrain::update(Population& pop, const Hero& hero, double dt) {
         // Fern und entladen: friert ein; das Gefolge wird unten zum Helden geholt.
         const bool frozen = c.moving() && !sector_loaded(c.x, c.y);
         if (frozen && !c.follows()) continue;
-        if (!frozen) move(c, dt);
+        if (!frozen) move(c, dt * c.time_factor);
         if (c.scripted) c.search_age += dt;
         if (!tick) continue;
         if (c.scripted && !c.moving()) c.scripted = false;

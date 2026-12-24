@@ -75,6 +75,19 @@ void CombatView::play(game::GameSession& s, const std::vector<game::CombatEvent>
     }
 }
 
+void CombatView::loops(game::GameSession& s, flow::Soundtrack& out, const SoundBank* bank) {
+    if (!bank) return;
+    const game::Hero& h = s.game().hero();
+    std::map<uint16_t, float> volumes;
+    for (const game::ArtLoop& l : s.combat().arts().loops()) {
+        const float volume = float(0.8 * (1.0 - std::hypot(l.x - h.x, l.y - h.y) / kHearing));
+        volumes[l.sound] = (std::max)(volumes[l.sound], volume);  // the nearest of the same kind
+    }
+    for (const auto& [id, voice] : loops_)
+        if (!volumes.count(id)) volumes[id] = 0.0f;  // over: stop it
+    for (const auto& [id, volume] : volumes) loops_[id] = out.loop_sound(loops_[id], id, volume);
+}
+
 void CombatView::draw(Ui& ui, const game::GameSession& s, const game::View& v) const {
     if (!s.has_combat()) return;
     const int floor = s.game().hero().floor;

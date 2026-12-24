@@ -742,6 +742,14 @@ void Combat::script_health(uint32_t id, int percent) {
     }
 }
 
+bool Combat::vanish_body(uint32_t id) {
+    Creature* c = creature(id);
+    if (!c) return true;  // gone already
+    if (body_held(*c)) return false;
+    c->gone = true;
+    return true;
+}
+
 void Combat::refresh_block(uint32_t id) {
     auto it = fights_.find(id);
     Creature* c = creature(id);
@@ -980,7 +988,7 @@ void Combat::update(double dt) {
                 f = wake_for_remote(c, f);  // Mehrspieler: auch die Helden der Spieler wecken (combat_remote.cpp)
             if (!f) continue;
         }
-        update_creature(c, *f, dt, tick, look);
+        update_creature(c, *f, dt * c.time_factor, tick, look);
     }
     // Kampfzustände entfernter Kreaturen (Sektor verlassen, Leiche verschwunden) löschen.
     for (auto it = fights_.begin(); it != fights_.end();) {
