@@ -71,10 +71,10 @@ void check_storm(ArtFixture& f) {
     night(f);
     const double x1 = f.hero().x, y1 = f.hero().y;
     f.recharge();
-    const game::ArtOrder far = f.arts().make(1029, 0, x1 + 900.0, y1, 0);
+    const game::ArtOrder far_strike = f.arts().make(1029, 0, x1 + 900.0, y1, 0);
     for (double d = 0; d < 15 && f.arts().busy(); d += kDt) f.run(kDt);
     const double went = std::hypot(f.hero().x - x1, f.hero().y - y1);
-    check(started(far) && (went < 1.0 || (went > 400.0 && went < 500.0 + 50.0 + 31.0)),
+    check(started(far_strike) && (went < 1.0 || (went > 400.0 && went < 500.0 + 50.0 + 31.0)),
           "1029: beyond her reach the line ends at 550 + 30 at most, or the art ends with no move, " + num(went));
 }
 
