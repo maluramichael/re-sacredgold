@@ -662,7 +662,9 @@ bool HeroArts::shoots(double distance) const {
 }
 
 bool HeroArts::spares_hero() const {
-    return playing() && (action_.style == ArtStyle::Jump || action_.style == ArtStyle::Boon);
+    // While 1010 holds its target the Gladiator is spared (+0x200 bit 0x10, 0x5030AF).
+    return playing() && (action_.style == ArtStyle::Jump || action_.style == ArtStyle::Boon ||
+                         (action_.id == 1010 && !action_.acted));
 }
 
 FightPose HeroArts::pose() const {
@@ -1442,6 +1444,7 @@ void HeroArts::run(double dt, bool world_tick) {
         g.move_hero(a.from_x + (a.to_x - a.from_x) * f, a.from_y + (a.to_y - a.from_y) * f);
         g.lift_hero(a.arc * (1.0 - 4.0 * (f - 0.5) * (f - 0.5)));
     }
+    if (a.id == 1010 && a.aux[0] == 1 && !a.acted) hang_at_hand();
     if (a.style == ArtStyle::Whirl) {  // 1.000 Grad je Sekunde (0x594C8F)
         const double turn = a.t * 1000.0 * kPi / 180.0;
         g.face(a.face_x * std::cos(turn) - a.face_y * std::sin(turn),
@@ -1662,6 +1665,7 @@ void HeroArts::tick(double dt, bool world_tick) {
         Held& held = it->second;
         Creature* cr = c_.creature(it->first);
         if (!cr || !alive(it->first)) {
+            if (cr) cr->pose_slot = 0, cr->lift = 0;
             it = held_.erase(it);
             continue;
         }
@@ -1674,6 +1678,13 @@ void HeroArts::tick(double dt, bool world_tick) {
             }
             held.slide -= step;
         }
+        if (held.z > 0 || held.vz > 0) {  // 1010's throw falls at 290.81 a second² (0x44DED0)
+            held.vz -= 290.81 * dt;
+            held.z = (std::max)(0.0, held.z + held.vz * dt);
+            if (held.z <= 0) held.vz = 0;
+            cr->lift = float(held.z);
+        }
+        cr->pose_time += float(dt);
         CreatureFight* f = c_.ensure(it->first);
         if (held.convert_until > 0 && now_ < held.convert_until && f && world_tick && !holds(it->first)) {
             // Turned over (0x4EFE3F): the nearest other within 1,000 of the hero's hostiles, the turned ones among them.
@@ -1695,9 +1706,11 @@ void HeroArts::tick(double dt, bool world_tick) {
             if (f) f->target = 0;
         }
         if (now_ >= (std::max)({held.calm_until, held.hold_until, held.confused_until}) && held.slide <= 0 &&
-            held.convert_until == 0)
+            held.convert_until == 0 && held.z <= 0) {
+            cr->pose_slot = 0;
+            cr->lift = 0;
             it = held_.erase(it);
-        else
+        } else
             ++it;
     }
 

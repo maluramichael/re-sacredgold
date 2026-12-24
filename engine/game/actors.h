@@ -128,6 +128,9 @@ struct Creature {
     // Skriptbewegung (PlayAnim): Platz (0 keine), Zeit und Dauer; nicht im Spielstand.
     int scripted_clip = 0;
     double scripted_clip_time = 0, scripted_clip_length = 0;
+    // Art 1010 (arts_gladiator.cpp): the clip shown once and held, and the height above the ground; only shown.
+    int pose_slot = 0;
+    float pose_time = 0, lift = 0;
     bool queued = false;  // hat eine Warteschlange (script_scene.h): eigene Entscheidungen ruhen
 
     double x = 0, y = 0;  // Welteinheiten

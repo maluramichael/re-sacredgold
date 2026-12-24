@@ -60,6 +60,22 @@ ArtOrder HeroArts::may_make_gladiator(uint16_t id, const Creature* t) const {
     }
 }
 
+void HeroArts::hang_at_hand() {
+    Creature* t = alive(action_.target) ? c_.creature(action_.target) : nullptr;
+    if (!t || !c_.bones_) return;
+    const std::optional<Vec3> hand =
+        c_.bones_(c_.hero_type(), action_.slot, "Bip01 R Hand", action_.t * action_.rate, 0, 0);
+    if (!hand) return;
+    const std::optional<Vec3> neck = c_.bones_(t->type, 175, "Bip01 Neck", 0.0, 0, 0);
+    const Vec3 at = beside_hero(*hand);
+    const Hero& h = s_.game().hero();
+    t->x = at.x;
+    t->y = at.y;
+    t->dir_x = h.x - at.x;
+    t->dir_y = h.y - at.y;
+    t->lift = at.z - (neck ? neck->z : 0.0f);
+}
+
 bool HeroArts::run_gladiator(double u, bool end) {
     Action& a = action_;
     const Hero& h = s_.game().hero();
@@ -78,12 +94,14 @@ bool HeroArts::run_gladiator(double u, bool end) {
                 a.aux[0] = 1;
                 const double stun = std::clamp(2.0 * c_.hero_level() + 3.0 - f->level, 5.0, 10.0);
                 held_[a.target].hold_until = now_ + stun;
+                if (Creature* t = c_.creature(a.target)) t->pose_slot = 175, t->pose_time = 0;  // HIT_A, held
                 burst(h.x, h.y, h.floor, 0xffd0c090u, 50, 0.4);
             }
             // Loslassen unter 0,5 der Bewegung (mit Waffenklasse 2 und 3 unter 0,7) (0x4FF0B0).
             const bool long_weapon = a.weapon_class == 2 || a.weapon_class == 3;
             if (!a.acted && u > (long_weapon ? 0.3 : 0.5)) {
                 a.acted = true;
+                hang_at_hand();
                 Creature* t = c_.creature(a.target);
                 // Wurfstärke v = max(r50, r50 + L r54 + G r58 - M r5C) (arts.md), die Bahn ist hier eine Strecke weg
                 // vom Helden (Näherung: das Original wirft in der Exe zur Weltecke, dort als Fehler gelesen).
@@ -98,6 +116,11 @@ bool HeroArts::run_gladiator(double u, bool end) {
                     held.dx = dx;
                     held.dy = dy;
                     held.slide = v * 0.9;
+                    // Let go at the hand's height, rising at 10, and lying through its dying clip (0x5016D2).
+                    held.z = (std::max)(0.0f, t->lift);
+                    held.vz = 10;
+                    t->pose_slot = 173;
+                    t->pose_time = 0;
                     // Der Zeitgeber kommt binnen 0,5 s zurück, wenn der Wurf über 100 L / M liegt (Boss mal 0,769).
                     const double keep = 100.0 * L / (std::max)(1, f->level) * (f->block.boss ? 0.769 : 1.0);
                     if (double(c_.random().next() % 100) > keep)

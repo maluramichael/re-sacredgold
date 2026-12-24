@@ -442,6 +442,13 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
                     p.t = float(c.scripted_clip_time);
                     p.from.reset();
                 }
+            if (c.pose_slot)
+                if (const std::shared_ptr<const GrnFile> m = models_.slot_motion(am, c.pose_slot)) {
+                    p.motion = m;
+                    p.t = (std::min)(c.pose_time, m->animation.duration - 0.001f);
+                    p.from.reset();
+                }
+            p.height += c.lift;
             // Außer dem Helden: seine Begleiter und wer kämpft (0x631485 bis 0x6315EA). Der Fall "feindlich mit
             // Fernwaffe, ohne schon zu kämpfen" fehlt.
             using A = game::FightPose::Action;

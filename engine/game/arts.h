@@ -292,6 +292,7 @@ private:
         double calm_until = 0, convert_until = 0, hold_until = 0;
         double confused_until = 0;  // art 18: walks and takes its foe, strikes nothing (0x4E0509)
         double slide = 0, dx = 0, dy = 0;  // Rückstoß: Restweg und Richtung
+        double z = 0, vz = 0;              // thrown by 1010: height above the ground and its speed
     };
     struct Area {
         uint16_t key = 0;
@@ -449,6 +450,7 @@ private:
     void knock(uint32_t id, double distance, double chance_level, bool scaled, double hold = 3.0);
     void sweep(double angle, double reach_percent, bool knocks);
     void shoot_art_arrow(const Action& a, float factor);
+    void hang_at_hand();  // 1010: the target's neck in the Gladiator's right hand
     bool bow_art(int id) const;  // the Seraphim's 1069 to 1071 with a bow or crossbow
     void shoot_bow_art(const Action& a);
     void shoot_bolt(double tx, double ty, double speed, double life, const float (&damage)[4], bool pierces,
