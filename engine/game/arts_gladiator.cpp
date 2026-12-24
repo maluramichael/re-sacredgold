@@ -8,6 +8,7 @@
 #include "game/arts.h"
 #include "game/arts_classes.h"
 #include "game/combat.h"
+#include "game/coords.h"
 #include "game/game.h"
 #include "game/hero_character.h"
 #include "game/session.h"
@@ -69,10 +70,16 @@ void HeroArts::hang_at_hand() {
     const std::optional<Vec3> neck = c_.bones_(t->type, 175, "Bip01 Neck", 0.0, 0, 0);
     const Vec3 at = beside_hero(*hand);
     const Hero& h = s_.game().hero();
-    t->x = at.x;
-    t->y = at.y;
     t->dir_x = h.x - at.x;
     t->dir_y = h.y - at.y;
+    GroundOffset off{0, 0};
+    if (neck) {  // the neck sits beside the model's origin: move it so that the neck is at the hand
+        double a = 1, b = 0;
+        grid_dir_to_model(t->dir_x, t->dir_y, a, b);
+        off = model_offset_to_units(a, b, neck->x, neck->y);
+    }
+    t->x = at.x - off.x;
+    t->y = at.y - off.y;
     t->lift = at.z - (neck ? neck->z : 0.0f);
 }
 
