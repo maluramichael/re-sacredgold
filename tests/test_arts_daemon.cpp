@@ -34,6 +34,12 @@ SACRED_TEST_DATA(combat_arts_daemon) {
     check(started(f.make(66, 0)), "66: Chor");
     f.run(3.0);
     check(f.lost(gob) > 0, "66: der Goblin leidet, Schaden " + std::to_string(f.lost(gob)));
+    {
+        const game::Creature* gc = f.creature(gob);
+        check(gc && gc->time_factor < 0.95 && gc->time_factor >= 0.5,
+              "66: the creature's time is slowed by the level ratio (effect 15), factor " +
+                  num(gc ? gc->time_factor : 0));
+    }
 
     // Höllenfurcht 67 (OpenSacred "The Daemon's spells"): fünf Stellen um ihn, wer im Umkreis 150 steht, hat für 1 s
     // A und D auf 100 / (110 + 10 L) (bei L 1: 1 / 1,2), nach den 25 s wieder die alten Werte.
@@ -66,12 +72,69 @@ SACRED_TEST_DATA(combat_arts_daemon) {
     check(started(f.make(1097, 0)) && f.arts().effect_left(1097) > 30 && f.ch().block().attack > attack,
           "1097: Form, A " + num(attack) + " auf " + num(f.ch().block().attack));
 
+    {  // 1097: effect 3 raises the physical damage factor by (15 + 5 L) / 100 (0x51A6C9)
+        again(f);
+        const float phys = f.ch().block().damage_factor[rules::kPhysical];
+        check(started(f.make(1097, 0)), "1097: Form");
+        const float after = f.ch().block().damage_factor[rules::kPhysical];
+        check(std::fabs((after - phys) - 0.20f) < 0.005f,
+              "1097: physical damage factor " + num(phys) + " to " + num(after) + " (+0.2 at level 1)");
+    }
+
     again(f);
     gob = f.goblin(3);
-    check(started(f.make(1098, 0)) && f.arts().effect_left(1098) > 30, "1098: Feuerform");
+    {  // 1098: effect 53 turns 1 - 0.871^L of the physical damage into fire (0x57CA45), the poison factor rises 0.02 L
+        const rules::CombatBlock before = f.ch().block();
+        check(started(f.make(1098, 0)) && f.arts().effect_left(1098) > 30, "1098: Feuerform");
+        const rules::CombatBlock& now = f.ch().block();
+        check(before.damage_max[rules::kPhysical] > 0 &&
+                  now.damage_max[rules::kFire] > before.damage_max[rules::kFire] &&
+                  now.damage_max[rules::kPhysical] < before.damage_max[rules::kPhysical],
+              "1098: physical max " + num(before.damage_max[rules::kPhysical]) + " to " +
+                  num(now.damage_max[rules::kPhysical]) + ", fire max " + num(before.damage_max[rules::kFire]) +
+                  " to " + num(now.damage_max[rules::kFire]));
+        check(std::fabs(now.damage_factor[rules::kPoison] - before.damage_factor[rules::kPoison] - 0.02f) < 0.002f,
+              "1098: the poison factor rises by 0.02 L (a slip of the original, 0x57B5C8)");
+    }
     check(started(f.make(1102, gob)), "1102: Feuerhauch");
     f.run(5.0);
     check(f.lost(gob) > 0, "1102: der Strahl trifft, Schaden " + std::to_string(f.lost(gob)));
+    {  // the breath stops at the point and lays its fires across its way
+        again(f);
+        check(started(f.make(1098, 0)), "1098 again");
+        const game::Hero& h = f.hero();
+        f.recharge();
+        check(started(f.arts().make(1102, 0, h.x + 200, h.y, 0)), "1102: to a point");
+        for (double d = 0; d < 15 && f.arts().busy(); d += 1.0 / 60) f.run(1.0 / 60);
+        f.run(2.5);
+        int lines = 0;
+        for (const game::ArtVisual& v : f.arts().visuals())
+            lines += v.art == 1102 && v.kind == game::ArtVisual::Kind::Ring;
+        check(lines >= 2, "1102: fire lines at the end of the breath, " + std::to_string(lines));
+        const game::ArtVisual* line = nullptr;
+        for (const game::ArtVisual& v : f.arts().visuals())
+            if (v.art == 1102 && v.kind == game::ArtVisual::Kind::Ring) line = &v;
+        const uint32_t prey = f.goblin(3);
+        if (line && prey) {
+            game::Creature* pc = f.creature(prey);
+            pc->x = pc->home_x = line->x;
+            pc->y = pc->home_y = line->y;
+            f.run(1.0);
+            check(f.lost(prey) > 0, "1102: who meets a fire line burns, " + std::to_string(f.lost(prey)));
+        }
+    }
+
+    {  // 63: two objects each give effects 4 (fire factor), 59 (4 + L fire) and 1 (A), 29 + L s (0x5283B4)
+        again(f);
+        const rules::CombatBlock before = f.ch().block();
+        check(started(f.make(63, 0)) && f.arts().effect_left(63) > 25, "63: Höllenkraft");
+        const rules::CombatBlock& now = f.ch().block();
+        check(now.attack > before.attack && now.damage_factor[rules::kFire] > before.damage_factor[rules::kFire],
+              "63: A " + num(before.attack) + " to " + num(now.attack) + ", fire factor " +
+                  num(before.damage_factor[rules::kFire]) + " to " + num(now.damage_factor[rules::kFire]));
+        f.run(32.0);
+        check(f.ch().block().attack == before.attack, "63: the effects end after 29 + L seconds");
+    }
 
     again(f);
     gob = f.goblin(2);

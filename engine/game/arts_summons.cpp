@@ -127,13 +127,49 @@ uint32_t HeroArts::make_summon(const Later& l) {
     return id;
 }
 
-void HeroArts::on_creature_strike(uint32_t attacker, int damage) {
-    if (damage <= 0 || c_.hero_dead()) return;
-    for (const Summon& s : summons_)
-        if (s.id == attacker && s.art == 1035) {
+void HeroArts::on_creature_strike(uint32_t attacker, uint32_t victim, int damage) {
+    if (c_.hero_dead()) return;
+    for (const Summon& s : summons_) {
+        if (s.id != attacker) continue;
+        if (s.art == 1035 && damage > 0) {
             c_.set_hero_health((std::min)(c_.hero_max_health(), hero().health() + damage / 2));
-            return;
+        } else if (s.art == 1036) {
+            // The distracting bat: what it strikes turns on it, also in the middle of its own strike (the target
+            // changes for the next one, the clip runs on).
+            if (CreatureFight* vf = c_.ensure(victim)) {
+                vf->target = attacker;
+                if (vf->phase == CreatureFight::Phase::Idle || vf->phase == CreatureFight::Phase::Flee) {
+                    vf->phase = CreatureFight::Phase::Engaged;
+                    vf->phase_time = 0;
+                }
+            }
         }
+        return;
+    }
+}
+
+// The guarding bats (0x54E350, OpenSacred "The bats"), run when she is struck and before the death test: for each
+// follower of the mark 0x200 in the list's order an object 862 is made at it, then (a) when what is left of the damage
+// is below its health, its health falls by that and the loop ends, (b) else its whole health is taken from the damage
+// and the strike sent to the bat is dropped (it loses nothing, hypothesis of the doc). What the bats took is hers
+// again.
+int HeroArts::guard(int damage) {
+    int left = damage, taken = 0;
+    for (const Summon& s : summons_) {
+        if (s.art != 1037 || !alive(s.id)) continue;
+        CreatureFight* f = c_.ensure(s.id);
+        const Creature* cr = c_.creature(s.id);
+        if (!f || !cr) continue;
+        burst(cr->x, cr->y, cr->floor, 0xff6030a0u, 20, 0.6);  // the object 862 at the bat
+        if (left < f->health) {
+            f->health -= left;
+            taken = left;
+            break;
+        }
+        taken += f->health;
+        left -= f->health;
+    }
+    return (std::max)(0, damage - taken);
 }
 
 uint32_t HeroArts::corpse_near(double x, double y, double radius) const {
@@ -154,7 +190,7 @@ uint32_t HeroArts::corpse_near(double x, double y, double radius) const {
 }
 
 // Erweckung (OpenSacred "1034"): sdk_HIRE, Leben voll, Stufe ⌊3 L + 0,4 l⌋, Seite des Helden, die Wirkung 29 für
-// 2 (27 + 3 L) s, nach der sie stirbt. Die Kette (Opfer der Erweckten stehen wieder auf), Haut und Boss-Regeln fehlen.
+// 2 (27 + 3 L) s, nach der sie stirbt. A boss loses its boss bit, a champion keeps its mark and its health factor.
 bool HeroArts::raise_dead(uint32_t id, int level, double seconds) {
     Creature* c = c_.creature(id);
     CreatureFight* f = c ? c_.ensure(id) : nullptr;
@@ -174,11 +210,27 @@ bool HeroArts::raise_dead(uint32_t id, int level, double seconds) {
     Summon s;
     s.id = id;
     s.art = 1034;
-    s.until = now_ + seconds;
+    s.until = seconds > 0 ? now_ + seconds : 0;  // a raised dead's own raising has no timer (0x52F4CD)
     s.follower = true;
     summons_.push_back(s);
     burst(c->x, c->y, c->floor, 0xffa040c0u, 60, 1.2);
     return true;
+}
+
+// The chain (0x52F4CD to 0x52F6CA): a kill by a raised dead raises its victim in one case of two, as the hero's
+// follower, its level the killer's less 1, with no timer of the effect 29, so that the raising chains. The victim is
+// held to the same rules as the art's target (an id above 16, no master, no dialogue, not class 10, not type 55).
+void HeroArts::raised_kill(uint32_t killer, uint32_t victim) {
+    bool raised = false;
+    for (const Summon& s : summons_) raised = raised || (s.id == killer && s.art == 1034);
+    if (!raised || victim <= 16 || (c_.random().next() & 1u)) return;
+    const Creature* v = c_.creature(victim);
+    const CreatureFight* kf = c_.fight(killer);
+    const CreatureRecord* rec = v ? s_.data().creatures.find(uint32_t(v->type)) : nullptr;
+    if (!v || !kf || !rec || rec->creature_class == 10 || v->type == 55 || v->dialog || !v->dialog_name.empty() ||
+        v->follows())
+        return;
+    raise_dead(victim, (std::max)(1, kf->level - 1), 0);
 }
 
 // hire (0x54CFFB): die größere von Heldenstufe und Mitte der Stufen des Sektors, ab oberer Grenze 3 (sonst 1).
@@ -205,7 +257,9 @@ uint32_t HeroArts::summon_foe(const Summon& s) const {
     const Hero& h = s_.game().hero();
     uint32_t best = 0;
     double best_d = 1e18;
-    for (const uint32_t id : foes_within(h.x, h.y, kFollowerSeek, FoeReach::Center)) {
+    // The guarding bat takes only her own target: both ways that send a follower at a foe pass over its mark 0x200.
+    for (const uint32_t id :
+         s.art == 1037 ? std::vector<uint32_t>() : foes_within(h.x, h.y, kFollowerSeek, FoeReach::Center)) {
         const CreatureFight* f = c_.fight(id);
         const Creature* cr = c_.creature(id);
         if (!f || !cr || f->target != 0 ||

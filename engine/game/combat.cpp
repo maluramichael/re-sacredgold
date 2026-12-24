@@ -1651,11 +1651,12 @@ void Combat::strike_creature(Creature& c, CreatureFight& f) {
         emit(CombatEvent::Kind::Parade, c.id, t->id, 0, t->x, t->y, t->floor, creature_weapon_profile(c), 2);
         return;
     }
-    arts_->on_creature_strike(c.id, (std::min)(res.damage, (std::max)(0, tf->health)));
+    arts_->on_creature_strike(c.id, t->id, (std::min)(res.damage, (std::max)(0, tf->health)));
     tf->health -= res.damage;
     emit(CombatEvent::Kind::Hit, c.id, t->id, res.damage, t->x, t->y, t->floor, creature_weapon_profile(c), 1);
     if (tf->health <= 0) {
         kill(*t, *tf, c.follows() || arts_->converted(c.id) ? Slayer::Follower : Slayer::Other);
+        arts_->raised_kill(c.id, t->id);
         stand_down(c, f);
     } else if (tf->phase != CreatureFight::Phase::Strike) {
         tf->hit_clip = 0;
@@ -1719,6 +1720,7 @@ void Combat::hero_takes_damage(uint32_t attacker, int attacker_level, int damage
     int knocked = damage;
     if (rules::knockdown(random_, attacker_level, hero_level(), damage, hero_health(), hero_.knockdown, knocked))
         damage = knocked;
+    damage = arts_->guard(damage);  // die Wächterfledermäuse (0x54E350), vor der Todesprüfung
     // Ein tödlicher Schlag auf den Reiter lässt ihm 1 Leben und tötet das Pferd (0x56F8DB, docs/module-horses.md).
     if (s_.has_horses()) s_.horses().absorb_lethal(damage, hero_health());
     if (protected_ && damage >= hero_health()) {

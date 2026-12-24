@@ -1272,7 +1272,8 @@ void HeroArts::apply_boost() {
         b.night = b.night || e.key == kNightForm;
         // Effect 6 of 1047: the record holds no pair for it, the art's own value does (0.2 + 0.05 L).
         if (const rules::WeaponArtRecord* w = e.key == 1047 ? rules::known_weapon_art(1047) : nullptr)
-            b.poison += w->b_base + w->b_step * float(e.level);
+            b.damage[rules::kPoison] += w->b_base + w->b_step * float(e.level);
+        apply_daemon_boost(b, e);
     }
     s_.game().set_flying(effect_of_flight() != nullptr);  // also while an overdue flight looks for land
     // 1018 puts the staff 3809 into the right hand, 1019 empties both (0x506017); the later cast wins.
@@ -1783,6 +1784,11 @@ void HeroArts::tick(double dt, bool world_tick) {
                 any = true;
                 continue;
             }
+            if (a.key == 1102) {  // the breath's fires: who meets one and does not burn yet burns for a.index seconds
+                if (!is_burning(id)) add_dot(id, double(a.index), a.damage);
+                any = true;
+                continue;
+            }
             if (a.sudden > 0) {  // Pentagramm: bis zu dieser Stufe ein sofortiger Tod
                 const CreatureFight* f = c_.ensure(id);
                 if (f && f->level <= a.sudden) {
@@ -1819,6 +1825,14 @@ void HeroArts::tick(double dt, bool world_tick) {
         if ((b.spent && b.rehit <= 0) || now_ < b.next) continue;
         const std::vector<uint32_t> found = foes_within(b.x, b.y, b.radius > 0 ? b.radius : kBoltSize, FoeReach::Body);
         if (found.empty()) continue;
+        if (b.art == 1102) {  // the breath: who it meets burns once, it flies on (arts_daemon.cpp)
+            touch_breath(b, found);
+            continue;
+        }
+        if (b.art == 1033) {  // the skull never strikes, it curses (arts_vampiress.cpp)
+            touch_skull(b, found);
+            continue;
+        }
         if (b.plain) {
             // ponytail: ein Leuchtpunkt statt des Pfeilmodells (Objekt 3070), Modell wenn es jemandem fehlt.
             if (Creature* t = c_.creature(found.front())) c_.hero_land_hit(*t, nullptr, b.strike_factor);
@@ -1859,6 +1873,7 @@ void HeroArts::tick(double dt, bool world_tick) {
                 strike(id, b.strike_factor);
             else
                 sure_strike(id, b.damage);
+            if (b.art == 1103) break;  // the emperor's bolt strikes the first creature alone (0x5B097E)
         }
         fx_art_ = 0;
         if (b.home) b.home = next_home(found.front(), b.home);

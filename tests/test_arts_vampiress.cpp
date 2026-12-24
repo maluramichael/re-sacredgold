@@ -1,6 +1,7 @@
 // Vampirin: Wandlung, Beherrschung, Sturm, Bisse, Klauensprung, Todeskuss und die Regel von Tag und Nacht
 // (engine/game/arts_vampiress.cpp).
 #include "art_fixture.h"
+#include "game/save_io.h"
 
 namespace {
 
@@ -64,6 +65,17 @@ void check_storm(ArtFixture& f) {
     const double x0 = f.hero().x;
     check(started(f.make(1029, 0)), "1029: Sturm");
     check(f.hero().x - x0 > 40, "1029: sie steht am Punkt, " + num(f.hero().x - x0));
+    // A point beyond her reach (500 + 50 L along the longer axis): the line ends at the first multiple of 30 past it,
+    // where she may stand, or the art ends where there is no straight way (no move, 0x5139FA).
+    again(f);
+    night(f);
+    const double x1 = f.hero().x, y1 = f.hero().y;
+    f.recharge();
+    const game::ArtOrder far = f.arts().make(1029, 0, x1 + 900.0, y1, 0);
+    for (double d = 0; d < 15 && f.arts().busy(); d += kDt) f.run(kDt);
+    const double went = std::hypot(f.hero().x - x1, f.hero().y - y1);
+    check(started(far) && (went < 1.0 || (went > 400.0 && went < 500.0 + 50.0 + 31.0)),
+          "1029: beyond her reach the line ends at 550 + 30 at most, or the art ends with no move, " + num(went));
 }
 
 void check_master_bite(ArtFixture& f) {
@@ -79,12 +91,28 @@ void check_claw_leap(ArtFixture& f) {
           "1032: Klauensprung trifft, Schläge " + std::to_string(f.arts().strikes()));
 }
 
+// 1033: the skull flies to its target, takes A and D of whoever it touches (x (1 - 1/w)), makes it bleed 10 + L a
+// second for 5 s and goes on to the next creature within 1000 that holds none; with none left it ends.
 void check_death_kiss(ArtFixture& f) {
     night(f);
-    const uint32_t gob = f.goblin(1);
+    const uint32_t gob = f.goblin(1), second = f.goblin(4, 2);
+    const float attack = f.combat().fight(gob)->block.attack;
     check(started(f.make(1033, gob)), "1033: Todeskuss");
-    f.run(4.0);
-    check(f.lost(gob) > 0, "1033: der Fluch blutet, Schaden " + std::to_string(f.lost(gob)));
+    bool lowered = false, bled = false, other = false;
+    for (double t = 0; t < 12.0; t += kDt) {
+        f.run(kDt);
+        const game::CreatureFight* gf = f.combat().fight(gob);
+        lowered = lowered || (gf && gf->block.attack < attack);
+        bled = bled || f.lost(gob) > 0;
+        other = other || f.lost(second) > 0;
+    }
+    check(lowered, "1033: the skull takes the attack of what it touches");
+    check(bled, "1033: der Fluch blutet, Schaden " + std::to_string(f.lost(gob)));
+    check(other, "1033: the skull goes on to the next creature, " + std::to_string(f.lost(second)));
+    check(f.combat().fight(gob)->block.attack == attack, "1033: after 5 s A is back");
+    bool skull = false;
+    for (const game::ArtVisual& v : f.arts().visuals()) skull = skull || v.art == 1033;
+    check(!skull, "1033: with no creature left the skull ends");
 }
 
 // Der Wolf des Tages (1026): ein Wolf, Typ 588, Gefolge, Stufe ⌊0,4 l + 2⌋. Gibt die Wölfe zurück.
@@ -159,6 +187,86 @@ void check_raise_dead(ArtFixture& f) {
           "1034: mit der Nachtform fällt der Erweckte, Leben 0");
 }
 
+// 1034, the chain (0x52F4CD): what a raised dead kills stands up in one case of two, a follower of her level less 1.
+void check_raise_chain(ArtFixture& f) {
+    night(f);
+    const uint32_t gob = f.goblin(2);
+    f.combat().script_health(gob, 0);
+    f.run(3.0);
+    const game::Creature* corpse = f.creature(gob);
+    f.recharge();
+    f.arts().make(1034, 0, corpse ? corpse->x : 0, corpse ? corpse->y : 0, 0);
+    for (double d = 0; d < 15 && f.arts().busy(); d += kDt) f.run(kDt);
+    const game::CreatureFight* rf = f.combat().fight(gob);
+    if (!rf || rf->health <= 0 || f.arts().summoned(1034).size() != 1)
+        return check(false, "1034: raised for the chain");
+    const int level = rf->level;
+    std::vector<uint32_t> prey;
+    for (int i = 0; i < 6; ++i) prey.push_back(f.goblin(2 + i / 2, i % 2));
+    // The raised dead's kill: the creature dies and the combat tells the chain (Combat::strike_creature calls it).
+    for (const uint32_t p : prey) {
+        f.combat().script_health(p, 0);
+        f.arts().raised_kill(gob, p);
+    }
+    f.run(0.5);
+    int raised = 0, highest = 0;
+    for (const uint32_t p : prey) {
+        const game::CreatureFight* pf = f.combat().fight(p);
+        const game::Creature* pc = f.creature(p);
+        if (pf && pf->health > 0 && pc && pc->follows()) {
+            ++raised;
+            highest = (std::max)(highest, pf->level);
+        }
+    }
+    check(raised >= 1 && raised < 6 && highest <= (std::max)(1, level - 1) && f.arts().summoned(1034).size() > 1,
+          "1034: kills of the raised dead rise as followers, " + std::to_string(raised) + " of 6, level " +
+              std::to_string(highest) + " (< " + std::to_string(level) + ")");
+}
+
+// 1037, the guard (0x54E350): what is struck at her goes into the bat's health first, what is more than its health
+// takes all of it and the rest reaches her.
+void check_guard(ArtFixture& f) {
+    night(f);
+    check(f.arts().guard(30) == 30, "1037: without a guarding bat the whole strike reaches her");
+    check(started(f.make(1037, 0)), "1037: Wächterfledermaus");
+    f.run(0.5);
+    const std::vector<uint32_t> bats = f.arts().summoned(1037);
+    if (bats.empty()) return check(false, "1037: eine Wächterfledermaus für die Wache");
+    game::CreatureFight* bf = f.combat().ensure(bats[0]);
+    bf->health = 50;
+    check(f.arts().guard(30) == 0 && bf->health == 20,
+          "1037: a strike below its health is taken, " + std::to_string(bf->health));
+    check(f.arts().guard(100) == 80 && bf->health == 20,
+          "1037: a strike above its health: its 20 are taken, 80 reach her");
+
+    // The bats are in the list of the summoned that a save holds: after loading the guard still stands.
+    game::SaveWriter w;
+    f.arts().save(w);
+    const std::vector<uint8_t>& bytes = w.data();
+    game::SaveReader r(ByteView{bytes.data(), bytes.size()});
+    f.arts().load(r);
+    check(f.arts().summoned(1037).size() == bats.size() && f.arts().guard(10) == 0,
+          "1037: the guard bat is still there after loading");
+}
+
+// 1036, the distracting bat: what it strikes turns on it, also while it fights another.
+void check_distraction(ArtFixture& f) {
+    night(f);
+    check(started(f.make(1036, 0)), "1036: Ablenkungsfledermaus");
+    f.run(0.5);
+    const std::vector<uint32_t> bats = f.arts().summoned(1036);
+    if (bats.empty()) return check(false, "1036: eine Fledermaus zum Ablenken");
+    const uint32_t gob = f.goblin(2);
+    f.combat().ensure(gob)->target = 0;
+    f.combat().script_attack(bats[0], gob);
+    bool turned = false;
+    for (double t = 0; t < 10.0 && !turned; t += kDt) {
+        f.run(kDt);
+        turned = f.lost(gob) > 0 && f.combat().fight(gob)->target == bats[0];
+    }
+    check(turned, "1036: the creature it struck turns on the bat");
+}
+
 // Jeder Schlag der Blutfledermaus gibt dem Helden die Hälfte seines Schadens zurück.
 void check_blood_bat_heals(ArtFixture& f, uint32_t bat) {
     const uint32_t gob = f.goblin(3);
@@ -230,8 +338,11 @@ SACRED_TEST_DATA(combat_arts_vampiress) {
     check_death_kiss(f);
     check_wolf_call(f);
     check_raise_dead(f);
+    check_raise_chain(f);
     check_blood_bats(f);
     check_other_bats(f);
+    check_guard(f);
+    check_distraction(f);
     check_follower_kill(f);
     check_night_lasts_longer(f);
 }

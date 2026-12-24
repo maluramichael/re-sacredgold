@@ -268,7 +268,7 @@ bool HeroArts::cast_wood_elf() {
 // Lenkpfeile: höchstens 5 Bogenmaß je Sekunde zum Ziel, mit Ziel aus dem Tritt ist der Pfeil zu Ende.
 void HeroArts::tick_wood_elf(double dt) {
     for (Bolt& b : bolts_) {
-        if (!b.home) continue;
+        if (!b.home || b.art == 1033) continue;  // the skull steers by itself (tick_skulls)
         const Creature* t = alive(b.home) ? c_.creature(b.home) : nullptr;
         if (!t) {
             b.until = now_;
