@@ -119,6 +119,9 @@ private:
     // One model serves many creatures, each with its own motion: every binding is built once.
     const AnimationBinding& binding_for(const std::shared_ptr<const GrnFile>& motion);
     std::vector<std::pair<std::shared_ptr<const GrnFile>, AnimationBinding>> bindings_;
+    // The positions a pass draws, each once: all a hit frame without pixels needs. Built on first use.
+    const std::vector<uint32_t>& pass_positions(size_t pass);
+    std::vector<std::vector<uint32_t>> pass_positions_;
     std::shared_ptr<const GrnFile> from_motion_;
     AnimationBinding from_binding_;
     std::vector<Mat34> inverse_bind_, bind_world_, world_;

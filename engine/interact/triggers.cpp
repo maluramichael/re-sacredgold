@@ -76,7 +76,9 @@ void TriggerSet::patch(const script::Record& r) {
         if (o.tag != 0x2A || o.truncated) continue;
         const game::CellPos c{o.v[0], o.v[1], o.v[2] < 0 ? 0 : o.v[2]};
         t.cells.push_back(c);
-        cells_[cell_key(c.x, c.y, c.floor)] = idx;
+        const uint64_t key = cell_key(c.x, c.y, c.floor);
+        cells_[key] = idx;
+        cell_filter_.set(CellHash{}(key) % cell_filter_.size());
         ++stats_.patched_cells;
     }
 }
@@ -213,7 +215,9 @@ const std::vector<int>* TriggerSet::functions(const std::string& name) const {
 }
 
 const ScriptTrigger* TriggerSet::cell_trigger(int cx, int cy, int floor) const {
-    auto it = cells_.find(cell_key(cx, cy, floor));
+    const uint64_t key = cell_key(cx, cy, floor);
+    if (!cell_filter_.test(CellHash{}(key) % cell_filter_.size())) return nullptr;
+    auto it = cells_.find(key);
     return it == cells_.end() ? nullptr : &triggers_[it->second];
 }
 
