@@ -127,25 +127,26 @@ uint32_t HeroArts::make_summon(const Later& l) {
     return id;
 }
 
+// The distracting bat: what it strikes turns on it, also in the middle of its own strike (the target changes for the
+// next one, the clip runs on).
+void HeroArts::distract(uint32_t victim, uint32_t bat) {
+    CreatureFight* vf = c_.ensure(victim);
+    if (!vf) return;
+    vf->target = bat;
+    if (vf->phase == CreatureFight::Phase::Idle || vf->phase == CreatureFight::Phase::Flee) {
+        vf->phase = CreatureFight::Phase::Engaged;
+        vf->phase_time = 0;
+    }
+}
+
 void HeroArts::on_creature_strike(uint32_t attacker, uint32_t victim, int damage) {
     if (c_.hero_dead()) return;
-    for (const Summon& s : summons_) {
-        if (s.id != attacker) continue;
-        if (s.art == 1035 && damage > 0) {
-            c_.set_hero_health((std::min)(c_.hero_max_health(), hero().health() + damage / 2));
-        } else if (s.art == 1036) {
-            // The distracting bat: what it strikes turns on it, also in the middle of its own strike (the target
-            // changes for the next one, the clip runs on).
-            if (CreatureFight* vf = c_.ensure(victim)) {
-                vf->target = attacker;
-                if (vf->phase == CreatureFight::Phase::Idle || vf->phase == CreatureFight::Phase::Flee) {
-                    vf->phase = CreatureFight::Phase::Engaged;
-                    vf->phase_time = 0;
-                }
-            }
-        }
-        return;
-    }
+    const auto it = std::find_if(summons_.begin(), summons_.end(), [&](const Summon& s) { return s.id == attacker; });
+    if (it == summons_.end()) return;
+    if (it->art == 1035 && damage > 0)
+        c_.set_hero_health((std::min)(c_.hero_max_health(), hero().health() + damage / 2));
+    else if (it->art == 1036)
+        distract(victim, attacker);
 }
 
 // The guarding bats (0x54E350, OpenSacred "The bats"), run when she is struck and before the death test: for each

@@ -549,7 +549,7 @@ bool HeroArts::is_burning(uint32_t id) const {
 //  - 63: two objects each give effect 4 (fire factor (25 + 5 L) / 100), effect 59 (4 + L fire) and effect 1 (A by
 //    (20 + 20 L) / 100), counted twice (0x5283B4).
 void HeroArts::apply_daemon_boost(HeroBoost& b, const Effect& e) {
-    const float L = float(e.level);
+    const float level = float(e.level);
     switch (e.key) {
         case 1097:
             b.damage[rules::kPhysical] += e.attack;
@@ -557,14 +557,14 @@ void HeroArts::apply_daemon_boost(HeroBoost& b, const Effect& e) {
         case 1098:
         case 1099:
         case 1100:
-            b.convert = 1.0f - std::pow(0.871f, L);
+            b.convert = 1.0f - std::pow(0.871f, level);
             b.convert_to = e.key == 1098 ? rules::kFire : e.key == 1099 ? rules::kPoison : rules::kMagic;
-            b.damage[e.key == 1100 ? rules::kMagic : rules::kPoison] += 0.02f * L;
+            b.damage[e.key == 1100 ? rules::kMagic : rules::kPoison] += 0.02f * level;
             break;
         case 63:
-            b.damage[rules::kFire] += 2.0f * (25.0f + 5.0f * L) / 100.0f;
-            b.fire_flat += 2.0f * (4.0f + L);
-            b.attack += 2.0f * (20.0f + 20.0f * L) / 100.0f;
+            b.damage[rules::kFire] += 2.0f * (25.0f + 5.0f * level) / 100.0f;
+            b.fire_flat += 2.0f * (4.0f + level);
+            b.attack += 2.0f * (20.0f + 20.0f * level) / 100.0f;
             break;
         default:
             break;

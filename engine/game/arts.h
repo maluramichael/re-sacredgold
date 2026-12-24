@@ -513,6 +513,7 @@ private:
     void tick_vampiress(double dt);
     // The skull of 1033 (arts_vampiress.cpp).
     void send_skull(uint32_t target, int level);
+    void distract(uint32_t victim, uint32_t bat);
     void tick_skulls(double dt);
     void touch_skull(Bolt& b, const std::vector<uint32_t>& found);
     // The Mage's bolts that jump (33) and the gust's disarming (arts_mage.cpp).
