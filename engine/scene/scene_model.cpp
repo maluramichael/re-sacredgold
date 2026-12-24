@@ -25,7 +25,14 @@ SceneModel::SceneModel(GrnFile model, float scale) : model_(std::move(model)), s
 void SceneModel::set_motion(std::shared_ptr<const GrnFile> motion) {
     if (motion == motion_) return;  // gleiche Bewegung: Bindung bleibt (Modell für viele Kreaturen geteilt)
     motion_ = std::move(motion);
-    binding_ = motion_ ? bind_animation(model_.skeleton, *motion_) : AnimationBinding{};
+    binding_ = motion_ ? binding_for(motion_) : AnimationBinding{};
+}
+
+const AnimationBinding& SceneModel::binding_for(const std::shared_ptr<const GrnFile>& motion) {
+    for (const auto& b : bindings_)
+        if (b.first == motion) return b.second;
+    bindings_.emplace_back(motion, bind_animation(model_.skeleton, *motion));
+    return bindings_.back().second;
 }
 
 namespace {
@@ -45,7 +52,7 @@ void SceneModel::pose_blend(const std::shared_ptr<const GrnFile>& from, float fr
     }
     if (from != from_motion_) {
         from_motion_ = from;
-        from_binding_ = bind_animation(model_.skeleton, *from);
+        from_binding_ = binding_for(from);
     }
     blend_world(model_.skeleton,
                 PoseSource{&from->animation, &from_binding_, looped(from_time, from->animation.duration)},
@@ -137,6 +144,7 @@ constexpr float kShadowZ = 0.999f;
 
 void SceneModel::draw_shadow(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units,
                              double dir_a, double dir_b) {
+    if (!r.rasterizes()) return;
     const float s = float(game::kModelPixels * v.zoom);
     const float ox = float(v.screen_x(foot_wx)), oy = float(v.screen_y(foot_wy));
     const float a = float(dir_a), b = float(dir_b), h = float(height_units);
@@ -165,6 +173,7 @@ void SceneModel::draw_shadow(Renderer& r, const game::View& v, double foot_wx, d
 void SceneModel::draw_shadow_dots(Renderer& r, const game::View& v, double foot_wx, double foot_wy, double height_units,
                                   double dir_a, double dir_b, float size, TextureLookup& lookup,
                                   TexturePages& pages) const {
+    if (!r.rasterizes()) return;
     uint32_t index = 0;
     if (!lookup.locate_index("SHADOWDOT", &index)) return;
     const TexRef* tr = pages.get(index, false);
@@ -242,6 +251,8 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
     const float foot_toward =
         world_depth ? float(vc * (foot_wy - v.cam_y) / (game::kModelPixels * game::kViewSin)) : 0.0f;
     const float depth_scale = world_depth ? 8000.0f : 4000.0f;
+    // Without pixels (headless run) only the hit frame is needed: no shading, no layers.
+    const bool pixels = r.rasterizes();
     r.set_filter(TextureFilter::Linear);
     r.set_alpha_test(!shimmer_, 0x40);
     for (size_t pi = 0; pi < model_.passes.size(); ++pi) {
@@ -272,7 +283,7 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
             const GrnTriangle& tri = mesh.triangles[pt.triangle];
             Vec3 wp[3];
             for (int c = 0; c < 3; ++c) wp[c] = rotate(pos[tri.position[c]]);
-            const Vec3 face = normalize(cross(wp[1] - wp[0], wp[2] - wp[0]));
+            const Vec3 face = pixels ? normalize(cross(wp[1] - wp[0], wp[2] - wp[0])) : Vec3{};
             for (int c = 0; c < 3; ++c) {
                 const Vec3 p = wp[c];
                 const float pz = p.z + h;
@@ -280,6 +291,11 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
                 Vertex vx;
                 vx.x = ox + s * p.x;
                 vx.y = oy - s * up;
+                last_x0 = (std::min)(last_x0, vx.x);
+                last_x1 = (std::max)(last_x1, vx.x);
+                last_y0 = (std::min)(last_y0, vx.y);
+                last_y1 = (std::max)(last_y1, vx.y);
+                if (!pixels) continue;
                 vx.z = (std::min)(1.0f, (std::max)(0.0f, 0.5f - (toward + foot_toward) / depth_scale));
                 float u = 0, vv = 0;
                 if (uvs && pt.uv_index[c] < uvs->size()) {
@@ -296,10 +312,6 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
                 const uint32_t l = uint32_t(std::lround(light * 255.0f));
                 vx.color = shimmer_ ? shimmer_ : 0xFF000000u | l << 16 | l << 8 | l;
                 verts_.push_back(vx);
-                last_x0 = (std::min)(last_x0, vx.x);
-                last_x1 = (std::max)(last_x1, vx.x);
-                last_y0 = (std::min)(last_y0, vx.y);
-                last_y1 = (std::max)(last_y1, vx.y);
             }
             ++last_triangles;
         }

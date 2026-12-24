@@ -52,7 +52,7 @@ FoeSurvey survey_foes(const game::GameSession& s) {
         const game::CreatureFight* cf = combat.fight(c.id);
         using Phase = game::CreatureFight::Phase;
         if (cf && (cf->phase == Phase::Dying || cf->phase == Phase::Dead)) continue;
-        const double d = std::hypot(game::units_to_px_x(c.x, c.y) - hx, game::units_to_px_y(c.x, c.y) - hy);
+        const double d = game::flat_length(game::units_to_px_x(c.x, c.y) - hx, game::units_to_px_y(c.x, c.y) - hy);
         const int level = cf ? cf->level : c.level;  // 0: noch nie im Kampf gewesen, Stufe offen
         if (d < kAroundPixels && level > 0) {
             levels += level;

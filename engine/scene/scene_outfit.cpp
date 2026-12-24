@@ -58,7 +58,7 @@ void draw_pieces(Renderer& r, const SceneModel& host, const std::vector<ScenePie
         m.texture_override = p.texture;
         if (p.shimmer) {
             m.set_shimmer(shimmer_color(seconds));
-        } else if (item_effect_drawn(p.effect.kind)) {
+        } else if (r.rasterizes() && item_effect_drawn(p.effect.kind)) {
             const uint32_t key = p.effect.texture * 16 + uint32_t(p.effect.kind);
             auto it = layers.find(key);
             if (it == layers.end() && effect_layer(lookup, p.effect, ms, layer))

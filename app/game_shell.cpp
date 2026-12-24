@@ -236,6 +236,7 @@ private:
     int turbo_ = 1;      // -turbo N: gezeichnet wird jedes N-te Spielbild
     uint32_t turbo_frame_ = 0;
     bool draw_ = true;
+    uint32_t drawn_frames_ = 0;  // headless: which drawn frames get pixels
     bool extras_movie_ = false;  // Film im Menü Extras gewählt: spielt immer, auch bei "Intro-Filme überspringen"
 
     // Welt (bleibt über Sitzungen) und Sitzung
@@ -933,7 +934,8 @@ void GameShell::autosave_frame(double dt, const flow::FoeSurvey& foes) {
     flow::AutosaveContext where;
     where.original_mode = original_;
     where.autopilot = auto_.on;
-    where.background = background_mode();
+    static const bool background = background_mode();  // every frame, the variable is set before the loop
+    where.background = background;
     where.multiplayer_guest = net_->is_guest();
     const char* minutes = arg_value("-autosave-minutes");
     autosave_.configure(settings_, where, minutes ? std::atof(minutes) : 0.0);
@@ -955,7 +957,8 @@ void GameShell::achievements_frame(double dt) {
     AchievementContext where;
     where.original_mode = original_;
     where.multiplayer = net_->in_session();
-    where.persist = !background_mode() && !script_ && !pilot_;
+    static const bool background = background_mode();  // every frame, the variable is set before the loop
+    where.persist = !background && !script_ && !pilot_;
     where.german = menu_.language() == MenuLanguage::German;
     where.dt = dt;
     achievements_.update(*session_, settings_, where);
@@ -2194,9 +2197,12 @@ int GameShell::run() {
             draw_ = rec_due_ || turbo_ <= 1 || st != State::Playing || input || sf_.look || !shots_.empty() ||
                     turbo_frame_++ % uint32_t(turbo_) == 0;
         }
-        // Kopflos ohne Direct3D (Bildschirm aus oder gesperrt) rastert der Software-Rückfall nur die gespeicherten
-        // Bilder; mit Direct3D wirkt das nicht, das Fenster zeigt den Lauf (Vorschau der Taskleiste).
-        if (auto_.on && !auto_.showcase) r_->set_raster(!shots_.empty());
+        // Headless nobody looks at the frames: only saved pictures get pixels. Direct3D 9 also draws every tenth drawn
+        // frame, so the run still goes through the renderer and the taskbar preview moves.
+        if (auto_.on && !auto_.showcase && !rec_) {  // the recording needs every video frame
+            const bool sample = draw_ && std::string(r_->name()) == "Direct3D 9" && drawn_frames_++ % 10 == 0;
+            r_->set_raster(sample || !shots_.empty());
+        }
         if (st != State::Playing) total_frames_ = 0;                    // Messfenster nur über Spielbilder
         window_->set_mouse_capture(st == State::Playing && !auto_.on);  // nur im laufenden Spiel, nicht in Menüs
         switch (st) {

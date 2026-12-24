@@ -45,6 +45,10 @@ inline int move_speed(int record_speed, double game_speed, int pace) {
     return int(double(record_speed) * double(float(game_speed)) * double(f));
 }
 
+// Length of (dx, dy). std::hypot of the XP toolset costs a quarter of a busy frame when every creature asks.
+inline double flat_length(double dx, double dy) {
+    return std::sqrt(dx * dx + dy * dy);
+}
 inline int unit_to_cell(double u) {
     return int(std::floor(u / kCellUnits));
 }

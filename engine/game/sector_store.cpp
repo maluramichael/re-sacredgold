@@ -66,16 +66,24 @@ WorldArchives::WorldArchives(const Vfs& vfs)
 SectorStore::SectorStore(const Vfs& vfs, size_t max_sectors) : arch_(vfs), max_(max_sectors) {}
 
 const SectorData* SectorStore::peek(int sx, int sy) const {
-    auto it = sectors_.find(sy * kSectorGrid + sx);
+    const int id = sy * kSectorGrid + sx;
+    if (id == last_id_) return last_->data.get();
+    auto it = sectors_.find(id);
     return it == sectors_.end() ? nullptr : it->second.data.get();
 }
 
 const SectorData* SectorStore::get(int sx, int sy) {
     if (sx < 0 || sy < 0 || sx >= kSectorGrid || sy >= kSectorGrid) return nullptr;
     const int id = sy * kSectorGrid + sx;
+    if (id == last_id_) {
+        last_->used = clock_;
+        return last_->data.get();
+    }
     auto it = sectors_.find(id);
     if (it != sectors_.end()) {
         it->second.used = clock_;
+        last_id_ = id;
+        last_ = &it->second;
         return it->second.data.get();
     }
     const SectorKey* key = arch_.sectors.find(sx, sy);
@@ -112,6 +120,7 @@ void SectorStore::trim(int x0, int y0, int x1, int y1) {
             }
         }
         if (victim < 0) break;
+        if (victim == last_id_) last_id_ = -1;
         sectors_.erase(victim);
         ++evicted_;
     }

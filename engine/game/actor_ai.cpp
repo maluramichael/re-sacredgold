@@ -337,7 +337,7 @@ void CreatureBrain::step_off(Creature& c, const Hero& hero, Stride gait) {
 }
 
 void CreatureBrain::follow(Creature& c, const Hero& hero, bool danger) {
-    const double d = std::hypot(c.x - hero.x, c.y - hero.y);
+    const double d = flat_length(c.x - hero.x, c.y - hero.y);
     if (d > kPutNearFrom && (!c.moving() || !sector_loaded(c.x, c.y))) {
         put_near(c, hero);
         return;
@@ -348,7 +348,7 @@ void CreatureBrain::follow(Creature& c, const Hero& hero, bool danger) {
     if (c.moving()) {
         // Nur ein Weg zum Helden endet bei ihm; der Schritt zur Seite läuft zu Ende.
         const WayPoint end = c.way.back();
-        const double off = std::hypot(end.x - hero.x, end.y - hero.y);
+        const double off = flat_length(end.x - hero.x, end.y - hero.y);
         if (d <= kStopWithin && off < kStopWithin) {
             c.way.clear();
             c.way_floor.clear();
@@ -377,7 +377,7 @@ void CreatureBrain::update(Population& pop, const Hero& hero, double dt) {
     if (tick)
         for (const Creature& c : pop.creatures())
             danger = danger || (!c.gone && !c.dead && c.floor == hero.floor && is_hostile_mode(c) &&
-                                std::hypot(c.x - hero.x, c.y - hero.y) < kDanger);
+                                flat_length(c.x - hero.x, c.y - hero.y) < kDanger);
     for (Creature& c : pop.creatures()) {
         if (c.gone || c.remote) continue;
         settle(c);

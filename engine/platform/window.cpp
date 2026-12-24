@@ -213,8 +213,10 @@ RECT Window::client_screen_rect() const {
 }
 
 void Window::update_clip() {
-    const bool want = !tiled_ && mouse_capture_wanted(capture_allowed_, capture_armed_, GetForegroundWindow() == hwnd_,
-                                                      IsIconic(hwnd_) != FALSE, background_mode());
+    // capture_allowed_ first: the call below reads the environment, every frame.
+    const bool want = !tiled_ && capture_allowed_ &&
+                      mouse_capture_wanted(capture_allowed_, capture_armed_, GetForegroundWindow() == hwnd_,
+                                           IsIconic(hwnd_) != FALSE, background_mode());
     if (want) {
         const RECT r = client_screen_rect();
         mouse_clipped_ = ClipCursor(&r) != FALSE;

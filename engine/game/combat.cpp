@@ -388,7 +388,9 @@ void Combat::index_creatures() const {
     index_.clear();
     const std::vector<Creature>& cs = s_.population().creatures();
     for (size_t i = 0; i < cs.size(); ++i)
-        if (!cs[i].gone) index_[cs[i].id] = i;
+        if (!cs[i].gone) index_.emplace_back(cs[i].id, i);
+    // Built every frame: a sorted vector keeps its memory, a map allocated a node per creature.
+    if (!std::is_sorted(index_.begin(), index_.end())) std::sort(index_.begin(), index_.end());
 }
 
 size_t Combat::slot_of(uint32_t id) const {
@@ -396,8 +398,8 @@ size_t Combat::slot_of(uint32_t id) const {
     // compact) findet ein Neuaufbau.
     const std::vector<Creature>& cs = s_.population().creatures();
     for (int pass = 0; pass < 2; ++pass) {
-        auto it = index_.find(id);
-        if (it != index_.end() && it->second < cs.size() && cs[it->second].id == id)
+        const auto it = std::lower_bound(index_.begin(), index_.end(), std::make_pair(id, size_t(0)));
+        if (it != index_.end() && it->first == id && it->second < cs.size() && cs[it->second].id == id)
             return cs[it->second].gone ? SIZE_MAX : it->second;
         if (pass == 0) index_creatures();
     }

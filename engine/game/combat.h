@@ -18,6 +18,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "game/coords.h"
@@ -532,7 +533,8 @@ private:
     std::unique_ptr<CreatureSpells> spells_;
     HeroFight hero_;
     std::unordered_map<uint32_t, CreatureFight> fights_;
-    mutable std::unordered_map<uint32_t, size_t> index_;  // Kennung -> Platz in Population::creatures()
+    // Kennung und Platz in Population::creatures(), nach Kennung sortiert.
+    mutable std::vector<std::pair<uint32_t, size_t>> index_;
     std::vector<CombatEvent> events_;
     std::vector<ScriptCall> calls_;
     std::vector<DamageNumber> numbers_;

@@ -90,8 +90,10 @@ public:
     virtual int max_texture_size() const { return 2048; }
 
     // Aus: Zeichenaufrufe bleiben ohne Wirkung, der Bildspeicher behält seinen Stand. Für den kopflosen Lauf, der nur
-    // die gespeicherten Bilder braucht. Direct3D 9 ignores it (the taskbar preview shows the run).
+    // die gespeicherten Bilder braucht. Callers may skip pixel-only work while rasterizes() is false; hit frames and
+    // everything the game reads back stay the same.
     virtual void set_raster(bool on) { (void)on; }
+    virtual bool rasterizes() const { return true; }
 
     // Bequemlichkeit, auf den beiden obigen aufgebaut.
     void fill_rect(const RectF& dst, uint32_t color, BlendMode blend = BlendMode::Alpha);
