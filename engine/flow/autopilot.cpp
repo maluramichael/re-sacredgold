@@ -1819,7 +1819,8 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
         // A march to a teleporter can carry him through it before it counts as arrived: then it is done, and the
         // gate after it finds him on the other side.
         const bool through = s.verb == "march" && session && session->has_character() &&
-                             index_ + 1 < sec.steps.size() && beyond_gate(session->game().hero(), sec.steps[index_ + 1]);
+                             index_ + 1 < sec.steps.size() &&
+                             beyond_gate(session->game().hero(), sec.steps[index_ + 1]);
         const Step r = through ? Step::Done : run_step(v, s);
         if (r == Step::Busy) return emit();
         if (r == Step::Done) {
