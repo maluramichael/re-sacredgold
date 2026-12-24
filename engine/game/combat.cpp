@@ -1510,8 +1510,8 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
         if (f.phase_time >= f.strike_len) {
             // Kette (fight.md "The strike's end and its chain"): Ziel lebt, steht näher als R + 30 und ist zu sehen;
             // Typen mit Marke dann in einem von vier Fällen, alle anderen immer.
-            const bool chain = !f.cast.spell && !lost && !arts_->confused(c.id) && d < r + 30.0 && sees_cell(c, tcx, tcy) &&
-                               (!chain_marked(c.type) || (random_.next() & 3) == 0);
+            const bool chain = !f.cast.spell && !lost && !arts_->confused(c.id) && d < r + 30.0 &&
+                               sees_cell(c, tcx, tcy) && (!chain_marked(c.type) || (random_.next() & 3) == 0);
             if (chain)
                 creature_start_strike(c, f, true);
             else {

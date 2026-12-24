@@ -222,7 +222,8 @@ InventorySnapshot HeroInventory::snapshot() const {
     for (const rules::GridItem& g : grid_.items())
         if (const InventoryItem* it = item(g.object_id)) s.backpack.push_back({*it, g.x, g.y});
     for (int slot = 0; slot < rules::kEquipSlots; ++slot)
-        if (const InventoryItem* it = item(hand_taken(slot) ? (*aside_)[slot == rules::kRightHand] : worn_[size_t(slot)]))
+        if (const InventoryItem* it =
+                item(hand_taken(slot) ? (*aside_)[slot == rules::kRightHand] : worn_[size_t(slot)]))
             s.worn.push_back({slot, *it});
     if (const InventoryItem* it = item(held_)) {
         s.has_held = true;

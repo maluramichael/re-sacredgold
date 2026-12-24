@@ -7,12 +7,12 @@
 #include <string>
 
 #include "game/arts.h"
-#include "model/equipment.h"
-#include "rules/item_rules.h"
 #include "game/coords.h"
 #include "game/horses.h"
 #include "gamedata/gamedata.h"
+#include "model/equipment.h"
 #include "model/render.h"
+#include "rules/item_rules.h"
 #include "rules/types.h"
 #include "scene/health_ring.h"
 #include "scene/riding.h"
@@ -83,9 +83,9 @@ struct Placement {
     Shadow shadow = Shadow::None;
     float shadow_size = 50;
     float ambient_share = SceneModel::kShareThing;
-    bool glow = false;   // art 21: glowing crosses over the body
+    bool glow = false;          // art 21: glowing crosses over the body
     std::optional<Mat34> hang;  // art 1010: the neck is fixed here, in the model space of the placement
-    bool fades = false;  // Bäume davor werden um die Figur durchsichtig
+    bool fades = false;         // Bäume davor werden um die Figur durchsichtig
     int cx = 0, cy = 0;
     ActorHit hit;  // Paket interact: Art und Kennung für den Treffertest
     game::Combat::HealthRing ring;
@@ -470,8 +470,8 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             // placed where he is.
             const game::FightPose his = s_.has_combat() ? s_.combat().hero_pose() : game::FightPose();
             if (c.pose_slot == 175 && his.action == game::FightPose::Action::Art && his.variant == 202)
-                if (const std::optional<Mat34> hand = models_.bone_matrix(
-                        s_.types().get(hero_type()).model, his.variant, "Bip01 R Hand", his.time)) {
+                if (const std::optional<Mat34> hand =
+                        models_.bone_matrix(s_.types().get(hero_type()).model, his.variant, "Bip01 R Hand", his.time)) {
                     const game::Hero& h = s_.game().hero();
                     p.hang = hand;
                     foot_point(h.x, h.y, p.fx, p.fy);

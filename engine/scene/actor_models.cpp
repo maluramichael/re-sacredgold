@@ -387,8 +387,8 @@ std::optional<Vec3> ActorModels::held_bone_at(const std::string& model, int slot
     if (!p.motion) return std::nullopt;
     std::vector<Mat34> body;
     pose_world(p.skeleton, &p.motion->animation, &p.binding, float(seconds), p.scale, body);
-    const std::vector<Mat34> world = mounted_world(mounting_for(hand, item, rules::cat::Weapon), rig.skeleton, rig.bind,
-                                                   p.skeleton, body);
+    const std::vector<Mat34> world =
+        mounted_world(mounting_for(hand, item, rules::cat::Weapon), rig.skeleton, rig.bind, p.skeleton, body);
     if (size_t(b) >= world.size()) return std::nullopt;
     const Mat34& m = world[size_t(b)];
     return Vec3{m.m[3], m.m[7], m.m[11]};

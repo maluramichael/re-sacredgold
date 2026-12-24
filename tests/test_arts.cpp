@@ -335,7 +335,8 @@ SACRED_TEST_DATA(combat_arts_seraphim) {
     f.clear();
     check(started(f.make(20, 0)) && f.arts().effect_left(20) > 40, "20: Licht");
     int dots = 0;
-    for (const game::ArtVisual& v : f.arts().visuals()) dots += v.kind == game::ArtVisual::Kind::Bolt && v.color == 0xffafafffu;
+    for (const game::ArtVisual& v : f.arts().visuals())
+        dots += v.kind == game::ArtVisual::Kind::Bolt && v.color == 0xffafafffu;
     check(dots == 21, "20: the ball of 21 glow points");
     check(f.arts().art_light() > 400 && f.arts().art_light() <= 700, "20: Licht bei Nacht, Radius 400 + 25 L");
     const uint32_t living = f.goblin(2);

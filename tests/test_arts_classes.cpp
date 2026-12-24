@@ -46,8 +46,7 @@ SACRED_TEST_DATA(combat_arts_gladiator) {
         f.run(kDt);
         const game::Creature* c = f.creature(gob);
         if (!c) break;
-        hung = hung || (c->pose_slot == 175 && c->lift > 0 &&
-                        std::hypot(c->x - f.hero().x, c->y - f.hero().y) < 150);
+        hung = hung || (c->pose_slot == 175 && c->lift > 0 && std::hypot(c->x - f.hero().x, c->y - f.hero().y) < 150);
         spared = spared || (hung && f.arts().spares_hero());
         thrown = thrown || (c->pose_slot == 173 && c->lift > 0);
     }

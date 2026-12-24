@@ -861,7 +861,7 @@ void HeroArts::begin(bool at_order) {
 
     const bool spell = a.style == ArtStyle::Spell;
     // With a bow the Seraphim's three weapon arts are shots and play the ordinary shot (action 5).
-    const Clip clip = spell         ? Clip{spell_slot(a.id), 1.0f, false}
+    const Clip clip = spell           ? Clip{spell_slot(a.id), 1.0f, false}
                       : bow_art(a.id) ? Clip{0}
                                       : art_clip(a.id, a.weapon_class);
     a.slot = a.style == ArtStyle::Special ? special_slot(clip.slot) : clip.slot;
@@ -1687,7 +1687,8 @@ void HeroArts::tick(double dt, bool world_tick) {
         cr->pose_time += float(dt);
         CreatureFight* f = c_.ensure(it->first);
         if (held.convert_until > 0 && now_ < held.convert_until && f && world_tick && !holds(it->first)) {
-            // Turned over (0x4EFE3F): the nearest other within 1,000 of the hero's hostiles, the turned ones among them.
+            // Turned over (0x4EFE3F): the nearest other within 1,000 of the hero's hostiles, the turned ones among
+            // them.
             if (!f->target || !alive(f->target)) {
                 uint32_t best = 0;
                 double best_d = 1000.0;
