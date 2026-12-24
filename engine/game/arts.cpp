@@ -1203,6 +1203,11 @@ void HeroArts::shoot_bow_ray(double tx, double ty, uint32_t target, float factor
 
 // 1069 to 1071 with a bow (0x5038F0, 0x4DCB80): min(L+1, 5) arrows of the types 3069 and 3079, fanned by 0.05 and
 // 0.01 rad, and the ray 3068. Their hit has the factor of the Wood Elf's 1061 to 1063 (0x5BCA5B to 0x5BCB6F).
+// 0, 1, 1, 2, 2 ...: how many fans of 0.05 the i-th arrow leans, alternately to each side.
+static double fan_steps(int i) {
+    return std::floor((i + 1) * 0.5);
+}
+
 // The point (px, py) about the hero turned by the angle.
 static std::pair<double, double> turned_about(const Hero& h, double px, double py, double turn) {
     return {h.x + (px - h.x) * std::cos(turn) - (py - h.y) * std::sin(turn),
@@ -1223,7 +1228,7 @@ void HeroArts::shoot_bow_art(const Action& a) {
     const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;
     if (kind == 1) {  // the ray 3068, n of them fanned by 0.05 rad
         for (int i = 0; i < n; ++i) {
-            const auto [x, y] = turned_about(h, tx, ty, ((i % 2 ? 0.05 : -0.05) * double((i + 1) / 2)));
+            const auto [x, y] = turned_about(h, tx, ty, ((i % 2 ? 0.05 : -0.05) * fan_steps(i)));
             shoot_bow_ray(x, y, i == 0 ? a.target : 0, factor);
         }
         return;
@@ -1246,14 +1251,14 @@ void HeroArts::shoot_bow_arrows(const Action& a, int kind, int n, float factor) 
     constexpr bool kPierces = false;
     for (int i = 0; i < (std::min)(a.level + 1, 5); ++i) {
         // The i-th arrow's aim (its own fan, or one of the other foes), then n of them fanned about it.
-        double ax = tx, ay = ty, lean = (i % 2 ? fan : -fan) * double((i + 1) / 2);
+        double ax = tx, ay = ty, lean = (i % 2 ? fan : -fan) * fan_steps(i);
         if (i > 0 && size_t(i) <= others.size()) {
             ax = c_.creature(others[i - 1])->x;
             ay = c_.creature(others[i - 1])->y;
             lean = 0;
         }
         for (int j = 0; j < n; ++j) {
-            const auto [x, y] = turned_about(h, ax, ay, lean + (j % 2 ? 0.05 : -0.05) * double((j + 1) / 2));
+            const auto [x, y] = turned_about(h, ax, ay, lean + (j % 2 ? 0.05 : -0.05) * fan_steps(j));
             shoot_bolt(x, y, kArtArrowSpeed, kArtArrowLife, none, kPierces, 0xffd0c090u, 0);
             bolts_.back().strike_factor = factor;
             bolts_.back().through_ghosts = true;
