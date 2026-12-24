@@ -35,7 +35,10 @@ struct ArtBar {
 struct HeroBoost {
     float attack = 0, defense = 0;  // zum Faktor auf A und D
     float resist[4] = {};           // zu den Widerständen
-    float poison = 0;               // added to the poison damage factor (effect 6, art 1047)
+    float damage[4] = {};           // added to the damage factor of a kind (effects 3 to 6: 1047, 1097 to 1100, 63)
+    float fire_flat = 0;            // effect 59: added to the fire damage's least and most (63)
+    float convert = 0;              // effect 53: the share of the physical damage turned into the kind below
+    int convert_to = 0;             // 1 fire, 2 magic, 3 poison (0 none)
     float speed = 0;                // Anteil auf Angriffstempo und Gang
     bool night = false;             // Nachtform der Vampirin (Wirkung 22): Grundwerte des Typs 7 (0x557977)
     bool operator==(const HeroBoost& o) const;

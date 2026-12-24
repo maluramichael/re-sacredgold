@@ -14,11 +14,17 @@
 #include "game/form_change.h"
 #include "game/game.h"
 #include "game/hero_character.h"
+#include "game/path.h"
 #include "game/session.h"
 #include "game/terrain.h"
 #include "gamedata/gamedata.h"
 
 namespace sacred::game {
+
+namespace {
+constexpr double kSkullSpeed = 150.0;
+constexpr double kPi = 3.14159265358979323846;
+}  // namespace
 
 bool vampiress_motion(int id, int /*weapon_class*/, ArtMotion& m) {
     switch (id) {
@@ -210,26 +216,32 @@ bool HeroArts::run_vampiress(double u, bool end) {
                 queue_summon(bat);
             }
             return true;
-        case 1028:  // Sturm: bei 0,2 der Bewegung auf der Linie zum Punkt, höchstens 400 + 25 L, 500 + 50 L weit
+        case 1028:  // Sturm (0x50F6AD, OpenSacred "1028 and 1029"): once left < 0.8 she runs her line to the point
         case 1029:
             if (!a.acted && u > 0.2) {
                 a.acted = true;
+                // The first run wants a straight way to the point and that she may stand there; else the art ends
+                // with no move and no regeneration.
+                const int px = unit_to_cell(a.px), py = unit_to_cell(a.py);
+                if (!s_.terrain().walkable(px, py, h.floor) ||
+                    !straight_line(s_.terrain(), CellPos{h.cell_x(), h.cell_y(), h.floor}, CellPos{px, py, -1},
+                                   nullptr))
+                    return true;
                 const double reach = double(w->c_base + w->c_step * L);
-                double dx = a.px - h.x, dy = a.py - h.y;
-                const double d = std::hypot(dx, dy);
-                if (d > reach) {
-                    dx *= reach / d;
-                    dy *= reach / d;
-                }
-                const double span = std::hypot(dx, dy);
-                double lx = h.x, ly = h.y;
-                for (double s = 30.0; span > 1.0 && s <= span + 29.0; s += 30.0) {  // Figuren alle 30 Schritte
-                    const double k = (std::min)(1.0, s / span);
+                const double dx = a.px - h.x, dy = a.py - h.y;
+                const int n = int((std::max)(std::fabs(dx), std::fabs(dy)));  // one step a unit along the longer axis
+                double lx = a.px, ly = a.py;
+                // The count c's point is the one after c + 1 steps; at every multiple of 30 a figure stands there,
+                // but where c is above her reach and she may stand there the line ends at that point, no figure.
+                for (int c = 0; c < n; c += 30) {
+                    const double k = double(c + 1) / double(n);
                     const double nx = h.x + dx * k, ny = h.y + dy * k;
-                    if (!s_.terrain().walkable(unit_to_cell(nx), unit_to_cell(ny), h.floor)) break;
-                    burst(lx, ly, h.floor, 0xff842222u, 30, 1.5);
-                    lx = nx;
-                    ly = ny;
+                    if (double(c) > reach && s_.terrain().walkable(unit_to_cell(nx), unit_to_cell(ny), h.floor)) {
+                        lx = nx;
+                        ly = ny;
+                        break;
+                    }
+                    burst(nx, ny, h.floor, 0xff842222u, 30, 1.5);
                 }
                 s_.game().move_hero(lx, ly);
                 start_regen();
@@ -291,27 +303,96 @@ bool HeroArts::run_vampiress(double u, bool end) {
                 burst(h.x, h.y, h.floor, 0xffd0c090u, 90, 0.5);
             }
             return true;
-        case 1033:  // Todeskuss: der Schädel verflucht das Ziel und die nächsten bis 1.000: 5 s lang 10 + L je Sekunde
+        case 1033:  // Todeskuss: once left < 0.6 the skull 905 leaves her neck and the regeneration starts (no target
+                    // test)
             if (!a.acted && u > 0.4) {
                 a.acted = true;
                 start_regen();
-                const float value = float(10 + L);
-                const float damage[4] = {value, 0, 0, 0};
-                std::vector<uint32_t> ids;
-                if (t) ids.push_back(a.target);
-                for (const uint32_t id : foes_within(t ? t->x : a.px, t ? t->y : a.py, 1000.0, FoeReach::Center))
-                    if (ids.size() < 3 && std::find(ids.begin(), ids.end(), id) == ids.end()) ids.push_back(id);
-                for (const uint32_t id : ids) {
-                    add_dot(id, 5.0, damage);
-                    const Creature* cr = c_.creature(id);
-                    burst(cr->x, cr->y, cr->floor, 0xffa040c0u, 40, 1.0);
-                }
+                send_skull(a.target, L);
             }
             return true;
         default:
             (void)end;
             return false;
     }
+}
+
+// The skull of 1033 (OpenSacred "The Vampiress's", object 905): w = 1 + 0.1 L, it lives 8 + 0.5 L s, never strikes and
+// curses what it touches. Assumption: speed 150 (what it climbs at, the record names none) and no climb, it starts in
+// her heading and turns at most 3 rad/s (0x5A0B30) toward its aim.
+void HeroArts::send_skull(uint32_t target, int level) {
+    const Hero& h = s_.game().hero();
+    Bolt b;
+    b.x = h.x;
+    b.y = h.y;
+    b.floor = h.floor;
+    const double l = (std::max)(1e-6, std::hypot(h.dir_x, h.dir_y));
+    b.dx = h.dir_x / l;
+    b.dy = h.dir_y / l;
+    b.speed = kSkullSpeed;
+    b.until = now_ + 8.0 + 0.5 * level;
+    b.radius = 20.0;
+    b.level = level;
+    b.art = 1033;
+    b.color = 0xffa040c0u;
+    b.home = target && alive(target) ? target : 0;
+    bolts_.push_back(b);
+}
+
+// Its aim: its target, else the nearest creature within 316 she may fight, else her own neck jittered by 50.
+void HeroArts::tick_skulls(double dt) {
+    const Hero& h = s_.game().hero();
+    for (Bolt& b : bolts_) {
+        if (b.art != 1033) continue;
+        if (c_.hero_dead()) {
+            b.until = now_;
+            continue;
+        }
+        if (b.home && !alive(b.home)) b.home = 0;
+        double ax = h.x, ay = h.y;
+        if (b.home) {
+            const Creature* t = c_.creature(b.home);
+            ax = t->x;
+            ay = t->y;
+        } else if (const std::vector<uint32_t> near = foes_within(b.x, b.y, 316.0, FoeReach::Center); !near.empty()) {
+            const Creature* t = c_.creature(near.front());
+            ax = t->x;
+            ay = t->y;
+        } else {
+            ax += 50.0 * std::sin(now_ * 2.0);
+            ay += 50.0 * std::cos(now_ * 3.0);
+        }
+        const double want = std::atan2(ay - b.y, ax - b.x), have = std::atan2(b.dy, b.dx);
+        double diff = std::fmod(want - have + 3.0 * kPi, 2.0 * kPi) - kPi;
+        diff = std::clamp(diff, -3.0 * dt, 3.0 * dt);
+        b.dx = std::cos(have + diff);
+        b.dy = std::sin(have + diff);
+    }
+}
+
+// What the skull touches (20 and the size) and holds no effect of 1033: effects 2 and 1 of -1/w (A and D times
+// 1 - 1/w) and the bleed of 10 + L (effect 23, one physical strike a second) for 5 s. Then it takes the first
+// creature within 1000 that holds none, and ends where there is none.
+void HeroArts::touch_skull(Bolt& b, const std::vector<uint32_t>& found) {
+    const double w = 1.0 + 0.1 * b.level;
+    const float bleed[4] = {float(10 + b.level), 0, 0, 0};
+    bool any = false;
+    for (const uint32_t id : found) {
+        if (!weaken(id, 1033, -1.0 / w, 5.0)) continue;
+        add_dot(id, 5.0, bleed);
+        const Creature* cr = c_.creature(id);
+        burst(cr->x, cr->y, cr->floor, b.color, 40, 1.0);
+        any = true;
+    }
+    if (!any) return;
+    b.home = 0;
+    for (const uint32_t id : foes_within(b.x, b.y, 1000.0, FoeReach::Center)) {
+        const auto it = weak_.find(id);
+        if (it != weak_.end() && it->second.key == 1033 && now_ < it->second.until) continue;
+        b.home = id;
+        return;
+    }
+    b.until = now_;
 }
 
 }  // namespace sacred::game

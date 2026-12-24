@@ -31,6 +31,7 @@ class SaveReader;
 class SaveWriter;
 struct Creature;
 struct FightPose;
+struct HeroBoost;
 
 // Wie eine Kunst abläuft (0: noch nicht umgesetzt).
 enum class ArtStyle : uint8_t {
@@ -231,7 +232,14 @@ public:
     const std::vector<ArtVisual>& visuals() const { return visuals_; }
     // Ein Schlag einer Kreatur gegen eine Kreatur (damage nach dem Deckel durch das Leben des Ziels): die
     // Blutfledermaus (1035) gibt dem Helden die Hälfte zurück (0x56F9B0 nach OpenSacred "The bats").
-    void on_creature_strike(uint32_t attacker, int damage);
+    // The victim is what the strike hit: the distracting bat (595) turns it on itself (0x4E0183 and the AI's "foes
+    // among the creatures", OpenSacred ai.md).
+    void on_creature_strike(uint32_t attacker, uint32_t victim, int damage);
+    // The guarding bats (596, 0x54E350) take what they can of a strike at her before the death test; what comes back
+    // is the damage that still reaches her.
+    int guard(int damage);
+    // A raised dead has just killed this creature: the chain of 1034 (0x52F4CD).
+    void raised_kill(uint32_t killer, uint32_t victim);
     // The sounds of the effects that hold now; the view keeps one voice per sound.
     std::vector<ArtLoop> loops() const;
     // Die Ereignisse seit dem letzten Aufruf (höchstens 128 liegen bereit, ältere fallen weg).
@@ -503,6 +511,10 @@ private:
     float sun_burn_factor() const;
     void burn_in_the_sun();
     void tick_vampiress(double dt);
+    // The skull of 1033 (arts_vampiress.cpp).
+    void send_skull(uint32_t target, int level);
+    void tick_skulls(double dt);
+    void touch_skull(Bolt& b, const std::vector<uint32_t>& found);
     // The Mage's bolts that jump (33) and the gust's disarming (arts_mage.cpp).
     bool chain_reaches(double x, double y, const Creature& t, int floor);
     // leap: from x, y at level arg, with type strikes left, this one counted.
@@ -527,6 +539,10 @@ private:
     ArtOrder may_make_daemon(uint16_t id, const Creature* t) const;
     bool cast_daemon();
     void tick_daemon(double dt);
+    void lay_fire_lines();
+    static void apply_daemon_boost(HeroBoost& b, const Effect& e);
+    void touch_breath(const Bolt& b, const std::vector<uint32_t>& found);
+    bool is_burning(uint32_t id) const;
     // Senkt A und D einer Kreatur um den Wert (negativ, Anteil) für seconds; false, wenn sie schon eine Wirkung dieser
     // Kunst trägt oder nicht gefunden wird.
     bool weaken(uint32_t id, uint16_t key, double value, double seconds);

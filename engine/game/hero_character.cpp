@@ -149,13 +149,28 @@ void HeroCharacter::recompute() {
     if (block_.attack_factor > 0) block_.attack *= (block_.attack_factor + boost_.attack) / block_.attack_factor;
     if (block_.defense_factor > 0) block_.defense *= (block_.defense_factor + boost_.defense) / block_.defense_factor;
     for (int i = 0; i < 4; ++i) block_.resistance[i] += boost_.resist[i];
-    if (boost_.poison != 0 && block_.damage_factor[rules::kPoison] > 0) {
-        const float factor = block_.damage_factor[rules::kPoison];
-        const float raised = (factor + boost_.poison) / factor;
-        block_.damage_min[rules::kPoison] *= raised;
-        block_.damage_max[rules::kPoison] *= raised;
-        block_.damage_factor[rules::kPoison] += boost_.poison;
-        block_.spell_factor[rules::kPoison] += boost_.poison;
+    for (int k = 0; k < 4; ++k) {
+        if (boost_.damage[k] == 0 || block_.damage_factor[k] <= 0) continue;
+        const float factor = block_.damage_factor[k];
+        const float raised = (factor + boost_.damage[k]) / factor;
+        block_.damage_min[k] *= raised;
+        block_.damage_max[k] *= raised;
+        block_.damage_factor[k] += boost_.damage[k];
+        block_.spell_factor[k] += boost_.damage[k];
+    }
+    if (boost_.fire_flat != 0) {
+        block_.damage_min[rules::kFire] += boost_.fire_flat;
+        block_.damage_max[rules::kFire] += boost_.fire_flat;
+    }
+    if (boost_.convert > 0 && boost_.convert_to > 0) {  // the first effect 53 (0x57CA45): part * end + 0.5, truncated
+        const int to = boost_.convert_to;
+        const auto moved = [&](float end) { return std::floor(boost_.convert * end + 0.5f); };
+        const auto least = moved(float(block_.damage_min[rules::kPhysical]));
+        const auto most = moved(float(block_.damage_max[rules::kPhysical]));
+        block_.damage_min[rules::kPhysical] -= least;
+        block_.damage_max[rules::kPhysical] -= most;
+        block_.damage_min[to] += least;
+        block_.damage_max[to] += most;
     }
     if (boost_.speed != 0) {
         block_.attack_speed = std::clamp(int(float(block_.attack_speed) * (1.0f + boost_.speed)), 100, 220);
@@ -205,7 +220,9 @@ bool HeroCharacter::read_rune(uint32_t item_id) {
 }
 
 bool HeroBoost::operator==(const HeroBoost& o) const {
-    return attack == o.attack && defense == o.defense && speed == o.speed && night == o.night && poison == o.poison &&
+    return attack == o.attack && defense == o.defense && speed == o.speed && night == o.night &&
+           fire_flat == o.fire_flat && convert == o.convert && convert_to == o.convert_to && damage[0] == o.damage[0] &&
+           damage[1] == o.damage[1] && damage[2] == o.damage[2] && damage[3] == o.damage[3] &&
            resist[0] == o.resist[0] && resist[1] == o.resist[1] && resist[2] == o.resist[2] && resist[3] == o.resist[3];
 }
 

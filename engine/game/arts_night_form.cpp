@@ -190,6 +190,7 @@ int HeroArts::bloodlust_strike(int damage) {
 }
 
 void HeroArts::tick_vampiress(double dt) {
+    tick_skulls(dt);
     if (bloodlust_ > 0) {  // 0x537DEC; ob sie kämpft, fragt das Original mit 0x11 ab (hier: Schlag, Kunst, 2 s danach)
         const bool fighting = playing() || c_.hero_.phase != HeroFight::Phase::Idle || c_.time_ < c_.hero_.fight_until;
         bloodlust_ = (std::max)(0.0, bloodlust_ - dt * (fighting ? kLustFallFighting : kLustFall));

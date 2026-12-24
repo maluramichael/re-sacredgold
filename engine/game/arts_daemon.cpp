@@ -2,7 +2,7 @@
 // Dämonengestalt 1094, die Formen 1097 bis 1100 und ihre zweiten Künste 1101 bis 1103. Quelle OpenSacred
 // docs/re/arts.md "The Daemon's" und "The Daemon's spells" (Exe 0x5192E0, 0x527BA9 bis 0x528566, dort gelesen).
 // Die Höllenfurcht 67 senkt A und D der Kreaturen für 1 s (HeroArts::weaken, Wirkungen 1 und 2); die Formen wandeln
-// keinen Schaden um (Wirkung 53), die Flächen sind einfach gehalten.
+// Schaden um und heben einen Faktor (HeroArts::apply_boost, Wirkung 53), die Flächen sind einfach gehalten.
 #include <algorithm>
 #include <cmath>
 
@@ -18,6 +18,29 @@
 #include "gamedata/gamedata.h"
 
 namespace sacred::game {
+
+namespace {
+
+// The seconds of 1101 and 1102, S = floor((+0x60 + +0x64 L) / (+0x68 + +0x6C L)) of the weapon art's record: 93 + 122 L
+// over 50 + 20 L (3 s at level 1, 5 at level 10; the rules table holds the first pair only, the divisor is read in the
+// exe's table, 0x5192E0's record).
+int ring_seconds(int level) {
+    return int(std::floor((93.0 + 122.0 * level) / (50.0 + 20.0 * level)));
+}
+
+// n of 1103: floor((176 + 160 L) / (311 + 25 L)) at most 13: 1 from level 1 to 4, 2 at 5, 3 at 10.
+int emperor_pairs(int level) {
+    return std::clamp(int(std::floor((176.0 + 160.0 * level) / (311.0 + 25.0 * level))), 1, 13);
+}
+
+constexpr double kBreathSpeed = 150.0;
+constexpr double kBreathReach = 650.0;
+constexpr double kLineEvery = 0.15;  // a pair of fires this often once the breath has stopped
+constexpr double kLineStep = 30.0;   // assumption: the spread grows by 200 a second, 30 per pair
+constexpr double kLineMost = 200.0;
+
+}  // namespace
+
 bool daemon_motion(int id, int /*weapon_class*/, ArtMotion& m) {
     switch (id) {
         case 60:
@@ -193,27 +216,47 @@ bool HeroArts::run_daemon(double u, bool end) {
                 a.acted = true;
                 start_regen();
                 float damage[4] = {0, 0, 0, float(std::floor((10.0 + 10.0 * L) * poison))};
-                for (const uint32_t id : foes_within(h.x, h.y, 350.0, FoeReach::Body)) add_dot(id, 2.0 + L, damage);
+                for (const uint32_t id : foes_within(h.x, h.y, 350.0, FoeReach::Body))
+                    add_dot(id, ring_seconds(L), damage);
                 burst(h.x, h.y, h.floor, 0xff60c040u, 350, 1.0);
             }
             return true;
-        case 1102:  // Feuerhauch: ein Feuerstrahl von höchstens 650, wer ihn trifft, brennt (Linien am Ende fehlen)
+        case 1102:  // Feuerhauch: the breath flies to the point (at most 650) at 150 a second; who it meets burns once
+                    // for S seconds; where it stops it lays a pair of fires every 0.15 s (0x51AD2B, OpenSacred arts.md)
             if (!a.acted && u > 0.7) {
                 a.acted = true;
                 start_regen();
-                const double px = a.px, py = a.py;
+                const double dx = a.px - h.x, dy = a.py - h.y;
+                const double reach = (std::min)(kBreathReach, std::hypot(dx, dy));
                 float damage[4] = {0, float(std::floor((10.0 + 10.0 * L) * fire)), 0, 0};
-                shoot_bolt(px, py, 150.0, 650.0 / 150.0, damage, true, 0xffff6020u, 0);
-                Bolt& b = bolts_.back();
-                b.rehit = 1.0;
-                b.radius = 50.0;
+                if (reach > 1.0) {
+                    shoot_bolt(a.px, a.py, kBreathSpeed, reach / kBreathSpeed, damage, true, 0xffff6020u, 0);
+                    Bolt& b = bolts_.back();
+                    b.art = 1102;
+                    b.level = L;
+                    b.radius = 50.0;
+                    const double angle = std::atan2(dy, dx);
+                    for (int k = 0; k <= int(kLineMost / kLineStep); ++k) {
+                        Later l;
+                        l.at = now_ + reach / kBreathSpeed + kLineEvery * (k + 1);
+                        l.kind = 8;
+                        l.x = h.x + std::cos(angle) * reach;
+                        l.y = h.y + std::sin(angle) * reach;
+                        l.floor = h.floor;
+                        l.arg = L;
+                        l.key = uint16_t(k);
+                        l.type = int(damage[1]);
+                        l.life = angle;
+                        later_.push_back(l);
+                    }
+                }
             }
             return true;
         case 1103:  // Kaiser: 2 n + 1 Blitze im Fächer um 25 / d, 300 je Sekunde, 1,14 s, je 10 + 10 L Magie
             if (!a.acted && u > 0.7) {
                 a.acted = true;
                 start_regen();
-                const int n = (std::min)(6, 1 + L / 5);
+                const int n = emperor_pairs(L);
                 const double d = std::clamp(std::hypot(a.px - h.x, a.py - h.y), 50.0, 300.0);
                 const double base = std::atan2(a.py - h.y, a.px - h.x);
                 float damage[4] = {0, 0, float(std::floor((10.0 + 10.0 * L) * magic)), 0};
@@ -221,6 +264,7 @@ bool HeroArts::run_daemon(double u, bool end) {
                     const double th = base + ((2 * n + 1) * 25.0 / d) * (double(i) / (2 * n) - 0.5);
                     shoot_bolt(h.x + std::cos(th) * 100.0, h.y + std::sin(th) * 100.0, 300.0, 1.14, damage, false,
                                0xffc080ffu, 0);
+                    bolts_.back().art = 1103;
                 }
             }
             return true;
@@ -297,13 +341,32 @@ bool HeroArts::cast_daemon() {
             burst(h.x, h.y, h.floor, 0xff60a040u, 60, 0.8);
             return true;
         }
-        case 66: {  // Chor: die ersten 20 Gegner im Umkreis 179 leiden je Sekunde (die Verlangsamung fehlt)
+        case 63: {  // Höllenkraft: two objects 1173 on the bearer, each gives for v0 seconds the effects 4, 59 and 1
+                    // (apply_boost reads them by the key, counted twice as the original's start does)
+            Effect e;
+            e.key = 63;
+            e.level = L;
+            e.from = now_;
+            e.until = now_ + seconds;
+            add_effect(e);
+            burst(h.x, h.y, h.floor, 0xffff9a40u, 70, 1.0);
+            return true;
+        }
+        case 66: {  // Chor: die ersten 20 Gegner im Umkreis 179 leiden je Sekunde und werden langsamer
             int n = 0;
             for (const uint32_t cid : foes_within(h.x, h.y, 179.0, FoeReach::Center)) {
                 const Creature* cr = c_.creature(cid);
                 const CreatureRecord* rec = cr ? s_.data().creatures.find(uint32_t(cr->type)) : nullptr;
                 if (!rec || (rec->flags & CreatureRecord::kBig) || n >= 20) continue;
                 add_dot(cid, seconds, damage);
+                // Effect 15 for v0 seconds: the creature's time times clamp(2 M / (15 L), 0.5, 1), M its level (a
+                // boss's times 1.3), as the Mage's ring of frost, so the weak ones are slowed most.
+                if (const CreatureFight* cf = c_.ensure(cid)) {
+                    Held& held = held_[cid];
+                    held.slow_until = now_ + seconds;
+                    held.slow =
+                        float(std::clamp(2.0 * cf->level * (cf->block.boss ? 1.3 : 1.0) / (15.0 * L), 0.5, 1.0));
+                }
                 burst(cr->x, cr->y, cr->floor, 0xffa060ffu, 40, 1.0);
                 ++n;
             }
@@ -341,7 +404,13 @@ bool HeroArts::weaken(uint32_t id, uint16_t key, double value, double seconds) {
     if (!f) return false;
     auto it = weak_.find(id);
     if (it != weak_.end() && it->second.key == key && now_ < it->second.until) return false;
-    release_weak(false);  // ein abgelaufener Eintrag dieser Kreatur wird zuerst zurückgesetzt
+    release_weak(false);      // ein abgelaufener Eintrag dieser Kreatur wird zuerst zurückgesetzt
+    it = weak_.find(id);      // release_weak may have erased it
+    if (it != weak_.end()) {  // an entry of another art still holds: its values come back before the new one takes
+        if (f->block.attack == it->second.a1) f->block.attack = it->second.a0;
+        if (f->block.defense == it->second.d1) f->block.defense = it->second.d0;
+        weak_.erase(it);
+    }
     Weak w;
     w.key = key;
     w.until = now_ + seconds;
@@ -376,6 +445,7 @@ void HeroArts::release_weak(bool all) {
 
 // Zonen des Höllenfeuers, Tentakel, Ruf des Todes.
 void HeroArts::tick_daemon(double dt) {
+    lay_fire_lines();
     release_weak(false);
     const Hero& h = s_.game().hero();
     for (Zone& z : zones_) {
@@ -422,6 +492,82 @@ void HeroArts::tick_daemon(double dt) {
         }
     } else {
         kills_seen_.clear();
+    }
+}
+
+// The breath's fires (FX_WALLOFFIRE_LINE): every 0.15 s two at the spread (k + 1) * 30, at most 200, either side of
+// where it stopped and across its way, on walkable ground; each burns the creatures it meets once for S seconds and
+// spares those that burn already.
+void HeroArts::lay_fire_lines() {
+    for (size_t i = 0; i < later_.size();) {
+        const Later l = later_[i];
+        if (l.kind != 8 || now_ < l.at) {
+            ++i;
+            continue;
+        }
+        later_.erase(later_.begin() + ptrdiff_t(i));
+        const double spread = (std::min)(kLineMost, kLineStep * (l.key + 1));
+        for (const double side : {-1.0, 1.0}) {
+            const double x = l.x - std::sin(l.life) * spread * side, y = l.y + std::cos(l.life) * spread * side;
+            if (!s_.terrain().walkable(unit_to_cell(x), unit_to_cell(y), l.floor)) continue;
+            Area a;
+            a.key = 1102;
+            a.x = x;
+            a.y = y;
+            a.floor = l.floor;
+            a.radius = 40.0;
+            a.until = now_ + 10.0;
+            a.next = now_;
+            a.damage[1] = float(l.type);
+            a.index = l.arg;  // the level: the burn lasts S seconds of it
+            a.color = 0xffff6020u;
+            areas_.push_back(a);
+        }
+    }
+}
+
+// Who the breath meets in flight burns once for S seconds.
+void HeroArts::touch_breath(const Bolt& b, const std::vector<uint32_t>& found) {
+    for (const uint32_t id : found) {
+        if (is_burning(id)) continue;
+        add_dot(id, ring_seconds(b.level), b.damage);
+        if (const Creature* cr = c_.creature(id)) burst(cr->x, cr->y, cr->floor, 0xffff6020u, 40, 0.6);
+    }
+}
+
+bool HeroArts::is_burning(uint32_t id) const {
+    for (const Dot& d : dots_)
+        if (d.id == id && now_ < d.until) return true;
+    return false;
+}
+
+// What the Daemon's forms and the force of hell do to her stats (HeroCharacter::recompute applies them):
+//  - 1097: effect 3, the physical damage factor, by the same (15 + 5 L) / 100 as A (0x51A6C9; effect 7 is in e.resist);
+//  - 1098 to 1100: effect 53 turns the share 1 - 0.871^L of the physical damage into fire, poison or magic, and the
+//    recompute raises a damage factor by 0.02 L (0x57B5C8, 0x57B623, 0x57B67E: the fire form raises the poison's, as
+//    the original does, assumption: a slip of the original);
+//  - 63: two objects each give effect 4 (fire factor (25 + 5 L) / 100), effect 59 (4 + L fire) and effect 1 (A by
+//    (20 + 20 L) / 100), counted twice (0x5283B4).
+void HeroArts::apply_daemon_boost(HeroBoost& b, const Effect& e) {
+    const float L = float(e.level);
+    switch (e.key) {
+        case 1097:
+            b.damage[rules::kPhysical] += e.attack;
+            break;
+        case 1098:
+        case 1099:
+        case 1100:
+            b.convert = 1.0f - std::pow(0.871f, L);
+            b.convert_to = e.key == 1098 ? rules::kFire : e.key == 1099 ? rules::kPoison : rules::kMagic;
+            b.damage[e.key == 1100 ? rules::kMagic : rules::kPoison] += 0.02f * L;
+            break;
+        case 63:
+            b.damage[rules::kFire] += 2.0f * (25.0f + 5.0f * L) / 100.0f;
+            b.fire_flat += 2.0f * (4.0f + L);
+            b.attack += 2.0f * (20.0f + 20.0f * L) / 100.0f;
+            break;
+        default:
+            break;
     }
 }
 

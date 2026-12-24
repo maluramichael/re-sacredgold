@@ -213,7 +213,7 @@ constexpr float kHitRise = 10.0f, kHitRate = 3.0f;
 // Stehen, Gehen oder Laufen stehen schon in p; hier kommt die Kampfbewegung darüber (game/combat.h FightPose,
 // docs/module-combat.md) und das Überblenden vom Bild davor. fade nullptr: ohne Überblenden.
 void animate(ActorModels& models, ActorModel& am, const game::FightPose& fp, bool hero, bool moving, double move_length,
-             MotionFade* fade, double now, Placement& p) {
+             MotionFade* fade, double now, Placement& p, bool flying = false) {
     using A = game::FightPose::Action;
     bool loops = true;
     double length = moving ? move_length : kFadeStand;
@@ -228,7 +228,10 @@ void animate(ActorModels& models, ActorModel& am, const game::FightPose& fp, boo
             kind = game::FightMotion::Death;
         else if (fp.action == A::Art)
             kind = fp.variant ? game::FightMotion::Slot : game::FightMotion::Attack;
-        std::shared_ptr<const GrnFile> m = models.fight_motion(am, kind, fp.weapon_class, fp.variant);
+        std::shared_ptr<const GrnFile> m;
+        // The Daemon under his form (effect 50) strikes with the slot 147 whatever he holds (0x5469F2 to 0x546A69).
+        if (flying && fp.action == A::Attack) m = models.slot_motion(am, 147);
+        if (!m) m = models.fight_motion(am, kind, fp.weapon_class, fp.variant);
         // A model without the slot of a spell or art strikes instead.
         if (!m && kind == game::FightMotion::Slot)
             m = models.fight_motion(am, game::FightMotion::Attack, fp.weapon_class, 0);
@@ -404,7 +407,7 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
                 s_.has_combat() && !mount ? s_.combat().hero_pose() : game::FightPose();  // das Pferd kämpft nie
             // Die Dauer beim Loslaufen hängt am Tempo des Helden (game::Hero::fade_len).
             animate(models_, *p.am, pose, true, h.anim != game::Gait::Stand, h.fade_left > 0 ? h.fade_len : kFadeMove,
-                    blend_motions ? &hero_fade_ : nullptr, s_.time(), p);
+                    blend_motions ? &hero_fade_ : nullptr, s_.time(), p, s_.game().flying() && !mount);
             const game::ActorType& ht = s_.types().get(mount ? mount->type : hero_type());
             p.texture = tex_of(ht);
             p.shadow = creature_shadow(ht, h.floor);
