@@ -1,6 +1,7 @@
 #include "game/hero_character.h"
 
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 #include "core/log.h"
