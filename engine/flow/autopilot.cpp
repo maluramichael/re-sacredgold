@@ -941,13 +941,23 @@ Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
     }
     st_.quiet = 0;
     if (h.gait != game::Gait::Stand) return Step::Busy;
-    if (++st_.attempts[target] > 4) {
+    // A thing whose pickup runs a script (a key, a rune) opens the way. Far off it lies outside the picture or under
+    // the bar, where no click lands: after four tries he walks up to it first.
+    const interact::GroundItem* wanted = in->ground_item(target);
+    const bool opens = wanted && !wanted->take.empty();
+    if (++st_.attempts[target] > (opens ? 24 : 4)) {
         st_.refused.insert(target);
-        say(format("Gegenstand %u ließ sich nicht aufheben", target));
+        say(format("Gegenstand %u ließ sich nicht aufheben, %d Zellen im Rucksack frei", target,
+                   session->character().inventory().backpack().free_cells()));
         return Step::Busy;
     }
     st_.target = target;
-    use_click(v, target);
+    if (st_.attempts[target] > 4 && best > 3) {
+        const game::WorldObject* o = object_by_id(*session, target);
+        walk_click(v, o->cx, o->cy);
+    } else {
+        use_click(v, target);
+    }
     cooldown_ = 60;
     return Step::Busy;
 }
