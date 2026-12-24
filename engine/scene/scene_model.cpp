@@ -118,6 +118,18 @@ void SceneModel::draw_effect_layer(Renderer& r, const TexRef& main) {
         r.draw_triangles(effect_layer, under_.data(), int(under_.size()), BlendMode::Alpha, DepthMode::Test);
 }
 
+void SceneModel::draw_glow(Renderer& r, const TexRef& main) {
+    under_ = verts_;
+    for (Vertex& v : under_) {
+        v.u = (v.u - main.u0) / main.su * 3.0f;
+        v.v = (v.v - main.v0) / main.sv * 3.0f;
+        v.color = glow_color;
+    }
+    r.set_wrap(true);
+    r.set_alpha_test(false, 0x40);
+    r.draw_triangles(glow_layer, under_.data(), int(under_.size()), BlendMode::Additive, DepthMode::Test);
+}
+
 namespace {
 // Schatten liegen hinter allen Modellen (deren z um 0,5 liegt) und vor dem gelöschten Z-Puffer.
 constexpr float kShadowZ = 0.999f;
@@ -297,6 +309,10 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
             r.draw_triangles(tr ? tr->id : 0, verts_.data(), int(verts_.size()),
                              shimmer_ ? BlendMode::Additive : BlendMode::Alpha, DepthMode::TestWrite);
         if (layered) r.set_alpha_test(true, 0x40);
+        if (glow_layer && tr && !verts_.empty()) {
+            draw_glow(r, *tr);
+            r.set_alpha_test(!shimmer_, 0x40);
+        }
     }
     r.set_wrap(false);
     r.set_alpha_test(false, 0x40);

@@ -65,8 +65,10 @@ struct MotionTiming {
 using MotionLookup = std::function<MotionTiming(int32_t type, FightMotion kind, int weapon_class, int variant)>;
 
 // Where a bone of the creature type's body is, seconds into the motion of a slot (model frame: x ahead, z up).
-// Empty without model, motion or bone.
-using BoneLookup = std::function<std::optional<Vec3>(int32_t type, int slot, const char* bone, double seconds)>;
+// With `item` the bone of that weapon as the body holds it in the hand slot (12 left, 13 right). Empty without model,
+// motion or bone.
+using BoneLookup = std::function<std::optional<Vec3>(int32_t type, int slot, const char* bone, double seconds,
+                                                     uint32_t item, int hand)>;
 
 // Was die Darstellung für eine Figur spielt.
 struct FightPose {

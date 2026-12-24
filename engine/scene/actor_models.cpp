@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "model/equipment.h"
+#include "model/outfit.h"
+#include "rules/item_rules.h"
 
 namespace sacred::scene {
 namespace {
@@ -355,9 +357,43 @@ std::optional<Vec3> ActorModels::bone_at(const std::string& model, int slot, con
     return Vec3{m.m[3], m.m[7], m.m[11]};
 }
 
+std::optional<Vec3> ActorModels::held_bone_at(const std::string& model, int slot, const char* bone, double seconds,
+                                              const std::string& item_model, uint32_t item, int hand) {
+    auto it = rigs_.find(item_model);
+    if (it == rigs_.end()) {
+        Rig r;
+        const int mi = pak_.find(item_model);
+        if (mi >= 0) try {
+                const std::vector<uint8_t> grn = pak_.read_grn(uint32_t(mi));
+                r.skeleton = parse_grn(ByteView(grn.data(), grn.size())).skeleton;
+                pose_world(r.skeleton, nullptr, nullptr, 0, pak_.entry(uint32_t(mi)).scale[0], r.bind);
+            } catch (const std::exception&) {
+                r = Rig();
+            }
+        it = rigs_.emplace(item_model, std::move(r)).first;
+    }
+    const Rig& rig = it->second;
+    const int b = find_bone(rig.skeleton, bone);
+    if (b < 0) return std::nullopt;
+    const std::string key = key_of(model) + "/" + std::to_string(slot);
+    auto pose = slot_poses_.find(key);
+    if (pose == slot_poses_.end()) pose = slot_poses_.emplace(key, load_slot_pose(model, slot)).first;
+    const SlotPose& p = pose->second;
+    if (!p.motion) return std::nullopt;
+    std::vector<Mat34> body;
+    pose_world(p.skeleton, &p.motion->animation, &p.binding, float(seconds), p.scale, body);
+    const std::vector<Mat34> world = mounted_world(mounting_for(hand, item, rules::cat::Weapon), rig.skeleton, rig.bind,
+                                                   p.skeleton, body);
+    if (size_t(b) >= world.size()) return std::nullopt;
+    const Mat34& m = world[size_t(b)];
+    return Vec3{m.m[3], m.m[7], m.m[11]};
+}
+
 game::BoneLookup fight_bone_lookup(ActorModels& models, game::ActorTypes& types) {
-    return [m = &models, t = &types](int32_t type, int slot, const char* bone, double seconds) {
-        return m->bone_at(t->get(type).model, slot, bone, seconds);
+    return [m = &models, t = &types](int32_t type, int slot, const char* bone, double seconds, uint32_t item,
+                                     int hand) -> std::optional<Vec3> {
+        if (!item) return m->bone_at(t->get(type).model, slot, bone, seconds);
+        return m->held_bone_at(t->get(type).model, slot, bone, seconds, t->get(int32_t(item)).model, item, hand);
     };
 }
 

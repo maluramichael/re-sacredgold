@@ -229,6 +229,8 @@ public:
     std::vector<ThrownWeapon> take_thrown();
     // Restzeit der Wirkung mit diesem Schlüssel am Helden, 0 keine.
     double effect_left(uint16_t key) const;
+    // Radius of the light of art 20 around the hero, 0 without it (0x7850D0).
+    int art_light() const;
     // Schläge, die die laufende oder letzte Kunst gegeben hat.
     int strikes() const { return strikes_; }
     // Restzeit, die eine Kreatur noch stillhält.
@@ -422,6 +424,8 @@ private:
     // Where the weapon bone of one hand is in the running motion; empty without a model.
     std::optional<Vec3> weapon_bone(bool left) const;
     std::optional<Vec3> weapon_point(bool left) const;
+    std::optional<Vec3> sweep_point(int hand) const;  // the point of the blade in that hand (0x504F37)
+    Vec3 beside_hero(const Vec3& bone) const;          // a bone of her body as a place in the world
     // ---- The thrown weapon of 1013 (arts_throw.cpp) ----
     struct Flight1013 {
         uint32_t object = 0;  // 0: nothing flies

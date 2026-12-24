@@ -587,6 +587,12 @@ double HeroArts::effect_left(uint16_t key) const {
     return left;
 }
 
+int HeroArts::art_light() const {
+    for (const Area& a : areas_)
+        if (a.key == 20 && a.follows && now_ < a.until) return (std::min)(700, 400 + 25 * a.index);
+    return 0;
+}
+
 bool HeroArts::holds(uint32_t id) const {
     const auto it = held_.find(id);
     return it != held_.end() && (now_ < it->second.calm_until || now_ < it->second.hold_until || it->second.slide > 0);
@@ -921,7 +927,7 @@ std::vector<uint32_t> HeroArts::foes_within(double x, double y, double radius, F
 std::optional<Vec3> HeroArts::weapon_bone(bool left) const {
     const Action& a = action_;
     const auto bone_at = [&](const char* bone) {
-        return c_.bones_ ? c_.bones_(c_.hero_type(), a.slot, bone, a.t * a.rate) : std::nullopt;
+        return c_.bones_ ? c_.bones_(c_.hero_type(), a.slot, bone, a.t * a.rate, 0, 0) : std::nullopt;
     };
     // Her body has no second bone; the exe then reads a point that was never set, here the first one stands in.
     std::optional<Vec3> at;
@@ -930,14 +936,31 @@ std::optional<Vec3> HeroArts::weapon_bone(bool left) const {
     return at;
 }
 
+Vec3 HeroArts::beside_hero(const Vec3& bone) const {
+    const Hero& h = s_.game().hero();
+    double dir_a = 1, dir_b = 0;
+    grid_dir_to_model(h.dir_x, h.dir_y, dir_a, dir_b);
+    const GroundOffset off = model_offset_to_units(dir_a, dir_b, bone.x, bone.y);
+    return Vec3{float(h.x + off.x), float(h.y + off.y), bone.z};
+}
+
 std::optional<Vec3> HeroArts::weapon_point(bool left) const {
     const std::optional<Vec3> bone = weapon_bone(left);
     if (!bone) return std::nullopt;
-    double dir_a = 1, dir_b = 0;
-    grid_dir_to_model(action_.face_x, action_.face_y, dir_a, dir_b);
-    const GroundOffset off = model_offset_to_units(dir_a, dir_b, bone->x, bone->y);
-    const Hero& h = s_.game().hero();
-    return Vec3{float(h.x + off.x), float(h.y + off.y), bone->z};
+    return beside_hero(*bone);
+}
+
+// The "weapon_fx01" of the held weapon, without it her right hand (0x504F93..0x504FDE).
+std::optional<Vec3> HeroArts::sweep_point(int hand) const {
+    if (!c_.bones_) return std::nullopt;
+    const HeroInventory& inv = hero().inventory();
+    const InventoryItem* it = inv.item(inv.equipped(hand));
+    const double t = action_.t * action_.rate;
+    std::optional<Vec3> bone;
+    if (it) bone = c_.bones_(c_.hero_type(), action_.slot, "weapon_fx01", t, it->type, hand);
+    if (!bone) bone = c_.bones_(c_.hero_type(), action_.slot, "Bip01 R Hand", t, 0, 0);
+    if (!bone) return std::nullopt;
+    return beside_hero(*bone);
 }
 
 // 1054 (0x504D29): the blade is where the weapon bone of the hero's own body is. The motion 148 carries it about 350
@@ -984,6 +1007,13 @@ bool HeroArts::strike(uint32_t id, float factor) {
     c_.hero_land_hit(*t, &ctx);
     ++strikes_;
     fx(ArtFx::Role::Hit, tx, ty, tfloor, 0, 0xffffffffu);
+    if (action_.id == 1072 && c_.bones_ && !fx_.empty())  // her sparks fly off the kicking foot, not the target
+        if (const auto bone = c_.bones_(c_.hero_type(), action_.slot, "Bip01 L Foot", action_.t * action_.rate, 0, 0)) {
+            const Vec3 at = beside_hero(*bone);
+            fx_.back().x = at.x;
+            fx_.back().y = at.y;
+            fx_.back().height += at.z;
+        }
     return true;
 }
 
@@ -1070,23 +1100,33 @@ void HeroArts::apply_remote_effect(uint32_t id, int kind, double amount, double 
     }
 }
 
-// Rundum (0x500CCC, 0x504F37): je Takt die nächste Kreatur an der Klinge, nicht zweimal nacheinander dieselbe. Die
-// Klinge läuft hier auf einem Kreis um den Helden (Näherung für den Waffenknochen).
+// Rundum (0x500CCC, 0x504F37): each run the nearest creature within reach·percent/100 of the blade of the right hand,
+// then of the left, never the one struck last. Without motions (no bone lookup) the blade runs on a circle.
 void HeroArts::sweep(double angle, double reach_percent, bool knocks) {
-    const Hero& h = s_.game().hero();
-    const double bx = h.x + std::cos(angle) * 80.0, by = h.y + std::sin(angle) * 80.0;
     const rules::WeaponArtRecord* wa = rules::known_weapon_art(action_.id);
-    // Nur die der Klinge nächste zählt: war sie die letzte, trifft dieser Takt nichts (arts.md "A Rundum's run").
-    for (const uint32_t id : foes_within(bx, by, 1000.0, FoeReach::Center)) {
-        const Creature* cr = c_.creature(id);
-        if (dist(cr->x, cr->y, bx, by) >= std::floor(c_.reach_to(id) * reach_percent * 0.01)) continue;
-        if (id != action_.last_struck) {
-            action_.last_struck = id;
-            strike(id, rules::weapon_art_damage_factor(*wa, action_.level));
-            if (knocks) knock(id, wa->b_base + wa->b_step * action_.level, action_.level, false);
+    const Hero& h = s_.game().hero();
+    const HeroInventory& inv = hero().inventory();
+    const auto run = [&](double bx, double by) {
+        // Nur die der Klinge nächste zählt: war sie die letzte, trifft dieser Takt nichts (arts.md "A Rundum's run").
+        for (const uint32_t id : foes_within(bx, by, 1000.0, FoeReach::Center)) {
+            const Creature* cr = c_.creature(id);
+            if (dist(cr->x, cr->y, bx, by) >= std::floor(c_.reach_to(id) * reach_percent * 0.01)) continue;
+            if (id != action_.last_struck) {
+                action_.last_struck = id;
+                strike(id, rules::weapon_art_damage_factor(*wa, action_.level));
+                if (knocks) knock(id, wa->b_base + wa->b_step * action_.level, action_.level, false);
+            }
+            return;
         }
+    };
+    const auto right = sweep_point(rules::kRightHand);
+    if (!right) {
+        run(h.x + std::cos(angle) * 80.0, h.y + std::sin(angle) * 80.0);
         return;
     }
+    run(right->x, right->y);
+    if (inv.equipped(rules::kLeftHand))
+        if (const auto left = sweep_point(rules::kLeftHand)) run(left->x, left->y);
 }
 
 // Der Pfeil einer Waffenkunst mit Fernwaffe: trifft der Pfeil, schlägt er wie die Kunst (strike).
@@ -1235,6 +1275,7 @@ void HeroArts::cast() {
         a.next = now_;
         std::copy(std::begin(damage), std::end(damage), std::begin(a.damage));
         a.only_undead = id == 20;
+        if (id == 20) a.index = L;  // for its light
         areas_.erase(
             std::remove_if(areas_.begin(), areas_.end(), [&](const Area& o) { return o.key == a.key && o.follows; }),
             areas_.end());
@@ -1560,13 +1601,19 @@ void HeroArts::tick(double dt, bool world_tick) {
         }
         CreatureFight* f = c_.ensure(it->first);
         if (held.convert_until > 0 && now_ < held.convert_until && f && world_tick && !holds(it->first)) {
-            // Bekehrt: sie nimmt sich eine andere feindliche Kreatur zum Gegner.
+            // Turned over (0x4EFE3F): the nearest other within 1,000 of the hero's hostiles, the turned ones among them.
             if (!f->target || !alive(f->target)) {
-                for (const uint32_t other : foes_within(cr->x, cr->y, 1000.0, FoeReach::Center)) {
-                    if (other == it->first) continue;
-                    c_.script_attack(it->first, other);
-                    break;
-                }
+                uint32_t best = 0;
+                double best_d = 1000.0;
+                const auto consider = [&](uint32_t id) {
+                    const Creature* o = id != it->first && alive(id) ? c_.creature(id) : nullptr;
+                    const double d = o ? dist(o->x, o->y, cr->x, cr->y) : best_d;
+                    if (d < best_d) best = id, best_d = d;
+                };
+                for (const uint32_t id : foes_within(cr->x, cr->y, best_d, FoeReach::Center)) consider(id);
+                for (const auto& [id, other] : held_)
+                    if (now_ < other.convert_until) consider(id);
+                if (best) c_.script_attack(it->first, best);
             }
         } else if (held.convert_until > 0 && now_ >= held.convert_until) {
             held.convert_until = 0;

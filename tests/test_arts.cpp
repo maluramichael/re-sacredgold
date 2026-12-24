@@ -249,6 +249,7 @@ SACRED_TEST_DATA(combat_arts_seraphim) {
     f.home();
     f.clear();
     check(started(f.make(20, 0)) && f.arts().effect_left(20) > 40, "20: Licht");
+    check(f.arts().art_light() > 400 && f.arts().art_light() <= 700, "20: Licht bei Nacht, Radius 400 + 25 L");
     const uint32_t living = f.goblin(2);
     f.run(2.5);
     check(f.lost(living) == 0, "20: trifft nur Untote, Dämonen und Geister, keinen Goblin");
@@ -279,6 +280,13 @@ SACRED_TEST_DATA(combat_arts_seraphim) {
     check(!f.combat().attackable(a), "19: der Bekehrte ist kein Feind");
     f.run(6);
     check(f.lost(b) > 0, "19: er greift den anderen Goblin an");
+    f.home();
+    f.clear();
+    const uint32_t c = f.goblin(2), d = f.goblin(2, 1);
+    f.arts().apply_remote_effect(c, int(game::Combat::ArtEffect::Kind::Convert), 20, 0, 0);
+    f.arts().apply_remote_effect(d, int(game::Combat::ArtEffect::Kind::Convert), 20, 0, 0);
+    f.run(6);
+    check(f.lost(c) > 0 && f.lost(d) > 0, "19: zwei Bekehrte bekämpfen sich (0x4EFE3F)");
 
     f.home();
     f.clear();

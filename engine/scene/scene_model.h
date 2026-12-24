@@ -90,12 +90,16 @@ public:
     // Unterlage unter jedem Durchgang (model/item_effect.h): erst sie, dann das Teil ohne Alphatest darüber, beides
     // ohne Rückseiten (wie 0x406510). 0: keine.
     TextureId effect_layer = 0;
+    // Art 21 (0x785800): the model once more, additive, this texture three times over it, grey glow_color.
+    TextureId glow_layer = 0;
+    uint32_t glow_color = 0;
     // Gray of the shimmering pieces (shimmer_color): every pass only adds its light, unlit. 0: drawn as usual.
     void set_shimmer(uint32_t gray) { shimmer_ = gray; }
 
 private:
     // Zeichnet die Unterlage eines Durchgangs, dessen Ecken in verts_ stehen, und lässt darin nur die Vorderseiten.
     void draw_effect_layer(Renderer& r, const TexRef& main);
+    void draw_glow(Renderer& r, const TexRef& main);
     // Texture of a shimmering pass, made once per texture.pak entry; nullptr without its images.
     const TexRef* shimmer_texture(int index, TextureLookup& lookup, TexturePages& pages);
     TexRef shimmer_ref_;

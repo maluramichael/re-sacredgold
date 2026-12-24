@@ -83,6 +83,8 @@ void draw_world_light(Renderer& r, const game::View& v, game::GameSession& s, co
     const double lift = s.game().hero_height() * game::kModelPixels * game::kViewCos;
     lights.push_back({game::units_to_px_x(h.x, h.y), game::units_to_px_y(h.x, h.y) - lift,
                       hero_light_radius(hero_class, torch, night, dungeon)});
+    if (const int glow = s.has_combat() ? s.combat().arts().art_light() : 0)  // art 20
+        lights.push_back({lights.back().x, lights.back().y, glow});
 
     const float step = float((std::max)(12.0, kGridStep * v.zoom));
     const int nx = int(std::ceil(float(v.width) / step)), ny = int(std::ceil(float(v.height) / step));

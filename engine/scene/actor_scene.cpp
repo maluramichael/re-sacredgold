@@ -6,6 +6,7 @@
 #include <set>
 #include <string>
 
+#include "game/arts.h"
 #include "game/coords.h"
 #include "game/horses.h"
 #include "gamedata/gamedata.h"
@@ -80,6 +81,7 @@ struct Placement {
     Shadow shadow = Shadow::None;
     float shadow_size = 50;
     float ambient_share = SceneModel::kShareThing;
+    bool glow = false;   // art 21: glowing crosses over the body
     bool fades = false;  // Bäume davor werden um die Figur durchsichtig
     int cx = 0, cy = 0;
     ActorHit hit;  // Paket interact: Art und Kennung für den Treffertest
@@ -132,6 +134,16 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
         m.texture_fallback = p.texture;
         m.texture_override = p.lying ? p.texture : -1;
         m.ambient_share = p.ambient_share;
+        m.glow_layer = 0;
+        if (p.glow) {
+            constexpr uint32_t kGlowKey = 0x40000015u;  // apart from the keys of the effect layers and the shimmer
+            TextureId cross = pages->animated(kGlowKey);
+            if (!cross)
+                if (const Image* img = lookup->get("FX_CROSS")) cross = pages->animated(kGlowKey, *img);
+            const uint32_t g = uint32_t(50.0 * (1.0 + std::sin(p.seconds * 7.0)));  // 0..100
+            m.glow_layer = cross;
+            m.glow_color = 0xFF000000u | g << 16 | g << 8 | g;
+        }
         if (p.ring.alpha) draw_health_ring(r, {v, p.fx, p.fy, height, p.ring_half}, p.ring, {*lookup, *pages});
         // Der Schatten kommt unmittelbar vor das Modell, im selben Zug der Liste.
         if (p.shadow == Shadow::Shape) m.draw_shadow(r, v, p.fx, p.fy, height, p.a, p.b);
@@ -168,6 +180,7 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
         if (p.pieces)
             draw_pieces(r, m, *p.pieces, v, p.fx, p.fy, p.height, p.a, p.b, *lookup, *pages, p.seconds,
                         p.shadow == Shadow::Shape);
+        m.glow_layer = 0;  // the model is shared
     };
     return o;
 }
@@ -374,6 +387,7 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.shadow = creature_shadow(ht, h.floor);
             p.shadow_size = float(ht.hit_size);
             p.ambient_share = light_share(ht);
+            p.glow = s_.has_combat() && s_.combat().arts().effect_left(21) > 0;
             p.cx = h.cell_x();
             p.cy = h.cell_y();
             p.hit.kind = ActorHit::Hero;

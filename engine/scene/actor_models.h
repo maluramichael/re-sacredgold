@@ -82,6 +82,9 @@ public:
     // Place of a bone, seconds into the motion of a slot (reads skeleton and motion only, once). Empty if one is
     // missing.
     std::optional<Vec3> bone_at(const std::string& model, int slot, const char* bone, double seconds);
+    // The same for a bone of a weapon the body holds in the hand slot (model/outfit.h), e.g. its "weapon_fx01".
+    std::optional<Vec3> held_bone_at(const std::string& model, int slot, const char* bone, double seconds,
+                                     const std::string& item_model, uint32_t item, int hand);
     void set_motion_table(const MotionTable* t) { motion_table_ = t; }
     // Platz, den fight_motion für das Modell wählt (-1 keiner), für Tests und Log.
     int fight_slot(const MdlEntry& e, game::FightMotion kind, int weapon_class, int variant) const;
@@ -107,6 +110,11 @@ private:
     };
     std::unordered_map<std::string, SlotPose> slot_poses_;
     SlotPose load_slot_pose(const std::string& model, int slot);
+    struct Rig {  // skeleton and bind pose of a held item
+        std::vector<GrnBone> skeleton;
+        std::vector<Mat34> bind;
+    };
+    std::unordered_map<std::string, Rig> rigs_;
     ActorModelStats stats_;
 };
 
