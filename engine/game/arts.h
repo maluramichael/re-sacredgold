@@ -188,6 +188,7 @@ public:
     bool holds_hero() const;
     // Sprünge, 1018 und 1019: Schläge gehen am Helden vorbei (0x503AF9, Bit 0x10).
     bool spares_hero() const;
+    bool holds_up() const { return action_.id == 1010 && !action_.acted && action_.aux[0] == 1; }
     FightPose pose() const;
     // Die Kreatur tut nichts (verwirrt, zurückgestoßen).
     bool holds(uint32_t creature_id) const;

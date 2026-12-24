@@ -70,23 +70,33 @@ Namen wie die Bilddateien der Tabellen.
 
 | Kunst | Umgesetzt | Fehlt oder genähert |
 |---|---|---|
-| 1071 ATTACKE | sieben Schläge, nächster Gegner, wenn das Ziel weg ist | Bogenschüsse |
-| 1070 HARDHIT | ein Schlag am Trefferzeitpunkt | Bogenschüsse |
-| 1069 RUNDUM | je Takt die der Klinge nächste, nie zweimal nacheinander (eine einzelne also nur einmal) | Klinge als Kreisbahn statt Waffenknochen; Bogenschüsse |
-| 1072 KICK | Schlag und Rückstoß (400 je Sekunde, 3 s still) | Funken |
-| 1020 WIRBELSCHLAG | Drehung 1.000 Grad je Sekunde, Rundum mit Rückstoß | Klinge genähert, Drehsinn vermutet |
+| 1071 ATTACKE | sieben Schläge, nächster Gegner, wenn das Ziel weg ist; mit Bogen oder Armbrust Pfeile 3079 | |
+| 1070 HARDHIT | ein Schlag am Trefferzeitpunkt; mit Bogen der Strahl 3068 | |
+| 1069 RUNDUM | je Takt die der Klinge nächste, nie zweimal nacheinander; die Klinge folgt dem Waffenknochen; mit Bogen Pfeile 3069 | |
+| 1072 KICK | Schlag und Rückstoß (400 je Sekunde, 3 s still), Funken am linken Fuß | |
+| 1020 WIRBELSCHLAG | Drehung 1.000 Grad je Sekunde im Uhrzeigersinn, Rundum mit Rückstoß, die Klinge folgt dem Waffenknochen | |
 | 1054 SCHLEUDERKLINGEN | the blade follows the weapon bone of the motion and hits what it touches, see "Flying blades (1054)" | of several bodies it touches at once the nearest, the original takes the first of its sector list |
-| 1017 KAMPFSPRUNG | Flug zum Ziel, ein Schlag, unverwundbar | Flughöhe, Abbruch an Hindernissen |
-| 1018 BFG | 29,5 + 0,5 L s, ab 200 Abstand Geschoss (Satz 8), fliegt weiter | der Stab 3809 mit seinen Werten: im Nahkampf bleibt die eigene Waffe |
-| 1019 ENERGIEBLITZE | 29,5 + 0,5 L s, jeder Angriff zwei Geschosse (Satz 51) | die Hände werden nicht leer |
+| 1017 KAMPFSPRUNG | Flug zum Ziel im Bogen, Ende vor Hindernissen, ein Schlag, unverwundbar | |
+| 1018 BFG | 29,5 + 0,5 L s, der Stab 3809 in der rechten Hand, die linke leer, ab 200 Abstand Geschoss (Satz 8), fliegt weiter | |
+| 1019 ENERGIEBLITZE | 29,5 + 0,5 L s, beide Hände leer, jeder Angriff zwei Geschosse (Satz 51) | |
 | 13 BLITZ_SERA | sicherer Treffer auf das Ziel | |
 | 15 HIMMELSLEUCHTEN | Fläche 150 am Punkt, jede Sekunde | |
 | 17 LICHTKLINGEN | Fläche 110 um die Heldin | |
-| 18 IRRITATION | Ziel steht still, Dauer nach Stufe (3 s bei Goblin Stufe 5) | im Original läuft es dabei umher |
-| 19 BEKEHRUNG | Ziel greift andere Gegner an, Stufengrenze, keine großen Typen | Wahl der Gegner vermutet (nächster bis 1.000) |
-| 20 LICHT | Fläche 200 um die Heldin gegen Untote, Dämonen, Geister | Licht bei Nacht |
-| 21 GLAUBENSSTAERKE | nach 1,6 s A plus 75 Prozent des Faktors (28,5 auf 49,9; die Quelle nennt 49, die Rechnung dahinter ist nicht geprüft) | Glühen |
-| 22 LICHTSCHILD | lenkt Treffer von Fernkämpfern mit der Chance des Originals ab | Kreaturen schießen noch keine Pfeile |
+| 18 IRRITATION | Ziel läuft und nimmt Gegner, schlägt aber nicht, Dauer nach Stufe (3 s bei Goblin Stufe 5) | |
+| 19 BEKEHRUNG | Ziel greift den nächsten anderen Gegner bis 1.000 an, bekehrte eingeschlossen, Stufengrenze, keine großen Typen | |
+| 20 LICHT | Fläche 200 um die Heldin gegen Untote, Dämonen, Geister; bei Nacht Licht vom Radius min(700, 400 + 25 L); Kugel aus 21 Leuchtpunkten um den Kopf | |
+| 21 GLAUBENSSTAERKE | nach 1,6 s A plus 75 Prozent des Faktors (28,5 auf 49,9; die Quelle nennt 49, die Rechnung dahinter ist nicht geprüft), pulsierende Kreuze (FX_CROSS) über Körper und Kleidung | |
+| 22 LICHTSCHILD | lenkt Treffer von Fernkämpfern mit der Chance des Originals ab | |
+
+### Seraphim: what the original does (SAC-6044)
+
+Read in the GOG exe 2.28 (addresses) and compared with OpenSacred `arts.md` and `fight.md`; the running original was not started. Tests `combat_arts_seraphim`, `combat_arts_seraphim_bow`, `combat_arts_jump`.
+
+- **Bows** (`0x5038F0`, `0x4DCB80`): with a bow or a crossbow 1069, 1070 and 1071 are shots from where she stands. 1069 shoots `min(L + 1, 5)` arrows of the type 3069, fanned by 0.05 rad, its further arrows at her other foes; 1071 as many of the type 3079, fanned by 0.01 rad; 1070 lays the ray 3068, a point every 40 up to 25 points while the arrows fly over the cell, which ends at its first foe. Their hit has the factor of the Wood Elf's 1061 to 1063 (`0x5BCA5B` to `0x5BCB6F`). 3069 and 3079 pass through a ghost (`Creature.pak` class 11) and strike it again after 0.5 s (`0x5BB010`). Not rebuilt: arrows stick in no model, and the ray starts at her feet, not at her left hand.
+- **1020** turns by `+1.000` degrees a second on the screen's plane (`0x44DDC0` takes degrees through `0x622660`, the inverse of the projection `0x622620`), that is clockwise; ours turns the same way.
+- **1017** (and the Gladiator's 1003): the arc is a twelfth of the distance to the target's place (`0x5005CD`, `0x504624`); an obstacle on the line ends the flight before it (`0x44DFE0`, as `0x636A60` lets arrows pass).
+- **18 IRRITATION**: the confused creature walks and takes its foe, only its strikes are stopped (`0x4E0509` to `0x4E05C5`, ranged `0x4DC293`). The wandering behaviour (`0x4EFD29`: a strike's clip or a walk to a random angle) is reached only by creatures that are not hostile, so a target of single player never takes it.
+- **19** takes the nearest creature of the hero's hostiles within 1.000, turned ones included (`0x4EFE3F`).
 
 ### Flying blades (1054)
 
@@ -119,13 +129,21 @@ Aufbau (#3708): jede Klasse hat ihre Datei `engine/game/arts_<klasse>.cpp` (glad
 
 | Klasse | Belegt umgesetzt | Vermutet umgesetzt | Fehlt |
 |---|---|---|---|
-| Gladiator | 1057, 1058, 1059, 1060, 1003, 1013, 1012 (Ziel und Gegner im Umkreis der Reichweite, 0,65 der Bewegung), 1014 (Rückstoß mit Halten 3 + 0,35 L), 1015 (A und D 0,5 + 0,2 L), 1016 (Wirkung 18, Schlag je Sekunde) | 1010 (genähert: das Ziel steht still statt am Hals zu hängen, der Wurf ist eine Strecke vom Helden weg) | |
+| Gladiator | 1057, 1058, 1059, 1060, 1003, 1013, 1012 (Ziel und Gegner im Umkreis der Reichweite, 0,65 der Bewegung), 1014 (Rückstoß mit Halten 3 + 0,35 L), 1015 (A und D 0,5 + 0,2 L), 1016 (Wirkung 18, Schlag je Sekunde), 1010 (siehe "Back-breaker (1010)") | | |
 | Kampfmagier | 1 (nach 2,8 s am Ziel), 2, 4 (Kreaturen nehmen den Helden nicht zum Ziel), 5, 7, 11, 16 (Zone 5 Zellen, Flucht als Rückstoß 700), 23, 25, 26, 29, 32, 34, 35 | 24, 27, 28, 30, 31 (Wirkungspaare), 33 (ohne Kette) | Verlangsamung im Frostring (Wirkung 15 der Kreaturen), Ketten des Blitzschlags, Entwaffnen der Windböe, Wirkungen 28 (Katarakt) |
 | Dunkelelf | 1042, 1043, 1044 (Seelen heilen 2 s nach dem Tod, das Vergehen der Leichen ist nicht nachgebildet), 1045, 1046 (lenkt Zauber der Kreaturen ab, der geteilte Schaden zählt als Magie, siehe [creature-spells.md](creature-spells.md)), 1047 (A), 1048 (D und Regeneration als Faktor vermutet), 1049 bis 1053, 1065 bis 1068 | Faktor der Fallen ohne Fertigkeit 26 (Annahme), Wurfbahn der Kugel (fliegt nicht, 2/3 s Verzögerung) | Gift der Wirkung 1047 (Wirkung 6), Töne der Wirkungen |
 | Waldelfe | 1061 bis 1064 (im Nahbereich), 1004, 1007, 1008 (der Pfeil fliegt als Geschoss der Kunst, nur mit Bogen oder Armbrust in der Hand), 1005 (nur die Frist, es gibt keine gewöhnlichen Schüsse), 38, 39, 40, 41; 1006 (Pfeil ohne Schlag, am Ziel `⌊(10 + 130 L) / (50 + 20 L)⌋` Spinnen vom Typ 71 der Stufe `min(5 L, M)`, nach 15 s Leben 0) und 3 (nach 1,5 s ein Einhorn vom Typ 72 der Stufe 5 L, höchstens 250, als Gefolge, eines zugleich) | 36 (die Kreaturen stehen still, statt zu Tieren zu werden), 37, 42; was die Gerufenen tun: sie greifen das Ziel des Pfeils, dann den nächsten Feind bei sich an, das Einhorn einen Feind, der den Helden angreift, sonst das Ziel des Helden (Quelle nennt dafür Vermutung, siehe "Gerufene Kreaturen"); Seite 3 und Bit 0 des Flagworts gibt es hier nicht (die Gerufenen sind nicht feindlich und nicht angreifbar) | Pfeile der übrigen Waffenkünste (mit Fernwaffe schießt nur der Harte Schlag 1062, aus dem Stand, der Pfeil schlägt wie die Kunst; der Rundum 1061 fehlt) |
 | Vampirin | 1073 bis 1076, 1022, 1023 (Nachtform als Wirkung 22 oder Klasse 7 am Start: Werte, Sonnenbrand, Blutrausch und Ende in [nachtform.md](nachtform.md); Dauer außerhalb des Tages, also vor 05:20 oder ab 20:20, doppelt, `0x5128C3`), 1024, 1025, 1028, 1029, 1030, 1031, 1032, 1033; Regel von Tag und Nacht: 1022, 1024, 1028 nur in der Tagesform, 1025, 1029, 1030 bis 1033 und 1038 bis 1041 nur in der Nachtform (`0x51D840`, `0x51327F`); 1026 (Tag) und 1027 (Nacht) Wolfsruf: Platz 147, nach 0,4 der Bewegung der erste Punkt 20 bis 200 um den Punkt der Order mit gerader Linie, 1,5 s später ein Wolf (Typ 588) der Stufe `⌊0,4 l + ⌊k L⌋⌋` (k 2,5 Tag, 3,0 Nacht) als Gefolge, eines zugleich, Wartezeit läuft auch ohne Punkt (Tabelle `30 + 18 L` selbst gelesen); 1034 Erweckung (nur Nacht, Leiche bis 400 weit, nicht Klasse 10, Typ 55, Dialog, Gefolge): Leiche steht als Gefolge auf, Stufe `⌊3 L + 0,4 l⌋`, nach `2 (27 + 3 L)` s Leben 0; 1035 bis 1037 Fledermäuse (nur Nacht, Platz 145, Typ 594 bis 596 beim Helden mit Versatz bis 50, Zahl `5 L` bzw. `⌊(34 L + 8) / (7 L + 35)⌋`, die ältesten darüber hinaus sterben, Stufe die größere von Heldenstufe und Mitte der Sektorstufen); die Blutfledermaus gibt ihm die Hälfte ihres Schadens zurück | 1033 als Blutung auf bis zu drei Gegner ohne Schädel und ohne die Wirkungen 1, 2; 1028 und 1029 ohne die Linie bis zur Reichweite jenseits; Wen die Gerufenen angreifen (siehe "Gerufene Kreaturen"); der Platz 199 im Sattel; die Leiche wird mit `rise` aufgestellt, ohne Haut `FX_BLOODLINES`, Kette der Erweckten, Bossregeln; 1034 wählt die nächste Leiche bis 100 um den Punkt der Order (die Oberfläche kennt keine Leichen unter dem Zeiger) | Zerstreuung (595) und Wächter (596: nimmt Schläge auf sich, `0x54E350`), Wolf und Fledermäuse nicht beim Laden |
 | Zwerg | 1078 bis 1080, 1082 (Wutanfall: Schaden mal 1 + p / 100 (1 - H / M), das Angriffstempo fehlt), 1083, 1084 (nur mit Zweihandwaffe), 1085 bis 1087 (nur mit Kanone im Platz 14, -cheat-arts legt eine an), 1089 (ohne Gefolge), 55 (Beute der Kills fehlt), 56, 57 | 58, 59; 1083: Flug als Rückstoß, ohne Umwerfen anderer; 1085: Brenndauer 2 + L vermutet; Mörser, Kanone ohne Flugbahn | Schusswaffen (Pistole, Muskete) bei 1078 bis 1080 |
 | Dämonin | 1092, 1091 (nur in der Gestalt 1094), 1094, 1097 bis 1100 (Widerstände und Wirkungen ohne Umwandlung des Schadens, Wirkung 53), 1101 bis 1103 (nur in der passenden Form), 60, 62, 64, 65, 66, 67 (Höllenfurcht: fünf Stellen 160 um ihn bei `0,733 + k 2π/5`, je 25 s, wer im Umkreis 150 steht und die Wirkung nicht trägt, hat 1 s lang A und D mal `100 / (110 + 10 L)`; Ton 2122) | 63; 1102 ohne Feuerlinien am Ende, 1103 mit n = 1 + L / 5, 1101 und 1102 mit Brenndauer 2 + L, 66 ohne Verlangsamung, 62 mit Wert aus Toden und Zeit; 67: die Stellen stehen fest, wo er beim Wirken stand (die Quelle nennt sie "about him", ob sie folgen, ist nicht gelesen), A und D werden im Kampfblock der Kreatur verändert und danach zurückgesetzt (`HeroArts::weaken`), der Faktor nach der Weise der Wirkungen des Helden (Faktor + Wert) / Faktor | Beute der Tode |
+
+### Back-breaker (1010)
+
+As of SAC-6044. Read in the GOG exe 2.28 and compared with OpenSacred `arts.md` "1010"; code `engine/game/arts_gladiator.cpp`, test `combat_arts_classes`.
+
+- Take-up (`0x502DF5` to `0x50317B`): the target's `Bip01 Neck` is fastened to the Gladiator's `Bip01 R Hand` (`0x44C670`), so it hangs from his fist and turns with it, his weapon out of that hand meanwhile (`0x50308D`); it plays slot 175 once. He is spared meanwhile (`+0x200` bit `0x10`, `0x5030AF`). Held `2 L' + 3 - M` seconds, 5 to 10.
+- Let-go (`0x5013F5`, left below 0.5, with weapons of the classes 2 and 3 below 0.7): thrown from the hand's height, rising at 10 against a fall of 290.81 a second squared (`0x44DED0`), in its dying clip (slot 173) lying until the hold ends; a strike of the factor `1 + 0.1 L`; unless a roll keeps it, the hold ends within 0.5 s.
+- Ours differ: the original throws the target toward the world's corner 0,0 (its position is 0 while it hangs, `0x5014C7`), a bug; ours throws away from the hero. The original's distance falls a tenth of the speed each second; ours slides `0.9 v`.
 
 ### Flight of the Daemon (1094)
 

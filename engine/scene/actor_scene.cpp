@@ -8,6 +8,7 @@
 
 #include "game/arts.h"
 #include "model/equipment.h"
+#include "rules/item_rules.h"
 #include "game/coords.h"
 #include "game/horses.h"
 #include "gamedata/gamedata.h"
@@ -328,12 +329,19 @@ ActorModel* ActorScene::hero_model(double now) {
 
 void ActorScene::update_hero_outfit() {
     if (!s_.has_character()) return;
-    const OutfitSlots slots = worn_slots(s_.character().inventory());
+    OutfitSlots slots = worn_slots(s_.character().inventory());
+    // Art 1010 holds its target in the right hand in place of the weapon (0x50308D).
+    const bool holds = s_.has_combat() && s_.combat().arts().holds_up();
+    if (holds) slots[rules::kRightHand] = 0;
     const int32_t type = hero_type();
     if (hero_dressed_ == type && slots == hero_slots_) return;
     hero_slots_ = slots;
     hero_dressed_ = type;
     hero_pieces_ = hero_outfit(s_.data().items, uint32_t(type), slots);
+    if (holds)  // the default item of the class would fill the empty hand again
+        hero_pieces_.erase(std::remove_if(hero_pieces_.begin(), hero_pieces_.end(),
+                                          [](const OutfitPiece& p) { return p.slot == rules::kRightHand; }),
+                           hero_pieces_.end());
 }
 
 std::vector<OutfitPiece> ActorScene::pieces_of(const game::Creature& c) const {
