@@ -1,8 +1,9 @@
 # Baut sacred.exe, sacred_test.exe, re-sacredgold-setup.exe und re-sacredgold-launcher.exe (Release, Win32, v141_xp) nach .local/bin und lässt den
 # Test laufen. -Version setzt die Versionsnummer im Setup (docs/installer.md), sonst gilt die zuletzt gesetzte.
 #   pwsh -File tools/build.ps1 [-NoTest] [-Game <spielverzeichnis>] [-Version 0.1.0]
+#   -AppOnly: only sacred.exe and no tests (tools/autopilot.ps1 -Build needs nothing else)
 # Braucht Visual Studio 2022 mit "MSVC v141 x86/x64 (14.16)" und "C++ Windows XP Support for VS 2017 (v141)".
-param([switch]$NoTest, [string]$Game = "", [string]$Version = "")
+param([switch]$NoTest, [switch]$AppOnly, [string]$Game = "", [string]$Version = "")
 $ErrorActionPreference = "Stop"
 # Drosselung (der Rechner wird nebenher benutzt, Vorbild re-evermore tools/build.ps1): niedrige Priorität, Kindprozesse erben sie,
 # und höchstens ein Build samt Test zur Zeit, auch über Worktrees und Agents. Verlassene Sperre wird abgefangen.
@@ -32,17 +33,20 @@ if ($Version) {
 	cmake -S $repo -B $build "-DSACRED_VERSION=$Version" | Out-Null
 	if ($LASTEXITCODE -ne 0) { throw "CMake-Konfiguration fehlgeschlagen" }
 }
-cmake --build $build --config Release -- /m:4 /nologo /v:minimal /p:XPDeprecationWarning=false
+$target = if ($AppOnly) { @("--target", "sacred") } else { @() }
+cmake --build $build --config Release @target -- /m:4 /nologo /v:minimal /p:XPDeprecationWarning=false
 if ($LASTEXITCODE -ne 0) { throw "Build fehlgeschlagen" }
 
 New-Item -ItemType Directory -Force $bin | Out-Null
-foreach ($exe in "app/Release/sacred.exe", "tests/Release/sacred_test.exe", "setup/Release/re-sacredgold-setup.exe", "launcher/Release/re-sacredgold-launcher.exe", "master_server/Release/re-sacredgold-master.exe") {
+$exes = "app/Release/sacred.exe", "tests/Release/sacred_test.exe", "setup/Release/re-sacredgold-setup.exe", "launcher/Release/re-sacredgold-launcher.exe", "master_server/Release/re-sacredgold-master.exe"
+if ($AppOnly) { $exes = @($exes[0]); $NoTest = $true }
+foreach ($exe in $exes) {
 	# Läuft die Exe gerade (z. B. über die Desktop-Verknüpfung aus tools/desktop-link.ps1), ist sie gesperrt.
 	try { Copy-Item (Join-Path $build $exe) $bin -Force }
 	catch { throw "$(Split-Path -Leaf $exe) läuft gerade und ist gesperrt: Launcher und Spiel schließen, dann neu bauen" }
 }
 Copy-Item (Join-Path $PSScriptRoot "try.txt") $bin -Force  # Reiter Try des Launchers
-Write-Host "gebaut: $bin/sacred.exe, $bin/sacred_test.exe, $bin/re-sacredgold-setup.exe, $bin/re-sacredgold-launcher.exe"
+Write-Host "gebaut: $(($exes | ForEach-Object { "$bin/$(Split-Path -Leaf $_)" }) -join ', ')"
 
 if (-not $NoTest) {
 	# Testläufe immer im Hintergrundmodus (core/background.h): minimiert, ohne Fokus, ohne Ton.
