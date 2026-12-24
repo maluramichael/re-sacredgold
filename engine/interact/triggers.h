@@ -21,6 +21,7 @@
 // Vermutet: die Ebene einer TriggerPatch-Zelle zählt wie bei den Flächen (0 und 1 gleich), weil die Haustür in
 // 50,40 im Original auf dem Boden und auf Stockwerk 1 als geschlossen gesehen wurde, das Skript aber nur Ebene 0
 // patcht. Ein Auslöser ohne CreateTrigger (eigener Auslöser eines Objekts) beginnt geschlossen.
+#include <bitset>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -102,10 +103,14 @@ private:
     std::unordered_map<std::string, size_t> by_name_;  // kleingeschrieben
     // std::hash of a 64 bit key is byte-wise on 32 bit, and door_state is asked for every step of a path search.
     struct CellHash {
-        size_t operator()(uint64_t k) const { return size_t((k * 0x9E3779B97F4A7C15ull) >> 32); }
+        size_t operator()(uint64_t k) const {
+            const uint32_t h = uint32_t(k) * 2654435761u ^ uint32_t(k >> 32) * 2246822519u;
+            return size_t(h ^ (h >> 16));
+        }
     };
-    std::unordered_map<uint64_t, size_t, CellHash> cells_;     // Zelle -> Auslöser
-    std::map<int, std::vector<TriggerBox>> boxes_;             // Sektor -> Flächen in Reihenfolge
+    std::unordered_map<uint64_t, size_t, CellHash> cells_;  // Zelle -> Auslöser
+    std::bitset<65536> cell_filter_;                        // bit of every cell in cells_: most cells have no trigger
+    std::map<int, std::vector<TriggerBox>> boxes_;          // Sektor -> Flächen in Reihenfolge
     std::unordered_map<std::string, std::vector<int>> bound_;  // kleingeschriebener Name -> Funktionen
     TriggerStats stats_;
 };

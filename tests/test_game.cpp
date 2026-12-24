@@ -418,6 +418,12 @@ SACRED_TEST_DATA(game_streaming) {
             "%.2f s",
             worst_size, static_cast<unsigned long long>(store.evicted()), worst_bytes / 1048576.0, seconds_since(t0)));
     check(worst_bytes < 24u * 2u * 1048576u, "Speicher der Sektoren bleibt unter 48 MB");
+    // get() remembers its last hit: freeing that sector must forget it.
+    game::SectorStore one(vfs, 0);
+    const game::SectorData* first = one.get(50, 39);
+    check(first && one.get(50, 39) == first && one.peek(50, 39) == first, "same sector twice without a second load");
+    one.trim(0, 0, 0, 0);
+    check(!one.peek(50, 39) && one.get(50, 39) && one.sync_loads() == 2, "a freed sector is loaded again");
     // Hintergrundfaden: Sektoren und Texturen kommen an.
     scene::Streamer st(vfs);
     game::SectorStore s2(vfs, 64);

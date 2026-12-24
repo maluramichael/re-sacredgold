@@ -28,6 +28,18 @@ void SceneModel::set_motion(std::shared_ptr<const GrnFile> motion) {
     binding_ = motion_ ? binding_for(motion_) : AnimationBinding{};
 }
 
+const std::vector<uint32_t>& SceneModel::pass_positions(size_t pass) {
+    pass_positions_.resize(model_.passes.size());
+    std::vector<uint32_t>& out = pass_positions_[pass];
+    if (!out.empty()) return out;
+    const GrnPass& p = model_.passes[pass];
+    for (const GrnPassTriangle& pt : p.triangles)
+        for (const auto i : model_.meshes[p.mesh].triangles[pt.triangle].position) out.push_back(uint32_t(i));
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return out;
+}
+
 const AnimationBinding& SceneModel::binding_for(const std::shared_ptr<const GrnFile>& motion) {
     for (const auto& b : bindings_)
         if (b.first == motion) return b.second;
@@ -279,11 +291,24 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
         const std::vector<Vec3>* uvs = nullptr;
         if (!pass.uv.constant && pass.uv.set < mesh.tex_coord_sets.size()) uvs = &mesh.tex_coord_sets[pass.uv.set];
         verts_.clear();
+        if (!pixels) {
+            for (const uint32_t i : pass_positions(pi)) {
+                const Vec3 p = rotate(pos[i]);
+                const float x = ox + s * p.x;
+                const float y = oy - s * (-vs * p.y + vc * (p.z + h));
+                last_x0 = (std::min)(last_x0, x);
+                last_x1 = (std::max)(last_x1, x);
+                last_y0 = (std::min)(last_y0, y);
+                last_y1 = (std::max)(last_y1, y);
+            }
+            last_triangles += uint32_t(pass.triangles.size());
+            continue;
+        }
         for (const GrnPassTriangle& pt : pass.triangles) {
             const GrnTriangle& tri = mesh.triangles[pt.triangle];
             Vec3 wp[3];
             for (int c = 0; c < 3; ++c) wp[c] = rotate(pos[tri.position[c]]);
-            const Vec3 face = pixels ? normalize(cross(wp[1] - wp[0], wp[2] - wp[0])) : Vec3{};
+            const Vec3 face = normalize(cross(wp[1] - wp[0], wp[2] - wp[0]));
             for (int c = 0; c < 3; ++c) {
                 const Vec3 p = wp[c];
                 const float pz = p.z + h;
@@ -295,7 +320,6 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
                 last_x1 = (std::max)(last_x1, vx.x);
                 last_y0 = (std::min)(last_y0, vx.y);
                 last_y1 = (std::max)(last_y1, vx.y);
-                if (!pixels) continue;
                 vx.z = (std::min)(1.0f, (std::max)(0.0f, 0.5f - (toward + foot_toward) / depth_scale));
                 float u = 0, vv = 0;
                 if (uvs && pt.uv_index[c] < uvs->size()) {

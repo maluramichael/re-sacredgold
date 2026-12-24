@@ -2197,10 +2197,10 @@ int GameShell::run() {
             draw_ = rec_due_ || turbo_ <= 1 || st != State::Playing || input || sf_.look || !shots_.empty() ||
                     turbo_frame_++ % uint32_t(turbo_) == 0;
         }
-        // Headless nobody looks at the frames: only saved pictures get pixels. Direct3D 9 also draws every tenth drawn
+        // Headless nobody looks at the frames: only saved pictures get pixels. Direct3D 9 also draws every 100th drawn
         // frame, so the run still goes through the renderer and the taskbar preview moves.
         if (auto_.on && !auto_.showcase && !rec_) {  // the recording needs every video frame
-            const bool sample = draw_ && std::string(r_->name()) == "Direct3D 9" && drawn_frames_++ % 10 == 0;
+            const bool sample = draw_ && std::string(r_->name()) == "Direct3D 9" && drawn_frames_++ % 100 == 0;
             r_->set_raster(sample || !shots_.empty());
         }
         if (st != State::Playing) total_frames_ = 0;                    // Messfenster nur über Spielbilder
