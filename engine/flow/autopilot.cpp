@@ -90,6 +90,13 @@ uint32_t fnv(const std::string& s) {
     return h;
 }
 
+// The hero stands where this "gate <x> <y> <tx> <ty>" leads, and the way there is a teleport, not a step.
+bool beyond_gate(const game::Hero& h, const RouteStep& gate) {
+    if (gate.verb != "gate" || gate.args.size() < 4) return false;
+    const int tx = number(gate, 2), ty = number(gate, 3);
+    return cells(number(gate, 0), number(gate, 1), tx, ty) > 30 && cells(h.cell_x(), h.cell_y(), tx, ty) <= 5;
+}
+
 }  // namespace
 
 std::string RouteStep::text() const {
@@ -1809,7 +1816,11 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
             return emit();
         }
         if (interrupt(v, s)) return emit();
-        const Step r = run_step(v, s);
+        // A march to a teleporter can carry him through it before it counts as arrived: then it is done, and the
+        // gate after it finds him on the other side.
+        const bool through = s.verb == "march" && session && session->has_character() &&
+                             index_ + 1 < sec.steps.size() && beyond_gate(session->game().hero(), sec.steps[index_ + 1]);
+        const Step r = through ? Step::Done : run_step(v, s);
         if (r == Step::Busy) return emit();
         if (r == Step::Done) {
             log_line("Autopilot %s:%d %s", sec.name.c_str(), s.line, s.text().c_str());
