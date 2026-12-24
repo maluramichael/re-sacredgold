@@ -92,6 +92,9 @@ private:
     WorldArchives arch_;
     size_t max_;
     std::map<int, Slot> sectors_;  // y * 100 + x
+    // Last hit of get(): path search and drawing ask cell after cell of the same sector.
+    int last_id_ = -1;
+    Slot* last_ = nullptr;
     mutable uint64_t clock_ = 1;
     uint64_t sync_loads_ = 0, inserted_ = 0, evicted_ = 0;
 };

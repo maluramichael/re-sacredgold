@@ -422,6 +422,7 @@ InternalMenu::InternalMenu()
 }
 
 void InternalMenu::set_developer(bool on) {
+    if (on == developer_) return;  // called every frame
     developer_ = on;
     menu_.set_developer(on);
     if (!on) edit_.clear();

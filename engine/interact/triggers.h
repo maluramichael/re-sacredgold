@@ -99,8 +99,12 @@ private:
     static std::string lower(const std::string& s);
 
     std::vector<ScriptTrigger> triggers_;
-    std::unordered_map<std::string, size_t> by_name_;          // kleingeschrieben
-    std::unordered_map<uint64_t, size_t> cells_;               // Zelle -> Auslöser
+    std::unordered_map<std::string, size_t> by_name_;  // kleingeschrieben
+    // std::hash of a 64 bit key is byte-wise on 32 bit, and door_state is asked for every step of a path search.
+    struct CellHash {
+        size_t operator()(uint64_t k) const { return size_t((k * 0x9E3779B97F4A7C15ull) >> 32); }
+    };
+    std::unordered_map<uint64_t, size_t, CellHash> cells_;     // Zelle -> Auslöser
     std::map<int, std::vector<TriggerBox>> boxes_;             // Sektor -> Flächen in Reihenfolge
     std::unordered_map<std::string, std::vector<int>> bound_;  // kleingeschriebener Name -> Funktionen
     TriggerStats stats_;

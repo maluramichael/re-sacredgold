@@ -141,6 +141,8 @@ public:
     void draw_triangles_masked(TextureId tex, TextureId mask, const Vertex2* v, int count,
                                BlendMode blend = BlendMode::Alpha, DepthMode depth = DepthMode::Off) override;
     int max_texture_size() const override { return max_tex_; }
+    void set_raster(bool on) override { raster_ = on; }
+    bool rasterizes() const override { return raster_; }
 
 private:
     struct Tex {
@@ -176,6 +178,7 @@ private:
     IDirect3DSurface9* readback_ = nullptr;
     bool lost_ = false;
     bool in_frame_ = false;
+    bool raster_ = true;
     bool pow2_only_ = false;
     bool square_only_ = false;
     bool has_4444_ = false;
@@ -616,7 +619,7 @@ bool D3D9Renderer::begin_frame(uint32_t clear_color) {
     batch2_.clear();
     batch_masked_ = false;
     apply_states();
-    dev_->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, clear_color | 0xff000000u, 1.0f, 0);
+    if (raster_) dev_->Clear(0, nullptr, D3DCLEAR_TARGET | D3DCLEAR_ZBUFFER, clear_color | 0xff000000u, 1.0f, 0);
     return true;
 }
 
@@ -659,6 +662,7 @@ void D3D9Renderer::end_frame(Image* capture) {
     dev_->EndScene();
     in_frame_ = false;
     if (capture && !read_back(*capture)) *capture = Image();
+    if (!raster_ && !capture) return;
     const HRESULT hr = dev_->Present(nullptr, nullptr, nullptr, nullptr);
     if (hr == D3DERR_DEVICELOST) {
         lost_ = true;
@@ -794,7 +798,7 @@ void D3D9Renderer::flush() {
 }
 
 void D3D9Renderer::draw_sprite(TextureId id, const RectI& src, const RectF& dst, uint32_t color, BlendMode blend) {
-    if (!in_frame_) return;
+    if (!in_frame_ || !raster_) return;
     const Tex* t = tex(id);
     if (id && !t) return;
     float u0 = 0, v0 = 0, u1 = 0, v1 = 0;
@@ -814,7 +818,7 @@ void D3D9Renderer::draw_sprite(TextureId id, const RectI& src, const RectF& dst,
 }
 
 void D3D9Renderer::draw_triangles(TextureId id, const Vertex* v, int count, BlendMode blend, DepthMode depth) {
-    if (!in_frame_ || count < 3) return;
+    if (!in_frame_ || !raster_ || count < 3) return;
     const Tex* t = tex(id);
     if (id && !t) return;
     const float su = t ? float(t->w) / float(t->aw) : 1.0f, sv = t ? float(t->h) / float(t->ah) : 1.0f;
@@ -833,7 +837,7 @@ void D3D9Renderer::draw_triangles(TextureId id, const Vertex* v, int count, Blen
 
 void D3D9Renderer::draw_triangles_masked(TextureId id, TextureId mask_id, const Vertex2* v, int count, BlendMode blend,
                                          DepthMode depth) {
-    if (!in_frame_ || count < 3) return;
+    if (!in_frame_ || !raster_ || count < 3) return;
     if (!has_two_stages_) {
         Renderer::draw_triangles_masked(id, mask_id, v, count, blend, depth);
         return;

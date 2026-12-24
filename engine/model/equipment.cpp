@@ -1,6 +1,5 @@
 #include "model/equipment.h"
 
-#include <cctype>
 #include <cmath>
 
 namespace sacred {
@@ -8,9 +7,10 @@ namespace {
 
 bool same_name(const std::string& a, const std::string& b) {
     if (a.size() != b.size()) return false;
+    // ASCII only, as tolower of the C locale: bone names are looked up for every worn part of every frame.
+    const auto low = [](char ch) { return ch >= 'A' && ch <= 'Z' ? char(ch + ('a' - 'A')) : ch; };
     for (size_t i = 0; i < a.size(); ++i)
-        if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i])))
-            return false;
+        if (low(a[i]) != low(b[i])) return false;
     return true;
 }
 

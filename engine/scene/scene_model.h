@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "game/game.h"
@@ -115,6 +116,9 @@ private:
     int head_bone_ = -1;
     std::shared_ptr<const GrnFile> motion_;
     AnimationBinding binding_;
+    // One model serves many creatures, each with its own motion: every binding is built once.
+    const AnimationBinding& binding_for(const std::shared_ptr<const GrnFile>& motion);
+    std::vector<std::pair<std::shared_ptr<const GrnFile>, AnimationBinding>> bindings_;
     std::shared_ptr<const GrnFile> from_motion_;
     AnimationBinding from_binding_;
     std::vector<Mat34> inverse_bind_, bind_world_, world_;
