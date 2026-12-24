@@ -345,6 +345,12 @@ ActorModels::SlotPose ActorModels::load_slot_pose(const std::string& model, int 
 }
 
 std::optional<Vec3> ActorModels::bone_at(const std::string& model, int slot, const char* bone, double seconds) {
+    const std::optional<Mat34> m = bone_matrix(model, slot, bone, seconds);
+    if (!m) return std::nullopt;
+    return Vec3{m->m[3], m->m[7], m->m[11]};
+}
+
+std::optional<Mat34> ActorModels::bone_matrix(const std::string& model, int slot, const char* bone, double seconds) {
     const std::string key = key_of(model) + "/" + std::to_string(slot);
     auto it = slot_poses_.find(key);
     if (it == slot_poses_.end()) it = slot_poses_.emplace(key, load_slot_pose(model, slot)).first;
@@ -353,8 +359,7 @@ std::optional<Vec3> ActorModels::bone_at(const std::string& model, int slot, con
     if (b < 0) return std::nullopt;
     std::vector<Mat34> world;
     pose_world(p.skeleton, &p.motion->animation, &p.binding, float(seconds), p.scale, world);
-    const Mat34& m = world[size_t(b)];
-    return Vec3{m.m[3], m.m[7], m.m[11]};
+    return world[size_t(b)];
 }
 
 std::optional<Vec3> ActorModels::held_bone_at(const std::string& model, int slot, const char* bone, double seconds,

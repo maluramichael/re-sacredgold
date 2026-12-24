@@ -7,6 +7,7 @@
 #include <string>
 
 #include "game/arts.h"
+#include "model/equipment.h"
 #include "game/coords.h"
 #include "game/horses.h"
 #include "gamedata/gamedata.h"
@@ -82,6 +83,7 @@ struct Placement {
     float shadow_size = 50;
     float ambient_share = SceneModel::kShareThing;
     bool glow = false;   // art 21: glowing crosses over the body
+    std::optional<Mat34> hang;  // art 1010: the neck is fixed here, in the model space of the placement
     bool fades = false;  // Bäume davor werden um die Figur durchsichtig
     int cx = 0, cy = 0;
     ActorHit hit;  // Paket interact: Art und Kennung für den Treffertest
@@ -127,6 +129,13 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
         } else {
             m.set_motion(p.motion);
             m.pose_blend(p.from, p.from_t, p.t, p.weight);
+            const int neck = p.hang ? find_bone(m.model().skeleton, "Bip01 Neck") : -1;
+            if (neck >= 0) {
+                const Mat34 move = *p.hang * inverse(m.world()[size_t(neck)]);
+                std::vector<Mat34> world = m.world();
+                for (Mat34& w : world) w = move * w;
+                m.pose_from_world(world);
+            }
             p.am->static_posed = false;
         }
         // Ein liegender Gegenstand zeigt die Textur seines Typs, auch wenn das Modell eine eigene nennt (Tränke
@@ -449,6 +458,18 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
                     p.from.reset();
                 }
             p.height += c.lift;
+            // Art 1010 (0x44C670): the target's neck hangs at the Gladiator's right hand and turns with it, so it is
+            // placed where he is.
+            const game::FightPose his = s_.has_combat() ? s_.combat().hero_pose() : game::FightPose();
+            if (c.pose_slot == 175 && his.action == game::FightPose::Action::Art && his.variant == 202)
+                if (const std::optional<Mat34> hand = models_.bone_matrix(
+                        s_.types().get(hero_type()).model, his.variant, "Bip01 R Hand", his.time)) {
+                    const game::Hero& h = s_.game().hero();
+                    p.hang = hand;
+                    foot_point(h.x, h.y, p.fx, p.fy);
+                    p.height = s_.game().hero_height();
+                    game::grid_dir_to_model(h.dir_x, h.dir_y, p.a, p.b);
+                }
             // Außer dem Helden: seine Begleiter und wer kämpft (0x631485 bis 0x6315EA). Der Fall "feindlich mit
             // Fernwaffe, ohne schon zu kämpfen" fehlt.
             using A = game::FightPose::Action;
@@ -463,11 +484,11 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             p.shadow = creature_shadow(t, c.floor);
             p.shadow_size = float(t.hit_size);
             p.ambient_share = light_share(t);
-            p.cx = c.cell_x();
-            p.cy = c.cell_y();
+            p.cx = p.hang ? s_.game().hero().cell_x() : c.cell_x();
+            p.cy = p.hang ? s_.game().hero().cell_y() : c.cell_y();
             p.hit.kind = ActorHit::Creature;
             p.hit.id = c.id;
-            if (s_.has_combat()) p.ring = s_.combat().health_ring(c.id);
+            if (s_.has_combat() && !p.hang) p.ring = s_.combat().health_ring(c.id);
             p.ring_half = ring_half_side(t.hit_size, p.ring.reach);
             out.push_back(make_object(p, v, lookup, pages, hits_));
             ++stats_.creatures;
