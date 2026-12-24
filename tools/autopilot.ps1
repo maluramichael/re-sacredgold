@@ -10,7 +10,7 @@
 #   pwsh -File tools/autopilot.ps1 -Explore              Erkundungslauf mit Cheats (töten, Tempo 3x), kein Beweis;
 #                                                        fährt auch tests/playthrough/erkundung (mit -Class n: erkundung/klasse<n>)
 #   -IfData: ohne Spieldaten still überspringen (Exitcode 0). This is the pre-push gate: it stops after 28_luft
-#   (about 40 min). The whole way takes over an hour and is opt-in: run without -IfData, or set SACRED_PLAY_ALL=1.
+#   (about 10 min, 15 on a busy machine). The whole way takes longer and is opt-in: run without -IfData, or set SACRED_PLAY_ALL=1.
 # Exitcode 0: der Lauf kommt so weit wie vermerkt (durch, oder bis zur Zeile "gap" der Routen); sonst der des Spiels.
 param([switch]$Build, [switch]$IfData, [string]$To = "", [string]$Out = "", [string]$Png = "", [int]$TimeoutSec = 10800, [int]$Seed = 1, [switch]$Explore, [int]$Class = 1, [string]$Record = "", [double]$Tempo = 0, [string]$From = "")
 $ErrorActionPreference = "Stop"
