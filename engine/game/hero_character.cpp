@@ -118,6 +118,16 @@ rules::HeroInput hero_input_with_hands(const rules::CharacterSheet& sheet, const
     return in;
 }
 
+// The speed boost scales attack speed and pace; the frenzy is added to the attack speed after the rest, the sum held
+// at 220 (0x584FFC).
+static void apply_speed_boost(rules::CombatBlock& block, const HeroBoost& boost) {
+    if (boost.speed != 0) {
+        block.attack_speed = std::clamp(int(float(block.attack_speed) * (1.0f + boost.speed)), 100, 220);
+        block.pace = int(float(block.pace) * (1.0f + boost.speed));
+    }
+    if (boost.attack_speed_add != 0) block.attack_speed = (std::min)(220, block.attack_speed + boost.attack_speed_add);
+}
+
 void HeroCharacter::recompute() {
     sheet_.equipped = inv_.worn_values();
     // Die Teile in den Sockeln zählen nur mit ihren Bonusplätzen: Schaden, Widerstände, A und D stecken schon im Wert
@@ -173,13 +183,7 @@ void HeroCharacter::recompute() {
         block_.damage_min[to] += least;
         block_.damage_max[to] += most;
     }
-    if (boost_.speed != 0) {
-        block_.attack_speed = std::clamp(int(float(block_.attack_speed) * (1.0f + boost_.speed)), 100, 220);
-        block_.pace = int(float(block_.pace) * (1.0f + boost_.speed));
-    }
-    // The frenzy is added to the attack speed after the rest, the sum held at 220 (0x584FFC).
-    if (boost_.attack_speed_add != 0)
-        block_.attack_speed = (std::min)(220, block_.attack_speed + boost_.attack_speed_add);
+    apply_speed_boost(block_, boost_);
     seen_revision_ = inv_.revision();
 }
 
