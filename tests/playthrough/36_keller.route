@@ -1,0 +1,20 @@
+# Quest 67, the cellar: group 67 (KellerGegnerTot67). Its leader res:17558 drops the portal rune res:17553 (GetRune67),
+# a shortcut only: the backpack is full of loot by now and the route walks back without it.
+# Then Shaddar's diary (TagebuchShaddar67) and the fifth element (NimmtElementLeere), which sends Shareefa and Prince
+# Valor to the rebel camp (TeleportShareef67). Glubba, who waits at the entrance, is optional and left out.
+step S14
+limit 20000
+protect on
+march 4945 1752 4
+hunt 4943 1750 12
+march 4954 1768 4
+hunt 4954 1768 25
+march 4962 1755 2
+area 4962 1754
+wait 3
+march 4966 1773 2
+area 4966 1773
+wait 10
+shot 71-fuenftes-element
+expect area 4966 1773 gone
+expect quest 67 open

@@ -11,6 +11,10 @@ loot 8
 shot 62-eisdrache
 march 820 1775 1
 gate 812 1770 2331 3552
+# The backpack is full of loot by now: sell it to the merchant, else the fire dragon's rune res:17566 finds no room and
+# the door of cave 6.4d stays locked (picking it up runs feuerrune61 a second time, which unlocks it).
+march 2084 3506 5
+buy 40 2084 3506
 march 2065 4079 3
 gate 2065 4079 1454 4978
 march 1353 5127 3

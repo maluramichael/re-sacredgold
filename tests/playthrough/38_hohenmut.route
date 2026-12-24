@@ -1,0 +1,15 @@
+# Quest 71: the camp teleporter (TeleportTriggerRebellenlager_2) leads to the battle at Hohenmut. DeMordrey
+# (res:18106) and his five guards (group 95) both have to fall (TotDeMordrey, Demordreyswachentot71). Prince Valor
+# then offers DlgPrinzValor72.
+step S14
+limit 20000
+protect on
+gate 152 4298 2507 2200
+march 2350 2044 2            # the palace gate: from further east the way north ends at the palace wall
+march 2350 1945 3            # the court before the throne room
+hunt 2322 1942 20
+shot 73-demordrey
+march res:18104 4
+expect dialog res:18104 DlgPrinzValor72
+talk res:18104
+shot 74-valor72

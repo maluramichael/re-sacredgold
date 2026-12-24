@@ -1,0 +1,9 @@
+# Quest 67: Shareefa's window (DlgShareef67) is opened again, its button (Init67) starts the quest.
+step S14
+limit 600
+protect on
+talk res:18237
+close
+expect quest 61 done
+expect quest 67 open
+shot 69-quest67
