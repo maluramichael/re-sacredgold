@@ -1223,7 +1223,7 @@ void HeroArts::shoot_bow_art(const Action& a) {
     const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;
     if (kind == 1) {  // the ray 3068, n of them fanned by 0.05 rad
         for (int i = 0; i < n; ++i) {
-            const auto [x, y] = turned_about(h, tx, ty, ((i % 2 ? 0.05 : -0.05) * ((i + 1) / 2)));
+            const auto [x, y] = turned_about(h, tx, ty, ((i % 2 ? 0.05 : -0.05) * double((i + 1) / 2)));
             shoot_bow_ray(x, y, i == 0 ? a.target : 0, factor);
         }
         return;
@@ -1246,14 +1246,14 @@ void HeroArts::shoot_bow_arrows(const Action& a, int kind, int n, float factor) 
     constexpr bool kPierces = false;
     for (int i = 0; i < (std::min)(a.level + 1, 5); ++i) {
         // The i-th arrow's aim (its own fan, or one of the other foes), then n of them fanned about it.
-        double ax = tx, ay = ty, lean = (i % 2 ? fan : -fan) * ((i + 1) / 2);
+        double ax = tx, ay = ty, lean = (i % 2 ? fan : -fan) * double((i + 1) / 2);
         if (i > 0 && size_t(i) <= others.size()) {
             ax = c_.creature(others[i - 1])->x;
             ay = c_.creature(others[i - 1])->y;
             lean = 0;
         }
         for (int j = 0; j < n; ++j) {
-            const auto [x, y] = turned_about(h, ax, ay, lean + (j % 2 ? 0.05 : -0.05) * ((j + 1) / 2));
+            const auto [x, y] = turned_about(h, ax, ay, lean + (j % 2 ? 0.05 : -0.05) * double((j + 1) / 2));
             shoot_bolt(x, y, kArtArrowSpeed, kArtArrowLife, none, kPierces, 0xffd0c090u, 0);
             bolts_.back().strike_factor = factor;
             bolts_.back().through_ghosts = true;
