@@ -22,6 +22,7 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <vector>
 
 #include "gamedata/weapons.h"
@@ -121,6 +122,14 @@ public:
     // Gegenstand von außen an den Zeiger (aus dem Raster oder einem Sockel des Schmieds); 0, wenn er schon voll ist.
     uint32_t hold_item(InventoryItem it);
 
+    // ---- Hands taken by a combat art (1018, 1019) ----
+    // Puts what the hands hold aside and `instead` (the staff of 1018) into the right one, nothing without it. While
+    // aside, the hand slots take and give nothing, and a saved game keeps the items as worn (the art's effect puts
+    // them aside again after loading). hands_back() removes `instead` and returns them.
+    void set_hands_aside(std::optional<InventoryItem> instead);
+    void hands_back();
+    bool hands_aside() const { return aside_.has_value(); }
+
     // ---- Spielstand ----
     InventorySnapshot snapshot() const;
     // Leert das Inventar und baut es aus dem Abzug auf; false (Inventar dann leer), wenn ein Gegenstand nicht
@@ -164,6 +173,7 @@ private:
     // Kennungen, die das Rechteck (x, y, s) deckt (ohne ignore), oder {0xFFFFFFFF} wenn es hinausragt.
     std::vector<uint32_t> covered(int x, int y, rules::ItemFootprint s, uint32_t ignore) const;
     int slot_of(uint32_t id) const;
+    bool hand_taken(int slot) const { return aside_ && (slot == rules::kLeftHand || slot == rules::kRightHand); }
     // Macht die linke Hand frei, wenn rechts zweihändig getragen wird (und umgekehrt); false ohne Platz.
     bool clear_other_hand(int slot, const InventoryItem& it);
 
@@ -174,6 +184,7 @@ private:
     rules::InventoryGrid grid_{rules::InventoryGrid::kBackpackWidth, rules::InventoryGrid::kBackpackHeight};
     std::array<uint32_t, rules::kEquipSlots> worn_{};
     uint32_t held_ = 0;
+    std::optional<std::array<uint32_t, 2>> aside_;  // ids of the left and right hand, in neither grid nor slot
     std::map<uint32_t, InventoryItem> items_;
 };
 

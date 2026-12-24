@@ -29,6 +29,7 @@ constexpr double kSlideSpeed = 400.0, kKnockHold = 3.0;
 constexpr double kLateBoon = 1.6;
 // Geschosse unter 1018 und 1019 (0x5A6680): Abstand, ab dem 1018 schießt, und wie weit der Held zum Schuss geht.
 constexpr double kStaffShot = 200.0;
+constexpr uint32_t kBfgStaff = 3809;  // SeraBFG, the weapon of 1018
 // Harter Schlag mit Fernwaffe (aus 1066 wird 1062, OpenSacred arts.md "The bow's arts"): die Kunst schießt, der Pfeil
 // fliegt wie der des Spinnenpfeils bis 900, der Held geht nicht heran.
 constexpr double kArtArrowSpeed = 600.0, kArtArrowLife = 1.5, kArtArrowRange = kArtArrowSpeed * kArtArrowLife;
@@ -591,10 +592,16 @@ bool HeroArts::holds(uint32_t id) const {
     return it != held_.end() && (now_ < it->second.calm_until || now_ < it->second.hold_until || it->second.slide > 0);
 }
 
+bool HeroArts::confused(uint32_t id) const {
+    const auto it = held_.find(id);
+    return it != held_.end() && now_ < it->second.confused_until;
+}
+
 double HeroArts::held_left(uint32_t id) const {
     const auto it = held_.find(id);
     if (it == held_.end()) return 0;
-    return (std::max)(0.0, (std::max)(it->second.calm_until, it->second.hold_until) - now_);
+    const Held& h = it->second;
+    return (std::max)(0.0, (std::max)({h.calm_until, h.hold_until, h.confused_until}) - now_);
 }
 
 bool HeroArts::converted(uint32_t id) const {
@@ -1055,7 +1062,7 @@ void HeroArts::apply_remote_effect(uint32_t id, int kind, double amount, double 
         held.hold_until = now_ + kKnockHold;
         f->hit_clip = 0;
     } else if (kind == int(Combat::ArtEffect::Kind::Calm)) {
-        held.calm_until = now_ + amount;
+        held.confused_until = now_ + amount;
     } else if (kind == int(Combat::ArtEffect::Kind::Convert)) {
         held.convert_until = now_ + amount;
         if (f->phase == CreatureFight::Phase::Engaged || f->phase == CreatureFight::Phase::Strike)
@@ -1157,6 +1164,21 @@ void HeroArts::apply_boost() {
         b.night = b.night || e.key == kNightForm;
     }
     s_.game().set_flying(effect_of_flight() != nullptr);  // also while an overdue flight looks for land
+    // 1018 puts the staff 3809 into the right hand, 1019 empties both (0x506017); the later cast wins.
+    int bolts = 0;
+    for (const Effect& e : effects_)
+        if (now_ >= e.from && now_ < e.until && e.bolts) bolts = e.bolts;
+    HeroInventory& inv = hero().inventory();
+    if (!bolts) {
+        inv.hands_back();
+    } else {
+        const InventoryItem* right = inv.item(inv.equipped(rules::kRightHand));
+        const bool staff = right && right->type == kBfgStaff;
+        if (!inv.hands_aside() || staff != (bolts == 16))
+            inv.set_hands_aside(bolts == 16 ? std::optional<InventoryItem>(make_inventory_item(s_.data(), kBfgStaff))
+                                            : std::nullopt);
+    }
+    hero().refresh();
     hero().set_boost(b);
 }
 
@@ -1264,7 +1286,7 @@ void HeroArts::cast() {
             }
             Held& held = held_[t->id];
             if (id == 18) {
-                held.calm_until = now_ + t_effect;
+                held.confused_until = now_ + t_effect;
             } else {
                 held.convert_until = now_ + t_effect;
                 if (f->phase == CreatureFight::Phase::Engaged || f->phase == CreatureFight::Phase::Strike)
@@ -1550,7 +1572,8 @@ void HeroArts::tick(double dt, bool world_tick) {
             held.convert_until = 0;
             if (f) f->target = 0;
         }
-        if (now_ >= held.calm_until && now_ >= held.hold_until && held.slide <= 0 && held.convert_until == 0)
+        if (now_ >= (std::max)({held.calm_until, held.hold_until, held.confused_until}) && held.slide <= 0 &&
+            held.convert_until == 0)
             it = held_.erase(it);
         else
             ++it;

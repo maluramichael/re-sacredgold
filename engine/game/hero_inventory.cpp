@@ -165,7 +165,7 @@ uint32_t HeroInventory::add_item_at(InventoryItem it, int x, int y) {
 }
 
 uint32_t HeroInventory::add_equipped(InventoryItem it, int slot) {
-    if (slot < 0 || slot >= rules::kEquipSlots || worn_[size_t(slot)] != 0) return 0;
+    if (slot < 0 || slot >= rules::kEquipSlots || worn_[size_t(slot)] != 0 || hand_taken(slot)) return 0;
     if (it.id == 0 || items_.count(it.id)) it.id = new_id();
     const uint32_t id = it.id;
     worn_[size_t(slot)] = id;
@@ -196,6 +196,25 @@ uint32_t HeroInventory::hold_item(InventoryItem it) {
     return held_;
 }
 
+void HeroInventory::set_hands_aside(std::optional<InventoryItem> instead) {
+    hands_back();
+    std::array<uint32_t, 2> taken{worn_[rules::kLeftHand], worn_[rules::kRightHand]};
+    worn_[rules::kLeftHand] = worn_[rules::kRightHand] = 0;
+    if (instead) add_equipped(std::move(*instead), rules::kRightHand);
+    aside_ = taken;
+    touch();
+}
+
+void HeroInventory::hands_back() {
+    if (!aside_) return;
+    for (const int slot : {int(rules::kLeftHand), int(rules::kRightHand)})
+        if (worn_[size_t(slot)]) remove(worn_[size_t(slot)]);
+    worn_[rules::kLeftHand] = (*aside_)[0];
+    worn_[rules::kRightHand] = (*aside_)[1];
+    aside_.reset();
+    touch();
+}
+
 InventorySnapshot HeroInventory::snapshot() const {
     InventorySnapshot s;
     s.gold = gold_;
@@ -203,7 +222,8 @@ InventorySnapshot HeroInventory::snapshot() const {
     for (const rules::GridItem& g : grid_.items())
         if (const InventoryItem* it = item(g.object_id)) s.backpack.push_back({*it, g.x, g.y});
     for (int slot = 0; slot < rules::kEquipSlots; ++slot)
-        if (const InventoryItem* it = item(worn_[size_t(slot)])) s.worn.push_back({slot, *it});
+        if (const InventoryItem* it = item(hand_taken(slot) ? (*aside_)[slot == rules::kRightHand] : worn_[size_t(slot)]))
+            s.worn.push_back({slot, *it});
     if (const InventoryItem* it = item(held_)) {
         s.has_held = true;
         s.held = *it;
@@ -214,6 +234,7 @@ InventorySnapshot HeroInventory::snapshot() const {
 bool HeroInventory::restore(const InventorySnapshot& s) {
     grid_ = rules::InventoryGrid(rules::InventoryGrid::kBackpackWidth, rules::InventoryGrid::kBackpackHeight);
     worn_ = {};
+    aside_.reset();
     held_ = 0;
     items_.clear();
     gold_ = s.gold;
@@ -251,7 +272,7 @@ InventoryResult HeroInventory::pick_up(uint32_t id) {
         return InventoryResult::Ok;
     }
     const int s = slot_of(id);
-    if (s < 0) return InventoryResult::NotFound;
+    if (s < 0 || hand_taken(s)) return InventoryResult::NotFound;
     worn_[size_t(s)] = 0;
     held_ = id;
     touch();
@@ -313,7 +334,7 @@ InventoryResult HeroInventory::may_use(const InventoryItem& it, const rules::Req
 }
 
 bool HeroInventory::slot_takes(int slot, const InventoryItem& it) const {
-    if (slot < 0 || slot >= rules::kEquipSlots || slot == rules::kHorse) return false;
+    if (slot < 0 || slot >= rules::kEquipSlots || slot == rules::kHorse || hand_taken(slot)) return false;
     return rules::class_has_slot(hero_class_, slot) && rules::slot_accepts(slot, it.category, it.type, it.weapon_kind);
 }
 
@@ -396,7 +417,7 @@ InventoryResult HeroInventory::equip_from_backpack(uint32_t id, const rules::Req
 
 InventoryResult HeroInventory::unequip_to_backpack(int slot) {
     const uint32_t id = equipped(slot);
-    if (!id) return InventoryResult::NotFound;
+    if (!id || hand_taken(slot)) return InventoryResult::NotFound;
     const InventoryItem& it = items_[id];
     int x = 0, y = 0;
     if (!grid_.find_free(it.size, x, y)) return InventoryResult::NoRoom;

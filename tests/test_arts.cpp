@@ -256,15 +256,21 @@ SACRED_TEST_DATA(combat_arts_seraphim) {
     f.arts().reset();
     f.home();
     f.clear();
-    const uint32_t g18 = f.goblin(3);
+    const uint32_t g18 = f.goblin(6);
+    const double gx = f.creature(g18)->x, gy = f.creature(g18)->y;
     check(started(f.make(18, g18, 6)), "18: Verwirrung");
-    check(f.arts().holds(g18) && f.arts().held_left(g18) <= 3.0 && f.arts().held_left(g18) > 1.0,
+    const auto apart = [&] { return std::hypot(f.creature(g18)->x - f.hero().x, f.creature(g18)->y - f.hero().y); };
+    check(f.arts().confused(g18) && f.arts().held_left(g18) <= 3.0 && f.arts().held_left(g18) > 1.0,
           "18: 3 s auf einen Goblin der Stufe 5 (im Original gesehen), noch " + num(f.arts().held_left(g18)));
     const uint64_t strikes = f.combat().stats().creature_strikes;
+    f.creature(g18)->x = gx;  // back where it stood, out of reach
+    f.creature(g18)->y = gy;
+    const double far18 = apart();
     f.run(1.0);
     check(f.combat().stats().creature_strikes == strikes, "18: der Verwirrte schlägt nicht");
+    check(apart() < far18, "18: er kommt aber heran (0x4E0509), " + num(far18) + " -> " + num(apart()));
     f.run(3);
-    check(!f.arts().holds(g18), "18: danach vorbei");
+    check(!f.arts().confused(g18), "18: danach vorbei");
 
     f.home();
     f.clear();
@@ -286,8 +292,15 @@ SACRED_TEST_DATA(combat_arts_seraphim) {
     for (int i = 0; i < 200; ++i) turned += f.arts().turns_arrow(5) ? 1 : 0;
     check(turned > 100 && turned < 160, "22: lenkt etwa 2(5L+9)/(L'+9+c) ab, " + std::to_string(turned) + " von 200");
 
+    game::HeroInventory& inv = f.ch().inventory();
+    const uint32_t weapon = inv.equipped(rules::kRightHand);
+    check(weapon != 0, "die Vorlage hat eine Waffe in der Hand");
     o = f.make(1019, 0);
     check(started(o) && f.arts().effect_left(1019) > 28, "1019: 29,5 + 0,5 L Sekunden");
+    check(!inv.equipped(rules::kRightHand) && !inv.equipped(rules::kLeftHand), "1019: beide Hände sind leer");
+    bool saved = false;
+    for (const game::InventorySnapshot::Worn& w : inv.snapshot().worn) saved = saved || w.item.id == weapon;
+    check(saved, "1019: der Spielstand behält die Waffe in der Hand");
     const uint32_t shot = f.goblin(5);
     check(f.arts().shoots(260), "1019: jeder Angriff ist ein Schuss");
     f.combat().attack(shot);
@@ -296,16 +309,22 @@ SACRED_TEST_DATA(combat_arts_seraphim) {
           "1019: Geschosse treffen, Schaden " + std::to_string(f.lost(shot)));
     f.run(31);
     check(f.arts().effect_left(1019) == 0 && !f.arts().shoots(260), "1019: endet");
+    check(inv.equipped(rules::kRightHand) == weapon, "1019: die Waffe ist danach wieder da");
 
     f.home();
     f.clear();
     check(started(f.make(1018, 0)) && f.arts().effect_left(1018) > 24,
           "1018: BFG, 30 s ab der Tat in der Mitte der Bewegung");
     check(f.arts().shoots(260) && !f.arts().shoots(150), "1018: schießt ab 200");
+    const game::InventoryItem* staff = inv.item(inv.equipped(rules::kRightHand));
+    check(staff && staff->type == 3809 && !inv.equipped(rules::kLeftHand), "1018: der Stab 3809 in der Hand");
+    check(inv.unequip_to_backpack(rules::kRightHand) != game::InventoryResult::Ok, "1018: der Stab bleibt dort");
     const uint32_t bfg = f.goblin(5);
     f.combat().attack(bfg);
     f.run(4);
     check(f.lost(bfg) > 0, "1018: Geschoss trifft, Schaden " + std::to_string(f.lost(bfg)));
+    f.arts().reset();
+    check(inv.equipped(rules::kRightHand) == weapon && !inv.hands_aside(), "1018: die Waffe ist zurück");
 }
 
 // Die Künste der anderen Klassen laufen an, enden und wirken.

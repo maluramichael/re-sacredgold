@@ -193,6 +193,7 @@ public:
     bool holds(uint32_t creature_id) const;
     // Bekehrt (Wirkung 14): sie ist dem Helden nicht feind.
     bool converted(uint32_t creature_id) const;
+    bool confused(uint32_t creature_id) const;
     // Lichtschild (Wirkung 0x19): lenkt er den Pfeil eines Schützen dieser Stufe ab? Würfelt nur, wenn er hält.
     bool turns_arrow(int shooter_level);
     // Zauberschutz (1046, effect 0x1A): does he turn aside a creature's spell of this caster level? Rolls only while
@@ -286,6 +287,7 @@ private:
     };
     struct Held {
         double calm_until = 0, convert_until = 0, hold_until = 0;
+        double confused_until = 0;  // art 18: walks and takes its foe, strikes nothing (0x4E0509)
         double slide = 0, dx = 0, dy = 0;  // Rückstoß: Restweg und Richtung
     };
     struct Area {

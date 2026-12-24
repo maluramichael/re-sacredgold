@@ -1495,7 +1495,9 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
         if (!tick) return;  // Treffer, Ende und Kette auf dem Takt der Welt, wie beim Helden
         if (!f.hit_done && f.phase_time >= f.hit_at) {
             f.hit_done = true;
-            if (f.cast.spell) {
+            if (arts_->confused(c.id)) {
+                // confused mid-strike: nothing lands
+            } else if (f.cast.spell) {
                 spells_->act(c, f);
             } else if (f.target) {
                 strike_creature(c, f);
@@ -1508,7 +1510,7 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
         if (f.phase_time >= f.strike_len) {
             // Kette (fight.md "The strike's end and its chain"): Ziel lebt, steht näher als R + 30 und ist zu sehen;
             // Typen mit Marke dann in einem von vier Fällen, alle anderen immer.
-            const bool chain = !f.cast.spell && !lost && d < r + 30.0 && sees_cell(c, tcx, tcy) &&
+            const bool chain = !f.cast.spell && !lost && !arts_->confused(c.id) && d < r + 30.0 && sees_cell(c, tcx, tcy) &&
                                (!chain_marked(c.type) || (random_.next() & 3) == 0);
             if (chain)
                 creature_start_strike(c, f, true);
@@ -1557,7 +1559,8 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
             return;
         }
     }
-    if (spells_->decide(c, f, d, r)) return;
+    const bool confused = arts_->confused(c.id);  // it comes on and stands, no strike and no cast (0x4E0509)
+    if (!confused && spells_->decide(c, f, d, r)) return;
     if (d > r + 15.0) {
         // Herankommen (fight.md "Places"): Ziel ist der Ort des Helden, neu, wenn er sich weiter als 20 bewegt hat.
         const bool moved = dist(f.order_x, f.order_y, tx, ty) > 20.0;
@@ -1571,7 +1574,10 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
         // Am Rand des Bandes anhalten.
         return;
     }
-    if (!sees_cell(c, tcx, tcy)) return;
+    if (confused || !sees_cell(c, tcx, tcy)) {
+        if (confused) c.stride = Stride::Stand;
+        return;
+    }
     creature_start_strike(c, f, false);
 }
 

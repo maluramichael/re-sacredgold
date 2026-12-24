@@ -673,7 +673,7 @@ SACRED_TEST_DATA(net_world_art_effects) {
     calm.amount = 6;
     check(p.cs->combat().report_art_effect(local, calm), "die Wirkung geht an den Host");
     p.steps(10);
-    check(p.hw->stats().effects == 1 && p.hs->combat().arts().holds(foe), "der Host hält die Kreatur still");
+    check(p.hw->stats().effects == 1 && p.hs->combat().arts().confused(foe), "beim Host ist die Kreatur verwirrt");
     check(p.hs->combat().arts().held_left(foe) > 3.0, "für die gemeldete Zeit");
     game::Combat::ArtEffect knock;
     knock.kind = game::Combat::ArtEffect::Kind::Knock;

@@ -201,6 +201,14 @@ void HeroArts::save(SaveWriter& w) const {
         io(id);
         ArtsSave::cast(io, *c_.fight(id));
     });
+    // Appended later: the confusion of art 18.
+    std::vector<uint32_t> confused;
+    for (const auto& [id, h] : held_)
+        if (now_ < h.confused_until) confused.push_back(id);
+    list(io, confused, [&](uint32_t id) {
+        io(id);
+        io(held_.at(id).confused_until);
+    });
 }
 
 void HeroArts::load(SaveReader& r) {
@@ -216,6 +224,12 @@ void HeroArts::load(SaveReader& r) {
         CreatureFight* f = c_.ensure(id);
         ArtsSave::cast(io, f ? *f : gone);
     }
+    if (r.remaining() != 0)  // saves from before have nothing here
+        for (size_t i = r.count(kMinEntry); i > 0; --i) {
+            uint32_t id = 0;
+            io(id);
+            io(held_[id].confused_until);
+        }
     apply_boost();  // what the effects lay on the hero, and the flight
 }
 
