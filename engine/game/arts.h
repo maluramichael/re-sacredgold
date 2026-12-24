@@ -216,8 +216,8 @@ public:
     FormClock form_clock() const;
     // Ein treffender Schlag des Helden: der Blutrausch der Nachtform (arts_night_form.cpp) erhöht den Schaden.
     int bloodlust_strike(int damage);
-    void frenzy_strike();
-    int greed() const;  // the Dwarf's 55: the value of each drop of his kills, 0 without the effect  // a landed strike of the Dwarf raises his frenzy (effect 47 of 1082)
+    void frenzy_strike();  // a landed strike of the Dwarf raises his frenzy (effect 47 of 1082)
+    int greed() const;     // the Dwarf's 55: the value of each drop of his kills, 0 without the effect
     double bloodlust() const { return bloodlust_; }
     // Wutanfall des Zwergs (1082): Schadensfaktor 1 + p / 100 (1 - H / M), sonst 1.
     float berserk_factor() const;
@@ -486,7 +486,7 @@ private:
     void knock(uint32_t id, double distance, double chance_level, bool scaled, double hold = 3.0);
     void sweep(double angle, double reach_percent, bool knocks);
     void shoot_art_arrow(const Action& a, float factor);
-    void hang_at_hand();         // 1010: the target's neck in the Gladiator's right hand
+    void hang_at_hand();  // 1010: the target's neck in the Gladiator's right hand
     int multi_shot() const;
     void restore_changed(Creature& cr, Held& held) const;
     void shoot_bow_arrows(const Action& a, int kind, int n, float factor);

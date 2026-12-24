@@ -5,8 +5,9 @@
 // nachgeprüft): eine Kreatur je Wolf und Einhorn, Spinnen mit der Wirkung 29 (15 s, dann Leben 0). Was Gefolge ohne
 // Befehl tun, steht dort ("by the alert of a creature coming at her, by the tail of a strike at her, and by her own
 // fight"); Gefolge folgt den Regeln von 0x4E0010 (SAC-6046): der Alarm eines Feindes, der den Herrn angreift (350,
-// 600 mit Fernwaffe), im Kampf das zweitnächste Ziel der Feindesliste (innerhalb 350) sonst das Ziel des Herrn. Die Seite 3 und
-// das Bit 0 des Flagworts (feindlich zu den Feinden) gibt es hier nicht: gerufene Kreaturen haben kein Bit 0.
+// 600 mit Fernwaffe), im Kampf das zweitnächste Ziel der Feindesliste (innerhalb 350) sonst das Ziel des Herrn. Die
+// Seite 3 und das Bit 0 des Flagworts (feindlich zu den Feinden) gibt es hier nicht: gerufene Kreaturen haben kein Bit
+// 0.
 #include <algorithm>
 #include <cmath>
 
@@ -22,7 +23,7 @@
 
 namespace sacred::game {
 namespace {
-constexpr double kSpiderSeek = 600.0;    // Spinnen suchen den nächsten Feind in diesem Umkreis (vermutet)
+constexpr double kSpiderSeek = 600.0;  // Spinnen suchen den nächsten Feind in diesem Umkreis (vermutet)
 constexpr double kAlert = 350.0, kAlertRanged = 600.0;  // 0x4E0010: Feinde, die auf den Helden zukommen
 constexpr double kHostileList = 1000.0;                 // die Liste der Feinde des Helden (docs/re/motions.md)
 }  // namespace
@@ -265,13 +266,15 @@ uint32_t HeroArts::summon_foe(const Summon& s) const {
                                            : foes_within(h.x, h.y, c_.hero_ranged() ? kAlertRanged : kAlert,
                                                          FoeReach::Center)) {
         const CreatureFight* f = c_.fight(id);
-        if (f && f->target == 0 && (f->phase == CreatureFight::Phase::Engaged || f->phase == CreatureFight::Phase::Strike))
+        if (f && f->target == 0 &&
+            (f->phase == CreatureFight::Phase::Engaged || f->phase == CreatureFight::Phase::Strike))
             return id;
     }
     if (c_.hero_.phase == HeroFight::Phase::Idle) return 0;
     const std::vector<uint32_t> list = foes_within(h.x, h.y, kHostileList, FoeReach::Center);
     if (list.size() >= 2)
-        if (const Creature* second = c_.creature(list[1]); second && std::hypot(second->x - h.x, second->y - h.y) <= kAlert)
+        if (const Creature* second = c_.creature(list[1]);
+            second && std::hypot(second->x - h.x, second->y - h.y) <= kAlert)
             return list[1];
     const uint32_t t = c_.hero_.target;
     return t && alive(t) && c_.attackable(t) ? t : 0;

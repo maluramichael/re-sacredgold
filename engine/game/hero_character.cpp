@@ -178,7 +178,8 @@ void HeroCharacter::recompute() {
         block_.pace = int(float(block_.pace) * (1.0f + boost_.speed));
     }
     // The frenzy is added to the attack speed after the rest, the sum held at 220 (0x584FFC).
-    if (boost_.attack_speed_add != 0) block_.attack_speed = (std::min)(220, block_.attack_speed + boost_.attack_speed_add);
+    if (boost_.attack_speed_add != 0)
+        block_.attack_speed = (std::min)(220, block_.attack_speed + boost_.attack_speed_add);
     seen_revision_ = inv_.revision();
 }
 
