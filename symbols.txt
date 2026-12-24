@@ -281,3 +281,11 @@ Projectile_FireShot 0x4DCB80 f
 Creature_StartFlight 0x44DED0 f
 Creature_StepFlight 0x44DFE0 f
 Seraphim_RunArt 0x5038F0 f
+Creature_Disarm 0x4E9900 f
+Twister_Start 0x788D90 f
+Twister_Update 0x7888E0 f
+SpellZones_Tick 0x59F960 f
+Type_IsClass10 0x426B70 f
+Chain_Leap 0x5B46CA l
+Trap_Factor 0x5AC6BF l
+Stats_ApplyEffect12 0x57C35D l
