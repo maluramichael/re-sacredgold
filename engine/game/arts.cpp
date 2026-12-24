@@ -1837,6 +1837,19 @@ void HeroArts::tick(double dt, bool world_tick) {
         v.age = now_;
         v.art = a.key;
         visuals_.push_back(v);
+        if (a.key != 20 || !a.follows) continue;
+        for (int k = 0; k < 21; ++k) {  // 0x7850D0: a ball of 21 glow points of radius 55 round the head
+            const double z = 1.0 - (k + 0.5) / 10.5, r = std::sqrt(1.0 - z * z), at = 2.39996 * k;
+            ArtVisual dot;
+            dot.kind = ArtVisual::Kind::Bolt;
+            dot.x = a.x + 55.0 * r * std::cos(at);
+            dot.y = a.y + 55.0 * r * std::sin(at);
+            dot.floor = a.floor;
+            dot.lift = 150.0 + 55.0 * z;
+            dot.color = 0xffafafffu;
+            dot.radius = 10;
+            visuals_.push_back(dot);
+        }
     }
     for (const Bolt& b : bolts_) {
         ArtVisual v;
