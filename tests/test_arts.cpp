@@ -167,6 +167,39 @@ SACRED_TEST_DATA(combat_arts_flurry) {
     check(f.arts().ready(1071), "bereit nach Zeit / (1 + a3 / 100), " + num(need) + " s");
 }
 
+// With a bow the Seraphim's 1069 to 1071 are shots from where she stands (0x5038F0, 0x4DCB80).
+SACRED_TEST_DATA(combat_arts_seraphim_bow) {
+    ArtFixture f(game_dir, 1);
+    const GameData& g = f.s->data();
+    game::HeroInventory& inv = f.ch().inventory();
+    for (const int slot : {rules::kLeftHand, rules::kRightHand})
+        if (const uint32_t id = inv.equipped(slot)) {
+            inv.pick_up(id);
+            inv.stow_held();
+        }
+    for (uint32_t type = 1; type < g.items.size() && !f.combat().hero_ranged(); ++type) {
+        const WeaponRecord* w = g.weapons.find(type);
+        if (!w || w->weapon_kind != 7 || g.items[type].category() != rules::cat::Weapon) continue;
+        const game::InventoryItem it = game::make_inventory_item(g, type);
+        const int slot = rules::first_free_slot(1, inv.worn(), it.category, type, it.weapon_kind);
+        if (slot < 0 || !inv.add_equipped(it, slot)) continue;
+        f.ch().refresh();
+        f.run(kDt);
+    }
+    check(f.combat().hero_ranged(), "the Seraphim holds a bow");
+    f.arts().learn_all();
+    for (const int id : {1069, 1070, 1071}) {
+        again(f);
+        const uint32_t gob = f.goblin(8), side = f.goblin(8, 1);
+        const double x = f.hero().x, y = f.hero().y;
+        check(started(f.make(id, gob)), std::to_string(id) + " with the bow starts");
+        f.run(2.0);
+        check(f.hero().x == x && f.hero().y == y, std::to_string(id) + ": she shoots from where she stands");
+        check(f.lost(gob) > 0, std::to_string(id) + ": the arrow hits, damage " + std::to_string(f.lost(gob)));
+        if (id == 1069) check(f.lost(side) > 0, "1069: the second arrow goes for the second foe");
+    }
+}
+
 // Alle Künste und Zauber der Seraphim an Goblins.
 SACRED_TEST_DATA(combat_arts_seraphim) {
     ArtFixture f(game_dir, 1);

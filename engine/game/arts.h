@@ -333,6 +333,7 @@ private:
         uint32_t home = 0;
         uint16_t art = 0;    // die Kunst, die es schoss
         bool plain = false;  // gewöhnlicher Schuss: der Schlag der Waffe am ersten Treffer
+        bool through_ghosts = false;
     };
     // Verzögerte Taten der Klassen (Phasen: der Held steht nach 2,8 s am Ziel).
     struct Later {
@@ -447,6 +448,8 @@ private:
     void knock(uint32_t id, double distance, double chance_level, bool scaled, double hold = 3.0);
     void sweep(double angle, double reach_percent, bool knocks);
     void shoot_art_arrow(const Action& a, float factor);
+    bool bow_art(int id) const;  // the Seraphim's 1069 to 1071 with a bow or crossbow
+    void shoot_bow_art(const Action& a);
     void shoot_bolt(double tx, double ty, double speed, double life, const float (&damage)[4], bool pierces,
                     uint32_t color, uint16_t hit_sound);
     void add_effect(const Effect& e);

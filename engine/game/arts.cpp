@@ -810,7 +810,7 @@ ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int fl
     strikes_ = 0;
     if (wa && t && wa->distance > 0) {
         action_.distance = wa->distance >= 100 && wa->distance <= 250 ? c_.reach_to(target) : wa->distance;
-        if (style == ArtStyle::Hardhit && c_.hero_ranged()) action_.distance = kArtArrowRange;
+        if (bow_art(id) || (style == ArtStyle::Hardhit && c_.hero_ranged())) action_.distance = kArtArrowRange;
         if (const ArtOrder way = approach(*t); way != ArtOrder::Started) return way;
     }
     begin(true);
@@ -858,7 +858,10 @@ void HeroArts::begin(bool at_order) {
     a.face_y = g.hero().dir_y;
 
     const bool spell = a.style == ArtStyle::Spell;
-    const Clip clip = spell ? Clip{spell_slot(a.id), 1.0f, false} : art_clip(a.id, a.weapon_class);
+    // With a bow the Seraphim's three weapon arts are shots and play the ordinary shot (action 5).
+    const Clip clip = spell         ? Clip{spell_slot(a.id), 1.0f, false}
+                      : bow_art(a.id) ? Clip{0}
+                                      : art_clip(a.id, a.weapon_class);
     a.slot = a.style == ArtStyle::Special ? special_slot(clip.slot) : clip.slot;
     if (a.slot < 0) {  // Kunst ohne Bewegung (Multipfeil): sofort
         a.rate = 1.0;
@@ -1138,6 +1141,56 @@ void HeroArts::shoot_art_arrow(const Action& a, float factor) {
     bolts_.back().strike_factor = factor;
 }
 
+bool HeroArts::bow_art(int id) const {
+    return id >= 1069 && id <= 1071 && c_.hero_ranged();
+}
+
+// 1069 to 1071 with a bow (0x5038F0, 0x4DCB80): min(L+1, 5) arrows of the types 3069 and 3079, fanned by 0.05 and
+// 0.01 rad, and the ray 3068. Their hit has the factor of the Wood Elf's 1061 to 1063 (0x5BCA5B to 0x5BCB6F).
+void HeroArts::shoot_bow_art(const Action& a) {
+    const rules::WeaponArtRecord* wa = rules::known_weapon_art(a.id - 8);
+    const float factor = wa ? rules::weapon_art_damage_factor(*wa, a.level) : 1.0f;
+    const Hero& h = s_.game().hero();
+    const Creature* t = a.target && alive(a.target) ? c_.creature(a.target) : nullptr;
+    const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;
+    if (a.id == 1070) {  // the ray: a point every 40 while arrows fly over its cell, the first foe on it ends it
+        const double l = (std::max)(1e-6, std::hypot(tx - h.x, ty - h.y));
+        bool hit = false;
+        for (int i = 1; i <= 25; ++i) {
+            const double x = h.x + (tx - h.x) / l * 40.0 * i, y = h.y + (ty - h.y) / l * 40.0 * i;
+            if (!s_.terrain().spell_passes(unit_to_cell(x), unit_to_cell(y), h.floor)) break;
+            burst(x, y, h.floor, 0xffd0c090u, 10, 1.0);
+            if (hit) continue;
+            const std::vector<uint32_t> found = foes_within(x, y, kBoltSize, FoeReach::Body);
+            if (found.empty()) continue;
+            const bool aimed = std::find(found.begin(), found.end(), a.target) != found.end();
+            strike(aimed ? a.target : found.front(), factor);
+            hit = true;
+        }
+        return;
+    }
+    // 1069's further arrows go for the hero's other foes, where there are any.
+    std::vector<uint32_t> others;
+    if (a.id == 1069)
+        for (const uint32_t id : foes_within(h.x, h.y, kArtArrowRange, FoeReach::Center))
+            if (id != a.target) others.push_back(id);
+    const double fan = a.id == 1069 ? 0.05 : 0.01;
+    const float none[4] = {};
+    constexpr bool kPierces = false;
+    for (int i = 0; i < (std::min)(a.level + 1, 5); ++i) {
+        const double turn = (i % 2 ? fan : -fan) * ((i + 1) / 2);
+        double x = h.x + (tx - h.x) * std::cos(turn) - (ty - h.y) * std::sin(turn);
+        double y = h.y + (tx - h.x) * std::sin(turn) + (ty - h.y) * std::cos(turn);
+        if (i > 0 && size_t(i) <= others.size()) {
+            x = c_.creature(others[i - 1])->x;
+            y = c_.creature(others[i - 1])->y;
+        }
+        shoot_bolt(x, y, kArtArrowSpeed, kArtArrowLife, none, kPierces, 0xffd0c090u, 0);
+        bolts_.back().strike_factor = factor;
+        bolts_.back().through_ghosts = true;
+    }
+}
+
 void HeroArts::shoot_bolt(double tx, double ty, double speed, double life, const float (&damage)[4], bool pierces,
                           uint32_t color, uint16_t hit_sound) {
     const Hero& h = s_.game().hero();
@@ -1395,11 +1448,14 @@ void HeroArts::run(double dt, bool world_tick) {
     const float factor = wa ? rules::weapon_art_damage_factor(*wa, a.level) : 1.0f;
     static const rules::WeaponArtRecord kNoArt = {};
     const rules::WeaponArtRecord& w = wa ? *wa : kNoArt;  // Zauber haben keinen Satz
-    switch (a.style) {
+    const bool bow = bow_art(a.id);
+    switch (bow ? ArtStyle::Hardhit : a.style) {
         case ArtStyle::Hardhit:
             if (!a.acted && u >= a.points[0]) {
                 a.acted = true;
-                if (c_.hero_ranged())
+                if (bow)
+                    shoot_bow_art(a);
+                else if (c_.hero_ranged())
                     shoot_art_arrow(a, factor);
                 else
                     strike(a.target, factor);  // egal wie weit das Ziel jetzt steht
@@ -1683,6 +1739,19 @@ void HeroArts::tick(double dt, bool world_tick) {
             // ponytail: ein Leuchtpunkt statt des Pfeilmodells (Objekt 3070), Modell wenn es jemandem fehlt.
             if (Creature* t = c_.creature(found.front())) c_.hero_land_hit(*t, nullptr, b.strike_factor);
             b.until = now_;
+            continue;
+        }
+        if (b.through_ghosts) {  // 3069, 3079: end at their hit, but pass a ghost and strike it again after 0.5 s
+            const uint32_t id = found.front();
+            const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c_.creature(id)->type));
+            const bool ghost = rec && rec->creature_class == 11;
+            fx_art_ = b.art;
+            strike(id, b.strike_factor);
+            fx_art_ = 0;
+            if (ghost)
+                b.next = now_ + 0.5;
+            else
+                b.until = now_;
             continue;
         }
         fx_art_ = b.art;
