@@ -54,8 +54,8 @@ bool way_reaches(const Path& p, double gx, double gy);
 
 struct Hero {
     double x = 0, y = 0;  // Welteinheiten
+    double lift = 0;      // above the ground in a jump (0x44DFE0), only shown
     int floor = 0;
-    double lift = 0;  // above the ground in a jump (0x44DFE0), only shown
     bool on_stairs = false;
     double dir_x = 1, dir_y = 1;  // Richtung im Raster (Welteinheiten), Vorgabe nach rechts unten
     Gait gait = Gait::Stand;

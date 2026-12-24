@@ -1185,7 +1185,8 @@ void HeroArts::shoot_bow_art(const Action& a) {
     const float none[4] = {};
     constexpr bool kPierces = false;
     for (int i = 0; i < (std::min)(a.level + 1, 5); ++i) {
-        const double turn = (i % 2 ? fan : -fan) * ((i + 1) / 2);
+        const int step = (i + 1) / 2;
+        const double turn = (i % 2 ? fan : -fan) * step;
         double x = h.x + (tx - h.x) * std::cos(turn) - (ty - h.y) * std::sin(turn);
         double y = h.y + (tx - h.x) * std::sin(turn) + (ty - h.y) * std::cos(turn);
         if (i > 0 && size_t(i) <= others.size()) {
