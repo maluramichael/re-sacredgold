@@ -454,6 +454,7 @@ private:
     void hang_at_hand();         // 1010: the target's neck in the Gladiator's right hand
     bool bow_art(int id) const;  // the Seraphim's 1069 to 1071 with a bow or crossbow
     void shoot_bow_art(const Action& a);
+    void shoot_bow_ray(double tx, double ty, uint32_t target, float factor);
     void shoot_bolt(double tx, double ty, double speed, double life, const float (&damage)[4], bool pierces,
                     uint32_t color, uint16_t hit_sound);
     void add_effect(const Effect& e);

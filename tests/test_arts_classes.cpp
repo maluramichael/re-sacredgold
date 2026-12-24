@@ -2,6 +2,34 @@
 #include "art_fixture.h"
 
 // Gladiator: Ehrfurcht, Heldenmut, Klingenblick, Rückenbrecher, Hand Gottes (arts_gladiator.cpp).
+namespace {
+
+// 1010: the target hangs at the hand, is thrown in its dying clip and stands up again.
+void check_backbreaker(ArtFixture& f) {
+    const uint32_t gob = f.goblin(1);
+    f.recharge();
+    check(started(f.arts().make(1010, gob, f.creature(gob)->x, f.creature(gob)->y, 0)), "1010: Rückenbrecher");
+    bool hung = false, spared = false, thrown = false;
+    for (int i = 0; i < 900 && f.arts().busy(); ++i) {
+        f.run(kDt);
+        const game::Creature* c = f.creature(gob);
+        if (!c) break;
+        hung = hung || (c->pose_slot == 175 && c->lift > 0 && std::hypot(c->x - f.hero().x, c->y - f.hero().y) < 150);
+        spared = spared || (hung && f.arts().spares_hero());
+        thrown = thrown || (c->pose_slot == 173 && c->lift > 0);
+    }
+    check(hung, "1010: the target hangs at the hero's hand");
+    check(spared, "1010: the Gladiator is spared while he holds it");
+    check(thrown, "1010: thrown in its dying clip");
+    check(f.lost(gob) > 0 && f.arts().strikes() == 1, "1010: ein Schlag beim Loslassen");
+    check(f.remaining(1010) > 0, "1010: Regeneration läuft");
+    f.run(12.0);
+    const game::Creature* thrown_one = f.creature(gob);
+    check(thrown_one && thrown_one->pose_slot == 0 && thrown_one->lift == 0, "1010: it stands up again");
+}
+
+}  // namespace
+
 SACRED_TEST_DATA(combat_arts_gladiator) {
     ArtFixture f(game_dir, 2);
     check(f.ch().arts().size() == 1 && f.ch().arts()[0].id == 1059, "neues Spiel: nur 1059, 1057 lehrt eine Rune");
@@ -38,26 +66,7 @@ SACRED_TEST_DATA(combat_arts_gladiator) {
     f.arts().reset();
     f.home();
     f.clear();
-    gob = f.goblin(1);
-    f.recharge();
-    check(started(f.arts().make(1010, gob, f.creature(gob)->x, f.creature(gob)->y, 0)), "1010: Rückenbrecher");
-    bool hung = false, spared = false, thrown = false;
-    for (int i = 0; i < 900 && f.arts().busy(); ++i) {
-        f.run(kDt);
-        const game::Creature* c = f.creature(gob);
-        if (!c) break;
-        hung = hung || (c->pose_slot == 175 && c->lift > 0 && std::hypot(c->x - f.hero().x, c->y - f.hero().y) < 150);
-        spared = spared || (hung && f.arts().spares_hero());
-        thrown = thrown || (c->pose_slot == 173 && c->lift > 0);
-    }
-    check(hung, "1010: the target hangs at the hero's hand");
-    check(spared, "1010: the Gladiator is spared while he holds it");
-    check(thrown, "1010: thrown in its dying clip");
-    check(f.lost(gob) > 0 && f.arts().strikes() == 1, "1010: ein Schlag beim Loslassen");
-    check(f.remaining(1010) > 0, "1010: Regeneration läuft");
-    f.run(12.0);
-    const game::Creature* thrown_one = f.creature(gob);
-    check(thrown_one && thrown_one->pose_slot == 0 && thrown_one->lift == 0, "1010: it stands up again");
+    check_backbreaker(f);
 
     f.arts().reset();
     f.home();

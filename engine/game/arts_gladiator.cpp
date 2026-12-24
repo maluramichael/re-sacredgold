@@ -124,7 +124,7 @@ bool HeroArts::run_gladiator(double u, bool end) {
                     held.dy = dy;
                     held.slide = v * 0.9;
                     // Let go at the hand's height, rising at 10, and lying through its dying clip (0x5016D2).
-                    held.z = (std::max)(0.0f, t->lift);
+                    held.z = (std::max)(0.0, t->lift);
                     held.vz = 10;
                     t->pose_slot = 173;
                     t->pose_time = 0;

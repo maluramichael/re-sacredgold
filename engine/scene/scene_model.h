@@ -90,9 +90,13 @@ public:
     // Unterlage unter jedem Durchgang (model/item_effect.h): erst sie, dann das Teil ohne Alphatest darüber, beides
     // ohne Rückseiten (wie 0x406510). 0: keine.
     TextureId effect_layer = 0;
-    // Art 21 (0x785800): the model once more, additive, this texture three times over it, grey glow_color.
-    TextureId glow_layer = 0;
-    uint32_t glow_color = 0;
+    // Art 21 (0x785800): the model once more, additive, this texture three times over it, in this grey. 0: none.
+    void set_glow(TextureId layer, uint32_t color) {
+        glow_layer_ = layer;
+        glow_color_ = color;
+    }
+    TextureId glow_layer() const { return glow_layer_; }
+    uint32_t glow_color() const { return glow_color_; }
     // Gray of the shimmering pieces (shimmer_color): every pass only adds its light, unlit. 0: drawn as usual.
     void set_shimmer(uint32_t gray) { shimmer_ = gray; }
 
@@ -102,6 +106,8 @@ private:
     void draw_glow(Renderer& r, const TexRef& main);
     // Texture of a shimmering pass, made once per texture.pak entry; nullptr without its images.
     const TexRef* shimmer_texture(int index, TextureLookup& lookup, TexturePages& pages);
+    TextureId glow_layer_ = 0;
+    uint32_t glow_color_ = 0;
     TexRef shimmer_ref_;
     uint32_t shimmer_ = 0;
     GrnFile model_;

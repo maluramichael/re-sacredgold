@@ -123,11 +123,11 @@ void SceneModel::draw_glow(Renderer& r, const TexRef& main) {
     for (Vertex& v : under_) {
         v.u = (v.u - main.u0) / main.su * 3.0f;
         v.v = (v.v - main.v0) / main.sv * 3.0f;
-        v.color = glow_color;
+        v.color = glow_color_;
     }
     r.set_wrap(true);
     r.set_alpha_test(false, 0x40);
-    r.draw_triangles(glow_layer, under_.data(), int(under_.size()), BlendMode::Additive, DepthMode::Test);
+    r.draw_triangles(glow_layer_, under_.data(), int(under_.size()), BlendMode::Additive, DepthMode::Test);
 }
 
 namespace {
@@ -309,7 +309,7 @@ void SceneModel::draw(Renderer& r, const game::View& v, double foot_wx, double f
             r.draw_triangles(tr ? tr->id : 0, verts_.data(), int(verts_.size()),
                              shimmer_ ? BlendMode::Additive : BlendMode::Alpha, DepthMode::TestWrite);
         if (layered) r.set_alpha_test(true, 0x40);
-        if (glow_layer && tr && !verts_.empty()) {
+        if (glow_layer_ && tr && !verts_.empty()) {
             draw_glow(r, *tr);
             r.set_alpha_test(!shimmer_, 0x40);
         }

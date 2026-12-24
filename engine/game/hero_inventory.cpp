@@ -198,7 +198,7 @@ uint32_t HeroInventory::hold_item(InventoryItem it) {
 
 void HeroInventory::set_hands_aside(std::optional<InventoryItem> instead) {
     hands_back();
-    std::array<uint32_t, 2> taken{worn_[rules::kLeftHand], worn_[rules::kRightHand]};
+    const std::array<uint32_t, 2> taken{worn_[rules::kLeftHand], worn_[rules::kRightHand]};
     worn_[rules::kLeftHand] = worn_[rules::kRightHand] = 0;
     if (instead) add_equipped(std::move(*instead), rules::kRightHand);
     aside_ = taken;

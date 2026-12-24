@@ -66,12 +66,11 @@ void draw_pieces(Renderer& r, const SceneModel& host, const std::vector<ScenePie
             if (it != layers.end()) m.effect_layer = it->second;
         }
         m.ambient_share = host.ambient_share;  // dasselbe Licht wie der Träger, im selben Zug gezeichnet
-        m.glow_layer = host.glow_layer;
-        m.glow_color = host.glow_color;
+        m.set_glow(host.glow_layer(), host.glow_color());
         if (shadows) m.draw_shadow(r, v, foot_wx, foot_wy, height_units, dir_a, dir_b);
         m.draw(r, v, foot_wx, foot_wy, height_units, dir_a, dir_b, lookup, pages);
         m.effect_layer = 0;  // das Modell wird geteilt
-        m.glow_layer = 0;
+        m.set_glow(0, 0);
         m.set_shimmer(0);
     }
 }

@@ -99,6 +99,26 @@ float ring_half_side(int type_size, int reach) {
     return float(half == 50 && reach ? reach / 3 : half);
 }
 
+// Art 21: FX_CROSS over the body, its grey pulsing.
+void apply_glow(SceneModel& m, double seconds, TextureLookup& lookup, TexturePages& pages) {
+    constexpr uint32_t kGlowKey = 0x40000015u;  // apart from the keys of the effect layers and the shimmer
+    TextureId cross = pages.animated(kGlowKey);
+    if (!cross)
+        if (const Image* img = lookup.get("FX_CROSS")) cross = pages.animated(kGlowKey, *img);
+    const uint32_t g = uint32_t(50.0 * (1.0 + std::sin(seconds * 7.0)));  // 0..100
+    m.set_glow(cross, 0xFF000000u | g << 16 | g << 8 | g);
+}
+
+// Art 1010: the posed model turned and moved so that its neck is at the given hand, if one holds it.
+void hang_by_neck(SceneModel& m, const std::optional<Mat34>& hand) {
+    const int neck = hand ? find_bone(m.model().skeleton, "Bip01 Neck") : -1;
+    if (neck < 0) return;
+    const Mat34 move = *hand * inverse(m.world()[size_t(neck)]);
+    std::vector<Mat34> world = m.world();
+    for (Mat34& w : world) w = move * w;
+    m.pose_from_world(world);
+}
+
 SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* lookup, TexturePages* pages,
                         const std::shared_ptr<std::vector<ActorHit>>& hits) {
     SceneObject o;
@@ -130,13 +150,7 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
         } else {
             m.set_motion(p.motion);
             m.pose_blend(p.from, p.from_t, p.t, p.weight);
-            const int neck = p.hang ? find_bone(m.model().skeleton, "Bip01 Neck") : -1;
-            if (neck >= 0) {
-                const Mat34 move = *p.hang * inverse(m.world()[size_t(neck)]);
-                std::vector<Mat34> world = m.world();
-                for (Mat34& w : world) w = move * w;
-                m.pose_from_world(world);
-            }
+            hang_by_neck(m, p.hang);
             p.am->static_posed = false;
         }
         // Ein liegender Gegenstand zeigt die Textur seines Typs, auch wenn das Modell eine eigene nennt (Tränke
@@ -144,16 +158,8 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
         m.texture_fallback = p.texture;
         m.texture_override = p.lying ? p.texture : -1;
         m.ambient_share = p.ambient_share;
-        m.glow_layer = 0;
-        if (p.glow) {
-            constexpr uint32_t kGlowKey = 0x40000015u;  // apart from the keys of the effect layers and the shimmer
-            TextureId cross = pages->animated(kGlowKey);
-            if (!cross)
-                if (const Image* img = lookup->get("FX_CROSS")) cross = pages->animated(kGlowKey, *img);
-            const uint32_t g = uint32_t(50.0 * (1.0 + std::sin(p.seconds * 7.0)));  // 0..100
-            m.glow_layer = cross;
-            m.glow_color = 0xFF000000u | g << 16 | g << 8 | g;
-        }
+        m.set_glow(0, 0);  // the model is shared
+        if (p.glow) apply_glow(m, p.seconds, *lookup, *pages);
         if (p.ring.alpha) draw_health_ring(r, {v, p.fx, p.fy, height, p.ring_half}, p.ring, {*lookup, *pages});
         // Der Schatten kommt unmittelbar vor das Modell, im selben Zug der Liste.
         if (p.shadow == Shadow::Shape) m.draw_shadow(r, v, p.fx, p.fy, height, p.a, p.b);
@@ -190,7 +196,7 @@ SceneObject make_object(const Placement& p, const game::View& v, TextureLookup* 
         if (p.pieces)
             draw_pieces(r, m, *p.pieces, v, p.fx, p.fy, p.height, p.a, p.b, *lookup, *pages, p.seconds,
                         p.shadow == Shadow::Shape);
-        m.glow_layer = 0;  // the model is shared
+        m.set_glow(0, 0);  // the model is shared
     };
     return o;
 }
@@ -462,7 +468,7 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
             if (c.pose_slot)
                 if (const std::shared_ptr<const GrnFile> m = models_.slot_motion(am, c.pose_slot)) {
                     p.motion = m;
-                    p.t = (std::min)(c.pose_time, m->animation.duration - 0.001f);
+                    p.t = (std::min)(float(c.pose_time), m->animation.duration - 0.001f);
                     p.from.reset();
                 }
             p.height += c.lift;

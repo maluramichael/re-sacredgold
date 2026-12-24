@@ -1152,6 +1152,24 @@ bool HeroArts::bow_art(int id) const {
     return id >= 1069 && id <= 1071 && c_.hero_ranged();
 }
 
+// 3068: a point every 40 while arrows fly over its cell, the first foe on it ends it.
+void HeroArts::shoot_bow_ray(double tx, double ty, uint32_t target, float factor) {
+    const Hero& h = s_.game().hero();
+    const double l = (std::max)(1e-6, std::hypot(tx - h.x, ty - h.y));
+    bool hit = false;
+    for (int i = 1; i <= 25; ++i) {
+        const double x = h.x + (tx - h.x) / l * 40.0 * i, y = h.y + (ty - h.y) / l * 40.0 * i;
+        if (!s_.terrain().spell_passes(unit_to_cell(x), unit_to_cell(y), h.floor)) break;
+        burst(x, y, h.floor, 0xffd0c090u, 10, 1.0);
+        if (hit) continue;
+        const std::vector<uint32_t> found = foes_within(x, y, kBoltSize, FoeReach::Body);
+        if (found.empty()) continue;
+        const bool aimed = std::find(found.begin(), found.end(), target) != found.end();
+        strike(aimed ? target : found.front(), factor);
+        hit = true;
+    }
+}
+
 // 1069 to 1071 with a bow (0x5038F0, 0x4DCB80): min(L+1, 5) arrows of the types 3069 and 3079, fanned by 0.05 and
 // 0.01 rad, and the ray 3068. Their hit has the factor of the Wood Elf's 1061 to 1063 (0x5BCA5B to 0x5BCB6F).
 void HeroArts::shoot_bow_art(const Action& a) {
@@ -1160,20 +1178,8 @@ void HeroArts::shoot_bow_art(const Action& a) {
     const Hero& h = s_.game().hero();
     const Creature* t = a.target && alive(a.target) ? c_.creature(a.target) : nullptr;
     const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;
-    if (a.id == 1070) {  // the ray: a point every 40 while arrows fly over its cell, the first foe on it ends it
-        const double l = (std::max)(1e-6, std::hypot(tx - h.x, ty - h.y));
-        bool hit = false;
-        for (int i = 1; i <= 25; ++i) {
-            const double x = h.x + (tx - h.x) / l * 40.0 * i, y = h.y + (ty - h.y) / l * 40.0 * i;
-            if (!s_.terrain().spell_passes(unit_to_cell(x), unit_to_cell(y), h.floor)) break;
-            burst(x, y, h.floor, 0xffd0c090u, 10, 1.0);
-            if (hit) continue;
-            const std::vector<uint32_t> found = foes_within(x, y, kBoltSize, FoeReach::Body);
-            if (found.empty()) continue;
-            const bool aimed = std::find(found.begin(), found.end(), a.target) != found.end();
-            strike(aimed ? a.target : found.front(), factor);
-            hit = true;
-        }
+    if (a.id == 1070) {
+        shoot_bow_ray(tx, ty, a.target, factor);
         return;
     }
     // 1069's further arrows go for the hero's other foes, where there are any.
@@ -1683,9 +1689,9 @@ void HeroArts::tick(double dt, bool world_tick) {
             held.vz -= 290.81 * dt;
             held.z = (std::max)(0.0, held.z + held.vz * dt);
             if (held.z <= 0) held.vz = 0;
-            cr->lift = float(held.z);
+            cr->lift = held.z;
         }
-        cr->pose_time += float(dt);
+        cr->pose_time += dt;
         CreatureFight* f = c_.ensure(it->first);
         if (held.convert_until > 0 && now_ < held.convert_until && f && world_tick && !holds(it->first)) {
             // Turned over (0x4EFE3F): the nearest other within 1,000 of the hero's hostiles, the turned ones among

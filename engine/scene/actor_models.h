@@ -44,6 +44,18 @@ struct ActorModelStats {
     double load_ms = 0;
 };
 
+// A body's motion at a time, and what one of its hands holds.
+struct Posed {
+    const std::string& model;
+    int slot;
+    double seconds;
+};
+struct HeldItem {
+    const std::string& model;
+    uint32_t item;
+    int hand;
+};
+
 class ActorModels {
 public:
     explicit ActorModels(const ModelPak& pak, size_t budget_bytes = 160u << 20);
@@ -84,8 +96,7 @@ public:
     std::optional<Vec3> bone_at(const std::string& model, int slot, const char* bone, double seconds);
     std::optional<Mat34> bone_matrix(const std::string& model, int slot, const char* bone, double seconds);
     // The same for a bone of a weapon the body holds in the hand slot (model/outfit.h), e.g. its "weapon_fx01".
-    std::optional<Vec3> held_bone_at(const std::string& model, int slot, const char* bone, double seconds,
-                                     const std::string& item_model, uint32_t item, int hand);
+    std::optional<Vec3> held_bone_at(const Posed& body, const char* bone, const HeldItem& held);
     void set_motion_table(const MotionTable* t) { motion_table_ = t; }
     // Platz, den fight_motion für das Modell wählt (-1 keiner), für Tests und Log.
     int fight_slot(const MdlEntry& e, game::FightMotion kind, int weapon_class, int variant) const;
@@ -116,6 +127,7 @@ private:
         std::vector<Mat34> bind;
     };
     std::unordered_map<std::string, Rig> rigs_;
+    const Rig& rig_of(const std::string& item_model);
     ActorModelStats stats_;
 };
 
