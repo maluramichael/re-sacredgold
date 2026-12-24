@@ -73,6 +73,7 @@ struct StrikeContext {
     float range_factor = 1.0f;        // range_attack_factor bei Fernwaffen
     bool attacker_weapon = false;     // Waffe als Gegenstand (Kategorie 5): Wurf der Betäubung 862 nach dem Treffer
     bool spell = false;               // Zauber: MagieAll statt WaffenAll
+    bool no_roll = false;             // lands without the roll of a hit (the flyer's blows of 1083, 0x56B130 kind 2)
     PerKind fixed_damage{};           // feste Schäden (Summe > 0): kein Trefferwurf
 };
 

@@ -179,6 +179,7 @@ struct HeroFight {
     enum class Phase : uint8_t { Idle, Approach, Strike, Dying, Dead };
     uint32_t weapon_type = 0;       // Typ in der rechten (sonst linken) Hand, 0 unbewaffnet
     int weapon_class = 0;           // Waffenart (Weapon.pak +0x1E), 14 zählt als 12; Nachtform 0 (0x5467C9)
+    int gun_kind = 0;               // 13 a pistol, 14 a musket in the hand (the Dwarf's guns), else 0
     uint32_t weapon_profile = 502;  // Items.pak +0x24 der Waffe, Fäuste 502
     uint32_t voice = 0;             // Heldenstimme (1008 Seraphim ...)
     Phase phase = Phase::Idle;
@@ -482,6 +483,9 @@ private:
     enum class Slayer : uint8_t { None, Other, Follower, Hero };
     void kill(Creature& c, CreatureFight& f, Slayer by);
     void reward(Creature& c, const CreatureFight& f, const CreatureRecord& rec);
+    void pay_experience(const Creature& c, const CreatureFight& f, const CreatureRecord& rec, const RemoteHero* killer);
+    int own_greed() const;
+    const CreatureRecord& paying_record(const Creature& c, const CreatureRecord& rec) const;
     bool holds_weapon(uint32_t type) const;
     // Waffe in der Hand einer Kreatur (Typ, 0 keine) und ihre Waffenklasse (14 zählt als 12).
     uint32_t creature_weapon(const Creature& c) const;

@@ -5,6 +5,7 @@
 // (game/arts_summons.cpp).
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "game/actors.h"
 #include "game/arts.h"
@@ -21,6 +22,10 @@ namespace sacred::game {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
+// The 14 animals of the changeling (0x5848A8: a rabbit, a pig, a deer, a sheep, a chicken and their kin) and the flag
+// word of a farm animal.
+constexpr int32_t kAnimals[] = {516, 520, 521, 522, 531, 532, 533, 544, 560, 561, 562, 563, 565, 566};
+constexpr uint32_t kFarmAnimal = 0x20;
 constexpr double kSoulsReach = 316.0;  // Umkreis, in dem die Seelen und Lenkpfeile ein Ziel suchen
 
 bool ranged(int weapon_class) {
@@ -190,18 +195,28 @@ bool HeroArts::cast_wood_elf() {
             burst(tx, ty, h.floor, 0xff48ff48u, 60, 1.5);
             return true;
         }
-        case 36: {  // Verwandlung: die ersten 20 Gegner im Umkreis 179 bis Stufe 0,4 l + 5 L stehen v0 s (ein Drittel
-                    // bei Bossen)
+        case 36: {  // Verwandlung: die ersten 20 Gegner im Umkreis 179 bis Stufe 0,4 l + 5 L werden v0 s lang zu einem
+                    // von 14 Tieren (ein Drittel bei Bossen), ohne ihre Sachen (0x5848A8, 0x525C8C)
             const double seconds = rules::spell_value(*s, 0, L);
             int n = 0;
             for (const uint32_t cid : foes_within(h.x, h.y, 179.0, FoeReach::Center)) {
                 CreatureFight* f = c_.ensure(cid);
-                const Creature* cr = c_.creature(cid);
+                Creature* cr = c_.creature(cid);
                 const CreatureRecord* rec = cr ? s_.data().creatures.find(uint32_t(cr->type)) : nullptr;
-                if (!f || !rec || (rec->flags & CreatureRecord::kBig) || n >= 20) continue;
+                if (!f || !rec || (rec->flags & CreatureRecord::kBig) || rec->creature_class == 10 || n >= 20) continue;
                 if (f->level * (f->block.boss ? 1.3 : 1.0) >= 0.4 * c_.hero_level() + 5.0 * L) continue;
                 Held& held = held_[cid];
-                held.calm_until = (std::max)(held.calm_until, now_ + (f->block.boss ? seconds / 3 : seconds));
+                if (held.changed_until > now_) continue;  // schon verwandelt: die Wirkung 20 trägt es
+                const double span = f->block.boss ? seconds / 3 : seconds;
+                // Das Tier hat den Typ, das Flagwort 0x20 eines Hoftiers; Seite, Stufe, Leben und Ziel bleiben, es ist
+                // weiter Feind und kämpft nicht (der Zwischenruf der Verwandelten: calm_until).
+                held.real_type = cr->type;
+                held.real_flags = cr->flags;
+                cr->type = kAnimals[c_.random().next() % std::size(kAnimals)];
+                cr->flags = kFarmAnimal;
+                cr->flags_set = true;
+                held.changed_until = now_ + span;
+                held.calm_until = (std::max)(held.calm_until, held.changed_until);
                 sound(2064, cr->x, cr->y, cr->floor);  // HELF_VERWANDLUNG_HIT (0x795E20)
                 burst(cr->x, cr->y, cr->floor, 0xffe0a0ffu, 40, 1.0);
                 ++n;

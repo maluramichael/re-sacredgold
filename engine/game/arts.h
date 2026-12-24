@@ -216,6 +216,8 @@ public:
     FormClock form_clock() const;
     // Ein treffender Schlag des Helden: der Blutrausch der Nachtform (arts_night_form.cpp) erhöht den Schaden.
     int bloodlust_strike(int damage);
+    void frenzy_strike();
+    int greed() const;  // the Dwarf's 55: the value of each drop of his kills, 0 without the effect  // a landed strike of the Dwarf raises his frenzy (effect 47 of 1082)
     double bloodlust() const { return bloodlust_; }
     // Wutanfall des Zwergs (1082): Schadensfaktor 1 + p / 100 (1 - H / M), sonst 1.
     float berserk_factor() const;
@@ -253,6 +255,8 @@ public:
     int strikes() const { return strikes_; }
     // Restzeit, die eine Kreatur noch stillhält.
     double held_left(uint32_t creature_id) const;
+    // The type a creature changed by the Wood Elf's 36 really has (its kill pays by it), -1 if it is not changed.
+    int32_t changed_from(uint32_t creature_id) const;
     // Die lebenden Kreaturen, die diese Kunst gerufen hat (Kennungen), für Darstellung und Tests.
     std::vector<uint32_t> summoned(uint16_t art) const;
     // Mehrspieler, Host: Wirkung der Kunst eines Spielers auf eine Kreatur (kind wie Combat::ArtEffect::Kind: 1
@@ -313,6 +317,12 @@ private:
         float slow = 1.0f;                 // its time factor
         double slide = 0, dx = 0, dy = 0;  // Rückstoß: Restweg und Richtung
         double z = 0, vz = 0;              // thrown by 1010: height above the ground and its speed
+        // The Wood Elf's changeling (36, effect 20): until when it stands as an animal, and what it was.
+        double changed_until = 0;
+        bool flyer = false;            // thrown by the Dwarf's 1083: strikes what it meets on the way (0x44DFE0)
+        std::vector<uint32_t> bowled;  // the creatures it has struck on this flight (one blow each)
+        int32_t real_type = -1;
+        uint32_t real_flags = 0;
     };
     struct Area {
         uint16_t key = 0;
@@ -467,14 +477,23 @@ private:
     void thrown_strike(uint32_t id);
     void land_throw(double x, double y);
     std::vector<uint32_t> foes_within(double x, double y, double radius, FoeReach reach) const;
-    bool strike(uint32_t id, float factor);
+    // Sure: the hero's ordinary strike with no art in it, landing without the roll of a hit (the flyer's blows).
+    enum class StrikeRoll : uint8_t { Rolled, Sure };
+    bool strike(uint32_t id, float factor, StrikeRoll roll = StrikeRoll::Rolled);
+    void bowl_over(uint32_t flyer, double heading_x, double heading_y);
     void sure_strike(uint32_t id, const float (&damage)[4]);
     void spell_damage(int spell, int level, float (&damage)[4]) const;
     void knock(uint32_t id, double distance, double chance_level, bool scaled, double hold = 3.0);
     void sweep(double angle, double reach_percent, bool knocks);
     void shoot_art_arrow(const Action& a, float factor);
     void hang_at_hand();         // 1010: the target's neck in the Gladiator's right hand
-    bool bow_art(int id) const;  // the Seraphim's 1069 to 1071 with a bow or crossbow
+    int multi_shot() const;
+    void restore_changed(Creature& cr, Held& held) const;
+    void shoot_bow_arrows(const Action& a, int kind, int n, float factor);
+    bool gun_art(int id) const;  // the Dwarf's 1078 to 1080 with a gun
+    void run_gun(double u, float factor);
+    void gather_gun_targets();
+    bool bow_art(int id) const;  // the Seraphim's 1069 to 1071 and the Wood Elf's 1061 to 1063 with a bow or crossbow
     void shoot_bow_art(const Action& a);
     void shoot_bow_ray(double tx, double ty, uint32_t target, float factor);
     void shoot_bolt(double tx, double ty, double speed, double life, const float (&damage)[4], bool pierces,
@@ -597,6 +616,10 @@ private:
     Action action_;
     ComboRun combo_;
     double bloodlust_ = 0;  // Blutrausch der Vampirin (+0x584)
+    double frenzy_ = 0;     // the Dwarf's frenzy of 1082 (+0x584 too): points on his attack speed
+    int frenzy_given_ = 0;  // what apply_boost laid on the attack speed
+    const Effect* berserk_effect() const;
+    void tick_frenzy(double dt);
     struct Flight {
         CellPos cell;   // the cell she was over at the last tick
         int count = 0;  // last second shown above her head

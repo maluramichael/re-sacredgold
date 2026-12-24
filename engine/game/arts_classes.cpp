@@ -90,6 +90,7 @@ void HeroArts::tick_special(double dt, bool /*world_tick*/) {
     tick_dark_elf();
     tick_wood_elf(dt);
     tick_dwarf();
+    tick_frenzy(dt);
     tick_daemon(dt);
     tick_vampiress(dt);
     tick_summons();

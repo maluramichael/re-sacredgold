@@ -610,6 +610,19 @@ double HeroArts::held_left(uint32_t id) const {
     return (std::max)(0.0, (std::max)({h.calm_until, h.hold_until, h.confused_until}) - now_);
 }
 
+// The taker of effect 20 (0x586D80) gives the creature its type and flags back once the time is up.
+void HeroArts::restore_changed(Creature& cr, Held& held) const {
+    if (held.changed_until <= 0 || now_ < held.changed_until) return;
+    cr.type = held.real_type;
+    cr.flags = held.real_flags;
+    held.changed_until = 0;
+}
+
+int32_t HeroArts::changed_from(uint32_t id) const {
+    const auto it = held_.find(id);
+    return it != held_.end() && it->second.changed_until > 0 ? it->second.real_type : -1;
+}
+
 bool HeroArts::converted(uint32_t id) const {
     const auto it = held_.find(id);
     return it != held_.end() && now_ < it->second.convert_until;
@@ -813,7 +826,8 @@ ArtOrder HeroArts::make(uint16_t id, uint32_t target, double x, double y, int fl
     strikes_ = 0;
     if (wa && t && wa->distance > 0) {
         action_.distance = wa->distance >= 100 && wa->distance <= 250 ? c_.reach_to(target) : wa->distance;
-        if (bow_art(id) || (style == ArtStyle::Hardhit && c_.hero_ranged())) action_.distance = kArtArrowRange;
+        if (bow_art(id) || gun_art(id) || (style == ArtStyle::Hardhit && c_.hero_ranged()))
+            action_.distance = kArtArrowRange;
         if (const ArtOrder way = approach(*t); way != ArtOrder::Started) return way;
     }
     begin(true);
@@ -838,6 +852,7 @@ void HeroArts::reset() {
     fx_.clear();
     fx_art_ = 0;
     bloodlust_ = 0;
+    frenzy_ = 0;
     if (s_.has_character()) apply_boost();
 }
 
@@ -864,7 +879,7 @@ void HeroArts::begin(bool at_order) {
     // With a bow the Seraphim's three weapon arts are shots and play the ordinary shot (action 5).
     const Clip clip = spell           ? Clip{spell_slot(a.id), 1.0f, false}
                       : bow_art(a.id) ? Clip{0}
-                                      : art_clip(a.id, a.weapon_class);
+                                      : art_clip(a.id, gun_art(a.id) ? c_.hero_.gun_kind : a.weapon_class);
     a.slot = a.style == ArtStyle::Special ? special_slot(clip.slot) : clip.slot;
     if (a.slot < 0) {  // Kunst ohne Bewegung (Multipfeil): sofort
         a.rate = 1.0;
@@ -994,7 +1009,8 @@ bool HeroArts::blade_at(double& x, double& y, double& radius) const {
 
 // Schlag einer Waffenkunst (0x4EA3F0, 0x56B130): Angriff A (1,3 + 0,125 L), Schaden mal Faktor, mit zwei Waffen
 // oder der Waffenart 8 halb.
-bool HeroArts::strike(uint32_t id, float factor) {
+bool HeroArts::strike(uint32_t id, float factor, StrikeRoll roll) {
+    const bool plain = roll == StrikeRoll::Sure;
     if (!alive(id) || !c_.attackable(id)) return false;
     Creature* t = c_.creature(id);
     const HeroInventory& inv = hero().inventory();
@@ -1006,8 +1022,9 @@ bool HeroArts::strike(uint32_t id, float factor) {
     ctx.difficulty = c_.difficulty();
     ctx.attacker_player = true;
     ctx.attacker_weapon = c_.holds_weapon(c_.hero_.weapon_type);
-    ctx.event_factor = halved ? factor * 0.5f : factor;
-    ctx.attack_factor = rules::weapon_art_attack_factor(action_.level);
+    ctx.event_factor = plain ? 1.0f : halved ? factor * 0.5f : factor;
+    ctx.attack_factor = plain ? 1.0f : rules::weapon_art_attack_factor(action_.level);
+    ctx.no_roll = plain;
     const double tx = t->x, ty = t->y;
     const int tfloor = t->floor;
     c_.hero_land_hit(*t, &ctx);
@@ -1149,8 +1166,21 @@ void HeroArts::finish() {
     s_.game().lift_hero(0);  // a jump cut off lands
 }
 
+// The bow arts: the Wood Elf's own 1061 to 1063 and the Seraphim's 1069 to 1071 (0x50AC00, 0x5038F0).
 bool HeroArts::bow_art(int id) const {
-    return id >= 1069 && id <= 1071 && c_.hero_ranged();
+    return ((id >= 1069 && id <= 1071) || (id >= 1061 && id <= 1063)) && c_.hero_ranged();
+}
+
+// The Dwarf's own three with a pistol or a musket in his hand (0x514790).
+bool HeroArts::gun_art(int id) const {
+    return id >= 1078 && id <= 1080 && c_.hero_.gun_kind != 0;
+}
+
+// The Wood Elf's multi-shot (1005): how many arrows each of her shots looses (the effect 21's whole value).
+int HeroArts::multi_shot() const {
+    for (const Effect& e : effects_)
+        if (e.key == 1005 && now_ < e.until) return std::clamp(e.arrows, 1, 20);
+    return 1;
 }
 
 // 3068: a point every 40 while arrows fly over its cell, the first foe on it ends it.
@@ -1173,36 +1203,60 @@ void HeroArts::shoot_bow_ray(double tx, double ty, uint32_t target, float factor
 
 // 1069 to 1071 with a bow (0x5038F0, 0x4DCB80): min(L+1, 5) arrows of the types 3069 and 3079, fanned by 0.05 and
 // 0.01 rad, and the ray 3068. Their hit has the factor of the Wood Elf's 1061 to 1063 (0x5BCA5B to 0x5BCB6F).
+// The point (px, py) about the hero turned by the angle.
+static std::pair<double, double> turned_about(const Hero& h, double px, double py, double turn) {
+    return {h.x + (px - h.x) * std::cos(turn) - (py - h.y) * std::sin(turn),
+            h.y + (px - h.x) * std::sin(turn) + (py - h.y) * std::cos(turn)};
+}
+
 void HeroArts::shoot_bow_art(const Action& a) {
-    const rules::WeaponArtRecord* wa = rules::known_weapon_art(a.id - 8);
-    const float factor = wa ? rules::weapon_art_damage_factor(*wa, a.level) : 1.0f;
+    // The record of the Wood Elf's art, whatever the class: 1061 to 1063 (the Seraphim's 1069 to 1071 less 8).
+    const rules::WeaponArtRecord* wa = rules::known_weapon_art(a.id >= 1069 ? a.id - 8 : a.id);
+    const int kind = (a.id - 1061) % 8;  // 0 the Rundum, 1 the Hardhit, 2 the Attacke
+    // Under the multi-shot each of her shots looses n arrows, each of 0.83^n of the damage (docs/re/fight.md "At range").
+    const int n = multi_shot();
+    const float factor = (wa ? rules::weapon_art_damage_factor(*wa, a.level) : 1.0f) *
+                         (n > 1 ? float(std::pow(0.83, n)) : 1.0f);
     const Hero& h = s_.game().hero();
     const Creature* t = a.target && alive(a.target) ? c_.creature(a.target) : nullptr;
     const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;
-    if (a.id == 1070) {
-        shoot_bow_ray(tx, ty, a.target, factor);
+    if (kind == 1) {  // the ray 3068, n of them fanned by 0.05 rad
+        for (int i = 0; i < n; ++i) {
+            const auto [x, y] = turned_about(h, tx, ty, ((i % 2 ? 0.05 : -0.05) * ((i + 1) / 2)));
+            shoot_bow_ray(x, y, i == 0 ? a.target : 0, factor);
+        }
         return;
     }
-    // 1069's further arrows go for the hero's other foes, where there are any.
+    shoot_bow_arrows(a, kind, n, factor);
+}
+
+// The Rundum's and the Attacke's arrows (3069, 3079): min(L + 1, 5), each fanned n times.
+void HeroArts::shoot_bow_arrows(const Action& a, int kind, int n, float factor) {
+    const Hero& h = s_.game().hero();
+    const Creature* t = a.target && alive(a.target) ? c_.creature(a.target) : nullptr;
+    const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;
+    // The Rundum's further arrows go for the hero's other foes, where there are any.
     std::vector<uint32_t> others;
-    if (a.id == 1069)
+    if (kind == 0)
         for (const uint32_t id : foes_within(h.x, h.y, kArtArrowRange, FoeReach::Center))
             if (id != a.target) others.push_back(id);
-    const double fan = a.id == 1069 ? 0.05 : 0.01;
+    const double fan = kind == 0 ? 0.05 : 0.01;
     const float none[4] = {};
     constexpr bool kPierces = false;
     for (int i = 0; i < (std::min)(a.level + 1, 5); ++i) {
-        const int step = (i + 1) / 2;
-        const double turn = (i % 2 ? fan : -fan) * step;
-        double x = h.x + (tx - h.x) * std::cos(turn) - (ty - h.y) * std::sin(turn);
-        double y = h.y + (tx - h.x) * std::sin(turn) + (ty - h.y) * std::cos(turn);
+        // The i-th arrow's aim (its own fan, or one of the other foes), then n of them fanned about it.
+        double ax = tx, ay = ty, lean = (i % 2 ? fan : -fan) * ((i + 1) / 2);
         if (i > 0 && size_t(i) <= others.size()) {
-            x = c_.creature(others[i - 1])->x;
-            y = c_.creature(others[i - 1])->y;
+            ax = c_.creature(others[i - 1])->x;
+            ay = c_.creature(others[i - 1])->y;
+            lean = 0;
         }
-        shoot_bolt(x, y, kArtArrowSpeed, kArtArrowLife, none, kPierces, 0xffd0c090u, 0);
-        bolts_.back().strike_factor = factor;
-        bolts_.back().through_ghosts = true;
+        for (int j = 0; j < n; ++j) {
+            const auto [x, y] = turned_about(h, ax, ay, lean + (j % 2 ? 0.05 : -0.05) * ((j + 1) / 2));
+            shoot_bolt(x, y, kArtArrowSpeed, kArtArrowLife, none, kPierces, 0xffd0c090u, 0);
+            bolts_.back().strike_factor = factor;
+            bolts_.back().through_ghosts = true;
+        }
     }
 }
 
@@ -1275,6 +1329,7 @@ void HeroArts::apply_boost() {
             b.damage[rules::kPoison] += w->b_base + w->b_step * float(e.level);
         apply_daemon_boost(b, e);
     }
+    b.attack_speed_add = frenzy_given_ = berserk_effect() ? int(frenzy_) : 0;
     s_.game().set_flying(effect_of_flight() != nullptr);  // also while an overdue flight looks for land
     // 1018 puts the staff 3809 into the right hand, 1019 empties both (0x506017); the later cast wins.
     int bolts = 0;
@@ -1489,6 +1544,11 @@ void HeroArts::run(double dt, bool world_tick) {
     static const rules::WeaponArtRecord kNoArt = {};
     const rules::WeaponArtRecord& w = wa ? *wa : kNoArt;  // Zauber haben keinen Satz
     const bool bow = bow_art(a.id);
+    if (gun_art(a.id)) {
+        run_gun(u, factor);
+        if (end) finish();
+        return;
+    }
     switch (bow ? ArtStyle::Hardhit : a.style) {
         case ArtStyle::Hardhit:
             if (!a.acted && u >= a.points[0]) {
@@ -1726,7 +1786,9 @@ void HeroArts::tick(double dt, bool world_tick) {
                 cr->y = ny;
             }
             held.slide -= step;
+            if (held.flyer) bowl_over(it->first, held.dx, held.dy);
         }
+        if (held.slide <= 0) held.flyer = false;
         if (held.z > 0 || held.vz > 0) {  // 1010's throw falls at 290.81 a second² (0x44DED0)
             held.vz -= 290.81 * dt;
             held.z = (std::max)(0.0, held.z + held.vz * dt);
@@ -1756,8 +1818,9 @@ void HeroArts::tick(double dt, bool world_tick) {
             held.convert_until = 0;
             if (f) f->target = 0;
         }
+        restore_changed(*cr, held);
         if (now_ >= (std::max)({held.calm_until, held.hold_until, held.confused_until}) && held.slide <= 0 &&
-            held.convert_until == 0 && held.z <= 0 && now_ >= held.slow_until) {
+            held.convert_until == 0 && held.z <= 0 && now_ >= held.slow_until && held.changed_until == 0) {
             cr->pose_slot = 0;
             cr->lift = 0;
             it = held_.erase(it);

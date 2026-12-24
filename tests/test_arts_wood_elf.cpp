@@ -1,6 +1,7 @@
 // Waldelfe: Pfeile 1004, 1007, 1008, Multipfeil 1005, Verwandlung, Tarnung, Dornen, Käfig und Seelen (engine/game/
 // arts_wood_elf.cpp).
 #include "art_fixture.h"
+#include "game/savegame.h"
 #include "gamedata/sound_profiles.h"
 
 namespace {
@@ -208,4 +209,51 @@ SACRED_TEST_DATA(combat_bow) {
     for (const game::CombatEvent& e : f.combat().take_events())
         shots += e.kind == game::CombatEvent::Kind::Woosh && e.group == 3;
     check(shots == 1 && f.hero().x == x && f.hero().y == y, "ein Schuss in die Luft, ohne zu laufen");
+}
+
+// SAC-6046: the changeling (36), the bow's Rundum and Attacke and the multi-shot, the followers' target.
+SACRED_TEST_DATA(combat_arts_wood_elf_more) {
+    ArtFixture f(game_dir, 5);
+    f.arts().learn_all();
+    static const int animals[] = {516, 520, 521, 522, 531, 532, 533, 544, 560, 561, 562, 563, 565, 566};
+    uint32_t gob = f.goblin(2);
+    check(started(f.make(36, 0)) && f.arts().changed_from(gob) == 76, "36: the goblin is changed, it was a 76");
+    const game::Creature* c = f.creature(gob);
+    check(c && std::find(std::begin(animals), std::end(animals), c->type) != std::end(animals) && c->flags == 0x20,
+          "36: it is one of the 14 animals with the flag word 0x20, type " + std::to_string(c ? c->type : -1));
+
+    // A saved game keeps it and gives the type back afterwards.
+    const std::vector<uint8_t> state = game::save_session(*f.s);
+    f.arts().reset();
+    std::string err;
+    check(game::load_session_state(*f.s, ByteView(state.data(), state.size()), &err), "load: " + err);
+    check(f.arts().changed_from(gob) == 76, "36: the change is saved");
+    f.run(60.0);
+    c = f.creature(gob);
+    check(c && c->type == 76 && f.arts().changed_from(gob) < 0, "36: after its time the goblin is a goblin again");
+
+    // A unicorn goes for the foe that comes at its master (alert within 350, 0x4E0010).
+    again(f);
+    check(started(f.make(3, 0)), "3: unicorn made");
+    f.run(2.0);
+    gob = f.goblin(3);
+    f.run(6.0);
+    check(f.lost(gob) > 0, "3: the unicorn attacks the foe coming at the hero, " + std::to_string(f.lost(gob)));
+
+    const int wc = f.combat().hero().weapon_class;
+    if (wc == 7 || wc == 12) {
+        again(f);
+        gob = f.goblin(4);
+        check(started(f.make(1061, gob)), "1061 with the bow: made");
+        const int plain = f.arts().strikes();
+        check(plain >= 2, "1061 with the bow: min(L + 1, 5) arrows strike, " + std::to_string(plain));
+        again(f);
+        gob = f.goblin(4);
+        check(started(f.make(1005, 0)), "1005: multi-shot");
+        check(started(f.make(1061, gob)) && f.arts().strikes() > plain,
+              "1061 with the multi-shot: more arrows, " + std::to_string(f.arts().strikes()));
+        again(f);
+        gob = f.goblin(4);
+        check(started(f.make(1063, gob)) && f.arts().strikes() > 0, "1063 with the bow: arrows, " + std::to_string(f.arts().strikes()));
+    }
 }
