@@ -274,3 +274,10 @@ Creature_SetCastDeadline 0x4D4670 f
 Spell_CasterFactor 0x56A800 f
 Creature_MagicDefend 0x561860 f
 HeroInventory_SetBarRecord 0x5D94C0 f
+Creature_SetHeadingDegrees 0x44DDC0 f
+Math_ScreenToGrid 0x622660 f
+Math_GridToScreen 0x622620 f
+Projectile_FireShot 0x4DCB80 f
+Creature_StartFlight 0x44DED0 f
+Creature_StepFlight 0x44DFE0 f
+Seraphim_RunArt 0x5038F0 f
