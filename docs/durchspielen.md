@@ -186,6 +186,7 @@ Oder `sacred.exe -showcase-record <datei.mp4>` (Launcher: Reiter Developer, Feld
 
 No `gap` line stops the run: it ends after `38_hohenmut` with Quest 71 open, DeMordrey dead and Valor's next dialog offered. Still to build, in the order of `docs/plan.md` steps S15 to S17: Quests 72 to 74 and 81 with the credits (`GAMEFINALWIN81`). Where those scripts point: `docs/loesungsweg.md`.
 
+- Two things stopped the long run where no fixed route step could: a key that lay too far off to be clicked (`loot` now walks up to a thing whose pickup runs a script), and a big spider that the autopilot had given up on while it still kept the hero from passing (it is fought again).
 - `touch <name>` also clicks a named world object with a function (the pump switch `res:SCHALTER_STAUDAMM`), and `expect dialog <creature> <function>` checks which dialog a figure offers.
 - `buy` without a place picks the nearest merchant however far he is, and the hero then walks blindly towards him: give it the place. The S13 sections do not shop: the detour to a merchant cost over 15 minutes per run, and `protect` carries the hero through (the helps go away in S17).
 - `talk` und `touch` zählen den Klick, wenn die Kreatur danach weg ist (Dämonenhorn `res:18238`: `Cinematic2` beginnt Quest 56 und entfernt sie), `22_khorad_nur` nutzt es.
