@@ -19,6 +19,8 @@ Ausgaben unter `.local/autopilot/` (Schaufenster: `.local/showcase/`): `autopilo
 
 Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build.ps1`; nicht unter ASan und Debug-Heap) und im Pre-Push (`tools/autopilot.ps1 -Build -IfData`). Ohne Spieldaten, also in der CI, wird er übersprungen; die Fälle `autopilot_routes_only_player_commands`, `autopilot_ends` und `autopilot_showcase_window` laufen auch dort.
 
+**Where the long part runs (SAC-6023):** the pre-push gate and the test case stop after `28_luft`, so a push does not get longer with every new section. The whole way (`29_feuer` onwards) is opt-in: `pwsh -File tools/autopilot.ps1 -Build` (without `-IfData`), or `SACRED_PLAY_ALL=1` for the gate and for `sacred_test`. Run it after changes to combat, scripts, movement or the routes of those sections; CI has no game data and runs neither.
+
 ## Weite Wege
 
 Einstieg mittendrin: jeder Lauf legt am Anfang jedes Abschnitts einen Stand nach `<Ausgabe>/snap/<Abschnitt>/GAME08.RSG`; `tools/autopilot.ps1 -From <Abschnitt>` lädt ihn und beginnt dort (Schalter `-autopilot-from`). Der Stand trägt Held, Ausrüstung und Quests, ein Beweislauf bleibt nur der volle.
@@ -79,7 +81,7 @@ Was sie gesenkt hat, alles mit den Eingaben eines Spielers:
 
 Verworfen, weil gemessen schlechter: schwer verletzt auf dem eigenen Weg zurücklaufen, bis die Verfolger aufgeben. Hinter ihm stehen wieder neue Gegner, und der Weg zurück kostet mehr Leben als der Kampf (bis zu 164 Hilfen allein in `18_lindwurmpass`). Kampfkünste weglassen ist ebenfalls schlechter (`20_vilya`: 85 statt 70 Schaden je Tötung).
 
-Der Lauf dauert damit rund 15.000 s Spielzeit statt 9.700 s, die äußere Zeitgrenze von `tools/autopilot.ps1` und des Testfalls steht seit dem 23.12.2026 auf 3.600 s: the run now goes through `28_luft` and took about 2,700 s under Windows with other work on the machine (SAC-3706).
+Der Lauf dauert damit rund 15.000 s Spielzeit statt 9.700 s, the run through `28_luft` took about 2,700 s under Windows with other work on the machine (SAC-3706), with `29_feuer` to `33_shareef` it takes over an hour. The outer time limit of `tools/autopilot.ps1` and of the test case is 10,800 s (SAC-6023).
 
 Stand davor (09.12.2026, unter Windows, Startwert 1): 129 Hilfen, 127 davon ohne Heiltrank im Rucksack. Was sie gesenkt hat (Karte 3706, alles mit denselben Eingaben, die ein Spieler hat): Kampfkünste mit der rechten Taste (`Autopilot::use_art`: wählt mit der linken Taste den Platz der bereiten Kunst, klickt dann mit der rechten auf den Gegner, wartet eine laufende Kunst ab; im Lauf 416 Einsätze), Beute einsammeln, die sich lohnt (Gold, Heiltränke, Runen, Besseres als er trägt, bis 6 Zellen, nur in Ruhe), und Anlegen und Runenlesen mit dem Rechtsklick im Rucksack (`Autopilot::scavenge`, `tidy`; "Besser" heißt Summe aus Schaden, Angriff, Verteidigung und Widerständen, Waffen nur gegen die Waffe derselben Art, keine Bögen). Die Startwerte 2 und 3 sind mit diesem Stand nicht neu gefahren. Die Zahlen des Kampfs sind gegen das Original gemessen und nicht härter (`module-combat.md` "Ist der Kampf zu hart?"). Die Zahl der Hilfen schwankt mit jeder Änderung am Zufall um ein Dutzend je Abschnitt (Beweis: derselbe Stand bis `22_khorad_nur` hatte 135, nach den Änderungen dieser Karte 115). Wer weit draußen fällt, steht wieder in der Kapelle (der Heimatpunkt, den die Skripte versetzen, ist von dort aus zu weit weg für die Wegmarken) und findet mit den Wegmarken nicht zurück.
 

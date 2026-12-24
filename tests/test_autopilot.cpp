@@ -368,8 +368,14 @@ SACRED_TEST_DATA(autopilot_playthrough) {
     STARTUPINFOA si = {};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi = {};
-    if (!CreateProcessA(nullptr, &cmd[0], nullptr, nullptr, FALSE, BELOW_NORMAL_PRIORITY_CLASS, nullptr, nullptr, &si,
-                        &pi)) {
+    // The whole way takes over an hour: the case ends where the pre-push gate does (tools/autopilot.ps1 -IfData),
+    // SACRED_PLAY_ALL=1 plays on to the last route.
+    const bool cut = !std::getenv("SACRED_PLAY_ALL") && !std::getenv("SACRED_PLAY_TO");
+    if (cut) SetEnvironmentVariableA("SACRED_PLAY_TO", "28_luft");
+    const BOOL started = CreateProcessA(nullptr, &cmd[0], nullptr, nullptr, FALSE, BELOW_NORMAL_PRIORITY_CLASS, nullptr,
+                                        nullptr, &si, &pi);
+    if (cut) SetEnvironmentVariableA("SACRED_PLAY_TO", nullptr);
+    if (!started) {
         check(false, "sacred.exe ließ sich nicht starten");
         return;
     }

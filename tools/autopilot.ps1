@@ -9,7 +9,8 @@
 #   pwsh -File tools/autopilot.ps1 -Record <ordner>      Video des Laufs mit Ton (1920x1080, ffmpeg im PATH) und .txt dazu
 #   pwsh -File tools/autopilot.ps1 -Explore              Erkundungslauf mit Cheats (töten, Tempo 3x), kein Beweis;
 #                                                        fährt auch tests/playthrough/erkundung (mit -Class n: erkundung/klasse<n>)
-#   -IfData: ohne Spieldaten still überspringen (Exitcode 0).
+#   -IfData: ohne Spieldaten still überspringen (Exitcode 0). This is the pre-push gate: it stops after 28_luft
+#   (about 40 min). The whole way takes over an hour and is opt-in: run without -IfData, or set SACRED_PLAY_ALL=1.
 # Exitcode 0: der Lauf kommt so weit wie vermerkt (durch, oder bis zur Zeile "gap" der Routen); sonst der des Spiels.
 param([switch]$Build, [switch]$IfData, [string]$To = "", [string]$Out = "", [string]$Png = "", [int]$TimeoutSec = 10800, [int]$Seed = 1, [switch]$Explore, [int]$Class = 1, [string]$Record = "", [double]$Tempo = 0, [string]$From = "")
 $ErrorActionPreference = "Stop"
@@ -58,6 +59,8 @@ if ($Explore) {
 	}
 	$routes = $all
 }
+$gate = $IfData -and -not $To -and -not $From -and -not $env:SACRED_PLAY_ALL
+if ($gate) { $To = "28_luft"; $env:SACRED_PLAY_TO = $To } # same end as autopilot_playthrough (tests/test_autopilot.cpp)
 $a = @("-autopilot", "-data", "`"$game`"", "-routes", "`"$routes`"", "-autopilot-out", "`"$Out`"")
 if ($Seed -ne 1) { $a += @("-autopilot-seed", "$Seed") }
 if ($Class -ne 1) { $a += @("-autopilot-class", "$Class") }
@@ -112,7 +115,7 @@ if ($Record) {
 Write-Host ("autopilot: Ende mit Code {0} nach {1:n0} s" -f $p.ExitCode, $time.Elapsed.TotalSeconds)
 $gap = [bool](Select-String -Path (Join-Path $repo $(if ($Class -ne 1) { "tests/playthrough/klasse$Class/*.route" } else { "tests/playthrough/*.route" })) -Pattern '^\s*gap\s' -Quiet)
 if ($p.ExitCode -eq 0 -or ($gap -and $p.ExitCode -eq 3)) {
-	if ($Build -and $full -and $tree) { Set-Content $stamp $tree }
+	if ($Build -and ($full -or ($gate -and $Seed -eq 1 -and $Class -eq 1 -and -not $Explore)) -and $tree) { Set-Content $stamp $tree }
 	if ($full -and -not $Record) {
 		$m = Select-String -Path (Join-Path $Out "sacred.log") -Pattern "(\d+) s Video in 1x" -ErrorAction SilentlyContinue | Select-Object -Last 1
 		if ($m) { Set-Content $length $m.Matches[0].Groups[1].Value }
