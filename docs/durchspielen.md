@@ -81,7 +81,9 @@ Was sie gesenkt hat, alles mit den Eingaben eines Spielers:
 
 Verworfen, weil gemessen schlechter: schwer verletzt auf dem eigenen Weg zurücklaufen, bis die Verfolger aufgeben. Hinter ihm stehen wieder neue Gegner, und der Weg zurück kostet mehr Leben als der Kampf (bis zu 164 Hilfen allein in `18_lindwurmpass`). Kampfkünste weglassen ist ebenfalls schlechter (`20_vilya`: 85 statt 70 Schaden je Tötung).
 
-Der Lauf dauert damit rund 15.000 s Spielzeit statt 9.700 s, the run through `28_luft` took about 2,700 s under Windows with other work on the machine (SAC-3706), with `29_feuer` to `33_shareef` it takes over an hour. The outer time limit of `tools/autopilot.ps1` and of the test case is 10,800 s (SAC-6023).
+**Windows, seed 1, the whole way through `33_shareef`** (24.12.2026, SAC-6023): two full runs from program start gave identical checksums in every section (`33_shareef`: `59cd39dd`), 38,127 s of game time, exit code 0, no deaths. Each took about 5,050 s of real time with the test suite and the second run beside it. 83 helps (`protect` prevented a death): 5 up to `29_feuer`, 23 in `30_staudamm`, 5 in `31_wasser`, 29 in `32_erde`, 21 in `33_shareef`, the S13 sections without healing potions.
+
+The outer time limit of `tools/autopilot.ps1` and of the test case is 10,800 s (SAC-6023).
 
 Stand davor (09.12.2026, unter Windows, Startwert 1): 129 Hilfen, 127 davon ohne Heiltrank im Rucksack. Was sie gesenkt hat (Karte 3706, alles mit denselben Eingaben, die ein Spieler hat): Kampfkünste mit der rechten Taste (`Autopilot::use_art`: wählt mit der linken Taste den Platz der bereiten Kunst, klickt dann mit der rechten auf den Gegner, wartet eine laufende Kunst ab; im Lauf 416 Einsätze), Beute einsammeln, die sich lohnt (Gold, Heiltränke, Runen, Besseres als er trägt, bis 6 Zellen, nur in Ruhe), und Anlegen und Runenlesen mit dem Rechtsklick im Rucksack (`Autopilot::scavenge`, `tidy`; "Besser" heißt Summe aus Schaden, Angriff, Verteidigung und Widerständen, Waffen nur gegen die Waffe derselben Art, keine Bögen). Die Startwerte 2 und 3 sind mit diesem Stand nicht neu gefahren. Die Zahlen des Kampfs sind gegen das Original gemessen und nicht härter (`module-combat.md` "Ist der Kampf zu hart?"). Die Zahl der Hilfen schwankt mit jeder Änderung am Zufall um ein Dutzend je Abschnitt (Beweis: derselbe Stand bis `22_khorad_nur` hatte 135, nach den Änderungen dieser Karte 115). Wer weit draußen fällt, steht wieder in der Kapelle (der Heimatpunkt, den die Skripte versetzen, ist von dort aus zu weit weg für die Wegmarken) und findet mit den Wegmarken nicht zurück.
 
@@ -170,9 +172,9 @@ Oder `sacred.exe -showcase-record <datei.mp4>` (Launcher: Reiter Developer, Feld
 | `27_buch` | S12 | the hologram (`res:18213`; its trigger `KellerEing50` covers only 3987..3988,6276..6278, so the route walks with radius 1) and the book, then Shareefa: Quest 61 begins | läuft |
 | `28_luft` | S12 | out through the cellar exit 5.7.4 to the click area of the element of air (`area 857 1755`) | läuft |
 | `29_feuer` | S13 | the ice dragon (`res:17563`), its rune and the teleporter back to the world, the caves 6.4a to 6.4d, the fire dragon (`res:17564`), the element of fire (`area 1740 4192`), out over the dragon's teleporter | läuft |
-| `30_staudamm` | S13 (65) | potions at Porto Vallum, the peat cutter (`res:18306`, `Init65`), his rune and the swamp teleporter, the pump switch of the dam in the mine 6.3 (`SwitchPump65`) | läuft |
+| `30_staudamm` | S13 (65) | the peat cutter (`res:18306`, `Init65`), his rune and the swamp teleporter, the pump switch of the dam in the mine 6.3 (`SwitchPump65`) | läuft |
 | `31_wasser` | S13 | the drained fortress through the caves 6.3c and 6.3d, the element of water (`area 200 3299`) | läuft |
-| `32_erde` | S13 | cave 6.2, the dark elf `res:17573` with the key to the locked door, the element of earth (`area 4513 489`) | läuft |
+| `32_erde` | S13 | cave 6.2, the dark elf `res:17573` with the key to the locked door, the Medusa guard that holds the second door, the element of earth (`area 4513 489`) | läuft |
 | `33_shareef` | S13 | Shareefa offers `DlgShareef67` (`expect dialog`) | läuft |
 
 ## Lücken
@@ -180,7 +182,7 @@ Oder `sacred.exe -showcase-record <datei.mp4>` (Launcher: Reiter Developer, Feld
 No `gap` line stops the run: it ends after `33_shareef` with Quest 61 open, all four elements taken and Shareefa's next dialog offered. Still to build, in the order of `docs/plan.md` steps S14 to S17: Quests 67, 71 to 74 and 81 with the credits (`GAMEFINALWIN81`). Where those scripts point: `docs/loesungsweg.md`.
 
 - `touch <name>` also clicks a named world object with a function (the pump switch `res:SCHALTER_STAUDAMM`), and `expect dialog <creature> <function>` checks which dialog a figure offers.
-- `buy` without a place picks the nearest merchant however far he is, and the hero then walks blindly towards him: give it the place (`30_staudamm` marches to Porto Vallum first).
+- `buy` without a place picks the nearest merchant however far he is, and the hero then walks blindly towards him: give it the place. The S13 sections do not shop: the detour to a merchant cost over 15 minutes per run, and `protect` carries the hero through (the helps go away in S17).
 - `talk` und `touch` zählen den Klick, wenn die Kreatur danach weg ist (Dämonenhorn `res:18238`: `Cinematic2` beginnt Quest 56 und entfernt sie), `22_khorad_nur` nutzt es.
 - Ganz ohne Hilfe laufen erst zwei von acht Startwerten (Median 2,5 bis zum Lager der Rebellen, Abschnitt "Hilfen"). Der Held ist dort mit Stufe 11 bis 16 unterwegs (rund 750 Tötungen) und kämpft sich durch dichte Goblinlager.
 

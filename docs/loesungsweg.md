@@ -104,7 +104,7 @@ The elements lie in closed areas of the map. A flood fill over the walkable cell
 | water needs quest 65: the peat cutter `res:18306` (3575,1386) asks to drain the sunken fortress (`Init65`) and drops the rune `res:17569` for the swamp teleporter | 3526,1353 to 3303,1155 | driven, script (`Dialog:DlgTorfstecher`, `sumpfrune61`) |
 | the pump switch `res:SCHALTER_STAUDAMM`: mine 6.3a, 6.3b; out over 6.3b2, whose door the switch opens | 3289,1121; 5071,937; switch 5673,1063; 5696,1057 to 3381,1229 | driven, script (`SwitchPump65`) |
 | water: caves 6.3c and 6.3d | 3564,1321; 86,3888 to 189,3270; element 200,3299 | driven, script |
-| earth: cave 6.2; the door `HQ_6.2_Tür1` (4454,605) is locked, the dark elf `res:17573` (4385,652) drops the key `res:17574` | 3174,1145 to 4592,984; element 4513,489 | driven, script (`OMO61Delfenheim61`, `delf_schluessel61`, `delf_tueren61`) |
+| earth: cave 6.2; the door `HQ_6.2_Tür1` (4454,605) is locked, the dark elf `res:17573` (4385,652) drops the key `res:17574`; behind it the Medusa guard (4498,571) holds `Medusa_Tür` (4497,566) shut until it is dead | 3174,1145 to 4592,984; element 4513,489 | driven, script (`OMO61Delfenheim61`, `delf_schluessel61`, `delf_tueren61`, `MedusaTürAuf61`) |
 
 Guides: Matt P's FAQ (cheatbook.de, above) names the fire dragon before the fire element, the mine with a switch that empties a pond before the water element and the dark elves before the earth element; it gives no places.
 
