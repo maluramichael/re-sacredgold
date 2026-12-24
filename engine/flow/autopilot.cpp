@@ -1781,7 +1781,9 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
         if (leave_menu(v, s)) return emit();
         start_errand(v, s);
         if (!errand_.verb.empty()) {
-            if (frames_ - errand_since_ > errand_limit_) {
+            // The limit is for the way there: an open shop is finished, else a sold thing stays on the pointer and
+            // the window covers the world.
+            if (frames_ - errand_since_ > errand_limit_ && !v.inventory_open()) {
                 end_errand(v, Step::Failed);
             } else if (!interrupt(v, errand_)) {
                 const Step e = run_step(v, errand_);
