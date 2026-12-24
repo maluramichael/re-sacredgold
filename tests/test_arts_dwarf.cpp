@@ -144,9 +144,9 @@ void check_flyer(ArtFixture& f) {
         check(started(f.arts().make(1083, near_id, n->x, n->y, 0)), "1083: made");
         for (double t = 0; t < 4.0 && f.arts().held_left(near_id) <= 0; t += kDt) f.run(kDt);
         check(f.arts().held_left(near_id) > 0, "1083: the target is thrown and held");
-        game::Creature* far = f.creature(far_id);  // another creature stands in the flyer's way
-        far->x = n->x + (n->x - f.hero().x) * 0.3;
-        far->y = n->y + (n->y - f.hero().y) * 0.3;
+        game::Creature* blocker = f.creature(far_id);  // another creature stands in the flyer's way
+        blocker->x = n->x + (n->x - f.hero().x) * 0.3;
+        blocker->y = n->y + (n->y - f.hero().y) * 0.3;
         f.run(0.5);
         check(f.lost(far_id) > 0 && f.arts().held_left(far_id) > 0.1,
               "1083: the creature in the way is struck and held 2 s, " + std::to_string(f.lost(far_id)) + ", " +
