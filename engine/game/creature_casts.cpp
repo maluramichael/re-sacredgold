@@ -242,7 +242,7 @@ bool CreatureSpells::cage(Creature& c, CreatureFight& f, double d, int spell) {
 bool CreatureSpells::band(Creature& c, CreatureFight& f, double d, const Band& keep) {
     const bool near = f.cast.after && d < keep.near_after;
     f.cast.after = false;
-    if ((!near && d <= keep.far) || f.cast.moves >= keep.limit) return false;
+    if ((!near && d <= keep.far_away) || f.cast.moves >= keep.limit) return false;
     double tx = 0, ty = 0;
     if (!target_point(f, &tx, &ty)) return false;
     const double l = (std::max)(1.0, d);

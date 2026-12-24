@@ -89,9 +89,9 @@ private:
         double at = 0;
     };
 
-    // The band a caster keeps: nearer than near_after after a cast or farther than far it walks, limit times.
+    // The band a caster keeps: nearer than near_after after a cast or farther than far_away it walks, limit times.
     struct Band {
-        double near_after = 0, far = 0;
+        double near_after = 0, far_away = 0;
         int limit = 0;
     };
     // Where and when a spot on the ground strikes.
