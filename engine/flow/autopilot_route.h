@@ -27,6 +27,7 @@
 //   gate <Name> <zx> <zy>   dasselbe für ein benanntes Objekt (Teleporter eines Skripts)
 //   hunt <cx> <cy> <r>      hingehen und jede angreifbare Kreatur bis r Zellen um die Stelle bekämpfen
 //   loot <r>                liegende Gegenstände bis r Zellen um den Helden anklicken
+//                           a thing whose pickup runs a script and that no click reaches: he walks up to it
 //   equip                   Inventar öffnen und einen Gegenstand aus dem Rucksack anlegen (schließen: key i)
 //   buy <n> [cx cy]         sell the loot to the merchant (nearest to the cell) and buy healing potions until n are in
 //                           the backpack; does without when he cannot be reached
