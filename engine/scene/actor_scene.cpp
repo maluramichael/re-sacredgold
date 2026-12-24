@@ -111,7 +111,8 @@ void apply_glow(SceneModel& m, double seconds, TextureLookup& lookup, TexturePag
 
 // Art 1010: the posed model turned and moved so that its neck is at the given hand, if one holds it.
 void hang_by_neck(SceneModel& m, const std::optional<Mat34>& hand) {
-    const int neck = hand ? find_bone(m.model().skeleton, "Bip01 Neck") : -1;
+    if (!hand) return;
+    const int neck = find_bone(m.model().skeleton, "Bip01 Neck");
     if (neck < 0) return;
     const Mat34 move = *hand * inverse(m.world()[size_t(neck)]);
     std::vector<Mat34> world = m.world();
