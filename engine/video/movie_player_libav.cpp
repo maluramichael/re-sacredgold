@@ -21,6 +21,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/file.h"
 #include "core/log.h"
 #include "platform/clock.h"
 #include "re/sdl/audio_output.h"
@@ -191,7 +192,7 @@ void MoviePlayer::Impl::close() {
 
 bool MoviePlayer::Impl::open_file(const std::string& path, std::string& why) {
     AVFormatContext* raw = nullptr;
-    int rc = avformat_open_input(&raw, ("file:" + path).c_str(), nullptr, nullptr);
+    int rc = avformat_open_input(&raw, ("file:" + native_path(path)).c_str(), nullptr, nullptr);
     if (rc < 0) {
         why = "Datei nicht lesbar: " + av_error(rc);
         return false;
@@ -330,7 +331,9 @@ void MoviePlayer::Impl::push_picture(FramePtr picture) {
 void MoviePlayer::Impl::push_sound(const AVFrame& frame) {
     pcm_piece.resize(size_t(frame.nb_samples) * 2);
     auto* out = reinterpret_cast<uint8_t*>(pcm_piece.data());
-    const int count = swr_convert(swr.get(), &out, frame.nb_samples, frame.extended_data, frame.nb_samples);
+    // FFmpeg 6 (Ubuntu 24.04) wants const uint8_t**, FFmpeg 7 const uint8_t* const*: this cast suits both.
+    auto** in = const_cast<const uint8_t**>(frame.extended_data);
+    const int count = swr_convert(swr.get(), &out, frame.nb_samples, in, frame.nb_samples);
     if (count <= 0) return;
 
     const double rate = info.audio_rate;

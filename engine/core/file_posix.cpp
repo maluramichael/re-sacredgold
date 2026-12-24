@@ -13,6 +13,8 @@
 #include <cstdlib>
 #include <stdexcept>
 
+#include <re/ci_path.h>
+
 #include "core/file.h"
 
 namespace sacred {
@@ -34,9 +36,8 @@ std::string path_join(const std::string& a, const std::string& b) {
 }
 
 std::string native_path(std::string path) {
-    for (char& c : path)
-        if (c == '\\') c = '/';
-    return path;
+    // The GOG data spells names as Windows forgives it (mp3/X.MP3 for "mp3/X.mp3").
+    return re::ci_path(std::move(path));
 }
 
 std::string exe_directory() {
