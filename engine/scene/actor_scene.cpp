@@ -371,7 +371,7 @@ void ActorScene::collect(const game::View& v, double now, std::vector<SceneObjec
         p.am = mount ? models_.get(s_.types().get(mount->type).model, now) : hero_model(now);
         if (p.am && p.am->model) {
             foot_point(h.x, h.y, p.fx, p.fy);
-            p.height = s_.game().hero_height();
+            p.height = s_.game().hero_height() + float(h.lift);
             game::grid_dir_to_model(h.dir_x, h.dir_y, p.a, p.b);
             const int wc = s_.has_combat() && !mount ? s_.combat().hero_pose().weapon_class : 0;
             p.motion = s_.game().flying() && !mount ? models_.flight_motion(*p.am, h.anim, wc)

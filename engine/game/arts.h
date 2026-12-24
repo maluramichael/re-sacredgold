@@ -266,6 +266,7 @@ private:
         bool stepping = false;                              // walking backwards away from a target too close
         int after_act = 0;                                  // world ticks since the act
         double fly = -1;                                    // Sekunden im Flug, < 0 nicht
+        double arc = 0;  // height of the jump's arc
         double aux[4] = {};                                 // Platz für die Sonderkünste der Klassen
         uint32_t aux_id = 0;
     };
@@ -400,7 +401,7 @@ private:
     void start_regen();
     // at_order: made where the order found the hero, so the class may cry (arts_cry.cpp).
     void begin(bool at_order);
-    void finish() { action_.id = 0; }
+    void finish();
     void run(double dt, bool world_tick);
     void cast();
     // ---- The way to the art's distance (arts_order.cpp, 0x4FD0F0) ----

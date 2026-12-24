@@ -1141,6 +1141,11 @@ void HeroArts::shoot_art_arrow(const Action& a, float factor) {
     bolts_.back().strike_factor = factor;
 }
 
+void HeroArts::finish() {
+    action_.id = 0;
+    s_.game().lift_hero(0);  // a jump cut off lands
+}
+
 bool HeroArts::bow_art(int id) const {
     return id >= 1069 && id <= 1071 && c_.hero_ranged();
 }
@@ -1435,6 +1440,7 @@ void HeroArts::run(double dt, bool world_tick) {
         a.fly += dt;
         const double f = (std::min)(1.0, a.fly / (std::max)(0.05, a.len * (a.aux[3] > 0 ? a.aux[3] : 0.25)));
         g.move_hero(a.from_x + (a.to_x - a.from_x) * f, a.from_y + (a.to_y - a.from_y) * f);
+        g.lift_hero(a.arc * (1.0 - 4.0 * (f - 0.5) * (f - 0.5)));
     }
     if (a.style == ArtStyle::Whirl) {  // 1.000 Grad je Sekunde (0x594C8F)
         const double turn = a.t * 1000.0 * kPi / 180.0;
@@ -1525,6 +1531,19 @@ void HeroArts::run(double dt, bool world_tick) {
                 a.from_y = h.y;
                 a.to_x = d > 1.0 ? tx - (tx - h.x) / d * stop : h.x;
                 a.to_y = d > 1.0 ? ty - (ty - h.y) / d * stop : h.y;
+                // An obstacle on the line ends the flight before it (0x44DFE0, as arrows pass: 0x636A60).
+                const double dx = a.to_x - a.from_x, dy = a.to_y - a.from_y;
+                const int steps = int(std::hypot(dx, dy) / 10.0) + 1;
+                for (int i = 1; i <= steps; ++i) {
+                    const double f = double(i) / steps;
+                    if (s_.terrain().spell_passes(unit_to_cell(a.from_x + dx * f), unit_to_cell(a.from_y + dy * f),
+                                                  h.floor))
+                        continue;
+                    a.to_x = a.from_x + dx * (i - 1) / steps;
+                    a.to_y = a.from_y + dy * (i - 1) / steps;
+                    break;
+                }
+                a.arc = d / 12.0;
                 a.fly = 0;
                 start_regen();
             }

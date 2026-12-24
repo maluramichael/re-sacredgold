@@ -55,6 +55,7 @@ bool way_reaches(const Path& p, double gx, double gy);
 struct Hero {
     double x = 0, y = 0;  // Welteinheiten
     int floor = 0;
+    double lift = 0;  // above the ground in a jump (0x44DFE0), only shown
     bool on_stairs = false;
     double dir_x = 1, dir_y = 1;  // Richtung im Raster (Welteinheiten), Vorgabe nach rechts unten
     Gait gait = Gait::Stand;
@@ -123,6 +124,7 @@ public:
         hero_.x = ux;
         hero_.y = uy;
     }
+    void lift_hero(double z) { hero_.lift = z; }
     // Blickrichtung im Raster setzen (Kampf: der Held wendet sich seinem Ziel zu, docs/module-combat.md).
     void face(double dx, double dy);
     // The walkable cells of the nearest ring around the hero that has any, at most rings away (0x5880CB); empty: none.

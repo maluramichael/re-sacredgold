@@ -200,6 +200,58 @@ SACRED_TEST_DATA(combat_arts_seraphim_bow) {
     }
 }
 
+// The jump 1017 (0x44DFE0): an arc of a twelfth of the distance, ended before what arrows do not pass.
+SACRED_TEST_DATA(combat_arts_jump) {
+    ArtFixture f(game_dir, 1);
+    f.arts().learn_all();
+    uint32_t gob = f.goblin(6);
+    const auto fly = [&]() {
+        double top = 0;
+        for (int i = 0; i < 900 && f.arts().busy(); ++i) {
+            f.run(kDt);
+            top = (std::max)(top, f.hero().lift);
+        }
+        return top;
+    };
+    f.recharge();
+    double x = f.hero().x, y = f.hero().y;
+    const game::Creature* t = f.creature(gob);
+    const double d = std::hypot(t->x - x, t->y - y);
+    check(started(f.arts().make(1017, gob, t->x, t->y, 0)), "1017 starts");
+    const double top = fly();
+    check(top > 0 && top <= d / 12.0, "arc " + num(top) + " for the distance " + num(d));
+    t = f.creature(gob);
+    check(f.hero().lift == 0 && std::hypot(t->x - f.hero().x, t->y - f.hero().y) < 120 && f.lost(gob) > 0,
+          "she lands at the goblin and strikes it");
+
+    // The goblin is behind something closed when she takes off: she lands before it.
+    again(f);
+    gob = f.goblin(4);
+    x = f.hero().x;
+    y = f.hero().y;
+    int wx = 0, wy = 0;
+    for (int r = 2; r < 40 && !wx; ++r)
+        for (int k = 0; k < 8 && !wx; ++k) {
+            static const int dx[8] = {1, 0, -1, 0, 1, -1, 1, -1}, dy[8] = {0, 1, 0, -1, 1, 1, -1, -1};
+            if (!f.s->terrain().spell_passes(f.hero().cell_x() + dx[k] * r, f.hero().cell_y() + dy[k] * r, 0)) {
+                wx = dx[k] * r;
+                wy = dy[k] * r;
+            }
+        }
+    check(wx || wy, "a closed cell near the place");
+    f.recharge();
+    t = f.creature(gob);
+    check(started(f.arts().make(1017, gob, t->x, t->y, 0)), "1017 starts again");
+    game::Creature* g = f.creature(gob);
+    g->x = g->home_x = game::cell_center_units(f.hero().cell_x() + wx * 2);
+    g->y = g->home_y = game::cell_center_units(f.hero().cell_y() + wy * 2);
+    fly();
+    const double wall = std::hypot(wx, wy) * (game::cell_center_units(1) - game::cell_center_units(0));
+    const double moved = std::hypot(f.hero().x - x, f.hero().y - y);
+    check(moved < wall && f.s->terrain().spell_passes(f.hero().cell_x(), f.hero().cell_y(), 0),
+          "she lands on open ground before it: " + num(moved) + " of " + num(wall));
+}
+
 // Alle Künste und Zauber der Seraphim an Goblins.
 SACRED_TEST_DATA(combat_arts_seraphim) {
     ArtFixture f(game_dir, 1);
