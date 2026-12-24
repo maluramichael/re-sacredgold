@@ -825,10 +825,16 @@ Autopilot::Step Autopilot::step_open(AutopilotView& v, const RouteStep& s) {
 
 Autopilot::Step Autopilot::step_area(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
-    if (!session || v.state() != State::Playing) return Step::Busy;
-    if (st_.tries > 0) return Step::Done;  // einmal angeklickt: was die Fläche auslöst, prüft ein `expect`
-    ++st_.tries;
+    const interact::Interaction* in = v.interaction();
+    if (!session || !in || v.state() != State::Playing) return Step::Busy;
     const int cx = number(s, 0), cy = number(s, 1);
+    // A blow at a foe drops the walk to the area: click again while it is still there, at most eight times. What
+    // the area does is checked by an `expect`.
+    if (st_.tries > 0) {
+        if (session->game().hero().gait != game::Gait::Stand) return Step::Busy;
+        if (!area_there(*in, cx, cy) || st_.tries >= 8) return Step::Done;
+    }
+    ++st_.tries;
     queue_.push_back(Micro());
     Micro m;
     m.op = Micro::Op::Aim;
