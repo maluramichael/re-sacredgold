@@ -11,8 +11,7 @@ loot 8
 shot 62-eisdrache
 march 820 1775 1
 gate 812 1770 2331 3552
-# The backpack is full of loot by now: sell it to the merchant, else the fire dragon's rune res:17566 finds no room and
-# the door of cave 6.4d stays locked (picking it up runs feuerrune61 a second time, which unlocks it).
+# The backpack is nearly full by now: sell the loot, the fire dragon's rune must find room.
 march 2084 3506 5
 buy 40 2084 3506
 march 2065 4079 3
@@ -23,7 +22,9 @@ march 1879 4184 3
 gate 1879 4184 993 4856
 march 800 4778 8
 hunt 795 4776 20
-loot 8
+# The dragon falls where the fight led him. Picking up his rune res:17566 runs feuerrune61 a second time, and only
+# that unlocks the door of cave 6.4d.
+loot 20
 shot 63-feuerdrache
 march 784 4801 3
 gate 784 4801 1708 4117
