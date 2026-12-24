@@ -155,9 +155,9 @@ float HeroArts::berserk_factor() const {
 }
 
 // The flyer's blows (0x44DFE0, 0x600340): the first creature alive and not big at the flyer's place takes the Dwarf's
-// ordinary strike, is thrown on along the flyer's heading plus the line to it at 0.9 of its way, and held 2 s; the flyer
-// keeps 0.9 of its way. Each creature takes one blow a flight. The blow lands without the roll of a hit (the hit's
-// kind 2 takes none, 0x56B130).
+// ordinary strike, is thrown on along the flyer's heading plus the line to it at 0.9 of its way, and held 2 s; the
+// flyer keeps 0.9 of its way. Each creature takes one blow a flight. The blow lands without the roll of a hit (the
+// hit's kind 2 takes none, 0x56B130).
 void HeroArts::bowl_over(uint32_t flyer, double heading_x, double heading_y) {
     Creature* fly = c_.creature(flyer);
     if (!fly) return;
@@ -188,8 +188,8 @@ void HeroArts::bowl_over(uint32_t flyer, double heading_x, double heading_y) {
 
 // His Rundum, Hardhit and Attacke with a gun (0x515522, 0x515C21 to 0x516028): one shot at each hit point of the clip,
 // the Rundum's first at its target, the next three at the nearest other foes within 1,000 in his sight (gathered at the
-// first shot), the fifth at no one; the Hardhit's and the Attacke's all at their one target, at any distance. Each turns
-// him to its creature and strikes it as an art of his, factor 0.8 + 0.1 L, then the gunfire sounds.
+// first shot), the fifth at no one; the Hardhit's and the Attacke's all at their one target, at any distance. Each
+// turns him to its creature and strikes it as an art of his, factor 0.8 + 0.1 L, then the gunfire sounds.
 void HeroArts::gather_gun_targets() {
     Action& a = action_;
     const Hero& h = s_.game().hero();
@@ -316,8 +316,8 @@ bool HeroArts::run_dwarf(double u, bool end) {
                 const double fx = a.face_x, fy = a.face_y, fl = (std::max)(1e-6, std::hypot(fx, fy));
                 const double ex = h.x + fx / fl * 300.0, ey = h.y + fy / fl * 300.0;
                 float damage[4] = {0, gun_damage(rules::kFire, w->b_base, w->b_step), 0, 0};
-                // max(2, floor((93 + 122 L) / (50 + 20 L))) s, 3 s at level 1: the record's +0x60 to +0x6C (the exe's table
-                // 0x94FDB0, read from the file; the table here keeps only the first two).
+                // max(2, floor((93 + 122 L) / (50 + 20 L))) s, 3 s at level 1: the record's +0x60 to +0x6C (the exe's
+                // table 0x94FDB0, read from the file; the table here keeps only the first two).
                 const double seconds = (std::max)(2.0, std::floor((w->c_base + w->c_step * L) / double(50 + 20 * L)));
                 for (const uint32_t id : foes_within(h.x, h.y, 360.0, FoeReach::Body)) {
                     const Creature* cr = c_.creature(id);
@@ -398,7 +398,8 @@ bool HeroArts::run_dwarf(double u, bool end) {
                 e.until = now_ + (w->c_base + w->c_step * L) / 100.0;
                 e.attack = e.defense = float(w->factor_base + w->factor_step * L);
                 add_effect(e);
-                // Each follower of his, whatever its distance, takes the same at half the values (0x5163BC to 0x5165E4).
+                // Each follower of his, whatever its distance, takes the same at half the values (0x5163BC to
+                // 0x5165E4).
                 for (const Creature& cr : s_.population().creatures())
                     if (cr.follows()) weaken(cr.id, 1089, e.attack * 0.5, e.until - now_);
                 start_regen();

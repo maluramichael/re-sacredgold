@@ -84,15 +84,18 @@ namespace {
 void check_greed_frenzy(ArtFixture& f) {
     // 55: the value of each drop of his kills is the record's value 1 at the level (15 + 5 L).
     check(f.arts().greed() == 0, "55: no greed before the art");
-    check(started(f.make(55, 0)) && f.arts().greed() == 20, "55: the greed's value 15 + 5 L, " + std::to_string(f.arts().greed()));
+    check(started(f.make(55, 0)) && f.arts().greed() == 20,
+          "55: the greed's value 15 + 5 L, " + std::to_string(f.arts().greed()));
 
     // 58 and 59: the armour's fire resistance and the steel's effect (0x52869E, 0x52888F).
     again(f);
     const float fire = f.ch().block().resistance[rules::kFire];
     check(started(f.make(58, 0)) && f.arts().effect_left(58) > 30 && f.ch().block().resistance[rules::kFire] > fire,
-          "58: the dwarven armour raises the fire resistance, " + num(fire) + " to " + num(f.ch().block().resistance[rules::kFire]));
+          "58: the dwarven armour raises the fire resistance, " + num(fire) + " to " +
+              num(f.ch().block().resistance[rules::kFire]));
     again(f);
-    check(started(f.make(59, 0)) && f.arts().effect_left(59) > 20, "59: the dwarven steel holds " + num(f.arts().effect_left(59)));
+    check(started(f.make(59, 0)) && f.arts().effect_left(59) > 20,
+          "59: the dwarven steel holds " + num(f.arts().effect_left(59)));
 
     // 1082: each landed strike raises the frenzy and with it the attack speed (0x56DC09, 0x584FFC).
     again(f);
@@ -106,7 +109,8 @@ void check_greed_frenzy(ArtFixture& f) {
         f.run(0.5);
         best = (std::max)(best, f.ch().block().attack_speed);
     }
-    check(best > speed0 && best <= 220, "1082: the attack speed climbs, " + std::to_string(speed0) + " to " + std::to_string(best));
+    check(best > speed0 && best <= 220,
+          "1082: the attack speed climbs, " + std::to_string(speed0) + " to " + std::to_string(best));
     f.combat().set_held(false);
 }
 
@@ -120,7 +124,8 @@ void check_war_cry(ArtFixture& f) {
     const float boosted = f.combat().ensure(friend_id)->block.attack;
     check(boosted > attack * 1.1f, "1089: the follower's A rises, " + num(attack) + " to " + num(boosted));
     f.run(40.0);
-    check(std::fabs(f.combat().ensure(friend_id)->block.attack - attack) < 0.5f, "1089: and falls back after 29.5 + 0.5 L s");
+    check(std::fabs(f.combat().ensure(friend_id)->block.attack - attack) < 0.5f,
+          "1089: and falls back after 29.5 + 0.5 L s");
 }
 
 void check_flyer(ArtFixture& f) {
@@ -157,7 +162,8 @@ void check_guns(ArtFixture& f) {
     inv.add_equipped(game::make_inventory_item(f.s->data(), 1855), 13);
     f.ch().set_difficulty(rules::Difficulty::Bronze);
     f.run(0.5);
-    check(f.combat().hero().gun_kind == 13, "pistol: the hero holds a gun, kind " + std::to_string(f.combat().hero().gun_kind));
+    check(f.combat().hero().gun_kind == 13,
+          "pistol: the hero holds a gun, kind " + std::to_string(f.combat().hero().gun_kind));
     const uint32_t first = f.goblin(3), second = f.goblin(3, 1), third = f.goblin(4);
     // A shot may miss: five casts, each of the three creatures must have been hit by then.
     bool made = true;
@@ -169,10 +175,11 @@ void check_guns(ArtFixture& f) {
     check(made, "1078 with a pistol: made");
     check(shots >= 15 && f.lost(first) > 0 && f.lost(second) > 0 && f.lost(third) > 0,
           "1078 with a pistol: the shots strike the target and the two others, " + std::to_string(shots) + ": " +
-              std::to_string(f.lost(first)) + ", " + std::to_string(f.lost(second)) + ", " + std::to_string(f.lost(third)));
+              std::to_string(f.lost(first)) + ", " + std::to_string(f.lost(second)) + ", " +
+              std::to_string(f.lost(third)));
     f.heal(first);
-    check(started(f.make(1080, first)) && f.arts().strikes() >= 2, "1080 with a pistol: all shots at the target, " +
-                                                                        std::to_string(f.arts().strikes()));
+    check(started(f.make(1080, first)) && f.arts().strikes() >= 2,
+          "1080 with a pistol: all shots at the target, " + std::to_string(f.arts().strikes()));
 }
 
 }  // namespace

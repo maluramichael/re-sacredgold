@@ -254,6 +254,7 @@ SACRED_TEST_DATA(combat_arts_wood_elf_more) {
               "1061 with the multi-shot: more arrows, " + std::to_string(f.arts().strikes()));
         again(f);
         gob = f.goblin(4);
-        check(started(f.make(1063, gob)) && f.arts().strikes() > 0, "1063 with the bow: arrows, " + std::to_string(f.arts().strikes()));
+        check(started(f.make(1063, gob)) && f.arts().strikes() > 0,
+              "1063 with the bow: arrows, " + std::to_string(f.arts().strikes()));
     }
 }

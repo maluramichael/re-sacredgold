@@ -162,7 +162,8 @@ void HeroCharacter::recompute() {
         block_.pace = int(float(block_.pace) * (1.0f + boost_.speed));
     }
     // The frenzy is added to the attack speed after the rest, the sum held at 220 (0x584FFC).
-    if (boost_.attack_speed_add != 0) block_.attack_speed = (std::min)(220, block_.attack_speed + boost_.attack_speed_add);
+    if (boost_.attack_speed_add != 0)
+        block_.attack_speed = (std::min)(220, block_.attack_speed + boost_.attack_speed_add);
     seen_revision_ = inv_.revision();
 }
 
@@ -208,8 +209,8 @@ bool HeroCharacter::read_rune(uint32_t item_id) {
 
 bool HeroBoost::operator==(const HeroBoost& o) const {
     return attack == o.attack && defense == o.defense && speed == o.speed && night == o.night && poison == o.poison &&
-           attack_speed_add == o.attack_speed_add &&
-           resist[0] == o.resist[0] && resist[1] == o.resist[1] && resist[2] == o.resist[2] && resist[3] == o.resist[3];
+           attack_speed_add == o.attack_speed_add && resist[0] == o.resist[0] && resist[1] == o.resist[1] &&
+           resist[2] == o.resist[2] && resist[3] == o.resist[3];
 }
 
 void HeroCharacter::set_boost(const HeroBoost& b) {

@@ -1213,10 +1213,11 @@ void HeroArts::shoot_bow_art(const Action& a) {
     // The record of the Wood Elf's art, whatever the class: 1061 to 1063 (the Seraphim's 1069 to 1071 less 8).
     const rules::WeaponArtRecord* wa = rules::known_weapon_art(a.id >= 1069 ? a.id - 8 : a.id);
     const int kind = (a.id - 1061) % 8;  // 0 the Rundum, 1 the Hardhit, 2 the Attacke
-    // Under the multi-shot each of her shots looses n arrows, each of 0.83^n of the damage (docs/re/fight.md "At range").
+    // Under the multi-shot each of her shots looses n arrows, each of 0.83^n of the damage (docs/re/fight.md "At
+    // range").
     const int n = multi_shot();
-    const float factor = (wa ? rules::weapon_art_damage_factor(*wa, a.level) : 1.0f) *
-                         (n > 1 ? float(std::pow(0.83, n)) : 1.0f);
+    const float factor =
+        (wa ? rules::weapon_art_damage_factor(*wa, a.level) : 1.0f) * (n > 1 ? float(std::pow(0.83, n)) : 1.0f);
     const Hero& h = s_.game().hero();
     const Creature* t = a.target && alive(a.target) ? c_.creature(a.target) : nullptr;
     const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;

@@ -1355,7 +1355,7 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
             if (t) dc.worn.push_back(t);
     }
     dc.luck = killer ? killer->block.luck : hero_block().luck;  // 840
-    dc.greed = killer ? 0 : own_greed();                         // the Dwarf's 55 (effect 42)
+    dc.greed = killer ? 0 : own_greed();                        // the Dwarf's 55 (effect 42)
     if (const ScriptDrop* sd = s_.host().drop_of(c.type)) {     // SetDrop (0x4B06D0)
         dc.script_item = uint32_t(sd->item);
         dc.script_chance = sd->chance;
