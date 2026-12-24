@@ -262,9 +262,9 @@ uint32_t HeroArts::summon_foe(const Summon& s) const {
     }
     const Hero& h = s_.game().hero();
     // The guarding bat takes only her own target: both ways that send a follower at a foe pass over its mark 0x200.
-    for (const uint32_t id : s.art == 1037 ? std::vector<uint32_t>()
-                                           : foes_within(h.x, h.y, c_.hero_ranged() ? kAlertRanged : kAlert,
-                                                         FoeReach::Center)) {
+    for (const uint32_t id : s.art == 1037
+                                 ? std::vector<uint32_t>()
+                                 : foes_within(h.x, h.y, c_.hero_ranged() ? kAlertRanged : kAlert, FoeReach::Center)) {
         const CreatureFight* f = c_.fight(id);
         if (f && f->target == 0 &&
             (f->phase == CreatureFight::Phase::Engaged || f->phase == CreatureFight::Phase::Strike))

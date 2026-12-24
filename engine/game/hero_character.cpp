@@ -227,8 +227,8 @@ bool HeroBoost::operator==(const HeroBoost& o) const {
     return attack == o.attack && defense == o.defense && speed == o.speed && night == o.night &&
            fire_flat == o.fire_flat && convert == o.convert && convert_to == o.convert_to && damage[0] == o.damage[0] &&
            damage[1] == o.damage[1] && damage[2] == o.damage[2] && damage[3] == o.damage[3] &&
-           attack_speed_add == o.attack_speed_add &&
-           resist[0] == o.resist[0] && resist[1] == o.resist[1] && resist[2] == o.resist[2] && resist[3] == o.resist[3];
+           attack_speed_add == o.attack_speed_add && resist[0] == o.resist[0] && resist[1] == o.resist[1] &&
+           resist[2] == o.resist[2] && resist[3] == o.resist[3];
 }
 
 void HeroCharacter::set_boost(const HeroBoost& b) {
