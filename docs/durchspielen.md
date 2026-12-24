@@ -176,10 +176,15 @@ Oder `sacred.exe -showcase-record <datei.mp4>` (Launcher: Reiter Developer, Feld
 | `31_wasser` | S13 | the drained fortress through the caves 6.3c and 6.3d, the element of water (`area 200 3299`) | läuft |
 | `32_erde` | S13 | cave 6.2, the dark elf `res:17573` with the key to the locked door, the Medusa guard that holds the second door, the element of earth (`area 4513 489`) | läuft |
 | `33_shareef` | S13 | Shareefa offers `DlgShareef67` (`expect dialog`) | läuft |
+| `34_stein5` | S14 | Shareefa (`DlgShareef67`, `Init67`): Quest 67 begins | läuft |
+| `35_hoehlen` | S14 | through the caves 6.5a to 6.5d to Shaddar's tower, the only way there on foot | läuft |
+| `36_keller` | S14 | the cellar (group 67), Shaddar's diary, the fifth element | läuft |
+| `37_lager` | S14 | back through the caves, the tavern and the canals to the rebel camp: `DlgShareef71`, `DlgPrinzValor71` (`Init71`), Quest 71 begins | läuft |
+| `38_hohenmut` | S14 | through the camp teleporter into Hohenmut, through the palace gate, DeMordrey and the guards fall, Valor offers `DlgPrinzValor72` | läuft |
 
 ## Lücken
 
-No `gap` line stops the run: it ends after `33_shareef` with Quest 61 open, all four elements taken and Shareefa's next dialog offered. Still to build, in the order of `docs/plan.md` steps S14 to S17: Quests 67, 71 to 74 and 81 with the credits (`GAMEFINALWIN81`). Where those scripts point: `docs/loesungsweg.md`.
+No `gap` line stops the run: it ends after `38_hohenmut` with Quest 71 open, DeMordrey dead and Valor's next dialog offered. Still to build, in the order of `docs/plan.md` steps S15 to S17: Quests 72 to 74 and 81 with the credits (`GAMEFINALWIN81`). Where those scripts point: `docs/loesungsweg.md`.
 
 - `touch <name>` also clicks a named world object with a function (the pump switch `res:SCHALTER_STAUDAMM`), and `expect dialog <creature> <function>` checks which dialog a figure offers.
 - `buy` without a place picks the nearest merchant however far he is, and the hero then walks blindly towards him: give it the place. The S13 sections do not shop: the detour to a merchant cost over 15 minutes per run, and `protect` carries the hero through (the helps go away in S17).
