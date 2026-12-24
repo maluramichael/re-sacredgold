@@ -99,7 +99,7 @@ void check_death_kiss(ArtFixture& f) {
     const float attack = f.combat().fight(gob)->block.attack;
     check(started(f.make(1033, gob)), "1033: Todeskuss");
     bool lowered = false, bled = false, other = false;
-    for (double t = 0; t < 12.0; t += kDt) {
+    for (int step = 0; step < 12 * 60; ++step) {
         f.run(kDt);
         const game::CreatureFight* gf = f.combat().fight(gob);
         lowered = lowered || (gf && gf->block.attack < attack);
@@ -202,6 +202,7 @@ void check_raise_chain(ArtFixture& f) {
         return check(false, "1034: raised for the chain");
     const int level = rf->level;
     std::vector<uint32_t> prey;
+    prey.reserve(6);
     for (int i = 0; i < 6; ++i) prey.push_back(f.goblin(2 + i / 2, i % 2));
     // The raised dead's kill: the creature dies and the combat tells the chain (Combat::strike_creature calls it).
     for (const uint32_t p : prey) {
