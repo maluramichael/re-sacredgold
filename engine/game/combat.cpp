@@ -305,13 +305,14 @@ void Combat::update_weapon() {
     const InventoryItem* w = right ? right : (left && left->category != rules::cat::Shield ? left : nullptr);
     hero_.weapon_type = w ? w->type : 0;
     hero_.weapon_class = w ? w->weapon_kind : 0;
+    hero_.gun_kind = w && (w->weapon_kind == 13 || w->weapon_kind == 14) ? w->weapon_kind : 0;
     if (hero_.weapon_class == 14) hero_.weapon_class = 12;
     const uint32_t p = w && w->type < g.items.size() ? g.items[w->type].sound_profile() : 0;
     hero_.weapon_profile = p ? p : 502;
     // In the night form she moves with class 0, the claws (0x5467C9), and a bow does not shoot (0x4E03AD). The equipped
     // weapon keeps its type: damage, bonuses and skill still come from it (0x5796A0 asks 0x546F80, which knows no
     // form).
-    if (hero_type() == rules::kVampiressNight) hero_.weapon_class = 0;
+    if (hero_type() == rules::kVampiressNight) hero_.weapon_class = hero_.gun_kind = 0;
 }
 
 bool Combat::holds_weapon(uint32_t type) const {
@@ -1230,6 +1231,7 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art, float a
         rules::roll_rare_effect(random_, rules::critical_chance(hero_block().critical)))
         res.damage = rules::critical_damage(random_, res.damage);
     if (res.hit) res.damage = arts_->bloodlust_strike(res.damage);
+    if (res.hit) arts_->frenzy_strike();
     if (cheat_kill_) {
         res.hit = true;
         res.damage = (std::max)(res.damage, f->health);
@@ -1315,6 +1317,16 @@ void Combat::kill(Creature& c, CreatureFight& f, Slayer by) {
     }
 }
 
+int Combat::own_greed() const {
+    return arts_ ? arts_->greed() : 0;
+}
+
+const CreatureRecord& Combat::paying_record(const Creature& c, const CreatureRecord& rec) const {
+    const int32_t own = arts_ ? arts_->changed_from(c.id) : -1;
+    const CreatureRecord* pay = own >= 0 ? s_.data().creatures.find(uint32_t(own)) : nullptr;
+    return pay ? *pay : rec;
+}
+
 // Beute, dann Erfahrung (0x533BA8, items.md "Who drops"): die Beute rechnet noch mit der Stufe vor dem Aufstieg.
 void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& rec) {
     // Beute (rules::roll_drops): Gegenstände an der Leiche (items.md "On the ground").
@@ -1343,6 +1355,7 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
             if (t) dc.worn.push_back(t);
     }
     dc.luck = killer ? killer->block.luck : hero_block().luck;  // 840
+    dc.greed = killer ? 0 : own_greed();                         // the Dwarf's 55 (effect 42)
     if (const ScriptDrop* sd = s_.host().drop_of(c.type)) {     // SetDrop (0x4B06D0)
         dc.script_item = uint32_t(sd->item);
         dc.script_chance = sd->chance;
@@ -1361,13 +1374,20 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
         ++stats_.drops;
         emit(CombatEvent::Kind::Loot, 0, c.id, int(drops_.size() - 1), c.x, c.y, c.floor);
     }
-    // Erfahrung (rules::kill_experience, 0x57D860).
+    pay_experience(c, f, rec, killer);
+}
+
+// Erfahrung (rules::kill_experience, 0x57D860).
+void Combat::pay_experience(const Creature& c, const CreatureFight& f, const CreatureRecord& rec,
+                            const RemoteHero* killer) {
     const rules::DifficultyRules dr = rules::difficulty_rules(balance_, difficulty_);
     rules::KillContext k;
     k.creature_level_bronze = rules::bronze_level(f.level, dr.off_level_proz, dr.base_off_level);
     k.hero_level = killer ? killer->block.level : hero_level();
-    k.exp_a = rec.exp_a;
-    k.exp_b = rec.exp_b;
+    // A changeling pays by its own type, though it drops by the animal's (0x57D860 reads the stats' type).
+    const CreatureRecord& pay = paying_record(c, rec);
+    k.exp_a = pay.exp_a;
+    k.exp_b = pay.exp_b;
     k.difficulty = difficulty_;
     k.boss = f.block.boss;
     k.champion = f.block.champion;

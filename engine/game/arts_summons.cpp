@@ -4,7 +4,8 @@
 // arts.md ("The special arrows", "The Wood Elf's spells", "The Vampiress's", dort an der Exe gelesen, hier nicht selbst
 // nachgeprüft): eine Kreatur je Wolf und Einhorn, Spinnen mit der Wirkung 29 (15 s, dann Leben 0). Was Gefolge ohne
 // Befehl tun, steht dort ("by the alert of a creature coming at her, by the tail of a strike at her, and by her own
-// fight"); hier vermutet vereinfacht: ein Feind, der den Helden angreift, sonst das Ziel des Helden. Die Seite 3 und
+// fight"); Gefolge folgt den Regeln von 0x4E0010 (SAC-6046): der Alarm eines Feindes, der den Herrn angreift (350,
+// 600 mit Fernwaffe), im Kampf das zweitnächste Ziel der Feindesliste (innerhalb 350) sonst das Ziel des Herrn. Die Seite 3 und
 // das Bit 0 des Flagworts (feindlich zu den Feinden) gibt es hier nicht: gerufene Kreaturen haben kein Bit 0.
 #include <algorithm>
 #include <cmath>
@@ -22,7 +23,8 @@
 namespace sacred::game {
 namespace {
 constexpr double kSpiderSeek = 600.0;    // Spinnen suchen den nächsten Feind in diesem Umkreis (vermutet)
-constexpr double kFollowerSeek = 800.0;  // Gefolge hilft gegen Feinde in diesem Umkreis des Helden (vermutet)
+constexpr double kAlert = 350.0, kAlertRanged = 600.0;  // 0x4E0010: Feinde, die auf den Helden zukommen
+constexpr double kHostileList = 1000.0;                 // die Liste der Feinde des Helden (docs/re/motions.md)
 }  // namespace
 
 bool HeroArts::queue_summon(const SummonOrder& order) {
@@ -192,8 +194,10 @@ int HeroArts::bat_level() const {
     return (std::max)(c_.hero_level(), middle);
 }
 
-// Wen eine gerufene Kreatur angreift: Spinnen das Ziel des Pfeils, dann den nächsten Feind bei sich; Gefolge einen
-// Feind, der den Helden angreift, sonst das Ziel des Helden (vermutet vereinfacht).
+// Wen eine gerufene Kreatur angreift: Spinnen das Ziel des Pfeils, dann den nächsten Feind bei sich (vermutet: dort
+// steht nur "event 0x100 with the target's id"). Gefolge nach der Weise des Originals (ai.md "Followers", 0x4E0010,
+// 0x4F4044): ein Feind, der auf den Helden zukommt, binnen 350 (600 mit Fernwaffe); sonst, wenn der Held kämpft, der
+// zweitnächste Feind der Liste des Helden binnen 350 um ihn, wo es zwei gibt, sonst das Ziel des Helden.
 uint32_t HeroArts::summon_foe(const Summon& s) const {
     const Creature* me = c_.creature(s.id);
     if (!me) return 0;
@@ -203,23 +207,18 @@ uint32_t HeroArts::summon_foe(const Summon& s) const {
         return near.empty() ? 0 : near.front();
     }
     const Hero& h = s_.game().hero();
-    uint32_t best = 0;
-    double best_d = 1e18;
-    for (const uint32_t id : foes_within(h.x, h.y, kFollowerSeek, FoeReach::Center)) {
+    for (const uint32_t id : foes_within(h.x, h.y, c_.hero_ranged() ? kAlertRanged : kAlert, FoeReach::Center)) {
         const CreatureFight* f = c_.fight(id);
-        const Creature* cr = c_.creature(id);
-        if (!f || !cr || f->target != 0 ||
-            (f->phase != CreatureFight::Phase::Engaged && f->phase != CreatureFight::Phase::Strike))
-            continue;
-        const double d = std::hypot(cr->x - me->x, cr->y - me->y);
-        if (d < best_d) {
-            best_d = d;
-            best = id;
-        }
+        if (f && f->target == 0 && (f->phase == CreatureFight::Phase::Engaged || f->phase == CreatureFight::Phase::Strike))
+            return id;
     }
-    if (best) return best;
+    if (c_.hero_.phase == HeroFight::Phase::Idle) return 0;
+    const std::vector<uint32_t> list = foes_within(h.x, h.y, kHostileList, FoeReach::Center);
+    if (list.size() >= 2)
+        if (const Creature* second = c_.creature(list[1]); second && std::hypot(second->x - h.x, second->y - h.y) <= kAlert)
+            return list[1];
     const uint32_t t = c_.hero_.target;
-    return c_.hero_.phase != HeroFight::Phase::Idle && t && alive(t) && c_.attackable(t) ? t : 0;
+    return t && alive(t) && c_.attackable(t) ? t : 0;
 }
 
 // Was nach Ablauf der Wartezeit gerufen werden soll, entsteht jetzt.

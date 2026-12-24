@@ -197,7 +197,7 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
     } else {
         const PerKind rolled = roll_record(r, atk);
         res.chance = hit_chance(A, D);
-        res.hit = roll_hit(r, res.chance);
+        res.hit = roll_hit(r, res.chance) || ctx.no_roll;  // the roll is drawn all the same
         if (!res.hit) return res;
         res.rolled = rolled;
         // Betäubung 862 (0x56D685): gewürfelt, auch wenn der Angreifer die Wirkung nicht hat.

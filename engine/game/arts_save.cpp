@@ -209,6 +209,15 @@ void HeroArts::save(SaveWriter& w) const {
         io(id);
         io(held_.at(id).confused_until);
     });
+    // Appended later: the Wood Elf's changelings, who must come back as what they were.
+    std::vector<uint32_t> changed;
+    for (const auto& [id, h] : held_)
+        if (h.changed_until > 0) changed.push_back(id);
+    list(io, changed, [&](uint32_t id) {
+        io(id);
+        const Held& h = held_.at(id);
+        all(io, h.changed_until, h.real_type, h.real_flags);
+    });
 }
 
 void HeroArts::load(SaveReader& r) {
@@ -229,6 +238,13 @@ void HeroArts::load(SaveReader& r) {
             uint32_t id = 0;
             io(id);
             io(held_[id].confused_until);
+        }
+    if (r.remaining() != 0)
+        for (size_t i = r.count(kMinEntry); i > 0; --i) {
+            uint32_t id = 0;
+            io(id);
+            Held& h = held_[id];
+            all(io, h.changed_until, h.real_type, h.real_flags);
         }
     apply_boost();  // what the effects lay on the hero, and the flight
 }

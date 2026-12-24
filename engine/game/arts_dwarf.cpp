@@ -13,6 +13,7 @@
 #include "game/game.h"
 #include "game/hero_character.h"
 #include "game/hero_inventory.h"
+#include "game/path.h"
 #include "game/session.h"
 #include "game/terrain.h"
 #include "gamedata/gamedata.h"
@@ -22,6 +23,7 @@ namespace sacred::game {
 namespace {
 
 constexpr int kCannonSlot = 14;
+constexpr double kGunReach = 1000.0;  // the others his Rundum shoots at stand within this of him (0x5370B0)
 
 // Faktor g der Geschütze (0x4D21C0): 1 + a2 / BalanceGeschick + Kurve der Fertigkeit 2 / 100.
 double gun_factor(const rules::CombatBlock& b, const rules::Balance& bal) {
@@ -106,6 +108,42 @@ ArtOrder HeroArts::may_make_dwarf(uint16_t id, const Creature* /*t*/) const {
     }
 }
 
+const HeroArts::Effect* HeroArts::berserk_effect() const {
+    for (const Effect& e : effects_)
+        if (e.key == 1082 && now_ < e.until) return &e;
+    return nullptr;
+}
+
+// What each drop of his kills gets (the effect 42 of the greed, 55): the value 1 of the record at the effect's level
+// (items.md "Drops", 0x4D26B0), 0 without it.
+int HeroArts::greed() const {
+    for (const Effect& e : effects_)
+        if (e.key == 55 && now_ < e.until)
+            if (const rules::SpellRecord* s = rules::known_spell(55)) return rules::spell_value(*s, 1, e.level);
+    return 0;
+}
+
+// A landed strike (0x56DC09): the frenzy climbs a third of the way to the whole value 28 + 2 L; with no effect 47 it is
+// 0. The attack speed's getter adds it (0x584FFC), at most 220.
+void HeroArts::frenzy_strike() {
+    const Effect* e = berserk_effect();
+    const double whole = e ? 28.0 + 2.0 * e->level : 0.0;
+    frenzy_ = !e ? 0.0 : frenzy_ < whole ? frenzy_ + (whole - frenzy_) / 3.0 : whole;
+    if (int(frenzy_) != frenzy_given_) apply_boost();
+}
+
+// The update (0x537E57) lowers it by the effect's value 5 a second, a fifth of that while he fights, to 0.
+void HeroArts::tick_frenzy(double dt) {
+    if (frenzy_ <= 0) return;
+    if (!berserk_effect()) {
+        frenzy_ = 0;
+    } else {
+        const bool fighting = playing() || c_.hero_.phase != HeroFight::Phase::Idle || c_.time_ < c_.hero_.fight_until;
+        frenzy_ = (std::max)(0.0, frenzy_ - 5.0 * (fighting ? 0.2 : 1.0) * dt);
+    }
+    if (int(frenzy_) != frenzy_given_) apply_boost();
+}
+
 float HeroArts::berserk_factor() const {
     for (const Effect& e : effects_) {
         if (e.key != 1082 || now_ >= e.until || c_.hero_dead()) continue;
@@ -114,6 +152,81 @@ float HeroArts::berserk_factor() const {
         return float(1.0 + p / 100.0 * (1.0 - health / most));
     }
     return 1.0f;
+}
+
+// The flyer's blows (0x44DFE0, 0x600340): the first creature alive and not big at the flyer's place takes the Dwarf's
+// ordinary strike, is thrown on along the flyer's heading plus the line to it at 0.9 of its way, and held 2 s; the flyer
+// keeps 0.9 of its way. Each creature takes one blow a flight. The blow lands without the roll of a hit (the hit's
+// kind 2 takes none, 0x56B130).
+void HeroArts::bowl_over(uint32_t flyer, double heading_x, double heading_y) {
+    Creature* fly = c_.creature(flyer);
+    if (!fly) return;
+    const double size = double(s_.types().get(fly->type).hit_size);
+    for (const uint32_t id : foes_within(fly->x, fly->y, size, FoeReach::Body)) {
+        Held& held = held_[flyer];
+        if (id == flyer || std::find(held.bowled.begin(), held.bowled.end(), id) != held.bowled.end()) continue;
+        Creature* hit = c_.creature(id);
+        const CreatureRecord* rec = hit ? s_.data().creatures.find(uint32_t(hit->type)) : nullptr;
+        if (!hit || !rec || (rec->flags & (CreatureRecord::kBig | CreatureRecord::kFly))) continue;
+        held.bowled.push_back(id);
+        double lx = hit->x - fly->x, ly = hit->y - fly->y;
+        const double ll = (std::max)(1e-6, std::hypot(lx, ly));
+        lx = lx / ll + heading_x;
+        ly = ly / ll + heading_y;
+        const double l = (std::max)(1e-6, std::hypot(lx, ly));
+        strike(id, 1.0f, StrikeRoll::Sure);
+        Held& thrown = held_[id];
+        thrown.dx = lx / l;
+        thrown.dy = ly / l;
+        thrown.slide = held.slide * 0.9;
+        thrown.hold_until = (std::max)(thrown.hold_until, now_ + 2.0);
+        held.slide *= 0.9;
+        burst(hit->x, hit->y, hit->floor, 0xffffffd0u, 30, 0.4);
+        return;  // the first one a frame
+    }
+}
+
+// His Rundum, Hardhit and Attacke with a gun (0x515522, 0x515C21 to 0x516028): one shot at each hit point of the clip,
+// the Rundum's first at its target, the next three at the nearest other foes within 1,000 in his sight (gathered at the
+// first shot), the fifth at no one; the Hardhit's and the Attacke's all at their one target, at any distance. Each turns
+// him to its creature and strikes it as an art of his, factor 0.8 + 0.1 L, then the gunfire sounds.
+void HeroArts::gather_gun_targets() {
+    Action& a = action_;
+    const Hero& h = s_.game().hero();
+    a.aux[3] = 1;  // gathered once: `aux[0..2]` the ids, `aux[3]` 1
+    size_t n = 0;
+    for (const uint32_t id : foes_within(h.x, h.y, kGunReach, FoeReach::Center)) {
+        const Creature* cr = c_.creature(id);
+        if (id == a.target || n >= 3 || !cr) continue;
+        if (straight_line(s_.terrain(), CellPos{h.cell_x(), h.cell_y(), h.floor},
+                          CellPos{unit_to_cell(cr->x), unit_to_cell(cr->y), -1}, nullptr))
+            a.aux[n++] = double(id);
+    }
+}
+
+void HeroArts::run_gun(double u, float factor) {
+    Action& a = action_;
+    const Hero& h = s_.game().hero();
+    Game& g = s_.game();
+    if (a.aux[3] == 0) gather_gun_targets();
+    while (a.next_point < a.n_points && u >= a.points[a.next_point]) {
+        const int k = a.next_point++;
+        uint32_t id = a.target;
+        if (a.id == 1078 && k > 0) id = k <= 3 ? uint32_t(a.aux[k - 1]) : 0;
+        const Creature* cr = id ? c_.creature(id) : nullptr;
+        if (cr)
+            g.face(cr->x - h.x, cr->y - h.y);
+        else if (std::hypot(a.px - h.x, a.py - h.y) > 1.0)
+            g.face(a.px - h.x, a.py - h.y);
+        if (cr && alive(id)) {
+            strike(id, factor);
+            burst(cr->x, cr->y, cr->floor, 0xffffe0a0u, 12, 0.2);  // the impact 1151
+        }
+        if (k == 0) start_regen();
+        burst(h.x, h.y, h.floor, 0xffffd060u, 10, 0.15);  // the flash 1172 at the gun
+        c_.shot_sound();
+    }
+    if (a.next_point >= a.n_points) a.acted = true;
 }
 
 // Ruf des Todes (62): Wert der Wirkung 46, den die Tode und die Zeit verändern (tick_daemon).
@@ -174,6 +287,8 @@ bool HeroArts::run_dwarf(double u, bool end) {
                     held.dx = (t->x - h.x) / d;
                     held.dy = (t->y - h.y) / d;
                     held.slide = s * 1.875;
+                    held.flyer = true;
+                    held.bowled.clear();
                     held.hold_until = now_ + (std::max)(2.0, 2.0 * L + 3.0 - M);
                     strike(a.target, rules::weapon_art_damage_factor(*w, L));
                     burst(t->x, t->y, t->floor, 0xffffffd0u, 50, 0.6);
@@ -201,7 +316,9 @@ bool HeroArts::run_dwarf(double u, bool end) {
                 const double fx = a.face_x, fy = a.face_y, fl = (std::max)(1e-6, std::hypot(fx, fy));
                 const double ex = h.x + fx / fl * 300.0, ey = h.y + fy / fl * 300.0;
                 float damage[4] = {0, gun_damage(rules::kFire, w->b_base, w->b_step), 0, 0};
-                const double seconds = (std::max)(2.0, 2.0 + L);  // 3 s auf Stufe 1 (die Formel ist nicht gelesen)
+                // max(2, floor((93 + 122 L) / (50 + 20 L))) s, 3 s at level 1: the record's +0x60 to +0x6C (the exe's table
+                // 0x94FDB0, read from the file; the table here keeps only the first two).
+                const double seconds = (std::max)(2.0, std::floor((w->c_base + w->c_step * L) / double(50 + 20 * L)));
                 for (const uint32_t id : foes_within(h.x, h.y, 360.0, FoeReach::Body)) {
                     const Creature* cr = c_.creature(id);
                     if (segment_distance(cr->x, cr->y, h.x, h.y, ex, ey) <= 50.0 + s_.types().get(cr->type).hit_size)
@@ -271,7 +388,7 @@ bool HeroArts::run_dwarf(double u, bool end) {
             }
             return true;
         }
-        case 1089:  // Kriegsschrei: A und D + 0,4 + 0,1 L für 29,5 + 0,5 L Sekunden (Gefolge fehlt)
+        case 1089:  // Kriegsschrei: A und D + 0,4 + 0,1 L für 29,5 + 0,5 L Sekunden, Gefolge zu halben Werten
             if (!a.acted && u > 0.8) {
                 a.acted = true;
                 Effect e;
@@ -281,6 +398,9 @@ bool HeroArts::run_dwarf(double u, bool end) {
                 e.until = now_ + (w->c_base + w->c_step * L) / 100.0;
                 e.attack = e.defense = float(w->factor_base + w->factor_step * L);
                 add_effect(e);
+                // Each follower of his, whatever its distance, takes the same at half the values (0x5163BC to 0x5165E4).
+                for (const Creature& cr : s_.population().creatures())
+                    if (cr.follows()) weaken(cr.id, 1089, e.attack * 0.5, e.until - now_);
                 start_regen();
                 burst(h.x, h.y, h.floor, 0xffffc040u, 70, 0.8);
             }
@@ -304,7 +424,7 @@ bool HeroArts::cast_dwarf() {
     e.from = now_;
     e.until = now_ + seconds;
     switch (id) {
-        case 55:  // Gier: sein D durch (100 + 10 L) / 100 geteilt (die Beute der Kills fehlt)
+        case 55:  // Gier: sein D durch (100 + 10 L) / 100 geteilt, die Beute der Kills: greed()
             e.defense = float(100.0 / (100.0 + 10.0 * L) - 1.0);
             break;
         case 56: {  // Tellerminen: jede Sekunde eine, wo keine im Umkreis 50 liegt, ⌊min(11, v0 / v1)⌋ in allem

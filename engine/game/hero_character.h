@@ -37,6 +37,7 @@ struct HeroBoost {
     float resist[4] = {};           // zu den Widerständen
     float poison = 0;               // added to the poison damage factor (effect 6, art 1047)
     float speed = 0;                // Anteil auf Angriffstempo und Gang
+    int attack_speed_add = 0;       // points on the attack speed, the Dwarf's frenzy (1082, 0x584FFC)
     bool night = false;             // Nachtform der Vampirin (Wirkung 22): Grundwerte des Typs 7 (0x557977)
     bool operator==(const HeroBoost& o) const;
 };
