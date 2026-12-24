@@ -1427,6 +1427,12 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
                 enemy = 0;
             }
         }
+        // Given up on as a blocker, yet it keeps striking from one cell beyond reach and he does not get past (a big
+        // spider): back at it, else he stands there for good.
+        if (!enemy && st_.stuck >= 3 && s.verb != "talk" && s.verb != "touch") {
+            const uint32_t striker = attacker(*session, 5);
+            if (st_.refused.count(striker)) enemy = striker;
+        }
         if (enemy) {
             if (session->combat().arts().playing()) {  // eine Kunst wird gespielt: nichts dazwischen klicken (geht er
                                                        // noch hin, gibt ein Klick sie auf)
