@@ -187,7 +187,8 @@ std::vector<RouteSection> load_routes(const std::string& dir, int hero_class) {
         for (const std::string& n : names) add(dir, n);
         return out;
     }
-    // Andere Klassen: der gemeinsame Programmstart (01_start) und dann ihr eigener Weg aus klasse<n>.
+    // Other classes: the common program start (01_start), their own way from klasse<n> to Treville, then the chapters
+    // every class shares, from 09_porto on (the script trees are the same from quest 43).
     if (hero_figure_index(hero_class) < 0)
         throw std::runtime_error("keine Klasse " + std::to_string(hero_class) + " (1 bis 6, 8, 9)");
     const std::string own = path_join(dir, "klasse" + std::to_string(hero_class));
@@ -195,6 +196,8 @@ std::vector<RouteSection> load_routes(const std::string& dir, int hero_class) {
     if (names.empty()) throw std::runtime_error("keine Routen für Klasse " + std::to_string(hero_class) + " in " + own);
     add(dir, "01_start.route");
     for (const std::string& n : names) add(own, n);
+    for (const std::string& n : route_names(dir))
+        if (n >= "09") add(dir, n);
     return out;
 }
 

@@ -92,6 +92,13 @@ SACRED_TEST(autopilot_routes_only_player_commands) {
     check(all.size() >= 7 && steps > 60,
           "Routen: " + std::to_string(all.size()) + " Abschnitte, " + std::to_string(steps) + " Befehle");
     check(all.front().name == "01_start", "der Lauf beginnt beim Programmstart");
+    for (const int hero_class : {2, 3, 4, 5, 6, 8, 9}) {
+        const std::vector<RouteSection> own = load_routes(route_dir(), hero_class);
+        size_t porto = 0;
+        while (porto < own.size() && own[porto].name != "09_porto") ++porto;
+        check(own.front().name == "01_start" && porto > 1 && porto < own.size() && own.back().name == all.back().name,
+              "class " + std::to_string(hero_class) + ": own start, then the common chapters from 09_porto to the end");
+    }
     bool refused = true;
     for (const char* cheat : {"tp 1 2", "spawn 76 1 2", "attack", "give 5", "setvar a 1", "load 6", "save 6",
                               "cell 1 2", "cam 1 2", "follow", "zoom 2", "skip", "quit"})
