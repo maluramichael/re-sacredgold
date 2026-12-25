@@ -33,9 +33,8 @@ class Interaction;
 
 namespace sacred::flow {
 
-// Alle *.route des Ordners nach Namen; wirft, wenn keine da ist. Mit einer anderen Klasse als 1 (Seraphim, Nummern wie
-// bei -class): der gemeinsame Programmstart 01_start, die Routen aus dem Unterordner klasse<n> und dann die
-// gemeinsamen ab 09_porto.
+// Alle *.route des Ordners nach Namen; wirft, wenn keine da ist. Eine andere Klasse als 1 (Seraphim, Nummern wie bei
+// -class) spielt 01_start, die Routen aus dem Unterordner klasse<n> und dann die gemeinsamen ab 09_porto.
 std::vector<RouteSection> load_routes(const std::string& dir, int hero_class = 1);
 // Platz der Klasse in der Heldenwahl (Figur 0 bis 7), -1 für eine Klasse, die es nicht gibt.
 int hero_figure_index(int hero_class);
