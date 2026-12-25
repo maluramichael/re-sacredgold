@@ -290,3 +290,5 @@ Chain_Leap 0x5B46CA l
 Trap_Factor 0x5AC6BF l
 Stats_ApplyEffect12 0x57C35D l
 NetScript_InfoPlayer 0x4AE350 f
+Creature_EquipSlot 0x555E00 f
+Items_ClassHasSlot 0x43F3B0 f

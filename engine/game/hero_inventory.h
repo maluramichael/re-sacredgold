@@ -21,6 +21,7 @@
 //     führt die Hände über die fünf Waffensätze der Leiste, docs/re/inventory.md §5; hier nur Satz 1).
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <vector>
@@ -155,6 +156,13 @@ public:
     // ---- Rechtsklick ----
     InventoryResult equip_from_backpack(uint32_t id, const rules::RequirementInput& who);
     InventoryResult unequip_to_backpack(int slot);
+
+    // ---- Picked up from the world (0x558080) ----
+    // Puts a usable item straight on: a weapon into a hand only while both hands are empty, anything else into the
+    // first slot of its kind (hands excluded) that is empty or holds a stock piece (`stock`, destroyed then).
+    // false: it belongs into the backpack.
+    bool equip_picked(const InventoryItem& it, const rules::RequirementInput& who,
+                      const std::function<bool(uint32_t type)>& stock);
 
     // ---- Regeln ohne Änderung ----
     // Darf der Held den Gegenstand benutzen (Klassenbits, Waffenart, Anforderungen)?

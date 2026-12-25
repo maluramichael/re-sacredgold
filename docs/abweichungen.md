@@ -82,7 +82,7 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 - Der Held und die Truhe in der Kapelle stehen rund 25 Bildzeilen höher als im Original, die Welt deckt sich (`p09-kapelle`, 07.12.2026): Standhöhe auf Ebene 1 prüfen.
 - Kreaturen öffnen keine Türen, kämpfen nicht gegeneinander, keine mitkämpfenden NPCs.
 - Kreaturen haben Stufe 1, wenn der Sektor keine Spawnwerte liefert; Waffen der Kreaturen aus ihrer Ausrüstung fehlen.
-- A thrown item lies on the ground at once, without its flight (`0x44DED0`); only the weapon of the Gladiator's 1013 flies (`combat/kampfkuenste.md`). Picked up items go to the backpack, in the original into a free slot that takes them (`0x558080`), here only a weapon while no hand holds one. Closing the inventory puts a held item back into the backpack, in the original it stays on the pointer.
+- A thrown item lies on the ground at once, without its flight (`0x44DED0`); only the weapon of the Gladiator's 1013 flies (`combat/kampfkuenste.md`). A picked up item goes into a free matching slot as in the original (`module-hud.md` "Regeln des Inventars"), except that a crossbow goes into the right hand (the original's `0x54ACC0` names the left one). Closing the inventory puts a held item back into the backpack, in the original it stays on the pointer.
 - Nur Waffensatz 1, keine Punkte verteilen.
 - KI der Bürger nur Schlendern um die Heimat (keine Häuser, Tageszeiten).
 - Mehrspieler: Kreaturen, Kampf und Beute laufen je Rechner, nicht beim Host.

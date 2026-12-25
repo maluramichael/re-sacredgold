@@ -349,6 +349,25 @@ int HeroInventory::slot_for(const InventoryItem& it) const {
     return first;
 }
 
+bool HeroInventory::equip_picked(const InventoryItem& it, const rules::RequirementInput& who,
+                                 const std::function<bool(uint32_t type)>& stock) {
+    if (may_use(it, who) != InventoryResult::Ok) return false;
+    if (it.category == rules::cat::Weapon) {
+        if (worn_[rules::kLeftHand] || worn_[rules::kRightHand]) return false;
+        const int hand = slot_takes(rules::kRightHand, it) ? int(rules::kRightHand) : int(rules::kLeftHand);
+        return slot_takes(hand, it) && add_equipped(it, hand) != 0;
+    }
+    for (int s = 0; s < rules::kEquipSlots; ++s) {
+        if (s == rules::kLeftHand || s == rules::kRightHand || !slot_takes(s, it)) continue;
+        if (const InventoryItem* old = item(worn_[size_t(s)])) {
+            if (!stock(old->type)) continue;
+            remove(old->id);
+        }
+        return add_equipped(it, s) != 0;
+    }
+    return false;
+}
+
 bool HeroInventory::clear_other_hand(int slot, const InventoryItem& it) {
     int other = -1;
     if (slot == rules::kRightHand && rules::two_handed(it.weapon_kind, it.type)) other = rules::kLeftHand;

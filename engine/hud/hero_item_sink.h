@@ -1,12 +1,14 @@
 #pragma once
 // Ablage der Interaktion (engine/interact, ItemSink) im Inventar des Helden: Gegenstände aus Kisten und vom
-// Boden gehen über HeroCharacter::give_item in den Rucksack (erste freie Stelle spaltenweise), Gold und
+// Boden gehen in einen passenden freien Platz der Ausrüstung (HeroInventory::equip_picked), sonst in den Rucksack
+// (erste freie Stelle spaltenweise), Gold und
 // Goldhaufen in die Börse (docs/module-interact.md "Schnittstelle zum Inventar", docs/module-hud.md).
 // Fragt die Sitzung bei jedem Aufruf nach dem Helden, damit sie schon vor dem Laden angehängt werden kann.
 #include <cstdint>
 
 #include "game/hero_character.h"
 #include "game/session.h"
+#include "gamedata/gamedata.h"
 #include "interact/interaction.h"
 
 namespace sacred::hud {
@@ -15,7 +17,7 @@ class HeroItemSink final : public interact::ItemSink {
 public:
     explicit HeroItemSink(game::GameSession& session) : session_(session) {}
 
-    // false ohne Helden oder ohne Platz im Rucksack: der Gegenstand bleibt liegen.
+    // false ohne Helden oder ohne Platz am Körper und im Rucksack: der Gegenstand bleibt liegen.
     bool take_item(const interact::LootItem& item) override {
         if (!session_.has_character()) return false;
         game::HeroCharacter& hero = session_.character();
@@ -26,7 +28,12 @@ public:
         game::InventoryItem it = game::make_inventory_item(session_.data(), item.type, &item.values);
         it.name_key = item.name_key;
         it.socketed = item.socketed;
-        if (into_bare_hand(hero, it)) return true;
+        // Items.pak flag 0x2000000 (0x426550): a stock piece such as the hair of the Seraphim gives way (0x555E00).
+        const auto stock = [this](uint32_t type) {
+            const ItemTable& items = session_.data().items;
+            return type < items.size() && (items[type].flags_word() & 0x2000000u) != 0;
+        };
+        if (hero.inventory().equip_picked(it, hero.requirements(), stock)) return true;
         return hero.inventory().add_item(std::move(it)) != 0;
     }
     int64_t gold() const override { return session_.has_character() ? session_.character().inventory().gold() : 0; }
@@ -40,21 +47,6 @@ public:
     }
 
 private:
-    // A weapon picked up while the hero holds none goes into a hand (0x558080), as after the throw of 1013.
-    static bool into_bare_hand(game::HeroCharacter& hero, const game::InventoryItem& it) {
-        game::HeroInventory& inv = hero.inventory();
-        if (it.category != rules::cat::Weapon) return false;
-        for (const int slot : {int(rules::kLeftHand), int(rules::kRightHand)}) {
-            const game::InventoryItem* held = inv.item(inv.equipped(slot));
-            if (held && held->category == rules::cat::Weapon) return false;
-        }
-        if (game::HeroInventory::may_use(it, hero.requirements()) != game::InventoryResult::Ok) return false;
-        const int slot = !inv.equipped(rules::kRightHand) && inv.slot_takes(rules::kRightHand, it)
-                             ? int(rules::kRightHand)
-                             : inv.slot_for(it);
-        return slot >= 0 && !inv.equipped(slot) && inv.add_equipped(it, slot) != 0;
-    }
-
     game::GameSession& session_;
 };
 
