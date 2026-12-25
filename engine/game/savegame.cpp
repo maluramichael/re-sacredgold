@@ -36,6 +36,7 @@ constexpr uint32_t kTagTimers = save_tag('T', 'M', 'R', 'S');   // Zeitgeber der
 constexpr uint32_t kTagTargets = save_tag('C', 'T', 'G', 'T');  // Gegner der Kreaturen im Kampf (Attack 92)
 constexpr uint32_t kTagLevels = save_tag('C', 'L', 'V', 'L');   // Stufen der Füllkreaturen (Karte 3615)
 constexpr uint32_t kTagScene = save_tag('S', 'C', 'E', 'N');    // Modi und Warteschlangen der Skripte (#3705)
+constexpr uint32_t kTagSpells = save_tag('C', 'S', 'P', 'L');   // the scripts' spells on creatures (+0x2B6)
 // Noch zu lernende Fertigkeiten (Karte 3717). Fehlt er, folgen sie aus Stufe und gehaltenen Fertigkeiten.
 constexpr uint32_t kTagLearn = save_tag('L', 'E', 'R', 'N');
 constexpr uint32_t kTagCombos = save_tag('C', 'M', 'B', 'O');  // saves without it: four empty combos
@@ -218,6 +219,16 @@ void write_levels(SaveWriter& w, const std::vector<Creature>& creatures) {
         if (has(c)) {
             w.u32(c.id);
             w.i32(c.level);
+        }
+}
+
+void write_spells(SaveWriter& w, const std::vector<Creature>& creatures) {
+    const auto has = [](const Creature& c) { return c.spell != 0; };
+    w.count(size_t(std::count_if(creatures.begin(), creatures.end(), has)));
+    for (const Creature& c : creatures)
+        if (has(c)) {
+            w.u32(c.id);
+            w.u8(c.spell);
         }
 }
 
@@ -1003,6 +1014,7 @@ struct Staged {
     std::vector<ScriptWalk> script_walks;
     bool has_functions = false;
     std::vector<std::pair<uint32_t, int>> levels;  // Kennung, Stufe
+    std::vector<std::pair<uint32_t, uint8_t>> spells;
     std::vector<CreatureFunctions> functions;
     std::vector<ScriptTimer> timers;
     SceneState scene;
@@ -1109,6 +1121,12 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
     } else if (tag == kTagArts) {
         st.arts.assign(body.begin(), body.end());
         return;  // checked as HeroArts::load reads it
+    } else if (tag == kTagSpells) {
+        st.spells.resize(r.count(5));
+        for (auto& s : st.spells) {
+            s.first = r.u32();
+            s.second = r.u8();
+        }
     } else if (tag == kTagLevels) {
         st.levels.resize(r.count(8));
         for (auto& l : st.levels) {
@@ -1124,7 +1142,7 @@ bool is_core_tag(uint32_t t) {
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
            t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions ||
-           t == kTagBar || t == kTagArts;
+           t == kTagBar || t == kTagArts || t == kTagSpells;
 }
 
 constexpr bool kFlying = true;
@@ -1171,6 +1189,9 @@ void apply(GameSession& s, Staged& st) {
     for (const auto& l : st.levels)
         for (Creature& c : st.creatures)
             if (c.id == l.first) c.level = l.second;
+    for (const auto& sp : st.spells)
+        for (Creature& c : st.creatures)
+            if (c.id == sp.first) c.spell = sp.second;
     if (st.has_functions) {
         std::map<uint32_t, const CreatureFunctions*> of;
         for (const CreatureFunctions& f : st.functions) of[f.id] = &f;
@@ -1316,6 +1337,11 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         write_levels(w, s.population().creatures());
         append_section(out, kTagLevels, w);
+    }
+    {
+        SaveWriter w;
+        write_spells(w, s.population().creatures());
+        append_section(out, kTagSpells, w);
     }
     {
         SaveWriter w;

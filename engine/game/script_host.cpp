@@ -12,6 +12,7 @@
 #include "events/events.h"
 #include "game/clock.h"
 #include "game/combat.h"
+#include "game/creature_spells.h"
 #include "game/fill_packs.h"
 #include "game/horses.h"
 #include "game/sector_store.h"
@@ -151,6 +152,7 @@ void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
     if (s.record) {
         c.flags = creature_mode_flags(marker_tags(*s.record), &hostile);
         c.services = service_bits(*s.record);
+        if (const Operand* o = s.record->find(0x67)) c.spell = scripted_spell(o->s);
         c.dialog = s.record->find(0x09) != nullptr;
         if (const Operand* d = s.record->find(0x09)) c.dialog_name = d->s;
     }
@@ -633,7 +635,10 @@ void GameScriptHost::set_npc_state(const Record& r) {
             *hero_home_ = CellPos{h->v[0], h->v[1], (std::max)(0, h->v[2])};
         return;
     }
-    if (Creature* c = n ? pop_.find_creature(n->s) : nullptr) apply_state(*c, r, true);
+    if (Creature* c = n ? pop_.find_creature(n->s) : nullptr) {
+        apply_state(*c, r, true);
+        if (const Operand* o = r.find(0x67)) c->spell = scripted_spell(o->s);
+    }
 }
 
 void GameScriptHost::set_group_state(const Record& r) {

@@ -317,6 +317,7 @@ public:
         uint32_t profile = 0;  // Tonprofil der Waffe
         int spell = 0;         // a spell the target may turn aside (art 1046), 0 none
         double hold = 0;       // seconds of stone or cage
+        double knock = 0;      // units pushed away from the attacker (spell 29)
     };
     using HeroHitHook = std::function<void(uint8_t player, const HeroHit& hit)>;
     void set_hero_hit_hook(HeroHitHook f) { hero_hit_hook_ = std::move(f); }

@@ -388,6 +388,7 @@ struct ItemSums {
     std::array<int, kAttributes> attributes{};
     float spell_regen = 0, art_regen = 0;          // 813, 814 in Prozent
     float luck = 0, experience = 0, critical = 0;  // 840, 843, 859
+    float magic_defence = 0;                       // 858
     std::map<int, int> arts;                       // Wirkung unter 200 oder ab 1000: Bonusstufen der Kunst
 };
 
@@ -454,6 +455,8 @@ ItemSums sum_items(const std::vector<const ItemValues*>& items, int hero_class, 
                 n.luck += value;
             } else if (effect == 843) {
                 n.experience += value;
+            } else if (effect == 858) {
+                n.magic_defence += value;
             } else if (effect == 859) {
                 n.critical += value;
             } else if (effect < 200 || (effect >= 1000 && effect <= 1200)) {
@@ -679,6 +682,7 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
     k.experience_percent = items.experience;
     k.experience_factor = 1.0f + sets.experience;
     k.critical = items.critical + sets.critical;
+    k.magic_defence = items.magic_defence + sets.magic_defence;
     HealthInput h;
     h.b0 = class_record.base[kStrength];
     h.b3 = class_record.base[kPhysRegen];

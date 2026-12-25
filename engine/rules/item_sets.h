@@ -63,6 +63,7 @@ enum class SetField : uint8_t {
     StrengthDamage,  // physisch min und max + floor(a0 floor(c D) / 100) (Set 24)
     Equalize,        // Sets 33..38: alle Schäden floor(a0/2)..a0, alle Widerstände a1, ersetzt die der Items
     Critical,        // + c D zur Wirkung 859 (kritischer Treffer, 0x56E8CC)
+    MagicDefence,    // + c D to effect 858 (0x561860)
     Luck,            // Glück (Wirkung 840) mal (1 + c D) (0x564A60)
     Experience       // Erfahrung für Tötungen mal (1 + c D) (0x57DDE3)
 };
@@ -99,6 +100,7 @@ struct SetSums {
     int strength_damage = 0;  // Prozent der Stärke
     bool equalize = false;
     float critical = 0;
+    float magic_defence = 0;
     float luck = 0, experience = 0;  // Faktor 1 + x
 };
 // counts: Teile je Set (count_worn); full: Sets, deren Sockelbedingung erfüllt ist. Reihenfolge Set 1 aufwärts.

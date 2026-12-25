@@ -23,15 +23,13 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kBody = 40.0;  // ponytail: one size for every hero, the type's size if a near miss matters
 
-double dist(double ax, double ay, double bx, double by) {
-    return std::hypot(ax - bx, ay - by);
-}
+using casting::dist;
 bool down(const CreatureFight& f) {
     return f.phase == CreatureFight::Phase::Dying || f.phase == CreatureFight::Phase::Dead;
 }
 // Which spells the target may turn aside (0x561860; the objects of 50, 52, 69, 70 and 71 do not ask).
 bool turnable(int spell) {
-    return spell != 50 && spell != 52 && spell != 69 && spell != 70 && spell != 71;
+    return spell < kSpit && spell != 50 && spell != 52 && spell != 69 && spell != 70 && spell != 71;
 }
 // The kind the demon prince's fan deals, by its type (0x5B25BC): physical, fire, magic, poison.
 int fan_kind(int32_t type) {
@@ -54,7 +52,10 @@ uint32_t spell_color(int spell) {
         case 38:
         case 39:
         case 40:
+        case kSpit:
+        case 1052:
             return 0xff40a040u;
+        case kShot:
         case 53:
             return 0xffffffffu;
         default:
@@ -63,12 +64,6 @@ uint32_t spell_color(int spell) {
 }
 double value(const rules::SpellRecord& s, int j, int level) {
     return rules::spell_value(s, j, level);
-}
-// The first value divided by value k, without their caps (26, 34, 39), at least 1.
-int count_of(const rules::SpellRecord& s, int k, int level, int most) {
-    const double a = s.value_base[0] + double(s.value_step[0]) * level;
-    const double b = s.value_base[k] + double(s.value_step[k]) * level;
-    return std::clamp(int(std::floor(b > 0 ? a / b : 1.0)), 1, most);
 }
 
 }  // namespace
@@ -79,7 +74,9 @@ void CreatureSpells::reset() {
     missiles_.clear();
     boosts_.clear();
     shown_.clear();
-    held_until_ = 0;
+    pending_.clear();
+    summoned_.clear();
+    held_until_ = tend_at_ = 0;
 }
 
 void CreatureSpells::hold_hero(double seconds) {
@@ -115,13 +112,42 @@ bool CreatureSpells::hero_point(uint32_t hero, double* x, double* y, int* floor)
     return true;
 }
 
+// 0x561860: the hero's magic defence v against X = (1 + c / 100) L, c the caster's Magic Lore curve:
+// turned aside with v / (v + X).
+bool CreatureSpells::defends(uint32_t caster, int caster_level) {
+    const float v = c_.hero_block().magic_defence;
+    if (v <= 0) return false;
+    double lore = 0;
+    if (const CreatureFight* f = c_.fight(caster))
+        for (const rules::SkillSlot& s : f->block.skills)
+            if (s.id == 14 && s.level > 0) lore = rules::skill_curve(c_.balance().curve(rules::bal::MK), s.level);
+    const double x = (1.0 + 0.01 * lore) * caster_level;
+    return double(c_.random().next() % 100) < 100.0 * v / (v + x);
+}
+
+void CreatureSpells::knock_hero(uint32_t caster, double units) {
+    const Creature* c = c_.creature(caster);
+    if (!c || hero_held() || units <= 0) return;
+    const Hero& h = s_.game().hero();
+    const double hx = h.x, hy = h.y, l = dist(c->x, c->y, hx, hy);
+    if (l < 1.0) return;
+    double x = hx, y = hy;
+    for (double step = 20.0; step <= units; step += 20.0) {
+        const double nx = hx + (hx - c->x) / l * step, ny = hy + (hy - c->y) / l * step;
+        if (!s_.terrain().walkable(unit_to_cell(nx), unit_to_cell(ny), h.floor)) break;
+        x = nx, y = ny;
+    }
+    s_.game().stop();
+    s_.game().move_hero(x, y);
+}
+
 // ---- The act ----------------------------------------------------------------------------------------------------
 
 void CreatureSpells::act(Creature& c, CreatureFight& f) {
     const int spell = f.cast.spell;
     const int level = rules::npc_art_level(c_.balance(), f.level, f.block.boss, f.block.champion);
     const CreatureCast cast{c.id, spell, level, f.cast.x, f.cast.y, f.cast.floor};
-    if (spell == 7 || spell == 43 || spell == 72)
+    if (spell == 2 || spell == 7 || spell == 24 || spell == 43 || spell == 72)
         release_support(cast, c);
     else
         release(cast);
@@ -139,6 +165,14 @@ void CreatureSpells::release_support(const CreatureCast& cast, Creature& c) {
         return;
     }
     const CreatureFight* f = c_.fight(c.id);
+    if (f && f->cast.aid == kHeroAid) {
+        if (!c_.hero_dead()) c_.set_hero_health(c_.hero_health() + int(value(*s, 0, cast.level)));
+        return;
+    }
+    if (cast.spell != 7) {
+        if (f) shield(cast, f->cast.aid);
+        return;
+    }
     CreatureFight* friendly = f ? c_.ensure(f->cast.aid) : nullptr;
     const Creature* other = friendly ? c_.creature(friendly->id) : nullptr;
     if (!other || down(*friendly)) return;
@@ -146,6 +180,50 @@ void CreatureSpells::release_support(const CreatureCast& cast, Creature& c) {
     c_.arts_->fx_art_ = 7;
     c_.arts_->burst(other->x, other->y, other->floor, 0xff60ff60u, 60, 0.8);
     c_.arts_->fx_art_ = 0;
+}
+
+// 2 and 24 on a friend: the record's pairs for its first value in seconds, as on a hero (0x5B2600); 24 also
+// burns about the friend once a second. ponytail: it deflects no arrows.
+void CreatureSpells::shield(const CreatureCast& cast, uint32_t id) {
+    const rules::SpellRecord* s = rules::known_spell(cast.spell);
+    CreatureFight* f = c_.ensure(id);
+    if (!s || !f || down(*f) || boosted(id)) return;
+    const int L = cast.level;
+    Boost b{id, now_ + value(*s, 0, L)};
+    b.attack = 1.0f + float(rules::spell_pair(*s, rules::kPairAttack, L)) * 0.01f;
+    b.defense = 1.0f + float(rules::spell_pair(*s, rules::kPairDefense, L)) * 0.01f;
+    for (int k = 0; k < 4; ++k) b.resist[k] = float(rules::spell_pair(*s, rules::kPairResist + k, L));
+    apply(b, 1.0f);
+    boosts_.push_back(b);
+    if (cast.spell != 24) return;
+    Missile m;
+    m.caster = cast.creature;
+    m.spell = 24;
+    m.level = f->level;
+    m.floor = cast.floor;
+    m.follow = id;
+    m.radius = 120.0;
+    m.rehit = 1.0;
+    m.start = now_ + 1.0;
+    m.until = b.until;
+    spell_damage(24, L, m.damage);
+    missiles_.push_back(m);
+}
+
+void CreatureSpells::apply(const Boost& b, float sign) {
+    CreatureFight* f = c_.ensure(b.id);
+    if (!f) return;
+    f->block.attack *= sign > 0 ? b.attack : 1.0f / b.attack;
+    f->block.defense *= sign > 0 ? b.defense : 1.0f / b.defense;
+    for (size_t k = 0; k < 4; ++k) f->block.resistance[k] += sign * b.resist[k];
+}
+
+// 0x56A800: the record's damages times MagieAll of the level 5 L - 2; 0x56B130 then weighs the caster's level.
+void CreatureSpells::spell_damage(int spell, int level, float (&damage)[4]) const {
+    const rules::SpellRecord* s = rules::known_spell(spell);
+    const float all = rules::level_band_factor(c_.balance(), 5 * level - 2, true);
+    for (int k = 0; k < 4; ++k)
+        damage[k] = s ? (std::min)(65534.0f, std::floor(float(rules::spell_pair(*s, k, level)) * all)) : 0.0f;
 }
 
 // 0x523220: a dead hostile creature of the caster's sector stands up whole; its next death gives no experience.
@@ -173,16 +251,16 @@ void CreatureSpells::raise_dead(const Creature& caster) {
 
 // 72: the mage is marked for 8 s (no second cast), the terror sprinters (211, 349) within 270 fight harder.
 void CreatureSpells::boost_sprinters(const Creature& caster, int level) {
-    boosts_.push_back({caster.id, now_ + 8.0, 1.0f, 0.0f});
+    boosts_.push_back({caster.id, now_ + 8.0});
     for (const Creature& t : s_.population().creatures()) {
         if (t.gone || (t.type != 211 && t.type != 349) || boosted(t.id) || dist(t.x, t.y, caster.x, caster.y) > 270.0)
             continue;
         CreatureFight* f = c_.ensure(t.id);
         if (!f || down(*f)) continue;
-        const Boost b{t.id, now_ + 20.0 + 6.0 * level, float(300 + 30 * level) / 100.0f, float(10 + 10 * level)};
-        f->block.attack *= b.factor;
-        f->block.defense *= b.factor;
-        for (float& r : f->block.resistance) r += b.resist;
+        Boost b{t.id, now_ + 20.0 + 6.0 * level};
+        b.attack = b.defense = float(300 + 30 * level) / 100.0f;
+        std::fill(std::begin(b.resist), std::end(b.resist), float(10 + 10 * level));
+        apply(b, 1.0f);
         boosts_.push_back(b);
     }
 }
@@ -193,7 +271,7 @@ void CreatureSpells::release(const CreatureCast& cast) {
     const Creature* c = c_.creature(cast.creature);
     const CreatureFight* f = c_.fight(cast.creature);
     const rules::SpellRecord* s = rules::known_spell(cast.spell);
-    if (!c || !f || !s) return;
+    if (!c || !f) return;
     Missile m;
     m.caster = cast.creature;
     m.spell = cast.spell;
@@ -203,10 +281,13 @@ void CreatureSpells::release(const CreatureCast& cast) {
     m.x = c->x;
     m.y = c->y;
     m.start = now_;
-    // 0x56A800: the record's damages times MagieAll of the level 5 L - 2; 0x56B130 then weighs the caster's level.
-    const float all = rules::level_band_factor(c_.balance(), 5 * cast.level - 2, true);
-    for (int k = 0; k < 4; ++k)
-        m.damage[k] = (std::min)(65534.0f, std::floor(float(rules::spell_pair(*s, k, cast.level)) * all));
+    m.foes = !f->hostile;
+    if (cast.spell == 3 || cast.spell >= kSpit) {
+        release_special(cast, *c, m);
+        return;
+    }
+    if (!s) return;
+    spell_damage(cast.spell, cast.level, m.damage);
     switch (cast.spell) {
         case 5:
         case 29:
@@ -217,6 +298,7 @@ void CreatureSpells::release(const CreatureCast& cast) {
         case 70:
             release_missiles(cast, *c, m);
             break;
+        case 11:
         case 26:
         case 39:
         case 69:
@@ -244,14 +326,14 @@ void CreatureSpells::release_missiles(const CreatureCast& cast, const Creature& 
         case 5:
             fly(aim, 130.0 + 8.0 * level, 2.0 + 0.5 * level, 50.0);
             break;
-        case 29: {  // ponytail: without the knock back of the hero (the effect of the kind 3)
+        case 29: {  // the fan of souls; each strike knocks back (strike)
             const int n = std::clamp(int(value(s, 0, level)), 1, 20);
             m.rehit = 1.0;
             for (int i = 0; i < n; ++i) fly(aim - 0.05 * n + 0.1 * (i + 1), 200.0, 2.0, 50.0);
             break;
         }
         case 34: {
-            const int n = count_of(s, 1, level, 20);
+            const int n = casting::count(s, 1, level, 20);
             const double d = std::clamp(far, 50.0, 300.0);
             m.rehit = 1.0;
             for (int i = 0; i < n; ++i) fly(aim + (15.0 / d) * (i + 1 - n / 2.0), 150.0, 3.0, 40.0);
@@ -321,7 +403,11 @@ void CreatureSpells::release_spots(const CreatureCast& cast, const Creature& c, 
             m.turn = 100.0;
             add_spot(m, {cast.x, cast.y, 0.0, value(s, 0, cast.level)});
             break;
-        case 53:  // the goblins' ball lands after 2/3 s; ponytail: it summons nothing where it strikes nobody
+        case 17:  // the light blades about the caster
+            m.radius = 110.0;
+            add_spot(m, {c.x, c.y});
+            break;
+        case 53:  // the goblins' ball lands after 2/3 s; where it strikes nobody it summons (tick)
             m.radius = 20.0;
             add_spot(m, {cast.x, cast.y, 2.0 / 3.0});
             break;
@@ -336,8 +422,14 @@ void CreatureSpells::release_fields(const CreatureCast& cast, const Creature& c,
     const int level = cast.level;
     auto unit = [&] { return double(c_.random().next() % 1000) / 1000.0; };
     switch (cast.spell) {
+        case 11:  // ponytail: the fire circle stands where the original's flames circle
+            m.rehit = 1.0;
+            m.radius = 50.0;
+            for (int i = 0; i < 5; ++i)
+                add_spot(m, {c.x + std::cos(2 * kPi * i / 5) * 80.0, c.y + std::sin(2 * kPi * i / 5) * 80.0, 0.0, 3.0});
+            break;
         case 26: {
-            const int n = count_of(s, 1, level, 16);
+            const int n = casting::count(s, 1, level, 16);
             m.radius = 65.0;
             for (int i = 0; i < n; ++i) {
                 const double x = cast.x + 120.0 - unit() * 240.0, y = cast.y + 120.0 - unit() * 240.0;
@@ -346,7 +438,7 @@ void CreatureSpells::release_fields(const CreatureCast& cast, const Creature& c,
             break;
         }
         case 39: {
-            const int n = count_of(s, 2, level, 10);
+            const int n = casting::count(s, 2, level, 10);
             m.rehit = 1.0;
             for (int i = 0; i < n; ++i) {
                 const double x = cast.x + 75.0 - unit() * 150.0, y = cast.y + 75.0 - unit() * 150.0;
@@ -432,6 +524,14 @@ bool CreatureSpells::strike(const Missile& m, uint32_t hero) {
             rules::resolve_strike(c_.balance(), c_.random(), f->block, r ? r->block : c_.hero_block(), ctx);
         if (!res.hit) return true;
         hit.damage = res.damage;
+        // 29: a hero under 0.4 caster levels plus 5 spell levels is pushed by the first value instead.
+        const rules::SpellRecord* s = m.spell == 29 ? rules::known_spell(29) : nullptr;
+        const int sl = rules::npc_art_level(c_.balance(), m.level, f->block.boss, f->block.champion);
+        if (s && double(r ? r->block.level : c_.hero_level()) < 0.4 * m.level + 5.0 * sl) {
+            hit.damage = 0;
+            hit.knock = value(*s, 1, sl);
+            hit.hold = 3.0;
+        }
     }
     if (!hero)
         c_.apply_remote_hit(hit);
@@ -441,6 +541,10 @@ bool CreatureSpells::strike(const Missile& m, uint32_t hero) {
 }
 
 void CreatureSpells::strike_area(Missile& m) {
+    if (m.foes) {
+        strike_foes(m);
+        return;
+    }
     bool any = false;
     for (const uint32_t h : heroes()) {
         double x = 0, y = 0;
@@ -453,14 +557,21 @@ void CreatureSpells::strike_area(Missile& m) {
     c_.arts_->fx_art_ = uint16_t(m.spell);
     c_.arts_->burst(m.x, m.y, m.floor, spell_color(m.spell), 45, 0.35);
     c_.arts_->fx_art_ = 0;
-    if (m.rehit > 0)
+    if (m.rehit > 0) {
         m.next = now_ + m.rehit;
-    else
+    } else {
         m.until = now_;
+        m.next = 1e18;
+    }
 }
 
 void CreatureSpells::tick(double dt) {
     now_ += dt;
+    spawn_pending();
+    if (now_ >= tend_at_) {
+        tend_at_ = now_ + 0.5;
+        tend_allies();
+    }
     for (size_t i = 0; i < shown_.size();) {
         if (shown_[i].at > now_) {
             ++i;
@@ -471,21 +582,25 @@ void CreatureSpells::tick(double dt) {
     }
     for (Missile& m : missiles_) {
         if (now_ < m.start) continue;
-        if (!move(m, dt))
+        const Creature* on = m.follow ? c_.creature(m.follow) : nullptr;
+        if (on) m.x = on->x, m.y = on->y;
+        const CreatureFight* bearer = on ? c_.fight(m.follow) : nullptr;
+        if ((m.follow && (!on || (bearer && down(*bearer)))) || !move(m, dt))
             m.until = now_;
         else if (now_ >= m.next && !m.harmless)
             strike_area(m);
+        // The goblins' ball that struck nobody brings a goblin where it landed.
+        if (m.spell == 53 && !m.harmless && now_ >= m.until && m.next < 1e17) {
+            const Creature* c = c_.creature(m.caster);
+            if (c)
+                pending_.push_back({0, summoned_type(c->type, c_.random().next() % 2 != 0), m.level, m.x, m.y, m.floor});
+        }
     }
     missiles_.erase(
         std::remove_if(missiles_.begin(), missiles_.end(), [&](const Missile& m) { return now_ >= m.until; }),
         missiles_.end());
-    for (const Boost& b : boosts_) {
-        CreatureFight* f = now_ >= b.until ? c_.ensure(b.id) : nullptr;
-        if (!f) continue;
-        f->block.attack /= b.factor;
-        f->block.defense /= b.factor;
-        for (float& r : f->block.resistance) r -= b.resist;
-    }
+    for (const Boost& b : boosts_)
+        if (now_ >= b.until) apply(b, -1.0f);
     boosts_.erase(std::remove_if(boosts_.begin(), boosts_.end(), [&](const Boost& b) { return now_ >= b.until; }),
                   boosts_.end());
     draw();

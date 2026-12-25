@@ -225,6 +225,7 @@ void write_hero_block(net::PacketWriter& w, const rules::CombatBlock& b) {
     w.f32(b.experience_percent);
     w.f32(b.experience_factor);
     w.f32(b.critical);
+    w.f32(b.magic_defence);
 }
 
 bool read_hero_block(net::PacketReader& r, rules::CombatBlock* b) {
@@ -235,8 +236,8 @@ bool read_hero_block(net::PacketReader& r, rules::CombatBlock* b) {
     b->experience_percent = r.f32();
     b->experience_factor = r.f32();
     b->critical = r.f32();
-    ok =
-        ok && std::isfinite(b->experience_percent) && std::isfinite(b->experience_factor) && std::isfinite(b->critical);
+    b->magic_defence = r.f32();
+    ok = ok && std::isfinite(b->experience_percent) && std::isfinite(b->experience_factor);
     return ok && r.ok() && plausible_block(*b);
 }
 
@@ -256,6 +257,7 @@ bool plausible_block(const rules::CombatBlock& b) {
     if (b.max_health < 0 || b.max_health > 5000000) return false;
     if (b.luck < 0 || b.luck > 10000) return false;
     if (!in(b.experience_percent, 0, 1000) || !in(b.experience_factor, 0, 10) || !in(b.critical, 0, 100)) return false;
+    if (!in(b.magic_defence, 0, 1e6f)) return false;
     if (b.skills.size() > 64) return false;
     for (const rules::SkillSlot& s : b.skills)
         if (s.level < 0 || s.level > 400) return false;
@@ -312,6 +314,7 @@ HostWorld::HostWorld(net::NetHost& host, game::GameSession& s) : host_(host), s_
         w.u32(hit.profile);
         w.u8(uint8_t(hit.spell));
         w.u16(uint16_t(hit.hold * 1000.0));
+        w.u16(uint16_t((std::min)(hit.knock, 2000.0)));
         host_.send_app(player, w.data(), true);
         ++stats_.hits_sent;
     });
@@ -319,7 +322,7 @@ HostWorld::HostWorld(net::NetHost& host, game::GameSession& s) : host_(host), s_
         net::PacketWriter w;
         w.u8(uint8_t(Msg::Cast));
         w.u32(cast.creature);
-        w.u8(uint8_t(cast.spell));
+        w.u16(uint16_t(cast.spell));
         w.u16(uint16_t(cast.level));
         w.f32(float(cast.x));
         w.f32(float(cast.y));
@@ -797,13 +800,14 @@ void ClientWorld::receive(double now) {
             hit.profile = r.u32();
             hit.spell = r.u8();
             hit.hold = r.u16() / 1000.0;
+            hit.knock = (std::min)(double(r.u16()), 2000.0);
             if (!r.ok() || hit.damage > 10000000 || hit.hold > 10.0) continue;
             hit.attacker = local_of(attacker);
             s_.combat().apply_remote_hit(hit);
         } else if (kind == Msg::Cast) {
             game::CreatureCast cast;
             cast.creature = local_of(r.u32());
-            cast.spell = r.u8();
+            cast.spell = r.u16();
             cast.level = r.u16();
             cast.x = r.f32();
             cast.y = r.f32();

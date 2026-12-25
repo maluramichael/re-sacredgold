@@ -1,6 +1,7 @@
 // Who casts which spell and when (docs/combat/creature-spells.md): the marks by type (0x43C540), the casters' part of
 // the fight's specials (0x4D4E50), the magicians' chooser (0x4D31C0) and the start of a cast (0x51E110). Read in the
 // GOG Exe 2.28; the rolls of the specials follow OpenSacred docs/re/ai.md "The creatures' spells" (not checked here).
+// The specials of single types are in creature_specials.cpp.
 #include <algorithm>
 #include <cmath>
 
@@ -12,6 +13,7 @@
 #include "game/session.h"
 #include "game/terrain.h"
 #include "gamedata/gamedata.h"
+#include "rules/arts.h"
 
 namespace sacred::game {
 namespace {
@@ -21,23 +23,11 @@ constexpr double kBandWalk = 270.0;    // the band's walk ends this far from the
 constexpr double kCastRate = 1.2;      // the clips' cast speed (+0x3E / 100)
 constexpr double kRadians = 3.14159265358979323846 / 180.0;
 
-double dist(double ax, double ay, double bx, double by) {
-    return std::hypot(ax - bx, ay - by);
-}
+using casting::dist;
+using casting::face;
+using casting::halt;
 bool fights(const CreatureFight& f) {
     return f.hostile && (f.phase == CreatureFight::Phase::Engaged || f.phase == CreatureFight::Phase::Strike);
-}
-void halt(Creature& c) {
-    c.way.clear();
-    c.way_floor.clear();
-    c.next = 0;
-    c.stride = Stride::Stand;
-}
-void face(Creature& c, double x, double y) {
-    const double dx = x - c.x, dy = y - c.y, l = std::hypot(dx, dy);
-    if (l < 1e-6) return;
-    c.dir_x = dx / l;
-    c.dir_y = dy / l;
 }
 
 // The mummies', magic skeletons' and orc shaman's one spell (0x4D4E50, the case of the mark 1).
@@ -57,6 +47,29 @@ int low_spell(int32_t type) {
 
 }  // namespace
 
+namespace casting {
+double dist(double ax, double ay, double bx, double by) {
+    return std::hypot(ax - bx, ay - by);
+}
+void halt(Creature& c) {
+    c.way.clear();
+    c.way_floor.clear();
+    c.next = 0;
+    c.stride = Stride::Stand;
+}
+void face(Creature& c, double x, double y) {
+    const double dx = x - c.x, dy = y - c.y, l = std::hypot(dx, dy);
+    if (l < 1e-6) return;
+    c.dir_x = dx / l;
+    c.dir_y = dy / l;
+}
+int count(const rules::SpellRecord& s, int k, int level, int most) {
+    const double a = s.value_base[0] + double(s.value_step[0]) * level;
+    const double b = s.value_base[k] + double(s.value_step[k]) * level;
+    return std::clamp(int(std::floor(b > 0 ? a / b : 1.0)), 1, most);
+}
+}  // namespace casting
+
 CasterKind caster_kind(int32_t type) {
     // the ice druid (141) and the prince's guards cage as the magicians do
     static const struct {
@@ -70,7 +83,13 @@ CasterKind caster_kind(int32_t type) {
         {CasterKind::GodsChild, {145}},
         {CasterKind::Guard, {184, 249}},
         {CasterKind::Prince, {185, 250, 251, 252}},
-        {CasterKind::CageOnly, {141, 187, 205, 206, 207, 208, 253, 254, 255, 330, 331, 332}},
+        {CasterKind::CageOnly, {187, 205, 206, 207, 208, 253, 254, 255, 330, 331, 332}},
+        {CasterKind::IceDruid, {141}},
+        {CasterKind::BlackMage, {271}},
+        {CasterKind::Trapper, {34, 81}},
+        {CasterKind::Sharifa, {697}},
+        {CasterKind::Spider, {55, 75, 348}},
+        {CasterKind::Flower, {186, 333}},
         {CasterKind::Mage, {105, 127, 143, 144, 182, 183, 212, 216, 258, 262, 263,
                             264, 265, 266, 267, 268, 269, 270, 311, 312, 693, 700}},
     };
@@ -79,8 +98,50 @@ CasterKind caster_kind(int32_t type) {
     return CasterKind::None;
 }
 
+uint8_t scripted_spell(std::string_view name) {
+    static const struct {
+        std::string_view name;
+        uint8_t spell;
+    } names[] = {
+        {"ECS_TELEPORT", 1},      {"ECS_SUPERFLUID", 4},   {"ECS_FIRESTRIKE", 5},  {"ECS_PENTAGRAMMKILLER", 6},
+        {"ECS_HEALING", 7},       {"ECS_KUGELBLITZ", 8},   {"ECS_FIRECIRCLE", 11}, {"ECS_GROUNDPOISON", 12},
+        {"ECS_LIGHTNING_STRIKE", 13}, {"ECS_FREEZE", 14}, {"ECS_HOLYLIGHT", 15},  {"ECS_HOLYSHIELD", 22},
+        {"ECS_FIRESKIN", 24},     {"ECS_METEOR", 26},     {"ECS_TWISTER", 28},    {"ECS_WINDSTRIKE", 29},
+        {"ECS_FLASH", 33},        {"ECS_ICEBULLETS", 34}, {"ECS_CIRCLEOFICE", 35}, {"ECS_CHANGELING", 36},
+        {"ECS_BUBBLETRAP", 38},   {"ECS_KILLERPLANTS", 39}, {"ECS_PLANTCAGE", 40}, {"ECS_LOSTSOULS", 41},
+        {"ECS_NATUREHEALING", 42}, {"ECS_REANIMATE", 43},
+    };
+    if (name.empty()) return 0;
+    for (const auto& n : names)
+        if (n.name == name) return n.spell;
+    return name.substr(0, 13) == "ECS_BIGSUMMON" ? 3 : 255;
+}
+
+// 0x426F60.
+int32_t summoned_type(int32_t caster, bool odd) {
+    if (caster == 258 || (caster >= 262 && caster <= 271)) return odd ? 567 : 543;
+    switch (caster) {
+        case 312:
+            return odd ? 70 : 68;
+        case 127:
+            return odd ? 118 : 76;
+        case 105:
+        case 325:
+            return 587;
+        case 143:
+            return 142;
+        case 144:
+            return 145;
+        default:
+            return 545;
+    }
+}
+
 int cast_slot(int spell, int32_t type) {
     const CasterKind kind = caster_kind(type);
+    if (kind == CasterKind::Flower) return 145;
+    if (spell == kBreath || spell == kSpit || spell == kShot || spell == kYoung) return 79;
+    if (spell == 1049 || spell == 1052) return 84;
     if (kind == CasterKind::Dragon) return 81;
     if (type == 182 || type == 183) return 154;
     if (type == 140 && (spell == 13 || spell == 15 || spell == 22)) return 147;
@@ -104,6 +165,7 @@ int cast_slot(int spell, int32_t type) {
             return 144;
         case 50:
             return 145;
+        case 3:
         case 53:
             return 84;
         case 17:
@@ -127,6 +189,9 @@ double cast_share(int spell) {
         case 52:
         case 53:
             return 0.66;
+        case kSpit:
+        case kShot:
+            return 0.6;
         case 7:
         case 13:
         case 26:
@@ -176,7 +241,12 @@ bool CreatureSpells::target_point(const CreatureFight& f, double* x, double* y) 
         *y = h.y;
         return true;
     }
-    return c_.remote_target_point(f.target, x, y);
+    if (Combat::is_remote_hero_id(f.target)) return c_.remote_target_point(f.target, x, y);
+    const Creature* t = c_.creature(f.target);  // an ally's foe
+    if (!t) return false;
+    *x = t->x;
+    *y = t->y;
+    return true;
 }
 
 int CreatureSpells::hostiles(bool casters_only) const {
@@ -208,6 +278,7 @@ void CreatureSpells::start(Creature& c, CreatureFight& f, int spell, SpellAim at
     f.strike_rate = kCastRate;
     f.strike_len = len;
     f.hit_at = (1.0 - cast_share(spell)) * len;  // the act once less than the share of the clip is left
+    if (spell == kBreath) f.strike_len = 4.0, f.hit_at = 0;  // the breath lasts 4 s, its fires from 1.5 s on
     f.hit_done = false;
     f.chained = false;
     f.hit_clip = -1;
@@ -280,77 +351,124 @@ bool CreatureSpells::decide_low(Creature& c, CreatureFight& f, double d, int rea
     return true;
 }
 
-// 0x4D31C0: the spell of a magician's type. 3 (the bear) is not built, the fireball stands in.
-int CreatureSpells::mage_spell(int32_t type) const {
-    const bool odd = c_.random().next() % 2 != 0;
-    switch (type) {
-        case 105:
-            return odd ? 38 : 34;
-        case 127:
-        case 143:
-        case 144:
-            return 53;
-        case 182:
-            return odd ? 52 : 5;
-        case 183:
-            return odd ? 52 : 69;
-        case 212:
-            return 72;
-        case 216:
-        case 265:
-            return 39;
-        case 262:
-            return 34;
-        case 263:
-            return c_.random().next() % 5 != 1 ? 43 : 5;
-        case 264:
-            return c_.random().next() % 5 != 1 ? 5 : 43;
-        case 266:
-            return c_.random().next() % 3 != 0 ? 5 : 40;
-        case 267:
-        case 270:
-            return 26;
-        case 268:
-            return 23;
-        case 269:
-            return 13;
-        case 311:
-            return odd ? 26 : 34;
-        case 312:
-            return odd ? 23 : 34;
-        case 693:
-            return odd ? 39 : 5;
-        case 700:
-            return 52;
-        default:
-            return 5;  // 258
+// 0x4D31C0: the spell of a magician's type, or the one a script gave it (+0x2B6); the chooser turns 4, 30, 32 and
+// 33 into 13 and 35 into 11. Without either, or beyond the spells, a random one of 5, 3, 34 and 43. Who has a
+// summoned creature alive casts no second one.
+int CreatureSpells::mage_spell(const Creature& c) {
+    const auto roll = [&](uint32_t n) { return c_.random().next() % n; };
+    const bool odd = roll(2) != 0;
+    const bool own = c.type == 127 || c.type == 143 || c.type == 144 || c.type == 182 || c.type == 183 || c.type == 212;
+    int spell = 0;
+    if (!own && c.spell) {
+        spell = c.spell == 4 || (c.spell >= 30 && c.spell <= 33) ? 13 : c.spell == 35 ? 11 : c.spell;
+    } else {
+        switch (c.type) {
+            case 105:
+                spell = odd ? 38 : 34;
+                break;
+            case 127:
+            case 143:
+            case 144:
+                spell = 53;
+                break;
+            case 182:
+                spell = odd ? 52 : 5;
+                break;
+            case 183:
+                spell = odd ? 52 : 69;
+                break;
+            case 212:
+                spell = 72;
+                break;
+            case 216:
+            case 265:
+                spell = 39;
+                break;
+            case 262:
+                spell = 34;
+                break;
+            case 263:
+                spell = roll(5) != 1 ? 43 : 3;
+                break;
+            case 264:
+                spell = roll(5) != 1 ? 3 : 43;
+                break;
+            case 266:
+                spell = roll(3) != 0 ? 5 : 40;
+                break;
+            case 267:
+            case 270:
+                spell = 26;
+                break;
+            case 268:
+                spell = 23;
+                break;
+            case 269:
+                spell = 13;
+                break;
+            case 311:
+                spell = odd ? 26 : 34;
+                break;
+            case 312:
+                spell = odd ? 23 : 34;
+                break;
+            case 693:
+                spell = odd ? 39 : 5;
+                break;
+            case 700:
+                spell = 52;
+                break;
+            default:
+                spell = 5;  // 258
+                break;
+        }
     }
+    if (spell > 72) spell = roll(4) == 0 ? 5 : roll(5) == 1 ? 3 : roll(2) != 0 ? 34 : 43;
+    if (spell == 3 && summoned_alive(c.id)) spell = roll(5) != 1 ? 5 : 43;
+    return spell;
 }
 
-// Now and then (30 of 101, the priestess and the priest 60) a magician heals a friend within 700 who is under three
-// quarters of his health. The shields (2, 24) are not built.
+// Now and then (30 of 101, the priestess and the priest 60) a magician helps a friend within 700: the heal for one
+// under three quarters of his health, else a shield for one who fights, the fire skin in two of three.
 bool CreatureSpells::aid(Creature& c, CreatureFight& f) {
     const int32_t t = c.type;
     if (t == 127 || t == 143 || t == 144 || t == 182 || t == 183 || t == 212) return false;
     if (c_.random().next() % 101u >= (t == 311 || t == 312 ? 60u : 30u)) return false;
-    uint32_t friend_id = 0;
+    uint32_t hurt = 0, fighting = 0;
     for (const auto& [id, o] : c_.fights_) {
-        if (id == c.id || !o.hostile || o.health <= 0 || o.health * 4 >= o.block.max_health * 3) continue;
+        if (id == c.id || o.hostile != f.hostile || o.health <= 0 || o.phase == CreatureFight::Phase::Dead) continue;
         const Creature* other = c_.creature(id);
         if (!other || other->gone || dist(c.x, c.y, other->x, other->y) >= 700.0) continue;
-        if (!friend_id || id < friend_id) friend_id = id;  // the map has no order
+        // the lowest id, the map has no order
+        if (o.health * 4 < o.block.max_health * 3 && (!hurt || id < hurt)) hurt = id;
+        if (fights(o) && !boosted(id) && (!fighting || id < fighting)) fighting = id;
     }
-    const Creature* other = friend_id ? c_.creature(friend_id) : nullptr;
+    const uint32_t who = hurt ? hurt : fighting;
+    const Creature* other = who ? c_.creature(who) : nullptr;
     if (!other) return false;
-    f.cast.aid = friend_id;
-    start(c, f, 7, {other->x, other->y});
+    f.cast.aid = who;
+    start(c, f, hurt ? 7 : c_.random().next() % 3 != 0 ? 24 : 2, {other->x, other->y});
     return true;
 }
 
+// A scripted heal or shield: on the friend with the least share of his health for 7, else on itself.
+void CreatureSpells::set_aid(const Creature& c, CreatureFight& f, int spell) {
+    uint32_t who = c.id;
+    double least = double(f.health) / (std::max)(1, f.block.max_health);
+    for (const auto& [id, o] : c_.fights_) {
+        const Creature* other = spell == 7 && o.hostile == f.hostile && o.health > 0 ? c_.creature(id) : nullptr;
+        if (!other || other->gone || dist(c.x, c.y, other->x, other->y) >= 700.0) continue;
+        const double share = double(o.health) / (std::max)(1, o.block.max_health);
+        if (share < least) least = share, who = id;
+    }
+    f.cast.aid = who;
+}
+
 // The mark 8: the cage from afar, a band of 350 to 600, a cast in one decision of three.
-bool CreatureSpells::decide_mage(Creature& c, CreatureFight& f, double d) {
+bool CreatureSpells::decide_mage(Creature& c, CreatureFight& f, double d, int reach) {
     const bool anducar = c.type == 182 || c.type == 183;
     if (!anducar && cage(c, f, d, 40)) return true;
+    if (c.type == 216 && ready(f) && blink(c, f, reach)) return true;
     if (!c.moving() && band(c, f, d, {350.0, 600.0, 20})) return true;
     double x = 0, y = 0;
     if (!target_point(f, &x, &y)) return false;
@@ -358,9 +476,15 @@ bool CreatureSpells::decide_mage(Creature& c, CreatureFight& f, double d) {
     const bool may = ready(f) || anducar || c.type == 144;
     const bool fought = c_.hero().target == c.id && c_.random().next() % 3 == 0;
     if (sight && may && (c_.random().next() % 3 == 1 || fought)) {
-        const int spell = mage_spell(c.type);
+        const int spell = mage_spell(c);
         if (spell == 72 && boosted(c.id)) return true;
-        return aid(c, f) || cast_on_hero(c, f, spell);
+        if (aid(c, f)) return true;
+        if (spell != 7 && spell != 2 && spell != 24) return cast_on_hero(c, f, spell);
+        set_aid(c, f, spell);
+        const Creature* other = c_.creature(f.cast.aid);
+        if (!other) return false;
+        start(c, f, spell, {other->x, other->y});
+        return true;
     }
     if (c.moving()) return true;
     face(c, x, y);
@@ -390,6 +514,18 @@ bool CreatureSpells::decide_special(Creature& c, CreatureFight& f, double d, int
             return c_.random().next() % 3 == 1 && ready(f) && sight() && cast_on_hero(c, f, 70);
         case CasterKind::CageOnly:
             return cage(c, f, d, 40);
+        case CasterKind::IceDruid:
+            return decide_druid(c, f, d, reach);
+        case CasterKind::BlackMage:
+            return decide_black(c, f, d);
+        case CasterKind::Trapper:
+            return decide_trapper(c, f);
+        case CasterKind::Sharifa:
+            return decide_sharifa(c, f);
+        case CasterKind::Spider:
+            return decide_spider(c, f, d, reach);
+        case CasterKind::Flower:
+            return decide_flower(c, f, d, reach);
         case CasterKind::IceElf: {  // lightning 6 of 9, holy light 2 of 9 (the shield on itself is not built)
             if (d > reach + 30.0 || !ready(f) || c_.random().next() % 3 != 1) return false;
             const uint32_t r = c_.random().next() % 9;
@@ -405,8 +541,9 @@ bool CreatureSpells::decide_special(Creature& c, CreatureFight& f, double d, int
 
 bool CreatureSpells::decide(Creature& c, CreatureFight& f, double d, int reach) {
     const CasterKind kind = caster_kind(c.type);
-    // The spells strike the heroes alone; against a creature the casters fight hand to hand.
-    if (kind == CasterKind::None || d > kCastRange || (f.target && !Combat::is_remote_hero_id(f.target))) return false;
+    // The spells strike the heroes alone; against a creature only the ally casts.
+    const bool creature = f.target && !Combat::is_remote_hero_id(f.target);
+    if (kind == CasterKind::None || d > kCastRange || creature != (kind == CasterKind::Sharifa)) return false;
     if (f.cast.stand > 0) {
         --f.cast.stand;
         halt(c);
@@ -416,11 +553,13 @@ bool CreatureSpells::decide(Creature& c, CreatureFight& f, double d, int reach) 
         case CasterKind::Low:
             return decide_low(c, f, d, reach);
         case CasterKind::Mage:
-            return decide_mage(c, f, d);
-        case CasterKind::Dragon:  // meteors beyond reach + 500, one decision of two, then 10 ticks standing
-            if (d <= reach + 500.0 || c_.random().next() % 2 == 0 || !cast_on_hero(c, f, 26)) return false;
-            f.cast.stand = 10;
-            return true;
+            return decide_mage(c, f, d, reach);
+        case CasterKind::Dragon:  // meteors beyond reach + 500, one of two, then 10 ticks standing; else the breath
+            if (d > reach + 500.0 && c_.random().next() % 2 != 0 && cast_on_hero(c, f, 26)) {
+                f.cast.stand = 10;
+                return true;
+            }
+            return d >= 371.0 && c_.random().next() % 101 < 5 && cast_on_hero(c, f, kBreath);
         case CasterKind::BigDemon:
             return decide_demon(c, f, d, reach);
         default:

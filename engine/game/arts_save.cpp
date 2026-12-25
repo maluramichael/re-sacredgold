@@ -168,7 +168,27 @@ struct ArtsSave {
             all(io, m.start, m.until, m.next, m.rehit, m.turn, m.floor, m.harmless);
             items(io, m.damage);
         });
-        list(io, s.boosts_, [&](auto& b) { all(io, b.id, b.until, b.factor, b.resist); });
+        list(io, s.boosts_, [&](auto& b) { all(io, b.id, b.until, b.attack, b.resist[0]); });
+    }
+
+    // Appended later (SAC-6136): the boosts' own factors, what stays on a creature or strikes for an ally, who
+    // was summoned by whom.
+    template <class IO, class S>
+    static void extras(IO& io, S& s) {
+        for (auto& b : s.boosts_) {
+            all(io, b.defense);
+            items(io, b.resist);
+        }
+        for (auto& m : s.missiles_) all(io, m.follow, m.foes);
+        list(io, s.summoned_, [&](auto& p) { all(io, p.first, p.second); });
+    }
+
+    // Saves from before: a boost had one factor and one resistance for all.
+    static void old_boosts(CreatureSpells& s) {
+        for (auto& b : s.boosts_) {
+            b.defense = b.attack;
+            std::fill(std::begin(b.resist) + 1, std::end(b.resist), b.resist[0]);
+        }
     }
 
     // A caster's cast under way and its wait.
@@ -218,6 +238,7 @@ void HeroArts::save(SaveWriter& w) const {
         const Held& h = held_.at(id);
         all(io, h.changed_until, h.real_type, h.real_flags);
     });
+    ArtsSave::extras(io, c_.spells());
 }
 
 void HeroArts::load(SaveReader& r) {
@@ -246,6 +267,10 @@ void HeroArts::load(SaveReader& r) {
             Held& h = held_[id];
             all(io, h.changed_until, h.real_type, h.real_flags);
         }
+    if (r.remaining() != 0)
+        ArtsSave::extras(io, c_.spells());
+    else
+        ArtsSave::old_boosts(c_.spells());
     apply_boost();  // what the effects lay on the hero, and the flight
 }
 

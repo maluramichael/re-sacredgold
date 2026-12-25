@@ -237,8 +237,11 @@ void Combat::apply_remote_hit(const HeroHit& hit) {
     if ((hit.weapon_class == 7 || hit.weapon_class == 12 || hit.weapon_class == 13) &&
         arts_->turns_arrow(hit.attacker_level))
         return;
-    if (hit.spell && arts_->turns_spell(hit.attacker_level, hit.damage)) return;
+    if (hit.spell && (spells_->defends(hit.attacker, hit.attacker_level) ||
+                      arts_->turns_spell(hit.attacker_level, hit.damage)))
+        return;
     hero_.fight_until = (std::max)(hero_.fight_until, time_ + 2.0);
+    if (hit.knock > 0) spells_->knock_hero(hit.attacker, hit.knock);
     if (hit.hold > 0) spells_->hold_hero(hit.hold);
     if (hit.damage > 0) hero_takes_damage(hit.attacker, hit.attacker_level, hit.damage, hit.profile);
 }

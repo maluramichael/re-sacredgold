@@ -113,6 +113,7 @@ struct Creature {
     bool flags_set = false;  // Flagwort schon festgelegt (Enter-Kreaturen ohne Marken bekommen es beim ersten Takt)
     uint32_t services = 0;   // Dienste (kService..., +0x200); im Spielstand im Abschnitt TRAD (interact/trade.h)
     int32_t group = 0;
+    uint8_t spell = 0;    // +0x2B6: the spell a script gave it (tag 0x67), 0 the type's own choice
     bool dialog = false;  // hat einen Dialog (SetNPCState 09): steht still (docs/re/ai.md)
     // Erweiterung Paket interact: Name des Dialogs (09 von CreateNPC und SetNPCState, NPC_TalkTo), leer ohne;
     // DelDlg leert ihn (OpenSacred docs/re/netscript.md "Dialogues").

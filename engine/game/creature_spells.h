@@ -5,21 +5,46 @@
 // (show) and takes his hits from the host. Casts under way and what flies are saved with the arts (arts_save.cpp).
 #include <cstdint>
 #include <functional>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include "game/combat.h"
+
+namespace sacred::rules {
+struct SpellRecord;
+}
 
 namespace sacred::game {
 
 struct ArtsSave;
 
-// How a creature type fights with spells (the mark at +0x25F, 0x43C540).
-enum class CasterKind : uint8_t { None, Low, Mage, Dragon, BigDemon, Prince, Guard, CageOnly, IceElf, GodsChild };
+// How a creature type fights with spells or its own special (the mark at +0x25F, 0x43C540).
+enum class CasterKind : uint8_t {
+    None, Low, Mage, Dragon, BigDemon, Prince, Guard, CageOnly, IceElf, GodsChild,
+    IceDruid, BlackMage, Trapper, Sharifa, Spider, Flower
+};
+// Casts without a spell record of their own: the spider's spit, the dragon's breath, the medium spider's shot
+// and the giant spider's young. Weapon arts (1018, 1019, 1049, 1052) keep their ids.
+constexpr int kSpit = 90, kBreath = 91, kShot = 92, kYoung = 93;
+// The spell a script's tag 0x67 names (+0x2B6): 0 none, 255 one that is not in the list.
+uint8_t scripted_spell(std::string_view name);
+// What the bear spell 3 and the goblins' ball summon, by the caster's type; odd picks the second of a pair.
+int32_t summoned_type(int32_t caster, bool odd);
 CasterKind caster_kind(int32_t type);
 // The motion slot a cast of this spell plays for this type (0x522030).
 int cast_slot(int spell, int32_t type);
 // The share of the clip left when the spell acts (0x521D60).
 double cast_share(int spell);
+
+// Shared by the casts' source files.
+namespace casting {
+double dist(double ax, double ay, double bx, double by);
+void halt(Creature& c);
+void face(Creature& c, double x, double y);
+// The record's first value divided by value k, without their caps (26, 34, 39), 1 to most.
+int count(const rules::SpellRecord& s, int k, int level, int most);
+}  // namespace casting
 
 // One cast as the host tells the players.
 struct CreatureCast {
@@ -51,6 +76,11 @@ public:
     void tick(double dt);
     void reset();
 
+    // The hero's magic defence (858, 0x561860) turns this creature's spell aside.
+    bool defends(uint32_t caster, int caster_level);
+    // The knock back of spell 29: the hero slides away from the caster.
+    void knock_hero(uint32_t caster, double units);
+
     // The hero is stone or caged (effect 15, 3 s): he stands, his orders are dropped.
     bool hero_held() const { return now_ < held_until_; }
     // The sprinters' aura is on the creature.
@@ -65,6 +95,8 @@ public:
     size_t flying() const { return missiles_.size(); }
 
 private:
+    static constexpr uint32_t kHeroAid = 0xFFFFFFFFu;  // Sharifa's heal goes to the hero
+
     // A bolt, a homing fire or a spot on the ground: strikes the heroes within radius from start to until.
     struct Missile {
         uint32_t caster = 0;
@@ -72,17 +104,20 @@ private:
         int level = 1;  // of the caster
         double x = 0, y = 0, dx = 0, dy = 0, speed = 0, radius = 50;
         double start = 0, until = 0, next = 0;
-        double rehit = 0;  // 0: gone after the first hit
+        double rehit = 0;  // 0: gone after the first hit; next then marks that it struck
         double turn = 0;   // radians per second toward the nearest hero
         int floor = 0;
         float damage[4] = {};   // all zero: the caster's own strike
         bool harmless = false;  // a player's copy
+        uint32_t follow = 0;    // the creature the spot stays on (the fire skin 24)
+        bool foes = false;      // an ally's: strikes the hostile creatures, not the heroes
     };
-    // Effects 1, 2 and 7 to 10 of the sprinters' aura (72).
+    // Effects 1, 2 and 7 to 10: the sprinters' aura (72) and the shields on a friend (2, 24).
     struct Boost {
         uint32_t id = 0;
         double until = 0;
-        float factor = 1, resist = 0;
+        float attack = 1, defense = 1;
+        float resist[4] = {};
     };
     struct Shown {
         CreatureCast cast;
@@ -101,19 +136,35 @@ private:
 
     // ---- who and when (creature_casts.cpp) ----
     bool decide_low(Creature& c, CreatureFight& f, double d, int reach);
-    bool decide_mage(Creature& c, CreatureFight& f, double d);
+    bool decide_mage(Creature& c, CreatureFight& f, double d, int reach);
     bool decide_demon(Creature& c, CreatureFight& f, double d, int reach);
     bool decide_special(Creature& c, CreatureFight& f, double d, int reach);
     bool cage(Creature& c, CreatureFight& f, double d, int spell);
     bool band(Creature& c, CreatureFight& f, double d, const Band& keep);
     bool run_about(Creature& c, CreatureFight& f, double radius, int stand);
     bool cast_on_hero(Creature& c, CreatureFight& f, int spell);
-    int mage_spell(int32_t type) const;
+    int mage_spell(const Creature& c);
     bool aid(Creature& c, CreatureFight& f);
+    void set_aid(const Creature& c, CreatureFight& f, int spell);
     bool ready(const CreatureFight& f) const { return now_ >= f.cast.ready; }
     void set_deadline(const Creature& c, CreatureFight& f);
     int hostiles(bool casters_only) const;
     bool target_point(const CreatureFight& f, double* x, double* y) const;
+
+    // ---- the specials of single types (creature_specials.cpp) ----
+    bool decide_druid(Creature& c, CreatureFight& f, double d, int reach);
+    bool decide_black(Creature& c, CreatureFight& f, double d);
+    bool decide_trapper(Creature& c, CreatureFight& f);
+    bool decide_sharifa(Creature& c, CreatureFight& f);
+    bool decide_spider(Creature& c, CreatureFight& f, double d, int reach);
+    bool decide_flower(Creature& c, CreatureFight& f, double d, int reach);
+    bool blink(Creature& c, CreatureFight& f, int reach);
+    void thorns(const Creature& c, const CreatureFight& f, SpellAim at);
+    void teleport(Creature& c, double x, double y);
+    void release_special(const CreatureCast& cast, const Creature& c, Missile m);
+    bool summoned_alive(uint32_t caster) const;
+    void spawn_pending();
+    void tend_allies();
 
     // ---- what a spell does (creature_spells.cpp) ----
     void release(const CreatureCast& cast);
@@ -122,6 +173,10 @@ private:
     void release_fields(const CreatureCast& cast, const Creature& c, Missile m);
     void add_spot(Missile m, const Spot& spot);
     void release_support(const CreatureCast& cast, Creature& c);
+    void shield(const CreatureCast& cast, uint32_t friend_id);
+    void apply(const Boost& b, float sign);
+    void spell_damage(int spell, int level, float (&damage)[4]) const;
+    void strike_foes(Missile& m);
     void raise_dead(const Creature& caster);
     void boost_sprinters(const Creature& caster, int level);
     bool strike(const Missile& m, uint32_t hero);  // 0 the own hero, else kRemoteHeroBase + player
@@ -137,7 +192,17 @@ private:
     std::vector<Missile> missiles_;
     std::vector<Boost> boosts_;
     std::vector<Shown> shown_;
-    double now_ = 0, held_until_ = 0;
+    // A summon asked for while the creatures are walked: made on the next tick.
+    struct Summoning {
+        uint32_t caster = 0;
+        int32_t type = 0;
+        int level = 1;
+        double x = 0, y = 0;
+        int floor = 0;
+    };
+    std::vector<Summoning> pending_;
+    std::vector<std::pair<uint32_t, uint32_t>> summoned_;  // (caster, creature)
+    double now_ = 0, held_until_ = 0, tend_at_ = 0;
 };
 
 }  // namespace sacred::game

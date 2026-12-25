@@ -111,10 +111,10 @@ const SetBonus kRows[] = {
     {38, 5, F::Equalize},
     {39, 2, F::Skill, 14, 0, 5}, {39, 4, F::Attribute, 4, 0, 10},
     {40, 6, F::HealthPercent, 0, 0, 4},
-    {41, 2, F::Skill, 22, 0, 5},
+    {41, 2, F::Skill, 22, 0, 5}, {41, 5, F::MagicDefence, 0, 0, 15},
     {42, 2, F::Skill, 28, 0, 5}, {42, 4, F::Art, 1030, 1037, 3},
     {43, 2, F::Skill, 2, 0, 5},
-    {44, 2, F::Skill, 5, 0, 5}, {44, 4, F::Critical, 0, 0, 9},
+    {44, 2, F::Skill, 5, 0, 5}, {44, 3, F::MagicDefence, 0, 0, 10}, {44, 4, F::Critical, 0, 0, 9},
     {45, 2, F::DefenseFactor, 0, 0, 0.3f}, {45, 3, F::Attribute, 4, 0, 10},
     {46, 2, F::Skill, 2, 0, 5}, {46, 3, F::Attribute, 0, 0, 10},
     {47, 2, F::Skill, 26, 0, 5}, {47, 3, F::Attribute, 3, 0, 10}, {47, 4, F::AllArts, 0, 0, 3},
@@ -131,13 +131,13 @@ const SetBonus kRows[] = {
     {56, 6, F::ResistFactor, kPo, 0, 0.25f},
     {57, 2, F::Skill, 11, 0, 5}, {57, 3, F::DefenseFactor, 0, 0, 0.15f}, {57, 4, F::Attribute, 1, 0, 10},
     {58, 2, F::Skill, 32, 0, 5}, {58, 3, F::Skill, 25, 0, 5}, {58, 4, F::Attribute, 2, 0, 10},
-    {59, 2, F::Skill, 14, 0, 5}, {59, 4, F::Attribute, 4, 0, 10},
+    {59, 2, F::Skill, 14, 0, 5}, {59, 3, F::MagicDefence, 0, 0, 15}, {59, 4, F::Attribute, 4, 0, 10},
     {60, 2, F::Skill, 4, 0, 5},
     {61, 2, F::Skill, 5, 0, 5}, {61, 3, F::Critical, 0, 0, 6},
     {62, 2, F::Attribute, 2, 0, 6}, {62, 3, F::WeaponFactor, kPh, 0, 0.15f},
     {63, 2, F::Skill, 7, 0, 5}, {63, 3, F::Critical, 0, 0, 6}, {63, 4, F::AttackSpeed, 0, 0, 10, true},
     {64, 2, F::Skill, 3, 0, 5},
-    {65, 2, F::Skill, 14, 0, 5}, {65, 4, F::SpellFactor, 0, 0, 0.15f}, {65, 4, F::SpellRegen, 0, 0, 0.15f, true},
+    {65, 2, F::Skill, 14, 0, 5}, {65, 3, F::MagicDefence, 0, 0, 10}, {65, 4, F::SpellFactor, 0, 0, 0.15f}, {65, 4, F::SpellRegen, 0, 0, 0.15f, true},
 };
 // clang-format on
 
@@ -230,6 +230,9 @@ SetSums set_sums(const std::unordered_map<int, int>& counts, Difficulty d, const
                 break;
             case F::Critical:
                 s.critical += v;
+                break;
+            case F::MagicDefence:
+                s.magic_defence += v;
                 break;
             case F::Luck:
                 // Jedes Set rechnet einzeln: l = floor(l (1 + 0,2 D) + 0,5); hier die Faktoren nacheinander.
