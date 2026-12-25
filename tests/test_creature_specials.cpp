@@ -192,8 +192,8 @@ SACRED_TEST_DATA(combat_creature_specials_shields) {
           "and taken back");
     f.clear();
 
-    const uint32_t caster = special(f, 76, 10), near = special(f, 76, 10, {1});
-    f.combat().ensure(caster)->cast.aid = near;
+    const uint32_t caster = special(f, 76, 10), beside = special(f, 76, 10, {1});
+    f.combat().ensure(caster)->cast.aid = beside;
     check(cast(f, caster, 24, 4.0) > 0, "the friend's fire skin burns the hero beside it");
 }
 

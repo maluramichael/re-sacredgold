@@ -213,11 +213,11 @@ void CreatureSpells::release_summon(const CreatureCast& cast, const Creature& c,
         return;
     }
     const int32_t type = summoned_type(c.type, c_.random().next() % 2 != 0);
-    const double far = casting::dist(cast.x, cast.y, c.x, c.y);
+    const double span = casting::dist(cast.x, cast.y, c.x, c.y);
     const uint32_t turn = c_.random().next() % 361 + 1;
     for (uint32_t k = 0; k < 360; ++k) {
         const double a = double(turn + k) * kRadians;
-        const double x = cast.x + std::cos(a) * far, y = cast.y + std::sin(a) * far;
+        const double x = cast.x + std::cos(a) * span, y = cast.y + std::sin(a) * span;
         if (!s_.terrain().walkable(unit_to_cell(x), unit_to_cell(y), m.floor)) continue;
         pending_.push_back({c.id, type, m.level, x, y, m.floor});
         return;
