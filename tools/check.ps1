@@ -64,9 +64,19 @@ function Initialize-Build([string]$mode) {
 	return $dir
 }
 
+# At most two heavy builds on the machine (handbook chapter 1), shared by all game repos, at most 30 min of waiting.
+# Two mutexes, not a semaphore: a killed process gives its slot back (NFS-6203).
+function Invoke-InBuildSlot([scriptblock]$work) {
+	$slots = [System.Threading.WaitHandle[]]@([System.Threading.Mutex]::new($false, "re-build-slot-1"), [System.Threading.Mutex]::new($false, "re-build-slot-2"))
+	try { $slot = [System.Threading.WaitHandle]::WaitAny($slots, 1800000) }
+	catch [System.Threading.AbandonedMutexException] { $slot = $_.Exception.MutexIndex }
+	if ($slot -eq [System.Threading.WaitHandle]::WaitTimeout) { $slots | ForEach-Object Dispose; throw "nach 30 min noch zwei andere Builds: später erneut" }
+	try { & $work }
+	finally { $slots[$slot].ReleaseMutex(); $slots | ForEach-Object Dispose }
+}
+
 function Invoke-Tests([string]$mode) {
 	$dir = Initialize-Build $mode
-	# Höchstens zwei schwere Builds gleichzeitig auf dem Rechner (HANDBUCH.md Abschnitt 1).
 	# Nie unbegrenzt warten: wer eine Sperre nie freigibt, hinge sonst den Hook für immer.
 	$mutex = $null; $locked = $false
 	if ($BuildLock) {
@@ -84,20 +94,11 @@ function Invoke-Tests([string]$mode) {
 		try { $locked = $mutex.WaitOne($left) } catch [System.Threading.AbandonedMutexException] { $locked = $true }
 		if (-not $locked) { $mutex.Dispose(); throw "Build-Sperre $BuildLock nach 5 min noch belegt: später erneut, nicht an der Grenze vorbei bauen" }
 	}
-	$gate = [System.Threading.Semaphore]::new(2, 2, "re-build")
-	$gated = $gate.WaitOne(1800000)
-	if (-not $gated) {
-		$gate.Dispose(); if ($locked) { $mutex.ReleaseMutex() }; if ($mutex) { $mutex.Dispose() }
-		throw "nach 30 min noch zwei andere Builds: später erneut"
-	}
 	# -k 0: alle Fehler eines Laufs zeigen, nicht nur den ersten.
 	$targets = @($BuildTarget | Where-Object { $_ })   # auch "" aus einem älteren Projektblock heißt: alles
 	$target = if ($targets.Count) { @("--target") + $targets } else { @() }
-	try { & $script:cmakeExe --build $dir -j 4 @target -- -k 0 | Out-Host; $built = $LASTEXITCODE }
-	finally {
-		$null = $gate.Release(); $gate.Dispose()
-		if ($locked) { $mutex.ReleaseMutex() }; if ($mutex) { $mutex.Dispose() }
-	}
+	try { $built = Invoke-InBuildSlot { & $script:cmakeExe --build $dir -j 4 @target -- -k 0 | Out-Host; $LASTEXITCODE } }
+	finally { if ($locked) { $mutex.ReleaseMutex() }; if ($mutex) { $mutex.Dispose() } }
 	if ($built -ne 0) { throw "Build ($mode) fehlgeschlagen" }
 	Set-Item "env:$BackgroundEnv" "1"
 	# Ohne -Full (Pre-Push) ein leerer Ordner: die Daten-Fälle unter ASan wären bei jedem Push zu viel Last.
@@ -167,15 +168,11 @@ hint="packages: apt-get install -y clang cmake ninja-build rsync libsdl2-dev lib
 timeout 600 cmake -S "$root/src" -B "$root/build" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ > "$root/build.log" 2>&1 || { tail -n 30 "$root/build.log"; echo "$hint"; exit 1; }
 timeout 1800 cmake --build "$root/build" --parallel 4 -- -k 0 > "$root/build.log" 2>&1 || { grep -v '^\[[0-9]*/[0-9]*\]' "$root/build.log" | grep -B 3 -A 6 -E 'error|FAILED' | cut -c 1-400 | head -n 60; echo "full log in WSL: $root/build.log"; exit 1; }
 '@ -replace "`r", ""
-	# At most two heavy builds on the machine. Two mutexes, not a semaphore: a killed process gives its slot back (NFS-6203).
-	$slots = [System.Threading.WaitHandle[]]@([System.Threading.Mutex]::new($false, "re-build-slot-1"), [System.Threading.Mutex]::new($false, "re-build-slot-2"))
-	try { $slot = [System.Threading.WaitHandle]::WaitAny($slots, 1800000) }
-	catch [System.Threading.AbandonedMutexException] { $slot = $_.Exception.MutexIndex }
-	if ($slot -eq [System.Threading.WaitHandle]::WaitTimeout) { $slots | ForEach-Object Dispose; throw "nach 30 min noch zwei andere Builds: später erneut" }
-	$watch = [Diagnostics.Stopwatch]::StartNew()
-	try { $built = Invoke-Wsl 2700 @("-d", $distro, "--cd", "$repo", "--exec", "bash", "-c", $sh, "check-linux", $name, $list) }
-	finally { $slots[$slot].ReleaseMutex(); $slots | ForEach-Object Dispose }
-	Write-Host ("Linux build: {0:n0} s" -f $watch.Elapsed.TotalSeconds)
+	$built = Invoke-InBuildSlot {
+		$watch = [Diagnostics.Stopwatch]::StartNew()
+		Invoke-Wsl 2700 @("-d", $distro, "--cd", "$repo", "--exec", "bash", "-c", $sh, "check-linux", $name, $list)
+		Write-Host ("Linux build: {0:n0} s" -f $watch.Elapsed.TotalSeconds)
+	}
 	if ($null -eq $built) { throw "Linux build: WSL did not finish within 45 minutes (try wsl --shutdown)" }
 	if ($built -ne 0) { throw "Linux build (clang in WSL) fehlgeschlagen" }
 }
