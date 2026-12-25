@@ -15,6 +15,9 @@ wait 8
 shot 80-heart-on-plinth
 # The horn falls in three stages, then the demon (DaemonStirbt74 when it dies) and the waves of Angriff74.
 hunt 6063 2514 20
+# The demon may step out of the last wave late: hunt once more.
+wait 10
+hunt 6063 2514 20
 wait 3
 shot 81-demon-dead
 march 6055 2516 2
