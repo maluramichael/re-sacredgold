@@ -739,12 +739,17 @@ void GameScriptHost::apply_state(Creature& creature, const Record& r, bool one) 
         c->dialog_name.clear();
     }
     int hostile = -1;
+    const bool awake = (c->flags & 1u) != 0;
     const uint32_t f = creature_mode_flags(tags, &hostile);
     if (std::any_of(tags.begin(), tags.end(), is_mode_tag)) {
         c->flags = f | (c->flags & kFollowMask);  // das Gefolge bleibt (0x461695)
         c->flags_set = true;
     }
     if (hostile >= 0) c->hostile = hostile == 1;
+    // Tag 12 (bit 0) wakes a creature, it does not change sides: who is whose foe is a matter of the sides alone
+    // (0x548F60, the table 0x890A30). Our combat reads bit 0 as hostile, so without 08 or 85 (side 2) a creature that
+    // was peaceful does not get it: the abbess of quest 59 (ScriptAni50).
+    if (!c->hostile && !awake && !(c->flags & 0x2000000u)) c->flags &= ~1u;
     // SetNPCState 11: the creature joins the group (0x4629D7), so that GroupIsDead waits for it. SetGroupState names
     // with 11 the group it works on.
     const Operand* group = one ? r.find_last(0x11) : nullptr;

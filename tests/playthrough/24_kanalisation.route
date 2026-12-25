@@ -7,7 +7,7 @@ protect on
 gate 2506 2194 5084 632   # Eingang der Taverne: Teleport nach innen
 shot 46-taverne-innen
 march 5090 626 1
-wait 3
+wait 20                    # Pry walks ahead and opens the cellar door when he reaches it (queued CallFunktion tuerauf57)
 march 5065 587 1
 wait 5
 shot 47-taverne-keller

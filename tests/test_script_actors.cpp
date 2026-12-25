@@ -203,6 +203,27 @@ SACRED_TEST_DATA(script_actors_forge) {
     check(ordered, "five elements one after another, then the symbol");
 }
 
+// Quest 50 (ScriptAni50): SetNPCState 12 on the abbess wakes her so that she fights the ice giants; it must not make
+// her the hero's foe (sides decide that, 0x548F60), or the hero's own attacks kill her.
+SACRED_TEST_DATA(script_actors_abbess) {
+    Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 1;
+    cfg.sync_sectors = true;
+    game::GameSession s(vfs, cfg);
+    s.load_all();
+    script::NpcSpawn spawn;
+    spawn.name = "res:18245";
+    spawn.creature_type = 132;  // the abbess, made peaceful (0E) by Init59
+    spawn.position = cell(1347, 1649, 0);
+    s.host().create_npc(spawn, script::CallContext());
+    s.interpreter().set_var("50", 0);
+    s.interpreter().run_function("ScriptAni50");
+    const game::Creature* abbess = s.population().find_creature("res:18245");
+    check(abbess && (abbess->flags & 1u) == 0, "tag 12 leaves a friend of the heroes a friend");
+    check(abbess && !s.combat().attackable(abbess->id), "the hero cannot attack her");
+}
+
 // Der Weg der Ersten Novizin aus der Kapelle (QIS_OnEnter9, Hauptquest 9): Weg zur Tür, Teleport hinaus, Weg zur
 // Treppe, alles in einem Anim-Modus. Sie muss draußen auf dem Boden ankommen (0x59A840; im Original 3237,2524).
 SACRED_TEST_DATA(script_actors_novice) {

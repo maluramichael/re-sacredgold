@@ -6,6 +6,10 @@ limit 3000
 protect on
 gate 152 4298 2507 2200
 shot 54-hauptstadt
+# Quest 50's ice giants kill the abbess when the hero is late: come from the west, where they spawn, and fight them
+# before going to her.
+march 1339 1652 3
+hunt 1346 1652 14
 march 1346 1648 6
 shot 55-klosterfeste
 talk res:18245
