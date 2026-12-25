@@ -243,9 +243,32 @@ void GameScriptHost::create_object(const script::ObjectSpawn& s, const CallConte
     o.y = cell_center_units(o.cy);
     // Richtung nur über 0, sonst der Winkel des Typs (Items.pak +0x57, docs/02 §7.3, 0x485C10).
     o.heading = s.heading > 0 ? double(s.heading) : double(types_.get(o.type).angle);
+    // In the anim mode a second name is the creature whose queue makes it (0x486CB2): quest 72's five elements.
+    // No shipped record of that kind has a trigger (29) or contents (41), so a step carries neither.
+    Creature* maker = scene_.anim && !s.queue_of.empty() && s.trigger.empty() && s.contents.empty() && !s.quest_item
+                          ? pop_.find_creature(s.queue_of)
+                          : nullptr;
+    if (maker) {
+        SceneStep step;
+        step.kind = SceneStep::Kind::Object;
+        step.value = o.type;
+        step.other = o.has_point ? 1 : 0;
+        step.x = o.has_point ? o.px : o.x;
+        step.y = o.has_point ? o.py : o.y;
+        step.floor = o.floor;
+        step.from_x = o.heading;
+        step.text = o.name;
+        enqueue(*maker, step);
+        return;
+    }
+    place_object(std::move(o), s.contents, s.quest_item);
+}
+
+void GameScriptHost::place_object(WorldObject o, const std::string& contents, bool quest_item) {
+    const std::string name = o.name;
     const uint32_t id = pop_.add_object(std::move(o)).id;
     ++stats_.objects;
-    if (hooks_) hooks_->hook_object_placed(id, s.name, s.contents, s.quest_item);
+    if (hooks_) hooks_->hook_object_placed(id, name, contents, quest_item);
 }
 
 void GameScriptHost::remove_object(const std::string& name, const CallContext&) {

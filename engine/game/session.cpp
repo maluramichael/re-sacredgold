@@ -182,6 +182,10 @@ void GameSession::update(double dt) {
     }
     // Warteschlangen der Skripte vor der KI (0x5396CC vor 0x53993D).
     host_->tick_scene(dt);
+    for (const auto& call : host_->take_calls()) {
+        host_->begin(Origin::Script);
+        interp_->run_function(call.first, call.second);
+    }
     if (host_->take_hero_stop()) game_->stop();
     brain_->update(pop_, h, dt);
     if (combat_) {

@@ -58,6 +58,7 @@ struct ObjectSpawn {
     std::string contents;      // 41: Funktion, die den Inhalt füllt oder beim Aufheben läuft
     bool to_hero = false;      // 61 oder 62 ohne 8E außerhalb der Funktion 41: Gegenstand direkt an den Helden
     bool quest_item = false;   // 8E
+    std::string queue_of;      // second 01: the creature in whose queue the object is made (anim mode, kind 11)
     const Record* record = nullptr;
 };
 
@@ -85,6 +86,11 @@ public:
     // 104 mit zweitem 01: true, wenn der Ton in der Warteschlange dieser Kreatur wartet (Anim-Modus).
     virtual bool queue_sound(const std::string& name, const std::string& who, const CallContext& ctx) {
         (void)name, (void)who, (void)ctx;
+        return false;
+    }
+    // 22 with a second 01: true if the call waits in this creature's queue (anim mode, kind 12).
+    virtual bool queue_call(const std::string& function, const std::string& who, const CallContext& ctx) {
+        (void)function, (void)who, (void)ctx;
         return false;
     }
     virtual void set_start_position(int32_t x, int32_t y, int32_t layer) = 0;  // 45

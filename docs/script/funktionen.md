@@ -151,9 +151,9 @@ Aus OpenSacred `docs/re/netscript.md` ("The anim mode and the creatures' queues"
 
 ### Umsetzung und eigene Festlegungen
 
-- Eingereiht werden `NPC_Goto`, `Teleport`, `Wait`, `PlayAnim`, `ActObj`, `Morph` und `PlaySound`. Modi, Blickpunkt und Schlangen stehen im Spielstand (Abschnitt `SCEN`), laufende Clips nicht.
+- Queued are `NPC_Goto`, `Teleport`, `Wait`, `PlayAnim`, `ActObj`, `Morph`, `PlaySound`, and since SAC-6025 `CreateObj` (kind 11, second `01` names the creature, `0x486CB2`) and `CallFunktion` with a creature (kind 12, `0x4813D0`). Modes, focus and queues are saved (section `SCEN`), running clips are not. A queued `CreateObj` with a trigger (`29`) or contents (`41`) would act at once: no shipped record has both.
 - Der Held hat keine Schlange: seine Datensätze wirken sofort oder, bei `Wait` und `PlayAnim`, gar nicht.
-- `CallFunktion` mit Kreatur läuft weiter sofort (im Original eingereiht, Art 12), damit kein Questschritt an einer Schlange hängt. Folge: in `QIS_OnEnter56` kehrt die Kamera schon vor der Szene zum Helden zurück.
+- A queued call runs after the queue step, in the session (`take_calls`). Quest 72 needs both kinds: `ScriptAnimShareef` lays the five elements one by one as Shareefa reaches each place, and `AnimEnd72` (`Init73`, the sacred symbol) comes last; before, all of it happened at once (test `script_actors_forge`). `QIS_OnEnter56` now also turns the camera back after its scene.
 - `Attack` wirkt auch im Modus sofort. Im Original wartet er und kämpft ohne `67` gar nicht (`0x59E3D6`).
 - Ein eingereihter Weg ohne Ebene nimmt die beim Losgehen, nicht die beim Datensatz. So kommt die erste Novizin wie bisher an der Treppe (3237, 2524) an (`script_actors_novice`).
 - Ein Weg in nicht geladene Sektoren gilt für die Schlange als erledigt, die KI holt ihn nach.

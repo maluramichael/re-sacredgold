@@ -11,15 +11,15 @@ namespace sacred::game {
 
 // Ein Eintrag in der Warteschlange einer Kreatur (Vektor +0x588, die Arten wie dort).
 struct SceneStep {
-    enum class Kind : uint8_t { Walk = 1, Wait = 2, Clip = 3, ActObj = 6, Teleport = 9, Morph = 10, Sound = 14 };
+    enum class Kind : uint8_t { Walk = 1, Wait = 2, Clip = 3, ActObj = 6, Teleport = 9, Morph = 10, Object = 11, Call = 12, Sound = 14 };
     Kind kind = Kind::Walk;
-    int32_t value = 0;    // Wait: Bedingung 0x58..0x5F, Clip: Platz, Morph: Typ, ActObj: 1 öffnen
-    uint32_t other = 0;   // Wait: die andere Kreatur, 0 der Held
+    int32_t value = 0;    // Wait: Bedingung 0x58..0x5F, Clip: Platz, Morph/Object: Typ, ActObj: 1 öffnen, Call: Quest
+    uint32_t other = 0;   // Wait: die andere Kreatur, 0 der Held; Object: 1 with a world point; Call: caller
     double x = 0, y = 0;  // Walk, Teleport: Ziel in Welteinheiten; Wait 5F: x Frist auf SceneState::time
     int floor = 0;
     int tries = 0;  // Walk: Befehle ohne Fortschritt
     double from_x = 0, from_y = 0;
-    std::string text;  // ActObj: Objekt, Sound: Name
+    std::string text;  // ActObj, Object: Objekt, Sound: Name, Call: Funktion
 };
 
 struct SceneState {

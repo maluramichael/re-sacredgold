@@ -215,6 +215,25 @@ bool GameScriptHost::queue_sound(const std::string& name, const std::string& who
     return true;
 }
 
+bool GameScriptHost::queue_call(const std::string& function, const std::string& who, const script::CallContext& ctx) {
+    if (!scene_.anim) return false;
+    Creature* c = who == "DLGNPC" ? by_id(pop_, ctx.creature) : pop_.find_creature(who);
+    if (!c) return false;  // without the creature it runs at once
+    SceneStep s;
+    s.kind = SceneStep::Kind::Call;
+    s.value = ctx.quest;
+    s.other = ctx.creature;
+    s.text = function;
+    enqueue(*c, s);
+    return true;
+}
+
+std::vector<std::pair<std::string, script::CallContext>> GameScriptHost::take_calls() {
+    std::vector<std::pair<std::string, script::CallContext>> r;
+    r.swap(calls_);
+    return r;
+}
+
 void GameScriptHost::enqueue(Creature& c, SceneStep step) {
     std::vector<SceneStep>& q = scene_.queues[c.id];
     if (q.size() >= kQueueLimit) q.clear();
@@ -333,6 +352,32 @@ bool GameScriptHost::step_done(Creature& c, SceneStep& p) {
         case SceneStep::Kind::Morph:
             morph(c, p.value);
             return true;
+        case SceneStep::Kind::Object: {
+            WorldObject o;
+            o.name = p.text;
+            o.type = p.value;
+            o.origin = Origin::Script;
+            o.has_point = p.other != 0;
+            if (o.has_point) {
+                o.px = p.x;
+                o.py = p.y;
+            }
+            o.cx = unit_to_cell(p.x);
+            o.cy = unit_to_cell(p.y);
+            o.x = cell_center_units(o.cx);
+            o.y = cell_center_units(o.cy);
+            o.floor = p.floor;
+            o.heading = p.from_x;
+            place_object(std::move(o), std::string(), false);
+            return true;
+        }
+        case SceneStep::Kind::Call: {
+            script::CallContext ctx;
+            ctx.quest = p.value;
+            ctx.creature = p.other;
+            calls_.emplace_back(p.text, ctx);
+            return true;
+        }
         case SceneStep::Kind::Sound:
             sounds_.push_back(p.text);
             if (script_sound_id(p.text)) ++stats_.handled_ops[104];

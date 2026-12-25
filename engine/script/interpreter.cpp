@@ -548,7 +548,11 @@ Interpreter::Step Interpreter::step(Frame& f, const Record& r) {
         }
         case 22: {  // CallFunktion
             const Operand* n = r.find(0x01);
-            if (n) run_function(n->s, ctx);
+            // Quest 72: AnimEnd72 names Shareefa and waits behind her walk (0x4813D0).
+            const std::string* who = nullptr;
+            for (const Operand& o : r.operands)
+                if (o.tag == 0x01 && &o != n) who = &o.s;
+            if (n && !(who && host_.queue_call(n->s, *who, ctx))) run_function(n->s, ctx);
             return Step::Continue;
         }
         case 23:
@@ -820,7 +824,7 @@ void Interpreter::op_create_obj(const Record& r, const CallContext& ctx) {
     for (const Operand& o : r.operands) {
         switch (o.tag) {
             case 0x01:
-                if (s.name.empty()) s.name = expand(o.s);
+                (s.name.empty() ? s.name : s.queue_of) = expand(o.s);
                 break;
             case 0x02:
                 if (s.object_type < 0) s.object_type = o.v[0];

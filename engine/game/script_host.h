@@ -163,6 +163,7 @@ public:
     void give_gold(int32_t amount, const script::CallContext& ctx) override;
     void play_sound(const std::string& name, const script::CallContext& ctx) override;
     bool queue_sound(const std::string& name, const std::string& who, const script::CallContext& ctx) override;
+    bool queue_call(const std::string& function, const std::string& who, const script::CallContext& ctx) override;
     void set_start_position(int32_t x, int32_t y, int32_t layer) override;
     void quest_log(int32_t quest, int32_t kind, const std::string& text_key) override;
     void quest_event(int32_t quest, script::QuestEvent ev) override;
@@ -192,6 +193,8 @@ public:
     std::vector<ParticleRequest> take_particles();
     std::vector<AutoSaveRequest> take_autosaves();
     bool take_hero_stop();  // SetCinemaMode hält den Helden an
+    // Queued calls whose turn has come (tick_scene); the session runs them.
+    std::vector<std::pair<std::string, script::CallContext>> take_calls();
 
     // Ergebnisse
     bool has_start() const { return start_found_; }
@@ -251,6 +254,7 @@ private:
     bool hero_qbit_record(const script::Record& r);
     bool reject_quest();
     void enqueue(Creature& c, SceneStep step);
+    void place_object(WorldObject o, const std::string& contents, bool quest_item);
     bool step_done(Creature& c, SceneStep& step);
     void start_clip(Creature& c, int slot, int count);
     void morph(Creature& c, int32_t type);
@@ -307,6 +311,7 @@ private:
     std::vector<int> movies_;
     std::vector<std::string> sounds_;
     SceneState scene_;
+    std::vector<std::pair<std::string, script::CallContext>> calls_;
     double scene_tick_ = 0;
     bool hero_stop_ = false;
     std::function<double(int32_t, int)> clip_lookup_;

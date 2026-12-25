@@ -172,6 +172,37 @@ SACRED_TEST_DATA(script_actors_scene) {
     check(s.population().find_object("actor_door")->pose == 170, "ActObj öffnet");
 }
 
+// Quest 72 at the forge (ScriptAnimShareef): Shareefa lays the five elements one after another (CreateObj naming her,
+// queue kind 11); only then AnimEnd72 (CallFunktion naming her, kind 12) runs Init73, which lays the sacred symbol.
+SACRED_TEST_DATA(script_actors_forge) {
+    Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 1;
+    cfg.sync_sectors = true;
+    game::GameSession s(vfs, cfg);
+    s.load_all();
+    script::NpcSpawn spawn;
+    spawn.name = "res:18237";
+    spawn.creature_type = 697;  // Shareefa (Help7)
+    spawn.position = cell(6256, 3868, 0);
+    s.host().create_npc(spawn, script::CallContext());
+    s.interpreter().set_var("72", 6);  // taken (bit 1), at the forge (bit 2, OMO72AhnenSchmiede72)
+    s.interpreter().run_function("ScriptAnimShareef");
+
+    const char* const names[] = {"res:18301", "res:18302", "res:18303", "res:18304", "res:18309", "res:18314"};
+    const auto there = [&](int i) { return s.population().find_object(names[i]) != nullptr; };
+    check(!there(0) && !there(5), "nothing lies before Shareefa's turn");
+    int at[6] = {-1, -1, -1, -1, -1, -1};
+    for (int tick = 0; tick < 3000 && at[5] < 0; ++tick) {
+        advance(s, 0.1);
+        for (int i = 0; i < 6; ++i)
+            if (at[i] < 0 && there(i)) at[i] = tick;
+    }
+    bool ordered = at[0] >= 0;
+    for (int i = 1; i < 6; ++i) ordered = ordered && at[i] > at[i - 1];
+    check(ordered, "five elements one after another, then the symbol");
+}
+
 // Der Weg der Ersten Novizin aus der Kapelle (QIS_OnEnter9, Hauptquest 9): Weg zur Tür, Teleport hinaus, Weg zur
 // Treppe, alles in einem Anim-Modus. Sie muss draußen auf dem Boden ankommen (0x59A840; im Original 3237,2524).
 SACRED_TEST_DATA(script_actors_novice) {
