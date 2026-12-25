@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <map>
+#include <memory>
 #include <string>
 
 #include "game/session.h"
@@ -13,11 +14,6 @@ namespace sacred {
 
 class WalkTrace {
 public:
-    WalkTrace() = default;
-    WalkTrace(const WalkTrace&) = delete;
-    WalkTrace& operator=(const WalkTrace&) = delete;
-    ~WalkTrace() { close(); }
-
     // type < 0: nur der Held. false, wenn die Datei nicht aufgeht.
     bool open(const std::string& path, int type);
     void close();
@@ -27,7 +23,7 @@ public:
 private:
     void line(int64_t ms, uint32_t id, const std::string& text);
 
-    std::FILE* file_ = nullptr;
+    std::unique_ptr<std::FILE, int (*)(std::FILE*)> file_{nullptr, &std::fclose};
     int type_ = -1;
     int64_t frames_ = 0;
     std::map<uint32_t, std::string> last_;

@@ -29,12 +29,12 @@ struct Log {
         in = std::make_unique<interact::Interaction>(*s);
         s->load_all();
     }
-    void enter(int quest) {
+    void enter(int quest) const {
         s->interpreter().set_up_quest(quest);
         s->interpreter().trigger_quest(quest);
         check(entry(quest).entered(), "quest entered: " + std::to_string(quest));
     }
-    void call(const char* function) { check(s->interpreter().run_function(function), std::string(function)); }
+    void call(const char* function) const { check(s->interpreter().run_function(function), std::string(function)); }
     interact::QuestRecord entry(int quest) const {
         const interact::QuestRecord* q = in->journal().find(quest);
         return q ? *q : interact::QuestRecord{};
@@ -65,7 +65,7 @@ SACRED_TEST(quest_log_entry_rules) {
 }
 
 SACRED_TEST_DATA(quest_log_demon_horn) {
-    Log l(game_dir);
+    const Log l(game_dir);
     l.enter(55);
     const size_t before = l.in->journal().accepted().size();
     l.call("NimmtDaemonenhorn");
@@ -78,7 +78,7 @@ SACRED_TEST_DATA(quest_log_demon_horn) {
 }
 
 SACRED_TEST_DATA(quest_log_shaddar_nur_goal) {
-    Log l(game_dir);
+    const Log l(game_dir);
     script::Interpreter& it = l.s->interpreter();
     l.enter(67);
     check(l.goal(67) == "4322,2405", "named place: the goal is the way to the tower: " + l.goal(67));
@@ -101,7 +101,7 @@ SACRED_TEST_DATA(quest_log_shaddar_nur_goal) {
 }
 
 SACRED_TEST_DATA(quest_log_heart_theft) {
-    Log l(game_dir);
+    const Log l(game_dir);
     const std::string theft = "res:HQ_7_4_1_Log_Qziel";
     l.enter(74);
     l.call("DaemonStirbt74");

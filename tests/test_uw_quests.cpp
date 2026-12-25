@@ -20,7 +20,7 @@ using sacred::test::check;
 namespace {
 
 constexpr uint32_t kGladiator = 2, kDaemon = 9;
-const char* const kLords[] = {"res:19533", "res:19534", "res:19535"};  // Lord Wayne, Sine Corde, Sir Teppic
+constexpr const char* kLords[] = {"res:19533", "res:19534", "res:19535"};  // Lord Wayne, Sine Corde, Sir Teppic
 
 struct Underworld {
     Vfs vfs;
@@ -37,7 +37,7 @@ struct Underworld {
         while (!s->load_step()) {
         }
     }
-    void call(const char* function) { check(s->interpreter().run_function(function), std::string(function)); }
+    void call(const char* function) const { check(s->interpreter().run_function(function), std::string(function)); }
     void record(const std::string& line) const {
         std::vector<uint8_t> code;
         std::string error;
@@ -48,18 +48,18 @@ struct Underworld {
         for (int i = 0; i < int(seconds * 60); ++i) s->update(1.0 / 60.0);
     }
     bool has(int quest, uint32_t flag) const { return (s->interpreter().quest_flags(quest) & flag) != 0; }
-    game::Creature& creature(const std::string& name) {
+    game::Creature& creature(const std::string& name) const {
         game::Creature* c = s->population().find_creature(name);
         check(c != nullptr, "creature exists: " + name);
         if (!c) throw std::runtime_error("missing creature " + name);
         return *c;
     }
-    std::string cell(const std::string& name) {
+    std::string cell(const std::string& name) const {
         const game::Creature& c = creature(name);
         return std::to_string(c.cell_x()) + "," + std::to_string(c.cell_y());
     }
     // The death a hero's strike would bring: health 0 through the fight, so the death function runs.
-    void slay(const std::string& name) {
+    void slay(const std::string& name) const {
         s->combat().script_health(creature(name).id, 0);
         for (int i = 0; i < 10; ++i) {
             s->update(1.0 / 60.0);
@@ -72,7 +72,7 @@ struct Underworld {
 
 // Attack with 67 ECS_TELEPORT and a negative cell: (cell + 0.5) * 53.6656 without its sign, so -1556 is cell 1555.
 SACRED_TEST_DATA(uw_quest_demon_lords) {
-    Underworld w(game_dir, kDaemon);
+    const Underworld w(game_dir, kDaemon);
     check(w.has(7605, script::kQuestSetUp), "the Daemon gets quest 7605 at the start");
     check(w.cell(kLords[0]) == "1769,1580", "Lord Wayne waits at his first place: " + w.cell(kLords[0]));
 
@@ -109,7 +109,7 @@ SACRED_TEST_DATA(uw_quest_demon_lords) {
 // 0A of SetNPCState and SetGroupState: takes the dialogue, the last of 09 and 0A counts, and a body that only its
 // dialogue held goes. SetGroupState without either takes the dialogue too (0x49F5B9).
 SACRED_TEST_DATA(uw_state_takes_dialogue) {
-    Underworld w(game_dir, kDaemon);
+    const Underworld w(game_dir, kDaemon);
     game::Creature& wayne = w.creature(kLords[0]);
     const auto talks = [&wayne] { return wayne.dialog && !wayne.dialog_name.empty(); };
     const auto mute = [&wayne] { return !wayne.dialog && wayne.dialog_name.empty(); };
@@ -147,7 +147,7 @@ SACRED_TEST_DATA(uw_state_takes_dialogue) {
 }
 
 SACRED_TEST_DATA(uw_quest_remembrance) {
-    Underworld w(game_dir, kGladiator);
+    const Underworld w(game_dir, kGladiator);
     check(!w.has(7622, script::kQuestSetUp), "7622 is not there at the start");
     w.s->interpreter().set_up_quest(7622);
     w.call("btn_accept_hanniveko_7622_a");
@@ -162,7 +162,7 @@ SACRED_TEST_DATA(uw_quest_remembrance) {
 SACRED_TEST_DATA(uw_quest_start_and_gate) {
     const Underworld daemon(game_dir, kDaemon);
     check(daemon.has(9513, script::kQuestSetUp), "only the Daemon gets Pirate Treasure (9513)");
-    Underworld w(game_dir, kGladiator);
+    const Underworld w(game_dir, kGladiator);
     check(!w.has(9513, script::kQuestSetUp) && !w.has(7605, script::kQuestSetUp), "the Gladiator gets neither chain");
 
     w.s->interpreter().set_up_quest(52);

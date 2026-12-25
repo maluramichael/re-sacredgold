@@ -9,20 +9,19 @@ bool WalkTrace::open(const std::string& path, int type) {
     type_ = type;
     last_.clear();
     frames_ = 0;
-    file_ = std::fopen(path.c_str(), "w");
-    return file_ != nullptr;
+    file_.reset(std::fopen(path.c_str(), "w"));
+    return on();
 }
 
 void WalkTrace::close() {
-    if (file_) std::fclose(file_);
-    file_ = nullptr;
+    file_.reset();
 }
 
 void WalkTrace::line(int64_t ms, uint32_t id, const std::string& text) {
     std::string& last = last_[id];
     if (last == text) return;
     last = text;
-    std::fprintf(file_, "%lld %u %s fr=%lld\n", static_cast<long long>(ms), id, text.c_str(),
+    std::fprintf(file_.get(), "%lld %u %s fr=%lld\n", static_cast<long long>(ms), id, text.c_str(),
                  static_cast<long long>(frames_));
 }
 

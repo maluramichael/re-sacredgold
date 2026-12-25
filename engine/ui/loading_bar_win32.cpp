@@ -8,8 +8,8 @@
 
 namespace sacred {
 
-void draw_loading_text(Image& out, const std::string& step) {
-    const int w = out.width, h = out.height;
+void draw_loading_text(Image& bar, const std::string& step) {
+    const int w = bar.width, h = bar.height;
     // Text mit denselben GDI-Aufrufen wie das Original in eine DIB-Section, deren Pixel das Bild sind.
     BITMAPINFO bi = {};
     bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
@@ -25,7 +25,7 @@ void draw_loading_text(Image& out, const std::string& step) {
         if (dc) DeleteDC(dc);
         return;
     }
-    std::memcpy(bits, out.pixels.data(), out.pixels.size() * 4);
+    std::memcpy(bits, bar.pixels.data(), bar.pixels.size() * 4);
     HGDIOBJ old_bmp = SelectObject(dc, bmp);
     LOGFONTA lf = {};
     lf.lfHeight = 20;
@@ -43,8 +43,8 @@ void draw_loading_text(Image& out, const std::string& step) {
     OffsetRect(&r, -2, -2);
     DrawTextA(dc, step.c_str(), int(step.size()), &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     GdiFlush();
-    std::memcpy(out.pixels.data(), bits, out.pixels.size() * 4);
-    for (uint32_t& p : out.pixels) p |= 0xff000000u;  // GDI lässt das Alpha-Byte der Textpixel auf 0
+    std::memcpy(bar.pixels.data(), bits, bar.pixels.size() * 4);
+    for (uint32_t& p : bar.pixels) p |= 0xff000000u;  // GDI lässt das Alpha-Byte der Textpixel auf 0
     if (old_font) SelectObject(dc, old_font);
     if (font) DeleteObject(font);
     SelectObject(dc, old_bmp);

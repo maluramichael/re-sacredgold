@@ -23,9 +23,9 @@ bool other_potion(int category, uint32_t type) {
 // Loot to sell: weapons, armour and jewellery. Runes and everything a quest may want stay.
 bool is_goods(int category) {
     namespace cat = rules::cat;
-    static const int kGoods[] = {cat::Weapon,  cat::Armour, cat::Ring,   cat::Shield,   cat::Helmet,
-                                 cat::Boots,   cat::Belt,   cat::Amulet, cat::Shoulder, cat::Arms,
-                                 cat::Greaves, cat::Gloves, cat::Upgrade};
+    static constexpr int kGoods[] = {cat::Weapon,  cat::Armour, cat::Ring,   cat::Shield,   cat::Helmet,
+                                     cat::Boots,   cat::Belt,   cat::Amulet, cat::Shoulder, cat::Arms,
+                                     cat::Greaves, cat::Gloves, cat::Upgrade};
     return std::find(std::begin(kGoods), std::end(kGoods), category) != std::end(kGoods);
 }
 

@@ -2,6 +2,7 @@
 
 #include "core/background.h"
 
+// NOLINTNEXTLINE(cppcoreguidelines-macro-usage): dsound.h reads this macro
 #define DIRECTSOUND_VERSION 0x0800  // Schnittstellen von DirectX 8: auf XP SP3 immer da
 #include <mmsystem.h>
 #include <dsound.h>

@@ -157,7 +157,7 @@ void check_set_42(ArtFixture& f) {
     const GameData& g = f.s->data();
     const rules::SetIndex sets(g.sets);
     std::vector<uint32_t> worn;
-    for (uint32_t type : sets.pieces(42)) {
+    for (const uint32_t type : sets.pieces(42)) {
         const game::InventoryItem it = game::make_inventory_item(g, type);
         const int slot = rules::first_free_slot(6, f.ch().inventory().worn(), it.category, type, it.weapon_kind);
         if (slot >= 0) worn.push_back(f.ch().inventory().add_equipped(it, slot));

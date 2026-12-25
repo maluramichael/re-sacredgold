@@ -297,7 +297,7 @@ SACRED_TEST_DATA(trade_autopilot_choices) {
         check(false, "Händler angesprochen");
         return;
     }
-    const uint32_t kHealing = 5169;
+    constexpr uint32_t kHealing = 5169;
     game::HeroCharacter& hero = p.s->character();
     game::HeroInventory& inv = hero.inventory();
     rules::ShopStock& stock = p.in->trade().stock;

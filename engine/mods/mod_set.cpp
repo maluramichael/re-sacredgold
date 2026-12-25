@@ -139,7 +139,7 @@ int compare_versions(const std::string& a, const std::string& b) {
         std::vector<long> out;
         long v = 0;
         bool any = false;
-        for (char c : s) {
+        for (const char c : s) {
             if (c >= '0' && c <= '9') {
                 v = v * 10 + (c - '0');
                 any = true;
@@ -212,7 +212,7 @@ std::vector<std::vector<std::string>> parse_csv(const std::string& text) {
         }
         if (!sep) {
             size_t commas = 0, semis = 0;
-            for (char c : probe) {
+            for (const char c : probe) {
                 if (c == ',') ++commas;
                 if (c == ';') ++semis;
             }
@@ -702,12 +702,12 @@ std::string ModSet::describe() const {
 }
 
 std::shared_ptr<const ModSet> active_mods() {
-    ScopedLock lock(g_lock);
+    const ScopedLock lock(g_lock);
     return g_active ? g_active : g_empty;
 }
 
 void set_active_mods(std::shared_ptr<const ModSet> mods) {
-    ScopedLock lock(g_lock);
+    const ScopedLock lock(g_lock);
     g_active = std::move(mods);
 }
 

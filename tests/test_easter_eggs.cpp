@@ -20,11 +20,11 @@ struct World {
             f.run(0.2);
         }
     }
-    void call(const std::string& function) {
+    void call(const std::string& function) const {
         check(f.s->interpreter().run_function(function), "script function " + function);
     }
     bool has(int quest, uint32_t flag) const { return (f.s->interpreter().quest_flags(quest) & flag) != 0; }
-    game::Creature* find(const std::string& name) { return f.s->population().find_creature(name); }
+    game::Creature* find(const std::string& name) const { return f.s->population().find_creature(name); }
     void stand(int cx, int cy) {
         f.s->game().place_hero(game::CellPos{cx, cy, 0});
         f.run(0.5);
@@ -41,7 +41,7 @@ struct World {
         return nullptr;
     }
     // Picks an item up from the ground; false when it does not lie there.
-    bool take(uint32_t type) {
+    bool take(uint32_t type) const {
         const interact::GroundItem* g = on_ground(type);
         if (!g) return false;
         const uint32_t object = g->object;
