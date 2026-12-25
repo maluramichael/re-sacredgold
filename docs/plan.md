@@ -79,7 +79,7 @@ Order of the game from the Seraphim's script tree (`bin/TYPE_NPC_SERAPHIM`, disa
 | S14 | 67, 71 | Shareefa, the fifth element, Shaddar's diary, the cellar (Glubba is optional), Prince Valor, DeMordrey in the throne room | `Init67`, `NimmtElementLeere`, `TagebuchShaddar67`, `Dialog:DlgPrinzValor71`, `Init71`, `TotDeMordrey` | `34_stein5` to `38_hohenmut` | in the proof run |
 | S15 | 72, 73 | scene with Valor and Shareefa, the sacred symbol, to the daemon | `Dialog:DlgPrinzValor72`, `Init72`, `AnimEnd72`, `Init73`, `NimmtSacredSymbol73`, `OMO73ZumDaemon73` | `39_schmiede`, `40_symbol` | in the proof run |
 | S16 | 74, 81 | the heart and its plinth, the daemon, the mage in the Sternental, the finale and the credits | `Init74`, `HerzLiegt74`, `TakeHeart74`, `DaemonStirbt74`, `ShaddarGeht74`, `Init81`, `Dialog:DlgMagier81`, `Goto_Finale81`, `GAMEFINALWIN81`, `GAMEEND81` | `41_herz` to `45_ende` | in the proof run, ends on the credits |
-| S17 | all | one proof run from program start to the credits with zero helps, then the other classes | | all | open |
+| S17 | all | one proof run from program start to the credits with zero helps, then the other classes | | all | open: measured in `docs/durchspielen.md`, cards SAC-6292 to SAC-6298 |
 
 ## Grundlagen
 

@@ -83,6 +83,22 @@ Was sie gesenkt hat, alles mit den Eingaben eines Spielers:
 
 Verworfen, weil gemessen schlechter: schwer verletzt auf dem eigenen Weg zurücklaufen, bis die Verfolger aufgeben. Hinter ihm stehen wieder neue Gegner, und der Weg zurück kostet mehr Leben als der Kampf (bis zu 164 Hilfen allein in `18_lindwurmpass`). Kampfkünste weglassen ist ebenfalls schlechter (`20_vilya`: 85 statt 70 Schaden je Tötung).
 
+**The whole way to the credits, seeds 1 to 8** (25.12.2026, SAC-6027, Windows, Seraphim, full runs from program start on 8f6818bc, up to seven runs side by side): only seed 1 ends on the credits (220 helps, about 36 min of real time). The other seven stop earlier. Every help of all eight runs fell with no healing potion in the backpack, so supply decides, not tactics.
+
+| section | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| `09_porto` | 7 | 2 | 8 | 2 | 5 | 7 | 10 | 2 |
+| `11_valor` to `20_vilya` | 5 | 0 | 0 | 12, stops | 102 | 0 | 0 | 0 |
+| `25_klosterfeste` | 0 | stops | 0 | | 0 | 0 | stops | 0 |
+| `29_feuer` | 1 | | 0 | | 0 | 9 | | stops |
+| `30_staudamm` | 100 | | 57 | | 35 | 52 | | |
+| `31_wasser` to `33_shareef` | 65 | | 57 | | 23, stops in 32 | 72 | | |
+| `35_hoehlen` to `37_lager` | 38 | | 28, stops in 37 | | | 17, stops in 37 | | |
+| `42_turm` | 4 | | | | | | | |
+| **total** | 220 | 2 | 150 | 14 | 165 | 157 | 10 | 2 |
+
+Where the runs stop: seed 2 and 7 at `25_klosterfeste` (`talk res:18245`, the abbess is gone), seed 3 and 6 at `37_lager` (`march 4609 2876` stops near 4702..4732,2557..2619), seed 4 at `17_wilburs_tod` (`await movie` runs out of time), seed 5 at `32_erde` (`hunt 4498 571` runs out of time), seed 8 at `29_feuer` (the area of the element of fire does not fire).
+
 **Windows, seed 1, the whole way through `33_shareef`** (24.12.2026, SAC-6023): two full runs from program start gave identical checksums in every section (`33_shareef`: `59cd39dd`), 38,127 s of game time, exit code 0, no deaths. Each took about 5,050 s of real time with the test suite and the second run beside it. 83 helps (`protect` prevented a death): 5 up to `29_feuer`, 23 in `30_staudamm`, 5 in `31_wasser`, 29 in `32_erde`, 21 in `33_shareef`, the S13 sections without healing potions.
 
 The outer time limit of `tools/autopilot.ps1` and of the test case is 10,800 s (SAC-6023).
@@ -93,9 +109,17 @@ Stand davor (09.12.2026, unter Windows, Startwert 1): 129 Hilfen, 127 davon ohne
 
 Gemessen an den Skriptbäumen `bin/TYPE_NPC_*` (09.12.2026, Zeichenketten der FunkCode.bin verglichen): rund 12.970 von 13.000 Namen sind in allen acht Bäumen gleich, darunter Init43, Init44, Init45, Init51, Init55, Cinematic2, DlgPrinzValor44, DlgDeMordrey45 und Init57. Die Hauptquest ab Quest 43 ist also dieselbe; verschieden sind die ersten Aufträge je Klasse (Seraphim HQ_3_2_1_sera_*, Gladiator HQ_3_1_*_glad_*, Kampfmagier HQ_3_6_*, Dunkelelfe HQ_3_4_*, Waldelfe HQ_3_3_*, Vampirin HQ_3_5_*, Zwerg HQ_3_1_1_DWA_*, Dämonin HQ_3_1_*_DEM_*) mit eigenen Startstellen und Novizinnen, dazu HQ_3_2_2_nosera_* für alle anderen als Seraphim.
 
-Wahl der Klasse: -autopilot-class <n> (Nummern wie -class: 1 Seraphim, 2 Gladiator, 3 Kampfmagier, 4 Dunkelelfe, 5 Waldelfe, 6 Vampirin, 8 Zwerg, 9 Dämonin), im Launcher auf dem Reiter Autopilot "Hero class", im Skript `tools/autopilot.ps1 -Class <n>`. Der Lauf nimmt dann `01_start` (die Route klickt mit hero class die Figur der Klasse) und die Abschnitte aus `tests/playthrough/klasse<n>/`. Solange es dort keine Route gibt, meldet der Start das. Für neue Klassen liefert ein Abschnitt mit einer absichtlich scheiternden `expect`-Zeile den Bericht mit Figuren, Quests, Auslöseflächen und Besitz.
+Wahl der Klasse: -autopilot-class <n> (Nummern wie -class: 1 Seraphim, 2 Gladiator, 3 Kampfmagier, 4 Dunkelelfe, 5 Waldelfe, 6 Vampirin, 8 Zwerg, 9 Dämonin), im Launcher auf dem Reiter Autopilot "Hero class", im Skript `tools/autopilot.ps1 -Class <n>`. Der Lauf nimmt dann `01_start` (die Route klickt mit hero class die Figur der Klasse), die Abschnitte aus `tests/playthrough/klasse<n>/` und danach die gemeinsamen Kapitel ab `09_porto` (SAC-6027, `flow::load_routes`). Solange es dort keine Route gibt, meldet der Start das. Für neue Klassen liefert ein Abschnitt mit einer absichtlich scheiternden `expect`-Zeile den Bericht mit Figuren, Quests, Auslöseflächen und Besitz.
 
 **Gladiator** (`-Class 2`, Karte 3706, `tests/playthrough/klasse2/`, Skriptbaum `TYPE_NPC_GLADIATOR`, Quests `HQ_3_1_*`): `02_arena` und `03_garnison` laufen am 09.12.2026 ohne Hilfe in 44 s. Weg: Julius (`res:17086`) ansprechen (Quest 1 endet, Quest 10 beginnt); das Gitter der Arena (`GLAD_START_GITTER02`, Typ 5674) öffnet die Auslösefläche `arenator10` bei 3792..3796,336..340, die der Held betritt (`walk 3794 338`); der Gang dahinter endet in einem Teleport (`teleportTrigger14_rg1`) auf den Kampfplatz in Ancaria bei 3300,2715, wo der Löwe Kura (Typ 689, 1 Treffer) und danach der Orkwürger Aruka (Typ 86, kommt erst nach Kuras Tod, `tot1_1`) angreifen; zurück in die Arena (`teleportTrigger13_rg1` an 3290,2715, mit `gate`: `walk 3290 2715 2` war schon zwei Zellen davor fertig, der Held kehrte um und der Lauf hing bei Julius, SAC-5929; Startwerte 1 bis 4 laufen seit dem 23.12.2026 ohne Hilfe bis `04_romata`), Julius ansprechen (Quest 10 endet, Quest 20 beginnt), er und die Wächter greifen an (Kampf mit `protect on`, 5 Tötungen), mit Julius' Tod endet Quest 20 (`tot2_2`) und Quest 30 beginnt; die Agentin Rocheford (`res:17089`) ansprechen, durch den Gang im Norden (3778,328: Teleport nach Ancaria bei 3338,2602, dort Goblins) und rund 150 Zellen zu Fuß zur Garnison (3385,2528, Auslösefläche `win30`). Dort bleibt Quest 30 offen, bis er Kommandant Romata (`res:17085`) anspricht (`04_romata`, 09.12.2026, ohne Hilfe, 12 s): sein Dialog `auftrag22` (Bit 0 der Variable "31", gesetzt von `QIS_OnEnter1`) beginnt Quest 31, und `QIS_OnEnter31` ruft `win30` selbst auf, das Quest 30 beendet; die Auslösefläche `win30` an der Garnison braucht es dafür nicht (für sie gibt es keine Bindung, kein `OMO30win30`, nur den Aufruf `CallFunktion win30` in `QIS_OnEnter31`). Romatas Text ist derselbe wie bei den Seraphim (Treville in Porto Vallum, Empfehlungsbrief, 2.300 Gold); Quest 31 hat dieselben Ziele wie Quest 22 der Seraphim (Treville `res:18101`, Kompass 3217,2771). Der frühere Verdacht, Quest 31 beginne über `OMO-1leave_rg1` erst mit Quest 41, war falsch (`leave_rg1` ist nach dem Textschlüssel seines Dialogs NPC_THEREISNOPLACELIKEHOME vermutlich der Weg aus der Region). Weiter ab Treville: nicht gefahren; ab Quest 43 sind die Skriptbäume gleich, die Abschnitte `09_porto` bis `23_braverock` ließen sich mit denselben Eingaben fahren, ob die Wege für den Gladiator tragen, ist nicht geprüft. Nur im Erkundungslauf (`-Explore -Class 2`) folgt `erkundung/klasse2/05_jason`: 3.577 Zellen von der Garnison nach 3546,2224 bei Drakenden, dort hebt er Jasons Maske und Machete auf (Karte SAC-3870, `docs/abweichungen.md` Abschnitt 8). Am 22.12.2026 ab dem Stand von `05_jason` mit den Cheats durchgelaufen (6 Hilfen, beide Gegenstände aufgehoben); ohne Cheats blieb der Held auf Stufe 2 vor den Sakkara-Priestern bei 2709,2195 hängen.
+
+**Through the common chapters** (25.12.2026, SAC-6027, Windows, one run per class): no class reaches the credits yet.
+
+| class | stops at |
+|---|---|
+| Gladiator (2) | `03_garnison`, `gate 3778 328 3338 2602` runs out of time (ran on 09.12.2026) |
+| Battle Mage (3), Wood Elf (5), Dwarf (8) | `25_klosterfeste`, `talk res:18245`: the abbess is gone |
+| Dark Elf (4), Vampiress (6), Daemon (9) | `41_herz`, `march res:18237 4`: no way to 222,5022, only to 6032,2614 |
 
 **Die übrigen Klassen** (Karte 3706, 09.12.2026, `tests/playthrough/klasse<n>/`, je Klasse ein kurzer Anfang bis zum Auftrag an Treville; alle ohne Hilfe, jeweils unter einer Minute Wanduhr; Skriptbäume `bin/TYPE_NPC_*`, Quellen die Funktionsblöcke der Bäume):
 
@@ -193,7 +217,7 @@ Oder `sacred.exe -showcase-record <datei.mp4>` (Launcher: Reiter Developer, Feld
 
 ## Lücken
 
-No `gap` line stops the run: it ends on the credits screen (`45_ende`, SAC-6026) after the end film. What is left, `docs/plan.md` step S17: the same run with zero helps and for all classes (the run uses `protect on` and the helps count in the final line).
+No `gap` line stops the run: it ends on the credits screen (`45_ende`, SAC-6026) after the end film. What is left, `docs/plan.md` step S17: seeds 2 to 8 to the credits, zero helps and all classes (the run uses `protect on` and the helps count in the final line). The stops are listed under "Hilfen" and "Andere Heldenklassen"; cards SAC-6292 to SAC-6298 hold the work.
 
 - Quest 81 and the end: `InfoPlayer 6` (`GAMEEND_WIRKLICH81`) was not implemented. The original calls the leave routine `0x756250` from the handler `0x4AE350` (the same routine as the Esc menu's "leave"), so the engine goes back to the main menu once the end film (`GameEnd`, movie 2) is over (`GameScriptHost::take_leave_game`, `GameShell`). The credits are the first line of the Extras menu, `click credits` (a route target next to `extras`).
 
@@ -201,7 +225,7 @@ No `gap` line stops the run: it ends on the credits screen (`45_ende`, SAC-6026)
 - `touch <name>` also clicks a named world object with a function (the pump switch `res:SCHALTER_STAUDAMM`), and `expect dialog <creature> <function>` checks which dialog a figure offers.
 - `buy` without a place picks the nearest merchant however far he is, and the hero then walks blindly towards him: give it the place. The S13 sections do not shop: the detour to a merchant cost over 15 minutes per run, and `protect` carries the hero through (the helps go away in S17).
 - `talk` und `touch` zählen den Klick, wenn die Kreatur danach weg ist (Dämonenhorn `res:18238`: `Cinematic2` beginnt Quest 56 und entfernt sie), `22_khorad_nur` nutzt es.
-- Ganz ohne Hilfe laufen erst zwei von acht Startwerten (Median 2,5 bis zum Lager der Rebellen, Abschnitt "Hilfen"). Der Held ist dort mit Stufe 11 bis 16 unterwegs (rund 750 Tötungen) und kämpft sich durch dichte Goblinlager.
+- No run is free of helps yet: see the table under "Hilfen".
 
 ### Auferstehung und Wegpunkte im Lauf noch ungenutzt
 
