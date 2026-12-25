@@ -132,7 +132,8 @@ void CreatureSpells::knock_hero(uint32_t caster, double units) {
     const double hx = h.x, hy = h.y, l = dist(c->x, c->y, hx, hy);
     if (l < 1.0) return;
     double x = hx, y = hy;
-    for (double step = 20.0; step <= units; step += 20.0) {
+    for (int i = 1; 20.0 * i <= units; ++i) {
+        const double step = 20.0 * i;
         const double nx = hx + (hx - c->x) / l * step, ny = hy + (hy - c->y) / l * step;
         if (!s_.terrain().walkable(unit_to_cell(nx), unit_to_cell(ny), h.floor)) break;
         x = nx, y = ny;
@@ -188,11 +189,11 @@ void CreatureSpells::shield(const CreatureCast& cast, uint32_t id) {
     const rules::SpellRecord* s = rules::known_spell(cast.spell);
     CreatureFight* f = c_.ensure(id);
     if (!s || !f || down(*f) || boosted(id)) return;
-    const int L = cast.level;
-    Boost b{id, now_ + value(*s, 0, L)};
-    b.attack = 1.0f + float(rules::spell_pair(*s, rules::kPairAttack, L)) * 0.01f;
-    b.defense = 1.0f + float(rules::spell_pair(*s, rules::kPairDefense, L)) * 0.01f;
-    for (int k = 0; k < 4; ++k) b.resist[k] = float(rules::spell_pair(*s, rules::kPairResist + k, L));
+    const int level = cast.level;
+    Boost b{id, now_ + value(*s, 0, level)};
+    b.attack = 1.0f + float(rules::spell_pair(*s, rules::kPairAttack, level)) * 0.01f;
+    b.defense = 1.0f + float(rules::spell_pair(*s, rules::kPairDefense, level)) * 0.01f;
+    for (int k = 0; k < 4; ++k) b.resist[k] = float(rules::spell_pair(*s, rules::kPairResist + k, level));
     apply(b, 1.0f);
     boosts_.push_back(b);
     if (cast.spell != 24) return;
@@ -206,7 +207,7 @@ void CreatureSpells::shield(const CreatureCast& cast, uint32_t id) {
     m.rehit = 1.0;
     m.start = now_ + 1.0;
     m.until = b.until;
-    spell_damage(24, L, m.damage);
+    spell_damage(24, level, m.damage);
     missiles_.push_back(m);
 }
 
@@ -565,6 +566,19 @@ void CreatureSpells::strike_area(Missile& m) {
     }
 }
 
+void CreatureSpells::advance(Missile& m, double dt) {
+    const Creature* on = m.follow ? c_.creature(m.follow) : nullptr;
+    if (on) m.x = on->x, m.y = on->y;
+    const CreatureFight* bearer = on ? c_.fight(m.follow) : nullptr;
+    if ((m.follow && (!on || (bearer && down(*bearer)))) || !move(m, dt))
+        m.until = now_;
+    else if (now_ >= m.next && !m.harmless)
+        strike_area(m);
+    // The goblins' ball that struck nobody brings a goblin where it landed.
+    const Creature* c = m.spell == 53 && !m.harmless && now_ >= m.until && m.next < 1e17 ? c_.creature(m.caster) : nullptr;
+    if (c) pending_.push_back({0, summoned_type(c->type, c_.random().next() % 2 != 0), m.level, m.x, m.y, m.floor});
+}
+
 void CreatureSpells::tick(double dt) {
     now_ += dt;
     spawn_pending();
@@ -580,22 +594,8 @@ void CreatureSpells::tick(double dt) {
         release(shown_[i].cast);
         shown_.erase(shown_.begin() + std::ptrdiff_t(i));
     }
-    for (Missile& m : missiles_) {
-        if (now_ < m.start) continue;
-        const Creature* on = m.follow ? c_.creature(m.follow) : nullptr;
-        if (on) m.x = on->x, m.y = on->y;
-        const CreatureFight* bearer = on ? c_.fight(m.follow) : nullptr;
-        if ((m.follow && (!on || (bearer && down(*bearer)))) || !move(m, dt))
-            m.until = now_;
-        else if (now_ >= m.next && !m.harmless)
-            strike_area(m);
-        // The goblins' ball that struck nobody brings a goblin where it landed.
-        if (m.spell == 53 && !m.harmless && now_ >= m.until && m.next < 1e17) {
-            const Creature* c = c_.creature(m.caster);
-            if (c)
-                pending_.push_back({0, summoned_type(c->type, c_.random().next() % 2 != 0), m.level, m.x, m.y, m.floor});
-        }
-    }
+    for (Missile& m : missiles_)
+        if (now_ >= m.start) advance(m, dt);
     missiles_.erase(
         std::remove_if(missiles_.begin(), missiles_.end(), [&](const Missile& m) { return now_ >= m.until; }),
         missiles_.end());

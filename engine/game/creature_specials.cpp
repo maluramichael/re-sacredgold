@@ -67,8 +67,8 @@ bool CreatureSpells::decide_black(Creature& c, CreatureFight& f, double d) {
     casting::face(c, x, y);
     if (d < 200.0) {
         for (int i = 0; i < 15; ++i) {
-            const double px = c.x + double(int(c_.random().next() % 1001) - 500);
-            const double py = c.y + double(int(c_.random().next() % 1001) - 500);
+            const double px = c.x + double(c_.random().next() % 1001 - 500);
+            const double py = c.y + double(c_.random().next() % 1001 - 500);
             if (!c_.sees_cell(c, unit_to_cell(px), unit_to_cell(py))) continue;
             teleport(c, px, py);
             break;
@@ -182,102 +182,117 @@ void CreatureSpells::teleport(Creature& c, double x, double y) {
 // ---- what they send -----------------------------------------------------------------------------------------------
 
 void CreatureSpells::release_special(const CreatureCast& cast, const Creature& c, Missile m) {
+    std::fill(std::begin(m.damage), std::end(m.damage), 0.0f);
+    if (cast.spell == 3 || cast.spell == kYoung)
+        release_summon(cast, c, m);
+    else if (cast.spell == kShot || cast.spell == kSpit || cast.spell == kBreath)
+        release_beast(cast, c, m);
+    else
+        release_art(cast, c, m);
+}
+
+void CreatureSpells::fly(Missile m, const Flight& way) {
+    m.dx = std::cos(way.aim), m.dy = std::sin(way.aim);
+    m.speed = way.speed;
+    m.until = m.start + way.life;
+    m.radius = way.radius;
+    missiles_.push_back(m);
+}
+
+// Spell 3: the bear and its like on the caster's distance about the target, the first free degree from a random one.
+// The young: 2 (3/9), 3 (4/9) or 4 (2/9) of level L / 2 + 1 about the caster.
+void CreatureSpells::release_summon(const CreatureCast& cast, const Creature& c, const Missile& m) {
+    if (cast.harmless) return;
+    if (cast.spell == kYoung) {
+        const uint32_t r = c_.random().next() % 9;
+        for (int i = 0, n = r < 3 ? 2 : r < 7 ? 3 : 4; i < n; ++i) {
+            const double a = 360.0 * kRadians * i / n;
+            pending_.push_back({c.id, kYoungSpider, m.level / 2 + 1, c.x + std::cos(a) * 60.0,
+                                c.y + std::sin(a) * 60.0, m.floor});
+        }
+        return;
+    }
+    const int32_t type = summoned_type(c.type, c_.random().next() % 2 != 0);
+    const double far = casting::dist(cast.x, cast.y, c.x, c.y);
+    const uint32_t turn = c_.random().next() % 361 + 1;
+    for (uint32_t k = 0; k < 360; ++k) {
+        const double a = double(turn + k) * kRadians;
+        const double x = cast.x + std::cos(a) * far, y = cast.y + std::sin(a) * far;
+        if (!s_.terrain().walkable(unit_to_cell(x), unit_to_cell(y), m.floor)) continue;
+        pending_.push_back({c.id, type, m.level, x, y, m.floor});
+        return;
+    }
+}
+
+// The spider's shot and spit, the dragon's breath.
+void CreatureSpells::release_beast(const CreatureCast& cast, const Creature& c, Missile m) {
     const CreatureFight* f = c_.fight(c.id);
     if (!f) return;
-    const rules::CombatBlock& b = f->block;
-    const double aim = std::atan2(cast.y - c.y, cast.x - c.x), far = casting::dist(cast.x, cast.y, c.x, c.y);
-    const int L = cast.level;
-    std::fill(std::begin(m.damage), std::end(m.damage), 0.0f);
-    auto fly = [&](double speed, double life, double radius) {
-        m.dx = std::cos(aim), m.dy = std::sin(aim);
-        m.speed = speed;
-        m.until = m.start + life;
-        m.radius = radius;
-        missiles_.push_back(m);
-    };
-    switch (cast.spell) {
-        case 3: {  // the bear and its like: on the caster's distance about the target, the first free degree
-            if (cast.harmless) return;
-            const int32_t type = summoned_type(c.type, c_.random().next() % 2 != 0);
-            const uint32_t turn = c_.random().next() % 361 + 1;
-            for (uint32_t k = 0; k < 360; ++k) {
-                const double a = double(turn + k) * kRadians;
-                const double x = cast.x + std::cos(a) * far, y = cast.y + std::sin(a) * far;
-                if (!s_.terrain().walkable(unit_to_cell(x), unit_to_cell(y), m.floor)) continue;
-                pending_.push_back({c.id, type, m.level, x, y, m.floor});
-                return;
-            }
-            return;
+    const double aim = std::atan2(cast.y - c.y, cast.x - c.x);
+    if (cast.spell == kShot) {  // no damages: the spider's own strike
+        fly(m, {aim, 400.0, 2.0, 40.0});
+        return;
+    }
+    if (cast.spell == kBreath) {  // ground fires ahead, one every 0.3 s from 1.5 s to 4 s
+        m.damage[rules::kPhysical] = float(std::floor(2.0 * (m.level + 9)));
+        m.damage[rules::kFire] = float(std::floor(2.5 * (m.level + 9)));
+        m.radius = 90.0;
+        m.rehit = 10.0;  // each fire strikes once
+        for (int i = 0; i < 9; ++i) {
+            const double r = 150.0 + 25.0 * i;
+            add_spot(m, {c.x + std::cos(aim) * r, c.y + std::sin(aim) * r, 1.5 + 0.3 * i, 0.3});
         }
-        case kYoung: {  // 2 (3/9), 3 (4/9) or 4 (2/9) young of level L / 2 + 1
-            if (cast.harmless) return;
-            const uint32_t r = c_.random().next() % 9;
-            for (int i = 0, n = r < 3 ? 2 : r < 7 ? 3 : 4; i < n; ++i) {
-                const double a = 2.0 * 180.0 * kRadians * i / n;
-                pending_.push_back({c.id, kYoungSpider, m.level / 2 + 1, c.x + std::cos(a) * 60.0,
-                                    c.y + std::sin(a) * 60.0, m.floor});
-            }
-            return;
-        }
-        case kShot:  // no damages: the spider's own strike
-            fly(400.0, 2.0, 40.0);
-            return;
-        case kSpit: {  // spiderpuke_dmg (ph 1, po 5) L (1 + dex / 200); it flies 455 to 606
-            // ponytail: without the skill 2 curve; the flowers' share 0.8 and 0.5.
-            const double share = c.type == 186 ? 0.8 : c.type == 333 ? 0.5 : 1.0;
-            const double base = share * m.level * (1.0 + b.attributes[rules::kDexterity] / 200.0);
-            m.damage[rules::kPhysical] = float(std::floor(base));
-            m.damage[rules::kPoison] = float(std::floor(5.0 * base));
-            m.rehit = 1.0;
-            if (c.type == 348 && c_.random().next() % 2 != 0) {  // the crab queen's cage beside it
-                Missile cage_at = m;
-                cage_at.spell = 40;
-                cage_at.radius = 10.0;
-                add_spot(cage_at, {cast.x, cast.y});
-            }
-            fly(550.0, 0.83 + double(c_.random().next() % 29) / 100.0, 40.0);
-            return;
-        }
-        case kBreath:  // ground fires under the head, one every 0.3 s from 1.5 s to 4 s
-            m.damage[rules::kPhysical] = float(std::floor(2.0 * (m.level + 9)));
-            m.damage[rules::kFire] = float(std::floor(2.5 * (m.level + 9)));
-            m.radius = 90.0;
-            m.rehit = 10.0;  // each fire strikes once
-            for (int i = 0; i < 9; ++i) {
-                const double r = 150.0 + 25.0 * i;
-                add_spot(m, {c.x + std::cos(aim) * r, c.y + std::sin(aim) * r, 1.5 + 0.3 * i, 0.3});
-            }
-            return;
-        case 1049:  // the bomb: once 6 + 9 L physical and 12 + 18 L fire, radius 80, after 2/3 s of flight
-        case 1052: {  // the venom trap: 4 + 5 L physical and poison a second, min(24 + L, 50) s
-            const bool bomb = cast.spell == 1049;
-            const float all = rules::level_band_factor(c_.balance(), 5 * L - 2, true);
-            m.damage[rules::kPhysical] = std::floor(float(bomb ? 6 + 9 * L : 4 + 5 * L) * all);
-            m.damage[bomb ? rules::kFire : rules::kPoison] = std::floor(float(bomb ? 12 + 18 * L : 4 + 5 * L) * all);
-            m.radius = 80.0;
-            m.rehit = bomb ? 0.0 : 1.0;
-            add_spot(m, {cast.x, cast.y, 2.0 / 3.0, bomb ? 0.05 : double((std::min)(24 + L, 50))});
-            return;
-        }
-        case 1018:  // the staff's ball: record 8 times the weapon factors, flies on
-        case 1019: {  // two bolts: record 51 times the spell factors
-            // ponytail: one shot per art; the original keeps the staff's bolts for 29.5 + 0.5 L s.
-            const bool two = cast.spell == 1019;
-            const rules::SpellRecord* r = rules::known_spell(two ? 51 : 8);
-            if (!r) return;
-            for (int k = 0; k < 4; ++k)
-                m.damage[k] = std::floor(float(rules::spell_pair(*r, k, L)) *
-                                         (two ? b.spell_factor : b.damage_factor)[size_t(k)]);
-            m.rehit = 1.0;
-            fly(two ? 400.0 : 200.0, two ? 2.0 : 3.0, 50.0);
-            if (two) {
-                m.start += 0.1;
-                fly(400.0, 2.0, 50.0);
-            }
-            return;
-        }
-        default:
-            return;
+        return;
+    }
+    // spiderpuke_dmg (ph 1, po 5) L (1 + dex / 200); it flies 455 to 606.
+    // ponytail: without the skill 2 curve.
+    const double share = c.type == 186 ? 0.8 : c.type == 333 ? 0.5 : 1.0;
+    const double base = share * m.level * (1.0 + f->block.attributes[rules::kDexterity] / 200.0);
+    m.damage[rules::kPhysical] = float(std::floor(base));
+    m.damage[rules::kPoison] = float(std::floor(5.0 * base));
+    m.rehit = 1.0;
+    if (c.type == 348 && c_.random().next() % 2 != 0) {  // the crab queen's cage beside it
+        Missile cage_at = m;
+        cage_at.spell = 40;
+        cage_at.radius = 10.0;
+        add_spot(cage_at, {cast.x, cast.y});
+    }
+    fly(m, {aim, 550.0, 0.83 + double(c_.random().next() % 29) / 100.0, 40.0});
+}
+
+// The weapon arts 1018, 1019 (ice druid), 1049 and 1052 (trappers).
+void CreatureSpells::release_art(const CreatureCast& cast, const Creature& c, Missile m) {
+    const CreatureFight* f = c_.fight(c.id);
+    if (!f) return;
+    const int level = cast.level;
+    if (cast.spell == 1049 || cast.spell == 1052) {
+        // The bomb: once 6 + 9 L physical and 12 + 18 L fire. The venom trap: 4 + 5 L physical and poison a second
+        // for min(24 + L, 50) s. Both radius 80, after 2/3 s of flight.
+        const bool bomb = cast.spell == 1049;
+        const float all = rules::level_band_factor(c_.balance(), 5 * level - 2, true);
+        m.damage[rules::kPhysical] = std::floor(float(bomb ? 6 + 9 * level : 4 + 5 * level) * all);
+        m.damage[bomb ? rules::kFire : rules::kPoison] =
+            std::floor(float(bomb ? 12 + 18 * level : 4 + 5 * level) * all);
+        m.radius = 80.0;
+        m.rehit = bomb ? 0.0 : 1.0;
+        add_spot(m, {cast.x, cast.y, 2.0 / 3.0, bomb ? 0.05 : double((std::min)(24 + level, 50))});
+        return;
+    }
+    // 1018: the staff's ball, record 8 times the weapon factors, flies on. 1019: two bolts, record 51 times the
+    // spell factors.
+    // ponytail: one shot per art; the original keeps the staff's bolts for 29.5 + 0.5 L s.
+    const bool two = cast.spell == 1019;
+    const rules::SpellRecord* r = rules::known_spell(two ? 51 : 8);
+    if (!r) return;
+    for (int k = 0; k < 4; ++k)
+        m.damage[k] = std::floor(float(rules::spell_pair(*r, k, level)) *
+                                 (two ? f->block.spell_factor : f->block.damage_factor)[size_t(k)]);
+    m.rehit = 1.0;
+    const double aim = std::atan2(cast.y - c.y, cast.x - c.x);
+    fly(m, {aim, two ? 400.0 : 200.0, two ? 2.0 : 3.0});
+    if (two) {
+        m.start += 0.1;
+        fly(m, {aim, 400.0, 2.0});
     }
 }
 

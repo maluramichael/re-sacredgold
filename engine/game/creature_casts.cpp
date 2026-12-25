@@ -351,78 +351,50 @@ bool CreatureSpells::decide_low(Creature& c, CreatureFight& f, double d, int rea
     return true;
 }
 
+namespace {
+
+// The magician types whose chooser is their own: no script's spell and no aid (0x4D31C0).
+bool keeps_own(int32_t type) {
+    return type == 127 || type == 143 || type == 144 || type == 182 || type == 183 || type == 212;
+}
+
+// The type's spell; with of > 1 it is other when rand() % of is hit.
+struct TypeSpell {
+    int32_t type;
+    int spell, other;
+    uint32_t of, hit;
+};
+constexpr TypeSpell kTypeSpells[] = {
+    {105, 34, 38, 2, 1}, {127, 53, 53, 1, 0}, {143, 53, 53, 1, 0}, {144, 53, 53, 1, 0}, {182, 5, 52, 2, 1},
+    {183, 69, 52, 2, 1}, {212, 72, 72, 1, 0}, {216, 39, 39, 1, 0}, {262, 34, 34, 1, 0}, {263, 43, 3, 5, 1},
+    {264, 3, 43, 5, 1},  {265, 39, 39, 1, 0}, {266, 5, 40, 3, 0},  {267, 26, 26, 1, 0}, {268, 23, 23, 1, 0},
+    {269, 13, 13, 1, 0}, {270, 26, 26, 1, 0}, {311, 34, 26, 2, 1}, {312, 34, 23, 2, 1}, {693, 5, 39, 2, 1},
+    {700, 52, 52, 1, 0},
+};
+
+// The type's spell, 5 for 258 and whoever is not in the table; a roll of rand() % of where the type has two.
+const TypeSpell& type_spell(int32_t type) {
+    static constexpr TypeSpell kUnlisted{0, 5, 5, 1, 0};
+    for (const TypeSpell& t : kTypeSpells)
+        if (t.type == type) return t;
+    return kUnlisted;
+}
+// The chooser's own swaps of a script's spell.
+int swapped(int spell) {
+    if (spell == 4 || (spell >= 30 && spell <= 33)) return 13;
+    return spell == 35 ? 11 : spell;
+}
+
+}  // namespace
+
 // 0x4D31C0: the spell of a magician's type, or the one a script gave it (+0x2B6); the chooser turns 4, 30, 32 and
 // 33 into 13 and 35 into 11. Without either, or beyond the spells, a random one of 5, 3, 34 and 43. Who has a
 // summoned creature alive casts no second one.
 int CreatureSpells::mage_spell(const Creature& c) {
     const auto roll = [&](uint32_t n) { return c_.random().next() % n; };
-    const bool odd = roll(2) != 0;
-    const bool own = c.type == 127 || c.type == 143 || c.type == 144 || c.type == 182 || c.type == 183 || c.type == 212;
-    int spell = 0;
-    if (!own && c.spell) {
-        spell = c.spell == 4 || (c.spell >= 30 && c.spell <= 33) ? 13 : c.spell == 35 ? 11 : c.spell;
-    } else {
-        switch (c.type) {
-            case 105:
-                spell = odd ? 38 : 34;
-                break;
-            case 127:
-            case 143:
-            case 144:
-                spell = 53;
-                break;
-            case 182:
-                spell = odd ? 52 : 5;
-                break;
-            case 183:
-                spell = odd ? 52 : 69;
-                break;
-            case 212:
-                spell = 72;
-                break;
-            case 216:
-            case 265:
-                spell = 39;
-                break;
-            case 262:
-                spell = 34;
-                break;
-            case 263:
-                spell = roll(5) != 1 ? 43 : 3;
-                break;
-            case 264:
-                spell = roll(5) != 1 ? 3 : 43;
-                break;
-            case 266:
-                spell = roll(3) != 0 ? 5 : 40;
-                break;
-            case 267:
-            case 270:
-                spell = 26;
-                break;
-            case 268:
-                spell = 23;
-                break;
-            case 269:
-                spell = 13;
-                break;
-            case 311:
-                spell = odd ? 26 : 34;
-                break;
-            case 312:
-                spell = odd ? 23 : 34;
-                break;
-            case 693:
-                spell = odd ? 39 : 5;
-                break;
-            case 700:
-                spell = 52;
-                break;
-            default:
-                spell = 5;  // 258
-                break;
-        }
-    }
+    const TypeSpell& t = type_spell(c.type);
+    int spell = !keeps_own(c.type) && c.spell ? swapped(c.spell) : 0;
+    if (!spell) spell = t.of > 1 && roll(t.of) == t.hit ? t.other : t.spell;
     if (spell > 72) spell = roll(4) == 0 ? 5 : roll(5) == 1 ? 3 : roll(2) != 0 ? 34 : 43;
     if (spell == 3 && summoned_alive(c.id)) spell = roll(5) != 1 ? 5 : 43;
     return spell;
@@ -432,7 +404,7 @@ int CreatureSpells::mage_spell(const Creature& c) {
 // under three quarters of his health, else a shield for one who fights, the fire skin in two of three.
 bool CreatureSpells::aid(Creature& c, CreatureFight& f) {
     const int32_t t = c.type;
-    if (t == 127 || t == 143 || t == 144 || t == 182 || t == 183 || t == 212) return false;
+    if (keeps_own(t)) return false;
     if (c_.random().next() % 101u >= (t == 311 || t == 312 ? 60u : 30u)) return false;
     uint32_t hurt = 0, fighting = 0;
     for (const auto& [id, o] : c_.fights_) {
@@ -464,6 +436,19 @@ void CreatureSpells::set_aid(const Creature& c, CreatureFight& f, int spell) {
     f.cast.aid = who;
 }
 
+// The magician's cast of this decision: the aid for a friend first, else its spell.
+bool CreatureSpells::mage_cast(Creature& c, CreatureFight& f) {
+    const int spell = mage_spell(c);
+    if (spell == 72 && boosted(c.id)) return true;
+    if (aid(c, f)) return true;
+    if (spell != 7 && spell != 2 && spell != 24) return cast_on_hero(c, f, spell);
+    set_aid(c, f, spell);
+    const Creature* other = c_.creature(f.cast.aid);
+    if (!other) return false;
+    start(c, f, spell, {other->x, other->y});
+    return true;
+}
+
 // The mark 8: the cage from afar, a band of 350 to 600, a cast in one decision of three.
 bool CreatureSpells::decide_mage(Creature& c, CreatureFight& f, double d, int reach) {
     const bool anducar = c.type == 182 || c.type == 183;
@@ -476,15 +461,7 @@ bool CreatureSpells::decide_mage(Creature& c, CreatureFight& f, double d, int re
     const bool may = ready(f) || anducar || c.type == 144;
     const bool fought = c_.hero().target == c.id && c_.random().next() % 3 == 0;
     if (sight && may && (c_.random().next() % 3 == 1 || fought)) {
-        const int spell = mage_spell(c);
-        if (spell == 72 && boosted(c.id)) return true;
-        if (aid(c, f)) return true;
-        if (spell != 7 && spell != 2 && spell != 24) return cast_on_hero(c, f, spell);
-        set_aid(c, f, spell);
-        const Creature* other = c_.creature(f.cast.aid);
-        if (!other) return false;
-        start(c, f, spell, {other->x, other->y});
-        return true;
+        return mage_cast(c, f);
     }
     if (c.moving()) return true;
     face(c, x, y);

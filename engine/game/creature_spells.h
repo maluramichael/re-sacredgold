@@ -129,6 +129,10 @@ private:
         double near_after = 0, far_away = 0;
         int limit = 0;
     };
+    // A bolt's way.
+    struct Flight {
+        double aim = 0, speed = 0, life = 0, radius = 50;
+    };
     // Where and when a spot on the ground strikes.
     struct Spot {
         double x = 0, y = 0, delay = 0, lasts = 0.05;
@@ -145,6 +149,7 @@ private:
     bool cast_on_hero(Creature& c, CreatureFight& f, int spell);
     int mage_spell(const Creature& c);
     bool aid(Creature& c, CreatureFight& f);
+    bool mage_cast(Creature& c, CreatureFight& f);
     void set_aid(const Creature& c, CreatureFight& f, int spell);
     bool ready(const CreatureFight& f) const { return now_ >= f.cast.ready; }
     void set_deadline(const Creature& c, CreatureFight& f);
@@ -162,6 +167,10 @@ private:
     void thorns(const Creature& c, const CreatureFight& f, SpellAim at);
     void teleport(Creature& c, double x, double y);
     void release_special(const CreatureCast& cast, const Creature& c, Missile m);
+    void release_summon(const CreatureCast& cast, const Creature& c, const Missile& m);
+    void release_beast(const CreatureCast& cast, const Creature& c, Missile m);
+    void release_art(const CreatureCast& cast, const Creature& c, Missile m);
+    void fly(Missile m, const Flight& way);
     bool summoned_alive(uint32_t caster) const;
     void spawn_pending();
     void tend_allies();
@@ -182,6 +191,7 @@ private:
     bool strike(const Missile& m, uint32_t hero);  // 0 the own hero, else kRemoteHeroBase + player
     void strike_area(Missile& m);
     bool move(Missile& m, double dt);
+    void advance(Missile& m, double dt);
     bool hero_point(uint32_t hero, double* x, double* y, int* floor) const;
     std::vector<uint32_t> heroes() const;
     void draw();
