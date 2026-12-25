@@ -2,6 +2,7 @@
 // (engine/game/arts_vampiress.cpp).
 #include "art_fixture.h"
 #include "game/save_io.h"
+#include "game/savegame.h"
 
 namespace {
 
@@ -326,6 +327,39 @@ void check_follower_kill(ArtFixture& f) {
 }
 
 }  // namespace
+
+// Each form keeps its own row on the bar and the selected slot stays (0x5D9240), through a save and a load.
+SACRED_TEST_DATA(combat_arts_vampiress_bar) {
+    ArtFixture f(game_dir, 6);
+    f.arts().learn_all();
+    check(game::put_art_in_slot(f.ch(), 1, 1028), "a day art on slot 1");
+    const game::ArtBar& bar = f.ch().art_bar();
+    const std::vector<uint16_t> day(std::begin(bar.ids), std::end(bar.ids));
+
+    check(started(f.make(1022, 0)) && f.arts().night_form(), "into the night form");
+    game::fill_art_bar(f.ch());
+    check(bar.night && bar.selected == 1, "the night row, the same slot selected");
+    for (const uint16_t id : bar.ids)
+        check(!game::art_refused(6, id, true), "no day art in the night row: " + std::to_string(id));
+    check(game::put_art_in_slot(f.ch(), 2, 1029), "a night art on slot 2");
+    const std::vector<uint16_t> night_row(std::begin(bar.ids), std::end(bar.ids));
+    check(std::equal(day.begin(), day.end(), std::begin(bar.other)), "the day row is untouched");
+
+    const std::vector<uint8_t> state = game::save_session(*f.s);
+    f.arts().reset();
+    f.ch().art_bar() = game::ArtBar();
+    std::string err;
+    check(game::load_session_state(*f.s, ByteView(state.data(), state.size()), &err), "load: " + err);
+    check(f.arts().night_form() && bar.night && bar.selected == 2 &&
+              std::equal(night_row.begin(), night_row.end(), std::begin(bar.ids)) &&
+              std::equal(day.begin(), day.end(), std::begin(bar.other)),
+          "both rows are back, the night row shown");
+
+    check(started(f.make(1023, 0)) && !f.arts().night_form(), "back into the day form");
+    check(!bar.night && std::equal(day.begin(), day.end(), std::begin(bar.ids)) &&
+              std::equal(night_row.begin(), night_row.end(), std::begin(bar.other)),
+          "the day row again");
+}
 
 SACRED_TEST_DATA(combat_arts_vampiress) {
     ArtFixture f(game_dir, 6);

@@ -125,12 +125,12 @@ bool Hud::frame_arts_page(Ui& ui, const HudInput& in, game::HeroCharacter& hero,
     if (in.left_pressed) {
         if (held_art_)
             held_art_ = 0;
-        else if (art && !hero.inventory().held() && (master_open_ || !art_refused(hero.hero_class(), spot->id, night_)))
+        else if (art && !hero.inventory().held() && (master_open_ || !game::art_refused(hero.hero_class(), spot->id, night_)))
             held_art_ = spot->id;
         else if (art && !hero.inventory().held())
             out.message = "Kunst nur zur anderen Tageszeit";
     } else if (in.right_pressed && art && !held_art_) {
-        if (art_refused(hero.hero_class(), spot->id, night_))
+        if (game::art_refused(hero.hero_class(), spot->id, night_))
             out.message = "Kunst nur zur anderen Tageszeit";
         else
             game::put_art_in_slot(hero, hero.art_bar().selected, spot->id);
@@ -158,7 +158,7 @@ void Hud::draw_arts_page(Ui& ui, game::HeroCharacter& hero) {
         const RectF r{kBackpackWindow.x + s.x, kBackpackWindow.y + s.y, kArtIcon, kArtIcon};
         const ArtImages ai = art_page_images(s.id);
         const bool known = game::find_art(hero, s.id) != nullptr;
-        const bool usable = known && (master_open_ || !art_refused(cls, s.id, night_));
+        const bool usable = known && (master_open_ || !game::art_refused(cls, s.id, night_));
         const int piece = usable ? ai.vivid : ai.grey;
         if (piece) draw_piece(ui, img, piece, r, kBagAnchor);
         draw_piece(ui, img, kImageFrame, r, kBagAnchor);

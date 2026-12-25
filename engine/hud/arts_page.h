@@ -29,8 +29,6 @@ int art_page_background(int hero_class);
 uint32_t art_page_tint(int hero_class);
 // Bilder der Kunst (Zauber oder Waffenkunst, die Nummern sind getrennt); {0, 0, 0} für unbekannte.
 ArtImages art_page_images(uint16_t id);
-// Bei Tag oder Nacht nicht zu machen (nur die Vampirin: Tagformen 1022 bis 1028 gerade, Nachtformen sonst, arts.md).
-bool art_refused(int hero_class, uint16_t id, bool night);
 // Platz unter dem Punkt (Seitenkoordinaten) oder nullptr.
 const ArtSpot* art_spot_at(const std::vector<ArtSpot>& spots, float x, float y);
 

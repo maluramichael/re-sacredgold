@@ -393,6 +393,13 @@ bool art_assumed(int id) {
     return std::find(std::begin(ids), std::end(ids), id) != std::end(ids);
 }
 
+bool art_refused(int hero_class, uint16_t id, bool night) {
+    if (hero_class != rules::kVampiressDay && hero_class != rules::kVampiressNight) return false;
+    const bool day_only = id == 1022 || id == 1024 || id == 1026 || id == 1028;
+    const bool night_only = id == 1025 || id == 1027 || id == 1029 || (id >= 1030 && id <= 1041);
+    return night ? day_only : night_only;
+}
+
 int art_slot_count(const HeroCharacter& hero) {
     const int l = hero.level();
     const int by_level = l >= 30 ? 5 : l >= 16 ? 4 : l >= 8 ? 3 : l >= 2 ? 2 : 1;  // wie die Waffenplätze (0x95703C)
@@ -406,12 +413,13 @@ const HeroArt* find_art(const HeroCharacter& hero, uint16_t id) {
 }
 
 namespace {
-// Bekannte Künste: erst Waffenkünste, dann Zauber, je in der Reihenfolge der Liste.
+// Bekannte Künste: erst Waffenkünste, dann Zauber, je in der Reihenfolge der Liste, ohne die der anderen Form.
 std::vector<uint16_t> bar_order(const HeroCharacter& hero) {
     std::vector<uint16_t> out;
     for (const uint32_t kind : {2u, 1u})
         for (const HeroArt& a : hero.arts())
-            if (a.kind == kind && a.id) out.push_back(a.id);
+            if (a.kind == kind && a.id && !art_refused(hero.hero_class(), a.id, hero.art_bar().night))
+                out.push_back(a.id);
     return out;
 }
 }  // namespace
@@ -503,6 +511,7 @@ void HeroArts::learn_all() {
     if (h.hero_class() == rules::kDwarf && !h.inventory().equipped(14))
         h.inventory().add_equipped(make_inventory_item(s_.data(), 3015), 14);
     h.art_bar() = ArtBar();
+    h.art_bar().night = h.boost().night;
     h.art_bar().min_slots = 5;
     update_times();
     for (HeroArt& a : h.mutable_arts()) a.remaining = 0;

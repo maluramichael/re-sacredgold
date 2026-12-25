@@ -274,6 +274,7 @@ Creature_SetCastDeadline 0x4D4670 f
 Spell_CasterFactor 0x56A800 f
 Creature_MagicDefend 0x561860 f
 HeroInventory_SetBarRecord 0x5D94C0 f
+HeroInventory_SetNightBar 0x5D9240 f
 Creature_SetHeadingDegrees 0x44DDC0 f
 Math_ScreenToGrid 0x622660 f
 Math_GridToScreen 0x622620 f

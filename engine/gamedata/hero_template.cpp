@@ -138,7 +138,10 @@ namespace {
 void read_art_slots(ByteView v, size_t at, HeroContainer& c) {
     constexpr size_t kRecord = 20, kSelected = 10 * kRecord + 2;
     if (v.size < at + kSelected + 2) return;
-    for (int s = 0; s < 5; ++s) c.art_slots[size_t(s)] = uint16_t(v.read<uint32_t>(at + kRecord * 2 * size_t(s) + 4));
+    for (size_t s = 0; s < 5; ++s) {
+        c.art_slots[s] = uint16_t(v.read<uint32_t>(at + kRecord * 2 * s + 4));
+        c.night_art_slots[s] = uint16_t(v.read<uint32_t>(at + kRecord * (2 * s + 1) + 4));
+    }
     c.art_selected = v.read<uint16_t>(at + kSelected);
 }
 

@@ -52,6 +52,8 @@ enum class ArtStyle : uint8_t {
 ArtStyle art_style(int id);
 // Die Kunst wirkt hier wie gelesen, nicht nur nach Vermutung (docs/module-combat.md).
 bool art_assumed(int id);
+// Bei Tag oder Nacht nicht zu machen (nur die Vampirin: Tagformen 1022 bis 1028 gerade, Nachtformen sonst, arts.md).
+bool art_refused(int hero_class, uint16_t id, bool night);
 
 // ---- Plätze der Leiste (HeroCharacter::art_bar) ----
 // Zahl der Plätze: nach der Stufe (0x57F890), mit -cheat-arts fünf.

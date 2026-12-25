@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "game/hero_inventory.h"
@@ -23,11 +24,26 @@ struct GameData;
 namespace sacred::game {
 
 // Kunstplätze der Leiste rechts (game/arts.h): welche Kunst auf welchem Platz liegt und welcher gewählt ist.
-// 0 leer. min_slots > 0 zeigt mehr Plätze, als die Stufe gibt (-cheat-arts). Gehört nicht zum Spielstand.
+// 0 leer. min_slots > 0 zeigt mehr Plätze, als die Stufe gibt (-cheat-arts).
+// The Vampiress has a row for each form and one selected slot for both (inventory +0xC90 and +0xD5A); the change of
+// form picks the row (0x5D9240). ids is the row shown now, other the row of the other form.
 struct ArtBar {
     uint16_t ids[5] = {};
+    uint16_t other[5] = {};
+    bool night = false;  // ids is the night row
     int selected = 0;
     int min_slots = 0;
+
+    void show(bool night_row) {
+        if (night_row == night) return;
+        std::swap(ids, other);
+        night = night_row;
+    }
+    using Row = uint16_t[5];
+    const Row& row(bool night_row) const {
+        if (night_row == night) return ids;
+        return other;
+    }
 };
 
 // Was laufende Kampfkünste auf die Werte des Helden legen (Wirkungen 1, 2, 7 bis 10, 28; OpenSacred

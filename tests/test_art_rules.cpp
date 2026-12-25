@@ -175,13 +175,14 @@ SACRED_TEST_DATA(combat_arts_bar_of_the_original) {
     std::vector<uint8_t> v(12 + 0x400 + 12 * 256 + 10 * 12 + 204, 0);
     const size_t bars = 12 + 0x400 + 12 * 256 + 10 * 12;
     v[bars + 4] = 13;          // slot 0, human: spell 13
-    v[bars + 20 + 4] = 99;     // slot 0, night: not taken
+    v[bars + 20 + 4] = 99;     // slot 0, night
     v[bars + 40 * 2 + 4] = 1;  // slot 2: combo 1 = 0x201
     v[bars + 40 * 2 + 5] = 2;
     v[bars + 202] = 2;  // the selected art slot
     const sacred::HeroContainer c = sacred::parse_hero_container(ByteView(v.data(), v.size()));
     check(c.art_slots[0] == 13 && c.art_slots[1] == 0 && c.art_slots[2] == 0x201 && c.art_selected == 2,
           "bar of the original");
+    check(c.night_art_slots[0] == 99 && c.night_art_slots[2] == 0, "the night row of the original");
     ArtFixture f(game_dir, 1);
     const game::ArtBar& bar = f.ch().art_bar();
     check(game::find_art(f.ch(), bar.ids[0]) != nullptr, "the Seraphim's template: " + std::to_string(bar.ids[0]));

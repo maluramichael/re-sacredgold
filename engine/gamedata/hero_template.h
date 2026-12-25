@@ -118,8 +118,9 @@ struct HeroContainer {
     // (OpenSacred §9 "The weapon sets"); hier die belegten Kennungen in dieser Reihenfolge.
     std::vector<uint32_t> weapon_sets;
     // Behind them the five art slots of the taskbar, two banks of 20 bytes each (inventory +0xC90, the second is the
-    // Vampiress's night), then the selected weapon set and art slot (+0xD58). Ids of bank 0, 0 empty.
+    // Vampiress's night), then the selected weapon set and art slot (+0xD58). Ids, 0 empty.
     std::array<uint16_t, 5> art_slots{};
+    std::array<uint16_t, 5> night_art_slots{};
     int art_selected = 0;
 };
 

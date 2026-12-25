@@ -41,6 +41,7 @@ constexpr uint32_t kTagSpells = save_tag('C', 'S', 'P', 'L');   // the scripts' 
 constexpr uint32_t kTagLearn = save_tag('L', 'E', 'R', 'N');
 constexpr uint32_t kTagCombos = save_tag('C', 'M', 'B', 'O');  // saves without it: four empty combos
 constexpr uint32_t kTagBar = save_tag('A', 'B', 'A', 'R');     // the bar's art slots; without it they fill anew
+constexpr uint32_t kTagNightBar = save_tag('A', 'B', 'R', '2');  // the Vampiress's night row
 constexpr uint32_t kTagArts = save_tag('A', 'R', 'T', 'R');    // the running arts (arts_save.cpp)
 constexpr uint32_t kTagMap = save_tag('M', 'A', 'P', 'S');     // aufgedeckte Karte (Karte 3711)
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
@@ -981,14 +982,23 @@ SceneState read_scene(SaveReader& r) {
     return s;
 }
 
+void write_row(SaveWriter& w, const uint16_t (&ids)[5]) {
+    for (const uint16_t id : ids) w.u16(id);
+}
+
+void read_row(SaveReader& r, uint16_t (&ids)[5]) {
+    for (uint16_t& id : ids) id = r.u16();
+}
+
 void write_bar(SaveWriter& w, const ArtBar& bar) {
-    for (const uint16_t id : bar.ids) w.u16(id);
+    write_row(w, bar.row(false));
     w.i32(bar.selected);
     w.i32(bar.min_slots);
 }
 
+// The bar is read showing the day row; the arts that load after it switch to the night row (apply_boost).
 void read_bar(SaveReader& r, ArtBar& bar) {
-    for (uint16_t& id : bar.ids) id = r.u16();
+    read_row(r, bar.ids);
     bar.selected = r.i32();
     bar.min_slots = r.i32();
     if (bar.selected < 0 || bar.selected > 4 || bar.min_slots < 0 || bar.min_slots > 5) bad("Invalid art bar");
@@ -1118,6 +1128,8 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
             bad("Ungültige Zahl noch zu lernender Fertigkeiten");
     } else if (tag == kTagBar) {
         read_bar(r, st.character.art_bar);
+    } else if (tag == kTagNightBar) {
+        read_row(r, st.character.art_bar.other);
     } else if (tag == kTagArts) {
         st.arts.assign(body.begin(), body.end());
         return;  // checked as HeroArts::load reads it
@@ -1142,7 +1154,8 @@ bool is_core_tag(uint32_t t) {
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
            t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions ||
-           t == kTagBar || t == kTagArts || t == kTagSpells;
+           t == kTagBar || t == kTagArts || t == kTagSpells ||
+           t == kTagNightBar;
 }
 
 constexpr bool kFlying = true;
@@ -1362,6 +1375,9 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         write_bar(w, s.character().art_bar());
         append_section(out, kTagBar, w);
+        SaveWriter night;
+        write_row(night, s.character().art_bar().row(true));
+        append_section(out, kTagNightBar, night);
     }
     {
         SaveWriter w;

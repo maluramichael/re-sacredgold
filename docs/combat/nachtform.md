@@ -12,6 +12,8 @@ Short version: the guides that say the vampire form loses health by day are righ
 - The base attributes come from `Creature.pak` record 7 in the night form and 6 in the day form (`0x55796A` to `0x5579E2`). Attack speed, cast rate and pace lose 15 before their bounds (`0x57CA2E`), the pace stays at 100 or more (`0x57D299`).
 - The change into the night form plays sound 2079 (`0x513D65`), the way back has none. Ring and sound 2085 belong only to the form running out by itself (`0x587ED0`).
 - Raised dead (1034) fall when she returns to the day form (`0x5307A6`; found by OpenSacred, not read again here).
+- The bar has a row for each form. `Creature_ChangeForm` calls `0x5D9240` (night, local player, 1), which sets or clears bit 1 of the inventory's `+0x1162`; every read and write of a bar record adds that bit to `2 s` (`0x5D9460`, `0x5D94C0`, `0x5D96C0`). The selected slot (`+0xD5A`) is one for both rows: with the local player the change selects it again in the new row (`0x5D9860`).
+- A new hero gets her first art in slot 0 of the day row (`0x60D9F0` calls `0x55FC00`); the night row stays empty until the player fills it. The engine fills empty slots instead (`fill_art_bar`, see [abweichungen.md](../abweichungen.md)), in each row only with arts that form can use.
 
 ## Sun
 

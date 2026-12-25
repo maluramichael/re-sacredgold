@@ -14,7 +14,7 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 | HUD auf breiten Schirmen | nur 1024x768 | Gruppen an den Schirmrändern verankert | module-hud |
 | Taste C | kein Statistikfenster allein | C öffnet die Werte | module-hud |
 | "+" für eine neue Fertigkeit | nur sichtbar, solange Punkte warten (`0x6AA572`) | auch ohne freie Punkte, solange eine Wahl offen ist | module-hud |
-| Belegung der Kunstplätze | über die Zauberseite und F1 bis F6, im Spielstand | Seite Kampfkünste im Inventar (seit 21.12.2026) und rechte Taste auf dem Platz; F1 bis F6 fehlen, nicht gespeichert; ein Platz lässt sich nicht leeren (leere füllt `fill_art_bar`) | module-hud, module-combat |
+| Belegung der Kunstplätze | über die Zauberseite und F1 bis F6, im Spielstand | Seite Kampfkünste im Inventar (seit 21.12.2026) und rechte Taste auf dem Platz; F1 bis F6 fehlen; ein Platz lässt sich nicht leeren (leere füllt `fill_art_bar`, auch in der Nachtreihe der Vampirin, die im Original leer beginnt) | module-hud, module-combat |
 | Taste 0 | fünfter Kunstplatz | ebenso; die eigene Zoom-Rückstellung liegt auf Pos1 | module-combat |
 | Wartende Teile beim Leeren eines Sockels | gehen verloren (`0x6A27B0`) | zurück in den Rucksack | module-smith |
 | Speichern mit offenem Schmiedefenster | nicht möglich | das Fenster schließt vorher, die Werkbank geht in den Rucksack | module-smith |

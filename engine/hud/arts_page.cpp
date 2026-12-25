@@ -191,13 +191,6 @@ ArtImages art_page_images(uint16_t id) {
     return spell.vivid ? spell : art_images(2, id);
 }
 
-bool art_refused(int hero_class, uint16_t id, bool night) {
-    if (hero_class != 6 && hero_class != 7) return false;
-    const bool day_only = id == 1022 || id == 1024 || id == 1026 || id == 1028;
-    const bool night_only = id == 1025 || id == 1027 || id == 1029 || (id >= 1030 && id <= 1041);
-    return night ? day_only : night_only;
-}
-
 const ArtSpot* art_spot_at(const std::vector<ArtSpot>& spots, float x, float y) {
     for (const ArtSpot& s : spots)
         if (x >= s.x && x < s.x + kArtIcon && y >= s.y && y < s.y + kArtIcon) return &s;

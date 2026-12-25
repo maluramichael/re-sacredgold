@@ -57,6 +57,7 @@ void HeroCharacter::load(const HeroTemplate& t, uint32_t hero_class, bool other_
     combos_ = t.stats.combos;
     art_bar_ = ArtBar();
     std::copy(t.backpack.art_slots.begin(), t.backpack.art_slots.end(), art_bar_.ids);
+    std::copy(t.backpack.night_art_slots.begin(), t.backpack.night_art_slots.end(), art_bar_.other);
     art_bar_.selected = t.backpack.art_selected;
     attribute_points_ = t.stats.attribute_points;
     skill_points_ = t.stats.skill_points;
@@ -236,6 +237,7 @@ bool HeroBoost::operator==(const HeroBoost& o) const {
 }
 
 void HeroCharacter::set_boost(const HeroBoost& b) {
+    art_bar_.show(b.night);
     if (b == boost_) return;
     boost_ = b;
     recompute();
