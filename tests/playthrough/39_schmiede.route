@@ -1,0 +1,23 @@
+# Quest 72: Prince Valor (DlgPrinzValor72) sends him to the Forge of the Ancestors: three teleporters from the west of
+# the throne room (tpreinHQ_7.2a to c). Shareefa follows him; entering AhnenSchmiede72 (cells 6256,3864 to 3867) starts
+# the scene: she lays the five elements one by one, then AnimEnd72 starts quest 73 and the sacred symbol appears.
+step S15
+limit 3000
+protect on
+talk res:18104
+close
+expect quest 71 done
+expect quest 72 open
+gate 2282 1934 6149 2668      # tpreinHQ_7.2a
+gate 6019 2499 6279 2350      # tpreinHQ_7.2b
+gate 6287 2243 6225 3879      # tpreinHQ_7.2c
+march 6250 3866 1
+walk 6257 3865 0              # over the line of AhnenSchmiede72
+wait 6
+shot 75-forge-start
+wait 12
+shot 76-forge-elements
+wait 40
+shot 77-forge-symbol
+expect quest 72 done
+expect quest 73 open

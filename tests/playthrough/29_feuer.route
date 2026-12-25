@@ -7,7 +7,7 @@ limit 20000
 protect on
 march 849 1790 8
 hunt 849 1790 20
-loot 8
+loot 20                    # he can fall far from where the hero stands
 shot 62-eisdrache
 march 820 1775 1
 gate 812 1770 2331 3552

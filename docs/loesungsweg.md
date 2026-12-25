@@ -122,6 +122,19 @@ Quest 67 starts with Shareefa's `DlgShareef67` (`Init67`). Positions come from `
 | `DlgShareef71`, then Valor's `DlgPrinzValor71` (`Init71`) starts quest 71 | camp, 142,4303 | driven, script |
 | the camp teleporter 152,4298 leads to the battle at Hohenmut; the way into the palace is its gate at 2350,2035, further east the wall closes it (the trigger areas of gate, court and throne room only delete themselves); DeMordrey (`res:18106`) and his five guards (group 95) both have to fall, then Valor offers `DlgPrinzValor72` | 2507,2200; 2350,2044; 2350,1945; 2322,1942 | driven, script (`QIS_OnEnter71`, `TotDeMordrey`, `Demordreyswachentot71`) |
 
+### The forge and the way to the daemon (SAC-6025, driven by the autopilot, routes `39_schmiede` and `40_symbol`)
+
+Valor's `DlgPrinzValor72` (`Init72`) starts quest 72: take Shareefa to the forge of the ancestors under the palace.
+
+| Way | Cells | Source |
+|---|---|---|
+| three teleporters lead down: `tpreinHQ_7.2a`, `7.2b`, `7.2c` | 2282,1934 to 6149,2668; 6019,2499 to 6279,2350; 6287,2243 to 6225,3879 | driven, script |
+| stepping over the line `AhnenSchmiede72` with Shareefa following starts `ScriptAnimShareef`: she lays the five elements one after another, then `AnimEnd72` runs `Init73` and the sacred symbol (`res:18314`) lies on the altar | 6256,3864 to 6256,3867 | driven, script (`OMO72AhnenSchmiede72`) |
+| taking the symbol (`NimmtSacredSymbol73`) offers Shareefa's `DlgShareef73`; its button (`Teleport73`) puts guards into the throne hall and a gate next to the altar | symbol at the forge | driven, script |
+| the gate (`ZumDaemon73`) takes hero and Shareefa to the throne hall, where she offers `DlgShareef74` | 6262,3862 to 6051,2510 | driven, script (`OMO73ZumDaemon73`) |
+
+Two things the script relies on: Shareefa's walk and her `CreateObj` and `CallFunktion` records run one after another (queue kinds 11 and 12, `docs/script/funktionen.md`), and the engine now does so. The scene's light pillars over the elements and the beam over the altar (effect types 911 to 916) are not drawn yet.
+
 ## Fallen der Nebenquests, an den Skripten geprüft
 
 ### Arena in Gloomoor (Quest 2002 und 5001)

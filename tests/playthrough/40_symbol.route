@@ -1,0 +1,16 @@
+# Quest 73: he takes the sacred symbol (NimmtSacredSymbol73), then Shareefa (DlgShareef73, button Teleport73) sets up
+# the gate to the daemon; in it (ZumDaemon73, 6262,3862) OMO73ZumDaemon73 takes both into the throne hall, where
+# DlgShareef74 is offered.
+step S15
+limit 600
+protect on
+loot 12
+expect dialog res:18237 DlgShareef73
+talk res:18237
+close
+wait 5
+shot 78-gate-to-the-daemon
+gate 6262 3862 6051 2510
+wait 5
+shot 79-throne-hall
+expect dialog res:18237 DlgShareef74

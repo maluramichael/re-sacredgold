@@ -183,10 +183,12 @@ Oder `sacred.exe -showcase-record <datei.mp4>` (Launcher: Reiter Developer, Feld
 | `36_keller` | S14 | the cellar (group 67), Shaddar's diary, the fifth element | läuft |
 | `37_lager` | S14 | back through the caves, the tavern and the canals to the rebel camp: `DlgShareef71`, `DlgPrinzValor71` (`Init71`), Quest 71 begins | läuft |
 | `38_hohenmut` | S14 | through the camp teleporter into Hohenmut, through the palace gate, DeMordrey and the guards fall, Valor offers `DlgPrinzValor72` | läuft |
+| `39_schmiede` | S15 | `DlgPrinzValor72` (`Init72`), three teleporters down to the forge, Shareefa lays the five elements, Quest 73 begins | läuft |
+| `40_symbol` | S15 | the sacred symbol, `DlgShareef73`, the gate to the throne hall, `DlgShareef74` offered | läuft |
 
 ## Lücken
 
-No `gap` line stops the run: it ends after `38_hohenmut` with Quest 71 open, DeMordrey dead and Valor's next dialog offered. Still to build, in the order of `docs/plan.md` steps S15 to S17: Quests 72 to 74 and 81 with the credits (`GAMEFINALWIN81`). Where those scripts point: `docs/loesungsweg.md`.
+No `gap` line stops the run: it ends after `40_symbol` with Quest 73 open and Shareefa's `DlgShareef74` offered in the throne hall. Still to build, in the order of `docs/plan.md` steps S16 and S17: Quests 74 and 81 with the credits (`GAMEFINALWIN81`). Where those scripts point: `docs/loesungsweg.md`.
 
 - Two things stopped the long run where no fixed route step could: a key that lay too far off to be clicked (`loot` now walks up to a thing whose pickup runs a script), and a big spider that the autopilot had given up on while it still kept the hero from passing (it is fought again).
 - `touch <name>` also clicks a named world object with a function (the pump switch `res:SCHALTER_STAUDAMM`), and `expect dialog <creature> <function>` checks which dialog a figure offers.
