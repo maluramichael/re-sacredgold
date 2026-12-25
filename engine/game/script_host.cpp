@@ -605,8 +605,8 @@ void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
                 movies_.push_back(11);
             else if (mode >= 100 && mode <= 103)
                 movies_.push_back(3 + mode - 100);
-            else if (mode == 6)
-                leave_game_ = true;  // 0x4AE350 calls 0x756250, the routine behind UI_WND_ESCMENU's leave (GAMEEND_WIRKLICH81)
+            else if (mode == 6)  // 0x4AE350 calls 0x756250, the leave routine (GAMEEND_WIRKLICH81)
+                leave_game_ = true;
             else
                 handled = false;
             break;
