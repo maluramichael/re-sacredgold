@@ -90,7 +90,7 @@ bool CreatureSpells::decide_trapper(Creature& c, CreatureFight& f) {
     return true;
 }
 
-// 697 at her foe: heals the hero under a third of his health (0x4D31C0), else 5, 34, 40, 13 or 39.
+// 697 against a foe: heals the hero under a third of his health (0x4D31C0), else 5, 34, 40, 13 or 39.
 bool CreatureSpells::decide_sharifa(Creature& c, CreatureFight& f) {
     if (!ready(f)) return false;
     if (!c_.hero_dead() && c_.hero_health() < c_.hero_max_health() / 3) {
@@ -357,19 +357,11 @@ void CreatureSpells::spawn_pending() {
     pending_.clear();
 }
 
-// Sharifa takes a creature that fights within 700 of the hero.
+// Sharifa casts at a creature that fights within 700 of the hero. She never gets an engaged fight of her own: her
+// cast ends idle (combat.cpp), so she goes on following him.
 void CreatureSpells::tend_allies() {
     if (c_.hero_dead()) return;
     const Hero& h = s_.game().hero();
-    std::vector<uint32_t> idle;
-    for (const Creature& c : s_.population().creatures()) {
-        if (c.type != kSharifa || c.gone || c.dead || c.remote || c.hostile) continue;
-        const CreatureFight* f = c_.fight(c.id);
-        const CreatureFight* at = f && f->target ? c_.fight(f->target) : nullptr;
-        if (f && (down(*f) || (engaged(*f) && at && !down(*at)))) continue;
-        idle.push_back(c.id);
-    }
-    if (idle.empty()) return;
     uint32_t foe = 0;
     double best = 700.0;
     for (const auto& [id, f] : c_.fights_) {
@@ -378,7 +370,15 @@ void CreatureSpells::tend_allies() {
         if (d < best) best = d, foe = id;
     }
     if (!foe) return;
-    for (const uint32_t id : idle) c_.script_attack(id, foe);
+    for (Creature& c : s_.population().creatures()) {
+        if (c.type != kSharifa || c.gone || c.dead || c.remote || c.hostile || c.floor != h.floor ||
+            casting::dist(h.x, h.y, c.x, c.y) > 700.0)
+            continue;
+        CreatureFight* f = c_.ensure(c.id);
+        if (!f || f->phase != CreatureFight::Phase::Idle) continue;
+        f->target = foe;
+        if (!decide_sharifa(c, *f)) f->target = 0;
+    }
 }
 
 }  // namespace sacred::game

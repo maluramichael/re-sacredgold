@@ -497,8 +497,6 @@ bool CreatureSpells::decide_special(Creature& c, CreatureFight& f, double d, int
             return decide_black(c, f, d);
         case CasterKind::Trapper:
             return decide_trapper(c, f);
-        case CasterKind::Sharifa:
-            return decide_sharifa(c, f);
         case CasterKind::Spider:
             return decide_spider(c, f, d, reach);
         case CasterKind::Flower:
@@ -518,9 +516,9 @@ bool CreatureSpells::decide_special(Creature& c, CreatureFight& f, double d, int
 
 bool CreatureSpells::decide(Creature& c, CreatureFight& f, double d, int reach) {
     const CasterKind kind = caster_kind(c.type);
-    // The spells strike the heroes alone; against a creature only the ally casts.
-    const bool creature = f.target && !Combat::is_remote_hero_id(f.target);
-    if (kind == CasterKind::None || d > kCastRange || creature != (kind == CasterKind::Sharifa)) return false;
+    // The spells strike the heroes alone; against a creature the casters fight hand to hand (the ally casts from
+    // tend_allies).
+    if (kind == CasterKind::None || d > kCastRange || (f.target && !Combat::is_remote_hero_id(f.target))) return false;
     if (f.cast.stand > 0) {
         --f.cast.stand;
         halt(c);

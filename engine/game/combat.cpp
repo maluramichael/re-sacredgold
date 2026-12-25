@@ -1547,8 +1547,11 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
             else {
                 // Die KI braucht danach zwei Takte (Zustand 4: Unterzustand 6, dann 2; übernommen, fight.md).
                 f.pause = !f.cast.spell;
+                // An ally's cast ends idle: she has no fight to stay in (creature_specials.cpp).
+                const bool ally_cast = f.cast.spell && !f.hostile;
+                if (ally_cast) f.target = 0;
                 f.cast.spell = 0;
-                f.phase = CreatureFight::Phase::Engaged;
+                f.phase = ally_cast ? CreatureFight::Phase::Idle : CreatureFight::Phase::Engaged;
                 f.phase_time = 0;
             }
         }
