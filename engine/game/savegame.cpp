@@ -39,11 +39,11 @@ constexpr uint32_t kTagScene = save_tag('S', 'C', 'E', 'N');    // Modi und Wart
 constexpr uint32_t kTagSpells = save_tag('C', 'S', 'P', 'L');   // the scripts' spells on creatures (+0x2B6)
 // Noch zu lernende Fertigkeiten (Karte 3717). Fehlt er, folgen sie aus Stufe und gehaltenen Fertigkeiten.
 constexpr uint32_t kTagLearn = save_tag('L', 'E', 'R', 'N');
-constexpr uint32_t kTagCombos = save_tag('C', 'M', 'B', 'O');  // saves without it: four empty combos
-constexpr uint32_t kTagBar = save_tag('A', 'B', 'A', 'R');     // the bar's art slots; without it they fill anew
+constexpr uint32_t kTagCombos = save_tag('C', 'M', 'B', 'O');    // saves without it: four empty combos
+constexpr uint32_t kTagBar = save_tag('A', 'B', 'A', 'R');       // the bar's art slots; without it they fill anew
 constexpr uint32_t kTagNightBar = save_tag('A', 'B', 'R', '2');  // the Vampiress's night row
-constexpr uint32_t kTagArts = save_tag('A', 'R', 'T', 'R');    // the running arts (arts_save.cpp)
-constexpr uint32_t kTagMap = save_tag('M', 'A', 'P', 'S');     // aufgedeckte Karte (Karte 3711)
+constexpr uint32_t kTagArts = save_tag('A', 'R', 'T', 'R');      // the running arts (arts_save.cpp)
+constexpr uint32_t kTagMap = save_tag('M', 'A', 'P', 'S');       // aufgedeckte Karte (Karte 3711)
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 constexpr uint32_t kTagScriptWorld = save_tag('S', 'W', 'L', 'D');  // Pools und Regionen (script_world.h)
 constexpr uint32_t kTagRegions = save_tag('R', 'E', 'G', 'N');      // gelaufene Region<n>Init (#3756)
@@ -1154,8 +1154,7 @@ bool is_core_tag(uint32_t t) {
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
            t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions ||
-           t == kTagBar || t == kTagArts || t == kTagSpells ||
-           t == kTagNightBar;
+           t == kTagBar || t == kTagArts || t == kTagSpells || t == kTagNightBar;
 }
 
 constexpr bool kFlying = true;

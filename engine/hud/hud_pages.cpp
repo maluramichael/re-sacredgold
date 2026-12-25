@@ -125,7 +125,8 @@ bool Hud::frame_arts_page(Ui& ui, const HudInput& in, game::HeroCharacter& hero,
     if (in.left_pressed) {
         if (held_art_)
             held_art_ = 0;
-        else if (art && !hero.inventory().held() && (master_open_ || !game::art_refused(hero.hero_class(), spot->id, night_)))
+        else if (art && !hero.inventory().held() &&
+                 (master_open_ || !game::art_refused(hero.hero_class(), spot->id, night_)))
             held_art_ = spot->id;
         else if (art && !hero.inventory().held())
             out.message = "Kunst nur zur anderen Tageszeit";
