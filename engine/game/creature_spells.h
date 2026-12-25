@@ -21,8 +21,22 @@ struct ArtsSave;
 
 // How a creature type fights with spells or its own special (the mark at +0x25F, 0x43C540).
 enum class CasterKind : uint8_t {
-    None, Low, Mage, Dragon, BigDemon, Prince, Guard, CageOnly, IceElf, GodsChild,
-    IceDruid, BlackMage, Trapper, Sharifa, Spider, Flower
+    None,
+    Low,
+    Mage,
+    Dragon,
+    BigDemon,
+    Prince,
+    Guard,
+    CageOnly,
+    IceElf,
+    GodsChild,
+    IceDruid,
+    BlackMage,
+    Trapper,
+    Sharifa,
+    Spider,
+    Flower
 };
 // Casts without a spell record of their own: the spider's spit, the dragon's breath, the medium spider's shot
 // and the giant spider's young. Weapon arts (1018, 1019, 1049, 1052) keep their ids.

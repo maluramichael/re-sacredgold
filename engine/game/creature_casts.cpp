@@ -103,13 +103,15 @@ uint8_t scripted_spell(std::string_view name) {
         std::string_view name;
         uint8_t spell;
     } names[] = {
-        {"ECS_TELEPORT", 1},      {"ECS_SUPERFLUID", 4},   {"ECS_FIRESTRIKE", 5},  {"ECS_PENTAGRAMMKILLER", 6},
-        {"ECS_HEALING", 7},       {"ECS_KUGELBLITZ", 8},   {"ECS_FIRECIRCLE", 11}, {"ECS_GROUNDPOISON", 12},
-        {"ECS_LIGHTNING_STRIKE", 13}, {"ECS_FREEZE", 14}, {"ECS_HOLYLIGHT", 15},  {"ECS_HOLYSHIELD", 22},
-        {"ECS_FIRESKIN", 24},     {"ECS_METEOR", 26},     {"ECS_TWISTER", 28},    {"ECS_WINDSTRIKE", 29},
-        {"ECS_FLASH", 33},        {"ECS_ICEBULLETS", 34}, {"ECS_CIRCLEOFICE", 35}, {"ECS_CHANGELING", 36},
-        {"ECS_BUBBLETRAP", 38},   {"ECS_KILLERPLANTS", 39}, {"ECS_PLANTCAGE", 40}, {"ECS_LOSTSOULS", 41},
-        {"ECS_NATUREHEALING", 42}, {"ECS_REANIMATE", 43},
+        {"ECS_TELEPORT", 1},         {"ECS_SUPERFLUID", 4},    {"ECS_FIRESTRIKE", 5},
+        {"ECS_PENTAGRAMMKILLER", 6}, {"ECS_HEALING", 7},       {"ECS_KUGELBLITZ", 8},
+        {"ECS_FIRECIRCLE", 11},      {"ECS_GROUNDPOISON", 12}, {"ECS_LIGHTNING_STRIKE", 13},
+        {"ECS_FREEZE", 14},          {"ECS_HOLYLIGHT", 15},    {"ECS_HOLYSHIELD", 22},
+        {"ECS_FIRESKIN", 24},        {"ECS_METEOR", 26},       {"ECS_TWISTER", 28},
+        {"ECS_WINDSTRIKE", 29},      {"ECS_FLASH", 33},        {"ECS_ICEBULLETS", 34},
+        {"ECS_CIRCLEOFICE", 35},     {"ECS_CHANGELING", 36},   {"ECS_BUBBLETRAP", 38},
+        {"ECS_KILLERPLANTS", 39},    {"ECS_PLANTCAGE", 40},    {"ECS_LOSTSOULS", 41},
+        {"ECS_NATUREHEALING", 42},   {"ECS_REANIMATE", 43},
     };
     if (name.empty()) return 0;
     for (const auto& n : names)
@@ -277,7 +279,7 @@ void CreatureSpells::start(Creature& c, CreatureFight& f, int spell, SpellAim at
     f.phase_time = 0;
     f.strike_rate = kCastRate;
     f.strike_len = len;
-    f.hit_at = (1.0 - cast_share(spell)) * len;  // the act once less than the share of the clip is left
+    f.hit_at = (1.0 - cast_share(spell)) * len;              // the act once less than the share of the clip is left
     if (spell == kBreath) f.strike_len = 4.0, f.hit_at = 0;  // the breath lasts 4 s, its fires from 1.5 s on
     f.hit_done = false;
     f.chained = false;

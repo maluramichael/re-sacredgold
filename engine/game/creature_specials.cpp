@@ -207,8 +207,8 @@ void CreatureSpells::release_summon(const CreatureCast& cast, const Creature& c,
         const uint32_t r = c_.random().next() % 9;
         for (int i = 0, n = r < 3 ? 2 : r < 7 ? 3 : 4; i < n; ++i) {
             const double a = 360.0 * kRadians * i / n;
-            pending_.push_back({c.id, kYoungSpider, m.level / 2 + 1, c.x + std::cos(a) * 60.0,
-                                c.y + std::sin(a) * 60.0, m.floor});
+            pending_.push_back(
+                {c.id, kYoungSpider, m.level / 2 + 1, c.x + std::cos(a) * 60.0, c.y + std::sin(a) * 60.0, m.floor});
         }
         return;
     }

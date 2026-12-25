@@ -152,7 +152,7 @@ struct CombatBlock {
     int luck = 0;                                         // 840
     float experience_percent = 0, experience_factor = 1;  // 843, Set 19
     float critical = 0;                                   // 859
-    float magic_defence = 0;  // 858, items and sets (0x561860): turns creature spells aside
+    float magic_defence = 0;                              // 858, items and sets (0x561860): turns creature spells aside
 };
 
 // Was eine Kreatur in den Händen hält; leer: unbewaffnet.

@@ -575,7 +575,8 @@ void CreatureSpells::advance(Missile& m, double dt) {
     else if (now_ >= m.next && !m.harmless)
         strike_area(m);
     // The goblins' ball that struck nobody brings a goblin where it landed.
-    const Creature* c = m.spell == 53 && !m.harmless && now_ >= m.until && m.next < 1e17 ? c_.creature(m.caster) : nullptr;
+    const Creature* c =
+        m.spell == 53 && !m.harmless && now_ >= m.until && m.next < 1e17 ? c_.creature(m.caster) : nullptr;
     if (c) pending_.push_back({0, summoned_type(c->type, c_.random().next() % 2 != 0), m.level, m.x, m.y, m.floor});
 }
 
