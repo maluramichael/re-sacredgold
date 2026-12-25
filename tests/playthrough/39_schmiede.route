@@ -9,7 +9,9 @@ close
 expect quest 71 done
 expect quest 72 open
 gate 2282 1934 6149 2668      # tpreinHQ_7.2a
+march 6019 2499 4
 gate 6019 2499 6279 2350      # tpreinHQ_7.2b
+march 6287 2243 4
 gate 6287 2243 6225 3879      # tpreinHQ_7.2c
 march 6250 3866 1
 walk 6257 3865 0              # over the line of AhnenSchmiede72
