@@ -1,4 +1,4 @@
-// Laufen (S8) gegen das Original: Wege, Orte, Zeiten und Tempo, wie sie tools/oracle/walk.pl im Speicher von
+// Laufen (S8) gegen das Original: Wege, Orte, Zeiten und Tempo, wie im Speicher von
 // Sacred.exe 2.28 gemessen hat (Lauf s8-walk, 07.12.2026; docs/module-game.md "Laufen gegen das Original"). Die
 // Seraphim mit der Wegsuche der Exe, feste Schritte von 1/60 s.
 #include <cmath>

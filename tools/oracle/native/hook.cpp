@@ -2,7 +2,8 @@
 // section 5). The runner starts the game on a hidden desktop; this DLL blocks everything that would reach the visible
 // screen, the real mouse or the speakers, saves pictures from the game's own back buffer, and calls the game's own
 // functions on the game thread. It reads commands, one per line, from the file in ORIG_CMD (appended while running):
-//   move <x> <y> | click [<x> <y>] | rclick [<x> <y>] | key <vk> | sleep <ms> | shot <name> | quit
+//   move <x> <y> | click [<x> <y> [<hold ms>]] | rclick [<x> <y> [<hold ms>]] | key <vk> [<hold ms>] | type <text>
+//   sleep <ms> | shot <name> | burst <name> <count> <pause ms> | copy <file in the game> <name in the output> | quit
 //   windows | stacks | hero | near <cells> | find <type> | obj <id> | funcs [<filter>] | hp <id> <current> [<max>]
 //   run <script function> | tp <cx> <cy> | attack <death function>
 // x, y are client pixels. All answers go to ORIG_LOG. Addresses are those of Sacred.exe 2.28 (md5 b35c68aa...).
@@ -15,6 +16,8 @@
 #include <cstring>
 #include <cstdint>
 #include <tlhelp32.h>
+#include <vector>
+#include "blend.h"
 
 namespace {
 
@@ -94,6 +97,32 @@ BOOL WINAPI my_PlaySound(const void*, HMODULE, DWORD) { return TRUE; }
 MMRESULT WINAPI my_waveOutOpen(void*, UINT, void*, DWORD_PTR, DWORD_PTR, DWORD) { return MMSYSERR_NODRIVER; }
 HRESULT WINAPI my_DirectSoundCreate(void*, void*, void*) { return HRESULT(0x88780078); }  // DSERR_NODRIVER
 
+// The films need an audio renderer or the game drops them: DirectShow gets the null renderer instead of the
+// DirectSound one, which takes the sound and throws it away. combase starts with a hot patchable prologue
+// (mov edi,edi; push ebp; mov ebp,esp), so the original stays callable through a trampoline.
+typedef HRESULT(WINAPI* CoCreateFn)(REFCLSID, IUnknown*, DWORD, REFIID, void**);
+CoCreateFn g_coCreate;
+HRESULT WINAPI my_CoCreate(REFCLSID clsid, IUnknown* outer, DWORD context, REFIID iid, void** out) {
+    static const GUID sound = {0x79376820, 0x07D0, 0x11CF, {0xA2, 0x4D, 0x00, 0x20, 0xAF, 0xD7, 0x97, 0x67}};
+    static const GUID null = {0xC1F400A4, 0x3F08, 0x11D3, {0x9F, 0x0B, 0x00, 0x60, 0x08, 0x03, 0x9E, 0x37}};
+    if (IsEqualGUID(clsid, sound)) logf("film sound goes to the null renderer");
+    return g_coCreate(IsEqualGUID(clsid, sound) ? null : clsid, outer, context, iid, out);
+}
+void redirect_film_sound() {
+    BYTE* p = reinterpret_cast<BYTE*>(GetProcAddress(LoadLibraryA("combase.dll"), "CoCreateInstance"));
+    static const BYTE prologue[5] = {0x8B, 0xFF, 0x55, 0x8B, 0xEC};
+    BYTE* t = static_cast<BYTE*>(VirtualAlloc(nullptr, 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    if (!p || !t || memcmp(p, prologue, 5)) {
+        logf("hook missing combase.dll!CoCreateInstance, films will be skipped");
+        return;
+    }
+    memcpy(t, prologue, 5);
+    t[5] = 0xE9;
+    *reinterpret_cast<INT32*>(t + 6) = INT32((p + 5) - (t + 10));
+    g_coCreate = reinterpret_cast<CoCreateFn>(t);
+    block("combase.dll", "CoCreateInstance", reinterpret_cast<void*>(my_CoCreate));
+}
+
 // ---- pictures from the back buffer the game copies to its primary surface ----
 
 typedef HRESULT(WINAPI* CreateExFn)(GUID*, void**, REFIID, IUnknown*);
@@ -146,18 +175,83 @@ void save_picture(IDirectDrawSurface7* s) {
 
 HRESULT STDMETHODCALLTYPE my_Blt(IDirectDrawSurface7* self, RECT* to, IDirectDrawSurface7* src, RECT* from, DWORD fl,
                                  void* fx) {
-    if (self == g_primary && src && InterlockedExchange(&g_shot_pending, 0)) save_picture(src);
+    // The flag stays set until the file is written: "shot" followed by "quit" must not cut the picture off.
+    if (self == g_primary && src && g_shot_pending) {
+        save_picture(src);
+        InterlockedExchange(&g_shot_pending, 0);
+    }
     return g_blt(self, to, src, from, fl, fx);
 }
 HRESULT STDMETHODCALLTYPE my_Flip(IDirectDrawSurface7* self, IDirectDrawSurface7* to, DWORD fl) {
     IDirectDrawSurface7* back = nullptr;
     DDSCAPS2 caps = {DDSCAPS_BACKBUFFER};
-    if (InterlockedExchange(&g_shot_pending, 0) && SUCCEEDED(self->GetAttachedSurface(&caps, &back))) {
+    if (g_shot_pending && SUCCEEDED(self->GetAttachedSurface(&caps, &back))) {
         save_picture(back);
+        InterlockedExchange(&g_shot_pending, 0);
         back->Release();
     }
     return g_flip(self, to, fl);
 }
+// ---- the software device's two-stage draw (blend.h) ----
+
+typedef HRESULT(STDMETHODCALLTYPE* QueryFn)(void*, REFIID, void**);
+typedef HRESULT(STDMETHODCALLTYPE* CreateDeviceFn)(void*, REFCLSID, IDirectDrawSurface7*, void**);
+typedef HRESULT(STDMETHODCALLTYPE* DrawIndexedFn)(IDirect3DDevice7*, DWORD, DWORD, void*, DWORD, WORD*, DWORD, DWORD);
+QueryFn g_query;
+CreateDeviceFn g_createDevice;
+DrawIndexedFn g_drawIndexed;
+typedef HRESULT(STDMETHODCALLTYPE* DrawFn)(IDirect3DDevice7*, DWORD, DWORD, void*, DWORD, DWORD);
+DrawFn g_draw;
+
+// World sprites (point sampled, alpha tested) and the menu frames (point sampled, z = 0) have their texels exactly on
+// pixels. There the software RGB device picks other texels than the pictures taken under Wine show: half a pixel up and
+// left puts them in place (the chapel stood one pixel off, the menu boxes had seams). The ground (z above 0, no alpha
+// test) and the linear filtered text and HUD stay.
+std::vector<char> g_moved;
+void* nudged(IDirect3DDevice7* dev, DWORD fvf, void* v, DWORD count) {
+    DWORD filter = 0, test = 0;
+    dev->GetRenderState(D3DRENDERSTATE_ALPHATESTENABLE, &test);
+    dev->GetTextureStageState(0, D3DTSS_MAGFILTER, &filter);
+    const bool ground = !test && static_cast<float*>(v)[2] != 0;
+    if ((fvf & D3DFVF_POSITION_MASK) != D3DFVF_XYZRHW || filter != D3DTFG_POINT || ground) return v;
+    const size_t stride = 16 + (fvf & D3DFVF_DIFFUSE ? 4 : 0) + (fvf & D3DFVF_SPECULAR ? 4 : 0) +
+                          8 * ((fvf & D3DFVF_TEXCOUNT_MASK) >> D3DFVF_TEXCOUNT_SHIFT);
+    g_moved.assign(static_cast<char*>(v), static_cast<char*>(v) + stride * count);
+    for (DWORD i = 0; i < count; ++i) {
+        float* at = reinterpret_cast<float*>(g_moved.data() + stride * i);
+        at[0] -= 0.5f, at[1] -= 0.5f;
+    }
+    return g_moved.data();
+}
+HRESULT STDMETHODCALLTYPE my_Draw(IDirect3DDevice7* self, DWORD prim, DWORD fvf, void* v, DWORD nv, DWORD fl) {
+    return g_draw(self, prim, fvf, nudged(self, fvf, v, nv), nv, fl);
+}
+HRESULT STDMETHODCALLTYPE my_DrawIndexed(IDirect3DDevice7* self, DWORD prim, DWORD fvf, void* v, DWORD nv, WORD* ix,
+                                         DWORD ni, DWORD fl) {
+    if (blend::draw(self, prim, fvf, v, ix, ni)) return D3D_OK;
+    return g_drawIndexed(self, prim, fvf, nudged(self, fvf, v, nv), nv, ix, ni, fl);
+}
+HRESULT STDMETHODCALLTYPE my_CreateDevice(void* self, REFCLSID id, IDirectDrawSurface7* s, void** out) {
+    const HRESULT hr = g_createDevice(self, id, s, out);
+    logf("CreateDevice %08lx -> %08lx", id.Data1, hr);
+    // Only the software device: a real one draws the two stages itself.
+    if (SUCCEEDED(hr) && IsEqualGUID(id, IID_IDirect3DRGBDevice)) {
+        void* p = swap_slot(*out, 25, reinterpret_cast<void*>(my_Draw));
+        if (p != reinterpret_cast<void*>(my_Draw)) g_draw = reinterpret_cast<DrawFn>(p);
+        void* d = swap_slot(*out, 26, reinterpret_cast<void*>(my_DrawIndexed));
+        if (d != reinterpret_cast<void*>(my_DrawIndexed)) g_drawIndexed = reinterpret_cast<DrawIndexedFn>(d);
+    }
+    return hr;
+}
+HRESULT STDMETHODCALLTYPE my_QueryDraw(void* self, REFIID iid, void** out) {
+    const HRESULT hr = g_query(self, iid, out);
+    if (SUCCEEDED(hr) && IsEqualGUID(iid, IID_IDirect3D7)) {
+        void* c = swap_slot(*out, 4, reinterpret_cast<void*>(my_CreateDevice));
+        if (c != reinterpret_cast<void*>(my_CreateDevice)) g_createDevice = reinterpret_cast<CreateDeviceFn>(c);
+    }
+    return hr;
+}
+
 HRESULT STDMETHODCALLTYPE my_CreateSurface(void* self, DDSURFACEDESC2* d, IDirectDrawSurface7** out, IUnknown* outer) {
     HRESULT hr = g_createSurface(self, d, out, outer);
     if (hr == DDERR_NODIRECTDRAWHW && d && (d->ddsCaps.dwCaps & DDSCAPS_VIDEOMEMORY)) {
@@ -165,7 +259,7 @@ HRESULT STDMETHODCALLTYPE my_CreateSurface(void* self, DDSURFACEDESC2* d, IDirec
         DDSURFACEDESC2 system = *d;
         system.ddsCaps.dwCaps = (system.ddsCaps.dwCaps & ~DDSCAPS_VIDEOMEMORY) | DDSCAPS_SYSTEMMEMORY;
         hr = g_createSurface(self, &system, out, outer);
-        logf("CreateSurface in system memory -> %08lx", hr);
+        if (FAILED(hr)) logf("CreateSurface in system memory -> %08lx", hr);
     }
     if (d && (FAILED(hr) || (d->ddsCaps.dwCaps & DDSCAPS_PRIMARYSURFACE)))
         logf("CreateSurface caps=%08lx flags=%08lx %lux%lu -> %08lx", d->ddsCaps.dwCaps, d->dwFlags, d->dwWidth, d->dwHeight, hr);
@@ -185,6 +279,8 @@ HRESULT WINAPI my_CreateEx(GUID* guid, void** out, REFIID iid, IUnknown* outer) 
     if (SUCCEEDED(hr)) {
         void* c = swap_slot(*out, 6, reinterpret_cast<void*>(my_CreateSurface));
         if (c != reinterpret_cast<void*>(my_CreateSurface)) g_createSurface = reinterpret_cast<CreateSurfaceFn>(c);
+        void* q = swap_slot(*out, 0, reinterpret_cast<void*>(my_QueryDraw));
+        if (q != reinterpret_cast<void*>(my_QueryDraw)) g_query = reinterpret_cast<QueryFn>(q);
     }
     return hr;
 }
@@ -367,7 +463,7 @@ BOOL CALLBACK largest(HWND h, LPARAM out) {
     return TRUE;
 }
 
-void press(int button_vk, UINT down, UINT up);
+void press(int button_vk, UINT down, UINT up, DWORD hold = 200);
 
 // The creature bound to a script function (its death function), 0 if there is none.
 unsigned bound_object(const char* name) {
@@ -448,20 +544,41 @@ void stacks() {
     CloseHandle(snap);
 }
 
-void press(int button_vk, UINT down, UINT up) {
+void press(int button_vk, UINT down, UINT up, DWORD hold) {
     const LPARAM at = MAKELPARAM(g_cursor.x, g_cursor.y);
     PostMessageA(g_wnd, WM_MOUSEMOVE, 0, at);
     Sleep(200);
     g_keys[button_vk] = true;
     PostMessageA(g_wnd, down, button_vk == VK_LBUTTON ? MK_LBUTTON : MK_RBUTTON, at);
-    Sleep(200);
+    Sleep(hold);
     g_keys[button_vk] = false;
     PostMessageA(g_wnd, up, 0, at);
 }
 
+// Shot and copy names may reach into a sibling folder of the output (..\saves\GAME01.PAK): create it.
+void make_folder_of(const char* file) {
+    char folder[MAX_PATH];
+    lstrcpynA(folder, file, sizeof(folder));
+    char* cut = strrchr(folder, '\\');
+    if (!cut) return;
+    *cut = 0;
+    CreateDirectoryA(folder, nullptr);
+}
+
+// The picture of the next frame the game shows, as <out>/<name>.bmp.
+void shot(const char* name) {
+    wsprintfA(g_shot, "%s\\%s.png", g_out, name);
+    DeleteFileA(g_shot);  // a picture of an earlier run must not stand in for a missing one
+    wsprintfA(g_shot, "%s\\%s.bmp", g_out, name);
+    make_folder_of(g_shot);
+    InterlockedExchange(&g_shot_pending, 1);
+    for (int i = 0; i < 300 && g_shot_pending; ++i) Sleep(10);
+    if (InterlockedExchange(&g_shot_pending, 0)) logf("no frame for shot %s", name);
+}
+
 void execute(const char* line) {
-    char verb[32] = "", a[128] = "", b[32] = "";
-    const int n = sscanf(line, "%31s %127s %31s", verb, a, b);
+    char verb[32] = "", a[128] = "", b[32] = "", c[32] = "";
+    const int n = sscanf(line, "%31s %127s %31s %31s", verb, a, b, c);
     if (n < 1 || verb[0] == '#') return;
     logf("> %s", line);
     if (!strcmp(verb, "sleep")) {
@@ -469,6 +586,13 @@ void execute(const char* line) {
         return;
     }
     if (!strcmp(verb, "quit")) ExitProcess(0);
+    if (!strcmp(verb, "copy")) {  // e.g. a save game before the next one overwrites it
+        char to[MAX_PATH];
+        wsprintfA(to, "%s\\%s", g_out, b);
+        make_folder_of(to);
+        if (!CopyFileA(a, to, FALSE)) logf("copy %s failed, error %lu", a, GetLastError());
+        return;
+    }
     if (!strcmp(verb, "attack")) {
         attack(a);
         return;
@@ -481,6 +605,15 @@ void execute(const char* line) {
         EnumWindows(describe, 0);
         return;
     }
+    if (!strcmp(verb, "burst")) {  // also before the game has a window: the program start
+        for (int i = 0; i < atoi(b); ++i) {
+            char name[160];
+            wsprintfA(name, "%s-%03d", a, i);
+            shot(name);
+            Sleep(DWORD(atoi(c)));
+        }
+        return;
+    }
     g_wnd = nullptr;
     EnumWindows(largest, reinterpret_cast<LPARAM>(&g_wnd));  // the game thread's desktop, SetThreadDesktop below
     if (!g_wnd) {
@@ -491,26 +624,29 @@ void execute(const char* line) {
         g_cursor.x = atoi(a);
         g_cursor.y = atoi(b);
     }
+    const DWORD hold = c[0] ? DWORD(atoi(c)) : 200;
     if (!strcmp(verb, "move")) {
         PostMessageA(g_wnd, WM_MOUSEMOVE, 0, MAKELPARAM(g_cursor.x, g_cursor.y));
     } else if (!strcmp(verb, "click")) {
-        press(VK_LBUTTON, WM_LBUTTONDOWN, WM_LBUTTONUP);
+        press(VK_LBUTTON, WM_LBUTTONDOWN, WM_LBUTTONUP, hold);
     } else if (!strcmp(verb, "rclick")) {
-        press(VK_RBUTTON, WM_RBUTTONDOWN, WM_RBUTTONUP);
+        press(VK_RBUTTON, WM_RBUTTONDOWN, WM_RBUTTONUP, hold);
     } else if (!strcmp(verb, "key")) {
         const int vk = atoi(a) & 255;
         const LPARAM scan = LPARAM(MapVirtualKeyA(vk, 0)) << 16;
         g_keys[vk] = true;
         PostMessageA(g_wnd, WM_KEYDOWN, vk, scan | 1);
-        if (vk == VK_BACK || vk == VK_RETURN || vk == VK_ESCAPE) PostMessageA(g_wnd, WM_CHAR, vk, scan | 1);
-        Sleep(200);
+        Sleep(n >= 3 ? DWORD(atoi(b)) : 200);
         g_keys[vk] = false;
         PostMessageA(g_wnd, WM_KEYUP, vk, scan | 0xC0000001);
+    } else if (!strcmp(verb, "type")) {
+        // Everything after "type ", one character message each.
+        for (const char* p = strchr(line, ' '); p && *++p;) {
+            PostMessageA(g_wnd, WM_CHAR, static_cast<unsigned char>(*p), 1);
+            Sleep(80);
+        }
     } else if (!strcmp(verb, "shot")) {
-        wsprintfA(g_shot, "%s\\%s.bmp", g_out, a);
-        InterlockedExchange(&g_shot_pending, 1);
-        for (int i = 0; i < 300 && g_shot_pending; ++i) Sleep(10);
-        if (InterlockedExchange(&g_shot_pending, 0)) logf("no frame for shot");
+        shot(a);
     } else {
         lstrcpynA(g_line, line, sizeof(g_line));
         const DWORD thread = GetWindowThreadProcessId(g_wnd, nullptr);
@@ -570,6 +706,7 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     block("winmm.dll", "waveOutOpen", reinterpret_cast<void*>(my_waveOutOpen));
     block("dsound.dll", "DirectSoundCreate", reinterpret_cast<void*>(my_DirectSoundCreate));
     block("dsound.dll", "DirectSoundCreate8", reinterpret_cast<void*>(my_DirectSoundCreate));
+    redirect_film_sound();
     g_createEx = reinterpret_cast<CreateExFn>(patch_import("DDRAW.dll", "DirectDrawCreateEx", reinterpret_cast<void*>(my_CreateEx)));
     g_handled = CreateEventA(nullptr, TRUE, FALSE, nullptr);
     AddVectoredExceptionHandler(1, on_crash);

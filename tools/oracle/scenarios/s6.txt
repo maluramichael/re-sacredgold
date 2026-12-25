@@ -1,32 +1,32 @@
-# S6 (docs/plan.md): wie slice1.txt bis in die Kapelle, aber ohne die Serienbilder des Starts, danach Ruhe und ein
-# Gang nach unten. Mit -Settings .local/game/__support/app/Settings.cfg zeichnet das Original wie bei der
-# GOG-Installation (32 Bit, DETAILLEVEL 2). Szenario für die Vergleichsbilder von sacred_test (s6-gog).
+# S6: as slice1.txt up to the chapel, without films, then rest and a walk downwards. Checkpoints for sacred_test
+# (output folder s6-gog), about 3 min.
 move 1000 600
-wait 55
+sleep 30000
 shot p02-menu
 click 512 288
-wait 3
+sleep 3000
 click 215 380
-wait 2
+sleep 2000
 click 600 714
-wait 165
+sleep 165000
 shot p06-traum
 click 370 625
-wait 3
+sleep 3000
 click 350 462
-wait 3
+sleep 3000
 click 350 448
-wait 3
+sleep 3000
 move 1000 600
-wait 1
+sleep 1000
 shot p09-kapelle
-wait 12
+sleep 12000
 shot p10-ruhe
 click 420 640
 move 1000 600
-wait 6
+sleep 6000
 shot p11-gelaufen
 click 150 650
 move 1000 600
-wait 6
+sleep 6000
 shot p12-draussen
+quit

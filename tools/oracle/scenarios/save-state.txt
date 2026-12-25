@@ -1,66 +1,69 @@
-# Karte 3414: Spielstände mit bekanntem Zustand, der vom Spielbeginn abweicht, für den Leser der Originalstände
-# (docs/module-savegame.md "Die Teststände"). Bis zur Kapelle wie saves.txt. Die Schritte danach sind am 07.12.2026
-# einzeln per 'docker exec sg-oracle xdotool' gelaufen, nicht als ganzes Szenario; Bilder zwischendurch prüfen.
-# Starten mit -Name s7-laden. Die Stände liegen im Container unter /sg/Save und gehen mit ihm weg: nach jedem F9 holen
-# (nie einchecken):  docker exec sg-oracle cp /sg/Save/GAME00.PAK /out/<name>.PAK
+# Saves with a known state that differs from the start of the game, for the reader of the original's saves
+# (docs/savegame/original.md). Output folder s7-laden: s01-kapelle, a6 (wings worn, potion on the pointer), b7
+# (potion in cell 6,3, inventory open), b5 (walked right). F9 writes Save/GAME00.PAK, "copy" keeps each of them in
+# ../saves/; never check them in. The positions depend on the run, check the pictures.
 move 1000 600
-wait 55
+sleep 30000
 # Ancaria Campaign, Seraphim, Start Game
 move 512 288
-wait 0.4
-press 512 288 0.2
-wait 6
+sleep 400
+click 512 288 200
+sleep 6000
 move 215 380
-wait 0.4
-press 215 380 0.2
-wait 3
+sleep 400
+click 215 380 200
+sleep 3000
 move 607 715
-wait 0.4
-press 607 715 0.2
-wait 8
-hold Escape 1
-wait 40
+sleep 400
+click 607 715 200
+sleep 8000
+sleep 40000
 # Skip Tutorial
 move 610 625
-wait 0.4
-press 610 625 0.2
-wait 4
-# Truhe öffnen, Flügel aufheben
+sleep 400
+click 610 625 200
+sleep 4000
+move 1000 600
+sleep 1200
+shot s01-kapelle
+# open the chest, pick up the wings
 move 272 292
-wait 0.4
-press 272 292 0.2
-wait 6
+sleep 400
+click 272 292 200
+sleep 6000
 move 535 368
-wait 0.6
-press 535 368 0.2
-wait 4
+sleep 600
+click 535 368 200
+sleep 4000
 # Inventar: obersten Trank an den Zeiger
-key i
-wait 3
+key 73
+sleep 3000
 move 17 408
-wait 0.5
-press 17 408 0.2
-wait 1
-key i
-wait 3
+sleep 500
+click 17 408 200
+sleep 1000
+key 73
+sleep 3000
 # Erster Stand (GAME00-hand.PAK): Gegenstand am Zeiger
-hold F9 0.2
-wait 6
-shot hand
-# Trank in die Zelle (6, 3): erst ein Druck mit etwas Bewegung legt ihn ab
-key i
-wait 2
+key 120 200
+sleep 6000
+shot a6
+copy Save\GAME00.PAK ..\saves\GAME00-hand.PAK
+# potion into cell (6, 3): only a press with some movement puts it down
+key 73
+sleep 2000
 move 200 500
-wait 0.5
-press 212 506 0.4
-wait 1.5
-shot abgelegt
-key i
-wait 2
+sleep 500
+click 212 506 400
+sleep 1500
+shot b7
+key 73
+sleep 2000
 # Nach rechts laufen, zweiter Stand (GAME00-gelaufen.PAK)
-press 860 560 0.2
-wait 8
-hold F9 0.2
-wait 6
-shot gelaufen
-live
+click 860 560 200
+sleep 8000
+key 120 200
+sleep 6000
+shot b5
+copy Save\GAME00.PAK ..\saves\GAME00-gelaufen.PAK
+quit

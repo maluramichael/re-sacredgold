@@ -1,4 +1,4 @@
-# S8: dieselben Eingaben wie der Orakel-Lauf s8-walk (tools/oracle/walk.pl), mit Protokoll des Helden und der Novizin
+# S8: dieselben Eingaben wie der Orakel-Lauf s8-walk (docs/module-game.md), mit Protokoll des Helden und der Novizin
 # (Typ 679) nach ../shots/s8-trace.txt; Bilder unter ../shots/. Aufruf: pwsh -File tools/play.ps1 tools/play/s8-laufen.txt -Turbo 16
 await menu
 +300:click campaign

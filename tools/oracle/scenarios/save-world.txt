@@ -1,38 +1,34 @@
-# Karte 3540: Spielstände mit bekanntem Zustand der Welt (docs/module-savegame.md "Die Teststände"). Bis zur Kapelle
-# wie saves.txt. Alles nach 'live' lief am 07.12.2026 von Hand per 'docker exec sg-oracle xdotool', Klick für Klick am
-# Bild geprüft (die Lage hängt vom Lauf ab, deshalb steht hier nur die Folge):
-#   1. Truhe in der Kapelle anklicken (272 292), nichts aufheben, F9          -> GAME00-boden.PAK
-#   2. mit der Novizin reden, OK, F9                                          -> GAME00-quest.PAK
-#   3. die Flügel aufheben, den Räuber östlich der Kapelle töten, F9          -> GAME00-kampf.PAK
-#   4. Inventar, obersten Trank greifen, Inventar zu, auf den Boden klicken,
-#      im Hof das Fass links vom Tisch öffnen, F9                             -> GAME00-gold.PAK
-#      (danach den Goldhaufen aufheben: das Inventar zeigt "Gold 52")
-#   5. nach Süden zum Haus mit dem Ladenschild, die Tür öffnen, F9            -> GAME00-tuer.PAK
-# Starten mit -Name welt. Die Stände nach jedem F9 holen (nie einchecken), nach .local/oracle/saves/ legen:
-#   docker exec sg-oracle cp /sg/Save/GAME00.PAK /out/<name>.PAK
+# Saves with a known state of the world (docs/savegame/original.md), up to the chapel. The further steps depend on
+# the run and are appended to <output>/cmd.txt while the game runs, checked picture by picture:
+#   1. click the chest in the chapel (272 292), take nothing, key 120 (F9)    -> GAME00-boden.PAK
+#   2. talk to the novice, OK, F9                                             -> GAME00-quest.PAK
+#   3. take the wings, kill the robber east of the chapel, F9                 -> GAME00-kampf.PAK
+#   4. inventory, pick up the top potion, close, click the ground, open the barrel left of the table in the yard,
+#      F9                                                                     -> GAME00-gold.PAK
+#      (then take the gold pile: the inventory shows "Gold 52")
+#   5. south to the house with the shop sign, open the door, F9               -> GAME00-tuer.PAK
+# Copy <game copy>/Save/GAME00.PAK away after each F9 to .local/oracle/saves/.
 move 1000 600
-wait 55
+sleep 30000
 # Ancaria Campaign, Seraphim, Start Game
 move 512 288
-wait 0.4
-press 512 288 0.2
-wait 6
+sleep 400
+click 512 288 200
+sleep 6000
 move 215 380
-wait 0.4
-press 215 380 0.2
-wait 3
+sleep 400
+click 215 380 200
+sleep 3000
 move 607 715
-wait 0.4
-press 607 715 0.2
-wait 8
-hold Escape 1
-wait 40
+sleep 400
+click 607 715 200
+sleep 8000
+sleep 40000
 # Skip Tutorial
 move 610 625
-wait 0.4
-press 610 625 0.2
-wait 4
+sleep 400
+click 610 625 200
+sleep 4000
 move 1000 600
-wait 1.2
+sleep 1200
 shot w00-kapelle
-live

@@ -1,45 +1,44 @@
-# Karte 3707: Lädt das Original einen Stand, den die Engine geschrieben hat (save/original/GAMEnn.PAK)? Der Stand
-# kommt als Beigabe (tools/oracle.ps1 -Extra GAME01.PAK) und wird als Save/GAME01.PAK ins Spiel gelegt; der Stand
-# hat 4321 Gold (sacred.exe -load 1001 -gold 4321, dann save). Hauptmenü, Load Game, erste Zeile, Load, OK, im
-# Spiel das Charakterfenster (C) mit dem Gold. Dauer rund 2,5 min, Mauszeiger für Standbilder bei (1000, 600).
-put GAME01.PAK Save/GAME01.PAK
+# Does the original load a save the engine wrote (save/original/GAMEnn.PAK)? Run with
+# --put <file> Save/GAME01.PAK; the save has 4321 gold (sacred.exe -load 1001 -gold 4321, then save). Main menu,
+# Load Game, first row, Load, OK, then the character window (C) with the gold. About 1.5 min.
 move 1000 600
-wait 55
+sleep 30000
 shot l01-menu
 # Load Game
 move 511 415
-wait 0.4
-press 511 415 0.2
-wait 4
+sleep 400
+click 511 415 200
+sleep 4000
 move 1000 600
-wait 1.2
+sleep 1200
 shot l02-liste
-# erste Zeile der Spielstände
+# first row of the save games
 move 450 358
-wait 0.4
-press 450 358 0.2
-wait 1
+sleep 400
+click 450 358 200
+sleep 1000
 move 1000 600
-wait 1.2
+sleep 1200
 shot l03-zeile
 # Load, dann OK
 move 865 303
-wait 0.4
-press 865 303 0.2
-wait 3
+sleep 400
+click 865 303 200
+sleep 3000
 move 1000 600
-wait 1.2
+sleep 1200
 shot l04-frage
 move 421 440
-wait 0.4
-press 421 440 0.2
-wait 20
+sleep 400
+click 421 440 200
+sleep 20000
 move 1000 600
-wait 1.2
+sleep 1200
 shot l05-geladen
-key c
-wait 2
+key 67
+sleep 2000
 shot l06-charakter
-key i
-wait 2
+key 73
+sleep 2000
 shot l07-inventar
+quit

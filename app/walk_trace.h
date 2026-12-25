@@ -1,6 +1,7 @@
 #pragma once
 // Testskript-Befehl trace: Lage und Gang des Helden (und der Kreaturen eines Typs) in eine Textdatei, je Änderung eine
-// Zeile im Format von tools/oracle/walk.pl, damit Läufe der Engine und des Originals gleich ausgewertet werden.
+// Zeile im Format der S8-Messung am Original (docs/module-game.md), damit Läufe der Engine und des Originals gleich
+// ausgewertet werden.
 #include <cstdint>
 #include <cstdio>
 #include <map>

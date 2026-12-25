@@ -404,7 +404,7 @@ SACRED_TEST_DATA(flow_session_seraphim) {
         if (c.id == novice_id) novice = &c;
     // Karte 3494: kein Weg in die Masse des Klosters auf dem Boden, also die Linie zum Ziel bis zur letzten Zelle,
     // die passiert (0x4FB44A), die Tür ist der Eingang auf Stockwerk 1. Im Speicher des Originals steht sie auf
-    // (173796, 135156) = Mitte von (3238, 2518), Stockwerk 1 (tools/oracle/walk.pl, Lauf s8-walk).
+    // (173796, 135156) = Mitte von (3238, 2518), Stockwerk 1 (Messung am Original, Lauf s8-walk, docs/module-game.md).
     check(novice && novice->cell_x() == 3238 && novice->cell_y() == 2518 && novice->floor == 1 &&
               std::fabs(novice->x - 173796) < 1 && std::fabs(novice->y - 135156) < 1,
           novice ? fmt("Novize 679 nach NPC_Goto wie im Original an (3238, 2518) Stockwerk 1: (%d, %d, %d)",

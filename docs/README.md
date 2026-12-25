@@ -7,7 +7,7 @@ Eine Zeile je Datei. Suchen mit `git grep "Begriff" docs`.
 - [architecture.md](architecture.md): Schichten der Engine und Ordner (englisch)
 - [xp-build.md](xp-build.md): Ziel, Meilensteine, Stand und Bauen
 - [plan.md](plan.md): Slice 1 in Spielreihenfolge, was "gleich dem Original" heißt
-- [slice.md](slice.md): Orakel (das Original unter Wine) und Prüfpunkte
+- [slice.md](slice.md): Oracle (the original on a hidden desktop) and checkpoints
 - [abweichungen.md](abweichungen.md): wo die Engine bewusst oder noch fehlerhaft abweicht
 - [progress.md](progress.md): Fortschritt aus dem letzten vollen Testlauf (erzeugt)
 

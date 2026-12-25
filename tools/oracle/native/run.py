@@ -2,7 +2,10 @@
 # desktop, hook.dll injected (hook.cpp lists the commands), job object with a memory limit, a time limit, and a
 # watchdog that ends the run if a window of the game shows up on the visible desktop or takes the foreground.
 #   uv run --no-project python -I tools/oracle/native/run.py <game copy> <output dir> [--seconds 600]
-#       [--scenario file] [--from <installed GOG game>]
+#       [--scenario file] [--from <installed GOG game>] [--movies] [--put <file> <path in the game>]
+#       [--no-heroes]
+# Pictures are written as BMP and turned into PNG when the run ends. Record into .local/oracle-native/<name> and compare
+# as docs/slice.md says.
 # The game copy must be a throwaway one: the game writes settings and save games into it.
 # Commands go to <output dir>/cmd.txt (the scenario is copied there; more lines can be appended while it runs),
 # answers to <output dir>/log.txt. Build hook.dll first: build.ps1 in this folder.
@@ -12,8 +15,10 @@ import ctypes.wintypes as W
 import os
 import re
 import shutil
+import struct
 import sys
 import time
+import zlib
 
 k32 = C.WinDLL("kernel32", use_last_error=True)
 u32 = C.WinDLL("user32", use_last_error=True)
@@ -93,7 +98,30 @@ def visible_window(pid):
     return bool(found) or pid_of(u32.GetForegroundWindow()) == pid
 
 
-def prepare(source, game):
+def to_png(bmp):
+    """The hook's BMP (32 bit, top down, 54 byte header) as <name>.png next to it."""
+    with open(bmp, "rb") as f:
+        data = f.read()
+    w, h = struct.unpack_from("<ii", data, 18)
+    h = -h
+    if len(data) != 54 + w * h * 4:
+        print("picture cut off: %s" % bmp)
+        return
+    rows = bytearray()
+    for y in range(h):
+        row = data[54 + y * w * 4:54 + (y + 1) * w * 4]
+        rgb = bytearray(w * 3)
+        rgb[0::3], rgb[1::3], rgb[2::3] = row[2::4], row[1::4], row[0::4]
+        rows += b"\0" + rgb
+    with open(bmp[:-4] + ".png", "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n")
+        for tag, chunk in ((b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)),
+                           (b"IDAT", zlib.compress(bytes(rows), 6)), (b"IEND", b"")):
+            f.write(struct.pack(">I", len(chunk)) + tag + chunk + struct.pack(">I", zlib.crc32(tag + chunk)))
+    os.remove(bmp)
+
+
+def prepare(source, game, heroes=True):
     """A throwaway copy of an installed game: large read only folders as hard links, the GOG hero templates as
     Underworld heroes, settings for a window without sound and films."""
     for root, _, files in os.walk(source):
@@ -106,7 +134,8 @@ def prepare(source, game):
             else:
                 shutil.copy2(a, b)
     templates = os.path.join(game, "__support", "save", "save")
-    shutil.copytree(templates, os.path.join(game, "save"), dirs_exist_ok=True)
+    if heroes:
+        shutil.copytree(templates, os.path.join(game, "save"), dirs_exist_ok=True)
     with open(os.path.join(game, "__support", "app", "Settings.cfg"), encoding="latin-1") as f:
         text = f.read()
     for key, value in (("FULLSCREEN", 0), ("SOUND", 0), ("SHOWMOVIE", 0)):
@@ -123,11 +152,27 @@ def main():
     ap.add_argument("--memory-mb", type=int, default=1536)
     ap.add_argument("--scenario")
     ap.add_argument("--from", dest="source", help="installed game to copy into <game copy> if that does not exist")
+    ap.add_argument("--movies", action="store_true", help="play the logo and intro films as a normal start does")
+    ap.add_argument("--put", nargs=2, action="append", default=[], metavar=("FILE", "PATH"),
+                    help="copy a file into the game copy before the start, e.g. a save game to Save/GAME01.PAK")
+    ap.add_argument("--no-heroes", action="store_true", help="a new game copy without the GOG hero templates")
     args = ap.parse_args()
     game, out = os.path.abspath(args.game), os.path.abspath(args.out)
     if args.source and not os.path.exists(game):
-        prepare(args.source, game)
+        prepare(args.source, game, not args.no_heroes)
     exe = os.path.join(game, "Sacred.exe")
+    settings = os.path.join(game, "Settings.cfg")
+    with open(settings, encoding="latin-1", newline="") as f:
+        text = f.read()
+    with open(settings, "w", encoding="latin-1", newline="") as f:
+        text = re.sub(r"(?m)^SHOWMOVIE : \d+", "SHOWMOVIE : %d" % args.movies, text)
+        # With a COMPAT_VIDEO entry the films go to a surface of their own that the hook does not see; without it
+        # they are drawn as a textured quad into the back buffer like everything else (Movie_PlayLoop 0x6A0EA0).
+        f.write(re.sub(r"(?m)^COMPAT_VIDEO : .*\n", "", text) if args.movies else text)
+    for file, target in args.put:
+        target = os.path.join(game, target)
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        shutil.copyfile(file, target)
     dll = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hook.dll")
     os.makedirs(out, exist_ok=True)
     cmd_file = os.path.join(out, "cmd.txt")
@@ -157,7 +202,7 @@ def main():
     si.cb = C.sizeof(si)
     si.lpDesktop = "WinSta0\\" + desk_name
     pi = PROCESS_INFORMATION()
-    line = C.create_unicode_buffer('"%s" win nosound nomovie' % exe)
+    line = C.create_unicode_buffer('"%s" win nosound%s' % (exe, "" if args.movies else " nomovie"))
     # suspended, below normal priority
     check(k32.CreateProcessW(exe, line, None, None, False, 0x4 | 0x4000, None, game, C.byref(si), C.byref(pi)),
           "CreateProcess")
@@ -189,6 +234,10 @@ def main():
         check(k32.QueryInformationJobObject(job, 9, C.byref(limit), C.sizeof(limit), None), "job query")
         print("%s; process %d gone=%s, peak memory %d MB" %
               (code, pi.dwProcessId, gone, limit.PeakProcessMemoryUsed >> 20))
+        with open(log, encoding="mbcs", errors="replace") as f:
+            for bmp in re.findall(r" shot (.+\.bmp) \d+x\d+", f.read()):
+                if os.path.exists(bmp):
+                    to_png(bmp)
 
 
 def load_library_32():

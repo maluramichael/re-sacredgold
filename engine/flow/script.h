@@ -22,8 +22,8 @@
 //   rrelease           rechte Taste loslassen
 //   shift on|off       Umschalt gehalten (Held geht)
 //   tab on|off         Tabulator gehalten (Übersichtskarte)
-//   trace DATEI [TYP]  Lage des Helden (und der Kreaturen des Typs) je Änderung protokollieren, im Format von
-//                      tools/oracle/walk.pl; "trace off" beendet
+//   trace DATEI [TYP]  Lage des Helden (und der Kreaturen des Typs) je Änderung protokollieren, im Format der
+//                      S8-Messung am Original (docs/module-game.md); "trace off" beendet
 //   hero N             Linksklick auf Figur N der Heldenwahl (0 = links)
 //   click hud:NAME     Ziel der Spieloberfläche (engine/hud/hud.h Hud::target: hud:inventory, hud:cell:X:Y, hud:slot:N)
 //   key NAME           Taste drücken und loslassen: esc, enter, space, up, down, left, right, i, c, l, m, backspace,

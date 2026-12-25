@@ -18,11 +18,11 @@ Sacred ist ein PC-Spiel mit Zeitgeber, Zufall und Fließkomma; Bilder lassen sic
 
 ## Orakel
 
-Das Original läuft nie auf dem Windows-Desktop: dort wird nebenher gespielt, und `Sacred.exe` geht ins Vollbild und nimmt den Fokus. Stattdessen läuft `Sacred.exe` aus der GOG-Fassung 2.28 unter Wine in einem virtuellen X-Schirm (Xvfb, 1024x768x24) in einem eigenen Docker-Image (`oracle_host` in `.local/machine.json`, derzeit WSL auf dem Arbeitsrechner) (nur Debian-Pakete, Container mit `--rm`, nichts am Host installiert). Eingaben per `xdotool`, Bilder per Bildschirmabzug, später Zustand aus dem Prozessspeicher. Ein Lauf legt seine Bilder und Zeitstempel unter `.local/oracle/<lauf>/` ab; Aufbau, Prüfpunkte und Fallen in `docs/slice.md`.
+Das Original läuft nie sichtbar: dort wird nebenher gespielt, und `Sacred.exe` geht ins Vollbild und nimmt den Fokus. Seit SAC-6080 startet `tools/oracle/native/run.py` die GOG-Fassung 2.28 auf einem unsichtbaren Desktop, ohne Ton, mit eingespritztem `hook.dll` (Eingaben, Bilder aus dem Backbuffer, Zustand aus dem Prozess). Ein Lauf legt seine Bilder und Zeitstempel unter `.local/oracle/<lauf>/` ab; Aufbau, Prüfpunkte und Fallen in `docs/slice.md`. Bis Dezember 2026 lief das Orakel unter Wine; die Messungen in dieser Datei nennen diesen Stand.
 
-Grenze: Das Bild entsteht über wined3d und Mesa, nicht über einen Windows-Treiber. Wo das stört, entscheidet die Exe in Ghidra.
+Grenze: Auf dem unsichtbaren Desktop zeichnet das Original mit dem Software-Gerät von Direct3D 7. Wo das stört, entscheidet die Exe in Ghidra.
 
-**Stand 06.12.2026 spät:** Das Orakel läuft auf dem Arbeitsrechner in Docker unter WSL, unsichtbar und ohne Ton, nichts auf dem Server und kein Warten auf den XP-Testrechner. Was in der Tabelle noch "wartet auf den XP-Testrechner" heißt, wird mit neuen Läufen nachgeholt.
+**Stand 06.12.2026 spät:** Was in der Tabelle noch "wartet auf den XP-Testrechner" heißt, wird mit neuen Orakel-Läufen nachgeholt.
 
 ## Schritte: Slice 1 in Spielreihenfolge
 
@@ -57,12 +57,12 @@ Urteil je Schritt nach der Spalte "Fertig, wenn" und dem Maßstab dieses Plans (
 | S9 | OPEN | gleicher Zufall nicht vergleichbar, Goblintreffer 6 gegen 7 bis 11, Beute am Orakel nicht gezählt |
 | S10 | OPEN | Zahlen und Raster gleich, Schrift, Zeilen und Bilder der Fenster nicht |
 
-Neue Orakel-Läufe, die dafür nötig wären (Stand 09.12.2026: das Image `re-sacredgold-oracle` fehlt in Docker unter WSL, vorher `pwsh -File tools/oracle.ps1 -Build`, das lädt Debian-Pakete mit Wine; höchstens ein Lauf, `--memory 4g`, ohne Ton):
+Neue Orakel-Läufe, die dafür nötig wären (Stand 09.12.2026, Befehle des nativen Runners in `docs/slice.md`):
 
-- S5: neuer Befehl in `tools/oracle/run.sh` für Aufnahmen als BMP (PNG kostet rund 0,5 s je Bild), Szenario wie `slice1.txt` bis "Start Game", dann 60 Bilder im Abstand unter 0,2 s: gibt die Schritte und Füllungen des Ladebilds und den Anfang des Intros mit Zeitstempeln.
+- S5: Szenario wie `slice1.txt` bis "Start Game", dann 60 Bilder im Abstand unter 0,2 s: gibt die Schritte und Füllungen des Ladebilds und den Anfang des Intros mit Zeitstempeln.
 - S7: zuerst ein Schreiber für `GAMEnn.PAK` in der Engine, dann ein Lauf, der die Datei im Original per Menü lädt, mit Bild nach dem Laden; dazu Esc-Menü, Abfragen und Export als Einzelbilder nach `GAME01.PAK`.
 - S8: die Serie h in der Kapelle zu früherer Spielzeit wiederholen (Tageszeit und Wetter notieren), dazu e1 mit dem Gebäudezustand; sonst die Engine um Feuerschalen und Licht ergänzen.
-- S9: Lauf mit Zählung am laufenden Original wie `walk.pl`: Schäden je Treffer, Beute und Waffen von mindestens 100 Goblinkriegern, dazu der Zustand des Zufallsgenerators (CRT-Startwert im Prozess) für einen Vergleich bei gleichem Zufall.
+- S9: Lauf mit Zählung am laufenden Original (Zustand aus dem Prozess): Schäden je Treffer, Beute und Waffen von mindestens 100 Goblinkriegern, dazu der Zustand des Zufallsgenerators (CRT-Startwert im Prozess) für einen Vergleich bei gleichem Zufall.
 - S10: Inventar offen unmittelbar nach dem Laden von `GAME01.PAK` (Kamera ohne vorheriges Öffnen), Bilder mit Ziehen und Ablegen von Trank, Fackel und Flügeln.
 
 Danach in dieser Reihenfolge (eigene Schritte, sobald S10 fertig ist): erstes Gespräch und erste Quest, Händler, Questbuch und Karte, Kampfkünste, Tag und Nacht, das ganze Startgebiet.

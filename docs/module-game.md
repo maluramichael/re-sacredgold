@@ -58,7 +58,7 @@ Belegt an den Daten (`game_terrain`, `game_walk`): Startzelle (3236, 2511) gehö
 
 ## Laufen gegen das Original
 
-Gemessen am 07.12.2026 mit `tools/oracle/walk.pl` im stehenden Lauf `s8-walk` (Szenario `tools/oracle/scenarios/s8-live.txt`, GOG-Einstellungen): Eingaben per xdotool, Held und Novizin je rund 12 ms aus dem Speicher (Objektverwalter `[0xAD5C40]`, Objekt `+0x1C/+0x20` Lage, `+0x24` Stockwerk, `+0x64` Bewegungsplatz, `+0x158` Ziel, `+0x2ED` Wegpunkte, `+0x375` Tempo; Weltansicht über ihre vtable `0x8920F8`). Protokolle unter `.local/oracle/s8-walk/`.
+Gemessen am 07.12.2026 unter Wine mit `walk.pl` im stehenden Lauf `s8-walk` (Szenario `s8-live.txt`, GOG-Einstellungen; beide Dateien mit dem Wine-Runner in SAC-6080 entfernt, in der Git-History): Eingaben per xdotool, Held und Novizin je rund 12 ms aus dem Speicher (Objektverwalter `[0xAD5C40]`, Objekt `+0x1C/+0x20` Lage, `+0x24` Stockwerk, `+0x64` Bewegungsplatz, `+0x158` Ziel, `+0x2ED` Wegpunkte, `+0x375` Tempo; Weltansicht über ihre vtable `0x8920F8`). Protokolle unter `.local/oracle/s8-walk/`.
 
 Belegt (Speicher und Exe), so in der Engine (`engine/game/game.cpp`, Tests `walk_*`):
 

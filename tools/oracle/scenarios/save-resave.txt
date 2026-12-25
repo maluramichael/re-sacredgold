@@ -1,60 +1,60 @@
-# Karte 3707, Gegenprobe zum Gold: den Stand der Engine laden, im Original auf den zweiten Platz speichern und
-# die Datei herausholen (GAME02.PAK). Ein zweiter Lauf mit save-load-engine.txt lädt sie wieder.
-put GAME01.PAK Save/GAME01.PAK
+# Gold cross check: load the engine's save in the original, save into the second slot (<game copy>/Save/GAME02.PAK).
+# Run with --put GAME01.PAK Save/GAME01.PAK. save-load-engine.txt loads it again.
 move 1000 600
-wait 55
+sleep 30000
 shot l01-menu
 # Load Game
 move 511 415
-wait 0.4
-press 511 415 0.2
-wait 4
+sleep 400
+click 511 415 200
+sleep 4000
 move 1000 600
-wait 1.2
+sleep 1200
 shot l02-liste
-# erste Zeile der Spielstände
+# first row of the save games
 move 450 358
-wait 0.4
-press 450 358 0.2
-wait 1
+sleep 400
+click 450 358 200
+sleep 1000
 move 1000 600
-wait 1.2
+sleep 1200
 shot l03-zeile
 # Load, dann OK
 move 865 303
-wait 0.4
-press 865 303 0.2
-wait 3
+sleep 400
+click 865 303 200
+sleep 3000
 move 1000 600
-wait 1.2
+sleep 1200
 shot l04-frage
 move 421 440
-wait 0.4
-press 421 440 0.2
-wait 20
+sleep 400
+click 421 440 200
+sleep 20000
 move 1000 600
-wait 1.2
+sleep 1200
 shot l05-geladen
-hold Escape 0.2
-wait 3
+key 27 200
+sleep 3000
 # Save Game
 move 511 346
-wait 0.4
-press 511 346 0.2
-wait 5
+sleep 400
+click 511 346 200
+sleep 5000
 # zweite Zeile
 move 450 493
-wait 0.4
-press 450 493 0.2
-wait 1
+sleep 400
+click 450 493 200
+sleep 1000
 type Zwei
-wait 2
+sleep 2000
 # Save
 move 865 367
-wait 0.4
-press 865 367 0.2
-wait 8
+sleep 400
+click 865 367 200
+sleep 8000
 move 1000 600
-wait 1.2
+sleep 1200
 shot l06-gespeichert
-get Save/GAME02.PAK GAME02.PAK
+copy Save\GAME02.PAK GAME02.PAK
+quit
