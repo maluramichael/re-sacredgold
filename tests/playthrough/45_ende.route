@@ -1,0 +1,14 @@
+# Shaddar falls (his death function GAMEFINALWIN81): the timers of the death scene run GAMEEND81 and GAMEEND_WIRKLICH81,
+# that is GameEnd (the end film, MovieCue 2) and InfoPlayer 6 (leave the game for the main menu). The credits are
+# the first line of the Extras menu.
+step S16
+limit 20000
+protect on
+await movie
+await menu skip
+wait 2
+click extras
+wait 1
+click credits
+wait 6
+shot 103-credits

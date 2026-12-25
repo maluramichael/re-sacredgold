@@ -605,6 +605,8 @@ void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
                 movies_.push_back(11);
             else if (mode >= 100 && mode <= 103)
                 movies_.push_back(3 + mode - 100);
+            else if (mode == 6)
+                leave_game_ = true;  // 0x4AE350 calls 0x756250, the routine behind UI_WND_ESCMENU's leave (GAMEEND_WIRKLICH81)
             else
                 handled = false;
             break;
@@ -1042,6 +1044,12 @@ std::vector<MusicRequest> GameScriptHost::take_music() {
 std::vector<int> GameScriptHost::take_movies() {
     std::vector<int> r;
     r.swap(movies_);
+    return r;
+}
+
+bool GameScriptHost::take_leave_game() {
+    const bool r = leave_game_;
+    leave_game_ = false;
     return r;
 }
 

@@ -1601,7 +1601,10 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         // Kinobalken: 30 Bildzeilen je Sekunde bis 64, danach ebenso zurück (0x758ED0).
         cinema_bars_ = std::clamp(cinema_bars_ + float(s.host().cinema() ? 30.0 : -30.0) * float(dt), 0.0f, 64.0f);
         const std::vector<int> films = s.host().take_movies();
-        if (!films.empty()) flow_.game_movies(films);
+        if (!films.empty())
+            flow_.game_movies(films);
+        else if (s.host().take_leave_game())
+            flow_.main_menu();  // InfoPlayer 6 after the end film: the credits follow from the main menu (Extras)
     }
 
     const game::Hero& hero = g.hero();
@@ -1903,6 +1906,10 @@ bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
             if (t == "direct") return center(Frontend::mp_direct_rect());
             if (t == "ok") return center(Frontend::mp_panel_ok_rect());
             if (t == "cancel") return center(Frontend::mp_panel_cancel_rect());
+            if (t == "credits") {
+                const std::vector<MenuEntry>& ex = fe_->menu_entries(Screen::Extras);
+                return !ex.empty() && center(Frontend::menu_entry_rect(ex[0]));
+            }
             const std::vector<MenuEntry>& m = fe_->menu_entries(Screen::Main);
             size_t i = 99;
             if (t == "campaign")

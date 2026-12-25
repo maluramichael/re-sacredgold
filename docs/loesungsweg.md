@@ -135,6 +135,21 @@ Valor's `DlgPrinzValor72` (`Init72`) starts quest 72: take Shareefa to the forge
 
 Two things the script relies on: Shareefa's walk and her `CreateObj` and `CallFunktion` records run one after another (queue kinds 11 and 12, `docs/script/funktionen.md`), and the engine now does so. The scene's light pillars over the elements and the beam over the altar (effect types 911 to 916) are not drawn yet.
 
+### The heart, Shaddar's trap and the finale (SAC-6026, driven by the autopilot, routes `41_herz` to `45_ende`)
+
+| Step | Cells | Source |
+|---|---|---|
+| `DlgShareef74` (`Init74`) starts quest 74; a click on the plinth (`PosSockelHerz74`, `HerzLiegt74`) sets the horn (`res:18238`) there | 6048,2514 | driven, script |
+| horn (three stages, `HornTot74`), then the big demon (`DaemonStirbt74`) and the monster waves of `Angriff74`; the death makes the heart object (`TakeHeart74`) | 6063,2514 | driven, script |
+| taking the heart creates the portal 802 (`Dungeon_Palast74`) next to the plinth; it leads up to the Hohenmut palace | 6050,2521 to about 2348,1943 | driven, script (`OMO74Dungeon_Palast74`) |
+| the throne hall: walking up to Valor (`res:18104`) fires `mieseSau74`, Shaddar (`res:17548`) replaces Shareefa and offers `ShaddarMachtErnst74`; its button runs `ShaddarGeht74` (Valor dies, Vilya is taken away, Shaddar teleports) and the palace is stormed | 2319,1936 | driven, script |
+| the mage Alcalata (`res:17309`) answers the first click with the film of act IV (`Cutscene3`, `InfoPlayer 103`), the second with `DlgMagier81`; quest 74 ends, quest 81 begins (`Init81`) | 2327,1946 | driven, script |
+| the way to the tower door is the chain of caves of quest 67 again (the trigger area `TeleportSterntal81` is not needed); the compass of quest 81 points at the door | 4717,2540 to 4946,1741 | driven |
+| inside, the area `AutoSavevorShaddar` (4966,1759 to 4971,1764) and the teleporter `tpreinHQ_Finale_2` (4969,1761) lead up to the seven priests (group 81, `PriesterTot81`) around Vilya | 6300,1425 | driven, script |
+| the last priest lifts the barrier `trigger74`, Vilya goes; Shaddar (`res:17548`, death function `GAMEFINALWIN81`, set by `Init81`) falls: timers lead to `GAMEEND81` and `GAMEEND_WIRKLICH81` = `GameEnd` (movie 2, `EXTRO.WMV`) and `InfoPlayer 6` (leave to the main menu) | 6288,1431 | driven, script |
+
+The mage's first talk needs `touch`, not `talk`: its dialog function emits no text then, so no window opens (`await movie`, `await game skip`, then `talk`).
+
 ## Fallen der Nebenquests, an den Skripten geprüft
 
 ### Arena in Gloomoor (Quest 2002 und 5001)

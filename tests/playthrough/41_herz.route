@@ -1,0 +1,61 @@
+# Quest 74 (S16): Shareefa (DlgShareef74, Init74) asks for the demon's heart; clicking the plinth (PosSockelHerz74)
+# runs HerzLiegt74, which sets the horn (res:18238) on the plinth. Horn and demon (DaemonStirbt74) and the waves of
+# Angriff74 fall, the heart on the plinth (TakeHeart74) opens the portal up to the palace (Dungeon_Palast74), the throne
+# hall (mieseSau74) brings Shaddar (ShaddarMachtErnst74, ShaddarGeht74), and Alcalata (DlgMagier81) starts quest 81.
+step S16
+limit 3000
+protect on
+expect dialog res:18237 DlgShareef74
+talk res:18237
+close
+expect quest 73 done
+expect quest 74 open
+area 6048 2514
+wait 8
+shot 80-heart-on-plinth
+# The horn falls in three stages, then the demon (DaemonStirbt74 when it dies) and the waves of Angriff74.
+hunt 6063 2514 20
+wait 3
+shot 81-demon-dead
+march 6055 2516 2
+shot 81b-at-plinth
+# The heart lies on the plinth (TakeHeart74): clicking it opens the way up (Dungeon_Palast74 at 6050,2521).
+area 6048 2514
+wait 5
+shot 82-heart-taken
+gate 6050 2521 6050 2521
+wait 5
+shot 83-upstairs
+march res:18237 4
+wait 3
+shot 84-throne-hall
+wait 10
+shot 85-throne-hall-later
+march res:18104 3
+wait 3
+shot 86-at-valor
+wait 6
+shot 87-at-valor-later
+expect dialog res:17548 ShaddarMachtErnst74
+talk res:17548
+close
+wait 3
+shot 88-shaddar-strikes
+wait 12
+shot 89-shaddar-gone
+expect dialog res:17309 DlgMagier81
+march 2322 1941 1
+wait 1
+shot 90-near-the-mage
+# Alcalata (DlgMagier81): the first talk is the film of act IV (Cutscene3, InfoPlayer 103), the second the dialog.
+touch res:17309
+await movie
+await game skip
+wait 3
+shot 91-after-film
+talk res:17309
+shot 92-mage-dialog
+close
+wait 3
+shot 93-after-mage
+expect quest 81 open

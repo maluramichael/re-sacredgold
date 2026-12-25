@@ -248,3 +248,17 @@ SACRED_TEST_DATA(follow_betrayal_timer) {
     c.run(30);
     check(!c.creature("res:18203").gone, "der Soldat bleibt liegen");
 }
+
+// Card 6026: the last function of the game (GAMEEND_WIRKLICH81) plays the end film (GameEnd, MovieCue 2) and asks for
+// the way back to the main menu (InfoPlayer 6, 0x4AE350 calls the leave routine 0x756250); the shell leaves once the
+// film is over.
+SACRED_TEST_DATA(follow_game_end_leaves) {
+    Camp c(game_dir);
+    c.s->host().take_movies();
+    c.s->host().take_leave_game();
+    c.call("GAMEEND_WIRKLICH81");
+    const std::vector<int> films = c.s->host().take_movies();
+    check(!films.empty() && films.back() == 2, "GameEnd: the end film");
+    check(c.s->host().take_leave_game(), "InfoPlayer 6 asks to leave the game");
+    check(!c.s->host().take_leave_game(), "and only once");
+}

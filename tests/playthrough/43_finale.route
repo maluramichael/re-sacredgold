@@ -1,0 +1,8 @@
+# Quest 81: inside Shaddar's tower. The trigger area AutoSavevorShaddar (4966,1759 to 4971,1764) shows the popup
+# Char_Export_Enable and saves; the teleporter tpreinHQ_Finale_2 (set up by Init81) leads up to Vilya and Shaddar.
+step S16
+limit 20000
+protect on
+gate 4969 1761 6300 1425
+wait 3
+shot 97-finale-arrival

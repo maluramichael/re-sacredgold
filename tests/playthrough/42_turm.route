@@ -1,0 +1,19 @@
+# Quest 81 (Goto_Finale81): the compass points at Shaddar's tower door (4717,2540). From the palace the way is the same as
+# in quest 67: the chain of caves 6.5a to 6.5d, then the door.
+step S16
+limit 20000
+protect on
+march 4322 2405 3
+gate 4322 2405 405 3649      # 6.5a
+march 482 3664 3
+gate 482 3664 334 3895       # 6.5b
+march 386 3854 3
+gate 386 3854 4270 2888      # out of 6.5b on the far side
+march 4480 2977 3
+gate 4480 2977 5670 3641     # 6.5c
+march 5759 3576 3
+gate 5759 3576 4612 2876     # out of 6.5d
+march 4717 2540 3
+gate 4717 2540 4946 1741     # into Shaddar's tower
+wait 3
+shot 96-tower-cellar

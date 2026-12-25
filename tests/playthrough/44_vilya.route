@@ -1,0 +1,15 @@
+# Quest 81: the seven priests (group 81, PriesterTot81) guard Vilya's circle; when the last falls, Vilya is teleported away
+# and Shaddar (res:17548, death function GAMEFINALWIN81) stands alone.
+step S16
+limit 20000
+protect on
+hunt 6303 1437 15
+wait 5
+shot 98-priests-down
+march res:17548 6
+wait 3
+shot 99-before-shaddar
+shot 100-shaddar
+hunt 6287 1438 12
+wait 4
+shot 101-after-the-fight

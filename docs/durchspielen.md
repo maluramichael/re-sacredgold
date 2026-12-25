@@ -185,10 +185,17 @@ Oder `sacred.exe -showcase-record <datei.mp4>` (Launcher: Reiter Developer, Feld
 | `38_hohenmut` | S14 | through the camp teleporter into Hohenmut, through the palace gate, DeMordrey and the guards fall, Valor offers `DlgPrinzValor72` | läuft |
 | `39_schmiede` | S15 | `DlgPrinzValor72` (`Init72`), three teleporters down to the forge, Shareefa lays the five elements, Quest 73 begins | läuft |
 | `40_symbol` | S15 | the sacred symbol, `DlgShareef73`, the gate to the throne hall, `DlgShareef74` offered | läuft |
+| `41_herz` | S16 | `DlgShareef74` (`Init74`), the plinth, horn and demon (`hunt`), the heart (`TakeHeart74`), the portal up to the palace, Shaddar's trap, Alcalata (`touch`, film of act IV, then `DlgMagier81`): Quest 81 begins | läuft |
+| `42_turm` | S16 | the chain of caves 6.5a to 6.5d again (as `35_hoehlen`) to the tower door and into the tower | läuft |
+| `43_finale` | S16 | the trigger area `AutoSavevorShaddar` and the teleporter `tpreinHQ_Finale_2` (`gate 4969 1761 6300 1425`) up to the priests | läuft |
+| `44_vilya` | S16 | the seven priests (group 81) and Shaddar (`res:17548`, death function `GAMEFINALWIN81`) | läuft |
+| `45_ende` | S16 | the end film (`await movie`), back to the main menu (`await menu skip`), Extras, `click credits`, a shot of the credits | läuft, endet hier |
 
 ## Lücken
 
-No `gap` line stops the run: it ends after `40_symbol` with Quest 73 open and Shareefa's `DlgShareef74` offered in the throne hall. Still to build, in the order of `docs/plan.md` steps S16 and S17: Quests 74 and 81 with the credits (`GAMEFINALWIN81`). Where those scripts point: `docs/loesungsweg.md`.
+No `gap` line stops the run: it ends on the credits screen (`45_ende`, SAC-6026) after the end film. What is left, `docs/plan.md` step S17: the same run with zero helps and for all classes (the run uses `protect on` and the helps count in the final line).
+
+- Quest 81 and the end: `InfoPlayer 6` (`GAMEEND_WIRKLICH81`) was not implemented. The original calls the leave routine `0x756250` from the handler `0x4AE350` (the same routine as the Esc menu's "leave"), so the engine goes back to the main menu once the end film (`GameEnd`, movie 2) is over (`GameScriptHost::take_leave_game`, `GameShell`). The credits are the first line of the Extras menu, `click credits` (a route target next to `extras`).
 
 - Two things stopped the long run where no fixed route step could: a key that lay too far off to be clicked (`loot` now walks up to a thing whose pickup runs a script), and a big spider that the autopilot had given up on while it still kept the hero from passing (it is fought again).
 - `touch <name>` also clicks a named world object with a function (the pump switch `res:SCHALTER_STAUDAMM`), and `expect dialog <creature> <function>` checks which dialog a figure offers.
