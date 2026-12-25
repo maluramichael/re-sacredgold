@@ -57,7 +57,7 @@ bool MoviePlayer::grab_frame_at(double, Image&, double*, std::string* error, int
 }
 
 bool movies_available(std::string* why) {
-    if (why) *why = "ohne FFmpeg gebaut (brew install ffmpeg pkgconf, dann neu bauen)";
+    if (why) *why = "ohne FFmpeg gebaut (Pakete: README.md, Abschnitt Building, dann neu bauen)";
     return false;
 }
 
