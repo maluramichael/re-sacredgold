@@ -254,6 +254,7 @@ private:
     bool hero_qbit_record(const script::Record& r);
     bool reject_quest();
     void enqueue(Creature& c, SceneStep step);
+    bool queue_object(const script::ObjectSpawn& s, const WorldObject& o);
     void place_object(WorldObject o, const std::string& contents, bool quest_item);
     bool step_done(Creature& c, SceneStep& step);
     void start_clip(Creature& c, int slot, int count);

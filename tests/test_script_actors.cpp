@@ -175,7 +175,7 @@ SACRED_TEST_DATA(script_actors_scene) {
 // Quest 72 at the forge (ScriptAnimShareef): Shareefa lays the five elements one after another (CreateObj naming her,
 // queue kind 11); only then AnimEnd72 (CallFunktion naming her, kind 12) runs Init73, which lays the sacred symbol.
 SACRED_TEST_DATA(script_actors_forge) {
-    Vfs vfs(game_dir, "");
+    const Vfs vfs(game_dir, "");
     game::SessionConfig cfg;
     cfg.hero.hero_class = 1;
     cfg.sync_sectors = true;
@@ -206,7 +206,7 @@ SACRED_TEST_DATA(script_actors_forge) {
 // Quest 50 (ScriptAni50): SetNPCState 12 on the abbess wakes her so that she fights the ice giants; it must not make
 // her the hero's foe (sides decide that, 0x548F60), or the hero's own attacks kill her.
 SACRED_TEST_DATA(script_actors_abbess) {
-    Vfs vfs(game_dir, "");
+    const Vfs vfs(game_dir, "");
     game::SessionConfig cfg;
     cfg.hero.hero_class = 1;
     cfg.sync_sectors = true;
