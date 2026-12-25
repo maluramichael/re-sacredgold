@@ -340,7 +340,8 @@ SACRED_TEST_DATA(combat_arts_vampiress_bar) {
     game::fill_art_bar(f.ch());
     check(bar.night && bar.selected == 1, "the night row, the same slot selected");
     for (const uint16_t id : bar.ids)
-        check(!game::art_refused(f.ch().hero_class(), id, bar.night), "no day art in the night row: " + std::to_string(id));
+        check(!game::art_refused(f.ch().hero_class(), id, bar.night),
+              "no day art in the night row: " + std::to_string(id));
     check(game::put_art_in_slot(f.ch(), 2, 1029), "a night art on slot 2");
     const std::vector<uint16_t> night_row(std::begin(bar.ids), std::end(bar.ids));
     check(std::equal(day.begin(), day.end(), std::begin(bar.other)), "the day row is untouched");
