@@ -16,6 +16,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "game/forge.h"
+#include "game/save_io.h"
 #include "game/savegame.h"
 #include "game/session.h"
 #include "interact/interaction.h"
@@ -222,14 +223,65 @@ SACRED_TEST_DATA(script_actors_abbess) {
     s.load_all();
     script::NpcSpawn spawn;
     spawn.name = "res:18245";
-    spawn.creature_type = 132;  // the abbess, made peaceful (0E) by Init59
+    spawn.creature_type = 132;  // the abbess: her class is a foe of the heroes, Init59 makes her peaceful (0E)
     spawn.position = cell(1347, 1649, 0);
+    script::Record peaceful;
+    peaceful.operands.push_back(number(0x0E, 0));
+    peaceful.operands.back().kind = script::TagKind::Marker;
+    spawn.record = &peaceful;
     s.host().create_npc(spawn, script::CallContext());
     s.interpreter().set_var("50", 0);
     s.interpreter().run_function("ScriptAni50");
     const game::Creature* abbess = s.population().find_creature("res:18245");
-    check(abbess && (abbess->flags & 1u) == 0, "tag 12 leaves a friend of the heroes a friend");
+    check(abbess && (abbess->flags & 1u) != 0 && !abbess->hostile,
+          "tag 12 wakes her, she stays a friend of the heroes");
     check(abbess && !s.combat().attackable(abbess->id), "the hero cannot attack her");
+}
+
+// Who is the hero's foe: the sides (0x548F60, table 0x890A30), not the flags word. A CreateNPC without 08/0E keeps
+// its type's class as its side; saves without the SIDE section still read bit 0 as a foe.
+SACRED_TEST_DATA(script_actors_sides) {
+    for (const uint32_t side : {2u, 5u, 8u, 13u, 15u}) check(game::side_hostile(side), "a side the heroes fight");
+    for (const uint32_t side : {0u, 1u, 3u, 4u, 6u, 7u}) check(!game::side_hostile(side), "a friend of the heroes");
+    const Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 1;
+    cfg.sync_sectors = true;
+    game::GameSession s(vfs, cfg);
+    s.load_all();
+    const game::CellPos st = s.start_cell();
+    script::NpcSpawn spawn;
+    spawn.position = cell(st.x + 1, st.y + 1, st.floor);
+    spawn.name = "foe";
+    spawn.creature_type = 76;  // a goblin warrior
+    s.host().create_npc(spawn, script::CallContext());
+    spawn.name = "friend";
+    spawn.creature_type = 297;  // a guard of the garrison, class 7
+    s.host().create_npc(spawn, script::CallContext());
+    game::Creature* foe = s.population().find_creature("foe");
+    game::Creature* other = s.population().find_creature("friend");
+    check(foe && foe->hostile && (foe->flags & 1u) == 0, "a goblin without 08 is a foe by its class, not yet awake");
+    check(other && !other->hostile, "a guard is a friend by his class");
+    if (!foe || !other) return;
+
+    other->flags |= 1u;
+    std::vector<uint8_t> save = game::save_session(s);
+    std::string err;
+    check(game::load_session_state(s, ByteView(save.data(), save.size()), &err) &&
+              !s.population().find_creature("friend")->hostile,
+          "a woken friend stays a friend after a load");
+    // The same save as an older engine wrote it: no SIDE section (renamed to an unknown one, which is skipped).
+    const uint8_t tag[4] = {'S', 'I', 'D', 'E'};
+    const auto at = std::search(save.begin(), save.end(), tag, tag + 4);
+    check(at != save.end(), "the SIDE section is written");
+    if (at == save.end()) return;
+    *at = 'X';
+    const size_t body = save.size() - 12;  // CRC0: tag, length, checksum
+    const uint32_t crc = game::save_crc32(save.data(), body);
+    for (int i = 0; i < 4; ++i) save[body + 8 + i] = uint8_t(crc >> (8 * i));
+    check(game::load_session_state(s, ByteView(save.data(), save.size()), &err) &&
+              s.population().find_creature("friend")->hostile,
+          "an older save keeps the foe of bit 0");
 }
 
 // Der Weg der Ersten Novizin aus der Kapelle (QIS_OnEnter9, Hauptquest 9): Weg zur Tür, Teleport hinaus, Weg zur

@@ -28,10 +28,6 @@ constexpr double kPutNearAt = 1024.0;    // die Exe teilt noch durch den Zoom ih
 constexpr double kDanger = 300.0;        // Feind beim Helden: ein Begleiter weiter als kDangerWait wartet
 constexpr double kDangerWait = 500.0;
 
-bool is_hostile_mode(const Creature& c) {
-    return c.hostile || (c.flags & 1u) != 0;
-}
-
 }  // namespace
 
 CreatureBrain::CreatureBrain(Terrain& terrain, ActorTypes& types, uint32_t seed)
@@ -235,7 +231,7 @@ void CreatureBrain::decide(Creature& c, const Hero& hero, bool look) {
 
     // A hostile creature whose word is a farm animal's alone is a changeling's (art 36): the behaviour reads no
     // hostile bit (0x4EF150).
-    if (is_hostile_mode(c) && f != 0x20u) {
+    if (c.hostile && f != 0x20u) {
         // Leerlauf feindlicher Kreaturen beim Umsehen des Helden (0x54EA30), ohne Kampf.
         if (!look || hd < 800.0 || hd > kLookRange) return;
         if (random() % 10 == 9) return;  // Geste: hier keine eigene Bewegung
@@ -378,7 +374,7 @@ void CreatureBrain::update(Population& pop, const Hero& hero, double dt) {
     bool danger = false;  // ein lebender Feind nah beim Helden (für wartende Begleiter)
     if (tick)
         for (const Creature& c : pop.creatures())
-            danger = danger || (!c.gone && !c.dead && c.floor == hero.floor && is_hostile_mode(c) &&
+            danger = danger || (!c.gone && !c.dead && c.floor == hero.floor && c.hostile &&
                                 flat_length(c.x - hero.x, c.y - hero.y) < kDanger);
     for (Creature& c : pop.creatures()) {
         if (c.gone || c.remote) continue;

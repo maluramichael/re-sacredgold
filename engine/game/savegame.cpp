@@ -21,6 +21,8 @@ constexpr uint32_t kTagTime = save_tag('T', 'I', 'M', 'E');
 constexpr uint32_t kTagHero = save_tag('H', 'E', 'R', 'O');
 constexpr uint32_t kTagChar = save_tag('C', 'H', 'A', 'R');
 constexpr uint32_t kTagPop = save_tag('P', 'O', 'P', 'U');
+// empty: the creatures' hostile is by their sides alone; before, flag bit 0 made a foe too
+constexpr uint32_t kTagSides = save_tag('S', 'I', 'D', 'E');
 constexpr uint32_t kTagCombat = save_tag('C', 'O', 'M', 'B');
 constexpr uint32_t kTagScript = save_tag('S', 'C', 'R', 'P');
 constexpr uint32_t kTagHost = save_tag('H', 'O', 'S', 'T');
@@ -1032,6 +1034,7 @@ struct Staged {
     bool has_script_world = false;
     ScriptWorld script_world;
     std::vector<script::Interpreter::PoolEntry> pools;
+    bool has_sides = false;
     bool has_map = false;
     ExploredMap map;
     std::map<int, bool> regions;  // fehlt in älteren Ständen: dort lief keine Regionsfunktion
@@ -1072,6 +1075,8 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
             if (c.id >= st.next_id) bad("Kreaturenkennung über der nächsten Kennung");
         for (const WorldObject& o : st.objects)
             if (o.id >= st.next_id) bad("Objektkennung über der nächsten Kennung");
+    } else if (tag == kTagSides) {
+        st.has_sides = true;
     } else if (tag == kTagCombat) {
         st.combat = read_combat(r);
     } else if (tag == kTagScript) {
@@ -1154,7 +1159,7 @@ bool is_core_tag(uint32_t t) {
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
            t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions ||
-           t == kTagBar || t == kTagArts || t == kTagSpells || t == kTagNightBar;
+           t == kTagBar || t == kTagArts || t == kTagSpells || t == kTagNightBar || t == kTagSides;
 }
 
 constexpr bool kFlying = true;
@@ -1162,6 +1167,8 @@ constexpr int kShoreRings = 64;  // own choice: farther than any stretch of wate
 
 void apply(GameSession& s, Staged& st) {
     s.restore_time(st.time);
+    if (!st.has_sides)
+        for (Creature& c : st.creatures) c.hostile = c.hostile || (c.flags & 1u) != 0;
     if (st.has_map) s.explored() = std::move(st.map);  // ältere Stände: nur was neu aufgedeckt wird
     if (st.has_walk) {
         const Hero& w = st.walk;
@@ -1392,6 +1399,7 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         w.count(p.objects().size());
         for (const WorldObject& o : p.objects()) write_object(w, o);
         append_section(out, kTagPop, w);
+        append_section(out, kTagSides, SaveWriter());
     }
     {
         SaveWriter w;

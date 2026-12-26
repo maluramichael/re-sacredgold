@@ -153,6 +153,10 @@ uint32_t creature_mode_flags(const std::vector<uint8_t>& tags, int* hostile) {
     return mode | extra;
 }
 
+bool side_hostile(uint32_t side) {
+    return side == 2 || side == 5 || (side >= 8 && side <= 15);
+}
+
 uint32_t fill_animal_flags(int32_t t) {
     // docs/re/ai.md (0x480D40): 0x40 für Wölfe, Krähen, Fledermäuse, den ersten Hasen, Hirsche, Bären, Stiere,
     // Wildschweine; 0x10 für Schweine, Kühe, Schafe, Pferde, Hühner.

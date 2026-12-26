@@ -76,6 +76,9 @@ private:
 // Flagwort +0x1F4 aus den Marken eines CreateNPC-Datensatzes (Tags ohne Nutzlast), siehe Kopf. hostile wird
 // 1 (08), 0 (0E) oder bleibt -1.
 uint32_t creature_mode_flags(const std::vector<uint8_t>& tags, int* hostile);
+// Is a creature of this side (+0x1F0, the type's Creature.pak class unless a script sets another) a foe of the
+// heroes (side 1)? Column 1 of the client's side table 0x890A30, asked by 0x423580.
+bool side_hostile(uint32_t side);
 // Flags, die der Kreaturenmacher einer Füllung (FillSector) einem friedlichen Tier gibt (docs/re/ai.md, Liste
 // in "The peaceful creatures' behaviours"): 0x40 Wildtiere, 0x10 Nutztiere, sonst 0.
 uint32_t fill_animal_flags(int32_t type);

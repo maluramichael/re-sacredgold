@@ -171,8 +171,7 @@ uint32_t Combat::pick_player_target(const Creature& c, const CreatureFight& f) c
 }
 
 CreatureFight* Combat::wake_for_remote(Creature& c, CreatureFight* f) {
-    const bool hostile = c.hostile || (c.flags & 1u) != 0;
-    if (!hostile || c.scripted || c.goto_pending || arts_->holds(c.id) || arts_->converted(c.id)) return f;
+    if (!c.hostile || c.scripted || c.goto_pending || arts_->holds(c.id) || arts_->converted(c.id)) return f;
     if (!s_.store().loaded(c.sector_x(), c.sector_y()) || !s_.data().creatures.find(uint32_t(c.type))) return f;
     const RemoteHero* best = nullptr;
     double best_d = 1e18;

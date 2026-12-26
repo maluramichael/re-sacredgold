@@ -31,11 +31,6 @@ constexpr uint32_t kSightBit = 0x400000;  // Sichtfunktion steht aus (CreateNPC 
 // Stand und frische Sitzung nur darin.
 constexpr uint32_t kRunningModeBits = 0x480000;
 
-// Feindliche Seiten, abgelesen an denselben 464 Paaren (2 Ausnahmen); die Tabelle der Seiten (0x9A) ist ungelesen.
-bool hostile_side(uint32_t side) {
-    return side == 2 || side == 8 || side == 9 || side == 10 || side == 12 || side == 14;
-}
-
 bool pairs_with(const Creature& c, const OriginalCreature& o) {
     return c.type == int32_t(o.object.type) && same_name(c.name, o.object.name_key);
 }
@@ -252,7 +247,7 @@ void apply_original_creatures(GameSession& s, const OriginalWorld& w, const Orig
         c.origin = Origin::Fill;
         c.origin_sx = sector % 100;
         c.origin_sy = sector / 100;
-        c.hostile = hostile_side(o.side);
+        c.hostile = side_hostile(o.side);
         c.flags = o.mode & ~kRunningModeBits;
         c.flags_set = true;
         c.equipment.assign(o.equipment.begin(), o.equipment.end());

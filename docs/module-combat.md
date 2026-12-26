@@ -29,7 +29,7 @@ Takte (übernommen, `docs/re/ai.md` "The world's tick", "Dormant and awake"): En
 ### Der Held greift an
 
 - Linksklick (übernommen, `fight.md` "The hero's attack", `0x6172C0`): auf eine lebende feindliche Kreatur ohne Dialog greift der Held an. Ein Klick gibt einen Schlag, gehalten schlägt er weiter; ein Klick während eines Schlags wartet ihn ab. Ein Klick auf den Boden gibt den Angriff auf und läuft.
-- Angreifbar sind nur feindliche Kreaturen (Feindmarke 08 oder Bit 0 des Flagworts) mit Creature.pak-Satz (übernommen, `fight.md` "Sides", "The hero's attack"): die Tiere der Seite 6, darunter die Hasen des Starts, sind Freunde der Helden, und ein Schlag auf einen Freund bleibt ohne Wirkung (`0x531E62`). Ausnahme sind vier Unikate mit Bonus 864, die den Träger zum Feind der Tiere machen (nicht nachgebaut). Belegt (`combat_hero_kills`): der Hase ist nicht angreifbar.
+- Angreifbar sind nur feindliche Kreaturen (nach der Seite, siehe "Seiten") mit Creature.pak-Satz (übernommen, `fight.md` "Sides", "The hero's attack"): die Tiere der Seite 6, darunter die Hasen des Starts, sind Freunde der Helden, und ein Schlag auf einen Freund bleibt ohne Wirkung (`0x531E62`). Ausnahme sind vier Unikate mit Bonus 864, die den Träger zum Feind der Tiere machen (nicht nachgebaut). Belegt (`combat_hero_kills`): der Hase ist nicht angreifbar.
 - Herankommen: der Held läuft auf dem Weg der Wegsuche bis in das Band R + 45 (übernommen, "The hero's attack"), neu berechnet alle 0,3 s, solange das Ziel sich bewegt.
 - Reichweite R (übernommen, `fight.md`, `0x4DBC60`): ganzzahliges Mittel der Größen beider Typen, 130 ohne eigene Größe, Seraphim 100, Gladiator 120, Dunkelelfe 80 (110 mit Waffe), große Kreaturen bis 480; die Liste der Quelle steht als Daten in `Combat::type_size` (belegt `combat_reach_sizes`: Seraphim gegen Wolf R = 115).
 - Schlag: Bewegung des Angriffsplatzes 79 + 5c der Waffenklasse c (Waffenart der Waffe in der rechten, sonst linken Hand, Weapon.pak `+0x1E`, 14 zählt als 12; fehlt der Platz: 89, 84, 79; übernommen `motions.md`, `0x5467A0`, `0x4118B0`). Tempo der Bewegung Angriffstempo / 100 · Kette 1,0 · GameSpeed · Eigenfaktor (`rules::attack_clip_rate`, `0x584FE0`, `0x4E5229`).
@@ -138,6 +138,16 @@ Im Baum der Seraphim tun das sieben Datensätze: `OMO-1leave_rg1` (3230, 2769), 
 `MULTI_START_WP` ist nicht dieser Punkt. Die Exe versetzt die so benannte Stelle für einen Spieler im Todeszweig von `cCreature::receive_event` (`0x53365E`, `changeDefPos` `0x46F890`) und an einer weiteren Stelle bei `0x60C56B`; definiert ist der Name aber nur in den Mehrspielerbäumen `bin/NetScript` und `bin/Addon/NetScript`. Die Engine lädt auch im Mehrspieler den Baum der Heldenklasse des Hosts, für sie hat der Name keine Wirkung.
 
 Umsetzung: `Combat::home()` beginnt auf der Startzelle, `GameScriptHost` schreibt ihn bei `SetNPCState "HERO" 4D`; er steht wie bisher im Spielstand (Abschnitt `COMB`). Offen: der Import eines Original-Spielstands liest den Heimatpunkt des Helden nicht.
+
+## Seiten: wer wessen Feind ist
+
+- Feindschaft folgt allein aus der Seite der Kreatur (`+0x1F0`), nicht aus dem Flagwort: `0x548F60` und `0x549000` fragen `0x423580`, das die Tabelle mit 16 x 16 Bytes bei `0x890A30` liest (0 Feind). Spalte 1, die Helden: Feinde sind die Seiten 2, 5 und 8 bis 15, Freunde 0, 1, 3, 4, 6 und 7 (Bytes aus der Exe gelesen). Bei uns `side_hostile` (`engine/game/actors.cpp`) und `Creature::hostile`. Flagbit 0 heißt nur "wach".
+- Seite beim Erzeugen: die Klasse aus `Creature.pak` (`0x43ADC0`, gesetzt mit `0x52E420`).
+- Füllungen (`0x480D40`, `0x480FB9` bis `0x4810A7`): Feindlichkeit des Eintrags über 0 feindlich, 0 friedlich, unter 0 nach der Klasse. `08` und `0E` des Datensatzes gehen vor (bestehendes Verhalten).
+- `CreateNPC` (`0x482510`): `08` feindlich, `0E`, `2B`, `2E`, `30`, `32` und `42` friedlich, die letzte Marke zählt. Ohne Angabe sind die Modi `46` und `4C` friedlich (`0x483616`), `85` ist Seite 2 (`0x48344E`), sonst bleibt die Klasse.
+- `SetNPCState` (`0x461540`, Leser `0x48BB40`): `85` ist Seite 2 (`0x461776`), danach `08` (Seite 2 oder 14) und `0E` (Seite 3 oder 7); ohne beide bleibt die Seite.
+- Spielstände ohne den Abschnitt `SIDE` wurden mit Flagbit 0 als Feindmarke geschrieben und werden so gelesen.
+- Nicht nachgebaut: die Ausnahmen für befreundete Paare in `0x423580` (Typ 75 gegen alle außer 75, 99, 109; 189 und 334 gegen 245 und 188; Bonus 864; Reiter eines Pferds), `8D` (friedlich bis zum Ende der Auftauch-Animation, die wir nicht spielen) und die Seite 9 des stehenden großen Dämons (Typ 53, `0x546038`).
 
 ## Bewegungen und Zeitpunkte
 

@@ -302,3 +302,7 @@ ParticleForgeBeam_Ctor 0x7A7C80 f
 ParticleForgeBeam_Start 0x7A8430 f
 ParticleForgeBeam_Run 0x7A7F50 f
 ParticleForgeBeam_Draw 0x7A8030 f
+Sides_IsHostile 0x423580 f
+Creature_IsHostileTo 0x548F60 f
+Creature_SetSide 0x52E420 f
+g_side_table 0x890A30 l

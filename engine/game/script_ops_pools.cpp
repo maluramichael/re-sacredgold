@@ -215,7 +215,8 @@ bool GameScriptHost::fill_region(const Record& r) {
         c.origin_sx = x >> 6;
         c.origin_sy = y >> 6;
         c.level = level;
-        c.hostile = side >= 0 ? side == 1 : pick->v[2] != 0;
+        c.hostile = side >= 0 ? side == 1
+                              : pick->v[2] > 0 || (pick->v[2] < 0 && side_hostile(types_.get(c.type).creature_class));
         c.flags = c.hostile ? 1u : fill_animal_flags(c.type);
         c.flags_set = c.flags != 0;
         c.x = c.home_x = cell_center_units(x);

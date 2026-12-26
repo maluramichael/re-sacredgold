@@ -81,6 +81,22 @@ std::vector<uint8_t> marker_tags(const Record& r) {
     return tags;
 }
 
+// Is the creature of a CreateNPC a foe of the heroes? Its reader takes 08 as hostile and 0E and the modes 2B, 2E, 30,
+// 32 and 42 as peaceful, the last tag counts. Without any, the modes 46 and 4C are peaceful (0x483616), 85 is side 2
+// (0x48344E), the rest keeps its class's side. Not followed: 8D (peaceful until its clip of rising ends), as the clip
+// is not played.
+bool npc_hostile(const Record* r, uint32_t flags, uint8_t creature_class) {
+    int stated = -1;
+    if (r)
+        for (const uint8_t t : marker_tags(*r)) {
+            if (t == 0x08) stated = 1;
+            if (t == 0x0E || t == 0x2B || t == 0x2E || t == 0x30 || t == 0x32 || t == 0x42) stated = 0;
+        }
+    if (stated < 0 && (flags & 0xC000u)) stated = 0;
+    if (stated >= 0) return stated == 1;
+    return (flags & 0x2000000u) != 0 || side_hostile(creature_class);
+}
+
 int key_of(int sx, int sy) {
     return sy * 100 + sx;
 }
@@ -149,15 +165,14 @@ void GameScriptHost::create_npc(const script::NpcSpawn& s, const CallContext&) {
     c.origin = origin_;
     c.origin_sx = sx_;
     c.origin_sy = sy_;
-    int hostile = -1;
     if (s.record) {
-        c.flags = creature_mode_flags(marker_tags(*s.record), &hostile);
+        c.flags = creature_mode_flags(marker_tags(*s.record), nullptr);
         c.services = service_bits(*s.record);
         if (const Operand* o = s.record->find(0x67)) c.spell = scripted_spell(o->s);
         c.dialog = s.record->find(0x09) != nullptr;
         if (const Operand* d = s.record->find(0x09)) c.dialog_name = d->s;
     }
-    c.hostile = hostile == 1;
+    c.hostile = npc_hostile(s.record, c.flags, types_.get(c.type).creature_class);
     if (s.record) {
         // CreateNPC (0x484774): 4B wirbt wie SetNPCState an, 37 und 71 setzen nur die 4 dazu (Ereignis 0x10B).
         const uint32_t b = follow_bits(*s.record);
@@ -750,17 +765,14 @@ void GameScriptHost::apply_state(Creature& creature, const Record& r, bool one) 
         c->dialog_name.clear();
     }
     int hostile = -1;
-    const bool awake = (c->flags & 1u) != 0;
     const uint32_t f = creature_mode_flags(tags, &hostile);
     if (std::any_of(tags.begin(), tags.end(), is_mode_tag)) {
         c->flags = f | (c->flags & kFollowMask);  // das Gefolge bleibt (0x461695)
         c->flags_set = true;
     }
+    // Sides alone decide who is a foe (0x461776: 85 is side 2, then 08/0E); 12 (bit 0) only wakes.
+    if (f & 0x2000000u) c->hostile = true;
     if (hostile >= 0) c->hostile = hostile == 1;
-    // Tag 12 (bit 0) wakes a creature, it does not change sides: who is whose foe is a matter of the sides alone
-    // (0x548F60, the table 0x890A30). Our combat reads bit 0 as hostile, so without 08 or 85 (side 2) a creature that
-    // was peaceful does not get it: the abbess of quest 59 (ScriptAni50).
-    if (!c->hostile && !awake && !(c->flags & 0x2000000u)) c->flags &= ~1u;
     // SetNPCState 11: the creature joins the group (0x4629D7), so that GroupIsDead waits for it. SetGroupState names
     // with 11 the group it works on.
     const Operand* group = one ? r.find_last(0x11) : nullptr;
@@ -1001,7 +1013,9 @@ void GameScriptHost::fill_sector(const Record& r) {
         c.level = level;
         c.origin_sx = sx;
         c.origin_sy = sy;
-        c.hostile = side >= 0 ? side == 1 : pick->hostile != 0;
+        c.hostile = side >= 0
+                        ? side == 1
+                        : pick->hostile > 0 || (pick->hostile < 0 && side_hostile(types_.get(type).creature_class));
         // 9. Feindlich setzt Bit 0, friedliche Tiere bekommen die Flags ihrer Liste.
         c.flags = c.hostile ? 1u : fill_animal_flags(type);
         c.flags_set = c.flags != 0;

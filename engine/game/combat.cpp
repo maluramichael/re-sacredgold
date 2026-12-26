@@ -65,12 +65,6 @@ constexpr double kHitReachPlayer = 1.5, kHitReachCreature = 3.0;
 // Stimme getroffen: CRITICALHIT, wenn das Ziel unter 26 % Leben hat (sound.md "The fight's sounds").
 constexpr double kCriticalVoice = 0.26;
 
-// Angreifbar ist nur, wer dem Helden feind ist (fight.md "Sides", "The hero's attack"): die Tiere der Seite 6
-// (Hasen) sind Freunde, ein Schlag auf einen Freund bleibt ohne Wirkung (0x531E62).
-bool hostile_mode(const Creature& c) {
-    return c.hostile || (c.flags & 1u) != 0;
-}
-
 bool is_down(const CreatureFight& f) {
     return f.phase == CreatureFight::Phase::Dying || f.phase == CreatureFight::Phase::Dead;
 }
@@ -444,7 +438,7 @@ CreatureFight* Combat::ensure(uint32_t id) {
     const CreatureRecord* rec = g.creatures.find(uint32_t(c->type));
     CreatureFight f;
     f.id = id;
-    f.hostile = hostile_mode(*c);
+    f.hostile = c->hostile;  // a blow on a friend does nothing (0x531E62): the animals of side 6 are friends
     f.attackable = rec != nullptr && f.hostile;
     // Stufe nach den Spawnwerten des Sektors (SpawnValues, docs/module-flow.md): CreateNPC ohne Marke
     // (rules::spawn_level, 0x482510) oder FillSector (rules::fill_level, 0x47C610); ohne Werte Stufe 1 (vermutet).
@@ -499,7 +493,7 @@ int Combat::cheat_kill_in_sight() {
     const Hero& h = s_.game().hero();
     std::vector<uint32_t> ids;
     for (const Creature& c : s_.population().creatures()) {
-        if (c.gone || c.dead || c.remote || c.floor != h.floor || !hostile_mode(c)) continue;
+        if (c.gone || c.dead || c.remote || c.floor != h.floor || !c.hostile) continue;
         if (std::fabs(c.x - h.x) >= kSightX || std::fabs(c.y - h.y) >= kSightY) continue;
         if (!s_.store().loaded(c.sector_x(), c.sector_y()) || s_.data().creatures.find(uint32_t(c.type)) == nullptr)
             continue;
@@ -521,7 +515,7 @@ bool Combat::catches_sight(const Creature& c) const {
     const Hero& h = s_.game().hero();
     // Wer weckt: das Umsehen des Helden, feindliche mit Bit 0 bis 800 (400, solange er läuft), friedliche, solange er
     // nicht kämpft (0x547839, 0x547B3F).
-    if (hostile_mode(c)) {
+    if (c.hostile) {
         if ((c.flags & 1u) == 0) return false;
         if (dist(c.x, c.y, h.x, h.y) > (h.gait != Gait::Stand ? kWakeMoving : kWake)) return false;
     } else if (hero_.phase != HeroFight::Phase::Idle) {
@@ -590,7 +584,7 @@ uint32_t Combat::enemy_at(const View& v, double sx, double sy) {
     double best_d = 1e18;
     for (const Creature& c : s_.population().creatures()) {
         if (c.gone || c.floor != hero_floor) continue;
-        if (!hostile_mode(c)) continue;
+        if (!c.hostile) continue;
         const CreatureFight* f = fight(c.id);
         if (f && (f->phase == CreatureFight::Phase::Dying || f->phase == CreatureFight::Phase::Dead)) continue;
         if (!s_.store().loaded(c.sector_x(), c.sector_y())) continue;
@@ -661,7 +655,7 @@ Combat::HealthRing Combat::health_ring(uint32_t id) const {
     } else {
         const auto it = fights_.find(id);
         const Creature* c = creature(id);
-        if (it == fights_.end() || !c || !hostile_mode(*c) || arts_->converted(id)) return r;
+        if (it == fights_.end() || !c || !c->hostile || arts_->converted(id)) return r;
         const CreatureFight& f = it->second;
         if (f.phase == CreatureFight::Phase::Dying || f.phase == CreatureFight::Phase::Dead) return r;
         until = f.ring;
@@ -685,7 +679,7 @@ void Combat::hover_ring(uint32_t id) {
 
 bool Combat::attackable(uint32_t id) {
     const Creature* c = creature(id);
-    if (!c || !hostile_mode(*c) || arts_->converted(id)) return false;
+    if (!c || !c->hostile || arts_->converted(id)) return false;
     if (s_.data().creatures.find(uint32_t(c->type)) == nullptr) return false;
     const CreatureFight* f = fight(id);
     return !f || (f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead);
@@ -711,7 +705,7 @@ uint32_t Combat::nearest_enemy(double radius) const {
     uint32_t best = 0;
     double best_d = radius;
     for (const Creature& c : s_.population().creatures()) {
-        if (c.gone || c.floor != h.floor || !hostile_mode(c)) continue;
+        if (c.gone || c.floor != h.floor || !c.hostile) continue;
         const CreatureFight* f = fight(c.id);
         if (f && (f->phase == CreatureFight::Phase::Dying || f->phase == CreatureFight::Phase::Dead)) continue;
         if (s_.data().creatures.find(uint32_t(c.type)) == nullptr) continue;
@@ -808,7 +802,7 @@ void Combat::script_attack(uint32_t attacker, uint32_t target) {
     if (!f || !c || is_down(*f)) return;
     if (target == 0) {
         // Ein Gegner des Helden muss ihm feind sein, sonst lässt die Exe ihn beim ersten Entscheiden fallen (0x4E0A06).
-        if (!hostile_mode(*c)) c->hostile = true;
+        c->hostile = true;
         f->hostile = true;
         f->attackable = s_.data().creatures.find(uint32_t(c->type)) != nullptr;
     }
@@ -955,7 +949,7 @@ void Combat::update(double dt) {
         CreatureFight* f = it == fights_.end() ? nullptr : &it->second;
         if (f) {
             // Die Seite kann ein Skript geändert haben (SetNPCState und SetGroupState 08/0E).
-            f->hostile = hostile_mode(c);
+            f->hostile = c.hostile;
             f->attackable = f->hostile && s_.data().creatures.find(uint32_t(c.type)) != nullptr;
         }
         if (!f || f->phase == CreatureFight::Phase::Idle) {
@@ -965,7 +959,7 @@ void Combat::update(double dt) {
                 if (!c.sight_function.empty()) calls_.push_back({c.id, c.sight_function});
             }
             // Wecken beim Umsehen des Helden: feindlich, wach, nah, Kampftest, Sichtlinie.
-            const bool wake = look && !hero_dead() && !c.scripted && !c.goto_pending && hostile_mode(c) &&
+            const bool wake = look && !hero_dead() && !c.scripted && !c.goto_pending && c.hostile &&
                               !arts_->holds(c.id) && !hero_unseen() && !arts_->converted(c.id) && c.floor == h.floor &&
                               std::fabs(c.x - h.x) <= kAwakeX && std::fabs(c.y - h.y) <= kAwakeY &&
                               s_.store().loaded(c.sector_x(), c.sector_y()) &&
@@ -1024,8 +1018,7 @@ void Combat::world_tick() {
         // Wache feindliche Kreaturen ohne Kampfzustand zählen für "Feind nah" mit.
         if (nearest > kEnemyNear)
             for (const Creature& c : s_.population().creatures())
-                if (!c.gone && hostile_mode(c) && std::fabs(c.x - h.x) < kEnemyNear &&
-                    std::fabs(c.y - h.y) < kEnemyNear) {
+                if (!c.gone && c.hostile && std::fabs(c.x - h.x) < kEnemyNear && std::fabs(c.y - h.y) < kEnemyNear) {
                     const CreatureFight* f = fight(c.id);
                     if (f && (f->phase == CreatureFight::Phase::Dying || f->phase == CreatureFight::Phase::Dead))
                         continue;

@@ -51,7 +51,7 @@ constexpr double kMaxKnock = 2000.0,
 constexpr int kLoadPerFrame = 3;    // Sektoren für ferne Spieler, die ein Bild nachlädt
 
 bool is_foe(const game::Creature& c) {
-    return c.hostile || (c.flags & 1u) != 0;
+    return c.hostile;
 }
 
 game::Creature* find(game::GameSession& s, uint32_t id) {

@@ -59,7 +59,7 @@ FoeSurvey survey_foes(const game::GameSession& s) {
             ++counted;
             f.highest = (std::max)(f.highest, level);
         }
-        const bool hostile = cf ? cf->hostile : c.hostile || (c.flags & 1u) != 0;
+        const bool hostile = cf ? cf->hostile : c.hostile;
         if (!hostile) continue;
         const bool attacking = cf && (cf->phase == Phase::Engaged || cf->phase == Phase::Strike);
         if (attacking || d < kThreatPixels) f.threat = true;
