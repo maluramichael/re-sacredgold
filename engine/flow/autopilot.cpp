@@ -876,8 +876,9 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
         if (c.gone || st_.refused.count(c.id) || !session->combat().attackable(c.id)) continue;
         const bool here = cells(c.cell_x(), c.cell_y(), cx, cy) <= radius;
         const bool on_me = engaged(*session, c.id) && cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) <= 6;
-        // A named one: whoever he went for that walks off is finished too.
-        const bool gone_off = named && st_.attempts.count(c.id) && cells(c.cell_x(), c.cell_y(), cx, cy) <= radius + 20;
+        // With a named one, whoever he went for that walks off is finished too.
+        const bool gone_off =
+            s.args.size() > 3 && st_.attempts.count(c.id) && cells(c.cell_x(), c.cell_y(), cx, cy) <= radius + 20;
         const bool sought = st_.phase && named && c.id == named->id;
         if (!here && !on_me && !gone_off && !sought) continue;
         const double d = std::hypot(c.x - h.x, c.y - h.y);
