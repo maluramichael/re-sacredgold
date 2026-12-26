@@ -21,6 +21,7 @@ void Recorder::start(int width, int height) {
     format.height = height;
     format.fps = kFps;
     format.audio_rate = Mixer::kDefaultRate;
+    format.preset = "veryfast";  // x264 slow cannot keep up with a run of millions of steps; same CRF, larger file
     if (!video_.open(path_, format)) throw std::runtime_error("Aufnahme: " + video_.error());
     log_line("Aufnahme: %dx%d, %d Bilder/s nach %s", width, height, kFps, path_.c_str());
 }
