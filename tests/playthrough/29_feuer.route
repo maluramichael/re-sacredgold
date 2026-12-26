@@ -21,7 +21,7 @@ gate 1353 5127 2003 4258
 march 1879 4184 3
 gate 1879 4184 993 4856
 march 800 4778 8
-hunt 795 4776 20 res:17564  # the dragon by name: seed 8 lured it past the radius, no rune, door shut
+hunt 795 4776 20
 # The dragon falls where the fight led him. Picking up his rune res:17566 runs feuerrune61 a second time, and only
 # that unlocks the door of cave 6.4d.
 loot 20

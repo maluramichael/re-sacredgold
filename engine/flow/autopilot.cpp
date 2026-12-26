@@ -984,13 +984,17 @@ Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
     if (!session || !in || v.state() != State::Playing) return Step::Busy;
     const game::Hero& h = session->game().hero();
     uint32_t target = 0;
-    int best = number(s, 0) + 1;
+    int best = number(s, 0) + 1, reach = 2 * number(s, 0) + 1;
+    uint32_t key = 0;
     for (const interact::GroundItem& g : in->ground_items()) {
         const game::WorldObject* o = object_by_id(*session, g.object);
         if (!o || st_.refused.count(g.object)) continue;
         const int d = cells(o->cx, o->cy, h.cell_x(), h.cell_y());
         if (d < best) best = d, target = g.object;
+        if (!g.take.empty() && d < reach) reach = d, key = g.object;
     }
+    // What runs a script on pickup (a key, a rune) is not left behind because the rest drew him away from it.
+    if (!target && key) target = key, best = reach;
     // Was er angeklickt hat und nicht mehr liegt, ist aufgehoben.
     if (st_.target && !in->ground_item(st_.target)) ++st_.phase, st_.target = 0;
     if (!target) {
