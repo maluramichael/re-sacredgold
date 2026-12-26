@@ -25,8 +25,8 @@ namespace sacred::scene {
 class ActorModels;
 
 struct ForgeLook {
-    float scale = 1;   // of the column, the yellow ring and the model's width
-    float fade = 0;    // of the column's height, the glow and the model's width
+    float scale = 1;    // of the column, the yellow ring and the model's width
+    float fade = 0;     // of the column's height, the glow and the model's width
     double after = -1;  // seconds since it was gone, below 0 while it is there
     bool shown() const { return after < 0; }
 };
@@ -60,7 +60,6 @@ public:
     };
     // After the light of the world.
     void draw(const Assets& a) const;
-
 
     bool any() const { return !elements_.empty() || beam_fade_ > 0; }
 

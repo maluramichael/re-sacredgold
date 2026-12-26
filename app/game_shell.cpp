@@ -253,7 +253,7 @@ private:
     std::unique_ptr<scene::WeatherView> weather_view_;
     scene::Particles particles_;
     scene::ArtEffects art_fx_;  // Wirkungen der Künste und Zauber als Teilchen (scene/art_fx.h)
-    scene::ForgeFx forge_fx_;    // the forge ritual of quest 72 and 73 (scene/forge_fx.h)
+    scene::ForgeFx forge_fx_;   // the forge ritual of quest 72 and 73 (scene/forge_fx.h)
     scene::ForgeFx::Frame forge_frame_;
     SoundHandle rain_voice_ = 0;
     double weather_dt_ = 0;              // Zeit der Logik seit dem letzten gezeichneten Bild (Schneeflocken)
