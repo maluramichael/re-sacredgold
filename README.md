@@ -9,7 +9,7 @@
 <!-- links:end -->
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) [![Listed on Decomp Buddy](https://decompbuddy.com/badge.svg)](https://decompbuddy.com/games/sacred-gold-re-sacredgold-pc-windows) [![Listed on PlayPorted](https://playported.com/badge.svg)](https://playported.com/ports/3491-sacred-gold/)
 
-**An open-source engine for Sacred Gold (2004), written from scratch in C++.**
+**An open-source engine for Sacred Gold (2005), written from scratch in C++.**
 
 Eight heroes, the land of Ancaria and an underworld below it.<br>
 Bring your own copy of the game, the engine does the rest.

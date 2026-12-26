@@ -221,7 +221,11 @@ SACRED_TEST(launcher_ini_keys) {
     }
     check(wrong.empty(), "defaults, values and limits as the engine reads them:" + joined(wrong));
     check(core::ui::theme_problems(shell::theme()).empty(), "colours are readable");
-    check(!shell::theme().title.empty() && !shell::theme().icon.empty(), "own title and icon are in the program");
+    {
+        const auto t = shell::theme();
+        check(!t.title.empty() && !t.lettering.empty() && !t.spine.empty() && !t.icon.empty(),
+              "title, lettering, spine and icon are in the program");
+    }
     remove_tree(dir);
 }
 

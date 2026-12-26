@@ -1,6 +1,6 @@
 // What re-sacredgold-launcher adds to the launcher of anvil (re::launcher, docs/launcher.md there): the controls of
 // this game (controls.cpp), its two ini files, its game folder, its key names, the mod rules of the engine, the try
-// list and the title picture (sacred.cpp). One control per key of sacred.ini and per start switch of sacred.exe;
+// list and the colours (sacred.cpp). One control per key of sacred.ini and per start switch of sacred.exe;
 // tests/test_launcher.cpp holds this.
 #pragma once
 #include <optional>
@@ -13,7 +13,7 @@
 namespace sacred::launcher {
 
 re::launcher::Info info();
-// Colours, icon and our own picture; with a game folder the box shows a loading screen of the player's data.
+// Colours and the pictures of launcher/art.
 re::launcher::ui::Theme theme();
 
 // The value of a key as the engine writes it, "" for an unknown key.
@@ -39,8 +39,6 @@ protected:
 class Launcher : public re::launcher::Launcher {
 public:
     using re::launcher::Launcher::Launcher;
-
-    re::launcher::Picture title_picture() override;
 
 protected:
     void declare() override;

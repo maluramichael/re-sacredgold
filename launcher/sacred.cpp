@@ -10,17 +10,15 @@
 #include <map>
 
 #include "core/file.h"
-#include "core/image.h"
 #include "game_check.h"
 #include "mods/mod_set.h"
 #include "re/launcher/command.h"
 #include "re/launcher/system.h"
 #include "script/assembler.h"
-#include "ui/bmp.h"
 #include "ui/key_names.h"
 
-extern const unsigned char sacred_title[], sacred_icon[];
-extern const unsigned int sacred_title_size, sacred_icon_size;
+extern const unsigned char sacred_title[], sacred_lettering[], sacred_spine[], sacred_icon[];
+extern const unsigned int sacred_title_size, sacred_lettering_size, sacred_spine_size, sacred_icon_size;
 
 namespace sacred::launcher {
 namespace {
@@ -99,6 +97,8 @@ ui::Theme theme() {
     t.play = rgb(0xC41E24);
     t.on_play = rgb(0xFFFFFF);
     ui::decode_png(sacred_title, sacred_title_size, &t.title);
+    ui::decode_png(sacred_lettering, sacred_lettering_size, &t.lettering);
+    ui::decode_png(sacred_spine, sacred_spine_size, &t.spine);
     ui::decode_png(sacred_icon, sacred_icon_size, &t.icon);
     t.name = "Sacred Gold";
     t.version = std::string("Launcher " RESACRED_VERSION ", engine ") + kEngineVersion;
@@ -149,26 +149,6 @@ std::vector<std::string> try_arguments(const TryPlace& place) {
 
 std::string View::key_name(const ui::KeyInput& input) const {
     return sacred::key_name(input.code);
-}
-
-re::launcher::Picture Launcher::title_picture() {
-    std::string path;
-    if (!folder_state().ok || !re::launcher::to_ansi(join_path(folder(), "PAK\\loading1.bmp"), &path)) return {};
-    try {
-        // The dark elf of the second loading screen (1024x768, on black), cut to stand on a narrow front.
-        constexpr int kX = 30, kW = 410, kH = 720;
-        const Image full = load_bmp(path);
-        if (full.width < kX + kW || full.height < kH) return {};
-        re::launcher::Picture out;
-        out.width = kW;
-        out.height = kH;
-        out.argb.reserve(size_t(kW) * kH);
-        for (int y = 0; y < kH; ++y)
-            for (int x = 0; x < kW; ++x) out.argb.push_back(full.at(kX + x, y) | 0xFF000000u);
-        return out;
-    } catch (const std::exception&) {
-        return {};
-    }
 }
 
 std::vector<std::string> Launcher::folder_candidates() {

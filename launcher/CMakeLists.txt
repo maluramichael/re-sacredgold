@@ -8,6 +8,8 @@ target_include_directories(sacred_launcher PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_definitions(sacred_launcher PRIVATE RESACRED_VERSION="${SACRED_VERSION}")
 target_link_libraries(sacred_launcher PUBLIC anvil::launcher_ui sacred_engine PRIVATE sacred_setup_check)
 anvil_embed(sacred_launcher sacred_title art/title.png)
+anvil_embed(sacred_launcher sacred_lettering art/lettering.png)
+anvil_embed(sacred_launcher sacred_spine art/spine.png)
 anvil_embed(sacred_launcher sacred_icon art/icon.png)
 
 add_executable(re_sacredgold_launcher WIN32 main.cpp launcher.rc)

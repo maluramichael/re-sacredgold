@@ -10,7 +10,7 @@
 | `launcher/controls.cpp` | every setting and switch, one line each |
 | `launcher/sacred.h` | the two classes `Launcher` and `View` |
 | `launcher/main.cpp` | `WinMain` |
-| `launcher/art/` | own title picture and icon, drawn by `make_art.py` |
+| `launcher/art/` | title picture, lettering, spine and icon |
 
 The launcher is Windows only, like the old one. It runs on Windows XP and later (v141_xp, static runtime, subsystem 5.01).
 
@@ -27,7 +27,7 @@ The launcher is Windows only, like the old one. It runs on Windows XP and later 
 | Mods | load order with checkboxes, conflicts, install from .zip, mods folder |
 | Workshop | try a place, start straight into the game, multiplayer without the menu, cheats, engine switches, test runs, autopilot, showcase. Shows the command line |
 
-The title picture is the dark elf from the player's `PAK\loading1.bmp`, cut out at run time. Without a game folder the launcher shows its own drawing. Nothing of the original is in the repo.
+Title picture (start page, edge to edge), lettering and DVD spine (settings pages) are composed from the game's own art and built into the program: they show with and without a game folder. The icon comes from `app/sacred.ico` (`make_art.py`).
 
 ## Game folder
 
