@@ -606,6 +606,7 @@ Autopilot::Step Autopilot::step_gate(AutopilotView& v, const RouteStep& s) {
     // "gate <Name> <zx> <zy>": das Tor ist ein benanntes Objekt (ein Teleporter, den ein Skript aufstellt).
     const bool named = s.args.size() == 3;
     const size_t to = named ? 1 : 2;
+    if (!named) gate_x_ = number(s, 0), gate_y_ = number(s, 1);
     if (cells(h.cell_x(), h.cell_y(), number(s, to), number(s, to + 1)) <= 5) return Step::Done;
     // Ein Sprung des Helden um mehr als 30 Zellen von einem Bild zum nächsten ist der Teleport durch das Tor, auch wenn
     // er nicht bei der angegebenen Zielstelle landet (Zielstelle 0 0, wenn sie nicht bekannt ist).
@@ -613,7 +614,6 @@ Autopilot::Step Autopilot::step_gate(AutopilotView& v, const RouteStep& s) {
     st_.phase = 1, st_.jump_x = h.cell_x(), st_.jump_y = h.cell_y();
     if (jumped) {
         say(format("gate: Teleport nach %d,%d", h.cell_x(), h.cell_y()));
-        if (!named) gate_x_ = number(s, 0), gate_y_ = number(s, 1);
         return Step::Done;
     }
     int gx = 0, gy = 0;
@@ -727,6 +727,7 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
                    plan.reached ? "" : format(", nur bis %d,%d", plan.end.x, plan.end.y).c_str()));
         // A fight beside the far end of a gate can put him on it again: outside, with no way on, he takes it again.
         if (!plan.reached && cells(h.cell_x(), h.cell_y(), gate_x_, gate_y_) <= 5) {
+            say(format("march: zurück durch das Tor bei %d,%d", gate_x_, gate_y_));
             ++st_.tries, st_.way.clear(), st_.onto = true;
             walk_click(v, gate_x_, gate_y_);
             cooldown_ = 30;
