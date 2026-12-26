@@ -24,7 +24,7 @@ namespace {
 
 constexpr int kCannonSlot = 14;
 constexpr uint32_t kMuzzle = 0xffffcc66u;  // the light of the gun fires 1016 to 1018 (1, 0.8, 0.4)
-constexpr double kGunReach = 1000.0;  // the others his Rundum shoots at stand within this of him (0x5370B0)
+constexpr double kGunReach = 1000.0;       // the others his Rundum shoots at stand within this of him (0x5370B0)
 
 // Faktor g der Geschütze (0x4D21C0): 1 + a2 / BalanceGeschick + Kurve der Fertigkeit 2 / 100.
 double gun_factor(const rules::CombatBlock& b, const rules::Balance& bal) {
