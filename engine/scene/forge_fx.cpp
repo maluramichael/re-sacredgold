@@ -225,7 +225,7 @@ ForgeFx::Frame ForgeFx::update(game::GameSession& s) {
     return out;
 }
 
-void ForgeFx::draw_model(const Element& e, const Assets& a) const {
+void ForgeFx::draw_model(const Element& e, const Assets& a) {
     ActorModel* am = a.models.get(kArt[e.variant].model, a.now);
     const float width = e.look.scale * e.look.fade;
     if (!am || !am->model || width <= 0) return;

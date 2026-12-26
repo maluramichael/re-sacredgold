@@ -72,7 +72,7 @@ private:
         ForgeLook look;
     };
     float roll();  // -1 to 1
-    void draw_model(const Element& e, const Assets& a) const;
+    static void draw_model(const Element& e, const Assets& a);
 
     std::vector<Element> elements_;  // shown ones only
     double time_ = 0;                // of the session
