@@ -868,8 +868,7 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
     if (!session || !session->has_combat() || v.state() != State::Playing) return Step::Busy;
     const int cx = number(s, 0), cy = number(s, 1), radius = number(s, 2);
     // A fourth value names one he has to kill wherever it is (the leader whose death opens the door).
-    const game::Creature* named =
-        s.args.size() > 3 ? session->population().find_creature(s.args[3]) : nullptr;
+    const game::Creature* named = s.args.size() > 3 ? session->population().find_creature(s.args[3]) : nullptr;
     const game::Hero& h = session->game().hero();
     uint32_t target = 0;
     double best = 1e18;
