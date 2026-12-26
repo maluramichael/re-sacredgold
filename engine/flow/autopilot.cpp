@@ -225,7 +225,8 @@ void Autopilot::say(const std::string& line) {
     if (report_) report_(line);
 }
 
-std::string Autopilot::overlay() const {
+std::string Autopilot::overlay(bool recording) const {
+    if (recording) return sections_[section_].name + ", step " + step_;
     if (result_ == AutopilotResult::Done || result_ == AutopilotResult::GapClosed)
         return "fertig, Hilfen: " + std::to_string(helps_);
     if (result_ == AutopilotResult::KnownGap)

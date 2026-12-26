@@ -57,8 +57,9 @@ std::string music_track(const game::MusicRequest& m) {
 }
 
 float Soundtrack::target(const std::string& track) const {
-    const float level = track.compare(0, 4, "ATMO") == 0 ? effects_volume_ : music_volume_;
-    return level * track_factor(music_id(track));
+    const bool atmosphere = track.compare(0, 4, "ATMO") == 0;
+    if (music_muted_ && !atmosphere) return 0.0f;
+    return (atmosphere ? effects_volume_ : music_volume_) * track_factor(music_id(track));
 }
 
 bool Soundtrack::fading() const {

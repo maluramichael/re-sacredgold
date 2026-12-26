@@ -440,6 +440,27 @@ SACRED_TEST(timeline_hero_death) {
     check(close_to(s.out.volume("MUSIC_DEATH"), 0.8), "am Regler der Musik");
 }
 
+// -showcase-nomusic: menu, area, script and death music are silent, the atmosphere keeps the effects slider.
+SACRED_TEST(timeline_music_muted) {
+    Stage s;
+    s.sound.mute_music();
+    s.sound.play_music("MENU_ADDON");
+    check(close_to(s.out.volume("MENU_ADDON"), 0.0), "menu music silent");
+    s.into_game();
+    s.run(188);
+    check(close_to(s.out.volume("MUSIC_WOOD01"), 0.0), "area music silent (" + s.out.heard() + ")");
+    game::MusicRequest jingle = track("MeetValor");
+    jingle.jingle = true;
+    s.sound.request(jingle);
+    check(close_to(s.out.volume("MeetValor"), 0.0), "script jingle silent");
+    game::CombatEvent death;
+    death.kind = game::CombatEvent::Kind::HeroDeath;
+    s.sound.combat({death});
+    s.run(8);
+    check(close_to(s.out.volume("MUSIC_DEATH"), 0.0), "death music silent");
+    check(close_to(s.out.volume("ATMO_WOOD"), 0.5), "the atmosphere stays (" + s.out.heard() + ")");
+}
+
 // Viele Gegner: Kampfmusik setzt hart ein, der Wechsel ruht; ist der Kampf vorbei, blendet die Gebietsmusik zurück.
 SACRED_TEST(timeline_fight_music) {
     Stage s;

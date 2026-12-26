@@ -55,6 +55,9 @@ public:
     // Regler 0..1. Atmosphären (ATMO...) hängen am Regler der Geräusche, alles andere an dem der Musik (0x69C572).
     void set_music_volume(float volume);
     void set_effects_volume(float volume);
+    // -showcase-nomusic: every streamed piece but the atmospheres (ATMO...) stays at volume 0. The streams still run,
+    // so the order of the pieces is the same as with music.
+    void mute_music() { music_muted_ = true; }
 
     // Musik der Menüs: sofort in voller Lautstärke, in Schleife.
     void play_music(const std::string& track);
@@ -129,6 +132,7 @@ private:
     std::vector<SoundHandle> sounds_;  // Stimmen und Geräusche
     float music_volume_ = 0.8f, effects_volume_ = 0.5f;
     bool fast_ = false;
+    bool music_muted_ = false;
     // Friedensstrom, nur im Spiel.
     bool in_game_ = false;
     bool ambient_ = true;  // Phase: Atmosphäre oder Gebietsmusik

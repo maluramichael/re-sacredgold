@@ -491,6 +491,10 @@ void GameShell::set_game_cursor(bool on) {
 
 void GameShell::open_audio() {
     if (arg_flag("-mute") || (auto_.on && !auto_.sound)) return;
+    if (arg_flag("-showcase-nomusic")) {
+        soundtrack_.mute_music();
+        log_line("Ton: ohne Musik (-showcase-nomusic)");
+    }
     try {
         bank_ = std::make_unique<SoundBank>(vfs_);
         // Im Hintergrundmodus stumm (core/background.h); bei der Aufnahme holt sie den Ton selbst ab.
@@ -536,8 +540,10 @@ void GameShell::frame_movie() {
         movie_->set_enter_skips(!original_);
         movie_->set_input(!pilot_);
         std::string err;
-        if (!movie_->start(p, &err,
-                           arg_flag("-mute") || (auto_.on && !auto_.sound) ? MovieAudio::Off : MovieAudio::Device)) {
+        // Silent too while recording (DirectShow would play past the recording to the sound card) and without music
+        // (the films carry it in their sound).
+        const bool silent = rec_ || arg_flag("-mute") || arg_flag("-showcase-nomusic") || (auto_.on && !auto_.sound);
+        if (!movie_->start(p, &err, silent ? MovieAudio::Off : MovieAudio::Device)) {
             log_line("Film %s übersprungen: %s", p.c_str(), err.c_str());
             movie_.reset();
         } else {

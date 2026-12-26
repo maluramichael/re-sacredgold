@@ -158,12 +158,8 @@ void AutopilotHost::draw_overlay(Ui& ui, int speed) const {
     if (!opt_.showcase && !record) return;
     TextStyle st = style_font3();
     st.outline = 0xff000000u;
-    std::string caption = pilot_->overlay();
-    if (record && opt_.record_tempo > 1.0) {
-        char tempo[16];
-        std::snprintf(tempo, sizeof(tempo), ", %.1fx", opt_.record_tempo);
-        caption += tempo;
-    }
+    // The recording shows the step only: helps and tempo belong into the text of the video (handbook 42).
+    std::string caption = pilot_->overlay(record);
     if (!record && pilot_->result() == flow::AutopilotResult::Running)
         caption += ", Tempo " + flow::showcase_speed_caption(speed);
     std::istringstream lines(caption);

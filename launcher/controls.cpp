@@ -363,6 +363,7 @@ void declare_workshop_autopilot(Builder& b) {
     });
     b.sw(Kind::Check, "-showcase-sound", "Sound (1x only)");
     b.sw(Kind::Check, "-showcase-hold", "Keep the window open at the end");
+    b.sw(Kind::Check, "-showcase-nomusic", "No music (effects, atmosphere and speech stay)");
     Control& record = b.once(Kind::Path, "-showcase-record", "Record to MP4").with_check(passable);
     record.path_kind = PathKind::SaveFile;
     record.filter = "Video|*.mp4|All files|*.*";

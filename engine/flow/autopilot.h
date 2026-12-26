@@ -93,8 +93,8 @@ public:
     AutopilotResult result() const { return result_; }
     int helps() const { return helps_; }
     const std::string& step_label() const { return step_; }  // "S6"
-    // Einblendung des Schaufensters, mehrere Zeilen möglich.
-    std::string overlay() const;
+    // Einblendung des Schaufensters, mehrere Zeilen möglich; recording: section and step only.
+    std::string overlay(bool recording) const;
     // Nur Abschnitte bis zu diesem Namen (SACRED_PLAY_TO), leer: alle.
     void stop_after(std::string section) { stop_after_ = std::move(section); }
     // Beginnt beim genannten Abschnitt statt beim ersten (der Stand dazu ist geladen). false: den gibt es nicht.
