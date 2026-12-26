@@ -23,7 +23,7 @@ walk 2804 3198 3
 walk 2816 3198 3
 walk 2828 3198 3
 walk 2840 3198 3
-hunt 2850 3195 10      # der Anführer der Orks, sein Tod öffnet die Tür
+hunt 2850 3195 10 finish  # der Anführer der Orks, sein Tod öffnet die Tür und lässt Wilbur mitkommen
 shot 22-festung
 talk res:18103         # Wilbur
 shot 23-wilbur

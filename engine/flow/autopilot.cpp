@@ -54,7 +54,7 @@ struct Verb {
 };
 const Verb kVerbs[] = {{"step", 1, -1},    {"limit", 1, 1},   {"await", 1, 2},  {"click", 1, 1}, {"hero", 1, 1},
                        {"key", 1, 1},      {"type", 1, -1},   {"answer", 1, 1}, {"close", 0, 0}, {"talk", 1, 1},
-                       {"touch", 1, 1},    {"open", 2, 2},    {"walk", 2, 3},   {"gate", 3, 4},  {"hunt", 3, 3},
+                       {"touch", 1, 1},    {"open", 2, 2},    {"walk", 2, 3},   {"gate", 3, 4},  {"hunt", 3, 4},
                        {"loot", 1, 1},     {"equip", 0, 0},   {"wait", 1, 1},   {"shot", 1, 1},  {"protect", 1, 1},
                        {"remember", 0, 0}, {"compare", 0, 0}, {"expect", 2, 4}, {"gap", 1, -1},  {"march", 1, 3},
                        {"buy", 1, 3},      {"area", 2, 2}};
@@ -867,6 +867,7 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     if (!session || !session->has_combat() || v.state() != State::Playing) return Step::Busy;
     const int cx = number(s, 0), cy = number(s, 1), radius = number(s, 2);
+    const bool finish = s.args.size() > 3 && s.args[3] == "finish";
     const game::Hero& h = session->game().hero();
     uint32_t target = 0;
     double best = 1e18;
@@ -874,7 +875,9 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
         if (c.gone || st_.refused.count(c.id) || !session->combat().attackable(c.id)) continue;
         const bool here = cells(c.cell_x(), c.cell_y(), cx, cy) <= radius;
         const bool on_me = engaged(*session, c.id) && cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) <= 6;
-        if (!here && !on_me) continue;
+        // "finish": one he went for that walks off is finished too (the leader whose death opens the door).
+        const bool gone_off = finish && st_.attempts.count(c.id) && cells(c.cell_x(), c.cell_y(), cx, cy) <= radius + 20;
+        if (!here && !on_me && !gone_off) continue;
         const double d = std::hypot(c.x - h.x, c.y - h.y);
         if (d < best) best = d, target = c.id;
     }
