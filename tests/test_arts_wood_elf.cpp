@@ -222,6 +222,14 @@ SACRED_TEST_DATA(combat_arts_wood_elf_more) {
     check(c && std::find(std::begin(animals), std::end(animals), c->type) != std::end(animals) && c->flags == 0x20,
           "36: it is one of the 14 animals with the flag word 0x20, type " + std::to_string(c ? c->type : -1));
 
+    // The animal does not fight and behaves as a farm animal: it steps away from the hero within 200.
+    const double near = c ? std::hypot(c->x - f.hero().x, c->y - f.hero().y) : 0;
+    f.run(4.0);
+    c = f.creature(gob);
+    const double far = c ? std::hypot(c->x - f.hero().x, c->y - f.hero().y) : 0;
+    check(c && far > near && !c->fighting,
+          "36: the animal steps away, from " + std::to_string(near) + " to " + std::to_string(far));
+
     // A saved game keeps it and gives the type back afterwards.
     const std::vector<uint8_t> state = game::save_session(*f.s);
     f.arts().reset();

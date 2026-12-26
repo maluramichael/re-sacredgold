@@ -23,6 +23,7 @@ namespace sacred::game {
 namespace {
 
 constexpr int kCannonSlot = 14;
+constexpr uint32_t kMuzzle = 0xffffcc66u;  // the light of the gun fires 1016 to 1018 (1, 0.8, 0.4)
 constexpr double kGunReach = 1000.0;  // the others his Rundum shoots at stand within this of him (0x5370B0)
 
 // Faktor g der Geschütze (0x4D21C0): 1 + a2 / BalanceGeschick + Kurve der Fertigkeit 2 / 100.
@@ -354,6 +355,9 @@ bool HeroArts::run_dwarf(double u, bool end) {
                 shell.damage[rules::kPhysical] = gun_damage(rules::kPhysical, w->factor_base, w->factor_step);
                 shell.damage[rules::kFire] = gun_damage(rules::kFire, w->b_base, w->b_step);
                 areas_.push_back(shell);
+                // No shell flies (0x7B4DC0 asks the impact 1020 at the point 0.775 s on): the muzzle's burst 1018.
+                sound(2114, h.x, h.y, h.floor);
+                burst(h.x, h.y, h.floor, kMuzzle, 30, 0.3);
             }
             return true;
         case 1087: {  // Kanone: schießt, wenn nur noch 0,5 - 0,0002 d der Bewegung aussteht
@@ -363,6 +367,9 @@ bool HeroArts::run_dwarf(double u, bool end) {
             if (!a.acted && u >= 0.5 + 0.0002 * d) {
                 a.acted = true;
                 start_regen();
+                // No ball flies (0x5174E7 strikes along the line at once): the muzzle's flash 1017.
+                sound(2116, h.x, h.y, h.floor);
+                burst(h.x, h.y, h.floor, kMuzzle, 30, 0.3);
                 const double len = (std::max)(1.0, std::hypot(tx - h.x, ty - h.y));
                 const double ux = (tx - h.x) / len, uy = (ty - h.y) / len;
                 double ex = h.x, ey = h.y;

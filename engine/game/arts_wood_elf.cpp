@@ -209,7 +209,14 @@ bool HeroArts::cast_wood_elf() {
                 if (held.changed_until > now_) continue;  // schon verwandelt: die Wirkung 20 trägt es
                 const double span = f->block.boss ? seconds / 3 : seconds;
                 // Das Tier hat den Typ, das Flagwort 0x20 eines Hoftiers; Seite, Stufe, Leben und Ziel bleiben, es ist
-                // weiter Feind und kämpft nicht (der Zwischenruf der Verwandelten: calm_until).
+                // weiter Feind und kämpft nicht (der Zwischenruf der Verwandelten: calm_until). It gives its fight up and
+                // runs the farm animals' behaviour (CreatureBrain::decide); struck, it is engaged again and stands.
+                f->phase = CreatureFight::Phase::Idle;
+                f->target = 0;
+                cr->fighting = false;
+                cr->way.clear();
+                cr->way_floor.clear();
+                cr->next = 0;
                 held.real_type = cr->type;
                 held.real_flags = cr->flags;
                 cr->type = kAnimals[c_.random().next() % std::size(kAnimals)];

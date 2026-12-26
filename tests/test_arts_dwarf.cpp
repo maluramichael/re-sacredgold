@@ -2,6 +2,16 @@
 // arts_dwarf.cpp).
 #include "art_fixture.h"
 
+namespace {
+// Whether a sound of the arts was emitted since the last take_events.
+bool heard(ArtFixture& f, uint16_t sound) {
+    bool found = false;
+    for (const game::CombatEvent& e : f.combat().take_events())
+        found = found || (e.kind == game::CombatEvent::Kind::Art && e.sound == sound);
+    return found;
+}
+}  // namespace
+
 SACRED_TEST_DATA(combat_arts_dwarf) {
     ArtFixture f(game_dir, 8);
     check(f.ch().arts().size() == 1 && f.ch().arts()[0].id == 1080, "neues Spiel: nur 1080, Zauber 55 lehrt eine Rune");
@@ -43,14 +53,18 @@ SACRED_TEST_DATA(combat_arts_dwarf) {
 
     again(f);
     gob = f.goblin(3);
+    f.combat().take_events();
     check(started(f.make(1086, gob)), "1086: Mörser");
     f.run(2.0);
     check(f.lost(gob) > 0, "1086: die Granate trifft, Schaden " + std::to_string(f.lost(gob)));
+    check(heard(f, 2114), "1086: the muzzle fires");
 
     again(f);
     gob = f.goblin(3);
+    f.combat().take_events();
     check(started(f.make(1087, gob)), "1087: Kanone");
     check(f.lost(gob) > 0, "1087: der Schuss trifft, Schaden " + std::to_string(f.lost(gob)));
+    check(heard(f, 2116), "1087: the muzzle fires");
 
     // Mit der Zweihandwaffe gehen 1083 und 1084, mit dem Hammer nicht.
     again(f);
