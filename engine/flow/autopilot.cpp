@@ -90,6 +90,15 @@ bool into_window(const AutopilotView& v, float& x, float& y, int& outside) {
     return true;
 }
 
+bool left_of_view(AutopilotView& v, uint32_t item) {
+    float x = 0, y = 0;
+    return v.item_label(item, x, y) && x < 0;
+}
+
+RouteStep march_to(const game::WorldObject& o, int line) {
+    return RouteStep{line, "march", {std::to_string(o.cx), std::to_string(o.cy), "2"}};
+}
+
 // Liegt an der Zelle noch eine Klickfläche eines Skripts (auf irgendeiner Ebene)?
 bool area_there(const interact::Interaction& in, int cx, int cy) {
     for (const auto& kv : in.mouse_events())
@@ -992,11 +1001,12 @@ Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
     }
     const interact::GroundItem* wanted = in->ground_item(target);
     const bool opens = wanted && !wanted->take.empty();
-    // A key or rune still far off after four tries: lava or walls end the way of one click short, so he marches there.
-    if (opens && best > 3 && st_.attempts[target] >= 4) {
-        const game::WorldObject* o = object_by_id(*session, target);
-        const RouteStep there{s.line, "march", {std::to_string(o->cx), std::to_string(o->cy), "2"}};
-        return step_march(v, there) == Step::Failed ? Step::Failed : Step::Busy;
+    // A thing still far off after four tries with its label left of the window (lava or walls end the way of one click
+    // short): he marches there (st_.item) and tries again from close by. March is not done beyond 2 cells.
+    if (best > 3 && (st_.item == target || (st_.attempts[target] >= 4 && left_of_view(v, target)))) {
+        st_.item = target;
+        st_.attempts[target] = 0;
+        return step_march(v, march_to(*object_by_id(*session, target), s.line));
     }
     st_.quiet = 0;
     if (h.gait != game::Gait::Stand) return Step::Busy;
