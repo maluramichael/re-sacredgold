@@ -876,7 +876,8 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
         const bool here = cells(c.cell_x(), c.cell_y(), cx, cy) <= radius;
         const bool on_me = engaged(*session, c.id) && cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) <= 6;
         // "finish": one he went for that walks off is finished too (the leader whose death opens the door).
-        const bool gone_off = finish && st_.attempts.count(c.id) && cells(c.cell_x(), c.cell_y(), cx, cy) <= radius + 20;
+        const bool gone_off =
+            finish && st_.attempts.count(c.id) && cells(c.cell_x(), c.cell_y(), cx, cy) <= radius + 20;
         if (!here && !on_me && !gone_off) continue;
         const double d = std::hypot(c.x - h.x, c.y - h.y);
         if (d < best) best = d, target = c.id;
