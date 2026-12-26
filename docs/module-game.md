@@ -232,6 +232,16 @@ Quellen: die acht Shop-Bilder von Steam (https://store.steampowered.com/app/1232
 | Schatten der Figur | erledigt (06.12.2026), siehe "Darstellung über den Renderer" |
 | Leiste unten (für später) | am Steam-Bild 3573 abgelesen (etwa auf 5 Pixel): Leiste mittig um Spalte 512 von etwa 300 bis 724, unterer Rand auf Zeile 768; großer Ring um (512, 712), fünf kleine Fassungen im Bogen darüber (Zeilen 655 bis 690, Spalten 450 bis 575), Kugeln links um (360, 722) und rechts um (672, 722), mit Gürtelplätzen weitere Kugeln bis Spalte 265 bzw. 770 (Bild 3572). Bildnis des Helden oben rechts im roten Ring um (975, 70), Halbmesser etwa 42, darunter ein grüner Balken (Spalten 942 bis 1012, Zeilen 126 bis 131), links davon ein Knopf "+" um (913, 25). Die Leiste des ersten Sacred 1.0 hatte mehr Fassungen (PC-Games-Galerie https://www.pcgames.de/Sacred-Spiel-31275/Tests/Sacred-287980/galerie/395104/, 1280x960) |
 
+## The forge's ritual (quests 72 and 73, SAC-6271)
+
+`CreateObj` of the types 911 to 915 (air, earth, water, fire, lost) and `SetObjState` with the tag `0x3C` (`Init73`) drive two particle systems of the original, `ParticleForgeElem` and `ParticleForgeBeam` (`symbols.txt`). All values below were read in the original's code.
+
+- An element (start `0x7A7C30`, run `0x7A7500`, draw `0x7A7720`) fades in by 0.5 a second. The signal (bit 8, set at `0x5A4E17`) makes it narrow by 0.4 a second to 0.05 and then fade by 0.8 a second. It draws a column of 31 point pairs (radius 20, from 35 to 95 above the ground, `FX_FORGE01`, a bright edge that goes about it once in 2 s), two flat squares (`FX_FORGE02` half side 23 turning, `FX_FORGE03` half side 23) and its model `HQ_<Element>` at 55 + 5 sin 1.4t, turned by 2t.
+- The air's element counts on after it has gone: from 2 s a quake of the screen of the value floor(6(t - 2)) (the weather's kind 7; a third of it in pixels, falling by 10 a second), and past 10 s it creates the type 916.
+- The beam (run `0x7A7F50`, draw `0x7A8030`) stands at the constant world point (335920, 207822) (`0x5B38A0`): in and out by 5 a second, held while its clock is within 6 s. `LASERBEAMPART2` 25 wide and 1000 tall from 70 above the ground, `FX_HORIZON` 500 to each side, a glow of `PARTICLE_GLOW05`, a ring of `PARTICLE_RING01` every 0.5 s, `SPELL_BIGSUMMON` (2089) at its own rate, a light of the radius 500.
+
+In the engine `scene/forge_fx.h` computes all of it from the time since an element was laid or signalled, so a save holds nothing new: `WorldObject::pose_time` is the time of laying, then of the signal, and `pose` 1000 plus the percent faded in at the signal (`game/forge.h`, set in `Interaction::set_object_state`). Departures: columns, squares and the beam are drawn over the finished picture without a depth test, as the other effects are, so a figure in front of them does not cover them; `SCREEN_QUAKE` has no switch.
+
 ## Vermutet
 
 - Ausrichtung der Modelle ohne die Spiegelung der Zeilen des Originals (siehe Koordinaten).

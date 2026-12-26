@@ -133,7 +133,7 @@ Valor's `DlgPrinzValor72` (`Init72`) starts quest 72: take Shareefa to the forge
 | taking the symbol (`NimmtSacredSymbol73`) offers Shareefa's `DlgShareef73`; its button (`Teleport73`) puts guards into the throne hall and a gate next to the altar | symbol at the forge | driven, script |
 | the gate (`ZumDaemon73`) takes hero and Shareefa to the throne hall, where she offers `DlgShareef74` | 6262,3862 to 6051,2510 | driven, script (`OMO73ZumDaemon73`) |
 
-Two things the script relies on: Shareefa's walk and her `CreateObj` and `CallFunktion` records run one after another (queue kinds 11 and 12, `docs/script/funktionen.md`), and the engine now does so. The scene's light pillars over the elements and the beam over the altar (effect types 911 to 916) are not drawn yet.
+Two things the script relies on: Shareefa's walk and her `CreateObj` and `CallFunktion` records run one after another (queue kinds 11 and 12, `docs/script/funktionen.md`), and the engine now does so. The light pillars over the elements, the screen's quake and the beam over the altar are drawn as in the original (`docs/module-game.md`, "The forge's ritual").
 
 ### The heart, Shaddar's trap and the finale (SAC-6026, driven by the autopilot, routes `41_herz` to `45_ende`)
 

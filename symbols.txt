@@ -294,3 +294,11 @@ NetScript_InfoPlayer 0x4AE350 f
 Creature_EquipSlot 0x555E00 f
 Items_ClassHasSlot 0x43F3B0 f
 ParticleDwarfGrenade_Run 0x7B4DC0 f
+ParticleForgeElem_Ctor 0x7A72E0 f
+ParticleForgeElem_Start 0x7A7C30 f
+ParticleForgeElem_Run 0x7A7500 f
+ParticleForgeElem_Draw 0x7A7720 f
+ParticleForgeBeam_Ctor 0x7A7C80 f
+ParticleForgeBeam_Start 0x7A8430 f
+ParticleForgeBeam_Run 0x7A7F50 f
+ParticleForgeBeam_Draw 0x7A8030 f

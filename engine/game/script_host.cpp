@@ -14,6 +14,7 @@
 #include "game/combat.h"
 #include "game/creature_spells.h"
 #include "game/fill_packs.h"
+#include "game/forge.h"
 #include "game/horses.h"
 #include "game/sector_store.h"
 #include "game/terrain.h"
@@ -270,6 +271,7 @@ bool GameScriptHost::queue_object(const script::ObjectSpawn& s, const WorldObjec
 
 void GameScriptHost::place_object(WorldObject o, const std::string& contents, bool quest_item) {
     const std::string name = o.name;
+    if (is_forge_element(o.type) && clock_) o.pose_time = *clock_;  // it fades in from here (game/forge.h)
     const uint32_t id = pop_.add_object(std::move(o)).id;
     ++stats_.objects;
     if (hooks_) hooks_->hook_object_placed(id, name, contents, quest_item);

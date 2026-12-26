@@ -75,6 +75,7 @@
 #include "scene/actor_models.h"
 #include "scene/actor_scene.h"
 #include "scene/art_fx.h"
+#include "scene/forge_fx.h"
 #include "scene/particles.h"
 #include "scene/streamer.h"
 #include "scene/texture_pages.h"
@@ -252,6 +253,8 @@ private:
     std::unique_ptr<scene::WeatherView> weather_view_;
     scene::Particles particles_;
     scene::ArtEffects art_fx_;  // Wirkungen der Künste und Zauber als Teilchen (scene/art_fx.h)
+    scene::ForgeFx forge_fx_;    // the forge ritual of quest 72 and 73 (scene/forge_fx.h)
+    scene::ForgeFx::Frame forge_frame_;
     SoundHandle rain_voice_ = 0;
     double weather_dt_ = 0;              // Zeit der Logik seit dem letzten gezeichneten Bild (Schneeflocken)
     const char* weather_arg_ = nullptr;  // -weather rain|fog|snow|none[:Stärke]
@@ -742,6 +745,8 @@ bool GameShell::loading_step() {
                 weather_view_ = std::make_unique<scene::WeatherView>(*pages_, *lookup_);
                 weather_ = game::Weather();
                 particles_.clear();
+                forge_fx_ = {};
+                forge_frame_ = {};
                 rain_voice_ = 0;
                 if (weather_arg_) {  // -weather rain|fog|snow|none, mit :Stärke (Vorgabe 60)
                     const std::string w = weather_arg_;
@@ -1583,6 +1588,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             if (e.floor == g.hero().floor) art_fx_.apply(particles_, e);
         art_fx_.update(particles_, s, dt, net_->forms().visuals());
         particles_.update(dt);
+        forge_frame_ = forge_fx_.update(s);
+        for (const uint32_t id : forge_frame_.sounds)
+            if (bank_) soundtrack_.sound(id, 1.0f);
         if (!map_pause) {
             // Der Sektor, den die Kamera zeigt (0x625290 nimmt den der Ansicht): folgt sie dem Helden, ist es seiner,
             // sonst der Punkt der freien Kamera auf Höhe 0 (eigene Festlegung).
@@ -1622,6 +1630,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             view_.cam_y = game::units_to_px_y(f->x, f->y) -
                           (s.terrain().stand_height(f->x, f->y, f->floor) + 50.0) * game::kModelPixels * game::kViewCos;
         }
+        view_.cam_x += forge_frame_.shake_x;  // the screen's quake, set anew every frame
+        view_.cam_y += forge_frame_.shake_y;
     }
     if (trace_.on())
         trace_.frame(s, trace_ms_, s.has_combat() ? s.combat().hero_pose().weapon_class : 0, view_.cam_x, view_.cam_y);
@@ -1631,6 +1641,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     const Clock tc;
     actor_models_->begin_frame(cache_time_);
     actors_->collect(view_, cache_time_, objects);
+    forge_fx_.collect(*actor_models_, view_, cache_time_, *pages_, *lookup_, objects);
     net_->game_frame(s, now_, cache_time_, dt, view_, objects);
     scene_->pump(view_);
     t_collect_ += tc.seconds() * 1000.0;
@@ -1650,8 +1661,11 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             weather_dt_ = 0;
         }
         particles_.draw(*r_, view_, *pages_, *lookup_, true);
-        scene::draw_world_light(*r_, view_, s, scene_->lights(), minute_of_day);
+        std::vector<scene::LightSource> lights = scene_->lights();
+        forge_fx_.add_lights(lights);
+        scene::draw_world_light(*r_, view_, s, lights, minute_of_day);
         particles_.draw(*r_, view_, *pages_, *lookup_, false);
+        forge_fx_.draw(*r_, view_, *pages_, *lookup_);
         if (weather_view_) weather_view_->draw_fog(*r_, view_, weather_, minute_of_day, game_time_);
         t_render_ += tr.seconds() * 1000.0;
         r_->set_filter(TextureFilter::Linear);

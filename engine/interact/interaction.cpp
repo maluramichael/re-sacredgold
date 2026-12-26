@@ -9,6 +9,7 @@
 #include "events/events.h"
 #include "game/arts.h"
 #include "game/combat.h"
+#include "game/forge.h"
 #include "game/start.h"
 #include "gamedata/gamedata.h"
 #include "interact/ground_pose.h"
@@ -415,6 +416,12 @@ void Interaction::set_object_state(const Record& r) {
                 triggers_.set_open(trig, false);
                 if (o) {
                     o->pose = 171;
+                    o->pose_time = s_.time();
+                }
+                break;
+            case game::kForgeSignal:  // an element of the forge's ritual (game/forge.h)
+                if (o && game::is_forge_element(o->type) && o->pose < game::kForgeSignalled) {
+                    o->pose = game::forge_signalled_pose(s_.time() - o->pose_time);
                     o->pose_time = s_.time();
                 }
                 break;

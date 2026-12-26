@@ -14,6 +14,7 @@
 #include "audio/sound_pak.h"
 #include "check.h"
 #include "core/file.h"
+#include "game/forge.h"
 #include "game/savegame.h"
 #include "game/session.h"
 #include "interact/interaction.h"
@@ -180,6 +181,7 @@ SACRED_TEST_DATA(script_actors_forge) {
     cfg.hero.hero_class = 1;
     cfg.sync_sectors = true;
     game::GameSession s(vfs, cfg);
+    interact::Interaction in(s);  // Init73 signals the elements (SetObjState 0x3C)
     s.load_all();
     script::NpcSpawn spawn;
     spawn.name = "res:18237";
@@ -201,6 +203,11 @@ SACRED_TEST_DATA(script_actors_forge) {
     bool ordered = at[0] >= 0;
     for (int i = 1; i < 6; ++i) ordered = ordered && at[i] > at[i - 1];
     check(ordered, "five elements one after another, then the symbol");
+    for (int i = 0; i < 5; ++i) {
+        const game::WorldObject* o = s.population().find_object(names[i]);
+        check(o && o->type == 911 + i && o->has_point && o->pose >= game::kForgeSignalled,
+              "Init73 signals every element");
+    }
 }
 
 // Quest 50 (ScriptAni50): SetNPCState 12 on the abbess wakes her so that she fights the ice giants; it must not make
