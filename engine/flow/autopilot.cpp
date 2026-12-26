@@ -845,6 +845,15 @@ Autopilot::Step Autopilot::step_area(AutopilotView& v, const RouteStep& s) {
         if (session->game().hero().gait != game::Gait::Stand) return Step::Busy;
         if (!area_there(*in, cx, cy) || st_.tries >= 8) return Step::Done;
     }
+    // A foe under the point takes the click as a blow at him: down with him first, such a click is no try.
+    double px = 0, py = 0;
+    game::cell_to_screen(session->terrain(), v.camera(), cx, cy, session->game().hero().floor, px, py);
+    const uint32_t foe = v.pick(float(px), float(py)).enemy;
+    if (foe && ++st_.quiet <= 40) {
+        attack_click(v, foe);
+        cooldown_ = 20;
+        return Step::Busy;
+    }
     ++st_.tries;
     queue_.push_back(Micro());
     Micro m;
@@ -983,7 +992,14 @@ Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
     st_.target = target;
     if (st_.attempts[target] > 4 && best > 3) {
         const game::WorldObject* o = object_by_id(*session, target);
-        walk_click(v, o->cx, o->cy);
+        // Around lava or walls the way of one click ends short: the planned way, a dozen cells at a time.
+        const MarchDoors doors(*session, *in);
+        const MarchPlan plan = plan_march(session->vfs(), &doors, h.cell(), o->cx, o->cy, 2, {}, -1);
+        if (plan.cells.empty())
+            walk_click(v, o->cx, o->cy);
+        else
+            walk_click(v, plan.cells[(std::min)(size_t(12), plan.cells.size() - 1)].x,
+                       plan.cells[(std::min)(size_t(12), plan.cells.size() - 1)].y);
     } else {
         use_click(v, target);
     }
