@@ -180,9 +180,11 @@ def svg(rows: list[dict]) -> str:
 
 
 STATUS_BLOCK = r"<!-- status:start -->.*?<!-- status:end -->"
-# Was nicht vor dem Statusblock stehen darf: Galerie, Bilder (außer den Badges) und andere Überschriften.
+# Was nicht vor dem Statusblock stehen darf: Galerie, Bilder (außer Badges: verlinkte Bilder "[![" und
+# /assets/badge/, das Kopfbild docs/images/banner.*) und andere Überschriften (außer "Testers wanted" und
+# "What you get").
 BELOW_STATUS = re.compile(
-    r"^(?:<!-- gallery:start -->|## (?!Status$)|(?!\[!\[|[^\n]*/assets/badge/)[^\n]*(?:!\[|<img\b))", re.M)
+    r"^(?:<!-- gallery:start -->|## (?!Status$|What you get$|Testers wanted$)|(?!\[!\[|[^\n]*(?:/assets/badge/|docs/images/banner\.))[^\n]*(?:!\[|<img\b))", re.M)
 
 
 def place_status(text: str, block: str) -> str:
