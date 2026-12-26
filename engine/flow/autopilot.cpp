@@ -878,13 +878,11 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
         const bool on_me = engaged(*session, c.id) && cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) <= 6;
         // A named one: whoever he went for that walks off is finished too.
         const bool gone_off = named && st_.attempts.count(c.id) && cells(c.cell_x(), c.cell_y(), cx, cy) <= radius + 20;
-        if (!here && !on_me && !gone_off) continue;
+        const bool sought = st_.phase && named && c.id == named->id;
+        if (!here && !on_me && !gone_off && !sought) continue;
         const double d = std::hypot(c.x - h.x, c.y - h.y);
         if (d < best) best = d, target = c.id;
     }
-    // The hunt does not end while the named one lives, wherever he is.
-    if (!target && named && !st_.refused.count(named->id) && session->combat().attackable(named->id))
-        target = named->id;
     if (target) {
         st_.quiet = 0;
         const game::Creature* c = creature_by_id(*session, target);
@@ -942,7 +940,11 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
         return Step::Busy;
     }
     if (session->combat().arts().playing()) return Step::Busy;  // die letzte Kunst erst ausspielen
-    return ++st_.quiet > 90 ? Step::Done : Step::Busy;
+    if (++st_.quiet <= 90) return Step::Busy;
+    // The hunt does not end while the named one lives: from here on he is sought wherever he is (st_.phase).
+    if (!named || st_.phase || !session->combat().attackable(named->id)) return Step::Done;
+    st_.phase = 1;
+    return Step::Busy;
 }
 
 Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
