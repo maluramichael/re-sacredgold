@@ -270,10 +270,10 @@ private:
         int vain = 0;    // arts in a row that took none of it
     };
     ArtTry art_try_;
-    int arts_used_ = 0, scavenged_ = 0;              // für den Bericht
-    int sold_ = 0, bought_ = 0;                      // items sold and healing potions bought, for the report
-    int resting_ = 0, rested_ = 0, aim_misses_ = 0;  // frames of this rest and of all, clicks no point of a foe took
-    RouteStep errand_;                               // the detour to a merchant; empty verb: none
+    int arts_used_ = 0, scavenged_ = 0;  // für den Bericht
+    int sold_ = 0, bought_ = 0;          // items sold and healing potions bought, for the report
+    int resting_ = 0, rested_ = 0, aim_misses_ = 0, outside_ = 0;  // rest frames, foe clicks missed or left of view
+    RouteStep errand_;                                             // the detour to a merchant; empty verb: none
     uint64_t errand_since_ = 0, errand_limit_ = 0;
     std::deque<RouteStep> supply_;             // what is left to do of a way back for potions
     std::map<uint32_t, game::CellPos> shops_;  // merchants he traded with, by creature

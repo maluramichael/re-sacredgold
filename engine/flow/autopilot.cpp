@@ -77,11 +77,16 @@ bool safe_point(const AutopilotView& v, float x, float y) {
     return x >= 0.07f * v.width() && x <= 0.87f * v.width() && y >= 0.10f * v.height() && y <= 0.80f * v.height();
 }
 
-// Outside the window no click lands: a point there moves to the edge towards it, a click that walks him to the foe.
-bool into_window(const AutopilotView& v, float& x, float& y) {
-    if (x >= 0 && y >= 0 && x < float(v.width()) && y < float(v.height())) return true;
-    x = (std::min)((std::max)(x, 0.07f * v.width()), 0.87f * v.width());
-    y = (std::min)((std::max)(y, 0.10f * v.height()), 0.80f * v.height());
+// A click left of the window does nothing (app/game_shell.cpp takes mouse_x >= 0 only). After 30 such clicks in a row
+// the point moves into the picture: that click walks him towards the foe.
+bool into_window(const AutopilotView& v, float& x, float& y, int& outside) {
+    if (x >= 0) {
+        outside = 0;
+        return true;
+    }
+    if (++outside <= 30) return true;
+    x = 0.07f * float(v.width());
+    y = (std::min)((std::max)(y, 0.10f * float(v.height())), 0.80f * float(v.height()));
     return true;
 }
 
@@ -404,7 +409,7 @@ void Autopilot::attack_click(AutopilotView& v, uint32_t enemy, bool right) {
                     const AutopilotPick k = v.pick(x, y);
                     // dort ginge der Klick nicht an den Gegner
                     if (!k.enemy || k.creature || k.object || v.over_bar(x, y)) continue;
-                    if (k.enemy == enemy) return into_window(v, x, y);
+                    if (k.enemy == enemy) return into_window(v, x, y, outside_);
                     any_x = x, any_y = y;  // ein anderer Gegner steht davor: der tut es auch
                 }
             }
