@@ -224,8 +224,7 @@ private:
     bool film_runs_ = false;            // a film was on in the frame before
     int films_ = 0, films_before_ = 0;  // films that began in this step and in the step before
 
-    // Zustand des laufenden Schritts (bei jedem neuen Schritt geleert).
-    struct StepState {
+    struct StepState {  // Zustand des laufenden Schritts, bei jedem neuen Schritt geleert
         int phase = 0;
         int quiet = 0;  // Bilder ohne etwas zu tun
         int tries = 0;
@@ -248,7 +247,7 @@ private:
         uint64_t walked = 0;  // Bild des letzten Klicks zum Laufen
         std::map<uint32_t, int> attempts;
         double held_x = 0, held_y = 0;  // "hunt": where he stood at the last look at an approach
-        int held = 0;                   // looks in a row without a step
+        int held = 0;                   // and the looks in a row without a step
         std::set<uint32_t> refused;
         // "march": der geplante Weg, wie weit er darauf ist, sein Ziel und die Stellen, an denen er hing.
         std::vector<game::CellPos> way;
@@ -271,10 +270,10 @@ private:
         int vain = 0;    // arts in a row that took none of it
     };
     ArtTry art_try_;
-    int arts_used_ = 0, scavenged_ = 0;  // für den Bericht
-    int sold_ = 0, bought_ = 0;          // items sold and healing potions bought, for the report
-    int resting_ = 0, rested_ = 0;       // frames of this rest and of all of them
-    RouteStep errand_;                   // the detour to a merchant; empty verb: none
+    int arts_used_ = 0, scavenged_ = 0;              // für den Bericht
+    int sold_ = 0, bought_ = 0;                      // items sold and healing potions bought, for the report
+    int resting_ = 0, rested_ = 0, aim_misses_ = 0;  // frames of this rest and of all, clicks no point of a foe took
+    RouteStep errand_;                               // the detour to a merchant; empty verb: none
     uint64_t errand_since_ = 0, errand_limit_ = 0;
     std::deque<RouteStep> supply_;             // what is left to do of a way back for potions
     std::map<uint32_t, game::CellPos> shops_;  // merchants he traded with, by creature
@@ -288,7 +287,6 @@ private:
     int foe_blows_ = 0;
     int foe_side_ = 0;
     uint64_t foe_leave_until_ = 0;  // until this frame he walks instead of striking
-    int aim_misses_ = 0;  // Klicks auf einen Gegner, bei denen kein Punkt der Figur ihn traf (für den Bericht)
     int still_x_ = -1, still_y_ = -1;
     uint32_t scav_target_ = 0;  // Beute, zu der er unterwegs ist
     uint64_t still_since_ = 0;  // seit wann der Held auf derselben Zelle steht

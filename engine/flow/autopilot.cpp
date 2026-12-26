@@ -876,7 +876,8 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
         if (c.gone || st_.refused.count(c.id) || !session->combat().attackable(c.id)) continue;
         const bool here = cells(c.cell_x(), c.cell_y(), cx, cy) <= radius;
         const bool on_me = engaged(*session, c.id) && cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) <= 6;
-        if (!here && !on_me && !(named && c.id == named->id)) continue;
+        const bool wanted = named && c.id == named->id;
+        if (!here && !on_me && !wanted) continue;
         const double d = std::hypot(c.x - h.x, c.y - h.y);
         if (d < best) best = d, target = c.id;
     }
