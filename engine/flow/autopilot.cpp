@@ -990,18 +990,12 @@ Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
         say(format("aufgehoben: %d", st_.phase));
         return Step::Done;
     }
-    const interact::GroundItem* wanted = in->ground_item(target);
-    const bool opens = wanted && !wanted->take.empty();
-    // A key or rune still far off after four tries: lava or walls end the way of one click short, so he marches there.
-    if (opens && best > 3 && st_.attempts[target] >= 4) {
-        const game::WorldObject* o = object_by_id(*session, target);
-        const RouteStep there{s.line, "march", {std::to_string(o->cx), std::to_string(o->cy), "2"}};
-        return step_march(v, there) == Step::Failed ? Step::Failed : Step::Busy;
-    }
     st_.quiet = 0;
     if (h.gait != game::Gait::Stand) return Step::Busy;
     // A thing whose pickup runs a script (a key, a rune) opens the way. Far off it lies outside the picture or under
     // the bar, where no click lands: after four tries he walks up to it first.
+    const interact::GroundItem* wanted = in->ground_item(target);
+    const bool opens = wanted && !wanted->take.empty();
     if (++st_.attempts[target] > (opens ? 24 : 4)) {
         st_.refused.insert(target);
         say(format("Gegenstand %u ließ sich nicht aufheben, %d Zellen im Rucksack frei", target,
