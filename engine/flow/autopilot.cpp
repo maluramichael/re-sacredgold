@@ -77,6 +77,14 @@ bool safe_point(const AutopilotView& v, float x, float y) {
     return x >= 0.07f * v.width() && x <= 0.87f * v.width() && y >= 0.10f * v.height() && y <= 0.80f * v.height();
 }
 
+// Outside the window no click lands: a point there moves to the edge towards it, a click that walks him to the foe.
+bool into_window(const AutopilotView& v, float& x, float& y) {
+    if (x >= 0 && y >= 0 && x < float(v.width()) && y < float(v.height())) return true;
+    x = (std::min)((std::max)(x, 0.07f * v.width()), 0.87f * v.width());
+    y = (std::min)((std::max)(y, 0.10f * v.height()), 0.80f * v.height());
+    return true;
+}
+
 // Liegt an der Zelle noch eine Klickfläche eines Skripts (auf irgendeiner Ebene)?
 bool area_there(const interact::Interaction& in, int cx, int cy) {
     for (const auto& kv : in.mouse_events())
@@ -396,7 +404,7 @@ void Autopilot::attack_click(AutopilotView& v, uint32_t enemy, bool right) {
                     const AutopilotPick k = v.pick(x, y);
                     // dort ginge der Klick nicht an den Gegner
                     if (!k.enemy || k.creature || k.object || v.over_bar(x, y)) continue;
-                    if (k.enemy == enemy) return true;
+                    if (k.enemy == enemy) return into_window(v, x, y);
                     any_x = x, any_y = y;  // ein anderer Gegner steht davor: der tut es auch
                 }
             }
@@ -977,12 +985,18 @@ Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
         say(format("aufgehoben: %d", st_.phase));
         return Step::Done;
     }
+    const interact::GroundItem* wanted = in->ground_item(target);
+    const bool opens = wanted && !wanted->take.empty();
+    // A key or rune still far off after four tries: lava or walls end the way of one click short, so he marches there.
+    if (opens && best > 3 && st_.attempts[target] >= 4) {
+        const game::WorldObject* o = object_by_id(*session, target);
+        const RouteStep there{s.line, "march", {std::to_string(o->cx), std::to_string(o->cy), "2"}};
+        return step_march(v, there) == Step::Failed ? Step::Failed : Step::Busy;
+    }
     st_.quiet = 0;
     if (h.gait != game::Gait::Stand) return Step::Busy;
     // A thing whose pickup runs a script (a key, a rune) opens the way. Far off it lies outside the picture or under
     // the bar, where no click lands: after four tries he walks up to it first.
-    const interact::GroundItem* wanted = in->ground_item(target);
-    const bool opens = wanted && !wanted->take.empty();
     if (++st_.attempts[target] > (opens ? 24 : 4)) {
         st_.refused.insert(target);
         say(format("Gegenstand %u ließ sich nicht aufheben, %d Zellen im Rucksack frei", target,
@@ -992,14 +1006,7 @@ Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
     st_.target = target;
     if (st_.attempts[target] > 4 && best > 3) {
         const game::WorldObject* o = object_by_id(*session, target);
-        // Around lava or walls the way of one click ends short: the planned way, a dozen cells at a time.
-        const MarchDoors doors(*session, *in);
-        const MarchPlan plan = plan_march(session->vfs(), &doors, h.cell(), o->cx, o->cy, 2, {}, -1);
-        if (plan.cells.empty())
-            walk_click(v, o->cx, o->cy);
-        else
-            walk_click(v, plan.cells[(std::min)(size_t(12), plan.cells.size() - 1)].x,
-                       plan.cells[(std::min)(size_t(12), plan.cells.size() - 1)].y);
+        walk_click(v, o->cx, o->cy);
     } else {
         use_click(v, target);
     }
