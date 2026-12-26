@@ -7,7 +7,6 @@
 #include "game/forge.h"
 #include "game/session.h"
 #include "scene/actor_models.h"
-#include "scene/world_scene.h"
 
 namespace sacred::scene {
 
@@ -21,12 +20,25 @@ constexpr double kBeamX = 335920.0, kBeamY = 207822.0;
 constexpr uint32_t kSoundSummon = 2089;  // SPELL_BIGSUMMON (0x7A84EA), at its own rate
 constexpr uint32_t kSoundQuake = 209;    // SOUND_FX_EARTHQUAKE_LOOP
 
-const char* const kModels[5] = {"HQ_AirElement.grn", "HQ_EarthElement_01.grn", "HQ_WaterElement.grn",
-                                "HQ_FireElement.grn", "HQ_LostElement.grn"};
-const char* const kModelTextures[5] = {"HQ_AIRELEMENT", "HQ_EARTHELEMENT", "HQ_WATERELEMENT", "HQ_FIREELEMENT",
-                                       "HQ_LOSTELEMENT"};
+struct ElementArt {
+    const char* model;
+    const char* texture;
+};
+constexpr ElementArt kArt[5] = {{"HQ_AirElement.grn", "HQ_AIRELEMENT"},
+                                {"HQ_EarthElement_01.grn", "HQ_EARTHELEMENT"},
+                                {"HQ_WaterElement.grn", "HQ_WATERELEMENT"},
+                                {"HQ_FireElement.grn", "HQ_FIREELEMENT"},
+                                {"HQ_LostElement.grn", "HQ_LOSTELEMENT"}};
+// The effects' textures are whole images of their own, not parts of a page.
+constexpr bool kNoPage = false;
 
-// Points in the models' frame about a place: x to the right, y towards the viewer, z up (as the particles).
+// A point in the models' frame about a place (x to the right, y towards the viewer, z up, as the particles) and its
+// texel.
+struct Corner {
+    double x, y, z;
+    float u, v;
+};
+
 struct Painter {
     Renderer& r;
     TexturePages& pages;
@@ -34,12 +46,12 @@ struct Painter {
     float ox, oy, unit;
     double base;
 
-    Vertex at(double x, double y, double z, float u, float v, uint32_t color) const {
+    Vertex at(const Corner& c, uint32_t color) const {
         Vertex p;
-        p.x = ox + unit * float(x);
-        p.y = oy + unit * float(game::kViewSin * y - game::kViewCos * (base + z));
-        p.u = u;
-        p.v = v;
+        p.x = ox + unit * float(c.x);
+        p.y = oy + unit * float(game::kViewSin * c.y - game::kViewCos * (base + c.z));
+        p.u = c.u;
+        p.v = c.v;
         p.color = color;
         return p;
     }
@@ -47,7 +59,7 @@ struct Painter {
     void add(const char* name, std::vector<Vertex>& tri) const {
         uint32_t index = 0;
         if (tri.empty() || !lookup.locate_index(name, &index)) return;
-        const TexRef* tex = pages.get(index, false);
+        const TexRef* tex = pages.get(index, kNoPage);
         if (!tex) return;
         for (Vertex& p : tri) {
             p.u = tex->map_u(p.u);
@@ -57,7 +69,7 @@ struct Painter {
     }
     // Corners in the order low-left, low-right, high-left, high-right.
     static void quad(std::vector<Vertex>& tri, const Vertex (&q)[4]) {
-        for (int k : {0, 1, 2, 1, 3, 2}) tri.push_back(q[k]);
+        for (const int k : {0, 1, 2, 1, 3, 2}) tri.push_back(q[k]);
     }
     // A square lying flat, turned about the upright.
     void flat(const char* name, double half, double z, double angle) const {
@@ -65,8 +77,7 @@ struct Painter {
         Vertex q[4];
         for (int c = 0; c < 4; ++c) {
             const double x = (c & 1) ? half : -half, y = (c & 2) ? half : -half;
-            q[c] = at(x * cs - y * sn, x * sn + y * cs, z, (c & 1) ? 1.0f : 0.0f, (c & 2) ? 1.0f : 0.0f,
-                      0xFFFFFFFFu);
+            q[c] = at({x * cs - y * sn, x * sn + y * cs, z, (c & 1) ? 1.0f : 0.0f, (c & 2) ? 1.0f : 0.0f}, 0xFFFFFFFFu);
         }
         std::vector<Vertex> tri;
         quad(tri, q);
@@ -74,7 +85,7 @@ struct Painter {
     }
     // A square facing the viewer.
     void glow(const char* name, double half, double z, uint32_t color) const {
-        const Vertex mid = at(0, 0, z, 0, 0, color);
+        const Vertex mid = at({0, 0, z, 0, 0}, color);
         const float h = unit * float(half);
         Vertex q[4] = {mid, mid, mid, mid};
         for (int c = 0; c < 4; ++c) {
@@ -88,9 +99,12 @@ struct Painter {
         add(name, tri);
     }
     // An upright quad facing the viewer whose texture runs with u along its height.
-    void upright(const char* name, double half, double z0, double z1, uint32_t color) const {
-        const Vertex q[4] = {at(-half, 0, z0, 0, 0, color), at(half, 0, z0, 0, 1, color),
-                             at(-half, 0, z1, 1, 0, color), at(half, 0, z1, 1, 1, color)};
+    struct Upright {
+        double half, z0, z1;
+    };
+    void upright(const char* name, const Upright& s, uint32_t color) const {
+        const Vertex q[4] = {at({-s.half, 0, s.z0, 0, 0}, color), at({s.half, 0, s.z0, 0, 1}, color),
+                             at({-s.half, 0, s.z1, 1, 0}, color), at({s.half, 0, s.z1, 1, 1}, color)};
         std::vector<Vertex> tri;
         quad(tri, q);
         add(name, tri);
@@ -98,8 +112,11 @@ struct Painter {
 };
 
 // The column: 31 pairs of points about a circle, FX_FORGE01 three times around it, and a bright edge with a fading
-// tail that goes about it once in 2 s (0x7A7720).
-void column(const Painter& p, const ForgeLook& look, double time) {
+// tail that goes about it once in 2 s (0x7A7720). Its far half goes under the element's model, its near half over it
+// (the original tests the depth).
+enum class Half { Far, Near };
+
+void column(const Painter& p, const ForgeLook& look, double time, Half half) {
     const double radius = 20.0 * look.scale, top = 35.0 + 60.0 * look.fade;
     double share = -0.5 * time;
     share -= std::floor(share);
@@ -109,13 +126,15 @@ void column(const Painter& p, const ForgeLook& look, double time) {
         grey[(first + j) % 31] = 0xFF000000u | uint32_t(g) << 16 | uint32_t(g) << 8 | uint32_t(g);
     std::vector<Vertex> tri;
     for (int i = 0; i < 30; ++i) {
+        if ((std::cos((i + 0.5) * kPi / 15.0) > 0) != (half == Half::Near)) continue;  // y towards the viewer
         const float u = float(i % 10) * 0.1f;  // cut at the texture's edge: its page does not wrap
         Vertex q[4];
         for (int c = 0; c < 4; ++c) {
             const int k = i + (c & 1);
             const double a = k * kPi / 15.0;
-            q[c] = p.at(radius * std::sin(a), radius * std::cos(a), (c & 2) ? top : 35.0, (c & 1) ? u + 0.1f : u,
-                        (c & 2) ? 0.1f : 1.0f, grey[k]);
+            q[c] = p.at({radius * std::sin(a), radius * std::cos(a), (c & 2) ? top : 35.0, (c & 1) ? u + 0.1f : u,
+                         (c & 2) ? 0.1f : 1.0f},
+                        grey[k]);
         }
         Painter::quad(tri, q);
     }
@@ -177,8 +196,7 @@ ForgeFx::Frame ForgeFx::update(game::GameSession& s) {
         e.variant = o.type - game::kForgeAirElement;
         e.ux = o.has_point ? o.px : o.x;
         e.uy = o.has_point ? o.py : o.y;
-        e.cx = o.cx;
-        e.cy = o.cy;
+        e.phase = time_ + 0.9 * e.variant;  // the original's clocks start when each is laid
         const double since = time_ - o.pose_time;
         e.look = o.pose >= game::kForgeSignalled
                      ? forge_element(since + (o.pose - game::kForgeSignalled) / 100.0 / game::kForgeFadeIn, since)
@@ -207,35 +225,24 @@ ForgeFx::Frame ForgeFx::update(game::GameSession& s) {
     return out;
 }
 
-void ForgeFx::collect(ActorModels& models, const game::View& v, double now, TexturePages& pages,
-                      TextureLookup& lookup, std::vector<SceneObject>& out) const {
-    const double time = time_;
-    for (const Element& e : elements_) {
-        ActorModel* am = models.get(kModels[e.variant], now);
-        const float width = e.look.scale * e.look.fade;
-        if (!am || !am->model || width <= 0) continue;
-        uint32_t index = 0;
-        const int texture = lookup.locate_index(kModelTextures[e.variant], &index) ? int(index) : -1;
-        SceneObject obj;
-        obj.cx = e.cx;
-        obj.cy = e.cy;
-        obj.draw = [am, e, v, time, width, texture, &pages, &lookup](Renderer& r) {
-            SceneModel& m = *am->model;
-            Mat34 scale;
-            scale.m[0] = scale.m[5] = width;  // across, not up
-            std::vector<Mat34> world = m.bind_world();
-            for (Mat34& w : world) w = scale * w;
-            m.pose_from_world(world);
-            am->static_posed = false;
-            m.texture_override = texture;
-            m.ambient_share = 2.0f;  // unlit: every corner at full light
-            m.set_glow(0, 0);
-            m.draw(r, v, game::units_to_px_x(e.ux, e.uy), game::units_to_px_y(e.ux, e.uy),
-                   e.base + 55.0 + 5.0 * std::sin(1.4 * time), std::cos(2.0 * time), std::sin(2.0 * time), lookup,
-                   pages);
-        };
-        out.push_back(std::move(obj));
-    }
+void ForgeFx::draw_model(const Element& e, const Assets& a) const {
+    ActorModel* am = a.models.get(kArt[e.variant].model, a.now);
+    const float width = e.look.scale * e.look.fade;
+    if (!am || !am->model || width <= 0) return;
+    SceneModel& m = *am->model;
+    Mat34 scale;
+    scale.m[0] = scale.m[5] = width;  // across, not up
+    std::vector<Mat34> world = m.bind_world();
+    for (Mat34& w : world) w = scale * w;
+    m.pose_from_world(world);
+    am->static_posed = false;
+    uint32_t index = 0;
+    m.texture_override = a.lookup.locate_index(kArt[e.variant].texture, &index) ? int(index) : -1;
+    m.ambient_share = 2.0f;  // unlit: every corner at full light
+    m.set_glow(0, 0);
+    const double t = e.phase;
+    m.draw(a.renderer, a.view, game::units_to_px_x(e.ux, e.uy), game::units_to_px_y(e.ux, e.uy),
+           e.base + 55.0 + 5.0 * std::sin(1.4 * t), std::cos(2.0 * t), std::sin(2.0 * t), a.lookup, a.pages);
 }
 
 void ForgeFx::add_lights(std::vector<LightSource>& lights) const {
@@ -247,9 +254,12 @@ void ForgeFx::add_lights(std::vector<LightSource>& lights) const {
     lights.push_back(l);
 }
 
-void ForgeFx::draw(Renderer& r, const game::View& v, TexturePages& pages, TextureLookup& lookup) const {
+void ForgeFx::draw(const Assets& a) const {
     if (!any()) return;
-    r.set_alpha_test(false);
+    Renderer& r = a.renderer;
+    const game::View& v = a.view;
+    TexturePages& pages = a.pages;
+    TextureLookup& lookup = a.lookup;
     r.set_filter(TextureFilter::Linear);
     const auto painter = [&](double ux, double uy, double base) {
         return Painter{r,
@@ -262,23 +272,23 @@ void ForgeFx::draw(Renderer& r, const game::View& v, TexturePages& pages, Textur
     };
     for (const Element& e : elements_) {
         const Painter p = painter(e.ux, e.uy, e.base);
-        double share = -0.5 * time_;
+        double share = -0.5 * e.phase;
         share -= std::floor(share);
-        column(p, e.look, time_);
+        r.set_alpha_test(false);
+        r.set_filter(TextureFilter::Linear);
+        column(p, e.look, e.phase, Half::Far);
         p.flat("FX_FORGE02", 23.0 * e.look.scale, 35.0, 2.0 * kPi * share + kPi - 0.1);
         p.flat("FX_FORGE03", 23.0 * e.look.fade, 35.0, 0);
+        draw_model(e, a);
+        r.set_alpha_test(false);
+        r.set_filter(TextureFilter::Linear);
+        column(p, e.look, e.phase, Half::Near);
     }
     if (beam_fade_ > 0) {
         const Painter p = painter(kBeamX, kBeamY, beam_base_);
         const double wide = pulse(beam_time_) * beam_fade_;
-        p.upright("LASERBEAMPART2", 25.0 * wide, 70.0, 70.0 + 1000.0 * beam_fade_, 0xFFFFFFFFu);
-        const Vertex q[4] = {p.at(-500 * wide, 0, 70 - 50 * beam_fade_, 0, 0, 0xFFF0F0FFu),
-                             p.at(500 * wide, 0, 70 - 50 * beam_fade_, 0, 1, 0xFFF0F0FFu),
-                             p.at(-500 * wide, 0, 70 + 50 * beam_fade_, 1, 0, 0xFFF0F0FFu),
-                             p.at(500 * wide, 0, 70 + 50 * beam_fade_, 1, 1, 0xFFF0F0FFu)};
-        std::vector<Vertex> horizon;
-        Painter::quad(horizon, q);
-        p.add("FX_HORIZON", horizon);
+        p.upright("LASERBEAMPART2", {25.0 * wide, 70.0, 70.0 + 1000.0 * beam_fade_}, 0xFFFFFFFFu);
+        p.upright("FX_HORIZON", {500.0 * wide, 70.0 - 50.0 * beam_fade_, 70.0 + 50.0 * beam_fade_}, 0xFFF0F0FFu);
         p.glow("PARTICLE_GLOW05", 60.0 * wide, 70.0, 0xFFFFFFFFu);
         // Rings: one every 0.5 s, 0.85 s long, rising ever faster (buoyancy -1000).
         for (int k = int((std::max)(0.0, beam_time_ - 0.85) * 2.0); k * 0.5 <= beam_time_; ++k) {

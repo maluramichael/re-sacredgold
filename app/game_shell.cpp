@@ -1641,7 +1641,6 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     const Clock tc;
     actor_models_->begin_frame(cache_time_);
     actors_->collect(view_, cache_time_, objects);
-    forge_fx_.collect(*actor_models_, view_, cache_time_, *pages_, *lookup_, objects);
     net_->game_frame(s, now_, cache_time_, dt, view_, objects);
     scene_->pump(view_);
     t_collect_ += tc.seconds() * 1000.0;
@@ -1665,7 +1664,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         forge_fx_.add_lights(lights);
         scene::draw_world_light(*r_, view_, s, lights, minute_of_day);
         particles_.draw(*r_, view_, *pages_, *lookup_, false);
-        forge_fx_.draw(*r_, view_, *pages_, *lookup_);
+        forge_fx_.draw({*r_, *actor_models_, view_, cache_time_, *pages_, *lookup_});
         if (weather_view_) weather_view_->draw_fog(*r_, view_, weather_, minute_of_day, game_time_);
         t_render_ += tr.seconds() * 1000.0;
         r_->set_filter(TextureFilter::Linear);

@@ -4,8 +4,8 @@
 // cParticleSystem_forgebeam (type 916: 0x7A7C80, 0x7A8430, run 0x7A7F50, draw 0x7A8030).
 //
 // Everything is a function of the time since an element was laid or signalled, so nothing but the elements themselves
-// is saved (game/forge.h). Columns, squares and the beam are drawn after the light of the world, untinted by the night,
-// without a depth test (the engine's other effects do the same); the models stand in the world's lists.
+// is saved (game/forge.h). All of it is drawn after the light of the world, untinted by the night; the glows without a
+// depth test (the engine's other effects do the same), the models against the depth of the figures.
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -23,7 +23,6 @@ class GameSession;
 namespace sacred::scene {
 
 class ActorModels;
-struct SceneObject;
 
 struct ForgeLook {
     float scale = 1;   // of the column, the yellow ring and the model's width
@@ -49,25 +48,34 @@ public:
     };
     // Reads the elements on the hero's floor.
     Frame update(game::GameSession& s);
-    // The elements' models, for the world's lists.
-    void collect(ActorModels& models, const game::View& v, double now, TexturePages& pages, TextureLookup& lookup,
-                 std::vector<SceneObject>& out) const;
     // The beam's light while it stands (500, 0x7A7DDA).
     void add_lights(std::vector<LightSource>& lights) const;
-    void draw(Renderer& r, const game::View& v, TexturePages& pages, TextureLookup& lookup) const;
+    struct Assets {
+        Renderer& renderer;
+        ActorModels& models;
+        const game::View& view;
+        double now;  // of the models' cache
+        TexturePages& pages;
+        TextureLookup& lookup;
+    };
+    // After the light of the world.
+    void draw(const Assets& a) const;
+
 
     bool any() const { return !elements_.empty() || beam_fade_ > 0; }
 
 private:
     struct Element {
         double ux = 0, uy = 0, base = 0;
-        int cx = 0, cy = 0, variant = 0;
+        double phase = 0;  // of the turn, the bob and the sweep
+        int variant = 0;
         ForgeLook look;
     };
     float roll();  // -1 to 1
+    void draw_model(const Element& e, const Assets& a) const;
 
     std::vector<Element> elements_;  // shown ones only
-    double time_ = 0;                // of the session: the models' turn, the sweep of the columns
+    double time_ = 0;                // of the session
     double beam_time_ = 0, beam_base_ = 0;
     float beam_fade_ = 0;
     bool beam_heard_ = false;

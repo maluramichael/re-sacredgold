@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <initializer_list>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -181,7 +182,7 @@ SACRED_TEST_DATA(script_actors_forge) {
     cfg.hero.hero_class = 1;
     cfg.sync_sectors = true;
     game::GameSession s(vfs, cfg);
-    interact::Interaction in(s);  // Init73 signals the elements (SetObjState 0x3C)
+    const auto in = std::make_unique<interact::Interaction>(s);  // Init73 signals the elements (SetObjState 0x3C)
     s.load_all();
     script::NpcSpawn spawn;
     spawn.name = "res:18237";
