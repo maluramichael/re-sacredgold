@@ -41,7 +41,7 @@ Die Adressen in kirides/sacred-bild (`docs/RE_NOTES.md`) und zarcsis/OpenSacred 
 
 ## Ghidra project
 
-The analysis lives in its own private repository `re-sacredgold-ghidra` (how to use it: `CLAUDE.md`, "Original: the Ghidra repository"). Ghidra 12.1.4, state of 2026-12-22 (counted with a Ghidra script over the built project):
+The analysis lives in its own private repository `re-sacredgold-ghidra` (access and use: the private rules of the project). Ghidra 12.1.4, state of 2026-12-22 (counted with a Ghidra script over the built project):
 
 | Program | md5 | Functions | Knowledge imported |
 |---|---|---|---|

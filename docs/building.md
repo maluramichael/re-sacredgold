@@ -1,0 +1,122 @@
+# Building
+
+## Requirements
+
+**Windows:** Windows 10 or 11, Visual Studio 2022 with the `v141_xp` toolset ("C++ Windows XP Support for VS 2017 (v141)") and the Windows SDK 7.1A, CMake 3.20 or newer, PowerShell 7 and [uv](https://docs.astral.sh/uv/). Building on XP itself is not supported, the result runs there.
+
+**Game data:** your own copy of Sacred Gold, patch level 2.28, unpacked into `.local/game` (ignored by git). The digital release is the tested one; `innoextract` unpacks its installer. Tests that need the data skip themselves without it.
+
+## Build and test (Windows)
+
+```
+pwsh -File tools/build.ps1
+```
+
+This builds `sacred.exe`, `sacred_test.exe`, `re-sacredgold-launcher.exe`, `re-sacredgold-setup.exe` and `re-sacredgold-master.exe` into `.local/bin` and runs the tests against `.local/game`. A linked work tree uses the game data of the main one. `-NoTest` only builds. A full run includes the autopilot and takes more than an hour.
+
+| Command | What it does |
+|---|---|
+| `.local/bin/sacred_test.exe <game folder> [filter]` | one group of tests |
+| `pwsh -File tools/build-setup.ps1 [-Version 0.2.0]` | builds the way the GitHub workflow does: engine, launcher and setup, then the tests against an empty folder |
+| `pwsh -File tools/check.ps1` | format, lint of the changed files, tests with AddressSanitizer, Linux build in WSL |
+| `uv run --no-project python -I tools/check_files.py` | refuses game files, programs and decompiler output |
+
+A tag `v*`, set with `tools/release.ps1`, makes the workflow attach the setup to a GitHub release.
+
+## macOS
+
+```
+brew install cmake sdl2 ffmpeg pkgconf
+sh tools/build-mac.sh -t
+.local/bin-mac/sacred -data ~/Games/sacred
+```
+
+`-t` runs the tests against `~/Games/sacred`, your own copy of the game data. It draws with Metal on Apple Silicon. See [macos.md](macos.md).
+
+## Linux
+
+Tried on Ubuntu 24.04. The films need the `libav*` and `libsw*` packages (FFmpeg 5.1 or newer) at build time; without them the game builds and skips every film.
+
+```
+sudo apt-get install -y clang cmake ninja-build git pkg-config libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev
+cmake -S . -B .local/build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+cmake --build .local/build-linux
+.local/build-linux/app/sacred -data "<path to Sacred Gold>"
+```
+
+Linux draws with the CPU renderer.
+
+## Command line
+
+```
+sacred.exe -data "<path to Sacred Gold>"
+```
+
+Without further options the game starts with logos, main menu, hero choice, loading and intro.
+
+| Option | What it does |
+|---|---|
+| `-class <1..9>` `[-uw]` | starts a game at once, `-uw` in the Underworld campaign |
+| `-no-logos`, `-no-intro` | skips the films at the start |
+| `-look sacred` | menus of the first game instead of the Underworld look |
+| `-original` | original mode: 1024x768, the original's films and menus, no extras |
+| `-host`, `-join <ip:port>`, `-master <host:port>` | multiplayer, see the [manual](manual.md#multiplayer) |
+| `-res 1920x1080`, `-renderer d3d9\|metal\|gdi`, `-fullscreen`, `-vsync 0\|1` | picture |
+| `-shot out.bmp -shot-at 2` | takes a picture after that many seconds and ends |
+| `-background` | window behind all others, no focus, no sound |
+| `-script "..."` | test script that drives the session with clicks, keys and pictures (commands in `engine/flow/script.h`) |
+
+`-preview <name>` starts a viewer instead: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]`, `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <name>]`, `textures [-gallery <n>]`, `audio [-sound <n>] [-music <file>]`, `movie [-movie <name>]`, `gfx`. `-preview help` lists them all.
+
+An example script:
+
+```
+sacred.exe -script "await menu; +500:click campaign; +800:hero 1; +300:click start; await game; +3000:shot a.bmp; quit"
+```
+
+## Autopilot
+
+`sacred.exe -autopilot` plays the game with nothing but what a player has: clicks, keys and menus. It reads the game state and the drawn models only to find what to click. The routes are in `tests/playthrough/`, how it works and how far it gets in [durchspielen.md](durchspielen.md) (German).
+
+```
+pwsh -File tools/autopilot.ps1 -Build
+pwsh -File tools/autopilot.ps1 -Record .local/video
+sacred.exe -showcase [-showcase-window x,y,w,h] [-showcase-speed 1..128|max] [-showcase-sound] [-showcase-hold]
+```
+
+The first line runs it headless, the second records the run as a video with sound (needs ffmpeg), the third shows it in a window that does not take the focus: click into it, then `+` and `-` double or halve the speed and Esc closes it. The only help it may use is invulnerability, switched on per route and counted each time it prevents a death. CI has no game data and skips the run.
+
+## Master server
+
+`re-sacredgold-master` only lists who is hosting and helps with hole punching; game traffic always goes directly between the players. It is built with the project on Windows and builds alone on Linux:
+
+```
+make -C master_server ANVIL=<checkout of anvil at the tag in CMakeLists.txt>
+re-sacredgold-master -port 26181
+```
+
+Open UDP 26181. It keeps no files, sessions expire 30 seconds after their last heartbeat, requests are rate-limited per address. `master_server/Dockerfile` builds a static binary into a minimal image; settings are environment variables (`SACRED_MASTER_PORT`, `SACRED_MASTER_MAX_SESSIONS` and so on) and the image has a health check. Protocol and limits: [module-net.md](module-net.md) (German).
+
+## Layout
+
+Layers and rules are in [architecture.md](architecture.md).
+
+| Path | Contents |
+|---|---|
+| `engine/core` | bytes, files, inflate, images, log |
+| `engine/assets` | PAK container, textures, virtual file system with mod overlay |
+| `engine/mods` | load order, `mod.ini`, loose files replacing single archive entries, Lua scripts of mods |
+| `engine/world` | sectors, floor, statics, tiles, sprites, world drawing |
+| `engine/flow` | the session from the logos into the game, test scripts, the autopilot |
+| `engine/game`, `engine/scene` | game state and behaviour, drawing of the world and its models |
+| `engine/ui` | fonts, widgets, menus, loading, options, session browser |
+| `engine/net`, `master_server` | multiplayer: transport, protocol, host and players; the master server |
+| `engine/model` | Granny 1.2b models and animations, skinning |
+| `engine/gamedata` | texts and game tables, hero templates |
+| `engine/script` | NetScript bytecode and interpreter |
+| `engine/audio` | sound archive, decoders, mixer, DirectSound |
+| `engine/video` | films over DirectShow, on macOS and Linux over the FFmpeg libraries |
+| `engine/gfx`, `engine/platform` | renderer (Direct3D 9, Metal, software), window |
+| `app`, `launcher`, `setup`, `tests` | the game, the launcher with the mod manager, the installer, the test program |
+
+The game-independent parts (log, test frame, Lua host, menu, lobby core, launcher base) come from [anvil](https://github.com/maluramichael/anvil), which CMake fetches on a fixed tag.
