@@ -4,6 +4,7 @@
 // what a save needs, in WorldObject::pose and pose_time: the time an element was laid, then the time of its signal and
 // how far it had faded in. scene/forge_fx.h draws it.
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 
 namespace sacred::game {
@@ -20,7 +21,7 @@ inline bool is_forge_element(int32_t type) {
 constexpr uint16_t kForgeSignalled = 1000;
 
 inline uint16_t forge_signalled_pose(double age) {
-    return uint16_t(kForgeSignalled + int(std::clamp(age * kForgeFadeIn, 0.0, 1.0) * 100.0 + 0.5));
+    return uint16_t(kForgeSignalled + std::lround(std::clamp(age * kForgeFadeIn, 0.0, 1.0) * 100.0));
 }
 
 }  // namespace sacred::game
