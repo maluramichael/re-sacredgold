@@ -13,7 +13,8 @@
 namespace sacred::flow {
 
 AutosaveConfig effective_config(AutosaveConfig wanted, const AutosaveContext& where) {
-    if (where.original_mode || where.autopilot || where.background || where.multiplayer_guest) wanted.on = false;
+    if (where.original_mode || where.autopilot || where.background || where.multiplayer_guest || where.jumped)
+        wanted.on = false;
     wanted.slots = std::clamp(wanted.slots, 1, kAutoSaveMaxSlots);
     return wanted;
 }

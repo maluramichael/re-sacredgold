@@ -18,6 +18,7 @@
 #include <deque>
 #include <exception>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -42,6 +43,7 @@
 #include "flow/script.h"
 #include "flow/showcase.h"
 #include "flow/soundtrack.h"
+#include "flow/teleport.h"
 #include "game/arts.h"
 #include "game/hero_character.h"
 #include "game/horses.h"
@@ -147,7 +149,15 @@ private:
     void init_menu();
     void read_menu_key_arg();
     void apply_menu_settings(const UiSettings& changed);
-    void apply_menu_command(const MenuCommand& c, game::GameSession& s);
+    void apply_menu_command(const MenuCommand& c);
+    // Internal menu (main menu and game): the menu key, tab keys and the wheel of this frame.
+    MenuKeys menu_input(bool may_open, bool keys, int wheel);
+    void draw_menu(Ui& ui, const UiInput& in, const MenuKeys& keys);
+    // A minimized window draws no frame: the open menu still takes its keys.
+    void menu_without_frame(const UiInput& in, const MenuKeys& keys);
+    // Teleporter tab: a jump in a running game, or through a new one; arrive_jump does the landing.
+    void jump(const MenuCommand& c);
+    void arrive_jump(const MenuCommand& c);
     void refresh_saves();
     void handle_save_event(const FrontendEvent& e);
     int esc_sub_ = 0;        // Menü im Spiel: 0 das Menü, 1 Optionen, 2 Fenster der Spielstände
@@ -233,8 +243,11 @@ private:
     bool original_ = false;                    // Original-Modus (docs/plan.md)
     std::unique_ptr<ModScripts> mod_scripts_;  // Lua-Skripte der aktiven Mods, je Sitzung (nicht im Original-Modus)
     Cheats cheats_;
-    InternalMenu menu_;  // internes Menü (HANDBUCH 37, #3795): Taste menu_key, Standard F10
-    int turbo_ = 1;      // -turbo N: gezeichnet wird jedes N-te Spielbild
+    InternalMenu menu_;                // internes Menü (HANDBUCH 37, #3795): Taste menu_key, Standard F10
+    std::optional<MenuCommand> jump_;  // Teleporter: waits for the new game to load
+    bool jumped_ = false;              // this session was reached by a jump: no saves of its own
+    bool menu_test_ = false;           // SACRED_MENU_TEST: a test opens the menu in background mode
+    int turbo_ = 1;                    // -turbo N: gezeichnet wird jedes N-te Spielbild
     uint32_t turbo_frame_ = 0;
     bool draw_ = true;
     uint32_t drawn_frames_ = 0;  // headless: which drawn frames get pixels
@@ -574,18 +587,30 @@ void GameShell::frame_menu(const UiInput& in) {
             log_line("Sitzung: %s", fe_->net_status().c_str());
         }
     }
+    const int wheel = manual() ? window_->take_wheel() / 120 : 0;
+    const bool was_open = menu_.is_open();
+    const MenuKeys menu_keys = menu_input(!net_->joining(), manual(), wheel);
+    if (in.key_escape && menu_.is_open()) menu_.back();
+    UiInput to_menu = in;
+    if (was_open || menu_.is_open()) {
+        UiInput none;
+        none.mouse_x = in.mouse_x, none.mouse_y = in.mouse_y;
+        to_menu = none;
+    }
     Image capture;
     if (begin_ui_frame()) {
-        fe_->frame(r_.get(), r_->width(), r_->height(), in);
+        fe_->frame(r_.get(), r_->width(), r_->height(), to_menu);
         // Mauszeiger des Originals auch in den Menüs (MOUSE_MAIN, Spitze am Punkt; initApp legt ihn bei 0x8173FE als
         // Zeiger der Menüs an, OpenSacred docs/re/cursor.md; im Orakel slice1a/p02-menu bei (1000, 600) zu sehen).
         game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+        if (menu_.is_open()) draw_menu(*game_ui_, in, menu_keys);
         hud_.draw_cursor(*game_ui_, nullptr, in.mouse_x, in.mouse_y);
         draw_overlay(in);
         r_->end_frame(shots_.empty() && !rec_due_ ? nullptr : &capture);
         save_shots(capture);
     } else {
-        fe_->frame(nullptr, r_->width(), r_->height(), in);
+        fe_->frame(nullptr, r_->width(), r_->height(), to_menu);
+        menu_without_frame(in, menu_keys);
     }
     handle_frontend_events();
 }
@@ -807,6 +832,7 @@ void GameShell::frame_loading() {
         log_line("Sitzung: Laden fehlgeschlagen: %s", e.what());
         saves_.cancel_pending();
         start_tp_ = nullptr;
+        jump_.reset();
         leave_game();
         net_->leave(now_);
         flow_.loading_failed();
@@ -888,6 +914,12 @@ void GameShell::frame_loading() {
     }
     apply_start_teleport();
     apply_start_wear();
+    if (jump_) {
+        arrive_jump(*jump_);
+        jump_.reset();
+        flow_.loading_done({}, false);
+        return;
+    }
     flow_.loading_done(cues, !arg_flag("-no-intro"));
 }
 
@@ -942,6 +974,7 @@ void GameShell::autosave_frame(double dt, const flow::FoeSurvey& foes) {
     static const bool background = background_mode();  // every frame, the variable is set before the loop
     where.background = background;
     where.multiplayer_guest = net_->is_guest();
+    where.jumped = jumped_;
     const char* minutes = arg_value("-autosave-minutes");
     autosave_.configure(settings_, where, minutes ? std::atof(minutes) : 0.0);
     if (!interact_) return;
@@ -1019,14 +1052,17 @@ void GameShell::apply_menu_settings(const UiSettings& changed) {
     log_line("Menü: Einstellungen übernommen, %s", saved ? "gespeichert" : "nicht gespeichert");
 }
 
-void GameShell::apply_menu_command(const MenuCommand& c, game::GameSession& s) {
+void GameShell::apply_menu_command(const MenuCommand& c) {
+    if (c.kind == MenuCommand::Kind::Teleport) return jump(c);
+    if (c.kind != MenuCommand::Kind::Set && !session_) return menu_.set_status("No game");
     switch (c.kind) {
         case MenuCommand::Kind::SaveNow:
             autosave_.request_now();
             menu_.set_status(autosave_.status(menu_.language() == MenuLanguage::German));
             break;
         case MenuCommand::Kind::OpenChest: {
-            const std::string why = chest_play_.open(s, menu_.language() == MenuLanguage::German, other_window_open());
+            const std::string why =
+                chest_play_.open(*session_, menu_.language() == MenuLanguage::German, other_window_open());
             if (why.empty())
                 menu_.close();
             else
@@ -1034,15 +1070,13 @@ void GameShell::apply_menu_command(const MenuCommand& c, game::GameSession& s) {
             break;
         }
         case MenuCommand::Kind::Cheat: {
-            const std::string msg = flow::apply_cheat(s, cheats_, c.cheat);
+            const std::string msg = flow::apply_cheat(*session_, cheats_, c.cheat);
             menu_.set_status(msg);
             log_line("Cheat: %s", msg.c_str());
             break;
         }
         case MenuCommand::Kind::Teleport:
-            teleport(game::CellPos{c.x, c.y, c.floor});
-            menu_.set_status("Teleport " + std::to_string(c.x) + "," + std::to_string(c.y));
-            break;
+            break;  // jump, above
         case MenuCommand::Kind::Set:
             if (c.id == "dev_weather") {
                 set_weather(c.text == "sectors" ? "release" : c.text, 60);
@@ -1050,13 +1084,90 @@ void GameShell::apply_menu_command(const MenuCommand& c, game::GameSession& s) {
                 turbo_ = c.text == "off" ? 1 : (std::max)(1, std::atoi(c.text.c_str()));
             } else if (c.id == "dev_daytime") {
                 // Stellt Uhr und Licht auf die volle Stunde (die Spielzeit läuft weiter, siehe -daytime).
-                const int elapsed = int(s.time() * game::kGameSecondsPerSecond / 60.0);
+                const int elapsed = int((session_ ? session_->time() : 0.0) * game::kGameSecondsPerSecond / 60.0);
                 day_start_ =
                     ((c.value * 60 - elapsed) % game::kMinutesPerDay + game::kMinutesPerDay) % game::kMinutesPerDay;
             }
             log_line("Menü: %s = %s", c.id.c_str(), c.text.empty() ? std::to_string(c.value).c_str() : c.text.c_str());
             break;
     }
+}
+
+MenuKeys GameShell::menu_input(bool may_open, bool keys, int wheel) {
+    MenuKeys out;
+    bool toggle = false;
+    if (menu_.capturing()) {
+        // Tastenfangzeile: die nächste erlaubte Taste wird die Taste des Menüs (Esc bricht ab).
+        for (int vk = 1; vk < 255; ++vk)
+            if (menu_.capture_allowed(vk) && keys_.edge(*window_, vk) && keys) out.captured = vk;
+    } else {
+        toggle = keys_.edge(*window_, fe_->settings().menu_key) && keys;
+    }
+    if (may_open && (sf_.key_f10 || toggle)) {
+        // Ein Testskript darf es ausdrücklich fordern, auch im Hintergrundmodus (HANDBUCH 18 und 30).
+        if (sf_.key_f10 && script_ && !pilot_) menu_.set_allowed(true);
+        if (!menu_.is_open()) menu_.load(fe_->settings());
+        menu_.toggle();
+        log_line("Menü: %s", menu_.is_open() ? "offen" : "zu");
+    } else if (toggle) {
+        log_line("Menü: hier nicht (Karte, Questbuch, Esc-Menü oder Beitritt)");
+    }
+    menu_.set_developer(cheats_.developer && !net_->in_session());
+    if (!menu_.is_open()) return out;
+    if (cheats_.developer && menu_.places().empty()) {
+        try {
+            menu_.set_places(flow::load_places(vfs_));
+            log_line("Teleporter: %zu Orte", menu_.places().size());
+        } catch (const std::exception& e) {
+            log_line("Teleporter: %s", e.what());
+        }
+    }
+    // Tabulator wie die Rad-Tasten: eine Flanke je Bild, mit Umschalt rückwärts.
+    const bool k_tab = keys_.edge(*window_, VK_TAB), k_next = keys_.edge(*window_, VK_NEXT);
+    const bool k_prev = keys_.edge(*window_, VK_PRIOR), shift = manual() && window_->key_down(VK_SHIFT);
+    out.next_tab = sf_.page_down || (keys && (k_next || (k_tab && !shift)));
+    out.prev_tab = sf_.page_up || (keys && (k_prev || (k_tab && shift)));
+    out.wheel = wheel;
+    return out;
+}
+
+void GameShell::draw_menu(Ui& ui, const UiInput& in, const MenuKeys& keys) {
+    if (session_) achievements_.feed(menu_, *session_);
+    menu_.frame(ui, in, keys, cheats_);
+    for (const MenuCommand& cmd : menu_.take_commands()) apply_menu_command(cmd);
+    UiSettings changed;
+    if (menu_.take_settings(&changed)) apply_menu_settings(changed);
+}
+
+void GameShell::menu_without_frame(const UiInput& in, const MenuKeys& keys) {
+    if (!menu_.is_open()) return;
+    game_ui_->begin(nullptr, fe_->ui_scale(r_->width(), r_->height()), in);
+    draw_menu(*game_ui_, in, keys);
+}
+
+void GameShell::jump(const MenuCommand& c) {
+    menu_.close();
+    if (session_ && c.hero_mode != TeleportHero::NewGame) return arrive_jump(c);
+    // A new hero: from the main menu always, from a game when asked for. The running game is left unsaved.
+    jump_ = c;
+    if (session_) flow_.main_menu();
+    game::HeroChoice h;
+    h.hero_class = c.hero_class;
+    h.name = "Tester";
+    flow_.start_game(h);
+}
+
+void GameShell::arrive_jump(const MenuCommand& c) {
+    if (!session_) return;
+    jumped_ = true;
+    session_->mark_cheated();
+    if (c.hero_mode == TeleportHero::Everything) flow::give_everything(*session_);
+    const bool ok = flow::arrive(*session_, c.x, c.y);
+    follow_ = true;
+    const game::Hero& h = session_->game().hero();
+    log_line("Teleporter: %s %d,%d -> %d,%d %s", c.text.c_str(), c.x, c.y, h.cell_x(), h.cell_y(),
+             ok ? "ok" : "kein freier Platz");
+    menu_.set_status((ok ? "Jumped to " : "No free spot at ") + c.text);
 }
 
 // -menukey NAME|ZAHL: Taste des internen Menüs für diesen Lauf (vor dem Frontend, das die Einstellungen übernimmt).
@@ -1083,7 +1194,8 @@ void GameShell::init_menu() {
     // Erkundungslauf).
     cheats_.developer = !auto_.on && !original_ && arg_flag("-cheat-menu");
     if (cheats_.developer) log_line("Cheats: Entwickler-Reiter im internen Menü freigeschaltet");
-    menu_.set_allowed(!auto_.on && !background_mode());
+    menu_test_ = std::getenv("SACRED_MENU_TEST") != nullptr;
+    menu_.set_allowed(!auto_.on && (!background_mode() || menu_test_));
     menu_.set_developer(cheats_.developer);
     menu_.load(fe_->settings());
     const int turbo = turbo_ >= 16 ? 3 : turbo_ >= 8 ? 2 : turbo_ >= 4 ? 1 : 0;
@@ -1101,6 +1213,7 @@ void GameShell::leave_game() {
     set_game_cursor(false);
     autosave_.reset();
     achievements_.reset();
+    jumped_ = false;
     chest_play_.close();
     hud_.set_inventory_open(false);
     book_.reset();
@@ -1321,34 +1434,11 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     // ist, gehören ihm die Tasten wie dem Chat. Jede Taste wird hier genau einmal je Bild abgefragt (KeyEdges).
     const bool manual_keys = this->manual() && !chat_used;
     const int wheel = this->manual() ? window_->take_wheel() / 120 : 0;  // Rasten; ein Rad außerhalb des Menüs verfällt
-    MenuKeys menu_keys;
-    bool k_menu = false;
-    if (menu_.capturing()) {
-        // Tastenfangzeile: die nächste erlaubte Taste wird die Taste des Menüs (Esc bricht ab, siehe unten).
-        for (int vk = 1; vk < 255; ++vk)
-            if (menu_.capture_allowed(vk) && keys_.edge(*window_, vk) && manual_keys) menu_keys.captured = vk;
-    } else {
-        k_menu = keys_.edge(*window_, fe_->settings().menu_key);
-    }
     // Weltkarte und Questbuch zeichnen über dem Menü: bei ihnen gibt es keines.
     const bool covered = maps_.world_open() || book_.is_open();
-    if (running && !covered && !(interact_ && interact_->window_open()) && (sf_.key_f10 || (manual_keys && k_menu))) {
-        // Ein Testskript darf es ausdrücklich fordern, auch im Hintergrundmodus (HANDBUCH 18 und 30).
-        if (sf_.key_f10 && script_ && !pilot_) menu_.set_allowed(true);
-        if (!menu_.is_open()) menu_.load(fe_->settings());
-        menu_.toggle();
-    }
+    const MenuKeys menu_keys = menu_input(running && !covered, manual_keys, wheel);
     if (!running || covered) menu_.close();
-    menu_.set_developer(cheats_.developer && !net_->in_session());
     const bool menu_typing = menu_.is_open();
-    if (menu_typing) {
-        // Tabulator wie die Rad-Tasten: eine Flanke je Bild, mit Umschalt rückwärts.
-        const bool k_tab = keys_.edge(*window_, VK_TAB), k_next = keys_.edge(*window_, VK_NEXT);
-        const bool k_prev = keys_.edge(*window_, VK_PRIOR), shift = this->manual() && window_->key_down(VK_SHIFT);
-        menu_keys.next_tab = sf_.page_down || (manual_keys && (k_next || (k_tab && !shift)));
-        menu_keys.prev_tab = sf_.page_up || (manual_keys && (k_prev || (k_tab && shift)));
-        menu_keys.wheel = wheel;
-    }
     portal_view_.set_map_mode(stone_map_wanted());
     const bool chat_open = chat_used || net_->chat_open() || menu_typing;
     if (running && s.has_character() && !(interact_ && interact_->window_open())) {
@@ -1545,8 +1635,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         const Clock tu;
         // Die Weltkarte hält ein Spiel allein an (0x6C7BB0).
         const bool map_pause = maps_.world_open() && !net_->in_session();
-        if (!map_pause && (!interact_ || !interact_->paused())) s.update(dt);
-        if (!map_pause && interact_) interact_->update(dt);
+        const bool menu_pause = menu_.is_open() && !net_->in_session();
+        if (!map_pause && !menu_pause && (!interact_ || !interact_->paused())) s.update(dt);
+        if (!map_pause && !menu_pause && interact_) interact_->update(dt);
         t_update_ += tu.seconds() * 1000.0;
         if (s.has_combat()) {
             const std::vector<game::CombatEvent> events = s.combat().take_events();
@@ -1574,7 +1665,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         // AutoSave (121): in den ersten freien Platz, benannt nach dem Text des Auftrags. Nicht unter dem Autopiloten,
         // dessen Route die Zeilen des Speicherfensters zählt.
         for (const game::AutoSaveRequest& a : s.host().take_autosaves())
-            if (settings_.opt.autosave && !pilot_ && !net_->in_session() && interact_)
+            if (settings_.opt.autosave && !pilot_ && !jumped_ && !net_->in_session() && interact_)
                 saves_.save(
                     -1,
                     a.key.empty() ? s.data().texts.text_by_number(uint32_t(a.number)) : interact_->display_text(a.key),
@@ -1609,7 +1700,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         // Kinobalken: 30 Bildzeilen je Sekunde bis 64, danach ebenso zurück (0x758ED0).
         cinema_bars_ = std::clamp(cinema_bars_ + float(s.host().cinema() ? 30.0 : -30.0) * float(dt), 0.0f, 64.0f);
         const std::vector<int> films = s.host().take_movies();
-        if (!films.empty())
+        const bool skip = jumped_ && game_time_ < 5.0;  // the opening film of a new game a jump started
+        if (!films.empty() && !skip)
             flow_.game_movies(films);
         else if (s.host().take_leave_game())
             flow_.main_menu();  // InfoPlayer 6 after the end film: the credits follow from the main menu (Extras)
@@ -1722,16 +1814,14 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             Ui& ui = *game_ui_;
             ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
             r_->set_filter(TextureFilter::Linear);
-            portal_view_.frame(ui, *interact_, s, view_, in);
-            interact_view_.frame(ui, *interact_, s, actors_->hits(), in);
+            UiInput below = in;
+            if (menu_.is_open()) below = UiInput(), below.mouse_x = in.mouse_x, below.mouse_y = in.mouse_y;
+            portal_view_.frame(ui, *interact_, s, view_, below);
+            interact_view_.frame(ui, *interact_, s, actors_->hits(), below);
             if (hud_images_ && !menu_.is_open() && !interact_->window_open())
                 draw_ground_tip(ui, *hud_images_, ground_compare_lines(*interact_, hover_, s, tip_compare_), in);
             if (menu_.is_open()) {
-                achievements_.feed(menu_, s);
-                menu_.frame(ui, in, menu_keys, cheats_);
-                for (const MenuCommand& cmd : menu_.take_commands()) apply_menu_command(cmd, s);
-                UiSettings changed;
-                if (menu_.take_settings(&changed)) apply_menu_settings(changed);
+                draw_menu(ui, in, menu_keys);
             }
             achievements_.draw(ui, dt);
         }
@@ -1790,6 +1880,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                      actors_->stats().objects);
         save_shots(capture);
         handle_frontend_events();  // nach end_frame: Anzeigeänderungen gehen nicht mitten im Bild
+    } else {
+        menu_without_frame(in, menu_keys);
     }
 }
 

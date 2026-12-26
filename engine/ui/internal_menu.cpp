@@ -93,16 +93,12 @@ void add_game_entries(std::vector<Entry>& v) {
     v.push_back(Entry{"shared_chest_open", "game", Kind::Action});
 }
 
-struct Spot {
-    const char* id;
-    int x, y, floor;
-};
-// Ziele des Reiters Teleporter: die Stellen der -tp-Zeilen in tools/try.txt (Zellen der Hauptwelt).
-constexpr Spot kSpots[] = {
-    {"tp_chapel", 3237, 2527, 0}, {"tp_village", 3429, 2556, 0}, {"tp_smith", 3255, 2869, 0},
-    {"tp_stable", 3358, 2516, 0}, {"tp_goblins", 2976, 2784, 0}, {"tp_dungeon", 4824, 389, 0},
-    {"tp_stone1", 3355, 2460, 0}, {"tp_stone2", 2642, 3060, 0},
-};
+// Teleporter tab: the groups of flow::PlaceGroup, the hero after the jump, the classes of a new hero.
+constexpr const char* kGroupNames[] = {"tp_waystones", "tp_surface", "tp_interiors"};
+constexpr const char* kHeroNames[] = {"tp_carried", "tp_new", "tp_all"};
+constexpr const char* kClassNames[] = {"seraphim", "gladiator", "mage",  "darkelf",
+                                       "woodelf",  "vampiress", "dwarf", "daemon"};
+constexpr uint32_t kClassIds[] = {1, 2, 3, 4, 5, 6, 8, 9};  // Creature.pak, game/start.cpp
 
 // Zeilen, deren Wert das Menü nicht selbst hält: Zustand der Cheats (die Wirkung bleibt bei flow::apply_cheat) und
 // Schalter der Entwickler. Reihenfolge wie snapshot_.
@@ -200,14 +196,25 @@ constexpr Text kLabels[] = {
     {"item_type", "Item type number", "Gegenstand, Typnummer"},
     {"item_give", "Give the item", "Gegenstand geben"},
     // Teleporter
-    {"tp_chapel", "Chapel", "Kapelle"},
-    {"tp_village", "Village trader", "Händler im Dorf"},
-    {"tp_smith", "Smith", "Schmied"},
-    {"tp_stable", "Stable", "Stall"},
-    {"tp_goblins", "Goblin camp", "Goblinlager"},
-    {"tp_dungeon", "Dungeon", "Verlies"},
-    {"tp_stone1", "Waystone 1", "Teleporterstein 1"},
-    {"tp_stone2", "Waystone 2", "Teleporterstein 2"},
+    {"tp_group", "Where", "Wohin"},
+    {"tp_waystones", "Waystones", "Teleportersteine"},
+    {"tp_surface", "Areas of the world", "Gebiete der Welt"},
+    {"tp_interiors", "Caves and dungeons", "Höhlen und Verliese"},
+    {"tp_place", "Place", "Ort"},
+    {"tp_hero", "Hero after the jump", "Held nach dem Sprung"},
+    {"tp_carried", "As carried", "Wie getragen"},
+    {"tp_new", "As in a new game", "Wie im neuen Spiel"},
+    {"tp_all", "Everything", "Alles"},
+    {"tp_class", "Class of a new hero", "Klasse eines neuen Helden"},
+    {"seraphim", "Seraphim", "Seraphim"},
+    {"gladiator", "Gladiator", "Gladiator"},
+    {"mage", "Battle Mage", "Kampfmagier"},
+    {"darkelf", "Dark Elf", "Dunkelelf"},
+    {"woodelf", "Wood Elf", "Waldelfe"},
+    {"vampiress", "Vampiress", "Vampirin"},
+    {"dwarf", "Dwarf", "Zwerg"},
+    {"daemon", "Daemon", "Dämonin"},
+    {"tp_go", "Jump", "Springen"},
     // Entwickler
     {"dev_weather", "Weather", "Wetter"},
     {"dev_turbo", "Time lapse (draw every Nth frame)", "Zeitraffer (jedes N-te Bild)"},
@@ -216,6 +223,10 @@ constexpr Text kLabels[] = {
 
 // Was eine Zeile bedeutet, wenn der Name nicht reicht.
 constexpr Text kHints[] = {
+    {"tp_place", "Left and right step through the list; digits and Enter go to a number.",
+     "Links und rechts blättern; Ziffern und Enter gehen zu einer Nummer."},
+    {"tp_hero", "From the main menu a new hero is made in every case.",
+     "Aus dem Hauptmenü entsteht in jedem Fall ein neuer Held."},
     {"pickup_auto", "0 everything, 1 gold and unique items, 2 gold only.",
      "0 alles, 1 Gold und Einzigartiges, 2 Gold."},
     {"detail_level", "0 low, 1 medium, 2 high.", "0 niedrig, 1 mittel, 2 hoch."},
@@ -374,7 +385,11 @@ const std::vector<Entry>& InternalMenu::entries() {
         v.push_back(dev_number("item_type", "cheats", 3015, {0, 999999, 1}));
         v.push_back(dev("item_give", "cheats", Kind::Action));
         // Teleporter
-        for (const Spot& s : kSpots) v.push_back(dev(s.id, "teleport", Kind::Action));
+        v.push_back(dev_choice("tp_group", "teleport", kGroupNames, int(std::size(kGroupNames))));
+        v.push_back(dev_number("tp_place", "teleport", 1, {1, 999, 1}));
+        v.push_back(dev_choice("tp_hero", "teleport", kHeroNames, int(std::size(kHeroNames))));
+        v.push_back(dev_choice("tp_class", "teleport", kClassNames, int(std::size(kClassNames))));
+        v.push_back(dev("tp_go", "teleport", Kind::Action));
         // Entwickler
         v.push_back(dev_choice("dev_weather", "developer", kWeatherNames, int(std::size(kWeatherNames))));
         v.push_back(dev_choice("dev_turbo", "developer", kTurboNames, int(std::size(kTurboNames))));
@@ -526,19 +541,51 @@ void InternalMenu::after() {
         commands_.push_back(c);
         if (i < kTrackedCheats) menu_.set(kTracked[i], snapshot_[i]);
     }
+    clamp_place();
     persist();
+}
+
+void InternalMenu::set_places(std::vector<flow::Place> places) {
+    places_ = std::move(places);
+    clamp_place();
+}
+
+int InternalMenu::places_in_group() const {
+    const auto group = flow::PlaceGroup(menu_.value("tp_group"));
+    return int(
+        std::count_if(places_.begin(), places_.end(), [group](const flow::Place& p) { return p.group == group; }));
+}
+
+// A new group starts at its first place; the number never runs past the last one.
+void InternalMenu::clamp_place() {
+    const int group = menu_.value("tp_group");
+    if (group != group_) menu_.set("tp_place", 1);
+    group_ = group;
+    const int count = places_in_group();
+    if (count > 0 && menu_.value("tp_place") > count) menu_.set("tp_place", count);
+}
+
+const flow::Place* InternalMenu::selected_place() const {
+    const auto group = flow::PlaceGroup(menu_.value("tp_group"));
+    int left = menu_.value("tp_place");
+    for (const flow::Place& p : places_)
+        if (p.group == group && --left == 0) return &p;
+    return nullptr;
 }
 
 void InternalMenu::act(const char* id) {
     const std::string s = id;
     MenuCommand c;
-    for (const Spot& spot : kSpots)
-        if (s == spot.id) {
-            c.kind = MenuCommand::Kind::Teleport;
-            c.x = spot.x, c.y = spot.y, c.floor = spot.floor;
-            commands_.push_back(c);
-            return;
-        }
+    if (s == "tp_go") {
+        const flow::Place* p = selected_place();
+        if (!p) return;
+        c.kind = MenuCommand::Kind::Teleport;
+        c.x = p->x, c.y = p->y, c.text = p->name;
+        c.hero_mode = TeleportHero(menu_.value("tp_hero"));
+        c.hero_class = kClassIds[menu_.value("tp_class")];
+        commands_.push_back(c);
+        return;
+    }
     if (s == "achievements_list" || s == "stats_list") {
         page_stats_ = s == "stats_list";
         page_.open();
@@ -818,7 +865,10 @@ void InternalMenu::draw_row(Ui& ui, const RectF& r, const Entry& e, bool sel) co
     ui.text_fit(label.empty() ? e.id : label, st, TextSlot{r.x + 8, base, r.w - kValW - 16, TextAlign::Left});
     const float vx0 = r.x + r.w - kValW;
     std::string value = menu_.shown(e);
-    if (sel && !edit_.empty() && e.kind == Kind::Number) value = edit_ + "_";
+    if (sel && !edit_.empty() && e.kind == Kind::Number)
+        value = edit_ + "_";
+    else if (std::string_view(e.id) == "tp_place")
+        if (const flow::Place* p = selected_place()) value += "/" + std::to_string(places_in_group()) + "  " + p->name;
     if (e.kind == Kind::Number || e.kind == Kind::Choice) {
         TextStyle arrow = row;
         arrow.color = sel ? kHover : kDim;

@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "flow/cheats.h"
+#include "flow/places.h"
 #include "gfx/types.h"
 #include "re/menu.h"
 #include "ui/achievement_page.h"
@@ -35,10 +36,13 @@ std::string ini_text(const IniMap& m);
 // Store für re::menu::Menu über einer solchen Tabelle; der Abschnitt zählt nicht. Unbekannte Schlüssel bleiben.
 re::menu::Store ini_store(IniMap& m);
 
+// What the hero has after a jump of the Teleporter tab.
+enum class TeleportHero : uint8_t { Carried, NewGame, Everything };
+
 struct MenuCommand {
     enum class Kind : uint8_t {
         Cheat,      // cheat: flow::apply_cheat
-        Teleport,   // Held auf die Zelle (x, y), Ebene floor
+        Teleport,   // to the place (x, y) named text, with the hero of hero_mode
         Set,        // Schalter des Reiters Entwickler: id und value (dev_weather, dev_turbo, dev_daytime)
         SaveNow,    // Zeile "Jetzt speichern" im Reiter Spiel (Auto-Save, flow/autosave.h)
         OpenChest,  // Zeile "Gemeinsame Truhe öffnen" im Reiter Spiel (game/shared_chest.h)
@@ -46,7 +50,9 @@ struct MenuCommand {
     Kind kind = Kind::Cheat;
     CheatCommand cheat;
     int x = 0, y = 0, floor = 0;
-    std::string id, text;  // text: Name der gewählten Stufe (rain, 4, ...)
+    TeleportHero hero_mode = TeleportHero::Carried;
+    uint32_t hero_class = 1;  // of a new hero (Creature.pak id), if one is made
+    std::string id, text;     // text: Name der gewählten Stufe (rain, 4, ...)
     int value = 0;
 };
 
@@ -96,6 +102,12 @@ public:
     // Dieselbe Seite für die Sitzungsstatistik (Zeile "Sitzungsstatistik anzeigen", Karte #3345).
     bool stats_open() const { return page_.is_open() && page_stats_; }
     void set_stats(std::vector<AchievementRow> rows, std::string note);
+    // Destinations of the Teleporter tab (flow/places.h), from the game data.
+    void set_places(std::vector<flow::Place> places);
+    const std::vector<flow::Place>& places() const { return places_; }
+    // The place of the rows Where and Place, nullptr without places.
+    const flow::Place* selected_place() const;
+
     // Zeile unter dem Menü (Antwort auf den letzten Befehl).
     void set_status(std::string text) { status_ = std::move(text); }
     const std::string& status() const { return status_; }
@@ -140,6 +152,8 @@ private:
     };
     Layout layout(Ui& ui) const;
     void act(const char* id);
+    int places_in_group() const;
+    void clamp_place();
     void before();
     void after();
     void persist();
@@ -168,6 +182,8 @@ private:
     std::vector<int> snapshot_;  // Werte der beobachteten Zeilen vor einer Eingabe
     std::vector<MenuCommand> commands_;
     std::string edit_, status_;
+    std::vector<flow::Place> places_;
+    int group_ = 0;                           // tp_group of the last input: a change starts at its first place
     RectF window_{};                          // Bildschirm, w = 0 ohne
     std::vector<RectF> row_hits_, tab_hits_;  // Bildschirm
     std::vector<std::string> row_ids_;

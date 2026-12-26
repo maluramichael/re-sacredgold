@@ -353,12 +353,26 @@ SACRED_TEST(internal_menu_item_typing) {
 SACRED_TEST(internal_menu_teleport_developer) {
     MenuRig rig;
     open_developer(rig);
-    // Teleporter: ein Befehl mit der Stelle aus tools/try.txt.
-    rig.trigger("teleport", "tp_goblins");
+    // Teleporter: the rows choose among the places handed in, Jump sends one command.
+    rig.menu.set_places({{flow::PlaceGroup::Waystone, "Waystone 1", 3357, 2459},
+                         {flow::PlaceGroup::Interior, "Alpha", 100, 200},
+                         {flow::PlaceGroup::Interior, "Beta", 300, 400}});
+    rig.trigger("teleport", "tp_go");
     std::vector<MenuCommand> c = rig.menu.take_commands();
-    check(c.size() == 1 && c[0].kind == MenuCommand::Kind::Teleport && c[0].x == 2976 && c[0].y == 2784 &&
-              c[0].floor == 0,
-          "Teleporter: Goblinlager 2976,2784");
+    check(c.size() == 1 && c[0].kind == MenuCommand::Kind::Teleport && c[0].x == 3357 && c[0].y == 2459 &&
+              c[0].hero_mode == TeleportHero::Carried && c[0].hero_class == 1,
+          "Jump: the first waystone, the hero as carried");
+    rig.menu.set_value("tp_group", 2);
+    rig.menu.set_value("tp_place", 7);
+    check(rig.menu.value("tp_place") == 2, "the number stops at the last place of the group");
+    rig.menu.set_value("tp_hero", 2);
+    rig.menu.set_value("tp_class", 6);
+    rig.trigger("teleport", "tp_go");
+    c = rig.menu.take_commands();
+    check(c.size() == 1 && c[0].text == "Beta" && c[0].hero_mode == TeleportHero::Everything && c[0].hero_class == 8,
+          "Jump: second dungeon, everything, a dwarf");
+    rig.menu.set_value("tp_group", 0);
+    check(rig.menu.value("tp_place") == 1, "a new group starts at its first place");
 
     // Entwickler: Schalter als Set-Befehle mit dem Namen der Stufe.
     rig.menu.select_tab(rig.tab_of("developer"));

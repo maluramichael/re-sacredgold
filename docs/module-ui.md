@@ -113,7 +113,7 @@ Eigene Ergänzung der Engine nach re-playbook HANDBUCH 37, im Original gibt es n
 
 **Taste.** `menu_key` in der `sacred.ini` (Name wie `F10`, Vorgabe F10; erlaubt sind F1 bis F7, F10 bis F12, Insert, Delete, Home, End, Pause, ScrollLock und die Taste links der 1; F8 und F9 bleiben Schnellladen und Schnellspeichern des Spiels, Esc und Enter gehören dem Menü). Einstellbar im Launcher (Reiter Controls), im Menü selbst (Reiter Steuerung: Enter, dann die nächste Taste; Esc bricht ab) und beim Start mit `-menukey <Name oder Zahl>`. Das Menü schließt dieselbe Taste oder Esc.
 
-**Wann.** Im laufenden Spiel, nicht im Esc-Menü, nicht bei offener Weltkarte, offenem Questbuch oder Dialogfenster (die zeichnen darüber). Im Original-Modus und im Mehrspielerspiel ist es erreichbar, aber nur mit den Reitern Oberfläche, Grafik, Ton, Steuerung, Spiel. Die Reiter Cheats, Teleporter und Entwickler (`Entry.developer`, Beschreibung der Cheats in `docs/module-hud.md`) gibt es nur mit `-cheat-menu` (Launcher, Reiter Try), nie im Original-Modus, nie im Autopiloten, nie im Mehrspielerspiel. Im Hintergrundmodus (`SACRED_BACKGROUND=1`) und im Autopiloten öffnet es nie (`Menu::set_allowed(false)`), außer ein Testskript fordert es mit `key f10` ausdrücklich (`pgup`, `pgdn` wechseln die Reiter).
+**Wann.** Im Hauptmenü und im laufenden Spiel (auch über einem Dialogfenster, das dann keine Klicks bekommt), nicht im Esc-Menü, nicht bei offener Weltkarte oder offenem Questbuch (die zeichnen darüber). Solange es offen ist, steht das Spiel still (nicht im Mehrspieler). Im Original-Modus und im Mehrspielerspiel ist es erreichbar, aber nur mit den Reitern Oberfläche, Grafik, Ton, Steuerung, Spiel. Die Reiter Cheats, Teleporter und Entwickler (`Entry.developer`, Beschreibung der Cheats in `docs/module-hud.md`) gibt es nur mit `-cheat-menu` (Launcher, Reiter Try), nie im Original-Modus, nie im Autopiloten, nie im Mehrspielerspiel. Im Hintergrundmodus (`SACRED_BACKGROUND=1`) und im Autopiloten öffnet es nie (`Menu::set_allowed(false)`), außer ein Testskript fordert es mit `key f10` ausdrücklich (`pgup`, `pgdn` wechseln die Reiter) oder `SACRED_MENU_TEST` ist gesetzt (dann gelten auch die Tasten an das Fenster).
 
 | Reiter | Zeilen (Schlüssel der `sacred.ini`) | Wirkung |
 |---|---|---|
@@ -123,10 +123,22 @@ Eigene Ergänzung der Engine nach re-playbook HANDBUCH 37, im Original gibt es n
 | Controls | `menu_key` | sofort |
 | Game | `autosave` (Speicherpunkte der Quests, Original), `modern_autosave`, `autosave_minutes`, `autosave_slots`, `autosave_wait_combat`, Zeile `autosave_now` (Jetzt speichern), `explore_map`, `pickup_anim`, `pickup_auto`, `auto_track`, `compare_tooltip`, `achievements`, Zeile `achievements_list` (Erfolge anzeigen) | `autosave`, die Schlüssel des Auto-Saves der Engine (`GameShell::autosave_frame` liest `settings_` in jedem Bild) und `explore_map` sofort, die übrigen nur gespeichert; "Jetzt speichern" ist ein Befehl (`MenuCommand::Kind::SaveNow`); `achievements` wirkt sofort (`app/achievement_play.cpp`), "Erfolge anzeigen" öffnet die nur lesende Liste `ui/achievement_page.*` an der Stelle der Reiter (Esc oder Enter zurück, `docs/module-events.md`) |
 | Cheats | god, kill, unseen, speed, heal, killall, level, attr, skill, gold1, gold2, arts, item_type, item_give | `flow::apply_cheat`, siehe `docs/module-hud.md` |
-| Teleporter | Kapelle, Händler im Dorf, Schmied, Stall, Goblinlager, Verlies, zwei Teleportersteine | `GameShell::teleport` auf die Zellen der `-tp`-Zeilen aus `tools/try.txt`; die Weltkarte der Teleportersteine bleibt, wie sie ist |
+| Teleporter | `tp_group`, `tp_place`, `tp_hero`, `tp_class`, `tp_go` | see "Teleporter tab" below; the world map of the waystones stays as it is |
 | Developer | `dev_weather` (Sektoren, Regen, Nebel, Schnee, keines), `dev_turbo` (aus, 4, 8, 16), `dev_daytime` (Stunde) | wie `-weather`, `-turbo`, `-daytime`; nicht gespeichert |
 
 Die Zeile zur gewählten Zeile unter dem Fenster nennt "wirkt nach Neustart" bzw. "das Spiel wertet es noch nicht aus" (belegt: außer `Optionen` des Frontends liest nichts in `app/` diese Werte; `grep` über `pickup_`, `auto_track`, `voice_volume`, `detail_level`, `fsaa`, `settings_.opt.sound`).
+
+### Teleporter tab
+
+For testers (card SAC-6374). The list comes from the game data (`engine/flow/places.*`, loaded by `engine/flow/teleport.*`):
+
+- the waystones of the world map (the cells of jump table `0x6C92C0`, `world/map_data.h`);
+- one spot for every area of the main world (the area byte `+0x2C0` of `sectors.keyx`; the Underworld lies in the same block of sectors);
+- every other block of neighbouring sectors, that is every cave, cellar and dungeon, named after the arrival position in `DefPos.bin` that lies in it (`tpreinz...`, `..._rein_ziel`), without one `unnamed x,y`.
+
+The hero lands on the nearest free cell with room to walk. `tp_hero`: as carried (the running hero moves), as in a new game (a new hero of `tp_class`; from the main menu always), everything (all combat arts, level 50, a million gold). A jump sets the cheat mark and switches off the auto-save of the engine and of the quests for that game, so no slot of the player is written by itself. F10 is a system key: `engine/platform/window.cpp` keeps its messages away from `DefWindowProc`.
+
+Tests: `tests/test_teleporter.cpp` (`teleporter_list`, `teleporter_every_place_loads`: all 239 places of the GOG data, `app_internal_menu_teleports`: the program itself with key messages, from the main menu and from a level).
 
 **Speichern.** Die `sacred.ini` kennt keine Abschnitte. `InternalMenu::load` liest die Zeilen von `format_settings` in eine Map (`ini_lines`, `ini_store`), das Menü ändert nur ihre Einträge, `parse_settings` macht daraus wieder `UiSettings`, das Spiel gibt sie an `Frontend::set_settings` und `save_settings` (nie unter dem Autopiloten). `Menu::save` schreibt jeden Eintrag, deshalb geht nur zurück, was der Spieler geändert hat: ein `ui_scale` von 1.25, den die Liste nicht kennt, bleibt so stehen. Ungültige Werte gelten beim Laden als Vorgabe, unbekannte Schlüssel bleiben in der Map (die Datei selbst schreibt `format_settings` immer vollständig in fester Reihenfolge).
 

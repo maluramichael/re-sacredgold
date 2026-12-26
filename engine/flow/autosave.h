@@ -44,6 +44,7 @@ struct AutosaveContext {
     bool autopilot = false;
     bool background = false;
     bool multiplayer_guest = false;
+    bool jumped = false;  // reached by the Teleporter tab: the player's slots stay
 };
 
 // Die Einstellung, soweit sie hier gilt: aus, wo der Auto-Save nie läuft.

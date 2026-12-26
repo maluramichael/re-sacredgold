@@ -314,6 +314,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
                 if (wp == VK_OEM_MINUS || wp == VK_SUBTRACT) --plus_minus_;
             }
             if (wp == VK_ESCAPE && escape_closes_) closed_ = true;
+            if (wp == VK_F10) return 0;  // system key: DefWindowProc would enter the menu mode
             break;
         case WM_SYSCOMMAND:
             // Alt allein hält im Spiel die Gegenstände vorn und darf nicht in den Menümodus führen.
@@ -341,6 +342,7 @@ LRESULT Window::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
         case WM_KEYUP:
         case WM_SYSKEYUP:
             keys_[wp & 0xff] = false;
+            if (wp == VK_F10) return 0;
             break;
         case WM_KILLFOCUS:
             disarm_capture();
