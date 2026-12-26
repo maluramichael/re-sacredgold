@@ -247,6 +247,8 @@ private:
         int onto_tries = 0;
         uint64_t walked = 0;  // Bild des letzten Klicks zum Laufen
         std::map<uint32_t, int> attempts;
+        double held_x = 0, held_y = 0;  // "hunt": where he stood at the last look at an approach
+        int held = 0;                   // looks in a row without a step
         std::set<uint32_t> refused;
         // "march": der geplante Weg, wie weit er darauf ist, sein Ziel und die Stellen, an denen er hing.
         std::vector<game::CellPos> way;

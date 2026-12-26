@@ -867,7 +867,9 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     if (!session || !session->has_combat() || v.state() != State::Playing) return Step::Busy;
     const int cx = number(s, 0), cy = number(s, 1), radius = number(s, 2);
-    const bool finish = s.args.size() > 3 && s.args[3] == "finish";
+    // A fourth value names one he has to kill wherever it is (the leader whose death opens the door).
+    const game::Creature* named =
+        s.args.size() > 3 ? session->population().find_creature(s.args[3]) : nullptr;
     const game::Hero& h = session->game().hero();
     uint32_t target = 0;
     double best = 1e18;
@@ -875,10 +877,7 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
         if (c.gone || st_.refused.count(c.id) || !session->combat().attackable(c.id)) continue;
         const bool here = cells(c.cell_x(), c.cell_y(), cx, cy) <= radius;
         const bool on_me = engaged(*session, c.id) && cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) <= 6;
-        // "finish": one he went for that walks off is finished too (the leader whose death opens the door).
-        const bool gone_off =
-            finish && st_.attempts.count(c.id) && cells(c.cell_x(), c.cell_y(), cx, cy) <= radius + 20;
-        if (!here && !on_me && !gone_off) continue;
+        if (!here && !on_me && !(named && c.id == named->id)) continue;
         const double d = std::hypot(c.x - h.x, c.y - h.y);
         if (d < best) best = d, target = c.id;
     }
@@ -902,6 +901,14 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
         if (close_by && blows_in_vain(*session, target)) return Step::Busy;
         if (close_by && !session->combat().hero_dead() && use_art(v, target)) return Step::Busy;
         if (hf.target == target && hf.phase != game::HeroFight::Phase::Idle) {
+            // An approach that ends before a closed door never arrives: after 10 s without a step he lets that one be.
+            const bool held = hf.phase == game::HeroFight::Phase::Approach && h.x == st_.held_x && h.y == st_.held_y;
+            st_.held = held ? st_.held + 1 : 0;
+            st_.held_x = h.x, st_.held_y = h.y;
+            if (st_.held > 40) {
+                st_.refused.insert(target);
+                say(format("Kreatur %u (Typ %d): er kommt nicht näher", target, c->type));
+            }
             cooldown_ = 15;
             return Step::Busy;
         }

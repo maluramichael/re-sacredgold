@@ -31,7 +31,7 @@ shot 82-heart-taken
 gate 6050 2521 2348 1943
 wait 5
 shot 83-upstairs
-march res:18237 4
+march 2319 1936 1          # into mieseSau74 (2317..2321, 1934..1938): it brings Shaddar, march 4 can end outside
 wait 3
 shot 84-throne-hall
 wait 10

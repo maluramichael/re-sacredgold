@@ -26,7 +26,7 @@
 //                           The cell itself counts, not the one next to it: a trigger area can be a single cell
 //   gate <Name> <zx> <zy>   dasselbe für ein benanntes Objekt (Teleporter eines Skripts)
 //   hunt <cx> <cy> <r>      hingehen und jede angreifbare Kreatur bis r Zellen um die Stelle bekämpfen
-//   hunt <cx> <cy> <r> finish  dazu jede angegangene, die weggeht, bis r + 20 (Anführer mit Folge)
+//   hunt <cx> <cy> <r> <Name>  dazu die genannte, wo sie auch ist (Anführer mit Folge)
 //   loot <r>                liegende Gegenstände bis r Zellen um den Helden anklicken
 //                           a thing whose pickup runs a script and that no click reaches: he walks up to it
 //   equip                   Inventar öffnen und einen Gegenstand aus dem Rucksack anlegen (schließen: key i)
