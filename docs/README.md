@@ -10,6 +10,7 @@ Eine Zeile je Datei. Suchen mit `git grep "Begriff" docs`.
 - [slice.md](slice.md): Oracle (the original on a hidden desktop) and checkpoints
 - [abweichungen.md](abweichungen.md): wo die Engine bewusst oder noch fehlerhaft abweicht
 - [progress.md](progress.md): Fortschritt aus dem letzten vollen Testlauf (erzeugt)
+- [testing.md](testing.md): what testers can play, with videos of the original (English)
 
 ## Spiel durchspielen
 

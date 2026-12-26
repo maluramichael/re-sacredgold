@@ -1,0 +1,72 @@
+name: Test report
+description: You played a part of the game and want to tell us how it went, also when everything was fine
+body:
+  - type: markdown
+    attributes:
+      value: Screenshots always help. Please do not attach game files.
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: Region, quest or cave, and your class.
+      placeholder: Bellevue, the quest with the stolen horse, Seraphim
+    validations:
+      required: true
+  - type: textarea
+    id: right
+    attributes:
+      label: What felt right
+      description: Useful too, then we leave it alone.
+    validations:
+      required: false
+  - type: textarea
+    id: differences
+    attributes:
+      label: What was off
+      description: One line each is enough. Feel, speed, health and damage, mechanics, enemies, quests, language.
+    validations:
+      required: false
+  - type: dropdown
+    id: source
+    attributes:
+      label: How do you know?
+      options: [I played the original next to it, A video of the original, From memory]
+    validations:
+      required: true
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or clip
+      description: Drag them in here. Best are two of the same spot, the original and ours.
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language you played in
+      options: [English, German]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of the engine
+      description: Bottom left in the launcher.
+    validations:
+      required: true
+  - type: dropdown
+    id: game
+    attributes:
+      label: Your copy of the game
+      options: [GOG, Retail DVD, Steam, Not sure]
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: System, difficulty, controls
+      placeholder: Windows 11, bronze, original mode off
+  - type: checkboxes
+    id: credit
+    attributes:
+      label: Contributors
+      options:
+        - label: You may show my GitHub name and avatar in the README
