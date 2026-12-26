@@ -12,3 +12,5 @@ wait 1
 click credits
 wait 6
 shot 103-credits
+# A video at 20x still shows the credits for about five seconds.
+wait 100

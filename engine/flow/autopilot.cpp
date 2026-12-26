@@ -1536,6 +1536,7 @@ bool Autopilot::rest(const game::HeroCharacter& hero) {
     rested_ += kPause;
     section_limit_ += kPause;  // resting does not count against the limit of the section
     still_since_ = frames_;
+    rest_until_ = frames_ + kPause;
     cooldown_ = kPause;
     return true;
 }

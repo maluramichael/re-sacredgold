@@ -233,7 +233,7 @@ private:
     std::unique_ptr<AudioDevice> dev_;
     std::unique_ptr<Recorder> rec_;  // -showcase-record
     bool rec_due_ = false;           // dieser Logikschritt ist ein Videobild
-    uint64_t video_steps_ = 0;       // Autopilot: Logikschritte außerhalb der Filme (Länge des Videos in 1x)
+    uint64_t video_steps_ = 0;       // Autopilot: Logikschritte im Video (ohne Filme, Rast gekürzt), Länge in 1x
     std::unique_ptr<SoundBank> bank_;
     std::unique_ptr<flow::SoundOutput> output_;
     flow::Soundtrack soundtrack_;
@@ -2320,8 +2320,10 @@ int GameShell::run() {
         // Zeitraffer: Bilder mit Eingaben zeichnen immer, Dialogfenster werten Klicks beim Zeichnen aus.
         const bool input =
             in.mouse_down || in.mouse_released || in.key_enter || in.key_escape || !in.typed.empty() || menu_.is_open();
-        if (auto_.on && !film) ++video_steps_;
-        rec_due_ = rec_ && !film && rec_->step();
+        // A recording leaves out the films and 9 of 10 steps of a rest: the hero only stands there.
+        const bool cut = film || (pilot_ && pilot_->pilot().idle_frame());
+        if (auto_.on && !cut) ++video_steps_;
+        rec_due_ = rec_ && !cut && rec_->step();
         if (auto_.showcase) {
             // Menüs und Ladebilder werten Klicks beim Zeichnen aus und bleiben ganz; ausgelassen wird nur in Spiel
             // und Filmen.
@@ -2371,7 +2373,8 @@ int GameShell::run() {
             break;
     }
     movie_.reset();
-    if (auto_.on) log_line("Autopilot: %.0f s Video in 1x (ohne Filme)", double(video_steps_) / Recorder::kFps);
+    if (auto_.on)
+        log_line("Autopilot: %.0f s Video in 1x (ohne Filme, Rast gekürzt)", double(video_steps_) / Recorder::kFps);
     if (rec_ && !rec_->finish()) log_line("Aufnahme: ffmpeg ohne Ergebnis, siehe %s", auto_.record.c_str());
     leave_game();
     net_->leave(now_);

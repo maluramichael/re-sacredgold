@@ -92,7 +92,8 @@ public:
 
     AutopilotResult result() const { return result_; }
     int helps() const { return helps_; }
-    const std::string& step_label() const { return step_; }  // "S6"
+    const std::string& step_label() const { return step_; }                         // "S6"
+    bool idle_frame() const { return frames_ < rest_until_ && frames_ % 10 != 0; }  // resting
     // Einblendung des Schaufensters, mehrere Zeilen möglich; recording: section and step only.
     std::string overlay(bool recording) const;
     // Nur Abschnitte bis zu diesem Namen (SACRED_PLAY_TO), leer: alle.
@@ -182,8 +183,7 @@ private:
     bool tidy(AutopilotView& v);
     // "wait" is over; its time also runs while he fights.
     bool waited(const RouteStep& s);
-    // Counts a blow at the enemy; true when kVainBlows of them took no health (something stands between the two): then
-    // he has to strike from somewhere else.
+    // Counts a blow at the enemy; true after kVainBlows without damage: something is between them, move elsewhere.
     bool blows_in_vain(const game::GameSession& s, uint32_t enemy);
     // Hurt, hardly a potion left and nobody around: stands still until his health is back.
     bool rest(const game::HeroCharacter& hero);
@@ -209,7 +209,7 @@ private:
     float mx_ = -1, my_ = -1;
     bool left_ = false, right_ = false;
     int cooldown_ = 0;
-    uint64_t frames_ = 0;
+    uint64_t frames_ = 0, rest_until_ = 0;  // rest_until_: end of the rest pause
     uint64_t section_start_ = 0, step_start_ = 0;
     int section_limit_ = 0;  // Bilder
     std::string step_ = "S0";
