@@ -117,25 +117,31 @@ std::vector<Place> build_places(const std::vector<SectorPoint>& sectors, const s
     return out;
 }
 
-bool free_spot(const std::function<bool(int, int)>& walkable, int& x, int& y, int radius) {
+namespace {
+
+// At least 64 cells can be walked from here. tried keeps the cells of the pockets already looked at.
+bool roomy(const std::function<bool(int, int)>& walkable, std::set<Grid>& tried, Grid from) {
     constexpr size_t kRoom = 64;
+    if (tried.count(from) || !walkable(from.first, from.second)) return false;
+    std::vector<Grid> area{from};
+    tried.insert(from);
+    for (size_t i = 0; i < area.size() && area.size() < kRoom; ++i) {
+        const Grid c = area[i];
+        for (const Grid n : {Grid{c.first + 1, c.second}, Grid{c.first - 1, c.second}, Grid{c.first, c.second + 1},
+                             Grid{c.first, c.second - 1}})
+            if (!tried.count(n) && walkable(n.first, n.second)) tried.insert(n), area.push_back(n);
+    }
+    return area.size() >= kRoom;
+}
+
+}  // namespace
+
+bool free_spot(const std::function<bool(int, int)>& walkable, int& x, int& y, int radius) {
     std::set<Grid> tried;
-    const auto roomy = [&](int sx, int sy) {
-        if (tried.count({sx, sy}) || !walkable(sx, sy)) return false;
-        std::vector<Grid> area{{sx, sy}};
-        tried.insert({sx, sy});
-        for (size_t i = 0; i < area.size() && area.size() < kRoom; ++i) {
-            const Grid c = area[i];
-            for (const Grid n : {Grid{c.first + 1, c.second}, Grid{c.first - 1, c.second}, Grid{c.first, c.second + 1},
-                                 Grid{c.first, c.second - 1}})
-                if (!tried.count(n) && walkable(n.first, n.second)) tried.insert(n), area.push_back(n);
-        }
-        return area.size() >= kRoom;
-    };
     for (int r = 0; r <= radius; ++r)
         for (int dy = -r; dy <= r; ++dy)
             for (int dx = -r; dx <= r; dx += (dy == -r || dy == r || r == 0) ? 1 : 2 * r)
-                if (roomy(x + dx, y + dy)) {
+                if (roomy(walkable, tried, {x + dx, y + dy})) {
                     x += dx, y += dy;
                     return true;
                 }

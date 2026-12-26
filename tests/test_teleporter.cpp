@@ -68,7 +68,6 @@ SACRED_TEST_DATA(teleporter_every_place_loads) {
             if (flow::arrive(*s, p.x, p.y)) {
                 for (int i = 0; i < 3; ++i) s->update(0.05), in.update(0.05);
                 const game::Hero& h = s->game().hero();
-                std::printf("TP %d,%d\n", h.cell_x(), h.cell_y());
                 ok = s->terrain().walkable(h.cell_x(), h.cell_y(), h.floor);
                 why = "not on free ground after a step";
                 const int off = (std::max)(std::abs(h.cell_x() - p.x), std::abs(h.cell_y() - p.y));
@@ -98,6 +97,11 @@ struct Game {
     HWND window = nullptr;
     std::string log;
 
+    Game() = default;
+    Game(const Game&) = delete;
+    Game& operator=(const Game&) = delete;
+    Game(Game&&) = delete;
+    Game& operator=(Game&&) = delete;
     ~Game() {
         if (!pi.hProcess) return;
         if (WaitForSingleObject(pi.hProcess, 0) != WAIT_OBJECT_0) TerminateProcess(pi.hProcess, 124);

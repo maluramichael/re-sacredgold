@@ -152,6 +152,11 @@ private:
     void apply_menu_command(const MenuCommand& c);
     // Internal menu (main menu and game): the menu key, tab keys and the wheel of this frame.
     MenuKeys menu_input(bool may_open, bool keys, int wheel);
+    bool menu_key(bool keys, MenuKeys& out);  // true: the menu key was pressed in this frame
+    void toggle_menu();
+    void load_menu_places();
+    // Over the main menu: fills to_frontend, which holds nothing but the pointer while the menu is open.
+    MenuKeys main_menu_keys(const UiInput& in, UiInput& to_frontend);
     void draw_menu(Ui& ui, const UiInput& in, const MenuKeys& keys);
     // A minimized window draws no frame: the open menu still takes its keys.
     void menu_without_frame(const UiInput& in, const MenuKeys& keys);
@@ -587,16 +592,8 @@ void GameShell::frame_menu(const UiInput& in) {
             log_line("Sitzung: %s", fe_->net_status().c_str());
         }
     }
-    const int wheel = manual() ? window_->take_wheel() / 120 : 0;
-    const bool was_open = menu_.is_open();
-    const MenuKeys menu_keys = menu_input(!net_->joining(), manual(), wheel);
-    if (in.key_escape && menu_.is_open()) menu_.back();
-    UiInput to_menu = in;
-    if (was_open || menu_.is_open()) {
-        UiInput none;
-        none.mouse_x = in.mouse_x, none.mouse_y = in.mouse_y;
-        to_menu = none;
-    }
+    UiInput to_menu;
+    const MenuKeys menu_keys = main_menu_keys(in, to_menu);
     Image capture;
     if (begin_ui_frame()) {
         fe_->frame(r_.get(), r_->width(), r_->height(), to_menu);
@@ -914,13 +911,13 @@ void GameShell::frame_loading() {
     }
     apply_start_teleport();
     apply_start_wear();
-    if (jump_) {
+    const bool jumping = jump_.has_value();
+    if (jumping) {
         arrive_jump(*jump_);
         jump_.reset();
-        flow_.loading_done({}, false);
-        return;
+        cues.clear();
     }
-    flow_.loading_done(cues, !arg_flag("-no-intro"));
+    flow_.loading_done(cues, !jumping && !arg_flag("-no-intro"));
 }
 
 void GameShell::apply_start_teleport() {
@@ -1093,35 +1090,42 @@ void GameShell::apply_menu_command(const MenuCommand& c) {
     }
 }
 
+bool GameShell::menu_key(bool keys, MenuKeys& out) {
+    if (!menu_.capturing()) return keys_.edge(*window_, fe_->settings().menu_key) && keys;
+    // Tastenfangzeile: die nächste erlaubte Taste wird die Taste des Menüs (Esc bricht ab).
+    for (int vk = 1; vk < 255; ++vk)
+        if (menu_.capture_allowed(vk) && keys_.edge(*window_, vk) && keys) out.captured = vk;
+    return false;
+}
+
+void GameShell::toggle_menu() {
+    // Ein Testskript darf es ausdrücklich fordern, auch im Hintergrundmodus (HANDBUCH 18 und 30).
+    if (sf_.key_f10 && script_ && !pilot_) menu_.set_allowed(true);
+    if (!menu_.is_open()) menu_.load(fe_->settings());
+    menu_.toggle();
+    log_line("Menü: %s", menu_.is_open() ? "offen" : "zu");
+}
+
+void GameShell::load_menu_places() {
+    if (!cheats_.developer || !menu_.places().empty()) return;
+    try {
+        menu_.set_places(flow::load_places(vfs_));
+        log_line("Teleporter: %zu Orte", menu_.places().size());
+    } catch (const std::exception& e) {
+        log_line("Teleporter: %s", e.what());
+    }
+}
+
 MenuKeys GameShell::menu_input(bool may_open, bool keys, int wheel) {
     MenuKeys out;
-    bool toggle = false;
-    if (menu_.capturing()) {
-        // Tastenfangzeile: die nächste erlaubte Taste wird die Taste des Menüs (Esc bricht ab).
-        for (int vk = 1; vk < 255; ++vk)
-            if (menu_.capture_allowed(vk) && keys_.edge(*window_, vk) && keys) out.captured = vk;
-    } else {
-        toggle = keys_.edge(*window_, fe_->settings().menu_key) && keys;
-    }
-    if (may_open && (sf_.key_f10 || toggle)) {
-        // Ein Testskript darf es ausdrücklich fordern, auch im Hintergrundmodus (HANDBUCH 18 und 30).
-        if (sf_.key_f10 && script_ && !pilot_) menu_.set_allowed(true);
-        if (!menu_.is_open()) menu_.load(fe_->settings());
-        menu_.toggle();
-        log_line("Menü: %s", menu_.is_open() ? "offen" : "zu");
-    } else if (toggle) {
+    const bool toggle = menu_key(keys, out);
+    if (may_open && (sf_.key_f10 || toggle))
+        toggle_menu();
+    else if (toggle)
         log_line("Menü: hier nicht (Karte, Questbuch, Esc-Menü oder Beitritt)");
-    }
     menu_.set_developer(cheats_.developer && !net_->in_session());
     if (!menu_.is_open()) return out;
-    if (cheats_.developer && menu_.places().empty()) {
-        try {
-            menu_.set_places(flow::load_places(vfs_));
-            log_line("Teleporter: %zu Orte", menu_.places().size());
-        } catch (const std::exception& e) {
-            log_line("Teleporter: %s", e.what());
-        }
-    }
+    load_menu_places();
     // Tabulator wie die Rad-Tasten: eine Flanke je Bild, mit Umschalt rückwärts.
     const bool k_tab = keys_.edge(*window_, VK_TAB), k_next = keys_.edge(*window_, VK_NEXT);
     const bool k_prev = keys_.edge(*window_, VK_PRIOR), shift = manual() && window_->key_down(VK_SHIFT);
@@ -1129,6 +1133,18 @@ MenuKeys GameShell::menu_input(bool may_open, bool keys, int wheel) {
     out.prev_tab = sf_.page_up || (keys && (k_prev || (k_tab && shift)));
     out.wheel = wheel;
     return out;
+}
+
+MenuKeys GameShell::main_menu_keys(const UiInput& in, UiInput& to_frontend) {
+    const int wheel = manual() ? window_->take_wheel() / 120 : 0;
+    const bool was_open = menu_.is_open();
+    const MenuKeys keys = menu_input(!net_->joining(), manual(), wheel);
+    if (in.key_escape && menu_.is_open()) menu_.back();
+    if (was_open || menu_.is_open())
+        to_frontend.mouse_x = in.mouse_x, to_frontend.mouse_y = in.mouse_y;
+    else
+        to_frontend = in;
+    return keys;
 }
 
 void GameShell::draw_menu(Ui& ui, const UiInput& in, const MenuKeys& keys) {
