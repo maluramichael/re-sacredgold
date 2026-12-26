@@ -613,6 +613,7 @@ Autopilot::Step Autopilot::step_gate(AutopilotView& v, const RouteStep& s) {
     st_.phase = 1, st_.jump_x = h.cell_x(), st_.jump_y = h.cell_y();
     if (jumped) {
         say(format("gate: Teleport nach %d,%d", h.cell_x(), h.cell_y()));
+        if (!named) gate_x_ = number(s, 0), gate_y_ = number(s, 1);
         return Step::Done;
     }
     int gx = 0, gy = 0;
@@ -724,6 +725,13 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
             plan_march(session->vfs(), &doors, h.cell(), gx, gy, (std::max)(0, radius - 1), st_.avoid, goal.floor);
         say(format("march %d,%d: %zu Zellen ab %d,%d%s", gx, gy, plan.cells.size(), h.cell_x(), h.cell_y(),
                    plan.reached ? "" : format(", nur bis %d,%d", plan.end.x, plan.end.y).c_str()));
+        // A fight beside the far end of a gate can put him on it again: outside, with no way on, he takes it again.
+        if (!plan.reached && cells(h.cell_x(), h.cell_y(), gate_x_, gate_y_) <= 5) {
+            ++st_.tries, st_.way.clear(), st_.onto = true;
+            walk_click(v, gate_x_, gate_y_);
+            cooldown_ = 30;
+            return Step::Busy;
+        }
         if (plan.cells.empty() || (!plan.reached && cells(h.cell_x(), h.cell_y(), plan.end.x, plan.end.y) <= 4)) {
             for (const std::string& row : march_map(*session, gx, gy)) say(row);
             if (cells(h.cell_x(), h.cell_y(), gx, gy) > 20) {  // auch die Umgebung des Helden: er sitzt vielleicht fest

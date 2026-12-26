@@ -286,10 +286,10 @@ private:
     int foe_health_ = 0;
     int foe_blows_ = 0;
     int foe_side_ = 0;
-    uint64_t foe_leave_until_ = 0;  // until this frame he walks instead of striking
-    int still_x_ = -1, still_y_ = -1;
-    uint32_t scav_target_ = 0;  // Beute, zu der er unterwegs ist
-    uint64_t still_since_ = 0;  // seit wann der Held auf derselben Zelle steht
+    uint64_t foe_leave_until_ = 0;                                   // until this frame he walks instead of striking
+    int still_x_ = -1, still_y_ = -1, gate_x_ = -99, gate_y_ = -99;  // gate: the one he last went through
+    uint32_t scav_target_ = 0;                                       // Beute, zu der er unterwegs ist
+    uint64_t still_since_ = 0;                                       // seit wann der Held auf derselben Zelle steht
     // Beute und Rucksack, über Schritte hinweg.
     uint64_t scav_since_ = 0;
     std::map<uint32_t, int> scav_tries_;
