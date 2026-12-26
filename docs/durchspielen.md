@@ -35,9 +35,16 @@ Einstieg mittendrin: jeder Lauf legt am Anfang jedes Abschnitts einen Stand nach
 
 `await movie` also counts a film that began in the step before: the film of the second act in `17_wilburs_tod` can start and be skipped while `touch res:18103` still runs. A film older than that does not count. Test `autopilot_await_movie_counts_the_step_before`.
 
-`area <cx> <cy>` klickt einmal auf den Bildpunkt der Zelle, wo eine Klickfläche eines Skripts (`MouseEvent`) liegt, auch auf gesperrten Zellen (Luft-Element in `28_luft`, Karte 3988); `expect area <cx> <cy> gone` prüft danach, dass die Fläche ausgelöst ist. `28_luft` läuft damit im Erkundungslauf durch (644 s ab dem Stand von `28_luft`, 0 Hilfen).
+`area <cx> <cy>` klickt einmal auf den Bildpunkt der Zelle, wo eine Klickfläche eines Skripts (`MouseEvent`) liegt, auch auf gesperrten Zellen (Luft-Element in `28_luft`, Karte 3988); `expect area <cx> <cy> gone` prüft danach, dass die Fläche ausgelöst ist. `28_luft` läuft damit im Erkundungslauf durch (644 s ab dem Stand von `28_luft`, 0 Hilfen). An enemy under that point is attacked first.
 
 Klicks auf Beute, Figuren und Gegner setzt er nie auf die Leiste oder das Bildnis (`Hud::over_bar`): dort nimmt die Oberfläche den Klick. Beute 8812 lag unter dem Knopf Optionen, der Klick bei 437,734 öffnete das Spielmenü, und `march res:18200 6` wartete darin stumm bei voller Last (SAC-5822, Startwert 4; das sah aus wie eine hängende Wegplanung). Steht ein Menü über dem Spiel, während ein Schritt das Spiel braucht, meldet er das jetzt mit dem letzten Klick und schließt es mit Esc, nach fünf Versuchen endet der Lauf als Hänger (`Autopilot::leave_menu`). Die Wegplanung selbst hat eine Grenze von 6 Millionen Zellen; ein unerreichbares Ziel kostet auf dem Mac rund 13 s für die 3,8 Millionen erreichbaren Zellen der Karte.
+
+What the runs over seeds 1 to 8 needed besides that (SAC-6293):
+
+- `hunt x y r <Name>`: the named creature is sought wherever it is, and the hunt does not end while it lives. Whoever he attacked and who walks up to 20 cells past the radius is finished too. A foe he does not get closer to (a closed door between them) is given up.
+- `loot` goes back for a thing whose pickup runs a script (a key, a rune) up to twice its radius, after the rest (the fire dragon's rune in `29_feuer`, seed 8).
+- `march` takes the last `gate` again when a fight put him back through it and there is no way from where he stands (cave 6.5a in `42_turm`, seed 5).
+- A click on a foe left of the window does nothing. After 30 in a row it is pulled into the picture.
 
 ## Erkundungslauf
 
@@ -83,21 +90,21 @@ Was sie gesenkt hat, alles mit den Eingaben eines Spielers:
 
 Verworfen, weil gemessen schlechter: schwer verletzt auf dem eigenen Weg zurücklaufen, bis die Verfolger aufgeben. Hinter ihm stehen wieder neue Gegner, und der Weg zurück kostet mehr Leben als der Kampf (bis zu 164 Hilfen allein in `18_lindwurmpass`). Kampfkünste weglassen ist ebenfalls schlechter (`20_vilya`: 85 statt 70 Schaden je Tötung).
 
-**The whole way to the credits, seeds 1 to 8** (25.12.2026, SAC-6027, Windows, Seraphim, full runs from program start on 8f6818bc, up to seven runs side by side): only seed 1 ends on the credits (220 helps, about 36 min of real time). The other seven stop earlier. Every help of all eight runs fell with no healing potion in the backpack, so supply decides, not tactics.
+**The whole way to the credits, seeds 1 to 8** (26.12.2026, SAC-6293, Windows, Seraphim, full runs from program start, up to ten runs side by side): all eight seeds end on the credits. Seed 5 ran on c9a4213c, the others on 26b09324; the one thing c9a4213c adds (taking a gate again) does not come up in their logs. Numbers are helps (`protect` prevented a death); every help fell with no healing potion in the backpack, so supply decides, not tactics.
 
 | section | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
-| `09_porto` | 7 | 2 | 8 | 2 | 5 | 7 | 10 | 2 |
-| `11_valor` to `20_vilya` | 5 | 0 | 0 | 12, stops | 102 | 0 | 0 | 0 |
-| `25_klosterfeste` | 0 | stops | 0 | | 0 | 0 | stops | 0 |
-| `29_feuer` | 1 | | 0 | | 0 | 9 | | stops |
-| `30_staudamm` | 100 | | 57 | | 35 | 52 | | |
-| `31_wasser` to `33_shareef` | 65 | | 57 | | 23, stops in 32 | 72 | | |
-| `35_hoehlen` to `37_lager` | 38 | | 28, stops in 37 | | | 17, stops in 37 | | |
-| `42_turm` | 4 | | | | | | | |
-| **total** | 220 | 2 | 150 | 14 | 165 | 157 | 10 | 2 |
+| `09_porto` | 0 | 6 | 2 | 17 | 6 | 11 | 16 | 8 |
+| `11_valor` to `20_vilya` | 15 | 8 | 6 | 10 | 5 | 14 | 0 | 0 |
+| `21_waldfeste` to `28_luft` | 4 | 0 | 0 | 1 | 0 | 0 | 5 | 0 |
+| `29_feuer` | 29 | 0 | 0 | 2 | 26 | 0 | 11 | 10 |
+| `30_staudamm` | 35 | 39 | 129 | 35 | 41 | 16 | 51 | 50 |
+| `31_wasser` to `33_shareef` | 76 | 123 | 122 | 92 | 106 | 52 | 82 | 40 |
+| `34_stein5` to `37_lager` | 38 | 42 | 62 | 71 | 72 | 36 | 45 | 46 |
+| `38_hohenmut` to `45_ende` | 5 | 17 | 10 | 0 | 6 | 7 | 10 | 1 |
+| **total** | 202 | 235 | 331 | 228 | 262 | 136 | 220 | 155 |
 
-Where the runs stop: seed 2 and 7 at `25_klosterfeste` (`talk res:18245`, the abbess is gone), seed 3 and 6 at `37_lager` (`march 4609 2876` stops near 4702..4732,2557..2619), seed 4 at `17_wilburs_tod` (`await movie` runs out of time), seed 5 at `32_erde` (`hunt 4498 571` runs out of time), seed 8 at `29_feuer` (the area of the element of fire does not fire).
+A full run takes up to 24 h of game time and up to 1.2 GB of memory (seed 5, growth not looked into: SAC-6352), so full runs use `SACRED_TEST_MEM_MB=2048`.
 
 **`25_klosterfeste` and `11_valor`** (26.12.2026, SAC-6292, Windows): the abbess was gone because tag `12` of `ScriptAni50` made her the hero's foe and his own blows killed her; hostility by sides (SAC-6272, `module-combat.md` "Seiten") fixed that, seeds 2 and 7 and the classes 3, 5 and 8 pass `25_klosterfeste`. The Wood Elf then stopped earlier, in `11_valor`: the ork leader at Wilbur's door (`Res:18105`) walked off with 40 health, out of the radius of the `hunt`. Without his death (`OrkChampionTot43`) Wilbur does not join, and without Wilbur the guards at y 3310 (`WachenPrinzValor`) stay. `hunt x y r Res:18105` in `10_wilbur` goes after him wherever he is (SAC-6293: with seed 8 the hunt had also ended with him alive before he had attacked him).
 
@@ -115,13 +122,13 @@ Wahl der Klasse: -autopilot-class <n> (Nummern wie -class: 1 Seraphim, 2 Gladiat
 
 **Gladiator** (`-Class 2`, Karte 3706, `tests/playthrough/klasse2/`, Skriptbaum `TYPE_NPC_GLADIATOR`, Quests `HQ_3_1_*`): `02_arena` und `03_garnison` laufen am 09.12.2026 ohne Hilfe in 44 s. Weg: Julius (`res:17086`) ansprechen (Quest 1 endet, Quest 10 beginnt); das Gitter der Arena (`GLAD_START_GITTER02`, Typ 5674) öffnet die Auslösefläche `arenator10` bei 3792..3796,336..340, die der Held betritt (`walk 3794 338`); der Gang dahinter endet in einem Teleport (`teleportTrigger14_rg1`) auf den Kampfplatz in Ancaria bei 3300,2715, wo der Löwe Kura (Typ 689, 1 Treffer) und danach der Orkwürger Aruka (Typ 86, kommt erst nach Kuras Tod, `tot1_1`) angreifen; zurück in die Arena (`teleportTrigger13_rg1` an 3290,2715, mit `gate`: `walk 3290 2715 2` war schon zwei Zellen davor fertig, der Held kehrte um und der Lauf hing bei Julius, SAC-5929; Startwerte 1 bis 4 laufen seit dem 23.12.2026 ohne Hilfe bis `04_romata`), Julius ansprechen (Quest 10 endet, Quest 20 beginnt), er und die Wächter greifen an (Kampf mit `protect on`, 5 Tötungen), mit Julius' Tod endet Quest 20 (`tot2_2`) und Quest 30 beginnt; die Agentin Rocheford (`res:17089`) ansprechen, durch den Gang im Norden (3778,328: Teleport nach Ancaria bei 3338,2602, dort Goblins) und rund 150 Zellen zu Fuß zur Garnison (3385,2528, Auslösefläche `win30`). Dort bleibt Quest 30 offen, bis er Kommandant Romata (`res:17085`) anspricht (`04_romata`, 09.12.2026, ohne Hilfe, 12 s): sein Dialog `auftrag22` (Bit 0 der Variable "31", gesetzt von `QIS_OnEnter1`) beginnt Quest 31, und `QIS_OnEnter31` ruft `win30` selbst auf, das Quest 30 beendet; die Auslösefläche `win30` an der Garnison braucht es dafür nicht (für sie gibt es keine Bindung, kein `OMO30win30`, nur den Aufruf `CallFunktion win30` in `QIS_OnEnter31`). Romatas Text ist derselbe wie bei den Seraphim (Treville in Porto Vallum, Empfehlungsbrief, 2.300 Gold); Quest 31 hat dieselben Ziele wie Quest 22 der Seraphim (Treville `res:18101`, Kompass 3217,2771). Der frühere Verdacht, Quest 31 beginne über `OMO-1leave_rg1` erst mit Quest 41, war falsch (`leave_rg1` ist nach dem Textschlüssel seines Dialogs NPC_THEREISNOPLACELIKEHOME vermutlich der Weg aus der Region). Weiter ab Treville: nicht gefahren; ab Quest 43 sind die Skriptbäume gleich, die Abschnitte `09_porto` bis `23_braverock` ließen sich mit denselben Eingaben fahren, ob die Wege für den Gladiator tragen, ist nicht geprüft. Nur im Erkundungslauf (`-Explore -Class 2`) folgt `erkundung/klasse2/05_jason`: 3.577 Zellen von der Garnison nach 3546,2224 bei Drakenden, dort hebt er Jasons Maske und Machete auf (Karte SAC-3870, `docs/abweichungen.md` Abschnitt 8). Am 22.12.2026 ab dem Stand von `05_jason` mit den Cheats durchgelaufen (6 Hilfen, beide Gegenstände aufgehoben); ohne Cheats blieb der Held auf Stufe 2 vor den Sakkara-Priestern bei 2709,2195 hängen.
 
-**Through the common chapters** (25.12.2026, SAC-6027, Windows, one run per class; classes 3, 5 and 8 measured again on 26.12.2026, SAC-6292): the Battle Mage (227 helps) and the Wood Elf (117 helps) reach the credits, as does the Seraphim with seed 1 (169 helps).
+**Through the common chapters** (one run per class, Windows; classes 3 and 5 measured again on 26.12.2026 with SAC-6293, class 8 on 26.12.2026 with SAC-6292, the others on 25.12.2026 with SAC-6027): the Battle Mage (232 helps) and the Wood Elf (141 helps) reach the credits.
 
 | class | stops at |
 |---|---|
 | Gladiator (2) | `03_garnison`, `gate 3778 328 3338 2602` runs out of time (ran on 09.12.2026) |
 | Dwarf (8) | `41_herz`, `hunt 6063 2514 20` runs out of time, he stands at 2384,2038 |
-| Dark Elf (4), Vampiress (6), Daemon (9) | `41_herz`, `march res:18237 4`: no way to 222,5022, only to 6032,2614 |
+| Dark Elf (4), Vampiress (6), Daemon (9) | `41_herz`, `march res:18237 4`: no way to 222,5022, only to 6032,2614 (SAC-6293 changed this route line, not measured again) |
 
 **Die übrigen Klassen** (Karte 3706, 09.12.2026, `tests/playthrough/klasse<n>/`, je Klasse ein kurzer Anfang bis zum Auftrag an Treville; alle ohne Hilfe, jeweils unter einer Minute Wanduhr; Skriptbäume `bin/TYPE_NPC_*`, Quellen die Funktionsblöcke der Bäume):
 
