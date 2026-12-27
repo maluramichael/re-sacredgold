@@ -107,11 +107,14 @@ Image decode_tga(ByteView f) {
         return tga_color(p, h.bits, alpha_bits);
     };
 
+    // The least the pixels take in the file: a run packet gives at most 128. Checked before anything is allocated.
+    const size_t left = pos < f.size ? f.size - pos : 0;
+    const size_t least = rle ? (count - 1) / 128 + 1 : count;
+    if (least > left / (size_t(pixel_bytes) + (rle ? 1 : 0))) fail("TGA", "Bilddaten reichen über das Dateiende");
     // Pixel in Dateireihenfolge.
     std::vector<uint32_t> px;
     px.reserve(count);
     if (!rle) {
-        if (pos + count * size_t(pixel_bytes) > f.size) fail("TGA", "Bilddaten reichen über das Dateiende");
         for (size_t i = 0; i < count; ++i) px.push_back(convert(f.data + pos + i * size_t(pixel_bytes)));
     } else {
         while (px.size() < count) {

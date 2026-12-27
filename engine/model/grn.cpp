@@ -1,5 +1,6 @@
 #include "model/grn.h"
 
+#include <cmath>
 #include <cstdio>
 #include <stdexcept>
 
@@ -122,6 +123,7 @@ struct Parser {
         const ByteView& d = nodes[i].data;
         const uint32_t count = u32_at(d, 0), len = u32_at(d, 4);
         if (8 + uint64_t(len) > d.size) fail("Zeichenkettentabelle länger als ihr Knoten");
+        if (count > len) fail("mehr Zeichenketten als Bytes");
         ByteReader r(d.sub(8, len));
         out.strings.reserve(count);
         for (uint32_t k = 0; k < count; ++k) out.strings.push_back(r.cstring());
@@ -310,9 +312,9 @@ struct Parser {
                     tex.format = u32_at(d, 8);
                     tex.payload_size = uint32_t(d.size - 12);
                     if (tex.format == kGrnTexRgbx || tex.format == kGrnTexRgba) {
-                        const uint64_t need = uint64_t(tex.width) * tex.height * 4;
-                        if (need > d.size - 12) fail("Rohtextur kürzer als Breite x Höhe x 4");
-                        tex.payload.assign(d.data + 12, d.data + 12 + size_t(need));
+                        const uint64_t texels = uint64_t(tex.width) * tex.height;
+                        if (texels > (d.size - 12) / 4) fail("Rohtextur kürzer als Breite x Höhe x 4");
+                        tex.payload.assign(d.data + 12, d.data + 12 + size_t(texels) * 4);
                     }
                 }
             }
@@ -401,6 +403,12 @@ struct Parser {
         for (size_t k = 0; k < n; ++k) dst[k] = r.read<float>();
     }
 
+    // The search for the key at a time (model/anim.cpp) needs numbers that do not go back.
+    static void check_times(const std::vector<float>& times) {
+        for (size_t k = 0; k < times.size(); ++k)
+            if (!std::isfinite(times[k]) || (k > 0 && times[k] < times[k - 1])) fail("Spur: Zeiten nicht aufsteigend");
+    }
+
     void animation(uint32_t i) {
         for_children(nodes, i, [&](uint32_t a) {
             if (nodes[a].tag != kGrnAnimation) return;
@@ -453,9 +461,11 @@ struct Parser {
                 } else {
                     fail("Spur mit unbekannter Anordnung " + std::to_string(layout));
                 }
-                for (const GrnCurve* c : {&tr.translation, &tr.rotation, &tr.scale_shear})
+                for (const GrnCurve* c : {&tr.translation, &tr.rotation, &tr.scale_shear}) {
+                    check_times(c->times);
                     if (!c->times.empty() && c->times.back() > out.animation.duration)
                         out.animation.duration = c->times.back();
+                }
                 out.animation.tracks.push_back(std::move(tr));
             });
         });
@@ -552,6 +562,7 @@ GrnFile parse_grn(ByteView file) {
         uint32_t tag, offset, crc;
     };
     std::vector<Entry> entries;
+    entries.reserve(out.section_count);
     for (uint32_t s = 0; s < out.section_count; ++s)
         entries.push_back({u32_at(table, s * 20), u32_at(table, s * 20 + 8), u32_at(table, s * 20 + 12)});
     std::vector<Section> sections;

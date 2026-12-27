@@ -19,7 +19,7 @@ std::shared_ptr<SectorData> load_sector_data(const SectorArchive& sectors, const
     for (size_t k = 1; k < ls.sector.layers.size(); ++k) {
         const SectorLayer& L = ls.sector.layers[k];
         const size_t n = size_t(L.width) * size_t(L.height);
-        if (n == 0 || size_t(L.offset) + n * kCellBytes > raw.size()) continue;
+        if (n == 0 || L.offset > raw.size() || n > (raw.size() - L.offset) / kCellBytes) continue;
         LayerGrid& g = out->layers[k];
         g.x0 = int(L.x);
         g.y0 = int(L.y);

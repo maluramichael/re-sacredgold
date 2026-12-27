@@ -17,7 +17,7 @@ ModelPak::ModelPak(const std::string& path) : pak_(path) {
     model_desc_size_ = h.read<uint32_t>(0x10);
     motion_desc_size_ = h.read<uint32_t>(0x14);
     header_x_ = h.read<uint32_t>(0x18);
-    if (models_ + motions_ != pak_.count() || model_desc_size_ != kModelDescSize ||
+    if (uint64_t(models_) + motions_ != pak_.count() || model_desc_size_ != kModelDescSize ||
         motion_desc_size_ != kMotionDescSize)
         throw std::runtime_error("MDL-Kopf unerwartet: " + path);
 

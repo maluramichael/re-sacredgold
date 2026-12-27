@@ -228,7 +228,9 @@ uint32_t adler32(const std::vector<uint8_t>& data) {
 std::vector<uint8_t> inflate_impl(ByteView in, size_t expected_size, size_t* consumed, size_t max_size = 0) {
     BitReader br(in);
     std::vector<uint8_t> out;
-    out.reserve(expected_size);
+    // Deflate gives at most 1032 bytes for one: a larger size comes from a broken file.
+    constexpr size_t kMostPerByte = 1032;
+    out.reserve(expected_size / kMostPerByte > in.size ? 0 : expected_size);
     Huffman lit, dist;
     bool last = false;
     while (!last) {

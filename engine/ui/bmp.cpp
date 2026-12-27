@@ -19,6 +19,7 @@ Image decode_bmp(ByteView d) {
     const uint32_t compression = d.read<uint32_t>(30);
     if (compression != 0) throw std::runtime_error("BMP: nur unkomprimiert (BI_RGB)");
     if (bits != 16 && bits != 24 && bits != 32) throw std::runtime_error("BMP: nur 16, 24 oder 32 Bit");
+    if (h_raw < -16384) throw std::runtime_error("BMP: ungültige Größe");
     const bool top_down = h_raw < 0;
     const int32_t h = top_down ? -h_raw : h_raw;
     if (w <= 0 || h <= 0 || w > 16384 || h > 16384) throw std::runtime_error("BMP: ungültige Größe");

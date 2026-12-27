@@ -3,6 +3,7 @@
 // Testdateien entstehen im Temp-Ordner; die Spieldaten werden nur gelesen.
 #include "platform/os.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -612,8 +613,8 @@ SACRED_TEST_DATA(mods_netscript) {
         }
         const AsmResult r = assemble(text);
         const ByteView code = tree.function_code(int(i));
-        if (r.functions.size() == 1 && r.functions[0].ok && r.functions[0].code.size() == code.size &&
-            std::memcmp(r.functions[0].code.data(), code.data, code.size) == 0) {
+        if (r.functions.size() == 1 && r.functions[0].ok &&
+            std::equal(r.functions[0].code.begin(), r.functions[0].code.end(), code.data, code.data + code.size)) {
             ++same_count;
         } else {
             ++differ;

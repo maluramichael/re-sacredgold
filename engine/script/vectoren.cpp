@@ -52,13 +52,26 @@ int Vectoren::find_quest(uint32_t id) const {
     return -1;
 }
 
+namespace {
+// Reads the count of a table whose entries take at least this many bytes and refuses one the file cannot hold.
+uint32_t read_count(ByteReader& r, size_t entry_least, const char* table) {
+    const uint32_t count = r.u32();
+    if (uint64_t(count) * entry_least > r.remaining())
+        throw std::runtime_error(std::string("Vectoren.bin: ") + table + " zu lang");
+    return count;
+}
+
+void read_list(ByteReader& r, std::vector<uint32_t>& out) {
+    out.resize(read_count(r, 4, "Regionsliste"));
+    for (uint32_t& x : out) x = r.u32();
+}
+}  // namespace
+
 Vectoren parse_vectoren(ByteView data) {
     Vectoren v;
     ByteReader r(data);
     // (1) Funktionsblöcke, 84 Byte
-    const uint32_t nf = r.u32();
-    if (uint64_t(nf) * 84 > r.remaining()) throw std::runtime_error("Vectoren.bin: Funktionstabelle zu lang");
-    v.functions.resize(nf);
+    v.functions.resize(read_count(r, 84, "Funktionstabelle"));
     for (FunctionBlock& f : v.functions) {
         f.name = data.read_string(r.pos(), 64);
         r.skip(64);
@@ -69,9 +82,7 @@ Vectoren parse_vectoren(ByteView data) {
         f.reserved = r.i32();
     }
     // (2) Quests, 292 Byte
-    const uint32_t nq = r.u32();
-    if (uint64_t(nq) * 292 > r.remaining()) throw std::runtime_error("Vectoren.bin: Questtabelle zu lang");
-    v.quests.resize(nq);
+    v.quests.resize(read_count(r, 292, "Questtabelle"));
     for (QuestEntry& q : v.quests) {
         q.id = r.u32();
         q.name = data.read_string(r.pos(), 64);
@@ -82,25 +93,18 @@ Vectoren parse_vectoren(ByteView data) {
         for (int32_t& x : q.values) x = r.i32();
     }
     // (3) Regionen, variabel lang
-    const uint32_t nr = r.u32();
-    v.regions.resize(nr);
-    const auto read_list = [&r](std::vector<uint32_t>& out) {
-        const uint32_t k = r.u32();
-        if (uint64_t(k) * 4 > r.remaining()) throw std::runtime_error("Vectoren.bin: Regionsliste zu lang");
-        out.resize(k);
-        for (uint32_t& x : out) x = r.u32();
-    };
+    // Fixed part of a region: id, name[64], five values, the counts of its three lists and of its parts.
+    constexpr size_t kRegionLeast = 4 + 64 + 5 * 4 + 3 * 4 + 4;
+    v.regions.resize(read_count(r, kRegionLeast, "Regionstabelle"));
     for (RegionEntry& g : v.regions) {
         g.id = r.u32();
         g.name = data.read_string(r.pos(), 64);
         r.skip(64);
         for (int32_t& x : g.values) x = r.i32();
-        for (auto& l : g.lists) read_list(l);
-        const uint32_t m = r.u32();
-        if (uint64_t(m) * 32 > r.remaining()) throw std::runtime_error("Vectoren.bin: Regionseinträge zu lang");
-        g.subs.resize(m);
+        for (auto& l : g.lists) read_list(r, l);
+        g.subs.resize(read_count(r, 32, "Regionseinträge"));
         for (RegionEntry::Sub& s : g.subs) {
-            read_list(s.list);
+            read_list(r, s.list);
             for (int32_t& x : s.values) x = r.i32();
             for (uint8_t& b : s.tail) b = r.u8();
         }

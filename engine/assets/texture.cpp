@@ -77,20 +77,22 @@ Image TextureArchive::decode(uint32_t i) const {
     const uint64_t start = uint64_t(e.offset) + kEntryHeader;
     const uint64_t end = pak_.physical_end(i);
     if (end < start) throw std::runtime_error("Textur " + std::to_string(i) + ": Eintrag kürzer als der Kopf");
-    Image img(t.width, t.height);
+    // The picture is allocated only once the entry is known to hold its pixels.
     if (t.format == kTexArgb8888) {
         // Bytes B, G, R, A je Pixel: genau 0xAARRGGBB als u32 little-endian.
-        if (end - start < texels * 4) throw std::runtime_error("Textur " + std::to_string(i) + ": Daten zu kurz");
+        if ((end - start) / 4 < texels) throw std::runtime_error("Textur " + std::to_string(i) + ": Daten zu kurz");
+        Image img(t.width, t.height);
         pak_.read(start, img.pixels.data(), texels * 4);
         return img;
     }
     if (t.format != kTexArgb4444Zlib)
         throw std::runtime_error("Textur " + std::to_string(i) + ": unbekanntes Format " + std::to_string(t.format));
     std::vector<uint8_t> packed = pak_.read(start, size_t(end - start));
-    std::vector<uint8_t> raw = zlib_decompress(ByteView(packed.data(), packed.size()), texels * 2);
+    std::vector<uint8_t> raw = zlib_decompress(ByteView(packed.data(), packed.size()), texels * 2, texels * 2);
     if (raw.size() != texels * 2)
         throw std::runtime_error("Textur " + std::to_string(i) + ": entpackt " + std::to_string(raw.size()) +
                                  " statt " + std::to_string(texels * 2) + " Byte");
+    Image img(t.width, t.height);
     for (size_t p = 0; p < texels; ++p) img.pixels[p] = argb4444_to_8888(uint16_t(raw[2 * p] | (raw[2 * p + 1] << 8)));
     return img;
 }

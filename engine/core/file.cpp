@@ -42,6 +42,7 @@ bool write_file_atomic(const std::string& path, const std::vector<uint8_t>& data
     return false;
 }
 std::vector<uint8_t> RandomAccessFile::read_at(uint64_t offset, size_t count) const {
+    if (offset > size_ || count > size_ - offset) throw std::runtime_error("Read beyond the end of the file: " + path_);
     std::vector<uint8_t> out(count);
     read_at(offset, out.data(), count);
     return out;

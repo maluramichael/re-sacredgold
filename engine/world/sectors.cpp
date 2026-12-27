@@ -72,7 +72,8 @@ const SectorKey* SectorArchive::find(int x, int y) const {
 
 std::vector<uint8_t> SectorArchive::inflate(const SectorKey& key) const {
     std::vector<uint8_t> packed = wldx_->read_at(key.wldx_offset, key.packed_size);
-    std::vector<uint8_t> out = zlib_decompress(ByteView(packed.data(), packed.size()), key.unpacked_size);
+    std::vector<uint8_t> out =
+        zlib_decompress(ByteView(packed.data(), packed.size()), key.unpacked_size, key.unpacked_size);
     if (out.size() != key.unpacked_size)
         throw std::runtime_error("Sektor " + std::to_string(key.x) + "," + std::to_string(key.y) + ": entpackt " +
                                  std::to_string(out.size()) + " statt " + std::to_string(key.unpacked_size) + " Byte");
@@ -107,7 +108,8 @@ Sector SectorArchive::load(const SectorKey& key) const {
     }
     const std::string where = "Sektor " + std::to_string(key.x) + "," + std::to_string(key.y);
     constexpr size_t kCellsAt = 0x20, kLayersAt = 0x20 + size_t(kSectorCells) * kSectorCells * kCellBytes;
-    if (s.raw.size() < kLayersAt + size_t(key.layer_count) * 36) throw std::runtime_error(where + ": Block zu kurz");
+    if (s.raw.size() < kLayersAt || key.layer_count > (s.raw.size() - kLayersAt) / 36)
+        throw std::runtime_error(where + ": Block zu kurz");
     ByteView v(s.raw.data(), s.raw.size());
     s.name = v.read_string(0, 32);
     s.cells.resize(size_t(kSectorCells) * kSectorCells);
