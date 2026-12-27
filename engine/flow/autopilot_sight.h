@@ -42,6 +42,9 @@ uint32_t friends_foe(game::GameSession& s, int radius, const std::set<uint32_t>&
 // How many fight him within radius cells.
 int pursuers(game::GameSession& s, int radius);
 
+// A boss or one with twice his health fights him within radius cells: the single bite of a dragon can kill.
+bool giant_near(game::GameSession& s, int radius, int hero_max_health);
+
 // Where the living enemies stand that he could fight, for a way round them.
 std::vector<game::CellPos> enemies(game::GameSession& s);
 

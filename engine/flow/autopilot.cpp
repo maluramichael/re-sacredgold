@@ -51,7 +51,11 @@ constexpr int kVainBlows = 20;      // so many clicks on a foe without effect, t
 constexpr int kVainStrikes = 10;    // ... but not before he could strike so often: some blows miss
 constexpr int kVainArts = 2;        // so many arts without effect, then he strikes with the weapon
 constexpr int kArtRest = 30 * kHz;  // frames before he tries that art again
-constexpr int kWalkOn = 3 * kHz;    // frames before he strikes again
+// A hero who stands wakes enemies up to 800 units away (15 cells), one who runs only up to 400.
+constexpr int kWaryLeg = 2 * kHz / 3;  // while wary he clicks on before he has arrived
+constexpr int kRunFrom = 3;            // with so many on him he runs on instead of fighting
+constexpr int kWokenBy = 16;           // cells: with a sleeping enemy so near he does not rest or tidy up
+constexpr int kWalkOn = 3 * kHz;       // frames before he strikes again
 
 struct Verb {
     const char* name;
@@ -296,7 +300,8 @@ void Autopilot::click_dialog(AutopilotView& v, int button) {
 
 void Autopilot::walk_click(AutopilotView& v, int cx, int cy) {
     const game::GameSession* now = v.session();
-    if (now && now->game().hero().gait != game::Gait::Stand && st_.walked && frames_ - st_.walked < 2 * kHz) return;
+    const uint64_t leg = wary_ ? kWaryLeg : 2 * kHz;
+    if (now && now->game().hero().gait != game::Gait::Stand && st_.walked && frames_ - st_.walked < leg) return;
     st_.walked = frames_;
     queue_.push_back(Micro());
     Micro m;
@@ -927,7 +932,10 @@ Autopilot::Step Autopilot::step_area(AutopilotView& v, const RouteStep& s) {
         cooldown_ = 20;
         return Step::Busy;
     }
-    ++st_.tries;
+    if (session->has_combat() && session->combat().arts().playing()) return Step::Busy;
+    // Among foes the next blow drops the walk again: those clicks do not use up his tries.
+    const bool fighting = session->has_combat() && attacker(*session, 8);
+    st_.tries = fighting && ++st_.quiet <= 200 ? 1 : st_.tries + 1;
     queue_.push_back(Micro());
     Micro m;
     m.op = Micro::Op::Aim;
@@ -1029,7 +1037,12 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
         return Step::Busy;
     }
     if (cells(h.cell_x(), h.cell_y(), cx, cy) > 4) {
-        walk_click(v, cx, cy);
+        // A blow beside a portal can put him on it: the way back is the one next to him.
+        game::CellPos to{cx, cy, h.floor};
+        const interact::Interaction* in = v.interaction();
+        st_.onto = in && cells(h.cell_x(), h.cell_y(), cx, cy) > 100 &&
+                   MarchDoors(*session, *in).portal_near(h.cell(), kPortalReach, to);
+        walk_click(v, to.x, to.y);
         cooldown_ = 30;
         return Step::Busy;
     }
@@ -1370,9 +1383,10 @@ bool Autopilot::drink(AutopilotView& v) {
     const int blow = (std::max)(0, health_ - hero.health());
     health_ = hero.health();
     if (blow >= blow_ || frames_ >= blow_until_) blow_ = blow, blow_until_ = frames_ + kBlowSeconds * kHz;
-    if (hero.health() >= drink_below(hero.max_health(), blow_) || frames_ < drink_after_ ||
-        session->combat().hero_dead())
-        return false;
+    if (frames_ < drink_after_ || session->combat().hero_dead()) return false;
+    // A giant's first bite is not measured yet: with one near he takes it for as hard as it can be.
+    const int hardest = giant_near(*session, 12, hero.max_health()) ? hero.max_health() : blow_;
+    if (hero.health() >= drink_below(hero.max_health(), hardest)) return false;
     // Not at the merchant: step_buy counts the potions in the backpack.
     if (in->window_open() || in->portal_menu().open || in->trading() || healing_potions(hero.inventory()) == 0)
         return false;
@@ -1424,7 +1438,8 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
         return true;
     }
     // Punkte eines Aufstiegs; nicht beim Jagen, Anlegen und Ansprechen.
-    if (moving && s.verb != "talk" && !in->trading() && train(v)) return true;
+    const bool among_foes = wary_ && !tidy_open_ && !training_ && blocker(*session, kWokenBy, {});
+    if (moving && s.verb != "talk" && !in->trading() && !among_foes && train(v)) return true;
     // Das Inventar, das er selbst zum Anlegen geöffnet hat, deckt die Welt zu: kommt ein Gegner, geht es zuerst zu.
     // The same at the merchant once he is attacked; what hangs on the pointer he still sells first.
     const bool shopping = s.verb == "buy" && v.inventory_open();
@@ -1446,6 +1461,8 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
             enemy = 0;
         }
         if (!enemy) enemy = attacker(*session, 3);
+        // Held up under fire from farther off: he goes for them, on the spot he only takes hits.
+        if (!enemy && st_.stuck >= 2 && moving && s.verb != "talk" && s.verb != "touch") enemy = attacker(*session, 8);
         // Kommt er nicht voran und ein Feind steht in der Nähe, der ihn nicht angreift: der verstellt den Weg.
         if (!enemy && st_.stuck >= 3 && s.verb != "talk" && s.verb != "touch") {
             enemy = blocker(*session, 5, st_.refused);
@@ -1461,6 +1478,8 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
             const uint32_t striker = attacker(*session, 5);
             if (st_.refused.count(striker)) enemy = striker;
         }
+        // Too many to stand among: he runs on while he gets ahead, they do not hold him up.
+        if (enemy && wary_ && s.verb == "march" && st_.stuck < 3 && pursuers(*session, 8) >= kRunFrom) enemy = 0;
         if (enemy) {
             if (session->combat().arts().playing()) {  // eine Kunst wird gespielt: nichts dazwischen klicken (geht er
                                                        // noch hin, gibt ein Klick sie auf)
@@ -1484,7 +1503,8 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
         return true;
     }
     if (!roam || in->trading() || training_ || attacker(*session, 8)) return false;
-    return scavenge(v) || tidy(v) || (!friends_foe(*session, kFriendNear, {}) && rest(hero));
+    if (scavenge(v)) return true;
+    return !among_foes && (tidy(v) || (!friends_foe(*session, kFriendNear, {}) && rest(hero)));
 }
 
 bool Autopilot::rest(const game::HeroCharacter& hero) {

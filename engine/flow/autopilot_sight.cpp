@@ -98,4 +98,15 @@ int pursuers(game::GameSession& s, int radius) {
     return n;
 }
 
+bool giant_near(game::GameSession& s, int radius, int hero_max_health) {
+    const game::Hero& h = s.game().hero();
+    for (const game::Creature& c : s.population().creatures()) {
+        if (c.gone || c.floor != h.floor || cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) > radius) continue;
+        if (!engaged(s, c.id)) continue;
+        const rules::CombatBlock& b = s.combat().fight(c.id)->block;
+        if (b.boss || b.max_health >= 2 * hero_max_health) return true;
+    }
+    return false;
+}
+
 }  // namespace sacred::flow

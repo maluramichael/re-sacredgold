@@ -4,7 +4,7 @@
 step S16
 limit 20000
 protect on
-await movie
+# No `await movie` before it: the end film can begin while he still fights in 44_vilya, and then it is over by now.
 await menu skip
 wait 2
 click extras
