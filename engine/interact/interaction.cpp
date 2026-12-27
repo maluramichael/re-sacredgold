@@ -931,7 +931,7 @@ void Interaction::adopt_item(game::WorldObject& o, const std::string& name, cons
     GroundItem g;
     g.object = o.id;
     g.item = plain_item(o.type);
-    if (is_gold_type(g.item.type)) g.item.gold = int64_t(g.item.values.price);  // Menge eines Haufens (0x5D3BDF)
+    if (is_gold_type(g.item.type)) g.item.gold = int(g.item.values.price);  // Menge eines Haufens (0x5D3BDF)
     g.scripted = true;
     g.name = name;
     g.take = function;
