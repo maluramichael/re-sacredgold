@@ -120,7 +120,6 @@ private:
         bool right = false;  // Aim: mit der rechten Taste klicken
     };
 
-    // Ergebnis eines Schritts in diesem Bild.
     enum class Step { Busy, Done, Failed };
     Step run_step(AutopilotView& v, const RouteStep& s);
     Step step_await(AutopilotView& v, const RouteStep& s);
@@ -147,12 +146,12 @@ private:
     Step step_equip(AutopilotView& v);
     Step step_buy(AutopilotView& v, const RouteStep& s);
     // One click towards selling the loot in the backpack; false when there is nothing (more) to sell.
-    bool step_sell(AutopilotView& v, const game::HeroCharacter& hero);
+    bool step_sell(AutopilotView& v, const game::HeroCharacter& hero, const rules::ShopStock& stock);
+    Step throw_away(AutopilotView& v, const game::HeroCharacter& hero);
     // What to buy next while potions are missing; may close the shop to come back for fresh ones (phase 5).
-    ShopSpot next_purchase(const game::HeroCharacter& hero, const rules::ShopStock& stock, int missing);
+    ShopSpot next_purchase(const game::HeroCharacter& hero, const rules::ShopStock& stock, const RouteStep& s);
     Step open_shop(AutopilotView& v, const RouteStep& s);
-    // Detour while he walks: few healing potions left, something to pay with and a merchant close by that he has not
-    // visited yet. Runs "buy" in between and then goes on with the step of the route.
+    // Detour while he walks to a new merchant close by, when he has few healing potions and can pay for more.
     void start_errand(AutopilotView& v, const RouteStep& s);
     // Out of potions with gold in his pocket: back to the nearest merchant he knows, and here again.
     void start_supply_run(AutopilotView& v);
@@ -220,6 +219,7 @@ private:
     int helps_ = 0;
     int deaths_ = 0, potions_ = 0;
     bool protect_ = false;
+    bool wary_ = false;  // "wary": marches go round the enemies
     bool dead_seen_ = false;
     bool film_runs_ = false;            // a film was on in the frame before
     int films_ = 0, films_before_ = 0;  // films that began in this step and in the step before
@@ -254,6 +254,7 @@ private:
         size_t along = 0;
         int goal_x = 0, goal_y = 0, goal_floor = -1;
         std::set<int> avoid;
+        std::set<int> sectors;  // "march" while wary: those he planned in
     };
     StepState st_;
     // Verteilen der Punkte, über Schritte hinweg.
@@ -283,8 +284,7 @@ private:
     std::set<uint32_t> errands_done_;
     std::deque<std::string> clicks_;  // die letzten Klicks, für den Bericht
     uint32_t foe_ = 0;                // whom he strikes on the way, its health then, and the blows since that took none
-    int foe_health_ = 0;
-    int foe_blows_ = 0;
+    int foe_health_ = 0, foe_blows_ = 0;
     int foe_side_ = 0;
     uint64_t foe_leave_until_ = 0;                                   // until this frame he walks instead of striking
     int still_x_ = -1, still_y_ = -1, gate_x_ = -99, gate_y_ = -99;  // gate: the one he last went through

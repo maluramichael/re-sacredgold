@@ -8,6 +8,7 @@
 #include "game/hero_character.h"
 #include "game/session.h"
 #include "game/trade.h"
+#include "gamedata/gamedata.h"
 #include "rules/character.h"
 #include "rules/item_rules.h"
 
@@ -100,4 +101,36 @@ SACRED_TEST_DATA(autopilot_spends_points) {
     const int learn = flow::best_new_skill(hero);
     check(!hero.learnable_skills().empty() && learn >= 0 && learn < int(hero.learnable_skills().size()),
           "one of the skills on offer");
+}
+
+// Runes of another class fill the backpack and nobody else reads them: he sells them and leaves new ones lying. Runes
+// he can read and those without an art (portals, quests) stay (SAC-6294).
+SACRED_TEST_DATA(autopilot_sells_foreign_runes) {
+    const Vfs vfs(game_dir, "");
+    game::GameSession s(vfs, seraphim());
+    s.load_all();
+    game::HeroCharacter& hero = s.character();
+    game::HeroInventory& inv = hero.inventory();
+    while (const uint32_t id = flow::goods_to_sell(hero, flow::Sell::Goods)) inv.remove(id);
+    int foreign = 0, own = 0, kept = 0;
+    const ItemTable& items = hero.data().items;
+    for (uint32_t type = 0; type < items.size(); ++type) {
+        const game::InventoryItem it = game::make_inventory_item(hero.data(), type);
+        if (it.category != rules::cat::Rune) continue;
+        const bool readable =
+            game::HeroInventory::may_use(it, hero.requirements()) != game::InventoryResult::WrongClass;
+        const uint32_t id = inv.add_item(it);
+        if (!id) continue;
+        const bool sells = flow::goods_to_sell(hero, flow::Sell::Goods) == id;
+        if (items[type].rune() == 0) {
+            kept += !sells;
+            check(!sells, "a rune without an art stays: " + std::to_string(type));
+        } else {
+            check(sells == !readable, "rune " + std::to_string(type));
+            ++(readable ? own : foreign);
+        }
+        inv.remove(id);
+    }
+    check(foreign > 0 && own > 0, std::to_string(foreign) + " foreign runes, " + std::to_string(own) + " own, " +
+                                      std::to_string(kept) + " without an art");
 }

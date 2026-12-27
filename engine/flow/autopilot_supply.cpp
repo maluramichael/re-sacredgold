@@ -22,8 +22,11 @@ constexpr int kErrandBuy = 40;         // potions he wants to carry after the de
 constexpr uint32_t kErrandGold = 900;  // about two of the smallest potions
 constexpr int kErrandSeconds = 90;     // longer than this and he gives up on that merchant
 constexpr int kSupplyReach = 1500;     // so far he goes back for potions (cells of the way)
-constexpr int kSupplyBelow = 2;        // with fewer healing potions than this he goes
-constexpr int kSupplyLeast = 4;        // so many he has to be able to pay, and one more for every hundred cells
+constexpr int kSupplyBelow = 8;        // with fewer healing potions than this he goes
+constexpr int kSupplyOut = 2;          // with fewer than this he is out of them
+constexpr int kSupplyLeast = 4;        // out of them: so many he has to be able to pay, one more per hundred cells
+constexpr int kSupplyWorth = 20;       // with some left the way has to bring this many
+constexpr int kSupplyBuy = 80;         // potions he wants to carry after it: he fights his way back as well
 constexpr int kSupplyRuns = 6;         // at most so many in one section of the route
 constexpr int kSupplyPause = 60;       // seconds until he thinks about it again
 constexpr int kSecondsPerCell = 3;     // for the way with its fights and rests, then he turns back
@@ -98,7 +101,8 @@ void Autopilot::end_errand(AutopilotView& v, Step result) {
 void Autopilot::start_supply_run(AutopilotView& v) {
     game::GameSession& session = *v.session();
     const game::HeroInventory& inv = session.character().inventory();
-    if (!protect_ || shops_.empty() || healing_potions(inv) >= kSupplyBelow || frames_ < supply_next_ ||
+    const int have = healing_potions(inv);
+    if (!protect_ || shops_.empty() || have >= kSupplyBelow || frames_ < supply_next_ ||
         supply_runs_here_ >= kSupplyRuns)
         return;
     supply_next_ = frames_ + uint64_t(kSupplyPause) * kHz;
@@ -114,14 +118,14 @@ void Autopilot::start_supply_run(AutopilotView& v) {
     const uint32_t price = (std::max)(potion_price_, 1u);
     const uint32_t affordable = (inv.gold() + goods_value(session.character())) / price;
     if (!plan.reached || plan.cells.size() > size_t(kSupplyReach) ||
-        affordable < uint32_t(kSupplyLeast) + plan.cells.size() / 100)
+        affordable < uint32_t(have < kSupplyOut ? kSupplyLeast : kSupplyWorth) + plan.cells.size() / 100)
         return;
     const std::string x = std::to_string(shop.x), y = std::to_string(shop.y);
     errand_.verb = "march";
     errand_.args = {x, y, "5"};
     RouteStep buy, back;
     buy.verb = "buy";
-    buy.args = {std::to_string(kErrandBuy), x, y};
+    buy.args = {std::to_string(kSupplyBuy), x, y};
     back.verb = "march";
     back.args = {std::to_string(h.cell_x()), std::to_string(h.cell_y()), "3"};
     supply_ = {buy, back};

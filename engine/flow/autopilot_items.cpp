@@ -20,7 +20,7 @@ bool other_potion(int category, uint32_t type) {
     return category == rules::cat::Potion && rules::belt_kind(type) > 1;
 }
 
-// Loot to sell: weapons, armour and jewellery. Runes and everything a quest may want stay.
+// Loot to sell: weapons, armour and jewellery. Everything a quest may want stays.
 bool is_goods(int category) {
     namespace cat = rules::cat;
     static constexpr int kGoods[] = {cat::Weapon,  cat::Armour, cat::Ring,   cat::Shield,   cat::Helmet,
@@ -29,8 +29,17 @@ bool is_goods(int category) {
     return std::find(std::begin(kGoods), std::end(kGoods), category) != std::end(kGoods);
 }
 
+// The rune of an art that only another class learns. Runes without an art (portals, quests) are none of these.
+bool foreign_rune(const game::HeroCharacter& hero, const game::InventoryItem& it) {
+    if (it.category != rules::cat::Rune) return false;
+    const ItemTable& items = hero.data().items;
+    return it.type < items.size() && items[it.type].rune() != 0 &&
+           game::HeroInventory::may_use(it, hero.requirements()) == game::InventoryResult::WrongClass;
+}
+
 bool for_sale(const game::HeroCharacter& hero, uint32_t id, const game::InventoryItem& it) {
-    return hero.inventory().place_of(id) == game::ItemPlace::Backpack && is_goods(it.category) && !is_upgrade(hero, it);
+    if (hero.inventory().place_of(id) != game::ItemPlace::Backpack) return false;
+    return foreign_rune(hero, it) || (is_goods(it.category) && !is_upgrade(hero, it));
 }
 
 }  // namespace
@@ -64,13 +73,26 @@ ShopSpot potion_for_sale(const game::HeroCharacter& hero, const rules::ShopStock
     return best;
 }
 
+namespace {
+
+int potions_on(const rules::ShopPage& page) {
+    return int(std::count_if(page.items.begin(), page.items.end(),
+                             [](const rules::ShopItem& item) { return item.category == rules::cat::Potion; }));
+}
+
+}  // namespace
+
+bool room_for_other_potion(const rules::ShopStock& stock) {
+    for (int p = 0; p < rules::kShopPages; ++p)
+        if (potions_on(stock.page(p)) + 1 >= kFullShelf) return false;
+    return true;
+}
+
 ShopSpot potion_in_the_way(const game::HeroCharacter& hero, const rules::ShopStock& stock) {
     ShopSpot best;
     if (hero.inventory().gold() < kGoldToSpare) return best;
     for (int p = 0; p < rules::kShopPages; ++p) {
-        int potions = 0;
-        for (const rules::ShopItem& item : stock.page(p).items) potions += item.category == rules::cat::Potion;
-        if (potions < kFullShelf) continue;
+        if (potions_on(stock.page(p)) < kFullShelf) continue;
         for (const rules::ShopItem& item : stock.page(p).items) {
             if (!other_potion(item.category, item.type) ||
                 game::can_buy(hero, stock, p, item.id) != game::TradeResult::Ok)
@@ -105,10 +127,15 @@ bool room_for_worn(const game::HeroCharacter& hero, const game::InventoryItem& i
 
 uint32_t goods_to_sell(const game::HeroCharacter& hero, Sell what) {
     for (const auto& kv : hero.inventory().items()) {
-        const bool potion = what == Sell::GoodsAndPotions && other_potion(kv.second.category, kv.second.type) &&
-                            hero.inventory().place_of(kv.first) == game::ItemPlace::Backpack;
-        if (potion || for_sale(hero, kv.first, kv.second)) return kv.first;
+        if (for_sale(hero, kv.first, kv.second)) return kv.first;
     }
+    return what == Sell::GoodsAndPotions ? other_potion_carried(hero.inventory()) : 0;
+}
+
+uint32_t other_potion_carried(const game::HeroInventory& inv) {
+    for (const auto& kv : inv.items())
+        if (other_potion(kv.second.category, kv.second.type) && inv.place_of(kv.first) == game::ItemPlace::Backpack)
+            return kv.first;
     return 0;
 }
 
@@ -120,8 +147,9 @@ uint32_t goods_value(const game::HeroCharacter& hero) {
 }
 
 bool worth_taking(const game::HeroCharacter& hero, const interact::LootItem& item) {
-    if (item.gold > 0 || item.category == rules::cat::Rune) return true;
+    if (item.gold > 0) return true;
     const game::InventoryItem it = game::make_inventory_item(hero.data(), item.type, &item.values);
+    if (it.category == rules::cat::Rune) return !foreign_rune(hero, it);
     int x = 0, y = 0;
     return is_upgrade(hero, it) || (is_goods(it.category) && hero.inventory().backpack().find_free(it.size, x, y));
 }

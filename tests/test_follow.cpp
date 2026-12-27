@@ -9,6 +9,7 @@
 
 #include "assets/vfs.h"
 #include "check.h"
+#include "flow/autopilot_sight.h"
 #include "game/combat.h"
 #include "game/hero_character.h"
 #include "game/savegame.h"
@@ -202,6 +203,13 @@ SACRED_TEST_DATA(follow_betrayal) {
     const game::CreatureFight* cap = cb.fight(captain);
     check(cap && cap->target == 0 && cap->phase == game::CreatureFight::Phase::Engaged,
           "Attack: Hauptmann gegen die Heldin");
+
+    // The autopilot goes for the guards that strike Wilbur, not for the captain that strikes the heroine.
+    const uint32_t foe = flow::friends_foe(*c.s, 16, {});
+    check(foe && foe != captain && flow::fights_friend(*c.s, foe) && !flow::fights_friend(*c.s, captain),
+          "a guard strikes a friend, the captain does not");
+    const uint32_t next = flow::friends_foe(*c.s, 16, {foe});
+    check(next && next != foe, "the one he gave up on is left out");
 
     // Die Gegner stehen im Spielstand.
     const std::vector<uint8_t> data = game::save_session(*c.s);

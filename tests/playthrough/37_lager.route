@@ -3,11 +3,14 @@
 step S14
 limit 20000
 protect on
+wary on
 gate 4943 1744 4715 2538     # out of the tower
 march 4609 2876 3
 gate 4609 2876 5755 3576     # 6.5d
 march 5670 3645 3
 gate 5670 3645 4480 2979     # out of 6.5c
+march 3374 2541 5
+buy 150 3374 2541 3423 2550
 march 2506 2194 3
 gate 2506 2194 5084 632
 march 5090 626 1

@@ -2,6 +2,11 @@
 step S13
 limit 20000
 protect on
+wary on
+march 3435 1555 3
+buy 150 3435 1555
+march 4082 2609 5
+buy 150 4082 2609
 march res:18237 4
 expect dialog res:18237 DlgShareef67
 talk res:18237

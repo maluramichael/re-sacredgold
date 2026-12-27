@@ -337,6 +337,30 @@ SACRED_TEST_DATA(trade_autopilot_choices) {
     check(!flow::potion_in_the_way(hero, stock).at, "mit wenig Gold räumt er kein Regal");
 }
 
+// Eight potions on a shelf keep fresh ones away: of the potions that do not heal he sells back only what leaves room
+// for new ones, the rest he throws away (SAC-6294).
+SACRED_TEST_DATA(trade_autopilot_other_potions) {
+    const Vfs vfs(game_dir, "");
+    game::GameSession s(vfs, game::SessionConfig());
+    s.load_all();
+    game::HeroCharacter& hero = s.character();
+    game::HeroInventory& inv = hero.inventory();
+    const rules::LootTables tables(hero.data());
+    rules::ShopStock stock;
+    constexpr uint32_t kUndead = 5168, kHealing = 5171;
+    check(inv.add_item(game::make_inventory_item(hero.data(), kHealing)) != 0, "a healing potion");
+    for (int i = 0; i < 10; ++i) inv.add_item(game::make_inventory_item(hero.data(), kUndead));
+    int sold = 0;
+    while (flow::room_for_other_potion(stock)) {
+        const uint32_t id = flow::other_potion_carried(inv);
+        if (!id || game::sell(hero, stock, tables, id) != game::TradeResult::Ok) break;
+        ++sold;
+    }
+    check(sold == 7, "seven go back to the shelf, not " + std::to_string(sold));
+    const uint32_t left = flow::other_potion_carried(inv);
+    check(left && inv.item(left)->type == kUndead, "the others stay to be thrown away, not the healing potion");
+}
+
 // Der Fensterablauf, wie die Anwendung ihn fährt: TradeScreen vor Hud, ohne Renderer.
 SACRED_TEST_DATA(trade_window_flow) {
     Play p(game_dir);

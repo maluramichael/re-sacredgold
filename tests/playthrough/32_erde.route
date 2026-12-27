@@ -5,6 +5,9 @@
 step S13
 limit 20000
 protect on
+wary on
+march 3435 1555 3
+buy 150 3435 1555
 march 3174 1147 3
 gate 3174 1145 4592 984
 march 4385 652 8

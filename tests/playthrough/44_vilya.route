@@ -3,11 +3,9 @@
 step S16
 limit 20000
 protect on
-hunt 6303 1437 15
+hunt 6303 1437 15 !res:17548   # not yet Shaddar: with him the end film starts before the steps below
 wait 5
 shot 98-priests-down
-march res:17548 6
-wait 3
 shot 99-before-shaddar
 shot 100-shaddar
 hunt 6287 1438 12

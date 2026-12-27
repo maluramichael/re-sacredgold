@@ -645,6 +645,28 @@ SACRED_TEST_DATA(interact_march_teleport) {
           "Ziel im Teleporter: erreicht nach " + std::to_string(in.expanded) + " Zellen");
 }
 
+// "wary": a way that passes enemies goes round them, and straight on where they stand at the goal itself (SAC-6294).
+SACRED_TEST_DATA(interact_march_round_enemies) {
+    Play p(game_dir, 1);
+    p.s->game().place_hero(game::CellPos{3237, 2527, 0});
+    const game::CellPos foe{3247, 2527, 0};
+    // Reached, and how close the way comes to the enemy.
+    const auto plan = [&p, foe](const std::vector<game::CellPos>& foes, int goal_x) {
+        const flow::MarchPlan way =
+            flow::plan_march(p.vfs, nullptr, p.s->game().hero().cell(), goal_x, 2527, 0, {}, -1, foes);
+        int closest = 1000;
+        for (const game::CellPos& c : way.cells)
+            closest = (std::min)(closest, (std::max)(std::abs(c.x - foe.x), std::abs(c.y - foe.y)));
+        return std::make_pair(way.reached, closest);
+    };
+    const auto straight = plan({}, 3257);
+    check(straight.first && straight.second <= 2, "without enemies straight on");
+    const auto round = plan({foe}, 3257);
+    check(round.first && round.second >= 4, "round the enemy, " + std::to_string(round.second) + " cells away");
+    const auto onto = plan({foe}, foe.x);
+    check(onto.first && onto.second == 0, "an enemy at the goal does not keep him away");
+}
+
 // 93: Gold des Helden mindestens N (Exe 0x498C3C), samt AddGold, das noch nicht in der Ablage ist. 95 ist in der Exe
 // immer falsch (0x49981A).
 SACRED_TEST_DATA(interact_gold_condition) {

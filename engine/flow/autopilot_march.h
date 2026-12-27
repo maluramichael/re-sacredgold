@@ -53,9 +53,11 @@ struct MarchPlan {
 };
 
 // Weg von start bis höchstens radius Zellen (Chebyshev) vor goal. avoid: Zellen (y * 6400 + x), die teuer sind,
-// weil der Held dort hängen blieb. goal_floor: das Stockwerk des Ziels, -1 für jedes.
+// weil der Held dort hängen blieb. goal_floor: das Stockwerk des Ziels, -1 für jedes. foes: sleeping enemies, the way
+// goes round them where that is not much longer.
 MarchPlan plan_march(const Vfs& vfs, const MarchDoors* doors, const game::CellPos& start, int goal_x, int goal_y,
-                     int radius, const std::set<int>& avoid, int goal_floor = -1);
+                     int radius, const std::set<int>& avoid, int goal_floor = -1,
+                     const std::vector<game::CellPos>& foes = {});
 
 // Zellen um die Stelle für den Bericht eines Hängers, Boden und Stockwerk 1: '#' nicht begehbar, 'D' geschlossener
 // Auslöser, 'o' offener, 5 bis 8 Treppen, 9 Eingang, 0 Ausgang, 'Z' Ziel, 'H' Held.

@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
-#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <sstream>
@@ -18,6 +17,7 @@
 #include "flow/autopilot_items.h"
 #include "flow/autopilot_march.h"
 #include "flow/autopilot_sight.h"
+#include "flow/autopilot_text.h"
 #include "game/arts.h"
 #include "game/combat.h"
 #include "game/hero_character.h"
@@ -31,18 +31,20 @@
 namespace sacred::flow {
 namespace {
 
-constexpr int kHz = 60;           // Bilder je Sekunde Ablaufzeit (flow::frame_dt mit festem Schritt)
-constexpr int kReadWindow = 60;   // so lange steht ein Fenster, bevor er antwortet (er liest es)
-constexpr int kLookAhead = 10;    // so viele Zellen des Wegs voraus klickt er höchstens
-constexpr int kHealBelow = 35;    // unter so viel Prozent Leben trinkt er einen Heiltrank
-constexpr int kPotionReach = 12;  // so weit läuft er für einen Heiltrank, für anderes Lohnendes nur kLootReach
-constexpr int kLootReach = 7;
-constexpr int kOntoReach = 4;       // "gate": from so many cells away he aims at the very cell
-constexpr int kRestBelow = 70;      // rests after a fight below this much health (percent) ...
-constexpr int kRestUntil = 95;      // ... and goes on from here
-constexpr int kRestSeconds = 240;   // at most this long in one go
-constexpr int kPotionReserve = 12;  // gold for so many potions stays when he buys something to wear
-constexpr int kShopVisits = 30;     // "buy": how often he opens the same shop for fresh potions
+constexpr int kHz = 60;               // Bilder je Sekunde Ablaufzeit (flow::frame_dt mit festem Schritt)
+constexpr int kReadWindow = 60;       // so lange steht ein Fenster, bevor er antwortet (er liest es)
+constexpr int kLookAhead = 10;        // so viele Zellen des Wegs voraus klickt er höchstens
+constexpr int kHealBelow = 35;        // unter so viel Prozent Leben trinkt er einen Heiltrank
+constexpr int kLootReach = 12;        // cells: so far he walks for a potion or loot worth taking
+constexpr int kOntoReach = 4;         // "gate": from so many cells away he aims at the very cell
+constexpr int kRestBelow = 70;        // rests after a fight below this much health (percent) ...
+constexpr int kRestUntil = 95;        // ... and goes on from here
+constexpr int kRestSeconds = 240;     // at most this long in one go
+constexpr int kFriendNear = 30;       // cells: while somebody fights for him there he does not rest
+constexpr int kFriendReach = 16;      // cells: so far he leaves the way for him ...
+constexpr int kFriendTries = 120;     // ... and for so many tries per foe
+constexpr double kFriendFirst = 1e6;  // added to the distance of whoever does not strike a friend
+constexpr int kSectorCells = 64;
 constexpr int kVainBlows = 20;      // so many blows without effect, then he walks on
 constexpr int kVainArts = 2;        // so many arts without effect, then he strikes with the weapon
 constexpr int kArtRest = 30 * kHz;  // frames before he tries that art again
@@ -52,25 +54,12 @@ struct Verb {
     const char* name;
     int min, max;  // Zahl der Werte, max -1: Rest der Zeile
 };
-const Verb kVerbs[] = {{"step", 1, -1},    {"limit", 1, 1},   {"await", 1, 2},  {"click", 1, 1}, {"hero", 1, 1},
-                       {"key", 1, 1},      {"type", 1, -1},   {"answer", 1, 1}, {"close", 0, 0}, {"talk", 1, 1},
-                       {"touch", 1, 1},    {"open", 2, 2},    {"walk", 2, 3},   {"gate", 3, 4},  {"hunt", 3, 4},
-                       {"loot", 1, 1},     {"equip", 0, 0},   {"wait", 1, 1},   {"shot", 1, 1},  {"protect", 1, 1},
-                       {"remember", 0, 0}, {"compare", 0, 0}, {"expect", 2, 4}, {"gap", 1, -1},  {"march", 1, 3},
-                       {"buy", 1, 3},      {"area", 2, 2}};
-
-std::string format(const char* f, ...) {
-    char buf[512];
-    va_list ap;
-    va_start(ap, f);
-    std::vsnprintf(buf, sizeof(buf), f, ap);
-    va_end(ap);
-    return buf;
-}
-
-int number(const RouteStep& s, size_t i) {
-    return std::atoi(s.args.at(i).c_str());
-}
+const Verb kVerbs[] = {{"step", 1, -1}, {"limit", 1, 1},    {"await", 1, 2},   {"click", 1, 1},  {"hero", 1, 1},
+                       {"key", 1, 1},   {"type", 1, -1},    {"answer", 1, 1},  {"close", 0, 0},  {"talk", 1, 1},
+                       {"touch", 1, 1}, {"open", 2, 2},     {"walk", 2, 3},    {"gate", 3, 4},   {"hunt", 3, 4},
+                       {"loot", 1, 1},  {"equip", 0, 0},    {"wait", 1, 1},    {"shot", 1, 1},   {"protect", 1, 1},
+                       {"wary", 1, 1},  {"remember", 0, 0}, {"compare", 0, 0}, {"expect", 2, 4}, {"gap", 1, -1},
+                       {"march", 1, 3}, {"buy", 1, 5},      {"area", 2, 2}};
 
 // The routes are driven in a 1024x768 picture. A larger one (a recording in 1920x1080) keeps that window in the
 // middle: far clicks land on roofs and other floors.
@@ -329,32 +318,46 @@ void Autopilot::walk_click(AutopilotView& v, int cx, int cy) {
             st_.far_y = h.y;
             st_.far_n = 0;
         }
-        if (st_.wander) st_.stuck = (std::max)(st_.stuck, 4 + st_.far_n);
+        // Every second time "march" has planned again he does without: shifted clicks alone can go round in a circle.
+        if (st_.wander && st_.tries % 2 == 0) st_.stuck = (std::max)(st_.stuck, 4 + st_.far_n);
         if (st_.onto && aim_onto(v, game::CellPos{cx, cy, h.floor}, x, y)) return true;
         game::PathOptions opt;  // nur zum Zielen: die Augen des Spielers, gelaufen wird mit der Suche der Sitzung
         opt.window = 255;
         opt.far_limit = 127;
         const game::Path p = game::find_path(s->terrain(), h.cell(), game::CellPos{cx, cy, -1}, opt);
         const game::View& view = v.camera();
-        const int ahead = (std::max)(1, kLookAhead - 3 * st_.stuck);
+        // Shifted clicks can all land on the other floor of a stair: now and then he aims far along his way again.
+        const bool anew = st_.stuck >= 6 && st_.stuck % 6 >= 4;
+        const int ahead = anew ? kLookAhead : (std::max)(1, kLookAhead - 3 * st_.stuck);
         const auto plain = [&](float px, float py) {
             const AutopilotPick k = v.pick(px, py);
             return safe_point(v, px, py) && !k.creature && !k.object && !k.enemy;
         };
+        float foe_x = 0, foe_y = 0;  // where a foe hides his way
         for (int i = (std::min)(int(p.cells.size()), ahead) - 1; i >= 0; --i) {
             const game::CellPos& c = p.cells[size_t(i)];
             double sx = 0, sy = 0;
             game::cell_to_screen(s->terrain(), view, c.x, c.y, (std::max)(0, c.floor), sx, sy);
+            if (safe_point(v, float(sx), float(sy)) && v.pick(float(sx), float(sy)).enemy)
+                foe_x = float(sx), foe_y = float(sy);
             game::CellPos under;
             if (!plain(float(sx), float(sy)) || !game::screen_to_cell(s->terrain(), view, sx, sy, h.floor, under) ||
                 cells(under.x, under.y, c.x, c.y) > 1)
                 continue;
             x = float(sx);
             y = float(sy);
-            if (st_.stuck >= 4) {  // seitlich versetzt, reihum
-                x += float((st_.stuck % 4 < 2 ? 1 : -1) * 48);
-                y += float((st_.stuck % 2 ? 1 : -1) * 24);
+            if (st_.stuck >= 4 && !anew) {  // seitlich versetzt, reihum
+                const float bx = x + float((st_.stuck % 4 < 2 ? 1 : -1) * 48);
+                const float by = y + float((st_.stuck % 2 ? 1 : -1) * 24);
+                // "march" opens doors itself, a second click would shut them again. The other steps need the stray
+                // click.
+                if (st_.way.empty() || plain(bx, by)) x = bx, y = by;
             }
+            return true;
+        }
+        if (foe_x > 0 && st_.wander % 3 == 1) {  // a sleeping giant covers every step ahead: he strikes him
+            x = foe_x;
+            y = foe_y;
             return true;
         }
         // Kein Weg im Bild: ein Stück in die Richtung des Ziels.
@@ -717,7 +720,12 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
         ++st_.quiet;
 
     const bool lost = off > 24, moved = cells(gx, gy, st_.goal_x, st_.goal_y) > 8, stalled = st_.quiet > 40;
-    if (st_.way.empty() || lost || moved || stalled) {
+    // The sectors around him fill as he goes: in each new one he looks again where enemies stand.
+    // Once each: with two ways of about the same length he would turn round at the border for ever.
+    const int sector = h.cell_y() / kSectorCells * kSectorCells + h.cell_x() / kSectorCells;
+    const bool look_again = wary_ && !st_.sectors.count(sector) && !attacker(*session, 8);
+    if (st_.way.empty() || lost || moved || stalled || look_again) {
+        st_.sectors.insert(sector);
         if (stalled) {
             // Ab dem zweiten Mal an derselben Stelle die Zellen vor ihm meiden.
             if (++st_.tries > 1)
@@ -732,7 +740,8 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
             return Step::Failed;
         }
         const MarchPlan plan =
-            plan_march(session->vfs(), &doors, h.cell(), gx, gy, (std::max)(0, radius - 1), st_.avoid, goal.floor);
+            plan_march(session->vfs(), &doors, h.cell(), gx, gy, (std::max)(0, radius - 1), st_.avoid, goal.floor,
+                       wary_ ? enemies(*session) : std::vector<game::CellPos>());
         say(format("march %d,%d: %zu Zellen ab %d,%d%s", gx, gy, plan.cells.size(), h.cell_x(), h.cell_y(),
                    plan.reached ? "" : format(", nur bis %d,%d", plan.end.x, plan.end.y).c_str()));
         // A fight beside the far end of a gate can put him on it again: outside, with no way on, he takes it again.
@@ -909,20 +918,28 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
     if (!session || !session->has_combat() || v.state() != State::Playing) return Step::Busy;
     const int cx = number(s, 0), cy = number(s, 1), radius = number(s, 2);
     // A fourth value names one he has to kill wherever it is (the leader whose death opens the door).
-    const game::Creature* named = s.args.size() > 3 ? session->population().find_creature(s.args[3]) : nullptr;
+    // With "!" before the name he leaves that one alone (its death would end the scene too early).
+    const std::string who = s.args.size() > 3 ? s.args[3] : "";
+    const bool spare = !who.empty() && who[0] == '!';
+    const game::Creature* named =
+        who.empty() ? nullptr : session->population().find_creature(spare ? who.substr(1) : who);
+    const uint32_t spared = spare && named ? named->id : 0;
+    if (spare) named = nullptr;
     const game::Hero& h = session->game().hero();
     uint32_t target = 0;
     double best = 1e18;
     for (const game::Creature& c : session->population().creatures()) {
-        if (c.gone || st_.refused.count(c.id) || !session->combat().attackable(c.id)) continue;
+        if (c.gone || c.id == spared || st_.refused.count(c.id) || !session->combat().attackable(c.id)) continue;
         const bool here = cells(c.cell_x(), c.cell_y(), cx, cy) <= radius;
         const bool on_me = engaged(*session, c.id) && cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) <= 6;
         // With a named one, whoever he went for that walks off is finished too.
         const bool gone_off =
-            s.args.size() > 3 && st_.attempts.count(c.id) && cells(c.cell_x(), c.cell_y(), cx, cy) <= radius + 20;
+            !who.empty() && !spare && st_.attempts.count(c.id) && cells(c.cell_x(), c.cell_y(), cx, cy) <= radius + 20;
         const bool sought = st_.phase && named && c.id == named->id;
         if (!here && !on_me && !gone_off && !sought) continue;
-        const double d = std::hypot(c.x - h.x, c.y - h.y);
+        double d = std::hypot(c.x - h.x, c.y - h.y);
+        // Whoever strikes a friend comes first: the abbess dies beside him while he brings down his own foes.
+        if (!fights_friend(*session, c.id)) d += kFriendFirst;
         if (d < best) best = d, target = c.id;
     }
     if (target) {
@@ -1034,140 +1051,6 @@ Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
     }
     cooldown_ = 60;
     return Step::Busy;
-}
-
-// Der Händler, der der Stelle (sonst ihm) am nächsten steht: hingehen und ansprechen.
-Autopilot::Step Autopilot::open_shop(AutopilotView& v, const RouteStep& s) {
-    game::GameSession& session = *v.session();
-    const game::Hero& h = session.game().hero();
-    const int x = s.args.size() > 2 ? number(s, 1) : h.cell_x(), y = s.args.size() > 2 ? number(s, 2) : h.cell_y();
-    const game::Creature* trader = nullptr;
-    for (const game::Creature& c : session.population().creatures())
-        // With a place given he may still be on other stairs on his way there.
-        if (!c.gone && (c.floor == h.floor || s.args.size() > 2) && v.interaction()->is_trader(c) &&
-            (s.args.size() <= 2 || cells(c.cell_x(), c.cell_y(), x, y) <= 40) &&  // nicht quer über die Karte
-            (!trader || cells(c.cell_x(), c.cell_y(), x, y) < cells(trader->cell_x(), trader->cell_y(), x, y)))
-            trader = &c;
-    if (!trader || st_.tries > 24) {
-        fail(trader ? "der Händler antwortet nicht auf Klicks" : "kein Händler in der Nähe");
-        return Step::Failed;
-    }
-    if (walk_up_to(v, *trader)) {
-        if (++st_.tries % 3 == 0) {  // no answer: a wall or a bystander is in the way, step up to him
-            walk_click(v, trader->cell_x(), trader->cell_y());
-            cooldown_ = 60;
-            return Step::Busy;
-        }
-        click_creature(v, trader->id);
-    }
-    return Step::Busy;
-}
-
-// Sells one item after the other like a player: pick it up in the backpack, click the merchant's grid, answer yes.
-// false when nothing is left to sell.
-bool Autopilot::step_sell(AutopilotView& v, const game::HeroCharacter& hero) {
-    const game::HeroInventory& inv = hero.inventory();
-    float x = 0, y = 0;
-    if (inv.held()) {
-        st_.item = inv.held();
-        // Every second click answers the question that the first one opened.
-        const bool ask = st_.attempts[st_.item]++ % 2 == 0;
-        if (st_.attempts[st_.item] <= 8 && v.target(ask ? "hud:shop:0:0" : "hud:yes", x, y)) click_at(x, y);
-        cooldown_ = 6;
-        return true;
-    }
-    if (st_.item) {
-        if (!inv.item(st_.item)) ++st_.sold, ++sold_;
-        st_.item = 0;
-    }
-    const uint32_t id = goods_to_sell(hero, st_.closing ? Sell::GoodsAndPotions : Sell::Goods);
-    const rules::GridItem* g = id ? inv.backpack().find(id) : nullptr;
-    if (!g || st_.attempts[id] || !v.target(format("hud:cell:%d:%d", g->x, g->y), x, y)) return false;
-    click_at(x, y);
-    cooldown_ = 6;
-    return true;
-}
-
-// "buy <n> [cx cy]": healing potions from the merchant until n are in the backpack or gold, room or stock run out.
-// Without an open trade window he first speaks to one; he buys with the tab and a right click on the ware. He sells his
-// loot first, otherwise the gold only pays for a few potions, and comes back for fresh ones when the shelf is empty.
-Autopilot::Step Autopilot::step_buy(AutopilotView& v, const RouteStep& s) {
-    game::GameSession* session = v.session();
-    const interact::Interaction* in = v.interaction();
-    if (!session || !in || !session->has_character() || v.state() != State::Playing) return Step::Busy;
-    if (st_.phase == 4) return Step::Done;  // der Rucksack samt Handel ist wieder zu
-    if (st_.phase == 5) st_.phase = 0;      // closed to visit him again
-    if (!in->trade().creature) {
-        if (open_shop(v, s) != Step::Failed) return Step::Busy;
-        say("Einkauf fällt aus: " + error_);  // like a player he goes on without
-        error_.clear();
-        return Step::Done;
-    }
-    errands_done_.insert(in->trade().creature);
-    if (const game::Creature* c = creature_by_id(*session, in->trade().creature))
-        shops_[c->id] = {c->cell_x(), c->cell_y(), c->floor};
-    const game::HeroCharacter& hero = session->character();
-    const int have = healing_potions(hero.inventory());
-    if (st_.phase == 3) {  // Rechtsklick gemacht: auf den Trank im Rucksack warten
-        if (hero.inventory().items().size() <= size_t(st_.serial)) {
-            if (++st_.quiet < 5 * kHz) return Step::Busy;
-            fail("der Rechtsklick hat nichts gekauft");
-            return Step::Failed;
-        }
-        const int more = have - st_.had;
-        st_.target += uint32_t(more), bought_ += more, st_.phase = 0;
-    }
-    if (st_.phase == 0 && step_sell(v, hero)) return Step::Busy;
-    const ShopSpot spot = next_purchase(hero, in->trade().stock, number(s, 0) - have);
-    if (st_.phase == 5 || (!spot.at && !st_.closing)) {  // leaves to come back, or sells the other potions at last
-        st_.closing = st_.phase != 5;
-        return Step::Busy;
-    }
-    if (!spot.at) {
-        say(format("Beute verkauft: %d, Heiltränke gekauft: %u, im Rucksack %d, Gold übrig: %u", st_.sold, st_.target,
-                   have, hero.inventory().gold()));
-        key("i");  // Handel zu, sonst deckt der Rucksack die Welt zu
-        cooldown_ = 30;
-        st_.phase = 4;
-        return Step::Busy;
-    }
-    float x = 0, y = 0;
-    if (st_.phase == 0) {
-        if (!v.target(format("hud:shoptab:%d", spot.page), x, y)) return Step::Busy;
-        click_at(x, y);
-        st_.phase = 1;
-    } else {
-        if (!v.target(format("hud:shop:%d:%d", spot.at->x, spot.at->y), x, y)) return Step::Busy;
-        st_.serial = uint32_t(hero.inventory().items().size());
-        st_.had = have;
-        st_.quiet = 0;
-        right_click_at(x, y);
-        st_.phase = 3;
-    }
-    return Step::Busy;
-}
-
-ShopSpot Autopilot::next_purchase(const game::HeroCharacter& hero, const rules::ShopStock& stock, int missing) {
-    ShopSpot spot = potion_for_sale(hero, stock);
-    if (spot.at) potion_price_ = spot.price;
-    if (!st_.closing) {  // something better to wear first, as long as gold for the potions he needs stays
-        const int want = (std::max)(0, kPotionReserve - healing_potions(hero.inventory()));
-        const GearOffer gear = gear_for_sale(hero, stock, uint32_t(want) * potion_price_);
-        if (gear.at) {
-            if (st_.phase == 0) say(format("buys gear: price %u, %.2f times as strong", gear.price, gear.gain));
-            return ShopSpot{gear.page, gear.at, gear.price, false};
-        }
-    }
-    if (missing <= 0) return ShopSpot();
-    if (spot.at || spot.too_dear || st_.closing) return spot;
-    spot = potion_in_the_way(hero, stock);
-    if (!spot.at && ++st_.visits < kShopVisits) {
-        key("i");
-        cooldown_ = 30;
-        st_.phase = 5;
-        st_.tries = 0;
-    }
-    return spot;
 }
 
 Autopilot::Step Autopilot::step_equip(AutopilotView& v) {
@@ -1345,6 +1228,10 @@ Autopilot::Step Autopilot::run_step(AutopilotView& v, const RouteStep& s) {
         }
         return Step::Done;
     }
+    if (verb == "wary") {
+        wary_ = s.args[0] == "on";
+        return Step::Done;
+    }
     if (verb == "protect") {
         protect_ = s.args[0] == "on";
         return Step::Done;
@@ -1464,7 +1351,9 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     if ((in_world || waiting) && !in->trading() && hero.health() * 100 < hero.max_health() * kHealBelow &&
         healing_potions(hero.inventory()) > 0) {
         ++potions_;
-        say(format("Heiltrank bei Leben %d von %d", hero.health(), hero.max_health()));
+        const game::Hero& h = session->game().hero();
+        say(format("Heiltrank bei Leben %d von %d, %d Gegner bei %d,%d", hero.health(), hero.max_health(),
+                   pursuers(*session, 8), h.cell_x(), h.cell_y()));
         key("space");
         cooldown_ = 30;
         return true;
@@ -1491,7 +1380,13 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
         return true;
     }
     if ((moving || waiting) && frames_ >= foe_leave_until_) {
-        uint32_t enemy = attacker(*session, 3);
+        // Whoever strikes a friend beside the way comes first, a friend who dies can end the quest (the abbess).
+        uint32_t enemy = friends_foe(*session, kFriendReach, st_.refused);
+        if (enemy && ++st_.attempts[enemy] > kFriendTries) {
+            st_.refused.insert(enemy);
+            enemy = 0;
+        }
+        if (!enemy) enemy = attacker(*session, 3);
         // Kommt er nicht voran und ein Feind steht in der Nähe, der ihn nicht angreift: der verstellt den Weg.
         if (!enemy && st_.stuck >= 3 && s.verb != "talk" && s.verb != "touch") {
             enemy = blocker(*session, 5, st_.refused);
@@ -1530,7 +1425,7 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
         return true;
     }
     if (!roam || in->trading() || training_ || attacker(*session, 8)) return false;
-    return scavenge(v) || tidy(v) || rest(hero);
+    return scavenge(v) || tidy(v) || (!friends_foe(*session, kFriendNear, {}) && rest(hero));
 }
 
 bool Autopilot::rest(const game::HeroCharacter& hero) {
@@ -1632,16 +1527,15 @@ bool Autopilot::scavenge(AutopilotView& v) {
     }
     if (v.inventory_open()) return false;  // the click would land in the backpack and pick something up
     uint32_t target = 0;
-    int best = kPotionReach;
+    int best = kLootReach;
     for (const interact::GroundItem& g : in->ground_items()) {
         if (g.scripted || g.quest || scav_tries_[g.object] >= 3) continue;
         const game::WorldObject* o = object_by_id(*session, g.object);
         if (!o || o->floor != h.floor) continue;
         const int d = cells(o->cx, o->cy, h.cell_x(), h.cell_y());
         if (d >= best) continue;
-        const bool potion = heals(g.item.category, g.item.type);
-        if (!potion && d >= kLootReach) continue;
-        if (potion || worth_taking(session->character(), g.item)) best = d, target = g.object;
+        if (heals(g.item.category, g.item.type) || worth_taking(session->character(), g.item))
+            best = d, target = g.object;
     }
     if (!target) return false;
     ++scav_tries_[target];
@@ -1728,8 +1622,11 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
         session->combat().set_hero_protected(protect_);
         if (const int n = session->combat().take_hero_saves()) {
             helps_ += n;
-            say(format("Hilfe: Unverwundbarkeit hat den Tod verhindert (%d), Heiltränke im Rucksack: %d", helps_,
-                       session->has_character() ? healing_potions(session->character().inventory()) : 0));
+            const game::Hero& h = session->game().hero();
+            say(format(
+                "Hilfe: Unverwundbarkeit hat den Tod verhindert (%d), Heiltränke im Rucksack: %d, %d Gegner bei %d,%d",
+                helps_, session->has_character() ? healing_potions(session->character().inventory()) : 0,
+                pursuers(*session, 8), h.cell_x(), h.cell_y()));
         }
         const bool dead = session->combat().hero_dead();
         if (dead && !dead_seen_) {

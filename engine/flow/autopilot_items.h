@@ -33,13 +33,19 @@ bool is_upgrade(const game::HeroCharacter& hero, const game::InventoryItem& it);
 // Whether what he wears in its place fits into the backpack; otherwise it would stay on the pointer.
 bool room_for_worn(const game::HeroCharacter& hero, const game::InventoryItem& it);
 
-// First item in the backpack to sell: goods that are no better than what the hero wears; 0 when none is left. The
+// First item in the backpack to sell: goods that are no better than what the hero wears and runes that only another
+// class can read (they fill the backpack); 0 when none is left. The
 // potions that do not heal only go at the end, they would take up the shelf.
 enum class Sell { Goods, GoodsAndPotions };
 uint32_t goods_to_sell(const game::HeroCharacter& hero, Sell what);
+// Sold to the merchant they stand on his shelf again: one more is fine as long as he still gets new potions afterwards.
+bool room_for_other_potion(const rules::ShopStock& stock);
+// A potion in the backpack that does not heal, 0: none.
+uint32_t other_potion_carried(const game::HeroInventory& inv);
 // What a merchant pays for all of them.
 uint32_t goods_value(const game::HeroCharacter& hero);
-// Loot worth a walk: gold, runes, anything better than what he wears, and goods to sell while the backpack has room.
+// Loot worth a walk: gold, runes he can read, anything better than what he wears, and goods to sell while the backpack
+// has room.
 bool worth_taking(const game::HeroCharacter& hero, const interact::LootItem& item);
 
 }  // namespace sacred::flow

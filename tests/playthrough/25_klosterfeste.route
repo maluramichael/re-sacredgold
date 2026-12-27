@@ -2,9 +2,12 @@
 # dort zur Klosterfeste im Eisbachtal (Kompass 1346,1648) und zur Oberin (res:18245, DlgOberin50: Init50 beendet
 # Quest 59 und beginnt Quest 50).
 step S12
-limit 3000
+limit 6000
 protect on
 gate 152 4298 2507 2200
+# Potions for the library, its cellar and the ice dragon: no merchant until 29_feuer.
+march 2488 2130 3
+buy 90 2488 2130
 shot 54-hauptstadt
 # The ice giants of quest 50 attack the abbess as the hero comes near: run to her, then fight around her.
 march 1347 1650 2

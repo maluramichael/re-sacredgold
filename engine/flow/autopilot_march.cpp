@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <queue>
+#include <unordered_map>
 
 #include "game/sector_store.h"
 #include "game/session.h"
@@ -24,6 +25,9 @@ constexpr size_t kMaxExpanded = 6000000;
 constexpr int kNearWall = 8;           // Aufschlag neben Hindernissen: dort bleibt man beim Klicken leicht hängen
 constexpr int kAvoid = 400;            // Aufschlag auf Zellen, an denen er schon hing
 constexpr int kTeleportCost = 100000;  // Teleporter nur, wenn es sonst keinen Weg gibt oder das Ziel darin liegt
+constexpr int kFoeReach = 9;           // cells: a walking hero wakes enemies up to 400 units (7.5 cells) away
+constexpr int kFoeCost = 30;           // for each enemy that near
+constexpr int kFoeMost = 240;          // together at most
 constexpr uint16_t kOpTeleport = 46;
 
 struct Node {
@@ -84,6 +88,23 @@ bool is_stair(const Cell* c) {
     if (!c) return false;
     const int nib = c->ground & 0x0F;
     return nib >= 5 && nib <= 8;
+}
+
+int cell_key(int x, int y, int floor) {
+    return (floor * game::kWorldCells + y) * game::kWorldCells + x;
+}
+
+// What the cells around the enemies cost on top.
+std::unordered_map<int, int> danger(const std::vector<game::CellPos>& foes) {
+    std::unordered_map<int, int> out;
+    for (const game::CellPos& f : foes)
+        for (int dy = -kFoeReach; dy <= kFoeReach; ++dy)
+            for (int dx = -kFoeReach; dx <= kFoeReach; ++dx) {
+                if (dx * dx + dy * dy > kFoeReach * kFoeReach) continue;
+                int& cost = out[cell_key(f.x + dx, f.y + dy, f.floor)];
+                cost = (std::min)(kFoeMost, cost + kFoeCost);
+            }
+    return out;
 }
 
 int octile(int dx, int dy) {
@@ -147,13 +168,14 @@ uint32_t MarchDoors::closed_door(int cx, int cy) const {
 }
 
 MarchPlan plan_march(const Vfs& vfs, const MarchDoors* doors, const game::CellPos& start, int goal_x, int goal_y,
-                     int radius, const std::set<int>& avoid, int goal_floor) {
+                     int radius, const std::set<int>& avoid, int goal_floor, const std::vector<game::CellPos>& foes) {
     MarchPlan out;
     out.end = start;
     game::SectorStore store(vfs);
     game::Terrain terrain(store);
     terrain.set_door_query(doors);
     Grid grid(terrain);
+    const std::unordered_map<int, int> near_foes = danger(foes);
 
     const int32_t first = grid.key(start.x, start.y, start.floor);
     if (first < 0) return out;
@@ -196,6 +218,10 @@ MarchPlan plan_march(const Vfs& vfs, const MarchDoors* doors, const game::CellPo
                     break;
                 }
             if (!avoid.empty() && avoid.count(ny * game::kWorldCells + nx)) cost += kAvoid;
+            if (!near_foes.empty()) {
+                const auto foe = near_foes.find(cell_key(nx, ny, lc.floor));
+                if (foe != near_foes.end()) cost += foe->second;
+            }
             const game::CellPos to{nx + lc.dx, ny + lc.dy, lc.floor};
             if (doors && doors->teleports(to) && !doors->same_box(to, goal_x, goal_y)) cost += kTeleportCost;
             const int g = base + cost;

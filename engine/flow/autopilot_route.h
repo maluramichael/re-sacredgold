@@ -27,14 +27,17 @@
 //   gate <Name> <zx> <zy>   dasselbe für ein benanntes Objekt (Teleporter eines Skripts)
 //   hunt <cx> <cy> <r>      hingehen und jede angreifbare Kreatur bis r Zellen um die Stelle bekämpfen
 //   hunt <cx> <cy> <r> <Name>  dazu die genannte, wo sie auch ist (Anführer mit Folge)
+//   hunt <cx> <cy> <r> !<Name>  all but the named one
 //   loot <r>                liegende Gegenstände bis r Zellen um den Helden anklicken
 //                           a thing whose pickup runs a script and that no click reaches: he walks up to it
 //   equip                   Inventar öffnen und einen Gegenstand aus dem Rucksack anlegen (schließen: key i)
-//   buy <n> [cx cy]         sell the loot to the merchant (nearest to the cell) and buy healing potions until n are in
-//                           the backpack; does without when he cannot be reached
+//   buy <n> [cx cy [cx cy]] sell the loot to the merchant (nearest to the cell) and buy healing potions until n are in
+//                           the backpack; does without when he cannot be reached. Two merchants close together: he
+//                           goes to and fro between them, each visit finds a new shelf
 //   wait <s>                nichts tun
 //   shot <Name>             Bild der Wegmarke speichern
 //   protect on|off          Unverwundbarkeit (die einzige Hilfe, gezählt)
+//   wary on|off             "march" goes round the enemies it sees and plans again in every sector
 //   remember / compare      Zustand merken bzw. mit dem gemerkten vergleichen (Prüfung von Speichern und Laden)
 //   expect quest <n> open|done
 //   expect kills <n>        Tötungen in dieser Sitzung

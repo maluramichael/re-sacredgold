@@ -3,6 +3,9 @@
 step S14
 limit 20000
 protect on
+wary on
+march 4082 2609 5
+buy 150 4082 2609
 march 4322 2405 3
 gate 4322 2405 405 3649      # 6.5a
 march 482 3664 3

@@ -66,6 +66,29 @@ uint32_t blocker(game::GameSession& s, int radius, const std::set<uint32_t>& ref
     return best;
 }
 
+std::vector<game::CellPos> enemies(game::GameSession& s) {
+    std::vector<game::CellPos> out;
+    for (const game::Creature& c : s.population().creatures())
+        if (!c.gone && c.hostile && s.combat().attackable(c.id)) out.push_back({c.cell_x(), c.cell_y(), c.floor});
+    return out;
+}
+
+bool fights_friend(game::GameSession& s, uint32_t id) {
+    return engaged(s, id) && s.combat().attackable(id) && s.combat().fight(id)->target;
+}
+
+uint32_t friends_foe(game::GameSession& s, int radius, const std::set<uint32_t>& refused) {
+    const game::Hero& h = s.game().hero();
+    uint32_t best = 0;
+    int best_d = radius + 1;
+    for (const game::Creature& c : s.population().creatures()) {
+        const int d = cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y());
+        if (!c.gone && c.floor == h.floor && d < best_d && !refused.count(c.id) && fights_friend(s, c.id))
+            best_d = d, best = c.id;
+    }
+    return best;
+}
+
 int pursuers(game::GameSession& s, int radius) {
     const game::Hero& h = s.game().hero();
     int n = 0;
