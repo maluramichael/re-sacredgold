@@ -4,7 +4,7 @@
 #   pwsh -File tools/check.ps1 -Fix            formatiert alle Dateien
 #   pwsh -File tools/check.ps1 -Only format,tidy [-All]     einzelne Schritte; -All: Lint über alle Dateien
 #   Step linux (a default step): builds the repo in WSL with clang, as .github/workflows/platforms.yml does.
-#   -Base <ref>   womit "geändert" verglichen wird (Vorgabe: der zuletzt gepushte Stand des Zweigs, sonst origin/master)
+#   -Base <ref>   womit "geändert" verglichen wird (Vorgabe: origin/master, sonst der zuletzt gepushte Stand des Zweigs)
 # Alle Werkzeuge kommen aus Visual Studio 2022 (clang-format, clang-tidy, Ninja, v143 mit ASan), nichts aus dem PATH,
 # damit lokal und auf GitHub dieselben Fassungen laufen. Prüf-Builds liegen in .local/build-check (höchstens 4 Jobs).
 # Vorlage: re-playbook/templates/tools/check.ps1. Im Projekt nur den Block "Projekt" anpassen.
@@ -212,7 +212,7 @@ foreach ($step in $steps) {
 			$files = $sources
 			if (-not $All) {
 				$from = $null
-				foreach ($ref in $(if ($Base) { $Base } else { "@{push}", "origin/master" })) {
+				foreach ($ref in $(if ($Base) { $Base } else { "origin/master", "@{push}" })) {
 					$from = git merge-base HEAD $ref 2>$null
 					if ($from) { break }
 				}
@@ -226,9 +226,15 @@ foreach ($step in $steps) {
 					$files = @($sources | Where-Object { $changed -contains $_ })
 				}
 			}
+			$headers = @($files | Where-Object { $_ -match '\.h$' })
 			# ponytail: Header werden nur über eine geprüfte .cpp mitgeprüft; reine Header-Änderungen fängt -All.
 			$files = @($files | Where-Object { $_ -match '\.(c|cpp)$' -and (-not $TidySkip -or $_ -notmatch $TidySkip) })
-			if (-not $files) { Write-Host "keine geänderten .cpp"; continue }
+			if (-not $files) {
+				Write-Host "keine geänderten .cpp"
+				# sauber.py --gate checks changed headers through the .cpp that include them and reads this database.
+				if ($headers) { Initialize-Build "asan" | Out-Null }
+				continue
+			}
 			$dir = Initialize-Build "asan"
 			$db = @((Get-Content "$dir/compile_commands.json" -Raw | ConvertFrom-Json).file | ForEach-Object { [IO.Path]::GetFullPath($_) })
 			$files = @($files | Where-Object { $db -contains [IO.Path]::GetFullPath((Join-Path $repo $_)) })

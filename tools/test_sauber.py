@@ -190,6 +190,66 @@ class SauberTest(unittest.TestCase):
         finally:
             sauber.tidy_checks, sauber.WINDOWS = old
 
+    def gate_with_database(self, compiled: list[str]) -> tuple[int, list[str], str]:
+        """The gate with a stand-in for clang-tidy: exit code, the .cpp it was given, the output."""
+        database = [{"file": str(self.repo / f)} for f in compiled]
+        self.write(f"{sauber.DATABASE}/compile_commands.json", json.dumps(database))
+        given: list[str] = []
+        old = sauber.tidy_checks
+        sauber.tidy_checks = lambda _repo, cpp, *_: given.extend(cpp) or []
+        try:
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                code = sauber.main(["--repo", str(self.repo), "--only", "tidy", "--gate"])
+        finally:
+            sauber.tidy_checks = old
+        return code, given, out.getvalue()
+
+    def commit_as_master(self) -> None:
+        self.write(".gitignore", ".local/\n")
+        self.write(sauber.BASIS, "{}\n")
+        self.write("engine/game/near_door.h", '#include "game/door.h"\n')
+        self.write("engine/game/uses_door.cpp", '#include "game/near_door.h"\n')
+        self.commit("start")
+        git(self.repo, "update-ref", "refs/remotes/origin/master", "HEAD")
+
+    def commit(self, text: str) -> None:
+        git(self.repo, "add", ".")
+        git(self.repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", text)
+
+    def test_gate_checks_a_changed_header_through_a_cpp_that_includes_it(self) -> None:
+        self.commit_as_master()
+        self.write("engine/game/door.h", CLEAN + "\n")
+        self.commit("header only")
+        code, given, _ = self.gate_with_database(["engine/game/uses_door.cpp", "engine/core/a.cpp"])
+        self.assertEqual((0, ["engine/game/uses_door.cpp"]), (code, given))
+
+    def test_gate_stops_at_a_file_this_platform_does_not_compile(self) -> None:
+        self.commit_as_master()
+        self.write("engine/core/other.cpp", OTHER + "\n")
+        self.commit("other platform")
+        code, given, text = self.gate_with_database(["engine/core/a.cpp"])
+        self.assertEqual((1, []), (code, given))
+        self.assertIn("--gate --files engine/core/other.cpp", text)
+        os.environ["SAUBER_CHECKED_ELSEWHERE"] = "engine/core/other.cpp"
+        try:
+            self.assertEqual(0, self.gate_with_database(["engine/core/a.cpp"])[0])
+        finally:
+            del os.environ["SAUBER_CHECKED_ELSEWHERE"]
+
+    def test_gate_compares_with_master_not_with_the_pushed_card_branch(self) -> None:
+        self.commit_as_master()
+        git(self.repo, "checkout", "-q", "-b", "karte/1")
+        self.write("engine/core/a.cpp", BLOCK + "\n")
+        self.commit("pushed with RE_CHECK_SKIP=1")
+        git(self.repo, "update-ref", "refs/remotes/origin/karte/1", "HEAD")
+        git(self.repo, "config", "remote.origin.url", "unused")
+        git(self.repo, "config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*")
+        git(self.repo, "config", "branch.karte/1.remote", "origin")
+        git(self.repo, "config", "branch.karte/1.merge", "refs/heads/karte/1")
+        self.assertTrue(sauber.git_lines(self.repo, "rev-parse", "@{push}"))
+        _, given, _ = self.gate_with_database(["engine/core/a.cpp"])
+        self.assertEqual(["engine/core/a.cpp"], given)
+
     def test_befund_list_is_found_from_a_linked_worktree(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

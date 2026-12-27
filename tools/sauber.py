@@ -11,7 +11,10 @@ Nur Standardbibliothek; Aufruf mit `uv run tools/sauber.py` oder `python -I tool
   sauber.py --files a.cpp b.h  nur diese Dateien
   sauber.py --only text        nur die Textprüfungen (Sekunden), --only tidy nur clang-tidy
   sauber.py --gate             Sperrklinke: Fehler, wenn eine Datei mehr Funde einer Regel hat als in
-                               .sauber-basis.json (neue Dateien: null). clang-tidy nur über geänderte .cpp
+                               .sauber-basis.json (neue Dateien: null). clang-tidy over what changed since origin/master:
+                               the .cpp and those that include a changed header. A changed file that this platform does
+                               not compile stops the gate: run it with --files on the other one, then name the files in
+                               SAUBER_CHECKED_ELSEWHERE (separated by spaces)
   sauber.py --update           Basis neu schreiben; Zahlen dürfen nur sinken, --force erlaubt mehr
 
 $Arch, $Folders und $Extensions kommen aus tools/check.ps1 (eine Quelle). clang-tidy braucht dessen Datenbank:
@@ -290,22 +293,66 @@ def befund_config(repo: Path) -> Path:
     return Path(git_dir).parent.parent / "re-playbook/templates/.clang-tidy-befund"
 
 
-def tidy_checks(repo: Path, cpp_files: list[str], own_files: list[str], arch: str) -> list[Finding]:
-    if not cpp_files:
-        return []  # Gate ohne geänderte .cpp: keine Datenbank nötig
+def compiled_files(repo: Path) -> set[Path]:
     database = repo / DATABASE / "compile_commands.json"
     if not database.exists():
         raise SystemExit(f"{database} fehlt: einmal {DATABASE_COMMAND}")
+    return {Path(entry["file"]).resolve() for entry in json.loads(database.read_text(encoding="utf-8"))}
+
+
+def including_files(repo: Path, own_files: list[str]) -> dict[str, set[str]]:
+    """Per file the own files that include it. An include path may start at any folder, so the ending decides."""
+    by_name: dict[str, list[str]] = {}
+    for file in own_files:
+        by_name.setdefault(file.rsplit("/", 1)[-1], []).append(file)
+    including: dict[str, set[str]] = {}
+    for file in own_files:
+        if not (repo / file).is_file():
+            continue
+        for line in (repo / file).read_text(encoding="utf-8", errors="replace").splitlines():
+            if match := INCLUDE.match(line):
+                for target in by_name.get(match.group(1).rsplit("/", 1)[-1], []):
+                    if f"/{target}".endswith(f"/{match.group(1)}"):
+                        including.setdefault(target, set()).add(file)
+    return including
+
+
+def nearest_cpp(header: str, including: dict[str, set[str]]) -> set[str]:
+    """The .cpp that include the header directly, else those one header further away, and so on."""
+    seen, level = {header}, {header}
+    while level:
+        level = {file for h in level for file in including.get(h, ())} - seen
+        seen |= level
+        if cpp := {f for f in level if f.endswith((".c", ".cpp"))}:
+            return cpp
+    return set()
+
+
+def gate_files(repo: Path, changed: list[str], own_files: list[str]) -> tuple[list[str], list[str]]:
+    """What clang-tidy has to read for the changed files, and the changed files nothing on this platform compiles."""
+    including = including_files(repo, own_files)
+    readers = {f: {f} if f.endswith((".c", ".cpp")) else nearest_cpp(f, including) for f in changed}
+    readers = {f: cpp for f, cpp in readers.items() if cpp}
+    if not readers:
+        return [], []  # no database needed
+    compiled = compiled_files(repo)
+    usable = {f: {c for c in cpp if (repo / c).resolve() in compiled} for f, cpp in readers.items()}
+    return sorted(set().union(*usable.values())), sorted(f for f, cpp in usable.items() if not cpp)
+
+
+def tidy_checks(repo: Path, cpp_files: list[str], own_files: list[str], arch: str) -> list[Finding]:
+    if not cpp_files:
+        return []  # Gate ohne geänderte .cpp: keine Datenbank nötig
+    compiled = compiled_files(repo)
     config = befund_config(repo)
     if not config.exists():
         raise SystemExit(".clang-tidy-befund fehlt (aus re-playbook/templates/ übernehmen)")
 
-    in_database = {Path(entry["file"]).resolve() for entry in json.loads(database.read_text(encoding="utf-8"))}
-    cpp_files = [f for f in cpp_files if (repo / f).resolve() in in_database]
+    cpp_files = [f for f in cpp_files if (repo / f).resolve() in compiled]
     print(f"clang-tidy über {len(cpp_files)} Dateien", flush=True)
     # Off Windows the engine is a 64-bit build, whatever $Arch says.
     tidy = [str(find_clang_tidy()), f"--extra-arg={'-m32' if arch == 'x86' else '-m64'}"] if WINDOWS else posix_clang_tidy()
-    command = [*tidy, f"--config-file={config}", "-p", str(database.parent), "--quiet", "--extra-arg=-Wno-error"]
+    command = [*tidy, f"--config-file={config}", "-p", str((repo / DATABASE).resolve()), "--quiet", "--extra-arg=-Wno-error"]
 
     def run(file: str) -> str:
         result = subprocess.run(command + [file], cwd=repo, capture_output=True, text=True, encoding="utf-8",
@@ -331,7 +378,8 @@ def git_lines(repo: Path, *args: str) -> list[str]:
 
 
 def changed_files(repo: Path, base: str) -> set[str] | None:
-    for ref in [base] if base else ["@{push}", "origin/master"]:
+    # origin/master first: @{push} is the card's branch, and what got there unchecked would never be looked at again.
+    for ref in [base] if base else ["origin/master", "@{push}"]:
         if merge_base := git_lines(repo, "merge-base", "HEAD", ref):
             changed = git_lines(repo, "diff", "--name-only", "--diff-filter=ACMR", merge_base[0])
             return set(changed + git_lines(repo, "ls-files", "--others", "--exclude-standard"))
@@ -421,6 +469,7 @@ def main(argv: list[str] | None = None) -> int:
     targets = [f.replace("\\", "/") for f in args.files] or own_files
 
     findings: list[Finding] = []
+    unchecked: list[str] = []
     ran_text, ran_tidy = args.only != "tidy", args.only != "text"
     if ran_text:
         # Always read all files: a duplicate of a file that --files does not name counts too, from either side.
@@ -428,8 +477,12 @@ def main(argv: list[str] | None = None) -> int:
                      if not args.files or f.file in targets or any(f" {t}:" in f.message for t in targets)]
     if ran_tidy:
         cpp = [f for f in targets if f.endswith((".c", ".cpp"))]
-        if args.gate and not args.files and (changed := changed_files(repo, args.base)) is not None:
-            cpp = [f for f in cpp if f in changed]
+        if args.gate:
+            changed = set(targets) if args.files else changed_files(repo, args.base)
+            if changed is not None:
+                cpp, unchecked = gate_files(repo, [f for f in targets if f in changed], own_files)
+                elsewhere = os.environ.get("SAUBER_CHECKED_ELSEWHERE", "").split()
+                unchecked = [f for f in unchecked if f not in elsewhere]
         findings += tidy_checks(repo, cpp, own_files, check_setting(check_ps1, "Arch"))
     findings = sorted(set(findings))  # Header kommen über mehrere .cpp mehrfach
 
@@ -467,6 +520,12 @@ def main(argv: list[str] | None = None) -> int:
             print(report([f for f in findings if f"{f.file}|{f.rule}" in worse]))
             print("\n".join(f"  mehr als Basis: {k} ({basis.get(k, 0)} -> {now[k]}): {advice(k.split('|')[1])}" for k in worse))
             print(f"sauber: {len(worse)} Regeln schlechter als {BASIS}")
+        if unchecked:
+            files = " ".join(unchecked)
+            print(f"sauber: not compiled on this platform, so clang-tidy cannot check: {files}\n"
+                  f"  run on {'macOS or Linux' if WINDOWS else 'Windows'}: tools/sauber.py --gate --files {files}\n"
+                  f"  when that is green, push here with SAUBER_CHECKED_ELSEWHERE=\"{files}\"")
+        if worse or unchecked:
             return 1
         print(f"sauber: nichts schlechter als die Basis ({len(findings)} Funde, Liste in .local/sauber.txt)")
     return 0
