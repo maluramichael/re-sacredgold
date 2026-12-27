@@ -53,7 +53,6 @@ constexpr int kVainArts = 2;        // so many arts without effect, then he stri
 constexpr int kArtRest = 30 * kHz;  // frames before he tries that art again
 // A hero who stands wakes enemies up to 800 units away (15 cells), one who runs only up to 400.
 constexpr int kWaryLeg = 2 * kHz / 3;  // while wary he clicks on before he has arrived
-constexpr int kRunFrom = 3;            // with so many on him he runs on instead of fighting
 constexpr int kWokenBy = 16;           // cells: with a sleeping enemy so near he does not rest or tidy up
 constexpr int kWalkOn = 3 * kHz;       // frames before he strikes again
 
@@ -1423,8 +1422,9 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     }
     if (in->window_open()) return false;
     // Die Liste der Wegpunkte, auf deren Tor er tritt, schließt er: ein Klick zum Laufen soll keine Zeile treffen.
-    if (in->portal_menu().open && in_world) {
-        say("Wegpunkte unterwegs: schließen");
+    // The same for the horse a dealer offers: a click on the way can hit it, and no way goes on behind that window.
+    if ((in->portal_menu().open || in->horse_window_open()) && in_world) {
+        say(in->horse_window_open() ? "Pferdefenster unterwegs: schließen" : "Wegpunkte unterwegs: schließen");
         key("esc");
         cooldown_ = 30;
         return true;
@@ -1478,8 +1478,6 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
             const uint32_t striker = attacker(*session, 5);
             if (st_.refused.count(striker)) enemy = striker;
         }
-        // Too many to stand among: he runs on while he gets ahead, they do not hold him up.
-        if (enemy && wary_ && s.verb == "march" && st_.stuck < 3 && pursuers(*session, 8) >= kRunFrom) enemy = 0;
         if (enemy) {
             if (session->combat().arts().playing()) {  // eine Kunst wird gespielt: nichts dazwischen klicken (geht er
                                                        // noch hin, gibt ein Klick sie auf)

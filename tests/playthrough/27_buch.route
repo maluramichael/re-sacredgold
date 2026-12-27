@@ -3,7 +3,7 @@
 step S12
 limit 6000
 protect on
-march 3987 6277 1          # Auslöser KellerEing50 (3987..3988,6276..6278): Radius 2 ist schon davor fertig
+march 3987 6277 0          # exactly onto the trigger KellerEing50 (3987..3988,6276..6278)
 wait 12                    # the script's timer puts him there, 3 s were too short without a fight on the way
 march res:18213 4
 talk res:18213

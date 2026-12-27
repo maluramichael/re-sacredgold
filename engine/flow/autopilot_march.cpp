@@ -25,9 +25,10 @@ constexpr size_t kMaxExpanded = 6000000;
 constexpr int kNearWall = 8;           // Aufschlag neben Hindernissen: dort bleibt man beim Klicken leicht hängen
 constexpr int kAvoid = 400;            // Aufschlag auf Zellen, an denen er schon hing
 constexpr int kTeleportCost = 100000;  // Teleporter nur, wenn es sonst keinen Weg gibt oder das Ziel darin liegt
-constexpr int kFoeReach = 9;           // cells: a walking hero wakes enemies up to 400 units (7.5 cells) away
-constexpr int kFoeCost = 30;           // for each enemy that near
-constexpr int kFoeMost = 240;          // together at most
+// Cells: one who runs wakes enemies up to 400 units (7.5 cells) away, one who stops to fight up to 800 (15).
+constexpr int kFoeReach = 13;
+constexpr int kFoeCost = 30;   // for each enemy that near
+constexpr int kFoeMost = 240;  // together at most
 constexpr uint16_t kOpTeleport = 46;
 
 struct Node {
