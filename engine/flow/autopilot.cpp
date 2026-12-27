@@ -72,21 +72,30 @@ int number(const RouteStep& s, size_t i) {
     return std::atoi(s.args.at(i).c_str());
 }
 
+// The routes are driven in a 1024x768 picture. A larger one (a recording in 1920x1080) keeps that window in the
+// middle: far clicks land on roofs and other floors.
+RectF click_window(const AutopilotView& v) {
+    const float w = float((std::min)(v.width(), 1024)), h = float((std::min)(v.height(), 768));
+    return RectF{(float(v.width()) - w) * 0.5f, (float(v.height()) - h) * 0.5f, w, h};
+}
+
 // Bildfläche, auf die er in die Welt klickt: nicht über Leiste, Bildnisspalte und Rand.
 bool safe_point(const AutopilotView& v, float x, float y) {
-    return x >= 0.07f * v.width() && x <= 0.87f * v.width() && y >= 0.10f * v.height() && y <= 0.80f * v.height();
+    const RectF r = click_window(v);
+    return x >= r.x + 0.07f * r.w && x <= r.x + 0.87f * r.w && y >= r.y + 0.10f * r.h && y <= r.y + 0.80f * r.h;
 }
 
 // A click left of the window does nothing (app/game_shell.cpp takes mouse_x >= 0 only). After 30 such clicks in a row
 // the point moves into the picture: that click walks him towards the foe.
 bool into_window(const AutopilotView& v, float& x, float& y, int& outside) {
-    if (x >= 0) {
+    const RectF r = click_window(v);
+    if (x >= r.x) {
         outside = 0;
         return true;
     }
     if (++outside <= 30) return true;
-    x = 0.07f * float(v.width());
-    y = (std::min)((std::max)(y, 0.10f * float(v.height())), 0.80f * float(v.height()));
+    x = r.x + 0.07f * r.w;
+    y = (std::min)((std::max)(y, r.y + 0.10f * r.h), r.y + 0.80f * r.h);
     return true;
 }
 
