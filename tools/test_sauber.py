@@ -156,6 +156,12 @@ class SauberTest(unittest.TestCase):
         self.assertIn("mehr als Basis: engine/game/many.h|sauber-todo (5000 -> 5001)", text)
         self.assertNotIn("dirty.h", text)
 
+    def test_files_finds_duplicates_in_other_files(self) -> None:
+        for name, expected in (("a", True), ("b", True), ("other", False)):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                sauber.main(["--repo", str(self.repo), "--only", "text", "--files", f"engine/core/{name}.cpp"])
+            self.assertEqual("[sauber-doppelt]" in out.getvalue(), expected, name)
+
     def test_update_keeps_rules_of_checks_that_did_not_run(self) -> None:
         basis = {"a.cpp|readability-function-size": 2, "a.cpp|sauber-todo": 1}
         now = sauber.counts([])
