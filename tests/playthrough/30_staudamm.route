@@ -4,6 +4,8 @@
 step S13
 limit 20000
 protect on
+march 3374 2541 5
+buy 130 3374 2541
 march res:18306 4
 talk res:18306
 answer 0

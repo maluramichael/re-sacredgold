@@ -13,7 +13,7 @@ march 820 1775 1
 gate 812 1770 2331 3552
 # The backpack is nearly full by now: sell the loot, the fire dragon's rune must find room.
 march 2084 3506 5
-buy 40 2084 3506
+buy 130 2084 3506
 march 2065 4079 3
 gate 2065 4079 1454 4978
 march 1353 5127 3

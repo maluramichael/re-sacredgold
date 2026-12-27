@@ -34,7 +34,7 @@ namespace {
 constexpr int kHz = 60;           // Bilder je Sekunde Ablaufzeit (flow::frame_dt mit festem Schritt)
 constexpr int kReadWindow = 60;   // so lange steht ein Fenster, bevor er antwortet (er liest es)
 constexpr int kLookAhead = 10;    // so viele Zellen des Wegs voraus klickt er höchstens
-constexpr int kHealBelow = 50;    // unter so viel Prozent Leben trinkt er einen Heiltrank
+constexpr int kHealBelow = 35;    // unter so viel Prozent Leben trinkt er einen Heiltrank
 constexpr int kPotionReach = 12;  // so weit läuft er für einen Heiltrank, für anderes Lohnendes nur kLootReach
 constexpr int kLootReach = 7;
 constexpr int kOntoReach = 4;       // "gate": from so many cells away he aims at the very cell
@@ -42,7 +42,7 @@ constexpr int kRestBelow = 70;      // rests after a fight below this much healt
 constexpr int kRestUntil = 95;      // ... and goes on from here
 constexpr int kRestSeconds = 240;   // at most this long in one go
 constexpr int kPotionReserve = 12;  // gold for so many potions stays when he buys something to wear
-constexpr int kShopVisits = 10;     // "buy": how often he opens the same shop for fresh potions
+constexpr int kShopVisits = 30;     // "buy": how often he opens the same shop for fresh potions
 constexpr int kVainBlows = 20;      // so many blows without effect, then he walks on
 constexpr int kVainArts = 2;        // so many arts without effect, then he strikes with the weapon
 constexpr int kArtRest = 30 * kHz;  // frames before he tries that art again
