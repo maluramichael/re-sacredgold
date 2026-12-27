@@ -151,6 +151,17 @@ bool MarchDoors::teleports(const game::CellPos& c) const {
     return teleport_names_[box->name] = found;
 }
 
+bool MarchDoors::portal_near(const game::CellPos& c, int reach, game::CellPos& out) const {
+    int best = reach + 1;
+    for (int dy = -reach; dy <= reach; ++dy)
+        for (int dx = -reach; dx <= reach; ++dx) {
+            const int d = (std::max)(std::abs(dx), std::abs(dy));
+            const game::CellPos at{c.x + dx, c.y + dy, c.floor};
+            if (d < best && teleports(at)) best = d, out = at;
+        }
+    return best <= reach;
+}
+
 bool MarchDoors::same_box(const game::CellPos& c, int x, int y) const {
     const interact::TriggerBox* a = in_.triggers().box_at(c.x, c.y, c.floor);
     const interact::TriggerBox* b = in_.triggers().box_at(x, y, c.floor);

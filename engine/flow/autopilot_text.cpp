@@ -8,7 +8,7 @@ namespace sacred::flow {
 
 std::string format(const char* f, ...) {
     char buf[512];
-    va_list ap;
+    va_list ap = {};
     va_start(ap, f);
     std::vsnprintf(buf, sizeof(buf), f, ap);
     va_end(ap);

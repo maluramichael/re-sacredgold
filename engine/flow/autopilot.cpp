@@ -45,6 +45,8 @@ constexpr int kFriendReach = 16;      // cells: so far he leaves the way for him
 constexpr int kFriendTries = 120;     // ... and for so many tries per foe
 constexpr double kFriendFirst = 1e6;  // added to the distance of whoever does not strike a friend
 constexpr int kSectorCells = 64;
+constexpr int kJump = 100;          // cells off his way: no walk, a portal
+constexpr int kPortalReach = 10;    // cells: so near the end of a portal the way back through it lies
 constexpr int kVainBlows = 20;      // so many blows without effect, then he walks on
 constexpr int kVainArts = 2;        // so many arts without effect, then he strikes with the weapon
 constexpr int kArtRest = 30 * kHz;  // frames before he tries that art again
@@ -349,9 +351,7 @@ void Autopilot::walk_click(AutopilotView& v, int cx, int cy) {
             if (st_.stuck >= 4 && !anew) {  // seitlich versetzt, reihum
                 const float bx = x + float((st_.stuck % 4 < 2 ? 1 : -1) * 48);
                 const float by = y + float((st_.stuck % 2 ? 1 : -1) * 24);
-                // "march" opens doors itself, a second click would shut them again. The other steps need the stray
-                // click.
-                if (st_.way.empty() || plain(bx, by)) x = bx, y = by;
+                if (plain(bx, by)) x = bx, y = by;  // not onto the door he has just opened: it would shut again
             }
             return true;
         }
@@ -724,6 +724,7 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
     // Once each: with two ways of about the same length he would turn round at the border for ever.
     const int sector = h.cell_y() / kSectorCells * kSectorCells + h.cell_x() / kSectorCells;
     const bool look_again = wary_ && !st_.sectors.count(sector) && !attacker(*session, 8);
+    const bool jumped = !st_.way.empty() && off > kJump;
     if (st_.way.empty() || lost || moved || stalled || look_again) {
         st_.sectors.insert(sector);
         if (stalled) {
@@ -744,8 +745,12 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
                        wary_ ? enemies(*session) : std::vector<game::CellPos>());
         say(format("march %d,%d: %zu Zellen ab %d,%d%s", gx, gy, plan.cells.size(), h.cell_x(), h.cell_y(),
                    plan.reached ? "" : format(", nur bis %d,%d", plan.end.x, plan.end.y).c_str()));
+        // A step beside the way took him through a portal: the way back is the one next to him.
+        game::CellPos portal;
+        if (!plan.reached && jumped && doors.portal_near(h.cell(), kPortalReach, portal))
+            gate_x_ = portal.x, gate_y_ = portal.y;
         // A fight beside the far end of a gate can put him on it again: outside, with no way on, he takes it again.
-        if (!plan.reached && cells(h.cell_x(), h.cell_y(), gate_x_, gate_y_) <= 5) {
+        if (!plan.reached && cells(h.cell_x(), h.cell_y(), gate_x_, gate_y_) <= kPortalReach) {
             say(format("march: zurück durch das Tor bei %d,%d", gate_x_, gate_y_));
             ++st_.tries, st_.way.clear(), st_.onto = true;
             walk_click(v, gate_x_, gate_y_);

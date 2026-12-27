@@ -34,6 +34,8 @@ public:
     uint32_t closed_door(int cx, int cy) const;
     // Liegt die Zelle in einer Fläche, deren Skript den Helden versetzt (Befehl 46 ohne Namen)?
     bool teleports(const game::CellPos& c) const;
+    // The nearest such cell within reach cells of c.
+    bool portal_near(const game::CellPos& c, int reach, game::CellPos& out) const;
     // Dieselbe Fläche wie die Zelle (x, y) auf diesem Stockwerk: das Ziel liegt in ihr, er will hinein.
     bool same_box(const game::CellPos& c, int x, int y) const;
 

@@ -643,6 +643,10 @@ SACRED_TEST_DATA(interact_march_teleport) {
     const flow::MarchPlan in = flow::plan_march(p.vfs, &doors, p.s->game().hero().cell(), 3247, 2527, 0, {});
     check(in.reached && in.end.x == 3247 && in.end.y == 2527 && in.expanded < 2000,
           "Ziel im Teleporter: erreicht nach " + std::to_string(in.expanded) + " Zellen");
+    // Behind a portal he looks for the way back next to him.
+    game::CellPos portal;
+    check(doors.portal_near(p.s->game().hero().cell(), 10, portal) && portal.x == 3247, "the portal ten cells away");
+    check(!doors.portal_near(p.s->game().hero().cell(), 9, portal), "none within nine cells");
 }
 
 // "wary": a way that passes enemies goes round them, and straight on where they stand at the goal itself (SAC-6294).

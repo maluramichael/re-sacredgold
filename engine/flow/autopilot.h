@@ -231,12 +231,12 @@ private:
         uint32_t serial = 0;
         uint32_t item = 0;
         uint32_t target = 0;
-        uint64_t since = 0;    // "wait": the frame it began
-        int sold = 0;          // "buy": items sold before buying
-        int menus = 0;         // how often the game menu was in the way
-        int visits = 0;        // "buy": visits that ended with a sold out shop
-        int had = 0;           // "buy": healing potions before the last purchase
-        bool closing = false;  // "buy": nothing more to buy, sells the other potions as well
+        uint64_t since = 0;         // "wait": the frame it began
+        int sold = 0;               // "buy": items sold before buying
+        int menus = 0;              // how often the game menu was in the way
+        int visits = 0, came = -1;  // "buy": visits that ended with a sold out shop, the one he has walked up for
+        int had = 0;                // "buy": healing potions before the last purchase
+        bool closing = false;       // "buy": nothing more to buy, sells the other potions as well
         double last_x = 0, last_y = 0;
         int stuck = 0;
         double far_x = 0, far_y = 0;  // Platz vor acht Klicks: wer hin und her läuft, kommt nicht voran

@@ -20,6 +20,7 @@ namespace {
 constexpr int kHz = 60;
 constexpr int kPotionReserve = 12;  // gold for at least so many potions stays when he buys something to wear
 constexpr int kLongWay = 100;       // whoever wants so many potions has a long way without a merchant: potions first
+constexpr int kSpeakReach = 4;      // cells to the merchant from where he speaks to him
 constexpr int kThrowTries = 24;     // clicks to throw one thing away, then he keeps it
 constexpr int kShopVisits = 30;     // how often he opens a shop for fresh potions
 
@@ -60,6 +61,17 @@ Autopilot::Step Autopilot::open_shop(AutopilotView& v, const RouteStep& s) {
     if (!trader || st_.tries > 24) {
         fail(trader ? "der Händler antwortet nicht auf Klicks" : "kein Händler in der Nähe");
         return Step::Failed;
+    }
+    // The way there is planned as for "march", which opens the doors. Where that fails he walks blindly.
+    if (st_.came != st_.visits) {
+        RouteStep way;
+        way.verb = "march";
+        way.args = {std::to_string(trader->cell_x()), std::to_string(trader->cell_y()), std::to_string(kSpeakReach)};
+        if (step_march(v, way) == Step::Busy) return Step::Busy;
+        st_.came = st_.visits;
+        st_.tries = st_.quiet = st_.stuck = st_.wander = 0;
+        st_.way.clear(), st_.avoid.clear(), st_.sectors.clear();
+        error_.clear();
     }
     if (walk_up_to(v, *trader)) {
         if (++st_.tries % 3 == 0) {  // no answer: a wall or a bystander is in the way, step up to him
@@ -143,19 +155,20 @@ Autopilot::Step Autopilot::step_buy(AutopilotView& v, const RouteStep& s) {
         st_.quiet = 0;
         return Step::Busy;
     }
+    const bool page = st_.phase == 0;  // first the tab, then the ware on it
     float x = 0, y = 0;
-    if (st_.phase == 0) {
-        if (!v.target(format("hud:shoptab:%d", spot.page), x, y)) return Step::Busy;
+    if (!v.target(page ? format("hud:shoptab:%d", spot.page) : format("hud:shop:%d:%d", spot.at->x, spot.at->y), x, y))
+        return Step::Busy;
+    if (page) {
         click_at(x, y);
         st_.phase = 1;
-    } else {
-        if (!v.target(format("hud:shop:%d:%d", spot.at->x, spot.at->y), x, y)) return Step::Busy;
-        st_.serial = uint32_t(hero.inventory().items().size());
-        st_.had = have;
-        st_.quiet = 0;
-        right_click_at(x, y);
-        st_.phase = 3;
+        return Step::Busy;
     }
+    st_.serial = uint32_t(hero.inventory().items().size());
+    st_.had = have;
+    st_.quiet = 0;
+    right_click_at(x, y);
+    st_.phase = 3;
     return Step::Busy;
 }
 
