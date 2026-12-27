@@ -378,6 +378,16 @@ Bytes grn_with_track(const std::vector<float>& times) {
                      {kGrnTrack, 0, track}});
 }
 
+// One raw texture of this size, with the data of one pixel.
+Bytes grn_with_texture(uint32_t width, uint32_t height) {
+    Bytes picture;
+    for (const uint32_t v : {width, height, uint32_t(kGrnTexRgba), 0xffffffffu}) add32(picture, v);
+    return grn_file({{kGrnTextureSection, 3, {}},
+                     {kGrnTexture, 2, {}},
+                     {kGrnTextureImages, 1, {}},
+                     {kGrnTextureImage, 0, picture}});
+}
+
 constexpr size_t kLayersAt = 0x20 + size_t(kSectorCells) * kSectorCells * kCellBytes;
 
 // sectors.keyx with one sector, whose block has the given number of layers in the directory.
@@ -501,6 +511,9 @@ SACRED_TEST(broken_model_numbers) {
     add32(strings, 0);
     check(refuses([&] { parse_grn(view(grn_file({{kGrnStrings, 0, strings}}))); }),
           "more strings than bytes are refused");
+    check(!refuses([] { parse_grn(view(grn_with_texture(1, 1))); }), "a made-up texture of one pixel is sound");
+    check(refuses([] { parse_grn(view(grn_with_texture(0x80000000u, 0x80000000u))); }),
+          "a texture whose size overflows 64 bits is refused");
 }
 
 SACRED_TEST(broken_script_regions) {
