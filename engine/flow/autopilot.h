@@ -161,6 +161,7 @@ private:
     Step step_compare(AutopilotView& v);
 
     // Handgriffe, die jederzeit dazwischenkommen: Hilfetexte schließen, Heiltrank, Angreifer abwehren.
+    bool drink(AutopilotView& v, const RouteStep& s);  // a healing potion when the next blows could kill him
     bool interrupt(AutopilotView& v, const RouteStep& s);
     // Ein Handgriff beim Verteilen der Punkte; false, wenn nichts (mehr) zu tun ist.
     bool train(AutopilotView& v);
@@ -173,8 +174,7 @@ private:
     void click_creature(AutopilotView& v, uint32_t id);
     void click_at(float x, float y);
     void right_click_at(float x, float y);
-    // Kampfkunst (Plätze der Leiste, game/arts.h): wählt den Platz mit einer bereiten Kunst mit der linken Taste und
-    // klickt dann mit der rechten auf den Gegner; false, wenn keine Kunst bereit ist.
+    // Picks a slot of the bar with an art that is ready (game/arts.h) and right-clicks the enemy; false: none ready.
     bool use_art(AutopilotView& v, uint32_t enemy);
     // Wie ein Spieler nebenbei: Beute einsammeln, die sich lohnt; Besseres anlegen und Runen lesen (Rechtsklick im
     // Rucksack). Beide nur in Ruhe, false, wenn nichts zu tun ist.
@@ -208,7 +208,7 @@ private:
     float mx_ = -1, my_ = -1;
     bool left_ = false, right_ = false;
     int cooldown_ = 0;
-    uint64_t frames_ = 0, rest_until_ = 0;  // rest_until_: end of the rest pause
+    uint64_t frames_ = 0, rest_until_ = 0, blow_until_ = 0, drink_after_ = 0;  // when each of these pauses ends
     uint64_t section_start_ = 0, step_start_ = 0;
     int section_limit_ = 0;  // Bilder
     std::string step_ = "S0";
@@ -216,10 +216,8 @@ private:
     std::string gap_;     // Text der laufenden "gap"-Zeile
     std::string error_;
     AutopilotResult result_ = AutopilotResult::Running;
-    int helps_ = 0;
-    int deaths_ = 0, potions_ = 0;
-    bool protect_ = false;
-    bool wary_ = false;  // "wary": marches go round the enemies
+    int helps_ = 0, deaths_ = 0, potions_ = 0;
+    bool protect_ = false, wary_ = false;  // "wary": marches go round the enemies
     bool dead_seen_ = false;
     bool film_runs_ = false;            // a film was on in the frame before
     int films_ = 0, films_before_ = 0;  // films that began in this step and in the step before
@@ -231,12 +229,13 @@ private:
         uint32_t serial = 0;
         uint32_t item = 0;
         uint32_t target = 0;
-        uint64_t since = 0;         // "wait": the frame it began
-        int sold = 0;               // "buy": items sold before buying
-        int menus = 0;              // how often the game menu was in the way
-        int visits = 0, came = -1;  // "buy": visits that ended with a sold out shop, the one he has walked up for
-        int had = 0;                // "buy": healing potions before the last purchase
-        bool closing = false;       // "buy": nothing more to buy, sells the other potions as well
+        uint64_t since = 0;  // "wait": the frame it began
+        int sold = 0;        // "buy": items sold before buying
+        int menus = 0;       // how often the game menu was in the way
+        // "buy": visits that ended with a sold out shop, clicks on the merchant, the visit he walks up blindly for
+        int visits = 0, spoken = 0, blind_visit = -1;
+        int had = 0;           // "buy": healing potions before the last purchase
+        bool closing = false;  // "buy": nothing more to buy, sells the other potions as well
         double last_x = 0, last_y = 0;
         int stuck = 0;
         double far_x = 0, far_y = 0;  // Platz vor acht Klicks: wer hin und her läuft, kommt nicht voran
@@ -287,6 +286,7 @@ private:
     int foe_health_ = 0, foe_blows_ = 0;
     int foe_side_ = 0;
     uint64_t foe_leave_until_ = 0;                                   // until this frame he walks instead of striking
+    int health_ = 0, blow_ = 0;                                      // health at the last look, the hardest blow
     int still_x_ = -1, still_y_ = -1, gate_x_ = -99, gate_y_ = -99;  // gate: the one he last went through
     uint32_t scav_target_ = 0;                                       // Beute, zu der er unterwegs ist
     uint64_t still_since_ = 0;                                       // seit wann der Held auf derselben Zelle steht

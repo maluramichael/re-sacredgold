@@ -19,8 +19,10 @@ namespace {
 
 constexpr int kHz = 60;
 constexpr int kPotionReserve = 12;  // gold for at least so many potions stays when he buys something to wear
-constexpr int kLongWay = 100;       // whoever wants so many potions has a long way without a merchant: potions first
+constexpr int kLongWay = 100;       // whoever wants so many potions has a long way without a merchant ...
+constexpr int kLongReserve = 50;    // ... and keeps gold for so many
 constexpr int kSpeakReach = 4;      // cells to the merchant from where he speaks to him
+constexpr int kSpeakTries = 24;     // clicks on him without an answer, then he goes on without
 constexpr int kThrowTries = 24;     // clicks to throw one thing away, then he keeps it
 constexpr int kShopVisits = 30;     // how often he opens a shop for fresh potions
 
@@ -58,27 +60,25 @@ Autopilot::Step Autopilot::open_shop(AutopilotView& v, const RouteStep& s) {
             (s.args.size() <= 2 || cells(c.cell_x(), c.cell_y(), x, y) <= 40) &&  // not across the map
             (!trader || cells(c.cell_x(), c.cell_y(), x, y) < cells(trader->cell_x(), trader->cell_y(), x, y)))
             trader = &c;
-    if (!trader || st_.tries > 24) {
+    if (!trader || st_.spoken > kSpeakTries) {
         fail(trader ? "der Händler antwortet nicht auf Klicks" : "kein Händler in der Nähe");
         return Step::Failed;
     }
-    // The way there is planned as for "march", which opens the doors. Where that fails he walks blindly.
-    if (st_.came != st_.visits) {
+    // The way there is planned as for "march", which opens the doors; without an answer he comes closer each time (a
+    // wall or a bystander is between them). Where that fails he walks blindly.
+    if (st_.blind_visit != st_.visits) {
         RouteStep way;
         way.verb = "march";
-        way.args = {std::to_string(trader->cell_x()), std::to_string(trader->cell_y()), std::to_string(kSpeakReach)};
-        if (step_march(v, way) == Step::Busy) return Step::Busy;
-        st_.came = st_.visits;
-        st_.tries = st_.quiet = st_.stuck = st_.wander = 0;
-        st_.way.clear(), st_.avoid.clear(), st_.sectors.clear();
+        for (const int n :
+             {trader->cell_x(), trader->cell_y(), (std::max)(1, kSpeakReach - st_.spoken / 3), trader->floor})
+            way.args.push_back(std::to_string(n));
+        const Step there = step_march(v, way);
+        if (there == Step::Busy) return Step::Busy;
+        if (there == Step::Failed) st_.blind_visit = st_.visits;
         error_.clear();
     }
     if (walk_up_to(v, *trader)) {
-        if (++st_.tries % 3 == 0) {  // no answer: a wall or a bystander is in the way, step up to him
-            walk_click(v, trader->cell_x(), trader->cell_y());
-            cooldown_ = 60;
-            return Step::Busy;
-        }
+        ++st_.spoken;
         click_creature(v, trader->id);
     }
     return Step::Busy;
@@ -134,8 +134,11 @@ Autopilot::Step Autopilot::step_buy(AutopilotView& v, const RouteStep& s) {
     if (st_.phase == 3) {  // Rechtsklick gemacht: auf den Trank im Rucksack warten
         if (hero.inventory().items().size() <= size_t(st_.serial)) {
             if (++st_.quiet < 5 * kHz) return Step::Busy;
-            fail("der Rechtsklick hat nichts gekauft");
-            return Step::Failed;
+            if (++st_.visits >= kShopVisits) return fail("the right click bought nothing"), Step::Failed;
+            key("i");  // comes back and tries again
+            cooldown_ = 30;
+            st_.phase = 5, st_.spoken = 0;
+            return Step::Busy;
         }
         const int more = have - st_.had;
         st_.target += uint32_t(more), bought_ += more, st_.phase = 0;
@@ -202,13 +205,16 @@ Autopilot::Step Autopilot::throw_away(AutopilotView& v, const game::HeroCharacte
 }
 
 ShopSpot Autopilot::next_purchase(const game::HeroCharacter& hero, const rules::ShopStock& stock, const RouteStep& s) {
-    const int have = healing_potions(hero.inventory()), missing = number(s, 0) - have;
+    const int have = healing_potions(hero.inventory());
+    const int missing = (std::min)(number(s, 0) - have, hero.inventory().backpack().free_cells() - kSpareRoom);
     ShopSpot spot = potion_for_sale(hero, stock);
     if (spot.at) potion_price_ = spot.price;
-    if (!st_.closing) {  // something better to wear first, as long as gold for the potions he needs stays
-        const int target = number(s, 0), want = (std::max)(0, (target >= kLongWay ? target : kPotionReserve) - have);
+    if (!st_.closing) {  // something better to wear first
+        const int target = number(s, 0);
+        const int want = (std::max)(0, (target >= kLongWay ? kLongReserve : kPotionReserve) - have);
         const GearOffer gear = gear_for_sale(hero, stock, uint32_t(want) * potion_price_);
-        if (gear.at) {
+        const double funds = double(have) * potion_price_ + hero.inventory().gold();
+        if (gear.at && beats_potions(gear, funds, double(target) * potion_price_)) {
             if (st_.phase == 0) say(format("buys gear: price %u, %.2f times as strong", gear.price, gear.gain));
             return ShopSpot{gear.page, gear.at, gear.price, false};
         }
@@ -220,7 +226,7 @@ ShopSpot Autopilot::next_purchase(const game::HeroCharacter& hero, const rules::
         key("i");
         cooldown_ = 30;
         st_.phase = 5;
-        st_.tries = 0;
+        st_.spoken = 0;
     }
     return spot;
 }

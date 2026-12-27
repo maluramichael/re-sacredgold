@@ -22,6 +22,10 @@ struct GearOffer {
 };
 GearOffer gear_for_sale(const game::HeroCharacter& hero, const rules::ShopStock& stock, uint32_t reserve);
 
+// Twice as strong, a potion lasts twice as long: whether the offer takes him farther than the potions for the same
+// gold. funds: his gold and what his healing potions are worth; need: what all the potions he wants cost.
+bool beats_potions(const GearOffer& gear, double funds, double need);
+
 // Where a point helps him most by the same measure: the attribute, the place of the skill to raise (-1: none can be
 // raised) and the place of the skill to learn in learnable_skills().
 int best_attribute(const game::HeroCharacter& hero);

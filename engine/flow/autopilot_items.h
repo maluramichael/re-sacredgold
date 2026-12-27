@@ -11,6 +11,10 @@ namespace sacred::flow {
 
 // A healing potion that the space key drinks.
 bool heals(int category, uint32_t type);
+// So many cells of the backpack stay free for what a quest needs (the rune that opens the way out of a cave).
+constexpr int kSpareRoom = 8;
+// Below this health he drinks: a share of his health, more when the hardest blow of late took more than that.
+int drink_below(int max_health, int hardest_blow);
 // Healing potions in the backpack.
 int healing_potions(const game::HeroInventory& inv);
 
@@ -44,8 +48,8 @@ bool room_for_other_potion(const rules::ShopStock& stock);
 uint32_t other_potion_carried(const game::HeroInventory& inv);
 // What a merchant pays for all of them.
 uint32_t goods_value(const game::HeroCharacter& hero);
-// Loot worth a walk: gold, runes he can read, anything better than what he wears, and goods to sell while the backpack
-// has room.
+// Loot worth a walk: gold, healing potions, runes he can read, anything better than what he wears, and goods to sell
+// while the backpack has room.
 bool worth_taking(const game::HeroCharacter& hero, const interact::LootItem& item);
 
 }  // namespace sacred::flow

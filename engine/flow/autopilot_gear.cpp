@@ -120,4 +120,8 @@ GearOffer gear_for_sale(const game::HeroCharacter& hero, const rules::ShopStock&
     return best;
 }
 
+bool beats_potions(const GearOffer& gear, double funds, double need) {
+    return (std::min)(need, funds - gear.price) * gear.gain > (std::min)(need, funds);
+}
+
 }  // namespace sacred::flow

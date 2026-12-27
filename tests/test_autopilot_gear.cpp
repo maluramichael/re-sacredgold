@@ -86,6 +86,23 @@ SACRED_TEST_DATA(autopilot_buys_gear) {
     check(!flow::gear_for_sale(hero, stock, 0).at, "not when as good a one waits in the backpack");
 }
 
+SACRED_TEST(autopilot_gear_against_potions) {
+    flow::GearOffer gear;
+    gear.price = 6000, gear.gain = 1.3;
+    check(flow::beats_potions(gear, 60000, 80000), "a tenth of the gold for a third more strength");
+    check(!flow::beats_potions(gear, 20000, 80000), "a third of the gold is too much for it");
+    check(flow::beats_potions(gear, 90000, 80000), "gold beyond the potions he needs is free");
+    check(!flow::beats_potions(gear, 5000, 80000), "not without the gold");
+}
+
+SACRED_TEST(autopilot_drinks_by_the_hardest_blow) {
+    const int calm = flow::drink_below(1000, 0);
+    check(calm > 150 && calm < 300, "small blows: late, a potion heals fully");
+    check(flow::drink_below(1000, 100) == calm, "a small blow changes nothing");
+    check(flow::drink_below(1000, 316) > 316, "a dragon's blow would kill him: earlier");
+    check(flow::drink_below(1000, 5000) <= 600, "never while he is nearly well");
+}
+
 SACRED_TEST_DATA(autopilot_spends_points) {
     const Vfs vfs(game_dir, "");
     game::GameSession s(vfs, seraphim());

@@ -11,6 +11,8 @@
 namespace sacred::flow {
 namespace {
 
+constexpr int kDrinkBelow = 22;          // percent of his health ...
+constexpr int kDrinkMost = 60;           // ... and never above this, however hard the blows are
 constexpr double kUpgrade = 1.02;        // so much better a find has to be, else he keeps swapping
 constexpr int kFullShelf = 8;            // with so many potions a merchant gets no new ones
 constexpr uint32_t kGoldToSpare = 2500;  // from here on he buys potions that only take up the shelf
@@ -146,9 +148,16 @@ uint32_t goods_value(const game::HeroCharacter& hero) {
     return sum;
 }
 
+int drink_below(int max_health, int hardest_blow) {
+    return (std::max)(max_health * kDrinkBelow / 100,
+                      (std::min)(hardest_blow * 14 / 10, max_health * kDrinkMost / 100));
+}
+
 bool worth_taking(const game::HeroCharacter& hero, const interact::LootItem& item) {
     if (item.gold > 0) return true;
     const game::InventoryItem it = game::make_inventory_item(hero.data(), item.type, &item.values);
+    if (hero.inventory().backpack().free_cells() - it.size.width * it.size.height < kSpareRoom) return false;
+    if (heals(it.category, it.type)) return true;
     if (it.category == rules::cat::Rune) return !foreign_rune(hero, it);
     int x = 0, y = 0;
     return is_upgrade(hero, it) || (is_goods(it.category) && hero.inventory().backpack().find_free(it.size, x, y));
