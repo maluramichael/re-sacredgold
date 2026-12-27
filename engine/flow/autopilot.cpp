@@ -626,14 +626,26 @@ Autopilot::Step Autopilot::step_gate(AutopilotView& v, const RouteStep& s) {
     if (cells(h.cell_x(), h.cell_y(), number(s, to), number(s, to + 1)) <= 5) return Step::Done;
     // Ein Sprung des Helden um mehr als 30 Zellen von einem Bild zum nächsten ist der Teleport durch das Tor, auch wenn
     // er nicht bei der angegebenen Zielstelle landet (Zielstelle 0 0, wenn sie nicht bekannt ist).
+    constexpr int kOnWay = 1, kBack = 2;
     const bool jumped = st_.phase > 0 && cells(h.cell_x(), h.cell_y(), st_.jump_x, st_.jump_y) > 30;
-    st_.phase = 1, st_.jump_x = h.cell_x(), st_.jump_y = h.cell_y();
+    const bool elsewhere = !named && cells(st_.jump_x, st_.jump_y, gate_x_, gate_y_) > kPortalReach;
+    st_.jump_x = h.cell_x(), st_.jump_y = h.cell_y();
     if (jumped) {
         say(format("gate: Teleport nach %d,%d", h.cell_x(), h.cell_y()));
-        return Step::Done;
+        // Far from this gate he stepped on another one (the one he has just come out of): back through it.
+        const interact::Interaction* in = v.interaction();
+        game::CellPos portal;
+        const bool back = st_.phase == kOnWay && elsewhere && in &&
+                          MarchDoors(*session, *in).portal_near(h.cell(), kPortalReach, portal);
+        if (!back && st_.phase != kBack) return Step::Done;
+        st_.phase = back ? kBack : kOnWay;
+        st_.goal_x = portal.x, st_.goal_y = portal.y;
     }
+    st_.phase = (std::max)(st_.phase, kOnWay);
     int gx = 0, gy = 0;
-    if (!named) {
+    if (st_.phase == kBack) {
+        gx = st_.goal_x, gy = st_.goal_y;
+    } else if (!named) {
         gx = number(s, 0), gy = number(s, 1);
     } else if (const game::WorldObject* o = session->population().find_object(s.args[0])) {
         gx = o->cx, gy = o->cy;
@@ -1348,7 +1360,7 @@ bool moves(const std::string& verb) {
 
 }  // namespace
 
-bool Autopilot::drink(AutopilotView& v, const RouteStep& s) {
+bool Autopilot::drink(AutopilotView& v) {
     game::GameSession* session = v.session();
     const interact::Interaction* in = v.interaction();
     if (!session || !in || v.state() != State::Playing || !session->has_combat() || !session->has_character())
@@ -1364,7 +1376,6 @@ bool Autopilot::drink(AutopilotView& v, const RouteStep& s) {
     // Not at the merchant: step_buy counts the potions in the backpack.
     if (in->window_open() || in->portal_menu().open || in->trading() || healing_potions(hero.inventory()) == 0)
         return false;
-    if (!moves(s.verb) && s.verb != "hunt" && s.verb != "equip" && s.verb != "wait") return false;
     ++potions_;
     const game::Hero& h = session->game().hero();
     say(format("Heiltrank bei Leben %d von %d, %d Gegner bei %d,%d", hero.health(), hero.max_health(),
@@ -1770,7 +1781,7 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
         const RouteSection& now = sections_[section_];
         const bool waiting = index_ < now.steps.size() && now.steps[index_].verb == "await";
         // Also in the pause after a click: the next blow does not wait for it.
-        if (index_ < now.steps.size() && drink(v, errand_.verb.empty() ? now.steps[index_] : errand_)) return emit();
+        if (drink(v)) return emit();
         if (cooldown_ > 0 && !waiting) {
             --cooldown_;
             return emit();

@@ -132,14 +132,8 @@ Autopilot::Step Autopilot::step_buy(AutopilotView& v, const RouteStep& s) {
     const game::HeroCharacter& hero = session->character();
     const int have = healing_potions(hero.inventory());
     if (st_.phase == 3) {  // Rechtsklick gemacht: auf den Trank im Rucksack warten
-        if (hero.inventory().items().size() <= size_t(st_.serial)) {
-            if (++st_.quiet < 5 * kHz) return Step::Busy;
-            if (++st_.visits >= kShopVisits) return fail("the right click bought nothing"), Step::Failed;
-            key("i");  // comes back and tries again
-            cooldown_ = 30;
-            st_.phase = 5, st_.spoken = 0;
-            return Step::Busy;
-        }
+        if (hero.inventory().items().size() <= size_t(st_.serial))
+            return ++st_.quiet < 5 * kHz || come_again() ? Step::Busy : Step::Failed;
         const int more = have - st_.had;
         st_.target += uint32_t(more), bought_ += more, st_.phase = 0;
     }
@@ -222,13 +216,16 @@ ShopSpot Autopilot::next_purchase(const game::HeroCharacter& hero, const rules::
     if (missing <= 0) return ShopSpot();
     if (spot.at || spot.too_dear || st_.closing) return spot;
     if (!two_shops(s)) spot = potion_in_the_way(hero, stock);
-    if (!spot.at && ++st_.visits < kShopVisits) {
-        key("i");
-        cooldown_ = 30;
-        st_.phase = 5;
-        st_.spoken = 0;
-    }
+    if (!spot.at) come_again();
     return spot;
+}
+
+bool Autopilot::come_again() {
+    if (++st_.visits >= kShopVisits) return false;
+    key("i");
+    cooldown_ = 30;
+    st_.phase = 5, st_.spoken = 0;
+    return true;
 }
 
 }  // namespace sacred::flow

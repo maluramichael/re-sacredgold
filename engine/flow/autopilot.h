@@ -150,6 +150,7 @@ private:
     Step throw_away(AutopilotView& v, const game::HeroCharacter& hero);
     // What to buy next while potions are missing; may close the shop to come back for fresh ones (phase 5).
     ShopSpot next_purchase(const game::HeroCharacter& hero, const rules::ShopStock& stock, const RouteStep& s);
+    bool come_again();  // shuts the shop and opens it anew; false after kShopVisits
     Step open_shop(AutopilotView& v, const RouteStep& s);
     // Detour while he walks to a new merchant close by, when he has few healing potions and can pay for more.
     void start_errand(AutopilotView& v, const RouteStep& s);
@@ -161,7 +162,7 @@ private:
     Step step_compare(AutopilotView& v);
 
     // Handgriffe, die jederzeit dazwischenkommen: Hilfetexte schließen, Heiltrank, Angreifer abwehren.
-    bool drink(AutopilotView& v, const RouteStep& s);  // a healing potion when the next blows could kill him
+    bool drink(AutopilotView& v);  // a healing potion when the next blows could kill him
     bool interrupt(AutopilotView& v, const RouteStep& s);
     // Ein Handgriff beim Verteilen der Punkte; false, wenn nichts (mehr) zu tun ist.
     bool train(AutopilotView& v);
@@ -182,7 +183,7 @@ private:
     bool tidy(AutopilotView& v);
     // "wait" is over; its time also runs while he fights.
     bool waited(const RouteStep& s);
-    // Counts a blow at the enemy; true after kVainBlows without damage: something is between them, move elsewhere.
+    // Counts a blow at the enemy; true after too many without damage: something is between them, move elsewhere.
     bool blows_in_vain(const game::GameSession& s, uint32_t enemy);
     // Hurt, hardly a potion left and nobody around: stands still until his health is back.
     bool rest(const game::HeroCharacter& hero);
@@ -226,9 +227,7 @@ private:
         int phase = 0;
         int quiet = 0;  // Bilder ohne etwas zu tun
         int tries = 0;
-        uint32_t serial = 0;
-        uint32_t item = 0;
-        uint32_t target = 0;
+        uint32_t serial = 0, item = 0, target = 0;
         uint64_t since = 0;  // "wait": the frame it began
         int sold = 0;        // "buy": items sold before buying
         int menus = 0;       // how often the game menu was in the way
