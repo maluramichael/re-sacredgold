@@ -4,7 +4,7 @@
 step S13
 limit 20000
 protect on
-wary on
+wary 13
 march 3374 2541 5
 buy 150 3374 2541 3423 2550
 march 3435 1555 3

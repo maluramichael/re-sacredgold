@@ -84,14 +84,14 @@ Was sie gesenkt hat, alles mit den Eingaben eines Spielers:
 - **Supply run:** with fewer than 15 healing potions (some are for the way) he goes back to the nearest merchant he has been to, buys up to 80 and returns to the place (`engine/flow/autopilot_supply.cpp`, at most six times per section and 1,500 cells of way). Gold and loot together have to pay for 20 potions, 4 when he is out of them, and one more for every hundred cells.
 - **Rest:** below 85 % health and without enemies he stands still until his health is back, also with potions in the backpack, but never while an enemy within 30 cells fights somebody else: the abbess of `25_klosterfeste` died beside him. Rest, detour and supply run do not count against the time limit of the section.
 - **Pferd:** Ein Klick ins Gedränge kann ihn auf ein fremdes Pferd setzen, und als Reiter kommt er durch keine Tür (er hing so vor dem Haus des Händlers bei 2082,3506). Er steigt mit `H` wieder ab.
-- **Choice of target:** the attacker with the least health first. Whoever strikes a friend within 16 cells comes before that, also on the way: the abbess lives through the ice giants in all eight seeds since then.
-- **Potions:** a potion heals fully, so he drinks late: below 22 % health, or below 1.4 times the hardest blow of the last 60 seconds (at most 60 %). With a boss or a foe of twice his health within 12 cells he drinks at 60 % at once: the first bite of the fire dragon killed him from 208 of 1,049 health with 82 potions left. He drinks in every kind of step and also in the pause after a click. At a fixed 35 % he drank about 15 % more over `30_staudamm` to `35_hoehlen`, and the fire dragon still killed him from 286 health while he waited for the end of a click.
-- **Loot:** he walks up to 12 cells for a potion or for anything worth selling, and sells the runes that only other classes can read. Eight cells of the backpack always stay free: in a full one the ice dragon's rune found no room, and without it nothing opens the way out.
-- **Round the enemies:** `wary on` makes `march` keep 13 cells away from enemies he can see where the way allows it, and he looks again in every new sector of 64 cells. A big foe that sleeps on the only stairs covers every click beside it (4732,2557 in `37_lager`): then he strikes it.
+- **Choice of target:** the attacker with the least health first, up to eight cells away. With three cells he struck at raptors that healed faster than they fell, for half an hour of game time, while the priests behind them (a third of the health) wore him down: 77 potions and 241 helps on one cell of `35_hoehlen`. Whoever strikes a friend within 16 cells comes before that, also on the way: the abbess lives through the ice giants in all eight seeds since then.
+- **Potions:** a potion heals fully, so he drinks late: below 22 % health, or below 1.4 times the hardest blow of the last 60 seconds (at most 60 %). With a boss or a foe of twice his health within 12 cells he reckons with the hardest blow its damage allows against his resistance before he has felt one: the first bite of the fire dragon killed him from 208 of 1,049 health with 82 potions left. Drinking at 60 % beside every such foe wasted a third of the potions. He drinks in every kind of step and also in the pause after a click. At a fixed 35 % he drank about 15 % more over `30_staudamm` to `35_hoehlen`, and the fire dragon still killed him from 286 health while he waited for the end of a click.
+- **Loot:** he walks up to 12 cells for a potion or for anything worth selling, and sells the runes that only other classes can read. With fewer than 60 free cells he takes only goods that bring 250 gold per cell. He sorts the backpack after each sale, and when loot fits by its cells but not in one piece: before that, loot for about 40,000 gold per seed stayed lying in `29_feuer` and `30_staudamm`. Eight cells of the backpack always stay free: in a full one the ice dragon's rune found no room, and without it nothing opens the way out.
+- **Round the enemies:** `wary <cells>` makes `march` keep that far away from enemies he can see where the way allows it (`wary on`: 9), and he looks again in every new sector of 64 cells. A big foe that sleeps on the only stairs covers every click beside it (4732,2557 in `37_lager`): then he strikes it.
 - **Doors:** `march` never aims behind a shut door. The game would lead him round the house, he would plan again there and turn back for ever (2497,2392 in `37_lager`). A door outside the picture he walks up to first.
 - **Strikes without effect:** after two combat arts without effect he uses the weapon for 30 s (the blades of art 1054 never hit in close combat, fixed with SAC-5821). After ten full strikes of his weapon without effect, at least 20 looks at the foe, he moves elsewhere. A fixed 20 looks gave a slow two-hander only a few swings, and he left foes he was about to hit.
 - **One foe at a time:** `hunt` stays with the foe he has begun while it is within three cells. Before, he spread his blows over a whole group in `29_feuer` and all of them kept striking back.
-- **Between sleeping enemies:** a hero who stands wakes enemies up to 800 units away (15 cells), one who runs only up to 400 (`module-combat.md`, "Wecken"). With `wary on` he therefore clicks on before he has arrived, and neither rests nor tidies up with an enemy within 16 cells. Keeping 13 cells away instead of 9 saved a fifth of the potions of `30_staudamm`, where the moor before the merchant at 3435,1555 holds about 100 enemies; 17 cells saved no more. Running on through a pack was measured and dropped: over 13 runs of `30_staudamm` it saved nothing, and in `29_feuer` he took the whole pack along to the dragon.
+- **Between sleeping enemies:** a hero who stands wakes enemies up to 800 units away (15 cells), one who runs only up to 400 (`module-combat.md`, "Wecken"). With `wary` he therefore clicks on before he has arrived, and neither rests nor tidies up with an enemy within 16 cells. Keeping 13 cells away instead of 9 saved a fifth of the potions of `30_staudamm`, where the moor before the merchant at 3435,1555 holds about 100 enemies; 17 cells saved no more. In the caves of `35_hoehlen` and `37_lager` 13 cells gain nothing, there it stays at 9. Running on through a pack was measured and dropped: over 13 runs of `30_staudamm` it saved nothing, and in `29_feuer` he took the whole pack along to the dragon.
 - **Horse dealer:** a click on the way can hit a horse for sale. He closes the window with Esc.
 - **Clicks on areas:** a blow at a foe drops the walk to a click area (`area`), so clicks made while somebody fights him do not use up his eight tries.
 - **Wrong portal:** when `gate` takes him through another portal than the one it names (he comes out right beside one), he goes back through it and on to his own. `hunt` does the same when a blow has put him on the open portal of `41_herz`.
@@ -112,6 +112,24 @@ Verworfen, weil gemessen schlechter: schwer verletzt auf dem eigenen Weg zurück
 | `34_stein5` to `37_lager` | 38 | 42 | 62 | 71 | 72 | 36 | 45 | 46 |
 | `38_hohenmut` to `45_ende` | 5 | 17 | 10 | 0 | 6 | 7 | 10 | 1 |
 | **total** | 202 | 235 | 331 | 228 | 262 | 136 | 220 | 155 |
+
+**With the potion rules of SAC-6294** (27.12.2026, Mac, Seraphim, full runs from program start, eight side by side in 11 minutes): all eight seeds end on the credits. From `29_feuer` on 6 of 8 seeds need no help, the sum there fell from 1635 (Mac, before) to 78.
+
+| section | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| `01_start` to `08_romata` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `09_porto` | 1 | 0 | 3 | 0 | 0 | 3 | 5 | 0 |
+| `10_wilbur` to `28_luft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `29_feuer` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `30_staudamm` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `31_wasser` to `33_shareef` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `34_stein5` to `36_keller` | 0 | 0 | 0 | 22 | 0 | 0 | 0 | 0 |
+| `37_lager` | 0 | 0 | 24 | 32 | 0 | 0 | 0 | 0 |
+| `38_hohenmut` to `45_ende` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **`29_feuer` to `45_ende`** | 0 | 0 | 24 | 54 | 0 | 0 | 0 | 0 |
+| **total** | 1 | 0 | 27 | 54 | 0 | 3 | 5 | 0 |
+
+What is left falls with no healing potion in the backpack: seeds 3 and 4 run out of them in `35_hoehlen` and on the way through `37_lager`. The numbers scatter: a change of any fight reshuffles all later ones, so a rule is judged over all eight seeds.
 
 A full run takes up to 24 h of game time and up to 1.2 GB of memory (seed 5, growth not looked into: SAC-6352), so full runs use `SACRED_TEST_MEM_MB=2048`.
 
@@ -237,7 +255,7 @@ For videos `-showcase-nomusic` leaves out the music (menus, areas, fights, jingl
 
 ## Lücken
 
-No `gap` line stops the run: it ends on the credits screen (`45_ende`, SAC-6026) after the end film. What is left, `docs/plan.md` step S17: seeds 2 to 8 to the credits, zero helps and all classes (the run uses `protect on` and the helps count in the final line). The stops are listed under "Hilfen" and "Andere Heldenklassen"; cards SAC-6292 to SAC-6298 hold the work.
+No `gap` line stops the run: it ends on the credits screen (`45_ende`, SAC-6026) after the end film. What is left, `docs/plan.md` step S17: seeds 2 to 8 to the credits, zero helps (SAC-6294, table under "Hilfen") and all classes (the run uses `protect on` and the helps count in the final line). The stops are listed under "Hilfen" and "Andere Heldenklassen"; cards SAC-6292 to SAC-6298 hold the work.
 
 - Quest 81 and the end: `InfoPlayer 6` (`GAMEEND_WIRKLICH81`) was not implemented. The original calls the leave routine `0x756250` from the handler `0x4AE350` (the same routine as the Esc menu's "leave"), so the engine goes back to the main menu once the end film (`GameEnd`, movie 2) is over (`GameScriptHost::take_leave_game`, `GameShell`). The credits are the first line of the Extras menu, `click credits` (a route target next to `extras`).
 

@@ -35,6 +35,8 @@ constexpr int kHz = 60;               // Bilder je Sekunde Ablaufzeit (flow::fra
 constexpr int kReadWindow = 60;       // so lange steht ein Fenster, bevor er antwortet (er liest es)
 constexpr int kLookAhead = 10;        // so viele Zellen des Wegs voraus klickt er höchstens
 constexpr int kBlowSeconds = 60;      // so long he reckons with a blow like the hardest one
+constexpr int kSortPause = 90 * kHz;  // frames between two times he sorts the backpack
+constexpr int kFoeSight = 8;          // cells: so far he goes for those who fight him
 constexpr int kLootReach = 12;        // cells: so far he walks for a potion or loot worth taking
 constexpr int kOntoReach = 4;         // "gate": from so many cells away he aims at the very cell
 constexpr int kRestBelow = 85;        // rests after a fight below this much health (percent) ...
@@ -762,7 +764,7 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
         }
         const MarchPlan plan =
             plan_march(session->vfs(), &doors, h.cell(), gx, gy, (std::max)(0, radius - 1), st_.avoid, goal.floor,
-                       wary_ ? enemies(*session) : std::vector<game::CellPos>());
+                       wary_ ? enemies(*session) : std::vector<game::CellPos>(), wary_);
         say(format("march %d,%d: %zu Zellen ab %d,%d%s", gx, gy, plan.cells.size(), h.cell_x(), h.cell_y(),
                    plan.reached ? "" : format(", nur bis %d,%d", plan.end.x, plan.end.y).c_str()));
         // A step beside the way took him through a portal: the way back is the one next to him.
@@ -1276,7 +1278,8 @@ Autopilot::Step Autopilot::run_step(AutopilotView& v, const RouteStep& s) {
         return Step::Done;
     }
     if (verb == "wary") {
-        wary_ = s.args[0] == "on";
+        const int away = s.args[0] == "on" ? kFoeReach : std::atoi(s.args[0].c_str());
+        wary_ = (std::min)((std::max)(away, 0), kWidestBerth);
         return Step::Done;
     }
     if (verb == "protect") {
@@ -1383,8 +1386,8 @@ bool Autopilot::drink(AutopilotView& v) {
     health_ = hero.health();
     if (blow >= blow_ || frames_ >= blow_until_) blow_ = blow, blow_until_ = frames_ + kBlowSeconds * kHz;
     if (frames_ < drink_after_ || session->combat().hero_dead()) return false;
-    // A giant's first bite is not measured yet: with one near he takes it for as hard as it can be.
-    const int hardest = giant_near(*session, 12, hero.max_health()) ? hero.max_health() : blow_;
+    // A giant's first bite is not measured yet: with one near he reckons with the hardest it can deal.
+    const int hardest = (std::max)(blow_, giant_blow(*session, 12));
     if (hero.health() >= drink_below(hero.max_health(), hardest)) return false;
     // Not at the merchant: step_buy counts the potions in the backpack.
     if (in->window_open() || in->portal_menu().open || in->trading() || healing_potions(hero.inventory()) == 0)
@@ -1460,9 +1463,9 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
             st_.refused.insert(enemy);
             enemy = 0;
         }
-        if (!enemy) enemy = attacker(*session, 3);
-        // Held up under fire from farther off: he goes for them, on the spot he only takes hits.
-        if (!enemy && st_.stuck >= 2 && moving && s.verb != "talk" && s.verb != "touch") enemy = attacker(*session, 8);
+        // The weakest first, also one who strikes from farther off: a big one before him heals faster than he falls,
+        // while the priests behind it wear him down.
+        if (!enemy) enemy = attacker(*session, kFoeSight);
         // Kommt er nicht voran und ein Feind steht in der Nähe, der ihn nicht angreift: der verstellt den Weg.
         if (!enemy && st_.stuck >= 3 && s.verb != "talk" && s.verb != "touch") {
             enemy = blocker(*session, 5, st_.refused);
@@ -1531,6 +1534,7 @@ bool Autopilot::blows_in_vain(const game::GameSession& s, uint32_t enemy) {
     const auto* fight = s.combat().fight(enemy);
     if (!fight) return false;  // not in a fight yet
     const int health = fight->health;
+    if (enemy == foe_ && health < foe_health_) st_.attempts[enemy] = 0;  // a blow landed: he is not hopeless
     if (enemy != foe_ || health < foe_health_) foe_blows_ = 0;
     foe_ = enemy;
     foe_health_ = health;
@@ -1613,6 +1617,7 @@ bool Autopilot::scavenge(AutopilotView& v) {
         const int d = cells(o->cx, o->cy, h.cell_x(), h.cell_y());
         if (d >= best) continue;
         if (worth_taking(session->character(), g.item)) best = d, target = g.object;
+        if (frames_ >= sort_next_ && wants_sorting(session->character(), g.item)) sort_due_ = true;
     }
     if (!target) return false;
     ++scav_tries_[target];
@@ -1641,7 +1646,14 @@ bool Autopilot::tidy(AutopilotView& v) {
             pick = kv.first;
     }
     float x = 0, y = 0;
-    if (!pick) {
+    if (!pick && sort_due_ && open) {
+        if (v.target("hud:sort", x, y)) click_at(x, y);
+        sort_due_ = false;
+        sort_next_ = frames_ + kSortPause;
+        cooldown_ = 30;
+        return true;
+    }
+    if (!pick && !sort_due_) {
         if (!open) return false;
         key("i");  // fertig: das Fenster wieder zu
         tidy_open_ = false;

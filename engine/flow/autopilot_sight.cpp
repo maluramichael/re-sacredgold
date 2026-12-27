@@ -5,6 +5,7 @@
 #include <cstdlib>
 
 #include "game/combat.h"
+#include "game/hero_character.h"
 #include "game/session.h"
 
 namespace sacred::flow {
@@ -98,15 +99,22 @@ int pursuers(game::GameSession& s, int radius) {
     return n;
 }
 
-bool giant_near(game::GameSession& s, int radius, int hero_max_health) {
+int giant_blow(game::GameSession& s, int radius) {
     const game::Hero& h = s.game().hero();
+    const rules::CombatBlock& mine = s.character().block();
+    const int hero_max_health = s.character().max_health();
+    int most = 0;
     for (const game::Creature& c : s.population().creatures()) {
         if (c.gone || c.floor != h.floor || cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y()) > radius) continue;
         if (!engaged(s, c.id)) continue;
         const rules::CombatBlock& b = s.combat().fight(c.id)->block;
-        if (b.boss || b.max_health >= 2 * hero_max_health) return true;
+        if (!b.boss && b.max_health < 2 * hero_max_health) continue;
+        double sum = 0;
+        for (size_t k = 0; k < b.damage_max.size(); ++k)
+            sum += rules::damage_after_resistance(float(b.damage_max[k]), float(mine.resistance[k]));
+        most = (std::max)(most, int(sum));
     }
-    return false;
+    return most;
 }
 
 }  // namespace sacred::flow

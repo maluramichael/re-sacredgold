@@ -51,5 +51,7 @@ uint32_t goods_value(const game::HeroCharacter& hero);
 // Loot worth a walk: gold, healing potions, runes he can read, anything better than what he wears, and goods to sell
 // while the backpack has room.
 bool worth_taking(const game::HeroCharacter& hero, const interact::LootItem& item);
+// Goods for which there are cells enough, only not in one piece: sorting the backpack makes the room.
+bool wants_sorting(const game::HeroCharacter& hero, const interact::LootItem& item);
 
 }  // namespace sacred::flow

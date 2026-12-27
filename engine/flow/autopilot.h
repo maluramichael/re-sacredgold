@@ -150,6 +150,8 @@ private:
     Step throw_away(AutopilotView& v, const game::HeroCharacter& hero);
     // What to buy next while potions are missing; may close the shop to come back for fresh ones (phase 5).
     ShopSpot next_purchase(const game::HeroCharacter& hero, const rules::ShopStock& stock, const RouteStep& s);
+    // With the goods sold the backpack sorts well: the free cells lie together for big loot. Full it mostly fails.
+    Step leave_shop(AutopilotView& v, const game::HeroCharacter& hero);
     bool come_again();  // shuts the shop and opens it anew; false after kShopVisits
     Step open_shop(AutopilotView& v, const RouteStep& s);
     // Detour while he walks to a new merchant close by, when he has few healing potions and can pay for more.
@@ -213,12 +215,12 @@ private:
     uint64_t section_start_ = 0, step_start_ = 0;
     int section_limit_ = 0;  // Bilder
     std::string step_ = "S0";
-    std::string passed_;  // alle Schritte des laufenden Abschnitts, für den Bericht
-    std::string gap_;     // Text der laufenden "gap"-Zeile
+    std::string passed_, gap_;  // the steps of the section, for the report; the text of the "gap" line
     std::string error_;
     AutopilotResult result_ = AutopilotResult::Running;
     int helps_ = 0, deaths_ = 0, potions_ = 0;
-    bool protect_ = false, wary_ = false;  // "wary": marches go round the enemies
+    bool protect_ = false;
+    int wary_ = 0;  // "wary": so many cells marches keep away from enemies
     bool dead_seen_ = false;
     bool film_runs_ = false;            // a film was on in the frame before
     int films_ = 0, films_before_ = 0;  // films that began in this step and in the step before
@@ -233,8 +235,8 @@ private:
         int menus = 0;       // how often the game menu was in the way
         // "buy": visits that ended with a sold out shop, clicks on the merchant, the visit he walks up blindly for
         int visits = 0, spoken = 0, blind_visit = -1;
-        int had = 0;           // "buy": healing potions before the last purchase
-        bool closing = false;  // "buy": nothing more to buy, sells the other potions as well
+        int had = 0;                           // "buy": healing potions before the last purchase
+        bool closing = false, sorted = false;  // "buy": nothing more to buy, sells the other potions; sorted up
         double last_x = 0, last_y = 0;
         int stuck = 0;
         double far_x = 0, far_y = 0;  // Platz vor acht Klicks: wer hin und her läuft, kommt nicht voran
@@ -282,17 +284,16 @@ private:
     std::set<uint32_t> errands_done_;
     std::deque<std::string> clicks_;  // die letzten Klicks, für den Bericht
     uint32_t foe_ = 0;                // whom he strikes on the way, its health then, and the blows since that took none
-    int foe_health_ = 0, foe_blows_ = 0;
-    int foe_side_ = 0;
+    int foe_health_ = 0, foe_blows_ = 0, foe_side_ = 0;
+    bool sort_due_ = false;                                          // loot fits by its cells, but not in one piece
     uint64_t foe_leave_until_ = 0;                                   // until this frame he walks instead of striking
     int health_ = 0, blow_ = 0;                                      // health at the last look, the hardest blow
     int still_x_ = -1, still_y_ = -1, gate_x_ = -99, gate_y_ = -99;  // gate: the one he last went through
     uint32_t scav_target_ = 0;                                       // Beute, zu der er unterwegs ist
     uint64_t still_since_ = 0;                                       // seit wann der Held auf derselben Zelle steht
     // Beute und Rucksack, über Schritte hinweg.
-    uint64_t scav_since_ = 0;
-    std::map<uint32_t, int> scav_tries_;
-    std::map<uint32_t, int> tidy_tries_;
+    uint64_t scav_since_ = 0, sort_next_ = 0;  // on his way since; not to sort the backpack before this frame
+    std::map<uint32_t, int> scav_tries_, tidy_tries_;
     std::map<std::string, std::string> remembered_;
 };
 

@@ -4,7 +4,7 @@
 step S12
 limit 6000
 protect on
-wary on
+wary 13
 gate 4091 6307 1320 1521
 gate 1359 1604 5619 2256
 march 5460 2148 4

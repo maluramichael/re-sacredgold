@@ -105,7 +105,8 @@ SACRED_TEST(autopilot_routes_only_player_commands) {
         refused = refused && rejects(cheat);
     check(refused, "Teleport, Spawn, Geschenke, gesetzter Zustand und Laden eines Platzes sind keine Befehle");
     check(rejects("walk 1") && rejects("answer") && !rejects("walk 1 2 # Kommentar"), "Zahl der Werte wird geprüft");
-    check(!rejects("wary on") && rejects("wary"), "marches round the enemies are switched on and off");
+    check(!rejects("wary on") && !rejects("wary 13") && rejects("wary"),
+          "marches round the enemies, so many cells away");
     check(!rejects("buy 9 1 2 3 4") && rejects("buy 9 1 2 3 4 5"), "a purchase names up to two merchants");
 }
 

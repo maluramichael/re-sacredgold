@@ -5,7 +5,7 @@
 step S13
 limit 20000
 protect on
-wary on
+wary 13
 march 849 1790 8
 hunt 849 1790 20
 loot 20                    # he can fall far from where the hero stands

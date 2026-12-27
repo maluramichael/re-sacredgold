@@ -151,3 +151,37 @@ SACRED_TEST_DATA(autopilot_sells_foreign_runes) {
     check(foreign > 0 && own > 0, std::to_string(foreign) + " foreign runes, " + std::to_string(own) + " own, " +
                                       std::to_string(kept) + " without an art");
 }
+
+// Loot for the price of dozens of potions stayed lying: the free cells of the backpack were in pieces, and cheap goods
+// took the room of dear ones (SAC-6294).
+SACRED_TEST_DATA(autopilot_makes_room_for_loot) {
+    const Vfs vfs(game_dir, "");
+    game::GameSession s(vfs, seraphim());
+    s.load_all();
+    game::HeroCharacter& hero = s.character();
+    hero.add_experience(rules::experience_for_level(20));  // the level caps what a merchant pays
+    game::HeroInventory& inv = hero.inventory();
+    const std::vector<rules::GridItem> start = inv.backpack().items();
+    for (const rules::GridItem& g : start) inv.remove(g.object_id);
+    constexpr uint32_t kPotion = 5171;
+    const int width = inv.backpack().width(), height = inv.backpack().height();
+    for (int y = 0; y < height; ++y)
+        for (int x = y % 2; x < width; x += 2) inv.add_item_at(game::make_inventory_item(hero.data(), kPotion), x, y);
+    check(inv.backpack().free_cells() == width * height / 2, "every other cell holds a potion");
+
+    // Two shields he cannot wear, one of them worth a lot.
+    interact::LootItem cheap;
+    for (uint32_t type = 1; type < hero.data().items.size() && !cheap.type; ++type) {
+        const game::InventoryItem it = game::make_inventory_item(hero.data(), type);
+        if (it.category == rules::cat::Shield && it.size.width > 1) cheap.type = type, cheap.values = it.values;
+    }
+    cheap.values.required_level = 200;
+    interact::LootItem dear = cheap;
+    dear.values.defense = 2000;
+    check(!flow::worth_taking(hero, cheap) && flow::wants_sorting(hero, cheap), "room enough, but in pieces");
+    check(inv.sort_backpack(true), "sorting single cells works");
+    check(flow::worth_taking(hero, cheap) && !flow::wants_sorting(hero, cheap), "sorted it fits");
+    while (inv.backpack().free_cells() > 40) inv.add_item(game::make_inventory_item(hero.data(), kPotion));
+    check(!flow::worth_taking(hero, cheap), "with little room not the cheap one");
+    check(flow::worth_taking(hero, dear), "but the dear one");
+}

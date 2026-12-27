@@ -11,11 +11,12 @@
 namespace sacred::flow {
 namespace {
 
-constexpr int kDrinkBelow = 22;          // percent of his health ...
-constexpr int kDrinkMost = 60;           // ... and never above this, however hard the blows are
-constexpr double kUpgrade = 1.02;        // so much better a find has to be, else he keeps swapping
-constexpr int kFullShelf = 8;            // with so many potions a merchant gets no new ones
-constexpr uint32_t kGoldToSpare = 2500;  // from here on he buys potions that only take up the shelf
+constexpr int kAmpleRoom = 60, kGoldPerCell = 250;  // loot: from so many free cells on he takes all of it
+constexpr int kDrinkBelow = 22;                     // percent of his health ...
+constexpr int kDrinkMost = 60;                      // ... and never above this, however hard the blows are
+constexpr double kUpgrade = 1.02;                   // so much better a find has to be, else he keeps swapping
+constexpr int kFullShelf = 8;                       // with so many potions a merchant gets no new ones
+constexpr uint32_t kGoldToSpare = 2500;             // from here on he buys potions that only take up the shelf
 
 // Potions that he neither drinks nor needs for a quest.
 bool other_potion(int category, uint32_t type) {
@@ -153,6 +154,15 @@ int drink_below(int max_health, int hardest_blow) {
                       (std::min)(hardest_blow * 14 / 10, max_health * kDrinkMost / 100));
 }
 
+namespace {
+// Goods, and with little room left only those that bring enough gold for the cells they take.
+bool pays_its_room(const game::HeroCharacter& hero, const game::InventoryItem& it) {
+    if (!is_goods(it.category)) return false;
+    return hero.inventory().backpack().free_cells() >= kAmpleRoom ||
+           int(game::trade_sell_price(hero, it)) >= kGoldPerCell * it.size.width * it.size.height;
+}
+}  // namespace
+
 bool worth_taking(const game::HeroCharacter& hero, const interact::LootItem& item) {
     if (item.gold > 0) return true;
     const game::InventoryItem it = game::make_inventory_item(hero.data(), item.type, &item.values);
@@ -160,7 +170,15 @@ bool worth_taking(const game::HeroCharacter& hero, const interact::LootItem& ite
     if (heals(it.category, it.type)) return true;
     if (it.category == rules::cat::Rune) return !foreign_rune(hero, it);
     int x = 0, y = 0;
-    return is_upgrade(hero, it) || (is_goods(it.category) && hero.inventory().backpack().find_free(it.size, x, y));
+    return is_upgrade(hero, it) || (pays_its_room(hero, it) && hero.inventory().backpack().find_free(it.size, x, y));
+}
+
+bool wants_sorting(const game::HeroCharacter& hero, const interact::LootItem& item) {
+    if (item.gold > 0) return false;
+    const game::InventoryItem it = game::make_inventory_item(hero.data(), item.type, &item.values);
+    int x = 0, y = 0;
+    return hero.inventory().backpack().free_cells() - it.size.width * it.size.height >= kSpareRoom &&
+           pays_its_room(hero, it) && !hero.inventory().backpack().find_free(it.size, x, y);
 }
 
 }  // namespace sacred::flow

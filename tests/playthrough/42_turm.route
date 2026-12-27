@@ -3,7 +3,7 @@
 step S16
 limit 20000
 protect on
-wary on
+wary 13
 march 2488 2130 3
 buy 150 2488 2130
 march 4322 2405 3

@@ -5,7 +5,7 @@
 step S14
 limit 20000
 protect on
-wary on
+wary 13
 march 4945 1752 4
 hunt 4943 1750 12
 march 4954 1768 4

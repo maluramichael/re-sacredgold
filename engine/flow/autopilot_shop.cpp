@@ -143,15 +143,7 @@ Autopilot::Step Autopilot::step_buy(AutopilotView& v, const RouteStep& s) {
         st_.closing = st_.phase != 5;
         return Step::Busy;
     }
-    if (!spot.at) {
-        say(format("Beute verkauft: %d, Heiltränke gekauft: %u, im Rucksack %d, Gold übrig: %u", st_.sold, st_.target,
-                   have, hero.inventory().gold()));
-        key("i");  // Handel zu, sonst deckt der Rucksack die Welt zu
-        cooldown_ = 30;
-        st_.phase = 4;
-        st_.quiet = 0;
-        return Step::Busy;
-    }
+    if (!spot.at) return leave_shop(v, hero);
     const bool page = st_.phase == 0;  // first the tab, then the ware on it
     float x = 0, y = 0;
     if (!v.target(page ? format("hud:shoptab:%d", spot.page) : format("hud:shop:%d:%d", spot.at->x, spot.at->y), x, y))
@@ -218,6 +210,23 @@ ShopSpot Autopilot::next_purchase(const game::HeroCharacter& hero, const rules::
     if (!two_shops(s)) spot = potion_in_the_way(hero, stock);
     if (!spot.at) come_again();
     return spot;
+}
+
+Autopilot::Step Autopilot::leave_shop(AutopilotView& v, const game::HeroCharacter& hero) {
+    if (!st_.sorted) {
+        float x = 0, y = 0;
+        if (v.target("hud:sort", x, y)) click_at(x, y);
+        st_.sorted = true;
+        cooldown_ = 20;
+        return Step::Busy;
+    }
+    say(format("Beute verkauft: %d, Heiltränke gekauft: %u, im Rucksack %d, Gold übrig: %u", st_.sold, st_.target,
+               healing_potions(hero.inventory()), hero.inventory().gold()));
+    key("i");  // Handel zu, sonst deckt der Rucksack die Welt zu
+    cooldown_ = 30;
+    st_.phase = 4;
+    st_.quiet = 0;
+    return Step::Busy;
 }
 
 bool Autopilot::come_again() {

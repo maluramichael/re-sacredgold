@@ -47,6 +47,10 @@ private:
     std::map<std::pair<int, int>, uint32_t> openable_;
 };
 
+// Cells a careful march keeps away from enemies: one who runs wakes them up to 400 units (7.5 cells) away, one who
+// stops to fight up to 800 (15). More pays off on open ground only, in caves the detours wake others.
+constexpr int kFoeReach = 9, kWidestBerth = 20;
+
 struct MarchPlan {
     std::vector<game::CellPos> cells;  // vom Nachbarn des Starts bis zur erreichten Zelle
     bool reached = false;              // sonst nur bis zur nächsten erreichbaren Zelle
@@ -56,10 +60,10 @@ struct MarchPlan {
 
 // Weg von start bis höchstens radius Zellen (Chebyshev) vor goal. avoid: Zellen (y * 6400 + x), die teuer sind,
 // weil der Held dort hängen blieb. goal_floor: das Stockwerk des Ziels, -1 für jedes. foes: sleeping enemies, the way
-// goes round them where that is not much longer.
+// goes round them, foe_reach cells away, where that is not much longer.
 MarchPlan plan_march(const Vfs& vfs, const MarchDoors* doors, const game::CellPos& start, int goal_x, int goal_y,
                      int radius, const std::set<int>& avoid, int goal_floor = -1,
-                     const std::vector<game::CellPos>& foes = {});
+                     const std::vector<game::CellPos>& foes = {}, int foe_reach = kFoeReach);
 
 // Zellen um die Stelle für den Bericht eines Hängers, Boden und Stockwerk 1: '#' nicht begehbar, 'D' geschlossener
 // Auslöser, 'o' offener, 5 bis 8 Treppen, 9 Eingang, 0 Ausgang, 'Z' Ziel, 'H' Held.
