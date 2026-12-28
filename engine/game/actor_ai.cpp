@@ -396,9 +396,11 @@ void CreatureBrain::update(Population& pop, const Hero& hero, double dt) {
                 again = again || fx * fx + fy * fy < kFirstPoint * kFirstPoint;
             }
             if (again) {
-                // Unterwegs gilt das Ziel auf der Ebene, auf der die Kreatur jetzt steht (die Novizin der ersten
-                // Szene bleibt so hinter der Tür auf Stockwerk 1 stehen, wie im Original).
-                c.goto_floor = c.floor;
+                // Unterwegs gilt das Ziel auf der Ebene, auf der die Kreatur jetzt steht, außer es liegt im Haus: die
+                // Novizin der ersten Szene geht im nativen Lauf des Originals von draußen durch die Tür bis 3237,2514
+                // (docs/slice.md, "Engine against these pictures"); eine Suche mit Ziel auf dem Boden bliebe in der
+                // Tür.
+                c.goto_floor = terrain_.belongs_upstairs(unit_to_cell(c.goto_x), unit_to_cell(c.goto_y)) ? 1 : c.floor;
                 c.scripted = script_walk(c, !c.searched);
             }
         }

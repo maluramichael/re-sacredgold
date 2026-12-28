@@ -26,6 +26,7 @@
 #include "interact/interaction.h"
 #include "model/mdl.h"
 #include "model/render.h"
+#include "oracle_path.h"
 #include "scene/actor_scene.h"
 #include "scene/streamer.h"
 #include "scene/world_scene.h"
@@ -38,9 +39,7 @@ using namespace sacred;
 using sacred::test::check;
 
 SACRED_TEST_DATA(scene_chapel_vs_oracle) {
-    const char* env = std::getenv("SACRED_ORACLE");
-    const std::string oracle =
-        path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"), "s6-gog/p09-kapelle.png");
+    const std::string oracle = test::oracle_path(game_dir, "s6-gog/p09-kapelle.png");
     if (!file_exists(oracle)) {
         std::printf("     übersprungen, Orakelbild fehlt: %s\n", oracle.c_str());
         return;
@@ -62,14 +61,13 @@ SACRED_TEST_DATA(scene_chapel_vs_oracle) {
     check(!in.window_open(), "Startfenster geschlossen");
     double tx = 0, ty = 0;
     check(in.compass_target(tx, ty), "die erste Hauptquest hat ein Kompassziel");
-    // Die Novizin (Typ 679) läuft per NPC_Goto in die Kapellentür und steht am Prüfpunkt im Original bei
-    // (173796, 135156), aus dem Speicher gelesen (Karte 3494).
+    // Die Novizin (Typ 679) läuft per NPC_Goto durch die Kapellentür auf Zelle 3237, 2514 und steht im nativen Lauf
+    // des Originals dort (Karte 3494, Hook-Befehl "find 679").
     for (int i = 0; i < 360; ++i) s.update(1.0 / 60.0);
     bool novice = false;
     for (const game::Creature& c : s.population().creatures())
-        novice = novice || (c.type == 679 && c.floor == 1 && !c.moving() && std::fabs(c.x - 173796) < 1 &&
-                            std::fabs(c.y - 135156) < 1);
-    check(novice, "Novizin steht wie im Original in der Tür");
+        novice = novice || (c.type == 679 && c.floor == 1 && !c.moving() && c.cell_x() == 3237 && c.cell_y() == 2514);
+    check(novice, "Novizin steht wie im Original auf Zelle 3237, 2514");
 
     WorldData world(vfs);
     SoftRenderer soft(1024, 768);
@@ -127,6 +125,7 @@ SACRED_TEST_DATA(scene_chapel_vs_oracle) {
         hud.draw(ui, s.character(), 480.0);
         soft.end_frame(&got);
     }
+    test::dump_shots("chapel", got, want);
     check(got.width == want.width && got.height == want.height, "beide 1024 x 768");
     if (got.width != want.width || got.height != want.height) return;
 
@@ -142,7 +141,8 @@ SACRED_TEST_DATA(scene_chapel_vs_oracle) {
     const Area areas[] = {
         {"Regale links", 0, 0, 280, 200, 10},
         {"Rückwand", 300, 40, 700, 140, 20},
-        {"Boden vor der Rückwand", 380, 270, 470, 360, 5},
+        // Links davon schwebt das Zeichen "?!" der Novizin: seine Phase ist von Lauf zu Lauf eine andere.
+        {"Boden vor der Rückwand", 440, 270, 470, 360, 5},
         {"Bänke unten", 360, 470, 640, 640, 15},
         {"Pflaster rechts", 975, 150, 1024, 640, 30},
         {"Held mit Schattenpunkten", 475, 245, 550, 400, 120},

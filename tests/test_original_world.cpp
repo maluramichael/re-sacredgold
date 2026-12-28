@@ -20,6 +20,7 @@
 #include "interact/interact_save.h"
 #include "interact/interaction.h"
 #include "interact/original_world.h"
+#include "oracle_path.h"
 #include "script/script_tree.h"
 
 using namespace sacred;
@@ -28,9 +29,7 @@ using sacred::test::check;
 namespace {
 
 std::string world_save(const std::string& game_dir, const char* file) {
-    const char* env = std::getenv("SACRED_ORACLE");
-    const std::string base = env && *env ? std::string(env) : path_join(game_dir, "../oracle");
-    return path_join(path_join(base, "saves"), file);
+    return path_join(sacred::test::oracle_saves_dir(game_dir), file);
 }
 
 // Sitzung mit Interaktion, auf die ein Stand angewendet ist, wie in app/save_play.

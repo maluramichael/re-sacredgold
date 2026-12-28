@@ -25,6 +25,7 @@
 #include "gamedata/am_container.h"
 #include "gamedata/original_save.h"
 #include "gamedata/original_save_write.h"
+#include "oracle_path.h"
 #include "original_save_fixture.h"
 #include "script/interpreter.h"
 
@@ -36,8 +37,7 @@ namespace {
 using namespace sacred::test::fixture;
 
 std::string saves_dir(const std::string& game_dir) {
-    const char* env = std::getenv("SACRED_ORACLE");
-    return path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"), "saves");
+    return sacred::test::oracle_saves_dir(game_dir);
 }
 
 uint32_t xorshift(uint32_t& s) {

@@ -29,6 +29,7 @@
 #include "hud/map_screens.h"
 #include "hud/overview_map.h"
 #include "interact/interaction.h"
+#include "oracle_path.h"
 #include "script/interpreter.h"
 #include "ui/font.h"
 #include "ui/ui.h"
@@ -425,8 +426,7 @@ SACRED_TEST_DATA(savegame_map) {
 }
 
 SACRED_TEST_DATA(savegame_map_original) {
-    const char* env = std::getenv("SACRED_ORACLE");
-    const std::string dir = path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"), "saves");
+    const std::string dir = test::oracle_path(game_dir, "saves");
     Vfs vfs(game_dir, "");
     int seen = 0;
     for (const char* file : {"GAME01.PAK", "GAME00-gelaufen.PAK"}) {

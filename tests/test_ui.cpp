@@ -19,6 +19,7 @@
 #include "core/image_file.h"
 #include "gamedata/gamedata.h"
 #include "gfx/soft_renderer.h"
+#include "oracle_path.h"
 #include "ui/bmp.h"
 #include "ui/font.h"
 #include "ui/frontend.h"
@@ -186,14 +187,12 @@ SACRED_TEST_DATA(ui_loading_bar_exe) {
     check(threw, "keine PE-Datei wirft");
 }
 
-// S1 (docs/plan.md): Ladebild des Programmstarts beim Schritt "Ready" gegen das Orakel (Original 2.28 unter Wine,
-// docs/slice.md, Lauf slice1a, Bild p01-start-031). Orakel-Ordner aus SACRED_ORACLE, sonst <spiel>/../oracle.
-// Ausgenommen ist nur der Schriftzug: Wine ersetzt Times New Roman durch eine serifenlose Schrift (am Bild gesehen),
-// die Engine zeichnet wie die Exe mit Times New Roman; dessen Pixel warten auf einen Lauf auf dem XP-Testrechner.
+// S1 (docs/plan.md): Ladebild des Programmstarts beim Schritt "TypeManager" gegen das Orakel (Original 2.28, nativer
+// Lauf, docs/slice.md, Bild p01-start-036: zehn Pixel Füllung, 0,033). Der Schritt "Ready" bei voller Füllung kommt im
+// nativen Lauf zwischen zwei Aufnahmen im Sekundenabstand und ist nicht aufgenommen. Orakel-Ordner siehe
+// tests/oracle_path.h. Ausgenommen ist nur der Schriftzug im Balken.
 SACRED_TEST_DATA(ui_startup_loading_vs_oracle) {
-    const char* env = std::getenv("SACRED_ORACLE");
-    const std::string oracle =
-        path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"), "slice1a/p01-start-031.png");
+    const std::string oracle = test::oracle_path(game_dir, "slice1a/p01-start-036.png");
     check(file_exists(oracle), "Orakel-Bild vorhanden: " + oracle);
     const Image want = load_image_file(oracle);
     fonts_registered(game_dir);
@@ -209,8 +208,8 @@ SACRED_TEST_DATA(ui_startup_loading_vs_oracle) {
     Frontend fe(Look::Underworld, cache, data);
     fe.set_assets(&assets);
     fe.open(Screen::Loading);
-    fe.set_loading_progress(1.0f);
-    fe.set_loading_step("Ready");
+    fe.set_loading_progress(0.033f);
+    fe.set_loading_step("TypeManager");
     Image got;
     soft.begin_frame(0xff000000u);
     fe.frame(&soft, 1024, 768, UiInput());
@@ -235,10 +234,8 @@ SACRED_TEST_DATA(ui_startup_loading_vs_oracle) {
 }
 
 SACRED_TEST_DATA(ui_newgame_loading_vs_oracle) {
-    // Ladebild beim neuen Spiel gegen das Orakel (slice1a p05-laden-002: Schritt "Scripts", Füllung 754 Pixel).
-    const char* env = std::getenv("SACRED_ORACLE");
-    const std::string oracle =
-        path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"), "slice1a/p05-laden-002.png");
+    // Ladebild beim neuen Spiel gegen das Orakel (slice1a p05-laden-004: Schritt "Scripts", Füllung 755 Pixel).
+    const std::string oracle = test::oracle_path(game_dir, "slice1a/p05-laden-004.png");
     check(file_exists(oracle), "Orakel-Bild vorhanden: " + oracle);
     if (!file_exists(oracle)) return;
     const Image want = load_image_file(oracle);
@@ -255,7 +252,7 @@ SACRED_TEST_DATA(ui_newgame_loading_vs_oracle) {
     Frontend fe(Look::Underworld, cache, data);
     fe.set_assets(&assets);
     fe.open(Screen::Loading);
-    fe.set_loading_progress(0.954f);
+    fe.set_loading_progress(0.955f);
     fe.set_loading_step("Scripts");
     Image got;
     soft.begin_frame(0xff000000u);
@@ -280,9 +277,7 @@ SACRED_TEST_DATA(ui_newgame_loading_vs_oracle) {
 SACRED_TEST_DATA(ui_hero_frame_vs_oracle) {
     // Rahmen der Tafel der Heldenwahl gegen das Orakel (slice1a p04, Seraphim gewählt, 1024 x 768): die Stücke
     // der Randstreifen liegen auf den Pixeln des Originals (Wasser dahinter bewegt sich, daher Anteil statt 0).
-    const char* env = std::getenv("SACRED_ORACLE");
-    const std::string oracle =
-        path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"), "slice1a/p04-seraphim.png");
+    const std::string oracle = test::oracle_path(game_dir, "slice1a/p04-seraphim.png");
     check(file_exists(oracle), "Orakel-Bild vorhanden: " + oracle);
     if (!file_exists(oracle)) return;
     const Image want = load_image_file(oracle);
@@ -318,19 +313,23 @@ SACRED_TEST_DATA(ui_hero_frame_vs_oracle) {
                             {"rechts", 725, 560, 742, 720},
                             {"oben", 300, 538, 720, 556},
                             {"unten", 300, 725, 720, 750}};
+    // Das Software-Gerät des nativen Laufs wählt bei den gespiegelten Stücken andere Texel als die Engine: ein Pixel
+    // Versatz ist die Ursache (docs/slice.md, "What the hidden desktop needs"), deshalb gilt der beste Versatz.
     for (const Strip& s : strips) {
-        int bad = 0, total = 0;
-        for (int y = s.y0; y < s.y1; ++y)
-            for (int x = s.x0; x < s.x1; ++x) {
-                const uint32_t a = got.at(x, y), b = want.at(x, y);
-                int d = 0;
-                for (int k = 0; k < 24; k += 8)
-                    d = (std::max)(d, std::abs(int((a >> k) & 0xff) - int((b >> k) & 0xff)));
-                ++total;
-                bad += d > 40 ? 1 : 0;
+        int best = 100, total = 0;
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx) {
+                int bad = 0;
+                total = 0;
+                for (int y = s.y0; y < s.y1; ++y)
+                    for (int x = s.x0; x < s.x1; ++x) {
+                        ++total;
+                        bad += sacred::test::channel_gap(got.at(x - dx, y - dy), want.at(x, y)) > 40 ? 1 : 0;
+                    }
+                best = (std::min)(best, bad * 100 / total);
             }
-        check(bad * 100 < total * 10, std::string("Rahmen ") + s.name + ": höchstens 10 % Pixel weichen ab (" +
-                                          std::to_string(bad * 100 / total) + " %)");
+        check(best < 10,
+              std::string("Rahmen ") + s.name + ": höchstens 10 % Pixel weichen ab (" + std::to_string(best) + " %)");
     }
 }
 
@@ -424,9 +423,7 @@ Image render_screen(const std::string& game_dir, Screen screen) {
 }
 
 bool oracle_menu(const std::string& game_dir, const char* name, Image* out) {
-    const char* env = std::getenv("SACRED_ORACLE");
-    const std::string path =
-        path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle"), std::string("menus/") + name);
+    const std::string path = test::oracle_path(game_dir, std::string("menus/") + name);
     check(file_exists(path), "Orakel-Bild vorhanden: " + path);
     if (!file_exists(path)) return false;
     *out = load_image_file(path);
@@ -444,6 +441,21 @@ int percent_off(const Image& got, const Image& want, const RectI& r) {
             bad += d > 24 ? 1 : 0;
         }
     return bad * 100 / (r.w * r.h);
+}
+
+// Like percent_off with the best shift of the engine picture by up to one pixel: the software device of the native
+// runs rounds a one pixel seam of the window frames to the neighbouring pixel (docs/slice.md).
+int percent_off_shifted(const Image& got, const Image& want, const RectI& r) {
+    int best = 100;
+    for (int dy = -1; dy <= 1; ++dy)
+        for (int dx = -1; dx <= 1; ++dx) {
+            int bad = 0;
+            for (int y = r.y; y < r.y + r.h; ++y)
+                for (int x = r.x; x < r.x + r.w; ++x)
+                    bad += sacred::test::channel_gap(got.at(x - dx, y - dy), want.at(x, y)) > 24 ? 1 : 0;
+            best = (std::min)(best, bad * 100 / (r.w * r.h));
+        }
+    return best;
 }
 
 }  // namespace
@@ -494,7 +506,7 @@ SACRED_TEST_DATA(ui_options_vs_oracle) {
                  {"Spalte 448, Zeile 213", {448, 213, 1, 1}}, {"Spalte 928 oben", {928, 32, 1, 12}},
                  {"Zeile 192 rechts", {464, 192, 9, 1}},      {"Zeile 192 links", {32, 192, 9, 1}}};
     for (const auto& s : seams) {
-        const int off = percent_off(got, want, s.r);
+        const int off = percent_off_shifted(got, want, s.r);
         check(off <= 15, std::string("keine Fuge, ") + s.name + " (" + std::to_string(off) + " % weichen ab)");
     }
     // Haken, Auswahlknöpfe und Regler: Stellung wie im Orakel (Vorgaben Folgen, Autosave, Musik).
