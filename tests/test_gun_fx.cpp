@@ -2,6 +2,7 @@
 // 1020 with its crater, and the events of the arts 1086 and 1087 they come from.
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 #include "art_fixture.h"
@@ -12,6 +13,7 @@
 namespace {
 
 using Kind = game::GunShot::Kind;
+enum class Part : uint8_t { Fires, Craters };
 
 bool about(double a, double b, double by = 0.01) {
     return std::fabs(a - b) <= by;
@@ -43,7 +45,7 @@ size_t lit_pixels(const Image& img) {
 
 SACRED_TEST(gun_fx_muzzle) {
     scene::GunFx fx;
-    fx.fire({}, {0, 0, 50}, {1, 0, 0});
+    fx.fire({}, {{0, 0, 50}, {1, 0, 0}});
     for (int i = 0; i < 9; ++i) fx.update(kDt);
     check(all_sparks(fx) > 100 && all_sparks(fx) <= 150,
           "muzzle: 0.15 s at one particle a millisecond, alive " + std::to_string(all_sparks(fx)));
@@ -92,7 +94,8 @@ SACRED_TEST_DATA(gun_fx_events) {
     check(started(f.arts().make(1086, 0, x, y, 0)), "1086: at the ground");
     double fired = -1, struck = -1;
     size_t impacts = 0, rings = 0;
-    for (double t = 0; t < 4; t += kDt) {
+    for (int i = 0; i < 240; ++i) {
+        const double t = i * kDt;
         f.run(kDt);
         for (const game::GunShot& s : f.arts().take_gun_shots()) {
             if (s.kind == Kind::Muzzle) fired = t;
@@ -112,7 +115,8 @@ SACRED_TEST_DATA(gun_fx_events) {
     const game::Creature* t = f.creature(gob);
     check(started(f.arts().make(1087, gob, t->x, t->y, 0)), "1087: at a goblin");
     double flash = -1, hit = -1;
-    for (double at = 0; at < 4; at += kDt) {
+    for (int i = 0; i < 240; ++i) {
+        const double at = i * kDt;
         f.run(kDt);
         if (count(f.arts().take_gun_shots(), Kind::Muzzle)) flash = at;
         if (hit < 0 && f.lost(gob) > 0) hit = at;
@@ -140,13 +144,13 @@ SACRED_TEST_DATA(gun_fx_draw) {
     v.center_on_units(1000, 1000);
     const scene::GunFx::Art art{soft, v, pages, lookup};
     const scene::GunSpot spot{1000, 1000, 0};
-    const auto picture = [&](const scene::GunFx& fx, uint32_t back, bool ground) {
+    const auto picture = [&](const scene::GunFx& fx, uint32_t back, Part part) {
         std::vector<scene::SceneObject> craters;
         fx.add_craters(art, craters);
         Image img;
         pages.begin_frame();
         soft.begin_frame(back);
-        if (ground)
+        if (part == Part::Craters)
             for (const scene::SceneObject& o : craters) o.draw(soft);
         else
             fx.draw(art, scene::WorldLight());
@@ -154,17 +158,17 @@ SACRED_TEST_DATA(gun_fx_draw) {
         return img;
     };
     scene::GunFx shot;
-    shot.fire(spot, {0, 0, 50}, {1, 0, 0});
+    shot.fire(spot, {{0, 0, 50}, {1, 0, 0}});
     for (int i = 0; i < 6; ++i) shot.update(kDt);
-    const size_t fire = lit_pixels(picture(shot, 0xff000000u, false));
+    const size_t fire = lit_pixels(picture(shot, 0xff000000u, Part::Fires));
     check(fire > 500, "muzzle: draws, " + std::to_string(fire) + " pixels");
 
     scene::GunFx blast;
     blast.impact(spot);
     for (int i = 0; i < 15; ++i) blast.update(kDt);
-    const size_t ring = lit_pixels(picture(blast, 0xff000000u, false));
+    const size_t ring = lit_pixels(picture(blast, 0xff000000u, Part::Fires));
     check(ring > 3000, "impact: draws, " + std::to_string(ring) + " pixels");
-    const Image crater = picture(blast, 0xffffffffu, true);
+    const Image crater = picture(blast, 0xffffffffu, Part::Craters);
     size_t dark = 0;
     for (int y = 0; y < crater.height; ++y)
         for (int x = 0; x < crater.width; ++x) dark += (crater.at(x, y) & 0xFFu) < 128 ? 1 : 0;

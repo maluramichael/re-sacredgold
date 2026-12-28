@@ -29,6 +29,11 @@ struct GunSpot {
     float base = 0;
 };
 
+// The mouth of the cannon in the particles' frame (x to the right, y towards the viewer, z up) and its way out.
+struct Muzzle {
+    Vec3 at, along;  // along has the length 1
+};
+
 // Flash, cloud, ring of flames and crater `t` seconds after the impact (0x7B6BE0). Sizes in model units.
 struct ImpactLook {
     float flash_half = 0, flash_alpha = 0;
@@ -50,8 +55,7 @@ public:
 
     // The shots of his arts on the hero's floor; the muzzle is where the cannon's bone is now.
     void take(game::GameSession& s, ActorModels& models);
-    // at and along in the particles' frame (x to the right, y towards the viewer, z up), along of the length 1.
-    void fire(const GunSpot& foot, const Vec3& at, const Vec3& along);
+    void fire(const GunSpot& foot, const Muzzle& muzzle);
     void impact(const GunSpot& at);
     void update(double dt);
 
@@ -73,7 +77,7 @@ private:
     };
     struct Shot {
         GunSpot foot;
-        Vec3 at, along;
+        Muzzle muzzle;
         double clock = 0;
         int emitted = 0;
         std::vector<Spark> sparks;

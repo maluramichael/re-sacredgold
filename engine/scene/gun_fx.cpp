@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -30,6 +31,7 @@ struct RampKey {
 struct Ramp {
     const RampKey* keys;
     size_t count;
+    BlendMode mode;  // how the picture in this colour goes over the world
 };
 
 constexpr RampKey kSmokeRamp[] = {{0, 0, 0, 0.5f, 0}, {0.2f, 0.2f, 0.2f, 0.5f, 128}, {0.2f, 0.2f, 0.2f, 0, 128}};
@@ -79,10 +81,36 @@ struct ShotLayer {
 constexpr int kLayers = 4;
 constexpr ShotLayer kShotLayers[kLayers] = {
     // smoke, sparks, fire, streaks
-    {{kSmokeRamp, std::size(kSmokeRamp)}, 1.0f / 0.001f, 25, 5, 0, -60, 20, 10, 4, 3, -100, 20, 0, 0},
-    {{kSparkRamp, std::size(kSparkRamp)}, 1.0f / 0.00007f, 100, 40, 0, 0, 0, 4, 1, 0, -300, 0, 80, 0},
-    {{kFireRamp, std::size(kFireRamp)}, 1.0f / 0.0006f, 15, 7, 5, 0, 0, 4, 2, 3, -350, 17, 0, 0},
-    {{kStreakRamp, std::size(kStreakRamp)}, 1.0f / 0.0001f, 1500, 2, 0, 11, 10, 5, 1, 3, -1200, 0, 0, -100},
+    {{kSmokeRamp, std::size(kSmokeRamp), BlendMode::Alpha}, 1.0f / 0.001f, 25, 5, 0, -60, 20, 10, 4, 3, -100, 20, 0, 0},
+    {{kSparkRamp, std::size(kSparkRamp), BlendMode::Additive},
+     1.0f / 0.00007f,
+     100,
+     40,
+     0,
+     0,
+     0,
+     4,
+     1,
+     0,
+     -300,
+     0,
+     80,
+     0},
+    {{kFireRamp, std::size(kFireRamp), BlendMode::Additive}, 1.0f / 0.0006f, 15, 7, 5, 0, 0, 4, 2, 3, -350, 17, 0, 0},
+    {{kStreakRamp, std::size(kStreakRamp), BlendMode::Additive},
+     1.0f / 0.0001f,
+     1500,
+     2,
+     0,
+     11,
+     10,
+     5,
+     1,
+     3,
+     -1200,
+     0,
+     0,
+     -100},
 };
 
 // The sparks of the impact: the first layer glows, the two of debris fall and bounce (0x7B70A0).
@@ -92,9 +120,9 @@ struct ImpactLayer {
     float up, across_spread, up_spread, g, g_spread, size, spin, life_rate;
 };
 constexpr ImpactLayer kImpactLayers[] = {
-    {{kSparkRamp, std::size(kSparkRamp)}, 150, 150, 100, 50, 0, 0, 3, 0, -400},
-    {{kDebrisRamp, std::size(kDebrisRamp)}, 30, 130, 40, 40, 300, 50, 2, kTurn / 2, -250},
-    {{kDebrisRamp, std::size(kDebrisRamp)}, 30, 130, 40, 40, 300, 50, 2, kTurn / 2, -250},
+    {{kSparkRamp, std::size(kSparkRamp), BlendMode::Additive}, 150, 150, 100, 50, 0, 0, 3, 0, -400},
+    {{kDebrisRamp, std::size(kDebrisRamp), BlendMode::Alpha}, 30, 130, 40, 40, 300, 50, 2, kTurn / 2, -250},
+    {{kDebrisRamp, std::size(kDebrisRamp), BlendMode::Alpha}, 30, 130, 40, 40, 300, 50, 2, kTurn / 2, -250},
 };
 
 // The common run of a particle (0x7640C0).
@@ -108,13 +136,13 @@ void move(Particle& p, float dt, float size_rate) {
     p.size += size_rate * dt;
 }
 
-void step_shot(Particle& p, const ShotLayer& layer, const Vec3& at, const Vec3& along, float dt) {
+void step_shot(Particle& p, const ShotLayer& layer, const Muzzle& muzzle, float dt) {
     move(p, dt, layer.size_rate);
     const float gust = p.buoyancy * layer.wind * dt;
-    p.vx += along.x * gust;
-    p.vy += along.y * gust;
-    p.vz += along.z * gust;
-    const float dx = p.x - at.x, dy = p.y - at.y, dz = p.z - at.z;
+    p.vx += muzzle.along.x * gust;
+    p.vy += muzzle.along.y * gust;
+    p.vz += muzzle.along.z * gust;
+    const float dx = p.x - muzzle.at.x, dy = p.y - muzzle.at.y, dz = p.z - muzzle.at.z;
     const float away = std::sqrt(dx * dx + dy * dy + dz * dz);
     if (layer.pull <= 0 || away < 0.01f) return;
     const float back = layer.pull * dt / away;
@@ -193,7 +221,7 @@ struct GunFx::Brush {
         paint(name, tri, mode);
     }
     // The sparks of one layer, facing the viewer.
-    void sparks(const char* name, const std::vector<Spark>& all, int layer, const Ramp& ramp, BlendMode mode) const {
+    void sparks(const char* name, const std::vector<Spark>& all, int layer, const Ramp& ramp) const {
         std::vector<Vertex> tri;
         for (const Spark& s : all) {
             if (s.layer != layer || !s.p.alive()) continue;
@@ -209,7 +237,7 @@ struct GunFx::Brush {
             }
             quad(tri, q);
         }
-        paint(name, tri, mode);
+        paint(name, tri, ramp.mode);
     }
     void flames(const std::vector<Flame>& all, float scale, uint32_t colour) const {
         std::vector<Vertex> tri;
@@ -259,13 +287,10 @@ void GunFx::draw(const Art& art, const WorldLight& light) const {
             brush.flames(i.flames, look.flames_scale, (argb(look.flames_alpha, 0, 0, 0) & 0xFF000000u) | tint);
         }
         for (int l = 0; l < int(std::size(kImpactLayers)); ++l)
-            brush.sparks("FX_DWARF_EXPLOSION3", i.sparks, l, kImpactLayers[l].ramp,
-                         l == 0 ? BlendMode::Additive : BlendMode::Alpha);
+            brush.sparks("FX_DWARF_EXPLOSION3", i.sparks, l, kImpactLayers[l].ramp);
     }
     for (const Shot& s : shots_)
-        for (int l = 0; l < kLayers; ++l)
-            Brush{art, s.foot}.sparks("PARTICLE_SHOOT", s.sparks, l, kShotLayers[l].ramp,
-                                      l == 0 ? BlendMode::Alpha : BlendMode::Additive);
+        for (int l = 0; l < kLayers; ++l) Brush{art, s.foot}.sparks("PARTICLE_SHOOT", s.sparks, l, kShotLayers[l].ramp);
 }
 
 // ---- The run ---------------------------------------------------------------------------------------------------
@@ -284,12 +309,12 @@ GunFx::Spark GunFx::shot_spark(const Shot& shot) {
     const ShotLayer& l = kShotLayers[index];
     Spark s;
     s.layer = uint8_t(index);
-    s.p.x = shot.at.x + spread(l.place_spread);
-    s.p.y = shot.at.y + spread(l.place_spread);
-    s.p.z = shot.at.z + spread(l.place_spread);
-    s.p.vx = shot.along.x * l.speed + spread(l.speed_spread);
-    s.p.vy = shot.along.y * l.speed + spread(l.speed_spread);
-    s.p.vz = shot.along.z * l.speed + spread(l.speed_spread);
+    s.p.x = shot.muzzle.at.x + spread(l.place_spread);
+    s.p.y = shot.muzzle.at.y + spread(l.place_spread);
+    s.p.z = shot.muzzle.at.z + spread(l.place_spread);
+    s.p.vx = shot.muzzle.along.x * l.speed + spread(l.speed_spread);
+    s.p.vy = shot.muzzle.along.y * l.speed + spread(l.speed_spread);
+    s.p.vz = shot.muzzle.along.z * l.speed + spread(l.speed_spread);
     s.p.buoyancy = l.g + spread(l.g_spread);
     s.p.size = l.size + spread(l.size_spread);
     s.p.angle_rate = spread(l.spin);
@@ -302,16 +327,15 @@ void GunFx::emit(Shot& shot, double until) {
     for (; double(shot.emitted + 1) * kEmitEvery <= (std::min)(until, kEmitFor); ++shot.emitted) {
         Spark s = shot_spark(shot);
         const double age = until - double(shot.emitted + 1) * kEmitEvery;
-        step_shot(s.p, kShotLayers[s.layer], shot.at, shot.along, float(age));
+        step_shot(s.p, kShotLayers[s.layer], shot.muzzle, float(age));
         shot.sparks.push_back(s);
     }
 }
 
-void GunFx::fire(const GunSpot& foot, const Vec3& at, const Vec3& along) {
+void GunFx::fire(const GunSpot& foot, const Muzzle& muzzle) {
     Shot s;
     s.foot = foot;
-    s.at = at;
-    s.along = along;
+    s.muzzle = muzzle;
     shots_.push_back(std::move(s));
 }
 
@@ -363,22 +387,22 @@ void GunFx::take(game::GameSession& s, ActorModels& models) {
             return Vec3{float(a * ahead + b * left), float(b * ahead - a * left), up};
         };
         // The way out is the x axis of the body's bone canon_fx01 (0x7B41B0). Without the bone: at his shoulder.
-        Vec3 at = turned(30, 0, 50), along = turned(1, 0, 0);
+        Muzzle muzzle{turned(30, 0, 50), turned(1, 0, 0)};
         const game::FightPose pose = s.combat().hero_pose();
         const std::string& body = s.types().get(s.combat().hero_type()).model;
         if (const std::optional<Mat34> m = models.bone_matrix(body, pose.variant, "canon_fx01", pose.time)) {
-            at = turned(m->m[3], m->m[7], m->m[11]);
+            muzzle.at = turned(m->m[3], m->m[7], m->m[11]);
             const float len = std::sqrt(m->m[0] * m->m[0] + m->m[4] * m->m[4] + m->m[8] * m->m[8]);
-            if (len > 0) along = turned(m->m[0] / len, m->m[4] / len, m->m[8] / len);
+            if (len > 0) muzzle.along = turned(m->m[0] / len, m->m[4] / len, m->m[8] / len);
         }
-        fire(spot, at, along);
+        fire(spot, muzzle);
     }
 }
 
 void GunFx::update(double dt) {
     const float d = float(dt);
     for (Shot& s : shots_) {
-        for (Spark& p : s.sparks) step_shot(p.p, kShotLayers[p.layer], s.at, s.along, d);
+        for (Spark& p : s.sparks) step_shot(p.p, kShotLayers[p.layer], s.muzzle, d);
         s.clock += dt;
         emit(s, s.clock);
         drop_dead(s.sparks);
