@@ -39,6 +39,7 @@ constexpr int kBlowSeconds = 60;      // so long he reckons with a blow like the
 constexpr int kSortPause = 90 * kHz;  // frames between two times he sorts the backpack
 constexpr int kFoeSight = 8;          // cells: so far he goes for those who fight him
 constexpr int kLootReach = 12;        // cells: so far he walks for a potion or loot worth taking
+constexpr int kLootRun = 30 * kHz;    // frames on the way to a thing before he clicks it again
 constexpr int kOntoReach = 4;         // "gate": from so many cells away he aims at the very cell
 constexpr int kRestBelow = 85;        // rests after a fight below this much health (percent) ...
 constexpr int kRestUntil = 95;        // ... and goes on from here
@@ -1049,6 +1050,17 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
     return Step::Busy;
 }
 
+// Whether he is still on his way to a thing. The search repeated on the way (0x4F5EF3) can send him to and fro between
+// two cells for ever: after kLootRun frames the answer is no, and he clicks anew.
+static bool under_way(const game::Hero& h, uint64_t frame, uint64_t& since) {
+    if (h.gait != game::Gait::Stand) {
+        if (!since) since = frame;
+        if (frame - since < uint64_t(kLootRun)) return true;
+    }
+    since = 0;
+    return false;
+}
+
 Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     const interact::Interaction* in = v.interaction();
@@ -1074,7 +1086,7 @@ Autopilot::Step Autopilot::step_loot(AutopilotView& v, const RouteStep& s) {
         return Step::Done;
     }
     st_.quiet = 0;
-    if (h.gait != game::Gait::Stand) return Step::Busy;
+    if (under_way(h, frames_, st_.since)) return Step::Busy;
     // A thing whose pickup runs a script (a key, a rune) opens the way. Far off it lies outside the picture or under
     // the bar, where no click lands: after four tries he walks up to it first.
     const interact::GroundItem* wanted = in->ground_item(target);
