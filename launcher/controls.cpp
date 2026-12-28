@@ -185,6 +185,8 @@ void declare_picture(Builder& b) {
         .with_choices({{"0", "Low"}, {"1", "Medium"}, {"2", "High"}})
         .with_help(kNoEffect);
     b.ini(Kind::Check, "fsaa", "Smooth edges (FSAA)").with_help(kNoEffect);
+    b.ini(Kind::Check, "screen_quake", "Screen quake")
+        .with_help("Heavy landings, explosions and the steps of big demons shake the picture.");
 }
 
 void declare_sound(Builder& b) {
