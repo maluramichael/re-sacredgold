@@ -54,7 +54,7 @@ Seen perform(ArtFixture& f, uint32_t id, int art, double seconds) {
     const int64_t before = f.combat().stats().damage_taken;
     f.combat().spells().start(*f.creature(id), *f.combat().ensure(id), art, {f.hero().x, f.hero().y});
     Seen seen;
-    for (double t = 0; t < seconds; t += kDt) {
+    for (int i = 0; i < int(seconds / kDt); ++i) {
         f.run(kDt);
         const game::CreatureFight* fight = f.combat().fight(id);
         for (const game::CombatEvent& e : f.combat().take_events())
