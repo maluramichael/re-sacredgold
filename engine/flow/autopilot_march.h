@@ -56,6 +56,8 @@ struct MarchPlan {
     bool reached = false;              // sonst nur bis zur nächsten erreichbaren Zelle
     game::CellPos end;                 // letzte Zelle des Wegs
     size_t expanded = 0;
+    size_t most_sectors = 0;    // loaded at the same time
+    uint64_t sector_loads = 0;  // more than the way needs: the limit is too low
 };
 
 // Weg von start bis höchstens radius Zellen (Chebyshev) vor goal. avoid: Zellen (y * 6400 + x), die teuer sind,

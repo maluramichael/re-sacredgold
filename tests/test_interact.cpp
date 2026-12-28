@@ -649,6 +649,17 @@ SACRED_TEST_DATA(interact_march_teleport) {
     check(!doors.portal_near(p.s->game().hero().cell(), 9, portal), "none within nine cells");
 }
 
+// Half across the map: the search keeps a fixed number of sectors, and few of them have to come back (SAC-6352).
+SACRED_TEST_DATA(interact_march_memory) {
+    const Vfs vfs(game_dir, "");
+    const flow::MarchPlan way = flow::plan_march(vfs, nullptr, game::CellPos{4415, 2993, 0}, 3374, 2541, 0, {});
+    check(way.reached && way.cells.size() > 2000,
+          std::to_string(way.cells.size()) + " cells, " + std::to_string(way.expanded) + " searched");
+    check(way.most_sectors <= 110 && way.sector_loads < 600, "at most " + std::to_string(way.most_sectors) +
+                                                                 " sectors at a time, " +
+                                                                 std::to_string(way.sector_loads) + " loads");
+}
+
 // "wary": a way that passes enemies goes round them, and straight on where they stand at the goal itself (SAC-6294).
 SACRED_TEST_DATA(interact_march_round_enemies) {
     Play p(game_dir, 1);

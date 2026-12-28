@@ -22,6 +22,8 @@ namespace {
 constexpr int kFloors = 4;
 constexpr int kBlock = 64;  // Zellen je Block, wie ein Sektor
 constexpr size_t kMaxExpanded = 6000000;
+// A way across the map touches hundreds of sectors, half a megabyte each: without a limit one search took 350 MB.
+constexpr size_t kMaxSectors = 96;
 constexpr int kNearWall = 8;           // Aufschlag neben Hindernissen: dort bleibt man beim Klicken leicht hängen
 constexpr int kAvoid = 400;            // Aufschlag auf Zellen, an denen er schon hing
 constexpr int kTeleportCost = 100000;  // Teleporter nur, wenn es sonst keinen Weg gibt oder das Ziel darin liegt
@@ -182,7 +184,7 @@ MarchPlan plan_march(const Vfs& vfs, const MarchDoors* doors, const game::CellPo
                      int foe_reach) {
     MarchPlan out;
     out.end = start;
-    game::SectorStore store(vfs);
+    game::SectorStore store(vfs, kMaxSectors);
     game::Terrain terrain(store);
     terrain.set_door_query(doors);
     Grid grid(terrain);
@@ -204,6 +206,9 @@ MarchPlan plan_march(const Vfs& vfs, const MarchDoors* doors, const game::CellPo
         if (grid.at(cur).closed) continue;
         grid.at(cur).closed = 1;
         ++out.expanded;
+        out.most_sectors = (std::max)(out.most_sectors, store.size());
+        store.tick();
+        store.trim(0, 0, -1, -1);  // no sector is pinned
         const game::CellPos c = grid.pos(cur);
         const int h = octile(goal_x - c.x, goal_y - c.y);
         if (h < best_h) best_h = h, best = cur;
@@ -242,6 +247,7 @@ MarchPlan plan_march(const Vfs& vfs, const MarchDoors* doors, const game::CellPo
             open.push({g + octile(goal_x - nx, goal_y - ny), next});
         }
     }
+    out.sector_loads = store.sync_loads();
     out.reached = reached >= 0;
     const int32_t end = out.reached ? reached : best;
     for (int32_t i = end; i != first && i >= 0; i = grid.at(i).parent) out.cells.push_back(grid.pos(i));
