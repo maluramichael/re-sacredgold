@@ -67,7 +67,7 @@ Write simple, direct code that reads from top to bottom, and leave every place y
 - Results per subsystem go into Markdown in `docs/`, every statement with address and evidence, without em dashes. Older notes are in German; new text is in English.
 - `symbols.txt`: one line per symbol, `Name 0xADDRESS f|l` (f function, l place or variable), format as in re-nfsu.
 - Windows XP has to keep working: 32 bit, no newer imports.
-- Never name a variable `near` or `far` (`windows.h`, and clang on Linux and macOS rejects them), and do not capture a local `constexpr` in a lambda that is compiled by MSVC (error C3493).
+- Never name a variable `near` or `far` (`windows.h`, and clang on Linux and macOS rejects them; `tools/sauber.py --gate` stops new ones), and do not capture a local `constexpr` in a lambda that is compiled by MSVC (error C3493).
 - Code, comments, commit messages and new documentation in English. `docs/progress.*` and the status block in the README are generated, do not edit them.
 - One topic per pull request. Clean-up of the code you touch belongs to it as its own commit, other clean-up does not ([Code quality](#code-quality)). Fill in the template, with screenshots when something can be seen.
 

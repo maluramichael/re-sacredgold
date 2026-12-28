@@ -116,6 +116,26 @@ class SauberTest(unittest.TestCase):
         self.assertEqual([], sauber.check_comment("x.cpp", 1, "Kein Befehl springt zurück; alle nach $1856;"))
         self.assertEqual([], sauber.check_comment("x.cpp", 1, "3001:06=33;3002:06=00;"))
 
+    def test_windows_names_are_found_in_code_only(self) -> None:
+        code = ("float near = 0;\n"
+                "const double aim = 1, far = dist(a, b);\n"
+                "// too near, too far\n"
+                "/* near\n   far */ int nearest = 0;\n"
+                'say("near \\" far"); char quote = \'"\';\n'
+                'say(R"(a "near" b)"); bool is_far = near_door;\n'
+                "return !near;\n")
+        found = sauber.check_windows_names("x.cpp", code.splitlines())
+        self.assertEqual([(1, "near"), (2, "far"), (8, "near")], [(f.line, f.message.split()[0]) for f in found])
+
+    def test_gate_fails_on_a_variable_named_near(self) -> None:
+        self.assertEqual(0, self.run_sauber("--update"))
+        self.write("tests/test_door.cpp", "float near = 0;\n")
+        git(self.repo, "add", ".")
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            code = sauber.main(["--repo", str(self.repo), "--only", "text", "--gate"])
+        self.assertEqual(1, code)
+        self.assertRegex(out.getvalue(), r"== tests/test_door\.cpp \(1\)\n +1  \[sauber-windows-name\] near")
+
     def test_gate_blocks_new_findings_only(self) -> None:
         self.assertEqual(1, self.run_sauber("--gate"))  # ohne Basis kein stilles Grün
         self.assertEqual(0, self.run_sauber("--update"))

@@ -71,6 +71,8 @@ ADVICE = {
     "sauber-zeit-float": "Zeit in ganzen Ticks oder double führen, nie float (code/03, Zahlen)",
     "sauber-bool-argument": "bool-Literal am Aufruf: enum class oder Options-struct mit Namen (code/03, Parameter)",
     "sauber-paar-rueckgabe": "struct mit benannten Feldern zurückgeben statt pair/tuple (code/03, Parameter)",
+    "sauber-windows-name": "rename it: windows.h defines near and far as nothing, and so do our clang builds "
+    "(cmake/ReWarnings.cmake)",
     "readability-function-cognitive-complexity": "Funktion zerlegen: Wächter-Bedingungen, Teilschritte mit eigenem "
     "Zweck als Funktionen (code/04, Funktionen)",
     "readability-function-size": "Funktion kürzen: eine Aufgabe, höchstens 60 Zeilen, 3 Ebenen, 4 Parameter (code/04)",
@@ -133,6 +135,9 @@ CALL = re.compile(r"\b([A-Za-z_]\w*)\s*\(([^()]*)\)")
 NOT_A_CALL = re.compile(r"^(if|while|for|switch|return|sizeof|static_assert|assert|check|expect|EXPECT\w*|[A-Z_]+)$")
 STRING_LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"')
 HEX_CONSTANT = re.compile(r"constexpr\s+[\w:<> ]+?\s+(\w+)\s*(?:=|\{)\s*(0x[0-9A-Fa-f]{4,})\b")
+# Raw strings first, they may hold quotes and //.
+NOT_CODE = re.compile(r'''R"([^()\s\\]*)\(.*?\)\1"|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)'|//[^\n]*|/\*.*?\*/''', re.DOTALL)
+WINDOWS_NAME = re.compile(r"\b(?:near|far)\b")
 INCLUDE = re.compile(r'^\s*#\s*include\s+"(?:\.\./)*([^"]+)"')
 
 
@@ -168,6 +173,12 @@ def check_bool_arguments(file: str, no: int, line: str) -> list[Finding]:
         if len(args) >= 2 and ("true" in args or "false" in args):
             found.append(Finding(file, no, "sauber-bool-argument", f"{call.group(1)}({call.group(2)})"))
     return found
+
+
+def check_windows_names(file: str, lines: list[str]) -> list[Finding]:
+    code = NOT_CODE.sub(lambda match: " " + "\n" * match.group().count("\n"), "\n".join(lines))
+    return [Finding(file, no, "sauber-windows-name", f"{match.group()} is an empty macro of windows.h")
+            for no, line in enumerate(code.split("\n"), start=1) if (match := WINDOWS_NAME.search(line))]
 
 
 def check_lines(file: str, lines: list[str]) -> list[Finding]:
@@ -246,7 +257,8 @@ def check_duplicate_blocks(sources: dict[str, list[str]]) -> list[Finding]:
 
 def text_checks(repo: Path, files: list[str]) -> list[Finding]:
     sources = {f: (repo / f).read_text(encoding="utf-8", errors="replace").splitlines() for f in files if (repo / f).is_file()}
-    found = [finding for file, lines in sources.items() for finding in check_lines(file, lines)]
+    found = [finding for file, lines in sources.items()
+             for finding in check_lines(file, lines) + check_windows_names(file, lines)]
     return found + check_duplicate_constants(sources) + check_duplicate_blocks(sources)
 
 
