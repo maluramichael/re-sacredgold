@@ -13,7 +13,7 @@ The reference is the GOG `Sacred.exe` 2.28, md5 `b35c68aa71b2df1f99ba7e8232fb101
 - Do not invent how the original behaves. Look in `docs/`, measure, or ask your user.
 - Do not claim a test, a level or a screenshot you did not run. Say what is untested.
 - Do not open issues or pull requests without your user having read them.
-- History is a straight line: no merge commits (rebase branches first), no snapshots.
+- History is a straight line: no merge commits (rebase branches first), no snapshots. The one exception is a contributor's pull request: its commits keep their SHAs, and if `master` moved on, `master` is merged into the pull request's branch.
 
 ## Build and test
 
