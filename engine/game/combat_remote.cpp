@@ -201,11 +201,14 @@ CreatureFight* Combat::wake_for_remote(Creature& c, CreatureFight* f) {
     return f;
 }
 
+int Combat::reach_to_remote(const Creature& c, const RemoteHero& hero) const {
+    return (type_size(c.type, creature_weapon(c) != 0) + type_size(int32_t(hero.hero_class), true)) / 2;
+}
+
 void Combat::strike_remote_hero(Creature& c, CreatureFight& f) {
     RemoteHero* rh = remote_mut(f.target);
     if (!rh || rh->dead || !rh->has_block) return;
-    const int r = (type_size(c.type, creature_weapon(c) != 0) + type_size(int32_t(rh->hero_class), true)) / 2;
-    if (dist(c.x, c.y, rh->x, rh->y) > kHitReachCreature * r) return;
+    if (dist(c.x, c.y, rh->x, rh->y) > kHitReachCreature * reach_to_remote(c, *rh)) return;
     emit(CombatEvent::Kind::Woosh, c.id, 0, 0, rh->x, rh->y, rh->floor,
          uint32_t(weapon_woosh_profile(creature_weapon_class(c))), 5);
     rules::StrikeContext ctx;

@@ -50,6 +50,10 @@ enum class ArtStyle : uint8_t {
     Special    // Waffenkunst einer Klasse mit eigenem Ablauf (game/arts_<klasse>.cpp, run_special)
 };
 ArtStyle art_style(int id);
+// The motion slot of a weapon art by the weapon's class, 0 where it plays an attack's motion.
+int weapon_art_slot(int id, int weapon_class);
+// The damage of a thrown thing alone, in place of the thrower's (0x56BC1A, 0x56ACD0).
+void thrown_damage(rules::CombatBlock& b, const ItemValues& v);
 // Die Kunst wirkt hier wie gelesen, nicht nur nach Vermutung (docs/module-combat.md).
 bool art_assumed(int id);
 // Bei Tag oder Nacht nicht zu machen (nur die Vampirin: Tagformen 1022 bis 1028 gerade, Nachtformen sonst, arts.md).

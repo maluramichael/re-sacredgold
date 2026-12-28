@@ -131,6 +131,12 @@ struct CasterState {
     int stand = 0;       // decisions it still stands
     int moves = 0;       // walks into the band since the last cast
     bool after = false;  // the first decision after a cast
+    // The weapon arts (game/creature_arts.cpp).
+    int mark = 0;    // CreatureSpells::Mark: what the type's mark +0x25F became in this fight
+    int slot = 0;    // motion slot of the running art, kPlainClip an attack's, 0 the spell's own
+    int blows = 0;   // strikes the running art has done
+    int volley = 0;  // throws still to come
+    int wanted = 0;  // the art it comes up to its target for
 };
 
 // Zustand einer Kreatur im Kampf.
@@ -469,6 +475,7 @@ private:
     CreatureFight* wake_for_remote(Creature& c, CreatureFight* f);
     // Ort des Gegners einer Kreatur, wenn er ein Held eines Spielers ist.
     bool remote_target_point(uint32_t target, double* x, double* y) const;
+    int reach_to_remote(const Creature& c, const RemoteHero& hero) const;
     // Erfahrung einer Tötung unter den Mitgliedern teilen (Held und Helden der Spieler nahe der Leiche).
     void share_experience(const Creature& c, uint32_t pool, uint8_t killer);
     RemoteHero* remote_mut(uint32_t target);

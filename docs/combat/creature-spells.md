@@ -1,8 +1,8 @@
 # Spells of the creatures
 
-What a creature of Sacred Gold 2.28 casts, when, and what the spell then does. Engine: `engine/game/creature_casts.cpp` (who and when), `engine/game/creature_specials.cpp` (the specials of single types and summons), `engine/game/creature_spells.cpp` (effects), tests `combat_creature_arts*`, `combat_creature_specials*` and `net_world_creature_spells`.
+What a creature of Sacred Gold 2.28 casts, when, and what the spell then does. Engine: `engine/game/creature_casts.cpp` (who and when), `engine/game/creature_specials.cpp` (the specials of single types and summons), `engine/game/creature_arts.cpp` (the weapon arts), `engine/game/creature_spells.cpp` (effects), tests `combat_creature_arts*`, `combat_creature_specials*`, `combat_creature_weapon_arts*` and `net_world_creature_spells`.
 
-"Read" means read in the decompiled GOG Exe 2.28 for SAC-6008 and SAC-6136. "Reported" means taken from OpenSacred (`docs/re/ai.md`, `docs/re/arts.md`), not checked here.
+"Read" means read in the decompiled GOG Exe 2.28 for SAC-6008, SAC-6136 and SAC-6320. "Reported" means taken from OpenSacred (`docs/re/ai.md`, `docs/re/arts.md`), not checked here.
 
 ## Who casts
 
@@ -22,7 +22,7 @@ The mark at creature +0x25F comes from the type (`0x43C540`, read).
 | trappers | 34, 81 | one decision of three after the deadline: venom trap (1052, type 34) or bomb (1049, type 81) at the hero (mark 0x1000) | read |
 | Sharifa | 697 | an ally: heals (7) the hero under 1/3 of his health, else 5, 34, 40, 13 or 39 at his foe (`0x4D31C0`) | read |
 | spiders | 55, 75, 348 | from 371 on in 5 of 101 their shot (75) or spit; near: 75 shoots, 55 brings 2 to 4 young (75) or spits, 348 spits, sometimes with a plant cage | reported |
-| flowers | 186, 333 | never walk; spit from under 400 in one of seven | reported |
+| flowers | 186, 333 | never walk; hand to hand under 1.5 reaches; in one of seven spit from under 400, the leap 1043 from 400 to 800 (`0x4D9674`, mark 0x211) | read |
 | ice elf | 140 | lightning (13) or holy light (15) near the target | reported |
 | child of the gods | 145 | chain lightning (33) or lightning (13) | reported |
 
@@ -80,6 +80,41 @@ Level as for spells, all reported.
 | shot (75) | a bolt with the spider's own strike |
 | dragon breath (52, 74, 88, 100 to 103) | from 371 on in 5 of 101: nine ground fires ahead, 1.5 to 4 s, 2 (L + 9) physical and 2.5 (L + 9) fire each, once |
 
+## The weapon arts
+
+The decisions are read (SAC-6320), R(a, b) includes both ends. Reach is half the sum of both sizes.
+
+| Kind | Types | Mark, address | Behaviour |
+|---|---|---|---|
+| ice elf champion | 146 | 0x20A, `0x4D8133` | under reach + 30 in one decision of three: 1067 or 1066 by a coin |
+| Fetzer | 202, 344 | 0x21A, `0x4D9A62` | takes a mark in the fight: beside another Fetzer who fights the hero 0x21B in one case of three, else 0x217; in a network game always 0x217 |
+| Fetzer | 202, 344 | 0x217, `0x4DA90D` | 1067 with b = 50, type 344 with b = 30 |
+| Fetzer | 202, 344 | 0x21B, `0x4DA9EC` | 1067 with b = 15 |
+| queen | 247, 354 | 0x217, `0x4DA90D` | 1067 with b = 50 |
+| hell golem | 204, 350 | 0x21C, `0x4DAA8A` | 1059 with b = 15 |
+| mini mummy | 192, 329, 342, 343 | 0x20D, `0x4D8C4F` | while two others of its group strike it runs to 1.5 reaches about the hero; else 1059 with b = 40 (`0x4D2D90`) |
+| their leader | 363, bosses, champions | 0x20D, `0x4D8F49` | under 1.5 reaches it blinks to 3 reaches from the hero; else by a coin after its deadline (363 without one) it takes a dagger (type 1712), with one in hand it throws 1013 and 2 to 4 more; else it runs about at 3 reaches |
+| dryad | 218, 219 | 0x20E, `0x4D8657` | under 2 reaches in one of three the leap 1003; from 2 reaches on in one of six an art of the bow: 1062 in one of three, else 1004 or 1008 by a coin |
+| dryad after the leap | 218, 219 | 0x210, `0x4D8980` | shoots; without a bow she makes one (`0x4D4A80`, type 1732 or 1733); under 2 reaches back to 0x20E |
+
+- The roll: the art comes when `⌊b p / 100⌋ > R(1, 100)`, p = 20, 60, 80, 100 or 130 from bronze to niobium. No distance is asked: the maker of 1059 or 1067 walks up to the hero first.
+- The dryad's leap goes to a walkable point R(300, 500) from her that she cannot walk to straight and from where a way leads to the hero. Landing turns her mark into 0x210 (`0x50B70E`).
+
+What the arts do, L the art's level (as for spells). Every strike of an art has the attack factor 1.3 + 0.125 L.
+
+| Art | Here | Status |
+|---|---|---|
+| 1059, 1067 flurry | a strike at every hit point of the clip while the hero is within reach + 45, factor 0.75 + 0.05 L and 0.7 + 0.04 L | factors read from the record, strikes reported |
+| 1066 hard hit | one strike, 1.8 + 0.2 L | same |
+| 1062 | one arrow, 1.6 + 0.2 L | same |
+| 1004 | one arrow, 600 a second for 1.5 s, 2.35 + 0.35 L | same |
+| 1008 | homes at 400 a second for 5.66 + 0.35 L s and flies on, every 0.5 s 0.7 + 0.05 L | same |
+| 1013 dagger | the damage of a dagger alone times 2.75 + 0.25 L, a throw every 0.7 s | reported |
+| 1043 leap (flowers) | clip slot 144, takes off at 0.3 of it, flies half of it, at most 400 + 50 L far and a twelfth of the width high, no strike (`0x509E7B`) | read |
+| 1003 leap (dryads) | clip slot 84, takes off at 0.25, flies a quarter | read |
+
+Both arts of the hands count half with a weapon of class 8 or two weapons. Clips by weapon class are the heroes' (`game::weapon_art_slot`); mini mummies play 144 (one of three), 145 or 146 for 1059, hell golems by a coin 211, with class 2 212, or their first attack (reported). A slot the model lacks plays its first attack.
+
 ## Magic defence (effect 858)
 
 `0x561860`, reported: with magic defence v on the hero (items and sets 41 at five pieces, 44, 59 and 65 at three) a creature's spell is turned aside with chance `v / (v + (1 + c / 100) L)`, L the caster's level, c its Magic Lore curve (skill 14). It asks before the ward and for the same spells; arts, spit and breath do not ask.
@@ -94,7 +129,10 @@ The host decides. A cast goes to the players as `Msg::Cast` (creature, spell, le
 
 ## Differences from the original
 
-- The weapon arts of creatures and their movement specials (ice elf champion, mini mummies, dryads, hell golems, Fetzers, queens, the flowers' leap 1043) are not built.
+- Weapon arts go at heroes only, like the spells. A creature with a bow does not shoot (`docs/module-combat.md`), but for the dryads.
+- A Fetzer whose own target is gone or fights another does not stop (`0x4D9A62`).
+- The dryad looks for her landing place in steps of 0.1 rad with at most 8 way searches; the original turns by 0.01 rad.
+- A thrown dagger flies at most 2,400 a second and is drawn as a bolt, not as the item. Other players do not see a dagger or bow taken in the fight.
 - Shields deflect no arrows. A cage of an ally does not hold a creature.
 - 1018 and 1019 shoot once per cast; the original keeps the staff's bolts for 29.5 + 0.5 L s.
 - One brood of spider young and one summon of spell 3 per caster at a time.

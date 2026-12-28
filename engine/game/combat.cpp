@@ -892,9 +892,9 @@ FightPose Combat::pose(uint32_t id) const {
         case CreatureFight::Phase::Strike:
             p.action = FightPose::Action::Attack;
             p.time = f->phase_time * f->strike_rate;
-            if (f->cast.spell && c) {
+            if (f->cast.spell && f->cast.slot != kPlainClip && c) {
                 p.action = FightPose::Action::Art;
-                p.variant = cast_slot(f->cast.spell, c->type);
+                p.variant = f->cast.slot ? f->cast.slot : cast_slot(f->cast.spell, c->type);
             }
             break;
         case CreatureFight::Phase::Dying:
@@ -1493,7 +1493,7 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
         if (rh) {
             tx = rh->x, ty = rh->y;
             tcx = unit_to_cell(rh->x), tcy = unit_to_cell(rh->y), tfloor = rh->floor;
-            r = (type_size(c.type, creature_weapon(c) != 0) + type_size(int32_t(rh->hero_class), true)) / 2;
+            r = reach_to_remote(c, *rh);
         }
         if (lost && f.phase != CreatureFight::Phase::Strike) {
             stand_down(c, f);
@@ -1522,6 +1522,7 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
                 // confused mid-strike: nothing lands
             } else if (f.cast.spell) {
                 spells_->act(c, f);
+                if (f.phase != CreatureFight::Phase::Strike) return;  // the hero fell by it
             } else if (f.target) {
                 strike_creature(c, f);
                 if (f.phase != CreatureFight::Phase::Strike) return;  // das Ziel ist gefallen

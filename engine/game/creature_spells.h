@@ -36,11 +36,23 @@ enum class CasterKind : uint8_t {
     Trapper,
     Sharifa,
     Spider,
-    Flower
+    Flower,
+    IceChampion,
+    MiniMummy,
+    Dryad,
+    HellGolem,
+    Fetzer,
+    Queen
 };
 // Casts without a spell record of their own: the spider's spit, the dragon's breath, the medium spider's shot
 // and the giant spider's young. Weapon arts (1018, 1019, 1049, 1052) keep their ids.
 constexpr int kSpit = 90, kBreath = 91, kShot = 92, kYoung = 93;
+constexpr int kBowShot = 94;    // a dryad's plain shot, her own strike
+constexpr int kPlainClip = -1;  // CasterState::slot: the motion of an attack
+// Is it one of the weapon arts of creature_arts.cpp?
+bool creature_art(int spell);
+// The chance in percent of a weapon art's roll: base times 20, 60, 80, 100 or 130 % by difficulty (0x4DA90D).
+int art_chance(int base, rules::Difficulty d);
 // The spell a script's tag 0x67 names (+0x2B6): 0 none, 255 one that is not in the list.
 uint8_t scripted_spell(std::string_view name);
 // What the bear spell 3 and the goblins' ball summon, by the caster's type; odd picks the second of a pair.
@@ -53,6 +65,7 @@ double cast_share(int spell);
 
 // Shared by the casts' source files.
 namespace casting {
+bool fights(const CreatureFight& f);
 double dist(double ax, double ay, double bx, double by);
 void halt(Creature& c);
 void face(Creature& c, double x, double y);
@@ -108,6 +121,14 @@ public:
 
     size_t flying() const { return missiles_.size(); }
 
+    // What the mark +0x25F of a type became in the fight.
+    enum Mark : uint8_t {
+        kUnmarked = 0,
+        kBold,     // 0x217
+        kCareful,  // 0x21B
+        kLanded    // 0x210: a dryad after her leap
+    };
+
 private:
     static constexpr uint32_t kHeroAid = 0xFFFFFFFFu;  // Sharifa's heal goes to the hero
 
@@ -121,10 +142,13 @@ private:
         double rehit = 0;  // 0: gone after the first hit; next then marks that it struck
         double turn = 0;   // radians per second toward the nearest hero
         int floor = 0;
-        float damage[4] = {};   // all zero: the caster's own strike
-        bool harmless = false;  // a player's copy
-        uint32_t follow = 0;    // the creature the spot stays on (the fire skin 24)
-        bool foes = false;      // an ally's: strikes the hostile creatures, not the heroes
+        float damage[4] = {};          // all zero: the caster's own strike
+        bool harmless = false;         // a player's copy
+        uint32_t follow = 0;           // the creature the spot stays on (the fire skin 24)
+        bool foes = false;             // an ally's: strikes the hostile creatures, not the heroes
+        float factor = 1, attack = 1;  // a weapon art's, on the caster's own strike
+        // The damage of a thrown thing in place of the caster's; high all zero: his own.
+        float thing_low[4] = {}, thing_high[4] = {};
     };
     // Effects 1, 2 and 7 to 10: the sprinters' aura (72) and the shields on a friend (2, 24).
     struct Boost {
@@ -189,6 +213,39 @@ private:
     void spawn_pending();
     void tend_allies();
 
+    // ---- the weapon arts (creature_arts.cpp) ----
+    // The motion of a cast, its speed and the share of it at which it acts.
+    struct CastClip {
+        int slot = 0;
+        MotionTiming motion;
+        double rate = 1.0, act = 0.5;
+        double length() const { return motion.duration / rate; }
+    };
+    // A creature in the air on its way to a point.
+    struct Leap {
+        uint32_t id = 0;
+        double x0 = 0, y0 = 0, x1 = 0, y1 = 0, start = 0, until = 0;
+        bool harmless = false;  // a player's copy: the host moves it, only the height is ours
+    };
+    CastClip cast_clip(const Creature& c, const CreatureFight& f, int spell, SpellAim at);
+    CastClip art_clip(const Creature& c, const CreatureFight& f, int spell, SpellAim at);
+    bool decide_art(Creature& c, CreatureFight& f, double d, int reach);
+    bool come_up(Creature& c, CreatureFight& f, double d, int reach);
+    int champion_art(double d, int reach);
+    int rolled_art(const Creature& c, CreatureFight& f);
+    bool decide_mummy(Creature& c, CreatureFight& f, double d, int reach);
+    bool decide_mummy_leader(Creature& c, CreatureFight& f, double d, int reach);
+    bool throw_dagger(Creature& c, CreatureFight& f);
+    bool decide_dryad(Creature& c, CreatureFight& f, double d, int reach);
+    bool leap_away(Creature& c, CreatureFight& f);
+    bool leap_at_hero(Creature& c, CreatureFight& f);
+    bool sees_target(const Creature& c, const CreatureFight& f) const;
+    void hand_over(Creature& c, uint32_t weapon);
+    void blow(const Creature& c, CreatureFight& f);
+    void release_weapon_art(const CreatureCast& cast, const Creature& c, Missile m);
+    void leap(const CreatureCast& cast, const Creature& c);
+    void tick_leaps();
+
     // ---- what a spell does (creature_spells.cpp) ----
     void release(const CreatureCast& cast);
     void release_missiles(const CreatureCast& cast, const Creature& c, Missile m);
@@ -202,7 +259,9 @@ private:
     void strike_foes(Missile& m);
     void raise_dead(const Creature& caster);
     void boost_sprinters(const Creature& caster, int level);
-    bool strike(const Missile& m, uint32_t hero);  // 0 the own hero, else kRemoteHeroBase + player
+    rules::StrikeResult roll_strike(const Missile& m, const CreatureFight& f, const rules::CombatBlock& defender);
+    void missed(const Missile& m, uint32_t hero, uint32_t profile);  // a weapon art's: the clang of the parry
+    bool strike(const Missile& m, uint32_t hero);                    // 0 the own hero, else kRemoteHeroBase + player
     void strike_area(Missile& m);
     bool move(Missile& m, double dt);
     void advance(Missile& m, double dt);
@@ -215,6 +274,7 @@ private:
     CastHook cast_hook_;
     std::vector<Missile> missiles_;
     std::vector<Boost> boosts_;
+    std::vector<Leap> leaps_;
     std::vector<Shown> shown_;
     // A summon asked for while the creatures are walked: made on the next tick.
     struct Summoning {

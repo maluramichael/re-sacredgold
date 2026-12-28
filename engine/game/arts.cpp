@@ -305,6 +305,10 @@ bool never_knocked(int t) {
 
 }  // namespace
 
+int weapon_art_slot(int id, int weapon_class) {
+    return art_clip(id, weapon_class).slot;
+}
+
 ArtStyle art_style(int id) {
     switch (id) {
         case 1001:

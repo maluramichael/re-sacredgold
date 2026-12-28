@@ -23,29 +23,6 @@ constexpr double kArcHeight = 80.0;        // 0x501F8F (a creature's throw: 55)
 constexpr int kSamples = 6;                // 0x44E3F0: points between the start and where it is now
 constexpr double kSpin = 20.0;             // assumption: turns about the upright while it flies
 
-// The damage of the thrown thing alone (0x56BC1A, 0x56ACD0): its own values, its flat bonuses 801..804 and its weapon
-// percentages 805..808; nothing of the hero's strength or skills.
-// ponytail: a bonus that grows with an attribute counts with its plain value, as no weapon carries one so far seen.
-void item_damage(rules::CombatBlock& b, const ItemValues& v) {
-    for (int k = 0; k < rules::kDamageKinds; ++k) {
-        b.damage_min[k] = float(v.damage_min[k]);
-        b.damage_max[k] = float(v.damage_max[k]);
-        b.damage_factor[k] = 1.0f;
-    }
-    for (int s = 0; s < 8; ++s) {
-        const int effect = int(v.bonus_effect[s] & 0xffff), kind = (effect - 801) % 4;
-        const int cond = v.bonus_condition[s], enemy = cond & 0xff, hero = (cond >> 8) & 0xf;
-        // Only bonuses against everybody, for every class or the Gladiator's (0x568B30).
-        if ((enemy != 0 && enemy != 13) || (hero != 0 && hero < 7 && hero != rules::kGladiator)) continue;
-        if (effect >= 801 && effect <= 804 && !(cond & 0x8000)) {
-            b.damage_min[kind] += float(v.bonus_value[s]);
-            b.damage_max[kind] += float(v.bonus_value[s]);
-        } else if (effect >= 805 && effect <= 808 && (cond & 0x4000)) {
-            b.damage_factor[kind] *= 1.0f + float(v.bonus_value[s]) / 100.0f;
-        }
-    }
-}
-
 // The type keeps a flight that outlived a loaded game off a stranger with the same number.
 WorldObject* object_of(Population& p, uint32_t id, int32_t type) {
     auto& all = p.objects();
@@ -64,6 +41,29 @@ void place(WorldObject& o, double x, double y, double lift) {
 }
 
 }  // namespace
+
+// The damage of the thrown thing alone (0x56BC1A, 0x56ACD0): its own values, its flat bonuses 801..804 and its weapon
+// percentages 805..808; nothing of the hero's strength or skills.
+// ponytail: a bonus that grows with an attribute counts with its plain value, as no weapon carries one so far seen.
+void thrown_damage(rules::CombatBlock& b, const ItemValues& v) {
+    for (int k = 0; k < rules::kDamageKinds; ++k) {
+        b.damage_min[k] = float(v.damage_min[k]);
+        b.damage_max[k] = float(v.damage_max[k]);
+        b.damage_factor[k] = 1.0f;
+    }
+    for (int s = 0; s < 8; ++s) {
+        const int effect = int(v.bonus_effect[s] & 0xffff), kind = (effect - 801) % 4;
+        const int cond = v.bonus_condition[s], enemy = cond & 0xff, hero = (cond >> 8) & 0xf;
+        // Only bonuses against everybody, for every class or the Gladiator's (0x568B30).
+        if ((enemy != 0 && enemy != 13) || (hero != 0 && hero < 7 && hero != rules::kGladiator)) continue;
+        if (effect >= 801 && effect <= 804 && !(cond & 0x8000)) {
+            b.damage_min[kind] += float(v.bonus_value[s]);
+            b.damage_max[kind] += float(v.bonus_value[s]);
+        } else if (effect >= 805 && effect <= 808 && (cond & 0x4000)) {
+            b.damage_factor[kind] *= 1.0f + float(v.bonus_value[s]) / 100.0f;
+        }
+    }
+}
 
 // The left hand goes first (0x501D39). The original takes whatever it holds there; a shield stays in the arm here.
 int HeroArts::throw_slot() const {
@@ -102,7 +102,7 @@ void HeroArts::throw_weapon(float factor) {
     ThrownWeapon w;
     hero().inventory().remove(hero().inventory().equipped(slot), &w.item);
     f.type = int32_t(w.item.type);
-    item_damage(f.block, w.item.values);
+    thrown_damage(f.block, w.item.values);
 
     WorldObject o;
     o.type = f.type;

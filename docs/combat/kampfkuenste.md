@@ -275,7 +275,7 @@ As of 2026-12-23, card SAC-3708, checked against the code. The tests `combat_art
 
 | Missing | In the original | State here |
 |---|---|---|
-| Weapon arts and some spells of creatures | trappers, the black magician, ice elf and dryad arts, dragon breath, summons, shields | the spells of the casters are built, see [creature-spells.md](creature-spells.md) |
+| Weapon arts and some spells of creatures | trappers, the black magician, ice elf and dryad arts, dragon breath, summons, shields | the spells and weapon arts are built, see [creature-spells.md](creature-spells.md) |
 | Side effects of single arts | per class | columns "Fehlt" in the tables above |
 
 Already there, although older notes called it open: reading runes (`HeroCharacter::read_rune`), the page of the arts with dragging onto the bar (docs/module-hud.md), extra levels and regeneration from items and sets (`rules::apply_art_bonuses`, effects 813 and 814), experience for kills of summoned creatures, the fan of the multi arrow 1005, the night model of the Vampiress.

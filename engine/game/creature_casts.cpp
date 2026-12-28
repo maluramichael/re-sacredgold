@@ -25,10 +25,8 @@ constexpr double kRadians = 3.14159265358979323846 / 180.0;
 
 using casting::dist;
 using casting::face;
+using casting::fights;
 using casting::halt;
-bool fights(const CreatureFight& f) {
-    return f.hostile && (f.phase == CreatureFight::Phase::Engaged || f.phase == CreatureFight::Phase::Strike);
-}
 
 // The mummies', magic skeletons' and orc shaman's one spell (0x4D4E50, the case of the mark 1).
 int low_spell(int32_t type) {
@@ -48,6 +46,9 @@ int low_spell(int32_t type) {
 }  // namespace
 
 namespace casting {
+bool fights(const CreatureFight& f) {
+    return f.hostile && (f.phase == CreatureFight::Phase::Engaged || f.phase == CreatureFight::Phase::Strike);
+}
 double dist(double ax, double ay, double bx, double by) {
     return std::hypot(ax - bx, ay - by);
 }
@@ -90,6 +91,12 @@ CasterKind caster_kind(int32_t type) {
         {CasterKind::Sharifa, {697}},
         {CasterKind::Spider, {55, 75, 348}},
         {CasterKind::Flower, {186, 333}},
+        {CasterKind::IceChampion, {146}},
+        {CasterKind::MiniMummy, {192, 329, 342, 343, 363}},
+        {CasterKind::Dryad, {218, 219}},
+        {CasterKind::HellGolem, {204, 350}},
+        {CasterKind::Fetzer, {202, 344}},
+        {CasterKind::Queen, {247, 354}},
         {CasterKind::Mage, {105, 127, 143, 144, 182, 183, 212, 216, 258, 262, 263,
                             264, 265, 266, 267, 268, 269, 270, 311, 312, 693, 700}},
     };
@@ -270,26 +277,34 @@ void CreatureSpells::set_deadline(const Creature& c, CreatureFight& f) {
     f.cast.ready = now_ + std::floor((std::max)(0.0, k * (1.0 - f.level / 300.0) * b));
 }
 
+// A spell acts once less than its share of the clip is left.
+CreatureSpells::CastClip CreatureSpells::cast_clip(const Creature& c, const CreatureFight& f, int spell, SpellAim at) {
+    if (creature_art(spell)) return art_clip(c, f, spell, at);
+    return {0, c_.timing(c.type, FightMotion::Slot, 0, cast_slot(spell, c.type)), kCastRate, 1.0 - cast_share(spell)};
+}
+
 void CreatureSpells::start(Creature& c, CreatureFight& f, int spell, SpellAim at) {
     halt(c);
     face(c, at.x, at.y);
-    const MotionTiming m = c_.timing(c.type, FightMotion::Slot, 0, cast_slot(spell, c.type));
-    const double len = m.duration / kCastRate;
+    const CastClip clip = cast_clip(c, f, spell, at);
+    const double len = clip.length();
     f.phase = CreatureFight::Phase::Strike;
     f.phase_time = 0;
-    f.strike_rate = kCastRate;
+    f.strike_rate = clip.rate;
     f.strike_len = len;
-    f.hit_at = (1.0 - cast_share(spell)) * len;              // the act once less than the share of the clip is left
+    f.hit_at = clip.act * len;
     if (spell == kBreath) f.strike_len = 4.0, f.hit_at = 0;  // the breath lasts 4 s, its fires from 1.5 s on
     f.hit_done = false;
     f.chained = false;
     f.hit_clip = -1;
     f.cast.spell = spell;
+    f.cast.slot = clip.slot;
+    f.cast.blows = f.cast.wanted = 0;
     f.cast.x = at.x;
     f.cast.y = at.y;
     f.cast.moves = 0;
     f.cast.after = true;
-    set_deadline(c, f);
+    if (!creature_art(spell)) set_deadline(c, f);
     if (cast_hook_) cast_hook_({c.id, spell, f.level, at.x, at.y, c.floor});
 }
 
@@ -503,6 +518,13 @@ bool CreatureSpells::decide_special(Creature& c, CreatureFight& f, double d, int
             return decide_spider(c, f, d, reach);
         case CasterKind::Flower:
             return decide_flower(c, f, d, reach);
+        case CasterKind::IceChampion:
+        case CasterKind::MiniMummy:
+        case CasterKind::Dryad:
+        case CasterKind::HellGolem:
+        case CasterKind::Fetzer:
+        case CasterKind::Queen:
+            return decide_art(c, f, d, reach);
         case CasterKind::IceElf: {  // lightning 6 of 9, holy light 2 of 9 (the shield on itself is not built)
             if (d > reach + 30.0 || !ready(f) || c_.random().next() % 3 != 1) return false;
             const uint32_t r = c_.random().next() % 9;
@@ -521,7 +543,12 @@ bool CreatureSpells::decide(Creature& c, CreatureFight& f, double d, int reach) 
     // The spells strike the heroes alone; against a creature the casters fight hand to hand (the ally casts from
     // tend_allies).
     if (kind == CasterKind::None || d > kCastRange || (f.target && !Combat::is_remote_hero_id(f.target))) return false;
+    if (f.cast.volley > 0) {
+        --f.cast.volley;
+        return throw_dagger(c, f);
+    }
     if (f.cast.stand > 0) {
+        if (c.moving()) return true;  // it stands once it is there
         --f.cast.stand;
         halt(c);
         return true;

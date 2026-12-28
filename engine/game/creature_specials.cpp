@@ -118,13 +118,16 @@ bool CreatureSpells::decide_spider(Creature& c, CreatureFight& f, double d, int 
     return d > reach && d < reach + 400.0 && (c_.hero_ranged() || r / 3 % 3 != 0) && cast_on_hero(c, f, kSpit);
 }
 
-// Mark 0x211: the flowers 186 and 333 never walk; hand to hand when near, from under 400 a spit in one of seven. The
-// leap (1043) from 400 to 800 is a weapon art.
+// Mark 0x211 (0x4D9674): the flowers 186 and 333 never walk; hand to hand when near, in one decision of seven a spit
+// from under 400 and the leap (1043) at the hero from 400 to 800.
 bool CreatureSpells::decide_flower(Creature& c, CreatureFight& f, double d, int reach) {
     if (d <= reach + 15.0) return false;
     double x = 0, y = 0;
     if (!target_point(f, &x, &y)) return false;
-    if (d >= 1.5 * reach && d < 400.0 && c_.random().next() % 7 == 1) return cast_on_hero(c, f, kSpit);
+    if (d >= 1.5 * reach && d < 800.0 && c_.random().next() % 7 == 1) {
+        if (d < 400.0) return cast_on_hero(c, f, kSpit);
+        if (leap_at_hero(c, f)) return true;
+    }
     casting::halt(c);
     casting::face(c, x, y);
     return true;
@@ -183,7 +186,9 @@ void CreatureSpells::teleport(Creature& c, double x, double y) {
 
 void CreatureSpells::release_special(const CreatureCast& cast, const Creature& c, Missile m) {
     std::fill(std::begin(m.damage), std::end(m.damage), 0.0f);
-    if (cast.spell == 3 || cast.spell == kYoung)
+    if (creature_art(cast.spell))
+        release_weapon_art(cast, c, m);
+    else if (cast.spell == 3 || cast.spell == kYoung)
         release_summon(cast, c, m);
     else if (cast.spell == kShot || cast.spell == kSpit || cast.spell == kBreath)
         release_beast(cast, c, m);

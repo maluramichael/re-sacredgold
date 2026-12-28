@@ -183,6 +183,22 @@ struct ArtsSave {
         list(io, s.summoned_, [&](auto& p) { all(io, p.first, p.second); });
     }
 
+    // Appended later (SAC-6320): the creatures' weapon arts under way.
+    template <class IO, class S>
+    static void weapon_arts(IO& io, S& s) {
+        for (auto& m : s.missiles_) {
+            all(io, m.factor, m.attack);
+            items(io, m.thing_low);
+            items(io, m.thing_high);
+        }
+        list(io, s.leaps_, [&](auto& l) { all(io, l.id, l.x0, l.y0, l.x1, l.y1, l.start, l.until, l.harmless); });
+    }
+    template <class IO, class F>
+    static void art_state(IO& io, F& f) {
+        auto& c = f.cast;
+        all(io, c.mark, c.slot, c.blows, c.volley, c.wanted);
+    }
+
     // Saves from before: a boost had one factor and one resistance for all.
     static void old_boosts(CreatureSpells& s) {
         for (auto& b : s.boosts_) {
@@ -239,6 +255,16 @@ void HeroArts::save(SaveWriter& w) const {
         all(io, h.changed_until, h.real_type, h.real_flags);
     });
     ArtsSave::extras(io, c_.spells());
+    ArtsSave::weapon_arts(io, c_.spells());
+    std::vector<uint32_t> artists;
+    for (const Creature& c : s_.population().creatures())
+        if (const CreatureFight* f = c_.fight(c.id);
+            f && (f->cast.mark || f->cast.volley || f->cast.wanted || (f->cast.spell && f->cast.slot)))
+            artists.push_back(c.id);
+    list(io, artists, [&](uint32_t id) {
+        io(id);
+        ArtsSave::art_state(io, *c_.fight(id));
+    });
 }
 
 void HeroArts::load(SaveReader& r) {
@@ -271,6 +297,16 @@ void HeroArts::load(SaveReader& r) {
         ArtsSave::extras(io, c_.spells());
     else
         ArtsSave::old_boosts(c_.spells());
+    if (r.remaining() != 0) {
+        ArtsSave::weapon_arts(io, c_.spells());
+        for (size_t i = r.count(kMinEntry); i > 0; --i) {
+            uint32_t id = 0;
+            io(id);
+            CreatureFight gone;
+            CreatureFight* f = c_.ensure(id);
+            ArtsSave::art_state(io, f ? *f : gone);
+        }
+    }
     apply_boost();  // what the effects lay on the hero, and the flight
 }
 

@@ -58,12 +58,24 @@ uint32_t spell_color(int spell) {
         case kShot:
         case 53:
             return 0xffffffffu;
+        case 1008:
+        case 1062:
+        case kBowShot:
+            return 0xffd0c090u;
+        case 1004:
+            return 0xffff8030u;
+        case 1013:
+            return 0xffc8d0d8u;
         default:
             return 0xffff7a1au;  // the fires
     }
 }
 double value(const rules::SpellRecord& s, int j, int level) {
     return rules::spell_value(s, j, level);
+}
+
+bool is_arrow(int spell) {
+    return spell == kBowShot || spell == 1004 || spell == 1008 || spell == 1062;
 }
 
 }  // namespace
@@ -76,6 +88,7 @@ void CreatureSpells::reset() {
     shown_.clear();
     pending_.clear();
     summoned_.clear();
+    leaps_.clear();
     held_until_ = tend_at_ = 0;
 }
 
@@ -146,6 +159,10 @@ void CreatureSpells::knock_hero(uint32_t caster, double units) {
 
 void CreatureSpells::act(Creature& c, CreatureFight& f) {
     const int spell = f.cast.spell;
+    if (spell == 1059 || spell == 1066 || spell == 1067) {
+        blow(c, f);
+        return;
+    }
     const int level = rules::npc_art_level(c_.balance(), f.level, f.block.boss, f.block.champion);
     const CreatureCast cast{c.id, spell, level, f.cast.x, f.cast.y, f.cast.floor};
     if (spell == 2 || spell == 7 || spell == 24 || spell == 43 || spell == 72)
@@ -499,6 +516,36 @@ bool CreatureSpells::move(Missile& m, double dt) {
     return m.speed <= 0 || s_.terrain().walkable(unit_to_cell(m.x), unit_to_cell(m.y), m.floor);
 }
 
+// The hit chance and the damage: those of its record, else the caster's own strike or that of the thing thrown.
+rules::StrikeResult CreatureSpells::roll_strike(const Missile& m, const CreatureFight& f,
+                                                const rules::CombatBlock& defender) {
+    rules::StrikeContext ctx;
+    ctx.difficulty = c_.difficulty();
+    ctx.defender_player = true;
+    std::copy(std::begin(m.damage), std::end(m.damage), ctx.fixed_damage.begin());
+    // Without damages of its record the spell is the caster's own strike, with its hit chance.
+    const bool own = m.damage[0] + m.damage[1] + m.damage[2] + m.damage[3] <= 0;
+    const Creature* c = c_.creature(m.caster);
+    ctx.spell = !own;
+    ctx.attacker_weapon = own && c && c_.creature_weapon(*c) != 0;
+    ctx.event_factor = m.factor;
+    ctx.attack_factor = m.attack;
+    rules::CombatBlock by = f.block;
+    if (std::any_of(std::begin(m.thing_high), std::end(m.thing_high), [](float v) { return v > 0; })) {
+        std::copy(std::begin(m.thing_low), std::end(m.thing_low), std::begin(by.damage_min));
+        std::copy(std::begin(m.thing_high), std::end(m.thing_high), std::begin(by.damage_max));
+        std::fill(std::begin(by.damage_factor), std::end(by.damage_factor), 1.0f);
+    }
+    return rules::resolve_strike(c_.balance(), c_.random(), by, defender, ctx);
+}
+
+void CreatureSpells::missed(const Missile& m, uint32_t hero, uint32_t profile) {
+    double x = 0, y = 0;
+    int floor = 0;
+    if (creature_art(m.spell) && hero_point(hero, &x, &y, &floor))
+        c_.emit(CombatEvent::Kind::Parade, m.caster, hero, 0, x, y, floor, profile, 2);
+}
+
 bool CreatureSpells::strike(const Missile& m, uint32_t hero) {
     const CreatureFight* f = c_.fight(m.caster);
     const Creature* c = c_.creature(m.caster);
@@ -508,22 +555,17 @@ bool CreatureSpells::strike(const Missile& m, uint32_t hero) {
     hit.attacker_level = m.level;
     hit.spell = turnable(m.spell) ? m.spell : 0;
     hit.profile = c_.creature_weapon_profile(*c);
+    if (is_arrow(m.spell)) hit.weapon_class = 7;  // the light shield of the Seraphim (22) turns it aside
     if (m.spell == 25 || m.spell == 40) {
         hit.hold = 3.0;  // a creature's stone and cage, whatever its level
     } else {
         const Combat::RemoteHero* r = hero ? c_.remote_hero(uint8_t(hero - Combat::kRemoteHeroBase)) : nullptr;
         if (hero && !r) return false;
-        rules::StrikeContext ctx;
-        ctx.difficulty = c_.difficulty();
-        ctx.defender_player = true;
-        std::copy(std::begin(m.damage), std::end(m.damage), ctx.fixed_damage.begin());
-        // Without damages of its record the spell is the caster's own strike, with its hit chance.
-        const bool own = m.damage[0] + m.damage[1] + m.damage[2] + m.damage[3] <= 0;
-        ctx.spell = !own;
-        ctx.attacker_weapon = own && c_.creature_weapon(*c) != 0;
-        const rules::StrikeResult res =
-            rules::resolve_strike(c_.balance(), c_.random(), f->block, r ? r->block : c_.hero_block(), ctx);
-        if (!res.hit) return true;
+        const rules::StrikeResult res = roll_strike(m, *f, r ? r->block : c_.hero_block());
+        if (!res.hit) {
+            missed(m, hero, hit.profile);
+            return true;
+        }
         hit.damage = res.damage;
         // 29: a hero under 0.4 caster levels plus 5 spell levels is pushed by the first value instead.
         const rules::SpellRecord* s = m.spell == 29 ? rules::known_spell(29) : nullptr;
@@ -595,6 +637,7 @@ void CreatureSpells::tick(double dt) {
         release(shown_[i].cast);
         shown_.erase(shown_.begin() + std::ptrdiff_t(i));
     }
+    tick_leaps();
     for (Missile& m : missiles_)
         if (now_ >= m.start) advance(m, dt);
     missiles_.erase(
@@ -632,8 +675,9 @@ void CreatureSpells::show(const CreatureCast& cast) {
     CreatureFight* f = c ? c_.ensure(cast.creature) : nullptr;
     if (!f) return;
     f->cast.spell = cast.spell;  // the host's states say "strike", this says which motion
-    const MotionTiming m = c_.timing(c->type, FightMotion::Slot, 0, cast_slot(cast.spell, c->type));
-    shown_.push_back({cast, now_ + (1.0 - cast_share(cast.spell)) * m.duration / f->strike_rate});
+    const CastClip clip = cast_clip(*c, *f, cast.spell, {cast.x, cast.y});
+    f->cast.slot = clip.slot;
+    shown_.push_back({cast, now_ + clip.act * clip.motion.duration / f->strike_rate});
     shown_.back().cast.harmless = true;
 }
 
