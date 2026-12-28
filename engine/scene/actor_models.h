@@ -30,8 +30,8 @@ struct ActorModel {
     // Erweiterung Paket interact: MOTION_ACTIVATE (Platz 170) und MOTION_DEACTIVATE (171) für Türen und Behälter
     // (OpenSacred docs/re/containers.md "The container (cChest3D)"), nullptr wo das Modell sie nicht hat.
     std::shared_ptr<const GrnFile> activate, deactivate;
-    size_t bytes = 0;
-    double used = 0;  // Zeit der letzten Benutzung (Sekunden)
+    size_t bytes = 0;  // without the motions, which models share
+    double used = 0;   // Zeit der letzten Benutzung (Sekunden)
     bool failed = false;
     bool static_posed = false;  // in Ruhelage gestellt (Objekte ohne Bewegung): nicht jedes Bild neu
     int entry = -1;             // Eintrag in models.pak (für die Kampfbewegungen)
@@ -39,7 +39,7 @@ struct ActorModel {
 };
 
 struct ActorModelStats {
-    size_t resident = 0, bytes = 0;
+    size_t resident = 0, bytes = 0;  // bytes: models and motions, as of the last begin_frame or load
     uint64_t loads = 0, evictions = 0, failures = 0, deferred = 0;
     double load_ms = 0;
 };
@@ -105,13 +105,21 @@ private:
     ActorModel* load(const std::string& key, const std::string& name, double now);
     std::shared_ptr<const GrnFile> motion(const MdlEntry& e, const int* slots, int n);
     void trim(double now);
+    double now_ = 0;  // of the last begin_frame
+    size_t model_bytes_ = 0;
 
     const ModelPak& pak_;
     size_t budget_;
     int load_per_frame_ = 2;
     int loads_this_frame_ = 0;
     std::unordered_map<std::string, ActorModel> models_;
-    std::unordered_map<int, std::weak_ptr<const GrnFile>> motions_;  // Eintrag -> geteilte Bewegung
+    struct SharedMotion {
+        std::weak_ptr<const GrnFile> file;
+        size_t bytes = 0;
+    };
+    std::unordered_map<int, SharedMotion> motions_;  // Eintrag -> geteilte Bewegung
+    // Memory of the motions somebody still holds, each once however many models share it. Forgets the others.
+    size_t live_motion_bytes();
     const MotionTable* motion_table_ = nullptr;
     std::unordered_map<std::string, game::MotionTiming> timings_;
     struct SlotPose {  // skeleton of a model bound to the motion of a slot
@@ -119,7 +127,10 @@ private:
         std::shared_ptr<const GrnFile> motion;
         AnimationBinding binding;
         float scale = 1;
+        double used = 0;
     };
+    // The entry of the cache, loaded on first use.
+    const SlotPose& slot_pose(const std::string& model, int slot);
     std::unordered_map<std::string, SlotPose> slot_poses_;
     SlotPose load_slot_pose(const std::string& model, int slot);
     struct Rig {  // skeleton and bind pose of a held item

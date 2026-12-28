@@ -103,6 +103,21 @@ KI ohne Gegner (`CreatureBrain`, übernommen aus `docs/re/ai.md`, vereinfacht): 
 
 - Modelle aus models.pak über `ActorModels`: ein `SceneModel` je Modellname, von allen Kreaturen dieses Typs geteilt; Bewegungen Stehen (Plätze 1 bis 13), Gehen (27 bis 39, sonst Läufe), Laufen (40 bis 52, sonst Gänge), jeweils der erste belegte Platz (Reihen übernommen aus `docs/re/motions.md`, ohne Waffenklasse vermutet). Bewegungen werden zwischen Modellen geteilt.
 - Speicherbudget 160 MB für die Modelle (32-Bit-Prozess, Texturen liegen getrennt in den Texturseiten): darüber werden die am längsten unbenutzten Modelle freigegeben, nie eines aus den letzten 5 s; höchstens zwei neue Modelle je Bild. Belegt (`flow_scene_actors`): mit 1 MB Budget bleiben sechs Modelle (3,8 MB) nach 3 s alle, nach 10 s werden alle freigegeben.
+
+### Memory over a long session
+
+Caches that live as long as the session give memory back (SAC-6352, `tests/test_cache_budgets.cpp`). Trimming happens between two pictures, what was unused for longest goes first.
+
+| Cache | Budget | Before |
+|---|---|---|
+| models and their motions, `ActorModels` | 160 MB, real sizes, a shared motion counted once | motions loaded later were not counted, but subtracted when their model went; the poses of the bone lookups kept motions for ever |
+| decoded textures, `TextureLookup` | 32 MB | no limit |
+| pictures of the items, `hud::ItemPictures` | 24 MB | no limit |
+| decoded sounds, `SoundBank` | 48 MB | no limit (sound is off in the autopilot, a player's session grew) |
+| sectors of one search, `plan_march` of the autopilot | 96 sectors | every sector the search touched, until its end |
+
+The line `Bilder/s` in `sacred.log` names the first three.
+
 - Gezeichnet wird nur, was im Bild liegt und in einem geladenen Sektor steht. Kreaturen und Objekte liegen in Liste 3 ihrer Zelle wie der Held; Statics späterer Zeilen verdecken sie. Untereinander verdecken sich die Modelle über den Z-Puffer: neu `SceneModel::world_depth` (Z mit dem Abstand des Fußpunkts zum Betrachter), sonst würde ein später gezeichnetes Modell am früheren hängen bleiben.
 - Ebenen (übernommen, `docs/re/drawing.md` "Buildings: masks and layers"): Objekte und Kreaturen der Ebene 0 immer, die eines Stockwerks n nur, wenn der Gebäudezustand die Ebene n zeigt, bei offenen Gebäuden (Flag 0x400) immer. Belegt (`flow_scene_actors`): die Kreatur auf Ebene 1 der Kapelle bei (3237, 2514) ist mit der Heldin drinnen sichtbar, nach dem Hinausgehen verborgen; ohne diese Regel stand die Novizin sichtbar auf der Außenwand.
 - Objekte stehen am Weltpunkt (20) auf der Standhöhe ihrer Zelle auf ihrer Ebene, in Ruhelage (Türen geschlossen), ausgerichtet nach ihrer Richtung (übernommen, docs/02 §7.3). Texturnamen, die nicht in texture.pak stehen (`Chest`, `door_flat7a` um den Start), nehmen den Eintrag aus Items.pak `+0x08` (OpenSacred docs/02 §4: "overridden by the index from Items.pak +0x08", dort community-reported; hier nur als Rückfall, vermutet). Belegt am Bild: die Truhen erscheinen damit texturiert statt weiß.

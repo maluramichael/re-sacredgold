@@ -224,8 +224,7 @@ HeroFigures::HeroFigures(const ModelPak& models, TextureLookup& textures, const 
                 loaded_slot = slot;
                 break;
             }
-            if (items[d.hero_class].texture())
-                inst->set_texture_image(textures_.get_by_index(items[d.hero_class].texture()));
+            if (items[d.hero_class].texture()) inst->set_texture_image(hold(items[d.hero_class].texture()));
             log_line("Heldenwahl: Klasse %u Modell %s, Bewegung Platz %d, Textur %u", d.hero_class, name.c_str(),
                      loaded_slot, items[d.hero_class].texture());
         } catch (const std::exception& ex) {
@@ -263,7 +262,7 @@ void HeroFigures::load_pieces(const ItemTable& items) {
                 p.model = std::make_unique<ModelInstance>(parse_grn(ByteView(data.data(), data.size())), e.scale[0]);
                 p.mount = o.mount;
                 p.effect = o.effect;
-                if (o.texture) p.model->set_texture_override(textures_.get_by_index(o.texture));
+                if (o.texture) p.model->set_texture_override(hold(o.texture));
                 pieces_[k].push_back(std::move(p));
             } catch (const std::exception& ex) {
                 log_line("Heldenwahl: Klasse %u Teil %u: %s", d.hero_class, o.type, ex.what());
@@ -274,6 +273,15 @@ void HeroFigures::load_pieces(const ItemTable& items) {
 }
 
 HeroFigures::~HeroFigures() = default;
+
+bool HeroFigures::warm() const {
+    return warm_ && warm_evictions_ == textures_.evictions();
+}
+
+const Image* HeroFigures::hold(uint32_t texture) {
+    held_.push_back(textures_.share_by_index(texture));
+    return held_.back().get();
+}
 
 size_t HeroFigures::loaded() const {
     size_t n = 0;
@@ -336,7 +344,7 @@ void HeroFigures::render(RenderTarget& rt, const std::vector<bool>& lit_flag, in
         if (k < pieces_.size())
             for (const Piece& pc : pieces_[k]) pc.model->draw(rt, cam, textures_, opt);
     }
-    if (row_step == 1) warm_ = true;
+    if (row_step == 1) warm_ = true, warm_evictions_ = textures_.evictions();
 }
 
 }  // namespace sacred

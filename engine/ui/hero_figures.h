@@ -91,7 +91,7 @@ public:
     // Nur die Zeilen y mit y % row_step == row_start (Fäden teilen sich das Bild, das Ergebnis bleibt gleich). Die
     // erste Zeichnung füllt den Texturspeicher und muss allein laufen (warm()).
     void render(RenderTarget& rt, const std::vector<bool>& lit_flag, int row_start = 0, int row_step = 1);
-    bool warm() const { return warm_; }
+    bool warm() const;
 
 private:
     const ModelPak& models_;
@@ -108,6 +108,9 @@ private:
     std::vector<std::vector<Piece>> pieces_;
     double time_ = 0;
     bool warm_ = false;
+    uint64_t warm_evictions_ = 0;                     // of the textures at that time
+    std::vector<std::shared_ptr<const Image>> held_;  // images the models point to
+    const Image* hold(uint32_t texture);
 };
 
 }  // namespace sacred

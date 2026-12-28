@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <iterator>
 #include <vector>
 
 #include "model/equipment.h"
@@ -19,9 +20,11 @@ std::string key_of(const std::string& name) {
     return k;
 }
 
-size_t estimate_bytes(const GrnFile& g, size_t file_bytes) {
-    size_t n = file_bytes;
-    for (const GrnMesh& m : g.meshes) n += m.positions.size() * (sizeof(Vec3) * 2 + sizeof(Mat34));
+// The parsed file, the posed copy of its points and the corners a draw puts together.
+size_t resident_bytes(const GrnFile& g) {
+    size_t n = memory_bytes(g);
+    for (const GrnMesh& m : g.meshes) n += m.positions.size() * (sizeof(Vec3) + sizeof(Mat34));
+    for (const GrnPass& p : g.passes) n += p.triangles.size() * 3 * sizeof(Vertex);
     return n;
 }
 
@@ -45,6 +48,7 @@ ActorModels::ActorModels(const ModelPak& pak, size_t budget_bytes) : pak_(pak), 
 
 void ActorModels::begin_frame(double now) {
     loads_this_frame_ = 0;
+    now_ = now;
     trim(now);
 }
 
@@ -61,11 +65,11 @@ std::shared_ptr<const GrnFile> ActorModels::motion(const MdlEntry& e, const int*
         if (m <= 0) continue;
         auto it = motions_.find(m);
         if (it != motions_.end())
-            if (std::shared_ptr<const GrnFile> p = it->second.lock()) return p;
+            if (std::shared_ptr<const GrnFile> p = it->second.file.lock()) return p;
         const std::vector<uint8_t> data = pak_.read_grn(uint32_t(m));
         if (data.empty()) continue;
         auto g = std::make_shared<GrnFile>(parse_grn(ByteView(data.data(), data.size())));
-        motions_[m] = g;
+        motions_[m] = SharedMotion{g, memory_bytes(*g)};
         return g;
     }
     return nullptr;
@@ -85,7 +89,7 @@ ActorModel* ActorModels::load(const std::string& key, const std::string& name, d
         const MdlEntry& e = pak_.entry(uint32_t(mi));
         const std::vector<uint8_t> grn = pak_.read_grn(uint32_t(mi));
         GrnFile g = parse_grn(ByteView(grn.data(), grn.size()));
-        am.bytes = estimate_bytes(g, grn.size());
+        am.bytes = resident_bytes(g);
         am.model = std::make_unique<SceneModel>(std::move(g), e.scale[0]);
         am.model->world_depth = true;
         am.entry = mi;
@@ -94,8 +98,6 @@ ActorModel* ActorModels::load(const std::string& key, const std::string& name, d
         am.run = motion(e, kRun, int(sizeof(kRun) / sizeof(int)));
         am.activate = motion(e, kActivate, 1);
         am.deactivate = motion(e, kDeactivate, 1);
-        for (const auto* m : {&am.stand, &am.walk, &am.run})
-            if (*m) am.bytes += size_t((*m)->animation.tracks.size()) * 4096;  // grobe Schätzung je Spur
     } catch (const std::exception&) {
         am.model.reset();
         am.failed = true;
@@ -103,7 +105,8 @@ ActorModel* ActorModels::load(const std::string& key, const std::string& name, d
         return nullptr;
     }
     ++stats_.loads;
-    stats_.bytes += am.bytes;
+    model_bytes_ += am.bytes;
+    stats_.bytes = model_bytes_ + live_motion_bytes();
     stats_.resident = models_.size();
     stats_.load_ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
     return &am;
@@ -133,19 +136,35 @@ bool ActorModels::preload(const std::string& name, double now) {
     return load(key, name, now) != nullptr;
 }
 
+size_t ActorModels::live_motion_bytes() {
+    size_t n = 0;
+    for (auto it = motions_.begin(); it != motions_.end();) {
+        const bool gone = it->second.file.expired();
+        if (!gone) n += it->second.bytes;
+        it = gone ? motions_.erase(it) : std::next(it);
+    }
+    return n;
+}
+
 void ActorModels::trim(double now) {
+    stats_.bytes = model_bytes_ + live_motion_bytes();
     if (stats_.bytes <= budget_) return;
+    // First the poses of the bone lookups: they hold motions too, else those of evicted models stay.
+    for (auto it = slot_poses_.begin(); it != slot_poses_.end();)
+        it = now - it->second.used > 5.0 ? slot_poses_.erase(it) : std::next(it);
     std::vector<std::pair<double, std::string>> order;
     for (auto& kv : models_)
         if (!kv.second.failed && now - kv.second.used > 5.0) order.emplace_back(kv.second.used, kv.first);
     std::sort(order.begin(), order.end());
     for (const auto& o : order) {
+        stats_.bytes = model_bytes_ + live_motion_bytes();
         if (stats_.bytes <= budget_ * 3 / 4) break;
-        auto it = models_.find(o.second);
-        stats_.bytes -= (std::min)(stats_.bytes, it->second.bytes);
+        const auto it = models_.find(o.second);
+        model_bytes_ -= it->second.bytes;
         models_.erase(it);
         ++stats_.evictions;
     }
+    stats_.bytes = model_bytes_ + live_motion_bytes();
     stats_.resident = models_.size();
 }
 
@@ -208,10 +227,7 @@ std::shared_ptr<const GrnFile> ActorModels::gait_motion(ActorModel& am, game::Ga
         const int one[] = {slot};
         std::shared_ptr<const GrnFile> m = motion(e, one, 1);
         am.fight[slot] = m;
-        if (m) {
-            am.bytes += size_t(m->animation.tracks.size()) * 4096;
-            return m;
-        }
+        if (m) return m;
     }
     if (gait == game::Gait::Run) return am.run ? am.run : am.walk;
     if (gait == game::Gait::Walk) return am.walk ? am.walk : am.run;
@@ -235,7 +251,6 @@ std::shared_ptr<const GrnFile> ActorModels::fight_motion(ActorModel& am, game::F
     const int one[] = {slot};
     std::shared_ptr<const GrnFile> m = motion(e, one, 1);
     am.fight[slot] = m;
-    if (m) am.bytes += size_t(m->animation.tracks.size()) * 4096;
     return m;
 }
 
@@ -246,7 +261,6 @@ std::shared_ptr<const GrnFile> ActorModels::slot_motion(ActorModel& am, int slot
     const int one[] = {slot};
     std::shared_ptr<const GrnFile> m = motion(pak_.entry(uint32_t(am.entry)), one, 1);
     am.fight[slot] = m;
-    if (m) am.bytes += size_t(m->animation.tracks.size()) * 4096;
     return m;
 }
 
@@ -344,6 +358,14 @@ ActorModels::SlotPose ActorModels::load_slot_pose(const std::string& model, int 
     return p;
 }
 
+const ActorModels::SlotPose& ActorModels::slot_pose(const std::string& model, int slot) {
+    const std::string key = key_of(model) + "/" + std::to_string(slot);
+    auto it = slot_poses_.find(key);
+    if (it == slot_poses_.end()) it = slot_poses_.emplace(key, load_slot_pose(model, slot)).first;
+    it->second.used = now_;
+    return it->second;
+}
+
 std::optional<Vec3> ActorModels::bone_at(const std::string& model, int slot, const char* bone, double seconds) {
     const std::optional<Mat34> m = bone_matrix(model, slot, bone, seconds);
     if (!m) return std::nullopt;
@@ -351,10 +373,7 @@ std::optional<Vec3> ActorModels::bone_at(const std::string& model, int slot, con
 }
 
 std::optional<Mat34> ActorModels::bone_matrix(const std::string& model, int slot, const char* bone, double seconds) {
-    const std::string key = key_of(model) + "/" + std::to_string(slot);
-    auto it = slot_poses_.find(key);
-    if (it == slot_poses_.end()) it = slot_poses_.emplace(key, load_slot_pose(model, slot)).first;
-    const SlotPose& p = it->second;
+    const SlotPose& p = slot_pose(model, slot);
     const int b = p.motion ? find_bone(p.skeleton, bone) : -1;
     if (b < 0) return std::nullopt;
     std::vector<Mat34> world;
@@ -381,10 +400,7 @@ std::optional<Vec3> ActorModels::held_bone_at(const Posed& body_at, const char* 
     const Rig& rig = rig_of(held.model);
     const int b = find_bone(rig.skeleton, bone);
     if (b < 0) return std::nullopt;
-    const std::string key = key_of(body_at.model) + "/" + std::to_string(body_at.slot);
-    auto pose = slot_poses_.find(key);
-    if (pose == slot_poses_.end()) pose = slot_poses_.emplace(key, load_slot_pose(body_at.model, body_at.slot)).first;
-    const SlotPose& p = pose->second;
+    const SlotPose& p = slot_pose(body_at.model, body_at.slot);
     if (!p.motion) return std::nullopt;
     std::vector<Mat34> body;
     pose_world(p.skeleton, &p.motion->animation, &p.binding, float(body_at.seconds), p.scale, body);

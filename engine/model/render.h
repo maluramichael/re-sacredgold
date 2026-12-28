@@ -1,5 +1,7 @@
 #pragma once
 // Modell zeichnen: Texturen nach Namen aus texture.pak, Skinning auf der CPU, Ausgabe über raster.h.
+#include <atomic>
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
@@ -28,6 +30,12 @@ public:
     // Entpacktes Bild (zwischengespeichert), nullptr wenn der Name fehlt oder das Bild leer ist.
     const Image* get(const std::string& name);
     void clear_cache() { cache_.clear(); }
+    // Frees the images unused for longest while they take more than budget_bytes. Call it between two pictures: the
+    // pointers of get() and get_by_index() end here, share_by_index() keeps its image.
+    void trim(size_t budget_bytes);
+    size_t cached_bytes() const;
+    uint64_t evictions() const { return evictions_; }
+    std::shared_ptr<const Image> share_by_index(uint32_t index);
     // Bild des Eintrags mit der fortlaufenden Nummer index (die Items.pak +0x08 nennt). nullptr, wenn außerhalb
     // oder leer.
     const Image* get_by_index(uint32_t index);
@@ -35,7 +43,13 @@ public:
 private:
     TextureSet set_;
     std::map<std::string, std::pair<size_t, uint32_t>> index_;  // "NAME.TGA" -> (Archiv, Eintrag)
-    std::map<std::string, Image> cache_;
+    struct Cached {
+        std::shared_ptr<const Image> image;
+        std::atomic<uint64_t> used{0};  // several threads draw the figures of the hero choice and only read otherwise
+    };
+    const Cached& cached(const std::string& key, const TextureArchive& archive, uint32_t entry);
+    std::map<std::string, Cached> cache_;
+    uint64_t clock_ = 0, evictions_ = 0;  // clock_: counts the calls of trim()
 };
 
 struct Camera {

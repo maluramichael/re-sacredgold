@@ -50,14 +50,27 @@ public:
     // kein Modell gibt oder das Budget erschöpft ist.
     TextureId get(Renderer& r, uint32_t type, int cells_w, int cells_h, float cell_px, int* budget);
     void clear(Renderer& r);
+    // Frees the pictures unused for longest while they take more than budget_bytes. Between two frames only: a frame
+    // still draws with the textures it asked for.
+    void trim(Renderer& r, size_t budget_bytes);
     size_t cached() const { return cache_.size(); }
+    size_t cached_bytes() const { return bytes_; }
 
 private:
     const ModelPak& models_;
     TextureLookup& textures_;
     const GameData& gd_;
-    std::map<std::pair<uint32_t, int>, TextureId> cache_;  // (Typ, Pixel je Zelle) -> Textur, 0 kein Modell
-    std::map<std::pair<uint32_t, int>, TextureId> slots_;  // (Typ, Pixel je Einheit in Hundertsteln)
+    struct Picture {
+        TextureId texture = 0;  // 0 kein Modell
+        size_t bytes = 0;
+        uint64_t used = 0;
+    };
+    using Pictures = std::map<std::pair<uint32_t, int>, Picture>;
+    TextureId keep(Renderer& r, Pictures& in, std::pair<uint32_t, int> key, const Image& img);
+    Pictures cache_;  // (Typ, Pixel je Zelle)
+    Pictures slots_;  // (Typ, Pixel je Einheit in Hundertsteln)
+    size_t bytes_ = 0;
+    uint64_t clock_ = 0;  // counts the calls of trim()
 };
 
 }  // namespace sacred::hud

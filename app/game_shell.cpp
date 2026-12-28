@@ -104,6 +104,10 @@ namespace {
 using flow::FlowRequest;
 using flow::State;
 
+// What the caches of a session may take: a 32 bit process has 2 GB for everything.
+constexpr size_t kTextureCacheBytes = 32u << 20;
+constexpr size_t kItemPictureBytes = 24u << 20;
+
 struct KeyEdges {
     bool prev[256] = {};
     bool edge(const Window& w, int vk) {
@@ -1762,6 +1766,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     std::vector<scene::SceneObject> objects;
     const Clock tc;
     actor_models_->begin_frame(cache_time_);
+    lookup_->trim(kTextureCacheBytes);
+    item_pictures_->trim(*r_, kItemPictureBytes);
     const scene::GunFx::Art gun_art{*r_, view_, *pages_, *lookup_};
     gun_fx_.add_craters(gun_art, objects);  // before the figures
     actors_->collect(view_, cache_time_, objects);
@@ -2139,11 +2145,13 @@ void GameShell::log_fps(double now, double frame_ms) {
     log_line(
         "Bilder/s %.1f (mittel %.2f ms, längste %.1f ms), %dx%d Zoom %.2f, Zelle %d,%d Ebene %d, Kreaturen %d "
         "gezeichnet von %zu, Objekte %d, Modelle %zu (%.1f MB, %llu geladen, %llu verschoben, %llu freigegeben), "
-        "Sektoren %zu, Sprites %d; je Bild Spiel %.2f ms, Sammeln %.2f ms, Zeichnen %.2f ms, Ausgabe %.2f ms",
+        "entpackte Texturen %.1f MB, Gegenstandsbilder %.1f MB, Sektoren %zu, Sprites %d; je Bild Spiel %.2f ms, "
+        "Sammeln %.2f ms, Zeichnen %.2f ms, Ausgabe %.2f ms",
         fps, sum_ms_ / frames_, worst_, view_.width, view_.height, view_.zoom, h.cell_x(), h.cell_y(), h.floor,
         as.creatures, session_->population().living_creatures(), as.objects, ms.resident, ms.bytes / 1048576.0,
         static_cast<unsigned long long>(ms.loads), static_cast<unsigned long long>(ms.deferred),
-        static_cast<unsigned long long>(ms.evictions), session_->store().size(), st.sprites, t_update_ / frames_,
+        static_cast<unsigned long long>(ms.evictions), lookup_->cached_bytes() / 1048576.0,
+        item_pictures_->cached_bytes() / 1048576.0, session_->store().size(), st.sprites, t_update_ / frames_,
         t_collect_ / frames_, t_render_ / frames_, t_present_ / frames_);
     t_update_ = t_collect_ = t_render_ = t_present_ = 0;
     char title[200];

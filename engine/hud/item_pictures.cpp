@@ -166,40 +166,67 @@ bool ItemPictures::render_slot(uint32_t type, float px_per_unit, Image& out) con
     }
 }
 
+TextureId ItemPictures::keep(Renderer& r, Pictures& in, std::pair<uint32_t, int> key, const Image& img) {
+    Picture p;
+    if (!img.empty()) p.texture = r.create_texture(img);
+    if (p.texture) p.bytes = img.pixels.size() * sizeof(uint32_t);
+    p.used = clock_;
+    bytes_ += p.bytes;
+    in[key] = p;
+    return p.texture;
+}
+
 TextureId ItemPictures::slot(Renderer& r, uint32_t type, float px_per_unit, int* budget) {
     const auto key = std::make_pair(type, int(std::lround(px_per_unit * 100.0f)));
-    auto it = slots_.find(key);
-    if (it != slots_.end()) return it->second;
+    const auto it = slots_.find(key);
+    if (it != slots_.end()) {
+        it->second.used = clock_;
+        return it->second.texture;
+    }
     if (budget && *budget <= 0) return 0;
     if (budget) --*budget;
     Image img;
-    TextureId tex = 0;
-    if (render_slot(type, px_per_unit, img)) tex = r.create_texture(img);
-    slots_[key] = tex;
-    return tex;
+    if (!render_slot(type, px_per_unit, img)) img = Image();
+    return keep(r, slots_, key, img);
 }
 
 TextureId ItemPictures::get(Renderer& r, uint32_t type, int cells_w, int cells_h, float cell_px, int* budget) {
     const int px = std::clamp(int(std::lround(cell_px)), 8, 96);
     const auto key = std::make_pair(type, px);
-    auto it = cache_.find(key);
-    if (it != cache_.end()) return it->second;
+    const auto it = cache_.find(key);
+    if (it != cache_.end()) {
+        it->second.used = clock_;
+        return it->second.texture;
+    }
     if (budget && *budget <= 0) return 0;
     if (budget) --*budget;
     Image img;
-    TextureId tex = 0;
-    if (render(type, std::max(1, cells_w) * px, std::max(1, cells_h) * px, img)) tex = r.create_texture(img);
-    cache_[key] = tex;
-    return tex;
+    if (!render(type, std::max(1, cells_w) * px, std::max(1, cells_h) * px, img)) img = Image();
+    return keep(r, cache_, key, img);
+}
+
+void ItemPictures::trim(Renderer& r, size_t budget_bytes) {
+    ++clock_;
+    while (bytes_ > budget_bytes) {
+        Pictures* from = nullptr;
+        Pictures::iterator oldest;
+        for (Pictures* in : {&cache_, &slots_})
+            for (auto it = in->begin(); it != in->end(); ++it)
+                if (it->second.texture && (!from || it->second.used < oldest->second.used)) from = in, oldest = it;
+        if (!from) return;
+        r.destroy_texture(oldest->second.texture);
+        bytes_ -= oldest->second.bytes;
+        from->erase(oldest);
+    }
 }
 
 void ItemPictures::clear(Renderer& r) {
-    for (auto& kv : cache_)
-        if (kv.second) r.destroy_texture(kv.second);
-    cache_.clear();
-    for (auto& kv : slots_)
-        if (kv.second) r.destroy_texture(kv.second);
-    slots_.clear();
+    for (Pictures* in : {&cache_, &slots_}) {
+        for (const auto& kv : *in)
+            if (kv.second.texture) r.destroy_texture(kv.second.texture);
+        in->clear();
+    }
+    bytes_ = 0;
 }
 
 }  // namespace sacred::hud

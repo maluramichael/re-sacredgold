@@ -616,4 +616,33 @@ GrnFile parse_grn(ByteView file) {
     return out;
 }
 
+namespace {
+
+template <class T>
+size_t heap_of(const std::vector<T>& v) {
+    return v.capacity() * sizeof(T);
+}
+
+size_t heap_of(const GrnMesh& m) {
+    size_t n = heap_of(m.positions) + heap_of(m.normals) + heap_of(m.tex_coord_sets) + heap_of(m.weight_start) +
+               heap_of(m.weights) + heap_of(m.triangles) + heap_of(m.bones);
+    for (const std::vector<Vec3>& set : m.tex_coord_sets) n += heap_of(set);
+    return n;
+}
+
+}  // namespace
+
+size_t memory_bytes(const GrnFile& g) {
+    size_t n = sizeof(GrnFile) + heap_of(g.strings) + heap_of(g.objects) + heap_of(g.channels) + heap_of(g.skeleton) +
+               heap_of(g.meshes) + heap_of(g.textures) + heap_of(g.materials) + heap_of(g.passes) +
+               heap_of(g.animation.tracks);
+    for (const GrnMesh& m : g.meshes) n += heap_of(m);
+    for (const GrnTexture& t : g.textures) n += heap_of(t.payload);
+    for (const GrnPass& p : g.passes) n += heap_of(p.triangles);
+    for (const GrnTrack& t : g.animation.tracks)
+        for (const GrnCurve* c : {&t.translation, &t.rotation, &t.scale_shear})
+            n += heap_of(c->times) + heap_of(c->values);
+    return n;
+}
+
 }  // namespace sacred

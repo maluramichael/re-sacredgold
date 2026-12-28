@@ -18,7 +18,10 @@ SoundBank::SoundBank(const Vfs& vfs)
 std::shared_ptr<const SoundClip> SoundBank::clip(uint32_t id) {
     ScopedLock guard(lock_);
     auto it = cache_.find(id);
-    if (it != cache_.end()) return it->second;
+    if (it != cache_.end()) {
+        it->second.used = ++clock_;
+        return it->second.clip;
+    }
     std::shared_ptr<const SoundClip> c;
     try {
         if (pak_.kind(id) == SoundKind::Empty) {
@@ -30,8 +33,21 @@ std::shared_ptr<const SoundClip> SoundBank::clip(uint32_t id) {
     } catch (const std::exception& e) {
         log_line("Ton %u: %s", id, e.what());
     }
-    cache_[id] = c;
+    const size_t bytes = c ? c->samples.size() * sizeof(int16_t) : 0;
+    make_room(bytes);
+    cache_[id] = Cached{c, bytes, ++clock_};
+    bytes_ += bytes;
     return c;
+}
+
+void SoundBank::make_room(size_t bytes) {
+    while (bytes_ && bytes_ + bytes > kBudgetBytes) {
+        auto oldest = cache_.end();
+        for (auto it = cache_.begin(); it != cache_.end(); ++it)
+            if (it->second.bytes && (oldest == cache_.end() || it->second.used < oldest->second.used)) oldest = it;
+        bytes_ -= oldest->second.bytes;
+        cache_.erase(oldest);
+    }
 }
 
 uint16_t SoundBank::pick(uint32_t profile, int group, uint32_t random) const {

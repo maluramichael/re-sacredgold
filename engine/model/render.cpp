@@ -36,24 +36,55 @@ bool TextureLookup::locate_index(const std::string& name, uint32_t* index) const
     return true;
 }
 
-const Image* TextureLookup::get_by_index(uint32_t index) {
+const TextureLookup::Cached& TextureLookup::cached(const std::string& key, const TextureArchive& archive,
+                                                   uint32_t entry) {
+    auto it = cache_.find(key);
+    if (it == cache_.end()) {
+        auto image = std::make_shared<const Image>(archive.decode(entry));
+        it = cache_.try_emplace(key).first;
+        it->second.image = std::move(image);
+    }
+    it->second.used.store(clock_, std::memory_order_relaxed);
+    return it->second;
+}
+
+std::shared_ptr<const Image> TextureLookup::share_by_index(uint32_t index) {
     const TextureArchive* a = nullptr;
     uint32_t local = 0;
     if (!set_.resolve(index, &a, &local)) return nullptr;
-    const std::string key = "#" + std::to_string(index);
-    auto it = cache_.find(key);
-    if (it == cache_.end()) it = cache_.emplace(key, a->decode(local)).first;
-    return it->second.empty() ? nullptr : &it->second;
+    const Cached& c = cached("#" + std::to_string(index), *a, local);
+    return c.image->empty() ? nullptr : c.image;
+}
+
+const Image* TextureLookup::get_by_index(uint32_t index) {
+    return share_by_index(index).get();  // the cache keeps it until trim()
 }
 
 const Image* TextureLookup::get(const std::string& name) {
     size_t a = 0;
     uint32_t i = 0;
     if (!locate(name, &a, &i)) return nullptr;
-    const std::string key = to_upper_ascii(name);
-    auto it = cache_.find(key);
-    if (it == cache_.end()) it = cache_.emplace(key, set_.archive(a).decode(i)).first;
-    return it->second.empty() ? nullptr : &it->second;
+    const Cached& c = cached(to_upper_ascii(name), set_.archive(a), i);
+    return c.image->empty() ? nullptr : c.image.get();
+}
+
+size_t TextureLookup::cached_bytes() const {
+    size_t n = 0;
+    for (const auto& kv : cache_) n += kv.second.image->pixels.size() * sizeof(uint32_t);
+    return n;
+}
+
+void TextureLookup::trim(size_t budget_bytes) {
+    ++clock_;
+    size_t bytes = cached_bytes();
+    while (bytes > budget_bytes) {
+        const auto oldest = std::min_element(cache_.begin(), cache_.end(), [](const auto& x, const auto& y) {
+            return x.second.used.load(std::memory_order_relaxed) < y.second.used.load(std::memory_order_relaxed);
+        });
+        bytes -= oldest->second.image->pixels.size() * sizeof(uint32_t);
+        cache_.erase(oldest);
+        ++evictions_;
+    }
 }
 
 Mat34 Camera::view() const {
