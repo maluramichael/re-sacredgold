@@ -1682,6 +1682,7 @@ void HeroArts::run(double dt, bool world_tick) {
                         strike(id, w.b_base + w.b_step * a.level);
                 }
                 burst(h.x, h.y, h.floor, 0xffd0c090u, 90, 0.4);
+                if (a.id == 1003) s_.shake().quake(45, "the Gladiator's jump 1003");  // 0x500770
                 finish();
                 return;
             }
@@ -1784,6 +1785,15 @@ std::vector<ArtLoop> HeroArts::loops() const {
 
 // ---- Takt ------------------------------------------------------------------------------------------------------
 
+// What strikes the ground or goes off shakes the screen, also when nobody was there.
+void HeroArts::area_over(const Area& a) {
+    if (a.key == 26) s_.shake().quake(30, "a meteor 26");  // 0x786866
+    if (a.key == 56) {                                     // 0x7BAE7E
+        s_.shake().quake(21, "a mine 56");
+        sound(2111, a.x, a.y, a.floor);
+    }
+}
+
 void HeroArts::tick(double dt, bool world_tick) {
     now_ += dt;
     if (world_tick) regenerate(0.1f);  // 0x562730 auf dem Takt der Welt
@@ -1868,7 +1878,10 @@ void HeroArts::tick(double dt, bool world_tick) {
         if (a.cry && now_ >= a.cry_at) {
             sound(a.cry, a.x, a.y, a.floor);
             a.cry = 0;
-            if (a.key == 1086) gun_shot(GunShot::Kind::Impact, a.x, a.y, a.floor);
+            if (a.key == 1086) {
+                gun_shot(GunShot::Kind::Impact, a.x, a.y, a.floor);
+                s_.shake().quake(24, "the mortar's impact 1086");  // 0x7B70CA
+            }
         }
         if (now_ < a.next || c_.hero_dead()) continue;
         fx_art_ = a.key;
@@ -1907,6 +1920,8 @@ void HeroArts::tick(double dt, bool world_tick) {
         if (any && a.key == 1050) sound(2009, a.x, a.y, a.floor);  // the pentagram bursts
         fx_art_ = 0;
     }
+    for (const Area& a : areas_)
+        if (now_ >= a.until) area_over(a);
     areas_.erase(std::remove_if(areas_.begin(), areas_.end(), [&](const Area& a) { return now_ >= a.until; }),
                  areas_.end());
 

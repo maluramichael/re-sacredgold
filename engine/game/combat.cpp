@@ -1782,9 +1782,7 @@ void Combat::footsteps(double dt) {
     if (hero_.step_phase >= 0) {
         for (int i = 0; i < 2; ++i) {
             const double f = m.feet[i];
-            const bool crossed =
-                hero_.step_phase <= frac ? (hero_.step_phase < f && f <= frac) : (f > hero_.step_phase || f <= frac);
-            if (crossed) {
+            if (motion_passed(hero_.step_phase, frac, f)) {
                 const uint32_t profile = (ht == 1 || ht == 6 || ht == 7 || ht == 9) ? 103 : 102;
                 emit(CombatEvent::Kind::Footstep, 0, 0, i, h.x, h.y, h.floor, profile, h.floor > 0 ? 7 : 1);
             }

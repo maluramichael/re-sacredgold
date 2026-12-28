@@ -294,7 +294,10 @@ void HeroArts::land_trap(int id, int L, double x, double y, int floor) {
     }
     areas_.push_back(a);
     burst(x, y, floor, a.color, a.radius, 0.6);
-    if (id == 1049) sound(2056, x, y, floor);
+    if (id == 1049) {
+        sound(2056, x, y, floor);
+        s_.shake().quake(21, "a bomb trap 1049");  // 0x79E870
+    }
     if (id == 1050) sound(2008, x, y, floor);
     if (id == 1053) sound(2055, x, y, floor);
 }

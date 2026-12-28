@@ -33,21 +33,16 @@ struct ForgeLook {
 
 // age: seconds since it was laid; signalled: seconds since its signal, below 0 before it.
 ForgeLook forge_element(double age, double signalled);
-// Amplitude of the screen's quake in pixels, `after` seconds after the air's element has gone.
-float forge_quake(double after);
+// Value of the quake that the air's element sends at every run, `after` seconds after it has gone; 0 none.
+int forge_quake(double after);
 // Fade of the beam t seconds after its start, 0 outside its life.
 float forge_beam_fade(double t);
 constexpr double kForgeBeamStart = 10.0;  // seconds after the air's element has gone (0x7A7689)
 
 class ForgeFx {
 public:
-    // What a frame of the logic brings: sounds to play once and the shake of the camera in world pixels.
-    struct Frame {
-        std::vector<uint32_t> sounds;
-        float shake_x = 0, shake_y = 0;
-    };
-    // Reads the elements on the hero's floor.
-    Frame update(game::GameSession& s);
+    // Reads the elements on the hero's floor, shakes the screen and returns the sounds to play once.
+    std::vector<uint32_t> update(game::GameSession& s);
     // The beam's light while it stands (500, 0x7A7DDA).
     void add_lights(std::vector<LightSource>& lights) const;
     struct Assets {
@@ -70,7 +65,6 @@ private:
         int variant = 0;
         ForgeLook look;
     };
-    float roll();  // -1 to 1
     static void draw_model(const Element& e, const Assets& a);
 
     std::vector<Element> elements_;  // shown ones only
@@ -78,8 +72,6 @@ private:
     double beam_time_ = 0, beam_base_ = 0;
     float beam_fade_ = 0;
     bool beam_heard_ = false;
-    double next_rumble_ = 0;
-    uint32_t seed_ = 0x916u;
 };
 
 }  // namespace sacred::scene

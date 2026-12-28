@@ -208,7 +208,7 @@ As of SAC-6331. Read in the GOG exe 2.28 and compared with OpenSacred `effects.m
 | fire | 0.0006 | 15 ± 7 | 4 ± 2, +17 | 0.73 s | starts within 5 of the muzzle, white to red |
 | streaks | 0.0001 | 1500 ± 2 | 5 ± 1 | 0.21 s | yellow, slowed by a wind against the way |
 
-**Impact.** `cParticleSystem_grenadeimpact` (type 1020: `0x7B67E0`, run `0x7B6BE0`, draw `0x7B6DD0`, start `0x7B70A0`) plays the sound 2115 and shakes the screen by up to 8 pixels, falling by 10 a second. It comes whether the shell meets somebody or not. In the order they are drawn:
+**Impact.** `cParticleSystem_grenadeimpact` (type 1020: `0x7B67E0`, run `0x7B6BE0`, draw `0x7B6DD0`, start `0x7B70A0`) plays the sound 2115 and sends a quake of the value 24 ([Quake and jolt of the screen](../game/licht-wetter-partikel.md#quake-and-jolt-of-the-screen)). It comes whether the shell meets somebody or not. In the order they are drawn:
 
 - the crater `FX_KRATER03` or `FX_KRATER04` (one in two), flat, half side 50; it stays 10 s and fades in 4;
 - the flaming ring `FX_DWARF_EXPLOSION2`, flat, its half side growing by 200 a second, past 70 fading by 4 a second, added;

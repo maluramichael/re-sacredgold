@@ -60,7 +60,7 @@ SACRED_TEST(gun_fx_muzzle) {
 
 SACRED_TEST(gun_fx_impact) {
     const scene::ImpactLook at0 = scene::impact_look(0);
-    check(about(at0.quake, 8) && about(at0.crater_alpha, 1), "impact: the screen shakes by 8, the crater is there");
+    check(about(at0.crater_alpha, 1), "impact: the crater is there");
     const scene::ImpactLook early = scene::impact_look(0.2), late = scene::impact_look(0.7);
     check(about(early.flash_half, 40) && about(early.flash_alpha, 1) && about(late.flash_alpha, 0),
           "impact: the flash grows by 200 and fades past 70");
@@ -68,18 +68,14 @@ SACRED_TEST(gun_fx_impact) {
           "impact: the cloud grows by 170 and fades past 25");
     check(about(early.flames_scale, 0.8) && about(early.flames_alpha, 1) && about(late.flames_alpha, 0),
           "impact: the flames grow by 4 and fade past 1.3");
-    check(about(scene::impact_look(0.9).quake, 0), "impact: the quake is over after 0.8 s");
     check(about(scene::impact_look(10).crater_alpha, 1) && about(scene::impact_look(12).crater_alpha, 0.5),
           "impact: the crater stays 10 s and fades in 4");
 
     scene::GunFx fx;
     fx.impact({});
     check(fx.sparks(0) == 150 && fx.sparks(1) == 30 && fx.sparks(2) == 30, "impact: 210 sparks at once");
-    const Vec3 shaken = fx.shake();
-    check(std::fabs(shaken.x) <= 8 && std::fabs(shaken.y) <= 8 && (shaken.x != 0 || shaken.y != 0),
-          "impact: the screen is shaken");
     for (int i = 0; i < 72; ++i) fx.update(kDt);
-    check(all_sparks(fx) == 0 && fx.any() && fx.shake().x == 0, "impact: after 1.2 s only the crater is left");
+    check(all_sparks(fx) == 0 && fx.any(), "impact: after 1.2 s only the crater is left");
     const double t = 72 * kDt + lasts(fx, 20);
     check(!fx.any() && about(t, 14, 0.1), "impact: the crater is gone after 14 s, " + num(t));
 }

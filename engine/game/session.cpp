@@ -199,6 +199,7 @@ void GameSession::update(double dt) {
             interp_->run_function(call.function, ctx);
             if (call.death) combat_->finish_death(call.creature);
         }
+        heavy_steps_.update(*this);
     }
     horses_->update(dt);  // das Pferd unter dem Reiter, der Stall
     run_timers();

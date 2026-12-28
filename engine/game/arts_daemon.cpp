@@ -157,6 +157,9 @@ bool HeroArts::run_daemon(double u, bool end) {
                     knock(id, 20.0 + 4.0 * L, L, false);
                 }
                 burst(h.x, h.y, h.floor, 0xffc08040u, R * 0.75, 0.8);
+                // His landing (0x519EF0), then the blast FX_KAMIKAZE (0x7C17E7), which replaces it at once.
+                s_.shake().quake(45, "the Daemon's landing 1091");
+                s_.shake().quake(30, "the Daemon's blast 1091");
             }
             return true;
         }
@@ -219,6 +222,7 @@ bool HeroArts::run_daemon(double u, bool end) {
                 for (const uint32_t id : foes_within(h.x, h.y, 350.0, FoeReach::Body))
                     add_dot(id, ring_seconds(L), damage);
                 burst(h.x, h.y, h.floor, 0xff60c040u, 350, 1.0);
+                s_.shake().quake(30, "the Daemon's poison ring 1101");  // 0x7AF5A7
             }
             return true;
         case 1102:  // Feuerhauch: the breath flies to the point (at most 650) at 150 a second; who it meets burns once

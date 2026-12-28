@@ -17,6 +17,7 @@
 //   skip_intro   = 1|0                 Intro-Filme überspringen (Vorgabe 1); im Original-Modus (-original) ohne Wirkung
 //   detail_level, map_alpha, sfx_volume, voice_volume, pickup_anim, pickup_auto, sound, sound_quality, auto_track,
 //   autosave, explore_map, violence, fsaa, net_speed: Optionsfenster des Originals (GameOptions)
+//   screen_quake = 1|0                quake and jolt of the screen (GameOptions, only in the original's Settings.cfg)
 //   modern_autosave = 1|0             Auto-Save der Engine (flow/autosave.h, Vorgabe 1), nie im Original-Modus; nicht
 //   die
 //                                     Option autosave des Optionsfensters (Speicherpunkte der Quests, Befehl 121)
@@ -92,16 +93,17 @@ struct GameOptions {
     // AUTOSAVE 0|1, Vorgabe 1: ohne Schlüssel gibt der Getter 1 (0x81B88C), schreibt dabei aber 0 in den Speicher
     // (0x81B83F), ein zweites Lesen im selben Lauf ergibt also 0. Die Engine behält 1 (erstes Öffnen wie im Orakel).
     int autosave = 1;
-    int explore_map = 1;  // EXPLOREMAP 0|1
-    int violence = 0;     // VIOLENCE 0|1
-    int fsaa = 0;         // FSAA_FILTER 0|1
-    int net_speed = 2;    // NETWORK_SPEEDSETTINGS 2 DSL, 1 ISDN
+    int explore_map = 1;   // EXPLOREMAP 0|1
+    int violence = 0;      // VIOLENCE 0|1
+    int fsaa = 0;          // FSAA_FILTER 0|1
+    int net_speed = 2;     // NETWORK_SPEEDSETTINGS 2 DSL, 1 ISDN
+    int screen_quake = 1;  // SCREEN_QUAKE 0|1 (0x81DDE0), not in the original's options window
     bool operator==(const GameOptions& o) const {
         return detail_level == o.detail_level && map_alpha == o.map_alpha && sfx_volume == o.sfx_volume &&
                voice_volume == o.voice_volume && pickup_anim == o.pickup_anim && pickup_auto == o.pickup_auto &&
                sound == o.sound && sound_quality == o.sound_quality && auto_track == o.auto_track &&
                autosave == o.autosave && explore_map == o.explore_map && violence == o.violence && fsaa == o.fsaa &&
-               net_speed == o.net_speed;
+               net_speed == o.net_speed && screen_quake == o.screen_quake;
     }
 };
 

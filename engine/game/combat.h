@@ -442,6 +442,8 @@ public:
     static int attack_variant_roll(rules::Random& r, int variants);
     // Kann der Typ beim Tod eine Blutfontäne würfeln (0x4281F0)?
     static bool bleeds(int32_t type, int creature_class, int gib_set);
+    // Length and moments of a creature type's motion.
+    MotionTiming timing(int32_t type, FightMotion kind, int weapon_class, int variant) const;
 
 private:
     friend class CreatureSpells;
@@ -450,7 +452,6 @@ private:
     const Creature* creature(uint32_t id) const;
     void index_creatures() const;
     size_t slot_of(uint32_t id) const;
-    MotionTiming timing(int32_t type, FightMotion kind, int weapon_class, int variant) const;
     void world_tick();
     void update_hero(double dt, bool tick);
     void update_creature(Creature& c, CreatureFight& f, double dt, bool tick, bool look);

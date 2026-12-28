@@ -589,6 +589,7 @@ private:
     ArtOrder may_make_dwarf(uint16_t id, const Creature* t) const;
     bool cast_dwarf();
     void tick_dwarf();
+    void area_over(const Area& a);
     void add_dot(uint32_t id, double seconds, const float (&damage)[4]);
     bool run_wood_elf(double u, bool end);
     ArtOrder may_make_wood_elf(uint16_t id, const Creature* t) const;

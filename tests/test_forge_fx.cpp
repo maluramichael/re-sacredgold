@@ -27,9 +27,9 @@ SACRED_TEST(forge_fx_timing) {
     // Signalled right after it was laid (the fifth element): the fade it had is what fades.
     check(close_to(scene::forge_element(2.5, 2.375).fade, 0.0625), "the signal keeps the fade reached");
 
-    check(scene::forge_quake(2) == 0 && close_to(scene::forge_quake(3), 2) && close_to(scene::forge_quake(10), 16) &&
-              close_to(scene::forge_quake(11), 6) && scene::forge_quake(12) == 0,
-          "the quake grows to 16 pixels and dies down");
+    check(scene::forge_quake(2) == 0 && scene::forge_quake(3.01) == 6 && scene::forge_quake(10) == 48 &&
+              scene::forge_quake(10.1) == 0,
+          "the quake grows to the value 48 until the beam starts");
     check(scene::forge_beam_fade(0) == 0 && close_to(scene::forge_beam_fade(0.1), 0.5) &&
               close_to(scene::forge_beam_fade(5), 1) && close_to(scene::forge_beam_fade(6.1), 0.5) &&
               scene::forge_beam_fade(6.3) == 0,

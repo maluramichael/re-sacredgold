@@ -50,6 +50,7 @@ const OptKey kOptKeys[] = {
     {"violence", &GameOptions::violence, 0, 1},
     {"fsaa", &GameOptions::fsaa, 0, 1},
     {"net_speed", &GameOptions::net_speed, 1, 2},
+    {"screen_quake", &GameOptions::screen_quake, 0, 1},
 };
 
 // Die Schlüssel des Lootfilters (loot_*, rules/loot_filter.h). true, wenn der Schlüssel einer davon ist, auch bei

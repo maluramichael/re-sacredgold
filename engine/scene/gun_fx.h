@@ -40,7 +40,6 @@ struct ImpactLook {
     float cloud_half = 0, cloud_alpha = 0;
     float flames_scale = 0, flames_alpha = 0;
     float crater_alpha = 0;
-    float quake = 0;  // amplitude of the screen's shake in pixels
 };
 ImpactLook impact_look(double t);
 
@@ -64,8 +63,6 @@ public:
     // All the rest, after the light of the world; only the ring of flames takes its colour.
     void draw(const Art& art, const WorldLight& light) const;
 
-    // A new offset of the screen in pixels, 0 without a quake.
-    Vec3 shake();
     bool any() const { return !shots_.empty() || !impacts_.empty(); }
     size_t sparks(int layer) const;
     void clear();

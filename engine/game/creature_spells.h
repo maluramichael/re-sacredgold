@@ -264,6 +264,7 @@ private:
     bool strike(const Missile& m, uint32_t hero);                    // 0 the own hero, else kRemoteHeroBase + player
     void strike_area(Missile& m);
     bool move(Missile& m, double dt);
+    void landed(const Missile& m);
     void advance(Missile& m, double dt);
     bool hero_point(uint32_t hero, double* x, double* y, int* floor) const;
     std::vector<uint32_t> heroes() const;

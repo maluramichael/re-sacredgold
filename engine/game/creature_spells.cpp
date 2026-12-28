@@ -369,6 +369,8 @@ void CreatureSpells::release_missiles(const CreatureCast& cast, const Creature& 
             m.turn = 3.0;
             fly(aim, 250.0, 5.0, cast.spell == 50 ? 70.0 : 50.0);
             c_.arts_->sound(cast.spell == 50 ? 2084 : 708, c.x, c.y, c.floor);
+            if (cast.spell == 50 && c.floor == s_.game().hero().floor)
+                s_.shake().jolt(18, "a big demon's fire spell 50");  // 0x527716
             break;
     }
 }
@@ -622,6 +624,13 @@ void CreatureSpells::advance(Missile& m, double dt) {
     if (c) pending_.push_back({0, summoned_type(c->type, c_.random().next() % 2 != 0), m.level, m.x, m.y, m.floor});
 }
 
+// A meteor and the ball of the bomb trap shake the screen where they strike the ground (0x786866, 0x79E870).
+void CreatureSpells::landed(const Missile& m) {
+    if (m.floor != s_.game().hero().floor) return;
+    if (m.spell == 26) s_.shake().quake(30, "a creature's meteor 26");
+    if (m.spell == 1049) s_.shake().quake(21, "a creature's bomb trap 1049");
+}
+
 void CreatureSpells::tick(double dt) {
     now_ += dt;
     spawn_pending();
@@ -638,8 +647,11 @@ void CreatureSpells::tick(double dt) {
         shown_.erase(shown_.begin() + std::ptrdiff_t(i));
     }
     tick_leaps();
-    for (Missile& m : missiles_)
-        if (now_ >= m.start) advance(m, dt);
+    for (Missile& m : missiles_) {
+        if (now_ < m.start) continue;
+        if (now_ - dt < m.start) landed(m);
+        advance(m, dt);
+    }
     missiles_.erase(
         std::remove_if(missiles_.begin(), missiles_.end(), [&](const Missile& m) { return now_ >= m.until; }),
         missiles_.end());

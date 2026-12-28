@@ -151,6 +151,7 @@ constexpr Text kLabels[] = {
     {"detail_level", "Detail level", "Detailstufe"},
     {"fsaa", "Smooth edges (FSAA)", "Kantenglättung (FSAA)"},
     {"map_alpha", "Map opacity", "Deckkraft der Karte"},
+    {"screen_quake", "Screen quake", "Beben des Bildes"},
     {"music_volume", "Music volume", "Musiklautstärke"},
     {"sfx_volume", "Effects volume", "Effektlautstärke"},
     {"voice_volume", "Voice volume", "Sprachlautstärke"},
@@ -230,6 +231,8 @@ constexpr Text kHints[] = {
     {"pickup_auto", "0 everything, 1 gold and unique items, 2 gold only.",
      "0 alles, 1 Gold und Einzigartiges, 2 Gold."},
     {"detail_level", "0 low, 1 medium, 2 high.", "0 niedrig, 1 mittel, 2 hoch."},
+    {"screen_quake", "Heavy landings, explosions and the steps of big demons shake the picture.",
+     "Schwere Landungen, Explosionen und die Schritte großer Dämonen lassen das Bild beben."},
     {"autosave", "The quest scripts save at their save points, as in the original. Not the engine auto-save.",
      "Die Quests speichern an ihren Speicherpunkten wie im Original. Nicht der Auto-Save der Engine."},
     {"modern_autosave", "Extra of the engine, never in original mode. Slots 90 to 99 are its own.",
@@ -357,6 +360,7 @@ const std::vector<Entry>& InternalMenu::entries() {
         v.push_back(ini_number("detail_level", "graphics", 2, {0, 2, 1}));
         v.push_back(ini_toggle("fsaa", "graphics", 0));
         v.push_back(ini_number("map_alpha", "graphics", 127, {0, 254, 10}));
+        v.push_back(ini_toggle("screen_quake", "graphics", 1));
         // Ton
         v.push_back(ini_number("music_volume", "sound", 51, {0, 100, 5}));
         v.push_back(ini_number("sfx_volume", "sound", 64, {0, 125, 5}));

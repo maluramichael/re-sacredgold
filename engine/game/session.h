@@ -22,6 +22,8 @@
 #include "game/combat.h"
 #include "game/explored_map.h"
 #include "game/game.h"
+#include "game/heavy_steps.h"
+#include "game/screen_shake.h"
 #include "game/script_host.h"
 #include "game/sector_store.h"
 #include "game/session_data.h"
@@ -138,6 +140,9 @@ public:
     ExploredMap& explored() { return explored_; }
     const ExploredMap& explored() const { return explored_; }
 
+    // Quake and jolt of the screen; the shell lets it run and moves the camera by it.
+    ScreenShake& shake() { return shake_; }
+
     // Anzahl der Objekte des Startskripts nach dem Laden (für Tests und Log).
     size_t start_creatures() const { return start_creatures_; }
     size_t start_objects() const { return start_objects_; }
@@ -189,6 +194,8 @@ private:
     int64_t timer_minute_ = 0;  // zuletzt geprüfte Spielminute der Zeitgeber
     void run_timers();
     ExploredMap explored_;
+    ScreenShake shake_;
+    HeavySteps heavy_steps_;
     void explore();
     ScriptHooks* hooks_ = nullptr;
     bool cheated_ = false;

@@ -171,8 +171,6 @@ ImpactLook impact_look(double t) {
     grow(170.0, 25.0, 10.0, look.cloud_half, look.cloud_alpha);
     grow(4.0, 1.3, 4.0, look.flames_scale, look.flames_alpha);
     look.crater_alpha = float(std::clamp(1.0 - kCraterFade * (t - kCraterStays), 0.0, 1.0));
-    // A quake of the value 24 (0x7B70A0): a third of it in pixels, falling by 10 a second.
-    look.quake = float((std::max)(0.0, 8.0 - 10.0 * t));
     return look;
 }
 
@@ -426,14 +424,6 @@ void GunFx::update(double dt) {
     impacts_.erase(std::remove_if(impacts_.begin(), impacts_.end(),
                                   [](const Impact& i) { return impact_look(i.clock).crater_alpha <= 0; }),
                    impacts_.end());
-}
-
-Vec3 GunFx::shake() {
-    float most = 0;
-    for (const Impact& i : impacts_) most = (std::max)(most, impact_look(i.clock).quake);
-    if (most <= 0) return {};
-    const float x = spread(most);
-    return {x, spread(most), 0};
 }
 
 size_t GunFx::sparks(int layer) const {

@@ -301,6 +301,7 @@ bool HeroArts::run_vampiress(double u, bool end) {
                     sure_strike(id, damage);
                 }
                 burst(h.x, h.y, h.floor, 0xffd0c090u, 90, 0.5);
+                s_.shake().quake(45, "the Vampiress's claw jump 1032");  // 0x512E3F
             }
             return true;
         case 1033:  // Todeskuss: once left < 0.6 the skull 905 leaves her neck and the regeneration starts (no target

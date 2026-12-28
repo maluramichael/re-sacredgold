@@ -277,8 +277,7 @@ private:
     scene::Particles particles_;
     scene::ArtEffects art_fx_;  // Wirkungen der Künste und Zauber als Teilchen (scene/art_fx.h)
     scene::ForgeFx forge_fx_;   // the forge ritual of quest 72 and 73 (scene/forge_fx.h)
-    scene::ForgeFx::Frame forge_frame_;
-    scene::GunFx gun_fx_;  // the fires of the Dwarf's gun arts (scene/gun_fx.h)
+    scene::GunFx gun_fx_;       // the fires of the Dwarf's gun arts (scene/gun_fx.h)
     SoundHandle rain_voice_ = 0;
     double weather_dt_ = 0;              // Zeit der Logik seit dem letzten gezeichneten Bild (Schneeflocken)
     const char* weather_arg_ = nullptr;  // -weather rain|fog|snow|none[:Stärke]
@@ -780,7 +779,6 @@ bool GameShell::loading_step() {
                 weather_ = game::Weather();
                 particles_.clear();
                 forge_fx_ = {};
-                forge_frame_ = {};
                 gun_fx_.clear();
                 rain_voice_ = 0;
                 if (weather_arg_) {  // -weather rain|fog|snow|none, mit :Stärke (Vorgabe 60)
@@ -1665,6 +1663,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         // Die Weltkarte hält ein Spiel allein an (0x6C7BB0).
         const bool map_pause = maps_.world_open() && !net_->in_session();
         const bool menu_pause = menu_.is_open() && !net_->in_session();
+        s.shake().set_enabled(settings_.opt.screen_quake != 0);
+        s.shake().update(dt);  // before the session: what it sends now starts at its full height
         if (!map_pause && !menu_pause && (!interact_ || !interact_->paused())) s.update(dt);
         if (!map_pause && !menu_pause && interact_) interact_->update(dt);
         t_update_ += tu.seconds() * 1000.0;
@@ -1710,9 +1710,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         particles_.update(dt);
         gun_fx_.update(dt);
         gun_fx_.take(s, *actor_models_);
-        forge_frame_ = forge_fx_.update(s);
-        for (const uint32_t id : forge_frame_.sounds)
+        for (const uint32_t id : forge_fx_.update(s))
             if (bank_) soundtrack_.sound(id, 1.0f);
+        if (s.shake().take_rumble() && bank_) soundtrack_.sound(game::ScreenShake::kRumble, 1.0f);
         if (!map_pause) {
             // Der Sektor, den die Kamera zeigt (0x625290 nimmt den der Ansicht): folgt sie dem Helden, ist es seiner,
             // sonst der Punkt der freien Kamera auf Höhe 0 (eigene Festlegung).
@@ -1721,8 +1721,10 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             const int hx = (std::max)(0, game::unit_to_cell(cux)) / kSectorCells;
             const int hy = (std::max)(0, game::unit_to_cell(cuy)) / kSectorCells;
             if (const game::SectorData* sd = s.store().peek(hx, hy)) {
-                if (weather_.sector() != hy * 100 + hx)
+                if (weather_.sector() != hy * 100 + hx) {
                     weather_.enter_sector(hy * 100 + hx, sd->ls.sector.weather, sd->ls.sector.dungeon);
+                    s.shake().end_quake();
+                }
             }
             weather_.update(dt);
             weather_dt_ += dt;
@@ -1753,11 +1755,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             view_.cam_y = game::units_to_px_y(f->x, f->y) -
                           (s.terrain().stand_height(f->x, f->y, f->floor) + 50.0) * game::kModelPixels * game::kViewCos;
         }
-        view_.cam_x += forge_frame_.shake_x;  // the screen's quake, set anew every frame
-        view_.cam_y += forge_frame_.shake_y;
-        const Vec3 quake = gun_fx_.shake();
-        view_.cam_x += quake.x;
-        view_.cam_y += quake.y;
+        const game::ScreenShake::Offset shake = s.shake().offset();
+        view_.cam_x += shake.x;
+        view_.cam_y += shake.y;
     }
     if (trace_.on())
         trace_.frame(s, trace_ms_, s.has_combat() ? s.combat().hero_pose().weapon_class : 0, view_.cam_x, view_.cam_y);

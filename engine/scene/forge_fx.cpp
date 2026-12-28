@@ -18,7 +18,6 @@ constexpr double kShrink = 0.4, kSmallest = 0.05, kFadeOut = 0.8;
 // The beam stands at a constant point of the world, the middle of the five (0x5B38A0).
 constexpr double kBeamX = 335920.0, kBeamY = 207822.0;
 constexpr uint32_t kSoundSummon = 2089;  // SPELL_BIGSUMMON (0x7A84EA), at its own rate
-constexpr uint32_t kSoundQuake = 209;    // SOUND_FX_EARTHQUAKE_LOOP
 
 struct ElementArt {
     const char* model;
@@ -163,12 +162,8 @@ ForgeLook forge_element(double age, double signalled) {
     return look;
 }
 
-float forge_quake(double after) {
-    if (after <= 2.0) return 0;
-    // A quake of the value floor(6 (t - 2)) at every run (the weather's kind 7): a third of it in pixels, falling by 10
-    // a second.
-    const float held = std::floor(float((std::min)(after, kForgeBeamStart) - 2.0) * 6.0f) / 3.0f;
-    return (std::max)(0.0f, held - 10.0f * float((std::max)(0.0, after - kForgeBeamStart)));
+int forge_quake(double after) {
+    return after > 2.0 && after <= kForgeBeamStart ? int((after - 2.0) * 6.0) : 0;  // 0x7A763D
 }
 
 float forge_beam_fade(double t) {
@@ -178,17 +173,11 @@ float forge_beam_fade(double t) {
     return float((std::max)(0.0, 1.0 - (t - 6.0) * 5.0));
 }
 
-float ForgeFx::roll() {
-    seed_ = seed_ * 0x343FDu + 0x269EC3u;
-    return float((seed_ >> 16) & 0x7FFF) / 16383.5f - 1.0f;
-}
-
-ForgeFx::Frame ForgeFx::update(game::GameSession& s) {
-    Frame out;
+std::vector<uint32_t> ForgeFx::update(game::GameSession& s) {
+    std::vector<uint32_t> sounds;
     elements_.clear();
     time_ = s.time();
     beam_fade_ = 0;
-    float quake = 0;
     const int floor = s.game().hero().floor;
     for (const game::WorldObject& o : s.population().objects()) {
         if (o.gone || o.floor != floor || !game::is_forge_element(o.type)) continue;
@@ -205,24 +194,16 @@ ForgeFx::Frame ForgeFx::update(game::GameSession& s) {
             e.base = s.terrain().stand_height(e.ux, e.uy, floor);
             elements_.push_back(e);
         } else if (e.variant == 0) {  // the air's counts on: the quake, then the beam
-            quake = forge_quake(e.look.after);
+            const int quake = forge_quake(e.look.after);
+            if (quake > 0) s.shake().quake(quake, "the forge's air element");
             beam_time_ = e.look.after - kForgeBeamStart;
             beam_fade_ = forge_beam_fade(beam_time_);
             if (beam_fade_ > 0) beam_base_ = s.terrain().stand_height(kBeamX, kBeamY, floor);
         }
     }
-    if (beam_fade_ > 0 && !beam_heard_) out.sounds.push_back(kSoundSummon);
+    if (beam_fade_ > 0 && !beam_heard_) sounds.push_back(kSoundSummon);
     beam_heard_ = beam_fade_ > 0;
-    if (quake > 0) {
-        out.shake_x = roll() * quake;
-        out.shake_y = roll() * quake;
-        // At most once every 0.1 to 0.35 s (0x697220).
-        if (time_ >= next_rumble_ || next_rumble_ > time_ + 0.35) {
-            out.sounds.push_back(kSoundQuake);
-            next_rumble_ = time_ + 0.225 + 0.125 * roll();
-        }
-    }
-    return out;
+    return sounds;
 }
 
 void ForgeFx::draw_model(const Element& e, const Assets& a) {

@@ -78,7 +78,41 @@ Eigene Festlegungen (Annahmen, wo nichts gelesen ist):
 - Der Ton des Regens läuft über `Soundtrack::loop_sound` (Probe 205, Lautstärke Tropfen / 3.000 mal 0,8), ein Neuanlauf nach dem Ende der Probe.
 - Fest eingestellt: `-weather rain|fog|snow|none` mit `:Stärke` (Vorgabe 60), im Launcher auf dem Reiter Try (Feld "Weather"), und der Skriptbefehl `weather ART [N]` (`engine/flow/script.h`). Festes Wetter steht sofort und hält über Sektorwechsel.
 
-Offen: Gewitter (Regen über 75, Blitz und Donner 200 bis 204, kein Eintrag der Daten erreicht es), Erdbeben und Rucken des Bildes (Ereignisse 7 und 12), Schmetterlinge (Art 5, Typ 873), Krähen und Fledermäuse über der Kamera, Wetter im Mehrspieler (Ereignis über das Netz), Stufe `DETAILLEVEL` 0 (kein Wetter), Geräusche des Gewitters, Vergleich mit dem laufenden Original (Neigung, Kachelgrößen des Nebels), Ereignis 5 des Satzes 39 (Schnee beim Anlegen).
+Offen: Gewitter (Regen über 75, Blitz und Donner 200 bis 204, kein Eintrag der Daten erreicht es), Schmetterlinge (Art 5, Typ 873), Krähen und Fledermäuse über der Kamera, Wetter im Mehrspieler (Ereignis über das Netz), Stufe `DETAILLEVEL` 0 (kein Wetter), Geräusche des Gewitters, Vergleich mit dem laufenden Original (Neigung, Kachelgrößen des Nebels), Ereignis 5 des Satzes 39 (Schnee beim Anlegen).
+
+## Quake and jolt of the screen
+
+Code: `engine/game/screen_shake.h` (one for the session, `GameSession::shake()`), `engine/game/heavy_steps.h`; the shell moves the camera by it. Tests `screen_shake_*`. All values below were read in the original's code (SAC-6337).
+
+The original sends both as events of the weather (`0x419A70`, the kind at `+8`, the value at `+0xC`, at most 100). A third of the value is the amplitude in pixels.
+
+| | Quake (kind 7) | Jolt (kind 12) |
+|---|---|---|
+| Falls by | 10 pixels a second (`0x41ABA6`) | 40 pixels a second (`0x41AC1A`) |
+| Moves the camera's point (`0x419115` to `0x4191A8`) | x and y each by a new random number within the amplitude, every frame, cut to whole pixels | y by the amplitude itself, in place of the quake's y |
+| Sound | the rumble 209, at most once every 0.1 to 0.35 s (`0x697220`) | none |
+
+A new event replaces the running amplitude, also a stronger one. When the camera shows another sector the quake ends (`0x6252FA`). With `SCREEN_QUAKE` off (`0x81DDE0`, asked at `0x419CD1` and `0x419D42`) the event is dropped with its sound; here `screen_quake` in `sacred.ini`, on by default.
+
+| Sender | Value | Address |
+|---|---|---|
+| Gladiator's jump 1003, landing | quake 45 | `0x500770` |
+| Vampiress's claw jump 1032, landing | quake 45 | `0x512E3F` |
+| Daemon's 1091, landing, then its blast, which replaces it at once | quake 45, then 30 | `0x519EF0`, `0x7C17E7` |
+| Daemon's poison ring 1101, start | quake 30 | `0x7AF5A7` |
+| Meteor 26, each at its impact (heroes and creatures) | quake 30 | `0x786866` |
+| Mortar 1086, impact | quake 24 | `0x7B70CA` |
+| Bomb trap 1049, landing of the ball (heroes and creatures) | quake 21 | `0x79E870` |
+| Dwarf's mine 56, when it goes off, also after its 30 s, with the sound 2111 | quake 21 | `0x7BAE7E` |
+| The forge's air element, from 2 s after it has gone until the beam | quake floor(6(t - 2)) at every run | `0x7A763D` |
+| Step of the big demon, type 53 | jolt 18 | `0x6395D0` |
+| Fire spell 50 of the big demons, at its act | jolt 18 | `0x527716` |
+
+Not sent here: the hit sparks 1003 of the Seraphim (30, `0x7904F8`), which no art of a hero reaches, and the console's `setquake` (`0x614DAA`).
+
+Steps: the original asks for a step at the moments the motion names for its feet (`0x5941A0`, `MotionDesc +0x80`), here `MotionTiming::feet` of the walking and running motion.
+
+Assumptions: only what happens on the hero's floor shakes, and steps only from his sector and the eight about it (no test of the distance was found in the original); the arts of other players in a network game do not shake.
 
 ## Partikel
 

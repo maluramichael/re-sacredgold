@@ -317,3 +317,7 @@ Sides_IsHostile 0x423580 f
 Creature_IsHostileTo 0x548F60 f
 Creature_SetSide 0x52E420 f
 g_side_table 0x890A30 l
+Weather_HandleEvent 0x419A70 f
+Options_GetScreenQuake 0x81DDE0 f
+Sound_PlayRumble 0x697220 f
+Creature_FootStep 0x639080 f
