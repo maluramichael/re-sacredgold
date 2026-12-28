@@ -78,6 +78,7 @@
 #include "scene/actor_scene.h"
 #include "scene/art_fx.h"
 #include "scene/forge_fx.h"
+#include "scene/gun_fx.h"
 #include "scene/particles.h"
 #include "scene/streamer.h"
 #include "scene/texture_pages.h"
@@ -273,6 +274,7 @@ private:
     scene::ArtEffects art_fx_;  // Wirkungen der Künste und Zauber als Teilchen (scene/art_fx.h)
     scene::ForgeFx forge_fx_;   // the forge ritual of quest 72 and 73 (scene/forge_fx.h)
     scene::ForgeFx::Frame forge_frame_;
+    scene::GunFx gun_fx_;  // the fires of the Dwarf's gun arts (scene/gun_fx.h)
     SoundHandle rain_voice_ = 0;
     double weather_dt_ = 0;              // Zeit der Logik seit dem letzten gezeichneten Bild (Schneeflocken)
     const char* weather_arg_ = nullptr;  // -weather rain|fog|snow|none[:Stärke]
@@ -775,6 +777,7 @@ bool GameShell::loading_step() {
                 particles_.clear();
                 forge_fx_ = {};
                 forge_frame_ = {};
+                gun_fx_.clear();
                 rain_voice_ = 0;
                 if (weather_arg_) {  // -weather rain|fog|snow|none, mit :Stärke (Vorgabe 60)
                     const std::string w = weather_arg_;
@@ -1701,6 +1704,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             if (e.floor == g.hero().floor) art_fx_.apply(particles_, e);
         art_fx_.update(particles_, s, dt, net_->forms().visuals());
         particles_.update(dt);
+        gun_fx_.update(dt);
+        gun_fx_.take(s, *actor_models_);
         forge_frame_ = forge_fx_.update(s);
         for (const uint32_t id : forge_frame_.sounds)
             if (bank_) soundtrack_.sound(id, 1.0f);
@@ -1746,6 +1751,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         }
         view_.cam_x += forge_frame_.shake_x;  // the screen's quake, set anew every frame
         view_.cam_y += forge_frame_.shake_y;
+        const Vec3 quake = gun_fx_.shake();
+        view_.cam_x += quake.x;
+        view_.cam_y += quake.y;
     }
     if (trace_.on())
         trace_.frame(s, trace_ms_, s.has_combat() ? s.combat().hero_pose().weapon_class : 0, view_.cam_x, view_.cam_y);
@@ -1754,6 +1762,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     std::vector<scene::SceneObject> objects;
     const Clock tc;
     actor_models_->begin_frame(cache_time_);
+    const scene::GunFx::Art gun_art{*r_, view_, *pages_, *lookup_};
+    gun_fx_.add_craters(gun_art, objects);  // before the figures
     actors_->collect(view_, cache_time_, objects);
     net_->game_frame(s, now_, cache_time_, dt, view_, objects);
     scene_->pump(view_);
@@ -1776,9 +1786,11 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         particles_.draw(*r_, view_, *pages_, *lookup_, true);
         std::vector<scene::LightSource> lights = scene_->lights();
         forge_fx_.add_lights(lights);
-        scene::draw_world_light(*r_, view_, s, lights, minute_of_day);
+        const scene::WorldLight light = scene::world_light(view_, s, lights, minute_of_day);
+        scene::draw_world_light(*r_, view_, light);
         particles_.draw(*r_, view_, *pages_, *lookup_, false);
         forge_fx_.draw({*r_, *actor_models_, view_, cache_time_, *pages_, *lookup_});
+        gun_fx_.draw(gun_art, light);
         if (weather_view_) weather_view_->draw_fog(*r_, view_, weather_, minute_of_day, game_time_);
         t_render_ += tr.seconds() * 1000.0;
         r_->set_filter(TextureFilter::Linear);

@@ -23,8 +23,8 @@ namespace sacred::game {
 namespace {
 
 constexpr int kCannonSlot = 14;
-constexpr uint32_t kMuzzle = 0xffffcc66u;  // the light of the gun fires 1016 to 1018 (1, 0.8, 0.4)
-constexpr double kGunReach = 1000.0;       // the others his Rundum shoots at stand within this of him (0x5370B0)
+constexpr double kCastRate = 1.2;     // the gun arts' motions run at the cast's speed (+0x3E6, 120)
+constexpr double kGunReach = 1000.0;  // the others his Rundum shoots at stand within this of him (0x5370B0)
 
 // Faktor g der Geschütze (0x4D21C0): 1 + a2 / BalanceGeschick + Kurve der Fertigkeit 2 / 100.
 double gun_factor(const rules::CombatBlock& b, const rules::Balance& bal) {
@@ -69,15 +69,15 @@ bool dwarf_motion(int id, int /*weapon_class*/, ArtMotion& m) {
             break;
         case 1085:  // Flammenwerfer, Mörser, Kanone: Tempo des Wirkens 1,2
             m.slot = 147;
-            m.rate = 1.2f;
+            m.rate = float(kCastRate);
             break;
         case 1086:
             m.slot = 145;
-            m.rate = 1.2f;
+            m.rate = float(kCastRate);
             break;
         case 1087:
             m.slot = 146;
-            m.rate = 1.2f;
+            m.rate = float(kCastRate);
             break;
         case 1089:  // Kriegsschrei
             m.slot = 154;
@@ -351,25 +351,31 @@ bool HeroArts::run_dwarf(double u, bool end) {
                 shell.next = now_ + 0.775;
                 shell.until = shell.next + 0.03;
                 shell.once = true;
-                shell.color = 0xffff8030u;
+                shell.cry = 2115;  // the impact 1020, foe or not (0x7B70A0)
+                shell.cry_at = shell.next;
                 shell.damage[rules::kPhysical] = gun_damage(rules::kPhysical, w->factor_base, w->factor_step);
                 shell.damage[rules::kFire] = gun_damage(rules::kFire, w->b_base, w->b_step);
                 areas_.push_back(shell);
-                // No shell flies (0x7B4DC0 asks the impact 1020 at the point 0.775 s on): the muzzle's burst 1018.
+                // No shell flies (0x7B4DC0 asks the impact 1020 at the point 0.775 s on): the muzzle's fire 1018.
                 sound(2114, h.x, h.y, h.floor);
-                burst(h.x, h.y, h.floor, kMuzzle, 30, 0.3);
+                gun_shot(GunShot::Kind::Muzzle, h.x, h.y, h.floor);
             }
             return true;
         case 1087: {  // Kanone: schießt, wenn nur noch 0,5 - 0,0002 d der Bewegung aussteht
             const Creature* t = a.target && alive(a.target) ? c_.creature(a.target) : nullptr;
             const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;
             const double d = std::clamp(std::hypot(tx - h.x, ty - h.y), 100.0, 1000.0);
+            // The muzzle's fire 1017 comes first, while he still aims (0x51724D): at the motion's hit point less 0.05
+            // of its rate. No ball flies: the strike along the line falls later, the farther the target the later.
+            if (a.next_point == 0 && u >= a.points[0] - 0.05 * kCastRate) {
+                a.next_point = 1;
+                sound(2116, h.x, h.y, h.floor);
+                gun_shot(GunShot::Kind::Muzzle, h.x, h.y, h.floor);
+                return true;
+            }
             if (!a.acted && u >= 0.5 + 0.0002 * d) {
                 a.acted = true;
                 start_regen();
-                // No ball flies (0x5174E7 strikes along the line at once): the muzzle's flash 1017.
-                sound(2116, h.x, h.y, h.floor);
-                burst(h.x, h.y, h.floor, kMuzzle, 30, 0.3);
                 const double len = (std::max)(1.0, std::hypot(tx - h.x, ty - h.y));
                 const double ux = (tx - h.x) / len, uy = (ty - h.y) / len;
                 double ex = h.x, ey = h.y;

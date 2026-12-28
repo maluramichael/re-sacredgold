@@ -739,6 +739,17 @@ void HeroArts::fx(ArtFx::Role role, double x, double y, int floor, double radius
     fx_.push_back(e);
 }
 
+void HeroArts::gun_shot(GunShot::Kind kind, double x, double y, int floor) {
+    if (gun_shots_.size() >= kMaxFx) gun_shots_.erase(gun_shots_.begin());
+    gun_shots_.push_back({kind, x, y, s_.terrain().stand_height(x, y, floor), floor});
+}
+
+std::vector<GunShot> HeroArts::take_gun_shots() {
+    std::vector<GunShot> out;
+    out.swap(gun_shots_);
+    return out;
+}
+
 std::vector<ArtFx> HeroArts::take_fx() {
     std::vector<ArtFx> out;
     out.swap(fx_);
@@ -863,6 +874,7 @@ void HeroArts::reset() {
     dots_.clear();
     visuals_.clear();
     fx_.clear();
+    gun_shots_.clear();
     fx_art_ = 0;
     bloodlust_ = 0;
     frenzy_ = 0;
@@ -1856,6 +1868,7 @@ void HeroArts::tick(double dt, bool world_tick) {
         if (a.cry && now_ >= a.cry_at) {
             sound(a.cry, a.x, a.y, a.floor);
             a.cry = 0;
+            if (a.key == 1086) gun_shot(GunShot::Kind::Impact, a.x, a.y, a.floor);
         }
         if (now_ < a.next || c_.hero_dead()) continue;
         fx_art_ = a.key;
@@ -1976,6 +1989,7 @@ void HeroArts::tick(double dt, bool world_tick) {
                        [](const ArtVisual& v) { return v.kind != ArtVisual::Kind::Burst || v.age >= v.life; }),
         visuals_.end());
     for (const Area& a : areas_) {
+        if (a.key == 1086) continue;  // nothing shows where a shell is going to strike
         ArtVisual v;
         v.kind = ArtVisual::Kind::Ring;
         v.x = a.x;

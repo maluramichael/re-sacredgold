@@ -115,6 +115,16 @@ struct ArtFx {
     uint32_t color = 0xffffffffu;
 };
 
+// A shot of the Dwarf's gun arts for the picture (scene/gun_fx.h): the fire at the cannon's muzzle where he stands, or
+// the place where the mortar's shell strikes.
+struct GunShot {
+    enum class Kind : uint8_t { Muzzle, Impact };
+    Kind kind = Kind::Muzzle;
+    double x = 0, y = 0;  // world units
+    double height = 0;    // of the ground there (model units)
+    int floor = 0;
+};
+
 // How far the Vampiress is in a change of form.
 struct FormClock {
     enum class Change : uint8_t { None, ToNight, ToDay, RanOut };
@@ -252,6 +262,8 @@ public:
     std::vector<ArtLoop> loops() const;
     // Die Ereignisse seit dem letzten Aufruf (höchstens 128 liegen bereit, ältere fallen weg).
     std::vector<ArtFx> take_fx();
+    // The gun shots since the last call.
+    std::vector<GunShot> take_gun_shots();
     std::vector<ThrownWeapon> take_thrown();
     // Restzeit der Wirkung mit diesem Schlüssel am Helden, 0 keine.
     double effect_left(uint16_t key) const;
@@ -614,6 +626,7 @@ private:
     void burst(double x, double y, int floor, uint32_t color, double radius = 40, double life = 0.4);
     // Ereignis für die Darstellung; art 0 nimmt die laufende Kunst (oder die der Fläche oder des Geschosses, das gerade
     // trifft, fx_art_).
+    void gun_shot(GunShot::Kind kind, double x, double y, int floor);
     void fx(ArtFx::Role role, double x, double y, int floor, double radius, uint32_t color, uint16_t art = 0);
     uint16_t fx_art() const { return fx_art_ ? fx_art_ : action_.id; }
 
@@ -648,6 +661,7 @@ private:
     std::vector<Zone> zones_;
     std::vector<ArtVisual> visuals_;
     std::vector<ArtFx> fx_;
+    std::vector<GunShot> gun_shots_;
     double ran_out_at_ = -1e9;  // when the time of the night form was over
     uint16_t fx_art_ = 0;       // gesetzt, solange eine Fläche oder ein Geschoss trifft (Takt), sonst 0
     double now_ = 0;

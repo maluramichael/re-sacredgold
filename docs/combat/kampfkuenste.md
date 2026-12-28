@@ -188,12 +188,39 @@ Source: OpenSacred `arts.md` ("The Vampiress's", "The Daemon's", "The effects"),
 | 1083 | the target is thrown (`Creature_StartFlight` `0x44DED0`) and held `max(2, 2 L + 3 - M)` s. While it flies (`Creature_StepFlight` `0x44DFE0`, which calls `Creature_FindTouched` `0x600340`) the first creature that is alive, not big and without effect 48 takes the Dwarf's ordinary strike with no roll of a hit, factor 1, at least 1, is thrown on along the sum of the heading and the line to it at 0.9 of the speed and held 2 s; the flyer keeps 0.9 of its speed. One blow a creature a flight | Ghidra `0x44DFE0` and callees; blow details OpenSacred `arts.md` "1083" (`0x517EE2`) |
 | 1078 to 1080 with a gun | the weapon kinds 13 (pistol) and 14 (musket) of `Weapon.pak +0x1E`; `0x546F80` gives 14 as 12 unless the caller asks with the flag, which the Dwarf's executor does. 1078: clip 248, five shots at its hit points 0.369, 0.442, 0.508, 0.587, 0.651: the first at the target, three at the nearest other hostile creatures within 1000 in his line of sight, the fifth at nobody (flash only). Each shot strikes with the art's roll, factor `0.8 + 0.1 L`, with flash 1172 and impact 1151; the regeneration starts at the first shot. 1079 (clips 247 pistol, 148 musket) and 1080 (248) fire every shot at their one target at any distance | Ghidra executor `0x514790`; clips and shot order from OpenSacred `arts.md` "His guns" (`0x515522`, `0x518760`) |
 | 1085 | burns for `max(2, ⌊(93 + 122 L) / (50 + 20 L)⌋)` s, 3 s at level 1, fire damage `12 + 12 L` along the line of 300. The four numbers are the record's `+0x60` to `+0x6C` read from the exe's table `0x94FDB0` (id 1085, 120 bytes) | exe file read for this card |
-| 1086, 1087 | shell 0.775 s after the throw, radius 150 plus size, at least 200 from him; the cannon strikes along steps of 40, at most 25, others take 0.1 | OpenSacred `arts.md` "1086, the mortar" and "1087, the cannon" (`0x5174E7`), as built before this card. Neither flies: the mortar's burst 1018 runs at the muzzle and asks the impact 1020 at the point 0.775 s on (`0x7B4DC0`, Ghidra), the cannon strikes the line at once behind its muzzle flash 1017; footage of the original shows no ball in the air |
+| 1086, 1087 | shell 0.775 s after the throw, radius 150 plus size, at least 200 from him; the cannon strikes along steps of 40, at most 25, others take 0.1 | OpenSacred `arts.md` "1086, the mortar" and "1087, the cannon" (`0x5174E7`), as built before this card. Neither flies: the mortar's fire 1018 burns at the muzzle and asks the impact 1020 at the point 0.775 s on (`0x7B4DC0`, Ghidra); the cannon's fire 1017 comes while he still leans forward, at the first hit point of slot 146 (0.4304) less 0.05 of the motion's rate (`0x51724D`), and the strike along the line only when less than `0.5 - 0.0002 d` of the motion is left (`0x5173B5`). Footage of the original shows no ball in the air. The pictures: "The fires of the gun arts" below |
 | 55 greed | effect 42 with the whole value `L`: his `D` divided by `(100 + 10 L) / 100`; each drop of his kills gets `s`, the record's value 1 at the effect's level (`15 + 5 L`), into the drop formula | OpenSacred `items.md` "Drops" |
 | 1089 war cry | effects 1 and 2 of `0.4 + 0.1 L` for `29.5 + 0.5 L` s; each follower of his, whatever its distance, takes them at half the values for as long (`0x5163BC` to `0x5165E4`, OpenSacred) | Ghidra executor `0x514790`; details OpenSacred |
 | 58, 59 | spell 58: the fire and poison resistances `13 + 22 L` for `44 + L` s (at most 120); spell 59: effect 56 of `100 + 15 L` for `29 + L` s (at most 90) and effects 1 of `(15 + 10 L) / 100` and 2; tested in `combat_arts_dwarf_more` (effect time and the armour's fire resistance) | OpenSacred `arts.md` "The Dwarf's spells" |
 
-Ours differ: a changed animal steps away from the hero alone, not from every creature other than an animal; the muzzle fires are one burst of sparks each, not the original's four particle layers; the mortar's radius and the cannon's multipliers are as OpenSacred reads them, not looked up again. The hit roll of the flyer's blow is drawn like any other but its result is ignored (the original takes none for the kind 2; whether it draws is not read).
+Ours differ: a changed animal steps away from the hero alone, not from every creature other than an animal; the mortar's radius and the cannon's multipliers are as OpenSacred reads them, not looked up again. The hit roll of the flyer's blow is drawn like any other but its result is ignored (the original takes none for the kind 2; whether it draws is not read).
+
+### The fires of the gun arts (1086, 1087)
+
+As of SAC-6331. Read in the GOG exe 2.28 and compared with OpenSacred `effects.md`; code `engine/scene/gun_fx.h`, tests `gun_fx_*`. The arts report a `game::GunShot` (muzzle or impact), the scene does the rest.
+
+**Muzzle fires.** `cParticleSystem_dwarf_shoot` (type 1017, the cannon: constructor `0x7B40D0`, run `0x7B41B0`, draw `0x7B4410`, start `0x7B4480` with the sound 2116) and `cParticleSystem_dwarf_grenade` (type 1018, the mortar: `0x7B4CB0`, `0x7B4DC0`, `0x7B5080`, `0x7B50F0`, sound 2114) are the same picture. It is set once at the bone `canon_fx01` of his body and stays there; the x axis of the bone is the way out. For 0.15 s one particle comes every 0.001 s (`0x764760`), of a layer drawn with the weight of one over the layer's interval (`0x7687F0`). The picture is `PARTICLE_SHOOT`, a grid of two by two with one cell a layer:
+
+| Layer | Interval | Speed along the muzzle | Size, growth a second | Life | Else |
+|---|---|---|---|---|---|
+| smoke | 0.001 | 25 ± 5 | 10 ± 4, +20 | 2.55 s | rises by 60 ± 20, blended by its alpha; the other three are added |
+| sparks | 0.00007 | 100 ± 40 | 4 ± 1 | 0.85 s | pulled back to the muzzle by 80 a second, so that they hang there and fade from orange to grey |
+| fire | 0.0006 | 15 ± 7 | 4 ± 2, +17 | 0.73 s | starts within 5 of the muzzle, white to red |
+| streaks | 0.0001 | 1500 ± 2 | 5 ± 1 | 0.21 s | yellow, slowed by a wind against the way |
+
+**Impact.** `cParticleSystem_grenadeimpact` (type 1020: `0x7B67E0`, run `0x7B6BE0`, draw `0x7B6DD0`, start `0x7B70A0`) plays the sound 2115 and shakes the screen by up to 8 pixels, falling by 10 a second. It comes whether the shell meets somebody or not. In the order they are drawn:
+
+- the crater `FX_KRATER03` or `FX_KRATER04` (one in two), flat, half side 50; it stays 10 s and fades in 4;
+- the flaming ring `FX_DWARF_EXPLOSION2`, flat, its half side growing by 200 a second, past 70 fading by 4 a second, added;
+- the dark cloud `FX_DWARF_EXPLOSION1`, flat, growing by 170, past 25 fading by 10;
+- 75 tongues of `FX_DWARF_EXPLOSION4` round the middle, leaning outward, 21 to 33 high, their scale growing by 4 a second, past 1.3 fading by 4;
+- 150 glowing sparks and 60 pieces of debris of `FX_DWARF_EXPLOSION3`; the debris falls by 300 ± 50 and bounces on the ground without loss (`0x7645C0`).
+
+The night darkens the crater and the tongues, nothing else.
+
+Compared with footage of the original: the streaks run level to the target while he leans, pale fire at the muzzle turns into red-brown sparks that hang for about a second, and the mortar leaves a flaming ring with a dark middle and then a dark round crater.
+
+Ours differ: the Direct3D light (1, 0.8, 0.4) that the three systems throw on figures is missing; the effects other than the crater are drawn over the finished picture without a depth test; other players in a network game do not see them. The dice are our own, so no two particles agree with the original's.
 
 ### Back-breaker (1010)
 

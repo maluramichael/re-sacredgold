@@ -128,6 +128,8 @@ Umgesetzt (Spalte der Rollen in `kSpecs`):
 | alle anderen | Treffer der Angriffe, Hardhit und Rundum aller Klassen (842, 860, 862, 864 wie oben) | `HitGreenBig`, `HitGreen`, `HitVamp`, `HitDark` |
 | | alle übrigen Zauber (1 bis 72) und Künste (1004 bis 1008, 1010 bis 1016, 1022 bis 1033, 1042 bis 1053, 1082 bis 1089, 1094 bis 1103) | allgemeine Sätze `AuraRise`, `ImpactBurst`, `ZoneGlow`, `BoltGlow` in der Farbe, die die Kunst für ihre Punkte hatte |
 
+The muzzle fires and the impact of the Dwarf's mortar 1086 and cannon 1087 are not presets of this table: `scene/gun_fx.h`, [kampfkuenste.md](../combat/kampfkuenste.md) "The fires of the gun arts".
+
 Eigene Festlegungen (Annahmen, nicht aus der Exe):
 
 - Die Sätze der Zauber und der allgemeinen Wirkungen nehmen vom Original nur den FX-Typ und die Bilder (Katalog in OpenSacred `effects.md`); Form, Anzahl, Größe, Geschwindigkeit und Farbe sind geschätzt, in den Farben der alten Punkte der Kunst oder der Zauberfarbe der Klasse. Das Original zeichnet vieles davon mit eigener Geometrie (Wendeln, Lichtschläge, Bodenzeichen, Eisberge, Modelle), die hier fehlt.
@@ -137,4 +139,4 @@ Eigene Festlegungen (Annahmen, nicht aus der Exe):
 - Höchstens 192 Systeme laufen zugleich (`kMaxSystems`, das älteste fällt weg), von den Ereignissen liegen höchstens 128 bereit.
 - Der Halbmesser einer Fläche in Welteinheiten wird mit 0,659 (waagerecht) und 0,736 (zum Betrachter) in den Modellrahmen umgerechnet (`game/coords.h`, `kWorldToModelX` und `kWorldToModelY`).
 
-Offen: Wirkungen von Dunkelelfe, Waldelfe, Vampirin, Zwerg, Dämonin und Gladiator über die Treffer und die allgemeinen Sätze hinaus (Fallen, Pfeile, Gestalten, Kanone, Scheibe der Hölle, Ringe des Gladiators 842 mit 1015 und 1016), Lichter der Systeme in der Nacht (`Lights` in `effects.md`), Töne, Systeme mit Modellen, Rampen der Farben (hier Alpha nach dem Leben), Vergleich mit Bildern des laufenden Originals.
+Offen: Wirkungen von Dunkelelfe, Waldelfe, Vampirin, Zwerg, Dämonin und Gladiator über die Treffer und die allgemeinen Sätze hinaus (Fallen, Pfeile, Gestalten, Flammenwerfer des Zwergs 1085, Scheibe der Hölle, Ringe des Gladiators 842 mit 1015 und 1016), Lichter der Systeme in der Nacht (`Lights` in `effects.md`), Töne, Systeme mit Modellen, Rampen der Farben (hier Alpha nach dem Leben), Vergleich mit Bildern des laufenden Originals.

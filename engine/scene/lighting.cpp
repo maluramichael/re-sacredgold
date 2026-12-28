@@ -58,13 +58,14 @@ int hero_light_radius(int hero_class, bool torch, int night, bool dungeon) {
     return r;
 }
 
-void draw_world_light(Renderer& r, const game::View& v, game::GameSession& s, const std::vector<LightSource>& statics,
-                      int minute_of_day) {
+WorldLight world_light(const game::View& v, game::GameSession& s, const std::vector<LightSource>& statics,
+                       int minute_of_day) {
+    WorldLight light;
     const game::Hero& h = s.game().hero();
     const game::SectorData* sector = s.store().peek(h.cell_x() / kSectorCells, h.cell_y() / kSectorCells);
-    const bool dungeon = sector && sector->ls.sector.dungeon;
-    const int night = game::night_level(minute_of_day);
-    if (!dungeon && night <= 0) return;
+    light.dungeon = sector && sector->ls.sector.dungeon;
+    light.night = game::night_level(minute_of_day);
+    if (!light.dark()) return light;
 
     bool torch = false;
     int hero_class = 0;
@@ -76,23 +77,29 @@ void draw_world_light(Renderer& r, const game::View& v, game::GameSession& s, co
     }
     // Nur die Quellen, die ins Bild reichen.
     const double x0 = v.world_x(0), x1 = v.world_x(v.width), y0 = v.world_y(0), y1 = v.world_y(v.height);
-    std::vector<LightSource> lights;
+    std::vector<LightSource>& lights = light.lights;
     for (const LightSource& l : statics)
         if (l.x + l.radius >= x0 && l.x - l.radius <= x1 && l.y + l.radius >= y0 && l.y - l.radius <= y1)
             lights.push_back(l);
     const double lift = s.game().hero_height() * game::kModelPixels * game::kViewCos;
     lights.push_back({game::units_to_px_x(h.x, h.y), game::units_to_px_y(h.x, h.y) - lift,
-                      hero_light_radius(hero_class, torch, night, dungeon)});
+                      hero_light_radius(hero_class, torch, light.night, light.dungeon)});
     if (const int glow = s.has_combat() ? s.combat().arts().art_light() : 0)  // art 20
         lights.push_back({lights.back().x, lights.back().y, glow});
+    return light;
+}
 
+uint32_t WorldLight::at(double wx, double wy) const {
+    return dark() ? light_colour(light_level(lights, wx, wy), night, dungeon) : 0xFFFFFFFFu;
+}
+
+void draw_world_light(Renderer& r, const game::View& v, const WorldLight& light) {
+    if (!light.dark()) return;
     const float step = float((std::max)(12.0, kGridStep * v.zoom));
     const int nx = int(std::ceil(float(v.width) / step)), ny = int(std::ceil(float(v.height) / step));
     std::vector<uint32_t> above(size_t(nx) + 1), below(size_t(nx) + 1);
     const auto row = [&](int j, std::vector<uint32_t>& out) {
-        for (int i = 0; i <= nx; ++i)
-            out[size_t(i)] =
-                light_colour(light_level(lights, v.world_x(i * step), v.world_y(j * step)), night, dungeon);
+        for (int i = 0; i <= nx; ++i) out[size_t(i)] = light.at(v.world_x(i * step), v.world_y(j * step));
     };
     std::vector<Vertex> tri;
     tri.reserve(size_t(nx) * ny * 6);
@@ -110,6 +117,11 @@ void draw_world_light(Renderer& r, const game::View& v, game::GameSession& s, co
     }
     r.set_alpha_test(false);
     r.draw_triangles(0, tri.data(), int(tri.size()), BlendMode::Multiply, DepthMode::Off);
+}
+
+void draw_world_light(Renderer& r, const game::View& v, game::GameSession& s, const std::vector<LightSource>& statics,
+                      int minute_of_day) {
+    draw_world_light(r, v, world_light(v, s, statics, minute_of_day));
 }
 
 }  // namespace sacred::scene
