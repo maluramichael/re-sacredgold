@@ -15,6 +15,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "flow/autopilot.h"
+#include "flow/autopilot_gates.h"
 #include "flow/showcase.h"
 #include "game/game.h"
 #include "game/session.h"
@@ -273,6 +274,41 @@ SACRED_TEST_DATA(autopilot_gate_reaches_one_cell) {
         check(starts > 20 && missed.empty(), std::string(k.name) + ", from " + std::to_string(starts) +
                                                  " cells, longest " + std::to_string(longest) + " s, missed:" + missed);
     }
+}
+
+// The portal beside the plinth of 41_herz took him up while he still waited, and the hunt below never ended (SAC-6342).
+SACRED_TEST(autopilot_gate_taken_early) {
+    const game::CellPos plinth{6051, 2515, 0}, palace{2348, 1943, 0}, elsewhere{2384, 2037, 0};
+    const auto lands_on = [](const std::string& route, const game::CellPos& from, const game::CellPos& to) {
+        return gate_taken_early(parse_route("probe", route), 0, from, to);
+    };
+    const std::string gate = "gate 6050 2521 2348 1943\n";
+    const std::string route = "wait 10\nhunt 6063 2514 20\nshot a\nmarch 6055 2516 2\narea 6048 2514\n" + gate;
+    check(lands_on(route, plinth, palace) == 5, "goes on at the gate");
+    check(lands_on(route, plinth, elsewhere) == 0, "another teleport changes nothing");
+    check(lands_on(route, {2340, 1943, 0}, palace) == 0, "walking up to the place is no teleport");
+    check(lands_on("wait 10\nexpect quest 74 open\n" + gate, plinth, palace) == 0, "a check is never left out");
+    check(lands_on("wait 10\ngate 10 10 900 900\n" + gate, plinth, palace) == 0, "only the next gate counts");
+    check(lands_on("wait 10\n", plinth, palace) == 0, "no gate left");
+}
+
+SACRED_TEST_DATA(autopilot_goes_on_behind_a_gate) {
+    const Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 1;
+    cfg.exe_path_search = true;
+    cfg.sector_functions = false;
+    game::GameSession s(vfs, cfg);
+    s.load_all();
+    WalkView v(s);
+    s.game().place_hero({6051, 2515, 0});
+    Autopilot pilot({parse_route("probe", "limit 20\nwait 5\nhunt 6063 2514 20\ngate 6050 2521 2348 1943\n")}, "",
+                    [](const std::string&) {});
+    for (int i = 0; i < 1500 && pilot.result() == AutopilotResult::Running; ++i) {
+        if (i == 60) s.game().place_hero({2348, 1943, 0});
+        pilot.frame(v);
+    }
+    check(pilot.result() == AutopilotResult::Done, "the portal took him during the wait: the hunt is left out");
 }
 
 SACRED_TEST(autopilot_showcase_window) {

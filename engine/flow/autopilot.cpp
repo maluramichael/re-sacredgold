@@ -13,6 +13,7 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "flow/autopilot_aim.h"
+#include "flow/autopilot_gates.h"
 #include "flow/autopilot_gear.h"
 #include "flow/autopilot_items.h"
 #include "flow/autopilot_march.h"
@@ -107,13 +108,6 @@ uint32_t fnv(const std::string& s) {
     uint32_t h = 2166136261u;
     for (const char c : s) h = (h ^ uint8_t(c)) * 16777619u;
     return h;
-}
-
-// The hero stands where this "gate <x> <y> <tx> <ty>" leads, and the way there is a teleport, not a step.
-bool beyond_gate(const game::Hero& h, const RouteStep& gate) {
-    if (gate.verb != "gate" || gate.args.size() < 4) return false;
-    const int tx = number(gate, 2), ty = number(gate, 3);
-    return cells(number(gate, 0), number(gate, 1), tx, ty) > 30 && cells(h.cell_x(), h.cell_y(), tx, ty) <= 5;
 }
 
 }  // namespace
@@ -1849,6 +1843,20 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
         // Steht der Held 40 s still, obwohl der Schritt ihn bewegen soll: Lage in den Bericht (zur Fehlersuche).
         if (session && session->has_character() && v.state() == State::Playing) {
             const game::Hero& h = session->game().hero();
+            // The click on a plinth can walk him onto the portal it opens (41_herz): the steps left on the other side
+            // would hold him for ever where no portal leads back.
+            const interact::Interaction* in = v.interaction();
+            const size_t gate = still_x_ < 0 || !errand_.verb.empty()
+                                    ? index_
+                                    : gate_taken_early(sec, index_, {still_x_, still_y_, h.floor}, h.cell());
+            game::CellPos back;
+            if (gate != index_ && !(in && MarchDoors(*session, *in).portal_near(h.cell(), kPortalReach, back))) {
+                say(format("already through \"%s\" during \"%s\"", sec.steps[gate].text().c_str(), s.text().c_str()));
+                index_ = gate;
+                st_ = StepState();
+                still_x_ = h.cell_x(), still_y_ = h.cell_y(), still_since_ = frames_;
+                continue;
+            }
             const bool travels = s.verb == "walk" || s.verb == "march" || s.verb == "gate" || s.verb == "open";
             if (h.cell_x() != still_x_ || h.cell_y() != still_y_ || !travels) {
                 still_x_ = h.cell_x(), still_y_ = h.cell_y(), still_since_ = frames_;
@@ -1876,7 +1884,7 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
         // gate after it finds him on the other side.
         const bool through = s.verb == "march" && session && session->has_character() &&
                              index_ + 1 < sec.steps.size() &&
-                             beyond_gate(session->game().hero(), sec.steps[index_ + 1]);
+                             beyond_gate(session->game().hero().cell(), sec.steps[index_ + 1]);
         const Step r = through ? Step::Done : run_step(v, s);
         if (r == Step::Busy) return emit();
         if (r == Step::Done) {
