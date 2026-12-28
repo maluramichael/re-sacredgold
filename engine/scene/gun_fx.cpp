@@ -180,15 +180,20 @@ ImpactLook impact_look(double t) {
 
 struct GunFx::Brush {
     const Art& art;
-    const GunSpot& spot;
-    float unit = float(game::kModelPixels * art.view.zoom);
-    float ox = float(art.view.screen_x(game::units_to_px_x(spot.ux, spot.uy)));
-    float oy = float(art.view.screen_y(game::units_to_px_y(spot.ux, spot.uy)));
+    float unit, ox, oy, base;
+
+    // Not an aggregate: MSVC refuses to initialise one with defaults inside a lambda (C2440).
+    Brush(const Art& a, const GunSpot& spot)
+        : art(a),
+          unit(float(game::kModelPixels * a.view.zoom)),
+          ox(float(a.view.screen_x(game::units_to_px_x(spot.ux, spot.uy)))),
+          oy(float(a.view.screen_y(game::units_to_px_y(spot.ux, spot.uy)))),
+          base(spot.base) {}
 
     Vertex at(const Vec3& p, float u, float v, uint32_t colour) const {
         Vertex q;
         q.x = ox + unit * p.x;
-        q.y = oy + unit * (float(game::kViewSin) * p.y - float(game::kViewCos) * (spot.base + p.z));
+        q.y = oy + unit * (float(game::kViewSin) * p.y - float(game::kViewCos) * (base + p.z));
         q.u = u;
         q.v = v;
         q.color = colour;
@@ -265,7 +270,7 @@ void GunFx::add_craters(const Art& art, std::vector<SceneObject>& out) const {
         const char* name = i.second_crater ? "FX_KRATER04" : "FX_KRATER03";
         o.draw = [art, spot = i.spot, colour, name](Renderer& r) {
             constexpr float kCraterHalf = 50.0f;
-            Brush{art, spot}.flat(name, kCraterHalf, colour, BlendMode::Alpha);
+            Brush(art, spot).flat(name, kCraterHalf, colour, BlendMode::Alpha);
             r.set_alpha_test(true);  // as the scene has it
         };
         out.push_back(std::move(o));
@@ -274,7 +279,7 @@ void GunFx::add_craters(const Art& art, std::vector<SceneObject>& out) const {
 
 void GunFx::draw(const Art& art, const WorldLight& light) const {
     for (const Impact& i : impacts_) {
-        const Brush brush{art, i.spot};
+        const Brush brush(art, i.spot);
         const ImpactLook look = impact_look(i.clock);
         if (look.flash_alpha > 0)
             brush.flat("FX_DWARF_EXPLOSION2", look.flash_half, argb(look.flash_alpha, 1, 1, 1), BlendMode::Additive);
@@ -290,7 +295,7 @@ void GunFx::draw(const Art& art, const WorldLight& light) const {
             brush.sparks("FX_DWARF_EXPLOSION3", i.sparks, l, kImpactLayers[l].ramp);
     }
     for (const Shot& s : shots_)
-        for (int l = 0; l < kLayers; ++l) Brush{art, s.foot}.sparks("PARTICLE_SHOOT", s.sparks, l, kShotLayers[l].ramp);
+        for (int l = 0; l < kLayers; ++l) Brush(art, s.foot).sparks("PARTICLE_SHOOT", s.sparks, l, kShotLayers[l].ramp);
 }
 
 // ---- The run ---------------------------------------------------------------------------------------------------
