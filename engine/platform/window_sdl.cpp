@@ -61,7 +61,7 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
     sdl_->win->set_content_size(width_, height_);
     constexpr bool kIntegerScale = false, kBlurBorders = false;
     sdl_->win->set_presentation(kIntegerScale, kBlurBorders);  // 1:1, die Engine rendert in der Größe der Zeichenfläche
-    sdl_->win->take_resized();  // die Anfangsgröße ist keine Änderung
+    sdl_->win->take_resized();                                 // die Anfangsgröße ist keine Änderung
     resized_ = false;
 }
 
