@@ -9,7 +9,8 @@ Template: re-playbook/templates/tools/shots.py (handbook 21). docs/images/shots.
     menu   | Main menu               | -preview menu -shot-at 4
 Own to re-sacredgold: in the arguments {shot} is the picture file (the line takes it itself, with "shot {shot}" in its
 -script) and {repo} the repository; the arguments "-" mean that the call is not known, the picture is kept as it is;
-lines below "# not in the README" are checked and taken but not shown in the gallery.
+lines below "# not in the README" are checked and taken but not shown in the gallery; the game data are where
+tools/machine.py finds them, or in GAME_DIR.
 Every picture: engine in background mode (no window, no focus, no sound), fixed size, from its own frame buffer, saved
 as docs/images/<name>.jpg. The engine must be deterministic then: the same scene gives the same picture.
 The gallery stands between <!-- gallery:start --> and <!-- gallery:end --> in the README, two columns.
@@ -23,6 +24,9 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import machine
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -92,17 +96,14 @@ def check(shots, visible) -> int:
 
 
 def game_folder() -> Path:
-    # In a worktree the game data lie in the main work tree.
-    git = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                         capture_output=True, text=True, check=True)
-    return Path(git.stdout.strip()).parent / ".local/game"
+    return Path(os.environ.get("GAME_DIR") or machine.game_folder())
 
 
 def take(shots, copy: Path | None) -> list[str]:
     from PIL import Image
     if sys.platform not in EXE:
         raise SystemExit(f"no engine for {sys.platform} in EXE")
-    exe, data = REPO / EXE[sys.platform], Path(os.environ.get("GAME_DIR") or game_folder())
+    exe, data = REPO / EXE[sys.platform], game_folder()
     for path in (exe, data):
         if not path.exists():
             raise SystemExit(f"not there: {path}")

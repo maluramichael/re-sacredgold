@@ -2,14 +2,10 @@
 
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import machine
-
-Machine settings (XP test machine, source of the game data, folder for pictures) are in .local/machine.json, which is
-gitignored and only on the own computer. Template: tools/machine.example.json.
 """
 from __future__ import annotations
 
 import contextlib
-import json
 import os
 import subprocess
 import sys
@@ -37,17 +33,6 @@ def main_worktree(repo: Path = REPO) -> Path:
     """The folder with the common .git: a linked work tree has no .local of its own."""
     common = git("rev-parse", "--path-format=absolute", "--git-common-dir", repo=repo)
     return Path(common).parent if common else repo
-
-
-def config(repo: Path = REPO, required: bool = True) -> dict:
-    """.local/machine.json of this work tree, else of the main one. Without it: an error, or {} when not required."""
-    for folder in (repo, main_worktree(repo)):
-        file = folder / ".local/machine.json"
-        if file.is_file():
-            return json.loads(file.read_text(encoding="utf-8-sig"))
-    if required:
-        sys.exit("no machine settings: copy tools/machine.example.json to .local/machine.json and fill it in")
-    return {}
 
 
 def hidden() -> dict:

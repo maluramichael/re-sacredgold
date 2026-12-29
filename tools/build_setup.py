@@ -7,7 +7,7 @@ last one stays in the CMake cache (handy locally); the workflow always gives one
 the tests with the game data in .local/game too (only locally, GitHub has none). Without game data the test program
 gets an empty folder: cases that need the data report themselves as skipped (handbook 13, need_game_data).
 
-Needs tools/build.py of the project with --no-test and --version, which needs neither .local/machine.json nor game data.
+Needs tools/build.py of the project with --no-test and --version, which needs no game data.
 
 Template: re-playbook/templates/tools/build_setup.py (handbook 13). In a project only the block "Project" changes.
 """
