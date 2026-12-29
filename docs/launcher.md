@@ -12,7 +12,7 @@
 | `launcher/main.cpp` | `WinMain`, outside Windows `main` |
 | `launcher/art/` | title picture, lettering, spine and icon |
 
-It runs on Windows XP and later (v141_xp, static runtime, subsystem 5.01) and on Linux with SDL2 ([building.md](building.md#linux)). The macOS build makes it from the same code (`tools/build-mac.sh`, `tools/install-mac.sh`).
+It runs on Windows XP and later (v141_xp, static runtime, subsystem 5.01) and on Linux with SDL2 ([building.md](building.md#linux)). The macOS build makes it from the same code (`tools/build-mac.sh`, `tools/install-mac.sh`, [macos.md](macos.md)).
 
 Outside Windows it offers no exclusive full screen and no Direct3D renderer, and recording to MP4 is greyed because it needs Direct3D 9. There is no setup and no registry: the game folder is `-data`, `game_dir` or the launcher's own folder.
 

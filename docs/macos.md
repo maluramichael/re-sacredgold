@@ -14,7 +14,7 @@ Das erste Konfigurieren lädt anvil (gemeinsamer Code, fester Tag in `CMakeLists
 
 Spielordner: die eigene GOG-Fassung 2.28, der Ordner mit `PAK/`, `World/`, `bin/`, `scripts/`. Er liegt außerhalb des Repos und wird nie eingecheckt. Spielstände und `sacred.ini` liegen neben dem Programm.
 
-Installieren: `sh tools/install-mac.sh` kopiert `sacred` in den Spielordner (Standard `~/Games/sacred`). Start über das Terminal, ohne `-data`, weil das Programm den Ordner um sich herum erkennt:
+Installieren: `sh tools/install-mac.sh` kopiert `sacred` und den Launcher (`re-sacredgold-launcher`, [launcher.md](launcher.md)) in den Spielordner (Standard `~/Games/sacred`). Start über das Terminal, ohne `-data`, weil das Programm den Ordner um sich herum erkennt:
 
 ```
 cd ~/Games/sacred && ./sacred
@@ -87,6 +87,7 @@ Mit Homebrews `sdl2` bleibt ein Programm unter AddressSanitizer und ThreadSaniti
 
 - `sacred_test` gegen die GOG-Daten 2.28 auf dem Mac, ohne die Windows-Fälle (Setup, Launcher, Anzeige, Fensternachrichten, IMA-ADPCM-Gegenprobe über ACM): alle anderen Fälle laufen. Die Vergleiche mit den Windows-Referenzbildern (`../oracle`) laufen nur, wenn der Ordner neben dem Spielordner liegt.
 - Der Autopilot (`-autopilot`, Hintergrundmodus) spielt Programmstart, Heldenwahl, Kapelle und den Weg hinaus durch: Hauptmenü, Optionen, Heldenwahl, Spielwelt mit Figuren, Truhe und Hilfetexten sind sichtbar, 700 Bilder/s im Soft-Renderer.
+- Launcher (2026-12-29, GitHub runner macOS 15): it builds, and the launcher and game folder cases that need no game data pass. Not tried: the window on a Mac, and Play with game data.
 
 ## Offen
 
