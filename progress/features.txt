@@ -51,6 +51,7 @@ Game | Script interpreter runs all function blocks | script_flow_synthetic,scrip
 Game | Script host places creatures and objects | flow_session_seraphim,flow_classes_start
 Game | Creatures walk and idle | flow_scene_actors
 Game | Creature AI and attacks | combat_creature_attacks,combat_hero_death
+Game | Creatures with bows shoot from a distance | combat_creature_archer_shoots,combat_creature_archer_wall,combat_creature_archer_distance,combat_creature_archer_blade,combat_creature_archer_undead,net_world_creature_arrow
 Game | NPC dialogs | interact_dialog
 Game | Traders | trade_script_marks,trade_merchants_and_stock,trade_buy_and_sell,trade_save_keeps_stock
 Game | Blacksmith | smith_price_and_shares,smith_fill_and_empty,smith_upgrades_in_tables,smith_work_on_blade,smith_window_flow,smith_dwarf_own
