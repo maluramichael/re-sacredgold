@@ -112,6 +112,9 @@ void draw_film(Renderer& r, TextureId tex, int film_w, int film_h, bool compat_v
         if (src.empty()) return;
         dst.w *= float(src.w) / 638.0f;
         dst.h *= float(src.h) / 478.0f;
+        // Direct3D 7 samples a pixel at its whole coordinate, our renderers half a pixel further.
+        dst.x += 0.5f;
+        dst.y += 0.5f;
     }
     r.set_filter(TextureFilter::Linear);
     r.draw_sprite(tex, src, dst, 0xffffffffu, BlendMode::Opaque);

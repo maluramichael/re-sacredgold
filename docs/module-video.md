@@ -108,7 +108,7 @@ Belegt: das Windows SDK 7.1A enthält kein `qedit.h`. `engine/video/sample_grabb
 
 On the second way the picture sits about 52 pixels higher (at 1024x768), its top 33 rows are lost and the lowest 50 screen rows stay black. `draw_film` (`engine/video/movie_screen.cpp`) does both, `GameShell` picks by the player's `Settings.cfg` (`original_compat_video`, `engine/ui/settings.h`); without that file the whole picture is stretched, as with the GOG file.
 
-The recordings of the oracle show the second way, because a hook does not see the films of the first (`tools/oracle/native/run.py --movies` removes the line). `intro_film_vs_oracle` compares it with `p05-intro-000` to `-014`. The first way is read from the exe only and has no recording.
+The recordings of the oracle show the second way, because a hook does not see the films of the first (`tools/oracle/native/run.py --movies` removes the line). `intro_film_vs_oracle` compares it with `p05-intro-000` to `-014`: 14 pictures differ in 0 permille of the pixels (more than 24 in a channel), the almost black first one in 1. Direct3D 7 samples a pixel at its whole coordinate, so the quad is drawn half a pixel further here; without that the edges differed by up to 16 permille. The first way is read from the exe only and has no recording.
 
 ## Messwerte
 
