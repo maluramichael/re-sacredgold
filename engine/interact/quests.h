@@ -5,11 +5,11 @@
 // Hauptquest-Gegenstände. Ohne Windows-Header, ohne Fenster (das Fenster: engine/hud/quest_book.h).
 //
 // Herkunft: Questflags und Abschnitte führt der Interpreter (engine/script, OpenSacred docs/re/netscript.md
-// "Quests"); QuestBook mit 0B Quest, 0B Art (0 Titel, 1 Zeile), 01 Textschlüssel (openheilig, docs/module-
-// script.md); der Kompass zeigt auf eine Zelle (63: 0B x, 0B y oder 01 Ort) oder ein benanntes Objekt (64); das
-// letzte 0B nennt die Quest (0x49A4B0, 0x49AC80). Einen Eintrag gibt es erst ab dem Betreten (0x46C160), vorher
-// gehen Zeilen und Ziele verloren (0x4961C1), und er hält zehn Zeilen (0x496215). Die Schlüssel werden erst beim Zeigen
-// über global.res aufgelöst (Spieltexte stehen nicht im Repo).
+// "Quests"); QuestBook mit 0B Quest, 0B Art (0 Titel, 1 Zeile), 01 Textschlüssel (openheilig,
+// docs/module-script.md); der Kompass zeigt auf eine Zelle (63: 0B x, 0B y oder 01 Ort) oder ein benanntes Objekt
+// (64); das letzte 0B nennt die Quest (0x49A4B0, 0x49AC80). Einen Eintrag gibt es erst ab dem Betreten (0x46C160),
+// vorher gehen Zeilen und Ziele verloren (0x4961C1), und er hält zehn Zeilen (0x496215). Die Schlüssel werden erst
+// beim Zeigen über global.res aufgelöst (Spieltexte stehen nicht im Repo).
 #include <cstdint>
 #include <string>
 #include <vector>

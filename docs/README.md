@@ -12,6 +12,7 @@ Eine Zeile je Datei. Suchen mit `git grep "Begriff" docs`.
 - [progress.md](progress.md): Fortschritt aus dem letzten vollen Testlauf (erzeugt)
 - [manual.md](manual.md): install, launcher, keys, extras, saves, multiplayer, mods (English)
 - [building.md](building.md): requirements, build and test commands, command line, autopilot, master server, folders (English)
+- [macos.md](macos.md): nativer macOS-Build
 - [testing.md](testing.md): what testers can play, with videos of the original (English)
 
 ## Spiel durchspielen
@@ -24,6 +25,11 @@ Eine Zeile je Datei. Suchen mit `git grep "Begriff" docs`.
 - [module-audio.md](module-audio.md): Ton, Musik, Tonprofile
 - [module-combat.md](module-combat.md): Kampf, Waffen, Tod, Erfahrung
   - [combat/kampfkuenste.md](combat/kampfkuenste.md): Kampfkünste im Spiel
+    - [combat/kampfkuenste/ablauf.md](combat/kampfkuenste/ablauf.md): Bedienung, Ablauf, Regeln für alle Künste
+    - [combat/kampfkuenste/klassen.md](combat/kampfkuenste/klassen.md): Künste je Klasse und gerufene Kreaturen
+    - [combat/kampfkuenste/combos.md](combat/kampfkuenste/combos.md): Combos
+  - [combat/nachtform.md](combat/nachtform.md): Nachtform der Vampirin
+  - [combat/creature-spells.md](combat/creature-spells.md): Zauber der Kreaturen
   - [combat/messung-original.md](combat/messung-original.md): Messungen gegen das laufende Original
 - [module-events.md](module-events.md): Ereignisbus und Erfolge, Sitzungsstatistik, Beute-Protokoll, Schadensanzeige
 - [module-flow.md](module-flow.md): vom Menü ins Spiel, Skript-Host, Kreaturen und Objekte
@@ -35,6 +41,8 @@ Eine Zeile je Datei. Suchen mit `git grep "Begriff" docs`.
 - [module-hud.md](module-hud.md): Spieloberfläche, Inventar, Werte
   - [hud/questbuch-karten.md](hud/questbuch-karten.md): Questbuch, Weltkarte, Übersichtskarte
   - [hud/zusatzfunktionen.md](hud/zusatzfunktionen.md): Punkte verteilen, Vergleich, Lootfilter, Truhe, Cheats
+  - [hud/inventar.md](hud/inventar.md): Inventar, Werte, Händlerfenster, Combos-Seite
+  - [hud/layout.md](hud/layout.md): Layout, Töne, Minikarte, hohe Auflösungen
 - [module-interact.md](module-interact.md): Anklicken, Behälter, Türen, Händler, Aufheben
 - [module-model.md](module-model.md): Granny-Modelle und Animationen
 - [module-mods.md](module-mods.md): Technik des Mod-Supports
