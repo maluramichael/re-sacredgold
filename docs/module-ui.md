@@ -117,7 +117,7 @@ Eigene Ergänzung der Engine nach re-playbook HANDBUCH 37, im Original gibt es n
 
 | Reiter | Zeilen (Schlüssel der `sacred.ini`) | Wirkung |
 |---|---|---|
-| Interface | `ui_scale` (auto, 1, 1.5, 2, 2.5, 3, 4), `ui_integer` | sofort (`Frontend::ui_scale` liest den Stand in jedem Bild) |
+| Interface | `ui_scale` (auto, 1, 1.5, 2, 2.5, 3, 4), `ui_integer`, `performance_display`, `performance_corner` | sofort (`Frontend::ui_scale` liest den Stand in jedem Bild) |
 | Graphics | `vsync`, `detail_level`, `fsaa`, `map_alpha`, `screen_quake` | `map_alpha` und `screen_quake` sofort; `vsync` nach einem Neustart; `detail_level` und `fsaa` speichert das Spiel nur (wertet es noch nicht aus) |
 | Sound | `music_volume`, `sfx_volume`, `voice_volume`, `sound` | Musik und Effekte sofort (`Soundtrack`), Sprache und `sound` nur gespeichert |
 | Controls | `menu_key` | sofort |
@@ -147,6 +147,12 @@ Tests: `tests/test_teleporter.cpp` (`teleporter_list`, `teleporter_every_place_l
 **Abweichungen vom Baustein und offene Punkte.** `Menu::draw` zeichnet das Menü nicht: es gibt keine Trefferflächen und es ist auf 160 Pixel Breite gebaut, deshalb zeichnet `InternalMenu` über die öffentliche Schnittstelle selbst (Reiter und Zeilen wählt es über `nav`, weil `Menu` kein `set_tab` hat). Zahleneingabe und Maus fehlen im Baustein und sind darum herum gebaut (Hinweis für das Playbook: Eingabefelder für Zahlen und Trefferflächen wären im Baustein sinnvoll). Offen: der Reiter Sprache (die Spieldaten haben eine feste Sprache; die Beschriftungen des Menüs folgen der Windows-Oberfläche, `-menulang de|en` geht vor) und der Reiter Spielstände (bleiben im Esc-Menü), die Zeile `violence` (ihre Sichtbarkeit hängt an der `Settings.cfg`, `original_shows_violence`), `waypoint_map` und die Fensterwahl (Auflösung, Modus, Renderer: brauchen Neustart und bleiben im Launcher bzw. im Optionsfenster des Esc-Menüs).
 
 Geprüft: `tests/test_internal_menu.cpp` (Tabelle ohne doppelte Kennungen, Beschriftungen in beiden Sprachen, Zahlengrenzen wie `parse_settings`, Store, Sichtbarkeit der Entwickler-Reiter, `set_allowed`, Befehle der Cheat-, Teleporter- und Entwickler-Reiter, Zahleneingabe, Maus, Tastenfang) und `tests/test_launcher.cpp` (`menu_key` hat ein Bedienelement, `-menukey` ist sein Alias). Im Bild geprüft am 09.12.2026 mit `sacred.exe -script ... -shot` im Hintergrundmodus: Reiter Interface und Sound mit Wertänderung (Effekte 64 auf 69, danach in der Datei), mit `-cheat-menu` und deutscher Sprache alle acht Reiter, Heilen, Tempo und Teleport zum Schmied, mit `-original -cheat-menu` nur die fünf Einstellungs-Reiter. Nicht an der Tastatur ausprobiert: F10 gegen den Menümodus von Windows (`window.cpp` schluckt `SC_KEYMENU`), Tastenfang mit echten Tasten, Mausrad.
+
+## Performance display (SAC-7139)
+
+The display of anvil (`re/perf.h`, re-playbook handbook 52): off by default, **Ctrl+F11** goes through small, detailed and off, in menus, movies, loading screens and in the game, also in original mode (it is a tool, not part of the game). Settings `performance_display = off|small|detailed` and `performance_corner` (default `top_right`) in `sacred.ini`, the launcher (page Picture) and the F10 menu (tab Interface). F11 without Ctrl stays whatever it is bound to.
+
+The renderers draw it in `end_frame` after the capture (`engine/gfx/renderer_overlay.cpp`), so `-shot`, script shots, save thumbnails and recordings never hold it. It is also switched off under the autopilot, `-shot`, `-script` and in hidden runs (`engine/core/performance_display.h`); `SACRED_PERF_TEST` lifts only the last one, for a test of the display itself. In a network game the host reports the round trip to every player, a guest the one to the host, both the packet totals; lost packets are not counted (`app/net_play.cpp`, `report_performance`).
 
 ## Tastenbelegung und Quick cast (#3347)
 

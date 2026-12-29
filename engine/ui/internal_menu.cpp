@@ -169,6 +169,14 @@ constexpr Text kLabels[] = {
     {"pickup_auto", "Pick up automatically", "Automatisch aufheben"},
     {"auto_track", "Track the attacked enemy", "Angegriffenen Gegner verfolgen"},
     {"compare_tooltip", "Item tooltip compares with worn", "Tooltip vergleicht mit Getragenem"},
+    {"performance_display", "Performance display", "Leistungsanzeige"},
+    {"performance_corner", "Corner of the display", "Ecke der Anzeige"},
+    {"small", "small", "klein"},
+    {"detailed", "detailed", "ausführlich"},
+    {"top_left", "top left", "oben links"},
+    {"top_right", "top right", "oben rechts"},
+    {"bottom_left", "bottom left", "unten links"},
+    {"bottom_right", "bottom right", "unten rechts"},
     {"loot_filter", "Unwanted loot names on the ground", "Namen ungewollter Beute am Boden"},
     {"loot_min_quality", "Loot below this quality is unwanted", "Beute unter dieser Qualität ist ungewollt"},
     {"achievements", "Achievements (engine)", "Erfolge (Engine)"},
@@ -245,6 +253,8 @@ constexpr Text kHints[] = {
      "Speichert 3 Sekunden nach dem Kampf, spätestens nach 180 Sekunden."},
     {"autosave_now", "Same as F6. Saves into the next auto-save slot, also during a fight.",
      "Wie F6. Speichert in den nächsten Platz des Auto-Saves, auch im Kampf."},
+    {"performance_display", "Frames per second and latency. Ctrl+F11 switches it.",
+     "Bilder je Sekunde und Latenz. Strg+F11 schaltet um."},
     {"compare_tooltip", "Shows what is better or worse than the worn item. No effect in original mode.",
      "Zeigt, was besser oder schlechter ist als das Getragene. Im Original-Modus ohne Wirkung."},
     {"loot_filter",
@@ -355,6 +365,7 @@ const std::vector<Entry>& InternalMenu::entries() {
         scale.max = int(std::size(kScaleNames)) - 1;
         v.push_back(scale);
         v.push_back(ini_toggle("ui_integer", "ui", 0));
+        for (const Entry& e : re::perf::menu_entries("ui", "engine")) v.push_back(e);
         // Grafik
         v.push_back(ini_toggle("vsync", "graphics", 1));
         v.push_back(ini_number("detail_level", "graphics", 2, {0, 2, 1}));

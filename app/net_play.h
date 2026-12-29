@@ -20,6 +20,7 @@
 #include "net/browser.h"
 #include "net/peers.h"
 #include "net/udp_socket.h"
+#include "re/perf.h"
 #include "scene/player_figures.h"
 #include "ui/frontend.h"
 #include "ui/settings.h"
@@ -65,6 +66,8 @@ public:
 
     // Je Durchlauf der Hauptschleife (alle Zustände): Pakete annehmen und senden.
     void update(double now);
+    // Latency per player and packet totals go to this display, owned by the caller.
+    void set_performance(re::perf::Display* display) { perf_ = display; }
     // Nach dem Laden: Figuren anlegen, Spieler stellen sich neben den Startpunkt.
     void enter_game(game::GameSession& s, scene::ActorModels& models, TextureLookup& lookup,
                     scene::TexturePages& pages);
@@ -97,6 +100,7 @@ private:
         double clip = 0;
     };
     void open_client_socket();
+    void report_performance();
     void handle_events(const std::vector<net::NetEvent>& events, double now);
     void system_line(const std::string& text, double now);
     const game::HeroSetup& class_setup(game::GameSession& s, uint32_t hero_class);
@@ -132,6 +136,8 @@ private:
     bool chat_open_ = false;
     std::string chat_input_;
     double now_ = 0;
+    re::perf::Display* perf_ = nullptr;
+    std::vector<std::string> perf_peers_;  // names given to perf_ in the last report
 };
 
 }  // namespace sacred

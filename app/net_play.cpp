@@ -294,6 +294,34 @@ void NetPlay::update(double now) {
         client_->update(now);
         handle_events(client_->take_events(), now);
     }
+    report_performance();
+}
+
+void NetPlay::report_performance() {
+    if (!perf_) return;
+    std::vector<std::string> names;
+    const auto peer = [&](const std::string& name, double rtt) {
+        perf_->peer(name, rtt < 0 ? -1.0 : rtt * 1000.0);
+        names.push_back(name);
+    };
+    if (host_) {
+        for (const net::RemotePlayer& p : host_->players()) {
+            // Players without a name all get the same one, so a second one carries its number.
+            const bool taken = std::find(names.begin(), names.end(), p.name) != names.end();
+            peer(taken ? p.name + " (" + std::to_string(p.id) + ")" : p.name, p.rtt);
+        }
+    } else if (client_) {
+        peer("", client_->connected() ? client_->rtt() : -1.0);
+    }
+    if (host_ || client_) {
+        const net::ConnectionStats s = host_ ? host_->stats() : client_->stats();
+        perf_->packets(s.sent, s.received);
+        for (const std::string& old : perf_peers_)
+            if (std::find(names.begin(), names.end(), old) == names.end()) perf_->drop_peer(old);
+    } else {
+        perf_->no_network();
+    }
+    perf_peers_ = std::move(names);
 }
 
 const game::HeroSetup& NetPlay::class_setup(game::GameSession& s, uint32_t hero_class) {

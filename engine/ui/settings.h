@@ -63,6 +63,8 @@
 //   shared_chest = 1|0                gemeinsame Truhe aller Helden (Datei shared_chest.rsc neben der sacred.ini, im
 //                                     internen Menü Reiter Spiel "Gemeinsame Truhe öffnen"; Vorgabe 1); im
 //                                     Original-Modus, unter dem Autopiloten und als Gast im Mehrspieler ohne Wirkung
+//   performance_display = off|small|detailed  frames per second and latency over the picture (Ctrl+F11 switches)
+//   performance_corner  = top_left|top_right|bottom_left|bottom_right (default top_right)
 //   menu_key     = F10               Taste des internen Menüs im Spiel (ui/internal_menu.h): Name wie in
 //                                     ui/key_names.h, erlaubt sind F1 bis F7, F10 bis F12, Insert, Delete, Home, End,
 //                                     Pause, ScrollLock, Backquote; Option -menukey geht vor
@@ -71,6 +73,7 @@
 #include <vector>
 
 #include "gfx/types.h"
+#include "re/perf.h"
 #include "rules/loot_filter.h"
 #include "ui/key_binds.h"
 
@@ -154,6 +157,9 @@ struct UiSettings {
     // Schadensanzeige (app/stats_play.h, Karte 3345); gilt nie im Original-Modus
     bool damage_meter = false;
     bool minimap = false;  // Minikarte (hud/overview_map.h, Karte 3350); gilt nie im Original-Modus
+    // Frame rate and latency over the picture (anvil re/perf.h), also in original mode: a tool, not part of the game.
+    re::perf::Level performance_display = re::perf::kDefaultLevel;
+    re::perf::Corner performance_corner = re::perf::kDefaultCorner;
 
     DisplaySettings display() const {
         DisplaySettings d;
@@ -174,7 +180,8 @@ struct UiSettings {
                autosave_wait_combat == o.autosave_wait_combat && compare_tooltip == o.compare_tooltip &&
                loot == o.loot && loot_key == o.loot_key && achievements == o.achievements &&
                shared_chest == o.shared_chest && damage_meter == o.damage_meter && minimap == o.minimap &&
-               keys == o.keys && quick_cast == o.quick_cast && opt == o.opt;
+               keys == o.keys && quick_cast == o.quick_cast && opt == o.opt &&
+               performance_display == o.performance_display && performance_corner == o.performance_corner;
     }
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };

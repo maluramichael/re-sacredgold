@@ -36,6 +36,7 @@
 #include "core/file.h"
 #include "core/image.h"
 #include "core/log.h"
+#include "core/performance_display.h"
 #include "display.h"
 #include "flow/cheat_actions.h"
 #include "flow/cheats.h"
@@ -195,6 +196,9 @@ private:
     void apply_start_wear();
     bool locate(const flow::ScriptStep& s, float& x, float& y);
     void save_shots(const Image& capture);
+    void open_performance_display();
+    void apply_performance_settings();
+    void performance_key();  // Ctrl+F11
     void log_fps(double now, double frame_ms);
 
     const Options& opt_;
@@ -202,6 +206,8 @@ private:
     std::unique_ptr<Window> window_;
     DisplayControl* display_ = nullptr;
     std::unique_ptr<DisplayControl> display_owner_;
+    re::perf::Display perf_;  // frames per second and latency over the shown picture (Ctrl+F11)
+    bool perf_key_was_down_ = false;
     std::unique_ptr<Renderer> r_;
     std::string ini_;
     UiSettings settings_;
@@ -1054,6 +1060,7 @@ void GameShell::apply_menu_settings(const UiSettings& changed) {
     s.mode = fe_->settings().mode;  // Alt+Enter ändert den Modus nur dort
     settings_ = s;
     fe_->set_settings(s);
+    apply_performance_settings();
     soundtrack_.set_music_volume(float(s.music_volume) / 100.0f);
     soundtrack_.set_effects_volume(float(s.opt.sfx_volume) / 128.0f);
     const bool saved = !auto_.on && save_settings(ini_, s);
@@ -2121,6 +2128,37 @@ void GameShell::open_autopilot() {
     saves_.set_dir(pilot_->save_dir());
 }
 
+void GameShell::apply_performance_settings() {
+    perf_.set_level(settings_.performance_display);
+    perf_.set_corner(settings_.performance_corner);
+}
+
+void GameShell::open_performance_display() {
+    PerformanceRun run;
+    run.autopilot = auto_.on || rec_;
+    run.background = background_mode();
+    run.shot = !opt_.shot_path.empty();
+    run.script = script_ != nullptr;
+    run.test = std::getenv("SACRED_PERF_TEST") != nullptr;
+    perf_.set_allowed(performance_display_allowed(run));
+    apply_performance_settings();
+    r_->set_overlay(&perf_);
+    net_->set_performance(&perf_);
+}
+
+void GameShell::performance_key() {
+    // Its own edge, watched in every frame, with or without Ctrl: F11 alone stays whatever it is bound to.
+    const bool down = window_->key_down(re::perf::kKey);
+    const bool pressed = down && !perf_key_was_down_;
+    perf_key_was_down_ = down;
+    if (!pressed || !perf_.key(re::perf::kKey, window_->key_down(VK_CONTROL))) return;
+    keys_.edge(*window_, re::perf::kKey);  // used up: whatever else is bound to F11 sees no press
+    UiSettings s = fe_->settings();
+    s.performance_display = perf_.level();
+    apply_menu_settings(s);
+    if (menu_.is_open()) menu_.load(s);
+}
+
 void GameShell::draw_overlay(const UiInput& in) {
     if (!pilot_ || !(auto_.showcase || rec_)) return;
     game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
@@ -2186,6 +2224,7 @@ int GameShell::run() {
         log_line("Sitzung: Testskript mit %zu Schritten", script_->size());
     }
     script_input_ = arg_flag("-script-input");
+    open_performance_display();
     if (const char* t = arg_value("-turbo")) turbo_ = (std::max)(1, std::atoi(t));
     start_tp_ = arg_value("-tp");
     start_wear_ = arg_value("-wear");
@@ -2300,6 +2339,7 @@ int GameShell::run() {
             if (sf_.quit) quit_ = true;
         }
         const bool manual = this->manual();
+        if (manual) performance_key();
         shift_ = sf_.shift || (manual && window_->key_down(VK_SHIFT));
         ctrl_ = manual && window_->key_down(VK_CONTROL);
         trace_ms_ = int64_t(flow_ms);

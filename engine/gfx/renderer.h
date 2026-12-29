@@ -15,6 +15,10 @@
 
 #include "gfx/types.h"
 
+namespace re::perf {
+class Display;
+}
+
 namespace sacred {
 
 struct Image;
@@ -103,6 +107,20 @@ public:
     // Ein ganzes Bild (Software-Prüfansichten) skaliert in den Bildspeicher, Seitenverhältnis gehalten,
     // Ränder bleiben in der Löschfarbe. Gleich groß: Pixel für Pixel. Lädt das Bild bei jedem Aufruf hoch.
     virtual void present_image(const Image& img) = 0;
+
+    // Performance display (re/perf.h), owned by the caller. end_frame counts every frame it shows and draws the display
+    // over it after the capture, so no saved picture or recording holds it. nullptr: none.
+    void set_overlay(re::perf::Display* overlay) { overlay_ = overlay; }
+
+protected:
+    bool overlay_shown() const;  // false: end_frame has nothing to draw
+    void draw_overlay();         // inside a frame, after the capture; counts the frame
+
+private:
+    re::perf::Display* overlay_ = nullptr;
+    TextureId overlay_texture_ = 0;
+    uint32_t overlay_revision_ = 0;
+    int overlay_width_ = 0, overlay_height_ = 0;
 };
 
 // Hardware: the renderer of the graphics card, Direct3D 9 on Windows, Metal on macOS. Gdi: the software renderer.

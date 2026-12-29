@@ -165,6 +165,8 @@ std::string format_settings(const UiSettings& s) {
     out += std::string("shared_chest = ") + (s.shared_chest ? "1" : "0") + "\n";
     out += std::string("damage_meter = ") + (s.damage_meter ? "1" : "0") + "\n";
     out += std::string("minimap = ") + (s.minimap ? "1" : "0") + "\n";
+    out += std::string(re::perf::kLevelKey) + " = " + re::perf::kLevelNames[int(s.performance_display)] + "\n";
+    out += std::string(re::perf::kCornerKey) + " = " + re::perf::kCornerNames[int(s.performance_corner)] + "\n";
     out += format_key_settings(s);
     for (const OptKey& k : kOptKeys) out += std::string(k.name) + " = " + std::to_string(s.opt.*k.field) + "\n";
     return out;
@@ -258,6 +260,10 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
             if (parse_int(value, &n) && (n == 0 || n == 1)) s.damage_meter = n != 0;
         } else if (key == "minimap") {
             if (parse_int(value, &n) && (n == 0 || n == 1)) s.minimap = n != 0;
+        } else if (key == re::perf::kLevelKey) {
+            s.performance_display = re::perf::level_from(value);
+        } else if (key == re::perf::kCornerKey) {
+            s.performance_corner = re::perf::corner_from(value);
         } else if (key == "shared_chest") {
             if (parse_int(value, &n) && (n == 0 || n == 1)) s.shared_chest = n != 0;
         } else if (key == "menu_key") {

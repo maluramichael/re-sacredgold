@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "mods/mod_set.h"
+#include "re/launcher/performance.h"
 #include "re/launcher/system.h"
 #include "sacred.h"
 #include "ui/key_names.h"
@@ -178,6 +179,7 @@ void declare_picture(Builder& b) {
                        {"3", "3x"},
                        {"4", "4x"}});
     b.ini(Kind::Check, "ui_integer", "Whole-number size only (sharp pixels)");
+    re::launcher::add_performance_display(b.model, b.page, "game", "");
     b.ini(Kind::Slider, "map_alpha", "Map opacity").with_range(0, 254).whole = true;
 
     b.group = "Detail";
