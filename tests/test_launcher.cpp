@@ -124,7 +124,7 @@ const std::pair<const char*, const char*> kAlias[] = {
     {"-fullscreen", "window"},    {"-exclusive", "window"},        {"-vsync", "vsync"},
     {"-renderer", "renderer"},    {"-original", "original_mode"},  {"-skipintro", "skip_intro"},
     {"-master", "master_server"}, {"-name", "player_name"},        {"-port", "net_port"},
-    {"-menukey", "menu_key"},     {"-loot-filter", "loot_filter"},
+    {"-menukey", "menu_key"},     {"-loot-filter", "loot_filter"}, {"-matchreport", "match_report"},
 };
 // Without a control, all reachable through "More switches": the preview views, another ini file for test runs and the
 // language of the in-game menu for pictures.

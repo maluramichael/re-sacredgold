@@ -625,7 +625,7 @@ void GameScriptHost::world_record(const Record& r, const CallContext& ctx) {
             else if (mode >= 100 && mode <= 103)
                 movies_.push_back(3 + mode - 100);
             else if (mode == 6)  // 0x4AE350 calls 0x756250, the leave routine (GAMEEND_WIRKLICH81)
-                leave_game_ = true;
+                leave_game_ = campaign_over_ = true;
             else
                 handled = false;
             break;

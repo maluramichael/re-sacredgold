@@ -1,6 +1,5 @@
 # re-sacredgold-setup.exe: Setup für Tester ohne Build (docs/installer.md). Bringt sacred.exe als re-sacredgold.exe und
 # den Launcher mit (RCDATA), keine Spieldateien. Gleiche XP-Bauweise wie die Engine (v141_xp, statische Runtime).
-set(SACRED_VERSION "dev" CACHE STRING "Versionsnummer in Setup und Apps-Eintrag (tools/build.py --version)")
 
 # Prüfung der Spielfassung und Deinstallation ohne Fenster, auch für sacred_test (tests/test_setup.cpp).
 add_library(sacred_setup_check STATIC game_check.cpp game_check.h sha256.cpp sha256.h)

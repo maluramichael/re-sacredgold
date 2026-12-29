@@ -6,5 +6,7 @@ if(WIN32)
 else()
   add_executable(sacred ${SACRED_APP_SOURCES})
 endif()
+# The release number goes into the match report.
+set_source_files_properties(net_play.cpp PROPERTIES COMPILE_DEFINITIONS RESACRED_VERSION="${SACRED_VERSION}")
 target_link_libraries(sacred PRIVATE sacred_engine)
 re_reserve_windows_names(sacred)

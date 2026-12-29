@@ -75,6 +75,26 @@ net_port = 26180
 
 The default master server is a test server without an uptime promise. An empty value turns the list off. To run your own, see [building.md](building.md#master-server).
 
+### Anonymous match report
+
+**Off by default.** With the tick box on the page Online of the launcher (`match_report = 1` in `sacred.ini`), the host sends one small record to the master server when a network game ends. We do this only to find problems: connections that break off, high ping, a version or a system that fails. No advertising, no profiles of players, not passed on. This is all of it:
+
+```
+game: sacred
+game version: 0.19.0
+mode: ancaria
+players: 4
+duration: 7 min
+average ping: 45 ms
+worst ping (95 %): 90 ms
+lost packets: 1 %
+ended: finished
+system: Windows
+report format: 1
+```
+
+No names, no addresses, no chat, no time of day. The master server sees the sender's address, as with every packet, but does not store it with the record. It only adds the numbers up. Players who join send nothing, a host nobody joined sends nothing. Each record that goes out is also in `sacred.log`. [What we collect and why](https://games.devnetik.de/match-report)
+
 ## Mods
 
 Put each mod into a folder below `mods` next to `sacred.exe` (or pass `-mods <folder>`). The launcher lists them with their conflicts, switches them on and off, orders them (the top one wins) and installs them from `.zip` files. Archives with unsafe paths are refused as a whole.

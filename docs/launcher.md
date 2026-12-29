@@ -25,7 +25,7 @@ Outside Windows it offers no exclusive full screen and no Direct3D renderer, and
 | Picture | resolution, window mode, renderer, VSync, interface size, map opacity, detail |
 | Sound | volumes, device |
 | Controls | pick-up, targeting, waystones, quick cast, menu key, the 30 key bindings |
-| Online | player name, master server, port, connection |
+| Online | player name, master server, port, anonymous match report (off, with an example), connection |
 | Mods | load order with checkboxes, conflicts, install from .zip, mods folder |
 | Workshop | try a place, start straight into the game, multiplayer without the menu, cheats, engine switches, test runs, autopilot, showcase. Shows the command line |
 
@@ -37,8 +37,8 @@ First hit wins: `-data`, `game_dir` in `launcher.ini`, `SacredDir` of the setup'
 
 ## Settings and switches
 
-- **`sacred.ini`** (beside the exe, shared with the engine): all 74 keys have a control. The launcher reads each value through the engine's `parse_settings`, so it shows what the game will use. Saving rewrites only the lines that changed; comments, order and unknown keys stay.
-- **Switches**: the settings page writes the key instead of `-res`, `-fullscreen`, `-exclusive`, `-vsync`, `-renderer`, `-original`, `-skipintro`, `-master`, `-name`, `-port`, `-menukey` and `-loot-filter`. `-data` and `-mods` are always passed. All other switches are on the Workshop page. `-preview`, `-ini` and `-menulang` go into "More switches".
+- **`sacred.ini`** (beside the exe, shared with the engine): all 75 keys have a control. The launcher reads each value through the engine's `parse_settings`, so it shows what the game will use. Saving rewrites only the lines that changed; comments, order and unknown keys stay.
+- **Switches**: the settings page writes the key instead of `-res`, `-fullscreen`, `-exclusive`, `-vsync`, `-renderer`, `-original`, `-skipintro`, `-master`, `-name`, `-port`, `-menukey`, `-loot-filter` and `-matchreport`. `-data` and `-mods` are always passed. All other switches are on the Workshop page. `-preview`, `-ini` and `-menulang` go into "More switches".
 - **`launcher.ini`** (beside the exe): `game_dir`, `close_on_play`, `mods_dir`, `args` and one `switch.<name>` per set Workshop field. The file of the old launcher is read as it is.
 - **For one start only**, not remembered: screenshot, shot time, quit time, background, autopilot, showcase recording. "Background" is only offered with a quit time, so that no invisible game keeps running.
 - **Original mode** greys everything that would change the original and leaves those switches off the command line.

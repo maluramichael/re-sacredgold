@@ -162,6 +162,7 @@ std::string format_settings(const UiSettings& s) {
     out += std::string("compare_tooltip = ") + (s.compare_tooltip ? "1" : "0") + "\n";
     out += format_loot_settings(s);
     out += std::string("achievements = ") + (s.achievements ? "1" : "0") + "\n";
+    out += std::string("match_report = ") + (s.match_report ? "1" : "0") + "\n";
     out += std::string("shared_chest = ") + (s.shared_chest ? "1" : "0") + "\n";
     out += std::string("damage_meter = ") + (s.damage_meter ? "1" : "0") + "\n";
     out += std::string("minimap = ") + (s.minimap ? "1" : "0") + "\n";
@@ -240,6 +241,8 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
             if (value.size() <= 24) s.player_name = value;
         } else if (key == "net_port") {
             if (parse_int(value, &n) && n >= 1 && n <= 65535) s.net_port = n;
+        } else if (key == "match_report") {
+            if (parse_int(value, &n) && (n == 0 || n == 1)) s.match_report = n != 0;
         } else if (key == "waypoint_map") {
             if (parse_int(value, &n) && (n == 0 || n == 1)) s.waypoint_map = n != 0;
         } else if (key == "export_original_saves") {

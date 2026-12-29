@@ -204,6 +204,7 @@ public:
     const MusicRequest& music() const { return playing_; }
     std::vector<int> take_movies();  // Nummern wie MovieCue (engine/video/movie_table.h)
     bool take_leave_game();          // InfoPlayer 6 (end of the game): back to the main menu once the films are over
+    bool campaign_over() const { return campaign_over_; }  // stays after take_leave_game
     std::vector<std::string> take_sounds();
     bool take_hero_teleport(CellPos& out);
     // Heimatpunkt des Helden, den SetNPCState "HERO" mit 4D setzt (gehört dem Kampf und steht in dessen Stand).
@@ -312,6 +313,7 @@ private:
     MusicRequest playing_;
     std::vector<int> movies_;
     bool leave_game_ = false;
+    bool campaign_over_ = false;
     std::vector<std::string> sounds_;
     SceneState scene_;
     std::vector<std::pair<std::string, script::CallContext>> calls_;

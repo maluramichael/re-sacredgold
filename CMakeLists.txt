@@ -57,6 +57,7 @@ endif()
 set(RE_ALLOW_INT_TO_FLOAT ON)  # many old places in arithmetic, MSVC accepts them
 include(cmake/ReWarnings.cmake)
 
+set(SACRED_VERSION "dev" CACHE STRING "Release number in game, launcher and setup (tools/build.py --version)")
 add_subdirectory(engine)
 add_subdirectory(app)
 add_subdirectory(launcher)

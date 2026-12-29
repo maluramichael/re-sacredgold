@@ -264,6 +264,8 @@ void declare_controls(Builder& b) {
     }
 }
 
+constexpr const char* kReportPage = "https://games.devnetik.de/match-report";
+
 void declare_online(Builder& b) {
     b.page = "online", b.group = "Multiplayer";
     b.ini(Kind::Text, "player_name", "Player name")
@@ -438,6 +440,7 @@ void Launcher::declare() {
     declare_sound(b);
     declare_controls(b);
     declare_online(b);
+    add_match_report("online", "sacred", info.version, "ancaria", kReportPage).stored("game", "", "match_report");
     declare_mods(b);
 
     // The try list comes first in the workshop.

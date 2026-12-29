@@ -81,6 +81,15 @@ private:
     uint32_t s_;
 };
 
+// How many packets the players sent to the host and how many of them arrived.
+struct PacketLoss {
+    uint64_t expected = 0, arrived = 0;
+    void add(const ConnectionStats& s) {
+        expected += s.expected;
+        arrived += s.arrived;
+    }
+};
+
 class NetHost {
 public:
     NetHost(DatagramTransport& t, const SessionSettings& session, const NetIdentity& me, uint32_t seed,
@@ -108,6 +117,9 @@ public:
     const std::vector<RemotePlayer>& players() const { return players_; }
     int player_count() const { return int(clients_.size()) + 1; }
     ConnectionStats stats() const;  // summed over the players connected now
+    // Unreliable packets of all players since the session opened, those who left included.
+    PacketLoss packet_loss() const;
+    LeaveReason last_leave() const { return last_leave_; }  // how the last player who left went
     const SessionSettings& session() const { return session_; }
     uint32_t session_id() const { return session_id_; }
     bool registered() const { return listing_id_ != 0; }
@@ -143,6 +155,8 @@ private:
     std::vector<std::unique_ptr<Client>> clients_;
     std::vector<RemotePlayer> players_;
     std::vector<Reserved> reserved_;
+    PacketLoss loss_of_left_;
+    LeaveReason last_leave_ = LeaveReason::Quit;
     std::vector<NetEvent> events_;
     std::vector<AppMessage> app_;
     double now_ = 0;

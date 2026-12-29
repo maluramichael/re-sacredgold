@@ -33,6 +33,8 @@ add_library(sacred_engine STATIC ${SACRED_ENGINE_SOURCES})
 target_include_directories(sacred_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 # anvil::core: gemeinsamer Code (core/background.h leitet dorthin weiter).
 target_link_libraries(sacred_engine PUBLIC anvil::core)
+# The sender of the anonymous match report (engine/net/match_reporter.h, re/match_sender.h).
+target_link_libraries(sacred_engine PUBLIC anvil::lobby)
 # Lua-Host für Mod-Skripte (anvil, HANDBUCH.md Abschnitt 36, docs/module-mods.md): Lua selbst liegt in anvil/third_party/lua.
 target_link_libraries(sacred_engine PUBLIC anvil::lua)
 if(WIN32)

@@ -18,6 +18,7 @@
 #include "coop/remote_forms.h"
 #include "game/session.h"
 #include "net/browser.h"
+#include "net/match_reporter.h"
 #include "net/peers.h"
 #include "net/udp_socket.h"
 #include "re/perf.h"
@@ -101,6 +102,7 @@ private:
     };
     void open_client_socket();
     void report_performance();
+    void begin_match_report();
     void handle_events(const std::vector<net::NetEvent>& events, double now);
     void system_line(const std::string& text, double now);
     const game::HeroSetup& class_setup(game::GameSession& s, uint32_t hero_class);
@@ -136,6 +138,8 @@ private:
     bool chat_open_ = false;
     std::string chat_input_;
     double now_ = 0;
+    bool match_report_ = false;  // the player agreed to it
+    net::MatchReporter match_;   // of the hosted session
     re::perf::Display* perf_ = nullptr;
     std::vector<std::string> perf_peers_;  // names given to perf_ in the last report
 };
