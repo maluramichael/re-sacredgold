@@ -139,6 +139,11 @@ def png(bmp: bytes) -> bytes:
         b"IEND", b"")
 
 
+def duration(seconds: float) -> str:
+    """HH:MM:SS, str(timedelta) leaves out the leading zero of the hours."""
+    return str(timedelta(seconds=int(seconds))).zfill(8)
+
+
 def unchanged(changed: list[str]) -> bool:
     """None of the changed files can change what the run does."""
     return all(UNRELATED.search(name) for name in changed)
@@ -262,7 +267,7 @@ def main(argv: list[str] | None = None) -> int:
         seconds = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
                                         str(video)], capture_output=True, encoding="utf-8", check=True).stdout)
         video.with_suffix(".txt").write_text("\n".join(
-            [f"Commit: {commit}", f"Dauer: {timedelta(seconds=int(seconds))}, Tempo {rate}x",
+            [f"Commit: {commit}", f"Dauer: {duration(seconds)}, Tempo {rate}x",
              "Endpunkt und Hilfen (Bericht des Autopiloten):", *lines[-40:]]) + "\n", encoding="utf-8")
         print(f"autopilot: video {video}")
     print(f"autopilot: ended with code {machine.exit_code(code)} after {time.monotonic() - begin:.0f} s")

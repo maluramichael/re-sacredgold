@@ -58,6 +58,10 @@ class Autopilot(unittest.TestCase):
         for name in ("engine/game/a.cpp", "tests/playthrough/01_start.route", "tools/autopilot.py", "CMakeLists.txt"):
             self.assertFalse(autopilot.unchanged(["docs/a.md", name]), name)
 
+    def test_video_duration_has_two_digit_hours(self):
+        self.assertEqual(autopilot.duration(29.9), "00:00:29")
+        self.assertEqual(autopilot.duration(10 * 3600 + 61), "10:01:01")
+
     def test_bmp_to_png(self):
         # 2 x 2 pixels, 24 bit, bottom line first: blue and green below, red and white above.
         pixels = bytes([255, 0, 0, 0, 255, 0, 0, 0, 0, 0, 255, 255, 255, 255, 0, 0])
