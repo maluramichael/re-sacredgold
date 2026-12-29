@@ -114,7 +114,7 @@ struct GameOptions {
 // (0x81A180). settings_cfg ist deren Inhalt.
 bool original_shows_violence(const std::string& settings_cfg);
 // Has the original's Settings.cfg a COMPAT_VIDEO value? Then it stretches its films over the whole screen, without one
-// it draws them shifted up (video/movie_screen.h, draw_film).
+// it draws them shifted up (video/movie_screen.h, FilmPlacement).
 bool original_compat_video(const std::string& settings_cfg);
 
 struct UiSettings {

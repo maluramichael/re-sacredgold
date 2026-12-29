@@ -101,12 +101,14 @@ bool MovieScreen::update() {
     return true;
 }
 
-void draw_film(Renderer& r, TextureId tex, int film_w, int film_h, bool compat_video) {
+void draw_film(Renderer& r, TextureId tex, FilmPlacement placement) {
+    int film_w = 0, film_h = 0;
+    if (!r.texture_size(tex, film_w, film_h)) return;
     const RectI area = fit_letterbox(film_w, film_h, r.width(), r.height());
     if (area.empty()) return;
     RectI src{0, 0, film_w, film_h};
     RectF dst{float(area.x), float(area.y), float(area.w), float(area.h)};
-    if (!compat_video) {
+    if (placement == FilmPlacement::Shifted) {
         // What lies beyond the film in the surface is black, so only the part with film is drawn.
         src = RectI{1, 33, (std::min)(film_w, 639) - 1, (std::min)(film_h, 511) - 33};
         if (src.empty()) return;
@@ -121,7 +123,7 @@ void draw_film(Renderer& r, TextureId tex, int film_w, int film_h, bool compat_v
 }
 
 void MovieScreen::draw() {
-    if (tex_) draw_film(r_, tex_, tex_w_, tex_h_, compat_video_);
+    if (tex_) draw_film(r_, tex_, placement_);
 }
 
 namespace {

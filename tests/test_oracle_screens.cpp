@@ -891,8 +891,8 @@ SACRED_TEST_DATA(ui_campaign_screens_vs_oracle) {
 SACRED_TEST_DATA(intro_film_vs_oracle) {
     // Film time of each recording. Measured on Windows with DirectShow, permille of the pixels that differ by more
     // than 24 in a channel: 1 for the first (almost black) picture, 0 for the other fourteen.
-    static const double kMoments[15] = {0.28,  8.40,  14.16, 20.08, 26.00, 31.92, 37.84, 43.84,
-                                        49.96, 56.28, 62.68, 68.96, 75.20, 81.64, 87.96};
+    static const double moments[15] = {0.28,  8.40,  14.16, 20.08, 26.00, 31.92, 37.84, 43.84,
+                                       49.96, 56.28, 62.68, 68.96, 75.20, 81.64, 87.96};
     constexpr int kLimit = 2;
     std::vector<Image> want;
     for (int i = 0; i < 15; ++i) {
@@ -919,7 +919,7 @@ SACRED_TEST_DATA(intro_film_vs_oracle) {
     TextureId tex = 0;
     for (int i = 0; i < 15; ++i) {
         const std::string name = "intro-" + std::to_string(i);
-        if (!player.grab_frame_at(kMoments[i], frame, nullptr, &why)) {
+        if (!player.grab_frame_at(moments[i], frame, nullptr, &why)) {
             check(false, name + ": " + why);
             continue;
         }
@@ -928,11 +928,11 @@ SACRED_TEST_DATA(intro_film_vs_oracle) {
         else
             soft.update_texture(tex, frame);
         soft.begin_frame(0xff000000u);
-        draw_film(soft, tex, frame.width, frame.height, false);
+        draw_film(soft, tex, FilmPlacement::Shifted);
         soft.end_frame(&got);
         dump_shots(name, got, want[i]);
         const int off = permille_off(got, want[i], Rect{0, 0, 1024, 768});
-        std::printf("     p05-intro-%03d at %.2f s: %d permille\n", i, kMoments[i], off);
+        std::printf("     p05-intro-%03d at %.2f s: %d permille\n", i, moments[i], off);
         check(off <= kLimit, name + ": " + std::to_string(off) + " of 1000 pixels differ");
     }
 }
