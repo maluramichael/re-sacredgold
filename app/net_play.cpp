@@ -50,6 +50,7 @@ NetPlay::NetPlay(const Vfs& vfs, const UiSettings& settings) {
         const int v = std::atoi(p);
         if (v > 0 && v < 65536) port_ = uint16_t(v);
     }
+    match_report_ = settings.match_report || arg_flag("-matchreport");
     player_name_ = arg_value("-name") ? arg_value("-name") : settings.player_name;
     std::vector<std::string> mods;
     for (const ModInfo& m : vfs.mods().mods()) mods.push_back(m.folder + " " + m.version);
@@ -173,6 +174,7 @@ bool NetPlay::start_host(const game::HeroChoice& h, const MultiplayerChoice& c, 
     if (!c.player_name.empty()) player_name_ = c.player_name;
     host_ = std::make_unique<net::NetHost>(*host_sock_, ss, identity(h.hero_class), seed());
     if (master_.valid()) host_->set_master(master_);
+    match_ = net::MatchMeter();
     underworld_ = h.underworld;
     session_name_ = ss.name;
     char line[200];
@@ -288,13 +290,24 @@ void NetPlay::update(double now) {
     now_ = now;
     if (host_) {
         host_->update(now);
+        match_.update(*host_, now);
         handle_events(host_->take_events(), now);
     }
     if (client_) {
         client_->update(now);
         handle_events(client_->take_events(), now);
     }
+    match_sender_.pump(now);
     report_performance();
+}
+
+// Once per hosted session, before it closes. A hidden run may only reach a lobby server on this computer.
+void NetPlay::send_match_report(double now) {
+    re::match::Record record;
+    if (!match_.record(*host_, RESACRED_VERSION, &record)) return;
+    const bool local = (master_.ip >> 24) == 127;
+    match_sender_.start(record, {match_report_, background_mode() && !local}, master_.ip, master_.port, now,
+                        [](const std::string& line) { log_line("%s", line.c_str()); });
 }
 
 void NetPlay::report_performance() {
@@ -536,6 +549,7 @@ void NetPlay::say(const std::string& text) {
 void NetPlay::leave(double now) {
     drop_world();
     if (host_) {
+        send_match_report(now);
         host_->close(now);
         system_line("Sitzung beendet", now);
     }

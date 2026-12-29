@@ -1743,8 +1743,10 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         const bool skip = jumped_ && game_time_ < 5.0;  // the opening film of a new game a jump started
         if (!films.empty() && !skip)
             flow_.game_movies(films);
-        else if (s.host().take_leave_game())
+        else if (s.host().take_leave_game()) {
+            net_->campaign_finished();
             flow_.main_menu();  // InfoPlayer 6 after the end film: the credits follow from the main menu (Extras)
+        }
     }
 
     const game::Hero& hero = g.hero();

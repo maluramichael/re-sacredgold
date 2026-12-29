@@ -34,6 +34,7 @@ Die Netzschicht des Originals (`tincat2.dll`, TCP-Strom zum `gameserver.exe`) is
 | `engine/net/interpolation.h/.cpp` | `StateBuffer`: Glättung der Lagen fremder Helden |
 | `engine/net/peers.h/.cpp` | `NetHost`, `NetClient`, `RemotePlayer`, `NetEvent` |
 | `engine/net/master.h/.cpp` | `MasterRegistry` (Logik des Master-Servers ohne Netz), `RateLimiter` |
+| `engine/net/match_meter.h/.cpp` | `MatchMeter`: what the host measures for the anonymous match report |
 | `engine/net/browser.h/.cpp` | `SessionBrowser`: Liste vom Master holen, Ping zu jedem Host |
 | `master_server/` | `re-sacredgold-master`: `main.cpp` (Schleife um einen Socket), `CMakeLists.txt` (im Projekt und allein unter Linux), `Makefile` |
 | `engine/ui/net_screens.cpp` | Spielsuche im Frontend: Liste, Sitzung erstellen, Direkt verbinden |
@@ -52,6 +53,7 @@ Die Netzschicht des Originals (`tincat2.dll`, TCP-Strom zum `gameserver.exe`) is
 | `master_server` | `games.devnetik.de:26181` (Test-Master) | Master-Server der Spielsuche als `host:port` (ohne Port 26181). Leer: die Spielsuche zeigt "Master-Server: noch nicht festgelegt", es gibt nur "Direkt verbinden" und "Sitzung erstellen" (die Sitzung läuft dann ohne Eintrag in einer Liste). |
 | `player_name` | leer | Name im Mehrspieler (leer: "Held"); die Spielsuche zeigt und ändert ihn |
 | `net_port` | 26180 | UDP-Port, auf dem ein Host Spieler annimmt |
+| `match_report` | 0 | the host sends an anonymous report after a network game, see "Match report"; `-matchreport` for one start |
 
 Optionen von `sacred.exe` (gehen vor): `-master host:port`, `-name NAME`, `-port N`, `-bind IP`. Im Hintergrundmodus (`SACRED_BACKGROUND=1`) binden alle Sockets ohne `-bind` an 127.0.0.1: Testläufe öffnen nichts nach außen und lösen keine Firewall-Abfrage aus. Sonst bindet die Engine an alle Schnittstellen; Windows fragt dann beim ersten Hosten nach der Firewall.
 
@@ -94,6 +96,15 @@ SACRED_BACKGROUND=1 browse/sacred.exe -master 127.0.0.1:26181 -no-logos -script 
 
 Belegt im Lauf vom 05.12.2026 (Entwicklungsrechner, 1920 x 1080, Direct3D 9): Host angemeldet nach dem Laden, Spieler verbunden als Spieler 1, beide Helden sichtbar, Chat beim Host angekommen, Ping 5 bis 7 ms, 130 bis 144 Bilder je Sekunde bei beiden Prozessen; die Spielsuche zeigte die Sitzung mit 2 von 4 Spielern.
 
+## Match report
+
+One small record after a network game, from the host to the master server, only with the consent of the player and only to find problems (SAC-7185). Record, packet, sender and the example in the launcher come from anvil (`re/match_report.h`, `re/match_sender.h`, `docs/match-report.md` there); the [manual](manual.md#anonymous-match-report) shows a whole record. The master server names the game `sacred` in its `ServerSpec` and only counts.
+
+- **When:** `NetPlay::leave`, before the host closes the session, once per session. Without `match_report = 1` or `-matchreport`, without a master server or when nobody ever joined, nothing is sent. A guest never sends. Hidden runs only reach a master server on 127.x.x.x, so test runs cannot send anything out.
+- **Version:** the release number of `tools/build.py --version`, `dev` in a local build. **Mode:** `ancaria` or `underworld`. **Players:** the most at once with the host, because players come and go. **Duration:** the time with at least one other player.
+- **Ping:** the smoothed round trip of every player, every five seconds. **Lost packets:** gaps in the numbers of the unreliable packets the players sent (`Connection::count_loss`), so it is the way to the host only.
+- **Ended:** `host left` when players were still connected. Otherwise the last one to leave decides: a time-out is `connection lost`, leaving by oneself is `finished`. After the end of the campaign it is always `finished`. A crash of the host sends nothing.
+
 ## Tests
 
 | Fall | Prüft |
@@ -107,6 +118,7 @@ Belegt im Lauf vom 05.12.2026 (Entwicklungsrechner, 1920 x 1080, Direct3D 9): Ho
 | `net_loopback` | echte Sockets auf 127.0.0.1, Master, Host und Spieler im selben Prozess: Sitzung in der Liste mit Ping, Beitritt über die Liste (vermittelt), Lage und Klasse in beide Richtungen, Chat, Abmelden beim Beenden. Gemessen: in der Liste nach 25 ms, beigetreten nach 40 ms, Lage nach 55 ms |
 | `net_session_browser_ui` | Spielsuche im Frontend ohne Renderer: Liste anfordern, gesperrte Sitzung, Auswahl beim Auffrischen, Beitreten mit Name, Heldenwahl, StartGame mit Adresse und Kennung; Sitzung erstellen mit getipptem Namen und drei Klapplisten; Direkt verbinden; Zurück und Esc |
 | `net_settings` | `master_server`, `player_name`, `net_port` in `sacred.ini`, kaputte Werte, leerer Master |
+| `net_match_report` | what the host measures: nobody joined, host left, last player quit or timed out, campaign over, players, duration, ping, 20 % lost packets, the record through the packet of anvil |
 | `net_world_strike_wire`, `net_world_block_wire_and_limits` | Schlag und Kampfwerte auf der Leitung, Grenzen für gemeldete Werte |
 | `net_world_shared_kill` | Abbilder, Tod beim Host, Erfahrung beim Spieler, Entfernen |
 | `net_world_creature_attacks_guest` | Kreatur greift den fernen Spieler an, Leben sinkt beim Spieler, Gefallener wird verlassen |

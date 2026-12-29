@@ -18,8 +18,10 @@
 #include "coop/remote_forms.h"
 #include "game/session.h"
 #include "net/browser.h"
+#include "net/match_meter.h"
 #include "net/peers.h"
 #include "net/udp_socket.h"
+#include "re/match_sender.h"
 #include "re/perf.h"
 #include "scene/player_figures.h"
 #include "ui/frontend.h"
@@ -85,6 +87,8 @@ public:
     void say(const std::string& text);
     // Changes of form of the other heroes: effects and sounds for the shell.
     coop::RemoteForms& forms() { return forms_; }
+    // The campaign is over: a host who leaves now does not leave early (match report).
+    void campaign_finished() { match_.campaign_finished(); }
     // Sitzung verlassen (Host beendet sie, Spieler trennt).
     void leave(double now);
     // Vor dem Ende der GameSession: die gemeinsamen Kreaturen hängen an ihr.
@@ -101,6 +105,7 @@ private:
     };
     void open_client_socket();
     void report_performance();
+    void send_match_report(double now);
     void handle_events(const std::vector<net::NetEvent>& events, double now);
     void system_line(const std::string& text, double now);
     const game::HeroSetup& class_setup(game::GameSession& s, uint32_t hero_class);
@@ -136,6 +141,9 @@ private:
     bool chat_open_ = false;
     std::string chat_input_;
     double now_ = 0;
+    bool match_report_ = false;  // the player agreed to it
+    net::MatchMeter match_;      // of the hosted session
+    re::match::Sender match_sender_;
     re::perf::Display* perf_ = nullptr;
     std::vector<std::string> perf_peers_;  // names given to perf_ in the last report
 };

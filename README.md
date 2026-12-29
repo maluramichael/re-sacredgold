@@ -32,7 +32,7 @@ Bring your own copy of the game, the engine does the rest.
 - **Modern screens**: any resolution up to 4K and 21:9, window, borderless or full screen, Alt+Enter at any time.
 - **Performance display**: frame rate and latency in a corner, off by default, Ctrl+F11 switches between small, detailed and off.
 - **Extras that stay out of the way**: auto-save, loot filter, item comparison, achievements and a shared chest, all off in original mode.
-- **Multiplayer** between copies of this engine, up to 16 players.
+- **Multiplayer** between copies of this engine, up to 16 players. An [anonymous match report](docs/manual.md#anonymous-match-report) of the host helps us find connection problems, only if you tick it.
 - **Mods**: replace textures, models, sounds, texts, table values and script functions, or add logic in Lua.
 - **A launcher** with a control for every setting. No admin rights needed.
 

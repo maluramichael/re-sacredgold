@@ -58,6 +58,15 @@ void Connection::sample_rtt(double s) {
         rtt_ = rtt_ * 0.875 + s * 0.125;
 }
 
+void Connection::count_loss(uint16_t seq) {
+    const int step = stats_.expected ? seq_diff(seq, last_counted_) : 1;
+    if (step == 0) return;  // a duplicate
+    ++stats_.arrived;
+    if (step < 0) return;  // late, already expected
+    stats_.expected += uint64_t(step);
+    last_counted_ = seq;
+}
+
 void Connection::deliver(MsgType type, std::vector<uint8_t> body, std::vector<Delivered>* out) {
     Delivered d;
     d.type = type;
@@ -106,6 +115,7 @@ void Connection::receive(const PacketHeader& h, const uint8_t* body, size_t n, d
         }
         return;
     }
+    count_loss(h.seq);
     // Unzuverlässig: nur Neueres als das Neueste.
     if (h.type == MsgType::Ack) {
         ++stats_.acks;

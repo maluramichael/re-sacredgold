@@ -34,6 +34,8 @@ struct ConnectionConfig {
 
 struct ConnectionStats {
     uint64_t sent = 0, resent = 0, received = 0, duplicates = 0, out_of_order = 0, dropped_old = 0, acks = 0;
+    // Unreliable packets of the other side: sent as their numbers tell, and arrived. The difference got lost.
+    uint64_t expected = 0, arrived = 0;
 };
 
 // Eine angekommene Nachricht (zuverlässig in Reihenfolge oder unzuverlässig, sobald sie da ist).
@@ -80,6 +82,7 @@ private:
     std::vector<uint8_t> make(MsgType type, bool reliable, uint16_t seq, const std::vector<uint8_t>& body);
     double resend_after() const;
     void sample_rtt(double s);
+    void count_loss(uint16_t seq);
     void deliver(MsgType type, std::vector<uint8_t> body, std::vector<Delivered>* out);
 
     uint32_t session_;
@@ -89,6 +92,7 @@ private:
     uint16_t next_unrel_ = 1;
     uint16_t last_unrel_ = 0;
     bool have_unrel_ = false;
+    uint16_t last_counted_ = 0;  // like last_unrel_, but with the acks, which take a number too
     std::deque<Pending> pending_;
     std::map<uint16_t, Delivered> early_;  // vorauseilende zuverlässige Nachrichten
     bool ack_due_ = false;

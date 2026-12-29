@@ -6,5 +6,8 @@ if(WIN32)
 else()
   add_executable(sacred ${SACRED_APP_SOURCES})
 endif()
-target_link_libraries(sacred PRIVATE sacred_engine)
+# The release number goes into the match report.
+set_source_files_properties(net_play.cpp PROPERTIES COMPILE_DEFINITIONS RESACRED_VERSION="${SACRED_VERSION}")
+# anvil::lobby: the sender of the anonymous match report (re/match_sender.h).
+target_link_libraries(sacred PRIVATE sacred_engine anvil::lobby)
 re_reserve_windows_names(sacred)
