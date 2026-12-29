@@ -1,7 +1,6 @@
 // Fenster und Bildausgabe auf macOS (Gegenstück zu window.cpp, Win32 und GDI): ein Adapter auf re::sdl::Window aus
 // anvil (anvil::sdl). Fenster, Tasten, Maus, Vollbild, Mausfang und Bildausgabe (Textur, unscharfe Ränder) leben dort.
-// Was anvil nicht liefert und Sacred braucht, kommt über einen SDL-Ereignisbeobachter: Mausrad, getippte Zeichen
-// (UTF-8), die Tasten + und - (auch Ziffernblock) und die neue Größe der Zeichenfläche. Gleiche öffentliche
+// Mausrad, getippte Zeichen, + und - und die neue Größe liefert re::sdl::Window ebenfalls. Gleiche öffentliche
 // Schnittstelle wie unter Windows (window.h); alle Größen sind echte Pixel, auch auf Retina (das Fenster ist dann in
 // Punkten halb so groß).
 #include <SDL.h>
@@ -19,44 +18,8 @@ namespace {
 constexpr const char* kBackgroundEnv = "SACRED_BACKGROUND";
 }  // namespace
 
-// Wird aus dem Ereignisbeobachter beschrieben (Hauptfaden: SDL ruft ihn beim Einreihen der Ereignisse auf, auf macOS
-// aus der Ereignisschleife des Hauptfadens) und von pump_messages ins Window übernommen.
 struct Window::Sdl {
     std::unique_ptr<re::sdl::Window> win;
-    int wheel = 0;
-    int plus_minus = 0;
-    std::string typed;
-    bool resized = false;
-    bool mode_changed_seen = false;
-
-    static int watch(void* self, SDL_Event* e) {
-        Sdl& s = *static_cast<Sdl*>(self);
-        switch (e->type) {
-            case SDL_MOUSEWHEEL: {
-                // Eine Raste = 120 wie unter Windows (WHEEL_DELTA); SDL meldet bei hochauflösenden Mäusen Bruchteile.
-                const float y = e->wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -e->wheel.preciseY : e->wheel.preciseY;
-                s.wheel += int(y * 120.0f);
-                break;
-            }
-            case SDL_TEXTINPUT:
-                if (s.typed.size() < 256) s.typed += e->text.text;
-                break;
-            case SDL_KEYDOWN:
-                if (!e->key.repeat) {
-                    const SDL_Keycode k = e->key.keysym.sym;
-                    if (k == SDLK_EQUALS || k == SDLK_PLUS || k == SDLK_KP_PLUS) ++s.plus_minus;
-                    if (k == SDLK_MINUS || k == SDLK_KP_MINUS) --s.plus_minus;
-                }
-                break;
-            case SDL_WINDOWEVENT:
-                if (e->window.event == SDL_WINDOWEVENT_SIZE_CHANGED || e->window.event == SDL_WINDOWEVENT_RESIZED)
-                    s.resized = true;
-                break;
-            default:
-                break;
-        }
-        return 0;
-    }
 };
 
 namespace {
@@ -90,8 +53,7 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
         if (k > 1.01) SDL_SetWindowSize(w, int(client_width / k + 0.5), int(client_height / k + 0.5));
     }
     if (!visible) SDL_HideWindow(w);
-    SDL_AddEventWatch(&Sdl::watch, sdl_.get());
-    SDL_StartTextInput();
+    sdl_->win->set_text_input(true);
     int pw = 0, ph = 0;
     drawable_size(w, pw, ph);
     width_ = pw > 0 ? pw : client_width;
@@ -99,14 +61,11 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
     sdl_->win->set_content_size(width_, height_);
     constexpr bool kIntegerScale = false, kBlurBorders = false;
     sdl_->win->set_presentation(kIntegerScale, kBlurBorders);  // 1:1, die Engine rendert in der Größe der Zeichenfläche
+    sdl_->win->take_resized();  // die Anfangsgröße ist keine Änderung
     resized_ = false;
-    sdl_->resized = false;
 }
 
-Window::~Window() {
-    SDL_StopTextInput();
-    SDL_DelEventWatch(&Sdl::watch, sdl_.get());
-}
+Window::~Window() = default;
 
 HWND Window::handle() const {
     return sdl_->win->native_handle();
@@ -133,7 +92,7 @@ bool Window::pump_messages() {
     if (pw > 0 && ph > 0 && (pw != width_ || ph != height_)) {
         width_ = pw;
         height_ = ph;
-        sdl_->resized = true;
+        resized_ = true;
     }
     for (int i = 0; i < 256; ++i) keys_[i] = sdl_->win->key_down(i);
     mouse_x_ = sdl_->win->mouse_x();
@@ -141,15 +100,11 @@ bool Window::pump_messages() {
     mouse_left_ = sdl_->win->mouse_left();
     mouse_right_ = sdl_->win->mouse_right();
     mouse_seen_ = sdl_->win->mouse_seen();
-    wheel_ += sdl_->wheel;
-    sdl_->wheel = 0;
-    plus_minus_ += sdl_->plus_minus;
-    sdl_->plus_minus = 0;
-    typed_ += sdl_->typed;
-    sdl_->typed.clear();
+    wheel_ += sdl_->win->take_wheel();
+    plus_minus_ += sdl_->win->take_plus_minus();
+    typed_ += sdl_->win->take_text();
     if (sdl_->win->take_mode_changed()) toggle_requested_ = true;
-    if (sdl_->resized) resized_ = true;
-    sdl_->resized = false;
+    if (sdl_->win->take_resized()) resized_ = true;
     re::Rect clip;
     mouse_clipped_ = sdl_->win->clip_rect(clip);
     capture_armed_ = mouse_clipped_;

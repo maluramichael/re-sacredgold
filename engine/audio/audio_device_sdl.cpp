@@ -4,7 +4,6 @@
 // enden und playing() dasselbe meldet wie mit Ausgabe. Gegenstück für Windows: audio_device_dsound.cpp.
 #include "audio/audio_device.h"
 #include "core/log.h"
-#include "platform/args.h"
 #include "re/sdl/audio_output.h"
 
 namespace sacred {
@@ -14,15 +13,10 @@ AudioDevice::AudioDevice(HWND, uint32_t rate, bool silent, bool pumped) : mixer_
         log_line("Ton: ohne Gerät, im Takt der Aufnahme");
         return;
     }
-    // "still" (Tests) ist für anvil derselbe Fall wie der Hintergrundmodus: kein Gerät, der Faden mischt im Takt der
-    // Uhr weiter. Die Umgebungsvariable gilt nur für diese eine Abfrage in AudioOutput.
-    if (silent) {
-        log_line("Ton: ohne Gerät (still)");
-        set_process_env("SACRED_AUDIO_SILENT", "1");
-    }
+    if (silent) log_line("Ton: ohne Gerät (still)");
     out_.reset(new re::sdl::AudioOutput(
         mixer_.rate(), [this](int16_t* stereo_frames, size_t frames) { mixer_.render(stereo_frames, frames); },
-        silent ? "SACRED_AUDIO_SILENT" : "SACRED_BACKGROUND"));
+        "SACRED_BACKGROUND", silent));
     output_ = out_->has_output();
     log_line(
         output_ ? "Ton: SDL2 %u Hz 16 Bit Stereo" : "Ton: ohne Gerät (still, kein Ausgabegerät oder Hintergrundmodus)",
