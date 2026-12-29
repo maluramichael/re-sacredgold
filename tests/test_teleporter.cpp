@@ -183,6 +183,7 @@ SACRED_TEST_DATA(app_internal_menu_teleports) {
     // waystone.
     g.key(VK_F10);
     check(g.wait_for("Teleporter: "), "F10 opens the menu in the main menu and reads the places");
+    Sleep(1000);  // the first frame of the menu takes long: a key released within it would be lost
     for (int i = 0; i < 2; ++i) g.key(VK_PRIOR);
     for (int i = 0; i < 4; ++i) g.key(VK_DOWN);
     g.key(VK_RETURN);
@@ -191,6 +192,7 @@ SACRED_TEST_DATA(app_internal_menu_teleports) {
     Sleep(2000);
     // In the level: F10 again (same tab and row), up to Where, one to the right (areas of the world), down to Jump.
     g.key(VK_F10, 8);
+    Sleep(1000);
     for (int i = 0; i < 4; ++i) g.key(VK_UP);
     g.key(VK_RIGHT);
     for (int i = 0; i < 4; ++i) g.key(VK_DOWN);
