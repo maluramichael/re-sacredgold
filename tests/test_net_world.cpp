@@ -415,6 +415,40 @@ SACRED_TEST_DATA(net_world_creature_spells) {
     check(p.until(300, [&] { return p.cs->combat().spells().flying() > 0; }), "the guest sees the fireball");
 }
 
+// An archer's arrow at the guest: the host rolls it, the guest's copy flies and harms nobody.
+SACRED_TEST_DATA(net_world_creature_arrow) {
+    const Vfs vfs(game_dir, "");
+    Pair p(vfs);
+    int gx = 3237 + 25, gy = 2527;
+    check(walkable_near(*p.cs, &gx, &gy), "a cell for the guest");
+    p.cs->game().place_hero(game::CellPos{gx, gy, 0});
+    const uint32_t foe = spawn_at(*p.hs, 313, gx, gy, 7);
+    for (game::Creature& c : p.hs->population().creatures())
+        if (c.id == foe) c.equipment = {1732};
+    p.steps(60);
+    check(p.cw && p.cw->local_of(foe) != 0, "connected, the mirror is there");
+    const uint32_t mirror = p.cw ? p.cw->local_of(foe) : 0;
+
+    // The copy alone: flies through the guest's hero, who loses nothing by it.
+    p.hs->combat().set_hero_hit_hook(nullptr);
+    game::Creature* c = nullptr;
+    for (game::Creature& o : p.hs->population().creatures())
+        if (o.id == foe) c = &o;
+    game::CreatureFight* f = p.hs->combat().ensure(foe);
+    const game::Hero& guest = p.cs->game().hero();
+    const int64_t before = p.cs->combat().stats().damage_taken, host_before = p.hs->combat().stats().damage_taken;
+    int seen = 0;
+    for (int shot = 0; c && f && shot < 6; ++shot) {
+        f->level = 60;  // hits a beginner
+        p.hs->combat().spells().start(*c, *f, game::kBowShot, {guest.x, guest.y});
+        if (p.until(240, [&] { return p.cs->combat().spells().flying() > 0; })) ++seen;
+        p.until(240, [&] { return p.cs->combat().spells().flying() == 0; });
+    }
+    check(mirror != 0 && seen == 6, "the guest sees the arrows: " + std::to_string(seen));
+    check(p.cs->combat().stats().damage_taken == before, "his copies harm him not");
+    check(p.hs->combat().stats().damage_taken == host_before, "nor the host's hero");
+}
+
 SACRED_TEST_DATA(net_world_far_player_sectors) {
     Vfs vfs(game_dir, "");
     Pair p(vfs, true);

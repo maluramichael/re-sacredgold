@@ -56,7 +56,7 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 
 **Grundspiel, fehlt ganz**
 - Speichern und Laden (Meilenstein 13), damit auch kein "Spiel laden" im Menü.
-- Fernkampf, Abwehr, ein Teil der Kampfkünste und Zauber (module-combat "Kampfkünste im Spiel"); Seite Kombos im HUD (die Seite Kampfkünste gibt es seit 21.12.2026).
+- Abwehr, ein Teil der Kampfkünste und Zauber (module-combat "Kampfkünste im Spiel"); Seite Kombos im HUD (die Seite Kampfkünste gibt es seit 21.12.2026).
 - Schmied, Karte.
 - Licht: Tag, Nacht, Verliese, Lampen und das Licht des Helden seit 08.12.2026 (module-game "Lichtquellen und Verliesdunkel"); die Scheine über den Lampen und Feuer aus den Skripten fehlen. Wetter (Regen, Nebel, Schnee) und die Partikel der Skripte (Varianten 1, 2, 4, 10 und die Kraftquelle der Statuen) seit 09.12.2026 (module-game "Wetter" und "Partikel"); Zauberbilder, Gewitter, Erdbeben, Schmetterlinge und Krähen fehlen.
 

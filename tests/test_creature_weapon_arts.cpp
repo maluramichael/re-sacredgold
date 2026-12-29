@@ -305,3 +305,188 @@ SACRED_TEST_DATA(combat_creature_weapon_arts_shown) {
     check(flying == 1 && height > 10.0, "arrow and leap are seen");
     check(f.creature(id)->x == x && f.combat().stats().damage_taken == before, "they move and strike nobody");
 }
+
+// ---- the archers (game/creature_archer.cpp, 0x4DBFC0) --------------------------------------------------------------
+
+namespace {
+
+constexpr uint32_t kShortBow = 1732;
+
+// A thief (type 313) with a weapon in place of his own.
+uint32_t archer(ArtFixture& f, int cells, uint32_t weapon = kShortBow, int skip = 0) {
+    const uint32_t id = artist(f, 313, cells, skip);
+    if (!id) return 0;
+    f.creature(id)->equipment = {int32_t(weapon)};
+    f.combat().refresh_block(id);
+    return id;
+}
+
+bool hero_seen(ArtFixture& f, uint32_t id) {
+    const game::Creature* c = f.creature(id);
+    return game::straight_line(f.s->terrain(), game::CellPos{c->cell_x(), c->cell_y(), c->floor},
+                               game::CellPos{f.hero().cell_x(), f.hero().cell_y(), -1}, nullptr);
+}
+
+enum class Sight { Free, Blocked };
+
+// Walkable, with a way to the hero, and seen by him or not.
+bool fits(ArtFixture& f, const game::CellPos& at, Sight sight) {
+    game::Terrain& t = f.s->terrain();
+    const game::CellPos hero{f.hero().cell_x(), f.hero().cell_y(), 0};
+    if (!t.walkable(at.x, at.y, 0)) return false;
+    const bool seen = game::straight_line(t, at, game::CellPos{hero.x, hero.y, -1}, nullptr);
+    if (seen != (sight == Sight::Free)) return false;
+    const game::Path way = game::find_path(t, at, hero);
+    return way.found && !way.partial;
+}
+
+// Puts the archer on the nearest cell that fits, from `from` units off the hero on.
+bool place(ArtFixture& f, uint32_t id, double from, Sight sight) {
+    constexpr int kCells = 25;
+    double best = kCells * game::kCellUnits;
+    game::CellPos found;
+    for (int i = 0; i < (2 * kCells + 1) * (2 * kCells + 1); ++i) {
+        const int dx = i % (2 * kCells + 1) - kCells, dy = i / (2 * kCells + 1) - kCells;
+        const game::CellPos at{f.hero().cell_x() + dx, f.hero().cell_y() + dy, 0};
+        const double d = std::hypot(dx, dy) * game::kCellUnits;
+        if (d < from || d >= best || !fits(f, at, sight)) continue;
+        best = d;
+        found = at;
+    }
+    game::Creature* c = f.creature(id);
+    c->x = c->home_x = game::cell_center_units(found.x);
+    c->y = c->home_y = game::cell_center_units(found.y);
+    return best < kCells * game::kCellUnits;
+}
+
+}  // namespace
+
+// He strikes the hero from where he stands, shot after shot, with two ticks of the world between them (0x53AB6F).
+SACRED_TEST_DATA(combat_creature_archer_shoots) {
+    ArtFixture f(game_dir, 1);
+    for (const uint32_t weapon : {1732u, 1733u}) {
+        f.clear();
+        const uint32_t id = archer(f, 8, weapon);
+        const double x = f.creature(id)->x, y = f.creature(id)->y, from = away(f, id);
+        check(from > 300.0 && from < 800.0 && from > 3.0 * f.combat().reach_to(id), "stands off at " + num(from));
+        f.combat().script_health(0, 100);
+        const int64_t before = f.combat().stats().damage_taken;
+        f.combat().script_attack(id, 0);
+        const game::CreatureFight* fight = f.combat().fight(id);
+        int shots = 0, blows = 0, gap = 0, shortest = 1000;
+        bool shooting = false;
+        for (int i = 0; i < 60 * 15; ++i) {
+            f.combat().script_health(0, 100);
+            f.run(kDt);
+            const bool strike = fight->phase == Phase::Strike;
+            if (strike && fight->cast.spell != game::kBowShot) ++blows;
+            if (strike && !shooting) {
+                if (shots++ > 0) shortest = (std::min)(shortest, gap);
+                gap = 0;
+            }
+            if (!strike) ++gap;
+            shooting = strike;
+        }
+        check(shots >= 3 && blows == 0, std::to_string(shots) + " shots, no strike by hand");
+        check(shortest >= 2, "a rest between two shots: " + std::to_string(shortest) + " pictures");
+        check(f.combat().stats().damage_taken > before, "the arrows strike the hero");
+        check(std::hypot(f.creature(id)->x - x, f.creature(id)->y - y) < 1.0, "and he has not walked up");
+    }
+}
+
+// Behind a wall he holds his arrow and walks round it; what he shoots, he shoots in sight of the hero.
+SACRED_TEST_DATA(combat_creature_archer_wall) {
+    ArtFixture f(game_dir, 1);
+    const uint32_t id = archer(f, 8);
+    check(place(f, id, 350.0, Sight::Blocked) && !hero_seen(f, id),
+          "he does not see the hero from " + num(away(f, id)));
+    check(orders(f, id, game::kBowShot, 300) == 0, "no shot through the wall");
+    f.combat().script_attack(id, 0);
+    const game::CreatureFight* fight = f.combat().fight(id);
+    int blind = 0, shots = 0;
+    bool shooting = false;
+    for (int i = 0; i < 60 * 60 && shots < 3; ++i) {
+        f.combat().script_health(0, 100);
+        f.run(kDt);
+        const bool strike = fight->phase == Phase::Strike && fight->cast.spell == game::kBowShot;
+        if (strike && !shooting) {
+            ++shots;
+            if (!hero_seen(f, id)) ++blind;
+        }
+        shooting = strike;
+    }
+    check(shots >= 1 && blind == 0,
+          "he comes round and shoots: " + std::to_string(shots) + ", blind " + std::to_string(blind));
+}
+
+// Under 300 he steps back, over 800 he comes nearer, both without a strike.
+SACRED_TEST_DATA(combat_creature_archer_distance) {
+    ArtFixture f(game_dir, 1);
+    const uint32_t near_one = archer(f, 3);
+    const double close = away(f, near_one);
+    check(close < 250.0, "stands at " + num(close));
+    check(decide(f, near_one) && f.creature(near_one)->moving(), "too near he walks");
+    double most = close;
+    for (int i = 0; i < 60 * 4; ++i) {
+        f.combat().script_health(0, 100);
+        f.run(kDt);
+        most = (std::max)(most, away(f, near_one));
+    }
+    check(most > close + 50.0, "away from the hero, to " + num(most));
+
+    f.clear();
+    const uint32_t distant = archer(f, 8);
+    check(place(f, distant, 850.0, Sight::Blocked), "stands too far: " + num(away(f, distant)));
+    check(orders(f, distant, game::kBowShot, 50) == 0, "no shot from there");
+    f.combat().script_attack(distant, 0);
+    const game::CreatureFight* fight = f.combat().fight(distant);
+    for (int i = 0; i < 60 * 30 && fight->cast.spell != game::kBowShot; ++i) f.run(kDt);
+    check(fight->cast.spell == game::kBowShot && away(f, distant) > 300.0, "he shoots from " + num(away(f, distant)));
+}
+
+// Attacked at arm's length he draws a blade by a coin (0x4D4B70) and takes a bow again once the hero is off (0x4D4A80).
+SACRED_TEST_DATA(combat_creature_archer_blade) {
+    ArtFixture f(game_dir, 1);
+    const uint32_t id = archer(f, 1);
+    const auto weapon_class = [&] { return f.combat().pose(id).weapon_class; };
+    decide(f, id);
+    check(weapon_class() == 7, "left alone he keeps his bow");
+    f.combat().attack_until_dead(id);
+    f.run(0.2);
+    game::CreatureFight* fight = f.combat().ensure(id);
+    // Not every blade is given back: try until he has one that is.
+    for (int i = 0; i < 400 && fight->cast.mark != game::CreatureSpells::kBladeDrawn; ++i) {
+        if (weapon_class() != 7) {
+            f.creature(id)->equipment = {int32_t(kShortBow)};
+            f.combat().refresh_block(id);
+        }
+        decide(f, id);
+    }
+    check(fight->cast.mark == game::CreatureSpells::kBladeDrawn && weapon_class() != 7 && weapon_class() != 0,
+          "he holds a blade");
+    check(!decide(f, id), "and strikes with it");
+    f.combat().cancel();
+    place(f, id, 400.0, Sight::Free);
+    decide(f, id);
+    check(weapon_class() == 7 && fight->cast.mark == game::CreatureSpells::kUnmarked, "from afar the bow again");
+}
+
+// An undead archer within 150 lets the bow fall in one decision of four and goes on with his hands.
+SACRED_TEST_DATA(combat_creature_archer_undead) {
+    ArtFixture f(game_dir, 1);
+    int type = 0;
+    for (int t = 1; t < 700 && !type; ++t) {
+        const CreatureRecord* rec = f.s->data().creatures.find(uint32_t(t));
+        if (rec && rec->creature_class == 5 && game::caster_kind(t) == game::CasterKind::None) type = t;
+    }
+    const uint32_t id = artist(f, type, 1);
+    f.creature(id)->equipment = {int32_t(kShortBow)};
+    f.combat().refresh_block(id);
+    check(away(f, id) < 150.0, "type " + std::to_string(type) + " stands at " + num(away(f, id)));
+    (void)f.combat().take_drops();
+    int decisions = 0;
+    while (decisions < 100 && f.combat().drops().empty()) decide(f, id), ++decisions;
+    check(f.combat().drops().size() == 1 && f.combat().drops()[0].item.type == kShortBow,
+          "the bow lies on the ground after " + std::to_string(decisions) + " decisions");
+    check(f.creature(id)->equipment.empty() && !decide(f, id), "he fights on with his hands");
+}

@@ -58,6 +58,10 @@ NetScript_PlayMusic 0x4ADAA0 f
 NetScript_Teleporter 0x4AE040 f
 Script_AddObjectFunction 0x4B9740 f
 Creature_MeleeState 0x4E0300 f
+Creature_RangedState 0x4DBFC0 f
+Creature_DrawBlade 0x4D4B70 f
+Creature_TakeBow 0x4D4A80 f
+Creature_HoldsRanged 0x54A2A0 f
 Creature_AttackStep 0x4EA1F0 f
 Creature_SetSpeed 0x4F75F0 f
 Creature_OrderWay 0x4F7710 f

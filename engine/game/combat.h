@@ -500,6 +500,9 @@ private:
     // Waffe in der Hand einer Kreatur (Typ, 0 keine) und ihre Waffenklasse (14 zählt als 12).
     uint32_t creature_weapon(const Creature& c) const;
     int creature_weapon_class(const Creature& c) const;
+    // The weapon in its hand falls to the ground.
+    void drop_weapon(Creature& c, const CreatureFight& f);
+    void lay_down(const Creature& c, const rules::DropItem& item);
     uint32_t creature_weapon_profile(const Creature& c) const;
     // Macht die Gegenstände einer Kreatur auf ihrer Stufe und rechnet ihren Kampfblock.
     void make_creature_block(const Creature& c, const CreatureRecord& rec, CreatureFight& f, bool champion = false);

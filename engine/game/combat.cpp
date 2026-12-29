@@ -1355,21 +1355,37 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
         dc.script_item = uint32_t(sd->item);
         dc.script_chance = sd->chance;
     }
-    for (const rules::DropItem& d : rules::roll_drops(loot_, random_, dc)) {
-        // Ort: die Leiche (items.md "On the ground": durch einen Fehler des Originals landet die Beute etwa eine
-        // Einheit neben ihr); den Wurf auf den Boden macht das Paket interact.
-        LootDrop drop;
-        drop.item = d;
-        drop.x = c.x;
-        drop.y = c.y;
-        drop.floor = c.floor;
-        drop.from_creature = c.id;
-        drop.time = time_;
-        drops_.push_back(drop);
-        ++stats_.drops;
-        emit(CombatEvent::Kind::Loot, 0, c.id, int(drops_.size() - 1), c.x, c.y, c.floor);
-    }
+    for (const rules::DropItem& d : rules::roll_drops(loot_, random_, dc)) lay_down(c, d);
     pay_experience(c, f, rec, killer);
+}
+
+// Ort: die Kreatur (items.md "On the ground": durch einen Fehler des Originals landet die Beute etwa eine Einheit
+// neben der Leiche); den Wurf auf den Boden macht das Paket interact.
+void Combat::lay_down(const Creature& c, const rules::DropItem& item) {
+    LootDrop drop;
+    drop.item = item;
+    drop.x = c.x;
+    drop.y = c.y;
+    drop.floor = c.floor;
+    drop.from_creature = c.id;
+    drop.time = time_;
+    drops_.push_back(drop);
+    ++stats_.drops;
+    emit(CombatEvent::Kind::Loot, 0, c.id, int(drops_.size() - 1), c.x, c.y, c.floor);
+}
+
+void Combat::drop_weapon(Creature& c, const CreatureFight& f) {
+    const uint32_t type = creature_weapon(c);
+    if (!type) return;
+    const rules::DifficultyRules dr = rules::difficulty_rules(balance_, difficulty_);
+    rules::DropItem item;
+    item.type = type;
+    item.category = item.rolled_category = rules::cat::Weapon;
+    item.level = rules::bronze_level(f.level, dr.off_level_proz, dr.base_off_level);
+    item.values = rules::make_item(loot_, random_, type, item.level, difficulty_).values;
+    lay_down(c, item);
+    c.equipment.erase(std::remove(c.equipment.begin(), c.equipment.end(), int32_t(type)), c.equipment.end());
+    refresh_block(c.id);
 }
 
 // Erfahrung (rules::kill_experience, 0x57D860).
@@ -1540,7 +1556,7 @@ void Combat::update_creature(Creature& c, CreatureFight& f, double dt, bool tick
                 creature_start_strike(c, f, true);
             else {
                 // Die KI braucht danach zwei Takte (Zustand 4: Unterzustand 6, dann 2; übernommen, fight.md).
-                f.pause = !f.cast.spell;
+                f.pause = !f.cast.spell || f.cast.spell == kBowShot;  // the shot: 0x4DCB80, 0x53AB6F
                 // An ally's cast ends idle: she has no fight to stay in (creature_specials.cpp).
                 const bool ally_cast = f.cast.spell && !f.hostile;
                 if (ally_cast) f.target = 0;

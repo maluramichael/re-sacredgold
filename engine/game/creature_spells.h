@@ -47,7 +47,7 @@ enum class CasterKind : uint8_t {
 // Casts without a spell record of their own: the spider's spit, the dragon's breath, the medium spider's shot
 // and the giant spider's young. Weapon arts (1018, 1019, 1049, 1052) keep their ids.
 constexpr int kSpit = 90, kBreath = 91, kShot = 92, kYoung = 93;
-constexpr int kBowShot = 94;    // a dryad's plain shot, her own strike
+constexpr int kBowShot = 94;    // the plain shot of the dryads and the archers, their own strike
 constexpr int kPlainClip = -1;  // CasterState::slot: the motion of an attack
 // Is it one of the weapon arts of creature_arts.cpp?
 bool creature_art(int spell);
@@ -124,9 +124,10 @@ public:
     // What the mark +0x25F of a type became in the fight.
     enum Mark : uint8_t {
         kUnmarked = 0,
-        kBold,     // 0x217
-        kCareful,  // 0x21B
-        kLanded    // 0x210: a dryad after her leap
+        kBold,       // 0x217
+        kCareful,    // 0x21B
+        kLanded,     // 0x210: a dryad after her leap
+        kBladeDrawn  // an archer who takes a bow again (+0x2B8, bit 0x10)
     };
 
 private:
@@ -241,10 +242,16 @@ private:
     bool leap_at_hero(Creature& c, CreatureFight& f);
     bool sees_target(const Creature& c, const CreatureFight& f) const;
     void hand_over(Creature& c, uint32_t weapon);
+    void take_bow(Creature& c);
     void blow(const Creature& c, CreatureFight& f);
     void release_weapon_art(const CreatureCast& cast, const Creature& c, Missile m);
     void leap(const CreatureCast& cast, const Creature& c);
     void tick_leaps();
+    bool decide_archer(Creature& c, CreatureFight& f, double d, int reach);  // these: creature_archer.cpp
+    bool draw_blade(Creature& c, CreatureFight& f, double d, int reach);
+    void step_back(Creature& c, CreatureFight& f, bool undead);
+    void come_nearer(Creature& c, CreatureFight& f);
+    void step_aside(Creature& c, CreatureFight& f);
 
     // ---- what a spell does (creature_spells.cpp) ----
     void release(const CreatureCast& cast);

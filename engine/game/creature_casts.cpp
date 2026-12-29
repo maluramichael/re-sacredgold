@@ -542,7 +542,8 @@ bool CreatureSpells::decide(Creature& c, CreatureFight& f, double d, int reach) 
     const CasterKind kind = caster_kind(c.type);
     // The spells strike the heroes alone; against a creature the casters fight hand to hand (the ally casts from
     // tend_allies).
-    if (kind == CasterKind::None || d > kCastRange || (f.target && !Combat::is_remote_hero_id(f.target))) return false;
+    if (d > kCastRange || (f.target && !Combat::is_remote_hero_id(f.target))) return false;
+    if (kind == CasterKind::None) return decide_archer(c, f, d, reach);
     if (f.cast.volley > 0) {
         --f.cast.volley;
         return throw_dagger(c, f);

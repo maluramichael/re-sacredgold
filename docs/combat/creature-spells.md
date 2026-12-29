@@ -129,7 +129,7 @@ The host decides. A cast goes to the players as `Msg::Cast` (creature, spell, le
 
 ## Differences from the original
 
-- Weapon arts go at heroes only, like the spells. A creature with a bow does not shoot (`docs/module-combat.md`), but for the dryads.
+- Weapon arts go at heroes only, like the spells. So does the plain shot of a creature with a bow (`docs/module-combat.md`, "Creatures that shoot").
 - A Fetzer whose own target is gone or fights another does not stop (`0x4D9A62`).
 - The dryad looks for her landing place in steps of 0.1 rad with at most 8 way searches; the original turns by 0.01 rad.
 - A thrown dagger flies at most 2,400 a second and is drawn as a bolt, not as the item. Other players do not see a dagger or bow taken in the fight.

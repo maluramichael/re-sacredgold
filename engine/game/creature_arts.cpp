@@ -219,7 +219,7 @@ bool CreatureSpells::decide_dryad(Creature& c, CreatureFight& f, double d, int r
         return true;
     }
     const bool bow = c_.creature_weapon_class(c) == 7;
-    if (landed && !bow) hand_over(c, kBows[c_.random().next() % 2]);
+    if (landed && !bow) take_bow(c);
     if (landed || bow) return cast_on_hero(c, f, kBowShot);
     double x = 0, y = 0;
     casting::halt(c);
@@ -269,6 +269,10 @@ void CreatureSpells::hand_over(Creature& c, uint32_t weapon) {
     c.equipment.erase(std::remove_if(c.equipment.begin(), c.equipment.end(), held), c.equipment.end());
     c.equipment.push_back(int32_t(weapon));
     c_.refresh_block(c.id);
+}
+
+void CreatureSpells::take_bow(Creature& c) {
+    hand_over(c, kBows[c_.random().next() % 2]);
 }
 
 // ---- what they do -------------------------------------------------------------------------------------------------
@@ -345,7 +349,10 @@ void CreatureSpells::release_weapon_art(const CreatureCast& cast, const Creature
             break;
         case 1004:
         case 1062:
-        case kBowShot:
+            fly(m, {aim, kArrowSpeed, kArrowLife, 10.0});
+            break;
+        case kBowShot:  // with the sound of the weapon (0x4DF047)
+            c_.emit(CombatEvent::Kind::Woosh, c.id, 0, 0, c.x, c.y, c.floor, c_.creature_weapon_profile(c), 3);
             fly(m, {aim, kArrowSpeed, kArrowLife, 10.0});
             break;
         default:  // the strikes of the hands (blow)

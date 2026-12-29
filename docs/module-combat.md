@@ -71,7 +71,23 @@ Takt (übernommen, `ai.md` "The world's tick", dort an der laufenden Exe gemesse
 - Kampfblock (selbst gelesen, `0x5796C7`..`0x5796F7`, `0x57B8F6`): bewaffnet ist, wessen Waffenklasse nicht 0 ist oder wer etwas rechts hält; dann zählen die Schadensboni aus `Creature.pak` und der waffenlose Schaden nicht, die Widerstandsboni weiter. Dazu Schaden, Widerstand, A, D und Boni der Gegenstände (wie beim Helden), mit Fernwaffe die Geschicklichkeit im physischen Faktor, die Fertigkeit zur Waffe (`rules::weapon_skill_for`, übernommen `0x578ED0`) und das Tempo gesenkt, wenn die Waffe mehr Stufe verlangt (übernommen, `0x57C6BB`).
 - Gezeichnet in der Hand wie beim Helden (`ActorScene::weapons_of`), Töne mit dem Profil der Waffe, Reichweite mit der Größe "bewaffnet" (Dunkelelfen).
 - Belegt (`combat_thief_weapons`): die Diebe aus `Sector50040Init` halten verschiedenes, 314 den Dolch 1712 (`DAGGER.GRN`, Klasse 5, rechts), 313 den **kurzen Bogen** 1732 (`BOW_SHORT.GRN`, Klasse 7, links). Dolch auf Stufe 1: physisch 28,9 bis 32,5 statt 10,2 bis 18,1 waffenlos, A 30,5 statt 22,5. Im Bild gesehen: Dolch in der Hand, der Bogen beim Schuss.
-- Offen: der Bogenschütze schießt nicht, er kommt heran und trifft aus der Nähe (Fernkampf fehlt); im Stehen und Gehen spielen bewaffnete Kreaturen noch die Haltung ohne Waffe (Plätze 1 + c, 27 + c, 40 + c), dadurch liegt der Bogen schief in der Hand; getragene Rüstung zählt im Kampfblock, wird aber nicht gezeichnet.
+- Offen: im Stehen und Gehen spielen bewaffnete Kreaturen noch die Haltung ohne Waffe (Plätze 1 + c, 27 + c, 40 + c), dadurch liegt der Bogen schief in der Hand; getragene Rüstung zählt im Kampfblock, wird aber nicht gezeichnet.
+
+### Creatures that shoot
+
+A creature with a weapon of class 7 (bow), 12 or 14 (crossbow, musket) or 13 (pistol) in either hand (`0x54A2A0`) fights in the AI's state 8 (`0x4DBFC0`) instead of the melee state 4 (`0x4E0300`, which hands over at `0x4E03B8`). Read in the exe for SAC-6717. Engine: `engine/game/creature_archer.cpp`, the arrow is `kBowShot` of `creature_arts.cpp`, the same as the dryads'. d is the distance to the target, R the reach (`0x4DBC60`).
+
+- A fight, and each shot after the first, begins with the look for the target (`0x542B20`), which asks for a free line (`0x4FCC80`). Then with 250 <= d <= 650 the creature shoots at once.
+- d < 300: it steps back to the point as far away again (its own place mirrored, 2 own - target), by a coin running, else walking backwards; class 5 always walks. After ten such steps it shoots from where it stands, then without asking for the sight.
+- d > 800: it walks to the target and stops at 450. d > 2,000: it gives up.
+- From 300 on without a free line it walks along the circle about the target, turned by `rand() % 61 - 30` degrees (`0x4DC8B6`), until it sees the target.
+- Otherwise it shoots (`0x4DC9A3`): the attack motion of the weapon at its attack speed, the arrow leaves at the hit point (`Projectile_FireShot`, `0x4DCB80`). Shots do not chain: the look and the start take two ticks of the AI (`0x53AB6F`), like after an unchained strike.
+- Blade (`0x4D4B70`): with d <= 1.5 R and a target that fights this very creature, by a coin the bow goes and a blade comes: type 1753 in one of four, else 1712 in one of three, else 1724 or 1719 by a coin. In three of four it notes to take a bow again (+0x2B8, bit 0x10); class 5 never does (but type 256), goblins (76) only in one of three before that roll. With the note and d > R + 100 it gets a new bow, 1732 or 1733 (`0x4D4A80`, called from the melee state).
+- Class 5 with d < 150 lets its bow fall to the ground in one decision of four and fights on by hand.
+- Confused it stands and does not shoot (`0x4DC293`).
+- Proven by test: `combat_creature_archer_shoots` (13 shots in 15 s from 429 away, two ticks between them, no step), `_wall`, `_distance`, `_blade`, `_undead`, `net_world_creature_arrow`.
+- Assumptions: the pace on the way to the target is that of the other creatures; without a free line at the start of a fight the creature goes round at once.
+- Differences: whoever steps back walking turns his back, the original walks backwards. A gun shoots a missile here, in the original it strikes at once. Against another creature an archer still fights by hand. Against another player's hero the host does not know whom he fights, so no blade is drawn. A confused archer still comes up. A mounted creature shoots from under 800 at any distance (`0x4DBFC0`), here it steps back.
 
 ### Waffen und Rüstung der Füllungen
 
@@ -163,7 +179,7 @@ Ereignisse mit Tonprofil und Gruppe (`CombatEvent`), gespielt in `app/combat_vie
 |---|---|---|
 | Kreatur beginnt einen Schlag ohne Kette | Stimme, ATTACK (1) | übernommen, `0x4E52D1` |
 | Schlag in Reichweite | nach Waffenklasse 0/5 503, 1/2/8 500, 3 509, 4 505, 6 504, 9/10 506, WOOSH (5) | übernommen, `0x4EA6FD` |
-| Schuss des Helden | Waffe, SHOOT (3) | übernommen, `0x4DF047` |
+| Schuss des Helden oder einer Kreatur | Waffe, SHOOT (3) | übernommen, `0x4DF047` |
 | Treffer mit Schaden | Waffe (Items.pak `+0x24`, Fäuste 502), HIT (1) | übernommen, `0x425EC0` |
 | kein Schaden | Waffe, PARADE (2) | übernommen |
 | Getroffener | Stimme, NORMALHIT (2), unter 26 % Leben CRITICALHIT (3) | übernommen, `0x532161` |
@@ -235,7 +251,7 @@ Unter `docs/images/`, aufgenommen mit dem Testskript im Hintergrundmodus über D
 ## Offene Punkte
 
 - Seelenfunken, Blutlache, Musik beim Tod; Champion- und Boss-Zeichen der Lebensringe, Alt für alle Ringe.
-- Abwehr (Platz 53 + c, Parade der NPCs in einem von vier Fällen), Fernkampf der Kreaturen, Dauerschleifen der Zauber (Feuerspirale, Fegefeuer, Verlorene Seelen), die Lücken unter "Kampfkünste im Spiel".
+- Abwehr (Platz 53 + c, Parade der NPCs in einem von vier Fällen), Dauerschleifen der Zauber (Feuerspirale, Fegefeuer, Verlorene Seelen), die Lücken unter "Kampfkünste im Spiel".
 - Gezeichnete Rüstung der Kreaturen, Haltung bewaffneter Kreaturen; Tabelle der Stimmen `0x68BBD0`; Wartezeiten der Stimmen.
 - Mitkämpfende NPCs, Kreaturen gegeneinander, Gefolge, Mehrspieler-Treffer.
 - Leine bei 2.500, Ausweichen um andere Kreaturen (Plätze rund um das Ziel), Türen im Weg.
