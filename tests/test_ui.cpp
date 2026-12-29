@@ -146,6 +146,10 @@ SACRED_TEST(ui_violence_row) {
     check(original_shows_violence("VIOLENCE : 1"), "1: auch");
     check(!original_shows_violence("VIOLENCE : 2"), "2 nimmt sie weg");
     check(!original_shows_violence("SOUND : 1\nNOVIOLENCE : 0\n"), "ohne Schlüssel fehlt sie");
+    check(original_compat_video("SOUND : 1\r\nCOMPAT_VIDEO : 1\r\n") && original_compat_video("COMPAT_VIDEO : 0"),
+          "COMPAT_VIDEO with any value");
+    check(!original_compat_video("SOUND : 1\n") && !original_compat_video("COMPAT_VIDEO : \r\nSOUND : 1\r\n"),
+          "without the line or without a value");
 }
 
 SACRED_TEST(ui_loading_bar_fill) {

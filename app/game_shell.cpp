@@ -257,6 +257,7 @@ private:
     std::unique_ptr<MovieScreen> movie_;
     std::deque<std::string> movie_queue_;
     bool original_ = false;                    // Original-Modus (docs/plan.md)
+    bool compat_video_ = true;                 // COMPAT_VIDEO of the Settings.cfg (draw_film)
     std::unique_ptr<ModScripts> mod_scripts_;  // Lua-Skripte der aktiven Mods, je Sitzung (nicht im Original-Modus)
     Cheats cheats_;
     InternalMenu menu_;                // internes Menü (HANDBUCH 37, #3795): Taste menu_key, Standard F10
@@ -451,7 +452,9 @@ void GameShell::open_frontend() {
     const std::string cfg = vfs_.find("Settings.cfg");
     if (!cfg.empty()) {
         const std::vector<uint8_t> c = read_file(cfg);
-        fe_data_.violence_row = original_shows_violence(std::string(c.begin(), c.end()));
+        const std::string text(c.begin(), c.end());
+        fe_data_.violence_row = original_shows_violence(text);
+        compat_video_ = original_compat_video(text);
     }
     const std::string credits = vfs_.find("credits2.txt");
     if (!credits.empty()) {
@@ -549,6 +552,7 @@ void GameShell::frame_movie() {
         movie_queue_.pop_front();
         movie_ = std::make_unique<MovieScreen>(*r_, *window_);
         movie_->set_enter_skips(!original_);
+        movie_->set_compat_video(compat_video_);
         movie_->set_input(!pilot_);
         std::string err;
         // Silent too while recording (DirectShow would play past the recording to the sound card) and without music

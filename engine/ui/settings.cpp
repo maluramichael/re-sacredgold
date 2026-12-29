@@ -302,15 +302,30 @@ std::string default_settings_path() {
     return path_join(exe_directory(), "sacred.ini");
 }
 
-bool original_shows_violence(const std::string& settings_cfg) {
-    // Zeilen "SCHLÜSSEL : Wert".
-    for (size_t at = settings_cfg.find("VIOLENCE"); at != std::string::npos;
-         at = settings_cfg.find("VIOLENCE", at + 1)) {
-        if (at != 0 && settings_cfg[at - 1] != '\n') continue;
-        const size_t colon = settings_cfg.find(':', at);
-        return colon != std::string::npos && std::atoi(settings_cfg.c_str() + colon + 1) != 2;
+namespace {
+
+// The text behind the colon of the first "KEY : value" line of the original's Settings.cfg, nullptr without that line.
+const char* original_setting(const std::string& cfg, const char* key) {
+    for (size_t at = cfg.find(key); at != std::string::npos; at = cfg.find(key, at + 1)) {
+        if (at != 0 && cfg[at - 1] != '\n') continue;
+        const size_t colon = cfg.find(':', at);
+        return colon == std::string::npos ? nullptr : cfg.c_str() + colon + 1;
     }
-    return false;
+    return nullptr;
+}
+
+}  // namespace
+
+bool original_shows_violence(const std::string& settings_cfg) {
+    const char* value = original_setting(settings_cfg, "VIOLENCE");
+    return value && std::atoi(value) != 2;
+}
+
+bool original_compat_video(const std::string& settings_cfg) {
+    const char* value = original_setting(settings_cfg, "COMPAT_VIDEO");
+    if (!value) return false;
+    while (*value == ' ' || *value == '\t') ++value;
+    return *value != '\0' && *value != '\r' && *value != '\n';
 }
 
 }  // namespace sacred

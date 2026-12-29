@@ -21,6 +21,12 @@ namespace sacred {
 class Renderer;
 class Window;
 
+// Draws one picture of a film as the original places it (Movie_PlayLoop 0x6A0EA0), letterboxed into the screen
+// (between begin_frame and end_frame, clear colour black). With a COMPAT_VIDEO value in Settings.cfg (the GOG release
+// ships 1) the whole picture is stretched. Without one the picture lies at (0,0) of a black 1024x512 surface and its
+// texels (1,33)-(639,511) cover the screen: it sits higher and loses its top 33 rows.
+void draw_film(Renderer& r, TextureId tex, int film_w, int film_h, bool compat_video);
+
 class MovieScreen {
 public:
     MovieScreen(Renderer& r, Window& w);
@@ -36,6 +42,8 @@ public:
     bool update();
     // Zeichnet das aktuelle Bild eingepasst (zwischen begin_frame und end_frame, Löschfarbe schwarz).
     void draw();
+    // COMPAT_VIDEO of the original's Settings.cfg, see draw_film.
+    void set_compat_video(bool on) { compat_video_ = on; }
     void stop();
 
     // Außerhalb des Original-Modus überspringt auch Enter (das Original: nur Esc, Leertaste, Maustasten).
@@ -60,6 +68,7 @@ private:
     bool skipped_ = false;
     bool enter_skips_ = false;
     bool input_ = true;
+    bool compat_video_ = true;
     bool armed_ = false;  // alle Tasten zum Überspringen einmal losgelassen
 };
 

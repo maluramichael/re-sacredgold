@@ -93,9 +93,22 @@ Belegt: das Windows SDK 7.1A enthält kein `qedit.h`. `engine/video/sample_grabb
 
 ### Bild und Steuerung
 
-- `MovieScreen::draw` zeichnet die Textur (640x480, `create_texture` beim ersten Bild, danach `update_texture`) mit `fit_letterbox` in den Bildspeicher, Filter linear, Mischung opak; Ränder bleiben in der Löschfarbe Schwarz. Gleich für Direct3D 9 und GDI.
+- `MovieScreen::draw` zeichnet die Textur (640x480, `create_texture` beim ersten Bild, danach `update_texture`) über `draw_film` (Platzierung unten) mit `fit_letterbox` in den Bildspeicher, Filter linear, Mischung opak; Ränder bleiben in der Löschfarbe Schwarz. Gleich für Direct3D 9 und GDI.
 - Überspringen: Esc, Leertaste, linke oder rechte Maustaste wie im Original (`0x6A11DD`); die Eingabetaste nur außerhalb des Original-Modus (`MovieScreen::set_enter_skips`, Start mit `-original` schaltet sie ab; Original: nein). Im Orakel belegt (06.12.2026, `docs/slice.md`, Szenario `logo-skip.txt`): gehaltenes Esc bricht ASCARON ab, ein gehaltener Linksklick OEM; ein kurzer Druck fällt zwischen zwei Abfragen von `GetAsyncKeyState` und wirkt nicht. Eine Taste, die beim Start des Films schon gedrückt ist, zählt erst nach dem Loslassen. Esc schließt das Fenster während der Filme nicht (`Window::set_escape_closes(false)`).
 - `play_movies`: 0,5 s schwarz vor der Folge (wie `Sleep(500)` bei `0x6A170E`), dann die Filme, danach wartet sie höchstens 1 s, bis die Tasten losgelassen sind (statt die Meldungen 250 ms zu verwerfen wie laut OpenSacred das Original).
+
+## Placement of the film: two ways of the original (SAC-3412, 29.12.2026)
+
+`Movie_PlayLoop` (`0x6A0EA0`) reads `COMPAT_VIDEO` from `Settings.cfg` and only asks whether it has a value (`SUB EDX,EBP` / `SETZ` at `0x6A0FAA` to `0x6A0FBA`), so `0` and `1` act the same.
+
+| `COMPAT_VIDEO` | What the original does | Where |
+|---|---|---|
+| with a value (the GOG release ships `1`) | decodes into a surface of the film's size and Blts all of it onto the window rectangle | `0x6A110D`, `0x6A13FE` |
+| without the line or empty | decodes into a black 1024x512 surface at (0,0) and draws a quad over 1024x768 with `u` 1/1024 to 639/1024 and `v` 33/512 to 511/512, that is the texels (1,33) to (639,511) | `0x6A0FF3` to `0x6A13B0` |
+
+On the second way the picture sits about 52 pixels higher (at 1024x768), its top 33 rows are lost and the lowest 50 screen rows stay black. `draw_film` (`engine/video/movie_screen.cpp`) does both, `GameShell` picks by the player's `Settings.cfg` (`original_compat_video`, `engine/ui/settings.h`); without that file the whole picture is stretched, as with the GOG file.
+
+The recordings of the oracle show the second way, because a hook does not see the films of the first (`tools/oracle/native/run.py --movies` removes the line). `intro_film_vs_oracle` compares it with `p05-intro-000` to `-014`. The first way is read from the exe only and has no recording.
 
 ## Messwerte
 

@@ -1,5 +1,7 @@
 #include "video/movie_screen.h"
 
+#include <algorithm>
+
 #include "platform/clock.h"
 #include "platform/os.h"
 
@@ -99,13 +101,24 @@ bool MovieScreen::update() {
     return true;
 }
 
+void draw_film(Renderer& r, TextureId tex, int film_w, int film_h, bool compat_video) {
+    const RectI area = fit_letterbox(film_w, film_h, r.width(), r.height());
+    if (area.empty()) return;
+    RectI src{0, 0, film_w, film_h};
+    RectF dst{float(area.x), float(area.y), float(area.w), float(area.h)};
+    if (!compat_video) {
+        // What lies beyond the film in the surface is black, so only the part with film is drawn.
+        src = RectI{1, 33, (std::min)(film_w, 639) - 1, (std::min)(film_h, 511) - 33};
+        if (src.empty()) return;
+        dst.w *= float(src.w) / 638.0f;
+        dst.h *= float(src.h) / 478.0f;
+    }
+    r.set_filter(TextureFilter::Linear);
+    r.draw_sprite(tex, src, dst, 0xffffffffu, BlendMode::Opaque);
+}
+
 void MovieScreen::draw() {
-    if (!tex_) return;
-    const RectI dst = fit_letterbox(tex_w_, tex_h_, r_.width(), r_.height());
-    if (dst.empty()) return;
-    r_.set_filter(TextureFilter::Linear);
-    r_.draw_sprite(tex_, RectI{0, 0, tex_w_, tex_h_}, RectF{float(dst.x), float(dst.y), float(dst.w), float(dst.h)},
-                   0xffffffffu, BlendMode::Opaque);
+    if (tex_) draw_film(r_, tex_, tex_w_, tex_h_, compat_video_);
 }
 
 namespace {

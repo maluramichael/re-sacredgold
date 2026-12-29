@@ -42,6 +42,8 @@
 #include "ui/frontend_assets.h"
 #include "ui/settings.h"
 #include "ui/ui.h"
+#include "video/movie_player.h"
+#include "video/movie_screen.h"
 #include "world/world.h"
 
 using namespace sacred;
@@ -880,4 +882,61 @@ SACRED_TEST_DATA(ui_campaign_screens_vs_oracle) {
     frames(3, 0.02, 1000, 600, false);
     check(fe.hero_chosen() < 0, "freier Sockel: keine Wahl");
     compare("heroes/h17-underworld-leerer-platz.png", "uw-empty-slot", cursor_version, kMovingScene);
+}
+
+// S5: the intro film against the 15 pictures of the burst p05-intro (one every 10 s of wall time, the film ran at about
+// 6 s per step). The moments were searched once, the best picture of the whole film per recording. The recording was
+// made without COMPAT_VIDEO (tools/oracle/native/run.py strips it, else the hook sees no film), so the film is placed
+// that way. The limit is in permille of the pixels that differ by more than 24 in a channel.
+SACRED_TEST_DATA(intro_film_vs_oracle) {
+    struct Case {
+        double t;
+        int limit;
+    };
+    static const Case kFrames[15] = {
+        {0.28, 0},  {8.40, 0},  {14.16, 0}, {20.08, 0}, {26.00, 0}, {31.92, 0}, {37.84, 0}, {43.84, 0},
+        {49.92, 0}, {56.28, 0}, {62.68, 0}, {68.96, 0}, {75.20, 0}, {81.64, 0}, {87.96, 0},
+    };
+    std::vector<Image> want;
+    for (int i = 0; i < 15; ++i) {
+        char file[64];
+        std::snprintf(file, sizeof(file), "slice1a/p05-intro-%03d.png", i);
+        const std::string path = native_oracle_path(game_dir, file, __func__);
+        if (path.empty()) return;
+        want.push_back(load_image_file(path));
+    }
+    std::string why;
+    if (!movies_available(&why)) {
+        std::printf("     skipped %s: films cannot be played (%s)\n", __func__, why.c_str());
+        return;
+    }
+    MoviePlayer player;
+    MovieOpenOptions opt;
+    opt.audio = MovieAudio::Off;
+    opt.realtime = false;
+    check(player.open(path_join(game_dir, "movie/Intro.wmv"), opt, &why), "intro: opens " + why);
+    if (!player.is_open()) return;
+
+    SoftRenderer soft(1024, 768);
+    Image frame, got;
+    TextureId tex = 0;
+    for (int i = 0; i < 15; ++i) {
+        const std::string name = "intro-" + std::to_string(i);
+        if (!player.grab_frame_at(kFrames[i].t, frame, nullptr, &why)) {
+            check(false, name + ": " + why);
+            continue;
+        }
+        if (!tex)
+            tex = soft.create_texture(frame);
+        else
+            soft.update_texture(tex, frame);
+        soft.begin_frame(0xff000000u);
+        draw_film(soft, tex, frame.width, frame.height, false);
+        soft.end_frame(&got);
+        dump_shots(name, got, want[i]);
+        const int off = permille_off(got, want[i], Rect{0, 0, 1024, 768});
+        std::printf("     p05-intro-%03d at %.2f s: %d permille\n", i, kFrames[i].t, off);
+        check(off <= kFrames[i].limit, name + ": " + std::to_string(off) + " of 1000 pixels differ (at most " +
+                                           std::to_string(kFrames[i].limit) + ")");
+    }
 }
