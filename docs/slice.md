@@ -7,14 +7,14 @@ The oracle is the original itself: `Sacred.exe` of the GOG release 2.28 (md5 `b3
 | Part | Where | What it does |
 |---|---|---|
 | Runner | `tools/oracle/native/run.py` | copies the GOG installation into a throwaway folder (`--from`), writes `Settings.cfg` for 1024x768, starts the game on a hidden desktop with a memory and time limit, turns the pictures into PNG |
-| Hook | `tools/oracle/native/hook.cpp`, `blend.h`, `build.ps1` | 32-bit DLL in the game process: plays the scenario, saves the frames the game shows |
+| Hook | `tools/oracle/native/hook.cpp`, `blend.h`, `build.py` | 32-bit DLL in the game process: plays the scenario, saves the frames the game shows |
 | Scenarios | `tools/oracle/scenarios/*.txt` | the inputs and checkpoints |
 | Comparison | `tools/oracle_compare.py`, `tools/oracle/masks.txt` | per checkpoint the share of pixels that differ by more than 24 in a channel, and the mean difference, outside the masks; limit 1 %, burst pictures (`-NNN`) are only listed |
 
 Build the hook once, then run one scenario per fresh game copy and record into `.local/oracle-native/<name>/` next to the game folder of the tests (`.local/game`). `sacred_test` reads `$SACRED_ORACLE` if set, otherwise `<game>/../oracle-native/` and, for files that are not there, the older recordings in `<game>/../oracle/`:
 
 ```
-pwsh -File tools/oracle/native/build.ps1
+uv run --no-project python -I tools/oracle/native/build.py
 uv run --no-project python -I tools/oracle/native/run.py <new folder> .local/oracle-native/<name> --from <installed GOG game> --scenario tools/oracle/scenarios/<file>.txt
 ```
 

@@ -1,4 +1,4 @@
-# Frisch Gebautes direkt anspielen: tools/try.ps1 und der Launcher (Reiter Try).
+# Frisch Gebautes direkt anspielen: tools/try.py und der Launcher (Reiter Try).
 # name|Beschreibung|Schalter der Engine|Eingaben nach dem Spielbeginn (engine/flow/script.h, darf leer sein)
 # Neues Merkmal gebaut: hier eine Zeile dazu.
 cheats|Goblinlager mit Cheats: ein Schlag tötet, dreifaches Tempo|-tp 2976,2784 -cheat-kill -cheat-god -cheat-speed 3|

@@ -405,7 +405,7 @@ SACRED_TEST(autopilot_showcase_speed) {
 SACRED_TEST_DATA(autopilot_playthrough) {
     const std::string exe = exe_directory() + "\\sacred.exe";
     if (!file_exists(exe)) {
-        check(false, "sacred.exe fehlt neben dem Testprogramm (tools/build.ps1)");
+        check(false, "sacred.exe fehlt neben dem Testprogramm (tools/build.py)");
         return;
     }
     const std::string out = exe_directory() + "\\..\\autopilot-test";
@@ -414,7 +414,7 @@ SACRED_TEST_DATA(autopilot_playthrough) {
     STARTUPINFOA si = {};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi = {};
-    // The whole way takes over an hour: the case ends where the pre-push gate does (tools/autopilot.ps1 -IfData),
+    // The whole way takes over an hour: the case ends where the pre-push gate does (tools/autopilot.py --if-data),
     // SACRED_PLAY_ALL=1 plays on to the last route.
     const bool cut = !std::getenv("SACRED_PLAY_ALL") && !std::getenv("SACRED_PLAY_TO");
     if (cut) SetEnvironmentVariableA("SACRED_PLAY_TO", "28_luft");

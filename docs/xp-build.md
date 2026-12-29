@@ -32,7 +32,7 @@ GOG-Installer `setup_sacred_gold_2.28_(17769).exe` plus `-1.bin` aus dem eigenen
 
 ## Technik
 
-- C++17, CMake, Visual Studio 2022 mit Toolset v141_xp, Win32, statische Runtime, Windows SDK 7.1A, Mindestversion 5.01, `/LARGEADDRESSAWARE`. Bauen: `pwsh -File tools/build.ps1`.
+- C++17, CMake, Visual Studio 2022 mit Toolset v141_xp, Win32, statische Runtime, Windows SDK 7.1A, Mindestversion 5.01, `/LARGEADDRESSAWARE`. Bauen: `uv run --no-project python -I tools/build.py`.
 - Archive per `RandomAccessFile` (ReadFile an einer Stelle) statt Einblenden: `texture.pak`, `models.pak`, `sound.pak` und `Floor.PAK` sind zusammen 1,9 GB und passen nicht gleichzeitig in den Adressraum eines 32-Bit-Prozesses.
 - Entpacken: eigenes Inflate nach RFC 1950/1951 (`core/inflate`) mit Nachschlagetabelle für Codes bis 9 Bit. Alle 25.538 Texturen (1,6 Milliarden Texel) entpacken in 15 s.
 - Grafik: Sacred zeichnet Gelände und Objekte in fester Schrägansicht, Figuren sind Granny-Modelle. Renderer Direct3D 9 (auf XP ab DirectX 9.0c vorhanden, kann 4K und beliebige Auflösungen), mit Software-Rasterizer und GDI-Ausgabe als Rückfall und für Bildaufnahmen in den Tests. Bis der D3D9-Pfad steht, zeichnet die Engine in ein 32-Bit-`Image` und gibt es per GDI aus.
@@ -114,7 +114,7 @@ Jeder Meilenstein endet mit Bildern unter dem Bilderordner und, sobald der XP-Te
 
 ## Automatischer Build
 
-`.github/workflows/build.yml` (Vorlage re-playbook `templates/`, Handbuch Abschnitt 13): windows-2022, installiert v141_xp und das Windows SDK 7.1A über den VS-Installer nach, ruft `tools/build-setup.ps1` und lädt `re-sacredgold-setup.exe` und `test-results.json` als Artefakte hoch; ein Tag `v*` legt ein Release mit dem Setup an (`tools/release.ps1` setzt das Tag auf master). `tools/build-setup.ps1` baut mit `tools/build.ps1 -NoTest -Version` und lässt `sacred_test.exe` gegen den leeren Ordner `.local/no-game` laufen. Fälle mit `SACRED_TEST_DATA` (`tests/check.h`) brauchen Spieldaten und werden dort übersprungen, in `test-results.json` unter `skipped` statt `cases`. Stand 05.12.2026: 73 Fälle brauchen Spieldaten, ohne sie besteht der Rest mit 0 Fehlern. Der Workflow läuft auf GitHub erst nach dem Umstieg des Repos auf die normale History; bis dahin geht nichts nach GitHub.
+`.github/workflows/build.yml` (Vorlage re-playbook `templates/`, Handbuch Abschnitt 13): windows-2022, installiert v141_xp und das Windows SDK 7.1A über den VS-Installer nach, ruft `tools/build_setup.py` und lädt `re-sacredgold-setup.exe` und `test-results.json` als Artefakte hoch; ein Tag `v*` legt ein Release mit dem Setup an (`tools/release.py` setzt das Tag auf master). `tools/build_setup.py` baut mit `tools/build.py --no-test --version` und lässt `sacred_test.exe` gegen den leeren Ordner `.local/no-game` laufen. Fälle mit `SACRED_TEST_DATA` (`tests/check.h`) brauchen Spieldaten und werden dort übersprungen, in `test-results.json` unter `skipped` statt `cases`. Stand 05.12.2026: 73 Fälle brauchen Spieldaten, ohne sie besteht der Rest mit 0 Fehlern. Der Workflow läuft auf GitHub erst nach dem Umstieg des Repos auf die normale History; bis dahin geht nichts nach GitHub.
 
 Neue Testfälle, die etwas aus `.local/game` lesen, mit `SACRED_TEST_DATA` anlegen; prüfen mit `sacred_test.exe .local/no-game`.
 
@@ -132,5 +132,5 @@ Wie bei re-gruntz und re-silver: ab dem Gerüst arbeiten Agenten in eigenen Work
 
 - Neues Modul in eigenem Ordner unter `engine/` (Glob in `engine/CMakeLists.txt`, keine gemeinsame Dateiliste), Tests als eigene `tests/test_<modul>.cpp`.
 - Bestehende Dateien nur ändern, wo es nicht anders geht, und das in der Moduldoku `docs/module-<modul>.md` unter "Integration" nennen.
-- `tools/build.ps1` findet die Spieldaten aus Worktrees über den Hauptarbeitsbaum.
+- `tools/build.py` findet die Spieldaten aus Worktrees über den Hauptarbeitsbaum.
 - Belegt und vermutet getrennt, Herkunft jeder Formatannahme im Kommentar, keine Zeile fremden Codes.

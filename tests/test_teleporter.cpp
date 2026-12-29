@@ -151,7 +151,7 @@ BOOL CALLBACK find_window(HWND w, LPARAM p) {
 SACRED_TEST_DATA(app_internal_menu_teleports) {
     const std::string exe = exe_directory() + "\\sacred.exe";
     if (!file_exists(exe)) {
-        check(false, "sacred.exe is missing next to the test (tools/build.ps1)");
+        check(false, "sacred.exe is missing next to the test (tools/build.py)");
         return;
     }
     Game g;

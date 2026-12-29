@@ -23,7 +23,7 @@ Der Server hält keinen Zustand auf der Platte; nach einem Neustart melden sich 
 
 ### Bauen
 
-- Windows: mit dem Projekt (`pwsh -File tools/build.ps1`), liegt dann als `.local/bin/re-sacredgold-master.exe` neben `sacred.exe`; XP-tauglich (Subsystem 5.01, statische Runtime, Importe nur `WS2_32.dll` und `KERNEL32.dll`, Winsock-Funktionen per Ordinal: socket, bind, sendto, recvfrom, select, ioctlsocket, getsockname, gethostbyname, WSAStartup, WSACleanup, WSAGetLastError, htons/htonl/ntohs/ntohl; belegt mit `dumpbin /imports`).
+- Windows: mit dem Projekt (`uv run --no-project python -I tools/build.py`), liegt dann als `.local/bin/re-sacredgold-master.exe` neben `sacred.exe`; XP-tauglich (Subsystem 5.01, statische Runtime, Importe nur `WS2_32.dll` und `KERNEL32.dll`, Winsock-Funktionen per Ordinal: socket, bind, sendto, recvfrom, select, ioctlsocket, getsockname, gethostbyname, WSAStartup, WSACleanup, WSAGetLastError, htons/htonl/ntohs/ntohl; belegt mit `dumpbin /imports`).
 - Linux, mit CMake: `cmake -S master_server -B build-master -DCMAKE_BUILD_TYPE=Release && cmake --build build-master`
 - Linux, ohne CMake: `make -C master_server`
 

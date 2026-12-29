@@ -30,7 +30,7 @@ Teil von [module-net.md](../module-net.md).
 - Beim Tod bekommt der Host Beute (gewürfelt mit Stufe, Klasse und Glück des Schlägers) und Erfahrung, geteilt wie unten.
 - Eine neue Epoche (Beitritt mitten im Spiel, Wiederverbinden, Spielstand geladen) bringt Reset und den ganzen Stand.
 - Belegt (`net_world_shared_kill`, zwei Spielsitzungen in einem Prozess): Abbild mit gleicher Art am gleichen Ort, keine eigenen Feinde beim Spieler, ein schon Gefallener liegt auch beim Neuen, Angriff des Spielers tötet beim Host und bei ihm, Erfahrung, Entfernen.
-- Ausprobieren allein: `pwsh -File tools/try.ps1 koop` (Host und Gast in zwei Fenstern, nur 127.0.0.1). In `sacred.exe` selbst noch nicht gelaufen, die neuen Teile (Angriffe auf Spieler, Beute, Sektoren) laufen bisher nur in den Tests mit zwei Sitzungen in einem Prozess.
+- Ausprobieren allein: `uv run --no-project python -I tools/try.py koop` (Host und Gast in zwei Fenstern, nur 127.0.0.1). In `sacred.exe` selbst noch nicht gelaufen, die neuen Teile (Angriffe auf Spieler, Beute, Sektoren) laufen bisher nur in den Tests mit zwei Sitzungen in einem Prozess.
 
 ## Kreaturen greifen Spieler an (eigene Festlegung)
 

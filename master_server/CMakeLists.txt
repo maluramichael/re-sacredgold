@@ -1,5 +1,5 @@
 # re-sacredgold-master: Master-Server der Spielsuche (docs/module-net.md "Master-Server"). Zwei Wege:
-#   - im Projekt (Windows, tools/build.ps1): add_subdirectory(master_server) aus der obersten CMakeLists.txt,
+#   - im Projekt (Windows, tools/build.py): add_subdirectory(master_server) aus der obersten CMakeLists.txt,
 #     Toolset v141_xp, statische Runtime, läuft auf XP wie die Engine.
 #   - allein (Linux, Container): make -C master_server (Dockerfile), braucht nur g++ mit C++17 und BSD-Sockets.
 # Serverrahmen aus anvil (anvil::lobby, Handbuch 40); das Protokoll des Spiels steht in engine/net.

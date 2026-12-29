@@ -1,6 +1,6 @@
 # re-sacredgold-launcher.exe: the launcher of anvil with the controls of this game (docs/launcher.md). Built like the
 # engine and the setup (v141_xp, static runtime, subsystem 5.01).
-set(SACRED_VERSION "dev" CACHE STRING "Versionsnummer in Setup und Apps-Eintrag (tools/build.ps1 -Version)")
+set(SACRED_VERSION "dev" CACHE STRING "Versionsnummer in Setup und Apps-Eintrag (tools/build.py --version)")
 
 # Everything but the window program, so that sacred_test has it (tests/test_launcher.cpp).
 add_library(sacred_launcher STATIC controls.cpp sacred.cpp sacred.h)

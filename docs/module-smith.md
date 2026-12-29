@@ -52,4 +52,4 @@ Beim Schließen (Esc, I, Klick in die Welt) gehen Gegenstand und wartende Teile 
 
 ## Ausprobieren
 
-`tools/try.ps1`, Eintrag `schmied`: Start neben dem Schmied bei Zelle 3253,2867 mit 100000 Gold (`-gold`, nicht im Original-Modus), einer Rüstung mit zwei Sockeln und einem Ring (`-wear 3081,4864`). Schmied anklicken, die Rüstung aus dem Ausrüstungsfenster nehmen und ins Raster legen, einen der runden Knöpfe oder den Ring in einen Sockel, dann den Arbeitsknopf (Hammer). Die Klinge eines neuen Spiels hat keinen Sockel.
+`tools/try.py`, Eintrag `schmied`: Start neben dem Schmied bei Zelle 3253,2867 mit 100000 Gold (`-gold`, nicht im Original-Modus), einer Rüstung mit zwei Sockeln und einem Ring (`-wear 3081,4864`). Schmied anklicken, die Rüstung aus dem Ausrüstungsfenster nehmen und ins Raster legen, einen der runden Knöpfe oder den Ring in einen Sockel, dann den Arbeitsknopf (Hammer). Die Klinge eines neuen Spiels hat keinen Sockel.

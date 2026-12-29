@@ -49,7 +49,7 @@ Conflicts come from the engine's own `ModSet`, so they are the ones the game wil
 
 ## Try a place
 
-The Workshop page reads `try.txt` beside the launcher (`tools/try.txt`, copied by `tools/build.ps1`; installed copies have none). "Try it" saves, then starts a new game at that place without menu and intro, with the ticked cheats and without the other Workshop switches.
+The Workshop page reads `try.txt` beside the launcher (`tools/try.txt`, copied by `tools/build.py`; installed copies have none). "Try it" saves, then starts a new game at that place without menu and intro, with the ticked cheats and without the other Workshop switches.
 
 ## Command line
 

@@ -402,7 +402,7 @@ SACRED_TEST(launcher_mod_rules) {
 // The built program itself, unattended: it reads and writes the files and writes the engine's command line.
 SACRED_TEST(launcher_program) {
     const std::string built = core::join_path(core::executable_dir(), "re-sacredgold-launcher.exe");
-    check(core::file_exists(built), "the launcher lies beside sacred_test.exe (tools/build.ps1)");
+    check(core::file_exists(built), "the launcher lies beside sacred_test.exe (tools/build.py)");
     if (!core::file_exists(built)) return;
     const std::string dir = temp_dir("sacred_launcher_program");
     const std::string exe = core::join_path(dir, "re-sacredgold-launcher.exe"), ini = core::join_path(dir, "other.ini"),
@@ -415,7 +415,7 @@ SACRED_TEST(launcher_program) {
                 "class=4",     "-tab",  "mods",   "-shot", shot, "-save", "-dump",   dump};
     run.dir = dir;
     run.wait = true;
-    run.timeout_ms = 5 * 60 * 1000;  // generous: tools/check.ps1 runs below normal priority
+    run.timeout_ms = 5 * 60 * 1000;  // generous: tools/check.py runs below normal priority
     const core::RunResult result = core::run(run);
     check(result.started && !result.timed_out && result.exit_code == 0,
           "the launcher ends with 0: " + std::to_string(result.exit_code) + " " + result.error);

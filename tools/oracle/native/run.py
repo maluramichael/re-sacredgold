@@ -8,7 +8,7 @@
 # as docs/slice.md says.
 # The game copy must be a throwaway one: the game writes settings and save games into it.
 # Commands go to <output dir>/cmd.txt (the scenario is copied there; more lines can be appended while it runs),
-# answers to <output dir>/log.txt. Build hook.dll first: build.ps1 in this folder.
+# answers to <output dir>/log.txt. Build hook.dll first: build.py in this folder.
 import argparse
 import ctypes as C
 import ctypes.wintypes as W

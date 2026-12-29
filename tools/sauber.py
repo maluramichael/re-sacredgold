@@ -17,8 +17,8 @@ Nur Standardbibliothek; Aufruf mit `uv run tools/sauber.py` oder `python -I tool
                                SAUBER_CHECKED_ELSEWHERE (separated by spaces)
   sauber.py --update           Basis neu schreiben; Zahlen dürfen nur sinken, --force erlaubt mehr
 
-$Arch, $Folders und $Extensions kommen aus tools/check.ps1 (eine Quelle). clang-tidy braucht dessen Datenbank:
-einmal `pwsh -File tools/check.ps1 -Only tidy -All`. On macOS and Linux it is the one of `sh tools/check.sh`.
+ARCH, FOLDERS und EXTENSIONS kommen aus tools/check.py (eine Quelle). clang-tidy braucht dessen Datenbank:
+einmal `uv run --no-project python -I tools/check.py --only tidy --all`. On macOS and Linux it is the one of `sh tools/check.sh`.
 There the gate also counts .sauber-basis-posix.json: what clang-tidy finds in code Windows never compiles (*_posix.cpp,
 #else branches in headers). `--only tidy --update` writes it and leaves .sauber-basis.json alone.
 """
@@ -109,10 +109,10 @@ def advice(rule: str) -> str:
     return next((text for key, text in ADVICE.items() if rule.startswith(key)), "siehe code/08-pruefungen.md")
 
 
-def check_setting(check_ps1: str, name: str) -> str:
-    match = re.search(rf'(?m)^\${name}\s*=\s*"([^"]*)"', check_ps1)
+def check_setting(check_py: str, name: str) -> str:
+    match = re.search(rf'(?m)^{name}\s*=\s*"([^"]*)"', check_py)
     if not match:
-        raise SystemExit(f"tools/check.ps1: ${name} fehlt")
+        raise SystemExit(f"tools/check.py: {name} fehlt")
     return match.group(1)
 
 
@@ -268,7 +268,7 @@ def text_checks(repo: Path, files: list[str]) -> list[Finding]:
 WINDOWS = sys.platform == "win32"
 POSIX_BASIS = ".sauber-basis-posix.json"
 DATABASE = ".local/build-check/asan" if WINDOWS else ".local/build-check/posix"
-DATABASE_COMMAND = "pwsh -File tools/check.ps1 -Only tidy -All" if WINDOWS else "sh tools/check.sh"
+DATABASE_COMMAND = "uv run --no-project python -I tools/check.py --only tidy --all" if WINDOWS else "sh tools/check.sh"
 TIDY_WHEEL = "clang-tidy==19.1.0.1"  # PyPI, github.com/ssciwr; newest 19.x, Visual Studio 2022 ships 19.1.5
 
 
@@ -474,8 +474,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     repo: Path = args.repo
 
-    check_ps1 = (repo / "tools/check.ps1").read_text(encoding="utf-8")
-    folders, extensions = check_setting(check_ps1, "Folders"), check_setting(check_ps1, "Extensions")
+    check_py = (repo / "tools/check.py").read_text(encoding="utf-8")
+    folders, extensions = check_setting(check_py, "FOLDERS"), check_setting(check_py, "EXTENSIONS")
     own_files = [f for f in git_lines(repo, "ls-files")
                  if re.match(rf"^({folders})/.*\.({extensions})$", f) and not re.search(SKIP, f)]
     targets = [f.replace("\\", "/") for f in args.files] or own_files
@@ -495,7 +495,7 @@ def main(argv: list[str] | None = None) -> int:
                 cpp, unchecked = gate_files(repo, [f for f in targets if f in changed], own_files)
                 elsewhere = os.environ.get("SAUBER_CHECKED_ELSEWHERE", "").split()
                 unchecked = [f for f in unchecked if f not in elsewhere]
-        findings += tidy_checks(repo, cpp, own_files, check_setting(check_ps1, "Arch"))
+        findings += tidy_checks(repo, cpp, own_files, check_setting(check_py, "ARCH"))
     findings = sorted(set(findings))  # Header kommen über mehrere .cpp mehrfach
 
     text = report(findings)

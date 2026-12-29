@@ -68,4 +68,4 @@ Herkunft: **belegt** heißt an der GOG-Exe 2.28 selbst disassembliert (`.local/d
 
 ## Ausprobieren
 
-`tools/try.ps1`, Eintrag `pferd`: Start neben dem Stall östlich der Kapelle (Zelle 3358,2516) mit 5.000 Gold (`-gold`, nicht im Original-Modus). Das Pferd (Klasse 1, Stufe 1, 1.102 Gold) anklicken, Kaufen; dann noch einmal anklicken zum Aufsteigen, laufen. Absteigen: Umschalt und Klick auf das Pferd oder `H`. Den Händler (der Mann bei 3360,2513) anklicken zeigt Verkaufen und Heilen.
+`tools/try.py`, Eintrag `pferd`: Start neben dem Stall östlich der Kapelle (Zelle 3358,2516) mit 5.000 Gold (`-gold`, nicht im Original-Modus). Das Pferd (Klasse 1, Stufe 1, 1.102 Gold) anklicken, Kaufen; dann noch einmal anklicken zum Aufsteigen, laufen. Absteigen: Umschalt und Klick auf das Pferd oder `H`. Den Händler (der Mann bei 3360,2513) anklicken zeigt Verkaufen und Heilen.

@@ -126,7 +126,7 @@ Profile und Skripte nennen Musik mit Ton-Kennungen, die nicht in `sound.pak` lie
 
 ## Prüfung
 
-`pwsh -File tools/build.ps1` baut mit `/W4 /WX` ohne Warnung, `sacred_test` besteht (alle Fälle, auch `assets_*` und `core_*`). `tests/test_audio.cpp` hat 7 Fälle mit 51 Prüfungen gegen die echten Daten:
+`uv run --no-project python -I tools/build.py` baut mit `/W4 /WX` ohne Warnung, `sacred_test` besteht (alle Fälle, auch `assets_*` und `core_*`). `tests/test_audio.cpp` hat 7 Fälle mit 51 Prüfungen gegen die echten Daten:
 
 - `audio_sound_pak_entries`: 50.000 Plätze, alle 6.598 erkannt (3.194 WAV, 3.404 MP3, keine andere Kennung, unbelegte ganz null), Kennungen 2 bis 21.616, Daten lückenlos; MP3: 3.331 direkt, 73 mit Nullbytes von genau einer Rahmenlänge, alle mono 44.100 Hz, enden mit ganzem Rahmen, Bitraten 2.546/766/20/72, 15.771 s.
 - `audio_wav_all`: alle 3.194 WAV dekodiert, 1.825 PCM / 1.369 IMA-ADPCM, Formatzählung wie oben, Länge = `fact` bzw. Daten, Abtastrate 11.025 bis 44.100 Hz, Länge 0,005 bis 600 s; 40 IMA-ADPCM-Einträge bitgleich zum Windows-Codec. Dauer 1,1 s.

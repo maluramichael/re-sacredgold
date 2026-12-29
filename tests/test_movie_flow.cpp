@@ -116,7 +116,7 @@ SACRED_TEST_DATA(movie_sound_game_flow) {
 #endif
     const std::string exe = sacred::path_join(sacred::exe_directory(), program);
     if (!sacred::file_exists(exe)) {
-        check(false, std::string(program) + " is missing beside the test program (tools/build.ps1, build-mac.sh)");
+        check(false, std::string(program) + " is missing beside the test program (tools/build.py, build-mac.sh)");
         return;
     }
     bool ended = false;

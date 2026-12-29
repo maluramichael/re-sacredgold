@@ -2,14 +2,14 @@
 
 ## Requirements
 
-**Windows:** Windows 10 or 11, Visual Studio 2022 with the `v141_xp` toolset ("C++ Windows XP Support for VS 2017 (v141)") and the Windows SDK 7.1A, CMake 3.20 or newer, PowerShell 7 and [uv](https://docs.astral.sh/uv/). Building on XP itself is not supported, the result runs there.
+**Windows:** Windows 10 or 11, Visual Studio 2022 with the `v141_xp` toolset ("C++ Windows XP Support for VS 2017 (v141)") and the Windows SDK 7.1A, CMake 3.20 or newer and [uv](https://docs.astral.sh/uv/). Building on XP itself is not supported, the result runs there.
 
 **Game data:** your own copy of Sacred Gold, patch level 2.28, unpacked into `.local/game` (ignored by git). The digital release is the tested one; `innoextract` unpacks its installer. Tests that need the data skip themselves without it.
 
 ## Build and test (Windows)
 
 ```
-pwsh -File tools/build.ps1
+uv run --no-project python -I tools/build.py
 ```
 
 This builds `sacred.exe`, `sacred_test.exe`, `re-sacredgold-launcher.exe`, `re-sacredgold-setup.exe` and `re-sacredgold-master.exe` into `.local/bin` and runs the tests against `.local/game`. A linked work tree uses the game data of the main one. `-NoTest` only builds. A full run includes the autopilot and takes more than an hour.
@@ -17,11 +17,11 @@ This builds `sacred.exe`, `sacred_test.exe`, `re-sacredgold-launcher.exe`, `re-s
 | Command | What it does |
 |---|---|
 | `.local/bin/sacred_test.exe <game folder> [filter]` | one group of tests |
-| `pwsh -File tools/build-setup.ps1 [-Version 0.2.0]` | builds the way the GitHub workflow does: engine, launcher and setup, then the tests against an empty folder |
-| `pwsh -File tools/check.ps1` | format, lint of the changed files, tests with AddressSanitizer, Linux build in WSL |
+| `uv run --no-project python -I tools/build_setup.py [--version 0.2.0]` | builds the way the GitHub workflow does: engine, launcher and setup, then the tests against an empty folder |
+| `uv run --no-project python -I tools/check.py` | format, lint of the changed files, tests with AddressSanitizer, Linux build in WSL |
 | `uv run --no-project python -I tools/check_files.py` | refuses game files, programs and decompiler output |
 
-A tag `v*`, set with `tools/release.ps1`, makes the workflow attach the setup to a GitHub release.
+A tag `v*`, set with `tools/release.py`, makes the workflow attach the setup to a GitHub release.
 
 ## macOS
 
@@ -79,8 +79,8 @@ sacred.exe -script "await menu; +500:click campaign; +800:hero 1; +300:click sta
 `sacred.exe -autopilot` plays the game with nothing but what a player has: clicks, keys and menus. It reads the game state and the drawn models only to find what to click. The routes are in `tests/playthrough/`, how it works and how far it gets in [durchspielen.md](durchspielen.md) (German).
 
 ```
-pwsh -File tools/autopilot.ps1 -Build
-pwsh -File tools/autopilot.ps1 -Record .local/video
+uv run --no-project python -I tools/autopilot.py --build
+uv run --no-project python -I tools/autopilot.py --record .local/video
 sacred.exe -showcase [-showcase-window x,y,w,h] [-showcase-speed 1..128|max] [-showcase-sound] [-showcase-hold]
 ```
 
