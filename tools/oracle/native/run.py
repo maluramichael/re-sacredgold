@@ -130,13 +130,20 @@ def prepare(source, game, heroes=True):
         for name in files:
             a, b = os.path.join(root, name), os.path.join(game, rel, name)
             if rel.split(os.sep)[0].lower() in ("pak", "movie", "mp3", "font"):
-                os.link(a, b)
+                try:
+                    os.link(a, b)
+                except OSError:  # another drive
+                    shutil.copy2(a, b)
             else:
                 shutil.copy2(a, b)
+    # An unpacked setup keeps templates and settings below __support, an installed game has them in place.
     templates = os.path.join(game, "__support", "save", "save")
-    if heroes:
+    if heroes and os.path.isdir(templates):
         shutil.copytree(templates, os.path.join(game, "save"), dirs_exist_ok=True)
-    with open(os.path.join(game, "__support", "app", "Settings.cfg"), encoding="latin-1") as f:
+    settings = os.path.join(game, "__support", "app", "Settings.cfg")
+    if not os.path.isfile(settings):
+        settings = os.path.join(game, "Settings.cfg")
+    with open(settings, encoding="latin-1") as f:
         text = f.read()
     for key, value in (("FULLSCREEN", 0), ("SOUND", 0), ("SHOWMOVIE", 0)):
         text = re.sub(r"(?m)^%s : .*$" % key, "%s : %d" % (key, value), text)
