@@ -14,7 +14,7 @@
 Eight heroes, the land of Ancaria and an underworld below it.<br>
 Bring your own copy of the game, the engine does the rest.
 
-**[Download](https://github.com/maluramichael/re-sacredgold/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/progress.md)
+**[Download](https://github.com/maluramichael/re-sacredgold/releases/latest)** · [Manual](docs/manual.md) · [Help test](docs/testing.md) · [Build it](docs/building.md) · [Progress](docs/progress.md) · [All our games](https://games.devnetik.de)
 
 </div>
 
@@ -23,11 +23,7 @@ Bring your own copy of the game, the engine does the rest.
 >
 > **How far can you play?** With the Seraphim up to the Element of the Air in act III, that far an automated run has proven the main quest. After that, with other classes or in the Underworld campaign, you are the first.
 >
-> **We need testers and helpers.** [Play a bit and tell us what breaks](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-sacredgold).
-
-## Testers wanted
-
-Do you remember how Sacred felt? Play an hour next to the original and tell us what is off: the weight of a fight, walking speed, health and damage, combat arts, quests, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md)
+> **Testers and helpers wanted.** Do you remember how Sacred felt? Play an hour next to the original and tell us what is off: the weight of a fight, walking speed, health and damage, combat arts, quests, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-sacredgold).
 
 ## What you get
 
@@ -42,14 +38,30 @@ Do you remember how Sacred felt? Play an hour next to the original and tell us w
 ## Status
 
 <!-- status:start -->
-**Features: 103 of 103 (100 %). Script records with an effect: 2,203,278 of 2,203,278 (100 %). Script command types: 113 of 113.** Data 15/15, Graphics 20/20, Controls 3/3, Game 17/17, Rules 13/13, Interface 14/14, Sound 4/4, Movies 2/2, Extras 7/7, Multiplayer 8/8. As of 2026-12-23 19:47, details in [docs/progress.md](docs/progress.md).
+**103 of 103 known features tested.** As of 23 Dec 2026, details in [docs/progress.md](docs/progress.md).
 
-The autopilot gets to step S10 of the plan (docs/plan.md, S0 to S10) in one run from program start, with player input only ([how](docs/durchspielen.md)).
-
-![Progress](docs/progress.svg)
+<p align="center">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/progress-dark.svg">
+<img src="docs/progress.svg" alt="103 of 103 known features tested" width="100%">
+</picture>
+</p>
 <!-- status:end -->
 
-The numbers count features with a passing test, not how close the game feels to the original. Nobody has played the whole game through by hand yet. The development version reaches the credits with the Seraphim in an automated run, that comes with the next release. No Windows XP machine has tried it.
+Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
+
+Still missing: nobody has played the whole game through by hand yet, and no Windows XP machine has tried it. The development version reaches the credits with the Seraphim in an automated run, that comes with the next release.
+
+## Your ideas wanted
+
+This is our own engine, so we can build whatever we want. Tell us what you would love to see, on [Discord](https://malura.de/go/discord?ref=re-sacredgold) or as an [issue](https://github.com/maluramichael/re-sacredgold/issues/new/choose). No idea is too weird.
+
+The goal: as close to the original as we can get, with cool extras you can switch on if you like, and everything open to extend. What we are aiming for:
+
+- **Mods**: change and extend the game without touching the engine.
+- **Modern systems**: today's screens, controls and hardware.
+- **Quality of life**: the small things you always missed back then.
+- **Runs everywhere**: from Windows XP up to current Windows, plus Linux and macOS.
 
 ## Screenshots
 
@@ -108,6 +120,10 @@ AI tools are welcome, for code, texts and research. The same rules hold as witho
 <td align="center"><a href="docs/testing.md"><b>You?</b></a><br><sub>testing, code,<br>translation</sub></td>
 </tr>
 </table>
+
+## More games
+
+Sacred Gold is one of the classics we are rebuilding. You can find all of them on [games.devnetik.de](https://games.devnetik.de).
 
 ## Legal
 
