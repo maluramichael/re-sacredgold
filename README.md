@@ -18,6 +18,13 @@ Bring your own copy of the game, the engine does the rest.
 
 </div>
 
+> [!WARNING]
+> **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
+>
+> **How far can you play?** With the Seraphim up to the Element of the Air in act III, that far an automated run has proven the main quest. After that, with other classes or in the Underworld campaign, you are the first.
+>
+> **We need testers and helpers.** [Play a bit and tell us what breaks](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-sacredgold).
+
 ## Testers wanted
 
 Do you remember how Sacred felt? Play an hour next to the original and tell us what is off: the weight of a fight, walking speed, health and damage, combat arts, quests, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md)
@@ -42,7 +49,7 @@ The autopilot gets to step S10 of the plan (docs/plan.md, S0 to S10) in one run 
 ![Progress](docs/progress.svg)
 <!-- status:end -->
 
-The features the chart counts are built, but nobody has played the whole game through by hand yet. [Release 0.19.0](https://github.com/maluramichael/re-sacredgold/releases/latest) has the Ancaria main quest proven up to the rebel camp in act III; the development version reaches the credits with the Seraphim in an automated run. Other classes and the Underworld campaign are barely tested, and no Windows XP machine has tried it.
+The numbers count features with a passing test, not how close the game feels to the original. Nobody has played the whole game through by hand yet. The development version reaches the credits with the Seraphim in an automated run, that comes with the next release. No Windows XP machine has tried it.
 
 ## Screenshots
 
