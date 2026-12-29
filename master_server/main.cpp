@@ -21,6 +21,7 @@ int main(int argc, char** argv) {
                                             "SACRED_MASTER",
                                             sacred::net::kDefaultMasterPort,
                                             60,
-                                            version.c_str()};
+                                            version.c_str(),
+                                            "sacred"};
     return re::lobby::serve<sacred::net::MasterProtocol>(spec, argc, argv);
 }
