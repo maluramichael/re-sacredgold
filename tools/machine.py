@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -73,9 +74,15 @@ def below_normal() -> None:
 
 
 def game_folder(repo: Path = REPO) -> Path:
-    """.local/game of this work tree, else of the main one: a linked work tree has no copy."""
-    own = repo / ".local/game"
-    return own if own.exists() else main_worktree(repo) / ".local/game"
+    """.local/game of this work tree, else of the main one: a linked work tree has no copy. Without both on a Mac the
+    folder that tools/build-mac.sh -t takes: SACRED_GAME_DIR or ~/Games/sacred."""
+    main = main_worktree(repo) / ".local/game"
+    for folder in (repo / ".local/game", main):
+        if folder.exists():
+            return folder
+    if sys.platform == "darwin":
+        return Path(os.environ.get("SACRED_GAME_DIR") or Path.home() / "Games/sacred")
+    return main
 
 
 def run(*command: str | Path, failure: str = "") -> None:

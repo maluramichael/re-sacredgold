@@ -10,7 +10,7 @@ sh tools/build-mac.sh -t        # baut nach .local/bin-mac und lässt sacred_tes
 .local/bin-mac/sacred -data ~/Games/sacred
 ```
 
-Das erste Konfigurieren lädt anvil (gemeinsamer Code, fester Tag in `CMakeLists.txt`) von GitHub und braucht Netz. Gegen einen lokalen anvil-Checkout: `ANVIL_DIR=<pfad> sh tools/build-mac.sh -t` (setzt `FETCHCONTENT_SOURCE_DIR_ANVIL`). `SACRED_GAME_DIR=<ordner>` ersetzt `~/Games/sacred` für den Test.
+Das erste Konfigurieren lädt anvil (gemeinsamer Code, fester Tag in `CMakeLists.txt`) von GitHub und braucht Netz. Gegen einen lokalen anvil-Checkout: `ANVIL_DIR=<pfad> sh tools/build-mac.sh -t` (setzt `FETCHCONTENT_SOURCE_DIR_ANVIL`). `SACRED_GAME_DIR=<ordner>` ersetzt `~/Games/sacred` für den Test und für `tools/autopilot.py` und `tools/play.py`; diese nehmen zuerst `.local/game`, wenn es den Ordner gibt.
 
 Spielordner: die eigene GOG-Fassung 2.28, der Ordner mit `PAK/`, `World/`, `bin/`, `scripts/`. Er liegt außerhalb des Repos und wird nie eingecheckt. Spielstände und `sacred.ini` liegen neben dem Programm.
 

@@ -1,10 +1,13 @@
 """uv run --no-project python -I tools/test_tools.py      the logic of autopilot, check, check_names, machine, release and try"""
 import importlib.util
+import os
 import struct
 import sys
+import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest import mock
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS))
@@ -50,6 +53,21 @@ class Check(unittest.TestCase):
         text = (TOOLS / "check.py").read_text(encoding="utf-8")
         for name, value in (("ARCH", check.ARCH), ("FOLDERS", check.FOLDERS), ("EXTENSIONS", check.EXTENSIONS)):
             self.assertEqual(sauber.check_setting(text, name), value)
+
+
+class GameFolder(unittest.TestCase):
+    def test_own_then_main_work_tree_then_the_folder_of_build_mac(self):
+        with tempfile.TemporaryDirectory() as temp:
+            repo, main = Path(temp, "card"), Path(temp, "main")
+            with (mock.patch.object(machine, "main_worktree", return_value=main),
+                  mock.patch.dict(os.environ, {"SACRED_GAME_DIR": str(Path(temp, "mac"))})):
+                with mock.patch.object(sys, "platform", "win32"):
+                    self.assertEqual(machine.game_folder(repo), main / ".local/game")
+                with mock.patch.object(sys, "platform", "darwin"):
+                    self.assertEqual(machine.game_folder(repo), Path(temp, "mac"))
+                    for folder in (main, repo):
+                        (folder / ".local/game").mkdir(parents=True)
+                        self.assertEqual(machine.game_folder(repo), folder / ".local/game")
 
 
 class Autopilot(unittest.TestCase):
