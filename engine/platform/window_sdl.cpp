@@ -6,6 +6,7 @@
 #include <SDL.h>
 
 #include <algorithm>
+#include <cmath>
 
 #include "core/background.h"
 #include "core/image.h"
@@ -50,7 +51,9 @@ Window::Window(const std::string& title, int client_width, int client_height, bo
     if (!tiled_) {
         // client_width x client_height sind echte Pixel: auf Retina ist das Fenster in Punkten entsprechend kleiner.
         const double k = pixels_per_point(w);
-        if (k > 1.01) SDL_SetWindowSize(w, int(client_width / k + 0.5), int(client_height / k + 0.5));
+        if (k > 1.01)
+            SDL_SetWindowSize(w, static_cast<int>(std::lround(client_width / k)),
+                              static_cast<int>(std::lround(client_height / k)));
     }
     if (!visible) SDL_HideWindow(w);
     sdl_->win->set_text_input(true);
@@ -128,7 +131,8 @@ void Window::set_windowed(int client_width, int client_height) {
         return;
     }
     const double k = pixels_per_point(w);
-    SDL_SetWindowSize(w, std::max(1, int(client_width / k + 0.5)), std::max(1, int(client_height / k + 0.5)));
+    SDL_SetWindowSize(w, std::max(1, static_cast<int>(std::lround(client_width / k))),
+                      std::max(1, static_cast<int>(std::lround(client_height / k))));
     SDL_SetWindowPosition(w, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
     int pw = 0, ph = 0;
     drawable_size(w, pw, ph);
@@ -166,8 +170,8 @@ void Window::monitor_size(int& w, int& h) const {
     SDL_DisplayMode m = {};
     if (SDL_GetDesktopDisplayMode(std::max(0, SDL_GetWindowDisplayIndex(win)), &m) == 0) {
         const double k = pixels_per_point(win);
-        w = int(m.w * k + 0.5);
-        h = int(m.h * k + 0.5);
+        w = static_cast<int>(std::lround(m.w * k));
+        h = static_cast<int>(std::lround(m.h * k));
         return;
     }
     w = width_;
