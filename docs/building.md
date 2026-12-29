@@ -21,7 +21,7 @@ This builds `sacred.exe`, `sacred_test.exe`, `re-sacredgold-launcher.exe`, `re-s
 | `uv run --no-project python -I tools/check.py` | format, lint of the changed files, tests with AddressSanitizer, Linux build in WSL |
 | `uv run --no-project python -I tools/check_files.py` | refuses game files, programs and decompiler output |
 
-A tag `v*`, set with `tools/release.py`, makes the workflow attach the setup to a GitHub release.
+A tag `v*`, set with `tools/release.py`, makes the workflow attach the setup to a GitHub release. The text of the release is the warning box of the README on top of `tools/release-notes.md`; `--dry-run` prints it. Before the tag, `docs/testing.md` has to name the new version.
 
 ## macOS
 

@@ -108,6 +108,25 @@ class Tools(unittest.TestCase):
         self.assertEqual(release.github_repo("git@host:a/b.git\ngit@github.com:owner/name.git"), "owner/name")
         self.assertEqual(release.github_repo("git@host:a/b.git"), "")
 
+    def test_release_text_and_testing_guide(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "docs").mkdir()
+            (root / "tools").mkdir()
+            (root / "README.md").write_text("# T\n\n> [!WARNING]\n> **New.** [a](docs/a.md), [b](#c)\n>\n> [d](https://d.de)\n\n"
+                                            "[after](docs/x.md)\n", encoding="utf-8")
+            (root / "tools/release-notes.md").write_text("Notes.\n", encoding="utf-8")
+            (root / "docs/testing.md").write_text("[Release 0.19.0](x), not 10.20.0 or 0.20.01\n", encoding="utf-8")
+            blob = "https://github.com/o/n/blob/master"
+            self.assertEqual(release.release_text("o/n", root),
+                             f"> [!WARNING]\n> **New.** [a]({blob}/docs/a.md), [b]({blob}/README.md#c)\n>\n> [d](https://d.de)\n\nNotes.\n")
+            release.check_testing_guide("0.19.0", root)
+            with self.assertRaisesRegex(SystemExit, "docs/testing.md"):
+                release.check_testing_guide("0.20.0", root)
+            (root / "README.md").write_text("# T\n", encoding="utf-8")
+            with self.assertRaisesRegex(SystemExit, "README.md"):
+                release.release_text("o/n", root)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -126,11 +126,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = $env:GITHUB_REF_NAME.TrimStart("v")
-          $notes = "tools/release-notes.md"
-          # Nicht als if-Ausdruck zuweisen: ein Ergebnis mit einem Element wird zum String, und @noteArgs zerlegt ihn
-          # in Einzelzeichen (gh: "no matches found for `-`", re-sacredgold Lauf 47552019871).
-          $noteArgs = @("--generate-notes")
-          if (Test-Path $notes) { $noteArgs = @("--notes-file", $notes) }
+          $notes = ".local/release-text.md"  # the warning box of the README and tools/release-notes.md
+          python -I tools/release.py --version $version --notes $notes
+          if ($LASTEXITCODE -ne 0) { throw "tools/release.py --notes failed" }
           # LICENSE und NOTICE als eigene Assets: Apache-2.0 verlangt beide bei jeder Weitergabe.
-          gh release create $env:GITHUB_REF_NAME ".local/bin/$env:PROJECT-setup.exe" LICENSE NOTICE --title "$env:PROJECT $version" @noteArgs
+          gh release create $env:GITHUB_REF_NAME ".local/bin/$env:PROJECT-setup.exe" LICENSE NOTICE --title "$env:PROJECT $version" --notes-file $notes
           if ($LASTEXITCODE -ne 0) { throw "gh release create fehlgeschlagen" }
