@@ -4,7 +4,8 @@
 // DETAILLEVEL 2):
 //   pwsh -File tools/oracle.ps1 -Scenario tools/oracle/scenarios/s6.txt -Name s6-gog -Settings
 //        .local/game/__support/app/Settings.cfg
-// Orakel-Ordner aus SACRED_ORACLE, sonst <spiel>/../oracle. Ohne das Bild wird der Fall übersprungen.
+// Only the native recording fits (tests/oracle_path.h): in the older one the novice stands in the door. Without it the
+// case is skipped.
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -39,11 +40,8 @@ using namespace sacred;
 using sacred::test::check;
 
 SACRED_TEST_DATA(scene_chapel_vs_oracle) {
-    const std::string oracle = test::oracle_path(game_dir, "s6-gog/p09-kapelle.png");
-    if (!file_exists(oracle)) {
-        std::printf("     übersprungen, Orakelbild fehlt: %s\n", oracle.c_str());
-        return;
-    }
+    const std::string oracle = test::native_oracle_path(game_dir, "s6-gog/p09-kapelle.png", __func__);
+    if (oracle.empty()) return;
     const Image want = load_image_file(oracle);
 
     Vfs vfs(game_dir, "");

@@ -192,8 +192,8 @@ SACRED_TEST_DATA(ui_loading_bar_exe) {
 // nativen Lauf zwischen zwei Aufnahmen im Sekundenabstand und ist nicht aufgenommen. Orakel-Ordner siehe
 // tests/oracle_path.h. Ausgenommen ist nur der Schriftzug im Balken.
 SACRED_TEST_DATA(ui_startup_loading_vs_oracle) {
-    const std::string oracle = test::oracle_path(game_dir, "slice1a/p01-start-036.png");
-    check(file_exists(oracle), "Orakel-Bild vorhanden: " + oracle);
+    const std::string oracle = test::native_oracle_path(game_dir, "slice1a/p01-start-036.png", __func__);
+    if (oracle.empty()) return;
     const Image want = load_image_file(oracle);
     fonts_registered(game_dir);
     const GameData& gd = game_data(game_dir);
@@ -235,9 +235,8 @@ SACRED_TEST_DATA(ui_startup_loading_vs_oracle) {
 
 SACRED_TEST_DATA(ui_newgame_loading_vs_oracle) {
     // Ladebild beim neuen Spiel gegen das Orakel (slice1a p05-laden-004: Schritt "Scripts", Füllung 755 Pixel).
-    const std::string oracle = test::oracle_path(game_dir, "slice1a/p05-laden-004.png");
-    check(file_exists(oracle), "Orakel-Bild vorhanden: " + oracle);
-    if (!file_exists(oracle)) return;
+    const std::string oracle = test::native_oracle_path(game_dir, "slice1a/p05-laden-004.png", __func__);
+    if (oracle.empty()) return;
     const Image want = load_image_file(oracle);
     fonts_registered(game_dir);
     const GameData& gd = game_data(game_dir);

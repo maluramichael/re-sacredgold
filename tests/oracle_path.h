@@ -4,6 +4,7 @@
 // traces). See docs/slice.md.
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <string>
 
@@ -17,6 +18,17 @@ inline std::string oracle_path(const std::string& game_dir, const std::string& r
     if (env && *env) return path_join(env, rel);
     const std::string native = path_join(path_join(game_dir, "../oracle-native"), rel);
     return file_exists(native) || directory_exists(native) ? native : path_join(path_join(game_dir, "../oracle"), rel);
+}
+
+// For pictures whose content depends on the run (loading step, position of the novice, numbers of the save): only the
+// native recording fits what the test expects, the older one shows another moment. Empty if it is missing; the case
+// (`__func__`) is then named as skipped.
+inline std::string native_oracle_path(const std::string& game_dir, const std::string& rel, const char* test_case) {
+    const char* env = std::getenv("SACRED_ORACLE");
+    std::string path = path_join(env && *env ? std::string(env) : path_join(game_dir, "../oracle-native"), rel);
+    if (file_exists(path)) return path;
+    std::printf("     skipped %s: native recording missing: %s (docs/slice.md)\n", test_case, path.c_str());
+    return "";
 }
 
 // The saves of the original that the reader tests expect to the digit (calendar minute, position, name of the

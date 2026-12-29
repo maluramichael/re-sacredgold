@@ -78,7 +78,7 @@ Burst pictures of films drift by fractions of a second between runs and are only
 
 ## Engine against these pictures
 
-The picture tests of `sacred_test` read the native recordings in `.local/oracle-native` next to the game data (or `$SACRED_ORACLE`), and fall back to the older Wine recordings in `.local/oracle` only for files that are not recorded natively (`tests/oracle_path.h`). Record all scenarios of the table above into `.local/oracle-native/<name>`, then:
+The picture tests of `sacred_test` read the native recordings in `.local/oracle-native` next to the game data (or `$SACRED_ORACLE`), and fall back to the older Wine recordings in `.local/oracle` only for files that are not recorded natively (`tests/oracle_path.h`). Five cases fit only the native recordings, because the older ones show another moment: `ui_startup_loading`, `ui_newgame_loading`, `ui_newgame_loading_phases`, `scene_chapel` and `hud_stats_inventory`. Without the native file they print `skipped <case>: native recording missing` instead of comparing with the older one. Record all scenarios of the table above into `.local/oracle-native/<name>`, then:
 
 ```
 .local/bin/sacred_test.exe <game> vs_oracle

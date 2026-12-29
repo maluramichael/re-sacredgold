@@ -48,6 +48,7 @@ using namespace sacred;
 using sacred::test::channel_gap;
 using sacred::test::check;
 using sacred::test::dump_shots;
+using sacred::test::native_oracle_path;
 using sacred::test::oracle_path;
 
 namespace {
@@ -601,12 +602,9 @@ SACRED_TEST_DATA(walk_pictures_vs_oracle) {
 // Rasterlinien (Bilder unter ~/.claude/screenshots/re-sacredgold/3417, docs/plan.md S10). Ein Pixelvergleich der
 // Fenster folgt erst mit der Kameraverschiebung des Originals und der Welt dahinter.
 SACRED_TEST_DATA(hud_stats_inventory_vs_oracle) {
-    const std::string saves = oracle_path(game_dir, "saves/GAME00-gelaufen.PAK");
-    const std::string image = oracle_path(game_dir, "s7-laden/b7.png");
-    if (!file_exists(saves) || !file_exists(image)) {
-        std::printf("     übersprungen, Orakeldateien fehlen: %s\n", saves.c_str());
-        return;
-    }
+    const std::string saves = native_oracle_path(game_dir, "saves/GAME00-gelaufen.PAK", __func__);
+    const std::string image = native_oracle_path(game_dir, "s7-laden/b7.png", __func__);
+    if (saves.empty() || image.empty()) return;
     const Image want = load_image_file(image);
     const std::vector<uint8_t> bytes = read_file(saves);
     const OriginalSave save = read_original_save(ByteView(bytes.data(), bytes.size()));
@@ -791,9 +789,8 @@ SACRED_TEST_DATA(ui_newgame_loading_phases_vs_oracle) {
     fe.set_original_mode(true);
     fe.set_assets(&assets);
     for (const Phase& ph : kPhases) {
-        const std::string path = oracle_path(game_dir, ph.file);
-        check(file_exists(path), std::string("Orakel-Bild vorhanden: ") + path);
-        if (!file_exists(path)) continue;
+        const std::string path = native_oracle_path(game_dir, ph.file, __func__);
+        if (path.empty()) continue;
         const Image want = load_image_file(path);
         fe.open(Screen::Loading);
         fe.set_loading_progress(ph.progress);

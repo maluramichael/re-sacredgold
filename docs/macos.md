@@ -14,6 +14,15 @@ Das erste Konfigurieren lädt anvil (gemeinsamer Code, fester Tag in `CMakeLists
 
 Spielordner: die eigene GOG-Fassung 2.28, der Ordner mit `PAK/`, `World/`, `bin/`, `scripts/`. Er liegt außerhalb des Repos und wird nie eingecheckt. Spielstände und `sacred.ini` liegen neben dem Programm.
 
+**Recordings of the original for the picture tests.** `sacred_test` compares pictures with recordings that lie next to the game folder and never in the repo:
+
+| Folder (game in `~/Games/sacred`) | Content | If it is missing |
+|---|---|---|
+| `~/Games/oracle-native` | the native recordings ([slice.md](slice.md)): `heroes`, `menus`, `s6-gog`, `s7-laden`, `s7-live`, `saves`, `slice1a` | the picture tests take the older recordings; the five cases that only fit the native ones print `skipped <case>: native recording missing` |
+| `~/Games/oracle` | the older recordings: walk traces and the saves of the reader tests | those cases print `übersprungen` |
+
+The recorder runs only on Windows. Record there or copy `.local/oracle-native` of the Windows work tree to the Mac. `SACRED_ORACLE=<folder>` replaces both folders.
+
 Installieren: `sh tools/install-mac.sh` kopiert `sacred` und den Launcher (`re-sacredgold-launcher`, [launcher.md](launcher.md)) in den Spielordner (Standard `~/Games/sacred`). Start über das Terminal, ohne `-data`, weil das Programm den Ordner um sich herum erkennt:
 
 ```
@@ -85,7 +94,7 @@ Mit Homebrews `sdl2` bleibt ein Programm unter AddressSanitizer und ThreadSaniti
 
 ## Belegt
 
-- `sacred_test` gegen die GOG-Daten 2.28 auf dem Mac, ohne die Windows-Fälle (Setup, Launcher, Anzeige, Fensternachrichten, IMA-ADPCM-Gegenprobe über ACM): alle anderen Fälle laufen. Die Vergleiche mit den Windows-Referenzbildern (`../oracle`) laufen nur, wenn der Ordner neben dem Spielordner liegt.
+- `sacred_test` gegen die GOG-Daten 2.28 auf dem Mac, ohne die Windows-Fälle (Setup, Launcher, Anzeige, Fensternachrichten, IMA-ADPCM-Gegenprobe über ACM): alle anderen Fälle laufen. Die Vergleiche mit den Aufnahmen des Originals laufen nur, wenn deren Ordner neben dem Spielordner liegen (siehe oben).
 - Der Autopilot (`-autopilot`, Hintergrundmodus) spielt Programmstart, Heldenwahl, Kapelle und den Weg hinaus durch: Hauptmenü, Optionen, Heldenwahl, Spielwelt mit Figuren, Truhe und Hilfetexten sind sichtbar, 700 Bilder/s im Soft-Renderer.
 - Launcher (2026-12-29, GitHub runner macOS 15): it builds, and the launcher and game folder cases that need no game data pass. Not tried: the window on a Mac, and Play with game data.
 
