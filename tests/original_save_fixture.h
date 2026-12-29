@@ -273,6 +273,17 @@ inline Bytes book_part() {
     return v;
 }
 
+// Behind the quest book: the second copy of the hero's experience, gold and level, as in hero_record().
+inline Bytes hero_check_part() {
+    constexpr uint32_t kKey = 0xEFEFEFEFu;
+    Bytes v(40, 0);  // stands for the tables the reader does not walk
+    for (const uint32_t word : {0u, 450u, 1234u, 2u}) add32(v, word ^ kKey);
+    for (int i = 0; i < 512; ++i) add32(v, 2u ^ kKey);
+    add32(v, 0xD00FD00Fu);
+    v.resize(v.size() + 100);
+    return v;
+}
+
 inline Bytes synthetic_save() {
     Bytes name(64, 0);
     std::memcpy(name.data(), "Pr\xfc\x66ung", 7);  // Windows-1252
@@ -303,6 +314,7 @@ inline Bytes synthetic_save() {
     append(objects, creature_record(26, 50));
     Bytes quests = quest_part();
     append(quests, book_part());
+    append(quests, hero_check_part());
     return container({{0x83, name, 64},
                       {0x80, engine, 64},
                       {0x81, sectors_part(), 0},

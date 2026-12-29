@@ -9,7 +9,8 @@
 // Ersetzt wird nur an festen Stellen (kein Satz wird länger oder kürzer, keine Kennung ändert sich), die der Leser an
 // den Testständen und an der Exe belegt hat; Aufbau, Belege und Grenzen in docs/module-savegame.md "Spielstände des
 // Originals schreiben". Die Kopfsummen (0xE8 bis 0xFC, Schreiber 0x61B2D8) werden neu berechnet. Das Original lädt die
-// Dateien (Orakel 10.12.2026); geändertes Gold zeigt es um ein Zwanzigstel gekürzt, Ursache offen.
+// Dateien (Orakel 10.12.2026). Experience, gold and level stand in the save twice; both copies are written, else the
+// original kills the hero after loading and he pays the toll of a death (docs/savegame/original.md "Gold").
 #include <array>
 #include <cstdint>
 #include <map>

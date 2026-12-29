@@ -508,6 +508,21 @@ bool read_variables(ByteView v, size_t at, OriginalQuestState& q) {
     return true;
 }
 
+// u32 key, then experience, gold and level, each xor the key, 512 words the loader skips, kHeroCheckEnd
+// (0x467246 to 0x4672EF). It stands behind tables this reader does not walk, so it is searched from the end.
+void read_hero_check(ByteView v, OriginalQuestState& q) {
+    constexpr uint32_t kHeroCheckKey = 0xEFEFEFEFu, kHeroCheckEnd = 0xD00FD00Fu;
+    constexpr size_t kEnd = 16 + 4 * 512;
+    if (v.size < kEnd + 4) return;
+    for (size_t p = v.size - kEnd - 4; p > 0; --p) {
+        if (v.read<uint32_t>(p) != kHeroCheckKey || v.read<uint32_t>(p + kEnd) != kHeroCheckEnd) continue;
+        const auto word = [&](size_t at) { return v.read<uint32_t>(p + at) ^ kHeroCheckKey; };
+        q.hero_check = OriginalQuestState::HeroCheck{word(4), word(8), word(12)};
+        q.hero_check_at = p;
+        return;
+    }
+}
+
 }  // namespace
 
 OriginalQuestState read_original_quest_state(ByteView v) {
@@ -535,6 +550,7 @@ OriginalQuestState read_original_quest_state(ByteView v) {
     q.function_count = nf;
     q.functions_at = functions;
     q.quests_at = quests;
+    read_hero_check(v, q);
     for (uint32_t i = 0; i < nf; ++i) {
         const size_t r = functions + 84 * size_t(i);
         if (v.read<uint32_t>(r + 80)) q.done.push_back({i, v.read_string(r, 64)});

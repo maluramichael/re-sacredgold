@@ -27,6 +27,8 @@ NetScript_ApplyNpcStateHome 0x46174E l
 NetScript_HireAsCompanion 0x462A99 l
 Script_RemoveObjectFunctions 0x464330 f
 Quest_Save 0x465690 f
+Quest_SaveHeroCheck 0x467246 l
+Quest_LoadHeroCheck 0x46A2D7 l
 NetScript_RunFunction 0x46BA90 f
 NetScript_RunByName 0x46BF40 f
 Script_ChangeDefPos 0x46F890 f

@@ -8,6 +8,7 @@
 // Alle Längen werden geprüft; beschädigte Dateien werfen std::runtime_error (oder std::out_of_range).
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -87,6 +88,13 @@ struct OriginalQuestState {
     // Stellen im entpackten Abschnitt 0xA1 für den Schreiber (gamedata/original_save_write.h): erster Satz der
     // Funktionen (zu 84 Byte), der Quests (zu 292) und der Variablen (zu 36). 0: nicht gelesen.
     size_t functions_at = 0, quests_at = 0, variables_at = 0;
+    // The save's second copy of the hero's experience, gold and level (written at 0x467246, checked at 0x46A2D7): if
+    // one of them differs from the hero, the original kills him right after loading.
+    struct HeroCheck {
+        uint32_t experience = 0, gold = 0, level = 0;
+    };
+    std::optional<HeroCheck> hero_check;
+    size_t hero_check_at = 0;  // of the key in the unpacked section, 0: not found
 };
 
 struct OriginalHero {

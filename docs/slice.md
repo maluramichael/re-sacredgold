@@ -28,6 +28,7 @@ uv run --no-project python -I tools/oracle/native/run.py <new folder> .local/ora
 | `saves.txt` | `s7` | `--seconds 400` | Esc menu and save windows; writes `saves/GAME01.PAK` and `s7-live/menu-load-filled.png` next to the output folder |
 | `save-state.txt` | `s7-laden` | `--seconds 300` | saves with a known state: `saves/GAME00-hand.PAK`, `saves/GAME00-gelaufen.PAK` |
 | `save-world.txt` | | | saves with a known world state; later steps are appended to `<output>/cmd.txt` by hand |
+| `save-gold.txt` | `s7-gold` | `--put GAME00-tuer.PAK Save/GAME01.PAK --seconds 300` | sells and buys at a merchant; pictures and saves with 52, 252 and 121 gold |
 | `save-load-engine.txt`, `save-resave.txt` | | `--put <file> Save/GAME01.PAK` | does the original read a save the engine wrote? |
 
 Sacred runs only once at a time: a second instance exits at once, so scenarios run one after another. Saves and pictures are game data and stay out of the repo.

@@ -8,7 +8,7 @@ Weitere Abschnitte in eigenen Dateien:
 
 - [savegame/original.md](savegame/original.md): "Spielstände des Originals", "Spielstände des Originals schreiben"
 
-Gold, zweite Fundstelle (13.12.2026, Karte 3707): Der ungepackte Abschnitt `0xC3` (556 Byte, der letzte der Datei) führt bei +256 einen Wert, der nach dem Speichern durch das Original dem gekürzten Gold entspricht (19000 nach dem Laden eines Stands mit 20000; `save/GAME02.PAK` des Orakellaufs vom 10.12.2026). In einem gewachsenen Originalstand stand dort 52 bei 60 Gold, die Regel dahinter ist also nicht belegt. Ob das Mitschreiben die Kürzung verhindert, ist nicht am Original geprüft; der Schreiber lässt den Abschnitt unverändert.
+Gold in the saves of the original (29.12.2026, SAC-7767): a plain u32 at the hero (`0xC7` stream + 1051), the same number in the summary `0xC3` at +256, and a second copy together with experience and level at the end of the quest state `0xA1`. The original kills a hero whose second copy differs, and the toll of that death was the twentieth missing from older exports. Offsets, addresses and the three samples: [savegame/original.md](savegame/original.md) "Gold".
 
 ## Ansatz
 

@@ -110,6 +110,10 @@ int32_t to_unit(double v) {
     return int32_t(std::lround(v));
 }
 
+uint16_t stored_level(int level) {
+    return uint16_t(std::clamp(level, 1, 216));
+}
+
 void edit_hero(Bytes& objects, const OriginalHero& h, const OriginalSaveEdit::Hero& e) {
     // Werte im Kreaturstrom (16 Byte vor der Marke, Stellen wie parse_hero_stats).
     if (h.marker < 16 || h.marker - 16 + kCreatureStream > objects.size())
@@ -124,7 +128,7 @@ void edit_hero(Bytes& objects, const OriginalHero& h, const OriginalSaveEdit::He
     if (e.skill_points) poke<uint16_t>(objects, c + 1047, uint16_t(std::clamp(*e.skill_points, 0, 65535)));
     if (e.skills_to_learn) poke<uint16_t>(objects, c + 1049, uint16_t(std::clamp(*e.skills_to_learn, 0, 65535)));
     if (e.gold) poke<uint32_t>(objects, c + 1051, *e.gold);
-    if (e.level) poke<uint16_t>(objects, c + 1067, uint16_t(std::clamp(*e.level, 1, 216)));
+    if (e.level) poke<uint16_t>(objects, c + 1067, stored_level(*e.level));
     if (e.combos) {
         // Behind the arts of the base save; the ids stay.
         const size_t at = c + 1229 + 22 * size_t(peek<uint16_t>(objects, c + 1227));
@@ -160,6 +164,17 @@ void edit_hero(Bytes& objects, const OriginalHero& h, const OriginalSaveEdit::He
             }
         }
     }
+}
+
+// The second copy of experience, gold and level (OriginalQuestState::HeroCheck). All three follow the hero, so that a
+// base save whose copy is already wrong is repaired too.
+void edit_hero_check(Bytes& quests, const OriginalSave& base, const OriginalSaveEdit::Hero& e) {
+    const size_t at = base.quests.hero_check_at;
+    const HeroStats& was = base.hero.data.stats;
+    const uint32_t key = peek<uint32_t>(quests, at);
+    poke<uint32_t>(quests, at + 4, e.experience.value_or(was.experience) ^ key);
+    poke<uint32_t>(quests, at + 8, e.gold.value_or(was.gold) ^ key);
+    poke<uint32_t>(quests, at + 12, (e.level ? stored_level(*e.level) : was.level) ^ key);
 }
 
 }  // namespace
@@ -302,10 +317,11 @@ Bytes write_original_save(ByteView base, const OriginalSaveEdit& edit, std::vect
         }
     }
 
-    // Übersicht des Helden (0xC3): Stufe bei +0.
-    if (edit.hero.level) {
+    // Summary of the hero (0xC3): level at +0, gold at +256.
+    if (edit.hero.level || edit.hero.gold) {
         if (Part* p = need(kSecSummary, 0, "Übersicht (0xC3)")) {
-            poke<uint32_t>(p->data, 0, uint32_t(std::clamp(*edit.hero.level, 1, 216)));
+            if (edit.hero.level) poke<uint32_t>(p->data, 0, stored_level(*edit.hero.level));
+            if (edit.hero.gold) poke<uint32_t>(p->data, 256, *edit.hero.gold);
             p->disk = p->data;
         }
     }
@@ -317,6 +333,8 @@ Bytes write_original_save(ByteView base, const OriginalSaveEdit& edit, std::vect
                            he.skill_points || he.skills_to_learn || he.attribute_spent || he.combos;
     if (hero_edit)
         if (Part* p = need(kSecObjects, kSecObjects, "Objekte (0xA0)")) edit_hero(p->data, parsed.hero, he);
+    if ((he.experience || he.gold || he.level) && parsed.quests.hero_check)
+        if (Part* p = need(kSecQuests, kSecQuests, "Queststand (0xA1)")) edit_hero_check(p->data, parsed, he);
 
     // Queststand: Variablen, Questflags, erledigte Funktionen.
     if (!edit.variables.empty() || !edit.quest_flags.empty() || !edit.functions_done.empty()) {

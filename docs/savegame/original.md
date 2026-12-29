@@ -126,10 +126,10 @@ Ziel ist `save/original/GAMEnn.PAK` neben der Exe, `nn` der Platz des eigenen St
 
 Nur an festen Stellen, die der Leser schon belegt hat (Satzlängen und Kennungen ändern sich nie):
 
-- Kopf: Spielkalender (`0x48` bis `0x58`), Uhr des Rechners (`0x5C` bis `0x78`, Wochentag bei `0x68`), Name `0x83`, Beschreibung `0x95`, Kalender `0x8B`, Bild `0x93` (128 x 96, A4R4G4B4), Übersicht `0xC3` (Stufe).
+- Kopf: Spielkalender (`0x48` bis `0x58`), Uhr des Rechners (`0x5C` bis `0x78`, Wochentag bei `0x68`), Name `0x83`, Beschreibung `0x95`, Kalender `0x8B`, Bild `0x93` (128 x 96, A4R4G4B4), Übersicht `0xC3` (Stufe; gold at +256).
 - Held im Objektabschnitt (Strom ab 16 Byte vor der Marke, Stellen wie `parse_hero_stats`): höchstes Leben 969, Leben 973, Erfahrung 993, verteilte Punkte 1009, freie Attributpunkte 1016, Fertigkeitspunkte 1047, noch zu lernende Fertigkeiten 1049, Gold 1051, Stufe 1067; Lage am Helden und am gesteuerten Objekt (beritten das Pferd): Sektorkennung `+22`, x `+24`, y `+28`, Ebene `+32`, Richtung `+79` (Länge des gespeicherten Vektors bleibt).
 - The hero's four combos behind the arts (u16 count at `1229 + 22 * arts`, 38 bytes each, only where the base save holds four; [combat/kampfkuenste.md](../combat/kampfkuenste.md) "Combos", SAC-6006).
-- Queststand `0xA1`: Variablen nach Namen (nur bereits geführte), Questflags `+0x120`, erledigte Funktionen `+0x50` (nur setzen).
+- Queststand `0xA1`: Variablen nach Namen (nur bereits geführte), Questflags `+0x120`, erledigte Funktionen `+0x50` (nur setzen); the second copy of experience, gold and level ("Gold" below).
 - Sektoren `0x81`: aufgedeckte Karte (128 Byte) und Bit `0x20000` "betreten".
 
 ### Was fehlt
@@ -145,21 +145,32 @@ Nur an festen Stellen, die der Leser schon belegt hat (Satzlängen und Kennungen
 
 Das Original 2.28 lädt die geschriebenen Dateien (Orakel, `tools/oracle/scenarios/save-load-engine.txt`: Datei als `Save/GAME01.PAK`, Load Game, Charakterfenster): Der Stand steht mit Name und Bild in der Liste, der Held mit Name, Stufe, Leben und Ort im Spiel. Geladen wurden Exporte aus zwei Grundständen (`GAME01.PAK`, `GAME00-tuer.PAK`).
 
-**Offen, Gold:** Hat die Engine das Gold geändert, zeigt das Original nach dem Laden `g - g/20` (ganzzahlig). Unverändertes Gold bleibt.
+### Gold (29.12.2026, SAC-7767)
 
-| in der Datei | im Original | Grundstand |
+The amount is a plain u32 and is not coded. The save holds it in three places, and experience and level stand twice as well:
+
+| Where | What | Source |
 |---|---|---|
-| 60 | 57 | `GAME00-tuer` |
-| 1.000 | 950 | `GAME01` |
-| 4.321 | 4.105 | `GAME01` |
-| 20.000 | 19.000 | `GAME01` |
-| 20.052 | 19.050 | `GAME00-tuer` |
-| 52 (unverändert) | 52 | `GAME00-tuer` |
+| hero in `0xA0`, stream + 1051 (`cCreature +0x3EE`) | the hero's gold | `0x585260` |
+| quest state `0xA1`, 16,444 bytes before its end in all samples | u32 key `0xEFEFEFEF`, then experience, gold and level, each xor the key, then 512 words the loader reads and drops, then `0xD00FD00F` | written at `0x467246` to `0x4672EF`, read at `0x46A2D7` to `0x46A3E5` |
+| summary `0xC3` + 256 | gold, not compared by the loader (`0x61B6F0`, case `0xC3`) | samples |
 
-Speichert das Original den geladenen Stand selbst und lädt ihn wieder (`save-resave.txt`), bleibt das Gold bei 19.000: der Abzug geschieht einmal, nicht bei jedem Laden. Die Ursache ist nicht bestimmt. Vermutet: das Original führt einen aus dem Gold abgeleiteten Wert, den der Schreiber nicht mitändert; im vom Original gespeicherten Stand steht die Zahl nur an der Stelle 1051 im Klartext. Nächster Schritt: in der Exe die Stelle suchen, die beim Laden ein Zwanzigstel abzieht.
+After loading, the original compares the second copy with the hero (`0x46A319`, `0x46A35C`, `0x46A3A4`). If one of the three values differs, it takes the save for a forged one and kills him (`0x4E8DA0`). He rises at his home point like after any death and pays the toll of the difficulty, on Bronze a twentieth (`0x53E4A8`). That was the missing `g/20` of the exports before SAC-7767: they changed only the hero. The old recordings show it: the hero of `GAME00-tuer` with 20,052 gold stands in the chapel with 19,050 after loading, with his unchanged 52 he stands at the door where he was saved.
+
+Three samples from one run of the original (`tools/oracle/scenarios/save-gold.txt`, started from `GAME00-tuer.PAK`), the amount read from the picture of the inventory made just before each save:
+
+| Sample | Picture | Hero + 1051 | Copy in `0xA1` | `0xC3` + 256 |
+|---|---|---|---|---|
+| `gold-1-before` | 52 | 52 | 52 | 52 |
+| `gold-2-sold`, after selling the sword for 200 | 252 | 252 | 252 | 252 |
+| `gold-3-bought`, after selling wings and two potions (706 gold) and buying a healing potion for 585 | 121 | 121 | 121 | 121 |
+
+The writer sets all three places, and the copies of experience and level with them. A base save whose copy is already wrong is repaired by the next export. Checked in the original: an export of the engine with 5,000 gold shows "Gold 5000" and the hero stands at the door; the same file with 300 experience and level 2 in all places loads as level 2, also alive.
+
+A second rule for the level, read in the exe but not tried: a hero whose level is above what his experience gives dies too (`0x585260` for loading, `getLevelOnExp` `0x57F8D0`). The engine takes the level from the experience, so its exports keep it.
 
 Nicht im Original geprüft: Quests, Uhr, aufgedeckte Karte und ein Held an anderer Stelle als im Grundstand.
 
 ### Tests
 
-`deflate_roundtrip` (Packer gegen den Entpacker), `original_save_write_identity` (künstlicher Stand ohne Spieldaten: ohne Änderung dieselbe Datei bis auf die Kopfsummen), `original_save_write_patch` (jedes Feld geändert, Leser gibt es zurück, im Objektabschnitt weicht nur der Strom des Helden ab, höchstens 12 Byte im Queststand), `original_save_write_rejects` (kaputter Grundstand, falsches Bild, unbekannte Namen), `original_save_write_files` (alle 9 Teststände des Originals: Kopfsummen wie im Original, ohne Änderung dieselbe Datei, zwei davon mit jedem Feld geändert, alle übrigen Abschnitte unverändert) und `original_save_export_session` (Stand des Originals in eine Sitzung laden, spielen, mit `make_original_edit` schreiben, wieder lesen und auf eine zweite Sitzung anwenden: Gold, Erfahrung, Stufe, Lage, Uhr und Variable stimmen). Die Fälle mit Spieldaten brauchen die Teststände unter `.local/oracle/saves` und überspringen sonst mit einer Meldung.
+`deflate_roundtrip` (Packer gegen den Entpacker), `original_save_write_identity` (künstlicher Stand ohne Spieldaten: ohne Änderung dieselbe Datei bis auf die Kopfsummen), `original_save_write_patch` (jedes Feld geändert, Leser gibt es zurück, im Objektabschnitt weicht nur der Strom des Helden ab, höchstens 24 Byte im Queststand: 12 for variable, flags and function, 12 for the second copy of the hero's values), `original_save_write_rejects` (kaputter Grundstand, falsches Bild, unbekannte Namen), `original_save_write_files` (alle 9 Teststände des Originals: Kopfsummen wie im Original, ohne Änderung dieselbe Datei, zwei davon mit jedem Feld geändert, alle übrigen Abschnitte unverändert) `original_save_write_gold` (seven amounts from 0 to 2,147,483,646 written and read back in all three places, a wrong copy repaired), `original_save_gold_samples` (the three samples above, needs `s7-gold` in the native recordings) und `original_save_export_session` (Stand des Originals in eine Sitzung laden, spielen, mit `make_original_edit` schreiben, wieder lesen und auf eine zweite Sitzung anwenden: Gold, Erfahrung, Stufe, Lage, Uhr und Variable stimmen). Die Fälle mit Spieldaten brauchen die Teststände unter `.local/oracle/saves` und überspringen sonst mit einer Meldung.

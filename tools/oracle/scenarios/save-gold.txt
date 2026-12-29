@@ -1,0 +1,143 @@
+# Where does a save keep the hero's gold? Three saves with a known amount, for original_save_gold_samples
+# (docs/savegame/original.md "Gold"). Output folder s7-gold, run with --put GAME00-tuer.PAK Save/GAME01.PAK
+# (save-world.txt): the hero stands at the door of the merchant with 52 gold. Each picture shows the inventory with
+# the amount, the save of the same name is made right after it. About 1.5 min.
+move 1000 600
+sleep 20000
+# Load Game, first row, Load, OK
+click 511 415 200
+sleep 4000
+click 450 358 200
+sleep 1500
+click 865 303 200
+sleep 3000
+click 421 440 200
+sleep 12000
+move 1000 600
+sleep 800
+# into the shop
+click 620 330 200
+sleep 5000
+# 52 gold
+key 73
+sleep 1500
+shot gold-1-before
+key 73
+sleep 1500
+key 120 200
+sleep 4000
+copy Save\GAME00.PAK gold-1-before.PAK
+# talk to the merchant, page Miscellaneous; a right click puts the torch into the hand, the sword goes to the backpack
+click 590 170 200
+sleep 5000
+move 380 24
+sleep 400
+click 380 24 200
+sleep 1200
+move 16 510
+sleep 1200
+rclick 16 510 80
+sleep 1200
+# drag the sword onto the shelf: "Sell item? Price: 200 Gold", Yes; close
+move 16 595
+sleep 1000
+click 16 595 120
+sleep 1000
+move 400 200
+sleep 800
+click 408 206 400
+sleep 1500
+shot sell
+move 299 183
+sleep 500
+click 299 183 150
+sleep 1500
+move 914 26
+sleep 500
+click 914 26 150
+sleep 1500
+# 252 gold
+key 73
+sleep 1500
+shot gold-2-sold
+key 73
+sleep 1500
+key 120 200
+sleep 4000
+copy Save\GAME00.PAK gold-2-sold.PAK
+# merchant again: sell both potions and the wings (706 gold), then buy one healing potion for 585
+move 545 310
+sleep 500
+click 545 310 200
+sleep 3000
+move 380 24
+sleep 400
+click 380 24 200
+sleep 1200
+move 16 440
+sleep 700
+click 16 440 120
+sleep 900
+move 400 200
+sleep 700
+click 408 206 400
+sleep 1300
+move 299 183
+sleep 400
+click 299 183 150
+sleep 1200
+move 16 472
+sleep 700
+click 16 472 120
+sleep 900
+move 400 200
+sleep 700
+click 408 206 400
+sleep 1300
+move 299 183
+sleep 400
+click 299 183 150
+sleep 1200
+# as the first press in this window the wings are not picked up, so they come after the potions
+move 780 510
+sleep 1500
+move 800 540
+sleep 1200
+click 800 540 120
+sleep 900
+move 400 200
+sleep 700
+click 408 206 400
+sleep 1300
+shot sell-wings
+move 299 183
+sleep 400
+click 299 183 150
+sleep 1200
+move 16 228
+sleep 700
+click 16 228 120
+sleep 900
+move 300 500
+sleep 700
+click 308 506 400
+sleep 1300
+shot buy
+move 299 183
+sleep 400
+click 299 183 150
+sleep 1500
+move 914 26
+sleep 400
+click 914 26 150
+sleep 1500
+# 121 gold
+key 73
+sleep 1500
+shot gold-3-bought
+key 73
+sleep 1500
+key 120 200
+sleep 4000
+copy Save\GAME00.PAK gold-3-bought.PAK
+quit
