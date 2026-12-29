@@ -46,6 +46,11 @@ fi
 if [ -f tools/shots.py ] && [ -f docs/images/shots.txt ]; then
   uv run --no-project python -I tools/shots.py --check < /dev/null >&2 || { echo "pre-push: gallery out of date (tools/shots.py --readme)" >&2; exit 1; }
 fi
+# Tests of the tools, a few seconds, no build: every tools/test_*.py, so a new one is picked up by itself.
+for test in tools/test_*.py; do
+  [ -f "$test" ] || continue
+  out=$(uv run --no-project python -I "$test" < /dev/null 2>&1) || { printf '%s\n' "$out" >&2; echo "pre-push: $test failed" >&2; exit 1; }
+done
 if [ -f tools/check.py ] && [ "${RE_CHECK_SKIP:-0}" != 1 ]; then
   # Git startet den Hook je Push-Adresse neu: ein sauberer, schon geprüfter Baum wird nicht noch einmal geprüft.
   tree=""
