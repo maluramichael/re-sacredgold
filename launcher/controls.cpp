@@ -32,7 +32,7 @@ using re::launcher::PathKind;
 struct Builder {
     Model& model;
     const UiSettings defaults{};
-    std::string page, group;
+    std::string page{}, group{};
 
     Control& add(Kind kind, const std::string& id, const std::string& label) {
         return model.add(page, kind, id, label).in_group(group);

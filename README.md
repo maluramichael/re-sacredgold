@@ -95,7 +95,7 @@ The pictures are from the engine and its launcher and show data of the original 
 2. Run it and point it to your installed Sacred Gold, patch level 2.28 (the digital release is the tested one).
 3. Start re-sacredgold and press Play.
 
-It is made for Windows XP and later. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". macOS and Linux are built from source. Everything else is in the [manual](docs/manual.md).
+It is made for Windows XP and later. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway". macOS and Linux are built from source, launcher included ([how](docs/building.md#linux)). Everything else is in the [manual](docs/manual.md).
 
 ## Documentation
 

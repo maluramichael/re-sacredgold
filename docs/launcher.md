@@ -1,6 +1,6 @@
 # Launcher
 
-`re-sacredgold-launcher.exe` is the window a player sees before the game: choose the game folder, change settings, manage mods, press Play. It is built on the launcher of [anvil](https://github.com/maluramichael/anvil) (`anvil::launcher_ui`, tag in `CMakeLists.txt`), which every re-* game shares. Window, pages, search, key capture, mod list, zip install and ini handling live there and are described in anvil's `docs/launcher.md`. This repo holds only what is specific to Sacred Gold.
+`re-sacredgold-launcher` (`.exe` on Windows) is the window a player sees before the game: choose the game folder, change settings, manage mods, press Play. It is built on the launcher of [anvil](https://github.com/maluramichael/anvil) (`anvil::launcher_ui`, tag in `CMakeLists.txt`), which every re-* game shares. Window, pages, search, key capture, mod list, zip install and ini handling live there and are described in anvil's `docs/launcher.md`. This repo holds only what is specific to Sacred Gold.
 
 ![Front page of the launcher with the game found](images/launcher.jpg)
 
@@ -9,10 +9,12 @@
 | `launcher/sacred.cpp` | name, theme, title picture, game folder search and check, `sacred.ini` values as the engine reads them, command line, try list, mod conflicts |
 | `launcher/controls.cpp` | every setting and switch, one line each |
 | `launcher/sacred.h` | the two classes `Launcher` and `View` |
-| `launcher/main.cpp` | `WinMain` |
+| `launcher/main.cpp` | `WinMain`, outside Windows `main` |
 | `launcher/art/` | title picture, lettering, spine and icon |
 
-The launcher is Windows only, like the old one. It runs on Windows XP and later (v141_xp, static runtime, subsystem 5.01).
+It runs on Windows XP and later (v141_xp, static runtime, subsystem 5.01) and on Linux with SDL2 ([building.md](building.md#linux)). The macOS build makes it from the same code (`tools/build-mac.sh`, `tools/install-mac.sh`).
+
+Outside Windows it offers no exclusive full screen and no Direct3D renderer, and recording to MP4 is greyed because it needs Direct3D 9. There is no setup and no registry: the game folder is `-data`, `game_dir` or the launcher's own folder.
 
 ## Pages
 
@@ -78,5 +80,5 @@ re-sacredgold-launcher.exe [-data DIR] [-mods DIR] [-background] [-tab PAGE|n] [
 ## Open
 
 - Deleting mods from the launcher, several mods in one .zip, dropping a .zip on the window.
-- A launcher for macOS.
+- Not tried: a visible window on a Linux desktop, the folder dialog there, and the window on a Mac.
 - Not tried on a Windows XP machine.

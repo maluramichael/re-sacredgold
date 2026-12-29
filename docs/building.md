@@ -35,16 +35,21 @@ sh tools/build-mac.sh -t
 
 ## Linux
 
-Tried on Ubuntu 24.04. The films need the `libav*` and `libsw*` packages (FFmpeg 5.1 or newer) at build time; without them the game builds and skips every film.
+Engine and launcher build natively with SDL2. Tried on Ubuntu 24.04 and Arch Linux. The films need the `libav*` and `libsw*` packages (FFmpeg 5.1 or newer) at build time; without them the game builds and skips every film.
 
 ```
 sudo apt-get install -y clang cmake ninja-build git pkg-config libsdl2-dev libgl1-mesa-dev libfreetype-dev libfontconfig1-dev libpng-dev libavformat-dev libavcodec-dev libavutil-dev libswscale-dev libswresample-dev
-cmake -S . -B .local/build-linux -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
-cmake --build .local/build-linux
-.local/build-linux/app/sacred -data "<path to Sacred Gold>"
+sh tools/build-linux.sh -t                    # builds into .local/bin-linux and runs the tests
+sh tools/build-linux.sh -i                    # copies engine and launcher into the game folder
+~/Games/sacred/re-sacredgold-launcher         # the launcher, Play starts the game
+~/Games/sacred/sacred                         # the game without the launcher
 ```
 
+The game folder is your own installation (`PAK`, `World`, `bin`, `scripts`, ...), by default `~/Games/sacred`; `SACRED_GAME_DIR` names another one for `-t` and `-i`. Upper and lower case of the file names does not matter. The launcher takes the game data beside itself. Its Browse button opens the folder dialog of `zenity` or `kdialog`; without either, type the folder.
+
 Linux draws with the CPU renderer.
+
+Tried on an Arch Linux PC without a visible window (SDL's offscreen driver): the build, the launcher tests with game data, the launcher finds the data beside it, and Play starts the game with the chosen settings. Not tried: a window on a real desktop (X11 or Wayland), mouse and keyboard there, sound output and the folder dialog. There is no package and no entry in the menu of the desktop.
 
 ## Command line
 

@@ -344,8 +344,7 @@ SACRED_TEST_DATA(launcher_command_line) {
 }
 
 SACRED_TEST_DATA(launcher_try_list) {
-    const std::vector<shell::TryPlace> list =
-        shell::parse_try_list(read_text(repo_file("tools/try.txt")));
+    const std::vector<shell::TryPlace> list = shell::parse_try_list(read_text(repo_file("tools/try.txt")));
     check(list.size() >= 5, "places in tools/try.txt: " + std::to_string(list.size()));
     const std::string dir = temp_dir("sacred_launcher_try");
     write_text(core::join_path(dir, std::string("re-sacredgold") + kExe), "x");

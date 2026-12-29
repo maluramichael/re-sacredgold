@@ -8,11 +8,11 @@
 
 **You need** Windows XP SP3 (32-bit) or any later Windows, DirectX 9 (there is a software fallback for the picture) and your own copy of Sacred Gold, patch level 2.28. The digital release is the tested one. Setup and programs are 32-bit builds and are checked against the exports of the XP system libraries; nobody has run them on a real XP machine yet.
 
-The engine reads your game folder and never writes into its `Save` folder. macOS and Linux have no release: build it yourself ([building.md](building.md)).
+The engine reads your game folder and never writes into its `Save` folder. macOS and Linux have no release: build it yourself, launcher included ([building.md](building.md)).
 
 ## Launcher
 
-`re-sacredgold-launcher.exe` sits next to the engine; the setup points the shortcuts at it and adds "re-sacredgold (direct)" for the engine alone. Its pages hold every setting of `sacred.ini` and every start switch, key bindings included.
+`re-sacredgold-launcher` sits next to the engine. On Windows the setup points the shortcuts at it and adds "re-sacredgold (direct)" for the engine alone. Its pages hold every setting of `sacred.ini` and every start switch, key bindings included.
 
 - **Play** saves the mod order, `sacred.ini` and `launcher.ini` and starts the game.
 - **Picture:** resolution (a mode of the monitor or any typed size), window, borderless or exclusive full screen, renderer, interface size, VSync. Alt+Enter switches while the game runs.

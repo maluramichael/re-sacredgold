@@ -31,9 +31,9 @@ SACRED_TEST(game_check_sha256) {
     check(hash_of(file, "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") ==
               "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
           "two blocks");
-    check(hash_of(file, std::string(1000000, 'a')) ==
-              "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
-          "a million \"a\", more than the read buffer");
+    check(
+        hash_of(file, std::string(1000000, 'a')) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
+        "a million \"a\", more than the read buffer");
     remove_file(file);
     check(sha256_file(to_fs(file)).empty(), "a missing file has no hash");
 }
