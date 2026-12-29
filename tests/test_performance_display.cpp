@@ -1,5 +1,6 @@
 // The performance display (anvil re/perf.h): settings, menu rows, the runs that never show it, and that the renderers
 // draw it over the shown picture but never into a captured one.
+#include <algorithm>
 #include <memory>
 #include <string>
 
@@ -80,5 +81,14 @@ SACRED_TEST(performance_display_not_in_captures) {
             hardware_renderer_available() ? create_hardware_renderer(window, s, &why) : nullptr) {
         frame(*d3d);
         frame(*d3d);  // the second scene of the first frame must leave the renderer usable
+        if (std::string(d3d->name()) == "Metal") {  // a frame without raster keeps the target as it was shown
+            Image kept;
+            d3d->set_raster(false);
+            check(d3d->begin_frame(kGround), "Metal: begin_frame without raster");
+            d3d->end_frame(&kept);
+            d3d->set_raster(true);
+            check(std::any_of(kept.pixels.begin(), kept.pixels.end(), [](uint32_t p) { return p != 0xff204060u; }),
+                  "Metal: the presented picture holds the display");
+        }
     }
 }
