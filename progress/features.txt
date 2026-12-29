@@ -99,7 +99,7 @@ Sound | Sounds in the game (steps, combat) | combat_sound_events
 Movies | Play movies with sound | video_frames,video_realtime
 Movies | Movies at the right moments (intro on new game) | flow_session_seraphim
 
-Extras | Installer | setup_game_check
+Extras | Installer | game_check_sha256,game_check_folder,game_check_gog
 Extras | Mod overlay of whole files | core_vfs_overlay
 Extras | Mods replace single entries | mods_formats,mods_archive_entries,mods_text_and_tables
 Extras | Mod load order and conflicts | mods_load_order_and_conflicts

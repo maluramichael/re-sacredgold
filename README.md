@@ -39,7 +39,7 @@ Bring your own copy of the game, the engine does the rest.
 ## Status
 
 <!-- status:start -->
-**103 of 103 known features tested.** As of 23 Dec 2026, details in [docs/progress.md](docs/progress.md).
+**103 of 103 known features tested.** As of 29 Dec 2026, details in [docs/progress.md](docs/progress.md).
 
 <p align="center">
 <picture>

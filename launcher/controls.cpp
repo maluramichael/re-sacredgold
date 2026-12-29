@@ -32,7 +32,7 @@ using re::launcher::PathKind;
 struct Builder {
     Model& model;
     const UiSettings defaults{};
-    std::string page{}, group{};
+    std::string page, group;
 
     Control& add(Kind kind, const std::string& id, const std::string& label) {
         return model.add(page, kind, id, label).in_group(group);
@@ -431,7 +431,7 @@ void Launcher::declare() {
     const bool developer = true;
     model.add_page("workshop", "Workshop", developer);
 
-    Builder b{model};
+    Builder b{model, {}, {}, {}};  // every member named: clang warns otherwise
     declare_frame(b);
     declare_game(b);
     declare_picture(b);

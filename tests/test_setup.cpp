@@ -15,12 +15,6 @@ using sacred::test::check;
 
 namespace {
 
-std::wstring widen(const std::string& s) {
-    wchar_t buf[MAX_PATH] = {};
-    MultiByteToWideChar(CP_ACP, 0, s.c_str(), -1, buf, MAX_PATH);
-    return buf;
-}
-
 void write(const std::wstring& path, const char* text) {
     FILE* f = _wfopen(path.c_str(), L"wb");
     if (!f) return;
