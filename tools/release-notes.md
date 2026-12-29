@@ -14,3 +14,5 @@ A new launcher, combat combos, achievements, a shared chest, loot and tooltip he
 - Fixes: a save with many stables loads, clicks at fractional interface sizes hit what you see, the Daemon can fly over water, more quests of the Underworld behave as their scripts say.
 
 **Install:** run `re-sacredgold-setup.exe`. It finds your GOG installation of Sacred Gold (patch level 2.28), checks it and installs the engine for the current user without admin rights. No game data is included. The engine is still in development.
+
+More classics we are rebuilding: [games.devnetik.de](https://games.devnetik.de)
