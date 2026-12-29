@@ -2,7 +2,11 @@
 // the mod rules of the engine, the try list and the command line.
 #include "sacred.h"
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <climits>
+#endif
 
 #include <algorithm>
 #include <cstdlib>
@@ -29,24 +33,15 @@ using re::launcher::join_path;
 using re::launcher::Kind;
 using re::launcher::Severity;
 
-std::wstring widen(const std::string& utf8) {
-    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), nullptr, 0);
-    std::wstring out(size_t(n), L'\0');
-    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), &out[0], n);
-    return out;
-}
-
-std::string narrow(const std::wstring& wide) {
-    const int n = WideCharToMultiByte(CP_UTF8, 0, wide.data(), int(wide.size()), nullptr, 0, nullptr, nullptr);
-    std::string out(size_t(n), '\0');
-    if (n > 0) WideCharToMultiByte(CP_UTF8, 0, wide.data(), int(wide.size()), &out[0], n, nullptr, nullptr);
-    return out;
-}
-
 std::string full_path(const std::string& path) {
+#ifdef _WIN32
     wchar_t buf[MAX_PATH] = {};
-    const DWORD n = GetFullPathNameW(widen(path).c_str(), MAX_PATH, buf, nullptr);
-    return n > 0 && n < MAX_PATH ? narrow(buf) : path;
+    const DWORD n = GetFullPathNameW(setup::to_fs(path).c_str(), MAX_PATH, buf, nullptr);
+    return n > 0 && n < MAX_PATH ? setup::from_fs(buf) : path;
+#else
+    char buf[PATH_MAX] = {};
+    return realpath(path.c_str(), buf) ? buf : path;
+#endif
 }
 
 std::string without_spaces(std::string s) {
@@ -153,21 +148,21 @@ std::string View::key_name(const ui::KeyInput& input) const {
 
 std::vector<std::string> Launcher::folder_candidates() {
     return {re::launcher::setup_entry("re-sacredgold", "SacredDir"), re::launcher::gog_path("1207658688"), dir(),
-            full_path(join_path(dir(), "..\\game"))};  // development: .local/bin beside .local/game
+            full_path(join_path(dir(), "../game"))};  // development: .local/bin beside .local/game
 }
 
 re::launcher::FolderState Launcher::check_folder(const std::string& folder) {
     if (folder.empty()) return {false, Severity::Error, tr("Choose the folder where Sacred Gold is installed.")};
     re::launcher::FolderState state = re::launcher::Launcher::check_folder(folder);  // exists, readable by the engine
     if (!state.ok) return state;
-    const setup::GameCheck check = setup::check_game_dir(widen(folder));
+    const setup::GameCheck check = setup::check_game_dir(setup::to_fs(folder));
     if (check.state == setup::GameState::Missing)
         return {false, Severity::Error,
-                tr("No Sacred Gold installation in this folder (%1 is missing).", {narrow(check.missing)})};
+                tr("No Sacred Gold installation in this folder (%1 is missing).", {setup::from_fs(check.missing)})};
     if (check.state != setup::GameState::Known)
         return {true, Severity::Warning,
                 tr("Sacred Gold found, but this version is unknown (tested with GOG 2.28). It may not work.")};
-    return {true, Severity::Ok, tr("Sacred Gold found (%1).", {narrow(check.version)})};
+    return {true, Severity::Ok, tr("Sacred Gold found (%1).", {setup::from_fs(check.version)})};
 }
 
 // sacred.ini is read the way the engine reads it: the last line wins, section lines and refused values count not.

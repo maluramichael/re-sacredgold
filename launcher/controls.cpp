@@ -2,7 +2,11 @@
 // Two ways, kept apart: a setting is stored in sacred.ini (the engine reads it itself), a developer switch is kept in
 // launcher.ini and appended to the command line; an empty one adds nothing. tests/test_launcher.cpp reads the switches
 // from app/*.cpp and the keys from ui/settings and fails when one has no control.
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <SDL.h>
+#endif
 
 #include <algorithm>
 #include <cstdlib>
@@ -67,15 +71,28 @@ std::function<std::string(const Model&, const std::string&)> accepted(const std:
     };
 }
 
-std::vector<Choice> screen_sizes() {
+// The modes of the first screen, without a screen none (the field stays free to type).
+std::set<std::pair<int, int>> screen_modes() {
     std::set<std::pair<int, int>> sizes;
+#ifdef _WIN32
     DEVMODEW mode = {};
     mode.dmSize = sizeof(mode);
     for (DWORD i = 0; EnumDisplaySettingsW(nullptr, i, &mode); ++i)
-        if (mode.dmPelsWidth >= 640 && mode.dmPelsHeight >= 480)
-            sizes.insert({int(mode.dmPelsWidth), int(mode.dmPelsHeight)});
+        sizes.insert({int(mode.dmPelsWidth), int(mode.dmPelsHeight)});
+#else
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) return sizes;
+    SDL_DisplayMode mode = {};
+    for (int i = 0; i < SDL_GetNumDisplayModes(0); ++i)
+        if (SDL_GetDisplayMode(0, i, &mode) == 0) sizes.insert({mode.w, mode.h});
+    SDL_QuitSubSystem(SDL_INIT_VIDEO);  // counted: the window of the launcher keeps its own
+#endif
+    return sizes;
+}
+
+std::vector<Choice> screen_sizes() {
     std::vector<Choice> out;
-    for (const auto& s : sizes) {
+    for (const auto& s : screen_modes()) {
+        if (s.first < 640 || s.second < 480) continue;
         const std::string text = std::to_string(s.first) + "x" + std::to_string(s.second);
         out.push_back({text, text});
     }
@@ -93,6 +110,25 @@ std::vector<Choice> keys_allowed(bool (*allowed)(int)) {
 const std::vector<Choice> hero_classes = {{"1", "Seraphim"}, {"2", "Gladiator"}, {"3", "Battle Mage"},
                                           {"4", "Dark Elf"}, {"5", "Wood Elf"},  {"6", "Vampiress"},
                                           {"8", "Dwarf"},    {"9", "Daemon"}};
+std::vector<Choice> window_modes() {
+    std::vector<Choice> out = {{"windowed", "Window"}, {"borderless", "Borderless full screen"}};
+#ifdef _WIN32
+    out.push_back({"exclusive", "Exclusive full screen"});
+#endif
+    return out;
+}
+
+std::vector<Choice> renderers() {
+    std::vector<Choice> out = {{"auto", "Automatic"}};
+#ifdef _WIN32
+    out.push_back({"d3d9", "Direct3D 9"});
+#elif defined(__APPLE__)
+    out.push_back({"metal", "Metal"});
+#endif
+    out.push_back({"gdi", "GDI (software)"});
+    return out;
+}
+
 constexpr const char* kNoEffect = "Saved like in the original, the engine does not act on it yet.";
 
 void declare_frame(Builder& b) {
@@ -162,11 +198,8 @@ void declare_picture(Builder& b) {
             return re::launcher::parse_size(v, &w, &h) && w >= 320 && h >= 240 ? std::string()
                                                                                : "Use width x height, 320x240 or more.";
         });
-    b.ini(Kind::Choice, "window", "Window mode")
-        .with_choices(
-            {{"windowed", "Window"}, {"borderless", "Borderless full screen"}, {"exclusive", "Exclusive full screen"}});
-    b.ini(Kind::Choice, "renderer", "Renderer")
-        .with_choices({{"auto", "Automatic"}, {"d3d9", "Direct3D 9"}, {"gdi", "GDI (software)"}});
+    b.ini(Kind::Choice, "window", "Window mode").with_choices(window_modes());
+    b.ini(Kind::Choice, "renderer", "Renderer").with_choices(renderers());
     b.ini(Kind::Check, "vsync", "Vertical sync");
 
     b.group = "Interface";
@@ -371,6 +404,9 @@ void declare_workshop_autopilot(Builder& b) {
     Control& record = b.once(Kind::Path, "-showcase-record", "Record to MP4").with_check(passable);
     record.path_kind = PathKind::SaveFile;
     record.filter = "Video|*.mp4|All files|*.*";
+#ifndef _WIN32
+    record.disabled_when([](const Model&) { return std::string("Recording needs Direct3D 9 (Windows)."); });
+#endif
 }
 
 }  // namespace

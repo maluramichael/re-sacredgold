@@ -1,7 +1,9 @@
 // The launcher of this game (launcher/sacred.h; the window, the mod list and the zip install are tested in anvil):
 // every switch of app/*.cpp and every key of sacred.ini has a control, ini files of players keep working, the command
 // line arrives as the engine reads it, the try list and the engine's mod rules. All files lie in the temp folder.
-#include <windows.h>
+#ifndef _WIN32
+#include <sys/stat.h>
+#endif
 
 #include <algorithm>
 #include <cctype>
@@ -28,8 +30,14 @@ namespace shell = sacred::launcher;
 
 namespace {
 
-std::string repo_dir() {
-    return core::join_path(core::executable_dir(), "..\\..");
+#ifdef _WIN32
+constexpr const char* kExe = ".exe";
+#else
+constexpr const char* kExe = "";
+#endif
+
+std::string repo_file(const std::string& name) {
+    return core::join_path(SACRED_SOURCE_DIR, name);
 }
 
 std::string read_text(const std::string& path) {
@@ -44,8 +52,8 @@ void write_text(const std::string& path, const std::string& text) {
 
 void remove_tree(const std::string& dir) {
     for (const std::string& name : core::list_dir(dir, true)) remove_tree(core::join_path(dir, name));
-    for (const std::string& name : core::list_dir(dir, false)) DeleteFileA(core::join_path(dir, name).c_str());
-    RemoveDirectoryA(dir.c_str());
+    for (const std::string& name : core::list_dir(dir, false)) remove_file(core::join_path(dir, name));
+    remove_directory(dir);
 }
 
 std::string temp_dir(const char* name) {
@@ -128,10 +136,10 @@ void write_mod(const std::string& mods, const std::string& folder, const std::st
     const std::string dir = core::join_path(mods, folder);
     write_text(core::join_path(dir, "mod.ini"), "[mod]\nname = " + name + "\nversion = 1.0\n" + extra);
     const std::vector<uint8_t> tga = encode_tga(Image(2, 2, 0xff112233u));
-    write_text(core::join_path(dir, "textures\\UI_MAIN_SKY.tga"), std::string(tga.begin(), tga.end()));
-    write_text(core::join_path(dir, "tables\\Weapon.csv"), "id,price\n7901," + value + "\n");
-    write_text(core::join_path(dir, "text\\us.txt"), "UI_OK=" + value + "\n");
-    write_text(core::join_path(dir, "netscript\\bin\\NetScript\\f.nsa"),
+    write_text(core::join_path(dir, "textures/UI_MAIN_SKY.tga"), std::string(tga.begin(), tga.end()));
+    write_text(core::join_path(dir, "tables/Weapon.csv"), "id,price\n7901," + value + "\n");
+    write_text(core::join_path(dir, "text/us.txt"), "UI_OK=" + value + "\n");
+    write_text(core::join_path(dir, "netscript/bin/NetScript/f.nsa"),
                "funktion \"Launcher_Test\"\n  IncVar 01:\"LauncherZaehler\" 0B:1\nende\n");
 }
 
@@ -149,10 +157,10 @@ SACRED_TEST(launcher_switches) {
     std::set<std::string> found;
     std::vector<std::string> elsewhere;
     const std::regex indirect("arg_(value|flag)\\((?!\")|__argv|GetCommandLine");
-    for (const std::string& name : core::list_dir(core::join_path(repo_dir(), "app"), false)) {
+    for (const std::string& name : core::list_dir(repo_file("app"), false)) {
         if (name.size() < 4 || name.compare(name.size() - 4, 4, ".cpp") != 0 || name.compare(0, 8, "preview_") == 0)
             continue;
-        const std::string source = read_text(core::join_path(repo_dir(), "app\\" + name));
+        const std::string source = read_text(repo_file("app/" + name));
         for (const std::string& s : switches_in(source)) found.insert(s);
         if (name != "options.cpp" && std::regex_search(source, indirect)) elsewhere.push_back(name);
     }
@@ -185,7 +193,7 @@ SACRED_TEST(launcher_ini_keys) {
     // Keys: what format_settings writes, and what settings.cpp reads.
     std::set<std::string> keys;
     for (const auto& line : settings_lines(format_settings(UiSettings{}))) keys.insert(line.first);
-    const std::string source = read_text(core::join_path(repo_dir(), "engine\\ui\\settings.cpp"));
+    const std::string source = read_text(repo_file("engine/ui/settings.cpp"));
     const std::regex read("key == \"([a-z_0-9]+)\"|\\{\"([a-z_0-9]+)\",\\s*&GameOptions");
     for (std::sregex_iterator it(source.begin(), source.end(), read), end; it != end; ++it)
         keys.insert((*it)[1].matched ? (*it)[1].str() : (*it)[2].str());
@@ -277,7 +285,7 @@ SACRED_TEST(launcher_ini_roundtrip) {
 
 SACRED_TEST_DATA(launcher_command_line) {
     const std::string dir = temp_dir("sacred_launcher_args");
-    write_text(core::join_path(dir, "re-sacredgold.exe"), "x");
+    write_text(core::join_path(dir, std::string("re-sacredgold") + kExe), "x");
     Rig rig(dir, {"-data", game_dir});
     core::Model& m = rig.launcher.model;
     std::vector<std::string> args = rig.launcher.arguments();
@@ -337,10 +345,10 @@ SACRED_TEST_DATA(launcher_command_line) {
 
 SACRED_TEST_DATA(launcher_try_list) {
     const std::vector<shell::TryPlace> list =
-        shell::parse_try_list(read_text(core::join_path(repo_dir(), "tools\\try.txt")));
+        shell::parse_try_list(read_text(repo_file("tools/try.txt")));
     check(list.size() >= 5, "places in tools/try.txt: " + std::to_string(list.size()));
     const std::string dir = temp_dir("sacred_launcher_try");
-    write_text(core::join_path(dir, "re-sacredgold.exe"), "x");
+    write_text(core::join_path(dir, std::string("re-sacredgold") + kExe), "x");
     write_text(core::join_path(dir, "try.txt"), "# x\n a | Text |-tp 1,2| key i; key l \nbroken\na|Other|-class 3|\n");
     Rig rig(dir, {"-data", game_dir});
     std::set<std::string> known;
@@ -401,13 +409,17 @@ SACRED_TEST(launcher_mod_rules) {
 
 // The built program itself, unattended: it reads and writes the files and writes the engine's command line.
 SACRED_TEST(launcher_program) {
-    const std::string built = core::join_path(core::executable_dir(), "re-sacredgold-launcher.exe");
-    check(core::file_exists(built), "the launcher lies beside sacred_test.exe (tools/build.py)");
+    const std::string program = std::string("re-sacredgold-launcher") + kExe;
+    const std::string built = core::join_path(core::executable_dir(), program);
+    check(core::file_exists(built), "the launcher lies beside sacred_test (CMAKE_RUNTIME_OUTPUT_DIRECTORY)");
     if (!core::file_exists(built)) return;
     const std::string dir = temp_dir("sacred_launcher_program");
-    const std::string exe = core::join_path(dir, "re-sacredgold-launcher.exe"), ini = core::join_path(dir, "other.ini"),
+    const std::string exe = core::join_path(dir, program), ini = core::join_path(dir, "other.ini"),
                       dump = core::join_path(dir, "args.txt"), shot = core::join_path(dir, "shot.png");
-    CopyFileA(built.c_str(), exe.c_str(), FALSE);
+    check(copy_file(built, exe), "copied into a folder of its own");
+#ifndef _WIN32
+    check(::chmod(exe.c_str(), 0755) == 0, "executable");  // copy_file writes a plain file
+#endif
     write_text(ini, "music_volume = 12\n");
     core::Run run;
     run.exe = exe;

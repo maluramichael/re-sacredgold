@@ -5,7 +5,7 @@ project(sacred LANGUAGES CXX)
 
 # Windows: nur mit dem XP-Toolset (tools/build.py). RE_CHECK: Prüf-Builds von tools/check.py (Ninja, v143, ASan oder
 # Debug-Heap), 32 Bit wie der echte Build. macOS (Apple Silicon) baut nativ mit clang und SDL2 (tools/build-mac.sh,
-# docs/macos.md).
+# docs/macos.md), Linux ebenso (tools/build-linux.sh, docs/building.md).
 if(WIN32 AND (NOT CMAKE_SIZEOF_VOID_P EQUAL 4 OR (NOT RE_CHECK AND NOT CMAKE_GENERATOR_TOOLSET STREQUAL "v141_xp")))
   message(FATAL_ERROR "Nur mit -A Win32 -T v141_xp konfigurieren (tools/build.py)")
 endif()
@@ -59,10 +59,8 @@ include(cmake/ReWarnings.cmake)
 
 add_subdirectory(engine)
 add_subdirectory(app)
-if(WIN32)
-  add_subdirectory(launcher)
-  add_subdirectory(setup)
-endif()
+add_subdirectory(launcher)
+add_subdirectory(setup)  # outside Windows only the check of the game folder
 # Master-Server der Spielsuche (Meilenstein 17, docs/module-net.md), baut zusätzlich allein unter Linux.
 add_subdirectory(master_server)
 add_subdirectory(tests)

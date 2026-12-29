@@ -1,6 +1,5 @@
-// Prüfung der Spielfassung im Setup (setup/game_check.h): SHA256 gegen einen Normwert, echte GOG-Fassung bekannt,
-// leerer Ordner ohne Spieldaten, Ordner mit fremden Dateien als unbekannte Fassung. Deinstallation
-// (setup/uninstall.h) in eigenen Temp-Ordnern: ohne Apps-Eintrag, ohne Meldungsfenster.
+// Deinstallation (setup/uninstall.h) in eigenen Temp-Ordnern: ohne Apps-Eintrag, ohne Meldungsfenster. Die Prüfung der
+// Spielfassung steht in test_game_check.cpp.
 #include <windows.h>
 
 #include <cstdio>
@@ -146,39 +145,4 @@ SACRED_TEST(setup_uninstall_paths) {
         check(!ok && !scheduled && !error.empty() && present(fake.paths.self),
               "laufender Launcher: Meldung, kein Selbstlöschen");
     }
-}
-
-SACRED_TEST_DATA(setup_game_check) {
-    wchar_t tmp[MAX_PATH];
-    GetTempPathW(MAX_PATH, tmp);
-    const std::wstring dir = std::wstring(tmp) + L"re-sacredgold-test-setup";
-    CreateDirectoryW(dir.c_str(), nullptr);
-
-    // SHA256("abc") laut FIPS 180-2, Anhang B.1.
-    write(dir + L"\\Sacred.exe", "abc");
-    check(sha256_file(dir + L"\\Sacred.exe") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
-          "SHA256 von \"abc\" stimmt");
-
-    GameCheck c = check_game_dir(dir);
-    check(c.state == GameState::Missing && c.missing == L"PAK\\texture.pak",
-          "Ordner ohne Spieldaten: fehlt PAK\\texture.pak");
-
-    const wchar_t* sub[] = {L"\\PAK", L"\\World", L"\\scripts", L"\\scripts\\us"};
-    for (const wchar_t* s : sub) CreateDirectoryW((dir + s).c_str(), nullptr);
-    write(dir + L"\\PAK\\texture.pak", "x");
-    write(dir + L"\\World\\sectors.wldx", "x");
-    write(dir + L"\\scripts\\us\\global.res", "x");
-    c = check_game_dir(dir);
-    check(c.state == GameState::Unknown && c.version.empty(), "fremde Dateien: unbekannte Fassung");
-
-    DeleteFileW((dir + L"\\scripts\\us\\global.res").c_str());
-    DeleteFileW((dir + L"\\World\\sectors.wldx").c_str());
-    DeleteFileW((dir + L"\\PAK\\texture.pak").c_str());
-    DeleteFileW((dir + L"\\Sacred.exe").c_str());
-    for (int i = 3; i >= 0; --i) RemoveDirectoryW((dir + sub[i]).c_str());
-    RemoveDirectoryW(dir.c_str());
-
-    c = check_game_dir(widen(game_dir));
-    check(c.state == GameState::Known && c.version == L"GOG 2.28",
-          "Spielverzeichnis als GOG 2.28 erkannt (Sacred.exe " + c.exe_sha256 + ")");
 }

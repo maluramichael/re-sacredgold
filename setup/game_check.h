@@ -1,9 +1,18 @@
 #pragma once
-// Erkennt die Sacred-Gold-Installation des Spielers für re-sacredgold-setup.exe (docs/installer.md). Nur Windows-API
-// (Registry, CryptoAPI), damit Setup und sacred_test dieselbe Prüfung benutzen (tests/test_setup.cpp).
+// Erkennt die Sacred-Gold-Installation des Spielers, für re-sacredgold-setup.exe (docs/installer.md) und für den
+// Launcher auf jedem System (docs/launcher.md). Tests: tests/test_game_check.cpp.
 #include <string>
 
 namespace sacred::setup {
+
+// A path as the file system takes it: wide characters on Windows, UTF-8 elsewhere.
+#ifdef _WIN32
+using FsString = std::wstring;
+#else
+using FsString = std::string;
+#endif
+FsString to_fs(const std::string& utf8);
+std::string from_fs(const FsString& text);
 
 enum class GameState {
     Missing,  // keine Spieldaten im Ordner (PAK\texture.pak, World\sectors.wldx oder scripts\us\global.res fehlt)
@@ -13,18 +22,20 @@ enum class GameState {
 
 struct GameCheck {
     GameState state = GameState::Missing;
-    std::wstring version;     // z. B. "GOG 2.28", leer wenn unbekannt
-    std::wstring missing;     // bei Missing: erste fehlende Datei, relativ zum Ordner
+    FsString version;         // z. B. "GOG 2.28", leer wenn unbekannt
+    FsString missing;         // bei Missing: erste fehlende Datei, relativ zum Ordner
     std::string exe_sha256;   // SHA256 von Sacred.exe (klein, hex), leer wenn die Datei fehlt
     std::string text_sha256;  // SHA256 von scripts/us/global.res
 };
 
-GameCheck check_game_dir(const std::wstring& dir);
+GameCheck check_game_dir(const FsString& dir);
 
-// SHA256 einer Datei als Hex (klein), leer bei Lesefehler. CryptoAPI mit PROV_RSA_AES, ab XP SP3.
-std::string sha256_file(const std::wstring& path);
+// SHA256 einer Datei als Hex (klein), leer bei Lesefehler.
+std::string sha256_file(const FsString& path);
 
+#ifdef _WIN32
 // Ordner einer GOG-Installation aus der Registry (GOG.com\Games\1207658688, "path"), sonst leer.
 std::wstring find_gog_dir();
+#endif
 
 }  // namespace sacred::setup

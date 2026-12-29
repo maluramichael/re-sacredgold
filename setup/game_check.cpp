@@ -1,13 +1,18 @@
 #include "game_check.h"
 
-#include <windows.h>
-#include <wincrypt.h>
+#include <algorithm>
+#include <fstream>
+#include <vector>
 
-// SDK 7.1A blendet CALG_SHA_256 bei _WIN32_WINNT=0x0501 aus (gilt dort erst ab XP SP3). Der Anbieter PROV_RSA_AES
-// kann SHA256 ab XP SP3, der Mindestversion des Projekts. ALG_SID_SHA_256 = 12 laut wincrypt.h.
-#ifndef CALG_SHA_256
-#define CALG_SHA_256 (ALG_CLASS_HASH | ALG_TYPE_ANY | 12)
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <sys/stat.h>
+
+#include <re/ci_path.h>
 #endif
+
+#include "sha256.h"
 
 namespace sacred::setup {
 namespace {
@@ -17,74 +22,111 @@ namespace {
 // md5 b35c68aa71b2df1f99ba7e8232fb1013 wie in docs/exe.md. Englisch und Deutsch liefern dieselben Dateien.
 // Weitere Fassungen (Steam, CD) kommen hinzu, sobald ein Tester seine Hashes aus dem Setup-Fenster schickt.
 struct KnownVersion {
-    const wchar_t* name;
+    const char* name;
     const char* exe_sha256;
     const char* text_sha256;
 };
 const KnownVersion kKnown[] = {
-    {L"GOG 2.28", "db9b86a44c8c1cc8c5ed9e3f427121ab8b4ed62760861e58995f10af9d971e74",
+    {"GOG 2.28", "db9b86a44c8c1cc8c5ed9e3f427121ab8b4ed62760861e58995f10af9d971e74",
      "6f8ea02d0e73a73c24739ab634b76d29ba77d628fdec4fb1e29ccbc50c619c5a"},
 };
 
 // Was die Engine mindestens braucht. Sacred.exe selbst nicht (nur für den Hash und das Icon).
-const wchar_t* const kRequired[] = {L"PAK\\texture.pak", L"World\\sectors.wldx", L"scripts\\us\\global.res"};
+const char* const kRequired[] = {"PAK\\texture.pak", "World\\sectors.wldx", "scripts\\us\\global.res"};
+constexpr size_t kText = 2;  // global.res in kRequired
 
-bool is_file(const std::wstring& path) {
+#ifdef _WIN32
+bool is_file(const FsString& path) {
     DWORD a = GetFileAttributesW(path.c_str());
     return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
-std::wstring join(std::wstring dir, const wchar_t* rel) {
+FsString join(FsString dir, const char* rel) {
     if (!dir.empty() && dir.back() != L'\\' && dir.back() != L'/') dir += L'\\';
-    return dir + rel;
+    return dir + to_fs(rel);
 }
+
+FsString shown(const char* rel) {
+    return to_fs(rel);
+}
+#else
+bool is_file(const FsString& path) {
+    struct stat st;
+    return ::stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode);
+}
+
+// The data spell their names in any case, Linux does not forgive that.
+FsString join(const FsString& dir, const char* rel) {
+    return re::ci_path(dir + "/" + rel);
+}
+
+FsString shown(const char* rel) {
+    std::string out = rel;
+    std::replace(out.begin(), out.end(), '\\', '/');
+    return out;
+}
+#endif
 
 }  // namespace
 
-std::string sha256_file(const std::wstring& path) {
-    std::string hex;
-    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
-    if (f == INVALID_HANDLE_VALUE) return hex;
-    HCRYPTPROV prov = 0;
-    HCRYPTHASH hash = 0;
-    bool ok = CryptAcquireContextW(&prov, nullptr, nullptr, PROV_RSA_AES, CRYPT_VERIFYCONTEXT) &&
-              CryptCreateHash(prov, CALG_SHA_256, 0, 0, &hash);
-    static BYTE buf[1 << 16];
-    DWORD got = 0;
-    while (ok && ReadFile(f, buf, sizeof(buf), &got, nullptr) && got > 0) ok = CryptHashData(hash, buf, got, 0) != 0;
-    BYTE digest[32];
-    DWORD len = sizeof(digest);
-    if (ok && CryptGetHashParam(hash, HP_HASHVAL, digest, &len, 0) && len == sizeof(digest)) {
-        static const char kHex[] = "0123456789abcdef";
-        for (BYTE b : digest) hex += kHex[b >> 4], hex += kHex[b & 15];
-    }
-    if (hash) CryptDestroyHash(hash);
-    if (prov) CryptReleaseContext(prov, 0);
-    CloseHandle(f);
-    return hex;
+#ifdef _WIN32
+FsString to_fs(const std::string& utf8) {
+    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), nullptr, 0);
+    std::wstring out(size_t(n), L'\0');
+    if (n > 0) MultiByteToWideChar(CP_UTF8, 0, utf8.data(), int(utf8.size()), &out[0], n);
+    return out;
 }
 
-GameCheck check_game_dir(const std::wstring& dir) {
+std::string from_fs(const FsString& text) {
+    const int n = WideCharToMultiByte(CP_UTF8, 0, text.data(), int(text.size()), nullptr, 0, nullptr, nullptr);
+    std::string out(size_t(n), '\0');
+    if (n > 0) WideCharToMultiByte(CP_UTF8, 0, text.data(), int(text.size()), &out[0], n, nullptr, nullptr);
+    return out;
+}
+#else
+FsString to_fs(const std::string& utf8) {
+    return utf8;
+}
+
+std::string from_fs(const FsString& text) {
+    return text;
+}
+#endif
+
+std::string sha256_file(const FsString& path) {
+    std::ifstream file(path.c_str(), std::ios::binary);
+    if (!file) return std::string();
+    Sha256 hash;
+    std::vector<char> part(1 << 16);
+    while (file) {
+        file.read(part.data(), std::streamsize(part.size()));
+        hash.update(reinterpret_cast<const uint8_t*>(part.data()), size_t(file.gcount()));
+    }
+    return file.bad() ? std::string() : hash.finish();
+}
+
+GameCheck check_game_dir(const FsString& dir) {
     GameCheck c;
     if (dir.empty()) return c;
-    for (const wchar_t* rel : kRequired) {
+    for (const char* rel : kRequired) {
         if (!is_file(join(dir, rel))) {
-            c.missing = rel;
+            c.missing = shown(rel);
             return c;
         }
     }
-    c.exe_sha256 = sha256_file(join(dir, L"Sacred.exe"));
-    c.text_sha256 = sha256_file(join(dir, kRequired[2]));
+    c.exe_sha256 = sha256_file(join(dir, "Sacred.exe"));
+    c.text_sha256 = sha256_file(join(dir, kRequired[kText]));
     c.state = GameState::Unknown;
     for (const KnownVersion& k : kKnown) {
         if (c.exe_sha256 == k.exe_sha256 && c.text_sha256 == k.text_sha256) {
             c.state = GameState::Known;
-            c.version = k.name;
+            c.version = to_fs(k.name);
         }
     }
     return c;
 }
 
+#ifdef _WIN32
 std::wstring find_gog_dir() {
     // 32-Bit-Prozess: HKLM\SOFTWARE landet unter 64-Bit-Windows in WOW6432Node, wo GOG schreibt (bei re-silver auf dem
     // Entwicklungsrechner belegt, Wert "path" = Installationsordner). Die Spiel-Kennung 1207658688 steht in
@@ -100,5 +142,6 @@ std::wstring find_gog_dir() {
     if (r != ERROR_SUCCESS || type != REG_SZ) return L"";
     return buf;
 }
+#endif
 
 }  // namespace sacred::setup

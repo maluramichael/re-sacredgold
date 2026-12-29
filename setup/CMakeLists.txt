@@ -3,8 +3,13 @@
 set(SACRED_VERSION "dev" CACHE STRING "Versionsnummer in Setup und Apps-Eintrag (tools/build.py --version)")
 
 # Prüfung der Spielfassung und Deinstallation ohne Fenster, auch für sacred_test (tests/test_setup.cpp).
-add_library(sacred_setup_check STATIC game_check.cpp game_check.h uninstall.cpp uninstall.h)
+add_library(sacred_setup_check STATIC game_check.cpp game_check.h sha256.cpp sha256.h)
 target_include_directories(sacred_setup_check PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+if(NOT WIN32)
+  target_link_libraries(sacred_setup_check PRIVATE anvil::core)  # re/ci_path.h
+  return()  # macOS and Linux need only the check of the game folder, for the launcher
+endif()
+target_sources(sacred_setup_check PRIVATE uninstall.cpp uninstall.h)
 target_link_libraries(sacred_setup_check PUBLIC advapi32)
 
 # 2000: Engine (re-sacredgold.exe), 2001: Launcher (re-sacredgold-launcher.exe, launcher/, docs/launcher.md),
