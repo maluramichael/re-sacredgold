@@ -107,6 +107,7 @@ public:
     std::vector<NetEvent> take_events();
     const std::vector<RemotePlayer>& players() const { return players_; }
     int player_count() const { return int(clients_.size()) + 1; }
+    ConnectionStats stats() const;  // summed over the players connected now
     const SessionSettings& session() const { return session_; }
     uint32_t session_id() const { return session_id_; }
     bool registered() const { return listing_id_ != 0; }

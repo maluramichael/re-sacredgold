@@ -580,6 +580,8 @@ SACRED_TEST(net_host_client_memory) {
     add_client(5, 4, "Andere Mods", 99);
     run(1.5);
     check(clients[0]->connected() && clients[1]->connected(), "zwei Spieler angenommen");
+    const ConnectionStats totals = host.stats();
+    check(totals.sent > 0 && totals.received > 0, "packet totals of the host over all players");
     check(clients[2]->state() == NetClient::State::Refused && clients[2]->failure() == "Sitzung voll",
           "dritter Spieler abgewiesen: Sitzung voll (" + std::string(clients[2]->state_text()) + ")");
     check(clients[3]->state() == NetClient::State::Refused && clients[3]->failure() == "andere Mods",

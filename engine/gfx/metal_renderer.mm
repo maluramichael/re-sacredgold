@@ -475,6 +475,7 @@ void MetalRenderer::end_frame(Image* capture) {
         flush();
         if (clear_) render_encoder();  // nothing drawn: still clear
         end_encoders();
+        const bool overlay = layer_ && raster_ && overlay_shown();
         const size_t row = size_t(width_) * 4, bytes = row * size_t(height_);
         id<MTLBuffer> read = nil;
         if (capture) {
@@ -490,6 +491,11 @@ void MetalRenderer::end_frame(Image* capture) {
                   destinationBytesPerRow:row
                 destinationBytesPerImage:bytes];
             [copy endEncoding];
+        }
+        if (overlay) {  // after the capture was copied
+            draw_overlay();
+            flush();
+            end_encoders();
         }
         if (layer_ && raster_) show(commands_);
         submit_uploads();

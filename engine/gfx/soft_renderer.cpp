@@ -237,7 +237,10 @@ bool SoftRenderer::update_texture_region(TextureId id, int x, int y, const Image
 
 void SoftRenderer::end_frame(Image* capture) {
     if (capture) *capture = target_;
-    if (window_ && raster_) window_->present(target_);
+    if (window_ && raster_) {
+        draw_overlay();
+        window_->present(target_);
+    }
 }
 
 void SoftRenderer::set_clip(const RectI* r) {

@@ -663,6 +663,13 @@ void D3D9Renderer::end_frame(Image* capture) {
     in_frame_ = false;
     if (capture && !read_back(*capture)) *capture = Image();
     if (!raster_ && !capture) return;
+    if (raster_ && overlay_shown() && SUCCEEDED(dev_->BeginScene())) {  // a second scene, after the capture
+        in_frame_ = true;
+        draw_overlay();
+        flush();
+        dev_->EndScene();
+        in_frame_ = false;
+    }
     const HRESULT hr = dev_->Present(nullptr, nullptr, nullptr, nullptr);
     if (hr == D3DERR_DEVICELOST) {
         lost_ = true;
