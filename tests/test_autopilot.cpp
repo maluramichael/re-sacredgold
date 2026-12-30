@@ -365,8 +365,10 @@ struct HuntResult {
     int beside = 0;    // clicks beside the picture, which the game does not take
 };
 
-// The hero before the chapel hunts one orc that he cannot hurt, three cells away or on the cell named.
-HuntResult hunt_unhurt(const std::string& game_dir, const std::string& route, game::CellPos at = {3240, 2527, 0}) {
+// The hero before the chapel hunts one orc that he cannot hurt, three cells away or on the cell named. For the first
+// `turned` seconds the orc is on his side (Conversion).
+HuntResult hunt_unhurt(const std::string& game_dir, const std::string& route, game::CellPos at = {3240, 2527, 0},
+                       double turned = 0) {
     const Vfs vfs(game_dir, "");
     game::SessionConfig cfg;
     cfg.hero.hero_class = 1;
@@ -386,12 +388,23 @@ HuntResult hunt_unhurt(const std::string& game_dir, const std::string& route, ga
     FoeView v(s);
     v.foe = s.population().add_creature(orc).id;
     s.combat().ensure(v.foe)->health = 4418;
+    const auto turn_for = [&](double seconds) {
+        game::Combat::ArtEffect conversion;
+        conversion.kind = game::Combat::ArtEffect::Kind::Convert;
+        conversion.amount = seconds;
+        s.combat().apply_art_effect(0, v.foe, conversion);
+    };
+    if (turned > 0) {
+        turn_for(turned);
+        check(!s.combat().attackable(v.foe), "a turned foe cannot be attacked");
+    }
     HuntResult out;
     Autopilot pilot({parse_route("probe", route)}, "", [&](const std::string& line) { out.report += line + "\n"; });
     constexpr double kStep = 1.0 / 60.0;
     constexpr int kFrames = 20 * 60 * 60;
     bool left = false;
     for (int i = 0; i < kFrames && pilot.result() == AutopilotResult::Running; ++i) {
+        if (turned > 0 && i == int(turned / kStep)) turn_for(0);  // the clock of the arts stands still here
         v.draw();
         const ScriptFrame f = pilot.frame(v);
         game::Game& g = s.game();
@@ -441,6 +454,17 @@ SACRED_TEST_DATA(autopilot_hunt_walks_to_a_foe_beside_the_picture) {
 SACRED_TEST_DATA(autopilot_unnamed_hunt_gives_up) {
     const HuntResult r = hunt_unhurt(game_dir, "limit 1200\nhunt 3240 2527 10\n");
     check(r.result == AutopilotResult::Done, "a foe without a name that he cannot hurt is left behind");
+}
+
+// She turned the gate keeper of Khorad-Nur with Conversion. The hunt saw nobody left to attack, his key stayed with him
+// and the gate shut (22_khorad_nur, seed 3 on 4ba3a06, SAC-6744).
+SACRED_TEST_DATA(autopilot_named_hunt_waits_for_a_turned_foe) {
+    constexpr double kTurned = 40;
+    const game::CellPos at{3240, 2527, 0};
+    const HuntResult unnamed = hunt_unhurt(game_dir, "limit 1200\nhunt 3240 2527 10\n", at, kTurned);
+    check(unnamed.result == AutopilotResult::Done && unnamed.cells == 0, "without a name the hunt ends, he lives");
+    const HuntResult named = hunt_unhurt(game_dir, "limit 1200\nhunt 3240 2527 10 TheLeader\n", at, kTurned);
+    check(named.cells > 0, "by name he waits until the foe is one again and strikes");
 }
 
 // In 26_bibliothek the foes drew him 40 cells along the cellar. The step "gate" compared with the cell where it had
