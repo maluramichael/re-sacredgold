@@ -41,6 +41,7 @@ constexpr uint32_t kTagScene = save_tag('S', 'C', 'E', 'N');    // Modi und Wart
 constexpr uint32_t kTagSpells = save_tag('C', 'S', 'P', 'L');   // the scripts' spells on creatures (+0x2B6)
 // Noch zu lernende Fertigkeiten (Karte 3717). Fehlt er, folgen sie aus Stufe und gehaltenen Fertigkeiten.
 constexpr uint32_t kTagLearn = save_tag('L', 'E', 'R', 'N');
+constexpr uint32_t kTagSurvival = save_tag('S', 'U', 'R', 'V');  // the hero's time since his last death; else 0
 constexpr uint32_t kTagCombos = save_tag('C', 'M', 'B', 'O');    // saves without it: four empty combos
 constexpr uint32_t kTagBar = save_tag('A', 'B', 'A', 'R');       // the bar's art slots; without it they fill anew
 constexpr uint32_t kTagNightBar = save_tag('A', 'B', 'R', '2');  // the Vampiress's night row
@@ -1019,6 +1020,7 @@ struct Staged {
     CreatureBrain::Snapshot brain;
     RunnerSnapshot runner;
     CombatSnapshot combat;
+    double survived = 0;
     bool has_music = false;
     MusicRequest music;
     bool has_walk = false;
@@ -1131,6 +1133,9 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
         st.character.skills_to_learn = r.i32();
         if (st.character.skills_to_learn < 0 || st.character.skills_to_learn > 6)
             bad("Ungültige Zahl noch zu lernender Fertigkeiten");
+    } else if (tag == kTagSurvival) {
+        st.survived = r.f64();
+        if (std::isnan(st.survived) || st.survived < 0 || st.survived > 1e9) bad("Invalid survival time");
     } else if (tag == kTagBar) {
         read_bar(r, st.character.art_bar);
     } else if (tag == kTagNightBar) {
@@ -1159,7 +1164,7 @@ bool is_core_tag(uint32_t t) {
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
            t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions ||
-           t == kTagBar || t == kTagArts || t == kTagSpells || t == kTagNightBar || t == kTagSides;
+           t == kTagBar || t == kTagArts || t == kTagSpells || t == kTagNightBar || t == kTagSides || t == kTagSurvival;
 }
 
 constexpr bool kFlying = true;
@@ -1257,6 +1262,7 @@ void apply(GameSession& s, Staged& st) {
     for (const auto& t : st.targets)
         for (CreatureFight& f : st.combat.fights)
             if (f.id == t.first) f.target = t.second;
+    st.combat.hero.survived = st.survived;
     s.combat().restore(std::move(st.combat));
     if (!st.arts.empty()) {  // older saves: nothing runs
         SaveReader r({st.arts.data(), st.arts.size()});
@@ -1371,6 +1377,11 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         w.i32(s.character().skills_to_learn());
         append_section(out, kTagLearn, w);
+    }
+    if (const double survived = s.combat().hero().survived; survived > 0) {
+        SaveWriter w;
+        w.f64(survived);
+        append_section(out, kTagSurvival, w);
     }
     {
         SaveWriter w;

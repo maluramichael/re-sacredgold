@@ -86,7 +86,7 @@ Dazu die Welt nach der Tabelle oben: getötete und bewegte Kreaturen, Dialoge, g
 - Liegende Gegenstände, die erst eine andere Funktion in die Welt gelegt hat (etwa eine fallen gelassene Rune), bekommen Name und Funktion 41 aus dem ersten `CreateObj` mit demselben Namensschlüssel und Typ (`original_world_dropped_rune`). Ohne Namen bleibt ein solcher Gegenstand ohne Funktion.
 - Die Drehung liegender Gegenstände (sie liegen flach). Behälter, die erst später entstehen und deren Zelle in der Engine anders liegt als im Original.
 - DefPos, Zeitgeber der Skripte.
-- Statistik (getötete Gegner, Spielzeit, Siege), Wetter, Tag des Kalenders, Partikel.
+- Statistik (getötete Gegner, Spielzeit, Siege; also the time in combat stance since the last death, read at `0x6066DB`, so the survival bonus of an imported hero starts at 0), Wetter, Tag des Kalenders, Partikel.
 - Leiste: Plätze der Kampfkünste, gewählter Waffensatz, Combos, Kunst der rechten Taste; der zweite Behälter (17).
 - Das Pferd: ein berittener Held steht zu Fuß. Dass der Platz 18 des Pferds den Reiter nennt, ist aus OpenSacred `horses.md` übernommen und an keinem Stand geprüft (sonst zählt die Kreatur vom Typ der Heldenklasse). Ungeprüft ist auch die Nachtgestalt der Vampirin: Typ 7 im Kopf oder Objekt zählt als Klasse 6.
 - Andere Versionen als 27 und Stände mit Mods, deren Skripttabellen abweichen (dann ohne Queststand).

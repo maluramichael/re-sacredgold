@@ -541,6 +541,7 @@ SACRED_TEST_DATA(savegame_roundtrip) {
               cs.stats.kills == ex.combat.stats.kills && cs.stats.hero_hits == ex.combat.stats.hero_hits &&
               cs.stats.damage_dealt == ex.combat.stats.damage_dealt,
           "Kampf: Zufall, Zeit, Zähler, Ablauf des Helden gleich");
+    check(cs.hero.survived > 0 && cs.hero.survived == ex.combat.hero.survived, "time in combat stance (SURV)");
     bool fights_ok = cs.fights.size() == ex.combat.fights.size();
     for (size_t i = 0; fights_ok && i < cs.fights.size(); ++i) {
         const game::CreatureFight& a = cs.fights[i];

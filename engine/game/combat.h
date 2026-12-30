@@ -212,6 +212,8 @@ struct HeroFight {
     double aim_x = 0, aim_y = 0;          // Schlag ohne Ziel (Strg+Klick auf den Boden)
     double ring = 0;                      // Lebensring sichtbar bis (Spielzeit)
     int deaths = 0;
+    double survived = 0;  // seconds in combat stance since the last death (survival bonus, 0x424A60)
+    int survival_minutes() const { return int(survived / 60.0); }
 };
 
 struct CombatStats {

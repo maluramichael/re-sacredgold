@@ -494,6 +494,9 @@ SACRED_TEST_DATA(rules_kill_experience) {
     check(xb == 2u * (9u + 180u), "Boss * 2");
     check(survival_bonus(14) == 0 && survival_bonus(15) == 1 && survival_bonus(121) == 5,
           "Überlebensbonus: 0 unter 15 min, 1 ab 15, 5 ab 121 (OS spawning.md)");
+    // 0x56A50F..0x56A640: half of the curve (LongivityCombatFactor 0.5), 13 / 133 of 100 % after 14 minutes.
+    check(survival_damage_factor(b, 1) == 1.0f && std::fabs(survival_damage_factor(b, 14) - 1.04887f) < 1e-4f,
+          "survival bonus on the damage: none in the first minute, 4.9 % after 14");
     check(scale_level(10, 9, 1) == 12 && bronze_level(12, 9, 1) == 10 && bronze_level(1, 9, 1) == 1,
           "Stufe hoch floor(L (1 + P/100) + B + 0,5) und zurück");
     Random r(11);

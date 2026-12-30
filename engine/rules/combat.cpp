@@ -148,6 +148,10 @@ PerKind roll_record(Random& r, const CombatBlock& b) {
 }
 }  // namespace
 
+float survival_damage_factor(const Balance& b, int minutes) {
+    return (survival_curve(minutes) * b.f(bal::LongivityCombatFactor) + 100.0f) * 0.01f;
+}
+
 StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk, const CombatBlock& def,
                             const StrikeContext& ctx) {
     StrikeResult res;
@@ -205,6 +209,8 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
         if (npc_to_player)
             for (float& v : res.rolled) v *= dr.proz_dmg;
     }
+    if (ctx.attacker_player && ctx.survival_minutes > 0)
+        for (float& v : res.rolled) v *= survival_damage_factor(b, ctx.survival_minutes);
 
     // 10./11. Widerstand je Art, Exponent für NPC über dem Verteidiger.
     float exponent = 1.0f;

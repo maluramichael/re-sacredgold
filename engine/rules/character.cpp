@@ -723,10 +723,13 @@ int bronze_level(int level, int off_level_proz, int base_off_level) {
     return std::max(1, static_cast<int>(std::floor(v + 0.5)));
 }
 
-int survival_bonus(int minutes) {
+float survival_curve(int minutes) {
     if (minutes < 1) return 0;
-    const double c = 100.0 * (1.0 - 1.0 / (1.0 + double(minutes - 1) / 120.0));
-    return static_cast<int>(0.1 * c);
+    return 100.0f * (1.0f - 1.0f / (1.0f + float(minutes - 1) / 120.0f));
+}
+
+int survival_bonus(int minutes) {
+    return static_cast<int>(0.1f * survival_curve(minutes));
 }
 
 uint32_t death_gold_toll(uint32_t gold, Difficulty d) {

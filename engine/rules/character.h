@@ -205,6 +205,9 @@ DifficultyRules difficulty_rules(const Balance& b, Difficulty d);
 int scale_level(int level, int off_level_proz, int base_off_level, int survival_bonus = 0);
 // zurück auf Bronze (0x5522D0): bis B 1, sonst round((L - B) / (1 + P / 100)), mindestens 1.
 int bronze_level(int level, int off_level_proz, int base_off_level);
+// The curve of the survival bonus in percent: 100 (1 - 1 / (1 + (m - 1) / 120)) after m full minutes in combat stance
+// since the hero's last death (the counter +0x570C, 0x424A60), 0 before the first.
+float survival_curve(int minutes);
 // Überlebensbonus x = floor(0,1 * 100 (1 - 1 / (1 + (m - 1) / 120))) nach gespielten Minuten m.
 int survival_bonus(int minutes);
 // Goldverlust beim Tod: floor(gold / n), n = 20, 10, 7, 5, 2 (0x53E4A8).

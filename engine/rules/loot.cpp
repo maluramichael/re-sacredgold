@@ -492,11 +492,6 @@ uint32_t roll_potion(Random& r, Difficulty d, int first_row) {
 
 namespace {
 
-float survival_curve(int minutes, float s, float w) {
-    if (minutes < 1) return 0;
-    return w * (1.0f - 1.0f / (1.0f + float(minutes - 1) / s));
-}
-
 // Kann der Held das Stück eines Typs benutzen (0x54ABE0)?
 bool wearable(const LootTables& t, int category, uint32_t type, const RequirementInput& who) {
     const WeaponRecord* w = t.data().weapons.find(type);
@@ -605,7 +600,7 @@ std::vector<DropItem> roll_drops(const LootTables& t, Random& r, const DropConte
         if (!too_weak) n += r.roll(1, b.i(bal::ITThrowCountBonusBoss));
     }
     if (c.player_kill) {
-        bonus = static_cast<int>(float(bonus) + 0.5f * survival_curve(c.fight_minutes, 120.0f, 100.0f));
+        bonus = static_cast<int>(float(bonus) + 0.5f * survival_curve(c.fight_minutes));
         bonus = static_cast<int>(float(bonus) + std::sqrt(100.0f * float(std::max(0, c.luck))));
     }
     const float quality_g = ratio >= b.f(bal::ObereEXPVoll) ? 1.0f : weighting;

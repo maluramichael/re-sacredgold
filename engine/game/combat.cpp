@@ -1171,7 +1171,7 @@ void Combat::update_hero(double dt, bool tick) {
     g.stop();
     hero_.come_on = false;
     face_hero_to(t->x, t->y);
-    if (tick) hero_start_strike(t->id);  // auch der Beginn eines Schlags fällt auf den Takt
+    if (tick || chain) hero_start_strike(t->id);  // the first strike of a chain starts on the tick
 }
 
 void Combat::hero_start_strike(uint32_t target) {
@@ -1218,9 +1218,13 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art, float a
     ctx.attacker_player = true;
     ctx.attacker_weapon = holds_weapon(hero_.weapon_type);
     if (art) ctx = *art;
+    ctx.survival_minutes = hero_.survival_minutes();
     ctx.event_factor *= (arrow > 0 ? arrow : 1.0f) * arts_->berserk_factor() * arts_->death_call_factor();
     if (c.remote && strike_hook_) {  // Mehrspieler: der Host rechnet
         if (cheat_kill_) ctx.fixed_damage[0] = 60000.0f;
+        // ponytail: the packet has no field for the minutes, so the bonus goes after the resistance instead of before
+        // it. Send them with the next change of the protocol.
+        ctx.event_factor *= rules::survival_damage_factor(balance_, ctx.survival_minutes);
         f->ring = time_ + kRingShow;
         hero_.fight_until = time_ + 2.0;
         strike_hook_(c.id, ctx);
@@ -1355,6 +1359,7 @@ void Combat::reward(Creature& c, const CreatureFight& f, const CreatureRecord& r
         for (uint32_t t : s_.character().inventory().worn_types())
             if (t) dc.worn.push_back(t);
     }
+    if (!killer) dc.fight_minutes = hero_.survival_minutes();
     dc.luck = killer ? killer->block.luck : hero_block().luck;  // 840
     dc.greed = killer ? 0 : own_greed();                        // the Dwarf's 55 (effect 42)
     if (const ScriptDrop* sd = s_.host().drop_of(c.type)) {     // SetDrop (0x4B06D0)
@@ -1434,6 +1439,7 @@ void Combat::hero_dies() {
     HeroInventory& inv = s_.character().inventory();
     inv.set_gold(inv.gold() - rules::death_gold_toll(inv.gold(), difficulty_));
     ++hero_.deaths;
+    hero_.survived = 0;  // 0x4246D0
     ++stats_.hero_deaths;
     s_.events().emit(events::HeroDeath{hero_level()});
     emit(CombatEvent::Kind::HeroDeath, 0, 0, 0, h.x, h.y, h.floor, hero_.voice, 7);
