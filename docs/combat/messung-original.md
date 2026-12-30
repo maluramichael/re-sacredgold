@@ -67,7 +67,7 @@ Karte 3608, 07.12.2026, Seraphim auf Bronze, Orakel unter Wine (`docs/slice.md`)
 | Goblinkrieger 76 (Stufen 1 bis 6), 128 (5), Ork 38 (5, 6): Leben, A, D, Schaden unbewaffnet | wie die Engine, A und D als Grundwert mal Faktor abgeschnitten | z. B. 76 Stufe 4: 82, 25, 29, 15,1 bis 27,9 |
 | bewaffnete Orks der Festung (Stufe 6) | Schaden 40 bis 125 | 45 bis 121 |
 | Treffer der Heldin an Goblins Stufe 1 | 24 bis 27 | 25 bis 27 |
-| Treffer der Goblins an der Heldin Stufe 1 | 7 bis 11 | 7 bis 10 |
+| Treffer der Goblins an der Heldin Stufe 1 | 7 bis 11 (small sample; counted later: 6 to 11, `module-combat.md` "Counted fights") | 7 bis 10 |
 | Schläge eines Goblins neben der Heldin | etwa alle 1,5 s | alle 1,3 bis 1,4 s |
 | Regeneration ohne Feind (Stufe 1) | 1 Leben je 0,73 s | 1,38 je Sekunde |
 | kleiner Heiltrank, Zahl am Start | füllt von 20 auf 174 von 174, 3 Stück | voll, 3 Stück |

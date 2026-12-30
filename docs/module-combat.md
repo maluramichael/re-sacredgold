@@ -35,10 +35,10 @@ Takte (übernommen, `docs/re/ai.md` "The world's tick", "Dormant and awake"): En
 - Schlag: Bewegung des Angriffsplatzes 79 + 5c der Waffenklasse c (Waffenart der Waffe in der rechten, sonst linken Hand, Weapon.pak `+0x1E`, 14 zählt als 12; fehlt der Platz: 89, 84, 79; übernommen `motions.md`, `0x5467A0`, `0x4118B0`). Tempo der Bewegung Angriffstempo / 100 · Kette 1,0 · GameSpeed · Eigenfaktor (`rules::attack_clip_rate`, `0x584FE0`, `0x4E5229`).
 - Angriffsvariante (selbst gelesen, `0x546AF9`..`0x546BC1`): belegt das Modell ab 79 + 5c mehr als einen Platz am Stück (höchstens fünf), würfelt jeder Schlag des Helden, auch in der Kette (`0x4E500A`, `0x4E7D15`), `rand() / 32767 <= 0,2` und nur dann eine der anderen Varianten, `_ftol(rand() / 32767 * (n - 1) + 1)`. Der Wurf kommt vor der Auflösung des Schlags; Kreaturen würfeln nicht (`0x546BCE`). Jede Variante hat ihren Trefferzeitpunkt. Aufrufer von `0x5467A0` mit Aktion 4 im Angriff (selbst gelesen): `0x4E500A` (Beginn), `0x4E698D`, `0x4E6DEC`, `0x4E76DF`, `0x4E7D15`, `0x4E837E`, `0x4E854C` (Folgeschläge), `0x4E6093`, `0x4E6244` (Unterzustand 3) und `0x4E6396`..`0x4E63DF` (Unterzustand 1, nur wenn die Figur noch die Standbewegung zeigt). Dass je Schlag genau einer davon läuft, ist vermutet (nicht am laufenden Original gezählt). Belegt (`combat_motions`, `combat_variants_and_ticks`): die Seraphim hat mit dem Bastardschwert die Plätze 84 und 85 (Treffer bei 0,392 und 0,417).
 - Trefferzeitpunkt (übernommen, `fight.md` "Melee", `0x4EA1F0`): Anteil der Bewegung aus MotionDesc `+0xA0`, 0 heißt 0,5; ein zweiter Treffer bei `+0xA4`, wenn gesetzt, nur für die Klasse der Helden. Die Probe der Reichweite (selbst gelesen, `0x4E6706`..`0x4E6720`, `0x4EA334`): der Angreifer mit Kennung bis 16 (Spieler) trifft bis 1,5 R, jede Kreatur bis 3 R (Grundlage R ist in der Quelle Hypothese). Belegt (`combat_hit_reach`): bei 2 R trifft nur die Kreatur.
-- Kette: ein gehaltener Angriff beginnt den nächsten Schlag 0,2 / (Tempo / 100) s vor dem Ende des laufenden (übernommen). Belegt (`combat_variants_and_ticks`): die Seraphim mit Tempo 154 schlägt alle 0,90 s (im Original gesehen 0,78 bis 0,92 s).
+- Chain: while the attack is held the next strike starts 0.2 / (speed / 100) s before the end of the running one, the time both motions blend (`0x593320`). It does not wait for the tick: the strike is queued (`+0x214`, blend time `+0x221`) and starts in the first frame in which the running motion has no more left than that (`0x594763`). Measured frame by frame in the original (SAC-3416): the Seraphim with speed 154 starts a strike every 52 frames of 1/60 s, 0.867 s. Proven (`combat_variants_and_ticks`).
 - Belegt (`combat_hero_kills`): der Wolf (Stufe 1, 37 Leben) stirbt nach so vielen Schlägen, wie `rules::resolve_strike` mit dem gleichen Zufall und den gleichen Kampfwerten ergibt (hier 2).
 
-Takt (übernommen, `ai.md` "The world's tick", dort an der laufenden Exe gemessen; `0x5375C0`): Beginn, Treffer, Ende und Kette eines Schlags fallen auf den Takt der Welt, für Held und Kreaturen; der Treffer im ersten Takt nach seinem Anteil. Die Engine nimmt feste Takte von 0,1 s, das Original 0,1 bis 0,117 s (je nach Bildrate). Belegt (`combat_variants_and_ticks`): die Seraphim schlägt gehalten alle 0,90 s (im Original gesehen 867 ms). Nicht gebaut: nach einem Klick vergehen im Original zwei Takte bis zum Schlag.
+Takt (übernommen, `ai.md` "The world's tick", dort an der laufenden Exe gemessen; `0x5375C0`): Beginn, Treffer und Ende eines Schlags fallen auf den Takt der Welt, für Held und Kreaturen, der Treffer im ersten Takt nach seinem Anteil; nur ein Folgeschlag des Helden beginnt im Bild (oben, "Chain"). Die Engine nimmt feste Takte von 0,1 s, das Original 0,1 bis 0,117 s (je nach Bildrate). Belegt (`combat_variants_and_ticks`): die Seraphim schlägt gehalten alle 0,867 s, die Treffer liegen deshalb 0,8 oder 0,9 s auseinander, wie im Original. Nicht gebaut: nach einem Klick vergehen im Original zwei Takte bis zum Schlag.
 
 ### Fernkampf des Helden
 
@@ -155,6 +155,26 @@ Im Baum der Seraphim tun das sieben Datensätze: `OMO-1leave_rg1` (3230, 2769), 
 
 Umsetzung: `Combat::home()` beginnt auf der Startzelle, `GameScriptHost` schreibt ihn bei `SetNPCState "HERO" 4D`; er steht wie bisher im Spielstand (Abschnitt `COMB`). Offen: der Import eines Original-Spielstands liest den Heimatpunkt des Helden nicht.
 
+## Counted fights
+
+The first fight, counted in the running original on 30.12.2026 (SAC-3416): scenario `tools/oracle/scenarios/s9-kampf.txt`, three runs, 323 goblin warriors (type 76; 163 on level 1 with 52 health, 160 on level 2 with 61) killed before the chapel by a new Seraphim on level 1 with her bastard sword, on Bronze. Counted with `tools/oracle/fight_count.py`. The hits of both sides include those on goblins that were not killed. In brackets the 99 % confidence range of the mean (Wilson for shares, normal for the others), for damage also the smallest and largest hit. The engine kills 1000 goblins in `combat_first_fight_vs_original`; each value has to lie within the range.
+
+| | Level 1, original | Engine | Level 2, original | Engine |
+|---|---|---|---|---|
+| hero's share of hits | 70.8 % (65.5 % to 75.6 %) | 68.2 % | 63.6 % (59.0 % to 68.0 %) | 66.0 % |
+| hero's damage per hit | 25.98 (25.87 to 26.09), 24 to 28 | 26.02, 24 to 28 | 25.57 (25.46 to 25.67), 24 to 27 | 25.60, 24 to 27 |
+| goblin's share of hits | 32.2 % (27.1 % to 37.8 %) | 29.7 % | 32.8 % (28.3 % to 37.7 %) | 33.6 % |
+| goblin's damage per hit | 8.75 (8.42 to 9.08), 6 to 11 | 8.69, 6 to 11 | 8.83 (8.52 to 9.14), 6 to 12 | 9.05, 6 to 12 |
+| blows per kill | 3.30 (3.04 to 3.56) | 3.40 | 4.72 (4.41 to 5.03) | 4.55 |
+| seconds per kill (in the chain) | 1.99 (1.78 to 2.21) | 2.10 | 3.14 (2.88 to 3.41) | 3.10 |
+| seconds between two blows | 0.88 (0.87 to 0.89) | 0.88 | 0.88 (0.87 to 0.88) | 0.87 |
+| drops per kill | 0.29 (0.19 to 0.40) | 0.35 | 0.33 (0.23 to 0.43) | 0.34 |
+
+- Drops: 101 items from 323 kills (27 weapon, 23 armour, 23 special, 14 upgrade, 10 potion, 2 ring, 2 shield). "Upgrade" are the smith's parts (`cItemUpgrade`), "special" is mostly type 5132. The classes are those of the exe's type information.
+- Seconds per kill: only the time between two blows on the same goblin, one after the other. In the original four goblins stand around her, and she changes between them or walks after one. With that a kill takes 2.06 s (1.82 to 2.30) on level 1 and 3.45 s (3.12 to 3.78) on level 2, the engine's duel 2.10 and 3.10 s. The rest is no comparison of equal things, see `abweichungen.md` section 2.
+- The count changed two things in the engine: the next strike of a chain does not wait for the tick (above, "Chain"), and the damage of a player grows with the time he survives (`module-rules.md`, "Kampf", step 5). In the recordings she was in combat stance for 420 and 447 s in the end, so her damage grew by up to 2.4 %; the 1000 goblins of the test are spread over the same time.
+- Between two blows lie 0.8 or 0.9 s, seldom more: 52 frames, and the hit falls on the next tick of 0.1 s.
+
 ## Seiten: wer wessen Feind ist
 
 - Feindschaft folgt allein aus der Seite der Kreatur (`+0x1F0`), nicht aus dem Flagwort: `0x548F60` und `0x549000` fragen `0x423580`, das die Tabelle mit 16 x 16 Bytes bei `0x890A30` liest (0 Feind). Spalte 1, die Helden: Feinde sind die Seiten 2, 5 und 8 bis 15, Freunde 0, 1, 3, 4, 6 und 7 (Bytes aus der Exe gelesen). Bei uns `side_hostile` (`engine/game/actors.cpp`) und `Creature::hostile`. Flagbit 0 heißt nur "wach".
@@ -223,7 +243,8 @@ Neu (nur für Tests und Bilder): `attack [R]` greift die nächste angreifbare Kr
 | `combat_hero_kills` | Werte über HeroCharacter, Wolf stirbt nach den Schlägen der Regeln, Schlagabstand, Leiche liegt und verschwindet, Ereignisse, Hase nicht angreifbar |
 | `combat_creature_attacks` | Wolf bemerkt, kommt heran, beißt, Band R + 15, Heldin tötet ihn, Hase bleibt bei der Tier-KI |
 | `combat_experience_loot` | Erfahrung nach der Regel, Stufenaufstieg, Beute als Bodengegenstände der Interaktion |
-| `combat_variants_and_ticks` | Angriffsvariante je Schlag aus demselben Zufall wie die Regeln, Beginn und Treffer auf dem Takt, Schlagabstand |
+| `combat_variants_and_ticks` | Angriffsvariante je Schlag aus demselben Zufall wie die Regeln, Treffer auf dem Takt, Folgeschläge nach 52 Bildern |
+| `combat_first_fight_vs_original` (`tests/test_oracle_combat.cpp`) | 1000 goblin warriors against the numbers counted in the original, "Counted fights" |
 | `combat_thief_weapons`, `combat_weapon_skill` | Waffen der Diebe: Hände, Schaden und A aus der Waffe, Angriffsplatz; Fertigkeit zur Waffe |
 | `combat_hero_death` | Tod, Goldverlust, Liegen, Gegner lässt ab, Rückkehr an die Startzelle |
 | `waypoint_resurrection` | ein Skript versetzt den Heimatpunkt, er bleibt im Spielstand, dort steht die Heldin wieder auf |
