@@ -39,6 +39,7 @@
 #include "flow/cheat_actions.h"
 #include "flow/cheats.h"
 #include "flow/flow.h"
+#include "flow/loading_steps.h"
 #include "flow/script.h"
 #include "flow/showcase.h"
 #include "flow/soundtrack.h"
@@ -775,19 +776,12 @@ bool GameShell::loading_step() {
 }
 
 void GameShell::frame_startup() {
-    // Ladebild nach den Logos wie initApp im Original: erst der leere Balken (drawLoadingScreen(0, 0), 0x816E37), dann
-    // die Schritte mit UI_SetLoadingProgress (0x75B2E0, Prozent und Name, 0x816E4F bis 0x8170E2). Die Engine hat
-    // ihre Daten schon vor den Logos geladen (open_frontend); sie zeigt jeden Schritt ein Bild lang und baut die
-    // Ladezeit des Originals nicht nach.
-    static const struct {
-        const char* name;
-        int percent;
-    } kSteps[] = {{"", 0},       {"TypeManager", 30}, {"TextureLoader", 50}, {"still TextureManager", 60},
-                  {"Fonts", 70}, {"Balancing", 80},   {"Ready", 100}};
-    const int n = int(sizeof(kSteps) / sizeof(kSteps[0]));
+    // The engine has loaded its data before the logos (open_frontend): it shows each step of the original
+    // (flow::kStartupSteps) for one frame and does not copy the original's loading time.
+    const int n = int(flow::kStartupSteps.size());
     if (startup_step_ == 0 && fe_->screen() != Screen::Loading) fe_->open(Screen::Loading);
-    fe_->set_loading_progress(kSteps[startup_step_].percent / 100.0f);
-    fe_->set_loading_step(kSteps[startup_step_].name);
+    fe_->set_loading_progress(flow::kStartupSteps[startup_step_].percent / 100.0f);
+    fe_->set_loading_step(flow::kStartupSteps[startup_step_].name);
     Image capture;
     if (begin_ui_frame()) {
         fe_->frame(r_.get(), r_->width(), r_->height(), UiInput());  // keine Eingabe, wie im Original
@@ -819,40 +813,11 @@ void GameShell::frame_loading() {
         fe_->open(Screen::Main);
         return;
     }
-    float p = 0.05f;
-    if (load_phase_ >= 1 && session_) p = 0.10f + 0.80f * session_->progress();
-    if (load_phase_ == 2) p = 0.954f;
-    if (load_phase_ >= 3) p = 1.0f;
-    // Schritte des Originals beim neuen Spiel (0x60AD25 bis 0x60C4D4, Prozent in Klammern): Initializing (0),
-    // Mixloader (10), Views (30), Initgame (60), Initquest (70), Openquest (90), Scripts (98), Ready (100). Der Balken
-    // springt von Schritt zu Schritt; die Engine ordnet ihren Fortschritt nach diesen Schwellen zu.
-    // Beim Schritt Scripts steht der Balken im Orakel (slice1a p05-laden-002 und -003, 1,2 und 1,8 s nach dem Klick)
-    // bei einer Füllung von 754 und 755 Pixeln, das sind 95,3 bis 95,5 Prozent statt der 98 aus dem Code: der Wert
-    // wächst dort offenbar langsam; die Engine nimmt 95,4.
-    static const struct {
-        float percent;
-        const char* name;
-    } kLoadSteps[] = {{0, "Initializing"}, {10, "Mixloader"}, {30, "Views"},      {60, "Initgame"},
-                      {70, "Initquest"},   {90, "Openquest"}, {95.4f, "Scripts"}, {100, "Ready"}};
-    int step = 0;
-    for (int k = 0; k < 8; ++k)
-        if (p * 100.0f + 0.001f >= kLoadSteps[k].percent) step = k;
-    const char* step_name = kLoadSteps[step].name;
-    float shown = kLoadSteps[step].percent / 100.0f;
-    // Spielstand (Orakel saves-run, s10 und s16): aus dem Spiel ein Balken ohne Schrittnamen, der durchläuft; aus dem
-    // Hauptmenü die Schritte Mixloader, Initgame und "Loading savegame" bei 3, 6 und 94,9 Prozent (Füllungen 44, 67
-    // und 751 Pixel).
-    if (saves_.pending()) {
-        if (load_from_game_) {
-            step_name = "";
-            shown = p;
-        } else {
-            step_name = p < 0.30f ? "Mixloader" : (p < 0.90f ? "Initgame" : "Loading savegame");
-            shown = p < 0.30f ? 0.03f : (p < 0.90f ? 0.06f : 0.949f);
-        }
-    }
-    fe_->set_loading_step(step_name);
-    fe_->set_loading_progress(shown);
+    flow::LoadKind kind = flow::LoadKind::NewGame;
+    if (saves_.pending()) kind = load_from_game_ ? flow::LoadKind::SaveFromGame : flow::LoadKind::SaveFromMenu;
+    const flow::LoadingBar bar = flow::loading_bar(kind, load_phase_, session_ ? session_->progress() : 0.0f);
+    fe_->set_loading_step(bar.step);
+    fe_->set_loading_progress(bar.fill);
     Image capture;
     if (begin_ui_frame()) {
         fe_->frame(r_.get(), r_->width(), r_->height(), UiInput());  // keine Eingabe: Laden läuft durch

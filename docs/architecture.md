@@ -72,7 +72,7 @@ base         core, platform, gfx, audio, video, net, events
 | `ui` | fonts, widgets built from the original's interface images, all menu screens (main menu, hero choice, options, saves window, in-game menu, loading), settings file |
 | `scene` | world drawing: terrain, sprites, models of creatures, the hero's equipment, texture pages, streaming |
 | `hud` | the bar, portrait, inventory, statistics, tooltips, mouse cursor |
-| `flow` | session states (logos, menu, loading, movie, game, in-game menu), the sound of the session (`soundtrack`), test scripts, the autopilot (`autopilot`, `docs/durchspielen.md`), save files on disk |
+| `flow` | session states (logos, menu, loading, movie, game, in-game menu), the sound of the session (`soundtrack`), test scripts, the autopilot (`autopilot`, `docs/durchspielen.md`), save files on disk, step names and bar fill of the loading screens (`loading_steps`) |
 | `coop` | shared creatures, combat, loot and party experience between host and joining players, on top of `game`, `interact` and `net` |
 
 ## Data flow of a frame
@@ -113,6 +113,6 @@ The engine's own additions (any resolution, extra options page, class values in 
 
 ## Known weak spots
 
-- `app/game_shell.cpp` still mixes frontend events, session loading and rendering of a game frame. The next candidate to move out is the game frame.
+- `app/game_shell.cpp` is smaller: the input frame (`input_frame.cpp`), the performance display (`PerformancePlay`), weather and particles (`WorldEffects`), the internal menu (`MenuPlay`), the test script driver (`ScriptDriver`) and clicks into the world (`WorldControl`) have their own places (cards SAC-7740 to SAC-7745). Still mixed there: the HUD windows, and loading and leaving a session.
 - `ui/frontend.cpp` holds several screens in one file; saves and multiplayer already have their own files, the hero choice and options should follow.
 - Two model drawing paths exist: `model::ModelInstance` (hero choice, previews, software rasterizer) and `scene::SceneModel` (world). They share skinning and the equipment rules, not the drawing itself.
