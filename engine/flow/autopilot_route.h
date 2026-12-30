@@ -26,7 +26,8 @@
 //                           The cell itself counts, not the one next to it: a trigger area can be a single cell
 //   gate <Name> <zx> <zy>   dasselbe für ein benanntes Objekt (Teleporter eines Skripts)
 //   hunt <cx> <cy> <r>      hingehen und jede angreifbare Kreatur bis r Zellen um die Stelle bekämpfen
-//   hunt <cx> <cy> <r> <Name>  dazu die genannte, wo sie auch ist (Anführer mit Folge)
+//   hunt <cx> <cy> <r> <Name>  also the named one, wherever it is (a leader whose death has a consequence): the step
+//                              ends with its death, or the run stops here
 //   hunt <cx> <cy> <r> !<Name>  all but the named one
 //   loot <r>                liegende Gegenstände bis r Zellen um den Helden anklicken
 //                           a thing whose pickup runs a script and that no click reaches: he walks up to it
