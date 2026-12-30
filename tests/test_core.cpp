@@ -11,7 +11,10 @@
 #include "check.h"
 #include "core/file.h"
 #include "core/image.h"
+#include "core/image_file.h"
 #include "core/inflate.h"
+#include "game/save_io.h"
+#include "model/grn.h"
 
 using namespace sacred;
 using sacred::test::check;
@@ -110,4 +113,25 @@ SACRED_TEST(core_vfs_overlay) {
     check(read_file(vfs.require("bin/World.bin")) == std::vector<uint8_t>{2}, "ohne Mod-Datei das Original");
     check(vfs.find_all("bin/Balance.bin").size() == 2, "find_all findet beide Fundstellen");
     check(vfs.find("bin/gibtsnicht.bin").empty(), "fehlende Datei gibt leeren Pfad");
+}
+
+// Pins the three CRC-32 copies to the standard before they are replaced by one shared function.
+SACRED_TEST(core_crc32) {
+    const std::string text = "123456789";
+    const std::vector<uint8_t> bytes(text.begin(), text.end());
+    const uint32_t standard = 0xCBF43926u;
+
+    check(crc32_iso(bytes.data(), bytes.size()) == standard, "ISO CRC-32 of 123456789");
+    check(crc32_ieee(ByteView(bytes.data(), bytes.size())) == standard, "IEEE CRC-32 of 123456789");
+    check(game::save_crc32(bytes.data(), bytes.size()) == standard, "save CRC-32 of 123456789");
+
+    check(crc32_iso(bytes.data(), 0) == 0, "ISO CRC-32 of empty input is 0");
+    check(crc32_ieee(ByteView(bytes.data(), 0)) == 0, "IEEE CRC-32 of empty input is 0");
+    check(game::save_crc32(bytes.data(), 0) == 0, "save CRC-32 of empty input is 0");
+
+    // A running value continues the checksum: two parts give the same result as one.
+    const uint32_t iso_head = crc32_iso(bytes.data(), 4);
+    check(crc32_iso(bytes.data() + 4, bytes.size() - 4, iso_head) == standard, "ISO CRC-32 in two parts");
+    const uint32_t ieee_head = crc32_ieee(ByteView(bytes.data(), 4));
+    check(crc32_ieee(ByteView(bytes.data() + 4, bytes.size() - 4), ieee_head) == standard, "IEEE CRC-32 in two parts");
 }
