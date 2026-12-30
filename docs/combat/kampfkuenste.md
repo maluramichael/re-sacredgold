@@ -9,7 +9,7 @@ Teil von [module-combat.md](../module-combat.md).
 Weitere Abschnitte in eigenen Dateien:
 
 - [kampfkuenste/ablauf.md](kampfkuenste/ablauf.md): "Bedienung", "Ablauf", "Rules for all"
-- [kampfkuenste/klassen.md](kampfkuenste/klassen.md): "Seraphim", "Seraphim: what the original does (SAC-6044)", "Flying blades (1054)", "The thrown weapon (1013)", "Andere Klassen", "Battle Mage and Dark Elf: what the original does (SAC-6045)", "Vampiress and Daemon: what the original does (SAC-6047)", "Wood Elf and Dwarf: what the original does (SAC-6046)", "The fires of the gun arts (1086, 1087)", "Back-breaker (1010)", "Flight of the Daemon (1094)", "Gerufene Kreaturen"
+- [kampfkuenste/klassen.md](kampfkuenste/klassen.md): "Seraphim", "Seraphim: what the original does (SAC-6044)", "Flying blades (1054)", "The thrown weapon (1013)", "Andere Klassen", "Battle Mage and Dark Elf: what the original does (SAC-6045)", "Vampiress and Daemon: what the original does (SAC-6047)", "Wood Elf and Dwarf: what the original does (SAC-6046)", "The fires of the gun arts (1085, 1086, 1087)", "Back-breaker (1010)", "Flight of the Daemon (1094)", "Gerufene Kreaturen"
 - [kampfkuenste/combos.md](kampfkuenste/combos.md): "Combos"
 
 ### What is still missing

@@ -115,14 +115,16 @@ struct ArtFx {
     uint32_t color = 0xffffffffu;
 };
 
-// A shot of the Dwarf's gun arts for the picture (scene/gun_fx.h): the fire at the cannon's muzzle where he stands, or
-// the place where the mortar's shell strikes.
+// A shot of the Dwarf's gun arts for the picture (scene/gun_fx.h): the fire at the cannon's muzzle where he stands, the
+// place where the mortar's shell strikes, the start of the flamethrower's stream, or a creature the cannon strikes.
 struct GunShot {
-    enum class Kind : uint8_t { Muzzle, Impact };
+    enum class Kind : uint8_t { Muzzle, Impact, Flame, Hit };
     Kind kind = Kind::Muzzle;
     double x = 0, y = 0;  // world units
     double height = 0;    // of the ground there (model units)
     int floor = 0;
+    uint32_t creature = 0;              // of a Hit
+    double toward_x = 0, toward_y = 0;  // the way of the shot through it (world units)
 };
 
 // How far the Vampiress is in a change of form.
@@ -628,7 +630,7 @@ private:
     void burst(double x, double y, int floor, uint32_t color, double radius = 40, double life = 0.4);
     // Ereignis für die Darstellung; art 0 nimmt die laufende Kunst (oder die der Fläche oder des Geschosses, das gerade
     // trifft, fx_art_).
-    void gun_shot(GunShot::Kind kind, double x, double y, int floor);
+    GunShot& gun_shot(GunShot::Kind kind, double x, double y, int floor);
     void fx(ArtFx::Role role, double x, double y, int floor, double radius, uint32_t color, uint16_t art = 0);
     uint16_t fx_art() const { return fx_art_ ? fx_art_ : action_.id; }
 

@@ -25,6 +25,13 @@ uint32_t ramp_colour(const Ramp& ramp, float life) {
     return 0;
 }
 
+// The colour in the light `tint`, its alpha stays (0x761B00, flag 0x40).
+static uint32_t tinted(uint32_t colour, uint32_t tint) {
+    uint32_t out = colour & 0xFF000000u;
+    for (const int shift : {0, 8, 16}) out |= (colour >> shift & 0xFFu) * (tint >> shift & 0xFFu) / 255u << shift;
+    return out;
+}
+
 float SparkDice::roll() {
     seed_ = seed_ * 0x343FDu + 0x269EC3u;
     return float((seed_ >> 16) & 0x7FFF) / 32767.0f;
@@ -47,7 +54,8 @@ Spark make_spark(const SparkLayers& layers, const Muzzle& muzzle, SparkDice& dic
     s.p.vz = muzzle.along.z * l.speed + dice.spread(l.speed_spread);
     s.p.buoyancy = l.g + dice.spread(l.g_spread);
     s.p.size = l.size + dice.spread(l.size_spread);
-    s.p.angle_rate = dice.spread(l.spin);
+    if (l.lie > 0) s.p.angle = dice.spread(l.lie);
+    s.p.angle_rate = l.turn + dice.spread(l.spin);
     s.p.life_rate = l.life_rate;
     return s;
 }
@@ -75,6 +83,12 @@ void step_spark(Particle& p, const SparkLayer& layer, const Muzzle& muzzle, floa
     p.vx -= dx * back;
     p.vy -= dy * back;
     p.vz -= dz * back;
+}
+
+Vec3 between(const GunSpot& origin, const GunSpot& at) {
+    const double dx = at.ux - origin.ux, dy = at.uy - origin.uy;
+    return {float(game::units_to_px_x(dx, dy) / game::kModelPixels),
+            float(game::units_to_px_y(dx, dy) / (game::kModelPixels * game::kViewSin)), at.base - origin.base};
 }
 
 SparkBrush::SparkBrush(const FxArt& art, const GunSpot& spot)
@@ -122,23 +136,25 @@ void SparkBrush::flat(const char* name, float half, uint32_t colour, BlendMode m
     paint(name, tri, mode);
 }
 
-void SparkBrush::sparks(const char* name, const std::vector<Spark>& all, int layer, const Ramp& ramp) const {
+void SparkBrush::sparks(const SparkSheet& sheet, const std::vector<Spark>& all, int layer, const Ramp& ramp) const {
+    const float cell = 1.0f / float(sheet.across);
+    const int column = layer % sheet.across, row = layer / sheet.across;
     std::vector<Vertex> tri;
     for (const Spark& s : all) {
         if (s.layer != layer || !s.p.alive()) continue;
-        const Vertex mid = at({s.p.x, s.p.y, s.p.z}, 0, 0, ramp_colour(ramp, s.p.life));
+        const Vertex mid = at({s.p.x, s.p.y, s.p.z}, 0, 0, tinted(ramp_colour(ramp, s.p.life), sheet.tint));
         const float h = s.p.size * unit_, cs = std::cos(s.p.angle) * h, sn = std::sin(s.p.angle) * h;
         Vertex q[4] = {mid, mid, mid, mid};
         for (int c = 0; c < 4; ++c) {
             const float ex = (c & 1) ? 1.0f : -1.0f, ey = (c & 2) ? 1.0f : -1.0f;
             q[c].x += ex * cs - ey * sn;
             q[c].y += ex * sn + ey * cs;
-            q[c].u = 0.5f * float((layer & 1) + (c & 1));
-            q[c].v = 0.5f * float((layer >> 1) + (c >> 1));
+            q[c].u = cell * float(column + (c & 1));
+            q[c].v = cell * float(row + (c >> 1));
         }
         quad(tri, q);
     }
-    paint(name, tri, ramp.mode);
+    paint(sheet.name, tri, ramp.mode);
 }
 
 }  // namespace sacred::scene

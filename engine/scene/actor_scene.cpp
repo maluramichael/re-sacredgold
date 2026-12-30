@@ -220,15 +220,7 @@ void animate(ActorModels& models, ActorModel& am, const game::FightPose& fp, boo
     double length = moving ? move_length : kFadeStand;
     if (fade && !moving && fade->playing_once()) length = kFadeStrike;
     if (fp.action != A::None) {
-        game::FightMotion kind = game::FightMotion::Stance;
-        if (fp.action == A::Attack)
-            kind = game::FightMotion::Attack;
-        else if (fp.action == A::Hit)
-            kind = game::FightMotion::Hit;
-        else if (fp.action == A::Dying || fp.action == A::Dead)
-            kind = game::FightMotion::Death;
-        else if (fp.action == A::Art)
-            kind = fp.variant ? game::FightMotion::Slot : game::FightMotion::Attack;
+        const game::FightMotion kind = fight_kind(fp);
         std::shared_ptr<const GrnFile> m;
         // The Daemon under his form (effect 50) strikes with the slot 147 whatever he holds (0x5469F2 to 0x546A69).
         if (flying && fp.action == A::Attack) m = models.slot_motion(am, 147);

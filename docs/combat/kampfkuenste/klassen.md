@@ -133,9 +133,9 @@ Source: OpenSacred `arts.md` ("The Vampiress's", "The Daemon's", "The effects"),
 
 Ours differ: a changed animal steps away from the hero alone, not from every creature other than an animal; the mortar's radius and the cannon's multipliers are as OpenSacred reads them, not looked up again. The hit roll of the flyer's blow is drawn like any other but its result is ignored (the original takes none for the kind 2; whether it draws is not read).
 
-### The fires of the gun arts (1086, 1087)
+### The fires of the gun arts (1085, 1086, 1087)
 
-As of SAC-6331. Read in the GOG exe 2.28 and compared with OpenSacred `effects.md`; code `engine/scene/gun_fx.h`, tests `gun_fx_*`. The arts report a `game::GunShot` (muzzle or impact), the scene does the rest.
+As of SAC-6331 and SAC-6720 (the flamethrower and the cannon's hits). Read in the GOG exe 2.28 and compared with OpenSacred `effects.md`; code `engine/scene/gun_fx.h`, tests `gun_fx_*`. The arts report a `game::GunShot` (muzzle, impact, flame or hit), the scene does the rest; the layers and how they are run and drawn are in `engine/scene/spark_layers.h`.
 
 **Muzzle fires.** `cParticleSystem_dwarf_shoot` (type 1017, the cannon: constructor `0x7B40D0`, run `0x7B41B0`, draw `0x7B4410`, start `0x7B4480` with the sound 2116) and `cParticleSystem_dwarf_grenade` (type 1018, the mortar: `0x7B4CB0`, `0x7B4DC0`, `0x7B5080`, `0x7B50F0`, sound 2114) are the same picture. It is set once at the bone `canon_fx01` of his body and stays there; the x axis of the bone is the way out. For 0.15 s one particle comes every 0.001 s (`0x764760`), of a layer drawn with the weight of one over the layer's interval (`0x7687F0`). The picture is `PARTICLE_SHOOT`, a grid of two by two with one cell a layer:
 
@@ -156,9 +156,21 @@ As of SAC-6331. Read in the GOG exe 2.28 and compared with OpenSacred `effects.m
 
 The night darkens the crater and the tongues, nothing else.
 
-Compared with footage of the original: the streaks run level to the target while he leans, pale fire at the muzzle turns into red-brown sparks that hang for about a second, and the mortar leaves a flaming ring with a dark middle and then a dark round crater.
+**Flames of 1085.** `cParticleSystem_dwarf_flamethrower` (type 1016, vtable `0x898C40`: constructor `0x7B34D0`, run `0x7B35F0`, draw `0x7B37A0`, start `0x7B3870` with the sound 2113; code `engine/scene/gun_flame.h`). The executor makes it at the first hit point of slot 147 (0.2129 of 8.1 s, `0x516BF9`), about 0.7 s before the burning at 0.35. It sits at `canon_fx01` in every frame (flag 0x200), so the stream sweeps with the barrel, and a flame keeps the way out it had when it left. For 3.25 / 1.2 = 2.71 s (`0x898C60` over the cast rate) one particle comes every 0.003 s, placed between the last and the present muzzle. The speed is 200 along the muzzle, the life 1.02 s, without a fall and not darkened by the night. The picture is `PARTICLE_FLAMETHROWER`, a grid of two by two with one cell a layer:
 
-Ours differ: the Direct3D light (1, 0.8, 0.4) that the three systems throw on figures is missing; the effects other than the crater are drawn over the finished picture without a depth test; other players in a network game do not see them. The dice are our own, so no two particles agree with the original's.
+| Layer | Interval | Speed spread | Size, growth a second | Turn a second | Else |
+|---|---|---|---|---|---|
+| soot | 0.003 | 5 | 2 ± 1, +13 | 4 ± 3 | blended by its alpha; the other two are added |
+| white to yellow | 0.001 | 8 | 2 ± 1, +4 | 3 ± 3 | |
+| orange | 0.001 | 10 | 2 ± 0.7, +20 | 3 ± 3 | |
+
+Once the last flame is gone the muzzle smokes until 6.25 / 1.2 = 5.21 s after the start (`0x898C5C`): one `PARTICLE_SMOKE04` every 0.05 s (`0x8907A0`), life 1.28 s, rising by 55 ± 10, growing from 1 by 4 a second, black-grey.
+
+**Hits of 1087.** `cParticleSystem_shoot_impact` (type 1151, vtable `0x898D78`: constructor `0x7B9020`, run `0x7B90B0`, draw `0x7B9110`, start `0x7B9180`) is made at `0x517A10` for each creature the shot strikes, once at its `Bip01 Neck`; the end of the line gets nothing. 200 particles of `PARTICLE_DOTS03` at once, within 5 of the bone, 120 ± 40 along the shot, pulled back by 80 a second, falling by 30 ± 5, size 5 ± 1 growing by 4, life 0.73 s, bright to dark red, blended and darkened by the night. No sound, no light.
+
+Compared with footage of the original: the streaks run level to the target while he leans, pale fire at the muzzle turns into red-brown sparks that hang for about a second, and the mortar leaves a flaming ring with a dark middle and then a dark round crater. The flamethrower is a thin yellow ribbon that curls behind the sweeping barrel and turns orange as it goes out (footage of a player, 2.0 s seen); of 1151 there was no footage clear enough to compare.
+
+Ours differ: the Direct3D light (1, 0.8, 0.4) that the systems 1016, 1017, 1018 and 1020 throw on figures is missing; a flamethrower that is broken off stops its stream at once (assumption: the original's end of the object is not read); without the bone `Bip01 Neck` a hit begins 40 above the ground; the effects other than the crater are drawn over the finished picture without a depth test; other players in a network game do not see them. The dice are our own, so no two particles agree with the original's.
 
 ### Back-breaker (1010)
 

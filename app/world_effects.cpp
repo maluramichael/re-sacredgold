@@ -46,8 +46,7 @@ void WorldEffects::update(double dt, const WorldEffectsSources& src) {
         if (e.floor == s.game().hero().floor) art_fx_.apply(particles_, e);
     art_fx_.update(particles_, s, dt, src.forms.visuals());
     particles_.update(dt);
-    gun_fx_.update(dt);
-    gun_fx_.take(s, src.actor_models);
+    gun_fx_.update(dt, s, src.actor_models);
     for (const uint32_t id : forge_fx_.update(s))
         if (src.audible) src.soundtrack.sound(id, 1.0f);
     if (s.shake().take_rumble() && src.audible) src.soundtrack.sound(game::ScreenShake::kRumble, 1.0f);

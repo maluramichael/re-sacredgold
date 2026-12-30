@@ -7,10 +7,12 @@
 #include <optional>
 #include <string>
 
+#include "game/actors.h"
 #include "game/arts.h"
 #include "game/combat.h"
 #include "game/coords.h"
 #include "game/session.h"
+#include "game/terrain.h"
 #include "scene/actor_models.h"
 
 namespace sacred::scene {
@@ -21,7 +23,7 @@ constexpr float kTurn = 6.2831853f;
 constexpr double kEmitFor = 0.15;     // seconds: 0x7B5130, and 0.18 over the art's rate of 1.2 (0x7B4480)
 constexpr double kEmitEvery = 0.001;  // the first layer's interval paces all four (0x764760)
 constexpr double kCraterStays = 10.0, kCraterFade = 0.25;
-constexpr int kFlames = 75;
+constexpr int kFlames = 75, kHitSparks = 200;
 
 constexpr RampKey kSmokeRamp[] = {{0, 0, 0, 0.5f, 0}, {0.2f, 0.2f, 0.2f, 0.5f, 128}, {0.2f, 0.2f, 0.2f, 0, 128}};
 constexpr RampKey kSparkRamp[] = {{1, 1, 1, 1, 0},
@@ -36,6 +38,10 @@ constexpr RampKey kFireRamp[] = {
     {1, 0.94f, 0.78f, 1, 0}, {1, 0.32f, 0.09f, 1, 104}, {1, 0, 0, 0.45f, 84}, {1, 0, 0, 0, 68}};
 constexpr RampKey kStreakRamp[] = {
     {0.95f, 0.84f, 0.55f, 0.95f, 0}, {0.91f, 0.5f, 0.06f, 0.91f, 40}, {0.22f, 0.22f, 0.22f, 0, 109}, {0, 0, 0, 0, 107}};
+constexpr RampKey kBloodRamp[] = {{1, 0.047f, 0, 1, 0},
+                                  {0.645f, 0.012f, 0, 0.645f, 124},
+                                  {0.539f, 0.012f, 0, 0.547f, 61},
+                                  {0.539f, 0.012f, 0, 0, 71}};
 constexpr RampKey kDebrisRamp[] = {{1, 1, 1, 1, 0}, {1, 1, 1, 1, 220}, {1, 1, 1, 0, 36}};
 
 // The four layers of a muzzle fire (0x7B4480, 0x7B50F0).
@@ -75,17 +81,104 @@ constexpr SparkLayer kShotLayers[kLayers] = {
 };
 constexpr SparkLayers kShot{kShotLayers, kLayers};
 
+// The red spray of a hit, drawn back to where it began (0x7B9180).
+constexpr SparkLayer hit_layer() {
+    SparkLayer l{};
+    l.ramp = {kBloodRamp, std::size(kBloodRamp), BlendMode::Alpha};
+    l.share = 1;
+    l.speed = 120;
+    l.speed_spread = 40;
+    l.place_spread = 5;
+    l.g = 30;
+    l.g_spread = 5;
+    l.size = 5;
+    l.size_spread = 1;
+    l.life_rate = -350;
+    l.size_rate = 4;
+    l.pull = 80;
+    l.lie = kTurn / 2;
+    return l;
+}
+constexpr SparkLayer kHitLayer = hit_layer();
+constexpr SparkLayers kHit{&kHitLayer, 1};
+
 // The sparks of the impact: the first layer glows, the two of debris fall and bounce (0x7B70A0).
 struct ImpactLayer {
     Ramp ramp;
-    int count;
-    float up, across_spread, up_spread, g, g_spread, size, spin, life_rate;
+    int count = 0;
+    float up = 0, across_spread = 0, up_spread = 0, g = 0, g_spread = 0, size = 0, spin = 0, life_rate = 0;
 };
 constexpr ImpactLayer kImpactLayers[] = {
     {{kSparkRamp, std::size(kSparkRamp), BlendMode::Additive}, 150, 150, 100, 50, 0, 0, 3, 0, -400},
     {{kDebrisRamp, std::size(kDebrisRamp), BlendMode::Alpha}, 30, 130, 40, 40, 300, 50, 2, kTurn / 2, -250},
     {{kDebrisRamp, std::size(kDebrisRamp), BlendMode::Alpha}, 30, 130, 40, 40, 300, 50, 2, kTurn / 2, -250},
 };
+
+uint32_t light_at(const WorldLight& light, const GunSpot& spot) {
+    return light.at(game::units_to_px_x(spot.ux, spot.uy), game::units_to_px_y(spot.ux, spot.uy)) & 0xFFFFFFu;
+}
+
+// A body in its motion: how it is turned and which clip it plays.
+struct Body {
+    const std::string& model;
+    double a, b;  // the way it faces in the particles' frame
+    int slot;
+    double seconds;
+
+    Vec3 turned(float ahead, float left, float up) const {
+        return {float(a * ahead + b * left), float(b * ahead - a * left), up};
+    }
+};
+
+Body hero_body(game::GameSession& s, ActorModels& models) {
+    const game::Hero& h = s.game().hero();
+    const game::FightPose pose = s.combat().hero_pose();
+    const std::string& model = s.types().get(s.combat().hero_type()).model;
+    double a = 1, b = 0;
+    game::grid_dir_to_model(h.dir_x, h.dir_y, a, b);
+    const bool fights = pose.action != game::FightPose::Action::None;
+    return {model, a, b, models.body_slot(model, pose, h.anim), fights ? pose.time : h.clip_time};
+}
+
+Body creature_body(game::GameSession& s, ActorModels& models, const game::Creature& c) {
+    const game::FightPose pose = s.combat().pose(c.id);
+    const std::string& model = s.types().get(c.type).model;
+    double a = 1, b = 0;
+    game::grid_dir_to_model(c.dir_x, c.dir_y, a, b);
+    const bool fights = pose.action != game::FightPose::Action::None;
+    return {model, a, b, models.body_slot(model, pose, game::Gait(c.stride)), fights ? pose.time : c.clip_time};
+}
+
+// The way out is the x axis of the body's bone canon_fx01 (0x7B41B0). Without the bone: at his shoulder.
+GunMouth hero_gun(game::GameSession& s, ActorModels& models) {
+    const game::Hero& h = s.game().hero();
+    const Body body = hero_body(s, models);
+    GunMouth out{{h.x, h.y, float(s.terrain().stand_height(h.x, h.y, h.floor))},
+                 {body.turned(30, 0, 50), body.turned(1, 0, 0)}};
+    out.in_motion = s.combat().hero_pose().action == game::FightPose::Action::Art;
+    if (const std::optional<Mat34> m = models.bone_matrix(body.model, body.slot, "canon_fx01", body.seconds)) {
+        out.muzzle.at = body.turned(m->m[3], m->m[7], m->m[11]);
+        const Vec3 way = normalize(Vec3{m->m[0], m->m[4], m->m[8]});
+        if (length(way) > 0) out.muzzle.along = body.turned(way.x, way.y, way.z);
+    }
+    return out;
+}
+
+// Where 1151 begins: the struck creature's bone 3 (0x44CB80), else about its chest (our own choice).
+Muzzle struck_neck(game::GameSession& s, ActorModels& models, const game::GunShot& shot) {
+    Muzzle neck{{0, 0, 40}, {}};
+    double a = 1, b = 0;
+    game::grid_dir_to_model(shot.toward_x, shot.toward_y, a, b);
+    neck.along = {float(a), float(b), 0};
+    for (const game::Creature& c : s.population().creatures()) {
+        if (c.id != shot.creature) continue;
+        const Body body = creature_body(s, models, c);
+        if (const std::optional<Vec3> at = models.bone_at(body.model, body.slot, "Bip01 Neck", body.seconds))
+            neck.at = body.turned(at->x, at->y, at->z);
+        break;
+    }
+    return neck;
+}
 
 }  // namespace
 
@@ -147,17 +240,18 @@ void GunFx::draw(const Art& art, const WorldLight& light) const {
         if (look.cloud_alpha > 0)
             brush.flat("FX_DWARF_EXPLOSION1", look.cloud_half, argb(look.cloud_alpha, 1, 1, 1), BlendMode::Alpha);
         if (look.flames_alpha > 0) {
-            const uint32_t tint =
-                light.at(game::units_to_px_x(i.spot.ux, i.spot.uy), game::units_to_px_y(i.spot.ux, i.spot.uy)) &
-                0xFFFFFFu;
+            const uint32_t tint = light_at(light, i.spot);
             draw_flames(brush, i.flames, {look.flames_scale, (argb(look.flames_alpha, 0, 0, 0) & 0xFF000000u) | tint});
         }
         for (int l = 0; l < int(std::size(kImpactLayers)); ++l)
-            brush.sparks("FX_DWARF_EXPLOSION3", i.sparks, l, kImpactLayers[l].ramp);
+            brush.sparks({"FX_DWARF_EXPLOSION3"}, i.sparks, l, kImpactLayers[l].ramp);
     }
     for (const Shot& s : shots_)
         for (int l = 0; l < kLayers; ++l)
-            SparkBrush(art, s.foot).sparks("PARTICLE_SHOOT", s.sparks, l, kShotLayers[l].ramp);
+            SparkBrush(art, s.foot).sparks({"PARTICLE_SHOOT"}, s.sparks, l, kShotLayers[l].ramp);
+    for (const GunFlame& f : flames_) f.draw(art);
+    for (const Hit& i : hits_)
+        SparkBrush(art, i.foot).sparks({"PARTICLE_DOTS03", 1, light_at(light, i.foot)}, i.sparks, 0, kHitLayer.ramp);
 }
 
 // ---- The run ---------------------------------------------------------------------------------------------------
@@ -177,6 +271,16 @@ void GunFx::fire(const GunSpot& foot, const Muzzle& muzzle) {
     s.foot = foot;
     s.muzzle = muzzle;
     shots_.push_back(std::move(s));
+}
+
+void GunFx::flame(const GunMouth& from) {
+    flames_.emplace_back(from.foot, from.muzzle);
+}
+
+void GunFx::hit(const GunSpot& foot, const Muzzle& neck) {
+    Hit i{foot, neck, {}};
+    for (int n = 0; n < kHitSparks; ++n) i.sparks.push_back(make_spark(kHit, neck, dice_));
+    hits_.push_back(std::move(i));
 }
 
 void GunFx::impact(const GunSpot& at) {
@@ -217,30 +321,45 @@ void GunFx::take(game::GameSession& s, ActorModels& models) {
     for (const game::GunShot& shot : s.combat().arts().take_gun_shots()) {
         if (shot.floor != h.floor) continue;
         const GunSpot spot{shot.x, shot.y, float(shot.height)};
-        if (shot.kind == game::GunShot::Kind::Impact) {
-            impact(spot);
-            continue;
+        switch (shot.kind) {
+            case game::GunShot::Kind::Impact:
+                impact(spot);
+                break;
+            case game::GunShot::Kind::Hit:
+                hit(spot, struck_neck(s, models, shot));
+                break;
+            case game::GunShot::Kind::Flame:
+                flame(hero_gun(s, models));
+                break;
+            case game::GunShot::Kind::Muzzle:
+                fire(spot, hero_gun(s, models).muzzle);
+                break;
         }
-        double a = 1, b = 0;
-        game::grid_dir_to_model(h.dir_x, h.dir_y, a, b);
-        const auto turned = [&](float ahead, float left, float up) {
-            return Vec3{float(a * ahead + b * left), float(b * ahead - a * left), up};
-        };
-        // The way out is the x axis of the body's bone canon_fx01 (0x7B41B0). Without the bone: at his shoulder.
-        Muzzle muzzle{turned(30, 0, 50), turned(1, 0, 0)};
-        const game::FightPose pose = s.combat().hero_pose();
-        const std::string& body = s.types().get(s.combat().hero_type()).model;
-        if (const std::optional<Mat34> m = models.bone_matrix(body, pose.variant, "canon_fx01", pose.time)) {
-            muzzle.at = turned(m->m[3], m->m[7], m->m[11]);
-            const float len = std::sqrt(m->m[0] * m->m[0] + m->m[4] * m->m[4] + m->m[8] * m->m[8]);
-            if (len > 0) muzzle.along = turned(m->m[0] / len, m->m[4] / len, m->m[8] / len);
-        }
-        fire(spot, muzzle);
     }
 }
 
-void GunFx::update(double dt) {
+void GunFx::update(double dt, game::GameSession& s, ActorModels& models) {
+    update(dt, flames_.empty() || !s.has_combat() ? GunMouth() : hero_gun(s, models));
+    take(s, models);
+}
+
+void GunFx::update_flames(double dt, const GunMouth& now) {
+    for (GunFlame& f : flames_) {
+        if (!now.in_motion) f.stop();
+        f.update(dt, {now.muzzle.at + between(f.foot(), now.foot), now.muzzle.along}, dice_);
+    }
+    flames_.erase(std::remove_if(flames_.begin(), flames_.end(), [](const GunFlame& f) { return f.over(); }),
+                  flames_.end());
+}
+
+void GunFx::update(double dt, const GunMouth& now) {
     const float d = float(dt);
+    update_flames(dt, now);
+    for (Hit& i : hits_) {
+        for (Spark& p : i.sparks) step_spark(p.p, kHitLayer, i.neck, d);
+        drop_dead(i.sparks);
+    }
+    hits_.erase(std::remove_if(hits_.begin(), hits_.end(), [](const Hit& i) { return i.sparks.empty(); }), hits_.end());
     for (Shot& s : shots_) {
         for (Spark& p : s.sparks) step_spark(p.p, kShotLayers[p.layer], s.muzzle, d);
         s.clock += dt;
@@ -276,6 +395,8 @@ size_t GunFx::sparks(int layer) const {
 void GunFx::clear() {
     shots_.clear();
     impacts_.clear();
+    flames_.clear();
+    hits_.clear();
 }
 
 }  // namespace sacred::scene

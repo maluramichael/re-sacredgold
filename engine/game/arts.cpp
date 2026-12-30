@@ -743,9 +743,16 @@ void HeroArts::fx(ArtFx::Role role, double x, double y, int floor, double radius
     fx_.push_back(e);
 }
 
-void HeroArts::gun_shot(GunShot::Kind kind, double x, double y, int floor) {
+GunShot& HeroArts::gun_shot(GunShot::Kind kind, double x, double y, int floor) {
     if (gun_shots_.size() >= kMaxFx) gun_shots_.erase(gun_shots_.begin());
-    gun_shots_.push_back({kind, x, y, s_.terrain().stand_height(x, y, floor), floor});
+    GunShot shot;
+    shot.kind = kind;
+    shot.x = x;
+    shot.y = y;
+    shot.height = s_.terrain().stand_height(x, y, floor);
+    shot.floor = floor;
+    gun_shots_.push_back(shot);
+    return gun_shots_.back();
 }
 
 std::vector<GunShot> HeroArts::take_gun_shots() {

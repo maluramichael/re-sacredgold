@@ -312,6 +312,14 @@ ParticleGrenadeImpact_Ctor 0x7B67E0 f
 ParticleGrenadeImpact_Run 0x7B6BE0 f
 ParticleGrenadeImpact_Draw 0x7B6DD0 f
 ParticleGrenadeImpact_Start 0x7B70A0 f
+ParticleDwarfFlame_Ctor 0x7B34D0 f
+ParticleDwarfFlame_Run 0x7B35F0 f
+ParticleDwarfFlame_Draw 0x7B37A0 f
+ParticleDwarfFlame_Start 0x7B3870 f
+ParticleShootImpact_Ctor 0x7B9020 f
+ParticleShootImpact_Run 0x7B90B0 f
+ParticleShootImpact_Draw 0x7B9110 f
+ParticleShootImpact_Start 0x7B9180 f
 ParticleForgeElem_Ctor 0x7A72E0 f
 ParticleForgeElem_Start 0x7A7C30 f
 ParticleForgeElem_Run 0x7A7500 f

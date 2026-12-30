@@ -36,13 +36,13 @@ struct FxArt {
 
 // Colours over a particle's life (0x763F50): from the first key to the last, `steps` of the life's 255 each.
 struct RampKey {
-    float r, g, b, a;
-    int steps;  // up to this key from the one before
+    float r = 0, g = 0, b = 0, a = 0;
+    int steps = 0;  // up to this key from the one before
 };
 struct Ramp {
-    const RampKey* keys;
-    size_t count;
-    BlendMode mode;  // how the picture in this colour goes over the world
+    const RampKey* keys = nullptr;
+    size_t count = 0;
+    BlendMode mode = BlendMode::Alpha;  // how the picture in this colour goes over the world
 };
 uint32_t argb(float a, float r, float g, float b);
 uint32_t ramp_colour(const Ramp& ramp, float life);
@@ -50,12 +50,14 @@ uint32_t ramp_colour(const Ramp& ramp, float life);
 // One layer of a stream of particles, speeds along the muzzle.
 struct SparkLayer {
     Ramp ramp;
-    float share;  // of the particles: one over the layer's own interval (0x7687F0)
-    float speed, speed_spread, place_spread;
-    float g, g_spread, size, size_spread, spin;
-    float life_rate, size_rate;
-    float pull;  // back to the muzzle, a second
-    float wind;  // along the muzzle, times the fall by g
+    float share = 0;  // of the particles: one over the layer's own interval (0x7687F0)
+    float speed = 0, speed_spread = 0, place_spread = 0;
+    float g = 0, g_spread = 0, size = 0, size_spread = 0, spin = 0;
+    float life_rate = 0, size_rate = 0;
+    float pull = 0;  // back to the muzzle, a second
+    float wind = 0;  // along the muzzle, times the fall by g
+    float turn = 0;  // of the picture a second, `spin` is its spread
+    float lie = 0;   // spread of the turn it starts with
 };
 
 struct SparkLayers {
@@ -89,6 +91,16 @@ void drop_dead(Sparks& sparks) {
                  sparks.end());
 }
 
+// Where `at` lies in the frame of `origin`.
+Vec3 between(const GunSpot& origin, const GunSpot& at);
+
+// The picture of the sparks: a grid of `across` by `across` with one cell a layer.
+struct SparkSheet {
+    const char* name = nullptr;
+    int across = 2;
+    uint32_t tint = 0xFFFFFFu;  // the light at its place
+};
+
 // Draws in the frame of one spot of the world.
 class SparkBrush {
 public:
@@ -99,8 +111,8 @@ public:
     void paint(const char* name, std::vector<Vertex>& tri, BlendMode mode) const;
     // A square lying on the ground (0x7631E0), the picture's top on the far side.
     void flat(const char* name, float half, uint32_t colour, BlendMode mode) const;
-    // The sparks of one layer, facing the viewer; the picture is a grid of two by two with one cell a layer.
-    void sparks(const char* name, const std::vector<Spark>& all, int layer, const Ramp& ramp) const;
+    // The sparks of one layer, facing the viewer.
+    void sparks(const SparkSheet& sheet, const std::vector<Spark>& all, int layer, const Ramp& ramp) const;
 
 private:
     const FxArt& art_;

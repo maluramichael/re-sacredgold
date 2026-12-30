@@ -56,6 +56,9 @@ struct HeldItem {
     int hand;
 };
 
+// The motion a fighting pose plays.
+game::FightMotion fight_kind(const game::FightPose& pose);
+
 class ActorModels {
 public:
     explicit ActorModels(const ModelPak& pak, size_t budget_bytes = 160u << 20);
@@ -98,6 +101,8 @@ public:
     // The same for a bone of a weapon the body holds in the hand slot (model/outfit.h), e.g. its "weapon_fx01".
     std::optional<Vec3> held_bone_at(const Posed& body, const char* bone, const HeldItem& held);
     void set_motion_table(const MotionTable* t) { motion_table_ = t; }
+    // The slot of a body in this pose, without one in this gait; -1 if the model has none.
+    int body_slot(const std::string& model, const game::FightPose& pose, game::Gait gait) const;
     // Platz, den fight_motion für das Modell wählt (-1 keiner), für Tests und Log.
     int fight_slot(const MdlEntry& e, game::FightMotion kind, int weapon_class, int variant) const;
 

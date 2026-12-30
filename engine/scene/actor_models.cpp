@@ -168,6 +168,40 @@ void ActorModels::trim(double now) {
     stats_.resident = models_.size();
 }
 
+game::FightMotion fight_kind(const game::FightPose& pose) {
+    using A = game::FightPose::Action;
+    switch (pose.action) {
+        case A::Attack:
+            return game::FightMotion::Attack;
+        case A::Hit:
+            return game::FightMotion::Hit;
+        case A::Dying:
+        case A::Dead:
+            return game::FightMotion::Death;
+        case A::Art:
+            return pose.variant ? game::FightMotion::Slot : game::FightMotion::Attack;
+        case A::None:
+        case A::Stance:
+            break;
+    }
+    return game::FightMotion::Stance;
+}
+
+int ActorModels::body_slot(const std::string& model, const game::FightPose& pose, game::Gait gait) const {
+    const int entry = pak_.find(model);
+    if (entry < 0) return -1;
+    const MdlEntry& e = pak_.entry(uint32_t(entry));
+    const int c = pose.weapon_class;
+    if (pose.action != game::FightPose::Action::None) return fight_slot(e, fight_kind(pose), c, pose.variant);
+    if (gait == game::Gait::Run) return fight_slot(e, game::FightMotion::Run, c, 0);
+    if (gait == game::Gait::Walk) return fight_slot(e, game::FightMotion::Walk, c, 0);
+    const int own = c == 14 ? 13 : 1 + c;
+    if (own > 0 && own <= 13 && size_t(own) < e.slots.size() && e.slots[size_t(own)] != 0) return own;
+    for (const int slot : kStand)
+        if (size_t(slot) < e.slots.size() && e.slots[size_t(slot)] != 0) return slot;
+    return -1;
+}
+
 int ActorModels::fight_slot(const MdlEntry& e, game::FightMotion kind, int weapon_class, int variant) const {
     auto has = [&](int slot) { return slot > 0 && size_t(slot) < e.slots.size() && e.slots[size_t(slot)] != 0; };
     int c = weapon_class == 14 ? 12 : weapon_class;
