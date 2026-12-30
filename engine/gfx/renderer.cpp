@@ -45,8 +45,7 @@ std::unique_ptr<Renderer> create_hardware_renderer(Window& window, const Display
 #elif defined(__APPLE__)
     return create_metal_renderer(window, s, error);
 #else
-    if (error) *error = "no renderer for the graphics card on this system";
-    return nullptr;
+    return create_gl_renderer(window, s, error);
 #endif
 }
 
@@ -56,7 +55,7 @@ bool hardware_renderer_available() {
 #elif defined(__APPLE__)
     return metal_available();
 #else
-    return false;
+    return gl_available();
 #endif
 }
 

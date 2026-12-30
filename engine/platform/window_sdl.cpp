@@ -3,10 +3,17 @@
 // Mausrad, getippte Zeichen, + und - und die neue Größe liefert re::sdl::Window ebenfalls. Gleiche öffentliche
 // Schnittstelle wie unter Windows (window.h); alle Größen sind echte Pixel, auch auf Retina (das Fenster ist dann in
 // Punkten halb so groß).
+//
+// On Linux the window comes with an OpenGL context for gfx/gl_renderer.cpp. Such a window cannot show a finished
+// picture, so the first one of the software renderer opens the window again without the context.
 #include <SDL.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
+#include <exception>
+#include <optional>
+#include <utility>
 
 #include "core/background.h"
 #include "core/image.h"
@@ -17,13 +24,12 @@ namespace sacred {
 
 namespace {
 constexpr const char* kBackgroundEnv = "SACRED_BACKGROUND";
-}  // namespace
+#ifdef __APPLE__
+constexpr bool kOpenGl = false;  // Metal
+#else
+constexpr bool kOpenGl = true;
+#endif
 
-struct Window::Sdl {
-    std::unique_ptr<re::sdl::Window> win;
-};
-
-namespace {
 SDL_Window* sdl_window(void* h) {
     return static_cast<SDL_Window*>(h);
 }
@@ -42,40 +48,80 @@ double pixels_per_point(SDL_Window* w) {
 }
 }  // namespace
 
+struct Window::Sdl {
+    enum class Shows : uint8_t { Pictures, OpenGl };
+
+    std::string title;
+    std::optional<RECT> tile;
+    bool visible = true;
+    Shows shows = Shows::Pictures;
+    std::unique_ptr<re::sdl::Window> win;
+
+    // Opens the window, or again in its place. Throws and keeps the old one when the system refuses.
+    void open(int width, int height, Shows what);
+};
+
+void Window::Sdl::open(int width, int height, Shows what) {
+    const RECT* at = tile ? &*tile : nullptr;
+    auto next = what == Shows::OpenGl
+                    ? std::make_unique<re::sdl::Window>(title, width, height, re::sdl::GlConfig{}, at, kBackgroundEnv)
+                    : std::make_unique<re::sdl::Window>(title, width, height, at, kBackgroundEnv);
+    SDL_Window* w = sdl_window(next->native_handle());
+    // width x height sind echte Pixel: auf Retina ist das Fenster in Punkten entsprechend kleiner.
+    if (const double k = pixels_per_point(w); !tile && k > 1.01)
+        SDL_SetWindowSize(w, static_cast<int>(std::lround(width / k)), static_cast<int>(std::lround(height / k)));
+    if (!visible) SDL_HideWindow(w);
+    next->set_text_input(true);
+    constexpr bool kIntegerScale = false, kBlurBorders = false;
+    next->set_presentation(kIntegerScale, kBlurBorders);  // 1:1, die Engine rendert in der Größe der Zeichenfläche
+    if (win) next->set_mode(win->planned_mode());
+    win = std::move(next);
+    shows = what;
+}
+
 Window::Window(const std::string& title, int client_width, int client_height, bool visible, const RECT* tile)
     : sdl_(new Sdl) {
-    sdl_->win = std::make_unique<re::sdl::Window>(title, client_width, client_height, tile, kBackgroundEnv);
-    SDL_Window* w = sdl_window(sdl_->win->native_handle());
+    sdl_->title = title;
+    sdl_->visible = visible;
+    if (tile) sdl_->tile = *tile;
     tiled_ = tile != nullptr;
+    width_ = client_width;
+    height_ = client_height;
+    if (!kOpenGl || !open_gl(nullptr)) sdl_->open(client_width, client_height, Sdl::Shows::Pictures);
     offscreen_ = sdl_->win->background();
-    if (!tiled_) {
-        // client_width x client_height sind echte Pixel: auf Retina ist das Fenster in Punkten entsprechend kleiner.
-        const double k = pixels_per_point(w);
-        if (k > 1.01)
-            SDL_SetWindowSize(w, static_cast<int>(std::lround(client_width / k)),
-                              static_cast<int>(std::lround(client_height / k)));
-    }
-    if (!visible) SDL_HideWindow(w);
-    sdl_->win->set_text_input(true);
     int pw = 0, ph = 0;
-    drawable_size(w, pw, ph);
+    drawable_size(sdl_window(sdl_->win->native_handle()), pw, ph);
     width_ = pw > 0 ? pw : client_width;
     height_ = ph > 0 ? ph : client_height;
     sdl_->win->set_content_size(width_, height_);
-    constexpr bool kIntegerScale = false, kBlurBorders = false;
-    sdl_->win->set_presentation(kIntegerScale, kBlurBorders);  // 1:1, die Engine rendert in der Größe der Zeichenfläche
-    sdl_->win->take_resized();                                 // die Anfangsgröße ist keine Änderung
+    sdl_->win->take_resized();  // die Anfangsgröße ist keine Änderung
     resized_ = false;
 }
 
 Window::~Window() = default;
+
+bool Window::open_gl(std::string* error) {
+    if (sdl_->shows == Sdl::Shows::OpenGl) return true;
+    try {
+        sdl_->open(width_, height_, Sdl::Shows::OpenGl);
+        return true;
+    } catch (const std::exception& e) {
+        if (error) *error = e.what();
+        return false;
+    }
+}
+
+re::sdl::Window* Window::gl_window() {
+    return sdl_->shows == Sdl::Shows::OpenGl ? sdl_->win.get() : nullptr;
+}
 
 HWND Window::handle() const {
     return sdl_->win->native_handle();
 }
 
 void Window::set_title(const char* title) {
-    SDL_SetWindowTitle(sdl_window(sdl_->win->native_handle()), title);
+    sdl_->title = title;
+    sdl_->win->set_title(sdl_->title);
 }
 
 void Window::set_system_cursor_hidden(bool hidden) {
@@ -116,6 +162,7 @@ bool Window::pump_messages() {
 }
 
 void Window::present(const Image& s) {
+    if (sdl_->shows == Sdl::Shows::OpenGl) sdl_->open(width_, height_, Sdl::Shows::Pictures);
     sdl_->win->present(s.pixels.data(), s.width, s.height);
 }
 

@@ -1,7 +1,7 @@
 # Alle Quellen unter engine/ per Glob: parallele Arbeit an Modulen braucht keine gemeinsame Dateiliste.
 file(GLOB_RECURSE SACRED_ENGINE_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp ${CMAKE_CURRENT_SOURCE_DIR}/*.h)
 # Jede Plattform hat genau eine Umsetzung der Plattformteile (docs/macos.md): *_win32 und *_dsound sowie d3d9_renderer, window
-# und movie_player nur unter Windows, *_sdl und *_posix nur sonst.
+# und movie_player nur unter Windows, *_sdl und *_posix nur sonst, gl_renderer nur unter Linux.
 if(WIN32)
   list(FILTER SACRED_ENGINE_SOURCES EXCLUDE REGEX "_(sdl|posix)\\.(cpp|h)$")
 else()
@@ -19,6 +19,9 @@ else()
 endif()
 if(NOT SACRED_LIBAV_FOUND)
   list(FILTER SACRED_ENGINE_SOURCES EXCLUDE REGEX "/movie_player_libav\\.cpp$")
+endif()
+if(WIN32 OR APPLE)
+  list(FILTER SACRED_ENGINE_SOURCES EXCLUDE REGEX "/gl_(renderer|shader)\\.(cpp|h)$")
 endif()
 if(APPLE)
   # Metal renderer (docs/macos.md), the only Objective-C++ file.

@@ -5,6 +5,12 @@
 
 #include "platform/os.h"
 
+#ifndef _WIN32
+namespace re::sdl {
+class Window;
+}
+#endif
+
 namespace sacred {
 
 struct Image;
@@ -71,6 +77,12 @@ public:
     bool minimized() const;
     // Background mode: the window is never shown.
     bool offscreen() const { return offscreen_; }
+#ifndef _WIN32
+    // Gives the window an OpenGL 3.3 context (Linux). A window has it from the start when the system can; after a
+    // picture of the software renderer (present) it is opened again. false with the reason in error: it stays as it is.
+    bool open_gl(std::string* error);
+    re::sdl::Window* gl_window();  // for re/gl, nullptr without a context
+#endif
     // Maus einfangen (ClipCursor auf die Zeichenfläche): erlaubt nur im laufenden Spiel, nicht in Menüs. Scharf
     // erst mit einem Klick ins Fenster, wieder frei bei Fokusverlust (Alt+Tab), Ziehen oder Größe ändern, Verbot oder
     // Zerstören. Entschieden von mouse_capture_wanted (unten); ClipCursor nur, wenn das Fenster vorne ist.
