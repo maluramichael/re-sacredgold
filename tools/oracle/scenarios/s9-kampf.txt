@@ -1,0 +1,128 @@
+# S9: the first fight, counted. The Seraphim of a new game (level 1, bastard sword) kills the goblin warriors before the
+# chapel, 26 times four of them = 104 kills, into s9-kampf.txt (output folder s9-kampf): the values of both and every
+# blow, and the items on the ground after every kill. About 11 min; count with tools/oracle/fight_count.py.
+# The game itself makes the next four goblins: Sector51039Init is the script function that placed the first ones, it
+# rolls their level (1 or 2) each time. "fight" fills the hero's health before each kill and lets a kill give 1 point
+# of experience, so that she stays on level 1 (docs/module-combat.md "Counted fights").
+move 1000 600
+sleep 30000
+click 512 288
+sleep 3000
+click 215 380
+sleep 2000
+click 600 714
+sleep 60000
+# "OK" (The Dream), then "No more Tips": no window is in the way after that.
+click 370 625
+sleep 3000
+click 628 462
+sleep 3000
+move 1000 600
+sleep 1000
+clock 60
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+run Sector51039Init
+tp 3300 2524
+wait 500
+fight 76 s9-kampf 4
+shot s9-end
+quit

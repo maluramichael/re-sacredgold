@@ -8,6 +8,8 @@
 //   burst <name> <count> <pause ms> | copy <file in the game> <name in the output> | quit
 //   windows | stacks | hero | near <cells> | find <type> | obj <id> | funcs [<filter>] | hp <id> <current> [<max>]
 //   run <script function> | tp <cx> <cy> | attack <death function> | walk <x> <y> (world units, ground) | trace <ms>
+//   stats <name> (hero and his foe into <name>.txt, now and after every blow; without a name: off)
+//   ground <name> (items near the hero into <name>.txt) | fight <type> <name> [<kills>] (docs/slice.md)
 //   clock <frames per s> | trace <name> <count> <pause ms> (hero into <name>.txt while the next commands run)
 // x, y are client pixels. All answers go to ORIG_LOG. Addresses are those of Sacred.exe 2.28 (md5 b35c68aa...).
 #define _CRT_SECURE_NO_WARNINGS
@@ -22,12 +24,12 @@
 #include <intrin.h>
 #include <vector>
 #include "blend.h"
+#include "fight.h"
 
 namespace {
 
 char g_log[MAX_PATH], g_cmd[MAX_PATH], g_out[MAX_PATH];
 HWND g_wnd;
-DWORD g_game_thread;
 POINT g_cursor = {0, 0};
 volatile bool g_keys[256];
 char g_shot[MAX_PATH];
@@ -247,6 +249,7 @@ volatile LONG g_tracing;
 void sample_hero();
 void walk_line();
 void hook_device();
+void run_request();
 // "wait" counts frames. When the last one has begun the game stands until the command thread needs frames again
 // (g_go), so that inputs fall into the same frames in every run, however busy the machine is.
 volatile LONG g_frames_left;
@@ -262,6 +265,7 @@ BOOL WINAPI my_QueryPerformanceCounter(LARGE_INTEGER* out) {
         hook_device();
         walk_line();
     }
+    if (frame && !g_clock) run_request();
     if (!g_clock || !frame) {
         const BOOL ok = QueryPerformanceCounter(out);
         if (!g_clock) now = *out;
@@ -275,6 +279,7 @@ BOOL WINAPI my_QueryPerformanceCounter(LARGE_INTEGER* out) {
         SetEvent(g_waited);
         WaitForSingleObject(g_go, 5000);
     }
+    run_request();
     g_draw_frame = g_shot_pending != 0;
     now.QuadPart += frequency.QuadPart / g_clock + frequency.QuadPart / 1000000;
     *out = now;
@@ -397,35 +402,14 @@ void* patch_import(const char* module, const char* name, void* fn) {
 
 // ---- the game's own data and functions (game thread only) ----
 
-const uintptr_t kScriptManager = 0xAACF80, kObjectManager = 0xAD5C40;
 typedef bool(__cdecl* RunByNameFn)(const char*, void*, int);
-typedef void*(__fastcall* ObjectByIdFn)(void*, int, unsigned);  // thiscall
 typedef int(__fastcall* TeleportFn)(void*, int, int, int, int, int);  // thiscall, cells
 
-template <class T>
-T rd(const void* base, size_t offset) {
-    return *reinterpret_cast<const T*>(static_cast<const char*>(base) + offset);
-}
-unsigned object_count() {
-    void* om = *reinterpret_cast<void**>(kObjectManager);
-    return om ? unsigned((rd<uintptr_t>(om, 8) - rd<uintptr_t>(om, 4)) / 4) : 0;
-}
-char* object(unsigned id) {
-    void* om = *reinterpret_cast<void**>(kObjectManager);
-    if (!om || !id || id >= object_count()) return nullptr;
-    return static_cast<char*>(reinterpret_cast<ObjectByIdFn>(0x5FE000)(om, 0, id));
-}
 const char* dialog_name(int index) {
     const char* begin = *reinterpret_cast<char**>(kScriptManager + 0x755C);
     const char* end = *reinterpret_cast<char**>(kScriptManager + 0x7560);
     if (index < 0 || index >= (end - begin) / 80) return "";
     return begin + 80 * index + 4;
-}
-// Objects with a health and a dialogue field: the record is readable that far.
-bool is_creature(const char* o) {
-    char probe[4];
-    SIZE_T got = 0;
-    return ReadProcessMemory(GetCurrentProcess(), o + 0x4DC, probe, sizeof(probe), &got) != 0;
 }
 
 void show(unsigned id) {
@@ -502,6 +486,10 @@ void game_command(const char* line) {
                 logf("  entry \"%.64s\"", p + 4);
                 show(rd<unsigned>(p, 0));
             }
+    } else if (!strcmp(verb, "stats")) {
+        fight::stats(g_out, arg);
+    } else if (!strcmp(verb, "ground")) {
+        fight::ground(g_out, arg);
     } else if (!strcmp(verb, "hp")) {
         unsigned id = 0;
         int cur = 0, max = 0;
@@ -517,12 +505,12 @@ void game_command(const char* line) {
     }
 }
 
-LRESULT CALLBACK on_message(int code, WPARAM w, LPARAM l) {
-    if (code >= 0 && w == PM_REMOVE && InterlockedExchange(&g_request, 0)) {
-        game_command(g_line);
-        SetEvent(g_handled);
-    }
-    return CallNextHookEx(nullptr, code, w, l);
+// Between two frames on the thread that moves the world. On the thread of the window a command met Granny's work on the
+// next picture now and then, and both waited for each other for ever.
+void run_request() {
+    if (!InterlockedExchange(&g_request, 0)) return;
+    game_command(g_line);
+    SetEvent(g_handled);
 }
 
 // Where an access violation happened: the module, the address and the stack's return addresses into the exe.
@@ -595,6 +583,57 @@ void attack(const char* name) {
         logf("  click %ld %ld: health %d, function %s", g_cursor.x, g_cursor.y, rd<int>(o, 0x4D8),
              bound_object(name) ? "still bound" : "ran");
     }
+}
+
+void point();
+void button(int vk, UINT message, bool down);
+void on_game_thread(const char* line);
+
+// Kills <kills> creatures of a type as a player does: the button held on the nearest one until it is dead, on the way
+// to one outside the picture held on the ground. Two seconds without a blow (a drop lies under the pointer, he runs
+// away): aim and press anew. "stats" and "ground" run along.
+void fight_type(unsigned type, const char* name, int kills) {
+    char stats[160], ground[160];
+    wsprintfA(stats, "stats %s", name);
+    wsprintfA(ground, "ground %s", name);
+    on_game_thread(stats);
+    on_game_thread(ground);
+    for (; kills > 0; --kills) {
+        char* hero = object(1);
+        unsigned id = hero ? fight::nearest(type) : 0;
+        if (!id) {
+            logf("fight: no creature of type %u", type);
+            break;
+        }
+        char* foe = object(id);
+        bool on_foe = false;
+        const double start = game_ms();
+        double aimed = start;
+        while (rd<int>(foe, 0x4D8) > 0 && rd<int>(hero, 0x4D8) > 0 && game_ms() - start < 40000) {
+            fight::fresh_hero(hero);
+            if (game_ms() - max(aimed, fight::g_last_blow) > 2000) {
+                aimed = game_ms();
+                if (g_keys[VK_LBUTTON]) button(VK_LBUTTON, WM_LBUTTONUP, false);
+                if (const unsigned other = fight::nearest(type)) id = other, foe = object(other);
+            }
+            const int dx = rd<int>(foe, 0x1C) - rd<int>(hero, 0x1C), dy = rd<int>(foe, 0x20) - rd<int>(hero, 0x20);
+            const int x = 525 + (dx - dy) * 9 / 10, y = 380 + (dx + dy) * 9 / 20 - 35;
+            const bool visible = x > 80 && x < 940 && y > 60 && y < 600;
+            g_cursor.x = max(80, min(x, 940));
+            g_cursor.y = max(60, min(y, 600));
+            // An order to walk does not become an attack while the button stays down.
+            if (visible != on_foe && g_keys[VK_LBUTTON]) button(VK_LBUTTON, WM_LBUTTONUP, false);
+            on_foe = visible;
+            point();
+            game_wait(50);
+            if (!g_keys[VK_LBUTTON]) button(VK_LBUTTON, WM_LBUTTONDOWN, true);
+        }
+        button(VK_LBUTTON, WM_LBUTTONUP, false);
+        logf("fight: object %u %s", id, rd<int>(foe, 0x4D8) > 0 ? "given up" : "dead");
+        game_wait(1000);
+        on_game_thread(ground);
+    }
+    on_game_thread("stats");
 }
 
 BOOL CALLBACK describe(HWND h, LPARAM child) {
@@ -765,7 +804,6 @@ struct Walk {
     double pause = 0, due = 0;
 } g_walk;
 SRWLOCK g_walk_lock = SRWLOCK_INIT;
-double game_ms() { return *reinterpret_cast<double*>(0xCD7A60) * 1000; }
 
 // The point the camera looks at (docs/module-world.md), of the first view of the scene (0x6100D0).
 POINT camera() {
@@ -826,6 +864,15 @@ void walk_finish() {
         g_walk.file = nullptr;
     }
     ReleaseSRWLockExclusive(&g_walk_lock);
+}
+
+// Runs one of game_command's commands on the game thread, which must not stand after a "wait".
+void on_game_thread(const char* line) {
+    lstrcpynA(g_line, line, sizeof(g_line));
+    ResetEvent(g_handled);
+    InterlockedExchange(&g_request, 1);
+    SetEvent(g_go);
+    if (WaitForSingleObject(g_handled, 20000) != WAIT_OBJECT_0) logf("command not handled");
 }
 
 void execute(const char* line) {
@@ -931,17 +978,10 @@ void execute(const char* line) {
         }
     } else if (!strcmp(verb, "shot")) {
         shot(a);
+    } else if (!strcmp(verb, "fight")) {
+        fight_type(unsigned(atoi(a)), b, c[0] ? atoi(c) : 1);
     } else {
-        lstrcpynA(g_line, line, sizeof(g_line));
-        const DWORD thread = GetWindowThreadProcessId(g_wnd, nullptr);
-        if (thread != g_game_thread) {
-            g_game_thread = thread;
-            SetWindowsHookExA(WH_GETMESSAGE, on_message, nullptr, thread);
-        }
-        ResetEvent(g_handled);
-        InterlockedExchange(&g_request, 1);
-        PostMessageA(g_wnd, WM_NULL, 0, 0);
-        if (WaitForSingleObject(g_handled, 20000) != WAIT_OBJECT_0) logf("command not handled");
+        on_game_thread(line);
     }
 }
 
