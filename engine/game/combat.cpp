@@ -1293,6 +1293,10 @@ void Combat::kill(Creature& c, CreatureFight& f, Slayer by) {
         hero_.until_dead = false;
         hero_.strikes_left = 0;
     }
+    if ((by_hero && !killer_player_) || by == Slayer::Follower) {
+        const float defense = rules::creature_defense(balance_, f.block, difficulty_);
+        s_.character().set_last_foe({uint32_t(c.type), int(std::clamp(defense, 0.0f, 65535.0f))});
+    }
     // Beute und Erfahrung nur für den Helden und die Seinen (ohne Töter vermutet nichts davon).
     if (by == Slayer::Hero || by == Slayer::Follower)
         if (const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type))) reward(c, f, *rec);

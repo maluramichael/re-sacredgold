@@ -600,7 +600,7 @@ SACRED_TEST_DATA(walk_pictures_vs_oracle) {
 // Das Original verschiebt dabei die Kamera und zeigt die Welt durch die Fenster; die Engine zeichnet hier nur die
 // Oberfläche auf Schwarz. Verglichen werden deshalb die Zahlen des Statistikfensters mit denen des Bildes und die Lage
 // der Tränke im Raster. Nicht gleich sind Schrift (das Original nimmt eine andere Schriftart und setzt die Zeilen 1 bis
-// 4 Pixel tiefer), die Zeilen "To Hit" und "Combat Arts", die Flügel (Textur), die Reiter und die Farbe der
+// 4 Pixel tiefer), die Flügel (Textur), die Reiter und die Farbe der
 // Rasterlinien (Bilder unter ~/.claude/screenshots/re-sacredgold/3417, docs/plan.md S10). Ein Pixelvergleich der
 // Fenster folgt erst mit der Kameraverschiebung des Originals und der Welt dahinter.
 SACRED_TEST_DATA(hud_stats_inventory_vs_oracle) {
@@ -662,9 +662,31 @@ SACRED_TEST_DATA(hud_stats_inventory_vs_oracle) {
           "Angriff " + std::to_string(v.attack) + ", Abwehr " + std::to_string(v.defense) + " (Original 32, 26)");
     check(v.damage_min == 30 && v.damage_max == 33,
           "Waffe " + std::to_string(v.damage_min) + "-" + std::to_string(v.damage_max) + " (Original 30-33)");
+    check(v.hit_chance == 0, "To Hit " + std::to_string(v.hit_chance) + " % (original 0 %, no foe killed)");
+    check(v.art_min == 26 && v.art_max == 28,
+          "Combat Arts " + std::to_string(v.art_min) + "-" + std::to_string(v.art_max) + " (original 26-28)");
     check(v.resist_sum == 16, "Widerstand " + std::to_string(v.resist_sum) + " (Original 16)");
     check(v.gold == 0 && v.skill_points == 0, "Gold 0, keine freien Fertigkeitspunkte");
     check(v.skills.size() == 2 && v.skills[0].level == 1 && v.skills[1].level == 1, "zwei Fertigkeiten auf Stufe 1");
+
+    // The writing of To Hit, 0 %, Combat Arts, the skill points 0 and Gold 0 begins and ends at the same columns.
+    auto writing = [](const Image& img, const Rect& r) {
+        int x0 = r.x1, x1 = r.x0;
+        for (int y = r.y0; y < r.y1; ++y)
+            for (int x = r.x0; x < r.x1; ++x)
+                if ((img.at(x, y) >> 16 & 0xff) > 200 && (img.at(x, y) >> 8 & 0xff) > 200) {
+                    x0 = (std::min)(x0, x);
+                    x1 = (std::max)(x1, x);
+                }
+        return std::pair<int, int>(x0, x1);
+    };
+    for (const Rect& r : {Rect{840, 267, 908, 286}, Rect{840, 287, 908, 304}, Rect{840, 329, 908, 346},
+                          Rect{886, 52, 906, 71}, Rect{735, 369, 840, 386}}) {
+        const auto a = writing(got, r), b = writing(want, r);
+        std::printf("     row %d: engine %d-%d, original %d-%d\n", r.y0, a.first, a.second, b.first, b.second);
+        check(a.second > a.first && std::abs(a.first - b.first) <= 3 && std::abs(a.second - b.second) <= 3,
+              "writing in the row " + std::to_string(r.y0));
+    }
 
     // Lage der roten Tränke im Raster: Schwerpunkt der kräftig roten Pixel im Bereich des Rucksacks (Spalte 0 mit zwei
     // Tränken und die Zelle (6, 3)), Engine und Orakel höchstens drei Pixel auseinander.

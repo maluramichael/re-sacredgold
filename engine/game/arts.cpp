@@ -12,6 +12,7 @@
 #include "game/horses.h"
 #include "game/path.h"
 #include "game/session.h"
+#include "game/shown_damage.h"
 #include "game/terrain.h"
 #include "gamedata/gamedata.h"
 #include "rules/character.h"
@@ -1049,11 +1050,7 @@ bool HeroArts::strike(uint32_t id, float factor, StrikeRoll roll) {
     const bool plain = roll == StrikeRoll::Sure;
     if (!alive(id) || !c_.attackable(id)) return false;
     Creature* t = c_.creature(id);
-    const HeroInventory& inv = hero().inventory();
-    const InventoryItem* right = inv.item(inv.equipped(rules::kRightHand));
-    const InventoryItem* left = inv.item(inv.equipped(rules::kLeftHand));
-    const InventoryItem* held = right ? right : left;  // the equipped weapon, also behind the claws of the night form
-    const bool halved = (held && held->weapon_kind == 8) || (right && left && left->category != rules::cat::Shield);
+    const bool halved = two_weapons_held(hero().inventory());  // the equipped ones, also behind the night form's claws
     rules::StrikeContext ctx;
     ctx.difficulty = c_.difficulty();
     ctx.attacker_player = true;

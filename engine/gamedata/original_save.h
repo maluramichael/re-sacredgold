@@ -105,6 +105,7 @@ struct OriginalHero {
     int health = 0, max_health = 0;
     // Held im Aufbau der Heldendateien: stats, items (nur die des Helden), backpack, second_container, summary.
     HeroTemplate data;
+    LastFoe last_foe;
     uint32_t held = 0;  // Objektkennung des Gegenstands am Mauszeiger (steht in data.items), 0 keiner
     bool riding = false;
     // Stellen der Marke 0xFEEDF00D im entpackten Abschnitt 0xA0 für den Schreiber: des Helden und des gesteuerten

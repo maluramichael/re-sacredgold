@@ -72,7 +72,7 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 - 26 Modelle mit eingebetteten Bink-Texturen (u. a. Zombies, Bürgerinnen, Bauern) erscheinen untexturiert.
 - Gegenstände am Boden liegen sofort (kein Wurfbogen) und funkeln nicht; ihr Namensschild steht immer da.
 - Inventar: Raster heller und Ränder härter als im Original, Gegenstandsbilder eingepasst statt im Maßstab, Bilder aus 3D-Modellen gerendert.
-- Werte-Fenster ohne Trefferchance, Schaden der Kunst und Bildnis des letzten Gegners.
+- Statistics window: no portrait of the foe killed last at (148, 264) to (188, 304) (`0x4345C0`), and the lines Weapon and Combat Arts lack the survival bonus (`0x6AA062`, grows with the minutes in the fight stance since the last death; 0 in the recording `s7-laden/b7.png`). To Hit and Combat Arts are there since SAC-7762. A guest in multiplayer keeps his old To Hit.
 - Dialogfenster ohne Bildnis und ohne die Randbilder des Originals; Skriptmeldungen als Zeile oben statt Sprechblase.
 - Optionen: Werte der Kästen werden nur gespeichert, ohne Wirkung im Spiel; kein Klickton.
 - Ladebild beim neuen Spiel noch ohne Schrittnamen (S5); Bild, Balken und Zierstücke stimmen seit S1 (06.12.2026).

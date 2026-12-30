@@ -153,8 +153,12 @@ public:
         int skills_to_learn = 0;
         HeroCombos combos{};
         ArtBar art_bar;
+        LastFoe last_foe{};
     };
     void restore(Restore r);
+
+    const LastFoe& last_foe() const { return last_foe_; }
+    void set_last_foe(const LastFoe& foe) { last_foe_ = foe; }
 
     // Bequem für Kisten und Beute (Paket interact): Gegenstand des Typs in den Rucksack, 0 ohne Platz.
     uint32_t give_item(uint32_t type, const ItemValues* values = nullptr);
@@ -175,6 +179,7 @@ private:
     std::vector<HeroArt> arts_;
     HeroCombos combos_{};
     ArtBar art_bar_;
+    LastFoe last_foe_;
     HeroBoost boost_;
     rules::RiderBonus rider_;
     int health_ = 0;

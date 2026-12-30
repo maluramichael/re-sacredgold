@@ -6,11 +6,14 @@
 
 #include "game/arts.h"
 #include "game/hero_character.h"
+#include "game/shown_damage.h"
 #include "game/trade.h"
 #include "gamedata/gamedata.h"
 #include "gamedata/hero_template.h"
+#include "hud/hud_layout.h"
 #include "rules/balance.h"
 #include "rules/character.h"
+#include "rules/combat.h"
 #include "rules/item_sets.h"
 #include "rules/smith.h"
 
@@ -143,6 +146,14 @@ std::vector<TipLine> item_tooltip(const GameData& gd, const game::InventoryItem&
     return out;
 }
 
+// The alpha of the icon of each kind: its share of the greatest.
+static std::array<int, 4> shares(const rules::PerKind& damage) {
+    const float most = *std::max_element(damage.begin(), damage.end());
+    std::array<int, 4> out{};
+    for (size_t k = 0; k < out.size(); ++k) out[k] = most > 0 ? int(255.0f * damage[k] / most) : 0;
+    return out;
+}
+
 StatsView stats_view(const game::HeroCharacter& hero) {
     StatsView s;
     const rules::CombatBlock& b = hero.block();
@@ -158,17 +169,18 @@ StatsView stats_view(const game::HeroCharacter& hero) {
     s.max_health = b.max_health;
     s.attack = int(b.attack);
     s.defense = int(b.defense);
-    float lo = 0, hi = 0, most = 0;
+    if (hero.last_foe().type) s.hit_chance = rules::hit_chance_percent(b.attack, float(hero.last_foe().defense));
     for (int k = 0; k < 4; ++k) {
-        lo += b.damage_min[size_t(k)];
-        hi += b.damage_max[size_t(k)];
-        most = std::max(most, b.damage_max[size_t(k)]);
         s.resist[size_t(k)] = int(std::floor(b.resistance[size_t(k)] + 0.5f));
         s.resist_sum += s.resist[size_t(k)];
     }
-    for (int k = 0; k < 4; ++k) s.damage_share[size_t(k)] = most > 0 ? int(255.0f * b.damage_max[size_t(k)] / most) : 0;
-    s.damage_min = int(std::floor(lo + 0.5f));
-    s.damage_max = int(std::floor(hi + 0.5f));
+    const game::ShownDamage weapon = game::shown_weapon_damage(hero), art = game::shown_art_damage(hero);
+    s.damage_min = weapon.total_least;
+    s.damage_max = weapon.total_most;
+    s.damage_share = shares(weapon.most);
+    s.art_min = art.total_least;
+    s.art_max = art.total_most;
+    s.art_share = shares(art.most);
     s.gold = hero.inventory().gold();
     const rules::CharacterSheet& sh = hero.sheet();
     rules::StatInput bare = sh.stats;
@@ -186,6 +198,27 @@ StatsView stats_view(const game::HeroCharacter& hero) {
     s.skill_points = hero.skill_points();
     s.skills_to_learn = hero.skills_to_learn();
     return s;
+}
+
+std::vector<StatsText> stats_lower_part(const GameData& gd, const StatsView& v) {
+    auto range = [](int least, int most) { return std::to_string(least) + "-" + std::to_string(most); };
+    const float label = 8, middle = 143, edge = 248;
+    return {{res_text(gd, 1073), label, kStatsRowHealth},
+            {std::to_string(v.health) + "/" + std::to_string(v.max_health), edge, kStatsRowHealth, true},
+            {res_text(gd, 1119), label, kStatsRowToNext},
+            {std::to_string(v.to_next), edge, kStatsRowToNext, true},
+            {res_text(gd, 1074), label, kStatsRowA},
+            {std::to_string(v.attack), middle, kStatsRowA, true},
+            {res_text(gd, 1117), edge, kStatsRowA, true},
+            {res_text(gd, 1075), label, kStatsRowD},
+            {std::to_string(v.defense), middle, kStatsRowD, true},
+            {std::to_string(v.hit_chance) + "%", edge, kStatsRowD, true},
+            {res_text(gd, 1087), label, kStatsRowWeapon},
+            {range(v.damage_min, v.damage_max), edge, kStatsRowWeapon, true},
+            {res_text(gd, 1089), label, kStatsRowArts},
+            {range(v.art_min, v.art_max), edge, kStatsRowArts, true},
+            {res_text(gd, 1077), label, kStatsRowResist},
+            {std::to_string(v.resist_sum), edge, kStatsRowResist, true}};
 }
 
 std::vector<TipLine> combo_lines(const GameData& gd, const HeroCombo& c, bool with_time) {
