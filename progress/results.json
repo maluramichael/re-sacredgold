@@ -628,6 +628,7 @@
   "ui_saves_window",
   "ui_scale_clicks",
   "ui_settings_file",
+  "ui_settings_file_used",
   "ui_startup_loading_vs_oracle",
   "ui_submenus_vs_oracle",
   "ui_text_fit",
