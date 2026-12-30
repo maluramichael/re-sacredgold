@@ -6,13 +6,8 @@
 #include <cstdint>
 #include <vector>
 
-#include "game/game.h"
-#include "gfx/renderer.h"
-#include "model/math3d.h"
-#include "model/render.h"
 #include "scene/lighting.h"
-#include "scene/particles.h"
-#include "scene/texture_pages.h"
+#include "scene/spark_layers.h"
 #include "scene/world_scene.h"
 
 namespace sacred::game {
@@ -22,17 +17,6 @@ class GameSession;
 namespace sacred::scene {
 
 class ActorModels;
-
-// A point on the ground in world units and the height of the ground there (model units).
-struct GunSpot {
-    double ux = 0, uy = 0;
-    float base = 0;
-};
-
-// The mouth of the cannon in the particles' frame (x to the right, y towards the viewer, z up) and its way out.
-struct Muzzle {
-    Vec3 at, along;  // along has the length 1
-};
 
 // Flash, cloud, ring of flames and crater `t` seconds after the impact (0x7B6BE0). Sizes in model units.
 struct ImpactLook {
@@ -45,12 +29,7 @@ ImpactLook impact_look(double t);
 
 class GunFx {
 public:
-    struct Art {
-        Renderer& renderer;
-        const game::View& view;
-        TexturePages& pages;
-        TextureLookup& lookup;
-    };
+    using Art = FxArt;
 
     // The shots of his arts on the hero's floor; the muzzle is where the cannon's bone is now.
     void take(game::GameSession& s, ActorModels& models);
@@ -68,10 +47,6 @@ public:
     void clear();
 
 private:
-    struct Spark {
-        Particle p;
-        uint8_t layer = 0;  // also its picture in the grid
-    };
     struct Shot {
         GunSpot foot;
         Muzzle muzzle;
@@ -91,16 +66,17 @@ private:
         std::vector<Flame> flames;
         std::vector<Spark> sparks;
     };
-    struct Brush;
+    struct FlameTint {
+        float scale;
+        uint32_t colour;
+    };
 
-    float roll();  // 0 to 1
-    float spread(float s) { return (roll() * 2.0f - 1.0f) * s; }
-    Spark shot_spark(const Shot& shot);
+    static void draw_flames(const SparkBrush& brush, const std::vector<Flame>& all, const FlameTint& look);
     void emit(Shot& shot, double until);
 
     std::vector<Shot> shots_;
     std::vector<Impact> impacts_;
-    uint32_t seed_ = 0x1018u;
+    SparkDice dice_;
 };
 
 }  // namespace sacred::scene
