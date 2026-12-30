@@ -328,6 +328,10 @@ SACRED_TEST(autopilot_gate_taken_early) {
     check(lands_on("wait 10\nexpect quest 74 open\n" + gate, plinth, palace) == 0, "a check is never left out");
     check(lands_on("wait 10\ngate 10 10 900 900\n" + gate, plinth, palace) == 0, "only the next gate counts");
     check(lands_on("wait 10\n", plinth, palace) == 0, "no gate left");
+    // The way out of 32_erde: he stepped on the portal during the march to it, and a fight drew him from the one back.
+    const RouteSection to_gate = parse_route("probe", "march 4595 985 3\nshot a\ngate 4596 984 3176 1145\n");
+    check(only_leads_to(to_gate, 0, 2), "a march and a picture only lead to the gate");
+    check(!only_leads_to(parse_route("probe", route), 0, 5), "a hunt before the gate is left to do");
 }
 
 SACRED_TEST_DATA(autopilot_goes_on_behind_a_gate) {

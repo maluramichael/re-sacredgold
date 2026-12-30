@@ -1799,7 +1799,10 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
                                     ? index_
                                     : gate_taken_early(sec, index_, {still_x_, still_y_, h.floor}, h.cell());
             game::CellPos back;
-            if (gate != index_ && !(in && MarchDoors(*session, *in).portal_near(h.cell(), kPortalReach, back))) {
+            // With a portal back beside him he does what is left on the other side first, if there is anything: a fight
+            // can draw him too far from that portal to find it again (32_erde, SAC-6297).
+            if (gate != index_ && (only_leads_to(sec, index_, gate) || !in ||
+                                   !MarchDoors(*session, *in).portal_near(h.cell(), kPortalReach, back))) {
                 say(format("already through \"%s\" during \"%s\"", sec.steps[gate].text().c_str(), s.text().c_str()));
                 index_ = gate;
                 st_ = StepState();

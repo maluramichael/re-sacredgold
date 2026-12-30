@@ -1,5 +1,6 @@
 #include "flow/autopilot_gates.h"
 
+#include <algorithm>
 #include <set>
 #include <string>
 
@@ -45,6 +46,12 @@ size_t gate_taken_early(const RouteSection& section, size_t index, const game::C
     size_t next = index;
     while (next < section.steps.size() && skippable.count(section.steps[next].verb)) ++next;
     return next < section.steps.size() && beyond_gate(to, section.steps[next]) ? next : index;
+}
+
+bool only_leads_to(const RouteSection& section, size_t index, size_t gate) {
+    static const std::set<std::string> way = {"march", "walk", "wait", "shot"};
+    return std::all_of(section.steps.begin() + index, section.steps.begin() + gate,
+                       [](const RouteStep& s) { return way.count(s.verb) > 0; });
 }
 
 }  // namespace sacred::flow

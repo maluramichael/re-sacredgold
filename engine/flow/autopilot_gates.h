@@ -16,4 +16,8 @@ bool beyond_gate(const game::CellPos& at, const RouteStep& gate);
 // out.
 size_t gate_taken_early(const RouteSection& section, size_t index, const game::CellPos& from, const game::CellPos& to);
 
+// The steps from `index` up to the one at `gate` only bring him to that gate, nothing in them is left to do on this
+// side.
+bool only_leads_to(const RouteSection& section, size_t index, size_t gate);
+
 }  // namespace sacred::flow
