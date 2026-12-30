@@ -36,7 +36,6 @@
 #include "core/file.h"
 #include "core/image.h"
 #include "core/log.h"
-#include "core/performance_display.h"
 #include "display.h"
 #include "flow/cheat_actions.h"
 #include "flow/cheats.h"
@@ -69,6 +68,7 @@
 #include "model/render.h"
 #include "mods/mod_scripts.h"
 #include "net_play.h"
+#include "performance_play.h"
 #include "platform/window.h"
 #include "portal_view.h"
 #include "record_play.h"
@@ -133,9 +133,6 @@ struct KeyEdges {
     }
 };
 
-// Esc-Menü im Spiel: eigene Gestaltung mit den Bausteinen des Originals (Rahmen, Knöpfe); das Esc-Menü des
-// Originals ist nicht gelesen, die Wörter sind eigene.
-
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Besitz geordnet (Abbau rückwärts), ein Stück.
 class GameShell {
 public:
@@ -196,18 +193,14 @@ private:
     void apply_start_wear();
     bool locate(const flow::ScriptStep& s, float& x, float& y);
     void save_shots(const Image& capture);
-    void open_performance_display();
-    void apply_performance_settings();
     void performance_key();  // Ctrl+F11
-    void log_fps(double now, double frame_ms);
 
     const Options& opt_;
     const Vfs& vfs_;
     std::unique_ptr<Window> window_;
     DisplayControl* display_ = nullptr;
     std::unique_ptr<DisplayControl> display_owner_;
-    re::perf::Display perf_;  // frames per second and latency over the shown picture (Ctrl+F11)
-    bool perf_key_was_down_ = false;
+    PerformancePlay performance_;  // display and frame rate log (performance_play.h); r_ and net_ point into it
     std::unique_ptr<Renderer> r_;
     std::string ini_;
     UiSettings settings_;
@@ -358,11 +351,6 @@ private:
     // Uhrzeit der neuen Uhr in Minuten. -daytime HH:MM verstellt nur, was zu sehen und zu hören ist (Leiste, Weltfarbe,
     // Musik), nicht die Spielzeit; für Bilder und zum Ausprobieren.
     int day_start_ = game::kNewClockMinutes;
-
-    // Messung
-    int frames_ = 0, total_frames_ = 0;
-    double window_start_ = 0, worst_ = 0, sum_ms_ = 0;
-    double t_update_ = 0, t_collect_ = 0, t_render_ = 0, t_present_ = 0;  // ms je Messfenster
 };
 
 void GameShell::open_window() {
@@ -1063,7 +1051,7 @@ void GameShell::apply_menu_settings(const UiSettings& changed) {
     s.mode = fe_->settings().mode;  // Alt+Enter ändert den Modus nur dort
     settings_ = s;
     fe_->set_settings(s);
-    apply_performance_settings();
+    performance_.apply(settings_);
     soundtrack_.set_music_volume(float(s.music_volume) / 100.0f);
     soundtrack_.set_effects_volume(float(s.opt.sfx_volume) / 128.0f);
     const bool saved = settings_file_allowed() && save_settings(ini_, s);
@@ -1677,7 +1665,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         s.shake().update(dt);  // before the session: what it sends now starts at its full height
         if (!map_pause && !menu_pause && (!interact_ || !interact_->paused())) s.update(dt);
         if (!map_pause && !menu_pause && interact_) interact_->update(dt);
-        t_update_ += tu.seconds() * 1000.0;
+        performance_.add_update(tu.seconds() * 1000.0);
         if (s.has_combat()) {
             const std::vector<game::CombatEvent> events = s.combat().take_events();
             soundtrack_.combat(events);
@@ -1783,7 +1771,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     actors_->collect(view_, cache_time_, objects);
     net_->game_frame(s, now_, cache_time_, dt, view_, objects);
     scene_->pump(view_);
-    t_collect_ += tc.seconds() * 1000.0;
+    performance_.add_collect(tc.seconds() * 1000.0);
     Image capture;
     const bool want_picture = saves_.picture().wants(now_);
     if (want_picture) r_->set_raster(true);
@@ -1808,7 +1796,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         forge_fx_.draw({*r_, *actor_models_, view_, cache_time_, *pages_, *lookup_});
         gun_fx_.draw(gun_art, light);
         if (weather_view_) weather_view_->draw_fog(*r_, view_, weather_, minute_of_day, game_time_);
-        t_render_ += tr.seconds() * 1000.0;
+        performance_.add_render(tr.seconds() * 1000.0);
         r_->set_filter(TextureFilter::Linear);
         net_->draw_overlay(*r_, *game_ui_, fe_->ui_scale(r_->width(), r_->height()), s, view_, now_);
         if (s.has_combat()) {  // Schadenszahlen über den Köpfen, unter der Oberfläche
@@ -1923,7 +1911,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         const Clock tp;
         r_->end_frame(shots_.empty() && !want_picture && !rec_due_ ? nullptr : &capture);
         if (want_picture) saves_.picture().take(now_, capture);
-        t_present_ += tp.seconds() * 1000.0;
+        performance_.add_present(tp.seconds() * 1000.0);
         if (!shots_.empty() && !capture.empty())
             log_line("Bild im Spiel: Zelle %d,%d Ebene %d, Zoom %.2f, %d Kreaturen und %d Objekte gezeichnet",
                      hero.cell_x(), hero.cell_y(), hero.floor, view_.zoom, actors_->stats().creatures,
@@ -2131,33 +2119,11 @@ void GameShell::open_autopilot() {
     saves_.set_dir(pilot_->save_dir());
 }
 
-void GameShell::apply_performance_settings() {
-    perf_.set_level(settings_.performance_display);
-    perf_.set_corner(settings_.performance_corner);
-}
-
-void GameShell::open_performance_display() {
-    PerformanceRun run;
-    run.autopilot = auto_.on || rec_;
-    run.background = background_mode();
-    run.shot = !opt_.shot_path.empty();
-    run.script = script_ != nullptr;
-    run.test = std::getenv("SACRED_PERF_TEST") != nullptr;
-    perf_.set_allowed(performance_display_allowed(run));
-    apply_performance_settings();
-    r_->set_overlay(&perf_);
-    net_->set_performance(&perf_);
-}
-
 void GameShell::performance_key() {
-    // Its own edge, watched in every frame, with or without Ctrl: F11 alone stays whatever it is bound to.
-    const bool down = window_->key_down(re::perf::kKey);
-    const bool pressed = down && !perf_key_was_down_;
-    perf_key_was_down_ = down;
-    if (!pressed || !perf_.key(re::perf::kKey, window_->key_down(VK_CONTROL))) return;
+    if (!performance_.key(*window_)) return;
     keys_.edge(*window_, re::perf::kKey);  // used up: whatever else is bound to F11 sees no press
     UiSettings s = fe_->settings();
-    s.performance_display = perf_.level();
+    s.performance_display = performance_.level();
     apply_menu_settings(s);
     if (menu_.is_open()) menu_.load(s);
 }
@@ -2167,42 +2133,6 @@ void GameShell::draw_overlay(const UiInput& in) {
     game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
     r_->set_filter(TextureFilter::Linear);
     pilot_->draw_overlay(*game_ui_, tempo_.speed());
-}
-
-void GameShell::log_fps(double now, double frame_ms) {
-    if (++total_frames_ <= 10) {
-        window_start_ = now;
-        return;
-    }
-    ++frames_;
-    sum_ms_ += frame_ms;
-    worst_ = (std::max)(worst_, frame_ms);
-    if (now - window_start_ < 2.0) return;
-    const double fps = frames_ / (now - window_start_);
-    const scene::SceneStats& st = scene_->stats();
-    const scene::ActorSceneStats& as = actors_->stats();
-    const scene::ActorModelStats& ms = actor_models_->stats();
-    const game::Hero& h = session_->game().hero();
-    log_line(
-        "Bilder/s %.1f (mittel %.2f ms, längste %.1f ms), %dx%d Zoom %.2f, Zelle %d,%d Ebene %d, Kreaturen %d "
-        "gezeichnet von %zu, Objekte %d, Modelle %zu (%.1f MB, %llu geladen, %llu verschoben, %llu freigegeben), "
-        "entpackte Texturen %.1f MB, Gegenstandsbilder %.1f MB, Sektoren %zu, Sprites %d; je Bild Spiel %.2f ms, "
-        "Sammeln %.2f ms, Zeichnen %.2f ms, Ausgabe %.2f ms",
-        fps, sum_ms_ / frames_, worst_, view_.width, view_.height, view_.zoom, h.cell_x(), h.cell_y(), h.floor,
-        as.creatures, session_->population().living_creatures(), as.objects, ms.resident, ms.bytes / 1048576.0,
-        static_cast<unsigned long long>(ms.loads), static_cast<unsigned long long>(ms.deferred),
-        static_cast<unsigned long long>(ms.evictions), lookup_->cached_bytes() / 1048576.0,
-        item_pictures_->cached_bytes() / 1048576.0, session_->store().size(), st.sprites, t_update_ / frames_,
-        t_collect_ / frames_, t_render_ / frames_, t_present_ / frames_);
-    t_update_ = t_collect_ = t_render_ = t_present_ = 0;
-    char title[200];
-    std::snprintf(title, sizeof(title), "Sacred Gold (re-sacredgold), %s, %.0f Bilder/s, Zelle %d,%d", r_->name(), fps,
-                  h.cell_x(), h.cell_y());
-    window_->set_title(title);
-    frames_ = 0;
-    sum_ms_ = 0;
-    worst_ = 0;
-    window_start_ = now;
 }
 
 int GameShell::run() {
@@ -2227,7 +2157,11 @@ int GameShell::run() {
         log_line("Sitzung: Testskript mit %zu Schritten", script_->size());
     }
     script_input_ = arg_flag("-script-input");
-    open_performance_display();
+    PerformanceRun perf_run;
+    perf_run.autopilot = auto_.on || rec_;
+    perf_run.shot = !opt_.shot_path.empty();
+    perf_run.script = script_ != nullptr;
+    performance_.open(perf_run, settings_, *r_, *net_);
     if (const char* t = arg_value("-turbo")) turbo_ = (std::max)(1, std::atoi(t));
     start_tp_ = arg_value("-tp");
     start_wear_ = arg_value("-wear");
@@ -2404,7 +2338,7 @@ int GameShell::run() {
             const bool sample = !rec_ && draw_ && std::string(r_->name()) == "Direct3D 9" && drawn_frames_++ % 100 == 0;
             r_->set_raster(sample || rec_due_ || !shots_.empty());
         }
-        if (st != State::Playing) total_frames_ = 0;                    // Messfenster nur über Spielbilder
+        if (st != State::Playing) performance_.restart_window();          // Messfenster nur über Spielbilder
         window_->set_mouse_capture(st == State::Playing && !auto_.on);  // nur im laufenden Spiel, nicht in Menüs
         switch (st) {
             case State::Logos:
@@ -2423,7 +2357,10 @@ int GameShell::run() {
             case State::Playing:
             case State::GameMenu:
                 frame_game(in, dt);
-                if (st == State::Playing && session_) log_fps(now, frame_ms);
+                if (st == State::Playing && session_)
+                    performance_.log_fps(now, frame_ms,
+                                         {view_, *session_, *scene_, *actors_, *actor_models_, *lookup_,
+                                          *item_pictures_, *window_, r_->name()});
                 break;
             case State::Quit:
                 quit_ = true;
