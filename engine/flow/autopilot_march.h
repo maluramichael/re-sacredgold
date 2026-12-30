@@ -51,6 +51,8 @@ private:
 // stops to fight up to 800 (15). More pays off on open ground only, in caves the detours wake others.
 constexpr int kFoeReach = 9, kWidestBerth = 20;
 
+constexpr int kPortalReach = 10;  // cells: so near the end of a portal the way back through it lies
+
 struct MarchPlan {
     std::vector<game::CellPos> cells;  // vom Nachbarn des Starts bis zur erreichten Zelle
     bool reached = false;              // sonst nur bis zur nächsten erreichbaren Zelle
