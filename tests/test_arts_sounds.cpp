@@ -37,12 +37,6 @@ constexpr SilentArt kSilent[] = {
     {1102, "breath of fire: her executor names no sound"},
 };
 
-bool listed_silent(int id) {
-    for (const SilentArt& a : kSilent)
-        if (a.id == id) return true;
-    return false;
-}
-
 // The arts in the table under "## Arts without a sound" of docs/combat/kampfkuenste.md.
 std::set<int> documented_silent() {
     std::ifstream doc(std::string(SACRED_SOURCE_DIR) + "/docs/combat/kampfkuenste.md");
@@ -105,70 +99,95 @@ bool order(ArtFixture& f, int id, game::ArtOrder& answer) {
     return started(answer);
 }
 
-}  // namespace
-
-SACRED_TEST_DATA(combat_arts_sounds_all) {
-    const SoundPak pak(path_join(game_dir, "PAK/sound.pak"));
-    const SoundProfiles profiles(path_join(game_dir, "PAK/sndProfiles.pak"));
-    const std::set<uint32_t> present(pak.ids().begin(), pak.ids().end());
-    std::set<uint16_t> numbers;
-    std::set<int> silent, listed;
-
-    for (const int cls : {1, 2, 3, 4, 5, 6, 8, 9}) {
-        ArtFixture f(game_dir, cls);
-        f.arts().learn_all();
-        const game::InventorySnapshot armed = f.ch().inventory().snapshot();
-        const std::vector<HeroArt> known = f.ch().arts();
-        for (const HeroArt& art : known) {
-            const int id = art.id;
-            again(f);
-            f.ch().inventory().restore(armed);
-            f.run(0.2);
-            if (cls == 8 && (id == 1083 || id == 1084)) {  // they want a two-handed axe
-                game::HeroInventory& inv = f.ch().inventory();
-                inv.unequip_to_backpack(13);
-                inv.add_equipped(game::make_inventory_item(f.s->data(), 1738), 13);
-                f.ch().set_difficulty(rules::Difficulty::Bronze);
-                f.run(0.5);
-            }
-            if (const int form = form_for(cls, id)) f.make(form, 0);
-
-            game::ArtOrder answer = game::ArtOrder::Refused;
-            const bool made = order(f, id, answer);
-            std::set<uint16_t> heard;
-            for (double t = 0; made && t < 5.0; t += 0.1) {
-                f.run(0.1);
-                collect(f, profiles, heard);
-            }
-            std::string line = "     class " + std::to_string(cls) + " art " + std::to_string(id) + ":";
-            if (!made) line += std::string(" not made, ") + game::art_order_name(answer);
-            for (const uint16_t n : heard) line += " " + std::to_string(n);
-            std::printf("%s\n", line.c_str());
-            check(made, "class " + std::to_string(cls) + " art " + std::to_string(id) + " is ordered");
-            numbers.insert(heard.begin(), heard.end());
-            if (made && heard.empty()) silent.insert(id);
-
-            for (int wc = 0; wc < 16; ++wc) {  // every number set, also for another weapon
-                game::ArtMotion m;
-                if (!game::class_motion(id, wc, m)) continue;
-                for (const uint16_t n : {m.cast_sound, m.act_sound, m.start_sound})
-                    if (n) numbers.insert(n);
-            }
-        }
+// The art's starting point: nothing running, the hero's own gear, and what the art wants beyond that.
+void prepare(ArtFixture& f, int cls, int id, const game::InventorySnapshot& armed) {
+    again(f);
+    f.ch().inventory().restore(armed);
+    f.run(0.2);
+    if (cls == 8 && (id == 1083 || id == 1084)) {  // they want a two-handed axe
+        game::HeroInventory& inv = f.ch().inventory();
+        inv.unequip_to_backpack(13);
+        inv.add_equipped(game::make_inventory_item(f.s->data(), 1738), 13);
+        f.ch().set_difficulty(rules::Difficulty::Bronze);
+        f.run(0.5);
     }
+    if (const int form = form_for(cls, id)) f.make(form, 0);
+}
 
+// What is heard from the order of the art on, for 5 s. Prints it.
+std::set<uint16_t> hear(ArtFixture& f, const SoundProfiles& profiles, int cls, int id) {
+    game::ArtOrder answer = game::ArtOrder::Refused;
+    const bool made = order(f, id, answer);
+    std::set<uint16_t> heard;
+    for (double t = 0; made && t < 5.0; t += 0.1) {
+        f.run(0.1);
+        collect(f, profiles, heard);
+    }
+    const std::string name = "class " + std::to_string(cls) + " art " + std::to_string(id);
+    std::string line = "     " + name + ":";
+    for (const uint16_t n : heard) line += " " + std::to_string(n);
+    std::printf("%s\n", line.c_str());
+    check(made, name + " is ordered: " + game::art_order_name(answer));
+    return heard;
+}
+
+// Every number the art's class table sets, also for another weapon.
+void add_table_sounds(int id, std::set<uint16_t>& numbers) {
+    for (int wc = 0; wc < 16; ++wc) {
+        game::ArtMotion m;
+        if (!game::class_motion(id, wc, m)) continue;
+        for (const uint16_t n : {m.cast_sound, m.act_sound, m.start_sound})
+            if (n) numbers.insert(n);
+    }
+}
+
+struct Heard {
+    std::set<uint16_t> numbers;
+    std::set<int> silent;
+};
+
+void walk_class(const std::string& game_dir, const SoundProfiles& profiles, int cls, Heard& all) {
+    ArtFixture f(game_dir, cls);
+    f.arts().learn_all();
+    const game::InventorySnapshot armed = f.ch().inventory().snapshot();
+    const std::vector<HeroArt> known = f.ch().arts();
+    for (const HeroArt& art : known) {
+        prepare(f, cls, art.id, armed);
+        const std::set<uint16_t> heard = hear(f, profiles, cls, art.id);
+        all.numbers.insert(heard.begin(), heard.end());
+        if (heard.empty()) all.silent.insert(art.id);
+        add_table_sounds(art.id, all.numbers);
+    }
+}
+
+void check_silent(const std::set<int>& silent) {
+    std::set<int> listed;
     for (const SilentArt& a : kSilent) listed.insert(a.id);
     std::string unlisted, sounding;
     for (const int id : silent)
-        if (!listed_silent(id)) unlisted += " " + std::to_string(id);
+        if (!listed.count(id)) unlisted += " " + std::to_string(id);
     for (const int id : listed)
         if (!silent.count(id)) sounding += " " + std::to_string(id);
     check(unlisted.empty(), "every art has a sound or stands in the list, silent:" + unlisted);
     check(sounding.empty(), "the list holds only silent arts, these sound:" + sounding);
     check(documented_silent() == listed, "docs/combat/kampfkuenste.md names the same arts as the list");
+}
 
+void check_in_pak(const std::string& game_dir, const std::set<uint16_t>& numbers) {
+    const SoundPak pak(path_join(game_dir, "PAK/sound.pak"));
+    const std::set<uint32_t> present(pak.ids().begin(), pak.ids().end());
     std::string absent;
     for (const uint16_t n : numbers)
         if (!present.count(n)) absent += " " + std::to_string(n);
     check(absent.empty(), "every number is in sound.pak, missing:" + absent);
+}
+
+}  // namespace
+
+SACRED_TEST_DATA(combat_arts_sounds_all) {
+    const SoundProfiles profiles(path_join(game_dir, "PAK/sndProfiles.pak"));
+    Heard all;
+    for (const int cls : {1, 2, 3, 4, 5, 6, 8, 9}) walk_class(game_dir, profiles, cls, all);
+    check_silent(all.silent);
+    check_in_pak(game_dir, all.numbers);
 }
