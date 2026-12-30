@@ -49,6 +49,7 @@ What the runs over seeds 1 to 8 needed besides that (SAC-6293):
 - `march` takes the last `gate` again when a fight put him back through it and there is no way from where he stands (cave 6.5a in `42_turm`, seed 5).
 - A portal can take him before the route gets to its `gate`: the click on the plinth in `41_herz` walks him to 6051,2515, beside the portal that opens when he takes the heart (Dwarf, seed 2, SAC-6342). No portal leads back from 2348,1943, so the `hunt` that was still to come held him in the palace until the time limit. When a teleport puts him where the next `gate` of the section leads and there is no portal back beside him, he goes on at that `gate`. Only `hunt`, `march`, `walk`, `area`, `wait` and `shot` are left out this way, never a check (`gate_taken_early`, `engine/flow/autopilot_gates.cpp`).
 - A click on a foe beside the picture does nothing. While no point of him is in the picture the autopilot walks towards him instead (`Autopilot::attack_click`, SAC-7759). Before, it clicked there 30 times and then at the left edge, and where that point had no ground the hero never took a step: on a99d812 the Vampiress (seed 1) stood at 6290,1432, Shaddar at 6283,1436 with his figure at x = -28, 293 clicks went there, and the hunt in `44_vilya` gave him up at 4418 of 4418 health. Her reach and his size have nothing to do with it: the first art and the first blow that reached him took 184 and 207. Test `autopilot_hunt_walks_to_a_foe_beside_the_picture`.
+- A `hunt` whose hero runs for 60 s without reaching the foe sends him aside for 3 s and tries another side; after four such tries he leaves the foe (`Autopilot::watch_blow`, test `autopilot_hunt_ends_a_run_to_and_fro`, SAC-7761). Before, only a hero who stood on exactly the same spot counted as stuck, and one who swung between two cells ran until the time limit.
 
 ## Erkundungslauf
 
@@ -147,19 +148,24 @@ Stand davor (09.12.2026, unter Windows, Startwert 1): 129 Hilfen, 127 davon ohne
 
 ## Andere Heldenklassen
 
-**Current state per class.** This table is the current state; the paragraphs below it are history. The rows of 2026-12-30 are full runs from program start on the Mac (SAC-7759, SAC-7760); the others come from the cards named and from this document (SAC-7757). "not stated" means the source gives no value. Before SAC-7759, on 7cbe17b, the same runs gave: Seraphim seed 1 credits with 172 helps, seed 2 stopped in `26_bibliothek` line 12 after 18, Vampiress seed 1 credits with 20.
+**Current state per class.** This table is the current state; the paragraphs below it are history. The rows of 2026-12-30 are full runs from program start on the Mac (SAC-7759, SAC-7760, SAC-7761); the others come from the cards named and from this document (SAC-7757). "not stated" means the source gives no value. Before SAC-7759, on 7cbe17b, the same runs gave: Seraphim seed 1 credits with 172 helps, seed 2 stopped in `26_bibliothek` line 12 after 18, Vampiress seed 1 credits with 20.
 
 | class | measured on | seed | result | helps | card for the stop |
 |---|---|---|---|---|---|
-| Seraphim (1) | c390981 with SAC-7760, 2026-12-30 | 1 | credits | 6 | none |
-| Seraphim (1) | c390981 with SAC-7760, 2026-12-30 | 2 | credits | 5 | none |
+| Seraphim (1) | e9b3c92 with SAC-7761, 2026-12-30 | 1 | credits | 17: 11 in `09_porto`, 6 in `13_demordrey` | none |
+| Seraphim (1) | e9b3c92 with SAC-7761, 2026-12-30 | 2 | credits | 1 in `09_porto` | none |
 | Gladiator (2) | af0ae99 (commit that recorded it), 2026-12-25 | not stated | stops in `klasse2/03_garnison` line 11, `gate 3778 328 3338 2602` runs out of time | not stated | SAC-6297 |
 | Battle Mage (3) | c390981 with SAC-7760, 2026-12-30 | 1 | credits | 96: 33 in `09_porto`, 4 in `10_wilbur`, 16 in `11_valor`, 43 in `12_krahfels` | none |
 | Dark Elf (4) | a99d812, 2026-12-28 | 1 | credits | 0 | none |
 | Wood Elf (5) | a99d812, 2026-12-28 | 1 | credits | 0 | none |
 | Vampiress (6) | 9e68a74, 2026-12-30 | 1 | credits | 17 | none |
-| Dwarf (8) | a99d812, 2026-12-28 | 1 | stops in `32_erde` line 17, `hunt 4498 571 20`, time limit | not stated | SAC-7761 |
+| Dwarf (8) | e9b3c92 with SAC-7761, 2026-12-30 | 1 | credits | 15: 13 in `09_porto`, 2 in `19_wasser` | none |
+| Dwarf (8) | e9b3c92 with SAC-7761, 2026-12-30 | 2 | credits | 85: 42 in `09_porto`, 43 in `37_lager` | none |
 | Daemon (9) | 4cbef65, 2026-12-28 | 1 | stops in `27_buch` line 12, no way to 5524,2265, only to 4091,6275 | 0 | SAC-6751 |
+
+**`32_erde` line 17, `hunt 4498 571 20` until the time limit** (Dwarf, seed 1 on a99d812, SAC-7761): not the line of fire, he holds a sword. He ran towards the Magical Wargh (type 574 at 4506,575) for five hours of game time and swung between 4499,567 and 4500,568. From the one cell the way led past the other, from there it led back, and the engine ordered the way again every 0.3 s although the foe slept. Two things changed. The engine orders a new way only to a foe that has moved, as the original does (`module-combat.md`, "Coming on"), and the autopilot ends such a run by itself (`hunt`, above). The hanging run of a99d812 with only the autopilot's change put in at that point tries another side once and passes `32_erde`. On e9b3c92 the course had already shifted and seed 1 reached the credits without either change.
+
+The helps of the Dwarf depend on the seed, every one fell with no healing potion in the backpack. Up to the end of `09_porto`, seeds 1 to 32: 0 to 36 before the change (mean 9.8, median 7), 0 to 42 after it (mean 12.7, median 10.5). That is no proven difference (permutation test, p = 0.28), a small rise is not ruled out. `37_lager` was not compared.
 
 **`31_wasser`, no way to 3564,1321** (Battle Mage, seed 1 on a99d812, SAC-7760): 3564,1311 is only the nearest cell outside the sunken fortress. Its gate (`VersunkeneFestung`, cells 3564 to 3566,1335) was shut, because he had not used the pump switch in `30_staudamm` (`SwitchPump65`). A sleeping water gargoyle at 5675,1064 stood before the switch in the picture and covered all six points he clicks on, so there was no click, and `touch` counted the switch as used because he had tried eight times. The way out of the mine opens without the switch (`OMO-1tprausHQ_6.3b2`), so the run stopped one section later. Now `touch` and `open` end only when the container is open, and he first strikes a foe that covers all of it. The same commit with this change passes `31_wasser`: he strikes the gargoyle and the first click works. On c390981 the course had already shifted and the same run reached the credits without the fix. His 28 helps on a99d812 were 9 in `09_porto`, 2 in `11_valor`, 6 in `13_demordrey`, 1 in `18_lindwurmpass`, 3 in `23_braverock`, 1 in `30_staudamm` and 6 in `31_wasser`. Tests: `autopilot_touch_needs_the_switch_to_work`, `autopilot_strikes_the_foe_before_the_switch`.
 
