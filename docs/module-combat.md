@@ -216,7 +216,7 @@ Lebensringe am Boden (übernommen, `fight.md` "The health rings", `cCreature_ren
 
 ## Schnittstelle zum Linksklick
 
-Geteilt mit dem Paket interact, schmal gehalten: `app/game_shell.cpp` fragt zuerst `InteractView` (Kreaturen mit Dialog, Objekte, Bodengegenstände). Gibt die Interaktion den Klick nicht zurück, fragt `CombatView::pick` nach einer angreifbaren Kreatur unter dem Zeiger (gezeichnete Rahmen aus `ActorScene::hits`, vorderster Fußpunkt; sonst `Combat::enemy_at`) und ruft `Combat::attack`; sonst `Combat::cancel` und die Interaktion läuft zur Zelle. Solange der Held tot ist oder zuschlägt, läuft er nicht. Die gehaltene Taste meldet `Combat::set_held`.
+Geteilt mit dem Paket interact, schmal gehalten: `app/world_control.cpp` fragt zuerst `InteractView` (Kreaturen mit Dialog, Objekte, Bodengegenstände). Gibt die Interaktion den Klick nicht zurück, fragt `CombatView::pick` nach einer angreifbaren Kreatur unter dem Zeiger (gezeichnete Rahmen aus `ActorScene::hits`, vorderster Fußpunkt; sonst `Combat::enemy_at`) und ruft `Combat::attack`; sonst `Combat::cancel` und die Interaktion läuft zur Zelle. Solange der Held tot ist oder zuschlägt, läuft er nicht. Die gehaltene Taste meldet `Combat::set_held`.
 
 | Aufruf | Wer |
 |---|---|
@@ -288,7 +288,7 @@ Geänderte bestehende Dateien (nur ergänzt):
 - `engine/scene/actor_models.h/.cpp`: Kampfbewegungen und Zeitpunkte, `ActorModel::entry` und `fight`; `engine/scene/actor_scene.cpp`: Kampfpose.
 - `engine/interact/interaction.h/.cpp`: öffentliches `drop_loot`, `update` holt die Beute des Kampfs.
 - `engine/flow/script.h/.cpp`: Befehle `attack` und `spawn`.
-- `app/game_shell.cpp`: Klick auf Gegner nach der Interaktion, gehaltene Taste, Töne, Schadenszahlen, Bewegungsabfrage nach dem Laden, Skriptbefehle.
+- `app/world_control.cpp`: Klick auf Gegner nach der Interaktion, gehaltene Taste, Kampfkunst. `app/game_shell.cpp`: Töne, Schadenszahlen, Bewegungsabfrage nach dem Laden, Skriptbefehle.
 - `progress/features.txt`: "Creature AI and attacks", "Combat in the game", "Sounds in the game (steps, combat)".
 - `README.md`: Stand, Bilder.
 

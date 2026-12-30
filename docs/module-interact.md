@@ -243,7 +243,7 @@ Geänderte bestehende Dateien (nur ergänzt, keine Schnittstelle gebrochen; ohne
 - `engine/game/session.h/.cpp`: `set_hooks`/`hooks`.
 - `engine/scene/actor_models.h/.cpp`: Bewegungen `activate` (170) und `deactivate` (171).
 - `engine/scene/actor_scene.h/.cpp`: Objekte spielen `pose` (am Ende gehalten), `ActorHit` und `hits()` (Bildschirmrahmen je Modell).
-- `app/game_shell.cpp`: `Interaction` je Sitzung (vor dem Laden angelegt, vor der Sitzung freigegeben), Klicks über `InteractView`, Enter im Fenster, Pause bei GameActive 0, Überlagerung nach der Welt.
+- `app/game_shell.cpp`: `Interaction` je Sitzung (vor dem Laden angelegt, vor der Sitzung freigegeben), Klicks über `InteractView` (`app/world_control.cpp`), Enter im Fenster, Pause bei GameActive 0, Überlagerung nach der Welt.
 - `tests/test_progress.cpp`: hängt `Interaction` an die Sitzung, damit Auslöser und Dialogtabellen des Startskripts zählen.
 - `progress/features.txt`: "NPC dialogs", "Doors, chests and triggers", "Quest state (accepted quests, log, compass goal)" (statt "Quests and quest book"; das Questbuch-Fenster steht unter Interface), "Teleports into caves and dungeons" und neu "Teleporter stones (travel between them)" (statt "Teleporters").
 - `README.md`: Stand, Bilder.

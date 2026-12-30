@@ -92,6 +92,7 @@
 #include "video/movie_screen.h"
 #include "video/movie_table.h"
 #include "world/world.h"
+#include "world_control.h"
 #include "world_effects.h"
 
 namespace sacred {
@@ -185,7 +186,7 @@ private:
     hud::HorseWindow horse_;  // Pferdefenster
     hud::QuestBookWindow book_;
     hud::MapScreens maps_;  // Weltkarte und Übersichtskarte
-    bool prev_right_ = false, press_on_ui_ = false, game_cursor_ = false;
+    bool prev_right_ = false, game_cursor_ = false;
     void set_game_cursor(bool on);
 
     // Ton: alles, was klingt, geht durch soundtrack_ (flow/soundtrack.h); Sprünge meldet handle_requests.
@@ -236,8 +237,9 @@ private:
     void apply_tip_compare();
     PortalView portal_view_;  // Wegpunkte: Tore und Auswahlliste
     game::OriginalCamera original_camera_;
-    CombatView combat_view_;     // Kampf: Klick auf Gegner, Töne, Schadenszahlen (docs/module-combat.md)
-    bool attack_press_ = false;  // der laufende Druck hat einen Angriff begonnen (gehalten: weiter zuschlagen)
+    CombatView combat_view_;      // Kampf: Klick auf Gegner, Töne, Schadenszahlen (docs/module-combat.md)
+    WorldControl world_control_;  // clicks into the world and the held button (world_control.h)
+    WorldTargets world_targets() const;
     InteractHover hover_;
     int load_phase_ = 0;
     game::View view_;
@@ -246,11 +248,8 @@ private:
     // Zeit des Bildes seit dem Laden (Wasser, Haltedauer) und Alter für den Modell-Cache: beide wachsen mit demselben
     // dt wie die Logik; cache_time_ läuft über Sitzungen weiter, weil die Modelle (actor_models_) sie überleben.
     double game_time_ = 0, cache_time_ = 0;
-    bool prev_left_ = false;
-    double press_time_ = -1, reorder_ = 0;
-    bool shift_ = false;       // Umschalt in diesem Bild: der Held geht
-    bool ctrl_ = false;        // Strg in diesem Bild: Klick schlägt von der Stelle
-    bool walk_press_ = false;  // der laufende Druck hat einen Gang in die Welt befohlen
+    bool shift_ = false;  // Umschalt in diesem Bild: der Held geht
+    bool ctrl_ = false;   // Strg in diesem Bild: Klick schlägt von der Stelle
 
     // Mehrspieler (Paket net, app/net_play.h)
     std::unique_ptr<NetPlay> net_;
@@ -1020,6 +1019,10 @@ void GameShell::leave_game() {
     cinema_bars_ = 0;
 }
 
+WorldTargets GameShell::world_targets() const {
+    return {*session_, interact_.get(), actors_->hits(), view_, interact_view_, combat_view_, portal_view_};
+}
+
 void GameShell::frame_game(const UiInput& in, double dt) {
     game::GameSession& s = *session_;
     game::Game& g = s.game();
@@ -1028,100 +1031,6 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     const bool running = flow_.game_running();
     if (mod_scripts_ && running) mod_scripts_->frame(dt);
     bool esc_used = false;
-
-    // Kampf (docs/module-combat.md): angreifbare Kreatur unter dem Zeiger, sonst gibt der Klick den Angriff auf.
-    // true: der Klick ist verbraucht (Angriff, oder der Held liegt tot bzw. schlägt gerade zu).
-    const auto foe_at = [&](double mx, double my) {
-        return s.has_combat() ? combat_view_.pick(s, actors_->hits(), view_, float(mx), float(my)) : 0u;
-    };
-    const bool items_first = this->manual() && window_->key_down(VK_MENU);  // Alt (0x626F1C)
-    auto combat_click = [&](double mx, double my) {
-        if (!s.has_combat()) return false;
-        game::Combat& cb = s.combat();
-        if (cb.hero_dead()) return true;
-        const uint32_t enemy = foe_at(mx, my);
-        if (ctrl_) {  // Strg+Klick: von der Stelle aus (0x52EE90), auf die Kreatur oder in die Richtung
-            game::CellPos c;
-            if (!game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c)) return false;
-            game::WayPoint to;
-            game::click_point(view_, mx, my, c, to.x, to.y);
-            log_line("Klick %.0f,%.0f -> Schlag von der Stelle, Kreatur %u", mx, my, enemy);
-            return cb.attack_here(to.x, to.y, enemy);
-        }
-        if (enemy && cb.attack(enemy)) {
-            attack_press_ = true;
-            log_line("Klick %.0f,%.0f -> Angriff auf Kreatur %u", mx, my, enemy);
-            return true;
-        }
-        cb.cancel();
-        // Ein Klick während eines Schlags wartet ihn ab (fight.md "The hero's attack").
-        return cb.hero().phase == game::HeroFight::Phase::Strike;
-    };
-    const game::Gait gait = shift_ ? game::Gait::Walk : game::Gait::Run;
-    auto target = [&](double mx, double my, const game::CellPos& c) {
-        game::WayPoint to;
-        game::click_point(view_, mx, my, c, to.x, to.y);
-        return to;
-    };
-    auto click_at = [&](double mx, double my) {
-        if (s.has_combat()) s.combat().arts().cancel_order();  // ein Linksklick gibt eine wartende Kunst auf
-        // Umschalt und Klick auf das eigene, stehende Pferd: absteigen (0x6172C0, docs/module-horses.md).
-        if (shift_ && s.has_horses() && s.horses().riding() && g.hero().anim == game::Gait::Stand)
-            for (const scene::ActorHit& h : actors_->hits())
-                if (h.kind == scene::ActorHit::Hero && mx >= h.x0 && mx <= h.x1 && my >= h.y0 && my <= h.y1) {
-                    log_line("Klick %.0f,%.0f -> absteigen", mx, my);
-                    return s.horses().dismount();
-                }
-        game::CellPos c;
-        const bool have_cell = game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c);
-        if (interact_) {
-            // Ein Fenster offen: der Held handelt auf keinen Klick in die Welt (OpenSacred, im Original gesehen).
-            if (interact_->blocks_world() || portal_view_.over(*interact_, float(mx), float(my))) return false;
-            if (ctrl_ && combat_click(mx, my)) return true;  // Strg greift an, spricht und hebt nicht auf
-            const uint32_t foe = combat_view_.pick_drawn(s, actors_->hits(), float(mx), float(my));
-            const InteractHover h = interact_view_.pick(*interact_, s, actors_->hits(), float(mx), float(my),
-                                                        have_cell ? &c : nullptr, foe, items_first);
-            if (h.valid() && interact_view_.click(*interact_, h)) {
-                log_line("Klick %.0f,%.0f -> %s %u", mx, my, h.kind == scene::ActorHit::Creature ? "Kreatur" : "Objekt",
-                         h.id);
-                return true;
-            }
-            if (!ctrl_ && combat_click(mx, my)) return true;
-            if (const uint32_t gate = portal_view_.pick_gate(float(mx), float(my))) {
-                press_on_ui_ = true;  // gehalten nicht in Richtung des Zeigers weiterlaufen: er steht über dem Tor
-                return interact_->click_gate(gate);
-            }
-            // Klickflächen der Skripte; ohne walk_press_, sonst liefe die Funktion beim Loslassen noch einmal.
-            if (interact_->click_event_at(view_, mx, my, have_cell ? &c : nullptr)) return true;
-            if (!have_cell) return false;
-            const game::WayPoint to = target(mx, my, c);
-            const bool ok = interact_->click_cell(c, &to, gait);
-            walk_press_ = ok;
-            log_line("Klick %.0f,%.0f -> Zelle %d,%d Ebene %d: %s", mx, my, c.x, c.y, c.floor, ok ? "Weg" : "kein Weg");
-            return ok;
-        }
-        if (combat_click(mx, my)) return true;
-        if (!have_cell) return false;
-        const game::WayPoint to = target(mx, my, c);
-        const bool ok = g.walk_to(to.x, to.y, c.floor, gait);
-        walk_press_ = ok;
-        log_line("Klick %.0f,%.0f -> Zelle %d,%d Ebene %d: %s", mx, my, c.x, c.y, c.floor, ok ? "Weg" : "kein Weg");
-        return ok;
-    };
-
-    // An item on the pointer lands beside the hero; with something under the pointer nothing happens (0x617695).
-    auto throw_item = [&](double mx, double my) {
-        game::CellPos c;
-        const bool have_cell = game::screen_to_cell(s.terrain(), view_, mx, my, g.hero().floor, c);
-        const uint32_t foe = combat_view_.pick_drawn(s, actors_->hits(), float(mx), float(my));
-        if (foe || interact_view_
-                       .pick(*interact_, s, actors_->hits(), float(mx), float(my), have_cell ? &c : nullptr, foe, false)
-                       .valid())
-            return;
-        double x = 0, y = 0;
-        game::px_to_units(view_.world_x(mx), view_.world_y(my), x, y);
-        if (hud::throw_held(s.character().inventory(), *interact_, x, y)) log_line("Klick %.0f,%.0f -> Wurf", mx, my);
-    };
 
     script_driver_.run_commands(sf_.game);
 
@@ -1245,71 +1154,27 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (hf.open_options) flow_.escape();
         if (hf.drop_held && !hf.over_ui && !interact_->blocks_world() && !s.host().cinema() &&
             !(s.has_combat() && s.combat().hero_dead()))
-            throw_item(in.mouse_x, in.mouse_y);
+            WorldControl::throw_item(world_targets(), in.mouse_x, in.mouse_y);
     }
 
     if (running) {
-        // Maus: Linksklick läuft, gehalten nach 0,4 s alle 0,1 s neu (wie -preview game); nicht über der Oberfläche.
-        const bool left = in.mouse_down && in.mouse_x >= 0;
-        if (left && !prev_left_) {
-            press_time_ = game_time_;
-            reorder_ = 0;
-            attack_press_ = false;
-            walk_press_ = false;
-            press_on_ui_ = hf.over_ui || hf.click_used || menu_play_.over(in.mouse_x, in.mouse_y) ||
-                           (interact_ && portal_view_.over(*interact_, float(in.mouse_x), float(in.mouse_y)));
-            // Im Kinomodus nimmt die Welt keine Maus an (0x6172ED).
-            if (this->manual() && s.host().cinema()) press_on_ui_ = true;
-            if (!press_on_ui_) click_at(in.mouse_x, in.mouse_y);
-        } else if (left && !press_on_ui_ && game_time_ - press_time_ > 0.4 &&
-                   !(interact_ && (interact_->pending() != interact::ActionKind::None || interact_->blocks_world() ||
-                                   interact_->trading() || interact_->smithing() || interact_->mastering()))) {
-            reorder_ -= dt;
-            if (reorder_ <= 0) {
-                reorder_ = 0.1;
-                if (attack_press_) {
-                    click_at(in.mouse_x, in.mouse_y);
-                } else if (!s.has_combat() ||
-                           (!s.combat().hero_dead() && s.combat().hero().phase != game::HeroFight::Phase::Strike)) {
-                    // Gehalten: gerade in die Richtung des Zeigers (0x4FB7E0), nicht mehr auf eine Zelle.
-                    const game::WayPoint to = game::held_point(g.hero(), view_.world_x(in.mouse_x) - view_.cam_x,
-                                                               view_.world_y(in.mouse_y) - view_.cam_y);
-                    g.steer(to.x, to.y, gait);
-                }
-            }
-        } else if (!left && prev_left_) {
-            // Nach einem kurzen Klick befiehlt das Original beim Loslassen noch einmal, auf den Punkt, den der Zeiger
-            // dann meint (gemessen, S8); eine gehaltene Taste endet dagegen mit dem Loslassen.
-            if (walk_press_ && game_time_ - press_time_ <= 0.4 && in.mouse_x >= 0 && !hf.over_ui)
-                click_at(in.mouse_x, in.mouse_y);
-            else
-                g.release();
-        }
-        prev_left_ = left;
-        if (s.has_combat()) s.combat().set_held(left && attack_press_ && !press_on_ui_);
-        // Kunstplätze (Vorgabe 6 bis 0, wie im Original); mit Quick cast wirkt die Taste die Kunst gleich.
-        if (this->manual() && !chat_used && !net_->chat_open() && !menu_typing)
-            for (int i = 0; i < 5 && s.has_character(); ++i)
-                if (bound(KeyAction(int(KeyAction::Art1) + i)) && i < game::art_slot_count(s.character())) {
-                    s.character().art_bar().selected = i;
-                    art_click = art_click || (settings_.quick_cast && !original_);
-                }
-        // Rechte Taste: die gewählte Kampfkunst auf die Kreatur unter dem Zeiger und den Punkt (game/arts.h).
-        if (art_click && s.has_combat() && !hf.over_ui && !hf.click_used && in.mouse_x >= 0 &&
-            !(interact_ &&
-              (interact_->blocks_world() || interact_->trading() || interact_->smithing() || interact_->mastering()))) {
-            const uint32_t foe = combat_view_.pick(s, actors_->hits(), view_, float(in.mouse_x), float(in.mouse_y));
-            game::CellPos c;
-            double x = g.hero().x, y = g.hero().y;
-            if (game::screen_to_cell(s.terrain(), view_, in.mouse_x, in.mouse_y, g.hero().floor, c)) {
-                x = game::cell_center_units(c.x);
-                y = game::cell_center_units(c.y);
-            }
-            const game::ArtOrder o = s.combat().arts().order(foe, x, y, g.hero().floor);
-            log_line("Kampfkunst auf %u: %s", foe, game::art_order_name(o));
-        }
-        const bool manual = this->manual();
-        if (manual && !chat_used && !net_->chat_open() && !menu_typing) {
+        const bool own_keys = this->manual() && !chat_used && !net_->chat_open() && !menu_typing;
+        WorldPointer pointer;
+        pointer.x = in.mouse_x;
+        pointer.y = in.mouse_y;
+        pointer.left = in.mouse_down;
+        pointer.walk = shift_;
+        pointer.on_the_spot = ctrl_;
+        pointer.items_first = this->manual() && window_->key_down(VK_MENU);
+        pointer.manual = this->manual();
+        pointer.over_ui = hf.over_ui;
+        pointer.click_used = hf.click_used;
+        pointer.over_menu = menu_play_.over(in.mouse_x, in.mouse_y);
+        world_control_.mouse(world_targets(), pointer, game_time_, dt);
+        WorldControl::cast_art(
+            world_targets(), pointer, art_click,
+            {own_keys, settings_.quick_cast && !original_, [this](KeyAction a) { return bound(a); }});
+        if (own_keys) {
             if (keys_.edge(*window_, VK_PRIOR)) view_.zoom = (std::min)(4.0, view_.zoom * 1.25);
             if (keys_.edge(*window_, VK_NEXT)) view_.zoom = (std::max)(0.25, view_.zoom / 1.25);
             if (window_->key_down(VK_HOME)) view_.zoom = zoom_base_;

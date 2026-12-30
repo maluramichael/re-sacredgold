@@ -22,8 +22,8 @@ Sources are collected by glob, so a new file needs no project change. Warnings a
 An arrow means "includes". Lower layers never include upper ones.
 
 ```
-app          game_shell, menu_play, script_driver, save_play, net_play, interact_view, combat_view, autopilot_host, display,
-             previews
+app          game_shell, world_control, menu_play, script_driver, save_play, net_play, interact_view, combat_view,
+             autopilot_host, display, previews
   |
 presentation hud, scene, ui, flow, coop
   |
