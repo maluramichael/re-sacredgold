@@ -17,6 +17,7 @@
 
 #include "flow/autopilot_items.h"
 #include "flow/autopilot_route.h"
+#include "flow/autopilot_step.h"
 #include "flow/flow.h"
 #include "flow/script.h"
 #include "game/coords.h"
@@ -142,8 +143,13 @@ private:
     };
     bool march_goal(AutopilotView& v, const RouteStep& s, MarchGoal& g);
     Step step_hunt(AutopilotView& v, const RouteStep& s);
-    // "hunt": he gets nowhere with this foe. One without a name he leaves alone; around the named one he tries each
-    // free cell once (strike_from_sides), and when no blow lands the step fails with a line about him (named_lives).
+    struct Hunt;  // what the step names: the place, whom he has to kill and whom he leaves alone
+    uint32_t next_foe(game::GameSession& s, const Hunt& hunt) const;
+    Step fight_foe(AutopilotView& v, const game::Creature& c, bool named);
+    // His blow is under way; an approach that gets nowhere ends it.
+    void watch_blow(game::GameSession& s, const game::Creature& c, bool named);
+    // He gets nowhere with this foe. One without a name he leaves alone; around the named one he tries each free cell
+    // once (strike_from_sides), and when no blow lands the step fails with a line about him (named_lives).
     void leave_foe(game::GameSession& s, const game::Creature& c, bool named, const std::string& why);
     Step strike_from_sides(AutopilotView& v, const game::Creature& c);
     Step named_lives(game::GameSession& s, const game::Creature& c, const char* why);
@@ -230,42 +236,6 @@ private:
     bool film_runs_ = false;            // a film was on in the frame before
     int films_ = 0, films_before_ = 0;  // films that began in this step and in the step before
 
-    struct StepState {  // Zustand des laufenden Schritts, bei jedem neuen Schritt geleert
-        int phase = 0;
-        int quiet = 0;  // Bilder ohne etwas zu tun
-        int tries = 0;
-        uint32_t serial = 0, item = 0, target = 0;
-        uint64_t since = 0;  // "wait": the frame it began
-        int sold = 0;        // "buy": items sold before buying
-        int menus = 0;       // how often the game menu was in the way
-        // "buy": visits that ended with a sold out shop, clicks on the merchant, the visit he walks up blindly for
-        int visits = 0, spoken = 0, blind_visit = -1;
-        int had = 0;                           // "buy": healing potions before the last purchase
-        bool closing = false, sorted = false;  // "buy": nothing more to buy, sells the other potions; sorted up
-        double last_x = 0, last_y = 0;
-        int stuck = 0;
-        double far_x = 0, far_y = 0;  // Platz vor acht Klicks: wer hin und her läuft, kommt nicht voran
-        int far_n = 0, wander = 0;
-        bool jumped = false;         // "gate": between two looks he was suddenly far away, that is the teleport ...
-        int jump_x = 0, jump_y = 0;  // ... and the cell he left
-        bool onto = false;           // "gate": he has to step onto the cell itself
-        int onto_tries = 0;
-        uint64_t walked = 0;  // Bild des letzten Klicks zum Laufen
-        std::map<uint32_t, int> attempts;
-        double held_x = 0, held_y = 0;  // "hunt": where he stood at the last look at an approach
-        int held = 0;                   // and the looks in a row without a step
-        // "hunt": the last try at the named one, from the cells beside him
-        bool from_sides = false;
-        int side = 0, side_clicks = 0, side_health = 0;
-        uint64_t side_since = 0;
-        std::set<uint32_t> refused;
-        // "march": der geplante Weg, wie weit er darauf ist, sein Ziel und die Stellen, an denen er hing.
-        std::vector<game::CellPos> way;
-        size_t along = 0;
-        int goal_x = 0, goal_y = 0, goal_floor = -1;
-        std::set<int> avoid;
-        std::set<int> sectors;  // "march" while wary: those he planned in
-    };
     StepState st_;
     // Verteilen der Punkte, über Schritte hinweg.
     bool training_ = false;
