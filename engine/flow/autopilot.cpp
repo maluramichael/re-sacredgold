@@ -676,6 +676,7 @@ Autopilot::Step Autopilot::step_gate(AutopilotView& v, const RouteStep& s) {
         if (!back && st_.phase != kBack) return Step::Done;
         st_.phase = back ? kBack : kOnWay;
         st_.goal_x = portal.x, st_.goal_y = portal.y;
+        st_.retreat.landed();
     }
     st_.phase = (std::max)(st_.phase, kOnWay);
     int gx = 0, gy = 0;
@@ -689,7 +690,13 @@ Autopilot::Step Autopilot::step_gate(AutopilotView& v, const RouteStep& s) {
         fail("kein Objekt mit dem Namen " + s.args[0]);
         return Step::Failed;
     }
-    st_.onto = true;
+    const bool back = st_.retreat.walks_back(h.cell());
+    if (back) {
+        if (st_.onto) say(format("gate: no click moves him at %d,%d, a few steps back", h.cell_x(), h.cell_y()));
+        st_.stuck = st_.wander = 0;
+        gx = st_.retreat.start().x, gy = st_.retreat.start().y;
+    }
+    st_.onto = !back;
     walk_click(v, gx, gy);
     cooldown_ = 10;
     return Step::Busy;

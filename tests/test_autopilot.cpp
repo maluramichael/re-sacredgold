@@ -277,6 +277,43 @@ SACRED_TEST_DATA(autopilot_gate_reaches_one_cell) {
     }
 }
 
+// The way out of the arena (klasse2/03_garnison): treppe.bin sends every click around the entrance to 3781,333, and the
+// script lays the trigger area only when the agent gets there. A hero who was faster stands on the cell already and has
+// to walk in again (SAC-6297).
+SACRED_TEST_DATA(autopilot_gate_walks_in_again) {
+    const Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 2;
+    cfg.exe_path_search = true;
+    cfg.sector_functions = false;
+    game::GameSession s(vfs, cfg);
+    interact::Interaction in(s);
+    s.load_all();
+    const game::CellPos entrance{3781, 333, 0};
+    constexpr double kStep = 1.0 / 60.0;
+    game::Game& g = s.game();
+    s.terrain().set_door_query(nullptr);  // the grating of the arena, open since quest 10
+    g.place_hero({3796, 353, 0});
+    WalkView v(s);
+    Autopilot pilot({parse_route("probe", "limit 100\ngate 3778 328 0 0\n")}, "", [](const std::string&) {});
+    bool left = false;
+    int entries = 0;
+    for (int i = 0; i < 60 * 60 && entries < 2; ++i) {
+        v.view.center_on_units(g.hero().x, g.hero().y);
+        const ScriptFrame f = pilot.frame(v);
+        game::CellPos c;
+        if (f.left && !left && game::screen_to_cell(s.terrain(), v.view, f.mouse_x, f.mouse_y, g.hero().floor, c)) {
+            game::WayPoint to;
+            game::click_point(v.view, f.mouse_x, f.mouse_y, c, to.x, to.y);
+            in.click_cell(c, &to);
+        }
+        left = f.left;
+        g.update(kStep);
+        for (const game::CellPos& at : g.take_entered_cells()) entries += at.x == entrance.x && at.y == entrance.y;
+    }
+    check(entries == 2, "he walks onto the entrance a second time, entries: " + std::to_string(entries));
+}
+
 // The portal beside the plinth of 41_herz took him up while he still waited, and the hunt below never ended (SAC-6342).
 SACRED_TEST(autopilot_gate_taken_early) {
     const game::CellPos plinth{6051, 2515, 0}, palace{2348, 1943, 0}, elsewhere{2384, 2037, 0};

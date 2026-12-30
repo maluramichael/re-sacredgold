@@ -10,6 +10,22 @@
 
 namespace sacred::flow {
 
+// "gate": near a cave entrance every click sends the hero to one stored cell (treppe.bin). When he already stands on it
+// and a script lays the trigger area only then, no click moves him and the area never fires. So he goes back the way
+// he came and walks in again (SAC-6297).
+class GateRetreat {
+public:
+    // At every look of the step: true while he has to walk back towards start().
+    bool walks_back(const game::CellPos& hero);
+    const game::CellPos& start() const { return start_; }
+    void landed() { *this = GateRetreat(); }  // a teleport: the way he came is gone
+
+private:
+    game::CellPos start_{-1, -1, 0}, stood_{-1, -1, 0};
+    int looks_ = 0;  // in a row on the cell stood_, or on the way back
+    bool back_ = false;
+};
+
 struct StepState {  // Zustand des laufenden Schritts, bei jedem neuen Schritt geleert
     int phase = 0;
     int quiet = 0;  // Bilder ohne etwas zu tun
@@ -31,6 +47,7 @@ struct StepState {  // Zustand des laufenden Schritts, bei jedem neuen Schritt g
     int seen_x = 0, seen_y = 0;  // "gate": where he stood when the step last ran
     bool onto = false;           // "gate": he has to step onto the cell itself
     int onto_tries = 0;
+    GateRetreat retreat;
     uint64_t walked = 0;  // Bild des letzten Klicks zum Laufen
     std::map<uint32_t, int> attempts;
     double held_x = 0, held_y = 0;  // "hunt": where he stood at the last look at an approach
