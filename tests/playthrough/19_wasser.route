@@ -10,7 +10,7 @@ expect quest 51 done
 expect quest 52 open
 march 2775 4295 4
 hunt 2775 4295 12
-march res:18261 3
+march 2775 4295 3       # not to res:18261: he can have picked the bottle up during the hunt
 loot 8                 # die Wasserflasche (NimmtWasserflasche52), 6 cells off after other drops
 shot 34-wasser
 march res:18203 4
