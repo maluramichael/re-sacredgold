@@ -10,7 +10,8 @@ Stand 05.12.2026. Grundlage für den Renderer der Welt (Meilenstein 3) und den m
 | `engine/gfx/viewport.h/.cpp` | `fit_letterbox` (ganzes Bild mit Rändern einpassen), `UiScale`/`make_ui_scale` (virtuelle Oberfläche 1024x768 auf die echte Auflösung, Anker an den Rändern) |
 | `engine/gfx/renderer.h/.cpp` | Schnittstelle, `create_renderer` mit Rückfall, `parse_renderer_kind`, `fill_rect`/`draw_texture` |
 | `engine/gfx/d3d9_renderer.cpp` | Direct3D 9, `create_d3d9_renderer`, `d3d9_available` |
-| `engine/gfx/metal_renderer.mm`, `metal_shader.h` | Metal auf macOS mit Apple-GPU, `create_metal_renderer`, `metal_available` (`docs/macos.md`). `create_hardware_renderer` nimmt je System Direct3D 9 oder Metal |
+| `engine/gfx/metal_renderer.mm`, `metal_shader.h` | Metal auf macOS mit Apple-GPU, `create_metal_renderer`, `metal_available` (`docs/macos.md`). `create_hardware_renderer` nimmt je System Direct3D 9, Metal oder OpenGL |
+| `engine/gfx/gl_renderer.cpp`, `gl_shader.h` | OpenGL 3.3 on Linux, `create_gl_renderer`, `gl_available`, see "OpenGL on Linux" below |
 | `engine/gfx/soft_renderer.h/.cpp` | `SoftRenderer`: Software-Rasterer in ein `Image`, mit Fenster Ausgabe per GDI, ohne Fenster für Tests; Mischformeln `blend_pixel`, `modulate`, `quantize_4444` einzeln prüfbar |
 | `app/display.h/.cpp` | Optionen `-renderer d3d9\|metal\|gdi\|auto`, `-fullscreen`, `-exclusive`, `-vsync 0\|1`; Alt+Enter; Rückkehr zur letzten Fenstergröße |
 | `app/preview_gfx.cpp` | Prüfansicht `-preview gfx` |
@@ -153,3 +154,13 @@ Geänderte bestehende Dateien:
 Neue Dateien: `engine/gfx/*`, `app/display.h/.cpp`, `app/preview_gfx.cpp`, `tests/test_gfx.cpp`, diese Datei. `engine/CMakeLists.txt` bleibt unverändert: `d3d9.dll` wird dynamisch geladen, keine weitere Bibliothek.
 
 Für den Integrations-Agenten: in `docs/xp-build.md` die Zeile `engine/gfx/` in die Tabelle "Aufbau" aufnehmen, bei `app/` die Optionen `-renderer`, `-fullscreen`, `-exclusive`, `-vsync` nennen und den Satz "Bis der D3D9-Pfad steht, zeichnet die Engine in ein 32-Bit-Image und gibt es per GDI aus" ersetzen; im Stand Meilenstein 3 und 14 auf diese Datei verweisen.
+
+## OpenGL on Linux
+
+Default since SAC-6622: `-renderer auto` takes OpenGL 3.3 core, `gdi` forces the software renderer. It stands on the OpenGL parts of anvil (`re/gl`), without a loader library.
+
+- **Window:** `sacred::Window` comes with an OpenGL context (`window_sdl.cpp`). Without one (no OpenGL 3.3, or the shader does not compile) the software renderer draws and the log names the reason. Its first picture opens the window again without the context, because such a window cannot show a finished picture.
+- **Same picture:** `GlRenderer::add` prepares a triangle like `SoftRenderer::triangle` (corners on 1/16 pixel, orientation, inverse area) and puts it into a buffer. The pixel shader interpolates and samples with the formulas of the software renderer. The interpolation of the card rounds differently: with it up to 0.34 % of the pixels differed, in rows of shadows whose samples fall exactly between two texels.
+- **Blending** is the card's, OpenGL 3.3 cannot read the target pixel in the shader. An NVIDIA card is exact in all modes. llvmpipe (Mesa on the processor) is exact except for alpha blending, where it is off by up to 2 steps of 255. So the `hardware_*` cases allow 2 steps on Linux where alpha blending takes part, everything else has to be equal.
+- **Changing textures:** OpenGL keeps the order of draws and uploads. The renderer only draws what it collected before a texture in use changes.
+- **Compared with the software renderer** (30 December 2026, RTX 3090 through the D3D12 driver of Mesa in WSL): in the 16 pictures of an autopilot run up to section `07_quest` at most 0.039 % of the pixels differ, single pixels at edges in depth. The picture in the load menu is left out, it depends on the time of the run and also differs between two runs with the same renderer. All checksum lines of the report are equal.

@@ -47,7 +47,17 @@ sh tools/build-linux.sh -i                    # copies engine and launcher into 
 
 The game folder is your own installation (`PAK`, `World`, `bin`, `scripts`, ...), by default `~/Games/sacred`; `SACRED_GAME_DIR` names another one for `-t` and `-i`. Upper and lower case of the file names does not matter. The launcher takes the game data beside itself. Its Browse button opens the folder dialog of `zenity` or `kdialog`; without either, type the folder.
 
-Linux draws with the CPU renderer.
+Linux draws with OpenGL 3.3. Without it, or with `-renderer gdi`, the CPU renderer draws; the log names the renderer and the reason. How it works: [module-gfx.md](module-gfx.md), "OpenGL on Linux".
+
+Pictures per second in the start area (`-preview game -vsync 0`, hidden window, a `glFinish` after every picture added for the measurement, so that the graphics card is part of the time, 30 December 2026):
+
+| Size | CPU renderer (before) | OpenGL, GeForce RTX 3090 | OpenGL on the processor (llvmpipe) |
+|---|---|---|---|
+| 1280x720 | 15 | 220 to 320 | 70 |
+| 1920x1080 | 6 | 100 to 230 | 28 |
+| 3840x2160 | 2 | 120 to 130 | 10 |
+
+Measured on a Ryzen 9 5950X in WSL (Ubuntu 24.04, Mesa 25.2.8), where OpenGL reaches the card through Direct3D 12. Showing the picture in a window is not part of it. Not tried: the drivers of a real Linux system (NVIDIA, AMD, Intel) and a window on a real desktop.
 
 Tried on an Arch Linux PC without a visible window (SDL's offscreen driver): the build, the launcher tests with game data, the launcher finds the data beside it, and Play starts the game with the chosen settings. Not tried: a window on a real desktop (X11 or Wayland), mouse and keyboard there, sound output and the folder dialog. There is no package and no entry in the menu of the desktop.
 
