@@ -146,16 +146,17 @@ Stand davor (09.12.2026, unter Windows, Startwert 1): 129 Hilfen, 127 davon ohne
 
 ## Andere Heldenklassen
 
-**Current state per class.** This table is the current state; the paragraphs below it are history. Nothing was run to write it (SAC-7757): the rows come from the cards named and from this document. "not stated" means the source gives no value.
+**Current state per class.** This table is the current state; the paragraphs below it are history. The rows of 2026-12-30 are full runs from program start on the Mac (SAC-7759); the others come from the cards named and from this document (SAC-7757). "not stated" means the source gives no value. Before SAC-7759, on 7cbe17b, the same runs gave: Seraphim seed 1 credits with 172 helps, seed 2 stopped in `26_bibliothek` line 12 after 18, Vampiress seed 1 credits with 20.
 
 | class | measured on | seed | result | helps | card for the stop |
 |---|---|---|---|---|---|
-| Seraphim (1) | a99d812, 2026-12-28 | 2 | credits | 7 | none |
+| Seraphim (1) | 9e68a74, 2026-12-30 | 1 | credits | 6 | none |
+| Seraphim (1) | 9e68a74, 2026-12-30 | 2 | credits | 32 | none |
 | Gladiator (2) | af0ae99 (commit that recorded it), 2026-12-25 | not stated | stops in `klasse2/03_garnison` line 11, `gate 3778 328 3338 2602` runs out of time | not stated | SAC-6297 |
 | Battle Mage (3) | a99d812, 2026-12-28 | 1 | stops in `31_wasser` line 8, no way to 3564,1321, only to 3564,1311 | 28 | SAC-7760 |
 | Dark Elf (4) | a99d812, 2026-12-28 | 1 | credits | 0 | none |
 | Wood Elf (5) | a99d812, 2026-12-28 | 1 | credits | 0 | none |
-| Vampiress (6) | a99d812, 2026-12-28 | 1 | stops in `45_ende` line 8, `await menu skip` (Shaddar survives the hunt in `44_vilya`) | not stated | SAC-7759 |
+| Vampiress (6) | 9e68a74, 2026-12-30 | 1 | credits | 17 | none |
 | Dwarf (8) | a99d812, 2026-12-28 | 1 | stops in `32_erde` line 17, `hunt 4498 571 20`, time limit | not stated | SAC-7761 |
 | Daemon (9) | 4cbef65, 2026-12-28 | 1 | stops in `27_buch` line 12, no way to 5524,2265, only to 4091,6275 | 0 | SAC-6751 |
 
