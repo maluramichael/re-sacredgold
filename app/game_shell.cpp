@@ -62,6 +62,7 @@
 #include "hud/quest_book.h"
 #include "hud/smith_window.h"
 #include "hud/trade_screen.h"
+#include "input_frame.h"
 #include "interact/interaction.h"
 #include "interact_view.h"
 #include "model/mdl.h"
@@ -105,30 +106,6 @@ using flow::State;
 // What the caches of a session may take: a 32 bit process has 2 GB for everything.
 constexpr size_t kTextureCacheBytes = 32u << 20;
 constexpr size_t kItemPictureBytes = 24u << 20;
-
-struct KeyEdges {
-    bool prev[256] = {};
-    bool edge(const Window& w, int vk) {
-        const bool now = w.key_down(vk);
-        const bool e = now && !prev[vk & 0xff];
-        prev[vk & 0xff] = now;
-        return e;
-    }
-    // Flanke mit Tastenwiederholung beim Halten (nach 400 ms alle 50 ms), für Rücktaste und Entf im Namensfeld.
-    unsigned long next_repeat[256] = {};
-    bool repeat(const Window& w, int vk) {
-        const unsigned long t = tick_ms();
-        if (edge(w, vk)) {
-            next_repeat[vk & 0xff] = t + 400;
-            return true;
-        }
-        if (w.key_down(vk) && long(t - next_repeat[vk & 0xff]) >= 0) {
-            next_repeat[vk & 0xff] = t + 50;
-            return true;
-        }
-        return false;
-    }
-};
 
 // NOLINTNEXTLINE(clang-analyzer-optin.performance.Padding): Felder nach Besitz geordnet (Abbau rückwärts), ein Stück.
 class GameShell {
@@ -331,7 +308,7 @@ private:
     std::vector<std::string> shots_;
     bool quit_ = false;
     KeyEdges keys_;
-    bool prev_mouse_ = false;
+    InputReader input_;
     flow::ScriptFrame sf_;
     const char* start_tp_ = nullptr;    // -tp CX,CY[,E]: einmal nach dem ersten Laden
     const char* start_wear_ = nullptr;  // -wear TYP,TYP,...: einmal nach dem ersten Laden anlegen
@@ -2186,8 +2163,6 @@ int GameShell::run() {
         }
 
         // Eingabe: Fenster, mit Testskript dessen Vorgaben.
-        UiInput in;
-        in.dt = dt;
         const State st = flow_.state();
         const bool film = st == State::Logos || st == State::Movie;
         if (auto_.showcase) {  // + und - sind die einzigen echten Eingaben, die etwas tun (außer Esc)
@@ -2218,38 +2193,11 @@ int GameShell::run() {
         }
         const bool manual = this->manual();
         if (manual) performance_key();
-        shift_ = sf_.shift || (manual && window_->key_down(VK_SHIFT));
-        ctrl_ = manual && window_->key_down(VK_CONTROL);
         trace_ms_ = int64_t(flow_ms);
-        bool mouse = false;
-        if (sf_.pointer) {
-            in.mouse_x = sf_.mouse_x;
-            in.mouse_y = sf_.mouse_y;
-            mouse = sf_.left;
-        }
-        if (manual && window_->mouse_seen() && !sf_.pointer) {
-            in.mouse_x = pointer_in_picture(window_->mouse_x(), window_->width(), r_->width());
-            in.mouse_y = pointer_in_picture(window_->mouse_y(), window_->height(), r_->height());
-        }
-        if (manual) mouse = mouse || window_->mouse_left();
-        in.mouse_down = mouse;
-        in.mouse_pressed = mouse && !prev_mouse_;
-        in.mouse_released = !mouse && prev_mouse_;
-        prev_mouse_ = mouse;
-        const bool k_up = keys_.edge(*window_, VK_UP), k_down = keys_.edge(*window_, VK_DOWN);
-        const bool k_left = keys_.edge(*window_, VK_LEFT), k_right = keys_.edge(*window_, VK_RIGHT);
-        const bool k_enter = keys_.edge(*window_, VK_RETURN), k_esc = keys_.edge(*window_, VK_ESCAPE);
-        in.key_up = sf_.up || (manual && k_up);
-        in.key_down = sf_.down || (manual && k_down);
-        in.key_left = sf_.left_key || (manual && k_left);
-        in.key_right = sf_.right_key || (manual && k_right);
-        in.key_enter = sf_.enter || (manual && k_enter);
-        in.key_escape = sf_.esc || (manual && k_esc);
-        // Eingabefelder (Heldenname, Chat, Spielsuche): getippte Zeichen, Rücktaste und Entf mit Tastenwiederholung.
-        const std::string typed = window_->take_typed();
-        in.key_backspace = sf_.backspace || (manual && keys_.repeat(*window_, VK_BACK));
-        in.key_delete = sf_.del || (manual && keys_.repeat(*window_, VK_DELETE));
-        in.typed = (manual ? typed : std::string()) + sf_.typed;
+        const FrameInput frame = input_.read({*window_, *r_, sf_, manual}, keys_, dt);
+        shift_ = frame.shift;
+        ctrl_ = frame.ctrl;
+        const UiInput& in = frame.ui;
         if (!opt_.shot_path.empty() && !shot_done && (fixed ? flow_ms / 1000.0 : now) >= opt_.shot_at) {
             shots_.push_back(opt_.shot_path);
             shot_done = true;
