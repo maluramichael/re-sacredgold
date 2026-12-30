@@ -81,6 +81,7 @@
 #include "scene/streamer.h"
 #include "scene/texture_pages.h"
 #include "scene/world_scene.h"
+#include "script_driver.h"
 #include "shared_chest_play.h"
 #include "ui/font.h"
 #include "ui/frontend.h"
@@ -90,7 +91,6 @@
 #include "video/movie_player.h"
 #include "video/movie_screen.h"
 #include "video/movie_table.h"
-#include "walk_trace.h"
 #include "world/world.h"
 #include "world_effects.h"
 
@@ -121,6 +121,7 @@ private:
     void handle_frontend_events();
     void teleport(const game::CellPos& c);
     MenuParts menu_parts();
+    ScriptParts script_parts();
     void refresh_saves();
     void handle_save_event(const FrontendEvent& e);
     int esc_sub_ = 0;        // Menü im Spiel: 0 das Menü, 1 Optionen, 2 Fenster der Spielstände
@@ -146,7 +147,6 @@ private:
     bool loading_step();
     void apply_start_teleport();
     void apply_start_wear();
-    bool locate(const flow::ScriptStep& s, float& x, float& y);
     void save_shots(const Image& capture);
     void performance_key();  // Ctrl+F11
 
@@ -251,8 +251,6 @@ private:
     bool shift_ = false;       // Umschalt in diesem Bild: der Held geht
     bool ctrl_ = false;        // Strg in diesem Bild: Klick schlägt von der Stelle
     bool walk_press_ = false;  // der laufende Druck hat einen Gang in die Welt befohlen
-    WalkTrace trace_;          // Testskript-Befehl trace
-    int64_t trace_ms_ = 0;
 
     // Mehrspieler (Paket net, app/net_play.h)
     std::unique_ptr<NetPlay> net_;
@@ -269,15 +267,14 @@ private:
     // Ohne Gerät (Bildschirmschoner, Sperrbild, minimiert) fällt das Bild aus, die Fenster werten ihre Klicks aber
     // beim Zeichnen aus: der Autopilot läuft trotzdem durch, Zeichenaufrufe außerhalb eines Bildes tun nichts.
     bool begin_ui_frame() { return r_->begin_frame(0xff000000u) || auto_.on; }
-    bool manual() const { return !pilot_ && (!script_ || script_input_); }  // Maus und Tasten des Fensters gelten
+    // Maus und Tasten des Fensters gelten
+    bool manual() const { return !pilot_ && (!script_driver_.on() || script_driver_.takes_input()); }
     // Teleportersteine (#3748): die Liste der Hauptwelt ist offen und die Einstellung waypoint_map wählt die Karte.
     bool stone_map_wanted() const {
         return !original_ && settings_.waypoint_map && interact_ && interact_->portal_menu().open &&
                !interact_->portal_menu().underworld;
     }
     void draw_overlay(const UiInput& in);
-    std::unique_ptr<flow::ScriptPlayer> script_;
-    bool script_input_ = false;
     std::vector<std::string> shots_;
     bool quit_ = false;
     KeyEdges keys_;
@@ -289,7 +286,9 @@ private:
     // Uhrzeit der neuen Uhr in Minuten. -daytime HH:MM verstellt nur, was zu sehen und zu hören ist (Leiste, Weltfarbe,
     // Musik), nicht die Spielzeit; für Bilder und zum Ausprobieren.
     int day_start_ = game::kNewClockMinutes;
-    MenuPlay menu_play_{menu_parts()};  // the internal menu (F10); last, it refers to the members above
+    // Last, they refer to the members above.
+    ScriptDriver script_driver_{script_parts()};  // the test script (-script)
+    MenuPlay menu_play_{menu_parts()};            // the internal menu (F10)
 };
 
 MenuParts GameShell::menu_parts() {
@@ -321,8 +320,25 @@ MenuParts GameShell::menu_parts() {
             turbo_,
             day_start_,
             [this] { return manual(); },
-            [this] { return script_ && !pilot_; },
+            [this] { return script_driver_.on() && !pilot_; },
             [this] { return other_window_open(); }};
+}
+
+ScriptParts GameShell::script_parts() {
+    return {r_,
+            fe_,
+            bank_,
+            book_,
+            session_,
+            interact_,
+            net_,
+            saves_,
+            effects_,
+            soundtrack_,
+            view_,
+            follow_,
+            [this](int slot) { begin_load(slot); },
+            [this](const game::CellPos& c) { teleport(c); }};
 }
 
 void GameShell::open_window() {
@@ -957,7 +973,7 @@ void GameShell::achievements_frame(double dt) {
     where.original_mode = original_;
     where.multiplayer = net_->in_session();
     static const bool background = background_mode();  // every frame, the variable is set before the loop
-    where.persist = !background && !script_ && !pilot_;
+    where.persist = !background && !script_driver_.on() && !pilot_;
     where.german = menu_play_.german();
     where.dt = dt;
     achievements_.update(*session_, settings_, where);
@@ -1107,94 +1123,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (hud::throw_held(s.character().inventory(), *interact_, x, y)) log_line("Klick %.0f,%.0f -> Wurf", mx, my);
     };
 
-    // Skriptbefehle des Spiels
-    for (const flow::ScriptStep& st : sf_.game) {
-        switch (st.kind) {
-            case flow::ScriptStep::Kind::Walk: {
-                const bool ok =
-                    g.walk_to_cell(game::CellPos{int(st.v[0]), int(st.v[1]), st.count > 2 ? int(st.v[2]) : -1});
-                log_line("walk %d,%d: %s", int(st.v[0]), int(st.v[1]), ok ? "Weg" : "kein Weg");
-                break;
-            }
-            case flow::ScriptStep::Kind::Camera:
-                follow_ = false;
-                view_.center_on_units(game::cell_center_units(int(st.v[0])), game::cell_center_units(int(st.v[1])));
-                break;
-            case flow::ScriptStep::Kind::Follow:
-                follow_ = true;
-                break;
-            case flow::ScriptStep::Kind::Zoom:
-                view_.zoom = (std::max)(0.25, st.v[0]);
-                break;
-            case flow::ScriptStep::Kind::Say:
-                net_->say(st.text);
-                log_line("say %s", st.text.c_str());
-                break;
-            case flow::ScriptStep::Kind::Attack: {
-                // Testskript: nächste angreifbare Kreatur angreifen, bis sie tot ist.
-                if (!s.has_combat()) break;
-                const uint32_t id = s.combat().nearest_enemy(st.count > 0 ? st.v[0] : 1500.0);
-                const bool ok = id && s.combat().attack_until_dead(id);
-                log_line("attack: Kreatur %u %s", id, ok ? "angegriffen" : "keine");
-                break;
-            }
-            case flow::ScriptStep::Kind::Spawn: {
-                // Testskript: feindliche Kreaturen um eine Zelle (für Bilder; Stufe nach den Spawnwerten des Sektors).
-                const int n = (std::max)(1, std::atoi(st.text.c_str()));
-                int made = 0;
-                for (int i = 0; i < n * 8 && made < n; ++i) {
-                    const int cx = int(st.v[1]) + (i % 5) - 2, cy = int(st.v[2]) + (i / 5) % 5 - 2;
-                    if (!s.terrain().walkable(cx, cy, g.hero().floor)) continue;
-                    game::Creature c;
-                    c.type = int32_t(st.v[0]);
-                    c.hostile = true;
-                    c.flags = 1;
-                    c.flags_set = true;
-                    c.origin = game::Origin::Script;
-                    c.x = c.home_x = game::cell_center_units(cx) + made * 7.0;
-                    c.y = c.home_y = game::cell_center_units(cy);
-                    c.floor = c.home_floor = g.hero().floor;
-                    s.population().add_creature(c);
-                    ++made;
-                }
-                log_line("spawn %d x Typ %d um %d,%d", made, int(st.v[0]), int(st.v[1]), int(st.v[2]));
-                break;
-            }
-            case flow::ScriptStep::Kind::Weather:
-                effects_.set_weather(st.text, int(st.v[0]));
-                log_line("weather %s %d", st.text.c_str(), int(st.v[0]));
-                break;
-            case flow::ScriptStep::Kind::Effect: {
-                // Testskript: ein System des Partikelbefehls am Helden (für Bilder und zum Ausprobieren).
-                game::ParticleRequest q;
-                q.name = "hero";
-                q.n[2] = int32_t(uint32_t(st.v[1]) & 0xFFFFFFu);
-                q.n[3] = int32_t(st.v[0]);
-                q.count = 4;
-                q.statue = int(st.v[0]) == 2;
-                effects_.emit(s, {q}, soundtrack_, bank_ != nullptr);
-                log_line("fx %d: %zu Systeme", int(st.v[0]), effects_.particle_systems());
-                break;
-            }
-            case flow::ScriptStep::Kind::Teleport:
-                teleport(game::CellPos{int(st.v[0]), int(st.v[1]), st.count > 2 ? int(st.v[2]) : 0});
-                break;
-            case flow::ScriptStep::Kind::Save:
-                saves_.save(int(st.v[0]), "SKRIPT " + std::to_string(int(st.v[0])), session_.get(), interact_.get());
-                break;
-            case flow::ScriptStep::Kind::Load:
-                begin_load(int(st.v[0]));
-                break;
-            case flow::ScriptStep::Kind::Trace:
-                if (st.text == "off")
-                    trace_.close();
-                else if (!trace_.open(st.text, st.count > 0 ? int(st.v[0]) : -1))
-                    log_line("trace %s: nicht zu öffnen", st.text.c_str());
-                break;
-            default:
-                break;
-        }
-    }
+    script_driver_.run_commands(sf_.game);
 
     // Spieloberfläche (engine/hud): erst die Logik, gezeichnet wird nach der Welt. Sie nimmt Klicks über Leiste
     // und Fenstern, die Tasten I, C, Leertaste und Esc, solange ein Fenster offen ist.
@@ -1479,8 +1408,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         view_.cam_x += shake.x;
         view_.cam_y += shake.y;
     }
-    if (trace_.on())
-        trace_.frame(s, trace_ms_, s.has_combat() ? s.combat().hero_pose().weapon_class : 0, view_.cam_x, view_.cam_y);
+    script_driver_.trace_frame();
     net_->world_frame(s, interact_.get(), now_, dt);
     if (!draw_) return;  // Zeitraffer
     std::vector<scene::SceneObject> objects;
@@ -1699,98 +1627,6 @@ void GameShell::handle_requests() {
     soundtrack_.set_fast(turbo_ > 1 && !rec_ && flow_.state() == State::Playing);
 }
 
-bool GameShell::locate(const flow::ScriptStep& s, float& x, float& y) {
-    const UiScale us = fe_->ui_scale(r_->width(), r_->height());
-    auto center = [&](const RectF& v) {
-        const RectF p = us.place(v);
-        x = p.x + p.w * 0.5f;
-        y = p.y + p.h * 0.5f;
-        return true;
-    };
-    switch (s.kind) {
-        case flow::ScriptStep::Kind::VClick:
-            return center(RectF{float(s.v[0]), float(s.v[1]), 0, 0});
-        case flow::ScriptStep::Kind::Hero: {
-            const std::vector<FigureDef>& figs = fe_->figures();
-            const int i = int(s.v[0]);
-            if (i < 0 || size_t(i) >= figs.size()) return false;
-            return center(figs[size_t(i)].window);
-        }
-        case flow::ScriptStep::Kind::Cell: {
-            if (!session_ || !session_->loaded()) return false;
-            double px = 0, py = 0;
-            game::cell_to_screen(session_->terrain(), view_, int(s.v[0]), int(s.v[1]), session_->game().hero().floor,
-                                 px, py);
-            x = float(px);
-            y = float(py);
-            return true;
-        }
-        case flow::ScriptStep::Kind::Target: {
-            const std::string& t = s.text;
-            if (t.compare(0, 4, "hud:") == 0) {
-                if (!session_ || !session_->loaded() || !session_->has_character()) return false;
-                const game::HeroCharacter& h = session_->character();
-                return book_.target(t.substr(4), us, x, y) || hud::SmithWindow::target(t.substr(4), us, x, y) ||
-                       hud::MasterWindow::target(t.substr(4), us, x, y) ||
-                       hud::HorseWindow::target(t.substr(4), us, x, y) ||
-                       hud::MerchantWindow::target(t.substr(4), us, x, y) ||
-                       hud::SharedChestWindow::target(t.substr(4), us, x, y) ||
-                       hud::HorseWindow::target(t.substr(4), us, x, y) ||
-                       hud::WorldMapWindow::target(t.substr(4), us, x, y) ||
-                       hud::Hud::target(t.substr(4), us, h.hero_class(), h.level(), x, y);
-            }
-            if (t.compare(0, 5, "hero:") == 0) {
-                flow::ScriptStep h;
-                h.kind = flow::ScriptStep::Kind::Hero;
-                h.v[0] = std::atoi(t.c_str() + 5);
-                return locate(h, x, y);
-            }
-            if (t == "options:cancel") return center(Frontend::options_cancel_rect());
-            if (t == "esc:save") return center(RectF{380, 284 + 8 + 36 * 1.0f, 264, 32});
-            if (t.compare(0, 10, "saves:row:") == 0)
-                return center(Frontend::saves_group_rect(std::atoi(t.c_str() + 10)));
-            if (t == "saves:save") return center(Frontend::saves_save_rect());
-            if (t == "saves:load") return center(Frontend::saves_load_rect());
-            if (t == "start") return center(Frontend::hero_start_rect());
-            if (t == "back") return center(Frontend::hero_back_rect());
-            // Menü im Spiel (menus.md): Zeilen bei 8, 44, 80, 116, 152 im Fenster (380, 284), je 264 x 32.
-            if (t == "resume") return center(RectF{380, 284 + 8 + 36 * 4.0f, 264, 32});
-            if (t == "menu" || t == "quit") return center(RectF{380, 284 + 8 + 36 * 3.0f, 264, 32});
-            if (t == "yes") return center(Frontend::quit_ok_rect());
-            if (t == "refresh") return center(Frontend::mp_refresh_rect());
-            if (t == "join") return center(Frontend::mp_join_rect());
-            if (t == "create") return center(Frontend::mp_create_rect());
-            if (t == "direct") return center(Frontend::mp_direct_rect());
-            if (t == "ok") return center(Frontend::mp_panel_ok_rect());
-            if (t == "cancel") return center(Frontend::mp_panel_cancel_rect());
-            if (t == "credits") {
-                const std::vector<MenuEntry>& ex = fe_->menu_entries(Screen::Extras);
-                return !ex.empty() && center(Frontend::menu_entry_rect(ex[0]));
-            }
-            const std::vector<MenuEntry>& m = fe_->menu_entries(Screen::Main);
-            size_t i = 99;
-            if (t == "campaign")
-                i = 0;
-            else if (t == "underworld")
-                i = 1;
-            else if (t == "multiplayer")
-                i = 2;
-            else if (t == "options")
-                i = 3;
-            else if (t == "load")
-                i = 4;
-            else if (t == "extras")
-                i = 5;
-            else if (t == "exit")
-                i = 6;
-            if (i >= m.size()) return false;
-            return center(Frontend::menu_entry_rect(m[i]));
-        }
-        default:
-            return false;
-    }
-}
-
 void GameShell::save_shots(const Image& capture) {
     for (const std::string& p : shots_) {
         if (capture.empty()) {
@@ -1816,13 +1652,7 @@ void GameShell::open_autopilot() {
     p.interact_view = &interact_view_;
     p.combat_view = &combat_view_;
     p.hud = &hud_;
-    p.target = [this](const std::string& name, float& x, float& y) {
-        if (!fe_) return false;
-        flow::ScriptStep s;
-        s.kind = flow::ScriptStep::Kind::Target;
-        s.text = name;
-        return locate(s, x, y);
-    };
+    p.target = [this](const std::string& name, float& x, float& y) { return script_driver_.target(name, x, y); };
     p.over_pages = [this](float x, float y) {
         return fe_ && hud_.over_pages(fe_->ui_scale(r_->width(), r_->height()), x, y);
     };
@@ -1861,20 +1691,11 @@ int GameShell::run() {
     if (pilot_) saves_.set_original_dir(pilot_->no_originals_dir());
     open_audio();
     net_ = std::make_unique<NetPlay>(vfs_, settings_);
-    if (const char* sc = arg_value("-script")) {
-        std::string text = sc;
-        if (text.size() > 1 && text[0] == '@') {
-            const std::vector<uint8_t> file = read_file(text.substr(1));
-            text = flow::script_from_lines(std::string(file.begin(), file.end()));
-        }
-        script_ = std::make_unique<flow::ScriptPlayer>(flow::parse_script(text));
-        log_line("Sitzung: Testskript mit %zu Schritten", script_->size());
-    }
-    script_input_ = arg_flag("-script-input");
+    script_driver_.read_args();
     PerformanceRun perf_run;
     perf_run.autopilot = auto_.on || rec_;
     perf_run.shot = !opt_.shot_path.empty();
-    perf_run.script = script_ != nullptr;
+    perf_run.script = script_driver_.on();
     performance_.open(perf_run, settings_, *r_, *net_);
     if (const char* t = arg_value("-turbo")) turbo_ = (std::max)(1, std::atoi(t));
     start_tp_ = arg_value("-tp");
@@ -1887,7 +1708,7 @@ int GameShell::run() {
     // Kopflos nur jedes 30. Bild und wo er hinsieht; die Aufnahme dazu jedes Videobild.
     if (auto_.on) turbo_ = auto_.showcase ? 1 : 30;
     menu_play_.init_menu(weather_arg_);
-    const bool fixed = auto_.on || turbo_ > 1 || (script_ && !arg_flag("-realtime"));
+    const bool fixed = auto_.on || turbo_ > 1 || (script_driver_.on() && !arg_flag("-realtime"));
     tempo_ = flow::ShowcaseTempo(auto_.speed, auto_.sound);
     if (auto_.showcase && arg_flag("-showcase-sound") && !auto_.sound)
         log_line("Schaufenster: Ton nur bei Tempo 1, dieser Lauf bleibt stumm");
@@ -1981,16 +1802,13 @@ int GameShell::run() {
             }
             // Im Schaufenster beenden Esc und das Schließen den Lauf; sonst ändert keine echte Eingabe etwas.
             if (auto_.showcase && window_->key_down(VK_ESCAPE)) quit_ = true;
-        } else if (script_) {
-            sf_ = script_->frame(int32_t(flow_ms), flow::state_name(st),
-                                 [this](const flow::ScriptStep& s, float& x, float& y) { return locate(s, x, y); });
-            for (const std::string& m : sf_.messages) log_line("%s", m.c_str());
+        } else if (script_driver_.on()) {
+            sf_ = script_driver_.frame(flow_ms, flow::state_name(st));
             for (const std::string& p : sf_.shots) shots_.push_back(p);
             if (sf_.quit) quit_ = true;
         }
         const bool manual = this->manual();
         if (manual) performance_key();
-        trace_ms_ = int64_t(flow_ms);
         const FrameInput frame = input_.read({*window_, *r_, sf_, manual}, keys_, dt);
         shift_ = frame.shift;
         ctrl_ = frame.ctrl;
@@ -2056,7 +1874,8 @@ int GameShell::run() {
             const double due = tempo_.wait_until(clock.seconds(), film, done_at_ >= 0);
             while (clock.seconds() < due) sleep_ms(1);
         }
-        if (!opt_.shot_path.empty() && shot_done && shots_.empty() && opt_.quit_after <= 0 && !script_ && !pilot_)
+        if (!opt_.shot_path.empty() && shot_done && shots_.empty() && opt_.quit_after <= 0 && !script_driver_.on() &&
+            !pilot_)
             break;
     }
     movie_.reset();
