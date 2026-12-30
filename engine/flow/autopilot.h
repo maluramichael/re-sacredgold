@@ -142,6 +142,11 @@ private:
     };
     bool march_goal(AutopilotView& v, const RouteStep& s, MarchGoal& g);
     Step step_hunt(AutopilotView& v, const RouteStep& s);
+    // "hunt": he gets nowhere with this foe. One without a name he leaves alone; around the named one he tries each
+    // free cell once (strike_from_sides), and when no blow lands the step fails with a line about him (named_lives).
+    void leave_foe(game::GameSession& s, const game::Creature& c, bool named, const std::string& why);
+    Step strike_from_sides(AutopilotView& v, const game::Creature& c);
+    Step named_lives(game::GameSession& s, const game::Creature& c, const char* why);
     Step step_loot(AutopilotView& v, const RouteStep& s);
     Step step_equip(AutopilotView& v);
     Step step_buy(AutopilotView& v, const RouteStep& s);
@@ -248,6 +253,10 @@ private:
         std::map<uint32_t, int> attempts;
         double held_x = 0, held_y = 0;  // "hunt": where he stood at the last look at an approach
         int held = 0;                   // and the looks in a row without a step
+        // "hunt": the last try at the named one, from the cells beside him
+        bool from_sides = false;
+        int side = 0, side_clicks = 0, side_health = 0;
+        uint64_t side_since = 0;
         std::set<uint32_t> refused;
         // "march": der geplante Weg, wie weit er darauf ist, sein Ziel und die Stellen, an denen er hing.
         std::vector<game::CellPos> way;

@@ -8,6 +8,6 @@ wait 5
 shot 98-priests-down
 shot 99-before-shaddar
 shot 100-shaddar
-hunt 6287 1438 12
+hunt 6287 1438 12 res:17548      # Shaddar: the section is not done while he lives
 wait 4
 shot 101-after-the-fight

@@ -311,6 +311,125 @@ SACRED_TEST_DATA(autopilot_goes_on_behind_a_gate) {
     check(pilot.result() == AutopilotResult::Done, "the portal took him during the wait: the hunt is left out");
 }
 
+namespace {
+
+// A foe near the hero whose picture takes the clicks and that no blow hurts, as a boss behind a wall does.
+struct FoeView final : AutopilotView {
+    game::GameSession& s;
+    game::View view;
+    uint32_t foe = 0;
+    std::vector<scene::ActorHit> drawn;
+    std::set<std::pair<int, int>> struck_from;  // cells the hero stood on when he clicked the foe
+    explicit FoeView(game::GameSession& session) : s(session) { view.width = 1024, view.height = 768; }
+    State state() const override { return State::Playing; }
+    game::GameSession* session() override { return &s; }
+    const interact::Interaction* interaction() override { return nullptr; }
+    const game::View& camera() const override { return view; }
+    int width() const override { return view.width; }
+    int height() const override { return view.height; }
+    bool target(const std::string&, float&, float&) override { return false; }
+    AutopilotPick pick(float x, float y) override {
+        AutopilotPick k;
+        for (const scene::ActorHit& h : drawn)
+            if (x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) k.enemy = h.id;
+        return k;
+    }
+    const std::vector<scene::ActorHit>& hits() override { return drawn; }
+    bool item_label(uint32_t, float&, float&) override { return false; }
+    bool dialog_point(int, float&, float&) override { return false; }
+    bool inventory_open() const override { return false; }
+
+    void draw() {
+        const game::Hero& h = s.game().hero();
+        view.center_on_units(h.x, h.y);
+        drawn.clear();
+        for (const game::Creature& c : s.population().creatures()) {
+            if (c.id != foe) continue;
+            scene::ActorHit hit;
+            hit.kind = scene::ActorHit::Creature;
+            hit.id = foe;
+            double x = 0, y = 0;
+            game::cell_to_screen(s.terrain(), view, c.cell_x(), c.cell_y(), c.floor, x, y);
+            hit.x0 = float(x) - 10, hit.x1 = float(x) + 10, hit.y0 = float(y) - 40, hit.y1 = float(y);
+            drawn.push_back(hit);
+        }
+    }
+};
+
+struct HuntResult {
+    AutopilotResult result = AutopilotResult::Running;
+    std::string report;
+    size_t cells = 0;  // from which he struck
+};
+
+// The hero before the chapel hunts one orc three cells away that he cannot hurt.
+HuntResult hunt_unhurt(const std::string& game_dir, const std::string& route) {
+    const Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 1;
+    cfg.exe_path_search = true;
+    cfg.sector_functions = false;
+    game::GameSession s(vfs, cfg);
+    s.load_all();
+    for (game::Creature& c : s.population().creatures()) c.gone = true;
+    s.population().compact();
+    s.game().place_hero({3237, 2527, 0});
+    game::Creature orc;
+    orc.type = 76;
+    orc.name = "TheLeader";
+    orc.hostile = true;
+    orc.x = orc.home_x = game::cell_center_units(3240);
+    orc.y = orc.home_y = game::cell_center_units(2527);
+    FoeView v(s);
+    v.foe = s.population().add_creature(orc).id;
+    s.combat().ensure(v.foe)->health = 4418;
+    HuntResult out;
+    Autopilot pilot({parse_route("probe", route)}, "", [&](const std::string& line) { out.report += line + "\n"; });
+    constexpr double kStep = 1.0 / 60.0;
+    constexpr int kFrames = 20 * 60 * 60;
+    bool left = false;
+    for (int i = 0; i < kFrames && pilot.result() == AutopilotResult::Running; ++i) {
+        v.draw();
+        const ScriptFrame f = pilot.frame(v);
+        game::Game& g = s.game();
+        game::CellPos c;
+        if (f.left && !left) {
+            if (v.pick(f.mouse_x, f.mouse_y).enemy) {
+                g.stop();
+                v.struck_from.insert({g.hero().cell_x(), g.hero().cell_y()});
+            } else if (game::screen_to_cell(s.terrain(), v.view, f.mouse_x, f.mouse_y, 0, c)) {
+                double x = 0, y = 0;
+                game::click_point(v.view, f.mouse_x, f.mouse_y, c, x, y);
+                g.walk_to(x, y, c.floor);
+            }
+        }
+        left = f.left;
+        g.update(kStep);
+    }
+    out.result = pilot.result();
+    out.cells = v.struck_from.size();
+    return out;
+}
+
+}  // namespace
+
+// Shaddar outlived the hunt in 44_vilya, and the run stopped a section later at a film that never came (SAC-7759).
+SACRED_TEST_DATA(autopilot_named_hunt_needs_the_kill) {
+    const HuntResult r = hunt_unhurt(game_dir, "limit 1200\nhunt 3240 2527 10 TheLeader\n");
+    check(r.result == AutopilotResult::Stuck, "he lives: the section is not done");
+    const size_t at = r.report.find("TheLeader");
+    const std::string line = at == std::string::npos ? "" : r.report.substr(at, r.report.find('\n', at) - at);
+    check(line.find("type 76") != std::string::npos && line.find("4418") != std::string::npos,
+          "the report names him, his type and his health: " + line);
+    check(r.report.find("Zeitgrenze") == std::string::npos, "he ends it himself, before the time limit");
+    check(r.cells >= 6, "he tried the cells around him, struck from " + std::to_string(r.cells));
+}
+
+SACRED_TEST_DATA(autopilot_unnamed_hunt_gives_up) {
+    const HuntResult r = hunt_unhurt(game_dir, "limit 1200\nhunt 3240 2527 10\n");
+    check(r.result == AutopilotResult::Done, "a foe without a name that he cannot hurt is left behind");
+}
+
 SACRED_TEST(autopilot_showcase_window) {
     Tile t;
     check(parse_tile("1280,0,640,500", t) && t.x == 1280 && t.w == 640 && t.h == 500, "Kachel lesen");
