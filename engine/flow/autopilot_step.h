@@ -35,6 +35,7 @@ struct StepState {  // Zustand des laufenden Schritts, bei jedem neuen Schritt g
     std::map<uint32_t, int> attempts;
     double held_x = 0, held_y = 0;  // "hunt": where he stood at the last look at an approach
     int held = 0;                   // and the looks in a row without a step
+    int approaches = 0;             // "hunt": approaches he broke off because he only ran to and fro
     // "hunt": the last try at the named one, from the cells beside him
     bool from_sides = false;
     int side = 0, side_clicks = 0, side_health = 0;

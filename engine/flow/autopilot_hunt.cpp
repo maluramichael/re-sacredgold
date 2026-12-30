@@ -22,6 +22,9 @@ constexpr int kSideWalk = 600;        // frames to get to a cell beside the name
 constexpr int kSideClicks = 20;       // so many clicks on him from there, more with a slow weapon
 constexpr int kSides[8][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
 constexpr int kNamedWait = 7200;  // frames he waits while the named one lives and cannot be attacked
+constexpr double kApproach = 60;  // seconds of one approach to a foe a few cells away: he only runs to and fro
+constexpr int kApproaches = 4;    // so many of them, each from another side, then he lets that one be
+constexpr int kStepAside = 180;   // frames he walks to the side in between
 
 bool alive(game::GameSession& s, const game::Creature& c) {
     const game::CreatureFight* f = s.combat().fight(c.id);
@@ -127,6 +130,16 @@ void Autopilot::watch_blow(game::GameSession& s, const game::Creature& c, bool n
     if (st_.held > 240) {
         st_.held = 0;
         leave_foe(s, c, named, "er kommt nicht näher");
+    } else if (s.combat().hero().phase == game::HeroFight::Phase::Approach &&
+               s.combat().hero().phase_time > kApproach) {
+        // He moves and still never arrives: his way turns him round at the same corner again and again.
+        ++foe_side_;
+        foe_leave_until_ = frames_ + kStepAside;
+        if (++st_.approaches % kApproaches == 0)
+            leave_foe(s, c, named, "is not reached, he runs to and fro");
+        else
+            say(format("runs to and fro before creature %u (type %d) at %d,%d: tries another side", c.id, c.type,
+                       c.cell_x(), c.cell_y()));
     }
     cooldown_ = 15;
 }
@@ -136,7 +149,7 @@ Autopilot::Step Autopilot::fight_foe(AutopilotView& v, const game::Creature& c, 
     if (named && st_.from_sides) return strike_from_sides(v, c);
     const game::Hero& h = s.game().hero();
     const int away = cells(c.cell_x(), c.cell_y(), h.cell_x(), h.cell_y());
-    if (away <= 6) {
+    if (away <= 6 || (st_.approaches && frames_ < foe_leave_until_)) {
         if (s.combat().arts().playing()) {  // an art is played: no click in between (on the way there one gives it up)
             cooldown_ = 10;
             return Step::Busy;
