@@ -521,7 +521,7 @@ SACRED_TEST(audio_mp3_reset_unopened) {
     check(!d.reset(), "reset ohne open meldet Fehler statt durch die Rate 0 zu teilen");
 }
 
-SACRED_TEST_DATA(audio_mixer) {
+SACRED_TEST(audio_mixer) {
     {
         Mixer m(44100);
         const SoundHandle h = m.play(make_clip(44100, 1, {1000, 2000, -3000, 4000}));
@@ -625,6 +625,17 @@ SACRED_TEST_DATA(audio_mixer) {
                   std::fabs(half.left - 0.2559f) < 1e-3f && left.left == 1.0f && left.right == 0.0f,
               "Miles-Pegel: Mitte 0,8122, Lautstärke 0,5 in der Mitte 0,256, ganz links 1/0");
     }
+    // Gerät ohne Ausgabe: der Faden mischt im Takt der Uhr weiter, Töne enden.
+    {
+        AudioDevice dev(nullptr, 44100, true);
+        const SoundHandle h = dev.play(make_clip(44100, 1, std::vector<int16_t>(4410, 100)));
+        const bool started = dev.mixer().playing(h);
+        sleep_ms(400);
+        check(!dev.has_output() && started && !dev.mixer().playing(h), "Gerät still: 0,1-s-Ton endet nach der Uhr");
+    }
+}
+
+SACRED_TEST_DATA(audio_mixer_sound_pak) {
     // Echter Ton: gemischt = dekodierte Proben (mono 44.100 Hz, Lautstärke 1).
     {
         SoundPak snd(path_join(game_dir, "PAK/sound.pak"));
@@ -636,13 +647,5 @@ SACRED_TEST_DATA(audio_mixer) {
         for (size_t i = 0; same && i < clip->frames(); ++i)
             same = out[i * 2] == clip->samples[i] && out[i * 2 + 1] == clip->samples[i];
         check(same, fmt("Ton 1020 (%.2f s) unverändert durch den Mischer", clip->seconds()));
-    }
-    // Gerät ohne Ausgabe: der Faden mischt im Takt der Uhr weiter, Töne enden.
-    {
-        AudioDevice dev(nullptr, 44100, true);
-        const SoundHandle h = dev.play(make_clip(44100, 1, std::vector<int16_t>(4410, 100)));
-        const bool started = dev.mixer().playing(h);
-        sleep_ms(400);
-        check(!dev.has_output() && started && !dev.mixer().playing(h), "Gerät still: 0,1-s-Ton endet nach der Uhr");
     }
 }
