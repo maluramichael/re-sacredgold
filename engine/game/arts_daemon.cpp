@@ -33,6 +33,7 @@ int emperor_pairs(int level) {
     return std::clamp(int(std::floor((176.0 + 160.0 * level) / (311.0 + 25.0 * level))), 1, 13);
 }
 
+constexpr uint16_t kDemonCast = 2122;  // DEMON_CAST
 constexpr double kBreathSpeed = 150.0;
 constexpr double kBreathReach = 650.0;
 constexpr double kLineEvery = 0.15;  // a pair of fires this often once the breath has stopped
@@ -51,7 +52,8 @@ bool daemon_motion(int id, int /*weapon_class*/, ArtMotion& m) {
         case 64:
         case 65:
         case 67:
-            m.cast_sound = 2122;  // DEMON_CAST (62 bis 65 und 67, docs/re/sound.md)
+            m.cast_sound = 2122;               // DEMON_CAST (62 bis 65 und 67, docs/re/sound.md)
+            if (id == 67) m.act_sound = 2117;  // DEMON_SCHREI (0x522480)
             m.style = ArtStyle::Spell;
             return true;
         case 66:
@@ -207,6 +209,7 @@ bool HeroArts::run_daemon(double u, bool end) {
                 }
                 add_effect(e);
                 start_regen();
+                sound(kDemonCast, h.x, h.y, h.floor);  // the form's object 1014 (0x7B27D0)
                 burst(h.x, h.y, h.floor,
                       a.id == 1098   ? 0xffff6020u
                       : a.id == 1099 ? 0xff60c040u
@@ -260,6 +263,7 @@ bool HeroArts::run_daemon(double u, bool end) {
             if (!a.acted && u > 0.7) {
                 a.acted = true;
                 start_regen();
+                sound(kDemonCast, h.x, h.y, h.floor);  // the executor's own (0x51B227)
                 const int n = emperor_pairs(L);
                 const double d = std::clamp(std::hypot(a.px - h.x, a.py - h.y), 50.0, 300.0);
                 const double base = std::atan2(a.py - h.y, a.px - h.x);

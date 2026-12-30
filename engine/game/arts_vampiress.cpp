@@ -53,10 +53,11 @@ bool vampiress_motion(int id, int /*weapon_class*/, ArtMotion& m) {
             m.slot = 150;
             m.start_sound = 2078;
             break;
-        case 1035:  // Fledermäuse (Platz 145)
+        case 1035:  // Fledermäuse (Platz 145); von den dreien klingt nur 1035 (0x513C57)
         case 1036:
         case 1037:
             m.slot = 145;
+            if (id == 1035) m.start_sound = 2078;  // VAMP_SHORTCAST
             break;
         case 1030:
             m.slot = 144;

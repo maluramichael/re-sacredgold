@@ -49,7 +49,10 @@ bool wood_elf_motion(int id, int /*weapon_class*/, ArtMotion& m) {
             m.slot = -1;
             m.style = ArtStyle::Special;
             return true;
-        case 3:  // Einhorn rufen (Platz 160, Anteil 0,9 in arts_classes.cpp)
+        case 3:                   // Einhorn rufen (Platz 160, Anteil 0,9 in arts_classes.cpp)
+            m.cast_sound = 2059;  // HELF_CAST
+            m.act_sound = 2002;   // the summoning's object 777 (0x76A440)
+            break;
         case 36:
             m.cast_sound = 2059;  // HELF_CAST
             break;

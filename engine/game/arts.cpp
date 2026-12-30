@@ -267,8 +267,12 @@ uint16_t act_sound(int id) {
     ArtMotion m;
     if (class_motion(id, 0, m)) return m.act_sound;
     switch (id) {
+        case 7:
+            return 2020;  // MAGE_HEALING, the object 784 (0x774330)
         case 13:
             return kSoundLightning;
+        case 32:
+            return 2042;  // the regeneration's object 836 (0x78B900)
         case 33:
             return 2011;
         case 42:

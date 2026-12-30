@@ -325,6 +325,7 @@ bool HeroArts::run_dwarf(double u, bool end) {
                     if (segment_distance(cr->x, cr->y, h.x, h.y, ex, ey) <= 50.0 + s_.types().get(cr->type).hit_size)
                         add_dot(id, seconds, damage);
                 }
+                sound(2113, h.x, h.y, h.floor);  // DWARF_FLAMMENWERFER, the object 1016 (0x7B3870)
                 burst(ex, ey, h.floor, 0xffff6020u, 80, 0.8);
             }
             return true;
@@ -416,6 +417,7 @@ bool HeroArts::run_dwarf(double u, bool end) {
                 for (const Creature& cr : s_.population().creatures())
                     if (cr.follows()) weaken(cr.id, 1089, e.attack * 0.5, e.until - now_);
                 start_regen();
+                sound(2105, h.x, h.y, h.floor);  // DWARF_KRIEGSSCHREI (0x7B8300)
                 burst(h.x, h.y, h.floor, 0xffffc040u, 70, 0.8);
             }
             return true;
@@ -494,6 +496,7 @@ void HeroArts::tick_dwarf() {
             mine.color = 0xffa0a060u;
             std::copy(std::begin(damage), std::end(damage), std::begin(mine.damage));
             areas_.push_back(mine);
+            sound(2110, h.x, h.y, h.floor);  // DWARF_TELLERMINE_LEGEN, the mine's sign 1154 (0x7BA610)
         }
         it = later_.erase(it);
     }
