@@ -77,13 +77,9 @@
 #include "save_play.h"
 #include "scene/actor_models.h"
 #include "scene/actor_scene.h"
-#include "scene/art_fx.h"
-#include "scene/forge_fx.h"
-#include "scene/gun_fx.h"
-#include "scene/particles.h"
+#include "scene/lighting.h"
 #include "scene/streamer.h"
 #include "scene/texture_pages.h"
-#include "scene/weather_view.h"
 #include "scene/world_scene.h"
 #include "shared_chest_play.h"
 #include "ui/font.h"
@@ -98,6 +94,7 @@
 #include "video/movie_table.h"
 #include "walk_trace.h"
 #include "world/world.h"
+#include "world_effects.h"
 
 namespace sacred {
 namespace {
@@ -271,17 +268,8 @@ private:
     std::unique_ptr<game::GameSession> session_;
     std::unique_ptr<scene::WorldScene> scene_;
     std::unique_ptr<scene::ActorScene> actors_;
-    // Wetter und Partikel der Skripte (#3713): Zustand, Darstellung, laufende Systeme, Ton des Regens.
-    game::Weather weather_;
-    std::unique_ptr<scene::WeatherView> weather_view_;
-    scene::Particles particles_;
-    scene::ArtEffects art_fx_;  // Wirkungen der Künste und Zauber als Teilchen (scene/art_fx.h)
-    scene::ForgeFx forge_fx_;   // the forge ritual of quest 72 and 73 (scene/forge_fx.h)
-    scene::GunFx gun_fx_;       // the fires of the Dwarf's gun arts (scene/gun_fx.h)
-    SoundHandle rain_voice_ = 0;
-    double weather_dt_ = 0;              // Zeit der Logik seit dem letzten gezeichneten Bild (Schneeflocken)
+    WorldEffects effects_;               // weather, script particles and art effects (world_effects.h)
     const char* weather_arg_ = nullptr;  // -weather rain|fog|snow|none[:Stärke]
-    void set_weather(const std::string& kind, int value);  // -weather und der Skriptbefehl weather
     // Paket interact: Klicks auf Kreaturen und Objekte, Dialoge, Auslöser, Behälter (docs/module-interact.md).
     std::unique_ptr<interact::Interaction> interact_;
     std::unique_ptr<hud::HeroItemSink> item_sink_;  // Ablage der Interaktion im Inventar des Helden
@@ -726,14 +714,6 @@ void GameShell::handle_save_event(const FrontendEvent& e) {
         saves_.erase(slot);
 }
 
-void GameShell::set_weather(const std::string& kind, int value) {
-    if (kind == "rain") weather_.force(game::WeatherKind::Rain, value);
-    if (kind == "fog") weather_.force(game::WeatherKind::Fog, value);
-    if (kind == "snow") weather_.force(game::WeatherKind::Snow, value);
-    if (kind == "none" || kind == "off") weather_.force_none();
-    if (kind == "release") weather_.release();
-}
-
 bool GameShell::loading_step() {
     // Phase 0: Welt (einmal für alle Sitzungen), 1: Sitzung in Schritten, 2: Darstellung und Modelle.
     const Clock budget;
@@ -772,16 +752,12 @@ bool GameShell::loading_step() {
                 });
                 flow::apply_cheat_state(*session_, cheats_);  // god, kill, unseen, arts, Marke im Spielstand
                 actors_ = std::make_unique<scene::ActorScene>(*session_, *actor_models_, *lookup_, *pages_);
-                weather_view_ = std::make_unique<scene::WeatherView>(*pages_, *lookup_);
-                weather_ = game::Weather();
-                particles_.clear();
-                forge_fx_ = {};
-                gun_fx_.clear();
-                rain_voice_ = 0;
+                effects_.reset(*pages_, *lookup_);
                 if (weather_arg_) {  // -weather rain|fog|snow|none, mit :Stärke (Vorgabe 60)
                     const std::string w = weather_arg_;
                     const size_t colon = w.find(':');
-                    set_weather(w.substr(0, colon), colon == std::string::npos ? 60 : std::atoi(w.c_str() + colon + 1));
+                    effects_.set_weather(w.substr(0, colon),
+                                         colon == std::string::npos ? 60 : std::atoi(w.c_str() + colon + 1));
                 }
                 const game::CellPos st = session_->start_cell();
                 const int n = actors_->preload_around(st.x, st.y, 96, cache_time_);
@@ -1085,7 +1061,7 @@ void GameShell::apply_menu_command(const MenuCommand& c) {
             break;  // jump, above
         case MenuCommand::Kind::Set:
             if (c.id == "dev_weather") {
-                set_weather(c.text == "sectors" ? "release" : c.text, 60);
+                effects_.set_weather(c.text == "sectors" ? "release" : c.text, 60);
             } else if (c.id == "dev_turbo") {
                 turbo_ = c.text == "off" ? 1 : (std::max)(1, std::atoi(c.text.c_str()));
             } else if (c.id == "dev_daytime") {
@@ -1411,7 +1387,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                 break;
             }
             case flow::ScriptStep::Kind::Weather:
-                set_weather(st.text, int(st.v[0]));
+                effects_.set_weather(st.text, int(st.v[0]));
                 log_line("weather %s %d", st.text.c_str(), int(st.v[0]));
                 break;
             case flow::ScriptStep::Kind::Effect: {
@@ -1422,9 +1398,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                 q.n[3] = int32_t(st.v[0]);
                 q.count = 4;
                 q.statue = int(st.v[0]) == 2;
-                for (const uint32_t id : scene::emit_script_particles(particles_, s, {q}))
-                    if (bank_) soundtrack_.sound(id, 1.0f);
-                log_line("fx %d: %zu Systeme", int(st.v[0]), particles_.systems());
+                effects_.emit(s, {q}, soundtrack_, bank_ != nullptr);
+                log_line("fx %d: %zu Systeme", int(st.v[0]), effects_.particle_systems());
                 break;
             }
             case flow::ScriptStep::Kind::Teleport:
@@ -1699,35 +1674,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
                     &s, interact_.get());
         autosave_frame(dt, foes);
         achievements_frame(dt);
-        // Partikel der Skripte (Befehl 99) und das Wetter des Sektors, den die Kamera zeigt (#3713).
-        for (const uint32_t id : scene::emit_script_particles(particles_, s, s.host().take_particles()))
-            if (bank_) soundtrack_.sound(id, 1.0f);
-        for (const game::ArtFx& e : net_->forms().take_fx())
-            if (e.floor == g.hero().floor) art_fx_.apply(particles_, e);
-        art_fx_.update(particles_, s, dt, net_->forms().visuals());
-        particles_.update(dt);
-        gun_fx_.update(dt);
-        gun_fx_.take(s, *actor_models_);
-        for (const uint32_t id : forge_fx_.update(s))
-            if (bank_) soundtrack_.sound(id, 1.0f);
-        if (s.shake().take_rumble() && bank_) soundtrack_.sound(game::ScreenShake::kRumble, 1.0f);
-        if (!map_pause) {
-            // Der Sektor, den die Kamera zeigt (0x625290 nimmt den der Ansicht): folgt sie dem Helden, ist es seiner,
-            // sonst der Punkt der freien Kamera auf Höhe 0 (eigene Festlegung).
-            double cux = g.hero().x, cuy = g.hero().y;
-            if (!follow_ || s.host().focus_creature()) game::px_to_units(view_.cam_x, view_.cam_y, cux, cuy);
-            const int hx = (std::max)(0, game::unit_to_cell(cux)) / kSectorCells;
-            const int hy = (std::max)(0, game::unit_to_cell(cuy)) / kSectorCells;
-            if (const game::SectorData* sd = s.store().peek(hx, hy)) {
-                if (weather_.sector() != hy * 100 + hx) {
-                    weather_.enter_sector(hy * 100 + hx, sd->ls.sector.weather, sd->ls.sector.dungeon);
-                    s.shake().end_quake();
-                }
-            }
-            weather_.update(dt);
-            weather_dt_ += dt;
-            if (bank_) rain_voice_ = soundtrack_.loop_sound(rain_voice_, 205, weather_.rain_volume() * 0.8f);
-        }
+        effects_.update(dt,
+                        {s, view_, soundtrack_, net_->forms(), *actor_models_, bank_ != nullptr, follow_, map_pause});
         // Kinobalken: 30 Bildzeilen je Sekunde bis 64, danach ebenso zurück (0x758ED0).
         cinema_bars_ = std::clamp(cinema_bars_ + float(s.host().cinema() ? 30.0 : -30.0) * float(dt), 0.0f, 64.0f);
         const std::vector<int> films = s.host().take_movies();
@@ -1767,7 +1715,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     lookup_->trim(kTextureCacheBytes);
     item_pictures_->trim(*r_, kItemPictureBytes);
     const scene::GunFx::Art gun_art{*r_, view_, *pages_, *lookup_};
-    gun_fx_.add_craters(gun_art, objects);  // before the figures
+    effects_.add_craters(gun_art, objects);  // before the figures
     actors_->collect(view_, cache_time_, objects);
     net_->game_frame(s, now_, cache_time_, dt, view_, objects);
     scene_->pump(view_);
@@ -1780,22 +1728,14 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         scene_->render(view_, game_time_, objects);
         // Nacht und Verliesdunkel mit den Lichtquellen: einmal über die fertige Welt; alles Spätere (Namen,
         // Schadenszahlen, Oberfläche, Menüs) bleibt hell.
-        // Regen, Schnee und der Rauch der Skripte liegen vor dem Licht und werden mit der Welt dunkel; die Funken der
-        // Skripte und der Nebel kommen danach (#3713, docs/module-game.md "Wetter" und "Partikel").
         const int minute_of_day = int(day_minutes) % game::kMinutesPerDay;
-        if (weather_view_) {
-            weather_view_->draw_precipitation(*r_, view_, weather_, minute_of_day, weather_dt_);
-            weather_dt_ = 0;
-        }
-        particles_.draw(*r_, view_, *pages_, *lookup_, true);
+        effects_.draw_before_light(gun_art, minute_of_day);
         std::vector<scene::LightSource> lights = scene_->lights();
-        forge_fx_.add_lights(lights);
+        effects_.add_lights(lights);
         const scene::WorldLight light = scene::world_light(view_, s, lights, minute_of_day);
         scene::draw_world_light(*r_, view_, light);
-        particles_.draw(*r_, view_, *pages_, *lookup_, false);
-        forge_fx_.draw({*r_, *actor_models_, view_, cache_time_, *pages_, *lookup_});
-        gun_fx_.draw(gun_art, light);
-        if (weather_view_) weather_view_->draw_fog(*r_, view_, weather_, minute_of_day, game_time_);
+        effects_.draw_after_light(gun_art, {*r_, *actor_models_, view_, cache_time_, *pages_, *lookup_}, light,
+                                  minute_of_day, game_time_);
         performance_.add_render(tr.seconds() * 1000.0);
         r_->set_filter(TextureFilter::Linear);
         net_->draw_overlay(*r_, *game_ui_, fe_->ui_scale(r_->width(), r_->height()), s, view_, now_);
