@@ -147,19 +147,21 @@ Stand davor (09.12.2026, unter Windows, Startwert 1): 129 Hilfen, 127 davon ohne
 
 ## Andere Heldenklassen
 
-**Current state per class.** This table is the current state; the paragraphs below it are history. The rows of 2026-12-30 are full runs from program start on the Mac (SAC-7759); the others come from the cards named and from this document (SAC-7757). "not stated" means the source gives no value. Before SAC-7759, on 7cbe17b, the same runs gave: Seraphim seed 1 credits with 172 helps, seed 2 stopped in `26_bibliothek` line 12 after 18, Vampiress seed 1 credits with 20.
+**Current state per class.** This table is the current state; the paragraphs below it are history. The rows of 2026-12-30 are full runs from program start on the Mac (SAC-7759, SAC-7760); the others come from the cards named and from this document (SAC-7757). "not stated" means the source gives no value. Before SAC-7759, on 7cbe17b, the same runs gave: Seraphim seed 1 credits with 172 helps, seed 2 stopped in `26_bibliothek` line 12 after 18, Vampiress seed 1 credits with 20.
 
 | class | measured on | seed | result | helps | card for the stop |
 |---|---|---|---|---|---|
-| Seraphim (1) | 9e68a74, 2026-12-30 | 1 | credits | 6 | none |
-| Seraphim (1) | 9e68a74, 2026-12-30 | 2 | credits | 32 | none |
+| Seraphim (1) | c390981 with SAC-7760, 2026-12-30 | 1 | credits | 6 | none |
+| Seraphim (1) | c390981 with SAC-7760, 2026-12-30 | 2 | credits | 5 | none |
 | Gladiator (2) | af0ae99 (commit that recorded it), 2026-12-25 | not stated | stops in `klasse2/03_garnison` line 11, `gate 3778 328 3338 2602` runs out of time | not stated | SAC-6297 |
-| Battle Mage (3) | a99d812, 2026-12-28 | 1 | stops in `31_wasser` line 8, no way to 3564,1321, only to 3564,1311 | 28 | SAC-7760 |
+| Battle Mage (3) | c390981 with SAC-7760, 2026-12-30 | 1 | credits | 96: 33 in `09_porto`, 4 in `10_wilbur`, 16 in `11_valor`, 43 in `12_krahfels` | none |
 | Dark Elf (4) | a99d812, 2026-12-28 | 1 | credits | 0 | none |
 | Wood Elf (5) | a99d812, 2026-12-28 | 1 | credits | 0 | none |
 | Vampiress (6) | 9e68a74, 2026-12-30 | 1 | credits | 17 | none |
 | Dwarf (8) | a99d812, 2026-12-28 | 1 | stops in `32_erde` line 17, `hunt 4498 571 20`, time limit | not stated | SAC-7761 |
 | Daemon (9) | 4cbef65, 2026-12-28 | 1 | stops in `27_buch` line 12, no way to 5524,2265, only to 4091,6275 | 0 | SAC-6751 |
+
+**`31_wasser`, no way to 3564,1321** (Battle Mage, seed 1 on a99d812, SAC-7760): 3564,1311 is only the nearest cell outside the sunken fortress. Its gate (`VersunkeneFestung`, cells 3564 to 3566,1335) was shut, because he had not used the pump switch in `30_staudamm` (`SwitchPump65`). A sleeping water gargoyle at 5675,1064 stood before the switch in the picture and covered all six points he clicks on, so there was no click, and `touch` counted the switch as used because he had tried eight times. The way out of the mine opens without the switch (`OMO-1tprausHQ_6.3b2`), so the run stopped one section later. Now `touch` and `open` end only when the container is open, and he first strikes a foe that covers all of it. The same commit with this change passes `31_wasser`: he strikes the gargoyle and the first click works. On c390981 the course had already shifted and the same run reached the credits without the fix. His 28 helps on a99d812 were 9 in `09_porto`, 2 in `11_valor`, 6 in `13_demordrey`, 1 in `18_lindwurmpass`, 3 in `23_braverock`, 1 in `30_staudamm` and 6 in `31_wasser`. Tests: `autopilot_touch_needs_the_switch_to_work`, `autopilot_strikes_the_foe_before_the_switch`.
 
 Gemessen an den Skriptbäumen `bin/TYPE_NPC_*` (09.12.2026, Zeichenketten der FunkCode.bin verglichen): rund 12.970 von 13.000 Namen sind in allen acht Bäumen gleich, darunter Init43, Init44, Init45, Init51, Init55, Cinematic2, DlgPrinzValor44, DlgDeMordrey45 und Init57. Die Hauptquest ab Quest 43 ist also dieselbe; verschieden sind die ersten Aufträge je Klasse (Seraphim HQ_3_2_1_sera_*, Gladiator HQ_3_1_*_glad_*, Kampfmagier HQ_3_6_*, Dunkelelfe HQ_3_4_*, Waldelfe HQ_3_3_*, Vampirin HQ_3_5_*, Zwerg HQ_3_1_1_DWA_*, Dämonin HQ_3_1_*_DEM_*) mit eigenen Startstellen und Novizinnen, dazu HQ_3_2_2_nosera_* für alle anderen als Seraphim.
 
@@ -278,7 +280,7 @@ No `gap` line stops the run: it ends on the credits screen (`45_ende`, SAC-6026)
 - Quest 81 and the end: `InfoPlayer 6` (`GAMEEND_WIRKLICH81`) was not implemented. The original calls the leave routine `0x756250` from the handler `0x4AE350` (the same routine as the Esc menu's "leave"), so the engine goes back to the main menu once the end film (`GameEnd`, movie 2) is over (`GameScriptHost::take_leave_game`, `GameShell`). The credits are the first line of the Extras menu, `click credits` (a route target next to `extras`).
 
 - Two things stopped the long run where no fixed route step could: a key that lay too far off to be clicked (`loot` now walks up to a thing whose pickup runs a script), and a big spider that the autopilot had given up on while it still kept the hero from passing (it is fought again).
-- `touch <name>` also clicks a named world object with a function (the pump switch `res:SCHALTER_STAUDAMM`), and `expect dialog <creature> <function>` checks which dialog a figure offers.
+- `touch <name>` also uses a named container (the pump switch `res:SCHALTER_STAUDAMM`): he clicks it until it is open, at most 15 times, else the run stops there. A foe who covers all of it in the picture he strikes first (`Autopilot::open_container`, the same for `open`, SAC-7760). `expect dialog <creature> <function>` checks which dialog a figure offers.
 - `buy` without a place picks the nearest merchant however far he is, and the hero then walks blindly towards him: give it the place.
 - `talk` und `touch` zählen den Klick, wenn die Kreatur danach weg ist (Dämonenhorn `res:18238`: `Cinematic2` beginnt Quest 56 und entfernt sie), `22_khorad_nur` nutzt es.
 
