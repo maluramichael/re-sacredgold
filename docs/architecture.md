@@ -1,6 +1,6 @@
 # Architecture
 
-A C++17 engine for Sacred Gold (patch 2.28) that reads the original game data. Win32 only, built with the `v141_xp` toolset so it runs on Windows XP. No code from the original executable, no hooks, none of its DLLs. Notes per subsystem are in `docs/module-*.md` (German), with what is verified on the data and what is still a guess. Index of all docs: [README.md](README.md).
+A C++17 engine for Sacred Gold (patch 2.28) that reads the original game data. It runs on Windows XP to 11 (built with the `v141_xp` toolset) and on macOS and Linux (clang, SDL2 through [anvil](https://github.com/maluramichael/anvil); see [macos.md](macos.md) and [building.md](building.md)). No code from the original executable, no hooks, none of its DLLs. Notes per subsystem are in `docs/module-*.md` (German), with what is verified on the data and what is still a guess. Index of all docs: [README.md](README.md).
 
 All notes, one line per file: [docs index](README.md) (mostly German).
 
@@ -24,7 +24,7 @@ An arrow means "includes". Lower layers never include upper ones.
 ```
 app          game_shell, save_play, net_play, interact_view, combat_view, autopilot_host, display, previews
   |
-presentation hud, scene, ui, flow
+presentation hud, scene, ui, flow, coop
   |
 play         interact, game, rules
   |
@@ -44,7 +44,6 @@ base         core, platform, gfx, audio, video, net, events
 | `video` | movies through DirectShow (macOS and Linux: FFmpeg libraries), movie table of the original |
 | `net` | own UDP protocol, session list client (no dependency on the rest) |
 | `events` | event bus (`events/events.h`, header only, standard library only): typed events that `game`, `interact` and the script host emit and that achievements listen to (`docs/module-events.md`) |
-| `coop` | shared creatures, combat, loot and party experience between host and joining players, on top of `game`, `interact` and `net` |
 
 ### Data
 
@@ -73,6 +72,7 @@ base         core, platform, gfx, audio, video, net, events
 | `scene` | world drawing: terrain, sprites, models of creatures, the hero's equipment, texture pages, streaming |
 | `hud` | the bar, portrait, inventory, statistics, tooltips, mouse cursor |
 | `flow` | session states (logos, menu, loading, movie, game, in-game menu), the sound of the session (`soundtrack`), test scripts, the autopilot (`autopilot`, `docs/durchspielen.md`), save files on disk |
+| `coop` | shared creatures, combat, loot and party experience between host and joining players, on top of `game`, `interact` and `net` |
 
 ## Data flow of a frame
 
@@ -95,7 +95,7 @@ One time source, one place for jumps (re-playbook handbook, section 28).
 - In game the music follows the sector of the hero (`Soundtrack::update` with the logic `dt`): ambient loop and area music take turns with a 7 s crossfade, as the original does (`docs/module-audio.md`). The original does not save it, so neither do we; the `MUSI` section still records the last `PlayMusic`.
 - Fast forward (`-turbo`) is silent while the game runs; the music state keeps advancing, and afterwards the track of that state plays.
 - The showcase (`-showcase`) uses the same fixed step. Its speed (`flow::ShowcaseTempo`) only decides how long to wait after a frame and which frames to draw; above 1x it opens no sound.
-- Movies are DirectShow graphs with their own clock for picture and sound; skipping closes the graph.
+- Movies run on their own clock for picture and sound: DirectShow graphs on Windows, the FFmpeg libraries on macOS and Linux (`engine/video/movie_player_libav.cpp`). Skipping closes the player.
 
 `tests/test_timeline.cpp` covers the area music (turns, crossfade, sector change, script control), skip, load, scene change, 50 and 60 Hz and fast forward with a sound double that reports positions and volumes.
 

@@ -12,7 +12,7 @@
 uv run --no-project python -I tools/build.py
 ```
 
-This builds `sacred.exe`, `sacred_test.exe`, `re-sacredgold-launcher.exe`, `re-sacredgold-setup.exe` and `re-sacredgold-master.exe` into `.local/bin` and runs the tests against `.local/game`. A linked work tree uses the game data of the main one. `-NoTest` only builds. A full run includes the autopilot and takes more than an hour.
+This builds `sacred.exe`, `sacred_test.exe`, `re-sacredgold-launcher.exe`, `re-sacredgold-setup.exe` and `re-sacredgold-master.exe` into `.local/bin` and runs the tests against `.local/game`. A linked work tree uses the game data of the main one. `--no-test` only builds. A full run includes the autopilot and takes more than an hour.
 
 | Command | What it does |
 |---|---|

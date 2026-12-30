@@ -31,7 +31,7 @@ Run Python only as `uv run --no-project python -I <tool>`.
 
 ## Where things are
 
-[docs/architecture.md](docs/architecture.md) has the layers and the folders, the plan and the state are in [docs/xp-build.md](docs/xp-build.md), what works and what is missing in [docs/progress.md](docs/progress.md), one file per subsystem in `docs/module-*.md` (German), the index in [docs/README.md](docs/README.md). Sources from other projects are cloned below `_extern/` (ignored by git), read only.
+[docs/architecture.md](docs/architecture.md) has the layers and the folders, the work order of the opening slice is [docs/plan.md](docs/plan.md), [docs/xp-build.md](docs/xp-build.md) lists the foundations, what works and what is missing in [docs/progress.md](docs/progress.md), one file per subsystem in `docs/module-*.md` (German), the index in [docs/README.md](docs/README.md). Sources from other projects are cloned below `_extern/` (ignored by git), read only.
 
 | Tool | For |
 |---|---|
