@@ -625,6 +625,7 @@ bool Combat::attack(uint32_t id) {
         hero_.phase = HeroFight::Phase::Approach;
         hero_.phase_time = 0;
         hero_.repath = 0;
+        hero_.sought_x = hero_.sought_y = -1;
     }
     return true;
 }
@@ -1153,8 +1154,12 @@ void Combat::update_hero(double dt, bool tick) {
     }
     if (d > band || t->floor != h.floor) {
         hero_.repath -= dt;
-        if (hero_.repath <= 0 || h.gait == Gait::Stand) {
+        // A new order only for a foe that has moved: the melee just writes his place (0x4E4726), and the walk searches
+        // again for another place alone (0x4F5EF3). Each search can turn him round beside a corner.
+        const bool moved = t->x != hero_.sought_x || t->y != hero_.sought_y;
+        if ((hero_.repath <= 0 && moved) || h.gait == Gait::Stand) {
             hero_.repath = 0.3;
+            hero_.sought_x = t->x, hero_.sought_y = t->y;
             if (!g.walk_to(t->x, t->y, t->floor)) {
                 cancel();
                 return;

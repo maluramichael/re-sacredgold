@@ -294,6 +294,7 @@ private:
         int level = 1;
         double distance = 0;  // Abstand, aus dem die Kunst beginnt
         double repath = 0;
+        double sought_x = -1, sought_y = -1;  // where the target stood at the last order to walk to it, not saved
         double t = 0, len = 1.0, rate = 1.0;
         int slot = 0;  // Bewegungsplatz, 0 ein Angriffsschlag
         int weapon_class = 0;

@@ -207,9 +207,10 @@ struct HeroFight {
     rules::KnockdownState knockdown;
     double step_phase = 0;  // Lage in der Laufbewegung für die Schritte
     // Fernkampf und Strg+Klick (nicht im Spielstand: ein Schuss dauert unter einer Sekunde).
-    bool come_on = false;         // Ziel war außer Schussweite oder Sicht: näher heran
-    double aim_x = 0, aim_y = 0;  // Schlag ohne Ziel (Strg+Klick auf den Boden)
-    double ring = 0;              // Lebensring sichtbar bis (Spielzeit)
+    bool come_on = false;                 // Ziel war außer Schussweite oder Sicht: näher heran
+    double sought_x = -1, sought_y = -1;  // where the target stood at the last order to walk to it
+    double aim_x = 0, aim_y = 0;          // Schlag ohne Ziel (Strg+Klick auf den Boden)
+    double ring = 0;                      // Lebensring sichtbar bis (Spielzeit)
     int deaths = 0;
 };
 

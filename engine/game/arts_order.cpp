@@ -96,13 +96,16 @@ void HeroArts::walk_to_action(double dt) {
     }
     action_.repath -= dt;
     const bool turn = beyond == action_.stepping || close != action_.stepping;  // the way's direction is wrong
-    if (action_.repath > 0 && h.gait != Gait::Stand && !turn) return;
+    // As with a blow (Combat::update_hero): walking to a foe that stands still needs no new order.
+    const bool moved = t->x != action_.sought_x || t->y != action_.sought_y;
+    if ((action_.repath > 0 || (beyond && !moved)) && h.gait != Gait::Stand && !turn) return;
     action_.repath = beyond ? 0.3 : kLook;
     if (close) {
         // None found: the way under way goes on, and standing still it makes the art where it is.
         if (!start_step_back(*t, StepBack::OnTheWay) && h.gait == Gait::Stand) begin(false);
     } else {
         action_.stepping = false;
+        action_.sought_x = t->x, action_.sought_y = t->y;
         if (!g.walk_to(t->x, t->y, t->floor)) finish();
     }
     const bool rider = s_.has_horses() && s_.horses().riding();
