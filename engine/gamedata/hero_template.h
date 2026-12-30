@@ -62,6 +62,11 @@ struct HeroCombo {
     float done = 0;
 };
 using HeroCombos = std::array<HeroCombo, 4>;
+// The foe the hero killed last: the statistics window shows his chance to hit it (0x424250, 0x424000).
+struct LastFoe {
+    uint32_t type = 0;  // 0: none yet
+    int defense = 0;    // as 0x56AA90 gives it, cut to a word
+};
 constexpr size_t kHeroComboBytes = 38;
 constexpr uint16_t kComboId = 0x200;  // the id of the first combo, in the stream and on the bar
 

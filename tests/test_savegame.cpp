@@ -105,6 +105,7 @@ struct Expect {
     std::map<uint32_t, uint16_t> states;
     int level = 0, health = 0, attribute_points = 0, skill_points = 0;
     uint32_t experience = 0;
+    LastFoe last_foe;
     game::InventorySnapshot inv;
     std::vector<game::Creature> creatures;
     std::vector<game::WorldObject> objects;
@@ -343,6 +344,12 @@ SACRED_TEST_DATA(savegame_roundtrip) {
         ex.health = ch.health();
         ex.attribute_points = ch.attribute_points();
         ex.skill_points = ch.skill_points();
+        ex.last_foe = ch.last_foe();
+        const auto dead = std::find_if(s.population().creatures().begin(), s.population().creatures().end(),
+                                       [w1](const game::Creature& c) { return c.id == w1; });
+        check(dead != s.population().creatures().end() && ex.last_foe.type == uint32_t(dead->type) &&
+                  ex.last_foe.defense > 0,
+              "the wolf is the foe killed last");
         ex.inv = ch.inventory().snapshot();
         ex.creatures = s.population().creatures();
         ex.objects = s.population().objects();
@@ -497,6 +504,8 @@ SACRED_TEST_DATA(savegame_roundtrip) {
     check(ch.level() == ex.level && ch.experience() == ex.experience && ch.health() == ex.health &&
               ch.attribute_points() == ex.attribute_points && ch.skill_points() == ex.skill_points,
           "Charakter: Stufe, Erfahrung, Leben, Punkte gleich");
+    check(ch.last_foe().type == ex.last_foe.type && ch.last_foe().defense == ex.last_foe.defense,
+          "the foe killed last is kept");
     const game::InventorySnapshot inv = ch.inventory().snapshot();
     bool items_ok = inv.gold == ex.inv.gold && inv.next_id == ex.inv.next_id &&
                     inv.backpack.size() == ex.inv.backpack.size() && inv.worn.size() == ex.inv.worn.size() &&

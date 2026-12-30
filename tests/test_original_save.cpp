@@ -241,6 +241,7 @@ SACRED_TEST_DATA(original_save_files) {
             if (i.object_id == h.held) held = i.type;
         check(held == e.held, at + "am Zeiger");
         check(s.quests.valid && s.quests.quests.size() == 602 && s.quests.function_count == 23494, at + "Queststand");
+        check(h.last_foe.type == 0, at + "no foe killed yet");
     }
     std::printf("     %d Spielstände des Originals gelesen\n", seen);
 }

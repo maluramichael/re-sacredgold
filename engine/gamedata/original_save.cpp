@@ -21,6 +21,7 @@ constexpr uint32_t kSecCursor = 0x98;
 constexpr uint32_t kSecObjects = 0xA0;
 constexpr uint32_t kSecQuests = 0xA1;
 constexpr uint32_t kSecSummary = 0xC3;
+constexpr uint32_t kSecStatistics = 0x9B;
 
 constexpr uint32_t kHeaderMarker = 0xBAADF00Du;
 constexpr uint32_t kRecordMarker = 0xBAADBEEFu;  // vor jedem Objekt (0x602300)
@@ -563,6 +564,12 @@ OriginalQuestState read_original_quest_state(ByteView v) {
     return q;
 }
 
+// The statistics (0x424E10) begin with the 16 latest kills, records of 0x24 bytes, the newest last.
+static LastFoe read_last_foe(ByteView statistics) {
+    constexpr size_t kNewest = 15 * 0x24;
+    return {statistics.read<uint32_t>(kNewest), statistics.read<uint16_t>(kNewest + 0x1E)};
+}
+
 OriginalSaveInfo read_original_save_info(ByteView file) {
     return read_info(file, open_save(file));
 }
@@ -585,6 +592,12 @@ OriginalSave read_original_save(ByteView file) {
         }
     }
     if (!s.world.valid) s.notes.push_back("Welt nicht gelesen");
+    try {
+        const std::vector<uint8_t> statistics = section(file, dir, kSecStatistics);
+        s.hero.last_foe = read_last_foe(view(statistics));
+    } catch (const std::exception& e) {
+        s.notes.push_back(std::string("statistics: ") + e.what());
+    }
     try {
         const std::vector<uint8_t> quests = section(file, dir, kSecQuests);
         s.quests = read_original_quest_state(view(quests));

@@ -78,10 +78,6 @@ TextStyle font1(uint32_t color = 0xffffffffu) {
     return s;
 }
 
-std::string two(int a, int b) {
-    return std::to_string(a) + "/" + std::to_string(b);
-}
-
 // Erster Trank der Gürtelart (1..5) im Raster, Zeile für Zeile (0x5DA8C0), 0 wenn keiner.
 uint32_t potion_of_kind(const game::HeroInventory& inv, int kind) {
     const rules::InventoryGrid& g = inv.backpack();
@@ -475,7 +471,8 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
         tip_y_ = kExpFrame.y;
         tip_anchor_ = kColA;
     } else if (!used && over(Panel::Column, kRing)) {
-        tip_text_ = res_text(hero.data(), 9960) + ": " + two(hero.health(), hero.max_health());
+        tip_text_ = res_text(hero.data(), 9960) + ": " + std::to_string(hero.health()) + "/" +
+                    std::to_string(hero.max_health());
         tip_x_ = kRing.x - 64;
         tip_y_ = kRing.y + 40;
         tip_anchor_ = kColA;
@@ -792,7 +789,7 @@ void Hud::draw_stats(Ui& ui, game::HeroCharacter& hero) {
         ui.text(res_text(gd, show_attributes_ ? 1145 : 1096), font1(kYellowish), x0 + 26 + 90, 64, TextAlign::Center,
                 1.0f, kStA);
         const int points = show_attributes_ ? v.attribute_points : v.skill_points;
-        if (points > 0) text(std::to_string(points), 244, 48, TextAlign::Right, kYellowish);
+        text(std::to_string(points), 244, 48, TextAlign::Right, kYellowish);
     }
     if (show_attributes_) {
         for (int k = 0; k < 6; ++k) {
@@ -826,41 +823,29 @@ void Hud::draw_stats(Ui& ui, game::HeroCharacter& hero) {
     }
     for (int i = 0; i < kStatsPlusCount; ++i)
         if (plus_shown(hero, i)) draw_piece(ui, img, 110, stats_plus(i), kStA);
-    // Unterer Teil
-    text(res_text(gd, 1073), 8, kStatsRowHealth, TextAlign::Left, 0xffffffffu);
-    text(two(v.health, v.max_health), 248, kStatsRowHealth, TextAlign::Right, 0xffffffffu);
-    text(res_text(gd, 1119), 8, kStatsRowToNext, TextAlign::Left, 0xffffffffu);
-    text(std::to_string(v.to_next), 248, kStatsRowToNext, TextAlign::Right, 0xffffffffu);
-    text(res_text(gd, 1074), 8, kStatsRowA, TextAlign::Left, 0xffffffffu);
-    text(std::to_string(v.attack), 143, kStatsRowA, TextAlign::Right, 0xffffffffu);
-    text(res_text(gd, 1075), 8, kStatsRowD, TextAlign::Left, 0xffffffffu);
-    text(std::to_string(v.defense), 143, kStatsRowD, TextAlign::Right, 0xffffffffu);
-    text(res_text(gd, 1087), 8, kStatsRowWeapon, TextAlign::Left, 0xffffffffu);
-    text(std::to_string(v.damage_min) + "-" + std::to_string(v.damage_max), 248, kStatsRowWeapon, TextAlign::Right,
-         0xffffffffu);
-    // Symbole der Schadensarten von (154, 308) nach links, Alpha nach dem Anteil am größten.
-    float ix = 154;
-    for (int k = 3; k >= 0; --k) {
-        const int a = v.damage_share[size_t(k)];
-        if (a <= 0) continue;
-        draw_piece(ui, img, 205 + k, RectF{x0 + ix, 308, 0, 0}, kStA, uint32_t(a) << 24 | 0xffffffu);
-        ix -= 12;
-    }
-    text(res_text(gd, 1089), 8, kStatsRowArts, TextAlign::Left, 0xffffffffu);
-    text(res_text(gd, 1077), 8, kStatsRowResist, TextAlign::Left, 0xffffffffu);
-    text(std::to_string(v.resist_sum), 248, kStatsRowResist, TextAlign::Right, 0xffffffffu);
-    int most = 1;
-    for (int r : v.resist) most = std::max(most, r);
-    ix = 154;
-    for (int k = 3; k >= 0; --k) {
-        if (v.resist[size_t(k)] <= 0) continue;
-        const uint32_t a = uint32_t(255 * v.resist[size_t(k)] / most);
-        draw_piece(ui, img, 209 + k, RectF{x0 + ix, 347, 0, 0}, kStA, a << 24 | 0xffffffu);
-        ix -= 12;
-    }
+    for (const StatsText& t : stats_lower_part(gd, v))
+        text(t.text, t.x, t.y, t.right ? TextAlign::Right : TextAlign::Left, 0xffffffffu);
+    // The kinds' icons (0x6A7140): the physical one at the right, each further kind that has a share left of it.
+    auto kinds = [&](const std::array<int, 4>& alpha, int first_image, float y) {
+        float x = 154;
+        for (int k = 0; k < 4; ++k) {
+            const int a = alpha[size_t(k)];
+            if (a <= 0) continue;
+            draw_piece(ui, img, first_image + k, RectF{x0 + x, y, 0, 0}, kStA, uint32_t(a) << 24 | 0xffffffu);
+            x -= 12;
+        }
+    };
+    kinds(v.damage_share, 205, 308);
+    kinds(v.art_share, 205, 327);
+    const int most = std::max(1, *std::max_element(v.resist.begin(), v.resist.end()));
+    std::array<int, 4> resist{};
+    for (size_t k = 0; k < resist.size(); ++k) resist[k] = 255 * v.resist[k] / most;
+    kinds(resist, 209, 347);
+    // Centred by the width of "%s %8d" (0x9E0470), but the original draws a run of spaces as one.
     char gold[64];
     std::snprintf(gold, sizeof(gold), "%s %8u", res_text(gd, 1082).c_str(), v.gold);
-    text(gold, 128, kStatsRowGold, TextAlign::Center, 0xffffffffu);
+    const float gold_x = 128 - ui.text_width(gold, font1(0xffffffffu)) * 0.5f;
+    text(res_text(gd, 1082) + " " + std::to_string(v.gold), gold_x, kStatsRowGold, TextAlign::Left, 0xffffffffu);
 }
 
 void Hud::draw_tooltip(Ui& ui, game::HeroCharacter& hero) {

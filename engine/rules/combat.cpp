@@ -42,6 +42,11 @@ int hit_chance_percent(float attack, float defense) {
     return static_cast<int>(std::min(100.0f, 100.0f * hit_chance(attack, defense)));
 }
 
+float creature_defense(const Balance& b, const CombatBlock& c, Difficulty d) {
+    const float rank = c.boss ? b.f(bal::VWFakBoss) : c.champion ? b.f(bal::VWFakChamp) : 1.0f;
+    return c.defense * rank * difficulty_rules(b, d).proz_aw;
+}
+
 float damage_after_resistance(float damage, float resistance, float exponent) {
     if (damage <= 0) return 0;
     const double ratio = std::fabs(resistance) > 0.001f ? double(damage) / double(resistance) : 10000.0;

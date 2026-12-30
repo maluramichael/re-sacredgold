@@ -299,6 +299,7 @@ void HeroCharacter::restore(Restore r) {
     arts_ = std::move(r.arts);
     combos_ = r.combos;
     art_bar_ = r.art_bar;
+    last_foe_ = r.last_foe;
     boost_ = HeroBoost();
     attribute_points_ = r.attribute_points;
     skill_points_ = r.skill_points;

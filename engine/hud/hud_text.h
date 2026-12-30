@@ -71,7 +71,10 @@ struct StatsView {
     float level_share = 0;    // Anteil der Stufe (Erfahrungsbalken)
     int health = 0, max_health = 0;
     int attack = 0, defense = 0;         // abgeschnitten
-    int damage_min = 0, damage_max = 0;  // Summe der Arten, gerundet
+    int hit_chance = 0;                  // percent against the foe killed last, 0 before the first kill
+    int damage_min = 0, damage_max = 0;  // Summe der Arten, je Art gerundet
+    int art_min = 0, art_max = 0;        // of the selected combat art (game/shown_damage.h)
+    std::array<int, 4> art_share{};      // like damage_share
     int resist_sum = 0;                  // Summe floor(r + 0,5)
     std::array<int, 4> resist{};         // je Art gerundet
     std::array<int, 4> damage_share{};   // Alpha 0..255 der Symbole (Anteil am größten)
@@ -87,6 +90,14 @@ struct StatsView {
     int attribute_points = 0, skill_points = 0, skills_to_learn = 0;
 };
 StatsView stats_view(const game::HeroCharacter& hero);
+
+// The lower part of the window (0x6A9F20) without its icons, all in white; also a value of 0 stands there.
+struct StatsText {
+    std::string text;
+    float x = 0, y = 0;  // in the window; with right set, x is the right edge
+    bool right = false;
+};
+std::vector<StatsText> stats_lower_part(const GameData& gd, const StatsView& v);
 
 // The description of a combo (0x581550): a line per step that holds an art, "name: level"; with_time appends the
 // time it takes to be ready at its regeneration's speed (mode 3, the bar's tooltip; mode 2 is the combos page).

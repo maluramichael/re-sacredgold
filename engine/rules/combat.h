@@ -28,6 +28,9 @@ bool roll_hit(Random& r, float chance);
 // Chance im Fenster der Werte in Prozent: floor(min(100, 100 h)).
 int hit_chance_percent(float attack, float defense);
 
+// The defence of a creature as the statistics keep it at its death (0x56AA90 with the factors of a boss or champion).
+float creature_defense(const Balance& b, const CombatBlock& creature, Difficulty d);
+
 // Schaden nach Widerstand: d^2 / (d + r) bei k = 1, allgemein mit dem Exponenten.
 float damage_after_resistance(float damage, float resistance, float exponent = 1.0f);
 

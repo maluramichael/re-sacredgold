@@ -46,6 +46,7 @@ constexpr uint32_t kTagBar = save_tag('A', 'B', 'A', 'R');       // the bar's ar
 constexpr uint32_t kTagNightBar = save_tag('A', 'B', 'R', '2');  // the Vampiress's night row
 constexpr uint32_t kTagArts = save_tag('A', 'R', 'T', 'R');      // the running arts (arts_save.cpp)
 constexpr uint32_t kTagMap = save_tag('M', 'A', 'P', 'S');       // aufgedeckte Karte (Karte 3711)
+constexpr uint32_t kTagFoe = save_tag('L', 'F', 'O', 'E');       // the foe killed last; without it none
 constexpr uint32_t kTagCrc = save_tag('C', 'R', 'C', '0');
 constexpr uint32_t kTagScriptWorld = save_tag('S', 'W', 'L', 'D');  // Pools und Regionen (script_world.h)
 constexpr uint32_t kTagRegions = save_tag('R', 'E', 'G', 'N');      // gelaufene Region<n>Init (#3756)
@@ -1131,6 +1132,11 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
         st.character.skills_to_learn = r.i32();
         if (st.character.skills_to_learn < 0 || st.character.skills_to_learn > 6)
             bad("Ungültige Zahl noch zu lernender Fertigkeiten");
+    } else if (tag == kTagFoe) {
+        LastFoe& foe = st.character.last_foe;
+        foe.type = r.u32();
+        foe.defense = r.i32();
+        if (foe.defense < 0 || foe.defense > 0xffff) bad("defence of the last foe out of range");
     } else if (tag == kTagBar) {
         read_bar(r, st.character.art_bar);
     } else if (tag == kTagNightBar) {
@@ -1159,7 +1165,7 @@ bool is_core_tag(uint32_t t) {
            t == kTagHost || t == kTagBrain || t == kTagRunner || t == kTagMusic || t == kTagWalk ||
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
            t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions ||
-           t == kTagBar || t == kTagArts || t == kTagSpells || t == kTagNightBar || t == kTagSides;
+           t == kTagBar || t == kTagArts || t == kTagSpells || t == kTagNightBar || t == kTagSides || t == kTagFoe;
 }
 
 constexpr bool kFlying = true;
@@ -1371,6 +1377,12 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         w.i32(s.character().skills_to_learn());
         append_section(out, kTagLearn, w);
+    }
+    {
+        SaveWriter w;
+        w.u32(s.character().last_foe().type);
+        w.i32(s.character().last_foe().defense);
+        append_section(out, kTagFoe, w);
     }
     {
         SaveWriter w;

@@ -81,11 +81,23 @@ Quellen, nur angesehen, nicht im Repo: das deutsche Let's Play https://www.youtu
 | Teil | Ergebnis |
 |---|---|
 | Leiste | belegt: Scheibe, Gehäuse, Knöpfe, Gürtel, Waffen- und Kunstplatz mit Ringen liegen auf beiden Bildern an denselben Stellen wie in der Engine (Ausschnitte nebeneinander, auf etwa einen Pixel); das Steam-Bild zeigt wie die Engine auf Stufe 1 je einen Platz |
-| Statistikfenster | belegt: Name, Stufe, Kopfleiste, Fertigkeiten, Leben, Erfahrung, A, D, Waffe, Künste, Widerstand und Gold stehen in denselben Zeilen und Spalten. Abweichung: das Original zeigt rechts von A und D "Treffer" mit der Trefferchance und das Bildnis des letzten Gegners, dazu den Schaden der Kunst; fehlt hier |
+| Statistikfenster | belegt: Name, Stufe, Kopfleiste, Fertigkeiten, Leben, Erfahrung, A, D, Waffe, Künste, Widerstand und Gold stehen in denselben Zeilen und Spalten. "To Hit" and the damage of the combat art since 30.12.2026, see "Statistics window: To Hit and Combat Arts" |
 | Ausrüstung | belegt: Rahmen des Dunkelelfen an denselben Stellen (Tabelle inventory.md §4), Ornament gleich |
 | Inventar | belegt: Reiter, Raster und rechter Rand an derselben Stelle. Abweichung: das Raster des Originals ist dunkler (die Welt scheint gedämpft durch), die Linien der Engine sind heller; die Kanten oben und unten sind im Original glatter (Lage der Randstücke ohne ihre Anker aus der Tabelle geschätzt) |
 | Bildnis und Ring | belegt: Lage gleich |
 | Sicht | Abweichung: das Original verschiebt die Kamera beim Öffnen der Ausrüstung um (100, 40) (Ereignis `0xD`, inventory.md §1), die Engine nicht |
+
+## Statistics window: To Hit and Combat Arts
+
+Read in the exe on 2026-12-30 (draw `0x6A9F20`), compared with the recording `s7-laden/b7.png` (`hud_stats_inventory_vs_oracle`). Every row is there also with the value 0: "To Hit 0%", "0-0", the skill points "0" beside the header.
+
+- **To Hit** (text 1117 at y 264, the value `%d%%` below it at y 283): the hero's chance `A / (A + D)` against the foe he **killed last**, at most 100 and cut (`0x424000`, curve `0x43EEE0`). `D` is the foe's defence at its death (`0x56AA90`: with the share of the difficulty, the factor of a boss or champion), cut to a whole number. The record of a kill is made by `0x424250`, for the kills of the hero and of his followers; the latest of the 16 records of the statistics at `+0x30A4` counts (`0x424700`), its `D` stands at `+0x1E`. Before the first kill the window shows 0 %. The chance uses the hero's `A` of now, so it rises with him.
+- Evidence: the save `GAME00-kampf.PAK` of the original (section `0x9B`, the records come first) holds the thief 313 with `D` 12 and the chance 70 that the original worked out itself: 28 / (28 + 12) (`hud_stats_to_hit`). The engine keeps the foe in `HeroCharacter::last_foe`, reads it from saves of the original and stores it in its own (section `LFOE`).
+- **Combat Arts** (text 1089, y 325, `0x6A6550`, engine `game/shown_damage.cpp`): the damage of the art in the selected slot at its level with the items' bonus. A weapon art: the ends of the weapon times the factor of the art, plus 0.5 for each kind, the sum plus 0.5, cut; a spell: its kinds times the factor of the spells, cut. `-` for zero is in the code but never shows, because 0.5 is added before the test: without an art the line reads `0-0`, with an art that deals no damage `2-2`. The Seraphim's 1071 at level 1 gives 26-28 as in the recording.
+- **Weapon** (y 306, `0x563FD0`, `0x6AB5A0`): with two weapons, or with the fixed weapon of the Dark Elf, the Daemon or the Vampiress in the right hand (class 0), half the damage; each kind is rounded by itself, then summed. The Dark Elf begins with 11-19 (`hud_stats_damages`).
+- The icons of the kinds (`0x6A7140`) begin with the physical one at x 154 and go left.
+- `Gold`: centred by the width of `%s %8d` (`0x9E0470`), drawn with one space.
+- Not built: the portrait of the last foe and the survival bonus in both damage lines ([abweichungen.md](abweichungen.md)). In multiplayer a guest's To Hit does not follow his kills, the host does not say who killed.
 
 ## Abweichungen vom Original
 
@@ -103,7 +115,7 @@ Quellen, nur angesehen, nicht im Repo: das deutsche Let's Play https://www.youtu
 ## Offene Punkte
 
 - Waffensätze 2 bis 5 mit Tasten 1 bis 5, Kunstplätze aus `0xCA` lesen, Bearbeitungsmodus der Leiste.
-- Trefferchance, Schaden der Kunst, Bonusliste; Beschreibung einer Fertigkeit oder eines Attributs unter dem Zeiger; Pulsieren des "+" nach dem Aufstieg.
+- Bonusliste; Beschreibung einer Fertigkeit oder eines Attributs unter dem Zeiger; Pulsieren des "+" nach dem Aufstieg.
 - Einsammeln (Fenster fehlt). Schmiedefenster: module-smith.md.
 - Wahl des Heiltranks nach fehlendem Leben, Wirkung der übrigen Tränke.
 - Tooltip vollständig (Set, Bonuszeilen, Sockel, Verlangsamung), Sockelsymbole im Raster.

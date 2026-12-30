@@ -327,3 +327,10 @@ Weather_HandleEvent 0x419A70 f
 Options_GetScreenQuake 0x81DDE0 f
 Sound_PlayRumble 0x697220 f
 Creature_FootStep 0x639080 f
+Statistics_HitChanceLastFoe 0x424000 f
+Statistics_RecordKill 0x424250 f
+Statistics_LastKill 0x424700 f
+WeaponArt_DamageFactor 0x4D1EB0 f
+Hero_SelectedArtDamage 0x6A6550 f
+StatsWindow_DrawKindIcons 0x6A7140 f
+StatsWindow_Draw 0x6A9F20 f
