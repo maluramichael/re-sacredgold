@@ -4,9 +4,6 @@ file(GLOB SACRED_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cp
 if(NOT WIN32)
   list(FILTER SACRED_TEST_SOURCES EXCLUDE REGEX "/test_(setup|display)\\.cpp$")
 endif()
-if(NOT APPLE)
-  list(FILTER SACRED_TEST_SOURCES EXCLUDE REGEX "/test_metal\\.cpp$")
-endif()
 add_executable(sacred_test ${SACRED_TEST_SOURCES})
 target_link_libraries(sacred_test PRIVATE sacred_engine sacred_setup_check sacred_launcher)
 # tests/test_launcher.cpp starts the built launcher. It looks beside the test: CMAKE_RUNTIME_OUTPUT_DIRECTORY.

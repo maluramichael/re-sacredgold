@@ -1,5 +1,6 @@
-// Metal renderer (engine/gfx/metal_renderer.mm) against the software renderer, without game data: thousands of random
-// draws through every mode, uploads in the middle of a frame, changing size, and the switch that stops drawing.
+// The renderer of the graphics card of this system (create_hardware_renderer) against the software renderer, without
+// game data: thousands of random draws through every mode, uploads in the middle of a frame, changing size, and the
+// switch that stops drawing.
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -22,20 +23,37 @@ namespace {
 constexpr int kWidth = 320, kHeight = 200;
 constexpr bool kHidden = false;  // Window: visible
 
-struct Pair {
-    Window window{"sacred_test metal", kWidth, kHeight, kHidden};
-    SoftRenderer soft{kWidth, kHeight};
-    std::unique_ptr<Renderer> metal;
+// The test frame decides real skips only at registration, so this line is all that shows it.
+void print_skipped(const char* test_case, const std::string& why) {
+    std::printf("     skipped %s: %s\n", test_case, why.c_str());
+}
 
-    bool open() {
+// Asked before a case builds its Pair, so that a system without such a renderer opens no window.
+bool no_hardware_renderer(const char* test_case) {
+    if (hardware_renderer_available()) return false;
+    print_skipped(test_case, "no renderer for the graphics card on this system");
+    return true;
+}
+
+struct Pair {
+    Window window{"sacred_test hardware renderer", kWidth, kHeight, kHidden};
+    SoftRenderer soft{kWidth, kHeight};
+    std::unique_ptr<Renderer> hardware;
+
+    bool open(const char* test_case) {
         DisplaySettings s;
         s.width = kWidth;
         s.height = kHeight;
         s.vsync = false;
         std::string why;
-        if (metal_available()) metal = create_metal_renderer(window, s, &why);
-        check(metal || !metal_available(), "Metal renderer created " + why);
-        return metal != nullptr;
+        hardware = create_hardware_renderer(window, s, &why);
+#if defined(_WIN32)
+        // d3d9.dll alone gives no device: a machine without a graphics card has none, like a system without renderer.
+        if (!hardware) print_skipped(test_case, why);
+#else
+        check(hardware != nullptr, "hardware renderer created " + why + " in " + test_case);
+#endif
+        return hardware != nullptr;
     }
 };
 
@@ -170,39 +188,42 @@ private:
 
 }  // namespace
 
-SACRED_TEST(metal_sprites_identical) {
+SACRED_TEST(hardware_sprites_identical) {
+    if (no_hardware_renderer(__func__)) return;
     Pair p;
-    if (!p.open()) return;
+    if (!p.open(__func__)) return;
     for (uint32_t seed = 1; seed <= 10; ++seed) {
-        const Image a = RandomFrame(*p.metal, seed, Content::UnscaledSprites).draw();
+        const Image a = RandomFrame(*p.hardware, seed, Content::UnscaledSprites).draw();
         const Image b = RandomFrame(p.soft, seed, Content::UnscaledSprites).draw();
         const Difference d = compare(a, b);
         check(d.pixels == 0, text("unscaled sprites, all blend modes, uploads within the frame", d));
     }
 }
 
-SACRED_TEST(metal_triangles_match) {
+SACRED_TEST(hardware_triangles_match) {
+    if (no_hardware_renderer(__func__)) return;
     Pair p;
-    if (!p.open()) return;
+    if (!p.open(__func__)) return;
     for (uint32_t seed = 1; seed <= 10; ++seed) {
-        const Image a = RandomFrame(*p.metal, seed, Content::Everything).draw();
+        const Image a = RandomFrame(*p.hardware, seed, Content::Everything).draw();
         const Image b = RandomFrame(p.soft, seed, Content::Everything).draw();
         const Difference d = compare(a, b);
         // Slanted edges are covered alike; the interpolated values may fall on the other side of a rounding step.
         check(d.pixels >= 0 && d.pixels * 100 < kWidth * kHeight, text("random triangles over each other", d));
         if (const char* out = std::getenv("SACRED_TEST_SHOTS"); out && seed == 1) {
-            save_bmp(std::string(out) + "/metal.bmp", a);
-            save_bmp(std::string(out) + "/metal-soft.bmp", b);
+            save_bmp(std::string(out) + "/hardware.bmp", a);
+            save_bmp(std::string(out) + "/hardware-soft.bmp", b);
         }
     }
 }
 
-SACRED_TEST(metal_coverage_identical) {
+SACRED_TEST(hardware_coverage_identical) {
+    if (no_hardware_renderer(__func__)) return;
     Pair p;
-    if (!p.open()) return;
+    if (!p.open(__func__)) return;
     Image got[2];
     int i = 0;
-    for (Renderer* r : {p.metal.get(), static_cast<Renderer*>(&p.soft)}) {
+    for (Renderer* r : {p.hardware.get(), static_cast<Renderer*>(&p.soft)}) {
         std::mt19937 rng(7);
         r->begin_frame(0xff000000u);
         for (int n = 0; n < 2000; ++n) {
@@ -220,10 +241,11 @@ SACRED_TEST(metal_coverage_identical) {
     check(d.pixels == 0, text("2000 triangles counted per pixel", d));
 }
 
-SACRED_TEST(metal_display_and_raster) {
+SACRED_TEST(hardware_display_and_raster) {
+    if (no_hardware_renderer(__func__)) return;
     Pair p;
-    if (!p.open()) return;
-    Renderer& r = *p.metal;
+    if (!p.open(__func__)) return;
+    Renderer& r = *p.hardware;
     const TextureId t = r.create_texture(Image(4, 4, 0xff336699u));
     DisplaySettings s = r.display();
     s.width = 500;

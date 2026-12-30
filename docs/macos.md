@@ -76,7 +76,7 @@ Gemessen am 22.12.2026 auf einem Apple M5 Max (`-preview game -vsync 0`, Hinterg
 | 1280x720 | 19 Bilder/s | rund 1.400 Bilder/s |
 | 3840x2160 | 3,5 Bilder/s | rund 700 Bilder/s |
 
-Vergleich mit dem CPU-Renderer: unskalierte Sprites in allen Mischmodi, die Abdeckung von 2.000 Dreiecken und der Ladebildschirm sind bitgleich (`metal_sprites_identical`, `metal_coverage_identical`). In 15 Bildern eines Autopilotlaufs weichen höchstens 0,21 % der Pixel ab, höchstens 0,12 % um mehr als 8 Stufen: einzelne Punkte an Kanten, an denen die Abtastung genau zwischen zwei Texeln liegt. Der Bericht des Autopiloten ist mit beiden gleich.
+Vergleich mit dem CPU-Renderer: unskalierte Sprites in allen Mischmodi, die Abdeckung von 2.000 Dreiecken und der Ladebildschirm sind bitgleich (`hardware_sprites_identical`, `hardware_coverage_identical`). In 15 Bildern eines Autopilotlaufs weichen höchstens 0,21 % der Pixel ab, höchstens 0,12 % um mehr als 8 Stufen: einzelne Punkte an Kanten, an denen die Abtastung genau zwischen zwei Texeln liegt. Der Bericht des Autopiloten ist mit beiden gleich.
 
 ## Filme
 
