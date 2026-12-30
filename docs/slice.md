@@ -29,11 +29,12 @@ uv run --no-project python -I tools/oracle/native/run.py <new folder> .local/ora
 | `save-state.txt` | `s7-laden` | `--seconds 300` | saves with a known state: `saves/GAME00-hand.PAK`, `saves/GAME00-gelaufen.PAK` |
 | `save-world.txt` | | | saves with a known world state; later steps are appended to `<output>/cmd.txt` by hand |
 | `save-gold.txt` | `s7-gold` | `--put GAME00-tuer.PAK Save/GAME01.PAK --seconds 300` | sells and buys at a merchant; pictures and saves with 52, 252 and 121 gold |
+| `walk-to-and-fro.txt` | `walk-to-and-fro` | `--seconds 500` | the hero at the place where he turns round at a way point, five runs at 60 frames per second, one line per frame in `log.txt` |
 | `save-load-engine.txt`, `save-resave.txt` | | `--put <file> Save/GAME01.PAK` | does the original read a save the engine wrote? |
 
 Sacred runs only once at a time: a second instance exits at once, so scenarios run one after another. Saves and pictures are game data and stay out of the repo.
 
-Scenario commands: `move x y`, `click [x y [hold_ms]]`, `rclick [x y [hold_ms]]`, `key <virtual key> [hold_ms]`, `type <text>`, `sleep <ms>`, `shot <name>`, `burst <name> <count> <pause_ms>`, `copy <file in the game> <name in the output folder>`, `quit`. The hook has more commands for reading and changing the game's state, listed at the top of `hook.cpp`. Names for `shot` and `copy` may point into a sibling folder (`..\saves\GAME01.PAK`).
+Scenario commands: `move x y`, `click [x y [hold_ms]]`, `rclick [x y [hold_ms]]`, `key <virtual key> [hold_ms]`, `type <text>`, `sleep <ms>`, `shot <name>`, `burst <name> <count> <pause_ms>`, `copy <file in the game> <name in the output folder>`, `quit`. The hook has more commands for reading and changing the game's state, listed at the top of `hook.cpp`. `walk <x> <y>` orders a run to a point on the ground, `clock <n>` lets the game count exactly 1/n s per frame however slow the software device is, and `trace <ms>` (after `clock`) logs place, way point, frame of the last search and world tick of the hero in every frame. Names for `shot` and `copy` may point into a sibling folder (`..\saves\GAME01.PAK`).
 
 ## What the hidden desktop needs
 

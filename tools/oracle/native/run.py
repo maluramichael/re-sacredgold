@@ -181,6 +181,8 @@ def main():
         os.makedirs(os.path.dirname(target), exist_ok=True)
         shutil.copyfile(file, target)
     dll = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hook.dll")
+    if not os.path.isfile(dll):  # the game would run its whole time without a hook
+        sys.exit("hook.dll is missing: run tools/oracle/native/build.py first")
     os.makedirs(out, exist_ok=True)
     cmd_file = os.path.join(out, "cmd.txt")
     if args.scenario:

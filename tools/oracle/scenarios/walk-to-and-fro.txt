@@ -1,0 +1,48 @@
+# SAC-6743: the hero at 787,4775, where he turns round at the first way point. As s6.txt up to the chapel, then five
+# runs at a fixed 60 frames per second. About 6 min; result in docs/abweichungen.md.
+move 1000 600
+sleep 30000
+click 512 288
+sleep 3000
+click 215 380
+sleep 2000
+click 600 714
+sleep 165000
+click 370 625
+sleep 3000
+click 350 462
+sleep 3000
+click 350 448
+sleep 3000
+move 1000 600
+sleep 1000
+hp 1 999999 999999
+tp 787 4775
+sleep 3000
+clock 60
+tp 787 4775
+sleep 3100
+hp 1 999999 999999
+walk 42042 255634
+trace 36000
+tp 787 4775
+sleep 3200
+hp 1 999999 999999
+walk 42042 255634
+trace 36000
+tp 787 4775
+sleep 3300
+hp 1 999999 999999
+walk 42042 255634
+trace 36000
+tp 787 4775
+sleep 3400
+hp 1 999999 999999
+walk 42042 255634
+trace 36000
+tp 787 4775
+sleep 3500
+hp 1 999999 999999
+walk 42042 255634
+trace 36000
+quit

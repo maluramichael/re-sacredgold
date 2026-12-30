@@ -5,7 +5,8 @@
 //   move <x> <y> | click [<x> <y> [<hold ms>]] | rclick [<x> <y> [<hold ms>]] | key <vk> [<hold ms>] | type <text>
 //   sleep <ms> | shot <name> | burst <name> <count> <pause ms> | copy <file in the game> <name in the output> | quit
 //   windows | stacks | hero | near <cells> | find <type> | obj <id> | funcs [<filter>] | hp <id> <current> [<max>]
-//   run <script function> | tp <cx> <cy> | attack <death function>
+//   run <script function> | tp <cx> <cy> | attack <death function> | walk <x> <y> (world units, ground) | trace <ms>
+//   clock <frames per s>
 // x, y are client pixels. All answers go to ORIG_LOG. Addresses are those of Sacred.exe 2.28 (md5 b35c68aa...).
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
@@ -16,6 +17,7 @@
 #include <cstring>
 #include <cstdint>
 #include <tlhelp32.h>
+#include <intrin.h>
 #include <vector>
 #include "blend.h"
 
@@ -223,13 +225,57 @@ void* nudged(IDirect3DDevice7* dev, DWORD fvf, void* v, DWORD count) {
     }
     return g_moved.data();
 }
+// One line of "trace": the hero as the game leaves him at the end of a frame.
+struct Sample {
+    unsigned frame, searched;
+    int x, y, next, points, to_x, to_y;
+    float tick;
+};
+std::vector<Sample> g_samples;
+volatile LONG g_tracing;
+void sample_hero();
+
+// "clock": the game's frame timer (0x641520) advances by the same time in every frame, as at its own limit of 60 frames
+// a second (0x60EA54), however slow the software device is. Frames without a picture are not drawn.
+volatile LONG g_clock;  // frames per second, 0: the real clock
+bool drawn() { return !g_clock || g_shot_pending; }
+BOOL WINAPI my_QueryPerformanceCounter(LARGE_INTEGER* out) {
+    static LARGE_INTEGER now, frequency;
+    const uintptr_t from = reinterpret_cast<uintptr_t>(_ReturnAddress());
+    if (!g_clock || from < 0x641520 || from >= 0x64167B) {
+        const BOOL ok = QueryPerformanceCounter(out);
+        if (!g_clock) now = *out;
+        return ok;
+    }
+    if (!frequency.QuadPart) QueryPerformanceFrequency(&frequency);
+    // The limit waits until at least 1/60 s has passed: a microsecond more, never less.
+    sample_hero();
+    now.QuadPart += frequency.QuadPart / g_clock + frequency.QuadPart / 1000000;
+    *out = now;
+    return TRUE;
+}
 HRESULT STDMETHODCALLTYPE my_Draw(IDirect3DDevice7* self, DWORD prim, DWORD fvf, void* v, DWORD nv, DWORD fl) {
+    if (!drawn()) return D3D_OK;
     return g_draw(self, prim, fvf, nudged(self, fvf, v, nv), nv, fl);
 }
 HRESULT STDMETHODCALLTYPE my_DrawIndexed(IDirect3DDevice7* self, DWORD prim, DWORD fvf, void* v, DWORD nv, WORD* ix,
                                          DWORD ni, DWORD fl) {
+    if (!drawn()) return D3D_OK;
     if (blend::draw(self, prim, fvf, v, ix, ni)) return D3D_OK;
     return g_drawIndexed(self, prim, fvf, nudged(self, fvf, v, nv), nv, ix, ni, fl);
+}
+typedef HRESULT(STDMETHODCALLTYPE* DrawVBFn)(IDirect3DDevice7*, DWORD, IDirect3DVertexBuffer7*, DWORD, DWORD, DWORD);
+typedef HRESULT(STDMETHODCALLTYPE* DrawIndexedVBFn)(IDirect3DDevice7*, DWORD, IDirect3DVertexBuffer7*, DWORD, DWORD,
+                                                    WORD*, DWORD, DWORD);
+DrawVBFn g_drawVB;
+DrawIndexedVBFn g_drawIndexedVB;
+HRESULT STDMETHODCALLTYPE my_DrawVB(IDirect3DDevice7* self, DWORD prim, IDirect3DVertexBuffer7* vb, DWORD at, DWORD nv,
+                                    DWORD fl) {
+    return drawn() ? g_drawVB(self, prim, vb, at, nv, fl) : D3D_OK;
+}
+HRESULT STDMETHODCALLTYPE my_DrawIndexedVB(IDirect3DDevice7* self, DWORD prim, IDirect3DVertexBuffer7* vb, DWORD at,
+                                           DWORD nv, WORD* ix, DWORD ni, DWORD fl) {
+    return drawn() ? g_drawIndexedVB(self, prim, vb, at, nv, ix, ni, fl) : D3D_OK;
 }
 HRESULT STDMETHODCALLTYPE my_CreateDevice(void* self, REFCLSID id, IDirectDrawSurface7* s, void** out) {
     const HRESULT hr = g_createDevice(self, id, s, out);
@@ -240,6 +286,10 @@ HRESULT STDMETHODCALLTYPE my_CreateDevice(void* self, REFCLSID id, IDirectDrawSu
         if (p != reinterpret_cast<void*>(my_Draw)) g_draw = reinterpret_cast<DrawFn>(p);
         void* d = swap_slot(*out, 26, reinterpret_cast<void*>(my_DrawIndexed));
         if (d != reinterpret_cast<void*>(my_DrawIndexed)) g_drawIndexed = reinterpret_cast<DrawIndexedFn>(d);
+        void* b = swap_slot(*out, 31, reinterpret_cast<void*>(my_DrawVB));
+        if (b != reinterpret_cast<void*>(my_DrawVB)) g_drawVB = reinterpret_cast<DrawVBFn>(b);
+        void* i = swap_slot(*out, 32, reinterpret_cast<void*>(my_DrawIndexedVB));
+        if (i != reinterpret_cast<void*>(my_DrawIndexedVB)) g_drawIndexedVB = reinterpret_cast<DrawIndexedVBFn>(i);
     }
     return hr;
 }
@@ -372,6 +422,19 @@ void game_command(const char* line) {
         logf("tp %d %d", cx, cy);
         show(1);
     } else if (!strcmp(verb, "hero")) {
+        show(1);
+    } else if (!strcmp(verb, "walk")) {
+        // The hero's own order to run to a point, as a click leaves it for the walk state (0x4F4770).
+        int x = 0, y = 0;
+        char* hero = object(1);
+        if (hero && sscanf(arg, "%d %d", &x, &y) == 2) {
+            memset(hero + 0x154, 0, 0x24);
+            *reinterpret_cast<int*>(hero + 0x158) = x;
+            *reinterpret_cast<int*>(hero + 0x15C) = y;
+            *reinterpret_cast<int*>(hero + 0x1F8) = 2;                 // gait: run
+            *reinterpret_cast<unsigned short*>(hero + 0x152) = 0;      // walk state: search a way
+            *reinterpret_cast<unsigned short*>(hero + 0x150) = 1;      // action: walk
+        }
         show(1);
     } else if (!strcmp(verb, "obj")) {
         show(unsigned(atoi(arg)));
@@ -576,6 +639,41 @@ void shot(const char* name) {
     if (InterlockedExchange(&g_shot_pending, 0)) logf("no frame for shot %s", name);
 }
 
+// Game thread, between two frames (only while "clock" runs).
+void sample_hero() {
+    const char* hero = g_tracing ? object(1) : nullptr;
+    if (!hero) return;
+    Sample a;
+    a.frame = *reinterpret_cast<unsigned*>(0xCD7A50);
+    a.searched = rd<unsigned>(hero, 0x385);  // frame of the last search
+    a.x = rd<int>(hero, 0x1C), a.y = rd<int>(hero, 0x20);
+    a.next = rd<int>(hero, 0x36D), a.points = rd<int>(hero, 0x371);
+    a.to_x = rd<int>(hero, 0x2F5), a.to_y = rd<int>(hero, 0x2F9);
+    a.tick = *reinterpret_cast<float*>(0xAD6EFC);  // time since the last tick of the world
+    g_samples.push_back(a);
+    if (rd<unsigned short>(hero, 0x150) != 1 && g_samples.size() > 60) InterlockedExchange(&g_tracing, 0);
+}
+
+// Logs the hero in every frame for <ms>, or until he has arrived. Needs "clock".
+void trace(DWORD ms) {
+    g_samples.clear();
+    InterlockedExchange(&g_tracing, 1);
+    for (const DWORD start = GetTickCount(); g_tracing && GetTickCount() - start < ms;) Sleep(10);
+    InterlockedExchange(&g_tracing, 0);
+    Sleep(500);  // the frame under way
+    int turns = 0, cx = 0, cy = 0;
+    for (const Sample& a : g_samples) {
+        const int nx = int(a.x / 53.6656), ny = int(a.y / 53.6656);
+        turns += nx != cx || ny != cy;
+        cx = nx, cy = ny;
+        logf("  trace %u cell=%d,%d at %d,%d point %d/%d first %d,%d searched %u tick %.5f", a.frame - g_samples[0].frame,
+             nx, ny, a.x, a.y, a.next, a.points, int(a.to_x / 53.6656), int(a.to_y / 53.6656),
+             a.searched - g_samples[0].frame, a.tick);
+    }
+    logf("trace end: %u frames, %d cells, %s", unsigned(g_samples.size()), turns, g_samples.empty() ? "no clock" : "");
+    show(1);
+}
+
 void execute(const char* line) {
     char verb[32] = "", a[128] = "", b[32] = "", c[32] = "";
     const int n = sscanf(line, "%31s %127s %31s %31s", verb, a, b, c);
@@ -595,6 +693,14 @@ void execute(const char* line) {
     }
     if (!strcmp(verb, "attack")) {
         attack(a);
+        return;
+    }
+    if (!strcmp(verb, "clock")) {
+        InterlockedExchange(&g_clock, atoi(a));
+        return;
+    }
+    if (!strcmp(verb, "trace")) {
+        trace(DWORD(atoi(a)));
         return;
     }
     if (!strcmp(verb, "stacks")) {
@@ -708,6 +814,7 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     block("dsound.dll", "DirectSoundCreate8", reinterpret_cast<void*>(my_DirectSoundCreate));
     redirect_film_sound();
     g_createEx = reinterpret_cast<CreateExFn>(patch_import("DDRAW.dll", "DirectDrawCreateEx", reinterpret_cast<void*>(my_CreateEx)));
+    patch_import("KERNEL32.dll", "QueryPerformanceCounter", reinterpret_cast<void*>(my_QueryPerformanceCounter));
     g_handled = CreateEventA(nullptr, TRUE, FALSE, nullptr);
     AddVectoredExceptionHandler(1, on_crash);
     CreateThread(nullptr, 0, commands, GetThreadDesktop(GetCurrentThreadId()), 0, nullptr);
