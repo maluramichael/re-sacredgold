@@ -64,7 +64,7 @@ Belegt (Speicher und Exe), so in der Engine (`engine/game/game.cpp`, Tests `walk
 
 | Verhalten | Original | Beleg |
 |---|---|---|
-| Loslassen nach kurzem Klick | noch ein Befehl auf den Punkt, den der Zeiger dann meint; zieht die Maus vorher weg, geht der Held dorthin | gemessen (e1, f2, h2: neues Ziel einen Takt nach dem ersten); Stelle in der Exe nicht gelesen. Native run at 60 frames per second (`s8-laufen.txt`): the order comes at the next world tick after the button went up and takes the pointer of that moment, a mouse that left 50 ms after it already counts |
+| Loslassen nach kurzem Klick | noch ein Befehl auf den Punkt, den der Zeiger dann meint; zieht die Maus vorher weg, geht der Held dorthin | gemessen (e1, f2, h2: neues Ziel einen Takt nach dem ersten); Stelle in der Exe nicht gelesen. Native run at 60 frames per second (`s8-laufen.txt`): both orders come at a world tick. The one after the release takes the pointer of that tick, a mouse that left 50 ms after the release already counts; a click that is pressed and released between two ticks gives only this second order |
 | Ziel eines Klicks | der Punkt unter dem Zeiger, wenn er auf dem Boden in der gefundenen Zelle liegt, sonst deren Mitte | `0x616AD0` (Ende bei `0x616EFB`); gemessen: draußen 173983,135805 (der Zeiger), in der Kapelle Zellmitten |
 | Tempo | Laufen 296, Gehen (Umschalt) 115 Einheiten/s | `+0x375`, `0x4F75F0` |
 | Wegpunkte | gerader Weg nur das Ziel; gesucht die Zellmitten, vor einem Schrägschritt um 14 in dessen Richtung versetzt, höchstens 12 | `0x4F7710`, Tabelle `0x9556E0`, `0x4F7A47`; gemessen 3239,75/2520,76 |
