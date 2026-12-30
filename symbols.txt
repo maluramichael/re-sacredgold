@@ -169,6 +169,7 @@ g_search_grid 0xABA8F8 l
 g_world 0xAD3560 l
 g_object_manager 0xAD5C40 l
 g_frame_counter 0xCD7A50 l
+g_game_time 0xCD7A60 l
 Movie_Player 0x17E9FC8 l
 Settings_DetailLevel 0x182EE78 l
 ObjectManager_Move 0x5FCCB0 f
