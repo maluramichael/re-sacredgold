@@ -28,6 +28,7 @@ struct StepState {  // Zustand des laufenden Schritts, bei jedem neuen Schritt g
     int far_n = 0, wander = 0;
     bool jumped = false;         // "gate": between two looks he was suddenly far away, that is the teleport ...
     int jump_x = 0, jump_y = 0;  // ... and the cell he left
+    int seen_x = 0, seen_y = 0;  // "gate": where he stood when the step last ran
     bool onto = false;           // "gate": he has to step onto the cell itself
     int onto_tries = 0;
     uint64_t walked = 0;  // Bild des letzten Klicks zum Laufen

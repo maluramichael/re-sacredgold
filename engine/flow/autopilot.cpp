@@ -57,6 +57,7 @@ constexpr int kArtRest = 30 * kHz;  // frames before he tries that art again
 constexpr int kWaryLeg = 2 * kHz / 3;  // while wary he clicks on before he has arrived
 constexpr int kWokenBy = 16;           // cells: with a sleeping enemy so near he does not rest or tidy up
 constexpr int kWalkOn = 3 * kHz;       // frames before he strikes again
+constexpr int kJumpCells = 30;         // farther from one look to the next is a teleport
 
 struct Verb {
     const char* name;
@@ -82,18 +83,9 @@ bool safe_point(const AutopilotView& v, float x, float y) {
     return x >= r.x + 0.07f * r.w && x <= r.x + 0.87f * r.w && y >= r.y + 0.10f * r.h && y <= r.y + 0.80f * r.h;
 }
 
-// A click left of the window does nothing (app/game_shell.cpp takes mouse_x >= 0 only). After 30 such clicks in a row
-// the point moves into the picture: that click walks him towards the foe.
-bool into_window(const AutopilotView& v, float& x, float& y, int& outside) {
+bool in_window(const AutopilotView& v, float x, float y) {
     const RectF r = click_window(v);
-    if (x >= r.x) {
-        outside = 0;
-        return true;
-    }
-    if (++outside <= 30) return true;
-    x = r.x + 0.07f * r.w;
-    y = (std::min)((std::max)(y, r.y + 0.10f * r.h), r.y + 0.80f * r.h);
-    return true;
+    return x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 }
 
 // Liegt an der Zelle noch eine Klickfläche eines Skripts (auf irgendeiner Ebene)?
@@ -407,24 +399,47 @@ void Autopilot::use_click(AutopilotView& v, uint32_t id, bool creature) {
     queue_.push_back(m);
 }
 
+namespace {
+
+// The points of a figure he aims at, as shares of its frame: down the middle first, then the whole of it.
+constexpr float kAimAcross[] = {0.5f, 0.25f, 0.75f, 0.1f, 0.9f};
+constexpr float kAimDown[] = {0.5f, 0.3f, 0.7f, 0.1f, 0.9f};
+
+// Whether a click can reach this foe: the game takes none beside its picture.
+bool in_picture(AutopilotView& v, uint32_t enemy) {
+    for (const scene::ActorHit& h : v.hits()) {
+        if (h.kind != scene::ActorHit::Creature || h.id != enemy) continue;
+        for (const float side : kAimAcross)
+            for (const float f : kAimDown)
+                if (in_window(v, h.x0 + side * (h.x1 - h.x0), h.y0 + f * (h.y1 - h.y0))) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
 void Autopilot::attack_click(AutopilotView& v, uint32_t enemy, bool right) {
+    if (!in_picture(v, enemy)) {
+        if (const game::Creature* c = creature_by_id(*v.session(), enemy)) walk_click(v, c->cell_x(), c->cell_y());
+        return;
+    }
     queue_.push_back(Micro());
     Micro m;
     m.op = Micro::Op::Aim;
     m.right = right;
     m.aim = [this, &v, enemy](float& x, float& y) {
         float any_x = -1, any_y = -1;
-        // Erst die Mittelachse, dann die ganze Figur.
-        for (const float side : {0.5f, 0.25f, 0.75f, 0.1f, 0.9f}) {
+        for (const float side : kAimAcross) {
             for (const scene::ActorHit& h : v.hits()) {
                 if (h.kind != scene::ActorHit::Creature || h.id != enemy) continue;
-                for (const float f : {0.5f, 0.3f, 0.7f, 0.1f, 0.9f}) {
+                for (const float f : kAimDown) {
                     x = h.x0 + side * (h.x1 - h.x0);
                     y = h.y0 + f * (h.y1 - h.y0);
+                    if (!in_window(v, x, y)) continue;
                     const AutopilotPick k = v.pick(x, y);
                     // dort ginge der Klick nicht an den Gegner
                     if (!k.enemy || k.creature || k.object || v.over_bar(x, y)) continue;
-                    if (k.enemy == enemy) return into_window(v, x, y, outside_);
+                    if (k.enemy == enemy) return true;
                     any_x = x, any_y = y;  // ein anderer Gegner steht davor: der tut es auch
                 }
             }
@@ -626,9 +641,11 @@ Autopilot::Step Autopilot::step_gate(AutopilotView& v, const RouteStep& s) {
     // Ein Sprung des Helden um mehr als 30 Zellen von einem Bild zum nächsten ist der Teleport durch das Tor, auch wenn
     // er nicht bei der angegebenen Zielstelle landet (Zielstelle 0 0, wenn sie nicht bekannt ist).
     constexpr int kOnWay = 1, kBack = 2;
-    const bool jumped = st_.jumped;
+    // In a fight he can go through it and come back before this step looks again: that was no way through.
+    const bool jumped = st_.jumped && cells(h.cell_x(), h.cell_y(), st_.seen_x, st_.seen_y) > kJumpCells;
     const bool elsewhere = !named && cells(st_.jump_x, st_.jump_y, gate_x_, gate_y_) > kPortalReach;
     st_.jumped = false;
+    st_.seen_x = h.cell_x(), st_.seen_y = h.cell_y();
     if (jumped) {
         say(format("gate: Teleport nach %d,%d", h.cell_x(), h.cell_y()));
         // Far from this gate he stepped on another one (the one he has just come out of): back through it.
@@ -1459,6 +1476,7 @@ bool Autopilot::use_art(AutopilotView& v, uint32_t enemy) {
     const int n = (std::min)(5, game::art_slot_count(hero));
     const auto* foe = session->combat().fight(enemy);
     const int health = foe ? foe->health : 0;
+    if (!in_picture(v, enemy)) return false;
     if (art_try_.id && art_try_.enemy == enemy) {  // what the last art did to him
         art_try_.vain = health < art_try_.health ? 0 : art_try_.vain + 1;
         if (art_try_.vain >= kVainArts) {  // nothing, again: the weapon has its turn for a while
@@ -1767,8 +1785,8 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
                 still_x_ = h.cell_x(), still_y_ = h.cell_y(), still_since_ = frames_;
                 continue;
             }
-            // Looked at in every frame, also while he fights: a foe can draw him farther than that from the way.
-            if (st_.phase > 0 && still_x_ >= 0 && cells(h.cell_x(), h.cell_y(), still_x_, still_y_) > 30)
+            // At every look, also while he fights: a foe can draw him farther than that from the way.
+            if (st_.phase > 0 && still_x_ >= 0 && cells(h.cell_x(), h.cell_y(), still_x_, still_y_) > kJumpCells)
                 st_.jumped = true, st_.jump_x = still_x_, st_.jump_y = still_y_;
             const bool travels = s.verb == "walk" || s.verb == "march" || s.verb == "gate" || s.verb == "open";
             if (h.cell_x() != still_x_ || h.cell_y() != still_y_ || !travels) {

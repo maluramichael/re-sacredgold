@@ -181,6 +181,7 @@ private:
     bool train(AutopilotView& v);
     // Ein Klick auf den Boden Richtung Zelle; solange der Held noch läuft, wartet er ihn ab (höchstens 2 s).
     void walk_click(AutopilotView& v, int cx, int cy);
+    // A click on this foe, or on the way to him while no point of him is in the picture.
     void attack_click(AutopilotView& v, uint32_t enemy, bool right = false);
     void use_click(AutopilotView& v, uint32_t id, bool creature = false);
     // Geht auf die Kreatur zu; true, wenn er nah genug zum Ansprechen steht.
@@ -251,10 +252,10 @@ private:
         int vain = 0;    // arts in a row that took none of it
     };
     ArtTry art_try_;
-    int arts_used_ = 0, scavenged_ = 0;  // für den Bericht
-    int sold_ = 0, bought_ = 0;          // items sold and healing potions bought, for the report
-    int resting_ = 0, rested_ = 0, aim_misses_ = 0, outside_ = 0;  // rest frames, foe clicks missed or left of view
-    RouteStep errand_;                                             // the detour to a merchant; empty verb: none
+    int arts_used_ = 0, scavenged_ = 0;              // für den Bericht
+    int sold_ = 0, bought_ = 0;                      // items sold and healing potions bought, for the report
+    int resting_ = 0, rested_ = 0, aim_misses_ = 0;  // rest frames, clicks that found no point of the foe
+    RouteStep errand_;                               // the detour to a merchant; empty verb: none
     uint64_t errand_since_ = 0, errand_limit_ = 0;
     std::deque<RouteStep> supply_;             // what is left to do of a way back for potions
     std::map<uint32_t, game::CellPos> shops_;  // merchants he traded with, by creature

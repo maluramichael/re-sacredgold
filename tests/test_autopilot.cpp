@@ -362,10 +362,11 @@ struct HuntResult {
     AutopilotResult result = AutopilotResult::Running;
     std::string report;
     size_t cells = 0;  // from which he struck
+    int beside = 0;    // clicks beside the picture, which the game does not take
 };
 
-// The hero before the chapel hunts one orc three cells away that he cannot hurt.
-HuntResult hunt_unhurt(const std::string& game_dir, const std::string& route) {
+// The hero before the chapel hunts one orc that he cannot hurt, three cells away or on the cell named.
+HuntResult hunt_unhurt(const std::string& game_dir, const std::string& route, game::CellPos at = {3240, 2527, 0}) {
     const Vfs vfs(game_dir, "");
     game::SessionConfig cfg;
     cfg.hero.hero_class = 1;
@@ -380,8 +381,8 @@ HuntResult hunt_unhurt(const std::string& game_dir, const std::string& route) {
     orc.type = 76;
     orc.name = "TheLeader";
     orc.hostile = true;
-    orc.x = orc.home_x = game::cell_center_units(3240);
-    orc.y = orc.home_y = game::cell_center_units(2527);
+    orc.x = orc.home_x = game::cell_center_units(at.x);
+    orc.y = orc.home_y = game::cell_center_units(at.y);
     FoeView v(s);
     v.foe = s.population().add_creature(orc).id;
     s.combat().ensure(v.foe)->health = 4418;
@@ -396,7 +397,9 @@ HuntResult hunt_unhurt(const std::string& game_dir, const std::string& route) {
         game::Game& g = s.game();
         game::CellPos c;
         if (f.left && !left) {
-            if (v.pick(f.mouse_x, f.mouse_y).enemy) {
+            if (f.mouse_x < 0 || f.mouse_y < 0 || f.mouse_x >= v.width() || f.mouse_y >= v.height()) {
+                ++out.beside;
+            } else if (v.pick(f.mouse_x, f.mouse_y).enemy) {
                 g.stop();
                 v.struck_from.insert({g.hero().cell_x(), g.hero().cell_y()});
             } else if (game::screen_to_cell(s.terrain(), v.view, f.mouse_x, f.mouse_y, 0, c)) {
@@ -425,6 +428,14 @@ SACRED_TEST_DATA(autopilot_named_hunt_needs_the_kill) {
           "the report names him, his type and his health: " + line);
     check(r.report.find("Zeitgrenze") == std::string::npos, "he ends it himself, before the time limit");
     check(r.cells >= 6, "he tried the cells around him, struck from " + std::to_string(r.cells));
+}
+
+// Shaddar stood seven cells from her, 28 pixels left of the picture: 300 clicks went there, she did not take a step,
+// and the hunt gave him up unhurt (Vampiress, seed 1 on a99d812, SAC-7759).
+SACRED_TEST_DATA(autopilot_hunt_walks_to_a_foe_beside_the_picture) {
+    const HuntResult r = hunt_unhurt(game_dir, "limit 1200\nhunt 3230 2531 10\n", {3230, 2531, 0});
+    check(r.cells > 0, "he walks up to him and strikes");
+    check(r.beside == 0, "no click beside the picture, there were " + std::to_string(r.beside));
 }
 
 SACRED_TEST_DATA(autopilot_unnamed_hunt_gives_up) {
@@ -470,6 +481,10 @@ SACRED_TEST_DATA(autopilot_fight_is_no_teleport) {
     for (int x = 3238; x < 3280; ++x) looks(x, kFight);
     looks(3280, !kFight);
     check(pilot.result() == AutopilotResult::Running, "42 cells on in a fight: the gate is still to come");
+    looks(3380, kFight);
+    looks(3281, kFight);
+    looks(3281, !kFight);
+    check(pilot.result() == AutopilotResult::Running, "through the gate and back in a fight: still to come");
     looks(3380, !kFight);
     check(pilot.result() == AutopilotResult::Done, "100 cells from one look to the next: that is the teleport");
 }
