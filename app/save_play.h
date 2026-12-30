@@ -37,7 +37,6 @@ public:
     // Bytes sind der Grundstand (gamedata/original_save_write.h). Nie in den Ordner Save des Spiels: wer einen Stand
     // dort haben will, kopiert ihn selbst.
     void set_export(bool on) { export_ = on; }
-    bool can_export() const { return !base_.empty(); }
     std::string export_dir() const;
     // Eine andere Sitzung beginnt (neues Spiel, eigener Stand): der Grundstand gehört zur alten. Ein Stand des
     // Originals, der gerade geladen werden soll, behält ihn.

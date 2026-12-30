@@ -5,10 +5,10 @@
 // Meldungszeilen und Sprechblasen, Gold und Gegenstände der Ablage. Liest den Zustand von interact::Interaction
 // und gibt Klicks dorthin.
 //
-// Fenster nach OpenSacred docs/re/netscript.md "The window's layout" (dort am Code und an Bildern belegt): 640
-// breit, Text in der Breite 624 im Blocksatz, Zeilen zu 25, Name in 0xFFFFFF80, Texte weiß, Knöpfe grün und unter
-// dem Zeiger gelb, Knopfzeile gleichmäßig verteilt, Grund schwarz mit Alpha 160, mittig auf (512, 384). Eigene
-// Festlegung: ohne Bildnis und ohne die Randbilder 21, 34 und 55 (ein schmaler goldener Rand statt dessen).
+// Dialog window after OpenSacred docs/re/netscript.md "The window's layout": 640 wide, text 624 wide and justified,
+// lines 25 apart, name in 0xFFFFFFFF, text white, buttons green and yellow under the pointer, button row spread
+// evenly, background black with alpha 0x9F, centred on (512, 384). Frame pieces 21, 34 and 55 are drawn as in
+// InteractView::draw_window. Own decision: no portrait.
 #include <cstdint>
 #include <string>
 #include <vector>

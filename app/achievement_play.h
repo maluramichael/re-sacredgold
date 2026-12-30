@@ -50,8 +50,6 @@ public:
     }
     // Liste im Menü, solange sie offen ist.
     void feed(InternalMenu& menu, const game::GameSession& s) const;
-    const hud::AchievementToasts& toasts() const { return toasts_; }
-    const game::AchievementAccount& account() const { return account_; }
     const game::SessionStats& stats() const { return stats_.stats(); }
 
 private:

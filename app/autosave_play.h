@@ -27,13 +27,11 @@ public:
     // Einstellungen und Ort übernehmen; minutes_override > 0 (Startschalter -autosave-minutes) schaltet den Auto-Save
     // für diesen Lauf an und setzt den Abstand, ohne die Einstellung zu ändern.
     void configure(const UiSettings& s, const flow::AutosaveContext& where, double minutes_override);
-    bool enabled() const { return logic_.config().on; }
     // "Jetzt speichern" (Taste oder Menüzeile): wirkt im nächsten Bild.
     void request_now() { now_ = true; }
     void reset();
-    // Je Bild im Spiel. true: dieses Bild wurde gespeichert (Platz in last_slot).
+    // Je Bild im Spiel. true: dieses Bild wurde gespeichert.
     bool frame(const AutosaveScene& scene, SavePlay& saves, game::GameSession& s, interact::Interaction& in);
-    int last_slot() const { return slot_; }
     // Zeile fürs Menü: "Auto-Save: zuletzt Platz 97, nächster in 120 s", oder dass er hier aus ist.
     std::string status(bool german) const;
 

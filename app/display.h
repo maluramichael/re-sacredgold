@@ -18,7 +18,6 @@ class DisplayControl {
 public:
     explicit DisplayControl(const Options& opt);
 
-    RendererKind kind() const { return kind_; }
     // Einstellungen für den Start (Fenster mit -res, oder Vollbild).
     const DisplaySettings& initial() const { return initial_; }
 
