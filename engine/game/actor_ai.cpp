@@ -336,7 +336,8 @@ void CreatureBrain::step_off(Creature& c, const Hero& hero, Stride gait) {
 
 void CreatureBrain::follow(Creature& c, const Hero& hero, bool danger) {
     const double d = flat_length(c.x - hero.x, c.y - hero.y);
-    if (d > kPutNearFrom && (!c.moving() || !sector_loaded(c.x, c.y))) {
+    // On his way too (0x4F5EC0 to 0x4F5EE7): a gate can take the hero where no way leads from here (SAC-6751).
+    if (d > kPutNearFrom) {
         put_near(c, hero);
         return;
     }

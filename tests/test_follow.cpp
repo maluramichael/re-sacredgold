@@ -124,6 +124,22 @@ SACRED_TEST_DATA(follow_wilbur) {
     check(!loaded.creature(kWilbur).follows(), "39 entlässt ihn");
 }
 
+// SAC-6751: a companion who is walking when the hero goes through a gate comes along too. He used to walk on towards
+// the far hero until a wall stopped him, and Shareefa stayed behind in the cellar of the monastery (27_buch).
+SACRED_TEST_DATA(follow_walking_through_gate) {
+    Camp c(game_dir);
+    c.hero_to(2840, 3198);
+    c.call("OrkChampionTot43");  // opens the door of the hut
+    c.call("Exit43");
+    check(c.s->game().walk_to_cell(game::CellPos{2814, 3197, 0}), "way to the west");
+    for (int i = 0; i < 100 && !c.creature(kWilbur).moving(); ++i) c.run(0.1);
+    check(c.creature(kWilbur).moving(), "he walks: " + where(c));
+    c.hero_to(2910, 3390);
+    check(c.away(kWilbur) <= 1100, "put near her at once: " + where(c));
+    c.run(10.0);
+    check(c.away(kWilbur) <= 300, "and beside her: " + where(c));
+}
+
 // Karte 3612: SetTimer an Quest 45. Das erste Gespräch mit Wilbur stellt nur den Zeitgeber, nach 2 Spielminuten
 // (5 s) läuft Cutscene1 mit dem Film des zweiten Akts; der Zeitgeber steht im Spielstand.
 SACRED_TEST_DATA(follow_timer_cutscene) {
