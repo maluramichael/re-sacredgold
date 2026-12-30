@@ -15,7 +15,8 @@
 //   answer <n>              Knopf n des offenen Fensters anklicken
 //   close                   alle Fenster mit ihrem ersten Knopf schließen
 //   talk <Name>             zur Kreatur des Namens gehen und sie anklicken, bis ihr Fenster offen ist
-//   touch <Name>            zur Kreatur gehen und sie einmal anklicken, ohne auf ein Fenster zu warten
+//   touch <name>            walk up to the creature and click it once, without waiting for a window; a container with
+//                           that name (the pump switch of the dam): click it until it is open
 //   open <cx> <cy>          den Behälter in der Zelle anklicken, bis er geleert ist
 //   walk <cx> <cy> [r]      auf den Boden klicken, bis der Held höchstens r Zellen entfernt ist (Vorgabe 1)
 //   march <cx> <cy> [r]     weit entferntes Ziel: Weg über die ganze Karte planen (flow/autopilot_march.h) und ihn

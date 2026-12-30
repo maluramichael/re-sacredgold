@@ -372,6 +372,27 @@ void Autopilot::walk_click(AutopilotView& v, int cx, int cy) {
     queue_.push_back(m);
 }
 
+namespace {
+
+// The points of a thing or a talking figure he clicks on, as shares of its frame.
+constexpr float kUsePoints[][2] = {{0.5f, 0.5f}, {0.5f, 0.3f}, {0.5f, 0.7f}, {0.3f, 0.5f}, {0.7f, 0.5f}, {0.5f, 0.9f}};
+
+// The foe drawn before all points of this thing: no click reaches it while he stands there. 0: none.
+uint32_t foe_before(AutopilotView& v, uint32_t object) {
+    uint32_t foe = 0;
+    for (const scene::ActorHit& h : v.hits()) {
+        if (h.kind != scene::ActorHit::Object || h.id != object) continue;
+        for (const auto& p : kUsePoints) {
+            const AutopilotPick k = v.pick(h.x0 + p[0] * (h.x1 - h.x0), h.y0 + p[1] * (h.y1 - h.y0));
+            if (k.object == object) return 0;
+            if (k.enemy) foe = k.enemy;
+        }
+    }
+    return foe;
+}
+
+}  // namespace
+
 void Autopilot::use_click(AutopilotView& v, uint32_t id, bool creature) {
     queue_.push_back(Micro());
     Micro m;
@@ -387,8 +408,7 @@ void Autopilot::use_click(AutopilotView& v, uint32_t id, bool creature) {
         for (const scene::ActorHit& h : v.hits()) {
             if (h.kind != kind || h.id != id) continue;
             const float w = h.x1 - h.x0, t = h.y1 - h.y0;
-            const float at[][2] = {{0.5f, 0.5f}, {0.5f, 0.3f}, {0.5f, 0.7f}, {0.3f, 0.5f}, {0.7f, 0.5f}, {0.5f, 0.9f}};
-            for (const auto& p : at) {
+            for (const auto& p : kUsePoints) {
                 x = h.x0 + p[0] * w;
                 y = h.y0 + p[1] * t;
                 if (hit(x, y)) return true;
@@ -829,30 +849,13 @@ Autopilot::Step Autopilot::step_march(AutopilotView& v, const RouteStep& s) {
     return Step::Busy;
 }
 
-Autopilot::Step Autopilot::touch_object(AutopilotView& v, const game::WorldObject& o) {
-    const game::Hero& h = v.session()->game().hero();
-    const int away = cells(h.cell_x(), h.cell_y(), o.cx, o.cy);
-    // Used when the walk after the click ended beside it. A blow at a foe in between drops the order: click again,
-    // at most eight times (a thing he uses from farther off).
-    if (st_.tries > 0 && h.gait == game::Gait::Stand && (away <= 2 || st_.tries >= 8)) return Step::Done;
-    if (away > 6) {
-        walk_click(v, o.cx, o.cy);
-        cooldown_ = 30;
-        return Step::Busy;
-    }
-    ++st_.tries;
-    use_click(v, o.id);
-    cooldown_ = 120;
-    return Step::Busy;
-}
-
 Autopilot::Step Autopilot::step_talk(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
     const interact::Interaction* in = v.interaction();
     if (!session || !in || v.state() != State::Playing) return Step::Busy;
     const game::Creature* c = session->population().find_creature(s.args[0]);
-    if (!c && s.verb == "touch") {  // a named thing with a function (the pump switch of the dam, res:SCHALTER_STAUDAMM)
-        if (const game::WorldObject* o = session->population().find_object(s.args[0])) return touch_object(v, *o);
+    if (!c && s.verb == "touch") {  // the pump switch of the dam (res:SCHALTER_STAUDAMM) is a container to the game
+        if (const game::WorldObject* o = session->population().find_object(s.args[0])) return open_container(v, *o);
     }
     if (!c) {
         // Was er angeklickt hat und danach weg ist, hat sich durch sein eigenes Gespräch entfernt (das Dämonenhorn
@@ -894,8 +897,7 @@ void Autopilot::click_creature(AutopilotView& v, uint32_t id) {
 
 Autopilot::Step Autopilot::step_open(AutopilotView& v, const RouteStep& s) {
     game::GameSession* session = v.session();
-    const interact::Interaction* in = v.interaction();
-    if (!session || !in || v.state() != State::Playing) return Step::Busy;
+    if (!session || !v.interaction() || v.state() != State::Playing) return Step::Busy;
     const int cx = number(s, 0), cy = number(s, 1);
     const game::WorldObject* box = nullptr;
     for (const game::WorldObject& o : session->population().objects())
@@ -904,21 +906,33 @@ Autopilot::Step Autopilot::step_open(AutopilotView& v, const RouteStep& s) {
         fail("kein Behälter in der Zelle");
         return Step::Failed;
     }
-    if (in->container_emptied(*box)) {
+    return open_container(v, *box);
+}
+
+Autopilot::Step Autopilot::open_container(AutopilotView& v, const game::WorldObject& box) {
+    if (v.interaction()->container_emptied(box)) {
         cooldown_ = 60;
         return Step::Done;
     }
-    const game::Hero& h = session->game().hero();
-    if (cells(h.cell_x(), h.cell_y(), cx, cy) > 6) {
-        walk_click(v, cx, cy);
+    const game::Hero& h = v.session()->game().hero();
+    if (cells(h.cell_x(), h.cell_y(), box.cx, box.cy) > 6) {
+        walk_click(v, box.cx, box.cy);
         cooldown_ = 30;
         return Step::Busy;
+    }
+    // A sleeping gargoyle stood before the pump switch of the dam, and no click reached it (SAC-7760).
+    game::GameSession& session = *v.session();
+    const uint32_t foe = session.has_combat() ? foe_before(v, box.id) : 0;
+    if (foe && !st_.refused.count(foe) && session.combat().attackable(foe)) {
+        if (st_.target != foe) say(format("creature %u hides the container, he strikes it first", foe));
+        st_.target = foe;
+        return fight_foe(v, *creature_by_id(session, foe), false);
     }
     if (++st_.tries > 15) {
         fail("der Behälter lässt sich nicht öffnen");
         return Step::Failed;
     }
-    use_click(v, box->id);
+    use_click(v, box.id);
     cooldown_ = 120;
     return Step::Busy;
 }

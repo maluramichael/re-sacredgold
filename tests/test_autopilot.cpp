@@ -178,7 +178,7 @@ SACRED_TEST(autopilot_await_movie_counts_the_step_before) {
 namespace {
 
 // A session without the scripts' figures: a click walks as in the game shell, the camera follows the hero.
-struct WalkView final : AutopilotView {
+struct WalkView : AutopilotView {
     game::GameSession& s;
     game::View view;
     std::vector<scene::ActorHit> none;
@@ -465,6 +465,117 @@ SACRED_TEST_DATA(autopilot_named_hunt_waits_for_a_turned_foe) {
     check(unnamed.result == AutopilotResult::Done && unnamed.cells == 0, "without a name the hunt ends, he lives");
     const HuntResult named = hunt_unhurt(game_dir, "limit 1200\nhunt 3240 2527 10 TheLeader\n", at, kTurned);
     check(named.cells > 0, "by name he waits until the foe is one again and strikes");
+}
+
+namespace {
+
+// A switch beside the hero, and before it, when there is one, a sleeping foe whose picture takes every click.
+struct SwitchView final : WalkView {
+    uint32_t lever = 0, foe = 0;
+    const interact::Interaction& in;
+    std::vector<scene::ActorHit> drawn;
+    SwitchView(game::GameSession& session, const interact::Interaction& i) : WalkView(session), in(i) {}
+    const interact::Interaction* interaction() override { return &in; }
+    const std::vector<scene::ActorHit>& hits() override { return drawn; }
+    AutopilotPick pick(float x, float y) override {
+        AutopilotPick k;
+        for (const scene::ActorHit& h : drawn)
+            if (x >= h.x0 && x <= h.x1 && y >= h.y0 && y <= h.y1) (foe ? k.enemy : k.object) = foe ? foe : lever;
+        return k;
+    }
+    void draw(uint32_t id, scene::ActorHit::Kind kind, const game::CellPos& at) {
+        double x = 0, y = 0;
+        game::cell_to_screen(s.terrain(), view, at.x, at.y, at.floor, x, y);
+        scene::ActorHit hit;
+        hit.kind = kind;
+        hit.id = id;
+        hit.x0 = float(x) - 20, hit.x1 = float(x) + 20, hit.y0 = float(y) - 40, hit.y1 = float(y);
+        drawn.push_back(hit);
+    }
+};
+
+enum class Before { Nothing, Foe };  // what stands before the switch
+
+struct SwitchResult {
+    AutopilotResult result = AutopilotResult::Running;
+    bool used = false;
+    int clicks = 0, strikes = 0;
+};
+
+// "touch" at a switch like the one of the dam. The game drops the first `lost` clicks on it, a foe before it falls
+// after three strikes.
+SwitchResult touch_switch(const std::string& game_dir, int lost, Before before) {
+    constexpr int kSwitch = 6093, kStrikes = 3;
+    const Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 1;
+    cfg.exe_path_search = true;
+    cfg.sector_functions = false;
+    game::GameSession s(vfs, cfg);
+    interact::Interaction in(s);
+    s.load_all();
+    for (game::Creature& c : s.population().creatures()) c.gone = true;
+    s.population().compact();
+    s.game().place_hero({3237, 2527, 0});
+    SwitchView v(s, in);
+    v.view.center_on_units(s.game().hero().x, s.game().hero().y);
+    const game::CellPos at{3238, 2527, 0};
+    game::WorldObject lever;
+    lever.type = kSwitch;
+    lever.name = "TheSwitch";
+    lever.cx = at.x, lever.cy = at.y;
+    lever.x = game::cell_center_units(at.x), lever.y = game::cell_center_units(at.y);
+    v.lever = s.population().add_object(lever).id;
+    v.draw(v.lever, scene::ActorHit::Object, at);
+    if (before == Before::Foe) {
+        game::Creature orc;
+        orc.type = 76;
+        orc.hostile = true;
+        orc.x = orc.home_x = lever.x;
+        orc.y = orc.home_y = lever.y;
+        v.foe = s.population().add_creature(orc).id;
+        s.combat().ensure(v.foe)->health = 1000;
+        v.draw(v.foe, scene::ActorHit::Creature, at);
+    }
+
+    SwitchResult out;
+    Autopilot pilot({parse_route("probe", "limit 120\ntouch TheSwitch\n")}, "", [](const std::string&) {});
+    bool left = false;
+    for (int i = 0; i < 120 * 60 && pilot.result() == AutopilotResult::Running; ++i) {
+        const ScriptFrame f = pilot.frame(v);
+        const AutopilotPick k = f.left && !left ? v.pick(f.mouse_x, f.mouse_y) : AutopilotPick();
+        if (k.object && ++out.clicks > lost) in.click_object(k.object);
+        if (k.enemy && ++out.strikes == kStrikes) {
+            for (game::Creature& c : s.population().creatures()) c.gone = true;
+            v.foe = 0;
+            v.drawn.pop_back();
+        }
+        left = f.left;
+    }
+    out.result = pilot.result();
+    const game::WorldObject* o = s.population().find_object("TheSwitch");
+    out.used = o && in.container_emptied(*o);
+    return out;
+}
+
+}  // namespace
+
+// The pump switch of the dam stayed unused, but the step "touch" went on because the Battle Mage stood beside it. The
+// way out of the mine opens without the switch, and one section later the sunken fortress was shut (seed 1 on a99d812,
+// SAC-7760).
+SACRED_TEST_DATA(autopilot_touch_needs_the_switch_to_work) {
+    const SwitchResult r = touch_switch(game_dir, 3, Before::Nothing);
+    check(r.used && r.clicks == 4, "he clicks until the switch has worked, clicks: " + std::to_string(r.clicks));
+    check(r.result == AutopilotResult::Done, "and goes on after that");
+    const SwitchResult dead = touch_switch(game_dir, 1000, Before::Nothing);
+    check(dead.result == AutopilotResult::Stuck, "a switch that never works stops the run in this step");
+}
+
+// A sleeping water gargoyle stood before that switch and covered every point of it he clicks on.
+SACRED_TEST_DATA(autopilot_strikes_the_foe_before_the_switch) {
+    const SwitchResult r = touch_switch(game_dir, 0, Before::Foe);
+    check(r.strikes == 3, "he strikes the foe that hides it, strikes: " + std::to_string(r.strikes));
+    check(r.used && r.result == AutopilotResult::Done, "then he uses the switch");
 }
 
 // In 26_bibliothek the foes drew him 40 cells along the cellar. The step "gate" compared with the cell where it had
