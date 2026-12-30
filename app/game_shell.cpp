@@ -2338,7 +2338,7 @@ int GameShell::run() {
             const bool sample = !rec_ && draw_ && std::string(r_->name()) == "Direct3D 9" && drawn_frames_++ % 100 == 0;
             r_->set_raster(sample || rec_due_ || !shots_.empty());
         }
-        if (st != State::Playing) performance_.restart_window();          // Messfenster nur über Spielbilder
+        if (st != State::Playing) performance_.restart_window();        // Messfenster nur über Spielbilder
         window_->set_mouse_capture(st == State::Playing && !auto_.on);  // nur im laufenden Spiel, nicht in Menüs
         switch (st) {
             case State::Logos:

@@ -68,8 +68,8 @@ void PerformancePlay::log_fps(double now, double frame_ms, const FrameLogSources
         collect_ms_ / frames_, render_ms_ / frames_, present_ms_ / frames_);
     update_ms_ = collect_ms_ = render_ms_ = present_ms_ = 0;
     char title[200];
-    std::snprintf(title, sizeof(title), "Sacred Gold (re-sacredgold), %s, %.0f Bilder/s, Zelle %d,%d", src.renderer, fps,
-                  h.cell_x(), h.cell_y());
+    std::snprintf(title, sizeof(title), "Sacred Gold (re-sacredgold), %s, %.0f Bilder/s, Zelle %d,%d", src.renderer,
+                  fps, h.cell_x(), h.cell_y());
     src.window.set_title(title);
     frames_ = 0;
     sum_ms_ = 0;
