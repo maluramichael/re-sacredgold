@@ -3,10 +3,12 @@
 // screen, the real mouse or the speakers, saves pictures from the game's own back buffer, and calls the game's own
 // functions on the game thread. It reads commands, one per line, from the file in ORIG_CMD (appended while running):
 //   move <x> <y> | click [<x> <y> [<hold ms>]] | rclick [<x> <y> [<hold ms>]] | key <vk> [<hold ms>] | type <text>
-//   sleep <ms> | shot <name> | burst <name> <count> <pause ms> | copy <file in the game> <name in the output> | quit
+//   down [<x> <y>] | up (hold the left button across other commands) | keydown <vk> | keyup <vk>
+//   sleep <ms> | wait <ms> (time of the game while "clock" runs, else as sleep) | shot <name>
+//   burst <name> <count> <pause ms> | copy <file in the game> <name in the output> | quit
 //   windows | stacks | hero | near <cells> | find <type> | obj <id> | funcs [<filter>] | hp <id> <current> [<max>]
 //   run <script function> | tp <cx> <cy> | attack <death function> | walk <x> <y> (world units, ground) | trace <ms>
-//   clock <frames per s>
+//   clock <frames per s> | trace <name> <count> <pause ms> (hero into <name>.txt while the next commands run)
 // x, y are client pixels. All answers go to ORIG_LOG. Addresses are those of Sacred.exe 2.28 (md5 b35c68aa...).
 #define _CRT_SECURE_NO_WARNINGS
 #include <windows.h>
@@ -137,6 +139,11 @@ BltFn g_blt;
 FlipFn g_flip;
 IDirectDrawSurface7* g_primary;
 
+volatile LONG g_clock;       // "clock": frames per second, 0: the real clock
+volatile bool g_draw_frame;  // decided at the start of a frame, so that a picture never shows half a one
+bool drawn() { return !g_clock || g_draw_frame; }
+void walk_mark(const char* text);
+
 void* swap_slot(void* object, int slot, void* fn) {
     void** table = *reinterpret_cast<void***>(object);
     void* before = table[slot];
@@ -169,6 +176,10 @@ void save_picture(IDirectDrawSurface7* s) {
         fwrite(bits, 4, size_t(w) * h, f);
         fclose(f);
         logf("shot %s %dx%d", g_shot, w, h);
+        char mark[MAX_PATH + 8] = "shot ";
+        lstrcatA(mark, strrchr(g_shot, '\\') + 1);
+        *strrchr(mark, '.') = 0;
+        walk_mark(mark);
     }
     SelectObject(mem, old);
     DeleteObject(bmp);
@@ -178,7 +189,7 @@ void save_picture(IDirectDrawSurface7* s) {
 HRESULT STDMETHODCALLTYPE my_Blt(IDirectDrawSurface7* self, RECT* to, IDirectDrawSurface7* src, RECT* from, DWORD fl,
                                  void* fx) {
     // The flag stays set until the file is written: "shot" followed by "quit" must not cut the picture off.
-    if (self == g_primary && src && g_shot_pending) {
+    if (self == g_primary && src && g_shot_pending && drawn()) {
         save_picture(src);
         InterlockedExchange(&g_shot_pending, 0);
     }
@@ -187,7 +198,7 @@ HRESULT STDMETHODCALLTYPE my_Blt(IDirectDrawSurface7* self, RECT* to, IDirectDra
 HRESULT STDMETHODCALLTYPE my_Flip(IDirectDrawSurface7* self, IDirectDrawSurface7* to, DWORD fl) {
     IDirectDrawSurface7* back = nullptr;
     DDSCAPS2 caps = {DDSCAPS_BACKBUFFER};
-    if (g_shot_pending && SUCCEEDED(self->GetAttachedSurface(&caps, &back))) {
+    if (g_shot_pending && drawn() && SUCCEEDED(self->GetAttachedSurface(&caps, &back))) {
         save_picture(back);
         InterlockedExchange(&g_shot_pending, 0);
         back->Release();
@@ -234,15 +245,18 @@ struct Sample {
 std::vector<Sample> g_samples;
 volatile LONG g_tracing;
 void sample_hero();
+void walk_line();
+volatile LONG g_frames_left;  // "wait": frames until g_waited is set
+HANDLE g_waited;
 
 // "clock": the game's frame timer (0x641520) advances by the same time in every frame, as at its own limit of 60 frames
 // a second (0x60EA54), however slow the software device is. Frames without a picture are not drawn.
-volatile LONG g_clock;  // frames per second, 0: the real clock
-bool drawn() { return !g_clock || g_shot_pending; }
 BOOL WINAPI my_QueryPerformanceCounter(LARGE_INTEGER* out) {
     static LARGE_INTEGER now, frequency;
     const uintptr_t from = reinterpret_cast<uintptr_t>(_ReturnAddress());
-    if (!g_clock || from < 0x641520 || from >= 0x64167B) {
+    const bool frame = from >= 0x641520 && from < 0x64167B;
+    if (frame) walk_line();
+    if (!g_clock || !frame) {
         const BOOL ok = QueryPerformanceCounter(out);
         if (!g_clock) now = *out;
         return ok;
@@ -250,6 +264,8 @@ BOOL WINAPI my_QueryPerformanceCounter(LARGE_INTEGER* out) {
     if (!frequency.QuadPart) QueryPerformanceFrequency(&frequency);
     // The limit waits until at least 1/60 s has passed: a microsecond more, never less.
     sample_hero();
+    g_draw_frame = g_shot_pending != 0;
+    if (g_frames_left > 0 && InterlockedDecrement(&g_frames_left) == 0) SetEvent(g_waited);
     now.QuadPart += frequency.QuadPart / g_clock + frequency.QuadPart / 1000000;
     *out = now;
     return TRUE;
@@ -607,15 +623,41 @@ void stacks() {
     CloseHandle(snap);
 }
 
+// Time of the game: with "clock" it runs faster or slower than the real one.
+void game_wait(DWORD ms) {
+    const LONG frames = LONG(ms * g_clock / 1000);
+    if (!g_clock) {
+        Sleep(ms);
+    } else if (frames > 0) {
+        ResetEvent(g_waited);
+        InterlockedExchange(&g_frames_left, frames);
+        if (WaitForSingleObject(g_waited, 600000) != WAIT_OBJECT_0) logf("wait %lu: the game shows no frames", ms);
+    }
+}
+
+void point() {
+    const WPARAM held = (g_keys[VK_LBUTTON] ? MK_LBUTTON : 0) | (g_keys[VK_RBUTTON] ? MK_RBUTTON : 0);
+    PostMessageA(g_wnd, WM_MOUSEMOVE, held, MAKELPARAM(g_cursor.x, g_cursor.y));
+}
+
+void button(int vk, UINT message, bool down) {
+    g_keys[vk] = down;
+    PostMessageA(g_wnd, message, !down ? 0 : vk == VK_LBUTTON ? MK_LBUTTON : MK_RBUTTON,
+                 MAKELPARAM(g_cursor.x, g_cursor.y));
+}
+
 void press(int button_vk, UINT down, UINT up, DWORD hold) {
-    const LPARAM at = MAKELPARAM(g_cursor.x, g_cursor.y);
-    PostMessageA(g_wnd, WM_MOUSEMOVE, 0, at);
-    Sleep(200);
-    g_keys[button_vk] = true;
-    PostMessageA(g_wnd, down, button_vk == VK_LBUTTON ? MK_LBUTTON : MK_RBUTTON, at);
-    Sleep(hold);
-    g_keys[button_vk] = false;
-    PostMessageA(g_wnd, up, 0, at);
+    point();
+    game_wait(200);
+    button(button_vk, down, true);
+    game_wait(hold);
+    button(button_vk, up, false);
+}
+
+void key(int vk, bool down) {
+    const LPARAM scan = LPARAM(MapVirtualKeyA(vk, 0)) << 16;
+    g_keys[vk] = down;
+    PostMessageA(g_wnd, down ? WM_KEYDOWN : WM_KEYUP, vk, scan | (down ? 1 : 0xC0000001));
 }
 
 // Shot and copy names may reach into a sibling folder of the output (..\saves\GAME01.PAK): create it.
@@ -674,16 +716,97 @@ void trace(DWORD ms) {
     show(1);
 }
 
+// "trace <name> <count> <pause ms>": the hero in the line format of the engine's trace (app/walk_trace.cpp), one line
+// per <pause ms> of the game's time and at most one per frame, written on the game thread between two frames. Lines
+// with a # name the inputs and pictures in between.
+struct Walk {
+    FILE* file = nullptr;
+    int left = 0;
+    double pause = 0, due = 0;
+} g_walk;
+SRWLOCK g_walk_lock = SRWLOCK_INIT;
+double game_ms() { return *reinterpret_cast<double*>(0xCD7A60) * 1000; }
+
+// The point the camera looks at (docs/module-world.md), of the first view of the scene (0x6100D0).
+POINT camera() {
+    const char* scene = *reinterpret_cast<char**>(0xAD6EF8);
+    const char* view = scene ? rd<const char*>(scene, 8) : nullptr;
+    if (!view || rd<uintptr_t>(view, 0) != 0x8920F8) return {0, 0};
+    return {rd<int>(view, 0x14), rd<int>(view, 0x18)};
+}
+
+void walk_line() {
+    AcquireSRWLockExclusive(&g_walk_lock);
+    const char* h = g_walk.file && game_ms() >= g_walk.due ? object(1) : nullptr;
+    if (h) {
+        g_walk.due = (g_walk.due ? g_walk.due : game_ms()) + g_walk.pause;
+        const POINT cam = camera();
+        fprintf(g_walk.file,
+                "%.0f 1 p=%d,%d f=%d l=%u a=%d/%d g=%d s=%d t=%d,%d w=%u/%u v=%d m=%d/%d cam=%ld,%ld fr=%u\n",
+                game_ms(), rd<int>(h, 0x1C), rd<int>(h, 0x20), rd<uint8_t>(h, 0x24), rd<unsigned>(h, 0x2C),
+                rd<uint16_t>(h, 0x150), rd<uint16_t>(h, 0x152), rd<int>(h, 0x1F8), rd<int>(h, 0x64),
+                rd<int>(h, 0x158), rd<int>(h, 0x15C), rd<unsigned>(h, 0x36D), rd<unsigned>(h, 0x371),
+                rd<int>(h, 0x375), rd<uint8_t>(h, 0x164), rd<uint8_t>(h, 0x175), cam.x, cam.y,
+                *reinterpret_cast<unsigned*>(0xCD7A50));
+        if (--g_walk.left == 0) {
+            fclose(g_walk.file);
+            g_walk.file = nullptr;
+        }
+    }
+    ReleaseSRWLockExclusive(&g_walk_lock);
+}
+
+void walk_mark(const char* text) {
+    AcquireSRWLockExclusive(&g_walk_lock);
+    if (g_walk.file) fprintf(g_walk.file, "%.0f # %s\n", game_ms(), text);
+    ReleaseSRWLockExclusive(&g_walk_lock);
+}
+
+void walk_start(const char* name, int count, int pause) {
+    char path[MAX_PATH];
+    wsprintfA(path, "%s\\%s.txt", g_out, name);
+    make_folder_of(path);
+    AcquireSRWLockExclusive(&g_walk_lock);
+    if (g_walk.file) fclose(g_walk.file);
+    g_walk = Walk();
+    g_walk.file = count > 0 ? fopen(path, "w") : nullptr;
+    g_walk.left = count;
+    g_walk.pause = pause;
+    if (!g_walk.file) logf("trace %s: no file", path);
+    ReleaseSRWLockExclusive(&g_walk_lock);
+}
+
+// Before the game ends: a trace gets all the lines it was asked for.
+void walk_finish() {
+    for (int i = 0; i < 1200 && g_walk.file; ++i) Sleep(100);
+    AcquireSRWLockExclusive(&g_walk_lock);
+    if (g_walk.file) {
+        logf("trace cut off, %d lines missing", g_walk.left);
+        fclose(g_walk.file);
+        g_walk.file = nullptr;
+    }
+    ReleaseSRWLockExclusive(&g_walk_lock);
+}
+
 void execute(const char* line) {
     char verb[32] = "", a[128] = "", b[32] = "", c[32] = "";
     const int n = sscanf(line, "%31s %127s %31s %31s", verb, a, b, c);
     if (n < 1 || verb[0] == '#') return;
     logf("> %s", line);
+    // A picture is named when it is taken (save_picture).
+    if (strcmp(verb, "shot") && strcmp(verb, "burst") && strcmp(verb, "wait") && strcmp(verb, "sleep")) walk_mark(line);
     if (!strcmp(verb, "sleep")) {
         Sleep(DWORD(atoi(a)));
         return;
     }
-    if (!strcmp(verb, "quit")) ExitProcess(0);
+    if (!strcmp(verb, "wait")) {
+        game_wait(DWORD(atoi(a)));
+        return;
+    }
+    if (!strcmp(verb, "quit")) {
+        walk_finish();
+        ExitProcess(0);
+    }
     if (!strcmp(verb, "copy")) {  // e.g. a save game before the next one overwrites it
         char to[MAX_PATH];
         wsprintfA(to, "%s\\%s", g_out, b);
@@ -700,7 +823,10 @@ void execute(const char* line) {
         return;
     }
     if (!strcmp(verb, "trace")) {
-        trace(DWORD(atoi(a)));
+        if (n >= 4)
+            walk_start(a, atoi(b), atoi(c));
+        else
+            trace(DWORD(atoi(a)));
         return;
     }
     if (!strcmp(verb, "stacks")) {
@@ -726,25 +852,31 @@ void execute(const char* line) {
         logf("no window");
         return;
     }
-    if (n >= 3 && (!strcmp(verb, "move") || !strcmp(verb, "click") || !strcmp(verb, "rclick"))) {
+    if (n >= 3 && (!strcmp(verb, "move") || !strcmp(verb, "click") || !strcmp(verb, "rclick") ||
+                   !strcmp(verb, "down"))) {
         g_cursor.x = atoi(a);
         g_cursor.y = atoi(b);
     }
     const DWORD hold = c[0] ? DWORD(atoi(c)) : 200;
     if (!strcmp(verb, "move")) {
-        PostMessageA(g_wnd, WM_MOUSEMOVE, 0, MAKELPARAM(g_cursor.x, g_cursor.y));
+        point();
+    } else if (!strcmp(verb, "down")) {
+        // The game takes the point under the mouse from the frame before the press.
+        point();
+        game_wait(100);
+        button(VK_LBUTTON, WM_LBUTTONDOWN, true);
+    } else if (!strcmp(verb, "up")) {
+        button(VK_LBUTTON, WM_LBUTTONUP, false);
     } else if (!strcmp(verb, "click")) {
         press(VK_LBUTTON, WM_LBUTTONDOWN, WM_LBUTTONUP, hold);
     } else if (!strcmp(verb, "rclick")) {
         press(VK_RBUTTON, WM_RBUTTONDOWN, WM_RBUTTONUP, hold);
     } else if (!strcmp(verb, "key")) {
-        const int vk = atoi(a) & 255;
-        const LPARAM scan = LPARAM(MapVirtualKeyA(vk, 0)) << 16;
-        g_keys[vk] = true;
-        PostMessageA(g_wnd, WM_KEYDOWN, vk, scan | 1);
-        Sleep(n >= 3 ? DWORD(atoi(b)) : 200);
-        g_keys[vk] = false;
-        PostMessageA(g_wnd, WM_KEYUP, vk, scan | 0xC0000001);
+        key(atoi(a) & 255, true);
+        game_wait(n >= 3 ? DWORD(atoi(b)) : 200);
+        key(atoi(a) & 255, false);
+    } else if (!strcmp(verb, "keydown") || !strcmp(verb, "keyup")) {
+        key(atoi(a) & 255, !strcmp(verb, "keydown"));
     } else if (!strcmp(verb, "type")) {
         // Everything after "type ", one character message each.
         for (const char* p = strchr(line, ' '); p && *++p;) {
@@ -816,6 +948,7 @@ BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {
     g_createEx = reinterpret_cast<CreateExFn>(patch_import("DDRAW.dll", "DirectDrawCreateEx", reinterpret_cast<void*>(my_CreateEx)));
     patch_import("KERNEL32.dll", "QueryPerformanceCounter", reinterpret_cast<void*>(my_QueryPerformanceCounter));
     g_handled = CreateEventA(nullptr, TRUE, FALSE, nullptr);
+    g_waited = CreateEventA(nullptr, TRUE, FALSE, nullptr);
     AddVectoredExceptionHandler(1, on_crash);
     CreateThread(nullptr, 0, commands, GetThreadDesktop(GetCurrentThreadId()), 0, nullptr);
     logf("hook loaded");

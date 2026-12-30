@@ -1,0 +1,87 @@
+# S8: the inputs of tools/play/s8-laufen.txt in the original, with the hero in s8-trace.txt (one line per frame, 60
+# frames per second) and the pictures s8-e1 to s8-h2 (output folder s8-laufen). 3 min, on a busy machine up to 10.
+# The buttons go down and up in the same frames as in the engine: "down" presses 100 ms after it has moved the mouse,
+# the engine's script one frame after, so the wait before it is 83 ms shorter. A picture takes two frames.
+move 1000 600
+sleep 30000
+click 512 288
+sleep 3000
+click 215 380
+sleep 2000
+click 600 714
+sleep 60000
+# "OK" (The Dream), then "No more Tips": no window is in the way after that.
+click 370 625
+sleep 3000
+click 628 462
+sleep 3000
+move 1000 600
+sleep 1000
+clock 60
+wait 3000
+trace s8-trace 2330 16
+# e1, e2: out of the chapel. The mouse leaves right after the press and the button goes up there; the second click
+# falls into the walk. The order goes to the point under the mouse at the next tick of the world (0.1 s), so the mouse
+# stays there longer than in the engine's script.
+wait 917
+down 400 300
+wait 63
+move 1000 600
+up
+wait 3100
+shot s8-e1
+wait 484
+down 430 480
+wait 34
+up
+wait 150
+move 1000 600
+wait 2900
+shot s8-e2
+# f1 to f3: straight click, walking with Shift, held button
+wait 384
+down 150 400
+wait 34
+up
+wait 3250
+shot s8-f1
+wait 267
+keydown 16
+wait 117
+down 800 420
+wait 34
+up
+wait 4250
+keyup 16
+shot s8-f2
+wait 584
+down 800 600
+wait 2983
+up
+wait 2000
+shot s8-f3
+# g1: round the fence
+wait 384
+down 200 470
+wait 34
+up
+wait 6450
+shot s8-g1
+# h1, h2: held against the fence, then a click and a picture on the way
+wait 184
+down 200 420
+wait 3583
+shot s8-h1-held
+wait 367
+up
+wait 1500
+shot s8-h1
+wait 184
+down 750 330
+wait 34
+up
+wait 300
+shot s8-h2-run
+wait 2967
+shot s8-h2
+quit
