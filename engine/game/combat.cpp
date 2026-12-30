@@ -1027,7 +1027,7 @@ void Combat::world_tick() {
                 }
         rules::RegenSituation sit = rules::RegenSituation::NoEnemy;
         if (nearest <= kStanceRange || time_ < hero_.fight_until)
-            sit = rules::RegenSituation::InFight;
+            sit = rules::RegenSituation::InFight, hero_.survived += kTick;
         else if (nearest <= kEnemyNear)
             sit = rules::RegenSituation::EnemyNear;
         float factor = 1.0f;
@@ -1086,11 +1086,13 @@ void Combat::update_hero(double dt, bool tick) {
     const bool target_alive =
         t && f && f->phase != CreatureFight::Phase::Dying && f->phase != CreatureFight::Phase::Dead;
 
+    bool chain = false;
     if (hero_.phase == HeroFight::Phase::Strike) {
-        // Treffer, Ende und Kette eines Schlags fallen im Original auf den Takt der Welt (0x5375C0, ai.md "The
-        // world's tick", dort gemessen): der Treffer im ersten Takt nach seinem Anteil.
-        if (!tick) return;
-        if (!hero_.hits_done && hero_.phase_time >= hero_.hit_at) {
+        // A hit falls on the world's tick, the first one after its share of the motion (0x5375C0). The end of a last
+        // strike does too, but the next strike of a chain waits as a queued motion and starts in the very frame in
+        // which the running one has no more left than the blend time (0x594763): blows 0.867 s apart on average, seen
+        // as 0.8 or 0.9 s (docs/module-combat.md "Counted fights").
+        if (tick && !hero_.hits_done && hero_.phase_time >= hero_.hit_at) {
             hero_.hits_done = 1;
             if (hero_ranged()) {  // der Pfeil verlässt die Sehne (arrow trifft, was zuerst im Weg steht)
                 arts_->loose_arrow(target_alive ? t->x : hero_.aim_x, target_alive ? t->y : hero_.aim_y);
@@ -1098,16 +1100,15 @@ void Combat::update_hero(double dt, bool tick) {
                 hero_land_hit(*t);
             }
         }
-        if (hero_.hits_done == 1 && hero_.second_hit_at > 0 && hero_.phase_time >= hero_.second_hit_at) {
+        if (tick && hero_.hits_done == 1 && hero_.second_hit_at > 0 && hero_.phase_time >= hero_.second_hit_at) {
             hero_.hits_done = 2;
             if (target_alive) hero_land_hit(*t);
         }
-        // Kette (fight.md "Melee"): ein gehaltener Angriff beginnt den nächsten Schlag 0,2 / (Tempo / 100) s vor dem
-        // Ende des laufenden (gesehen: Seraphim mit Tempo 154 schlägt alle 0,78 bis 0,92 s).
-        const bool chain =
+        // The blend time is 0.2 / (speed / 100) s (0x593320).
+        chain =
             target_alive && (hero_.held || hero_.until_dead) && hero_.hits_done >= (hero_.second_hit_at > 0 ? 2 : 1);
         const double lead = chain ? 0.2 / (std::max)(0.01, double(hero_block().attack_speed) / 100.0) : 0.0;
-        if (hero_.phase_time >= hero_.strike_len - lead) {
+        if ((tick || chain) && hero_.phase_time >= hero_.strike_len - lead) {
             hero_.phase = HeroFight::Phase::Idle;
             hero_.phase_time = 0;
             const bool again = target_alive && (hero_.held || hero_.until_dead || hero_.strikes_left > 0);

@@ -622,14 +622,15 @@ SACRED_TEST_DATA(combat_variants_and_ticks) {
     rules::Random r = cb.random();
     cb.attack_until_dead(wolf);
     uint64_t strikes = 0;
-    int start = 0, first = 0, hits = 0, off_tick = 0, varied = 0, wrong = 0;
+    int start = 0, first = 0, hits = 0, off_tick = 0, off_chain = 0, varied = 0, wrong = 0;
     // Takte zu 0,1 s sind sechs Bilder zu 1/60 s; Rundung verschiebt einen um höchstens ein Bild.
     const auto on_grid = [](int frames) { return frames % 6 == 0 || frames % 6 == 1 || frames % 6 == 5; };
     for (int frame = 0; frame < 60 * 40; ++frame) {
         f.step();
         if (cb.stats().hero_strikes != strikes) {
             strikes = cb.stats().hero_strikes;
-            if (start && !on_grid(frame - start)) ++off_tick;
+            // 1.9 s / 1.925 less the blend of 0.2 s / 1.54: 52 frames, as measured in the original (SAC-3416).
+            if (start && std::abs(frame - start - 52) > 1) ++off_chain;
             start = frame;
             if (!first) first = frame;
             const int want = game::Combat::attack_variant_roll(r, 2);
@@ -643,16 +644,18 @@ SACRED_TEST_DATA(combat_variants_and_ticks) {
         for (const game::CombatEvent& e : cb.take_events())
             if (e.kind == game::CombatEvent::Kind::Woosh) {
                 ++hits;
-                if (!on_grid(frame - start)) ++off_tick;
+                if (!on_grid(frame - first)) ++off_tick;
             }
     }
-    std::printf("     %llu Schläge, %d mit der zweiten Variante, %d Treffer, %d neben dem Takt\n",
-                (unsigned long long)strikes, varied, hits, off_tick);
+    std::printf(
+        "     %llu strikes, %d of the second variant, %d hits, %d off the tick, %d starts not after 52 frames\n",
+        (unsigned long long)strikes, varied, hits, off_tick, off_chain);
     check(strikes > 30 && wrong == 0 && varied > 0 && varied < int(strikes),
           "Variante je Schlag aus demselben Zufall wie die Regeln, beide kommen vor");
-    check(hits >= int(strikes) - 1 && off_tick == 0, "Beginn, Treffer und Kette fallen auf den Takt von 0,1 s");
+    check(hits >= int(strikes) - 1 && off_tick == 0, "hits fall on the world's tick of 0.1 s");
+    check(off_chain == 0, "a chained strike starts in the frame the blend begins, not on the tick (0x594763)");
     const double per = strikes > 1 ? double(start - first) * kDt / double(strikes - 1) : 0.0;
-    check(per > 0.7 && per < 1.0, fmt("Abstand der Schläge %.2f s (Original gesehen 0,78 bis 0,92 s)", per));
+    check(per > 0.855 && per < 0.88, fmt("%.3f s from strike to strike (original 0.867)", per));
 }
 
 SACRED_TEST_DATA(combat_creature_attacks) {
