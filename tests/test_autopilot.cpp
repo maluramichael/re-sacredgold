@@ -19,6 +19,7 @@
 #include "flow/showcase.h"
 #include "game/game.h"
 #include "game/session.h"
+#include "interact/interaction.h"
 #include "platform/window.h"
 
 using namespace sacred;
@@ -319,11 +320,12 @@ struct FoeView final : AutopilotView {
     game::View view;
     uint32_t foe = 0;
     std::vector<scene::ActorHit> drawn;
+    const interact::Interaction* talks = nullptr;
     std::set<std::pair<int, int>> struck_from;  // cells the hero stood on when he clicked the foe
     explicit FoeView(game::GameSession& session) : s(session) { view.width = 1024, view.height = 768; }
     State state() const override { return State::Playing; }
     game::GameSession* session() override { return &s; }
-    const interact::Interaction* interaction() override { return nullptr; }
+    const interact::Interaction* interaction() override { return talks; }
     const game::View& camera() const override { return view; }
     int width() const override { return view.width; }
     int height() const override { return view.height; }
@@ -428,6 +430,48 @@ SACRED_TEST_DATA(autopilot_named_hunt_needs_the_kill) {
 SACRED_TEST_DATA(autopilot_unnamed_hunt_gives_up) {
     const HuntResult r = hunt_unhurt(game_dir, "limit 1200\nhunt 3240 2527 10\n");
     check(r.result == AutopilotResult::Done, "a foe without a name that he cannot hurt is left behind");
+}
+
+// In 26_bibliothek the foes drew him 40 cells along the cellar. The step "gate" compared with the cell where it had
+// last run itself, took that for the teleport, and he looked for the next gate in the wrong place (seed 2, SAC-7759).
+SACRED_TEST_DATA(autopilot_fight_is_no_teleport) {
+    const Vfs vfs(game_dir, "");
+    game::SessionConfig cfg;
+    cfg.hero.hero_class = 1;
+    cfg.exe_path_search = true;
+    cfg.sector_functions = false;
+    game::GameSession s(vfs, cfg);
+    const interact::Interaction in(s);
+    s.load_all();
+    for (game::Creature& c : s.population().creatures()) c.gone = true;
+    s.population().compact();
+    FoeView v(s);
+    v.talks = &in;
+    game::Creature orc;
+    orc.type = 76;
+    orc.hostile = true;
+    v.foe = s.population().add_creature(orc).id;
+    s.combat().ensure(v.foe)->phase = game::CreatureFight::Phase::Engaged;
+    s.combat().ensure(v.foe)->health = 1000;
+    // The hero on this cell and the orc beside him, or far off; then a few looks of the autopilot.
+    Autopilot pilot({parse_route("probe", "limit 600\ngate 3300 2527 100 100\n")}, "", [](const std::string&) {});
+    const auto looks = [&](int x, bool fight) {
+        s.game().place_hero({x, 2527, 0});
+        for (game::Creature& c : s.population().creatures())
+            c.x = game::cell_center_units(fight ? x + 1 : 10), c.y = game::cell_center_units(2527);
+        --s.combat().ensure(v.foe)->health;  // his blows land, else he turns to the gate after twenty
+        for (int i = 0; i < 40; ++i) {
+            v.draw();
+            pilot.frame(v);
+        }
+    };
+    constexpr bool kFight = true;
+    looks(3237, !kFight);
+    for (int x = 3238; x < 3280; ++x) looks(x, kFight);
+    looks(3280, !kFight);
+    check(pilot.result() == AutopilotResult::Running, "42 cells on in a fight: the gate is still to come");
+    looks(3380, !kFight);
+    check(pilot.result() == AutopilotResult::Done, "100 cells from one look to the next: that is the teleport");
 }
 
 SACRED_TEST(autopilot_showcase_window) {

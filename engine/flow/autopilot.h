@@ -246,7 +246,8 @@ private:
         int stuck = 0;
         double far_x = 0, far_y = 0;  // Platz vor acht Klicks: wer hin und her läuft, kommt nicht voran
         int far_n = 0, wander = 0;
-        int jump_x = 0, jump_y = 0;  // "gate": die Zelle des letzten Bildes, ein Sprung ist der Teleport
+        bool jumped = false;         // "gate": between two looks he was suddenly far away, that is the teleport ...
+        int jump_x = 0, jump_y = 0;  // ... and the cell he left
         bool onto = false;           // "gate": he has to step onto the cell itself
         int onto_tries = 0;
         uint64_t walked = 0;  // Bild des letzten Klicks zum Laufen

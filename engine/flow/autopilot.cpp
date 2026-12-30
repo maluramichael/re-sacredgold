@@ -626,9 +626,9 @@ Autopilot::Step Autopilot::step_gate(AutopilotView& v, const RouteStep& s) {
     // Ein Sprung des Helden um mehr als 30 Zellen von einem Bild zum nächsten ist der Teleport durch das Tor, auch wenn
     // er nicht bei der angegebenen Zielstelle landet (Zielstelle 0 0, wenn sie nicht bekannt ist).
     constexpr int kOnWay = 1, kBack = 2;
-    const bool jumped = st_.phase > 0 && cells(h.cell_x(), h.cell_y(), st_.jump_x, st_.jump_y) > 30;
+    const bool jumped = st_.jumped;
     const bool elsewhere = !named && cells(st_.jump_x, st_.jump_y, gate_x_, gate_y_) > kPortalReach;
-    st_.jump_x = h.cell_x(), st_.jump_y = h.cell_y();
+    st_.jumped = false;
     if (jumped) {
         say(format("gate: Teleport nach %d,%d", h.cell_x(), h.cell_y()));
         // Far from this gate he stepped on another one (the one he has just come out of): back through it.
@@ -1767,6 +1767,9 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
                 still_x_ = h.cell_x(), still_y_ = h.cell_y(), still_since_ = frames_;
                 continue;
             }
+            // Looked at in every frame, also while he fights: a foe can draw him farther than that from the way.
+            if (st_.phase > 0 && still_x_ >= 0 && cells(h.cell_x(), h.cell_y(), still_x_, still_y_) > 30)
+                st_.jumped = true, st_.jump_x = still_x_, st_.jump_y = still_y_;
             const bool travels = s.verb == "walk" || s.verb == "march" || s.verb == "gate" || s.verb == "open";
             if (h.cell_x() != still_x_ || h.cell_y() != still_y_ || !travels) {
                 still_x_ = h.cell_x(), still_y_ = h.cell_y(), still_since_ = frames_;
