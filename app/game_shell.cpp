@@ -1734,8 +1734,8 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         effects_.add_lights(lights);
         const scene::WorldLight light = scene::world_light(view_, s, lights, minute_of_day);
         scene::draw_world_light(*r_, view_, light);
-        effects_.draw_after_light(gun_art, {*r_, *actor_models_, view_, cache_time_, *pages_, *lookup_}, light,
-                                  minute_of_day, game_time_);
+        effects_.draw_after_light({*r_, *actor_models_, view_, cache_time_, *pages_, *lookup_}, light, minute_of_day,
+                                  game_time_);
         performance_.add_render(tr.seconds() * 1000.0);
         r_->set_filter(TextureFilter::Linear);
         net_->draw_overlay(*r_, *game_ui_, fe_->ui_scale(r_->width(), r_->height()), s, view_, now_);

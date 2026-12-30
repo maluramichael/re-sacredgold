@@ -10,6 +10,12 @@
 
 namespace sacred {
 
+namespace {
+// The two passes of Particles::draw: the smoke before the light of the world, the sparks after it.
+constexpr bool kSmokePass = true;
+constexpr bool kSparkPass = false;
+}  // namespace
+
 void WorldEffects::reset(scene::TexturePages& pages, TextureLookup& lookup) {
     weather_view_ = std::make_unique<scene::WeatherView>(pages, lookup);
     weather_ = game::Weather();
@@ -78,15 +84,15 @@ void WorldEffects::draw_before_light(const scene::GunFx::Art& art, int minute_of
         weather_view_->draw_precipitation(art.renderer, art.view, weather_, minute_of_day, weather_dt_);
         weather_dt_ = 0;
     }
-    particles_.draw(art.renderer, art.view, art.pages, art.lookup, true);
+    particles_.draw(art.renderer, art.view, art.pages, art.lookup, kSmokePass);
 }
 
-void WorldEffects::draw_after_light(const scene::GunFx::Art& art, const scene::ForgeFx::Assets& forge,
-                                    const scene::WorldLight& light, int minute_of_day, double game_time) {
-    particles_.draw(art.renderer, art.view, art.pages, art.lookup, false);
-    forge_fx_.draw(forge);
-    gun_fx_.draw(art, light);
-    if (weather_view_) weather_view_->draw_fog(art.renderer, art.view, weather_, minute_of_day, game_time);
+void WorldEffects::draw_after_light(const scene::ForgeFx::Assets& assets, const scene::WorldLight& light,
+                                    int minute_of_day, double game_time) {
+    particles_.draw(assets.renderer, assets.view, assets.pages, assets.lookup, kSparkPass);
+    forge_fx_.draw(assets);
+    gun_fx_.draw({assets.renderer, assets.view, assets.pages, assets.lookup}, light);
+    if (weather_view_) weather_view_->draw_fog(assets.renderer, assets.view, weather_, minute_of_day, game_time);
 }
 
 }  // namespace sacred

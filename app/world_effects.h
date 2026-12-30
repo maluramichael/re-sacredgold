@@ -52,8 +52,8 @@ public:
     void add_craters(const scene::GunFx::Art& art, std::vector<scene::SceneObject>& out) const;
     void draw_before_light(const scene::GunFx::Art& art, int minute_of_day);
     void add_lights(std::vector<scene::LightSource>& lights) const { forge_fx_.add_lights(lights); }
-    void draw_after_light(const scene::GunFx::Art& art, const scene::ForgeFx::Assets& forge,
-                          const scene::WorldLight& light, int minute_of_day, double game_time);
+    void draw_after_light(const scene::ForgeFx::Assets& assets, const scene::WorldLight& light, int minute_of_day,
+                          double game_time);
 
 private:
     void update_weather(double dt, const WorldEffectsSources& src);
