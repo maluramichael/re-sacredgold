@@ -81,6 +81,8 @@ Without further options the game starts with logos, main menu, hero choice, load
 | `-background` | window behind all others, no focus, no sound |
 | `-script "..."` | test script that drives the session with clicks, keys and pictures (commands in `engine/flow/script.h`) |
 
+Unattended runs (`-shot`, `-quit`, `-script` without `-script-input`, `-background`, the autopilot) neither read nor write `sacred.ini`, so a picture or a test does not depend on what was last set in the options. `-ini <file>` names a file to use in such a run.
+
 `-preview <name>` starts a viewer instead: `menu [-screen main|hero|loading|options] [-uw]`, `game [-cell x,y]`, `world [-sector X,Y] [-cell x,y]`, `model [-model <name>] [-motion <name>]`, `textures [-gallery <n>]`, `audio [-sound <n>] [-music <file>]`, `movie [-movie <name>]`, `gfx`. `-preview help` lists them all.
 
 An example script:

@@ -141,6 +141,23 @@ SACRED_TEST(ui_menu_fx) {
 }
 
 // Zeile Gewaltdarstellung wie 0x81A180: nur mit VIOLENCE in der Settings.cfg und nicht 2.
+// Every combination of the switches: -ini always wins, else any unattended switch keeps the file out.
+SACRED_TEST(ui_settings_file_used) {
+    for (int mask = 0; mask < 128; ++mask) {
+        const auto bit = [mask](int i) { return (mask & (1 << i)) != 0; };
+        RunSwitches run;
+        run.autopilot = bit(0);
+        run.shot = bit(1);
+        run.quit = bit(2);
+        run.background = bit(3);
+        run.script = bit(4);
+        run.script_input = bit(5);
+        run.ini_given = bit(6);
+        const bool unattended = bit(0) || bit(1) || bit(2) || bit(3) || (bit(4) && !bit(5));
+        check(settings_file_used(run) == (bit(6) || !unattended), "switches " + std::to_string(mask));
+    }
+}
+
 SACRED_TEST(ui_violence_row) {
     check(original_shows_violence("SOUND : 1\r\nVIOLENCE : 0\r\n"), "0: die Zeile steht da");
     check(original_shows_violence("VIOLENCE : 1"), "1: auch");

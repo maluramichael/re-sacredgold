@@ -202,6 +202,19 @@ bool load_settings(const std::string& path, UiSettings* out);
 // false, wenn nicht geschrieben werden konnte.
 bool save_settings(const std::string& path, const UiSettings& s);
 
+// What tells an unattended run apart (handbook 10).
+struct RunSwitches {
+    bool autopilot = false;  // also the showcase
+    bool shot = false, quit = false, background = false;
+    bool script = false;
+    bool script_input = false;  // a person plays on beside the script (-script-input: try spots)
+    bool ini_given = false;     // -ini names the file, so the run uses it
+};
+
+// Is the settings file read and written? Unattended runs keep the defaults, so that a picture or a test does not
+// depend on what somebody last set in the options.
+bool settings_file_used(const RunSwitches& run);
+
 // <Verzeichnis der Exe>\sacred.ini
 std::string default_settings_path();
 

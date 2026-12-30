@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "app.h"
+#include "core/background.h"
 #include "core/image.h"
 #include "core/log.h"
 #include "display.h"
@@ -53,9 +54,21 @@ bool arg_flag(const char* flag) {
     return false;
 }
 
+bool settings_file_allowed() {
+    RunSwitches run;
+    run.autopilot = arg_flag("-autopilot") || arg_flag("-showcase") || arg_value("-showcase-record");
+    run.shot = arg_value("-shot") != nullptr;
+    run.quit = arg_value("-quit") != nullptr;
+    run.background = background_mode();
+    run.script = arg_value("-script") != nullptr;
+    run.script_input = arg_flag("-script-input");
+    run.ini_given = arg_value("-ini") != nullptr;
+    return settings_file_used(run);
+}
+
 bool original_mode_requested(bool check_ini) {
     if (arg_flag("-original") || arg_flag("-autopilot") || arg_flag("-showcase")) return true;
-    if (!check_ini) return false;
+    if (!check_ini || !settings_file_allowed()) return false;
     UiSettings s;
     const char* ini = arg_value("-ini");
     return load_settings(ini ? ini : default_settings_path(), &s) && s.original_mode;

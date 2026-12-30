@@ -27,10 +27,13 @@ const char* arg_value(const char* flag);
 bool arg_flag(const char* flag);
 
 // Läuft die Sitzung im Original-Modus? Ja bei -original, bei Autopilot und Schaufenster (-autopilot, -showcase) und
-// bei original_mode=1 in der sacred.ini (-ini <datei> oder die neben der Exe; Autopilot und Schaufenster lesen keine).
+// bei original_mode=1 in der sacred.ini (-ini <datei> oder die neben der Exe; settings_file_allowed).
 // Die eine Stelle, die das entscheidet: main.cpp legt danach das Vfs ohne Mods an, die Sitzung nimmt denselben Wert.
 // check_ini: false für Prüfansichten (-preview), die die sacred.ini nicht auswerten; -original gilt dort trotzdem.
 bool original_mode_requested(bool check_ini = true);
+
+// Does this run read and write the settings file? settings_file_used (ui/settings.h) for this command line.
+bool settings_file_allowed();
 
 class Clock {
 public:

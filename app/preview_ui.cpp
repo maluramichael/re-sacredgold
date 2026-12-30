@@ -67,7 +67,7 @@ struct Keys {
 int preview_menu(const Options& opt, const Vfs& vfs) {
     const std::string ini = arg_value("-ini") ? arg_value("-ini") : default_settings_path();
     UiSettings settings;
-    const bool have_ini = load_settings(ini, &settings);
+    const bool have_ini = settings_file_allowed() && load_settings(ini, &settings);
     log_line("Menü: Einstellungen %s (%s)", ini.c_str(), have_ini ? "gelesen" : "Vorgabe");
 
     DisplayControl display(opt);
@@ -245,7 +245,7 @@ int preview_menu(const Options& opt, const Vfs& vfs) {
                     break;
                 case FrontendEvent::Kind::ApplySettings: {
                     const bool ok = display.apply(*r, e.settings.display());
-                    const bool saved = save_settings(ini, e.settings);
+                    const bool saved = settings_file_allowed() && save_settings(ini, e.settings);
                     log_line("Menü: Einstellungen übernommen (%s), %s %s",
                              ok ? "Anzeige umgestellt" : "Anzeige abgelehnt",
                              saved ? "gespeichert in" : "nicht gespeichert:", ini.c_str());

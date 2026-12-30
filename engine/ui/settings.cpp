@@ -277,6 +277,11 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
     return s;
 }
 
+bool settings_file_used(const RunSwitches& run) {
+    const bool scripted = run.script && !run.script_input;
+    return run.ini_given || !(run.autopilot || run.shot || run.quit || run.background || scripted);
+}
+
 bool load_settings(const std::string& path, UiSettings* out) {
     if (!file_exists(path)) return false;
     try {

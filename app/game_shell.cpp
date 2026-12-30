@@ -367,8 +367,7 @@ private:
 
 void GameShell::open_window() {
     ini_ = arg_value("-ini") ? arg_value("-ini") : default_settings_path();
-    // Autopilot und Schaufenster lesen und schreiben keine sacred.ini: immer die Vorgaben.
-    const bool have_ini = !auto_.on && load_settings(ini_, &settings_);
+    const bool have_ini = settings_file_allowed() && load_settings(ini_, &settings_);
     log_line("Sitzung: Einstellungen %s (%s)", ini_.c_str(), have_ini ? "gelesen" : "Vorgabe");
     display_owner_ = std::make_unique<DisplayControl>(opt_);
     display_ = display_owner_.get();
@@ -662,7 +661,7 @@ void GameShell::handle_frontend_events() {
                 if (original_) d.width = 1024, d.height = 768;  // die gewählte Auflösung wird nur gespeichert
                 // Die Aufnahme bleibt in 1920x1080, auch wenn der Lauf die Optionen bestätigt.
                 const bool ok = rec_ || display_->apply(*r_, d);
-                const bool saved = !auto_.on && save_settings(ini_, e.settings);
+                const bool saved = settings_file_allowed() && save_settings(ini_, e.settings);
                 log_line("Sitzung: Einstellungen übernommen (%s), %s", ok ? "Anzeige umgestellt" : "Anzeige abgelehnt",
                          saved ? "gespeichert" : "nicht gespeichert");
                 break;
@@ -1067,7 +1066,7 @@ void GameShell::apply_menu_settings(const UiSettings& changed) {
     apply_performance_settings();
     soundtrack_.set_music_volume(float(s.music_volume) / 100.0f);
     soundtrack_.set_effects_volume(float(s.opt.sfx_volume) / 128.0f);
-    const bool saved = !auto_.on && save_settings(ini_, s);
+    const bool saved = settings_file_allowed() && save_settings(ini_, s);
     log_line("Menü: Einstellungen übernommen, %s", saved ? "gespeichert" : "nicht gespeichert");
 }
 
@@ -2308,7 +2307,7 @@ int GameShell::run() {
             UiSettings s = fe_->settings();
             s.mode = r_->display().mode;
             fe_->set_settings(s);
-            if (!save_settings(ini_, s)) log_line("Sitzung: Anzeigemodus nicht gespeichert (%s)", ini_.c_str());
+            if (settings_file_allowed() && !save_settings(ini_, s)) log_line("Sitzung: Anzeigemodus nicht gespeichert (%s)", ini_.c_str());
         }
 
         // Eingabe: Fenster, mit Testskript dessen Vorgaben.
