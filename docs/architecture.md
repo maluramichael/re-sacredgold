@@ -22,7 +22,7 @@ Sources are collected by glob, so a new file needs no project change. Warnings a
 An arrow means "includes". Lower layers never include upper ones.
 
 ```
-app          game_shell, save_play, net_play, interact_view, combat_view, autopilot_host, display, previews
+app          game_shell, menu_play, save_play, net_play, interact_view, combat_view, autopilot_host, display, previews
   |
 presentation hud, scene, ui, flow, coop
   |
@@ -112,6 +112,6 @@ The engine's own additions (any resolution, extra options page, class values in 
 
 ## Known weak spots
 
-- `app/game_shell.cpp` still mixes menu events, session loading, rendering of a game frame and the test script driver. The next candidates to move out are the script driver and the game frame.
+- `app/game_shell.cpp` still mixes frontend events, session loading, rendering of a game frame and the test script driver. The next candidates to move out are the script driver and the game frame.
 - `ui/frontend.cpp` holds several screens in one file; saves and multiplayer already have their own files, the hero choice and options should follow.
 - Two model drawing paths exist: `model::ModelInstance` (hero choice, previews, software rasterizer) and `scene::SceneModel` (world). They share skinning and the equipment rules, not the drawing itself.

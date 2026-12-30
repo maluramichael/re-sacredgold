@@ -18,7 +18,6 @@
 #include <deque>
 #include <exception>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -43,7 +42,6 @@
 #include "flow/script.h"
 #include "flow/showcase.h"
 #include "flow/soundtrack.h"
-#include "flow/teleport.h"
 #include "game/arts.h"
 #include "game/hero_character.h"
 #include "game/horses.h"
@@ -65,6 +63,7 @@
 #include "input_frame.h"
 #include "interact/interaction.h"
 #include "interact_view.h"
+#include "menu_play.h"
 #include "model/mdl.h"
 #include "model/render.h"
 #include "mods/mod_scripts.h"
@@ -86,8 +85,6 @@
 #include "ui/font.h"
 #include "ui/frontend.h"
 #include "ui/frontend_assets.h"
-#include "ui/internal_menu.h"
-#include "ui/key_names.h"
 #include "ui/settings.h"
 #include "ui/widgets.h"
 #include "video/movie_player.h"
@@ -123,23 +120,7 @@ private:
     void frame_menu(const UiInput& in);
     void handle_frontend_events();
     void teleport(const game::CellPos& c);
-    void init_menu();
-    void read_menu_key_arg();
-    void apply_menu_settings(const UiSettings& changed);
-    void apply_menu_command(const MenuCommand& c);
-    // Internal menu (main menu and game): the menu key, tab keys and the wheel of this frame.
-    MenuKeys menu_input(bool may_open, bool keys, int wheel);
-    bool menu_key(bool keys, MenuKeys& out);  // true: the menu key was pressed in this frame
-    void toggle_menu();
-    void load_menu_places();
-    // Over the main menu: fills to_frontend, which holds nothing but the pointer while the menu is open.
-    MenuKeys main_menu_keys(const UiInput& in, UiInput& to_frontend);
-    void draw_menu(Ui& ui, const UiInput& in, const MenuKeys& keys);
-    // A minimized window draws no frame: the open menu still takes its keys.
-    void menu_without_frame(const UiInput& in, const MenuKeys& keys);
-    // Teleporter tab: a jump in a running game, or through a new one; arrive_jump does the landing.
-    void jump(const MenuCommand& c);
-    void arrive_jump(const MenuCommand& c);
+    MenuParts menu_parts();
     void refresh_saves();
     void handle_save_event(const FrontendEvent& e);
     int esc_sub_ = 0;        // Menü im Spiel: 0 das Menü, 1 Optionen, 2 Fenster der Spielstände
@@ -227,11 +208,8 @@ private:
     FilmPlacement film_placement_ = FilmPlacement::Stretched;  // COMPAT_VIDEO of the Settings.cfg
     std::unique_ptr<ModScripts> mod_scripts_;  // Lua-Skripte der aktiven Mods, je Sitzung (nicht im Original-Modus)
     Cheats cheats_;
-    InternalMenu menu_;                // internes Menü (HANDBUCH 37, #3795): Taste menu_key, Standard F10
-    std::optional<MenuCommand> jump_;  // Teleporter: waits for the new game to load
-    bool jumped_ = false;              // this session was reached by a jump: no saves of its own
-    bool menu_test_ = false;           // SACRED_MENU_TEST: a test opens the menu in background mode
-    int turbo_ = 1;                    // -turbo N: gezeichnet wird jedes N-te Spielbild
+    bool jumped_ = false;  // this session was reached by a jump: no saves of its own
+    int turbo_ = 1;        // -turbo N: gezeichnet wird jedes N-te Spielbild
     uint32_t turbo_frame_ = 0;
     bool draw_ = true;
     uint32_t drawn_frames_ = 0;  // headless: which drawn frames get pixels
@@ -256,11 +234,6 @@ private:
     hud::TipCompare tip_compare_;
     hud::TipLanguage tip_language_ = hud::TipLanguage::English;
     void apply_tip_compare();
-    // Lootfilter der Schilder am Boden (Karte 3348): Einstellungen loot_*, nie im Original-Modus, gehaltene Taste
-    // loot_key zeigt alle Namen; gilt nur für die eigene Anzeige (auch im Mehrspieler). -loot-filter off|dim|hide für
-    // diesen Lauf.
-    void apply_loot_filter();
-    void read_loot_arg();
     PortalView portal_view_;  // Wegpunkte: Tore und Auswahlliste
     game::OriginalCamera original_camera_;
     CombatView combat_view_;     // Kampf: Klick auf Gegner, Töne, Schadenszahlen (docs/module-combat.md)
@@ -316,7 +289,41 @@ private:
     // Uhrzeit der neuen Uhr in Minuten. -daytime HH:MM verstellt nur, was zu sehen und zu hören ist (Leiste, Weltfarbe,
     // Musik), nicht die Spielzeit; für Bilder und zum Ausprobieren.
     int day_start_ = game::kNewClockMinutes;
+    MenuPlay menu_play_{menu_parts()};  // the internal menu (F10); last, it refers to the members above
 };
+
+MenuParts GameShell::menu_parts() {
+    return {vfs_,
+            ini_,
+            original_,
+            auto_,
+            sf_,
+            achievements_,
+            window_,
+            r_,
+            net_,
+            session_,
+            fe_,
+            game_ui_,
+            flow_,
+            keys_,
+            settings_,
+            cheats_,
+            soundtrack_,
+            performance_,
+            autosave_,
+            chest_play_,
+            interact_view_,
+            effects_,
+            tip_language_,
+            jumped_,
+            follow_,
+            turbo_,
+            day_start_,
+            [this] { return manual(); },
+            [this] { return script_ && !pilot_; },
+            [this] { return other_window_open(); }};
+}
 
 void GameShell::open_window() {
     ini_ = arg_value("-ini") ? arg_value("-ini") : default_settings_path();
@@ -340,8 +347,8 @@ void GameShell::open_window() {
             log_line("Cheats: töten %d, unverwundbar %d, Tempo %.1f%s", int(cheats_.kill), int(cheats_.god),
                      cheats_.speed, auto_.on ? " (kein Beweislauf)" : "");
     }
-    read_menu_key_arg();
-    read_loot_arg();
+    menu_play_.read_menu_key_arg();
+    menu_play_.read_loot_arg();
     const int user_w = settings_.width, user_h = settings_.height;
     DisplaySettings ds = display_->initial();
     if (!arg_value("-res")) {
@@ -566,21 +573,21 @@ void GameShell::frame_menu(const UiInput& in) {
         }
     }
     UiInput to_menu;
-    const MenuKeys menu_keys = main_menu_keys(in, to_menu);
+    const MenuKeys menu_keys = menu_play_.main_menu_keys(in, to_menu);
     Image capture;
     if (begin_ui_frame()) {
         fe_->frame(r_.get(), r_->width(), r_->height(), to_menu);
         // Mauszeiger des Originals auch in den Menüs (MOUSE_MAIN, Spitze am Punkt; initApp legt ihn bei 0x8173FE als
         // Zeiger der Menüs an, OpenSacred docs/re/cursor.md; im Orakel slice1a/p02-menu bei (1000, 600) zu sehen).
         game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
-        if (menu_.is_open()) draw_menu(*game_ui_, in, menu_keys);
+        if (menu_play_.is_open()) menu_play_.draw_menu(*game_ui_, in, menu_keys);
         hud_.draw_cursor(*game_ui_, nullptr, in.mouse_x, in.mouse_y);
         draw_overlay(in);
         r_->end_frame(shots_.empty() && !rec_due_ ? nullptr : &capture);
         save_shots(capture);
     } else {
         fe_->frame(nullptr, r_->width(), r_->height(), to_menu);
-        menu_without_frame(in, menu_keys);
+        menu_play_.menu_without_frame(in, menu_keys);
     }
     handle_frontend_events();
 }
@@ -790,7 +797,7 @@ void GameShell::frame_loading() {
         log_line("Sitzung: Laden fehlgeschlagen: %s", e.what());
         saves_.cancel_pending();
         start_tp_ = nullptr;
-        jump_.reset();
+        menu_play_.cancel_jump();
         leave_game();
         net_->leave(now_);
         flow_.loading_failed();
@@ -872,12 +879,8 @@ void GameShell::frame_loading() {
     }
     apply_start_teleport();
     apply_start_wear();
-    const bool jumping = jump_.has_value();
-    if (jumping) {
-        arrive_jump(*jump_);
-        jump_.reset();
-        cues.clear();
-    }
+    const bool jumping = menu_play_.finish_jump();
+    if (jumping) cues.clear();
     flow_.loading_done(cues, !jumping && !arg_flag("-no-intro"));
 }
 
@@ -940,11 +943,11 @@ void GameShell::autosave_frame(double dt, const flow::FoeSurvey& foes) {
     scene.dt = dt;
     scene.running = flow_.game_running();
     scene.covered = interact_->blocks_world() || hud_.any_window_open() || maps_.world_open() || book_.is_open();
-    scene.menu_open = menu_.is_open();
+    scene.menu_open = menu_play_.is_open();
     scene.loading = saves_.pending();
     scene.foes = foes;
-    if (autosave_.frame(scene, saves_, *session_, *interact_) && menu_.is_open())
-        menu_.set_status(autosave_.status(menu_.language() == MenuLanguage::German));
+    if (autosave_.frame(scene, saves_, *session_, *interact_) && menu_play_.is_open())
+        menu_play_.show_autosave_status();
 }
 
 // Erfolge (achievement_play.h): die Einstellung gilt nie im Original-Modus (der Autopilot erzwingt ihn) und nicht in
@@ -955,7 +958,7 @@ void GameShell::achievements_frame(double dt) {
     where.multiplayer = net_->in_session();
     static const bool background = background_mode();  // every frame, the variable is set before the loop
     where.persist = !background && !script_ && !pilot_;
-    where.german = menu_.language() == MenuLanguage::German;
+    where.german = menu_play_.german();
     where.dt = dt;
     achievements_.update(*session_, settings_, where);
 }
@@ -965,9 +968,6 @@ void GameShell::start_events() {
     if (session_) session_->start_events();
 }
 
-// Einstellungen aus dem internen Menü: gelten sofort, soweit sie live gelten können (Lautstärken, Oberflächengröße,
-// Optionen des Spiels), und gehen in dieselbe sacred.ini wie die des Optionsfensters. Was einen Neustart braucht
-// (vsync), steht danach in der Datei.
 void GameShell::apply_tip_compare() {
     tip_compare_.on = rules::compare_tooltip_active(settings_.compare_tooltip, original_);
     tip_compare_.language = tip_language_;
@@ -982,209 +982,6 @@ bool GameShell::other_window_open() const {
     return (interact_ && (interact_->window_open() || interact_->trading() || interact_->smithing() ||
                           interact_->mastering() || interact_->horse_window_open() || interact_->portal_menu().open)) ||
            maps_.world_open() || book_.is_open();
-}
-
-void GameShell::apply_loot_filter() {
-    rules::LootFilterState st;
-    st.config = settings_.loot;
-    st.original_mode = original_;
-    st.reveal = manual() && settings_.loot_key != settings_.menu_key && window_->key_down(settings_.loot_key);
-    interact_view_.set_loot_filter(st);
-}
-
-void GameShell::read_loot_arg() {
-    const char* m = arg_value("-loot-filter");
-    if (m && !rules::parse_loot_mode(m, &settings_.loot.mode))
-        log_line("Sitzung: -loot-filter %s ist nicht off, dim oder hide, es bleibt %s", m,
-                 rules::loot_mode_name(settings_.loot.mode));
-}
-
-void GameShell::apply_menu_settings(const UiSettings& changed) {
-    UiSettings s = changed;
-    s.mode = fe_->settings().mode;  // Alt+Enter ändert den Modus nur dort
-    settings_ = s;
-    fe_->set_settings(s);
-    performance_.apply(settings_);
-    soundtrack_.set_music_volume(float(s.music_volume) / 100.0f);
-    soundtrack_.set_effects_volume(float(s.opt.sfx_volume) / 128.0f);
-    const bool saved = settings_file_allowed() && save_settings(ini_, s);
-    log_line("Menü: Einstellungen übernommen, %s", saved ? "gespeichert" : "nicht gespeichert");
-}
-
-void GameShell::apply_menu_command(const MenuCommand& c) {
-    if (c.kind == MenuCommand::Kind::Teleport) return jump(c);
-    if (c.kind != MenuCommand::Kind::Set && !session_) return menu_.set_status("No game");
-    switch (c.kind) {
-        case MenuCommand::Kind::SaveNow:
-            autosave_.request_now();
-            menu_.set_status(autosave_.status(menu_.language() == MenuLanguage::German));
-            break;
-        case MenuCommand::Kind::OpenChest: {
-            const std::string why =
-                chest_play_.open(*session_, menu_.language() == MenuLanguage::German, other_window_open());
-            if (why.empty())
-                menu_.close();
-            else
-                menu_.set_status(why);
-            break;
-        }
-        case MenuCommand::Kind::Cheat: {
-            const std::string msg = flow::apply_cheat(*session_, cheats_, c.cheat);
-            menu_.set_status(msg);
-            log_line("Cheat: %s", msg.c_str());
-            break;
-        }
-        case MenuCommand::Kind::Teleport:
-            break;  // jump, above
-        case MenuCommand::Kind::Set:
-            if (c.id == "dev_weather") {
-                effects_.set_weather(c.text == "sectors" ? "release" : c.text, 60);
-            } else if (c.id == "dev_turbo") {
-                turbo_ = c.text == "off" ? 1 : (std::max)(1, std::atoi(c.text.c_str()));
-            } else if (c.id == "dev_daytime") {
-                // Stellt Uhr und Licht auf die volle Stunde (die Spielzeit läuft weiter, siehe -daytime).
-                const int elapsed = int((session_ ? session_->time() : 0.0) * game::kGameSecondsPerSecond / 60.0);
-                day_start_ =
-                    ((c.value * 60 - elapsed) % game::kMinutesPerDay + game::kMinutesPerDay) % game::kMinutesPerDay;
-            }
-            log_line("Menü: %s = %s", c.id.c_str(), c.text.empty() ? std::to_string(c.value).c_str() : c.text.c_str());
-            break;
-    }
-}
-
-bool GameShell::menu_key(bool keys, MenuKeys& out) {
-    if (!menu_.capturing()) return keys_.edge(*window_, fe_->settings().menu_key) && keys;
-    // Tastenfangzeile: die nächste erlaubte Taste wird die Taste des Menüs (Esc bricht ab).
-    for (int vk = 1; vk < 255; ++vk)
-        if (menu_.capture_allowed(vk) && keys_.edge(*window_, vk) && keys) out.captured = vk;
-    return false;
-}
-
-void GameShell::toggle_menu() {
-    // Ein Testskript darf es ausdrücklich fordern, auch im Hintergrundmodus (HANDBUCH 18 und 30).
-    if (sf_.key_f10 && script_ && !pilot_) menu_.set_allowed(true);
-    if (!menu_.is_open()) menu_.load(fe_->settings());
-    menu_.toggle();
-    log_line("Menü: %s", menu_.is_open() ? "offen" : "zu");
-}
-
-void GameShell::load_menu_places() {
-    if (!cheats_.developer || !menu_.places().empty()) return;
-    try {
-        menu_.set_places(flow::load_places(vfs_));
-        log_line("Teleporter: %zu Orte", menu_.places().size());
-    } catch (const std::exception& e) {
-        log_line("Teleporter: %s", e.what());
-    }
-}
-
-MenuKeys GameShell::menu_input(bool may_open, bool keys, int wheel) {
-    MenuKeys out;
-    const bool toggle = menu_key(keys, out);
-    if (may_open && (sf_.key_f10 || toggle))
-        toggle_menu();
-    else if (toggle)
-        log_line("Menü: hier nicht (Karte, Questbuch, Esc-Menü oder Beitritt)");
-    menu_.set_developer(cheats_.developer && !net_->in_session());
-    if (!menu_.is_open()) return out;
-    load_menu_places();
-    // Tabulator wie die Rad-Tasten: eine Flanke je Bild, mit Umschalt rückwärts.
-    const bool k_tab = keys_.edge(*window_, VK_TAB), k_next = keys_.edge(*window_, VK_NEXT);
-    const bool k_prev = keys_.edge(*window_, VK_PRIOR), shift = manual() && window_->key_down(VK_SHIFT);
-    out.next_tab = sf_.page_down || (keys && (k_next || (k_tab && !shift)));
-    out.prev_tab = sf_.page_up || (keys && (k_prev || (k_tab && shift)));
-    out.wheel = wheel;
-    return out;
-}
-
-MenuKeys GameShell::main_menu_keys(const UiInput& in, UiInput& to_frontend) {
-    const int wheel = manual() ? window_->take_wheel() / 120 : 0;
-    const bool was_open = menu_.is_open();
-    const MenuKeys keys = menu_input(!net_->joining(), manual(), wheel);
-    if (in.key_escape && menu_.is_open()) menu_.back();
-    if (was_open || menu_.is_open())
-        to_frontend.mouse_x = in.mouse_x, to_frontend.mouse_y = in.mouse_y;
-    else
-        to_frontend = in;
-    return keys;
-}
-
-void GameShell::draw_menu(Ui& ui, const UiInput& in, const MenuKeys& keys) {
-    if (session_) achievements_.feed(menu_, *session_);
-    menu_.frame(ui, in, keys, cheats_);
-    for (const MenuCommand& cmd : menu_.take_commands()) apply_menu_command(cmd);
-    UiSettings changed;
-    if (menu_.take_settings(&changed)) apply_menu_settings(changed);
-}
-
-void GameShell::menu_without_frame(const UiInput& in, const MenuKeys& keys) {
-    if (!menu_.is_open()) return;
-    game_ui_->begin(nullptr, fe_->ui_scale(r_->width(), r_->height()), in);
-    draw_menu(*game_ui_, in, keys);
-}
-
-void GameShell::jump(const MenuCommand& c) {
-    menu_.close();
-    if (session_ && c.hero_mode != TeleportHero::NewGame) return arrive_jump(c);
-    // A new hero: from the main menu always, from a game when asked for. The running game is left unsaved.
-    jump_ = c;
-    if (session_) flow_.main_menu();
-    game::HeroChoice h;
-    h.hero_class = c.hero_class;
-    h.name = "Tester";
-    flow_.start_game(h);
-}
-
-void GameShell::arrive_jump(const MenuCommand& c) {
-    if (!session_) return;
-    jumped_ = true;
-    session_->mark_cheated();
-    if (c.hero_mode == TeleportHero::Everything) flow::give_everything(*session_);
-    const bool ok = flow::arrive(*session_, c.x, c.y);
-    follow_ = true;
-    const game::Hero& h = session_->game().hero();
-    log_line("Teleporter: %s %d,%d -> %d,%d %s", c.text.c_str(), c.x, c.y, h.cell_x(), h.cell_y(),
-             ok ? "ok" : "kein freier Platz");
-    menu_.set_status((ok ? "Jumped to " : "No free spot at ") + c.text);
-}
-
-// -menukey NAME|ZAHL: Taste des internen Menüs für diesen Lauf (vor dem Frontend, das die Einstellungen übernimmt).
-void GameShell::read_menu_key_arg() {
-    const char* k = arg_value("-menukey");
-    if (!k) return;
-    const int vk = key_code(k);
-    if (menu_key_allowed(vk))
-        settings_.menu_key = vk;
-    else
-        log_line("Sitzung: -menukey %s ist keine erlaubte Taste, es bleibt %s", k,
-                 key_name(settings_.menu_key).c_str());
-}
-
-// Beim Start: Sprache, Erlaubnis (nie im Hintergrundmodus und im Autopiloten), Freischaltung und die Werte der
-// Entwickler-Schalter nach den Startschaltern.
-void GameShell::init_menu() {
-    // Sprache: die der Windows-Oberfläche (die Spieldaten haben eine feste Sprache); -menulang de|en geht vor.
-    const char* lang = arg_value("-menulang");
-    const bool german = lang ? std::string(lang) == "de" : system_language_is_german();
-    menu_.set_language(german ? MenuLanguage::German : MenuLanguage::English);
-    tip_language_ = german ? hud::TipLanguage::German : hud::TipLanguage::English;
-    // Die Reiter Cheats, Teleporter und Entwickler gibt es nie im Original-Modus und nie im Autopiloten (auch nicht im
-    // Erkundungslauf).
-    cheats_.developer = !auto_.on && !original_ && arg_flag("-cheat-menu");
-    if (cheats_.developer) log_line("Cheats: Entwickler-Reiter im internen Menü freigeschaltet");
-    menu_test_ = std::getenv("SACRED_MENU_TEST") != nullptr;
-    menu_.set_allowed(!auto_.on && (!background_mode() || menu_test_));
-    menu_.set_developer(cheats_.developer);
-    menu_.load(fe_->settings());
-    const int turbo = turbo_ >= 16 ? 3 : turbo_ >= 8 ? 2 : turbo_ >= 4 ? 1 : 0;
-    menu_.preset("dev_turbo", turbo);
-    menu_.preset("dev_daytime", (day_start_ / 60) % 24);
-    if (weather_arg_) {
-        const std::string w = weather_arg_;
-        const char* names[] = {"rain", "fog", "snow", "none"};
-        for (int i = 0; i < 4; ++i)
-            if (w.compare(0, std::string(names[i]).size(), names[i]) == 0) menu_.preset("dev_weather", i + 1);
-    }
 }
 
 void GameShell::leave_game() {
@@ -1413,9 +1210,9 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     const int wheel = this->manual() ? window_->take_wheel() / 120 : 0;  // Rasten; ein Rad außerhalb des Menüs verfällt
     // Weltkarte und Questbuch zeichnen über dem Menü: bei ihnen gibt es keines.
     const bool covered = maps_.world_open() || book_.is_open();
-    const MenuKeys menu_keys = menu_input(running && !covered, manual_keys, wheel);
-    if (!running || covered) menu_.close();
-    const bool menu_typing = menu_.is_open();
+    const MenuKeys menu_keys = menu_play_.menu_input(running && !covered, manual_keys, wheel);
+    if (!running || covered) menu_play_.close();
+    const bool menu_typing = menu_play_.is_open();
     portal_view_.set_map_mode(stone_map_wanted());
     const bool chat_open = chat_used || net_->chat_open() || menu_typing;
     if (running && s.has_character() && !(interact_ && interact_->window_open())) {
@@ -1424,7 +1221,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         hi.mouse_x = in.mouse_x;
         hi.mouse_y = in.mouse_y;
         // Ein Klick auf das Menü gehört nicht der Oberfläche darunter.
-        hi.left_pressed = in.mouse_pressed && !menu_.over(in.mouse_x, in.mouse_y);
+        hi.left_pressed = in.mouse_pressed && !menu_play_.over(in.mouse_x, in.mouse_y);
         const bool right = sf_.right || (manual && window_->mouse_right());
         hi.right_pressed = right && !prev_right_;
         prev_right_ = right;
@@ -1530,7 +1327,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             reorder_ = 0;
             attack_press_ = false;
             walk_press_ = false;
-            press_on_ui_ = hf.over_ui || hf.click_used || menu_.over(in.mouse_x, in.mouse_y) ||
+            press_on_ui_ = hf.over_ui || hf.click_used || menu_play_.over(in.mouse_x, in.mouse_y) ||
                            (interact_ && portal_view_.over(*interact_, float(in.mouse_x), float(in.mouse_y)));
             // Im Kinomodus nimmt die Welt keine Maus an (0x6172ED).
             if (this->manual() && s.host().cinema()) press_on_ui_ = true;
@@ -1596,7 +1393,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         if (sf_.key_h && interact_ && interact_->horse_key()) log_line("Pferdetaste");
         if (in.key_escape && !chat_used) {
             if (menu_typing)
-                menu_.back();  // bricht eine Eingabe oder den Tastenfang ab, sonst schließt es
+                menu_play_.back();  // bricht eine Eingabe oder den Tastenfang ab, sonst schließt es
             else if (interact_ && interact_->portal_menu().open)
                 interact_->close_portals();
             else if (!hf.escape_used)
@@ -1612,7 +1409,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         const Clock tu;
         // Die Weltkarte hält ein Spiel allein an (0x6C7BB0).
         const bool map_pause = maps_.world_open() && !net_->in_session();
-        const bool menu_pause = menu_.is_open() && !net_->in_session();
+        const bool menu_pause = menu_play_.is_open() && !net_->in_session();
         s.shake().set_enabled(settings_.opt.screen_quake != 0);
         s.shake().update(dt);  // before the session: what it sends now starts at its full height
         if (!map_pause && !menu_pause && (!interact_ || !interact_->paused())) s.update(dt);
@@ -1736,7 +1533,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             } else {
                 hover_ = InteractHover();
             }
-            apply_loot_filter();
+            menu_play_.apply_loot_filter();
             interact_view_.world(ui, *interact_, s, view_, actors_->hits(), hover_, in);
         }
         // Spieloberfläche über der Welt, unter den Dialogfenstern der Interaktion.
@@ -1770,13 +1567,13 @@ void GameShell::frame_game(const UiInput& in, double dt) {
             ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
             r_->set_filter(TextureFilter::Linear);
             UiInput below = in;
-            if (menu_.is_open()) below = UiInput(), below.mouse_x = in.mouse_x, below.mouse_y = in.mouse_y;
+            if (menu_play_.is_open()) below = UiInput(), below.mouse_x = in.mouse_x, below.mouse_y = in.mouse_y;
             portal_view_.frame(ui, *interact_, s, view_, below);
             interact_view_.frame(ui, *interact_, s, actors_->hits(), below);
-            if (hud_images_ && !menu_.is_open() && !interact_->window_open())
+            if (hud_images_ && !menu_play_.is_open() && !interact_->window_open())
                 draw_ground_tip(ui, *hud_images_, ground_compare_lines(*interact_, hover_, s, tip_compare_), in);
-            if (menu_.is_open()) {
-                draw_menu(ui, in, menu_keys);
+            if (menu_play_.is_open()) {
+                menu_play_.draw_menu(ui, in, menu_keys);
             }
             achievements_.draw(ui, dt);
         }
@@ -1836,7 +1633,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         save_shots(capture);
         handle_frontend_events();  // nach end_frame: Anzeigeänderungen gehen nicht mitten im Bild
     } else {
-        menu_without_frame(in, menu_keys);
+        menu_play_.menu_without_frame(in, menu_keys);
     }
 }
 
@@ -2041,8 +1838,8 @@ void GameShell::performance_key() {
     keys_.edge(*window_, re::perf::kKey);  // used up: whatever else is bound to F11 sees no press
     UiSettings s = fe_->settings();
     s.performance_display = performance_.level();
-    apply_menu_settings(s);
-    if (menu_.is_open()) menu_.load(s);
+    menu_play_.apply_menu_settings(s);
+    menu_play_.reload(s);
 }
 
 void GameShell::draw_overlay(const UiInput& in) {
@@ -2089,7 +1886,7 @@ int GameShell::run() {
     }
     // Kopflos nur jedes 30. Bild und wo er hinsieht; die Aufnahme dazu jedes Videobild.
     if (auto_.on) turbo_ = auto_.showcase ? 1 : 30;
-    init_menu();
+    menu_play_.init_menu(weather_arg_);
     const bool fixed = auto_.on || turbo_ > 1 || (script_ && !arg_flag("-realtime"));
     tempo_ = flow::ShowcaseTempo(auto_.speed, auto_.sound);
     if (auto_.showcase && arg_flag("-showcase-sound") && !auto_.sound)
@@ -2204,8 +2001,8 @@ int GameShell::run() {
         }
 
         // Zeitraffer: Bilder mit Eingaben zeichnen immer, Dialogfenster werten Klicks beim Zeichnen aus.
-        const bool input =
-            in.mouse_down || in.mouse_released || in.key_enter || in.key_escape || !in.typed.empty() || menu_.is_open();
+        const bool input = in.mouse_down || in.mouse_released || in.key_enter || in.key_escape || !in.typed.empty() ||
+                           menu_play_.is_open();
         // A recording leaves out the films and 9 of 10 steps of a rest: the hero only stands there.
         const bool cut = film || (pilot_ && pilot_->pilot().idle_frame());
         if (auto_.on && !cut) ++video_steps_;
