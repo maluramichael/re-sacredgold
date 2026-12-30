@@ -1804,7 +1804,9 @@ ScriptFrame Autopilot::frame(AutopilotView& v) {
             if (gate != index_ && (only_leads_to(sec, index_, gate) || !in ||
                                    !MarchDoors(*session, *in).portal_near(h.cell(), kPortalReach, back))) {
                 say(format("already through \"%s\" during \"%s\"", sec.steps[gate].text().c_str(), s.text().c_str()));
-                index_ = gate;
+                // Behind the gate, not at it: a fight can draw him off before its step looks where he stands.
+                gate_x_ = number(sec.steps[gate], 0), gate_y_ = number(sec.steps[gate], 1);
+                index_ = gate + 1;
                 st_ = StepState();
                 still_x_ = h.cell_x(), still_y_ = h.cell_y(), still_since_ = frames_;
                 continue;
