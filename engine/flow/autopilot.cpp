@@ -1453,7 +1453,8 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     // The same at the merchant once he is attacked; what hangs on the pointer he still sells first.
     const bool shopping = s.verb == "buy" && v.inventory_open();
     if (shopping && hero.inventory().held()) return false;
-    const int alarm = shopping ? 3 : tidy_open_ ? 8 : 0;  // cells at which an enemy ends it
+    // Cells at which an enemy ends it: all he strikes back at below, else he clicks at an archer through the window.
+    const int alarm = shopping || tidy_open_ ? kFoeSight : 0;
     if (moving && v.inventory_open() && alarm && attacker(*session, alarm)) {
         say("Gegner nah: das Inventar geht zu");
         key("i");
