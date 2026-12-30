@@ -6,11 +6,11 @@
 #include <cctype>
 #include <cmath>
 
-#include "audio/sound_names.h"
 #include "game/combat.h"
 #include "game/script_host.h"
 #include "game/sector_store.h"
 #include "game/terrain.h"
+#include "gamedata/sound_names.h"
 
 namespace sacred::game {
 namespace {

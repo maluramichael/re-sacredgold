@@ -1,14 +1,14 @@
-#include "audio/sound_bank.h"
+#include "gamedata/sound_bank.h"
 #include "platform/os.h"
 
 #include <cstring>
 #include <exception>
 
 #include "assets/vfs.h"
-#include "audio/music_table.h"
 #include "audio/stream.h"
 #include "audio/wave.h"
 #include "core/log.h"
+#include "gamedata/music_table.h"
 
 namespace sacred {
 

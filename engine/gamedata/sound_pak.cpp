@@ -1,4 +1,4 @@
-#include "audio/sound_pak.h"
+#include "gamedata/sound_pak.h"
 
 #include <algorithm>
 #include <stdexcept>

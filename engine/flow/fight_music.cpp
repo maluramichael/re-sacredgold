@@ -4,13 +4,13 @@
 #include <cmath>
 #include <vector>
 
-#include "audio/music_table.h"
 #include "core/log.h"
 #include "flow/area_music.h"
 #include "flow/soundtrack.h"
 #include "game/combat.h"
 #include "game/game.h"
 #include "game/session.h"
+#include "gamedata/music_table.h"
 
 namespace sacred::flow {
 namespace {

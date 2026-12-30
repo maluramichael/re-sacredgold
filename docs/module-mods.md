@@ -186,7 +186,7 @@ Geänderte bestehende Dateien (Schnittstellen nicht gebrochen, nur ergänzt):
 - `engine/assets/vfs.h/.cpp`: Konstruktor lädt `ModSet`, Wurzeln daraus, `set_active_mods`; neu `Vfs::mods()`. `load_order.txt` erlaubt jetzt auch volle Pfade. Dritter Parameter `original_mode` (Vorgabe `false`): leeres `ModSet`, `Vfs::original_mode()`.
 - `engine/assets/texture.h/.cpp`: Ersatz im Konstruktor und in `decode`; neu `replaced()`, `replaced_count()`.
 - `engine/model/mdl.h/.cpp`: Ersatz in `read_grn`; neu `replaced()`, `replaced_count()`.
-- `engine/audio/sound_pak.h/.cpp`: Ersatz in `kind`, `ids`, `read`; neu `replaced()`.
+- `engine/gamedata/sound_pak.h/.cpp`: Ersatz in `kind`, `ids`, `read`; neu `replaced()`.
 - `engine/gamedata/text.h/.cpp`: `load` legt Mod-Texte darüber; neu `set_texts`, `key_id`, `utf8_to_utf16le`.
 - `engine/gamedata/weapons.h/.cpp`, `creatures.h/.cpp`: `load` wendet Mod-Zeilen vor dem Parsen an (`parse` unverändert).
 - `engine/gamedata/gamedata.cpp`: Items-Zeilen nach der Vererbung.

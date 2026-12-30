@@ -25,6 +25,11 @@ Texte des Spiels stehen in keiner Repo-Datei. Der Test vergleicht nur Kennungen,
 | `creatures.h` | `CreatureRecord`, `CreatureTable` |
 | `motions.h` | `MotionParams`, `MotionTable` |
 | `sound_profiles.h` | `SoundProfile`, `SoundProfileTable` |
+| `sound_pak.h` | `SoundPak`: `PAK/sound.pak` über `PakFile`, Art je Kennung (`SoundKind::Wave`, `Mp3`, `Empty`), Rohdaten, `decode(id)` |
+| `sound_profile_pick.h` | `SoundProfiles`: `PAK/sndProfiles.pak`, je Profil 8 Gruppen x 8 Plätze; `pick(group, rand)` wie das Original; Gruppennamen je Profilart |
+| `music_table.h` | Musik-Kennung (6500 bis 6717) nach Dateiname unter `mp3/` und zurück, 171 Einträge |
+| `sound_bank.h` | `SoundBank`: Zwischenspeicher dekodierter Töne nach Kennung, Profile, Musik öffnen über das Vfs (Mods können `sound.pak`, `sndProfiles.pak` und `mp3/*.mp3` ersetzen) |
+| `sound_names.h` | Kennung und Name der Töne, die die Skripte nennen |
 | `triggers.h` | `Trigger`, `TriggerTable` |
 | `bin_tables.h` | `BalanceTable`, `WorldBin`, `World2Bin`, `SetsBin`, `WpmodBin`, `WeaBin`, `TreppeBin`, `StaticRemapBin`, `PointsBin` (merc, MultiStart), `RustBin` |
 | `hero_template.h` | `HeroTemplate` (AMH-Container, Übersicht, Werte, Inventar, Rucksack) |

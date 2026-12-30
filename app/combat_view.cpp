@@ -4,11 +4,11 @@
 #include <cmath>
 #include <string>
 
-#include "audio/sound_bank.h"
 #include "flow/soundtrack.h"
 #include "game/arts.h"
 #include "game/coords.h"
 #include "game/session.h"
+#include "gamedata/sound_bank.h"
 #include "hud/hud_images.h"
 #include "scene/art_fx.h"
 #include "ui/ui.h"

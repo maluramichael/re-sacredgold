@@ -1,4 +1,4 @@
-#include "audio/sound_profiles.h"
+#include "gamedata/sound_profile_pick.h"
 #include "platform/os.h"
 
 #include <algorithm>

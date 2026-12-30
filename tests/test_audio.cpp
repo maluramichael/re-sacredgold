@@ -25,13 +25,13 @@
 #include "audio/audio_device.h"
 #include "audio/mixer.h"
 #include "audio/mp3.h"
-#include "audio/music_table.h"
-#include "audio/sound_pak.h"
-#include "audio/sound_profiles.h"
 #include "audio/stream.h"
 #include "audio/wave.h"
 #include "check.h"
 #include "core/file.h"
+#include "gamedata/music_table.h"
+#include "gamedata/sound_pak.h"
+#include "gamedata/sound_profile_pick.h"
 
 using namespace sacred;
 using sacred::test::check;

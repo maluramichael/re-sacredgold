@@ -14,11 +14,11 @@
 
 #include "assets/vfs.h"
 #include "audio/audio_device.h"
-#include "audio/music_table.h"
-#include "audio/sound_bank.h"
 #include "audio/stream.h"
 #include "core/image.h"
 #include "core/log.h"
+#include "gamedata/music_table.h"
+#include "gamedata/sound_bank.h"
 #include "platform/window.h"
 #include "preview.h"
 

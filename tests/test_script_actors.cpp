@@ -10,15 +10,15 @@
 #include <vector>
 
 #include "assets/vfs.h"
-#include "audio/music_table.h"
-#include "audio/sound_names.h"
-#include "audio/sound_pak.h"
 #include "check.h"
 #include "core/file.h"
 #include "game/forge.h"
 #include "game/save_io.h"
 #include "game/savegame.h"
 #include "game/session.h"
+#include "gamedata/music_table.h"
+#include "gamedata/sound_names.h"
+#include "gamedata/sound_pak.h"
 #include "interact/interaction.h"
 #include "script/netscript.h"
 #include "script/script_tree.h"

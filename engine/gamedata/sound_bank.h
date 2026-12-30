@@ -9,8 +9,8 @@
 #include <string>
 
 #include "audio/lock.h"
-#include "audio/sound_pak.h"
-#include "audio/sound_profiles.h"
+#include "gamedata/sound_pak.h"
+#include "gamedata/sound_profile_pick.h"
 
 namespace sacred {
 

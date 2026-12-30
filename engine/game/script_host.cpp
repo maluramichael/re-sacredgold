@@ -8,7 +8,6 @@
 #include <cstdlib>
 #include <functional>
 
-#include "audio/sound_names.h"
 #include "events/events.h"
 #include "game/clock.h"
 #include "game/combat.h"
@@ -18,6 +17,7 @@
 #include "game/horses.h"
 #include "game/sector_store.h"
 #include "game/terrain.h"
+#include "gamedata/sound_names.h"
 
 namespace sacred::game {
 namespace {

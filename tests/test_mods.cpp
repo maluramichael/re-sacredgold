@@ -13,12 +13,12 @@
 
 #include "assets/texture.h"
 #include "assets/vfs.h"
-#include "audio/sound_pak.h"
 #include "audio/wave.h"
 #include "check.h"
 #include "core/file.h"
 #include "core/image_file.h"
 #include "gamedata/gamedata.h"
+#include "gamedata/sound_pak.h"
 #include "gamedata/table_fields.h"
 #include "model/grn.h"
 #include "model/mdl.h"

@@ -41,7 +41,7 @@ base         core, platform, gfx, audio, video, net, events
 | `core` | bytes, files, log, images, inflate, background mode |
 | `platform` | the window, keys, mouse (the only place with a window procedure) |
 | `gfx` | renderer interface, Direct3D 9 (Windows), Metal (macOS), OpenGL 3.3 (Linux) and software back ends, viewport and UI scaling |
-| `audio` | DirectSound mixer, streams, sound bank |
+| `audio` | DirectSound device, mixer, WAV, MP3, streams |
 | `video` | movies through DirectShow (macOS and Linux: FFmpeg libraries), movie table of the original |
 | `net` | own UDP protocol, session list client (no dependency on the rest) |
 | `events` | event bus (`events/events.h`, header only, standard library only): typed events that `game`, `interact` and the script host emit and that achievements listen to (`docs/module-events.md`) |
@@ -52,7 +52,7 @@ base         core, platform, gfx, audio, video, net, events
 |---|---|
 | `assets` | PAK container, textures, texture numbering across archives, virtual file system with mod overlays, PE resources |
 | `mods` | mod folders, load order, conflicts |
-| `gamedata` | string table, items, creatures, weapons, motions, balance, hero templates, reader for the original's saves |
+| `gamedata` | string table, items, creatures, weapons, motions, balance, hero templates, reader for the original's saves, sound archive, sound profiles, sound bank, sound and music names |
 | `world` | sectors, cells, floor, statics, minimap data |
 | `model` | Granny 1.2b reader, animation, skinning, software rasterizer, equipment rules (slots, sockets, class defaults) and attachment |
 | `script` | NetScript bytecode: reader, disassembler, assembler, interpreter |

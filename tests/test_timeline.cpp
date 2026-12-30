@@ -8,14 +8,14 @@
 #include <string>
 
 #include "assets/vfs.h"
-#include "audio/music_table.h"
-#include "audio/sound_profiles.h"
 #include "check.h"
 #include "core/log.h"
 #include "flow/area_music.h"
 #include "flow/flow.h"
 #include "flow/soundtrack.h"
 #include "game/combat.h"
+#include "gamedata/music_table.h"
+#include "gamedata/sound_profile_pick.h"
 #include "world/sectors.h"
 
 using namespace sacred;

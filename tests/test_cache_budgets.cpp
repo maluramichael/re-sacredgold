@@ -7,10 +7,10 @@
 
 #include "assets/texture.h"
 #include "assets/vfs.h"
-#include "audio/sound_bank.h"
 #include "audio/wave.h"
 #include "check.h"
 #include "gamedata/gamedata.h"
+#include "gamedata/sound_bank.h"
 #include "gfx/soft_renderer.h"
 #include "hud/item_pictures.h"
 #include "model/mdl.h"

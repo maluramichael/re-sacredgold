@@ -6,24 +6,22 @@ Ordner `engine/audio/`, Test `tests/test_audio.cpp`, Prüfansicht `app/preview_a
 
 | Datei | Inhalt |
 |---|---|
-| `sound_pak.h/.cpp` | `SoundPak`: `PAK/sound.pak` über `PakFile`, Art je Kennung (`SoundKind::Wave`, `Mp3`, `Empty`), Rohdaten, `decode(id)` |
 | `wave.h/.cpp` | `WaveFile::parse` (RIFF/WAVE, unbekannte Blöcke übersprungen), `decode_wave` (PCM 8/16 Bit, IMA-ADPCM, eigene Umsetzung), `decode_ima_block`, `SoundClip` (16 Bit verschränkt), `encode_wav` |
 | `mp3.h/.cpp` | `parse_mp3_header`, `find_first_mp3_frame` (überspringt Nullbytes und Reste), `count_mp3_frames`, `acm_mp3_available`, `Mp3Decoder` (ACM, Push-Betrieb), `decode_mp3` (ganzer Eintrag) |
 | `stream.h/.cpp` | `PcmStream` (Schnittstelle für gestreamte Quellen), `Mp3FileStream` (Datei in 32-KB-Stücken lesen, über ACM dekodieren, zurückspulbar) |
 | `mixer.h/.cpp` | `Mixer`: Software-Mischer, 32 Stimmen, 16 Bit Stereo 44.100 Hz, Lautstärke, Panorama, Schleife, lineares Umrechnen der Abtastrate, Ströme; `miles_gains` (Pegelkurve von Miles). Kennt kein Gerät, fadensicher |
 | `audio_device.h/.cpp` | `AudioDevice`: DirectSound 8, Ringpuffer 500 ms, eigener Faden füllt alle 10 ms rund 100 ms voraus; ohne Soundkarte still weiter |
-| `sound_profiles.h/.cpp` | `SoundProfiles`: `PAK/sndProfiles.pak`, je Profil 8 Gruppen x 8 Plätze; `pick(group, rand)` wie das Original; Gruppennamen je Profilart |
-| `music_table.h/.cpp` | Musik-Kennung (6500 bis 6717) nach Dateiname unter `mp3/` und zurück, 171 Einträge |
-| `sound_bank.h/.cpp` | `SoundBank`: Zwischenspeicher dekodierter Töne nach Kennung, Profile, Musik öffnen über das Vfs (Mods können `sound.pak`, `sndProfiles.pak` und `mp3/*.mp3` ersetzen) |
 | `lock.h`, `com_ptr.h` | `CriticalSection`/`ScopedLock` (XP-tauglich), besitzender `ComPtr` für DirectSound |
 
-Abhängigkeiten: `audio` → `assets` (`PakFile`, `Vfs`) → `core`. `audio` kennt weder Welt noch Spiellogik.
+Die Leser der Spieldaten zum Ton (`sound_pak`, `sound_profile_pick`, `sound_bank`, `sound_names`, `music_table`) liegen in `engine/gamedata` ([module-gamedata.md](module-gamedata.md)).
+
+Abhängigkeiten: `audio` → `core`. `audio` kennt weder Spieldaten noch Welt noch Spiellogik.
 
 ## API (Kurzfassung)
 
 ```cpp
 #include "audio/audio_device.h"
-#include "audio/sound_bank.h"
+#include "gamedata/sound_bank.h"
 
 SoundBank bank(vfs);                               // sound.pak, sndProfiles.pak
 AudioDevice audio(window.handle());                // wirft nie wegen fehlender Soundkarte

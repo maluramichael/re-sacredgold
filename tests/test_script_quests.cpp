@@ -9,8 +9,6 @@
 #include <vector>
 
 #include "assets/vfs.h"
-#include "audio/sound_names.h"
-#include "audio/sound_pak.h"
 #include "check.h"
 #include "core/bytes.h"
 #include "core/file.h"
@@ -19,6 +17,8 @@
 #include "game/savegame.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
+#include "gamedata/sound_names.h"
+#include "gamedata/sound_pak.h"
 #include "interact/interaction.h"
 #include "script/interpreter.h"
 

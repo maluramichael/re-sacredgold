@@ -4,10 +4,10 @@
 #include <set>
 
 #include "art_fixture.h"
-#include "audio/sound_pak.h"
-#include "audio/sound_profiles.h"
 #include "core/file.h"
 #include "game/arts_classes.h"
+#include "gamedata/sound_pak.h"
+#include "gamedata/sound_profile_pick.h"
 
 namespace {
 

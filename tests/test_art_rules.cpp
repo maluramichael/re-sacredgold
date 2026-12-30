@@ -2,8 +2,8 @@
 #include <set>
 
 #include "art_fixture.h"
-#include "audio/sound_bank.h"
 #include "game/savegame.h"
+#include "gamedata/sound_bank.h"
 
 namespace {
 

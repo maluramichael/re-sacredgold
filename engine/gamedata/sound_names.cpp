@@ -1,4 +1,4 @@
-#include "audio/sound_names.h"
+#include "gamedata/sound_names.h"
 
 #include <algorithm>
 #include <cctype>

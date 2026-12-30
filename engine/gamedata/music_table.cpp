@@ -1,4 +1,4 @@
-#include "audio/music_table.h"
+#include "gamedata/music_table.h"
 #include "platform/os.h"
 
 #include <cstring>

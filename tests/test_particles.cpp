@@ -10,12 +10,12 @@
 #include <vector>
 
 #include "assets/vfs.h"
-#include "audio/sound_pak.h"
 #include "check.h"
 #include "core/file.h"
 #include "core/image.h"
 #include "game/hero_character.h"
 #include "game/session.h"
+#include "gamedata/sound_pak.h"
 #include "gfx/soft_renderer.h"
 #include "scene/lighting.h"
 #include "scene/particles.h"
