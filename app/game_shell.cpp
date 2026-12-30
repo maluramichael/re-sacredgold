@@ -2307,7 +2307,8 @@ int GameShell::run() {
             UiSettings s = fe_->settings();
             s.mode = r_->display().mode;
             fe_->set_settings(s);
-            if (settings_file_allowed() && !save_settings(ini_, s)) log_line("Sitzung: Anzeigemodus nicht gespeichert (%s)", ini_.c_str());
+            if (settings_file_allowed() && !save_settings(ini_, s))
+                log_line("Sitzung: Anzeigemodus nicht gespeichert (%s)", ini_.c_str());
         }
 
         // Eingabe: Fenster, mit Testskript dessen Vorgaben.
