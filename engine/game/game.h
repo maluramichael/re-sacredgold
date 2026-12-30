@@ -66,6 +66,7 @@ struct Hero {
     uint32_t building = 0;  // Gebäude (Static-Index) der Ebene > 0, sonst 0
     // Der Gang wie 0x5941A0 und 0x4F4770 (gespeichert im Abschnitt WALK):
     double walk_x = 0, walk_y = 0;      // Stelle auf dem Weg; läuft weiter, wenn die Zelle den Helden abweist
+    double carry = 0;                   // less than a unit, left over at a way point (+0x379); not saved
     double target_x = 0, target_y = 0;  // Ziel des Befehls, für die erneute Suche
     int target_floor = -1;
     double search_x = 0, search_y = 0;  // von wo zuletzt gesucht wurde

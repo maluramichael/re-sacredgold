@@ -303,3 +303,54 @@ SACRED_TEST_DATA(walk_deterministic) {
     }
     check(first == second && first.size() == 3600, fmt("zweimal dieselbe Spur: %zu Werte", first.size()));
 }
+
+// The place where the hero ran to and fro for ever (29_feuer, SAC-6743). The search of the exe takes the long way round
+// from cell 787,4774 (corner fault at 0x4FB025), so he turns each time it is repeated at the first point (0x4F6426).
+// The original turns as well, but gets free: it passes a point only with a step longer than the way to it (0x5954CD).
+SACRED_TEST_DATA(walk_to_and_fro) {
+    Walker w(game_dir);
+    const auto order = [&w](double x, double y, double tick) {
+        w.at(x, y, 0);
+        game::Hero h = w.g.hero();
+        h.tick = tick;
+        w.g.restore(h, w.g.building_states());
+        return w.g.walk_to(42042.62, 255634.14, 0);
+    };
+
+    // Every search of one run of the original at 60 frames per second: frame and place.
+    struct Search {
+        int frame;
+        double x, y;
+    };
+    const Search original[] = {{12, 42266, 256226},  {24, 42261, 256285},  {42, 42290, 256226},  {60, 42315, 256143},
+                               {78, 42315, 256055},  {90, 42315, 255995},  {102, 42311, 255936}, {114, 42292, 255881},
+                               {132, 42230, 255819}, {150, 42152, 255788}, {168, 42120, 255709}};
+    check(order(42261, 256280, 5 / 60.0), "a way from the place of the original");
+    size_t searches = 0;
+    for (int frame = 0; frame < 300 && w.g.hero().gait != game::Gait::Stand; ++frame) {
+        const double age = w.g.hero().search_age, x = w.g.hero().x, y = w.g.hero().y;
+        w.g.update(1.0 / 60 + 1e-6);
+        if (w.g.hero().search_age >= age || w.g.hero().gait == game::Gait::Stand) continue;
+        if (searches < std::size(original)) {
+            const Search& o = original[searches];
+            check(frame == o.frame && std::hypot(x - o.x, y - o.y) < 2,
+                  fmt("search %zu in frame %d at %.0f,%.0f (original %d at %.0f,%.0f)", searches, frame, x, y, o.frame,
+                      o.x, o.y));
+        }
+        ++searches;
+    }
+    check(searches == std::size(original), fmt("%zu searches like the original", searches));
+
+    // From anywhere around the cell, at any point of the world tick: he arrives, whatever the frame rate.
+    for (const int fps : {25, 30, 60, 73, 100, 144, 240}) {
+        int runs = 0, stuck = 0;
+        for (int i = 0; i < 250; ++i) {
+            const int ox = (i / 50 - 2) * 10, oy = (i / 10 % 5 - 2) * 10;
+            order(game::cell_center_units(787) + ox, game::cell_center_units(4775) + oy, i % 10 * 0.01);
+            for (int f = 0; f < 15 * fps && w.g.hero().gait != game::Gait::Stand; ++f) w.g.update(1.0 / fps);
+            ++runs;
+            stuck += w.g.hero().gait != game::Gait::Stand;
+        }
+        check(stuck == 0, fmt("%d frames per second: %d of %d still run after 15 s", fps, stuck, runs));
+    }
+}

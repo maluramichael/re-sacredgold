@@ -69,6 +69,8 @@ Belegt (Speicher und Exe), so in der Engine (`engine/game/game.cpp`, Tests `walk
 | Tempo | Laufen 296, Gehen (Umschalt) 115 Einheiten/s | `+0x375`, `0x4F75F0` |
 | Wegpunkte | gerader Weg nur das Ziel; gesucht die Zellmitten, vor einem Schrägschritt um 14 in dessen Richtung versetzt, höchstens 12 | `0x4F7710`, Tabelle `0x9556E0`, `0x4F7A47`; gemessen 3239,75/2520,76 |
 | Erneute Suche | im Welttakt: nach 0,5 s, nach dem ersten Punkt eines gesuchten Wegs (dann ohne gerade Linie), am Ende eines abgeschnittenen | `0x4F4770`; gemessen etwa je Zelle |
+| Passing a way point | the step of a frame is a whole number of units, the rest is kept; a point counts as passed only when the step is longer than the way to it, at equal length he stands on it for a frame | `0x5953EB` to `0x59544A` (rest in `+0x379`), `0x5954CD` to `0x595572`; measured in SAC-6743. The engine keeps fractions of a unit for smooth pictures and passes a point from one whole unit beyond it, which gives the same frames (`walk_to_and_fro`) |
+| World tick | due when more than 0.1 s have passed, then it starts again at 0, the rest is dropped | `0x60E350`, `0x8907DC`; measured at 60 frames per second: 0.08334, then 0.00000, at 25 a tick every third frame |
 | Zelle, die den Schritt abweist | Held bleibt an seinem Platz, die Stelle auf dem Weg läuft weiter | `0x593CE0`; gemessen am Zaun |
 | Ankunft | Gangbewegung noch rund 0,1 s am Ort, dann Stehen eingeblendet über 0,15 s | `0x4F7192`; gemessen Platzwechsel 0,25 s nach der Ankunft |
 | Überblenden | Gehen und Laufen über 0,125 / 1,32 = 0,095 s, Stehen über 0,15 s, höchstens 0,2 s | `0x593320`, `0x4F552F`, `0x4F717C`; gemessen Platzwechsel rund 0,09 s nach dem Befehl |

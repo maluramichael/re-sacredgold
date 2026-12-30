@@ -230,7 +230,8 @@ void Game::release() {
 
 void Game::advance(double dt) {
     const double speed = hero_.gait == Gait::Walk ? cfg_.walk_speed : cfg_.run_speed;
-    double left = speed * dt;
+    double left = speed * dt + hero_.carry;
+    hero_.carry = 0;
     while (left > 1e-9 && hero_.next < hero_.way.size()) {
         const WayPoint w = hero_.way[hero_.next];
         const double dx = w.x - hero_.walk_x, dy = w.y - hero_.walk_y;
@@ -244,7 +245,14 @@ void Game::advance(double dt) {
             hero_.walk_x = w.x;
             hero_.walk_y = w.y;
             left -= d;
-            ++hero_.next;
+            // The exe steps in whole units and passes a point only when the step is longer than the way to it
+            // (0x5954CD to 0x595572, rest in +0x379). Without this the hero turned round at a point for ever.
+            if (left < 1.0) {
+                hero_.carry = left;
+                left = 0;
+            } else {
+                ++hero_.next;
+            }
         } else {
             hero_.walk_x += dx / d * left;
             hero_.walk_y += dy / d * left;
@@ -286,8 +294,8 @@ void Game::update(double dt) {
     dt = (std::min)(dt, 0.3);  // wie 0x5941A0: Bildzeit auf 0,3 s begrenzt
     // Der Welttakt läuft auch im Stehen weiter, der Befehl fällt also irgendwo in ihn.
     hero_.tick += dt;
-    const bool tick = hero_.tick >= kTick;
-    if (tick) hero_.tick = std::fmod(hero_.tick, kTick);
+    const bool tick = hero_.tick > kTick;  // 0x60E350: starts again at 0, the rest is dropped
+    if (tick) hero_.tick = 0;
     if (tick && hero_.gait != Gait::Stand && cfg_.exe_path_search && !hero_.direct) {
         // Erneute Suche im Welttakt (0x4F4770, Aufruf bei 0x4F6426).
         bool again = hero_.search_age >= kSearchAgain || (hero_.cut && hero_.way.size() - hero_.next < 2);
