@@ -342,8 +342,12 @@ private:
     bool original_mode_ = false;  // blendet die eigenen Ergänzungen aus (docs/plan.md, Original-Modus)
     void frame_options_boxes(Ui& ui);
     void frame_saves(Ui& ui);
-    void draw_saves_frames(Ui& ui, bool has_quick);
+    void draw_saves_frames(Ui& ui, bool has_quick) const;
     void draw_save_group(Ui& ui, int g, const SaveInfo* s, const std::string& empty);
+    void draw_save_picture(Ui& ui, float py, const SaveInfo* s);
+    std::string save_field_text(int g, int f, const SaveInfo* s, const std::string& empty) const;
+    void draw_save_field(Ui& ui, int g, int f, std::string value) const;
+    static void draw_save_corners(Ui& ui, int g);
     void frame_saves_scroll(Ui& ui, size_t rows, int max_scroll);
     void frame_saves_buttons(Ui& ui, const SaveInfo* sel, const std::string& row_name, const std::string& empty);
     void save_in_row(const SaveInfo* sel, const std::string& empty);

@@ -266,7 +266,7 @@ void Frontend::save_in_row(const SaveInfo* sel, const std::string& empty) {
 }
 
 // Flächen, Rahmen, Titel, Trennleisten.
-void Frontend::draw_saves_frames(Ui& ui, bool has_quick) {
+void Frontend::draw_saves_frames(Ui& ui, bool has_quick) const {
     ui.fill(RectF{44, 44, 680, 136}, 0x9f000000u);
     ui.fill(RectF{44, 300, 680, 392}, 0x9f000000u);
     draw_frame(ui, RectF{64, 64, 640, 96});
@@ -284,39 +284,47 @@ void Frontend::draw_saves_frames(Ui& ui, bool has_quick) {
 
 // Eine Gruppe: Bild, drei Felder (Name, Datei, Datum); eine leere Zeile zeigt dreimal <empty>.
 void Frontend::draw_save_group(Ui& ui, int g, const SaveInfo* s, const std::string& empty) {
-    TextStyle f1 = style_font1();
-    f1.literal = true;  // "<empty>" und getippte Namen: "<" ist hier keine Farbmarke
-    const bool is_sel = saves_sel_ == g;
-    const float py = kPicY[g];
-    if (s && !s->picture.empty() && ui.renderer()) {
-        TextureId& tex = save_pics_[s->slot];
-        if (!tex) tex = ui.renderer()->create_texture(s->picture);
-        if (tex) ui.image(tex, RectI{0, 0, s->picture.width, s->picture.height}, RectF{kPicX, py, 128, 96});
-    } else {
+    draw_save_picture(ui, kPicY[g], s);
+    for (int f = 0; f < 3; ++f) draw_save_field(ui, g, f, save_field_text(g, f, s, empty));
+    if (saves_sel_ == g) draw_save_corners(ui, g);
+}
+
+void Frontend::draw_save_picture(Ui& ui, float py, const SaveInfo* s) {
+    if (!s || s->picture.empty() || !ui.renderer()) {
         ui.fill(RectF{kPicX, py, 128, 96}, kNoPicture);
+        return;
     }
-    for (int f = 0; f < 3; ++f) {
-        const float fy = py + (f == 0 ? 0.0f : (f == 1 ? 34.0f : 68.0f));
-        const bool name_field = f == 0 && g > 0 && saves_in_game_;
-        // 0x7382F0: linkes Ende links vor dem Feld, Mitte darüber gestreckt, rechtes Ende dahinter, so breit wie
-        // die Mitte; sichtbar von x 236 bis 677 (Bild saves-run/s06).
-        ui.piece(name_field ? 331 : 332, 264 - 31, fy, 31);
-        ui.piece(333, 264, fy, 384, 26);
-        ui.piece(334, 264 + 384, fy, 31);
-        std::string value;
-        if (f == 0)
-            value = name_field ? save_edit_[g] : (s ? s->name : empty);
-        else if (f == 1)
-            value = s ? s->file : empty;
-        else
-            value = s ? s->date : empty;
-        if (name_field && is_sel && std::fmod(clock_, 0.6) < 0.3) value += "_";
-        TextStyle st = f1;
-        st.color = is_sel ? kLit : 0xffffffffu;
-        // Schrift ab (269, y + 19), an den Bildern saves-run/s06 gemessen (Textrechteck x + 4, y + 2, 0x73831C).
-        ui.text(value, st, 264 + 5, fy + 19, TextAlign::Left);
-    }
-    if (!is_sel) return;
+    TextureId& tex = save_pics_[s->slot];
+    if (!tex) tex = ui.renderer()->create_texture(s->picture);
+    if (tex) ui.image(tex, RectI{0, 0, s->picture.width, s->picture.height}, RectF{kPicX, py, 128, 96});
+}
+
+// Field f (0 name, 1 file, 2 date) of group g; in the game the name of a row is the one being typed.
+std::string Frontend::save_field_text(int g, int f, const SaveInfo* s, const std::string& empty) const {
+    if (f == 0) return g > 0 && saves_in_game_ ? save_edit_[g] : (s ? s->name : empty);
+    if (f == 1) return s ? s->file : empty;
+    return s ? s->date : empty;
+}
+
+void Frontend::draw_save_field(Ui& ui, int g, int f, std::string value) const {
+    const bool is_sel = saves_sel_ == g;
+    const float fy = kPicY[g] + (f == 0 ? 0.0f : (f == 1 ? 34.0f : 68.0f));
+    const bool name_field = f == 0 && g > 0 && saves_in_game_;
+    // 0x7382F0: linkes Ende links vor dem Feld, Mitte darüber gestreckt, rechtes Ende dahinter, so breit wie
+    // die Mitte; sichtbar von x 236 bis 677 (Bild saves-run/s06).
+    ui.piece(name_field ? 331 : 332, 264 - 31, fy, 31);
+    ui.piece(333, 264, fy, 384, 26);
+    ui.piece(334, 264 + 384, fy, 31);
+    if (name_field && is_sel && std::fmod(clock_, 0.6) < 0.3) value += "_";
+    TextStyle st = style_font1();
+    st.literal = true;  // "<empty>" und getippte Namen: "<" ist hier keine Farbmarke
+    st.color = is_sel ? kLit : 0xffffffffu;
+    // Schrift ab (269, y + 19), an den Bildern saves-run/s06 gemessen (Textrechteck x + 4, y + 2, 0x73831C).
+    ui.text(value, st, 264 + 5, fy + 19, TextAlign::Left);
+}
+
+// The corners of the chosen group.
+void Frontend::draw_save_corners(Ui& ui, int g) {
     const RectF r = saves_group_rect(g);
     // Reihenfolge 278, 276, 279, 277 (menus.md, 0x71C360; im Orakel menus/m07 die Rücken außen).
     // Verkleinert ohne Filter, wie am Orakelbild gesehen.
