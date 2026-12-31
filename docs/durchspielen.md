@@ -139,6 +139,21 @@ Verworfen, weil gemessen schlechter: schwer verletzt auf dem eigenen Weg zurück
 
 What is left falls with no healing potion in the backpack: seeds 3 and 4 run out of them in `35_hoehlen` and on the way through `37_lager`. The numbers scatter: a change of any fight reshuffles all later ones, so a rule is judged over all eight seeds.
 
+**Rounds before the road to Porto Vallum, and archers** (31.12.2026, SAC-6295, Mac, Seraphim). Full runs from program start to the credits, seeds 1 to 8. Before, on 505e4c2: 112 helps, all before `21_kristalltempel`, 111 of them with no healing potion in the backpack. After, on 505e4c2 with SAC-6295: no help in any section, all eight seeds reach the credits.
+
+| section | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| before: `09_porto` | 0 | 0 | 7 | 15 | 10 | 11 | 6 | 0 |
+| before: `18_lindwurmpass` to `20_vilya` | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 62 |
+| before: every other section | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **before: total, `01_start` to `45_ende`** | 0 | 0 | 7 | 15 | 11 | 11 | 6 | 62 |
+| after: `01_start` to `28_luft` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **after: total, `01_start` to `45_ende`** | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+- **Resting under fire:** he looked for attackers within 8 cells only. An archer twelve cells off was none, so he stood still to rest and was shot from 146 of 184 health down to 3 (seed 3, 3028,2808), again and again. Now he goes for whoever hits him from up to 20 cells, and does not rest while one does. That alone brought `09_porto` from 49 helps to 31 over the eight seeds. Test: `autopilot_goes_for_the_archer_instead_of_resting`.
+- **New section `09_beute`:** a potion costs 585 gold on level 2, he left with six to eight and met the camps at x 3050 and 2900 (5 to 15 enemies) on level 3 or 4. Now he first clears small groups around Bellevue in four rounds, the last one up to the camp at 3056,2805, and sells the loot to the merchant of the town after each. After the first three rounds 6 helps were left over the eight seeds, with a fourth on the road up to 3124,2796 4, up to the camp 0.
+- **Measured and dropped:** turning back for potions earlier or with less gold (four settings of the supply run): 38 to 55 helps in `09_porto` instead of 49; with the archer rule 28 and 34 instead of 31, with three rounds 8 instead of 6.
+
 A full run takes up to 24 h of game time and up to 1.1 GB of memory (macOS, about 0.6 GB of it textures of the graphics card), so full runs use `SACRED_TEST_MEM_MB=2048`. Until SAC-6352 seed 5 peaked at 1232 MB, on the same way with the same checksums it is 1063 MB now: a search for a long way (`plan_march`) kept every sector it touched, 442 for the 2,973 cells from 4415,2993 to 3374,2541, and the caches had no limit or a wrong count ([module-flow.md](module-flow.md) "Memory over a long session"). On the Mac the footprint also jumps by 310 MB when Metal lets go of its textures during a long search; that is no growth. Not measured again on Windows yet.
 
 **`25_klosterfeste` and `11_valor`** (26.12.2026, SAC-6292, Windows): the abbess was gone because tag `12` of `ScriptAni50` made her the hero's foe and his own blows killed her; hostility by sides (SAC-6272, `module-combat.md` "Seiten") fixed that, seeds 2 and 7 and the classes 3, 5 and 8 pass `25_klosterfeste`. The Wood Elf then stopped earlier, in `11_valor`: the ork leader at Wilbur's door (`Res:18105`) walked off with 40 health, out of the radius of the `hunt`. Without his death (`OrkChampionTot43`) Wilbur does not join, and without Wilbur the guards at y 3310 (`WachenPrinzValor`) stay. `hunt x y r Res:18105` in `10_wilbur` goes after him wherever he is (SAC-6293: with seed 8 the hunt had also ended with him alive before he had attacked him).
@@ -151,20 +166,19 @@ Stand davor (09.12.2026, unter Windows, Startwert 1): 129 Hilfen, 127 davon ohne
 
 ## Andere Heldenklassen
 
-**Current state per class.** This table is the current state; the paragraphs below it are history. The rows of 2026-12-30 are full runs from program start on the Mac (SAC-7759, SAC-7760, SAC-7761, SAC-6751, SAC-6297); the others come from the cards named and from this document (SAC-7757). "not stated" means the source gives no value. Before SAC-7759, on 7cbe17b, the same runs gave: Seraphim seed 1 credits with 172 helps, seed 2 stopped in `26_bibliothek` line 12 after 18, Vampiress seed 1 credits with 20.
+**Current state per class.** This table is the current state; the paragraphs below it are history. The rows of 2026-12-30 and 2026-12-31 are full runs from program start on the Mac (SAC-7759, SAC-7760, SAC-7761, SAC-6751, SAC-6297); the others come from the cards named and from this document (SAC-7757). "not stated" means the source gives no value. Before SAC-7759, on 7cbe17b, the same runs gave: Seraphim seed 1 credits with 172 helps, seed 2 stopped in `26_bibliothek` line 12 after 18, Vampiress seed 1 credits with 20.
 
 | class | measured on | seed | result | helps | card for the stop |
 |---|---|---|---|---|---|
-| Seraphim (1) | b9cd355 with SAC-6297, 2026-12-30 | 1 | credits | 0 | none |
-| Seraphim (1) | b9cd355 with SAC-6297, 2026-12-30 | 2 | credits | 0 | none |
-| Gladiator (2) | b9cd355 with SAC-6297, 2026-12-30 | 1 | credits | 0 | none |
-| Battle Mage (3) | c390981 with SAC-7760, 2026-12-30 | 1 | credits | 96: 33 in `09_porto`, 4 in `10_wilbur`, 16 in `11_valor`, 43 in `12_krahfels` | none |
-| Dark Elf (4) | a99d812, 2026-12-28 | 1 | credits | 0 | none |
-| Wood Elf (5) | a99d812, 2026-12-28 | 1 | credits | 0 | none |
-| Vampiress (6) | 9e68a74, 2026-12-30 | 1 | credits | 17 | none |
-| Dwarf (8) | e9b3c92 with SAC-7761, 2026-12-30 | 1 | credits | 15: 13 in `09_porto`, 2 in `19_wasser` | none |
+| Seraphim (1) | 505e4c2 with SAC-6295, 2026-12-31 | 1 to 8 | credits | 0 in every run | none |
+| Gladiator (2) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 0 | none |
+| Battle Mage (3) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 23 in `11_valor` (96 on c390981) | none |
+| Dark Elf (4) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 0 | none |
+| Wood Elf (5) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 10 in `13_demordrey` (0 on a99d812) | none |
+| Vampiress (6) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 0 (17 on 9e68a74) | none |
+| Dwarf (8) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 0 (15 on e9b3c92) | none |
 | Dwarf (8) | e9b3c92 with SAC-7761, 2026-12-30 | 2 | credits | 85: 42 in `09_porto`, 43 in `37_lager` | none |
-| Daemon (9) | bf6a89c with SAC-6751, 2026-12-30 | 1 | credits | 3 in `09_porto` | none |
+| Daemon (9) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 0 (3 on bf6a89c) | none |
 | Daemon (9) | bf6a89c with SAC-6751, 2026-12-30 | 2 | credits | 0 | none |
 
 **`klasse2/03_garnison` line 11, `gate 3778 328 3338 2602` until the time limit** (Gladiator, seeds 1 and 2 on b9cd355, seed 3 passes, SAC-6297): the trigger areas of the way out (`teleportTrigger1_rg1` to `8_rg1`) are not there from the start. `trigger2_2` lays them when the agent Rocheford has reached 3781,333. In seeds 1 and 2 he was there before her, and the area appeared under his feet. An area only fires when he walks in, and `treppe.bin` sends every click around the entrance to 3781,333, the cell he stood on. So he stood there for 1500 s. A player walks off and comes back, now the autopilot does too (`gate`, above). No rule of the game was changed. That the original behaves the same at this place was not measured.
@@ -251,6 +265,7 @@ For videos `-showcase-nomusic` leaves out the music (menus, areas, fights, jingl
 | `06_speichern` | S7 | Menü im Spiel, speichern, Hauptmenü, "Load Game", laden, Zustand gleich | läuft |
 | `07_quest` | nach S10 (S11) | zurück zur Novizin, Sieg melden, Quest 11 | läuft |
 | `08_romata` | S11 | in die Garnison zu Kommandant Romata, Quest 11 abgeben, Quest 22 mit 2.300 Gold | läuft |
+| `09_beute` | S11 | four rounds around Bellevue: small groups of enemies, sell the loot, buy healing potions (SAC-6295) | läuft |
 | `09_porto` | S11 | über die Steinbrücke und die Straße nach Porto Vallum zu Sergeant Treville, Quest 22 abgeben, Quest 43 | läuft |
 | `10_wilbur` | S11 | in die Festung der Orks, den Anführer besiegen, mit Wilbur sprechen | läuft |
 | `11_valor` | S11 | zurück zu Prinz Valor, Quest 43 abgeben, Quest 44 | läuft |
