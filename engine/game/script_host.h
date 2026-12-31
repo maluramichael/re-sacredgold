@@ -253,6 +253,14 @@ private:
     bool ops_actors(const script::Record& r, const script::CallContext& ctx);  // Verhalten, Animation, Ton, Szene
     bool ops_items(const script::Record& r, const script::CallContext& ctx);   // Gegenstände, Belohnungen, Karte
     bool ops_quests(const script::Record& r, const script::CallContext& ctx);  // Questauswahl, Händler, Questbits
+    Creature* named_creature(const std::vector<const std::string*>& names, size_t k, const script::CallContext& ctx);
+    bool op_wait(const script::Record& r, const std::vector<const std::string*>& names, const script::CallContext& ctx);
+    bool op_play_anim(const std::vector<const std::string*>& names, const std::vector<int32_t>& numbers,
+                      const script::CallContext& ctx);
+    bool op_act_obj(const script::Record& r, const std::vector<const std::string*>& names,
+                    const script::CallContext& ctx);
+    bool op_particles(const std::vector<const std::string*>& names, const std::vector<int32_t>& numbers);
+    bool op_autosave(const script::Record& r);
     bool hero_qbit_record(const script::Record& r);
     bool reject_quest();
     void enqueue(Creature& c, SceneStep step);

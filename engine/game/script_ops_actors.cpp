@@ -49,6 +49,14 @@ void halt(Creature& c) {
 
 }  // namespace
 
+// DLGNPC ist die Kreatur der laufenden Funktion; "hero" findet hier niemanden (der Held hat keine Schlange).
+Creature* GameScriptHost::named_creature(const std::vector<const std::string*>& names, size_t k,
+                                         const script::CallContext& ctx) {
+    if (k >= names.size()) return nullptr;
+    if (*names[k] == "DLGNPC") return ctx.creature ? by_id(pop_, ctx.creature) : nullptr;
+    return pop_.find_creature(*names[k]);
+}
+
 bool GameScriptHost::ops_actors(const Record& r, const script::CallContext& ctx) {
     std::vector<const std::string*> names;
     std::vector<int32_t> numbers;
@@ -56,13 +64,6 @@ bool GameScriptHost::ops_actors(const Record& r, const script::CallContext& ctx)
         if (o.tag == 0x01) names.push_back(&o.s);
         if (o.tag == 0x0B && !o.named) numbers.push_back(o.v[0]);
     }
-    // DLGNPC ist die Kreatur der laufenden Funktion; "hero" findet hier niemanden (der Held hat keine Schlange).
-    const auto creature = [&](size_t k) -> Creature* {
-        if (k >= names.size()) return nullptr;
-        if (*names[k] == "DLGNPC") return ctx.creature ? by_id(pop_, ctx.creature) : nullptr;
-        return pop_.find_creature(*names[k]);
-    };
-
     switch (r.op) {
         case 70: {  // SetFocus: Kamera auf eine Kreatur oder zurück zum Helden
             if (names.empty()) return false;
@@ -77,7 +78,7 @@ bool GameScriptHost::ops_actors(const Record& r, const script::CallContext& ctx)
         }
         case 79: {  // Morph: 01 Kreatur, 02 neuer Typ
             const Operand* t = r.find(0x02);
-            Creature* c = creature(0);
+            Creature* c = named_creature(names, 0, ctx);
             if (!c || !t || t->v[0] <= 0) return false;
             if (scene_.anim) {
                 SceneStep s;
@@ -103,104 +104,127 @@ bool GameScriptHost::ops_actors(const Record& r, const script::CallContext& ctx)
             scene_.cinema = false;
             return on;
         }
-        case 90: {  // Wait: 01 Schlange, 01 andere, 58..5F Bedingung; außerhalb des Modus ohne Wirkung
-            Creature* c = creature(0);
-            if (!scene_.anim || !c) return false;
-            SceneStep s;
-            s.kind = SceneStep::Kind::Wait;
-            for (const Operand& o : r.operands) {
-                if (o.tag < 0x58 || o.tag > 0x5F) continue;
-                s.value = o.tag;
-                if (o.tag == 0x5F) {  // Zahl > 0 Sekunden, < 0 Hundertstel; die Frist läuft ab dem Datensatz
-                    if (o.named) return false;
-                    s.x = scene_.time + (o.v[0] > 0 ? double(o.v[0]) : -double(o.v[0]) / 100.0);
-                }
-            }
-            if (!s.value || s.value == 0x5D || s.value == 0x5E) return false;  // Variablenbits: in keinem Wait
-            if (names.size() > 1 && !is_hero(*names[1])) {
-                const Creature* other = creature(1);
-                s.other = other ? other->id : kNobody;
-            }
-            enqueue(*c, s);
-            return true;
-        }
-        case 91: {  // PlayAnim: 01 Kreatur, 0B Platz, 0B Anzahl
-            Creature* c = creature(0);
-            if (!c || numbers.empty() || numbers[0] <= 0) return false;
-            if (numbers[0] == 255) return false;  // Tragen (nimm_vilya) fehlt
-            if (scene_.anim) {
-                SceneStep s;
-                s.kind = SceneStep::Kind::Clip;
-                s.value = numbers[0];
-                enqueue(*c, s);
-                return true;
-            }
-            if (c->type != kShaddar) return false;
-            start_clip(*c, numbers[0], numbers.size() > 1 ? numbers[1] : 1);
-            return c->scripted_clip != 0;
-        }
-        case 93: {  // ActObj: 01 Kreatur, 01 Objekt; die letzte Marke öffnet oder schließt
-            if (names.size() < 2) return false;
-            Creature* c = creature(0);
-            if (!c && !is_hero(*names[0])) return false;
-            if (!pop_.find_object(*names[1])) return false;
-            bool open = true;
-            for (const Operand& o : r.operands) {
-                if (o.tag == 0x07 || o.tag == 0x0F || o.tag == 0x26 || o.tag == 0x2D) open = true;
-                if (o.tag == 0x06 || o.tag == 0x10 || o.tag == 0x27 || o.tag == 0x2C) open = false;
-            }
-            if (scene_.anim && c) {
-                SceneStep s;
-                s.kind = SceneStep::Kind::ActObj;
-                s.value = open ? 1 : 0;
-                s.text = *names[1];
-                enqueue(*c, s);
-                return true;
-            }
-            return act_obj(*names[1], open);
-        }
-        case 99: {  // Partikel (0x4A8BB0): gesammelt, gezeichnet wird in scene/particles.h
-            ParticleRequest p;
-            if (!names.empty()) p.name = *names[0];
-            if (names.size() > 1) p.second = *names[1];
-            for (size_t i = 0; i < numbers.size() && i < 5; ++i) p.n[i] = numbers[i];
-            p.count = int(numbers.size());
-            // Kraftquelle der Statuen (0x4A9502 bis 0x4A9645): genau zwei Zahlen und kein erster Name ([esp+0x78], der
-            // Platz der Kennung des ersten Namens, bleibt -1; mit Namen laufen die anderen Zweige). Der Held steht
-            // still (0x54E6D0) und ist wieder ganz bei Kräften; die Wirkung 33 des Originals (n0, n1 Sekunden) braucht
-            // die Werte der Kampfkünste und bleibt offen (docs/module-game.md "Partikel").
-            p.statue = p.count == 2 && p.name.empty() && p.second.empty();
-            // Gebaut sind die Statuen und die Varianten 1, 2, 4 und 10 mit mindestens drei Zahlen; -2 an erster Stelle
-            // (Zauberblick), die Namen am zweiten Platz und die übrigen Varianten bleiben offen.
-            const int variant = p.count >= 3 ? p.n[3] : 0;
-            const bool made = p.statue || (p.count >= 3 && p.second.empty() && p.n[0] != -2 &&
-                                           (variant == 1 || variant == 2 || variant == 4 || variant == 10));
-            if (p.statue) {
-                FightOrder heal;
-                heal.kind = FightOrder::Kind::Health;
-                heal.creature = 0;
-                heal.percent = 100;
-                order(heal);
-                hero_stop_ = true;
-            }
-            if (particles_.size() >= 256) particles_.erase(particles_.begin());
-            particles_.push_back(std::move(p));
-            return made;
-        }
-        case 121: {  // AutoSave: das letzte 16, 1D oder 1E; ein 01 zählt nicht (0x4AC781)
-            AutoSaveRequest a;
-            for (const Operand& o : r.operands)
-                if (o.tag == 0x16 || o.tag == 0x1D || o.tag == 0x1E) {
-                    a.key = o.s;
-                    a.number = o.s.empty() ? o.v[0] : 0;
-                }
-            if (a.key.empty() && !a.number) return false;
-            if (autosaves_.size() < 8) autosaves_.push_back(std::move(a));
-            return true;
-        }
+        case 90:  // Wait
+            return op_wait(r, names, ctx);
+        case 91:  // PlayAnim
+            return op_play_anim(names, numbers, ctx);
+        case 93:  // ActObj
+            return op_act_obj(r, names, ctx);
+        case 99:  // Partikel
+            return op_particles(names, numbers);
+        case 121:  // AutoSave
+            return op_autosave(r);
         default:
             return false;
     }
+}
+
+// Wait: 01 Schlange, 01 andere, 58..5F Bedingung; außerhalb des Modus ohne Wirkung
+bool GameScriptHost::op_wait(const Record& r, const std::vector<const std::string*>& names,
+                             const script::CallContext& ctx) {
+    Creature* c = named_creature(names, 0, ctx);
+    if (!scene_.anim || !c) return false;
+    SceneStep s;
+    s.kind = SceneStep::Kind::Wait;
+    for (const Operand& o : r.operands) {
+        if (o.tag < 0x58 || o.tag > 0x5F) continue;
+        s.value = o.tag;
+        if (o.tag == 0x5F) {  // Zahl > 0 Sekunden, < 0 Hundertstel; die Frist läuft ab dem Datensatz
+            if (o.named) return false;
+            s.x = scene_.time + (o.v[0] > 0 ? double(o.v[0]) : -double(o.v[0]) / 100.0);
+        }
+    }
+    if (!s.value || s.value == 0x5D || s.value == 0x5E) return false;  // Variablenbits: in keinem Wait
+    if (names.size() > 1 && !is_hero(*names[1])) {
+        const Creature* other = named_creature(names, 1, ctx);
+        s.other = other ? other->id : kNobody;
+    }
+    enqueue(*c, s);
+    return true;
+}
+
+// PlayAnim: 01 Kreatur, 0B Platz, 0B Anzahl
+bool GameScriptHost::op_play_anim(const std::vector<const std::string*>& names, const std::vector<int32_t>& numbers,
+                                  const script::CallContext& ctx) {
+    Creature* c = named_creature(names, 0, ctx);
+    if (!c || numbers.empty() || numbers[0] <= 0) return false;
+    if (numbers[0] == 255) return false;  // Tragen (nimm_vilya) fehlt
+    if (scene_.anim) {
+        SceneStep s;
+        s.kind = SceneStep::Kind::Clip;
+        s.value = numbers[0];
+        enqueue(*c, s);
+        return true;
+    }
+    if (c->type != kShaddar) return false;
+    start_clip(*c, numbers[0], numbers.size() > 1 ? numbers[1] : 1);
+    return c->scripted_clip != 0;
+}
+
+// ActObj: 01 Kreatur, 01 Objekt; die letzte Marke öffnet oder schließt
+bool GameScriptHost::op_act_obj(const Record& r, const std::vector<const std::string*>& names,
+                                const script::CallContext& ctx) {
+    if (names.size() < 2) return false;
+    Creature* c = named_creature(names, 0, ctx);
+    if (!c && !is_hero(*names[0])) return false;
+    if (!pop_.find_object(*names[1])) return false;
+    bool open = true;
+    for (const Operand& o : r.operands) {
+        if (o.tag == 0x07 || o.tag == 0x0F || o.tag == 0x26 || o.tag == 0x2D) open = true;
+        if (o.tag == 0x06 || o.tag == 0x10 || o.tag == 0x27 || o.tag == 0x2C) open = false;
+    }
+    if (scene_.anim && c) {
+        SceneStep s;
+        s.kind = SceneStep::Kind::ActObj;
+        s.value = open ? 1 : 0;
+        s.text = *names[1];
+        enqueue(*c, s);
+        return true;
+    }
+    return act_obj(*names[1], open);
+}
+
+// Partikel (0x4A8BB0): gesammelt, gezeichnet wird in scene/particles.h
+bool GameScriptHost::op_particles(const std::vector<const std::string*>& names, const std::vector<int32_t>& numbers) {
+    ParticleRequest p;
+    if (!names.empty()) p.name = *names[0];
+    if (names.size() > 1) p.second = *names[1];
+    for (size_t i = 0; i < numbers.size() && i < 5; ++i) p.n[i] = numbers[i];
+    p.count = int(numbers.size());
+    // Kraftquelle der Statuen (0x4A9502 bis 0x4A9645): genau zwei Zahlen und kein erster Name ([esp+0x78], der
+    // Platz der Kennung des ersten Namens, bleibt -1; mit Namen laufen die anderen Zweige). Der Held steht
+    // still (0x54E6D0) und ist wieder ganz bei Kräften; die Wirkung 33 des Originals (n0, n1 Sekunden) braucht
+    // die Werte der Kampfkünste und bleibt offen (docs/module-game.md "Partikel").
+    p.statue = p.count == 2 && p.name.empty() && p.second.empty();
+    // Gebaut sind die Statuen und die Varianten 1, 2, 4 und 10 mit mindestens drei Zahlen; -2 an erster Stelle
+    // (Zauberblick), die Namen am zweiten Platz und die übrigen Varianten bleiben offen.
+    const int variant = p.count >= 3 ? p.n[3] : 0;
+    const bool made = p.statue || (p.count >= 3 && p.second.empty() && p.n[0] != -2 &&
+                                   (variant == 1 || variant == 2 || variant == 4 || variant == 10));
+    if (p.statue) {
+        FightOrder heal;
+        heal.kind = FightOrder::Kind::Health;
+        heal.creature = 0;
+        heal.percent = 100;
+        order(heal);
+        hero_stop_ = true;
+    }
+    if (particles_.size() >= 256) particles_.erase(particles_.begin());
+    particles_.push_back(std::move(p));
+    return made;
+}
+
+// AutoSave: das letzte 16, 1D oder 1E; ein 01 zählt nicht (0x4AC781)
+bool GameScriptHost::op_autosave(const Record& r) {
+    AutoSaveRequest a;
+    for (const Operand& o : r.operands)
+        if (o.tag == 0x16 || o.tag == 0x1D || o.tag == 0x1E) {
+            a.key = o.s;
+            a.number = o.s.empty() ? o.v[0] : 0;
+        }
+    if (a.key.empty() && !a.number) return false;
+    if (autosaves_.size() < 8) autosaves_.push_back(std::move(a));
+    return true;
 }
 
 bool GameScriptHost::queue_sound(const std::string& name, const std::string& who, const script::CallContext&) {
