@@ -106,90 +106,144 @@ void add_key_values(const UiSettings& s, Values& out) {
     }
 }
 
-// A broken value leaves s as it is.
-void apply_setting(const std::string& key, const std::string& value, UiSettings& s) {
+bool apply_flag_setting(const std::string& key, const std::string& value, UiSettings& s) {
+    const std::pair<const char*, bool UiSettings::*> fields[] = {
+        {"vsync", &UiSettings::vsync},
+        {"ui_integer", &UiSettings::ui_integer},
+        {"original_mode", &UiSettings::original_mode},
+        {"skip_intro", &UiSettings::skip_intro},
+        {"match_report", &UiSettings::match_report},
+        {"cheats", &UiSettings::cheats},
+        {"waypoint_map", &UiSettings::waypoint_map},
+        {"export_original_saves", &UiSettings::export_original_saves},
+        {"modern_autosave", &UiSettings::modern_autosave},
+        {"autosave_wait_combat", &UiSettings::autosave_wait_combat},
+        {"compare_tooltip", &UiSettings::compare_tooltip},
+        {"achievements", &UiSettings::achievements},
+        {"damage_meter", &UiSettings::damage_meter},
+        {"minimap", &UiSettings::minimap},
+        {"shared_chest", &UiSettings::shared_chest},
+    };
+    for (const auto& field : fields) {
+        if (key != field.first) continue;
+        int n = 0;
+        if (parse_int(value, &n) && (n == 0 || n == 1)) s.*(field.second) = n != 0;
+        return true;
+    }
+    return false;
+}
+
+bool apply_resolution(const std::string& value, UiSettings& s) {
+    int w = 0, h = 0;
+    char tail = 0;
+    if (std::sscanf(value.c_str(), "%dx%d%c", &w, &h, &tail) != 2 || w < 320 || h < 240 || w > 16384 || h > 16384)
+        return false;
+    s.width = w;
+    s.height = h;
+    return true;
+}
+
+void apply_window_mode(const std::string& value, UiSettings& s) {
+    if (value == "windowed")
+        s.mode = WindowMode::Windowed;
+    else if (value == "borderless")
+        s.mode = WindowMode::Borderless;
+    else if (value == "exclusive")
+        s.mode = WindowMode::Exclusive;
+}
+
+void apply_ui_scale(const std::string& value, UiSettings& s) {
+    if (value == "auto") {
+        s.ui_scale = 0;
+        return;
+    }
+    char* end = nullptr;
+    const double factor = std::strtod(value.c_str(), &end);
+    if (end && *end == 0 && factor >= 0.5 && factor <= 8) s.ui_scale = float(factor);
+}
+
+bool apply_display_setting(const std::string& key, const std::string& value, UiSettings& s) {
     int n = 0;
-    if (key == "resolution") {
-        int w = 0, h = 0;
-        char tail = 0;
-        if (std::sscanf(value.c_str(), "%dx%d%c", &w, &h, &tail) == 2 && w >= 320 && h >= 240 && w <= 16384 &&
-            h <= 16384) {
-            s.width = w;
-            s.height = h;
-        }
-    } else if (key == "window") {
-        if (value == "windowed")
-            s.mode = WindowMode::Windowed;
-        else if (value == "borderless")
-            s.mode = WindowMode::Borderless;
-        else if (value == "exclusive")
-            s.mode = WindowMode::Exclusive;
-    } else if (key == "vsync") {
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.vsync = n != 0;
-    } else if (key == "ui_scale") {
-        if (value == "auto") {
-            s.ui_scale = 0;
-        } else {
-            char* e = nullptr;
-            const double f = std::strtod(value.c_str(), &e);
-            if (e && *e == 0 && f >= 0.5 && f <= 8) s.ui_scale = float(f);
-        }
-    } else if (key == "ui_integer") {
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.ui_integer = n != 0;
-    } else if (key == "music_volume") {
+    if (key == "resolution") return apply_resolution(value, s);
+    if (key == "window") {
+        apply_window_mode(value, s);
+        return true;
+    }
+    if (key == "ui_scale") {
+        apply_ui_scale(value, s);
+        return true;
+    }
+    if (key == "music_volume") {
         if (parse_int(value, &n) && n >= 0 && n <= 100) s.music_volume = n;
-    } else if (key == "original_mode") {
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.original_mode = n != 0;
-    } else if (key == "skip_intro") {
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.skip_intro = n != 0;
-    } else if (key == "renderer") {
+        return true;
+    }
+    if (key == "renderer") {
         if (value == "auto" || value == "d3d9" || value == "metal" || value == "gdi") s.renderer = value;
-    } else if (key == "master_server") {
+        return true;
+    }
+    return false;
+}
+
+bool valid_master_server(const std::string& value) {
+    if (value.size() > 128) return false;
+    for (const char c : value)
+        if ((c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '.' && c != '-' && c != ':')
+            return false;
+    return true;
+}
+
+bool apply_network_setting(const std::string& key, const std::string& value, UiSettings& s) {
+    int n = 0;
+    if (key == "master_server") {
         // Nur Zeichen, die in "host:port" vorkommen; sonst bleibt der alte Wert.
-        bool ok = value.size() <= 128;
-        for (char c : value)
-            ok = ok && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' ||
-                        c == '-' || c == ':');
-        if (ok) s.master_server = value;
-    } else if (key == "player_name") {
+        if (valid_master_server(value)) s.master_server = value;
+        return true;
+    }
+    if (key == "player_name") {
         if (value.size() <= 24) s.player_name = value;
-    } else if (key == "net_port") {
+        return true;
+    }
+    if (key == "net_port") {
         if (parse_int(value, &n) && n >= 1 && n <= 65535) s.net_port = n;
-    } else if (key == "match_report") {
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.match_report = n != 0;
-    } else if (key == "waypoint_map") {
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.waypoint_map = n != 0;
-    } else if (key == "export_original_saves") {
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.export_original_saves = n != 0;
-    } else if (key == "modern_autosave") {
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.modern_autosave = n != 0;
-    } else if (key == "autosave_minutes") {
+        return true;
+    }
+    return false;
+}
+
+bool apply_other_setting(const std::string& key, const std::string& value, UiSettings& s) {
+    int n = 0;
+    if (key == "autosave_minutes") {
         if (parse_int(value, &n) && n >= 1 && n <= 60) s.autosave_minutes = n;
-    } else if (key == "autosave_slots") {
+        return true;
+    }
+    if (key == "autosave_slots") {
         if (parse_int(value, &n) && n >= 1 && n <= kAutoSaveMaxSlots) s.autosave_slots = n;
-    } else if (key == "autosave_wait_combat") {
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.autosave_wait_combat = n != 0;
-    } else if (key == "compare_tooltip") {
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.compare_tooltip = n != 0;
-    } else if (key == "achievements") {
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.achievements = n != 0;
-    } else if (key == "damage_meter") {
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.damage_meter = n != 0;
-    } else if (key == "minimap") {
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.minimap = n != 0;
-    } else if (key == re::perf::kLevelKey) {
+        return true;
+    }
+    if (key == re::perf::kLevelKey) {
         s.performance_display = re::perf::level_from(value);
-    } else if (key == re::perf::kCornerKey) {
+        return true;
+    }
+    if (key == re::perf::kCornerKey) {
         s.performance_corner = re::perf::corner_from(value);
-    } else if (key == "shared_chest") {
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.shared_chest = n != 0;
-    } else if (key == "menu_key") {
+        return true;
+    }
+    if (key == "menu_key") {
         const int vk = key_code(value);
         if (menu_key_allowed(vk)) s.menu_key = vk;
-    } else if (!parse_loot_setting(key, value, s) && !parse_key_setting(key, value, s)) {
-        for (const OptKey& k : kOptKeys)
-            if (key == k.name && parse_int(value, &n) && n >= k.lo && n <= k.hi) s.opt.*k.field = n;
+        return true;
     }
+    return parse_loot_setting(key, value, s) || parse_key_setting(key, value, s);
+}
+
+// A broken value leaves s as it is.
+void apply_setting(const std::string& key, const std::string& value, UiSettings& s) {
+    if (apply_flag_setting(key, value, s) || apply_display_setting(key, value, s) ||
+        apply_network_setting(key, value, s) || apply_other_setting(key, value, s))
+        return;
+    int n = 0;
+    for (const OptKey& k : kOptKeys)
+        if (key == k.name && parse_int(value, &n) && n >= k.lo && n <= k.hi) s.opt.*k.field = n;
 }
 
 constexpr const char* kNewFile =
@@ -259,6 +313,7 @@ std::vector<std::pair<std::string, std::string>> settings_values(const UiSetting
     };
     add_loot_values(s, out);
     out.emplace_back("achievements", flag(s.achievements));
+    out.emplace_back("cheats", flag(s.cheats));
     out.emplace_back("match_report", flag(s.match_report));
     out.emplace_back("shared_chest", flag(s.shared_chest));
     out.emplace_back("damage_meter", flag(s.damage_meter));
@@ -305,6 +360,8 @@ std::string format_settings(const UiSettings& s, const std::string& existing) {
     }
     return settings_ini_text(ini);
 }
+
+namespace {}  // namespace
 
 UiSettings parse_settings(const std::string& text, const UiSettings& base) {
     UiSettings s = base;

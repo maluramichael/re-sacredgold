@@ -16,7 +16,7 @@ The engine reads your game folder and never writes into its `Save` folder. macOS
 
 - **Play** saves the mod order, `sacred.ini` and `launcher.ini` and starts the game.
 - **Picture:** resolution (a mode of the monitor or any typed size), window, borderless or exclusive full screen, renderer, interface size, VSync. Alt+Enter switches while the game runs.
-- **Workshop:** "Try a place" starts at a prepared spot without menu and intro, and the cheats help testing.
+- **Game:** the Cheats check unlocks the Cheats tab of the in-game menu for testing.
 
 Details (German): [launcher.md](launcher.md).
 
@@ -49,7 +49,7 @@ All of them are off in original mode (`-original` or the tick box in the launche
 - **Quick cast** (`quick_cast = 1`): a combat art key casts at the pointer at once.
 - **Teleporter map:** instead of the stones' list, activated stones are shown on the world map and a click travels (launcher, Controls).
 - **Cheats** for testing: one hit kills, invulnerable, faster walking (`-cheat-kill`, `-cheat-god`, `-cheat-speed`) and with `-cheat-menu` tabs for gold, items, levels and teleporting. A game where a cheat was used is marked in its save.
-- **Teleporter into every place** (for testers): tick "Cheat, teleporter and developer tabs in the in-game menu" on the Workshop page of the launcher, press F10 and open the Teleporters tab. Choose *Where* (waystones, areas of the world, caves and dungeons), the *Place* (left and right, or type its number), what the hero has after the jump (as carried, as in a new game, everything) and *Jump*. The list is read from your game data. From the main menu a new hero of the chosen class is made. After a jump the game writes no auto-save; F9 and the save window still work.
+- **Teleporter into every place** (for testers): enable Cheats on the Game page of the launcher, press F10 and open the Teleporters tab. Choose *Where* (waystones, areas of the world, caves and dungeons), the *Place* (left and right, or type its number), what the hero has after the jump (as carried, as in a new game, everything) and *Jump*. The list is read from your game data. From the main menu a new hero of the chosen class is made. After a jump the game writes no auto-save; F9 and the save window still work.
 
 ## Saves
 

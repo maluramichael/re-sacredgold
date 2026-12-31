@@ -38,7 +38,7 @@ Mehrspieler siehe README (`-host`, `-join <ip:port>`, `-name`, `-port`); Sockets
 
 - **Game data stays outside of the app.** The program looks for `PAK/texture.pak` in the folder that contains `Sacred Gold.app`, otherwise it uses `~/Games/sacred`. `-data <folder>` overrides the data folder.
 - **Settings, saves, mods and the log** go to that same folder, never into the bundle: writing there would break the signature, and an update would delete them. The app and `~/Games/sacred/sacred` therefore share settings and saves. The rule is `program_directory()` in `engine/core/folders.h`, test `app_bundle_folders`.
-- **Routes** (`-showcase`), the try list of the launcher and the licences are in `Contents/Resources` (`resource_directory()`). `-autopilot` and `-showcase` from the app write to `autopilot/` and `showcase/` in the game folder.
+- **Routes** (`-showcase`) and the licences are in `Contents/Resources` (`resource_directory()`). `-autopilot` and `-showcase` from the app write to `autopilot/` and `showcase/` in the game folder.
 - **SDL** is in `Contents/Frameworks`. SDL2 from Homebrew may be sdl2-compat, which loads SDL3 from the folder it is in, then both are copied. The script removes every search path into Homebrew and stops if a library other than FFmpeg still points there.
 - **FFmpeg** is not packed (section "Filme"): the app loads the libraries of Homebrew if they are there and skips the movies otherwise.
 - **Icon:** `app/macos/sacred.icns`, drawn by `tools/make-icon-mac.sh` with the drawing of the Windows icon (`tools/make_icon.py`), nothing from the game.

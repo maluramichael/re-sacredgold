@@ -63,7 +63,7 @@ Write simple, direct code that reads from top to bottom, and leave every place y
 
 - The original behaviour is the default or stays selectable. An improvement is an option.
 - Keep `README.md` and `docs/images/` current with what the engine does.
-- A new switch or setting gets its control in `launcher/controls.cpp` in the same commit.
+- Every player setting gets a launcher control. Developer switches stay available through the launcher's `-set -<switch>=<value>` pass-through and are listed in `kNoControl` in `tests/test_launcher.cpp`.
 - Results per subsystem go into Markdown in `docs/`, every statement with address and evidence, without em dashes. Older notes are in German; new text is in English.
 - `symbols.txt`: one line per symbol, `Name 0xADDRESS f|l` (f function, l place or variable), format as in re-nfsu.
 - Windows XP has to keep working: 32 bit, no newer imports.

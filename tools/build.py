@@ -46,7 +46,6 @@ def build(o: argparse.Namespace) -> None:
             shutil.copy2(folder / exe, bin_)
         except PermissionError:  # running, for example through the link of tools/desktop_link.py
             sys.exit(f"{Path(exe).name} is running and locked: close launcher and game, then build again")
-    shutil.copy2(REPO / "tools/try.txt", bin_)  # tab "Try" of the launcher
     print(f"built: {', '.join(str(bin_ / Path(exe).name) for exe in exes)}")
 
 

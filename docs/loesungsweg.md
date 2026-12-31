@@ -192,7 +192,7 @@ Drei Guides, drei Aussagen. Aus den Skripten, beide Ausgänge in der Engine gesp
 - Die Questerfahrung ist in beiden Fällen gleich (Tabellenwert mal Wert ist beide Male 240). Wer sie tötet, bekommt zusätzlich die Erfahrung und Beute des Kampfs.
 - Es ist eine Rune, nicht zwei. "Hexe nicht gefunden" können die Skripte nicht erklären, sie wird ohne Bedingung erzeugt.
 
-Ausprobieren: Launcher, Reiter Try, Zeile `xarana`.
+Ausprobieren: `tools/try.py xarana`.
 
 ### Stand des Wegs (Erkundung, 13.12.2026)
 

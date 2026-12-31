@@ -76,7 +76,7 @@ Eigene Festlegungen (Annahmen, wo nichts gelesen ist):
 - Nebel: Kachelgröße 1.024 und 768 Pixel (bei 768 Zeilen), Mitführung der Kamera zu 0,5 und 0,75 und das Kacheln mit Vierecken statt einer Textur mit Wiederholung sind geschätzt. Die Textur steht nicht in einer Seite mit Wiederholung, darum Kacheln.
 - `SPARK03` hat Alpha gleich Rot, das Original addiert ohne Alpha. Die Flocken laden eine eigene Kopie der Textur mit Alpha 255 (`TexturePages::upload` unter dem Schlüssel `0xFFFF0003`), damit `BlendMode::Additive` dasselbe rechnet.
 - Der Ton des Regens läuft über `Soundtrack::loop_sound` (Probe 205, Lautstärke Tropfen / 3.000 mal 0,8), ein Neuanlauf nach dem Ende der Probe.
-- Fest eingestellt: `-weather rain|fog|snow|none` mit `:Stärke` (Vorgabe 60), im Launcher auf dem Reiter Try (Feld "Weather"), und der Skriptbefehl `weather ART [N]` (`engine/flow/script.h`). Festes Wetter steht sofort und hält über Sektorwechsel.
+- Fest eingestellt: `-weather rain|fog|snow|none` mit `:Stärke` (Vorgabe 60), als Entwickler-Schalter über `-set -weather=<value>` oder per `tools/try.py`, und der Skriptbefehl `weather ART [N]` (`engine/flow/script.h`). Festes Wetter steht sofort und hält über Sektorwechsel.
 
 Offen: Gewitter (Regen über 75, Blitz und Donner 200 bis 204, kein Eintrag der Daten erreicht es), Schmetterlinge (Art 5, Typ 873), Krähen und Fledermäuse über der Kamera, Wetter im Mehrspieler (Ereignis über das Netz), Stufe `DETAILLEVEL` 0 (kein Wetter), Geräusche des Gewitters, Vergleich mit dem laufenden Original (Neigung, Kachelgrößen des Nebels), Ereignis 5 des Satzes 39 (Schnee beim Anlegen).
 

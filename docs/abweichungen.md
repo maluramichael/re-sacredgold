@@ -50,7 +50,7 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 | Schnee im Wetter | der Schnee gilt als an, solange das Flag des Regens gesetzt ist: in einem Sektor mit Schnee beginnt er nach jeder Zeit aus neu und endet nie (OpenSacred, nicht selbst nachgeprüft) | eigener Schalter "an", der Schnee endet nach seiner Zeit | module-game "Wetter" |
 | Reihenfolge von Regen, Schnee, Nebel und Licht | Tropfen und Flocken werden an ihrer Stelle vom Licht gefärbt, der Nebel liegt über dem Schnee | Regen und Schnee liegen vor dem Lichtdurchgang der Welt und werden damit gefärbt, der Nebel danach mit eigener Nachtfarbe | module-game "Wetter" |
 | Funken, Ringe und Rauch der Skripte | Teilchen in den Zellketten der Welt, mit Tiefe zwischen Statics und Modellen | Funken und Ringe über der fertigen Welt ohne Tiefenprüfung, der Rauch unter dem Licht | module-game "Partikel" |
-| Fest eingestelltes Wetter (`-weather`, Skriptbefehl `weather`) | nur über die Konsole (`setrain`, `setfog`, `setsnow`) | Schalter und Launcher-Feld auf dem Reiter Try | module-game "Wetter" |
+| Fest eingestelltes Wetter (`-weather`, Skriptbefehl `weather`) | nur über die Konsole (`setrain`, `setfog`, `setsnow`) | Schalter über `-set -weather=<value>` | module-game "Wetter" |
 
 ## 2. Selbst als falsch oder fehlend aufgefallen
 

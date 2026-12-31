@@ -917,6 +917,7 @@ SACRED_TEST(ui_settings_file) {
     s.ui_scale = 1.5f;
     s.ui_integer = true;
     s.music_volume = 35;
+    s.cheats = true;
     s.renderer = "gdi";
     const UiSettings back = parse_settings(format_settings(s));
     check(back == s, "Einstellungen: schreiben und lesen ergibt dasselbe");

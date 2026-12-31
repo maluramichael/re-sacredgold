@@ -19,14 +19,6 @@ re::launcher::ui::Theme theme();
 // The value of a key as the engine writes it, "" for an unknown key.
 std::string ini_value(const UiSettings& settings, const std::string& key);
 
-// A place to jump to: try.txt beside the launcher (in the repository tools/try.txt), "name|text|switches|input script".
-struct TryPlace {
-    std::string name, text, args, script;
-};
-std::vector<TryPlace> parse_try_list(const std::string& text);
-// Switches for the engine: into the game without menu and films, close the first windows, keep mouse and keys.
-std::vector<std::string> try_arguments(const TryPlace& place);
-
 // The box, storing keys under the names of sacred.ini.
 class View : public re::launcher::ui::BoxView {
 public:
@@ -43,8 +35,6 @@ public:
 protected:
     void declare() override;
     void loaded() override;
-    void changed(const std::string& id) override;
-    void pressed(const std::string& id, re::launcher::Progress& progress) override;
     bool launcher_switch(const std::string& name, const std::function<std::string()>& next) override;
     std::string ini_path(const re::launcher::IniSpec& spec) const override;
     std::vector<std::string> folder_candidates() override;
@@ -57,8 +47,6 @@ protected:
     std::vector<re::launcher::ModConflict> mod_conflicts() override;
 
 private:
-    std::vector<TryPlace> places_;
-    int trying_ = -1;           // index of the place while "Try it" starts the game
     std::string mods_switch_;   // -mods of the command line, for this run only
     std::string conflict_key_;  // the mods the cached conflicts belong to
     std::vector<re::launcher::ModConflict> conflicts_;

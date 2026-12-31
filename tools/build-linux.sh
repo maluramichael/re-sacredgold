@@ -13,7 +13,6 @@ if [ -z "${CXX:-}" ] && command -v clang++ > /dev/null; then export CC=clang CXX
 cmake -S "$root" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$bin" \
   ${ANVIL_DIR:+"-DFETCHCONTENT_SOURCE_DIR_ANVIL=$ANVIL_DIR"}
 cmake --build "$build" --parallel "${JOBS:-$(nproc)}" --target sacred re_sacredgold_launcher sacred_test
-cp "$root/tools/try.txt" "$bin/"  # the launcher reads the places to try beside itself
 game="${SACRED_GAME_DIR:-$HOME/Games/sacred}"
 for opt in "$@"; do
   case "$opt" in

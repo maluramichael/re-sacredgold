@@ -34,7 +34,7 @@ SHOT_LIMIT_S = 120
 
 
 def spots(text: str) -> dict[str, tuple[str, list[str], str]]:
-    """Name to description, switches and script, from tools/try.txt (the launcher reads it too)."""
+    """Name to description, switches and script, from tools/try.txt."""
     found = {}
     for line in text.splitlines():
         if line.strip() and not line.startswith("#"):
@@ -121,12 +121,12 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--speed", default="4")
     p.add_argument("--card", default="")
     o = p.parse_args(argv)
-    if not machine.WINDOWS:
-        sys.exit("tools/try.py is for Windows: it starts .local/bin/sacred.exe")
     known = spots((REPO / "tools/try.txt").read_text(encoding="utf-8-sig"))
     name = o.name or choose(known)
     if name not in (*known, "koop", "alle", "zuschauen"):
         sys.exit(f"unknown: {name} (there are: {', '.join(known)}, koop, alle, zuschauen)")
+    if not machine.WINDOWS:
+        sys.exit("tools/try.py is for Windows: it starts .local/bin/sacred.exe")
     if not (BIN / "sacred.exe").is_file():
         sys.exit(f"{BIN / 'sacred.exe'} is missing, build first: tools/build.py")
     game = machine.game_folder()

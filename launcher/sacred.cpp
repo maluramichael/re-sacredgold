@@ -1,5 +1,5 @@
 // What the launcher does for this game beside its controls (controls.cpp): the box, the two ini files, the game folder,
-// the mod rules of the engine, the try list and the command line.
+// the mod rules of the engine and the command line.
 #include "sacred.h"
 
 #ifdef _WIN32
@@ -9,7 +9,6 @@
 #endif
 
 #include <algorithm>
-#include <cstdlib>
 #include <exception>
 #include <map>
 
@@ -108,41 +107,6 @@ std::string ini_value(const UiSettings& settings, const std::string& key) {
     return std::string();
 }
 
-std::vector<TryPlace> parse_try_list(const std::string& text) {
-    std::vector<TryPlace> out;
-    size_t pos = 0;
-    while (pos < text.size()) {
-        size_t end = text.find('\n', pos);
-        if (end == std::string::npos) end = text.size();
-        const std::string line = re::launcher::trim(text.substr(pos, end - pos));
-        pos = end + 1;
-        if (line.empty() || line[0] == '#') continue;
-        std::string part[4];
-        size_t from = 0;
-        for (int i = 0; i < 4 && from <= line.size(); ++i) {
-            size_t bar = line.find('|', from);
-            if (bar == std::string::npos || i == 3) bar = line.size();
-            part[i] = re::launcher::trim(line.substr(from, bar - from));
-            from = bar + 1;
-        }
-        if (!part[0].empty() && !part[1].empty()) out.push_back({part[0], part[1], part[2], part[3]});
-    }
-    return out;
-}
-
-std::vector<std::string> try_arguments(const TryPlace& place) {
-    std::string script =
-        "await movie; +700:skip; await game; +1500:key enter; +900:key enter; +900:key enter; +900:key enter";
-    if (!place.script.empty()) script += "; " + place.script;
-    const std::vector<std::string> own = re::launcher::split_command_line(place.args);
-    std::vector<std::string> out;
-    // A line with its own -class wins (the first -class of a command line counts).
-    if (std::find(own.begin(), own.end(), "-class") == own.end()) out = {"-class", "1"};
-    out.insert(out.end(), {"-skipintro", "-script", script, "-script-input", "-realtime"});
-    out.insert(out.end(), own.begin(), own.end());
-    return out;
-}
-
 std::string View::key_name(const ui::KeyInput& input) const {
     return sacred::key_name(input.code);
 }
@@ -218,35 +182,11 @@ void Launcher::loaded() {
     changed(std::string());
 }
 
-void Launcher::changed(const std::string& id) {
-    if (!id.empty() && id != "try") return;
-    const size_t at = size_t(std::atoi(model.value("try").c_str()));
-    if (model.find("try") && at < places_.size()) model.find("try_text")->value = places_[at].text;
-}
-
-void Launcher::pressed(const std::string& id, re::launcher::Progress& /*progress*/) {
-    if (id != "try_it") return;
-    trying_ = std::atoi(model.value("try").c_str());
-    play();
-    trying_ = -1;
-}
-
 std::vector<std::string> Launcher::arguments() {
     std::vector<std::string> out{"-data", folder(), "-mods", mods.dir()};
-    std::vector<std::string> rest;
-    if (trying_ >= 0 && size_t(trying_) < places_.size()) {
-        // The place decides; of the other switches only the ticked cheats come along.
-        rest = try_arguments(places_[size_t(trying_)]);
-        for (const Control& c : model.controls()) {
-            if (c.id.rfind("cheat-", 0) != 0 || !model.disabled_reason(c).empty()) continue;
-            if (c.kind == Kind::Check && c.checked()) rest.push_back("-" + c.id);
-            if (c.kind != Kind::Check && !c.value.empty()) rest.insert(rest.end(), {"-" + c.id, c.value});
-        }
-    } else {
-        rest = model.arguments();
-        const auto tp = std::find(rest.begin(), rest.end(), "-tp");
-        if (tp != rest.end() && tp + 1 != rest.end()) *(tp + 1) = without_spaces(*(tp + 1));
-    }
+    std::vector<std::string> rest = model.arguments();
+    const auto tp = std::find(rest.begin(), rest.end(), "-tp");
+    if (tp != rest.end() && tp + 1 != rest.end()) *(tp + 1) = without_spaces(*(tp + 1));
     out.insert(out.end(), rest.begin(), rest.end());
     return out;
 }

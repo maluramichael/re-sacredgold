@@ -135,7 +135,8 @@ UiSettings earlier_values() {
 
 SACRED_TEST(settings_file_of_an_earlier_build) {
     check(parse_settings(kEarlierFile) == earlier_values(), "every value of the earlier file is read");
-    check(format_settings(earlier_values(), kEarlierFile) == kEarlierFile, "saving the same values changes nothing");
+    check(format_settings(earlier_values(), kEarlierFile) == std::string(kEarlierFile) + "cheats = 0\n",
+          "the new setting is added to the earlier file");
 }
 
 SACRED_TEST(settings_file_comments) {

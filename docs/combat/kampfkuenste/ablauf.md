@@ -7,7 +7,7 @@ Teil von [kampfkuenste.md](../kampfkuenste.md).
 - Rechte Taste in die Welt: die Kunst des gewählten Platzes auf die Kreatur unter dem Zeiger oder auf den Punkt (`0x6172C0`). Ist sie nicht bereit und steht eine Kreatur unter dem Zeiger, geht der Held hin.
 - Tasten 6 bis 0 oder Linksklick wählen den Kunstplatz. Die Zoom-Rückstellung liegt dafür jetzt auf Pos1.
 - Rechte Taste auf einem Platz legt die nächste bekannte Kunst darauf (eigene Festlegung; gezielt geht es über die Kunstseite des Inventars). Anfangs liegen erst die Waffenkünste, dann die Zauber auf den Plätzen. Die Belegung steht im Spielstand ("Saving").
-- Zum Ausprobieren: Schalter `-cheat-arts` (alle umgesetzten Künste der Klasse auf Stufe 1, fünf Plätze), im Launcher "All combat arts", Stelle `kuenste` in `tools/try.txt`.
+- Zum Ausprobieren: Entwickler-Schalter `-cheat-arts` (alle umgesetzten Künste der Klasse auf Stufe 1, fünf Plätze), Stelle `kuenste` in `tools/try.txt` via `tools/try.py`.
 
 ### Ablauf
 

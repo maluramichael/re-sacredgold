@@ -34,6 +34,7 @@
 //   net_port     = 26180              UDP-Port, auf dem ein Host Spieler annimmt
 //   match_report = 0|1                the host sends an anonymous report after a network game (net/match_reporter.h),
 //                                     default 0. Option -matchreport turns it on for one start
+//   cheats = 0|1                    lets the player open the Cheats tab of the in-game menu (default 0)
 //   export_original_saves = 1|0       neben jedem Spielstand einer aus einem Stand des Originals geladenen Sitzung
 //   einen
 //                                     im Format des Originals schreiben (save\original\GAMEnn.PAK, Vorgabe 1)
@@ -141,6 +142,7 @@ struct UiSettings {
     std::string player_name;
     int net_port = 26180;
     bool match_report = false;  // anonymous report after a hosted game, only with the consent of the player
+    bool cheats = false;        // unlocks the Cheats tab of the in-game menu
     bool export_original_saves = true;
     bool waypoint_map =
         false;            // Teleportersteine: Ziel auf der Weltkarte wählen statt in der Liste (nie im Original-Modus)
@@ -183,8 +185,8 @@ struct UiSettings {
                ui_integer == o.ui_integer && music_volume == o.music_volume && skip_intro == o.skip_intro &&
                original_mode == o.original_mode && renderer == o.renderer && master_server == o.master_server &&
                player_name == o.player_name && net_port == o.net_port && match_report == o.match_report &&
-               export_original_saves == o.export_original_saves && waypoint_map == o.waypoint_map &&
-               menu_key == o.menu_key && modern_autosave == o.modern_autosave &&
+               cheats == o.cheats && export_original_saves == o.export_original_saves &&
+               waypoint_map == o.waypoint_map && menu_key == o.menu_key && modern_autosave == o.modern_autosave &&
                autosave_minutes == o.autosave_minutes && autosave_slots == o.autosave_slots &&
                autosave_wait_combat == o.autosave_wait_combat && compare_tooltip == o.compare_tooltip &&
                loot == o.loot && loot_key == o.loot_key && achievements == o.achievements &&

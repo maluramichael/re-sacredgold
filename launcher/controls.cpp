@@ -9,13 +9,13 @@
 #endif
 
 #include <algorithm>
-#include <cstdlib>
 #include <set>
 #include <utility>
 
 #include "core/folders.h"
 #include "mods/mod_set.h"
 #include "re/launcher/performance.h"
+#include "re/launcher/standard.h"
 #include "re/launcher/system.h"
 #include "sacred.h"
 #include "ui/key_names.h"
@@ -25,10 +25,8 @@ namespace {
 
 using re::launcher::Choice;
 using re::launcher::Control;
-using re::launcher::Form;
 using re::launcher::Kind;
 using re::launcher::Model;
-using re::launcher::PathKind;
 
 struct Builder {
     Model& model;
@@ -55,10 +53,6 @@ struct Builder {
 
 std::string passable(const Model&, const std::string& value) {
     return value.find('"') == std::string::npos ? "" : "Quotation marks are not allowed.";
-}
-
-std::string not_in_original(const Model& m) {
-    return m.checked("original_mode") ? "Not in original mode." : "";
 }
 
 // The engine keeps a value it does not accept as it was: accepted is only what it writes back unchanged.
@@ -105,9 +99,6 @@ std::vector<Choice> keys_allowed(bool (*allowed)(int)) {
     return out;
 }
 
-const std::vector<Choice> hero_classes = {{"1", "Seraphim"}, {"2", "Gladiator"}, {"3", "Battle Mage"},
-                                          {"4", "Dark Elf"}, {"5", "Wood Elf"},  {"6", "Vampiress"},
-                                          {"8", "Dwarf"},    {"9", "Daemon"}};
 std::vector<Choice> window_modes() {
     std::vector<Choice> out = {{"windowed", "Window"}, {"borderless", "Borderless full screen"}};
 #ifdef _WIN32
@@ -153,6 +144,7 @@ void declare_game(Builder& b) {
     b.ini(Kind::Check, "minimap", "Minimap").with_help("Never in original mode.");
     b.ini(Kind::Check, "compare_tooltip", "Item tooltips compare with the worn item")
         .with_help("Never in original mode.");
+    re::launcher::add_cheats(b.model, "game", "", b.defaults.cheats);
 
     b.group = "Saving";
     b.ini(Kind::Check, "autosave", "Quest save points (original Autosave)")
@@ -289,123 +281,6 @@ void declare_mods(Builder& b) {
         .with_check(passable);
 }
 
-// Into the game without the menu, multiplayer, cheats and the try list.
-void declare_workshop_play(Builder& b) {
-    b.page = "workshop", b.group = "Straight into the game";
-    std::vector<Choice> classes = {{"", "(main menu)"}};
-    classes.insert(classes.end(), hero_classes.begin(), hero_classes.end());
-    b.sw(Kind::Choice, "-class", "Hero class").with_choices(classes);
-    b.sw(Kind::Check, "-uw", "Underworld campaign");
-    b.sw(Kind::Number, "-load", "Load save slot").with_range(0, 99).whole = true;
-    b.sw(Kind::Text, "-tp", "Teleport to cell")
-        .with_help("CX,CY or CX,CY,E (floor).")
-        .with_check([](const Model&, const std::string& v) {
-            const size_t commas = size_t(std::count(v.begin(), v.end(), ','));
-            const bool ok = v.empty() ||
-                            ((commas == 1 || commas == 2) && v.find_first_not_of("-0123456789, ") == std::string::npos);
-            return ok ? std::string() : "Teleport needs CX,CY or CX,CY,E.";
-        });
-    b.sw(Kind::Text, "-daytime", "Daytime").with_help("HH:MM, sets clock and light.").with_check(passable);
-    b.sw(Kind::Choice, "-weather", "Weather")
-        .with_choices({{"", "From the sectors"}, {"rain", "Rain"}, {"fog", "Fog"}, {"snow", "Snow"}, {"none", "None"}});
-
-    b.group = "Multiplayer without the menu";
-    b.sw(Kind::Check, "-host", "Host a game");
-    b.sw(Kind::Text, "-join", "Join this address").with_check(passable);
-    b.sw(Kind::Text, "-session", "Session name").with_check(passable);
-    b.sw(Kind::Number, "-max-players", "Players").with_range(2, 16).whole = true;
-    b.sw(Kind::Choice, "-difficulty", "Difficulty").with_choices({{"", "(default)"}, {"0", "Bronze"}, {"1", "Silver"}});
-    b.sw(Kind::Text, "-bind", "Bind IP").with_help("Network card a host listens on.").with_check(passable);
-
-    b.group = "Cheats";
-    b.sw(Kind::Check, "-cheat-kill", "One hit kills").disabled_when(not_in_original);
-    b.sw(Kind::Check, "-cheat-god", "Invulnerable").disabled_when(not_in_original);
-    b.sw(Kind::Check, "-cheat-arts", "All combat arts").disabled_when(not_in_original);
-    b.sw(Kind::Check, "-cheat-menu", "Cheat, teleporter and developer tabs in the in-game menu")
-        .disabled_when(not_in_original);
-    b.sw(Kind::Choice, "-cheat-speed", "Walk speed")
-        .with_choices({{"", "1x"}, {"2", "2x"}, {"3", "3x"}, {"5", "5x"}})
-        .disabled_when(not_in_original);
-    b.sw(Kind::Text, "-wear", "Wear items (type numbers)").disabled_when(not_in_original).with_check(passable);
-    b.sw(Kind::Number, "-gold", "Gold").with_range(0, 2e9).disabled_when(not_in_original).whole = true;
-    b.sw(Kind::Number, "-autosave-minutes", "Auto-save for this run (minutes)").with_range(0.05, 240);
-}
-
-void declare_workshop_engine(Builder& b) {
-    b.page = "workshop", b.group = "Engine";
-    b.sw(Kind::Check, "-mute", "No sound");
-    b.sw(Kind::Choice, "-turbo", "Time lapse").with_choices({{"", "Off"}, {"4", "4x"}, {"8", "8x"}, {"16", "16x"}});
-    b.sw(Kind::Number, "-zoom", "Zoom").with_range(0.25, 100).disabled_when(not_in_original);
-    b.sw(Kind::Check, "-no-logos", "Skip logos").disabled_when(not_in_original);
-    b.sw(Kind::Check, "-no-intro", "Skip new-game intro").disabled_when(not_in_original);
-    b.sw(Kind::Choice, "-look", "Menu art")
-        .with_choices({{"", "Add-on (as 2.28)"}, {"sacred", "First game"}})
-        .disabled_when(not_in_original);
-    b.sw(Kind::Number, "-slots", "Texture slots").with_range(1, 65535).with_help("Empty: 1024.").whole = true;
-    b.sw(Kind::Path, "-original-saves", "Saves of the original")
-        .with_help("Empty: Save in the game folder.")
-        .with_check(passable);
-    Control& more = b.add(Kind::Text, "args", "More switches").stored("own", "", "args").as_switch("", Form::Raw);
-    more.with_help("Appended to the command line as written.");
-
-    b.group = "Test runs";
-    Control& script = b.sw(Kind::Path, "-script", "Input script file").with_check(passable);
-    script.path_kind = PathKind::OpenFile;
-    script.filter = "Text files|*.txt|All files|*.*";
-    script.arg.prefix = "@";
-    b.sw(Kind::Check, "-script-input", "Keep mouse and keys live");
-    b.sw(Kind::Check, "-realtime", "Real time");
-    Control& shot = b.once(Kind::Path, "-shot", "Screenshot file (BMP)").with_check(passable);
-    shot.path_kind = PathKind::SaveFile;
-    shot.filter = "Bitmap|*.bmp|All files|*.*";
-    b.once(Kind::Number, "-shot-at", "Shot after (seconds)").with_range(0, 1e9);
-    b.once(Kind::Number, "-quit", "Quit after (seconds)").with_range(0, 1e9);
-    b.once(Kind::Check, "-background", "Background: no focus, no sound").disabled_when([](const Model& m) {
-        return m.value("quit").empty() ? "Only together with \"Quit after\": an unseen game needs an end." : "";
-    });
-}
-
-void declare_workshop_autopilot(Builder& b) {
-    b.page = "workshop", b.group = "Autopilot";
-    b.once(Kind::Check, "-autopilot", "Play the start of the game headless");
-    b.sw(Kind::Text, "-autopilot-seed", "Random seed").with_check(passable);
-    std::vector<Choice> classes = hero_classes;
-    classes[0] = {"", "Seraphim"};
-    b.sw(Kind::Choice, "-autopilot-class", "Autopilot hero").with_choices(classes);
-    b.sw(Kind::Text, "-autopilot-from", "From section").with_check(passable);
-    b.sw(Kind::Path, "-routes", "Route folder").with_check(passable);
-    b.sw(Kind::Path, "-autopilot-out", "Output folder").with_check(passable);
-
-    b.group = "Showcase";
-    b.sw(Kind::Check, "-showcase", "Watch the run in a window that does not take the focus");
-    b.sw(Kind::Text, "-showcase-window", "Window x,y,w,h").with_check(passable);
-    Control& speed = b.sw(Kind::Choice, "-showcase-speed", "Speed (showcase and recording)")
-                         .with_choices({{"", "1x"},
-                                        {"2", "2x"},
-                                        {"4", "4x"},
-                                        {"8", "8x"},
-                                        {"16", "16x"},
-                                        {"32", "32x"},
-                                        {"64", "64x"},
-                                        {"128", "128x"},
-                                        {"max", "max"}});
-    speed.editable = true;
-    speed.with_check([](const Model&, const std::string& v) {
-        const bool ok = v.empty() || v == "max" ||
-                        (v.find_first_not_of("0123456789.") == std::string::npos && std::atof(v.c_str()) >= 1);
-        return ok ? std::string() : "Speed needs a number from 1, or max.";
-    });
-    b.sw(Kind::Check, "-showcase-sound", "Sound (1x only)");
-    b.sw(Kind::Check, "-showcase-hold", "Keep the window open at the end");
-    b.sw(Kind::Check, "-showcase-nomusic", "No music (effects, atmosphere and speech stay)");
-    Control& record = b.once(Kind::Path, "-showcase-record", "Record to MP4").with_check(passable);
-    record.path_kind = PathKind::SaveFile;
-    record.filter = "Video|*.mp4|All files|*.*";
-#ifndef _WIN32
-    record.disabled_when([](const Model&) { return std::string("Recording needs Direct3D 9 (Windows)."); });
-#endif
-}
-
 }  // namespace
 
 void Launcher::declare() {
@@ -419,15 +294,12 @@ void Launcher::declare() {
     add_ini(own);
     use_mods(join_path(program_directory_for(dir()), "mods"), kEngineVersion, kLuaApiVersion);
 
-    model.add_page("game", "Game");
-    model.add_page("picture", "Picture");
-    model.add_page("sound", "Sound");
-    model.add_page("controls", "Controls");
-    model.add_page("online", "Online");
-    model.add_page("mods", "Mods");
-    // Not marked as a developer page: anvil does not restore what such a page stored, and this game remembers its
-    // developer switches in launcher.ini.
-    model.add_page("workshop", "Workshop");
+    re::launcher::add_standard_page(model, "game");
+    re::launcher::add_standard_page(model, "picture");
+    re::launcher::add_standard_page(model, "sound");
+    re::launcher::add_standard_page(model, "controls");
+    re::launcher::add_standard_page(model, "online");
+    re::launcher::add_standard_page(model, "mods");
 
     Builder b{model, {}, {}, {}};  // every member named: clang warns otherwise
     declare_frame(b);
@@ -438,31 +310,6 @@ void Launcher::declare() {
     declare_online(b);
     add_match_report("online", "sacred", info.version, "ancaria", kReportPage).stored("game", "", "match_report");
     declare_mods(b);
-
-    // The try list comes first in the workshop.
-    b.page = "workshop", b.group = "Try a place";
-    std::string list;
-    re::launcher::read_file(join_path(resource_directory_for(dir()), "try.txt"), &list);
-    places_ = parse_try_list(list);
-    if (places_.empty()) {
-        b.add(Kind::Message, "try_text", "Place").value = "No try.txt beside the launcher.";
-    } else {
-        std::vector<Choice> names;
-        std::set<std::string> seen;
-        for (size_t i = 0; i < places_.size(); ++i) {
-            std::string name = places_[i].name;
-            while (!seen.insert(name).second) name += " 2";
-            names.push_back({std::to_string(i), name});
-        }
-        b.add(Kind::Choice, "try", "Place").with_choices(names).with_default("0");
-        b.add(Kind::Message, "try_text", "About").value = places_[0].text;
-        b.add(Kind::Button, "try_it", "Try it")
-            .with_help("Saves, then starts there with the ticked cheats and without the other switches below.")
-            .disabled_when([this](const Model&) { return play_problem(); });
-    }
-    declare_workshop_play(b);
-    declare_workshop_engine(b);
-    declare_workshop_autopilot(b);
 }
 
 }  // namespace sacred::launcher
