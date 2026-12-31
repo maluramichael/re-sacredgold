@@ -457,7 +457,21 @@ private:
     size_t slot_of(uint32_t id) const;
     void world_tick();
     void update_hero(double dt, bool tick);
+    void hero_strike_hits(Creature* target);
+    void hero_approach(Creature& t, double dt, bool tick, bool chain);
     void update_creature(Creature& c, CreatureFight& f, double dt, bool tick, bool look);
+    // Where the foe of a creature stands, how near she has to come to strike and whether the foe is lost.
+    struct FoeSpot {
+        double x = 0, y = 0, dist = 0;
+        int cell_x = 0, cell_y = 0, floor = 0;
+        int reach = 0;
+        bool lost = false;
+    };
+    FoeSpot foe_spot(const Creature& c, const CreatureFight& f) const;
+    void update_strike(Creature& c, CreatureFight& f, const FoeSpot& foe);
+    void end_strike(Creature& c, CreatureFight& f, const FoeSpot& foe);
+    void decide_engaged(Creature& c, CreatureFight& f, const FoeSpot& foe);
+    bool try_flee(Creature& c, CreatureFight& f, double d, int creature_class);
     void hero_start_strike(uint32_t target);
     // art: Treffer einer Kampfkunst oder eines Zaubers (spell: ohne Waffentöne), ohne Reichweitenprobe.
     // arrow > 0: ein Pfeil mit diesem Schadensfaktor, ohne Reichweitenprobe.
