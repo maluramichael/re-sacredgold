@@ -5,9 +5,9 @@
 #include <cstdlib>
 #include <exception>
 
-#include "audio/lock.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "re/lock.h"
 
 namespace sacred {
 namespace {
@@ -126,7 +126,7 @@ std::string unescape(const std::string& s) {
 }
 
 // Sperre für den aktiven Zeiger, angelegt vor main (statische Initialisierung im Hauptfaden).
-CriticalSection g_lock;
+re::Lock g_lock;
 std::shared_ptr<const ModSet> g_active;
 const std::shared_ptr<const ModSet> g_empty = std::make_shared<ModSet>();
 
@@ -703,12 +703,12 @@ std::string ModSet::describe() const {
 }
 
 std::shared_ptr<const ModSet> active_mods() {
-    const ScopedLock lock(g_lock);
+    const re::LockGuard lock(g_lock);
     return g_active ? g_active : g_empty;
 }
 
 void set_active_mods(std::shared_ptr<const ModSet> mods) {
-    const ScopedLock lock(g_lock);
+    const re::LockGuard lock(g_lock);
     g_active = std::move(mods);
 }
 

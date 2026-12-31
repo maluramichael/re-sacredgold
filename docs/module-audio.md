@@ -11,7 +11,7 @@ Ordner `engine/audio/`, Test `tests/test_audio.cpp`, Prüfansicht `app/preview_a
 | `stream.h/.cpp` | `PcmStream` (Schnittstelle für gestreamte Quellen), `Mp3FileStream` (Datei in 32-KB-Stücken lesen, über ACM dekodieren, zurückspulbar) |
 | `mixer.h/.cpp` | `Mixer`: Software-Mischer, 32 Stimmen, 16 Bit Stereo 44.100 Hz, Lautstärke, Panorama, Schleife, lineares Umrechnen der Abtastrate, Ströme; `miles_gains` (Pegelkurve von Miles). Kennt kein Gerät, fadensicher |
 | `audio_device.h/.cpp` | `AudioDevice`: DirectSound 8, Ringpuffer 500 ms, eigener Faden füllt alle 10 ms rund 100 ms voraus; ohne Soundkarte still weiter |
-| `lock.h`, `com_ptr.h` | `CriticalSection`/`ScopedLock` (XP-tauglich), besitzender `ComPtr` für DirectSound |
+| anvil `re/lock.h`, `re/com_ptr.h` | `re::Lock`/`re::LockGuard` (XP-tauglich), besitzender `re::ComPtr` |
 
 Die Leser der Spieldaten zum Ton (`sound_pak`, `sound_profile_pick`, `sound_bank`, `sound_names`, `music_table`) liegen in `engine/gamedata` ([module-gamedata.md](module-gamedata.md)).
 

@@ -223,7 +223,4 @@ GrnFile parse_grn(ByteView file);
 // Heap memory behind a parsed file, for the budgets of the caches.
 size_t memory_bytes(const GrnFile& g);
 
-// CRC-32 (Polynom 0xEDB88320 wie zlib), eigene Umsetzung.
-uint32_t crc32_ieee(ByteView data, uint32_t crc = 0);
-
 }  // namespace sacred

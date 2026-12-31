@@ -1,7 +1,7 @@
 #pragma once
 // Faden und Ereignis für Hintergrundarbeit (Nachlader der Welt). Windows: CreateThread und ein Ereignis, weil die
 // v141-Laufzeit std::thread auf XP nicht trägt (keine SRW-Sperren und Bedingungsvariablen vor Vista, siehe
-// audio/lock.h). Sonst std::thread mit Bedingungsvariable.
+// re/lock.h). Sonst std::thread mit Bedingungsvariable.
 #include <cstdint>
 #include <functional>
 #include <memory>

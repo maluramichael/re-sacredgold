@@ -4,7 +4,7 @@
 #include <stdexcept>
 
 #include "core/bytes.h"
-#include "core/inflate.h"
+#include "re/inflate.h"
 
 namespace sacred {
 
@@ -73,7 +73,7 @@ const SectorKey* SectorArchive::find(int x, int y) const {
 std::vector<uint8_t> SectorArchive::inflate(const SectorKey& key) const {
     std::vector<uint8_t> packed = wldx_->read_at(key.wldx_offset, key.packed_size);
     std::vector<uint8_t> out =
-        zlib_decompress(ByteView(packed.data(), packed.size()), key.unpacked_size, key.unpacked_size);
+        re::zlib_decompress(ByteView(packed.data(), packed.size()), key.unpacked_size, key.unpacked_size);
     if (out.size() != key.unpacked_size)
         throw std::runtime_error("Sektor " + std::to_string(key.x) + "," + std::to_string(key.y) + ": entpackt " +
                                  std::to_string(out.size()) + " statt " + std::to_string(key.unpacked_size) + " Byte");

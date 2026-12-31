@@ -23,6 +23,7 @@
 #include "model/grn.h"
 #include "model/mdl.h"
 #include "mods/mod_set.h"
+#include "re/inflate.h"
 #include "script/assembler.h"
 #include "script/disasm.h"
 #include "script/script_tree.h"
@@ -95,7 +96,7 @@ void chunk(std::vector<uint8_t>& out, const char* type, const std::vector<uint8_
     const size_t start = out.size();
     out.insert(out.end(), type, type + 4);
     out.insert(out.end(), data.begin(), data.end());
-    be32(out, crc32_iso(out.data() + start, out.size() - start));
+    be32(out, re::crc32(out.data() + start, out.size() - start));
 }
 
 // Zeilen mit Filter 0, Proben je Pixel in voller Tiefe; interlace: Adam7.

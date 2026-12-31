@@ -17,7 +17,7 @@
 #include "platform/os.h"
 
 #ifdef _WIN32
-#include "audio/com_ptr.h"
+#include "re/com_ptr.h"
 
 struct IDirectSound8;
 struct IDirectSoundBuffer;
@@ -64,9 +64,9 @@ private:
     void service_silent();
     void fill(uint32_t offset, uint32_t bytes);
 
-    ComPtr<IDirectSound8> ds_;
-    ComPtr<IDirectSoundBuffer> primary_;
-    ComPtr<IDirectSoundBuffer> buffer_;
+    re::ComPtr<IDirectSound8> ds_;
+    re::ComPtr<IDirectSoundBuffer> primary_;
+    re::ComPtr<IDirectSoundBuffer> buffer_;
     uint32_t buffer_bytes_ = 0;
     uint32_t ahead_bytes_ = 0;
     uint32_t write_pos_ = 0;

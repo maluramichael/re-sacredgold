@@ -184,7 +184,7 @@ Vermutet: der Name eines Item-Typs ist der Text zu `sacred_hash_number(resource_
 ## Integration
 
 - **Keine bestehende Datei geändert.** Neu: `engine/gamedata/*` (Glob in `engine/CMakeLists.txt` nimmt sie auf), `tests/test_gamedata.cpp` (Glob in `tests/CMakeLists.txt`), dieses Dokument.
-- Abhängigkeiten: `core` (bytes, file, inflate) und `assets` (pak, vfs). Keine Windows-Header, keine neuen Bibliotheken.
+- Abhängigkeiten: `core` (file), anvil (`re/bytes.h`, `re/inflate.h`) und `assets` (pak, vfs). Keine Windows-Header, keine neuen Bibliotheken.
 - Einstieg für andere Pakete: `GameData::load(vfs)` lädt alles in rund 0,1 s; einzelne Tabellen haben eigene `load(path)` bzw. `parse(ByteView)`.
 - Für die anderen Pakete: Welt (`ItemType::sprite`, `mini_atlas`, Schatten, Triggers), Modelle (`ItemType::model_index`, `texture`, MOTIONS.PAK, `WeaponRecord::weapon_kind`), Ton (`ItemType::sound_profile`, `SoundProfileTable`), Kampf (`CreatureRecord`, `ItemValues`, `BalanceTable`, `WpmodBin`), Oberfläche (`TextTable`).
 - Vorschlag für den Integrations-Agenten: in `docs/xp-build.md` die Aufbau-Tabelle um `engine/gamedata/` und die Stand-Tabelle um Meilenstein 5 ergänzen (hier nicht gemacht, um Konflikte mit parallelen Paketen zu vermeiden). Eine Prüfansicht `-preview gamedata` gibt es nicht; die Übersicht druckt `sacred_test.exe <spiel> gamedata_overview`.

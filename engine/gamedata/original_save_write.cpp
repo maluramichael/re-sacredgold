@@ -6,9 +6,9 @@
 #include <cstring>
 #include <stdexcept>
 
-#include "core/deflate.h"
-#include "core/inflate.h"
 #include "gamedata/am_container.h"
+#include "re/deflate.h"
+#include "re/inflate.h"
 
 namespace sacred {
 namespace {
@@ -180,9 +180,9 @@ void edit_hero_check(Bytes& quests, const OriginalSave& base, const OriginalSave
 }  // namespace
 
 Bytes pack_original_section(ByteView raw) {
-    const Bytes z = zlib_compress(raw);
+    const Bytes z = re::zlib_compress(raw);
     // Gegenprobe: was der Entpacker bekommt, muss die Eingabe ergeben.
-    const Bytes back = zlib_decompress(ByteView(z.data(), z.size()), raw.size, raw.size);
+    const Bytes back = re::zlib_decompress(ByteView(z.data(), z.size()), raw.size, raw.size);
     if (back.size() != raw.size || !std::equal(raw.begin(), raw.end(), back.begin()))
         throw std::runtime_error("Spielstand schreiben: Abschnitt lässt sich nicht verlustfrei packen");
     Bytes out(32, 0);

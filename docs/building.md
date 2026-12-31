@@ -120,7 +120,7 @@ Layers and rules are in [architecture.md](architecture.md).
 
 | Path | Contents |
 |---|---|
-| `engine/core` | bytes, files, inflate, images, log |
+| `engine/core` | files, images |
 | `engine/assets` | PAK container, textures, virtual file system with mod overlay |
 | `engine/mods` | load order, `mod.ini`, loose files replacing single archive entries |
 | `engine/world` | sectors, floor, statics, tiles, sprites, world drawing |

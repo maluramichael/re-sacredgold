@@ -217,14 +217,4 @@ inline InventoryItem read_item(SaveReader& r) {
     return it;
 }
 
-// CRC-32 (IEEE 802.3, wie zlib) über einen Bereich.
-inline uint32_t save_crc32(const uint8_t* d, size_t n) {
-    uint32_t c = 0xFFFFFFFFu;
-    for (size_t i = 0; i < n; ++i) {
-        c ^= d[i];
-        for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
-    }
-    return ~c;
-}
-
 }  // namespace sacred::game

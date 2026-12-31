@@ -7,6 +7,7 @@
 #include "game/save_io.h"
 #include "game/savegame.h"
 #include "interact/triggers.h"
+#include "re/inflate.h"
 #include "script/interpreter.h"
 
 namespace {
@@ -139,7 +140,7 @@ std::vector<uint8_t> without_section(const std::vector<uint8_t>& save, uint32_t 
     const size_t from = size_t(body.data - save.data()) - 8;
     std::vector<uint8_t> out(save.begin(), save.begin() + std::ptrdiff_t(from));
     out.insert(out.end(), save.begin() + std::ptrdiff_t(from + 8 + body.size), save.end() - 4);
-    const uint32_t crc = game::save_crc32(out.data(), out.size() - 8);
+    const uint32_t crc = re::crc32(out.data(), out.size() - 8);
     for (int i = 0; i < 4; ++i) out.push_back(uint8_t(crc >> (8 * i)));
     return out;
 }

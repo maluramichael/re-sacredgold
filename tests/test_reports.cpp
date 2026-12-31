@@ -217,10 +217,9 @@ SACRED_TEST(report_start_failure_log) {
     log_open(file);
     log_head("9.9.9");
     log_line("Edition: %s", edition_text(check_game_dir(to_fs(game.dir))).c_str());
-    log_close();
+    // the log stays open (anvil has no close) and is flushed line by line
     const std::vector<uint8_t> bytes = read_file(file);
     const std::string text(bytes.begin(), bytes.end());
-    remove_file(file);
     check(text.rfind("re-sacredgold 9.9.9", 0) == 0, "version first: " + text);
     check(text.find("System: ") != std::string::npos && text.find("version unknown") == std::string::npos,
           "system: " + text);

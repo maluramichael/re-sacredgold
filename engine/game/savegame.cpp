@@ -12,6 +12,7 @@
 #include "game/save_io.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
+#include "re/inflate.h"
 #include "script/interpreter.h"
 
 namespace sacred::game {
@@ -1307,7 +1308,7 @@ std::string verify_save(ByteView data) {
         const size_t body_end = data.size - kTrailer;
         SaveReader t(data.sub(body_end, kTrailer));
         if (t.u32() != kTagCrc || t.u32() != 4) return "Spielstand ist abgeschnitten (Prüfsumme fehlt)";
-        if (t.u32() != save_crc32(data.data, body_end)) return "Prüfsumme des Spielstands stimmt nicht (beschädigt)";
+        if (t.u32() != re::crc32(data.data, body_end)) return "Prüfsumme des Spielstands stimmt nicht (beschädigt)";
     } catch (const std::exception& e) {
         return e.what();
     }
@@ -1499,7 +1500,7 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         out.u32(uint32_t(e.data.size()));
         out.append(e.data.data(), e.data.size());
     }
-    const uint32_t crc = save_crc32(out.data().data(), out.size());
+    const uint32_t crc = re::crc32(out.data().data(), out.size());
     out.u32(kTagCrc);
     out.u32(4);
     out.u32(crc);

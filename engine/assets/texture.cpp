@@ -3,9 +3,9 @@
 #include <stdexcept>
 
 #include "core/image_file.h"
-#include "core/inflate.h"
 #include "core/log.h"
 #include "mods/mod_set.h"
+#include "re/inflate.h"
 
 namespace sacred {
 
@@ -88,7 +88,7 @@ Image TextureArchive::decode(uint32_t i) const {
     if (t.format != kTexArgb4444Zlib)
         throw std::runtime_error("Textur " + std::to_string(i) + ": unbekanntes Format " + std::to_string(t.format));
     std::vector<uint8_t> packed = pak_.read(start, size_t(end - start));
-    std::vector<uint8_t> raw = zlib_decompress(ByteView(packed.data(), packed.size()), texels * 2, texels * 2);
+    std::vector<uint8_t> raw = re::zlib_decompress(ByteView(packed.data(), packed.size()), texels * 2, texels * 2);
     if (raw.size() != texels * 2)
         throw std::runtime_error("Textur " + std::to_string(i) + ": entpackt " + std::to_string(raw.size()) +
                                  " statt " + std::to_string(texels * 2) + " Byte");

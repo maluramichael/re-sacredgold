@@ -9,7 +9,7 @@
 //
 // PNG nach der W3C-Empfehlung "Portable Network Graphics (PNG) Specification (Second Edition)" (2003):
 // Signatur, Blöcke mit CRC-32 (geprüft), IHDR, PLTE, tRNS, IDAT (zusammengehängt, zlib über das eigene Inflate
-// aus core/inflate), IEND. Alle Farbtypen (0, 2, 3, 4, 6) und Tiefen (1, 2, 4, 8, 16; 16 Bit wird auf 8 Bit
+// aus re/inflate.h), IEND. Alle Farbtypen (0, 2, 3, 4, 6) und Tiefen (1, 2, 4, 8, 16; 16 Bit wird auf 8 Bit
 // gekürzt), alle fünf Zeilenfilter, Adam7-Zeilensprung. Gamma, Farbprofile und Textblöcke werden übergangen.
 //
 // Eigene Umsetzung, keine Fremdbibliothek. Ergebnis immer 0xAARRGGBB wie core/image.h.
@@ -38,8 +38,5 @@ std::vector<uint8_t> encode_tga(const Image& img, bool rle = false);
 // PNG Farbtyp 6, 8 Bit, ohne Zeilensprung, Filter je Zeile 0 bis 4 im Wechsel (damit Tests alle Filter
 // prüfen), zlib-Strom aus ungepackten Deflate-Blöcken (kein Packer in der Engine; groß, aber gültig).
 std::vector<uint8_t> encode_png(const Image& img);
-
-// CRC-32 nach ISO 3309 (Polynom 0xEDB88320), wie PNG sie verlangt.
-uint32_t crc32_iso(const uint8_t* data, size_t size, uint32_t crc = 0);
 
 }  // namespace sacred

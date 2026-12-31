@@ -1,4 +1,4 @@
-// Spielstände im Format des Originals schreiben (gamedata/original_save_write.h, core/deflate.h). Ohne Spieldaten am
+// Spielstände im Format des Originals schreiben (gamedata/original_save_write.h, re/deflate.h). Ohne Spieldaten am
 // künstlichen Stand aus original_save_fixture.h; mit Daten an den vom Original geschriebenen Ständen unter
 // <spiel>/../oracle/saves (oder SACRED_ORACLE/saves, nie eingecheckt, ohne sie übersprungen). Geschrieben wird nur in
 // den Speicher, nie in einen Ordner des Spiels.
@@ -15,9 +15,7 @@
 
 #include "assets/vfs.h"
 #include "check.h"
-#include "core/deflate.h"
 #include "core/file.h"
-#include "core/inflate.h"
 #include "game/hero_character.h"
 #include "game/original_export.h"
 #include "game/original_load.h"
@@ -27,6 +25,8 @@
 #include "gamedata/original_save_write.h"
 #include "oracle_path.h"
 #include "original_save_fixture.h"
+#include "re/deflate.h"
+#include "re/inflate.h"
 #include "script/interpreter.h"
 
 using namespace sacred;
@@ -75,8 +75,8 @@ Diff diff(const Bytes& a, const Bytes& b) {
 }
 
 bool round_trips(const Bytes& raw) {
-    const Bytes z = zlib_compress(view(raw));
-    const Bytes back = zlib_decompress(view(z), raw.size(), raw.size());
+    const Bytes z = re::zlib_compress(view(raw));
+    const Bytes back = re::zlib_decompress(view(z), raw.size(), raw.size());
     return back == raw;
 }
 
@@ -178,7 +178,7 @@ SACRED_TEST(deflate_roundtrip) {
     check(round_trips(Bytes(2, 0)) && round_trips(Bytes(3, 0)) && round_trips(Bytes(4, 7)), "wenige Bytes");
     Bytes zeros(3 << 20, 0);
     check(round_trips(zeros), "3 MiB Nullen");
-    check(zlib_compress(view(zeros)).size() < zeros.size() / 100, "Nullen packen auf unter 1 Prozent");
+    check(re::zlib_compress(view(zeros)).size() < zeros.size() / 100, "Nullen packen auf unter 1 Prozent");
     Bytes noise(300000);
     uint32_t s = 12345;
     for (uint8_t& b : noise) b = uint8_t(xorshift(s) >> 11);
@@ -195,15 +195,15 @@ SACRED_TEST(deflate_roundtrip) {
     std::string text;
     for (int i = 0; i < 4000; ++i) text += "Date[14/ 2/1370] Time[ 8.30] " + std::to_string(i % 17) + "\n";
     const Bytes tb(text.begin(), text.end());
-    check(round_trips(tb) && zlib_compress(view(tb)).size() < tb.size() / 4, "Text");
+    check(round_trips(tb) && re::zlib_compress(view(tb)).size() < tb.size() / 4, "Text");
     // Kopf und Prüfsumme: so, wie das Original sie liest (zlib, Kopf 0x78 0xDA).
-    const Bytes z = zlib_compress(view(tb));
+    const Bytes z = re::zlib_compress(view(tb));
     check(z.size() > 6 && z[0] == 0x78 && z[1] == 0xDA && ((z[0] << 8) | z[1]) % 31 == 0, "zlib-Kopf");
     Bytes bad = z;
     bad.back() ^= 1;
     bool refused = false;
     try {
-        zlib_decompress(view(bad));
+        re::zlib_decompress(view(bad));
     } catch (const std::exception&) {
         refused = true;
     }

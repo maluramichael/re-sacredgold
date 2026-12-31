@@ -36,7 +36,7 @@ Kopf 0x100, belegt: `6050, 100, 100, -18432, 112152` (world_sectors_all, Werte w
 
 ### sectors.wldx (WLD v5)
 
-Je Sektor ein zlib-Block (Kopf `78 9C`, eigenes Inflate aus `core/inflate`). Entpackt, belegt in world_sectors_all:
+Je Sektor ein zlib-Block (Kopf `78 9C`, Inflate aus anvil, `re/inflate.h`). Entpackt, belegt in world_sectors_all:
 
 - `0x00 char[32]` Name `"Sector x,y"`, Rest 0xCD. 275 Sektoren tragen einen fremden oder keinen Namen (wie docs/02 §5.2), die Lage kommt deshalb aus keyx.
 - `0x20` 4.096 Zellen zu 32 Byte, Zeile für Zeile, Zellindex `r * 64 + c`, `c` entlang x. Belegt über die Lagen der Statics (Zelle 3210,2496 ↔ Static 758295 bei 34197,136958, Rechnung `48 (cx - cy)`, `24 (cx + cy)`) und über die Ketten (alle Datensätze erreicht). 24.780.800 Zellen.

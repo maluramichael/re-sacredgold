@@ -38,7 +38,7 @@ base         core, platform, gfx, audio, video, net, events
 
 | Module | Contents |
 |---|---|
-| `core` | bytes, files, log, images, inflate, background mode |
+| `core` | files, images, background mode (bytes, log, zlib and CRC-32 come from anvil) |
 | `platform` | the window, keys, mouse (the only place with a window procedure) |
 | `gfx` | renderer interface, Direct3D 9 (Windows), Metal (macOS), OpenGL 3.3 (Linux) and software back ends, viewport and UI scaling |
 | `audio` | DirectSound device, mixer, WAV, MP3, streams |
