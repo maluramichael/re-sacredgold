@@ -9,7 +9,8 @@
 # Voraussetzung: brew install cmake sdl2 ffmpeg pkgconf (cmake 3.20, SDL2 2.0.16, FFmpeg 5.1 oder neuer). Ohne ffmpeg und
 # pkgconf baut es auch, das Spiel überspringt dann die Filme.
 set -eu
-root=$(cd "$(dirname "$0")/.." && pwd)
+cd "$(dirname "$0")/.."
+root=.
 build="$root/.local/build-mac"
 bin="$root/.local/bin-mac"
 cmake -S "$root" -B "$build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$bin" \
