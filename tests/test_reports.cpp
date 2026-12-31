@@ -132,7 +132,8 @@ void check_refused(const std::string& file, const std::string& what) {
     MovieOpenOptions opt;
     opt.audio = MovieAudio::Off;
     std::string error;
-    check(!player.open(file, opt, &error) && !player.is_open() && !error.empty(), what + " is refused: " + error);
+    const bool refused = !player.open(file, opt, &error) && !player.is_open();
+    check(refused && !error.empty(), what + " is refused: " + error);
 }
 
 // Lines of the log that say a film was skipped and name this file (the film's case is that of the original's names).
