@@ -417,24 +417,25 @@ void ModSet::scan_mod(int index) {
         }
         const bool direct = rest.find('/') == std::string::npos;
         const std::string ext = ext_of(rest);
+        const ModEntry entry{index, f.first, rest, full, ext};
         if (top == "textures" && direct) {
-            scan_texture(index, f.first, full, ext);
+            scan_texture(entry);
             continue;
         }
         if (top == "models" && direct) {
-            scan_model(index, f.first, full, ext);
+            scan_model(entry);
             continue;
         }
         if (top == "sounds" && direct) {
-            scan_sound(index, f.first, rest, full, ext);
+            scan_sound(entry);
             continue;
         }
         if (top == "text" && direct) {
-            scan_text(index, f.first, rest, full, ext);
+            scan_text(entry);
             continue;
         }
         if (top == "tables" && direct) {
-            scan_table(index, f.first, rest, full, ext);
+            scan_table(entry);
             continue;
         }
         if (top == "netscript") {
@@ -452,90 +453,88 @@ void ModSet::scan_mod(int index) {
     }
 }
 
-void ModSet::scan_texture(int index, const std::string& shown, const std::string& full, const std::string& ext) {
-    const ModInfo& mod = mods_[size_t(index)];
-    if (ext != "png" && ext != "tga") {
-        log_line("Mod \"%s\": %s ist kein PNG oder TGA, übergangen", mod.name.c_str(), shown.c_str());
+void ModSet::scan_texture(const ModEntry& e) {
+    const ModInfo& mod = mods_[size_t(e.index)];
+    if (e.ext != "png" && e.ext != "tga") {
+        log_line("Mod \"%s\": %s ist kein PNG oder TGA, übergangen", mod.name.c_str(), e.shown.c_str());
         return;
     }
-    const std::string key = upper(stem_of(shown.substr(shown.find('/') + 1)));
+    const std::string key = upper(stem_of(e.shown.substr(e.shown.find('/') + 1)));
     auto it = textures_.find(key);
     if (it == textures_.end()) {
-        textures_[key] = {full, index};
-    } else if (it->second.mod == index) {
-        if (ext == "png") it->second.path = full;  // PNG vor TGA im selben Mod
+        textures_[key] = {e.full, e.index};
+    } else if (it->second.mod == e.index) {
+        if (e.ext == "png") it->second.path = e.full;  // PNG vor TGA im selben Mod
     } else {
-        add_conflict("textures/" + key, it->second.mod, index);
+        add_conflict("textures/" + key, it->second.mod, e.index);
     }
 }
 
-void ModSet::scan_model(int index, const std::string& shown, const std::string& full, const std::string& ext) {
-    const ModInfo& mod = mods_[size_t(index)];
-    if (ext != "grn") {
-        log_line("Mod \"%s\": %s ist keine GRN-Datei, übergangen", mod.name.c_str(), shown.c_str());
+void ModSet::scan_model(const ModEntry& e) {
+    const ModInfo& mod = mods_[size_t(e.index)];
+    if (e.ext != "grn") {
+        log_line("Mod \"%s\": %s ist keine GRN-Datei, übergangen", mod.name.c_str(), e.shown.c_str());
         return;
     }
-    const std::string key = upper(stem_of(shown.substr(shown.find('/') + 1)));
+    const std::string key = upper(stem_of(e.shown.substr(e.shown.find('/') + 1)));
     auto it = models_.find(key);
     if (it == models_.end())
-        models_[key] = {full, index};
-    else if (it->second.mod != index)
-        add_conflict("models/" + key, it->second.mod, index);
+        models_[key] = {e.full, e.index};
+    else if (it->second.mod != e.index)
+        add_conflict("models/" + key, it->second.mod, e.index);
 }
 
-void ModSet::scan_sound(int index, const std::string& shown, const std::string& rest, const std::string& full,
-                        const std::string& ext) {
-    const ModInfo& mod = mods_[size_t(index)];
+void ModSet::scan_sound(const ModEntry& e) {
+    const ModInfo& mod = mods_[size_t(e.index)];
     int64_t id = 0;
-    if ((ext != "wav" && ext != "mp3") || !parse_mod_int(stem_of(rest), &id) || id < 0 || id > 0xFFFFFF) {
+    if ((e.ext != "wav" && e.ext != "mp3") || !parse_mod_int(stem_of(e.rest), &id) || id < 0 || id > 0xFFFFFF) {
         log_line("Mod \"%s\": %s ist nicht <nummer>.wav oder <nummer>.mp3, übergangen", mod.name.c_str(),
-                 shown.c_str());
+                 e.shown.c_str());
         return;
     }
     auto it = sounds_.find(uint32_t(id));
     if (it == sounds_.end())
-        sounds_[uint32_t(id)] = {ModFile{full, index}, ext == "mp3"};
-    else if (it->second.first.mod != index)
-        add_conflict("sounds/" + std::to_string(id), it->second.first.mod, index);
+        sounds_[uint32_t(id)] = {ModFile{e.full, e.index}, e.ext == "mp3"};
+    else if (it->second.first.mod != e.index)
+        add_conflict("sounds/" + std::to_string(id), it->second.first.mod, e.index);
 }
 
-void ModSet::scan_text(int index, const std::string& shown, const std::string& rest, const std::string& full,
-                       const std::string& ext) {
-    const ModInfo& mod = mods_[size_t(index)];
-    if (ext != "txt") return;
-    const std::string lang = stem_of(rest);
+void ModSet::scan_text(const ModEntry& e) {
+    const ModInfo& mod = mods_[size_t(e.index)];
+    if (e.ext != "txt") return;
+    const std::string lang = stem_of(e.rest);
     std::vector<std::string> errors;
     std::vector<std::pair<std::string, std::string>> entries;
     try {
-        entries = parse_mod_texts(read_text(full), &errors);
-    } catch (const std::exception& e) {
-        errors.push_back(e.what());
+        entries = parse_mod_texts(read_text(e.full), &errors);
+    } catch (const std::exception& ex) {
+        errors.push_back(ex.what());
     }
-    for (const std::string& e : errors) log_line("Mod \"%s\": %s: %s", mod.name.c_str(), shown.c_str(), e.c_str());
+    for (const std::string& error : errors)
+        log_line("Mod \"%s\": %s: %s", mod.name.c_str(), e.shown.c_str(), error.c_str());
     std::map<std::string, ModText>& table = texts_[lang];
     for (const auto& kv : entries) {
         const std::string key = upper(kv.first);
         auto it = table.find(key);
         if (it == table.end()) {
-            table[key] = {kv.first, kv.second, index};
-        } else if (it->second.mod == index) {
+            table[key] = {kv.first, kv.second, e.index};
+        } else if (it->second.mod == e.index) {
             it->second.text = kv.second;  // im selben Mod gilt die letzte Zeile
         } else {
-            add_conflict("text/" + lang + ": " + kv.first, it->second.mod, index);
+            add_conflict("text/" + lang + ": " + kv.first, it->second.mod, e.index);
         }
     }
 }
 
-void ModSet::scan_table(int index, const std::string& shown, const std::string& rest, const std::string& full,
-                        const std::string& ext) {
-    const ModInfo& mod = mods_[size_t(index)];
-    if (ext != "csv") return;
-    const std::string name = stem_of(rest);
+void ModSet::scan_table(const ModEntry& e) {
+    const ModInfo& mod = mods_[size_t(e.index)];
+    if (e.ext != "csv") return;
+    const std::string name = stem_of(e.rest);
     std::vector<std::vector<std::string>> rows;
     try {
-        rows = parse_csv(read_text(full));
-    } catch (const std::exception& e) {
-        log_line("Mod \"%s\": %s: %s", mod.name.c_str(), shown.c_str(), e.what());
+        rows = parse_csv(read_text(e.full));
+    } catch (const std::exception& ex) {
+        log_line("Mod \"%s\": %s: %s", mod.name.c_str(), e.shown.c_str(), ex.what());
         return;
     }
     if (rows.empty()) return;
@@ -544,7 +543,7 @@ void ModSet::scan_table(int index, const std::string& shown, const std::string& 
     for (size_t c = 0; c < head.size(); ++c)
         if (lower(head[c]) == "id") id_col = int(c);
     if (id_col < 0) {
-        log_line("Mod \"%s\": %s: Spalte \"id\" fehlt, Datei übergangen", mod.name.c_str(), shown.c_str());
+        log_line("Mod \"%s\": %s: Spalte \"id\" fehlt, Datei übergangen", mod.name.c_str(), e.shown.c_str());
         return;
     }
     auto& table = tables_[name];
@@ -552,7 +551,8 @@ void ModSet::scan_table(int index, const std::string& shown, const std::string& 
         const std::vector<std::string>& row = rows[r];
         int64_t id = 0;
         if (size_t(id_col) >= row.size() || !parse_mod_int(row[size_t(id_col)], &id) || id < 0 || id > 0xFFFFFFFFll) {
-            log_line("Mod \"%s\": %s Zeile %zu: keine gültige id, übergangen", mod.name.c_str(), shown.c_str(), r + 1);
+            log_line("Mod \"%s\": %s Zeile %zu: keine gültige id, übergangen", mod.name.c_str(), e.shown.c_str(),
+                     r + 1);
             continue;
         }
         auto& cells = table[uint32_t(id)];
@@ -561,11 +561,11 @@ void ModSet::scan_table(int index, const std::string& shown, const std::string& 
             const std::string col = lower(head[c]);
             auto it = cells.find(col);
             if (it == cells.end())
-                cells[col] = {head[c], row[c], index};
-            else if (it->second.mod == index)
+                cells[col] = {head[c], row[c], e.index};
+            else if (it->second.mod == e.index)
                 it->second.value = row[c];
             else
-                add_conflict("tables/" + name + " " + std::to_string(id) + "." + head[c], it->second.mod, index);
+                add_conflict("tables/" + name + " " + std::to_string(id) + "." + head[c], it->second.mod, e.index);
         }
     }
 }
