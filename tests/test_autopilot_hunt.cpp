@@ -9,6 +9,7 @@
 #include "flow/autopilot.h"
 #include "game/combat.h"
 #include "game/game.h"
+#include "game/hero_character.h"
 #include "game/session.h"
 #include "interact/interaction.h"
 
@@ -244,6 +245,32 @@ SACRED_TEST_DATA(autopilot_named_hunt_waits_for_a_turned_foe) {
     check(unnamed.result == AutopilotResult::Done && unnamed.cells == 0, "without a name the hunt ends, he lives");
     const HuntResult named = hunt_unhurt(game_dir, "limit 1200\nhunt 3240 2527 10 TheLeader\n", at, kTurned);
     check(named.cells > 0, "by name he waits until the foe is one again and strikes");
+}
+
+// An archer twelve cells off was no attacker to him: he stood still to rest until 3 of 184 health were left
+// (09_porto, seed 3 on 505e4c2, SAC-6295).
+SACRED_TEST_DATA(autopilot_goes_for_the_archer_instead_of_resting) {
+    HuntField field(game_dir, {3249, 2527, 0});
+    const interact::Interaction in(field.s);
+    field.v.talks = &in;
+    game::HeroCharacter& hero = field.s.character();
+    const int hurt = hero.max_health() * 7 / 10;  // well enough to need no potion, ill enough to rest
+    Autopilot pilot({parse_route("probe", "limit 300\nwalk 3225 2527 1\n")}, "", [](const std::string&) {});
+    constexpr int kArrow = 150, kFrames = 60 * 60;  // frames between two arrows, and of the test
+    bool left = false, struck = false;
+    for (int i = 0; i < kFrames && !struck && pilot.result() == AutopilotResult::Running; ++i) {
+        field.s.combat().ensure(field.v.foe)->phase = game::CreatureFight::Phase::Engaged;
+        hero.set_health(i % kArrow == 0 ? hurt + 5 : hurt);
+        field.v.draw();
+        const ScriptFrame f = pilot.frame(field.v);
+        if (f.left && !left) {
+            struck = field.v.pick(f.mouse_x, f.mouse_y).enemy != 0;
+            if (!struck) field.walk_to_click(f.mouse_x, f.mouse_y);
+        }
+        left = f.left;
+        field.s.game().update(1.0 / 60.0);
+    }
+    check(struck, "he strikes the archer");
 }
 
 // In 26_bibliothek the foes drew him 40 cells along the cellar. The step "gate" compared with the cell where it had

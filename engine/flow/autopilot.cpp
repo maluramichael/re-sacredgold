@@ -38,6 +38,8 @@ constexpr int kLookAhead = 10;        // so viele Zellen des Wegs voraus klickt 
 constexpr int kBlowSeconds = 60;      // so long he reckons with a blow like the hardest one
 constexpr int kSortPause = 90 * kHz;  // frames between two times he sorts the backpack
 constexpr int kFoeSight = 8;          // cells: so far he goes for those who fight him
+constexpr int kArcherSight = 20;      // cells: so far he goes for one who has just hit him from there
+constexpr int kUnderFire = 10 * kHz;  // frames after a hit in which he reckons with the next arrow
 constexpr int kLootReach = 12;        // cells: so far he walks for a potion or loot worth taking
 constexpr int kLootRun = 30 * kHz;    // frames on the way to a thing before he clicks it again
 constexpr int kOntoReach = 4;         // "gate": from so many cells away he aims at the very cell
@@ -191,7 +193,7 @@ std::vector<RouteSection> load_routes(const std::string& dir, int hero_class) {
         return out;
     }
     // Other classes: the common program start (01_start), their own way from klasse<n> to Treville, then the chapters
-    // every class shares, from 09_porto on (the script trees are the same from quest 43).
+    // every class shares, from 09_beute on (the script trees are the same from quest 43).
     if (hero_figure_index(hero_class) < 0)
         throw std::runtime_error("keine Klasse " + std::to_string(hero_class) + " (1 bis 6, 8, 9)");
     const std::string own = path_join(dir, "klasse" + std::to_string(hero_class));
@@ -1324,6 +1326,7 @@ bool Autopilot::drink(AutopilotView& v) {
     // What the hardest blow of the last seconds took, the next ones may take again: a dragon needs more than a third.
     const int blow = (std::max)(0, health_ - hero.health());
     health_ = hero.health();
+    if (blow > 0) hurt_until_ = frames_ + kUnderFire;
     if (blow >= blow_ || frames_ >= blow_until_) blow_ = blow, blow_until_ = frames_ + kBlowSeconds * kHz;
     if (frames_ < drink_after_ || session->combat().hero_dead()) return false;
     // A giant's first bite is not measured yet: with one near he reckons with the hardest it can deal.
@@ -1397,6 +1400,8 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
         cooldown_ = 20;
         return true;
     }
+    // Beyond the usual look: an archer twelve cells off shot him down while he rested.
+    const uint32_t archer = frames_ < hurt_until_ ? attacker(*session, kArcherSight) : 0;
     if ((moving || waiting) && frames_ >= foe_leave_until_) {
         // Whoever strikes a friend beside the way comes first, a friend who dies can end the quest (the abbess).
         uint32_t enemy = friends_foe(*session, kFriendReach, st_.refused);
@@ -1407,6 +1412,7 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
         // The weakest first, also one who strikes from farther off: a big one before him heals faster than he falls,
         // while the priests behind it wear him down.
         if (!enemy) enemy = attacker(*session, kFoeSight);
+        if (!enemy && archer && ++st_.attempts[archer] <= kFriendTries) enemy = archer;
         // Kommt er nicht voran und ein Feind steht in der Nähe, der ihn nicht angreift: der verstellt den Weg.
         if (!enemy && st_.stuck >= 3 && s.verb != "talk" && s.verb != "touch") {
             enemy = blocker(*session, 5, st_.refused);
@@ -1446,7 +1452,7 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     }
     if (!roam || in->trading() || training_ || attacker(*session, 8)) return false;
     if (scavenge(v)) return true;
-    return !among_foes && (tidy(v) || (!friends_foe(*session, kFriendNear, {}) && rest(hero)));
+    return !among_foes && !archer && (tidy(v) || (!friends_foe(*session, kFriendNear, {}) && rest(hero)));
 }
 
 bool Autopilot::rest(const game::HeroCharacter& hero) {

@@ -35,7 +35,7 @@ class Interaction;
 namespace sacred::flow {
 
 // Alle *.route des Ordners nach Namen; wirft, wenn keine da ist. Eine andere Klasse als 1 (Seraphim, Nummern wie bei
-// -class) spielt 01_start, die Routen aus dem Unterordner klasse<n> und dann die gemeinsamen ab 09_porto.
+// -class) spielt 01_start, die Routen aus dem Unterordner klasse<n> und dann die gemeinsamen ab 09_beute.
 std::vector<RouteSection> load_routes(const std::string& dir, int hero_class = 1);
 // Platz der Klasse in der Heldenwahl (Figur 0 bis 7), -1 für eine Klasse, die es nicht gibt.
 int hero_figure_index(int hero_class);
@@ -269,6 +269,7 @@ private:
     bool sort_due_ = false;                                          // loot fits by its cells, but not in one piece
     uint64_t foe_leave_until_ = 0;                                   // until this frame he walks instead of striking
     int health_ = 0, blow_ = 0;                                      // health at the last look, the hardest blow
+    uint64_t hurt_until_ = 0;                                        // until this frame the last hit counts as recent
     int still_x_ = -1, still_y_ = -1, gate_x_ = -99, gate_y_ = -99;  // gate: the one he last went through
     uint32_t scav_target_ = 0;                                       // Beute, zu der er unterwegs ist
     uint64_t still_since_ = 0;                                       // seit wann der Held auf derselben Zelle steht
