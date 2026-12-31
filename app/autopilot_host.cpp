@@ -132,7 +132,7 @@ void AutopilotHost::section_begins(const std::string& name) {
     file.slot = kFromSlot;
     file.name = name;
     file.state = interact::save_game(*s, **parts_.interaction);
-    SaveStore(path_join(opt_.out, "snap\\" + name)).write(file);
+    SaveStore(path_join(opt_.out, "snap/" + name)).write(file);
 }
 
 AutopilotHost::~AutopilotHost() {
