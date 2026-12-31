@@ -181,7 +181,7 @@ private:
     bool interrupt(AutopilotView& v, const RouteStep& s);
     uint32_t pick_enemy(game::GameSession& session, const RouteStep& s, uint32_t archer);
     bool strike_back(AutopilotView& v, game::GameSession& session, uint32_t enemy, bool moving);
-    bool chores(AutopilotView& v, game::GameSession& session, const RouteStep& s, bool among_foes, bool archer);
+    bool chores(AutopilotView& v, game::GameSession& session, const RouteStep& s, bool foes_near);
     // The parts of frame().
     ScriptFrame emit();
     void count_help(game::GameSession& session);

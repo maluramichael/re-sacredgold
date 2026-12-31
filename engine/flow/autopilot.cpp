@@ -1405,11 +1405,12 @@ bool Autopilot::interrupt(AutopilotView& v, const RouteStep& s) {
     if ((moving || waiting) && frames_ >= foe_leave_until_) {
         if (const uint32_t enemy = pick_enemy(*session, s, archer)) return strike_back(v, *session, enemy, moving);
     }
-    return chores(v, *session, s, among_foes, archer != 0);
+    return chores(v, *session, s, among_foes || archer != 0);
 }
 
-// In Ruhe, wie ein Spieler nebenbei: Beute, die sich lohnt, einsammeln und Besseres anlegen.
-bool Autopilot::chores(AutopilotView& v, game::GameSession& session, const RouteStep& s, bool among_foes, bool archer) {
+// In Ruhe, wie ein Spieler nebenbei: Beute, die sich lohnt, einsammeln und Besseres anlegen. foes_near: among foes or
+// shot at by an archer, then he neither tidies nor rests.
+bool Autopilot::chores(AutopilotView& v, game::GameSession& session, const RouteStep& s, bool foes_near) {
     const bool roam = s.verb == "walk" || s.verb == "march" || s.verb == "gate" || s.verb == "open";
     if (tidy_open_ && !roam && v.inventory_open()) {  // ein Schritt, der das Fenster nicht will
         key("i");
@@ -1419,7 +1420,7 @@ bool Autopilot::chores(AutopilotView& v, game::GameSession& session, const Route
     }
     if (!roam || v.interaction()->trading() || training_ || attacker(session, 8)) return false;
     if (scavenge(v)) return true;
-    return !among_foes && !archer && (tidy(v) || (!friends_foe(session, kFriendNear, {}) && rest(session.character())));
+    return !foes_near && (tidy(v) || (!friends_foe(session, kFriendNear, {}) && rest(session.character())));
 }
 
 // Whom he strikes back at now; 0: nobody.
