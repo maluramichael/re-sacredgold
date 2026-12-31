@@ -555,12 +555,12 @@ private:
     // Lenkpfeil: nächstes Ziel nach einem Treffer, die nächste Kreatur beim getroffenen im Umkreis 316.
     uint32_t next_home(uint32_t struck, uint32_t current);
     bool run_vampiress(double u, bool end);
-    void call_wolf(int L);
-    void call_bat(const rules::WeaponArtRecord& w, int L);
-    void storm(const rules::WeaponArtRecord& w, int L);
-    void master_bite(const rules::WeaponArtRecord& w, int L, Creature& t, CreatureFight& f);
+    void call_wolf(int level);
+    void call_bat(const rules::WeaponArtRecord& w, int level);
+    void storm(const rules::WeaponArtRecord& w, int level);
+    void master_bite(const rules::WeaponArtRecord& w, int level, Creature& t, CreatureFight& f);
     void claw_leap(const Creature& t);
-    void claw_land(const rules::WeaponArtRecord& w, int L);
+    void claw_land(const rules::WeaponArtRecord& w, int level);
     ArtOrder may_make_vampiress(uint16_t id, const Creature* t) const;
     // ---- Nachtform der Vampirin (arts_night_form.cpp): Wirkung 22, hier unter dem Schlüssel 1022 ----
     static constexpr uint16_t kNightForm = 1022;

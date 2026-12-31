@@ -236,7 +236,7 @@ bool HeroArts::run_vampiress(double u, bool end) {
 }
 
 // Wolfsruf: the first point (20 to 200 in steps of 20) about the order's point that a straight line reaches.
-void HeroArts::call_wolf(int L) {
+void HeroArts::call_wolf(int level) {
     const Action& a = action_;
     const Hero& h = s_.game().hero();
     for (int r = 20; r <= 200; r += 20) {
@@ -247,14 +247,14 @@ void HeroArts::call_wolf(int L) {
                            CellPos{unit_to_cell(x), unit_to_cell(y), -1}, nullptr))
             continue;
         const double k = a.id == 1027 ? 3.0 : 2.5;
-        const int level = int((std::min)(250.0, std::floor(0.4 * c_.hero_level() + std::floor(k * L))));
+        const int wolf_level = int((std::min)(250.0, std::floor(0.4 * c_.hero_level() + std::floor(k * level))));
         SummonOrder wolf;
         wolf.art = a.id;
         wolf.type = 588;
         wolf.x = x;
         wolf.y = y;
         wolf.floor = h.floor;
-        wolf.level = level;
+        wolf.level = wolf_level;
         wolf.delay = 1.5;
         queue_summon(wolf);
         burst(x, y, h.floor, 0xffff4848u, 60, 1.5);
@@ -263,11 +263,11 @@ void HeroArts::call_wolf(int L) {
 }
 
 // Fledermäuse: one bat beside her, older ones of the art beyond the number die.
-void HeroArts::call_bat(const rules::WeaponArtRecord& w, int L) {
+void HeroArts::call_bat(const rules::WeaponArtRecord& w, int level) {
     const Action& a = action_;
     const Hero& h = s_.game().hero();
-    const int most =
-        a.id == 1035 ? int(w.factor_base + w.factor_step * L) : int(std::floor((34.0 * L + 8.0) / (7.0 * L + 35.0)));
+    const int most = a.id == 1035 ? int(w.factor_base + w.factor_step * level)
+                                  : int(std::floor((34.0 * level + 8.0) / (7.0 * level + 35.0)));
     end_summons(a.id, (std::max)(0, most - 1));
     const double x = h.x + double(c_.random().next() % 101 - 50);
     const double y = h.y + double(c_.random().next() % 101 - 50);
@@ -282,7 +282,7 @@ void HeroArts::call_bat(const rules::WeaponArtRecord& w, int L) {
 }
 
 // Sturm: she runs her line to the point.
-void HeroArts::storm(const rules::WeaponArtRecord& w, int L) {
+void HeroArts::storm(const rules::WeaponArtRecord& w, int level) {
     const Action& a = action_;
     const Hero& h = s_.game().hero();
     // The first run wants a straight way to the point and that she may stand there; else the art ends with no move
@@ -291,7 +291,7 @@ void HeroArts::storm(const rules::WeaponArtRecord& w, int L) {
     if (!s_.terrain().walkable(px, py, h.floor) ||
         !straight_line(s_.terrain(), CellPos{h.cell_x(), h.cell_y(), h.floor}, CellPos{px, py, -1}, nullptr))
         return;
-    const double reach = double(w.c_base + w.c_step * L);
+    const double reach = double(w.c_base + w.c_step * level);
     const double dx = a.px - h.x, dy = a.py - h.y;
     const int n = int((std::max)(std::fabs(dx), std::fabs(dy)));  // one step a unit along the longer axis
     double lx = a.px, ly = a.py;
@@ -312,12 +312,12 @@ void HeroArts::storm(const rules::WeaponArtRecord& w, int L) {
 }
 
 // Meisterbiss on a target that lives.
-void HeroArts::master_bite(const rules::WeaponArtRecord& w, int L, Creature& t, CreatureFight& f) {
+void HeroArts::master_bite(const rules::WeaponArtRecord& w, int level, Creature& t, CreatureFight& f) {
     const CreatureRecord* rec = s_.data().creatures.find(uint32_t(t.type));
     if (!rec || (rec->flags & CreatureRecord::kBig)) return;
     start_regen();
-    if (f.level * (f.block.boss ? 1.3 : 1.0) < 0.4 * c_.hero_level() + 5.0 * L) {
-        held_[action_.target].convert_until = now_ + w.b_base + w.b_step * L;
+    if (f.level * (f.block.boss ? 1.3 : 1.0) < 0.4 * c_.hero_level() + 5.0 * level) {
+        held_[action_.target].convert_until = now_ + w.b_base + w.b_step * level;
         if (f.phase == CreatureFight::Phase::Engaged || f.phase == CreatureFight::Phase::Strike) c_.stand_down(t, f);
         burst(t.x, t.y, t.floor, 0xff8030a0u, 50, 1.0);
     }
@@ -339,14 +339,14 @@ void HeroArts::claw_leap(const Creature& t) {
 }
 
 // Klauensprung: the landing holds and strikes the foes about her.
-void HeroArts::claw_land(const rules::WeaponArtRecord& w, int L) {
+void HeroArts::claw_land(const rules::WeaponArtRecord& w, int level) {
     const Action& a = action_;
     const Hero& h = s_.game().hero();
     if (a.fly >= 0) s_.game().move_hero(a.to_x, a.to_y);
-    const double radius = w.factor_base + w.factor_step * L;
-    const float value = float(w.b_base + w.b_step * L);
+    const double radius = w.factor_base + w.factor_step * level;
+    const float value = float(w.b_base + w.b_step * level);
     for (const uint32_t id : foes_within(h.x, h.y, radius, FoeReach::Body)) {
-        if (kick_roll(id, L)) held_[id].hold_until = (std::max)(held_[id].hold_until, now_ + 3.0);
+        if (kick_roll(id, level)) held_[id].hold_until = (std::max)(held_[id].hold_until, now_ + 3.0);
         const float damage[4] = {value, 0, 0, 0};
         sure_strike(id, damage);
     }
