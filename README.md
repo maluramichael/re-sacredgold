@@ -21,7 +21,7 @@ Bring your own copy of the game, the engine does the rest.
 > [!WARNING]
 > **Brand new and barely tested.** We are pushing hard to get this playable, so expect bugs, crashes and things that feel wrong.
 >
-> **How far can you play?** With the Seraphim up to the Element of the Air in act III, that far an automated run has proven the main quest. After that, with other classes or in the Underworld campaign, you are the first.
+> **How far can you play?** With the Seraphim to the credits of the main quest, proven by an automated run with mouse and keys. Other classes and the Underworld campaign are less tested.
 >
 > **Testers and helpers wanted.** Do you remember how Sacred felt? Play an hour next to the original and tell us what is off: the weight of a fight, walking speed, health and damage, combat arts, quests, or the texts and speech in your language. You need your copy of the game, no code. [How to help with testing](docs/testing.md), or come and say hi on [Discord](https://malura.de/go/discord?ref=re-sacredgold).
 
@@ -32,6 +32,7 @@ Bring your own copy of the game, the engine does the rest.
 - **Modern screens**: any resolution up to 4K and 21:9, window, borderless or full screen, Alt+Enter at any time.
 - **Performance display**: frame rate and latency in a corner, off by default, Ctrl+F11 switches between small, detailed and off.
 - **Extras that stay out of the way**: auto-save, loot filter, item comparison, achievements and a shared chest, all off in original mode.
+- **Linux on the graphics card**: OpenGL 3.3. In the start area at 1920x1080 it drew 100 to 230 pictures per second on a GeForce RTX 3090, the CPU renderer 6 ([how it was measured](docs/building.md#linux): in WSL, with a hidden window).
 - **Multiplayer** between copies of this engine, up to 16 players.
 - **Mods**: replace textures, models, sounds, texts, table values and script functions, or add logic in Lua.
 - **A launcher** with a control for every setting. No admin rights needed.
@@ -51,7 +52,7 @@ Bring your own copy of the game, the engine does the rest.
 
 Take these numbers with a grain of salt. "Known" is our own list of what the game can do, and we have surely missed things. "Tested" means an automated test passes, not that it feels like the original. Found something that is not on the list? Tell us.
 
-Still missing: nobody has played the whole game through by hand yet, and no Windows XP machine has tried it. The development version reaches the credits with the Seraphim in an automated run, that comes with the next release.
+Still missing: nobody has played the whole game through by hand yet, and no Windows XP machine has tried it.
 
 ## Your ideas wanted
 
@@ -62,7 +63,7 @@ The goal: as close to the original as we can get, with cool extras you can switc
 - **Mods**: change and extend the game without touching the engine.
 - **Modern systems**: today's screens, controls and hardware.
 - **Quality of life**: the small things you always missed back then.
-- **Runs everywhere**: from Windows XP up to current Windows, plus Linux and macOS.
+- **Runs everywhere**: from Windows XP up to current Windows, plus Linux (OpenGL 3.3) and macOS.
 
 ## Screenshots
 

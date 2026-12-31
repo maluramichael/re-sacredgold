@@ -6,9 +6,7 @@ The automated tests know that the main quest can be walked through. They do not 
 
 ## What the current release can play
 
-[Release 0.19.0](https://github.com/maluramichael/re-sacredgold/releases/latest): the Ancaria campaign through acts I and II and into act III, past the rebel camp below the capital and the Library of the Wise Sisters, up to the Element of the Air, the first of the four elements. That far an automated run has proven the main quest with the Seraphim. Out of healing potions, it needed invulnerability to survive 28 hits. After the Element of the Air the way is not proven in this release. Other classes and the Underworld campaign start and can be played, but nobody has taken them far.
-
-The development version (build it yourself, [building.md](building.md)) reaches the credits of the Ancaria campaign with the Seraphim. That comes with the next release.
+How far [release 0.20.0](https://github.com/maluramichael/re-sacredgold/releases/latest) can be played stands in the box at the top of the [README](../README.md).
 
 ## How it works
 
