@@ -137,7 +137,7 @@ Verworfen, weil gemessen schlechter: schwer verletzt auf dem eigenen Weg zurück
 | **`29_feuer` to `45_ende`** | 0 | 0 | 24 | 54 | 0 | 0 | 0 | 0 |
 | **total** | 1 | 0 | 27 | 54 | 0 | 3 | 5 | 0 |
 
-What is left falls with no healing potion in the backpack: seeds 3 and 4 run out of them in `35_hoehlen` and on the way through `37_lager`. The numbers scatter: a change of any fight reshuffles all later ones, so a rule is judged over all eight seeds.
+The remaining helps in those runs came with no healing potions in the backpack. Seed 4 ran out in `35_hoehlen`; seeds 3 and 4 ran out on the way through `37_lager`. A change in one fight can shift every later encounter, so a rule is judged over all eight seeds.
 
 **Rounds before the road to Porto Vallum, and archers** (31.12.2026, SAC-6295, Mac, Seraphim). Full runs from program start to the credits, seeds 1 to 8. Before, on 505e4c2: 112 helps, all before `21_kristalltempel`, 111 of them with no healing potion in the backpack. After, on 505e4c2 with SAC-6295: no help in any section, all eight seeds reach the credits.
 
@@ -153,6 +153,21 @@ What is left falls with no healing potion in the backpack: seeds 3 and 4 run out
 - **Resting under fire:** he looked for attackers within 8 cells only. An archer twelve cells off was none, so he stood still to rest and was shot from 146 of 184 health down to 3 (seed 3, 3028,2808), again and again. Now he goes for whoever hits him from up to 20 cells, and does not rest while one does. That alone brought `09_porto` from 49 helps to 31 over the eight seeds. Test: `autopilot_goes_for_the_archer_instead_of_resting`.
 - **New section `09_beute`:** a potion costs 585 gold on level 2, he left with six to eight and met the camps at x 3050 and 2900 (5 to 15 enemies) on level 3 or 4. Now he first clears small groups around Bellevue in four rounds, the last one up to the camp at 3056,2805, and sells the loot to the merchant of the town after each. After the first three rounds 6 helps were left over the eight seeds, with a fourth on the road up to 3124,2796 4, up to the camp 0.
 - **Measured and dropped:** turning back for potions earlier or with less gold (four settings of the supply run): 38 to 55 helps in `09_porto` instead of 49; with the archer rule 28 and 34 instead of 31, with three rounds 8 instead of 6.
+
+**Caves, cellar and return to camp (SAC-6704, 31.12.2026).** On `d64d320`, all eight macOS Seraphim runs went
+from program start to the credits with the route's `protect` steps enabled.
+
+| Helps by section | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| `35_hoehlen` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `36_keller` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `37_lager` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| **`29_feuer` through `45_ende`** | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+
+Seeds 3 and 4 left the cave-side shop at 4082,2609 with 134 and 147 potions. Each logged 20 drinks in
+`35_hoehlen`. Seed 4 drank four at 4746,2862 on the approach to the tower. In `36_keller` they drank one and two,
+respectively. Both logged 14 drinks in `37_lager` and left the scheduled Mascarell stop with 138 potions.
+All eight seeds made that section without a supply detour.
 
 A full run takes up to 24 h of game time and up to 1.1 GB of memory (macOS, about 0.6 GB of it textures of the graphics card), so full runs use `SACRED_TEST_MEM_MB=2048`. Until SAC-6352 seed 5 peaked at 1232 MB, on the same way with the same checksums it is 1063 MB now: a search for a long way (`plan_march`) kept every sector it touched, 442 for the 2,973 cells from 4415,2993 to 3374,2541, and the caches had no limit or a wrong count ([module-flow.md](module-flow.md) "Memory over a long session"). On the Mac the footprint also jumps by 310 MB when Metal lets go of its textures during a long search; that is no growth. Not measured again on Windows yet.
 
@@ -170,7 +185,7 @@ Stand davor (09.12.2026, unter Windows, Startwert 1): 129 Hilfen, 127 davon ohne
 
 | class | measured on | seed | result | helps | card for the stop |
 |---|---|---|---|---|---|
-| Seraphim (1) | 505e4c2 with SAC-6295, 2026-12-31 | 1 to 8 | credits | 0 in every run | none |
+| Seraphim (1) | d64d320, 2026-12-31 (SAC-6704) | 1 to 8 | credits | 0 in every run | none |
 | Gladiator (2) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 0 | none |
 | Battle Mage (3) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 23 in `11_valor` (96 on c390981) | none |
 | Dark Elf (4) | 505e4c2 with SAC-6295, 2026-12-31 | 1 | credits | 0 | none |
