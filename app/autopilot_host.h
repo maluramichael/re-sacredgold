@@ -7,7 +7,7 @@
 //   -showcase-speed n|max         Tempo 1 bis 128 oder ungebremst; im Fenster schalten + und - (flow/showcase.h)
 //   -showcase-sound               Ton an, nur bei Tempo 1 und dann ohne Tempotasten
 //   -showcase-hold                Fenster am Ende offen lassen (sonst nach 10 s Ende)
-//   -routes <ordner>              Routen (Vorgabe tests/playthrough des Repos, sonst playthrough neben der Exe)
+//   -routes <ordner>              Routen (Vorgabe tests/playthrough des Repos, sonst resource_directory())
 //   -autopilot-out <ordner>       Bericht, Log, Spielstände, Bilder (Vorgabe ../autopilot, im Schaufenster ../showcase)
 //   -autopilot-seed <n>           Startwert des Zufalls (Vorgabe 1), um die Routen gegen anderes Würfeln zu prüfen
 //   -autopilot-class <n>          Klasse des Helden (1 Seraphim, 2 Gladiator, 3 Kampfmagier, 4 Dunkelelfe, 5 Waldelfe,

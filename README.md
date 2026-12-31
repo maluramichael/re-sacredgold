@@ -99,7 +99,7 @@ The pictures are from the engine and its launcher and show data of the original 
 - **Windows:** made for Windows XP and later, 64 bit Windows 10 and 11 work. Windows SmartScreen may warn about the unsigned file: "More info", then "Run anyway".
 - **Linux and macOS:** engine and launcher run natively, built from source ([Linux](docs/building.md#linux), [macOS](docs/building.md#macos)). There is no download for them and the setup is Windows only.
 - **Editions:** the GOG release 2.28 is tested. Other editions start with a warning, the German retail folder (texts under `scripts/de/`) is accepted ([details](docs/editions.md)).
-- **Something wrong?** [Open an issue](https://github.com/maluramichael/re-sacredgold/issues/new/choose) or tell us on [Discord](https://malura.de/go/discord?ref=re-sacredgold), and attach `sacred.log` from the folder of the program: it names version, system and edition.
+- **Something wrong?** [Open an issue](https://github.com/maluramichael/re-sacredgold/issues/new/choose) or tell us on [Discord](https://malura.de/go/discord?ref=re-sacredgold), and attach `sacred.log` from the folder of the program (macOS app: the game folder): it names version, system and edition.
 
 Everything else is in the [manual](docs/manual.md).
 

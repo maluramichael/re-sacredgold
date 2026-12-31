@@ -283,6 +283,24 @@ SACRED_TEST(launcher_ini_roundtrip) {
     remove_tree(dir);
 }
 
+// The launcher inside a macOS app writes where the engine of the app reads, never into the bundle.
+SACRED_TEST(launcher_app_bundle) {
+    const std::string dir = temp_dir("sacred_launcher_bundle");
+    const std::string bundle = core::join_path(dir, "Sacred Gold.app/Contents/MacOS");
+    core::make_dirs(bundle);
+    core::make_dirs(core::join_path(dir, "PAK"));
+    write_text(core::join_path(dir, "PAK/texture.pak"), "game data beside the app");
+    Rig rig(bundle, {});
+    core::Model& m = rig.launcher.model;
+    m.set("skip_intro", m.value("skip_intro") == "1" ? "0" : "1");
+    check(rig.launcher.save(), "saved");
+    check(file_exists(core::join_path(dir, "sacred.ini")) && !file_exists(core::join_path(bundle, "sacred.ini")),
+          "sacred.ini lies beside the app, not in it");
+    check(core::list_dir(bundle, kOnlyFiles).empty() && core::list_dir(bundle, kOnlyFolders).empty(),
+          "nothing was written into the bundle");
+    remove_tree(dir);
+}
+
 SACRED_TEST_DATA(launcher_command_line) {
     const std::string dir = temp_dir("sacred_launcher_args");
     write_text(core::join_path(dir, std::string("re-sacredgold") + kExe), "x");

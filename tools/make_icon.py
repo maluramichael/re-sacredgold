@@ -152,6 +152,19 @@ def preview(frames: list[Image.Image]) -> Image.Image:
     return sheet
 
 
+def iconset(folder: Path, o: argparse.Namespace) -> None:
+    """The PNGs iconutil makes a macOS .icns from. The tile takes 824 of 1024 pixels, the grid of macOS icons."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for points in (16, 32, 128, 256, 512):
+        for scale, suffix in ((1, ""), (2, "@2x")):
+            side = points * scale
+            tile = frame(max(16, round(side * 824 / 1024)), o.letter, o.font, o.top, o.bottom, o.accent)
+            image = Image.new("RGBA", (side, side))
+            image.paste(tile, ((side - tile.width) // 2,) * 2)
+            image.save(folder / f"icon_{points}x{points}{suffix}.png")
+    print(f"wrote {folder}")
+
+
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--out", type=Path, default=REPO / OUT if OUT else None, required=not OUT)
@@ -162,7 +175,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--accent", default=ACCENT)
     p.add_argument("--preview", type=Path)
     p.add_argument("--png", type=Path, help="256 px for the README")
+    p.add_argument("--iconset", type=Path, help="only the PNGs of a macOS icon into this folder (tools/make-icon-mac.sh)")
     o = p.parse_args(argv)
+    if o.iconset:
+        iconset(o.iconset, o)
+        return
     frames = [frame(size, o.letter, o.font, o.top, o.bottom, o.accent) for size in SIZES]
     o.out.write_bytes(ico(frames))
     print(f"wrote {o.out} ({o.out.stat().st_size} bytes, {', '.join(map(str, SIZES))} px)")

@@ -13,6 +13,7 @@
 #include <set>
 #include <utility>
 
+#include "core/folders.h"
 #include "mods/mod_set.h"
 #include "re/launcher/performance.h"
 #include "re/launcher/system.h"
@@ -416,7 +417,7 @@ void Launcher::declare() {
     re::launcher::IniSpec own{"own", "launcher.ini"};
     own.read_unattended = true;  // the folder the setup or a test wrote
     add_ini(own);
-    use_mods(join_path(dir(), "mods"), kEngineVersion, kLuaApiVersion);
+    use_mods(join_path(program_directory_for(dir()), "mods"), kEngineVersion, kLuaApiVersion);
 
     model.add_page("game", "Game");
     model.add_page("picture", "Picture");
@@ -441,7 +442,7 @@ void Launcher::declare() {
     // The try list comes first in the workshop.
     b.page = "workshop", b.group = "Try a place";
     std::string list;
-    re::launcher::read_file(join_path(dir(), "try.txt"), &list);
+    re::launcher::read_file(join_path(resource_directory_for(dir()), "try.txt"), &list);
     places_ = parse_try_list(list);
     if (places_.empty()) {
         b.add(Kind::Message, "try_text", "Place").value = "No try.txt beside the launcher.";

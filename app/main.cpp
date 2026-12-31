@@ -1,5 +1,6 @@
 // sacred.exe: eigenständige Engine für Sacred Gold (Ascaron, 2004/2005), liest die Original-Spieldaten.
-// Liegt im Spielverzeichnis oder bekommt es per -data <pfad>.
+// Liegt im Spielverzeichnis oder bekommt es per -data <pfad>. A macOS app takes the folder it lies in, else
+// ~/Games/sacred (core/folders.h).
 //   sacred.exe [-data <spielverzeichnis>] [-mods <ordner>] [-res 1280x720] [-quit <sekunden>]
 //              [-shot <datei.bmp> [-shot-at <sekunden>]] [-preview <name> ...] [-script "..."]
 // Ohne -preview startet die Spielsitzung (game_shell.h: Logos, Menü, Heldenwahl, Laden, Intro, Spiel); -preview
@@ -11,6 +12,7 @@
 #include "assets/vfs.h"
 #include "core/background.h"
 #include "core/file.h"
+#include "core/folders.h"
 #include "core/log.h"
 #include "game_check.h"
 #include "game_shell.h"
@@ -24,17 +26,17 @@ namespace {
 
 std::string find_game_dir(const Options& opt) {
     if (!opt.data_dir.empty()) return opt.data_dir;
-    std::string exe = re::executable_dir();
-    if (looks_like_game_dir(exe)) return exe;
+    std::string program = program_directory();
+    if (looks_like_game_dir(program)) return program;
     // Entwicklung: .local/bin/sacred.exe, Spieldaten in .local/game
-    std::string dev = path_join(exe, "../game");
+    std::string dev = path_join(re::executable_dir(), "../game");
     if (looks_like_game_dir(dev)) return dev;
-    return exe;
+    return program;
 }
 
 int run(const Options& opt) {
     const std::string game = find_game_dir(opt);
-    const std::string mods = opt.mods_dir.empty() ? path_join(re::executable_dir(), "mods") : opt.mods_dir;
+    const std::string mods = opt.mods_dir.empty() ? path_join(program_directory(), "mods") : opt.mods_dir;
     // Original-Modus (-original, sacred.ini, Autopilot, Schaufenster): keine Mods, auch nicht mit -mods.
     const bool original = original_mode_requested(!arg_value("-preview"));
     log_line("Spielverzeichnis: %s", game.c_str());
@@ -66,7 +68,7 @@ namespace {
 
 int start() {
     using namespace sacred;
-    log_open(path_join(re::executable_dir(), "sacred.log"));
+    log_open(path_join(program_directory(), "sacred.log"));
     log_head(RESACRED_VERSION);
     try {
         return run(parse_options());

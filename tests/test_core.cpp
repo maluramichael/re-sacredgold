@@ -10,6 +10,7 @@
 #include "assets/vfs.h"
 #include "check.h"
 #include "core/file.h"
+#include "core/folders.h"
 #include "core/image.h"
 #include "core/image_file.h"
 #include "game/save_io.h"
@@ -178,4 +179,22 @@ SACRED_TEST(core_crc32) {
     // A running value continues the checksum: two parts give the same result as one.
     const uint32_t head = re::crc32(bytes.data(), 4);
     check(re::crc32(bytes.data() + 4, bytes.size() - 4, head) == standard, "CRC-32 in two parts");
+}
+
+// A macOS app must not write into itself: settings, saves and log go to the folder with the game data.
+SACRED_TEST(app_bundle_folders) {
+    const std::string bare = "/opt/sacred";
+    check(program_directory_for(bare, "/home/u") == bare && resource_directory_for(bare) == bare,
+          "a bare program keeps everything in its own folder");
+
+    const std::string around = path_join(re::executable_dir(), "app-bundle-test");
+    const std::string bundle = around + "/Sacred Gold.app/Contents/MacOS";
+    check(program_directory_for(bundle, "/home/u") == path_join("/home/u", "Games/sacred"),
+          "an app without game data beside it uses ~/Games/sacred");
+    check(resource_directory_for(bundle) == path_join(bundle, "../Resources"), "shipped files lie in Resources");
+
+    re::make_dirs(re::native_path(path_join(around, "PAK")));
+    write_file(path_join(around, "PAK/texture.pak"), {1});
+    check(program_directory_for(bundle, "/home/u") == around, "game data beside the app wins");
+    re::remove_file(path_join(around, "PAK/texture.pak"));
 }

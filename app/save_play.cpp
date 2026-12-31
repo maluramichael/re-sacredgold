@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 #include "core/file.h"
+#include "core/folders.h"
 #include "core/log.h"
 #include "game/hero_character.h"
 #include "game/original_export.h"
@@ -55,7 +56,7 @@ OriginalSaveDate local_date(int64_t t) {
 
 }  // namespace
 
-SavePlay::SavePlay() : store_(path_join(re::executable_dir(), "save")) {}
+SavePlay::SavePlay() : store_(path_join(program_directory(), "save")) {}
 
 std::vector<SaveInfo> SavePlay::list(const Frontend& fe) const {
     std::vector<SaveInfo> out;

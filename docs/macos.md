@@ -7,12 +7,13 @@ Stand 22.12.2026. Die Engine baut auf macOS nativ mit clang (Apple Silicon gepr�
 ```
 brew install cmake sdl2 ffmpeg pkgconf
 sh tools/build-mac.sh -t        # baut nach .local/bin-mac und lässt sacred_test gegen ~/Games/sacred laufen
+sh tools/build-mac.sh -a        # baut und packt "Sacred Gold.app" (section "App bundle")
 .local/bin-mac/sacred -data ~/Games/sacred
 ```
 
 Das erste Konfigurieren lädt anvil (gemeinsamer Code, fester Tag in `CMakeLists.txt`) von GitHub und braucht Netz. Gegen einen lokalen anvil-Checkout: `ANVIL_DIR=<pfad> sh tools/build-mac.sh -t` (setzt `FETCHCONTENT_SOURCE_DIR_ANVIL`). `SACRED_GAME_DIR=<ordner>` ersetzt `~/Games/sacred` für den Test und für `tools/autopilot.py` und `tools/play.py`; diese nehmen zuerst `.local/game`, wenn es den Ordner gibt.
 
-Spielordner: die eigene GOG-Fassung 2.28, der Ordner mit `PAK/`, `World/`, `bin/`, `scripts/`. Er liegt außerhalb des Repos und wird nie eingecheckt. Spielstände und `sacred.ini` liegen neben dem Programm.
+Spielordner: die eigene GOG-Fassung 2.28, der Ordner mit `PAK/`, `World/`, `bin/`, `scripts/`. Er liegt außerhalb des Repos und wird nie eingecheckt. Spielstände und `sacred.ini` liegen neben dem Programm (bei der App im Spielordner, section "App bundle").
 
 **Recordings of the original for the picture tests.** `sacred_test` compares pictures with recordings that lie next to the game folder and never in the repo:
 
@@ -30,6 +31,19 @@ cd ~/Games/sacred && ./sacred
 ```
 
 Mehrspieler siehe README (`-host`, `-join <ip:port>`, `-name`, `-port`); Sockets, Master-Server und Protokoll sind portabel und liefen schon unter Linux.
+
+## App bundle
+
+`sh tools/build-mac.sh -a` builds and packs `.local/bin-mac/Sacred Gold.app`; `tools/make-app-mac.sh` alone packs an existing build, and `tools/make-app-mac.sh --install` also copies it to `/Applications`. A double click starts the game like `sacred` without arguments. Command line: `"Sacred Gold.app/Contents/MacOS/sacred" -load 1`, all switches work. The launcher lies beside it as `re-sacredgold-launcher` and is started from there.
+
+- **Game data stays outside of the app.** The program looks for `PAK/texture.pak` in the folder that contains `Sacred Gold.app`, otherwise it uses `~/Games/sacred`. `-data <folder>` overrides the data folder.
+- **Settings, saves, mods and the log** go to that same folder, never into the bundle: writing there would break the signature, and an update would delete them. The app and `~/Games/sacred/sacred` therefore share settings and saves. The rule is `program_directory()` in `engine/core/folders.h`, test `app_bundle_folders`.
+- **Routes** (`-showcase`), the try list of the launcher and the licences are in `Contents/Resources` (`resource_directory()`). `-autopilot` and `-showcase` from the app write to `autopilot/` and `showcase/` in the game folder.
+- **SDL** is in `Contents/Frameworks`. SDL2 from Homebrew may be sdl2-compat, which loads SDL3 from the folder it is in, then both are copied. The script removes every search path into Homebrew and stops if a library other than FFmpeg still points there.
+- **FFmpeg** is not packed (section "Filme"): the app loads the libraries of Homebrew if they are there and skips the movies otherwise.
+- **Icon:** `app/macos/sacred.icns`, drawn by `tools/make-icon-mac.sh` with the drawing of the Windows icon (`tools/make_icon.py`), nothing from the game.
+- **Signature:** ad hoc, which is enough on the Mac that built it. `CODESIGN_IDENTITY="Developer ID Application: ..."` signs with a certificate (not tried). There is no notarization.
+- **Not a download yet:** the Homebrew libraries need the macOS version they were built for, and the script writes that version into `LSMinimumSystemVersion`. An app for other Macs needs its own SDL build with an older target.
 
 ## Aufbau der Plattformschicht
 
@@ -102,7 +116,8 @@ Mit Homebrews `sdl2` bleibt ein Programm unter AddressSanitizer und ThreadSaniti
 
 - Lautstärke des Filmtons folgt der Spieleinstellung noch nicht (wie unter Windows, `docs/module-video.md`).
 - Intel-Macs zeichnen mit dem CPU-Renderer: ihre Grafikkarten können das Zielpixel nicht im Shader lesen.
-- Spielstände und Einstellungen in `~/Library/Application Support`, App-Bundle, Icons, Signatur.
+- App bundle for other Macs: Developer ID signature, notarization, SDL built for older macOS versions.
+- Spielstände und Einstellungen liegen im Spielordner statt in `~/Library/Application Support`.
 - Koop zwischen Mac und Windows: Netz und Zeit sind portabel, ein gemeinsamer Lauf steht aus.
 
 ## Checks before a push

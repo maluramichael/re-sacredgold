@@ -7,6 +7,7 @@
 #include "app.h"
 #include "combat_view.h"
 #include "core/file.h"
+#include "core/folders.h"
 #include "core/log.h"
 #include "core/open_file.h"
 #include "flow/save_store.h"
@@ -80,11 +81,14 @@ AutopilotOptions autopilot_options() {
         o.routes = r;
     } else {
         o.routes = path_join(exe, "../../tests/playthrough");
-        if (!re::dir_exists(re::native_path(o.routes))) o.routes = path_join(exe, "playthrough");
+        if (!re::dir_exists(re::native_path(o.routes))) o.routes = path_join(resource_directory(), "playthrough");
     }
     const char* out = arg_value("-autopilot-out");
     // Eigener Ordner fürs Schaufenster: jeder Lauf leert seinen, und nebenher kann der Test laufen (Pre-Push).
-    o.out = out ? std::string(out) : path_join(exe, o.showcase ? "../showcase" : "../autopilot");
+    // In a macOS app nothing is written beside the program: the run goes to the game folder.
+    const std::string run = o.showcase ? "showcase" : "autopilot";
+    const std::string data = program_directory();
+    o.out = out ? std::string(out) : data == exe ? path_join(exe, "../" + run) : path_join(data, run);
     if (const char* f = arg_value("-autopilot-from")) o.from = f;
     if (const char* s = arg_value("-autopilot-seed")) o.seed = uint32_t(std::strtoul(s, nullptr, 10));
     if (const char* c = arg_value("-autopilot-class")) {

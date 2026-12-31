@@ -2,13 +2,15 @@
 //   sacred.exe -preview mods                         aktive Mods, Inhalt und Konflikte nach sacred.log
 //   sacred.exe -preview mods -tree bin/NetScript -function Sector3236Enter [-out datei.nsa]
 //       schreibt die NetScript-Funktion in Textform (script/disasm.h, zurücklesbar mit script/assembler.h) in die
-//       Datei (Vorgabe <funktion>.nsa neben der Exe); "-function *" schreibt alle Funktionen des Verzeichnisses.
+//       Datei (Vorgabe <funktion>.nsa in program_directory()); "-function *" schreibt alle Funktionen des
+//       Verzeichnisses.
 // Die Ausgabe enthält Namen aus den Spieldaten und gehört nicht ins Repository.
 #include <string>
 
 #include "app.h"
 #include "assets/vfs.h"
 #include "core/file.h"
+#include "core/folders.h"
 #include "core/log.h"
 #include "mods/mod_set.h"
 #include "preview.h"
@@ -46,7 +48,7 @@ int preview_mods(const Options&, const Vfs& vfs) {
     }
     const char* out_arg = arg_value("-out");
     const std::string out =
-        out_arg ? std::string(out_arg) : path_join(re::executable_dir(), (fn == "*" ? "alle" : fn) + ".nsa");
+        out_arg ? std::string(out_arg) : path_join(program_directory(), (fn == "*" ? "alle" : fn) + ".nsa");
     write_file(out, std::vector<uint8_t>(text.begin(), text.end()));
     log_line("Mod-Werkzeug: %s geschrieben", out.c_str());
     return 0;

@@ -224,7 +224,7 @@ struct RunSwitches {
 // depend on what somebody last set in the options.
 bool settings_file_used(const RunSwitches& run);
 
-// <Verzeichnis der Exe>\sacred.ini
+// sacred.ini in program_directory() (core/folders.h)
 std::string default_settings_path();
 
 const char* window_mode_key(WindowMode m);

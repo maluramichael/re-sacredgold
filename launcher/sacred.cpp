@@ -14,6 +14,7 @@
 #include <map>
 
 #include "core/file.h"
+#include "core/folders.h"
 #include "game_check.h"
 #include "mods/mod_set.h"
 #include "re/launcher/command.h"
@@ -146,8 +147,15 @@ std::string View::key_name(const ui::KeyInput& input) const {
     return sacred::key_name(input.code);
 }
 
+// Inside a macOS app the ini files lie where the engine reads them, not beside the launcher in the bundle.
+std::string Launcher::ini_path(const re::launcher::IniSpec& spec) const {
+    const std::string data = program_directory_for(dir());
+    return data == dir() ? re::launcher::Launcher::ini_path(spec) : join_path(data, spec.file);
+}
+
 std::vector<std::string> Launcher::folder_candidates() {
-    return {re::launcher::setup_entry("re-sacredgold", "SacredDir"), re::launcher::gog_path("1207658688"), dir(),
+    return {re::launcher::setup_entry("re-sacredgold", "SacredDir"), re::launcher::gog_path("1207658688"),
+            program_directory_for(dir()),
             full_path(join_path(dir(), "../game"))};  // development: .local/bin beside .local/game
 }
 

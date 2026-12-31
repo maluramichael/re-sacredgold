@@ -46,6 +46,7 @@ protected:
     void changed(const std::string& id) override;
     void pressed(const std::string& id, re::launcher::Progress& progress) override;
     bool launcher_switch(const std::string& name, const std::function<std::string()>& next) override;
+    std::string ini_path(const re::launcher::IniSpec& spec) const override;
     std::vector<std::string> folder_candidates() override;
     re::launcher::FolderState check_folder(const std::string& folder) override;
     std::optional<std::string> read_value(const re::launcher::Control& control, const re::launcher::IniFile& ini,

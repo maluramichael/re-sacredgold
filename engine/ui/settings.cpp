@@ -4,6 +4,7 @@
 #include <cstdlib>
 
 #include "core/file.h"
+#include "core/folders.h"
 #include "flow/save_store.h"
 #include "re/strings.h"
 #include "ui/key_names.h"
@@ -340,7 +341,7 @@ bool save_settings(const std::string& path, const UiSettings& s) {
 }
 
 std::string default_settings_path() {
-    return path_join(re::executable_dir(), "sacred.ini");
+    return path_join(program_directory(), "sacred.ini");
 }
 
 namespace {

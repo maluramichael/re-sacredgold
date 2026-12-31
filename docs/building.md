@@ -31,7 +31,7 @@ sh tools/build-mac.sh -t
 .local/bin-mac/sacred -data ~/Games/sacred
 ```
 
-`-t` runs the tests against `~/Games/sacred`, your own copy of the game data. It draws with Metal on Apple Silicon. See [macos.md](macos.md).
+`-t` runs the tests against `~/Games/sacred`, your own copy of the game data. `-a` packs `Sacred Gold.app`, which takes the game data from the folder it lies in or from `~/Games/sacred`. It draws with Metal on Apple Silicon. See [macos.md](macos.md).
 
 ## Linux
 
