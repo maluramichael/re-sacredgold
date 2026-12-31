@@ -12,6 +12,7 @@
 #include "core/background.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "game_check.h"
 #include "game_shell.h"
 #include "platform/args.h"
 #include "platform/os.h"
@@ -36,10 +37,16 @@ int run(const Options& opt) {
     const std::string mods = opt.mods_dir.empty() ? path_join(exe_directory(), "mods") : opt.mods_dir;
     // Original-Modus (-original, sacred.ini, Autopilot, Schaufenster): keine Mods, auch nicht mit -mods.
     const bool original = original_mode_requested(!arg_value("-preview"));
-    Vfs vfs(game, mods, original);
     log_line("Spielverzeichnis: %s", game.c_str());
+    log_line("Edition: %s", setup::edition_text(setup::check_game_dir(setup::to_fs(game))).c_str());
+    log_line("Start: game data");
+    Vfs vfs(game, mods, original);
     for (const std::string& r : vfs.roots()) log_line("Datenwurzel: %s", r.c_str());
-    if (!arg_value("-preview")) return run_game_shell(opt, vfs);
+    if (!arg_value("-preview")) {
+        log_line("Start: game session");
+        return run_game_shell(opt, vfs);
+    }
+    log_line("Start: preview %s", opt.preview.c_str());
 
     std::string list;
     for (const PreviewRegistry::Entry& e : PreviewRegistry::all()) {
@@ -60,6 +67,7 @@ namespace {
 int start() {
     using namespace sacred;
     log_open(path_join(exe_directory(), "sacred.log"));
+    log_head(RESACRED_VERSION);
     try {
         return run(parse_options());
     } catch (const std::exception& e) {

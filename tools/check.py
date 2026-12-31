@@ -152,6 +152,7 @@ class Check:
         if problem := anvil_problem((REPO / "CMakeLists.txt").read_text(encoding="utf-8")):
             sys.exit(problem)
         print("anvil is on a fixed tag")
+        run(sys.executable, "-I", "tools/check_original_content.py", failure="content of the original in the repository")
 
     def changed(self) -> list[str]:
         # origin/master first: @{push} is the card's branch, after a rebase far behind.

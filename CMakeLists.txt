@@ -62,6 +62,9 @@ add_subdirectory(engine)
 add_subdirectory(app)
 add_subdirectory(launcher)
 add_subdirectory(setup)  # outside Windows only the check of the game folder
+# sacred.log names the version and the edition of the game (app/main.cpp).
+target_compile_definitions(sacred PRIVATE RESACRED_VERSION="${SACRED_VERSION}")
+target_link_libraries(sacred PRIVATE sacred_setup_check)
 # Master-Server der Spielsuche (Meilenstein 17, docs/module-net.md), baut zusätzlich allein unter Linux.
 add_subdirectory(master_server)
 add_subdirectory(tests)

@@ -32,8 +32,9 @@ const KnownVersion kKnown[] = {
 };
 
 // Was die Engine mindestens braucht. Sacred.exe selbst nicht (nur für den Hash und das Icon).
-const char* const kRequired[] = {"PAK\\texture.pak", "World\\sectors.wldx", "scripts\\us\\global.res"};
-constexpr size_t kText = 2;  // global.res in kRequired
+const char* const kRequired[] = {"PAK\\texture.pak", "World\\sectors.wldx"};
+// The texts lie under scripts/us (GOG) or scripts/de (German retail), GameData::load reads either.
+const char* const kTexts[] = {"scripts\\us\\global.res", "scripts\\de\\global.res"};
 
 #ifdef _WIN32
 bool is_file(const FsString& path) {
@@ -114,8 +115,13 @@ GameCheck check_game_dir(const FsString& dir) {
             return c;
         }
     }
+    const char* text = is_file(join(dir, kTexts[0])) ? kTexts[0] : kTexts[1];
+    if (!is_file(join(dir, text))) {
+        c.missing = shown(kTexts[0]);
+        return c;
+    }
     c.exe_sha256 = sha256_file(join(dir, "Sacred.exe"));
-    c.text_sha256 = sha256_file(join(dir, kRequired[kText]));
+    c.text_sha256 = sha256_file(join(dir, text));
     c.state = GameState::Unknown;
     for (const KnownVersion& k : kKnown) {
         if (c.exe_sha256 == k.exe_sha256 && c.text_sha256 == k.text_sha256) {
@@ -124,6 +130,13 @@ GameCheck check_game_dir(const FsString& dir) {
         }
     }
     return c;
+}
+
+std::string edition_text(const GameCheck& check) {
+    if (check.state == GameState::Known) return from_fs(check.version);
+    if (check.state == GameState::Missing) return "none, " + from_fs(check.missing) + " is missing";
+    const std::string exe = check.exe_sha256.empty() ? "missing" : check.exe_sha256;
+    return "unknown (Sacred.exe " + exe + ", global.res " + check.text_sha256 + ")";
 }
 
 #ifdef _WIN32

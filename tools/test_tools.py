@@ -14,6 +14,7 @@ sys.path.insert(0, str(TOOLS))
 import autopilot  # noqa: E402
 import check  # noqa: E402
 import check_names  # noqa: E402
+import check_original_content  # noqa: E402
 import machine  # noqa: E402
 import release  # noqa: E402
 import sauber  # noqa: E402
@@ -53,6 +54,20 @@ class Check(unittest.TestCase):
         text = (TOOLS / "check.py").read_text(encoding="utf-8")
         for name, value in (("ARCH", check.ARCH), ("FOLDERS", check.FOLDERS), ("EXTENSIONS", check.EXTENSIONS)):
             self.assertEqual(sauber.check_setting(text, name), value)
+
+
+class OriginalContent(unittest.TestCase):
+    def test_report_no_original_content(self):
+        problem = check_original_content.problem
+        self.assertEqual(problem("engine/a.cpp", b"int x;  // __asm in a comment"), "")
+        self.assertEqual(problem("engine/a.cpp", b"void f() { __asm { nop } }"), "inline assembly")
+        self.assertEqual(problem("third_party/a.h", b"__asm { nop }"), "")
+        self.assertIn("global.res", problem("tools/x.py", b'open(os.path.join(d, "global.res"), "wb")'))
+        self.assertIn("Sacred.exe", problem("setup/x.cpp", b'CopyFileW(from, L"Sacred.exe", FALSE);'))
+        self.assertEqual(problem("tools/x.py", b"shutil.copy2(BIN / 'sacred.exe', folder)"), "")
+        self.assertIn("artwork", problem("launcher/art/new.png", b"\x89PNG"))
+        self.assertEqual(problem("launcher/art/spine.png", b"\x89PNG"), "")
+        self.assertEqual(check_original_content.main(), 0)
 
 
 class GameFolder(unittest.TestCase):
