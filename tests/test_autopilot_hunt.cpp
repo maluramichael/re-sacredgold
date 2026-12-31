@@ -237,12 +237,13 @@ SACRED_TEST_DATA(autopilot_unnamed_hunt_gives_up) {
 }
 
 // She turned the gate keeper of Khorad-Nur with Conversion. The hunt saw nobody left to attack, his key stayed with him
-// and the gate shut (22_khorad_nur, seed 3 on 4ba3a06, SAC-6744).
-SACRED_TEST_DATA(autopilot_named_hunt_waits_for_a_turned_foe) {
+// and the gate shut (22_khorad_nur, seed 3 on 4ba3a06, SAC-6744). The same with DeMordrey in 38_hohenmut and the demon
+// in 41_herz (Dark Elf, seed 1, SAC-6295), so a hunt without a name waits too.
+SACRED_TEST_DATA(autopilot_hunt_waits_for_a_turned_foe) {
     constexpr double kTurned = 40;
     const game::CellPos at{3240, 2527, 0};
     const HuntResult unnamed = hunt_unhurt(game_dir, "limit 1200\nhunt 3240 2527 10\n", at, kTurned);
-    check(unnamed.result == AutopilotResult::Done && unnamed.cells == 0, "without a name the hunt ends, he lives");
+    check(unnamed.cells > 0, "without a name he waits until the foe is one again and strikes");
     const HuntResult named = hunt_unhurt(game_dir, "limit 1200\nhunt 3240 2527 10 TheLeader\n", at, kTurned);
     check(named.cells > 0, "by name he waits until the foe is one again and strikes");
 }

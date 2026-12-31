@@ -21,7 +21,7 @@ constexpr double kFriendFirst = 1e6;  // added to the distance of whoever does n
 constexpr int kSideWalk = 600;        // frames to get to a cell beside the named one, then the next cell
 constexpr int kSideClicks = 20;       // so many clicks on him from there, more with a slow weapon
 constexpr int kSides[8][2] = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
-constexpr int kNamedWait = 7200;  // frames he waits while the named one lives and cannot be attacked
+constexpr int kNamedWait = 7200;  // frames he waits while the named one or a turned one lives and cannot be attacked
 constexpr double kApproach = 60;  // seconds of one approach to a foe a few cells away: he only runs to and fro
 constexpr int kApproaches = 4;    // so many of them, each from another side, then he lets that one be
 constexpr int kStepAside = 180;   // frames he walks to the side in between
@@ -120,6 +120,15 @@ uint32_t Autopilot::next_foe(game::GameSession& s, const Hunt& hunt) const {
     return target;
 }
 
+// A foe turned by Conversion cannot be attacked for a while, but he lives and is a foe again afterwards.
+bool Autopilot::turned_foe_near(game::GameSession& s, const Hunt& hunt) const {
+    const auto& creatures = s.population().creatures();
+    return std::any_of(creatures.begin(), creatures.end(), [&](const game::Creature& c) {
+        return c.hostile && c.id != hunt.spared && !st_.refused.count(c.id) && alive(s, c) &&
+               s.combat().arts().converted(c.id) && cells(c.cell_x(), c.cell_y(), hunt.x, hunt.y) <= hunt.radius;
+    });
+}
+
 void Autopilot::watch_blow(game::GameSession& s, const game::Creature& c, bool named) {
     // An approach that ends before a closed door never arrives: after a minute without a step he lets that one be.
     const game::Hero& h = s.game().hero();
@@ -212,6 +221,7 @@ Autopilot::Step Autopilot::step_hunt(AutopilotView& v, const RouteStep& s) {
     }
     if (session->combat().arts().playing()) return Step::Busy;  // the last art first
     if (++st_.quiet <= 90) return Step::Busy;
+    if (!hunt.named && st_.quiet <= kNamedWait && turned_foe_near(*session, hunt)) return Step::Busy;
     // The hunt does not end while the named one lives: from here on he is sought wherever he is (st_.phase).
     if (!hunt.named || !alive(*session, *hunt.named)) return Step::Done;
     st_.phase = 1;

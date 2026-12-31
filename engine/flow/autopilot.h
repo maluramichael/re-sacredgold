@@ -145,6 +145,7 @@ private:
     Step step_hunt(AutopilotView& v, const RouteStep& s);
     struct Hunt;  // what the step names: the place, whom he has to kill and whom he leaves alone
     uint32_t next_foe(game::GameSession& s, const Hunt& hunt) const;
+    bool turned_foe_near(game::GameSession& s, const Hunt& hunt) const;
     Step fight_foe(AutopilotView& v, const game::Creature& c, bool named);
     // His blow is under way; an approach that gets nowhere ends it.
     void watch_blow(game::GameSession& s, const game::Creature& c, bool named);

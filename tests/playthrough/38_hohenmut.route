@@ -7,7 +7,7 @@ protect on
 gate 152 4298 2507 2200
 march 2350 2044 2            # the palace gate: from further east the way north ends at the palace wall
 march 2350 1945 3            # the court before the throne room
-hunt 2322 1942 20
+hunt 2322 1942 20 res:18106  # by name: a turned one (Conversion) cannot be attacked for a while but lives
 shot 73-demordrey
 march res:18104 4
 expect dialog res:18104 DlgPrinzValor72
