@@ -25,6 +25,9 @@ class Ui;
 namespace game {
 class HeroCharacter;
 }
+namespace rules {
+struct RequirementInput;
+}
 }  // namespace sacred
 
 namespace sacred::hud {
@@ -148,6 +151,22 @@ private:
     // Gegenstand im Waffenplatz der Leiste, im Maßstab des Originals über den Rand hinaus; shift in x.
     void draw_slot_item(Ui& ui, const game::HeroCharacter& hero, uint32_t type, const RectF& slot, float shift);
     void drink(game::HeroCharacter& hero, int kind, HudFrame& out);
+    // The parts of frame(). A bool result: the press is used up.
+    void frame_keys(const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
+    bool over_bar_or_windows(Ui& ui, const HudInput& in, game::HeroCharacter& hero);
+    bool frame_art_slots(Ui& ui, const HudInput& in, game::HeroCharacter& hero);
+    void click_stats(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
+    void frame_equipment(Ui& ui, const HudInput& in, game::HeroCharacter& hero, const rules::RequirementInput& who,
+                         HudFrame& out);
+    void frame_backpack(Ui& ui, const HudInput& in, game::HeroCharacter& hero, const rules::RequirementInput& who,
+                        HudFrame& out);
+    bool frame_bar(Ui& ui, const HudInput& in, game::HeroCharacter& hero, const rules::RequirementInput& who,
+                   HudFrame& out);
+    bool frame_bar_buttons(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
+    bool frame_weapon_set(Ui& ui, const HudInput& in, game::HeroCharacter& hero, const rules::RequirementInput& who,
+                          HudFrame& out);
+    bool frame_belt(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
+    void tip_column(Ui& ui, const HudInput& in, game::HeroCharacter& hero);
     // Reiter, Sortierknopf und Kunstseite (hud_pages.cpp). true: der Druck ist verbraucht.
     bool frame_pages(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
     bool frame_sort(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
