@@ -19,6 +19,7 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "video/sample_grabber.h"
+#include "video/wmv_file.h"
 
 namespace sacred {
 namespace {
@@ -523,6 +524,11 @@ MoviePlayer::~MoviePlayer() = default;
 
 bool MoviePlayer::open(const std::string& path, const MovieOpenOptions& opt, std::string* error) {
     close();
+    const std::string fault = wmv_fault(path);
+    if (!fault.empty()) {
+        if (error) *error = fault;
+        return false;
+    }
     return impl_->build(path, opt, error);
 }
 

@@ -37,11 +37,11 @@ bool settings_file_allowed();
 
 class Clock {
 public:
-    Clock() : start_(now_seconds()) {}
-    double seconds() const { return now_seconds() - start_; }
+    Clock() : start_(high_res_counter()) {}
+    double seconds() const { return counter_seconds(start_, high_res_counter(), high_res_frequency()); }
 
 private:
-    double start_;
+    uint64_t start_;
 };
 
 // Schleife für Prüfansichten, die in ein Image zeichnen: ruft frame(screen, window, dt) je Bild auf und gibt

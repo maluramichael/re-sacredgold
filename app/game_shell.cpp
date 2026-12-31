@@ -529,16 +529,13 @@ void GameShell::frame_movie() {
         movie_->set_enter_skips(!original_);
         movie_->set_placement(film_placement_);
         movie_->set_input(!pilot_);
-        std::string err;
         // Silent too while recording (DirectShow would play past the recording to the sound card) and without music
         // (the films carry it in their sound).
         const bool silent = rec_ || arg_flag("-mute") || arg_flag("-showcase-nomusic") || (auto_.on && !auto_.sound);
-        if (!movie_->start(p, &err, silent ? MovieAudio::Off : MovieAudio::Device)) {
-            log_line("Film %s übersprungen: %s", p.c_str(), err.c_str());
-            movie_.reset();
-        } else {
+        if (movie_->start(p, nullptr, silent ? MovieAudio::Off : MovieAudio::Device))  // logs why not
             log_line("Film: %s", p.c_str());
-        }
+        else
+            movie_.reset();
     }
     if (!movie_) {
         flow_.movies_finished();

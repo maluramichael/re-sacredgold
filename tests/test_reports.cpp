@@ -1,7 +1,10 @@
 // Tests named after what players reported for a game of the family (re-playbook, chapter "Player reports").
 // report_no_original_content is a check of the repository, not of the program: tools/check_original_content.py, run by
 // tools/check.py and tools/test_tools.py. report_readme needs no test.
+#include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -14,7 +17,13 @@
 #include "game_check.h"
 #include "gamedata/sound_bank.h"
 #include "gfx/viewport.h"
+#include "platform/clock.h"
+#include "platform/key_repeat.h"
+#include "run_game.h"
 #include "ui/settings.h"
+#include "video/movie_player.h"
+#include "video/movie_table.h"
+#include "video/wmv_file.h"
 
 using namespace sacred;
 using namespace sacred::setup;
@@ -92,6 +101,83 @@ void check_screen(int w, int h) {
     }
 }
 
+// The start of a WMV file: the ASF header object with the file properties, which say the file has `declared` bytes.
+std::vector<uint8_t> wmv_header(uint64_t declared) {
+    constexpr uint8_t kHeader[16] = {0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11,
+                                     0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C};
+    constexpr uint8_t kProperties[16] = {0xA1, 0xDC, 0xAB, 0x8C, 0x47, 0xA9, 0xCF, 0x11,
+                                         0x8E, 0xE4, 0x00, 0xC0, 0x0C, 0x20, 0x53, 0x65};
+    constexpr uint64_t kPropertiesSize = 104, kFileStart = 30;
+    std::vector<uint8_t> out(kFileStart + kPropertiesSize, 0);
+    const auto put = [&out](size_t at, uint64_t value) {
+        for (int i = 0; i < 8; ++i) out[at + i] = uint8_t(value >> (8 * i));
+    };
+    std::copy(std::begin(kHeader), std::end(kHeader), out.begin());
+    put(16, out.size());
+    out[24] = 1;  // one object inside
+    std::copy(std::begin(kProperties), std::end(kProperties), out.begin() + kFileStart);
+    put(kFileStart + 16, kPropertiesSize);
+    put(kFileStart + 40, declared);
+    return out;
+}
+
+// The player refuses the file and says why.
+void check_refused(const std::string& file, const std::string& what) {
+    MoviePlayer player;
+    MovieOpenOptions opt;
+    opt.audio = MovieAudio::Off;
+    std::string error;
+    check(!player.open(file, opt, &error) && !player.is_open() && !error.empty(), what + " is refused: " + error);
+}
+
+// Lines of the log that say a film was skipped and name this file (the film's case is that of the original's names).
+int skip_lines(std::string log, const std::string& file) {
+    std::transform(log.begin(), log.end(), log.begin(), [](char c) { return c >= 'A' && c <= 'Z' ? char(c + 32) : c; });
+    int count = 0;
+    for (size_t start = 0; start < log.size();) {
+        const size_t end = (std::min)(log.find('\n', start), log.size());
+        const std::string line = log.substr(start, end - start);
+        if (line.find("übersprungen") != std::string::npos && line.find(file) != std::string::npos) ++count;
+        start = end + 1;
+    }
+    return count;
+}
+
+// The game with a mod that replaces both company logos of the GOG release by broken files: both are skipped with one
+// log line each and the flow reaches the menu.
+void check_broken_films_in_the_game(const std::string& game_dir, const std::vector<uint8_t>& broken,
+                                    const std::vector<uint8_t>& cut) {
+    const std::string exe = sacred::test::game_program();
+    if (!file_exists(exe)) {
+        check(false, exe + " is missing (tools/build.py, build-mac.sh)");
+        return;
+    }
+    const std::string mods = path_join(temp_directory(), "sacred_test_broken_films");
+    const std::string mod = path_join(mods, "films"), movie = path_join(mod, "movie");
+    const std::string ascaron = path_join(movie, "ascaron.wmv"), oem = path_join(movie, "oem.wmv");
+    const std::string order = path_join(mods, "load_order.txt"), ini = path_join(mods, "sacred.ini");
+    make_directory(mods);
+    make_directory(mod);
+    make_directory(movie);
+    write_file(order, {'f', 'i', 'l', 'm', 's', '\n'});
+    const std::string settings = "skip_intro = 0\n";
+    write_file(ini, std::vector<uint8_t>(settings.begin(), settings.end()));
+    write_file(ascaron, broken);
+    write_file(oem, cut);
+
+    bool ended = false;
+    const std::string log = sacred::test::run_game(
+        {exe, "-data", game_dir, "-mods", mods, "-ini", ini, "-background", "-script", "await menu; +500:quit"}, ended);
+    check(ended, "game with broken films reaches the menu and ends");
+    for (const char* name : {"films/movie/ascaron.wmv", "films/movie/oem.wmv"}) {
+        const int lines = skip_lines(log, name);
+        check(lines == 1, std::string(name) + ": one log line that it is skipped, found " + std::to_string(lines));
+    }
+
+    for (const std::string& f : {ascaron, oem, order, ini}) remove_file(f);
+    for (const std::string& d : {movie, mod, mods}) remove_directory(d);
+}
+
 }  // namespace
 
 // The German retail edition keeps its texts under scripts/de/, and a missing file is named.
@@ -134,4 +220,62 @@ SACRED_TEST(report_start_failure_log) {
           "system: " + text);
     check(text.find("Edition: unknown (Sacred.exe missing, global.res e3b0c442") != std::string::npos,
           "edition with hashes: " + text);
+}
+
+// Weeks without a restart of the PC: the clock stays exact and a held key still repeats when tick_ms wraps.
+SACRED_TEST(report_long_uptime) {
+    constexpr uint64_t kPerSecond = 10000000;  // QueryPerformanceFrequency of current Windows
+    const uint64_t start = uint64_t(28) * 24 * 3600 * kPerSecond;
+    const double step = counter_seconds(start, start + kPerSecond / 1000, kPerSecond);
+    check(std::fabs(step - 0.001) < 1e-12, "1 ms after 28 days: " + std::to_string(step));
+    check(high_res_frequency() > 1000, "the counter is fine enough for milliseconds");
+
+    constexpr uint32_t kBeforeWrap = 0xffffffffu - 100;  // 49.7 days after the start of the system
+    KeyRepeat key;
+    key.press(kBeforeWrap);
+    check(!key.due(kBeforeWrap + 399), "not again before 400 ms");
+    check(key.due(kBeforeWrap + 400), "again after 400 ms, across the wrap");
+    check(!key.due(kBeforeWrap + 449), "not again before 50 ms more");
+    check(key.due(kBeforeWrap + 450), "again after 50 ms more");
+}
+
+// A film that is broken or cut short is skipped and the game goes on.
+SACRED_TEST(report_movies) {
+    const std::string dir = temp_directory();
+    const std::string random = path_join(dir, "sacred_test_random.wmv"), cut = path_join(dir, "sacred_test_cut.wmv");
+    std::vector<uint8_t> noise(100);
+    for (size_t i = 0; i < noise.size(); ++i) noise[i] = uint8_t(i * 151 + 7);
+    write_file(random, noise);
+    check(!wmv_fault(random).empty(), "100 random bytes: " + wmv_fault(random));
+    check_refused(random, "100 random bytes");
+
+    write_file(cut, wmv_header(1000000));
+    check(wmv_fault(cut).find("cut short") != std::string::npos, "header of a longer file: " + wmv_fault(cut));
+    check_refused(cut, "a cut film");
+    write_file(cut, wmv_header(134));
+    check(wmv_fault(cut).empty(), "a complete header passes: " + wmv_fault(cut));
+    remove_file(random);
+    remove_file(cut);
+}
+
+// The same with the real films of the game, in the player and in the running game.
+SACRED_TEST_DATA(report_movies_of_the_game) {
+    for (const ShippedMovie& m : shipped_movies()) {
+        const std::string file = path_join(path_join(game_dir, "movie"), m.file);
+        if (file_exists(file)) check(wmv_fault(file).empty(), std::string(m.file) + ": " + wmv_fault(file));
+    }
+    std::string why;
+    if (!movies_available(&why)) {
+        std::printf("übersprungen: Filme nicht abspielbar (%s)\n", why.c_str());
+        return;
+    }
+    std::vector<uint8_t> half = read_file(path_join(path_join(game_dir, "movie"), "oem.wmv"));
+    half.resize(half.size() / 2);
+    const std::string cut = path_join(temp_directory(), "sacred_test_half.wmv");
+    write_file(cut, half);
+    check(wmv_fault(cut).find("cut short") != std::string::npos, "half of oem.wmv: " + wmv_fault(cut));
+    check_refused(cut, "half of oem.wmv");
+    remove_file(cut);
+
+    check_broken_films_in_the_game(game_dir, std::vector<uint8_t>(100, 0x5a), half);
 }

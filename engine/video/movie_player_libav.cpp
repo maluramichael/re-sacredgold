@@ -25,6 +25,7 @@
 #include "core/log.h"
 #include "platform/clock.h"
 #include "re/sdl/audio_output.h"
+#include "video/wmv_file.h"
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -435,7 +436,8 @@ bool MoviePlayer::open(const std::string& path, const MovieOpenOptions& opt, std
     impl_ = std::make_unique<Impl>();
     impl_->opt = opt;
     std::string why;
-    if (!movies_available(&why) || !impl_->open_file(path, why)) {
+    if (movies_available(&why)) why = wmv_fault(path);
+    if (!why.empty() || !impl_->open_file(path, why)) {
         impl_->close();
         impl_->error = why;
         if (error) *error = why;

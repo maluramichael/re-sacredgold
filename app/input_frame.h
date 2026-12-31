@@ -6,6 +6,7 @@
 #include "flow/script.h"
 #include "gfx/renderer.h"
 #include "platform/clock.h"
+#include "platform/key_repeat.h"
 #include "platform/window.h"
 #include "ui/ui.h"
 
@@ -19,19 +20,15 @@ struct KeyEdges {
         prev[vk & 0xff] = now;
         return e;
     }
-    // Edge with key repeat while held (after 400 ms every 50 ms), for backspace and delete in the name field.
-    unsigned long next_repeat[256] = {};
+    // Edge with key repeat while held, for backspace and delete in the name field.
+    KeyRepeat repeats[256] = {};
     bool repeat(const Window& w, int vk) {
-        const unsigned long t = tick_ms();
+        KeyRepeat& key = repeats[vk & 0xff];
         if (edge(w, vk)) {
-            next_repeat[vk & 0xff] = t + 400;
+            key.press(tick_ms());
             return true;
         }
-        if (w.key_down(vk) && long(t - next_repeat[vk & 0xff]) >= 0) {
-            next_repeat[vk & 0xff] = t + 50;
-            return true;
-        }
-        return false;
+        return w.key_down(vk) && key.due(tick_ms());
     }
 };
 

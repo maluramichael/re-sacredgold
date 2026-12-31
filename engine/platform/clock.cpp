@@ -17,15 +17,17 @@ uint32_t tick_ms() {
     return GetTickCount();
 }
 
-double now_seconds() {
-    static const LARGE_INTEGER freq = [] {
+uint64_t high_res_frequency() {
+    static const uint64_t frequency = [] {
         LARGE_INTEGER f;
         QueryPerformanceFrequency(&f);
-        return f;
+        return uint64_t(f.QuadPart);
     }();
-    LARGE_INTEGER now;
-    QueryPerformanceCounter(&now);
-    return double(now.QuadPart) / double(freq.QuadPart);
+    return frequency;
+}
+
+double now_seconds() {
+    return double(high_res_counter()) / double(high_res_frequency());
 }
 
 uint64_t high_res_counter() {
@@ -51,6 +53,10 @@ double now_seconds() {
 
 uint32_t tick_ms() {
     return uint32_t(uint64_t(now_seconds() * 1000.0));
+}
+
+uint64_t high_res_frequency() {
+    return 1000000000u;  // high_res_counter counts nanoseconds
 }
 
 uint64_t high_res_counter() {
