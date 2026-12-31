@@ -38,6 +38,21 @@ constexpr uint32_t kNoPicture = 0x55555555u;
 const float kPicX = 72;
 const float kPicY[4] = {64, 312, 447, 583};
 
+// Rücktaste nimmt ein ganzes UTF-8-Zeichen; getippt wird bis 40 Byte, ohne Steuerzeichen.
+void type_save_name(std::string& edit, const UiInput& in) {
+    if (in.key_backspace && !edit.empty()) {
+        size_t c = edit.size() - 1;
+        while (c > 0 && (static_cast<unsigned char>(edit[c]) & 0xC0) == 0x80) --c;
+        edit.resize(c);
+    }
+    for (size_t i = 0; i < in.typed.size();) {
+        const unsigned char ch = static_cast<unsigned char>(in.typed[i]);
+        const size_t len = ch < 0x80 ? 1 : (ch >= 0xF0 ? 4 : (ch >= 0xE0 ? 3 : 2));
+        if (ch >= 0x20 && edit.size() + len <= 40) edit += in.typed.substr(i, len);
+        i += len;
+    }
+}
+
 }  // namespace
 
 void Frontend::open_saves(bool in_game) {
@@ -153,21 +168,7 @@ void Frontend::frame_saves(Ui& ui) {
         const SaveInfo* s = row_save(g);
         return s ? s->name : empty;
     };
-
-    // Flächen, Rahmen, Titel, Trennleisten.
-    ui.fill(RectF{44, 44, 680, 136}, 0x9f000000u);
-    ui.fill(RectF{44, 300, 680, 392}, 0x9f000000u);
-    draw_frame(ui, RectF{64, 64, 640, 96});
-    draw_frame(ui, RectF{64, 320, 640, 352});
-    draw_separator(ui, 44, 419, 680);
-    draw_separator(ui, 44, 555, 680);
-    draw_title_bar(ui, 64, 32, 137, text("UI_SAVE_QUICKSAVE"));
-    draw_title_bar(ui, 64, 288, 137, text("UI_SAVE_SAVEGAMES"));
-    if (!quick) {
-        ui.piece(1511, 48, 48);
-        ui.piece(1512, 304, 48);
-        ui.piece(1513, 560, 48);
-    }
+    draw_saves_frames(ui, quick != nullptr);
 
     // Wahl: ein Druck in die Gruppe wählt sie und holt ihren Namen ins Feld (auch ein Druck in die gewählte).
     for (int g = 0; g < 4; ++g) {
@@ -190,79 +191,25 @@ void Frontend::frame_saves(Ui& ui) {
             if (g != saves_sel_ || save_edit_refresh_) save_edit_[g] = row_name(g);
         if (editing) save_edit_refresh_ = false;
     }
-    if (editing) {
-        std::string& edit = save_edit_[saves_sel_];
-        auto cut = [](std::string& s) {
-            if (s.empty()) return;
-            size_t c = s.size() - 1;
-            while (c > 0 && (static_cast<unsigned char>(s[c]) & 0xC0) == 0x80) --c;
-            s.resize(c);
-        };
-        if (in.key_backspace) cut(edit);
-        for (size_t i = 0; i < in.typed.size();) {
-            const unsigned char ch = static_cast<unsigned char>(in.typed[i]);
-            const size_t len = ch < 0x80 ? 1 : (ch >= 0xF0 ? 4 : (ch >= 0xE0 ? 3 : 2));
-            if (ch >= 0x20 && edit.size() + len <= 40) edit += in.typed.substr(i, len);
-            i += len;
-        }
-    }
+    if (editing) type_save_name(save_edit_[saves_sel_], in);
 
-    // Gruppen: Bild, drei Felder (Name, Datei, Datum); eine leere Zeile zeigt dreimal <empty>.
-    TextStyle f1 = style_font1();
-    f1.literal = true;  // "<empty>" und getippte Namen: "<" ist hier keine Farbmarke
     for (int g = 0; g < 4; ++g) {
         if (g == 0 && !quick) continue;
-        const SaveInfo* s = g == 0 ? quick : row_save(g);
-        const bool is_sel = saves_sel_ == g;
-        const float py = kPicY[g];
-        if (s && !s->picture.empty() && ui.renderer()) {
-            TextureId& tex = save_pics_[s->slot];
-            if (!tex) tex = ui.renderer()->create_texture(s->picture);
-            if (tex) ui.image(tex, RectI{0, 0, s->picture.width, s->picture.height}, RectF{kPicX, py, 128, 96});
-        } else {
-            ui.fill(RectF{kPicX, py, 128, 96}, kNoPicture);
-        }
-        for (int f = 0; f < 3; ++f) {
-            const float fy = py + (f == 0 ? 0.0f : (f == 1 ? 34.0f : 68.0f));
-            const bool name_field = f == 0 && g > 0 && saves_in_game_;
-            // 0x7382F0: linkes Ende links vor dem Feld, Mitte darüber gestreckt, rechtes Ende dahinter, so breit wie
-            // die Mitte; sichtbar von x 236 bis 677 (Bild saves-run/s06).
-            ui.piece(name_field ? 331 : 332, 264 - 31, fy, 31);
-            ui.piece(333, 264, fy, 384, 26);
-            ui.piece(334, 264 + 384, fy, 31);
-            std::string value;
-            if (f == 0)
-                value = name_field ? save_edit_[g] : (s ? s->name : empty);
-            else if (f == 1)
-                value = s ? s->file : empty;
-            else
-                value = s ? s->date : empty;
-            if (name_field && is_sel && std::fmod(clock_, 0.6) < 0.3) value += "_";
-            TextStyle st = f1;
-            st.color = is_sel ? kLit : 0xffffffffu;
-            // Schrift ab (269, y + 19), an den Bildern saves-run/s06 gemessen (Textrechteck x + 4, y + 2, 0x73831C).
-            ui.text(value, st, 264 + 5, fy + 19, TextAlign::Left);
-        }
-        if (is_sel) {
-            const RectF r = saves_group_rect(g);
-            // Reihenfolge 278, 276, 279, 277 (menus.md, 0x71C360; im Orakel menus/m07 die Rücken außen).
-            // Verkleinert ohne Filter, wie am Orakelbild gesehen.
-            if (ui.renderer()) ui.renderer()->set_filter(TextureFilter::Point);
-            ui.piece(278, r.x, r.y, 32, 32);
-            ui.piece(276, r.x + r.w - 32, r.y, 32, 32);
-            ui.piece(279, r.x, r.y + r.h - 32, 32, 32);
-            ui.piece(277, r.x + r.w - 32, r.y + r.h - 32, 32, 32);
-            if (ui.renderer()) ui.renderer()->set_filter(TextureFilter::Linear);
-        }
+        draw_save_group(ui, g, g == 0 ? quick : row_save(g), empty);
     }
 
-    // Laufleiste: Pfeil hoch 287 bei (720, 336), Bahn 288, Pfeil runter 289 bei (720, 635), Griff 286.
+    frame_saves_scroll(ui, list.size(), max_scroll);
+    frame_saves_buttons(ui, sel, row_name(saves_sel_), empty);
+}
+
+// Laufleiste: Pfeil hoch 287 bei (720, 336), Bahn 288, Pfeil runter 289 bei (720, 635), Griff 286.
+void Frontend::frame_saves_scroll(Ui& ui, size_t rows, int max_scroll) {
     ui.piece(288, 720, 368, 28, 267);
     ui.piece(287, 720, 336);
     ui.piece(289, 720, 635);
     {
         // Die Bahn rechnet mit der Länge der Liste (im Spiel samt der leeren Zeile) minus 1.
-        const float span = float((std::max)(1, int(list.size()) + (saves_in_game_ ? 1 : 0) - 1));
+        const float span = float((std::max)(1, int(rows) + (saves_in_game_ ? 1 : 0) - 1));
         const float t = (std::min)(1.0f, float(saves_scroll_) / span);
         ui.piece(286, 720, 357 + t * (635 - 30 - 357));
     }
@@ -271,7 +218,11 @@ void Frontend::frame_saves(Ui& ui) {
     // Nach dem Rollen steht ein anderer Spielstand in der gewählten Zeile: sein Name kommt ins Feld (0x71E59A).
     if (up.clicked && saves_scroll_ > 0) --saves_scroll_, save_edit_refresh_ = true;
     if (down.clicked && saves_scroll_ < max_scroll) ++saves_scroll_, save_edit_refresh_ = true;
+}
 
+// sel: der gewählte Spielstand, row_name: der Name, den seine Zeile ohne Eingabe zeigt.
+void Frontend::frame_saves_buttons(Ui& ui, const SaveInfo* sel, const std::string& row_name, const std::string& empty) {
+    const UiInput& in = ui.input();
     // Knöpfe bei x 820, 92 x 32: Laden, Speichern, Löschen, Zurück.
     const bool can_load = sel != nullptr;
     const bool can_save = saves_in_game_ && saves_sel_ > 0;
@@ -281,36 +232,100 @@ void Frontend::frame_saves(Ui& ui) {
     const WidgetResult erase = button(ui, kIdSvDelete, RectF{820, 416, 92, 32}, text("UI_SAVE_ERASE"), can_erase, -4);
     const WidgetResult back = button(ui, kIdSvBack, RectF{820, 672, 92, 32}, text("UI_NET_BACK"), true, -4);
 
-    auto do_save = [&]() {
-        std::string name = save_edit_[saves_sel_];
-        // Der Platzhalter gehört nicht zum Namen.
-        if (!empty.empty() && name.compare(0, empty.size(), empty) == 0) name.erase(0, empty.size());
-        busy_name_ = name;
-        if (sel && !sel->read_only) {
-            open_busy(BusyAction::SaveOverwrite, "UI_BUSY_SAVE_OVERWRITE", sel->slot);
-        } else {
-            FrontendEvent e;  // leere Zeile oder Stand des Originals: sofort in den ersten freien Platz
-            e.kind = FrontendEvent::Kind::SaveGame;
-            e.id = uint32_t(-1);
-            e.name = name;
-            emit(e);
-            open(Screen::Main);
-        }
-    };
     if (load.clicked && sel)
         open_busy(BusyAction::LoadSure, "UI_BUSY_LOAD_SURE", sel->slot);
     else if (save.clicked && can_save)
-        do_save();
+        save_in_row(sel, empty);
     else if (erase.clicked && can_erase)
         open_busy(BusyAction::EraseSave, "UI_BUSY_SAVE_ERASE", sel->slot);
     else if (in.key_enter && !quit_dialog_) {
         // Enter speichert eine Zeile mit geändertem Namen und lädt sonst (0x71CE0B).
-        if (can_save && save_edit_[saves_sel_] != row_name(saves_sel_))
-            do_save();
+        if (can_save && save_edit_[saves_sel_] != row_name)
+            save_in_row(sel, empty);
         else if (sel)
             open_busy(BusyAction::LoadSure, "UI_BUSY_LOAD_SURE", sel->slot);
     }
     if (back.clicked || (in.key_escape && !quit_dialog_)) open(Screen::Main);
+}
+
+void Frontend::save_in_row(const SaveInfo* sel, const std::string& empty) {
+    std::string name = save_edit_[saves_sel_];
+    // Der Platzhalter gehört nicht zum Namen.
+    if (!empty.empty() && name.compare(0, empty.size(), empty) == 0) name.erase(0, empty.size());
+    busy_name_ = name;
+    if (sel && !sel->read_only) {
+        open_busy(BusyAction::SaveOverwrite, "UI_BUSY_SAVE_OVERWRITE", sel->slot);
+        return;
+    }
+    FrontendEvent e;  // leere Zeile oder Stand des Originals: sofort in den ersten freien Platz
+    e.kind = FrontendEvent::Kind::SaveGame;
+    e.id = uint32_t(-1);
+    e.name = name;
+    emit(e);
+    open(Screen::Main);
+}
+
+// Flächen, Rahmen, Titel, Trennleisten.
+void Frontend::draw_saves_frames(Ui& ui, bool has_quick) {
+    ui.fill(RectF{44, 44, 680, 136}, 0x9f000000u);
+    ui.fill(RectF{44, 300, 680, 392}, 0x9f000000u);
+    draw_frame(ui, RectF{64, 64, 640, 96});
+    draw_frame(ui, RectF{64, 320, 640, 352});
+    draw_separator(ui, 44, 419, 680);
+    draw_separator(ui, 44, 555, 680);
+    draw_title_bar(ui, 64, 32, 137, text("UI_SAVE_QUICKSAVE"));
+    draw_title_bar(ui, 64, 288, 137, text("UI_SAVE_SAVEGAMES"));
+    if (!has_quick) {
+        ui.piece(1511, 48, 48);
+        ui.piece(1512, 304, 48);
+        ui.piece(1513, 560, 48);
+    }
+}
+
+// Eine Gruppe: Bild, drei Felder (Name, Datei, Datum); eine leere Zeile zeigt dreimal <empty>.
+void Frontend::draw_save_group(Ui& ui, int g, const SaveInfo* s, const std::string& empty) {
+    TextStyle f1 = style_font1();
+    f1.literal = true;  // "<empty>" und getippte Namen: "<" ist hier keine Farbmarke
+    const bool is_sel = saves_sel_ == g;
+    const float py = kPicY[g];
+    if (s && !s->picture.empty() && ui.renderer()) {
+        TextureId& tex = save_pics_[s->slot];
+        if (!tex) tex = ui.renderer()->create_texture(s->picture);
+        if (tex) ui.image(tex, RectI{0, 0, s->picture.width, s->picture.height}, RectF{kPicX, py, 128, 96});
+    } else {
+        ui.fill(RectF{kPicX, py, 128, 96}, kNoPicture);
+    }
+    for (int f = 0; f < 3; ++f) {
+        const float fy = py + (f == 0 ? 0.0f : (f == 1 ? 34.0f : 68.0f));
+        const bool name_field = f == 0 && g > 0 && saves_in_game_;
+        // 0x7382F0: linkes Ende links vor dem Feld, Mitte darüber gestreckt, rechtes Ende dahinter, so breit wie
+        // die Mitte; sichtbar von x 236 bis 677 (Bild saves-run/s06).
+        ui.piece(name_field ? 331 : 332, 264 - 31, fy, 31);
+        ui.piece(333, 264, fy, 384, 26);
+        ui.piece(334, 264 + 384, fy, 31);
+        std::string value;
+        if (f == 0)
+            value = name_field ? save_edit_[g] : (s ? s->name : empty);
+        else if (f == 1)
+            value = s ? s->file : empty;
+        else
+            value = s ? s->date : empty;
+        if (name_field && is_sel && std::fmod(clock_, 0.6) < 0.3) value += "_";
+        TextStyle st = f1;
+        st.color = is_sel ? kLit : 0xffffffffu;
+        // Schrift ab (269, y + 19), an den Bildern saves-run/s06 gemessen (Textrechteck x + 4, y + 2, 0x73831C).
+        ui.text(value, st, 264 + 5, fy + 19, TextAlign::Left);
+    }
+    if (!is_sel) return;
+    const RectF r = saves_group_rect(g);
+    // Reihenfolge 278, 276, 279, 277 (menus.md, 0x71C360; im Orakel menus/m07 die Rücken außen).
+    // Verkleinert ohne Filter, wie am Orakelbild gesehen.
+    if (ui.renderer()) ui.renderer()->set_filter(TextureFilter::Point);
+    ui.piece(278, r.x, r.y, 32, 32);
+    ui.piece(276, r.x + r.w - 32, r.y, 32, 32);
+    ui.piece(279, r.x, r.y + r.h - 32, 32, 32);
+    ui.piece(277, r.x + r.w - 32, r.y + r.h - 32, 32, 32);
+    if (ui.renderer()) ui.renderer()->set_filter(TextureFilter::Linear);
 }
 
 }  // namespace sacred

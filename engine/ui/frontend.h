@@ -342,6 +342,11 @@ private:
     bool original_mode_ = false;  // blendet die eigenen Ergänzungen aus (docs/plan.md, Original-Modus)
     void frame_options_boxes(Ui& ui);
     void frame_saves(Ui& ui);
+    void draw_saves_frames(Ui& ui, bool has_quick);
+    void draw_save_group(Ui& ui, int g, const SaveInfo* s, const std::string& empty);
+    void frame_saves_scroll(Ui& ui, size_t rows, int max_scroll);
+    void frame_saves_buttons(Ui& ui, const SaveInfo* sel, const std::string& row_name, const std::string& empty);
+    void save_in_row(const SaveInfo* sel, const std::string& empty);
     void ensure_fx(Ui& ui);
     enum class BusyAction : uint8_t { Quit, ToMainMenu, SaveOverwrite, LoadSure, EraseSave };
     void open_busy(BusyAction a, const std::string& key, int slot = 0);
