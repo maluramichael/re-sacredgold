@@ -10,7 +10,7 @@
 namespace sacred {
 
 std::string hero_save_dir(const std::string& game_dir) {
-    const std::string own = path_join(game_dir, "save");
+    std::string own = path_join(game_dir, "save");
     if (re::dir_exists(re::native_path(own))) return own;
     return path_join(game_dir, "__support/save/save");
 }
