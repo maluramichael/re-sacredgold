@@ -7,12 +7,7 @@
 // (Echtfarbe ungepackt/RLE, 15, 16, 24, 32 Bit), 3/11 (Grau 8 Bit), 1/9 (Farbtabelle 8 Bit mit 15/16/24/32-Bit-
 // Einträgen). Beschreibung Bit 5: erste Zeile oben, Bit 4: von rechts nach links.
 //
-// PNG nach der W3C-Empfehlung "Portable Network Graphics (PNG) Specification (Second Edition)" (2003):
-// Signatur, Blöcke mit CRC-32 (geprüft), IHDR, PLTE, tRNS, IDAT (zusammengehängt, zlib über das eigene Inflate
-// aus re/inflate.h), IEND. Alle Farbtypen (0, 2, 3, 4, 6) und Tiefen (1, 2, 4, 8, 16; 16 Bit wird auf 8 Bit
-// gekürzt), alle fünf Zeilenfilter, Adam7-Zeilensprung. Gamma, Farbprofile und Textblöcke werden übergangen.
-//
-// Eigene Umsetzung, keine Fremdbibliothek. Ergebnis immer 0xAARRGGBB wie core/image.h.
+// PNG uses anvil (re/png.h). Both decoders return pixels as 0xAARRGGBB.
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -35,8 +30,7 @@ bool image_file_size(const std::string& path, int* width, int* height);
 
 // TGA Typ 2 (rle = false) oder 10 (rle = true), 32 Bit, erste Zeile oben.
 std::vector<uint8_t> encode_tga(const Image& img, bool rle = false);
-// PNG Farbtyp 6, 8 Bit, ohne Zeilensprung, Filter je Zeile 0 bis 4 im Wechsel (damit Tests alle Filter
-// prüfen), zlib-Strom aus ungepackten Deflate-Blöcken (kein Packer in der Engine; groß, aber gültig).
+// PNG RGBA, 8 bits per channel, first row on top.
 std::vector<uint8_t> encode_png(const Image& img);
 
 }  // namespace sacred

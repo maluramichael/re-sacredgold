@@ -80,7 +80,7 @@ Image test_image(int w, int h) {
     return img;
 }
 
-// --- PNG von Hand für Farbtypen, die encode_png nicht schreibt ---------------------------------------
+// Hand-built PNGs for colour types and filters the encoder may not write.
 
 void be32(std::vector<uint8_t>& v, uint32_t x) {
     for (int i = 3; i >= 0; --i) v.push_back(uint8_t(x >> (8 * i)));
@@ -94,7 +94,48 @@ void chunk(std::vector<uint8_t>& out, const char* type, const std::vector<uint8_
     be32(out, re::crc32(out.data() + start, out.size() - start));
 }
 
-// Zeilen mit Filter 0, Proben je Pixel in voller Tiefe; interlace: Adam7.
+struct PngHeader {
+    uint32_t width = 0;
+    uint32_t height = 0;
+    uint8_t depth = 8;
+    uint8_t color_type = 6;
+    uint8_t interlace = 0;
+};
+
+std::vector<uint8_t> png_from_rows(PngHeader header, const std::vector<uint8_t>& raw,
+                                   const std::vector<uint8_t>& plte = {}, const std::vector<uint8_t>& trns = {}) {
+    std::vector<uint8_t> z = {0x78,
+                              0x01,
+                              0x01,
+                              uint8_t(raw.size()),
+                              uint8_t(raw.size() >> 8),
+                              uint8_t(~raw.size()),
+                              uint8_t(~raw.size() >> 8)};
+    z.insert(z.end(), raw.begin(), raw.end());
+    uint32_t a = 1, b = 0;
+    for (uint8_t c : raw) {
+        a = (a + c) % 65521;
+        b = (b + a) % 65521;
+    }
+    be32(z, b << 16 | a);
+    std::vector<uint8_t> out = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+    std::vector<uint8_t> ihdr;
+    be32(ihdr, header.width);
+    be32(ihdr, header.height);
+    ihdr.push_back(header.depth);
+    ihdr.push_back(header.color_type);
+    ihdr.push_back(0);
+    ihdr.push_back(0);
+    ihdr.push_back(header.interlace);
+    chunk(out, "IHDR", ihdr);
+    if (!plte.empty()) chunk(out, "PLTE", plte);
+    if (!trns.empty()) chunk(out, "tRNS", trns);
+    chunk(out, "IDAT", z);
+    chunk(out, "IEND", {});
+    return out;
+}
+
+// Unfiltered rows with samples at their full bit depth.
 std::vector<uint8_t> make_png(uint32_t w, uint32_t h, int depth, int ctype, bool interlace,
                               const std::function<std::vector<uint32_t>(uint32_t, uint32_t)>& px,
                               const std::vector<uint8_t>& plte = {}, const std::vector<uint8_t>& trns = {}) {
@@ -136,35 +177,7 @@ std::vector<uint8_t> make_png(uint32_t w, uint32_t h, int depth, int ctype, bool
             raw.insert(raw.end(), row.begin(), row.end());
         }
     }
-    std::vector<uint8_t> z = {0x78,
-                              0x01,
-                              0x01,
-                              uint8_t(raw.size()),
-                              uint8_t(raw.size() >> 8),
-                              uint8_t(~raw.size()),
-                              uint8_t(~raw.size() >> 8)};
-    z.insert(z.end(), raw.begin(), raw.end());
-    uint32_t a = 1, b = 0;
-    for (uint8_t c : raw) {
-        a = (a + c) % 65521;
-        b = (b + a) % 65521;
-    }
-    be32(z, b << 16 | a);
-    std::vector<uint8_t> out = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
-    std::vector<uint8_t> ihdr;
-    be32(ihdr, w);
-    be32(ihdr, h);
-    ihdr.push_back(uint8_t(depth));
-    ihdr.push_back(uint8_t(ctype));
-    ihdr.push_back(0);
-    ihdr.push_back(0);
-    ihdr.push_back(interlace ? 1 : 0);
-    chunk(out, "IHDR", ihdr);
-    if (!plte.empty()) chunk(out, "PLTE", plte);
-    if (!trns.empty()) chunk(out, "tRNS", trns);
-    chunk(out, "IDAT", z);
-    chunk(out, "IEND", {});
-    return out;
+    return png_from_rows({w, h, uint8_t(depth), uint8_t(ctype), uint8_t(interlace)}, raw, plte, trns);
 }
 
 bool same(const Image& a, const Image& b) {
@@ -228,10 +241,36 @@ SACRED_TEST(mods_image_tga) {
     check(threw, "abgeschnittenes TGA wirft");
 }
 
+static void check_png_row_filters() {
+    // Two pixels per row. The former writer used filters 0 through 4 in this order.
+    const std::vector<uint8_t> filtered = {
+        0, 10, 20, 30, 40, 50, 60, 70, 80,  // None
+        1, 12, 24, 36, 48, 48, 48, 48, 48,  // Sub
+        2, 3,  6,  9,  12, 15, 18, 21, 24,  // Up
+        3, 13, 25, 38, 50, 53, 55, 58, 60,  // Average
+        4, 5,  10, 15, 20, 25, 30, 35, 40,  // Paeth
+    };
+    const std::vector<uint8_t> legacy = png_from_rows({2, 5}, filtered);
+    const Image decoded = decode_png({legacy.data(), legacy.size()});
+    Image expected;
+    expected.width = 2;
+    expected.height = 5;
+    expected.pixels = {
+        0x280a141eu, 0x50323c46u, 0x300c1824u, 0x603c4854u, 0x3c0f1e2du,
+        0x784b5a69u, 0x5014283cu, 0xa064788cu, 0x6419324bu, 0xc87d96afu,
+    };
+    check(same(decoded, expected), "PNG decodes all five row filters");
+    const std::vector<uint8_t> rewritten = encode_png(decoded);
+    check(same(decode_png({rewritten.data(), rewritten.size()}), decoded),
+          "Re-encoding the legacy PNG preserves pixels");
+}
+
 SACRED_TEST(mods_image_png) {
     const Image img = test_image(13, 9);
     const std::vector<uint8_t> png = encode_png(img);
-    check(same(decode_png({png.data(), png.size()}), img), "PNG RGBA 8 Bit, alle fünf Filter: Rundreise gleich");
+    check(same(decode_png({png.data(), png.size()}), img), "PNG round trip preserves RGBA pixels");
+
+    check_png_row_filters();
 
     // Farbtabelle 2 Bit mit tRNS: Index 0 durchsichtig.
     const std::vector<uint8_t> plte = {255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30};

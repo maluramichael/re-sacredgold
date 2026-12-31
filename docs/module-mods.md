@@ -1,6 +1,6 @@
 # Modul mods (Meilenstein 15)
 
-Stand 05.12.2026. Mod-Support über die Überlagerung ganzer Dateien hinaus: lose Dateien ersetzen einzelne Einträge der Archive (Texturen, Modelle, Töne), Texte, Tabellenzeilen und NetScript-Funktionen; dazu `mod.ini`, Ladereihenfolge mit Konfliktmeldungen, ein Beispiel-Mod und eigene Leser für TGA und PNG. Anleitung für Modder: `docs/mods.md`.
+Stand 05.12.2026. Mod-Support über die Überlagerung ganzer Dateien hinaus: lose Dateien ersetzen einzelne Einträge der Archive (Texturen, Modelle, Töne), Texte, Tabellenzeilen und NetScript-Funktionen; dazu `mod.ini`, Ladereihenfolge mit Konfliktmeldungen, ein Beispiel-Mod sowie Unterstützung für TGA und PNG. Anleitung für Modder: `docs/mods.md`.
 
 Alles hier ist eigene Festlegung der Engine; das Original kennt keine Mods (openheilig `formats/pak-containers.md`, "There is no DLC/ override in retail"). Es gibt nichts aus der Exe zu belegen, belegt sind die Ergebnisse an den Spieldaten (`tests/test_mods.cpp`).
 
@@ -9,7 +9,7 @@ Alles hier ist eigene Festlegung der Engine; das Original kennt keine Mods (open
 | Datei | Inhalt |
 |---|---|
 | `engine/mods/mod_set.h/.cpp` | `ModSet`: liest `load_order.txt`, `mod.ini`, durchsucht die Mod-Ordner, führt Texturen, Modelle, Töne, Texte, Tabellenzellen und Skriptdateien nach Priorität zusammen, sammelt Konflikte; `active_mods()`/`set_active_mods()`; Leser für INI, Textdateien, CSV, Zahlen; `kEngineVersion`, `compare_versions`. Für den Launcher (`docs/launcher.md`) zusätzlich `load_lines` (Reihenfolge aus Zeilen), `conflict_list` (Konflikte zerlegt), `script_dirs`, `read_mod_info`, `mod_folder_path` |
-| `engine/core/image_file.h/.cpp` | TGA- und PNG-Leser (Inflate aus anvil, `re/inflate.h`), Größe aus dem Kopf, TGA- und PNG-Schreiber für Tests |
+| `engine/core/image_file.h/.cpp` | TGA codec, image dimensions from the header, and PNG adapters for anvil (`re/png.h`) |
 | `engine/gamedata/table_fields.h/.cpp` | benannte Felder von Items/Weapon/Creature, Auswertung einer Zelle, Anwenden der Mod-Zeilen |
 | `engine/script/assembler.h/.cpp` | NetScript-Assembler: Textform des Disassemblers zurück in Bytecode |
 | `app/preview_mods.cpp` | `sacred.exe -preview mods`: aktive Mods ins Log, NetScript-Funktionen als Text für Modder |
@@ -51,7 +51,7 @@ Vfs (assets/vfs)  --lädt-->  ModSet (mods/mod_set)  --set_active_mods-->  activ
 ### Bildleser
 
 - TGA nach der Truevision-Spezifikation 2.0: Typen 1/2/3 und RLE 9/10/11, 15/16/24/32 Bit, Farbtabellen mit 15 bis 32 Bit, Ursprung oben oder unten, rechts nach links. Eigene Festlegung: 32 Bit ohne Alpha-Bits und mit Alpha überall 0 gilt als deckend (so schreiben manche Programme deckende Bilder).
-- PNG nach der W3C-Empfehlung (2. Ausgabe 2003): CRC jedes Blocks geprüft, unbekannte kritische Blöcke abgelehnt, alle Farbtypen und Tiefen, fünf Filter, Adam7, `tRNS` für Farbtabelle, Grau und RGB. 16 Bit wird auf die oberen 8 Bit gekürzt. Inflate, Adler-32 und CRC-32 aus anvil (`re/inflate.h`, dieselbe Umsetzung wie für `texture.pak`).
+- Anvil (`re/png.h`) reads PNG images and header dimensions. It checks chunk CRCs, rejects unknown critical chunks, and supports all colour types and bit depths, all five row filters, Adam7, and `tRNS`. It keeps the high byte of 16-bit samples and limits images to 16384 pixels per side and 64 Mi pixels total. PNG output uses compressed 8-bit RGBA.
 - Ergebnis immer `Image` mit 0xAARRGGBB.
 
 ### Assembler
@@ -67,7 +67,7 @@ Vfs (assets/vfs)  --lädt-->  ModSet (mods/mod_set)  --set_active_mods-->  activ
 | Fall | Prüft |
 |---|---|
 | `mods_image_tga` | Rundreise ungepackt und RLE, 24 Bit von unten nach oben, Graustufen-RLE, Alpha-Regel, abgeschnittene Datei wirft |
-| `mods_image_png` | Rundreise RGBA mit allen fünf Filtern, Farbtabelle 2 Bit mit `tRNS`, Grau 16 Bit mit Farbschlüssel, RGB mit Adam7, Grau mit Alpha, falsche CRC wirft, Größe aus dem Kopf |
+| `mods_image_png` | RGBA round trip, legacy rows with all five filters, 2-bit palette with `tRNS`, 16-bit grey with a colour key, Adam7 RGB, grey with alpha, bad CRC, and header dimensions |
 | `mods_formats` | Versionsvergleich, `mod.ini`, Textdatei mit BOM und Escapes, CSV mit `;` und Anführungszeichen, Zahlen, Tabellenfelder und Bereichsprüfung |
 | `mods_load_order_and_conflicts` | drei Mods, fehlender Ordner, doppelte Zeile, zu hohe Mindestversion, absoluter Pfad; Zusammenführung je Art und genau vier Konfliktmeldungen |
 | `mods_original_mode_loads_nothing` | ein Mod mit Datei, Textur und Text: normal geladen und überlagernd; mit `original_mode` kein Mod, nur das Spielverzeichnis als Wurzel, aktives `ModSet` leer (auch nach einem vorher aktiven) |
