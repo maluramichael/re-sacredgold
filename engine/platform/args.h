@@ -1,6 +1,7 @@
 #pragma once
-// Kommandozeile und Umgebung des Prozesses ohne Windows-Kopf. Windows: __argc/__argv der CRT (kein Neuaufbau aus
-// WinMain nötig); sonst setzt main() sie mit set_process_args.
+// Command line and environment of the process without the header of Windows. The arguments are UTF-8 on every system
+// and live as long as the process: on Windows they come from re::command_line, elsewhere main() sets them with
+// set_process_args.
 namespace sacred {
 
 int process_argc();

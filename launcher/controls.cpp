@@ -52,11 +52,8 @@ struct Builder {
     }
 };
 
-// The engine takes its command line in the code page of the system.
 std::string passable(const Model&, const std::string& value) {
-    std::string ansi;
-    if (value.find('"') != std::string::npos) return "Quotation marks are not allowed.";
-    return re::launcher::to_ansi(value, &ansi) ? "" : "This text has characters that cannot be passed to the game.";
+    return value.find('"') == std::string::npos ? "" : "Quotation marks are not allowed.";
 }
 
 std::string not_in_original(const Model& m) {
@@ -348,10 +345,7 @@ void declare_workshop_engine(Builder& b) {
         .with_help("Empty: Save in the game folder.")
         .with_check(passable);
     Control& more = b.add(Kind::Text, "args", "More switches").stored("own", "", "args").as_switch("", Form::Raw);
-    more.with_help("Appended to the command line as written.").with_check([](const Model&, const std::string& v) {
-        std::string ansi;
-        return re::launcher::to_ansi(v, &ansi) ? "" : "This text has characters that cannot be passed to the game.";
-    });
+    more.with_help("Appended to the command line as written.");
 
     b.group = "Test runs";
     Control& script = b.sw(Kind::Path, "-script", "Input script file").with_check(passable);

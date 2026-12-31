@@ -7,16 +7,17 @@
 #include <cstring>
 #include <stdexcept>
 
+#include "core/file.h"
 #include "ui/font.h"
 
 namespace sacred {
 
 FontLibrary::~FontLibrary() {
-    for (const std::string& f : files_) RemoveFontResourceExA(f.c_str(), FR_PRIVATE, nullptr);
+    for (const std::string& f : files_) RemoveFontResourceExW(widen(f).c_str(), FR_PRIVATE, nullptr);
 }
 
 bool FontLibrary::add(const std::string& path) {
-    if (AddFontResourceExA(path.c_str(), FR_PRIVATE, nullptr) <= 0) return false;
+    if (AddFontResourceExW(widen(path).c_str(), FR_PRIVATE, nullptr) <= 0) return false;
     files_.push_back(path);
     return true;
 }

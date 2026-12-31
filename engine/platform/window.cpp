@@ -1,6 +1,7 @@
 #include "platform/window.h"
 
 #include "core/background.h"
+#include "core/file.h"
 
 #include <windowsx.h>
 
@@ -406,7 +407,7 @@ void Window::set_system_cursor_hidden(bool hidden) {
 }
 
 void show_error_box(const char* title, const char* text) {
-    MessageBoxA(nullptr, text, title, MB_ICONERROR | MB_OK);
+    MessageBoxW(nullptr, widen(text).c_str(), widen(title).c_str(), MB_ICONERROR | MB_OK);
 }
 
 std::string Window::take_typed() {

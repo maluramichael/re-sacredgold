@@ -385,10 +385,10 @@ SACRED_TEST(launcher_mod_rules) {
     const std::string dir = temp_dir("sacred_launcher_mods");
     const std::string mods = core::join_path(dir, "mods");
     write_mod(mods, "one", "Mod One", "", "100");
-    write_mod(mods, "two", "Mod Two", "", "200");
+    write_mod(mods, "два", "Mod Two", "", "200");
     write_mod(mods, "future", "Mod Future", "min_engine = 99.0\n", "300");
     write_mod(mods, "needy", "Mod Needy", "requires = missing_mod\n", "400");
-    write_text(core::join_path(mods, "load_order.txt"), "one\ntwo\nfuture\nneedy\n");
+    write_text(core::join_path(mods, "load_order.txt"), "one\nдва\nfuture\nneedy\n");
     Rig rig(dir, {"-data", game_dir});
     std::vector<core::ModConflict> c = rig.launcher.conflicts();
     check(wins(c, "textures/UI_MAIN_SKY", "Mod One") && wins(c, "tables/weapon 7901.price", "Mod One") &&
@@ -412,7 +412,7 @@ SACRED_TEST(launcher_program) {
     const std::string built = core::join_path(core::executable_dir(), program);
     check(core::file_exists(built), "the launcher lies beside sacred_test (CMAKE_RUNTIME_OUTPUT_DIRECTORY)");
     if (!core::file_exists(built)) return;
-    const std::string dir = temp_dir("sacred_launcher_program");
+    const std::string dir = temp_dir("sacred_launcher Программа");
     const std::string exe = core::join_path(dir, program), ini = core::join_path(dir, "other.ini"),
                       dump = core::join_path(dir, "args.txt"), shot = core::join_path(dir, "shot.png");
     check(copy_file(built, exe), "copied into a folder of its own");
@@ -424,6 +424,7 @@ SACRED_TEST(launcher_program) {
     run.exe = exe;
     run.args = {"-background", "-data", game_dir, "-ini",  ini,  "-set",  "vsync=0", "-set",
                 "class=4",     "-tab",  "mods",   "-shot", shot, "-save", "-dump",   dump};
+    run.args.insert(run.args.end(), {"-set", "original-saves=" + dir});
     run.dir = dir;
     run.wait = true;
     run.timeout_ms = 5 * 60 * 1000;  // generous: tools/check.py runs below normal priority
@@ -432,6 +433,8 @@ SACRED_TEST(launcher_program) {
           "the launcher ends with 0: " + std::to_string(result.exit_code) + " " + result.error);
     const std::string args = read_text(dump), text = read_text(ini);
     check(args.find("-class 4") != std::string::npos && args.find("-data ") == 0, "command line: " + args);
+    check(args.find("-original-saves") != std::string::npos && args.find("Программа") != std::string::npos,
+          "a folder outside the code page reaches the command line");
     check(text.find("music_volume = 12") != std::string::npos && text.find("vsync = 0") != std::string::npos,
           "the named ini is read and written: " + text);
     check(!core::file_exists(core::join_path(dir, "sacred.ini")) &&

@@ -77,7 +77,7 @@ void add_script_conflicts(const ModSet& set, std::vector<re::launcher::ModConfli
 }  // namespace
 
 re::launcher::Info info() {
-    return {"re-sacredgold", "Sacred Gold", RESACRED_VERSION, "SACRED", {"re-sacredgold", "sacred"}, true};
+    return {"re-sacredgold", "Sacred Gold", RESACRED_VERSION, "SACRED", {"re-sacredgold", "sacred"}};
 }
 
 ui::Theme theme() {
@@ -250,25 +250,19 @@ std::vector<std::string> Launcher::arguments() {
 // The engine's own rules decide who wins: textures, tables, texts and files of its mod set, NetScript functions of the
 // same name, and mods it skips because of "requires" or "incompatible" (a note without a loser).
 std::vector<re::launcher::ModConflict> Launcher::mod_conflicts() {
-    std::string game, root, ansi;
     std::vector<std::string> lines;
-    std::vector<re::launcher::ModConflict> notes;
     std::string key = folder() + "|" + mods.dir();
     for (const re::launcher::Mod& m : mods.list()) {
         if (!m.enabled || !m.exists) continue;
         key += "|" + m.folder;
-        if (re::launcher::to_ansi(m.folder, &ansi))
-            lines.push_back(ansi);
-        else
-            notes.push_back({tr("\"%1\": the game cannot read this folder name.", {m.folder}), "", ""});
+        lines.push_back(m.folder);
     }
     // ponytail: cached by folder names, the view asks on every frame; "Refresh" reads changed files again
     if (key == conflict_key_) return conflicts_;
     conflict_key_ = key;
-    conflicts_ = notes;
-    if (lines.empty() || !re::launcher::to_ansi(folder(), &game) || !re::launcher::to_ansi(mods.dir(), &root))
-        return conflicts_;
-    const auto set = ModSet::load_lines(game, root, lines, "launcher");
+    conflicts_.clear();
+    if (lines.empty()) return conflicts_;
+    const auto set = ModSet::load_lines(folder(), mods.dir(), lines, "launcher");
     const std::vector<ModInfo>& infos = set->mods();
     const auto name = [&infos](int i) { return infos[size_t(i)].name; };
     for (const ModProblem& p : set->problems())

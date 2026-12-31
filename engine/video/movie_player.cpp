@@ -16,6 +16,7 @@
 #include <deque>
 #include <vector>
 
+#include "core/file.h"
 #include "core/log.h"
 #include "video/sample_grabber.h"
 
@@ -67,15 +68,6 @@ std::string hr_text(HRESULT hr) {
     char buf[32];
     std::snprintf(buf, sizeof(buf), "HRESULT 0x%08lX", static_cast<unsigned long>(hr));
     return buf;
-}
-
-std::wstring widen(const std::string& s) {
-    if (s.empty()) return std::wstring();
-    const int n = MultiByteToWideChar(CP_ACP, 0, s.c_str(), -1, nullptr, 0);
-    std::wstring w(size_t(n > 0 ? n : 1), L'\0');
-    MultiByteToWideChar(CP_ACP, 0, s.c_str(), -1, &w[0], n);
-    w.resize(wcslen(w.c_str()));
-    return w;
 }
 
 // Medientyp freigeben (FreeMediaType der DirectShow-Basisklassen, die wir nicht benutzen).

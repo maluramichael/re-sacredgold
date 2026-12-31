@@ -15,6 +15,8 @@
 #include "core/inflate.h"
 #include "game/save_io.h"
 #include "model/grn.h"
+#include "mods/mod_set.h"
+#include "re/launcher/system.h"
 
 using namespace sacred;
 using sacred::test::check;
@@ -113,6 +115,53 @@ SACRED_TEST(core_vfs_overlay) {
     check(read_file(vfs.require("bin/World.bin")) == std::vector<uint8_t>{2}, "ohne Mod-Datei das Original");
     check(vfs.find_all("bin/Balance.bin").size() == 2, "find_all findet beide Fundstellen");
     check(vfs.find("bin/gibtsnicht.bin").empty(), "fehlende Datei gibt leeren Pfad");
+}
+
+// Paths are UTF-8 inside the engine: a folder with letters of three alphabets, which no Windows code page has together.
+SACRED_TEST(core_file_names_utf8) {
+    const std::string dir = path_join(temp_directory(), "sacred Müller Сакред 神聖");
+    const std::string name = "Größe Привет 日本.txt", file = path_join(dir, name), copy = path_join(dir, "copy.txt");
+    remove_file(file);
+    remove_file(copy);
+    remove_directory(dir);
+
+    check(make_directory(dir) && directory_exists(dir), "folder created");
+#ifdef _WIN32
+    // Bytes read in the code page of the system would come back unchanged too, only the real name tells.
+    wchar_t temp[MAX_PATH] = {};
+    GetTempPathW(MAX_PATH, temp);
+    check(GetFileAttributesW((std::wstring(temp) + L"sacred Müller Сакред 神聖").c_str()) != INVALID_FILE_ATTRIBUTES,
+          "the folder has this name on the disk");
+#endif
+    write_file(file, {1, 2, 3});
+    const std::vector<DirEntry> list = list_directory(dir);
+    check(list.size() == 1 && list[0].name == name && !list[0].is_dir, "the name comes back unchanged");
+    check(file_exists(file) && read_file(file) == std::vector<uint8_t>{1, 2, 3}, "written and read");
+    check(write_file_atomic(file, {4, 5}) && list_directory(dir).size() == 1, "replaced, no temporary file left");
+    check(RandomAccessFile(file).read_at(1, 1) == std::vector<uint8_t>{5}, "read at a position");
+    check(copy_file(file, copy) && read_file(copy) == std::vector<uint8_t>{4, 5}, "copied");
+    check(remove_file(copy) && remove_file(file) && !file_exists(file), "files deleted");
+    check(remove_directory(dir) && !directory_exists(dir), "folder deleted");
+}
+
+// load_order.txt as the launcher writes it (UTF-8) and as an old editor does (code page of the system).
+SACRED_TEST(core_load_order_encodings) {
+    const std::string folder = "Müller", mods = path_join(temp_directory(), "sacred_load_order_test");
+    const std::string order = path_join(mods, "load_order.txt");
+    make_directory(mods);
+    make_directory(path_join(mods, folder));
+    std::vector<std::string> lines{folder};
+    std::string ansi;
+    if (re::launcher::to_ansi(folder, &ansi)) lines.push_back(ansi);
+    for (const std::string& line : lines) {
+        write_file(order, std::vector<uint8_t>(line.begin(), line.end()));
+        const auto set = ModSet::load("", mods);
+        check(set->mods().size() == 1 && set->mods()[0].folder == folder,
+              "the mod folder is found, " + std::to_string(line.size()) + " bytes in load_order.txt");
+    }
+    remove_file(order);
+    remove_directory(path_join(mods, folder));
+    remove_directory(mods);
 }
 
 // Pins the three CRC-32 copies to the standard before they are replaced by one shared function.

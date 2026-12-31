@@ -2,6 +2,8 @@
 
 #include <cmath>
 
+#include "core/file.h"
+
 namespace sacred {
 
 bool WalkTrace::open(const std::string& path, int type) {
@@ -9,7 +11,7 @@ bool WalkTrace::open(const std::string& path, int type) {
     type_ = type;
     last_.clear();
     frames_ = 0;
-    file_.reset(std::fopen(path.c_str(), "w"));
+    file_.reset(open_file(path, "w"));
     return on();
 }
 

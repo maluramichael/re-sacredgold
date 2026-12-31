@@ -113,7 +113,7 @@ AutopilotHost::AutopilotHost(const AutopilotOptions& opt, ShellParts parts) : op
     remove_files(save_dir(), "GAME*.RSG");
     remove_files(path_join(opt_.out, "shots"), "*.bmp");
     log_open(path_join(opt_.out, "sacred.log"));
-    report_ = std::fopen(path_join(opt_.out, "autopilot.txt").c_str(), "wb");
+    report_ = open_file(path_join(opt_.out, "autopilot.txt"), "wb");
     pilot_ = std::make_unique<flow::Autopilot>(flow::load_routes(opt_.routes, opt_.hero_class),
                                                path_join(opt_.out, "shots"), [this](const std::string& line) {
                                                    if (!report_) return;

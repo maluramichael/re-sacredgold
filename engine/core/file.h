@@ -1,11 +1,24 @@
 #pragma once
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <vector>
 
 #include "core/bytes.h"
 
 namespace sacred {
+
+// Every path in the engine is UTF-8, also the names from list_directory. Only the functions that call the system
+// convert it (Windows: UTF-16 and the W functions).
+#ifdef _WIN32
+std::wstring widen(const std::string& utf8);
+std::string narrow(const std::wstring& text);
+#endif
+// std::fopen for such a path, nullptr if it does not open.
+std::FILE* open_file(const std::string& path, const char* mode);
+// Text of a hand-written file: bytes that are no valid UTF-8 are read in the code page of the system (Windows),
+// elsewhere they stay as they are.
+std::string utf8_or_ansi(const std::string& text);
 
 // Liest eine ganze Datei. Wirft std::runtime_error mit Pfad, wenn das nicht geht.
 std::vector<uint8_t> read_file(const std::string& path);

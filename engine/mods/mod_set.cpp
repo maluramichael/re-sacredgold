@@ -368,7 +368,7 @@ ModInfo read_mod_info(const std::string& folder, const std::string& dir) {
     const std::string ini = path_join(dir, "mod.ini");
     if (!file_exists(ini)) return info;
     try {
-        const std::map<std::string, std::string> kv = parse_mod_ini(read_text(ini));
+        const std::map<std::string, std::string> kv = parse_mod_ini(utf8_or_ansi(read_text(ini)));
         info.has_ini = true;
         auto get = [&kv](const char* a, const char* b) {
             auto it = kv.find(a);
@@ -545,6 +545,7 @@ std::shared_ptr<const ModSet> ModSet::load(const std::string& game_dir, const st
     std::vector<std::string> lines;
     try {
         lines = split_lines(read_text(order));
+        for (std::string& line : lines) line = utf8_or_ansi(line);
     } catch (const std::exception& e) {
         log_line("Mods: %s", e.what());
         return load_lines(game_dir, mods_dir, {}, "");

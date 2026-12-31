@@ -7,6 +7,8 @@
 #include <cstdarg>
 #include <cstdio>
 
+#include "core/file.h"
+
 namespace sacred {
 namespace {
 FILE* g_log = nullptr;
@@ -14,7 +16,7 @@ FILE* g_log = nullptr;
 
 void log_open(const std::string& path) {
     if (g_log) std::fclose(g_log);
-    g_log = std::fopen(path.c_str(), "w");
+    g_log = open_file(path, "w");
 }
 
 void log_line(const char* fmt, ...) {

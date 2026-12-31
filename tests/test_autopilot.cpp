@@ -21,6 +21,7 @@
 #include "game/session.h"
 #include "interact/interaction.h"
 #include "platform/window.h"
+#include "re/launcher/system.h"
 
 using namespace sacred;
 using namespace sacred::flow;
@@ -610,5 +611,40 @@ SACRED_TEST_DATA(autopilot_playthrough) {
         if (at != std::string::npos) last = text.substr(at, text.find('\n', at) - at);
     }
     check(int(code) == want, "Autopilot kommt so weit wie vermerkt (Code " + std::to_string(code) + ") " + last);
+}
+
+namespace {
+void remove_tree(const std::string& dir) {
+    for (const DirEntry& e : list_directory(dir))
+        e.is_dir ? remove_tree(path_join(dir, e.name)) : void(remove_file(path_join(dir, e.name)));
+    remove_directory(dir);
+}
+}  // namespace
+
+// The game in a folder whose name no western code page has: program folder, saves, log and report lie in it.
+SACRED_TEST_DATA(autopilot_cyrillic_folder) {
+    const std::string dir = path_join(temp_directory(), "sacred Игра"), exe = path_join(dir, "sacred.exe");
+    const std::string out = path_join(dir, "Отчёт"), report = path_join(out, "autopilot.txt");
+    make_directory(dir);
+    if (!copy_file(path_join(exe_directory(), "sacred.exe"), exe)) {
+        check(false, "sacred.exe is missing next to the test (tools/build.py)");
+        return;
+    }
+    remove_file(report);
+    re::launcher::Run run;
+    run.exe = exe;
+    run.args = {"-autopilot", "-data", game_dir, "-routes", route_dir(), "-autopilot-out", out};
+    run.dir = dir;
+    run.wait = true;
+    run.timeout_ms = 20 * 60 * 1000;
+    const char* before = std::getenv("SACRED_PLAY_TO");
+    SetEnvironmentVariableA("SACRED_PLAY_TO", "01_start");
+    const re::launcher::RunResult result = re::launcher::run(run);
+    SetEnvironmentVariableA("SACRED_PLAY_TO", before);
+    check(result.started && !result.timed_out && result.exit_code == 0,
+          "the first section is played: code " + std::to_string(result.exit_code) + " " + result.error);
+    check(file_exists(report), "the report lies in the folder");
+    check(file_exists(path_join(dir, "sacred.log")), "the log lies beside the program");
+    remove_tree(dir);
 }
 #endif
