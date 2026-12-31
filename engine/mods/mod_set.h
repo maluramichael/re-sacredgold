@@ -9,7 +9,7 @@
 //
 // Aufbau eines Mod-Ordners (Groß-/Kleinschreibung egal):
 //   mod.ini                     Name, Version, Autor, Beschreibung, Mindestversion der Engine, script/api (Lua)
-//   <script>                    Lua-Einstieg laut mod.ini (script = main.lua, api = 1), siehe mods/mod_scripts.h
+//   <script>                    Lua-Einstieg laut mod.ini (script = main.lua, api = 1), siehe game/mod_scripts.h
 //   textures/<NAME>.png|.tga    ersetzt alle Einträge "<NAME>.<endung>" in texture.pak/texture03.pak
 //   models/<NAME>.grn           ersetzt den Eintrag "<NAME>.GRN" in models.pak/models03.pak
 //   sounds/<nummer>.wav|.mp3    ersetzt den Eintrag dieser Nummer in sound.pak
@@ -29,7 +29,7 @@
 namespace sacred {
 
 // Engine-Stand für "min_engine" in mod.ini: Nummer des Meilensteins, mit dem die Mod-Schnittstelle zuletzt
-// gewachsen ist (eigene Festlegung, docs/module-mods.md). 0.16: Lua-Skripte der Mods (mods/mod_scripts.h).
+// gewachsen ist (eigene Festlegung, docs/module-mods.md). 0.16: Lua-Skripte der Mods (game/mod_scripts.h).
 constexpr const char* kEngineVersion = "0.16";
 // Version der Lua-Schnittstelle für "api" in mod.ini (docs/module-mods.md "Lua-API"). Ein Mod mit neuerer api
 // nimmt nicht teil; die Zahl wächst nur, wenn die Schnittstelle etwas verliert oder ändert, nicht bei Neuem.

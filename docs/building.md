@@ -122,10 +122,10 @@ Layers and rules are in [architecture.md](architecture.md).
 |---|---|
 | `engine/core` | bytes, files, inflate, images, log |
 | `engine/assets` | PAK container, textures, virtual file system with mod overlay |
-| `engine/mods` | load order, `mod.ini`, loose files replacing single archive entries, Lua scripts of mods |
+| `engine/mods` | load order, `mod.ini`, loose files replacing single archive entries |
 | `engine/world` | sectors, floor, statics, tiles, sprites, world drawing |
 | `engine/flow` | the session from the logos into the game, test scripts, the autopilot |
-| `engine/game`, `engine/scene` | game state and behaviour, drawing of the world and its models |
+| `engine/game`, `engine/scene` | game state and behaviour, Lua scripts of mods, drawing of the world and its models |
 | `engine/ui` | fonts, widgets, menus, loading, options, session browser |
 | `engine/net`, `master_server` | multiplayer: transport, protocol, host and players; the master server |
 | `engine/model` | Granny 1.2b models and animations, skinning |

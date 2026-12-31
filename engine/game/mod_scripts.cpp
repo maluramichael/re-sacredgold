@@ -1,4 +1,4 @@
-#include "mods/mod_scripts.h"
+#include "game/mod_scripts.h"
 
 #include <algorithm>
 #include <cstdio>

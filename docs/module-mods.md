@@ -13,7 +13,7 @@ Alles hier ist eigene Festlegung der Engine; das Original kennt keine Mods (open
 | `engine/gamedata/table_fields.h/.cpp` | benannte Felder von Items/Weapon/Creature, Auswertung einer Zelle, Anwenden der Mod-Zeilen |
 | `engine/script/assembler.h/.cpp` | NetScript-Assembler: Textform des Disassemblers zurück in Bytecode |
 | `app/preview_mods.cpp` | `sacred.exe -preview mods`: aktive Mods ins Log, NetScript-Funktionen als Text für Modder |
-| `engine/mods/mod_scripts.h/.cpp` | `ModScripts`: lädt die Lua-Skripte der aktiven Mods (je Mod ein `re::LuaHost`), liefert die Ereignisse `on_game_start` und `on_frame`; siehe "Lua-Skripte" |
+| `engine/game/mod_scripts.h/.cpp` | `ModScripts`: lädt die Lua-Skripte der aktiven Mods (je Mod ein `re::LuaHost`), liefert die Ereignisse `on_game_start` und `on_frame`; siehe "Lua-Skripte" |
 | anvil (`FetchContent`, fester Tag) | der gemeinsame Lua-Host `re::LuaHost` (`include/re/lua_host.h`, `include/re/mod_manifest.h`, `src/lua_host.cpp`, `src/mod_manifest.cpp`, Tests `tests/test_lua_host.cpp`); kennt weder Sacred noch ein anderes Spiel; Ziel `anvil::lua`, in `engine/CMakeLists.txt` gelinkt |
 | `third_party/lua/` in anvil | Lua 5.4.9 als Quelltext, `THIRD_PARTY.md` im Wurzelordner |
 | `tests/test_mods.cpp` | 8 Testfälle (siehe unten) |

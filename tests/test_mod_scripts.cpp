@@ -1,4 +1,4 @@
-// Lua-Skripte der Mods in sacred (engine/mods/mod_scripts, mod.ini script/api, Launcher-Liste). Der Lua-Host selbst
+// Lua-Skripte der Mods in sacred (engine/game/mod_scripts, mod.ini script/api, Launcher-Liste). Der Lua-Host selbst
 // ist in test_lua_host.cpp geprüft. Testdateien entstehen im Temp-Ordner, Spieldaten braucht nichts davon.
 #include "platform/os.h"
 
@@ -8,7 +8,7 @@
 
 #include "check.h"
 #include "core/file.h"
-#include "mods/mod_scripts.h"
+#include "game/mod_scripts.h"
 #include "mods/mod_set.h"
 #ifdef _WIN32
 #include "re/launcher/mods.h"
