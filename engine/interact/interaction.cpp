@@ -559,7 +559,7 @@ bool Interaction::base_trigger_record(const Record& r) {
 
 // FillChest: nur während eine Take:-Funktion für einen Behälter läuft
 bool Interaction::fill_chest_record(const Record& r) {
-    script::Interpreter& it = s_.interpreter();
+    const script::Interpreter& it = s_.interpreter();
     ++stats_.fill_records;
     if (!filling_) return false;
     FillOrder o;
@@ -585,7 +585,7 @@ bool Interaction::fill_chest_record(const Record& r) {
 
 // NPC_TalkTo: erstes 01 bekommt den Dialog 09 und spricht mit dem zweiten (HERO)
 bool Interaction::talk_to_record(const Record& r) {
-    script::Interpreter& it = s_.interpreter();
+    const script::Interpreter& it = s_.interpreter();
     const Operand* d = r.find(0x09);
     std::string a, b;
     int k = 0;
@@ -601,7 +601,7 @@ bool Interaction::talk_to_record(const Record& r) {
 
 // InfoPlayer: Modi 0 bis 3 zeigen ihren Text als Meldungszeile (OpenSacred "Other records")
 bool Interaction::info_player_record(const Record& r) {
-    script::Interpreter& it = s_.interpreter();
+    const script::Interpreter& it = s_.interpreter();
     std::vector<std::string> keys;
     int mode = -1;
     for (const Operand& op : r.operands) {
