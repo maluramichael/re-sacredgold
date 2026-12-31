@@ -135,8 +135,10 @@ UiSettings earlier_values() {
 
 SACRED_TEST(settings_file_of_an_earlier_build) {
     check(parse_settings(kEarlierFile) == earlier_values(), "every value of the earlier file is read");
-    check(format_settings(earlier_values(), kEarlierFile) == std::string(kEarlierFile) + "cheats = 0\n",
-          "the new setting is added to the earlier file");
+    const std::string saved = format_settings(earlier_values(), kEarlierFile);
+    check(saved.find("resolution =") == std::string::npos && saved.find("width = 2560\n") != std::string::npos &&
+              saved.find("height = 1080\n") != std::string::npos && saved.find("cheats = 0\n") != std::string::npos,
+          "the earlier file is migrated to shared keys and the new setting is added");
 }
 
 SACRED_TEST(settings_file_comments) {

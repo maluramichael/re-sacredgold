@@ -158,8 +158,8 @@ SACRED_TEST(net_settings) {
     const UiSettings bad = parse_settings("master_server = evil host;rm\nnet_port = 0\n", s);
     check(bad.master_server == s.master_server && bad.net_port == 27000, "kaputte Werte übergangen");
     check(!UiSettings{}.match_report && parse_settings("match_report = 1\n").match_report &&
-              !parse_settings("match_report = yes\n").match_report &&
+              parse_settings("match_report = yes\n").match_report &&
               parse_settings(format_settings(parse_settings("match_report = 1\n"))).match_report,
-          "match report: off by default, only 1 turns it on, kept in sacred.ini");
+          "match report accepts shared switch words and stays in sacred.ini");
     check(parse_settings("master_server =\n", s).master_server.empty(), "leerer Wert: kein Master-Server");
 }

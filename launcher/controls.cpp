@@ -2,16 +2,6 @@
 // Two ways, kept apart: a setting is stored in sacred.ini (the engine reads it itself), a developer switch is kept in
 // launcher.ini and appended to the command line; an empty one adds nothing. tests/test_launcher.cpp reads the switches
 // from app/*.cpp and the keys from ui/settings and fails when one has no control.
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <SDL.h>
-#endif
-
-#include <algorithm>
-#include <set>
-#include <utility>
-
 #include "core/folders.h"
 #include "mods/mod_set.h"
 #include "re/launcher/performance.h"
@@ -63,58 +53,11 @@ std::function<std::string(const Model&, const std::string&)> accepted(const std:
     };
 }
 
-// The modes of the first screen, without a screen none (the field stays free to type).
-std::set<std::pair<int, int>> screen_modes() {
-    std::set<std::pair<int, int>> sizes;
-#ifdef _WIN32
-    DEVMODEW mode = {};
-    mode.dmSize = sizeof(mode);
-    for (DWORD i = 0; EnumDisplaySettingsW(nullptr, i, &mode); ++i)
-        sizes.insert({int(mode.dmPelsWidth), int(mode.dmPelsHeight)});
-#else
-    if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) return sizes;
-    SDL_DisplayMode mode = {};
-    for (int i = 0; i < SDL_GetNumDisplayModes(0); ++i)
-        if (SDL_GetDisplayMode(0, i, &mode) == 0) sizes.insert({mode.w, mode.h});
-    SDL_QuitSubSystem(SDL_INIT_VIDEO);  // counted: the window of the launcher keeps its own
-#endif
-    return sizes;
-}
-
-std::vector<Choice> screen_sizes() {
-    std::vector<Choice> out;
-    for (const auto& s : screen_modes()) {
-        if (s.first < 640 || s.second < 480) continue;
-        const std::string text = std::to_string(s.first) + "x" + std::to_string(s.second);
-        out.push_back({text, text});
-    }
-    return out;
-}
-
 // Every key the engine names among those allowed.
 std::vector<Choice> keys_allowed(bool (*allowed)(int)) {
     std::vector<Choice> out;
     for (int vk = 1; vk < 255; ++vk)
         if (allowed(vk)) out.push_back({key_name(vk), key_name(vk)});
-    return out;
-}
-
-std::vector<Choice> window_modes() {
-    std::vector<Choice> out = {{"windowed", "Window"}, {"borderless", "Borderless full screen"}};
-#ifdef _WIN32
-    out.push_back({"exclusive", "Exclusive full screen"});
-#endif
-    return out;
-}
-
-std::vector<Choice> renderers() {
-    std::vector<Choice> out = {{"auto", "Automatic"}};
-#ifdef _WIN32
-    out.push_back({"d3d9", "Direct3D 9"});
-#elif defined(__APPLE__)
-    out.push_back({"metal", "Metal"});
-#endif
-    out.push_back({"gdi", "GDI (software)"});
     return out;
 }
 
@@ -132,8 +75,7 @@ void declare_game(Builder& b) {
     b.page = "game", b.group = "Start";
     b.ini(Kind::Check, "original_mode", "Original mode (1024x768, as in the original)")
         .with_help("No extras of the engine, no mods, films as in the original.");
-    b.ini(Kind::Check, "skip_intro", "Skip intro movies (logos and new-game intro)")
-        .with_help("No effect in original mode.");
+    re::launcher::add_skip_intro(b.model, "game", "", b.defaults.skip_intro).with_help("No effect in original mode.");
     b.ini(Kind::Check, "explore_map", "Record explored map");
     b.ini(Kind::Check, "violence", "Show violence").with_help(kNoEffect);
 
@@ -180,17 +122,20 @@ void declare_game(Builder& b) {
 
 void declare_picture(Builder& b) {
     b.page = "picture", b.group = "Window";
-    Control& size = b.ini(Kind::Choice, "resolution", "Resolution").with_choices(screen_sizes());
-    size.editable = true;
-    size.with_help("Window or exclusive screen mode, 320x240 to 16384x16384.")
-        .with_check([](const Model&, const std::string& v) {
-            int w = 0, h = 0;
-            return re::launcher::parse_size(v, &w, &h) && w >= 320 && h >= 240 ? std::string()
-                                                                               : "Use width x height, 320x240 or more.";
-        });
-    b.ini(Kind::Choice, "window", "Window mode").with_choices(window_modes());
-    b.ini(Kind::Choice, "renderer", "Renderer").with_choices(renderers());
-    b.ini(Kind::Check, "vsync", "Vertical sync");
+    re::launcher::add_window_size(b.model, "game", "", b.defaults.width, b.defaults.height)
+        .formerly_joined("", "resolution");
+    const bool supports_exclusive = true;
+    re::launcher::add_window_mode(b.model, "game", "", supports_exclusive, "windowed")
+        .formerly("", "window", {{"exclusive", "fullscreen"}});
+    std::vector<std::string> renderer_values{"auto"};
+#ifdef _WIN32
+    renderer_values.push_back("d3d9");
+#elif defined(__APPLE__)
+    renderer_values.push_back("metal");
+#endif
+    renderer_values.push_back("gdi");
+    re::launcher::add_renderer(b.model, "game", "", renderer_values, b.defaults.renderer);
+    re::launcher::add_vsync(b.model, "game", "", b.defaults.vsync);
 
     b.group = "Interface";
     b.ini(Kind::Choice, "ui_scale", "Interface size")
@@ -216,7 +161,7 @@ void declare_picture(Builder& b) {
 
 void declare_sound(Builder& b) {
     b.page = "sound", b.group = "Volume";
-    b.ini(Kind::Slider, "music_volume", "Music").with_range(0, 100).whole = true;
+    re::launcher::add_volume(b.model, "game", "", re::settings::Volume::Music, b.defaults.music_volume);
     b.ini(Kind::Slider, "sfx_volume", "Effects").with_range(0, 125).whole = true;
     b.ini(Kind::Slider, "voice_volume", "Voices").with_range(0, 125).with_help(kNoEffect).whole = true;
     b.group = "Device";
@@ -237,7 +182,7 @@ void declare_controls(Builder& b) {
         .with_help("Never in original mode.");
     b.ini(Kind::Check, "quick_cast", "Quick cast")
         .with_help("The key of a combat art slot casts at the pointer. Never in original mode.");
-    b.ini(Kind::Choice, "menu_key", "Key of the in-game menu").with_choices(keys_allowed(menu_key_allowed));
+    re::launcher::add_menu_key(b.model, "game", "", key_name(b.defaults.menu_key));
 
     // Two keys per action; "none" is free. In original mode the keys of the original apply.
     std::vector<std::string> names{"none"};

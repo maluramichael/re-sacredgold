@@ -102,6 +102,7 @@ ui::Theme theme() {
 }
 
 std::string ini_value(const UiSettings& settings, const std::string& key) {
+    if (key == "resolution") return std::to_string(settings.width) + "x" + std::to_string(settings.height);
     for (const auto& line : settings_values(settings))
         if (line.first == key) return line.second;
     return std::string();
@@ -153,9 +154,6 @@ std::optional<std::string> Launcher::read_value(const Control& control, const re
 bool Launcher::write_value(const Control& control, re::launcher::IniFile& ini, const std::string& ini_id) {
     if (ini_id != "game") return re::launcher::Launcher::write_value(control, ini, ini_id);
     Control c = control;
-    int width = 0, height = 0;
-    if (c.id == "resolution" && re::launcher::parse_size(c.value, &width, &height))
-        c.value = std::to_string(width) + "x" + std::to_string(height);
     if (c.id == "loot_hide_types") c.value = without_spaces(c.value);
     if (c.kind == Kind::Keys && c.value.empty()) c.value = "none";  // an empty value would give the default key
     re::IniFile engine = settings_ini(ini.text());

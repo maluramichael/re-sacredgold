@@ -22,7 +22,7 @@ Outside Windows it offers no exclusive full screen and no Direct3D renderer, and
 |---|---|
 | Front | game folder and its state, "Close the launcher when the game starts", Play |
 | Game | original mode, intro, explored map, violence, Cheats, the engine's extras, saving, loot names |
-| Picture | resolution, window mode, renderer, VSync, interface size, map opacity, detail |
+| Picture | width and height, window mode, renderer, VSync, interface size, map opacity, detail |
 | Sound | volumes, device |
 | Controls | pick-up, targeting, waystones, quick cast, menu key, the 30 key bindings |
 | Online | player name, master server, port, anonymous match report (off, with an example), connection |

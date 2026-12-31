@@ -116,7 +116,7 @@ std::set<std::string> switches_in(const std::string& source) {
 // Switches that a control covers in another form: the launcher writes the setting (-res and -skipintro would overrule
 // the original mode) or passes the folder itself.
 const std::pair<const char*, const char*> kAlias[] = {
-    {"-data", "game_dir"},        {"-mods", "mods_dir"},           {"-res", "resolution"},
+    {"-data", "game_dir"},        {"-mods", "mods_dir"},           {"-res", "window_size"},
     {"-fullscreen", "window"},    {"-exclusive", "window"},        {"-vsync", "vsync"},
     {"-renderer", "renderer"},    {"-original", "original_mode"},  {"-skipintro", "skip_intro"},
     {"-master", "master_server"}, {"-name", "player_name"},        {"-port", "net_port"},
@@ -247,6 +247,9 @@ SACRED_TEST(launcher_switches) {
     check(missing.empty(), "every engine switch has a control, without:" + joined(missing));
     check(!rig.launcher.model.uncovered_switches({"-not-there"}).empty(), "the check notices a new switch");
     check(re::launcher::standard_problems(rig.launcher.model).empty(), "standard launcher pages");
+    // Effects and voice mirror the original F10 sliders, whose documented scale is 0 to 125.
+    check(re::launcher::setting_problems(rig.launcher.model, {"sfx_volume", "voice_volume"}).empty(),
+          "shared launcher settings use the anvil keys and values");
     const std::vector<std::string> stale = stale_launcher_switches(rig.launcher.model, audit.found);
     check(stale.empty(), "no control or alias for a switch the engine does not know:" + joined(stale));
     remove_tree(dir);
@@ -287,11 +290,14 @@ static bool values_match(const core::Control& control, const std::string& key) {
 static bool control_matches_settings(const core::Control& control, const std::set<std::string>& keys) {
     if (control.ini.empty() || control.ini[0].ini != "game") return true;
     const std::string& key = control.ini[0].key;
+    if (control.id == "window_size")
+        return keys.count("width") && keys.count("height") && control.ini.size() == 2 &&
+               control.ini[1].key == "height" && control.initial == "1280x720";
     return keys.count(key) && control.initial == shell::ini_value(UiSettings{}, key) && values_match(control, key);
 }
 
 static bool reads_existing_settings(const core::Model& model) {
-    return model.value("resolution") == "2560x1080" && model.value("vsync") == "0" &&
+    return model.value("window_size") == "2560x1080" && model.value("vsync") == "0" &&
            model.value("ui_scale") == "1.25" && model.value("music_volume") == "33" &&
            model.value("net_port") == "26180";
 }
@@ -308,7 +314,8 @@ static bool saved_engine_values_match(const UiSettings& settings) {
 
 static bool preserved_file_content(const std::string& text) {
     return text.find("# mine\n") == 0 && text.find("future_key = 7\n") != std::string::npos &&
-           text.find("resolution = 1920x1080\n") != std::string::npos;
+           text.find("width = 1920\n") != std::string::npos && text.find("height = 1080\n") != std::string::npos &&
+           text.find("resolution =") == std::string::npos;
 }
 
 SACRED_TEST(launcher_ini_keys) {
@@ -321,6 +328,7 @@ SACRED_TEST(launcher_ini_keys) {
     const std::regex read("key == \"([a-z_0-9]+)\"|\\{\"([a-z_0-9]+)\",\\s*&GameOptions");
     for (std::sregex_iterator it(source.begin(), source.end(), read), end; it != end; ++it)
         keys.insert((*it)[1].matched ? (*it)[1].str() : (*it)[2].str());
+    keys.erase("resolution");  // old joined key, covered by window_size.formerly_joined
     check(keys.size() >= 70, "keys of sacred.ini found: " + std::to_string(keys.size()));
     std::vector<std::pair<std::string, std::string>> wanted;
     wanted.reserve(keys.size());
@@ -357,11 +365,14 @@ SACRED_TEST(launcher_ini_roundtrip) {
         core::Model& m = rig.launcher.model;
         check(reads_existing_settings(m), "values of the file, also below a [section]");
         check(ignores_old_developer_values(m), "developer switches from an older launcher are ignored");
-        check(rig.launcher.save() && read_text(ini) == hand, "saving without a change leaves sacred.ini as it is");
+        check(rig.launcher.save() && read_text(ini).find("resolution =") == std::string::npos &&
+                  read_text(ini).find("width = 2560\n") != std::string::npos &&
+                  read_text(ini).find("height = 1080\n") != std::string::npos,
+              "saving an old joined size migrates it to width and height");
 
         m.set("vsync", "1");
         m.set("music_volume", "70");
-        m.set("resolution", "1920 x 1080");
+        m.set("window_size", "1920 x 1080");
         m.set("key_map", "");
         m.set("quick_cast", "1");
         m.set("cheats", "1");
@@ -407,7 +418,7 @@ SACRED_TEST_DATA(launcher_command_line) {
           "nothing set: only the folders:" + joined(args));
 
     for (const auto& pair : std::vector<std::pair<std::string, std::string>>{
-             {"resolution", "1920x1080"}, {"cheats", "1"}, {"net_port", "26000"}, {"mods_dir", "mods-test"}})
+             {"window_size", "1920x1080"}, {"cheats", "1"}, {"net_port", "26000"}, {"mods_dir", "mods-test"}})
         m.set(pair.first, pair.second);
     args = core::split_command_line(core::join_command_line(rig.launcher.arguments()));
     check(!has(args, "-res") && !has(args, "-port") && has(args, "-mods"),
@@ -419,8 +430,8 @@ SACRED_TEST_DATA(launcher_command_line) {
     check(!has(args, "-res") && !has(args, "-port"),
           "original mode drops settings that change the original:" + joined(args));
 
-    for (const char* bad :
-         {"resolution=100x100", "resolution=abc", "player_name=a#b", "master_server=a b", "loot_hide_types=nothing"}) {
+    for (const char* bad : {"window_size=100x100", "window_size=abc", "player_name=a#b", "master_server=a b",
+                            "loot_hide_types=nothing"}) {
         const std::string pair = bad;
         const size_t eq = pair.find('=');
         const std::string before = m.value(pair.substr(0, eq));
@@ -432,7 +443,7 @@ SACRED_TEST_DATA(launcher_command_line) {
     m.set("original_mode", "0");
     check(rig.launcher.play() && !has(rig.launcher.started, "-res"), "Play starts the engine with sacred.ini settings");
     Rig later(dir, {"-data", game_dir});
-    check(later.launcher.model.value("resolution") == "1920x1080" && later.launcher.model.value("cheats") == "1",
+    check(later.launcher.model.value("window_size") == "1920x1080" && later.launcher.model.value("cheats") == "1",
           "settings are remembered");
     remove_tree(dir);
 }

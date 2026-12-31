@@ -15,7 +15,7 @@ The engine reads your game folder and never writes into its `Save` folder. macOS
 `re-sacredgold-launcher` sits next to the engine. On Windows the setup points the shortcuts at it and adds "re-sacredgold (direct)" for the engine alone. Its pages hold every setting of `sacred.ini` and every start switch, key bindings included.
 
 - **Play** saves the mod order, `sacred.ini` and `launcher.ini` and starts the game.
-- **Picture:** resolution (a mode of the monitor or any typed size), window, borderless or exclusive full screen, renderer, interface size, VSync. Alt+Enter switches while the game runs.
+- **Picture:** size (a monitor mode or any typed width and height), windowed, borderless or exclusive full screen, renderer, interface size, VSync. In `sacred.ini`, the exclusive mode is `window = fullscreen`. Alt+Enter switches while the game runs.
 - **Game:** the Cheats check unlocks the Cheats tab of the in-game menu for testing.
 
 Details (German): [launcher.md](launcher.md).

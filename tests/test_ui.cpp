@@ -921,6 +921,23 @@ SACRED_TEST(ui_settings_file) {
     s.renderer = "gdi";
     const UiSettings back = parse_settings(format_settings(s));
     check(back == s, "Einstellungen: schreiben und lesen ergibt dasselbe");
+    const std::string release_019 =
+        "resolution = 1920x1080\nwindow = exclusive\nvsync = yes\nskip_intro = true\ncheats = 1\n";
+    const std::string shared_keys =
+        "width = 1920\nheight = 1080\nwindow = fullscreen\nvsync = 1\nskip_intro = 1\ncheats = 1\n";
+    check(parse_settings(release_019) == parse_settings(shared_keys),
+          "release 0.19.0 keys and shared launcher keys load the same settings");
+    const std::string migrated = format_settings(parse_settings(release_019), release_019);
+    check(migrated.find("resolution =") == std::string::npos && migrated.find("width = 1920\n") != std::string::npos &&
+              migrated.find("height = 1080\n") != std::string::npos &&
+              migrated.find("window = fullscreen\n") != std::string::npos,
+          "saving release 0.19.0 settings migrates to shared keys");
+    const std::string duplicated_size =
+        format_settings(parse_settings("resolution = 1600x900\nresolution = 1920x1080\n"),
+                        "resolution = 1600x900\nresolution = 1920x1080\n");
+    check(duplicated_size.find("resolution =") == std::string::npos &&
+              duplicated_size.find("width = 1920\n") != std::string::npos,
+          "duplicate old size keys migrate using the last value");
     const UiSettings junk = parse_settings(
         "# x\nresolution = 12x9\nwindow = fliegend\nvsync = 2\nui_scale = auto\n"
         "music_volume = 101\nunbekannt = 1\nresolution=800x600\n");

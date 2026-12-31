@@ -6,6 +6,7 @@
 #include "core/file.h"
 #include "core/folders.h"
 #include "flow/save_store.h"
+#include "re/settings_keys.h"
 #include "re/strings.h"
 #include "ui/key_names.h"
 
@@ -85,6 +86,7 @@ bool parse_key_setting(const std::string& key, const std::string& value, UiSetti
 }
 
 using Values = std::vector<std::pair<std::string, std::string>>;
+constexpr const char* kOldResolutionKey = "resolution";
 
 std::string flag(bool on) {
     return on ? "1" : "0";
@@ -107,6 +109,8 @@ void add_key_values(const UiSettings& s, Values& out) {
 }
 
 bool apply_flag_setting(const std::string& key, const std::string& value, UiSettings& s) {
+    const auto parsed = re::settings::parse_switch(value);
+    if (!parsed) return false;
     const std::pair<const char*, bool UiSettings::*> fields[] = {
         {"vsync", &UiSettings::vsync},
         {"ui_integer", &UiSettings::ui_integer},
@@ -126,8 +130,7 @@ bool apply_flag_setting(const std::string& key, const std::string& value, UiSett
     };
     for (const auto& field : fields) {
         if (key != field.first) continue;
-        int n = 0;
-        if (parse_int(value, &n) && (n == 0 || n == 1)) s.*(field.second) = n != 0;
+        s.*(field.second) = *parsed;
         return true;
     }
     return false;
@@ -148,7 +151,7 @@ void apply_window_mode(const std::string& value, UiSettings& s) {
         s.mode = WindowMode::Windowed;
     else if (value == "borderless")
         s.mode = WindowMode::Borderless;
-    else if (value == "exclusive")
+    else if (value == "exclusive" || value == "fullscreen")
         s.mode = WindowMode::Exclusive;
 }
 
@@ -164,7 +167,15 @@ void apply_ui_scale(const std::string& value, UiSettings& s) {
 
 bool apply_display_setting(const std::string& key, const std::string& value, UiSettings& s) {
     int n = 0;
-    if (key == "resolution") return apply_resolution(value, s);
+    if (key == kOldResolutionKey) return apply_resolution(value, s);
+    if (key == "width") {
+        if (parse_int(value, &n) && n >= 320 && n <= 16384) s.width = n;
+        return true;
+    }
+    if (key == "height") {
+        if (parse_int(value, &n) && n >= 240 && n <= 16384) s.height = n;
+        return true;
+    }
     if (key == "window") {
         apply_window_mode(value, s);
         return true;
@@ -278,7 +289,7 @@ const char* window_mode_key(WindowMode m) {
         case WindowMode::Borderless:
             return "borderless";
         case WindowMode::Exclusive:
-            return "exclusive";
+            return "fullscreen";
     }
     return "windowed";
 }
@@ -290,7 +301,8 @@ std::vector<std::pair<std::string, std::string>> settings_values(const UiSetting
     else
         std::snprintf(scale, sizeof(scale), "auto");
     Values out = {
-        {"resolution", std::to_string(s.width) + "x" + std::to_string(s.height)},
+        {re::settings::kWidthKey, std::to_string(s.width)},
+        {re::settings::kHeightKey, std::to_string(s.height)},
         {"window", window_mode_key(s.mode)},
         {"vsync", flag(s.vsync)},
         {"ui_scale", scale},
@@ -358,6 +370,8 @@ std::string format_settings(const UiSettings& s, const std::string& existing) {
         const char* gap = from == 0 && !value.empty() ? " " : "";  // there was a comment and no value
         ini.set("", key, value + gap + old.substr(from));
     }
+    while (ini.remove("", kOldResolutionKey)) {
+    }
     return settings_ini_text(ini);
 }
 
@@ -366,6 +380,7 @@ namespace {}  // namespace
 UiSettings parse_settings(const std::string& text, const UiSettings& base) {
     UiSettings s = base;
     const re::IniFile ini = settings_ini(text);
+    if (const auto old_size = ini.get("", kOldResolutionKey)) apply_resolution(*old_size, s);
     for (const auto& known : settings_values(base)) {
         std::optional<std::string> value = ini.get("", known.first);
         if (!value) continue;
