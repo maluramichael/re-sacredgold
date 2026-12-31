@@ -55,14 +55,14 @@ std::string run_game(const std::vector<std::string>& args, bool& ended) {
 }
 #else
 // Runs the program and returns what it prints, its log included. ended: it left by itself with exit code 0.
-std::string run_game(const std::vector<std::string>& given, bool& ended) {
+std::string run_game(const std::vector<std::string>& args, bool& ended) {
     ended = false;
-    std::vector<std::string> args = given;  // execv wants mutable strings
+    std::vector<std::string> owned = args;  // execv wants mutable strings
     int ends[2];
     if (pipe(ends) != 0) return "";
     std::vector<char*> argv;
-    argv.reserve(args.size() + 1);
-    for (std::string& a : args) argv.push_back(a.data());
+    argv.reserve(owned.size() + 1);
+    for (std::string& a : owned) argv.push_back(a.data());
     argv.push_back(nullptr);
     const pid_t child = fork();
     if (child == 0) {
