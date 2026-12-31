@@ -50,6 +50,152 @@ std::shared_ptr<const GrnFile> load_motion(const ModelPak& pak, const MdlEntry& 
     return std::make_shared<GrnFile>(parse_grn(ByteView(data.data(), data.size())));
 }
 
+// Mouse, keys and script steps of the preview: walking, camera and zoom.
+struct PreviewControl {
+    game::Terrain& terrain;
+    game::Game& game;
+    game::View& view;
+    double zoom_base;
+    bool follow = true;
+    bool prev_left = false, prev_keys[4] = {}, prev_zin = false, prev_zout = false;
+    double press_time = -1, reorder = 0;
+
+    bool click_at(double mx, double my) {
+        game::CellPos c;
+        if (!game::screen_to_cell(terrain, view, mx, my, game.hero().floor, c)) return false;
+        const bool ok = game.walk_to_cell(c);
+        log_line("Klick %.0f,%.0f -> Zelle %d,%d Ebene %d: %s (%zu Zellen%s%s)", mx, my, c.x, c.y, c.floor,
+                 ok ? "Weg" : "kein Weg", game.last_path().cells.size(), game.last_path().straight ? ", gerade" : "",
+                 game.last_path().partial ? ", Teilweg" : "");
+        return ok;
+    }
+
+    // The steps of the test script that are due; true: quit.
+    bool play(const std::vector<game::ScriptStep>& steps, std::vector<std::string>& shots) {
+        bool quit = false;
+        for (const game::ScriptStep& s : steps) {
+            switch (s.kind) {
+                case game::ScriptStep::Kind::Click:
+                    click_at(s.v[0], s.v[1]);
+                    break;
+                case game::ScriptStep::Kind::Cell: {
+                    double px = 0, py = 0;
+                    game::cell_to_screen(terrain, view, int(s.v[0]), int(s.v[1]), game.hero().floor, px, py);
+                    click_at(px, py);
+                    break;
+                }
+                case game::ScriptStep::Kind::Walk: {
+                    const bool ok =
+                        game.walk_to_cell(game::CellPos{int(s.v[0]), int(s.v[1]), s.count > 2 ? int(s.v[2]) : -1});
+                    log_line("walk %d,%d: %s", int(s.v[0]), int(s.v[1]), ok ? "Weg" : "kein Weg");
+                    break;
+                }
+                case game::ScriptStep::Kind::Hero:
+                    game.place_hero(game::CellPos{int(s.v[0]), int(s.v[1]), s.count > 2 ? int(s.v[2]) : 0});
+                    break;
+                case game::ScriptStep::Kind::Camera:
+                    follow = false;
+                    view.center_on_units(game::cell_center_units(int(s.v[0])), game::cell_center_units(int(s.v[1])));
+                    break;
+                case game::ScriptStep::Kind::Follow:
+                    follow = true;
+                    break;
+                case game::ScriptStep::Kind::Zoom:
+                    view.zoom = (std::max)(0.25, s.v[0]);
+                    break;
+                case game::ScriptStep::Kind::Shot:
+                    shots.push_back(s.text);
+                    break;
+                case game::ScriptStep::Kind::Quit:
+                    quit = true;
+                    break;
+            }
+        }
+        return quit;
+    }
+
+    // Maus: Linksklick läuft, gehalten nach 0,4 s alle 0,1 s neu (OpenSacred docs/re/movement.md "The hero's orders
+    // and its stop", 0x60F130).
+    void mouse(const Window& window, bool manual, double game_time, double dt) {
+        const bool left = manual && window.mouse_left() && window.mouse_seen();
+        if (left && !prev_left) {
+            press_time = game_time;
+            reorder = 0;
+            click_at(window.mouse_x() + 0.5, window.mouse_y() + 0.5);
+        } else if (left && game_time - press_time > 0.4) {
+            reorder -= dt;
+            if (reorder <= 0) {
+                reorder = 0.1;
+                click_at(window.mouse_x() + 0.5, window.mouse_y() + 0.5);
+            }
+        }
+        prev_left = left;
+    }
+
+    void keys(Window& window, bool manual, double dt, scene::WorldScene& scene) {
+        auto key = [&](int vk) { return manual && window.key_down(vk); };
+        const double cam_speed = (key(VK_SHIFT) ? 3000.0 : 900.0) / view.zoom;
+        double mx = 0, my = 0;
+        if (key(VK_LEFT) || key('A')) mx -= 1;
+        if (key(VK_RIGHT) || key('D')) mx += 1;
+        if (key(VK_UP) || key('W')) my -= 1;
+        if (key(VK_DOWN) || key('S')) my += 1;
+        if (mx != 0 || my != 0) {
+            follow = false;
+            view.cam_x += mx * cam_speed * dt;
+            view.cam_y += my * cam_speed * dt;
+        }
+        if (key('F')) follow = true;
+        const bool zin = key(VK_PRIOR), zout = key(VK_NEXT);
+        if (zin && !prev_zin) view.zoom = (std::min)(4.0, view.zoom * 1.25);
+        if (zout && !prev_zout) view.zoom = (std::max)(0.25, view.zoom / 1.25);
+        prev_zin = zin;
+        prev_zout = zout;
+        if (key('0')) view.zoom = zoom_base;
+        const int wheel = window.take_wheel();  // Mausrad (Window, WM_MOUSEWHEEL)
+        if (manual && wheel != 0)
+            view.zoom = (std::max)(0.25, (std::min)(4.0, view.zoom * std::pow(1.1, wheel / 120.0)));
+        bool* toggles[4] = {&scene.draw_floors, &scene.draw_statics, &scene.draw_shadows, &scene.draw_liquids};
+        for (int i = 0; i < 4; ++i) {
+            const bool k = key(VK_F1 + i);
+            if (k && !prev_keys[i]) *toggles[i] = !*toggles[i];
+            prev_keys[i] = k;
+        }
+    }
+};
+
+// Bilder pro Sekunde über Fenster von 2 s, längste Bildzeit (Ruckler) und Nachladen beim Zeichnen. Die ersten 10
+// Bilder (erster Aufbau mit Laden) zählen nicht.
+struct FrameMeter {
+    int frames = 0, total_frames = 0;
+    double window_start = 0, worst = 0, sum_ms = 0;
+    double fps = 0;
+    int sync_total = 0;
+
+    // true: a window of 2 s is full, fps is new.
+    bool count(double now, double frame_ms, const scene::SceneStats& st) {
+        if (++total_frames <= 10) {
+            window_start = now;
+            return false;
+        }
+        sync_total += st.sync_sectors + st.sync_textures;
+        ++frames;
+        sum_ms += frame_ms;
+        worst = (std::max)(worst, frame_ms);
+        if (now - window_start < 2.0) return false;
+        fps = frames / (now - window_start);
+        return true;
+    }
+
+    void restart(double now) {
+        frames = 0;
+        sum_ms = 0;
+        worst = 0;
+        sync_total = 0;
+        window_start = now;
+    }
+};
+
 int preview_game(const Options& opt, const Vfs& vfs) {
     Clock load_clock;
     WorldData world(vfs);
@@ -111,8 +257,8 @@ int preview_game(const Options& opt, const Vfs& vfs) {
     const char* zoom_arg = arg_value("-zoom");
     double zoom_base = zoom_arg ? (std::max)(0.25, std::atof(zoom_arg)) : game::default_zoom(view.height);
     view.zoom = zoom_base;
-    bool follow = true;
     view.center_on_units(game.hero().x, game.hero().y);
+    PreviewControl control{terrain, game, view, zoom_base};
 
     std::unique_ptr<game::TestScriptPlayer> script;
     if (const char* s = arg_value("-script"))
@@ -122,14 +268,8 @@ int preview_game(const Options& opt, const Vfs& vfs) {
 
     Clock clock;
     double last = 0, game_time = 0;
-    bool prev_left = false, prev_keys[4] = {}, prev_zin = false, prev_zout = false;
-    double press_time = -1, reorder = 0;
     bool shot_done = false;
-    // Messung
-    int frames = 0, total_frames = 0;
-    double window_start = 0, worst = 0, sum_ms = 0;
-    double fps = 0;
-    int sync_total = 0;
+    FrameMeter meter;
     while (window.pump_messages()) {
         const double now = clock.seconds();
         double dt = (std::min)(0.1, now - last);
@@ -142,107 +282,14 @@ int preview_game(const Options& opt, const Vfs& vfs) {
         view.width = renderer->width();
         view.height = renderer->height();
 
-        auto click_at = [&](double mx, double my) {
-            game::CellPos c;
-            if (!game::screen_to_cell(terrain, view, mx, my, game.hero().floor, c)) return false;
-            const bool ok = game.walk_to_cell(c);
-            log_line("Klick %.0f,%.0f -> Zelle %d,%d Ebene %d: %s (%zu Zellen%s%s)", mx, my, c.x, c.y, c.floor,
-                     ok ? "Weg" : "kein Weg", game.last_path().cells.size(),
-                     game.last_path().straight ? ", gerade" : "", game.last_path().partial ? ", Teilweg" : "");
-            return ok;
-        };
-
-        // Testskript
         std::vector<std::string> shots;
         bool quit = false;
-        if (script) {
-            for (const game::ScriptStep& s : script->due(int32_t(game_time * 1000.0))) {
-                switch (s.kind) {
-                    case game::ScriptStep::Kind::Click:
-                        click_at(s.v[0], s.v[1]);
-                        break;
-                    case game::ScriptStep::Kind::Cell: {
-                        double px = 0, py = 0;
-                        game::cell_to_screen(terrain, view, int(s.v[0]), int(s.v[1]), game.hero().floor, px, py);
-                        click_at(px, py);
-                        break;
-                    }
-                    case game::ScriptStep::Kind::Walk: {
-                        const bool ok =
-                            game.walk_to_cell(game::CellPos{int(s.v[0]), int(s.v[1]), s.count > 2 ? int(s.v[2]) : -1});
-                        log_line("walk %d,%d: %s", int(s.v[0]), int(s.v[1]), ok ? "Weg" : "kein Weg");
-                        break;
-                    }
-                    case game::ScriptStep::Kind::Hero:
-                        game.place_hero(game::CellPos{int(s.v[0]), int(s.v[1]), s.count > 2 ? int(s.v[2]) : 0});
-                        break;
-                    case game::ScriptStep::Kind::Camera:
-                        follow = false;
-                        view.center_on_units(game::cell_center_units(int(s.v[0])),
-                                             game::cell_center_units(int(s.v[1])));
-                        break;
-                    case game::ScriptStep::Kind::Follow:
-                        follow = true;
-                        break;
-                    case game::ScriptStep::Kind::Zoom:
-                        view.zoom = (std::max)(0.25, s.v[0]);
-                        break;
-                    case game::ScriptStep::Kind::Shot:
-                        shots.push_back(s.text);
-                        break;
-                    case game::ScriptStep::Kind::Quit:
-                        quit = true;
-                        break;
-                }
-            }
-        }
+        if (script) quit = control.play(script->due(int32_t(game_time * 1000.0)), shots);
 
-        // Maus: Linksklick läuft, gehalten nach 0,4 s alle 0,1 s neu (OpenSacred docs/re/movement.md "The hero's
-        // orders and its stop", 0x60F130).
         // Mit Testskript zählt keine Eingabe von Hand (wiederholbare Bilder), außer mit -script-input.
         const bool manual = !script || arg_flag("-script-input");
-        auto key = [&](int vk) { return manual && window.key_down(vk); };
-        const bool left = manual && window.mouse_left() && window.mouse_seen();
-        if (left && !prev_left) {
-            press_time = game_time;
-            reorder = 0;
-            click_at(window.mouse_x() + 0.5, window.mouse_y() + 0.5);
-        } else if (left && game_time - press_time > 0.4) {
-            reorder -= dt;
-            if (reorder <= 0) {
-                reorder = 0.1;
-                click_at(window.mouse_x() + 0.5, window.mouse_y() + 0.5);
-            }
-        }
-        prev_left = left;
-        // Tastatur
-        const double cam_speed = (key(VK_SHIFT) ? 3000.0 : 900.0) / view.zoom;
-        double mx = 0, my = 0;
-        if (key(VK_LEFT) || key('A')) mx -= 1;
-        if (key(VK_RIGHT) || key('D')) mx += 1;
-        if (key(VK_UP) || key('W')) my -= 1;
-        if (key(VK_DOWN) || key('S')) my += 1;
-        if (mx != 0 || my != 0) {
-            follow = false;
-            view.cam_x += mx * cam_speed * dt;
-            view.cam_y += my * cam_speed * dt;
-        }
-        if (key('F')) follow = true;
-        const bool zin = key(VK_PRIOR), zout = key(VK_NEXT);
-        if (zin && !prev_zin) view.zoom = (std::min)(4.0, view.zoom * 1.25);
-        if (zout && !prev_zout) view.zoom = (std::max)(0.25, view.zoom / 1.25);
-        prev_zin = zin;
-        prev_zout = zout;
-        if (key('0')) view.zoom = zoom_base;
-        const int wheel = window.take_wheel();  // Mausrad (Window, WM_MOUSEWHEEL)
-        if (manual && wheel != 0)
-            view.zoom = (std::max)(0.25, (std::min)(4.0, view.zoom * std::pow(1.1, wheel / 120.0)));
-        bool* toggles[4] = {&scene.draw_floors, &scene.draw_statics, &scene.draw_shadows, &scene.draw_liquids};
-        for (int i = 0; i < 4; ++i) {
-            const bool k = key(VK_F1 + i);
-            if (k && !prev_keys[i]) *toggles[i] = !*toggles[i];
-            prev_keys[i] = k;
-        }
+        control.mouse(window, manual, game_time, dt);
+        control.keys(window, manual, dt, scene);
         display.handle_toggle(window, *renderer);
 
         // Spiel
@@ -252,7 +299,7 @@ int preview_game(const Options& opt, const Vfs& vfs) {
         hero_model.pose(float(hero.clip_time));
         const double foot_x = game::units_to_px_x(hero.x, hero.y), foot_y = game::units_to_px_y(hero.x, hero.y);
         const double height = game.hero_height();
-        if (follow) {
+        if (control.follow) {
             view.cam_x = foot_x;
             // Bildmitte auf die Körpermitte (etwa 50 Modelleinheiten über dem Fuß).
             view.cam_y = foot_y - (height + 50.0) * game::kModelPixels * game::kViewCos;
@@ -295,40 +342,25 @@ int preview_game(const Options& opt, const Vfs& vfs) {
         }
         if (quit) break;
 
-        // Messung: Bilder pro Sekunde über Fenster von 2 s, längste Bildzeit (Ruckler) und Nachladen beim Zeichnen.
-        // Die ersten 10 Bilder (erster Aufbau mit Laden) zählen nicht.
-        const scene::SceneStats& st = scene.stats();
-        if (++total_frames <= 10) {
-            window_start = now;
-            continue;
-        }
-        sync_total += st.sync_sectors + st.sync_textures;
-        ++frames;
-        sum_ms += frame_ms;
-        worst = (std::max)(worst, frame_ms);
-        if (now - window_start >= 2.0) {
-            fps = frames / (now - window_start);
+        if (meter.count(now, frame_ms, scene.stats())) {
+            const scene::SceneStats& st = scene.stats();
             const scene::TexturePageStats& ps = pages.stats();
             log_line(
                 "Bilder/s %.1f (mittel %.2f ms, längste %.1f ms), %dx%d Zoom %.2f, Zelle %d,%d Ebene %d, Sektoren %zu "
                 "(%.1f MB, %llu sofort), Texturen %zu (%llu Seiten, %llu sofort, %llu ersetzt), beim Zeichnen "
                 "nachgeladen %d, Sprites %d, Auflagen %d, Boden %d",
-                fps, sum_ms / frames, worst, view.width, view.height, view.zoom, hero.cell_x(), hero.cell_y(),
-                hero.floor, store.size(), store.bytes() / 1048576.0,
+                meter.fps, meter.sum_ms / meter.frames, meter.worst, view.width, view.height, view.zoom, hero.cell_x(),
+                hero.cell_y(), hero.floor, store.size(), store.bytes() / 1048576.0,
                 static_cast<unsigned long long>(store.sync_loads()), ps.resident,
                 static_cast<unsigned long long>(ps.page_textures), static_cast<unsigned long long>(ps.sync_decodes),
-                static_cast<unsigned long long>(ps.evictions), sync_total, st.sprites, st.floor_patches,
+                static_cast<unsigned long long>(ps.evictions), meter.sync_total, st.sprites, st.floor_patches,
                 st.ground_cells);
             char title[256];
             std::snprintf(title, sizeof(title),
                           "Sacred Gold (re-sacredgold): Spiel, %s, %.0f Bilder/s, Zelle %d,%d Ebene %d, Zoom %.2f",
-                          renderer->name(), fps, hero.cell_x(), hero.cell_y(), hero.floor, view.zoom);
+                          renderer->name(), meter.fps, hero.cell_x(), hero.cell_y(), hero.floor, view.zoom);
             window.set_title(title);
-            frames = 0;
-            sum_ms = 0;
-            worst = 0;
-            sync_total = 0;
-            window_start = now;
+            meter.restart(now);
         }
     }
     return 0;
