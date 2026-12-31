@@ -44,6 +44,14 @@ struct OriginalSaveEdit {
         std::optional<HeroCombos> combos;
     } hero;
 
+    struct Inventory {
+        std::vector<HeroItem> items;
+        std::array<uint32_t, 19> worn{};
+        HeroContainer backpack;
+        uint32_t held = 0;
+    };
+    std::optional<Inventory> inventory;
+
     // Skriptvariablen nach Namen (Rohbytes wie im Skript); nur Variablen, die der Grundstand schon führt.
     std::map<std::string, int32_t> variables;
     // Questflags (+0x120) nach Index in der Questtabelle; Funktionen, die erledigt sind (+0x50), nach Index.

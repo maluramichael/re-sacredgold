@@ -18,9 +18,9 @@ class GameSession;
 // Spielkalenders. name und Bild (128 x 96, leer: das des Grundstands bleibt) sind die des neuen Spielstands, unix_time
 // die Uhr des Rechners (Sekunden seit 1970, Ortszeit).
 // Übernommen werden: Lage, Ebene, Sektor und Blickrichtung des Helden, Leben, Stufe, Erfahrung, Gold, verteilte und
-// freie Punkte, die Uhrzeit des Spielkalenders, alle Skriptvariablen, Questflags, erledigte Funktionen und die
-// aufgedeckte Karte. Nicht übernommen (der Grundstand behält sie): Gegenstände und ihre Plätze, Fertigkeiten und
-// Künste, Kreaturen, Truhen, Türen, Gegenstände am Boden, Questbuch, Pferd.
+// freie Punkte, Inventar samt Ausrüstung, Rucksackzellen, Werte, Sockeln und Namen, die Uhrzeit des Spielkalenders,
+// alle Skriptvariablen, Questflags, erledigte Funktionen und die aufgedeckte Karte. Nicht übernommen (der Grundstand
+// behält sie): Fertigkeiten und Künste, Kreaturen, Truhen, Türen, Gegenstände am Boden, Questbuch, Pferd.
 // Questflags und erledigte Funktionen stehen nach Index im Stand: nur wenn Quest- und Funktionstabelle des Grundstands
 // zum Skriptbaum der Sitzung passen (Zahl, Kennungen, Namen der erledigten), sonst fehlen sie und notes sagt es.
 OriginalSaveEdit make_original_edit(const GameSession& s, ByteView base, const std::string& name, int64_t unix_time,

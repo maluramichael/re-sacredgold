@@ -24,11 +24,17 @@ constexpr uint32_t kSecPicture = 0x93;
 constexpr uint32_t kSecObjects = 0xA0;
 constexpr uint32_t kSecQuests = 0xA1;
 constexpr uint32_t kSecSummary = 0xC3;
+constexpr uint32_t kSecContainers = 0x8D;
+constexpr uint32_t kSecCursor = 0x98;
 
 constexpr size_t kDirectory = 0x100, kSlots = 64, kFirstSection = kDirectory + 12 * kSlots;
 constexpr size_t kPictureBytes = 128 * 96 * 2;
 constexpr size_t kCreatureStream = 1229;  // wie creature_stream() im Leser: so viele Byte ab der Marke - 16
 constexpr uint32_t kSectorEntered = 0x20000;
+constexpr uint32_t kRecordMarker = 0xBAADBEEFu;
+constexpr uint32_t kObjectMarker = 0xFEEDF00Du;
+constexpr uint32_t kCarriedFlags = 0x402;
+constexpr size_t kContainerStride = 4448;
 
 template <typename T>
 void poke(Bytes& b, size_t at, T v) {
@@ -175,6 +181,169 @@ void edit_hero_check(Bytes& quests, const OriginalSave& base, const OriginalSave
     poke<uint32_t>(quests, at + 4, e.experience.value_or(was.experience) ^ key);
     poke<uint32_t>(quests, at + 8, e.gold.value_or(was.gold) ^ key);
     poke<uint32_t>(quests, at + 12, (e.level ? stored_level(*e.level) : was.level) ^ key);
+}
+
+void write_values(Bytes& bytes, size_t at, const ItemValues& v) {
+    size_t p = at;
+    auto u8 = [&](uint8_t x) { poke<uint8_t>(bytes, p++, x); };
+    auto u16 = [&](uint16_t x) {
+        poke<uint16_t>(bytes, p, x);
+        p += 2;
+    };
+    auto u32 = [&](uint32_t x) {
+        poke<uint32_t>(bytes, p, x);
+        p += 4;
+    };
+    u32(v.type);
+    u32(v.flags);
+    u32(v.price);
+    for (const uint8_t x : v.sockets) u8(x);
+    u8(v.required_level);
+    for (const uint8_t x : v.required) u8(x);
+    u8(v.level);
+    u8(v.skill);
+    u8(v.skill_level);
+    for (const uint16_t x : v.damage_min) u16(x);
+    for (const uint16_t x : v.damage_max) u16(x);
+    u16(uint16_t(v.attack));
+    u16(uint16_t(v.defense));
+    u16(uint16_t(v.value_30));
+    for (const int16_t x : v.resist) u16(uint16_t(x));
+    for (const uint16_t x : v.bonus_condition) u16(x);
+    for (const uint32_t x : v.bonus_effect) u32(x);
+    for (const int16_t x : v.bonus_value) u16(uint16_t(x));
+    for (const uint8_t x : v.legacy) u8(x);
+    u8(v.smith_level);
+    if (p - at != ItemValues::kSize) throw std::runtime_error("Spielstand schreiben: Wertesatz hat falsche Länge");
+}
+
+using InventoryItems = std::map<uint32_t, const HeroItem*>;
+
+InventoryItems inventory_items(const OriginalSaveEdit::Inventory& inventory) {
+    InventoryItems items;
+    for (const HeroItem& item : inventory.items)
+        if (!item.object_id || !items.emplace(item.object_id, &item).second)
+            throw std::runtime_error("Spielstand schreiben: doppelte oder leere Itemkennung");
+    return items;
+}
+
+std::map<uint32_t, size_t> item_markers(const Bytes& objects) {
+    std::map<uint32_t, size_t> markers;
+    for (size_t p = 4; p + 64 <= objects.size(); ++p) {
+        if (peek<uint32_t>(objects, p - 4) == kRecordMarker && peek<uint32_t>(objects, p) == kObjectMarker) {
+            markers.emplace(peek<uint32_t>(objects, p + 10), p);
+            p += 7;
+        }
+    }
+    return markers;
+}
+
+void edit_item_records(Bytes& objects, const OriginalSave& base, const OriginalSaveEdit::Inventory& inventory,
+                       const InventoryItems& items) {
+    const auto markers = item_markers(objects);
+    for (const auto& [id, item] : items) {
+        const auto found = markers.find(id);
+        if (found == markers.end()) throw std::runtime_error("Spielstand schreiben: Item fehlt im Grundstand");
+        const size_t m = found->second;
+        HeroItem original;
+        size_t end = 0;
+        if (!read_hero_item(ByteView(objects.data(), objects.size()), m, original, &end) ||
+            original.socketed.size() != item->socketed.size())
+            throw std::runtime_error("Spielstand schreiben: Itemrecord oder Sockelzahl passt nicht zum Grundstand");
+        poke<uint32_t>(objects, m + 10, id);
+        poke<uint32_t>(objects, m + 14, item->type);
+        poke<uint32_t>(objects, m + 18, kCarriedFlags);
+        poke<int32_t>(objects, m + 24, 0);
+        poke<int32_t>(objects, m + 28, 0);
+        poke<uint32_t>(objects, m + 51, item->name_key);
+        for (size_t s = 0; s < item->socketed.size(); ++s)
+            write_values(objects, m + 252 + s * ItemValues::kSize, item->socketed[s]);
+        write_values(objects, m + 252 + item->socketed.size() * ItemValues::kSize, item->values);
+    }
+    if (base.hero.marker < 16 || base.hero.marker - 16 + kCreatureStream > objects.size())
+        throw std::runtime_error("Spielstand schreiben: Heldenstrom außerhalb");
+    const size_t hero = base.hero.marker - 16;
+    for (size_t slot = 0; slot < inventory.worn.size(); ++slot)
+        poke<uint32_t>(objects, hero + 435 + slot * 4, inventory.worn[slot]);
+}
+
+void edit_backpack(Bytes& containers, const HeroContainer& backpack, const InventoryItems& items) {
+    const size_t container_at = 4 + kContainerStride;
+    if (containers.size() < container_at + kContainerStride || peek<uint32_t>(containers, container_at) != 0xDEADC0DEu)
+        throw std::runtime_error("Spielstand schreiben: Rucksackabschnitt fehlt");
+    const size_t grid = container_at + 4 + 12 + 0x400;
+    for (size_t i = 0; i < 256; ++i)
+        std::fill(containers.begin() + std::ptrdiff_t(grid + 12 * i),
+                  containers.begin() + std::ptrdiff_t(grid + 12 * (i + 1)), uint8_t(0));
+    const uint16_t width = backpack.width();
+    const uint16_t height = backpack.height();
+    if (!width || !height || uint32_t(width) * height > 256)
+        throw std::runtime_error("Spielstand schreiben: Rucksackgröße ungültig");
+    for (const BackpackCell& cell : backpack.cells) {
+        if (cell.index >= uint32_t(width) * height || !items.count(cell.object_id))
+            throw std::runtime_error("Spielstand schreiben: Rucksackzelle ungültig");
+        const size_t at = grid + 12 * cell.index;
+        poke<uint32_t>(containers, at, cell.object_id);
+        poke<uint8_t>(containers, at + 5, cell.width);
+        poke<uint8_t>(containers, at + 6, cell.height);
+        poke<uint32_t>(containers, at + 8, cell.type);
+    }
+}
+
+void edit_inventory_summary(Bytes& summary, const OriginalSaveEdit::Inventory& inventory, const InventoryItems& items) {
+    for (size_t slot = 0; slot < inventory.worn.size(); ++slot)
+        poke<uint32_t>(summary, 0x8C + 4 * slot, inventory.worn[slot] ? items.at(inventory.worn[slot])->type : 0);
+}
+
+void edit_inventory_cursor(Bytes& cursor, uint32_t held, const InventoryItems& items) {
+    if (held) {
+        if (!items.count(held) || cursor.size() < 16)
+            throw std::runtime_error("Spielstand schreiben: gehaltener Gegenstand fehlt");
+        poke<uint32_t>(cursor, 0, 1);
+        poke<uint32_t>(cursor, 8, held);
+        poke<uint32_t>(cursor, 12, items.at(held)->type);
+    } else if (cursor.size() >= 16) {
+        poke<uint32_t>(cursor, 0, 0);
+        poke<uint32_t>(cursor, 8, 0);
+        poke<uint32_t>(cursor, 12, 0);
+    }
+}
+
+Part* find_part(std::vector<Part>& parts, uint32_t tag) {
+    for (Part& p : parts)
+        if (p.tag == tag) return &p;
+    return nullptr;
+}
+
+Part* need_part(std::vector<Part>& parts, uint32_t tag, const char* name, std::vector<std::string>* notes) {
+    Part* p = find_part(parts, tag);
+    if (!p) {
+        if (notes) notes->push_back(std::string("Abschnitt fehlt, nicht geschrieben: ") + name);
+    } else {
+        p->edited = true;
+    }
+    return p;
+}
+
+void edit_inventory_parts(std::vector<Part>& parts, const OriginalSave& base,
+                          const OriginalSaveEdit::Inventory& inventory, std::vector<std::string>* notes) {
+    Part* objects = need_part(parts, kSecObjects, "Objekte (0xA0)", notes);
+    Part* containers = need_part(parts, kSecContainers, "Behälter (0x8D)", notes);
+    Part* cursor = find_part(parts, kSecCursor);
+    Part* summary = need_part(parts, kSecSummary, "Übersicht (0xC3)", notes);
+    if (!cursor && notes) notes->push_back("Abschnitt fehlt, nicht geschrieben: gehaltener Gegenstand (0x98)");
+    if (!objects || !containers || !summary || !cursor) return;
+
+    cursor->edited = true;
+    const InventoryItems items = inventory_items(inventory);
+    edit_item_records(objects->data, base, inventory, items);
+    edit_backpack(containers->data, inventory.backpack, items);
+    edit_inventory_summary(summary->data, inventory, items);
+    edit_inventory_cursor(cursor->data, inventory.held, items);
+    objects->disk = objects->data;
+    containers->disk = containers->data;
+    cursor->disk = cursor->data;
+    summary->disk = summary->data;
 }
 
 }  // namespace
@@ -325,6 +494,8 @@ Bytes write_original_save(ByteView base, const OriginalSaveEdit& edit, std::vect
             p->disk = p->data;
         }
     }
+
+    if (edit.inventory) edit_inventory_parts(parts, parsed, *edit.inventory, notes);
 
     // Held und seine Lage im Objektabschnitt.
     const OriginalSaveEdit::Hero& he = edit.hero;

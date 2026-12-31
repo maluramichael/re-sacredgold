@@ -7,7 +7,6 @@
 
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <map>
 #include <string>
@@ -266,6 +265,51 @@ SACRED_TEST(original_save_write_patch) {
     // Ein zweites Schreiben auf das Ergebnis ändert nichts mehr (der Schreiber ist wiederholbar).
     const Bytes again = write_original_save(view(out), OriginalSaveEdit());
     check(again == out, "Schreiben ohne Änderung auf das Ergebnis gibt dieselbe Datei");
+}
+
+SACRED_TEST(original_save_write_inventory) {
+    const Bytes base = synthetic_save();
+    const OriginalSave before = read_original_save(view(base));
+    OriginalSaveEdit edit;
+    OriginalSaveEdit::Inventory inventory;
+    inventory.items = before.hero.data.items;
+    inventory.items.push_back(before.world.ground.front().item);
+    inventory.held = before.hero.held;
+    inventory.backpack = before.hero.data.backpack;
+    inventory.worn[13] = 0;
+    inventory.backpack.cells.push_back({67, 18, 1, 1, 7901});
+    inventory.backpack.cells.push_back({68, 22, 1, 1, 2149});
+    edit.inventory = inventory;
+
+    const Bytes out = write_original_save(view(base), edit);
+    const OriginalSave after = read_original_save(view(out));
+    check(after.hero.data.stats.equipment[13] == 0, "worn item removed from its old slot");
+    check(after.info.summary.equipment[13] == 0, "save-list equipment summary follows the hero");
+    check(after.hero.data.backpack.cells.size() == 3 && after.hero.data.backpack.cells[1].object_id == 18 &&
+              after.hero.data.backpack.cells[1].index == 67 && after.hero.data.backpack.cells[2].object_id == 22 &&
+              after.hero.data.backpack.cells[2].index == 68,
+          "worn item and picked up ground item keep their backpack cells");
+    check(after.hero.held == before.hero.held, "held item stays held");
+    const auto item = [&](uint32_t id) -> const HeroItem* {
+        for (const HeroItem& value : after.hero.data.items)
+            if (value.object_id == id) return &value;
+        return nullptr;
+    };
+    check(item(18) && item(18)->socketed.size() == 1 && item(18)->socketed[0].type == 9999,
+          "socketed item values survive the export");
+    check(item(22) && item(22)->type == before.world.ground.front().item.type &&
+              item(22)->values.type == before.world.ground.front().item.values.type,
+          "picked up item record survives the export");
+    check(after.world.ground.size() + 1 == before.world.ground.size(), "picked up item is no longer on the ground");
+
+    const AmDirectory db = am_directory(view(base)), dout = am_directory(view(out));
+    for (const AmEntry& entry : db.entries) {
+        if (entry.tag == 0x8D || entry.tag == 0x98 || entry.tag == 0xA0 || entry.tag == 0xC3) continue;
+        const AmEntry* result = dout.find(entry.tag);
+        check(result && entry.disk == result->disk &&
+                  std::memcmp(base.data() + entry.offset, out.data() + result->offset, entry.disk) == 0,
+              "inventory export changes zero bytes outside its four save sections");
+    }
 }
 
 // Three saves of the original with the amount its inventory shows in the picture of the same name (scenario

@@ -124,7 +124,11 @@ Ziel ist `save/original/GAMEnn.PAK` neben der Exe, `nn` der Platz des eigenen St
 
 ### Was geschrieben wird
 
-Nur an festen Stellen, die der Leser schon belegt hat (Satzlängen und Kennungen ändern sich nie):
+Der Writer ändert bekannte Felder in den Records des Grundstands. Itemrecords behalten ihre Länge und Kennung; Items, die seit dem Laden neu erzeugt und nicht als Objekt im Grundstand vorhanden sind, können nicht exportiert werden. Die Sockelzahl eines Records bleibt fest, die Wertesätze, Sockel und Namen werden geschrieben.
+
+- Inventar `0x8D`, Itemrecords `0xA0` und Übersicht `0xC3`: Ausrüstung je Platz, Rucksackzellen, Typ, Werte, Sockel und Namensschlüssel. Ein vom Grundstand übernommenes Bodenitem kann ins Inventar aufgenommen werden. Gegenstände aus dem zweiten Behälter bleiben unberührt. Truheninhalt, Pferd und Begleiter werden nicht übernommen.
+- Cursor `0x98`: gehaltener Gegenstand oder leer.
+Only fields already present in the base save are edited. Record lengths and identifiers stay fixed:
 
 - Kopf: Spielkalender (`0x48` bis `0x58`), Uhr des Rechners (`0x5C` bis `0x78`, Wochentag bei `0x68`), Name `0x83`, Beschreibung `0x95`, Kalender `0x8B`, Bild `0x93` (128 x 96, A4R4G4B4), Übersicht `0xC3` (Stufe; gold at +256).
 - Held im Objektabschnitt (Strom ab 16 Byte vor der Marke, Stellen wie `parse_hero_stats`): höchstes Leben 969, Leben 973, Erfahrung 993, verteilte Punkte 1009, freie Attributpunkte 1016, Fertigkeitspunkte 1047, noch zu lernende Fertigkeiten 1049, Gold 1051, Stufe 1067; Lage am Helden und am gesteuerten Objekt (beritten das Pferd): Sektorkennung `+22`, x `+24`, y `+28`, Ebene `+32`, Richtung `+79` (Länge des gespeicherten Vektors bleibt).
@@ -134,7 +138,7 @@ Nur an festen Stellen, die der Leser schon belegt hat (Satzlängen und Kennungen
 
 ### Was fehlt
 
-- Gegenstände (Inventar `0x8D`, Sätze in `0xA0`), Fertigkeiten und Künste, gesockelte Werte: eine neue Reihenfolge oder Anzahl ändert die Satzlängen. Ein Held, der im Spiel Gegenstände gewechselt hat, hat in der Datei weiter die des Grundstands.
+- Items, die nach dem Laden neu erzeugt wurden und keine Objektkennung im Grundstand haben, sowie eine geänderte Sockelzahl: dafür müsste der Writer Records anlegen oder in der Länge ändern. Fertigkeiten und Künste bleiben beim Stand des Grundstands.
 - Kreaturen (Lage, Leben, tot), Truhen, Türen, Auslöser, Gegenstände am Boden, Questbuch, Dialoge, Zeitgeber, Pferd, Wetter, Statistik, Partikel: die Engine ordnet ihre Kreaturen den Kennungen des Originals nur beim Laden zu (`game/original_creatures`), die Gegenrichtung gibt es nicht. Im geschriebenen Stand steht die Welt des Grundstands, der Held aber an seiner neuen Stelle.
 - Ein Held, der im Grundstand mitten im Weg oder im Schlag stand, behält Ziel und Aktion (Block `+0x150` bis `+0x1A3`, Weg `+0x2ED`); er läuft dort nach dem Laden im Original weiter (Annahme).
 - Tag, Monat und Jahr des Kalenders zählen nicht weiter (die Sitzung kennt nur die Uhrzeit).

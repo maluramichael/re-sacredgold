@@ -88,14 +88,20 @@ inline Bytes container(const std::vector<Part>& parts) {
 }
 
 // Satz eines Gegenstands wie im Objektabschnitt: Kategorie, Marke, Objekt.
-inline Bytes item_record(uint32_t id, uint32_t type) {
-    Bytes obj(252 + 130, 0);
+inline Bytes item_record(uint32_t id, uint32_t type, size_t socket_count = 0) {
+    Bytes obj(252 + 130 * (socket_count + 1), 0);
     set32(obj, 0, 0xFEEDF00Du);
     set32(obj, 10, id);
     set32(obj, 14, type);
     set32(obj, 51, 0x80001234u);
     set32(obj, 247, 0xBAADC0DEu);
-    set32(obj, 252, type);
+    obj[251] = uint8_t(socket_count);
+    if (socket_count) {
+        set32(obj, 252, 9999);
+        set32(obj, 252 + 130, type);
+    } else {
+        set32(obj, 252, type);
+    }
     Bytes r;
     add32(r, 5);
     add32(r, 0xBAADBEEFu);
@@ -298,12 +304,14 @@ inline Bytes synthetic_save() {
     set32(summary, 0, 2);
     set32(summary, 4, 1);
     set16(summary, 8, 'S');
+    set32(summary, 0x88, 19);
+    set32(summary, 0x8C + 4 * 13, 7901);
     Bytes objects;
     add32(objects, 0x80);
     add32(objects, 30);
     add32(objects, 0);  // Platz 0 leer
     append(objects, hero_record());
-    append(objects, item_record(18, 7901));
+    append(objects, item_record(18, 7901, 1));
     append(objects, item_record(19, 5171));
     append(objects, item_record(20, 5171));
     append(objects, world_record(21, 5201, 4, 0x4001, 1));  // geleerte Truhe

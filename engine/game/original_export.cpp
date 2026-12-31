@@ -28,6 +28,30 @@ bool tables_match(const GameSession& s, const OriginalQuestState& q) {
     return true;
 }
 
+OriginalSaveEdit::Inventory inventory_edit(const HeroInventory& hero, const HeroContainer& original_backpack) {
+    OriginalSaveEdit::Inventory edit;
+    const InventorySnapshot snapshot = hero.snapshot();
+    edit.backpack = original_backpack;
+    edit.backpack.cells.clear();
+    for (const InventorySnapshot::Placed& placed : snapshot.backpack) {
+        edit.items.push_back(
+            {placed.item.type, placed.item.id, placed.item.name_key, placed.item.socketed, placed.item.values});
+        edit.backpack.cells.push_back({uint32_t(placed.y * edit.backpack.width() + placed.x), placed.item.id,
+                                       placed.item.size.width, placed.item.size.height, placed.item.type});
+    }
+    for (const InventorySnapshot::Worn& worn : snapshot.worn) {
+        if (worn.slot < 0 || size_t(worn.slot) >= edit.worn.size()) continue;
+        edit.items.push_back({worn.item.type, worn.item.id, worn.item.name_key, worn.item.socketed, worn.item.values});
+        edit.worn[size_t(worn.slot)] = worn.item.id;
+    }
+    if (snapshot.has_held) {
+        edit.items.push_back({snapshot.held.type, snapshot.held.id, snapshot.held.name_key, snapshot.held.socketed,
+                              snapshot.held.values});
+        edit.held = snapshot.held.id;
+    }
+    return edit;
+}
+
 }  // namespace
 
 OriginalSaveEdit make_original_edit(const GameSession& s, ByteView base, const std::string& name, int64_t unix_time,
@@ -79,6 +103,8 @@ OriginalSaveEdit make_original_edit(const GameSession& s, ByteView base, const s
         for (size_t i = 0; i < spent.size(); ++i) spent[i] = uint8_t(std::clamp(c.sheet().stats.spent[i], 0, 255));
         e.hero.attribute_spent = spent;
         e.hero.combos = c.combos();
+
+        e.inventory = inventory_edit(c.inventory(), parsed.hero.data.backpack);
     }
 
     for (const script::ScriptVariable& v : s.interpreter().variables()) e.variables[v.name] = v.value;
