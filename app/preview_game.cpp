@@ -55,7 +55,7 @@ struct PreviewControl {
     game::Terrain& terrain;
     game::Game& game;
     game::View& view;
-    double zoom_base;
+    double zoom_base = 1.0;
     bool follow = true;
     bool prev_left = false, prev_keys[4] = {}, prev_zin = false, prev_zout = false;
     double press_time = -1, reorder = 0;
