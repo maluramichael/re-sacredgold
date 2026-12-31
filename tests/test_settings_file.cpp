@@ -11,7 +11,7 @@ using sacred::test::check;
 namespace {
 
 // format_settings as the build at 505e4c2 wrote it, before the file went through re::IniFile.
-const char* const kEarlierFile = R"ini(# re-sacredgold: Einstellungen (vom Optionsmenü geschrieben)
+constexpr const char* kEarlierFile = R"ini(# re-sacredgold: Einstellungen (vom Optionsmenü geschrieben)
 resolution = 2560x1080
 window = borderless
 vsync = 0
