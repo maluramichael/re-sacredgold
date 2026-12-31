@@ -31,10 +31,12 @@ Details (German): [launcher.md](launcher.md).
 | L, M, hold Tab | quest book, world map, overview map |
 | H | call, mount and leave the horse |
 | F6, F9, F8 | save now, save and load |
-| F10 | menu of the engine: settings, statistics, achievements, shared chest; in the main menu and in the game, the game stands still meanwhile |
+| F10 | menu of the engine: settings, saves, statistics, achievements, shared chest; in the main menu and in the game, the game stands still meanwhile |
 | Esc | close windows, then the game menu |
 
-Two keys per action can be set in the menu (F10, Controls and 2nd keys), in the launcher or as `key_*` and `key2_*` in `sacred.ini`.
+Two keys per action can be set in the menu (F10, Controls), in the launcher or as `key_*` and `key2_*` in `sacred.ini`.
+
+Open **F10 → Saves** while playing to quick save or quick load the same slot as F9 and F8. **Save now** uses the next rotating auto-save slot, like F6. Change the window mode under **F10 → Picture** to apply and save it for your next start.
 
 ## Extras of the engine
 
@@ -48,8 +50,8 @@ All of them are off in original mode (`-original` or the tick box in the launche
 - **Shared chest:** one chest of 20 x 8 cells for all your heroes (`shared_chest`), opened from F10, not during a fight. A crash can leave an item twice but never loses it.
 - **Quick cast** (`quick_cast = 1`): a combat art key casts at the pointer at once.
 - **Teleporter map:** instead of the stones' list, activated stones are shown on the world map and a click travels (launcher, Controls).
-- **Cheats** for testing: one hit kills, invulnerable, faster walking (`-cheat-kill`, `-cheat-god`, `-cheat-speed`) and with `-cheat-menu` tabs for gold, items, levels and teleporting. A game where a cheat was used is marked in its save.
-- **Teleporter into every place** (for testers): enable Cheats on the Game page of the launcher, press F10 and open the Teleporters tab. Choose *Where* (waystones, areas of the world, caves and dungeons), the *Place* (left and right, or type its number), what the hero has after the jump (as carried, as in a new game, everything) and *Jump*. The list is read from your game data. From the main menu a new hero of the chosen class is made. After a jump the game writes no auto-save; F9 and the save window still work.
+- **Cheats** for testing: one hit kills, invulnerable, faster walking (`-cheat-kill`, `-cheat-god`, `-cheat-speed`). The launcher’s **Cheats** checkbox also gives access to gold, items, levels and teleporting in F10. A game where a cheat was used is marked in its save.
+- **Teleporter into every place** (for testers): enable Cheats on the Game page of the launcher, press F10 and use the teleporter rows in Cheats. Choose *Where* (waystones, areas of the world, caves and dungeons), the *Place* (left and right, or type its number), what the hero has after the jump (as carried, as in a new game, everything) and *Jump*. The list is read from your game data. From the main menu a new hero of the chosen class is made. After a jump the game writes no auto-save; F9 and the save window still work.
 
 ## Saves
 

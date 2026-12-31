@@ -7,6 +7,7 @@
 #include "game/session_stats.h"
 #include "gfx/viewport.h"
 #include "hud/achievement_toast.h"
+#include "re/menu_standard.h"
 #include "ui/internal_menu.h"
 #include "ui/settings.h"
 #include "ui/ui.h"
@@ -44,7 +45,7 @@ struct Rig {
     void trigger(const char* id) {
         const std::vector<std::string> tabs = menu.menu().tabs();
         for (size_t i = 0; i < tabs.size(); ++i)
-            if (tabs[i] == "game") menu.select_tab(int(i));
+            if (tabs[i] == re::menu::kTabGame) menu.select_tab(int(i));
         const std::vector<const re::menu::Entry*> rows = menu.menu().rows();
         for (size_t i = 0; i < rows.size(); ++i)
             if (std::string(rows[i]->id) == id) menu.select_row(int(i));

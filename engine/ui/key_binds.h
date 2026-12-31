@@ -1,6 +1,6 @@
 #pragma once
 // Tastenbelegung (Karte #3347): je Aktion zwei Tasten, in sacred.ini als key_<aktion> und key2_<aktion> (Namen wie
-// ui/key_names.h, "none" für frei), einstellbar im internen Menü (Reiter Steuerung und Zweittasten). Die Vorgaben sind
+// ui/key_names.h, "none" für frei), einstellbar im internen Menü (Reiter Steuerung). Die Vorgaben sind
 // die Tasten des Originals; im Original-Modus gelten immer sie. Fest bleiben Esc, Enter, Tab (Übersichtskarte), Bild
 // auf und ab und Pos1 (Zoom).
 #include <array>

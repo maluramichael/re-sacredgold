@@ -113,7 +113,7 @@ bool apply_flag_setting(const std::string& key, const std::string& value, UiSett
     if (!parsed) return false;
     const std::pair<const char*, bool UiSettings::*> fields[] = {
         {"vsync", &UiSettings::vsync},
-        {"ui_integer", &UiSettings::ui_integer},
+        {re::settings::kIntegerScaleKey, &UiSettings::ui_integer},
         {"original_mode", &UiSettings::original_mode},
         {"skip_intro", &UiSettings::skip_intro},
         {"match_report", &UiSettings::match_report},
@@ -306,7 +306,7 @@ std::vector<std::pair<std::string, std::string>> settings_values(const UiSetting
         {"window", window_mode_key(s.mode)},
         {"vsync", flag(s.vsync)},
         {"ui_scale", scale},
-        {"ui_integer", flag(s.ui_integer)},
+        {re::settings::kIntegerScaleKey, flag(s.ui_integer)},
         {"music_volume", std::to_string(s.music_volume)},
         {"skip_intro", flag(s.skip_intro)},
         {"original_mode", flag(s.original_mode)},
@@ -383,6 +383,7 @@ UiSettings parse_settings(const std::string& text, const UiSettings& base) {
     if (const auto old_size = ini.get("", kOldResolutionKey)) apply_resolution(*old_size, s);
     for (const auto& known : settings_values(base)) {
         std::optional<std::string> value = ini.get("", known.first);
+        if (!value && known.first == re::settings::kIntegerScaleKey) value = ini.get("", "ui_integer");
         if (!value) continue;
         // '#' and ';' start a comment behind a value too.
         const size_t comment = value->find_first_of("#;");

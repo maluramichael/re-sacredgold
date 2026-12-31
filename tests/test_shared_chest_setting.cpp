@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "check.h"
+#include "re/menu_standard.h"
 #include "ui/internal_menu.h"
 #include "ui/settings.h"
 
@@ -37,7 +38,7 @@ SACRED_TEST(shared_chest_setting_and_menu) {
     menu.open();
     const std::vector<std::string> tabs = menu.menu().tabs();
     for (size_t t = 0; t < tabs.size(); ++t)
-        if (tabs[t] == "game") menu.select_tab(int(t));
+        if (tabs[t] == re::menu::kTabGame) menu.select_tab(int(t));
     int row = -1, i = 0;
     for (const re::menu::Entry* e : menu.menu().rows()) {
         if (std::string(e->id) == "shared_chest_open") row = i;

@@ -8,6 +8,7 @@
 #include "check.h"
 #include "flow/cheats.h"
 #include "gfx/viewport.h"
+#include "re/menu_standard.h"
 #include "ui/internal_menu.h"
 #include "ui/key_names.h"
 #include "ui/settings.h"
@@ -19,6 +20,12 @@ using sacred::test::check;
 namespace {
 
 using re::menu::Kind;
+using re::menu::kTabCheats;
+using re::menu::kTabControls;
+using re::menu::kTabGame;
+using re::menu::kTabPicture;
+using re::menu::kTabSaves;
+using re::menu::kTabSound;
 using re::menu::Nav;
 
 enum class Press { No, Yes };
@@ -71,18 +78,14 @@ struct MenuRig {
     }
 };
 
-bool has_tab(const InternalMenu& m, const std::string& name) {
-    for (const std::string& t : m.menu().tabs())
-        if (t == name) return true;
-    return false;
-}
-
 }  // namespace
 
 SACRED_TEST(internal_menu_table) {
     std::set<std::string> ids;
     std::vector<std::string> doubled, unlabeled, keyless;
-    for (const re::menu::Entry& e : InternalMenu::entries()) {
+    const auto& entries = InternalMenu::entries();
+    check(re::menu::standard_problems(entries.data(), entries.size()).empty(), "anvil standard tabs and keys");
+    for (const re::menu::Entry& e : entries) {
         if (!ids.insert(e.id).second) doubled.push_back(e.id);
         // Beschriftung der Zeile, ihres Reiters und aller Namen einer Auswahlliste, in beiden Sprachen.
         std::vector<std::string> need = {e.id, e.tab};
@@ -188,12 +191,16 @@ SACRED_TEST(internal_menu_store) {
           "Änderung: autosave aus, der Rest bleibt, auch ui_scale 1,25");
     check(!menu.take_settings(&out), "einmal abgeholt");
     menu.open();
-    menu.select_tab(0);
-    menu.select_row(0);
+    menu.select_tab(1);
+    menu.select_row(2);
     menu.press(Nav::Right);  // ui_scale: auto -> 1 (das Menü kannte 1,25 nicht und zeigte auto)
     check(menu.take_settings(&out) && out.ui_scale == 1.0f, "ui_scale per Pfeil: 1");
     menu.press(Nav::Left);
     check(menu.take_settings(&out) && out.ui_scale == 0.0f, "zurück auf auto");
+    menu.set_value(re::settings::kWindowKey, 1);
+    check(menu.take_settings(&out) && out.mode == WindowMode::Borderless, "shared window choice sets the mode");
+    menu.set_value(re::settings::kSkipIntroKey, 0);
+    check(menu.take_settings(&out) && !out.skip_intro, "shared skip-intro switch sets the preference");
     menu.set_value("menu_key", 0x7B);
     check(menu.take_settings(&out) && out.menu_key == 0x7B, "Taste des Menüs");
     menu.set_value("music_volume", 100);
@@ -204,22 +211,14 @@ SACRED_TEST(internal_menu_store) {
 SACRED_TEST(internal_menu_visibility) {
     InternalMenu m;
     m.open();
-    check(m.is_open() && has_tab(m, "ui") && has_tab(m, "graphics") && has_tab(m, "sound") && has_tab(m, "controls") &&
-              has_tab(m, "game"),
-          "Einstellungs-Reiter sind da");
-    check(!has_tab(m, "cheats") && !has_tab(m, "teleport") && !has_tab(m, "developer"),
-          "ohne Freischaltung (und so im Original-Modus) keine Reiter Cheats, Teleporter, Entwickler");
-    for (const re::menu::Entry* e : m.menu().rows()) check(!e->developer, "keine Entwickler-Zeile in den Reitern");
-    // Die Tasten kommen auch nicht an einen Entwickler-Eintrag, wenn man alle Reiter durchgeht.
-    for (int i = 0; i < 12; ++i) {
-        m.press(Nav::NextTab);
-        for (const re::menu::Entry* e : m.menu().rows()) check(!e->developer, "auch beim Blättern nicht");
-    }
+    const std::vector<std::string> player_tabs = {kTabGame, kTabPicture, kTabSound, kTabControls, kTabSaves};
+    check(m.is_open() && m.menu().tabs() == player_tabs, "only player tabs when cheats are locked");
     m.set_developer(true);
-    check(has_tab(m, "cheats") && has_tab(m, "teleport") && has_tab(m, "developer"),
-          "freigeschaltet: drei Reiter mehr");
+    auto unlocked = player_tabs;
+    unlocked.insert(unlocked.end(), {kTabCheats, "developer"});
+    check(m.menu().tabs() == unlocked, "the Cheats and Developer tabs follow Saves");
     m.set_developer(false);
-    check(!has_tab(m, "cheats"), "wieder gesperrt");
+    check(m.menu().tabs() == player_tabs, "locking cheats hides both tabs again");
 
     // Hintergrundmodus und Autopilot: es öffnet nie.
     InternalMenu quiet;
@@ -248,7 +247,7 @@ void open_developer(MenuRig& rig) {
 
 // Wählt die Zeile mit dieser Kennung im Reiter Cheats.
 void select_cheat_row(MenuRig& rig, const char* id) {
-    rig.menu.select_tab(rig.tab_of("cheats"));
+    rig.menu.select_tab(rig.tab_of(kTabCheats));
     const std::vector<const re::menu::Entry*> rows = rig.menu.menu().rows();
     for (size_t i = 0; i < rows.size(); ++i)
         if (std::string(rows[i]->id) == id) rig.menu.select_row(int(i));
@@ -264,7 +263,7 @@ SACRED_TEST(internal_menu_cheat_switches) {
     check(rig.menu.value("god") == 1 && rig.menu.value("kill") == 0 && rig.menu.value("speed") == 3,
           "Zeilen zeigen den Zustand der Cheats (Startschalter)");
 
-    rig.trigger("cheats", "god");
+    rig.trigger(kTabCheats, "god");
     std::vector<MenuCommand> c = rig.menu.take_commands();
     check(c.size() == 1 && c[0].kind == MenuCommand::Kind::Cheat && c[0].cheat.kind == CheatKind::God,
           "God: Befehl, kein eigener Zustand");
@@ -273,13 +272,13 @@ SACRED_TEST(internal_menu_cheat_switches) {
     rig.frame(-1, -1, Press::No);
     check(rig.menu.value("god") == 0, "und folgt dem Zustand");
 
-    rig.trigger("cheats", "kill");
-    rig.trigger("cheats", "unseen");
+    rig.trigger(kTabCheats, "kill");
+    rig.trigger(kTabCheats, "unseen");
     c = rig.menu.take_commands();
     check(c.size() == 2 && c[0].cheat.kind == CheatKind::Kill && c[1].cheat.kind == CheatKind::Unseen,
           "Kill und Unseen");
 
-    rig.menu.select_row(3);  // speed
+    select_cheat_row(rig, "speed");
     rig.menu.press(Nav::Right);
     c = rig.menu.take_commands();
     check(c.size() == 1 && c[0].cheat.kind == CheatKind::Speed && c[0].cheat.value == 4, "Tempo: Pfeil rechts gibt 4");
@@ -301,7 +300,7 @@ SACRED_TEST(internal_menu_cheat_actions) {
                             {"gold2", CheatKind::Gold, 10000},    {"arts", CheatKind::Arts, 0}};
     int wrong = 0;
     for (const Case& a : actions) {
-        rig.trigger("cheats", a.id);
+        rig.trigger(kTabCheats, a.id);
         const std::vector<MenuCommand> c = rig.menu.take_commands();
         if (c.size() != 1 || c[0].kind != MenuCommand::Kind::Cheat || c[0].cheat.kind != a.kind ||
             c[0].cheat.value != a.value)
@@ -335,7 +334,7 @@ SACRED_TEST(internal_menu_item_typing) {
     rig.frame(-1, -1, Press::No);
     check(rig.menu.typing().empty() && rig.menu.value("item_type") == 4776, "Rücktaste, Buchstaben, Enter: 4776");
     rig.menu.take_commands();
-    rig.trigger("cheats", "item_give");
+    rig.trigger(kTabCheats, "item_give");
     const std::vector<MenuCommand> c = rig.menu.take_commands();
     check(c.size() == 1 && c[0].cheat.kind == CheatKind::Item && c[0].cheat.value == 4776, "Gegenstand 4776 geben");
     // Esc bricht die Eingabe ab.
@@ -354,7 +353,7 @@ SACRED_TEST(internal_menu_teleport_developer) {
     rig.menu.set_places({{flow::PlaceGroup::Waystone, "Waystone 1", 3357, 2459},
                          {flow::PlaceGroup::Interior, "Alpha", 100, 200},
                          {flow::PlaceGroup::Interior, "Beta", 300, 400}});
-    rig.trigger("teleport", "tp_go");
+    rig.trigger(kTabCheats, "tp_go");
     std::vector<MenuCommand> c = rig.menu.take_commands();
     check(c.size() == 1 && c[0].kind == MenuCommand::Kind::Teleport && c[0].x == 3357 && c[0].y == 2459 &&
               c[0].hero_mode == TeleportHero::Carried && c[0].hero_class == 1,
@@ -364,7 +363,7 @@ SACRED_TEST(internal_menu_teleport_developer) {
     check(rig.menu.value("tp_place") == 2, "the number stops at the last place of the group");
     rig.menu.set_value("tp_hero", 2);
     rig.menu.set_value("tp_class", 6);
-    rig.trigger("teleport", "tp_go");
+    rig.trigger(kTabCheats, "tp_go");
     c = rig.menu.take_commands();
     check(c.size() == 1 && c[0].text == "Beta" && c[0].hero_mode == TeleportHero::Everything && c[0].hero_class == 8,
           "Jump: second dungeon, everything, a dwarf");
@@ -383,6 +382,18 @@ SACRED_TEST(internal_menu_teleport_developer) {
     check(!rig.menu.take_settings(&none), "Cheats, Teleporter und Entwickler-Schalter ändern keine Einstellung");
 }
 
+SACRED_TEST(internal_menu_save_actions) {
+    MenuRig rig;
+    rig.menu.open();
+    rig.trigger(kTabSaves, "quicksave");
+    rig.trigger(kTabSaves, "quickload");
+    rig.trigger(kTabSaves, "autosave_now");
+    const auto commands = rig.menu.take_commands();
+    check(commands.size() == 3 && commands[0].kind == MenuCommand::Kind::QuickSave &&
+              commands[1].kind == MenuCommand::Kind::QuickLoad && commands[2].kind == MenuCommand::Kind::SaveNow,
+          "Saves sends distinct quick-save, quick-load and auto-save commands");
+}
+
 SACRED_TEST(internal_menu_mouse) {
     MenuRig rig;
     open_developer(rig);
@@ -395,7 +406,7 @@ SACRED_TEST(internal_menu_mouse) {
         if (!(rig.menu.tab_center(i, &x, &y) && rig.menu.over(x, y))) ++outside;
     check(outside == 0, "alle Reiter im Fenster (die Schrift passt)");
 
-    check(rig.click_tab(rig.tab_of("sound")) && rig.menu.menu().tab() == rig.tab_of("sound"),
+    check(rig.click_tab(rig.tab_of(kTabSound)) && rig.menu.menu().tab() == rig.tab_of(kTabSound),
           "Klick auf einen Reiter wechselt ihn");
     UiSettings out;
     check(rig.click_row("sound") && rig.menu.value("sound") == 0 && rig.menu.take_settings(&out) && out.opt.sound == 0,
@@ -431,7 +442,7 @@ SACRED_TEST(internal_menu_key_capture_and_tabs) {
     open_developer(rig);
     UiSettings out;
     // Klick auf die Taste: Tastenfang.
-    rig.click_tab(rig.tab_of("controls"));
+    rig.click_tab(rig.tab_of(kTabControls));
     check(rig.click_row("menu_key") && rig.menu.capturing(), "Klick auf die Taste fängt die nächste");
     MenuKeys cap;
     cap.captured = 0x7A;
@@ -460,6 +471,10 @@ SACRED_TEST(internal_menu_key_capture_and_tabs) {
     rig.in = down;
     rig.frame(-1, -1, Press::No);
     check(rig.menu.menu().row() == 1 || rig.menu.menu().rows().size() == 1, "Pfeil ab wählt die nächste Zeile");
+    const auto rows = rig.menu.menu().rows();
+    rig.menu.select_row(int(rows.size()) - 1);
+    check(rig.click_row(rows.back()->id) && rig.menu.capturing(),
+          "scrolling Controls keeps the last secondary binding visible and clickable");
 }
 
 // Tastenbelegung (Karte #3347): zwei Tasten je Aktion in der Datei, im Menü fangen, vergebene Taste wandert.
@@ -485,7 +500,7 @@ SACRED_TEST(key_binds_settings_and_menu) {
     m.open();
     const std::vector<std::string> tabs = m.menu().tabs();
     for (size_t i = 0; i < tabs.size(); ++i)
-        if (tabs[i] == "controls") m.select_tab(int(i));
+        if (tabs[i] == kTabControls) m.select_tab(int(i));
     for (size_t i = 0; i < m.menu().rows().size(); ++i)
         if (std::string(m.menu().rows()[i]->id) == "key_inventory") m.select_row(int(i));
     m.press(re::menu::Nav::Activate);

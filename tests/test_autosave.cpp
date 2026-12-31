@@ -8,6 +8,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "flow/autosave.h"
+#include "re/menu_standard.h"
 #include "ui/internal_menu.h"
 #include "ui/settings.h"
 
@@ -302,15 +303,15 @@ SACRED_TEST(autosave_settings_and_menu) {
               parse_settings("autosave_slots = 1\n", d).autosave_slots == 1,
           "Grenzen 1 bis 60 Minuten, 1 bis 10 Plätze");
 
-    // Internes Menü: Reiter Spiel, ein Eintrag je Einstellung und die Zeile "Jetzt speichern".
+    // The auto-save settings stay in Game and the manual action is in Saves.
     InternalMenu menu;
     menu.load(d);
     menu.open();
     const std::vector<std::string> tabs = menu.menu().tabs();
-    int game = 0;
+    int saves = 0;
     for (size_t i = 0; i < tabs.size(); ++i)
-        if (tabs[i] == "game") game = int(i);
-    menu.select_tab(game);
+        if (tabs[i] == re::menu::kTabSaves) saves = int(i);
+    menu.select_tab(saves);
     menu.set_value("autosave_minutes", 12);
     menu.set_value("modern_autosave", 0);
     UiSettings out;

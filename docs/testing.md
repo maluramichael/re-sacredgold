@@ -11,7 +11,7 @@ How far [release 0.20.0](https://github.com/maluramichael/re-sacredgold/releases
 ## How it works
 
 1. Install the [latest release](https://github.com/maluramichael/re-sacredgold/releases/latest) and point it to your game ([manual](manual.md)).
-2. Pick a row from the table. To get somewhere fast, enable **Cheats** on the launcher's Game page, start the game, press F10 (in the main menu or in the game) and use the Teleporters tab: it goes into every cave and dungeon and every area of the world, with the hero as you carry it, new, or with everything. Developers can start prepared spots with `tools/try.py`, which reads `tools/try.txt`.
+2. Pick a row from the table. To get somewhere fast, enable **Cheats** on the launcher's Game page, start the game, press F10 (in the main menu or in the game) and use the teleporter rows in the **Cheats** tab: it goes into every cave and dungeon and every area of the world, with the hero as you carry it, new, or with everything. Developers can start prepared spots with `tools/try.py`, which reads `tools/try.txt`.
 3. Play it next to the original: the real game if you can run it, otherwise the video.
 4. [Open an issue](https://github.com/maluramichael/re-sacredgold/issues/new/choose) and tell us what differs. "Everything felt right" is a useful report too.
 

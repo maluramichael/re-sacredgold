@@ -6,6 +6,7 @@
 #include <iterator>
 #include <optional>
 
+#include "re/menu_standard.h"
 #include "ui/key_names.h"
 #include "ui/widgets.h"
 
@@ -14,7 +15,14 @@ namespace {
 
 using re::menu::Entry;
 using re::menu::Kind;
+using re::menu::kTabCheats;
+using re::menu::kTabControls;
+using re::menu::kTabGame;
+using re::menu::kTabPicture;
+using re::menu::kTabSaves;
+using re::menu::kTabSound;
 using re::menu::Nav;
+constexpr const char* kDeveloperTab = "developer";
 
 // Namen der Auswahllisten: die der Einstellungsdatei (ui_scale) bzw. des Schalters (Entwickler), zugleich der
 // Schlüssel für die Beschriftung.
@@ -71,29 +79,28 @@ Entry dev_choice(const char* id, const char* tab, const char* const* names, int 
 
 // Die Zeilen des Reiters Spiel.
 void add_game_entries(std::vector<Entry>& v) {
-    v.push_back(ini_toggle("autosave", "game", 1));
-    v.push_back(ini_toggle("modern_autosave", "game", 1));
-    v.push_back(ini_number("autosave_minutes", "game", 5, {1, 60, 1}));
-    v.push_back(ini_number("autosave_slots", "game", 3, {1, 10, 1}));
-    v.push_back(ini_toggle("autosave_wait_combat", "game", 1));
-    v.push_back(Entry{"autosave_now", "game", Kind::Action});
-    v.push_back(ini_toggle("explore_map", "game", 1));
-    v.push_back(ini_toggle("pickup_anim", "game", 1));
-    v.push_back(ini_number("pickup_auto", "game", 0, {0, 2, 1}));
-    v.push_back(ini_toggle("auto_track", "game", 1));
-    v.push_back(ini_toggle("compare_tooltip", "game", 1));
-    v.push_back(ini_choice("loot_filter", "game", kLootModeNames, 0));
-    v.push_back(ini_choice("loot_min_quality", "game", kLootQualityNames, 1));
-    v.push_back(ini_toggle("achievements", "game", 1));
-    v.push_back(Entry{"achievements_list", "game", Kind::Action});
-    v.push_back(Entry{"stats_list", "game", Kind::Action});
-    v.push_back(ini_toggle("damage_meter", "game", 0));
-    v.push_back(ini_toggle("minimap", "game", 0));
-    v.push_back(ini_toggle("shared_chest", "game", 1));
-    v.push_back(Entry{"shared_chest_open", "game", Kind::Action});
+    v.push_back(ini_toggle("autosave", kTabGame, 1));
+    v.push_back(ini_toggle("modern_autosave", kTabGame, 1));
+    v.push_back(ini_number("autosave_minutes", kTabGame, 5, {1, 60, 1}));
+    v.push_back(ini_number("autosave_slots", kTabGame, 3, {1, 10, 1}));
+    v.push_back(ini_toggle("autosave_wait_combat", kTabGame, 1));
+    v.push_back(ini_toggle("explore_map", kTabGame, 1));
+    v.push_back(ini_toggle("pickup_anim", kTabGame, 1));
+    v.push_back(ini_number("pickup_auto", kTabGame, 0, {0, 2, 1}));
+    v.push_back(ini_toggle("auto_track", kTabGame, 1));
+    v.push_back(ini_toggle("compare_tooltip", kTabGame, 1));
+    v.push_back(ini_choice("loot_filter", kTabGame, kLootModeNames, 0));
+    v.push_back(ini_choice("loot_min_quality", kTabGame, kLootQualityNames, 1));
+    v.push_back(ini_toggle("achievements", kTabGame, 1));
+    v.push_back(Entry{"achievements_list", kTabGame, Kind::Action});
+    v.push_back(Entry{"stats_list", kTabGame, Kind::Action});
+    v.push_back(ini_toggle("damage_meter", kTabGame, 0));
+    v.push_back(ini_toggle("minimap", kTabGame, 0));
+    v.push_back(ini_toggle("shared_chest", kTabGame, 1));
+    v.push_back(Entry{"shared_chest_open", kTabGame, Kind::Action});
 }
 
-// Teleporter tab: the groups of flow::PlaceGroup, the hero after the jump, the classes of a new hero.
+// Teleporter rows: the groups of flow::PlaceGroup, the hero after the jump, the classes of a new hero.
 constexpr const char* kGroupNames[] = {"tp_waystones", "tp_surface", "tp_interiors"};
 constexpr const char* kHeroNames[] = {"tp_carried", "tp_new", "tp_all"};
 constexpr const char* kClassNames[] = {"seraphim", "gladiator", "mage",  "darkelf",
@@ -113,14 +120,13 @@ struct Text {
 
 constexpr Text kLabels[] = {
     // Reiter
-    {"ui", "Interface", "Oberfläche"},
-    {"graphics", "Graphics", "Grafik"},
-    {"sound", "Sound", "Ton"},
-    {"controls", "Controls", "Steuerung"},
-    {"game", "Game", "Spiel"},
-    {"cheats", "Cheats", "Cheats"},
-    {"teleport", "Teleporters", "Teleporter"},
-    {"developer", "Developer", "Entwickler"},
+    {kTabGame, kTabGame, "Spiel"},
+    {kTabPicture, kTabPicture, "Grafik"},
+    {kTabSound, kTabSound, "Ton"},
+    {kTabControls, kTabControls, "Steuerung"},
+    {kTabSaves, kTabSaves, "Spielstände"},
+    {kTabCheats, kTabCheats, "Cheats"},
+    {kDeveloperTab, "Developer", "Entwickler"},
     // Werte
     {"on", "on", "an"},
     {"off", "off", "aus"},
@@ -146,7 +152,12 @@ constexpr Text kLabels[] = {
     {"unique", "Unique", "Einzigartig"},
     // Zeilen: Oberfläche, Grafik, Ton, Steuerung, Spiel
     {"ui_scale", "Interface size", "Oberflächengröße"},
-    {"ui_integer", "Whole-number size only", "Nur ganzzahlige Größe"},
+    {re::settings::kIntegerScaleKey, "Whole-number size only", "Nur ganzzahlige Größe"},
+    {re::settings::kWindowKey, "Window mode", "Fenstermodus"},
+    {re::settings::kWindowValues[0], "Windowed", "Fenster"},
+    {re::settings::kWindowValues[1], "Borderless", "Randlos"},
+    {re::settings::kWindowValues[2], "Fullscreen", "Exklusives Vollbild"},
+    {re::settings::kSkipIntroKey, "Skip intro movies", "Intro-Filme überspringen"},
     {"vsync", "Vertical sync", "Vertikale Synchronisation"},
     {"detail_level", "Detail level", "Detailstufe"},
     {"fsaa", "Smooth edges (FSAA)", "Kantenglättung (FSAA)"},
@@ -157,7 +168,9 @@ constexpr Text kLabels[] = {
     {"voice_volume", "Voice volume", "Sprachlautstärke"},
     {"menu_key", "Key of this menu", "Taste dieses Menüs"},
     {"quick_cast", "Quick cast", "Quick cast"},
-    {"keys2", "2nd keys", "Zweittasten"},
+    {"sound", "Sound", "Ton"},
+    {"quicksave", "Quick save", "Schnellspeichern"},
+    {"quickload", "Quick load", "Schnellladen"},
     {"autosave", "Quest save points (original Autosave)", "Speicherpunkte der Quests (Autosave des Originals)"},
     {"modern_autosave", "Auto-save (engine)", "Auto-Save (Engine)"},
     {"autosave_minutes", "Auto-save every (minutes)", "Auto-Save alle (Minuten)"},
@@ -315,7 +328,8 @@ const Entry* entry_of(const std::string& id) {
 // Maße in virtuellen Pixeln (1024x768 wie ui/ui.h).
 constexpr float kW = 640.0f, kX = (1024.0f - kW) * 0.5f, kTop = 70.0f;
 constexpr float kPad = 22.0f, kTabH = 26.0f, kRowH = 24.0f, kFootH = 62.0f, kGap = 8.0f, kValW = 200.0f;
-constexpr float kArrowW = 30.0f;  // Breite der Klickfläche der Pfeile links und rechts vom Wert
+constexpr size_t kVisibleRows = 22;  // 22 rows plus the header and footer fit on the 768-pixel canvas.
+constexpr float kArrowW = 30.0f;     // Breite der Klickfläche der Pfeile links und rechts vom Wert
 constexpr uint32_t kText = 0xFFFFFFFFu, kHover = 0xFFFFFF80u, kOn = 0xFF80FF80u, kDim = 0xFFB0B0B0u;
 constexpr size_t kMaxDigits = 6;
 
@@ -352,56 +366,68 @@ re::menu::Store ini_store(IniMap& m) {
 const std::vector<Entry>& InternalMenu::entries() {
     static const std::vector<Entry> list = [] {
         std::vector<Entry> v;
-        // Oberfläche
-        Entry scale = ini_entry("ui_scale", "ui", Kind::Choice, 0);
+        add_game_entries(v);
+        v.push_back(re::menu::skip_intro_entry(""));
+
+        constexpr bool supports_exclusive = true;
+        const auto display = re::menu::window_entries("", supports_exclusive);
+        for (const Entry& entry : display)
+            if (std::string_view(entry.id) != re::settings::kBordersKey) v.push_back(entry);
+        Entry scale = ini_entry("ui_scale", kTabPicture, Kind::Choice, 0);
         scale.names = kScaleNames;
         scale.max = int(std::size(kScaleNames)) - 1;
         v.push_back(scale);
-        v.push_back(ini_toggle("ui_integer", "ui", 0));
-        for (const Entry& e : re::perf::menu_entries("ui", "engine")) v.push_back(e);
-        // Grafik
-        v.push_back(ini_toggle("vsync", "graphics", 1));
-        v.push_back(ini_number("detail_level", "graphics", 2, {0, 2, 1}));
-        v.push_back(ini_toggle("fsaa", "graphics", 0));
-        v.push_back(ini_number("map_alpha", "graphics", 127, {0, 254, 10}));
-        v.push_back(ini_toggle("screen_quake", "graphics", 1));
-        // Ton
-        v.push_back(ini_number("music_volume", "sound", 51, {0, 100, 5}));
-        v.push_back(ini_number("sfx_volume", "sound", 64, {0, 125, 5}));
-        v.push_back(ini_number("voice_volume", "sound", 64, {0, 125, 5}));
-        v.push_back(ini_toggle("sound", "sound", 1));
-        // Steuerung
-        v.push_back(ini_entry("menu_key", "controls", Kind::Key, 0x79));
-        v.push_back(ini_toggle("quick_cast", "controls", 0));
-        for (const KeyActionInfo& a : kKeyActions) v.push_back(ini_entry(a.id, "controls", Kind::Key, a.def));
-        for (const KeyActionInfo& a : kKeyActions) v.push_back(ini_entry(a.id2, "keys2", Kind::Key, 0));
-        // Spiel
-        add_game_entries(v);
-        // Cheats
-        v.push_back(dev("god", "cheats", Kind::Toggle));
-        v.push_back(dev("kill", "cheats", Kind::Toggle));
-        v.push_back(dev("unseen", "cheats", Kind::Toggle));
-        v.push_back(dev_number("speed", "cheats", 1, {1, 10, 1}));
-        v.push_back(dev("heal", "cheats", Kind::Action));
-        v.push_back(dev("killall", "cheats", Kind::Action));
-        v.push_back(dev("level", "cheats", Kind::Action));
-        v.push_back(dev("attr", "cheats", Kind::Action));
-        v.push_back(dev("skill", "cheats", Kind::Action));
-        v.push_back(dev("gold1", "cheats", Kind::Action));
-        v.push_back(dev("gold2", "cheats", Kind::Action));
-        v.push_back(dev("arts", "cheats", Kind::Action));
-        v.push_back(dev_number("item_type", "cheats", 3015, {0, 999999, 1}));
-        v.push_back(dev("item_give", "cheats", Kind::Action));
+        for (const Entry& e : re::perf::menu_entries(kTabPicture, "")) v.push_back(e);
+        v.push_back(ini_toggle("vsync", kTabPicture, 1));
+        v.push_back(ini_number("detail_level", kTabPicture, 2, {0, 2, 1}));
+        v.push_back(ini_toggle("fsaa", kTabPicture, 0));
+        v.push_back(ini_number("map_alpha", kTabPicture, 127, {0, 254, 10}));
+        v.push_back(ini_toggle("screen_quake", kTabPicture, 1));
+
+        const UiSettings defaults;
+        auto volumes = re::menu::volume_entries("", {"music", "sfx", "voice"});
+        volumes[0].def = defaults.music_volume;
+        volumes[1].def = defaults.opt.sfx_volume;
+        volumes[2].def = defaults.opt.voice_volume;
+        // The effects and voice values use the original game's 0 to 125 scale.
+        volumes[1].max = volumes[2].max = 125;
+        v.insert(v.end(), volumes.begin(), volumes.end());
+        v.push_back(ini_toggle("sound", kTabSound, 1));
+
+        v.push_back(re::menu::menu_key_entry(""));
+        v.push_back(ini_toggle("quick_cast", kTabControls, 0));
+        for (const KeyActionInfo& a : kKeyActions) v.push_back(ini_entry(a.id, kTabControls, Kind::Key, a.def));
+        for (const KeyActionInfo& a : kKeyActions) v.push_back(ini_entry(a.id2, kTabControls, Kind::Key, 0));
+
+        v.push_back(Entry{"quicksave", kTabSaves, Kind::Action});
+        v.push_back(Entry{"quickload", kTabSaves, Kind::Action});
+        v.push_back(Entry{"autosave_now", kTabSaves, Kind::Action});
+
         // Teleporter
-        v.push_back(dev_choice("tp_group", "teleport", kGroupNames, int(std::size(kGroupNames))));
-        v.push_back(dev_number("tp_place", "teleport", 1, {1, 999, 1}));
-        v.push_back(dev_choice("tp_hero", "teleport", kHeroNames, int(std::size(kHeroNames))));
-        v.push_back(dev_choice("tp_class", "teleport", kClassNames, int(std::size(kClassNames))));
-        v.push_back(dev("tp_go", "teleport", Kind::Action));
+        v.push_back(dev_choice("tp_group", kTabCheats, kGroupNames, int(std::size(kGroupNames))));
+        v.push_back(dev_number("tp_place", kTabCheats, 1, {1, 999, 1}));
+        v.push_back(dev_choice("tp_hero", kTabCheats, kHeroNames, int(std::size(kHeroNames))));
+        v.push_back(dev_choice("tp_class", kTabCheats, kClassNames, int(std::size(kClassNames))));
+        v.push_back(dev("tp_go", kTabCheats, Kind::Action));
+        // Cheats
+        v.push_back(dev("god", kTabCheats, Kind::Toggle));
+        v.push_back(dev("kill", kTabCheats, Kind::Toggle));
+        v.push_back(dev("unseen", kTabCheats, Kind::Toggle));
+        v.push_back(dev_number("speed", kTabCheats, 1, {1, 10, 1}));
+        v.push_back(dev("heal", kTabCheats, Kind::Action));
+        v.push_back(dev("killall", kTabCheats, Kind::Action));
+        v.push_back(dev("level", kTabCheats, Kind::Action));
+        v.push_back(dev("attr", kTabCheats, Kind::Action));
+        v.push_back(dev("skill", kTabCheats, Kind::Action));
+        v.push_back(dev("gold1", kTabCheats, Kind::Action));
+        v.push_back(dev("gold2", kTabCheats, Kind::Action));
+        v.push_back(dev("arts", kTabCheats, Kind::Action));
+        v.push_back(dev_number("item_type", kTabCheats, 3015, {0, 999999, 1}));
+        v.push_back(dev("item_give", kTabCheats, Kind::Action));
         // Entwickler
-        v.push_back(dev_choice("dev_weather", "developer", kWeatherNames, int(std::size(kWeatherNames))));
-        v.push_back(dev_choice("dev_turbo", "developer", kTurboNames, int(std::size(kTurboNames))));
-        v.push_back(dev_number("dev_daytime", "developer", 12, {0, 23, 1}));
+        v.push_back(dev_choice("dev_weather", kDeveloperTab, kWeatherNames, int(std::size(kWeatherNames))));
+        v.push_back(dev_choice("dev_turbo", kDeveloperTab, kTurboNames, int(std::size(kTurboNames))));
+        v.push_back(dev_number("dev_daytime", kDeveloperTab, 12, {0, 23, 1}));
         return v;
     }();
     return list;
@@ -409,7 +435,10 @@ const std::vector<Entry>& InternalMenu::entries() {
 
 std::string InternalMenu::label_of(MenuLanguage l, const std::string& id) {
     for (const KeyActionInfo& a : kKeyActions)
-        if (id == a.id || id == a.id2) return l == MenuLanguage::German ? a.de : a.en;
+        if (id == a.id)
+            return l == MenuLanguage::German ? a.de : a.en;
+        else if (id == a.id2)
+            return std::string(l == MenuLanguage::German ? a.de : a.en) + " (2)";
     const Text* t = find_text(kLabels, std::size(kLabels), id);
     if (!t) return std::string();
     return l == MenuLanguage::German ? t->de : t->en;
@@ -602,6 +631,10 @@ void InternalMenu::act(const char* id) {
     }
     if (s == "autosave_now")
         c.kind = MenuCommand::Kind::SaveNow;
+    else if (s == "quicksave")
+        c.kind = MenuCommand::Kind::QuickSave;
+    else if (s == "quickload")
+        c.kind = MenuCommand::Kind::QuickLoad;
     else if (s == "shared_chest_open")
         c.kind = MenuCommand::Kind::OpenChest;
     else if (s == "heal")
@@ -696,6 +729,7 @@ InternalMenu::Layout InternalMenu::layout(Ui& ui) const {
             if (t == e.tab && (!e.developer || developer_)) ++n;
         most = std::max(most, n);
     }
+    most = std::min(most, kVisibleRows);
     const float h = kPad + kTabH + kGap + float(most) * kRowH + kGap + kFootH + kPad;
     lay.box = RectF{kX, kTop, kW, std::ceil(h / 2) * 2};
     const TextStyle small = small_style();
@@ -709,8 +743,10 @@ InternalMenu::Layout InternalMenu::layout(Ui& ui) const {
         x += w + 4;
     }
     const float top = kTop + kPad + kTabH + kGap;
-    const size_t rows = menu_.rows().size();
-    for (size_t i = 0; i < rows; ++i)
+    const size_t shown = std::min(menu_.rows().size(), kVisibleRows);
+    const size_t selected = size_t(menu_.row());
+    if (selected >= shown && shown > 0) lay.first_row = selected - shown + 1;
+    for (size_t i = 0; i < shown; ++i)
         lay.rows.push_back(RectF{kX + kPad * 0.5f, top + float(i) * kRowH, kW - kPad, kRowH});
     lay.foot = top + float(most) * kRowH + kGap;
     return lay;
@@ -718,16 +754,17 @@ InternalMenu::Layout InternalMenu::layout(Ui& ui) const {
 
 // Klick auf eine Zeile: wählt sie; bei Zahlen und Listen ändern die Pfeile links und rechts vom Wert, sonst löst der
 // Klick die Zeile aus.
-void InternalMenu::click_row(Ui& ui, const Layout& lay, size_t i) {
-    const Entry& e = *menu_.rows()[i];
+void InternalMenu::click_row(Ui& ui, const Layout& lay, size_t visible_row) {
+    const int row = int(lay.first_row + visible_row);
+    const Entry& e = *menu_.rows()[size_t(row)];
     if (menu_.capturing()) menu_.nav(Nav::Back);
-    if (menu_.row() != int(i)) edit_.clear();
-    select_row(int(i));
+    if (menu_.row() != row) edit_.clear();
+    select_row(row);
     if (e.kind != Kind::Number && e.kind != Kind::Choice) {
         press(Nav::Activate);
         return;
     }
-    const float vx = ui.mouse_vx(), vx0 = lay.rows[i].x + lay.rows[i].w - kValW;
+    const float vx = ui.mouse_vx(), vx0 = lay.rows[visible_row].x + lay.rows[visible_row].w - kValW;
     if (vx >= vx0 && vx < vx0 + kArrowW)
         press(Nav::Left);
     else if (vx >= vx0 + kValW - kArrowW && vx < vx0 + kValW)
@@ -737,18 +774,19 @@ void InternalMenu::click_row(Ui& ui, const Layout& lay, size_t i) {
 // Mausrad über einer Zahl oder Liste ändert sie.
 void InternalMenu::wheel_rows(Ui& ui, const Layout& lay, int wheel) {
     const std::vector<const Entry*> rows = menu_.rows();
-    const size_t n = std::min(lay.rows.size(), rows.size());
-    for (size_t i = 0; i < n; ++i) {
-        if (!ui.hover(lay.rows[i]) || (rows[i]->kind != Kind::Number && rows[i]->kind != Kind::Choice)) continue;
-        select_row(int(i));
+    for (size_t i = 0; i < lay.rows.size(); ++i) {
+        const size_t row = lay.first_row + i;
+        if (!ui.hover(lay.rows[i]) || (rows[row]->kind != Kind::Number && rows[row]->kind != Kind::Choice)) continue;
+        select_row(int(row));
         for (int step = 0; step < std::abs(wheel); ++step) press(wheel > 0 ? Nav::Right : Nav::Left);
         return;
     }
+    if (rows.size() > lay.rows.size() && ui.hover(lay.box))
+        for (int step = 0; step < std::abs(wheel); ++step) press(wheel > 0 ? Nav::Up : Nav::Down);
 }
 
 void InternalMenu::mouse(Ui& ui, const UiInput& in, const MenuKeys& keys, const Layout& lay) {
     if (!ui.mouse_known()) return;
-    const size_t n = std::min(lay.rows.size(), menu_.rows().size());
     if (in.mouse_pressed) {
         for (size_t i = 0; i < lay.tabs.size(); ++i)
             if (ui.hover(lay.tabs[i])) {
@@ -756,7 +794,7 @@ void InternalMenu::mouse(Ui& ui, const UiInput& in, const MenuKeys& keys, const 
                 select_tab(int(i));
                 return;
             }
-        for (size_t i = 0; i < n; ++i)
+        for (size_t i = 0; i < lay.rows.size(); ++i)
             if (ui.hover(lay.rows[i])) return click_row(ui, lay, i);
     }
     if (keys.wheel != 0) wheel_rows(ui, lay, keys.wheel);
@@ -824,9 +862,9 @@ void InternalMenu::frame(Ui& ui, const UiInput& in, const MenuKeys& keys, const 
     window_ = ui.screen(lay.box);
     for (const RectF& t : lay.tabs) tab_hits_.push_back(ui.screen(t));
     const std::vector<const Entry*> rows = menu_.rows();
-    for (size_t i = 0; i < lay.rows.size() && i < rows.size(); ++i) {
+    for (size_t i = 0; i < lay.rows.size(); ++i) {
         row_hits_.push_back(ui.screen(lay.rows[i]));
-        row_ids_.push_back(rows[i]->id);
+        row_ids_.push_back(rows[lay.first_row + i]->id);
     }
     draw(ui, lay);
 }
@@ -924,8 +962,10 @@ void InternalMenu::draw(Ui& ui, const Layout& lay) const {
     ui.piece(34, box.x + box.w, box.y, 6, box.h);
     draw_tabs(ui, lay);
     const std::vector<const Entry*> rows = menu_.rows();
-    for (size_t i = 0; i < lay.rows.size() && i < rows.size(); ++i)
-        draw_row(ui, lay.rows[i], *rows[i], int(i) == menu_.row());
+    for (size_t i = 0; i < lay.rows.size(); ++i) {
+        const size_t row = lay.first_row + i;
+        draw_row(ui, lay.rows[i], *rows[row], int(row) == menu_.row());
+    }
     draw_foot(ui, lay);
 }
 

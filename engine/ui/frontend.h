@@ -171,6 +171,9 @@ public:
     // Ein Bild: Eingabe auswerten und (mit Renderer) zeichnen. screen_w/h: Größe des Bildspeichers.
     void frame(Renderer* r, int screen_w, int screen_h, const UiInput& in);
     std::vector<FrontendEvent> take_events();
+    // Requests from the in-game menu go through the same application handlers as the original frontend.
+    void request_apply_settings(const UiSettings& s);
+    void request_quick_slot(bool load);
 
     UiScale ui_scale(int screen_w, int screen_h) const;
     const std::string& hero_name() const { return hero_name_; }

@@ -275,6 +275,20 @@ void Frontend::open(Screen s) {
     ui_->set_popup(0);
 }
 
+void Frontend::request_apply_settings(const UiSettings& s) {
+    FrontendEvent e;
+    e.kind = FrontendEvent::Kind::ApplySettings;
+    e.settings = s;
+    emit(e);
+}
+
+void Frontend::request_quick_slot(bool load) {
+    FrontendEvent e;
+    e.kind = load ? FrontendEvent::Kind::LoadGame : FrontendEvent::Kind::SaveGame;
+    if (!load) e.name = "QUICKSAVE";
+    emit(e);
+}
+
 std::vector<FrontendEvent> Frontend::take_events() {
     std::vector<FrontendEvent> out;
     out.swap(events_);
@@ -886,10 +900,7 @@ void Frontend::frame_options(Ui& ui) {
     }
     if (ok.clicked) {
         settings_ = edit_;
-        FrontendEvent e;
-        e.kind = FrontendEvent::Kind::ApplySettings;
-        e.settings = settings_;
-        emit(e);
+        request_apply_settings(settings_);
         open(Screen::Main);
     } else if (cancel.clicked || ui.input().key_escape) {
         // Abbrechen schreibt nichts. Lautstärken und der Ton-Haken wirken schon beim Ziehen und bleiben im Speicher

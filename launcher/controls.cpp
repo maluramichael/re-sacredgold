@@ -146,7 +146,7 @@ void declare_picture(Builder& b) {
                        {"2.5", "2.5x"},
                        {"3", "3x"},
                        {"4", "4x"}});
-    b.ini(Kind::Check, "ui_integer", "Whole-number size only (sharp pixels)");
+    re::launcher::add_integer_scale(b.model, "game", "", b.defaults.ui_integer).formerly("", "ui_integer");
     re::launcher::add_performance_display(b.model, b.page, "game", "");
     b.ini(Kind::Slider, "map_alpha", "Map opacity").with_range(0, 254).whole = true;
 

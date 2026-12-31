@@ -45,24 +45,42 @@ void MenuPlay::read_loot_arg() {
 }
 
 void MenuPlay::apply_menu_settings(const UiSettings& changed) {
-    UiSettings s = changed;
-    s.mode = parts_.frontend->settings().mode;  // Alt+Enter changes the mode only there
+    const UiSettings& s = changed;
+    const bool mode_changed = s.mode != parts_.frontend->settings().mode;
     parts_.settings = s;
     parts_.frontend->set_settings(s);
     parts_.performance.apply(parts_.settings);
     parts_.soundtrack.set_music_volume(float(s.music_volume) / 100.0f);
     parts_.soundtrack.set_effects_volume(float(s.opt.sfx_volume) / 128.0f);
+    if (mode_changed) {
+        // DisplayControl applies the mode after the current renderer frame ends.
+        parts_.frontend->request_apply_settings(s);
+        return;
+    }
     const bool saved = settings_file_allowed() && save_settings(parts_.ini, s);
     log_line("Menü: Einstellungen übernommen, %s", saved ? "gespeichert" : "nicht gespeichert");
 }
 
-void MenuPlay::apply_menu_command(const MenuCommand& c) {
+void MenuPlay::quick_slot(bool load, bool drawn) {
+    if (!parts_.flow.game_running() || !parts_.session->has_character() || parts_.net->chat_open())
+        return menu_.set_status(german() ? "Kein laufendes Spiel" : "No running game");
+    const bool dialog = drawn ? parts_.interact_view.dialog_open() : parts_.other_window_open();
+    if (dialog) return menu_.set_status(german() ? "Dialog zuerst schließen" : "Close the dialog first");
+    parts_.frontend->request_quick_slot(load);
+    if (load) menu_.close();
+}
+
+void MenuPlay::apply_menu_command(const MenuCommand& c, bool drawn) {
     if (c.kind == MenuCommand::Kind::Teleport) return jump(c);
     if (c.kind != MenuCommand::Kind::Set && !parts_.session) return menu_.set_status("No game");
     switch (c.kind) {
         case MenuCommand::Kind::SaveNow:
             parts_.autosave.request_now();
             show_autosave_status();
+            break;
+        case MenuCommand::Kind::QuickSave:
+        case MenuCommand::Kind::QuickLoad:
+            quick_slot(c.kind == MenuCommand::Kind::QuickLoad, drawn);
             break;
         case MenuCommand::Kind::OpenChest: {
             const std::string why = parts_.chest.open(*parts_.session, german(), parts_.other_window_open());
@@ -156,9 +174,11 @@ MenuKeys MenuPlay::main_menu_keys(const UiInput& in, UiInput& to_frontend) {
 }
 
 void MenuPlay::draw_menu(Ui& ui, const UiInput& in, const MenuKeys& keys) {
+    // Alt+Enter writes the mode to the frontend, including while F10 is open.
+    if (menu_.window_mode() != parts_.frontend->settings().mode) menu_.load(parts_.frontend->settings());
     if (parts_.session) parts_.achievements.feed(menu_, *parts_.session);
     menu_.frame(ui, in, keys, parts_.cheats);
-    for (const MenuCommand& cmd : menu_.take_commands()) apply_menu_command(cmd);
+    for (const MenuCommand& cmd : menu_.take_commands()) apply_menu_command(cmd, ui.renderer() != nullptr);
     UiSettings changed;
     if (menu_.take_settings(&changed)) apply_menu_settings(changed);
 }
@@ -211,8 +231,9 @@ void MenuPlay::init_menu(const char* weather_arg) {
     const bool german = lang ? std::string(lang) == "de" : system_language_is_german();
     menu_.set_language(german ? MenuLanguage::German : MenuLanguage::English);
     parts_.tip_language = german ? hud::TipLanguage::German : hud::TipLanguage::English;
-    // Cheats, Teleporter and Developer: never in original mode, never under the autopilot, its explore run included.
-    parts_.cheats.developer = !parts_.autopilot.on && !parts_.original && arg_flag("-cheat-menu");
+    // Cheats and Developer stay hidden in original mode and under the autopilot, including explore runs.
+    parts_.cheats.developer =
+        !parts_.autopilot.on && !parts_.original && (parts_.settings.cheats || arg_flag("-cheat-menu"));
     if (parts_.cheats.developer) log_line("Cheats: Entwickler-Reiter im internen Menü freigeschaltet");
     const bool menu_test = std::getenv("SACRED_MENU_TEST") != nullptr;  // a test opens it in background mode
     menu_.set_allowed(!parts_.autopilot.on && (!background_mode() || menu_test));

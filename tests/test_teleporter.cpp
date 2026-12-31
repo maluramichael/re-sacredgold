@@ -1,4 +1,4 @@
-// Teleporter tab of the internal menu (docs/module-ui.md "Internes Menü"): the list built from the game data, a jump
+// Teleporter rows of the internal menu (docs/module-ui.md "Internes Menü"): the list built from the game data, a jump
 // into every place of it, and the whole way through the real program with key messages to its window.
 #ifdef _WIN32
 #include <windows.h>
@@ -158,9 +158,11 @@ SACRED_TEST_DATA(app_internal_menu_teleports) {
     g.log = re::executable_dir() + "\\sacred.log";
     const std::string ini = re::executable_dir() + "\\teleport-test.ini";
     std::remove(g.log.c_str());
-    std::remove(ini.c_str());
-    std::string cmd =
-        "\"" + exe + "\" -data \"" + game_dir + "\" -ini \"" + ini + "\" -cheat-menu -no-intro -menulang en";
+    if (!re::write_file(ini, std::string("cheats = 1\n"))) {
+        check(false, "write the teleporter test settings");
+        return;
+    }
+    std::string cmd = "\"" + exe + "\" -data \"" + game_dir + "\" -ini \"" + ini + "\" -no-intro -menulang en";
     SetEnvironmentVariableA("SACRED_MENU_TEST", "1");
     SetEnvironmentVariableA("SACRED_BACKGROUND", "1");
     STARTUPINFOA si = {};
@@ -179,7 +181,7 @@ SACRED_TEST_DATA(app_internal_menu_teleports) {
         return;
     }
     Sleep(1000);
-    // F10, two tabs back (Teleporter is the second to last), four rows down (Jump), Enter: a new game at the first
+    // F10, two tabs back (Cheats is the second to last), four rows down (Jump), Enter: a new game at the first
     // waystone.
     g.key(VK_F10);
     check(g.wait_for("Teleporter: "), "F10 opens the menu in the main menu and reads the places");

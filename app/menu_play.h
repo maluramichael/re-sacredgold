@@ -116,8 +116,9 @@ private:
     bool menu_key(bool keys, MenuKeys& out);  // true: the menu key was pressed in this frame
     void toggle_menu();
     void load_menu_places();
-    void apply_menu_command(const MenuCommand& c);
-    // Teleporter tab: a jump in a running game, or through a new one; arrive_jump does the landing.
+    void apply_menu_command(const MenuCommand& c, bool drawn);
+    void quick_slot(bool load, bool drawn);
+    // Teleporter rows: a jump in a running game, or through a new one; arrive_jump does the landing.
     void jump(const MenuCommand& c);
     void arrive_jump(const MenuCommand& c);
 

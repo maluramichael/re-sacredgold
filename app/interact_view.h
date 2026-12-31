@@ -60,6 +60,7 @@ public:
     void set_loot_filter(const rules::LootFilterState& s) { loot_ = rules::LootFilter(s); }
     // Bildpunkte des zuletzt Gezeichneten (Autopilot): Mitte des Knopfs (ohne Knöpfe: des Fensters) und Mitte des
     // Schilds eines liegenden Gegenstands.
+    bool dialog_open() const { return window_box_.w > 0; }
     bool dialog_point(int button, float& x, float& y) const;
     bool label_point(uint32_t object, float& x, float& y) const;
 

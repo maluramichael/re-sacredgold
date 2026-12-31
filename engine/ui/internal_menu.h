@@ -1,10 +1,6 @@
 #pragma once
-// Internes Menü im Spiel (re-playbook HANDBUCH.md Abschnitt 37, docs/module-ui.md "Internes Menü"): Reiter mit
-// Einstellungen (Oberfläche, Grafik, Ton, Steuerung, Spiel), die in dieselbe sacred.ini gehen wie vom Launcher, und
-// drei Reiter nur für Entwickler (Cheats, Teleporter, Entwickler), sichtbar nur bei Freischaltung im Launcher
-// (-cheat-menu). Aufbau, Navigation und Werte kommen vom Baustein re/menu.h (anvil); dieses Paket liefert die
-// Eintragstabelle, die Beschriftungen (Englisch und Deutsch), das Zeichnen auf die Oberfläche (ui/ui.h) und die Maus.
-//
+// In-game settings and actions (F10). The table uses anvil's standard tabs and rows. Settings go into sacred.ini;
+// Cheats and Developer are visible only when the application unlocks them.
 // Das Menü tut nichts am Spiel: Einstellungen holt der Aufrufer mit take_settings ab (er wendet sie an und schreibt
 // die Datei), alles andere sind Befehle (take_commands): Cheats über flow/cheats.h CheatCommand, die flow::apply_cheat
 // ausführt, Sprünge zu festen Orten und Schalter des Reiters Entwickler.
@@ -35,15 +31,17 @@ std::string ini_text(const IniMap& m);
 // Store für re::menu::Menu über einer solchen Tabelle; der Abschnitt zählt nicht. Unbekannte Schlüssel bleiben.
 re::menu::Store ini_store(IniMap& m);
 
-// What the hero has after a jump of the Teleporter tab.
+// What the hero has after a jump of the teleporter rows.
 enum class TeleportHero : uint8_t { Carried, NewGame, Everything };
 
 struct MenuCommand {
     enum class Kind : uint8_t {
-        Cheat,      // cheat: flow::apply_cheat
-        Teleport,   // to the place (x, y) named text, with the hero of hero_mode
-        Set,        // Schalter des Reiters Entwickler: id und value (dev_weather, dev_turbo, dev_daytime)
-        SaveNow,    // Zeile "Jetzt speichern" im Reiter Spiel (Auto-Save, flow/autosave.h)
+        Cheat,     // cheat: flow::apply_cheat
+        Teleport,  // to the place (x, y) named text, with the hero of hero_mode
+        Set,       // Schalter des Reiters Entwickler: id und value (dev_weather, dev_turbo, dev_daytime)
+        SaveNow,   // Rotate to the next auto-save slot.
+        QuickSave,
+        QuickLoad,
         OpenChest,  // Zeile "Gemeinsame Truhe öffnen" im Reiter Spiel (game/shared_chest.h)
     };
     Kind kind = Kind::Cheat;
@@ -75,7 +73,7 @@ public:
     MenuLanguage language() const { return language_; }
     // Hintergrundmodus und Autopilot: false, dann öffnet das Menü nie (re::menu::Menu::set_allowed).
     void set_allowed(bool on) { menu_.set_allowed(on); }
-    // Reiter Cheats, Teleporter und Entwickler sichtbar (Freischaltung im Launcher, nie im Original-Modus).
+    // Show Cheats and Developer when the application allows them.
     void set_developer(bool on);
 
     bool is_open() const { return menu_.is_open(); }
@@ -91,6 +89,7 @@ public:
     // Einstellungen: die Werte des Menüs aus s lesen. Danach liefert take_settings jede Änderung, die der Spieler am
     // Menü macht, als vollständigen Stand (aus s und den geänderten Schlüsseln).
     void load(const UiSettings& s);
+    WindowMode window_mode() const { return base_.mode; }
     bool take_settings(UiSettings* out);
     std::vector<MenuCommand> take_commands();
     // Liste der Erfolge (ui/achievement_page.h): die Zeile "Erfolge anzeigen" im Reiter Spiel öffnet sie, solange sie
@@ -101,7 +100,7 @@ public:
     // Dieselbe Seite für die Sitzungsstatistik (Zeile "Sitzungsstatistik anzeigen", Karte #3345).
     bool stats_open() const { return page_.is_open() && page_stats_; }
     void set_stats(std::vector<AchievementRow> rows, std::string note);
-    // Destinations of the Teleporter tab (flow/places.h), from the game data.
+    // Destinations of the teleporter rows (flow/places.h), from the game data.
     void set_places(std::vector<flow::Place> places);
     const std::vector<flow::Place>& places() const { return places_; }
     // The place of the rows Where and Place, nullptr without places.
@@ -147,6 +146,7 @@ private:
     struct Layout {
         RectF box;  // virtuell
         std::vector<RectF> tabs, rows;
+        size_t first_row = 0;
         float foot = 0;
     };
     Layout layout(Ui& ui) const;
@@ -161,7 +161,7 @@ private:
     void keyboard(const UiInput& in, const MenuKeys& keys);
     void capture_key(int vk);
     void mouse(Ui& ui, const UiInput& in, const MenuKeys& keys, const Layout& lay);
-    void click_row(Ui& ui, const Layout& lay, size_t i);
+    void click_row(Ui& ui, const Layout& lay, size_t visible_row);
     void wheel_rows(Ui& ui, const Layout& lay, int wheel);
     void draw(Ui& ui, const Layout& lay) const;
     void draw_tabs(Ui& ui, const Layout& lay) const;

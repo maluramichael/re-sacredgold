@@ -13,7 +13,7 @@
 //   window       = windowed|borderless|exclusive
 //   vsync        = 1|0
 //   ui_scale     = auto|<faktor>       Höchstfaktor der Oberfläche (make_ui_scale max_scale), auto = einpassen; Vorgabe
-//   1,5 ui_integer   = 0|1                 Faktor ganzzahlig runden (scharfe Pixel, Grenzen in gfx/viewport.cpp)
+//   integer_scale = 0|1                 Faktor ganzzahlig runden (scharfe Pixel, Grenzen in gfx/viewport.cpp)
 //   music_volume = 0..100
 //   original_mode = 0|1                Original-Modus (Vorgabe 0)
 //   skip_intro   = 1|0                 Intro-Filme überspringen (Vorgabe 1); im Original-Modus (-original) ohne Wirkung
