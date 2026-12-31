@@ -41,14 +41,14 @@ struct FakeGame {
         : dir(path_join(temp_directory(), name)),
           folders{"PAK", "World", "scripts", "scripts/" + language},
           files{"PAK/texture.pak", "World/sectors.wldx", "scripts/" + language + "/global.res"} {
-        make_directory(dir);
-        for (const std::string& f : folders) make_directory(path_join(dir, f));
-        for (const std::string& f : files) check(write_file_atomic(path_join(dir, f), {}), "written: " + f);
+        re::make_dirs(dir);
+        for (const std::string& f : folders) re::make_dirs(path_join(dir, f));
+        for (const std::string& f : files) check(re::write_file(path_join(dir, f), std::string()), "written: " + f);
     }
     ~FakeGame() {
-        for (const std::string& f : files) remove_file(path_join(dir, f));
-        for (size_t i = folders.size(); i-- > 0;) remove_directory(path_join(dir, folders[i]));
-        remove_directory(dir);
+        for (const std::string& f : files) re::remove_file(path_join(dir, f));
+        for (size_t i = folders.size(); i-- > 0;) re::remove_dir(path_join(dir, folders[i]));
+        re::remove_dir(dir);
     }
     FakeGame(const FakeGame&) = delete;
     FakeGame& operator=(const FakeGame&) = delete;
@@ -162,9 +162,9 @@ void check_broken_films_in_the_game(const std::string& game_dir, const std::vect
     const std::string mod = path_join(mods, "films"), movie = path_join(mod, "movie");
     const std::string ascaron = path_join(movie, "ascaron.wmv"), oem = path_join(movie, "oem.wmv");
     const std::string order = path_join(mods, "load_order.txt"), ini = path_join(mods, "sacred.ini");
-    make_directory(mods);
-    make_directory(mod);
-    make_directory(movie);
+    re::make_dirs(mods);
+    re::make_dirs(mod);
+    re::make_dirs(movie);
     write_file(order, {'f', 'i', 'l', 'm', 's', '\n'});
     const std::string settings = "skip_intro = 0\n";
     write_file(ini, std::vector<uint8_t>(settings.begin(), settings.end()));
@@ -180,8 +180,8 @@ void check_broken_films_in_the_game(const std::string& game_dir, const std::vect
         check(lines == 1, std::string(name) + ": one log line that it is skipped, found " + std::to_string(lines));
     }
 
-    for (const std::string& f : {ascaron, oem, order, ini}) remove_file(f);
-    for (const std::string& d : {movie, mod, mods}) remove_directory(d);
+    for (const std::string& f : {ascaron, oem, order, ini}) re::remove_file(f);
+    for (const std::string& d : {movie, mod, mods}) re::remove_dir(d);
 }
 
 }  // namespace
@@ -258,8 +258,8 @@ SACRED_TEST(report_movies) {
     check_refused(cut, "a cut film");
     write_file(cut, wmv_header(134));
     check(wmv_fault(cut).empty(), "a complete header passes: " + wmv_fault(cut));
-    remove_file(random);
-    remove_file(cut);
+    re::remove_file(random);
+    re::remove_file(cut);
 }
 
 // The same with the real films of the game, in the player and in the running game.
@@ -279,7 +279,7 @@ SACRED_TEST_DATA(report_movies_of_the_game) {
     write_file(cut, half);
     check(wmv_fault(cut).find("cut short") != std::string::npos, "half of oem.wmv: " + wmv_fault(cut));
     check_refused(cut, "half of oem.wmv");
-    remove_file(cut);
+    re::remove_file(cut);
 
     check_broken_films_in_the_game(game_dir, std::vector<uint8_t>(100, 0x5a), half);
 }

@@ -147,9 +147,8 @@ bool parse_tile(const std::string& text, Tile& out) {
 namespace {
 std::vector<std::string> route_names(const std::string& dir) {
     std::vector<std::string> names;
-    for (const DirEntry& e : list_directory(dir))
-        if (!e.is_dir && e.name.size() > 6 && e.name.compare(e.name.size() - 6, 6, ".route") == 0)
-            names.push_back(e.name);
+    for (const std::string& name : re::list_dir(re::native_path(dir), kOnlyFiles))
+        if (name.size() > 6 && name.compare(name.size() - 6, 6, ".route") == 0) names.push_back(name);
     std::sort(names.begin(), names.end());
     return names;
 }

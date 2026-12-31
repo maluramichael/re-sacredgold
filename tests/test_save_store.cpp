@@ -48,7 +48,7 @@ SACRED_TEST(save_store_roundtrip) {
     }
     check(st.list().size() == 2 && !st.read(5, &r), "abgeschnittene Datei wird übergangen");
     check(st.remove(0) && st.remove(3) && st.remove(5) && st.list().empty(), "Löschen entfernt die Dateien");
-    remove_directory(dir);
+    re::remove_dir(dir);
 }
 
 // Karte 3481: das Vorschaubild zeigte das Fenster der Spielstände, weil Speichern noch im selben Bild ins Spiel

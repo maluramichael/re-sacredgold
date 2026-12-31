@@ -8,6 +8,7 @@
 #include <stdexcept>
 
 #include "core/file.h"
+#include "core/open_file.h"
 #include "ui/font.h"
 
 namespace sacred {

@@ -557,12 +557,12 @@ SACRED_TEST(autopilot_showcase_speed) {
 // Der ganze Lauf. Nur im normalen Release-Build: unter ASan und im Debug-Heap dauerte er zu lang.
 #if defined(_WIN32) && !defined(__SANITIZE_ADDRESS__) && !defined(_DEBUG)
 SACRED_TEST_DATA(autopilot_playthrough) {
-    const std::string exe = exe_directory() + "\\sacred.exe";
+    const std::string exe = re::executable_dir() + "\\sacred.exe";
     if (!file_exists(exe)) {
         check(false, "sacred.exe fehlt neben dem Testprogramm (tools/build.py)");
         return;
     }
-    const std::string out = exe_directory() + "\\..\\autopilot-test";
+    const std::string out = re::executable_dir() + "\\..\\autopilot-test";
     std::string cmd = "\"" + exe + "\" -autopilot -data \"" + game_dir + "\" -routes \"" + route_dir() +
                       "\" -autopilot-out \"" + out + "\"";
     STARTUPINFOA si = {};
@@ -615,9 +615,9 @@ SACRED_TEST_DATA(autopilot_playthrough) {
 
 namespace {
 void remove_tree(const std::string& dir) {
-    for (const DirEntry& e : list_directory(dir))
-        e.is_dir ? remove_tree(path_join(dir, e.name)) : void(remove_file(path_join(dir, e.name)));
-    remove_directory(dir);
+    for (const std::string& name : re::list_dir(dir, kOnlyFiles)) re::remove_file(path_join(dir, name));
+    for (const std::string& name : re::list_dir(dir, kOnlyFolders)) remove_tree(path_join(dir, name));
+    re::remove_dir(dir);
 }
 }  // namespace
 
@@ -625,12 +625,12 @@ void remove_tree(const std::string& dir) {
 SACRED_TEST_DATA(autopilot_cyrillic_folder) {
     const std::string dir = path_join(temp_directory(), "sacred Игра"), exe = path_join(dir, "sacred.exe");
     const std::string out = path_join(dir, "Отчёт"), report = path_join(out, "autopilot.txt");
-    make_directory(dir);
-    if (!copy_file(path_join(exe_directory(), "sacred.exe"), exe)) {
+    re::make_dirs(dir);
+    if (!re::copy_file(path_join(re::executable_dir(), "sacred.exe"), exe, kReplaceExisting)) {
         check(false, "sacred.exe is missing next to the test (tools/build.py)");
         return;
     }
-    remove_file(report);
+    re::remove_file(report);
     re::launcher::Run run;
     run.exe = exe;
     run.args = {"-autopilot", "-data", game_dir, "-routes", route_dir(), "-autopilot-out", out};

@@ -2,7 +2,7 @@
 // Kontoweite Datei achievements.json neben der sacred.ini (Karte #3344, docs/module-events.md): welche Erfolge
 // irgendein Held dieses Rechners je erreicht hat, mit dem ersten Mal (Held, Stufe, Zeit). Der Spielstand eines Helden
 // trägt seinen eigenen Stand (game/achievements.h); das Konto ist nur das Gedächtnis darüber hinaus. Geschrieben wird
-// atomar (core/file.h write_file_atomic), gelesen nachsichtig: eine kaputte oder fehlende Datei ergibt ein leeres
+// atomar (re::write_file), gelesen nachsichtig: eine kaputte oder fehlende Datei ergibt ein leeres
 // Konto, nie eine Ausnahme.
 //
 // Aufbau (eigene Festlegung, ein Wurzelobjekt):

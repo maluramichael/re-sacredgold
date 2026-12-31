@@ -88,8 +88,6 @@
  "engine/coop/net_world.cpp|sauber-datei-lang": 1,
  "engine/coop/net_world.cpp|sauber-zeit-float": 1,
  "engine/coop/net_world.h|cppcoreguidelines-special-member-functions": 2,
- "engine/core/file.cpp|misc-const-correctness": 4,
- "engine/core/file.h|cppcoreguidelines-special-member-functions": 2,
  "engine/core/image.cpp|readability-function-size": 1,
  "engine/core/image_file.cpp|misc-const-correctness": 4,
  "engine/core/image_file.cpp|readability-function-cognitive-complexity": 3,

@@ -35,14 +35,14 @@ namespace {
 
 std::string temp_dir(const char* name) {
     const std::string base = path_join(temp_directory(), name);
-    make_directory(base);
+    re::make_dirs(base);
     return base;
 }
 
 // Legt alle Ordner von path an (Teile mit '\\' oder '/').
 void make_dirs(const std::string& path) {
     for (size_t i = 3; i <= path.size(); ++i)
-        if (i == path.size() || path[i] == '\\' || path[i] == '/') make_directory(path.substr(0, i));
+        if (i == path.size() || path[i] == '\\' || path[i] == '/') re::make_dirs(path.substr(0, i));
 }
 
 void write_text(const std::string& path, const std::string& text) {
@@ -59,14 +59,9 @@ void write_bytes(const std::string& path, const std::vector<uint8_t>& data) {
 
 // Löscht einen Ordner samt Inhalt (nur unter dem Temp-Ordner benutzt).
 void remove_tree(const std::string& dir) {
-    for (const DirEntry& e : list_directory(dir)) {
-        const std::string p = path_join(dir, e.name);
-        if (e.is_dir)
-            remove_tree(p);
-        else
-            remove_file(p);
-    }
-    remove_directory(dir);
+    for (const std::string& name : re::list_dir(dir, kOnlyFiles)) re::remove_file(path_join(dir, name));
+    for (const std::string& name : re::list_dir(dir, kOnlyFolders)) remove_tree(path_join(dir, name));
+    re::remove_dir(dir);
 }
 
 bool contains(const std::vector<std::string>& lines, const std::string& part) {
@@ -177,7 +172,7 @@ bool same(const Image& a, const Image& b) {
 }
 
 std::string repo_dir() {
-    return path_join(exe_directory(), "../..");
+    return path_join(re::executable_dir(), "../..");
 }
 
 }  // namespace

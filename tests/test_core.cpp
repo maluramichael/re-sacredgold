@@ -96,14 +96,14 @@ SACRED_TEST(core_image_blit) {
 SACRED_TEST(core_vfs_overlay) {
     // Zwei Wurzeln im Temp-Ordner: Mod überlagert Spielverzeichnis.
     const std::string base = path_join(temp_directory(), "sacred_vfs_test");
-    make_directory(base);
+    re::make_dirs(base);
     const std::string game = path_join(base, "game"), mods = path_join(base, "mods");
     const std::string mod_a = path_join(mods, "mod_a");
-    make_directory(game);
-    make_directory(path_join(game, "bin"));
-    make_directory(mods);
-    make_directory(mod_a);
-    make_directory(path_join(mod_a, "bin"));
+    re::make_dirs(game);
+    re::make_dirs(path_join(game, "bin"));
+    re::make_dirs(mods);
+    re::make_dirs(mod_a);
+    re::make_dirs(path_join(mod_a, "bin"));
     write_file(path_join(game, "bin/Balance.bin"), {1});
     write_file(path_join(game, "bin/World.bin"), {2});
     write_file(path_join(mod_a, "bin/Balance.bin"), {3});
@@ -122,11 +122,11 @@ SACRED_TEST(core_vfs_overlay) {
 SACRED_TEST(core_file_names_utf8) {
     const std::string dir = path_join(temp_directory(), "sacred Müller Сакред 神聖");
     const std::string name = "Größe Привет 日本.txt", file = path_join(dir, name), copy = path_join(dir, "copy.txt");
-    remove_file(file);
-    remove_file(copy);
-    remove_directory(dir);
+    re::remove_file(file);
+    re::remove_file(copy);
+    re::remove_dir(dir);
 
-    check(make_directory(dir) && directory_exists(dir), "folder created");
+    check(re::make_dirs(dir) && re::dir_exists(re::native_path(dir)), "folder created");
 #ifdef _WIN32
     // Bytes read in the code page of the system would come back unchanged too, only the real name tells.
     wchar_t temp[MAX_PATH] = {};
@@ -135,22 +135,23 @@ SACRED_TEST(core_file_names_utf8) {
           "the folder has this name on the disk");
 #endif
     write_file(file, {1, 2, 3});
-    const std::vector<DirEntry> list = list_directory(dir);
-    check(list.size() == 1 && list[0].name == name && !list[0].is_dir, "the name comes back unchanged");
+    check(re::list_dir(dir, kOnlyFiles) == std::vector<std::string>{name} && re::list_dir(dir, kOnlyFolders).empty(),
+          "the name comes back unchanged");
     check(file_exists(file) && read_file(file) == std::vector<uint8_t>{1, 2, 3}, "written and read");
-    check(write_file_atomic(file, {4, 5}) && list_directory(dir).size() == 1, "replaced, no temporary file left");
+    check(re::write_file(file, std::vector<uint8_t>{4, 5}) && re::list_dir(dir, kOnlyFiles).size() == 1,
+          "replaced, no temporary file left");
     check(RandomAccessFile(file).read_at(1, 1) == std::vector<uint8_t>{5}, "read at a position");
-    check(copy_file(file, copy) && read_file(copy) == std::vector<uint8_t>{4, 5}, "copied");
-    check(remove_file(copy) && remove_file(file) && !file_exists(file), "files deleted");
-    check(remove_directory(dir) && !directory_exists(dir), "folder deleted");
+    check(re::copy_file(file, copy, kReplaceExisting) && read_file(copy) == std::vector<uint8_t>{4, 5}, "copied");
+    check(re::remove_file(copy) && re::remove_file(file) && !file_exists(file), "files deleted");
+    check(re::remove_dir(dir) && !re::dir_exists(re::native_path(dir)), "folder deleted");
 }
 
 // load_order.txt as the launcher writes it (UTF-8) and as an old editor does (code page of the system).
 SACRED_TEST(core_load_order_encodings) {
     const std::string folder = "Müller", mods = path_join(temp_directory(), "sacred_load_order_test");
     const std::string order = path_join(mods, "load_order.txt");
-    make_directory(mods);
-    make_directory(path_join(mods, folder));
+    re::make_dirs(mods);
+    re::make_dirs(path_join(mods, folder));
     std::vector<std::string> lines{folder};
     std::string ansi;
     if (re::launcher::to_ansi(folder, &ansi)) lines.push_back(ansi);
@@ -160,9 +161,9 @@ SACRED_TEST(core_load_order_encodings) {
         check(set->mods().size() == 1 && set->mods()[0].folder == folder,
               "the mod folder is found, " + std::to_string(line.size()) + " bytes in load_order.txt");
     }
-    remove_file(order);
-    remove_directory(path_join(mods, folder));
-    remove_directory(mods);
+    re::remove_file(order);
+    re::remove_dir(path_join(mods, folder));
+    re::remove_dir(mods);
 }
 
 // Pins the CRC-32 of anvil to the standard values: saves, the shared chest, models and PNG depend on them.

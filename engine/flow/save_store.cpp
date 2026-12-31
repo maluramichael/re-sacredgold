@@ -92,7 +92,7 @@ std::string original_save_name(int number) {
 
 std::vector<int> original_save_numbers(const std::string& dir) {
     std::vector<int> out;
-    if (!directory_exists(dir)) return out;
+    if (!re::dir_exists(re::native_path(dir))) return out;
     for (int n = 0; n < kOriginalSaveCount; ++n)
         if (file_exists(path_join(dir, original_save_name(n)))) out.push_back(n);
     return out;
@@ -128,7 +128,7 @@ int SaveStore::free_slot() const {
 
 bool SaveStore::write(const SaveFileData& s) const {
     try {
-        make_directory(dir_);
+        re::make_dirs(dir_);
         std::vector<uint8_t> d;
         put32(d, kMagic);
         put32(d, 1);
@@ -146,12 +146,7 @@ bool SaveStore::write(const SaveFileData& s) const {
         put32(d, uint32_t(s.state.size()));
         d.insert(d.end(), s.state.begin(), s.state.end());
         // Erst in eine Hilfsdatei, dann umbenennen: ein Abbruch lässt keinen halben Spielstand zurück.
-        const std::string path = path_join(dir_, file_name(s.slot));
-        const std::string tmp = path + ".tmp";
-        write_file(tmp, d);
-        if (replace_file(tmp, path)) return true;
-        remove_file(tmp);
-        return false;
+        return re::write_file(path_join(dir_, file_name(s.slot)), d);
     } catch (const std::exception&) {
         return false;
     }
@@ -167,7 +162,8 @@ bool SaveStore::read(int slot, SaveFileData* out) const {
 }
 
 bool SaveStore::remove(int slot) const {
-    return remove_file(path_join(dir_, file_name(slot)));
+    const std::string path = path_join(dir_, file_name(slot));
+    return file_exists(path) && re::remove_file(re::native_path(path));
 }
 
 Image SaveStore::thumbnail(const Image& full) {

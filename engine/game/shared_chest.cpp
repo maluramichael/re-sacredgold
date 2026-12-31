@@ -27,15 +27,7 @@ constexpr size_t kCrcBytes = 4;
 // Die Dateien neben der Datei dürfen die Truhe nie halb zurücklassen: Hilfsdatei, dann umbenennen. WRITE_THROUGH:
 // erst zurück, wenn die Umbenennung auf der Platte steht (wie SaveStore::write).
 bool write_atomic(const std::string& path, const std::vector<uint8_t>& bytes) {
-    try {
-        const std::string tmp = path + ".tmp";
-        write_file(tmp, bytes);
-        if (replace_file(tmp, path)) return true;
-        remove_file(tmp);
-        return false;
-    } catch (const std::exception&) {
-        return false;
-    }
+    return re::write_file(path, bytes);
 }
 
 }  // namespace
@@ -161,7 +153,7 @@ bool SharedChest::load(const std::string& path, std::string* error) {
     }
     // Nie über eine Datei schreiben, die nicht lesbar ist: zur Seite legen, damit nichts verloren geht.
     const std::string aside = path + ".defekt";
-    replace_file(path, aside);
+    re::replace_file(path, aside);
     *this = SharedChest();
     if (error) *error = why;
     return false;

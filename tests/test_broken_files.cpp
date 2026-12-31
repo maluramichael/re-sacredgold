@@ -65,7 +65,7 @@ public:
     TempFile(const char* name, const Bytes& bytes) : path_(path_join(temp_directory(), name)) {
         write_file(path_, bytes);
     }
-    ~TempFile() { remove_file(path_); }
+    ~TempFile() { re::remove_file(path_); }
     TempFile(const TempFile&) = delete;
     TempFile& operator=(const TempFile&) = delete;
     TempFile(TempFile&&) = delete;

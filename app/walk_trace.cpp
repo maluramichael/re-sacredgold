@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "core/file.h"
+#include "core/open_file.h"
 
 namespace sacred {
 

@@ -55,7 +55,7 @@ OriginalSaveDate local_date(int64_t t) {
 
 }  // namespace
 
-SavePlay::SavePlay() : store_(path_join(exe_directory(), "save")) {}
+SavePlay::SavePlay() : store_(path_join(re::executable_dir(), "save")) {}
 
 std::vector<SaveInfo> SavePlay::list(const Frontend& fe) const {
     std::vector<SaveInfo> out;
@@ -127,11 +127,10 @@ void SavePlay::export_original(int slot, const std::string& name, int64_t time, 
         std::vector<std::string> notes;
         const OriginalSaveEdit edit = game::make_original_edit(s, base, name, time, picture_.image(), &notes);
         const std::vector<uint8_t> file = write_original_save(base, edit, &notes);
-        make_directory(store_.dir());
-        make_directory(export_dir());
+        re::make_dirs(store_.dir());
+        re::make_dirs(export_dir());
         const std::string path = path_join(export_dir(), original_save_name(slot));
-        write_file(path + ".tmp", file);
-        if (!replace_file(path + ".tmp", path)) throw std::runtime_error("Umbenennen fehlgeschlagen");
+        if (!re::write_file(path, file)) throw std::runtime_error("Datei nicht schreibbar: " + path);
         log_line("Spielstand im Format des Originals: %s (%zu Byte, %zu Meldungen)", path.c_str(), file.size(),
                  notes.size());
         // Die ersten Meldungen sind meist Variablen, die nur die Engine führt; mehr als wenige helfen nicht.

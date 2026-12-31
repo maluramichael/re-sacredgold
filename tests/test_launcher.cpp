@@ -51,9 +51,9 @@ void write_text(const std::string& path, const std::string& text) {
 }
 
 void remove_tree(const std::string& dir) {
-    for (const std::string& name : core::list_dir(dir, true)) remove_tree(core::join_path(dir, name));
-    for (const std::string& name : core::list_dir(dir, false)) remove_file(core::join_path(dir, name));
-    remove_directory(dir);
+    for (const std::string& name : core::list_dir(dir, kOnlyFolders)) remove_tree(core::join_path(dir, name));
+    for (const std::string& name : core::list_dir(dir, kOnlyFiles)) re::remove_file(core::join_path(dir, name));
+    re::remove_dir(dir);
 }
 
 std::string temp_dir(const char* name) {
@@ -157,7 +157,7 @@ SACRED_TEST(launcher_switches) {
     std::set<std::string> found;
     std::vector<std::string> elsewhere;
     const std::regex indirect("arg_(value|flag)\\((?!\")|__argv|GetCommandLine");
-    for (const std::string& name : core::list_dir(repo_file("app"), false)) {
+    for (const std::string& name : core::list_dir(repo_file("app"), kOnlyFiles)) {
         if (name.size() < 4 || name.compare(name.size() - 4, 4, ".cpp") != 0 || name.compare(0, 8, "preview_") == 0)
             continue;
         const std::string source = read_text(repo_file("app/" + name));
@@ -415,9 +415,9 @@ SACRED_TEST(launcher_program) {
     const std::string dir = temp_dir("sacred_launcher Программа");
     const std::string exe = core::join_path(dir, program), ini = core::join_path(dir, "other.ini"),
                       dump = core::join_path(dir, "args.txt"), shot = core::join_path(dir, "shot.png");
-    check(copy_file(built, exe), "copied into a folder of its own");
+    check(re::copy_file(built, exe, kReplaceExisting), "copied into a folder of its own");
 #ifndef _WIN32
-    check(::chmod(exe.c_str(), 0755) == 0, "executable");  // copy_file writes a plain file
+    check(::chmod(exe.c_str(), 0755) == 0, "executable");  // re::copy_file writes a plain file
 #endif
     write_text(ini, "music_volume = 12\n");
     core::Run run;

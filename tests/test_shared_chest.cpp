@@ -32,11 +32,11 @@ game::InventoryItem thing(uint32_t type, int w, int h) {
 // Ordner für eine Datei der Truhe, leer (jeder Fall muss zweimal laufen können).
 std::string chest_file(const char* name) {
     const std::string dir = path_join(temp_directory(), "sacred_shared_chest_test");
-    make_directory(dir);
+    re::make_dirs(dir);
     const std::string path = path_join(dir, name);
-    remove_file(path);
-    remove_file(path + ".defekt");
-    remove_file(path + ".tmp");
+    re::remove_file(path);
+    re::remove_file(path + ".defekt");
+    re::remove_file(path + ".tmp");
     return path;
 }
 

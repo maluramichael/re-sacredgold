@@ -8,6 +8,7 @@
 #include "combat_view.h"
 #include "core/file.h"
 #include "core/log.h"
+#include "core/open_file.h"
 #include "flow/save_store.h"
 #include "flow/showcase.h"
 #include "gfx/renderer.h"
@@ -23,13 +24,6 @@
 namespace sacred {
 namespace {
 
-void make_directories(const std::string& path) {
-    const size_t cut = path.find_last_of("\\/");
-    if (cut != std::string::npos && cut > 2 && !directory_exists(path.substr(0, cut)))
-        make_directories(path.substr(0, cut));
-    make_directory(path);
-}
-
 // Muster mit * (beliebig viele Zeichen), ohne Beachtung der Groß- und Kleinschreibung.
 bool wildcard_match(const char* name, const char* pattern) {
     if (*pattern == 0) return *name == 0;
@@ -40,8 +34,8 @@ bool wildcard_match(const char* name, const char* pattern) {
 
 // Nur die eigenen Dateien eines früheren Laufs: nie ein ganzer fremder Ordner.
 void remove_files(const std::string& dir, const char* pattern) {
-    for (const DirEntry& e : list_directory(dir))
-        if (!e.is_dir && wildcard_match(e.name.c_str(), pattern)) remove_file(path_join(dir, e.name));
+    for (const std::string& name : re::list_dir(re::native_path(dir), kOnlyFiles))
+        if (wildcard_match(name.c_str(), pattern)) re::remove_file(path_join(dir, name));
 }
 
 RECT showcase_tile() {
@@ -81,12 +75,12 @@ AutopilotOptions autopilot_options() {
     // Ton nur in Echtzeit: schneller liefe er davon (re-playbook Handbuch Abschnitt 31).
     o.sound = !o.record.empty() || (o.showcase && arg_flag("-showcase-sound") && o.speed == 1);
     if (o.showcase) o.tile = showcase_tile(), o.tiled = true;
-    const std::string exe = exe_directory();
+    const std::string exe = re::executable_dir();
     if (const char* r = arg_value("-routes")) {
         o.routes = r;
     } else {
         o.routes = path_join(exe, "../../tests/playthrough");
-        if (!directory_exists(o.routes)) o.routes = path_join(exe, "playthrough");
+        if (!re::dir_exists(re::native_path(o.routes))) o.routes = path_join(exe, "playthrough");
     }
     const char* out = arg_value("-autopilot-out");
     // Eigener Ordner fürs Schaufenster: jeder Lauf leert seinen, und nebenher kann der Test laufen (Pre-Push).
@@ -106,10 +100,10 @@ AutopilotHost::AutopilotHost(const AutopilotOptions& opt, ShellParts parts) : op
 #ifdef _WIN32
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
 #endif
-    make_directories(opt_.out);
-    make_directories(save_dir());
-    make_directories(no_originals_dir());
-    make_directories(path_join(opt_.out, "shots"));
+    re::make_dirs(re::native_path(opt_.out));
+    re::make_dirs(re::native_path(save_dir()));
+    re::make_dirs(re::native_path(no_originals_dir()));
+    re::make_dirs(re::native_path(path_join(opt_.out, "shots")));
     remove_files(save_dir(), "GAME*.RSG");
     remove_files(path_join(opt_.out, "shots"), "*.bmp");
     log_open(path_join(opt_.out, "sacred.log"));
@@ -122,11 +116,11 @@ AutopilotHost::AutopilotHost(const AutopilotOptions& opt, ShellParts parts) : op
                                                });
     pilot_->set_hero_class(opt_.hero_class);
     if (const char* to = std::getenv("SACRED_PLAY_TO")) pilot_->stop_after(to);
-    make_directory(path_join(opt_.out, "snap"));
+    re::make_dirs(path_join(opt_.out, "snap"));
     if (opt_.from.empty()) return;
     const std::string snap = path_join(opt_.out, "snap/" + opt_.from + "/" + SaveStore::file_name(kFromSlot));
     const std::string slot = path_join(save_dir(), SaveStore::file_name(kFromSlot));
-    if (!pilot_->start_at(opt_.from) || !copy_file(snap, slot))
+    if (!pilot_->start_at(opt_.from) || !re::copy_file(snap, slot, kReplaceExisting))
         throw std::runtime_error("-autopilot-from: kein Abschnitt oder kein Stand " + snap);
 }
 

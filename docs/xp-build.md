@@ -46,7 +46,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `game`, `ui`, `audio`, `world
 
 | Ort | Inhalt |
 |---|---|
-| `engine/core/` | `bytes.h` (ByteView, ByteReader aus anvil), `file` (Datei lesen/schreiben, `RandomAccessFile`), `image` (32-Bit-Bild, Mischen, BMP), `image_file` (TGA und PNG lesen/schreiben), `log.h` (anvil) |
+| `engine/core/` | `bytes.h` (ByteView, ByteReader aus anvil), `file.h` (kurze Namen für anvils `re/file.h`, darunter `RandomAccessFile`), `open_file.h` (`fopen` und UTF-16 für UTF-8-Pfade), `image` (32-Bit-Bild, Mischen, BMP), `image_file` (TGA und PNG lesen/schreiben), `log.h` (anvil) |
 | `engine/assets/` | `pak` (gemeinsamer Container), `texture` (TEX), `vfs` (Mod-Überlagerung) |
 | `engine/mods/` | `mod_set`: Ladereihenfolge, `mod.ini`, lose Dateien für einzelne Einträge (Texturen, Modelle, Töne, Texte, Tabellenzeilen, NetScript-Funktionen), Konflikte (`docs/module-mods.md`, Anleitung `docs/mods.md`) |
 | `engine/world/` | `sectors.keyx`/`.wldx`, `Floor.PAK`, `Static.PAK`, `tiles.pak`, `mixed.pak`, Zeichnen von Boden, Auflagen, Wasser, Sprites und Schatten in Schrägansicht (`docs/module-world.md`) |

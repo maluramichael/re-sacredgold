@@ -193,7 +193,7 @@ void MoviePlayer::Impl::close() {
 
 bool MoviePlayer::Impl::open_file(const std::string& path, std::string& why) {
     AVFormatContext* raw = nullptr;
-    int rc = avformat_open_input(&raw, ("file:" + native_path(path)).c_str(), nullptr, nullptr);
+    int rc = avformat_open_input(&raw, ("file:" + re::native_path(path)).c_str(), nullptr, nullptr);
     if (rc < 0) {
         why = "Datei nicht lesbar: " + av_error(rc);
         return false;

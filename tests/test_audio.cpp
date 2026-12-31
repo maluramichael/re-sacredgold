@@ -352,9 +352,8 @@ SACRED_TEST_DATA(audio_mp3_acm) {
 SACRED_TEST_DATA(audio_music_files) {
     // Alle Musikdateien: erster Rahmen, Rahmenkette bis zum Ende, Zuordnung zur Musiktabelle.
     std::vector<std::string> files;
-    for (const DirEntry& e : list_directory(path_join(game_dir, "mp3")))
-        if (!e.is_dir && e.name.size() > 4 && _stricmp(e.name.c_str() + e.name.size() - 4, ".mp3") == 0)
-            files.push_back(e.name);
+    for (const std::string& name : re::list_dir(re::native_path(path_join(game_dir, "mp3")), kOnlyFiles))
+        if (name.size() > 4 && _stricmp(name.c_str() + name.size() - 4, ".mp3") == 0) files.push_back(name);
     uint32_t lead_zero_frame = 0, lead_other = 0, direct = 0, broken = 0, in_table = 0, tail_nonzero = 0;
     double total = 0;
     for (const std::string& name : files) {

@@ -926,7 +926,7 @@ SACRED_TEST(ui_settings_file) {
     check(junk.width == 800 && junk.height == 600 && junk.mode == WindowMode::Windowed && junk.vsync &&
               junk.ui_scale == 0 && junk.music_volume == 51,
           "kaputte Werte und unbekannte Schlüssel werden übergangen");
-    const std::string path = path_join(exe_directory(), "test_ui_settings.ini");
+    const std::string path = path_join(re::executable_dir(), "test_ui_settings.ini");
     check(save_settings(path, s), "Einstellungsdatei geschrieben");
     UiSettings loaded;
     check(load_settings(path, &loaded) && loaded == s, "Einstellungsdatei gelesen");

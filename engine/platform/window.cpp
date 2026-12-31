@@ -2,6 +2,7 @@
 
 #include "core/background.h"
 #include "core/file.h"
+#include "core/open_file.h"
 
 #include <windowsx.h>
 

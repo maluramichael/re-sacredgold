@@ -24,7 +24,7 @@ namespace {
 
 std::string find_game_dir(const Options& opt) {
     if (!opt.data_dir.empty()) return opt.data_dir;
-    std::string exe = exe_directory();
+    std::string exe = re::executable_dir();
     if (looks_like_game_dir(exe)) return exe;
     // Entwicklung: .local/bin/sacred.exe, Spieldaten in .local/game
     std::string dev = path_join(exe, "../game");
@@ -34,7 +34,7 @@ std::string find_game_dir(const Options& opt) {
 
 int run(const Options& opt) {
     const std::string game = find_game_dir(opt);
-    const std::string mods = opt.mods_dir.empty() ? path_join(exe_directory(), "mods") : opt.mods_dir;
+    const std::string mods = opt.mods_dir.empty() ? path_join(re::executable_dir(), "mods") : opt.mods_dir;
     // Original-Modus (-original, sacred.ini, Autopilot, Schaufenster): keine Mods, auch nicht mit -mods.
     const bool original = original_mode_requested(!arg_value("-preview"));
     log_line("Spielverzeichnis: %s", game.c_str());
@@ -66,7 +66,7 @@ namespace {
 
 int start() {
     using namespace sacred;
-    log_open(path_join(exe_directory(), "sacred.log"));
+    log_open(path_join(re::executable_dir(), "sacred.log"));
     log_head(RESACRED_VERSION);
     try {
         return run(parse_options());

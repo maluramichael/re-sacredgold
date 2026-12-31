@@ -17,7 +17,9 @@ inline std::string oracle_path(const std::string& game_dir, const std::string& r
     const char* env = std::getenv("SACRED_ORACLE");
     if (env && *env) return path_join(env, rel);
     const std::string native = path_join(path_join(game_dir, "../oracle-native"), rel);
-    return file_exists(native) || directory_exists(native) ? native : path_join(path_join(game_dir, "../oracle"), rel);
+    return file_exists(native) || re::dir_exists(re::native_path(native))
+               ? native
+               : path_join(path_join(game_dir, "../oracle"), rel);
 }
 
 // For pictures whose content depends on the run (loading step, position of the novice, numbers of the save): only the

@@ -8,6 +8,7 @@
 #include "core/file.h"
 #include "core/log.h"
 #include "re/lock.h"
+#include "re/os.h"
 
 namespace sacred {
 namespace {
@@ -31,8 +32,18 @@ std::string upper(std::string s) {
     return s;
 }
 
-std::string native(std::string p) {
-    return native_path(std::move(p));
+// Text of a hand-written file: bytes that are no valid UTF-8 are read in the code page of the system (Windows),
+// elsewhere they stay as they are.
+std::string utf8_or_ansi(const std::string& text) {
+#ifdef _WIN32
+    if (!text.empty() && !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), int(text.size()), nullptr, 0))
+        return re::from_ansi(text);
+#endif
+    return text;
+}
+
+std::string native(const std::string& p) {
+    return re::native_path(p);
 }
 
 std::string slashes(std::string p) {
@@ -65,14 +76,11 @@ std::vector<std::string> split_lines(const std::string& text) {
 
 // Alle Dateien unter dir, Pfade relativ mit '/', rekursiv.
 void list_files(const std::string& dir, const std::string& rel, std::vector<std::pair<std::string, std::string>>& out) {
-    for (const DirEntry& e : list_directory(dir)) {
-        const std::string full = path_join(dir, e.name);
-        const std::string r = rel.empty() ? e.name : rel + "/" + e.name;
-        if (e.is_dir)
-            list_files(full, r, out);
-        else
-            out.emplace_back(r, full);
-    }
+    const std::string prefix = rel.empty() ? rel : rel + "/";
+    for (const std::string& name : re::list_dir(re::native_path(dir), kOnlyFiles))
+        out.emplace_back(prefix + name, path_join(dir, name));
+    for (const std::string& name : re::list_dir(re::native_path(dir), kOnlyFolders))
+        list_files(path_join(dir, name), prefix + name, out);
 }
 
 bool is_absolute(const std::string& p) {
@@ -569,7 +577,7 @@ std::shared_ptr<const ModSet> ModSet::load_lines(const std::string& game_dir, co
             set->skipped_.push_back(line + ": steht doppelt in load_order.txt");
             continue;
         }
-        if (!directory_exists(dir)) {
+        if (!re::dir_exists(re::native_path(dir))) {
             set->skipped_.push_back(line + ": Ordner fehlt");
             continue;
         }

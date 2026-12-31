@@ -310,9 +310,9 @@ SACRED_TEST(achievements_account_lenient) {
 
 SACRED_TEST(achievements_account_file) {
     const std::string dir = path_join(temp_directory(), "sacred_ach_test");
-    make_directory(dir);
+    re::make_dirs(dir);
     const std::string path = game::account_path(path_join(dir, "sacred.ini"));
-    remove_file(path);
+    re::remove_file(path);
     game::AchievementAccount a, b;
     check(!game::load_account(path, &b) && b.unlocked.empty(), "ohne Datei: false, leer");
     a.add({"x", "Held", 2, 3});
@@ -320,6 +320,6 @@ SACRED_TEST(achievements_account_file) {
     check(game::load_account(path, &b) && b.unlocked.size() == 1 && b.unlocked[0].id == "x", "zurückgelesen");
     a.add({"y", "Held", 4, 5});
     check(game::save_account(path, a) && game::load_account(path, &b) && b.unlocked.size() == 2, "überschrieben");
-    remove_file(path);
-    remove_directory(dir);
+    re::remove_file(path);
+    re::remove_dir(dir);
 }

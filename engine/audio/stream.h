@@ -11,8 +11,6 @@
 
 namespace sacred {
 
-class RandomAccessFile;
-
 class PcmStream {
 public:
     virtual ~PcmStream() = default;

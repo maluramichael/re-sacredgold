@@ -201,8 +201,8 @@ void clean_store(const SaveStore& st) {
     for (int i = 0; i < 100; ++i) st.remove(i);
     for (const int i : {97, 98, 99}) {
         const std::string p = path_join(st.dir(), SaveStore::file_name(i)) + ".tmp";
-        remove_directory(p);
-        remove_file(p);
+        re::remove_dir(p);
+        re::remove_file(p);
     }
 }
 
@@ -248,7 +248,7 @@ SACRED_TEST(autosave_rotation_on_disk) {
     check(st.free_slot() == 40, "erster freier Platz ist wieder 40");
     for (int i = 1; i < kAutoSaveFirstSlot; ++i) st.remove(i);
     clean_store(st);
-    remove_directory(dir);
+    re::remove_dir(dir);
 }
 
 // Atomar: ein Abbruch beim Schreiben (Hilfsdatei halb da) lässt den alten Stand ganz.
@@ -272,12 +272,12 @@ SACRED_TEST(autosave_atomic_write) {
     const SaveFileData kept = state_of(98, 1000, 0x33);
     st.write(kept);
     const std::string blocker = path_join(dir, SaveStore::file_name(98)) + ".tmp";
-    make_directory(blocker);
+    re::make_dirs(blocker);
     check(!st.write(state_of(98, 2000, 0x44)) && st.read(98, &r) && r.state == kept.state,
           "Schreiben scheitert (Ordner an der Stelle der Hilfsdatei): als Fehler gemeldet, alter Stand ganz");
-    remove_directory(blocker);
+    re::remove_dir(blocker);
     clean_store(st);
-    remove_directory(dir);
+    re::remove_dir(dir);
 }
 
 // Einstellungen: eigene Schlüssel, getrennt von der Option autosave des Optionsfensters (Speicherpunkte der Quests).

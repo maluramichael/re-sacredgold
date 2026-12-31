@@ -18,6 +18,7 @@
 
 #include "core/file.h"
 #include "core/log.h"
+#include "core/open_file.h"
 #include "re/com_ptr.h"
 #include "re/lock.h"
 #include "video/sample_grabber.h"

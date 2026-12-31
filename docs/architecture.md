@@ -110,7 +110,7 @@ The engine's own additions (any resolution, extra options page, class values in 
 - Drawing of a window goes into `ui` (menus) or `hud` (in game), not into `app`.
 - `app` only connects modules. A feature that needs its own state there gets its own class (`save_play`, `net_play`).
 - Shared code moves down a layer instead of being copied.
-- A path is UTF-8 everywhere in the engine, the launcher and the arguments (`process_argv`). Open files with `read_file`, `write_file` or `open_file` (`core/file.h`), never with `std::fopen` or an `A` function of Windows: only those convert to UTF-16. A call that needs the path itself takes `widen(path)` and the `W` function.
+- A path is UTF-8 everywhere in the engine, the launcher and the arguments (`process_argv`). The file functions are those of anvil (`re/file.h`), with short names for reading, writing and joining in `core/file.h`. Never use `std::fopen` or an `A` function of Windows: a `std::FILE*` comes from `open_file`, a call that needs the path itself takes `widen(path)` and the `W` function (both `core/open_file.h`). Outside Windows a path of the game data goes through `re::native_path` before an `re::` function that reads it, because anvil's plain functions keep the case as written.
 
 ## Known weak spots
 

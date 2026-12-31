@@ -46,7 +46,7 @@ std::unique_ptr<ModScripts> ModScripts::load(const ModSet& mods, uint32_t seed) 
         }
         std::string source;
         try {
-            const std::vector<uint8_t> raw = read_file(path_join(mod.dir, native_path(mod.script)));
+            const std::vector<uint8_t> raw = read_file(path_join(mod.dir, re::native_path(mod.script)));
             size_t start = (raw.size() >= 3 && raw[0] == 0xEF && raw[1] == 0xBB && raw[2] == 0xBF) ? 3 : 0;
             source.assign(raw.begin() + std::ptrdiff_t(start), raw.end());
         } catch (const std::exception& e) {

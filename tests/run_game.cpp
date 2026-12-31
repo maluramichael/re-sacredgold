@@ -21,9 +21,9 @@ constexpr unsigned kTimeLimit = 120;  // seconds, a run of a few films takes abo
 
 std::string game_program() {
 #ifdef _WIN32
-    return path_join(exe_directory(), "sacred.exe");
+    return path_join(re::executable_dir(), "sacred.exe");
 #else
-    return path_join(exe_directory(), "sacred");
+    return path_join(re::executable_dir(), "sacred");
 #endif
 }
 
@@ -46,7 +46,7 @@ std::string run_game(const std::vector<std::string>& args, bool& ended) {
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     ended = code == 0;
-    const std::string log = path_join(exe_directory(), "sacred.log");
+    const std::string log = path_join(re::executable_dir(), "sacred.log");
     if (!file_exists(log)) return "";
     const std::vector<uint8_t> bytes = read_file(log);
     std::string text(bytes.begin(), bytes.end());

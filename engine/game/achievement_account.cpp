@@ -263,7 +263,7 @@ bool load_account(const std::string& path, AchievementAccount* out) {
 
 bool save_account(const std::string& path, const AchievementAccount& a) {
     const std::string text = format_account(a);
-    return write_file_atomic(path, std::vector<uint8_t>(text.begin(), text.end()));
+    return re::write_file(path, std::vector<uint8_t>(text.begin(), text.end()));
 }
 
 std::string account_path(const std::string& ini_path) {

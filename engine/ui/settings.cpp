@@ -307,7 +307,7 @@ bool save_settings(const std::string& path, const UiSettings& s) {
 }
 
 std::string default_settings_path() {
-    return path_join(exe_directory(), "sacred.ini");
+    return path_join(re::executable_dir(), "sacred.ini");
 }
 
 namespace {

@@ -79,7 +79,7 @@ Stände eines Helden in Original-Modus: ein geladener Abschnitt bleibt erhalten 
 
 ## Konto (`achievements.json`)
 
-Neben der `sacred.ini` (`-ini` gilt), atomar geschrieben (`write_file_atomic`: Hilfsdatei, dann `MoveFileEx`), nachsichtig gelesen (kaputt oder fehlend ergibt ein leeres Konto). Es merkt sich je Erfolg das erste Mal (Held, Stufe, Unix-Zeit), unabhängig vom Helden:
+Neben der `sacred.ini` (`-ini` gilt), atomar geschrieben (`re::write_file`: Hilfsdatei, dann `MoveFileEx` mit Write-Through), nachsichtig gelesen (kaputt oder fehlend ergibt ein leeres Konto). Es merkt sich je Erfolg das erste Mal (Held, Stufe, Unix-Zeit), unabhängig vom Helden:
 
 ```
 { "version": 1, "unlocked": [ { "id": "first_blood", "hero": "Name", "level": 3, "time": 1765300000 } ] }

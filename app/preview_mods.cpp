@@ -46,7 +46,7 @@ int preview_mods(const Options&, const Vfs& vfs) {
     }
     const char* out_arg = arg_value("-out");
     const std::string out =
-        out_arg ? std::string(out_arg) : path_join(exe_directory(), (fn == "*" ? "alle" : fn) + ".nsa");
+        out_arg ? std::string(out_arg) : path_join(re::executable_dir(), (fn == "*" ? "alle" : fn) + ".nsa");
     write_file(out, std::vector<uint8_t>(text.begin(), text.end()));
     log_line("Mod-Werkzeug: %s geschrieben", out.c_str());
     return 0;

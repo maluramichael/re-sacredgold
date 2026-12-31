@@ -13,7 +13,7 @@ using sacred::test::check;
 namespace {
 
 void write(const std::string& path, const std::string& text) {
-    check(write_file_atomic(path, std::vector<uint8_t>(text.begin(), text.end())), "written: " + path);
+    check(re::write_file(path, std::vector<uint8_t>(text.begin(), text.end())), "written: " + path);
 }
 
 std::string hash_of(const std::string& path, const std::string& text) {
@@ -34,7 +34,7 @@ SACRED_TEST(game_check_sha256) {
     check(
         hash_of(file, std::string(1000000, 'a')) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
         "a million \"a\", more than the read buffer");
-    remove_file(file);
+    re::remove_file(file);
     check(sha256_file(to_fs(file)).empty(), "a missing file has no hash");
 }
 
@@ -43,7 +43,7 @@ SACRED_TEST(game_check_folder) {
     // Other spellings than the check asks for: Linux has to find them too.
     const std::vector<std::string> folders = {"pak", "World", "Scripts", "Scripts/US"};
     const std::vector<std::string> files = {"pak/Texture.pak", "World/sectors.wldx", "Scripts/US/global.res"};
-    make_directory(dir);
+    re::make_dirs(dir);
 
     GameCheck c = check_game_dir(to_fs(dir));
 #ifdef _WIN32
@@ -53,14 +53,14 @@ SACRED_TEST(game_check_folder) {
 #endif
     check(c.state == GameState::Missing && from_fs(c.missing) == first, "empty folder: " + from_fs(c.missing));
 
-    for (const std::string& f : folders) make_directory(path_join(dir, f));
+    for (const std::string& f : folders) re::make_dirs(path_join(dir, f));
     for (const std::string& f : files) write(path_join(dir, f), "x");
     c = check_game_dir(to_fs(dir));
     check(c.state == GameState::Unknown && c.version.empty(), "other files: unknown version");
 
-    for (const std::string& f : files) remove_file(path_join(dir, f));
-    for (size_t i = folders.size(); i-- > 0;) remove_directory(path_join(dir, folders[i]));
-    remove_directory(dir);
+    for (const std::string& f : files) re::remove_file(path_join(dir, f));
+    for (size_t i = folders.size(); i-- > 0;) re::remove_dir(path_join(dir, folders[i]));
+    re::remove_dir(dir);
 }
 
 SACRED_TEST_DATA(game_check_gog) {

@@ -424,8 +424,9 @@ void Launcher::declare() {
     model.add_page("controls", "Controls");
     model.add_page("online", "Online");
     model.add_page("mods", "Mods");
-    const bool developer = true;
-    model.add_page("workshop", "Workshop", developer);
+    // Not marked as a developer page: anvil does not restore what such a page stored, and this game remembers its
+    // developer switches in launcher.ini.
+    model.add_page("workshop", "Workshop");
 
     Builder b{model, {}, {}, {}};  // every member named: clang warns otherwise
     declare_frame(b);

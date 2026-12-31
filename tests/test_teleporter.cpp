@@ -149,14 +149,14 @@ BOOL CALLBACK find_window(HWND w, LPARAM p) {
 
 // From the main menu and from a level, with key messages only. The log tells what happened.
 SACRED_TEST_DATA(app_internal_menu_teleports) {
-    const std::string exe = exe_directory() + "\\sacred.exe";
+    const std::string exe = re::executable_dir() + "\\sacred.exe";
     if (!file_exists(exe)) {
         check(false, "sacred.exe is missing next to the test (tools/build.py)");
         return;
     }
     Game g;
-    g.log = exe_directory() + "\\sacred.log";
-    const std::string ini = exe_directory() + "\\teleport-test.ini";
+    g.log = re::executable_dir() + "\\sacred.log";
+    const std::string ini = re::executable_dir() + "\\teleport-test.ini";
     std::remove(g.log.c_str());
     std::remove(ini.c_str());
     std::string cmd =

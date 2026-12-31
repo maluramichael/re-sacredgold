@@ -29,11 +29,11 @@
 #include <vector>
 
 #include "core/bytes.h"
+#include "core/file.h"
 
 namespace sacred {
 
 struct SoundClip;
-class RandomAccessFile;
 
 struct Mp3Header {
     uint32_t bitrate = 0;  // bit/s
