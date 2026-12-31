@@ -121,6 +121,11 @@ std::vector<uint8_t> wmv_header(uint64_t declared) {
     return out;
 }
 
+// tick_ms() `ms` after a moment 100 ms before it wraps, 49.7 days after the start of the system.
+uint32_t tick_at(uint32_t ms) {
+    return uint32_t(uint64_t(0xffffffffu - 100) + ms);
+}
+
 // The player refuses the file and says why.
 void check_refused(const std::string& file, const std::string& what) {
     MoviePlayer player;
@@ -230,13 +235,12 @@ SACRED_TEST(report_long_uptime) {
     check(std::fabs(step - 0.001) < 1e-12, "1 ms after 28 days: " + std::to_string(step));
     check(high_res_frequency() > 1000, "the counter is fine enough for milliseconds");
 
-    constexpr uint32_t kBeforeWrap = 0xffffffffu - 100;  // 49.7 days after the start of the system
     KeyRepeat key;
-    key.press(kBeforeWrap);
-    check(!key.due(kBeforeWrap + 399), "not again before 400 ms");
-    check(key.due(kBeforeWrap + 400), "again after 400 ms, across the wrap");
-    check(!key.due(kBeforeWrap + 449), "not again before 50 ms more");
-    check(key.due(kBeforeWrap + 450), "again after 50 ms more");
+    key.press(tick_at(0));
+    check(!key.due(tick_at(399)), "not again before 400 ms");
+    check(key.due(tick_at(400)), "again after 400 ms, across the wrap");
+    check(!key.due(tick_at(449)), "not again before 50 ms more");
+    check(key.due(tick_at(450)), "again after 50 ms more");
 }
 
 // A film that is broken or cut short is skipped and the game goes on.
