@@ -1163,21 +1163,27 @@ void Combat::hero_approach(Creature& t, double dt, bool tick, bool chain) {
         band = !seen ? 0.0 : (hero_.come_on ? kComeOnRange : kShootRange);
     }
     if (d > band || t.floor != h.floor) {
-        hero_.repath -= dt;
-        // A new order only for a foe that has moved: the melee just writes his place (0x4E4726), and the walk searches
-        // again for another place alone (0x4F5EF3). Each search can turn him round beside a corner.
-        const bool moved = t.x != hero_.sought_x || t.y != hero_.sought_y;
-        if ((hero_.repath <= 0 && moved) || h.gait == Gait::Stand) {
-            hero_.repath = 0.3;
-            hero_.sought_x = t.x, hero_.sought_y = t.y;
-            if (!g.walk_to(t.x, t.y, t.floor)) cancel();
-        }
+        hero_follow(t, dt);
         return;
     }
     g.stop();
     hero_.come_on = false;
     face_hero_to(t.x, t.y);
     if (tick || chain) hero_start_strike(t.id);  // the first strike of a chain starts on the tick
+}
+
+// The hero walks after a foe beyond his band.
+void Combat::hero_follow(const Creature& t, double dt) {
+    Game& g = s_.game();
+    hero_.repath -= dt;
+    // A new order only for a foe that has moved: the melee just writes his place (0x4E4726), and the walk searches
+    // again for another place alone (0x4F5EF3). Each search can turn him round beside a corner.
+    const bool moved = t.x != hero_.sought_x || t.y != hero_.sought_y;
+    const bool due = (hero_.repath <= 0 && moved) || g.hero().gait == Gait::Stand;
+    if (!due) return;
+    hero_.repath = 0.3;
+    hero_.sought_x = t.x, hero_.sought_y = t.y;
+    if (!g.walk_to(t.x, t.y, t.floor)) cancel();
 }
 
 void Combat::hero_start_strike(uint32_t target) {

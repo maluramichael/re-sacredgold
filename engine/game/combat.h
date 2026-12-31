@@ -459,6 +459,7 @@ private:
     void update_hero(double dt, bool tick);
     void hero_strike_hits(Creature* target);
     void hero_approach(Creature& t, double dt, bool tick, bool chain);
+    void hero_follow(const Creature& t, double dt);
     void update_creature(Creature& c, CreatureFight& f, double dt, bool tick, bool look);
     // Where the foe of a creature stands, how near she has to come to strike and whether the foe is lost.
     struct FoeSpot {
