@@ -112,6 +112,59 @@ constexpr uint32_t kClassIds[] = {1, 2, 3, 4, 5, 6, 8, 9};  // Creature.pak, gam
 constexpr const char* kTracked[] = {"god", "kill", "unseen", "speed", "dev_weather", "dev_turbo", "dev_daytime"};
 constexpr size_t kTrackedCheats = 4;  // die ersten vier sind Cheats
 
+void add_picture_entries(std::vector<Entry>& v) {
+    constexpr bool kSupportsExclusive = true;
+    const auto display = re::menu::window_entries("", kSupportsExclusive);
+    for (const Entry& entry : display)
+        if (std::string_view(entry.id) != re::settings::kBordersKey) v.push_back(entry);
+    Entry scale = ini_entry("ui_scale", kTabPicture, Kind::Choice, 0);
+    scale.names = kScaleNames;
+    scale.max = int(std::size(kScaleNames)) - 1;
+    v.push_back(scale);
+    for (const Entry& e : re::perf::menu_entries(kTabPicture, "")) v.push_back(e);
+    v.push_back(ini_toggle("vsync", kTabPicture, 1));
+    v.push_back(ini_number("detail_level", kTabPicture, 2, {0, 2, 1}));
+    v.push_back(ini_toggle("fsaa", kTabPicture, 0));
+    v.push_back(ini_number("map_alpha", kTabPicture, 127, {0, 254, 10}));
+    v.push_back(ini_toggle("screen_quake", kTabPicture, 1));
+}
+
+void add_sound_entries(std::vector<Entry>& v) {
+    const UiSettings defaults;
+    auto volumes = re::menu::volume_entries("", {"music", "sfx", "voice"});
+    volumes[0].def = defaults.music_volume;
+    volumes[1].def = defaults.opt.sfx_volume;
+    volumes[2].def = defaults.opt.voice_volume;
+    // The effects and voice values use the original game's 0 to 125 scale.
+    volumes[1].max = volumes[2].max = 125;
+    v.insert(v.end(), volumes.begin(), volumes.end());
+    v.push_back(ini_toggle("sound", kTabSound, 1));
+}
+
+void add_cheat_entries(std::vector<Entry>& v) {
+    // Teleporter
+    v.push_back(dev_choice("tp_group", kTabCheats, kGroupNames, int(std::size(kGroupNames))));
+    v.push_back(dev_number("tp_place", kTabCheats, 1, {1, 999, 1}));
+    v.push_back(dev_choice("tp_hero", kTabCheats, kHeroNames, int(std::size(kHeroNames))));
+    v.push_back(dev_choice("tp_class", kTabCheats, kClassNames, int(std::size(kClassNames))));
+    v.push_back(dev("tp_go", kTabCheats, Kind::Action));
+    // Cheats
+    v.push_back(dev("god", kTabCheats, Kind::Toggle));
+    v.push_back(dev("kill", kTabCheats, Kind::Toggle));
+    v.push_back(dev("unseen", kTabCheats, Kind::Toggle));
+    v.push_back(dev_number("speed", kTabCheats, 1, {1, 10, 1}));
+    v.push_back(dev("heal", kTabCheats, Kind::Action));
+    v.push_back(dev("killall", kTabCheats, Kind::Action));
+    v.push_back(dev("level", kTabCheats, Kind::Action));
+    v.push_back(dev("attr", kTabCheats, Kind::Action));
+    v.push_back(dev("skill", kTabCheats, Kind::Action));
+    v.push_back(dev("gold1", kTabCheats, Kind::Action));
+    v.push_back(dev("gold2", kTabCheats, Kind::Action));
+    v.push_back(dev("arts", kTabCheats, Kind::Action));
+    v.push_back(dev_number("item_type", kTabCheats, 3015, {0, 999999, 1}));
+    v.push_back(dev("item_give", kTabCheats, Kind::Action));
+}
+
 struct Text {
     const char* id;
     const char* en;
@@ -369,30 +422,8 @@ const std::vector<Entry>& InternalMenu::entries() {
         add_game_entries(v);
         v.push_back(re::menu::skip_intro_entry(""));
 
-        constexpr bool supports_exclusive = true;
-        const auto display = re::menu::window_entries("", supports_exclusive);
-        for (const Entry& entry : display)
-            if (std::string_view(entry.id) != re::settings::kBordersKey) v.push_back(entry);
-        Entry scale = ini_entry("ui_scale", kTabPicture, Kind::Choice, 0);
-        scale.names = kScaleNames;
-        scale.max = int(std::size(kScaleNames)) - 1;
-        v.push_back(scale);
-        for (const Entry& e : re::perf::menu_entries(kTabPicture, "")) v.push_back(e);
-        v.push_back(ini_toggle("vsync", kTabPicture, 1));
-        v.push_back(ini_number("detail_level", kTabPicture, 2, {0, 2, 1}));
-        v.push_back(ini_toggle("fsaa", kTabPicture, 0));
-        v.push_back(ini_number("map_alpha", kTabPicture, 127, {0, 254, 10}));
-        v.push_back(ini_toggle("screen_quake", kTabPicture, 1));
-
-        const UiSettings defaults;
-        auto volumes = re::menu::volume_entries("", {"music", "sfx", "voice"});
-        volumes[0].def = defaults.music_volume;
-        volumes[1].def = defaults.opt.sfx_volume;
-        volumes[2].def = defaults.opt.voice_volume;
-        // The effects and voice values use the original game's 0 to 125 scale.
-        volumes[1].max = volumes[2].max = 125;
-        v.insert(v.end(), volumes.begin(), volumes.end());
-        v.push_back(ini_toggle("sound", kTabSound, 1));
+        add_picture_entries(v);
+        add_sound_entries(v);
 
         v.push_back(re::menu::menu_key_entry(""));
         v.push_back(ini_toggle("quick_cast", kTabControls, 0));
@@ -403,27 +434,7 @@ const std::vector<Entry>& InternalMenu::entries() {
         v.push_back(Entry{"quickload", kTabSaves, Kind::Action});
         v.push_back(Entry{"autosave_now", kTabSaves, Kind::Action});
 
-        // Teleporter
-        v.push_back(dev_choice("tp_group", kTabCheats, kGroupNames, int(std::size(kGroupNames))));
-        v.push_back(dev_number("tp_place", kTabCheats, 1, {1, 999, 1}));
-        v.push_back(dev_choice("tp_hero", kTabCheats, kHeroNames, int(std::size(kHeroNames))));
-        v.push_back(dev_choice("tp_class", kTabCheats, kClassNames, int(std::size(kClassNames))));
-        v.push_back(dev("tp_go", kTabCheats, Kind::Action));
-        // Cheats
-        v.push_back(dev("god", kTabCheats, Kind::Toggle));
-        v.push_back(dev("kill", kTabCheats, Kind::Toggle));
-        v.push_back(dev("unseen", kTabCheats, Kind::Toggle));
-        v.push_back(dev_number("speed", kTabCheats, 1, {1, 10, 1}));
-        v.push_back(dev("heal", kTabCheats, Kind::Action));
-        v.push_back(dev("killall", kTabCheats, Kind::Action));
-        v.push_back(dev("level", kTabCheats, Kind::Action));
-        v.push_back(dev("attr", kTabCheats, Kind::Action));
-        v.push_back(dev("skill", kTabCheats, Kind::Action));
-        v.push_back(dev("gold1", kTabCheats, Kind::Action));
-        v.push_back(dev("gold2", kTabCheats, Kind::Action));
-        v.push_back(dev("arts", kTabCheats, Kind::Action));
-        v.push_back(dev_number("item_type", kTabCheats, 3015, {0, 999999, 1}));
-        v.push_back(dev("item_give", kTabCheats, Kind::Action));
+        add_cheat_entries(v);
         // Entwickler
         v.push_back(dev_choice("dev_weather", kDeveloperTab, kWeatherNames, int(std::size(kWeatherNames))));
         v.push_back(dev_choice("dev_turbo", kDeveloperTab, kTurboNames, int(std::size(kTurboNames))));
