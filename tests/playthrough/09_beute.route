@@ -1,0 +1,44 @@
+# Before the road to Porto Vallum (SAC-6295): small groups of enemies around Bellevue, for a level and for loot to sell.
+# On level 3 with six to eight potions the camps of goblins and orcs at x 3050 and 2900 were too much for him. After each
+# round he sells to the merchant of the town and buys healing potions.
+step S11
+limit 3000
+protect on
+buy 12 3374 2541
+march 3317 2518 6      # single goblins west of the town
+hunt 3317 2518 8
+march 3308 2585 8
+hunt 3308 2585 10
+march 3374 2541 4
+buy 20 3374 2541
+march 3415 2521 8      # robbers beyond the stone bridge
+hunt 3415 2521 10
+march 3428 2476 8
+hunt 3428 2476 12
+march 3412 2467 8
+hunt 3412 2467 12
+march 3429 2446 10
+hunt 3429 2446 14
+march 3374 2541 4
+buy 20 3374 2541
+march 3356 2627 8      # goblins in the south
+hunt 3356 2627 12
+march 3368 2656 8
+hunt 3368 2656 12
+march 3345 2675 8
+hunt 3345 2675 14
+march 3313 2678 8
+hunt 3313 2678 12
+march 3333 2640 8
+hunt 3333 2640 14
+march 3374 2541 4
+buy 20 3374 2541
+march 3244 2727 8      # the road up to the first large camp, then back with its loot
+hunt 3244 2727 12
+march 3124 2796 8
+hunt 3124 2796 14
+march 3056 2805 8
+hunt 3056 2805 14
+march 3374 2541 4
+buy 20 3374 2541
+protect off
