@@ -27,6 +27,7 @@ namespace sacred::game {
 class GameSession;
 struct View;
 struct Creature;
+struct Hero;
 }  // namespace sacred::game
 namespace sacred::interact {
 class Interaction;
@@ -178,6 +179,17 @@ private:
     // Handgriffe, die jederzeit dazwischenkommen: Hilfetexte schließen, Heiltrank, Angreifer abwehren.
     bool drink(AutopilotView& v);  // a healing potion when the next blows could kill him
     bool interrupt(AutopilotView& v, const RouteStep& s);
+    uint32_t pick_enemy(game::GameSession& session, const RouteStep& s, uint32_t archer);
+    bool strike_back(AutopilotView& v, game::GameSession& session, uint32_t enemy, bool moving);
+    bool chores(AutopilotView& v, game::GameSession& session, const RouteStep& s, bool among_foes, bool archer);
+    // The parts of frame().
+    ScriptFrame emit();
+    void count_help(game::GameSession& session);
+    void play(AutopilotView& v, const Micro& m);
+    void aim(AutopilotView& v, const Micro& m);
+    bool end_section(AutopilotView& v, game::GameSession* session);
+    bool skip_taken_gate(AutopilotView& v, game::GameSession& session, const RouteStep& s);
+    void watch_still(AutopilotView& v, const game::Hero& h, const RouteStep& s);
     // Ein Handgriff beim Verteilen der Punkte; false, wenn nichts (mehr) zu tun ist.
     bool train(AutopilotView& v);
     // Ein Klick auf den Boden Richtung Zelle; solange der Held noch läuft, wartet er ihn ab (höchstens 2 s).
