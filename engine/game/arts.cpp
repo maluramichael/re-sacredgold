@@ -1657,16 +1657,7 @@ void HeroArts::run_flurry(double u, float factor) {
         ++a.next_point;
         uint32_t t = a.target;
         const Creature* cr = t && alive(t) ? c_.creature(t) : nullptr;
-        if (!cr || dist(cr->x, cr->y, h.x, h.y) > c_.reach_to(t) + kFlurryReach) {
-            t = 0;
-            for (const uint32_t id : foes_within(h.x, h.y, 600.0, FoeReach::Center)) {
-                const Creature* n = c_.creature(id);
-                if (dist(n->x, n->y, h.x, h.y) <= c_.reach_to(id) + kFlurryReach) {
-                    t = id;
-                    break;
-                }
-            }
-        }
+        if (!cr || dist(cr->x, cr->y, h.x, h.y) > c_.reach_to(t) + kFlurryReach) t = flurry_foe(h.x, h.y);
         if (!t) {
             a.next_point = a.n_points;
             break;
@@ -1678,6 +1669,15 @@ void HeroArts::run_flurry(double u, float factor) {
         start_regen();
     }
     if (a.next_point >= a.n_points) a.acted = true;
+}
+
+// The first foe within 600 of the hero at x, y that the flurry reaches; 0: none.
+uint32_t HeroArts::flurry_foe(double x, double y) const {
+    for (const uint32_t id : foes_within(x, y, 600.0, FoeReach::Center)) {
+        const Creature* n = c_.creature(id);
+        if (dist(n->x, n->y, x, y) <= c_.reach_to(id) + kFlurryReach) return id;
+    }
+    return 0;
 }
 
 void HeroArts::run_kick(double u, float factor, const rules::WeaponArtRecord& w) {
@@ -1871,32 +1871,10 @@ void HeroArts::tick_held(double dt, bool world_tick) {
             it = held_.erase(it);
             continue;
         }
-        if (held.slide > 0) {
-            const double step = (std::min)(held.slide, kSlideSpeed * (std::min)(dt, 0.3));
-            const double nx = cr->x + held.dx * step, ny = cr->y + held.dy * step;
-            if (s_.terrain().walkable(unit_to_cell(nx), unit_to_cell(ny), cr->floor)) {
-                cr->x = nx;
-                cr->y = ny;
-            }
-            held.slide -= step;
-            if (held.flyer) bowl_over(it->first, held.dx, held.dy);
-        }
-        if (held.slide <= 0) held.flyer = false;
-        if (held.z > 0 || held.vz > 0) {  // 1010's throw falls at 290.81 a second² (0x44DED0)
-            held.vz -= 290.81 * dt;
-            held.z = (std::max)(0.0, held.z + held.vz * dt);
-            if (held.z <= 0) held.vz = 0;
-            cr->lift = held.z;
-        }
+        move_held(it->first, *cr, held, dt);
         cr->pose_time += dt;
         cr->time_factor = now_ < held.slow_until ? held.slow : 1.0;
-        CreatureFight* f = c_.ensure(it->first);
-        if (held.convert_until > 0 && now_ < held.convert_until && f && world_tick && !holds(it->first)) {
-            if (!f->target || !alive(f->target)) turned_attack(it->first, *cr);
-        } else if (held.convert_until > 0 && now_ >= held.convert_until) {
-            held.convert_until = 0;
-            if (f) f->target = 0;
-        }
+        tick_turned(it->first, *cr, held, world_tick);
         restore_changed(*cr, held);
         if (now_ >= (std::max)({held.calm_until, held.hold_until, held.confused_until}) && held.slide <= 0 &&
             held.convert_until == 0 && held.z <= 0 && now_ >= held.slow_until && held.changed_until == 0) {
@@ -1905,6 +1883,38 @@ void HeroArts::tick_held(double dt, bool world_tick) {
             it = held_.erase(it);
         } else
             ++it;
+    }
+}
+
+// A held creature slides on after a knock and falls after a throw.
+void HeroArts::move_held(uint32_t id, Creature& cr, Held& held, double dt) {
+    if (held.slide > 0) {
+        const double step = (std::min)(held.slide, kSlideSpeed * (std::min)(dt, 0.3));
+        const double nx = cr.x + held.dx * step, ny = cr.y + held.dy * step;
+        if (s_.terrain().walkable(unit_to_cell(nx), unit_to_cell(ny), cr.floor)) {
+            cr.x = nx;
+            cr.y = ny;
+        }
+        held.slide -= step;
+        if (held.flyer) bowl_over(id, held.dx, held.dy);
+    }
+    if (held.slide <= 0) held.flyer = false;
+    if (held.z > 0 || held.vz > 0) {  // 1010's throw falls at 290.81 a second² (0x44DED0)
+        held.vz -= 290.81 * dt;
+        held.z = (std::max)(0.0, held.z + held.vz * dt);
+        if (held.z <= 0) held.vz = 0;
+        cr.lift = held.z;
+    }
+}
+
+// A turned creature attacks on the world's tick while it lasts; at its end it forgets its target.
+void HeroArts::tick_turned(uint32_t id, const Creature& cr, Held& held, bool world_tick) {
+    CreatureFight* f = c_.ensure(id);
+    if (held.convert_until > 0 && now_ < held.convert_until && f && world_tick && !holds(id)) {
+        if (!f->target || !alive(f->target)) turned_attack(id, cr);
+    } else if (held.convert_until > 0 && now_ >= held.convert_until) {
+        held.convert_until = 0;
+        if (f) f->target = 0;
     }
 }
 
@@ -1951,38 +1961,39 @@ void HeroArts::tick_areas() {
 void HeroArts::strike_area(Area& a) {
     fx_art_ = a.key;
     bool any = false;
-    for (const uint32_t id : foes_within(a.x, a.y, a.radius, FoeReach::Body)) {
-        if (a.weaken != 0) {  // Höllenfurcht: A und D der Kreatur für 1 s gesenkt, nur wer die Wirkung nicht trägt
-            weaken(id, a.key, a.weaken, 1.0);
-            any = true;
-            continue;
-        }
-        if (a.key == 1102) {  // the breath's fires: who meets one and does not burn yet burns for a.index seconds
-            if (!is_burning(id)) add_dot(id, double(a.index), a.damage);
-            any = true;
-            continue;
-        }
-        if (a.sudden > 0) {  // Pentagramm: bis zu dieser Stufe ein sofortiger Tod
-            const CreatureFight* f = c_.ensure(id);
-            if (f && f->level <= a.sudden) {
-                const float death[4] = {65534.0f, 0, 0, 0};
-                any = true;
-                sure_strike(id, death);
-                continue;
-            }
-        }
-        if (a.only_undead) {
-            const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c_.creature(id)->type));
-            if (!rec || (rec->creature_class != 5 && rec->creature_class != 9 && rec->creature_class != 11)) continue;
-        }
-        any = true;
-        sure_strike(id, a.damage);
-        if (a.key == 28) disarm_roll(id, a.index);  // at each beat of the gust (0x5ACFEF)
-    }
+    for (const uint32_t id : foes_within(a.x, a.y, a.radius, FoeReach::Body))
+        if (area_hits(a, id)) any = true;
     if (any) a.next = now_ + 1.0;
     if (any && a.once) a.until = now_;
     if (any && a.key == 1050) sound(2009, a.x, a.y, a.floor);  // the pentagram bursts
     fx_art_ = 0;
+}
+
+// One creature in a beat of the area; false: the area passes it by.
+bool HeroArts::area_hits(const Area& a, uint32_t id) {
+    if (a.weaken != 0) {  // Höllenfurcht: A und D der Kreatur für 1 s gesenkt, nur wer die Wirkung nicht trägt
+        weaken(id, a.key, a.weaken, 1.0);
+        return true;
+    }
+    if (a.key == 1102) {  // the breath's fires: who meets one and does not burn yet burns for a.index seconds
+        if (!is_burning(id)) add_dot(id, double(a.index), a.damage);
+        return true;
+    }
+    if (a.sudden > 0) {  // Pentagramm: bis zu dieser Stufe ein sofortiger Tod
+        const CreatureFight* f = c_.ensure(id);
+        if (f && f->level <= a.sudden) {
+            const float death[4] = {65534.0f, 0, 0, 0};
+            sure_strike(id, death);
+            return true;
+        }
+    }
+    if (a.only_undead) {
+        const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c_.creature(id)->type));
+        if (!rec || (rec->creature_class != 5 && rec->creature_class != 9 && rec->creature_class != 11)) return false;
+    }
+    sure_strike(id, a.damage);
+    if (a.key == 28) disarm_roll(id, a.index);  // at each beat of the gust (0x5ACFEF)
+    return true;
 }
 
 void HeroArts::fly_bolt(Bolt& b, double dt) {
@@ -2022,6 +2033,11 @@ void HeroArts::fly_bolt(Bolt& b, double dt) {
             b.until = now_;
         return;
     }
+    bolt_hits(b, found);
+}
+
+// A bolt that strikes all it meets, or the spider arrow.
+void HeroArts::bolt_hits(Bolt& b, const std::vector<uint32_t>& found) {
     fx_art_ = b.art;
     sound(b.hit_sound, b.x, b.y, b.floor);
     burst(b.x, b.y, b.floor, b.color, 40, 0.3);

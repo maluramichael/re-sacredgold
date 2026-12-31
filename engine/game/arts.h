@@ -461,6 +461,7 @@ private:
     void run(double dt, bool world_tick);
     // The styles of run() that need more than a few lines.
     void run_flurry(double u, float factor);
+    uint32_t flurry_foe(double x, double y) const;
     void run_kick(double u, float factor, const rules::WeaponArtRecord& w);
     bool run_jump(double u, float factor, const rules::WeaponArtRecord& w);
     void take_off();
@@ -506,10 +507,14 @@ private:
     void tick_throw(double dt);
     // The parts of tick() after the specials: held creatures, areas, bolts and what is shown of them.
     void tick_held(double dt, bool world_tick);
+    void move_held(uint32_t id, Creature& cr, Held& held, double dt);
+    void tick_turned(uint32_t id, const Creature& cr, Held& held, bool world_tick);
     void turned_attack(uint32_t turned, const Creature& cr);
     void tick_areas();
     void strike_area(Area& a);
+    bool area_hits(const Area& a, uint32_t id);
     void fly_bolt(Bolt& b, double dt);
+    void bolt_hits(Bolt& b, const std::vector<uint32_t>& found);
     void update_visuals(double dt);
     void add_glow_ball(const Area& a);
     void thrown_strike(uint32_t id);
