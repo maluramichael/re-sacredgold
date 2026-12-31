@@ -18,6 +18,7 @@ inline std::wstring widen(const std::string& utf8) {
 #endif
 
 // std::fopen, nullptr if the file does not open.
+// NOLINTBEGIN(cppcoreguidelines-owning-memory): std::fopen for UTF-8 paths, the caller owns the handle like there
 inline std::FILE* open_file(const std::string& path, const char* mode) {
 #ifdef _WIN32
     return _wfopen(widen(path).c_str(), widen(mode).c_str());
@@ -25,5 +26,6 @@ inline std::FILE* open_file(const std::string& path, const char* mode) {
     return std::fopen(re::native_path(path).c_str(), mode);
 #endif
 }
+// NOLINTEND(cppcoreguidelines-owning-memory)
 
 }  // namespace sacred
