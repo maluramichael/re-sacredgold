@@ -217,179 +217,179 @@ bool original_save_sums_valid(ByteView file) {
     return std::memcmp(copy.data() + 0xE8, file.data + 0xE8, 20) == 0;
 }
 
-Bytes write_original_save(ByteView base, const OriginalSaveEdit& edit, std::vector<std::string>* notes) {
-    auto note = [notes](const std::string& s) {
-        if (notes) notes->push_back(s);
-    };
-    // Der Grundstand muss ein Stand sein, den der Leser versteht: mit seinen Stellen für Held, Quests und Sektoren.
-    const OriginalSave parsed = read_original_save(base);
-    const AmDirectory dir = am_directory(base);
+namespace {
 
+// The sections of the base save while they are edited, and the notes about what could not be written.
+struct SaveParts {
     std::vector<Part> parts;
-    for (const AmEntry& e : dir.entries) {
+    std::vector<std::string>* notes = nullptr;
+
+    void note(const std::string& s) const {
+        if (notes) notes->push_back(s);
+    }
+    // The section to edit, marked as edited; a note when the base save has none.
+    Part* need(uint32_t tag, uint32_t packed_tag, const char* what) {
+        for (Part& p : parts)
+            if (p.tag == tag || p.tag == packed_tag) {
+                p.edited = true;
+                return &p;
+            }
+        note(std::string("Abschnitt fehlt, nicht geschrieben: ") + what);
+        return nullptr;
+    }
+};
+
+SaveParts read_parts(ByteView base, std::vector<std::string>* notes) {
+    SaveParts out;
+    out.notes = notes;
+    for (const AmEntry& e : am_directory(base).entries) {
         Part p;
         p.tag = e.tag;
         p.size = e.size;
         const ByteView disk = base.sub(e.offset, e.disk);
         p.disk.assign(disk.begin(), disk.end());
         p.data = am_unpack(base, e, &p.packed);
-        parts.push_back(std::move(p));
+        out.parts.push_back(std::move(p));
     }
-    auto find = [&parts](uint32_t tag, uint32_t packed_tag) -> Part* {
-        for (Part& p : parts)
-            if (p.tag == tag || p.tag == packed_tag) return &p;
-        return nullptr;
-    };
-    auto need = [&](uint32_t tag, uint32_t packed_tag, const char* what) -> Part* {
-        Part* p = find(tag, packed_tag);
-        if (!p)
-            note(std::string("Abschnitt fehlt, nicht geschrieben: ") + what);
-        else
-            p->edited = true;
-        return p;
-    };
+    return out;
+}
 
-    // Kopf: Spielkalender 0x48 bis 0x58, Uhr des Rechners 0x5C bis 0x78 (alles u32, SYSTEMTIME mit Wochentag bei 0x68).
-    Bytes header(base.begin(), base.begin() + std::ptrdiff_t(kDirectory));
-    if (edit.calendar) {
-        const OriginalGameDate& c = *edit.calendar;
-        poke<uint32_t>(header, 0x48, uint32_t(c.year));
-        poke<uint32_t>(header, 0x4C, uint32_t(c.month));
-        poke<uint32_t>(header, 0x50, uint32_t(c.day));
-        poke<uint32_t>(header, 0x54, uint32_t(c.hour));
-        poke<uint32_t>(header, 0x58, uint32_t(c.minute));
-        // Abschnitt 0x8B (0x417850): u32 Jahr bei +8, dann u16 Monat, Tag, Stunde, Minute, Sekunde. Das Wort davor und
-        // die Zahl dahinter (24,0 und ein Bruchteil) sind nicht gedeutet und bleiben.
-        if (Part* p = need(kSecCalendar, 0, "Kalender (0x8B)")) {
-            if (p->data.size() < 22) throw std::runtime_error("Spielstand schreiben: Kalender zu kurz");
-            poke<uint32_t>(p->data, 8, uint32_t(c.year));
-            poke<uint16_t>(p->data, 12, uint16_t(c.month));
-            poke<uint16_t>(p->data, 14, uint16_t(c.day));
-            poke<uint16_t>(p->data, 16, uint16_t(c.hour));
-            poke<uint16_t>(p->data, 18, uint16_t(c.minute));
-            poke<uint16_t>(p->data, 20, 0);
-            p->disk = p->data;
-        }
-        if (Part* p = need(kSecDescriptor, 0, "Beschreibung (0x95)")) {
-            const Bytes text = descriptor_text(c);
-            if (p->data.size() < text.size()) throw std::runtime_error("Spielstand schreiben: Beschreibung zu kurz");
-            std::copy(text.begin(), text.end(), p->data.begin());
-            p->disk = p->data;
-        }
+// Kopf: Spielkalender 0x48 bis 0x58 (alles u32).
+void write_calendar(Bytes& header, SaveParts& parts, const OriginalGameDate& c) {
+    poke<uint32_t>(header, 0x48, uint32_t(c.year));
+    poke<uint32_t>(header, 0x4C, uint32_t(c.month));
+    poke<uint32_t>(header, 0x50, uint32_t(c.day));
+    poke<uint32_t>(header, 0x54, uint32_t(c.hour));
+    poke<uint32_t>(header, 0x58, uint32_t(c.minute));
+    // Abschnitt 0x8B (0x417850): u32 Jahr bei +8, dann u16 Monat, Tag, Stunde, Minute, Sekunde. Das Wort davor und
+    // die Zahl dahinter (24,0 und ein Bruchteil) sind nicht gedeutet und bleiben.
+    if (Part* p = parts.need(kSecCalendar, 0, "Kalender (0x8B)")) {
+        if (p->data.size() < 22) throw std::runtime_error("Spielstand schreiben: Kalender zu kurz");
+        poke<uint32_t>(p->data, 8, uint32_t(c.year));
+        poke<uint16_t>(p->data, 12, uint16_t(c.month));
+        poke<uint16_t>(p->data, 14, uint16_t(c.day));
+        poke<uint16_t>(p->data, 16, uint16_t(c.hour));
+        poke<uint16_t>(p->data, 18, uint16_t(c.minute));
+        poke<uint16_t>(p->data, 20, 0);
+        p->disk = p->data;
     }
-    if (edit.written) {
-        const OriginalSaveDate& t = *edit.written;
-        poke<uint32_t>(header, 0x5C, uint32_t(t.year));
-        poke<uint32_t>(header, 0x60, uint32_t(t.month));
-        poke<uint32_t>(header, 0x64, uint32_t(t.day));
-        poke<uint32_t>(header, 0x68, uint32_t(weekday(t.year, t.month, t.day)));
-        poke<uint32_t>(header, 0x6C, uint32_t(t.hour));
-        poke<uint32_t>(header, 0x70, uint32_t(t.minute));
-        poke<uint32_t>(header, 0x74, uint32_t(t.second));
-        poke<uint32_t>(header, 0x78, 0);
+    if (Part* p = parts.need(kSecDescriptor, 0, "Beschreibung (0x95)")) {
+        const Bytes text = descriptor_text(c);
+        if (p->data.size() < text.size()) throw std::runtime_error("Spielstand schreiben: Beschreibung zu kurz");
+        std::copy(text.begin(), text.end(), p->data.begin());
+        p->disk = p->data;
     }
+}
 
-    // Name: 64 Byte, Windows-1252, nullterminiert.
-    if (edit.name) {
-        if (Part* p = need(kSecName, 0, "Name (0x83)")) {
-            std::string n = to_cp1252(*edit.name);
-            if (n.size() > 63) n.resize(63);
-            if (p->data.size() < 64) throw std::runtime_error("Spielstand schreiben: Name zu kurz");
-            std::fill(p->data.begin(), p->data.begin() + 64, uint8_t(0));
-            std::copy(n.begin(), n.end(), p->data.begin());
-            p->disk = p->data;
-        }
-    }
+// Kopf: Uhr des Rechners 0x5C bis 0x78 (alles u32, SYSTEMTIME mit Wochentag bei 0x68).
+void write_clock(Bytes& header, const OriginalSaveDate& t) {
+    poke<uint32_t>(header, 0x5C, uint32_t(t.year));
+    poke<uint32_t>(header, 0x60, uint32_t(t.month));
+    poke<uint32_t>(header, 0x64, uint32_t(t.day));
+    poke<uint32_t>(header, 0x68, uint32_t(weekday(t.year, t.month, t.day)));
+    poke<uint32_t>(header, 0x6C, uint32_t(t.hour));
+    poke<uint32_t>(header, 0x70, uint32_t(t.minute));
+    poke<uint32_t>(header, 0x74, uint32_t(t.second));
+    poke<uint32_t>(header, 0x78, 0);
+}
 
-    // Bild: 128 x 96 Worte A4R4G4B4, Zeilen von oben (0x613670); das Ende des Abschnitts bleibt.
-    if (!edit.picture.empty()) {
-        if (edit.picture.width != 128 || edit.picture.height != 96)
-            throw std::runtime_error("Spielstand schreiben: Bild muss 128 x 96 sein");
-        if (Part* p = need(kSecPicture, 0, "Bild (0x93)")) {
-            if (p->data.size() < kPictureBytes) throw std::runtime_error("Spielstand schreiben: Bild zu kurz");
-            for (size_t i = 0; i < edit.picture.pixels.size(); ++i) {
-                const uint32_t c = edit.picture.pixels[i];
-                const uint16_t w =
-                    uint16_t(0xF000u | (((c >> 20) & 15) << 8) | (((c >> 12) & 15) << 4) | ((c >> 4) & 15));
-                poke<uint16_t>(p->data, 2 * i, w);
-            }
-            p->disk = p->data;
-        }
-    }
+// Name: 64 Byte, Windows-1252, nullterminiert.
+void write_name(SaveParts& parts, const std::string& name) {
+    Part* p = parts.need(kSecName, 0, "Name (0x83)");
+    if (!p) return;
+    std::string n = to_cp1252(name);
+    if (n.size() > 63) n.resize(63);
+    if (p->data.size() < 64) throw std::runtime_error("Spielstand schreiben: Name zu kurz");
+    std::fill(p->data.begin(), p->data.begin() + 64, uint8_t(0));
+    std::copy(n.begin(), n.end(), p->data.begin());
+    p->disk = p->data;
+}
 
-    // Summary of the hero (0xC3): level at +0, gold at +256.
-    if (edit.hero.level || edit.hero.gold) {
-        if (Part* p = need(kSecSummary, 0, "Übersicht (0xC3)")) {
-            if (edit.hero.level) poke<uint32_t>(p->data, 0, stored_level(*edit.hero.level));
-            if (edit.hero.gold) poke<uint32_t>(p->data, 256, *edit.hero.gold);
-            p->disk = p->data;
-        }
+// Bild: 128 x 96 Worte A4R4G4B4, Zeilen von oben (0x613670); das Ende des Abschnitts bleibt.
+void write_picture(SaveParts& parts, const Image& picture) {
+    if (picture.width != 128 || picture.height != 96)
+        throw std::runtime_error("Spielstand schreiben: Bild muss 128 x 96 sein");
+    Part* p = parts.need(kSecPicture, 0, "Bild (0x93)");
+    if (!p) return;
+    if (p->data.size() < kPictureBytes) throw std::runtime_error("Spielstand schreiben: Bild zu kurz");
+    for (size_t i = 0; i < picture.pixels.size(); ++i) {
+        const uint32_t c = picture.pixels[i];
+        const uint16_t w = uint16_t(0xF000u | (((c >> 20) & 15) << 8) | (((c >> 12) & 15) << 4) | ((c >> 4) & 15));
+        poke<uint16_t>(p->data, 2 * i, w);
     }
+    p->disk = p->data;
+}
 
-    // Held und seine Lage im Objektabschnitt.
-    const OriginalSaveEdit::Hero& he = edit.hero;
+// Summary of the hero (0xC3): level at +0, gold at +256.
+void write_summary(SaveParts& parts, const OriginalSaveEdit::Hero& he) {
+    Part* p = parts.need(kSecSummary, 0, "Übersicht (0xC3)");
+    if (!p) return;
+    if (he.level) poke<uint32_t>(p->data, 0, stored_level(*he.level));
+    if (he.gold) poke<uint32_t>(p->data, 256, *he.gold);
+    p->disk = p->data;
+}
+
+// Held und seine Lage im Objektabschnitt, dazu die Prüfwerte des Queststands.
+void write_hero(SaveParts& parts, const OriginalSave& parsed, const OriginalSaveEdit::Hero& he) {
     const bool hero_edit = he.x || he.y || he.floor || he.sector || he.dir_x || he.dir_y || he.health ||
                            he.max_health || he.experience || he.gold || he.level || he.attribute_points ||
                            he.skill_points || he.skills_to_learn || he.attribute_spent || he.combos;
     if (hero_edit)
-        if (Part* p = need(kSecObjects, kSecObjects, "Objekte (0xA0)")) edit_hero(p->data, parsed.hero, he);
+        if (Part* p = parts.need(kSecObjects, kSecObjects, "Objekte (0xA0)")) edit_hero(p->data, parsed.hero, he);
     if ((he.experience || he.gold || he.level) && parsed.quests.hero_check)
-        if (Part* p = need(kSecQuests, kSecQuests, "Queststand (0xA1)")) edit_hero_check(p->data, parsed, he);
+        if (Part* p = parts.need(kSecQuests, kSecQuests, "Queststand (0xA1)")) edit_hero_check(p->data, parsed, he);
+}
 
-    // Queststand: Variablen, Questflags, erledigte Funktionen.
-    if (!edit.variables.empty() || !edit.quest_flags.empty() || !edit.functions_done.empty()) {
-        const OriginalQuestState& q = parsed.quests;
-        Part* p = q.valid ? need(kSecQuests, kSecQuests, "Queststand (0xA1)") : nullptr;
-        if (!q.valid) note("Queststand des Grundstands nicht gelesen, nichts geschrieben");
-        if (p) {
-            for (const auto& [name, value] : edit.variables) {
-                bool found = false;
-                for (size_t i = 0; i < q.variables.size() && !found; ++i)
-                    if (q.variables[i].name == name) {
-                        poke<int32_t>(p->data, q.variables_at + 36 * i + 32, value);
-                        found = true;
-                    }
-                if (!found) note("Variable fehlt im Grundstand: " + name);
+// Queststand: Variablen, Questflags, erledigte Funktionen.
+void write_quests(SaveParts& parts, const OriginalQuestState& q, const OriginalSaveEdit& edit) {
+    Part* p = q.valid ? parts.need(kSecQuests, kSecQuests, "Queststand (0xA1)") : nullptr;
+    if (!q.valid) parts.note("Queststand des Grundstands nicht gelesen, nichts geschrieben");
+    if (!p) return;
+    for (const auto& [name, value] : edit.variables) {
+        bool found = false;
+        for (size_t i = 0; i < q.variables.size() && !found; ++i)
+            if (q.variables[i].name == name) {
+                poke<int32_t>(p->data, q.variables_at + 36 * i + 32, value);
+                found = true;
             }
-            for (const auto& [index, flags] : edit.quest_flags) {
-                if (index >= q.quests.size()) {
-                    note("Quest " + std::to_string(index) + " fehlt im Grundstand");
-                    continue;
-                }
-                poke<uint32_t>(p->data, q.quests_at + 292 * size_t(index) + 0x120, flags);
-            }
-            for (const uint32_t index : edit.functions_done) {
-                if (index >= q.function_count) {
-                    note("Funktion " + std::to_string(index) + " fehlt im Grundstand");
-                    continue;
-                }
-                poke<uint32_t>(p->data, q.functions_at + 84 * size_t(index) + 0x50, 1);
-            }
-        }
+        if (!found) parts.note("Variable fehlt im Grundstand: " + name);
     }
-
-    // Aufgedeckte Karte: 128 Byte hinter dem Flagwort des Sektors, dazu das Bit "betreten".
-    if (!edit.maps.empty()) {
-        const OriginalWorld& w = parsed.world;
-        Part* p = w.valid ? need(kSecSectors, 0, "Sektoren (0x81)") : nullptr;
-        if (!w.valid) note("Welt des Grundstands nicht gelesen, Karte nicht geschrieben");
-        if (p) {
-            for (const OriginalSectorMap& m : edit.maps) {
-                if (m.id == 0 || m.id >= w.sector_at.size() || !w.sector_at[m.id]) {
-                    note("Sektor " + std::to_string(m.id) + " fehlt im Grundstand");
-                    continue;
-                }
-                const size_t at = w.sector_at[m.id];
-                if (m.entered) poke<uint32_t>(p->data, at, peek<uint32_t>(p->data, at) | kSectorEntered);
-                if (at + 4 + m.bits.size() > p->data.size())
-                    throw std::runtime_error("Spielstand schreiben: Sektor außerhalb");
-                std::copy(m.bits.begin(), m.bits.end(), p->data.begin() + std::ptrdiff_t(at + 4));
-            }
-            p->disk = p->data;
+    for (const auto& [index, flags] : edit.quest_flags) {
+        if (index >= q.quests.size()) {
+            parts.note("Quest " + std::to_string(index) + " fehlt im Grundstand");
+            continue;
         }
+        poke<uint32_t>(p->data, q.quests_at + 292 * size_t(index) + 0x120, flags);
     }
+    for (const uint32_t index : edit.functions_done) {
+        if (index >= q.function_count) {
+            parts.note("Funktion " + std::to_string(index) + " fehlt im Grundstand");
+            continue;
+        }
+        poke<uint32_t>(p->data, q.functions_at + 84 * size_t(index) + 0x50, 1);
+    }
+}
 
-    // Zusammensetzen: Kopf, Verzeichnis (Plätze wie im Grundstand), Abschnitte lückenlos ab 0x400.
+// Aufgedeckte Karte: 128 Byte hinter dem Flagwort des Sektors, dazu das Bit "betreten".
+void write_maps(SaveParts& parts, const OriginalWorld& w, const std::vector<OriginalSectorMap>& maps) {
+    Part* p = w.valid ? parts.need(kSecSectors, 0, "Sektoren (0x81)") : nullptr;
+    if (!w.valid) parts.note("Welt des Grundstands nicht gelesen, Karte nicht geschrieben");
+    if (!p) return;
+    for (const OriginalSectorMap& m : maps) {
+        if (m.id == 0 || m.id >= w.sector_at.size() || !w.sector_at[m.id]) {
+            parts.note("Sektor " + std::to_string(m.id) + " fehlt im Grundstand");
+            continue;
+        }
+        const size_t at = w.sector_at[m.id];
+        if (m.entered) poke<uint32_t>(p->data, at, peek<uint32_t>(p->data, at) | kSectorEntered);
+        if (at + 4 + m.bits.size() > p->data.size()) throw std::runtime_error("Spielstand schreiben: Sektor außerhalb");
+        std::copy(m.bits.begin(), m.bits.end(), p->data.begin() + std::ptrdiff_t(at + 4));
+    }
+    p->disk = p->data;
+}
+
+// Zusammensetzen: Kopf, Verzeichnis (Plätze wie im Grundstand), Abschnitte lückenlos ab 0x400.
+Bytes assemble(const Bytes& header, ByteView base, std::vector<Part>& parts) {
     Bytes file = header;
     file.resize(kFirstSection, 0);
     std::memcpy(file.data() + kDirectory, base.data + kDirectory, 12 * kSlots);
@@ -409,6 +409,26 @@ Bytes write_original_save(ByteView base, const OriginalSaveEdit& edit, std::vect
         next += p.disk.size();
         ++slot;
     }
+    return file;
+}
+
+}  // namespace
+
+Bytes write_original_save(ByteView base, const OriginalSaveEdit& edit, std::vector<std::string>* notes) {
+    // Der Grundstand muss ein Stand sein, den der Leser versteht: mit seinen Stellen für Held, Quests und Sektoren.
+    const OriginalSave parsed = read_original_save(base);
+    SaveParts parts = read_parts(base, notes);
+    Bytes header(base.begin(), base.begin() + std::ptrdiff_t(kDirectory));
+    if (edit.calendar) write_calendar(header, parts, *edit.calendar);
+    if (edit.written) write_clock(header, *edit.written);
+    if (edit.name) write_name(parts, *edit.name);
+    if (!edit.picture.empty()) write_picture(parts, edit.picture);
+    if (edit.hero.level || edit.hero.gold) write_summary(parts, edit.hero);
+    write_hero(parts, parsed, edit.hero);
+    if (!edit.variables.empty() || !edit.quest_flags.empty() || !edit.functions_done.empty())
+        write_quests(parts, parsed.quests, edit);
+    if (!edit.maps.empty()) write_maps(parts, parsed.world, edit.maps);
+    Bytes file = assemble(header, base, parts.parts);
     update_original_save_sums(file);
     // Was entsteht, muss der Leser verstehen (Kopf, Behälter, Held, Queststand).
     (void)read_original_save(ByteView(file.data(), file.size()));
