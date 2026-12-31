@@ -213,110 +213,89 @@ bool range(int64_t v, int64_t lo, int64_t hi, std::string* error) {
     return true;
 }
 
-bool want_counts(const Value& v, const std::string& prefix, std::string* error, size_t nums, size_t strs) {
-    if (v.named || v.numbers.size() != nums || v.strings.size() != strs) {
-        *error =
-            prefix + "erwartet " + std::to_string(nums) + " Zahl(en) und " + std::to_string(strs) + " Zeichenkette(n)";
+// Where a mistake in one operand is written, after the prefix that names the tag.
+struct Failure {
+    std::string prefix;
+    std::string* error = nullptr;
+    bool operator()(const std::string& what) const {
+        *error = prefix + what;
         return false;
     }
+};
+
+bool want_counts(const Value& v, size_t nums, size_t strs, const Failure& fail) {
+    if (v.named || v.numbers.size() != nums || v.strings.size() != strs)
+        return fail("erwartet " + std::to_string(nums) + " Zahl(en) und " + std::to_string(strs) + " Zeichenkette(n)");
     return true;
 }
 
 constexpr int64_t kI32Low = -2147483648ll, kI32High = 4294967295ll;
 
-bool encode_expr(const std::string& prefix, const Value& v, bool last, std::vector<uint8_t>& o, std::string* error) {
-    if (v.named || v.numbers.size() != 1 || v.strings.empty() || v.strings.size() > 2) {
-        *error = prefix + "erwartet Zahl,\"Name\" oder Zahl,\"Name\",\"Ausdruck\"";
-        return false;
-    }
+bool encode_expr(const Value& v, bool last, std::vector<uint8_t>& o, const Failure& fail) {
+    if (v.named || v.numbers.size() != 1 || v.strings.empty() || v.strings.size() > 2)
+        return fail("erwartet Zahl,\"Name\" oder Zahl,\"Name\",\"Ausdruck\"");
     const int64_t n = v.numbers[0];
-    if (!range(n, kI32Low, kI32High, error)) return false;
+    if (!range(n, kI32Low, kI32High, fail.error)) return false;
     const bool negative = int32_t(uint32_t(n)) < 0;
-    if (v.strings.size() == 2 && !negative) {
-        *error = prefix + "zweite Zeichenkette nur bei negativer Zahl";
-        return false;
-    }
-    if (v.strings.size() == 2 && v.strings[1].empty()) {
-        *error = prefix + "zweite Zeichenkette darf nicht leer sein";
-        return false;
-    }
-    if (negative && v.strings.size() == 1 && !last) {
-        *error =
-            prefix + "negative Zahl ohne Ausdruck nur als letzter Operand (der Leser nähme den nächsten als Ausdruck)";
-        return false;
-    }
+    if (v.strings.size() == 2 && !negative) return fail("zweite Zeichenkette nur bei negativer Zahl");
+    if (v.strings.size() == 2 && v.strings[1].empty()) return fail("zweite Zeichenkette darf nicht leer sein");
+    if (negative && v.strings.size() == 1 && !last)
+        return fail("negative Zahl ohne Ausdruck nur als letzter Operand (der Leser nähme den nächsten als Ausdruck)");
     put32(o, n);
     put_str(o, v.strings[0]);
     if (v.strings.size() == 2) put_str(o, v.strings[1]);
     return true;
 }
 
-bool encode_position(const std::string& prefix, const Value& v, std::vector<uint8_t>& o, std::string* error) {
+bool encode_position(const Value& v, std::vector<uint8_t>& o, const Failure& fail) {
     if (v.named) {
-        if (v.named_kind != '@') {
-            *error = prefix + "Positionsname mit @\"...\"";
-            return false;
-        }
+        if (v.named_kind != '@') return fail("Positionsname mit @\"...\"");
         put32(o, int64_t(kPositionNameSentinel));
         put_str(o, v.strings[0]);
         return true;
     }
-    if (!want_counts(v, prefix, error, 3, 0)) return false;
+    if (!want_counts(v, 3, 0, fail)) return false;
     for (int64_t x : v.numbers)
-        if (!range(x, kI32Low, kI32High, error)) return false;
-    if (uint32_t(v.numbers[0]) == kPositionNameSentinel) {
-        *error = prefix + "erste Zahl -2 ist der Wächter für Namen";
-        return false;
-    }
+        if (!range(x, kI32Low, kI32High, fail.error)) return false;
+    if (uint32_t(v.numbers[0]) == kPositionNameSentinel) return fail("erste Zahl -2 ist der Wächter für Namen");
     for (int64_t x : v.numbers) put32(o, x);
     return true;
 }
 
-bool encode_var_num(const std::string& prefix, const Value& v, std::vector<uint8_t>& o, std::string* error) {
+bool encode_var_num(const Value& v, std::vector<uint8_t>& o, const Failure& fail) {
     if (v.named) {
-        if (v.named_kind != '$') {
-            *error = prefix + "Variablenname mit $\"...\"";
-            return false;
-        }
+        if (v.named_kind != '$') return fail("Variablenname mit $\"...\"");
         put32(o, int64_t(kVariableNameSentinel));
         put_str(o, v.strings[0]);
         return true;
     }
-    if (!want_counts(v, prefix, error, 1, 0) || !range(v.numbers[0], kI32Low, kI32High, error)) return false;
-    if (uint32_t(v.numbers[0]) == kVariableNameSentinel) {
-        *error = prefix + "Zahl ist der Wächter für Variablennamen";
-        return false;
-    }
+    if (!want_counts(v, 1, 0, fail) || !range(v.numbers[0], kI32Low, kI32High, fail.error)) return false;
+    if (uint32_t(v.numbers[0]) == kVariableNameSentinel) return fail("Zahl ist der Wächter für Variablennamen");
     put32(o, v.numbers[0]);
     return true;
 }
 
-bool encode_u8_opt_str(const std::string& prefix, const Value& v, std::vector<uint8_t>& o, std::string* error) {
-    if (v.named || v.numbers.size() != 1 || !range(v.numbers[0], 0, 255, error)) {
-        if (error->empty()) *error = prefix + "erwartet Zahl oder 1,\"Text\"";
+bool encode_u8_opt_str(const Value& v, std::vector<uint8_t>& o, const Failure& fail) {
+    if (v.named || v.numbers.size() != 1 || !range(v.numbers[0], 0, 255, fail.error)) {
+        if (fail.error->empty()) fail("erwartet Zahl oder 1,\"Text\"");
         return false;
     }
-    if ((v.numbers[0] == 1) != (v.strings.size() == 1) || v.strings.size() > 1) {
-        *error = prefix + "Zeichenkette genau dann, wenn die Zahl 1 ist";
-        return false;
-    }
+    if ((v.numbers[0] == 1) != (v.strings.size() == 1) || v.strings.size() > 1)
+        return fail("Zeichenkette genau dann, wenn die Zahl 1 ist");
     put8(o, v.numbers[0]);
     if (v.numbers[0] == 1) put_str(o, v.strings[0]);
     return true;
 }
 
-bool encode_i32_or_ref(const std::string& prefix, const Value& v, std::vector<uint8_t>& o, std::string* error) {
+bool encode_i32_or_ref(const Value& v, std::vector<uint8_t>& o, const Failure& fail) {
     if (v.named) {
-        if (v.named_kind != '$') {
-            *error = prefix + "Variablenverweis mit $\"...\"";
-            return false;
-        }
+        if (v.named_kind != '$') return fail("Variablenverweis mit $\"...\"");
         const uint8_t ref[5] = {0x9F, 0xEF, 0xBE, 0xED, 0xFE};
         o.insert(o.end(), ref, ref + 5);
         put_str(o, v.strings[0]);
         return true;
     }
-    if (!want_counts(v, prefix, error, 1, 0) || !range(v.numbers[0], kI32Low, kI32High, error)) return false;
+    if (!want_counts(v, 1, 0, fail) || !range(v.numbers[0], kI32Low, kI32High, fail.error)) return false;
     put32(o, v.numbers[0]);
     return true;
 }
@@ -327,34 +306,25 @@ bool encode_operand(uint8_t tag, bool has_value, const Value& v, bool last, std:
     const TagKind k = tag_kind(tag);
     char head[48];
     std::snprintf(head, sizeof(head), "Tag %02X: ", tag);
-    const std::string prefix = head;
-    if (k == TagKind::Error) {
-        *error = prefix + "kein gültiger Tag";
-        return false;
-    }
+    const Failure fail{head, error};
+    if (k == TagKind::Error) return fail("kein gültiger Tag");
     if (k == TagKind::Marker) {
-        if (has_value) {
-            *error = prefix + "Marke ohne Wert";
-            return false;
-        }
+        if (has_value) return fail("Marke ohne Wert");
         o.push_back(tag);
         return true;
     }
-    if (!has_value) {
-        *error = prefix + "Wert fehlt";
-        return false;
-    }
+    if (!has_value) return fail("Wert fehlt");
     o.push_back(tag);
     switch (k) {
         case TagKind::U8:
-            if (!want_counts(v, prefix, error, 1, 0) || !range(v.numbers[0], 0, 255, error)) return false;
+            if (!want_counts(v, 1, 0, fail) || !range(v.numbers[0], 0, 255, error)) return false;
             put8(o, v.numbers[0]);
             return true;
         case TagKind::U16:
         case TagKind::U16x2:
         case TagKind::U16x4: {
             const size_t n = k == TagKind::U16 ? 1 : k == TagKind::U16x2 ? 2 : 4;
-            if (!want_counts(v, prefix, error, n, 0)) return false;
+            if (!want_counts(v, n, 0, fail)) return false;
             for (int64_t x : v.numbers) {
                 if (!range(x, -32768, 65535, error)) return false;
                 put16(o, x);
@@ -366,7 +336,7 @@ bool encode_operand(uint8_t tag, bool has_value, const Value& v, bool last, std:
         case TagKind::I32x3:
         case TagKind::I32x4: {
             const size_t n = k == TagKind::I32 ? 1 : k == TagKind::I32x2 ? 2 : k == TagKind::I32x3 ? 3 : 4;
-            if (!want_counts(v, prefix, error, n, 0)) return false;
+            if (!want_counts(v, n, 0, fail)) return false;
             for (int64_t x : v.numbers) {
                 if (!range(x, kI32Low, kI32High, error)) return false;
                 put32(o, x);
@@ -374,42 +344,38 @@ bool encode_operand(uint8_t tag, bool has_value, const Value& v, bool last, std:
             return true;
         }
         case TagKind::Str:
-            if (!want_counts(v, prefix, error, 0, 1)) return false;
+            if (!want_counts(v, 0, 1, fail)) return false;
             put_str(o, v.strings[0]);
             return true;
         case TagKind::Str2:
-            if (!want_counts(v, prefix, error, 0, 2)) return false;
+            if (!want_counts(v, 0, 2, fail)) return false;
             put_str(o, v.strings[0]);
             put_str(o, v.strings[1]);
             return true;
         case TagKind::I32Str:
-            if (!want_counts(v, prefix, error, 1, 1) || !range(v.numbers[0], kI32Low, kI32High, error)) return false;
+            if (!want_counts(v, 1, 1, fail) || !range(v.numbers[0], kI32Low, kI32High, error)) return false;
             put32(o, v.numbers[0]);
             put_str(o, v.strings[0]);
             return true;
         case TagKind::Expr:
-            return encode_expr(prefix, v, last, o, error);
+            return encode_expr(v, last, o, fail);
         case TagKind::Position:
-            return encode_position(prefix, v, o, error);
+            return encode_position(v, o, fail);
         case TagKind::VarNum:
-            return encode_var_num(prefix, v, o, error);
+            return encode_var_num(v, o, fail);
         case TagKind::U8OptStr:
-            return encode_u8_opt_str(prefix, v, o, error);
+            return encode_u8_opt_str(v, o, fail);
         case TagKind::I32OrRef:
-            return encode_i32_or_ref(prefix, v, o, error);
+            return encode_i32_or_ref(v, o, fail);
         case TagKind::Ref: {
-            if (!v.named || v.named_kind != '$') {
-                *error = prefix + "Variablenverweis mit $\"...\"";
-                return false;
-            }
+            if (!v.named || v.named_kind != '$') return fail("Variablenverweis mit $\"...\"");
             const uint8_t ref[4] = {0xEF, 0xBE, 0xED, 0xFE};
             o.insert(o.end(), ref, ref + 4);
             put_str(o, v.strings[0]);
             return true;
         }
         default:
-            *error = prefix + "nicht übersetzbar";
-            return false;
+            return fail("nicht übersetzbar");
     }
 }
 
