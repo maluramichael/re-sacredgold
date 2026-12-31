@@ -1577,7 +1577,6 @@ void HeroArts::run(double dt, bool world_tick) {
     }
     if (!world_tick && !end) return;
     const double u = a.t / a.len;
-    const Hero& h = g.hero();
     const rules::WeaponArtRecord* wa = rules::known_weapon_art(a.id);
     const float factor = wa ? rules::weapon_art_damage_factor(*wa, a.level) : 1.0f;
     static const rules::WeaponArtRecord kNoArt = {};
@@ -1602,31 +1601,7 @@ void HeroArts::run(double dt, bool world_tick) {
             }
             break;
         case ArtStyle::Flurry:
-            while (a.next_point < a.n_points && u >= a.points[a.next_point]) {
-                ++a.next_point;
-                uint32_t t = a.target;
-                const Creature* cr = t && alive(t) ? c_.creature(t) : nullptr;
-                if (!cr || dist(cr->x, cr->y, h.x, h.y) > c_.reach_to(t) + kFlurryReach) {
-                    t = 0;
-                    for (const uint32_t id : foes_within(h.x, h.y, 600.0, FoeReach::Center)) {
-                        const Creature* n = c_.creature(id);
-                        if (dist(n->x, n->y, h.x, h.y) <= c_.reach_to(id) + kFlurryReach) {
-                            t = id;
-                            break;
-                        }
-                    }
-                }
-                if (!t) {
-                    a.next_point = a.n_points;
-                    break;
-                }
-                a.target = t;
-                cr = c_.creature(t);
-                g.face(cr->x - h.x, cr->y - h.y);
-                strike(t, factor);
-                start_regen();
-            }
-            if (a.next_point >= a.n_points) a.acted = true;
+            run_flurry(u, factor);
             break;
         case ArtStyle::Sweep: {
             if (a.id == 1057 && u < 0.3) break;
@@ -1640,97 +1615,17 @@ void HeroArts::run(double dt, bool world_tick) {
             sweep(std::atan2(a.face_y, a.face_x) + a.t * 1000.0 * kPi / 180.0, w.c_base + w.c_step * a.level, true);
             a.acted = end;
             break;
-        case ArtStyle::Kick: {
-            // Was von der Bewegung übrig ist, wenn der Tritt trifft (0x5019D6, 0x50408E, 0x507A6A, 0x5125AE).
-            double left = a.id == 1072 ? 0.6 : a.id == 1068 ? 0.65 : a.id == 1060 ? 0.4 : 0.45;
-            if (a.id == 1060 && (a.weapon_class == 2 || a.weapon_class == 3)) left = 0.45;
-            if (!a.acted && u > 1.0 - left) {
-                a.acted = true;
-                if (a.target && alive(a.target)) {
-                    knock(a.target, w.c_base, a.level, true);
-                    strike(a.target, factor);
-                }
-                start_regen();
-            }
+        case ArtStyle::Kick:
+            run_kick(u, factor, w);
             break;
-        }
         case ArtStyle::Jump:
-            if (a.fly < 0 && u > 0.25) {
-                const Creature* t = a.target && alive(a.target) ? c_.creature(a.target) : nullptr;
-                const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;
-                const double d = dist(tx, ty, h.x, h.y);
-                const double stop = t ? (std::min)(d, c_.reach_to(a.target) * 0.5) : 0.0;
-                a.from_x = h.x;
-                a.from_y = h.y;
-                a.to_x = d > 1.0 ? tx - (tx - h.x) / d * stop : h.x;
-                a.to_y = d > 1.0 ? ty - (ty - h.y) / d * stop : h.y;
-                // An obstacle on the line ends the flight before it (0x44DFE0, as arrows pass: 0x636A60).
-                const double dx = a.to_x - a.from_x, dy = a.to_y - a.from_y;
-                const int steps = int(std::hypot(dx, dy) / 10.0) + 1;
-                for (int i = 1; i <= steps; ++i) {
-                    const double f = double(i) / steps;
-                    if (s_.terrain().spell_passes(unit_to_cell(a.from_x + dx * f), unit_to_cell(a.from_y + dy * f),
-                                                  h.floor))
-                        continue;
-                    a.to_x = a.from_x + dx * (i - 1) / steps;
-                    a.to_y = a.from_y + dy * (i - 1) / steps;
-                    break;
-                }
-                a.arc = d / 12.0;
-                a.fly = 0;
-                start_regen();
-            }
-            if (!a.acted && u > 0.6) {
-                a.acted = true;
-                g.move_hero(a.to_x, a.to_y);
-                if (a.id == 1017) {
-                    if (a.target) strike(a.target, factor);
-                } else {  // 1003: im Umkreis 190 + 10 L mit dem Faktor des zweiten Werts
-                    for (const uint32_t id : foes_within(h.x, h.y, factor, FoeReach::Center))
-                        strike(id, w.b_base + w.b_step * a.level);
-                }
-                burst(h.x, h.y, h.floor, 0xffd0c090u, 90, 0.4);
-                if (a.id == 1003) s_.shake().quake(45, "the Gladiator's jump 1003");  // 0x500770
-                finish();
-                return;
-            }
+            if (run_jump(u, factor, w)) return;
             break;
-        case ArtStyle::Blades: {
-            if (a.id == 1013) {  // thrown once 0,6 of the motion are left (0x501CF9), arts_throw.cpp
-                if (!a.acted && u > 0.4) {
-                    a.acted = true;
-                    throw_weapon(factor);
-                    start_regen();
-                }
-                break;
-            }
-            start_regen();
-            a.acted = end;
-            double bx = h.x, by = h.y, radius = 0;
-            if (!blade_at(bx, by, radius)) break;
-            burst(bx, by, h.floor, 0xffe0e8ffu, 8, 0.15);
-            // Nur die nächste; die zuletzt getroffene zählt nicht.
-            const auto nearest = foes_within(bx, by, radius, FoeReach::Body);
-            if (!nearest.empty() && nearest.front() != a.last_struck) {
-                a.last_struck = nearest.front();
-                strike(nearest.front(), factor);
-            }
+        case ArtStyle::Blades:
+            run_blades(u, factor, end);
             break;
-        }
         case ArtStyle::Boon:
-            if (!a.acted && u > (a.id == 1018 ? 0.5 : 0.65)) {
-                a.acted = true;
-                Effect e;
-                e.key = uint16_t(a.id);
-                e.level = a.level;
-                e.bolts = a.id == 1018 ? 16 : 17;
-                e.from = now_;
-                e.until = now_ + w.b_base + w.b_step * a.level;  // 29,5 + 0,5 L
-                add_effect(e);
-                start_regen();
-                sound(act_sound(a.id), h.x, h.y, h.floor);
-                burst(h.x, h.y, h.floor, 0xff6080ffu, 60, 0.8);
-            }
+            run_boon(u, w);
             break;
         case ArtStyle::Spell:
             if (!a.acted && u > 1.0 - spell_share(a.id)) {
@@ -1745,25 +1640,7 @@ void HeroArts::run(double dt, bool world_tick) {
         case ArtStyle::Shot:
             if (!a.acted && u >= a.points[0]) {
                 a.acted = true;
-                const Creature* t = a.target && alive(a.target) ? c_.creature(a.target) : nullptr;
-                const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;
-                float damage[4];
-                if (a.id == 1019) {  // Railgun: Satz 51 mal Faktor der Zauber, zwei Geschosse
-                    spell_damage(51, a.level, damage);
-                    shoot_bolt(tx, ty, 400, 2.0, damage, false, 0xff60a0ffu, 0);
-                    shoot_bolt(tx, ty, 400, 2.0, damage, false, 0xff60a0ffu, 0);
-                    bolts_.back().x -= bolts_.back().dx * 40.0;  // 0,1 s hinter dem ersten
-                    bolts_.back().y -= bolts_.back().dy * 40.0;
-                    sound(kSoundPlasma, h.x, h.y, h.floor);
-                } else {  // BFG: Satz 8 mal Faktor der Waffen, fliegt weiter
-                    const rules::SpellRecord* r = rules::known_spell(8);
-                    for (int k = 0; k < 4; ++k)
-                        damage[k] = r ? std::floor(float(rules::spell_pair(*r, k, a.level)) *
-                                                   hero().block().damage_factor[size_t(k)])
-                                      : 0.0f;
-                    shoot_bolt(tx, ty, 200, 3.0, damage, true, 0xff80ff80u, 0);
-                    sound(kSoundBfg, h.x, h.y, h.floor);
-                }
+                fire_shot();
             }
             break;
         default:  // ClipOnly
@@ -1771,6 +1648,166 @@ void HeroArts::run(double dt, bool world_tick) {
             break;
     }
     if (end) finish();
+}
+
+void HeroArts::run_flurry(double u, float factor) {
+    Action& a = action_;
+    const Hero& h = s_.game().hero();
+    while (a.next_point < a.n_points && u >= a.points[a.next_point]) {
+        ++a.next_point;
+        uint32_t t = a.target;
+        const Creature* cr = t && alive(t) ? c_.creature(t) : nullptr;
+        if (!cr || dist(cr->x, cr->y, h.x, h.y) > c_.reach_to(t) + kFlurryReach) {
+            t = 0;
+            for (const uint32_t id : foes_within(h.x, h.y, 600.0, FoeReach::Center)) {
+                const Creature* n = c_.creature(id);
+                if (dist(n->x, n->y, h.x, h.y) <= c_.reach_to(id) + kFlurryReach) {
+                    t = id;
+                    break;
+                }
+            }
+        }
+        if (!t) {
+            a.next_point = a.n_points;
+            break;
+        }
+        a.target = t;
+        cr = c_.creature(t);
+        s_.game().face(cr->x - h.x, cr->y - h.y);
+        strike(t, factor);
+        start_regen();
+    }
+    if (a.next_point >= a.n_points) a.acted = true;
+}
+
+void HeroArts::run_kick(double u, float factor, const rules::WeaponArtRecord& w) {
+    Action& a = action_;
+    // Was von der Bewegung übrig ist, wenn der Tritt trifft (0x5019D6, 0x50408E, 0x507A6A, 0x5125AE).
+    double left = a.id == 1072 ? 0.6 : a.id == 1068 ? 0.65 : a.id == 1060 ? 0.4 : 0.45;
+    if (a.id == 1060 && (a.weapon_class == 2 || a.weapon_class == 3)) left = 0.45;
+    if (!a.acted && u > 1.0 - left) {
+        a.acted = true;
+        if (a.target && alive(a.target)) {
+            knock(a.target, w.c_base, a.level, true);
+            strike(a.target, factor);
+        }
+        start_regen();
+    }
+}
+
+// true: the hero landed and the art is over.
+bool HeroArts::run_jump(double u, float factor, const rules::WeaponArtRecord& w) {
+    Action& a = action_;
+    if (a.fly < 0 && u > 0.25) take_off();
+    if (!a.acted && u > 0.6) {
+        a.acted = true;
+        const Hero& h = s_.game().hero();
+        s_.game().move_hero(a.to_x, a.to_y);
+        if (a.id == 1017) {
+            if (a.target) strike(a.target, factor);
+        } else {  // 1003: im Umkreis 190 + 10 L mit dem Faktor des zweiten Werts
+            for (const uint32_t id : foes_within(h.x, h.y, factor, FoeReach::Center))
+                strike(id, w.b_base + w.b_step * a.level);
+        }
+        burst(h.x, h.y, h.floor, 0xffd0c090u, 90, 0.4);
+        if (a.id == 1003) s_.shake().quake(45, "the Gladiator's jump 1003");  // 0x500770
+        finish();
+        return true;
+    }
+    return false;
+}
+
+void HeroArts::take_off() {
+    Action& a = action_;
+    const Hero& h = s_.game().hero();
+    const Creature* t = a.target && alive(a.target) ? c_.creature(a.target) : nullptr;
+    const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;
+    const double d = dist(tx, ty, h.x, h.y);
+    const double stop = t ? (std::min)(d, c_.reach_to(a.target) * 0.5) : 0.0;
+    a.from_x = h.x;
+    a.from_y = h.y;
+    a.to_x = d > 1.0 ? tx - (tx - h.x) / d * stop : h.x;
+    a.to_y = d > 1.0 ? ty - (ty - h.y) / d * stop : h.y;
+    // An obstacle on the line ends the flight before it (0x44DFE0, as arrows pass: 0x636A60).
+    const double dx = a.to_x - a.from_x, dy = a.to_y - a.from_y;
+    const int steps = int(std::hypot(dx, dy) / 10.0) + 1;
+    for (int i = 1; i <= steps; ++i) {
+        const double f = double(i) / steps;
+        if (s_.terrain().spell_passes(unit_to_cell(a.from_x + dx * f), unit_to_cell(a.from_y + dy * f), h.floor))
+            continue;
+        a.to_x = a.from_x + dx * (i - 1) / steps;
+        a.to_y = a.from_y + dy * (i - 1) / steps;
+        break;
+    }
+    a.arc = d / 12.0;
+    a.fly = 0;
+    start_regen();
+}
+
+void HeroArts::run_blades(double u, float factor, bool end) {
+    Action& a = action_;
+    if (a.id == 1013) {  // thrown once 0,6 of the motion are left (0x501CF9), arts_throw.cpp
+        if (!a.acted && u > 0.4) {
+            a.acted = true;
+            throw_weapon(factor);
+            start_regen();
+        }
+        return;
+    }
+    start_regen();
+    a.acted = end;
+    const Hero& h = s_.game().hero();
+    double bx = h.x, by = h.y, radius = 0;
+    if (!blade_at(bx, by, radius)) return;
+    burst(bx, by, h.floor, 0xffe0e8ffu, 8, 0.15);
+    // Nur die nächste; die zuletzt getroffene zählt nicht.
+    const auto nearest = foes_within(bx, by, radius, FoeReach::Body);
+    if (!nearest.empty() && nearest.front() != a.last_struck) {
+        a.last_struck = nearest.front();
+        strike(nearest.front(), factor);
+    }
+}
+
+void HeroArts::run_boon(double u, const rules::WeaponArtRecord& w) {
+    Action& a = action_;
+    if (!a.acted && u > (a.id == 1018 ? 0.5 : 0.65)) {
+        a.acted = true;
+        Effect e;
+        e.key = uint16_t(a.id);
+        e.level = a.level;
+        e.bolts = a.id == 1018 ? 16 : 17;
+        e.from = now_;
+        e.until = now_ + w.b_base + w.b_step * a.level;  // 29,5 + 0,5 L
+        add_effect(e);
+        start_regen();
+        const Hero& h = s_.game().hero();
+        sound(act_sound(a.id), h.x, h.y, h.floor);
+        burst(h.x, h.y, h.floor, 0xff6080ffu, 60, 0.8);
+    }
+}
+
+void HeroArts::fire_shot() {
+    const Action& a = action_;
+    const Hero& h = s_.game().hero();
+    const Creature* t = a.target && alive(a.target) ? c_.creature(a.target) : nullptr;
+    const double tx = t ? t->x : a.px, ty = t ? t->y : a.py;
+    float damage[4];
+    if (a.id == 1019) {  // Railgun: Satz 51 mal Faktor der Zauber, zwei Geschosse
+        spell_damage(51, a.level, damage);
+        shoot_bolt(tx, ty, 400, 2.0, damage, false, 0xff60a0ffu, 0);
+        shoot_bolt(tx, ty, 400, 2.0, damage, false, 0xff60a0ffu, 0);
+        bolts_.back().x -= bolts_.back().dx * 40.0;  // 0,1 s hinter dem ersten
+        bolts_.back().y -= bolts_.back().dy * 40.0;
+        sound(kSoundPlasma, h.x, h.y, h.floor);
+    } else {  // BFG: Satz 8 mal Faktor der Waffen, fliegt weiter
+        const rules::SpellRecord* r = rules::known_spell(8);
+        for (int k = 0; k < 4; ++k)
+            damage[k] =
+                r ? std::floor(float(rules::spell_pair(*r, k, a.level)) * hero().block().damage_factor[size_t(k)])
+                  : 0.0f;
+        shoot_bolt(tx, ty, 200, 3.0, damage, true, 0xff80ff80u, 0);
+        sound(kSoundBfg, h.x, h.y, h.floor);
+    }
 }
 
 std::vector<ArtLoop> HeroArts::loops() const {
@@ -1817,8 +1854,15 @@ void HeroArts::tick(double dt, bool world_tick) {
     if (starts || effects_.size() != before) apply_boost();
     if (night && !effect_of_night()) night_form_ran_out();
     tick_special(dt, world_tick);
+    tick_held(dt, world_tick);
+    tick_areas();
+    for (Bolt& b : bolts_) fly_bolt(b, dt);
+    bolts_.erase(std::remove_if(bolts_.begin(), bolts_.end(), [&](const Bolt& b) { return now_ >= b.until; }),
+                 bolts_.end());
+    update_visuals(dt);
+}
 
-    const Hero& h = s_.game().hero();
+void HeroArts::tick_held(double dt, bool world_tick) {
     for (auto it = held_.begin(); it != held_.end();) {
         Held& held = it->second;
         Creature* cr = c_.creature(it->first);
@@ -1848,21 +1892,7 @@ void HeroArts::tick(double dt, bool world_tick) {
         cr->time_factor = now_ < held.slow_until ? held.slow : 1.0;
         CreatureFight* f = c_.ensure(it->first);
         if (held.convert_until > 0 && now_ < held.convert_until && f && world_tick && !holds(it->first)) {
-            // Turned over (0x4EFE3F): the nearest other within 1,000 of the hero's hostiles, the turned ones among
-            // them.
-            if (!f->target || !alive(f->target)) {
-                uint32_t best = 0;
-                double best_d = 1000.0;
-                const auto consider = [&](uint32_t id) {
-                    const Creature* o = id != it->first && alive(id) ? c_.creature(id) : nullptr;
-                    const double d = o ? dist(o->x, o->y, cr->x, cr->y) : best_d;
-                    if (d < best_d) best = id, best_d = d;
-                };
-                for (const uint32_t id : foes_within(cr->x, cr->y, best_d, FoeReach::Center)) consider(id);
-                for (const auto& [id, other] : held_)
-                    if (now_ < other.convert_until) consider(id);
-                if (best) c_.script_attack(it->first, best);
-            }
+            if (!f->target || !alive(f->target)) turned_attack(it->first, *cr);
         } else if (held.convert_until > 0 && now_ >= held.convert_until) {
             held.convert_until = 0;
             if (f) f->target = 0;
@@ -1876,7 +1906,25 @@ void HeroArts::tick(double dt, bool world_tick) {
         } else
             ++it;
     }
+}
 
+// Turned over (0x4EFE3F): the nearest other within 1,000 of the hero's hostiles, the turned ones among them.
+void HeroArts::turned_attack(uint32_t turned, const Creature& cr) {
+    uint32_t best = 0;
+    double best_d = 1000.0;
+    const auto consider = [&](uint32_t id) {
+        const Creature* o = id != turned && alive(id) ? c_.creature(id) : nullptr;
+        const double d = o ? dist(o->x, o->y, cr.x, cr.y) : best_d;
+        if (d < best_d) best = id, best_d = d;
+    };
+    for (const uint32_t id : foes_within(cr.x, cr.y, best_d, FoeReach::Center)) consider(id);
+    for (const auto& [id, other] : held_)
+        if (now_ < other.convert_until) consider(id);
+    if (best) c_.script_attack(turned, best);
+}
+
+void HeroArts::tick_areas() {
+    const Hero& h = s_.game().hero();
     for (Area& a : areas_) {
         if (a.follows) {
             a.x = h.x;
@@ -1892,120 +1940,123 @@ void HeroArts::tick(double dt, bool world_tick) {
             }
         }
         if (now_ < a.next || c_.hero_dead()) continue;
-        fx_art_ = a.key;
-        bool any = false;
-        for (const uint32_t id : foes_within(a.x, a.y, a.radius, FoeReach::Body)) {
-            if (a.weaken != 0) {  // Höllenfurcht: A und D der Kreatur für 1 s gesenkt, nur wer die Wirkung nicht trägt
-                weaken(id, a.key, a.weaken, 1.0);
-                any = true;
-                continue;
-            }
-            if (a.key == 1102) {  // the breath's fires: who meets one and does not burn yet burns for a.index seconds
-                if (!is_burning(id)) add_dot(id, double(a.index), a.damage);
-                any = true;
-                continue;
-            }
-            if (a.sudden > 0) {  // Pentagramm: bis zu dieser Stufe ein sofortiger Tod
-                const CreatureFight* f = c_.ensure(id);
-                if (f && f->level <= a.sudden) {
-                    const float death[4] = {65534.0f, 0, 0, 0};
-                    any = true;
-                    sure_strike(id, death);
-                    continue;
-                }
-            }
-            if (a.only_undead) {
-                const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c_.creature(id)->type));
-                if (!rec || (rec->creature_class != 5 && rec->creature_class != 9 && rec->creature_class != 11))
-                    continue;
-            }
-            any = true;
-            sure_strike(id, a.damage);
-            if (a.key == 28) disarm_roll(id, a.index);  // at each beat of the gust (0x5ACFEF)
-        }
-        if (any) a.next = now_ + 1.0;
-        if (any && a.once) a.until = now_;
-        if (any && a.key == 1050) sound(2009, a.x, a.y, a.floor);  // the pentagram bursts
-        fx_art_ = 0;
+        strike_area(a);
     }
     for (const Area& a : areas_)
         if (now_ >= a.until) area_over(a);
     areas_.erase(std::remove_if(areas_.begin(), areas_.end(), [&](const Area& a) { return now_ >= a.until; }),
                  areas_.end());
+}
 
-    for (Bolt& b : bolts_) {
-        b.x += b.dx * b.speed * dt;
-        b.y += b.dy * b.speed * dt;
-        if (!s_.terrain().walkable(unit_to_cell(b.x), unit_to_cell(b.y), b.floor)) {
-            b.until = now_;
+void HeroArts::strike_area(Area& a) {
+    fx_art_ = a.key;
+    bool any = false;
+    for (const uint32_t id : foes_within(a.x, a.y, a.radius, FoeReach::Body)) {
+        if (a.weaken != 0) {  // Höllenfurcht: A und D der Kreatur für 1 s gesenkt, nur wer die Wirkung nicht trägt
+            weaken(id, a.key, a.weaken, 1.0);
+            any = true;
             continue;
         }
-        if ((b.spent && b.rehit <= 0) || now_ < b.next) continue;
-        const std::vector<uint32_t> found = foes_within(b.x, b.y, b.radius > 0 ? b.radius : kBoltSize, FoeReach::Body);
-        if (found.empty()) continue;
-        if (b.art == 1102) {  // the breath: who it meets burns once, it flies on (arts_daemon.cpp)
-            touch_breath(b, found);
+        if (a.key == 1102) {  // the breath's fires: who meets one and does not burn yet burns for a.index seconds
+            if (!is_burning(id)) add_dot(id, double(a.index), a.damage);
+            any = true;
             continue;
         }
-        if (b.art == 1033) {  // the skull never strikes, it curses (arts_vampiress.cpp)
-            touch_skull(b, found);
-            continue;
-        }
-        if (b.plain) {
-            // ponytail: ein Leuchtpunkt statt des Pfeilmodells (Objekt 3070), Modell wenn es jemandem fehlt.
-            if (Creature* t = c_.creature(found.front())) c_.hero_land_hit(*t, nullptr, b.strike_factor);
-            b.until = now_;
-            continue;
-        }
-        if (b.through_ghosts) {  // 3069, 3079: end at their hit, but pass a ghost and strike it again after 0.5 s
-            const uint32_t id = found.front();
-            const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c_.creature(id)->type));
-            const bool ghost = rec && rec->creature_class == 11;
-            fx_art_ = b.art;
-            strike(id, b.strike_factor);
-            fx_art_ = 0;
-            if (ghost)
-                b.next = now_ + 0.5;
-            else
-                b.until = now_;
-            continue;
-        }
-        fx_art_ = b.art;
-        sound(b.hit_sound, b.x, b.y, b.floor);
-        burst(b.x, b.y, b.floor, b.color, 40, 0.3);
-        if (b.art == 1006) {  // Spinnenpfeil: kein Schlag, ⌊(10 + 130 L) / (50 + 20 L)⌋ Spinnen um das Ziel (15 s)
-            sound(2070, b.x, b.y, b.floor);  // HELF_SPINNENPFEIL (0x5BBF1A)
-            spiders(found.front(), b.level);
-            fx_art_ = 0;
-            b.spent = true;
-            b.until = now_;
-            continue;
-        }
-        for (const uint32_t id : found) {
-            if (b.knock > 0) {
-                const CreatureFight* f = c_.ensure(id);
-                if (f && f->level * (f->block.boss ? 1.3 : 1.0) < 5.0 * b.level + 0.4 * c_.hero_level())
-                    knock(id, b.knock, b.level, false);
+        if (a.sudden > 0) {  // Pentagramm: bis zu dieser Stufe ein sofortiger Tod
+            const CreatureFight* f = c_.ensure(id);
+            if (f && f->level <= a.sudden) {
+                const float death[4] = {65534.0f, 0, 0, 0};
+                any = true;
+                sure_strike(id, death);
+                continue;
             }
-            if (b.strike_factor > 0)
-                strike(id, b.strike_factor);
-            else
-                sure_strike(id, b.damage);
-            if (b.art == 1103) break;  // the emperor's bolt strikes the first creature alone (0x5B097E)
         }
-        fx_art_ = 0;
-        if (b.home) b.home = next_home(found.front(), b.home);
-        if (b.rehit > 0) {
-            b.next = now_ + b.rehit;
-            continue;
+        if (a.only_undead) {
+            const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c_.creature(id)->type));
+            if (!rec || (rec->creature_class != 5 && rec->creature_class != 9 && rec->creature_class != 11)) continue;
         }
-        b.spent = true;
-        if (!b.pierces) b.until = now_;
+        any = true;
+        sure_strike(id, a.damage);
+        if (a.key == 28) disarm_roll(id, a.index);  // at each beat of the gust (0x5ACFEF)
     }
-    bolts_.erase(std::remove_if(bolts_.begin(), bolts_.end(), [&](const Bolt& b) { return now_ >= b.until; }),
-                 bolts_.end());
+    if (any) a.next = now_ + 1.0;
+    if (any && a.once) a.until = now_;
+    if (any && a.key == 1050) sound(2009, a.x, a.y, a.floor);  // the pentagram bursts
+    fx_art_ = 0;
+}
 
-    // Anzeige: kurze Funken altern, Flächen und Geschosse stehen, solange es sie gibt.
+void HeroArts::fly_bolt(Bolt& b, double dt) {
+    b.x += b.dx * b.speed * dt;
+    b.y += b.dy * b.speed * dt;
+    if (!s_.terrain().walkable(unit_to_cell(b.x), unit_to_cell(b.y), b.floor)) {
+        b.until = now_;
+        return;
+    }
+    if ((b.spent && b.rehit <= 0) || now_ < b.next) return;
+    const std::vector<uint32_t> found = foes_within(b.x, b.y, b.radius > 0 ? b.radius : kBoltSize, FoeReach::Body);
+    if (found.empty()) return;
+    if (b.art == 1102) {  // the breath: who it meets burns once, it flies on (arts_daemon.cpp)
+        touch_breath(b, found);
+        return;
+    }
+    if (b.art == 1033) {  // the skull never strikes, it curses (arts_vampiress.cpp)
+        touch_skull(b, found);
+        return;
+    }
+    if (b.plain) {
+        // ponytail: ein Leuchtpunkt statt des Pfeilmodells (Objekt 3070), Modell wenn es jemandem fehlt.
+        if (Creature* t = c_.creature(found.front())) c_.hero_land_hit(*t, nullptr, b.strike_factor);
+        b.until = now_;
+        return;
+    }
+    if (b.through_ghosts) {  // 3069, 3079: end at their hit, but pass a ghost and strike it again after 0.5 s
+        const uint32_t id = found.front();
+        const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c_.creature(id)->type));
+        const bool ghost = rec && rec->creature_class == 11;
+        fx_art_ = b.art;
+        strike(id, b.strike_factor);
+        fx_art_ = 0;
+        if (ghost)
+            b.next = now_ + 0.5;
+        else
+            b.until = now_;
+        return;
+    }
+    fx_art_ = b.art;
+    sound(b.hit_sound, b.x, b.y, b.floor);
+    burst(b.x, b.y, b.floor, b.color, 40, 0.3);
+    if (b.art == 1006) {  // Spinnenpfeil: kein Schlag, ⌊(10 + 130 L) / (50 + 20 L)⌋ Spinnen um das Ziel (15 s)
+        sound(2070, b.x, b.y, b.floor);  // HELF_SPINNENPFEIL (0x5BBF1A)
+        spiders(found.front(), b.level);
+        fx_art_ = 0;
+        b.spent = true;
+        b.until = now_;
+        return;
+    }
+    for (const uint32_t id : found) {
+        if (b.knock > 0) {
+            const CreatureFight* f = c_.ensure(id);
+            if (f && f->level * (f->block.boss ? 1.3 : 1.0) < 5.0 * b.level + 0.4 * c_.hero_level())
+                knock(id, b.knock, b.level, false);
+        }
+        if (b.strike_factor > 0)
+            strike(id, b.strike_factor);
+        else
+            sure_strike(id, b.damage);
+        if (b.art == 1103) break;  // the emperor's bolt strikes the first creature alone (0x5B097E)
+    }
+    fx_art_ = 0;
+    if (b.home) b.home = next_home(found.front(), b.home);
+    if (b.rehit > 0) {
+        b.next = now_ + b.rehit;
+        return;
+    }
+    b.spent = true;
+    if (!b.pierces) b.until = now_;
+}
+
+// Anzeige: kurze Funken altern, Flächen und Geschosse stehen, solange es sie gibt.
+void HeroArts::update_visuals(double dt) {
     for (ArtVisual& v : visuals_) v.age += dt;
     visuals_.erase(
         std::remove_if(visuals_.begin(), visuals_.end(),
@@ -2023,19 +2074,7 @@ void HeroArts::tick(double dt, bool world_tick) {
         v.age = now_;
         v.art = a.key;
         visuals_.push_back(v);
-        if (a.key != 20 || !a.follows) continue;
-        for (int k = 0; k < 21; ++k) {  // 0x7850D0: a ball of 21 glow points of radius 55 round the head
-            const double z = 1.0 - (k + 0.5) / 10.5, r = std::sqrt(1.0 - z * z), at = 2.39996 * k;
-            ArtVisual dot;
-            dot.kind = ArtVisual::Kind::Bolt;
-            dot.x = a.x + 55.0 * r * std::cos(at);
-            dot.y = a.y + 55.0 * r * std::sin(at);
-            dot.floor = a.floor;
-            dot.lift = 150.0 + 55.0 * z;
-            dot.color = 0xffafafffu;
-            dot.radius = 10;
-            visuals_.push_back(dot);
-        }
+        if (a.key == 20 && a.follows) add_glow_ball(a);
     }
     for (const Bolt& b : bolts_) {
         ArtVisual v;
@@ -2051,6 +2090,22 @@ void HeroArts::tick(double dt, bool world_tick) {
     add_own_comets();
     add_trap_balls();
     for (ArtVisual& v : visuals_) v.height = s_.terrain().stand_height(v.x, v.y, v.floor) + v.lift;
+}
+
+// 0x7850D0: a ball of 21 glow points of radius 55 round the head
+void HeroArts::add_glow_ball(const Area& a) {
+    for (int k = 0; k < 21; ++k) {
+        const double z = 1.0 - (k + 0.5) / 10.5, r = std::sqrt(1.0 - z * z), at = 2.39996 * k;
+        ArtVisual dot;
+        dot.kind = ArtVisual::Kind::Bolt;
+        dot.x = a.x + 55.0 * r * std::cos(at);
+        dot.y = a.y + 55.0 * r * std::sin(at);
+        dot.floor = a.floor;
+        dot.lift = 150.0 + 55.0 * z;
+        dot.color = 0xffafafffu;
+        dot.radius = 10;
+        visuals_.push_back(dot);
+    }
 }
 
 }  // namespace sacred::game

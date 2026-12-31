@@ -165,27 +165,7 @@ bool HeroArts::run_vampiress(double u, bool end) {
             if (!a.acted && u > 0.4) {
                 a.acted = true;
                 start_regen();
-                for (int r = 20; r <= 200; r += 20) {
-                    const double x = a.px - r / 2.0 + double(c_.random().next() % unsigned(r + 1));
-                    const double y = a.py - r / 2.0 + double(c_.random().next() % unsigned(r + 1));
-                    if (!s_.terrain().walkable(unit_to_cell(x), unit_to_cell(y), h.floor) ||
-                        !straight_line(s_.terrain(), CellPos{h.cell_x(), h.cell_y(), h.floor},
-                                       CellPos{unit_to_cell(x), unit_to_cell(y), -1}, nullptr))
-                        continue;
-                    const double k = a.id == 1027 ? 3.0 : 2.5;
-                    const int level = int((std::min)(250.0, std::floor(0.4 * c_.hero_level() + std::floor(k * L))));
-                    SummonOrder wolf;
-                    wolf.art = a.id;
-                    wolf.type = 588;
-                    wolf.x = x;
-                    wolf.y = y;
-                    wolf.floor = h.floor;
-                    wolf.level = level;
-                    wolf.delay = 1.5;
-                    queue_summon(wolf);
-                    burst(x, y, h.floor, 0xffff4848u, 60, 1.5);
-                    break;
-                }
+                call_wolf(L);
             }
             return true;
         case 1034:  // Erweckung: unter 0,6 übrig steht die Leiche als Gefolge auf, Stufe ⌊3 L + 0,4 l⌋, 2 (27 + 3 L) s
@@ -202,50 +182,14 @@ bool HeroArts::run_vampiress(double u, bool end) {
             if (!a.acted && u > 0.13) {
                 a.acted = true;
                 start_regen();
-                const int most = a.id == 1035 ? int(w->factor_base + w->factor_step * L)
-                                              : int(std::floor((34.0 * L + 8.0) / (7.0 * L + 35.0)));
-                end_summons(a.id, (std::max)(0, most - 1));
-                const double x = h.x + double(c_.random().next() % 101 - 50);
-                const double y = h.y + double(c_.random().next() % 101 - 50);
-                SummonOrder bat;
-                bat.art = a.id;
-                bat.type = 594 + (a.id - 1035);
-                bat.x = x;
-                bat.y = y;
-                bat.floor = h.floor;
-                bat.level = bat_level();
-                queue_summon(bat);
+                call_bat(*w, L);
             }
             return true;
         case 1028:  // Sturm (0x50F6AD, OpenSacred "1028 and 1029"): once left < 0.8 she runs her line to the point
         case 1029:
             if (!a.acted && u > 0.2) {
                 a.acted = true;
-                // The first run wants a straight way to the point and that she may stand there; else the art ends
-                // with no move and no regeneration.
-                const int px = unit_to_cell(a.px), py = unit_to_cell(a.py);
-                if (!s_.terrain().walkable(px, py, h.floor) ||
-                    !straight_line(s_.terrain(), CellPos{h.cell_x(), h.cell_y(), h.floor}, CellPos{px, py, -1},
-                                   nullptr))
-                    return true;
-                const double reach = double(w->c_base + w->c_step * L);
-                const double dx = a.px - h.x, dy = a.py - h.y;
-                const int n = int((std::max)(std::fabs(dx), std::fabs(dy)));  // one step a unit along the longer axis
-                double lx = a.px, ly = a.py;
-                // The count c's point is the one after c + 1 steps; at every multiple of 30 a figure stands there,
-                // but where c is above her reach and she may stand there the line ends at that point, no figure.
-                for (int c = 0; c < n; c += 30) {
-                    const double k = double(c + 1) / double(n);
-                    const double nx = h.x + dx * k, ny = h.y + dy * k;
-                    if (double(c) > reach && s_.terrain().walkable(unit_to_cell(nx), unit_to_cell(ny), h.floor)) {
-                        lx = nx;
-                        ly = ny;
-                        break;
-                    }
-                    burst(nx, ny, h.floor, 0xff842222u, 30, 1.5);
-                }
-                s_.game().move_hero(lx, ly);
-                start_regen();
+                storm(*w, L);
             }
             return true;
         case 1030:  // Blutbiss: bei 0,1 der Bewegung 4,4 s Starre, fester Schaden 10 + 20 L, sie heilt um ebenso viel
@@ -266,43 +210,15 @@ bool HeroArts::run_vampiress(double u, bool end) {
                     // Freund
             if (!a.acted && u > 0.4) {
                 a.acted = true;
-                const CreatureRecord* rec = t ? s_.data().creatures.find(uint32_t(t->type)) : nullptr;
-                if (rec && !(rec->flags & CreatureRecord::kBig)) {
-                    start_regen();
-                    if (f->level * (f->block.boss ? 1.3 : 1.0) < 0.4 * c_.hero_level() + 5.0 * L) {
-                        held_[a.target].convert_until = now_ + w->b_base + w->b_step * L;
-                        if (f->phase == CreatureFight::Phase::Engaged || f->phase == CreatureFight::Phase::Strike)
-                            c_.stand_down(*t, *f);
-                        burst(t->x, t->y, t->floor, 0xff8030a0u, 50, 1.0);
-                    }
-                }
+                if (t) master_bite(*w, L, *t, *f);
             }
             return true;
         case 1032:  // Klauensprung: Flug bei 0,8 übrig, Landung bei 0,35 übrig: Gegner im Umkreis 190 + 10 L 5 + 10 L
                     // fest
-            if (a.fly < 0 && !a.acted && u > 0.2 && t) {
-                const double d = std::hypot(t->x - h.x, t->y - h.y);
-                const double stop = (std::min)(d, c_.reach_to(a.target) * 0.5);
-                a.from_x = h.x;
-                a.from_y = h.y;
-                a.to_x = d > 1.0 ? t->x - (t->x - h.x) / d * stop : h.x;
-                a.to_y = d > 1.0 ? t->y - (t->y - h.y) / d * stop : h.y;
-                a.aux[3] = 0.45;
-                a.fly = 0;
-                start_regen();
-            }
+            if (a.fly < 0 && !a.acted && u > 0.2 && t) claw_leap(*t);
             if (!a.acted && u > 0.65) {
                 a.acted = true;
-                if (a.fly >= 0) s_.game().move_hero(a.to_x, a.to_y);
-                const double radius = w->factor_base + w->factor_step * L;
-                const float value = float(w->b_base + w->b_step * L);
-                for (const uint32_t id : foes_within(h.x, h.y, radius, FoeReach::Body)) {
-                    if (kick_roll(id, L)) held_[id].hold_until = (std::max)(held_[id].hold_until, now_ + 3.0);
-                    const float damage[4] = {value, 0, 0, 0};
-                    sure_strike(id, damage);
-                }
-                burst(h.x, h.y, h.floor, 0xffd0c090u, 90, 0.5);
-                s_.shake().quake(45, "the Vampiress's claw jump 1032");  // 0x512E3F
+                claw_land(*w, L);
             }
             return true;
         case 1033:  // Todeskuss: once left < 0.6 the skull 905 leaves her neck and the regeneration starts (no target
@@ -317,6 +233,125 @@ bool HeroArts::run_vampiress(double u, bool end) {
             (void)end;
             return false;
     }
+}
+
+// Wolfsruf: the first point (20 to 200 in steps of 20) about the order's point that a straight line reaches.
+void HeroArts::call_wolf(int L) {
+    const Action& a = action_;
+    const Hero& h = s_.game().hero();
+    for (int r = 20; r <= 200; r += 20) {
+        const double x = a.px - r / 2.0 + double(c_.random().next() % unsigned(r + 1));
+        const double y = a.py - r / 2.0 + double(c_.random().next() % unsigned(r + 1));
+        if (!s_.terrain().walkable(unit_to_cell(x), unit_to_cell(y), h.floor) ||
+            !straight_line(s_.terrain(), CellPos{h.cell_x(), h.cell_y(), h.floor},
+                           CellPos{unit_to_cell(x), unit_to_cell(y), -1}, nullptr))
+            continue;
+        const double k = a.id == 1027 ? 3.0 : 2.5;
+        const int level = int((std::min)(250.0, std::floor(0.4 * c_.hero_level() + std::floor(k * L))));
+        SummonOrder wolf;
+        wolf.art = a.id;
+        wolf.type = 588;
+        wolf.x = x;
+        wolf.y = y;
+        wolf.floor = h.floor;
+        wolf.level = level;
+        wolf.delay = 1.5;
+        queue_summon(wolf);
+        burst(x, y, h.floor, 0xffff4848u, 60, 1.5);
+        break;
+    }
+}
+
+// Fledermäuse: one bat beside her, older ones of the art beyond the number die.
+void HeroArts::call_bat(const rules::WeaponArtRecord& w, int L) {
+    const Action& a = action_;
+    const Hero& h = s_.game().hero();
+    const int most =
+        a.id == 1035 ? int(w.factor_base + w.factor_step * L) : int(std::floor((34.0 * L + 8.0) / (7.0 * L + 35.0)));
+    end_summons(a.id, (std::max)(0, most - 1));
+    const double x = h.x + double(c_.random().next() % 101 - 50);
+    const double y = h.y + double(c_.random().next() % 101 - 50);
+    SummonOrder bat;
+    bat.art = a.id;
+    bat.type = 594 + (a.id - 1035);
+    bat.x = x;
+    bat.y = y;
+    bat.floor = h.floor;
+    bat.level = bat_level();
+    queue_summon(bat);
+}
+
+// Sturm: she runs her line to the point.
+void HeroArts::storm(const rules::WeaponArtRecord& w, int L) {
+    const Action& a = action_;
+    const Hero& h = s_.game().hero();
+    // The first run wants a straight way to the point and that she may stand there; else the art ends with no move
+    // and no regeneration.
+    const int px = unit_to_cell(a.px), py = unit_to_cell(a.py);
+    if (!s_.terrain().walkable(px, py, h.floor) ||
+        !straight_line(s_.terrain(), CellPos{h.cell_x(), h.cell_y(), h.floor}, CellPos{px, py, -1}, nullptr))
+        return;
+    const double reach = double(w.c_base + w.c_step * L);
+    const double dx = a.px - h.x, dy = a.py - h.y;
+    const int n = int((std::max)(std::fabs(dx), std::fabs(dy)));  // one step a unit along the longer axis
+    double lx = a.px, ly = a.py;
+    // The count c's point is the one after c + 1 steps; at every multiple of 30 a figure stands there, but where c is
+    // above her reach and she may stand there the line ends at that point, no figure.
+    for (int c = 0; c < n; c += 30) {
+        const double k = double(c + 1) / double(n);
+        const double nx = h.x + dx * k, ny = h.y + dy * k;
+        if (double(c) > reach && s_.terrain().walkable(unit_to_cell(nx), unit_to_cell(ny), h.floor)) {
+            lx = nx;
+            ly = ny;
+            break;
+        }
+        burst(nx, ny, h.floor, 0xff842222u, 30, 1.5);
+    }
+    s_.game().move_hero(lx, ly);
+    start_regen();
+}
+
+// Meisterbiss on a target that lives.
+void HeroArts::master_bite(const rules::WeaponArtRecord& w, int L, Creature& t, CreatureFight& f) {
+    const CreatureRecord* rec = s_.data().creatures.find(uint32_t(t.type));
+    if (!rec || (rec->flags & CreatureRecord::kBig)) return;
+    start_regen();
+    if (f.level * (f.block.boss ? 1.3 : 1.0) < 0.4 * c_.hero_level() + 5.0 * L) {
+        held_[action_.target].convert_until = now_ + w.b_base + w.b_step * L;
+        if (f.phase == CreatureFight::Phase::Engaged || f.phase == CreatureFight::Phase::Strike) c_.stand_down(t, f);
+        burst(t.x, t.y, t.floor, 0xff8030a0u, 50, 1.0);
+    }
+}
+
+// Klauensprung: the flight toward the target.
+void HeroArts::claw_leap(const Creature& t) {
+    Action& a = action_;
+    const Hero& h = s_.game().hero();
+    const double d = std::hypot(t.x - h.x, t.y - h.y);
+    const double stop = (std::min)(d, c_.reach_to(a.target) * 0.5);
+    a.from_x = h.x;
+    a.from_y = h.y;
+    a.to_x = d > 1.0 ? t.x - (t.x - h.x) / d * stop : h.x;
+    a.to_y = d > 1.0 ? t.y - (t.y - h.y) / d * stop : h.y;
+    a.aux[3] = 0.45;
+    a.fly = 0;
+    start_regen();
+}
+
+// Klauensprung: the landing holds and strikes the foes about her.
+void HeroArts::claw_land(const rules::WeaponArtRecord& w, int L) {
+    const Action& a = action_;
+    const Hero& h = s_.game().hero();
+    if (a.fly >= 0) s_.game().move_hero(a.to_x, a.to_y);
+    const double radius = w.factor_base + w.factor_step * L;
+    const float value = float(w.b_base + w.b_step * L);
+    for (const uint32_t id : foes_within(h.x, h.y, radius, FoeReach::Body)) {
+        if (kick_roll(id, L)) held_[id].hold_until = (std::max)(held_[id].hold_until, now_ + 3.0);
+        const float damage[4] = {value, 0, 0, 0};
+        sure_strike(id, damage);
+    }
+    burst(h.x, h.y, h.floor, 0xffd0c090u, 90, 0.5);
+    s_.shake().quake(45, "the Vampiress's claw jump 1032");  // 0x512E3F
 }
 
 // The skull of 1033 (OpenSacred "The Vampiress's", object 905): w = 1 + 0.1 L, it lives 8 + 0.5 L s, never strikes and

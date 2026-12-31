@@ -30,6 +30,7 @@ class HeroCharacter;
 class SaveReader;
 class SaveWriter;
 struct Creature;
+struct CreatureFight;
 struct FightPose;
 struct HeroBoost;
 
@@ -458,6 +459,14 @@ private:
     void begin(bool at_order);
     void finish();
     void run(double dt, bool world_tick);
+    // The styles of run() that need more than a few lines.
+    void run_flurry(double u, float factor);
+    void run_kick(double u, float factor, const rules::WeaponArtRecord& w);
+    bool run_jump(double u, float factor, const rules::WeaponArtRecord& w);
+    void take_off();
+    void run_blades(double u, float factor, bool end);
+    void run_boon(double u, const rules::WeaponArtRecord& w);
+    void fire_shot();
     void cast();
     // ---- The way to the art's distance (arts_order.cpp, 0x4FD0F0) ----
     // Started: the hero stands right and begins. Walking: on the way. Refused: no way.
@@ -495,6 +504,14 @@ private:
     int throw_slot() const;  // the hand whose weapon flies, -1 none
     void throw_weapon(float factor);
     void tick_throw(double dt);
+    // The parts of tick() after the specials: held creatures, areas, bolts and what is shown of them.
+    void tick_held(double dt, bool world_tick);
+    void turned_attack(uint32_t turned, const Creature& cr);
+    void tick_areas();
+    void strike_area(Area& a);
+    void fly_bolt(Bolt& b, double dt);
+    void update_visuals(double dt);
+    void add_glow_ball(const Area& a);
     void thrown_strike(uint32_t id);
     void land_throw(double x, double y);
     std::vector<uint32_t> foes_within(double x, double y, double radius, FoeReach reach) const;
@@ -538,6 +555,12 @@ private:
     // Lenkpfeil: nächstes Ziel nach einem Treffer, die nächste Kreatur beim getroffenen im Umkreis 316.
     uint32_t next_home(uint32_t struck, uint32_t current);
     bool run_vampiress(double u, bool end);
+    void call_wolf(int L);
+    void call_bat(const rules::WeaponArtRecord& w, int L);
+    void storm(const rules::WeaponArtRecord& w, int L);
+    void master_bite(const rules::WeaponArtRecord& w, int L, Creature& t, CreatureFight& f);
+    void claw_leap(const Creature& t);
+    void claw_land(const rules::WeaponArtRecord& w, int L);
     ArtOrder may_make_vampiress(uint16_t id, const Creature* t) const;
     // ---- Nachtform der Vampirin (arts_night_form.cpp): Wirkung 22, hier unter dem Schlüssel 1022 ----
     static constexpr uint16_t kNightForm = 1022;
