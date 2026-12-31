@@ -29,9 +29,8 @@ namespace sacred {
 
 enum class MenuLanguage { English, German };
 
-// Eine Zeile der sacred.ini als Schlüssel und Wert (Abschnitte gibt es nicht, Kommentare entfallen).
+// Keys and values of the sacred.ini (it has no sections).
 using IniMap = std::map<std::string, std::string>;
-IniMap ini_lines(const std::string& text);
 std::string ini_text(const IniMap& m);
 // Store für re::menu::Menu über einer solchen Tabelle; der Abschnitt zählt nicht. Unbekannte Schlüssel bleiben.
 re::menu::Store ini_store(IniMap& m);

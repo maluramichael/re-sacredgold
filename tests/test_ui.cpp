@@ -930,6 +930,19 @@ SACRED_TEST(ui_settings_file) {
     check(save_settings(path, s), "Einstellungsdatei geschrieben");
     UiSettings loaded;
     check(load_settings(path, &loaded) && loaded == s, "Einstellungsdatei gelesen");
+    // A save changes values only: comments, the unknown key, the [section] line and the order stay. Of two equal keys
+    // the last one counts and gets the new value.
+    re::write_file(path, "# mine\nvsync = 1\nfuture_key = 7\n[video]\nmusic_volume = 90\nvsync = 0   # twice\n");
+    UiSettings hand;
+    check(load_settings(path, &hand) && !hand.vsync && hand.music_volume == 90, "file written by hand");
+    hand.vsync = true;
+    hand.music_volume = 20;
+    std::string text;
+    check(save_settings(path, hand) && re::read_file(path, &text), "saved over the file written by hand");
+    check(text.rfind("# mine\nvsync = 1\nfuture_key = 7\n[video]\nmusic_volume = 20\nvsync = 1   # twice\n", 0) == 0,
+          "what the engine does not know stays: " + text.substr(0, 120));
+    UiSettings again;
+    check(load_settings(path, &again) && again == hand, "and the new values are read");
     std::remove(path.c_str());
     UiSettings untouched;
     check(!load_settings(path, &untouched) && untouched == UiSettings(), "fehlende Datei: Vorgaben bleiben");

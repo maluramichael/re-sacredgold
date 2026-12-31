@@ -192,7 +192,7 @@ SACRED_TEST(launcher_ini_keys) {
     Rig rig(dir, {}, false);
     // Keys: what format_settings writes, and what settings.cpp reads.
     std::set<std::string> keys;
-    for (const auto& line : settings_lines(format_settings(UiSettings{}))) keys.insert(line.first);
+    for (const auto& line : settings_values(UiSettings{})) keys.insert(line.first);
     const std::string source = read_text(repo_file("engine/ui/settings.cpp"));
     const std::regex read("key == \"([a-z_0-9]+)\"|\\{\"([a-z_0-9]+)\",\\s*&GameOptions");
     for (std::sregex_iterator it(source.begin(), source.end(), read), end; it != end; ++it)

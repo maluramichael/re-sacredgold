@@ -4,7 +4,9 @@
 //   # Kommentar (auch ";")
 //   schlüssel = wert
 // Eine Zeile je Schlüssel, Leerzeichen um "=" egal, unbekannte Schlüssel und kaputte Werte werden
-// übergangen (der Vorgabewert bleibt). Geschrieben wird immer die ganze Datei in fester Reihenfolge.
+// übergangen (der Vorgabewert bleibt).
+// Reading and writing go through re::IniFile (anvil re/ini.h): of two equal keys the last one counts, keys compare with
+// case, and saving changes the values only: comments, unknown keys and the order stay.
 //
 // Schlüssel (alle optional):
 //   resolution   = 1280x720            Größe des Fensters bzw. des exklusiven Vollbildmodus
@@ -75,6 +77,7 @@
 #include <vector>
 
 #include "gfx/types.h"
+#include "re/ini.h"
 #include "re/perf.h"
 #include "rules/loot_filter.h"
 #include "ui/key_binds.h"
@@ -192,11 +195,14 @@ struct UiSettings {
     bool operator!=(const UiSettings& o) const { return !(*this == o); }
 };
 
-// Die Zeilen "schlüssel = wert" eines Textes der Reihe nach (Kommentare und Zeilen ohne "=" entfallen).
-std::vector<std::pair<std::string, std::string>> settings_lines(const std::string& text);
+// Every key of the file with the text of its value in s, in the order of a new file.
+std::vector<std::pair<std::string, std::string>> settings_values(const UiSettings& s);
+// A text of the file as the engine sees it: every key in section "". settings_ini_text gives the text back.
+re::IniFile settings_ini(const std::string& text);
+std::string settings_ini_text(const re::IniFile& ini);
 
-// Text der Datei.
-std::string format_settings(const UiSettings& s);
+// The text of the file with the values of s. existing keeps what is not a value of s; empty gives a new file.
+std::string format_settings(const UiSettings& s, const std::string& existing = std::string());
 // Liest einen Text über die Werte in base (fehlende Schlüssel behalten ihren Wert).
 UiSettings parse_settings(const std::string& text, const UiSettings& base = UiSettings());
 

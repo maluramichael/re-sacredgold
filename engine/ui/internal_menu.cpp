@@ -332,13 +332,6 @@ TextStyle small_style() {
 
 }  // namespace
 
-IniMap ini_lines(const std::string& text) {
-    IniMap m;
-    for (const auto& line : settings_lines(text))
-        if (!line.first.empty()) m[line.first] = line.second;
-    return m;
-}
-
 std::string ini_text(const IniMap& m) {
     std::string out;
     for (const auto& kv : m) out += kv.first + " = " + kv.second + "\n";
@@ -479,7 +472,8 @@ bool InternalMenu::back() {
 
 void InternalMenu::load(const UiSettings& s) {
     base_ = s;
-    kv_ = ini_lines(format_settings(s));
+    const auto values = settings_values(s);
+    kv_ = IniMap(values.begin(), values.end());
     IniMap read = kv_;
     menu_.load(ini_store(read));
     // Das Menü schreibt nur Geändertes (ein ui_scale von 1.25, den die Liste nicht kennt, bleibt so stehen); canon_

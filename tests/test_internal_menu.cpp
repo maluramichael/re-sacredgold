@@ -156,11 +156,8 @@ SACRED_TEST(internal_menu_keys) {
 
 SACRED_TEST(internal_menu_store) {
     // Der Store über einer Tabelle: unbekannte Schlüssel bleiben, ungültige Werte gelten als Vorgabe.
-    IniMap m = ini_lines(
-        "# Kommentar\nunbekannt = 7  ; Rest\nsfx_volume = 999\nmusic_volume = 40\nvsync = 0\nmenu_key = F11\n"
-        "ui_scale = 1.25\nautosave = zwei\n");
-    check(m.size() == 7 && m["unbekannt"] == "7" && m["sfx_volume"] == "999",
-          "ini_lines: Schlüssel und Werte, ohne Kommentar");
+    IniMap m = {{"unbekannt", "7"},  {"sfx_volume", "999"}, {"music_volume", "40"}, {"vsync", "0"},
+                {"menu_key", "F11"}, {"ui_scale", "1.25"},  {"autosave", "zwei"}};
     re::menu::Hooks hooks;
     hooks.key_name = [](int vk) { return key_name(vk); };
     hooks.key_code = [](std::string_view name) { return key_code(std::string(name)); };
@@ -174,7 +171,7 @@ SACRED_TEST(internal_menu_store) {
     raw.save(ini_store(m));
     check(m["unbekannt"] == "7" && m["vsync"] == "1" && m["music_volume"] == "40" && m["sfx_volume"] == "999",
           "Speichern schreibt nur Geändertes, unbekannte Schlüssel und ungültige Werte bleiben");
-    check(ini_text(ini_lines(ini_text(m))) == ini_text(m), "ini_text liest sich wieder ein");
+    check(parse_settings(ini_text(m), UiSettings{}).menu_key == 0x7A, "ini_text liest sich wieder ein");
 
     // Das Menü über UiSettings: nur geänderte Schlüssel gehen zurück; ein ui_scale, den die Liste nicht kennt, bleibt.
     InternalMenu menu;

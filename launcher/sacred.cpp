@@ -102,7 +102,7 @@ ui::Theme theme() {
 }
 
 std::string ini_value(const UiSettings& settings, const std::string& key) {
-    for (const auto& line : settings_lines(format_settings(settings)))
+    for (const auto& line : settings_values(settings))
         if (line.first == key) return line.second;
     return std::string();
 }
@@ -165,7 +165,7 @@ re::launcher::FolderState Launcher::check_folder(const std::string& folder) {
     return {true, Severity::Ok, tr("Sacred Gold found (%1).", {setup::from_fs(check.version)})};
 }
 
-// sacred.ini is read the way the engine reads it: the last line wins, section lines and refused values count not.
+// sacred.ini is read and written by the engine's rules: the last line wins, section lines and refused values count not.
 std::optional<std::string> Launcher::read_value(const Control& control, const re::launcher::IniFile& ini,
                                                 const re::launcher::IniRef& ref) {
     if (ref.ini != "game") {
@@ -174,9 +174,7 @@ std::optional<std::string> Launcher::read_value(const Control& control, const re
         return value;
     }
     const std::string text = ini.text();
-    const auto lines = settings_lines(text);
-    if (std::none_of(lines.begin(), lines.end(), [&](const auto& line) { return line.first == ref.key; }))
-        return std::nullopt;
+    if (!settings_ini(text).get("", ref.key)) return std::nullopt;
     return ini_value(parse_settings(text), ref.key);
 }
 
@@ -188,11 +186,9 @@ bool Launcher::write_value(const Control& control, re::launcher::IniFile& ini, c
         c.value = std::to_string(width) + "x" + std::to_string(height);
     if (c.id == "loot_hide_types") c.value = without_spaces(c.value);
     if (c.kind == Kind::Keys && c.value.empty()) c.value = "none";  // an empty value would give the default key
-    if (!re::launcher::Launcher::write_value(c, ini, ini_id)) return false;
-    // A later line wins for the engine: a hand edited file with a key twice or below a [section].
-    const std::string& key = c.ini[0].key;
-    const std::string want = ini_value(parse_settings(key + " = " + c.normalized() + "\n"), key);
-    if (ini_value(parse_settings(ini.text()), key) != want) ini.parse(ini.text() + key + " = " + c.normalized() + "\n");
+    re::IniFile engine = settings_ini(ini.text());
+    if (!re::launcher::Launcher::write_value(c, engine, ini_id)) return false;
+    ini.parse(settings_ini_text(engine));
     return true;
 }
 
