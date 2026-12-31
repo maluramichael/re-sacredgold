@@ -16,7 +16,7 @@ SoundBank::SoundBank(const Vfs& vfs)
     : vfs_(vfs), pak_(vfs.require("PAK/sound.pak")), profiles_(vfs.require("PAK/sndProfiles.pak")) {}
 
 std::shared_ptr<const SoundClip> SoundBank::clip(uint32_t id) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     auto it = cache_.find(id);
     if (it != cache_.end()) {
         it->second.used = ++clock_;

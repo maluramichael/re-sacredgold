@@ -13,8 +13,8 @@
 #include <memory>
 #include <vector>
 
-#include "audio/lock.h"
 #include "audio/wave.h"
+#include "re/lock.h"
 
 namespace sacred {
 
@@ -97,7 +97,7 @@ private:
     uint32_t rate_;
     float master_ = 1.0f;
     SoundHandle next_handle_ = 1;
-    CriticalSection lock_;
+    re::Lock lock_;
     std::vector<Voice> voices_;
     std::vector<float> mix_;
     uint64_t clipped_ = 0;

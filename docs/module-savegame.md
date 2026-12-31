@@ -129,7 +129,7 @@ Liegt im Ordner der `sacred.ini` (`-ini` gilt also mit). Eigenes Format, kein Fo
 | Raster | u32 Breite 20, u32 Höhe 8 (wie der Rucksack, `rules::InventoryGrid::kBackpack*`: so passt das Fenster über den Rucksack, dessen Reiter bei 352 beginnen; ein Gegenstand belegt Breite x Höhe Zellen wie dort. Der zweite Behälter der Heldenvorlagen, 20 x 10, hätte nicht darüber gepasst) |
 | nächste Seriennummer, Zahl | u32, u32 |
 | je Gegenstand | u32 Seriennummer, i32 x, i32 y (obere linke Zelle), der Gegenstand wie im Spielstand (`write_item`, Kennung 0, gesockelte Wertesätze, Namensschlüssel) |
-| Prüfsumme | u32 CRC-32 über alles davor (`save_crc32`) |
+| Prüfsumme | u32 CRC-32 über alles davor (`re::crc32`) |
 
 `write_item`, `read_item` und `kItemMin` stehen dafür jetzt in `game/save_io.h` (vorher privat in `game/savegame.cpp`); der Spielstand schreibt unverändert dieselben Bytes. Der Leser prüft Kennung, Version, Raster, Prüfsumme, jede Länge gegen die Restbytes, doppelte oder fehlende Seriennummern, Überlappung und Lage im Raster, und Bytes über das Ende; jede abgeschnittene Fassung wird abgelehnt (Test `shared_chest_damaged`).
 

@@ -23,7 +23,6 @@
 #include "check.h"
 #include "core/file.h"
 #include "core/image_file.h"
-#include "core/inflate.h"
 #include "game/sector_store.h"
 #include "gamedata/bin_tables.h"
 #include "gamedata/creatures.h"
@@ -43,6 +42,7 @@
 #include "mods/mod_set.h"
 #include "net/protocol.h"
 #include "original_save_fixture.h"
+#include "re/inflate.h"
 #include "script/assembler.h"
 #include "script/defpos.h"
 #include "script/disasm.h"
@@ -169,7 +169,7 @@ void parse_table(const Bytes& b) {
 
 const std::vector<Reader>& readers() {
     static const std::vector<Reader> list = {
-        {"deflate", "\x78\x9c", [](const Bytes& b) { zlib_decompress(view(b)); }},
+        {"deflate", "\x78\x9c", [](const Bytes& b) { re::zlib_decompress(view(b)); }},
         {"tga", "", [](const Bytes& b) { decode_tga(view(b)); }},
         {"png", "\x89PNG\r\n\x1a\n", [](const Bytes& b) { decode_png(view(b)); }},
         {"bmp", "BM", [](const Bytes& b) { decode_bmp(view(b)); }},
@@ -444,7 +444,7 @@ SACRED_TEST(broken_changed_made_up_files) {
 
 SACRED_TEST(broken_deflate_size) {
     const Bytes stream = zlib_stream(Bytes(100, 7));
-    const Bytes out = zlib_decompress(view(stream), 0xfffffff0u);
+    const Bytes out = re::zlib_decompress(view(stream), 0xfffffff0u);
     check(out.size() == 100 && out.capacity() < 0x100000, "a size the stream cannot reach is not allocated");
 }
 

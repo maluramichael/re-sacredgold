@@ -20,6 +20,7 @@
 #include "gamedata/sound_names.h"
 #include "gamedata/sound_pak.h"
 #include "interact/interaction.h"
+#include "re/inflate.h"
 #include "script/netscript.h"
 #include "script/script_tree.h"
 
@@ -277,7 +278,7 @@ SACRED_TEST_DATA(script_actors_sides) {
     if (at == save.end()) return;
     *at = 'X';
     const size_t body = save.size() - 12;  // CRC0: tag, length, checksum
-    const uint32_t crc = game::save_crc32(save.data(), body);
+    const uint32_t crc = re::crc32(save.data(), body);
     for (int i = 0; i < 4; ++i) save[body + 8 + i] = uint8_t(crc >> (8 * i));
     check(game::load_session_state(s, ByteView(save.data(), save.size()), &err) &&
               s.population().find_creature("friend")->hostile,

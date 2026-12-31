@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "core/inflate.h"
+#include "re/inflate.h"
 
 namespace sacred {
 
@@ -47,7 +47,7 @@ std::vector<uint8_t> am_unpack(ByteView file, const AmEntry& e, bool* compressed
     // Größe 0 hieße für den Entpacker "ohne Grenze"; kein echter Abschnitt ist so.
     if (e.size == 0 || e.size > kAmMaxSection) throw std::runtime_error("AMH: Abschnitt mit unplausibler Größe");
     const uint32_t csize = disk.read<uint32_t>(4);
-    std::vector<uint8_t> data = zlib_decompress(disk.sub(32, csize), e.size, e.size);
+    std::vector<uint8_t> data = re::zlib_decompress(disk.sub(32, csize), e.size, e.size);
     if (data.size() != e.size) throw std::runtime_error("AMH: entpackte Größe stimmt nicht");
     return data;
 }

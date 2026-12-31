@@ -7,9 +7,9 @@
 
 #include "assets/texture.h"
 #include "assets/vfs.h"
-#include "audio/lock.h"
 #include "core/log.h"
 #include "platform/thread.h"
+#include "re/lock.h"
 
 namespace sacred::scene {
 
@@ -19,7 +19,7 @@ constexpr size_t kMaxTextureRequests = 768;
 
 struct Streamer::Impl {
     std::string keyx, wldx, statics, floors, textures;
-    CriticalSection cs;
+    re::Lock cs;
     Event wake;
     std::unique_ptr<Thread> thread;
     std::atomic<int> stop{0};
@@ -53,7 +53,7 @@ struct Streamer::Impl {
             std::pair<int, int> sec{0, 0};
             uint32_t ti = 0;
             {
-                ScopedLock lock(cs);
+                re::LockGuard lock(cs);
                 if (!sector_queue.empty()) {
                     sec = sector_queue.front();
                     sector_queue.pop_front();
@@ -77,7 +77,7 @@ struct Streamer::Impl {
                 } catch (const std::exception& e) {
                     log_line("Streamer: Sektor %d,%d: %s", r.x, r.y, e.what());
                 }
-                ScopedLock lock(cs);
+                re::LockGuard lock(cs);
                 sector_done.push_back(std::move(r));
                 ++sectors_loaded;
             } else {
@@ -88,7 +88,7 @@ struct Streamer::Impl {
                 } catch (const std::exception& e) {
                     log_line("Streamer: Textur %u: %s", ti, e.what());
                 }
-                ScopedLock lock(cs);
+                re::LockGuard lock(cs);
                 texture_done.push_back(std::move(r));
                 ++textures_decoded;
             }
@@ -115,7 +115,7 @@ Streamer::~Streamer() {
 void Streamer::request_sector(int sx, int sy) {
     const int id = sy * kSectorGrid + sx;
     {
-        ScopedLock lock(impl_->cs);
+        re::LockGuard lock(impl_->cs);
         if (!impl_->sector_known.insert(id).second) return;
         impl_->sector_queue.push_back({sx, sy});
     }
@@ -124,7 +124,7 @@ void Streamer::request_sector(int sx, int sy) {
 
 void Streamer::request_texture(uint32_t index) {
     {
-        ScopedLock lock(impl_->cs);
+        re::LockGuard lock(impl_->cs);
         if (impl_->texture_queue.size() >= kMaxTextureRequests) return;
         if (!impl_->texture_known.insert(index).second) return;
         impl_->texture_queue.push_back(index);
@@ -133,13 +133,13 @@ void Streamer::request_texture(uint32_t index) {
 }
 
 void Streamer::drop_texture_requests() {
-    ScopedLock lock(impl_->cs);
+    re::LockGuard lock(impl_->cs);
     for (uint32_t i : impl_->texture_queue) impl_->texture_known.erase(i);
     impl_->texture_queue.clear();
 }
 
 bool Streamer::pop_sector(SectorResult& out) {
-    ScopedLock lock(impl_->cs);
+    re::LockGuard lock(impl_->cs);
     if (impl_->sector_done.empty()) return false;
     out = std::move(impl_->sector_done.front());
     impl_->sector_done.pop_front();
@@ -148,7 +148,7 @@ bool Streamer::pop_sector(SectorResult& out) {
 }
 
 bool Streamer::pop_texture(TextureResult& out) {
-    ScopedLock lock(impl_->cs);
+    re::LockGuard lock(impl_->cs);
     if (impl_->texture_done.empty()) return false;
     out = std::move(impl_->texture_done.front());
     impl_->texture_done.pop_front();
@@ -157,12 +157,12 @@ bool Streamer::pop_texture(TextureResult& out) {
 }
 
 size_t Streamer::pending_sectors() const {
-    ScopedLock lock(impl_->cs);
+    re::LockGuard lock(impl_->cs);
     return impl_->sector_queue.size();
 }
 
 size_t Streamer::pending_textures() const {
-    ScopedLock lock(impl_->cs);
+    re::LockGuard lock(impl_->cs);
     return impl_->texture_queue.size();
 }
 
@@ -171,12 +171,12 @@ bool Streamer::ready() const {
 }
 
 uint64_t Streamer::sectors_loaded() const {
-    ScopedLock lock(impl_->cs);
+    re::LockGuard lock(impl_->cs);
     return impl_->sectors_loaded;
 }
 
 uint64_t Streamer::textures_decoded() const {
-    ScopedLock lock(impl_->cs);
+    re::LockGuard lock(impl_->cs);
     return impl_->textures_decoded;
 }
 

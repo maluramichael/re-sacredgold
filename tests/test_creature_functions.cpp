@@ -18,6 +18,7 @@
 #include "game/sector_store.h"
 #include "game/session.h"
 #include "interact/interaction.h"
+#include "re/inflate.h"
 #include "script/interpreter.h"
 
 using namespace sacred;
@@ -201,7 +202,7 @@ SACRED_TEST_DATA(creature_functions_saved) {
     const size_t at = size_t(body.data - buf.data()) - 8;
     buf.erase(buf.begin() + std::ptrdiff_t(at), buf.begin() + std::ptrdiff_t(at + 8 + body.size));
     const size_t end = buf.size() - 12;
-    const uint32_t crc = game::save_crc32(buf.data(), end);
+    const uint32_t crc = re::crc32(buf.data(), end);
     std::memcpy(buf.data() + end + 8, &crc, 4);
     Abbey c(game_dir);
     check(game::load_session_state(*c.s, ByteView(buf.data(), buf.size()), &err), "alter Stand lädt " + err);

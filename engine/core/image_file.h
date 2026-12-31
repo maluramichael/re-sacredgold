@@ -39,7 +39,4 @@ std::vector<uint8_t> encode_tga(const Image& img, bool rle = false);
 // prüfen), zlib-Strom aus ungepackten Deflate-Blöcken (kein Packer in der Engine; groß, aber gültig).
 std::vector<uint8_t> encode_png(const Image& img);
 
-// CRC-32 nach ISO 3309 (Polynom 0xEDB88320), wie PNG sie verlangt.
-uint32_t crc32_iso(const uint8_t* data, size_t size, uint32_t crc = 0);
-
 }  // namespace sacred

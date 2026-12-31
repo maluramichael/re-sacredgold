@@ -36,7 +36,7 @@ Mixer::Voice* Mixer::find(SoundHandle h) {
 }
 
 SoundHandle Mixer::add(Voice v) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     if (voices_.size() >= kMaxVoices) {
         // Den ältesten Ton ohne Schleife verdrängen; laufen nur Schleifen, bleibt der neue stumm.
         auto it = std::find_if(voices_.begin(), voices_.end(), [](const Voice& x) { return !x.loop; });
@@ -75,7 +75,7 @@ SoundHandle Mixer::play_stream(std::shared_ptr<PcmStream> stream, float volume, 
 void Mixer::stop(SoundHandle h) {
     std::shared_ptr<PcmStream> keep;  // Strom erst nach dem Entsperren freigeben (schließt Datei und Codec)
     {
-        ScopedLock guard(lock_);
+        re::LockGuard guard(lock_);
         for (auto it = voices_.begin(); it != voices_.end(); ++it) {
             if (it->handle != h) continue;
             keep = std::move(it->stream);
@@ -88,23 +88,23 @@ void Mixer::stop(SoundHandle h) {
 void Mixer::stop_all() {
     std::vector<Voice> old;
     {
-        ScopedLock guard(lock_);
+        re::LockGuard guard(lock_);
         old.swap(voices_);
     }
 }
 
 void Mixer::set_volume(SoundHandle h, float volume) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     if (Voice* v = find(h)) balance(*v, volume, v->pan);
 }
 
 void Mixer::set_pan(SoundHandle h, float pan) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     if (Voice* v = find(h)) balance(*v, v->volume, pan);
 }
 
 void Mixer::set_gains(SoundHandle h, ChannelGains g) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     if (Voice* v = find(h)) {
         v->gl = g.left;
         v->gr = g.right;
@@ -112,27 +112,27 @@ void Mixer::set_gains(SoundHandle h, ChannelGains g) {
 }
 
 bool Mixer::playing(SoundHandle h) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     return h != 0 && find(h) != nullptr;
 }
 
 size_t Mixer::voice_count() {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     return voices_.size();
 }
 
 void Mixer::set_master_volume(float v) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     master_ = (std::max)(0.0f, v);
 }
 
 uint64_t Mixer::clipped() {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     return clipped_;
 }
 
 void Mixer::take_peaks(int& left, int& right) {
-    ScopedLock guard(lock_);
+    re::LockGuard guard(lock_);
     left = peak_l_;
     right = peak_r_;
     peak_l_ = peak_r_ = 0;
@@ -224,7 +224,7 @@ bool Mixer::mix_voice(Voice& v, size_t frames) {
 void Mixer::render(int16_t* out, size_t frames) {
     std::vector<Voice> finished;  // Ströme außerhalb der Sperre freigeben
     {
-        ScopedLock guard(lock_);
+        re::LockGuard guard(lock_);
         mix_.assign(frames * 2, 0.0f);
         for (size_t i = 0; i < voices_.size();) {
             if (mix_voice(voices_[i], frames)) {

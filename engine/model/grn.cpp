@@ -1,4 +1,5 @@
 #include "model/grn.h"
+#include "re/inflate.h"
 
 #include <cmath>
 #include <cstdio>
@@ -531,22 +532,6 @@ struct Parser {
 
 }  // namespace
 
-uint32_t crc32_ieee(ByteView data, uint32_t crc) {
-    static uint32_t table[256];
-    static bool ready = false;
-    if (!ready) {
-        for (uint32_t i = 0; i < 256; ++i) {
-            uint32_t c = i;
-            for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-            table[i] = c;
-        }
-        ready = true;
-    }
-    crc = ~crc;
-    for (size_t i = 0; i < data.size; ++i) crc = table[(crc ^ data.data[i]) & 0xff] ^ (crc >> 8);
-    return ~crc;
-}
-
 GrnFile parse_grn(ByteView file) {
     if (file.size < 0x60 + 20) fail("Datei zu kurz");
     if (u32_at(file, 0x40) != 0xCA5E0000) fail("Wurzelkennung CA5E0000 fehlt");
@@ -556,7 +541,7 @@ GrnFile parse_grn(ByteView file) {
     const uint32_t table_crc = u32_at(file, 0x48);
     if (uint64_t(u32_at(file, 0x50)) + 0x40 != file.size) fail("Größe im Wurzelkopf passt nicht zur Datei");
     const ByteView table = file.sub(0x60, size_t(out.section_count) * 20);
-    bool crc_ok = crc32_ieee(table) == table_crc;
+    bool crc_ok = re::crc32(table.data, table.size) == table_crc;
 
     struct Entry {
         uint32_t tag, offset, crc;
@@ -571,7 +556,8 @@ GrnFile parse_grn(ByteView file) {
         for (const Entry& o : entries)
             if (o.offset > e.offset && o.offset < end) end = o.offset;
         if (e.offset > end) fail("Sektionsoffset außerhalb");
-        if (crc32_ieee(file.sub(e.offset, end - e.offset)) != e.crc) crc_ok = false;
+        const ByteView part = file.sub(e.offset, end - e.offset);
+        if (re::crc32(part.data, part.size) != e.crc) crc_ok = false;
         sections.push_back(parse_section(file, e.tag, e.offset, end));
         out.node_count += uint32_t(sections.back().nodes.size());
     }

@@ -9,6 +9,7 @@
 
 #include "core/file.h"
 #include "game/save_io.h"
+#include "re/inflate.h"
 
 namespace sacred::game {
 namespace {
@@ -103,7 +104,7 @@ std::vector<uint8_t> SharedChest::encode() const {
         write_item(w, it);
     }
     std::vector<uint8_t> out = w.take();
-    const uint32_t crc = save_crc32(out.data(), out.size());
+    const uint32_t crc = re::crc32(out.data(), out.size());
     SaveWriter tail;
     tail.u32(crc);
     out.insert(out.end(), tail.data().begin(), tail.data().end());
@@ -114,7 +115,7 @@ bool SharedChest::decode(ByteView data, std::string* error) {
     try {
         if (data.size < kHeadBytes + kCrcBytes) bad("Datei der gemeinsamen Truhe ist abgeschnitten");
         SaveReader tail(data.sub(data.size - kCrcBytes, kCrcBytes));
-        if (tail.u32() != save_crc32(data.data, data.size - kCrcBytes))
+        if (tail.u32() != re::crc32(data.data, data.size - kCrcBytes))
             bad("Prüfsumme der gemeinsamen Truhe stimmt nicht");
         SaveReader r(data.sub(0, data.size - kCrcBytes));
         if (r.u32() != kMagic) bad("Das ist keine Datei der gemeinsamen Truhe");

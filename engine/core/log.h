@@ -1,10 +1,8 @@
 #pragma once
-#include <string>
+// The log (sacred.log beside the program and the debugger output), from anvil.
+#include "re/log.h"
 
 namespace sacred {
-
-// Schreibt in die Logdatei (sacred.log neben der Exe) und in den Debugger-Ausgabestrom (Windows) bzw. nach stderr.
-void log_open(const std::string& path);
-void log_line(const char* fmt, ...);
-
+using re::log_line;
+using re::log_open;
 }  // namespace sacred

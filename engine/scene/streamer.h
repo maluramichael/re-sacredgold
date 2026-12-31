@@ -5,7 +5,7 @@
 // Hauptfaden). Sektoren gehen vor Texturen.
 //
 // XP: CreateThread, CRITICAL_SECTION und ein Ereignis (keine SRW-Sperren, kein std::thread, siehe
-// engine/audio/lock.h). Windows-Header nur in streamer.cpp.
+// engine/re/lock.h). Windows-Header nur in streamer.cpp.
 #include <cstdint>
 #include <memory>
 #include <string>

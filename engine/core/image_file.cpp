@@ -4,7 +4,7 @@
 #include <stdexcept>
 
 #include "core/file.h"
-#include "core/inflate.h"
+#include "re/inflate.h"
 
 namespace sacred {
 namespace {
@@ -161,22 +161,6 @@ Image decode_tga(ByteView f) {
 }
 
 // --- PNG ---------------------------------------------------------------------------------------------
-
-uint32_t crc32_iso(const uint8_t* data, size_t size, uint32_t crc) {
-    static uint32_t table[256];
-    static bool ready = false;
-    if (!ready) {
-        for (uint32_t n = 0; n < 256; ++n) {
-            uint32_t c = n;
-            for (int k = 0; k < 8; ++k) c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-            table[n] = c;
-        }
-        ready = true;
-    }
-    crc = ~crc;
-    for (size_t i = 0; i < size; ++i) crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
-    return ~crc;
-}
 
 namespace {
 
@@ -340,7 +324,7 @@ Image decode_png(ByteView f) {
         const uint8_t* type = f.data + pos + 4;
         const uint8_t* data = type + 4;
         const uint32_t crc = be32(data + len);
-        if (crc32_iso(type, size_t(len) + 4) != crc)
+        if (re::crc32(type, size_t(len) + 4) != crc)
             fail("PNG", "Prüfsumme des Blocks " + std::string(reinterpret_cast<const char*>(type), 4) + " falsch");
         if (std::memcmp(type, "IHDR", 4) == 0) {
             if (len < 13) fail("PNG", "IHDR zu kurz");
@@ -405,7 +389,7 @@ Image decode_png(ByteView f) {
         const size_t w = (info.width - ps.x0 + ps.dx - 1) / ps.dx, h = (info.height - ps.y0 + ps.dy - 1) / ps.dy;
         expected += h * (1 + (w * bits_per_pixel + 7) / 8);
     }
-    std::vector<uint8_t> raw = zlib_decompress(ByteView(idat.data(), idat.size()), expected);
+    std::vector<uint8_t> raw = re::zlib_decompress(ByteView(idat.data(), idat.size()), expected);
     if (raw.size() < expected)
         fail("PNG",
              "Bilddaten zu kurz (" + std::to_string(raw.size()) + " statt " + std::to_string(expected) + " Byte)");
@@ -492,7 +476,7 @@ void png_chunk(std::vector<uint8_t>& out, const char* type, const std::vector<ui
     const size_t start = out.size();
     out.insert(out.end(), type, type + 4);
     out.insert(out.end(), data.begin(), data.end());
-    put_be32(out, crc32_iso(out.data() + start, out.size() - start));
+    put_be32(out, re::crc32(out.data() + start, out.size() - start));
 }
 
 }  // namespace

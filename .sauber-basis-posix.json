@@ -5,8 +5,6 @@
  "engine/audio/mp3_decoder_posix.cpp|readability-function-size": 1,
  "engine/core/file_posix.cpp|cppcoreguidelines-pro-type-member-init": 3,
  "engine/platform/args.cpp|cppcoreguidelines-avoid-non-const-global-variables": 3,
- "engine/platform/clock.cpp|readability-identifier-naming": 2,
- "engine/platform/os.h|readability-identifier-naming": 3,
  "engine/platform/thread.cpp|misc-const-correctness": 1,
  "engine/platform/window.h|clang-diagnostic-unused-private-field": 2,
  "engine/platform/window_sdl.cpp|cppcoreguidelines-prefer-member-initializer": 2,

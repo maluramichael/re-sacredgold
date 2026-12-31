@@ -25,6 +25,7 @@
 #include "gamedata/gamedata.h"
 #include "interact/interact_save.h"
 #include "interact/interaction.h"
+#include "re/inflate.h"
 #include "script/interpreter.h"
 
 using namespace sacred;
@@ -163,7 +164,7 @@ bool same_item(const game::InventoryItem& a, const game::InventoryItem& b) {
 // Prüfsumme am Ende neu setzen, damit Änderungen in den Abschnitten die Prüfsumme nicht vorab auslösen.
 void fix_crc(std::vector<uint8_t>& b) {
     const size_t body = b.size() - 12;
-    const uint32_t c = game::save_crc32(b.data(), body);
+    const uint32_t c = re::crc32(b.data(), body);
     std::memcpy(b.data() + body + 8, &c, 4);
 }
 

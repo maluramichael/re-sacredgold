@@ -17,6 +17,7 @@
 #include "gfx/viewport.h"
 #include "hud/hud.h"
 #include "interact/interaction.h"
+#include "re/inflate.h"
 #include "rules/character.h"
 #include "ui/font.h"
 #include "ui/ui.h"
@@ -153,7 +154,7 @@ SACRED_TEST_DATA(levelup_save) {
     std::vector<uint8_t> old = buf;
     const size_t at = size_t(body.data - buf.data()) - 8;
     old.erase(old.begin() + std::ptrdiff_t(at), old.begin() + std::ptrdiff_t(at + 8 + body.size));
-    const uint32_t crc = game::save_crc32(old.data(), old.size() - 12);
+    const uint32_t crc = re::crc32(old.data(), old.size() - 12);
     std::memcpy(old.data() + old.size() - 4, &crc, 4);
     auto o = make_session(vfs);
     check(game::load_session_state(*o, ByteView(old.data(), old.size()), &err) && same(o->character()),

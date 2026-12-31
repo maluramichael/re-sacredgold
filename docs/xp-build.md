@@ -34,7 +34,7 @@ GOG-Installer `setup_sacred_gold_2.28_(17769).exe` plus `-1.bin` aus dem eigenen
 
 - C++17, CMake, Visual Studio 2022 mit Toolset v141_xp, Win32, statische Runtime, Windows SDK 7.1A, Mindestversion 5.01, `/LARGEADDRESSAWARE`. Bauen: `uv run --no-project python -I tools/build.py`.
 - Archive per `RandomAccessFile` (ReadFile an einer Stelle) statt Einblenden: `texture.pak`, `models.pak`, `sound.pak` und `Floor.PAK` sind zusammen 1,9 GB und passen nicht gleichzeitig in den Adressraum eines 32-Bit-Prozesses.
-- Entpacken: eigenes Inflate nach RFC 1950/1951 (`core/inflate`) mit Nachschlagetabelle für Codes bis 9 Bit. Alle 25.538 Texturen (1,6 Milliarden Texel) entpacken in 15 s.
+- Entpacken: Inflate nach RFC 1950/1951 aus anvil (`re/inflate.h`) mit Nachschlagetabelle für Codes bis 9 Bit. Alle 25.538 Texturen (1,6 Milliarden Texel) entpacken in 15 s.
 - Grafik: Sacred zeichnet Gelände und Objekte in fester Schrägansicht, Figuren sind Granny-Modelle. Renderer Direct3D 9 (auf XP ab DirectX 9.0c vorhanden, kann 4K und beliebige Auflösungen), mit Software-Rasterizer und GDI-Ausgabe als Rückfall und für Bildaufnahmen in den Tests. Bis der D3D9-Pfad steht, zeichnet die Engine in ein 32-Bit-`Image` und gibt es per GDI aus.
 - Ton: DirectSound 8 mit eigenem Mischer wie re-gruntz. `sound.pak` enthält 3.194 RIFF-WAV (PCM und IMA-ADPCM) und 3.404 MP3 ohne Container (belegt 05.12.2026: Flag 32 mit `RIFF`, Flag 33 mit MPEG-Sync `FF FB`, 73 davon beginnen mit Nullbytes; openheilig nennt Ogg Vorbis, das stimmt für die GOG-Fassung nicht). MP3 über den ACM-Codec von Windows (`msacm32`, MPEG Layer-3 ist auf XP und neueren Windows dabei), kein Miles.
 - Filme: WMV3 über DirectShow (auf XP mit Windows Media Player 9 oder neuer vorhanden), sonst übersprungen.
@@ -46,7 +46,7 @@ Abhängigkeiten nur von oben nach unten: `app` → `game`, `ui`, `audio`, `world
 
 | Ort | Inhalt |
 |---|---|
-| `engine/core/` | `bytes.h` (ByteView, ByteReader), `file` (Datei lesen/schreiben, `RandomAccessFile`), `inflate` (Deflate, zlib-Rahmen), `image` (32-Bit-Bild, Mischen, BMP), `image_file` (TGA und PNG lesen/schreiben), `log` |
+| `engine/core/` | `bytes.h` (ByteView, ByteReader aus anvil), `file` (Datei lesen/schreiben, `RandomAccessFile`), `image` (32-Bit-Bild, Mischen, BMP), `image_file` (TGA und PNG lesen/schreiben), `log.h` (anvil) |
 | `engine/assets/` | `pak` (gemeinsamer Container), `texture` (TEX), `vfs` (Mod-Überlagerung) |
 | `engine/mods/` | `mod_set`: Ladereihenfolge, `mod.ini`, lose Dateien für einzelne Einträge (Texturen, Modelle, Töne, Texte, Tabellenzeilen, NetScript-Funktionen), Konflikte (`docs/module-mods.md`, Anleitung `docs/mods.md`) |
 | `engine/world/` | `sectors.keyx`/`.wldx`, `Floor.PAK`, `Static.PAK`, `tiles.pak`, `mixed.pak`, Zeichnen von Boden, Auflagen, Wasser, Sprites und Schatten in Schrägansicht (`docs/module-world.md`) |

@@ -44,7 +44,7 @@ Mehrspieler siehe README (`-host`, `-join <ip:port>`, `-name`, `-port`); Sockets
 | Filme | DirectShow (WMV3) | FFmpeg-Bibliotheken des Systems (`video/movie_player_libav.cpp`), ohne sie der Stub `movie_player_posix.cpp`: Filme werden übersprungen |
 | Ladebalken-Text | GDI (`ui/loading_bar_win32.cpp`) | stb_truetype mit der Times New Roman des Systems (`ui/loading_bar_posix.cpp`) |
 | Dateisystem | `core/file_win32.cpp` | `core/file_posix.cpp`, nimmt `\` und `/` |
-| Zeit, Kommandozeile, Fäden | `platform/clock.cpp`, `args.cpp`, `thread.cpp` | dieselben Dateien |
+| Zeit, Kommandozeile, Fäden | `args.cpp`, `thread.cpp`, die Uhr aus anvil (`re/clock.h`) | dieselben Dateien |
 
 Die Dateikonvention steht in `engine/CMakeLists.txt`: unter Windows entfallen `*_sdl` und `*_posix`, sonst `*_win32`, `*_dsound` und die Direct3D- und DirectShow-Dateien. Gemeinsamer Code kennt nur `platform/os.h`, `clock.h`, `args.h`, `thread.h`, `window.h` und `core/file.h`. `os.h` zieht unter Windows `windows.h`, sonst kleine Gegenstücke (`RECT`, `DWORD`, `VK_*`, `MulDiv`, `_stricmp`).
 

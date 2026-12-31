@@ -8,9 +8,9 @@
 #include <memory>
 #include <string>
 
-#include "audio/lock.h"
 #include "gamedata/sound_pak.h"
 #include "gamedata/sound_profile_pick.h"
+#include "re/lock.h"
 
 namespace sacred {
 
@@ -39,11 +39,11 @@ public:
 
     static constexpr size_t kBudgetBytes = 48u << 20;
     size_t cached_bytes() const {
-        const ScopedLock guard(lock_);
+        const re::LockGuard guard(lock_);
         return bytes_;
     }
     size_t cached() const {
-        ScopedLock guard(lock_);
+        re::LockGuard guard(lock_);
         return cache_.size();
     }
 
@@ -51,7 +51,7 @@ private:
     const Vfs& vfs_;
     SoundPak pak_;
     SoundProfiles profiles_;
-    mutable CriticalSection lock_;
+    mutable re::Lock lock_;
     struct Cached {
         std::shared_ptr<const SoundClip> clip;  // nullptr = fehlt (schon gemeldet)
         size_t bytes = 0;

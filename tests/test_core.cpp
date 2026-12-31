@@ -12,10 +12,10 @@
 #include "core/file.h"
 #include "core/image.h"
 #include "core/image_file.h"
-#include "core/inflate.h"
 #include "game/save_io.h"
 #include "model/grn.h"
 #include "mods/mod_set.h"
+#include "re/inflate.h"
 #include "re/launcher/system.h"
 
 using namespace sacred;
@@ -53,25 +53,26 @@ SACRED_TEST(core_inflate_vectors) {
     std::vector<uint8_t> dyn_expect(text.begin(), text.end());
     for (int i = 0; i < 256; ++i) dyn_expect.push_back(uint8_t(i));
     std::vector<uint8_t> v = from_hex(kDynamic);
-    check(zlib_decompress(ByteView(v.data(), v.size())) == dyn_expect, "dynamische Huffman-Blöcke (Stufe 9, 736 Byte)");
+    check(re::zlib_decompress(ByteView(v.data(), v.size())) == dyn_expect,
+          "dynamische Huffman-Blöcke (Stufe 9, 736 Byte)");
 
     const std::string fix = "abcabcabcabc hallo";
     v = from_hex(kFixed);
-    check(zlib_decompress(ByteView(v.data(), v.size())) == std::vector<uint8_t>(fix.begin(), fix.end()),
+    check(re::zlib_decompress(ByteView(v.data(), v.size())) == std::vector<uint8_t>(fix.begin(), fix.end()),
           "feste Huffman-Blöcke (Stufe 1)");
 
     std::vector<uint8_t> stored_expect;
     stored_expect.reserve(100);
     for (int i = 0; i < 100; ++i) stored_expect.push_back(uint8_t(i));
     v = from_hex(kStored);
-    check(zlib_decompress(ByteView(v.data(), v.size())) == stored_expect, "gespeicherter Block (Stufe 0)");
+    check(re::zlib_decompress(ByteView(v.data(), v.size())) == stored_expect, "gespeicherter Block (Stufe 0)");
 
     // Kaputte Prüfsumme muss auffallen.
     v = from_hex(kFixed);
     v.back() ^= 1;
     bool threw = false;
     try {
-        zlib_decompress(ByteView(v.data(), v.size()));
+        re::zlib_decompress(ByteView(v.data(), v.size()));
     } catch (const std::exception&) {
         threw = true;
     }
@@ -164,23 +165,16 @@ SACRED_TEST(core_load_order_encodings) {
     remove_directory(mods);
 }
 
-// Pins the three CRC-32 copies to the standard before they are replaced by one shared function.
+// Pins the CRC-32 of anvil to the standard values: saves, the shared chest, models and PNG depend on them.
 SACRED_TEST(core_crc32) {
     const std::string text = "123456789";
     const std::vector<uint8_t> bytes(text.begin(), text.end());
     const uint32_t standard = 0xCBF43926u;
 
-    check(crc32_iso(bytes.data(), bytes.size()) == standard, "ISO CRC-32 of 123456789");
-    check(crc32_ieee(ByteView(bytes.data(), bytes.size())) == standard, "IEEE CRC-32 of 123456789");
-    check(game::save_crc32(bytes.data(), bytes.size()) == standard, "save CRC-32 of 123456789");
-
-    check(crc32_iso(bytes.data(), 0) == 0, "ISO CRC-32 of empty input is 0");
-    check(crc32_ieee(ByteView(bytes.data(), 0)) == 0, "IEEE CRC-32 of empty input is 0");
-    check(game::save_crc32(bytes.data(), 0) == 0, "save CRC-32 of empty input is 0");
+    check(re::crc32(bytes.data(), bytes.size()) == standard, "CRC-32 of 123456789");
+    check(re::crc32(bytes.data(), 0) == 0, "CRC-32 of empty input is 0");
 
     // A running value continues the checksum: two parts give the same result as one.
-    const uint32_t iso_head = crc32_iso(bytes.data(), 4);
-    check(crc32_iso(bytes.data() + 4, bytes.size() - 4, iso_head) == standard, "ISO CRC-32 in two parts");
-    const uint32_t ieee_head = crc32_ieee(ByteView(bytes.data(), 4));
-    check(crc32_ieee(ByteView(bytes.data() + 4, bytes.size() - 4), ieee_head) == standard, "IEEE CRC-32 in two parts");
+    const uint32_t head = re::crc32(bytes.data(), 4);
+    check(re::crc32(bytes.data() + 4, bytes.size() - 4, head) == standard, "CRC-32 in two parts");
 }

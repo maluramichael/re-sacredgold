@@ -7,7 +7,7 @@
 //
 // Format der Datei (eigene Festlegung, little-endian, game/save_io.h): "RSCH", u32 Version 1, u32 Breite, u32 Höhe,
 // u32 nächste Seriennummer, u32 Zahl der Gegenstände, je Gegenstand u32 Seriennummer, i32 x, i32 y (obere linke
-// Zelle) und der Gegenstand wie im Spielstand (write_item, mit Kennung 0); zuletzt u32 CRC-32 (save_crc32) über alles
+// Zelle) und der Gegenstand wie im Spielstand (write_item, mit Kennung 0); zuletzt u32 CRC-32 über alles
 // davor. Das Raster ist 20 x 8 Zellen wie der Rucksack (rules::InventoryGrid::kBackpack*), so passt das Fenster über
 // den Rucksack und ein Gegenstand belegt Breite x Höhe Zellen wie dort.
 //

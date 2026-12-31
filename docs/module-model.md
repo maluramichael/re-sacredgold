@@ -7,7 +7,7 @@ Stand 05.12.2026. Eigener Leser für `PAK/models.pak` und `PAK/models03.pak` (MD
 | Ort | Inhalt |
 |---|---|
 | `engine/model/mdl.h/.cpp` | `ModelPak`: MDL-Kopf, Beschreibungen (Name, Datenoffset, Flags, 256 Bewegungsplätze, Eigenmaßstab), Granny-Datei eines Eintrags lesen |
-| `engine/model/grn.h/.cpp` | `parse_grn`: Container mit CRC-Prüfung, Knotenbaum, Zeichenketten, Objekte, Kanäle, Skelett, Form, Netze, Gewichte, Texturen, Materialien, Durchgänge, Spuren; `crc32_ieee` |
+| `engine/model/grn.h/.cpp` | `parse_grn`: Container mit CRC-Prüfung, Knotenbaum, Zeichenketten, Objekte, Kanäle, Skelett, Form, Netze, Gewichte, Texturen, Materialien, Durchgänge, Spuren |
 | `engine/model/anim.h/.cpp` | Kurven auswerten (Art 0, 1, 2), Spuren an ein Modellskelett binden, Weltmatrizen der Pose |
 | `engine/model/render.h/.cpp` | `TextureLookup` (Texturname nach `texture.pak`), `Camera`, `ModelInstance` (Pose, Skinning, Zeichnen) |
 | `engine/model/raster.h/.cpp` | Software-Rasterizer: Dreiecke mit perspektivisch richtiger Textur, Z-Puffer, Alphatest, Alphamischung, Gouraud-Helligkeit, Schnitt an der Nahebene, Linien |
@@ -47,7 +47,7 @@ Vermutet (nicht geprüft, aus OpenSacred §4.1 übernommen): die Bedeutung der P
 
 Belegt an allen 4.993 Dateien, CRC-32 in allen Sektionstabellen und Sektionen gültig:
 
-- `0x00` 64 Byte Signatur, `0x40` Wurzelkopf `{0xCA5E0000, 3 Sektionen, CRC-32 der Sektionstabelle, 0, Größe ab 0x40 bis Dateiende, 12 Nullbytes}`, `0x60` Sektionstabelle 3 x `{Kennung, 0, Offset, CRC-32 der Sektion, 0}`. Eine Sektion reicht bis zur nächsten, die letzte bis Dateiende. CRC nach dem zlib-Polynom (eigene Umsetzung `crc32_ieee`).
+- `0x00` 64 Byte Signatur, `0x40` Wurzelkopf `{0xCA5E0000, 3 Sektionen, CRC-32 der Sektionstabelle, 0, Größe ab 0x40 bis Dateiende, 12 Nullbytes}`, `0x60` Sektionstabelle 3 x `{Kennung, 0, Offset, CRC-32 der Sektion, 0}`. Eine Sektion reicht bis zur nächsten, die letzte bis Dateiende. CRC nach dem zlib-Polynom (`re::crc32` aus anvil).
 - Sektion: `u32` Knotenzahl, 12 Byte ohne Bedeutung, dann Knoten `{u32 Kennung, u32 Offset ab Sektionsbeginn, u32 Anzahl Nachfahren}` in Vorordnung. Die Daten eines Knotens reichen bis zum Offset des nächsten Knotens; letzter Knoten `0xCA5EFFFF`. "Nachfahren" zählt den ganzen Teilbaum, nicht nur die Kinder (an den Daten geprüft: so gehen alle Teilbäume auf).
 - Inhalt steht in Sektion `0xCA5E0103`; `0102` und `0101` werden nicht gebraucht.
 
