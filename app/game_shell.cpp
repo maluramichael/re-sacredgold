@@ -143,6 +143,59 @@ private:
     void frame_loading();
     void frame_startup();
     void frame_game(const UiInput& in, double dt);
+    // What the parts of one game frame share.
+    struct GameFrame {
+        double dt = 0;
+        double day_minutes = 0;    // the time of day the frame began with
+        bool chat_used = false;    // the chat input took the keys
+        bool chat_open = false;    // chat or internal menu take the keys
+        bool menu_typing = false;  // the internal menu is open
+        bool art_click = false;    // right button into the world: a combat art
+        bool esc_used = false;     // Esc went to the game: the Esc menu does not see it
+        MenuKeys menu_keys;
+        hud::HudFrame hud;
+    };
+    struct InterfaceInput {
+        hud::HudInput hud;
+        bool manual = false;  // the keys of the window count
+        bool right = false;   // right button held
+    };
+    // The windows that take the input before the bar and the backpack.
+    struct WindowFrames {
+        hud::SmithFrame smith;
+        hud::MasterFrame master;
+        hud::HorseFrame horse;
+        hud::ChestFrame chest;
+        hud::MerchantFrame trade;
+        hud::QuestBookFrame book;
+    };
+    InterfaceInput read_interface_input(const UiInput& in, const GameFrame& gf);
+    hud::HudFrame frame_interface(const UiInput& in, InterfaceInput& ii, double day_minutes);
+    hud::MapFrame frame_maps(const UiInput& in, InterfaceInput& ii);
+    WindowFrames frame_windows(hud::HudInput& hi);
+    void play_ui_sounds(const std::vector<uint32_t>& sounds);
+    bool world_input(const UiInput& in, const GameFrame& gf);
+    void world_keys();
+    void update_world(double dt, double day_minutes);
+    void play_script_voice();
+    void follow_camera();
+    void draw_game(const UiInput& in, const GameFrame& gf);
+    void draw_world(const scene::GunFx::Art& gun_art, std::vector<scene::SceneObject>& objects, double day_minutes);
+    void draw_world_signs(const UiInput& in, bool over_ui);
+    void draw_interface(const UiInput& in, double day_minutes);
+    void draw_dialogs(const UiInput& in, const GameFrame& gf);
+    void draw_game_menu(const UiInput& in, bool esc_used);
+    void draw_game_cursor(const UiInput& in);
+    void present_game(bool want_picture);
+    // The parts of run().
+    bool start_run();
+    int finish_run();
+    void frame_state(State st, const UiInput& in, double dt);
+    void read_start_args();
+    void start_from_args();
+    void handle_display_toggle();
+    void take_script_frame(double now, double flow_ms, State st);
+    void choose_drawing(const UiInput& in, State st, const Clock& clock);
     void handle_requests();
     void start_movies(const std::vector<int>& cues);
     void leave_game();
@@ -987,257 +1040,293 @@ WorldTargets GameShell::world_targets() const {
 
 void GameShell::frame_game(const UiInput& in, double dt) {
     game::GameSession& s = *session_;
-    game::Game& g = s.game();
     view_.width = r_->width();
     view_.height = r_->height();
     const bool running = flow_.game_running();
     if (mod_scripts_ && running) mod_scripts_->frame(dt);
-    bool esc_used = false;
 
     script_driver_.run_commands(sf_.game);
 
-    // Spieloberfläche (engine/hud): erst die Logik, gezeichnet wird nach der Welt. Sie nimmt Klicks über Leiste
-    // und Fenstern, die Tasten I, C, Leertaste und Esc, solange ein Fenster offen ist.
-    hud::HudFrame hf;
-    bool art_click = false;  // rechte Taste in die Welt: Kampfkunst
-    const double day_minutes = day_start_ + s.time() * game::kGameSecondsPerSecond / 60.0;
+    GameFrame gf;
+    gf.dt = dt;
+    gf.day_minutes = day_start_ + s.time() * game::kGameSecondsPerSecond / 60.0;
     set_game_cursor(true);
     // Chat im Mehrspieler: Enter öffnet die Eingabe; solange sie offen ist, gehören Tasten ihr.
-    const bool chat_used = running && net_->chat_input(in);
+    gf.chat_used = running && net_->chat_input(in);
     // Internes Menü (#3795, HANDBUCH 37): die Taste menu_key (Vorgabe F10) öffnet und schließt es, solange es offen
     // ist, gehören ihm die Tasten wie dem Chat. Jede Taste wird hier genau einmal je Bild abgefragt (KeyEdges).
-    const bool manual_keys = this->manual() && !chat_used;
+    const bool manual_keys = this->manual() && !gf.chat_used;
     const int wheel = this->manual() ? window_->take_wheel() / 120 : 0;  // Rasten; ein Rad außerhalb des Menüs verfällt
     // Weltkarte und Questbuch zeichnen über dem Menü: bei ihnen gibt es keines.
     const bool covered = maps_.world_open() || book_.is_open();
-    const MenuKeys menu_keys = menu_play_.menu_input(running && !covered, manual_keys, wheel);
+    gf.menu_keys = menu_play_.menu_input(running && !covered, manual_keys, wheel);
     if (!running || covered) menu_play_.close();
-    const bool menu_typing = menu_play_.is_open();
+    gf.menu_typing = menu_play_.is_open();
     portal_view_.set_map_mode(stone_map_wanted());
-    const bool chat_open = chat_used || net_->chat_open() || menu_typing;
+    gf.chat_open = gf.chat_used || net_->chat_open() || gf.menu_typing;
+    // Spieloberfläche (engine/hud): erst die Logik, gezeichnet wird nach der Welt. Sie nimmt Klicks über Leiste
+    // und Fenstern, die Tasten I, C, Leertaste und Esc, solange ein Fenster offen ist.
     if (running && s.has_character() && !(interact_ && interact_->window_open())) {
-        const bool manual = this->manual() && !chat_open;
-        hud::HudInput hi;
-        hi.mouse_x = in.mouse_x;
-        hi.mouse_y = in.mouse_y;
-        // Ein Klick auf das Menü gehört nicht der Oberfläche darunter.
-        hi.left_pressed = in.mouse_pressed && !menu_play_.over(in.mouse_x, in.mouse_y);
-        const bool right = sf_.right || (manual && window_->mouse_right());
-        hi.right_pressed = right && !prev_right_;
-        prev_right_ = right;
-        const bool k_i = bound(KeyAction::Inventory), k_c = bound(KeyAction::Character);
-        const bool k_space = bound(KeyAction::Potion), k_l = bound(KeyAction::QuestBook);
-        // Schnellspeichern F9 (Platz 0, QUICKSAVE) und Schnellladen F8, wie im Original (saves.md "Seen").
-        const bool k_qs = bound(KeyAction::QuickSave), k_ql = bound(KeyAction::QuickLoad);
-        if (manual && k_qs && !interact_->window_open()) saves_.save(0, "QUICKSAVE", session_.get(), interact_.get());
-        if (manual && k_ql) begin_load(0);
-        // Jetzt speichern (Auto-Save, Vorgabe F6).
-        if (bound(KeyAction::SaveNow) && manual) autosave_.request_now();
-        hi.key_inventory = sf_.key_i || (manual && k_i);
-        hi.key_character = sf_.key_c || (manual && k_c);
-        hi.key_potion = sf_.space || (manual && k_space);
-        hi.key_book = sf_.key_l || (manual && k_l);
-        hi.key_escape = in.key_escape && !chat_open;
-        hi.dt = dt;
-        hi.shift = manual && window_->key_down(VK_SHIFT);
-        game_ui_->begin(nullptr, fe_->ui_scale(r_->width(), r_->height()), in);
-        hud::MerchantFrame mf;
-        hud::QuestBookFrame bf;
-        // Karten zuerst: M, Knopf Karte, Esc; die offene Weltkarte nimmt die Eingabe (map_screens.h).
-        hud::MapInput mi;
-        mi.left_down = in.mouse_down;
-        mi.right_down = right;
-        const bool k_m = bound(KeyAction::Map);
-        mi.key_m = sf_.key_m || (manual && k_m);
-        mi.overview_held = sf_.tab || (manual && (window_->key_down(VK_TAB) || window_->mouse_middle()));
-        // Teleportersteine (#3748): mit waypoint_map wählt die Weltkarte das Ziel statt der Liste (Hauptwelt, nie im
-        // Original-Modus).
-        const bool stone_map = stone_map_wanted();
-        if (stone_map && !maps_.world_open()) {
-            maps_.open_stones(*game_ui_, hud_, s, *interact_);
-            book_.hide();
-        }
-        const bool map_blocked =
-            s.host().cinema() || chest_play_.window().is_open() ||
-            (interact_ && (interact_->trading() || interact_->smithing() || interact_->mastering() ||
-                           interact_->horse_window_open() || (interact_->portal_menu().open && !stone_map)));
-        // Die Reise-Karte gilt nur, solange die Liste offen ist (Tod oder Dialog schließen sie).
-        if (maps_.world().travel() && !(interact_ && interact_->portal_menu().open)) maps_.world().close();
-        const bool was_travel = maps_.world().travel();
-        const hud::MapFrame wf = maps_.before_hud(*game_ui_, hi, mi, hud_, s, map_blocked);
-        if (wf.opened) book_.hide();
-        if (wf.stone >= 0) {
-            log_line("Teleporterstein %d auf der Weltkarte gewählt: %s", wf.stone,
-                     interact_->use_portal(wf.stone) ? "Reise" : "nicht möglich");
-            maps_.world().close();
-        } else if (was_travel && !maps_.world_open()) {
-            interact_->close_portals();  // Esc, Kreuz oder M auf der Reise-Karte: keine Reise
-        }
-        hud::SmithFrame sm;
-        hud::MasterFrame ms;
-        hud::HorseFrame hz;
-        hud::ChestFrame cf;
-        chest_play_.configure(settings_.shared_chest, game::ChestGate{original_, auto_.on, net_->is_guest()}, ini_);
-        if (interact_) {
-            sm = smith_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
-            hz = horse_.before_hud(*game_ui_, hi, *interact_, s);
-            for (uint32_t id : hz.sounds)
-                if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
-            if (!hz.message.empty()) log_line("Pferd: %s", hz.message.c_str());
-            for (uint32_t id : sm.sounds)
-                if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
-            if (!sm.message.empty()) log_line("Schmied: %s", sm.message.c_str());
-            ms = master_.before_hud(*game_ui_, hi, {hud_, *interact_, s.character()});
-            for (const uint32_t id : ms.sounds)
-                if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
-            if (!ms.message.empty()) log_line("Kampfmeister: %s", ms.message.c_str());
-            mf = trade_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
-            for (uint32_t id : mf.sounds)
-                if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
-            if (!mf.message.empty()) log_line("Handel: %s", mf.message.c_str());
-            cf = chest_play_.before_hud(*game_ui_, hi, hud_,
-                                        ChestWorld{saves_, s, *interact_, settings_.autosave_slots});
-            bf = book_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
-            for (uint32_t id : bf.sounds)
-                if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
-        }
-        art_click = hi.right_pressed && !menu_typing;
-        apply_tip_compare();
-        hud_.set_night_form(s.has_combat() && s.combat().arts().night_form());
-        hf = hud_.frame(*game_ui_, hi, s.character(), day_minutes);
-        for (const uint32_t id : hf.sounds)
-            if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
-        hf.over_ui = hf.over_ui || mf.over_ui || bf.over_ui || wf.over_ui || sm.over_ui || ms.over_ui || hz.over_ui ||
-                     cf.over_ui;
-        hf.click_used = hf.click_used || mf.click_used || bf.click_used || wf.click_used || sm.click_used ||
-                        hz.click_used || cf.click_used || ms.click_used;
-        hf.escape_used = hf.escape_used || mf.escape_used || bf.escape_used || wf.escape_used || hz.escape_used;
-        if (!hf.message.empty()) log_line("Oberfläche: %s", hf.message.c_str());
-        if (hf.open_options) flow_.escape();
-        if (hf.drop_held && !hf.over_ui && !interact_->blocks_world() && !s.host().cinema() &&
-            !(s.has_combat() && s.combat().hero_dead()))
-            WorldControl::throw_item(world_targets(), in.mouse_x, in.mouse_y);
+        InterfaceInput ii = read_interface_input(in, gf);
+        gf.hud = frame_interface(in, ii, gf.day_minutes);
+        gf.art_click = ii.hud.right_pressed && !gf.menu_typing;
     }
-
     if (running) {
-        const bool own_keys = this->manual() && !chat_used && !net_->chat_open() && !menu_typing;
-        WorldPointer pointer;
-        pointer.x = in.mouse_x;
-        pointer.y = in.mouse_y;
-        pointer.left = in.mouse_down;
-        pointer.walk = shift_;
-        pointer.on_the_spot = ctrl_;
-        pointer.items_first = this->manual() && window_->key_down(VK_MENU);
-        pointer.manual = this->manual();
-        pointer.over_ui = hf.over_ui;
-        pointer.click_used = hf.click_used;
-        pointer.over_menu = menu_play_.over(in.mouse_x, in.mouse_y);
-        world_control_.mouse(world_targets(), pointer, game_time_, dt);
-        WorldControl::cast_art(
-            world_targets(), pointer, art_click,
-            {own_keys, settings_.quick_cast && !original_, [this](KeyAction a) { return bound(a); }});
-        if (own_keys) {
-            if (keys_.edge(*window_, VK_PRIOR)) view_.zoom = (std::min)(4.0, view_.zoom * 1.25);
-            if (keys_.edge(*window_, VK_NEXT)) view_.zoom = (std::max)(0.25, view_.zoom / 1.25);
-            if (window_->key_down(VK_HOME)) view_.zoom = zoom_base_;
-            if (key_active(keys_now(), KeyAction::Follow, settings_.menu_key,
-                           [this](int vk) { return window_->key_down(vk); }))
-                follow_ = true;
-            // Das eigene Pferd rufen, besteigen oder absteigen (Knopf der Bildnisspalte im Original, Vorgabe H).
-            if (bound(KeyAction::Horse) && interact_ && interact_->horse_key()) log_line("Pferdetaste");
-        }
-        if (sf_.key_h && interact_ && interact_->horse_key()) log_line("Pferdetaste");
-        if (in.key_escape && !chat_used) {
-            if (menu_typing)
-                menu_play_.back();  // bricht eine Eingabe oder den Tastenfang ab, sonst schließt es
-            else if (interact_ && interact_->portal_menu().open)
-                interact_->close_portals();
-            else if (!hf.escape_used)
-                flow_.escape();  // Esc schließt erst die Fenster der Oberfläche, dann das Esc-Menü
-            esc_used = true;
-        }
-        // Enter: erster Knopf des Dialogfensters bzw. Fenster ohne Knöpfe schließen (vermutet, OpenSacred: zwei
-        // Methoden des Fensters führen den ersten oder zweiten Knopf aus).
-        if (interact_ && interact_->window_open() && in.key_enter && !chat_used && !net_->chat_open() && !menu_typing)
-            interact_->choose(0);
-        game_time_ += dt;
-        cache_time_ += dt;
-        const Clock tu;
-        // Die Weltkarte hält ein Spiel allein an (0x6C7BB0).
-        const bool map_pause = maps_.world_open() && !net_->in_session();
-        const bool menu_pause = menu_play_.is_open() && !net_->in_session();
-        s.shake().set_enabled(settings_.opt.screen_quake != 0);
-        s.shake().update(dt);  // before the session: what it sends now starts at its full height
-        if (!map_pause && !menu_pause && (!interact_ || !interact_->paused())) s.update(dt);
-        if (!map_pause && !menu_pause && interact_) interact_->update(dt);
-        performance_.add_update(tu.seconds() * 1000.0);
-        if (s.has_combat()) {
-            const std::vector<game::CombatEvent> events = s.combat().take_events();
-            soundtrack_.combat(events);
-            combat_view_.play(s, events, view_, soundtrack_, bank_.get());
-            combat_view_.play(s, net_->forms().take_sounds(), view_, soundtrack_, bank_.get());
-            combat_view_.loops(s, soundtrack_, bank_.get());
-        }
-        for (const game::MusicRequest& m : s.host().take_music()) soundtrack_.request(m);
-        const flow::FoeSurvey foes = flow::survey_foes(s);
-        soundtrack_.update(dt,
-                           s.store().archive().find(g.hero().cell_x() / kSectorCells, g.hero().cell_y() / kSectorCells),
-                           {int(day_minutes) % game::kMinutesPerDay, foes});
-        // PlaySound: eine Zeile zur Zeit, die neue löst die alte ab, das Schließen des Fensters beendet sie (0x693FB0).
-        uint32_t line = 0;
-        for (const std::string& snd : s.host().take_sounds())
-            if (const uint32_t id = script_sound_id(snd)) line = id;
-        const bool talking = interact_ && interact_->window_open();
-        if (script_voice_ && (line || (script_talk_ && !talking))) {
-            soundtrack_.stop(script_voice_);
-            script_voice_ = 0;
-        }
-        script_talk_ = talking;
-        if (line && bank_) script_voice_ = soundtrack_.sound(line, 1.0f);
-        // AutoSave (121): in den ersten freien Platz, benannt nach dem Text des Auftrags. Nicht unter dem Autopiloten,
-        // dessen Route die Zeilen des Speicherfensters zählt.
-        for (const game::AutoSaveRequest& a : s.host().take_autosaves())
-            if (settings_.opt.autosave && !pilot_ && !jumped_ && !net_->in_session() && interact_)
-                saves_.save(
-                    -1,
-                    a.key.empty() ? s.data().texts.text_by_number(uint32_t(a.number)) : interact_->display_text(a.key),
-                    &s, interact_.get());
-        autosave_frame(dt, foes);
-        achievements_frame(dt);
-        effects_.update(dt,
-                        {s, view_, soundtrack_, net_->forms(), *actor_models_, bank_ != nullptr, follow_, map_pause});
-        // Kinobalken: 30 Bildzeilen je Sekunde bis 64, danach ebenso zurück (0x758ED0).
-        cinema_bars_ = std::clamp(cinema_bars_ + float(s.host().cinema() ? 30.0 : -30.0) * float(dt), 0.0f, 64.0f);
-        const std::vector<int> films = s.host().take_movies();
-        const bool skip = jumped_ && game_time_ < 5.0;  // the opening film of a new game a jump started
-        if (!films.empty() && !skip)
-            flow_.game_movies(films);
-        else if (s.host().take_leave_game())
-            flow_.main_menu();  // InfoPlayer 6 after the end film: the credits follow from the main menu (Extras)
+        gf.esc_used = world_input(in, gf);
+        update_world(dt, gf.day_minutes);
     }
-
-    const game::Hero& hero = g.hero();
-    const double foot_x = game::units_to_px_x(hero.x, hero.y), foot_y = game::units_to_px_y(hero.x, hero.y);
-    if (follow_) {
-        view_.cam_x = foot_x;
-        view_.cam_y = foot_y - (g.hero_height() + 50.0) * game::kModelPixels * game::kViewCos;
-        if (original_) {  // Kamera wie das Original (game/coords.h OriginalCamera)
-            original_camera_.follow(hero.x, hero.y, g.hero_height());
-            view_.cam_x = original_camera_.x;
-            view_.cam_y = original_camera_.y;
-        }
-        if (const game::Creature* f = s.host().focus_creature()) {  // SetFocus: die Kamera bei einer Kreatur
-            view_.cam_x = game::units_to_px_x(f->x, f->y);
-            view_.cam_y = game::units_to_px_y(f->x, f->y) -
-                          (s.terrain().stand_height(f->x, f->y, f->floor) + 50.0) * game::kModelPixels * game::kViewCos;
-        }
-        const game::ScreenShake::Offset shake = s.shake().offset();
-        view_.cam_x += shake.x;
-        view_.cam_y += shake.y;
-    }
+    if (follow_) follow_camera();
     script_driver_.trace_frame();
     net_->world_frame(s, interact_.get(), now_, dt);
     if (!draw_) return;  // Zeitraffer
+    draw_game(in, gf);
+}
+
+GameShell::InterfaceInput GameShell::read_interface_input(const UiInput& in, const GameFrame& gf) {
+    InterfaceInput ii;
+    const bool manual = this->manual() && !gf.chat_open;
+    ii.manual = manual;
+    hud::HudInput& hi = ii.hud;
+    hi.mouse_x = in.mouse_x;
+    hi.mouse_y = in.mouse_y;
+    // Ein Klick auf das Menü gehört nicht der Oberfläche darunter.
+    hi.left_pressed = in.mouse_pressed && !menu_play_.over(in.mouse_x, in.mouse_y);
+    ii.right = sf_.right || (manual && window_->mouse_right());
+    hi.right_pressed = ii.right && !prev_right_;
+    prev_right_ = ii.right;
+    const bool k_i = bound(KeyAction::Inventory), k_c = bound(KeyAction::Character);
+    const bool k_space = bound(KeyAction::Potion), k_l = bound(KeyAction::QuestBook);
+    // Schnellspeichern F9 (Platz 0, QUICKSAVE) und Schnellladen F8, wie im Original (saves.md "Seen").
+    const bool k_qs = bound(KeyAction::QuickSave), k_ql = bound(KeyAction::QuickLoad);
+    if (manual && k_qs && !interact_->window_open()) saves_.save(0, "QUICKSAVE", session_.get(), interact_.get());
+    if (manual && k_ql) begin_load(0);
+    // Jetzt speichern (Auto-Save, Vorgabe F6).
+    if (bound(KeyAction::SaveNow) && manual) autosave_.request_now();
+    hi.key_inventory = sf_.key_i || (manual && k_i);
+    hi.key_character = sf_.key_c || (manual && k_c);
+    hi.key_potion = sf_.space || (manual && k_space);
+    hi.key_book = sf_.key_l || (manual && k_l);
+    hi.key_escape = in.key_escape && !gf.chat_open;
+    hi.dt = gf.dt;
+    hi.shift = manual && window_->key_down(VK_SHIFT);
+    return ii;
+}
+
+hud::HudFrame GameShell::frame_interface(const UiInput& in, InterfaceInput& ii, double day_minutes) {
+    game::GameSession& s = *session_;
+    game_ui_->begin(nullptr, fe_->ui_scale(r_->width(), r_->height()), in);
+    const hud::MapFrame wf = frame_maps(in, ii);
+    chest_play_.configure(settings_.shared_chest, game::ChestGate{original_, auto_.on, net_->is_guest()}, ini_);
+    const WindowFrames w = frame_windows(ii.hud);
+    apply_tip_compare();
+    hud_.set_night_form(s.has_combat() && s.combat().arts().night_form());
+    hud::HudFrame hf = hud_.frame(*game_ui_, ii.hud, s.character(), day_minutes);
+    play_ui_sounds(hf.sounds);
+    hf.over_ui = hf.over_ui || w.trade.over_ui || w.book.over_ui || wf.over_ui || w.smith.over_ui || w.master.over_ui ||
+                 w.horse.over_ui || w.chest.over_ui;
+    hf.click_used = hf.click_used || w.trade.click_used || w.book.click_used || wf.click_used || w.smith.click_used ||
+                    w.horse.click_used || w.chest.click_used || w.master.click_used;
+    hf.escape_used =
+        hf.escape_used || w.trade.escape_used || w.book.escape_used || wf.escape_used || w.horse.escape_used;
+    if (!hf.message.empty()) log_line("Oberfläche: %s", hf.message.c_str());
+    if (hf.open_options) flow_.escape();
+    if (hf.drop_held && !hf.over_ui && !interact_->blocks_world() && !s.host().cinema() &&
+        !(s.has_combat() && s.combat().hero_dead()))
+        WorldControl::throw_item(world_targets(), in.mouse_x, in.mouse_y);
+    return hf;
+}
+
+// Karten zuerst: M, Knopf Karte, Esc; die offene Weltkarte nimmt die Eingabe (map_screens.h).
+hud::MapFrame GameShell::frame_maps(const UiInput& in, InterfaceInput& ii) {
+    game::GameSession& s = *session_;
+    hud::MapInput mi;
+    mi.left_down = in.mouse_down;
+    mi.right_down = ii.right;
+    const bool k_m = bound(KeyAction::Map);
+    mi.key_m = sf_.key_m || (ii.manual && k_m);
+    mi.overview_held = sf_.tab || (ii.manual && (window_->key_down(VK_TAB) || window_->mouse_middle()));
+    // Teleportersteine (#3748): mit waypoint_map wählt die Weltkarte das Ziel statt der Liste (Hauptwelt, nie im
+    // Original-Modus).
+    const bool stone_map = stone_map_wanted();
+    if (stone_map && !maps_.world_open()) {
+        maps_.open_stones(*game_ui_, hud_, s, *interact_);
+        book_.hide();
+    }
+    const bool map_blocked =
+        s.host().cinema() || chest_play_.window().is_open() ||
+        (interact_ && (interact_->trading() || interact_->smithing() || interact_->mastering() ||
+                       interact_->horse_window_open() || (interact_->portal_menu().open && !stone_map)));
+    // Die Reise-Karte gilt nur, solange die Liste offen ist (Tod oder Dialog schließen sie).
+    if (maps_.world().travel() && !(interact_ && interact_->portal_menu().open)) maps_.world().close();
+    const bool was_travel = maps_.world().travel();
+    const hud::MapFrame wf = maps_.before_hud(*game_ui_, ii.hud, mi, hud_, s, map_blocked);
+    if (wf.opened) book_.hide();
+    if (wf.stone >= 0) {
+        log_line("Teleporterstein %d auf der Weltkarte gewählt: %s", wf.stone,
+                 interact_->use_portal(wf.stone) ? "Reise" : "nicht möglich");
+        maps_.world().close();
+    } else if (was_travel && !maps_.world_open()) {
+        interact_->close_portals();  // Esc, Kreuz oder M auf der Reise-Karte: keine Reise
+    }
+    return wf;
+}
+
+GameShell::WindowFrames GameShell::frame_windows(hud::HudInput& hi) {
+    WindowFrames w;
+    if (!interact_) return w;
+    game::GameSession& s = *session_;
+    w.smith = smith_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
+    w.horse = horse_.before_hud(*game_ui_, hi, *interact_, s);
+    play_ui_sounds(w.horse.sounds);
+    if (!w.horse.message.empty()) log_line("Pferd: %s", w.horse.message.c_str());
+    play_ui_sounds(w.smith.sounds);
+    if (!w.smith.message.empty()) log_line("Schmied: %s", w.smith.message.c_str());
+    w.master = master_.before_hud(*game_ui_, hi, {hud_, *interact_, s.character()});
+    play_ui_sounds(w.master.sounds);
+    if (!w.master.message.empty()) log_line("Kampfmeister: %s", w.master.message.c_str());
+    w.trade = trade_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
+    play_ui_sounds(w.trade.sounds);
+    if (!w.trade.message.empty()) log_line("Handel: %s", w.trade.message.c_str());
+    w.chest = chest_play_.before_hud(*game_ui_, hi, hud_, ChestWorld{saves_, s, *interact_, settings_.autosave_slots});
+    w.book = book_.before_hud(*game_ui_, hi, hud_, *interact_, s.character());
+    play_ui_sounds(w.book.sounds);
+    return w;
+}
+
+void GameShell::play_ui_sounds(const std::vector<uint32_t>& sounds) {
+    for (const uint32_t id : sounds)
+        if (bank_) soundtrack_.sound(uint16_t(id), 1.0f, 0.0f);
+}
+
+// Zeiger und Tasten in der Welt. true: Esc ging an das Spiel.
+bool GameShell::world_input(const UiInput& in, const GameFrame& gf) {
+    const bool own_keys = this->manual() && !gf.chat_used && !net_->chat_open() && !gf.menu_typing;
+    WorldPointer pointer;
+    pointer.x = in.mouse_x;
+    pointer.y = in.mouse_y;
+    pointer.left = in.mouse_down;
+    pointer.walk = shift_;
+    pointer.on_the_spot = ctrl_;
+    pointer.items_first = this->manual() && window_->key_down(VK_MENU);
+    pointer.manual = this->manual();
+    pointer.over_ui = gf.hud.over_ui;
+    pointer.click_used = gf.hud.click_used;
+    pointer.over_menu = menu_play_.over(in.mouse_x, in.mouse_y);
+    world_control_.mouse(world_targets(), pointer, game_time_, gf.dt);
+    WorldControl::cast_art(world_targets(), pointer, gf.art_click,
+                           {own_keys, settings_.quick_cast && !original_, [this](KeyAction a) { return bound(a); }});
+    if (own_keys) world_keys();
+    if (sf_.key_h && interact_ && interact_->horse_key()) log_line("Pferdetaste");
+    bool esc_used = false;
+    if (in.key_escape && !gf.chat_used) {
+        if (gf.menu_typing)
+            menu_play_.back();  // bricht eine Eingabe oder den Tastenfang ab, sonst schließt es
+        else if (interact_ && interact_->portal_menu().open)
+            interact_->close_portals();
+        else if (!gf.hud.escape_used)
+            flow_.escape();  // Esc schließt erst die Fenster der Oberfläche, dann das Esc-Menü
+        esc_used = true;
+    }
+    // Enter: erster Knopf des Dialogfensters bzw. Fenster ohne Knöpfe schließen (vermutet, OpenSacred: zwei
+    // Methoden des Fensters führen den ersten oder zweiten Knopf aus).
+    if (interact_ && interact_->window_open() && in.key_enter && !gf.chat_used && !net_->chat_open() && !gf.menu_typing)
+        interact_->choose(0);
+    return esc_used;
+}
+
+void GameShell::world_keys() {
+    if (keys_.edge(*window_, VK_PRIOR)) view_.zoom = (std::min)(4.0, view_.zoom * 1.25);
+    if (keys_.edge(*window_, VK_NEXT)) view_.zoom = (std::max)(0.25, view_.zoom / 1.25);
+    if (window_->key_down(VK_HOME)) view_.zoom = zoom_base_;
+    if (key_active(keys_now(), KeyAction::Follow, settings_.menu_key, [this](int vk) { return window_->key_down(vk); }))
+        follow_ = true;
+    // Das eigene Pferd rufen, besteigen oder absteigen (Knopf der Bildnisspalte im Original, Vorgabe H).
+    if (bound(KeyAction::Horse) && interact_ && interact_->horse_key()) log_line("Pferdetaste");
+}
+
+void GameShell::update_world(double dt, double day_minutes) {
+    game::GameSession& s = *session_;
+    game_time_ += dt;
+    cache_time_ += dt;
+    const Clock tu;
+    // Die Weltkarte hält ein Spiel allein an (0x6C7BB0).
+    const bool map_pause = maps_.world_open() && !net_->in_session();
+    const bool menu_pause = menu_play_.is_open() && !net_->in_session();
+    s.shake().set_enabled(settings_.opt.screen_quake != 0);
+    s.shake().update(dt);  // before the session: what it sends now starts at its full height
+    if (!map_pause && !menu_pause && (!interact_ || !interact_->paused())) s.update(dt);
+    if (!map_pause && !menu_pause && interact_) interact_->update(dt);
+    performance_.add_update(tu.seconds() * 1000.0);
+    if (s.has_combat()) {
+        const std::vector<game::CombatEvent> events = s.combat().take_events();
+        soundtrack_.combat(events);
+        combat_view_.play(s, events, view_, soundtrack_, bank_.get());
+        combat_view_.play(s, net_->forms().take_sounds(), view_, soundtrack_, bank_.get());
+        combat_view_.loops(s, soundtrack_, bank_.get());
+    }
+    for (const game::MusicRequest& m : s.host().take_music()) soundtrack_.request(m);
+    const flow::FoeSurvey foes = flow::survey_foes(s);
+    const game::Hero& hero = s.game().hero();
+    soundtrack_.update(dt, s.store().archive().find(hero.cell_x() / kSectorCells, hero.cell_y() / kSectorCells),
+                       {int(day_minutes) % game::kMinutesPerDay, foes});
+    play_script_voice();
+    // AutoSave (121): in den ersten freien Platz, benannt nach dem Text des Auftrags. Nicht unter dem Autopiloten,
+    // dessen Route die Zeilen des Speicherfensters zählt.
+    for (const game::AutoSaveRequest& a : s.host().take_autosaves())
+        if (settings_.opt.autosave && !pilot_ && !jumped_ && !net_->in_session() && interact_)
+            saves_.save(
+                -1, a.key.empty() ? s.data().texts.text_by_number(uint32_t(a.number)) : interact_->display_text(a.key),
+                &s, interact_.get());
+    autosave_frame(dt, foes);
+    achievements_frame(dt);
+    effects_.update(dt, {s, view_, soundtrack_, net_->forms(), *actor_models_, bank_ != nullptr, follow_, map_pause});
+    // Kinobalken: 30 Bildzeilen je Sekunde bis 64, danach ebenso zurück (0x758ED0).
+    cinema_bars_ = std::clamp(cinema_bars_ + float(s.host().cinema() ? 30.0 : -30.0) * float(dt), 0.0f, 64.0f);
+    const std::vector<int> films = s.host().take_movies();
+    const bool skip = jumped_ && game_time_ < 5.0;  // the opening film of a new game a jump started
+    if (!films.empty() && !skip)
+        flow_.game_movies(films);
+    else if (s.host().take_leave_game())
+        flow_.main_menu();  // InfoPlayer 6 after the end film: the credits follow from the main menu (Extras)
+}
+
+// PlaySound: eine Zeile zur Zeit, die neue löst die alte ab, das Schließen des Fensters beendet sie (0x693FB0).
+void GameShell::play_script_voice() {
+    uint32_t line = 0;
+    for (const std::string& snd : session_->host().take_sounds())
+        if (const uint32_t id = script_sound_id(snd)) line = id;
+    const bool talking = interact_ && interact_->window_open();
+    if (script_voice_ && (line || (script_talk_ && !talking))) {
+        soundtrack_.stop(script_voice_);
+        script_voice_ = 0;
+    }
+    script_talk_ = talking;
+    if (line && bank_) script_voice_ = soundtrack_.sound(line, 1.0f);
+}
+
+void GameShell::follow_camera() {
+    game::GameSession& s = *session_;
+    const game::Hero& hero = s.game().hero();
+    view_.cam_x = game::units_to_px_x(hero.x, hero.y);
+    view_.cam_y =
+        game::units_to_px_y(hero.x, hero.y) - (s.game().hero_height() + 50.0) * game::kModelPixels * game::kViewCos;
+    if (original_) {  // Kamera wie das Original (game/coords.h OriginalCamera)
+        original_camera_.follow(hero.x, hero.y, s.game().hero_height());
+        view_.cam_x = original_camera_.x;
+        view_.cam_y = original_camera_.y;
+    }
+    if (const game::Creature* f = s.host().focus_creature()) {  // SetFocus: die Kamera bei einer Kreatur
+        view_.cam_x = game::units_to_px_x(f->x, f->y);
+        view_.cam_y = game::units_to_px_y(f->x, f->y) -
+                      (s.terrain().stand_height(f->x, f->y, f->floor) + 50.0) * game::kModelPixels * game::kViewCos;
+    }
+    const game::ScreenShake::Offset shake = s.shake().offset();
+    view_.cam_x += shake.x;
+    view_.cam_y += shake.y;
+}
+
+void GameShell::draw_game(const UiInput& in, const GameFrame& gf) {
+    game::GameSession& s = *session_;
     std::vector<scene::SceneObject> objects;
     const Clock tc;
     actor_models_->begin_frame(cache_time_);
@@ -1246,150 +1335,173 @@ void GameShell::frame_game(const UiInput& in, double dt) {
     const scene::GunFx::Art gun_art{*r_, view_, *pages_, *lookup_};
     effects_.add_craters(gun_art, objects);  // before the figures
     actors_->collect(view_, cache_time_, objects);
-    net_->game_frame(s, now_, cache_time_, dt, view_, objects);
+    net_->game_frame(s, now_, cache_time_, gf.dt, view_, objects);
     scene_->pump(view_);
     performance_.add_collect(tc.seconds() * 1000.0);
-    Image capture;
     const bool want_picture = saves_.picture().wants(now_);
     if (want_picture) r_->set_raster(true);
-    if (begin_ui_frame()) {
-        const Clock tr;
-        scene_->render(view_, game_time_, objects);
-        // Nacht und Verliesdunkel mit den Lichtquellen: einmal über die fertige Welt; alles Spätere (Namen,
-        // Schadenszahlen, Oberfläche, Menüs) bleibt hell.
-        const int minute_of_day = int(day_minutes) % game::kMinutesPerDay;
-        effects_.draw_before_light(gun_art, minute_of_day);
-        std::vector<scene::LightSource> lights = scene_->lights();
-        effects_.add_lights(lights);
-        const scene::WorldLight light = scene::world_light(view_, s, lights, minute_of_day);
-        scene::draw_world_light(*r_, view_, light);
-        effects_.draw_after_light({*r_, *actor_models_, view_, cache_time_, *pages_, *lookup_}, light, minute_of_day,
-                                  game_time_);
-        performance_.add_render(tr.seconds() * 1000.0);
-        r_->set_filter(TextureFilter::Linear);
-        net_->draw_overlay(*r_, *game_ui_, fe_->ui_scale(r_->width(), r_->height()), s, view_, now_);
-        if (s.has_combat()) {  // Schadenszahlen über den Köpfen, unter der Oberfläche
-            game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
-            r_->set_filter(TextureFilter::Linear);
-            combat_view_.draw(*game_ui_, s, view_);
-        }
-        // Schilder und Zeichen gehören zur Welt und liegen unter der Oberfläche.
-        if (interact_ && flow_.state() == State::Playing) {
-            Ui& ui = *game_ui_;
-            ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
-            r_->set_filter(TextureFilter::Linear);
-            if (in.mouse_x >= 0 && !interact_->window_open() && !hf.over_ui) {
-                game::CellPos hc;
-                const bool hc_ok = game::screen_to_cell(s.terrain(), view_, in.mouse_x, in.mouse_y, g.hero().floor, hc);
-                const uint32_t foe = combat_view_.pick_drawn(s, actors_->hits(), in.mouse_x, in.mouse_y);
-                if (foe && s.has_combat()) s.combat().hover_ring(foe);
-                hover_ = interact_view_.pick(*interact_, s, actors_->hits(), in.mouse_x, in.mouse_y,
-                                             hc_ok ? &hc : nullptr, foe, manual() && window_->key_down(VK_MENU));
-            } else {
-                hover_ = InteractHover();
-            }
-            menu_play_.apply_loot_filter();
-            interact_view_.world(ui, *interact_, s, view_, actors_->hits(), hover_, in);
-        }
-        // Spieloberfläche über der Welt, unter den Dialogfenstern der Interaktion.
-        if (s.has_character()) {
-            game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
-            r_->set_filter(TextureFilter::Linear);
-            double gx = 0, gy = 0;  // Kompass: Ziel der neuesten Hauptquest
-            if (interact_ && interact_->compass_target(gx, gy))
-                hud_.set_compass(gx - hero.x, gy - hero.y);
-            else
-                hud_.set_compass(0, 0);
-            maps_.set_compass(hud_, s, interact_.get());
-            if (interact_) trade_.window().draw(*game_ui_, s.character(), interact_->trade().stock);
-            if (interact_) smith_.draw(*game_ui_, *interact_, s.character());
-            if (interact_) master_.draw(*game_ui_, *interact_, s.character());
-            if (interact_) horse_.draw(*game_ui_, *interact_, s);
-            chest_play_.window().draw(*game_ui_, s.character(), chest_play_.chest());
-            if (cinema_bars_ <= 0) hud_.draw(*game_ui_, s.character(), day_minutes);
-            if (interact_) trade_.window().draw_overlay(*game_ui_, s.character(), interact_->trade().stock);
-            if (interact_ && cinema_bars_ <= 0) smith_.draw_overlay(*game_ui_, hud_, *interact_, s.character());
-            if (interact_ && cinema_bars_ <= 0) master_.draw_overlay(*game_ui_, hud_, *interact_, s.character());
-            chest_play_.window().draw_overlay(*game_ui_, s.character(), chest_play_.chest());
-        }
-        if (cinema_bars_ > 0) {
-            const float w = float(r_->width()), h = cinema_bars_ * float(r_->height()) / 768.0f;
-            r_->fill_rect(RectF{0, 0, w, h}, 0xff000000u);
-            r_->fill_rect(RectF{0, float(r_->height()) - h, w, h}, 0xff000000u);
-        }
-        if (interact_ && flow_.state() == State::Playing) {
-            Ui& ui = *game_ui_;
-            ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
-            r_->set_filter(TextureFilter::Linear);
-            UiInput below = in;
-            if (menu_play_.is_open()) below = UiInput(), below.mouse_x = in.mouse_x, below.mouse_y = in.mouse_y;
-            portal_view_.frame(ui, *interact_, s, view_, below);
-            interact_view_.frame(ui, *interact_, s, actors_->hits(), below);
-            if (hud_images_ && !menu_play_.is_open() && !interact_->window_open())
-                draw_ground_tip(ui, *hud_images_, ground_compare_lines(*interact_, hover_, s, tip_compare_), in);
-            if (menu_play_.is_open()) {
-                menu_play_.draw_menu(ui, in, menu_keys);
-            }
-            achievements_.draw(ui, dt);
-        }
-        // Übersichtskarte über der Oberfläche, unter dem Questbuch.
-        if (s.has_character() && flow_.state() == State::Playing && cinema_bars_ <= 0 &&
-            !(interact_ && interact_->window_open())) {
-            game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
-            maps_.draw_overview(*game_ui_, s, interact_.get(), day_minutes, settings_.opt.map_alpha,
-                                settings_.opt.explore_map != 0);
-            if (settings_.minimap && !original_ && !hud_.any_window_open() && !book_.is_open())
-                maps_.draw_minimap(*game_ui_, s, interact_.get(), {day_minutes, settings_.opt.explore_map != 0});
-        }
-        // Questbuch über den Zeichen der Welt; solange ein Dialogfenster offen ist, ruht es dahinter.
-        if (s.has_character() && !(interact_ && interact_->window_open())) {
-            game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
-            book_.draw(*game_ui_, s.character());
-            maps_.draw_world(*game_ui_, s, interact_.get(), day_minutes);
-        }
-        saves_.picture().begin_frame(
-            flow_.state());  // vor den Menüs: sie können noch in diesem Bild ins Spiel schalten
-        if (flow_.state() == State::GameMenu) {
-            // Menü im Spiel nach menus.md "The menu over a game (Esc)": Fenster mit fünf Zeilen; Optionen und Fenster
-            // der Spielstände öffnen als eigene Bildschirme über dem Spiel, danach geht es zum Menü bzw. ins Spiel
-            // zurück.
-            const UiInput menu_in = esc_used ? UiInput() : in;
-            if (esc_sub_ == 0) {
-                fe_->frame_esc_menu(r_.get(), r_->width(), r_->height(), menu_in, !interact_->window_open());
-            } else {
-                fe_->frame(r_.get(), r_->width(), r_->height(), in);
-                if (fe_->screen() == Screen::Main) {
-                    if (esc_sub_ == 2)
-                        flow_.resume();  // Zurück und Speichern schließen das Fenster, das Spiel geht weiter
-                    esc_sub_ = 0;
-                }
-            }
-        } else {
-            esc_sub_ = 0;
-        }
-        if (s.has_character()) {
-            game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
-            // Beim Verkaufsangebot ist der Zeiger leer, bis die Rückfrage beantwortet ist.
-            // Ein Upgrade des Schmieds zeigt er selbst am Zeiger.
-            if (!maps_.draw_cursor(*game_ui_, in.mouse_x, in.mouse_y) &&
-                !(interact_ && smith_.holding_upgrade(*interact_)))
-                hud_.draw_cursor(*game_ui_, trade_.window().offering() ? nullptr : &s.character(), in.mouse_x,
-                                 in.mouse_y);
-        }
-        draw_overlay(in);
-        const Clock tp;
-        r_->end_frame(shots_.empty() && !want_picture && !rec_due_ ? nullptr : &capture);
-        if (want_picture) saves_.picture().take(now_, capture);
-        performance_.add_present(tp.seconds() * 1000.0);
-        if (!shots_.empty() && !capture.empty())
-            log_line("Bild im Spiel: Zelle %d,%d Ebene %d, Zoom %.2f, %d Kreaturen und %d Objekte gezeichnet",
-                     hero.cell_x(), hero.cell_y(), hero.floor, view_.zoom, actors_->stats().creatures,
-                     actors_->stats().objects);
-        save_shots(capture);
-        handle_frontend_events();  // nach end_frame: Anzeigeänderungen gehen nicht mitten im Bild
-    } else {
-        menu_play_.menu_without_frame(in, menu_keys);
+    if (!begin_ui_frame()) {
+        menu_play_.menu_without_frame(in, gf.menu_keys);
+        return;
     }
+    draw_world(gun_art, objects, gf.day_minutes);
+    r_->set_filter(TextureFilter::Linear);
+    net_->draw_overlay(*r_, *game_ui_, fe_->ui_scale(r_->width(), r_->height()), s, view_, now_);
+    if (s.has_combat()) {  // Schadenszahlen über den Köpfen, unter der Oberfläche
+        game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+        r_->set_filter(TextureFilter::Linear);
+        combat_view_.draw(*game_ui_, s, view_);
+    }
+    // Schilder und Zeichen gehören zur Welt und liegen unter der Oberfläche.
+    if (interact_ && flow_.state() == State::Playing) draw_world_signs(in, gf.hud.over_ui);
+    if (s.has_character()) draw_interface(in, gf.day_minutes);
+    if (cinema_bars_ > 0) {
+        const float w = float(r_->width()), h = cinema_bars_ * float(r_->height()) / 768.0f;
+        r_->fill_rect(RectF{0, 0, w, h}, 0xff000000u);
+        r_->fill_rect(RectF{0, float(r_->height()) - h, w, h}, 0xff000000u);
+    }
+    if (interact_ && flow_.state() == State::Playing) draw_dialogs(in, gf);
+    // Übersichtskarte über der Oberfläche, unter dem Questbuch.
+    if (s.has_character() && flow_.state() == State::Playing && cinema_bars_ <= 0 &&
+        !(interact_ && interact_->window_open())) {
+        game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+        maps_.draw_overview(*game_ui_, s, interact_.get(), gf.day_minutes, settings_.opt.map_alpha,
+                            settings_.opt.explore_map != 0);
+        if (settings_.minimap && !original_ && !hud_.any_window_open() && !book_.is_open())
+            maps_.draw_minimap(*game_ui_, s, interact_.get(), {gf.day_minutes, settings_.opt.explore_map != 0});
+    }
+    // Questbuch über den Zeichen der Welt; solange ein Dialogfenster offen ist, ruht es dahinter.
+    if (s.has_character() && !(interact_ && interact_->window_open())) {
+        game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+        book_.draw(*game_ui_, s.character());
+        maps_.draw_world(*game_ui_, s, interact_.get(), gf.day_minutes);
+    }
+    saves_.picture().begin_frame(flow_.state());  // vor den Menüs: sie können noch in diesem Bild ins Spiel schalten
+    draw_game_menu(in, gf.esc_used);
+    if (s.has_character()) draw_game_cursor(in);
+    draw_overlay(in);
+    present_game(want_picture);
+}
+
+// Nacht und Verliesdunkel mit den Lichtquellen: einmal über die fertige Welt; alles Spätere (Namen, Schadenszahlen,
+// Oberfläche, Menüs) bleibt hell.
+void GameShell::draw_world(const scene::GunFx::Art& gun_art, std::vector<scene::SceneObject>& objects,
+                           double day_minutes) {
+    const Clock tr;
+    scene_->render(view_, game_time_, objects);
+    const int minute_of_day = int(day_minutes) % game::kMinutesPerDay;
+    effects_.draw_before_light(gun_art, minute_of_day);
+    std::vector<scene::LightSource> lights = scene_->lights();
+    effects_.add_lights(lights);
+    const scene::WorldLight light = scene::world_light(view_, *session_, lights, minute_of_day);
+    scene::draw_world_light(*r_, view_, light);
+    effects_.draw_after_light({*r_, *actor_models_, view_, cache_time_, *pages_, *lookup_}, light, minute_of_day,
+                              game_time_);
+    performance_.add_render(tr.seconds() * 1000.0);
+}
+
+void GameShell::draw_world_signs(const UiInput& in, bool over_ui) {
+    game::GameSession& s = *session_;
+    Ui& ui = *game_ui_;
+    ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+    r_->set_filter(TextureFilter::Linear);
+    if (in.mouse_x >= 0 && !interact_->window_open() && !over_ui) {
+        game::CellPos hc;
+        const bool hc_ok = game::screen_to_cell(s.terrain(), view_, in.mouse_x, in.mouse_y, s.game().hero().floor, hc);
+        const uint32_t foe = combat_view_.pick_drawn(s, actors_->hits(), in.mouse_x, in.mouse_y);
+        if (foe && s.has_combat()) s.combat().hover_ring(foe);
+        hover_ = interact_view_.pick(*interact_, s, actors_->hits(), in.mouse_x, in.mouse_y, hc_ok ? &hc : nullptr, foe,
+                                     manual() && window_->key_down(VK_MENU));
+    } else {
+        hover_ = InteractHover();
+    }
+    menu_play_.apply_loot_filter();
+    interact_view_.world(ui, *interact_, s, view_, actors_->hits(), hover_, in);
+}
+
+// Spieloberfläche über der Welt, unter den Dialogfenstern der Interaktion.
+void GameShell::draw_interface(const UiInput& in, double day_minutes) {
+    game::GameSession& s = *session_;
+    const game::Hero& hero = s.game().hero();
+    game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+    r_->set_filter(TextureFilter::Linear);
+    double gx = 0, gy = 0;  // Kompass: Ziel der neuesten Hauptquest
+    if (interact_ && interact_->compass_target(gx, gy))
+        hud_.set_compass(gx - hero.x, gy - hero.y);
+    else
+        hud_.set_compass(0, 0);
+    maps_.set_compass(hud_, s, interact_.get());
+    if (interact_) trade_.window().draw(*game_ui_, s.character(), interact_->trade().stock);
+    if (interact_) smith_.draw(*game_ui_, *interact_, s.character());
+    if (interact_) master_.draw(*game_ui_, *interact_, s.character());
+    if (interact_) horse_.draw(*game_ui_, *interact_, s);
+    chest_play_.window().draw(*game_ui_, s.character(), chest_play_.chest());
+    if (cinema_bars_ <= 0) hud_.draw(*game_ui_, s.character(), day_minutes);
+    if (interact_) trade_.window().draw_overlay(*game_ui_, s.character(), interact_->trade().stock);
+    if (interact_ && cinema_bars_ <= 0) smith_.draw_overlay(*game_ui_, hud_, *interact_, s.character());
+    if (interact_ && cinema_bars_ <= 0) master_.draw_overlay(*game_ui_, hud_, *interact_, s.character());
+    chest_play_.window().draw_overlay(*game_ui_, s.character(), chest_play_.chest());
+}
+
+void GameShell::draw_dialogs(const UiInput& in, const GameFrame& gf) {
+    game::GameSession& s = *session_;
+    Ui& ui = *game_ui_;
+    ui.begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+    r_->set_filter(TextureFilter::Linear);
+    UiInput below = in;
+    if (menu_play_.is_open()) below = UiInput(), below.mouse_x = in.mouse_x, below.mouse_y = in.mouse_y;
+    portal_view_.frame(ui, *interact_, s, view_, below);
+    interact_view_.frame(ui, *interact_, s, actors_->hits(), below);
+    if (hud_images_ && !menu_play_.is_open() && !interact_->window_open())
+        draw_ground_tip(ui, *hud_images_, ground_compare_lines(*interact_, hover_, s, tip_compare_), in);
+    if (menu_play_.is_open()) {
+        menu_play_.draw_menu(ui, in, gf.menu_keys);
+    }
+    achievements_.draw(ui, gf.dt);
+}
+
+// Menü im Spiel nach menus.md "The menu over a game (Esc)": Fenster mit fünf Zeilen; Optionen und Fenster der
+// Spielstände öffnen als eigene Bildschirme über dem Spiel, danach geht es zum Menü bzw. ins Spiel zurück.
+void GameShell::draw_game_menu(const UiInput& in, bool esc_used) {
+    if (flow_.state() != State::GameMenu) {
+        esc_sub_ = 0;
+        return;
+    }
+    const UiInput menu_in = esc_used ? UiInput() : in;
+    if (esc_sub_ == 0) {
+        fe_->frame_esc_menu(r_.get(), r_->width(), r_->height(), menu_in, !interact_->window_open());
+        return;
+    }
+    fe_->frame(r_.get(), r_->width(), r_->height(), in);
+    if (fe_->screen() == Screen::Main) {
+        if (esc_sub_ == 2) flow_.resume();  // Zurück und Speichern schließen das Fenster, das Spiel geht weiter
+        esc_sub_ = 0;
+    }
+}
+
+void GameShell::draw_game_cursor(const UiInput& in) {
+    game_ui_->begin(r_.get(), fe_->ui_scale(r_->width(), r_->height()), in);
+    // Beim Verkaufsangebot ist der Zeiger leer, bis die Rückfrage beantwortet ist.
+    // Ein Upgrade des Schmieds zeigt er selbst am Zeiger.
+    if (!maps_.draw_cursor(*game_ui_, in.mouse_x, in.mouse_y) && !(interact_ && smith_.holding_upgrade(*interact_)))
+        hud_.draw_cursor(*game_ui_, trade_.window().offering() ? nullptr : &session_->character(), in.mouse_x,
+                         in.mouse_y);
+}
+
+void GameShell::present_game(bool want_picture) {
+    Image capture;
+    const Clock tp;
+    r_->end_frame(shots_.empty() && !want_picture && !rec_due_ ? nullptr : &capture);
+    if (want_picture) saves_.picture().take(now_, capture);
+    performance_.add_present(tp.seconds() * 1000.0);
+    if (!shots_.empty() && !capture.empty()) {
+        const game::Hero& hero = session_->game().hero();
+        log_line("Bild im Spiel: Zelle %d,%d Ebene %d, Zoom %.2f, %d Kreaturen und %d Objekte gezeichnet",
+                 hero.cell_x(), hero.cell_y(), hero.floor, view_.zoom, actors_->stats().creatures,
+                 actors_->stats().objects);
+    }
+    save_shots(capture);
+    handle_frontend_events();  // nach end_frame: Anzeigeänderungen gehen nicht mitten im Bild
 }
 
 // Die eine Stelle für Sprünge (docs/architecture.md "Time and jumps"): jeder Wechsel der Szene kommt hier als Auftrag
@@ -1507,77 +1619,7 @@ void GameShell::draw_overlay(const UiInput& in) {
 }
 
 int GameShell::run() {
-    auto_ = autopilot_options();
-    if (auto_.on) open_autopilot();  // zuerst: sein Log nimmt alles auf
-    if (!auto_.record.empty()) rec_ = std::make_unique<Recorder>(auto_.record, auto_.record_tempo);
-    open_window();
-    // Mit dem GDI-Rückfall (Bildschirm aus oder gesperrt) dauert die Aufnahme Stunden (2 Bilder/s in 1920x1080).
-    if (rec_ && std::string(r_->name()) != "Direct3D 9")
-        throw std::runtime_error("Aufnahme braucht Direct3D 9 (Bildschirm an und entsperrt)");
-    open_frontend();
-    if (pilot_) saves_.set_original_dir(pilot_->no_originals_dir());
-    open_audio();
-    net_ = std::make_unique<NetPlay>(vfs_, settings_);
-    script_driver_.read_args();
-    PerformanceRun perf_run;
-    perf_run.autopilot = auto_.on || rec_;
-    perf_run.shot = !opt_.shot_path.empty();
-    perf_run.script = script_driver_.on();
-    performance_.open(perf_run, settings_, *r_, *net_);
-    if (const char* t = arg_value("-turbo")) turbo_ = (std::max)(1, std::atoi(t));
-    start_tp_ = arg_value("-tp");
-    start_wear_ = arg_value("-wear");
-    weather_arg_ = arg_value("-weather");
-    if (const char* d = arg_value("-daytime")) {
-        int h = 0, m = 0;
-        if (std::sscanf(d, "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60) day_start_ = h * 60 + m;
-    }
-    // Kopflos nur jedes 30. Bild und wo er hinsieht; die Aufnahme dazu jedes Videobild.
-    if (auto_.on) turbo_ = auto_.showcase ? 1 : 30;
-    menu_play_.init_menu(weather_arg_);
-    const bool fixed = auto_.on || turbo_ > 1 || (script_driver_.on() && !arg_flag("-realtime"));
-    tempo_ = flow::ShowcaseTempo(auto_.speed, auto_.sound);
-    if (auto_.showcase && arg_flag("-showcase-sound") && !auto_.sound)
-        log_line("Schaufenster: Ton nur bei Tempo 1, dieser Lauf bleibt stumm");
-    flow_.start(!arg_flag("-no-logos"));
-    // -class: gleich ins Spiel (ohne Menü), -uw: Unterwelt-Feldzug.
-    const bool host_arg = arg_flag("-host");
-    const char* join_arg = arg_value("-join");
-    if (const char* cls = (host_arg || join_arg) ? nullptr : arg_value("-class")) {
-        flow_.take_requests();
-        flow_.start(false);
-        game::HeroChoice h;
-        h.hero_class = uint32_t(std::atoi(cls));
-        h.underworld = arg_flag("-uw");
-        flow_.start_game(h);
-    }
-    // Mehrspieler ohne Menü: -host [-session NAME] [-max-players N] oder -join HOST:PORT, Held mit -class (Vorgabe
-    // Seraphim), -uw, -difficulty.
-    if (host_arg || join_arg) {
-        flow_.take_requests();
-        flow_.start(false);
-        game::HeroChoice h;
-        h.hero_class = arg_value("-class") ? uint32_t(std::atoi(arg_value("-class"))) : 1u;
-        h.underworld = arg_flag("-uw");
-        h.difficulty = arg_value("-difficulty") ? std::atoi(arg_value("-difficulty")) : 0;
-        MultiplayerChoice c;
-        c.mode = host_arg ? MultiplayerChoice::Mode::Host : MultiplayerChoice::Mode::Join;
-        c.address = join_arg ? join_arg : "";
-        c.session_name = arg_value("-session") ? arg_value("-session") : "Sacred";
-        c.max_players = arg_value("-max-players") ? std::atoi(arg_value("-max-players")) : net::kDefaultMaxPlayers;
-        c.player_name = net_->player_name();
-        now_ = 0;
-        start_multiplayer(h, c);
-    }
-    const std::string from_slot = std::to_string(kFromSlot);
-    const char* load = pilot_ && !auto_.from.empty() ? from_slot.c_str() : arg_value("-load");
-    if (const char* slot = (host_arg || join_arg) ? nullptr : load) {
-        flow_.take_requests();
-        flow_.start(false);
-        begin_load(std::atoi(slot));
-    }
-    handle_requests();
-
+    const bool fixed = start_run();
     Clock clock;
     double last = 0, flow_ms = 0;
     bool shot_done = false;
@@ -1595,109 +1637,34 @@ int GameShell::run() {
         const double frame_ms = (now - last) * 1000.0;
         last = now;
         flow_ms += dt * 1000.0;
-        if (opt_.quit_after > 0 && (fixed ? flow_ms / 1000.0 : now) > opt_.quit_after) break;
-        if (auto_.on) {
-            window_->take_fullscreen_toggle();  // Alt+Enter wirkungslos
-        } else if (display_->handle_toggle(*window_, *r_) && fe_) {
-            // Alt+Enter merkt sich den Modus wie die Optionen (sacred.ini), damit der nächste Start so beginnt.
-            UiSettings s = fe_->settings();
-            s.mode = r_->display().mode;
-            fe_->set_settings(s);
-            if (settings_file_allowed() && !save_settings(ini_, s))
-                log_line("Sitzung: Anzeigemodus nicht gespeichert (%s)", ini_.c_str());
-        }
+        const double run_seconds = fixed ? flow_ms / 1000.0 : now;
+        if (opt_.quit_after > 0 && run_seconds > opt_.quit_after) break;
+        handle_display_toggle();
 
         // Eingabe: Fenster, mit Testskript dessen Vorgaben.
         const State st = flow_.state();
-        const bool film = st == State::Logos || st == State::Movie;
-        if (auto_.showcase) {  // + und - sind die einzigen echten Eingaben, die etwas tun (außer Esc)
-            const int before = tempo_.speed();
-            tempo_.press(window_->take_plus_minus());
-            if (tempo_.speed() != before)
-                log_line("Schaufenster: Tempo %s", flow::showcase_speed_caption(tempo_.speed()).c_str());
-        }
-        sf_ = flow::ScriptFrame();
-        if (pilot_) {
-            flow::Autopilot& ap = pilot_->pilot();
-            sf_ = ap.frame(*pilot_);
-            for (const std::string& p : sf_.shots) shots_.push_back(p);
-            if (ap.result() != flow::AutopilotResult::Running) {
-                // Kopflos endet der Lauf nach dem letzten Bild; das Schaufenster zeigt das Ergebnis 10 s.
-                if (done_at_ < 0) done_at_ = now;
-                if (!auto_.showcase) quit_ = sf_.quit;
-                if (auto_.showcase && !auto_.hold && now - done_at_ > 10.0) quit_ = true;
-            }
-            // Im Schaufenster beenden Esc und das Schließen den Lauf; sonst ändert keine echte Eingabe etwas.
-            if (auto_.showcase && window_->key_down(VK_ESCAPE)) quit_ = true;
-        } else if (script_driver_.on()) {
-            sf_ = script_driver_.frame(flow_ms, flow::state_name(st));
-            for (const std::string& p : sf_.shots) shots_.push_back(p);
-            if (sf_.quit) quit_ = true;
-        }
+        take_script_frame(now, flow_ms, st);
         const bool manual = this->manual();
         if (manual) performance_key();
         const FrameInput frame = input_.read({*window_, *r_, sf_, manual}, keys_, dt);
         shift_ = frame.shift;
         ctrl_ = frame.ctrl;
         const UiInput& in = frame.ui;
-        if (!opt_.shot_path.empty() && !shot_done && (fixed ? flow_ms / 1000.0 : now) >= opt_.shot_at) {
+        if (!opt_.shot_path.empty() && !shot_done && run_seconds >= opt_.shot_at) {
             shots_.push_back(opt_.shot_path);
             shot_done = true;
         }
-
-        // Zeitraffer: Bilder mit Eingaben zeichnen immer, Dialogfenster werten Klicks beim Zeichnen aus.
-        const bool input = in.mouse_down || in.mouse_released || in.key_enter || in.key_escape || !in.typed.empty() ||
-                           menu_play_.is_open();
-        // A recording leaves out the films and 9 of 10 steps of a rest: the hero only stands there.
-        const bool cut = film || (pilot_ && pilot_->pilot().idle_frame());
-        if (auto_.on && !cut) ++video_steps_;
-        rec_due_ = rec_ && !cut && rec_->step();
-        if (auto_.showcase) {
-            // Menüs und Ladebilder werten Klicks beim Zeichnen aus und bleiben ganz; ausgelassen wird nur in Spiel
-            // und Filmen.
-            const bool forced = input || sf_.look || !shots_.empty() || !(st == State::Playing || film);
-            draw_ = tempo_.draws(clock.seconds(), film, done_at_ >= 0, forced);
-        } else {
-            draw_ = rec_due_ || turbo_ <= 1 || st != State::Playing || input || sf_.look || !shots_.empty() ||
-                    turbo_frame_++ % uint32_t(turbo_) == 0;
-        }
-        // Headless nobody looks at the frames: only saved pictures get pixels. Direct3D 9 also draws every 100th drawn
-        // frame, so the run still goes through the renderer and the taskbar preview moves. A recording gives its video
-        // frames pixels too.
-        if (auto_.on && !auto_.showcase) {
-            const bool sample = !rec_ && draw_ && std::string(r_->name()) == "Direct3D 9" && drawn_frames_++ % 100 == 0;
-            r_->set_raster(sample || rec_due_ || !shots_.empty());
-        }
+        choose_drawing(in, st, clock);
         if (st != State::Playing) performance_.restart_window();        // Messfenster nur über Spielbilder
         window_->set_mouse_capture(st == State::Playing && !auto_.on);  // nur im laufenden Spiel, nicht in Menüs
-        switch (st) {
-            case State::Logos:
-            case State::Movie:
-                frame_movie();
-                break;
-            case State::Menu:
-                frame_menu(in);
-                break;
-            case State::Loading:
-                frame_loading();
-                break;
-            case State::Startup:
-                frame_startup();
-                break;
-            case State::Playing:
-            case State::GameMenu:
-                frame_game(in, dt);
-                if (st == State::Playing && session_)
-                    performance_.log_fps(now, frame_ms,
-                                         {view_, *session_, *scene_, *actors_, *actor_models_, *lookup_,
-                                          *item_pictures_, *window_, r_->name()});
-                break;
-            case State::Quit:
-                quit_ = true;
-                break;
-        }
+        frame_state(st, in, dt);
+        if (st == State::Playing && session_)
+            performance_.log_fps(
+                now, frame_ms,
+                {view_, *session_, *scene_, *actors_, *actor_models_, *lookup_, *item_pictures_, *window_, r_->name()});
         handle_requests();
         if (auto_.showcase) {
+            const bool film = st == State::Logos || st == State::Movie;
             const double due = tempo_.wait_until(clock.seconds(), film, done_at_ >= 0);
             while (clock.seconds() < due) sleep_ms(1);
         }
@@ -1705,6 +1672,43 @@ int GameShell::run() {
             !pilot_)
             break;
     }
+    return finish_run();
+}
+
+// Fenster, Ton, Menü und die Schalter der Befehlszeile. true: die Zeit läuft in festen Schritten.
+bool GameShell::start_run() {
+    auto_ = autopilot_options();
+    if (auto_.on) open_autopilot();  // zuerst: sein Log nimmt alles auf
+    if (!auto_.record.empty()) rec_ = std::make_unique<Recorder>(auto_.record, auto_.record_tempo);
+    open_window();
+    // Mit dem GDI-Rückfall (Bildschirm aus oder gesperrt) dauert die Aufnahme Stunden (2 Bilder/s in 1920x1080).
+    if (rec_ && std::string(r_->name()) != "Direct3D 9")
+        throw std::runtime_error("Aufnahme braucht Direct3D 9 (Bildschirm an und entsperrt)");
+    open_frontend();
+    if (pilot_) saves_.set_original_dir(pilot_->no_originals_dir());
+    open_audio();
+    net_ = std::make_unique<NetPlay>(vfs_, settings_);
+    script_driver_.read_args();
+    PerformanceRun perf_run;
+    perf_run.autopilot = auto_.on || rec_;
+    perf_run.shot = !opt_.shot_path.empty();
+    perf_run.script = script_driver_.on();
+    performance_.open(perf_run, settings_, *r_, *net_);
+    read_start_args();
+    // Kopflos nur jedes 30. Bild und wo er hinsieht; die Aufnahme dazu jedes Videobild.
+    if (auto_.on) turbo_ = auto_.showcase ? 1 : 30;
+    menu_play_.init_menu(weather_arg_);
+    const bool fixed = auto_.on || turbo_ > 1 || (script_driver_.on() && !arg_flag("-realtime"));
+    tempo_ = flow::ShowcaseTempo(auto_.speed, auto_.sound);
+    if (auto_.showcase && arg_flag("-showcase-sound") && !auto_.sound)
+        log_line("Schaufenster: Ton nur bei Tempo 1, dieser Lauf bleibt stumm");
+    flow_.start(!arg_flag("-no-logos"));
+    start_from_args();
+    handle_requests();
+    return fixed;
+}
+
+int GameShell::finish_run() {
     movie_.reset();
     if (auto_.on)
         log_line("Autopilot: %.0f s Video in 1x (ohne Filme, Rast gekürzt)", double(video_steps_) / Recorder::kFps);
@@ -1715,6 +1719,149 @@ int GameShell::run() {
     // Vorzeitig beendet (Fenster geschlossen, Zeitgrenze von außen): wie ein Hänger.
     const flow::AutopilotResult result = pilot_->pilot().result();
     return int(result == flow::AutopilotResult::Running ? flow::AutopilotResult::Stuck : result);
+}
+
+void GameShell::frame_state(State st, const UiInput& in, double dt) {
+    switch (st) {
+        case State::Logos:
+        case State::Movie:
+            frame_movie();
+            break;
+        case State::Menu:
+            frame_menu(in);
+            break;
+        case State::Loading:
+            frame_loading();
+            break;
+        case State::Startup:
+            frame_startup();
+            break;
+        case State::Playing:
+        case State::GameMenu:
+            frame_game(in, dt);
+            break;
+        case State::Quit:
+            quit_ = true;
+            break;
+    }
+}
+
+void GameShell::read_start_args() {
+    if (const char* t = arg_value("-turbo")) turbo_ = (std::max)(1, std::atoi(t));
+    start_tp_ = arg_value("-tp");
+    start_wear_ = arg_value("-wear");
+    weather_arg_ = arg_value("-weather");
+    if (const char* d = arg_value("-daytime")) {
+        int h = 0, m = 0;
+        if (std::sscanf(d, "%d:%d", &h, &m) == 2 && h >= 0 && h < 24 && m >= 0 && m < 60) day_start_ = h * 60 + m;
+    }
+}
+
+// -class: gleich ins Spiel (ohne Menü), -uw: Unterwelt-Feldzug. Mehrspieler ohne Menü: -host [-session NAME]
+// [-max-players N] oder -join HOST:PORT, Held mit -class (Vorgabe Seraphim), -uw, -difficulty.
+void GameShell::start_from_args() {
+    const bool host_arg = arg_flag("-host");
+    const char* join_arg = arg_value("-join");
+    if (host_arg || join_arg) {
+        flow_.take_requests();
+        flow_.start(false);
+        game::HeroChoice h;
+        h.hero_class = arg_value("-class") ? uint32_t(std::atoi(arg_value("-class"))) : 1u;
+        h.underworld = arg_flag("-uw");
+        h.difficulty = arg_value("-difficulty") ? std::atoi(arg_value("-difficulty")) : 0;
+        MultiplayerChoice c;
+        c.mode = host_arg ? MultiplayerChoice::Mode::Host : MultiplayerChoice::Mode::Join;
+        c.address = join_arg ? join_arg : "";
+        c.session_name = arg_value("-session") ? arg_value("-session") : "Sacred";
+        c.max_players = arg_value("-max-players") ? std::atoi(arg_value("-max-players")) : net::kDefaultMaxPlayers;
+        c.player_name = net_->player_name();
+        now_ = 0;
+        start_multiplayer(h, c);
+        return;
+    }
+    if (const char* cls = arg_value("-class")) {
+        flow_.take_requests();
+        flow_.start(false);
+        game::HeroChoice h;
+        h.hero_class = uint32_t(std::atoi(cls));
+        h.underworld = arg_flag("-uw");
+        flow_.start_game(h);
+    }
+    const std::string from_slot = std::to_string(kFromSlot);
+    if (const char* slot = pilot_ && !auto_.from.empty() ? from_slot.c_str() : arg_value("-load")) {
+        flow_.take_requests();
+        flow_.start(false);
+        begin_load(std::atoi(slot));
+    }
+}
+
+void GameShell::handle_display_toggle() {
+    if (auto_.on) {
+        window_->take_fullscreen_toggle();  // Alt+Enter wirkungslos
+        return;
+    }
+    if (!display_->handle_toggle(*window_, *r_) || !fe_) return;
+    // Alt+Enter merkt sich den Modus wie die Optionen (sacred.ini), damit der nächste Start so beginnt.
+    UiSettings s = fe_->settings();
+    s.mode = r_->display().mode;
+    fe_->set_settings(s);
+    if (settings_file_allowed() && !save_settings(ini_, s))
+        log_line("Sitzung: Anzeigemodus nicht gespeichert (%s)", ini_.c_str());
+}
+
+// Die Eingaben des Autopiloten oder des Testskripts für dieses Bild in sf_.
+void GameShell::take_script_frame(double now, double flow_ms, State st) {
+    if (auto_.showcase) {  // + und - sind die einzigen echten Eingaben, die etwas tun (außer Esc)
+        const int before = tempo_.speed();
+        tempo_.press(window_->take_plus_minus());
+        if (tempo_.speed() != before)
+            log_line("Schaufenster: Tempo %s", flow::showcase_speed_caption(tempo_.speed()).c_str());
+    }
+    sf_ = flow::ScriptFrame();
+    if (pilot_) {
+        flow::Autopilot& ap = pilot_->pilot();
+        sf_ = ap.frame(*pilot_);
+        for (const std::string& p : sf_.shots) shots_.push_back(p);
+        if (ap.result() != flow::AutopilotResult::Running) {
+            // Kopflos endet der Lauf nach dem letzten Bild; das Schaufenster zeigt das Ergebnis 10 s.
+            if (done_at_ < 0) done_at_ = now;
+            if (!auto_.showcase) quit_ = sf_.quit;
+            if (auto_.showcase && !auto_.hold && now - done_at_ > 10.0) quit_ = true;
+        }
+        // Im Schaufenster beenden Esc und das Schließen den Lauf; sonst ändert keine echte Eingabe etwas.
+        if (auto_.showcase && window_->key_down(VK_ESCAPE)) quit_ = true;
+    } else if (script_driver_.on()) {
+        sf_ = script_driver_.frame(flow_ms, flow::state_name(st));
+        for (const std::string& p : sf_.shots) shots_.push_back(p);
+        if (sf_.quit) quit_ = true;
+    }
+}
+
+// Zeitraffer: Bilder mit Eingaben zeichnen immer, Dialogfenster werten Klicks beim Zeichnen aus.
+void GameShell::choose_drawing(const UiInput& in, State st, const Clock& clock) {
+    const bool film = st == State::Logos || st == State::Movie;
+    const bool input = in.mouse_down || in.mouse_released || in.key_enter || in.key_escape || !in.typed.empty() ||
+                       menu_play_.is_open();
+    // A recording leaves out the films and 9 of 10 steps of a rest: the hero only stands there.
+    const bool cut = film || (pilot_ && pilot_->pilot().idle_frame());
+    if (auto_.on && !cut) ++video_steps_;
+    rec_due_ = rec_ && !cut && rec_->step();
+    if (auto_.showcase) {
+        // Menüs und Ladebilder werten Klicks beim Zeichnen aus und bleiben ganz; ausgelassen wird nur in Spiel
+        // und Filmen.
+        const bool forced = input || sf_.look || !shots_.empty() || !(st == State::Playing || film);
+        draw_ = tempo_.draws(clock.seconds(), film, done_at_ >= 0, forced);
+    } else {
+        draw_ = rec_due_ || turbo_ <= 1 || st != State::Playing || input || sf_.look || !shots_.empty() ||
+                turbo_frame_++ % uint32_t(turbo_) == 0;
+    }
+    // Headless nobody looks at the frames: only saved pictures get pixels. Direct3D 9 also draws every 100th drawn
+    // frame, so the run still goes through the renderer and the taskbar preview moves. A recording gives its video
+    // frames pixels too.
+    if (auto_.on && !auto_.showcase) {
+        const bool sample = !rec_ && draw_ && std::string(r_->name()) == "Direct3D 9" && drawn_frames_++ % 100 == 0;
+        r_->set_raster(sample || rec_due_ || !shots_.empty());
+    }
 }
 
 void GameShell::start_multiplayer(const game::HeroChoice& h, const MultiplayerChoice& c) {
