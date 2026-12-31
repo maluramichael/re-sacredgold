@@ -65,7 +65,7 @@ Entscheidung (06.12.2026): Menü sofort klickbar, Taste C, HUD an den Rändern, 
 - Schatten der Figuren seit 06.12.2026 (module-game); Kompass ohne Pins und Sonar (S6).
 - Laufen (S8, module-game "Laufen gegen das Original"): Befehl ohne die Verzögerung des Welttakts, Ausweichen bei gehaltener Taste vereinfacht, Kreaturen ohne Überblenden.
 - First fight (SAC-3416, 323 counted goblins, no pictures: the comparison is one of numbers): the whole time from the first to the deadly blow on a goblin of level 2 is 3.45 s in the original (99 % range 3.12 to 3.78) and 3.10 s in the engine. 0.31 s of it are changes between the four goblins around her and walks, which the duel of `combat_first_fight_vs_original` does not have; the time in the chain of blows agrees (3.14 against 3.10 s). Not compared: how she changes between several foes. In multiplayer the survival bonus of a guest goes on the damage after the resistance instead of before it, because the packet of a strike has no field for it.
-- The walk of `s8-laufen` (SAC-7763, original and engine with the same inputs at 60 frames per second, 38.8 s): the heroes are never more than 53 units (one cell) apart, at the pictures `s8-e1` to `s8-h2-run` 5 to 21. The 53 units stand at `s8-h2`: the original ends at 174654,136230, the engine at 174654,136283, the cell beside it, because the camera stands 16 pixels off at the click (`s8-h1`: hero 174547,136444 against 174547,136459) and both take the middle of the cell. The causes are the ones above: orders without the delay of the world tick, and the stop at a fence.
+- The native `s8-laufen` walk stays within 53 world units over 38.8 seconds and ends in adjacent cells. See [the trace and the ten pictures](#9-s8-walk-comparison) for the differences in cell order, timing and camera position.
 - The hero can turn round a few times between two cells before he goes on, as in the original (SAC-6743). The search takes the long way round when the corner fault closes a free cell (`0x4FB025`, `0x4FB051`), and it is repeated at the first way point (`0x4F4770`, call at `0x4F6426`); nothing in the original ends such a walk or keeps the old way, `Creature_OrderWay` (`0x4F7710`) always takes the new one. Until 30.12.2026 our hero did it for ever, because a way point counted as passed when he had just reached it. The original asks for a longer step (`0x5954CD`) and gets free. Example: from 42261,256280 to 42042,255634 on the ground, test `walk_to_and_fro`, scenario `walk-to-and-fro.txt`. In the original creatures on the way change it from run to run: of five runs two arrived (after 200 and 421 frames), one was still under way when the record ended (529 frames, the first 400 of them with 28 searches between the cells 787,4774 and 787,4777), in two the game ended the walk early, the reason was not looked for. At 25 frames per second the three runs that were not ended early arrived after 111 to 123 frames.
 - Die Feuerschalen auf dem Platz vor der Kapelle brennen nicht; die Figuren am Platz stehen an anderen Stellen (Bildvergleich S8, 07.12.2026).
 - Bäume vor dem Helden werden nicht ausgeblendet.
@@ -179,3 +179,29 @@ Belege an der Exe für Phasen (Kunst 1):
 - Landeplatz ist die letzte Zelle, die für die Figur begehbar ist (`0x636DB0`).
 
 Die Exe nimmt beim Erzeugen die Typen 1820 und 3268 von den Anforderungen an Attribute und Fertigkeiten aus (`0x5D48E3` bis `0x5D4905`, die Stufe rechnet sie bei `0x5D49AB` neu). In 2.28 stehen dort ohnehin nur Nullen, die Engine braucht die Ausnahme nicht.
+
+## 9. S8 walk comparison
+
+Measured on 31 December 2026 using the existing GOG 2.28 recording `oracle-native/s8-laufen` ([scenario and trace format](slice.md)) and a Windows replay of [`tools/play/s8-laufen.txt`](../tools/play/s8-laufen.txt) in original mode. The scripts use the same cursor points and button sequence, with the original's inputs placed between world ticks. The two traces are aligned at their first hero sample, then compared by simulation frame at 60 Hz. The engine writes only changes, so each omitted hero frame carries forward the last sample. Cells include the floor and are derived from the logged whole-unit positions using 53.66563 units per cell (`0x892044`, conversion at `0x6224E0`).
+
+- The hero occupies the same cell and floor in 1,659 of 2,330 frames. The original records 87 cell visits and the engine records 111, counting return visits and collapsing consecutive samples in the same cell. The horizontal distance is 16.6 units at the median and 53.0 units at its maximum. The original stops at `(3254, 2538, 0)` and the engine at `(3254, 2539, 0)`.
+- The engine first moves five frames (83 ms) earlier and reaches the ground floor four frames (67 ms) later. For the 50 shared cells visited exactly once and traced from entry to exit on both sides, the engine enters 9 frames earlier to 11 frames later and spends 21 frames fewer to 6 frames more in a cell. These timing ranges describe this run. They leave out unmatched, repeated and partially observed visits.
+
+Each image number is the integer number of pixels per thousand that differ by more than 24 in any RGB channel at 1024 × 768. Both columns exclude the rectangle from `(440, 250)` to `(590, 450)`, with the upper bounds excluded. The native column compares the two scripted captures as drawn. Hero and camera offsets are samples at the native shot marker's elapsed frame, with camera values given as engine minus original in world-view pixels. The legacy column comes from `sacred_test <game folder> walk`. Its `walk_pictures_vs_oracle` case uses the older `s8-walk` files and renders at the recorded original camera and hero position.
+
+| Shot | Hero gap (world units) | Camera offset (x, y) | Native (‰) | Legacy (‰) | Legacy limit (‰) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `s8-e1` | 17.0 | +11, −5 | 675 | 640 | 1000 |
+| `s8-e2` | 15.3 | −4, −9 | 660 | 33 | 60 |
+| `s8-f1` | 19.2 | +15, −10 | 705 | 46 | 80 |
+| `s8-f2` | 17.5 | +8, −11 | 690 | 20 | 50 |
+| `s8-f3` | 10.2 | +7, +5 | 643 | 32 | 60 |
+| `s8-g1` | 5.4 | +3, +3 | 627 | 34 | 60 |
+| `s8-h1-held` | 5.0 | −6, +2 | 690 | 846 | 1000 |
+| `s8-h1` | 15.0 | −16, +7 | 715 | 946 | 1000 |
+| `s8-h2-run` | 21.4 | −16, +8 | 711 | 851 | 1000 |
+| `s8-h2` | 53.0 | −47, +24 | 759 | 938 | 1000 |
+
+The legacy limit of 1000 displays a result without enforcing image agreement. The legacy `s8-e1` rendering cuts away the chapel, while the façade is visible in both native captures. The four legacy `h` pictures show a haze absent from the native series. Its source is unknown. The braziers are lit only in the original where they are in view (`s8-e1` through `s8-f2`), and the novice stands in different places in `s8-f1` and the `h` pictures.
+
+At the final click after `s8-h1`, the engine camera is 16 pixels left and 7 pixels down from the original's recorded camera. At `s8-h2` the two end positions are one cell apart and the camera offset reaches `(−47, +24)`. Applying just that measured translation drops the native difference in the patch `160 ≤ x < 800`, `120 ≤ y < 240` from 759 to 11 per mille. Raw native image scores therefore include the effect of framing. They are measurements of one route, with no new pass/fail limits.
