@@ -153,18 +153,21 @@ private:
     void drink(game::HeroCharacter& hero, int kind, HudFrame& out);
     // The parts of frame(). A bool result: the press is used up.
     void frame_keys(const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
-    bool over_bar_or_windows(Ui& ui, const HudInput& in, game::HeroCharacter& hero);
+    bool over_bar_or_windows(Ui& ui, const HudInput& in, game::HeroCharacter& hero) const;
     bool frame_art_slots(Ui& ui, const HudInput& in, game::HeroCharacter& hero);
     void click_stats(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
-    void frame_equipment(Ui& ui, const HudInput& in, game::HeroCharacter& hero, const rules::RequirementInput& who,
-                         HudFrame& out);
-    void frame_backpack(Ui& ui, const HudInput& in, game::HeroCharacter& hero, const rules::RequirementInput& who,
-                        HudFrame& out);
-    bool frame_bar(Ui& ui, const HudInput& in, game::HeroCharacter& hero, const rules::RequirementInput& who,
-                   HudFrame& out);
+    // What the parts of frame() that move items work on: the input, the hero, what he may wear and the result.
+    struct FramePass {
+        const HudInput& in;
+        game::HeroCharacter& hero;
+        const rules::RequirementInput& who;
+        HudFrame& out;
+    };
+    void frame_equipment(Ui& ui, const FramePass& p);
+    void frame_backpack(Ui& ui, const FramePass& p);
+    bool frame_bar(Ui& ui, const FramePass& p);
     bool frame_bar_buttons(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
-    bool frame_weapon_set(Ui& ui, const HudInput& in, game::HeroCharacter& hero, const rules::RequirementInput& who,
-                          HudFrame& out);
+    bool frame_weapon_set(Ui& ui, const FramePass& p);
     bool frame_belt(Ui& ui, const HudInput& in, game::HeroCharacter& hero, HudFrame& out);
     void tip_column(Ui& ui, const HudInput& in, game::HeroCharacter& hero);
     // Reiter, Sortierknopf und Kunstseite (hud_pages.cpp). true: der Druck ist verbraucht.

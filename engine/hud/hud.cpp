@@ -240,6 +240,7 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
     mouse_y_ = in.mouse_y;
     const UiScale& us = ui.scale();
     const rules::RequirementInput who = hero.requirements();
+    const FramePass pass{in, hero, who, out};
     const int n = bar_slots(hero.level());
     frame_keys(in, hero, out);
 
@@ -272,15 +273,15 @@ HudFrame Hud::frame(Ui& ui, const HudInput& in, game::HeroCharacter& hero, doubl
         used = press;
     }
     if (!used && inventory_ && over_panel(us, in, Panel::Equipment, kEquipmentWindow)) {
-        frame_equipment(ui, in, hero, who, out);
+        frame_equipment(ui, pass);
         used = press;
     }
     if (!used) used = frame_pages(ui, in, hero, out);
     if (!used && inventory_ && over_panel(us, in, Panel::Backpack, kBackpackWindow)) {
-        if (page_ == 0 && over_panel(us, in, Panel::Backpack, kGridRect)) frame_backpack(ui, in, hero, who, out);
+        if (page_ == 0 && over_panel(us, in, Panel::Backpack, kGridRect)) frame_backpack(ui, pass);
         used = press;
     }
-    if (!used) used = frame_bar(ui, in, hero, who, out);
+    if (!used) used = frame_bar(ui, pass);
     if (!used) tip_column(ui, in, hero);
     // A click into the world with an item on the pointer throws it down (0x6176CE): the caller does it, throw_held.
     if (!over_ui && in.left_pressed && hero.inventory().held()) {
@@ -314,7 +315,7 @@ void Hud::frame_keys(const HudInput& in, game::HeroCharacter& hero, HudFrame& ou
     if (in.key_potion) drink(hero, 0, out);
 }
 
-bool Hud::over_bar_or_windows(Ui& ui, const HudInput& in, game::HeroCharacter& hero) {
+bool Hud::over_bar_or_windows(Ui& ui, const HudInput& in, game::HeroCharacter& hero) const {
     const UiScale& us = ui.scale();
     bool over_ui = in.mouse_x >= 0 && in.mouse_y >= 0 && over_bar(us, in.mouse_x, in.mouse_y);
     game::fill_art_bar(hero);
@@ -377,13 +378,12 @@ void Hud::click_stats(Ui& ui, const HudInput& in, game::HeroCharacter& hero, Hud
     }
 }
 
-void Hud::frame_equipment(Ui& ui, const HudInput& in, game::HeroCharacter& hero, const rules::RequirementInput& who,
-                          HudFrame& out) {
-    game::HeroInventory& inv = hero.inventory();
-    const int cls = hero.hero_class();
+void Hud::frame_equipment(Ui& ui, const FramePass& p) {
+    game::HeroInventory& inv = p.hero.inventory();
+    const int cls = p.hero.hero_class();
     for (int s = 0; s < 18; ++s) {
         const RectF r = equip_slot(cls, s);
-        if (r.w <= 0 || !over_panel(ui.scale(), in, Panel::Equipment, r)) continue;
+        if (r.w <= 0 || !over_panel(ui.scale(), p.in, Panel::Equipment, r)) continue;
         const uint32_t id = inv.equipped(s);
         if (id && !inv.held()) {
             tip_item_ = id;
@@ -391,39 +391,38 @@ void Hud::frame_equipment(Ui& ui, const HudInput& in, game::HeroCharacter& hero,
             tip_y_ = r.y;
             tip_anchor_ = kEqA;
         } else if (!id && !inv.held()) {
-            tip_text_ = hero.data().texts.text_by_name(equip_slot_text(s));
+            tip_text_ = p.hero.data().texts.text_by_name(equip_slot_text(s));
             tip_x_ = r.x;
             tip_y_ = r.y;
             tip_anchor_ = kEqA;
         }
-        if (in.left_pressed) {
+        if (p.in.left_pressed) {
             if (inv.held()) {
                 const uint8_t cat = held_category(inv);
-                report_put(out, "anlegen", cat, inv.equip_held(s, who));
+                report_put(p.out, "anlegen", cat, inv.equip_held(s, p.who));
             } else if (id)
-                report(out, "abnehmen", inv.pick_up(id));
-        } else if (in.right_pressed && id && !inv.held()) {
+                report(p.out, "abnehmen", inv.pick_up(id));
+        } else if (p.in.right_pressed && id && !inv.held()) {
             const uint8_t cat = item_category(inv, id);
-            report_put(out, "in den Rucksack", cat, inv.unequip_to_backpack(s));
+            report_put(p.out, "in den Rucksack", cat, inv.unequip_to_backpack(s));
         }
         return;
     }
 }
 
-void Hud::frame_backpack(Ui& ui, const HudInput& in, game::HeroCharacter& hero, const rules::RequirementInput& who,
-                         HudFrame& out) {
-    game::HeroInventory& inv = hero.inventory();
+void Hud::frame_backpack(Ui& ui, const FramePass& p) {
+    game::HeroInventory& inv = p.hero.inventory();
     float vx = 0, vy = 0;
-    to_panel(ui.scale(), Panel::Backpack, in.mouse_x, in.mouse_y, vx, vy);
+    to_panel(ui.scale(), Panel::Backpack, p.in.mouse_x, p.in.mouse_y, vx, vy);
     int cx = -1, cy = -1;
     if (const game::InventoryItem* h = inv.held_item()) {
         // Zelle unter dem Zeiger weniger dem Versatz des gehaltenen Gegenstands (0x655810).
         const float ox = vx - held_offset(h->size.width), oy = vy - held_offset(h->size.height);
         cx = int(std::floor((ox - kGridX) / kCell));
         cy = int(std::floor((oy - kGridY) / kCell));
-        if (in.left_pressed) {
+        if (p.in.left_pressed) {
             const uint8_t cat = held_category(inv);
-            report_put(out, "ablegen", cat, inv.drop_at(cx, cy));
+            report_put(p.out, "ablegen", cat, inv.drop_at(cx, cy));
         }
         return;
     }
@@ -435,21 +434,20 @@ void Hud::frame_backpack(Ui& ui, const HudInput& in, game::HeroCharacter& hero, 
     tip_x_ = kGridX + kCell * float(g->x + g->size.width) + 16;
     tip_y_ = kGridY + kCell * float(g->y) + 16;
     tip_anchor_ = kBagA;
-    if (in.left_pressed)
-        report(out, "aufnehmen", inv.pick_up(id));
-    else if (in.right_pressed && inv.item(id)->category == rules::cat::Rune) {
-        if (hero.read_rune(id)) tip_item_ = 0;
-    } else if (in.right_pressed) {
+    if (p.in.left_pressed)
+        report(p.out, "aufnehmen", inv.pick_up(id));
+    else if (p.in.right_pressed && inv.item(id)->category == rules::cat::Rune) {
+        if (p.hero.read_rune(id)) tip_item_ = 0;
+    } else if (p.in.right_pressed) {
         const uint8_t cat = item_category(inv, id);
-        report_put(out, "anlegen", cat, inv.equip_from_backpack(id, who));
+        report_put(p.out, "anlegen", cat, inv.equip_from_backpack(id, p.who));
     }
 }
 
-bool Hud::frame_bar(Ui& ui, const HudInput& in, game::HeroCharacter& hero, const rules::RequirementInput& who,
-                    HudFrame& out) {
-    bool used = frame_bar_buttons(ui, in, hero, out);
-    if (frame_weapon_set(ui, in, hero, who, out)) used = true;
-    if (frame_belt(ui, in, hero, out)) used = true;
+bool Hud::frame_bar(Ui& ui, const FramePass& p) {
+    bool used = frame_bar_buttons(ui, p.in, p.hero, p.out);
+    if (frame_weapon_set(ui, p)) used = true;
+    if (frame_belt(ui, p.in, p.hero, p.out)) used = true;
     return used;
 }
 
@@ -486,11 +484,10 @@ bool Hud::frame_bar_buttons(Ui& ui, const HudInput& in, game::HeroCharacter& her
 }
 
 // Waffensatz 1 (gewählt): hält die Hände 13 und 12.
-bool Hud::frame_weapon_set(Ui& ui, const HudInput& in, game::HeroCharacter& hero, const rules::RequirementInput& who,
-                           HudFrame& out) {
+bool Hud::frame_weapon_set(Ui& ui, const FramePass& p) {
     const RectF ws = weapon_slot(0, bar_slots_);
-    if (!over_panel(ui.scale(), in, Panel::Bar, ws)) return false;
-    game::HeroInventory& inv = hero.inventory();
+    if (!over_panel(ui.scale(), p.in, Panel::Bar, ws)) return false;
+    game::HeroInventory& inv = p.hero.inventory();
     const uint32_t right = inv.equipped(rules::kRightHand), left = inv.equipped(rules::kLeftHand);
     if (!inv.held() && (right || left)) {
         tip_item_ = right ? right : left;
@@ -498,14 +495,14 @@ bool Hud::frame_weapon_set(Ui& ui, const HudInput& in, game::HeroCharacter& hero
         tip_y_ = ws.y - 128;
         tip_anchor_ = kBarA;
     }
-    if (!in.left_pressed) return false;
+    if (!p.in.left_pressed) return false;
     if (const game::InventoryItem* h = inv.held_item()) {
         const int slot = inv.slot_takes(rules::kRightHand, *h) ? rules::kRightHand : rules::kLeftHand;
-        report(out, "in den Waffensatz", inv.equip_held(slot, who));
-        out.sounds.push_back(kSoundWeaponSet);
+        report(p.out, "in den Waffensatz", inv.equip_held(slot, p.who));
+        p.out.sounds.push_back(kSoundWeaponSet);
     } else if (inventory_ && (right || left)) {
-        report(out, "aus dem Waffensatz", inv.pick_up(right ? right : left));
-        out.sounds.push_back(kSoundWeaponSet);
+        report(p.out, "aus dem Waffensatz", inv.pick_up(right ? right : left));
+        p.out.sounds.push_back(kSoundWeaponSet);
     }
     return true;
 }
