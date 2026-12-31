@@ -380,6 +380,10 @@ private:
     static uint64_t event_key(const game::CellPos& cell);
     bool item_record(const script::Record& r, const script::CallContext& ctx);
     bool compass_record(const script::Record& r, const script::CallContext& ctx);
+    bool base_trigger_record(const script::Record& r);
+    bool fill_chest_record(const script::Record& r);
+    bool talk_to_record(const script::Record& r);
+    bool info_player_record(const script::Record& r);
     bool reward(int flags, int value, int step);  // Gewinn (125)
     void walk_to_event();
     void shift_to_walkable(const game::CellPos& cell, double& ux, double& uy);

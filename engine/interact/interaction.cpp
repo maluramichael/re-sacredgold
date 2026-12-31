@@ -453,22 +453,8 @@ bool Interaction::hook_world_record(const Record& r, const CallContext& ctx) {
         case 2:
             set_object_state(r);
             return true;
-        case 4: {  // SetBaseTrigger: 01, Ecke 0C oder 04, zweite Ecke 0D oder ein zweites 0C
-            const Operand* n = r.find(0x01);
-            if (!n) return false;
-            script::ScriptPosition a, b;
-            bool has_b = false;
-            for (const Operand& o : r.operands) {
-                if ((o.tag == 0x0C || o.tag == 0x04) && !a.valid)
-                    a = it.position(o);
-                else if (o.tag == 0x0C || o.tag == 0x04 || o.tag == 0x0D) {
-                    b = it.position(o);
-                    has_b = true;
-                }
-            }
-            triggers_.add_box(it.expand(n->s), a, b, has_b);
-            return a.valid;
-        }
+        case 4:  // SetBaseTrigger
+            return base_trigger_record(r);
         case 5: {  // DelBaseTrigger
             const Operand* n = r.find(0x01);
             if (!n) return false;
@@ -497,48 +483,16 @@ bool Interaction::hook_world_record(const Record& r, const CallContext& ctx) {
             journal_.set_chapter(ctx.quest, it.number(*k));
             return true;
         }
-        case 78: {  // FillChest: nur während eine Take:-Funktion für einen Behälter läuft
-            ++stats_.fill_records;
-            if (!filling_) return false;
-            FillOrder o;
-            // Der Zuschlag des Werts wird beim Öffnen mit dem Zufall des Behälters gewürfelt (siehe open_container);
-            // hier nur die rohen Operanden.
-            for (const Operand& op : r.operands) {
-                if (op.tag == 0x53) {
-                    o.has_value = true;
-                    o.value = it.number(op);
-                } else if (op.tag == 0x02) {
-                    o.types.push_back(uint32_t(op.v[0]));
-                } else if (op.tag == 0x57) {
-                    o.random_items += it.number(op);
-                } else if (op.tag == 0x86) {
-                    o.books += it.number(op);
-                } else if (op.tag == 0x9E) {
-                    o.key15 = true;
-                }
-            }
-            orders_.push_back(o);
-            return true;
-        }
+        case 78:  // FillChest
+            return fill_chest_record(r);
         case 107: {  // BalanceSpawnItem: acht 0B
             int k = 0;
             for (const Operand& op : r.operands)
                 if (op.tag == 0x0B && k < 8) spawn_balance_.b[k++] = it.number(op);
             return k > 0;
         }
-        case 71: {  // NPC_TalkTo: erstes 01 bekommt den Dialog 09 und spricht mit dem zweiten (HERO)
-            const Operand* d = r.find(0x09);
-            std::string a, b;
-            int k = 0;
-            for (const Operand& op : r.operands)
-                if (op.tag == 0x01) (k++ == 0 ? a : b) = it.expand(op.s);
-            game::Creature* c = a.empty() ? nullptr : s_.population().find_creature(a);
-            if (!c || !d || !dialog_entry(d->s)) return false;
-            c->dialog = true;
-            c->dialog_name = d->s;
-            if (lower(b) == "hero") talks_.push_back(c->id);
-            return true;
-        }
+        case 71:  // NPC_TalkTo
+            return talk_to_record(r);
         case 106: {  // SetRgnDialog: 02 Typ, 09 Dialog, 0B Region
             const Operand* t = r.find(0x02);
             const Operand* d = r.find(0x09);
@@ -562,22 +516,8 @@ bool Interaction::hook_world_record(const Record& r, const CallContext& ctx) {
             paused_ = (v ? it.number(*v) : 1) == 0;
             return true;
         }
-        case 132: {  // InfoPlayer: Modi 0 bis 3 zeigen ihren Text als Meldungszeile (OpenSacred "Other records")
-            std::vector<std::string> keys;
-            int mode = -1;
-            for (const Operand& op : r.operands) {
-                if (op.tag == 0x0B && mode < 0)
-                    mode = it.number(op);
-                else if ((op.tag == 0x01 || op.tag == 0x16 || op.tag == 0x1D || op.tag == 0x1E) && !op.s.empty())
-                    keys.push_back(it.expand(op.s));
-            }
-            if (mode < 0 || mode > 3 || keys.empty()) return false;
-            InfoLine l;
-            l.key = keys[0];
-            l.creature = 0;  // Meldungszeile; kein Datensatz zeigt Text über einem Kopf (docs/module-interact.md)
-            push_info(std::move(l));
-            return true;
-        }
+        case 132:  // InfoPlayer
+            return info_player_record(r);
         case 63:  // QuestKompassPos
             return compass_record(r, ctx);
         case 64: {  // QuestKompassObj: 01 creature, 0B quest (0x49AC80), without it the running quest
@@ -596,6 +536,86 @@ bool Interaction::hook_world_record(const Record& r, const CallContext& ctx) {
         default:
             return item_record(r, ctx);
     }
+}
+
+// SetBaseTrigger: 01, Ecke 0C oder 04, zweite Ecke 0D oder ein zweites 0C
+bool Interaction::base_trigger_record(const Record& r) {
+    script::Interpreter& it = s_.interpreter();
+    const Operand* n = r.find(0x01);
+    if (!n) return false;
+    script::ScriptPosition a, b;
+    bool has_b = false;
+    for (const Operand& o : r.operands) {
+        if ((o.tag == 0x0C || o.tag == 0x04) && !a.valid)
+            a = it.position(o);
+        else if (o.tag == 0x0C || o.tag == 0x04 || o.tag == 0x0D) {
+            b = it.position(o);
+            has_b = true;
+        }
+    }
+    triggers_.add_box(it.expand(n->s), a, b, has_b);
+    return a.valid;
+}
+
+// FillChest: nur während eine Take:-Funktion für einen Behälter läuft
+bool Interaction::fill_chest_record(const Record& r) {
+    script::Interpreter& it = s_.interpreter();
+    ++stats_.fill_records;
+    if (!filling_) return false;
+    FillOrder o;
+    // Der Zuschlag des Werts wird beim Öffnen mit dem Zufall des Behälters gewürfelt (siehe open_container);
+    // hier nur die rohen Operanden.
+    for (const Operand& op : r.operands) {
+        if (op.tag == 0x53) {
+            o.has_value = true;
+            o.value = it.number(op);
+        } else if (op.tag == 0x02) {
+            o.types.push_back(uint32_t(op.v[0]));
+        } else if (op.tag == 0x57) {
+            o.random_items += it.number(op);
+        } else if (op.tag == 0x86) {
+            o.books += it.number(op);
+        } else if (op.tag == 0x9E) {
+            o.key15 = true;
+        }
+    }
+    orders_.push_back(o);
+    return true;
+}
+
+// NPC_TalkTo: erstes 01 bekommt den Dialog 09 und spricht mit dem zweiten (HERO)
+bool Interaction::talk_to_record(const Record& r) {
+    script::Interpreter& it = s_.interpreter();
+    const Operand* d = r.find(0x09);
+    std::string a, b;
+    int k = 0;
+    for (const Operand& op : r.operands)
+        if (op.tag == 0x01) (k++ == 0 ? a : b) = it.expand(op.s);
+    game::Creature* c = a.empty() ? nullptr : s_.population().find_creature(a);
+    if (!c || !d || !dialog_entry(d->s)) return false;
+    c->dialog = true;
+    c->dialog_name = d->s;
+    if (lower(b) == "hero") talks_.push_back(c->id);
+    return true;
+}
+
+// InfoPlayer: Modi 0 bis 3 zeigen ihren Text als Meldungszeile (OpenSacred "Other records")
+bool Interaction::info_player_record(const Record& r) {
+    script::Interpreter& it = s_.interpreter();
+    std::vector<std::string> keys;
+    int mode = -1;
+    for (const Operand& op : r.operands) {
+        if (op.tag == 0x0B && mode < 0)
+            mode = it.number(op);
+        else if ((op.tag == 0x01 || op.tag == 0x16 || op.tag == 0x1D || op.tag == 0x1E) && !op.s.empty())
+            keys.push_back(it.expand(op.s));
+    }
+    if (mode < 0 || mode > 3 || keys.empty()) return false;
+    InfoLine l;
+    l.key = keys[0];
+    l.creature = 0;  // Meldungszeile; kein Datensatz zeigt Text über einem Kopf (docs/module-interact.md)
+    push_info(std::move(l));
+    return true;
 }
 
 // QuestKompassPos (0x49A4B0): the place is a DefPos name (01) or the first two 0B; the next 0B, or a second 01 naming a
