@@ -153,6 +153,15 @@ public:
 
 private:
     void scan_mod(int index);
+    // One file of a mod below textures/, models/, sounds/, text/ or tables/; shown: its path as in the mod.
+    void scan_texture(int index, const std::string& shown, const std::string& full, const std::string& ext);
+    void scan_model(int index, const std::string& shown, const std::string& full, const std::string& ext);
+    void scan_sound(int index, const std::string& shown, const std::string& rest, const std::string& full,
+                    const std::string& ext);
+    void scan_text(int index, const std::string& shown, const std::string& rest, const std::string& full,
+                   const std::string& ext);
+    void scan_table(int index, const std::string& shown, const std::string& rest, const std::string& full,
+                    const std::string& ext);
     void add_conflict(const std::string& what, int winner, int loser);
 
     std::string game_dir_;
