@@ -516,7 +516,7 @@ bool assemble_record(const std::string& line, std::vector<uint8_t>& out, std::st
         return false;
     }
     put16(out, op);
-    put16(out, int64_t(body.size() + 4));
+    put16(out, int64_t(body.size()) + 4);
     out.insert(out.end(), body.begin(), body.end());
     return true;
 }
