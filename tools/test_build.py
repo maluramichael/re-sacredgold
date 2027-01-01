@@ -13,6 +13,7 @@ sys.path.insert(0, str(TOOLS))
 import build  # noqa: E402
 
 TREE = "1" * 40
+WRITTEN = 1_000
 GAME = Path("game")
 
 
@@ -38,16 +39,17 @@ class PlaythroughPassed(unittest.TestCase):
 
 
 class NotePlaythrough(unittest.TestCase):
-    def note(self, before: str = TREE, after: str = TREE, game: Path = GAME, env: dict | None = None,
-             passed: bool = True) -> list:
+    def note(self, before: str = TREE, after: str = TREE, written_after: int = WRITTEN, game: Path = GAME,
+             env: dict | None = None, passed: bool = True) -> list:
         with mock.patch.object(build.autopilot, "clean_tree", return_value=after), \
+                mock.patch.object(build.autopilot, "newest_write", return_value=written_after), \
                 mock.patch.object(build.autopilot, "note_passed") as noted, \
                 mock.patch.object(build.machine, "game_folder", return_value=GAME), \
                 mock.patch.object(build, "playthrough_passed", return_value=passed), \
                 mock.patch.dict(os.environ, env or {}, clear=False):
             if not env:
                 os.environ.pop("SACRED_PLAY_TO", None)
-            build.note_playthrough(before, game)
+            build.note_playthrough(before, WRITTEN, game)
             return noted.call_args_list
 
     def test_notes_the_tree_of_a_clean_passed_run(self):
@@ -57,6 +59,7 @@ class NotePlaythrough(unittest.TestCase):
         for why, kwargs in (("uncommitted changes at the start", {"before": ""}),
                              ("uncommitted changes at the end", {"after": ""}),
                              ("a commit during the run", {"after": "2" * 40}),
+                            ("a file edited and restored during the run", {"written_after": WRITTEN + 1}),
                              ("another game folder than the gate's", {"game": Path("other")}),
                              ("another end than the gate's", {"env": {"SACRED_PLAY_TO": "02_kapelle"}}),
                              ("the playthrough did not pass", {"passed": False})):
@@ -81,6 +84,7 @@ class NotePlaythrough(unittest.TestCase):
                 mock.patch.object(build.machine, "mutex", return_value=contextlib.nullcontext()), \
                 mock.patch.object(build.check_names, "main"), \
                 mock.patch.object(build.autopilot, "clean_tree", return_value=TREE), \
+                mock.patch.object(build.autopilot, "newest_write", return_value=WRITTEN), \
                 mock.patch.object(build, "build"), \
                 mock.patch.object(build, "note_playthrough"), \
                 mock.patch.object(build, "run", side_effect=lambda *_, **__: seen.append(os.getenv("SACRED_PLAY_TO"))):

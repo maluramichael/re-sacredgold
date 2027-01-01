@@ -65,7 +65,7 @@ def main(argv: list[str] | None = None) -> None:
     # No time limit: a build that waits is better than one that gives up in the pre-push hook.
     with machine.mutex((LOCK,), 1 << 30, f"build lock {LOCK} still taken"):
         check_names.main()  # the same type name in two modules breaks the One Definition Rule silently
-        tree = autopilot.clean_tree()
+        tree, written = autopilot.clean_tree(), autopilot.newest_write()
         build(o)
         if not (o.no_test or o.app_only):
             os.environ["SACRED_BACKGROUND"] = "1"  # engine/core/background.h: minimised, no focus, no sound
@@ -73,14 +73,15 @@ def main(argv: list[str] | None = None) -> None:
             os.environ.setdefault("SACRED_TEST_TIMEOUT_S", "12000")
             play_to_gate_end()
             run(bin_test(), game, failure="sacred_test failed")
-            note_playthrough(tree, game)
+            note_playthrough(tree, written, game)
 
 
-def note_playthrough(tree: str, game: Path) -> None:
+def note_playthrough(tree: str, written: int, game: Path) -> None:
     """A passed full run holds autopilot_playthrough (tests/test_playthrough.cpp), the same run as the pre-push gate of
     tools/autopilot.py --if-data: the same sacred.exe, routes, game folder, seed and end. The gate then skips this tree
-    instead of playing it again for about nine minutes."""
-    if not tree or tree != autopilot.clean_tree() or game != machine.game_folder() or \
+    instead of playing it again for about nine minutes. tree and written are taken before the build."""
+    if not tree or tree != autopilot.clean_tree() or written != autopilot.newest_write() or \
+            game != machine.game_folder() or \
             os.environ.get("SACRED_PLAY_TO", autopilot.GATE_END) != autopilot.GATE_END:
         return
     if playthrough_passed(bin_test().with_name("test-results.json")):

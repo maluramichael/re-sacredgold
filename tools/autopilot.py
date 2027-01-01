@@ -154,6 +154,18 @@ def clean_tree() -> str:
     return "" if git("status", "--porcelain") else git("rev-parse", "HEAD^{tree}")
 
 
+def newest_write() -> int:
+    """When a tracked file was written last (ns). A file edited during a run and restored before its end leaves the git
+    tree as it was, but not this, so such a run is not noted as passed."""
+    newest = 0
+    for name in filter(None, git("ls-files", "-z").split("\0")):
+        try:
+            newest = max(newest, (REPO / name).stat().st_mtime_ns)
+        except OSError:  # deleted, then the tree is not clean anyway
+            pass
+    return newest
+
+
 def note_passed(tree: str) -> None:
     """The pre-push gate (--if-data) skips this tree from now on."""
     STAMP.parent.mkdir(parents=True, exist_ok=True)
@@ -212,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
     # The same state does not run twice: a passed run with --build notes its git tree, the pre-push (--if-data) skips
     # it then, also when since then only files changed that go neither into sacred.exe nor into the routes (docs, setup,
     # launcher, master server, test cases, CI). With uncommitted changes it always runs.
-    tree = clean_tree()
+    tree, written = clean_tree(), newest_write()
     if o.if_data and tree and STAMP.is_file():
         diff = subprocess.run(["git", "diff", "--name-only", STAMP.read_text(encoding="utf-8-sig").strip(), tree],
                               cwd=REPO, capture_output=True, encoding="utf-8")
@@ -290,7 +302,8 @@ def main(argv: list[str] | None = None) -> int:
     gap = any(re.search(r"^\s*gap\s", route.read_text(encoding="utf-8-sig", errors="replace"), re.M | re.I)
               for route in own.glob("*.route"))
     if code == 0 or (gap and code == 3):
-        if o.build and (full or (gate and o.seed == 1 and o.number == 1 and not o.explore)) and tree:
+        if o.build and (full or (gate and o.seed == 1 and o.number == 1 and not o.explore)) and tree and \
+                written == newest_write():
             note_passed(tree)
         if full and not video:
             log = out / "sacred.log"
