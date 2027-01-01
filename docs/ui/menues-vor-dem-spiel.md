@@ -44,7 +44,7 @@ Umgesetzt nach OpenSacred menus.md "The water" (dort am Code `0x75E6E0`, `0x75EF
 | Heldenwahl Ancaria | `UI_CHAR_CENTER.TGA` | `UI_CHAR_REF.TGA` |
 | Heldenwahl Unterwelt | `UI_CHAR_CENTER.TGA` | keines |
 
-Das Original zeigt beim ersten Erscheinen des Addon-Hauptmenüs das Spiegelbild des ersten Spiels (menus.md); nicht nachgebaut. Vorzeichen der Höhendifferenzen in der Normale sind dort offen und hier eigene Wahl. `Vertex` hat kein 1/w, die Texturen des Grunds werden je Dreieck affin abgebildet (bei 63x63 Zellen nicht sichtbar).
+Das Original zeigt beim ersten Erscheinen des Addon-Hauptmenüs das Spiegelbild des ersten Spiels (menus.md); nicht umgesetzt. Vorzeichen der Höhendifferenzen in der Normale sind dort offen und hier eigene Wahl. `Vertex` hat kein 1/w, die Texturen des Grunds werden je Dreieck affin abgebildet (bei 63x63 Zellen nicht sichtbar).
 
 ## Heldenwahl
 

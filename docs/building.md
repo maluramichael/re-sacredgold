@@ -1,5 +1,7 @@
 # Building
 
+How to build re-sacredgold, an unofficial fan-made engine for Sacred Gold, from source.
+
 ## Requirements
 
 **Windows:** Windows 10 or 11, Visual Studio 2022 with the `v141_xp` toolset ("C++ Windows XP Support for VS 2017 (v141)") and the Windows SDK 7.1A, CMake 3.20 or newer and [uv](https://docs.astral.sh/uv/). Building on XP itself is not supported, the result runs there.

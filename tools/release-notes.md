@@ -15,4 +15,4 @@ A new launcher, combat combos, achievements, a shared chest, loot and tooltip he
 
 **Install:** run `re-sacredgold-setup.exe`. It finds your GOG installation of Sacred Gold (patch level 2.28), checks it and installs the engine for the current user without admin rights. No game data is included. The engine is still in development.
 
-More classics we are rebuilding: [games.devnetik.de](https://games.devnetik.de)
+More classics we write fan engines for: [games.devnetik.de](https://games.devnetik.de)

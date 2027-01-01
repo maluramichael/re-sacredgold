@@ -1,6 +1,6 @@
 # Architecture
 
-A C++17 engine for Sacred Gold (patch 2.28) that reads the original game data. It runs on Windows XP to 11 (built with the `v141_xp` toolset) and on macOS and Linux (clang, SDL2 through [anvil](https://github.com/maluramichael/anvil); see [macos.md](macos.md) and [building.md](building.md)). No code from the original executable, no hooks, none of its DLLs. Notes per subsystem are in `docs/module-*.md` (German), with what is verified on the data and what is still a guess. Index of all docs: [README.md](README.md).
+An unofficial fan-made engine in C++17 for Sacred Gold (patch 2.28) that reads the original game data. It runs on Windows XP to 11 (built with the `v141_xp` toolset) and on macOS and Linux (clang, SDL2 through [anvil](https://github.com/maluramichael/anvil); see [macos.md](macos.md) and [building.md](building.md)). No code from the original executable, no hooks, none of its DLLs. Notes per subsystem are in `docs/module-*.md` (German), with what is verified on the data and what is still a guess. Index of all docs: [README.md](README.md).
 
 All notes, one line per file: [docs index](README.md) (mostly German).
 

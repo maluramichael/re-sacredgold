@@ -1,6 +1,6 @@
 # Contributing
 
-You do not have to write code. Playing a part of the game and telling us what is off is the most useful thing right now: [docs/testing.md](docs/testing.md).
+re-sacredgold is an unofficial fan project, and everyone who likes the game can help. You do not have to write code. Playing a part of the game and telling us what is off is the most useful thing right now: [docs/testing.md](docs/testing.md).
 
 **Play in your language.** The GOG release is English, the German retail version has German texts, and we cannot judge all of it. Wrong or missing speech, cut off texts, broken accents, a clumsy translation: tell us, or fix it in a pull request.
 

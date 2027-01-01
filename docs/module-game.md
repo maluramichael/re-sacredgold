@@ -110,14 +110,14 @@ Die Novizin der ersten Szene (Karte 3494): `NPC_Goto` nach (3237, 2514) mit Eben
 
 ### Wegsuche des Originals (`PathOptions::exe_search`)
 
-Für den Original-Modus (docs/plan.md "Bewusste Abweichungen im Original-Modus") gibt es neben A* die Wegsuche der Exe, gewählt per `PathOptions::exe_search` (Vorgabe aus; `HeroConfig::exe_path_search` für den Helden, die Anwendung setzt es). Sie steht in `engine/game/path_exe.cpp`, am 07.12.2026 an der Exe gelesen (vorher nach OpenSacred nachgebaut) und an Wegen im Speicher geprüft.
+Für den Original-Modus (docs/plan.md "Bewusste Abweichungen im Original-Modus") gibt es neben A* die Wegsuche der Exe, gewählt per `PathOptions::exe_search` (Vorgabe aus; `HeroConfig::exe_path_search` für den Helden, die Anwendung setzt es). Sie steht in `engine/game/path_exe.cpp`, am 07.12.2026 an der Exe gelesen (vorher nach OpenSacred umgesetzt) und an Wegen im Speicher geprüft.
 
 Belegt an der Exe:
 
 - Teilziel für Ziele weiter als 25 Zellen wie oben (`0x4FABE0`, Abschneiden gegen null).
 - Gerade Linie (`0x4FAF43` bis `0x4FB1A6`): ein Schritt entlang x, solange der Fehler unter |dx| liegt, mit y, sobald er ihn erreicht; Anfangsfehler max / 2. Bei Schrägschritten (und beim ersten) die beiden Eckzellen. Gerade, wenn das Ende erreicht ist oder der Zählstand über 5 und bei zwei Dritteln der längeren Achse liegt (`0x4FB125`; erste und schräge Schritte zählen doppelt).
 - Jede geprüfte Zelle wird im Raster der Suche markiert (`0x4FAA60`: 1 offen, 2 zu); frühere Marken lassen die Linie nicht scheitern.
-- Ein Fehler der Exe darin, nachgebaut: die Rasterlage der Eckzellen rechnet sie immer wie bei einem Schrägschritt (`0x4FB025`, `0x4FB051`). Ist der erste Schritt gerade, landet das Ergebnis der zweiten Ecke eine Zelle daneben. So gilt eine geschlossene Zelle als offen (am Spiel belegt: der Weg durch den Zaun bei 3256,2531, Lauf g1).
+- Ein Fehler der Exe darin, umgesetzt: die Rasterlage der Eckzellen rechnet sie immer wie bei einem Schrägschritt (`0x4FB025`, `0x4FB051`). Ist der erste Schritt gerade, landet das Ergebnis der zweiten Ecke eine Zelle daneben. So gilt eine geschlossene Zelle als offen (am Spiel belegt: der Weg durch den Zaun bei 3256,2531, Lauf g1).
 - Nach einer zuen Ecke nimmt sie immer einen Schrägschritt zurück, auch nach einem geraden (`0x4FB178`, `0x4FB1A8`).
 - Scheitert die Linie unter dem Zählstand 4, läuft sie bis 4 (höchstens zum Ziel) weiter und markiert je das 3 x 3 (`0x4FB20A`), dann das 5 x 5 um den Läufer (`0x4FB285`).
 - Das letzte Argument (nach einem gesuchten Weg gesetzt, `+0x175` = 123, `0x4F6404`): kein Test der Linie, nur die Ecken des ersten Schritts und die Marken.

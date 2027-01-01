@@ -14,7 +14,7 @@ Sacred ist ein PC-Spiel mit Zeitgeber, Zufall und Fließkomma; Bilder lassen sic
 - Bildvergleich je Prüfpunkt: Anteil abweichender Pixel und mittlere Abweichung unter einer Schwelle, die pro Prüfpunkt im Test steht. Animierte Stellen (Wasser, Feuer, Figuren in Bewegung, Mauszeiger) werden per Maske ausgenommen und über den Zustand geprüft.
 - Zustand aus dem Speicher des Originals, wo das Bild nicht reicht: Position und Richtung des Helden, Werte, Inventar, Zustand des Menüs. Die Adressen kommen aus Ghidra und stehen mit Beleg in `symbols.txt`.
 - Takte und Abläufe (wann ein Knopf klickbar wird, wie lang ein Logo steht, Tempo beim Laufen) werden an der Exe belegt und gegen Zeitstempel des Orakel-Laufs geprüft.
-- Zufall: wo das Original würfelt (Treffer, Beute), wird der Zufallsgenerator des Originals nachgebaut (`engine/rules`, schon vorhanden) und mit gleichem Startwert verglichen; geht das nicht, prüft der Test die Verteilung über viele Würfe.
+- Zufall: wo das Original würfelt (Treffer, Beute), wird der Zufallsgenerator des Originals umgesetzt (`engine/rules`, schon vorhanden) und mit gleichem Startwert verglichen; geht das nicht, prüft der Test die Verteilung über viele Würfe.
 
 ## Orakel
 

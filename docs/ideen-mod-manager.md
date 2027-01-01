@@ -2,7 +2,7 @@
 
 Recherche vom 05.12.2026, strikt lesend: GitHub per `gh`-API (README, Dokus, Dateibäume, einzelne Quelldateien), dazu die schon vorhandenen Klone `_extern/kirides-sacred-bild` (Stand `f71b420`, 05.12.2026) und `_extern/Aytackydln-SacredEngineRemake` (Stand `1397137`, 29.11.2026). Nichts gebaut, gestartet oder heruntergeladen. Übernommen werden nur Ideen und beobachtbares Verhalten, kein Code.
 
-**Kennzeichnung.** Alles unter "Technik" und in den Abschnitten zu Achievements und Auto-Save ist **Angabe der Quelle** (dort belegt oder behauptet, von uns nicht nachgeprüft). Spalten "Nachbau bei uns" und "Aufwand" sind **eigene Einschätzung**. Adressen und Strukturstellen aus diesen Quellen gelten bei uns als vermutet und gehören erst nach eigener Lesung in Ghidra in `symbols.txt`.
+**Kennzeichnung.** Alles unter "Technik" und in den Abschnitten zu Achievements und Auto-Save ist **Angabe der Quelle** (dort belegt oder behauptet, von uns nicht nachgeprüft). Spalten "Umsetzung bei uns" und "Aufwand" sind **eigene Einschätzung**. Adressen und Strukturstellen aus diesen Quellen gelten bei uns als vermutet und gehören erst nach eigener Lesung in Ghidra in `symbols.txt`.
 
 ## Quellen und Lizenz
 
@@ -36,7 +36,7 @@ Für uns heißt das: Jede Funktion dort ist ein Eingriff in die Original-Exe. Wi
 
 Quelle aller Zeilen: `kirides/sacred-mod-manager/docs/Features.md` und `docs/ModIndex.md`. Vergleich mit unserem Launcher (`docs/launcher.md`).
 
-| Funktion | Zweck | Technik (laut Quelle) | Nachbau bei uns | Aufwand |
+| Funktion | Zweck | Technik (laut Quelle) | Umsetzung bei uns | Aufwand |
 |---|---|---|---|---|
 | Quellen (`mod-index.json`, Meta-Indizes) | Mods aus mehreren Online-Listen durchsuchen | JSON-Schema 1, Indizes verweisen auf Indizes (Tiefe 8, höchstens 64), Bilder, Kategorien | Launcher: optional später; braucht HTTPS im XP-Launcher (WinINet/WinHTTP), heikel auf XP wegen TLS | 3 bis 5 Tage |
 | Update all mit Änderungsliste | Alle Mods aktualisieren, zeigt `changelog` je Version | Versionsvergleich gepunkteter Zahlen, `changelog`-Datei im Archiv | erst mit Quellen sinnvoll | 1 Tag nach Quellen |
@@ -54,11 +54,11 @@ Quelle aller Zeilen: `kirides/sacred-mod-manager/docs/Features.md` und `docs/Mod
 
 ## Mods und Funktionen von Sacred Gear und sacred-gear-mods
 
-Quelle je Zeile: Doku in `kirides/sacred-gear-mods` (Pfad in der ersten Spalte, `docs/` bzw. `src/<mod>/README.md`), technische Grundlage jeweils `_extern/kirides-sacred-bild/docs/Gear.md` und `docs/GearApi.md`. "Mod" in der Spalte "Nachbau" heißt: über unser Mod-System (`docs/mods.md`); "Einstellung" heißt `sacred.ini` plus Optionsmenü und Launcher; "Engine" heißt fest eingebaute Funktion. Aufwand gilt ab dem Moment, in dem die Voraussetzung in der Engine steht.
+Quelle je Zeile: Doku in `kirides/sacred-gear-mods` (Pfad in der ersten Spalte, `docs/` bzw. `src/<mod>/README.md`), technische Grundlage jeweils `_extern/kirides-sacred-bild/docs/Gear.md` und `docs/GearApi.md`. "Mod" in der Spalte "Umsetzung" heißt: über unser Mod-System (`docs/mods.md`); "Einstellung" heißt `sacred.ini` plus Optionsmenü und Launcher; "Engine" heißt fest eingebaute Funktion. Aufwand gilt ab dem Moment, in dem die Voraussetzung in der Engine steht.
 
 ### In Sacred Gear eingebaut
 
-| Name (Quelle) | Zweck | Technik (laut Quelle) | Nachbau bei uns | Aufwand |
+| Name (Quelle) | Zweck | Technik (laut Quelle) | Umsetzung bei uns | Aufwand |
 |---|---|---|---|---|
 | Mod-Verwaltung im Spiel, F11 (`Gear.md` "Mod manager") | Mods ein/aus, Einstellungen und Tasten je Mod, Warnung bei doppelt belegten Tasten | Mods deklarieren `settings` (bool, number mit min/max/step, text) und `keys` in `mod.lua`; gespeichert sofort in `mods\gear_mods.json`; nach 10 Fehlern wird ein Mod abgeschaltet | Engine: aktive Mods im Optionsmenü (steht schon unter "Offen" in `docs/module-mods.md`). Deklarierte Einstellungen in `mod.ini` (`[settings]`) erst sinnvoll, wenn Mods Logik haben (Lua) | 1 bis 2 Tage |
 | Datei-Überlagerung `overlay.txt` (`Gear.md` "Replacing game files") | Spieldatei durch Mod-Datei ersetzen, `Save\` umleiten, Patch-Dateien | Hook auf das Öffnen von Dateien; Patches als Bytes, als 32-Bit-Wörter mit Satzfeldern (für `balance.bin`), als Texte (`global.res`), als NetScript-Befehle (`FunkCode.bin`, Suche nach Funktion und Befehl) | haben wir schon weitgehend: ganze Dateien, Texte, Tabellenzellen, NetScript-Funktionen. Neu als Idee: **Feld-Patch für `balance.bin`** und **Spielstand-Ordner je Mod** (`saves = save`) | 1 bis 2 Tage |
@@ -72,7 +72,7 @@ Quelle je Zeile: Doku in `kirides/sacred-gear-mods` (Pfad in der ersten Spalte, 
 
 ### Spielstand und Komfort
 
-| Name (Quelle) | Zweck | Technik (laut Quelle) | Nachbau bei uns | Aufwand |
+| Name (Quelle) | Zweck | Technik (laut Quelle) | Umsetzung bei uns | Aufwand |
 |---|---|---|---|---|
 | Autosave (`docs/Autosave.md`, `src/autosave/README.md`) | Alle paar Minuten Spielzeit speichern, eigene rotierende Plätze, F6 sofort | Lua-Zeitgeber über `frame`, `gear.game.can_save`/`save`/`save_info`, Kampferkennung; Einzelheiten unten | **Engine plus Einstellung**, siehe Abschnitt Auto-Save | 1 Tag nach Meilenstein 13 |
 | Better SaveLoad (`src/better-saveload/README.md`) | Klarerer Speichern/Laden-Bildschirm, Reiter "Speichern" zuerst | ersetzt das Spielstandfenster (`gear.ui.replace_window`), Liste, Metadaten, Löschen | Engine: gleich so bauen, wenn unser Laden/Speichern-Fenster entsteht (Meilenstein 10 Rest, 13): Liste mit Held, Stufe, Klasse, Zeit, Ort, Löschen | im Fenster enthalten |
@@ -93,7 +93,7 @@ Quelle je Zeile: Doku in `kirides/sacred-gear-mods` (Pfad in der ersten Spalte, 
 
 ### Beute, Balance, Kampf
 
-| Name (Quelle) | Zweck | Technik (laut Quelle) | Nachbau bei uns | Aufwand |
+| Name (Quelle) | Zweck | Technik (laut Quelle) | Umsetzung bei uns | Aufwand |
 |---|---|---|---|---|
 | Drop tuning (`docs/DropTuning.md`) | Mehr/weniger Beute, Seltenheitsgewichte, Kreaturen lassen getragene Ausrüstung fallen, "faire" Zufallszahlen | `gear.drops` hakt die Beutefunktionen; getragene Gegenstände aus der Kreaturstruktur (Versatz aus Fremdquelle, bleibt lokal) | **Einstellung oder Mod**: Faktoren an der Beute in `engine/rules` (`docs/module-rules.md`), z. B. `[rules] drop_chance = 1.0` oder als Mod-Datei `rules.ini` | 1 Tag |
 | Balance editor (`docs/mods/balance-editor.md`) | 320 Werte aus `bin\balance.bin` im Spiel ändern (Schwierigkeit, Kreatur-HP, Fertigkeitskurven, Beute, Preise, Tempo), Austausch als JSON-Patch | Überlagerung `patch:balance.lua`, Katalog mit Byte-Stellen, nur für die 24.328-Byte-Datei von Sacred Gold; wirkt erst nach Neustart | **Mod plus Launcher**: `tables/Balance.csv` bzw. `balance.ini` mit benannten Feldern (Namen aus openheilig `balance-keymap.tsv`, eigene Prüfung); Editor im Launcher, nicht im Spiel | 2 bis 4 Tage |
@@ -106,7 +106,7 @@ Quelle je Zeile: Doku in `kirides/sacred-gear-mods` (Pfad in der ersten Spalte, 
 
 ### Begleiter, Klassen, Welt
 
-| Name (Quelle) | Zweck | Technik (laut Quelle) | Nachbau bei uns | Aufwand |
+| Name (Quelle) | Zweck | Technik (laut Quelle) | Umsetzung bei uns | Aufwand |
 |---|---|---|---|---|
 | Companions (`docs/mods/companions.md`) | Gruppe von Helden im Einzelspiel: rekrutieren, steuern (Bildnis klicken, Bild ab), die anderen folgen und kämpfen mit Künsten; Helden aus `Save\HeroNN.pax` | `gear.party` (rekrutieren, steuern, Befehle, Fähigkeiten, Kombos, geteilte Erfahrung) | Engine: großes Thema, braucht Kampf-KI für Helden; später | 1 bis 2 Wochen |
 | Beastmaster (`docs/mods/beastmaster.md`) | Tiere begleiten den Helden, als Verbündete auf Heldenstufe oder unverwundbare Haustiere | `set_pet`, `copy_allegiance`, `set_level`, `order_move`, Laufgang `gait(2)` zum Aufholen | Engine oder späteres Lua: nach Kreatur-KI (Meilenstein 8) | 3 bis 5 Tage |
@@ -119,7 +119,7 @@ Quelle je Zeile: Doku in `kirides/sacred-gear-mods` (Pfad in der ersten Spalte, 
 
 ### Mehrspieler und Server-Mods
 
-| Name (Quelle) | Zweck | Technik (laut Quelle) | Nachbau bei uns | Aufwand |
+| Name (Quelle) | Zweck | Technik (laut Quelle) | Umsetzung bei uns | Aufwand |
 |---|---|---|---|---|
 | Achievements (`docs/mods/achievements.md`) | Meldungen für Achievements und tägliche Login-Belohnung, Liste mit Fortschritt (Strg+G) | Client zeigt nur an; Logik im Server-Skript `achievements.lua`; Einzelheiten unten | **Engine**, lokal auch im Einzelspiel, siehe Abschnitt Achievements | 2 bis 3 Tage nach Kampf/Quests im Spiel |
 | Auction house (`src/auction-house/README.md`) | Gegenstände zwischen Spielern kaufen und verkaufen | Server-Skript `auction_house.lua`, im Closed Net vom Server geprüft | Master-Server: nur mit serverseitigen Helden sinnvoll | Wochen, später |
@@ -171,7 +171,7 @@ Prüfung: nach jeder Zähleränderung alle Definitionen dieses Zählers mit `wer
 
 **Speicherung**: je Held als Schlüssel `ach.*` des Servers (Zähler, `ach.u` = Tabelle Kennung auf Zeitstempel des Freischaltens, `ach.seen` für Arten, `ach.pending`), dazu eine Liste aller Helden für die Webseite (höchstens 500, älteste zuerst verworfen), alles in `script-data/achievements.json`. Konfiguration (Liste, Belohnungen, Zeitzone) liegt als Daten im Speicher und lässt sich zur Laufzeit ändern. Chat-Befehle `!ach` und `!streak`, Webseite `/mods/achievements/` mit JSON-Endpunkten.
 
-### Nachbau bei uns (Einschätzung)
+### Umsetzung bei uns (Einschätzung)
 
 - **Als Engine-Funktion, nicht als Server-Skript.** Unsere Engine kennt im Einzelspiel alles selbst und kann deshalb mehr messen als das Remake: Quests (NetScript-Questbaum), Regionen betreten, Gold, gefundene Unikate und Sets, Schwierigkeitsstufen, Akte, Underworld.
 - **Bausteine**: (1) ein Ereignisbus in der Engine (`kill` mit Kreaturtyp und Stufe, `hero_death`, `level_up`, `quest_solved`, `item_found` mit Qualität, `region_entered`, `gold_changed`); dieselben Ereignisse speisen Session-Statistik, Kopfgelder und Loot log. (2) Definitionen als Datei `achievements.ini` oder `.csv` (Kennung, Text-Schlüssel, Zähler, Ziel, optional Belohnung), damit Mods eigene ergänzen können: passt zu unseren Mod-Texten und -Tabellen. (3) Toast-Anzeige und Liste im HUD.
@@ -199,7 +199,7 @@ Quelle: `kirides/sacred-gear-mods` `docs/Autosave.md`, `src/autosave/README.md`,
 
 **Original-Verhalten** (laut `src/autosave/README.md`, Abschnitt "Together with the game's own Auto-Save", von uns nicht geprüft): Die Option `AUTOSAVE : 1` in `Settings.cfg` speichert nur, wenn ein Quest- oder Kartenskript einen Speicherpunkt erreicht, jedes Mal in den ersten freien `GAMEnn`-Platz (neue Datei, nie überschrieben), ohne auf offene Fenster zu achten. Dazu passt bei uns der NetScript-Befehl 121 `AutoSave` mit 428 Datensätzen (`docs/module-script.md`). Das Spiel bearbeitet nur eine Speicherung zugleich; eine Anfrage während einer laufenden wird verworfen.
 
-### Nachbau bei uns (Einschätzung)
+### Umsetzung bei uns (Einschätzung)
 
 - **Engine-Funktion mit Einstellungen** in `sacred.ini` (Vorschlag: `autosave = 1`, `autosave_minutes = 5`, `autosave_slots = 3`, `autosave_wait_combat = 1`, `autosave_note = 1`), im Optionsmenü und im Launcher. Taste "Jetzt speichern" über die Tastenbelegung.
 - **Gleiche Regeln** wie oben: aktive Spielzeit mit Deckel je Bild, Bedingungen für einen gültigen Moment (die Fensterzustände kennt unser HUD), Kampfaufschub mit Höchstwartezeit, Rotation über eigene Plätze nach Änderungszeit, Rücksetzen bei jeder anderen Speicherung.

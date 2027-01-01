@@ -1,6 +1,6 @@
 # For coding agents
 
-re-sacredgold is a new engine in C++17 for Sacred Gold (2004/2005, Sacred plus the Underworld add-on, patch level 2.28). It reads the data files of the player's own copy and has to behave like the original game. It runs on Windows XP and modern Windows, with CMake, Visual Studio 2022, toolset v141_xp and a static runtime. On top of the original it gets an installer, a modern resolution mode (any resolution, widescreen, 4K) and mod support. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
+re-sacredgold is an unofficial fan-made engine for Sacred Gold (2004/2005, Sacred plus the Underworld add-on, patch level 2.28), written from scratch in C++17. It reads the data files of the player's own copy and has to behave like the original game. It runs on Windows XP and modern Windows, with CMake, Visual Studio 2022, toolset v141_xp and a static runtime. On top of the original it gets an installer, a modern resolution mode (any resolution, widescreen, 4K) and mod support. People read [CONTRIBUTING.md](CONTRIBUTING.md); this file is the short version for you, plus what you would otherwise search for.
 
 The reference is the GOG `Sacred.exe` 2.28, md5 `b35c68aa71b2df1f99ba7e8232fb1013`, PE timestamp `0x452F85C7`, without copy protection ([docs/exe.md](docs/exe.md)). The original program is only a source of knowledge about behaviour and formulas (read in Ghidra): no code from it, no hooks, no original DLLs in the engine.
 

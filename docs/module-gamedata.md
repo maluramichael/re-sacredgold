@@ -173,8 +173,8 @@ Vermutet: der Name eines Item-Typs ist der Text zu `sacred_hash_number(resource_
 ## Offene Punkte
 
 - **Kennungskorrektur im Vererbungsdurchlauf**: geklärt am 05.12.2026 in der Exe (docs/module-rules.md "Kennungskorrektur beim Vererben"): beide Korrekturen laufen, erst `0x429950` (Typen 32..713, 7 Typen, ohne `0x4293B0` einer mehr als bei OpenSacred), dann `0x434100` (116 Weapon.pak-Typen, 4053 Kategorie 6 über seine Zeile), dann die Vererbung. `apply_weapon_inheritance` macht das so (`InheritanceStats::range_fixes`).
-- **Einzelkorrekturen des Clients**: OpenSacred §6.1 "The client's changes" listet rund hundert Änderungen, die `0x4293B0` und `0x429950` beim Laden an Items-Sätzen vornehmen (Winkel der Helden, Flags, Handschuhe, Tonprofile, Kategorien 163 bis 166 ...). Nicht nachgebaut; gehört zu Meilenstein 7 (Kampf und Items) mit eigener Prüfung in Ghidra.
-- **Setnummer nach Weapon.pak +0x23**: der Client schreibt sie beim Laden von sets.bin (OpenSacred §6.3); nicht nachgebaut.
+- **Einzelkorrekturen des Clients**: OpenSacred §6.1 "The client's changes" listet rund hundert Änderungen, die `0x4293B0` und `0x429950` beim Laden an Items-Sätzen vornehmen (Winkel der Helden, Flags, Handschuhe, Tonprofile, Kategorien 163 bis 166 ...). Nicht umgesetzt; gehört zu Meilenstein 7 (Kampf und Items) mit eigener Prüfung in Ghidra.
+- **Setnummer nach Weapon.pak +0x23**: der Client schreibt sie beim Laden von sets.bin (OpenSacred §6.3); nicht umgesetzt.
 - `Balance.bin`: nur 16 Schlüssel benannt; die übrigen 341 aus OpenSacreds Liste brauchen eine eigene, an der Exe geprüfte Tabelle (Ghidra, Parser um `0x5EAC70`).
 - Bedeutung offen: `global.res` flags, Items `+0x0C` und `+0x1C`, Weapon.pak `+0x68..+0x7F` und `+0x1F..+0x22`, ItemValues `+0x30` und `+0x7A`, World.bin, World2.bin, MOTIONS.PAK außer den drei ersten Floats.
 - Hash für Bytes ab `0x80` (vorzeichenerweitert nach openheilig) ist an keinem Namen geprüft.

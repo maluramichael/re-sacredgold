@@ -43,7 +43,7 @@ hero.add_experience(xp); hero.set_health(h);
 | Zweihändige Waffe rechts macht die linke Hand frei (und umgekehrt) | eigene Festlegung; das Original führt die Hände über die fünf Waffensätze der Leiste (inventory.md §5) |
 | A click into the world with an item on the pointer throws it down: middle of the free cell next to the hero, first the one towards the click, at his feet if all eight are closed. With a creature or object under the pointer nothing happens | `0x617683` to `0x6176CE`, `0x611620`; `hud::throw_held`, `Interaction::throw_down`, tests `hud_throw_asked` and `hud_throw_held`; the flight is missing, the item lies there at once |
 | Inventar schließen mit gehaltenem Gegenstand: zurück in den Rucksack | eigene Festlegung; im Original bleibt er am Zeiger (inventory.md §1) |
-| Trankgürtel: Flasche k zeigt ihre Farbe, solange ein Trank der Gürtelart k im Rucksack liegt; Klick oder Leertaste trinkt den ersten Zeile für Zeile (`0x5DA8C0`); Heiltrank nur unter vollem Leben (`rules::drink_healing`) | inventory.md §7; die Wahl des Heiltranks nach fehlendem Leben ist nicht nachgebaut (der erste wird getrunken); andere Tränke ohne Wirkung (nicht verbraucht) |
+| Trankgürtel: Flasche k zeigt ihre Farbe, solange ein Trank der Gürtelart k im Rucksack liegt; Klick oder Leertaste trinkt den ersten Zeile für Zeile (`0x5DA8C0`); Heiltrank nur unter vollem Leben (`rules::drink_healing`) | inventory.md §7; die Wahl des Heiltranks nach fehlendem Leben ist nicht umgesetzt (der erste wird getrunken); andere Tränke ohne Wirkung (nicht verbraucht) |
 | Gold steht nur im Statistikfenster (letzte Zeile) | inventory.md §8 |
 
 ## Werte des Helden
@@ -52,7 +52,7 @@ hero.add_experience(xp); hero.set_health(h);
 
 Statistikfenster (`hud::stats_view`, character.md "The window"): Stufe, Erfahrung, Ende der Stufe X(L), Leben, Erfahrung bis zur Stufe, A und D (abgeschnitten), Waffenschaden als Summe der Arten (gerundet), Widerstand als Summe floor(r + 0,5), Gold, sechs Attribute (blau, wenn Gegenstände sie heben), Fertigkeiten mit Stufe. Trefferchance und Schaden der gewählten Kunst: module-hud.md "Statistics window: To Hit and Combat Arts". Nicht gezeigt: Überlebensbonus (gibt es noch nicht im Spiel).
 
-Tooltip eines Gegenstands (`hud::item_tooltip`, inventory.md §9 vereinfacht): Name in der Farbe der Qualität, falsche Klasse rot, Preis (Verkaufspreis ohne Handelsfertigkeit, `rules::item_worth` und `rules::sell_price`; belegt: Trank 125, Klinge 200, wie OpenSacred es am Original sah), Schaden mit den Faktoren des Helden bzw. Schutz, Stufe, A, D, Schaden je Art in der Farbe der Art, Anforderungen (rot, wenn nicht erfüllt), Widerstände, bei Heiltränken die Heilung in Prozent und der Hinweis auf die rechte Taste. Nicht nachgebaut: Setname, Questzeile, Verlangsamung, Bonuszeilen, Sockelzeile.
+Tooltip eines Gegenstands (`hud::item_tooltip`, inventory.md §9 vereinfacht): Name in der Farbe der Qualität, falsche Klasse rot, Preis (Verkaufspreis ohne Handelsfertigkeit, `rules::item_worth` und `rules::sell_price`; belegt: Trank 125, Klinge 200, wie OpenSacred es am Original sah), Schaden mit den Faktoren des Helden bzw. Schutz, Stufe, A, D, Schaden je Art in der Farbe der Art, Anforderungen (rot, wenn nicht erfüllt), Widerstände, bei Heiltränken die Heilung in Prozent und der Hinweis auf die rechte Taste. Nicht umgesetzt: Setname, Questzeile, Verlangsamung, Bonuszeilen, Sockelzeile.
 
 ## Bilder der Gegenstände
 

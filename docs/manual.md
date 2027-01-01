@@ -1,5 +1,7 @@
 # Manual
 
+re-sacredgold is an unofficial fan-made engine for Sacred Gold. It brings no game files, you play with your own copy of the game.
+
 ## Install
 
 1. Download `re-sacredgold-setup.exe` from the [latest release](https://github.com/maluramichael/re-sacredgold/releases/latest).

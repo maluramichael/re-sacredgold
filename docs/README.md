@@ -1,5 +1,7 @@
 # Doku: Index
 
+Dokumentation von re-sacredgold, einer inoffiziellen Fan-Engine für Sacred Gold.
+
 Eine Zeile je Datei. Suchen mit `git grep "Begriff" docs`.
 
 ## Überblick

@@ -78,7 +78,7 @@ Vfs (assets/vfs)  --lädt-->  ModSet (mods/mod_set)  --set_active_mods-->  activ
 
 ## Lua-Skripte (Stand 09.12.2026)
 
-Entscheidung (Playbook `HANDBUCH.md` Abschnitt 36, 08.12.2026, Grundanforderung für alle Nachbauten): Logik-Mods schreibt man in **Lua**. Damit ist die offene Frage "Lua oder eine andere Skriptsprache" aus `docs/module-script.md` entschieden. Mods bauen von außen, es gibt keine Hooks in Speicheradressen und nichts in der Schnittstelle nimmt eine Adresse an.
+Entscheidung (Playbook `HANDBUCH.md` Abschnitt 36, 08.12.2026, Grundanforderung für alle unsere Engines): Logik-Mods schreibt man in **Lua**. Damit ist die offene Frage "Lua oder eine andere Skriptsprache" aus `docs/module-script.md` entschieden. Mods bauen von außen, es gibt keine Hooks in Speicheradressen und nichts in der Schnittstelle nimmt eine Adresse an.
 
 ### Wo der Baustein liegt
 

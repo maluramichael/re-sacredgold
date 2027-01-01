@@ -25,4 +25,4 @@ A hero has four combos of up to four arts, each step an art and a level. On the 
 
 **Saves.** The creature stream holds the four combos behind the arts (`0x585260`): u16 count, then 38 bytes each, id at +0, four art ids (u32) at +2, four levels (u16) at +0x12, wait, speed and regenerated (f32) at +0x1A, +0x1E, +0x22. The engine reads them from original saves and hero templates and writes them back. In its own saves they are the section `CMBO`; saves without it load four empty combos.
 
-**Choices of the engine.** `assumption:` the runner takes its hostiles from 1000 units around the hero, the original from the hero's own list, whose range was not read. The original maps art ids for the other form of a hero (`0x552370`), which is not rebuilt. A combo on the bar is saved like the rest of the bar ("Saving").
+**Choices of the engine.** `assumption:` the runner takes its hostiles from 1000 units around the hero, the original from the hero's own list, whose range was not read. The original maps art ids for the other form of a hero (`0x552370`), which is not implemented. A combo on the bar is saved like the rest of the bar ("Saving").

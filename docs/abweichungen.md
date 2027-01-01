@@ -137,7 +137,7 @@ Stand 23.12.2026, GOG 2.28, nativ unter Windows (`tools/oracle/native/`, unsicht
 | 2 nach Speichern und Laden | Schnellspeichern (F9) neben dem Ziel, Spiel beendet, neu gestartet, über das Hauptmenü geladen, töten | Eintrag nach dem Laden an derselben Objektkennung; lief | `dlg_7622_hanniveko_c` |
 | 3 nach Verlassen und Rückkehr | neben das Ziel, 30 s an den Startpunkt (rund 3000 Zellen weg, am Ziel fällt das Flag `0x04000000` weg, vermutet: es ist inaktiv), zurück, töten | Eintrag bleibt auch in der Ferne; lief | `dlg_7622_hanniveko_c` |
 
-Das Original verliert die Todesfunktion also in keinem der drei Fälle. Nachbauen ist nichts.
+Das Original verliert die Todesfunktion also in keinem der drei Fälle. Umzusetzen ist nichts.
 
 Beobachtet: Um das Ziel stehen weitere Restless Pirates, auch mit demselben Typ 179 (in einem Lauf 2 Zellen daneben, in den geladenen Sektoren ringsum sieben weitere) und mit den Typen 180 und 181, die ähnlich aussehen. Nur eine Kreatur trägt `od_7622`. Vermutet, nicht belegt: die Berichte "der Tod löst nichts aus" stammen von Spielern, die einen der anderen getötet haben. Nicht geprüft: andere Heldenklassen und Schwierigkeiten, Zufußgehen statt Teleport, Laden eines Stands, der fern vom Ziel gespeichert wurde.
 

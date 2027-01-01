@@ -195,7 +195,7 @@ Bilder unter dem Bilderordner, aufgenommen mit `-shot <datei.bmp> -shot-at 3`, m
 - Miniaturen mit Bildfolge zeigen Bild 0; Takt und Bildzahl (`+0x31`, `+0x32`) sind nicht umgesetzt.
 - Bildkachel 0 einer Bodenauflage wird gezeichnet wie jede andere Kachel (3.369 Auflagen, gehäuft in den Sektoren 34..35, 83..84, einer Mine). Ob das Original 0 als "keine" behandelt, ist offen; ohne sie fehlen dort helle Streifen neben den Gleisen.
 - Statics, deren Typ einen leeren Platz nennt (2.361), und Sprites ohne Stücke (70) zeichnen nichts.
-- Linearer Filter des Originals bei Zoom > 1,2 und für Schatten ist nicht nachgebaut, überall Punktfilter.
+- Linearer Filter des Originals bei Zoom > 1,2 und für Schatten ist nicht umgesetzt, überall Punktfilter.
 
 ## Offene Punkte
 

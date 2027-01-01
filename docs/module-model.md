@@ -165,7 +165,7 @@ Test `sacred_test <spiel> outfit`: Regeln, Sitz von Schwert und Haar auf den Tr�
 
 Kreaturen halten ihre Waffen und Schilde (`ActorScene::weapons_of`), Stehen, Gehen und Laufen des Helden folgen der Waffenklasse (`ActorModels::gait_motion`).
 
-Nicht nachgebaut: die Wanderung einer linken Waffe ohne `Bone_weapon_02` in die rechte Hand (`0x5555F3`), Zubehör anderer Spieler im Mehrspieler (`scene::PlayerFigures` zeichnet nur den Körper).
+Nicht umgesetzt: die Wanderung einer linken Waffe ohne `Bone_weapon_02` in die rechte Hand (`0x5555F3`), Zubehör anderer Spieler im Mehrspieler (`scene::PlayerFigures` zeichnet nur den Körper).
 
 ## Zusatzschichten: der Glanz der Teile mit Flag `0x100000` (07.12.2026, Karte 3484)
 
@@ -188,11 +188,11 @@ Der Glanz scheint also dort durch, wo die Textur des Teils durchsichtig ist: bei
 | 2 (`0x406649`) | 4017 `SeraShield02` | Effekt v um t/2048, kein Glanz |
 | 3 (`0x40667E`) | 4018 `SeraWings04` | Effekt u um t/2048 |
 | 4 (`0x4066B3`) | 1747 `BOW_ELB01` | Effekt u um t/1024 |
-| 5 (`0x4066E8`) | 53, 94, 184 | `0x405C90`, dann zweimal `0x40D310`, das zweite Mal in einem mit sin(t) pulsierenden Grau. Nicht nachgebaut |
-| 6 (`0x406786`) | 905 | Effekt v um t/1024, ohne den dritten Aufruf. Nicht nachgebaut |
+| 5 (`0x4066E8`) | 53, 94, 184 | `0x405C90`, dann zweimal `0x40D310`, das zweite Mal in einem mit sin(t) pulsierenden Grau. Nicht umgesetzt |
+| 6 (`0x406786`) | 905 | Effekt v um t/1024, ohne den dritten Aufruf. Nicht umgesetzt |
 | 7 (`0x4067C0`) | keine | wie 5 ohne `0x405C90` |
-| 8 (`0x406847`) | 135 `SERAPHIM_holo` | Verschiebung aus `rand()` je Bild, Farbe `0x80FFFFFF`. Nicht nachgebaut |
-| 9 (`0x4068B9`) | 3111 `SeraWings05` | eigene Matrix und ein zweiter Lauf nur über den ersten Zeichenzustand (`0x406EB1` bis `0x406F5D`). Nicht nachgebaut |
+| 8 (`0x406847`) | 135 `SERAPHIM_holo` | Verschiebung aus `rand()` je Bild, Farbe `0x80FFFFFF`. Nicht umgesetzt |
+| 9 (`0x4068B9`) | 3111 `SeraWings05` | eigene Matrix und ein zweiter Lauf nur über den ersten Zeichenzustand (`0x406EB1` bis `0x406F5D`). Nicht umgesetzt |
 
 Daten: die vier Teile der Seraphim nennen die Textur 194 `FX_MULTITEXBASE01`; die Arten 1 nutzen 194 bis 199 (`FX_MULTITEXBASE01` bis `06`, alle ohne Durchsicht). Die Typzahlen sind in `Items.pak` ohne die Vererbung des Laders gezählt.
 
@@ -209,7 +209,7 @@ Offen: die Arten 5, 8 und 9; ein siebtes Argument von `0x406510`: ist es nicht 0
 - VTex (eingebettete Bink-1-Bilder, Format 4 und 5) wird nicht entpackt. Betroffen sind die 26 Texturen ohne Gegenstück in `texture.pak`, z. B. der Körper von `ZOMBIE.GRN`, `CITIZEN_FEM.GRN`, `FARMER_MAL.GRN`; sie erscheinen ungefärbt. Was das Spiel dort zeigt, ist unbekannt (OpenSacred §4.2).
 - Vom Animationsmischer des Originals fehlen Wurzelbewegung und die Posen für Kopf und Arme; Überblenden siehe "Animation", Ausrüstung siehe "Zubehör des Helden".
 - Interpolation Art 2 und die Bindung nach Namen sind nicht gegen das Original geprüft (Ghidra/Oracle).
-- Spiegelung durch den negierten Maßstab der zweiten Achse ist nicht nachgebaut; OpenSacred berichtet, dass sie auf dem Bildschirm nicht sichtbar wird.
+- Spiegelung durch den negierten Maßstab der zweiten Achse ist nicht umgesetzt; OpenSacred berichtet, dass sie auf dem Bildschirm nicht sichtbar wird.
 - Bewegungsplätze aus `CUSTOMMOTION.TXT`/`Models.tmp` (z. B. `KROMBACHER.GRN` 169/170) werden nicht ausgewertet.
 - Der Software-Rasterizer ist nur für Prüfansichten und Bilder gedacht; im Spiel zeichnet der Renderer aus `engine/gfx` (Meilenstein 3) die Netze aus `ModelInstance`.
 

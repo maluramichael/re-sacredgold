@@ -21,7 +21,7 @@ Weitere Abschnitte in eigenen Dateien:
 | SacredBild `docs/UDP_PROTOCOL.md` (GPL-3.0) | nur Wissen, keine Zeile übernommen: Kennung am Paketanfang, Antworten an ungeprüfte Absender nicht größer als die Anfrage, Vermittlung mit "Introduce" und "Punch" | Ideen |
 | Koop-Plan eines eigenen Spielprojekts (Stufe 1) | Host ist Server und Spieler, vier Spieler, 20 Lagen je Sekunde, der Gast spielt seinen Helden selbst und schickt die Lage, unsinnige Lagen verwerfen, belegter Port und unerreichbarer Host als Fehlerfälle | Ideen aus dem eigenen Projekt |
 
-Die Netzschicht des Originals (`tincat2.dll`, TCP-Strom zum `gameserver.exe`) ist hier nicht gelesen und nicht nachgebaut.
+Die Netzschicht des Originals (`tincat2.dll`, TCP-Strom zum `gameserver.exe`) ist hier nicht gelesen und nicht umgesetzt.
 
 ## Dateien
 
