@@ -42,7 +42,7 @@ CHECK_S = 30  # between two looks at the time limit and the screen saver
 STAMP = REPO / ".local/autopilot-passed.txt"
 # Files that go neither into sacred.exe nor into the routes: a passed run stays valid when only these changed.
 UNRELATED = re.compile(r"^(docs|setup|launcher|master_server|\.github|\.githooks)/|\.md$|^tests/[^/]+\.(cpp|h)$|"
-                       r"^progress/verlauf\.csv$", re.I)
+                       r"^progress/(verlauf\.csv|results\.json)$", re.I)
 
 
 class Awake:

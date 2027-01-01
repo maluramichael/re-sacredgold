@@ -63,5 +63,14 @@ class NotePlaythrough(unittest.TestCase):
                 self.assertEqual(self.note(**kwargs), [])
 
 
+class ProgressCommit(unittest.TestCase):
+    def test_committing_the_progress_of_the_run_keeps_the_note(self):
+        # What the pre-push hook asks to commit after tools/progress.py --record took the full run.
+        recorded = ["README.md", "docs/progress.md", "docs/progress.svg", "docs/progress-dark.svg",
+                    "progress/results.json", "progress/verlauf.csv"]
+        self.assertTrue(build.autopilot.unchanged(recorded))
+        self.assertFalse(build.autopilot.unchanged(["progress/features.txt"]), "what progress.py reads, not writes")
+
+
 if __name__ == "__main__":
     unittest.main()
