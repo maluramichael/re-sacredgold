@@ -171,7 +171,17 @@ Seeds 3 and 4 left the cave-side shop at 4082,2609 with 134 and 147 potions. Eac
 respectively. Both logged 14 drinks in `37_lager` and left the scheduled Mascarell stop with 138 potions.
 All eight seeds made that section without a supply detour.
 
-A full run takes up to 24 h of game time and up to 1.1 GB of memory (macOS, about 0.6 GB of it textures of the graphics card), so full runs use `SACRED_TEST_MEM_MB=2048`. Until SAC-6352 seed 5 peaked at 1232 MB, on the same way with the same checksums it is 1063 MB now: a search for a long way (`plan_march`) kept every sector it touched, 442 for the 2,973 cells from 4415,2993 to 3374,2541, and the caches had no limit or a wrong count ([module-flow.md](module-flow.md) "Memory over a long session"). On the Mac the footprint also jumps by 310 MB when Metal lets go of its textures during a long search; that is no growth. Not measured again on Windows yet.
+A full run takes up to 24 h of game time. On macOS, the footprint can reach 1.1 GB, including about 0.6 GB of graphics
+textures. In SAC-6352, the seed 5 peak fell from 1232 MB to 1063 MB with the same section checksums. The long search
+in `plan_march` had kept all 442 sectors it touched over 2,973 cells from 4415,2993 to 3374,2541. Session caches had
+missing limits or incorrect counts ([module-flow.md](module-flow.md), "Memory over a long session"). Metal can also
+shift the reported footprint by 310 MB during a long search when it releases textures.
+
+**Windows seed 5** (01.01.2027, SAC-6754, `51f807f5`). Use `SACRED_TEST_MEM_MB=1024` for this headless run from program
+start. It reached `45_ende` with exit code 0, zero helps and zero deaths. The Windows private commit peak of 841.2 MiB
+first appeared in `45_ende`, leaving 182.8 MiB below the process limit. A control on the same build with a 2,048 MiB
+limit completed the same 46 sections, with all 45 emitted checksums identical. Use `SACRED_TEST_MEM_MB=2048` for video
+recordings, which also need memory for encoding.
 
 **`25_klosterfeste` and `11_valor`** (26.12.2026, SAC-6292, Windows): the abbess was gone because tag `12` of `ScriptAni50` made her the hero's foe and his own blows killed her; hostility by sides (SAC-6272, `module-combat.md` "Seiten") fixed that, seeds 2 and 7 and the classes 3, 5 and 8 pass `25_klosterfeste`. The Wood Elf then stopped earlier, in `11_valor`: the ork leader at Wilbur's door (`Res:18105`) walked off with 40 health, out of the radius of the `hunt`. Without his death (`OrkChampionTot43`) Wilbur does not join, and without Wilbur the guards at y 3310 (`WachenPrinzValor`) stay. `hunt x y r Res:18105` in `10_wilbur` goes after him wherever he is (SAC-6293: with seed 8 the hunt had also ended with him alive before he had attacked him).
 
