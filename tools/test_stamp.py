@@ -1,0 +1,181 @@
+"""uv run --no-project python -I tools/test_stamp.py      the stamp that lets the pre-push gate skip the playthrough,
+on a small git folder of its own: it is a cache in front of the gate, so it may only say "passed" for the run the gate
+would play."""
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+TOOLS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS))
+import autopilot  # noqa: E402
+
+# Below the work tree, ignored by git (AGENTS.md); each test removes its own folder.
+SCRATCH = TOOLS.parent / ".local/tmp"
+SOURCE = "engine/a.cpp"
+
+
+def remove(folder: Path) -> None:
+    """git keeps its objects read only, which stops shutil.rmtree on Windows."""
+    def writable(function, path, _):
+        os.chmod(path, stat.S_IWRITE)
+        function(path)
+    shutil.rmtree(folder, onexc=writable)
+
+
+def tick() -> None:
+    """Long enough for the clock of the file system to move on (NTFS takes the system time, 1 to 16 ms)."""
+    time.sleep(0.05)
+
+
+class Fixture(unittest.TestCase):
+    """A committed work tree with a source file and a route, a game folder beside it, autopilot pointed at them."""
+
+    def setUp(self):
+        SCRATCH.mkdir(parents=True, exist_ok=True)
+        self.root = Path(tempfile.mkdtemp(dir=SCRATCH))
+        self.addCleanup(remove, self.root)
+        # A hook hands GIT_DIR and friends on: git here must only ever see the folder of the test.
+        env = mock.patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        for name in [name for name in os.environ if name.startswith("GIT_")]:
+            del os.environ[name]
+        config = {"user.name": "test", "user.email": "test@example.invalid", "commit.gpgsign": "false",
+                  "core.hooksPath": str(self.root / "no-hooks"), "core.autocrlf": "false"}
+        os.environ["GIT_CONFIG_COUNT"] = str(len(config))
+        for n, (key, value) in enumerate(config.items()):
+            os.environ[f"GIT_CONFIG_KEY_{n}"], os.environ[f"GIT_CONFIG_VALUE_{n}"] = key, value
+        self.repo = self.root / "repo"
+        self.write(SOURCE, "int a;\n")
+        self.write("tests/playthrough/01_start.route", "go 1 2\n")
+        self.write("docs/a.md", "a\n")
+        self.write(".gitignore", ".local/\n")
+        self.git("init", "-q")
+        self.commit()
+        self.game = self.root / "game"
+        (self.game / "PAK").mkdir(parents=True)
+        (self.game / "PAK/texture.pak").write_bytes(b"pak")
+        for patch in (mock.patch.object(autopilot, "REPO", self.repo),
+                      mock.patch.object(autopilot, "STAMP", self.repo / ".local/autopilot-passed.txt"),
+                      mock.patch.object(autopilot.machine, "game_folder", return_value=self.game)):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def git(self, *args: str) -> str:
+        return subprocess.run(["git", *args], cwd=self.repo, capture_output=True, encoding="utf-8",
+                              check=True).stdout.strip()
+
+    def write(self, name: str, text: str) -> Path:
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+        return path
+
+    def commit(self) -> None:
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "state")
+
+    def edit_and_restore(self, name: str = SOURCE) -> None:
+        """What an editor or git stash does: the file changes and comes back with the same content."""
+        path = self.repo / name
+        old = path.read_bytes()
+        tick()
+        path.write_bytes(old + b"// edited\n")
+        tick()
+        path.write_bytes(old)
+
+
+class NewestWrite(Fixture):
+    def test_a_quiet_tree_keeps_it(self):
+        before = autopilot.newest_write()
+        self.assertGreater(before, 0)
+        (self.repo / SOURCE).read_bytes()
+        self.assertEqual(autopilot.newest_write(), before)
+
+    def test_an_edit_undone_during_the_run_moves_it(self):
+        before = autopilot.newest_write()
+        self.edit_and_restore()
+        self.assertEqual(self.git("status", "--porcelain"), "", "the tree alone cannot tell")
+        self.assertNotEqual(autopilot.newest_write(), before)
+
+
+class CleanTree(Fixture):
+    def test_the_tree_of_a_clean_state(self):
+        self.assertEqual(autopilot.clean_tree(), self.git("rev-parse", "HEAD^{tree}"))
+
+    def test_nothing_with_changes(self):
+        for why, change in (("an edit", lambda: self.write(SOURCE, "int b;\n")),
+                            ("an untracked source file", lambda: self.write("engine/b.cpp", "int b;\n"))):
+            with self.subTest(why):
+                change()
+                self.assertEqual(autopilot.clean_tree(), "")
+                self.git("checkout", "-q", "--", ".")
+                self.git("clean", "-qfd")
+
+
+class MainNotes(Fixture):
+    """autopilot.main with --build: the stamp after a passed run, the skip in the pre-push gate."""
+
+    def setUp(self):
+        super().setUp()
+        program = self.repo / ".local/bin/sacred.exe"
+        program.parent.mkdir(parents=True)
+        program.write_bytes(b"exe")
+        self.played = 0
+        self.during = None  # what happens while the game runs
+        for patch in (mock.patch.object(autopilot.machine, "WINDOWS", True),
+                      mock.patch.object(autopilot.machine, "run"),  # the build
+                      mock.patch.object(autopilot, "play", side_effect=self.play),
+                      mock.patch.dict(os.environ)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        for name in ("SACRED_PLAY_ALL", "SACRED_PLAY_TO"):
+            os.environ.pop(name, None)
+
+    def play(self, *_) -> int:
+        self.played += 1
+        if self.during:
+            self.during()
+        return 0
+
+    def main(self, *args: str) -> int:
+        with mock.patch("sys.stdout", new=open(os.devnull, "w", encoding="utf-8")) as out:
+            self.addCleanup(out.close)
+            return autopilot.main(["--build", *args])
+
+    def test_a_quiet_passed_run_is_noted_and_the_gate_skips_it(self):
+        self.assertEqual(self.main("--if-data"), 0)
+        self.assertEqual(self.played, 1)
+        self.assertTrue(autopilot.STAMP.is_file())
+        self.assertEqual(self.main("--if-data"), 0)
+        self.assertEqual(self.played, 1, "the gate played a state that had passed")
+
+    def test_an_edit_undone_during_the_run_is_not_noted(self):
+        self.during = self.edit_and_restore
+        self.assertEqual(self.main("--if-data"), 0)
+        self.assertFalse(autopilot.STAMP.is_file(), "a run of other sources stands for this tree")
+        self.during = None
+        self.main("--if-data")
+        self.assertEqual(self.played, 2)
+
+    def test_a_change_to_the_routes_plays_again(self):
+        self.main("--if-data")
+        self.write("tests/playthrough/01_start.route", "go 3 4\n")
+        self.commit()
+        self.main("--if-data")
+        self.assertEqual(self.played, 2)
+        self.write("docs/a.md", "b\n")
+        self.commit()
+        self.main("--if-data")
+        self.assertEqual(self.played, 2, "only a document changed")
+
+
+if __name__ == "__main__":
+    unittest.main()

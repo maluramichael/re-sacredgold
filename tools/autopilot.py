@@ -151,14 +151,14 @@ def duration(seconds: float) -> str:
 
 def clean_tree() -> str:
     """The git tree of HEAD, empty with uncommitted changes: only a committed state can be noted as passed."""
-    return "" if git("status", "--porcelain") else git("rev-parse", "HEAD^{tree}")
+    return "" if git("status", "--porcelain", repo=REPO) else git("rev-parse", "HEAD^{tree}", repo=REPO)
 
 
 def newest_write() -> int:
     """When a tracked file was written last (ns). A file edited during a run and restored before its end leaves the git
     tree as it was, but not this, so such a run is not noted as passed."""
     newest = 0
-    for name in filter(None, git("ls-files", "-z").split("\0")):
+    for name in filter(None, git("ls-files", "-z", repo=REPO).split("\0")):
         try:
             newest = max(newest, (REPO / name).stat().st_mtime_ns)
         except OSError:  # deleted, then the tree is not clean anyway
