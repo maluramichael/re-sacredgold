@@ -24,12 +24,13 @@ PROGRAM = {"win32": ".local/bin/sacred_test.exe", "darwin": ".local/bin-mac/sacr
 BUILD = {"win32": [["uv", "run", "--no-project", "python", "-I", "tools/build.py", "--no-test"]],
          "darwin": [["sh", "tools/build-mac.sh"]], "linux": [["sh", "tools/build-linux.sh"]]}
 # --record, Windows only: a Release build of its own with a linker map, which tells what each case ran. The tests start
-# sacred.exe and the launcher beside sacred_test, so both are built into the same folder.
+# sacred.exe and the launcher beside sacred_test, so all three go into one folder, and they find the repo two folders
+# above it (tests/test_mods.cpp repo_dir, app/autopilot_host.cpp), as from .local/bin.
 RECORD_DIR = ".local/build-record"
-RECORD_PROGRAM = f"{RECORD_DIR}/bin/Release/sacred_test.exe"
+RECORD_PROGRAM = f"{RECORD_DIR}/sacred_test.exe"
 RECORD_BUILD = [["cmake", "-S", ".", "-B", RECORD_DIR, "-G", "Visual Studio 17 2022", "-A", "Win32", "-T", "v141_xp",
                  "-DCMAKE_EXE_LINKER_FLAGS_RELEASE=/INCREMENTAL:NO /MAP /OPT:REF /OPT:NOICF",
-                 f"-DCMAKE_RUNTIME_OUTPUT_DIRECTORY={ROOT.as_posix()}/{RECORD_DIR}/bin"],
+                 f"-DCMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE={ROOT.as_posix()}/{RECORD_DIR}"],
                 ["cmake", "--build", RECORD_DIR, "--config", "Release", "--target", "sacred_test", "sacred",
                  "re_sacredgold_launcher", "--", "/nologo", "/v:minimal", "/m:4", "/p:XPDeprecationWarning=false"]]
 CACHE = {"win32": ".local/build/CMakeCache.txt", "darwin": ".local/build-mac/CMakeCache.txt",
