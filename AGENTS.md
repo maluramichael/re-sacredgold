@@ -21,6 +21,7 @@ The reference is the GOG `Sacred.exe` 2.28, md5 `b35c68aa71b2df1f99ba7e8232fb101
 |---|---|
 | `uv run --no-project python -I tools/build.py [--no-test]` | builds `sacred.exe` and `sacred_test.exe` into `.local/bin` and runs the tests against `.local/game`; a linked work tree uses the game data of the main one |
 | `.local/bin/sacred_test.exe <game folder> [filter]` | one group of tests |
+| `uv run --no-project python -I tools/affected.py [--run]` | lists the cases your change can break, each with its reason; `--run` builds and runs them (`--explain <case>`, `--full`; how it chooses: the head of [tools/affected.py](tools/affected.py)) |
 | `.local/bin/sacred.exe -shot <file.bmp> -shot-at <s>` | takes a picture and ends |
 | `uv run --no-project python -I tools/check.py` | format, lint of the changed files, tests with AddressSanitizer |
 | `uv run --no-project python -I tools/check_files.py` | refuses game files, programs and decompiled code |
