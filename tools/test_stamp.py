@@ -18,7 +18,7 @@ import autopilot  # noqa: E402
 
 # Below the work tree, ignored by git (AGENTS.md); each test removes its own folder.
 SCRATCH = TOOLS.parent / ".local/tmp"
-SOURCE = "engine/a.cpp"
+SOURCE = "engine/game/a.cpp"  # engine/ holds no file of its own, only folders
 
 
 def remove(folder: Path) -> None:
@@ -104,6 +104,22 @@ class NewestWrite(Fixture):
         self.edit_and_restore()
         self.assertEqual(self.git("status", "--porcelain"), "", "the tree alone cannot tell")
         self.assertNotEqual(autopilot.newest_write(), before)
+
+    def test_an_edit_put_back_with_its_old_write_time_moves_it(self):
+        path = self.repo / SOURCE
+        old = path.stat()
+        before = autopilot.newest_write()
+        self.edit_and_restore()
+        os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns))  # cp -p or mv from a backup; MSBuild does not rebuild
+        self.assertNotEqual(autopilot.newest_write(), before)
+
+    def test_a_source_file_made_and_removed_moves_it(self):
+        for name in ("engine/game/b.cpp", "engine/new/b.cpp"):
+            with self.subTest(name):
+                before = autopilot.newest_write()
+                tick()
+                self.write(name, "int b;\n").unlink()
+                self.assertNotEqual(autopilot.newest_write(), before, "CMake may have globbed it into the build")
 
 
 class CleanTree(Fixture):

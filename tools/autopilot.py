@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import functools
 import os
 import re
 import shutil
@@ -154,13 +155,55 @@ def clean_tree() -> str:
     return "" if git("status", "--porcelain", repo=REPO) else git("rev-parse", "HEAD^{tree}", repo=REPO)
 
 
+def changed_ns(path: Path) -> int:
+    """When the file or folder was last written or had its times set, in ns from an epoch of its own (only to compare).
+    Putting the old write time back (cp -p, mv from a backup, os.utime) moves it all the same: the POSIX ctime, on
+    Windows the NTFS ChangeTime, which os.stat does not give."""
+    if not machine.WINDOWS:
+        return path.stat().st_ctime_ns
+    import ctypes
+    kernel, basic, invalid = _windows_files()
+    info = basic()
+    # FILE_READ_ATTRIBUTES, share everything, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS (folders too)
+    handle = kernel.CreateFileW(str(path), 0x80, 7, None, 3, 0x02000000, None)
+    if handle == invalid:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        if not kernel.GetFileInformationByHandleEx(handle, 0, ctypes.byref(info), ctypes.sizeof(info)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return info.change * 100
+    finally:
+        kernel.CloseHandle(handle)
+
+
+@functools.cache
+def _windows_files():
+    """kernel32 with the types changed_ns needs, FILE_BASIC_INFO and INVALID_HANDLE_VALUE, made once."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Basic(ctypes.Structure):  # FILE_BASIC_INFO
+        _fields_ = [("creation", ctypes.c_longlong), ("access", ctypes.c_longlong), ("write", ctypes.c_longlong),
+                    ("change", ctypes.c_longlong), ("attributes", wintypes.DWORD)]
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD,
+                                   wintypes.DWORD, wintypes.HANDLE]
+    kernel.GetFileInformationByHandleEx.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    return kernel, Basic, wintypes.HANDLE(-1).value
+
+
 def newest_write() -> int:
-    """When a tracked file was written last (ns). A file edited during a run and restored before its end leaves the git
-    tree as it was, but not this, so such a run is not noted as passed."""
+    """The last change (changed_ns) of a tracked file or of a folder above one. A file edited during a run and put back
+    before its end, even with its old write time, or a file made and removed in a source folder leaves the git tree as
+    it was, but moves this, so such a run is not noted as passed."""
+    files = [REPO / name for name in git("ls-files", "-z", repo=REPO).split("\0") if name]
     newest = 0
-    for name in filter(None, git("ls-files", "-z", repo=REPO).split("\0")):
+    for path in {REPO, *files, *(folder for file in files for folder in file.parents if REPO in folder.parents)}:
         try:
-            newest = max(newest, (REPO / name).stat().st_mtime_ns)
+            newest = max(newest, changed_ns(path))
         except OSError:  # deleted, then the tree is not clean anyway
             pass
     return newest
