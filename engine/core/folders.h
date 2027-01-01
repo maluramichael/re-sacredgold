@@ -34,7 +34,8 @@ inline std::string data_directory() {
 // there once, so that nothing in it is lost.
 inline std::string player_file(const std::string& program_dir, const std::string& user_folder, bool writable,
                                const std::string& name) {
-    const std::string user = path_join(user_folder, name), beside = path_join(program_dir, name);
+    std::string user = path_join(user_folder, name);
+    const std::string beside = path_join(program_dir, name);
     if (file_exists(user)) return user;
     const std::string target = path_join(re::choose_data_dir(program_dir, user_folder, writable), name);
     if (target != beside && file_exists(beside)) write_file(target, read_file(beside));
