@@ -280,13 +280,14 @@ def main(argv: list[str] | None = None) -> int:
     # The same state does not run twice: a passed run with --build notes its git tree, the pre-push (--if-data) skips
     # it then, also when since then only files changed that go neither into sacred.exe nor into the routes (docs, setup,
     # launcher, master server, test cases, CI). With uncommitted changes it always runs.
-    tree, written = clean_tree(), newest_write()
+    tree = clean_tree()
     if o.if_data and tree and STAMP.is_file():
         diff = subprocess.run(["git", "diff", "--name-only", STAMP.read_text(encoding="utf-8-sig").strip(), tree],
                               cwd=REPO, capture_output=True, encoding="utf-8")
         if diff.returncode == 0 and unchanged(diff.stdout.splitlines()):
             print("autopilot: this state has passed already, skipped")
             return 0
+    written = newest_write() if o.build and tree else 0  # only a run with --build on a clean tree is noted
     if o.build:
         machine.run(sys.executable, "-I", REPO / "tools/build.py", "--app-only", failure="build failed")
 

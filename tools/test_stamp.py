@@ -199,8 +199,10 @@ class MainNotes(Fixture):
         self.assertEqual(self.main("--if-data"), 0)
         self.assertEqual(self.played, 1)
         self.assertTrue(autopilot.STAMP.is_file())
-        self.assertEqual(self.main("--if-data"), 0)
+        with mock.patch.object(autopilot, "newest_write") as looked:
+            self.assertEqual(self.main("--if-data"), 0)
         self.assertEqual(self.played, 1, "the gate played a state that had passed")
+        self.assertFalse(looked.called, "the skip reads no times of files")
 
     def test_an_edit_undone_during_the_run_is_not_noted(self):
         self.during = self.edit_and_restore
