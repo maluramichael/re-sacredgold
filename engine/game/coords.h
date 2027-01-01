@@ -16,6 +16,7 @@
 //   1.200 Einheiten zurück und 600 hoch). Modellrahmen: x nach rechts auf dem Bildschirm, y zum Betrachter (auf
 //   dem Boden), z nach oben. Eine Modelleinheit nach oben sind 1,92 * cos(atan 1/2) = 1,717 Pixel ("1.72" in
 //   drawing.md), eine zum Betrachter 1,92 * sin(atan 1/2) = 0,859 Pixel nach unten.
+#include <climits>
 #include <cmath>
 
 namespace sacred::game {
@@ -49,8 +50,13 @@ inline int move_speed(int record_speed, double game_speed, int pace) {
 inline double flat_length(double dx, double dy) {
     return std::sqrt(dx * dx + dy * dy);
 }
+// The same as int(std::floor(u / kCellUnits)), without the call into the CRT that std::floor is with the XP toolset:
+// the autopilot asks for the cell of every creature in every frame, and the call was a tenth of its time.
 inline int unit_to_cell(double u) {
-    return int(std::floor(u / kCellUnits));
+    const double cells = u / kCellUnits;
+    const int toward_zero = int(cells);
+    // INT_MIN: far outside the world, where the conversion has no exact value either, like the std::floor before.
+    return double(toward_zero) > cells && toward_zero != INT_MIN ? toward_zero - 1 : toward_zero;
 }
 inline double cell_center_units(int c) {
     return (double(c) + 0.5) * kCellUnits;
