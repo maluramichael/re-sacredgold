@@ -232,12 +232,14 @@ void Launcher::declare() {
     using re::launcher::join_path;
     texts.language = "en";  // the texts of this game are English only: no German frame around them
     re::launcher::IniSpec engine{"game", "sacred.ini"};
-    engine.beside_only = true;  // the engine reads it beside itself only
     add_ini(engine);
     re::launcher::IniSpec own{"own", "launcher.ini"};
     own.read_unattended = true;  // the folder the setup or a test wrote
     add_ini(own);
-    use_mods(join_path(program_directory_for(dir()), "mods"), kEngineVersion, kLuaApiVersion);
+    const std::string data = program_directory_for(dir());
+    // Inside a macOS app the log is not beside the launcher in the bundle either.
+    if (data != dir()) info.log_file = re::data_file(info.id, data, info.log_file);
+    use_mods(join_path(data, "mods"), kEngineVersion, kLuaApiVersion);
 
     re::launcher::add_standard_page(model, "game");
     re::launcher::add_standard_page(model, "picture");

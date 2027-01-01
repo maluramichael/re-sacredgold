@@ -77,7 +77,9 @@ void add_script_conflicts(const ModSet& set, std::vector<re::launcher::ModConfli
 }  // namespace
 
 re::launcher::Info info() {
-    return {"re-sacredgold", "Sacred Gold", RESACRED_VERSION, "SACRED", {"re-sacredgold", "sacred"}};
+    re::launcher::Info info{kAppId, "Sacred Gold", RESACRED_VERSION, "SACRED", {"re-sacredgold", "sacred"}};
+    info.log_file = "sacred.log";
+    return info;
 }
 
 ui::Theme theme() {
@@ -115,7 +117,7 @@ std::string View::key_name(const ui::KeyInput& input) const {
 // Inside a macOS app the ini files lie where the engine reads them, not beside the launcher in the bundle.
 std::string Launcher::ini_path(const re::launcher::IniSpec& spec) const {
     const std::string data = program_directory_for(dir());
-    return data == dir() ? re::launcher::Launcher::ini_path(spec) : join_path(data, spec.file);
+    return data == dir() ? re::launcher::Launcher::ini_path(spec) : re::data_file(info.id, data, spec.file);
 }
 
 std::vector<std::string> Launcher::folder_candidates() {

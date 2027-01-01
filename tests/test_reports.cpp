@@ -13,6 +13,7 @@
 #include "assets/vfs.h"
 #include "check.h"
 #include "core/file.h"
+#include "core/folders.h"
 #include "core/log.h"
 #include "game_check.h"
 #include "gamedata/sound_bank.h"
@@ -20,6 +21,7 @@
 #include "platform/clock.h"
 #include "platform/key_repeat.h"
 #include "re/sha256.h"
+#include "sacred.h"
 #include "run_game.h"
 #include "ui/settings.h"
 #include "video/movie_player.h"
@@ -226,6 +228,35 @@ SACRED_TEST(report_start_failure_log) {
           "system: " + text);
     check(text.find("Edition: unknown (Sacred.exe missing, global.res e3b0c442") != std::string::npos,
           "edition with hashes: " + text);
+}
+
+// A program folder without write rights: settings and log go to the user folder, what was beside the program comes
+// along.
+SACRED_TEST(report_folder_names_no_write_rights) {
+    const std::string program = path_join(temp_directory(), "sacred_test_ro_program");
+    const std::string user = path_join(temp_directory(), "sacred_test_ro_user");
+    const std::string beside = path_join(program, "sacred.ini"), moved = path_join(user, "sacred.ini");
+    re::make_dirs(program);
+    re::make_dirs(user);
+    re::remove_file(moved);
+    write_file(beside, {'x'});
+    check(player_file(program, user, true, "sacred.ini") == beside, "writable: beside the program");
+    check(!file_exists(moved), "writable: nothing is copied");
+    check(player_file(program, user, false, "sacred.log") == path_join(user, "sacred.log"), "read only: log");
+    check(player_file(program, user, false, "sacred.ini") == moved, "read only: settings");
+    check(read_file(moved) == std::vector<uint8_t>{'x'}, "read only: the settings come along");
+    write_file(moved, {'y'});
+    check(player_file(program, user, true, "sacred.ini") == moved, "a file in the user folder wins");
+    check(read_file(moved) == std::vector<uint8_t>{'y'}, "and is not overwritten");
+    for (const std::string& f : {beside, moved}) re::remove_file(f);
+    for (const std::string& d : {program, user}) re::remove_dir(d);
+}
+
+// The launcher points at the log the engine writes (app/main.cpp).
+SACRED_TEST(report_start_failure_names_log) {
+    const re::launcher::Info info = launcher::info();
+    check(info.log_file == "sacred.log", "log file: " + info.log_file);
+    check(info.id == kAppId, "the same user folder as the engine: " + info.id);
 }
 
 // Weeks without a restart of the PC: the clock stays exact and a held key still repeats when tick_ms wraps.

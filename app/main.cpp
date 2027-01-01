@@ -68,7 +68,7 @@ namespace {
 
 int start() {
     using namespace sacred;
-    log_open(path_join(program_directory(), "sacred.log"));
+    log_open(path_join(data_directory(), "sacred.log"));
     log_head(RESACRED_VERSION);
     try {
         return run(parse_options());

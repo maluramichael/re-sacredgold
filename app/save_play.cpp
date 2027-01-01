@@ -56,7 +56,7 @@ OriginalSaveDate local_date(int64_t t) {
 
 }  // namespace
 
-SavePlay::SavePlay() : store_(path_join(program_directory(), "save")) {}
+SavePlay::SavePlay() : store_(path_join(data_directory(), "save")) {}
 
 std::vector<SaveInfo> SavePlay::list(const Frontend& fe) const {
     std::vector<SaveInfo> out;

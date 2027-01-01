@@ -414,7 +414,8 @@ bool save_settings(const std::string& path, const UiSettings& s) {
 }
 
 std::string default_settings_path() {
-    return path_join(program_directory(), "sacred.ini");
+    player_file("achievements.json");  // it lies beside the ini (game/achievement_account.h)
+    return player_file("sacred.ini");
 }
 
 namespace {

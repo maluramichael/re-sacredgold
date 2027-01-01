@@ -118,4 +118,4 @@ Put each mod into a folder below `mods` next to `sacred.exe` (or pass `-mods <fo
 
 ## When something is wrong
 
-`sacred.log` next to the program says what happened. [Open an issue](https://github.com/maluramichael/re-sacredgold/issues/new/choose) or come to the [Discord](https://malura.de/go/discord?ref=re-sacredgold).
+`sacred.log` next to the program says what happened. If the program folder is read only (Program Files), `sacred.ini`, `sacred.log`, achievements and saves are in `%APPDATA%\re-sacredgold` instead (macOS: `~/Library/Application Support/re-sacredgold`, Linux: `~/.config/re-sacredgold`). [Open an issue](https://github.com/maluramichael/re-sacredgold/issues/new/choose) or come to the [Discord](https://malura.de/go/discord?ref=re-sacredgold).
