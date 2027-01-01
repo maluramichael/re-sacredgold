@@ -205,7 +205,9 @@ SACRED_TEST(game_unit_to_cell) {
                  {-1e-9, -1, "just left of the origin"},
                  {-cell, -1, "on the edge of cell -1"},
                  {-cell - 1e-9, -2, "just past the edge of cell -1"},
-                 {-1e20, INT_MIN, "far outside the world"}};
+                 // int(cells) is defined down to INT_MIN - 1 exclusive, one cell less would overflow. Further out
+                 // the conversion itself is undefined (UBSan float-cast-overflow), so no case goes there.
+                 {(double(INT_MIN) - 0.5) * cell, INT_MIN, "half a cell past the lowest int"}};
     for (const auto& c : cases) {
         const int got = game::unit_to_cell(c.units);
         check(got == c.want,

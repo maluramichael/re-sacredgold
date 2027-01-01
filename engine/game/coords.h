@@ -55,7 +55,8 @@ inline double flat_length(double dx, double dy) {
 inline int unit_to_cell(double u) {
     const double cells = u / kCellUnits;
     const int toward_zero = int(cells);
-    // INT_MIN: far outside the world, where the conversion has no exact value either, like the std::floor before.
+    // Between INT_MIN - 1 and INT_MIN the truncation is INT_MIN and one less would overflow: stay there. Beyond that
+    // int(cells) is undefined, as int(std::floor(cells)) was; the world is far smaller.
     return double(toward_zero) > cells && toward_zero != INT_MIN ? toward_zero - 1 : toward_zero;
 }
 inline double cell_center_units(int c) {
