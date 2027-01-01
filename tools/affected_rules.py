@@ -60,6 +60,6 @@ RULES = (
     (r"launcher/art/[^/]+\.png$", ("tests/test_launcher.cpp",), "picture built into the launcher"),
     (r"launcher/art/make_art\.py$", (), "draws the pictures of the launcher, a changed picture selects"),
     (r"(app|launcher)/.*\.(rc|ico|icns)$", (), "icons of the programs, no test reads them"),
-    (r"setup/(setup\.cpp|resource\.h|setup\.(rc|manifest))$", (), "the setup program, no case starts it"),
+    (r"setup/setup\.cpp$", ("tests/test_installer.cpp",), "the installer round trip"),
     (r"master_server/|\.dockerignore$", (), "the master server, no case starts it"),
 )

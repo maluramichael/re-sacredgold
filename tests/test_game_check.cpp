@@ -1,5 +1,3 @@
-// The check of the game folder (setup/game_check.h), the same for the setup and the launcher on every system: SHA-256
-// against a norm value, the files that are missing, an unknown version, the real GOG release with game data.
 #include <string>
 
 #include "check.h"
@@ -16,27 +14,7 @@ void write(const std::string& path, const std::string& text) {
     check(re::write_file(path, std::vector<uint8_t>(text.begin(), text.end())), "written: " + path);
 }
 
-std::string hash_of(const std::string& path, const std::string& text) {
-    write(path, text);
-    return sha256_file(to_fs(path));
-}
-
 }  // namespace
-
-// Vectors of FIPS 180-2, appendix B, and lengths around the padding at the end of a block.
-SACRED_TEST(game_check_sha256) {
-    const std::string file = path_join(temp_directory(), "sacred_test_sha256");
-    check(hash_of(file, "abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "\"abc\"");
-    check(hash_of(file, "") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "empty file");
-    check(hash_of(file, "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") ==
-              "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
-          "two blocks");
-    check(
-        hash_of(file, std::string(1000000, 'a')) == "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0",
-        "a million \"a\", more than the read buffer");
-    re::remove_file(file);
-    check(sha256_file(to_fs(file)).empty(), "a missing file has no hash");
-}
 
 SACRED_TEST(game_check_folder) {
     const std::string dir = path_join(temp_directory(), "sacred_test_game_check");

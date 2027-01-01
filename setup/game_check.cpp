@@ -1,8 +1,7 @@
 #include "game_check.h"
 
+#include <re/sha256.h>
 #include <algorithm>
-#include <fstream>
-#include <vector>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -11,8 +10,6 @@
 
 #include <re/ci_path.h>
 #endif
-
-#include "sha256.h"
 
 namespace sacred::setup {
 namespace {
@@ -26,15 +23,15 @@ struct KnownVersion {
     const char* exe_sha256;
     const char* text_sha256;
 };
-const KnownVersion kKnown[] = {
+constexpr KnownVersion kKnown[] = {
     {"GOG 2.28", "db9b86a44c8c1cc8c5ed9e3f427121ab8b4ed62760861e58995f10af9d971e74",
      "6f8ea02d0e73a73c24739ab634b76d29ba77d628fdec4fb1e29ccbc50c619c5a"},
 };
 
 // Was die Engine mindestens braucht. Sacred.exe selbst nicht (nur für den Hash und das Icon).
-const char* const kRequired[] = {"PAK\\texture.pak", "World\\sectors.wldx"};
+constexpr const char* kRequired[] = {"PAK\\texture.pak", "World\\sectors.wldx"};
 // The texts lie under scripts/us (GOG) or scripts/de (German retail), GameData::load reads either.
-const char* const kTexts[] = {"scripts\\us\\global.res", "scripts\\de\\global.res"};
+constexpr const char* kTexts[] = {"scripts\\us\\global.res", "scripts\\de\\global.res"};
 
 #ifdef _WIN32
 bool is_file(const FsString& path) {
@@ -94,18 +91,6 @@ std::string from_fs(const FsString& text) {
 }
 #endif
 
-std::string sha256_file(const FsString& path) {
-    std::ifstream file(path.c_str(), std::ios::binary);
-    if (!file) return std::string();
-    Sha256 hash;
-    std::vector<char> part(1 << 16);
-    while (file) {
-        file.read(part.data(), std::streamsize(part.size()));
-        hash.update(reinterpret_cast<const uint8_t*>(part.data()), size_t(file.gcount()));
-    }
-    return file.bad() ? std::string() : hash.finish();
-}
-
 GameCheck check_game_dir(const FsString& dir) {
     GameCheck c;
     if (dir.empty()) return c;
@@ -120,8 +105,8 @@ GameCheck check_game_dir(const FsString& dir) {
         c.missing = shown(kTexts[0]);
         return c;
     }
-    c.exe_sha256 = sha256_file(join(dir, "Sacred.exe"));
-    c.text_sha256 = sha256_file(join(dir, text));
+    c.exe_sha256 = re::sha256_file(from_fs(join(dir, "Sacred.exe")));
+    c.text_sha256 = re::sha256_file(from_fs(join(dir, text)));
     c.state = GameState::Unknown;
     for (const KnownVersion& k : kKnown) {
         if (c.exe_sha256 == k.exe_sha256 && c.text_sha256 == k.text_sha256) {

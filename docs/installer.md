@@ -1,42 +1,37 @@
-# Setup (Stand 05.12.2026)
+# Windows installer
 
-Meilenstein 16. Übernommen vom Setup in re-silver (Schwesterprojekt desselben Autors, `setup/` und `docs/installer.md` dort), angepasst an Sacred Gold: eigenes Win32-Programm statt Installer-Baukasten, Engine als Ressource, Prüfung der Spielfassung per Hash, Protokoll in `%TEMP%`.
+Run `re-sacredgold-setup.exe` and select your installed copy of Sacred Gold. The installer first looks for the folder from the last installation, then for the GOG registry value `path` under `HKLM\SOFTWARE\GOG.com\Games\1207658688` in the 32-bit view. You can also browse for the folder.
 
-## Was das Setup tut
+The installer and [launcher](launcher.md) use the same [folder check](../setup/game_check.cpp). It requires `PAK\texture.pak`, `World\sectors.wldx` and either `scripts\us\global.res` or `scripts\de\global.res`. It compares the SHA-256 hashes of `Sacred.exe` and the selected `global.res` with GOG 2.28 (build 17769, English and German). For other hashes it shows the values and asks before installing.
 
-`re-sacredgold-setup.exe` (Quellen in `setup/`) ist ein kleines Win32-Programm mit einem Dialog, gebaut wie die Engine (v141_xp, statische Runtime, Subsystem 5.01). Es enthält `sacred.exe` (`RCDATA` 2000) den Launcher `re-sacredgold-launcher.exe` (`RCDATA` 2001, `docs/launcher.md`) sowie `LICENSE` und `NOTICE` des Repos (`RCDATA` 2002 und 2003) als Ressourcen, keine Spieldateien.
+## Installation and updates
 
-1. Sacred-Gold-Ordner: vorbelegt aus dem eigenen Apps-Eintrag (letzte Installation), sonst aus der Registry von GOG (`HKLM\SOFTWARE\GOG.com\Games\1207658688`, Wert `path`, als 32-Bit-Programm unter `WOW6432Node`). Die Kennung 1207658688 steht in `goggame-1207658688.info` der Installation. Auf dem Entwicklungsrechner ist Sacred Gold nicht per GOG installiert, der Registry-Weg ist hier also nur von re-silver her belegt. "Browse..." wählt einen anderen Ordner.
-2. Prüfung (`setup/game_check.cpp`): `PAK\texture.pak`, `World\sectors.wldx` und `scripts\us\global.res` oder `scripts\de\global.res` (deutsche Retail-Fassung) müssen da sein, sonst "No Sacred Gold installation" und Installieren bleibt aus. Danach SHA256 von `Sacred.exe` und `global.res` gegen die bekannten Fassungen. Unbekannt: Hinweis mit beiden Hashes im Fenster, Installieren erst nach Rückfrage.
-3. Installieren nach `%LOCALAPPDATA%\Programs\re-sacredgold`: `re-sacredgold.exe`, `re-sacredgold-launcher.exe`, `LICENSE.txt` und `NOTICE.txt` (Apache-2.0 mit Nennung, Karte 3641), Kopie des Setups (für die Deinstallation), Verknüpfungen im Startmenü und auf Wunsch auf dem Desktop, Apps-Eintrag unter `HKCU\...\Uninstall\re-sacredgold` (Wert `SacredDir` merkt den Spielordner). `re-sacredgold` (Startmenü und Desktop) startet den Launcher ohne Argumente, er liest `SacredDir` selbst; `re-sacredgold (direct)` im Startmenü startet die Engine wie bisher mit `re-sacredgold.exe -data "<Spielordner>"`. Das Icon kommt aus dem `Sacred.exe` des Spielers. Mods liegen danach in `%LOCALAPPDATA%\Programs\re-sacredgold\mods` (`docs/mods.md`), der Launcher verwaltet sie. Nach dem Installieren im Fenster fragt das Setup, ob es den Launcher öffnen soll.
-4. Deinstallieren (Knopf im Setup oder Apps-Eintrag): Engine, Launcher, `LICENSE.txt`, `NOTICE.txt`, beide Startmenü-Einträge, Desktop-Verknüpfung, `sacred.log` und Apps-Eintrag weg. `saves\`, `mods\`, `sacred.ini` und `launcher.ini` bleiben, dann bleibt auch der Ordner. Die Kopie des Setups löscht sich über ein rund 2 s wartendes `cmd` (`setup/uninstall.cpp`). Es startet erst unmittelbar vor dem Programmende (`run_setup`), also nach der Abschlussmeldung, auf allen drei Wegen (Knopf im Fenster, `/uninstall`, `/S /uninstall`), und mit dem Systemordner als Arbeitsordner, damit ein geerbter Programmordner das `rd` nicht aufhält (Karte 3458: vorher blieben Kopie und Ordner liegen, wenn niemand binnen 2 s auf OK klickte).
+The default destination is `%LOCALAPPDATA%\Programs\re-sacredgold`. Updates reuse the previous folder. Choose a writable folder separate from the original game. Installation needs no administrator rights. Windows may warn about the unsigned executable.
 
-Still für Tests: `re-sacredgold-setup.exe /S /game <ordner> [/desktop] [/force]` und `/S /uninstall`. Exitcodes 0 ok, 1 Fehler, 2 unbekannte Fassung ohne `/force`, 3 keine Spieldaten. Protokoll immer in `%TEMP%\re-sacredgold-setup.log`. Versionsnummer: `uv run --no-project python -I tools/build.py --version 0.1.0`.
+The [setup specification](../setup/setup.cpp) uses Anvil's installer. The [build](../setup/CMakeLists.txt) packs the engine, launcher, `LICENSE.txt` and `NOTICE.txt` as resources 2000 through 2003. It includes the project icon from `app/sacred.ico` and no game data. Setup installs those four files and a copy of itself for removal.
 
-## Icon
+- The Start menu entry `re-sacredgold` and optional desktop shortcut open the launcher. It reads `SacredDir` from `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\re-sacredgold`. The same key holds the Apps entry and `InstallLocation`.
+- The Start menu entry `re-sacredgold (direct)` runs `re-sacredgold.exe -data "<game folder>"`.
+- Uninstall from Apps or the setup window. This removes the installed files, shortcuts, Apps entry and `sacred.log`. It keeps `save\`, `mods\`, `sacred.ini`, `launcher.ini`, `achievements.json`, `shared_chest.rsc` and other player files. The original game stays untouched.
 
-Eigenes Icon `app/sacred.ico` (gezeichnet von `tools/make_icon.py`, Vorlage re-silver): dunkle Kachel, goldenes "S", rotes "re"-Abzeichen wie in allen re-Projekten, bei 16 und 24 px nur "re". Steckt als Ressource 1 in Engine, Launcher und Setup; das Fenster der Engine lädt es als Klassen-Icon (Titelleiste, Taskleiste), Launcher und Setup setzen es per `WM_SETICON`. Startmenü-Verknüpfung auf den Launcher zeigt auf dessen Icon, "re-sacredgold (direct)" und der Apps-Eintrag auf das der Engine. Alle Größen als 32-Bit-BMP (rc.exe aus SDK 7.1A lehnt PNG-Stufen ab). Geprüft 05.12.2026: `ExtractIconEx` findet das Icon in allen drei Exes und in der installierten Engine und im Launcher, Verknüpfungen und `DisplayIcon` zeigen auf die eigenen Exes.
+## Silent mode
 
-## Entscheidungen
+```text
+re-sacredgold-setup.exe /S /game "E:\Games\Sacred Gold" /desktop
+re-sacredgold-setup.exe /S /uninstall
+```
 
-- **Pro Benutzer statt neben das Spiel:** Die Engine schreibt `sacred.log` (später Einstellungen und Spielstände) neben sich. Unter Program Files wäre das ohne Adminrechte nicht beschreibbar. Der Ordner des Spiels wird nur gelesen. Im Spielordner hieße die Engine außerdem fast wie das Original (`Sacred.exe`).
-- **Kein Inno Setup oder NSIS:** wie re-silver. Das eigene Programm baut mit `tools/build.py` und startet wie die Engine auch unter XP. SHA256 über CryptoAPI (`PROV_RSA_AES`, ab XP SP3).
-- **Manifest `asInvoker`:** Ohne Manifest hält Windows ein Programm mit "setup" im Namen für einen Installer und fragt per UAC nach Adminrechten.
-- **Unsigniert:** SmartScreen warnt beim ersten Start einer heruntergeladenen Exe.
+Use absolute paths. `/dir <folder>` selects the install destination. `/desktop` creates the desktop shortcut. `/force` accepts an unknown edition only when the required files exist. The log is `%TEMP%\re-sacredgold-setup.log`.
 
-## Bekannte Fassungen
+| Exit code | Result |
+|---|---|
+| 0 | Installation, update or removal succeeded |
+| 1 | Setup failed, for example because a switch lacked its value |
+| 2 | Unknown edition without `/force` |
+| 3 | Missing game folder or data |
 
-| Fassung | SHA256 `Sacred.exe` | SHA256 `scripts/us/global.res` |
-|---|---|---|
-| GOG 2.28 (Build 17769, Englisch und Deutsch gleich) | `db9b86a4...d971e74` | `6f8ea02d...0c619c5a` |
+For an isolated test add `/testroot <folder>` to **every** command, including uninstall. Programs go under `app\`, links under `startmenu\` and `desktop\`, and the Apps entry under a separate test key for that folder. A custom `/dir` must lie inside the test root. Older releases such as 0.19.0 ignore this switch.
 
-Vollständige Werte in `setup/game_check.cpp`, gemessen am 05.12.2026 mit `sha256sum` an der mit innoextract entpackten Fassung. Steam (andere `Sacred.exe` mit SteamStub, laut OpenSacred Issue 1484) und CD-Fassungen sind nicht geprüft, das Setup meldet sie als unbekannt.
+## Checks
 
-## Tests (05.12.2026, Entwicklungsrechner, Windows 11)
-
-- `sacred_test game_check` (`tests/test_game_check.cpp`): SHA256 against the vectors of FIPS 180-2, empty folder (`PAK\texture.pak` is missing), folder with other files (unknown, also spelled in other case), real game folder (GOG 2.28). Passed.
-- `setup_uninstall_self_delete` und `setup_uninstall_paths` (06.12.2026): Deinstallation einer nachgebauten Installation in eigenen Temp-Ordnern, ohne Apps-Eintrag und ohne Fenster. Eine Wartezeit von 3,5 s steht für die offene Meldung, ein Griff ohne Löschfreigabe für die laufende Exe; danach müssen Kopie und Ordner verschwinden. Gegenprobe: mit dem alten sofortigen Start des `cmd` und ohne eigenen Arbeitsordner wird der Test jeweils rot. Dazu: von außen gestartet löscht das Setup direkt, bei laufendem Launcher wird nichts vorgemerkt.
-- Still installiert mit `/S /game .local/game` (Exit 0): Ordner mit `re-sacredgold.exe` und Setup-Kopie, Apps-Eintrag mit `SacredDir`, Startmenü-Verknüpfung mit `-data "<ordner>"` und Icon aus `Sacred.exe`. Die installierte Engine startet über diese Argumente, lädt `texture.pak` und speichert ein Bild. Danach `/S /uninstall` (Exit 0): Ordner, Apps-Eintrag und Startmenü-Ordner weg.
-- Mit Launcher erneut (05.12.2026, `docs/launcher.md`): still installiert (Exit 0), im Ordner `re-sacredgold.exe`, `re-sacredgold-launcher.exe` und Setup-Kopie; `re-sacredgold.lnk` zeigt auf den Launcher ohne Argumente, `re-sacredgold (direct).lnk` auf die Engine mit `-data`. Der installierte Launcher (Hintergrundmodus, Bild per `-shot`) findet den Spielordner über `SacredDir` und meldet GOG 2.28. `/S /uninstall` (Exit 0): Ordner, Startmenü-Ordner und Apps-Eintrag weg.
-- `dumpbin /imports`: `sacred.exe` nur GDI32, USER32, KERNEL32; Setup SHELL32, ole32, USER32, ADVAPI32, KERNEL32. Beide mit Betriebssystem- und Subsystem-Version 5.01.
-- Nicht geprüft: Fenster des Setups von Hand, Start auf dem XP-Testrechner (derzeit nicht verfügbar), echte GOG-Installation über die Registry.
+Build with `uv run --no-project python -I tools/build.py --no-test`. Run `sacred_test.exe <game folder> setup_roundtrip` on Windows for silent installation, repair and removal. The `game_check_` cases cover missing files, an unknown edition and a real GOG installation on all platforms. Anvil tests the hash algorithm and the running uninstaller's self-removal.

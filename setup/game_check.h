@@ -33,9 +33,6 @@ GameCheck check_game_dir(const FsString& dir);
 // One line for sacred.log: the name of a known edition, else "unknown" with both hashes or the file that is missing.
 std::string edition_text(const GameCheck& check);
 
-// SHA256 einer Datei als Hex (klein), leer bei Lesefehler.
-std::string sha256_file(const FsString& path);
-
 #ifdef _WIN32
 // Ordner einer GOG-Installation aus der Registry (GOG.com\Games\1207658688, "path"), sonst leer.
 std::wstring find_gog_dir();

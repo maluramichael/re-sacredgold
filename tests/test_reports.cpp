@@ -19,6 +19,7 @@
 #include "gfx/viewport.h"
 #include "platform/clock.h"
 #include "platform/key_repeat.h"
+#include "re/sha256.h"
 #include "run_game.h"
 #include "ui/settings.h"
 #include "video/movie_player.h"
@@ -191,7 +192,7 @@ SACRED_TEST(report_other_edition) {
     const FakeGame game("sacred_test_report_edition", "de");
     const GameCheck c = check_game_dir(to_fs(game.dir));
     check(c.state == GameState::Unknown, "German texts: found, unknown edition, missing: " + from_fs(c.missing));
-    check(c.text_sha256 == sha256_file(to_fs(path_join(game.dir, "scripts/de/global.res"))),
+    check(c.text_sha256 == re::sha256_file(path_join(game.dir, "scripts/de/global.res")),
           "the hash of the German text file");
 
     std::string message;
