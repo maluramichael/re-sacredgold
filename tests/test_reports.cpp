@@ -240,13 +240,14 @@ SACRED_TEST(report_folder_names_no_write_rights) {
     re::make_dirs(user);
     re::remove_file(moved);
     write_file(beside, {'x'});
-    check(player_file(program, user, true, "sacred.ini") == beside, "writable: beside the program");
+    check(player_file(program, user, ProgramFolder::Writable, "sacred.ini") == beside, "writable: beside the program");
     check(!file_exists(moved), "writable: nothing is copied");
-    check(player_file(program, user, false, "sacred.log") == path_join(user, "sacred.log"), "read only: log");
-    check(player_file(program, user, false, "sacred.ini") == moved, "read only: settings");
+    check(player_file(program, user, ProgramFolder::ReadOnly, "sacred.log") == path_join(user, "sacred.log"),
+          "read only: log");
+    check(player_file(program, user, ProgramFolder::ReadOnly, "sacred.ini") == moved, "read only: settings");
     check(read_file(moved) == std::vector<uint8_t>{'x'}, "read only: the settings come along");
     write_file(moved, {'y'});
-    check(player_file(program, user, true, "sacred.ini") == moved, "a file in the user folder wins");
+    check(player_file(program, user, ProgramFolder::Writable, "sacred.ini") == moved, "a file in the user folder wins");
     check(read_file(moved) == std::vector<uint8_t>{'y'}, "and is not overwritten");
     for (const std::string& f : {beside, moved}) re::remove_file(f);
     for (const std::string& d : {program, user}) re::remove_dir(d);

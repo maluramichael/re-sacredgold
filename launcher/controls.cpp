@@ -231,7 +231,7 @@ void declare_mods(Builder& b) {
 void Launcher::declare() {
     using re::launcher::join_path;
     texts.language = "en";  // the texts of this game are English only: no German frame around them
-    re::launcher::IniSpec engine{"game", "sacred.ini"};
+    const re::launcher::IniSpec engine{"game", "sacred.ini"};
     add_ini(engine);
     re::launcher::IniSpec own{"own", "launcher.ini"};
     own.read_unattended = true;  // the folder the setup or a test wrote

@@ -32,18 +32,21 @@ inline std::string data_directory() {
 }
 // A file the program reads and writes back. One in the user folder wins. From a read only program folder it is copied
 // there once, so that nothing in it is lost.
-inline std::string player_file(const std::string& program_dir, const std::string& user_folder, bool writable,
+enum class ProgramFolder { Writable, ReadOnly };
+inline std::string player_file(const std::string& program_dir, const std::string& user_folder, ProgramFolder folder,
                                const std::string& name) {
     std::string user = path_join(user_folder, name);
     const std::string beside = path_join(program_dir, name);
     if (file_exists(user)) return user;
-    const std::string target = path_join(re::choose_data_dir(program_dir, user_folder, writable), name);
+    const std::string target =
+        path_join(re::choose_data_dir(program_dir, user_folder, folder == ProgramFolder::Writable), name);
     if (target != beside && file_exists(beside)) write_file(target, read_file(beside));
     return target;
 }
 inline std::string player_file(const std::string& name) {
     const std::string program = program_directory(), data = data_directory();
-    return player_file(program, re::user_dir(kAppId), data == program, name);
+    return player_file(program, re::user_dir(kAppId),
+                       data == program ? ProgramFolder::Writable : ProgramFolder::ReadOnly, name);
 }
 
 // Routes, the try list and the licences. program_dir_for moves the folder exactly inside an app.
