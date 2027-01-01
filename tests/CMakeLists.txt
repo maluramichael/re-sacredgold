@@ -4,6 +4,9 @@ file(GLOB SACRED_TEST_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cp
 if(NOT WIN32)
   list(FILTER SACRED_TEST_SOURCES EXCLUDE REGEX "/test_(setup|display)\\.cpp$")
 endif()
+# Cases run in link order. The playthrough (about nine minutes) goes last, so every other failure shows up before it.
+list(REMOVE_ITEM SACRED_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/test_playthrough.cpp)
+list(APPEND SACRED_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/test_playthrough.cpp)
 add_executable(sacred_test ${SACRED_TEST_SOURCES})
 target_link_libraries(sacred_test PRIVATE sacred_engine sacred_setup_check sacred_launcher)
 # tests/test_launcher.cpp starts the built launcher. It looks beside the test: CMAKE_RUNTIME_OUTPUT_DIRECTORY.
