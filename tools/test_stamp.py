@@ -135,6 +135,35 @@ class CleanTree(Fixture):
                 self.git("checkout", "-q", "--", ".")
                 self.git("clean", "-qfd")
 
+    def test_nothing_with_a_source_file_git_ignores(self):
+        (self.repo / ".git/info").mkdir(exist_ok=True)
+        (self.repo / ".git/info/exclude").write_text("b.cpp\n", encoding="utf-8")
+        self.write("engine/game/b.cpp", "int b;\n")
+        self.assertEqual(self.git("status", "--porcelain"), "", "git status alone does not see it")
+        self.assertEqual(autopilot.clean_tree(), "")
+
+    def test_an_ignored_file_outside_the_sources_does_not_count(self):
+        self.write(".local/bin/sacred.log", "log\n")
+        self.assertNotEqual(autopilot.clean_tree(), "")
+
+    def test_nothing_with_an_edit_git_was_told_not_to_see(self):
+        for flag in ("--assume-unchanged", "--skip-worktree"):
+            with self.subTest(flag):
+                self.git("update-index", flag, SOURCE)
+                self.write(SOURCE, "int b;\n")
+                self.assertEqual(self.git("status", "--porcelain"), "", "git status alone does not see it")
+                self.assertEqual(autopilot.clean_tree(), "")
+                self.git("update-index", flag.replace("--", "--no-"), SOURCE)
+                self.git("checkout", "-q", "--", ".")
+
+    def test_nothing_when_git_speaks_about_another_work_tree(self):
+        other = self.root / "other"
+        self.git("worktree", "add", "-q", str(other))
+        os.environ["GIT_DIR"] = self.git("rev-parse", "--absolute-git-dir") + "/worktrees/other"
+        os.environ["GIT_WORK_TREE"] = str(other)
+        self.write(SOURCE, "int b;\n")  # this work tree is dirty, the other one is not
+        self.assertEqual(autopilot.clean_tree(), "")
+
 
 class MainNotes(Fixture):
     """autopilot.main with --build: the stamp after a passed run, the skip in the pre-push gate."""

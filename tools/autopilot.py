@@ -47,6 +47,8 @@ GATE_END = "28_luft"
 # Files that go neither into sacred.exe nor into the routes: a passed run stays valid when only these changed.
 UNRELATED = re.compile(r"^(docs|setup|launcher|master_server|\.github|\.githooks)/|\.md$|^tests/[^/]+\.(cpp|h)$|"
                        r"^progress/(verlauf\.csv|results\.json)$", re.I)
+# What CMake globs or includes into sacred.exe, and the routes: a file there that git ignores still goes into the run.
+SOURCES = ("app/", "cmake/", "engine/", "tests/", "third_party/")
 
 
 class Awake:
@@ -151,8 +153,19 @@ def duration(seconds: float) -> str:
 
 
 def clean_tree() -> str:
-    """The git tree of HEAD, empty with uncommitted changes: only a committed state can be noted as passed."""
-    return "" if git("status", "--porcelain", repo=REPO) else git("rev-parse", "HEAD^{tree}", repo=REPO)
+    """The git tree of HEAD when the work tree holds exactly that: only a committed state can be noted as passed. Empty
+    with uncommitted changes, with a file in SOURCES that git ignores (.gitignore, .git/info/exclude), with a tracked
+    file git was told not to look at (update-index --assume-unchanged or --skip-worktree), and when git speaks about
+    another work tree (GIT_DIR or GIT_WORK_TREE from outside)."""
+    top = git("rev-parse", "--show-toplevel", repo=REPO)
+    if not top or os.path.normcase(os.path.normpath(top)) != os.path.normcase(str(REPO)):
+        return ""
+    for line in git("status", "--porcelain", "--ignored=matching", repo=REPO).splitlines():
+        if not line.startswith("!! ") or line[3:].strip('"').startswith(SOURCES):
+            return ""
+    if any(not line.startswith("H ") for line in git("ls-files", "-v", repo=REPO).splitlines()):
+        return ""
+    return git("rev-parse", "HEAD^{tree}", repo=REPO)
 
 
 def changed_ns(path: Path) -> int:
