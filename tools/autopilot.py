@@ -348,7 +348,8 @@ def main(argv: list[str] | None = None) -> int:
         machine.run(sys.executable, "-I", REPO / "tools/build.py", "--app-only", failure="build failed")
 
     out = (o.out or REPO / (".local/autopilot-explore" if o.explore else ".local/autopilot")).resolve()
-    bin_ = o.bin.resolve() if o.bin else REPO / (".local/bin-mac" if sys.platform == "darwin" else ".local/bin")
+    mac = sys.platform == "darwin" and not machine.WINDOWS  # the tests set WINDOWS on every system
+    bin_ = o.bin.resolve() if o.bin else REPO / (".local/bin-mac" if mac else ".local/bin")
     program = bin_ / ("sacred.exe" if machine.WINDOWS else "sacred")
     if not program.is_file():
         sys.exit(f"{program} is missing, build first (docs/building.md)")
