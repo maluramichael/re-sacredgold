@@ -54,7 +54,7 @@ Mehrspieler siehe README (`-host`, `-join <ip:port>`, `-name`, `-port`); Sockets
 | Tastencodes | Virtual-Keys | `platform/os.h` nimmt die Werte aus `re/vk.h` (anvil) |
 | Ton | `audio_device_dsound.cpp` | `audio_device_sdl.cpp`, Adapter auf `re::sdl::AudioOutput` |
 | MP3 | ACM-Codec von Windows (`mp3_decoder_win32.cpp`) | `mp3_decoder_posix.cpp` mit dr_mp3 (`third_party/dr_libs`) |
-| Schrift | GDI (`ui/font_win32.cpp`) | `ui/font_posix.cpp` mit stb_truetype (`third_party/stb`), TTF aus dem Spielordner |
+| Schrift | GDI (`ui/font_win32.cpp`) | `ui/font_posix.cpp` with stb_truetype from anvil, using the game's TTF files |
 | Filme | DirectShow (WMV3) | FFmpeg-Bibliotheken des Systems (`video/movie_player_libav.cpp`), ohne sie der Stub `movie_player_posix.cpp`: Filme werden übersprungen |
 | Ladebalken-Text | GDI (`ui/loading_bar_win32.cpp`) | stb_truetype mit der Times New Roman des Systems (`ui/loading_bar_posix.cpp`) |
 | Dateisystem | anvil `re/file.h` | anvil `re/file.h`; `re::native_path` nimmt `\` und `/` und sucht die Schreibweise auf der Platte |

@@ -1,9 +1,6 @@
-// Schriften der Oberfläche auf macOS (Gegenstück zu font_win32.cpp, GDI): die TTF-Dateien des Spiels rastert
-// stb_truetype (third_party/stb, gemeinfrei oder MIT). Die Maße folgen GDI: Geviert = Pixelgröße, Aufstieg und Abstieg
-// aus winAscent und winDescent der OS/2-Tabelle, Vorschub und Zelle = abgerundeter Vorschub der Glyphe, die Zelle liegt
-// mit 1 Pixel Rand wie bei cFontTTF; die Deckung wird auf 4 Bit gebracht (glyph_alpha4) wie im Original. Das Hinting
-// von GDI fehlt, Striche können deshalb um Bruchteile eines Pixels abweichen. Seiten, Cache und Kodierung liegen in
-// font.cpp.
+// The POSIX font rasterizer uses Anvil's stb_truetype with the game's TTF files. GDI metrics come from winAscent and
+// winDescent in the OS/2 table, with a pixel-sized em and the glyph advance rounded down. Like cFontTTF, the glyph
+// cell has a one-pixel border and four-bit coverage. Strokes can differ by a fraction of a pixel without GDI hinting.
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -22,7 +19,7 @@
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Weverything"
 #endif
-#include "../../third_party/stb/stb_truetype.h"
+#include <stb_truetype.h>
 #if defined(__clang__)
 #pragma clang diagnostic pop
 #endif

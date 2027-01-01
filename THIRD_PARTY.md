@@ -21,3 +21,12 @@ The Lua sources are byte-identical to the tarball's `src/` directory. Nothing in
 - **Sandbox of the embedded Lua:** `setmetatable` is wrapped so that `__gc` is refused (Lua runs finalizers with the debug hook off, so no instruction limit applies there); `load` is wrapped to text mode; the libraries listed above are not opened. Details in [docs/module-mods.md](docs/module-mods.md).
 - **License notice:** the MIT notice is part of `NOTICE`, which the setup installs next to the game as `NOTICE.txt`.
 - **Build:** pure C, built by the same CMake project as the engine with the toolset `v141_xp` (static runtime, 32 bit). It adds no imports to `sacred.exe` beyond the C runtime that is linked statically.
+
+## stb_truetype 1.28
+
+| | |
+|---|---|
+| Used for | Game fonts and loading-bar text on macOS and Linux |
+| Source | Sean Barrett's [stb](https://github.com/nothings/stb), commit `21866938dc8288aec83f31bb02e655a0d3847cd7` |
+| License | Public domain option. Full text in `third_party/stb/stb_truetype.h` in anvil |
+| Location | `third_party/stb/` in [anvil](https://github.com/maluramichael/anvil), fetched by CMake on the pinned tag |

@@ -30,12 +30,11 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-The macOS build (docs/macos.md) fetches anvil (Apache-2.0, https://github.com/maluramichael/anvil) at build time and
-vendors two single-file libraries, public domain or MIT/MIT-0 at your choice (license texts next to the files):
+The POSIX build (docs/macos.md) uses these single-file libraries:
 - third_party/dr_libs/dr_mp3.h: dr_libs by David Reid, commit dfbebc36e7a17a0f9511798c1bd77d96f0e74413
-  (https://github.com/mackron/dr_libs), contains minimp3 by lieff et al.
-- third_party/stb/stb_truetype.h: stb by Sean Barrett, v1.28, commit 21866938dc8288aec83f31bb02e655a0d3847cd7
-  (https://github.com/nothings/stb)
+  (https://github.com/mackron/dr_libs), contains minimp3 by lieff et al. Public domain or MIT-0.
+- stb_truetype by Sean Barrett (https://github.com/nothings/stb), v1.28, commit
+  21866938dc8288aec83f31bb02e655a0d3847cd7. From third_party/stb in anvil, under the public domain option.
 
 The launcher is built on anvil (Apache-2.0, https://github.com/maluramichael/anvil) and carries its fonts, Archivo, under
 the SIL Open Font License 1.1:

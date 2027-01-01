@@ -47,6 +47,8 @@ if(WIN32)
   # ws2_32: Winsock 2 für den Mehrspieler (engine/net/, docs/module-net.md), auf jedem XP vorhanden.
   target_link_libraries(sacred_engine PUBLIC ws2_32)
 else()
+  # The game rasterizes its own font files and loading text with Anvil's stb header.
+  target_include_directories(sacred_engine SYSTEM PRIVATE "${anvil_SOURCE_DIR}/third_party/stb")
   # SDL2 (Fenster, Ton, Tasten) über anvil::sdl, Threads für den Hintergrundlader.
   target_link_libraries(sacred_engine PUBLIC anvil::sdl)
   if(APPLE)

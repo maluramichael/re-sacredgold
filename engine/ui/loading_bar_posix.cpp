@@ -10,7 +10,7 @@
 #include "gfx/types.h"
 #include "ui/loading_bar.h"
 
-#include "../../third_party/stb/stb_truetype.h"
+#include <stb_truetype.h>
 
 namespace sacred {
 namespace {
