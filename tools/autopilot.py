@@ -40,6 +40,9 @@ from machine import REPO, git
 CHECK_S = 30  # between two looks at the time limit and the screen saver
 # The git tree of the last passed run; tools/build.py notes it too after a full test run (tests/test_playthrough.cpp).
 STAMP = REPO / ".local/autopilot-passed.txt"
+# Where the pre-push gate (--if-data) stops. tools/build.py hands it to autopilot_playthrough, so that a passed full
+# test run played the same way as the gate before it stands for it.
+GATE_END = "28_luft"
 # Files that go neither into sacred.exe nor into the routes: a passed run stays valid when only these changed.
 UNRELATED = re.compile(r"^(docs|setup|launcher|master_server|\.github|\.githooks)/|\.md$|^tests/[^/]+\.(cpp|h)$|"
                        r"^progress/(verlauf\.csv|results\.json)$", re.I)
@@ -229,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
     if o.explore:
         routes = explore_routes(routes, out, o.number)
     gate = o.if_data and not o.to and not o.start and not os.environ.get("SACRED_PLAY_ALL")
-    to = "28_luft" if gate else o.to  # same end as autopilot_playthrough (tests/test_autopilot.cpp)
+    to = GATE_END if gate else o.to
     if to:
         os.environ["SACRED_PLAY_TO"] = to
     else:

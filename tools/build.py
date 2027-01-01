@@ -71,6 +71,7 @@ def main(argv: list[str] | None = None) -> None:
             os.environ["SACRED_BACKGROUND"] = "1"  # engine/core/background.h: minimised, no focus, no sound
             # autopilot_playthrough alone takes over an hour, the default limit of a case is 30 minutes.
             os.environ.setdefault("SACRED_TEST_TIMEOUT_S", "12000")
+            play_to_gate_end()
             run(bin_test(), game, failure="sacred_test failed")
             note_playthrough(tree, game)
 
@@ -79,10 +80,18 @@ def note_playthrough(tree: str, game: Path) -> None:
     """A passed full run holds autopilot_playthrough (tests/test_playthrough.cpp), the same run as the pre-push gate of
     tools/autopilot.py --if-data: the same sacred.exe, routes, game folder, seed and end. The gate then skips this tree
     instead of playing it again for about nine minutes."""
-    if not tree or tree != autopilot.clean_tree() or game != machine.game_folder() or os.environ.get("SACRED_PLAY_TO"):
+    if not tree or tree != autopilot.clean_tree() or game != machine.game_folder() or \
+            os.environ.get("SACRED_PLAY_TO", autopilot.GATE_END) != autopilot.GATE_END:
         return
     if playthrough_passed(bin_test().with_name("test-results.json")):
         autopilot.note_passed(tree)
+
+
+def play_to_gate_end() -> None:
+    """autopilot_playthrough stops where the gate does (autopilot.GATE_END), also when the gate moves on and the default
+    of the case does not. SACRED_PLAY_ALL and an end of your own still win, note_playthrough skips the latter."""
+    if not os.environ.get("SACRED_PLAY_ALL"):
+        os.environ.setdefault("SACRED_PLAY_TO", autopilot.GATE_END)
 
 
 def playthrough_passed(results: Path) -> bool:

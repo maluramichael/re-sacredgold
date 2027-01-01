@@ -35,7 +35,8 @@ SACRED_TEST_DATA(autopilot_playthrough) {
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi = {};
     // The whole way takes over an hour: the case ends where the pre-push gate does (tools/autopilot.py --if-data),
-    // SACRED_PLAY_ALL=1 plays on to the last route.
+    // SACRED_PLAY_ALL=1 plays on to the last route. tools/build.py hands the gate's end (GATE_END in
+    // tools/autopilot.py) over as SACRED_PLAY_TO, so only a run of this program alone depends on the value below.
     const bool cut = !std::getenv("SACRED_PLAY_ALL") && !std::getenv("SACRED_PLAY_TO");
     if (cut) SetEnvironmentVariableA("SACRED_PLAY_TO", "28_luft");
     const BOOL started = CreateProcessA(nullptr, &cmd[0], nullptr, nullptr, FALSE, BELOW_NORMAL_PRIORITY_CLASS, nullptr,

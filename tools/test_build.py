@@ -1,4 +1,5 @@
 """uv run --no-project python -I tools/test_build.py      when a full test run of tools/build.py stands for the autopilot gate"""
+import contextlib
 import json
 import os
 import sys
@@ -61,6 +62,42 @@ class NotePlaythrough(unittest.TestCase):
                              ("the playthrough did not pass", {"passed": False})):
             with self.subTest(why):
                 self.assertEqual(self.note(**kwargs), [])
+
+    def test_the_end_handed_to_the_case_is_the_gate_end(self):
+        self.assertEqual(self.note(env={"SACRED_PLAY_TO": build.autopilot.GATE_END}), [mock.call(TREE)])
+        # The gate moves on: the full run tells the case the new end, and a run to the old one no longer counts.
+        with mock.patch.object(build.autopilot, "GATE_END", "29_feuer"):
+            self.assertEqual(self.full_run_plays_to(), "29_feuer")
+            self.assertEqual(self.note(env={"SACRED_PLAY_TO": "29_feuer"}), [mock.call(TREE)])
+            self.assertEqual(self.note(env={"SACRED_PLAY_TO": "28_luft"}), [])
+
+    def full_run_plays_to(self) -> str | None:
+        """SACRED_PLAY_TO as sacred_test sees it in a full run of build.main."""
+        seen = []
+        with mock.patch.dict(os.environ, clear=False), \
+                mock.patch.object(build.machine, "WINDOWS", True), \
+                mock.patch.object(build.machine, "below_normal"), \
+                mock.patch.object(build.machine, "game_folder", return_value=GAME), \
+                mock.patch.object(build.machine, "mutex", return_value=contextlib.nullcontext()), \
+                mock.patch.object(build.check_names, "main"), \
+                mock.patch.object(build.autopilot, "clean_tree", return_value=TREE), \
+                mock.patch.object(build, "build"), \
+                mock.patch.object(build, "note_playthrough"), \
+                mock.patch.object(build, "run", side_effect=lambda *_, **__: seen.append(os.getenv("SACRED_PLAY_TO"))):
+            os.environ.pop("SACRED_PLAY_TO", None)
+            os.environ.pop("SACRED_PLAY_ALL", None)
+            build.main([])
+        self.assertEqual(len(seen), 1)
+        return seen[0]
+
+    def test_an_end_of_your_own_wins(self):
+        for why, env, want in (("SACRED_PLAY_ALL", {"SACRED_PLAY_ALL": "1"}, None),
+                               ("SACRED_PLAY_TO", {"SACRED_PLAY_TO": "02_kapelle"}, "02_kapelle")):
+            with self.subTest(why), mock.patch.dict(os.environ, env, clear=False):
+                if "SACRED_PLAY_TO" not in env:
+                    os.environ.pop("SACRED_PLAY_TO", None)
+                build.play_to_gate_end()
+                self.assertEqual(os.environ.get("SACRED_PLAY_TO"), want)
 
 
 class ProgressCommit(unittest.TestCase):
