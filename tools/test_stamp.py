@@ -209,7 +209,7 @@ class MainNotes(Fixture):
     def main(self, *args: str) -> int:
         with mock.patch("sys.stdout", new=open(os.devnull, "w", encoding="utf-8")) as out:
             self.addCleanup(out.close)
-            return autopilot.main(["--build", *args])
+            return autopilot.main(["--build", "--bin", str(autopilot.REPO / ".local/bin"), *args])
 
     def test_a_quiet_passed_run_is_noted_and_the_gate_skips_it(self):
         self.assertEqual(self.main("--if-data"), 0)

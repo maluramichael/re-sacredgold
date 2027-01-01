@@ -175,7 +175,7 @@ def changed_ns(path: Path) -> int:
     """When the file or folder was last written or had its times set, in ns from an epoch of its own (only to compare).
     Putting the old write time back (cp -p, mv from a backup, os.utime) moves it all the same: the POSIX ctime, on
     Windows the NTFS ChangeTime, which os.stat does not give."""
-    if not machine.WINDOWS:
+    if sys.platform != "win32":
         return path.stat().st_ctime_ns
     import ctypes
     kernel, basic, invalid = _windows_files()
