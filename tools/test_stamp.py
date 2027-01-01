@@ -75,7 +75,8 @@ class Fixture(unittest.TestCase):
         self.cache = make(build / "CMakeCache.txt", f"CMAKE_HOME_DIRECTORY:INTERNAL={self.repo.as_posix()}\n"
                                                      f"CMAKE_GENERATOR_INSTANCE:INTERNAL={vs.as_posix()}\n"
                                                      "FETCHCONTENT_SOURCE_DIR_ANVIL:PATH=\nSACRED_VERSION:STRING=dev\n")
-        make(build / "CMakeFiles/4.0.3/CMakeCXXCompiler.cmake", f'set(CMAKE_CXX_COMPILER "{self.compiler.as_posix()}")\n')
+        make(build / "CMakeFiles/4.0.3/CMakeCXXCompiler.cmake",
+             f'set(CMAKE_CXX_COMPILER "{self.compiler.as_posix()}")\n')
         self.anvil = make(build / "_deps/anvil-src/src/log.cpp", "int log;\n")
         for patch in (mock.patch.object(autopilot, "REPO", self.repo),
                       mock.patch.object(autopilot, "STAMP", self.repo / ".local/autopilot-passed.txt"),

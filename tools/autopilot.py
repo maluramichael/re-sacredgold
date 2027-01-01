@@ -337,7 +337,8 @@ def main(argv: list[str] | None = None) -> int:
     # launcher, master server, test cases, CI). With uncommitted changes it always runs.
     tree = clean_tree()
     gate = o.if_data and not o.to and not o.start and not os.environ.get("SACRED_PLAY_ALL")
-    standard = gate and o.seed == 1 and o.number == 1 and not o.explore  # the gate's own run, the one a stamp stands for
+    # The gate's own run, the one a stamp stands for.
+    standard = gate and o.seed == 1 and o.number == 1 and not o.explore
     if standard and tree and passed_before(tree):
         print("autopilot: this state has passed already, skipped")
         return 0
