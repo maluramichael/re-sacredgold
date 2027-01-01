@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import csv
 import functools
+import hashlib
 import os
 import re
 import shutil
@@ -49,6 +50,8 @@ UNRELATED = re.compile(r"^(docs|setup|launcher|master_server|\.github|\.githooks
                        r"^progress/(verlauf\.csv|results\.json)$", re.I)
 # What CMake globs or includes into sacred.exe, and the routes: a file there that git ignores still goes into the run.
 SOURCES = ("app/", "cmake/", "engine/", "tests/", "third_party/")
+# Read by sacred.exe and set by neither the gate nor tools/build.py, so they come from outside.
+GAME_VARIABLES = ("SACRED_MENU_TEST", "SACRED_PERF_TEST")
 
 
 class Awake:
@@ -222,10 +225,62 @@ def newest_write() -> int:
     return newest
 
 
-def note_passed(tree: str) -> None:
-    """The pre-push gate (--if-data) skips this tree from now on."""
+def inputs() -> str:
+    """What the gate builds from or plays with besides the git tree, as one hash: this work tree, the CMake cache,
+    compiler and fetched sources (anvil) of its build folder, the game data, sacred.ini beside the program and
+    GAME_VARIABLES. A file counts with name, size and change time (changed_ns), so a copy, a reinstall or an update
+    counts too. Empty without a build folder made for this work tree: one made for another builds that one's sources."""
+    build = REPO / ".local/build"
+    try:
+        cache = (build / "CMakeCache.txt").read_text(encoding="utf-8", errors="replace")
+        written = changed_ns(build / "CMakeCache.txt")  # an option set and set back during the run
+    except OSError:
+        return ""
+    values = dict(re.findall(r"^(\w+):\w+=(.*?)\r?$", cache, re.M))  # CRLF on Windows
+    if os.path.normcase(os.path.normpath(values.get("CMAKE_HOME_DIRECTORY", "-"))) != os.path.normcase(str(REPO)):
+        return ""
+    digest = hashlib.sha256(f"{REPO}\n{written}\n{cache}".encode())
+    deep = [Path(values.get("FETCHCONTENT_SOURCE_DIR_ANVIL") or build / "_deps/anvil-src"), machine.game_folder()]
+    shallow = [Path(values.get("CMAKE_GENERATOR_INSTANCE", "-")) / "VC/Auxiliary/Build"]  # the default tool versions
+    for compiler in sorted(build.glob("CMakeFiles/*/CMakeCXXCompiler.cmake")):
+        text = compiler.read_text(encoding="utf-8", errors="replace")
+        digest.update(text.encode())
+        shallow += [Path(found).parent for found in re.findall(r'^set\(CMAKE_CXX_COMPILER "(.+)"\)$', text, re.M)]
+    for folder in deep + shallow:
+        digest.update(listing(folder, folder in deep))
+    ini = REPO / ".local/bin/sacred.ini"
+    digest.update(ini.read_bytes() if ini.is_file() else b"no sacred.ini")
+    digest.update(repr([os.environ.get(name) for name in GAME_VARIABLES]).encode())
+    return digest.hexdigest()
+
+
+def listing(folder: Path, deep: bool) -> bytes:
+    """Name, size and change time of the folder and the files in it, with deep of all below it too (without .git)."""
+    lines = [str(folder)]
+    for top, folders, files in os.walk(folder):
+        folders[:] = sorted(name for name in folders if name != ".git") if deep else []
+        for path in [Path(top), *(Path(top, name) for name in sorted(files))]:
+            try:
+                lines.append(f"{path.relative_to(folder)} {path.stat().st_size} {changed_ns(path)}")
+            except OSError:
+                lines.append(f"{path.relative_to(folder)} gone")
+    return "\n".join(lines).encode()
+
+
+def note_passed(tree: str, key: str) -> None:
+    """The pre-push gate (--if-data) skips this tree from now on, as long as its inputs() stay key."""
     STAMP.parent.mkdir(parents=True, exist_ok=True)
-    STAMP.write_text(tree + "\n", encoding="utf-8")
+    STAMP.write_text(f"{tree}\n{key}\n", encoding="utf-8")
+
+
+def passed_before(tree: str) -> bool:
+    """A noted run stands for this tree: since then only UNRELATED files changed, and nothing else the gate reads."""
+    try:
+        noted, key = STAMP.read_text(encoding="utf-8-sig").split()
+    except (OSError, ValueError):  # none, or from before the stamp held the inputs
+        return False
+    diff = subprocess.run(["git", "diff", "--name-only", noted, tree], cwd=REPO, capture_output=True, encoding="utf-8")
+    return diff.returncode == 0 and unchanged(diff.stdout.splitlines()) and key == inputs()
 
 
 def unchanged(changed: list[str]) -> bool:
@@ -283,13 +338,11 @@ def main(argv: list[str] | None = None) -> int:
     tree = clean_tree()
     gate = o.if_data and not o.to and not o.start and not os.environ.get("SACRED_PLAY_ALL")
     standard = gate and o.seed == 1 and o.number == 1 and not o.explore  # the gate's own run, the one a stamp stands for
-    if standard and tree and STAMP.is_file():
-        diff = subprocess.run(["git", "diff", "--name-only", STAMP.read_text(encoding="utf-8-sig").strip(), tree],
-                              cwd=REPO, capture_output=True, encoding="utf-8")
-        if diff.returncode == 0 and unchanged(diff.stdout.splitlines()):
-            print("autopilot: this state has passed already, skipped")
-            return 0
-    written = newest_write() if o.build and tree else 0  # only a run with --build on a clean tree is noted
+    if standard and tree and passed_before(tree):
+        print("autopilot: this state has passed already, skipped")
+        return 0
+    # Only a run with --build on a clean tree is noted, and only when it ends in the state it started from.
+    written, key = (newest_write(), inputs()) if o.build and tree else (0, "")
     if o.build:
         machine.run(sys.executable, "-I", REPO / "tools/build.py", "--app-only", failure="build failed")
 
@@ -360,8 +413,8 @@ def main(argv: list[str] | None = None) -> int:
     gap = any(re.search(r"^\s*gap\s", route.read_text(encoding="utf-8-sig", errors="replace"), re.M | re.I)
               for route in own.glob("*.route"))
     if code == 0 or (gap and code == 3):
-        if o.build and (full or standard) and tree and written == newest_write():
-            note_passed(tree)
+        if o.build and (full or standard) and tree and key and written == newest_write() and key == inputs():
+            note_passed(tree, key)
         if full and not video:
             log = out / "sacred.log"
             found = re.findall(r"(\d+) s Video in 1x", log.read_text(encoding="utf-8", errors="replace")) if log.is_file() \

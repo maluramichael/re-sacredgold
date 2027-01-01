@@ -29,13 +29,20 @@ def remove(folder: Path) -> None:
     shutil.rmtree(folder, onexc=writable)
 
 
+def make(path: Path, text: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return path
+
+
 def tick() -> None:
     """Long enough for the clock of the file system to move on (NTFS takes the system time, 1 to 16 ms)."""
     time.sleep(0.05)
 
 
 class Fixture(unittest.TestCase):
-    """A committed work tree with a source file and a route, a game folder beside it, autopilot pointed at them."""
+    """A committed work tree with a source file and a route, its build folder with a compiler and fetched sources, a
+    game folder beside it, autopilot pointed at them."""
 
     def setUp(self):
         SCRATCH.mkdir(parents=True, exist_ok=True)
@@ -60,8 +67,16 @@ class Fixture(unittest.TestCase):
         self.git("init", "-q")
         self.commit()
         self.game = self.root / "game"
-        (self.game / "PAK").mkdir(parents=True)
-        (self.game / "PAK/texture.pak").write_bytes(b"pak")
+        make(self.game / "PAK/texture.pak", "pak")
+        vs = self.root / "vs"
+        self.compiler = make(vs / "VC/Tools/MSVC/14.16/bin/HostX64/x86/cl.exe", "cl")
+        self.versions = make(vs / "VC/Auxiliary/Build/Microsoft.VCToolsVersion.v141.default.txt", "14.16\n")
+        build = self.repo / ".local/build"
+        self.cache = make(build / "CMakeCache.txt", f"CMAKE_HOME_DIRECTORY:INTERNAL={self.repo.as_posix()}\n"
+                                                     f"CMAKE_GENERATOR_INSTANCE:INTERNAL={vs.as_posix()}\n"
+                                                     "FETCHCONTENT_SOURCE_DIR_ANVIL:PATH=\nSACRED_VERSION:STRING=dev\n")
+        make(build / "CMakeFiles/4.0.3/CMakeCXXCompiler.cmake", f'set(CMAKE_CXX_COMPILER "{self.compiler.as_posix()}")\n')
+        self.anvil = make(build / "_deps/anvil-src/src/log.cpp", "int log;\n")
         for patch in (mock.patch.object(autopilot, "REPO", self.repo),
                       mock.patch.object(autopilot, "STAMP", self.repo / ".local/autopilot-passed.txt"),
                       mock.patch.object(autopilot.machine, "game_folder", return_value=self.game)):
@@ -82,14 +97,17 @@ class Fixture(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "state")
 
-    def edit_and_restore(self, name: str = SOURCE) -> None:
-        """What an editor or git stash does: the file changes and comes back with the same content."""
-        path = self.repo / name
-        old = path.read_bytes()
+    def edit_and_restore(self, path: Path | None = None, old_time: bool = False) -> None:
+        """What an editor or git stash does: the file changes and comes back with the same content. With old_time also
+        its write time, as cp -p or mv from a backup do."""
+        path = path or self.repo / SOURCE
+        old, before = path.read_bytes(), path.stat()
         tick()
         path.write_bytes(old + b"// edited\n")
         tick()
         path.write_bytes(old)
+        if old_time:
+            os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
 
 
 class NewestWrite(Fixture):
@@ -106,11 +124,8 @@ class NewestWrite(Fixture):
         self.assertNotEqual(autopilot.newest_write(), before)
 
     def test_an_edit_put_back_with_its_old_write_time_moves_it(self):
-        path = self.repo / SOURCE
-        old = path.stat()
         before = autopilot.newest_write()
-        self.edit_and_restore()
-        os.utime(path, ns=(old.st_atime_ns, old.st_mtime_ns))  # cp -p or mv from a backup; MSBuild does not rebuild
+        self.edit_and_restore(old_time=True)  # MSBuild does not rebuild it either
         self.assertNotEqual(autopilot.newest_write(), before)
 
     def test_a_source_file_made_and_removed_moves_it(self):
@@ -220,6 +235,62 @@ class MainNotes(Fixture):
                 played = self.played
                 self.main("--if-data", *args)
                 self.assertEqual(self.played, played + 1)
+
+    def test_whatever_else_the_gate_reads_plays_again(self):
+        self.main("--if-data")
+        ini = self.repo / ".local/bin/sacred.ini"
+        # Each run passes and notes its state, so every change is measured against the one before.
+        for why, change in (
+                ("game data changed", lambda: (self.game / "PAK/texture.pak").write_bytes(b"new")),
+                ("a game file added", lambda: make(self.game / "PAK/more.pak", "more")),
+                ("a game file put back with its old write time", lambda: self.edit_and_restore(
+                    self.game / "PAK/texture.pak", old_time=True)),
+                ("the game folder of the main work tree instead of an own one", lambda: self.use_game(
+                    self.root / "main-game")),
+                ("a build option", lambda: self.cache.write_text(
+                    self.cache.read_text().replace("STRING=dev", "STRING=1.0"))),
+                ("the compiler updated in place, old write time", lambda: self.edit_and_restore(
+                    self.compiler, old_time=True)),
+                ("another default version of the tools", lambda: self.versions.write_text("14.17\n")),
+                ("the fetched sources edited", lambda: self.anvil.write_text("int changed;\n")),
+                ("sacred.ini beside the program", lambda: make(ini, "[x]\n")),
+                ("sacred.ini changed", lambda: make(ini, "[y]\n")),
+                ("a variable the game reads", lambda: os.environ.update(SACRED_PERF_TEST="1"))):
+            with self.subTest(why):
+                played = self.played
+                tick()
+                change()
+                self.main("--if-data")
+                self.assertEqual(self.played, played + 1)
+
+    def use_game(self, folder: Path) -> None:
+        shutil.copytree(self.game, folder)
+        self.game = folder
+        autopilot.machine.game_folder.return_value = folder
+
+    def test_a_change_during_the_run_is_not_noted(self):
+        for why, during in (("game data put back", lambda: self.edit_and_restore(self.game / "PAK/texture.pak",
+                                                                                   old_time=True)),
+                            ("the compiler put back", lambda: self.edit_and_restore(self.compiler, old_time=True)),
+                            ("a build option put back", lambda: self.edit_and_restore(self.cache, old_time=True))):
+            with self.subTest(why):
+                autopilot.STAMP.unlink(missing_ok=True)
+                self.during = during
+                self.main("--if-data")
+                self.assertFalse(autopilot.STAMP.is_file())
+
+    def test_another_work_tree_plays(self):
+        self.main("--if-data")
+        other = self.root / "other"
+        self.git("worktree", "add", "-q", str(other))
+        shutil.copytree(self.repo / ".local", other / ".local")  # stamp and build folder, made for the first one
+        with mock.patch.object(autopilot, "REPO", other), \
+                mock.patch.object(autopilot, "STAMP", other / ".local/autopilot-passed.txt"):
+            self.assertEqual(autopilot.clean_tree(), self.git("rev-parse", "HEAD^{tree}"), "the same tree")
+            self.main("--if-data")
+            self.assertEqual(self.played, 2, "a stamp of another work tree counted")
+            self.main("--if-data")
+            self.assertEqual(self.played, 3, "a run built in another work tree's build folder was noted")
 
     def test_a_change_to_the_routes_plays_again(self):
         self.main("--if-data")

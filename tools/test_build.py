@@ -14,6 +14,7 @@ import build  # noqa: E402
 
 TREE = "1" * 40
 WRITTEN = 1_000
+KEY = "k" * 64
 GAME = Path("game")
 
 
@@ -39,27 +40,30 @@ class PlaythroughPassed(unittest.TestCase):
 
 
 class NotePlaythrough(unittest.TestCase):
-    def note(self, before: str = TREE, after: str = TREE, written_after: int = WRITTEN, game: Path = GAME,
-             env: dict | None = None, passed: bool = True) -> list:
+    def note(self, before: str = TREE, after: str = TREE, written_after: int = WRITTEN, key: str = KEY,
+             key_after: str = KEY, game: Path = GAME, env: dict | None = None, passed: bool = True) -> list:
         with mock.patch.object(build.autopilot, "clean_tree", return_value=after), \
                 mock.patch.object(build.autopilot, "newest_write", return_value=written_after), \
+                mock.patch.object(build.autopilot, "inputs", return_value=key_after), \
                 mock.patch.object(build.autopilot, "note_passed") as noted, \
                 mock.patch.object(build.machine, "game_folder", return_value=GAME), \
                 mock.patch.object(build, "playthrough_passed", return_value=passed), \
                 mock.patch.dict(os.environ, env or {}, clear=False):
             if not env:
                 os.environ.pop("SACRED_PLAY_TO", None)
-            build.note_playthrough(before, WRITTEN, game)
+            build.note_playthrough(before, WRITTEN, key, game)
             return noted.call_args_list
 
     def test_notes_the_tree_of_a_clean_passed_run(self):
-        self.assertEqual(self.note(), [mock.call(TREE)])
+        self.assertEqual(self.note(), [mock.call(TREE, KEY)])
 
     def test_never_for_another_state(self):
         for why, kwargs in (("uncommitted changes at the start", {"before": ""}),
                              ("uncommitted changes at the end", {"after": ""}),
                              ("a commit during the run", {"after": "2" * 40}),
                             ("a file edited and restored during the run", {"written_after": WRITTEN + 1}),
+                             ("no build folder of this work tree", {"key": "", "key_after": ""}),
+                             ("game data or build folder changed during the run", {"key_after": "2" * 64}),
                              ("another game folder than the gate's", {"game": Path("other")}),
                              ("another end than the gate's", {"env": {"SACRED_PLAY_TO": "02_kapelle"}}),
                              ("the playthrough did not pass", {"passed": False})):
@@ -67,11 +71,11 @@ class NotePlaythrough(unittest.TestCase):
                 self.assertEqual(self.note(**kwargs), [])
 
     def test_the_end_handed_to_the_case_is_the_gate_end(self):
-        self.assertEqual(self.note(env={"SACRED_PLAY_TO": build.autopilot.GATE_END}), [mock.call(TREE)])
+        self.assertEqual(self.note(env={"SACRED_PLAY_TO": build.autopilot.GATE_END}), [mock.call(TREE, KEY)])
         # The gate moves on: the full run tells the case the new end, and a run to the old one no longer counts.
         with mock.patch.object(build.autopilot, "GATE_END", "29_feuer"):
             self.assertEqual(self.full_run_plays_to(), "29_feuer")
-            self.assertEqual(self.note(env={"SACRED_PLAY_TO": "29_feuer"}), [mock.call(TREE)])
+            self.assertEqual(self.note(env={"SACRED_PLAY_TO": "29_feuer"}), [mock.call(TREE, KEY)])
             self.assertEqual(self.note(env={"SACRED_PLAY_TO": "28_luft"}), [])
 
     def full_run_plays_to(self) -> str | None:
@@ -85,6 +89,7 @@ class NotePlaythrough(unittest.TestCase):
                 mock.patch.object(build.check_names, "main"), \
                 mock.patch.object(build.autopilot, "clean_tree", return_value=TREE), \
                 mock.patch.object(build.autopilot, "newest_write", return_value=WRITTEN), \
+                mock.patch.object(build.autopilot, "inputs", return_value=KEY), \
                 mock.patch.object(build, "build"), \
                 mock.patch.object(build, "note_playthrough"), \
                 mock.patch.object(build, "run", side_effect=lambda *_, **__: seen.append(os.getenv("SACRED_PLAY_TO"))):
