@@ -212,6 +212,15 @@ class MainNotes(Fixture):
         self.main("--if-data")
         self.assertEqual(self.played, 2)
 
+    def test_the_stamp_stands_only_for_the_gates_own_run(self):
+        self.main("--if-data")
+        for why, args, env in (("the whole way", [], {"SACRED_PLAY_ALL": "1"}), ("another end", ["--to", "02_x"], {}),
+                               ("another seed", ["--seed", "2"], {}), ("another class", ["--class", "2"], {})):
+            with self.subTest(why), mock.patch.dict(os.environ, env):
+                played = self.played
+                self.main("--if-data", *args)
+                self.assertEqual(self.played, played + 1)
+
     def test_a_change_to_the_routes_plays_again(self):
         self.main("--if-data")
         self.write("tests/playthrough/01_start.route", "go 3 4\n")

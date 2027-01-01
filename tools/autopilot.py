@@ -281,7 +281,9 @@ def main(argv: list[str] | None = None) -> int:
     # it then, also when since then only files changed that go neither into sacred.exe nor into the routes (docs, setup,
     # launcher, master server, test cases, CI). With uncommitted changes it always runs.
     tree = clean_tree()
-    if o.if_data and tree and STAMP.is_file():
+    gate = o.if_data and not o.to and not o.start and not os.environ.get("SACRED_PLAY_ALL")
+    standard = gate and o.seed == 1 and o.number == 1 and not o.explore  # the gate's own run, the one a stamp stands for
+    if standard and tree and STAMP.is_file():
         diff = subprocess.run(["git", "diff", "--name-only", STAMP.read_text(encoding="utf-8-sig").strip(), tree],
                               cwd=REPO, capture_output=True, encoding="utf-8")
         if diff.returncode == 0 and unchanged(diff.stdout.splitlines()):
@@ -300,7 +302,6 @@ def main(argv: list[str] | None = None) -> int:
     routes = REPO / "tests/playthrough"
     if o.explore:
         routes = explore_routes(routes, out, o.number)
-    gate = o.if_data and not o.to and not o.start and not os.environ.get("SACRED_PLAY_ALL")
     to = GATE_END if gate else o.to
     if to:
         os.environ["SACRED_PLAY_TO"] = to
@@ -359,8 +360,7 @@ def main(argv: list[str] | None = None) -> int:
     gap = any(re.search(r"^\s*gap\s", route.read_text(encoding="utf-8-sig", errors="replace"), re.M | re.I)
               for route in own.glob("*.route"))
     if code == 0 or (gap and code == 3):
-        if o.build and (full or (gate and o.seed == 1 and o.number == 1 and not o.explore)) and tree and \
-                written == newest_write():
+        if o.build and (full or standard) and tree and written == newest_write():
             note_passed(tree)
         if full and not video:
             log = out / "sacred.log"
