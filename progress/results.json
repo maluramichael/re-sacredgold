@@ -267,6 +267,7 @@
   "game_terrain",
   "game_tree_fade",
   "game_tree_fade_math",
+  "game_unit_to_cell",
   "game_view",
   "game_walk",
   "game_weather_draw",
