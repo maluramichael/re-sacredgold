@@ -11,6 +11,7 @@ macOS: tools/build-mac.sh.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -18,6 +19,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import autopilot
 import check_names
 import machine
 from machine import REPO, run
@@ -63,12 +65,33 @@ def main(argv: list[str] | None = None) -> None:
     # No time limit: a build that waits is better than one that gives up in the pre-push hook.
     with machine.mutex((LOCK,), 1 << 30, f"build lock {LOCK} still taken"):
         check_names.main()  # the same type name in two modules breaks the One Definition Rule silently
+        tree = autopilot.clean_tree()
         build(o)
         if not (o.no_test or o.app_only):
             os.environ["SACRED_BACKGROUND"] = "1"  # engine/core/background.h: minimised, no focus, no sound
             # autopilot_playthrough alone takes over an hour, the default limit of a case is 30 minutes.
             os.environ.setdefault("SACRED_TEST_TIMEOUT_S", "12000")
             run(bin_test(), game, failure="sacred_test failed")
+            note_playthrough(tree, game)
+
+
+def note_playthrough(tree: str, game: Path) -> None:
+    """A passed full run holds autopilot_playthrough (tests/test_playthrough.cpp), the same run as the pre-push gate of
+    tools/autopilot.py --if-data: the same sacred.exe, routes, game folder, seed and end. The gate then skips this tree
+    instead of playing it again for about nine minutes."""
+    if not tree or tree != autopilot.clean_tree() or game != machine.game_folder() or os.environ.get("SACRED_PLAY_TO"):
+        return
+    if playthrough_passed(bin_test().with_name("test-results.json")):
+        autopilot.note_passed(tree)
+
+
+def playthrough_passed(results: Path) -> bool:
+    """The run wrote these results without failures, and autopilot_playthrough ran and passed (not skipped)."""
+    try:
+        found = json.loads(results.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return found.get("failures") == 0 and found.get("cases", {}).get("autopilot_playthrough") is True
 
 
 def bin_test() -> Path:

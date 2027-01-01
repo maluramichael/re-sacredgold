@@ -38,6 +38,8 @@ import machine
 from machine import REPO, git
 
 CHECK_S = 30  # between two looks at the time limit and the screen saver
+# The git tree of the last passed run; tools/build.py notes it too after a full test run (tests/test_playthrough.cpp).
+STAMP = REPO / ".local/autopilot-passed.txt"
 # Files that go neither into sacred.exe nor into the routes: a passed run stays valid when only these changed.
 UNRELATED = re.compile(r"^(docs|setup|launcher|master_server|\.github|\.githooks)/|\.md$|^tests/[^/]+\.(cpp|h)$|"
                        r"^progress/verlauf\.csv$", re.I)
@@ -144,6 +146,17 @@ def duration(seconds: float) -> str:
     return str(timedelta(seconds=int(seconds))).zfill(8)
 
 
+def clean_tree() -> str:
+    """The git tree of HEAD, empty with uncommitted changes: only a committed state can be noted as passed."""
+    return "" if git("status", "--porcelain") else git("rev-parse", "HEAD^{tree}")
+
+
+def note_passed(tree: str) -> None:
+    """The pre-push gate (--if-data) skips this tree from now on."""
+    STAMP.parent.mkdir(parents=True, exist_ok=True)
+    STAMP.write_text(tree + "\n", encoding="utf-8")
+
+
 def unchanged(changed: list[str]) -> bool:
     """None of the changed files can change what the run does."""
     return all(UNRELATED.search(name) for name in changed)
@@ -196,10 +209,9 @@ def main(argv: list[str] | None = None) -> int:
     # The same state does not run twice: a passed run with --build notes its git tree, the pre-push (--if-data) skips
     # it then, also when since then only files changed that go neither into sacred.exe nor into the routes (docs, setup,
     # launcher, master server, test cases, CI). With uncommitted changes it always runs.
-    stamp = REPO / ".local/autopilot-passed.txt"
-    tree = "" if git("status", "--porcelain") else git("rev-parse", "HEAD^{tree}")
-    if o.if_data and tree and stamp.is_file():
-        diff = subprocess.run(["git", "diff", "--name-only", stamp.read_text(encoding="utf-8-sig").strip(), tree],
+    tree = clean_tree()
+    if o.if_data and tree and STAMP.is_file():
+        diff = subprocess.run(["git", "diff", "--name-only", STAMP.read_text(encoding="utf-8-sig").strip(), tree],
                               cwd=REPO, capture_output=True, encoding="utf-8")
         if diff.returncode == 0 and unchanged(diff.stdout.splitlines()):
             print("autopilot: this state has passed already, skipped")
@@ -276,8 +288,7 @@ def main(argv: list[str] | None = None) -> int:
               for route in own.glob("*.route"))
     if code == 0 or (gap and code == 3):
         if o.build and (full or (gate and o.seed == 1 and o.number == 1 and not o.explore)) and tree:
-            stamp.parent.mkdir(parents=True, exist_ok=True)
-            stamp.write_text(tree + "\n", encoding="utf-8")
+            note_passed(tree)
         if full and not video:
             log = out / "sacred.log"
             found = re.findall(r"(\d+) s Video in 1x", log.read_text(encoding="utf-8", errors="replace")) if log.is_file() \

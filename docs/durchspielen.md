@@ -23,6 +23,8 @@ Läuft als Testfall `autopilot_playthrough` in `sacred_test` (so in `tools/build
 
 **Where the long part runs (SAC-6023):** the pre-push gate and the test case stop after `28_luft`, so a push does not get longer with every new section. The whole way (`29_feuer` onwards) is opt-in: `uv run --no-project python -I tools/autopilot.py --build` (without `--if-data`), or `SACRED_PLAY_ALL=1` for the gate and for `sacred_test`. Run it after changes to combat, scripts, movement or the routes of those sections; CI has no game data and runs neither.
 
+**Run once per state:** the test case is in `tests/test_playthrough.cpp`, which `tests/CMakeLists.txt` links last, so a failure of any other case is printed before the nine minutes of the playthrough. A passed full run of `tools/build.py` on a committed state notes its git tree in `.local/autopilot-passed.txt`, as a passed `tools/autopilot.py --build` does; the pre-push gate then skips that state instead of playing the same run again (the reports of both runs were byte for byte the same).
+
 ## Weite Wege
 
 Einstieg mittendrin: jeder Lauf legt am Anfang jedes Abschnitts einen Stand nach `<Ausgabe>/snap/<Abschnitt>/GAME08.RSG`; `tools/autopilot.py --from <Abschnitt>` lädt ihn und beginnt dort (Schalter `-autopilot-from`). Der Stand trägt Held, Ausrüstung und Quests, ein Beweislauf bleibt nur der volle.
