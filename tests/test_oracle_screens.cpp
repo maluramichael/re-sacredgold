@@ -610,6 +610,8 @@ SACRED_TEST_DATA(hud_stats_inventory_vs_oracle) {
     const Image want = load_image_file(image);
     const std::vector<uint8_t> bytes = read_file(saves);
     const OriginalSave save = read_original_save(ByteView(bytes.data(), bytes.size()));
+    // Run alone, no earlier case has registered the game's fonts: Windows would draw the writing in another face.
+    fonts_registered(game_dir);
 
     Vfs vfs(game_dir, "");
     game::SessionConfig cfg;
