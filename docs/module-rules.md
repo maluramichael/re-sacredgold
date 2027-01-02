@@ -96,7 +96,8 @@ Sechserzeilen nach Schwierigkeit halten [Silber, Gold, Platin, Niob, global, Bro
 | Unbewaffnet ohne Bonus | max 0,15 (2 a0 + a2) + L/2, min 0,175 (a0 + a2) + L/2 | OS `0x546F80` |
 | Itemboni mit Attribut | Wert · Attribut ganzzahlig, dann · 0,01 (Bytes 1..6 = a0, a2, a1, a3, a4, a5, vor den Itemboni) | OS `0x568C40`; belegt: Gladiator 801 von 11 · 33 = 3,63 |
 | Widerstände | physisch (a3 + a1)/22, Feuer a2/17, Magie a4/17, Gift (a5 + a1)/25, plus flach, mal 1 + (F b1/10 + e1 + g1)/BalChar{P,F,M,G}R | OS `0x5796A0`; belegt: Seraphim 2,24/1,77/1,52/1,75, Gladiator 2,41/1,41/0/1,46, Faktor 1,2299 auf L5 |
-| Leben | S = b0 + b3 + floor((L − 1) b0/10) + floor((L − 1) b3/10), g = 1,5 + 0,0039963233 max(0, 60 − b0 − b3), max = floor(S^g (a0 + a3)/S · 10/31) doppelt genau; dann Fertigkeit 10, Boss 2,5/Champion 2,0 (Typen 53, 137, 701 · 3, Klasse 10 · 1,8/2,8/4), Item 104 · 104/100, 0 wird 100, Nicht-Helden mal Stufenkurve · ProzHP | OS `0x5658F0`, OH; belegt (Test `rules_health`): Seraphim 119, L3 155 und 161 mit zwei Punkten auf a0, Boss 577 L3 196 |
+| Leben | S = b0 + b3 + floor((L − 1) b0/10) + floor((L − 1) b3/10), g = 1,5 + 0,0039963233 max(0, 60 − b0 − b3), max = floor(S^g (a0 + a3)/S · 10/31) doppelt genau; dann Fertigkeit 10, Boss 2,5/Champion 2,0 (Typen 53, 137, 701 · 3, Klasse 10 · 1,8/2,8/4), Item 104 · 104/100, 0 wird 100, Nicht-Helden mal Stufenkurve · ProzHP. b3 and a3 of a foe on Platinum and Niobium are the raised ones, see below (`0x57D207` calls it after the raise) | OS `0x5658F0`, OH; belegt (Test `rules_health`): Seraphim 119, L3 155 und 161 mit zwei Punkten auf a0, Boss 577 L3 196 |
+| Foes on Platinum and Niobium | only a creature hostile to the hero: b3 from its record · 1.5 (cut) or · 2, a3 grows from it before the item bonuses; start values of attack speed 170 or 200 and pace 160 or 190 (section "Speeds"), the bonuses of its gear come on top. Followers and peaceful creatures keep their b3 and speeds. The raise replaces a b3 written by `SetCV`. `SetNPCState` computes the values anew (`0x462BAC`), so the bonus comes and goes with the side; the life is only held at the new maximum (`0x565D43`) | read in the original, `0x579B27` to `0x579C42`; tests `creature_difficulty_*` |
 | Stufenkurve Leben | Band i (erstes 0..2 mit s[i] ≤ L ≤ s[i+1], sonst 3), L · Steigung + w[i] ohne Abzug von s[i] | OS, OH; belegt: 0,7667, 0,7833, 0,8, 1,4 (60), 1,667 (100), 2,44 (216) |
 | Regeneration | Wert 2 a3 · Faktor (feindlich Platin floor(1,5 a3), Niob a3); je Takt acc = floor(acc + Wert · Rate · dt) bei 0 < Leben < Max; ab 4096 Gewinn acc >> 12, Rest acc & 0x3FF; Rate RegInFight 36, RegEnemyNear 48, RegNoEnemy 128 | OS `0x562730`; belegt: 4,3 bis 4,8 je Sekunde bei Wert 170 (OS misst 4,55) |
 | Goldverlust beim Tod | floor(Gold/n), n = 20, 10, 7, 5, 2 | OS `0x53E4A8`; belegt: 500 → 475 |
@@ -129,6 +130,12 @@ Ablauf `resolve_strike` nach OS `0x56B130` (übernommen; jeder Schritt mit Vekto
 11. Grenze an Spielern: (6 (E + 9))^1,5 · 0,32258 · m, m = 0,5/0,625/0,75/0,875/1 (OS `0x56DA04`). Belegt: 75 (L1 Bronze), 150 (Niob), etwa 1.358 (L60).
 12. + 0,5, abgeschnitten; Ereignisfaktor (0 < f < 500, f ≠ 1); mindestens 1.
 
+By the types of both sides (read in the original, tests `creature_strike_*`):
+
+- An attacker of type 94 (second big demon) does half of all four damages, rolled or fixed, before the resistance (`0x56C386` to `0x56C3ED`).
+- An attacker of type 189 or 334 does 1,000 times the sum of step 10 to a victim of type 188 or 245 (`0x56D070` to `0x56D09F`).
+- A strike of 189 at 188 lands even when its roll misses, the roll is drawn all the same (`0x56C134` to `0x56C14B`).
+
 Belegt (Test `rules_hit_and_damage`): Goblin mit festem Wurf 21,63 gegen die Seraphim auf Bronze: jeder Treffer 11 Leben (21,63 · 0,9 = 19,467 → 17,457 → · 0,65 = 11,35), Trefferquote gleich A · 0,65/(A · 0,65 + D).
 
 Weitere Regeln (übernommen, Vektoren belegt in `rules_effects`):
@@ -149,7 +156,7 @@ Read in the original (`Stats_Recompute`, `0x5796A0`). Code: `engine/rules/gear_b
 | Wood Elf, type 5 (`0x579ADA` to `0x579AEF`, `0x57D1B7` to `0x57D1DF`) | 100 | 100 | 120 | 80 |
 | everyone else (`0x579AF5` to `0x579B01`, `0x57D299` to `0x57D2BC`) | 140 | 120 | 130 | 100 |
 
-Hostile creatures start at 170 and pace 160 on Platinum, 200 and 190 on Niobium. The highest is 220.
+Only creatures hostile to the hero start at 170 and pace 160 on Platinum, 200 and 190 on Niobium ("Foes on Platinum and Niobium" above), followers and peaceful ones at the values of the table. The highest is 220.
 
 Order: start value, items (811 attack, 812 pace) and sets, running arts as a factor on all three (`0x57C37D`), the skill of the weapon on the attack, gear above the level, the night form of the Vampiress (15 off all three, `0x57CA2E`), limits.
 

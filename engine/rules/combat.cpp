@@ -159,6 +159,19 @@ float survival_damage_factor(const Balance& b, int minutes) {
     return (survival_curve(minutes) * b.f(bal::LongivityCombatFactor) + 100.0f) * 0.01f;
 }
 
+namespace {
+constexpr int kBigDemon = 94;
+
+// Figures of the scripts, one side made to kill the other. Their names are not known.
+bool slays(const CombatBlock& attacker, const CombatBlock& victim) {
+    return (attacker.creature_type == 189 || attacker.creature_type == 334) &&
+           (victim.creature_type == 188 || victim.creature_type == 245);
+}
+bool never_misses(const CombatBlock& attacker, const CombatBlock& victim) {
+    return attacker.creature_type == 189 && victim.creature_type == 188;
+}
+}  // namespace
+
 StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk, const CombatBlock& def,
                             const StrikeContext& ctx) {
     StrikeResult res;
@@ -211,7 +224,7 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
     } else {
         const PerKind rolled = roll_record(r, attacker);
         res.chance = hit_chance(A, D);
-        res.hit = roll_hit(r, res.chance) || ctx.no_roll;  // the roll is drawn all the same
+        res.hit = roll_hit(r, res.chance) || ctx.no_roll || never_misses(atk, def);  // always drawn (0x56C134)
         if (!res.hit) return res;
         res.rolled = rolled;
         // 0x56D685 draws even at zero chance.
@@ -221,6 +234,9 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
     }
     if (ctx.attacker_player && ctx.survival_minutes > 0)
         for (float& v : res.rolled) v *= survival_damage_factor(b, ctx.survival_minutes);
+
+    if (atk.creature_type == kBigDemon)
+        for (float& v : res.rolled) v *= 0.5f;  // 0x56C386
 
     // 10./11. Widerstand je Art, Exponent für NPC über dem Verteidiger.
     float exponent = 1.0f;
@@ -238,6 +254,7 @@ StrikeResult resolve_strike(const Balance& b, Random& r, const CombatBlock& atk,
     if (npc_to_player && !atk.boss && !atk.champion) {
         total *= level_band_factor(b, atk.level, ctx.spell);
     }
+    if (slays(atk, def)) total *= 1000.0f;  // 0x56D070
     // 0x56D805: the shield buys unrounded damage before the player's cap, even with an empty purse.
     const float shield = std::min(def.effects.gold_shield, float(40 + 10 * di));
     if (shield > 0 && r.below(101) < shield && total > 0) {

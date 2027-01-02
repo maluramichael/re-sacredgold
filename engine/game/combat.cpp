@@ -360,6 +360,8 @@ void Combat::make_creature_block(const Creature& c, const CreatureRecord& rec, C
     if (base != changed.end())
         for (size_t i = 0; i < 6; ++i)
             if (base->second[i] >= 0) own.base[i] = uint8_t(base->second[i]);
+    // The raise for a foe starts from the record and replaces what SetCV wrote (0x579B46, 0x579BCF).
+    if (rules::foe_bonus(difficulty_, c.hostile).raised) own.base[rules::kPhysRegen] = rec.base[rules::kPhysRegen];
     rules::CreatureGear gear;
     for (const ItemValues& v : made) gear.items.push_back(&v);
     const OutfitSlots hands = creature_hands(g.items, g.weapons, c.equipment);
@@ -373,7 +375,7 @@ void Combat::make_creature_block(const Creature& c, const CreatureRecord& rec, C
     gear.weapon_skill = rules::weapon_skill_for(
         kind, family, holds_weapon(hands[rules::kRightHand]) && holds_weapon(hands[rules::kLeftHand]));
     gear.burden = rules::gear_burden(g, gear.items);
-    f.block = rules::compute_creature_block(balance_, own, f.level, difficulty_, false, champion, gear);
+    f.block = rules::compute_creature_block(balance_, own, f.level, difficulty_, false, champion, gear, c.hostile);
     // 0x569030 also counts mark 8 (0x43C700) as ranged, even without a bow.
     const CasterKind caster = caster_kind(c.type);
     if (caster == CasterKind::Mage || caster == CasterKind::Sharifa) f.block.ranged = true;
@@ -786,6 +788,13 @@ void Combat::refresh_block(uint32_t id) {
     if (f.health > 0) f.health = (std::max)(1, int(int64_t(f.block.max_health) * share / 100));
 }
 
+// SetNPCState computes the values anew (0x462BAC). The life stays, held at the new maximum (0x565D43).
+void Combat::change_side_values(uint32_t id, CreatureFight& f) {
+    const int health = f.health;
+    refresh_block(id);
+    f.health = (std::min)(health, (std::max)(1, f.block.max_health));
+}
+
 void Combat::rise(Creature& c, CreatureFight& f) {
     stand_down(c, f);
     f.hit_clip = -1;
@@ -978,7 +987,10 @@ void Combat::update(double dt) {
         CreatureFight* f = it == fights_.end() ? nullptr : &it->second;
         if (f) {
             // Die Seite kann ein Skript geändert haben (SetNPCState und SetGroupState 08/0E).
+            const bool changed = f->hostile != c.hostile;
             f->hostile = c.hostile;
+            // The side counts in the values only where foes get a bonus.
+            if (changed && rules::raises_foes(difficulty_)) change_side_values(c.id, *f);
             f->attackable = f->hostile && s_.data().creatures.find(uint32_t(c.type)) != nullptr;
         }
         if (!f || f->phase == CreatureFight::Phase::Idle) {

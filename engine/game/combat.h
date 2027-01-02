@@ -552,6 +552,7 @@ private:
     CreatureFight* enlist(const Creature& c, int level, bool champion);
     // Macht die Gegenstände einer Kreatur auf ihrer Stufe und rechnet ihren Kampfblock.
     void make_creature_block(const Creature& c, const CreatureRecord& rec, CreatureFight& f, bool champion = false);
+    void change_side_values(uint32_t id, CreatureFight& f);
     void roll_blood(int32_t type);
     void hero_dies();
     void respawn();

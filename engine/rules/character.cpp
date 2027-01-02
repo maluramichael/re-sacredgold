@@ -427,8 +427,17 @@ int weapon_skill_of(int weapon_kind, int family) {
     return weapon_kind == 0 ? 24 : 0;
 }
 
+bool raises_foes(Difficulty d) {
+    return d == Difficulty::Platinum || d == Difficulty::Niobium;
+}
+
+FoeBonus foe_bonus(Difficulty d, bool hostile) {
+    if (!hostile || !raises_foes(d)) return {};
+    return d == Difficulty::Platinum ? FoeBonus{true, 1.5f, 170, 160} : FoeBonus{true, 2.0f, 200, 190};
+}
+
 CombatBlock compute_creature_block(const Balance& b, const CreatureRecord& c, int level, Difficulty d, bool boss,
-                                   bool champion, const CreatureGear& gear) {
+                                   bool champion, const CreatureGear& gear, bool hostile) {
     CombatBlock k;
     k.level = std::max(1, level);
     k.hero = c.creature_class == 1;
@@ -439,6 +448,8 @@ CombatBlock compute_creature_block(const Balance& b, const CreatureRecord& c, in
     StatInput in;
     in.level = k.level;
     for (int i = 0; i < kAttributes; ++i) in.base[i] = c.base[i];
+    const FoeBonus foe = foe_bonus(d, hostile);
+    in.base[kPhysRegen] = static_cast<int>(float(in.base[kPhysRegen]) * foe.phys_regen);
 
     // NPC-Fertigkeiten: die ersten n Plätze (+0x14, +0x15, dann +0x16 ...) auf Stufe floor(L / 3).
     std::vector<SkillSlot> skills;
@@ -493,16 +504,17 @@ CombatBlock compute_creature_block(const Balance& b, const CreatureRecord& c, in
         for (int i = 0; i < kDamageKinds; ++i) k.resistance[i] *= 1.0f + e.armor[i] / 100.0f;
     set_ratings(k, items, e);
     Speeds speeds = start_speeds(k.creature_type);
+    if (foe.raised) {
+        speeds.attack = foe.attack_speed;
+        speeds.pace = foe.pace;
+    }
     speeds.attack += items.speed + int(e.speed);
+    speeds.pace += items.pace;
     slow_by_gear(speeds, gear.burden, k.level, skills, gear.weapon_skill);
     set_speeds(k, speeds);
-    if (!k.hero && (d == Difficulty::Platinum || d == Difficulty::Niobium)) {
-        k.attack_speed = d == Difficulty::Platinum ? 170 : 200;
-        k.pace = d == Difficulty::Platinum ? 160 : 190;
-    }
-    HealthInput h;
-    h.b0 = c.base[kStrength];
-    h.b3 = c.base[kPhysRegen];
+    HealthInput h;  // from the raised base value (0x57D207 calls 0x5658F0, which reads +0x50)
+    h.b0 = in.base[kStrength];
+    h.b3 = in.base[kPhysRegen];
     h.a0 = a[kStrength];
     h.a3 = a[kPhysRegen];
     h.level = k.level;

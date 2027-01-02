@@ -207,11 +207,22 @@ int weapon_skill_for(int weapon_class, int family, bool two_weapons);
 // The skill a weapon asks for by itself, in the hand or not (0x578ED0 with a type).
 int weapon_skill_of(int weapon_kind, int family);
 
+// A creature hostile to the heroes is stronger on Platinum and Niobium (0x579B27 to 0x579C42): base value 3 of its
+// record times 1.5 or 2 before the attribute grows from it, attack speed 170 or 200 and pace 160 or 190 before the
+// bonuses. All others, followers too, keep start_speeds: raised is false for them and below Platinum.
+struct FoeBonus {
+    bool raised = false;
+    float phys_regen = 1;
+    int attack_speed = 0, pace = 0;  // only when raised
+};
+FoeBonus foe_bonus(Difficulty d, bool hostile);
+bool raises_foes(Difficulty d);  // Platinum and Niobium
+
 // Kreatur auf Stufe L: Attribute, Kreaturboni (+0x2A, +0x36), Schaden der Waffe oder waffenlos, Widerstände, A, D,
 // Tempo, Leben (mit Stufenkurve und ProzHP der Schwierigkeit).
 CombatBlock compute_creature_block(const Balance& b, const CreatureRecord& c, int level,
                                    Difficulty d = Difficulty::Bronze, bool boss = false, bool champion = false,
-                                   const CreatureGear& gear = {});
+                                   const CreatureGear& gear = {}, bool hostile = true);
 
 struct HeroInput {
     int hero_class = kSeraphim;
