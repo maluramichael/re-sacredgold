@@ -58,17 +58,17 @@ std::string music_track(const game::MusicRequest& m) {
 
 float Soundtrack::target(const std::string& track) const {
     const bool atmosphere = track.compare(0, 4, "ATMO") == 0;
-    if (music_muted_ && !atmosphere) return 0.0f;
-    return (atmosphere ? effects_volume_ : music_volume_) * track_factor(music_id(track));
+    if (!levels_.enabled || (music_muted_ && !atmosphere)) return 0.0f;
+    return (atmosphere ? levels_.effects : levels_.music) * track_factor(music_id(track));
 }
 
 bool Soundtrack::fading() const {
-    return !before_.track.empty() || (!now_.track.empty() && now_.level < target(now_.track));
+    return !before_.track.empty() || (!now_.track.empty() && now_.level < 1.0f && target(now_.track) > 0);
 }
 
 void Soundtrack::open(Stream& s, float level) {
     s.level = level;
-    s.handle = out_ && !fast_ && !s.track.empty() ? out_->music(s.track, level, true) : 0;
+    s.handle = out_ && !fast_ && !s.track.empty() ? out_->music(s.track, level * target(s.track), true) : 0;
 }
 
 void Soundtrack::close(Stream& s) {
@@ -98,7 +98,7 @@ void Soundtrack::cut(const std::string& track) {
     close(before_);
     close(now_);
     now_.track = track;
-    open(now_, target(track));
+    open(now_, 1.0f);
     held_ = true;
     log_line("Musik: %s hart (Gebiet %u)", track.c_str(), area_);
 }
@@ -145,12 +145,11 @@ void Soundtrack::place_spot() {
 // 0x69BF10 bis 0x69C148: Schritt wie bei der Blende des Friedensstroms.
 void Soundtrack::fade_spot(float step) {
     if (spot_.track.empty()) return;
-    const float to = target(spot_.track);
-    spot_.level = spot_leaving_ ? spot_.level - to * step : (std::min)(to, spot_.level + to * step);
+    spot_.level = spot_leaving_ ? spot_.level - step : (std::min)(1.0f, spot_.level + step);
     if (spot_.level <= 0 && spot_leaving_)
         close(spot_);
-    else if (out_ && spot_.handle)
-        out_->set_volume(spot_.handle, spot_.level);
+    else
+        refresh(spot_);
 }
 
 void Soundtrack::update(double dt, const SectorKey* sector, const MusicScene& scene) {
@@ -186,7 +185,8 @@ void Soundtrack::update(double dt, const SectorKey* sector, const MusicScene& sc
     if (area_ && !held_ && spot_.track.empty() && !area_holds_ambient(area_)) {
         if (timer_ > kPeaceTurnSeconds && fading()) timer_ -= kPeaceTurnInFade;
         if (timer_ > kPeaceTurnSeconds && control_ <= 0) {
-            if (ambient_ ? to_area_music() : to_ambient()) {  // gelingt er nicht, im nächsten Bild noch einmal
+            // 0x69BDBE: only the timed turn substitutes ambience for silent music.
+            if (ambient_ && levels_.music >= 0.001f ? to_area_music() : to_ambient()) {
                 ambient_ = !ambient_;
                 timer_ = 0;
             }
@@ -196,38 +196,32 @@ void Soundtrack::update(double dt, const SectorKey* sector, const MusicScene& sc
     const float step = float(dt / kCrossfadeSeconds);
     fade_spot(step);
     if (!now_.track.empty()) {
-        const float to = target(now_.track);
-        now_.level = (std::min)(to, now_.level + to * step);
-        if (out_ && now_.handle) out_->set_volume(now_.handle, now_.level);
+        now_.level = (std::min)(1.0f, now_.level + step);
+        refresh(now_);
     }
     if (!before_.track.empty()) {
-        before_.level -= target(before_.track) * step;
-        if (before_.level <= 0)
+        // Fade in fractions of the target so a zero slider cannot freeze the outgoing stream (0x69C624).
+        before_.level -= step;
+        if (before_.level <= 0 || (target(before_.track) == 0 && target(now_.track) == 0))
             close(before_);
-        else if (out_ && before_.handle)
-            out_->set_volume(before_.handle, before_.level);
+        else
+            refresh(before_);
     }
 }
 
-void Soundtrack::apply_volumes() {
-    if (!spot_.track.empty() && !spot_leaving_) {
-        spot_.level = (std::min)(spot_.level, target(spot_.track));
-        if (out_ && spot_.handle) out_->set_volume(spot_.handle, spot_.level);
-    }
-    // Während einer Blende liest diese die Regler selbst (docs/module-audio.md).
-    if (now_.track.empty() || !before_.track.empty()) return;
-    now_.level = target(now_.track);
-    if (out_ && now_.handle) out_->set_volume(now_.handle, now_.level);
+void Soundtrack::refresh(const Stream& stream) {
+    if (out_ && stream.handle) out_->set_volume(stream.handle, stream.level * target(stream.track));
 }
 
-void Soundtrack::set_music_volume(float volume) {
-    music_volume_ = volume;
-    apply_volumes();
-}
-
-void Soundtrack::set_effects_volume(float volume) {
-    effects_volume_ = volume;
-    apply_volumes();
+void Soundtrack::set_levels(SoundLevels levels) {
+    levels_ = levels;
+    if (!out_) return;
+    refresh(now_);
+    refresh(before_);
+    refresh(spot_);
+    if (jingle_) out_->set_volume(jingle_, target(jingle_track_));
+    if (!levels_.enabled) stop_samples();
+    for (const Sample& s : sounds_) out_->set_volume(s.handle, s.volume * gain(s.channel));
 }
 
 void Soundtrack::play_music(const std::string& track) {
@@ -236,15 +230,7 @@ void Soundtrack::play_music(const std::string& track) {
     close(now_);
     close(spot_);
     now_.track = track;
-    open(now_, target(track));
-}
-
-SoundHandle Soundtrack::keep(SoundHandle h) {
-    // Ausgeklungene vergessen, damit die Liste nicht wächst.
-    sounds_.erase(std::remove_if(sounds_.begin(), sounds_.end(), [this](SoundHandle s) { return !out_->playing(s); }),
-                  sounds_.end());
-    if (h) sounds_.push_back(h);
-    return h;
+    open(now_, 1.0f);
 }
 
 void Soundtrack::request(const game::MusicRequest& m) {
@@ -276,9 +262,26 @@ void Soundtrack::request(const game::MusicRequest& m) {
     once(track, true, true);
 }
 
+float Soundtrack::gain(Channel channel) const {
+    return channel == Channel::Voice ? levels_.voice : levels_.effects;
+}
+
+SoundHandle Soundtrack::sample(uint32_t id, float volume, float pan, Channel channel) {
+    if (!out_ || fast_ || !levels_.enabled) return 0;
+    sounds_.erase(
+        std::remove_if(sounds_.begin(), sounds_.end(), [this](const Sample& s) { return !playing(s.handle); }),
+        sounds_.end());
+    const SoundHandle h = out_->sound(id, volume * gain(channel), pan);
+    if (h) sounds_.push_back({h, volume, channel});
+    return h;
+}
+
 SoundHandle Soundtrack::sound(uint32_t id, float volume, float pan) {
-    if (!out_ || fast_) return 0;
-    return keep(out_->sound(id, volume, pan));
+    return sample(id, volume, pan, Channel::Effect);
+}
+
+SoundHandle Soundtrack::voice(uint32_t id, float volume, float pan) {
+    return sample(id, volume, pan, Channel::Voice);
 }
 
 SoundHandle Soundtrack::loop_sound(SoundHandle current, uint32_t id, float volume) {
@@ -288,7 +291,9 @@ SoundHandle Soundtrack::loop_sound(SoundHandle current, uint32_t id, float volum
         return 0;
     }
     if (current && out_->playing(current)) {
-        out_->set_volume(current, volume);
+        for (Sample& s : sounds_)
+            if (s.handle == current) s.volume = volume;
+        out_->set_volume(current, volume * levels_.effects);
         return current;
     }
     return sound(id, volume);
@@ -298,10 +303,13 @@ void Soundtrack::stop(SoundHandle h) {
     if (out_ && h) out_->stop(h);
 }
 
-// Alles verstummt, das Stück des Stroms bleibt gemerkt.
-void Soundtrack::silence() {
-    for (SoundHandle h : sounds_) stop(h);
+void Soundtrack::stop_samples() {
+    for (const Sample& s : sounds_) stop(s.handle);
     sounds_.clear();
+}
+
+void Soundtrack::silence() {
+    stop_samples();
     stop(jingle_);
     jingle_ = 0;
     close(before_);
@@ -337,8 +345,7 @@ void Soundtrack::follow(const FlowRequest& r) {
         case FlowRequest::Kind::StartLoading: {
             // Was aus dem alten Spiel klingt, verstummt; die Menümusik klingt über dem Ladebildschirm weiter.
             const bool from_game = in_game_;
-            for (SoundHandle h : sounds_) stop(h);
-            sounds_.clear();
+            stop_samples();
             stop(jingle_);
             jingle_ = 0;
             if (from_game) {
@@ -378,7 +385,7 @@ void Soundtrack::set_fast(bool fast) {
     if (fast_) {
         silence();
     } else {
-        if (!now_.track.empty()) open(now_, target(now_.track));
+        if (!now_.track.empty()) open(now_, 1.0f);
         if (!spot_.track.empty()) open(spot_, spot_.level);
     }
 }

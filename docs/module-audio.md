@@ -207,7 +207,13 @@ Die Engine erhebt die Kampflage aus dem Zustand des Augenblicks (`flow::survey_f
 
 `flow::Soundtrack::update(dt, Sektor des Helden, Tageszeit und Kampflage)` je Spielbild, mit dem dt der Logik; ohne Gerät und im Zeitraffer läuft der Zustand weiter, nach dem Zeitraffer beginnt das Stück ohne Blende. Das Log nennt jeden Wechsel (`Musik: ATMO_WOOD (Gebiet 6560, Natur 0x40)`). Im Esc-Menü steht der Zustand (das Original hat dafür ein eigenes Ereignis (12,1); wann es kommt, ist nicht belegt). Tests `timeline_*` und `combat_music_survey`.
 
-Eigene Festlegung: der Regler der Atmosphäre ist `sfx_volume / 128` wie beim Start des Originals (Faktor 1/128 bei `0x8906F8`), der der Musik wie bisher `music_volume / 100`. Die Pegel gehen linear in den Mischer, ohne die Kurve von Miles.
+### Live volume controls
+
+- Sample playback (0x693510) uses the effects level at +0x78. Speech (0x693FE0) can override that gain with +0x74. The voice setter (0x677FB0) also updates the current line. The engine routes dialogue, hero introductions, battle cries and creature voice profiles to speech. Other samples, rain, spell loops and ATMO streams use effects. The original also checks a name in the speech path. The engine classifies by source instead.
+- Startup reads voice and effects in units of 1/128 (0x81ADD6, 0x81AFB6). The original previews slider fractions (0x716E00). This engine uses the startup scale throughout, with music in percent. Running samples keep their distance gain and pan. The sliders act on both sides of a fade and on jingles.
+- Mute (0x6902F0) stops samples and pauses streams in the original. Here sound off stops samples, rejects new ones and silences streams while their clocks continue. Movies start without device audio.
+- On a timed turn with music below 0.001, ambience continues while the phase and timer advance (0x69BDBE). Sector changes (0x68251D) and script release (0x6791C0) still request area music in the music phase. At 0x69C624 the outgoing fade can borrow the incoming step. We track fade progress independently of gain and close the outgoing stream when both targets are zero.
+- Checks: `timeline_sound_levels`, `timeline_music_off_keeps_ambience`, `timeline_fade_out_with_slider_zero`, `ui_options_sound_preview`.
 
 ### Offen
 
@@ -230,7 +236,7 @@ Eigene Festlegung: der Regler der Atmosphäre ist `sfx_volume / 128` wie beim St
 
 - **Hörprobe steht aus**: auf dem Entwicklungsrechner lief die Ausgabe ohne Aussetzer, gehört hat niemand. Ebenso der Lauf auf dem XP-Testrechner: ob dort der MP3-Codec (`l3codeca.acm`, kommt auf XP mit dem Windows Media Player) gefunden wird, ist vermutet, nicht geprüft.
 - Verzögerung des MP3-Dekoders: der Codec von Windows 11 liefert genau Rahmen x 1.152 Zeitpunkte. Ob darin Stille der Dekoderverzögerung (529 Werte) am Anfang steckt und ob Miles sie abschneidet, ist nicht verglichen; bei Musikschleifen kann eine kurze Lücke an der Nahtstelle entstehen.
-- Von der Musik des Originals fehlen die im Abschnitt "Gebietsmusik" genannten Teile. Lautstärken der Effekte und der Sprache, die Pegelkurve (`miles_gains`) und der Raumklang fehlen.
+- Von der Musik des Originals fehlen die im Abschnitt "Gebietsmusik" genannten Teile. Die Pegelkurve (`miles_gains`) und der Raumklang fehlen.
 - Art der Profile 1000 bis 1016 (Heldenstimmen): welcher Gruppensatz gilt, ist nicht belegt (hier: Kreaturen).
 - Musikstrom liest im Tonfaden von der Platte (32 KB je rund 1 s bei 256 kbit/s). Auf langsamen Platten kann das Aussetzer geben; dann ein Vorlesefaden.
 - Raumklang (Pegel nach Abstand und Lage zur Kamera, OpenSacred "A sound's place") macht die Spiellogik mit `set_gains`.

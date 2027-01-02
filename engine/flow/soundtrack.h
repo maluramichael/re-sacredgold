@@ -48,13 +48,16 @@ std::unique_ptr<SoundOutput> device_output(AudioDevice& device, SoundBank& bank)
 // Dateiname unter mp3/ zu einem Musikwunsch der Skripte (Name über die Musiktabelle, sonst Kennung); leer: keine.
 std::string music_track(const game::MusicRequest& m);
 
+struct SoundLevels {
+    float music = 0.8f, effects = 0.5f, voice = 0.5f;
+    bool enabled = true;
+};
+
 class Soundtrack {
 public:
     // nullptr (ohne Ton, -mute): es klingt nichts, alle Aufrufe bleiben erlaubt.
     void set_output(SoundOutput* out) { out_ = out; }
-    // Regler 0..1. Atmosphären (ATMO...) hängen am Regler der Geräusche, alles andere an dem der Musik (0x69C572).
-    void set_music_volume(float volume);
-    void set_effects_volume(float volume);
+    void set_levels(SoundLevels levels);
     // -showcase-nomusic: every streamed piece but the atmospheres (ATMO...) stays at volume 0. The streams still run,
     // so the order of the pieces is the same as with music.
     void mute_music() { music_muted_ = true; }
@@ -70,8 +73,8 @@ public:
     void combat(const std::vector<game::CombatEvent>& events);
     void strike() { calm_ = false; }
     void hero_death();
-    // Stimme oder Geräusch, einmal. 0, wenn nichts klingt.
     SoundHandle sound(uint32_t id, float volume, float pan = 0.0f);
+    SoundHandle voice(uint32_t id, float volume, float pan = 0.0f);
     // Ein Geräusch als Dauerton mit veränderlicher Lautstärke (der Regen, #3713): läuft es noch, wird nur die
     // Lautstärke gesetzt, sonst beginnt es von vorn; volume 0 hält es an. Gibt die Kennung für den nächsten Aufruf
     // zurück.
@@ -93,7 +96,7 @@ private:
     struct Stream {
         std::string track;
         SoundHandle handle = 0;
-        float level = 0;
+        float level = 0;  // Fade position, independent of slider gain.
     };
     float target(const std::string& track) const;
     bool fading() const;
@@ -106,11 +109,19 @@ private:
     bool night() const;
     void place_spot();
     void fade_spot(float step);
-    void apply_volumes();
+    void refresh(const Stream& stream);
     void silence();
     void resume();
     void reset();
-    SoundHandle keep(SoundHandle h);
+    enum class Channel { Effect, Voice };
+    struct Sample {
+        SoundHandle handle;
+        float volume;
+        Channel channel;
+    };
+    float gain(Channel channel) const;
+    SoundHandle sample(uint32_t id, float volume, float pan, Channel channel);
+    void stop_samples();
 
     // fight_music.cpp
     bool once_playing();
@@ -128,9 +139,10 @@ private:
     Stream now_, before_;  // laufendes Stück und das, das gerade ausblendet
     Stream spot_;          // Dauerschleife von Friedhof und Außenarena, +0x628
     bool spot_leaving_ = false;
-    SoundHandle jingle_ = 0;           // Einmal-Strom +0x60C: Jingles und MUSIC_DEATH
-    std::vector<SoundHandle> sounds_;  // Stimmen und Geräusche
-    float music_volume_ = 0.8f, effects_volume_ = 0.5f;
+    SoundHandle jingle_ = 0;  // Einmal-Strom +0x60C: Jingles und MUSIC_DEATH
+    std::string jingle_track_;
+    std::vector<Sample> sounds_;
+    SoundLevels levels_;
     bool fast_ = false;
     bool music_muted_ = false;
     // Friedensstrom, nur im Spiel.

@@ -85,6 +85,7 @@
 #include "scene/world_scene.h"
 #include "script_driver.h"
 #include "shared_chest_play.h"
+#include "sound_settings.h"
 #include "ui/font.h"
 #include "ui/frontend.h"
 #include "ui/frontend_assets.h"
@@ -522,8 +523,7 @@ void GameShell::open_frontend() {
     book_.set_images(hud_images_.get());
     book_.set_pictures(item_pictures_.get());
     maps_.set_assets(hud_images_.get(), tex_.get());
-    soundtrack_.set_music_volume(float(settings_.music_volume) / 100.0f);
-    soundtrack_.set_effects_volume(float(settings_.opt.sfx_volume) / 128.0f);  // Regler / 128 wie beim Start (0x817230)
+    soundtrack_.set_levels(sound_levels(settings_));
 }
 
 void GameShell::set_game_cursor(bool on) {
@@ -587,7 +587,8 @@ void GameShell::frame_movie() {
         movie_->set_input(!pilot_);
         // Silent too while recording (DirectShow would play past the recording to the sound card) and without music
         // (the films carry it in their sound).
-        const bool silent = rec_ || arg_flag("-mute") || arg_flag("-showcase-nomusic") || (auto_.on && !auto_.sound);
+        const bool silent = !settings_.opt.sound || rec_ || arg_flag("-mute") || arg_flag("-showcase-nomusic") ||
+                            (auto_.on && !auto_.sound);
         if (movie_->start(p, nullptr, silent ? MovieAudio::Off : MovieAudio::Device))  // logs why not
             log_line("Film: %s", p.c_str());
         else
@@ -671,21 +672,22 @@ void GameShell::handle_frontend_events() {
                 log_line("Musik: %s", e.name.c_str());
                 soundtrack_.play_music(e.name);
                 break;
-            case FrontendEvent::Kind::MusicVolume:
-                soundtrack_.set_music_volume(e.value);
+            case FrontendEvent::Kind::PreviewSound:
+                soundtrack_.set_levels(sound_levels(e.settings));
                 break;
-            case FrontendEvent::Kind::PlaySound: {
-                const SoundHandle h = soundtrack_.sound(e.id, 0.8f, e.pan);
-                if (e.name == "voice") voice_ = h;
+            case FrontendEvent::Kind::PlaySound:
+                if (e.name == "voice")
+                    voice_ = soundtrack_.voice(e.id, 0.8f);
+                else
+                    soundtrack_.sound(e.id, 0.8f, e.pan);
                 break;
-            }
             case FrontendEvent::Kind::StopVoice:
                 soundtrack_.stop(voice_);
                 voice_ = 0;
                 break;
             case FrontendEvent::Kind::ApplySettings: {
                 settings_ = e.settings;  // z. B. "Intro-Filme überspringen" gilt ab sofort
-                soundtrack_.set_effects_volume(float(settings_.opt.sfx_volume) / 128.0f);
+                soundtrack_.set_levels(sound_levels(settings_));
                 DisplaySettings d = e.settings.display();
                 if (original_) d.width = 1024, d.height = 768;  // die gewählte Auflösung wird nur gespeichert
                 // Die Aufnahme bleibt in 1920x1080, auch wenn der Lauf die Optionen bestätigt.
@@ -1306,7 +1308,7 @@ void GameShell::play_script_voice() {
         script_voice_ = 0;
     }
     script_talk_ = talking;
-    if (line && bank_) script_voice_ = soundtrack_.sound(line, 1.0f);
+    if (line && bank_) script_voice_ = soundtrack_.voice(line, 1.0f);
 }
 
 void GameShell::follow_camera(double dt) {

@@ -9,6 +9,7 @@
 #include "game/coords.h"
 #include "game/session.h"
 #include "gamedata/sound_bank.h"
+#include "gamedata/sound_profile_pick.h"
 #include "hud/hud_images.h"
 #include "scene/art_fx.h"
 #include "ui/ui.h"
@@ -63,7 +64,7 @@ void CombatView::play(game::GameSession& s, const std::vector<game::CombatEvent>
         const uint16_t id = e.sound ? e.sound : bank->pick(e.profile, e.group, uint32_t(rand()));
         if (!id) continue;
         if (e.kind == game::CombatEvent::Kind::Cry) {
-            if (!out.playing(cry_)) cry_ = out.sound(id, 0.8f);
+            if (!out.playing(cry_)) cry_ = out.voice(id, 0.8f);
             continue;
         }
         const double d = std::hypot(e.x - h.x, e.y - h.y);
@@ -71,7 +72,10 @@ void CombatView::play(game::GameSession& s, const std::vector<game::CombatEvent>
         const float volume = float(0.8 * (1.0 - d / kHearing));
         const double sx = v.screen_x(game::units_to_px_x(e.x, e.y));
         const float pan = float(std::clamp((sx - v.width * 0.5) / (v.width * 0.5), -1.0, 1.0));
-        out.sound(id, volume, pan);
+        if (!e.sound && profile_kind(e.profile) == ProfileKind::Creature)
+            out.voice(id, volume, pan);
+        else
+            out.sound(id, volume, pan);
     }
 }
 

@@ -163,9 +163,9 @@ void declare_sound(Builder& b) {
     b.page = "sound", b.group = "Volume";
     re::launcher::add_volume(b.model, "game", "", re::settings::Volume::Music, b.defaults.music_volume);
     b.ini(Kind::Slider, "sfx_volume", "Effects").with_range(0, 125).whole = true;
-    b.ini(Kind::Slider, "voice_volume", "Voices").with_range(0, 125).with_help(kNoEffect).whole = true;
+    b.ini(Kind::Slider, "voice_volume", "Voices").with_range(0, 125).whole = true;
     b.group = "Device";
-    b.ini(Kind::Check, "sound", "Sound").with_help(kNoEffect);
+    b.ini(Kind::Check, "sound", "Sound");
     b.ini(Kind::Choice, "sound_quality", "Sound quality")
         .with_choices({{"0", "Low"}, {"1", "Medium"}, {"2", "High"}})
         .with_help(kNoEffect);

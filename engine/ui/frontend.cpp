@@ -859,6 +859,13 @@ void Frontend::frame_loading(Ui& ui) {
     if (p >= 1 && (ui.input().key_escape || ui.input().mouse_released)) open(Screen::Main);
 }
 
+void Frontend::preview_sound() {
+    FrontendEvent e;
+    e.kind = FrontendEvent::Kind::PreviewSound;
+    e.settings = edit_;
+    emit(e);
+}
+
 void Frontend::frame_options(Ui& ui) {
     // Das Original nimmt im Optionsfenster immer UW_option_1_01..12, unabhängig vom Feldzug (Exe 0x718CA0, Tabelle
     // 0x9E3DEC); die Ansicht des ersten Spiels hat dafür kein eigenes Bild gefunden.
@@ -903,13 +910,8 @@ void Frontend::frame_options(Ui& ui) {
         request_apply_settings(settings_);
         open(Screen::Main);
     } else if (cancel.clicked || ui.input().key_escape) {
-        // Abbrechen schreibt nichts. Lautstärken und der Ton-Haken wirken schon beim Ziehen und bleiben im Speicher
-        // (OS menus.md, Exe 0x717C20); beim nächsten Öffnen zeigt das Fenster sie wieder.
-        settings_.music_volume = edit_.music_volume;
-        settings_.opt.sfx_volume = edit_.opt.sfx_volume;
-        settings_.opt.voice_volume = edit_.opt.voice_volume;
-        settings_.opt.sound = edit_.opt.sound;
         edit_ = settings_;
+        preview_sound();
         open(Screen::Main);
     }
 }
@@ -968,24 +970,15 @@ void Frontend::frame_options_boxes(Ui& ui) {
         const char* names[3] = {"UI_CFG_SFX", "UI_CFG_SPEECH", "UI_CFG_SOUND"};
         for (int i = 0; i < 3; ++i) {
             label(names[i], 504, ys[i] + 4, 128, true);
-            const float cur = i == 0   ? float(o.sfx_volume) / 126.0f
-                              : i == 1 ? float(o.voice_volume) / 126.0f
-                                       : float(edit_.music_volume) / 100.0f;
-            float v = cur;
-            if (slider(ui, id(), RectF{648, ys[i], 288, 32}, 126, &v)) {
-                const int p = std::min(125, int(std::floor(v * 126.0f + 0.5f)));
-                if (i == 0)
-                    o.sfx_volume = p;
-                else if (i == 1)
-                    o.voice_volume = p;
-                else {
-                    edit_.music_volume = int(std::lround(v * 100.0f));
-                    FrontendEvent e;
-                    e.kind = FrontendEvent::Kind::MusicVolume;
-                    e.value = float(edit_.music_volume) / 100.0f;
-                    emit(e);
-                }
-            }
+            int& level = i == 0 ? o.sfx_volume : i == 1 ? o.voice_volume : edit_.music_volume;
+            const float scale = i == 2 ? 100.0f : 126.0f;
+            float v = float(level) / scale;
+            if (!slider(ui, id(), RectF{648, ys[i], 288, 32}, 126, &v)) continue;
+            // The widget snaps percentages to its 126 positions even on an idle frame.
+            const int next = std::min(125, int(std::lround(v * scale)));
+            if (next == level) continue;
+            level = next;
+            preview_sound();
         }
     }
     // Einsammeln.
@@ -1006,8 +999,10 @@ void Frontend::frame_options_boxes(Ui& ui) {
     {
         bool on = o.sound != 0;
         label("UI_CFG_SOUNDPLAYBACK", 560, 278, 320, false);
-        tick(ui, id(), 896, 276, &on);
-        o.sound = on ? 1 : 0;
+        if (tick(ui, id(), 896, 276, &on).clicked) {
+            o.sound = on ? 1 : 0;
+            preview_sound();
+        }
         label("UI_CFG_SOUND_QUALITY", 560, 368, 320, false);
         const char* names[3] = {"UI_BTN_SNDQ_LOW", "UI_BTN_SNDQ_MID", "UI_BTN_SNDQ_HIGH"};
         const float ys[3] = {330, 367, 404};

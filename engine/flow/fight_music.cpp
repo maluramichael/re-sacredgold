@@ -109,7 +109,7 @@ void Soundtrack::once(const std::string& track, bool forced, bool passes_control
         if (!passes_control) return;
         forced = true;
     }
-    if (area_ == kMusicArenaIndoor || music_volume_ <= 0.001f) return;
+    if (area_ == kMusicArenaIndoor || levels_.music <= 0.001f) return;
     if (!forced && (once_playing() || fight_ || !ambient_)) return;  // 0x695258, 0x6952C1
     if (forced) {                                                    // 0x6952CE bis 0x695318
         end_fight();
@@ -118,6 +118,7 @@ void Soundtrack::once(const std::string& track, bool forced, bool passes_control
     log_line("Musik: einmal %s", track.c_str());
     if (!out_ || fast_) return;
     if (jingle_) out_->stop(jingle_);
+    jingle_track_ = track;
     jingle_ = out_->music(track, target(track), false);
 }
 
@@ -203,7 +204,7 @@ void Soundtrack::weigh(double dt, const FoeSurvey& foes) {
 void Soundtrack::weigh_numbers(const FoeSurvey& foes) {
     const int n = foes.engaged;
     const double lead = foes.lead;
-    if (n < 1 || music_volume_ <= 0.001f) return;
+    if (n < 1 || levels_.music <= 0.001f) return;
     const auto normal_jingle = [this] {
         if (!ambient_)
             make_way_for_danger(4.0);
@@ -257,7 +258,7 @@ void Soundtrack::level_test(const FoeSurvey& foes) {
 
 // 0x695E70: setzt hart ein, in voller Lautstärke; solange sie läuft, ruht der Wechsel.
 void Soundtrack::start_fight(int kind) {
-    if (hold_off_ > 0 || area_ == kMusicArenaIndoor || music_volume_ <= 0.001f || control_ > 0) return;
+    if (hold_off_ > 0 || area_ == kMusicArenaIndoor || levels_.music <= 0.001f || control_ > 0) return;
     if (fight_ || ending_ || once_playing()) return;
     const std::string track = name_of(fight_track(kind, area_, random_));
     if (track.empty()) return;
@@ -268,7 +269,7 @@ void Soundtrack::start_fight(int kind) {
 // 0x697710: tagsüber in der Musikphase zurück zur Gebietsmusik, sonst zur Atmosphäre. Der Jingle JINGLE_FIGHT_OVER,
 // den die Exe hier anfordert, kommt nie: der Einmal-Strom weist ab, solange die Kampfmusik noch gilt (0x6952C1).
 void Soundtrack::end_fight() {
-    if (!fight_ || music_volume_ <= 0.001f) return;
+    if (!fight_ || levels_.music <= 0.001f) return;
     const bool back = day_ != game::DayPhase::Night && !ambient_ ? to_area_music() : to_ambient();
     if (!back) return;  // ohne Atmosphäre am Ort läuft sie weiter, nächster Versuch im nächsten Takt
     fight_ = false;

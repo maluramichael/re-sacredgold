@@ -98,11 +98,7 @@ struct Stage {
     double scene = 0;  // Spielzeit seit dem Betreten der Szene
     flow::MusicScene world;
 
-    Stage() {
-        sound.set_output(&out);
-        sound.set_music_volume(0.8f);
-        sound.set_effects_volume(0.5f);
-    }
+    Stage() { sound.set_output(&out); }
     void jumps() {
         for (const flow::FlowRequest& r : flow.take_requests()) {
             sound.follow(r);
@@ -142,6 +138,56 @@ bool close_to(double a, double b, double tolerance = 1e-6) {
 }
 
 }  // namespace
+
+SACRED_TEST(timeline_sound_levels) {
+    Stage s;
+    s.sound.set_levels({0.8f, 0});
+    s.sound.sound(7, 0.8f);
+    check(s.out.volume("#7") == 0, "effects at zero silence new samples");
+    s.sound.play_music("MENU_ADDON");
+    s.sound.voice(8, 0.6f);
+    const SoundHandle rain = s.sound.loop_sound(0, 205, 0.8f);
+    check(close_to(s.out.volume("#8"), 0.3) && s.out.volume("#205") == 0, "voice independent of effects");
+    s.sound.set_levels({0.6f, 0.25f, 0});
+    check(close_to(s.out.volume("#7"), 0.2) && s.out.volume("#8") == 0 && close_to(s.out.volume("#205"), 0.2),
+          "active samples follow their own slider");
+    check(s.sound.loop_sound(rain, 205, 0.4f) == rain && close_to(s.out.volume("#205"), 0.1),
+          "loop changes keep the effects gain");
+    s.sound.request(track("MeetValor", true));
+    s.sound.set_levels({0.4f, 0.5f, 1});
+    check(close_to(s.out.volume("#205"), 0.2) && close_to(s.out.volume("#8"), 0.6) &&
+              close_to(s.out.volume("MeetValor"), 0.4) && close_to(s.out.volume("MENU_ADDON"), 0.4),
+          "restore the latest loop level, speech, jingle and music");
+    s.sound.set_levels({0.4f, 0.5f, 1, false});
+    check(!s.sound.playing(rain) && !s.sound.voice(9, 1) && !s.sound.sound(10, 1) && s.out.volume("MeetValor") == 0 &&
+              s.out.volume("MENU_ADDON") == 0,
+          "sound off silences all channels");
+    s.sound.set_levels({0.4f, 0.5f, 1});
+    check(close_to(s.out.volume("MENU_ADDON"), 0.4), "sound on restores music");
+}
+
+SACRED_TEST(timeline_music_off_keeps_ambience) {
+    Stage s;
+    s.sound.set_levels({0});
+    s.into_game();
+    s.run(188);
+    check(!s.sound.ambient_phase() && s.out.heard() == "ATMO_WOOD" && close_to(s.out.volume("ATMO_WOOD"), 0.5),
+          "the music turn keeps the forest audible");
+    s.run(180);
+    check(s.sound.ambient_phase() && s.out.position("ATMO_WOOD") > 367, "the timer advances without a restart");
+}
+
+SACRED_TEST(timeline_fade_out_with_slider_zero) {
+    Stage s;
+    s.into_game();
+    s.run(182);
+    s.sound.set_levels({0.8f, 0});
+    s.run(8);
+    check(s.out.heard() == "MUSIC_WOOD01", "the outgoing forest closes even at zero gain");
+    s.sound.set_levels({0, 0});
+    s.run(180);
+    check(s.out.heard() == "ATMO_WOOD", "two silent tracks do not stall the fade");
+}
 
 // Neues Spiel in der Kapelle: Atmosphäre, nach 180 s Gebietsmusik, nach weiteren 180 s wieder Atmosphäre.
 SACRED_TEST(timeline_area_music) {

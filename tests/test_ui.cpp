@@ -1115,6 +1115,30 @@ SACRED_TEST_DATA(ui_hero_name_edit) {
     check(fe.hero_name().empty(), "Entf leert das Feld");
 }
 
+SACRED_TEST(ui_options_sound_preview) {
+    FontCache cache;
+    Frontend fe(Look::Underworld, cache, FrontendData());
+    fe.open(Screen::Options);
+    const UiSettings saved = fe.settings();
+    auto preview = [&](const RectF& rect) {
+        fe.take_events();
+        click_virtual(fe, 1024, 768, rect);
+        const auto events = fe.take_events();
+        check(!has_event(events, FrontendEvent::Kind::ApplySettings), "preview does not save");
+        for (const auto& e : events)
+            if (e.kind == FrontendEvent::Kind::PreviewSound) return e.settings;
+        check(false, "expected live sound settings");
+        return UiSettings();
+    };
+    check(preview({690, 64, 10, 32}).opt.sfx_volume == 0, "effects preview");
+    check(preview({690, 112, 10, 32}).opt.voice_volume == 0, "voice preview");
+    check(preview({690, 160, 10, 32}).music_volume == 0, "music preview");
+    check(!preview({896, 276, 35, 36}).opt.sound, "mute preview");
+    const UiSettings restored = preview(Frontend::options_cancel_rect());
+    check(restored.opt == saved.opt && restored.music_volume == saved.music_volume && fe.settings() == saved,
+          "cancel restores the saved mix");
+}
+
 SACRED_TEST(ui_options_game_settings) {
     // Optionsfenster des Originals: die Werte überstehen sacred.ini, Fremdwerte außerhalb der Grenzen werden
     // übergangen.

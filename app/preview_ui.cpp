@@ -19,7 +19,6 @@
 #include "assets/texture.h"
 #include "assets/vfs.h"
 #include "audio/audio_device.h"
-#include "audio/stream.h"
 #include "core/file.h"
 #include "core/image.h"
 #include "core/log.h"
@@ -33,6 +32,7 @@
 #include "platform/clock.h"
 #include "platform/window.h"
 #include "preview.h"
+#include "sound_settings.h"
 #include "ui/font.h"
 #include "ui/frontend.h"
 #include "ui/frontend_assets.h"
@@ -126,8 +126,11 @@ int preview_menu(const Options& opt, const Vfs& vfs) {
             dev.reset();
         }
     }
-    SoundHandle music = 0, voice = 0;
-    float music_volume = float(settings.music_volume) / 100.0f;
+    auto output = dev && bank ? flow::device_output(*dev, *bank) : nullptr;
+    flow::Soundtrack soundtrack;
+    soundtrack.set_output(output.get());
+    soundtrack.set_levels(sound_levels(settings));
+    SoundHandle voice = 0;
 
     Clock clock;
     KeyEdges keys;
@@ -199,28 +202,23 @@ int preview_menu(const Options& opt, const Vfs& vfs) {
                     quit = true;
                     break;
                 case FrontendEvent::Kind::PlayMusic:
-                    if (dev && bank) {
-                        dev->mixer().stop(music);
-                        std::shared_ptr<PcmStream> s = bank->open_music(e.name);
-                        music = s ? dev->play_stream(s, music_volume, true) : 0;
-                        log_line("Menü: Musik %s", e.name.c_str());
-                    }
+                    soundtrack.play_music(e.name);
                     break;
-                case FrontendEvent::Kind::MusicVolume:
-                    music_volume = e.value;
-                    if (dev) dev->mixer().set_volume(music, music_volume);
+                case FrontendEvent::Kind::PreviewSound:
+                    soundtrack.set_levels(sound_levels(e.settings));
                     break;
                 case FrontendEvent::Kind::PlaySound:
-                    if (dev && bank) {
-                        const SoundHandle h = dev->play(bank->clip(e.id), 0.8f, false, e.pan);
-                        if (e.name == "voice") voice = h;
-                    }
+                    if (e.name == "voice")
+                        voice = soundtrack.voice(e.id, 0.8f);
+                    else
+                        soundtrack.sound(e.id, 0.8f, e.pan);
                     break;
                 case FrontendEvent::Kind::StopVoice:
-                    if (dev) dev->mixer().stop(voice);
+                    soundtrack.stop(voice);
                     voice = 0;
                     break;
                 case FrontendEvent::Kind::ApplySettings: {
+                    soundtrack.set_levels(sound_levels(e.settings));
                     const bool ok = display.apply(*r, e.settings.display());
                     const bool saved = settings_file_allowed() && save_settings(ini, e.settings);
                     log_line("Menü: Einstellungen übernommen (%s), %s %s",

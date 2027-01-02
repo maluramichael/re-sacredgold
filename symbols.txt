@@ -129,9 +129,15 @@ World_StandHeight 0x636520 f
 World_Save 0x63B580 f
 Render_SetStateFlag 0x643430 f
 Sound_Reset 0x676E00 f
+Sound_SetMusicVolume 0x677750 f
+Sound_SetEffectsVolume 0x677A60 f
+Sound_SetVoiceVolume 0x677FB0 f
 Sound_ScriptControl 0x6791C0 f
 Sound_Event 0x67A7A0 f
+Sound_SetMuted 0x6902F0 f
 Sound_RequestTurn 0x691310 f
+Sound_PlaySample 0x693510 f
+Sound_PlaySpeech 0x693FE0 f
 cMSS_playMusic 0x694510 f
 Sound_AmbientLoop 0x696A90 f
 Sound_VolumeFactors 0x69AA80 f

@@ -79,7 +79,7 @@ struct FrontendEvent {
         PlaySound,        // id aus sound.pak, pan -1..1
         StopVoice,        // Vorstellung der Heldenwahl beenden
         PlayMusic,        // name: Datei unter mp3/ ohne Endung
-        MusicVolume,      // value 0..1
+        PreviewSound,     // apply audio settings without saving
         ApplySettings,    // settings übernehmen (Optionen, OK) und speichern
         StartGame,        // hero_class, difficulty, name, multiplayer
         RefreshSessions,  // Spielsuche: Liste beim Master neu anfordern
@@ -96,7 +96,6 @@ struct FrontendEvent {
     Kind kind = Kind::Quit;
     uint32_t id = 0;
     float pan = 0;
-    float value = 0;
     std::string name;
     UiSettings settings;
     uint32_t hero_class = 0;
@@ -341,6 +340,7 @@ private:
     bool opt_display_ = false;    // Seite "Anzeige" statt der sechs Kästen des Originals
     bool original_mode_ = false;  // blendet die eigenen Ergänzungen aus (docs/plan.md, Original-Modus)
     void frame_options_boxes(Ui& ui);
+    void preview_sound();
     void frame_saves(Ui& ui);
     void draw_saves_frames(Ui& ui, bool has_quick) const;
     void draw_save_group(Ui& ui, int g, const SaveInfo* s, const std::string& empty);

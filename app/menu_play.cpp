@@ -23,6 +23,7 @@
 #include "platform/window.h"
 #include "rules/item_rules.h"
 #include "shared_chest_play.h"
+#include "sound_settings.h"
 #include "ui/key_names.h"
 #include "world_effects.h"
 
@@ -50,8 +51,7 @@ void MenuPlay::apply_menu_settings(const UiSettings& changed) {
     parts_.settings = s;
     parts_.frontend->set_settings(s);
     parts_.performance.apply(parts_.settings);
-    parts_.soundtrack.set_music_volume(float(s.music_volume) / 100.0f);
-    parts_.soundtrack.set_effects_volume(float(s.opt.sfx_volume) / 128.0f);
+    parts_.soundtrack.set_levels(sound_levels(s));
     if (mode_changed) {
         // DisplayControl applies the mode after the current renderer frame ends.
         parts_.frontend->request_apply_settings(s);

@@ -356,8 +356,7 @@ constexpr Text kHints[] = {
 // Zeilen, die erst nach einem Neustart wirken bzw. die das Spiel noch nicht auswertet (wie die Zeilen des
 // Optionsfensters des Originals: gespeichert, ohne Wirkung; docs/launcher.md Reiter Controls).
 constexpr const char* kRestart[] = {"vsync"};
-constexpr const char* kNoEffect[] = {"detail_level", "fsaa",        "voice_volume", "sound",
-                                     "pickup_anim",  "pickup_auto", "auto_track"};
+constexpr const char* kNoEffect[] = {"detail_level", "fsaa", "pickup_anim", "pickup_auto", "auto_track"};
 
 template <size_t N>
 bool listed(const char* const (&list)[N], const std::string& id) {
