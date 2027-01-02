@@ -522,6 +522,8 @@ private:
     void drop_weapon(Creature& c, const CreatureFight& f);
     void lay_down(const Creature& c, const rules::DropItem& item);
     uint32_t creature_weapon_profile(const Creature& c) const;
+    // Puts the creature into the fight with full health, replacing what was known of it.
+    CreatureFight* enlist(const Creature& c, int level, bool champion);
     // Macht die Gegenstände einer Kreatur auf ihrer Stufe und rechnet ihren Kampfblock.
     void make_creature_block(const Creature& c, const CreatureRecord& rec, CreatureFight& f, bool champion = false);
     void roll_blood(int32_t type);

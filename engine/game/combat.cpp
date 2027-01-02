@@ -436,14 +436,11 @@ CreatureFight* Combat::ensure(uint32_t id) {
     if (!c) return nullptr;
     const GameData& g = s_.data();
     const CreatureRecord* rec = g.creatures.find(uint32_t(c->type));
-    CreatureFight f;
-    f.id = id;
-    f.hostile = c->hostile;  // a blow on a friend does nothing (0x531E62): the animals of side 6 are friends
-    f.attackable = rec != nullptr && f.hostile;
+    const bool hostile = c->hostile;
     // Stufe nach den Spawnwerten des Sektors (SpawnValues, docs/module-flow.md): CreateNPC ohne Marke
     // (rules::spawn_level, 0x482510) oder FillSector (rules::fill_level, 0x47C610); ohne Werte Stufe 1 (vermutet).
     const bool filled = c->origin == Origin::Fill;
-    int lowest = 0, highest = 0;
+    int level = 1, lowest = 0, highest = 0;
     const auto& sv = s_.host().spawn_values();
     auto v = sv.find(c->sector_y() * 100 + c->sector_x());
     if (v != sv.end() && v->second.set && v->second.highest > 0) {
@@ -451,21 +448,32 @@ CreatureFight* Combat::ensure(uint32_t id) {
         highest = v->second.highest;
         // Füllungen bringen die Stufe ihres Laufs mit; ältere Stände haben keine.
         if (!filled)
-            f.level = rules::spawn_level(balance_, random_, hero_level(), lowest, highest, difficulty_);
+            level = rules::spawn_level(balance_, random_, hero_level(), lowest, highest, difficulty_);
         else if (c->level <= 0)
-            f.level = roll_fill_level(lowest, highest);
+            level = roll_fill_level(lowest, highest);
     }
-    if (filled && c->level > 0) f.level = c->level;
-    f.level = (std::max)(1, f.level);
+    if (filled && c->level > 0) level = c->level;
+    level = (std::max)(1, level);
     // Champions macht nur FillSector (0x47E6B7), CreateNPC nie; ihre Stufe richtet sich nach dem Gegner (0x550E50).
-    const bool champion = filled && f.hostile && rec && rules::roll_champion(balance_, random_);
-    if (champion) f.level = rules::champion_level(balance_, hero_level(), lowest, highest, false, difficulty_);
-    if (rec) make_creature_block(*c, *rec, f, champion);
+    const bool champion = filled && hostile && rec && rules::roll_champion(balance_, random_);
+    if (champion) level = rules::champion_level(balance_, hero_level(), lowest, highest, false, difficulty_);
+    return enlist(*c, level, champion);
+}
+
+CreatureFight* Combat::enlist(const Creature& c, int level, bool champion) {
+    const GameData& g = s_.data();
+    const CreatureRecord* rec = g.creatures.find(uint32_t(c.type));
+    CreatureFight f;
+    f.id = c.id;
+    f.level = level;
+    f.hostile = c.hostile;  // a blow on a friend does nothing (0x531E62): the animals of side 6 are friends
+    f.attackable = rec != nullptr && f.hostile;
+    if (rec) make_creature_block(c, *rec, f, champion);
     f.health = (std::max)(1, f.block.max_health);
-    const uint32_t p = uint32_t(c->type) < g.items.size() ? g.items[size_t(c->type)].sound_profile() : 0;
+    const uint32_t p = uint32_t(c.type) < g.items.size() ? g.items[size_t(c.type)].sound_profile() : 0;
     f.voice = p >= 1000 ? p : 0;  // Items.pak +0x24 als Stimme (vermutet, das Original nimmt eine Tabelle 0x68BBD0)
-    f.size = type_size(c->type, creature_weapon(*c) != 0);
-    return &fights_.emplace(id, f).first->second;
+    f.size = type_size(c.type, creature_weapon(c) != 0);
+    return &fights_.insert_or_assign(c.id, f).first->second;
 }
 
 int Combat::reach_to(uint32_t creature_id) const {
