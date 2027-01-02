@@ -280,7 +280,7 @@ SACRED_TEST_DATA(script_items_reward_runes) {
         cfg.seed = 9350;
         cfg.sync_sectors = true;
         game::GameSession s(vfs, cfg);
-        interact::Interaction in(s);
+        const interact::Interaction in(s);
         s.load_all();
         const size_t lying = in.ground_items().size();
         Rec reward(125);

@@ -6,7 +6,7 @@ namespace sacred::rules {
 namespace {
 
 // The switch over the hero type in 0x45F410; both forms of the Vampiress share a list.
-const std::vector<uint32_t> kLists[] = {
+const std::vector<uint32_t> class_lists[] = {
     // Seraphim
     {5387, 5391, 5393, 5394, 5395, 5398, 5409, 5569, 5570, 5571, 5572, 5573, 5611, 5612, 5613, 5614},
     // Gladiator
@@ -31,7 +31,7 @@ const std::vector<uint32_t>& reward_runes(int hero_class) {
     static const std::vector<uint32_t> none;
     static const int list_of[kDaemon + 1] = {-1, 0, 1, 2, 3, 4, 5, 5, 6, 7};
     if (hero_class < kSeraphim || hero_class > kDaemon) return none;
-    return kLists[list_of[hero_class]];
+    return class_lists[list_of[hero_class]];
 }
 
 uint32_t reward_rune(const GameData& g, Random& r, int hero_class) {
