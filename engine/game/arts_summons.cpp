@@ -83,6 +83,10 @@ int HeroArts::summon_count(uint16_t art) const {
     return int(summoned(art).size());
 }
 
+bool HeroArts::is_summoned(uint32_t creature_id) const {
+    return std::any_of(summons_.begin(), summons_.end(), [&](const Summon& s) { return s.id == creature_id; });
+}
+
 void HeroArts::end_summons(uint16_t art, int keep) {
     std::vector<uint32_t> mine = summoned(art);
     for (size_t i = 0; i + size_t((std::max)(0, keep)) < mine.size(); ++i) c_.script_health(mine[i], 0);

@@ -231,7 +231,7 @@ void CreatureBrain::decide(Creature& c, const Hero& hero, bool look) {
 
     // A hostile creature whose word is a farm animal's alone is a changeling's (art 36): the behaviour reads no
     // hostile bit (0x4EF150).
-    if (c.hostile && f != 0x20u) {
+    if (c.hostile && f != 0x20u && !c.grazes()) {
         // Leerlauf feindlicher Kreaturen beim Umsehen des Helden (0x54EA30), ohne Kampf.
         if (!look || hd < 800.0 || hd > kLookRange) return;
         if (random() % 10 == 9) return;  // Geste: hier keine eigene Bewegung

@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "gamedata/hero_template.h"
+#include "rules/character.h"
 
 namespace sacred::rules {
 
@@ -22,9 +23,10 @@ int partner_art(int art_id, int hero_class);
 bool read_rune(std::vector<HeroArt>& arts, int art_id, int hero_class);
 
 // Setzt temp_level aller Künste neu aus den Boni der Items (Wirkung -> Stufen; die Klassenvarianten von Rundum,
-// Hardhit, Attacke und Kick zählen füreinander, 0x52DA80, 0x581D40) und der Sets (Kunst -> Stufen, dazu all für
-// jede). Ein Bonus, der 255 überschritte, entfällt.
+// Hardhit, Attacke und Kick zählen füreinander, 0x52DA80, 0x581D40) und der Sets (Kunst -> Stufen). Ein
+// Bonus, der 255 überschritte, entfällt. all: 1019 counts as a spell, not as a combat art (0x57AA18, 0x57AAAA), and
+// the Dwarf gets nothing for his spells (0x57AA66).
 void apply_art_bonuses(std::vector<HeroArt>& arts, int hero_class, const std::map<int, int>& items,
-                       const std::map<int, int>& sets, int all);
+                       const std::map<int, int>& sets, const AllArtsBonus& all);
 
 }  // namespace sacred::rules

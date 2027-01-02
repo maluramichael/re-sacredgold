@@ -539,7 +539,7 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
     if (in.night_form) k.pace = std::max(100, k.pace - night);
     k.art_bonus = std::move(items.arts);
     k.set_art_bonus = sets.arts;
-    k.all_art_bonus = sets.all_arts;
+    k.all_arts = {sets.all_arts, items.spells, items.weapon_arts};
     k.spell_regen_bonus = items.spell_regen + sets.spell_regen * 100.0f;
     k.art_regen_bonus = items.art_regen;
     // NOLINTNEXTLINE(bugprone-incorrect-roundings): wie die Exe: 0,5 addieren und abschneiden
@@ -548,6 +548,9 @@ CombatBlock compute_hero_block(const Balance& b, const CreatureRecord& class_rec
     k.experience_factor = 1.0f + sets.experience;
     k.critical = items.critical + sets.critical;
     k.magic_defence = items.magic_defence + sets.magic_defence;
+    k.day_speed = items.day_speed;
+    k.night_speed = items.night_speed;
+    k.animals_are_foes = items.animals_are_foes;
     HealthInput h;
     h.b0 = class_record.base[kStrength];
     h.b3 = class_record.base[kPhysRegen];

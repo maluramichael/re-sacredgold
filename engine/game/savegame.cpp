@@ -42,6 +42,7 @@ constexpr uint32_t kTagScene = save_tag('S', 'C', 'E', 'N');    // Modi und Wart
 constexpr uint32_t kTagSpells = save_tag('C', 'S', 'P', 'L');   // the scripts' spells on creatures (+0x2B6)
 // Noch zu lernende Fertigkeiten (Karte 3717). Fehlt er, folgen sie aus Stufe und gehaltenen Fertigkeiten.
 constexpr uint32_t kTagLearn = save_tag('L', 'E', 'R', 'N');
+constexpr uint32_t kTagClock = save_tag('C', 'L', 'C', 'K');     // the clock where it parted from the time
 constexpr uint32_t kTagSurvival = save_tag('S', 'U', 'R', 'V');  // the hero's time since his last death; else 0
 constexpr uint32_t kTagCombos = save_tag('C', 'M', 'B', 'O');    // saves without it: four empty combos
 constexpr uint32_t kTagBar = save_tag('A', 'B', 'A', 'R');       // the bar's art slots; without it they fill anew
@@ -379,7 +380,7 @@ void write_creature(SaveWriter& w, const Creature& c) {
     w.u8(uint8_t(c.origin));
     w.i32(c.origin_sx);
     w.i32(c.origin_sy);
-    w.boolean(c.hostile);
+    w.boolean(c.hostile && !c.foe_by_item);
     w.u32(c.flags);
     w.boolean(c.flags_set);
     w.i32(c.group);
@@ -1039,6 +1040,8 @@ struct Staged {
     ScriptWorld script_world;
     std::vector<script::Interpreter::PoolEntry> pools;
     bool has_sides = false;
+    bool has_clock = false;  // missing: the clock shows the time of the session
+    double clock = 0;
     bool has_map = false;
     ExploredMap map;
     std::map<int, bool> regions;  // fehlt in älteren Ständen: dort lief keine Regionsfunktion
@@ -1079,6 +1082,10 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
             if (c.id >= st.next_id) bad("Kreaturenkennung über der nächsten Kennung");
         for (const WorldObject& o : st.objects)
             if (o.id >= st.next_id) bad("Objektkennung über der nächsten Kennung");
+    } else if (tag == kTagClock) {
+        st.has_clock = true;
+        st.clock = r.f64();
+        if (std::isnan(st.clock) || st.clock < 0 || st.clock > 1e9) bad("Invalid clock");
     } else if (tag == kTagSides) {
         st.has_sides = true;
     } else if (tag == kTagCombat) {
@@ -1172,7 +1179,7 @@ bool is_core_tag(uint32_t t) {
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
            t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions ||
            t == kTagBar || t == kTagArts || t == kTagSpells || t == kTagNightBar || t == kTagSides ||
-           t == kTagSurvival || t == kTagFoe;
+           t == kTagSurvival || t == kTagFoe || t == kTagClock;
 }
 
 constexpr bool kFlying = true;
@@ -1180,6 +1187,7 @@ constexpr int kShoreRings = 64;  // own choice: farther than any stretch of wate
 
 void apply(GameSession& s, Staged& st) {
     s.restore_time(st.time);
+    if (st.has_clock) s.restore_clock(st.clock);
     if (!st.has_sides)
         for (Creature& c : st.creatures) c.hostile = c.hostile || (c.flags & 1u) != 0;
     if (st.has_map) s.explored() = std::move(st.map);  // ältere Stände: nur was neu aufgedeckt wird
@@ -1350,6 +1358,11 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
         SaveWriter w;
         w.f64(s.time());
         append_section(out, kTagTime, w);
+    }
+    if (s.clock() != s.time()) {
+        SaveWriter w;
+        w.f64(s.clock());
+        append_section(out, kTagClock, w);
     }
     {
         SaveWriter w;

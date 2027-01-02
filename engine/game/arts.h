@@ -280,6 +280,7 @@ public:
     int32_t changed_from(uint32_t creature_id) const;
     // Die lebenden Kreaturen, die diese Kunst gerufen hat (Kennungen), für Darstellung und Tests.
     std::vector<uint32_t> summoned(uint16_t art) const;
+    bool is_summoned(uint32_t creature_id) const;
     // Mehrspieler, Host: Wirkung der Kunst eines Spielers auf eine Kreatur (kind wie Combat::ArtEffect::Kind: 1
     // Rückstoß um amount Einheiten in Richtung (dx, dy), 2 Verwirrung und 3 Bekehrung für amount Sekunden). Geprüft hat
     // der Aufrufer.

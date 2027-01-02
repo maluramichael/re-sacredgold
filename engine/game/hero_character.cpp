@@ -156,7 +156,7 @@ void HeroCharacter::recompute() {
     block_ = rules::compute_hero_block(b, *record, in);
     rules::apply_rider(b, rider_,
                        block_);  // im Sattel: Reitfaktor auf A, Lebensanteil des Pferdes (docs/module-horses.md)
-    rules::apply_art_bonuses(arts_, sheet_.hero_class, block_.art_bonus, block_.set_art_bonus, block_.all_art_bonus);
+    rules::apply_art_bonuses(arts_, sheet_.hero_class, block_.art_bonus, block_.set_art_bonus, block_.all_arts);
     // Wirkungen laufender Kampfkünste: auf die Faktoren von A und D, die Widerstände und das Tempo.
     if (block_.attack_factor > 0) block_.attack *= (block_.attack_factor + boost_.attack) / block_.attack_factor;
     if (block_.defense_factor > 0) block_.defense *= (block_.defense_factor + boost_.defense) / block_.defense_factor;

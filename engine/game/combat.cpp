@@ -960,7 +960,7 @@ void Combat::update(double dt) {
                 if (!c.sight_function.empty()) calls_.push_back({c.id, c.sight_function});
             }
             // Wecken beim Umsehen des Helden: feindlich, wach, nah, Kampftest, Sichtlinie.
-            const bool wake = look && !hero_dead() && !c.scripted && !c.goto_pending && c.hostile &&
+            const bool wake = look && !hero_dead() && !c.scripted && !c.goto_pending && c.hostile && !c.grazes() &&
                               !arts_->holds(c.id) && !hero_unseen() && !arts_->converted(c.id) && c.floor == h.floor &&
                               std::fabs(c.x - h.x) <= kAwakeX && std::fabs(c.y - h.y) <= kAwakeY &&
                               s_.store().loaded(c.sector_x(), c.sector_y()) &&

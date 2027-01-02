@@ -196,7 +196,20 @@ Nicht umgesetzt: der Qualitätsdurchgang (der Schlüssel wirkt nur auf die Typwa
 
 Offen (wirkt nicht und wird im Tooltip nicht gezeigt): Schaden gegen Gegnerklassen (Sets 1, 5, 54, 58), D gegen Fernkämpfer (28), offene Wunden, Betäubung, Magieabwehr, die Wirkungen 842, 856, 863, 866, 867, die Merker in `+0x148` (Sets 3, 39 bis 65), die Fertigkeitskurven der Sets 46 und 48, das Aussehen (23, 26). Vermutet: Set 42 hebt nur 1030 bis 1037 (der andere Zweig hängt am Bit `0x2000` der Kreatur), die Sets 33 bis 38 rechnen mit den Attributen nach Items und Sets.
 
-Itemboni (`sum_items`, OS items.md "The bonus slots in the values"): 805 bis 808 getrennt nach den Bedingungsbits `0x2000` (Zauber), `0x4000` (Waffen), `0x8000` (Widerstand); 813/814 auf die Regeneration der Künste, 840 Glück, 843 Erfahrung, 859 kritischer Treffer, Wirkungen unter 200 und ab 1000 als Bonusstufen der Kunst (`0x57AC6E`, `HeroArt::temp_level`). Offen: Boni gegen Gegnerklassen, die übrigen Wirkungen 840 bis 869, Bonusplätze gesockelter Gegenstände.
+Item bonuses (`sum_items` in `rules/item_sums.cpp`, switch at `0x57A59C`, tables `0x57D5F4` and `0x57D578`): 805 to 808 apart by the bits `0x2000` (spells), `0x4000` (weapons) and `0x8000` (resistance) of the condition; 813/814 on the regeneration of the arts, 840 luck, 843 experience, 859 critical hit, effects below 200 and from 1000 on as bonus levels of that art (`0x57AC6E`, `HeroArt::temp_level`). The effects for everything of a kind read no bit of the condition but class and foe:
+
+| Effect | Rule | Address |
+|---|---|---|
+| 844 | + v levels for every spell the hero knows, 1019 counts as a spell; nothing for the Dwarf | `0x57AA63` |
+| 845 | + v levels for every combat art but 1019 | `0x57A9E3` |
+| 847 | + v % on the factor of all four resistances | `0x57AAF7` |
+| 848 | + v % on the factors of attack and defence | `0x57AB3C` |
+| 849 | + v on all skills held | `0x57A9BF` |
+| 850, 851 | the clock of the world runs slower by v tenths by night (850, "Extended Night") or by day (851, "Extended Day"). Day is 07:00 to 19:59 (`0x4176C0`). A speed below 0.2 or above 5 becomes the normal speed (`0x417640`, `0x417680`), so 8 points and more change nothing in the original either. Only the local player's hero counts | `0x57AB65`, `0x57ABC4` |
+| 860 | + v % on the factor of all four damages, weapons and spells | `0x57AC29` |
+| 864 | animals are foes of the hero, see [module-combat.md](module-combat.md) "Seiten" | `0x57A9AD` |
+
+Tests `rules_item_bonus_*` and `combat_item_bonus_*`. Open: the effects of the strike and the kill (841, 842, 846, 852 to 857, 861 to 863, 865 to 867; the switch only sets bit `0x40` of `+0x2B7` for them) and bonuses against classes of foes.
 
 Runen (`rules/runes.cpp`, OS arts.md "The runes", `0x5CD100`): Anforderungen, Klasse in den Kunsttabellen, Kunst auf Stufe 0 anlegen und um 1 heben (`0x580750`, `0x581F80`), Partnerkunst der Vampirin und des Dämons (`0x891154`). Belegt (Test `rules_rune_reading`): 5570 lehrt 1070, 5569 hebt 1071 auf 2, 5553 bleibt der Seraphim. Offen: die Wartezeit einer neu gelernten Kunst (im Original so lang wie der Zuwachs von Stufe 0 auf 1).
 
@@ -231,7 +244,7 @@ Mehrere Vektoren treffen nur, wenn die Rechnung wie auf dem x87 läuft (Steuerwo
 - Waffenart → Waffenfertigkeit; Fertigkeit 11 auf Widerstände; Gift-Wert; Leben 204 auf Stufe 5 (OS) nicht erreicht.
 - Listenboni, Qualitätsdurchgang, Bossbeute, Schmied.
 - Rest der Setwirkungen (Abschnitt Sets); Handkorrekturen `0x4293B0`/`0x429950` außer der Kennung.
-- Mehrspieler-Erfahrung, Gruppenteilung, Reittiere, Pferdewerte (HorseData), Wirkungen 840..869 außer 859/862 im Schlag.
+- Mehrspieler-Erfahrung, Gruppenteilung, Reittiere, Pferdewerte (HorseData), Itemwirkungen von Schlag und Tötung (Abschnitt Sets, "Item bonuses").
 - Klassen aus Modellnamen (Typwahl).
 
 ## Integration

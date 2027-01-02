@@ -76,6 +76,8 @@ Rules | Combat arts in the game | combat_arts_tables,combat_arts_flurry,combat_a
 Rules | Combos (run of up to four arts) | combat_combos
 Rules | Arts and spells of creatures | combat_creature_arts
 Rules | Unique items, sets and runes | rules_set_bonuses,rules_unique_drops,rules_rune_reading,hud_item_tooltip_sets
+Rules | Item bonuses for all skills, arts, resistances and damages, for the clock and against animals | rules_item_bonus_percent,rules_item_bonus_all_skills,rules_item_bonus_all_arts,combat_item_bonus_clock,combat_item_bonus_animals
+Rules | Item bonuses of the strike and the kill | -
 
 Interface | Fonts | ui_font_textures,ui_fonts_raster
 Interface | Main menu | ui_menu_flow,ui_background_tiles,ui_water

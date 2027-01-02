@@ -110,14 +110,17 @@ bool read_rune(std::vector<HeroArt>& arts, int art_id, int hero_class) {
 }
 
 void apply_art_bonuses(std::vector<HeroArt>& arts, int hero_class, const std::map<int, int>& items,
-                       const std::map<int, int>& sets, int all) {
+                       const std::map<int, int>& sets, const AllArtsBonus& all) {
     for (HeroArt& a : arts) a.temp_level = 0;
     for (const auto& b : items)
         if (HeroArt* a = bonus_target(arts, b.first)) add_bonus(arts, *a, hero_class, b.second);
     for (const auto& b : sets)
         if (HeroArt* a = entry(arts, b.first)) add_bonus(arts, *a, hero_class, b.second);
-    if (all > 0)
-        for (HeroArt& a : arts) a.temp_level = uint8_t((std::min)(255, int(a.temp_level) + all));
+    for (HeroArt& a : arts) {
+        const bool spell = a.kind == 1 || a.id == 1019;
+        const int of_kind = !spell ? all.weapon_arts : hero_class == kDwarf ? 0 : all.spells;
+        a.temp_level = uint8_t(std::clamp(int(a.temp_level) + all.every + of_kind, 0, 255));
+    }
 }
 
 }  // namespace sacred::rules

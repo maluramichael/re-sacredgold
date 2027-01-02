@@ -126,6 +126,11 @@ struct SkillSlot {
     int level = 0;  // Basis + Bonus
 };
 
+// Levels for more than one art: for each, for each spell, for each combat art.
+struct AllArtsBonus {
+    int every = 0, spells = 0, weapon_arts = 0;
+};
+
 struct CombatBlock {
     int level = 1;
     bool hero = false;
@@ -147,12 +152,14 @@ struct CombatBlock {
     // Held, aus Items und Sets (rules/runes.h legt die Boni auf die Künste):
     std::map<int, int> art_bonus;                         // Items: Wirkung (Kunst) -> Stufen
     std::map<int, int> set_art_bonus;                     // Sets: Kunst -> Stufen
-    int all_art_bonus = 0;                                // Sets: jede Kunst
+    AllArtsBonus all_arts;                                // Sets, 844, 845: every art or every one of a kind
     float spell_regen_bonus = 0, art_regen_bonus = 0;     // Prozent (813, 814, Sets)
     int luck = 0;                                         // 840
     float experience_percent = 0, experience_factor = 1;  // 843, Set 19
     float critical = 0;                                   // 859
     float magic_defence = 0;                              // 858, items and sets (0x561860): turns creature spells aside
+    float day_speed = 1, night_speed = 1;                 // 851, 850: speed of the clock (game/clock.h clock_speed)
+    bool animals_are_foes = false;                        // 864 (game/animal_foes.h)
 };
 
 // Was eine Kreatur in den Händen hält; leer: unbewaffnet.

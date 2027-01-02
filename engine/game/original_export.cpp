@@ -45,7 +45,7 @@ OriginalSaveEdit make_original_edit(const GameSession& s, ByteView base, const s
     // Uhr: die Sitzung beginnt um 08:00 und zählt 24 Spielsekunden je Sekunde (wie original_load.cpp); Tag, Monat und
     // Jahr bleiben die des Grundstands.
     OriginalGameDate cal = parsed.info.calendar;
-    const int64_t minutes = (480 + int64_t(s.time() * 24.0 / 60.0)) % 1440;
+    const int64_t minutes = (480 + int64_t(s.clock() * 24.0 / 60.0)) % 1440;
     cal.hour = int(minutes / 60);
     cal.minute = int(minutes % 60);
     e.calendar = cal;

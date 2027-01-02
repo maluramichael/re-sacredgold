@@ -50,6 +50,7 @@ Danach Abschnitte: Kennung `u32` (vier Buchstaben), Länge `u32`, Nutzlast. Unbe
 | Abschnitt | Inhalt |
 |---|---|
 | `TIME` | Spielzeit der Sitzung (f64) |
+| `CLCK` | clock of the world (f64, seconds like `TIME`), only there once the item effects 850 or 851 slowed it; without it the clock shows `TIME` |
 | `HERO` | `game::Hero`: Lage, Ebene, Treppe, Richtung, Gangart, Weg (Punkte), Schritt im Weg, Zeit in der Bewegung, gelaufene Strecke, Gebäude; dazu alle Gebäudezustände (`building_state`, Türen und Eingänge) |
 | `CHAR` | `HeroCharacter`: Klasse, Stufe, Erfahrung, verteilte Punkte, Attributboni, Fertigkeiten, Kampfkünste (22 Byte je Eintrag), freie Attribut- und Fertigkeitspunkte, Leben; Inventar: Gold, nächste Objektkennung, Rucksack (Zelle und Gegenstand), Ausrüstung (Platz und Gegenstand), gehaltener Gegenstand. Gegenstand: Kennung, Typ, Kategorie, Waffenart, Größe, Wertesatz (alle 130 Byte der `ItemValues` feldweise), gesockelte Wertesätze, Namensschlüssel |
 | `POPU` | nächste Kennung; alle Kreaturen (jedes Feld von `Creature`: Name, Typ, Ausrüstung, Herkunft und Sektor, feindlich, Flagwort, Gruppe, Dialog, entfernt, Lage, Heimat, Richtung, Gangart, Weg und Ebenen, Takt, Wecker, wach, Nachholbefehl, Skriptweg, Kampf) und alle Objekte (`WorldObject`: Name, Typ, Herkunft, Zelle, Lage, Weltpunkt, Richtung, Auslöser, Inhalt, entfernt, Bewegung und ihre Startzeit). Entfernte, noch nicht aufgeräumte Einträge bleiben mit `gone` stehen |

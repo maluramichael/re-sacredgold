@@ -5,6 +5,7 @@
 #include <stdexcept>
 
 #include "assets/vfs.h"
+#include "game/animal_foes.h"
 #include "game/arts.h"
 #include "game/hero_character.h"
 #include "game/horses.h"
@@ -103,7 +104,7 @@ bool GameSession::load_step() {
             host_->set_hero(&game_->hero());
             horses_ = std::make_unique<Horses>(*this);
             host_->set_horses(horses_.get());
-            host_->set_clock(&time_);
+            host_->set_clock(&clock_);
             host_->set_events(&events_);
             host_->set_hero_class(cfg_.hero.hero_class);
             host_->set_difficulty(cfg_.hero.difficulty);
@@ -168,6 +169,9 @@ void GameSession::run_pending_sectors() {
 void GameSession::update(double dt) {
     if (!loaded()) return;
     time_ += dt;
+    const rules::CombatBlock& worn = character_->block();
+    clock_ += dt * clock_speed(day_minute(), worn.day_speed, worn.night_speed);
+    update_animal_foes(*this, worn.animals_are_foes);
     store_.tick();
     if (combat_ && combat_->arts().holds_hero()) game_->stop();  // the walk is lost before he moves
     game_->update(dt);
@@ -223,7 +227,7 @@ void GameSession::publish_gold() {
 }
 
 int GameSession::day_minute() const {
-    return int((kNewClockMinutes + game_minutes(time_)) % kMinutesPerDay);
+    return int((kNewClockMinutes + game_minutes(clock_)) % kMinutesPerDay);
 }
 
 void GameSession::explore() {
@@ -238,7 +242,7 @@ void GameSession::explore() {
 void GameSession::run_timers() {
     // Die Exe sieht die Zeitgeber an jeder vollendeten Minute der Uhr an (0x416F00), außer an der, mit der ein Tag
     // endet (0x416FD3 kehrt vorher zurück).
-    const int64_t now = game_minutes(time_);
+    const int64_t now = game_minutes(clock_);
     if (now == timer_minute_) return;
     timer_minute_ = now;
     if ((kNewClockMinutes + now) % kMinutesPerDay == 0) return;

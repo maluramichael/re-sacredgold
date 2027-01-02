@@ -183,7 +183,8 @@ The first fight, counted in the running original on 30.12.2026 (SAC-3416): scena
 - `CreateNPC` (`0x482510`): `08` feindlich, `0E`, `2B`, `2E`, `30`, `32` und `42` friedlich, die letzte Marke zählt. Ohne Angabe sind die Modi `46` und `4C` friedlich (`0x483616`), `85` ist Seite 2 (`0x48344E`), sonst bleibt die Klasse.
 - `SetNPCState` (`0x461540`, Leser `0x48BB40`): `85` ist Seite 2 (`0x461776`), danach `08` (Seite 2 oder 14) und `0E` (Seite 3 oder 7); ohne beide bleibt die Seite.
 - Spielstände ohne den Abschnitt `SIDE` wurden mit Flagbit 0 als Feindmarke geschrieben und werden so gelesen.
-- Nicht umgesetzt: die Ausnahmen für befreundete Paare in `0x423580` (Typ 75 gegen alle außer 75, 99, 109; 189 und 334 gegen 245 und 188; Bonus 864; Reiter eines Pferds), `8D` (friedlich bis zum Ende der Auftauch-Animation, die wir nicht spielen) und die Seite 9 des stehenden großen Dämons (Typ 53, `0x546038`).
+- Item effect 864 (`0x42370C` to `0x42381A`): while the hero wears it, creatures of class 6 (`0x426A30`) are his foes, except those that follow somebody; horses are class 4. An animal keeps its flag word, so it grazes or flees as before and only can be struck; one that appears without a word gets bit 0 and fights (`0x542B20`, `0x544590`). Engine: `game/animal_foes.cpp`, `Creature::foe_by_item`, which the save does not hold. The original asks per pair of creatures. With us a creature has one side for all, so in a network game the host's piece counts for every player and a guest's for none.
+- Nicht umgesetzt: die Ausnahmen für befreundete Paare in `0x423580` (Typ 75 gegen alle außer 75, 99, 109; 189 und 334 gegen 245 und 188; Reiter eines Pferds), `8D` (friedlich bis zum Ende der Auftauch-Animation, die wir nicht spielen) und die Seite 9 des stehenden großen Dämons (Typ 53, `0x546038`).
 
 ## Bewegungen und Zeitpunkte
 

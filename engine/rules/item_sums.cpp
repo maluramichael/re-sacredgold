@@ -35,6 +35,50 @@ int attribute_by_byte(const std::array<int, kAttributes>& a, int byte) {
     }
 }
 
+// 850 and 851 (0x57AB65, 0x57ABC4): each point takes a tenth from the speed of the clock. Below 0.2 or above 5 the
+// original takes the normal speed (0x417640, 0x417680), so 8 points and more do nothing.
+float slowed_clock(float speed, float value) {
+    const float slowed = speed - value * 0.1f;
+    return slowed < 0.2f || slowed > 5.0f ? 1.0f : slowed;
+}
+
+// The effects for everything of a kind at once (0x57A59C). They read no bit of the condition but class and foe.
+bool add_to_all(ItemSums& n, std::vector<SkillSlot>& skills, uint32_t effect, float value) {
+    const float share = value / 100.0f;
+    switch (effect) {
+        case 844:
+            n.spells += int(value);
+            return true;
+        case 845:
+            n.weapon_arts += int(value);
+            return true;
+        case 847:
+            for (float& factor : n.resist_mult) factor += share;
+            return true;
+        case 848:
+            n.attack_mult += share;
+            n.defense_mult += share;
+            return true;
+        case 849:
+            for (SkillSlot& skill : skills) skill.level = std::min(255, skill.level + int(value));
+            return true;
+        case 850:
+            n.night_speed = slowed_clock(n.night_speed, value);
+            return true;
+        case 851:
+            n.day_speed = slowed_clock(n.day_speed, value);
+            return true;
+        case 860:
+            for (float& factor : n.mult) factor += share;
+            return true;
+        case 864:
+            n.animals_are_foes = true;
+            return true;
+        default:
+            return false;
+    }
+}
+
 }  // namespace
 
 PerKind dominance_bonus(const std::vector<const ItemValues*>& items) {
@@ -75,6 +119,7 @@ ItemSums sum_items(const std::vector<const ItemValues*>& items, int hero_class, 
             const uint16_t cond = v->bonus_condition[s];
             const float value =
                 scale ? scaled_bonus(v->bonus_value[s], attribute_by_byte(a0, scale)) : float(v->bonus_value[s]);
+            if (add_to_all(n, skills, effect, value)) continue;
             if (effect >= 801 && effect <= 804) {
                 const int kind = int(effect - 801);
                 if (cond & 0x8000)

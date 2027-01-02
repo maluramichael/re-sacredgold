@@ -22,6 +22,9 @@ struct ItemSums {
     float luck = 0, experience = 0, critical = 0;  // 840, 843, 859
     float magic_defence = 0;                       // 858
     std::map<int, int> arts;                       // Wirkung unter 200 oder ab 1000: Bonusstufen der Kunst
+    int spells = 0, weapon_arts = 0;               // 844, 845: levels of every spell, of every combat art
+    float day_speed = 1, night_speed = 1;          // 851, 850: speed of the clock by day and by night
+    bool animals_are_foes = false;                 // 864
 };
 
 // Übergewicht einer Art (0x5711F0): mehr als 7 Stücke, bei denen der physische Schaden (oder Widerstand) die drei

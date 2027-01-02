@@ -143,7 +143,7 @@ SACRED_TEST_DATA(rules_rune_reading) {
     std::vector<HeroArt> arts;
     check(read_rune(arts, 1073, kVampiressDay) && arts.size() == 2 && arts[1].id == 1038 && arts[1].level == 1,
           "Vampirin: 1073 mit der Nachtkunst 1038");
-    apply_art_bonuses(arts, kVampiressDay, {{1057, 2}}, {}, 1);
+    apply_art_bonuses(arts, kVampiressDay, {{1057, 2}}, {}, {1, 0, 0});
     check(arts[0].temp_level == 3 && arts[1].temp_level == 3 && arts[0].level == 1,
           "Rundum eines Items zählt für die eigene Variante, Set für jede Kunst");
 }

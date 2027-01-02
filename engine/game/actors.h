@@ -112,9 +112,10 @@ struct Creature {
     Origin origin = Origin::Start;
     int origin_sx = -1, origin_sy = -1;  // Sektor der erzeugenden Sektorfunktion
     bool hostile = false;
-    uint32_t flags = 0;      // Flagwort +0x1F4 (Verhalten)
-    bool flags_set = false;  // Flagwort schon festgelegt (Enter-Kreaturen ohne Marken bekommen es beim ersten Takt)
-    uint32_t services = 0;   // Dienste (kService..., +0x200); im Spielstand im Abschnitt TRAD (interact/trade.h)
+    bool foe_by_item = false;  // an animal, hostile only through the hero's effect 864 (animal_foes.h)
+    uint32_t flags = 0;        // Flagwort +0x1F4 (Verhalten)
+    bool flags_set = false;    // Flagwort schon festgelegt (Enter-Kreaturen ohne Marken bekommen es beim ersten Takt)
+    uint32_t services = 0;     // Dienste (kService..., +0x200); im Spielstand im Abschnitt TRAD (interact/trade.h)
     int32_t group = 0;
     uint8_t spell = 0;    // +0x2B6: the spell a script gave it (tag 0x67), 0 the type's own choice
     bool dialog = false;  // hat einen Dialog (SetNPCState 09): steht still (docs/re/ai.md)
@@ -171,6 +172,8 @@ struct Creature {
     int sector_x() const { return cell_x() >> 6; }
     int sector_y() const { return cell_y() >> 6; }
     bool moving() const { return next < way.size(); }
+    // An animal that is a foe only through effect 864 keeps to its word: it grazes or flees and starts no fight.
+    bool grazes() const { return foe_by_item && (flags & 0xF0u) != 0; }
     // Im Gefolge des Helden: Bedingung 40 und Folgen. Ein Toter ist nicht mehr dabei (0x54D380).
     bool follows() const { return (flags & kFollowMask) != 0 && !gone && !dead; }
 };

@@ -126,6 +126,12 @@ public:
     // Spielstand laden (game/savegame.h): setzt die Spielzeit.
     void restore_time(double t) {
         time_ = t;
+        restore_clock(t);
+    }
+    // Seconds on the clock of the world. They part from time() while a piece slows the day or the night.
+    double clock() const { return clock_; }
+    void restore_clock(double t) {
+        clock_ = t;
         timer_minute_ = game_minutes(t);
     }
     // Der Held mit Werten, Inventar und Ausrüstung (hero_character.h, Paket hud), ab Ladeschritt 1.
@@ -190,8 +196,8 @@ private:
     CellPos start_{3236, 2511, 1};
     size_t start_creatures_ = 0, start_objects_ = 0;
     size_t sectors_total_ = 0;
-    double time_ = 0;
-    int64_t timer_minute_ = 0;  // zuletzt geprüfte Spielminute der Zeitgeber
+    double time_ = 0, clock_ = 0;  // clock_: see clock()
+    int64_t timer_minute_ = 0;     // zuletzt geprüfte Spielminute der Zeitgeber
     void run_timers();
     ExploredMap explored_;
     ScreenShake shake_;

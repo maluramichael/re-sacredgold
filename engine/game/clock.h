@@ -9,6 +9,13 @@ constexpr double kGameSecondsPerSecond = 24.0;  // Takt der Uhr (OpenSacred docs
 constexpr int kNewClockMinutes = 8 * 60;        // eine neue Uhr zeigt 08:00 (ebenda)
 constexpr int kMinutesPerDay = 24 * 60;
 
+// Speed of the clock at that minute of the day with the hero's pieces (effects 851 and 850): the day's from 07:00 to
+// 19:59, else the night's (0x4176C0).
+inline double clock_speed(int minute, double by_day, double by_night) {
+    const int hour = minute / 60;
+    return hour >= 7 && hour <= 19 ? by_day : by_night;
+}
+
 // Vollendete Spielminuten seit dem neuen Spiel.
 inline int64_t game_minutes(double seconds) {
     return int64_t(seconds * kGameSecondsPerSecond / 60.0);
