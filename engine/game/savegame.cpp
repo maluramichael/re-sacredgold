@@ -1024,28 +1024,29 @@ struct Staged {
     RunnerSnapshot runner;
     CombatSnapshot combat;
     double survived = 0;
-    bool has_music = false;
     MusicRequest music;
-    bool has_walk = false;
     Hero walk;  // nur die Felder des Abschnitts WALK
     std::vector<ScriptWalk> script_walks;
-    bool has_functions = false;
     std::vector<std::pair<uint32_t, int>> levels;  // Kennung, Stufe
     std::vector<std::pair<uint32_t, uint8_t>> spells;
     std::vector<CreatureFunctions> functions;
     std::vector<ScriptTimer> timers;
     SceneState scene;
     std::vector<std::pair<uint32_t, uint32_t>> targets;  // Kreatur, Gegner
-    bool has_script_world = false;
     ScriptWorld script_world;
     std::vector<script::Interpreter::PoolEntry> pools;
-    bool has_sides = false;
-    bool has_clock = false;  // missing: the clock shows the time of the session
     double clock = 0;
-    bool has_map = false;
     ExploredMap map;
     std::map<int, bool> regions;  // fehlt in älteren Ständen: dort lief keine Regionsfunktion
-    std::vector<uint8_t> arts;    // the section ARTR, read into the session's arts once it stands
+    std::vector<uint8_t> arts;  // the section ARTR, read into the session's arts once it stands
+    // The flags stand together: spread over the members they cost 33 bytes of padding (clang-tidy).
+    bool has_music = false;
+    bool has_walk = false;
+    bool has_functions = false;
+    bool has_script_world = false;
+    bool has_sides = false;
+    bool has_clock = false;  // missing: the clock shows the time of the session
+    bool has_map = false;
 };
 
 void append_section(SaveWriter& out, uint32_t tag, const SaveWriter& body) {
