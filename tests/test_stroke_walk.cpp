@@ -22,10 +22,10 @@ SACRED_TEST_DATA(app_click_on_ground_in_a_stroke) {
         "+1000:spawn 76 3239 2527 1; +2000:press 612 305; +200:move 200 520; +900:release; "
         "+1500:press 612 305; +50:release; +350:click 200 520; +1000:quit";
     bool ended = false;
-    const std::string log = sacred::test::run_game(
-        {exe, "-data", game_dir, "-background", "-original", "-class", "1", "-tp", "3237,2527", "-cheat-god",
-         "-no-logos", "-no-intro", "-script", kScript},
-        ended);
+    const std::string log =
+        sacred::test::run_game({exe, "-data", game_dir, "-background", "-original", "-class", "1", "-tp", "3237,2527",
+                                "-cheat-god", "-no-logos", "-no-intro", "-script", kScript},
+                               ended);
     check(ended, "the run ends by itself");
     const std::string attack = "Angriff auf Kreatur", walk = "-> Zelle";
     const size_t held = log.find(attack);
