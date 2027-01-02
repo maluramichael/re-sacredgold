@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <set>
 
 #include "game/original_creatures.h"
 #include "game/session.h"
@@ -63,19 +64,18 @@ bool wrote_in_book(const script::ScriptTree& tree, size_t function, const Origin
     return wrote;
 }
 
-void note_lost(const game::GameSession& s, const Interaction& in, const std::vector<NamedObject>& objects,
-               const OriginalSave& save, std::vector<std::string>& notes) {
-    std::vector<HeroQuestItem> known = save.hero.data.backpack.quest_items;
-    const auto listed = [&known](uint32_t type) {
-        return std::any_of(known.begin(), known.end(), [type](const HeroQuestItem& i) { return i.type == type; });
-    };
-    for (const NamedObject& o : objects) {
-        if (!o.to_hero || listed(o.type) || !wrote_in_book(s.tree(), o.function, save.quests)) continue;
-        notes.push_back(
-            "Quest item lost in the original (an entry without a name blocks its list): " + in.text(o.name) + " (" +
-            o.name + ", type " + std::to_string(o.type) + ", " + s.tree().vectoren().functions[o.function].name + ")");
-        known.push_back({o.type, 0});  // named once
-    }
+// Items whose giving function has run although the list lacks them, each type once.
+std::vector<NamedObject> lost_items(const script::ScriptTree& tree, const std::vector<NamedObject>& objects,
+                                    const OriginalSave& save) {
+    std::set<uint32_t> known;
+    for (const HeroQuestItem& i : save.hero.data.backpack.quest_items) known.insert(i.type);
+    std::vector<NamedObject> lost;
+    for (const NamedObject& o : objects)
+        if (o.to_hero && !known.count(o.type) && wrote_in_book(tree, o.function, save.quests)) {
+            known.insert(o.type);
+            lost.push_back(o);
+        }
+    return lost;
 }
 
 }  // namespace
@@ -108,7 +108,11 @@ void apply_quest_items(const game::GameSession& s, Interaction& in, const Origin
     notes.push_back("Welt: " + std::to_string(list.size()) + " Hauptquest-Gegenstände");
     const bool blocked = std::any_of(hero.backpack.quest_items.begin(), hero.backpack.quest_items.end(),
                                      [](const HeroQuestItem& i) { return i.name_key == 0; });
-    if (blocked) note_lost(s, in, objects, save, notes);
+    if (!blocked) return;
+    for (const NamedObject& o : lost_items(s.tree(), objects, save))
+        notes.push_back(
+            "Quest item lost in the original (an entry without a name blocks its list): " + in.text(o.name) + " (" +
+            o.name + ", type " + std::to_string(o.type) + ", " + s.tree().vectoren().functions[o.function].name + ")");
 }
 
 }  // namespace sacred::interact

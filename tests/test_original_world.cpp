@@ -63,16 +63,8 @@ struct Loaded {
     explicit operator bool() const { return s != nullptr; }
 };
 
-Loaded load(const Vfs& vfs, const std::string& game_dir, const char* file, void (*edit)(OriginalSave&) = nullptr,
-            const std::vector<HeroQuestItem>& quest_items = {}) {
+Loaded load_data(const Vfs& vfs, const char* file, const std::vector<uint8_t>& data, void (*edit)(OriginalSave&)) {
     Loaded l;
-    const std::string path = world_save(game_dir, file);
-    if (!file_exists(path)) {
-        std::printf("     übersprungen, Spielstand fehlt: %s\n", path.c_str());
-        return l;
-    }
-    std::vector<uint8_t> data = read_file(path);
-    if (!quest_items.empty()) data = with_quest_items(std::move(data), quest_items);
     l.save = read_original_save(ByteView(data.data(), data.size()));
     if (edit) edit(l.save);
     game::SessionConfig cfg;
@@ -87,6 +79,13 @@ Loaded load(const Vfs& vfs, const std::string& game_dir, const char* file, void 
     interact::apply_original_world(*l.s, *l.in, l.save, l.notes);
     for (const std::string& n : l.notes) std::printf("     %s: %s\n", file, n.c_str());
     return l;
+}
+
+Loaded load(const Vfs& vfs, const std::string& game_dir, const char* file, void (*edit)(OriginalSave&) = nullptr) {
+    const std::string path = world_save(game_dir, file);
+    if (file_exists(path)) return load_data(vfs, file, read_file(path), edit);
+    std::printf("     übersprungen, Spielstand fehlt: %s\n", path.c_str());
+    return Loaded();
 }
 
 const game::WorldObject* object_at(const game::GameSession& s, int32_t type, int cx, int cy) {
@@ -376,14 +375,16 @@ bool noted(const Loaded& l, const std::string& words) {
 
 // Items a script gave directly (take402, takeit601) stand only in the list of the save.
 SACRED_TEST_DATA(original_world_quest_items) {
-    Vfs vfs(game_dir, "");
+    const Vfs vfs(game_dir, "");
+    const char* file = "GAME00-quest.PAK";
     {
-        const Loaded l = load(vfs, game_dir, "GAME00-quest.PAK");
+        const Loaded l = load(vfs, game_dir, file);
         if (!l) return;
         check(!hero_has(*l.in, "res:6029") && !hero_has(*l.in, "res:6033") && l.in->journal().items().empty(),
               "without the list nothing is held");
     }
-    const Loaded l = load(vfs, game_dir, "GAME00-quest.PAK", nullptr, {{6029, 6029}, {6033, 6033}});
+    const std::vector<uint8_t> plain = read_file(world_save(game_dir, file));
+    const Loaded l = load_data(vfs, file, with_quest_items(plain, {{6029, 6029}, {6033, 6033}}), nullptr);
     check(hero_has(*l.in, "res:6029") && hero_has(*l.in, "RES:6033"), "condition 3A knows both");
     check(!hero_has(*l.in, "res:17562"), "and no other");
     check(l.in->journal().accepted().size() == 2, "the rest of the save is read as before");
@@ -400,15 +401,17 @@ SACRED_TEST_DATA(original_world_quest_items) {
 // An entry without a name key makes the original refuse all later ones (0x5D8402): what a
 // function gave that has written its line in the quest book is lost, if the list lacks it.
 SACRED_TEST_DATA(original_world_lost_quest_items) {
-    Vfs vfs(game_dir, "");
+    const Vfs vfs(game_dir, "");
+    const char* file = "GAME00-quest.PAK";
+    if (!load(vfs, game_dir, file)) return;
+    const std::vector<uint8_t> plain = read_file(world_save(game_dir, file));
     const auto took = [](OriginalSave& s) {
         if (s.quests.book.empty()) return;
         // take402 gives type 6029 and writes this line
         s.quests.book.front().lines.push_back(sacred_hash("R04NQ02_Log_Qziel"));
     };
-    const Loaded blocked = load(vfs, game_dir, "GAME00-quest.PAK", took, {{4609, 0}});
-    if (!blocked) return;
+    const Loaded blocked = load_data(vfs, file, with_quest_items(plain, {{4609, 0}}), took);
     check(noted(blocked, "lost") && noted(blocked, "res:6029"), "the item of take402 is named");
-    const Loaded open = load(vfs, game_dir, "GAME00-quest.PAK", took, {{6033, 6033}});
+    const Loaded open = load_data(vfs, file, with_quest_items(plain, {{6033, 6033}}), took);
     check(!noted(open, "lost"), "without the nameless entry nothing is");
 }
