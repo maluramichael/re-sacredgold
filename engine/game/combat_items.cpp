@@ -67,58 +67,6 @@ void Combat::finish_splits() {
     splits_.clear();
 }
 
-namespace {
-
-// 0x532E3C. The warrior changes type on each rise. The other five types can only rise once.
-int rising_type(rules::Random& random, int type, int chance, bool spent) {
-    switch (type) {
-        case 32:
-            if (random.below(101) >= chance) return 0;
-            if (!random.below(3)) return 113;
-            return random.below(3) ? 112 : 116;
-        case 112:
-            if (random.below(101) >= chance) return 0;
-            return random.below(2) ? 114 : 117;
-        case 113:
-        case 116:
-            return random.below(101) < chance ? type + 1 : 0;
-        case 114:
-        case 117:
-            return random.below(101) < chance ? 115 : 0;
-        case 48:
-        case 80:
-        case 81:
-        case 142:
-        case 143:
-            return random.below(101) < chance && !spent ? type : 0;
-        default:
-            return 0;
-    }
-}
-
-}  // namespace
-
-bool Combat::undead_rises(Creature& c, CreatureFight& f, const rules::StrikeResult& hit, bool special) {
-    if (f.block.creature_class != 5 || !remote_.empty()) return false;
-    int chance = special ? 45 : 90;
-    if (random_.roll(0, hit.damage) < hit.dealt[rules::kFire]) chance /= 2;
-    if (random_.below(100) < rules::item_chance(balance_, 863, hero_block().effects.exorcism)) return false;
-    const int next = rising_type(random_, c.type, chance, f.block.champion || f.block.boss || f.risen);
-    if (!next || !data().creatures.find(uint32_t(next))) return false;
-    f.risen = next == c.type;
-    c.type = next;
-    f.rising = true;
-    f.phase = CreatureFight::Phase::Dying;
-    f.phase_time = 0;
-    f.health = 0;
-    c.dead = true;
-    c.way.clear();
-    c.way_floor.clear();
-    c.next = 0;
-    c.stride = Stride::Stand;
-    return true;
-}
-
 void HeroArts::wound(uint32_t id, int damage, double seconds) {
     if (damage < 10 || is_burning(id)) return;
     const int per_second = damage / 10;

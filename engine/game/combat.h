@@ -28,6 +28,7 @@
 #include "rules/combat.h"
 #include "rules/loot.h"
 #include "rules/random.h"
+#include "rules/second_life.h"
 
 namespace sacred {
 class ModelPak;
@@ -139,6 +140,9 @@ struct CasterState {
     int wanted = 0;  // the art it comes up to its target for
 };
 
+// Undead that stand up once after their first death (rules/second_life.h).
+enum class SecondLife : uint8_t { Unused, Pending, Used };
+
 // Zustand einer Kreatur im Kampf.
 struct CreatureFight {
     enum class Phase : uint8_t { Idle, Engaged, Strike, Flee, Dying, Dead };
@@ -164,12 +168,13 @@ struct CreatureFight {
     double ring = 0;                  // Lebensring sichtbar bis (Spielzeit)
     rules::RegenAccumulator regen;
     uint32_t voice = 0;  // Tonprofil der Stimme (0 keins)
-    bool split = false, rising = false, risen = false, swoop = false;
+    bool split = false, swoop = false;
     int size = 130;       // Größe des Typs für die Reichweite (0x4DBC60)
     uint32_t target = 0;  // Gegner dieser Kreatur: 0 der Held, sonst eine Kreatur (Attack 92); Spielstand CTGT
     CasterState cast;
     // Raised by spell 43: its next death gives no experience.
     bool raised = false;
+    SecondLife second_life = SecondLife::Unused;  // Pending: lies there and will rise; saved as RISE
 };
 
 // Ein Gegenstand, den eine Kreatur beim Tod fallen lässt; das Paket interact legt ihn als Bodengegenstand ab
@@ -484,7 +489,6 @@ private:
     void land_flyer(Creature& c, CreatureFight& f);
     void split_target(const Creature& c, CreatureFight& f);
     void finish_splits();
-    bool undead_rises(Creature& c, CreatureFight& f, const rules::StrikeResult& hit, bool special);
     bool terror(Creature& c, CreatureFight& f, int bronze);
     void hero_land_hit(Creature& target, const rules::StrikeContext* art = nullptr, float arrow = 0);
     void creature_start_strike(Creature& c, CreatureFight& f, bool chained);
@@ -519,7 +523,16 @@ private:
     // Wer getötet hat: None ohne Töter (SetHP 0), den SetOnKill nicht zählt (0x534F60); Follower ist Gefolge oder
     // bekehrt und bringt dem Helden Beute und Erfahrung wie er selbst (0x533CD2, Liste +0x39C).
     enum class Slayer : uint8_t { None, Other, Follower, Hero };
-    void kill(Creature& c, CreatureFight& f, Slayer by);
+    void kill(Creature& c, CreatureFight& f, Slayer by, const rules::LastBlow* blow = nullptr);
+    // combat_second_life.cpp: what a blow means for an undead, whether this death is only its first, and its rising.
+    // Killed without a blow (SetHP 0, terror, cheat): dead for good.
+    rules::LastBlow blow_of(const rules::StrikeResult& strike) const;
+    rules::LastBlow hero_blow(const rules::StrikeResult& strike, bool art) const;
+    bool falls_to_rise(Creature& c, CreatureFight& f, const rules::LastBlow& blow);
+    void rise_when_due(Creature& c, CreatureFight& f);
+    // Who was killed for good: last foe, loot, experience and the scripts' count.
+    void credit_kill(Creature& c, CreatureFight& f, Slayer by);
+    void count_kill(const Creature& c);
     void count_region_kill(const Creature& c);
     void reward(Creature& c, const CreatureFight& f, const CreatureRecord& rec);
     void pay_experience(const Creature& c, const CreatureFight& f, const CreatureRecord& rec, const RemoteHero* killer);

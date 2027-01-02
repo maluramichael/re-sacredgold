@@ -786,6 +786,8 @@ void Combat::rise(Creature& c, CreatureFight& f) {
     stand_down(c, f);
     f.hit_clip = -1;
     c.dead = false;
+    if (f.second_life == SecondLife::Pending)
+        f.second_life = rules::rises_once(c.type) ? SecondLife::Used : SecondLife::Unused;
 }
 
 void Combat::finish_death(uint32_t id) {
@@ -1295,8 +1297,8 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art, float a
     emit(CombatEvent::Kind::Hit, 0, c.id, res.damage, c.x, c.y, c.floor, weapon_profile, 1);
     if (f->health <= 0) {
         roll_creature_voice(random_);  // hit line at 0x532161 before the undead and DEATH rolls
-        if (undead_rises(c, *f, res, !spell && (art || arrow > 0))) return;
-        kill(c, *f, Slayer::Hero);
+        const rules::LastBlow blow = hero_blow(res, !spell && (art || arrow > 0));
+        kill(c, *f, Slayer::Hero, &blow);
         return;
     }
     if (!ctx.periodic && rules::open_wound(random_, hero_block()))
@@ -1308,8 +1310,9 @@ void Combat::hero_land_hit(Creature& c, const rules::StrikeContext* art, float a
     if (f->phase != CreatureFight::Phase::Strike) f->hit_clip = 0;
 }
 
-void Combat::kill(Creature& c, CreatureFight& f, Slayer by) {
+void Combat::kill(Creature& c, CreatureFight& f, Slayer by, const rules::LastBlow* blow) {
     f.health = 0;
+    const bool for_good = !blow || !falls_to_rise(c, f, *blow);
     const uint32_t prey = f.target;
     f.target = 0;
     f.phase = CreatureFight::Phase::Dying;
@@ -1320,9 +1323,6 @@ void Combat::kill(Creature& c, CreatureFight& f, Slayer by) {
     c.way_floor.clear();
     c.next = 0;
     c.stride = Stride::Stand;
-    const bool by_hero = by == Slayer::Hero;
-    if (by_hero) ++stats_.kills;
-    s_.events().emit(events::Kill{c.type, f.level, by_hero && !killer_player_, f.block.boss, f.block.champion});
     roll_creature_voice(random_);  // DEATH at 0x533504 precedes the drops
     if (f.voice)
         emit(CombatEvent::Kind::Death, 0, c.id, 0, c.x, c.y, c.floor, f.voice, 7);
@@ -1333,28 +1333,12 @@ void Combat::kill(Creature& c, CreatureFight& f, Slayer by) {
         hero_.until_dead = false;
         hero_.strikes_left = 0;
     }
-    if ((by_hero && !killer_player_) || by == Slayer::Follower) {
-        const float defense = rules::creature_defense(balance_, f.block, difficulty_);
-        s_.character().set_last_foe({uint32_t(c.type), int(std::clamp(defense, 0.0f, 65535.0f))});
-    }
-    // Beute und Erfahrung nur für den Helden und die Seinen (ohne Töter vermutet nichts davon).
-    if (by == Slayer::Hero || by == Slayer::Follower) {
-        count_region_kill(c);
-        if (const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type))) reward(c, f, *rec);
-    }
+    if (for_good) credit_kill(c, f, by);
     // Die Sterbeaktion würfelt ihre Bewegung erst, nachdem Beute und Erfahrung vergeben sind (0x533BA8, 0x53ECA0).
     f.death_slot = death_clip_slot(random_, timing(c.type, FightMotion::Death, 0, 228).valid);
     f.death_len = timing(c.type, FightMotion::Death, 0, f.death_slot).duration;
     roll_blood(c.type);
-    // SetOnKill zählt nach der Beute und vor der Todesfunktion, gleich wer tötet (0x534795), außer Untoten der
-    // Klasse 5, die wieder aufstehen (0x5337AB).
-    if (by != Slayer::None) {
-        const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type));
-        if (!rec || rec->creature_class != 5) {
-            const std::string counted = s_.host().count_kill(c.type);
-            if (!counted.empty()) calls_.push_back({0, counted, false});
-        }
-    }
+    if (for_good && by != Slayer::None) count_kill(c);
     // Todesfunktion nach Beute und Erfahrung (0x53E915, 0x52F769): der erste Eintrag der Kreatur (0x4A71F0), vorher
     // gehen ihre Einträge für Tod und Sicht aus der Liste (0x464330), außer denen mit "wegw".
     c.dead = true;
@@ -1366,6 +1350,27 @@ void Combat::kill(Creature& c, CreatureFight& f, Slayer by) {
         c.sight_function.clear();
         c.sight_pending = false;
     }
+}
+
+void Combat::credit_kill(Creature& c, CreatureFight& f, Slayer by) {
+    const bool by_hero = by == Slayer::Hero;
+    if (by_hero) ++stats_.kills;
+    s_.events().emit(events::Kill{c.type, f.level, by_hero && !killer_player_, f.block.boss, f.block.champion});
+    if ((by_hero && !killer_player_) || by == Slayer::Follower) {
+        const float defense = rules::creature_defense(balance_, f.block, difficulty_);
+        s_.character().set_last_foe({uint32_t(c.type), int(std::clamp(defense, 0.0f, 65535.0f))});
+    }
+    // Beute und Erfahrung nur für den Helden und die Seinen (ohne Töter vermutet nichts davon).
+    if (by == Slayer::Hero || by == Slayer::Follower) {
+        count_region_kill(c);
+        if (const CreatureRecord* rec = s_.data().creatures.find(uint32_t(c.type))) reward(c, f, *rec);
+    }
+}
+
+// SetOnKill counts after the loot and before the death function, whoever killed (0x534795).
+void Combat::count_kill(const Creature& c) {
+    const std::string counted = s_.host().count_kill(c.type);
+    if (!counted.empty()) calls_.push_back({0, counted, false});
 }
 
 int Combat::own_greed() const {
@@ -1521,10 +1526,8 @@ void Combat::respawn() {
 }
 
 void Combat::update_corpse(Creature& c, CreatureFight& f) {
-    if (f.rising && f.phase_time > 4.0) {
-        f.health = (std::max)(1, f.block.max_health / (2 + random_.below(3)));
-        f.rising = false;
-        rise(c, f);
+    if (f.second_life == SecondLife::Pending) {
+        rise_when_due(c, f);
         return;
     }
     // Leiche verschwindet nach 20 s ab dem Tod (Todesbewegung eingerechnet).
@@ -1782,7 +1785,8 @@ void Combat::strike_creature(Creature& c, CreatureFight& f) {
     tf->health -= res.damage;
     emit(CombatEvent::Kind::Hit, c.id, t->id, res.damage, t->x, t->y, t->floor, creature_weapon_profile(c), 1);
     if (tf->health <= 0) {
-        kill(*t, *tf, c.follows() || arts_->converted(c.id) ? Slayer::Follower : Slayer::Other);
+        const rules::LastBlow blow = blow_of(res);
+        kill(*t, *tf, c.follows() || arts_->converted(c.id) ? Slayer::Follower : Slayer::Other, &blow);
         arts_->raised_kill(c.id, t->id);
         stand_down(c, f);
     } else if (tf->phase != CreatureFight::Phase::Strike) {

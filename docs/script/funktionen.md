@@ -100,7 +100,7 @@ Karte 3705. "Exe" heißt selbst an der GOG-Exe 2.28 gelesen (capstone), [OS] hei
 ### Übernommen [OS]
 
 - `SetOnKill` und `SetOnCollect`: erstes `02`, erstes `0B`, Funktion aus `05` oder `41`. Ein vorhandener Typ bekommt die neue Zahl (0 entfernt) und den neuen Namen, ein neuer braucht einen Namen.
-- Tötungen zählen, gleich wer tötet, nach der Beute und vor der Todesfunktion (`0x534795`), nicht beim Tod ohne Töter (`SetHP` 0) und nicht bei Klasse 5 (`0x5337AB`).
+- Tötungen zählen, gleich wer tötet, nach der Beute und vor der Todesfunktion (`0x534795`), nicht beim Tod ohne Töter (`SetHP` 0) und nicht beim ersten Tod eines Untoten, der wieder aufsteht (`0x534775` bis `0x534786`, [module-combat.md](../module-combat.md) "The undead that rise again"). All other undead (class 5) count at once. None of the 20 script trees names a type of class 5 in `SetOnKill` (SAC-9339).
 - Jeder Schritt zeigt `<Typname>:<erreicht> <COUNT_MIDDLE> <verlangt>`, der letzte den Text 17631 (Töten) oder 17643 (Aufheben) und führt die Funktion aus. Ein gezählter Gegenstand geht unter die Questgegenstände statt in den Rucksack.
 - Je Aufruf der Beute ersetzt der Gegenstand aus `SetDrop` die gewürfelte.
 - `Gewinn` (125, `0x4AC940`): bis zu drei Zahlen (`0B`, `9F`) Art, Wert, Stufe 0 bis 5, nicht in der Funktion einer erledigten Quest. Art 1 Gold `(G[s] * v + 100) * (H / 2 + 1)`, Art 2 Erfahrung `(m + 2) * (E[s] * v + 100) / 2` mal Schwierigkeit (1, 2, 10, 20, 30), Arten 4, 8, 16, 32 je eine Kategorienliste (höchstens ein Gegenstand), 64 oder kein Typ eine Rune; der Gegenstand liegt 40 Einheiten vor dem Helden.

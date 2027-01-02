@@ -591,7 +591,8 @@ SACRED_TEST_DATA(combat_item_exorcism) {
         f.combat().attack_until_dead(skeleton);
         for (int i = 0; i < 600 && !f.combat().stats().hero_hits; ++i) f.step();
         const int body = f.creature(skeleton)->type;
-        check(effect ? body == 32 && f.combat().stats().kills == 1 : body == 112 && f.combat().fight(skeleton)->rising,
+        check(effect ? body == 32 && f.combat().stats().kills == 1
+                     : body == 112 && f.combat().fight(skeleton)->second_life == game::SecondLife::Pending,
               fmt("863 before the warrior rise roll, effect %d, body %d", effect, body));
     }
 }

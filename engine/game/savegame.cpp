@@ -43,6 +43,7 @@ constexpr uint32_t kTagSpells = save_tag('C', 'S', 'P', 'L');   // the scripts' 
 // Noch zu lernende Fertigkeiten (Karte 3717). Fehlt er, folgen sie aus Stufe und gehaltenen Fertigkeiten.
 constexpr uint32_t kTagLearn = save_tag('L', 'E', 'R', 'N');
 constexpr uint32_t kTagClock = save_tag('C', 'L', 'C', 'K');     // the clock where it parted from the time
+constexpr uint32_t kTagRisen = save_tag('R', 'I', 'S', 'E');     // undead at or after their second life; else none
 constexpr uint32_t kTagSurvival = save_tag('S', 'U', 'R', 'V');  // the hero's time since his last death; else 0
 constexpr uint32_t kTagCombos = save_tag('C', 'M', 'B', 'O');    // saves without it: four empty combos
 constexpr uint32_t kTagBar = save_tag('A', 'B', 'A', 'R');       // the bar's art slots; without it they fill anew
@@ -1035,6 +1036,7 @@ struct Staged {
     std::vector<ScriptTimer> timers;
     SceneState scene;
     std::vector<std::pair<uint32_t, uint32_t>> targets;  // Kreatur, Gegner
+    std::vector<std::pair<uint32_t, SecondLife>> risen;
     ScriptWorld script_world;
     std::vector<script::Interpreter::PoolEntry> pools;
     double clock = 0;
@@ -1057,6 +1059,29 @@ void append_section(SaveWriter& out, uint32_t tag, const SaveWriter& body) {
     out.u32(tag);
     out.u32(uint32_t(body.size()));
     out.append(body.data().data(), body.size());
+}
+
+// Undead whose second life is pending or used; a save without any has no such section.
+void append_risen(SaveWriter& out, const CombatSnapshot& combat) {
+    const auto marked = [](const CreatureFight& f) { return f.second_life != SecondLife::Unused; };
+    const auto n = size_t(std::count_if(combat.fights.begin(), combat.fights.end(), marked));
+    if (n == 0) return;
+    SaveWriter w;
+    w.count(n);
+    for (const CreatureFight& f : combat.fights)
+        if (marked(f)) {
+            w.u32(f.id);
+            w.u8(uint8_t(f.second_life));
+        }
+    append_section(out, kTagRisen, w);
+}
+
+void read_risen(SaveReader& r, std::vector<std::pair<uint32_t, SecondLife>>& risen) {
+    risen.resize(r.count(5));
+    for (auto& [id, life] : risen) {
+        id = r.u32();
+        life = SecondLife(enum_u8(r, uint8_t(SecondLife::Used), "second life of a creature"));
+    }
 }
 
 void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Staged& st, std::map<uint32_t, bool>& seen) {
@@ -1141,6 +1166,8 @@ void parse_section(uint32_t tag, ByteView body, const HeroCharacter& base, Stage
             t.first = r.u32();
             t.second = r.u32();
         }
+    } else if (tag == kTagRisen) {
+        read_risen(r, st.risen);
     } else if (tag == kTagWalk) {
         st.has_walk = true;
         read_walk(r, st.walk, st.script_walks);
@@ -1188,7 +1215,7 @@ bool is_core_tag(uint32_t t) {
            t == kTagFunctions || t == kTagTimers || t == kTagTargets || t == kTagLevels || t == kTagScene ||
            t == kTagCombos || t == kTagLearn || t == kTagScriptWorld || t == kTagMap || t == kTagRegions ||
            t == kTagBar || t == kTagArts || t == kTagSpells || t == kTagNightBar || t == kTagSides ||
-           t == kTagSurvival || t == kTagFoe || t == kTagClock || t == kTagKept || t == kTagKills;
+           t == kTagSurvival || t == kTagFoe || t == kTagClock || t == kTagKept || t == kTagKills || t == kTagRisen;
 }
 
 constexpr bool kFlying = true;
@@ -1289,6 +1316,9 @@ void apply(GameSession& s, Staged& st) {
     for (const auto& t : st.targets)
         for (CreatureFight& f : st.combat.fights)
             if (f.id == t.first) f.target = t.second;
+    for (const auto& [id, life] : st.risen)
+        for (CreatureFight& f : st.combat.fights)
+            if (f.id == id) f.second_life = life;
     st.combat.hero.survived = st.survived;
     s.combat().restore(std::move(st.combat));
     if (!st.arts.empty()) {  // older saves: nothing runs
@@ -1464,6 +1494,7 @@ std::vector<uint8_t> save_session(const GameSession& s, const std::vector<SaveSe
                 t.u32(f.target);
             }
         append_section(out, kTagTargets, t);
+        append_risen(out, combat);
     }
     {
         SaveWriter w;

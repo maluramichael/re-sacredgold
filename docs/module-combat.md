@@ -123,6 +123,19 @@ Umsetzung `engine/game/combat_group.cpp`, Test `combat_fill_packs`. Nicht gebaut
 - Tod (übernommen, "The bodies' end", `0x53EF90`): Platz 174 bei `rand() % 100 + 1 >= 20` (>= 50 bei einem Modell ohne 228), sonst 173; 228 in fünf von sechs Würfen, wenn das Modell sie hat. Gewürfelt wird nach Beute und Erfahrung, weil im Original erst die Sterbeaktion würfelt. Die Todesbewegung wird kurz vor ihrem Ende gehalten (es gibt keinen Platz "liegt tot").
 - Leiche: mit Dialog, Flag `0x2000` oder Funktion bleibt sie liegen (`0x542937`). Sonst verschwindet sie 20 s nach dem Tod (DETAILLEVEL 2; bei 1 nach 5 s, bei 0 nach 2 s; übernommen). Belegt (`combat_hero_kills`): nach 4 s liegt die Leiche, nach 21 s ist sie fort. Seelenfunken (Objekt 780) und Blutlache (907) fehlen.
 
+### The undead that rise again
+
+Read in the exe (SAC-9339): the decision at `0x532BD6` to `0x533050`, the rising at `0x541E8D` and its three sisters (`0x541A0D`, `0x54233F`, `0x5424C9`). Engine: `rules/second_life.cpp`, `game/combat_second_life.cpp`, tests `second_life_*`.
+
+- Types 48, 80, 81, 142 and 143 stand up once (`0x532E5A`, `0x532E8D`; bit `0x200` of `+0x1F4` marks the used life, champions and bosses do not rise in their own body). The warrior 32 stands up as 113, 116 or 112 (two draws of one in three), 112 as 114 or 117, 113 as 114, 116 as 117, 114 and 117 as 115 (`0x53305B` to `0x53338A`). Every other undead (class 5 of Creature.pak) dies for good at the first death.
+- Chance against a roll of 0 to 100: 90, or 45 when the field `+0x14` of the blow is set. That this field means a combat art or an arrow is an assumption.
+- Halved when R(0, damage) is below the fire damage of the blow (`0x532C03`), and halved again after a hit with an item bonus against the undead (bit `0x80` of `+0x2B7`, set at `0x56AE38`). None when the killer has bit `0x80000` in `+0xB0` (`0x532C48`, set at `0x584298` by case 4 of the potions, taken to be the purple one).
+- Six pieces of set 1 and eight of set 18 each take 30 % times the factor of the difficulty off the chance of the local hero (`0x532C5A`, `0x532CC1`).
+- Exorcism (effect 863, sets 54 and 61) kills for good (`0x532D39` to `0x532E36`, its chance against R(0, 99)). In a network game every death is final (`0x532DE1`). The rolls for fire and exorcism are drawn at the death of every undead.
+- It lies for more than 4 s from its death, then stands up with a half, a third or a quarter of its full health (`0x541EBC`).
+- The first death gives no loot, no experience and no count, neither for `SetOnKill` nor for the region (`0x533C78`; `0x534786` jumps over both to `0x5337AB`). The alarm of the group and the death function come at the first death already (`0x5337CE`, `0x53E915`). A death without a killer (`SetHP` 0) is final.
+- Open: the engine has neither the bonus against the undead nor the purple potion yet, `rules::LastBlow` has a field for each. Missing too are the effect at the rising (object `0x30D`) and the health that types 48, 80 and 81 take from a killer of a lower level when they fall (`0x532EDF` to `0x53302E`).
+
 ### Erfahrung, Stufen, Beute
 
 - Erfahrung je Tötung `rules::kill_experience` (Stufe der Kreatur auf Bronze-Maßstab, Boss, Champion, Schwierigkeit), gutgeschrieben über `HeroCharacter::add_experience`; über einer Stufengrenze rechnet `HeroCharacter` Stufe, Punkte und Werte neu und füllt das Leben (übernommen `0x564D60`, `0x57E160`). Belegt (`combat_experience_loot`): Goblinkrieger Stufe 2 gibt 45 Erfahrung wie die Regel; knapp unter 300 bringt die nächste Tötung Stufe 2, Höchstleben 119 → 137, Leben voll, ein Attributpunkt, ein Fertigkeitspunkt.

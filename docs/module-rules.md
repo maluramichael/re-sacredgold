@@ -242,10 +242,8 @@ See `rules_strike_items`, `combat_item_leech` and `combat_item_split_gold`.
   loot, even for a forced line. Both calls draw chance and pitch before looking
   up the creature profile (`0x68530F`, `0x685318`). See `combat_combos` and
   `combat_item_exorcism`.
-* Exorcism (863, `0x532D39`) precedes the undead rise roll. At `0x532E3C` a successful
-  rise keeps types 48, 80, 81, 142 and 143 once. A warrior (32) changes to 113 or 116
-  on successive one-in-three draws, otherwise 112. Further rises advance through
-  114 or 117 to 115. The death reward waits until the last body.
+* Exorcism (863, `0x532D39`) precedes the undead rise roll. The whole rule, the
+  bodies and what the first death leaves out: [module-combat.md](module-combat.md), "The undead that rise again".
   At `0x533C9D` the death draws 0 through 1000 even with the shipped threshold
   of zero at Balance +0x7A8. After normal loot, 868 (`0x5346BE`) draws on 100 faces and uses potion row 5
   after the usual row draws (`0x43B1A0`).
