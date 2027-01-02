@@ -150,7 +150,7 @@ struct AttackRecord {
     float attack = 0, defense = 0;
 };
 
-struct CombatBlock : AttackRecord {
+struct CombatBlock {
     ItemEffects effects;
     int wound_ten = 0, wound_six = 0, fireball_chance = 0;
     int level = 1;
@@ -159,6 +159,8 @@ struct CombatBlock : AttackRecord {
     int creature_class = 0;
     std::array<int, kAttributes> attributes{};
     std::vector<ItemEffect> foe_bonuses;
+    PerKind damage_min{}, damage_max{}, resistance{};
+    float attack = 0, defense = 0;
     bool ranged = false, mounted = false;
     float unscaled_attack = 0, unscaled_defense = 0;
     PerKind resistance_factor{1, 1, 1, 1};

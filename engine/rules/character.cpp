@@ -365,7 +365,7 @@ float with_bonus(float value, float factor, float flat, float extra) {
 
 // 0x568D70: each side gets a fresh record. Flat additions precede the factors at 0x569E9C.
 AttackRecord attack_record(const CombatBlock& wearer, const CombatBlock& foe) {
-    AttackRecord record = wearer;
+    AttackRecord record{wearer.damage_min, wearer.damage_max, wearer.resistance, wearer.attack, wearer.defense};
     if (wearer.foe_bonuses.empty()) return record;
     const ItemSums n = bonuses_against(wearer, foe);
     if (n.attack_mult != 0)
