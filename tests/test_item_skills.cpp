@@ -51,7 +51,7 @@ std::vector<hud::TipLine> lines_with(const std::vector<hud::TipLine>& tip, const
 }  // namespace
 
 SACRED_TEST_DATA(report_item_skill_levels) {
-    Vfs vfs(game_dir, "");
+    const Vfs vfs(game_dir, "");
     const GameData gd = GameData::load(vfs);
     game::HeroCharacter worn = trader(gd, 5);
     wear_trading_ring(worn, 5);
