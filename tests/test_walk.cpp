@@ -10,6 +10,7 @@
 
 #include "assets/vfs.h"
 #include "check.h"
+#include "game/camera.h"
 #include "game/game.h"
 #include "game/path.h"
 #include "game/start.h"

@@ -42,6 +42,7 @@
 #include "flow/showcase.h"
 #include "flow/soundtrack.h"
 #include "game/arts.h"
+#include "game/camera.h"
 #include "game/hero_character.h"
 #include "game/horses.h"
 #include "game/mod_scripts.h"
@@ -178,7 +179,7 @@ private:
     void world_keys();
     void update_world(double dt, double day_minutes);
     void play_script_voice();
-    void follow_camera();
+    void follow_camera(double dt);
     void draw_game(const UiInput& in, const GameFrame& gf);
     void draw_world(const scene::GunFx::Art& gun_art, std::vector<scene::SceneObject>& objects, double day_minutes);
     void draw_world_signs(const UiInput& in, bool over_ui);
@@ -291,8 +292,10 @@ private:
     void apply_tip_compare();
     PortalView portal_view_;  // Wegpunkte: Tore und Auswahlliste
     game::OriginalCamera original_camera_;
-    CombatView combat_view_;      // Kampf: Klick auf Gegner, Töne, Schadenszahlen (docs/module-combat.md)
-    WorldControl world_control_;  // clicks into the world and the held button (world_control.h)
+    game::WindowViewOffset window_offset_;  // the view beside the open equipment window
+    game::ViewGlide view_glide_;            // the same for our own camera
+    CombatView combat_view_;                // Kampf: Klick auf Gegner, Töne, Schadenszahlen (docs/module-combat.md)
+    WorldControl world_control_;            // clicks into the world and the held button (world_control.h)
     WorldTargets world_targets() const;
     InteractHover hover_;
     int load_phase_ = 0;
@@ -788,6 +791,8 @@ bool GameShell::loading_step() {
                 break;
             case 2: {
                 original_camera_.reset();
+                window_offset_.reset();
+                view_glide_.reset();
                 scene_ = std::make_unique<scene::WorldScene>(*r_, *world_, session_->store(), *pages_, streamer_.get());
                 if (auto_.on) scene_->load_sectors_at_once();
                 game::GameSession* s = session_.get();
@@ -1075,7 +1080,7 @@ void GameShell::frame_game(const UiInput& in, double dt) {
         gf.esc_used = world_input(in, gf);
         update_world(dt, gf.day_minutes);
     }
-    if (follow_) follow_camera();
+    if (follow_) follow_camera(dt);
     script_driver_.trace_frame();
     net_->world_frame(s, interact_.get(), now_, dt);
     if (!draw_) return;  // Zeitraffer
@@ -1304,16 +1309,30 @@ void GameShell::play_script_voice() {
     if (line && bank_) script_voice_ = soundtrack_.sound(line, 1.0f);
 }
 
-void GameShell::follow_camera() {
+void GameShell::follow_camera(double dt) {
     game::GameSession& s = *session_;
     const game::Hero& hero = s.game().hero();
-    view_.cam_x = game::units_to_px_x(hero.x, hero.y);
-    view_.cam_y =
-        game::units_to_px_y(hero.x, hero.y) - (s.game().hero_height() + 50.0) * game::kModelPixels * game::kViewCos;
-    if (original_) {  // Kamera wie das Original (game/coords.h OriginalCamera)
-        original_camera_.follow(hero.x, hero.y, s.game().hero_height());
+    window_offset_.update(hud_.inventory_open());
+    // The offset counts pixels of the picture, as the windows do; the camera counts pixels of the world.
+    const double world_px = fe_->ui_scale(r_->width(), r_->height()).scale / view_.zoom;
+    if (original_) {  // Kamera wie das Original (game/camera.h OriginalCamera)
+        const game::ViewOffset o = window_offset_.offset();
+        original_camera_.follow(hero.x, hero.y, s.game().hero_height(), {int(o.x * world_px), int(o.y * world_px)});
         view_.cam_x = original_camera_.x;
         view_.cam_y = original_camera_.y;
+    } else {
+        constexpr double kBodyHeight = 50.0;  // our camera looks at the hero's body, the original's at his feet
+        const double body = kBodyHeight * game::kModelPixels * game::kViewCos;
+        double goal_x = 0, goal_y = 0;
+        if (window_offset_.open()) {
+            const game::ViewOffset rest = game::resting_offset(window_offset_.offset());
+            goal_x = rest.x * world_px;
+            goal_y = rest.y * world_px + body;
+        }
+        view_glide_.update(dt, goal_x, goal_y);
+        view_.cam_x = game::units_to_px_x(hero.x, hero.y) + view_glide_.x;
+        view_.cam_y = game::units_to_px_y(hero.x, hero.y) -
+                      s.game().hero_height() * game::kModelPixels * game::kViewCos - body + view_glide_.y;
     }
     if (const game::Creature* f = s.host().focus_creature()) {  // SetFocus: die Kamera bei einer Kreatur
         view_.cam_x = game::units_to_px_x(f->x, f->y);

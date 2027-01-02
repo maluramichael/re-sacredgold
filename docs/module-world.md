@@ -134,7 +134,7 @@ Offen: Sprites tastet das Original genau auf Texelgrenzen ab. Welcher Texel dort
 
 ## Kamera (06.12.2026, Karte 3413)
 
-`game::OriginalCamera` (`game/coords.h`), im Original-Modus statt der eigenen Kamera.
+`game::OriginalCamera` (`game/camera.h`), im Original-Modus statt der eigenen Kamera. The offset beside the open inventory: `module-hud.md` "The view beside the inventory".
 
 - Ziel: Punkt des Helden samt Standhöhe, auf ganze Pixel abgeschnitten, in der Bildmitte. Die Lage des Helden ist im Original ganzzahlig. Belegt durch Lesen des Speichers im Orakel: Held `(173688, 134781)` (Objekt `+0x1C`, `+0x20`), Standhöhe `+0xF0` = 0, Punkt der Weltansicht (Objekt mit der vtable `0x8920F8`, `+0x14`, `+0x18`) `(34799, 137951)`.
 - Folge (übernommen, `0x610380`, OpenSacred `docs/re/drawing.md` "The view's point"): je Bild den halben Weg, zur Null hin abgeschnitten, über 256 Pixel sofort. Nach zwei Gängen im Orakel stand die Ansicht je ein Pixel vor dem Ziel, auf der Seite, von der sie kam.

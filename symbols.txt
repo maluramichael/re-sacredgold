@@ -343,3 +343,5 @@ WeaponArt_DamageFactor 0x4D1EB0 f
 Hero_SelectedArtDamage 0x6A6550 f
 StatsWindow_DrawKindIcons 0x6A7140 f
 StatsWindow_Draw 0x6A9F20 f
+WorldView_SetPoint 0x624FC0 f
+WorldView_SetOffset 0x6250B0 f

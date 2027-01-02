@@ -77,32 +77,6 @@ inline void px_to_units(double X, double Y, double& ux, double& uy) {
     uy = (b - a) * 0.5 * kCellUnits;
 }
 
-// Kamera des Originals. Ziel (aus dem Speicher des Orakels, docs/module-world.md "Kamera"): der Punkt des Helden in
-// Weltpixeln samt Standhöhe, auf ganze Pixel abgeschnitten. Die Lage in Welteinheiten ist im Original ganzzahlig
-// (Objekt +0x1C, +0x20; Start der Seraphim 173688, 134781). Folge (0x610380, OpenSacred docs/re/drawing.md "The view's
-// point"): je Bild den halben Weg, jede Hälfte zur Null hin abgeschnitten, deshalb bleibt nach einem Gang ein Pixel
-// Abstand; über 256 Pixel auf einer Achse und beim ersten Setzen sofort aufs Ziel.
-struct OriginalCamera {
-    bool placed = false;
-    int x = 0, y = 0;
-
-    void reset() { placed = false; }
-    void follow(double hero_ux, double hero_uy, double height_units) {
-        const double ux = std::floor(hero_ux), uy = std::floor(hero_uy);
-        const int gx = int(std::floor(units_to_px_x(ux, uy)));
-        const int gy = int(std::floor(units_to_px_y(ux, uy) - height_units * kModelPixels * kViewCos));
-        const int hx = (gx - x) / 2, hy = (gy - y) / 2;  // C++ schneidet zur Null hin ab
-        if (!placed || hx > 256 || hx < -256 || hy > 256 || hy < -256) {
-            x = gx;
-            y = gy;
-            placed = true;
-        } else {
-            x += hx;
-            y += hy;
-        }
-    }
-};
-
 // Richtung im Raster (Welteinheiten) -> Richtung im Modellrahmen (x rechts, y zum Betrachter), normiert.
 // OpenSacred docs/re/drawing.md "The models' turn" (0x44DBF0): Punkt und Punkt plus Richtung auf den
 // Bildschirm, zurück durch den Blick der Modelle, Unterschied normiert.

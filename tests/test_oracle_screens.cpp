@@ -17,6 +17,7 @@
 #include "core/file.h"
 #include "core/image.h"
 #include "core/image_file.h"
+#include "game/camera.h"
 #include "game/coords.h"
 #include "game/game.h"
 #include "game/hero_character.h"
@@ -327,17 +328,29 @@ SACRED_TEST_DATA(scene_start_state_vs_oracle) {
 // angefasst; Bild s7-laden/s01-kapelle.png), GAME00-hand.PAK (Flügel angelegt, Trank am Zeiger; a6.png) und
 // GAME00-gelaufen.PAK (Heldin nach rechts gelaufen; b5.png) geschrieben und das Bild zum Stand aufgenommen
 // (tools/oracle/scenarios/saves.txt, save-state.txt). Die Engine lädt denselben Stand und zeichnet dieselbe Stelle
-// (Software-Renderer, Original-Modus, Kamera auf den Helden gesetzt). Die Welt gleicht sich in allen drei Fällen; nur
-// beim ersten ohne Verschiebung.
+// (Software-Renderer, Original-Modus, Kamera auf den Helden gesetzt). a6 and b5 were taken after the inventory had been
+// open, b7 (the state of GAME00-hand.PAK) with it open: the view stands where the windows left it (game/camera.h).
 SACRED_TEST_DATA(scene_loaded_original_vs_oracle) {
     struct Case {
         const char* save;
         const char* image;
         const char* name;
+        enum { Untouched, Closed, Open } inventory;
+        bool walked;  // to the lower right after the window closed
+        Rect wall;    // a part of the chapel without figures and windows
+        int most;     // per mille of the whole picture that may differ (the windows themselves differ: not compared)
     };
-    static const Case kCases[] = {{"saves/GAME01.PAK", "s7-laden/s01-kapelle.png", "load-start"},
-                                  {"saves/GAME00-hand.PAK", "s7-laden/a6.png", "load-hand"},
-                                  {"saves/GAME00-gelaufen.PAK", "s7-laden/b5.png", "load-walked"}};
+    static const Case kCases[] = {
+        {"saves/GAME01.PAK",
+         "s7-laden/s01-kapelle.png",
+         "load-start",
+         Case::Untouched,
+         false,
+         {500, 150, 800, 330},
+         60},
+        {"saves/GAME00-hand.PAK", "s7-laden/a6.png", "load-hand", Case::Closed, false, {500, 150, 800, 330}, 60},
+        {"saves/GAME00-gelaufen.PAK", "s7-laden/b5.png", "load-walked", Case::Closed, true, {500, 150, 800, 330}, 60},
+        {"saves/GAME00-hand.PAK", "s7-laden/b7.png", "inventory-open", Case::Open, false, {360, 100, 640, 340}, 1000}};
     Vfs vfs(game_dir, "");
     WorldData world(vfs);
     ModelPak models(vfs.require("PAK/models.pak"));
@@ -392,6 +405,17 @@ SACRED_TEST_DATA(scene_loaded_original_vs_oracle) {
         const game::Hero& h = s.game().hero();
         game::OriginalCamera camera;
         camera.follow(h.x, h.y, s.game().hero_height());
+        game::WindowViewOffset windows;
+        if (cs.inventory != Case::Untouched) windows.update(true);
+        for (int i = 0; i < 30; ++i) camera.follow(h.x, h.y, s.game().hero_height(), windows.offset());
+        if (cs.inventory == Case::Closed) windows.update(false);
+        for (int i = 0; i < 30; ++i) camera.follow(h.x, h.y, s.game().hero_height(), windows.offset());
+        if (cs.walked) {  // she came from the upper left: the halving leaves the view a pixel short on that side
+            camera.x -= 50;
+            camera.y -= 50;
+            for (int i = 0; i < 30; ++i) camera.follow(h.x, h.y, s.game().hero_height(), windows.offset());
+        }
+        if (cs.inventory == Case::Open) hud.set_inventory_open(true);
         game::View v;
         v.width = 1024;
         v.height = 768;
@@ -417,32 +441,28 @@ SACRED_TEST_DATA(scene_loaded_original_vs_oracle) {
         check(got.width == want.width && got.height == want.height, std::string(cs.name) + ": beide 1024 x 768");
         if (got.width != want.width || got.height != want.height) continue;
 
-        // Ohne Verschiebung weicht fast alles ab: die Kamera im Orakelbild steht rund 60 Bildzeilen anders als die der
-        // Engine am Held. Vermutet (nicht belegt): die Aufnahmen entstanden nach dem Öffnen und Schließen des
-        // Inventars, das die Kamera des Originals verschiebt (docs/module-hud.md). Gesucht wird deshalb die
-        // Verschiebung, bei der die Mauer und das Dach der Kapelle (Bereich ohne Heldin und Novizin) am besten decken,
-        // und geprüft, dass die Welt dort bis auf diese Verschiebung gleich ist.
+        // The shift at which the wall fits best: none, if the camera stands where the original's stood.
         int best = 1000, best_dx = 0, best_dy = 0;
-        for (int dy = -140; dy <= 140; ++dy)
-            for (int dx = -40; dx <= 40; ++dx) {
+        for (int dy = -90; dy <= 90; ++dy)
+            for (int dx = -210; dx <= 210; ++dx) {
                 int bad = 0, total = 0;
-                for (int y = 150; y < 330; y += 3)
-                    for (int x = 500; x < 800; x += 3) {
+                for (int y = cs.wall.y0; y < cs.wall.y1; y += 6)
+                    for (int x = cs.wall.x0; x < cs.wall.x1; x += 6) {
                         ++total;
                         bad += channel_gap(got.at(x - dx, y - dy), want.at(x, y)) > 24 ? 1 : 0;
                     }
                 if (bad * 1000 / total < best) best = bad * 1000 / total, best_dx = dx, best_dy = dy;
             }
         const int whole = permille_off(got, want, Rect{0, 0, 1024, 768});
-        std::printf("     %s: ganz %d Promille; beste Verschiebung der Welt: %d, %d Pixel (%d Promille)\n", cs.name,
-                    whole, best_dx, best_dy, best);
-        if (std::string(cs.name) == "load-start")  // ohne Inventar davor: Kamera gleich, das ganze Bild deckt
-            check(best_dx == 0 && best_dy == 0 && whole <= 60,
-                  "load-start: ganzes Bild " + std::to_string(whole) + " von 1000 Pixeln weichen ab (höchstens 60)");
-        check(best <= 30 && std::abs(best_dx) <= 1, std::string(cs.name) +
-                                                        ": Mauer und Dach decken bis auf eine Verschiebung von " +
-                                                        std::to_string(best_dx) + ", " + std::to_string(best_dy) +
-                                                        " Pixeln (" + std::to_string(best) + " Promille weichen ab)");
+        const int wall = permille_off(got, want, cs.wall);
+        std::printf("     %s: whole picture %d per mille, wall %d; best shift %d, %d (%d per mille)\n", cs.name, whole,
+                    wall, best_dx, best_dy, best);
+        // Measured: whole 8, 10 and 14 per mille, wall 16, 3, 5 and 1. Before the rule was known the pictures after
+        // the inventory fitted only when shifted by 60 lines.
+        check(best_dx == 0 && best_dy == 0, std::string(cs.name) + ": the view stands where the original's stood");
+        check(wall <= 30, std::string(cs.name) + ": " + std::to_string(wall) + " per mille of the wall differ (30)");
+        check(whole <= cs.most, std::string(cs.name) + ": " + std::to_string(whole) +
+                                    " per mille of the picture differ (" + std::to_string(cs.most) + ")");
     }
 }
 
@@ -597,12 +617,11 @@ SACRED_TEST_DATA(walk_pictures_vs_oracle) {
 
 // S10: Werte-Fenster, Ausrüstung und Rucksack nach dem Laden von GAME00-gelaufen.PAK (Seraphim, Flügel angelegt, ein
 // Trank in Zelle (6, 3); tools/oracle/scenarios/save-state.txt) gegen das Orakelbild s7-laden/b7.png (Inventar offen).
-// Das Original verschiebt dabei die Kamera und zeigt die Welt durch die Fenster; die Engine zeichnet hier nur die
-// Oberfläche auf Schwarz. Verglichen werden deshalb die Zahlen des Statistikfensters mit denen des Bildes und die Lage
-// der Tränke im Raster. Nicht gleich sind Schrift (das Original nimmt eine andere Schriftart und setzt die Zeilen 1 bis
-// 4 Pixel tiefer), die Flügel (Textur), die Reiter und die Farbe der
-// Rasterlinien (Bilder unter ~/.claude/screenshots/re-sacredgold/3417, docs/plan.md S10). Ein Pixelvergleich der
-// Fenster folgt erst mit der Kameraverschiebung des Originals und der Welt dahinter.
+// The world behind the windows and the place of the view are compared in scene_loaded_original_vs_oracle; here the
+// engine draws only the interface on black. Verglichen werden deshalb die Zahlen des Statistikfensters mit denen des
+// Bildes und die Lage der Tränke im Raster. Nicht gleich sind Schrift (das Original nimmt eine andere Schriftart und
+// setzt die Zeilen 1 bis 4 Pixel tiefer), die Flügel (Textur), die Reiter und die Farbe der Rasterlinien (Bilder unter
+// ~/.claude/screenshots/re-sacredgold/3417, docs/plan.md S10).
 SACRED_TEST_DATA(hud_stats_inventory_vs_oracle) {
     const std::string saves = native_oracle_path(game_dir, "saves/GAME00-gelaufen.PAK", __func__);
     const std::string image = native_oracle_path(game_dir, "s7-laden/b7.png", __func__);

@@ -18,6 +18,7 @@
 #include "check.h"
 #include "core/file.h"
 #include "core/image_file.h"
+#include "game/camera.h"
 #include "game/session.h"
 #include "gamedata/gamedata.h"
 #include "gfx/soft_renderer.h"

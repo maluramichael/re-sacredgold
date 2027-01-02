@@ -85,7 +85,7 @@ Quellen, nur angesehen, nicht im Repo: das deutsche Let's Play https://www.youtu
 | Ausrüstung | belegt: Rahmen des Dunkelelfen an denselben Stellen (Tabelle inventory.md §4), Ornament gleich |
 | Inventar | belegt: Reiter, Raster und rechter Rand an derselben Stelle. Abweichung: das Raster des Originals ist dunkler (die Welt scheint gedämpft durch), die Linien der Engine sind heller; die Kanten oben und unten sind im Original glatter (Lage der Randstücke ohne ihre Anker aus der Tabelle geschätzt) |
 | Bildnis und Ring | belegt: Lage gleich |
-| Sicht | Abweichung: das Original verschiebt die Kamera beim Öffnen der Ausrüstung um (100, 40) (Ereignis `0xD`, inventory.md §1), die Engine nicht |
+| View | proven since 2027-01-02: the view stands 200 right of and 80 below the hero while the windows are open, as in the original, see "The view beside the inventory" |
 
 ## Statistics window: To Hit and Combat Arts
 
@@ -98,6 +98,17 @@ Read in the exe on 2026-12-30 (draw `0x6A9F20`), compared with the recording `s7
 - The icons of the kinds (`0x6A7140`) begin with the physical one at x 154 and go left.
 - `Gold`: centred by the width of `%s %8d` (`0x9E0470`), drawn with one space.
 - Not built: the portrait of the last foe and the survival bonus in both damage lines ([abweichungen.md](abweichungen.md)). In multiplayer a guest's To Hit does not follow his kills, the host does not say who killed.
+
+## The view beside the inventory
+
+Read in the exe on 2027-01-02, engine `engine/game/camera.h`, used in `GameShell::follow_camera`.
+
+- **Rule.** The equipment window sends the engine the event `0xD` when its shown bit has changed (`0x6B6690`, the last state at `0x17EA064`): **(100, 40)** when it opens, **(0, -30)** when it closes. No other place in the exe sends this event. Every window that brings the equipment with it (trader, smith, master, chest) therefore moves the view too. The event sets the offset of the world view (`0x619309` calls `0x6250B0`, fields `+0x24`, `+0x28`).
+- **Glide.** In every frame the view goes half the way to the hero (`0x610380`), then the offset times the zoom is added (`0x624FC0`). So it glides and comes to rest at **twice the offset**: open 200 to the right and 80 down (the hero stands at 312, 304 of 1024 x 768), closed again **60 up** (his feet 60 lines below the middle). One pixel stays on the side the view came from.
+- **Until a load.** The offset of the closed window stays for the rest of the session. Loading makes a new view without one (`0x61B8A5`).
+- Evidence: `scene_loaded_original_vs_oracle` compares with the recordings `s7-laden`: window open (`b7`) the chapel wall differs in 1 of 1000 pixels; after closing (`a6`, `b5`) the whole picture differs in 10 and 14 of 1000, without the rule 660 and 700. Cases without recordings: `camera_*` in `tests/test_camera.cpp`, among them the click beside the open windows.
+- **Statistics window alone** (key C, our own addition): no shift, because the equipment window is not open.
+- **Own choice outside the original mode:** the hero comes to rest at the same place beside the open windows, scaled with the interface, at the same pace for every frame rate. When the window closes the view goes back to where it was: our camera looks at the body of the hero, which already puts his feet 86 pixels below the middle, so the 60 lines are not added.
 
 ## Abweichungen vom Original
 
@@ -120,7 +131,6 @@ Read in the exe on 2026-12-30 (draw `0x6A9F20`), compared with the recording `s7
 - Wahl des Heiltranks nach fehlendem Leben, Wirkung der übrigen Tränke.
 - Tooltip vollständig (Set, Bonuszeilen, Sockel, Verlangsamung), Sockelsymbole im Raster.
 - Randstücke des Inventars mit den Ankern der Tabelle, dunkleres Raster wie im Original.
-- Kamera beim Öffnen der Ausrüstung verschieben.
 - Schein, Funkeln, Alarm, Sonar, Brennen.
 
 ## Vorschlag für `symbols.txt` (selbst gelesen, nicht eingetragen)
